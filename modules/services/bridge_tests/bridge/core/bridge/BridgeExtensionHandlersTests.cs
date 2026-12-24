@@ -1,4 +1,4 @@
-﻿#nullable disable
+#nullable disable
 
 namespace Bridge.Tests;
 
@@ -14,7 +14,7 @@ public sealed class BridgeExtensionHandlersTests {
 
     private static ControlRequest CreateRequest(Dictionary<string, JsonElement> parameters = null!) =>
         new() {
-            Id = "req-1",
+            Id = MessageId.From("req-1"),
             Command = "test",
             Params = parameters ?? new Dictionary<string, JsonElement>()
         };
@@ -69,7 +69,7 @@ public sealed class BridgeExtensionHandlersTests {
     [Fact]
     public async Task AuthHandler_ValidToken_ReturnsSuccessWithClientId() {
         var jwtService = CreateJwtService();
-        var token = jwtService.GenerateToken("client-001");
+        var token = jwtService.GenerateToken(ClientId.From("client-001"));
         var handler = new AuthHandler(jwtService);
         var request = CreateRequest(new Dictionary<string, JsonElement> {
             ["token"] = JsonSerializer.SerializeToElement(token)
@@ -285,7 +285,7 @@ public sealed class BridgeExtensionHandlersTests {
     [Fact]
     public async Task ControlRequestHandlerBase_HandleAsync_NonControlRequest_ReturnsErrorMessage() {
         var handler = new TestControlHandler();
-        var message = new PingMessage { Id = "ping-1" };
+        var message = new PingMessage { Id = MessageId.From("ping-1") };
 
         var result = await handler.HandleAsync(message, new MessageHandlerContext(), CancellationToken.None).ConfigureAwait(true);
 

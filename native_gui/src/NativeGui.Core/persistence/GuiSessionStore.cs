@@ -45,7 +45,7 @@ public sealed class GuiSessionStore {
             var title = sessionId;
             if (_transcriptService is not null) {
                 try {
-                    var custom = await _transcriptService.GetCustomTitleAsync(sessionId);
+                    var custom = await _transcriptService.GetCustomTitleAsync(SessionId.From(sessionId));
                     if (!string.IsNullOrWhiteSpace(custom))
                         title = custom;
                 } catch (Exception ex) {
@@ -82,7 +82,7 @@ public sealed class GuiSessionStore {
         var summaries = await ts.ListTranscriptsAsync(200);
         var result = new List<GuiSessionSummary>(summaries.Count);
         foreach (var s in summaries) {
-            var title = s.SessionId;
+            var title = s.SessionId.Value;
             try {
                 var custom = await ts.GetCustomTitleAsync(s.SessionId);
                 if (!string.IsNullOrWhiteSpace(custom))
@@ -91,7 +91,7 @@ public sealed class GuiSessionStore {
                 System.Diagnostics.Debug.WriteLine($"[GuiSessionStore] ListSessions 读取 CustomTitle 失败 sid={s.SessionId}: {ex.Message}");
             }
             result.Add(new GuiSessionSummary {
-                Id = s.SessionId,
+                Id = s.SessionId.Value,
                 Title = title,
                 CreatedAt = s.CreatedAt,
                 LastModified = s.LastModifiedAt,
@@ -124,7 +124,7 @@ public sealed class GuiSessionStore {
         if (_transcriptService is not { } ts)
             return null;
         try {
-            var entries = await ts.LoadTranscriptAsync(sessionId);
+            var entries = await ts.LoadTranscriptAsync(SessionId.From(sessionId));
             if (entries.Count == 0)
                 return null;
 
@@ -142,10 +142,10 @@ public sealed class GuiSessionStore {
                 });
             }
 
-            var info = await ts.GetSessionInfoAsync(sessionId);
+            var info = await ts.GetSessionInfoAsync(SessionId.From(sessionId));
             var customTitle = string.Empty;
             try {
-                customTitle = await ts.GetCustomTitleAsync(sessionId) ?? string.Empty;
+                customTitle = await ts.GetCustomTitleAsync(SessionId.From(sessionId)) ?? string.Empty;
             } catch (Exception ex) {
                 System.Diagnostics.Debug.WriteLine($"[GuiSessionStore] Load 读取 CustomTitle 失败 sid={sessionId}: {ex.Message}");
             }
@@ -191,7 +191,7 @@ public sealed class GuiSessionStore {
             return false;
         try {
             // 保存会话元数据
-            await ts.SaveSessionInfoAsync(session.Id, new SessionInfo {
+            await ts.SaveSessionInfoAsync(SessionId.From(session.Id), new SessionInfo {
                 Id = session.Id,
                 ProjectPath = session.ProjectPath,
                 ModelId = session.ModelId,
@@ -201,7 +201,7 @@ public sealed class GuiSessionStore {
 
             // 保存自定义标题(非空时)
             if (!string.IsNullOrWhiteSpace(session.CustomTitle))
-                await ts.SaveCustomTitleAsync(session.Id, session.CustomTitle);
+                await ts.SaveCustomTitleAsync(SessionId.From(session.Id), session.CustomTitle);
 
             return true;
         } catch (Exception ex) {
@@ -214,7 +214,7 @@ public sealed class GuiSessionStore {
     public async Task<bool> DeleteAsync(string sessionId) {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         if (_transcriptService is not null)
-            return await _transcriptService.DeleteTranscriptAsync(sessionId);
+            return await _transcriptService.DeleteTranscriptAsync(SessionId.From(sessionId));
 
         var path = GetSessionPath(sessionId);
         if (!_fs.FileExists(path))

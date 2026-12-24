@@ -15,14 +15,14 @@ public sealed class ToolTimeoutNotifierTests {
             TimeSpan.FromSeconds(35),
             TimeSpan.FromSeconds(30),
             TimeSpan.FromMinutes(5)) {
-            SessionId = "s-42",
+            SessionId = SessionId.From("s-42"),
             InstanceId = "bash:dotnet build#4242",
         };
 
         await notifier.NotifyWarningAsync(info);
 
-        mailbox.HasPending("s-42").Should().BeTrue();
-        var drained = mailbox.DrainAll("s-42");
+        mailbox.HasPending(SessionId.From("s-42")).Should().BeTrue();
+        var drained = mailbox.DrainAll(SessionId.From("s-42"));
         drained.Should().ContainSingle();
         drained[0].Should().Contain("bash:dotnet build").And.Contain("35");
     }
@@ -41,7 +41,7 @@ public sealed class ToolTimeoutNotifierTests {
 
         await notifier.NotifyWarningAsync(info);
 
-        mailbox.HasPending("s-42").Should().BeFalse();
+        mailbox.HasPending(SessionId.From("s-42")).Should().BeFalse();
     }
 
     /// <summary>最简唤醒目标 — 固定"是否在跑"与"是否受理开轮"</summary>
@@ -53,10 +53,10 @@ public sealed class ToolTimeoutNotifierTests {
         public List<string> Started { get; } = [];
 
         /// <inheritdoc />
-        public bool IsTurnRunning(string sessionId) => _running;
+        public bool IsTurnRunning(SessionId sessionId) => _running;
 
         /// <inheritdoc />
-        public bool TryStartTurn(string sessionId, string text) {
+        public bool TryStartTurn(SessionId sessionId, string text) {
             Started.Add(text);
             return _accept;
         }
@@ -67,14 +67,14 @@ public sealed class ToolTimeoutNotifierTests {
         var mailbox = new SteerInputMailbox();
         var waker = new AgentWaker();
         var target = new StaticWakeTarget(running: false);
-        waker.Register("s-42", target);
+        waker.Register(SessionId.From("s-42"), target);
         var notifier = new ToolTimeoutNotifier(mailbox, waker: waker);
-        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = "s-42" };
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = SessionId.From("s-42") };
 
         await notifier.NotifyWarningAsync(info);
 
         target.Started.Should().ContainSingle("空闲会话应直接开出 wakeup turn");
-        mailbox.HasPending("s-42").Should().BeFalse("同一提示不得既进邮箱又进新轮");
+        mailbox.HasPending(SessionId.From("s-42")).Should().BeFalse("同一提示不得既进邮箱又进新轮");
     }
 
     [Fact]
@@ -82,14 +82,14 @@ public sealed class ToolTimeoutNotifierTests {
         var mailbox = new SteerInputMailbox();
         var waker = new AgentWaker();
         var target = new StaticWakeTarget(running: true);
-        waker.Register("s-42", target);
+        waker.Register(SessionId.From("s-42"), target);
         var notifier = new ToolTimeoutNotifier(mailbox, waker: waker);
-        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = "s-42" };
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = SessionId.From("s-42") };
 
         await notifier.NotifyWarningAsync(info);
 
         target.Started.Should().BeEmpty("轮次在跑时由步首排空消费，不重复开轮");
-        mailbox.HasPending("s-42").Should().BeTrue("运行中必须落到 steer 邮箱");
+        mailbox.HasPending(SessionId.From("s-42")).Should().BeTrue("运行中必须落到 steer 邮箱");
     }
 
     [Fact]
@@ -97,16 +97,16 @@ public sealed class ToolTimeoutNotifierTests {
         var mailbox = new SteerInputMailbox();
         var waker = new AgentWaker();
         var target = new StaticWakeTarget(running: false);
-        waker.Register("s-42", target);
+        waker.Register(SessionId.From("s-42"), target);
         var notifier = new ToolTimeoutNotifier(mailbox, waker: waker);
-        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = "s-42" };
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = SessionId.From("s-42") };
 
         await notifier.NotifyKillAsync(info);
 
         target.Started.Should().ContainSingle();
         // ADR 0172: 到期不再处决，提示语必须如实说"仍在运行"，否则主代理会以为任务已死而去重跑
         target.Started[0].Should().Contain("tool-expired").And.Contain("仍在运行");
-        mailbox.HasPending("s-42").Should().BeFalse();
+        mailbox.HasPending(SessionId.From("s-42")).Should().BeFalse();
     }
 
     [Fact]
@@ -114,9 +114,9 @@ public sealed class ToolTimeoutNotifierTests {
         var mailbox = new SteerInputMailbox();
         var waker = new AgentWaker();
         var target = new StaticWakeTarget(running: false);
-        waker.Register("s-42", target);
+        waker.Register(SessionId.From("s-42"), target);
         var notifier = new ToolTimeoutNotifier(mailbox, waker: waker);
-        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = "s-42", BackgroundTaskId = "local_bash_abc" };
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = SessionId.From("s-42"), BackgroundTaskId = "local_bash_abc" };
 
         await notifier.NotifyKillAsync(info);
 
@@ -129,10 +129,10 @@ public sealed class ToolTimeoutNotifierTests {
     public async Task NotifyKill_Should_Carry_Historical_Duration_And_Suggested_Timeout() {
         var waker = new AgentWaker();
         var target = new StaticWakeTarget(running: false);
-        waker.Register("s-42", target);
+        waker.Register(SessionId.From("s-42"), target);
         var history = new FixedDurationHistory(TimeSpan.FromMinutes(4));
         var notifier = new ToolTimeoutNotifier(new SteerInputMailbox(), waker: waker, durations: history);
-        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = "s-42", CommandSignature = "w3::dotnet build" };
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = SessionId.From("s-42"), CommandSignature = "w3::dotnet build" };
 
         await notifier.NotifyKillAsync(info);
 
@@ -145,12 +145,12 @@ public sealed class ToolTimeoutNotifierTests {
     public async Task NotifyWarning_Should_Not_Promise_Auto_Kill() {
         var mailbox = new SteerInputMailbox();
         var notifier = new ToolTimeoutNotifier(mailbox);
-        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = "s-42" };
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = SessionId.From("s-42") };
 
         await notifier.NotifyWarningAsync(info);
 
         // ADR 0172: 执行层不再到点处决，告警文案不能还承诺"回复结束就杀进程"
-        var prompt = mailbox.DrainAll("s-42").Single();
+        var prompt = mailbox.DrainAll(SessionId.From("s-42")).Single();
         prompt.Should().Contain("不会自动终止");
         prompt.Should().NotContain("回复\"结束\" — 终止工具进程");
     }
@@ -159,9 +159,9 @@ public sealed class ToolTimeoutNotifierTests {
     public async Task NotifyHardLimit_Should_Offer_Extend_And_Cancel() {
         var waker = new AgentWaker();
         var target = new StaticWakeTarget(running: false);
-        waker.Register("s-42", target);
+        waker.Register(SessionId.From("s-42"), target);
         var notifier = new ToolTimeoutNotifier(new SteerInputMailbox(), waker: waker);
-        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = "s-42", BackgroundTaskId = "local_bash_abc" };
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = SessionId.From("s-42"), BackgroundTaskId = "local_bash_abc" };
 
         await notifier.NotifyHardLimitAsync(info);
 
@@ -176,9 +176,9 @@ public sealed class ToolTimeoutNotifierTests {
     public async Task NotifyHardLimit_For_Foreground_Command_Targets_By_Pid() {
         var waker = new AgentWaker();
         var target = new StaticWakeTarget(running: false);
-        waker.Register("s-42", target);
+        waker.Register(SessionId.From("s-42"), target);
         var notifier = new ToolTimeoutNotifier(new SteerInputMailbox(), waker: waker);
-        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = "s-42" };
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = SessionId.From("s-42") };
 
         await notifier.NotifyHardLimitAsync(info);
 

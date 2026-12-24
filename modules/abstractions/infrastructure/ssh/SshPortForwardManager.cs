@@ -27,7 +27,7 @@ public sealed class SshPortForwardManager : IAsyncDisposable {
     /// <param name="ct">取消令牌</param>
     /// <returns>已启动的本地端口转发实例</returns>
     public async Task<ISshForwardedPort> AddLocalForwardAsync(
-        string sessionId,
+        SessionId sessionId,
         SshSessionConfig config,
         int localPort,
         string remoteHost,
@@ -61,7 +61,7 @@ public sealed class SshPortForwardManager : IAsyncDisposable {
     /// <param name="ct">取消令牌</param>
     /// <returns>已启动的远程端口转发实例</returns>
     public async Task<ISshForwardedPort> AddRemoteForwardAsync(
-        string sessionId,
+        SessionId sessionId,
         SshSessionConfig config,
         int remotePort,
         string localHost,

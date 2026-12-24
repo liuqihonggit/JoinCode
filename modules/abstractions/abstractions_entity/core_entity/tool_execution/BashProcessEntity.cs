@@ -21,8 +21,8 @@ public sealed class BashProcessEntity : ToolExecutionEntity {
         int? processId = null,
         string? command = null,
         string? workingDirectory = null,
-        string? toolUseId = null,
-        string? spanId = null,
+        ToolUseId? toolUseId = null,
+        SpanId? spanId = null,
         string? displayName = null,
         ObjectId sessionId = default)
         : base(ObjectType.ShellCommand, ShellToolName.Bash.ToValue(), toolUseId, spanId, displayName ?? command ?? $"pid:{processId}", sessionId) {

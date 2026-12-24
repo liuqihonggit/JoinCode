@@ -14,7 +14,7 @@ public sealed class CommitCommand : ChatCommandBase {
     /// <para>首次 /commit 返回说明不执行,二次 /commit(60s 内)确认执行。对齐 sed 两阶段确认模式。</para>
     /// <para>ImmutableDictionary + CAS 无锁更新,读取无竞争。</para>
     /// </summary>
-    private static ImmutableHamT<string, DateTime> ReadConfirmedSessions = ImmutableHamT<string, DateTime>.Empty;
+    private static ImmutableHamT<SessionId, DateTime> ReadConfirmedSessions = ImmutableHamT<SessionId, DateTime>.Empty;
 
     /// <summary>
     /// 读说明确认窗口 — 60s 内有效(对齐 sed SedConfirmationWindow)
@@ -108,7 +108,7 @@ public sealed class CommitCommand : ChatCommandBase {
 
     private static bool TryBlockForReadDisclosure(ChatCommandContext context) {
         var sessionId = context.SessionId;
-        if (string.IsNullOrEmpty(sessionId)) {
+        if (sessionId.IsEmpty) {
             return false;
         }
 
@@ -239,7 +239,7 @@ public sealed class CommitCommand : ChatCommandBase {
     /// <summary>
     /// 是否已读说明确认(60s 窗口内)
     /// </summary>
-    private static bool IsReadConfirmed(string sessionId) {
+    private static bool IsReadConfirmed(SessionId sessionId) {
         if (Volatile.Read(ref ReadConfirmedSessions).TryGetValue(sessionId, out var confirmedAt)) {
             if (DateTime.UtcNow - confirmedAt <= ConfirmationWindow)
                 return true;
@@ -251,7 +251,7 @@ public sealed class CommitCommand : ChatCommandBase {
     /// <summary>
     /// 标记已读说明确认
     /// </summary>
-    private static void MarkReadConfirmed(string sessionId) {
+    private static void MarkReadConfirmed(SessionId sessionId) {
         ImmutableInterlocked.Update(ref ReadConfirmedSessions, d => d.SetItem(sessionId, DateTime.UtcNow));
     }
 

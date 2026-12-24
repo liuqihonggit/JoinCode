@@ -15,7 +15,7 @@ public static class HookStdinBuilder {
     /// <returns>snake_case JSON 字符串</returns>
     public static string BuildStdinJson(HookInput input, string? transcriptPath = null) {
         var dict = new Dictionary<string, JsonElement> {
-            ["session_id"] = JsonElementHelper.FromString(input.SessionId ?? string.Empty),
+            ["session_id"] = JsonElementHelper.FromString(input.SessionId?.Value ?? string.Empty),
             ["transcript_path"] = JsonElementHelper.FromString(transcriptPath ?? string.Empty),
             ["cwd"] = JsonElementHelper.FromString(Environment.CurrentDirectory),
             ["hook_event_name"] = JsonElementHelper.FromString(input.EventName)

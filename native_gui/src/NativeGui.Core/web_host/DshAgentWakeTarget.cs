@@ -17,8 +17,8 @@ internal sealed class DshAgentWakeTarget : IAgentWakeTarget {
     }
 
     /// <inheritdoc />
-    public bool IsTurnRunning(string sessionId) => _streams.RunningTurn(sessionId) != 0;
+    public bool IsTurnRunning(SessionId sessionId) => _streams.RunningTurn(sessionId.Value) != 0;
 
     /// <inheritdoc />
-    public bool TryStartTurn(string sessionId, string text) => _turns.TryWake(sessionId, text);
+    public bool TryStartTurn(SessionId sessionId, string text) => _turns.TryWake(sessionId.Value, text);
 }

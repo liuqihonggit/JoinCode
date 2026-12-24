@@ -64,8 +64,8 @@ public sealed class QueryLoopQueryBackendTests {
         engine.OnQuery = history => history.AddAssistantMessage("answer");
         engine.Enqueue(
             new QueryStreamChunk { Type = AgentStreamChunkType.Content, Content = "hello" },
-            new QueryStreamChunk { Type = AgentStreamChunkType.ToolCallStart, ToolName = "Read", ToolCallId = "call-1", ToolArguments = """{"path":"a.cs"}""" },
-            new QueryStreamChunk { Type = AgentStreamChunkType.ToolCallEnd, ToolName = "Read", ToolCallId = "call-1", ToolResultText = "ok" },
+            new QueryStreamChunk { Type = AgentStreamChunkType.ToolCallStart, ToolName = "Read", ToolCallId = ToolCallId.From("call-1"), ToolArguments = """{"path":"a.cs"}""" },
+            new QueryStreamChunk { Type = AgentStreamChunkType.ToolCallEnd, ToolName = "Read", ToolCallId = ToolCallId.From("call-1"), ToolResultText = "ok" },
             new QueryStreamChunk { Type = AgentStreamChunkType.Error, Content = "警告示例" },
             new QueryStreamChunk { Type = AgentStreamChunkType.Complete, Usage = new TokenUsage(10, 20), ModelId = "gpt-test", StopReason = "end_turn", TotalToolCalls = 1, TotalTurns = 2 });
 
@@ -119,7 +119,7 @@ public sealed class QueryLoopQueryBackendTests {
             ToolUseContext = new ToolUseContext { ModelOverride = "gpt-x", Effort = "high" },
             ExecutionSettings = settings,
             RequireRoundGate = true,
-            SessionId = "session-1"
+            SessionId = SessionId.From("session-1")
         };
 
         await foreach (var _ in middleware.InvokeAsync(
@@ -130,7 +130,7 @@ public sealed class QueryLoopQueryBackendTests {
         if (options is null)
             throw new InvalidOperationException("查询引擎未收到 QueryOptions");
         options.RequireRoundGate.Should().BeTrue();
-        options.SessionId.Should().Be("session-1");
+        options.SessionId.Should().Be(SessionId.From("session-1"));
         options.ModelId.Should().Be("gpt-x");
         options.EffortLevel.Should().Be(EffortLevel.High);
         options.ExecutionOverrides.Should().BeSameAs(settings);
@@ -145,7 +145,7 @@ public sealed class QueryLoopQueryBackendTests {
             .Returns(Task.CompletedTask);
 
         var mailbox = new SteerInputMailbox();
-        mailbox.Enqueue("session-steer", "STEER 输入");
+        mailbox.Enqueue(SessionId.From("session-steer"), "STEER 输入");
 
         var engine = new FakeQueryEngine();
         engine.Enqueue(
@@ -157,7 +157,7 @@ public sealed class QueryLoopQueryBackendTests {
         var context = new ChatMiddlewareContext {
             Message = "hello",
             ToolUseContext = new ToolUseContext(),
-            SessionId = "session-steer"
+            SessionId = SessionId.From("session-steer")
         };
 
         var events = new List<ChatStreamEvent>();

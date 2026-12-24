@@ -9,25 +9,25 @@ public sealed partial class BridgeMainTests {
 
     [Fact]
     public void BuildSdkUrl_ProducesWssUrl() {
-        var url = BridgeWorkSecretDecoder.BuildSdkUrl("https://api.test.com", "session-1");
+        var url = BridgeWorkSecretDecoder.BuildSdkUrl("https://api.test.com", SessionId.From("session-1"));
         Assert.Equal("wss://api.test.com/v1/session_ingress/ws/session-1", url);
     }
 
     [Fact]
     public void BuildSdkUrl_Localhost_ProducesWsV2Url() {
-        var url = BridgeWorkSecretDecoder.BuildSdkUrl("http://localhost:8080", "session-2");
+        var url = BridgeWorkSecretDecoder.BuildSdkUrl("http://localhost:8080", SessionId.From("session-2"));
         Assert.Equal("ws://localhost:8080/v2/session_ingress/ws/session-2", url);
     }
 
     [Fact]
     public void BuildCCRv2SdkUrl_ProducesHttpUrl() {
-        var url = BridgeWorkSecretDecoder.BuildCCRv2SdkUrl("https://api.test.com", "session-3");
+        var url = BridgeWorkSecretDecoder.BuildCCRv2SdkUrl("https://api.test.com", SessionId.From("session-3"));
         Assert.Equal("https://api.test.com/v1/code/sessions/session-3", url);
     }
 
     [Fact]
     public void BuildCCRv2SdkUrl_TrailingSlash_Stripped() {
-        var url = BridgeWorkSecretDecoder.BuildCCRv2SdkUrl("https://api.test.com/", "session-4");
+        var url = BridgeWorkSecretDecoder.BuildCCRv2SdkUrl("https://api.test.com/", SessionId.From("session-4"));
         Assert.Equal("https://api.test.com/v1/code/sessions/session-4", url);
     }
 

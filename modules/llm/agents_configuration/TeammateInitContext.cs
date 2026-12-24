@@ -100,5 +100,5 @@ public interface ITeammateInitService {
     /// <summary>
     /// 初始化队友钩子：应用团队权限 + 注册 Stop Hook 用于空闲通知
     /// </summary>
-    Task InitializeTeammateHooksAsync(TeamId teamId, AgentId agentId, string sessionId, CancellationToken cancellationToken = default);
+    Task InitializeTeammateHooksAsync(TeamId teamId, AgentId agentId, SessionId sessionId, CancellationToken cancellationToken = default);
 }

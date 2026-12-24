@@ -7,7 +7,7 @@ public sealed class AgentTaskNotificationTests {
             TaskId = TaskId.From("agent-123"),
             Status = "completed",
             Description = "Check README",
-            ToolUseId = "call_abc",
+            ToolUseId = ToolUseId.From("call_abc"),
             Output = "README found with 100 lines",
             ExecutionTimeMs = 5000,
             Role = AgentRole.Executor,

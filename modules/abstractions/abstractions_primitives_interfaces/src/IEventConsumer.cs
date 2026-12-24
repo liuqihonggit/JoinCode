@@ -25,7 +25,7 @@ public interface IEventConsumer {
     /// <summary>
     /// 工具调用开始
     /// </summary>
-    void OnToolStart(string toolName, string? toolCallId, string? arguments);
+    void OnToolStart(string toolName, ToolCallId? toolCallId, string? arguments);
 
     /// <summary>
     /// 工具调用结束
@@ -36,7 +36,7 @@ public interface IEventConsumer {
     /// <param name="isError">是否失败</param>
     /// <param name="patch">结构化补丁（编辑类工具）</param>
     /// <param name="errorCode">结构化错误码 — 权限拒绝等判定必须靠它，禁止用结果文本猜（TASK125）</param>
-    void OnToolEnd(string toolName, string? resultText, string? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null);
+    void OnToolEnd(string toolName, string? resultText, ToolCallId? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null);
 
     /// <summary>
     /// 工具调用进度
@@ -69,11 +69,9 @@ public interface IEventConsumer {
     /// 子代理启动（DSG041 批1 — 协议本体先扩，投影层后跟；默认空实现 — 既有实现方零改动，
     /// 默认实现须经接口类型调用才可见）
     /// </summary>
-    /// <param name="subagentId">子代理标识（事件路由键，分组渲染 AddAgent 键）</param>
-    /// <param name="agentType">代理类型（组头同型拼接 + 八色取色键）</param>
+    /// <param name="agent">代理身份对象（AgentId + 显示名/类型 + 角色 + 变体），不拆成 AgentId + agentType 散参</param>
     /// <param name="description">任务描述（状态行括号段）</param>
-    /// <param name="role">代理角色（executor/researcher/planner 等）；null = 未提供</param>
-    void OnSubagentStarted(string subagentId, string agentType, string description, string? role = null) { }
+    void OnSubagentStarted(AgentCoreIdentity agent, string description) { }
 
     /// <summary>
     /// 子代理工具活动（DSG041 批1 — Started 与 Finished 间的过程事件；默认空实现）
@@ -82,7 +80,7 @@ public interface IEventConsumer {
     /// <param name="toolName">工具名</param>
     /// <param name="summary">活动摘要（参数/结果/进度文本）</param>
     /// <param name="tokenGain">令牌增量（批2 通道接通后填充真实值；批1 恒 0）</param>
-    void OnSubagentToolUse(string subagentId, string toolName, string summary, int tokenGain) { }
+    void OnSubagentToolUse(AgentId subagentId, string toolName, string summary, int tokenGain) { }
 
     /// <summary>
     /// 子代理完成（DSG041 批1 — 终态定格；默认空实现）
@@ -94,7 +92,7 @@ public interface IEventConsumer {
     /// 0 = 无 usage 数据（FinalizePending 等兜底路径），消费方保持原累计值）</param>
     /// <param name="usage">子代理完整 token 用量（含 prompt/completion/cache_read/cache_creation/reasoning）；
     /// null = 无 usage 数据。NDJSON 消费方可据此显示子代理 token 详情</param>
-    void OnSubagentFinished(string subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) { }
+    void OnSubagentFinished(AgentId subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) { }
 
     /// <summary>
     /// 上下文窗口余量上报（M8-7 — 每回合 Done 后消费侧 footer 告警显示；默认空实现，
@@ -153,7 +151,7 @@ public interface IEventConsumer {
     /// <param name="hookId">Hook 标识</param>
     /// <param name="hookName">Hook 名称</param>
     /// <param name="hookEvent">Hook 事件类型</param>
-    void OnHookStarted(string hookId, string hookName, string hookEvent) { }
+    void OnHookStarted(HookId hookId, string hookName, string hookEvent) { }
 
     /// <summary>
     /// Hook 执行进度更新（TASK073 Phase 3 — 对齐基准侧 system/hook_progress 事件；
@@ -164,7 +162,7 @@ public interface IEventConsumer {
     /// <param name="hookEvent">Hook 事件类型</param>
     /// <param name="stdout">标准输出</param>
     /// <param name="stderr">标准错误输出</param>
-    void OnHookProgress(string hookId, string hookName, string hookEvent, string? stdout, string? stderr) { }
+    void OnHookProgress(HookId hookId, string hookName, string hookEvent, string? stdout, string? stderr) { }
 
     /// <summary>
     /// Hook 执行完成（TASK073 Phase 3 — 对齐基准侧 system/hook_response 事件；
@@ -178,7 +176,7 @@ public interface IEventConsumer {
     /// <param name="stderr">标准错误输出</param>
     /// <param name="exitCode">退出码</param>
     /// <param name="outcome">执行结果（success/error/cancelled）</param>
-    void OnHookResponse(string hookId, string hookName, string hookEvent, string? output, string? stdout, string? stderr, int? exitCode, string outcome) { }
+    void OnHookResponse(HookId hookId, string hookName, string hookEvent, string? output, string? stdout, string? stderr, int? exitCode, string outcome) { }
 
     /// <summary>
     /// 速率限制事件（TASK073 Phase 3 — 对齐基准侧 rate_limit_event 事件；
@@ -199,7 +197,7 @@ public interface IEventConsumer {
     /// <param name="taskType">任务类型；null = 未提供</param>
     /// <param name="workflowName">工作流名称；null = 未提供</param>
     /// <param name="prompt">任务提示词；null = 未提供</param>
-    void OnTaskStarted(TaskId taskId, string description, string? toolUseId = null, string? taskType = null, string? workflowName = null, string? prompt = null) { }
+    void OnTaskStarted(TaskId taskId, string description, ToolUseId? toolUseId = null, string? taskType = null, string? workflowName = null, string? prompt = null) { }
 
     /// <summary>
     /// 任务进度更新（TASK073 Phase 3 — 对齐基准侧 system/task_progress 事件；
@@ -210,7 +208,7 @@ public interface IEventConsumer {
     /// <param name="toolUseId">关联的工具调用标识；null = 未提供</param>
     /// <param name="lastToolName">最后使用的工具名称；null = 未提供</param>
     /// <param name="summary">任务摘要；null = 未提供</param>
-    void OnTaskProgress(TaskId taskId, string description, string? toolUseId = null, string? lastToolName = null, string? summary = null) { }
+    void OnTaskProgress(TaskId taskId, string description, ToolUseId? toolUseId = null, string? lastToolName = null, string? summary = null) { }
 
     /// <summary>
     /// 任务完成通知（TASK073 Phase 3 — 对齐基准侧 system/task_notification 事件；
@@ -221,7 +219,7 @@ public interface IEventConsumer {
     /// <param name="summary">任务摘要</param>
     /// <param name="toolUseId">关联的工具调用标识；null = 未提供</param>
     /// <param name="outputFile">输出文件路径；null = 未提供</param>
-    void OnTaskNotification(TaskId taskId, string status, string summary, string? toolUseId = null, string? outputFile = null) { }
+    void OnTaskNotification(TaskId taskId, string status, string summary, ToolUseId? toolUseId = null, string? outputFile = null) { }
 
     /// <summary>
     /// 状态消息（TASK073 Phase 3 — 对齐基准侧 system/status 事件；
@@ -299,7 +297,7 @@ public interface IEventConsumer {
     /// </summary>
     /// <param name="eventJson">原始 LLM 流式事件 JSON</param>
     /// <param name="parentToolUseId">父工具调用 ID（子代理场景下设置，主对话为 null）</param>
-    void OnStreamEvent(System.Text.Json.JsonElement eventJson, string? parentToolUseId = null) { }
+    void OnStreamEvent(System.Text.Json.JsonElement eventJson, ToolUseId? parentToolUseId = null) { }
 }
 
 /// <summary>

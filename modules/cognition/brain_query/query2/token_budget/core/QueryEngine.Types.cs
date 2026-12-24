@@ -23,7 +23,7 @@ internal sealed class ToolCallRequest {
     /// <summary>获取或设置工具名称</summary>
     public string ToolName { get; set; } = string.Empty;
     /// <summary>获取或设置工具调用 ID</summary>
-    public string? ToolCallId { get; set; }
+    public ToolCallId? ToolCallId { get; set; }
     /// <summary>获取或设置原始参数字符串</summary>
     public string? RawArguments { get; set; }
     /// <summary>获取或设置解析后的参数字典</summary>

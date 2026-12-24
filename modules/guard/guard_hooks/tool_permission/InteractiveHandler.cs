@@ -168,7 +168,7 @@ public sealed partial class InteractiveHandler : ServiceEntity {
         if (@params.BridgeCallbacks == null) return;
 
         var ctx = @params.Context;
-        var bridgeRequestId = Guid.NewGuid().ToString();
+        var bridgeRequestId = RequestId.New();
 
         // PermissionUpdate → PermissionCallbackUpdate 映射
         var bridgeSuggestions = @params.Result.Suggestions?.ConvertAll(s =>

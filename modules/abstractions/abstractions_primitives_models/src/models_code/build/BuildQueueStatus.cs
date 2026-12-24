@@ -17,7 +17,7 @@ public sealed record BuildQueueStatus {
     /// <summary>
     /// 当前编译 ID
     /// </summary>
-    public string? CurrentBuildId { get; init; }
+    public BuildId? CurrentBuildId { get; init; }
 
     /// <summary>
     /// 当前编译的 Agent ID

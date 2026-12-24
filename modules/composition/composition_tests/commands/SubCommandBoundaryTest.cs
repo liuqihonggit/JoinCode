@@ -43,7 +43,7 @@ public sealed class SubCommandBoundaryTest {
 
         await CommandTestHarness.CaptureOutputAsync(() => new TagCommand().ExecuteAsync(context));
 
-        tags.Verify(t => t.AddTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never,
+        tags.Verify(t => t.AddTag(It.IsAny<SessionId>(), It.IsAny<string>()), Times.Never,
             "address 命中的是未知操作，不能把 ress 当标签名写进去");
     }
 
@@ -52,7 +52,7 @@ public sealed class SubCommandBoundaryTest {
     public async Task TagCommand_AddWithName_AddsTag() {
         var tags = new Mock<ISessionTagService>();
         tags.Setup(t => t.InitializeAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        tags.Setup(t => t.AddTag(It.IsAny<string>(), It.IsAny<string>())).Returns(true);
+        tags.Setup(t => t.AddTag(It.IsAny<SessionId>(), It.IsAny<string>())).Returns(true);
         var services = new CommandServices {
             ChatService = Mock.Of<IChatService>(),
             CodeService = Mock.Of<ICodeService>(),
@@ -65,6 +65,6 @@ public sealed class SubCommandBoundaryTest {
 
         await CommandTestHarness.CaptureOutputAsync(() => new TagCommand().ExecuteAsync(context));
 
-        tags.Verify(t => t.AddTag(It.IsAny<string>(), "foo"), Times.Once);
+        tags.Verify(t => t.AddTag(It.IsAny<SessionId>(), "foo"), Times.Once);
     }
 }

@@ -36,7 +36,7 @@ internal sealed class SubagentStopHookRunner {
         if (_subagentStopHookManager is not null) {
             var subAgentContext = _subAgentContextAccessor.Current;
             var agentType = subAgentContext?.Role.ToValue() ?? AgentRole.Executor.ToValue();
-            var sessionId = subAgentContext?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
+            var sessionId = subAgentContext?.SessionId ?? SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
 
             var context = new SubagentStopHookContext {
                 SessionId = sessionId,

@@ -10,9 +10,9 @@ internal sealed class LsmEmbeddingPersistence : IEmbeddingPersistence {
     private PithosKvStore? _incrementalStore;
     private string? _incrementalDir;
 
-    private static byte[] KeyVector(string chunkId) => Encoding.UTF8.GetBytes($"v:{chunkId}");
-    private static byte[] KeyMeta(string chunkId) => Encoding.UTF8.GetBytes($"m:{chunkId}");
-    private static byte[] KeyHash(string chunkId) => Encoding.UTF8.GetBytes($"h:{chunkId}");
+    private static byte[] KeyVector(ChunkId chunkId) => Encoding.UTF8.GetBytes($"v:{chunkId.Value}");
+    private static byte[] KeyMeta(ChunkId chunkId) => Encoding.UTF8.GetBytes($"m:{chunkId.Value}");
+    private static byte[] KeyHash(ChunkId chunkId) => Encoding.UTF8.GetBytes($"h:{chunkId.Value}");
     private static readonly byte[] KeyGraph = Encoding.UTF8.GetBytes("g:graph");
     private static readonly byte[] KeyDims = Encoding.UTF8.GetBytes("s:dims");
 
@@ -106,11 +106,11 @@ internal sealed class LsmEmbeddingPersistence : IEmbeddingPersistence {
 
         var graphBytes = await store.GetAsync(KeyGraph, ct).ConfigureAwait(false);
 
-        var chunks = new List<(string, float[], ChunkMetadata, string)>(vectors.Count);
+        var chunks = new List<(ChunkId, float[], ChunkMetadata, string)>(vectors.Count);
         foreach (var (chunkId, vec) in vectors) {
             if (!metas.TryGetValue(chunkId, out var meta)) continue;
             hashes.TryGetValue(chunkId, out var hash);
-            chunks.Add((chunkId, vec, meta, hash ?? string.Empty));
+            chunks.Add((ChunkId.From(chunkId), vec, meta, hash ?? string.Empty));
         }
 
         return new EmbeddingSnapshot {
@@ -124,7 +124,7 @@ internal sealed class LsmEmbeddingPersistence : IEmbeddingPersistence {
     private static byte[] SerializeMeta(ChunkMetadata meta) {
         using var ms = new MemoryStream();
         using var bw = new BinaryWriter(ms, Encoding.UTF8);
-        bw.Write(meta.ChunkId);
+        bw.Write(meta.ChunkId.Value);
         bw.Write(meta.FilePath);
         bw.Write(meta.SymbolFqn);
         bw.Write(meta.SymbolKind ?? string.Empty);
@@ -154,7 +154,7 @@ internal sealed class LsmEmbeddingPersistence : IEmbeddingPersistence {
     private static ChunkMetadata DeserializeMeta(byte[] data) {
         using var ms = new MemoryStream(data);
         using var br = new BinaryReader(ms, Encoding.UTF8);
-        var chunkId = br.ReadString();
+        var chunkId = ChunkId.From(br.ReadString());
         var filePath = br.ReadString();
         var symbolFqn = br.ReadString();
         var symbolKind = br.ReadString();
@@ -203,9 +203,9 @@ internal sealed class LsmEmbeddingPersistence : IEmbeddingPersistence {
 
     /// <summary>增量写入单个 chunk — 自动打开/复用 LSM 存储，无需显式打开。</summary>
 
-    public async Task PersistChunkAsync(string dirPath, string chunkId, float[] vector, ChunkMetadata meta, string hash, CancellationToken ct) {
+    public async Task PersistChunkAsync(string dirPath, ChunkId chunkId, float[] vector, ChunkMetadata meta, string hash, CancellationToken ct) {
         ArgumentNullException.ThrowIfNull(dirPath);
-        ArgumentNullException.ThrowIfNull(chunkId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(chunkId.Value);
         await EnsureStoreOpenAsync(dirPath, ct).ConfigureAwait(false);
         var store = _incrementalStore ?? throw new InvalidOperationException("增量嵌入存储未初始化");
         var vectorBytes = MemoryMarshal.AsBytes(vector.AsSpan()).ToArray();
@@ -217,9 +217,9 @@ internal sealed class LsmEmbeddingPersistence : IEmbeddingPersistence {
 
     /// <summary>增量删除单个 chunk — 自动打开/复用 LSM 存储，写入墓碑标记。</summary>
 
-    public async Task DeleteChunkAsync(string dirPath, string chunkId, CancellationToken ct) {
+    public async Task DeleteChunkAsync(string dirPath, ChunkId chunkId, CancellationToken ct) {
         ArgumentNullException.ThrowIfNull(dirPath);
-        ArgumentNullException.ThrowIfNull(chunkId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(chunkId.Value);
         await EnsureStoreOpenAsync(dirPath, ct).ConfigureAwait(false);
         var store = _incrementalStore ?? throw new InvalidOperationException("增量嵌入存储未初始化");
         await store.DeleteAsync(KeyVector(chunkId), ct).ConfigureAwait(false);

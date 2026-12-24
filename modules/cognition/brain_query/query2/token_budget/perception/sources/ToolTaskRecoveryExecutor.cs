@@ -45,7 +45,7 @@ public sealed class ToolTaskRecoveryExecutor {
         if (restarted is null)
             return null;
 
-        (_onRestarted ?? onRestarted)?.Invoke(restarted, snapshot.ToolName, snapshot.SessionId);
+        (_onRestarted ?? onRestarted)?.Invoke(restarted, snapshot.ToolName, snapshot.SessionId?.Value);
         return restarted;
     }
 }

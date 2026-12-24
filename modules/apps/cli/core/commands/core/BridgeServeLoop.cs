@@ -49,13 +49,13 @@ internal static class BridgeServeLoop {
         /// <summary>构造在途查询槽。</summary>
         /// <param name="queryId">查询身份（字典键，与之一致）。</param>
         /// <param name="cts">该查询的取消源（所有权转移给本类）。</param>
-        public TurnRun(string queryId, CancellationTokenSource cts) {
+        public TurnRun(QueryId queryId, CancellationTokenSource cts) {
             QueryId = queryId;
             Cts = cts;
         }
 
         /// <summary>查询身份。</summary>
-        public string QueryId { get; }
+        public QueryId QueryId { get; }
 
         /// <summary>该查询的取消源。</summary>
         public CancellationTokenSource Cts { get; }
@@ -100,7 +100,7 @@ internal static class BridgeServeLoop {
             await backgroundPump.StartAsync().ConfigureAwait(false);
         }
 
-        var runs = new ConcurrentDictionary<string, TurnRun>(StringComparer.Ordinal);
+        var runs = new ConcurrentDictionary<QueryId, TurnRun>();
         var exit = false;
         ulong? lastProcessedSeq = null;
 
@@ -136,7 +136,7 @@ internal static class BridgeServeLoop {
 
     /// <summary>取消并等待全部在途查询收尾（quit/Eof/外部取消共用出口 — 顺序不承诺）。</summary>
     /// <param name="runs">在途查询表（回合任务各自把终态翻译为事件，此处不会抛）。</param>
-    private static async Task CancelAllQueriesAsync(ConcurrentDictionary<string, TurnRun> runs) {
+    private static async Task CancelAllQueriesAsync(ConcurrentDictionary<QueryId, TurnRun> runs) {
         foreach (var run in runs.Values)
             run.Cancel();
 
@@ -151,7 +151,7 @@ internal static class BridgeServeLoop {
     private static bool DispatchRequest(
         Cli.Bridge.BridgeRequest request,
         TextWriter stdout,
-        ConcurrentDictionary<string, TurnRun> runs,
+        ConcurrentDictionary<QueryId, TurnRun> runs,
         TurnExecutor executeTurn,
         PermissionModeApplier? applyPermissionMode,
         BackgroundTaskEventPump? backgroundPump,
@@ -166,8 +166,8 @@ internal static class BridgeServeLoop {
                 }
 
                 // ADR 0165：旧请求无 queryId 时生成一个，保证本查询所有事件归因一致
-                var queryId = string.IsNullOrWhiteSpace(request.QueryId)
-                    ? $"q-{Guid.NewGuid():N}"
+                var queryId = request.QueryId is null || request.QueryId.IsEmpty
+                    ? QueryId.New()
                     : request.QueryId;
                 var run = new TurnRun(queryId, new CancellationTokenSource());
                 if (!runs.TryAdd(queryId, run)) {
@@ -187,7 +187,7 @@ internal static class BridgeServeLoop {
                 onInterrupt?.Invoke();
                 // ADR 0165：定向取消 — 带 queryId 时只取消该查询；未命中视为过期/他人的打断（迟到的 Esc
                 // 不得误杀新提交）。无 queryId 是旧客户端语义：取消全部在途。
-                if (request.QueryId is { } target) {
+                if (request.QueryId is { IsEmpty: false } target) {
                     if (runs.TryGetValue(target, out var targeted))
                         targeted.Cancel();
                     return false;
@@ -256,7 +256,7 @@ internal static class BridgeServeLoop {
     /// 泵内部吞查询异常，快照失败不杀回合收尾）。</summary>
     private static async Task RunTurnAsync(
         TextWriter stdout,
-        ConcurrentDictionary<string, TurnRun> runs,
+        ConcurrentDictionary<QueryId, TurnRun> runs,
         TurnRun run,
         BridgeEventConsumer consumer,
         TurnExecutor executeTurn,

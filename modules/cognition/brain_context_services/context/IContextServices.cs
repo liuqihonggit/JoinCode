@@ -27,7 +27,7 @@ internal interface IContextFoldService {
     Task<ContextFoldResult> FoldIfNeededAsync(
         ContextFoldDecision decision,
         AgentId? agentId,
-        string? sessionId,
+        SessionId? sessionId,
         CancellationToken cancellationToken);
 }
 
@@ -39,18 +39,18 @@ internal interface IRewindService {
     /// <summary>撤回最后一轮对话（SP-3 安全点），移除最近的用户-助手消息对</summary>
     /// <param name="sessionId">目标会话（null = 当前指针，ADR 0167）</param>
     /// <returns>撤回结果</returns>
-    RewindResult RewindLastTurn(string? sessionId);
+    RewindResult RewindLastTurn(SessionId? sessionId);
 
     /// <summary>撤回到指定消息索引（SP-5 安全点），移除该索引之后的所有消息</summary>
     /// <param name="messageIndex">保留的消息数量</param>
     /// <param name="sessionId">目标会话（null = 当前指针，ADR 0167）</param>
     /// <returns>撤回结果</returns>
-    RewindResult RewindToMessageIndex(int messageIndex, string? sessionId);
+    RewindResult RewindToMessageIndex(int messageIndex, SessionId? sessionId);
 
     /// <summary>撤回到会话初始状态（SP-0 安全点），清空所有对话消息</summary>
     /// <param name="sessionId">目标会话（null = 当前指针，ADR 0167）</param>
     /// <returns>撤回结果</returns>
-    RewindResult RewindToStart(string? sessionId);
+    RewindResult RewindToStart(SessionId? sessionId);
 }
 
 /// <summary>
@@ -62,10 +62,10 @@ internal interface IContextPersistenceService {
     /// <summary>从持久化存储加载聊天上下文，恢复系统提示词和对话历史</summary>
     /// <param name="sessionId">当前会话标识，用于加载会话元数据</param>
     /// <param name="cancellationToken">取消令牌</param>
-    Task LoadAsync(string sessionId, CancellationToken cancellationToken);
+    Task LoadAsync(SessionId sessionId, CancellationToken cancellationToken);
 
     /// <summary>将当前聊天上下文持久化保存，包括系统提示词、对话历史和会话统计</summary>
     /// <param name="sessionId">当前会话标识，用于保存会话元数据</param>
     /// <param name="cancellationToken">取消令牌</param>
-    Task SaveAsync(string sessionId, CancellationToken cancellationToken);
+    Task SaveAsync(SessionId sessionId, CancellationToken cancellationToken);
 }

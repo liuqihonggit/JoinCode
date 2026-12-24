@@ -26,7 +26,7 @@ public class WorkflowTaskExecutorTests {
             .ReturnsAsync(toolResult);
 
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-001",
+            WorkflowId = WorkflowId.From("wf-001"),
             Steps = new List<WorkflowStep>
             {
                 new()
@@ -42,7 +42,7 @@ public class WorkflowTaskExecutorTests {
 
         var result = await _executor.ExecuteWorkflowAsync(definition).ConfigureAwait(true);
 
-        result.WorkflowId.Should().Be("wf-001");
+        result.WorkflowId.Should().Be(WorkflowId.From("wf-001"));
         result.Status.Should().Be(TaskExecutionStatus.Completed);
     }
 
@@ -56,7 +56,7 @@ public class WorkflowTaskExecutorTests {
     [Fact]
     public async Task ExecuteWorkflowAsync_ToolCallStepWithoutToolName_ShouldReturnFailedResult() {
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-002",
+            WorkflowId = WorkflowId.From("wf-002"),
             Steps = new List<WorkflowStep>
             {
                 new()
@@ -87,7 +87,7 @@ public class WorkflowTaskExecutorTests {
             .ReturnsAsync(toolResult);
 
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-cancel",
+            WorkflowId = WorkflowId.From("wf-cancel"),
             Steps = new List<WorkflowStep>
             {
                 new()
@@ -103,17 +103,17 @@ public class WorkflowTaskExecutorTests {
 
         await _executor.ExecuteWorkflowAsync(definition).ConfigureAwait(true);
 
-        await _executor.CancelWorkflowAsync("wf-cancel").ConfigureAwait(true);
+        await _executor.CancelWorkflowAsync(WorkflowId.From("wf-cancel")).ConfigureAwait(true);
 
-        var status = await _executor.GetWorkflowStatusAsync("wf-cancel").ConfigureAwait(true);
+        var status = await _executor.GetWorkflowStatusAsync(WorkflowId.From("wf-cancel")).ConfigureAwait(true);
         status.State.Should().Be(TaskExecutionStatus.Failed);
     }
 
     [Fact]
     public async Task GetWorkflowStatusAsync_NonExistentWorkflow_ShouldReturnFailedStatus() {
-        var status = await _executor.GetWorkflowStatusAsync("nonexistent").ConfigureAwait(true);
+        var status = await _executor.GetWorkflowStatusAsync(WorkflowId.From("nonexistent")).ConfigureAwait(true);
 
-        status.WorkflowId.Should().Be("nonexistent");
+        status.WorkflowId.Should().Be(WorkflowId.From("nonexistent"));
         status.State.Should().Be(TaskExecutionStatus.Failed);
         status.CompletedSteps.Should().Be(0);
         status.TotalSteps.Should().Be(0);
@@ -140,7 +140,7 @@ public class WorkflowTaskExecutorTests {
             .Returns(Task.CompletedTask);
 
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-agent",
+            WorkflowId = WorkflowId.From("wf-agent"),
             Steps = new List<WorkflowStep>
             {
                 new()
@@ -168,7 +168,7 @@ public class WorkflowTaskExecutorTests {
     [Fact]
     public async Task ExecuteWorkflowAsync_ConditionalStep_ShouldEvaluateCondition() {
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-cond",
+            WorkflowId = WorkflowId.From("wf-cond"),
             Steps = new List<WorkflowStep>
             {
                 new()
@@ -213,7 +213,7 @@ public class WorkflowTaskExecutorTests {
             .ReturnsAsync(toolResult);
 
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-gateway-guard",
+            WorkflowId = WorkflowId.From("wf-gateway-guard"),
             Steps = new List<WorkflowStep>
             {
                 new()
@@ -260,7 +260,7 @@ public class WorkflowTaskExecutorTests {
             .ThrowsAsync(apiEx);
 
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-errorcode",
+            WorkflowId = WorkflowId.From("wf-errorcode"),
             Steps = new List<WorkflowStep>
             {
                 new()
@@ -300,7 +300,7 @@ public class WorkflowTaskExecutorTests {
             .ThrowsAsync(new InvalidOperationException("boom"));
 
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-plain",
+            WorkflowId = WorkflowId.From("wf-plain"),
             Steps = new List<WorkflowStep>
             {
                 new()
@@ -343,7 +343,7 @@ public class WorkflowTaskExecutorTests {
             });
 
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-retry",
+            WorkflowId = WorkflowId.From("wf-retry"),
             Steps = new List<WorkflowStep>
             {
                 new()

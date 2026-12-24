@@ -23,7 +23,7 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         var housekeeping = await RunHousekeepingAsync(host, ct).ConfigureAwait(false);
 
         var ctxMgr = host.Services.GetRequiredService<IChatContextManager>();
-        housekeeping?.CleanupOldImageCaches(ctxMgr.SessionId);
+        housekeeping?.CleanupOldImageCaches(ctxMgr.SessionId.Value);
         var smp = host.Services.GetRequiredService<StreamMiddlewarePipeline<ChatMiddlewareContext, ChatStreamEvent>>();
         var cpm = host.Services.GetRequiredService<ChatPromptManager>();
         var ss = host.Services.GetRequiredService<SessionStats>();
@@ -109,7 +109,7 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
     }
 
     private static async Task<CliSession> CreateSessionAsync(
-        IHost host, StartupContext context, Cli.EngineServiceContext services, string? engineSessionId, CancellationToken ct) {
+        IHost host, StartupContext context, Cli.EngineServiceContext services, SessionId? engineSessionId, CancellationToken ct) {
         var session = new CliSession(
             host.Services.GetRequiredService<IChatService>(),
             host.Services.GetRequiredService<ICodeService>(),

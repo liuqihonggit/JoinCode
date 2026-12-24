@@ -56,7 +56,7 @@ public sealed class BridgeTokenRefreshSchedulerBehaviorTests {
             provider);
 
         // expires_in=10s, buffer 默认 60s → 裸 delay = -50s → 必须 clamp 到 30s（旧实现立即 DoRefresh 紧循环）
-        scheduler.ScheduleFromExpiresIn("s1", expiresInSeconds: 10);
+        scheduler.ScheduleFromExpiresIn(global::JoinCode.Abstractions.Ids.SessionId.From("s1"), expiresInSeconds: 10);
         // 命令消费异步 — Dispose 与消费竞态（CI 实证 Created 偶发 0），先条件等待 timer 落地
         System.Threading.SpinWait.SpinUntil(() => provider.Created.Count >= 1, TimeSpan.FromSeconds(5))
             .Should().BeTrue("ScheduleFromDelayCmd 应在 5s 内被消费并创建 timer");
@@ -74,7 +74,7 @@ public sealed class BridgeTokenRefreshSchedulerBehaviorTests {
             provider);
 
         // expires_in=3600s - buffer 300s = 3300s > 30s → 不受钳制影响
-        scheduler.ScheduleFromExpiresIn("s1", expiresInSeconds: 3600);
+        scheduler.ScheduleFromExpiresIn(global::JoinCode.Abstractions.Ids.SessionId.From("s1"), expiresInSeconds: 3600);
         System.Threading.SpinWait.SpinUntil(() => provider.Created.Count >= 1, TimeSpan.FromSeconds(5))
             .Should().BeTrue("ScheduleFromDelayCmd 应在 5s 内被消费并创建 timer");
         await scheduler.DisposeAsync().ConfigureAwait(true);
@@ -89,7 +89,7 @@ public sealed class BridgeTokenRefreshSchedulerBehaviorTests {
         var provider = new RecordingTimeProvider();
         await using var scheduler = CreateScheduler(provider);
 
-        scheduler.ScheduleFromExpiresIn("s1", expiresInSeconds: 10);
+        scheduler.ScheduleFromExpiresIn(global::JoinCode.Abstractions.Ids.SessionId.From("s1"), expiresInSeconds: 10);
         FireWhenAvailable(scheduler, provider, 0); // 触发首次 DoRefresh → 失败 1
         FireWhenAvailable(scheduler, provider, 1); // 失败 2（60s 重试 timer）
         FireWhenAvailable(scheduler, provider, 2); // 失败 3 → 达上限放弃
@@ -115,7 +115,7 @@ public sealed class BridgeTokenRefreshSchedulerBehaviorTests {
         var provider = new RecordingTimeProvider();
         await using var scheduler = CreateScheduler(provider);
 
-        scheduler.ScheduleFromExpiresIn("s1", expiresInSeconds: 10);
+        scheduler.ScheduleFromExpiresIn(global::JoinCode.Abstractions.Ids.SessionId.From("s1"), expiresInSeconds: 10);
         FireWhenAvailable(scheduler, provider, 0); // 失败 1
         FireWhenAvailable(scheduler, provider, 1); // 失败 2
         FireWhenAvailable(scheduler, provider, 2); // 成功 → OnRefresh + Schedule(jwt)

@@ -414,7 +414,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
                 }
             }
 
-            var sessionId = _definition.ParentSessionId ?? _owner._subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
+            var sessionId = _definition.ParentSessionId is not null ? SessionId.From(_definition.ParentSessionId) : (_owner._subAgentContextAccessor.Current?.SessionId ?? SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId));
             _owner._messageBroker.RegisterAgent(AgentId.From(_teammateId.Value), sessionId);
             _brokerRegistered = true;
             _owner._cleanupHelper.StartMailboxPollingIfNeeded(_teammateId);
@@ -440,7 +440,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
                 ContentReplacementState = _owner._subAgentContextAccessor.Current?.ContentReplacementState?.Clone(),
                 // 会话归属：definition 里已有父会话（agent 工具派发时写入），优先用它 ——
                 // 只兜到进程默认会话会让子代理的托管工具任务记到错的会话上（面板看不到、完成不唤醒）
-                SessionId = _definition.ParentSessionId ?? _owner._subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId,
+                SessionId = _definition.ParentSessionId is not null ? SessionId.From(_definition.ParentSessionId) : (_owner._subAgentContextAccessor.Current?.SessionId ?? SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId)),
             };
 
         private async Task SetupWorktreeAsync(IAgent agent) {
@@ -462,13 +462,13 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
             }
         }
 
-        private TeammateState CreateTeammateState(IAgent agent, CancellationTokenSource lifecycleCts, string sessionId) {
+        private TeammateState CreateTeammateState(IAgent agent, CancellationTokenSource lifecycleCts, SessionId sessionId) {
             var teammateMeta = new TeammateMeta {
                 AgentName = _teammateId.Value,
                 TeamName = _definition.TeamName ?? "default",
                 Color = _definition.Color,
                 PlanModeRequired = _definition.PlanModeRequired,
-                ParentSessionId = _definition.ParentSessionId ?? sessionId,
+                ParentSessionId = _definition.ParentSessionId ?? sessionId.Value,
                 IsInProcess = true
             };
 

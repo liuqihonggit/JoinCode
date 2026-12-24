@@ -81,9 +81,9 @@ public sealed class DoctorCommandTest {
         disconnected.Setup(c => c.IsConnected).Returns(false);
         disconnected.Setup(c => c.ServerInfo).Returns((Implementation?)null);
 
-        var clients = new Dictionary<string, IMcpClient> {
-            ["alpha"] = connected.Object,
-            ["beta"] = disconnected.Object,
+        var clients = new Dictionary<ClientId, IMcpClient> {
+            [ClientId.From("alpha")] = connected.Object,
+            [ClientId.From("beta")] = disconnected.Object,
         };
         var registry = new Mock<IMcpToolRegistry>();
         registry.Setup(r => r.GetLocalToolCountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(2);

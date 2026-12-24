@@ -5,8 +5,8 @@ namespace Services.Build;
 /// 保证同一 BuildId 在两个字典中的生命周期一致（同时添加、同时移除）。
 /// </summary>
 internal sealed class BuildQueueEntryStore {
-    private readonly ConcurrentDictionary<string, BuildQueueEntry> _entries = new();
-    private readonly ConcurrentDictionary<string, TaskCompletionSource<BuildQueueResult>> _waitHandles = new();
+    private readonly ConcurrentDictionary<BuildId, BuildQueueEntry> _entries = new();
+    private readonly ConcurrentDictionary<BuildId, TaskCompletionSource<BuildQueueResult>> _waitHandles = new();
 
     /// <summary>
     /// 已注册条目数（含已完成但未移除的）。
@@ -21,7 +21,7 @@ internal sealed class BuildQueueEntryStore {
     /// <summary>
     /// 成对添加条目与等待句柄。同 BuildId 重复添加会覆盖。
     /// </summary>
-    public void Add(string buildId, BuildQueueEntry entry, TaskCompletionSource<BuildQueueResult> tcs) {
+    public void Add(BuildId buildId, BuildQueueEntry entry, TaskCompletionSource<BuildQueueResult> tcs) {
         _entries[buildId] = entry;
         _waitHandles[buildId] = tcs;
     }
@@ -30,19 +30,19 @@ internal sealed class BuildQueueEntryStore {
     /// 查找条目。
     /// </summary>
 
-    public bool TryGetEntry(string buildId, [NotNullWhen(true)] out BuildQueueEntry? entry)
+    public bool TryGetEntry(BuildId buildId, [NotNullWhen(true)] out BuildQueueEntry? entry)
         => _entries.TryGetValue(buildId, out entry);
 
     /// <summary>
     /// 查找等待句柄。
     /// </summary>
-    public bool TryGetTcs(string buildId, [MaybeNullWhen(false)] out TaskCompletionSource<BuildQueueResult> tcs)
+    public bool TryGetTcs(BuildId buildId, [MaybeNullWhen(false)] out TaskCompletionSource<BuildQueueResult> tcs)
         => _waitHandles.TryGetValue(buildId, out tcs);
 
     /// <summary>
     /// 仅移除等待句柄（条目保留用于历史查询）。
     /// </summary>
-    public bool TryRemoveTcs(string buildId, [MaybeNullWhen(false)] out TaskCompletionSource<BuildQueueResult> tcs)
+    public bool TryRemoveTcs(BuildId buildId, [MaybeNullWhen(false)] out TaskCompletionSource<BuildQueueResult> tcs)
         => _waitHandles.TryRemove(buildId, out tcs);
 
     /// <summary>

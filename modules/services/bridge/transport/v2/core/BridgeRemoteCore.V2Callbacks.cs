@@ -11,7 +11,7 @@ public static partial class BridgeRemoteCore {
     /// </summary>
     internal static void WireV2TransportCallbacks(
         IReplBridgeTransport transport,
-        string sessionId,
+        SessionId sessionId,
         BridgeCoreParams parameters,
         BridgeInitState state,
         BridgeWorkPollLoop pollLoop,
@@ -22,7 +22,7 @@ public static partial class BridgeRemoteCore {
         transport.SetOnClose(code => HandleV2Closed(code, transport, sessionId, parameters, state, pollLoop, logger));
     }
 
-    private static void HandleV2Connected(IReplBridgeTransport transport, string sessionId, BridgeCoreParams parameters, BridgeInitState state, BridgeWorkPollLoop pollLoop, ILogger? logger) {
+    private static void HandleV2Connected(IReplBridgeTransport transport, SessionId sessionId, BridgeCoreParams parameters, BridgeInitState state, BridgeWorkPollLoop pollLoop, ILogger? logger) {
         if (state.TornDown) return;
         if (pollLoop.CurrentTransport != transport) return;
         logger?.LogInformation("Bridge v2: 传输已连接");
@@ -42,7 +42,7 @@ public static partial class BridgeRemoteCore {
         }
     }
 
-    private static void HandleV2Data(string data, IReplBridgeTransport transport, string sessionId, BridgeCoreParams parameters, BridgeInitState state, CancellationToken ct) {
+    private static void HandleV2Data(string data, IReplBridgeTransport transport, SessionId sessionId, BridgeCoreParams parameters, BridgeInitState state, CancellationToken ct) {
         BridgeMessaging.HandleIngressMessage(data, state.RecentPostedUUIDs, state.RecentInboundUUIDs,
             onInboundMessage: parameters.OnInboundMessage,
             onPermissionResponse: parameters.OnPermissionResponse,
@@ -60,7 +60,7 @@ public static partial class BridgeRemoteCore {
             });
     }
 
-    private static void HandleV2Closed(int? code, IReplBridgeTransport transport, string sessionId, BridgeCoreParams parameters, BridgeInitState state, BridgeWorkPollLoop pollLoop, ILogger? logger) {
+    private static void HandleV2Closed(int? code, IReplBridgeTransport transport, SessionId sessionId, BridgeCoreParams parameters, BridgeInitState state, BridgeWorkPollLoop pollLoop, ILogger? logger) {
         if (pollLoop.CurrentTransport != transport) return;
         logger?.LogWarning("Bridge v2: 传输永久关闭 (code={Code})", code);
         var closedSeq = transport.GetLastSequenceNum();
@@ -120,8 +120,8 @@ public static partial class BridgeRemoteCore {
     /// Strategy 2: fresh session — 归档旧会话，在新环境上创建新会话
     /// </summary>
     internal static async Task<bool> ReconnectEnvironmentWithSessionAsync(
-        string sessionId,
-        string environmentId,
+        SessionId sessionId,
+        EnvironmentId environmentId,
         BridgeCoreParams parameters,
         BridgeApiClient apiClient,
         HttpClient httpClient,
@@ -214,7 +214,7 @@ public static partial class BridgeRemoteCore {
     }
 
     private static async Task<BridgeEnvironmentRegistrationResponse?> RegisterEnvironmentForReconnectAsync(
-        BridgeCoreParams parameters, string environmentId, BridgeApiClient apiClient, ILogger? logger, CancellationToken ct) {
+        BridgeCoreParams parameters, EnvironmentId environmentId, BridgeApiClient apiClient, ILogger? logger, CancellationToken ct) {
         // 传递 reuseEnvironmentId 让服务器尝试复活同一环境
         var bridgeConfig = new BridgeEnvironmentRegistration {
             BridgeId = Guid.NewGuid().ToString("N"),
@@ -247,7 +247,7 @@ public static partial class BridgeRemoteCore {
     }
 
     private static async Task<bool> TryReconnectSessionInPlaceAsync(
-        string environmentId, string sessionId, V1ReconnectState reconnectState, HttpClient httpClient, ILogger? logger, CancellationToken ct) {
+        EnvironmentId environmentId, SessionId sessionId, V1ReconnectState reconnectState, HttpClient httpClient, ILogger? logger, CancellationToken ct) {
         try {
             var result = await BridgeSessionApi.ReconnectSessionAsync(
                 reconnectState.EnvironmentId, sessionId, httpClient, ct).ConfigureAwait(false);
@@ -264,12 +264,12 @@ public static partial class BridgeRemoteCore {
     }
 
     private readonly record struct FreshSessionContext(
-        string SessionId, V1ReconnectState ReconnectState, BridgeInitState State, IFileSystem Fs, ILogger? Logger);
+        SessionId SessionId, V1ReconnectState ReconnectState, BridgeInitState State, IFileSystem Fs, ILogger? Logger);
 
     private static async Task<bool> TryReconnectWithFreshSessionAsync(
-        BridgeCoreParams parameters, string sessionId, FreshSessionContext context, CancellationToken ct) {
+        BridgeCoreParams parameters, SessionId sessionId, FreshSessionContext context, CancellationToken ct) {
         try {
-            await parameters.ArchiveSession(sessionId, ct).ConfigureAwait(false);
+            await parameters.ArchiveSession(sessionId.Value, ct).ConfigureAwait(false);
         } catch (Exception ex) {
             context.Logger?.LogWarning(ex, "Bridge v1: 归档旧会话失败（非致命）");
         }
@@ -281,7 +281,7 @@ public static partial class BridgeRemoteCore {
         if (string.IsNullOrEmpty(newSessionId)) {
             return false;
         }
-        context.ReconnectState.SessionId = newSessionId;
+        context.ReconnectState.SessionId = SessionId.From(newSessionId);
 
         if (IsReconnectAborted(context.State, ct, context.Logger, "Bridge v1: Reconnect aborted after session creation, archiving new session")) {
             try { await parameters.ArchiveSession(newSessionId, ct).ConfigureAwait(false); } catch (Exception ex) { context.Logger?.LogWarning(ex, "[BridgeRemoteCore] 中止期间归档会话失败"); }
@@ -322,7 +322,7 @@ public static partial class BridgeRemoteCore {
         try {
             var pointerService = new BridgePointerService(context.Fs, context.Logger);
             await pointerService.WriteAsync(parameters.Dir, new BridgePointer {
-                SessionId = newSessionId,
+                SessionId = SessionId.From(newSessionId),
                 EnvironmentId = context.ReconnectState.EnvironmentId,
                 Source = BridgePointerSource.Repl.ToValue(),
             }, ct).ConfigureAwait(false);

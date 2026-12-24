@@ -511,7 +511,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         if (_deps.TranscriptService is null)
             throw new InvalidOperationException("[AGT009] IAgentTranscriptService 未注册，无法恢复代理");
 
-        var sessionId = options.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
+        var sessionId = options.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
 
         var (metadata, transcript) = await LoadResumeContextAsync(sessionId, options.AgentId, cancellationToken).ConfigureAwait(false);
 
@@ -565,7 +565,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     }
 
     private async Task<(JoinCode.Abstractions.Interfaces.AgentMetadata Metadata, IEnumerable<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> Transcript)> LoadResumeContextAsync(
-        string sessionId, AgentId agentId, CancellationToken cancellationToken) {
+        SessionId sessionId, AgentId agentId, CancellationToken cancellationToken) {
         var transcriptService = _deps.TranscriptService
             ?? throw new InvalidOperationException("[AGT009] IAgentTranscriptService 未注册，无法恢复代理");
         var metadata = await transcriptService.LoadMetadataAsync(sessionId, agentId, cancellationToken).ConfigureAwait(false);
@@ -578,7 +578,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         return (metadata, transcript);
     }
 
-    private void BindResumedAgentContext(IAgent subAgent, string sessionId) {
+    private void BindResumedAgentContext(IAgent subAgent, SessionId sessionId) {
         if (subAgent.Context is not null) {
             subAgent.Context.ParentAgentId = _subAgentContextAccessor.Current?.AgentId.Value;
             subAgent.Context.SessionId = sessionId;
@@ -606,14 +606,14 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     /// 批量从 transcript 恢复所有被中断的子代理 — 列出会话下所有子代理元数据，
     /// 过滤非运行中的，逐个从 transcript.jsonl 加载历史并重新 spawn（带历史）。
     /// </summary>
-    public async Task<List<JoinCode.Abstractions.Interfaces.AgentInfo>> ResumeAllAgentsAsync(string resumePrompt, string? sessionId = null, CancellationToken cancellationToken = default) {
+    public async Task<List<JoinCode.Abstractions.Interfaces.AgentInfo>> ResumeAllAgentsAsync(string resumePrompt, SessionId? sessionId = null, CancellationToken cancellationToken = default) {
         if (_deps.TranscriptService is null)
             throw new InvalidOperationException("[AGT009] IAgentTranscriptService 未注册，无法恢复代理");
 
         var currentSessionId = _subAgentContextAccessor.Current?.SessionId;
-        var effectiveSessionId = !string.IsNullOrEmpty(sessionId) ? sessionId
-            : !string.IsNullOrEmpty(currentSessionId) ? currentSessionId
-            : global::Core.Utils.SessionIdFactory.DefaultSessionId;
+        var effectiveSessionId = sessionId is { IsEmpty: false } ? sessionId.Value
+            : currentSessionId is { IsEmpty: false } ? currentSessionId.Value
+            : global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
         var allMetadata = await _deps.TranscriptService.ListMetadataAsync(effectiveSessionId, cancellationToken).ConfigureAwait(false);
 
         var runningAgents = await GetRunningAgentsAsync(cancellationToken).ConfigureAwait(false);

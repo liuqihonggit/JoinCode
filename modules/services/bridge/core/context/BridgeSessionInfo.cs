@@ -7,12 +7,12 @@ public sealed record BridgeSessionInfo {
     /// <summary>
     /// 会话 ID
     /// </summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>
     /// 环境 ID（v2 env-less 模式为空字符串）
     /// </summary>
-    public required string EnvironmentId { get; init; }
+    public required EnvironmentId EnvironmentId { get; init; }
 
     /// <summary>
     /// 会话入口 URL

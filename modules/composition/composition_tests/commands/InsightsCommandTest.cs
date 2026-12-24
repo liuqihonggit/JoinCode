@@ -36,7 +36,7 @@ public sealed class InsightsCommandTest {
         };
         var context = new ChatCommandContext {
             Arguments = arguments,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(commandServices),
         };
@@ -51,7 +51,7 @@ public sealed class InsightsCommandTest {
     }
 
     private static InsightSessionMeta Session(string id = "session-1") => new() {
-        SessionId = id,
+        SessionId = SessionId.From(id),
         ProjectPath = "D:\\project\\w2",
         StartTime = DateTime.UtcNow.AddDays(-1),
         DurationMinutes = 42,

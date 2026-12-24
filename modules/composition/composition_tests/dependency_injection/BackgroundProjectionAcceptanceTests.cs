@@ -22,7 +22,7 @@ public sealed class BackgroundProjectionAcceptanceTests {
         var info = new ToolTimeoutInfo(
             "bash", process.Id, AgentId.From("agent-acc"),
             TimeSpan.FromSeconds(31), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(5)) {
-            SessionId = "s-acc",
+            SessionId = SessionId.From("s-acc"),
             InstanceId = key,
         };
 
@@ -64,7 +64,7 @@ public sealed class BackgroundProjectionAcceptanceTests {
         var info = new ToolTimeoutInfo(
             "bash", process.Id, AgentId.From("agent-acc"),
             TimeSpan.FromSeconds(31), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(5)) {
-            SessionId = "s-acc",
+            SessionId = SessionId.From("s-acc"),
             InstanceId = key,
         };
 
@@ -99,13 +99,13 @@ public sealed class BackgroundProjectionAcceptanceTests {
         KillThreshold: TimeSpan.FromMinutes(5),
         AgentId: AgentId.From("agent-acc")) {
         InstanceId = instanceId,
-        SessionId = "s-acc",
+        SessionId = SessionId.From("s-acc"),
     };
 
     /// <summary>会话在跑的唤醒结果 — 通知走队列而不是新轮。</summary>
     private sealed class RunningWaker : IAgentWaker {
         public Task<WakeOutcome> WakeAsync(
-            string sessionId, WakeReason reason, string text, CancellationToken ct = default) =>
+            SessionId sessionId, WakeReason reason, string text, CancellationToken ct = default) =>
             Task.FromResult(WakeOutcome.RunningNoop);
 
         public AgentWakeStats GetStats() => new(0, 0, 0, 0, 0);

@@ -123,7 +123,7 @@ public class InProcessTeammateTaskExecutorTests {
 
         await _executor.ExecuteTeammateAsync(definition).ConfigureAwait(true);
 
-        _messageBrokerMock.Verify(x => x.RegisterAgent(AgentId.From("teammate-3"), It.IsAny<string?>()), Times.Once);
+        _messageBrokerMock.Verify(x => x.RegisterAgent(AgentId.From("teammate-3"), It.IsAny<SessionId?>()), Times.Once);
         _messageBrokerMock.Verify(x => x.UnregisterAgent(AgentId.From("teammate-3")), Times.Once);
     }
 

@@ -122,10 +122,10 @@ public class MailboxBaseTest {
     [Fact]
     public async Task GetSessionId_ReturnsRegisteredSession() {
         await using var mailbox = new TestMailbox();
-        mailbox.RegisterAgent(AgentId.From("agent-1"), "session-123");
+        mailbox.RegisterAgent(AgentId.From("agent-1"), SessionId.From("session-123"));
         await WaitForRegistrationAsync(mailbox, AgentId.From("agent-1"));
 
-        mailbox.GetSessionId(AgentId.From("agent-1")).Should().Be("session-123");
+        mailbox.GetSessionId(AgentId.From("agent-1")).Should().Be(SessionId.From("session-123"));
         mailbox.GetSessionId(AgentId.From("unknown")).Should().BeNull();
     }
 

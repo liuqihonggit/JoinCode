@@ -11,7 +11,7 @@ public sealed partial class PersistentGoalRegistry : IGoalRegistry {
     private readonly IGoalStateStore? _stateStore = null;
     private readonly ILogger<PersistentGoalRegistry>? _logger;
     private GoalId? _currentGoalId;
-    private string? _sessionId;
+    private SessionId? _sessionId;
 
     /// <summary>
     /// 构造 PersistentGoalRegistry — 注入服务提供器、可选状态存储与日志记录器
@@ -29,8 +29,8 @@ public sealed partial class PersistentGoalRegistry : IGoalRegistry {
     }
 
     /// <inheritdoc />
-    public void SetSessionId(string sessionId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public void SetSessionId(SessionId sessionId) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         _sessionId = sessionId;
     }
 
@@ -40,8 +40,8 @@ public sealed partial class PersistentGoalRegistry : IGoalRegistry {
     /// <inheritdoc />
     public async Task<GoalState> StartAsync(string objective, List<string>? constraints = null, int? tokenBudget = null, CancellationToken cancellationToken = default) {
         var engine = CreateEngine();
-        if (_sessionId is not null)
-            engine.SetSessionId(_sessionId);
+        if (_sessionId is { } sessionId)
+            engine.SetSessionId(sessionId);
         var state = await engine.StartAsync(objective, constraints, tokenBudget, cancellationToken: cancellationToken).ConfigureAwait(false);
 
         _engines[state.GoalId] = engine;
@@ -75,15 +75,15 @@ public sealed partial class PersistentGoalRegistry : IGoalRegistry {
 
     /// <inheritdoc />
     public async Task RehydrateAllAsync(CancellationToken cancellationToken = default) {
-        if (_stateStore is null || _sessionId is null) return;
+        if (_stateStore is null || _sessionId is not { } sessionId) return;
         try {
-            var activeGoals = await _stateStore.GetActiveGoalsAsync(_sessionId, cancellationToken).ConfigureAwait(false);
+            var activeGoals = await _stateStore.GetActiveGoalsAsync(sessionId, cancellationToken).ConfigureAwait(false);
             if (activeGoals.Count == 0) return;
 
             foreach (var state in activeGoals) {
                 if (_engines.ContainsKey(state.GoalId)) continue;
                 var engine = CreateEngine();
-                engine.SetSessionId(_sessionId);
+                engine.SetSessionId(sessionId);
                 await engine.RehydrateAsync(cancellationToken, state.GoalId).ConfigureAwait(false);
                 _engines[state.GoalId] = engine;
             }

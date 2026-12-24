@@ -19,7 +19,7 @@ public class SubagentStopCheckpointTests {
 
     [Fact]
     public async Task ExecuteAsync_NoWorkingDir_ShouldPass() {
-        var context = new CheckpointContext { AgentId = AgentId.From("a1"), SessionId = "s1", WorkingDirectory = "" };
+        var context = new CheckpointContext { AgentId = AgentId.From("a1"), SessionId = SessionId.From("s1"), WorkingDirectory = "" };
 
         var result = await _sut.ExecuteAsync(context);
 
@@ -107,7 +107,7 @@ public class SubagentStopCheckpointTests {
 
     [Fact]
     public async Task ExecuteAsync_WithWorktreePath_ShouldUseWorktreeDir() {
-        var context = new CheckpointContext { AgentId = AgentId.From("a1"), SessionId = "s1", WorktreePath = "/tmp/worktree", WorkingDirectory = "/main" };
+        var context = new CheckpointContext { AgentId = AgentId.From("a1"), SessionId = SessionId.From("s1"), WorktreePath = "/tmp/worktree", WorkingDirectory = "/main" };
 
         _diffProviderMock.Setup(d => d.GetStagedFileNamesAsync("/tmp/worktree", It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
@@ -126,7 +126,7 @@ public class SubagentStopCheckpointTests {
     }
 
     private static CheckpointContext CreateContext() =>
-        new() { AgentId = AgentId.From("agent-001"), SessionId = "session-001", WorkingDirectory = "/repo" };
+        new() { AgentId = AgentId.From("agent-001"), SessionId = SessionId.From("session-001"), WorkingDirectory = "/repo" };
 
     private void SetupSecretScan(bool safe) {
         _diffProviderMock.Setup(d => d.GetStagedFileNamesAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -141,7 +141,7 @@ public class SubagentStopCheckpointTests {
 
     private void SetupBuild(int exitCode, string output = "") {
         var buildResult = new BuildQueueResult {
-            BuildId = "b1",
+            BuildId = BuildId.From("b1"),
             ExitCode = exitCode,
             Output = output,
             ErrorOutput = "",
@@ -151,8 +151,8 @@ public class SubagentStopCheckpointTests {
         };
 
         _buildQueueMock.Setup(b => b.SubmitAsync(It.IsAny<BuildRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync("b1");
-        _buildQueueMock.Setup(b => b.WaitAsync("b1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildId.From("b1"));
+        _buildQueueMock.Setup(b => b.WaitAsync(BuildId.From("b1"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(buildResult);
     }
 }

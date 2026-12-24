@@ -130,10 +130,8 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
     /// </summary>
     /// <param name="sessionId">会话 ID</param>
     /// <param name="ct">取消令牌</param>
-    public async Task CloseSessionAsync(string sessionId, CancellationToken ct = default) {
-        ArgumentNullException.ThrowIfNull(sessionId);
-
-        await _requestExecutor.SendWithRetryAsync(async token => {
+    public async Task CloseSessionAsync(SessionId sessionId, CancellationToken ct = default) {
+                await _requestExecutor.SendWithRetryAsync(async token => {
             var response = await _httpClient.DeleteAsync($"/sessions/{sessionId}", token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             return true;
@@ -178,12 +176,13 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
     /// 长轮询：服务器在有工作可用时才返回，否则保持连接直到超时
     /// </summary>
     public async Task<BridgeWorkItem?> PollForWorkAsync(
-        string environmentId,
+        EnvironmentId environmentId,
         CancellationToken ct = default,
         int? reclaimOlderThanMs = null) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(environmentId);
+        ArgumentNullException.ThrowIfNull(environmentId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(environmentId.Value);
 
-        if (!BridgeApiErrors.ValidateBridgeId(environmentId)) {
+        if (!BridgeApiErrors.ValidateBridgeId(environmentId.Value)) {
             throw new ArgumentException("bridgeId must match pattern: ^[a-zA-Z0-9_-]+$");
         }
 
@@ -229,20 +228,21 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
     /// TS 端使用 session_ingress_token 作为 Bearer 认证
     /// </summary>
     public async Task AcknowledgeWorkAsync(
-        string environmentId,
-        string workId,
+        EnvironmentId environmentId,
+        WorkId workId,
         string? sessionToken = null,
         CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(environmentId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(workId);
+        ArgumentNullException.ThrowIfNull(environmentId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(environmentId.Value);
+        ArgumentException.ThrowIfNullOrWhiteSpace(workId.Value);
 
-        if (!BridgeApiErrors.ValidateBridgeId(environmentId) || !BridgeApiErrors.ValidateBridgeId(workId)) {
+        if (!BridgeApiErrors.ValidateBridgeId(environmentId.Value) || !BridgeApiErrors.ValidateBridgeId(workId.Value)) {
             throw new ArgumentException("bridgeId and workId must match pattern: ^[a-zA-Z0-9_-]+$");
         }
 
         await _requestExecutor.SendWithRetryAsync(async token => {
             using var request = new HttpRequestMessage(HttpMethod.Post,
-                $"/v1/environments/bridge/{environmentId}/work/{workId}/ack");
+                $"/v1/environments/bridge/{environmentId}/work/{workId.Value}/ack");
 
             // 对齐 TS 端: sessionToken 作为 Authorization Bearer header
             if (!string.IsNullOrEmpty(sessionToken)) {
@@ -261,19 +261,20 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
     /// TS 端使用 withOAuthRetry（accessToken 认证）
     /// </summary>
     public async Task StopWorkAsync(
-        string environmentId,
-        string workId,
+        EnvironmentId environmentId,
+        WorkId workId,
         CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(environmentId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(workId);
+        ArgumentNullException.ThrowIfNull(environmentId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(environmentId.Value);
+        ArgumentException.ThrowIfNullOrWhiteSpace(workId.Value);
 
-        if (!BridgeApiErrors.ValidateBridgeId(environmentId) || !BridgeApiErrors.ValidateBridgeId(workId)) {
+        if (!BridgeApiErrors.ValidateBridgeId(environmentId.Value) || !BridgeApiErrors.ValidateBridgeId(workId.Value)) {
             throw new ArgumentException("bridgeId and workId must match pattern: ^[a-zA-Z0-9_-]+$");
         }
 
         await _requestExecutor.SendWithOAuthAndNetworkRetryAsync(async token => {
             using var request = new HttpRequestMessage(HttpMethod.Post,
-                $"/v1/environments/bridge/{environmentId}/work/{workId}/stop");
+                $"/v1/environments/bridge/{environmentId}/work/{workId.Value}/stop");
             _requestExecutor.SetAuthHeader(request);
 
             var response = await _httpClient.SendAsync(request, token).ConfigureAwait(false);
@@ -288,11 +289,12 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
     /// TS 端使用 withOAuthRetry（accessToken 认证）
     /// </summary>
     public async Task DeregisterEnvironmentAsync(
-        string environmentId,
+        EnvironmentId environmentId,
         CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(environmentId);
+        ArgumentNullException.ThrowIfNull(environmentId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(environmentId.Value);
 
-        if (!BridgeApiErrors.ValidateBridgeId(environmentId)) {
+        if (!BridgeApiErrors.ValidateBridgeId(environmentId.Value)) {
             throw new ArgumentException("bridgeId must match pattern: ^[a-zA-Z0-9_-]+$");
         }
 
@@ -314,11 +316,11 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
     /// 对齐 TS 端 headers: anthropic-version + anthropic-beta + x-organization-uuid
     /// </summary>
     public async Task ArchiveSessionAsync(
-        string sessionId,
+        SessionId sessionId,
         CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
 
-        if (!BridgeApiErrors.ValidateBridgeId(sessionId)) {
+        if (!BridgeApiErrors.ValidateBridgeId(sessionId.Value)) {
             throw new ArgumentException("sessionId must match pattern: ^[a-zA-Z0-9_-]+$");
         }
 
@@ -339,13 +341,14 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
     /// TS 端使用 withOAuthRetry（accessToken 认证）
     /// </summary>
     public async Task<BridgeReconnectResponse?> ReconnectSessionAsync(
-        string environmentId,
-        string sessionId,
+        EnvironmentId environmentId,
+        SessionId sessionId,
         CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(environmentId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        ArgumentNullException.ThrowIfNull(environmentId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(environmentId.Value);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
 
-        if (!BridgeApiErrors.ValidateBridgeId(environmentId) || !BridgeApiErrors.ValidateBridgeId(sessionId)) {
+        if (!BridgeApiErrors.ValidateBridgeId(environmentId.Value) || !BridgeApiErrors.ValidateBridgeId(sessionId.Value)) {
             throw new ArgumentException("environmentId and sessionId must match pattern: ^[a-zA-Z0-9_-]+$");
         }
 
@@ -382,20 +385,21 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
     /// TS 端使用 session_ingress_token 作为 Bearer 认证
     /// </summary>
     public async Task<BridgeHeartbeatResponse?> HeartbeatWorkAsync(
-        string environmentId,
-        string workId,
+        EnvironmentId environmentId,
+        WorkId workId,
         string? sessionToken = null,
         CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(environmentId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(workId);
+        ArgumentNullException.ThrowIfNull(environmentId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(environmentId.Value);
+        ArgumentException.ThrowIfNullOrWhiteSpace(workId.Value);
 
-        if (!BridgeApiErrors.ValidateBridgeId(environmentId) || !BridgeApiErrors.ValidateBridgeId(workId)) {
+        if (!BridgeApiErrors.ValidateBridgeId(environmentId.Value) || !BridgeApiErrors.ValidateBridgeId(workId.Value)) {
             throw new ArgumentException("bridgeId and workId must match pattern: ^[a-zA-Z0-9_-]+$");
         }
 
         try {
             using var request = new HttpRequestMessage(HttpMethod.Post,
-                $"/v1/environments/bridge/{environmentId}/work/{workId}/heartbeat");
+                $"/v1/environments/bridge/{environmentId}/work/{workId.Value}/heartbeat");
 
             // 对齐 TS 端: sessionToken 作为 Authorization Bearer header
             if (!string.IsNullOrEmpty(sessionToken)) {
@@ -422,13 +426,13 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
     /// POST /v1/sessions/{sessionId}/events
     /// </summary>
     public async Task SendPermissionResponseEventAsync(
-        string sessionId,
+        SessionId sessionId,
         BridgePermissionResponseEvent permissionEvent,
         CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         ArgumentNullException.ThrowIfNull(permissionEvent);
 
-        if (!BridgeApiErrors.ValidateBridgeId(sessionId)) {
+        if (!BridgeApiErrors.ValidateBridgeId(sessionId.Value)) {
             throw new ArgumentException("sessionId must match pattern: ^[a-zA-Z0-9_-]+$");
         }
 
@@ -453,11 +457,11 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
     /// GET /v1/sessions/{sessionId} → 提取 title 字段
     /// </summary>
     public async Task<string?> GetSessionTitleAsync(
-        string sessionId,
+        SessionId sessionId,
         CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
 
-        if (!BridgeApiErrors.ValidateBridgeId(sessionId)) {
+        if (!BridgeApiErrors.ValidateBridgeId(sessionId.Value)) {
             return null;
         }
 
@@ -491,12 +495,12 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
     /// GET /v1/sessions/{sessionId} → 返回 environment_id 等字段
     /// 用于 resume 流程获取 reuseEnvironmentId
     /// </summary>
-    public async Task<string?> GetBridgeSessionEnvironmentIdAsync(
-        string sessionId,
+    public async Task<EnvironmentId?> GetBridgeSessionEnvironmentIdAsync(
+        SessionId sessionId,
         CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
 
-        if (!BridgeApiErrors.ValidateBridgeId(sessionId)) {
+        if (!BridgeApiErrors.ValidateBridgeId(sessionId.Value)) {
             return null;
         }
 
@@ -515,7 +519,7 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
                 var json = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
                 var data = RelaxedJsonSerializer.Deserialize(json, BridgeJsonContext.Default.DictionaryStringJsonElement);
                 if (data is not null && data.TryGetValue("environment_id", out var envIdEl) && envIdEl.ValueKind == JsonValueKind.String) {
-                    return envIdEl.GetString();
+                    return EnvironmentId.From(envIdEl.GetString());
                 }
 
                 return null;
@@ -531,14 +535,14 @@ public sealed partial class BridgeApiClient : ServiceEntity, IDisposable {
     /// 错误静默处理（best-effort）
     /// </summary>
     public async Task UpdateSessionTitleAsync(
-        string sessionId,
+        SessionId sessionId,
         string title,
         CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
 
         if (string.IsNullOrWhiteSpace(title)) return;
 
-        if (!BridgeApiErrors.ValidateBridgeId(sessionId)) {
+        if (!BridgeApiErrors.ValidateBridgeId(sessionId.Value)) {
             return;
         }
 

@@ -15,7 +15,7 @@ internal sealed class BridgeSessionTracker {
     public BridgeSessionTitleTracker Titles { get; } = new();
 
     /// <summary>清理单个会话的跟踪状态 — 跨 Sessions 和 Titles 协作</summary>
-    public void CleanupSession(string sessionId, Action<string>? onRemoveCompatId = null) {
+    public void CleanupSession(SessionId sessionId, Action<string>? onRemoveCompatId = null) {
         if (Sessions.TryGetCompatId(sessionId, out var compatId) && compatId is not null) {
             Titles.Remove(compatId);
             onRemoveCompatId?.Invoke(compatId);

@@ -7,7 +7,7 @@ public sealed record MailboxReadCursor {
     /// <summary>获取代理标识。</summary>
     public required AgentId AgentId { get; init; }
     /// <summary>获取会话标识。</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
     /// <summary>获取最后读取行索引。</summary>
     public int LastReadLineIndex { get; init; }
     /// <summary>获取更新时间。</summary>
@@ -24,5 +24,5 @@ public sealed class MailboxSendRequest {
     /// <summary>获取消息内容。</summary>
     public required string Content { get; init; }
     /// <summary>获取会话标识。</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 }

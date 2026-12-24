@@ -31,7 +31,7 @@ public sealed class ForkCommand : ChatCommandBase {
         }
 
         var currentSessionId = context.SessionId;
-        if (string.IsNullOrEmpty(currentSessionId)) {
+        if (currentSessionId.IsEmpty) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}当前无活跃会话{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
@@ -45,7 +45,7 @@ public sealed class ForkCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
-            var forkSessionId = global::Core.Utils.SessionIdFactory.CreateFork(currentSessionId);
+            var forkSessionId = SessionId.From(global::Core.Utils.SessionIdFactory.CreateFork(currentSessionId.Value));
 
             var mainEntries = entries
                 .Where(e => !e.IsSidechain)
@@ -70,8 +70,8 @@ public sealed class ForkCommand : ChatCommandBase {
     }
 
     private static void WriteForkCompletion(
-        string forkSessionId, string customTitle, List<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> mainEntries,
-        List<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> forkEntries, string currentSessionId) {
+        SessionId forkSessionId, string customTitle, List<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> mainEntries,
+        List<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> forkEntries, SessionId currentSessionId) {
         var firstPrompt = DeriveFirstPrompt(mainEntries);
         var baseName = !string.IsNullOrEmpty(customTitle) ? customTitle : firstPrompt;
         var effectiveTitle = $"{baseName} (Branch)";
@@ -79,7 +79,7 @@ public sealed class ForkCommand : ChatCommandBase {
     }
 
     private static List<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> BuildForkEntries(
-        List<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> mainEntries, string forkSessionId) {
+        List<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> mainEntries, SessionId forkSessionId) {
         var forkEntries = new List<JoinCode.Abstractions.LLM.Chat.TranscriptEntry>();
         foreach (var entry in mainEntries) {
             forkEntries.Add(new JoinCode.Abstractions.LLM.Chat.TranscriptEntry {
@@ -99,7 +99,7 @@ public sealed class ForkCommand : ChatCommandBase {
         return forkEntries;
     }
 
-    private static void WriteForkSummary(string forkSessionId, string effectiveTitle, int messageCount, string currentSessionId) {
+    private static void WriteForkSummary(SessionId forkSessionId, string effectiveTitle, int messageCount, SessionId currentSessionId) {
         TerminalHelper.WriteLine($"{TerminalColors.Success}已创建对话分支{AnsiStyleEnumConstants.Reset}");
         TerminalHelper.WriteLine($"  分支 ID: {forkSessionId}");
         TerminalHelper.WriteLine($"  标题: {effectiveTitle}");

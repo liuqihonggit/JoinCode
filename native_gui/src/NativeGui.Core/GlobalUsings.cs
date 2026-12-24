@@ -61,3 +61,4 @@ global using System.Threading.Tasks;
 global using JoinCode.Gui.WebView;
 // DSH 前端宿主协议层（ADR 0143/0145）
 global using JoinCode.Gui.WebHost;
+global using JoinCode.Abstractions.Ids;

@@ -21,8 +21,8 @@ public sealed class BridgePointerTests : IDisposable {
     public async Task WriteAsync_ReadAsync_RoundTrip() {
         var testDir = "/bridge_pointer_test";
         var pointer = new BridgePointer {
-            SessionId = "cse_test123",
-            EnvironmentId = "env_456",
+            SessionId = SessionId.From("cse_test123"),
+            EnvironmentId = EnvironmentId.From("env_456"),
             Source = "standalone",
         };
 
@@ -30,8 +30,8 @@ public sealed class BridgePointerTests : IDisposable {
 
         var read = await _service.ReadAsync(testDir).ConfigureAwait(true);
         Assert.NotNull(read);
-        Assert.Equal("cse_test123", read.Pointer.SessionId);
-        Assert.Equal("env_456", read.Pointer.EnvironmentId);
+        Assert.Equal(SessionId.From("cse_test123"), read.Pointer.SessionId);
+        Assert.Equal(EnvironmentId.From("env_456"), read.Pointer.EnvironmentId);
     }
 
     [Fact]
@@ -45,8 +45,8 @@ public sealed class BridgePointerTests : IDisposable {
     public async Task ClearAsync_RemovesPointer() {
         var testDir = "/bridge_pointer_test_clear";
         var pointer = new BridgePointer {
-            SessionId = "cse_test",
-            EnvironmentId = "env_test",
+            SessionId = SessionId.From("cse_test"),
+            EnvironmentId = EnvironmentId.From("env_test"),
             Source = "REPL",
         };
 

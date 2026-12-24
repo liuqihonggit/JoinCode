@@ -87,9 +87,9 @@ public sealed partial class BridgeMainTests {
         var permReq = BridgeNdjsonParser.ExtractPermissionRequest(ndjson);
         Assert.NotNull(permReq);
         Assert.Equal("control_request", permReq.Type);
-        Assert.Equal("req-123", permReq.RequestId);
+        Assert.Equal(RequestId.From("req-123"), permReq.RequestId);
         Assert.Equal("Bash", permReq.ToolName);
-        Assert.Equal("tu-456", permReq.ToolUseId);
+        Assert.Equal("tu-456", permReq.ToolUseId.Value);
         Assert.True(permReq.Input.ContainsKey("command"));
     }
 
@@ -187,7 +187,7 @@ public sealed partial class BridgeMainTests {
     public void BridgeSubprocessOptions_OnPermissionRequest_CanBeSet() {
         Action<BridgePermissionRequest, string?>? callback = (_, _) => { };
         var opts = new BridgeSubprocessOptions {
-            SessionId = "test",
+            SessionId = SessionId.From("test"),
             OnPermissionRequest = callback,
         };
         Assert.NotNull(opts.OnPermissionRequest);
@@ -197,7 +197,7 @@ public sealed partial class BridgeMainTests {
     public void BridgeSubprocessOptions_OnActivity_CanBeSet() {
         Action<BridgeNdjsonActivity>? callback = _ => { };
         var opts = new BridgeSubprocessOptions {
-            SessionId = "test",
+            SessionId = SessionId.From("test"),
             OnActivity = callback,
         };
         Assert.NotNull(opts.OnActivity);

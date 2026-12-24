@@ -23,8 +23,8 @@ public sealed class PerceptionSession : IPerceptionRuntime {
     private readonly IReadOnlyList<IPerceptionSource> _sources;
     private readonly PerceptionNoticeLedger _ledger = new();
     private readonly IPerceptionLedger? _perceptionLedger;
-    private readonly string _sessionId;
-    private readonly string _queryId;
+    private readonly SessionId _sessionId;
+    private readonly QueryId _queryId;
     private readonly bool _recommendationProtocolEnabled;
     private readonly bool _experimentEnabled;
     private readonly Dictionary<string, DateTimeOffset> _eventRenderedAt = new(StringComparer.Ordinal);
@@ -59,16 +59,16 @@ public sealed class PerceptionSession : IPerceptionRuntime {
         IEnumerable<IPerceptionSource> sources, bool backgroundAlreadyInjected,
         Func<string, bool>? markerPresent = null,
         IPerceptionLedger? perceptionLedger = null,
-        string? sessionId = null,
-        string? queryId = null,
+        SessionId? sessionId = null,
+        QueryId? queryId = null,
         bool? recommendationProtocolEnabled = null,
         bool? experimentEnabled = null) {
         _sources = sources.ToList();
         _backgroundAlreadyInjected = backgroundAlreadyInjected;
         _markerPresent = markerPresent;
         _perceptionLedger = perceptionLedger;
-        _sessionId = string.IsNullOrWhiteSpace(sessionId) ? "default" : sessionId;
-        _queryId = string.IsNullOrWhiteSpace(queryId) ? Guid.NewGuid().ToString("N")[..12] : queryId;
+        _sessionId = sessionId is { } sid && !sid.IsEmpty ? sid : SessionId.From("default");
+        _queryId = queryId is null || queryId.IsEmpty ? QueryId.From(Guid.NewGuid().ToString("N")[..12]) : queryId;
         _recommendationProtocolEnabled = recommendationProtocolEnabled ?? JccFeatureFlags.PerceptionRecommendationsEnabled;
         _experimentEnabled = experimentEnabled ?? JccFeatureFlags.PerceptionExperimentsEnabled;
     }

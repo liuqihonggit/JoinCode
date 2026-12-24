@@ -189,7 +189,7 @@ public sealed class ResponsesResponseStrategy : ScriptedResponseStrategyBase {
     private static string BuildToolCallOutputItems(List<ToolCallConfig> toolCalls) {
         var parts = new List<string>();
         foreach (var tc in toolCalls) {
-            var callId = !string.IsNullOrEmpty(tc.ToolCallId) ? tc.ToolCallId : $"call_{Guid.NewGuid():N}";
+            var callId = tc.ToolCallId is { IsEmpty: false } ? tc.ToolCallId.Value : $"call_{Guid.NewGuid():N}";
             parts.Add($"{{\"type\":\"function_call\",\"id\":\"fc_{Guid.NewGuid():N}\",\"call_id\":\"{callId}\",\"name\":\"{tc.ToolName}\",\"arguments\":\"{EscapeJsonString(tc.Arguments)}\"}}");
         }
         return string.Join(",", parts);

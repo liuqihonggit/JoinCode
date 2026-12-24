@@ -31,11 +31,11 @@ public class HookOrchestratorTests {
             .ReturnsAsync(new List<SourcedHookConfig>());
 
         _sessionManagerMock
-            .Setup(m => m.GetSessionHooksAsync(It.IsAny<string>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
+            .Setup(m => m.GetSessionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<SourcedHookConfig>());
 
         _sessionManagerMock
-            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<string>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
+            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook>());
 
         _orchestrator = new HookOrchestrator(
@@ -68,7 +68,7 @@ public class HookOrchestratorTests {
     public async Task ExecuteHooksAsync_WithFunctionHook_ShouldExecuteAndReturnResult() {
         var hookExecuted = false;
         var functionHook = new FunctionHook {
-            Id = "test-hook",
+            Id = HookId.From("test-hook"),
             Callback = (input, ct) => {
                 hookExecuted = true;
                 return Task.FromResult(HookResult.Success());
@@ -76,13 +76,13 @@ public class HookOrchestratorTests {
         };
 
         _sessionManagerMock
-            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<string>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
+            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> { functionHook });
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
             ToolName = ShellToolNameEnumConstants.Bash,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
 
@@ -99,7 +99,7 @@ public class HookOrchestratorTests {
         var secondHookExecuted = false;
 
         var hook1 = new FunctionHook {
-            Id = "hook-1",
+            Id = HookId.From("hook-1"),
             Callback = (input, ct) => {
                 firstHookExecuted = true;
                 return Task.FromResult(HookResult.Blocking("error", "cmd"));
@@ -107,7 +107,7 @@ public class HookOrchestratorTests {
         };
 
         var hook2 = new FunctionHook {
-            Id = "hook-2",
+            Id = HookId.From("hook-2"),
             Callback = (input, ct) => {
                 secondHookExecuted = true;
                 return Task.FromResult(HookResult.Success());
@@ -115,13 +115,13 @@ public class HookOrchestratorTests {
         };
 
         _sessionManagerMock
-            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<string>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
+            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> { hook1, hook2 });
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
             ToolName = ShellToolNameEnumConstants.Bash,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
 
@@ -141,7 +141,7 @@ public class HookOrchestratorTests {
 
         var hookExecuted = false;
         var functionHook = new FunctionHook {
-            Id = "test-hook",
+            Id = HookId.From("test-hook"),
             If = "Bash(git *)",
             Callback = (input, ct) => {
                 hookExecuted = true;
@@ -150,13 +150,13 @@ public class HookOrchestratorTests {
         };
 
         _sessionManagerMock
-            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<string>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
+            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> { functionHook });
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
             ToolName = ShellToolNameEnumConstants.Bash,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
 
@@ -170,7 +170,7 @@ public class HookOrchestratorTests {
     public async Task ExecuteHooksAsync_WithOnceHook_ShouldRemoveAfterExecution() {
         var hookExecuted = false;
         var functionHook = new FunctionHook {
-            Id = "once-hook",
+            Id = HookId.From("once-hook"),
             Once = true,
             Callback = (input, ct) => {
                 hookExecuted = true;
@@ -179,17 +179,17 @@ public class HookOrchestratorTests {
         };
 
         _sessionManagerMock
-            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<string>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
+            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> { functionHook });
 
         _sessionManagerMock
-            .Setup(m => m.RemoveFunctionHookAsync(It.IsAny<string>(), It.IsAny<HookEvent>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(m => m.RemoveFunctionHookAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent>(), It.IsAny<HookId>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
             ToolName = ShellToolNameEnumConstants.Bash,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
 
@@ -197,7 +197,7 @@ public class HookOrchestratorTests {
 
         hookExecuted.Should().BeTrue();
         _sessionManagerMock.Verify(
-            m => m.RemoveFunctionHookAsync("test-session", HookEvent.PreToolUse, "once-hook", It.IsAny<CancellationToken>()),
+            m => m.RemoveFunctionHookAsync(SessionId.From("test-session"), HookEvent.PreToolUse, HookId.From("once-hook"), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -211,7 +211,7 @@ public class HookOrchestratorTests {
             HookEvent.PreToolUse,
             new Dictionary<string, JsonElement> { ["test"] = JsonElementHelper.FromString("value") },
             ShellToolNameEnumConstants.Bash,
-            "session-1").ToListAsync().ConfigureAwait(true);
+            SessionId.From("session-1")).ToListAsync().ConfigureAwait(true);
 
         results.Should().BeEmpty();
         _configManagerMock.Verify(
@@ -233,15 +233,15 @@ public class HookOrchestratorTests {
 
         var hookExecuted = false;
         _sessionManagerMock
-            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<string>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
+            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> {
-                new() { Id = "test-hook", Callback = (_, _) => { hookExecuted = true; return Task.FromResult(HookResult.Success()); } }
+                new() { Id = HookId.From("test-hook"), Callback = (_, _) => { hookExecuted = true; return Task.FromResult(HookResult.Success()); } }
             });
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
             ToolName = ShellToolNameEnumConstants.Bash,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
 
@@ -265,15 +265,15 @@ public class HookOrchestratorTests {
 
         var hookExecuted = false;
         _sessionManagerMock
-            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<string>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
+            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> {
-                new() { Id = "test-hook", Callback = (_, _) => { hookExecuted = true; return Task.FromResult(HookResult.Success()); } }
+                new() { Id = HookId.From("test-hook"), Callback = (_, _) => { hookExecuted = true; return Task.FromResult(HookResult.Success()); } }
             });
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
             ToolName = ShellToolNameEnumConstants.Bash,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
 
@@ -287,15 +287,15 @@ public class HookOrchestratorTests {
     public async Task ExecuteHooksAsync_NoTrustManager_ExecutesHooks() {
         var hookExecuted = false;
         _sessionManagerMock
-            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<string>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
+            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> {
-                new() { Id = "test-hook", Callback = (_, _) => { hookExecuted = true; return Task.FromResult(HookResult.Success()); } }
+                new() { Id = HookId.From("test-hook"), Callback = (_, _) => { hookExecuted = true; return Task.FromResult(HookResult.Success()); } }
             });
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
             ToolName = ShellToolNameEnumConstants.Bash,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
 
@@ -308,10 +308,10 @@ public class HookOrchestratorTests {
     [Fact]
     public async Task ExecuteHooksAsync_PreToolUseSystemMessage_PublishesToCapture() {
         _sessionManagerMock
-            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<string>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
+            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> {
                 new() {
-                    Id = "notice-hook",
+                    Id = HookId.From("notice-hook"),
                     Callback = (_, _) => Task.FromResult(new HookResult {
                         Outcome = HookOutcome.Success,
                         SystemMessage = "工具前旁白"
@@ -325,7 +325,7 @@ public class HookOrchestratorTests {
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
             ToolName = ShellToolNameEnumConstants.Bash,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
         await _orchestrator.ExecuteHooksAsync(input).ToListAsync().ConfigureAwait(true);
@@ -337,10 +337,10 @@ public class HookOrchestratorTests {
     [Fact]
     public async Task ExecuteHooksAsync_BlankSystemMessage_DoesNotPublish() {
         _sessionManagerMock
-            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<string>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
+            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> {
                 new() {
-                    Id = "blank-hook",
+                    Id = HookId.From("blank-hook"),
                     Callback = (_, _) => Task.FromResult(new HookResult {
                         Outcome = HookOutcome.Success,
                         SystemMessage = "   "
@@ -354,7 +354,7 @@ public class HookOrchestratorTests {
         var input = new HookInput {
             Event = HookEvent.PostToolUse,
             ToolName = ShellToolNameEnumConstants.Bash,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
         await _orchestrator.ExecuteHooksAsync(input).ToListAsync().ConfigureAwait(true);
@@ -366,10 +366,10 @@ public class HookOrchestratorTests {
     [Fact]
     public async Task ExecuteHooksAsync_UserPromptSubmitSystemMessage_IsNotPublished() {
         _sessionManagerMock
-            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<string>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
+            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> {
                 new() {
-                    Id = "prompt-hook",
+                    Id = HookId.From("prompt-hook"),
                     Callback = (_, _) => Task.FromResult(new HookResult {
                         Outcome = HookOutcome.Success,
                         SystemMessage = "不应重复"
@@ -382,7 +382,7 @@ public class HookOrchestratorTests {
 
         var input = new HookInput {
             Event = HookEvent.UserPromptSubmit,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
         await _orchestrator.ExecuteHooksAsync(input).ToListAsync().ConfigureAwait(true);
@@ -394,10 +394,10 @@ public class HookOrchestratorTests {
     [Fact]
     public async Task ExecuteHooksAsync_BlockingWithSystemMessage_PublishesBeforeBreak() {
         _sessionManagerMock
-            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<string>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
+            .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> {
                 new() {
-                    Id = "blocking-hook",
+                    Id = HookId.From("blocking-hook"),
                     Callback = (_, _) => Task.FromResult(new HookResult {
                         Outcome = HookOutcome.Blocking,
                         PreventContinuation = true,
@@ -412,7 +412,7 @@ public class HookOrchestratorTests {
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
             ToolName = ShellToolNameEnumConstants.Bash,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
         await _orchestrator.ExecuteHooksAsync(input).ToListAsync().ConfigureAwait(true);

@@ -10,7 +10,7 @@ public sealed class ExceptionContext {
     /// <summary>
     /// 请求ID，用于追踪请求链路
     /// </summary>
-    public string? RequestId { get; set; }
+    public RequestId? RequestId { get; set; }
 
     /// <summary>
     /// 操作名称

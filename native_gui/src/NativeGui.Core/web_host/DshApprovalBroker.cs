@@ -30,7 +30,7 @@ internal sealed class DshApprovalBroker {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Pending> _pending = new(StringComparer.Ordinal);
 
     /// <summary>当前 $events 连接的发送通道（null = 前端未连接/已断开）；发送委托已绑定该流的 streamId</summary>
-    private sealed record EventsChannel(Func<JsonElement, Task> Send, string ClientId);
+    private sealed record EventsChannel(Func<JsonElement, Task> Send, ClientId ClientId);
 
     private EventsChannel? _events;
 
@@ -47,7 +47,7 @@ internal sealed class DshApprovalBroker {
     /// <summary>$events 流打开时挂接发送通道（连接级单例；旧连接被新连接替换）</summary>
     /// <param name="send">帧值发送委托（宿主闭包绑定 streamId，保证路由到该逻辑流）</param>
     /// <param name="clientId">就绪帧下发的客户端标识</param>
-    internal void Attach(Func<JsonElement, Task> send, string clientId) {
+    internal void Attach(Func<JsonElement, Task> send, ClientId clientId) {
         Volatile.Write(ref _events, new EventsChannel(send, clientId));
         GuiDiag.Log($"[DSH-APPROVAL] events stream attached client={clientId}");
     }
@@ -144,7 +144,7 @@ internal sealed class DshApprovalBroker {
             await AppendAuditAsync(sessionId, "approval/asked", new DshApprovalAskedData {
                 Id = approvalId,
                 ToolName = request.ToolName,
-                CallId = request.RequestId,
+                CallId = request.RequestId?.Value,
                 Reason = request.ConfirmationPrompt,
             });
         } else {
@@ -164,7 +164,7 @@ internal sealed class DshApprovalBroker {
                 new DshApprovalRequestBody {
                     ToolName = request.ToolName,
                     Reason = request.ConfirmationPrompt,
-                    CallId = request.RequestId,
+                    CallId = request.RequestId?.Value,
                 }, DshJsonContext.Default.DshApprovalRequestBody),
         };
         _pending[eventId] = pending;
@@ -228,8 +228,8 @@ internal sealed class DshApprovalBroker {
     /// <param name="eventId">waterfall 帧的 eventId</param>
     /// <param name="outcome">监听器处理结果</param>
     /// <returns>是否结算了一个挂起中的请求</returns>
-    internal Task<bool> SettleAsync(string clientId, string eventId, DshEventOutcome? outcome) {
-        if (Volatile.Read(ref _events) is not { } channel || !string.Equals(channel.ClientId, clientId, StringComparison.Ordinal)) {
+    internal Task<bool> SettleAsync(ClientId clientId, string eventId, DshEventOutcome? outcome) {
+        if (Volatile.Read(ref _events) is not { } channel || channel.ClientId != clientId) {
             return Task.FromResult(false);
         }
         if (!_pending.TryRemove(eventId, out var pending)) {

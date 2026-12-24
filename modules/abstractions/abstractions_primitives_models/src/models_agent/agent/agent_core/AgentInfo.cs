@@ -8,7 +8,7 @@ public sealed class AgentRegistryInfo {
     public required AgentId AgentId { get; init; }
 
     /// <summary>会话标识</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>操作系统进程 ID</summary>
     public required int ProcessId { get; init; }

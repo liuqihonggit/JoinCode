@@ -151,7 +151,7 @@ internal sealed class SubmitController(ReplShell host) {
         return trimmed.StartsWith('/') || trimmed == "?" || trimmed.StartsWith("? ", StringComparison.Ordinal);
     }
 
-    public void TrackBackgroundQuery(string queryId)
+    public void TrackBackgroundQuery(QueryId queryId)
     {
         if (host._backgroundQueries.Find(query => query.QueryId == queryId) is null)
         {

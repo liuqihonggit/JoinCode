@@ -7,7 +7,7 @@ namespace JoinCode.Abstractions.Interfaces;
 /// </summary>
 public interface IMailbox {
     /// <summary>注册 agent 邮箱。</summary>
-    void RegisterAgent(AgentId agentId, string? sessionId = null);
+    void RegisterAgent(AgentId agentId, SessionId? sessionId = null);
 
     /// <summary>注销 agent 邮箱。</summary>
     void UnregisterAgent(AgentId agentId);
@@ -25,5 +25,5 @@ public interface IMailbox {
     AgentId[] GetRegisteredAgents();
 
     /// <summary>获取 agent 的会话 ID。</summary>
-    string? GetSessionId(AgentId agentId);
+    SessionId? GetSessionId(AgentId agentId);
 }

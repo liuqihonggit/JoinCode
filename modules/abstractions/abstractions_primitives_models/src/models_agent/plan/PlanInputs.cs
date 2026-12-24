@@ -59,7 +59,7 @@ public sealed record PlanOperationResult {
     /// <summary>
     /// 审批请求 ID — 关联 PlanApprovalRequest/Response
     /// </summary>
-    public string? ApprovalRequestId { get; init; }
+    public RequestId? ApprovalRequestId { get; init; }
 
     /// <summary>构造计划操作结果。</summary>
     public PlanOperationResult(bool success, PlanState? planState = null, string? errorMessage = null, string? executionResult = null, string? planFileContent = null) {

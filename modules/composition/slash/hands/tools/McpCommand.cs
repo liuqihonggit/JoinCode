@@ -117,10 +117,10 @@ public sealed class McpCommand : ChatCommandBase {
     /// <summary>
     /// 追加单个已连接客户端的信息到 StringBuilder。
     /// </summary>
-    private static async Task AppendConnectedClientAsync(StringBuilder connectedContent, string clientId, IMcpClient client, CancellationToken ct) {
+    private static async Task AppendConnectedClientAsync(StringBuilder connectedContent, ClientId clientId, IMcpClient client, CancellationToken ct) {
         var status = client.IsConnected ? "已连接" : "未连接";
         var statusColor = client.IsConnected ? TerminalColors.Success : TerminalColors.Error;
-        var serverName = client.ServerInfo?.Name ?? clientId;
+        var serverName = client.ServerInfo?.Name ?? clientId.Value;
 
         connectedContent.AppendLine($"  {serverName}");
         connectedContent.AppendLine($"{statusColor}    状态: {status}{AnsiStyleEnumConstants.Reset}");
@@ -351,7 +351,7 @@ public sealed class McpCommand : ChatCommandBase {
 
     /// <summary>重连单个 MCP 服务器（TASK065 断层9 — registry 借用段提取，传参所有权转移）。</summary>
     private static async Task ReconnectServerAsync(IMcpToolRegistry mcpRegistry, string serverName, CancellationToken ct) {
-        var client = await mcpRegistry.GetRemoteClientAsync(serverName, ct).ConfigureAwait(false);
+        var client = await mcpRegistry.GetRemoteClientAsync(ClientId.From(serverName), ct).ConfigureAwait(false);
         if (client is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未找到 MCP 服务器: {serverName}{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /mcp list 查看已配置的 MCP 服务器{AnsiStyleEnumConstants.Reset}");
@@ -399,7 +399,7 @@ public sealed class McpCommand : ChatCommandBase {
             return;
         }
 
-        var targetClient = await mcpRegistry.GetRemoteClientAsync(target, context.CancellationToken).ConfigureAwait(false);
+        var targetClient = await mcpRegistry.GetRemoteClientAsync(ClientId.From(target), context.CancellationToken).ConfigureAwait(false);
         if (targetClient is null) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未找到 MCP 服务器: {target}{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /mcp list 查看已配置的 MCP 服务器{AnsiStyleEnumConstants.Reset}");

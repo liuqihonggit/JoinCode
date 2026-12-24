@@ -58,7 +58,7 @@ public sealed partial class ChatContentReplacer : ServiceEntity, IChatContentRep
     /// 对齐 TS maybePersistLargeToolResult — 即时持久化超大工具结果
     /// 纯函数：不修改 state，仅返回替换字符串
     /// </summary>
-    public async ValueTask<string?> MaybePersistLargeToolResult(string toolName, string toolUseId, string content, string sessionId) {
+    public async ValueTask<string?> MaybePersistLargeToolResult(string toolName, ToolUseId toolUseId, string content, SessionId sessionId) {
         if (_contentReplacementService is null) return null;
         return await _contentReplacementService.MaybePersistLargeToolResult(toolName, toolUseId, content, sessionId).ConfigureAwait(false);
     }
@@ -70,7 +70,7 @@ public sealed partial class ChatContentReplacer : ServiceEntity, IChatContentRep
     public async Task<ContentReplacementResult> ApplyBudgetAsync(
         IReadOnlyList<ApiMessage> messages,
         ContentReplacementState state,
-        string sessionId,
+        SessionId sessionId,
         CancellationToken cancellationToken = default) {
         if (_contentReplacementService is null || state is null) {
             return new ContentReplacementResult { NewlyReplaced = [] };

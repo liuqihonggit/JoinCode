@@ -24,8 +24,8 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
     /// <summary>
     /// 设置会话隔离标识 — 由 CliSession 启动时调用，持久化按 {baseDir}/{sessionId}/{goalId}.json 隔离。
     /// </summary>
-    public void SetSessionId(string sessionId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public void SetSessionId(SessionId sessionId) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         _run.SessionId = sessionId;
     }
 

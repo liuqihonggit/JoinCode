@@ -16,7 +16,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
     private readonly McpReconnectAcceptLevel _acceptLevel;
     private readonly MiddlewarePipeline<RemoteSyncContext>? _syncPipeline;
     private readonly INetworkConnectivityService? _networkService;
-    private readonly ConcurrentDictionary<string, ClientEventSubscription> _clientHandlers = new();
+    private readonly ConcurrentDictionary<ClientId, ClientEventSubscription> _clientHandlers = new();
     private readonly FireAndForgetTracker _fft = new();
     private int _disposed;
 
@@ -28,7 +28,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         /// <summary>构造订阅封装 — 订阅 client 的通知与连接丢失事件</summary>
         public ClientEventSubscription(
             IMcpClient client,
-            string clientId,
+            ClientId clientId,
             RemoteClientManager owner) {
             _notificationSubscription = JoinCode.Abstractions.Mcp.Client.McpClientSubscriptions.SubscribeNotificationReceived(
                 client, (_, args) => owner.OnClientNotificationReceived(clientId, args));
@@ -95,7 +95,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         }
     }
 
-    private void OnClientNotificationReceived(string clientId, McpNotificationReceivedEventArgs args) {
+    private void OnClientNotificationReceived(ClientId clientId, McpNotificationReceivedEventArgs args) {
         var method = McpMethodExtensions.FromValue(args.Method);
         switch (method) {
             case McpMethod.NotificationToolsListChanged:
@@ -116,7 +116,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         }
     }
 
-    private void QueueToolsSync(string clientId) {
+    private void QueueToolsSync(ClientId clientId) {
         _logger.LogInformation("远程客户端 {ClientId} 发送工具列表变更通知，触发自动同步", clientId);
         _fft.Register(async ct => {
             try {
@@ -132,7 +132,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         }, $"sync-tools-{clientId}");
     }
 
-    private void QueueResourcesSync(string clientId) {
+    private void QueueResourcesSync(ClientId clientId) {
         _logger.LogInformation("远程客户端 {ClientId} 发送资源列表变更通知，触发自动同步", clientId);
         _fft.Register(async ct => {
             try {
@@ -148,7 +148,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         }, $"sync-resources-{clientId}");
     }
 
-    private void QueuePromptsSync(string clientId) {
+    private void QueuePromptsSync(ClientId clientId) {
         _logger.LogInformation("远程客户端 {ClientId} 发送提示模板列表变更通知，触发自动同步", clientId);
         _fft.Register(async ct => {
             try {
@@ -164,7 +164,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         }, $"sync-prompts-{clientId}");
     }
 
-    private void NotifyElicitationComplete(string clientId, McpNotificationReceivedEventArgs args) {
+    private void NotifyElicitationComplete(ClientId clientId, McpNotificationReceivedEventArgs args) {
         _logger.LogInformation("远程客户端 {ClientId} 发送引导完成通知", clientId);
         try {
             var elicParams = args.Params.HasValue
@@ -180,7 +180,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         }
     }
 
-    private void OnClientConnectionLost(string clientId, McpConnectionLostEventArgs args) {
+    private void OnClientConnectionLost(ClientId clientId, McpConnectionLostEventArgs args) {
         _logger.LogWarning("远程客户端 {ClientId} 连接丢失 (Transport={TransportType})", clientId, args.TransportType);
 
         if (args.TransportType == "stdio") {
@@ -216,7 +216,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         _logger.LogInformation("远程客户端重连:网络已恢复");
     }
 
-    private async Task ReconnectWithBackoffAsync(string clientId, string transportType) {
+    private async Task ReconnectWithBackoffAsync(ClientId clientId, string transportType) {
         var reconnectCts = _reconnectCts.Setup(clientId);
         NetworkReconnectMetrics.LoopStarted();
 
@@ -263,7 +263,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         }
     }
 
-    private async Task ReconnectClientAsync(string clientId, CancellationToken cancellationToken) {
+    private async Task ReconnectClientAsync(ClientId clientId, CancellationToken cancellationToken) {
         var client = _clients.GetClient(clientId);
 
         if (client == null) {
@@ -287,8 +287,8 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
     /// <summary>
     /// 注册远程 MCP 客户端（异步）
     /// </summary>
-    public Task RegisterClientAsync(string clientId, IMcpClient client, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrEmpty(clientId);
+    public Task RegisterClientAsync(ClientId clientId, IMcpClient client, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrEmpty(clientId.Value);
         ArgumentNullException.ThrowIfNull(client);
 
         if (!_clients.TryAdd(clientId, client)) {
@@ -304,8 +304,8 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
     /// <summary>
     /// 注销远程 MCP 客户端
     /// </summary>
-    public async Task<bool> UnregisterClientAsync(string clientId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrEmpty(clientId);
+    public async Task<bool> UnregisterClientAsync(ClientId clientId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrEmpty(clientId.Value);
 
         if (await _clients.TryRemoveAsync(clientId).ConfigureAwait(false)) {
             _toolSpecCache.Remove(clientId);
@@ -325,15 +325,15 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
     /// <summary>
     /// 获取远程客户端（异步）
     /// </summary>
-    public Task<IMcpClient?> GetClientAsync(string clientId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrEmpty(clientId);
+    public Task<IMcpClient?> GetClientAsync(ClientId clientId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrEmpty(clientId.Value);
         return Task.FromResult(_clients.GetClient(clientId));
     }
 
     /// <summary>
     /// 获取所有远程客户端（异步）
     /// </summary>
-    public Task<IReadOnlyDictionary<string, IMcpClient>> GetAllClientsAsync(CancellationToken cancellationToken = default)
+    public Task<IReadOnlyDictionary<ClientId, IMcpClient>> GetAllClientsAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(_clients.GetAll());
 
     /// <summary>
@@ -343,9 +343,9 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>工具同步结果</returns>
     public async Task<RemoteToolsSyncResult> SyncToolsAsync(
-        string clientId,
+        ClientId clientId,
         CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrEmpty(clientId);
+        ArgumentException.ThrowIfNullOrEmpty(clientId.Value);
 
         if (_syncPipeline is not null) {
             return await SyncToolsViaPipelineAsync(clientId, cancellationToken).ConfigureAwait(false);
@@ -354,7 +354,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         return await SyncToolsDirectAsync(clientId, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<RemoteToolsSyncResult> SyncToolsViaPipelineAsync(string clientId, CancellationToken cancellationToken) {
+    private async Task<RemoteToolsSyncResult> SyncToolsViaPipelineAsync(ClientId clientId, CancellationToken cancellationToken) {
         var (client, previousSpecs) = GetClientAndSpecs(clientId);
 
         var ctx = new RemoteSyncContext {
@@ -374,7 +374,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         if (ctx.SyncedNames.Count > 0) {
             var newSpecs = ctx.ToolsResult?.GetData()
                 .Select(t => new ToolSpec(
-                    McpNameNormalizer.BuildMcpToolName(clientId, t.Name),
+                    McpNameNormalizer.BuildMcpToolName(clientId.Value, t.Name),
                     t.Description,
                     t.InputSchema?.ToString()))
                 .ToList();
@@ -392,7 +392,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
     }
 
     private async Task<RemoteToolsSyncResult> SyncToolsDirectAsync(
-        string clientId, CancellationToken cancellationToken) {
+        ClientId clientId, CancellationToken cancellationToken) {
         var (client, previousSpecs) = GetClientAndSpecs(clientId);
 
         if (client == null) {
@@ -408,7 +408,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
 
             var newSpecs = toolsResult.GetData()
                 .Select(t => new ToolSpec(
-                    McpNameNormalizer.BuildMcpToolName(clientId, t.Name),
+                    McpNameNormalizer.BuildMcpToolName(clientId.Value, t.Name),
                     t.Description,
                     t.InputSchema?.ToString()))
                 .ToList();
@@ -419,7 +419,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
             var toolItems = toolsResult.GetData()
                 .Select(tool => {
                     var remoteToolHandler = new RemoteMcpToolDispatch(clientId, client, tool);
-                    var fullToolName = McpNameNormalizer.BuildMcpToolName(clientId, tool.Name);
+                    var fullToolName = McpNameNormalizer.BuildMcpToolName(clientId.Value, tool.Name);
                     return (FullToolName: fullToolName, Handler: remoteToolHandler);
                 })
                 .ToList();
@@ -441,7 +441,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
     }
 
     private (ToolDriftReport? DriftReport, McpReconnectResult? ReconnectResult, RemoteToolsSyncResult? RejectedResult) GuardDrift(
-        string clientId, IReadOnlyList<ToolSpec>? previousSpecs, List<ToolSpec> newSpecs) {
+        ClientId clientId, IReadOnlyList<ToolSpec>? previousSpecs, List<ToolSpec> newSpecs) {
         if (previousSpecs is not { Count: > 0 }) return (null, null, null);
 
         var driftReport = ToolListDriftClassifier.Classify(previousSpecs, newSpecs);
@@ -468,16 +468,16 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
     }
 
     /// <summary>获取远程客户端和已知的工具规格</summary>
-    private (IMcpClient? Client, IReadOnlyList<ToolSpec>? PreviousSpecs) GetClientAndSpecs(string clientId)
+    private (IMcpClient? Client, IReadOnlyList<ToolSpec>? PreviousSpecs) GetClientAndSpecs(ClientId clientId)
         => (_clients.GetClient(clientId), _toolSpecCache.GetSpecs(clientId));
 
     /// <summary>
     /// 从远程客户端同步资源（异步）
     /// </summary>
     public async Task<OperationResult<IReadOnlyList<string>>> SyncResourcesAsync(
-        string clientId,
+        ClientId clientId,
         CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrEmpty(clientId);
+        ArgumentException.ThrowIfNullOrEmpty(clientId.Value);
 
         if (_syncPipeline is not null) {
             return await SyncResourcesViaPipelineAsync(clientId, cancellationToken).ConfigureAwait(false);
@@ -486,7 +486,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         return await SyncResourcesDirectAsync(clientId, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<OperationResult<IReadOnlyList<string>>> SyncResourcesViaPipelineAsync(string clientId, CancellationToken cancellationToken) {
+    private async Task<OperationResult<IReadOnlyList<string>>> SyncResourcesViaPipelineAsync(ClientId clientId, CancellationToken cancellationToken) {
         var client = _clients.GetClient(clientId);
 
         var ctx = new RemoteSyncContext {
@@ -507,7 +507,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
     }
 
     private async Task<OperationResult<IReadOnlyList<string>>> SyncResourcesDirectAsync(
-        string clientId, CancellationToken cancellationToken) {
+        ClientId clientId, CancellationToken cancellationToken) {
         var client = _clients.GetClient(clientId);
 
         if (client == null) {
@@ -541,9 +541,9 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
     /// 从远程客户端同步提示模板（异步）
     /// </summary>
     public async Task<OperationResult<IReadOnlyList<string>>> SyncPromptsAsync(
-        string clientId,
+        ClientId clientId,
         CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrEmpty(clientId);
+        ArgumentException.ThrowIfNullOrEmpty(clientId.Value);
 
         if (_syncPipeline is not null) {
             return await SyncPromptsViaPipelineAsync(clientId, cancellationToken).ConfigureAwait(false);
@@ -552,7 +552,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
         return await SyncPromptsDirectAsync(clientId, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<OperationResult<IReadOnlyList<string>>> SyncPromptsViaPipelineAsync(string clientId, CancellationToken cancellationToken) {
+    private async Task<OperationResult<IReadOnlyList<string>>> SyncPromptsViaPipelineAsync(ClientId clientId, CancellationToken cancellationToken) {
         var client = _clients.GetClient(clientId);
 
         var ctx = new RemoteSyncContext {
@@ -573,7 +573,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
     }
 
     private async Task<OperationResult<IReadOnlyList<string>>> SyncPromptsDirectAsync(
-        string clientId, CancellationToken cancellationToken) {
+        ClientId clientId, CancellationToken cancellationToken) {
         var client = _clients.GetClient(clientId);
 
         if (client == null) {

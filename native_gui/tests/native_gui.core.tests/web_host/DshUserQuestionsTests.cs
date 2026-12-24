@@ -62,7 +62,7 @@ public sealed class DshUserQuestionsTests {
     private static (DshUserQuestionBroker Broker, FrameFeed Frames) CreateBroker() {
         var frames = new FrameFeed();
         var broker = new DshUserQuestionBroker();
-        broker.Attach(frames.Add, "client-q");
+        broker.Attach(frames.Add, ClientId.From("client-q"));
         broker.SetAgent("s-ask");
         return (broker, frames);
     }
@@ -143,7 +143,7 @@ public sealed class DshUserQuestionsTests {
         questions[1].GetProperty("multiSelect").GetBoolean().Should().BeFalse();
 
         var eventId = EventIdOf(frame);
-        var settled = await broker.SettleAsync("client-q", eventId, new DshEventOutcome {
+        var settled = await broker.SettleAsync(ClientId.From("client-q"), eventId, new DshEventOutcome {
             Kind = "result",
             Value = AnswerBatch(("q0", ["停止"], null), ("q1", ["A", "B"], null)),
         });
@@ -166,7 +166,7 @@ public sealed class DshUserQuestionsTests {
         var pending = broker.RequestAsync([Question("方案？", "方案", "A", "B")], CancellationToken.None);
         var frame = await frames.AtAsync(0);
 
-        await broker.SettleAsync("client-q", EventIdOf(frame), new DshEventOutcome {
+        await broker.SettleAsync(ClientId.From("client-q"), EventIdOf(frame), new DshEventOutcome {
             Kind = "result",
             Value = AnswerBatch(("q0", ["A"], "自定义说明")),
         });
@@ -180,7 +180,7 @@ public sealed class DshUserQuestionsTests {
         var pending = broker.RequestAsync([Question("做吗？", "确认", "做", "不做")], CancellationToken.None);
         var frame = await frames.AtAsync(0);
 
-        await broker.SettleAsync("client-q", EventIdOf(frame), new DshEventOutcome {
+        await broker.SettleAsync(ClientId.From("client-q"), EventIdOf(frame), new DshEventOutcome {
             Kind = "result",
             Value = AnswerBatch(("q0", [], null)),
         });
@@ -196,7 +196,7 @@ public sealed class DshUserQuestionsTests {
         var pending = broker.RequestAsync([Question("问？", "问", "是", "否")], CancellationToken.None);
         var frame = await frames.AtAsync(0);
 
-        (await broker.SettleAsync("client-q", EventIdOf(frame), new DshEventOutcome { Kind = "next" }))
+        (await broker.SettleAsync(ClientId.From("client-q"), EventIdOf(frame), new DshEventOutcome { Kind = "next" }))
             .Should().BeTrue();
 
         var result = await pending;
@@ -210,7 +210,7 @@ public sealed class DshUserQuestionsTests {
         var pending = broker.RequestAsync([Question("问？", "问", "是", "否")], CancellationToken.None);
         var frame = await frames.AtAsync(0);
 
-        (await broker.SettleAsync("old-client", EventIdOf(frame), new DshEventOutcome {
+        (await broker.SettleAsync(ClientId.From("old-client"), EventIdOf(frame), new DshEventOutcome {
             Kind = "result",
             Value = AnswerBatch(("q0", ["是"], null)),
         })).Should().BeFalse("重连后的旧代际回帖必须幂等忽略");
@@ -238,7 +238,7 @@ public sealed class DshUserQuestionsTests {
     public async Task CloseTurn_CancelsOnlyThatSession_AndSendsCancelFrame() {
         var frames = new FrameFeed();
         var broker = new DshUserQuestionBroker();
-        broker.Attach(frames.Add, "client-q");
+        broker.Attach(frames.Add, ClientId.From("client-q"));
 
         broker.SetAgent("s-one");
         var first = broker.RequestAsync([Question("一？", "一", "是", "否")], CancellationToken.None);
@@ -261,7 +261,7 @@ public sealed class DshUserQuestionsTests {
         var services = new DshHostServices(new InMemoryFileSystem());
         var dispatcher = new DshRpcDispatcher(services);
         var frames = new FrameFeed();
-        services.Questions.Attach(frames.Add, "client-d");
+        services.Questions.Attach(frames.Add, ClientId.From("client-d"));
         services.Questions.SetAgent("s-dispatch");
 
         var pending = services.Questions.RequestAsync([Question("走 RPC？", "确认", "是", "否")], CancellationToken.None);

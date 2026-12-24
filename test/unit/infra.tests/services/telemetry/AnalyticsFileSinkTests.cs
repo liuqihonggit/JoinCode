@@ -28,7 +28,7 @@ public sealed class AnalyticsFileSinkTests {
         var fs = new TestInMemFs();
         await using var sink = new AnalyticsFileSink(fs, flushInterval: TimeSpan.FromSeconds(60));
 
-        sink.LogEvent("test.event", new Dictionary<string, string> { ["key"] = "value" }, 42.0, "session-1");
+        sink.LogEvent("test.event", new Dictionary<string, string> { ["key"] = "value" }, 42.0, SessionId.From("session-1"));
 
         Assert.Equal(1, sink.Killswitch.WrittenCount);
     }
@@ -39,7 +39,7 @@ public sealed class AnalyticsFileSinkTests {
         var outputDir = ".jcc/analytics-test";
         await using var sink = new AnalyticsFileSink(fs, outputDirectory: outputDir, flushInterval: TimeSpan.FromSeconds(60));
 
-        sink.LogEvent("tool.invoked", new Dictionary<string, string> { ["tool"] = "read" }, 1.0, "sess-abc");
+        sink.LogEvent("tool.invoked", new Dictionary<string, string> { ["tool"] = "read" }, 1.0, SessionId.From("sess-abc"));
         sink.LogEvent("cache.break", new Dictionary<string, string> { ["reason"] = "system_prompt" });
 
         await sink.FlushAsync();
@@ -129,7 +129,7 @@ public sealed class AnalyticsFileSinkTests {
         await using var sink = new AnalyticsFileSink(fs, flushInterval: TimeSpan.FromSeconds(60));
 
         var before = DateTimeOffset.UtcNow;
-        sink.LogEvent("my.event", new Dictionary<string, string> { ["k"] = "v" }, 3.14, "s1");
+        sink.LogEvent("my.event", new Dictionary<string, string> { ["k"] = "v" }, 3.14, SessionId.From("s1"));
         var after = DateTimeOffset.UtcNow;
 
         Assert.Equal(1, sink.Killswitch.WrittenCount);

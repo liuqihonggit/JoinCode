@@ -7,7 +7,7 @@ public sealed record PermissionRequestState {
     /// <summary>
     /// 请求 ID
     /// </summary>
-    public string RequestId { get; init; } = Guid.NewGuid().ToString("N");
+    public RequestId RequestId { get; init; } = RequestId.New();
 
     /// <summary>
     /// 工具名称

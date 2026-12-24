@@ -28,7 +28,7 @@ public sealed class MailboxActorLostUpdateTests {
 
         await using (var actor = new MailboxActor(proxy, path, crossProcess: true, logger: null)) {
             var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            actor.Tell(new MarkAsReadCmd(new HashSet<string> { first.MessageId }, tcs));
+            actor.Tell(new MarkAsReadCmd(new HashSet<MessageId> { first.MessageId }, tcs));
             await tcs.Task.WaitAsync(TimeSpan.FromSeconds(10));
         }
 
@@ -52,12 +52,12 @@ public sealed class MailboxActorLostUpdateTests {
     }
 
     private static CoordinatorMessage NewMessage(string id, string content) => new() {
-        MessageId = id,
+        MessageId = MessageId.From(id),
         FromAgentId = "sender",
         ToAgentId = "agent",
         MessageType = "text",
         Content = content,
-        SessionId = "session"
+        SessionId = SessionId.From("session")
     };
 
     private static string Line(CoordinatorMessage message) =>

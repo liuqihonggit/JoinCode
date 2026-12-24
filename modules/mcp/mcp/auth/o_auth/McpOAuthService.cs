@@ -24,7 +24,7 @@ public sealed partial class McpOAuthService : ServiceEntity {
         ArgumentNullException.ThrowIfNull(fs);
         ArgumentNullException.ThrowIfNull(httpClientProvider);
         _options = options ?? new McpOAuthOptions {
-            ClientId = string.Empty,
+            ClientId = ClientId.Empty,
             AuthorizationUrl = string.Empty,
             TokenUrl = string.Empty
         };

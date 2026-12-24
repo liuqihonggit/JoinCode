@@ -61,12 +61,12 @@ public class AgentActivityHistoryTests {
     [Fact]
     public void Append_PreservesAllFields() {
         var history = new AgentActivityHistory();
-        history.Append(AgentActivityType.ToolCallStart, "calling bash", "🔧", "call-1", "bash", false);
+        history.Append(AgentActivityType.ToolCallStart, "calling bash", "🔧", ToolCallId.From("call-1"), "bash", false);
         var entry = history.Snapshot()[0];
         entry.Type.Should().Be(AgentActivityType.ToolCallStart);
         entry.Text.Should().Be("calling bash");
         entry.Glyph.Should().Be("🔧");
-        entry.ToolCallId.Should().Be("call-1");
+        entry.ToolCallId.Should().Be(ToolCallId.From("call-1"));
         entry.ToolName.Should().Be("bash");
         entry.IsError.Should().BeFalse();
     }

@@ -9,7 +9,7 @@ namespace Core.Agents.Coordinator;
 internal sealed class TeamRegistry {
     private ImmutableHamT<TeamId, ChatRoomState> _rooms = ImmutableHamT<TeamId, ChatRoomState>.Empty;
     private ImmutableHamT<AgentId, TeamId> _agentToTeam = ImmutableHamT<AgentId, TeamId>.Empty;
-    private ImmutableHamT<string, TeamId> _bySessionId = ImmutableHamT<string, TeamId>.Empty;
+    private ImmutableHamT<SessionId, TeamId> _bySessionId = ImmutableHamT<SessionId, TeamId>.Empty;
     private ImmutableHamT<string, TeamId> _byTeamName = ImmutableHamT<string, TeamId>.Empty;
 
     /// <summary>
@@ -62,10 +62,10 @@ internal sealed class TeamRegistry {
 
         ImmutableInterlocked.Update(ref _rooms, static (dict, arg) => dict.SetItem(arg.teamId, arg.room), (teamId, room));
 
-        if (oldRoom is not null && oldRoom.SessionId is not null && oldRoom.SessionId != room.SessionId)
-            ImmutableInterlocked.Update(ref _bySessionId, static (dict, oldSid) => dict.Remove(oldSid), oldRoom.SessionId);
-        if (room.SessionId is not null)
-            ImmutableInterlocked.Update(ref _bySessionId, static (dict, arg) => dict.SetItem(arg.sid, arg.teamId), (sid: room.SessionId, teamId));
+        if (oldRoom?.SessionId is { } oldSid && oldSid != room.SessionId)
+            ImmutableInterlocked.Update(ref _bySessionId, static (dict, sid) => dict.Remove(sid), oldSid);
+        if (room.SessionId is { } newSid && !newSid.IsEmpty)
+            ImmutableInterlocked.Update(ref _bySessionId, static (dict, arg) => dict.SetItem(arg.sid, arg.teamId), (sid: newSid, teamId));
 
         var oldNameKey = oldRoom?.Info.TeamName.ToLowerInvariant();
         var newNameKey = room.Info.TeamName.ToLowerInvariant();
@@ -82,8 +82,8 @@ internal sealed class TeamRegistry {
         var snapshot = _rooms;
         if (!snapshot.TryGetValue(teamId, out removedRoom)) return false;
         ImmutableInterlocked.Update(ref _rooms, static (dict, id) => dict.Remove(id), teamId);
-        if (removedRoom.SessionId is not null)
-            ImmutableInterlocked.Update(ref _bySessionId, static (dict, sid) => dict.Remove(sid), removedRoom.SessionId);
+        if (removedRoom.SessionId is { } removedSid && !removedSid.IsEmpty)
+            ImmutableInterlocked.Update(ref _bySessionId, static (dict, sid) => dict.Remove(sid), removedSid);
         var nameKey = removedRoom.Info.TeamName.ToLowerInvariant();
         if (nameKey is not null)
             ImmutableInterlocked.Update(ref _byTeamName, static (dict, nk) => dict.Remove(nk), nameKey);
@@ -114,7 +114,7 @@ internal sealed class TeamRegistry {
     /// <param name="sessionId">会话标识</param>
     /// <param name="room">命中的团队房间</param>
     /// <returns>找到返回 true</returns>
-    public bool TryGetRoomBySessionId(string sessionId, [NotNullWhen(true)] out ChatRoomState? room) {
+    public bool TryGetRoomBySessionId(SessionId sessionId, [NotNullWhen(true)] out ChatRoomState? room) {
         if (_bySessionId.TryGetValue(sessionId, out var teamId)
             && _rooms.TryGetValue(teamId, out var found)
             && found.SessionId == sessionId) {

@@ -70,7 +70,7 @@ public sealed partial class BubblewrapSandboxProvider : SandboxProviderBase {
     /// <param name="ct">取消令牌</param>
     /// <returns>沙箱执行结果,包含标准输出、标准错误、退出码与成功标志</returns>
     public async Task<ProviderExecutionResult> ExecuteInSandboxAsync(
-        string sandboxId,
+        SandboxId sandboxId,
         string command,
         int timeoutMs = 30000,
         CancellationToken ct = default) {

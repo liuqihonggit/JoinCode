@@ -1,4 +1,4 @@
-﻿namespace Dream.Tests.Client;
+namespace Dream.Tests.Client;
 
 /// <summary>
 /// 默认会话扫描器单元测试 — TASK071 服务域-① 布局修正锁：
@@ -41,8 +41,8 @@ public sealed class DefaultSessionScannerTests {
         await using var scanner = new DefaultSessionScanner(config, fs);
 
         var sessionsDir = AppDataConstants.Paths.SessionsDirectory;
-        WriteTranscript(fs, "session1", "jsonl");
-        WriteTranscript(fs, "session2", "jsonl");
+        WriteTranscript(fs, SessionId.From("session1"), "jsonl");
+        WriteTranscript(fs, SessionId.From("session2"), "jsonl");
 
         var since = DateTime.UtcNow.AddHours(-1).Ticks / TimeSpan.TicksPerMillisecond;
         var sessions = await scanner.ListSessionsTouchedSinceAsync(since).ConfigureAwait(true);
@@ -58,7 +58,7 @@ public sealed class DefaultSessionScannerTests {
         var config = new AutoDreamConfig { ProjectDir = "/project" };
         await using var scanner = new DefaultSessionScanner(config, fs);
 
-        WriteTranscript(fs, "legacy-session", "json");
+        WriteTranscript(fs, SessionId.From("legacy-session"), "json");
 
         var since = DateTime.UtcNow.AddHours(-1).Ticks / TimeSpan.TicksPerMillisecond;
         var sessions = await scanner.ListSessionsTouchedSinceAsync(since).ConfigureAwait(true);
@@ -73,7 +73,7 @@ public sealed class DefaultSessionScannerTests {
         await using var scanner = new DefaultSessionScanner(config, fs);
 
         var sessionsDir = AppDataConstants.Paths.SessionsDirectory;
-        WriteTranscript(fs, "old-session", "jsonl");
+        WriteTranscript(fs, SessionId.From("old-session"), "jsonl");
         fs.SetLastWriteTimeUtc($"{sessionsDir}/old-session/transcript.jsonl", DateTime.UtcNow.AddDays(-2));
 
         var since = DateTime.UtcNow.AddHours(-1).Ticks / TimeSpan.TicksPerMillisecond;
@@ -98,7 +98,7 @@ public sealed class DefaultSessionScannerTests {
     }
 
     /// <summary>按新布局写会话转录（&lt;id&gt;/transcript.&lt;ext&gt;，mtime 取当前）。</summary>
-    private static void WriteTranscript(Testing.Common.Services.InMemoryFileSystem fs, string sessionId, string ext) {
+    private static void WriteTranscript(Testing.Common.Services.InMemoryFileSystem fs, SessionId sessionId, string ext) {
         var sessionsDir = AppDataConstants.Paths.SessionsDirectory;
         fs.WriteAllText($"{sessionsDir}/{sessionId}/transcript.{ext}", "{}");
     }

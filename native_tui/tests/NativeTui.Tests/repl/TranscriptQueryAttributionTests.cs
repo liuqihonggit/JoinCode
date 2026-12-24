@@ -38,7 +38,7 @@ public sealed class TranscriptQueryAttributionTests
         var (shell, engine) = CreateShell();
         Type(shell, "long task");
         shell.Submit();
-        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
         PressCtrlB(shell);
         return (shell, engine);
@@ -49,7 +49,7 @@ public sealed class TranscriptQueryAttributionTests
     public void Snapshot_WithBackgroundQuery_ContainsItsContentAndHeader()
     {
         var (shell, engine) = BackgroundedQuery();
-        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("后台输出") { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("后台输出") { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
 
         var lines = shell.BuildTranscriptSnapshot().Lines;
@@ -63,7 +63,7 @@ public sealed class TranscriptQueryAttributionTests
     public void Snapshot_AfterRefocus_DoesNotDuplicateContent()
     {
         var (shell, engine) = BackgroundedQuery();
-        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("后台输出") { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("后台输出") { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
         PressCtrlB(shell);
 
@@ -80,8 +80,8 @@ public sealed class TranscriptQueryAttributionTests
         var (shell, engine) = CreateShell();
         Type(shell, "hi");
         shell.Submit();
-        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = "q-test" });
-        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("正常回复") { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = QueryId.From("q-test") });
+        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("正常回复") { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
 
         var lines = shell.BuildTranscriptSnapshot().Lines;

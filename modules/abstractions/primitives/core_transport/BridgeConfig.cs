@@ -115,10 +115,10 @@ public class BridgeConfig {
     public string WorkerType { get; set; } = ChatCommandName.Bridge.ToValue();
 
     /// <summary>环境注册 UUID — 对齐 TS 端 environmentId</summary>
-    public string EnvironmentId { get; set; } = string.Empty;
+    public EnvironmentId EnvironmentId { get; set; } = EnvironmentId.Empty;
 
     /// <summary>重连环境 ID — 对齐 TS 端 reuseEnvironmentId</summary>
-    public string? ReuseEnvironmentId { get; set; }
+    public EnvironmentId? ReuseEnvironmentId { get; set; }
 
     /// <summary>API 基础 URL — 对齐 TS 端 apiBaseUrl</summary>
     public string ApiBaseUrl { get; set; } = string.Empty;

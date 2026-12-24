@@ -113,7 +113,7 @@ public abstract class ScriptedResponseStrategyBase : IResponseStrategy {
     /// 生成工具调用 ID
     /// </summary>
     protected static string GenerateToolCallId(ToolCallConfig config)
-        => !string.IsNullOrEmpty(config.ToolCallId) ? config.ToolCallId : $"call_{Guid.NewGuid():N}";
+        => config.ToolCallId is { IsEmpty: false } ? config.ToolCallId.Value : $"call_{Guid.NewGuid():N}";
 
     /// <summary>构建非流式响应（派生类实现）。</summary>
     public abstract string BuildResponse(JsonElement request, CacheStats cacheStats);

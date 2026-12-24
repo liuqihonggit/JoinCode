@@ -11,7 +11,7 @@ public sealed class SandboxIpcClient : IAsyncDisposable {
     private readonly Func<int, Task>? _onSatelliteStarted;
     private IInteractiveProcess? _process;
     private int _requestCounter;
-    private volatile ImmutableHamT<string, TaskCompletionSource<SandboxIpcResponse>> _pendingRequests = ImmutableHamT<string, TaskCompletionSource<SandboxIpcResponse>>.Empty;
+    private volatile ImmutableHamT<RequestId, TaskCompletionSource<SandboxIpcResponse>> _pendingRequests = ImmutableHamT<RequestId, TaskCompletionSource<SandboxIpcResponse>>.Empty;
     private TaskCompletionSource? _startGate;
     private Task? _readLoopTask;
     private CancellationTokenSource? _readCts;
@@ -109,7 +109,7 @@ public sealed class SandboxIpcClient : IAsyncDisposable {
     public async Task<SandboxExecuteResponse> ExecuteAsync(SandboxExecuteRequest request, CancellationToken ct = default) {
         EnsureRunning();
 
-        var requestId = Interlocked.Increment(ref _requestCounter).ToString();
+        var requestId = RequestId.From(Interlocked.Increment(ref _requestCounter).ToString());
         var requestJson = JsonSerializer.Serialize(request, SandboxIpcJsonContext.Default.SandboxExecuteRequest);
 
         var ipcRequest = new SandboxIpcRequest {
@@ -134,7 +134,7 @@ public sealed class SandboxIpcClient : IAsyncDisposable {
     public async Task PingAsync(CancellationToken ct = default) {
         EnsureRunning();
 
-        var requestId = Interlocked.Increment(ref _requestCounter).ToString();
+        var requestId = RequestId.From(Interlocked.Increment(ref _requestCounter).ToString());
         var request = new SandboxIpcRequest {
             Type = "ping",
             RequestId = requestId
@@ -155,7 +155,7 @@ public sealed class SandboxIpcClient : IAsyncDisposable {
             return;
         }
 
-        var requestId = Interlocked.Increment(ref _requestCounter).ToString();
+        var requestId = RequestId.From(Interlocked.Increment(ref _requestCounter).ToString());
         var request = new SandboxIpcRequest {
             Type = "shutdown",
             RequestId = requestId
@@ -302,7 +302,7 @@ public sealed class SandboxIpcClient : IAsyncDisposable {
             TaskContinuationOptions.ExecuteSynchronously));
     }
 
-    private void SetPendingRequest(string requestId, TaskCompletionSource<SandboxIpcResponse> tcs) {
+    private void SetPendingRequest(RequestId requestId, TaskCompletionSource<SandboxIpcResponse> tcs) {
         var current = _pendingRequests;
         while (true) {
             var updated = current.SetItem(requestId, tcs);
@@ -311,7 +311,7 @@ public sealed class SandboxIpcClient : IAsyncDisposable {
         }
     }
 
-    private bool TryRemovePendingRequest(string requestId, [NotNullWhen(true)] out TaskCompletionSource<SandboxIpcResponse>? tcs) {
+    private bool TryRemovePendingRequest(RequestId requestId, [NotNullWhen(true)] out TaskCompletionSource<SandboxIpcResponse>? tcs) {
         tcs = null;
         var current = _pendingRequests;
         while (current.ContainsKey(requestId)) {
@@ -323,7 +323,7 @@ public sealed class SandboxIpcClient : IAsyncDisposable {
         return false;
     }
 
-    private void TryRemovePendingRequest(string requestId) {
+    private void TryRemovePendingRequest(RequestId requestId) {
         var current = _pendingRequests;
         while (current.ContainsKey(requestId)) {
             var updated = current.Remove(requestId);

@@ -630,8 +630,8 @@ public class AgentBase : Entity, IAgent {
         // 主代理于是以为"没东西在跑"而重复发起同一个长跑调用（ADR 0173 §8.7 风险 3）。
         // 向 Context 兜底：spawn 链路（ContextSetupMiddleware）只把会话写进 Context，
         // SubAgentOptions.SessionId 往往为空 —— 只读 Options 会让子代理的托管任务全部落在空会话上。
-        var sessionId = !string.IsNullOrEmpty(Options.SessionId) ? Options.SessionId : Context?.SessionId;
-        var hasSessionId = !string.IsNullOrEmpty(sessionId);
+        var sessionId = Options.SessionId is { } optionSessionId && !optionSessionId.IsEmpty ? Options.SessionId : Context?.SessionId;
+        var hasSessionId = sessionId is { } resolvedSessionId && !resolvedSessionId.IsEmpty;
         // 轮次闸门只作用于主代理（Coordinator）；子代理任务有独立生命周期，过闸门只会浪费轮次
         var requireRoundGate = Descriptor.Role == AgentRole.Coordinator && RoundGatePolicy.IsEnabledForMainAgent();
 

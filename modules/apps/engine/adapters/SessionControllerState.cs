@@ -33,7 +33,7 @@ internal sealed class SessionControllerRunState {
     /// <summary>最后 API 耗时毫秒。</summary>
     public long LastApiDurationMs { get; set; }
     /// <summary>本回合工具调用记录。</summary>
-    public List<(string ToolName, string? CallId)> TurnToolCalls { get; } = [];
+    public List<(string ToolName, ToolCallId? CallId)> TurnToolCalls { get; } = [];
     /// <summary>Hook 执行事件回调。</summary>
     public Action<HookExecutionEvent>? HookEventHandler { get; set; }
     /// <summary>速率限制快照回调。</summary>

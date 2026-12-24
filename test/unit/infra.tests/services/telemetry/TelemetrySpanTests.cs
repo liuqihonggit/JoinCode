@@ -115,7 +115,7 @@ public sealed class TelemetrySpanTests {
         await using var service = new TelemetryService(_config);
         await using var span = service.StartSpan("test");
 
-        Assert.NotEmpty(span.SpanId);
-        Assert.NotEmpty(span.TraceId);
+        Assert.False(span.SpanId.IsEmpty);
+        Assert.False(span.TraceId.IsEmpty);
     }
 }

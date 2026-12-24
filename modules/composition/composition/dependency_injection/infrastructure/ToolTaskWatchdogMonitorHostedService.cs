@@ -43,10 +43,10 @@ public sealed class ToolTaskWatchdogMonitorHostedService : IHostedService, IDisp
         if (Interlocked.Exchange(ref _stopped, 1) != 0)
             return;
         await _monitor.StopAsync().ConfigureAwait(false);
-        var sessions = new HashSet<string>(StringComparer.Ordinal);
+        var sessions = new HashSet<SessionId>();
         foreach (var snapshot in _host.List()) {
-            if (!string.IsNullOrWhiteSpace(snapshot.SessionId))
-                sessions.Add(snapshot.SessionId);
+            if (snapshot.SessionId is { } sid && !sid.IsEmpty)
+                sessions.Add(sid);
         }
         var cancelled = 0;
         foreach (var sessionId in sessions)

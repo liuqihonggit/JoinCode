@@ -58,7 +58,7 @@ public enum BridgeMessageType {
 public abstract class BridgeMessage {
     /// <summary>消息唯一标识</summary>
     [JsonPropertyName("id")]
-    public string Id { get; init; } = Guid.NewGuid().ToString("N");
+    public MessageId Id { get; init; } = MessageId.New();
 
     /// <summary>消息类型字符串</summary>
     [JsonPropertyName("type")]
@@ -119,7 +119,7 @@ public class ControlResponse : BridgeMessage {
 
     /// <summary>对应请求的 ID</summary>
     [JsonPropertyName("request_id")]
-    public string RequestId { get; init; } = string.Empty;
+    public RequestId RequestId { get; init; } = RequestId.Empty;
 }
 
 /// <summary>
@@ -227,7 +227,7 @@ public class ToolsCallResponse : BridgeMessage {
 
     /// <summary>对应工具调用的 ID</summary>
     [JsonPropertyName("tool_call_id")]
-    public string ToolCallId { get; init; } = string.Empty;
+    public ToolCallId ToolCallId { get; init; } = ToolCallId.Empty;
 }
 
 /// <summary>
@@ -350,7 +350,7 @@ public class EchoMessage : BridgeMessage {
 
     /// <summary>原始消息 ID</summary>
     [JsonPropertyName("original_message_id")]
-    public string OriginalMessageId { get; init; } = string.Empty;
+    public MessageId OriginalMessageId { get; init; } = MessageId.Empty;
 
     /// <summary>回显数据</summary>
     [JsonPropertyName("echo_data")]
@@ -457,7 +457,7 @@ public class BridgeToolDefinition {
 public class SkillContext {
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]
-    public string SessionId { get; init; } = string.Empty;
+    public SessionId SessionId { get; init; } = SessionId.Empty;
 
     /// <summary>用户 ID</summary>
     [JsonPropertyName("user_id")]

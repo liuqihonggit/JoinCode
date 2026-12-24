@@ -163,18 +163,18 @@ public sealed partial class AgentServiceImpl {
     private void ScheduleSubAgentExpiryProbe(IAgent subAgent) {
         if (_deps.AgentWaker is null) return;
         var sessionId = subAgent.Context?.SessionId;
-        if (string.IsNullOrEmpty(sessionId)) return;
+        if (sessionId is null || sessionId.Value.IsEmpty) return;
 
         var agentId = AgentId.From(subAgent.ObjectId.UniqueId);
         var description = subAgent.Descriptor.Task;
         var threshold = SubAgentExpiryThreshold;
         _backgroundTaskActor.Tell(new BackgroundTaskCommand(
             $"SubAgentExpiry-{agentId}",
-            ct => ProbeSubAgentExpiryAsync(agentId, description, sessionId, threshold, ct)));
+            ct => ProbeSubAgentExpiryAsync(agentId, description, sessionId.Value, threshold, ct)));
     }
 
     /// <summary>到期探测主体 — 到点后先确认"仍在运行"，再投递一次；已结束/已提示过则静默返回</summary>
-    private async Task ProbeSubAgentExpiryAsync(AgentId agentId, string description, string sessionId, TimeSpan threshold, CancellationToken cancellationToken) {
+    private async Task ProbeSubAgentExpiryAsync(AgentId agentId, string description, SessionId sessionId, TimeSpan threshold, CancellationToken cancellationToken) {
         try {
             // ADR 0177: 阈值按活跃时长累计 — 睡眠/挂起期间不推进，
             // 否则合盖几小时后唤醒会立刻投一条"已运行 15m"的假到期。
@@ -238,7 +238,7 @@ public sealed partial class AgentServiceImpl {
     /// <param name="elapsed">已运行时长</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>投递成功（含已被冷却丢弃）返回 true；无唤醒器返回 false</returns>
-    internal async Task<bool> NotifySubAgentExpiredAsync(AgentId agentId, string description, string sessionId, TimeSpan elapsed, CancellationToken cancellationToken = default) {
+    internal async Task<bool> NotifySubAgentExpiredAsync(AgentId agentId, string description, SessionId sessionId, TimeSpan elapsed, CancellationToken cancellationToken = default) {
         var waker = _deps.AgentWaker;
         if (waker is null)
             return false;
@@ -366,14 +366,14 @@ public sealed partial class AgentServiceImpl {
         // AgentWaker 会返回 RunningNoop 而不重复投递。投递走后台 actor，不阻塞完成路径。
         var wakeSessionId = subAgent.Context?.SessionId;
         var waker = _deps.AgentWaker;
-        if (waker is not null && !string.IsNullOrEmpty(wakeSessionId)) {
+        if (waker is not null && wakeSessionId is { IsEmpty: false }) {
             var wakeReason = result.Success
                 ? JoinCode.Abstractions.Interfaces.WakeReason.AgentCompleted
                 : JoinCode.Abstractions.Interfaces.WakeReason.AgentFailed;
             var wakeText = notification.ToXml();
             _backgroundTaskActor.Tell(new BackgroundTaskCommand(
                 $"WakeHost-{AgentId.From(subAgent.ObjectId.UniqueId)}",
-                ct => waker.WakeAsync(wakeSessionId, wakeReason, wakeText, ct)));
+                ct => waker.WakeAsync(wakeSessionId.Value, wakeReason, wakeText, ct)));
         }
     }
 
@@ -398,7 +398,7 @@ public sealed partial class AgentServiceImpl {
 
             var durationMs = _runtime.StartTimer.TryRemoveDurationMs(AgentId.From(subAgent.ObjectId.UniqueId), _clock.GetUtcNow());
 
-            await _deps.TranscriptService.SaveMetadataAsync(SubAgentContext.Current?.SessionId ?? SessionIdFactory.DefaultSessionId, new JoinCode.Abstractions.Interfaces.AgentMetadata {
+            await _deps.TranscriptService.SaveMetadataAsync(SubAgentContext.Current?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From(SessionIdFactory.DefaultSessionId), new JoinCode.Abstractions.Interfaces.AgentMetadata {
                 AgentId = AgentId.From(subAgent.ObjectId.UniqueId),
                 AgentType = subAgent.Options.Variant?.ToValue() ?? subAgent.Options.Role.ToValue(),
                 Description = subAgent.Descriptor.Task,
@@ -428,8 +428,8 @@ public sealed partial class AgentServiceImpl {
         if (_deps.TranscriptService is null) return;
 
         try {
-            await _deps.TranscriptService.AppendEntryAsync(SubAgentContext.Current?.SessionId ?? SessionIdFactory.DefaultSessionId, agentId, new TranscriptEntry {
-                SessionId = SubAgentContext.Current?.SessionId ?? SessionIdFactory.DefaultSessionId,
+            await _deps.TranscriptService.AppendEntryAsync(SubAgentContext.Current?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From(SessionIdFactory.DefaultSessionId), agentId, new TranscriptEntry {
+                SessionId = SubAgentContext.Current?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From(SessionIdFactory.DefaultSessionId),
                 Role = role,
                 Content = content,
                 Timestamp = _clock.GetUtcNow(),

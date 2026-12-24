@@ -217,7 +217,7 @@ internal static class AnthropicProtocolTranslator {
                 foreach (var part in body.EnumerateArray()) AppendContentPart(content, part);
             }
         }
-        return new AnthropicToolResultOutBlock(ReadString(message, "tool_call_id") ?? string.Empty, content);
+        return new AnthropicToolResultOutBlock(ToolUseId.From(ReadString(message, "tool_call_id")), content);
     }
 
     /// <summary>Anthropic 的 tool_use.input 必须是对象 — 非法 JSON 参数包一层 _raw 保留原文。</summary>
@@ -346,7 +346,7 @@ internal static class AnthropicProtocolTranslator {
     private static bool WriteToolResultBlock(Utf8JsonWriter writer, AnthropicToolResultOutBlock toolResult, Stack<(AnthropicOutBlock? Block, bool Closing)> pending) {
         writer.WriteStartObject();
         writer.WriteString("type", "tool_result");
-        writer.WriteString("tool_use_id", toolResult.ToolUseId);
+        writer.WriteString("tool_use_id", toolResult.ToolUseId.Value);
         writer.WritePropertyName("content");
         if (toolResult.Content.Count == 0) {
             writer.WriteStringValue(string.Empty);
@@ -616,7 +616,7 @@ internal static class AnthropicProtocolTranslator {
 
     private sealed record AnthropicToolUseOutBlock(string Id, string Name, string InputJson) : AnthropicOutBlock;
 
-    private sealed record AnthropicToolResultOutBlock(string ToolUseId, List<AnthropicOutBlock> Content) : AnthropicOutBlock;
+    private sealed record AnthropicToolResultOutBlock(ToolUseId ToolUseId, List<AnthropicOutBlock> Content) : AnthropicOutBlock;
 
     #endregion
 }

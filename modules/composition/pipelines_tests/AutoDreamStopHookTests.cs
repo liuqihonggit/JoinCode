@@ -8,7 +8,7 @@ namespace Pipelines.Tests;
 /// </summary>
 public sealed class AutoDreamStopHookTests {
     private static Core.Query.StopHooks.StopHookContext Context() =>
-        new() { SessionId = "session-1", Reason = "query-complete" };
+        new() { SessionId = SessionId.From("session-1"), Reason = "query-complete" };
 
     [Fact]
     public async Task Priority_ComesFromOrdersYaml() {
@@ -273,7 +273,7 @@ public sealed class AutoDreamStopHookTests {
         await using var sp = services.BuildServiceProvider();
         var manager = sp.GetRequiredService<Core.Query.StopHooks.IQueryStopHookManager>();
 
-        var result = await manager.ExecuteStopHooksAsync("session-1", "query-complete").ConfigureAwait(true);
+        var result = await manager.ExecuteStopHooksAsync(SessionId.From("session-1"), "query-complete").ConfigureAwait(true);
         await fired.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
 
         result.ShouldStop.Should().BeTrue("无人阻止停止时管理器末尾返回 Stop（钩子返回 Continue 不改变结论）");

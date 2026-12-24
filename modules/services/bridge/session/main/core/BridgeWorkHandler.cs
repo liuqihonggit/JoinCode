@@ -39,10 +39,10 @@ internal sealed class BridgeWorkHandler {
             GetAccessToken = _owner._deps.GetAccessToken,
             PermissionMode = _owner._deps.PermissionMode,
             OnPermissionRequest = _owner._deps.OnPermissionRequest is not null
-                ? (req, token) => _owner._deps.OnPermissionRequest(work.SessionId, req, token)
+                ? (req, token) => _owner._deps.OnPermissionRequest(work.SessionId.Value, req, token)
                 : null,
             OnActivity = _owner._deps.OnActivity is not null
-                ? activity => _owner._deps.OnActivity(work.SessionId, activity)
+                ? activity => _owner._deps.OnActivity(work.SessionId.Value, activity)
                 : null,
             OnFirstUserMessage = text => _owner.OnFirstUserMessage(work.SessionId, text, config),
         };
@@ -53,9 +53,9 @@ internal sealed class BridgeWorkHandler {
         }
 
         if (!ctx.ShortCircuited && ctx.Handle is not null) {
-            var compatId = SessionIdCompat.ToCompatSessionId(work.SessionId);
-            _owner._deps.BridgeLogger?.AddSession(compatId, BridgeMain.BuildRemoteSessionUrl(compatId, config));
-            _owner._deps.BridgeLogger?.SetAttached(compatId);
+            var compatId = SessionIdCompat.ToCompatSessionId(work.SessionId.Value);
+            _owner._deps.BridgeLogger?.AddSession(SessionId.From(compatId), BridgeMain.BuildRemoteSessionUrl(SessionId.From(compatId), config));
+            _owner._deps.BridgeLogger?.SetAttached(SessionId.From(compatId));
 
             if (config.SpawnMode == BridgeSpawnMode.SingleSession) {
                 await _owner.Services.PointerManager.WritePointerAsync(config, work.SessionId, _owner.EnvironmentId).ConfigureAwait(false);
@@ -217,7 +217,7 @@ internal sealed class BridgeWorkHandler {
         if (config.SpawnMode != BridgeSpawnMode.Worktree || _owner._deps.WorktreeService is null) return (spawnDir, null, false);
         try {
             var worktreeResult = await _owner._deps.WorktreeService.CreateAgentWorktreeAsync(
-                AgentId.From(work.SessionId), config.Dir, cancellationToken: ct).ConfigureAwait(false);
+                AgentId.From(work.SessionId.Value), config.Dir, cancellationToken: ct).ConfigureAwait(false);
             if (worktreeResult.Success && worktreeResult.Session?.WorktreePath is not null) {
                 spawnDir = worktreeResult.Session.WorktreePath;
                 _owner.Services.Tracker.Sessions.UpdateWorktree(work.SessionId, worktreeResult.Session.WorktreePath);
@@ -255,9 +255,9 @@ internal sealed class BridgeWorkHandler {
         OnFirstUserMessage = text => _owner.OnFirstUserMessage(work.SessionId, text, config),
         // 对齐 TS 端 deps.onPermissionRequest / deps.onActivity
         OnPermissionRequest = _owner._deps.OnPermissionRequest is not null
-            ? (req, token) => _owner._deps.OnPermissionRequest(work.SessionId, req, token) : null,
+            ? (req, token) => _owner._deps.OnPermissionRequest(work.SessionId.Value, req, token) : null,
         OnActivity = _owner._deps.OnActivity is not null
-            ? activity => _owner._deps.OnActivity(work.SessionId, activity) : null,
+            ? activity => _owner._deps.OnActivity(work.SessionId.Value, activity) : null,
     };
 
     private async Task<(BridgeSubprocessHandle? Handle, bool Failed)> SpawnWithCleanupAsync(
@@ -271,7 +271,7 @@ internal sealed class BridgeWorkHandler {
             if (createdWorktreePath is not null && _owner._deps.WorktreeService is not null) {
                 try {
                     await _owner._deps.WorktreeService.RemoveAgentWorktreeAsync(
-                        AgentId.From(work.SessionId), force: true, cancellationToken: ct).ConfigureAwait(false);
+                        AgentId.From(work.SessionId.Value), force: true, cancellationToken: ct).ConfigureAwait(false);
                     _owner.Services.Tracker.Sessions.RemoveWorktree(work.SessionId, out _);
                 } catch (Exception cleanupEx) {
                     _owner.Services.Logger?.LogDebug(cleanupEx, "BridgeMain: worktree cleanup after spawn failure for {SessionId} (non-fatal)", work.SessionId);
@@ -287,14 +287,14 @@ internal sealed class BridgeWorkHandler {
         BridgeConfig config, BridgeWorkItem work, BridgeSubprocessHandle handle, string? sessionIngressToken,
         string? createdWorktreePath, bool useCcrV2, CancellationToken ct) {
         // 注册跟踪
-        var compatId = SessionIdCompat.ToCompatSessionId(work.SessionId);
+        var compatId = SessionIdCompat.ToCompatSessionId(work.SessionId.Value);
         _owner.Services.Tracker.Sessions.Register(work.SessionId, new BridgeSessionState {
             Handle = handle, StartTime = DateTime.UtcNow, WorkId = work.WorkId,
             IngressToken = sessionIngressToken, WorktreePath = createdWorktreePath,
             CompatId = compatId, IsV2 = useCcrV2,
         });
-        _owner._deps.BridgeLogger?.AddSession(compatId, BridgeMain.BuildRemoteSessionUrl(compatId, config));
-        _owner._deps.BridgeLogger?.SetAttached(compatId);
+        _owner._deps.BridgeLogger?.AddSession(SessionId.From(compatId), BridgeMain.BuildRemoteSessionUrl(SessionId.From(compatId), config));
+        _owner._deps.BridgeLogger?.SetAttached(SessionId.From(compatId));
         // 单会话模式: 写入崩溃恢复指针
         if (config.SpawnMode == BridgeSpawnMode.SingleSession) {
             await _owner.Services.PointerManager.WritePointerAsync(config, work.SessionId, _owner.EnvironmentId).ConfigureAwait(false);

@@ -6,16 +6,16 @@ namespace McpProtocol;
 /// <para>无锁 CAS 更新，不可变快照读取。</para>
 /// </summary>
 internal sealed class McpSessionRegistry {
-    private ImmutableHamT<string, DateTime> _sessions = ImmutableHamT<string, DateTime>.Empty;
+    private ImmutableHamT<SessionId, DateTime> _sessions = ImmutableHamT<SessionId, DateTime>.Empty;
 
     /// <summary>活跃会话数</summary>
     public int ActiveSessionCount => _sessions.Count;
 
     /// <summary>会话是否存在</summary>
-    public bool Contains(string sessionId) => _sessions.ContainsKey(sessionId);
+    public bool Contains(SessionId sessionId) => _sessions.ContainsKey(sessionId);
 
     /// <summary>注册新会话(记录创建时间)</summary>
-    public void Register(string sessionId) {
+    public void Register(SessionId sessionId) {
         var now = DateTime.UtcNow;
         while (true) {
             var current = _sessions;
@@ -25,7 +25,7 @@ internal sealed class McpSessionRegistry {
     }
 
     /// <summary>移除会话</summary>
-    public void Remove(string sessionId) {
+    public void Remove(SessionId sessionId) {
         while (true) {
             var current = _sessions;
             if (!current.ContainsKey(sessionId)) return;

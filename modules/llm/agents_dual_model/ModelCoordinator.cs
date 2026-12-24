@@ -80,7 +80,7 @@ public sealed class ModelCoordinator : IModelCoordinator {
             Tools = new ToolFilter { Allowed = _plannerAllowedTools },
             SystemPrompt = DefaultPlannerPrompt,
             InitialMessageList = _plannerSession,
-            SessionId = SessionIdFactory.DefaultSessionId,
+            SessionId = SessionId.From(SessionIdFactory.DefaultSessionId),
         };
         await using var planner = _agentFactory.Create(
             objective,
@@ -118,7 +118,7 @@ public sealed class ModelCoordinator : IModelCoordinator {
         var executorOptions = new SubAgentOptions {
             ModelName = _executorModelId,
             SystemPrompt = "You are the executor in a two-model coding agent. Carry out the plan using your available tools.",
-            SessionId = SessionIdFactory.DefaultSessionId,
+            SessionId = SessionId.From(SessionIdFactory.DefaultSessionId),
         };
         await using var executor = _agentFactory.Create(
             handoff,

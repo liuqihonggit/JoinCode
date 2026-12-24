@@ -43,7 +43,7 @@ public sealed class QqBotAdapter : PlatformBotAdapterBase<QqBotConfig> {
         => JsonSerializer.Serialize(new QqSendMessageDto { Content = text }, BotAdapterJsonContext.Default.QqSendMessageDto);
 
     /// <inheritdoc/>
-    protected override string? ExtractMessageId(string json) {
+    protected override MessageId? ExtractMessageId(string json) {
         try {
             var dto = JsonSerializer.Deserialize(json, BotAdapterJsonContext.Default.QqMessageResponseDto);
             return dto?.Id;
@@ -81,7 +81,7 @@ internal sealed class QqSendMessageDto {
 public sealed class QqMessageResponseDto {
     /// <summary>消息 ID。</summary>
     [JsonPropertyName("id")]
-    public string? Id { get; init; }
+    public MessageId? Id { get; init; }
 }
 
 /// <summary>飞书发送消息 DTO</summary>

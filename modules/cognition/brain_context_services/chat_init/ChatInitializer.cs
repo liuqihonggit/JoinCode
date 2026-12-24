@@ -40,7 +40,7 @@ public sealed partial class ChatInitializer : ServiceEntity, IChatInitializer {
     /// <summary>
     /// 保存当前会话成本到持久化存储
     /// </summary>
-    public async Task SaveCurrentCostsAsync(string sessionId, CancellationToken cancellationToken = default) {
+    public async Task SaveCurrentCostsAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
         if (_sessionCostPersistence is not null) {
             await _sessionCostPersistence.SaveCurrentSessionCostsAsync(sessionId, cancellationToken).ConfigureAwait(false);
         }
@@ -49,5 +49,5 @@ public sealed partial class ChatInitializer : ServiceEntity, IChatInitializer {
     /// <summary>
     /// 获取会话 ID
     /// </summary>
-    public string GetSessionId() => (_contextManager is ChatContextManager cm) ? cm.SessionId : global::Core.Utils.SessionIdFactory.DefaultSessionId;
+    public SessionId GetSessionId() => (_contextManager is ChatContextManager cm) ? cm.SessionId : global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
 }

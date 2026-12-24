@@ -119,17 +119,17 @@ public sealed class McpClientToolHandlersPersistenceTests {
     }
 
     private sealed class FakeMcpToolRegistry : IMcpToolRegistry {
-        public List<string> SyncedClients { get; } = [];
+        public List<ClientId> SyncedClients { get; } = [];
 
-        public Task<RemoteToolsSyncResult> SyncRemoteToolsAsync(string clientId, CancellationToken cancellationToken = default) {
+        public Task<RemoteToolsSyncResult> SyncRemoteToolsAsync(ClientId clientId, CancellationToken cancellationToken = default) {
             SyncedClients.Add(clientId);
             return Task.FromResult(new RemoteToolsSyncResult(true, ["mock_echo"]));
         }
 
-        public void RegisterRemoteClient(string clientId, IMcpClient client) { }
-        public Task<bool> UnregisterRemoteClientAsync(string clientId, CancellationToken cancellationToken = default) => Task.FromResult(true);
-        public Task<IMcpClient?> GetRemoteClientAsync(string clientId, CancellationToken cancellationToken = default) => Task.FromResult<IMcpClient?>(null);
-        public Task<IReadOnlyDictionary<string, IMcpClient>> GetAllRemoteClientsAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<string, IMcpClient>>(new Dictionary<string, IMcpClient>());
+        public void RegisterRemoteClient(ClientId clientId, IMcpClient client) { }
+        public Task<bool> UnregisterRemoteClientAsync(ClientId clientId, CancellationToken cancellationToken = default) => Task.FromResult(true);
+        public Task<IMcpClient?> GetRemoteClientAsync(ClientId clientId, CancellationToken cancellationToken = default) => Task.FromResult<IMcpClient?>(null);
+        public Task<IReadOnlyDictionary<ClientId, IMcpClient>> GetAllRemoteClientsAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<ClientId, IMcpClient>>(new Dictionary<ClientId, IMcpClient>());
         public void ClearCache() { }
         public Task<int> GetLocalToolCountAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
         public Task<int> GetRemoteClientCountAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);

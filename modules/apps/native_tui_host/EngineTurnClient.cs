@@ -21,7 +21,7 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
     // 查询状态只由 Actor 单写者修改；ConcurrentDictionary 供读侧无锁观察
     private readonly Channel<TurnCommand> _commands = Channel.CreateBounded<TurnCommand>(
         new BoundedChannelOptions(64) { SingleReader = true, SingleWriter = false, FullMode = BoundedChannelFullMode.Wait });
-    private readonly ConcurrentDictionary<string, QueryRun> _runs = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<QueryId, QueryRun> _runs = new();
     /// <summary>会话级消息序号 — 每查询独立 consumer 时 MessageId 仍需递增（ADR 0165）。</summary>
     private readonly MessageIdSequence _messageIds = new();
     private int _disposed;
@@ -77,21 +77,19 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
     }
 
     /// <summary>指定查询是否仍在运行（阶段 1 前台订阅视图与测试观察点）。</summary>
-    public bool IsQueryRunning(string queryId) =>
-        !string.IsNullOrEmpty(queryId) && _runs.TryGetValue(queryId, out var run) && !run.Task.IsCompleted;
+    public bool IsQueryRunning(QueryId? queryId) =>
+        queryId is { IsEmpty: false } && _runs.TryGetValue(queryId, out var run) && !run.Task.IsCompleted;
 
     /// <summary>提交查询（单参形态）— 转调完整重载（无附件路径，G3 统一入口零分叉）。</summary>
-    public string Submit(string input) => Submit(input, images: null, queryId: null);
+    public QueryId Submit(string input) => Submit(input, images: null, queryId: null);
 
     /// <summary>提交查询（ADR 0165）— 不再因忙拒绝；返回 queryId，全部事件按此归因。</summary>
     /// <param name="input">用户提交文本（附件引用段已由 <see cref="ProjectImageAttachments"/> 追加）。</param>
     /// <param name="images">图片附件（null/空 = 无附件等价单参提交）。</param>
     /// <param name="queryId">显式查询身份；null/空时生成。</param>
     /// <returns>生效 queryId。</returns>
-    public string Submit(string input, IReadOnlyList<BridgeImageAttachment>? images, string? queryId = null) {
-        var effective = queryId;
-        if (string.IsNullOrWhiteSpace(effective))
-            effective = QueryIdFactory.New();
+    public QueryId Submit(string input, IReadOnlyList<BridgeImageAttachment>? images, QueryId? queryId = null) {
+        var effective = queryId is null || queryId.IsEmpty ? QueryId.New() : queryId;
         Post(new TurnSubmitCommand(input, images, effective, NewCompletion()));
         return effective;
     }
@@ -103,7 +101,7 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
     }
 
     /// <summary>打断指定查询（null = 全部在途查询；阶段 1 由 ReplShell 按聚焦 task 传显式 id）。</summary>
-    public void Interrupt(string? queryId = null) {
+    public void Interrupt(QueryId? queryId = null) {
         Post(new TurnInterruptCommand(queryId, NewCompletion()));
     }
 
@@ -146,7 +144,7 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
     /// <summary>执行单个查询 — 终态翻译对齐 BridgeServeCommand.RunTurnAsync：成功 → turn_completed；
     /// 取消 → turn_interrupted；异常 → error(异常消息含诱导上下文)。终态事件入队先于查询 Task 完成（无竞态窗口）。
     /// G3 D8 — 查询执行器前串行等待新会话清理任务完成；M8-8 终态后发后台任务快照。</summary>
-    private async Task RunTurnAsync(string input, IEventConsumer consumer, CancellationToken ct, Task? newConversationTask, string queryId) {
+    private async Task RunTurnAsync(string input, IEventConsumer consumer, CancellationToken ct, Task? newConversationTask, QueryId queryId) {
         try {
             await AwaitNewConversationAsync(newConversationTask, queryId).ConfigureAwait(false);
             await _executeTurn(input, consumer, ct).ConfigureAwait(false);
@@ -163,7 +161,7 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
 
     /// <summary>新会话清理串行等待（G3 D8 — 清历史先于查询执行器）— 失败降级：Error 诱导提示
     /// 已按原会话继续（可稍后重试新会话），不阻断本查询。</summary>
-    private async Task AwaitNewConversationAsync(Task? newConversationTask, string queryId) {
+    private async Task AwaitNewConversationAsync(Task? newConversationTask, QueryId queryId) {
         if (newConversationTask is null)
             return;
 
@@ -241,7 +239,7 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
         }
     }
 
-    private void HandleInterrupt(string? queryId) {
+    private void HandleInterrupt(QueryId? queryId) {
         // 停止主代理（Esc/中断）必须同步停止活跃蜂群，避免后台子代理继续跑偏；回调内异步投递，不阻塞回合 Actor。
         _onInterrupt?.Invoke();
         if (queryId is null) {
@@ -295,8 +293,8 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
     }
 
     private abstract record TurnCommand(TaskCompletionSource Completion);
-    private sealed record TurnSubmitCommand(string Input, IReadOnlyList<BridgeImageAttachment>? Images, string QueryId, TaskCompletionSource Completion) : TurnCommand(Completion);
-    private sealed record TurnInterruptCommand(string? QueryId, TaskCompletionSource Completion) : TurnCommand(Completion);
+    private sealed record TurnSubmitCommand(string Input, IReadOnlyList<BridgeImageAttachment>? Images, QueryId QueryId, TaskCompletionSource Completion) : TurnCommand(Completion);
+    private sealed record TurnInterruptCommand(QueryId? QueryId, TaskCompletionSource Completion) : TurnCommand(Completion);
     private sealed record TurnStartNewCommand(TaskCompletionSource Completion) : TurnCommand(Completion);
     private sealed record TurnDisposeCommand(TaskCompletionSource Completion) : TurnCommand(Completion);
 

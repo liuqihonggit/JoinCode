@@ -6,9 +6,9 @@ namespace Core.Bridge;
 public sealed partial class BridgeReconnectRequest {
     /// <summary>环境 ID</summary>
     [JsonPropertyName("environment_id")]
-    public required string EnvironmentId { get; init; }
+    public required EnvironmentId EnvironmentId { get; init; }
 
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 }

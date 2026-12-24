@@ -44,7 +44,7 @@ public sealed partial class ClearHistoryHandler : ServiceEntity, IChatAdminOpera
     /// <returns>表示异步操作的任务</returns>
     public async Task ExecuteAsync(ChatAdminContext context, CancellationToken ct) {
         try {
-            var sessionId = (context.ContextManager is ChatContextManager cm) ? cm.SessionId : global::Core.Utils.SessionIdFactory.DefaultSessionId;
+            var sessionId = (context.ContextManager is ChatContextManager cm) ? cm.SessionId : global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
 
             await _hookHelper.ExecuteSessionEndHookAsync(sessionId, "clear", ct).ConfigureAwait(false);
 

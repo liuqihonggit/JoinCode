@@ -28,8 +28,8 @@ public sealed class PowerShellSystemActuator : SystemActuatorBase {
         ISandboxManager? sandboxManager = null,
         IPreventSleepService? preventSleepService = null,
         ShellExecutionConfig? config = null,
-        string? toolUseId = null,
-        string? spanId = null)
+        ToolUseId? toolUseId = null,
+        SpanId? spanId = null)
         : base(SystemActuatorKind.PowerShell, fs, logger, sandboxManager, preventSleepService, config, toolUseId, spanId) { }
 
     /// <summary>

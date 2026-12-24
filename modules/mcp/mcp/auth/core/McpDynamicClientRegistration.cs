@@ -49,7 +49,7 @@ public sealed partial class McpDynamicClientRegistration {
             }
 
             var result = RelaxedJsonSerializer.Deserialize(responseBody, McpOAuthJsonContext.Default.DcrRegistrationResult);
-            if (result == null || string.IsNullOrEmpty(result.ClientId)) {
+            if (result == null || result.ClientId.IsEmpty) {
                 _logger?.LogError("无法解析动态客户端注册响应");
                 return null;
             }
@@ -135,7 +135,7 @@ public sealed partial class DcrRegistrationResult {
     /// 注册的客户端 ID
     /// </summary>
     [JsonPropertyName("client_id")]
-    public string ClientId { get; set; } = string.Empty;
+    public ClientId ClientId { get; set; } = ClientId.Empty;
 
     /// <summary>
     /// 注册的客户端密钥（可选，PKCE 公开客户端通常无）

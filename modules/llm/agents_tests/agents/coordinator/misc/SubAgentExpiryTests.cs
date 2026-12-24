@@ -23,18 +23,18 @@ public sealed class SubAgentExpiryTests {
     public async Task Notify_Should_Wake_Session_With_SubAgentExpired_Reason() {
         var waker = new Mock<JoinCode.Abstractions.Interfaces.IAgentWaker>();
         waker.Setup(w => w.WakeAsync(
-                It.IsAny<string>(),
+                It.IsAny<SessionId>(),
                 It.IsAny<JoinCode.Abstractions.Interfaces.WakeReason>(),
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(JoinCode.Abstractions.Interfaces.WakeOutcome.RunningNoop);
         using var service = CreateService(waker.Object);
 
-        var delivered = await service.NotifySubAgentExpiredAsync(AgentId.From("agent-7"), "重构解析器", "s-1", TimeSpan.FromMinutes(15));
+        var delivered = await service.NotifySubAgentExpiredAsync(AgentId.From("agent-7"), "重构解析器", SessionId.From("s-1"), TimeSpan.FromMinutes(15));
 
         delivered.Should().BeTrue();
         waker.Verify(w => w.WakeAsync(
-            "s-1",
+            SessionId.From("s-1"),
             JoinCode.Abstractions.Interfaces.WakeReason.SubAgentExpired,
             It.Is<string>(t => t.Contains("agent-7")),
             It.IsAny<CancellationToken>()), Times.Once);
@@ -45,7 +45,7 @@ public sealed class SubAgentExpiryTests {
     public async Task Notify_Without_Waker_Returns_False() {
         using var service = CreateService(waker: null);
 
-        var delivered = await service.NotifySubAgentExpiredAsync(AgentId.From("agent-7"), "重构解析器", "s-1", TimeSpan.FromMinutes(15));
+        var delivered = await service.NotifySubAgentExpiredAsync(AgentId.From("agent-7"), "重构解析器", SessionId.From("s-1"), TimeSpan.FromMinutes(15));
 
         delivered.Should().BeFalse();
     }

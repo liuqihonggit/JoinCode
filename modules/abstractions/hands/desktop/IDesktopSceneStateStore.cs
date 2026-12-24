@@ -5,7 +5,7 @@ namespace JoinCode.Abstractions.Interfaces;
 /// </summary>
 public interface IDesktopSceneStateStore {
     /// <summary>加载场景状态（跨进程文件中转）</summary>
-    Task<DesktopSceneState?> LoadAsync(string sceneId, CancellationToken cancellationToken = default);
+    Task<DesktopSceneState?> LoadAsync(SceneId sceneId, CancellationToken cancellationToken = default);
 
     /// <summary>保存场景状态（写文件供下次调用读取）</summary>
     Task SaveAsync(DesktopSceneState state, CancellationToken cancellationToken = default);
@@ -22,7 +22,7 @@ public interface IDesktopSceneStateStore {
 /// <param name="LastAction">最后执行的动作</param>
 /// <param name="CreatedAt">场景创建时间</param>
 public sealed record DesktopSceneState(
-    string SceneId,
+    SceneId SceneId,
     int CurrentDepth,
     string CurrentCellCode,
     IReadOnlyList<ZoomHistoryEntry> ZoomHistory,

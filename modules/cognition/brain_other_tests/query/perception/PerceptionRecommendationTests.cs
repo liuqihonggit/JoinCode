@@ -89,12 +89,12 @@ public sealed class PerceptionRecommendationTests {
     public void Ledger_AppendAndRead_RoundTripsJsonl() {
         var root = "/ledger";
         var fs = new IO.FileSystem.InMemoryFileSystem();
-        var ledger = new PerceptionLedger(root, fs, "session-1", "query-1");
+        var ledger = new PerceptionLedger(root, fs, SessionId.From("session-1"), QueryId.From("query-1"));
 
         ledger.Append(new PerceptionLedgerEntry {
             Type = PerceptionLedgerWire.EventType(PerceptionLedgerEventType.Decision),
-            SessionId = "session-1",
-            QueryId = "query-1",
+            SessionId = SessionId.From("session-1"),
+            QueryId = QueryId.From("query-1"),
             RecommendationId = RecId,
             RuleId = "git_worktree_overlap",
             Status = "chosen",
@@ -112,7 +112,7 @@ public sealed class PerceptionRecommendationTests {
         var source = new RecommendationSource();
         return new PerceptionSession(
             [source], backgroundAlreadyInjected: false,
-            perceptionLedger: ledger, sessionId: "session-test", queryId: "query-test",
+            perceptionLedger: ledger, sessionId: SessionId.From("session-test"), queryId: QueryId.From("query-test"),
             recommendationProtocolEnabled: true);
     }
 

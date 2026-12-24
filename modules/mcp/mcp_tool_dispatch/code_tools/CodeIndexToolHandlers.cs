@@ -332,7 +332,7 @@ public sealed partial class CodeIndexToolHandlers {
 
     /// <summary>从 SymbolInfo 创建注入的 ChunkSearchResult。</summary>
     private static ChunkSearchResult CreateInjectedResult(SymbolInfo sym, float score) => new() {
-        ChunkId = $"symbol:{sym.FullyQualifiedName}",
+        ChunkId = ChunkId.From($"symbol:{sym.FullyQualifiedName}"),
         FilePath = sym.FilePath,
         SymbolFqn = sym.FullyQualifiedName,
         StartLine = sym.StartLine,
@@ -439,7 +439,7 @@ public sealed partial class CodeIndexToolHandlers {
             var sym = symResult.Items[0];
             if (!existingFqns.Add(sym.FullyQualifiedName)) continue;
             expanded.Add(new ChunkSearchResult {
-                ChunkId = sym.FullyQualifiedName,
+                ChunkId = ChunkId.From(sym.FullyQualifiedName),
                 FilePath = sym.FilePath,
                 SymbolFqn = sym.FullyQualifiedName,
                 StartLine = sym.StartLine,

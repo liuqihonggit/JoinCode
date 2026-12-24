@@ -21,7 +21,7 @@ public sealed class ToolTaskToolHandlersTests {
     public async Task Output_CompletedTask_ReturnsResultText() {
         var handlers = NewHandlers(out var host);
         var handle = host.Start(
-            new ToolTaskStartOptions("github_pr_view", "github", "session-a"),
+            new ToolTaskStartOptions("github_pr_view", "github", SessionId.From("session-a")),
             _ => Task.FromResult(Text("pr body")));
         await handle.Completion;
 
@@ -36,7 +36,7 @@ public sealed class ToolTaskToolHandlersTests {
     public async Task Output_BlockingWithShortTimeout_ReportsStillRunningWithoutError() {
         var handlers = NewHandlers(out var host);
         var handle = host.Start(
-            new ToolTaskStartOptions("code_build", "code", "session-a"),
+            new ToolTaskStartOptions("code_build", "code", SessionId.From("session-a")),
             Never);
 
         var result = await handlers.ToolTaskOutputAsync(handle.TaskId.Value, block: true, timeout_ms: 40);
@@ -61,7 +61,7 @@ public sealed class ToolTaskToolHandlersTests {
     public async Task Wait_RunningTask_ReturnsProgressAfterOnePumpWithoutError() {
         var handlers = NewHandlers(out var host);
         var handle = host.Start(
-            new ToolTaskStartOptions("code_build", "code", "session-a"),
+            new ToolTaskStartOptions("code_build", "code", SessionId.From("session-a")),
             Never);
 
         var result = await handlers.ToolTaskWaitAsync(handle.TaskId.Value, pump_ms: 20);
@@ -76,7 +76,7 @@ public sealed class ToolTaskToolHandlersTests {
     public async Task Cancel_RunningTask_TransitionsToCancelled() {
         var handlers = NewHandlers(out var host);
         var handle = host.Start(
-            new ToolTaskStartOptions("code_build", "code", "session-a"),
+            new ToolTaskStartOptions("code_build", "code", SessionId.From("session-a")),
             Never);
 
         var cancelResult = await handlers.ToolTaskCancelAsync(handle.TaskId.Value);
@@ -90,7 +90,7 @@ public sealed class ToolTaskToolHandlersTests {
     public async Task Cancel_CompletedTask_ExplainsInsteadOfFailing() {
         var handlers = NewHandlers(out var host);
         var handle = host.Start(
-            new ToolTaskStartOptions("github_pr_view", "github", "session-a"),
+            new ToolTaskStartOptions("github_pr_view", "github", SessionId.From("session-a")),
             _ => Task.FromResult(Text("done")));
         await handle.Completion;
 
@@ -104,11 +104,11 @@ public sealed class ToolTaskToolHandlersTests {
     public async Task List_FiltersBySessionAndReportsEmpty() {
         var handlers = NewHandlers(out var host);
         var a = host.Start(
-            new ToolTaskStartOptions("github_pr_view", "github", "session-a"),
+            new ToolTaskStartOptions("github_pr_view", "github", SessionId.From("session-a")),
             _ => Task.FromResult(Text("ok")));
         await a.Completion;
         var b = host.Start(
-            new ToolTaskStartOptions("code_build", "code", "session-b"),
+            new ToolTaskStartOptions("code_build", "code", SessionId.From("session-b")),
             Never);
 
         var sessionA = await handlers.ToolTaskListAsync("session-a");
@@ -134,11 +134,11 @@ public sealed class ToolTaskToolHandlersTests {
     public async Task List_UsesSameStatusWordsAsPanel() {
         var handlers = NewHandlers(out var host);
         var done = host.Start(
-            new ToolTaskStartOptions("github_pr_view", "github", "session-words"),
+            new ToolTaskStartOptions("github_pr_view", "github", SessionId.From("session-words")),
             _ => Task.FromResult(Text("ok")));
         await done.Completion;
         var running = host.Start(
-            new ToolTaskStartOptions("code_build", "code", "session-words"),
+            new ToolTaskStartOptions("code_build", "code", SessionId.From("session-words")),
             Never);
 
         var text = (await handlers.ToolTaskListAsync("session-words")).GetFirstText();
@@ -158,7 +158,7 @@ public sealed class ToolTaskToolHandlersTests {
     [Fact]
     public async Task Output_AbandonedTask_SaysNoResultWillCome() {
         var snapshot = new ToolTaskSnapshot(
-            TaskId.From("tooltask-dead"), "code_build", "code", "session-a",
+            TaskId.From("tooltask-dead"), "code_build", "code", SessionId.From("session-a"),
             DateTimeOffset.UnixEpoch, ToolTaskStatus.Abandoned, TimeSpan.FromSeconds(3), null, null);
         var handlers = new ToolTaskToolHandlers(new StubHost(snapshot));
 
@@ -172,7 +172,7 @@ public sealed class ToolTaskToolHandlersTests {
     [Fact]
     public async Task ListAndRunning_ExposeWatchdogHealthTicketAndRecovery() {
         var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
-        var handle = host.Start(new ToolTaskStartOptions("code_build", "code", "session-a"), Never);
+        var handle = host.Start(new ToolTaskStartOptions("code_build", "code", SessionId.From("session-a")), Never);
         var monitor = new FakeWatchdogMonitor(handle.TaskId);
         var handlers = new ToolTaskToolHandlers(host, monitor);
 
@@ -194,7 +194,7 @@ public sealed class ToolTaskToolHandlersTests {
     [Fact]
     public async Task WaitAndCancel_ConfirmEscalationTicketActions() {
         var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
-        var handle = host.Start(new ToolTaskStartOptions("code_build", "code", "session-a"), Never);
+        var handle = host.Start(new ToolTaskStartOptions("code_build", "code", SessionId.From("session-a")), Never);
         var monitor = new FakeWatchdogMonitor(handle.TaskId);
         var handlers = new ToolTaskToolHandlers(host, monitor);
 
@@ -208,7 +208,7 @@ public sealed class ToolTaskToolHandlersTests {
     [Fact]
     public async Task OutputAndList_RunningTaskWithRetry_ExposeRetryDetails() {
         var snapshot = new ToolTaskSnapshot(
-            TaskId.From("tooltask-retry"), "gh_run_wait", "github", "session-a",
+            TaskId.From("tooltask-retry"), "gh_run_wait", "github", SessionId.From("session-a"),
             DateTimeOffset.UnixEpoch, ToolTaskStatus.Running, TimeSpan.FromSeconds(130), null, null) {
             Subject = "Run 12345",
             Attempt = 2,
@@ -259,7 +259,7 @@ public sealed class ToolTaskToolHandlersTests {
                     "auto-recovery=skipped")
                 : null;
 
-        public IReadOnlyList<ToolTaskWatchdogStatus> ListStatuses(string? sessionId = null) =>
+        public IReadOnlyList<ToolTaskWatchdogStatus> ListStatuses(SessionId? sessionId = null) =>
             TryGetStatus(taskId) is { } status ? [status] : [];
 
         public ToolTaskEscalationTicket? TryGetTicket(TaskId id) => TryGetStatus(id)?.Ticket;
@@ -271,7 +271,7 @@ public sealed class ToolTaskToolHandlersTests {
             return true;
         }
 
-        public void ClearSession(string sessionId) { }
+        public void ClearSession(SessionId sessionId) { }
     }
 
     /// <summary>只回放一份固定快照的宿主替身 — 用于构造真实宿主不会产生的终态（如 Abandoned）。</summary>
@@ -284,13 +284,13 @@ public sealed class ToolTaskToolHandlersTests {
 
         public Task<ToolResult>? TryGetCompletion(TaskId taskId) => null;
 
-        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null) => [snapshot];
+        public IReadOnlyList<ToolTaskSnapshot> List(SessionId? sessionId = null, AgentId? agentId = null) => [snapshot];
 
         public bool TryCancel(TaskId taskId) => false;
 
         public ToolTaskHandle? TryRestart(TaskId taskId) => null;
 
-        public int CancelSession(string sessionId) => 0;
+        public int CancelSession(SessionId sessionId) => 0;
 
         public int CancelByAgent(AgentId agentId) => 0;
     }

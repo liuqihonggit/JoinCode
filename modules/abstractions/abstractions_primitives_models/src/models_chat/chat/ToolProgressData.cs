@@ -14,7 +14,7 @@ public sealed class ToolProgressData {
     /// <summary>
     /// 工具调用 ID — 对齐 TS toolUseID
     /// </summary>
-    public required string ToolUseId { get; init; }
+    public required ToolUseId ToolUseId { get; init; }
 
     /// <summary>
     /// 进度消息文本

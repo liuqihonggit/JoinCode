@@ -75,7 +75,7 @@ internal sealed class TeammateCleanupHelper {
         var sessionId = _messageBroker.GetSessionId(AgentId.From(teammateId.Value));
         if (sessionId is null) return;
         try {
-            _mailboxPoller.StopPolling(AgentId.From(teammateId.Value), sessionId);
+            _mailboxPoller.StopPolling(AgentId.From(teammateId.Value), sessionId.Value);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "Failed to stop mailbox polling for teammate {TeammateId}", teammateId);
         }
@@ -87,7 +87,7 @@ internal sealed class TeammateCleanupHelper {
         var sessionId = _messageBroker.GetSessionId(AgentId.From(teammateId.Value));
         if (sessionId is null) return;
         try {
-            _mailboxPoller.StartPolling(AgentId.From(teammateId.Value), sessionId);
+            _mailboxPoller.StartPolling(AgentId.From(teammateId.Value), sessionId.Value);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "Failed to start mailbox polling for teammate {TeammateId}", teammateId);
         }

@@ -170,8 +170,9 @@ public sealed class TasksCommand : ChatCommandBase {
     /// <param name="kind">任务类别（shell / fork / teammate）。</param>
     /// <param name="taskId">任务标识。</param>
     private static async Task NotifyUserCancelledAsync(ChatCommandContext context, string kind, TaskId taskId) {
-        if (context.SessionId is not { Length: > 0 } sessionId)
+        if (context.SessionId.IsEmpty)
             return;
+            var sessionId = context.SessionId;
 
         var text = BackgroundEventTexts.UserCancelled(kind, taskId);
         var waker = ChatCommandBase.GetService<IAgentWaker>(context, typeof(IAgentWaker));

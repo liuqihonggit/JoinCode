@@ -20,7 +20,7 @@ public abstract class BuildQueueBase : IBuildQueueService {
     /// 生成下一个构建 ID,格式 <c>b-{counter:D4}</c>。
     /// </summary>
     /// <returns>新的构建 ID。</returns>
-    protected string NextBuildId() => $"b-{Interlocked.Increment(ref _buildCounter):D4}";
+    protected BuildId NextBuildId() => BuildId.From($"b-{Interlocked.Increment(ref _buildCounter):D4}");
 
     /// <summary>
     /// 创建已入队的编译条目并注册到 <see cref="_store"/>。
@@ -40,19 +40,19 @@ public abstract class BuildQueueBase : IBuildQueueService {
     }
 
     /// <inheritdoc />
-    public Task<BuildQueueResult> WaitAsync(string buildId, CancellationToken ct) {
+    public Task<BuildQueueResult> WaitAsync(BuildId buildId, CancellationToken ct) {
         if (!_store.TryGetTcs(buildId, out var tcs))
             throw new InvalidOperationException($"Build {buildId} not found");
         return tcs.Task;
     }
 
     /// <inheritdoc />
-    public BuildQueueEntry? GetBuild(string buildId) {
+    public BuildQueueEntry? GetBuild(BuildId buildId) {
         return _store.TryGetEntry(buildId, out var entry) ? entry : null;
     }
 
     /// <inheritdoc />
-    public string GetOutputRange(string buildId, int startLine, int endLine) {
+    public string GetOutputRange(BuildId buildId, int startLine, int endLine) {
         var entry = _store.TryGetEntry(buildId, out var e) ? e : null;
         if (entry?.Result is null)
             return $"Build {buildId} not found or has no result";
@@ -79,7 +79,7 @@ public abstract class BuildQueueBase : IBuildQueueService {
     /// </summary>
     /// <param name="buildId">构建 ID。</param>
     /// <param name="entry">编译条目。</param>
-    protected void CompleteWithCancellation(string buildId, BuildQueueEntry entry) {
+    protected void CompleteWithCancellation(BuildId buildId, BuildQueueEntry entry) {
         var result = CreateCancelledResult(entry, "Build was cancelled");
         entry.Result = result;
         if (_store.TryGetTcs(buildId, out var tcs))
@@ -195,10 +195,10 @@ public abstract class BuildQueueBase : IBuildQueueService {
     }
 
     /// <inheritdoc />
-    public abstract Task<string> SubmitAsync(BuildRequest request, CancellationToken ct);
+    public abstract Task<BuildId> SubmitAsync(BuildRequest request, CancellationToken ct);
 
     /// <inheritdoc />
-    public abstract Task<bool> CancelAsync(string buildId, CancellationToken ct);
+    public abstract Task<bool> CancelAsync(BuildId buildId, CancellationToken ct);
 
     /// <inheritdoc />
     public abstract BuildQueueStatus GetStatus();

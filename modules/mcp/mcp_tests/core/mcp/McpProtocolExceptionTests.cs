@@ -3,7 +3,7 @@ namespace McpClient;
 public sealed class McpProtocolExceptionTests {
     [Fact]
     public void MethodNotFound_ShouldUseMcpToolNotFoundErrorCode() {
-        var ex = McpProtocolException.MethodNotFound("read_file", "req-1");
+        var ex = McpProtocolException.MethodNotFound("read_file", RequestId.From("req-1"));
 
         ex.ErrorCode.Should().Be("MCP004");
     }
@@ -17,7 +17,7 @@ public sealed class McpProtocolExceptionTests {
 
     [Fact]
     public void ServerError_ShouldUseMcpProtocolErrorCode() {
-        var ex = McpProtocolException.ServerError("req-1", "boom");
+        var ex = McpProtocolException.ServerError(RequestId.From("req-1"), "boom");
 
         ex.ErrorCode.Should().Be("MCP002");
     }

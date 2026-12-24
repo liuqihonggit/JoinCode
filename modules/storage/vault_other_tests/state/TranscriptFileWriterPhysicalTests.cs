@@ -47,7 +47,7 @@ public sealed class TranscriptFileWriterPhysicalTests : IAsyncDisposable {
         {
             new()
             {
-                SessionId = "nonexistent-session",
+                SessionId = SessionId.From("nonexistent-session"),
                 Role = "user",
                 Content = "test message",
                 Timestamp = DateTime.UtcNow

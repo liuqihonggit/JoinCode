@@ -26,8 +26,8 @@ public class DiagnosticLogRecorderTests {
         var context = CreateContext();
         var events = new List<ChatStreamEvent>
         {
-            ChatStreamEvent.ToolStart("Read", "tc1"),
-            ChatStreamEvent.ToolEnd("Read", "file content", "tc1"),
+            ChatStreamEvent.ToolStart("Read", ToolCallId.From("tc1")),
+            ChatStreamEvent.ToolEnd("Read", "file content", ToolCallId.From("tc1")),
             ChatStreamEvent.Done(),
         };
 
@@ -46,8 +46,8 @@ public class DiagnosticLogRecorderTests {
         var context = CreateContext();
         var events = new List<ChatStreamEvent>
         {
-            ChatStreamEvent.ToolStart("bash", "tc1"),
-            ChatStreamEvent.ToolEnd("bash", "error", "tc1", isError: true),
+            ChatStreamEvent.ToolStart("bash", ToolCallId.From("tc1")),
+            ChatStreamEvent.ToolEnd("bash", "error", ToolCallId.From("tc1"), isError: true),
             ChatStreamEvent.Done(),
         };
 
@@ -100,8 +100,8 @@ public class DiagnosticLogRecorderTests {
         var context = CreateContext();
         var events = new List<ChatStreamEvent>
         {
-            ChatStreamEvent.ToolStart("Read", "tc1"),
-            ChatStreamEvent.ToolEnd("Read", "ok", "tc1"),
+            ChatStreamEvent.ToolStart("Read", ToolCallId.From("tc1")),
+            ChatStreamEvent.ToolEnd("Read", "ok", ToolCallId.From("tc1")),
             ChatStreamEvent.LoopDetected(2, 10, "pattern"),
             ChatStreamEvent.Done(),
         };
@@ -157,8 +157,8 @@ public class DiagnosticLogRecorderTests {
         {
             ChatStreamEvent.Text("hello"),
             ChatStreamEvent.Thinking("thinking..."),
-            ChatStreamEvent.ToolStart("Read", "tc1"),
-            ChatStreamEvent.ToolEnd("Read", "content", "tc1"),
+            ChatStreamEvent.ToolStart("Read", ToolCallId.From("tc1")),
+            ChatStreamEvent.ToolEnd("Read", "content", ToolCallId.From("tc1")),
             ChatStreamEvent.Done(),
         };
 

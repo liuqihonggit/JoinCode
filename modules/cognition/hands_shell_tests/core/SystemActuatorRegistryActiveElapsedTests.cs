@@ -19,7 +19,7 @@ public sealed class SystemActuatorRegistryActiveElapsedTests {
             WarningThreshold: TimeSpan.FromMinutes(25),
             KillThreshold: TimeSpan.FromMinutes(30)) {
             InstanceId = "bg-1",
-            SessionId = "sess-1",
+            SessionId = SessionId.From("sess-1"),
         });
         clock.Active = TimeSpan.FromMinutes(10);
 

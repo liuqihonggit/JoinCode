@@ -29,7 +29,7 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
     private long? _thinkingStartMs;
     private bool _thinkingSignalled;
     private ulong? _ackSeq;
-    private string? _queryId;
+    private QueryId? _queryId;
 
     /// <summary>构造函数 — 注入事件输出口与墙钟（测试注入确定性时钟）。</summary>
     public BridgeEventConsumer(TextWriter stdout, Func<long>? wallClock = null) {
@@ -41,7 +41,7 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
     public void SetAckSeq(ulong? seq) => _ackSeq = seq;
 
     /// <summary>设置当前查询身份（ADR 0165）— 回合内查询事件带此 queryId；background_task 例外。</summary>
-    public void SetQueryId(string? queryId) => _queryId = queryId;
+    public void SetQueryId(QueryId? queryId) => _queryId = queryId;
 
     /// <summary>重置状态（新一轮对话前由 BridgeServeLoop 调用，防跨回合泄漏）。</summary>
     public void Reset() {
@@ -71,14 +71,14 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>工具调用开始 → tool_call(name, args)；思考结束时结算 thinking_ended。</summary>
-    public void OnToolStart(string toolName, string? toolCallId, string? arguments) {
+    public void OnToolStart(string toolName, ToolCallId? toolCallId, string? arguments) {
         EndThinkingIfActive();
         WriteEvent(new Cli.Bridge.BridgeEvent.ToolCall(toolName, arguments ?? string.Empty));
     }
 
     /// <summary>工具调用结束 → tool_result(截断摘要 + 结构化 isError + 结构化补丁投影 + 原始输出预截断投影)。
     /// TASK069-M2/M5 — isError 以结构化字段下发（此前只折进摘要文本前缀，TUI 无法给圆点上色/走错误形态）。</summary>
-    public void OnToolEnd(string toolName, string? resultText, string? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) {
+    public void OnToolEnd(string toolName, string? resultText, ToolCallId? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) {
         var (rawOutput, hiddenLines) = ProjectRawOutput(resultText);
         WriteEvent(new Cli.Bridge.BridgeEvent.ToolResult(BuildSummary(resultText), ProjectPatch(patch), rawOutput, hiddenLines, isError));
     }
@@ -106,17 +106,17 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>子代理启动 → subagent_started（DSG041 批3 — 显式实现：DIM 默认实现经类类型调用不可见）。</summary>
-    public void OnSubagentStarted(string subagentId, string agentType, string description, string? role = null) {
-        WriteEvent(new Cli.Bridge.BridgeEvent.SubagentStarted(subagentId, agentType, description));
+    public void OnSubagentStarted(AgentCoreIdentity agent, string description) {
+        WriteEvent(new Cli.Bridge.BridgeEvent.SubagentStarted(agent.AgentId, agent.DisplayName ?? string.Empty, description));
     }
 
     /// <summary>子代理工具活动 → subagent_tool_use（原地更新组条目不逐条刷屏）。</summary>
-    public void OnSubagentToolUse(string subagentId, string toolName, string summary, int tokenGain) {
+    public void OnSubagentToolUse(AgentId subagentId, string toolName, string summary, int tokenGain) {
         WriteEvent(new Cli.Bridge.BridgeEvent.SubagentToolUse(subagentId, toolName, summary, tokenGain));
     }
 
     /// <summary>子代理完成 → subagent_finished（条目定格，isError 聚合组头；tokenTotal 完成态权威校正）。</summary>
-    public void OnSubagentFinished(string subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) {
+    public void OnSubagentFinished(AgentId subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) {
         WriteEvent(new Cli.Bridge.BridgeEvent.SubagentFinished(subagentId, isError, tokenTotal));
     }
 
@@ -223,7 +223,7 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
         if (_ackSeq is { } seq && bridgeEvent.AckSeq is null)
             bridgeEvent = bridgeEvent with { AckSeq = seq };
         // background_task 自带 TaskId，属会话级 upsert，不打查询 queryId（ADR 0165）
-        if (_queryId is { } queryId
+        if (_queryId is { IsEmpty: false } queryId
             && bridgeEvent.QueryId is null
             && bridgeEvent is not Cli.Bridge.BridgeEvent.BackgroundTask)
             bridgeEvent = bridgeEvent with { QueryId = queryId };

@@ -4,7 +4,7 @@ public sealed partial class SandboxIpcRequest {
     /// <summary>获取请求类型。</summary>
     public required string Type { get; init; }
     /// <summary>获取请求标识。</summary>
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>获取请求负载。</summary>
     public string? Payload { get; init; }
 }
@@ -13,7 +13,7 @@ public sealed partial class SandboxIpcResponse {
     /// <summary>获取响应类型。</summary>
     public required string Type { get; init; }
     /// <summary>获取对应请求标识。</summary>
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>获取是否成功。</summary>
     public bool Success { get; init; }
     /// <summary>获取响应负载。</summary>

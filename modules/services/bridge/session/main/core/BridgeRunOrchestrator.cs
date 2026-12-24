@@ -41,17 +41,17 @@ internal sealed class BridgeRunOrchestrator {
             var createdSessionId = await _owner.TryCreateInitialSessionAsync(
                 ctx.Args.Name, _owner._deps.PermissionMode, config, ct).ConfigureAwait(false);
             if (createdSessionId is not null) {
-                initialSessionId = createdSessionId;
+                initialSessionId = SessionId.From(createdSessionId);
             }
         }
 
-        ConfigureRuntimeHooks(config, initialSessionId);
+        ConfigureRuntimeHooks(config, initialSessionId?.Value);
 
         await using var statusTimer = new Timer(_ => _owner.UpdateStatusDisplay(config), null,
             FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.DurationMs"), FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.Duration1Ms"));
 
         _owner.Run.LoopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _owner.Run.LoopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner.Run.LoopCts.Token);
+        _owner.Run.LoopTask = _owner.RunBridgeLoopAsync(config, initialSessionId?.Value, _owner.Run.LoopCts.Token);
         try {
             await (_owner.Run.LoopTask ?? Task.CompletedTask).ConfigureAwait(false);
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
@@ -74,11 +74,12 @@ internal sealed class BridgeRunOrchestrator {
                 new TokenRefreshOptions {
                     GetAccessToken = _owner._deps.GetAccessToken,
                     OnRefresh = (sessionId, oauthToken) => {
-                        if (_owner.Services.Tracker.Sessions.IsV2(sessionId)) {
+                        var typedSessionId = SessionId.From(sessionId);
+                        if (_owner.Services.Tracker.Sessions.IsV2(typedSessionId)) {
                             _owner.Services.Logger?.LogDebug("BridgeMain: refreshing v2 session {SessionId} via reconnectSession", sessionId);
-                            _owner.ReconnectV2SessionFireAndForget(sessionId);
+                            _owner.ReconnectV2SessionFireAndForget(typedSessionId);
                         } else {
-                            _owner.UpdateV1SessionTokenFireAndForget(sessionId, oauthToken);
+                            _owner.UpdateV1SessionTokenFireAndForget(typedSessionId, oauthToken);
                         }
                     },
                     Label = "bridge",
@@ -91,8 +92,8 @@ internal sealed class BridgeRunOrchestrator {
         _owner._deps.BridgeLogger?.PrintBanner(config, _owner.GetEnvironmentId());
         _owner._deps.BridgeLogger?.UpdateSessionCount(0, config.MaxSessions, config.SpawnMode);
         if (initialSessionId is not null) {
-            var compatId = _owner.GetCompatId(initialSessionId);
-            _owner._deps.BridgeLogger?.SetAttached(compatId);
+            var compatId = _owner.GetCompatId(SessionId.From(initialSessionId));
+            _owner._deps.BridgeLogger?.SetAttached(SessionId.From(compatId));
         }
         if (config.GitRepoUrl is not null || config.Branch is not null) {
             var repoName = BridgeMain.ExtractRepoName(config.GitRepoUrl, _owner._deps.WorkingDirectory);
@@ -123,7 +124,7 @@ internal sealed class BridgeRunOrchestrator {
             return new BridgeMainResult { Error = "Bridge 配置构建失败" };
         }
 
-        var initialSessionId = await CreateInitialSessionIfNeededAsync(resume.SessionId, args, config, ct).ConfigureAwait(false);
+        var initialSessionId = await CreateInitialSessionIfNeededAsync(resume.SessionId?.Value, args, config, ct).ConfigureAwait(false);
         SetupRuntimeHelpers(config, initialSessionId);
 
         await using var statusTimer = new Timer(_ => _owner.UpdateStatusDisplay(config), null,
@@ -194,9 +195,9 @@ internal sealed class BridgeRunOrchestrator {
         return (new DirectRunContext(baseUrl, accessToken), null);
     }
 
-    private async Task<(string? SessionId, string? ReuseEnvironmentId)> ResolveResumeTargetAsync(BridgeMainArgs args, CancellationToken ct) {
-        string? resumeSessionId = null;
-        string? reuseEnvironmentId = null;
+    private async Task<(SessionId? SessionId, EnvironmentId? ReuseEnvironmentId)> ResolveResumeTargetAsync(BridgeMainArgs args, CancellationToken ct) {
+        SessionId? resumeSessionId = null;
+        EnvironmentId? reuseEnvironmentId = null;
         if (args.ContinueSession) {
             var found = await _owner._deps.PointerService.ReadAcrossWorktreesAsync(
                 _owner._deps.WorkingDirectory, ct).ConfigureAwait(false);
@@ -219,7 +220,7 @@ internal sealed class BridgeRunOrchestrator {
             // 通过 API 获取 session 的 environment_id，用于 idempotent 注册
             try {
                 var envId = await _owner._deps.ApiClient.GetBridgeSessionEnvironmentIdAsync(
-                    resumeSessionId, ct).ConfigureAwait(false);
+                    resumeSessionId.Value, ct).ConfigureAwait(false);
                 if (envId is not null) {
                     reuseEnvironmentId = envId;
                     _owner.Services.Logger?.LogInformation("BridgeMain: resuming session {SessionId} on environment {EnvId}",
@@ -235,7 +236,7 @@ internal sealed class BridgeRunOrchestrator {
     }
 
     private async Task<(BridgeSpawnMode? Mode, BridgeSpawnModeSource Source)> ResolveSpawnModeAsync(
-        BridgeMainArgs args, string? resumeSessionId, CancellationToken ct) {
+        BridgeMainArgs args, SessionId? resumeSessionId, CancellationToken ct) {
         // 7. Spawn 模式选择 — 对齐 TS 端: spawnMode + spawnModeSource 优先级链
         // 优先级: resume > flag > saved > gate_default
         // 对齐 TS 端: GrowthBook gate tengu_ccr_bridge_multi_session
@@ -277,7 +278,7 @@ internal sealed class BridgeRunOrchestrator {
     }
 
     private async Task<(BridgeConfig? Config, BridgeMainResult? Error)> BuildAndRegisterConfigAsync(
-        BridgeMainArgs args, string baseUrl, string? reuseEnvironmentId,
+        BridgeMainArgs args, string baseUrl, EnvironmentId? reuseEnvironmentId,
         BridgeSpawnMode? effectiveSpawnMode, BridgeSpawnModeSource spawnModeSource, bool isResuming, CancellationToken ct) {
         // 8. 构建 BridgeConfig — 对齐 TS 端 config 构建
         var config = _owner.BuildConfig(args, baseUrl, reuseEnvironmentId, effectiveSpawnMode, isResuming, spawnModeSource);
@@ -325,14 +326,15 @@ internal sealed class BridgeRunOrchestrator {
                 new TokenRefreshOptions {
                     GetAccessToken = _owner._deps.GetAccessToken,
                     OnRefresh = (sessionId, oauthToken) => {
-                        if (_owner.Services.Tracker.Sessions.IsV2(sessionId)) {
+                        var typedSessionId = SessionId.From(sessionId);
+                        if (_owner.Services.Tracker.Sessions.IsV2(typedSessionId)) {
                             // 对齐 TS 端: v2 会话通过 reconnectSession 刷新 — 服务端重新派发带新 JWT 的工作项
                             // 对齐 TS 端: 双 ID 尝试 — 先 compatId(session_*), 失败再 infraId(cse_*)
                             _owner.Services.Logger?.LogDebug("BridgeMain: refreshing v2 session {SessionId} via reconnectSession", sessionId);
-                            _owner.ReconnectV2SessionFireAndForget(sessionId);
+                            _owner.ReconnectV2SessionFireAndForget(typedSessionId);
                         } else {
                             // 对齐 TS 端: v1 会话直接更新 OAuth token
-                            _owner.UpdateV1SessionTokenFireAndForget(sessionId, oauthToken);
+                            _owner.UpdateV1SessionTokenFireAndForget(typedSessionId, oauthToken);
                         }
                     },
                     Label = "bridge",
@@ -345,8 +347,8 @@ internal sealed class BridgeRunOrchestrator {
         _owner._deps.BridgeLogger?.PrintBanner(config, _owner.GetEnvironmentId());
         _owner._deps.BridgeLogger?.UpdateSessionCount(0, config.MaxSessions, config.SpawnMode);
         if (initialSessionId is not null) {
-            var compatId = _owner.GetCompatId(initialSessionId);
-            _owner._deps.BridgeLogger?.SetAttached(compatId);
+            var compatId = _owner.GetCompatId(SessionId.From(initialSessionId));
+            _owner._deps.BridgeLogger?.SetAttached(SessionId.From(compatId));
         }
         if (config.GitRepoUrl is not null || config.Branch is not null) {
             var repoName = BridgeMain.ExtractRepoName(config.GitRepoUrl, _owner._deps.WorkingDirectory);

@@ -16,7 +16,7 @@ public sealed class JccChatSessionSessionCloseTests {
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5)) {
-            SessionId = "s-42",
+            SessionId = SessionId.From("s-42"),
         });
         var services = new ServiceCollection();
         services.AddSingleton(map);

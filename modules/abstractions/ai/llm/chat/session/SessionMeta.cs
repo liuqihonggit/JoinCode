@@ -2,9 +2,9 @@ namespace JoinCode.Abstractions.LLM.Chat;
 
 public interface ISessionMetaStore : IStore {
     /// <summary>异步加载会话元数据。</summary>
-    Task<SessionMeta?> LoadAsync(string sessionId, CancellationToken cancellationToken = default);
+    Task<SessionMeta?> LoadAsync(SessionId sessionId, CancellationToken cancellationToken = default);
     /// <summary>异步保存会话元数据。</summary>
-    Task SaveAsync(string sessionId, SessionMeta meta, CancellationToken cancellationToken = default);
+    Task SaveAsync(SessionId sessionId, SessionMeta meta, CancellationToken cancellationToken = default);
 }
 
 public sealed class SessionMeta {

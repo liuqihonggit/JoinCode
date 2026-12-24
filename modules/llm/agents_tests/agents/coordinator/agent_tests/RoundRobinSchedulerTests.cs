@@ -8,7 +8,7 @@ public sealed class RoundRobinSchedulerTests {
     private static readonly string[] s_members = ["alice", "bob", "carol"];
 
     private static TeamMessage Msg(string id) => new() {
-        MessageId = id,
+        MessageId = MessageId.From(id),
         TeamId = TeamId.From("team_test"),
         SenderId = "sender",
         Content = id,

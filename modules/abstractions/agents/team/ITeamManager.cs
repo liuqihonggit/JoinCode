@@ -259,7 +259,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// <returns>撤回结果（成功包含团队信息）</returns>
     Task<OperationResult<TeamInfo?>> RevokeMessageAsync(
         TeamId teamId,
-        string messageId,
+        MessageId messageId,
         string revokerId,
         string? reason = null,
         CancellationToken cancellationToken = default);

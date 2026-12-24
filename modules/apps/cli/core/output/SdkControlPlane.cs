@@ -73,7 +73,7 @@ public sealed class SdkControlPlane {
     /// <exception cref="ArgumentException">缺 request_id —— 无从回包，应在解析阶段丢弃该行</exception>
     public SdkControlOutcome Dispatch(SdkControlCommand command) {
         ArgumentNullException.ThrowIfNull(command);
-        if (string.IsNullOrWhiteSpace(command.RequestId))
+        if (command.RequestId.IsEmpty)
             throw new ArgumentException(
                 "控制请求缺 request_id：无从回 control_response，应在解析阶段丢弃。", nameof(command));
 

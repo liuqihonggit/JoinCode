@@ -258,7 +258,7 @@ public class OpenAIQueryService : QueryServiceBase {
         } else if (m.Role == MessageRole.Tool && m.Metadata != null) {
             if (m.Metadata.TryGetValue("ToolCallId", out var toolCallIdObj) &&
                 toolCallIdObj.TryGetString(out var toolCallId)) {
-                msg.ToolCallId = toolCallId;
+                msg.ToolCallId = ToolCallId.From(toolCallId);
             }
 
             if (m.Metadata.TryGetValue("ToolName", out var toolNameObj) &&

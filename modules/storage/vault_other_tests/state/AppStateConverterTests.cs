@@ -10,7 +10,7 @@ public sealed class AppStateConverterTests {
 
     private static AppState CreateSampleState() => new() {
         Session = new SessionState {
-            SessionId = "session-001",
+            SessionId = SessionId.From("session-001"),
             SystemPrompt = "You are helpful",
             MessageList = ImmutableList.Create(
                 new ApiMessageState { Role = "user", Content = "Hi", Timestamp = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), Metadata = ImmutableHamT.CreateRange(new Dictionary<string, string> { ["k1"] = "v1" }) },
@@ -53,7 +53,7 @@ public sealed class AppStateConverterTests {
     public void ToDocument_PreservesSessionFields() {
         var state = CreateSampleState();
         var doc = AppStateConverter.ToDocument(state);
-        doc.Session.SessionId.Should().Be("session-001");
+        doc.Session.SessionId.Should().Be(SessionId.From("session-001"));
         doc.Session.SystemPrompt.Should().Be("You are helpful");
         doc.Session.CurrentModel.Should().Be("test-model");
         doc.Session.IsPlanMode.Should().BeTrue();
@@ -118,7 +118,7 @@ public sealed class AppStateConverterTests {
     public void FromDocument_EmptyDoc_ReturnsDefaultState() {
         var doc = new AppStateDocument();
         var state = AppStateConverter.FromDocument(doc);
-        state.Session.SessionId.Should().BeEmpty();
+        state.Session.SessionId.Should().Be(SessionId.Empty);
         state.Agents.Should().BeEmpty();
         state.Tasks.Should().BeEmpty();
     }

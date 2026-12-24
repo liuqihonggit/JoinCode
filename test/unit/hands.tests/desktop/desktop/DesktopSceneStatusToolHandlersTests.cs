@@ -8,9 +8,8 @@ public sealed class DesktopSceneStatusToolHandlersTests {
     [Fact]
     public async Task Status_ReturnsCurrentState_WithDepthAndCellAndHistory() {
         var stateStoreMock = new Mock<IDesktopSceneStateStore>();
-        stateStoreMock.Setup(s => s.LoadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new DesktopSceneState(
-                "sc_001", 1, "L0.2",
+        stateStoreMock.Setup(s => s.LoadAsync(It.IsAny<SceneId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DesktopSceneState(SceneId.From("sc_001"), 1, "L0.2",
                 new[] { new ZoomHistoryEntry(1, "L0.2", 2, DateTimeOffset.UtcNow) },
                 null, "zoom", DateTimeOffset.UtcNow));
         var handler = new DesktopSceneStatusToolHandlers(stateStoreMock.Object);
@@ -29,7 +28,7 @@ public sealed class DesktopSceneStatusToolHandlersTests {
     [Fact]
     public async Task Status_SceneNotFound_ReturnsHint() {
         var stateStoreMock = new Mock<IDesktopSceneStateStore>();
-        stateStoreMock.Setup(s => s.LoadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        stateStoreMock.Setup(s => s.LoadAsync(It.IsAny<SceneId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((DesktopSceneState?)null);
         var handler = new DesktopSceneStatusToolHandlers(stateStoreMock.Object);
 

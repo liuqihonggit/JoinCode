@@ -14,7 +14,7 @@ public sealed class DshGoalProjectionTests {
     private static async Task<(DshHostServices Services, State.TranscriptService Transcripts, DshRpcDispatcher Dispatcher)> CreateAsync() {
         var fs = new InMemoryFileSystem();
         var transcripts = new State.TranscriptService(fs, "/test/sessions");
-        await transcripts.AppendEntryAsync(SessionId, new TranscriptEntry {
+        await transcripts.AppendEntryAsync(global::JoinCode.Abstractions.Ids.SessionId.From(SessionId), new TranscriptEntry {
             Role = "user",
             Content = "开始长任务",
             Timestamp = new DateTime(2026, 10, 24, 1, 0, 0, DateTimeKind.Utc),

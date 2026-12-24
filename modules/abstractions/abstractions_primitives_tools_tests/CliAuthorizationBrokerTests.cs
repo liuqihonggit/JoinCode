@@ -54,8 +54,8 @@ public sealed class CliAuthorizationBrokerTests {
 
     [Fact]
     public void RuntimeEnvironment_IsReusableForSameScope() {
-        var first = CliAuthorizationBrokerRuntime.EnsureEnvironment(AgentId.From("agent-a"), "session-a", ["read"], [], null);
-        var second = CliAuthorizationBrokerRuntime.EnsureEnvironment(AgentId.From("agent-a"), "session-a", ["read"], [], null);
+        var first = CliAuthorizationBrokerRuntime.EnsureEnvironment(AgentId.From("agent-a"), SessionId.From("session-a"), ["read"], [], null);
+        var second = CliAuthorizationBrokerRuntime.EnsureEnvironment(AgentId.From("agent-a"), SessionId.From("session-a"), ["read"], [], null);
 
         Assert.Equal(first[CliAuthorizationEnvironment.PipeVariable], second[CliAuthorizationEnvironment.PipeVariable]);
         Assert.Equal(first[CliAuthorizationEnvironment.TokenVariable], second[CliAuthorizationEnvironment.TokenVariable]);
@@ -343,7 +343,7 @@ public sealed class CliAuthorizationBrokerTests {
 
             Assert.True(allowedEntry.Allowed);
             Assert.Equal(AgentId.From("agent-test"), allowedEntry.AgentId);
-            Assert.Equal("session-test", allowedEntry.SessionId);
+            Assert.Equal((SessionId?)SessionId.From("session-test"), allowedEntry.SessionId);
             Assert.Equal("cli.auth_test", allowedEntry.PolicyId);
             Assert.False(string.IsNullOrEmpty(allowedEntry.ArgumentDigest));
             Assert.Equal(["file_path"], allowedEntry.ParameterNames ?? []);
@@ -361,7 +361,7 @@ public sealed class CliAuthorizationBrokerTests {
     public async Task Gate_SubAgentScopeEnvironment_IntersectsToolDomain() {
         var env = CliAuthorizationBrokerRuntime.EnsureEnvironment(
             agentId: AgentId.From("agent-sub-" + Guid.NewGuid().ToString("N")),
-            sessionId: "session-sub",
+            sessionId: SessionId.From("session-sub"),
             allowedTools: ["file_snip_lines"],
             deniedTools: [],
             permissionMode: "unattended");
@@ -391,7 +391,7 @@ public sealed class CliAuthorizationBrokerTests {
 
     private static CliAuthorizationScope CreateScope(string[] allowed, string[] denied) => new() {
         AgentId = AgentId.From("agent-test"),
-        SessionId = "session-test",
+        SessionId = SessionId.From("session-test"),
         AllowedTools = allowed,
         DeniedTools = denied,
     };

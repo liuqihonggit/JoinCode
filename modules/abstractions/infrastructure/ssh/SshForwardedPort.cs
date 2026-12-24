@@ -4,7 +4,7 @@ namespace Core.Ssh;
 /// SSH 端口转发实现 — 通过启动 ssh 子进程建立本地或远程端口转发
 /// </summary>
 public sealed class SshForwardedPort : ISshForwardedPort {
-    private readonly string _sessionId;
+    private readonly SessionId _sessionId;
     private readonly SshSessionConfig _config;
     private readonly ILogger? _logger;
     private Process? _forwardProcess;
@@ -34,7 +34,7 @@ public sealed class SshForwardedPort : ISshForwardedPort {
         SshForwardType forwardType,
         string localEndpoint,
         string remoteEndpoint,
-        string sessionId,
+        SessionId sessionId,
         SshSessionConfig config,
         ILogger? logger = null) {
         ForwardId = Guid.NewGuid().ToString("N")[..12];

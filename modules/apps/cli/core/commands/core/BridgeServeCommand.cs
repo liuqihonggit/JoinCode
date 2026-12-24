@@ -117,7 +117,7 @@ internal static class BridgeServeCommand {
     /// 任一可用即建泵；全部缺失返回 null（协议无 background_task 事件流，TUI 面板空置）。</summary>
     /// <param name="services">引擎服务容器</param>
     /// <param name="sessionId">会话 ID（ADR 0172：用户关闭后台任务后按会话回灌主代理）</param>
-    private static BackgroundTaskEventPump? CreateBackgroundTaskPump(IServiceProvider services, string? sessionId) {
+    private static BackgroundTaskEventPump? CreateBackgroundTaskPump(IServiceProvider services, SessionId? sessionId) {
         var forkManager = services.GetService<IForkSubAgentManager>();
         var teammateExecutor = services.GetService<IInProcessTeammateTaskExecutor>();
         var shellRegistry = services.GetService<ISystemActuatorRegistry>();

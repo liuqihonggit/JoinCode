@@ -64,7 +64,7 @@ public sealed class BridgeClientTests
     {
         var (client, stdin) = CreateClient();
 
-        client.Submit("look at this", [new BridgeImageAttachment("aGk=", "image/png", "shot.png")], queryId: "q-1");
+        client.Submit("look at this", [new BridgeImageAttachment("aGk=", "image/png", "shot.png")], queryId: QueryId.From("q-1"));
 
         Assert.Equal(
             "{\"type\":\"submit\",\"text\":\"look at this\",\"images\":[{\"base64\":\"aGk=\",\"mediaType\":\"image/png\",\"filename\":\"shot.png\"}],\"queryId\":\"q-1\"}\n",
@@ -79,7 +79,7 @@ public sealed class BridgeClientTests
 
         client.Submit("two shots",
             [new BridgeImageAttachment("aGk=", "image/png", "a.png"), new BridgeImageAttachment("eQ==", "image/jpeg", "b.jpg")],
-            queryId: "q-2");
+            queryId: QueryId.From("q-2"));
 
         Assert.Equal(
             "{\"type\":\"submit\",\"text\":\"two shots\",\"images\":[{\"base64\":\"aGk=\",\"mediaType\":\"image/png\",\"filename\":\"a.png\"},{\"base64\":\"eQ==\",\"mediaType\":\"image/jpeg\",\"filename\":\"b.jpg\"}],\"queryId\":\"q-2\"}\n",
@@ -92,7 +92,7 @@ public sealed class BridgeClientTests
     {
         var (client, stdin) = CreateClient();
 
-        client.Submit("x", Array.Empty<BridgeImageAttachment>(), queryId: "q-3");
+        client.Submit("x", Array.Empty<BridgeImageAttachment>(), queryId: QueryId.From("q-3"));
 
         Assert.Equal("{\"type\":\"submit\",\"text\":\"x\",\"queryId\":\"q-3\"}\n", stdin.ToString());
     }
@@ -103,7 +103,7 @@ public sealed class BridgeClientTests
     {
         var (client, stdin) = CreateClient();
 
-        client.Submit("x", images: null, queryId: "q-4");
+        client.Submit("x", images: null, queryId: QueryId.From("q-4"));
 
         Assert.Equal("{\"type\":\"submit\",\"text\":\"x\",\"queryId\":\"q-4\"}\n", stdin.ToString());
     }
@@ -117,7 +117,7 @@ public sealed class BridgeClientTests
 
         var queryId = client.Submit("x");
 
-        Assert.False(string.IsNullOrWhiteSpace(queryId));
+        Assert.False(queryId.IsEmpty);
         Assert.Contains($"\"queryId\":\"{queryId}\"", stdin.ToString(), StringComparison.Ordinal);
     }
 
@@ -132,7 +132,7 @@ public sealed class BridgeClientTests
 
         replEngine.Submit("two shots",
             [new BridgeImageAttachment("aGk=", "image/png", "a.png"), new BridgeImageAttachment("eQ==", "image/jpeg", "b.jpg")],
-            queryId: "q-5");
+            queryId: QueryId.From("q-5"));
 
         Assert.Equal(
             "{\"type\":\"submit\",\"text\":\"two shots\",\"images\":[{\"base64\":\"aGk=\",\"mediaType\":\"image/png\",\"filename\":\"a.png\"},{\"base64\":\"eQ==\",\"mediaType\":\"image/jpeg\",\"filename\":\"b.jpg\"}],\"queryId\":\"q-5\"}\n",

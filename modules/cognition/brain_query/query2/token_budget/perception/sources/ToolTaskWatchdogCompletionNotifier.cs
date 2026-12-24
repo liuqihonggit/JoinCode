@@ -21,13 +21,13 @@ internal sealed class ToolTaskWatchdogCompletionNotifier {
     /// <param name="handle">重启出的新任务句柄。</param>
     /// <param name="toolName">原工具名。</param>
     /// <param name="sessionId">会话 id。</param>
-    public void Schedule(ToolTaskHandle handle, string toolName, string? sessionId) {
-        if (string.IsNullOrWhiteSpace(sessionId) || _waker is null)
+    public void Schedule(ToolTaskHandle handle, string toolName, SessionId? sessionId) {
+        if (sessionId is not { } sid || sid.IsEmpty || _waker is null)
             return;
-        _ = ObserveAsync(handle, toolName, sessionId);
+        _ = ObserveAsync(handle, toolName, sid);
     }
 
-    private async Task ObserveAsync(ToolTaskHandle handle, string toolName, string sessionId) {
+    private async Task ObserveAsync(ToolTaskHandle handle, string toolName, SessionId sessionId) {
         var waker = _waker;
         if (waker is null)
             return;

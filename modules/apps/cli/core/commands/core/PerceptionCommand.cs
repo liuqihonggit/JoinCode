@@ -118,7 +118,7 @@ internal static class PerceptionCommand {
             return WriteError(args, $"感知独立进程不可用: {endpoint.Detail}（endpoint={endpoint.BaseUrl ?? "none"}）");
 
         var request = new PerceptionDaemonWatchRequest {
-            SessionId = FlatSubCommandRouter.GetOptionValue(args, "--session")?.Trim() ?? "*",
+            SessionId = SessionId.From(FlatSubCommandRouter.GetOptionValue(args, "--session")?.Trim() ?? "*"),
             Kind = kind,
             Target = target,
             Value = value,

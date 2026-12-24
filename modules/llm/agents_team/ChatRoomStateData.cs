@@ -15,7 +15,7 @@ public sealed class ChatRoomStateData {
     public List<TeamMessage> Messages { get; set; } = [];
 
     /// <summary>会话 ID</summary>
-    public string? SessionId { get; set; }
+    public SessionId? SessionId { get; set; }
 
     /// <summary>允许路径列表</summary>
     public List<TeamAllowedPath> AllowedPaths { get; set; } = [];

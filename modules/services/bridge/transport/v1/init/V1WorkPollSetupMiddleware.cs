@@ -89,7 +89,7 @@ internal sealed partial class V1WorkPollSetupMiddleware : ServiceEntity, IMiddle
 
     private static void SubscribeWorkReceived(
         BridgeWorkPollLoop pollLoop, V1WorkPollEventState eventState, BridgeInitState state,
-        string sessionId, string environmentId, string sessionIngressUrl, BridgeCoreParams parameters,
+        SessionId sessionId, EnvironmentId environmentId, string sessionIngressUrl, BridgeCoreParams parameters,
         IFileSystem fs, BridgeApiClient apiClient, IReplBridgeTransportFactory transportFactory, ILogger? logger, CancellationToken ct) {
         var getOAuthToken = parameters.GetAccessToken;
 // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
@@ -114,8 +114,8 @@ internal sealed partial class V1WorkPollSetupMiddleware : ServiceEntity, IMiddle
 #pragma warning restore JCC9313
     }
 
-    private static bool IsExpectedSessionWork(BridgeWorkReceivedEventArgs e, string sessionId, ILogger? logger) {
-        if (string.IsNullOrEmpty(e.SessionId) || e.SessionId == sessionId) return true;
+    private static bool IsExpectedSessionWork(BridgeWorkReceivedEventArgs e, SessionId sessionId, ILogger? logger) {
+        if (e.SessionId.IsEmpty || e.SessionId == sessionId) return true;
         logger?.LogWarning("Bridge v1: 收到外部会话工作项 (expected={Expected} got={Got})，跳过", sessionId, e.SessionId);
         return false;
     }
@@ -129,7 +129,7 @@ internal sealed partial class V1WorkPollSetupMiddleware : ServiceEntity, IMiddle
     }
 
     private static void RefreshPointerBestEffort(
-        BridgeCoreParams parameters, IFileSystem fs, string sessionId, string environmentId, ILogger? logger, CancellationToken ct) {
+        BridgeCoreParams parameters, IFileSystem fs, SessionId sessionId, EnvironmentId environmentId, ILogger? logger, CancellationToken ct) {
         // 刷新指针 mtime — best-effort
         try {
             var pointerService = new BridgePointerService(fs, logger);
@@ -158,7 +158,7 @@ internal sealed partial class V1WorkPollSetupMiddleware : ServiceEntity, IMiddle
     private static void StartCcrV2Work(
         V1WorkPollEventState eventState, BridgeWorkPollLoop pollLoop, IReplBridgeTransportFactory transportFactory,
         BridgeCoreParams parameters, BridgeInitState state, BridgeApiClient apiClient, ILogger? logger,
-        string sessionId, string environmentId, BridgeWorkReceivedEventArgs e, CancellationToken ct) {
+        SessionId sessionId, EnvironmentId environmentId, BridgeWorkReceivedEventArgs e, CancellationToken ct) {
         var sessionUrl = BridgeWorkSecretDecoder.BuildCCRv2SdkUrl(e.ApiBaseUrl ?? parameters.BaseUrl, e.SessionId);
         var thisGen = eventState.V2Generation;
         logger?.LogInformation("Bridge v1: CCR v2 路径: sessionUrl={Url}, session={Session}, gen={Gen}", sessionUrl, e.SessionId, thisGen);
@@ -180,7 +180,7 @@ internal sealed partial class V1WorkPollSetupMiddleware : ServiceEntity, IMiddle
     private static async Task RunCcrV2HandshakeAsync(
         V1WorkPollEventState eventState, BridgeWorkPollLoop pollLoop, IReplBridgeTransportFactory transportFactory,
         BridgeCoreParams parameters, BridgeInitState state, BridgeApiClient apiClient,
-        string sessionId, BridgeWorkReceivedEventArgs e, string sessionUrl, int thisGen, ILogger? logger, CancellationToken ct) {
+        SessionId sessionId, BridgeWorkReceivedEventArgs e, string sessionUrl, int thisGen, ILogger? logger, CancellationToken ct) {
         var epoch = await BridgeWorkSecretDecoder.RegisterWorkerAsync(
             sessionUrl, e.IngressToken ?? "", apiClient.HttpClient, ct).ConfigureAwait(false);
         if (state.TornDown || ct.IsCancellationRequested) {
@@ -215,7 +215,7 @@ internal sealed partial class V1WorkPollSetupMiddleware : ServiceEntity, IMiddle
 
     private static void StartV1Work(
         V1WorkPollEventState eventState, BridgeWorkPollLoop pollLoop, IReplBridgeTransportFactory transportFactory,
-        BridgeCoreParams parameters, BridgeInitState state, ILogger? logger, string sessionId, string sessionIngressUrl,
+        BridgeCoreParams parameters, BridgeInitState state, ILogger? logger, SessionId sessionId, string sessionIngressUrl,
         string? oauthToken, BridgeWorkReceivedEventArgs e, CancellationToken ct) {
         var getOAuthToken = parameters.GetAccessToken;
         var wsUrl = BridgeWorkSecretDecoder.BuildSdkUrl(sessionIngressUrl, e.SessionId);

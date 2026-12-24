@@ -8,8 +8,8 @@ public sealed class DesktopSceneDetectToolHandlersTests {
     [Fact]
     public async Task Detect_HasButton_SuggestsClick() {
         var detectMock = new Mock<IDesktopSceneDetectService>();
-        detectMock.Setup(d => d.DetectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new DesktopSceneDetection("sc_test", new[] { new DetectedUiElement("button", "确定", "L0.2.1") }));
+        detectMock.Setup(d => d.DetectAsync(It.IsAny<SceneId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DesktopSceneDetection(SceneId.From("sc_test"), new[] { new DetectedUiElement("button", "确定", "L0.2.1") }));
         var handler = new DesktopSceneDetectToolHandlers(detectMock.Object);
 
         var result = await handler.DetectAsync("sc_test");
@@ -22,8 +22,8 @@ public sealed class DesktopSceneDetectToolHandlersTests {
     [Fact]
     public async Task Detect_HasInput_SuggestsType() {
         var detectMock = new Mock<IDesktopSceneDetectService>();
-        detectMock.Setup(d => d.DetectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new DesktopSceneDetection("sc_test", new[] { new DetectedUiElement("input", "用户名", "L0.2.3") }));
+        detectMock.Setup(d => d.DetectAsync(It.IsAny<SceneId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DesktopSceneDetection(SceneId.From("sc_test"), new[] { new DetectedUiElement("input", "用户名", "L0.2.3") }));
         var handler = new DesktopSceneDetectToolHandlers(detectMock.Object);
 
         var result = await handler.DetectAsync("sc_test");

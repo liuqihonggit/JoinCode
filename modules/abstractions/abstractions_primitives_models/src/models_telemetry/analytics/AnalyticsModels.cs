@@ -21,7 +21,7 @@ public sealed record AnalyticsEvent {
     /// <summary>获取智能体名称。</summary>
     public string? AgentName { get; init; }
     /// <summary>获取会话标识。</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
     /// <summary>获取时间戳。</summary>
     public DateTime Timestamp { get; init; } = DateTime.UtcNow;
     /// <summary>获取事件数据。</summary>

@@ -1,4 +1,4 @@
-﻿namespace Core.Tests.Context;
+namespace Core.Tests.Context;
 
 /// <summary>
 /// ChatContextManager 冷恢复剪裁测试 — 对齐 Reasonix Go 版 maybeColdResumePrune：
@@ -17,7 +17,7 @@ public sealed class ChatContextManagerColdResumeTests {
         _stateService.Setup(s => s.SaveStateAsync(It.IsAny<string>(), It.IsAny<MessageList>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         _metaStore = new Mock<ISessionMetaStore>();
-        _metaStore.Setup(m => m.SaveAsync(It.IsAny<string>(), It.IsAny<SessionMeta>(), It.IsAny<CancellationToken>()))
+        _metaStore.Setup(m => m.SaveAsync(It.IsAny<SessionId>(), It.IsAny<SessionMeta>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         _clock = new Mock<JoinCode.Abstractions.Clock.IClockService>();
         _clock.Setup(c => c.GetUtcNow()).Returns(_now);
@@ -29,7 +29,7 @@ public sealed class ChatContextManagerColdResumeTests {
         var options = new ChatContextOptions {
             MetaStore = _metaStore.Object,
             SessionStats = new SessionStats(),
-            SessionId = "s1",
+            SessionId = SessionId.From("s1"),
             Clock = _clock.Object,
             ProviderBaseUrl = providerBaseUrl
         };
@@ -56,7 +56,7 @@ public sealed class ChatContextManagerColdResumeTests {
     [Fact]
     public async Task LoadContextAsync_IdleOverTtl_SnipsStaleToolResult() {
         SetupHistoryWithStaleToolResult();
-        _metaStore.Setup(m => m.LoadAsync("s1", It.IsAny<CancellationToken>()))
+        _metaStore.Setup(m => m.LoadAsync(SessionId.From("s1"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SessionMeta {
                 UpdatedAtUtcTicks = _now.AddHours(-25).Ticks
             });
@@ -75,7 +75,7 @@ public sealed class ChatContextManagerColdResumeTests {
     [Fact]
     public async Task LoadContextAsync_IdleWithinTtl_DoesNotSnip() {
         SetupHistoryWithStaleToolResult();
-        _metaStore.Setup(m => m.LoadAsync("s1", It.IsAny<CancellationToken>()))
+        _metaStore.Setup(m => m.LoadAsync(SessionId.From("s1"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SessionMeta {
                 UpdatedAtUtcTicks = _now.AddHours(-1).Ticks
             });
@@ -94,7 +94,7 @@ public sealed class ChatContextManagerColdResumeTests {
     [Fact]
     public async Task LoadContextAsync_NoTimestamp_SkipsColdPruneConservatively() {
         SetupHistoryWithStaleToolResult();
-        _metaStore.Setup(m => m.LoadAsync("s1", It.IsAny<CancellationToken>()))
+        _metaStore.Setup(m => m.LoadAsync(SessionId.From("s1"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SessionMeta { UpdatedAtUtcTicks = 0 });
 
         await using var sut = CreateSut();
@@ -110,7 +110,7 @@ public sealed class ChatContextManagerColdResumeTests {
         SetupHistoryWithStaleToolResult();
         var options = new ChatContextOptions {
             SessionStats = new SessionStats(),
-            SessionId = "s1",
+            SessionId = SessionId.From("s1"),
             Clock = _clock.Object,
             ProviderBaseUrl = "https://api.deepseek.com"
         };
@@ -128,7 +128,7 @@ public sealed class ChatContextManagerColdResumeTests {
         var options = new ChatContextOptions {
             MetaStore = _metaStore.Object,
             SessionStats = new SessionStats(),
-            SessionId = "s1",
+            SessionId = SessionId.From("s1"),
             Clock = _clock.Object,
             ProviderBaseUrl = "https://api.deepseek.com"
         };
@@ -138,7 +138,7 @@ public sealed class ChatContextManagerColdResumeTests {
         await sut.SaveContextAsync().ConfigureAwait(true);
 
         _metaStore.Verify(
-            m => m.SaveAsync("s1",
+            m => m.SaveAsync(SessionId.From("s1"),
                 It.Is<SessionMeta>(meta => meta.UpdatedAtUtcTicks == _now.Ticks),
                 It.IsAny<CancellationToken>()),
             Times.Once);

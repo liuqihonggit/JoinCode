@@ -9,7 +9,7 @@ public sealed record FunctionHook : HookCommand {
     /// <summary>
     /// 唯一ID（用于移除）
     /// </summary>
-    public required string Id { get; init; }
+    public required HookId Id { get; init; }
 
     private Func<HookInput, CancellationToken, Task<HookResult>>? _callback;
 

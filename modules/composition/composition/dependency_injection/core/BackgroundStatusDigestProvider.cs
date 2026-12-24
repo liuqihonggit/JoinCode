@@ -265,7 +265,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
             var elapsed = building && build.StartedAt is { } started
                 ? TimeSpan.FromSeconds(Math.Max(0, (DateTimeOffset.UtcNow - started).TotalSeconds)) : TimeSpan.Zero;
             entries.Add(new DigestEntry($"{BuildGroupKeyPrefix}{build.Request.WorkingDirectory}|{build.Request.Command}",
-                BuildSubject(build.Request.Command), build.BuildId, build.Request.Command, build.BuildId,
+                BuildSubject(build.Request.Command), build.BuildId.Value, build.Request.Command, build.BuildId.Value,
                 building ? "活跃" : "排队", elapsed, ToOffset(build.StartedAt), seq++) {
                 InspectHint = "build_queue_status / build_output",
             });

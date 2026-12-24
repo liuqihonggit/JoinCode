@@ -15,7 +15,7 @@ public interface ICompactHookManager : IHookManager {
 
 public sealed partial class CompactHookContext {
     /// <summary>获取会话标识。</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
     /// <summary>获取压缩触发原因。</summary>
     public required string Trigger { get; init; }
     /// <summary>获取当前 Token 数。</summary>

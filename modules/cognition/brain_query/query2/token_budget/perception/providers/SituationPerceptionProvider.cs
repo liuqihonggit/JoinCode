@@ -10,7 +10,7 @@ internal static class SituationPerceptionProvider {
         PerceptionRuntimeRequest request, CancellationToken cancellationToken) {
         if (!JccFeatureFlags.SituationPerceptionEnabled) return [];
         var cwd = SubAgentContext.GetEffectiveCwd();
-        var sessionId = request.ResolveSessionId(request.QueryContext);
+        var sessionId = SessionId.From(request.ResolveSessionId(request.QueryContext));
         var transcripts = request.ServiceProvider.GetService<ITranscriptService>();
         var (existingInfo, previous) = await LoadSituationContextAsync(transcripts, sessionId, cancellationToken).ConfigureAwait(false);
         var session = await CollectSituationAsync(cwd, previous, cancellationToken).ConfigureAwait(false);
@@ -21,11 +21,11 @@ internal static class SituationPerceptionProvider {
     }
 
     private static async Task<(SessionInfo? Info, SituationAnchor? Previous)> LoadSituationContextAsync(
-        ITranscriptService? transcripts, string? sessionId, CancellationToken cancellationToken) {
-        if (transcripts is null || string.IsNullOrWhiteSpace(sessionId)) return (null, null);
+        ITranscriptService? transcripts, SessionId? sessionId, CancellationToken cancellationToken) {
+        if (transcripts is null || sessionId is not { } sid || sid.IsEmpty) return (null, null);
         SessionInfo? info = null;
         try {
-            info = await transcripts.GetSessionInfoAsync(sessionId, cancellationToken).ConfigureAwait(false);
+            info = await transcripts.GetSessionInfoAsync(sid, cancellationToken).ConfigureAwait(false);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             Diag.WriteLine($"[PERCEPTION-SITUATION] read session meta failed: {ex.GetType().Name}: {ex.Message}");
         }
@@ -58,9 +58,9 @@ internal static class SituationPerceptionProvider {
     }
 
     private static async Task PersistSituationAnchorAsync(
-        ITranscriptService? transcripts, string? sessionId, string cwd, SessionInfo? existingInfo,
+        ITranscriptService? transcripts, SessionId? sessionId, string cwd, SessionInfo? existingInfo,
         SituationSession session, CancellationToken cancellationToken) {
-        if (transcripts is null || string.IsNullOrWhiteSpace(sessionId) || session.Unavailable) return;
+        if (transcripts is null || sessionId is not { } sid || sid.IsEmpty || session.Unavailable) return;
         var anchor = session.Anchor;
         var anchorChanged = existingInfo is null
             || !string.Equals(existingInfo.EnvironmentHost, anchor.Host, StringComparison.OrdinalIgnoreCase)
@@ -69,12 +69,12 @@ internal static class SituationPerceptionProvider {
         if (!anchorChanged) return;
         try {
             var info = existingInfo ?? new SessionInfo {
-                Id = sessionId,
+                Id = sid.Value,
                 ProjectPath = cwd,
                 ProjectName = Path.GetFileName(cwd),
                 CreatedAt = DateTime.UtcNow,
             };
-            await transcripts.SaveSessionInfoAsync(sessionId, info with {
+            await transcripts.SaveSessionInfoAsync(sid, info with {
                 EnvironmentHost = anchor.Host,
                 EnvironmentWorkingDirectory = anchor.WorkingDirectory,
                 EnvironmentSignature = anchor.Signature,

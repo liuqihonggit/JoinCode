@@ -85,10 +85,10 @@ public sealed class ToolTaskHost : IToolTaskHost {
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null) {
+    public IReadOnlyList<ToolTaskSnapshot> List(SessionId? sessionId = null, AgentId? agentId = null) {
         var now = _clock.GetUtcNow();
         return _tasks.Values
-            .Where(entry => sessionId is null || string.Equals(entry.SessionId, sessionId, StringComparison.Ordinal))
+            .Where(entry => sessionId is null || entry.SessionId == sessionId)
             .Where(entry => agentId is null || string.Equals(entry.OwnerAgentId, agentId.Value.Value, StringComparison.Ordinal))
             .OrderByDescending(entry => entry.StartedAt)
             .Select(entry => entry.ToSnapshot(now, _runtimeClock))
@@ -106,12 +106,12 @@ public sealed class ToolTaskHost : IToolTaskHost {
     }
 
     /// <inheritdoc />
-    public int CancelSession(string sessionId) {
-        if (string.IsNullOrWhiteSpace(sessionId)) return 0;
+    public int CancelSession(SessionId sessionId) {
+        if (sessionId.IsEmpty) return 0;
 
         var cancelled = 0;
         foreach (var pair in _tasks) {
-            if (!string.Equals(pair.Value.SessionId, sessionId, StringComparison.Ordinal)) continue;
+            if (pair.Value.SessionId != sessionId) continue;
             // 会话收尾必须走 lifecycle 的取消迁移，保证快照/审计与执行体令牌看到同一个终态；
             // 只 Cancel 令牌会让忽略取消的执行体把条目留在 Running，状态机不再收敛。
             if (pair.Value.TryCancel(_clock.GetUtcNow()))
@@ -368,7 +368,7 @@ internal sealed class ToolTaskEntry {
     public string GroupId { get; }
 
     /// <summary>目标会话；null 表示无会话归属。</summary>
-    public string? SessionId { get; }
+    public SessionId? SessionId { get; }
 
     /// <summary>派发任务的 Agent 标识（DSG069）；null 表示未知/独立宿主。</summary>
     public string? OwnerAgentId { get; }

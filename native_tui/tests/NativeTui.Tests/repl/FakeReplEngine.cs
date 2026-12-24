@@ -22,7 +22,7 @@ internal sealed class FakeReplEngine : IReplEngine
     public List<IReadOnlyList<BridgeImageAttachment>> SubmittedImages { get; } = [];
 
     /// <summary>预设的 queryId 序列（TASK135 C1 — 多查询测试）；队列空时退回 q-test。</summary>
-    public Queue<string> QueryIds { get; } = new();
+    public Queue<QueryId> QueryIds { get; } = new();
 
     /// <summary>待排空事件队列（DrainEvents 一次清空）。</summary>
     public Queue<BridgeEvent> Events { get; } = new();
@@ -32,7 +32,7 @@ internal sealed class FakeReplEngine : IReplEngine
 
     /// <summary>记录提交（ADR 0165 — 返回/回显 queryId）。仅带附件时进图片记录面
     /// （SubmitsWithImages/SubmittedImages 语义 = 「真的带了几个附件」，纯文本提交只进 Submits）。</summary>
-    public string Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, string? queryId = null)
+    public QueryId Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, QueryId? queryId = null)
     {
         if (images is { Count: > 0 }) {
             SubmitsWithImages.Add((text, images.Count));
@@ -40,15 +40,15 @@ internal sealed class FakeReplEngine : IReplEngine
         }
 
         Submits.Add(text);
-        if (!string.IsNullOrWhiteSpace(queryId)) return queryId;
-        return QueryIds.Count > 0 ? QueryIds.Dequeue() : "q-test";
+        if (queryId is { IsEmpty: false }) return queryId;
+        return QueryIds.Count > 0 ? QueryIds.Dequeue() : QueryId.From("q-test");
     }
 
     /// <summary>记录新会话请求（G3 — D8 Clear 引擎调用断言面）。</summary>
     public void StartNewConversation() => NewConversations++;
 
     /// <summary>记录打断（queryId 仅记录次数 — 本桩不驱动回合）。</summary>
-    public void Interrupt(string? queryId = null) => Interrupts++;
+    public void Interrupt(QueryId? queryId = null) => Interrupts++;
 
     /// <summary>记录权限模式。</summary>
     public void SetPermissionMode(string mode) => PermissionModes.Add(mode);

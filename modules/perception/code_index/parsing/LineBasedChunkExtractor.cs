@@ -87,7 +87,7 @@ public static class LineBasedChunkExtractor {
         IReadOnlyList<ParentLocation>? parentLocations) {
         var sourceText = chunkSpan.ToString();
         var contentHash = HashUtility.ComputeContentHash(sourceText);
-        var chunkId = HashUtility.ComputeContentHash($"{filePath}|{startLine}|{endLine}|{contentHash}");
+        var chunkId = ChunkId.From(HashUtility.ComputeContentHash($"{filePath}|{startLine}|{endLine}|{contentHash}"));
 
         var containedFqns = new List<string>();
         var containedKinds = 0;

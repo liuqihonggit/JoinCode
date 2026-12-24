@@ -76,7 +76,7 @@ public sealed class BridgeFaultInjectionTests {
         });
 
         await Assert.ThrowsAsync<BridgeFatalError>(() =>
-            client.PollForWorkAsync("env1", CancellationToken.None)).ConfigureAwait(true);
+            client.PollForWorkAsync(EnvironmentId.From("env1"), CancellationToken.None)).ConfigureAwait(true);
 
         BridgeDebugController.ClearHandle();
     }
@@ -96,7 +96,7 @@ public sealed class BridgeFaultInjectionTests {
         });
 
         await Assert.ThrowsAsync<HttpRequestException>(() =>
-            client.PollForWorkAsync("env1", CancellationToken.None)).ConfigureAwait(true);
+            client.PollForWorkAsync(EnvironmentId.From("env1"), CancellationToken.None)).ConfigureAwait(true);
 
         BridgeDebugController.ClearHandle();
     }

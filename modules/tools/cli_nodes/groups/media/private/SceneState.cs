@@ -9,7 +9,7 @@ internal sealed record SceneZoomEntry(
     int Depth, string CellCode, int Quadrant, DateTimeOffset Timestamp);
 
 internal sealed record SceneState(
-    string SceneId,
+    SceneId SceneId,
     int CurrentDepth,
     string CurrentCellCode,
     IReadOnlyList<SceneZoomEntry> ZoomHistory,

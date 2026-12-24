@@ -78,7 +78,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
 
         // 单团队限制：当前会话已存在团队时不允许再创建（对齐 TS TeamCreateTool）
         var sessionId = _subAgentContextAccessor.Current?.SessionId;
-        if (sessionId is not null && _registry.TryGetRoomBySessionId(sessionId, out _)) {
+        if (sessionId is { } ownerSessionId && _registry.TryGetRoomBySessionId(ownerSessionId, out _)) {
             return OperationResult<TeamInfo?>.Fail("已在团队中，请先使用 TeamDelete 删除当前团队");
         }
 
@@ -97,7 +97,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         return OperationResult<TeamInfo?>.Ok(room.Info);
     }
 
-    private ChatRoomState BuildNewTeamRoom(TeamId teamId, string teamName, string? description, List<string>? initialMembers, string? sessionId) {
+    private ChatRoomState BuildNewTeamRoom(TeamId teamId, string teamName, string? description, List<string>? initialMembers, SessionId? sessionId) {
         // 加入时间必须按声明顺序单调递增：轮盘公平性以 JoinedAt 为稳定序（ADR 0203）。
         // 早先在无序集合上逐成员取时钟，微秒抖动会把顺序打乱（真机实测 alice→carol→bob），
         // 故这里先固定顺序快照，再用 +1 tick 保序（tick=100ns，显示精度不受影响）。
@@ -673,9 +673,9 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         return TeamId.From($"team_{counter:D4}_{_clock.GetUtcNow():yyyyMMddHHmmss}");
     }
 
-    private string GenerateMessageId() {
+    private MessageId GenerateMessageId() {
         var counter = Interlocked.Increment(ref _messageCounter);
-        return $"msg_{counter:D6}_{_clock.GetUtcNow():yyyyMMddHHmmssfff}";
+        return MessageId.From($"msg_{counter:D6}_{_clock.GetUtcNow():yyyyMMddHHmmssfff}");
     }
 
     private void RecordTeamMetrics(string operation, bool isSuccess)
@@ -886,7 +886,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     /// </summary>
     public async Task<OperationResult<TeamInfo?>> RevokeMessageAsync(
         TeamId teamId,
-        string messageId,
+        MessageId messageId,
         string revokerId,
         string? reason = null,
         CancellationToken cancellationToken = default) {

@@ -25,8 +25,8 @@ public sealed class DesktopSceneZoomService : ServiceEntity, IDesktopSceneZoomSe
     /// <summary>
     /// 选象限缩小或退回上一层，返回子图 + 更新后的格子编码/层数 + 清晰度判断
     /// </summary>
-    public async Task<DesktopSceneZoom> ZoomAsync(string sceneId, int quadrant, bool back = false, CancellationToken cancellationToken = default) {
-        ArgumentNullException.ThrowIfNullOrWhiteSpace(sceneId);
+    public async Task<DesktopSceneZoom> ZoomAsync(SceneId sceneId, int quadrant, bool back = false, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sceneId.Value);
 
         var env = DesktopEnvironmentGuard.CheckInteractiveDesktop();
         if (!env.IsInteractive)
@@ -74,7 +74,7 @@ public sealed class DesktopSceneZoomService : ServiceEntity, IDesktopSceneZoomSe
         return new DesktopSceneZoom(zoomResult.SubImageBase64, newCellCode, newDepth, subWidth, subHeight, isClearEnough);
     }
 
-    private async Task<DesktopSceneZoom> ZoomBackAsync(string sceneId, DesktopSceneState state, CancellationToken ct) {
+    private async Task<DesktopSceneZoom> ZoomBackAsync(SceneId sceneId, DesktopSceneState state, CancellationToken ct) {
         if (state.CurrentDepth <= 0)
             throw new InvalidOperationException("已在第 0 层，无法退回");
 
@@ -112,18 +112,18 @@ public sealed class DesktopSceneZoomService : ServiceEntity, IDesktopSceneZoomSe
         _ => throw new ArgumentOutOfRangeException(nameof(quadrant))
     };
 
-    private async Task<string> SaveSubImageAsync(string sceneId, int depth, string base64, CancellationToken ct) {
+    private async Task<string> SaveSubImageAsync(SceneId sceneId, int depth, string base64, CancellationToken ct) {
         var path = GetScreenshotPath(sceneId, depth);
         await _fileSystem.WriteAllTextAsync(path, base64, ct).ConfigureAwait(false);
         return path;
     }
 
-    private string GetScreenshotPath(string sceneId, int depth) {
+    private string GetScreenshotPath(SceneId sceneId, int depth) {
         var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".jcc", "scenarios");
         if (!_fileSystem.DirectoryExists(dir))
             _fileSystem.CreateDirectory(dir);
         return depth == 0
-            ? _fileSystem.CombinePath(dir, sceneId + "_screenshot.b64")
+            ? _fileSystem.CombinePath(dir, sceneId.Value + "_screenshot.b64")
             : _fileSystem.CombinePath(dir, $"{sceneId}_zoom_{depth}.b64");
     }
 }

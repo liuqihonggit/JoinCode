@@ -49,7 +49,7 @@ public sealed class ShareCommand : ChatCommandBase {
         return ChatCommandResult.Continue();
     }
 
-    private static string BuildShareContent(string? sessionId, List<ApiMessageRecord> dialogue) {
+    private static string BuildShareContent(SessionId? sessionId, List<ApiMessageRecord> dialogue) {
         var sb = new StringBuilder();
         sb.AppendLine($"# JoinCode 对话分享");
         sb.AppendLine($"> 会话ID: {sessionId}");

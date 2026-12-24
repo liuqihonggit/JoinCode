@@ -6,13 +6,13 @@ namespace CodeIndex.Tests.UToZ;
 public sealed class InMemoryParentDocumentStoreTests {
 
     private static ParentDocument CreateDoc(
-        string chunkId = "parent-001",
+        ChunkId? chunkId = null,
         string filePath = "test.cs",
         string symbolFqn = "Test.Foo",
         int startLine = 1,
         int endLine = 50,
         string sourceText = "class Foo { }") => new() {
-        ChunkId = chunkId,
+        ChunkId = chunkId ?? ChunkId.From("parent-001"),
         FilePath = filePath,
         SymbolFqn = symbolFqn,
         StartLine = startLine,
@@ -34,14 +34,14 @@ public sealed class InMemoryParentDocumentStoreTests {
         store.Add(CreateDoc(sourceText: "class A { }"));
         store.Add(CreateDoc(sourceText: "class B { }"));
         store.Count.Should().Be(1);
-        store.Get("parent-001")!.SourceText.Should().Be("class B { }");
+        store.Get(ChunkId.From("parent-001"))!.SourceText.Should().Be("class B { }");
     }
 
     [Fact]
     public void Get_ExistingChunkId_ReturnsDocument() {
         using var store = new InMemoryParentDocumentStore(new InMemoryKvStoreLeaseFactory());
         store.Add(CreateDoc());
-        var doc = store.Get("parent-001");
+        var doc = store.Get(ChunkId.From("parent-001"));
         doc.Should().NotBeNull();
         doc!.SymbolFqn.Should().Be("Test.Foo");
     }
@@ -49,51 +49,51 @@ public sealed class InMemoryParentDocumentStoreTests {
     [Fact]
     public void Get_NonExistingChunkId_ReturnsNull() {
         using var store = new InMemoryParentDocumentStore(new InMemoryKvStoreLeaseFactory());
-        store.Get("nonexistent").Should().BeNull();
+        store.Get(ChunkId.From("nonexistent")).Should().BeNull();
     }
 
     [Fact]
     public void AddRange_BatchInsert_AllAccessible() {
         using var store = new InMemoryParentDocumentStore(new InMemoryKvStoreLeaseFactory());
         var docs = new[] {
-            CreateDoc(chunkId: "p1", filePath: "a.cs"),
-            CreateDoc(chunkId: "p2", filePath: "b.cs"),
-            CreateDoc(chunkId: "p3", filePath: "a.cs")
+            CreateDoc(chunkId: ChunkId.From("p1"), filePath: "a.cs"),
+            CreateDoc(chunkId: ChunkId.From("p2"), filePath: "b.cs"),
+            CreateDoc(chunkId: ChunkId.From("p3"), filePath: "a.cs")
         };
         store.AddRange(docs);
         store.Count.Should().Be(3);
-        store.Get("p1").Should().NotBeNull();
-        store.Get("p2").Should().NotBeNull();
-        store.Get("p3").Should().NotBeNull();
+        store.Get(ChunkId.From("p1")).Should().NotBeNull();
+        store.Get(ChunkId.From("p2")).Should().NotBeNull();
+        store.Get(ChunkId.From("p3")).Should().NotBeNull();
     }
 
     [Fact]
     public void Remove_SingleChunkId_DeletesDocument() {
         using var store = new InMemoryParentDocumentStore(new InMemoryKvStoreLeaseFactory());
         store.Add(CreateDoc());
-        store.Remove("parent-001");
+        store.Remove(ChunkId.From("parent-001"));
         store.Count.Should().Be(0);
-        store.Get("parent-001").Should().BeNull();
+        store.Get(ChunkId.From("parent-001")).Should().BeNull();
     }
 
     [Fact]
     public void Remove_NonExistingChunkId_NoOp() {
         using var store = new InMemoryParentDocumentStore(new InMemoryKvStoreLeaseFactory());
-        store.Remove("nonexistent");
+        store.Remove(ChunkId.From("nonexistent"));
         store.Count.Should().Be(0);
     }
 
     [Fact]
     public void RemoveFile_DeletesAllDocsForFile() {
         using var store = new InMemoryParentDocumentStore(new InMemoryKvStoreLeaseFactory());
-        store.Add(CreateDoc(chunkId: "p1", filePath: "a.cs"));
-        store.Add(CreateDoc(chunkId: "p2", filePath: "a.cs"));
-        store.Add(CreateDoc(chunkId: "p3", filePath: "b.cs"));
+        store.Add(CreateDoc(chunkId: ChunkId.From("p1"), filePath: "a.cs"));
+        store.Add(CreateDoc(chunkId: ChunkId.From("p2"), filePath: "a.cs"));
+        store.Add(CreateDoc(chunkId: ChunkId.From("p3"), filePath: "b.cs"));
         store.RemoveFile("a.cs");
         store.Count.Should().Be(1);
-        store.Get("p1").Should().BeNull();
-        store.Get("p2").Should().BeNull();
-        store.Get("p3").Should().NotBeNull();
+        store.Get(ChunkId.From("p1")).Should().BeNull();
+        store.Get(ChunkId.From("p2")).Should().BeNull();
+        store.Get(ChunkId.From("p3")).Should().NotBeNull();
     }
 
     [Fact]
@@ -107,8 +107,8 @@ public sealed class InMemoryParentDocumentStoreTests {
     [Fact]
     public void Clear_RemovesAllDocuments() {
         using var store = new InMemoryParentDocumentStore(new InMemoryKvStoreLeaseFactory());
-        store.Add(CreateDoc(chunkId: "p1"));
-        store.Add(CreateDoc(chunkId: "p2", filePath: "b.cs"));
+        store.Add(CreateDoc(chunkId: ChunkId.From("p1")));
+        store.Add(CreateDoc(chunkId: ChunkId.From("p2"), filePath: "b.cs"));
         store.Clear();
         store.Count.Should().Be(0);
     }
@@ -121,9 +121,9 @@ public sealed class InMemoryParentDocumentStoreTests {
     }
 
     [Fact]
-    public void Get_NullChunkId_Throws() {
+    public void Get_EmptyChunkId_Throws() {
         using var store = new InMemoryParentDocumentStore(new InMemoryKvStoreLeaseFactory());
-        var act = () => store.Get(null!);
-        act.Should().Throw<ArgumentNullException>();
+        var act = () => store.Get(ChunkId.Empty);
+        act.Should().Throw<ArgumentException>();
     }
 }

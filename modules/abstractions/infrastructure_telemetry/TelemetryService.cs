@@ -12,7 +12,7 @@ public sealed partial class TelemetryService : ITelemetryService {
     private ConsoleTelemetryExporter? _consoleExporter;
     private readonly IAnalyticsFileSink? _analyticsSink;
     private ImmutableHamT<string, ITelemetryMetric> _metrics = ImmutableHamT<string, ITelemetryMetric>.Empty;
-    private ImmutableHamT<string, TelemetrySpan> _activeSpans = ImmutableHamT<string, TelemetrySpan>.Empty;
+    private ImmutableHamT<SpanId, TelemetrySpan> _activeSpans = ImmutableHamT<SpanId, TelemetrySpan>.Empty;
     private int _isDisposed;
 
     /// <summary>遥测配置快照</summary>
@@ -87,7 +87,7 @@ public sealed partial class TelemetryService : ITelemetryService {
         }
 
         var span = new TelemetrySpan(activity, kind, this);
-        ImmutableInterlocked.Update(ref _activeSpans, d => d.SetItem(activity.SpanId.ToString(), span));
+        ImmutableInterlocked.Update(ref _activeSpans, d => d.SetItem(SpanId.From(activity.SpanId.ToString()), span));
         return span;
     }
 
@@ -163,7 +163,7 @@ public sealed partial class TelemetryService : ITelemetryService {
     /// 从活动 Span 表中移除指定 Span — 由 TelemetrySpan.DisposeAsync 调用
     /// </summary>
     /// <param name="spanId">要移除的 Span 标识</param>
-    internal void RemoveActiveSpan(string spanId) {
+    internal void RemoveActiveSpan(SpanId spanId) {
         ImmutableInterlocked.Update(ref _activeSpans, d => d.Remove(spanId));
     }
 

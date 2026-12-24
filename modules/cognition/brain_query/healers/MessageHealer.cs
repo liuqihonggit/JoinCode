@@ -39,7 +39,7 @@ public static class MessageHealer {
 
                     foreach (var id in toolCallIds) {
                         pendingToolCallIds.Remove(id);
-                        result.Add(CreateSyntheticToolResult(id));
+                        result.Add(CreateSyntheticToolResult(ToolCallId.From(id)));
                     }
                     continue;
                 }
@@ -50,11 +50,11 @@ public static class MessageHealer {
 
             if (msg.Role == MessageRole.Tool) {
                 var toolCallId = ExtractToolCallId(msg);
-                if (toolCallId == null || !pendingToolCallIds.Contains(toolCallId)) {
+                if (toolCallId == null || !pendingToolCallIds.Contains(toolCallId.Value)) {
                     continue;
                 }
 
-                pendingToolCallIds.Remove(toolCallId);
+                pendingToolCallIds.Remove(toolCallId.Value);
 
                 var content = msg.Content;
                 if (content != null && content.Length > effectiveMaxToolResultChars) {
@@ -73,12 +73,12 @@ public static class MessageHealer {
         return result;
     }
 
-    private static ApiMessage CreateSyntheticToolResult(string toolCallId) {
+    private static ApiMessage CreateSyntheticToolResult(ToolCallId toolCallId) {
         return new ApiMessage(
             MessageRole.Tool,
             SyntheticToolResultPlaceholder,
             new Dictionary<string, JsonElement> {
-                ["ToolCallId"] = JsonElementHelper.FromString(toolCallId),
+                ["ToolCallId"] = JsonElementHelper.FromString(toolCallId.Value),
                 ["IsSynthetic"] = JsonElementHelper.FromBoolean(true)
             });
     }
@@ -122,9 +122,9 @@ public static class MessageHealer {
         return ids;
     }
 
-    private static string? ExtractToolCallId(ApiMessage msg) {
+    private static ToolCallId? ExtractToolCallId(ApiMessage msg) {
         if (msg.Metadata != null && msg.Metadata.TryGetValue("ToolCallId", out var idObj) && idObj.TryGetString(out var id)) {
-            return id;
+            return ToolCallId.From(id);
         }
         return null;
     }

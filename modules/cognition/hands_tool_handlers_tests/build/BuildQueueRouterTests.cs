@@ -11,8 +11,8 @@ public class BuildQueueRouterTests {
 
         var buildId = await sut.SubmitAsync(request, CancellationToken.None).ConfigureAwait(true);
 
-        buildId.Should().NotBeNullOrEmpty();
-        buildId.Should().StartWith("b-");
+        buildId.Value.Should().NotBeNullOrEmpty();
+        buildId.Value.Should().StartWith("b-");
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public class BuildQueueRouterTests {
         await using var sut = await CreateSut(actuator: shellMock.Object, workerCount: 3);
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var buildIds = new List<string>();
+        var buildIds = new List<BuildId>();
         for (var i = 0; i < 3; i++) {
             var id = await sut.SubmitAsync(CreateRequest($"build {i}"), CancellationToken.None).ConfigureAwait(true);
             buildIds.Add(id);
@@ -115,7 +115,7 @@ public class BuildQueueRouterTests {
     public async Task CancelAsync_NonExistentBuild_ReturnsFalse() {
         await using var sut = await CreateSut();
 
-        var cancelled = await sut.CancelAsync("nonexistent", CancellationToken.None).ConfigureAwait(true);
+        var cancelled = await sut.CancelAsync(BuildId.From("nonexistent"), CancellationToken.None).ConfigureAwait(true);
 
         cancelled.Should().BeFalse();
     }
@@ -212,14 +212,14 @@ public class BuildQueueRouterTests {
     public async Task CreateAsync_WithZeroWorkerCount_StillWorks() {
         await using var sut = await CreateSut(workerCount: 0);
         var buildId = await sut.SubmitAsync(CreateRequest(), CancellationToken.None).ConfigureAwait(true);
-        buildId.Should().NotBeNullOrEmpty();
+        buildId.Value.Should().NotBeNullOrEmpty();
     }
 
     [Fact]
     public async Task CreateAsync_WithNegativeWorkerCount_StillWorks() {
         await using var sut = await CreateSut(workerCount: -5);
         var buildId = await sut.SubmitAsync(CreateRequest(), CancellationToken.None).ConfigureAwait(true);
-        buildId.Should().NotBeNullOrEmpty();
+        buildId.Value.Should().NotBeNullOrEmpty();
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public class BuildQueueRouterTests {
     [Fact]
     public async Task WaitAsync_NonExistentBuild_ThrowsInvalidOperationException() {
         await using var sut = await CreateSut();
-        var act = async () => await sut.WaitAsync("nonexistent-id", CancellationToken.None).ConfigureAwait(true);
+        var act = async () => await sut.WaitAsync(BuildId.From("nonexistent-id"), CancellationToken.None).ConfigureAwait(true);
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*nonexistent-id*");
     }
@@ -245,13 +245,13 @@ public class BuildQueueRouterTests {
     [Fact]
     public async Task GetBuild_NonExistent_ReturnsNull() {
         await using var sut = await CreateSut();
-        sut.GetBuild("nonexistent-id").Should().BeNull();
+        sut.GetBuild(BuildId.From("nonexistent-id")).Should().BeNull();
     }
 
     [Fact]
     public async Task GetOutputRange_NonExistentBuild_ReturnsNotFoundMessage() {
         await using var sut = await CreateSut();
-        var result = sut.GetOutputRange("nonexistent-id", 0, 0);
+        var result = sut.GetOutputRange(BuildId.From("nonexistent-id"), 0, 0);
         result.Should().Contain("nonexistent-id");
     }
 

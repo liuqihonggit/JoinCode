@@ -14,7 +14,7 @@ public sealed record SdkStreamControlRequest {
 
     /// <summary>请求 ID — 应答必须原样带回</summary>
     [System.Text.Json.Serialization.JsonPropertyName("request_id")]
-    public string? RequestId { get; init; }
+    public RequestId? RequestId { get; init; }
 
     /// <summary>
     /// 请求体原名（含 <c>subtype</c> 及各子类型自己的字段）。解析器只读 <c>subtype</c> 用于
@@ -43,7 +43,7 @@ public sealed record SdkStreamControlResponse {
     /// </summary>
     /// <param name="requestId">原请求 ID</param>
     /// <returns>应答消息</returns>
-    public static SdkStreamControlResponse Success(string requestId) => new() {
+    public static SdkStreamControlResponse Success(RequestId requestId) => new() {
         Response = new SdkStreamControlResponseBody {
             Subtype = "success",
             RequestId = requestId,
@@ -60,7 +60,7 @@ public sealed record SdkStreamControlResponse {
     /// <param name="requestId">原请求 ID</param>
     /// <param name="effectiveMode">实际生效模式</param>
     /// <returns>应答消息</returns>
-    public static SdkStreamControlResponse Success(string requestId, string effectiveMode) =>
+    public static SdkStreamControlResponse Success(RequestId requestId, string effectiveMode) =>
         Success(requestId, "mode", effectiveMode);
 
     /// <summary>
@@ -73,7 +73,7 @@ public sealed record SdkStreamControlResponse {
     /// <param name="key">字段名</param>
     /// <param name="value">实际生效值</param>
     /// <returns>应答消息</returns>
-    public static SdkStreamControlResponse Success(string requestId, string key, string value) => new() {
+    public static SdkStreamControlResponse Success(RequestId requestId, string key, string value) => new() {
         Response = new SdkStreamControlResponseBody {
             Subtype = "success",
             RequestId = requestId,
@@ -85,7 +85,7 @@ public sealed record SdkStreamControlResponse {
     /// <param name="requestId">原请求 ID</param>
     /// <param name="error">失败原因</param>
     /// <returns>应答消息</returns>
-    public static SdkStreamControlResponse Failure(string requestId, string error) => new() {
+    public static SdkStreamControlResponse Failure(RequestId requestId, string error) => new() {
         Response = new SdkStreamControlResponseBody {
             Subtype = "error",
             RequestId = requestId,
@@ -102,7 +102,7 @@ public sealed record SdkStreamControlResponseBody {
 
     /// <summary>原请求 ID</summary>
     [System.Text.Json.Serialization.JsonPropertyName("request_id")]
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
 
     /// <summary>成功时的响应载荷（基准侧为 <c>{}</c>；本仓成功时带实际生效模式）</summary>
     [System.Text.Json.Serialization.JsonPropertyName("response")]

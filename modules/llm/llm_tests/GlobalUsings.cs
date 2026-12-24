@@ -38,3 +38,4 @@ global using PipeOpenAIMockServer = Testing.Common.MockServer.PipeOpenAIMockServ
 global using ChatApiMessage = JoinCode.Abstractions.LLM.Chat.ApiMessage;
 global using ChatMessageRole = JoinCode.Abstractions.LLM.Chat.MessageRole;
 global using MessageList = JoinCode.Abstractions.LLM.Chat.MessageList;
+global using JoinCode.Abstractions.Ids;

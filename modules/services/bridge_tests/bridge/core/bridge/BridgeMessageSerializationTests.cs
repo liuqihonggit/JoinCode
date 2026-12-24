@@ -9,7 +9,7 @@ public sealed class BridgeMessageSerializationTests {
     [Fact]
     public void ToJson_InitializeRequest_ReturnsExpectedType() {
         var message = new InitializeRequest {
-            Id = "init-1",
+            Id = MessageId.From("init-1"),
             ClientInfo = new ClientInfo { Name = "test", Version = "1.0" },
             Capabilities = new ClientCapabilities()
         };
@@ -23,7 +23,7 @@ public sealed class BridgeMessageSerializationTests {
     [Fact]
     public void ToJson_And_FromJson_InitializeRequest_RoundTrip() {
         var message = new InitializeRequest {
-            Id = "init-1",
+            Id = MessageId.From("init-1"),
             ProtocolVersion = "1.0",
             ClientInfo = new ClientInfo { Name = "test", Version = "1.0" },
             Capabilities = new ClientCapabilities()
@@ -33,7 +33,7 @@ public sealed class BridgeMessageSerializationTests {
         var deserialized = BridgeMessageSerialization.FromJson(json);
 
         deserialized.Should().BeOfType<InitializeRequest>();
-        deserialized!.Id.Should().Be("init-1");
+        deserialized!.Id.Should().Be(MessageId.From("init-1"));
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public sealed class BridgeMessageSerializationTests {
             ["action"] = JsonSerializer.SerializeToElement("ping")
         };
         var message = new ControlRequest {
-            Id = "ctrl-1",
+            Id = MessageId.From("ctrl-1"),
             Command = "ping",
             Params = parameters
         };
@@ -76,7 +76,7 @@ public sealed class BridgeMessageSerializationTests {
     [Fact]
     public void ToJson_ToolsListResponse_ContainsToolsArray() {
         var message = new ToolsListResponse {
-            Id = "tlr-1",
+            Id = MessageId.From("tlr-1"),
             Tools =
             [
                 new BridgeToolDefinition { Name = "tool-a", Description = "desc", InputSchema = JsonSerializer.SerializeToElement(new { }) }
@@ -102,8 +102,8 @@ public sealed class BridgeMessageSerializationTests {
     [Fact]
     public void ToJson_ToolsCallResponse_ContainsSuccess() {
         var message = new ToolsCallResponse {
-            Id = "tcr-1",
-            ToolCallId = "tc-1",
+            Id = MessageId.From("tcr-1"),
+            ToolCallId = ToolCallId.From("tc-1"),
             Success = true
         };
 
@@ -126,7 +126,7 @@ public sealed class BridgeMessageSerializationTests {
     [Fact]
     public void ToJson_SkillExecuteResponse_ContainsError() {
         var message = new SkillExecuteResponse {
-            Id = "ser-1",
+            Id = MessageId.From("ser-1"),
             Success = false,
             Error = "failed"
         };
@@ -144,13 +144,13 @@ public sealed class BridgeMessageSerializationTests {
         var deserialized = BridgeMessageSerialization.FromJson(json);
 
         var response = deserialized.Should().BeOfType<ControlResponse>().Subject;
-        response.RequestId.Should().Be("ctrl-1");
+        response.RequestId.Should().Be(RequestId.From("ctrl-1"));
         response.Success.Should().BeTrue();
     }
 
     [Fact]
     public void ToJson_PingMessage_ReturnsExpectedType() {
-        var message = new PingMessage { Id = "ping-1" };
+        var message = new PingMessage { Id = MessageId.From("ping-1") };
 
         var json = message.ToJson();
 
@@ -169,7 +169,7 @@ public sealed class BridgeMessageSerializationTests {
     [Fact]
     public void ToJson_ErrorMessage_ContainsCodeAndMessage() {
         var message = new ErrorMessage {
-            Id = "err-1",
+            Id = MessageId.From("err-1"),
             Code = -32600,
             Message = "Invalid request"
         };
@@ -198,7 +198,7 @@ public sealed class BridgeMessageSerializationTests {
         var deserialized = BridgeMessageSerialization.FromJson(json);
 
         var echo = deserialized.Should().BeOfType<EchoMessage>().Subject;
-        echo.OriginalMessageId.Should().Be("orig-1");
+        echo.OriginalMessageId.Should().Be(MessageId.From("orig-1"));
     }
 
     [Fact]

@@ -25,7 +25,7 @@ public abstract record BridgeRequest
     /// null 表示旧客户端（兼容降级为单查询语义）。
     /// </summary>
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? QueryId { get; init; }
+    public QueryId? QueryId { get; init; }
 
     /// <summary>提交用户输入，开始回合（G4 — images 可选图片附件数组：null 不序列化字段
     /// WhenWritingNull，旧 TUI JSON 零破坏 — 对齐 BridgeDiffLine 行号字段扩展先例；
@@ -90,7 +90,7 @@ public abstract record BridgeEvent
     /// null 表示旧对端/非查询事件。
     /// </summary>
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? QueryId { get; init; }
+    public QueryId? QueryId { get; init; }
 
     /// <summary>
     /// 会话握手（引擎启动后首条事件）— 版本/当前模型/权限模式/bypass 可用性/cwd。
@@ -198,14 +198,14 @@ public abstract record BridgeEvent
 
     /// <summary>子代理启动（DSG041 批3 — 与 native_tui 侧 BridgeEvent.SubagentStarted 逐字段镜像；
     /// 同回合内全部子代理归一组，TUI 侧 SubagentGroupCoordinator 建组条目）。</summary>
-    public sealed record SubagentStarted(string SubagentId, string AgentType, string Description) : BridgeEvent;
+    public sealed record SubagentStarted(AgentId SubagentId, string AgentType, string Description) : BridgeEvent;
 
     /// <summary>子代理工具活动（DSG041 批3 — 原地更新组条目不逐条刷屏；TokenGain 为本次活动新增令牌）。</summary>
-    public sealed record SubagentToolUse(string SubagentId, string ToolName, string Summary, int TokenGain) : BridgeEvent;
+    public sealed record SubagentToolUse(AgentId SubagentId, string ToolName, string Summary, int TokenGain) : BridgeEvent;
 
     /// <summary>子代理完成（DSG041 批3 — 条目定格，isError 聚合组头 ● 红；TokenTotal = 总令牌消耗
     /// 完成态权威校正 TASK062 P7 — 与 native_tui 侧逐字段镜像）。</summary>
-    public sealed record SubagentFinished(string SubagentId, bool IsError, int TokenTotal) : BridgeEvent;
+    public sealed record SubagentFinished(AgentId SubagentId, bool IsError, int TokenTotal) : BridgeEvent;
 
     /// <summary>
     /// 上下文窗口余量（M8-7 — 每回合 Done 后 TUI footer 告警显示；与 native_tui 侧镜像）。

@@ -52,12 +52,12 @@ internal static class PlanSlugGenerator {
         "vulture", "walrus", "wolverine", "zebra"
      };
 
-    private static ImmutableHamT<string, string> SlugCache = ImmutableHamT<string, string>.Empty;
+    private static ImmutableHamT<SessionId, string> SlugCache = ImmutableHamT<SessionId, string>.Empty;
 
     /// <summary>
     /// 对齐 TS getPlanSlug(): 获取或生成 session 级别的 slug 缓存
     /// </summary>
-    public static string GetOrCreateSlug(string sessionId, IFileSystem fs, ILogger? logger = null) {
+    public static string GetOrCreateSlug(SessionId sessionId, IFileSystem fs, ILogger? logger = null) {
         if (SlugCache.TryGetValue(sessionId, out var existing)) return existing;
 
         var slug = GenerateSlugInternal(fs, logger);

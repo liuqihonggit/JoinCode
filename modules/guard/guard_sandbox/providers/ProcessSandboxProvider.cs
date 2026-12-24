@@ -7,7 +7,7 @@ namespace Core.Security.Sandbox.Providers;
 [NodeFactory("sandbox-providers", "process-sandbox-provider")]
 public sealed partial class ProcessSandboxProvider : SandboxProviderBase {
     private readonly IProcessService _processService;
-    private volatile ImmutableHamT<string, WindowsJobObjectSandbox> _jobObjects = ImmutableHamT<string, WindowsJobObjectSandbox>.Empty;
+    private volatile ImmutableHamT<SandboxId, WindowsJobObjectSandbox> _jobObjects = ImmutableHamT<SandboxId, WindowsJobObjectSandbox>.Empty;
 
     /// <summary>
     /// 沙箱类型 — 始终为 <see cref="SandboxType.Process"/>
@@ -71,7 +71,7 @@ public sealed partial class ProcessSandboxProvider : SandboxProviderBase {
     /// 在指定沙箱内执行命令 — 通过 cmd.exe/sh -c 执行，注入沙箱环境变量
     /// </summary>
     public async Task<ProviderExecutionResult> ExecuteInSandboxAsync(
-        string sandboxId,
+        SandboxId sandboxId,
         string command,
         string? workingDirectory = null,
         int timeoutMs = 30000,
@@ -139,12 +139,12 @@ public sealed partial class ProcessSandboxProvider : SandboxProviderBase {
     /// <summary>
     /// 判断指定沙箱是否已关联 Windows JobObject
     /// </summary>
-    internal bool HasJobObject(string sandboxId) => _jobObjects.ContainsKey(sandboxId);
+    internal bool HasJobObject(SandboxId sandboxId) => _jobObjects.ContainsKey(sandboxId);
 
     /// <summary>
     /// 尝试将外部进程分配到指定沙箱的 JobObject — 仅 Windows 平台有效
     /// </summary>
-    public bool TryAssignProcessToJobObject(string sandboxId, int processId) {
+    public bool TryAssignProcessToJobObject(SandboxId sandboxId, int processId) {
         if (_jobObjects.TryGetValue(sandboxId, out var jobObject)) {
             return jobObject.AssignProcess(processId);
         }
@@ -152,12 +152,12 @@ public sealed partial class ProcessSandboxProvider : SandboxProviderBase {
     }
 
     /// <inheritdoc />
-    public override Task<ProviderExecutionResult?> ExecuteAsync(string sandboxId, string command, string? workingDirectory, int timeoutMs, CancellationToken ct) {
+    public override Task<ProviderExecutionResult?> ExecuteAsync(SandboxId sandboxId, string command, string? workingDirectory, int timeoutMs, CancellationToken ct) {
         return ExecuteInSandboxAsync(sandboxId, command, workingDirectory, timeoutMs, ct)
             .ContinueWith(t => (ProviderExecutionResult?)t.Result, ct);
     }
 
-    private void SetJobObject(string sandboxId, WindowsJobObjectSandbox jobObject) {
+    private void SetJobObject(SandboxId sandboxId, WindowsJobObjectSandbox jobObject) {
         var current = _jobObjects;
         while (true) {
             var updated = current.SetItem(sandboxId, jobObject);
@@ -166,7 +166,7 @@ public sealed partial class ProcessSandboxProvider : SandboxProviderBase {
         }
     }
 
-    private bool TryRemoveJobObject(string sandboxId, [NotNullWhen(true)] out WindowsJobObjectSandbox? jobObject) {
+    private bool TryRemoveJobObject(SandboxId sandboxId, [NotNullWhen(true)] out WindowsJobObjectSandbox? jobObject) {
         jobObject = null;
         var current = _jobObjects;
         while (current.ContainsKey(sandboxId)) {

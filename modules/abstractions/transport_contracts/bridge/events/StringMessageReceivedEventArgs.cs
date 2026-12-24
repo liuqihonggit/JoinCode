@@ -12,14 +12,14 @@ public sealed class StringMessageReceivedEventArgs : EventArgs {
     /// <summary>
     /// 消息 ID（用于去重）
     /// </summary>
-    public string MessageId { get; }
+    public MessageId MessageId { get; }
 
     /// <summary>
     /// 初始化字符串消息接收事件参数
     /// </summary>
     /// <param name="messageJson">原始消息 JSON 字符串</param>
     /// <param name="messageId">消息 ID（用于去重）</param>
-    public StringMessageReceivedEventArgs(string messageJson, string messageId) {
+    public StringMessageReceivedEventArgs(string messageJson, MessageId messageId) {
         MessageJson = messageJson;
         MessageId = messageId;
     }

@@ -324,7 +324,7 @@ public class TeamManagerTests : IAsyncLifetime {
 
         // Assert
         var message = messages.First();
-        message.MessageId.Should().NotBeNullOrEmpty();
+        message.MessageId.IsEmpty.Should().BeFalse();
         message.TeamId.Should().Be(teamId);
         message.SenderId.Should().Be("agent1");
         message.Content.Should().Be("Test content");

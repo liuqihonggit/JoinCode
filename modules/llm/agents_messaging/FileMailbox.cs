@@ -78,7 +78,7 @@ public sealed partial class FileMailbox : MailboxBase<CoordinatorMessage>, IMail
     /// <summary>
     /// 检查消息是否已投递 — 用 MessageId 去重。
     /// </summary>
-    private bool IsDuplicate(AgentId agentId, string messageId)
+    private bool IsDuplicate(AgentId agentId, MessageId messageId)
         => _dedup.IsDuplicate(agentId, messageId);
 
     /// <summary>
@@ -86,7 +86,7 @@ public sealed partial class FileMailbox : MailboxBase<CoordinatorMessage>, IMail
     /// </summary>
     private async Task PersistToMailboxAsync(AgentId agentId, CoordinatorMessage message, CancellationToken cancellationToken) {
         var sessionId = GetSessionId(agentId);
-        if (string.IsNullOrEmpty(sessionId)) {
+        if (sessionId is null || sessionId.Value.IsEmpty) {
             _logger?.LogDebug("FileMailbox: no session for {AgentId}, skip persist", agentId);
             return;
         }
@@ -97,7 +97,7 @@ public sealed partial class FileMailbox : MailboxBase<CoordinatorMessage>, IMail
                 ToAgentId = agentId.Value,
                 MessageType = message.MessageType,
                 Content = message.Content,
-                SessionId = sessionId
+                SessionId = sessionId.Value
             };
 
             await _mailboxService.SendAsync(request, cancellationToken).ConfigureAwait(false);

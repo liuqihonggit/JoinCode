@@ -30,7 +30,7 @@ public sealed partial class CodeSessionManager : ServiceEntity {
         ArgumentException.ThrowIfNullOrWhiteSpace(workDirectory);
 
         var record = new CodeSessionRecord {
-            SessionId = Guid.NewGuid().ToString("N"),
+            SessionId = global::JoinCode.Abstractions.Ids.SessionId.From(Guid.NewGuid().ToString("N")),
             ProjectName = projectName,
             WorkDirectory = workDirectory,
             Status = CodeSessionStatus.Active,
@@ -49,8 +49,8 @@ public sealed partial class CodeSessionManager : ServiceEntity {
     /// <param name="sessionId">会话标识符</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>会话记录；不存在时返回 null</returns>
-    public async ValueTask<CodeSessionRecord?> GetSessionAsync(string sessionId, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public async ValueTask<CodeSessionRecord?> GetSessionAsync(SessionId sessionId, CancellationToken ct = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         return await _repo.GetAsync(sessionId, ct).ConfigureAwait(false);
     }
 
@@ -60,8 +60,8 @@ public sealed partial class CodeSessionManager : ServiceEntity {
     /// <param name="sessionId">会话标识符</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>删除成功返回 true；会话不存在返回 false</returns>
-    public async ValueTask<bool> DeleteSessionAsync(string sessionId, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public async ValueTask<bool> DeleteSessionAsync(SessionId sessionId, CancellationToken ct = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
 
         var existing = await _repo.GetAsync(sessionId, ct).ConfigureAwait(false);
         if (existing is null) return false;
@@ -87,10 +87,10 @@ public sealed partial class CodeSessionManager : ServiceEntity {
     /// <param name="ct">取消令牌</param>
     /// <returns>更新成功返回 true；会话不存在返回 false</returns>
     public async ValueTask<bool> UpdateWorkDirectoryAsync(
-        string sessionId,
+        SessionId sessionId,
         string newWorkDirectory,
         CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         ArgumentException.ThrowIfNullOrWhiteSpace(newWorkDirectory);
 
         var existing = await _repo.GetAsync(sessionId, ct).ConfigureAwait(false);

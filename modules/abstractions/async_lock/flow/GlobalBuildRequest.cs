@@ -3,7 +3,7 @@ namespace Core.Utils;
 /// <summary>编译请求 — 全局编译队列的工作单元。</summary>
 public sealed record GlobalBuildRequest {
     /// <summary>请求唯一标识。</summary>
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
 
     /// <summary>项目路径（csproj/sln/slnx）。</summary>
     public required string ProjectPath { get; init; }

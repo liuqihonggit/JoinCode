@@ -1,4 +1,5 @@
 global using JoinCode.Abstractions.Configuration.AppData;
+global using JoinCode.Abstractions.Ids;
 global using Core.Utils;
 global using System;
 global using System.Buffers;

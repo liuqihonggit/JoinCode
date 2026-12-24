@@ -11,8 +11,8 @@ public class BuildQueueServiceTests {
 
         var buildId = await sut.SubmitAsync(request, CancellationToken.None).ConfigureAwait(true);
 
-        buildId.Should().NotBeNullOrEmpty();
-        buildId.Should().StartWith("b-");
+        buildId.Value.Should().NotBeNullOrEmpty();
+        buildId.Value.Should().StartWith("b-");
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public class BuildQueueServiceTests {
     public async Task CancelAsync_NonExistentBuild_ReturnsFalse() {
         await using var sut = CreateSut();
 
-        var cancelled = await sut.CancelAsync("b-9999", CancellationToken.None).ConfigureAwait(true);
+        var cancelled = await sut.CancelAsync(BuildId.From("b-9999"), CancellationToken.None).ConfigureAwait(true);
 
         cancelled.Should().BeFalse();
     }
@@ -331,14 +331,14 @@ public class BuildQueueServiceTests {
     [Fact]
     public void TruncateOutput_Under15Lines_ReturnsFullOutput() {
         var output = string.Join("\n", Enumerable.Range(1, 10).Select(i => $"line{i}"));
-        var result = ShellBuildInterceptMiddleware.TruncateOutput(output, "b-0001");
+        var result = ShellBuildInterceptMiddleware.TruncateOutput(output, BuildId.From("b-0001"));
         result.Should().Be(output);
     }
 
     [Fact]
     public void TruncateOutput_Over15Lines_ReturnsTailWithHint() {
         var output = string.Join("\n", Enumerable.Range(1, 30).Select(i => $"line{i}"));
-        var result = ShellBuildInterceptMiddleware.TruncateOutput(output, "b-0001");
+        var result = ShellBuildInterceptMiddleware.TruncateOutput(output, BuildId.From("b-0001"));
         result.Should().Contain("truncated");
         result.Should().Contain("build_output");
         result.Should().Contain("line30");

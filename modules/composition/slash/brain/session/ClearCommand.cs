@@ -57,13 +57,13 @@ public sealed partial class ClearCommand : ChatCommandBase {
         return ChatCommandResult.Continue();
     }
 
-    private async Task RunSessionEndHooksAsync(ChatCommandContext context, string oldSessionId) {
+    private async Task RunSessionEndHooksAsync(ChatCommandContext context, SessionId oldSessionId) {
         var orchestrator = GetOptionalService<IHookOrchestrator>(context);
         if (orchestrator is null) return;
         try {
             var payload = new Dictionary<string, JsonElement> {
                 ["source"] = JsonElementHelper.FromString("clear"),
-                ["session_id"] = JsonElementHelper.FromString(oldSessionId),
+                ["session_id"] = JsonElementHelper.FromString(oldSessionId.Value),
             };
             await foreach (var _ in orchestrator.ExecuteHooksAsync(HookEvent.SessionEnd, payload, sessionId: oldSessionId, cancellationToken: context.CancellationToken).ConfigureAwait(false)) { }
         } catch (Exception ex) {
@@ -72,8 +72,8 @@ public sealed partial class ClearCommand : ChatCommandBase {
     }
 
     /// <summary>会话翻页前清理旧会话的后台任务与看门狗状态（ADR 0227）— 旧会话结束后不再需要托管结果。</summary>
-    private void CancelOldSessionBackgroundTasks(ChatCommandContext context, string oldSessionId) {
-        if (string.IsNullOrWhiteSpace(oldSessionId))
+    private void CancelOldSessionBackgroundTasks(ChatCommandContext context, SessionId oldSessionId) {
+        if (oldSessionId.IsEmpty)
             return;
         var host = GetOptionalService<IToolTaskHost>(context);
         if (host is null)
@@ -83,7 +83,7 @@ public sealed partial class ClearCommand : ChatCommandBase {
         _logger?.LogInformation("[WATCHDOG] 会话翻页清理旧会话后台任务 {SessionId} cancelled={Count}", oldSessionId, cancelled);
     }
 
-    private async Task<string> SwitchSessionEpochAsync(ChatCommandContext context, string oldSessionId) {
+    private async Task<SessionId> SwitchSessionEpochAsync(ChatCommandContext context, SessionId oldSessionId) {
         var contextManager = GetOptionalService<IChatContextManager>(context);
         if (contextManager is null) {
             await context.GetCommandServices().ChatService.ClearHistoryAsync(context.CancellationToken).ConfigureAwait(false);
@@ -95,10 +95,10 @@ public sealed partial class ClearCommand : ChatCommandBase {
             new SessionEpochOptions { ProjectPath = Environment.CurrentDirectory, ReleaseOldBucket = false },
             _logger, context.CancellationToken).ConfigureAwait(false);
         _logger?.LogInformation("会话已翻页 {Old} → {New}", oldSessionId, newSessionId);
-        return newSessionId;
+        return SessionId.From(newSessionId);
     }
 
-    private async Task RunSessionStartHooksAsync(ChatCommandContext context, string newSessionId) {
+    private async Task RunSessionStartHooksAsync(ChatCommandContext context, SessionId newSessionId) {
         var sessionStartManager = GetOptionalService<ISessionStartHookManager>(context);
         if (sessionStartManager is null) return;
         try {
@@ -110,7 +110,7 @@ public sealed partial class ClearCommand : ChatCommandBase {
         }
     }
 
-    private async Task ClearAuxiliaryStoresAsync(ChatCommandContext context, string oldSessionId) {
+    private async Task ClearAuxiliaryStoresAsync(ChatCommandContext context, SessionId oldSessionId) {
         var thinkingStore = context.GetCommandServices().ThinkingStore;
         if (thinkingStore is not null) {
             try { await thinkingStore.ClearAsync(oldSessionId, context.CancellationToken).ConfigureAwait(false); }

@@ -55,7 +55,7 @@ public sealed class McpAuthFallbackTests {
     public async Task McpPkceAuthProvider_WhenHttpClientNull_ShouldInitializeViaFactory() {
         await using var fs = new PhysicalFileSystem();
         var options = new McpOAuthOptions {
-            ClientId = "test-client-id",
+            ClientId = ClientId.From("test-client-id"),
             AuthorizationUrl = "https://example.com/auth",
             TokenUrl = "https://example.com/token",
             RedirectUrl = "http://localhost:8080/callback"
@@ -81,7 +81,7 @@ public sealed class McpAuthFallbackTests {
     public async Task OAuth2AuthProvider_WhenOptionsHttpClientNull_ShouldInitializeViaFactory() {
         // Arrange — 不设置 HttpClient 字段，触发 fallback 路径
         var options = new OAuth2ProviderOptions {
-            ClientId = "test-client-id",
+            ClientId = ClientId.From("test-client-id"),
             ClientSecret = "test-secret",
             TokenUrl = "https://example.com/token"
             // HttpClient = null — 故意不设置

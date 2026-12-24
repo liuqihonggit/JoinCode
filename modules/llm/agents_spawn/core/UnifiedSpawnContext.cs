@@ -89,7 +89,7 @@ public sealed class UnifiedSpawnContext : PipelineContextBase {
     // ═══════════════════════════════════════════════════════════
 
     /// <summary>会话 ID</summary>
-    public string? SessionId { get; set; }
+    public SessionId? SessionId { get; set; }
 
     /// <summary>Worktree 是否已创建</summary>
     public bool WorktreeCreated { get; set; }

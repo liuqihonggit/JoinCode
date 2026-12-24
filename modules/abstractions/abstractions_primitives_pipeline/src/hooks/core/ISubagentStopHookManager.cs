@@ -17,7 +17,7 @@ public interface ISubagentStopHookManager : IHookManager, IHookHandler<SubagentS
 /// <summary>SubagentStop 钩子上下文</summary>
 public sealed partial class SubagentStopHookContext {
     /// <summary>会话 ID</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
     /// <summary>Agent ID</summary>
     public required AgentId AgentId { get; init; }
     /// <summary>Agent 类型（用作 hook matcher）</summary>

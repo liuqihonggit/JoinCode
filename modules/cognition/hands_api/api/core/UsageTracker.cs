@@ -52,12 +52,12 @@ public sealed record TokenUsageRecord {
     /// <summary>
     /// 会话 ID
     /// </summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 
     /// <summary>
     /// 请求 ID
     /// </summary>
-    public string? RequestId { get; init; }
+    public RequestId? RequestId { get; init; }
 }
 
 /// <summary>
@@ -169,7 +169,7 @@ public interface IUsageTracker {
     /// <param name="responseContent">响应内容</param>
     /// <param name="sessionId">可选会话 ID</param>
     /// <param name="requestId">可选请求 ID</param>
-    void RecordFromResponse(string model, string endpoint, string responseContent, string? sessionId = null, string? requestId = null);
+    void RecordFromResponse(string model, string endpoint, string responseContent, SessionId? sessionId = null, RequestId? requestId = null);
 
     /// <summary>
     /// 获取今日统计
@@ -182,7 +182,7 @@ public interface IUsageTracker {
     /// </summary>
     /// <param name="sessionId">会话 ID</param>
     /// <returns>指定会话的 Token 使用统计</returns>
-    TokenUsageStatistics GetSessionStatistics(string sessionId);
+    TokenUsageStatistics GetSessionStatistics(SessionId sessionId);
 
     /// <summary>
     /// 获取总统计
@@ -209,7 +209,7 @@ public interface IUsageTracker {
 /// </summary>
 public sealed partial class UsageTracker : ServiceEntity, IUsageTracker, IDisposable {
     private readonly ConcurrentBag<TokenUsageRecord> _usageRecords;
-    private ImmutableHamT<string, ImmutableList<TokenUsageRecord>> _sessionIndex = ImmutableHamT<string, ImmutableList<TokenUsageRecord>>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
+    private ImmutableHamT<SessionId, ImmutableList<TokenUsageRecord>> _sessionIndex = ImmutableHamT<SessionId, ImmutableList<TokenUsageRecord>>.Empty;
     private readonly ILogger<UsageTracker>? _logger;
     private readonly ICostTracker? _costTracker;
     private readonly IModelConfigLoader _modelConfigLoader;
@@ -234,11 +234,11 @@ public sealed partial class UsageTracker : ServiceEntity, IUsageTracker, IDispos
     /// <inheritdoc />
     public void RecordUsage(TokenUsageRecord usage) {
         _usageRecords.Add(usage);
-        if (usage.SessionId is not null) {
+        if (usage.SessionId is { } reportedSessionId && !reportedSessionId.IsEmpty) {
             ImmutableInterlocked.Update(ref _sessionIndex, d => {
-                if (d.TryGetValue(usage.SessionId, out var list))
-                    return d.SetItem(usage.SessionId, list.Add(usage));
-                return d.Add(usage.SessionId, ImmutableList.Create(usage));
+                if (d.TryGetValue(reportedSessionId, out var list))
+                    return d.SetItem(reportedSessionId, list.Add(usage));
+                return d.Add(reportedSessionId, ImmutableList.Create(usage));
             });
         }
         UsageRecorded?.Invoke(this, usage);
@@ -251,7 +251,7 @@ public sealed partial class UsageTracker : ServiceEntity, IUsageTracker, IDispos
     }
 
     /// <inheritdoc />
-    public void RecordFromResponse(string model, string endpoint, string responseContent, string? sessionId = null, string? requestId = null) {
+    public void RecordFromResponse(string model, string endpoint, string responseContent, SessionId? sessionId = null, RequestId? requestId = null) {
         try {
             var (inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens) = ExtractTokenUsage(responseContent);
 
@@ -288,7 +288,7 @@ public sealed partial class UsageTracker : ServiceEntity, IUsageTracker, IDispos
     }
 
     /// <inheritdoc />
-    public TokenUsageStatistics GetSessionStatistics(string sessionId) {
+    public TokenUsageStatistics GetSessionStatistics(SessionId sessionId) {
         if (!Volatile.Read(ref _sessionIndex).TryGetValue(sessionId, out var records))
             return new TokenUsageStatistics();
         return CalculateStatistics(records);
@@ -395,7 +395,7 @@ public sealed partial class UsageTracker : ServiceEntity, IUsageTracker, IDispos
     public override void Dispose() {
         if (_disposed) return;
         _disposed = true;
-        _sessionIndex = ImmutableHamT<string, ImmutableList<TokenUsageRecord>>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
+        _sessionIndex = ImmutableHamT<SessionId, ImmutableList<TokenUsageRecord>>.Empty;
         GC.SuppressFinalize(this);
         base.Dispose();
     }

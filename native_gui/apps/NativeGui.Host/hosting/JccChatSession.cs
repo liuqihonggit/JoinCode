@@ -306,12 +306,12 @@ internal sealed partial class JccChatSession : IJccChatSession {
     /// <summary>终止本会话仍在跑的后台工具任务 — 报文按会话号寻址，不牵连其它会话。</summary>
     private void CancelManagedToolTasks() {
         var sessionId = _services.GetService<IChatContextManager>()?.SessionId;
-        if (string.IsNullOrWhiteSpace(sessionId))
+        if (sessionId is not { } sid || sid.IsEmpty)
             return;
         if (_services.GetService<IToolTaskHost>() is not { } taskHost)
             return;
 
-        var cancelled = taskHost.CancelSession(sessionId);
+        var cancelled = taskHost.CancelSession(sid);
         if (cancelled > 0) {
             App.LogDiag($"[JccChatSession] 会话关闭，取消 {cancelled} 个后台工具任务");
         }

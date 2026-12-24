@@ -5,11 +5,11 @@ namespace Core.Context;
 /// 取件与投递都是 O(1) 均摊；无锁并发安全（ConcurrentDictionary + ConcurrentQueue）。
 /// </summary>
 public sealed class SteerInputMailbox : ISteerInputMailbox {
-    private readonly ConcurrentDictionary<string, ConcurrentQueue<string>> _queues = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<SessionId, ConcurrentQueue<string>> _queues = new();
 
     /// <inheritdoc />
-    public void Enqueue(string sessionId, string text) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public void Enqueue(SessionId sessionId, string text) {
+        if (sessionId.IsEmpty) throw new ArgumentException("会话标识不能为空", nameof(sessionId));
         if (string.IsNullOrWhiteSpace(text)) {
             return;
         }
@@ -17,14 +17,14 @@ public sealed class SteerInputMailbox : ISteerInputMailbox {
     }
 
     /// <inheritdoc />
-    public bool HasPending(string sessionId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public bool HasPending(SessionId sessionId) {
+        if (sessionId.IsEmpty) throw new ArgumentException("会话标识不能为空", nameof(sessionId));
         return _queues.TryGetValue(sessionId, out var queue) && !queue.IsEmpty;
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<string> DrainAll(string sessionId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public IReadOnlyList<string> DrainAll(SessionId sessionId) {
+        if (sessionId.IsEmpty) throw new ArgumentException("会话标识不能为空", nameof(sessionId));
         if (!_queues.TryGetValue(sessionId, out var queue)) {
             return [];
         }

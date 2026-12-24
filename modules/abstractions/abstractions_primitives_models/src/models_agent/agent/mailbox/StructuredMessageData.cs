@@ -12,7 +12,7 @@ public sealed class StructuredMessageData {
     /// <summary>
     /// 请求ID（shutdown_response/plan_approval_response 需要）
     /// </summary>
-    public string? RequestId { get; init; }
+    public RequestId? RequestId { get; init; }
 
     /// <summary>
     /// 是否批准（shutdown_response/plan_approval_response）

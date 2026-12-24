@@ -8,7 +8,7 @@ namespace JoinCode.Abstractions.Models.Agent;
 /// </summary>
 public sealed class CoordinatorMessage {
     /// <summary>消息唯一标识 — 自动生成 GUID，跨进程去重的唯一依据</summary>
-    public string MessageId { get; init; } = Guid.NewGuid().ToString("N");
+    public MessageId MessageId { get; init; } = MessageId.New();
     /// <summary>获取发送方智能体标识。</summary>
     public required string FromAgentId { get; init; }
     /// <summary>获取接收方智能体标识。</summary>
@@ -21,7 +21,7 @@ public sealed class CoordinatorMessage {
     public DateTime Timestamp { get; init; } = DateTime.UtcNow;
 
     /// <summary>会话标识 — 文件邮箱层用于定位 JSONL 文件，进程内邮箱层可为 null</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 
     /// <summary>是否已读 — 文件邮箱层标记消息已读状态</summary>
     public bool IsRead { get; set; }
@@ -30,7 +30,7 @@ public sealed class CoordinatorMessage {
     public TeammateMessageType? StructuredType { get; init; }
 
     /// <summary>请求标识 — 进程内邮箱层关联请求-响应对</summary>
-    public string? RequestId { get; init; }
+    public RequestId? RequestId { get; init; }
 
     /// <summary>结构化负载 — 进程内邮箱层携带键值对负载</summary>
     public Dictionary<string, JsonElement> Payload { get; init; } = [];

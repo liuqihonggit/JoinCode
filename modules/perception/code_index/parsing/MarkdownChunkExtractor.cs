@@ -35,7 +35,7 @@ public sealed class MarkdownChunkExtractor {
             if (string.IsNullOrWhiteSpace(sourceText)) continue;
 
             var contentHash = HashUtility.ComputeContentHash(sourceText);
-            var chunkId = HashUtility.ComputeContentHash($"{filePath}|{section.Fqn}|{contentHash}");
+            var chunkId = ChunkId.From(HashUtility.ComputeContentHash($"{filePath}|{section.Fqn}|{contentHash}"));
 
             chunks.Add(new ChunkInfo {
                 ChunkId = chunkId,

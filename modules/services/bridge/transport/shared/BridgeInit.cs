@@ -287,7 +287,7 @@ public static class BridgeInit {
     /// 使用 BridgeCodeSessionApi 创建 code session 并返回 sessionId
     /// </summary>
     internal static async Task<string?> CreateSessionViaApiAsync(
-        string baseUrl, string? accessToken, string environmentId,
+        string baseUrl, string? accessToken, EnvironmentId environmentId,
         string title, HttpClient httpClient, CancellationToken ct) {
         if (string.IsNullOrEmpty(accessToken)) return null;
 

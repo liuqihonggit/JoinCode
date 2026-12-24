@@ -59,7 +59,7 @@ public interface IDreamTaskRegistry : IRegistry {
 
     /// <summary>设置会话隔离标识 — 持久化按 {storageDir}/{sessionId}/ 隔离</summary>
     /// <param name="sessionId">会话 ID</param>
-    void SetSessionId(string sessionId);
+    void SetSessionId(SessionId sessionId);
 }
 
 /// <summary>
@@ -90,7 +90,7 @@ public sealed partial class InMemoryDreamTaskRegistry : IDreamTaskRegistry, IAsy
     }
 
     /// <inheritdoc />
-    public void SetSessionId(string sessionId) { }
+    public void SetSessionId(SessionId sessionId) { }
 
     /// <inheritdoc />
     public Task<TaskId> RegisterDreamTaskAsync(DreamTaskRegistrationRequest request, CancellationToken ct = default) {

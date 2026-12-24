@@ -240,7 +240,7 @@ public sealed class PerceptionDaemonEvaluation {
 /// <summary>AI 投递 watch 请求体。</summary>
 public sealed class PerceptionDaemonWatchRequest {
     /// <summary>所属会话；<c>*</c> 表示全局可见。</summary>
-    public string SessionId { get; set; } = "*";
+    public SessionId SessionId { get; set; } = SessionId.From("*");
 
     /// <summary>条件类型（PerceptionDaemonWatchKinds）。</summary>
     public string Kind { get; set; } = string.Empty;
@@ -267,7 +267,7 @@ public sealed class PerceptionDaemonWatchView {
     public string WatchId { get; set; } = string.Empty;
 
     /// <summary>所属会话。</summary>
-    public string SessionId { get; set; } = "*";
+    public SessionId SessionId { get; set; } = SessionId.From("*");
 
     /// <summary>条件类型。</summary>
     public string Kind { get; set; } = string.Empty;

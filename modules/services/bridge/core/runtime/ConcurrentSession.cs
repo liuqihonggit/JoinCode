@@ -48,7 +48,7 @@ public sealed class ConcurrentSessionRecord {
 
     /// <summary>会话 ID</summary>
     [JsonPropertyName("sessionId")]
-    public string? SessionId { get; set; }
+    public SessionId? SessionId { get; set; }
 
     /// <summary>工作目录</summary>
     [JsonPropertyName("cwd")]
@@ -130,7 +130,7 @@ public sealed class ConcurrentSessionService {
     /// <summary>
     /// 注册当前会话 — 对齐 TS 端 registerSession()
     /// </summary>
-    public async Task<bool> RegisterAsync(string? sessionId = null, CancellationToken ct = default) {
+    public async Task<bool> RegisterAsync(SessionId? sessionId = null, CancellationToken ct = default) {
         var kind = Environment.GetEnvironmentVariable(JccEnvVar.SessionKind.ToValue()) switch {
             "bg" => SessionKind.Background.ToValue(),
             "daemon" => SessionKind.Daemon.ToValue(),

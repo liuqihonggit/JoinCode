@@ -6,7 +6,7 @@ namespace JoinCode.Gui.Hosting;
 public sealed record PermissionConfirmationRequest(
     string ToolName,
     string ConfirmationPrompt,
-    string? RequestId,
+    RequestId? RequestId,
     string? RuleContent) {
     /// <summary>是否有规则内容（驱动 RuleContent TextBlock 显隐）</summary>
     public bool HasRuleContent => !string.IsNullOrWhiteSpace(RuleContent);

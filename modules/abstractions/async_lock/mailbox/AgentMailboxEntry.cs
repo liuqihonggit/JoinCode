@@ -9,4 +9,4 @@ namespace Core.Utils;
 /// <param name="SessionId">可选会话 ID（跨进程邮箱用于路由），null 表示未关联会话。</param>
 public sealed record AgentMailboxEntry<TMessage>(
     Channel<TMessage> Channel,
-    string? SessionId = null);
+    SessionId? SessionId = null);

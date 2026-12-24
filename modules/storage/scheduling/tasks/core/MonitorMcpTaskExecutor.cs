@@ -132,7 +132,7 @@ public sealed partial class MonitorMcpTaskExecutor : IMonitorMcpTaskExecutor, IA
     private async Task<IMcpClient?> ResolveMcpClientAsync(string serverName) {
         try {
             var clients = await _mcpToolRegistry.GetAllRemoteClientsAsync().ConfigureAwait(false);
-            return clients.TryGetValue(serverName, out var client) ? client : null;
+            return clients.TryGetValue(ClientId.From(serverName), out var client) ? client : null;
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "Failed to resolve MCP client for {ServerName}", serverName);
             return null;

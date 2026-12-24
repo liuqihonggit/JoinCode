@@ -73,10 +73,10 @@ internal sealed class BridgeLoopRunner {
         await TrackBridgeShutdownAsync(config, ct).ConfigureAwait(false);
     }
 
-    private async Task ReconnectInitialSessionAsync(string environmentId, string initialSessionId, CancellationToken ct) {
+    private async Task ReconnectInitialSessionAsync(EnvironmentId environmentId, string initialSessionId, CancellationToken ct) {
         try {
             await _owner._deps.ApiClient.ReconnectSessionAsync(
-                environmentId, initialSessionId, ct).ConfigureAwait(false);
+                environmentId, SessionId.From(initialSessionId), ct).ConfigureAwait(false);
             _owner.Services.Logger?.LogInformation("BridgeMain: reconnected session {SessionId}", initialSessionId);
         } catch (Exception ex) {
             _owner.Services.Logger?.LogWarning(ex, "BridgeMain: reconnect failed for {SessionId}", initialSessionId);

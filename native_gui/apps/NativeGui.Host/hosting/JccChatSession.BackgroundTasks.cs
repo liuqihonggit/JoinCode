@@ -58,10 +58,10 @@ internal sealed partial class JccChatSession {
     /// </summary>
     public Task<IReadOnlyList<BackgroundToolTaskInfo>> GetBackgroundToolTasksAsync(CancellationToken cancellationToken = default) {
         var sessionId = _services.GetService<IChatContextManager>()?.SessionId;
-        if (string.IsNullOrWhiteSpace(sessionId) || _services.GetService<IToolTaskHost>() is not { } taskHost)
+        if (sessionId is not { } sid || sid.IsEmpty || _services.GetService<IToolTaskHost>() is not { } taskHost)
             return Task.FromResult<IReadOnlyList<BackgroundToolTaskInfo>>([]);
 
-        var tasks = taskHost.List(sessionId)
+        var tasks = taskHost.List(sid)
             .Select(snapshot => new BackgroundToolTaskInfo(
                 snapshot.TaskId.Value,
                 snapshot.ToolName,
@@ -92,10 +92,10 @@ internal sealed partial class JccChatSession {
             return Task.FromResult(false);
 
         var sessionId = _services.GetService<IChatContextManager>()?.SessionId;
-        if (!string.IsNullOrWhiteSpace(sessionId)
-            && !string.IsNullOrWhiteSpace(snapshot.SessionId)
-            && !string.Equals(snapshot.SessionId, sessionId, StringComparison.Ordinal)) {
-            App.LogDiag($"[JccChatSession] 拒绝停止其它会话的任务 {taskId}（归属 {snapshot.SessionId}，当前 {sessionId}）");
+        if (sessionId is { } current && !current.IsEmpty
+            && snapshot.SessionId is { } owner && !owner.IsEmpty
+            && owner != current) {
+            App.LogDiag($"[JccChatSession] 拒绝停止其它会话的任务 {taskId}（归属 {owner}，当前 {current}）");
             return Task.FromResult(false);
         }
 
@@ -131,7 +131,7 @@ internal sealed partial class JccChatSession {
                 info.StartTime.ToLocalTime(),
                 active,
                 suspended) {
-                SessionId = info.SessionId,
+                SessionId = info.SessionId is { } ownerSessionId ? ownerSessionId.Value : null,
             });
         }
 
@@ -174,10 +174,10 @@ internal sealed partial class JccChatSession {
     /// </summary>
     /// <param name="ownerSessionId">条目归属会话</param>
     /// <param name="currentSessionId">当前会话</param>
-    private static bool BelongsToCurrentSession(string? ownerSessionId, string? currentSessionId) =>
-        string.IsNullOrWhiteSpace(ownerSessionId)
-        || string.IsNullOrWhiteSpace(currentSessionId)
-        || string.Equals(ownerSessionId, currentSessionId, StringComparison.Ordinal);
+    private static bool BelongsToCurrentSession(SessionId? ownerSessionId, SessionId? currentSessionId) =>
+        ownerSessionId is not { } owner || owner.IsEmpty
+        || currentSessionId is not { } current || current.IsEmpty
+        || owner == current;
 
     /// <summary>终止后台代理 — 先按 agentId 停止；未命中且是活跃 teammate 时停止之；再未命中且是活跃 fork 时取消之</summary>
     public async Task<bool> StopBackgroundAgentAsync(string agentId, CancellationToken cancellationToken = default) {
@@ -217,20 +217,21 @@ internal sealed partial class JccChatSession {
     public async Task NotifyBackgroundTaskCancelledAsync(string sessionId, string kind, string taskId, CancellationToken cancellationToken = default) {
         if (string.IsNullOrWhiteSpace(sessionId))
             return;
+        var sid = SessionId.From(sessionId);
 
         var text = JoinCode.Abstractions.Interfaces.BackgroundEventTexts.UserCancelled(kind, TaskId.From(taskId));
         JoinCode.Abstractions.Interfaces.BackgroundEventMetrics.RecordUserCancelled();
         var mailbox = _services.GetService<ISteerInputMailbox>();
         var waker = _services.GetService<IAgentWaker>();
         if (waker is null) {
-            mailbox?.Enqueue(sessionId, text);
+            mailbox?.Enqueue(sid, text);
             return;
         }
 
-        var outcome = await waker.WakeAsync(sessionId, WakeReason.BackgroundTaskCancelled, text, cancellationToken);
+        var outcome = await waker.WakeAsync(sid, WakeReason.BackgroundTaskCancelled, text, cancellationToken);
         // 已开轮 = 文本已是新轮输入；冷却中 = 同类事件已有投递。其余走邮箱保底
         if (outcome is not (WakeOutcome.StartedTurn or WakeOutcome.Throttled))
-            mailbox?.Enqueue(sessionId, text);
+            mailbox?.Enqueue(sid, text);
     }
 
     /// <summary>中断子代理当前 work（非终止）— 委托 teammateExecutor.InterruptTeammateAsync，teammate 进 idle 等 next prompt</summary>

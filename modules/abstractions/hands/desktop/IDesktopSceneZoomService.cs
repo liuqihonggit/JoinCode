@@ -9,7 +9,7 @@ public interface IDesktopSceneZoomService {
     /// <param name="quadrant">象限编号: 1=左上 2=右上 3=左下 4=右下（back=true 时忽略）</param>
     /// <param name="back">true 时退回上一层（纠偏用），false 时正常缩小</param>
     /// <param name="cancellationToken">取消令牌</param>
-    Task<DesktopSceneZoom> ZoomAsync(string sceneId, int quadrant, bool back = false, CancellationToken cancellationToken = default);
+    Task<DesktopSceneZoom> ZoomAsync(SceneId sceneId, int quadrant, bool back = false, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

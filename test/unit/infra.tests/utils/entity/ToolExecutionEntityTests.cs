@@ -13,10 +13,10 @@ public sealed class ToolExecutionEntityTests {
 
     [Fact]
     public async Task Constructor_WithOptionalFields_SetsAllProperties() {
-        await using var entity = new ToolExecutionEntity("bash", toolUseId: "tu_123", spanId: "span_456", displayName: "my bash");
+        await using var entity = new ToolExecutionEntity("bash", toolUseId: ToolUseId.From("tu_123"), spanId: SpanId.From("span_456"), displayName: "my bash");
         entity.ToolName.Should().Be("bash");
-        entity.ToolUseId.Should().Be("tu_123");
-        entity.SpanId.Should().Be("span_456");
+        entity.ToolUseId.Should().Be(ToolUseId.From("tu_123"));
+        entity.SpanId.Should().Be(SpanId.From("span_456"));
         entity.DisplayName.Should().Be("my bash");
 
     }

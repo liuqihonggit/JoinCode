@@ -96,8 +96,8 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
         ISandboxManager? sandboxManager = null,
         IPreventSleepService? preventSleepService = null,
         ShellExecutionConfig? config = null,
-        string? toolUseId = null,
-        string? spanId = null)
+        ToolUseId? toolUseId = null,
+        SpanId? spanId = null)
         : base(ObjectType.Executor, kind.Id, toolUseId, spanId, GetCachedCapability(kind).DisplayName) {
         _kind = kind;
         _fs = fs ?? throw new ArgumentNullException(nameof(fs));
@@ -158,7 +158,7 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
             : scope?.DeniedTools ?? [];
         var authorization = CliAuthorizationBrokerRuntime.EnsureEnvironment(
             scope?.AgentId ?? AgentId.From("main"),
-            scope?.SessionId ?? "main",
+            scope?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From("main"),
             scope?.AllowedTools ?? [],
             deniedTools,
             scope?.PermissionMode);

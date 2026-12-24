@@ -10,9 +10,9 @@ public sealed class BridgeTokenRefreshScheduler : ActorBase<IBridgeTokenRefreshC
     private readonly TimeProvider _timeProvider;
     private readonly IClockService _clock;
 
-    private readonly Dictionary<string, ITimer> _timers = new();
-    private readonly Dictionary<string, long> _generations = new();
-    private readonly Dictionary<string, int> _failureCounts = new();
+    private readonly Dictionary<SessionId, ITimer> _timers = new();
+    private readonly Dictionary<SessionId, long> _generations = new();
+    private readonly Dictionary<SessionId, int> _failureCounts = new();
 
     private static readonly int MaxRefreshFailures = FeatureFlagCatalog.GetInt("BridgeTokenRefreshScheduler.MaxRefreshFailures"); // yaml默认 3
     private static readonly int FailureRetryDelayMs = FeatureFlagCatalog.GetInt("BridgeTokenRefreshScheduler.FailureRetryDelayMs"); // yaml默认 60_000
@@ -40,8 +40,7 @@ public sealed class BridgeTokenRefreshScheduler : ActorBase<IBridgeTokenRefreshC
     /// <summary>
     /// 基于 JWT exp 声明调度刷新
     /// </summary>
-    public void Schedule(string sessionId, string token) {
-        ArgumentNullException.ThrowIfNull(sessionId);
+    public void Schedule(SessionId sessionId, string token) {
         ArgumentNullException.ThrowIfNull(token);
 
         var expiryMs = DecodeJwtExpiry(token);
@@ -60,8 +59,7 @@ public sealed class BridgeTokenRefreshScheduler : ActorBase<IBridgeTokenRefreshC
     /// <summary>
     /// 基于 expires_in 调度刷新
     /// </summary>
-    public void ScheduleFromExpiresIn(string sessionId, int expiresInSeconds) {
-        ArgumentNullException.ThrowIfNull(sessionId);
+    public void ScheduleFromExpiresIn(SessionId sessionId, int expiresInSeconds) {
 
         // 对齐 TS jwtUtils.ts:157 — clamp 30s 下限：buffer 超过 expires_in 时防立即刷新紧循环
         var delayMs = Math.Max((expiresInSeconds * 1000L) - _options.RefreshBufferMs, MinRefreshDelayMs);
@@ -69,7 +67,7 @@ public sealed class BridgeTokenRefreshScheduler : ActorBase<IBridgeTokenRefreshC
     }
 
     /// <summary>取消指定会话的刷新定时器</summary>
-    public void Cancel(string sessionId) {
+    public void Cancel(SessionId sessionId) {
         TrySend(new CancelCmd(sessionId));
     }
 
@@ -122,7 +120,7 @@ public sealed class BridgeTokenRefreshScheduler : ActorBase<IBridgeTokenRefreshC
         _options.Logger?.LogWarning(ex, "[{Label}] BridgeTokenRefresh 消费者异常", _options.Label);
     }
 
-    private async Task ScheduleFromDelayCore(string sessionId, long delayMs) {
+    private async Task ScheduleFromDelayCore(SessionId sessionId, long delayMs) {
         ref var generation = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrAddDefault(_generations, sessionId, out _);
         generation++;
         var currentGeneration = generation;
@@ -140,7 +138,7 @@ public sealed class BridgeTokenRefreshScheduler : ActorBase<IBridgeTokenRefreshC
         }, null, TimeSpan.FromMilliseconds(delayMs), Timeout.InfiniteTimeSpan);
     }
 
-    private async Task DoRefreshCoreAsync(string sessionId) {
+    private async Task DoRefreshCoreAsync(SessionId sessionId) {
         var generationBeforeRefresh = _generations.GetValueOrDefault(sessionId);
 
         // 对齐 TS jwtUtils.ts:167-176 — getAccessToken 异常吞掉走 null 分支（不中断刷新链）
@@ -175,7 +173,7 @@ public sealed class BridgeTokenRefreshScheduler : ActorBase<IBridgeTokenRefreshC
         }
 
         try {
-            _options.OnRefresh(sessionId, newToken);
+            _options.OnRefresh(sessionId.Value, newToken);
             _options.Logger?.LogDebug("[{Label}] Token 刷新成功: {SessionId}", _options.Label, sessionId);
 
             _failureCounts.Remove(sessionId);
@@ -196,7 +194,7 @@ public sealed class BridgeTokenRefreshScheduler : ActorBase<IBridgeTokenRefreshC
         }
     }
 
-    private int IncrementFailure(string sessionId) {
+    private int IncrementFailure(SessionId sessionId) {
         ref var failures = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrAddDefault(_failureCounts, sessionId, out _);
         failures++;
         return failures;
@@ -266,10 +264,10 @@ public sealed class BridgeTokenRefreshScheduler : ActorBase<IBridgeTokenRefreshC
 public interface IBridgeTokenRefreshCommand;
 
 /// <summary>按延迟调度刷新命令</summary>
-public sealed record ScheduleFromDelayCmd(string SessionId, long DelayMs) : IBridgeTokenRefreshCommand;
+public sealed record ScheduleFromDelayCmd(SessionId SessionId, long DelayMs) : IBridgeTokenRefreshCommand;
 /// <summary>立即执行刷新命令</summary>
-public sealed record DoRefreshCmd(string SessionId) : IBridgeTokenRefreshCommand;
+public sealed record DoRefreshCmd(SessionId SessionId) : IBridgeTokenRefreshCommand;
 /// <summary>取消指定会话刷新命令</summary>
-public sealed record CancelCmd(string SessionId) : IBridgeTokenRefreshCommand;
+public sealed record CancelCmd(SessionId SessionId) : IBridgeTokenRefreshCommand;
 /// <summary>取消所有会话刷新命令</summary>
 public sealed record CancelAllCmd : IBridgeTokenRefreshCommand;

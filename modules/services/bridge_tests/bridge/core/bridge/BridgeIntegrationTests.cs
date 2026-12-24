@@ -1,4 +1,4 @@
-﻿
+
 namespace Bridge.Tests;
 
 /// <summary>
@@ -77,7 +77,7 @@ public sealed class BridgeIntegrationTests {
         // BridgeServer 构造函数中会订阅 PeerSessionManager 事件
         // 我们直接测试 UIService 的注册行为
         var session = new BridgeSessionDisplay {
-            SessionId = "test-client-001",
+            SessionId = SessionId.From("test-client-001"),
             ClientName = "test-client-001",
             Status = "connected",
             ConnectedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
@@ -89,7 +89,7 @@ public sealed class BridgeIntegrationTests {
         // Assert
         var activeSessions = await uiService.GetActiveSessionList().ConfigureAwait(true);
         activeSessions.Should().HaveCount(1);
-        activeSessions[0].SessionId.Should().Be("test-client-001");
+        activeSessions[0].SessionId.Should().Be(SessionId.From("test-client-001"));
         activeSessions[0].Status.Should().Be("connected");
     }
 
@@ -98,7 +98,7 @@ public sealed class BridgeIntegrationTests {
         // Arrange
         await using var uiService = new BridgeUIService(logger: NullLogger<BridgeUIService>.Instance);
         var session = new BridgeSessionDisplay {
-            SessionId = "test-client-002",
+            SessionId = SessionId.From("test-client-002"),
             ClientName = "test-client-002",
             Status = "connected",
             ConnectedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
@@ -106,7 +106,7 @@ public sealed class BridgeIntegrationTests {
         uiService.RegisterSession(session);
 
         // Act - 模拟 BridgeServer 在 WebSocket 断开时调用 UnregisterSession
-        uiService.UnregisterSession("test-client-002");
+        uiService.UnregisterSession(SessionId.From("test-client-002"));
 
         // Assert
         var activeSessions = await uiService.GetActiveSessionList().ConfigureAwait(true);
@@ -122,7 +122,7 @@ public sealed class BridgeIntegrationTests {
         await using var jwtService = new BridgeJwtService(new BridgeConfig { JwtSecretKey = "test-secret-key-for-integration-test" }, NullLogger.Instance);
 
         // Act - 模拟 BridgeClient 启动时生成 JWT Token
-        var token = jwtService.GenerateToken("bridge-client", 3600);
+        var token = jwtService.GenerateToken(ClientId.From("bridge-client"), 3600);
 
         // Assert
         token.Should().NotBeNullOrEmpty();
@@ -137,7 +137,7 @@ public sealed class BridgeIntegrationTests {
     public async Task BridgeClient_JwtTokenRefreshWorks() {
         await using var jwtService = new BridgeJwtService(new BridgeConfig { JwtSecretKey = "test-secret-key-for-refresh-test" }, NullLogger.Instance);
         // 使用 299 秒过期，使其立即进入刷新窗口（剩余 <= 300 秒）
-        var token = jwtService.GenerateToken("bridge-client", 299);
+        var token = jwtService.GenerateToken(ClientId.From("bridge-client"), 299);
 
         // Act - 刷新应该返回新 token（已进入刷新窗口）
         var refreshResult = jwtService.RefreshToken(token, 3600);
@@ -317,7 +317,7 @@ public sealed class BridgeIntegrationTests {
         await peerSessionManager.MarkConnectedAsync(session.SessionId).ConfigureAwait(true);
 
         // Act - 发送消息到对等节点
-        var testMessage = new PingMessage { Id = "peer-ping-001" };
+        var testMessage = new PingMessage { Id = MessageId.From("peer-ping-001") };
         await peerSessionManager.SendMessageToPeerAsync(session.SessionId, testMessage).ConfigureAwait(true);
 
         // Assert - 消息应被路由

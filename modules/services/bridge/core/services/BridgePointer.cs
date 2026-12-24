@@ -24,11 +24,11 @@ public enum BridgePointerSource {
 public sealed class BridgePointer {
     /// <summary>会话 ID</summary>
     [JsonPropertyName("sessionId")]
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>环境 ID</summary>
     [JsonPropertyName("environmentId")]
-    public required string EnvironmentId { get; init; }
+    public required EnvironmentId EnvironmentId { get; init; }
 
     /// <summary>指针来源（BridgePointerSource.ToValue()）</summary>
     [JsonPropertyName("source")]

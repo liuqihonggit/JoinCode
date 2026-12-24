@@ -10,7 +10,7 @@ public sealed class HookStdinBuilderTests {
     public void BuildStdinJson_ContainsBaseFields() {
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
 
@@ -28,7 +28,7 @@ public sealed class HookStdinBuilderTests {
     public void BuildStdinJson_SnakeCaseFieldNames() {
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
-            SessionId = "s1",
+            SessionId = SessionId.From("s1"),
             Payload = new Dictionary<string, JsonElement> {
                 ["toolName"] = JsonElementHelper.FromString("bash"),
                 ["toolUseId"] = JsonElementHelper.FromString("tu-123"),

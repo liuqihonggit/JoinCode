@@ -9,7 +9,7 @@ namespace Integration.Tests.Clock.Goal;
 public sealed class GoalRehydrateTests {
     private readonly IO.FileSystem.PhysicalFileSystem _fs = new();
     private readonly string _tempDir = Path.Combine(Path.GetTempPath(), "jcc-goal-test-" + Guid.NewGuid().ToString("N")[..8]);
-    private const string SessionId = "test-session-001";
+    private static readonly SessionId SessionId = SessionId.From("test-session-001");
 
     /// <summary>
     /// 创建临时目录下的 GoalStateStore，用真实文件系统验证持久化往返。
@@ -98,11 +98,11 @@ public sealed class GoalRehydrateTests {
     public async Task GoalStateStore_SessionIsolation_DifferentSessionsDoNotMix() {
         var store = CreateStore();
         try {
-            await store.SaveAsync(new GoalState { GoalId = GoalId.From("g-a"), Objective = "会话A目标", Status = GoalStatus.Pursuing, SessionId = "session-a" }, CancellationToken.None);
-            await store.SaveAsync(new GoalState { GoalId = GoalId.From("g-b"), Objective = "会话B目标", Status = GoalStatus.Pursuing, SessionId = "session-b" }, CancellationToken.None);
+            await store.SaveAsync(new GoalState { GoalId = GoalId.From("g-a"), Objective = "会话A目标", Status = GoalStatus.Pursuing, SessionId = global::JoinCode.Abstractions.Ids.SessionId.From("session-a") }, CancellationToken.None);
+            await store.SaveAsync(new GoalState { GoalId = GoalId.From("g-b"), Objective = "会话B目标", Status = GoalStatus.Pursuing, SessionId = global::JoinCode.Abstractions.Ids.SessionId.From("session-b") }, CancellationToken.None);
 
-            var activeA = await store.GetActiveGoalsAsync("session-a", CancellationToken.None);
-            var activeB = await store.GetActiveGoalsAsync("session-b", CancellationToken.None);
+            var activeA = await store.GetActiveGoalsAsync(global::JoinCode.Abstractions.Ids.SessionId.From("session-a"), CancellationToken.None);
+            var activeB = await store.GetActiveGoalsAsync(global::JoinCode.Abstractions.Ids.SessionId.From("session-b"), CancellationToken.None);
 
             activeA.Should().ContainSingle().Which.GoalId.Value.Should().Be("g-a");
             activeB.Should().ContainSingle().Which.GoalId.Value.Should().Be("g-b");

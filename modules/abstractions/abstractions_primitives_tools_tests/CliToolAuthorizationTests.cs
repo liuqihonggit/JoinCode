@@ -157,7 +157,7 @@ public sealed class CliToolAuthorizationTests {
 
     private static CliAuthorizationScope Scope(string[] allowed, string[] denied) => new() {
         AgentId = AgentId.From("agent-test"),
-        SessionId = "session-test",
+        SessionId = SessionId.From("session-test"),
         AllowedTools = allowed,
         DeniedTools = denied,
     };

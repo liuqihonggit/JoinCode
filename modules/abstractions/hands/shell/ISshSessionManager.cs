@@ -8,14 +8,14 @@ public interface ISshSessionManager : IAsyncDisposable {
         CancellationToken ct = default);
 
     /// <summary>根据会话标识获取会话。</summary>
-    ISshSession? GetSession(string sessionId);
+    ISshSession? GetSession(SessionId sessionId);
 
     /// <summary>获取所有活动会话。</summary>
     IEnumerable<ISshSession> GetActiveSessions();
 
     /// <summary>销毁指定会话。</summary>
     Task DestroySessionAsync(
-        string sessionId,
+        SessionId sessionId,
         CancellationToken ct = default);
 
     event EventHandler<SshSessionStateChangedEventArgs>? SessionStateChanged;
@@ -23,7 +23,7 @@ public interface ISshSessionManager : IAsyncDisposable {
 
 public interface ISshSession : IAsyncDisposable {
     /// <summary>获取会话标识。</summary>
-    string SessionId { get; }
+    SessionId SessionId { get; }
 
     /// <summary>获取会话配置。</summary>
     SshSessionConfig Config { get; }

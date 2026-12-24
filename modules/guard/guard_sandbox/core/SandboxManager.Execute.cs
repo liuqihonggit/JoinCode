@@ -1,4 +1,4 @@
-namespace Core.Security.Sandbox;
+﻿namespace Core.Security.Sandbox;
 
 public sealed partial class SandboxManager {
     /// <inheritdoc/>
@@ -43,7 +43,7 @@ public sealed partial class SandboxManager {
     /// <summary>
     /// 填充沙箱环境变量（JCC_SANDBOX_ROOT/NO_NETWORK/ALLOWED_PATHS）
     /// </summary>
-    private static void PopulateSandboxEnvVars(Dictionary<string, string> envVars, ISandboxProvider provider, string sandboxId) {
+    private static void PopulateSandboxEnvVars(Dictionary<string, string> envVars, ISandboxProvider provider, SandboxId sandboxId) {
         var sandboxInfo = provider.GetSandboxInfo(sandboxId);
         if (sandboxInfo is null) return;
 
@@ -80,7 +80,7 @@ public sealed partial class SandboxManager {
     }
 
     private static AbstractionsSandboxExecutionResult BuildIpcStopResult(
-        SandboxExecutionState state, string executionId, Stopwatch stopwatch, TimeSpan configuredTimeout, string? errorMessage = null) {
+        SandboxExecutionState state, ExecutionId executionId, Stopwatch stopwatch, TimeSpan configuredTimeout, string? errorMessage = null) {
         return new AbstractionsSandboxExecutionResult {
             State = state,
             ExecutionId = executionId,
@@ -95,7 +95,7 @@ public sealed partial class SandboxManager {
             throw new InvalidOperationException("[GRD002] IPC 客户端未初始化");
         }
 
-        var executionId = Guid.NewGuid().ToString("N")[..16];
+        var executionId = ExecutionId.From(Guid.NewGuid().ToString("N")[..16]);
         var timeoutSeconds = options.GetTimeoutSeconds();
         var configuredTimeout = TimeSpan.FromSeconds(timeoutSeconds);
         var stopwatch = Stopwatch.StartNew();
@@ -140,7 +140,7 @@ public sealed partial class SandboxManager {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(options);
 
-        var executionId = Guid.NewGuid().ToString("N")[..16];
+        var executionId = ExecutionId.From(Guid.NewGuid().ToString("N")[..16]);
         var timeoutSeconds = options.GetTimeoutSeconds();
         var configuredTimeout = TimeSpan.FromSeconds(timeoutSeconds);
         var stopwatch = Stopwatch.StartNew();
@@ -185,8 +185,8 @@ public sealed partial class SandboxManager {
 
     private async Task<AbstractionsSandboxExecutionResult?> TryExecuteInActiveSandboxAsync(
         ISandboxProvider? activeProvider,
-        string? activeSandboxId,
-        string executionId,
+        SandboxId? activeSandboxId,
+        ExecutionId executionId,
         string command,
         TimeSpan configuredTimeout,
         Stopwatch stopwatch,
@@ -230,7 +230,7 @@ public sealed partial class SandboxManager {
     }
 
     private (Process? Process, AbstractionsSandboxExecutionResult? Error) StartDirectProcess(
-        ProcessStartInfo processStartInfo, string workingDir, string executionId, Stopwatch stopwatch, TimeSpan configuredTimeout) {
+        ProcessStartInfo processStartInfo, string workingDir, ExecutionId executionId, Stopwatch stopwatch, TimeSpan configuredTimeout) {
         try {
             var process = new Process { StartInfo = processStartInfo };
             process.Start();
@@ -250,7 +250,7 @@ public sealed partial class SandboxManager {
         }
     }
 
-    private static AbstractionsSandboxExecutionResult BuildDirectLaunchError(string executionId, Stopwatch stopwatch, TimeSpan configuredTimeout, string message) {
+    private static AbstractionsSandboxExecutionResult BuildDirectLaunchError(ExecutionId executionId, Stopwatch stopwatch, TimeSpan configuredTimeout, string message) {
         return new AbstractionsSandboxExecutionResult {
             State = SandboxExecutionState.Failed,
             ExecutionId = executionId,
@@ -278,7 +278,7 @@ public sealed partial class SandboxManager {
 
     private async Task<AbstractionsSandboxExecutionResult> AwaitDirectProcessAsync(
         Process process, StringBuilder stdoutBuilder, StringBuilder stderrBuilder, Task stdoutTask, Task stderrTask,
-        string executionId, int timeoutSeconds, TimeSpan configuredTimeout, Stopwatch stopwatch, CancellationToken ct) {
+        ExecutionId executionId, int timeoutSeconds, TimeSpan configuredTimeout, Stopwatch stopwatch, CancellationToken ct) {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(configuredTimeout);
         var processTask = Task.Run(() => process.WaitForExit(), CancellationToken.None);
@@ -312,7 +312,7 @@ public sealed partial class SandboxManager {
     }
 
     private static AbstractionsSandboxExecutionResult BuildCompletedDirectResult(
-        Process process, StringBuilder stdoutBuilder, StringBuilder stderrBuilder, string executionId, Stopwatch stopwatch, TimeSpan configuredTimeout) {
+        Process process, StringBuilder stdoutBuilder, StringBuilder stderrBuilder, ExecutionId executionId, Stopwatch stopwatch, TimeSpan configuredTimeout) {
         return new AbstractionsSandboxExecutionResult {
             State = process.HasExited && process.ExitCode == 0
                 ? SandboxExecutionState.Completed
@@ -327,7 +327,7 @@ public sealed partial class SandboxManager {
     }
 
     private static AbstractionsSandboxExecutionResult BuildForceStoppedDirectResult(
-        StringBuilder stdoutBuilder, StringBuilder stderrBuilder, string executionId, Stopwatch stopwatch, TimeSpan configuredTimeout) {
+        StringBuilder stdoutBuilder, StringBuilder stderrBuilder, ExecutionId executionId, Stopwatch stopwatch, TimeSpan configuredTimeout) {
         return new AbstractionsSandboxExecutionResult {
             State = SandboxExecutionState.ForceStopped,
             ExecutionId = executionId,

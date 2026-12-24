@@ -651,8 +651,8 @@ public class PlanModeManagerTests {
     public void BuildPlanApprovalRequestId_ShouldContainAgentIdAndTimestamp() {
         var ts = new DateTimeOffset(2026, 9, 30, 14, 30, 0, TimeSpan.Zero);
         var id = PlanModeManager.BuildPlanApprovalRequestId(AgentId.From("agent-42"), ts);
-        id.Should().StartWith("plan_approval_agent-42_");
-        id.Should().Contain("20260930143000");
+        id.Value.Should().StartWith("plan_approval_agent-42_");
+        id.Value.Should().Contain("20260930143000");
     }
 
     [Fact]
@@ -666,35 +666,35 @@ public class PlanModeManagerTests {
     [Fact]
     public void BuildPlanApprovalRequestMessage_ShouldSetAllFields() {
         var ts = new DateTimeOffset(2026, 9, 30, 14, 30, 0, TimeSpan.Zero);
-        var msg = PlanModeManager.BuildPlanApprovalRequestMessage(AgentId.From("agent-1"), ts, "/path/plan.md", "plan content", "req-123");
+        var msg = PlanModeManager.BuildPlanApprovalRequestMessage(AgentId.From("agent-1"), ts, "/path/plan.md", "plan content", RequestId.From("req-123"));
         msg.From.Should().Be("agent-1");
         msg.Timestamp.Should().Be(ts.ToString("o"));
         msg.PlanFilePath.Should().Be("/path/plan.md");
         msg.PlanContent.Should().Be("plan content");
-        msg.RequestId.Should().Be("req-123");
+        msg.RequestId.Should().Be(RequestId.From("req-123"));
     }
 
     [Fact]
     public void BuildPlanApprovalRequestMessage_NullPlanFilePath_ShouldUseEmptyString() {
         var ts = DateTimeOffset.UtcNow;
-        var msg = PlanModeManager.BuildPlanApprovalRequestMessage(AgentId.From("agent-1"), ts, null, "content", "req-1");
+        var msg = PlanModeManager.BuildPlanApprovalRequestMessage(AgentId.From("agent-1"), ts, null, "content", RequestId.From("req-1"));
         msg.PlanFilePath.Should().BeEmpty();
     }
 
     [Fact]
     public void BuildApprovalAwaitingResult_ShouldSetAwaitingFlagAndRequestId() {
         var plan = new PlanState { PlanId = "plan-1" };
-        var result = PlanModeManager.BuildApprovalAwaitingResult(plan, "req-456");
+        var result = PlanModeManager.BuildApprovalAwaitingResult(plan, RequestId.From("req-456"));
         result.Success.Should().BeTrue();
         result.AwaitingLeaderApproval.Should().BeTrue();
-        result.ApprovalRequestId.Should().Be("req-456");
+        result.ApprovalRequestId.Should().Be(RequestId.From("req-456"));
         result.PlanState.Should().BeSameAs(plan);
     }
 
     [Fact]
     public void BuildApprovalAwaitingResult_ShouldContainAwaitingMessage() {
         var plan = new PlanState { PlanId = "plan-1" };
-        var result = PlanModeManager.BuildApprovalAwaitingResult(plan, "req-789");
+        var result = PlanModeManager.BuildApprovalAwaitingResult(plan, RequestId.From("req-789"));
         result.ErrorMessage.Should().Contain("Awaiting approval");
     }
 
@@ -779,7 +779,8 @@ public class PlanModeManagerTests {
 
         result.Success.Should().BeTrue();
         result.AwaitingLeaderApproval.Should().BeTrue();
-        result.ApprovalRequestId.Should().NotBeNullOrEmpty();
+        result.ApprovalRequestId.Should().NotBeNull();
+        result.ApprovalRequestId!.IsEmpty.Should().BeFalse();
         result.ErrorMessage.Should().Contain("Awaiting approval");
         mockMailbox.Verify(m => m.SendAsync(It.IsAny<MailboxSendRequest>(), It.IsAny<CancellationToken>()), Times.Once);
     }

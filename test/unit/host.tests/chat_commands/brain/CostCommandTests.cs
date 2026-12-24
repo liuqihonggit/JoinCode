@@ -25,7 +25,7 @@ public class CostCommandTests : IDisposable {
         return new ChatCommandContext {
             Arguments = arguments,
             CancellationToken = CancellationToken.None,
-            SessionId = sessionId,
+            SessionId = SessionId.From(sessionId),
             Services = new CommandServiceProvider(new CommandServices {
                 ChatService = null!,
                 CodeService = null!,
@@ -70,7 +70,7 @@ public class CostCommandTests : IDisposable {
 
     [Fact]
     public async Task ExecuteAsync_WithCostTracker_ShouldReturnContinue() {
-        _costTracker.RecordUsage("gpt-4", 1000, 500, "test-session");
+        _costTracker.RecordUsage("gpt-4", 1000, 500, SessionId.From("test-session"));
         var context = CreateContext("session", "test-session");
 
         var result = await _command.ExecuteAsync(context).ConfigureAwait(true);

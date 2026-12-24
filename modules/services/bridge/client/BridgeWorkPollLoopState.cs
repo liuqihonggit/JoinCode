@@ -36,7 +36,7 @@ internal sealed class BridgePollRunState {
     public int AsyncDisposed;
 
     /// <summary>环境标识。</summary>
-    public string? EnvironmentId { get; set; }
+    public EnvironmentId? EnvironmentId { get; set; }
 
     /// <summary>环境密钥。</summary>
     public string? EnvironmentSecret { get; set; }
@@ -45,7 +45,7 @@ internal sealed class BridgePollRunState {
     public string? CurrentSessionId { get; set; }
 
     /// <summary>当前工作项标识。</summary>
-    public string? CurrentWorkId { get; set; }
+    public WorkId? CurrentWorkId { get; set; }
 
     /// <summary>当前 ingress token。</summary>
     public string? CurrentIngressToken { get; set; }

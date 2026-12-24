@@ -73,7 +73,7 @@ public sealed class QueryLifecycleE2ETests : IAsyncDisposable {
 
         _stopHooks.RegisterStopHook(stopHook.Object);
 
-        var result = await _stopHooks.ExecuteStopHooksAsync("session-1", "budget exceeded").ConfigureAwait(true);
+        var result = await _stopHooks.ExecuteStopHooksAsync(SessionId.From("session-1"), "budget exceeded").ConfigureAwait(true);
 
         result.ShouldStop.Should().BeTrue();
         stopHook.Verify(h => h.OnStopAsync(It.IsAny<StopHookContext>(), It.IsAny<CancellationToken>()), Times.Once);

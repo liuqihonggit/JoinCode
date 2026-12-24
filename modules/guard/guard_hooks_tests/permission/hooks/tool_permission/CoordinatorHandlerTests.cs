@@ -123,8 +123,8 @@ public class CoordinatorHandlerTests {
         return new PermissionContext(
             "test_tool",
             new Dictionary<string, JsonElement> { ["test_key"] = JsonElementHelper.FromString("test_value") },
-            "msg_123",
-            "tool_use_123",
+            MessageId.From("msg_123"),
+            ToolUseId.From("tool_use_123"),
             _logger);
     }
 

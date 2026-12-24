@@ -27,13 +27,13 @@ public sealed class DshInteractionProtocolTests {
     public async Task Dispatcher_SessionSearch_FindsLiteralAndCapsAtTwenty() {
         var (_, dispatcher, transcripts) = await CreateHostAsync();
         for (var index = 0; index < 21; index++) {
-            await transcripts.AppendEntryAsync($"s{index}", new TranscriptEntry {
+            await transcripts.AppendEntryAsync(SessionId.From($"s{index}"), new TranscriptEntry {
                 Role = "user",
                 Content = $"请帮我排查缓存问题 #{index}",
                 Timestamp = DateTime.UtcNow.AddSeconds(index),
             });
         }
-        await transcripts.AppendEntryAsync("s0", new TranscriptEntry { Role = "assistant", Content = "缓存命中率偏低" });
+        await transcripts.AppendEntryAsync(SessionId.From("s0"), new TranscriptEntry { Role = "assistant", Content = "缓存命中率偏低" });
 
         var result = await dispatcher.HandleAsync("session/search", Envelope(
             new DshSessionSearchArgs { Query = "缓存" },
@@ -66,7 +66,7 @@ public sealed class DshInteractionProtocolTests {
         store.AttachTranscripts(transcripts);
         var prefix = new string('前', 200);
         var suffix = new string('后', 200);
-        await transcripts.AppendEntryAsync("s1", new TranscriptEntry {
+        await transcripts.AppendEntryAsync(SessionId.From("s1"), new TranscriptEntry {
             Role = "assistant",
             Content = $"{prefix}关键词{suffix}",
         });
@@ -224,9 +224,9 @@ public sealed class DshInteractionProtocolTests {
     [Fact]
     public async Task Dispatcher_MessageFeedback_PutListDelete_RoundTrip() {
         var (_, dispatcher, transcripts) = await CreateHostAsync();
-        await transcripts.AppendEntryAsync("s1", new TranscriptEntry { Role = "user", Content = "你好" });
-        await transcripts.AppendEntryAsync("s1", new TranscriptEntry { Role = "assistant", Content = "答复" });
-        var assistantId = AssistantMessageId(await transcripts.LoadTranscriptAsync("s1"));
+        await transcripts.AppendEntryAsync(SessionId.From("s1"), new TranscriptEntry { Role = "user", Content = "你好" });
+        await transcripts.AppendEntryAsync(SessionId.From("s1"), new TranscriptEntry { Role = "assistant", Content = "答复" });
+        var assistantId = AssistantMessageId(await transcripts.LoadTranscriptAsync(SessionId.From("s1")));
 
         var put = await dispatcher.HandleAsync("messageFeedback/put", Envelope(
             new DshMessageFeedbackPutArgs {
@@ -265,8 +265,8 @@ public sealed class DshInteractionProtocolTests {
     [Fact]
     public async Task Dispatcher_MessageFeedback_VersionConflictReturnsCurrent() {
         var (_, dispatcher, transcripts) = await CreateHostAsync();
-        await transcripts.AppendEntryAsync("s1", new TranscriptEntry { Role = "assistant", Content = "答复" });
-        var assistantId = AssistantMessageId(await transcripts.LoadTranscriptAsync("s1"));
+        await transcripts.AppendEntryAsync(SessionId.From("s1"), new TranscriptEntry { Role = "assistant", Content = "答复" });
+        var assistantId = AssistantMessageId(await transcripts.LoadTranscriptAsync(SessionId.From("s1")));
 
         var first = await dispatcher.HandleAsync("messageFeedback/put", Envelope(
             new DshMessageFeedbackPutArgs { SessionId = "s1", MessageId = assistantId, Rating = "positive", IfVersion = null },
@@ -288,7 +288,7 @@ public sealed class DshInteractionProtocolTests {
     [Fact]
     public async Task Dispatcher_MessageFeedback_RejectsMissingTargetAndBadNote() {
         var (_, dispatcher, transcripts) = await CreateHostAsync();
-        await transcripts.AppendEntryAsync("s1", new TranscriptEntry { Role = "user", Content = "你好" });
+        await transcripts.AppendEntryAsync(SessionId.From("s1"), new TranscriptEntry { Role = "user", Content = "你好" });
 
         var missingTarget = await dispatcher.HandleAsync("messageFeedback/put", Envelope(
             new DshMessageFeedbackPutArgs { SessionId = "s1", MessageId = "s1:0", Rating = "positive", IfVersion = null },

@@ -20,7 +20,7 @@ public sealed class BridgeEventConsumerExtensionTests
     {
         var (consumer, @out) = Create();
 
-        consumer.OnToolEnd("Bash", "line1\nline2\nline3\nline4\nline5", "call-1", isError: false, patch: null);
+        consumer.OnToolEnd("Bash", "line1\nline2\nline3\nline4\nline5", ToolCallId.From("call-1"), isError: false, patch: null);
 
         Assert.Equal(
             "{\"type\":\"tool_result\",\"summary\":\"line1\\nline2\\nline3\\nline4\\nline5\",\"rawOutput\":\"line1\\nline2\\nline3\\nline4\\nline5\",\"hiddenLines\":2}\n",
@@ -33,7 +33,7 @@ public sealed class BridgeEventConsumerExtensionTests
     {
         var (consumer, @out) = Create();
 
-        consumer.OnToolEnd("Read", "41 lines", "call-1", isError: false, patch: null);
+        consumer.OnToolEnd("Read", "41 lines", ToolCallId.From("call-1"), isError: false, patch: null);
 
         Assert.Equal("{\"type\":\"tool_result\",\"summary\":\"41 lines\"}\n", @out.ToString());
     }
@@ -44,7 +44,7 @@ public sealed class BridgeEventConsumerExtensionTests
     {
         var (consumer, @out) = Create();
 
-        consumer.OnToolEnd("Bash", "a\nb\nc\nd", "call-1", isError: false, patch: null);
+        consumer.OnToolEnd("Bash", "a\nb\nc\nd", ToolCallId.From("call-1"), isError: false, patch: null);
 
         Assert.Equal(
             "{\"type\":\"tool_result\",\"summary\":\"a\\nb\\nc\\nd\",\"rawOutput\":\"a\\nb\\nc\\nd\"}\n",
@@ -59,7 +59,7 @@ public sealed class BridgeEventConsumerExtensionTests
         var (consumer, @out) = Create();
         var text = string.Join("\n", Enumerable.Range(0, 40).Select(static i => $"line {i} " + new string('x', 50)));
 
-        consumer.OnToolEnd("Read", text, "call-1", isError: false, patch: null);
+        consumer.OnToolEnd("Read", text, ToolCallId.From("call-1"), isError: false, patch: null);
 
         using var doc = JsonDocument.Parse(@out.ToString().TrimEnd('\n'));
         Assert.Equal(text, doc.RootElement.GetProperty("rawOutput").GetString());
@@ -74,7 +74,7 @@ public sealed class BridgeEventConsumerExtensionTests
         var (consumer, @out) = Create();
         var hugeResult = string.Join("\n", Enumerable.Range(0, 2000).Select(static _ => new string('x', 60)));
 
-        consumer.OnToolEnd("Bash", hugeResult, "call-1", isError: false, patch: null);
+        consumer.OnToolEnd("Bash", hugeResult, ToolCallId.From("call-1"), isError: false, patch: null);
 
         using var doc = JsonDocument.Parse(@out.ToString().TrimEnd('\n'));
         var raw = doc.RootElement.GetProperty("rawOutput").GetString();
@@ -177,9 +177,9 @@ public sealed class BridgeEventConsumerExtensionTests
     {
         var (consumer, @out) = Create();
 
-        consumer.OnToolStart("Bash", "call-1", "{\"command\":\"ls\"}");
+        consumer.OnToolStart("Bash", ToolCallId.From("call-1"), "{\"command\":\"ls\"}");
         consumer.OnToolProgress("Bash", "bash_progress", "file.txt");
-        consumer.OnToolEnd("Bash", "1 file", "call-1", isError: false, patch: null);
+        consumer.OnToolEnd("Bash", "1 file", ToolCallId.From("call-1"), isError: false, patch: null);
 
         Assert.Equal(
             "{\"type\":\"tool_call\",\"name\":\"Bash\",\"args\":\"{\\\"command\\\":\\\"ls\\\"}\"}\n" +

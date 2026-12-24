@@ -15,13 +15,14 @@ public sealed class HistorySeederTests
     {
         public List<(string SessionId, string ProjectPath, List<TranscriptEntry> Entries)> Sessions { get; } = [];
 
-        public Task AppendEntryAsync(string sessionId, TranscriptEntry entry, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task AppendEntryAsync(SessionId sessionId, TranscriptEntry entry, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task AppendEntriesAsync(string sessionId, IReadOnlyList<TranscriptEntry> entries, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task AppendEntriesAsync(SessionId sessionId, IReadOnlyList<TranscriptEntry> entries, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task<IReadOnlyList<TranscriptEntry>> LoadTranscriptAsync(string sessionId, CancellationToken cancellationToken = default)
+        public Task<IReadOnlyList<TranscriptEntry>> LoadTranscriptAsync(SessionId sessionId, CancellationToken cancellationToken = default)
         {
-            var session = Sessions.Single(s => s.SessionId == sessionId);
+            var sid = sessionId.Value;
+            var session = Sessions.Single(s => s.SessionId == sid);
             return Task.FromResult<IReadOnlyList<TranscriptEntry>>(session.Entries);
         }
 
@@ -30,50 +31,52 @@ public sealed class HistorySeederTests
             var summaries = Sessions
                 .OrderByDescending(s => s.Entries.Count > 0 ? s.Entries[^1].Timestamp : DateTime.MinValue)
                 .Take(limit)
-                .Select(s => new TranscriptSummary { SessionId = s.SessionId })
+                .Select(s => new TranscriptSummary { SessionId = SessionId.From(s.SessionId) })
                 .ToList();
             return Task.FromResult<IReadOnlyList<TranscriptSummary>>(summaries);
         }
 
-        public Task<SessionInfo?> GetSessionInfoAsync(string sessionId, CancellationToken cancellationToken = default)
+        public Task<SessionInfo?> GetSessionInfoAsync(SessionId sessionId, CancellationToken cancellationToken = default)
         {
-            var index = Sessions.FindIndex(s => s.SessionId == sessionId);
-            return Task.FromResult(index < 0 ? null : new SessionInfo { Id = sessionId, ProjectPath = Sessions[index].ProjectPath });
+            var sid = sessionId.Value;
+            var index = Sessions.FindIndex(s => s.SessionId == sid);
+            return Task.FromResult(index < 0 ? null : new SessionInfo { Id = sid, ProjectPath = Sessions[index].ProjectPath });
         }
-        public Task<bool> DeleteTranscriptAsync(string sessionId, CancellationToken cancellationToken = default) => Task.FromResult(true);
+        public Task<bool> DeleteTranscriptAsync(SessionId sessionId, CancellationToken cancellationToken = default) => Task.FromResult(true);
 
-        public Task<bool> TranscriptExistsAsync(string sessionId, CancellationToken cancellationToken = default) => Task.FromResult(true);
+        public Task<bool> TranscriptExistsAsync(SessionId sessionId, CancellationToken cancellationToken = default) => Task.FromResult(true);
 
-        public Task SaveCustomTitleAsync(string sessionId, string customTitle, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task SaveCustomTitleAsync(SessionId sessionId, string customTitle, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task<string?> GetCustomTitleAsync(string sessionId, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+        public Task<string?> GetCustomTitleAsync(SessionId sessionId, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
 
-        public Task InsertContentReplacementAsync(string sessionId, IReadOnlyList<ContentReplacementRecord> records, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task InsertContentReplacementAsync(SessionId sessionId, IReadOnlyList<ContentReplacementRecord> records, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task<IReadOnlyList<ContentReplacementRecord>> LoadContentReplacementsAsync(string sessionId, CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<ContentReplacementRecord>> LoadContentReplacementsAsync(SessionId sessionId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<ContentReplacementRecord>>([]);
 
-        public Task SaveSessionInfoAsync(string sessionId, SessionInfo info, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task SaveSessionInfoAsync(SessionId sessionId, SessionInfo info, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task<bool> EnsureSessionAsync(string sessionId, SessionInfo info, CancellationToken cancellationToken = default)
+        public Task<bool> EnsureSessionAsync(SessionId sessionId, SessionInfo info, CancellationToken cancellationToken = default)
         {
-            var index = Sessions.FindIndex(s => s.SessionId == sessionId);
+            var sid = sessionId.Value;
+            var index = Sessions.FindIndex(s => s.SessionId == sid);
             if (index >= 0)
             {
                 return Task.FromResult(false);
             }
 
-            Sessions.Add((sessionId, info.ProjectPath, []));
+            Sessions.Add((sid, info.ProjectPath, []));
             return Task.FromResult(true);
         }
 
         public Task MigrateLegacyAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         /// <summary>流式旁路（ADR 0166）— 历史种子不关心，no-op。</summary>
-        public Task AppendStreamingSnapshotAsync(string sessionId, string? queryId, int? turnSeq, string content, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task AppendStreamingSnapshotAsync(SessionId sessionId, JoinCode.Abstractions.Ids.QueryId? queryId, int? turnSeq, string content, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         /// <summary>流式旁路清理（ADR 0166）— 历史种子不关心，no-op。</summary>
-        public Task ClearStreamingAsync(string sessionId, string? queryId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task ClearStreamingAsync(SessionId sessionId, JoinCode.Abstractions.Ids.QueryId? queryId, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     /// <summary>用户输入条目。</summary>
@@ -82,9 +85,9 @@ public sealed class HistorySeederTests
     /// <summary>最小假引擎（历史种子测试不需要回合行为）。</summary>
     private sealed class StubEngine : IReplEngine
     {
-        public string Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, string? queryId = null) =>
-            string.IsNullOrWhiteSpace(queryId) ? "q-test" : queryId;
-        public void Interrupt(string? queryId = null) { }
+        public QueryId Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, QueryId? queryId = null) =>
+            queryId is { IsEmpty: false } ? queryId : QueryId.From("q-test");
+        public void Interrupt(QueryId? queryId = null) { }
         public void SetPermissionMode(string mode) { }
         public IReadOnlyList<BridgeEvent> DrainEvents() => [];
         public bool IsAlive => true;
@@ -108,7 +111,7 @@ public sealed class HistorySeederTests
         transcript.Sessions.Add(("session-new", project, [User("new-1", 10), User("new-2", 11)]));
         transcript.Sessions.Add(("session-old", project, [User("old-1", 1), User("old-2", 2)]));
 
-        await HistorySeeder.SeedAsync(shell, services, excludeSessionId: "current");
+        await HistorySeeder.SeedAsync(shell, services, excludeSessionId: SessionId.From("current"));
         Assert.Equal(["old-1", "old-2", "new-1", "new-2"], ReadHistory(shell));
     }
 
@@ -120,7 +123,7 @@ public sealed class HistorySeederTests
         transcript.Sessions.Add(("other-project", @"D:\other", [User("foreign", 5)]));
         transcript.Sessions.Add(("same-project", Environment.CurrentDirectory, [User("local", 6)]));
 
-        await HistorySeeder.SeedAsync(shell, services, excludeSessionId: "current");
+        await HistorySeeder.SeedAsync(shell, services, excludeSessionId: SessionId.From("current"));
         Assert.Equal(["local"], ReadHistory(shell));
     }
 
@@ -133,7 +136,7 @@ public sealed class HistorySeederTests
         transcript.Sessions.Add(("current", project, [User("already-live", 5)]));
         transcript.Sessions.Add(("past", project, [User("past-input", 1)]));
 
-        await HistorySeeder.SeedAsync(shell, services, excludeSessionId: "current");
+        await HistorySeeder.SeedAsync(shell, services, excludeSessionId: SessionId.From("current"));
         Assert.Equal(["past-input"], ReadHistory(shell));
     }
 
@@ -151,7 +154,7 @@ public sealed class HistorySeederTests
             new TranscriptEntry { Role = "user", Content = string.Empty, Timestamp = DateTime.UtcNow },
         ]));
 
-        await HistorySeeder.SeedAsync(shell, services, excludeSessionId: "current");
+        await HistorySeeder.SeedAsync(shell, services, excludeSessionId: SessionId.From("current"));
         Assert.Equal(["real-input"], ReadHistory(shell));
     }
 
@@ -163,7 +166,7 @@ public sealed class HistorySeederTests
         transcript.Sessions.Add(("s", Environment.CurrentDirectory,
             Enumerable.Range(0, 120).Select(i => User($"input-{i}", i)).ToList()));
 
-        await HistorySeeder.SeedAsync(shell, services, excludeSessionId: "current");
+        await HistorySeeder.SeedAsync(shell, services, excludeSessionId: SessionId.From("current"));
         Assert.Equal(Enumerable.Range(20, 100).Select(i => $"input-{i}"), ReadHistory(shell));
     }
 
@@ -173,7 +176,7 @@ public sealed class HistorySeederTests
     {
         var shell = new ReplShell(new StubEngine(), new BannerItem("1.0.0", "m", "API 按量计费", "/tmp"), new StringWriter());
         var services = new ServiceCollection().BuildServiceProvider();
-        await HistorySeeder.SeedAsync(shell, services, excludeSessionId: "current");
+        await HistorySeeder.SeedAsync(shell, services, excludeSessionId: SessionId.From("current"));
         Assert.Equal([], ReadHistory(shell));
     }
 

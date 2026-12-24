@@ -35,7 +35,7 @@ public class McpAuthConfig {
     /// <summary>获取密码。</summary>
     public string? Password { get; init; }
     /// <summary>获取 OAuth2 客户端标识。</summary>
-    public string? ClientId { get; init; }
+    public ClientId? ClientId { get; init; }
     /// <summary>获取 OAuth2 客户端密钥。</summary>
     public string? ClientSecret { get; init; }
     /// <summary>获取 OAuth2 Token 端点 URL。</summary>

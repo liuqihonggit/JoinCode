@@ -25,12 +25,12 @@ public sealed class PermissionContext {
     /// <summary>
     /// 消息ID
     /// </summary>
-    public string MessageId => ToolCall.MessageId;
+    public MessageId MessageId => ToolCall.MessageId;
 
     /// <summary>
     /// 工具使用ID
     /// </summary>
-    public string ToolUseId => ToolCall.ToolUseId;
+    public ToolUseId ToolUseId => ToolCall.ToolUseId;
 
     /// <summary>
     /// 取消令牌
@@ -57,8 +57,8 @@ public sealed class PermissionContext {
     public PermissionContext(
         string toolName,
         Dictionary<string, JsonElement> input,
-        string messageId,
-        string toolUseId,
+        MessageId messageId,
+        ToolUseId toolUseId,
         IPermissionLogger logger,
         IPermissionQueueOperations? queueOps = null,
         CancellationToken cancellationToken = default)

@@ -87,15 +87,15 @@ public class GuiSessionStoreTests {
         });
 
         ok.Should().BeTrue();
-        transcript.Verify(t => t.DeleteTranscriptAsync(It.IsAny<string>()), Moq.Times.Never,
+        transcript.Verify(t => t.DeleteTranscriptAsync(It.IsAny<SessionId>()), Moq.Times.Never,
             "T8 收敛后 Save 不得清空引擎增量写入的消息");
-        transcript.Verify(t => t.AppendEntriesAsync(It.IsAny<string>(), It.IsAny<System.Collections.Generic.IReadOnlyList<JoinCode.Abstractions.LLM.Chat.TranscriptEntry>>(), It.IsAny<System.Threading.CancellationToken>()),
+        transcript.Verify(t => t.AppendEntriesAsync(It.IsAny<SessionId>(), It.IsAny<System.Collections.Generic.IReadOnlyList<JoinCode.Abstractions.LLM.Chat.TranscriptEntry>>(), It.IsAny<System.Threading.CancellationToken>()),
             Moq.Times.Never, "T8 收敛后 Save 不再写消息条目（双写根因）");
         transcript.Verify(t => t.SaveSessionInfoAsync(
-            "engine-session",
+            SessionId.From("engine-session"),
             It.Is<JoinCode.Abstractions.Interfaces.SessionInfo>(i => i.Id == "engine-session"),
             It.IsAny<System.Threading.CancellationToken>()), Moq.Times.Once);
-        transcript.Verify(t => t.SaveCustomTitleAsync("engine-session", "重命名的标题", It.IsAny<System.Threading.CancellationToken>()),
+        transcript.Verify(t => t.SaveCustomTitleAsync(SessionId.From("engine-session"), "重命名的标题", It.IsAny<System.Threading.CancellationToken>()),
             Moq.Times.Once);
     }
 }

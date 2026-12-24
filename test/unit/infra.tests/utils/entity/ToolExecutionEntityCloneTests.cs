@@ -7,8 +7,8 @@ public sealed class ToolExecutionEntityCloneTests {
         var targetSession = new ObjectId(ObjectType.Session, "target-session");
         await using var source = new ToolExecutionEntity(
             "bash",
-            toolUseId: "tu_001",
-            spanId: "span_001",
+            toolUseId: ToolUseId.From("tu_001"),
+            spanId: SpanId.From("span_001"),
             displayName: "bash-exec",
             sessionId: sourceSession) {
             ArgumentsSummary = "ls -la",
@@ -28,8 +28,8 @@ public sealed class ToolExecutionEntityCloneTests {
         cloned.ObjectId.Should().NotBe(source.ObjectId);
         cloned.SessionId.Should().Be(targetSession);
         cloned.ToolName.Should().Be("bash");
-        cloned.ToolUseId.Should().Be("tu_001");
-        cloned.SpanId.Should().Be("span_001");
+        cloned.ToolUseId.Should().Be(ToolUseId.From("tu_001"));
+        cloned.SpanId.Should().Be(SpanId.From("span_001"));
         cloned.DisplayName.Should().Be("bash-exec");
         cloned.ArgumentsSummary.Should().Be("ls -la");
         cloned.ResultSummary.Should().Be("total 42");
@@ -77,8 +77,8 @@ public sealed class ToolExecutionEntityCloneTests {
             processId: 12345,
             command: "dotnet build",
             workingDirectory: "/home/user/project",
-            toolUseId: "tu_bash_001",
-            spanId: "span_bash_001",
+            toolUseId: ToolUseId.From("tu_bash_001"),
+            spanId: SpanId.From("span_bash_001"),
             displayName: "bash-build",
             sessionId: sourceSession) {
             ArgumentsSummary = "dotnet build -c Release",
@@ -97,8 +97,8 @@ public sealed class ToolExecutionEntityCloneTests {
         cloned.ProcessId.Should().Be(12345);
         cloned.Command.Should().Be("dotnet build");
         cloned.WorkingDirectory.Should().Be("/home/user/project");
-        cloned.ToolUseId.Should().Be("tu_bash_001");
-        cloned.SpanId.Should().Be("span_bash_001");
+        cloned.ToolUseId.Should().Be(ToolUseId.From("tu_bash_001"));
+        cloned.SpanId.Should().Be(SpanId.From("span_bash_001"));
         cloned.DisplayName.Should().Be("bash-build");
         cloned.ExitCode.Should().Be(0);
         cloned.Status.Should().Be(BashProcessStatus.Exited);
@@ -187,7 +187,7 @@ public sealed class ToolExecutionEntityCloneTests {
     [Fact]
     public async Task ToolExecutionEntity_Clone_PreservesErrorState() {
         var targetSession = new ObjectId(ObjectType.Session, "tgt-err");
-        await using var source = new ToolExecutionEntity("bash", toolUseId: "tu_err") {
+        await using var source = new ToolExecutionEntity("bash", toolUseId: ToolUseId.From("tu_err")) {
             IsError = true,
             ResultSummary = "Command timed out",
             LifecycleState = EntityLifecycle.Completed,
@@ -225,7 +225,7 @@ public sealed class ToolExecutionEntityCloneTests {
     public async Task ToolExecutionEntity_Clone_NestedCloneContext_ChainRemapping() {
         var sessionA = new ObjectId(ObjectType.Session, "session-a");
         var sessionB = new ObjectId(ObjectType.Session, "session-b");
-        await using var source = new ToolExecutionEntity("bash", toolUseId: "tu_chain", sessionId: sessionA) {
+        await using var source = new ToolExecutionEntity("bash", toolUseId: ToolUseId.From("tu_chain"), sessionId: sessionA) {
             ResultSummary = "step1",
         };
         var contextA = new CloneContext(sessionA);
@@ -235,7 +235,7 @@ public sealed class ToolExecutionEntityCloneTests {
         var contextB = new CloneContext(sessionB);
         await using var clonedB = (ToolExecutionEntity)clonedA.Clone(contextB);
         contextB.Remap(clonedA.ObjectId).Should().Be(clonedB.ObjectId);
-        clonedB.ToolUseId.Should().Be("tu_chain");
+        clonedB.ToolUseId.Should().Be(ToolUseId.From("tu_chain"));
         clonedB.ResultSummary.Should().Be("step1");
         clonedB.SessionId.Should().Be(sessionB);
         clonedB.ObjectId.Should().NotBe(clonedA.ObjectId);
@@ -248,7 +248,7 @@ public sealed class ToolExecutionEntityCloneTests {
     [Fact]
     public async Task ToolExecutionEntity_Clone_Concurrent_ClonesAreIndependent() {
         var sourceSession = new ObjectId(ObjectType.Session, "src-concurrent");
-        var source = new ToolExecutionEntity("bash", toolUseId: "tu_concurrent", sessionId: sourceSession) {
+        var source = new ToolExecutionEntity("bash", toolUseId: ToolUseId.From("tu_concurrent"), sessionId: sourceSession) {
             ResultSummary = "concurrent-test",
         };
         try {
@@ -267,7 +267,7 @@ public sealed class ToolExecutionEntityCloneTests {
                 objectIds.Count.Should().Be(10);
 
                 foreach (var clone in clones) {
-                    clone.ToolUseId.Should().Be("tu_concurrent");
+                    clone.ToolUseId.Should().Be(ToolUseId.From("tu_concurrent"));
                     clone.ResultSummary.Should().Be("concurrent-test");
                     clone.Should().NotBeSameAs(source);
                 }
@@ -360,8 +360,8 @@ public sealed class ToolExecutionEntityCloneTests {
         var targetSession = new ObjectId(ObjectType.Session, "tgt-web");
         await using var source = new WebFetchEntity(
             url: "https://example.com/api",
-            toolUseId: "tu_web_001",
-            spanId: "span_web",
+            toolUseId: ToolUseId.From("tu_web_001"),
+            spanId: SpanId.From("span_web"),
             sessionId: new ObjectId(ObjectType.Session, "src-web")) {
             HttpStatusCode = 200,
             ContentLength = 1024,
@@ -386,7 +386,7 @@ public sealed class ToolExecutionEntityCloneTests {
         var targetSession = new ObjectId(ObjectType.Session, "tgt-interact");
         await using var source = new UserInteractionEntity(
             question: "Continue with deployment?",
-            toolUseId: "tu_ask_001",
+            toolUseId: ToolUseId.From("tu_ask_001"),
             sessionId: new ObjectId(ObjectType.Session, "src-interact")) {
             Response = "yes",
             LifecycleState = EntityLifecycle.Completed,
@@ -407,7 +407,7 @@ public sealed class ToolExecutionEntityCloneTests {
         await using var source = new SleepEntity(
             durationSeconds: 30,
             reason: "rate-limit-backoff",
-            toolUseId: "tu_sleep_001",
+            toolUseId: ToolUseId.From("tu_sleep_001"),
             sessionId: new ObjectId(ObjectType.Session, "src-sleep")) {
             RemainingSeconds = 12,
             TickCount = 18,
@@ -430,7 +430,7 @@ public sealed class ToolExecutionEntityCloneTests {
         var targetSession = new ObjectId(ObjectType.Session, "tgt-repl");
         await using var source = new ReplSessionEntity(
             language: "python",
-            toolUseId: "tu_repl_001",
+            toolUseId: ToolUseId.From("tu_repl_001"),
             sessionId: new ObjectId(ObjectType.Session, "src-repl")) {
             IsEnabled = true,
             LifecycleState = EntityLifecycle.Active,

@@ -161,7 +161,7 @@ internal sealed class PerceptionDaemonHost {
         var ttlMs = ClampTtl(request.TtlMs);
         var view = new PerceptionDaemonWatchView {
             WatchId = NextWatchId(),
-            SessionId = Clip(string.IsNullOrWhiteSpace(request.SessionId) ? "*" : request.SessionId.Trim(), MaxSessionChars),
+            SessionId = SessionId.From(Clip(string.IsNullOrWhiteSpace(request.SessionId.Value) ? "*" : request.SessionId.Value.Trim(), MaxSessionChars)),
             Kind = kind,
             Target = target,
             Value = value,
@@ -196,7 +196,7 @@ internal sealed class PerceptionDaemonHost {
     }
 
     /// <summary>列出 watch；session 为空或 * 时列出全部（循环线程内调用）。</summary>
-    internal PerceptionDaemonWatchListResponse ListWatches(string? sessionId) {
+    internal PerceptionDaemonWatchListResponse ListWatches(SessionId? sessionId) {
         if (PruneExpired(DateTimeOffset.UtcNow)) Persist();
         var watches = _watches.Values
             .Where(view => IsVisible(view, sessionId))
@@ -208,7 +208,7 @@ internal sealed class PerceptionDaemonHost {
     }
 
     /// <summary>构建会话可见的句柄/事件/条件评估快照（循环线程内调用）。</summary>
-    internal PerceptionDaemonSnapshotResponse BuildSnapshot(string? sessionId, long since) {
+    internal PerceptionDaemonSnapshotResponse BuildSnapshot(SessionId? sessionId, long since) {
         var now = DateTimeOffset.UtcNow;
         if (PruneExpired(now)) Persist();
         var visible = _watches.Values
@@ -350,10 +350,9 @@ internal sealed class PerceptionDaemonHost {
         return Math.Clamp(value, _options.MinTtlMs, _options.MaxTtlMs);
     }
 
-    private static bool IsVisible(PerceptionDaemonWatchView view, string? sessionId) {
-        if (string.IsNullOrWhiteSpace(sessionId) || string.Equals(sessionId, "*", StringComparison.Ordinal)) return true;
-        return string.Equals(view.SessionId, "*", StringComparison.Ordinal)
-            || string.Equals(view.SessionId, sessionId, StringComparison.Ordinal);
+    private static bool IsVisible(PerceptionDaemonWatchView view, SessionId? sessionId) {
+        if (sessionId is not { } sid || sid.IsEmpty || sid.Value == "*") return true;
+        return view.SessionId.IsEmpty || view.SessionId.Value == "*" || view.SessionId == sid;
     }
 
     private static string DefaultSubject(string kind, string target, string value) => kind switch {

@@ -42,9 +42,9 @@ public sealed class CommandPickerEngine(
 
     /// <summary>提交 — 目标命令拦截打开选择器（本地消费，仍返回 queryId）；其余透传并保留 queryId（ADR 0165）。
     /// TASK066 D5 — effort 配置/应用回调同步注入（provider null 时选择器不启用 effort 区）。</summary>
-    public string Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, string? queryId = null)
+    public QueryId Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, QueryId? queryId = null)
     {
-        var effective = string.IsNullOrWhiteSpace(queryId) ? Bridge.QueryIdFactory.New() : queryId;
+        var effective = queryId is null || queryId.IsEmpty ? QueryId.New() : queryId;
         if (_shell is not null && text.Trim() == command)
         {
             var items = listProvider();
@@ -76,7 +76,7 @@ public sealed class CommandPickerEngine(
     }
 
     /// <summary>打断指定查询 — 透传内层。</summary>
-    public void Interrupt(string? queryId = null) => inner.Interrupt(queryId);
+    public void Interrupt(QueryId? queryId = null) => inner.Interrupt(queryId);
 
     /// <summary>权限模式 — 透传内层。</summary>
     public void SetPermissionMode(string mode) => inner.SetPermissionMode(mode);

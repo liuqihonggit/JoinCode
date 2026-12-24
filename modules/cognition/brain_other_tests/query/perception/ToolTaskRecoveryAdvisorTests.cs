@@ -58,7 +58,7 @@ public sealed class ToolTaskRecoveryAdvisorTests {
     }
 
     private static ToolTaskSnapshot Snapshot(string tool, string group) =>
-        new(TaskId.From("tooltask-slow"), tool, group, "session",
+        new(TaskId.From("tooltask-slow"), tool, group, SessionId.From("session"),
             DateTimeOffset.UtcNow - TimeSpan.FromMinutes(10), ToolTaskStatus.Running,
             TimeSpan.FromMinutes(10), null, null);
 }

@@ -19,7 +19,7 @@ public sealed class CmdContext {
     public IServiceProvider? Services { get; init; }
 
     /// <summary>会话 ID</summary>
-    public string SessionId { get; init; } = string.Empty;
+    public SessionId SessionId { get; init; } = SessionId.Empty;
 
     /// <summary>会话开始时间</summary>
     public DateTime SessionStartedAt { get; init; } = DateTime.UtcNow;

@@ -11,8 +11,8 @@ public sealed class JccChatSessionToolTaskTests {
     [Fact]
     public async Task GetBackgroundToolTasksAsync_ReturnsOnlyCurrentSessionTasks() {
         var host = new global::Tools.Handlers.ToolTaskHost(new TestClock());
-        var mine = host.Start(new ToolTaskStartOptions("code_build", "code", "s-1"), Never);
-        var other = host.Start(new ToolTaskStartOptions("github_pr_view", "github", "s-2"), Never);
+        var mine = host.Start(new ToolTaskStartOptions("code_build", "code", SessionId.From("s-1")), Never);
+        var other = host.Start(new ToolTaskStartOptions("github_pr_view", "github", SessionId.From("s-2")), Never);
         await using var session = NewSession(host, "s-1");
 
         var tasks = await session.GetBackgroundToolTasksAsync();
@@ -24,29 +24,29 @@ public sealed class JccChatSessionToolTaskTests {
         task.State.Should().Be(ToolTaskStatus.Running);
         task.Error.Should().BeNull();
         tasks.Should().NotContain(t => t.TaskId == other.TaskId.Value, "面板只能显示本会话的任务");
-        host.CancelSession("s-1");
-        host.CancelSession("s-2");
+        host.CancelSession(SessionId.From("s-1"));
+        host.CancelSession(SessionId.From("s-2"));
     }
 
     /// <summary>没有会话上下文或没有托管宿主时返回空列表 —— 精简装配/占位会话不该抛</summary>
     [Fact]
     public async Task GetBackgroundToolTasksAsync_WithoutSessionOrHost_ReturnsEmpty() {
         var host = new global::Tools.Handlers.ToolTaskHost(new TestClock());
-        host.Start(new ToolTaskStartOptions("code_build", "code", "s-1"), Never);
+        host.Start(new ToolTaskStartOptions("code_build", "code", SessionId.From("s-1")), Never);
         await using var withHostNoSession = NewSession(host, sessionId: null);
         await using var withSessionNoHost = NewSession(host: null, "s-1");
 
         (await withHostNoSession.GetBackgroundToolTasksAsync()).Should().BeEmpty();
         (await withSessionNoHost.GetBackgroundToolTasksAsync()).Should().BeEmpty();
-        host.CancelSession("s-1");
+        host.CancelSession(SessionId.From("s-1"));
     }
 
     /// <summary>停止按钮：运行中返回 true 且宿主立刻进终态；已结束返回 false，不能报"已停止"骗面板</summary>
     [Fact]
     public async Task StopBackgroundToolTaskAsync_OnlyReportsSuccessForRunningTasks() {
         var host = new global::Tools.Handlers.ToolTaskHost(new TestClock());
-        var running = host.Start(new ToolTaskStartOptions("code_build", "code", "s-1"), Never);
-        var done = host.Start(new ToolTaskStartOptions("github_pr_view", "github", "s-1"), _ => Task.FromResult(new ToolResult()));
+        var running = host.Start(new ToolTaskStartOptions("code_build", "code", SessionId.From("s-1")), Never);
+        var done = host.Start(new ToolTaskStartOptions("github_pr_view", "github", SessionId.From("s-1")), _ => Task.FromResult(new ToolResult()));
         await done.Completion;
         await using var session = NewSession(host, "s-1");
 
@@ -63,12 +63,12 @@ public sealed class JccChatSessionToolTaskTests {
     [Fact]
     public async Task StopBackgroundToolTaskAsync_CannotStopAnotherSessionsTask() {
         var host = new global::Tools.Handlers.ToolTaskHost(new TestClock());
-        var foreign = host.Start(new ToolTaskStartOptions("code_build", "code", "s-2"), Never);
+        var foreign = host.Start(new ToolTaskStartOptions("code_build", "code", SessionId.From("s-2")), Never);
         await using var session = NewSession(host, "s-1");
 
         (await session.StopBackgroundToolTaskAsync(foreign.TaskId.Value)).Should().BeFalse("不能停别的会话的任务");
         host.TryGet(foreign.TaskId)?.Status.Should().Be(ToolTaskStatus.Running, "被拒绝的取消不能真的把任务停掉");
-        host.CancelSession("s-2");
+        host.CancelSession(SessionId.From("s-2"));
     }
 
     /// <summary>
@@ -78,28 +78,28 @@ public sealed class JccChatSessionToolTaskTests {
     [Fact]
     public async Task DisposeAsync_CancelsOwnToolTasksWithoutTouchingOtherSessions() {
         var host = new global::Tools.Handlers.ToolTaskHost(new TestClock());
-        host.Start(new ToolTaskStartOptions("code_build", "code", "s-1"), Never);
-        host.Start(new ToolTaskStartOptions("github_pr_view", "github", "s-2"), Never);
+        host.Start(new ToolTaskStartOptions("code_build", "code", SessionId.From("s-1")), Never);
+        host.Start(new ToolTaskStartOptions("github_pr_view", "github", SessionId.From("s-2")), Never);
         var session = NewSession(host, "s-1");
 
         await session.DisposeAsync();
 
-        host.List("s-1").Should().BeEmpty("会话关闭后本会话的托管任务必须收尾");
-        host.List("s-2").Should().ContainSingle("另一个会话的任务不受影响");
-        host.CancelSession("s-2");
+        host.List(SessionId.From("s-1")).Should().BeEmpty("会话关闭后本会话的托管任务必须收尾");
+        host.List(SessionId.From("s-2")).Should().ContainSingle("另一个会话的任务不受影响");
+        host.CancelSession(SessionId.From("s-2"));
     }
 
     /// <summary>同一会话关闭两次只算一次收尾（Dispose 后再 Stop 不炸）</summary>
     [Fact]
     public async Task DisposeAsync_AfterStopSessionBackgroundWork_IsIdempotent() {
         var host = new global::Tools.Handlers.ToolTaskHost(new TestClock());
-        host.Start(new ToolTaskStartOptions("code_build", "code", "s-1"), Never);
+        host.Start(new ToolTaskStartOptions("code_build", "code", SessionId.From("s-1")), Never);
         var session = NewSession(host, "s-1");
 
         await session.StopSessionBackgroundWorkAsync();
         await session.DisposeAsync();
 
-        host.List("s-1").Should().BeEmpty();
+        host.List(SessionId.From("s-1")).Should().BeEmpty();
     }
 
     /// <summary>永不完成的任务体 — 用未完成的信号代替 Task.Delay（门禁 JCC3012 禁真实等待）</summary>
@@ -114,7 +114,7 @@ public sealed class JccChatSessionToolTaskTests {
         }
         if (sessionId is not null) {
             var context = new Mock<IChatContextManager>();
-            context.SetupGet(c => c.SessionId).Returns(sessionId);
+            context.SetupGet(c => c.SessionId).Returns(SessionId.From(sessionId));
             services.AddSingleton(context.Object);
         }
         var sp = services.BuildServiceProvider();

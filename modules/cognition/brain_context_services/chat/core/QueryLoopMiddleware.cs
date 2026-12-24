@@ -370,7 +370,7 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
         await _contextManager.SyncDiscoveredToolsFromHistoryAsync(ct).ConfigureAwait(false);
 
         if (_services?.PostSamplingCallbacks is not null) {
-            var sessionId = (_contextManager is ChatContextManager cm) ? cm.SessionId : null;
+            SessionId? sessionId = (_contextManager is ChatContextManager cm) ? cm.SessionId : null;
             var postSamplingCtx = new PostSamplingContext {
                 EstimatedTokenCount = finalUsage?.TotalTokens ?? 0,
                 ToolCallsSinceLastExtraction = totalToolCalls,

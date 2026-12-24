@@ -28,7 +28,7 @@ public static class TranscriptDeltaBuilder {
         IReadOnlyList<ApiMessage> snapshot,
         int startConversationCount,
         string? modelId,
-        string? queryId = null,
+        QueryId? queryId = null,
         int? turnSeq = null) {
         ArgumentNullException.ThrowIfNull(snapshot);
 

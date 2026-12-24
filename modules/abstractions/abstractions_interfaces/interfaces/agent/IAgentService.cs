@@ -43,7 +43,7 @@ public interface IAgentService {
     /// <param name="sessionId">会话 ID（null=从当前上下文获取）</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>成功恢复的子代理列表</returns>
-    Task<List<AgentInfo>> ResumeAllAgentsAsync(string resumePrompt, string? sessionId = null, CancellationToken cancellationToken = default);
+    Task<List<AgentInfo>> ResumeAllAgentsAsync(string resumePrompt, SessionId? sessionId = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 向运行中的代理发送消息

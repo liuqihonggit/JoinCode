@@ -11,7 +11,7 @@ public sealed class BridgeServeLoopTests {
 
     [Fact]
     public async Task Submit_RunsTurn_WithLifecycleEventsInOrder() {
-        var req = new CliBridge.BridgeRequest.Submit("你好") { QueryId = "q-1" };
+        var req = new CliBridge.BridgeRequest.Submit("你好") { QueryId = QueryId.From("q-1") };
         using var stdin = new StringReader(WriteRequest(req) + "\n");
         await using var stdout = new StringWriter();
         await using var stderr = new StringWriter();
@@ -41,8 +41,8 @@ public sealed class BridgeServeLoopTests {
     [Fact]
     public async Task Interrupt_CancelsTurn_EmitsTurnInterrupted() {
         using var stdin = new StringReader(string.Join('\n',
-            WriteRequest(new CliBridge.BridgeRequest.Submit("长任务") { QueryId = "q-1" }),
-            WriteRequest(new CliBridge.BridgeRequest.Interrupt { QueryId = "q-1" })));
+            WriteRequest(new CliBridge.BridgeRequest.Submit("长任务") { QueryId = QueryId.From("q-1") }),
+            WriteRequest(new CliBridge.BridgeRequest.Interrupt { QueryId = QueryId.From("q-1") })));
         await using var stdout = new StringWriter();
         await using var stderr = new StringWriter();
 
@@ -62,9 +62,9 @@ public sealed class BridgeServeLoopTests {
     [Fact]
     public async Task Interrupt_WithStaleQueryId_DoesNotCancelActiveTurn() {
         using var stdin = new StringReader(string.Join('\n',
-            WriteRequest(new CliBridge.BridgeRequest.Submit("长任务") { QueryId = "q-new" }),
-            WriteRequest(new CliBridge.BridgeRequest.Interrupt { QueryId = "q-old" }),
-            WriteRequest(new CliBridge.BridgeRequest.Interrupt { QueryId = "q-new" })));
+            WriteRequest(new CliBridge.BridgeRequest.Submit("长任务") { QueryId = QueryId.From("q-new") }),
+            WriteRequest(new CliBridge.BridgeRequest.Interrupt { QueryId = QueryId.From("q-old") }),
+            WriteRequest(new CliBridge.BridgeRequest.Interrupt { QueryId = QueryId.From("q-new") })));
         await using var stdout = new StringWriter();
 
         var exitCode = await BridgeServeLoop.RunAsync(stdin, stdout, new StringWriter(), async (input, consumer, ct) => {
@@ -91,7 +91,7 @@ public sealed class BridgeServeLoopTests {
     [Fact]
     public async Task Eof_ExitsWithZero_AfterTurnCompletes() {
         // submit 后无 quit，stdin 直接结束：回合收尾 + 退出
-        using var stdin = new StringReader(WriteRequest(new CliBridge.BridgeRequest.Submit("x") { QueryId = "q-1" }) + "\n");
+        using var stdin = new StringReader(WriteRequest(new CliBridge.BridgeRequest.Submit("x") { QueryId = QueryId.From("q-1") }) + "\n");
         await using var stdout = new StringWriter();
 
         var exitCode = await BridgeServeLoop.RunAsync(stdin, stdout, new StringWriter(),
@@ -380,7 +380,7 @@ public sealed class BridgeServeLoopTests {
 
     [Fact]
     public async Task Submit_WithSeq_EmitsEventsWithAckSeq() {
-        var req = new CliBridge.BridgeRequest.Submit("你好") { Seq = 42, QueryId = "q-1" };
+        var req = new CliBridge.BridgeRequest.Submit("你好") { Seq = 42, QueryId = QueryId.From("q-1") };
         using var stdin = new StringReader(WriteRequest(req) + "\n");
         await using var stdout = new StringWriter();
 

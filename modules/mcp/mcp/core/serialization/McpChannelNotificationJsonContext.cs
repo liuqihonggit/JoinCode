@@ -21,7 +21,7 @@ public sealed class McpChannelNotificationParams {
 public sealed class McpChannelPermissionNotificationParams {
     /// <summary>请求标识（对应 WaitForPermissionResponseAsync 注册的 requestId）</summary>
     [JsonPropertyName("request_id")]
-    public string? RequestId { get; set; }
+    public RequestId? RequestId { get; set; }
 
     /// <summary>权限行为（allow/deny 等）</summary>
     [JsonPropertyName("behavior")]

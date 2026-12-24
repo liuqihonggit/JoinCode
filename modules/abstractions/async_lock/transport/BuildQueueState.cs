@@ -11,5 +11,5 @@ public sealed record BuildQueueState {
     public int RunningCount { get; init; }
 
     /// <summary>排队中的任务摘要（进程 ID + 任务 ID）。</summary>
-    public required IReadOnlyList<string> PendingTasks { get; init; }
+    public required IReadOnlyList<RequestId> PendingTasks { get; init; }
 }

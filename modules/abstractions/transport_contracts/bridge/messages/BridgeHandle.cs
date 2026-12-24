@@ -24,10 +24,10 @@ public enum BridgeState {
 /// </summary>
 public interface IReplBridgeHandle {
     /// <summary>会话 ID（cse_* 格式）— 对齐 TS 端 bridgeSessionId</summary>
-    string SessionId { get; }
+    SessionId SessionId { get; }
 
     /// <summary>环境 ID — 对齐 TS 端 environmentId</summary>
-    string EnvironmentId { get; }
+    EnvironmentId EnvironmentId { get; }
 
     /// <summary>Session-Ingress URL — 对齐 TS 端 sessionIngressUrl</summary>
     string SessionIngressUrl { get; }
@@ -48,7 +48,7 @@ public interface IReplBridgeHandle {
     void SendControlResponse(string responseJson);
 
     /// <summary>发送取消控制请求 — 对齐 TS 端 sendControlCancelRequest(requestId)</summary>
-    void SendControlCancelRequest(string requestId);
+    void SendControlCancelRequest(RequestId requestId);
 
     /// <summary>发送结果消息 — 对齐 TS 端 sendResult()</summary>
     void SendResult();

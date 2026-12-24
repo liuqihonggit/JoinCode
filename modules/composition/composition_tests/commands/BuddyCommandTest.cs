@@ -22,11 +22,12 @@ public sealed class BuddyCommandTest {
 
     private static (BuddyCommand Command, ChatCommandContext Context, Mock<IBuddyService> Service) Arrange(
         Mock<IBuddyService>? service = null,
-        string sessionId = "test-session") {
+        SessionId? sessionId = null) {
+        var sid = sessionId ?? SessionId.From("test-session");
         var buddyService = service ?? new Mock<IBuddyService>();
         var services = CommandTestHarness.CreateServices(
             configureDi: di => di.AddSingleton(buddyService.Object));
-        var context = CommandTestHarness.CreateContext(services, sessionId: sessionId);
+        var context = CommandTestHarness.CreateContext(services, sessionId: sid);
         return (new BuddyCommand(), context, buddyService);
     }
 

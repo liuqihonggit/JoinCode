@@ -9,7 +9,7 @@ public sealed class CliEventConsumerSystemNoticeTests {
     /// <summary>agentMode 必须输出可辨识的 system 事件，而不是静默丢弃。</summary>
     [Fact]
     public void OnSystemNotice_AgentMode_WritesHookSystemMessageEvent() {
-        var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: true, init: new SdkSessionInitOptions { SessionId = "20261125-t136-t2" });
+        var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: true, init: new SdkSessionInitOptions { SessionId = SessionId.From("20261125-t136-t2") });
 
         var captured = CaptureConsole(() => consumer.OnSystemNotice("T136 hook notice"));
 

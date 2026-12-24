@@ -3,7 +3,7 @@ namespace JoinCode.Gui.WebHost;
 /// <summary>subagents/prompt 参数体（wire=request）</summary>
 internal sealed class DshSubagentPromptRequest {
     /// <summary>调用方请求 ID（回显为 messageId）</summary>
-    public string RequestId { get; set; } = "";
+    public RequestId RequestId { get; set; } = RequestId.Empty;
     /// <summary>父会话 ID</summary>
     public string ParentSessionId { get; set; } = "";
     /// <summary>子会话 ID</summary>

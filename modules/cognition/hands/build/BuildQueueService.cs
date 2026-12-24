@@ -7,7 +7,7 @@ public interface IBuildQueueCommand;
 internal sealed record SubmitCmd(BuildQueueEntry Entry) : IBuildQueueCommand;
 
 /// <summary>取消构建命令 — 取消正在执行或排队的构建，Tcs 回复是否成功。</summary>
-internal sealed record CancelCmd(string BuildId, TaskCompletionSource<bool> Tcs) : IBuildQueueCommand;
+internal sealed record CancelCmd(BuildId BuildId, TaskCompletionSource<bool> Tcs) : IBuildQueueCommand;
 
 /// <summary>构建完成命令 — fire-and-forget 构建完成后回投 Actor，串行化结果处理 + 启动下一个。</summary>
 internal sealed record BuildCompletedCmd(BuildQueueEntry Entry, BuildQueueResult? Result, Exception? Error) : IBuildQueueCommand;
@@ -32,7 +32,7 @@ public sealed partial class BuildQueueService : BuildQueueBase {
     /// 同目标 in-flight 映射（bufferKey → buildId，DSG059）— 同一命令同一目录在跑/在排队时，
     /// 再次提交复用同一个 buildId 与等待句柄，而不是再排一个重复任务（真机实测会白编一遍）。
     /// </summary>
-    private readonly ConcurrentDictionary<string, string> _inflight = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, BuildId> _inflight = new(StringComparer.Ordinal);
 
     private BuildQueueEntry? _currentBuild;
     private CancellationTokenSource? _currentBuildCts;
@@ -65,7 +65,7 @@ public sealed partial class BuildQueueService : BuildQueueBase {
     /// <summary>
     /// 提交编译请求到队列。若结果缓冲命中（源指纹未变）则直接返回已完成的构建 ID。
     /// </summary>
-    public override Task<string> SubmitAsync(BuildRequest request, CancellationToken ct) {
+    public override Task<BuildId> SubmitAsync(BuildRequest request, CancellationToken ct) {
         ThrowIfDisposed(nameof(BuildQueueService));
 
         var bufferKey = BuildResultBuffer.BuildBufferKey(request.Command, request.WorkingDirectory);
@@ -95,9 +95,9 @@ public sealed partial class BuildQueueService : BuildQueueBase {
     }
 
     /// <summary>取出仍在跑/在排队的同目标 buildId；条目已终结时顺手清掉映射。</summary>
-    private bool TryGetInflight(string bufferKey, out string buildId) {
-        buildId = string.Empty;
-        if (!_inflight.TryGetValue(bufferKey, out var candidate) || string.IsNullOrEmpty(candidate))
+    private bool TryGetInflight(string bufferKey, out BuildId buildId) {
+        buildId = BuildId.Empty;
+        if (!_inflight.TryGetValue(bufferKey, out var candidate) || candidate.IsEmpty)
             return false;
 
         if (!_store.TryGetEntry(candidate, out var entry)
@@ -113,12 +113,12 @@ public sealed partial class BuildQueueService : BuildQueueBase {
     /// <summary>条目终结后移除 in-flight 映射 — 只在值仍是自己时移除，避免误删下一代。</summary>
     private void RemoveInflight(BuildQueueEntry entry) {
         var bufferKey = BuildResultBuffer.BuildBufferKey(entry.Request.Command, entry.Request.WorkingDirectory);
-        if (_inflight.TryGetValue(bufferKey, out var current) && current.Equals(entry.BuildId, StringComparison.Ordinal))
+        if (_inflight.TryGetValue(bufferKey, out var current) && current == entry.BuildId)
             _inflight.TryRemove(bufferKey, out _);
     }
 
     /// <inheritdoc />
-    public override Task<bool> CancelAsync(string buildId, CancellationToken ct) {
+    public override Task<bool> CancelAsync(BuildId buildId, CancellationToken ct) {
         ThrowIfDisposed(nameof(BuildQueueService));
         var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _actor.Tell(new CancelCmd(buildId, tcs));
@@ -149,7 +149,7 @@ public sealed partial class BuildQueueService : BuildQueueBase {
         return Task.CompletedTask;
     }
 
-    private string CreateCompletedEntry(BuildRequest request, BuildQueueResult result) {
+    private BuildId CreateCompletedEntry(BuildRequest request, BuildQueueResult result) {
         var buildId = NextBuildId();
         var entry = new BuildQueueEntry {
             BuildId = buildId,

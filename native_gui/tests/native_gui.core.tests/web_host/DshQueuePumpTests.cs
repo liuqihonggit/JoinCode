@@ -12,7 +12,7 @@ namespace JoinCode.Gui.Tests.WebHost;
 /// </summary>
 public sealed class DshQueuePumpTests {
     private static DshSessionPromptArgs Prompt(string sessionId, string text, string mode) => new() {
-        RequestId = Guid.NewGuid().ToString("N"),
+        RequestId = RequestId.New(),
         SessionId = sessionId,
         Mode = mode,
         Content = [new DshPromptContent { Type = "text", Text = text }],

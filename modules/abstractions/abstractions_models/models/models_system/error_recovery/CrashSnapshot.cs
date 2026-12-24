@@ -183,9 +183,9 @@ public sealed class CrashExecutionContext {
     /// <summary>获取或设置轮次索引。</summary>
     public int? TurnIndex { get; set; }
     /// <summary>获取或设置请求标识。</summary>
-    public string? RequestId { get; set; }
+    public RequestId? RequestId { get; set; }
     /// <summary>获取或设置会话标识。</summary>
-    public string? SessionId { get; set; }
+    public SessionId? SessionId { get; set; }
     /// <summary>获取或设置模型标识。</summary>
     public string? ModelId { get; set; }
     private readonly Dictionary<string, string> _extra = new(StringComparer.Ordinal);

@@ -14,24 +14,24 @@ internal sealed class BridgeUpdateTitleRequest {
 internal sealed class BridgeReconnectRequestBody {
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]
-    public string SessionId { get; init; } = "";
+    public SessionId SessionId { get; init; } = SessionId.Empty;
 }
 
 /// <summary>Bridge 重连会话请求体 — POST /v1/environments/bridge/{env}/sessions/{id}/bridge/reconnect</summary>
 internal sealed class BridgeReconnectSessionRequestBody {
     /// <summary>环境 ID</summary>
     [JsonPropertyName("environment_id")]
-    public string EnvironmentId { get; init; } = "";
+    public EnvironmentId EnvironmentId { get; init; } = EnvironmentId.Empty;
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]
-    public string SessionId { get; init; } = "";
+    public SessionId SessionId { get; init; } = SessionId.Empty;
 }
 
 /// <summary>Bridge 创建会话请求体 — POST /v1/code/sessions（JSON 序列化专用，与 BridgeMainTypes.BridgeCreateSessionRequest 不同）</summary>
 internal sealed class BridgeCreateSessionRequestBody {
     /// <summary>环境 ID</summary>
     [JsonPropertyName("environment_id")]
-    public string EnvironmentId { get; init; } = "";
+    public EnvironmentId EnvironmentId { get; init; } = EnvironmentId.Empty;
     /// <summary>来源(固定 remote-control)</summary>
     [JsonPropertyName("source")]
     public string Source { get; init; } = "remote-control";
@@ -153,7 +153,7 @@ internal sealed class BridgeResultMessageDto {
     public List<object> PermissionDenials { get; init; } = new();
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]
-    public string SessionId { get; init; } = "";
+    public SessionId SessionId { get; init; } = SessionId.Empty;
     /// <summary>UUID</summary>
     [JsonPropertyName("uuid")]
     public string Uuid { get; init; } = "";
@@ -166,10 +166,10 @@ internal sealed class BridgeControlResponseDto {
     public string Type { get; init; } = "control_response";
     /// <summary>请求 ID</summary>
     [JsonPropertyName("request_id")]
-    public string RequestId { get; init; } = "";
+    public RequestId RequestId { get; init; } = RequestId.Empty;
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]
-    public string SessionId { get; init; } = "";
+    public SessionId SessionId { get; init; } = SessionId.Empty;
     /// <summary>响应体</summary>
     [JsonPropertyName("response")]
     public BridgeControlResponseBodyDto Response { get; init; } = new();
@@ -182,7 +182,7 @@ internal sealed class BridgeKeepAliveMessageDto {
     public string Type { get; init; } = "keep_alive";
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 }
 
 /// <summary>v2 keep_alive 帧（TASK071 #9 — 对齐 TS transport.write({type:'keep_alive'})，无 session_id）</summary>
@@ -199,7 +199,7 @@ internal sealed class BridgeCancelControlRequestMessageDto {
     public string Type { get; init; } = "cancel_control_request";
     /// <summary>请求 ID</summary>
     [JsonPropertyName("request_id")]
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
 }
 
 /// <summary>Bridge 简化 result 消息(V1 协议)</summary>
@@ -209,7 +209,7 @@ internal sealed class BridgeSimpleResultMessageDto {
     public string Type { get; init; } = "result";
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 }
 
 /// <summary>Bridge update_environment_variables 消息</summary>
@@ -229,10 +229,10 @@ internal sealed class BridgeV2ControlCancelRequestDto {
     public string Type { get; init; } = "control_cancel_request";
     /// <summary>请求 ID</summary>
     [JsonPropertyName("request_id")]
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 }
 
 /// <summary>Bridge 权限请求消息</summary>
@@ -242,7 +242,7 @@ internal sealed class BridgePermissionRequestDto {
     public string Type { get; init; } = "control_request";
     /// <summary>请求 ID</summary>
     [JsonPropertyName("request_id")]
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>请求体</summary>
     [JsonPropertyName("request")]
     public required BridgePermissionRequestBodyDto Request { get; init; }
@@ -258,7 +258,7 @@ internal sealed record BridgePermissionRequestBodyDto {
     public required string ToolName { get; init; }
     /// <summary>工具使用标识</summary>
     [JsonPropertyName("tool_use_id")]
-    public required string ToolUseId { get; init; }
+    public required ToolUseId ToolUseId { get; init; }
     /// <summary>权限请求描述</summary>
     [JsonPropertyName("description")]
     public required string Description { get; init; }
@@ -297,7 +297,7 @@ internal sealed class BridgePermissionResponseMessageDto {
     public string Type { get; init; } = "control_response";
     /// <summary>请求 ID</summary>
     [JsonPropertyName("request_id")]
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>响应体</summary>
     [JsonPropertyName("response")]
     public required BridgePermissionResponseBodyDto Response { get; init; }
@@ -320,7 +320,7 @@ internal sealed class BridgePermissionCancelDto {
     public string Type { get; init; } = "control_request";
     /// <summary>请求 ID</summary>
     [JsonPropertyName("request_id")]
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>请求体</summary>
     [JsonPropertyName("request")]
     public required BridgePermissionCancelBodyDto Request { get; init; }

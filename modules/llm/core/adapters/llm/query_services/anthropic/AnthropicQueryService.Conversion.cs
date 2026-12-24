@@ -4,8 +4,8 @@ public sealed partial class AnthropicQueryService {
     #region SSE 事件解析辅助 — 纯函数,供确定性测试
 
     /// <summary>构建 MessageStart 事件的 text/thinking delta metadata(复用于后续 delta 事件)</summary>
-    internal static (FrozenDictionary<string, JsonElement> Text, FrozenDictionary<string, JsonElement> Thinking) BuildMessageStartMetadata(string messageId, string modelName) {
-        var idElement = JsonElementHelper.FromString(messageId);
+    internal static (FrozenDictionary<string, JsonElement> Text, FrozenDictionary<string, JsonElement> Thinking) BuildMessageStartMetadata(MessageId messageId, string modelName) {
+        var idElement = JsonElementHelper.FromString(messageId.Value);
         var modelElement = JsonElementHelper.FromString(modelName);
         var text = new Dictionary<string, JsonElement> {
             ["Id"] = idElement,
@@ -21,9 +21,9 @@ public sealed partial class AnthropicQueryService {
 
     /// <summary>TASK069 #18 — 脱敏思考块 metadata：thinking_content 让下游仍归入思考类，
     /// thinking_redacted 标记无 CoT 文本（UI 渲染存根而非空思考行）。</summary>
-    internal static FrozenDictionary<string, JsonElement> BuildRedactedThinkingMetadata(string messageId, string modelName) {
+    internal static FrozenDictionary<string, JsonElement> BuildRedactedThinkingMetadata(MessageId messageId, string modelName) {
         return new Dictionary<string, JsonElement> {
-            ["Id"] = JsonElementHelper.FromString(messageId),
+            ["Id"] = JsonElementHelper.FromString(messageId.Value),
             ["Model"] = JsonElementHelper.FromString(modelName),
             ["thinking_content"] = JsonElementHelper.FromBoolean(true),
             ["thinking_redacted"] = JsonElementHelper.FromBoolean(true)
@@ -31,12 +31,12 @@ public sealed partial class AnthropicQueryService {
     }
 
     /// <summary>构建 ContentBlockStart 中 server_tool_use 块的 metadata</summary>
-    internal static Dictionary<string, JsonElement> BuildServerToolUseStartMetadata(string messageId, string modelName, string serverToolUseId, string toolName) {
+    internal static Dictionary<string, JsonElement> BuildServerToolUseStartMetadata(MessageId messageId, string modelName, ToolUseId serverToolUseId, string toolName) {
         return new Dictionary<string, JsonElement> {
-            ["Id"] = JsonElementHelper.FromString(messageId),
+            ["Id"] = JsonElementHelper.FromString(messageId.Value),
             ["Model"] = JsonElementHelper.FromString(modelName),
             ["server_tool_use"] = JsonElementHelper.FromBoolean(true),
-            ["tool_use_id"] = JsonElementHelper.FromString(serverToolUseId),
+            ["tool_use_id"] = JsonElementHelper.FromString(serverToolUseId.Value),
             ["tool_name"] = JsonElementHelper.FromString(toolName)
         };
     }
@@ -55,11 +55,11 @@ public sealed partial class AnthropicQueryService {
 
     /// <summary>构建 MessageDelta 事件的 metadata(FinishReason + Usage + AllToolCalls)</summary>
     internal static Dictionary<string, JsonElement> BuildMessageDeltaMetadata(
-        string messageId, string modelName,
+        MessageId messageId, string modelName,
         AnthropicStreamingDelta? delta, AnthropicUsage? usage,
         Dictionary<int, (string Id, string Name, StringBuilder Arguments)> toolCallAccumulator) {
         var metadata = new Dictionary<string, JsonElement> {
-            ["Id"] = JsonElementHelper.FromString(messageId),
+            ["Id"] = JsonElementHelper.FromString(messageId.Value),
             ["Model"] = JsonElementHelper.FromString(modelName),
             ["FinishReason"] = JsonElementHelper.FromString(delta?.StopReason?.ToValue())
         };
@@ -105,9 +105,9 @@ public sealed partial class AnthropicQueryService {
 
     /// <summary>构建流式 WebSearchToolResult 的 metadata: 包含搜索链接或错误信息</summary>
     internal static Dictionary<string, JsonElement> BuildWebSearchResultMetadata(
-        AnthropicResponseContentBlock contentBlock, string messageId, string modelName) {
+        AnthropicResponseContentBlock contentBlock, MessageId messageId, string modelName) {
         var searchMetadata = new Dictionary<string, JsonElement> {
-            ["Id"] = JsonElementHelper.FromString(messageId),
+            ["Id"] = JsonElementHelper.FromString(messageId.Value),
             ["Model"] = JsonElementHelper.FromString(modelName),
             ["web_search_result"] = JsonElementHelper.FromBoolean(true),
             ["tool_use_id"] = JsonElementHelper.FromString(contentBlock.Id ?? "")
@@ -155,8 +155,8 @@ public sealed partial class AnthropicQueryService {
         int idx,
         AnthropicStreamingDelta delta,
         Dictionary<int, (string Id, string Name, StringBuilder Arguments)> toolCallAccumulator,
-        Dictionary<int, (string ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)> serverToolUseTracker,
-        string messageId,
+        Dictionary<int, (ToolUseId ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)> serverToolUseTracker,
+        MessageId messageId,
         string modelName) {
         if (toolCallAccumulator.TryGetValue(idx, out var existing)) {
             existing.Arguments.Append(delta.PartialJson);
@@ -180,10 +180,10 @@ public sealed partial class AnthropicQueryService {
 
         serverToolUseTracker[idx] = (tracker.ToolUseId, extractedQuery, tracker.JsonBuilder, tracker.JsonBuilder.Length);
         var queryUpdateMetadata = new Dictionary<string, JsonElement> {
-            ["Id"] = JsonElementHelper.FromString(messageId),
+            ["Id"] = JsonElementHelper.FromString(messageId.Value),
             ["Model"] = JsonElementHelper.FromString(modelName),
             ["server_tool_use"] = JsonElementHelper.FromBoolean(true),
-            ["tool_use_id"] = JsonElementHelper.FromString(tracker.ToolUseId),
+            ["tool_use_id"] = JsonElementHelper.FromString(tracker.ToolUseId.Value),
             ["tool_name"] = JsonElementHelper.FromString("web_search"),
             ["query_update"] = JsonElementHelper.FromString(extractedQuery)
         };

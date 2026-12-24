@@ -17,7 +17,7 @@ public static class ToolCacheKeys {
     /// <summary>
     /// 生成客户端工具前缀的缓存键模式
     /// </summary>
-    public static string ForClientPrefix(string clientId) => $"{clientId}.";
+    public static string ForClientPrefix(ClientId clientId) => $"{clientId}.";
 }
 
 /// <summary>
@@ -104,7 +104,7 @@ public sealed partial class ToolCacheManager : ServiceEntity {
     /// </summary>
     /// <param name="clientId">客户端ID</param>
     /// <param name="toolNameProvider">提供所有工具名称的委托</param>
-    public void InvalidateClientTools(string clientId, Func<IEnumerable<string>> toolNameProvider) {
+    public void InvalidateClientTools(ClientId clientId, Func<IEnumerable<string>> toolNameProvider) {
         var prefix = ToolCacheKeys.ForClientPrefix(clientId);
         var clientToolNames = toolNameProvider()
             .Where(name => name.StartsWith(prefix))

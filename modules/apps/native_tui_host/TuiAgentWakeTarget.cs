@@ -17,10 +17,10 @@ internal sealed class TuiAgentWakeTarget : IAgentWakeTarget {
     }
 
     /// <inheritdoc />
-    public bool IsTurnRunning(string sessionId) => _client.IsTurnRunning;
+    public bool IsTurnRunning(SessionId sessionId) => _client.IsTurnRunning;
 
     /// <inheritdoc />
-    public bool TryStartTurn(string sessionId, string text) {
+    public bool TryStartTurn(SessionId sessionId, string text) {
         // 通用竞态兜底：AgentWaker 先问 IsTurnRunning 再调用这里，两步之间可能已有新查询进来
         if (_client.IsTurnRunning)
             return false;

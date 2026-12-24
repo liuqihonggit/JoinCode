@@ -15,12 +15,12 @@ public sealed class SdkControlPlaneTests {
     public void Interrupt_AcknowledgesAndRequestsCancel() {
         var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(null);
 
-        var outcome = plane.Dispatch(Command("r-int", "interrupt"));
+        var outcome = plane.Dispatch(Command(RequestId.From("r-int"), "interrupt"));
 
         outcome.CancelActiveTurn.Should().BeTrue();
         var body = Body(outcome);
         body.Subtype.Should().Be("success");
-        body.RequestId.Should().Be("r-int");
+        body.RequestId.Should().Be(RequestId.From("r-int"));
         body.Response.Should().BeEmpty("interrupt 无返回值，对齐基准 response:{}");
         body.Error.Should().BeNull();
     }
@@ -33,11 +33,11 @@ public sealed class SdkControlPlaneTests {
     public void UnsupportedSubtype_RepliesErrorWithSameRequestId() {
         var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(null);
 
-        var outcome = plane.Dispatch(Command("r-init", "initialize"));
+        var outcome = plane.Dispatch(Command(RequestId.From("r-init"), "initialize"));
 
         var body = Body(outcome);
         body.Subtype.Should().Be("error");
-        body.RequestId.Should().Be("r-init", "不回原 ID 客户端无法关联");
+        body.RequestId.Should().Be(RequestId.From("r-init"), "不回原 ID 客户端无法关联");
         body.Error.Should().Contain("initialize");
         body.Error.Should().Contain("interrupt", "拒绝原因要列出当前支持什么");
         body.Error.Should().Contain(PermissionModeSubtype);
@@ -51,13 +51,13 @@ public sealed class SdkControlPlaneTests {
         var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(null);
 
         var outcome = plane.Dispatch(new JoinCode.Cli.Output.SdkControlCommand {
-            RequestId = "r-empty",
+            RequestId = RequestId.From("r-empty"),
             Subtype = "   ",
         });
 
         var body = Body(outcome);
         body.Subtype.Should().Be("error");
-        body.RequestId.Should().Be("r-empty");
+        body.RequestId.Should().Be(RequestId.From("r-empty"));
         body.Error.Should().Contain("subtype");
     }
 
@@ -70,7 +70,7 @@ public sealed class SdkControlPlaneTests {
         var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(null);
 
         var act = () => plane.Dispatch(new JoinCode.Cli.Output.SdkControlCommand {
-            RequestId = " ",
+            RequestId = RequestId.From(" "),
             Subtype = "interrupt",
         });
 
@@ -82,11 +82,11 @@ public sealed class SdkControlPlaneTests {
     public void HandlerThrows_StillRepliesError() {
         var plane = new JoinCode.Cli.Output.SdkControlPlane([new ThrowingHandler()]);
 
-        var outcome = plane.Dispatch(Command("r-boom", "boom"));
+        var outcome = plane.Dispatch(Command(RequestId.From("r-boom"), "boom"));
 
         var body = Body(outcome);
         body.Subtype.Should().Be("error");
-        body.RequestId.Should().Be("r-boom");
+        body.RequestId.Should().Be(RequestId.From("r-boom"));
         body.Error.Should().Contain("永久等待", "错误文案要解释为什么必须回包");
     }
 
@@ -118,7 +118,7 @@ public sealed class SdkControlPlaneTests {
             null,
             _ => JoinCode.Cli.Output.SdkModelSwitchResult.Applied("gpt-4o-mini"));
 
-        var outcome = plane.Dispatch(Command("r-sm", ModelSubtype, model: "mini"));
+        var outcome = plane.Dispatch(Command(RequestId.From("r-sm"), ModelSubtype, model: "mini"));
 
         var body = Body(outcome);
         body.Subtype.Should().Be("success");
@@ -140,7 +140,7 @@ public sealed class SdkControlPlaneTests {
                 return JoinCode.Cli.Output.SdkModelSwitchResult.Applied("gpt-4o");
             });
 
-        var outcome = plane.Dispatch(Command("r-sm2", ModelSubtype));
+        var outcome = plane.Dispatch(Command(RequestId.From("r-sm2"), ModelSubtype));
 
         requested.Should().Be(JoinCode.Cli.Output.SdkModelSwitchApplier.DefaultModelSentinel);
         Body(outcome).Subtype.Should().Be("success");
@@ -151,7 +151,7 @@ public sealed class SdkControlPlaneTests {
     public void SetModel_NoModelCapability_RepliesError() {
         var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(null);
 
-        var outcome = plane.Dispatch(Command("r-sm3", ModelSubtype, model: "gpt-4o"));
+        var outcome = plane.Dispatch(Command(RequestId.From("r-sm3"), ModelSubtype, model: "gpt-4o"));
 
         var body = Body(outcome);
         body.Subtype.Should().Be("error");
@@ -164,7 +164,7 @@ public sealed class SdkControlPlaneTests {
         var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(
             null, _ => JoinCode.Cli.Output.SdkModelSwitchResult.Rejected("模型 'nope' 未注册"));
 
-        var outcome = plane.Dispatch(Command("r-sm4", ModelSubtype, model: "nope"));
+        var outcome = plane.Dispatch(Command(RequestId.From("r-sm4"), ModelSubtype, model: "nope"));
 
         var body = Body(outcome);
         body.Subtype.Should().Be("error");
@@ -181,7 +181,7 @@ public sealed class SdkControlPlaneTests {
             null,
             _ => JoinCode.Cli.Output.SdkModelSwitchResult.Applied("fast-model", "快速模式开启中"));
 
-        var outcome = plane.Dispatch(Command("r-sm5", ModelSubtype, model: "gpt-4o"));
+        var outcome = plane.Dispatch(Command(RequestId.From("r-sm5"), ModelSubtype, model: "gpt-4o"));
 
         var body = Body(outcome);
         body.Subtype.Should().Be("success");
@@ -197,7 +197,7 @@ public sealed class SdkControlPlaneTests {
     public void SetPermissionMode_ReturnsEffectiveValueNotRequested() {
         var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(mode => mode == "bypass" ? "ask" : mode);
 
-        var outcome = plane.Dispatch(Command("r-pm", PermissionModeSubtype, mode: "bypass"));
+        var outcome = plane.Dispatch(Command(RequestId.From("r-pm"), PermissionModeSubtype, mode: "bypass"));
 
         var body = Body(outcome);
         body.Subtype.Should().Be("success");
@@ -209,7 +209,7 @@ public sealed class SdkControlPlaneTests {
     public void SetPermissionMode_MissingMode_RepliesErrorWithValidValues() {
         var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(mode => mode);
 
-        var outcome = plane.Dispatch(Command("r-pm2", PermissionModeSubtype));
+        var outcome = plane.Dispatch(Command(RequestId.From("r-pm2"), PermissionModeSubtype));
 
         var body = Body(outcome);
         body.Subtype.Should().Be("error");
@@ -221,7 +221,7 @@ public sealed class SdkControlPlaneTests {
     public void SetPermissionMode_UnknownMode_RepliesSharedFailureText() {
         var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(mode => mode == "plan" ? mode : null);
 
-        var outcome = plane.Dispatch(Command("r-pm3", PermissionModeSubtype, mode: "bogus"));
+        var outcome = plane.Dispatch(Command(RequestId.From("r-pm3"), PermissionModeSubtype, mode: "bogus"));
 
         Body(outcome).Error.Should().Be(PermissionModeApplierFactory.DescribeFailure("bogus"));
     }
@@ -231,7 +231,7 @@ public sealed class SdkControlPlaneTests {
     public void SetPermissionMode_NoPermissionSystem_RepliesError() {
         var plane = JoinCode.Cli.Output.SdkControlPlane.CreateDefault(null);
 
-        var outcome = plane.Dispatch(Command("r-pm4", PermissionModeSubtype, mode: "plan"));
+        var outcome = plane.Dispatch(Command(RequestId.From("r-pm4"), PermissionModeSubtype, mode: "plan"));
 
         var body = Body(outcome);
         body.Subtype.Should().Be("error");
@@ -243,7 +243,7 @@ public sealed class SdkControlPlaneTests {
     public void CustomHandler_IsDispatchedBySubtype() {
         var plane = new JoinCode.Cli.Output.SdkControlPlane([new EchoHandler()]);
 
-        var outcome = plane.Dispatch(Command("r-echo", "echo"));
+        var outcome = plane.Dispatch(Command(RequestId.From("r-echo"), "echo"));
 
         var body = Body(outcome);
         body.Subtype.Should().Be("success");
@@ -255,7 +255,7 @@ public sealed class SdkControlPlaneTests {
     /// <para>用 <c>JsonObject</c> 结构化构造再序列化，不手写 JSON 字符串（JCC1017）。</para>
     /// </summary>
     private static JoinCode.Cli.Output.SdkControlCommand Command(
-        string requestId, string subtype, string? mode = null, string? model = null) {
+        RequestId requestId, string subtype, string? mode = null, string? model = null) {
         var payload = new System.Text.Json.Nodes.JsonObject { ["subtype"] = subtype };
         if (mode is not null)
             payload["mode"] = mode;
@@ -289,7 +289,7 @@ public sealed class SdkControlPlaneTests {
                 Response = new JoinCode.Cli.Output.SdkStreamControlResponseBody {
                     Subtype = "success",
                     RequestId = command.RequestId,
-                    Response = new Dictionary<string, string> { ["echo"] = command.RequestId },
+                    Response = new Dictionary<string, string> { ["echo"] = command.RequestId.Value },
                 },
             },
         };

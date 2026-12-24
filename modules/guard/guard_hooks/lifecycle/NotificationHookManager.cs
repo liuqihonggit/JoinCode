@@ -17,7 +17,7 @@ public interface INotificationHookManager {
 /// </summary>
 public sealed partial class NotificationHookContext {
     /// <summary>会话 ID</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
     /// <summary>通知类型（用作钩子匹配器）</summary>
     public required string NotificationType { get; init; }
     /// <summary>通知消息文本</summary>
@@ -49,7 +49,7 @@ public sealed partial class NotificationHookManager : ServiceEntity, INotificati
     /// <inheritdoc />
     public async Task OnNotificationAsync(NotificationHookContext context, CancellationToken ct = default) {
         var payload = new Dictionary<string, JsonElement> {
-            ["sessionId"] = JsonElementHelper.FromString(context.SessionId),
+            ["sessionId"] = JsonElementHelper.FromString(context.SessionId.Value),
             ["notificationType"] = JsonElementHelper.FromString(context.NotificationType),
             ["message"] = JsonElementHelper.FromString(context.Message),
             ["data"] = JsonSerializer.SerializeToElement(context.Data, HooksJsonContext.Default.DictionaryStringJsonElement)

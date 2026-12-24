@@ -8,24 +8,24 @@ namespace Bridge.Tests.Phase7D;
 /// 测试用 BridgeLogger — 记录 SetSessionTitle 调用
 /// </summary>
 internal sealed class TestBridgeLogger : IBridgeLogger {
-    public Action<string, string>? OnSetSessionTitle { get; init; }
+    public Action<SessionId, string>? OnSetSessionTitle { get; init; }
 
-    public void PrintBanner(BridgeConfig config, string environmentId) { }
+    public void PrintBanner(BridgeConfig config, EnvironmentId environmentId) { }
     public void UpdateIdleStatus() { }
     public void UpdateReconnectingStatus(string delayStr, string elapsedStr) { }
-    public void UpdateSessionStatus(string sessionId, string elapsed, BridgeSessionActivity activity, IReadOnlyList<string> trail) { }
+    public void UpdateSessionStatus(SessionId sessionId, string elapsed, BridgeSessionActivity activity, IReadOnlyList<string> trail) { }
     public void ClearStatus() { }
     public void SetRepoInfo(string repoName, string branch) { }
     public void SetDebugLogPath(string path) { }
-    public void SetAttached(string sessionId) { }
+    public void SetAttached(SessionId sessionId) { }
     public void UpdateFailedStatus(string error) { }
     public void ToggleQr() { }
     public void UpdateSessionCount(int active, int max, BridgeSpawnMode mode) { }
     public void SetSpawnModeDisplay(BridgeSpawnMode? mode) { }
-    public void AddSession(string sessionId, string url) { }
-    public void UpdateSessionActivity(string sessionId, BridgeSessionActivity activity) { }
-    public void SetSessionTitle(string sessionId, string title) => OnSetSessionTitle?.Invoke(sessionId, title);
-    public void RemoveSession(string sessionId) { }
+    public void AddSession(SessionId sessionId, string url) { }
+    public void UpdateSessionActivity(SessionId sessionId, BridgeSessionActivity activity) { }
+    public void SetSessionTitle(SessionId sessionId, string title) => OnSetSessionTitle?.Invoke(sessionId, title);
+    public void RemoveSession(SessionId sessionId) { }
     public void RefreshDisplay() { }
 }
 

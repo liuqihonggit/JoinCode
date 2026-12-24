@@ -29,7 +29,7 @@ public sealed partial class WorkHealthcheckMiddleware : ServiceEntity, IHandleWo
         if (string.Equals(ctx.Work.WorkType, "healthcheck", StringComparison.OrdinalIgnoreCase)) {
             if (ctx.SessionIngressToken is not null) {
                 await _apiClient.AcknowledgeWorkAsync(
-                    ctx.EnvironmentId ?? "", ctx.Work.WorkId, ctx.SessionIngressToken, ct).ConfigureAwait(false);
+                    ctx.EnvironmentId ?? EnvironmentId.Empty, ctx.Work.WorkId, ctx.SessionIngressToken, ct).ConfigureAwait(false);
             }
             _logger?.LogDebug("BridgeMain: healthcheck received");
             ctx.ShortCircuited = true;

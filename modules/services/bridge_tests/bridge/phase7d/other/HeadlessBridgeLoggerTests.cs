@@ -22,7 +22,7 @@ public sealed partial class BridgeMainTests {
             SpawnMode = BridgeSpawnMode.SameDir,
             MaxSessions = 5,
         };
-        logger.PrintBanner(config, "env-123");
+        logger.PrintBanner(config, EnvironmentId.From("env-123"));
 
         Assert.Single(messages);
         Assert.Contains("env-123", messages[0]);
@@ -36,7 +36,7 @@ public sealed partial class BridgeMainTests {
         var messages = new List<string>();
         var logger = new HeadlessBridgeLogger(messages.Add);
 
-        logger.AddSession("sess-1", "wss://example.com/ws");
+        logger.AddSession(SessionId.From("sess-1"), "wss://example.com/ws");
 
         Assert.Single(messages);
         Assert.Contains("sess-1", messages[0]);
@@ -48,7 +48,7 @@ public sealed partial class BridgeMainTests {
         var messages = new List<string>();
         var logger = new HeadlessBridgeLogger(messages.Add);
 
-        logger.RemoveSession("sess-1");
+        logger.RemoveSession(SessionId.From("sess-1"));
 
         Assert.Single(messages);
         Assert.Contains("sess-1", messages[0]);
@@ -62,17 +62,17 @@ public sealed partial class BridgeMainTests {
 
         logger.UpdateIdleStatus();
         logger.UpdateReconnectingStatus("5s", "10s");
-        logger.UpdateSessionStatus("s1", "1m", BridgeSessionActivity.Thinking, Array.Empty<string>());
+        logger.UpdateSessionStatus(SessionId.From("s1"), "1m", BridgeSessionActivity.Thinking, Array.Empty<string>());
         logger.ClearStatus();
         logger.SetRepoInfo("repo", "main");
         logger.SetDebugLogPath("C:\\debug.log");
-        logger.SetAttached("s1");
+        logger.SetAttached(SessionId.From("s1"));
         logger.UpdateFailedStatus("error");
         logger.ToggleQr();
         logger.UpdateSessionCount(1, 5, BridgeSpawnMode.SameDir);
         logger.SetSpawnModeDisplay(BridgeSpawnMode.Worktree);
-        logger.UpdateSessionActivity("s1", BridgeSessionActivity.Responding);
-        logger.SetSessionTitle("s1", "My Session");
+        logger.UpdateSessionActivity(SessionId.From("s1"), BridgeSessionActivity.Responding);
+        logger.SetSessionTitle(SessionId.From("s1"), "My Session");
         logger.RefreshDisplay();
 
         Assert.Empty(messages);

@@ -12,7 +12,7 @@ public sealed class BridgeSessionTrackerTests {
     private static BridgeSessionTracker CreateSut() => new();
 
     private static BridgeSessionState CreateState(
-        string workId,
+        WorkId workId,
         string? ingressToken = null,
         string? worktreePath = null,
         string? compatId = null,
@@ -27,8 +27,8 @@ public sealed class BridgeSessionTrackerTests {
             IsV2 = isV2,
         };
 
-    private static void RegisterSession(BridgeSessionTracker sut, string sessionId,
-        string workId, string? ingressToken = null, string? worktreePath = null,
+    private static void RegisterSession(BridgeSessionTracker sut, SessionId sessionId,
+        WorkId workId, string? ingressToken = null, string? worktreePath = null,
         string? compatId = null, bool isV2 = false)
         => sut.Sessions.Register(sessionId, CreateState(workId, ingressToken, worktreePath, compatId, isV2));
 
@@ -36,19 +36,19 @@ public sealed class BridgeSessionTrackerTests {
     public void RegisterSession_AddsSessionWithAllOptionalFields() {
         var sut = CreateSut();
 
-        RegisterSession(sut, "session-1", "work-1",
+        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"),
             ingressToken: "token-1",
             worktreePath: "C:\\work",
             compatId: "compat-1",
             isV2: true);
 
         sut.Sessions.Count.Should().Be(1);
-        sut.Sessions.Has("session-1").Should().BeTrue();
-        sut.Sessions.GetCompatId("session-1").Should().Be("compat-1");
-        sut.Sessions.GetIngressToken("session-1").Should().Be("token-1");
-        sut.Sessions.TryGetWorktree("session-1", out var worktree).Should().BeTrue();
+        sut.Sessions.Has(SessionId.From("session-1")).Should().BeTrue();
+        sut.Sessions.GetCompatId(SessionId.From("session-1")).Should().Be("compat-1");
+        sut.Sessions.GetIngressToken(SessionId.From("session-1")).Should().Be("token-1");
+        sut.Sessions.TryGetWorktree(SessionId.From("session-1"), out var worktree).Should().BeTrue();
         worktree.Should().Be("C:\\work");
-        sut.Sessions.IsV2("session-1").Should().BeTrue();
+        sut.Sessions.IsV2(SessionId.From("session-1")).Should().BeTrue();
         sut.Titles.Has("compat-1").Should().BeFalse();
     }
 
@@ -56,32 +56,32 @@ public sealed class BridgeSessionTrackerTests {
     public void RegisterSession_WithoutOptionalFields_StillTracksSession() {
         var sut = CreateSut();
 
-        RegisterSession(sut, "session-1", "work-1");
+        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"));
 
         sut.Sessions.Count.Should().Be(1);
-        sut.Sessions.GetIngressToken("session-1").Should().BeNull();
-        sut.Sessions.TryGetWorktree("session-1", out _).Should().BeFalse();
-        sut.Sessions.IsV2("session-1").Should().BeFalse();
+        sut.Sessions.GetIngressToken(SessionId.From("session-1")).Should().BeNull();
+        sut.Sessions.TryGetWorktree(SessionId.From("session-1"), out _).Should().BeFalse();
+        sut.Sessions.IsV2(SessionId.From("session-1")).Should().BeFalse();
     }
 
     [Fact]
     public void GetCompatId_UnknownSession_ReturnsSessionId() {
         var sut = CreateSut();
 
-        sut.Sessions.GetCompatId("unknown").Should().Be("unknown");
+        sut.Sessions.GetCompatId(SessionId.From("unknown")).Should().Be("unknown");
     }
 
     [Fact]
     public void GetHandle_UnknownSession_ReturnsNull() {
         var sut = CreateSut();
 
-        sut.Sessions.GetHandle("unknown").Should().BeNull();
+        sut.Sessions.GetHandle(SessionId.From("unknown")).Should().BeNull();
     }
 
     [Fact]
     public void MarkTitled_ThenHasTitle_ReturnsTrue() {
         var sut = CreateSut();
-        RegisterSession(sut, "session-1", "work-1", compatId: "compat-1");
+        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"), compatId: "compat-1");
 
         sut.Titles.Mark("compat-1");
 
@@ -92,30 +92,30 @@ public sealed class BridgeSessionTrackerTests {
     public void MarkWorkCompleted_IsWorkCompleted_ReturnsTrue() {
         var sut = CreateSut();
 
-        sut.WorkCompletion.Mark("work-1");
+        sut.WorkCompletion.Mark(WorkId.From("work-1"));
 
-        sut.WorkCompletion.IsCompleted("work-1").Should().BeTrue();
-        sut.WorkCompletion.IsCompleted("work-2").Should().BeFalse();
+        sut.WorkCompletion.IsCompleted(WorkId.From("work-1")).Should().BeTrue();
+        sut.WorkCompletion.IsCompleted(WorkId.From("work-2")).Should().BeFalse();
     }
 
     [Fact]
     public void MarkTimedOut_RemoveTimedOut_RoundTrip() {
         var sut = CreateSut();
-        RegisterSession(sut, "session-1", "work-1");
+        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"));
 
-        sut.Sessions.MarkTimedOut("session-1");
-        sut.Sessions.RemoveTimedOut("session-1").Should().BeTrue();
-        sut.Sessions.RemoveTimedOut("session-1").Should().BeFalse();
+        sut.Sessions.MarkTimedOut(SessionId.From("session-1"));
+        sut.Sessions.RemoveTimedOut(SessionId.From("session-1")).Should().BeTrue();
+        sut.Sessions.RemoveTimedOut(SessionId.From("session-1")).Should().BeFalse();
     }
 
     [Fact]
     public void UpdateIngressToken_ChangesStoredToken() {
         var sut = CreateSut();
-        RegisterSession(sut, "session-1", "work-1", ingressToken: "old-token");
+        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"), ingressToken: "old-token");
 
-        sut.Sessions.UpdateIngressToken("session-1", "new-token");
+        sut.Sessions.UpdateIngressToken(SessionId.From("session-1"), "new-token");
 
-        sut.Sessions.GetIngressToken("session-1").Should().Be("new-token");
+        sut.Sessions.GetIngressToken(SessionId.From("session-1")).Should().Be("new-token");
     }
 
     [Fact]
@@ -125,11 +125,11 @@ public sealed class BridgeSessionTrackerTests {
         // StartTime 必须与 GetDurationMs 的时钟同源：CreateState 默认取真实 DateTime.UtcNow，
         // 与 FakeClockService 构造时刻存在毫秒级漂移 —— CI 实测 2997ms < 2999ms 的 flake 根因。
         // 改用假时钟基准注册后，Advance 3s 的时长是可精确断言的 3000ms。
-        sut.Sessions.Register("session-1", CreateState("work-1") with { StartTime = clock.GetUtcNow() });
+        sut.Sessions.Register(SessionId.From("session-1"), CreateState(WorkId.From("work-1")) with { StartTime = clock.GetUtcNow() });
 
         clock.Advance(TimeSpan.FromSeconds(3));
 
-        var duration = sut.Sessions.GetDurationMs("session-1", clock);
+        var duration = sut.Sessions.GetDurationMs(SessionId.From("session-1"), clock);
         duration.Should().Be(3000);
     }
 
@@ -138,38 +138,38 @@ public sealed class BridgeSessionTrackerTests {
         var sut = CreateSut();
         var clock = new FakeClockService();
 
-        sut.Sessions.GetDurationMs("unknown", clock).Should().Be(0);
+        sut.Sessions.GetDurationMs(SessionId.From("unknown"), clock).Should().Be(0);
     }
 
     [Fact]
     public void GetAllSessionIds_ReturnsRegisteredSessionIds() {
         var sut = CreateSut();
-        RegisterSession(sut, "session-1", "work-1");
-        RegisterSession(sut, "session-2", "work-2");
+        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"));
+        RegisterSession(sut, SessionId.From("session-2"), WorkId.From("work-2"));
 
         var ids = sut.Sessions.GetAllSessionIds();
 
-        ids.Should().Contain("session-1").And.Contain("session-2");
+        ids.Should().Contain(SessionId.From("session-1")).And.Contain(SessionId.From("session-2"));
     }
 
     [Fact]
     public void GetAllWorkIds_ReturnsRegisteredWorkIds() {
         var sut = CreateSut();
-        RegisterSession(sut, "session-1", "work-1");
+        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"));
 
-        sut.Sessions.GetAllWorkIds().Should().Contain("work-1");
+        sut.Sessions.GetAllWorkIds().Should().Contain(WorkId.From("work-1"));
     }
 
     [Fact]
     public void GetLastSession_WithSessions_ReturnsLast() {
         var sut = CreateSut();
-        RegisterSession(sut, "session-1", "work-1");
-        sut.Sessions.Register("session-2", CreateState("work-2") with { StartTime = DateTime.UtcNow.AddSeconds(1) });
+        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"));
+        sut.Sessions.Register(SessionId.From("session-2"), CreateState(WorkId.From("work-2")) with { StartTime = DateTime.UtcNow.AddSeconds(1) });
 
         var last = sut.Sessions.GetLastSession();
 
         last.Should().NotBeNull();
-        last!.Value.Key.Should().Be("session-2");
+        last!.Value.Key.Should().Be(SessionId.From("session-2"));
     }
 
     [Fact]
@@ -182,15 +182,15 @@ public sealed class BridgeSessionTrackerTests {
     [Fact]
     public void CleanupSession_RemovesAllRelatedState() {
         var sut = CreateSut();
-        RegisterSession(sut, "session-1", "work-1", ingressToken: "token", compatId: "compat-1");
+        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"), ingressToken: "token", compatId: "compat-1");
         sut.Titles.Mark("compat-1");
         var compatRemoved = false;
 
-        sut.CleanupSession("session-1", compatId => compatRemoved = true);
+        sut.CleanupSession(SessionId.From("session-1"), compatId => compatRemoved = true);
 
         sut.Sessions.Count.Should().Be(0);
-        sut.Sessions.Has("session-1").Should().BeFalse();
-        sut.Sessions.GetIngressToken("session-1").Should().BeNull();
+        sut.Sessions.Has(SessionId.From("session-1")).Should().BeFalse();
+        sut.Sessions.GetIngressToken(SessionId.From("session-1")).Should().BeNull();
         sut.Titles.Has("compat-1").Should().BeFalse();
         compatRemoved.Should().BeTrue();
     }
@@ -198,35 +198,35 @@ public sealed class BridgeSessionTrackerTests {
     [Fact]
     public void RemoveWorktree_RemovesAndReturnsPath() {
         var sut = CreateSut();
-        RegisterSession(sut, "session-1", "work-1", worktreePath: "C:\\work");
+        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"), worktreePath: "C:\\work");
 
-        sut.Sessions.RemoveWorktree("session-1", out var path).Should().BeTrue();
+        sut.Sessions.RemoveWorktree(SessionId.From("session-1"), out var path).Should().BeTrue();
         path.Should().Be("C:\\work");
-        sut.Sessions.TryGetWorktree("session-1", out _).Should().BeFalse();
+        sut.Sessions.TryGetWorktree(SessionId.From("session-1"), out _).Should().BeFalse();
     }
 
     [Fact]
     public void ClearAll_RemovesEverything() {
         var sut = CreateSut();
-        RegisterSession(sut, "session-1", "work-1", compatId: "compat-1");
+        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"), compatId: "compat-1");
         sut.Titles.Mark("compat-1");
-        sut.WorkCompletion.Mark("work-1");
-        sut.Sessions.MarkTimedOut("session-1");
+        sut.WorkCompletion.Mark(WorkId.From("work-1"));
+        sut.Sessions.MarkTimedOut(SessionId.From("session-1"));
 
         sut.ClearAll();
 
         sut.Sessions.Count.Should().Be(0);
-        sut.Sessions.Has("session-1").Should().BeFalse();
-        sut.WorkCompletion.IsCompleted("work-1").Should().BeFalse();
+        sut.Sessions.Has(SessionId.From("session-1")).Should().BeFalse();
+        sut.WorkCompletion.IsCompleted(WorkId.From("work-1")).Should().BeFalse();
         sut.Titles.Has("compat-1").Should().BeFalse();
     }
 
     [Fact]
     public void Sessions_RegistryExposedForMiddleware() {
         var sut = CreateSut();
-        RegisterSession(sut, "session-1", "work-1");
+        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"));
 
-        sut.Sessions.Has("session-1").Should().BeTrue();
+        sut.Sessions.Has(SessionId.From("session-1")).Should().BeTrue();
         sut.Sessions.Count.Should().Be(1);
         sut.WorkCompletion.Should().NotBeNull();
         sut.Titles.Should().NotBeNull();
@@ -236,7 +236,7 @@ public sealed class BridgeSessionTrackerTests {
     public async Task Concurrent_Register_And_Enumerate_DoesNotThrow() {
         var sut = CreateSut();
         for (var i = 0; i < 100; i++)
-            RegisterSession(sut, $"session-{i}", "work");
+            RegisterSession(sut, SessionId.From($"session-{i}"), WorkId.From("work"));
 
         var exceptions = new ConcurrentQueue<Exception>();
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(800));
@@ -254,7 +254,7 @@ public sealed class BridgeSessionTrackerTests {
             try {
                 var i = 100;
                 while (!cts.IsCancellationRequested)
-                    RegisterSession(sut, $"session-{i++}", "work");
+                    RegisterSession(sut, SessionId.From($"session-{i++}"), WorkId.From("work"));
             } catch (Exception ex) { exceptions.Enqueue(ex); }
         });
 
@@ -262,7 +262,7 @@ public sealed class BridgeSessionTrackerTests {
             try {
                 var i = 0;
                 while (!cts.IsCancellationRequested)
-                    sut.CleanupSession($"session-{i++ % 200}");
+                    sut.CleanupSession(SessionId.From($"session-{i++ % 200}"));
             } catch (Exception ex) { exceptions.Enqueue(ex); }
         });
 
@@ -280,7 +280,7 @@ public sealed class BridgeSessionTrackerTests {
             try {
                 var i = 0;
                 while (!cts.IsCancellationRequested)
-                    sut.WorkCompletion.Mark($"work-{i++}");
+                    sut.WorkCompletion.Mark(WorkId.From($"work-{i++}"));
             } catch (Exception ex) { exceptions.Enqueue(ex); }
         });
 
@@ -288,7 +288,7 @@ public sealed class BridgeSessionTrackerTests {
             try {
                 var i = 0;
                 while (!cts.IsCancellationRequested)
-                    sut.WorkCompletion.IsCompleted($"work-{i++ % 1000}");
+                    sut.WorkCompletion.IsCompleted(WorkId.From($"work-{i++ % 1000}"));
             } catch (Exception ex) { exceptions.Enqueue(ex); }
         });
 
@@ -313,7 +313,7 @@ public sealed class BridgeSessionTrackerTests {
             try {
                 var i = 0;
                 while (!cts.IsCancellationRequested)
-                    RegisterSession(sut, $"session-{i++}", "work");
+                    RegisterSession(sut, SessionId.From($"session-{i++}"), WorkId.From("work"));
             } catch (Exception ex) { exceptions.Enqueue(ex); }
         });
 

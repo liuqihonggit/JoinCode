@@ -10,7 +10,7 @@ public sealed class LoopDiagnosticJournalAdvancedTests {
             var turn = i;
             tasks.Add(Task.Run(() => {
                 for (var j = 0; j < 50; j++) {
-                    journal.Record("concurrent_event", "s1", turn, j);
+                    journal.Record("concurrent_event", SessionId.From("s1"), turn, j);
                 }
             }));
         }
@@ -31,9 +31,9 @@ public sealed class LoopDiagnosticJournalAdvancedTests {
             var turn = i;
             tasks.Add(Task.Run(() => {
                 for (var j = 0; j < 30; j++) {
-                    journal.Record("event", "s1", turn, j);
+                    journal.Record("event", SessionId.From("s1"), turn, j);
                 }
-                journal.OnLoopDetected("OutputLoop", "s1", turn, 30, 1, "循环");
+                journal.OnLoopDetected("OutputLoop", SessionId.From("s1"), turn, 30, 1, "循环");
             }));
         }
 
@@ -50,7 +50,7 @@ public sealed class LoopDiagnosticJournalAdvancedTests {
         await using var journal = new LoopDiagnosticJournal(traceWindowCapacity: 10);
 
         for (var i = 0; i < 500; i++) {
-            journal.Record("burst", "s1", 1, i);
+            journal.Record("burst", SessionId.From("s1"), 1, i);
         }
 
         await Task.Delay(300);
@@ -62,7 +62,7 @@ public sealed class LoopDiagnosticJournalAdvancedTests {
         await using var journal = new LoopDiagnosticJournal(traceWindowCapacity: 50);
 
         for (var i = 0; i < 100; i++) {
-            journal.Record("event", "s1", 1, i);
+            journal.Record("event", SessionId.From("s1"), 1, i);
         }
 
         journal.Reset();
@@ -76,7 +76,7 @@ public sealed class LoopDiagnosticJournalAdvancedTests {
         await using var journal = new LoopDiagnosticJournal(traceWindowCapacity: 50);
 
         for (var i = 0; i < 100; i++) {
-            journal.Record("event", "s1", 1, i);
+            journal.Record("event", SessionId.From("s1"), 1, i);
         }
 
         Assert.True(true);
@@ -86,11 +86,11 @@ public sealed class LoopDiagnosticJournalAdvancedTests {
     public async Task OnLoopDetected_MultipleAnomalies_AllRecordedToWindow() {
         await using var journal = new LoopDiagnosticJournal(traceWindowCapacity: 50);
 
-        journal.Record("event", "s1", 1, 0);
-        journal.OnLoopDetected("OutputLoop", "s1", 1, 0, 1, "循环1");
+        journal.Record("event", SessionId.From("s1"), 1, 0);
+        journal.OnLoopDetected("OutputLoop", SessionId.From("s1"), 1, 0, 1, "循环1");
 
-        journal.Record("event", "s1", 2, 1);
-        journal.OnLoopDetected("ShannonEntropy", "s1", 2, 1, 2, "熵减", entropy: 1.5);
+        journal.Record("event", SessionId.From("s1"), 2, 1);
+        journal.OnLoopDetected("ShannonEntropy", SessionId.From("s1"), 2, 1, 2, "熵减", entropy: 1.5);
 
         await Task.Delay(200);
 
@@ -101,7 +101,7 @@ public sealed class LoopDiagnosticJournalAdvancedTests {
     public async Task Record_WithCustomData_PreservedInEntry() {
         await using var journal = new LoopDiagnosticJournal();
 
-        var entry = journal.Record("tool_start", "s1", 1, 0, new Dictionary<string, string> {
+        var entry = journal.Record("tool_start", SessionId.From("s1"), 1, 0, new Dictionary<string, string> {
             ["tool_name"] = "Read",
             ["file_path"] = "/test.cs"
         });
@@ -125,10 +125,10 @@ public sealed class LoopDiagnosticJournalAdvancedTests {
     [Fact]
     public async Task OnLoopDetected_WithEntropyAndSnippet_DataPreserved() {
         await using var journal = new LoopDiagnosticJournal();
-        journal.Record("event", "s1", 1, 0);
+        journal.Record("event", SessionId.From("s1"), 1, 0);
 
         var anomaly = journal.OnLoopDetected(
-            "ShannonEntropy", "s1", 5, 10, 3,
+            "ShannonEntropy", SessionId.From("s1"), 5, 10, 3,
             "信息熵减循环",
             entropy: 0.876,
             textSnippet: "重复输出内容");

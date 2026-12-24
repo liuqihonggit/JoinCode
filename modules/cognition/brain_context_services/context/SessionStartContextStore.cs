@@ -14,11 +14,11 @@ public interface ISessionStartContextStore {
     /// <summary>写入指定会话的启动上下文；传 null/空白表示清空（防止上一轮残留）。</summary>
     /// <param name="sessionId">会话标识。</param>
     /// <param name="text">要注入的上下文文本。</param>
-    void Set(string sessionId, string? text);
+    void Set(SessionId sessionId, string? text);
 
     /// <summary>取指定会话的启动上下文；sessionId 不匹配返回 null（防串会话）。</summary>
     /// <param name="sessionId">会话标识。</param>
-    string? Get(string sessionId);
+    string? Get(SessionId sessionId);
 }
 
 /// <inheritdoc />
@@ -27,13 +27,13 @@ public interface ISessionStartContextStore {
 /// 不引入锁原语（JCC4008 基线只减不增）。
 /// </remarks>
 public sealed partial class SessionStartContextStore : ServiceEntity, ISessionStartContextStore {
-    private sealed record Slot(string SessionId, string Text);
+    private sealed record Slot(SessionId SessionId, string Text);
 
     private Slot? _slot;
 
     /// <inheritdoc />
-    public void Set(string sessionId, string? text) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public void Set(SessionId sessionId, string? text) {
+        if (sessionId.IsEmpty) throw new ArgumentException("会话标识不能为空", nameof(sessionId));
         var normalized = text?.Trim();
         Volatile.Write(
             ref _slot,
@@ -41,9 +41,9 @@ public sealed partial class SessionStartContextStore : ServiceEntity, ISessionSt
     }
 
     /// <inheritdoc />
-    public string? Get(string sessionId) {
+    public string? Get(SessionId sessionId) {
         var slot = Volatile.Read(ref _slot);
-        return slot is not null && string.Equals(slot.SessionId, sessionId, StringComparison.Ordinal)
+        return slot is not null && slot.SessionId == sessionId
             ? slot.Text
             : null;
     }

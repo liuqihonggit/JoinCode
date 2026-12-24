@@ -25,12 +25,12 @@ public sealed partial class ContextArchiveService : ServiceEntity, JoinCode.Abst
 
     /// <inheritdoc />
     public async Task<string> SaveFoldArchiveAsync(
-        string sessionId,
+        SessionId sessionId,
         IReadOnlyList<JoinCode.Abstractions.LLM.Chat.ApiMessage> foldableMessages,
         string summary,
         CancellationToken cancellationToken = default) {
         var foldId = GenerateFoldId();
-        var dir = Path.Combine(_baseDir, sessionId);
+        var dir = Path.Combine(_baseDir, sessionId.Value);
         _fs.CreateDirectory(dir);
 
         var filepath = Path.Combine(dir, foldId + ".json");
@@ -63,9 +63,9 @@ public sealed partial class ContextArchiveService : ServiceEntity, JoinCode.Abst
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<JoinCode.Abstractions.LLM.Chat.ContextArchiveEntry>> ListArchivesAsync(
-        string sessionId,
+        SessionId sessionId,
         CancellationToken cancellationToken = default) {
-        var dir = Path.Combine(_baseDir, sessionId);
+        var dir = Path.Combine(_baseDir, sessionId.Value);
         if (!_fs.DirectoryExists(dir)) {
             return [];
         }
@@ -93,10 +93,10 @@ public sealed partial class ContextArchiveService : ServiceEntity, JoinCode.Abst
 
     /// <inheritdoc />
     public async Task<string?> ReadArchiveAsync(
-        string sessionId,
+        SessionId sessionId,
         string foldId,
         CancellationToken cancellationToken = default) {
-        var filepath = Path.Combine(_baseDir, sessionId, foldId + ".json");
+        var filepath = Path.Combine(_baseDir, sessionId.Value, foldId + ".json");
         if (!_fs.FileExists(filepath)) {
             return null;
         }
@@ -111,10 +111,10 @@ public sealed partial class ContextArchiveService : ServiceEntity, JoinCode.Abst
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<JoinCode.Abstractions.LLM.Chat.ContextArchiveEntry>> SearchArchivesAsync(
-        string sessionId,
+        SessionId sessionId,
         string keyword,
         CancellationToken cancellationToken = default) {
-        var dir = Path.Combine(_baseDir, sessionId);
+        var dir = Path.Combine(_baseDir, sessionId.Value);
         if (!_fs.DirectoryExists(dir)) {
             return [];
         }

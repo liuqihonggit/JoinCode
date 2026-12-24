@@ -7,9 +7,9 @@ public sealed partial class BridgeMainTests {
     [Fact]
     public void BridgeCreateSessionRequest_RequiredFields() {
         var req = new BridgeCreateSessionRequest {
-            EnvironmentId = "env-123",
+            EnvironmentId = EnvironmentId.From("env-123"),
         };
-        Assert.Equal("env-123", req.EnvironmentId);
+        Assert.Equal(EnvironmentId.From("env-123"), req.EnvironmentId);
         Assert.Null(req.Title);
         Assert.Null(req.GitRepoUrl);
         Assert.Null(req.Branch);
@@ -19,13 +19,13 @@ public sealed partial class BridgeMainTests {
     [Fact]
     public void BridgeCreateSessionRequest_AllFields() {
         var req = new BridgeCreateSessionRequest {
-            EnvironmentId = "env-456",
+            EnvironmentId = EnvironmentId.From("env-456"),
             Title = "test-session",
             GitRepoUrl = "https://github.com/test/repo",
             Branch = "main",
             PermissionMode = "auto-accept",
         };
-        Assert.Equal("env-456", req.EnvironmentId);
+        Assert.Equal(EnvironmentId.From("env-456"), req.EnvironmentId);
         Assert.Equal("test-session", req.Title);
         Assert.Equal("https://github.com/test/repo", req.GitRepoUrl);
         Assert.Equal("main", req.Branch);
@@ -39,8 +39,8 @@ public sealed partial class BridgeMainTests {
     [Fact]
     public void BridgeWorkItem_WorkType_DefaultNull() {
         var item = new BridgeWorkItem {
-            WorkId = "work-001",
-            SessionId = "s1",
+            WorkId = WorkId.From("work-001"),
+            SessionId = SessionId.From("s1"),
         };
         Assert.Null(item.WorkType);
     }
@@ -48,8 +48,8 @@ public sealed partial class BridgeMainTests {
     [Fact]
     public void BridgeWorkItem_WorkType_Healthcheck() {
         var item = new BridgeWorkItem {
-            WorkId = "work-001",
-            SessionId = "s1",
+            WorkId = WorkId.From("work-001"),
+            SessionId = SessionId.From("s1"),
             WorkType = "healthcheck",
         };
         Assert.Equal("healthcheck", item.WorkType);
@@ -58,8 +58,8 @@ public sealed partial class BridgeMainTests {
     [Fact]
     public void BridgeWorkItem_WorkType_Session() {
         var item = new BridgeWorkItem {
-            WorkId = "work-002",
-            SessionId = "s2",
+            WorkId = WorkId.From("work-002"),
+            SessionId = SessionId.From("s2"),
             WorkType = "session",
         };
         Assert.Equal("session", item.WorkType);
@@ -68,8 +68,8 @@ public sealed partial class BridgeMainTests {
     [Fact]
     public void BridgeWorkItem_Secret_Field() {
         var item = new BridgeWorkItem {
-            WorkId = "work-003",
-            SessionId = "s3",
+            WorkId = WorkId.From("work-003"),
+            SessionId = SessionId.From("s3"),
             Secret = "dGVzdA",
         };
         Assert.Equal("dGVzdA", item.Secret);

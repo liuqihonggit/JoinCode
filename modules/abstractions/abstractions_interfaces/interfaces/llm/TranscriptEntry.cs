@@ -2,7 +2,7 @@ namespace JoinCode.Abstractions.LLM.Chat;
 
 public sealed record TranscriptEntry {
     /// <summary>获取会话标识。</summary>
-    public string SessionId { get; init; } = string.Empty;
+    public SessionId SessionId { get; init; } = SessionId.Empty;
     /// <summary>获取角色。</summary>
     public string Role { get; init; } = string.Empty;
     /// <summary>获取内容。</summary>
@@ -22,7 +22,7 @@ public sealed record TranscriptEntry {
     /// <summary>获取工具名称。</summary>
     public string? ToolName { get; init; }
     /// <summary>获取工具使用标识。</summary>
-    public string? ToolUseId { get; init; }
+    public ToolUseId? ToolUseId { get; init; }
 
     /// <summary>
     /// 条目类型 — 对齐 TS append-only 元数据模式。
@@ -34,7 +34,7 @@ public sealed record TranscriptEntry {
     /// 产生该条目的查询标识（ADR 0165 / TASK135 A2）— 并发后台查询下用于归属与排序。
     /// null = 无查询身份（旧记录/非查询写入）。
     /// </summary>
-    public string? QueryId { get; init; }
+    public QueryId? QueryId { get; init; }
 
     /// <summary>
     /// 会话内提交序号（TASK135 A2）— 提交时分配，读端按它稳定排序。
@@ -63,18 +63,18 @@ public sealed record TranscriptEntry {
     /// <summary>
     /// 创建带有指定 SessionId 的副本
     /// </summary>
-    public TranscriptEntry WithSessionId(string sessionId) => this with { SessionId = sessionId };
+    public TranscriptEntry WithSessionId(SessionId sessionId) => this with { SessionId = sessionId };
 
     /// <summary>
     /// 创建带有 Agent 元数据的副本（设置 SessionId、AgentId、IsSidechain）
     /// </summary>
-    public TranscriptEntry WithAgentMeta(string sessionId, AgentId agentId) =>
+    public TranscriptEntry WithAgentMeta(SessionId sessionId, AgentId agentId) =>
         this with { SessionId = sessionId, AgentId = agentId, IsSidechain = true };
 }
 
 public sealed class TranscriptSummary {
     /// <summary>获取会话标识。</summary>
-    public string SessionId { get; init; } = string.Empty;
+    public SessionId SessionId { get; init; } = SessionId.Empty;
     /// <summary>获取创建时间。</summary>
     public DateTime CreatedAt { get; init; }
     /// <summary>获取最后修改时间。</summary>

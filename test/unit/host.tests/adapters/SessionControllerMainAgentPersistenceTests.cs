@@ -15,7 +15,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
     [Fact]
     public async Task MainAgentPath_PersistsToolTurns_AndTranscriptDeltaSkipsDynamicSystem() {
         var contextManager = new Mock<IChatContextManager>();
-        contextManager.SetupGet(c => c.SessionId).Returns("test-session");
+        contextManager.SetupGet(c => c.SessionId).Returns(SessionId.From("test-session"));
 
         // 回合开始快照：仅系统消息（startCount 排除 System 后为 0）
         var startHistory = new MessageList();
@@ -33,7 +33,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
 
         var transcript = new Mock<ITranscriptService>();
         transcript.Setup(t => t.AppendEntriesAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
+                It.IsAny<SessionId>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         var services = new ServiceCollection();
@@ -46,7 +46,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
             new Mock<IChatService>().Object,
             new Mock<IEventConsumer>().Object,
             new TurnDiffService(),
-            "test-session",
+            SessionId.From("test-session"),
             sp,
             mainAgent: agent);
 
@@ -65,7 +65,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
         endHistory.Add(new ApiMessage(MessageRole.Assistant, null, ToolCallEntry.BuildAssistantMetadata([
             new ToolCallEntry { Id = "call-1", Name = "read", Arguments = "{}" }
         ])));
-        endHistory.Add(new ApiMessage(MessageRole.Tool, "tool result", ToolCallEntry.BuildToolResultMetadata("call-1", "read")));
+        endHistory.Add(new ApiMessage(MessageRole.Tool, "tool result", ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call-1"), "read")));
         endHistory.AddAssistantMessage("final answer");
         return endHistory;
     }
@@ -82,7 +82,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
 
         // P1/P2：transcript 差量含工具轮次，且最终 assistant 不重复
         transcript.Verify(t => t.AppendEntriesAsync(
-            "test-session",
+            SessionId.From("test-session"),
             It.Is<IReadOnlyList<TranscriptEntry>>(entries =>
                 entries.Any(e => e.Role == "assistant" && e.Content == "(tool call)") &&
                 entries.Any(e => e.Role == "tool" && e.Content == "tool result") &&
@@ -97,7 +97,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
     [Fact]
     public async Task MainAgentPath_CompleteUsage_RecordsCostWithSessionAndFallbackModel() {
         var contextManager = new Mock<IChatContextManager>();
-        contextManager.SetupGet(c => c.SessionId).Returns("test-session");
+        contextManager.SetupGet(c => c.SessionId).Returns(SessionId.From("test-session"));
 
         var history = new MessageList();
         history.AddSystemMessage("system prompt");
@@ -105,7 +105,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
 
         var transcript = new Mock<ITranscriptService>();
         transcript.Setup(t => t.AppendEntriesAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
+                It.IsAny<SessionId>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         var costTracker = new Mock<ICostTracker>();
@@ -125,14 +125,14 @@ public sealed class SessionControllerMainAgentPersistenceTests {
             new Mock<IChatService>().Object,
             new Mock<IEventConsumer>().Object,
             new TurnDiffService(),
-            "test-session",
+            SessionId.From("test-session"),
             sp,
             mainAgent: agent);
 
         var result = await controller.StreamResponseAsync("hi", CancellationToken.None).ConfigureAwait(true);
 
         Assert.True(result.Succeeded, result.ErrorMessage);
-        costTracker.Verify(c => c.RecordUsage("gpt-4o", 100, 20, 0, 0, 1234, "test-session"), Times.Once,
+        costTracker.Verify(c => c.RecordUsage("gpt-4o", 100, 20, 0, 0, 1234, SessionId.From("test-session")), Times.Once,
             "主代理 Completion 用量必须按会话记账，ModelId 缺失应回退运行态主模型，且要带上本回合 API 耗时");
     }
 
@@ -177,7 +177,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
     [Fact]
     public async Task MainAgentPath_DoesNotPersist_BackgroundDigest() {
         var contextManager = new Mock<IChatContextManager>();
-        contextManager.SetupGet(c => c.SessionId).Returns("test-session");
+        contextManager.SetupGet(c => c.SessionId).Returns(SessionId.From("test-session"));
 
         var history = new MessageList();
         history.AddSystemMessage("system prompt");
@@ -185,7 +185,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
 
         var transcript = new Mock<ITranscriptService>();
         transcript.Setup(t => t.AppendEntriesAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
+                It.IsAny<SessionId>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         var digest = new Mock<IBackgroundStatusDigest>();
@@ -203,7 +203,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
             new Mock<IChatService>().Object,
             new Mock<IEventConsumer>().Object,
             new TurnDiffService(),
-            "test-session",
+            SessionId.From("test-session"),
             sp,
             mainAgent: agent);
 
@@ -242,7 +242,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
         history.Add(new ApiMessage(MessageRole.Assistant, null, ToolCallEntry.BuildAssistantMetadata([
             new ToolCallEntry { Id = "call-1", Name = "read", Arguments = "{}" }
         ])));
-        history.Add(new ApiMessage(MessageRole.Tool, "tool result", ToolCallEntry.BuildToolResultMetadata("call-1", "read")));
+        history.Add(new ApiMessage(MessageRole.Tool, "tool result", ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call-1"), "read")));
         history.AddAssistantMessage("final answer");
         yield return new QueryStreamChunk { Type = AgentStreamChunkType.Content, Content = "final answer" };
         yield return new QueryStreamChunk { Type = AgentStreamChunkType.Complete, Content = "final answer" };
@@ -258,7 +258,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
         history.Add(new ApiMessage(MessageRole.Assistant, null, ToolCallEntry.BuildAssistantMetadata([
             new ToolCallEntry { Id = "call-1", Name = "read", Arguments = "{}" }
         ])));
-        history.Add(new ApiMessage(MessageRole.Tool, "tool result", ToolCallEntry.BuildToolResultMetadata("call-1", "read")));
+        history.Add(new ApiMessage(MessageRole.Tool, "tool result", ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call-1"), "read")));
         history.AddAssistantMessage("final answer");
         yield return new QueryStreamChunk { Type = AgentStreamChunkType.Content, Content = "final answer" };
         yield return new QueryStreamChunk { Type = AgentStreamChunkType.Complete, Content = "final answer" };

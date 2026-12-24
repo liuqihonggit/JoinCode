@@ -110,13 +110,13 @@ public sealed class ToolTraceScope {
     private readonly long _startedAt;
     private readonly int _argsChars;
     private readonly string _argsPreview;
-    private readonly string? _sessionId;
+    private readonly SessionId? _sessionId;
     private readonly AgentId? _agentId;
     private readonly string? _bot;
     private string _group;
     private string _tier;
-    private string? _traceId;
-    private string? _spanId;
+    private TraceId? _traceId;
+    private SpanId? _spanId;
 
     private ToolTraceScope() {
         _enabled = false;
@@ -128,7 +128,7 @@ public sealed class ToolTraceScope {
 
     private ToolTraceScope(
         string toolName, long startedAt, string argsPreview, int argsChars,
-        string? sessionId, AgentId? agentId, string? bot, string? group, string? tier) {
+        SessionId? sessionId, AgentId? agentId, string? bot, string? group, string? tier) {
         _enabled = true;
         _toolName = toolName;
         _startedAt = startedAt;
@@ -186,8 +186,8 @@ public sealed class ToolTraceScope {
             var output = ToolTraceSanitizer.CaptureOutput(result.GetTextContent(), FeatureFlagCatalog.GetInt("ToolTrace.MaxResultChars"));
             var status = forcedStatus ?? (result.IsError ? "error" : "ok");
             var traceId = _traceId
-                ?? Activity.Current?.TraceId.ToHexString()
-                ?? Guid.NewGuid().ToString("N")[..16];
+                ?? (Activity.Current is { } activity ? TraceId.From(activity.TraceId.ToHexString()) : null)
+                ?? TraceId.From(Guid.NewGuid().ToString("N")[..16]);
             var record = new ToolTraceRecord {
                 Ts = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
                 TraceId = traceId,

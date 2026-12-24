@@ -15,9 +15,9 @@ public sealed class TagCommandTest {
         bool removeResult = true) {
         var tagService = new Mock<ISessionTagService>();
         tagService.Setup(t => t.InitializeAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        tagService.Setup(t => t.GetTags(It.IsAny<string>())).Returns(tags ?? []);
-        tagService.Setup(t => t.AddTag(It.IsAny<string>(), It.IsAny<string>())).Returns(addResult);
-        tagService.Setup(t => t.RemoveTag(It.IsAny<string>(), It.IsAny<string>())).Returns(removeResult);
+        tagService.Setup(t => t.GetTags(It.IsAny<SessionId>())).Returns(tags ?? []);
+        tagService.Setup(t => t.AddTag(It.IsAny<SessionId>(), It.IsAny<string>())).Returns(addResult);
+        tagService.Setup(t => t.RemoveTag(It.IsAny<SessionId>(), It.IsAny<string>())).Returns(removeResult);
 
         var commandServices = new CommandServices {
             ChatService = Mock.Of<IChatService>(),
@@ -52,7 +52,7 @@ public sealed class TagCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        tagService.Verify(t => t.GetTags("test-session"), Times.Once, "列表应查询当前会话标签");
+        tagService.Verify(t => t.GetTags(SessionId.From("test-session")), Times.Once, "列表应查询当前会话标签");
         output.Should().Contain("#alpha");
         output.Should().Contain("#beta");
         output.Should().NotContain("(暂无标签)");
@@ -77,7 +77,7 @@ public sealed class TagCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("用法: /tag list");
         output.Should().NotContain("未知操作: list extra");
-        tagService.Verify(t => t.GetTags(It.IsAny<string>()), Times.Never,
+        tagService.Verify(t => t.GetTags(It.IsAny<SessionId>()), Times.Never,
             "带多余参数的 list 不应静默按列表执行");
     }
 
@@ -88,7 +88,7 @@ public sealed class TagCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        tagService.Verify(t => t.AddTag("test-session", "alpha"), Times.Once, "add 应为当前会话添加标签");
+        tagService.Verify(t => t.AddTag(SessionId.From("test-session"), "alpha"), Times.Once, "add 应为当前会话添加标签");
         output.Should().Contain("已添加标签: alpha");
     }
 
@@ -110,7 +110,7 @@ public sealed class TagCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("用法: /tag add <tag_name>");
-        tagService.Verify(t => t.AddTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never,
+        tagService.Verify(t => t.AddTag(It.IsAny<SessionId>(), It.IsAny<string>()), Times.Never,
             "缺标签名时不应发起添加");
     }
 
@@ -121,7 +121,7 @@ public sealed class TagCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        tagService.Verify(t => t.RemoveTag("test-session", "alpha"), Times.Once, "remove 应为当前会话移除标签");
+        tagService.Verify(t => t.RemoveTag(SessionId.From("test-session"), "alpha"), Times.Once, "remove 应为当前会话移除标签");
         output.Should().Contain("已移除标签: alpha");
     }
 
@@ -143,7 +143,7 @@ public sealed class TagCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("用法: /tag remove <tag_name>");
-        tagService.Verify(t => t.RemoveTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        tagService.Verify(t => t.RemoveTag(It.IsAny<SessionId>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class TagCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        tagService.Verify(t => t.AddTag("test-session", "multi word tag"), Times.Once,
+        tagService.Verify(t => t.AddTag(SessionId.From("test-session"), "multi word tag"), Times.Once,
             "标签名含空格时应整段保留(add 之后的所有参数)");
         output.Should().Contain("已添加标签: multi word tag");
     }
@@ -167,7 +167,7 @@ public sealed class TagCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知操作: bogus");
         output.Should().Contain("支持: add, remove, list");
-        tagService.Verify(t => t.AddTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        tagService.Verify(t => t.AddTag(It.IsAny<SessionId>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -201,9 +201,9 @@ public sealed class TagCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("/tag [add|remove|list] [tag_name]");
         output.Should().Contain("子命令");
-        tagService.Verify(t => t.AddTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-        tagService.Verify(t => t.RemoveTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-        tagService.Verify(t => t.GetTags(It.IsAny<string>()), Times.Never);
+        tagService.Verify(t => t.AddTag(It.IsAny<SessionId>(), It.IsAny<string>()), Times.Never);
+        tagService.Verify(t => t.RemoveTag(It.IsAny<SessionId>(), It.IsAny<string>()), Times.Never);
+        tagService.Verify(t => t.GetTags(It.IsAny<SessionId>()), Times.Never);
     }
 
     [Theory]
@@ -216,8 +216,8 @@ public sealed class TagCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("/tag [add|remove|list] [tag_name]");
-        tagService.Verify(t => t.AddTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-        tagService.Verify(t => t.RemoveTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        tagService.Verify(t => t.AddTag(It.IsAny<SessionId>(), It.IsAny<string>()), Times.Never);
+        tagService.Verify(t => t.RemoveTag(It.IsAny<SessionId>(), It.IsAny<string>()), Times.Never);
     }
 
     [Theory]
@@ -230,8 +230,8 @@ public sealed class TagCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知选项: --bogus");
-        tagService.Verify(t => t.AddTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-        tagService.Verify(t => t.RemoveTag(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        tagService.Verify(t => t.AddTag(It.IsAny<SessionId>(), It.IsAny<string>()), Times.Never);
+        tagService.Verify(t => t.RemoveTag(It.IsAny<SessionId>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -240,12 +240,12 @@ public sealed class TagCommandTest {
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
-        tagService.Verify(t => t.AddTag("test-session", "quoted tag"), Times.Once, "shell 风格外层引号不应成为标签内容");
+        tagService.Verify(t => t.AddTag(SessionId.From("test-session"), "quoted tag"), Times.Once, "shell 风格外层引号不应成为标签内容");
         output.Should().Contain("已添加标签: quoted tag");
 
         var (removeCmd, removeService, removeContext) = Arrange(arguments: "remove \"quoted tag\"");
         await CommandTestHarness.CaptureOutputAsync(() => removeCmd.ExecuteAsync(removeContext));
-        removeService.Verify(t => t.RemoveTag("test-session", "quoted tag"), Times.Once);
+        removeService.Verify(t => t.RemoveTag(SessionId.From("test-session"), "quoted tag"), Times.Once);
     }
 
     [Fact]

@@ -7,7 +7,7 @@ namespace JoinCode.Abstractions.CodeIndex;
 /// </summary>
 public sealed record ParentDocument {
     /// <summary>父文档唯一标识 — 与父文档 ChunkInfo.ChunkId 一致。</summary>
-    public required string ChunkId { get; init; }
+    public required ChunkId ChunkId { get; init; }
     /// <summary>文件路径。</summary>
     public required string FilePath { get; init; }
     /// <summary>父文档符号完全限定名（类 FQN 或文件路径标识）。</summary>

@@ -146,7 +146,7 @@ internal sealed class TaskExecutor {
             AdditionalInstructions = L.T(StringKey.AgentTaskInstructions, agentIndex + 1, task.RequiredAgents, task.Name, taskContext.Description),
             MaxIterations = 50,
             ContentReplacementState = _subAgentContextAccessor.Current?.ContentReplacementState?.Clone(),
-            SessionId = _subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId,
+            SessionId = _subAgentContextAccessor.Current?.SessionId ?? SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId),
         };
     }
 

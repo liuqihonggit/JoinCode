@@ -26,7 +26,7 @@ public interface IPlatformBotAdapter : IAsyncDisposable {
     /// <param name="text">消息文本</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>平台返回的消息ID（失败返回null）</returns>
-    ValueTask<string?> SendAsync(string targetId, string text, CancellationToken ct = default);
+    ValueTask<MessageId?> SendAsync(string targetId, string text, CancellationToken ct = default);
 
     /// <summary>
     /// 从平台接收消息流 — 阻塞式 IAsyncEnumerable，适配器运行期间持续产出。

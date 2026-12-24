@@ -40,7 +40,7 @@ internal sealed class DshAgentRpcHandlers {
     /// </summary>
     public async Task<DshRpcResult> SubagentPrompt(JsonElement args, CancellationToken cancellationToken) {
         var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshSubagentPromptRequest)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.RequestId)) {
+        if (request is null || request.RequestId.IsEmpty) {
             return DshRpcResults.Fail("gateway/bad-request",
                 $"subagents/prompt 需要 request.requestId（客户端消息 ID，宿主原样回显为 messageId）；收到 args={Describe(args)}");
         }
@@ -76,7 +76,7 @@ internal sealed class DshAgentRpcHandlers {
         }
         var forwarded = await engine.ForwardInputToSubAgentAsync(request.ChildSessionId, text, cancellationToken);
         return forwarded
-            ? Ok(new DshSubagentPromptReceipt { MessageId = request.RequestId })
+            ? Ok(new DshSubagentPromptReceipt { MessageId = request.RequestId.Value })
             : DshRpcResults.Fail("subagent/not-found",
                 $"子代理 {request.ChildSessionId} 不在运行中或已结束，消息未投递。请先在界面上刷新子代理列表，选择仍在运行的子代理（continuable）再发送。");
     }

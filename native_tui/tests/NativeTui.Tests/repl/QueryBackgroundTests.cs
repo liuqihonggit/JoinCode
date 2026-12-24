@@ -44,7 +44,7 @@ public sealed class QueryBackgroundTests
         Assert.Equal(["run"], engine.Submits);
 
         // FakeReplEngine 恒返回 q-test — 回放事件必须带同一个 queryId 才算「归因到前台这条查询」
-        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
 
         Assert.True(shell.IsBusy);
@@ -57,7 +57,7 @@ public sealed class QueryBackgroundTests
         var (shell, engine) = CreateShell();
         Type(shell, "long task");
         shell.Submit();
-        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
         Assert.True(shell.IsBusy);
 
@@ -76,13 +76,13 @@ public sealed class QueryBackgroundTests
         var (shell, engine) = CreateShell();
         Type(shell, "long task");
         shell.Submit();
-        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
         PressCtrlB(shell);
 
         // 后台继续产出 — 前台不得看到（真实引擎逐条事件都带 queryId，见 BridgeEventConsumer.WriteEvent）
-        engine.Events.Enqueue(new BridgeEvent.TokenDelta(5, "后台输出") { QueryId = "q-test" });
-        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("后台输出") { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.TokenDelta(5, "后台输出") { QueryId = QueryId.From("q-test") });
+        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("后台输出") { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
 
         Assert.DoesNotContain(shell.View.Messages.Items.OfType<AssistantMessageItem>(),
@@ -101,11 +101,11 @@ public sealed class QueryBackgroundTests
         var (shell, engine) = CreateShell();
         Type(shell, "long task");
         shell.Submit();
-        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
         PressCtrlB(shell);
 
-        engine.Events.Enqueue(new BridgeEvent.TurnCompleted { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.TurnCompleted { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
 
         Assert.False(shell.IsBusy);
@@ -136,11 +136,11 @@ public sealed class QueryBackgroundTests
         var (shell, engine) = CreateShell();
         Type(shell, "long task");
         shell.Submit();
-        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
         PressCtrlB(shell);
 
-        engine.Events.Enqueue(new BridgeEvent.TokenDelta(5, "后台输出") { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.TokenDelta(5, "后台输出") { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
         PressCtrlB(shell);
 
@@ -156,11 +156,11 @@ public sealed class QueryBackgroundTests
         var (shell, engine) = CreateShell();
         Type(shell, "long task");
         shell.Submit();
-        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
         PressCtrlB(shell);
-        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("后台输出") { QueryId = "q-test" });
-        engine.Events.Enqueue(new BridgeEvent.TurnCompleted { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("后台输出") { QueryId = QueryId.From("q-test") });
+        engine.Events.Enqueue(new BridgeEvent.TurnCompleted { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
 
         PressCtrlB(shell);
@@ -177,11 +177,11 @@ public sealed class QueryBackgroundTests
         var (shell, engine) = CreateShell();
         Type(shell, "旧任务");
         shell.Submit();
-        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
         PressCtrlB(shell);
-        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("旧回答") { QueryId = "q-test" });
-        engine.Events.Enqueue(new BridgeEvent.TurnCompleted { QueryId = "q-test" });
+        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("旧回答") { QueryId = QueryId.From("q-test") });
+        engine.Events.Enqueue(new BridgeEvent.TurnCompleted { QueryId = QueryId.From("q-test") });
         shell.DrainEngine();
 
         PressCtrlB(shell); // 切回已完成的后台查询（只看结果）
@@ -198,25 +198,25 @@ public sealed class QueryBackgroundTests
     public void MultipleBackgroundQueries_FocusEachInTurn()
     {
         var (shell, engine) = CreateShell();
-        engine.QueryIds.Enqueue("q-a");
-        engine.QueryIds.Enqueue("q-b");
+        engine.QueryIds.Enqueue(QueryId.From("q-a"));
+        engine.QueryIds.Enqueue(QueryId.From("q-b"));
 
         Type(shell, "任务 A");
         shell.Submit();
-        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = "q-a" });
+        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = QueryId.From("q-a") });
         shell.DrainEngine();
         PressCtrlB(shell); // A → 后台
 
         Type(shell, "任务 B");
         shell.Submit();
-        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = "q-b" });
+        engine.Events.Enqueue(new BridgeEvent.TurnStarted { QueryId = QueryId.From("q-b") });
         shell.DrainEngine();
         PressCtrlB(shell); // B → 后台
 
-        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("A 的输出") { QueryId = "q-a" });
-        engine.Events.Enqueue(new BridgeEvent.TurnCompleted { QueryId = "q-a" });
-        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("B 的输出") { QueryId = "q-b" });
-        engine.Events.Enqueue(new BridgeEvent.TurnCompleted { QueryId = "q-b" });
+        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("A 的输出") { QueryId = QueryId.From("q-a") });
+        engine.Events.Enqueue(new BridgeEvent.TurnCompleted { QueryId = QueryId.From("q-a") });
+        engine.Events.Enqueue(new BridgeEvent.AssistantMessage("B 的输出") { QueryId = QueryId.From("q-b") });
+        engine.Events.Enqueue(new BridgeEvent.TurnCompleted { QueryId = QueryId.From("q-b") });
         shell.DrainEngine();
 
         Assert.DoesNotContain(shell.View.Messages.Items.OfType<AssistantMessageItem>(),

@@ -7,7 +7,7 @@ namespace JoinCode.Gui.Tests.WebView;
 /// ③ fail-closed 收口：超时、令牌取消、未知 Id、非法决策值、重复 Id 一律 Deny，且不抛到引擎。
 /// </summary>
 public sealed class PermissionPromptBrokerTests {
-    private static PermissionConfirmationRequest CreateRequest(string? requestId = "req-1") => new(
+    private static PermissionConfirmationRequest CreateRequest(RequestId? requestId = null) => new(
         "bash",
         "[红灯ask] 是否允许执行 bash 命令？",
         requestId,
@@ -18,7 +18,7 @@ public sealed class PermissionPromptBrokerTests {
         var sentMessages = new List<BridgeMessage>();
         var sut = new PermissionPromptBroker(sentMessages.Add);
 
-        var pending = sut.RequestAsync(CreateRequest(), CancellationToken.None);
+        var pending = sut.RequestAsync(CreateRequest(RequestId.From("req-1")), CancellationToken.None);
         var request = sentMessages.Single().Should().BeOfType<PermissionRequestMessage>().Subject;
         request.Id.Should().Be("req-1", "引擎给出的 RequestId 须沿用（便于日志串联）");
         request.Tool.Should().Be("bash");
@@ -40,7 +40,7 @@ public sealed class PermissionPromptBrokerTests {
         var sentMessages = new List<BridgeMessage>();
         var sut = new PermissionPromptBroker(sentMessages.Add);
 
-        var pending = sut.RequestAsync(CreateRequest(), CancellationToken.None);
+        var pending = sut.RequestAsync(CreateRequest(RequestId.From("req-1")), CancellationToken.None);
         sut.Resolve(new PermissionResponseMessage("req-1", expected.ToValue()));
 
         (await pending).Should().Be(expected, "三态决策须原样上浮给引擎（allow/alwaysAllow 由引擎批准工具）");
@@ -64,7 +64,7 @@ public sealed class PermissionPromptBrokerTests {
         var sentMessages = new List<BridgeMessage>();
         var sut = new PermissionPromptBroker(sentMessages.Add);
 
-        var pending = sut.RequestAsync(CreateRequest(), CancellationToken.None);
+        var pending = sut.RequestAsync(CreateRequest(RequestId.From("req-1")), CancellationToken.None);
         sut.Resolve(new PermissionResponseMessage("req-1", "yes-please"));
 
         (await pending).Should().Be(PermissionConfirmationDecision.Deny, "非法决策值不得被解释为放行");
@@ -75,7 +75,7 @@ public sealed class PermissionPromptBrokerTests {
         var sentMessages = new List<BridgeMessage>();
         var sut = new PermissionPromptBroker(sentMessages.Add);
 
-        var pending = sut.RequestAsync(CreateRequest(), CancellationToken.None);
+        var pending = sut.RequestAsync(CreateRequest(RequestId.From("req-1")), CancellationToken.None);
         sut.Resolve(new PermissionResponseMessage("other-request", PermissionConfirmationDecision.Allow.ToValue()));
         sut.PendingCount.Should().Be(1, "无匹配请求的应答不得消耗在途请求");
 
@@ -88,8 +88,8 @@ public sealed class PermissionPromptBrokerTests {
         var sentMessages = new List<BridgeMessage>();
         var sut = new PermissionPromptBroker(sentMessages.Add);
 
-        var first = sut.RequestAsync(CreateRequest(), CancellationToken.None);
-        var second = sut.RequestAsync(CreateRequest(), CancellationToken.None);
+        var first = sut.RequestAsync(CreateRequest(RequestId.From("req-1")), CancellationToken.None);
+        var second = sut.RequestAsync(CreateRequest(RequestId.From("req-1")), CancellationToken.None);
 
         (await second).Should().Be(PermissionConfirmationDecision.Deny, "同 Id 重复请求不得覆盖在途应答");
         sentMessages.Should().HaveCount(1, "冲突请求不下发（避免 web 侧同 Id 双弹窗）");
@@ -103,7 +103,7 @@ public sealed class PermissionPromptBrokerTests {
         var sentMessages = new List<BridgeMessage>();
         var sut = new PermissionPromptBroker(sentMessages.Add, TimeSpan.FromMilliseconds(30));
 
-        var decision = await sut.RequestAsync(CreateRequest(), CancellationToken.None);
+        var decision = await sut.RequestAsync(CreateRequest(RequestId.From("req-1")), CancellationToken.None);
 
         decision.Should().Be(PermissionConfirmationDecision.Deny, "用户长时间无应答须按拒绝收口");
         sut.PendingCount.Should().Be(0);
@@ -115,7 +115,7 @@ public sealed class PermissionPromptBrokerTests {
         var sut = new PermissionPromptBroker(sentMessages.Add);
         using var cts = new CancellationTokenSource();
 
-        var pending = sut.RequestAsync(CreateRequest(), cts.Token);
+        var pending = sut.RequestAsync(CreateRequest(RequestId.From("req-1")), cts.Token);
         cts.Cancel();
 
         (await pending).Should().Be(PermissionConfirmationDecision.Deny, "窗口关闭/看门狗取消须按拒绝收口");
@@ -127,8 +127,8 @@ public sealed class PermissionPromptBrokerTests {
         var sentMessages = new List<BridgeMessage>();
         var sut = new PermissionPromptBroker(sentMessages.Add);
 
-        var first = sut.RequestAsync(CreateRequest("req-1"), CancellationToken.None);
-        var second = sut.RequestAsync(CreateRequest("req-2"), CancellationToken.None);
+        var first = sut.RequestAsync(CreateRequest(RequestId.From("req-1")), CancellationToken.None);
+        var second = sut.RequestAsync(CreateRequest(RequestId.From("req-2")), CancellationToken.None);
         sut.CancelAll();
 
         (await first).Should().Be(PermissionConfirmationDecision.Deny);

@@ -40,7 +40,7 @@ public sealed class CliSession {
     public JoinCode.Abstractions.LLM.Chat.TokenUsage? LastUsage => _controller?.LastUsage;
 
     /// <summary>最近一回合的查询身份（TASK137）— NDJSON 结果消息按它归因。</summary>
-    public string? LastQueryId => _controller?.LastQueryId;
+    public QueryId? LastQueryId => _controller?.LastQueryId;
 
     /// <summary>本回合总成本美元（对齐 ClaudeCode SDK total_cost_usd 语义）</summary>
     public decimal LastCostUsd => _controller?.LastCostUsd ?? 0m;
@@ -84,7 +84,7 @@ public sealed class CliSession {
         EngineServiceContext? optionalServices = null,
         IClockService? clock = null,
         ILogger<CliSession>? logger = null,
-        string? sessionId = null,
+        SessionId? sessionId = null,
         bool agentMode = false,
         bool includePartialMessages = false) {
         var resolvedClock = clock ?? SystemClockService.Instance;
@@ -109,7 +109,7 @@ public sealed class CliSession {
             SessionStartedAt = resolvedClock.GetUtcNow(),
             SessionEntity = sessionEntity,
             SessionObjectId = sessionEntity.ObjectId,
-            SessionId = sessionId ?? SessionIdGenerator.Generate(),
+            SessionId = sessionId ?? SessionId.From(SessionIdGenerator.Generate()),
         };
         _deps.OptionalServices?.Core.GoalEngine?.SetSessionId(_run.SessionId);
         _deps.OptionalServices?.Core.GoalRegistry?.SetSessionId(_run.SessionId);
@@ -130,7 +130,7 @@ public sealed class CliSession {
         _cmdMap = new CmdMap(_deps.CommandRegistry, _deps.ToolRegistry);
     }
 
-    private SdkSessionInitOptions BuildAgentInitOptions(EngineServiceContext? optionalServices, bool agentMode, string sessionId, bool includePartialMessages) {
+    private SdkSessionInitOptions BuildAgentInitOptions(EngineServiceContext? optionalServices, bool agentMode, SessionId sessionId, bool includePartialMessages) {
         System.Collections.Generic.IReadOnlyList<string>? toolNames = null;
         if (agentMode) toolNames = TryGetToolNames();
         var modelId = optionalServices?.Core.WorkflowConfig?.Provider.ModelId
@@ -245,8 +245,8 @@ public sealed class CliSession {
     /// 覆盖会话 ID — 恢复历史会话时调用，将 sessionId 设为原会话 ID，
     /// 同步更新 GoalEngine/GoalRegistry 的会话隔离标识，使持久化状态关联到原会话。
     /// </summary>
-    public void OverrideSessionId(string sessionId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public void OverrideSessionId(SessionId sessionId) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         _run.SessionId = sessionId;
         _eventConsumer?.UpdateSessionId(sessionId);
         _deps.OptionalServices?.Core.GoalEngine?.SetSessionId(sessionId);
@@ -279,7 +279,7 @@ public sealed class CliSession {
         if (_deps.OptionalServices?.TranscriptService is { } transcriptSvc) {
             try {
                 await transcriptSvc.EnsureSessionAsync(_run.SessionId, new SessionInfo {
-                    Id = _run.SessionId,
+                    Id = _run.SessionId.Value,
                     ProjectPath = workingDir,
                     ModelId = Environment.GetEnvironmentVariable(JccEnvVar.ModelId.ToValue()) ?? string.Empty,
                     Vendor = Environment.GetEnvironmentVariable(JccEnvVar.Vendor.ToValue()) ?? string.Empty,
@@ -322,7 +322,7 @@ public sealed class CliSession {
             isCommandInput ? $"cli.command{input.Split(' ')[0]}" : "cli.chat",
             TelemetrySpanKind.Server);
         span?.SetTag("input.length", input.Length);
-        span?.SetTag("session.id", _run.SessionId);
+        span?.SetTag("session.id", _run.SessionId.Value);
 
         try {
             if (isCommandInput) {
@@ -339,7 +339,7 @@ public sealed class CliSession {
             telemetry.RecordError(isCommandInput ? "command" : "chat", ex, new Dictionary<string, string> {
                 ["command"] = isCommandInput ? input.SafeTruncate(40) : string.Empty,
                 ["phase"] = "unhandled",
-                ["session_id"] = _run.SessionId,
+                ["session_id"] = _run.SessionId.Value,
             });
             throw;
         }

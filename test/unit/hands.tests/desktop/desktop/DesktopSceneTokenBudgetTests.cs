@@ -21,7 +21,7 @@ public sealed class DesktopSceneTokenBudgetTests {
     [Fact]
     public async Task Look_SuggestedNextUnder100Tokens() {
         var captureMock = new Mock<IDesktopSceneCaptureService>();
-        captureMock.Setup(c => c.CaptureWithGridAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        captureMock.Setup(c => c.CaptureWithGridAsync(It.IsAny<SceneId>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DesktopSceneCapture("fake", "fake", 100, 100, 2));
         var handler = new DesktopSceneLookToolHandlers(captureMock.Object);
 
@@ -39,7 +39,7 @@ public sealed class DesktopSceneTokenBudgetTests {
     [Fact]
     public async Task Zoom_SuggestedNextUnder100Tokens() {
         var zoomMock = new Mock<IDesktopSceneZoomService>();
-        zoomMock.Setup(z => z.ZoomAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+        zoomMock.Setup(z => z.ZoomAsync(It.IsAny<SceneId>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DesktopSceneZoom("fake", "L0.2", 1, 960, 540, false));
         var handler = new DesktopSceneZoomToolHandlers(zoomMock.Object);
 

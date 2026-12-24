@@ -20,7 +20,7 @@ public sealed partial class SessionStartHookManager : ServiceEntity, ISessionSta
     /// <inheritdoc/>
     public async Task<SessionStartHookResult> OnSessionStartAsync(SessionStartHookContext context, CancellationToken ct = default) {
         var payload = new Dictionary<string, JsonElement> {
-            ["sessionId"] = JsonElementHelper.FromString(context.SessionId),
+            ["sessionId"] = JsonElementHelper.FromString(context.SessionId.Value),
             ["source"] = JsonElementHelper.FromString(context.Source),
             ["configuration"] = JsonSerializer.SerializeToElement(context.Configuration, HooksJsonContext.Default.DictionaryStringJsonElement)
         };

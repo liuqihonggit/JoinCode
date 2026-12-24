@@ -52,9 +52,9 @@ public sealed class LoopDiagnosticJournal : ActorBase<IJournalCommand, Unit> {
     /// 记录一条正常日志，分配 traceId，异步加入滑动窗口
     /// 前台调用：只入队，不阻塞
     /// </summary>
-    public JournalEntry Record(string eventType, string sessionId, int conversationTurn, int toolCallCount, Dictionary<string, string>? data = null) {
+    public JournalEntry Record(string eventType, SessionId sessionId, int conversationTurn, int toolCallCount, Dictionary<string, string>? data = null) {
         var entry = new JournalEntry {
-            TraceId = Guid.NewGuid().ToString("N")[..12],
+            TraceId = TraceId.From(Guid.NewGuid().ToString("N")[..12]),
             EventType = eventType,
             SessionId = sessionId,
             Timestamp = DateTimeOffset.UtcNow,
@@ -74,14 +74,14 @@ public sealed class LoopDiagnosticJournal : ActorBase<IJournalCommand, Unit> {
     /// </summary>
     public LoopAnomalyRecord OnLoopDetected(
         string detectorLayer,
-        string sessionId,
+        SessionId sessionId,
         int conversationTurn,
         int toolCallCount,
         int triggerCount,
         string reason,
         double? entropy = null,
         string? textSnippet = null) {
-        var anomalyTraceId = Guid.NewGuid().ToString("N")[..12];
+        var anomalyTraceId = TraceId.From(Guid.NewGuid().ToString("N")[..12]);
 
         var anomaly = new LoopAnomalyRecord {
             TraceId = anomalyTraceId,
@@ -183,11 +183,11 @@ public sealed class LoopDiagnosticJournal : ActorBase<IJournalCommand, Unit> {
 /// </summary>
 public sealed record JournalEntry {
     /// <summary>追踪标识，用于关联同一逻辑链路上的日志条目</summary>
-    public required string TraceId { get; init; }
+    public required TraceId TraceId { get; init; }
     /// <summary>事件类型，如 loop_anomaly、guardian_detect 等</summary>
     public required string EventType { get; init; }
     /// <summary>会话标识</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
     /// <summary>时间戳</summary>
     public required DateTimeOffset Timestamp { get; init; }
     /// <summary>对话轮次</summary>
@@ -204,11 +204,11 @@ public sealed record JournalEntry {
 /// </summary>
 public sealed record LoopAnomalyRecord {
     /// <summary>异常追踪标识</summary>
-    public required string TraceId { get; init; }
+    public required TraceId TraceId { get; init; }
     /// <summary>触发检测器层名（OutputLoop、LogicFingerprint、ToolCallSequence、ShannonEntropy）</summary>
     public required string DetectorLayer { get; init; }
     /// <summary>会话标识</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
     /// <summary>对话轮次</summary>
     public required int ConversationTurn { get; init; }
     /// <summary>工具调用次数</summary>
@@ -222,7 +222,7 @@ public sealed record LoopAnomalyRecord {
     /// <summary>触发时的文本片段（截断到 200 字符以内）</summary>
     public required string? TextSnippet { get; init; }
     /// <summary>追踪链 — 触发前窗口内所有日志条目的 TraceId 列表</summary>
-    public required IReadOnlyList<string> TraceChain { get; init; }
+    public required IReadOnlyList<TraceId> TraceChain { get; init; }
     /// <summary>时间戳</summary>
     public required DateTimeOffset Timestamp { get; init; }
 
@@ -236,7 +236,7 @@ public sealed record LoopAnomalyRecord {
             ["tool_call_count"] = ToolCallCount.ToString(),
             ["trigger_count"] = TriggerCount.ToString(),
             ["reason"] = Reason,
-            ["trace_chain"] = string.Join(",", TraceChain),
+            ["trace_chain"] = string.Join(",", TraceChain.Select(traceId => traceId.Value)),
         };
 
         if (Entropy.HasValue)

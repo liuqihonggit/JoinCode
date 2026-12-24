@@ -21,7 +21,7 @@ public sealed class ChatFileContextServiceDumpTests {
                 new(MessageRole.User, "hi")
             };
 
-            await sut.DumpMessageListAsync(messages, "dump_probe", 1, 0);
+            await sut.DumpMessageListAsync(messages, SessionId.From("dump_probe"), 1, 0);
 
             var dir = JoinCode.Abstractions.Configuration.AppData.AppDataConstants.Paths.DumpsDirectory;
             var files = fs.GetFiles(dir, "chat_dump_probe_turn1_iter0.txt", System.IO.SearchOption.TopDirectoryOnly);
@@ -46,7 +46,7 @@ public sealed class ChatFileContextServiceDumpTests {
             await using var tracker = new Core.Prompts.FileContextTracker();
             await using var sut = new ChatFileContextService(tracker, fs);
 
-            await sut.DumpMessageListAsync([new ApiMessage(MessageRole.User, "hi")], "noop", 1, 0);
+            await sut.DumpMessageListAsync([new ApiMessage(MessageRole.User, "hi")], SessionId.From("noop"), 1, 0);
 
             var dir = JoinCode.Abstractions.Configuration.AppData.AppDataConstants.Paths.DumpsDirectory;
             fs.GetFiles(dir, "chat_noop_*", System.IO.SearchOption.TopDirectoryOnly).Should().BeEmpty();

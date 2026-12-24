@@ -13,7 +13,7 @@ public interface IBridgePermissionCallbacks : IPermissionCallbacks {
 public sealed class BridgePermissionCallbackService : IBridgePermissionCallbacks {
     private readonly IReplBridgeTransport _transport;
     private readonly ILogger? _logger;
-    private readonly ConcurrentDictionary<string, ImmutableList<Func<PermissionCallbackResponse, Task>>> _handlers = new();
+    private readonly ConcurrentDictionary<RequestId, ImmutableList<Func<PermissionCallbackResponse, Task>>> _handlers = new();
     private readonly CancellationTokenSource _disposeCts = new();
 
     /// <summary>
@@ -36,8 +36,8 @@ public sealed class BridgePermissionCallbackService : IBridgePermissionCallbacks
     /// <param name="description">权限请求描述</param>
     /// <param name="suggestions">权限建议列表(可选)</param>
     /// <param name="blockedPath">被阻止的路径(可选)</param>
-    public void SendRequest(string requestId, string toolName, Dictionary<string, JsonElement> input,
-        string toolUseId, string description, List<PermissionCallbackUpdate>? suggestions = null, string? blockedPath = null) {
+    public void SendRequest(RequestId requestId, string toolName, Dictionary<string, JsonElement> input,
+        ToolUseId toolUseId, string description, List<PermissionCallbackUpdate>? suggestions = null, string? blockedPath = null) {
         var dto = new BridgePermissionRequestDto {
             RequestId = requestId,
             Request = new BridgePermissionRequestBodyDto {
@@ -64,7 +64,7 @@ public sealed class BridgePermissionCallbackService : IBridgePermissionCallbacks
     /// </summary>
     /// <param name="requestId">请求标识</param>
     /// <param name="response">权限回调响应</param>
-    public void SendResponse(string requestId, PermissionCallbackResponse response) {
+    public void SendResponse(RequestId requestId, PermissionCallbackResponse response) {
         var dto = new BridgePermissionResponseMessageDto {
             RequestId = requestId,
             Response = new BridgePermissionResponseBodyDto {
@@ -82,7 +82,7 @@ public sealed class BridgePermissionCallbackService : IBridgePermissionCallbacks
     /// 取消权限请求 — 通过传输发送取消消息
     /// </summary>
     /// <param name="requestId">请求标识</param>
-    public void CancelRequest(string requestId) {
+    public void CancelRequest(RequestId requestId) {
         var json = JsonSerializer.Serialize(
             new BridgePermissionCancelDto { RequestId = requestId, Request = new BridgePermissionCancelBodyDto() },
             BridgeJsonContext.Default.BridgePermissionCancelDto);
@@ -97,7 +97,7 @@ public sealed class BridgePermissionCallbackService : IBridgePermissionCallbacks
     /// <param name="requestId">请求标识</param>
     /// <param name="handler">响应处理委托</param>
     /// <returns>取消订阅函数,调用后移除该处理器</returns>
-    public Action OnResponse(string requestId, Func<PermissionCallbackResponse, Task> handler) {
+    public Action OnResponse(RequestId requestId, Func<PermissionCallbackResponse, Task> handler) {
         _handlers.AddOrUpdate(
             requestId,
             _ => ImmutableList.Create(handler),
@@ -107,7 +107,7 @@ public sealed class BridgePermissionCallbackService : IBridgePermissionCallbacks
         return () => RemoveHandler(requestId, handler);
     }
 
-    private void RemoveHandler(string requestId, Func<PermissionCallbackResponse, Task> handler) {
+    private void RemoveHandler(RequestId requestId, Func<PermissionCallbackResponse, Task> handler) {
         while (_handlers.TryGetValue(requestId, out var existing)) {
             var next = existing.Remove(handler);
             if (next.IsEmpty) {
@@ -121,7 +121,7 @@ public sealed class BridgePermissionCallbackService : IBridgePermissionCallbacks
     /// <summary>
     /// 处理收到的权限响应 — 由 BridgeMessaging 调用
     /// </summary>
-    public async Task HandleResponseAsync(string requestId, PermissionCallbackResponse response) {
+    public async Task HandleResponseAsync(RequestId requestId, PermissionCallbackResponse response) {
         if (!_handlers.TryGetValue(requestId, out var handlers)) return;
 
         foreach (var handler in handlers) {

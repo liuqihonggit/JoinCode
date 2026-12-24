@@ -129,7 +129,7 @@ internal sealed partial class DshWebHost {
     private (IReadOnlyList<DshStreamItem> Opening, IDisposable? Lease, Func<Task>? Ready) OpenEventsEndpoint(
         DshStreamOpen open, Func<DshStreamItem, Task> send) {
         // ready 首帧 + 挂接权限确认桥（后续 waterfall 帧走同一条流；连接关闭时 fail-closed 清挂起请求）
-        var clientId = Guid.NewGuid().ToString();
+        var clientId = ClientId.From(Guid.NewGuid().ToString());
         Func<JsonElement, Task> sendFrame = frame => send(Item(open.StreamId, frame));
         _services.Approvals.Attach(sendFrame, clientId);
         _services.Questions.Attach(sendFrame, clientId);

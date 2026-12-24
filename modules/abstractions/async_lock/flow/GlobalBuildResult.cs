@@ -3,7 +3,7 @@ namespace Core.Utils;
 /// <summary>编译结果。</summary>
 public sealed record GlobalBuildResult {
     /// <summary>对应请求标识。</summary>
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
 
     /// <summary>是否成功。</summary>
     public required bool Success { get; init; }

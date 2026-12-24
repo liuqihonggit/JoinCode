@@ -24,10 +24,10 @@ internal sealed class V1BridgeHandle : IReplBridgeHandle {
     private Timer? _pointerRefreshTimer;
 
     /// <summary>会话标识</summary>
-    public string SessionId { get; }
+    public SessionId SessionId { get; }
 
     /// <summary>环境标识</summary>
-    public string EnvironmentId { get; }
+    public EnvironmentId EnvironmentId { get; }
 
     /// <summary>会话入口 URL</summary>
     public string SessionIngressUrl { get; }
@@ -104,7 +104,7 @@ internal sealed class V1BridgeHandle : IReplBridgeHandle {
             var onUserMessage = _coreContext.Parameters.OnUserMessage;
             foreach (var msg in messages) {
                 var text = BridgeMessaging.ExtractTitleText(msg);
-                if (text is not null && onUserMessage(text, SessionId)) {
+                if (text is not null && onUserMessage(text, SessionId.Value)) {
                     _state.UserMessageCallbackDone = true;
                     break;
                 }
@@ -206,7 +206,7 @@ internal sealed class V1BridgeHandle : IReplBridgeHandle {
 
     /// <summary>发送取消控制请求 — 对齐 TS 端 sendControlCancelRequest，鉴权恢复期间跳过</summary>
     /// <param name="requestId">待取消的请求标识</param>
-    public void SendControlCancelRequest(string requestId) {
+    public void SendControlCancelRequest(RequestId requestId) {
         var transport = _coreContext.PollLoop.CurrentTransport;
         if (transport is null || _state.TornDown) return;
         if (_state.AuthRecoveryInFlight) return;
@@ -335,7 +335,7 @@ internal sealed class V1BridgeHandle : IReplBridgeHandle {
 
         // 对齐 TS 端: stopWork + archiveSession 并行执行
         var stopWorkTask = _coreContext.PollLoop.StopAsync(ct);
-        var archiveTask = _coreContext.Parameters.ArchiveSession(SessionId, ct);
+        var archiveTask = _coreContext.Parameters.ArchiveSession(SessionId.Value, ct);
         try {
             await Task.WhenAll(stopWorkTask, archiveTask).ConfigureAwait(false);
         } catch (Exception ex) {

@@ -43,7 +43,7 @@ public sealed class DshReferenceAndCredentialsTests {
 
     /// <summary>建一个会话实体（含工作目录与创建时间）</summary>
     private static Task AddSessionAsync(State.TranscriptService transcripts, string sessionId, string cwd, DateTime? createdAt = null) =>
-        transcripts.EnsureSessionAsync(sessionId, new SessionInfo {
+        transcripts.EnsureSessionAsync(SessionId.From(sessionId), new SessionInfo {
             Id = sessionId,
             ProjectPath = cwd,
             CreatedAt = createdAt ?? DateTime.UtcNow,
@@ -56,7 +56,7 @@ public sealed class DshReferenceAndCredentialsTests {
         await AddSessionAsync(transcripts, "current", WorkA);
         await AddSessionAsync(transcripts, "s1", WorkA, new DateTime(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc));
         await AddSessionAsync(transcripts, "s2", WorkB, new DateTime(2026, 5, 2, 12, 0, 0, DateTimeKind.Utc));
-        await transcripts.SaveCustomTitleAsync("s1", "修复登录", CancellationToken.None);
+        await transcripts.SaveCustomTitleAsync(SessionId.From("s1"), "修复登录", CancellationToken.None);
 
         var result = await dispatcher.HandleAsync(
             "sessionReferenceResolver/candidates",
@@ -81,7 +81,7 @@ public sealed class DshReferenceAndCredentialsTests {
         await AddSessionAsync(transcripts, "current", WorkA);
         await AddSessionAsync(transcripts, "other", WorkB, new DateTime(2026, 5, 3, 0, 0, 0, DateTimeKind.Utc));
         await AddSessionAsync(transcripts, "same", WorkA, new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc));
-        await transcripts.SaveCustomTitleAsync("other", "另一个会话", CancellationToken.None);
+        await transcripts.SaveCustomTitleAsync(SessionId.From("other"), "另一个会话", CancellationToken.None);
 
         var result = await dispatcher.HandleAsync(
             "sessionReferenceResolver/candidates",

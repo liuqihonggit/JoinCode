@@ -41,7 +41,7 @@ public sealed class BridgeReportDeliveryPayload {
 public sealed class BridgeRegisterWorkerPayload {
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 }
 
 /// <summary>Bridge 错误详情响应体 — 提取 message 或 error.message</summary>

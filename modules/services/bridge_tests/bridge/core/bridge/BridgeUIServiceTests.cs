@@ -12,7 +12,7 @@ public sealed class BridgeUIServiceTests {
     public async Task GenerateQRDataAsync_ShouldReturnQRData_WithValidFields() {
         // Arrange
         await using var sut = CreateSut();
-        var sessionId = "test-session-001";
+        var sessionId = SessionId.From("test-session-001");
         var endpoint = "ws://localhost:3456";
 
         // Act
@@ -30,7 +30,7 @@ public sealed class BridgeUIServiceTests {
     public async Task GenerateQRDataAsync_ShouldSetExpiration_BasedOnTtl() {
         // Arrange
         await using var sut = CreateSut();
-        var sessionId = "test-session-002";
+        var sessionId = SessionId.From("test-session-002");
         var endpoint = "ws://localhost:3456";
         var ttlMs = 60000;
         var beforeCall = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -48,7 +48,7 @@ public sealed class BridgeUIServiceTests {
     public async Task FormatAsTerminalQR_ShouldReturnNonEmptyString() {
         // Arrange
         await using var sut = CreateSut();
-        var qrData = await sut.GenerateQRDataAsync("session-003", "ws://localhost:3456").ConfigureAwait(true);
+        var qrData = await sut.GenerateQRDataAsync(SessionId.From("session-003"), "ws://localhost:3456").ConfigureAwait(true);
 
         // Act
         var result = sut.FormatAsTerminalQR(qrData);
@@ -64,7 +64,7 @@ public sealed class BridgeUIServiceTests {
         // Arrange
         await using var sut = CreateSut();
         var session = new BridgeSessionDisplay {
-            SessionId = "active-session-001",
+            SessionId = SessionId.From("active-session-001"),
             ClientName = "TestClient",
             Status = "connected",
             ConnectedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
@@ -76,7 +76,7 @@ public sealed class BridgeUIServiceTests {
 
         // Assert
         activeSessions.Should().HaveCount(1);
-        activeSessions[0].SessionId.Should().Be("active-session-001");
+        activeSessions[0].SessionId.Should().Be(SessionId.From("active-session-001"));
         activeSessions[0].ClientName.Should().Be("TestClient");
     }
 
@@ -85,7 +85,7 @@ public sealed class BridgeUIServiceTests {
         // Arrange
         await using var sut = CreateSut();
         var session = new BridgeSessionDisplay {
-            SessionId = "remove-session-001",
+            SessionId = SessionId.From("remove-session-001"),
             ClientName = "ToRemove",
             Status = "connected",
             ConnectedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
@@ -93,7 +93,7 @@ public sealed class BridgeUIServiceTests {
         sut.RegisterSession(session);
 
         // Act
-        sut.UnregisterSession("remove-session-001");
+        sut.UnregisterSession(SessionId.From("remove-session-001"));
         var activeSessions = await sut.GetActiveSessionList().ConfigureAwait(true);
 
         // Assert

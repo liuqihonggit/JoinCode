@@ -4,7 +4,7 @@ namespace Core.Bridge;
 public sealed class AuthVerifyResultData {
     /// <summary>客户端 ID</summary>
     [JsonPropertyName("clientId")]
-    public required string ClientId { get; init; }
+    public required ClientId ClientId { get; init; }
 
     /// <summary>是否验证通过</summary>
     [JsonPropertyName("isValid")]

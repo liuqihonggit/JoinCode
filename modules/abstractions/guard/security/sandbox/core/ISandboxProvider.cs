@@ -19,19 +19,19 @@ public interface ISandboxProvider : IAsyncDisposable {
     /// <summary>异步创建沙箱。</summary>
     Task<SandboxInfo> CreateSandboxAsync(SandboxOptions options, CancellationToken ct = default);
     /// <summary>异步销毁沙箱。</summary>
-    Task DestroySandboxAsync(string sandboxId, CancellationToken ct = default);
+    Task DestroySandboxAsync(SandboxId sandboxId, CancellationToken ct = default);
     /// <summary>获取沙箱信息。</summary>
-    SandboxInfo? GetSandboxInfo(string sandboxId);
+    SandboxInfo? GetSandboxInfo(SandboxId sandboxId);
     /// <summary>解析沙箱内路径。</summary>
-    string ResolvePath(string path, string sandboxId);
+    string ResolvePath(string path, SandboxId sandboxId);
     /// <summary>异步判断路径是否在沙箱内。</summary>
-    Task<bool> IsPathInSandboxAsync(string path, string sandboxId, CancellationToken ct = default);
+    Task<bool> IsPathInSandboxAsync(string path, SandboxId sandboxId, CancellationToken ct = default);
 
     /// <summary>
     /// 在沙箱内执行命令 — Provider 可重写以集成进程隔离（如 JobObject）。
     /// 返回 null 表示 Provider 不支持直接执行，由 SandboxManager 回退到默认执行。
     /// </summary>
-    Task<ProviderExecutionResult?> ExecuteAsync(string sandboxId, string command, string? workingDirectory, int timeoutMs, CancellationToken ct) => Task.FromResult<ProviderExecutionResult?>(null);
+    Task<ProviderExecutionResult?> ExecuteAsync(SandboxId sandboxId, string command, string? workingDirectory, int timeoutMs, CancellationToken ct) => Task.FromResult<ProviderExecutionResult?>(null);
 
     /// <summary>
     /// 逐命令包装 — 返回可直接交给宿主 shell 执行的包装命令串（如 <c>bwrap ... -- sh -c ...</c>）。

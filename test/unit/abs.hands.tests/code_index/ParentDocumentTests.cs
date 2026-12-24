@@ -12,7 +12,7 @@ public sealed class ParentDocumentTests {
         int startLine = 1,
         int endLine = 50,
         string sourceText = "class Foo { }") => new() {
-        ChunkId = chunkId,
+        ChunkId = ChunkId.From(chunkId),
         FilePath = filePath,
         SymbolFqn = symbolFqn,
         StartLine = startLine,
@@ -23,7 +23,7 @@ public sealed class ParentDocumentTests {
     [Fact]
     public void Constructor_WithAllRequired_ShouldCreate() {
         var doc = CreateDoc();
-        doc.ChunkId.Should().Be("parent-chunk-001");
+        doc.ChunkId.Should().Be(ChunkId.From("parent-chunk-001"));
         doc.FilePath.Should().Be("test.cs");
         doc.SymbolFqn.Should().Be("Test.Foo");
         doc.StartLine.Should().Be(1);

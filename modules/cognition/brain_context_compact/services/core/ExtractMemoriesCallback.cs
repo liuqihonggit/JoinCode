@@ -75,7 +75,7 @@ public sealed partial class ExtractMemoriesCallback : ServiceEntity, IPostSampli
             MetaMemoryContract.GetIndexDisplayPath(), MetaMemoryContract.CountChars(indexRead.Content), maxChars, userPrompt.Length);
 
         return new ForkOptions {
-            ParentSessionId = context.SessionId ?? string.Empty,
+            ParentSessionId = context.SessionId?.Value ?? string.Empty,
             TaskDescription = userPrompt,
             AllowedTools = [MemoryToolNameEnumConstants.MemoryTopicWrite, MemoryToolNameEnumConstants.MemoryTopicArchive],
             UseExactTools = true,
@@ -99,7 +99,7 @@ public sealed partial class ExtractMemoriesCallback : ServiceEntity, IPostSampli
             metaPath, MetaMemoryContract.CountChars(currentContent), maxChars, userPrompt.Length);
 
         return new ForkOptions {
-            ParentSessionId = context.SessionId ?? string.Empty,
+            ParentSessionId = context.SessionId?.Value ?? string.Empty,
             TaskDescription = userPrompt,
             AllowedTools = [MemoryToolNameEnumConstants.MemoryMetaWrite],
             UseExactTools = true,
@@ -120,7 +120,7 @@ public sealed partial class ExtractMemoriesCallback : ServiceEntity, IPostSampli
         _logger?.LogDebug("ExtractMemories 提取提示词已构建，长度={Length}", userPrompt.Length);
 
         return new ForkOptions {
-            ParentSessionId = context.SessionId ?? string.Empty,
+            ParentSessionId = context.SessionId?.Value ?? string.Empty,
             TaskDescription = "extract_memories",
             AllowedTools = [FileToolNameEnumConstants.FileRead, SearchToolNameEnumConstants.Grep, SearchToolNameEnumConstants.Glob, FileToolNameEnumConstants.FileEdit],
             UseExactTools = true,

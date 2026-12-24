@@ -2,7 +2,7 @@ namespace JoinCode.ChatCommands;
 
 /// <summary>RenderOverview 渲染上下文 — 封装 12 个参数，消除 JCC1006 违规</summary>
 internal record class RenderOverviewContext(
-    string Version, string Cwd, string SessionId, DateTime StartedAt, TimeSpan Duration,
+    string Version, string Cwd, SessionId SessionId, DateTime StartedAt, TimeSpan Duration,
     string ProviderName, string CurrentModel, bool IsFastMode, string EffortLevel,
     string ApiStatus, string McpStatus, string MessageInfo);
 
@@ -82,7 +82,7 @@ public sealed class StatusCommand : ChatCommandBase {
 
     private static string BuildTokenInfo(ChatCommandContext context) {
         var services = context.GetCommandServices();
-        var sessionCost = services.CostTracker is not null && !string.IsNullOrEmpty(context.SessionId)
+        var sessionCost = services.CostTracker is not null && !context.SessionId.IsEmpty
             ? services.CostTracker.GetSessionStatistics(context.SessionId)
             : null;
         string tokenInfo;
@@ -123,7 +123,7 @@ public sealed class StatusCommand : ChatCommandBase {
         var panel = new TabPanel(
             ["概览", "Token 用量"],
             tabIndex => tabIndex switch {
-                0 => RenderOverview(new RenderOverviewContext(version, cwd, OrDash(context.SessionId), context.SessionStartedAt, duration, OrDash(providerName), DescribeModel(currentModel, provider, modelCount), isFastMode, effortLevel, apiStatus, mcpStatus, messageInfo)),
+                0 => RenderOverview(new RenderOverviewContext(version, cwd, context.SessionId, context.SessionStartedAt, duration, OrDash(providerName), DescribeModel(currentModel, provider, modelCount), isFastMode, effortLevel, apiStatus, mcpStatus, messageInfo)),
                 1 => RenderTokenUsage(tokenInfo),
                 _ => string.Empty
             });
@@ -159,7 +159,7 @@ public sealed class StatusCommand : ChatCommandBase {
         var sb = new StringBuilder();
         sb.AppendLine($"  版本:       {ctx.Version}");
         sb.AppendLine($"  工作目录:   {ctx.Cwd}");
-        sb.AppendLine($"  会话ID:     {ctx.SessionId}");
+        sb.AppendLine($"  会话ID:     {(ctx.SessionId.IsEmpty ? "-" : ctx.SessionId.ToString())}");
         sb.AppendLine($"  开始时间:   {ctx.StartedAt:yyyy-MM-dd HH:mm:ss} UTC");
         sb.AppendLine($"  持续时间:   {DurationFormatter.Format(ctx.Duration, new DurationFormatOptions { UseAbbreviations = false })}");
         sb.AppendLine($"  供应商:     {ctx.ProviderName}");

@@ -25,7 +25,8 @@ public sealed class DesktopSceneStatusToolHandlers {
     public async Task<ToolResult> StatusAsync(
         [McpToolParameter("场景 ID", Required = true)] string sceneId,
         CancellationToken cancellationToken = default) {
-        var state = await _stateStore.LoadAsync(sceneId, cancellationToken).ConfigureAwait(false);
+        var typedSceneId = SceneId.From(sceneId);
+        var state = await _stateStore.LoadAsync(typedSceneId, cancellationToken).ConfigureAwait(false);
         if (state is null)
             return ToolResultBuilder.Success().WithText($"场景 {sceneId} 不存在，请先调 desktop_look 创建场景。").Build();
 

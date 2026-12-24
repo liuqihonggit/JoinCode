@@ -10,7 +10,7 @@ public sealed class UserPromptSubmitHookRunnerTests
     [Fact]
     public async Task RunAsync_NullOrchestrator_ReturnsEmptyOutcome()
     {
-        var outcome = await UserPromptSubmitHookRunner.RunAsync(null, "hi", "s1", CancellationToken.None);
+        var outcome = await UserPromptSubmitHookRunner.RunAsync(null, "hi", SessionId.From("s1"), CancellationToken.None);
 
         Assert.False(outcome.Blocked);
         Assert.Null(outcome.AdditionalContext);
@@ -26,7 +26,7 @@ public sealed class UserPromptSubmitHookRunnerTests
             new HookResult { Outcome = HookOutcome.Success, SystemMessage = "旁白一" },
             new HookResult { Outcome = HookOutcome.Success, SystemMessage = "旁白二" });
 
-        var outcome = await UserPromptSubmitHookRunner.RunAsync(orchestrator, "hi", "s1", CancellationToken.None);
+        var outcome = await UserPromptSubmitHookRunner.RunAsync(orchestrator, "hi", SessionId.From("s1"), CancellationToken.None);
 
         Assert.False(outcome.Blocked);
         Assert.Equal("上下文注入", outcome.AdditionalContext);
@@ -44,7 +44,7 @@ public sealed class UserPromptSubmitHookRunnerTests
             SystemMessage = "不应被采纳的旁白",
         });
 
-        var outcome = await UserPromptSubmitHookRunner.RunAsync(orchestrator, "hi", "s1", CancellationToken.None);
+        var outcome = await UserPromptSubmitHookRunner.RunAsync(orchestrator, "hi", SessionId.From("s1"), CancellationToken.None);
 
         Assert.True(outcome.Blocked);
         Assert.Empty(outcome.SystemNotices);
@@ -57,7 +57,7 @@ public sealed class UserPromptSubmitHookRunnerTests
         var orchestrator = new FakeHookOrchestrator(
             new HookResult { Outcome = HookOutcome.Success, AdditionalContext = string.Empty, SystemMessage = string.Empty });
 
-        var outcome = await UserPromptSubmitHookRunner.RunAsync(orchestrator, "hi", "s1", CancellationToken.None);
+        var outcome = await UserPromptSubmitHookRunner.RunAsync(orchestrator, "hi", SessionId.From("s1"), CancellationToken.None);
 
         Assert.False(outcome.Blocked);
         Assert.Null(outcome.AdditionalContext);
@@ -79,7 +79,7 @@ public sealed class UserPromptSubmitHookRunnerTests
             HookEvent hookEvent,
             Dictionary<string, JsonElement> payload,
             string? matcher = null,
-            string? sessionId = null,
+            SessionId? sessionId = null,
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default) {
             LastEvent = hookEvent;
             LastPrompt = payload.TryGetValue("prompt", out var prompt) ? prompt.GetString() : null;

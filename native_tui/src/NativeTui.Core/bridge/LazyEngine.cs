@@ -8,7 +8,7 @@ namespace NativeTui.Core.Bridge;
 internal sealed class LazyEngine : IReplEngine
 {
     private IReplEngine? _real;
-    private readonly ConcurrentQueue<(string Text, IReadOnlyList<BridgeImageAttachment>? Images, string QueryId)> _pendingSubmit = new();
+    private readonly ConcurrentQueue<(string Text, IReadOnlyList<BridgeImageAttachment>? Images, QueryId QueryId)> _pendingSubmit = new();
     private readonly ConcurrentQueue<BridgeEvent> _pendingEvents = new();
     private int _draining;
 
@@ -28,11 +28,11 @@ internal sealed class LazyEngine : IReplEngine
         if (Volatile.Read(ref _real) is null) _pendingEvents.Enqueue(new BridgeEvent.Error(message));
     }
 
-    public string Submit(string text) => Submit(text, null, null);
+    public QueryId Submit(string text) => Submit(text, null, null);
 
-    public string Submit(string text, IReadOnlyList<BridgeImageAttachment>? images, string? queryId = null)
+    public QueryId Submit(string text, IReadOnlyList<BridgeImageAttachment>? images, QueryId? queryId = null)
     {
-        var effective = string.IsNullOrWhiteSpace(queryId) ? QueryIdFactory.New() : queryId;
+        var effective = queryId is null || queryId.IsEmpty ? QueryId.New() : queryId;
         // 一律先入队再冲刷：FIFO 保证预热期排队的消息先于就绪后的新消息送达；queryId 随排队保留（ADR 0165）
         _pendingSubmit.Enqueue((text, images, effective));
         if (Volatile.Read(ref _real) is { } real) FlushPendingSubmits(real);
@@ -56,7 +56,7 @@ internal sealed class LazyEngine : IReplEngine
         if (!_pendingSubmit.IsEmpty) FlushPendingSubmits(real);
     }
 
-    public void Interrupt(string? queryId = null) => Volatile.Read(ref _real)?.Interrupt(queryId);
+    public void Interrupt(QueryId? queryId = null) => Volatile.Read(ref _real)?.Interrupt(queryId);
 
     public void SetPermissionMode(string mode) => Volatile.Read(ref _real)?.SetPermissionMode(mode);
 

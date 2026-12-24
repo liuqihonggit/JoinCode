@@ -10,7 +10,7 @@ public interface ITeammateReconnectService {
     /// <summary>从会话转录恢复团队上下文。</summary>
     /// <param name="sessionId">会话标识。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    Task<TeamContext?> RestoreFromTranscriptAsync(string sessionId, CancellationToken cancellationToken = default);
+    Task<TeamContext?> RestoreFromTranscriptAsync(SessionId sessionId, CancellationToken cancellationToken = default);
 
     /// <summary>重连指定队友。</summary>
     /// <param name="teamId">团队标识。</param>
@@ -53,7 +53,7 @@ public sealed class ReconnectTeammateEntry {
     /// <summary>获取工作模式。</summary>
     public string? Mode { get; init; }
     /// <summary>获取会话标识。</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
     /// <summary>获取工作树路径。</summary>
     public string? WorktreePath { get; init; }
 }

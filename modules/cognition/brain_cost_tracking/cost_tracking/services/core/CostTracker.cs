@@ -61,7 +61,7 @@ public sealed partial class CostTracker : IAsyncDisposable, ICostTracker {
     /// <param name="promptTokens">Prompt Token 数量</param>
     /// <param name="completionTokens">Completion Token 数量</param>
     /// <param name="sessionId">会话标识（可选，默认使用全局会话标识）</param>
-    public void RecordUsage(string model, int promptTokens, int completionTokens, string? sessionId = null) {
+    public void RecordUsage(string model, int promptTokens, int completionTokens, SessionId? sessionId = null) {
         RecordUsage(model, promptTokens, completionTokens, 0, 0, 0, sessionId);
     }
 
@@ -74,7 +74,7 @@ public sealed partial class CostTracker : IAsyncDisposable, ICostTracker {
     /// <param name="cacheCreationTokens">缓存创建 Token 数量</param>
     /// <param name="cacheReadTokens">缓存读取 Token 数量</param>
     /// <param name="sessionId">会话标识（可选，默认使用全局会话标识）</param>
-    public void RecordUsage(string model, int promptTokens, int completionTokens, int cacheCreationTokens, int cacheReadTokens, string? sessionId = null) {
+    public void RecordUsage(string model, int promptTokens, int completionTokens, int cacheCreationTokens, int cacheReadTokens, SessionId? sessionId = null) {
         RecordUsage(model, promptTokens, completionTokens, cacheCreationTokens, cacheReadTokens, 0, sessionId);
     }
 
@@ -88,7 +88,7 @@ public sealed partial class CostTracker : IAsyncDisposable, ICostTracker {
     /// <param name="cacheReadTokens">缓存读取 Token 数量</param>
     /// <param name="apiDurationMs">API 调用耗时（毫秒）</param>
     /// <param name="sessionId">会话标识（可选，默认使用全局会话标识）</param>
-    public void RecordUsage(string model, int promptTokens, int completionTokens, int cacheCreationTokens, int cacheReadTokens, double apiDurationMs, string? sessionId = null) {
+    public void RecordUsage(string model, int promptTokens, int completionTokens, int cacheCreationTokens, int cacheReadTokens, double apiDurationMs, SessionId? sessionId = null) {
         var record = new TokenUsageRecord {
             Timestamp = _stats.CurrentTime,
             Model = model,
@@ -96,7 +96,7 @@ public sealed partial class CostTracker : IAsyncDisposable, ICostTracker {
             CompletionTokens = completionTokens,
             CacheCreationTokens = cacheCreationTokens,
             CacheReadTokens = cacheReadTokens,
-            SessionId = sessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId,
+            SessionId = sessionId ?? SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId),
             CostUsd = CalculateCost(model, promptTokens, completionTokens, cacheCreationTokens, cacheReadTokens),
             ApiDurationMs = apiDurationMs
         };
@@ -130,7 +130,7 @@ public sealed partial class CostTracker : IAsyncDisposable, ICostTracker {
     /// </summary>
     /// <param name="sessionId">会话标识</param>
     /// <returns>会话成本统计信息；若会话不存在则返回空统计</returns>
-    public CostStatistics GetSessionStatistics(string sessionId) {
+    public CostStatistics GetSessionStatistics(SessionId sessionId) {
         if (!_store.TryGetSessionRecords(sessionId, out var records))
             return new CostStatistics();
         return CalculateStatistics(records);

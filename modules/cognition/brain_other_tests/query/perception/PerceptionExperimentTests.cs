@@ -7,7 +7,7 @@ public sealed class PerceptionExperimentTests {
         var experiment = GetExperiment();
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < 200; i++) {
-            var sessionId = $"session-{i}";
+            var sessionId = SessionId.From($"session-{i}");
             var first = PerceptionExperimentAssigner.Assign(experiment, sessionId);
             var second = PerceptionExperimentAssigner.Assign(experiment, sessionId);
             first.Id.Should().Be(second.Id);
@@ -37,13 +37,13 @@ public sealed class PerceptionExperimentTests {
     public async Task ExperimentFlow_RecordsAssignmentExposureDecisionExecution_AndBuildsReport() {
         var experiment = GetExperiment();
         var sessionId = Enumerable.Range(0, 500)
-            .Select(index => $"exp-session-{index}")
+            .Select(index => SessionId.From($"exp-session-{index}"))
             .First(candidate => PerceptionExperimentAssigner.Assign(experiment, candidate).Id == PerceptionExperimentVariants.Treatment);
         var fs = new IO.FileSystem.InMemoryFileSystem();
-        var ledger = new PerceptionLedger("/ledger", fs, sessionId, "query-1");
+        var ledger = new PerceptionLedger("/ledger", fs, sessionId, QueryId.From("query-1"));
         var session = new PerceptionSession(
             [new CatalogRecommendationSource()], backgroundAlreadyInjected: false,
-            perceptionLedger: ledger, sessionId: sessionId, queryId: "query-1",
+            perceptionLedger: ledger, sessionId: sessionId, queryId: QueryId.From("query-1"),
             recommendationProtocolEnabled: true, experimentEnabled: true);
 
         var text = session.Consume(await session.CollectAsync());

@@ -19,7 +19,7 @@ public sealed class ExtractionResultTests {
     [Fact]
     public void Chunks_CanBeProvided() {
         var chunk = new ChunkInfo {
-            ChunkId = "c1",
+            ChunkId = ChunkId.From("c1"),
             SymbolFqn = "Test.Foo",
             Kind = SymbolKind.Method,
             FilePath = "test.cs",
@@ -36,7 +36,7 @@ public sealed class ExtractionResultTests {
             Chunks = [chunk]
         };
         result.Chunks.Should().HaveCount(1);
-        result.Chunks[0].ChunkId.Should().Be("c1");
+        result.Chunks[0].ChunkId.Should().Be(ChunkId.From("c1"));
     }
 
     [Fact]

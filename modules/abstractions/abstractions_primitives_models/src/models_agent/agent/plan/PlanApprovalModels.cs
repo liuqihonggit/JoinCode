@@ -33,7 +33,7 @@ public sealed class PlanApprovalRequestMessage {
     /// <summary>
     /// 请求 ID — 用于关联审批响应
     /// </summary>
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
 }
 
 /// <summary>
@@ -59,7 +59,7 @@ public sealed class PlanApprovalResponseMessage {
     /// <summary>
     /// 关联的请求 ID
     /// </summary>
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
 
     /// <summary>
     /// 是否批准

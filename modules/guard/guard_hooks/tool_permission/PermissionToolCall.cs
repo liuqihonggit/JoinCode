@@ -17,10 +17,10 @@ public sealed record PermissionToolCall {
     /// <summary>
     /// 消息ID
     /// </summary>
-    public required string MessageId { get; init; }
+    public required MessageId MessageId { get; init; }
 
     /// <summary>
     /// 工具使用ID
     /// </summary>
-    public required string ToolUseId { get; init; }
+    public required ToolUseId ToolUseId { get; init; }
 }

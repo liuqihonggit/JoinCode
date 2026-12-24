@@ -12,7 +12,7 @@ internal sealed record BridgeSessionState {
     public required DateTime StartTime { get; init; }
 
     /// <summary>工作 ID</summary>
-    public required string WorkId { get; init; }
+    public required WorkId WorkId { get; init; }
 
     /// <summary>入口令牌（可选）</summary>
     public string? IngressToken { get; init; }

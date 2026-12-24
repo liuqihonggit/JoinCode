@@ -15,10 +15,10 @@ public sealed partial class FileSessionMetaStore : ServiceEntity, ISessionMetaSt
         _directoryPath = directoryPath ?? Path.Combine(AppDataConstants.Paths.JccDirectory, AppDataConstants.SessionsFolderName);
     }
 
-    private string GetFilePath(string sessionId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    private string GetFilePath(SessionId sessionId) {
+        if (sessionId.IsEmpty) throw new ArgumentException("会话标识不能为空", nameof(sessionId));
 
-        foreach (var c in sessionId) {
+        foreach (var c in sessionId.Value) {
             if (!char.IsLetterOrDigit(c) && c != '-' && c != '_') {
                 throw new ArgumentException($"Session ID contains invalid character: '{c}'", nameof(sessionId));
             }
@@ -30,7 +30,7 @@ public sealed partial class FileSessionMetaStore : ServiceEntity, ISessionMetaSt
     /// <summary>
     /// 从文件加载指定会话的元数据，文件不存在或解析失败时返回 null。
     /// </summary>
-    public async Task<SessionMeta?> LoadAsync(string sessionId, CancellationToken cancellationToken = default) {
+    public async Task<SessionMeta?> LoadAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
         var filePath = GetFilePath(sessionId);
 
         if (!_fs.FileExists(filePath)) {
@@ -48,7 +48,7 @@ public sealed partial class FileSessionMetaStore : ServiceEntity, ISessionMetaSt
     /// <summary>
     /// 将会话元数据序列化并写入文件，目录不存在时自动创建。
     /// </summary>
-    public async Task SaveAsync(string sessionId, SessionMeta meta, CancellationToken cancellationToken = default) {
+    public async Task SaveAsync(SessionId sessionId, SessionMeta meta, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(meta);
 
         DirectoryHelper.EnsureDirectoryExists(_fs, _directoryPath);

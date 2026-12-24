@@ -34,7 +34,7 @@ public sealed class BridgeCoreParams {
     public required Func<string?> GetAccessToken { get; init; }
 
     /// <summary>创建会话 — 对齐 TS 端 createSession(environmentId, title, gitRepoUrl, branch)</summary>
-    public required Func<string, string, string?, string, CancellationToken, Task<string?>> CreateSession { get; init; }
+    public required Func<EnvironmentId, string, string?, string, CancellationToken, Task<string?>> CreateSession { get; init; }
 
     /// <summary>归档会话 — 对齐 TS 端 archiveSession(sessionId)</summary>
     public required Func<string, CancellationToken, Task> ArchiveSession { get; init; }

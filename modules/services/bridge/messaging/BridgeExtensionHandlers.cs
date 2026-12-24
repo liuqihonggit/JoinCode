@@ -39,12 +39,12 @@ public sealed class AuthHandler : ControlRequestHandlerBase {
         var validationResult = _jwtService.ValidateToken(token);
 
         return Task.FromResult(new ControlResponse {
-            Id = Guid.NewGuid().ToString("N"),
-            RequestId = request.Id,
+            Id = MessageId.New(),
+            RequestId = RequestId.From(request.Id.Value),
             Success = validationResult.IsValid,
             Result = validationResult.IsValid
                 ? JsonSerializer.SerializeToElement(
-                    new AuthVerifyResultData { ClientId = validationResult.Payload?.Sub ?? string.Empty, IsValid = true },
+                    new AuthVerifyResultData { ClientId = ClientId.From(validationResult.Payload?.Sub), IsValid = true },
                     BridgeJsonContext.Default.AuthVerifyResultData)
                 : null,
             Error = validationResult.IsValid ? null : validationResult.Error
@@ -82,11 +82,11 @@ public sealed class SessionHandler : ControlRequestHandlerBase {
 
         switch (action) {
             case "create": {
-                var clientId = GetRequiredString(parameters, "clientId");
-                if (string.IsNullOrWhiteSpace(clientId))
+                var clientIdRaw = GetRequiredString(parameters, "clientId");
+                if (string.IsNullOrWhiteSpace(clientIdRaw))
                     return CreateErrorResponse(request, "Missing 'clientId' parameter");
 
-                var session = await _sessionRunner.StartSessionAsync(clientId, cancellationToken: cancellationToken).ConfigureAwait(false);
+                var session = await _sessionRunner.StartSessionAsync(ClientId.From(clientIdRaw), cancellationToken: cancellationToken).ConfigureAwait(false);
                 return CreateSuccessResponse(request, JsonSerializer.SerializeToElement(
                     new SessionManageResultData { SessionId = session.SessionId, Status = session.Status.ToString() },
                     BridgeJsonContext.Default.SessionManageResultData));
@@ -97,7 +97,7 @@ public sealed class SessionHandler : ControlRequestHandlerBase {
                 if (string.IsNullOrWhiteSpace(sessionId))
                     return CreateErrorResponse(request, "Missing 'sessionId' parameter");
 
-                await _sessionRunner.StopSessionAsync(sessionId, cancellationToken).ConfigureAwait(false);
+                await _sessionRunner.StopSessionAsync(SessionId.From(sessionId), cancellationToken).ConfigureAwait(false);
                 return CreateSuccessResponse(request);
             }
 
@@ -106,7 +106,7 @@ public sealed class SessionHandler : ControlRequestHandlerBase {
                 if (string.IsNullOrWhiteSpace(sessionId))
                     return CreateErrorResponse(request, "Missing 'sessionId' parameter");
 
-                var keptAlive = await _sessionRunner.KeepAliveAsync(sessionId, cancellationToken).ConfigureAwait(false);
+                var keptAlive = await _sessionRunner.KeepAliveAsync(SessionId.From(sessionId), cancellationToken).ConfigureAwait(false);
                 return keptAlive
                     ? CreateSuccessResponse(request)
                     : CreateErrorResponse(request, "Session not found or already closed");
@@ -300,7 +300,7 @@ public sealed class PeerHandler : ControlRequestHandlerBase {
                 if (string.IsNullOrWhiteSpace(sessionId))
                     return CreateErrorResponse(request, "Missing 'sessionId' parameter");
 
-                await _peerSessionManager.ClosePeerSessionAsync(sessionId, cancellationToken).ConfigureAwait(false);
+                await _peerSessionManager.ClosePeerSessionAsync(SessionId.From(sessionId), cancellationToken).ConfigureAwait(false);
                 return CreateSuccessResponse(request);
             }
 

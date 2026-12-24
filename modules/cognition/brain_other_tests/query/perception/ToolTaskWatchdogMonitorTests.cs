@@ -9,7 +9,7 @@ public sealed class ToolTaskWatchdogMonitorTests {
     [Fact]
     public async Task Scan_SuspectThenEscalate_WakesOncePerTransitionAndTicketPersists() {
         var host = new Mock<IToolTaskHost>();
-        host.SetupSequence(h => h.List(It.IsAny<string?>()))
+        host.SetupSequence(h => h.List(It.IsAny<SessionId?>()))
             .Returns([Snapshot(TimeSpan.FromMinutes(6))])
             .Returns([Snapshot(TimeSpan.FromMinutes(6))])
             .Returns([Snapshot(TimeSpan.FromHours(1.2))])
@@ -43,7 +43,7 @@ public sealed class ToolTaskWatchdogMonitorTests {
     [Fact]
     public async Task Start_Loop_ProactivelyWakesIdleSessionWithoutQuery() {
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([Snapshot(TimeSpan.FromMinutes(6))]);
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([Snapshot(TimeSpan.FromMinutes(6))]);
         var waker = new RecordingWaker();
         var monitor = CreateMonitor(host.Object, waker);
 
@@ -51,7 +51,7 @@ public sealed class ToolTaskWatchdogMonitorTests {
         var reason = await waker.FirstWake.Task.WaitAsync(TimeSpan.FromSeconds(3));
 
         reason.Should().Be(WakeReason.ToolWarning);
-        waker.Calls.Should().ContainSingle().Which.SessionId.Should().Be("session-a");
+        waker.Calls.Should().ContainSingle().Which.SessionId.Should().Be(SessionId.From("session-a"));
         await monitor.StopAsync();
         await monitor.StopAsync();
         waker.Calls.Should().ContainSingle("重复扫描不重复唤醒，StopAsync 幂等");
@@ -60,7 +60,7 @@ public sealed class ToolTaskWatchdogMonitorTests {
     [Fact]
     public async Task TerminalTask_ClosesTicketAndClearsWatchdogState() {
         var host = new Mock<IToolTaskHost>();
-        host.SetupSequence(h => h.List(It.IsAny<string?>()))
+        host.SetupSequence(h => h.List(It.IsAny<SessionId?>()))
             .Returns([Snapshot(TimeSpan.FromHours(1.2))])
             .Returns([Snapshot(TimeSpan.FromHours(1.2), ToolTaskStatus.Cancelled)]);
         var monitor = CreateMonitor(host.Object, new RecordingWaker());
@@ -77,7 +77,7 @@ public sealed class ToolTaskWatchdogMonitorTests {
     [Fact]
     public async Task SourceProjection_SharesResidentMonitorAcrossQueries() {
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([Snapshot(TimeSpan.FromHours(1.2))]);
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([Snapshot(TimeSpan.FromHours(1.2))]);
         var waker = new RecordingWaker();
         var monitor = CreateMonitor(host.Object, waker);
         var firstQuery = new ToolTaskWatchdogSource(monitor);
@@ -95,7 +95,7 @@ public sealed class ToolTaskWatchdogMonitorTests {
     [Fact]
     public async Task Escalated_WhenWakeHasNoTarget_EnqueuesHardLimitNotice() {
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([Snapshot(TimeSpan.FromHours(1.2))]);
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([Snapshot(TimeSpan.FromHours(1.2))]);
         var waker = new RecordingWaker { Outcome = WakeOutcome.NoTarget };
         var queue = new RecordingQueue();
         var monitor = new ToolTaskWatchdogMonitor(
@@ -112,7 +112,7 @@ public sealed class ToolTaskWatchdogMonitorTests {
     [Fact]
     public async Task AutoRecovery_RestartsReadOnlyTaskOnceAndWakesCompletion() {
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([Snapshot(TimeSpan.FromHours(1.2), toolName: "read_file")]);
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([Snapshot(TimeSpan.FromHours(1.2), toolName: "read_file")]);
         host.Setup(h => h.TryRestart(TaskId.From("tooltask-slow")))
             .Returns(new ToolTaskHandle(TaskId.From("tooltask-new"), Task.FromResult(Text("recovered"))));
         var waker = new RecordingWaker();
@@ -141,7 +141,7 @@ public sealed class ToolTaskWatchdogMonitorTests {
 
     private static ToolTaskSnapshot Snapshot(
         TimeSpan elapsed, ToolTaskStatus status = ToolTaskStatus.Running, string toolName = "write") =>
-        new(TaskId.From("tooltask-slow"), toolName, "file", "session-a",
+        new(TaskId.From("tooltask-slow"), toolName, "file", SessionId.From("session-a"),
             DateTimeOffset.UtcNow - elapsed, status, elapsed, null, null);
 
     private static async Task WaitUntilAsync(Func<bool> condition) {
@@ -154,13 +154,13 @@ public sealed class ToolTaskWatchdogMonitorTests {
     }
 
     private sealed class RecordingWaker : IAgentWaker {
-        private readonly ConcurrentQueue<(string SessionId, WakeReason Reason, string Text)> _calls = new();
+        private readonly ConcurrentQueue<(SessionId SessionId, WakeReason Reason, string Text)> _calls = new();
 
         public WakeOutcome Outcome { get; set; } = WakeOutcome.StartedTurn;
         public TaskCompletionSource<WakeReason> FirstWake { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public IReadOnlyList<(string SessionId, WakeReason Reason, string Text)> Calls => _calls.ToArray();
+        public IReadOnlyList<(SessionId SessionId, WakeReason Reason, string Text)> Calls => _calls.ToArray();
 
-        public Task<WakeOutcome> WakeAsync(string sessionId, WakeReason reason, string text, CancellationToken ct = default) {
+        public Task<WakeOutcome> WakeAsync(SessionId sessionId, WakeReason reason, string text, CancellationToken ct = default) {
             _calls.Enqueue((sessionId, reason, text));
             FirstWake.TrySetResult(reason);
             return Task.FromResult(Outcome);

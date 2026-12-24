@@ -1,4 +1,4 @@
-namespace JoinCode.Abstractions.Security.Sandbox;
+﻿namespace JoinCode.Abstractions.Security.Sandbox;
 
 public interface ISandboxManager : IAsyncDisposable {
     /// <summary>获取当前活跃的沙箱提供器。</summary>
@@ -10,7 +10,7 @@ public interface ISandboxManager : IAsyncDisposable {
     /// <summary>获取当前沙箱信息。</summary>
     SandboxInfo? CurrentSandbox { get; }
     /// <summary>获取当前沙箱标识。</summary>
-    string? CurrentSandboxId { get; }
+    SandboxId? CurrentSandboxId { get; }
     /// <summary>获取健康状态。</summary>
     SandboxHealthState HealthState { get; }
     /// <summary>是否存在可执行逐命令包装的提供器（sandbox.enabled 且未进会话沙箱时使用）。</summary>
@@ -53,14 +53,14 @@ public interface ISandboxManager : IAsyncDisposable {
     /// <summary>销毁指定沙箱。</summary>
     /// <param name="sandboxId">沙箱标识。</param>
     /// <param name="ct">取消令牌。</param>
-    Task DestroySandboxAsync(string sandboxId, CancellationToken ct = default);
+    Task DestroySandboxAsync(SandboxId sandboxId, CancellationToken ct = default);
     /// <summary>获取指定沙箱信息。</summary>
     /// <param name="sandboxId">沙箱标识。</param>
-    SandboxInfo? GetSandboxInfo(string sandboxId);
+    SandboxInfo? GetSandboxInfo(SandboxId sandboxId);
     /// <summary>将路径解析为指定沙箱内路径。</summary>
     /// <param name="path">原始路径。</param>
     /// <param name="sandboxId">沙箱标识。</param>
-    string ResolvePath(string path, string sandboxId);
+    string ResolvePath(string path, SandboxId sandboxId);
 
     /// <summary>尝试进入沙箱,失败时回退。</summary>
     /// <param name="options">沙箱选项。</param>
@@ -75,7 +75,7 @@ public interface ISandboxManager : IAsyncDisposable {
     /// <param name="executionId">执行标识。</param>
     /// <param name="action">执行动作。</param>
     /// <param name="ct">取消令牌。</param>
-    Task<SandboxExecutionResult> ContinueExecutionAsync(string executionId, string action, CancellationToken ct = default);
+    Task<SandboxExecutionResult> ContinueExecutionAsync(ExecutionId executionId, string action, CancellationToken ct = default);
 
     /// <summary>
     /// 逐命令沙箱包装 — 选择一个具备真隔离能力的 provider 包装命令；

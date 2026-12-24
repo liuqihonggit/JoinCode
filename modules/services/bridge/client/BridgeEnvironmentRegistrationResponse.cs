@@ -6,7 +6,7 @@ namespace Core.Bridge;
 public sealed partial class BridgeEnvironmentRegistrationResponse {
     /// <summary>环境 ID</summary>
     [JsonPropertyName("environment_id")]
-    public required string EnvironmentId { get; init; }
+    public required EnvironmentId EnvironmentId { get; init; }
 
     /// <summary>Bridge ID</summary>
     [JsonPropertyName("bridge_id")]

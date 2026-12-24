@@ -16,7 +16,7 @@ public sealed class ToolTaskHostTests {
         var finish = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var handle = host.Start(
-            new ToolTaskStartOptions("shell_bash", "shell", "session-a"),
+            new ToolTaskStartOptions("shell_bash", "shell", SessionId.From("session-a")),
             async _ => {
                 started.TrySetResult(true);
                 await finish.Task;
@@ -46,7 +46,7 @@ public sealed class ToolTaskHostTests {
         var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
 
         var handle = host.Start(
-            new ToolTaskStartOptions("github_pr_view", "github", "session-a"),
+            new ToolTaskStartOptions("github_pr_view", "github", SessionId.From("session-a")),
             _ => Task.FromResult(Text("ok")));
 
         var result = await handle.Completion;
@@ -57,7 +57,7 @@ public sealed class ToolTaskHostTests {
         Assert.Equal(ToolTaskStatus.Completed, snapshot.Status);
         Assert.Equal("github_pr_view", snapshot.ToolName);
         Assert.Equal("github", snapshot.GroupId);
-        Assert.Equal("session-a", snapshot.SessionId);
+        Assert.Equal(SessionId.From("session-a"), snapshot.SessionId!.Value);
         Assert.Same(result, snapshot.Result);
     }
 
@@ -67,12 +67,12 @@ public sealed class ToolTaskHostTests {
         var completion = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
         var handle = host.Start(
-            new ToolTaskStartOptions("write", "file", "session-a", ProgressSink: sink),
+            new ToolTaskStartOptions("write", "file", SessionId.From("session-a"), ProgressSink: sink),
             _ => completion.Task);
 
         sink.Report(new ToolProgressData {
             ProgressType = "write_progress",
-            ToolUseId = "call-1",
+            ToolUseId = ToolUseId.From("call-1"),
             Message = "已写入 50%",
         });
         var snapshot = host.TryGet(handle.TaskId);
@@ -92,7 +92,7 @@ public sealed class ToolTaskHostTests {
         var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
 
         var handle = host.Start(
-            new ToolTaskStartOptions("web_fetch", "web", "session-a", Lifecycle: lifecycle),
+            new ToolTaskStartOptions("web_fetch", "web", SessionId.From("session-a"), Lifecycle: lifecycle),
             _ => Task.FromResult(Text("ok")));
         await handle.Completion;
 
@@ -105,7 +105,7 @@ public sealed class ToolTaskHostTests {
         var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
 
         var handle = host.Start(
-            new ToolTaskStartOptions("media_voice_transcribe", "media", "session-a"),
+            new ToolTaskStartOptions("media_voice_transcribe", "media", SessionId.From("session-a")),
             _ => throw new InvalidOperationException("模型不可用"));
 
         var result = await handle.Completion;
@@ -123,7 +123,7 @@ public sealed class ToolTaskHostTests {
         var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var handle = host.Start(
-            new ToolTaskStartOptions("shell_bash", "shell", "session-a"),
+            new ToolTaskStartOptions("shell_bash", "shell", SessionId.From("session-a")),
             async cancellationToken => {
                 started.TrySetResult(true);
                 await Task.Delay(Timeout.Infinite, cancellationToken);
@@ -142,7 +142,7 @@ public sealed class ToolTaskHostTests {
     [Fact]
     public async Task TryCancel_AfterTerminal_ReturnsFalse() {
         var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
-        var handle = host.Start(new ToolTaskStartOptions("web_fetch", "web", "s"), _ => Task.FromResult(Text("done")));
+        var handle = host.Start(new ToolTaskStartOptions("web_fetch", "web", SessionId.From("s")), _ => Task.FromResult(Text("done")));
         await handle.Completion;
 
         Assert.False(host.TryCancel(handle.TaskId));
@@ -152,12 +152,12 @@ public sealed class ToolTaskHostTests {
     [Fact]
     public async Task List_FiltersBySession() {
         var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
-        var first = host.Start(new ToolTaskStartOptions("a", "web", "s1"), _ => Task.FromResult(Text("a")));
-        var second = host.Start(new ToolTaskStartOptions("b", "web", "s2"), _ => Task.FromResult(Text("b")));
+        var first = host.Start(new ToolTaskStartOptions("a", "web", SessionId.From("s1")), _ => Task.FromResult(Text("a")));
+        var second = host.Start(new ToolTaskStartOptions("b", "web", SessionId.From("s2")), _ => Task.FromResult(Text("b")));
         await Task.WhenAll(first.Completion, second.Completion);
 
-        Assert.Single(host.List("s1"));
-        Assert.Single(host.List("s2"));
+        Assert.Single(host.List(SessionId.From("s1")));
+        Assert.Single(host.List(SessionId.From("s2")));
         Assert.Equal(2, host.List(null).Count);
         Assert.Equal(2, host.List().Count);
     }
@@ -169,14 +169,14 @@ public sealed class ToolTaskHostTests {
         var otherStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var doomed = host.Start(
-            new ToolTaskStartOptions("shell_bash", "shell", "s1"),
+            new ToolTaskStartOptions("shell_bash", "shell", SessionId.From("s1")),
             async cancellationToken => {
                 started.TrySetResult(true);
                 await Task.Delay(Timeout.Infinite, cancellationToken);
                 return Text("不应到达");
             });
         var survivor = host.Start(
-            new ToolTaskStartOptions("shell_bash", "shell", "s2"),
+            new ToolTaskStartOptions("shell_bash", "shell", SessionId.From("s2")),
             async cancellationToken => {
                 otherStarted.TrySetResult(true);
                 await Task.Delay(Timeout.Infinite, cancellationToken);
@@ -185,14 +185,14 @@ public sealed class ToolTaskHostTests {
 
         await Task.WhenAll(started.Task, otherStarted.Task);
 
-        Assert.Equal(1, host.CancelSession("s1"));
+        Assert.Equal(1, host.CancelSession(SessionId.From("s1")));
         _ = await doomed.Completion;
 
         // s1 的条目被清表：不会再出现在列表里，也不会查出快照。
-        Assert.Empty(host.List("s1"));
+        Assert.Empty(host.List(SessionId.From("s1")));
         Assert.Null(host.TryGet(doomed.TaskId));
         // s2 的任务仍在跑，不受影响。
-        Assert.Single(host.List("s2"));
+        Assert.Single(host.List(SessionId.From("s2")));
         Assert.True(host.TryCancel(survivor.TaskId));
         _ = await survivor.Completion;
     }
@@ -203,14 +203,14 @@ public sealed class ToolTaskHostTests {
         var startedA = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var startedB = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var doomed = host.Start(
-            new ToolTaskStartOptions("shell_bash", "shell", "session-a", OwnerAgentId: "agent-a", Bot: "code"),
+            new ToolTaskStartOptions("shell_bash", "shell", SessionId.From("session-a"), OwnerAgentId: "agent-a", Bot: "code"),
             async cancellationToken => {
                 startedA.TrySetResult(true);
                 await Task.Delay(Timeout.Infinite, cancellationToken);
                 return Text("不应到达");
             });
         var survivor = host.Start(
-            new ToolTaskStartOptions("shell_bash", "shell", "session-a", OwnerAgentId: "agent-b", Bot: "explore"),
+            new ToolTaskStartOptions("shell_bash", "shell", SessionId.From("session-a"), OwnerAgentId: "agent-b", Bot: "explore"),
             async cancellationToken => {
                 startedB.TrySetResult(true);
                 await Task.Delay(Timeout.Infinite, cancellationToken);
@@ -221,9 +221,9 @@ public sealed class ToolTaskHostTests {
         var ownedSnapshot = Assert.IsType<ToolTaskSnapshot>(host.TryGet(doomed.TaskId));
         Assert.Equal("agent-a", ownedSnapshot.OwnerAgentId);
         Assert.Equal("code", ownedSnapshot.Bot);
-        Assert.Equal(2, host.List("session-a").Count);
+        Assert.Equal(2, host.List(SessionId.From("session-a")).Count);
         Assert.Single(host.List(agentId: AgentId.From("agent-a")));
-        Assert.Single(host.List("session-a", AgentId.From("agent-b")));
+        Assert.Single(host.List(SessionId.From("session-a"), AgentId.From("agent-b")));
 
         Assert.Equal(1, host.CancelByAgent(AgentId.From("agent-a")));
         Assert.Equal(0, host.CancelByAgent(AgentId.From("agent-a")));
@@ -244,7 +244,7 @@ public sealed class ToolTaskHostTests {
     public async Task CancelByAgent_SkipsTerminalEntriesButStillRemovesThem() {
         var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
         var completed = host.Start(
-            new ToolTaskStartOptions("read_file", "file", "session-a", OwnerAgentId: "agent-a", Bot: "code"),
+            new ToolTaskStartOptions("read_file", "file", SessionId.From("session-a"), OwnerAgentId: "agent-a", Bot: "code"),
             _ => Task.FromResult(Text("done")));
         await completed.Completion;
 
@@ -259,7 +259,7 @@ public sealed class ToolTaskHostTests {
         var attempts = 0;
         var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var handle = host.Start(
-            new ToolTaskStartOptions("read_file", "file", "session-a"),
+            new ToolTaskStartOptions("read_file", "file", SessionId.From("session-a")),
             async cancellationToken => {
                 if (Interlocked.Increment(ref attempts) == 1) {
                     started.TrySetResult(true);
@@ -287,7 +287,7 @@ public sealed class ToolTaskHostTests {
     [Fact]
     public async Task TryRestart_TerminalOrUnknown_ReturnsNull() {
         var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
-        var handle = host.Start(new ToolTaskStartOptions("read_file", "file", "session-a"), _ => Task.FromResult(Text("ok")));
+        var handle = host.Start(new ToolTaskStartOptions("read_file", "file", SessionId.From("session-a")), _ => Task.FromResult(Text("ok")));
         await handle.Completion;
 
         Assert.Null(host.TryRestart(handle.TaskId));

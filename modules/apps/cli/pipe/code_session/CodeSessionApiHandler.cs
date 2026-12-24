@@ -9,7 +9,7 @@ public sealed class CodeSessionApiResponse {
     /// <summary>会话标识符</summary>
     [JsonPropertyName("sessionId")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 
     /// <summary>项目名称</summary>
     [JsonPropertyName("projectName")]
@@ -90,7 +90,7 @@ public sealed partial class CodeSessionApiHandler : ServiceEntity {
     /// <param name="ct">取消令牌</param>
     /// <returns>包含会话信息的 API 响应；不存在时 Success 为 false</returns>
     public async ValueTask<CodeSessionApiResponse> HandleGetAsync(
-        string sessionId,
+        SessionId sessionId,
         CancellationToken ct = default) {
         try {
             var session = await _manager.GetSessionAsync(sessionId, ct).ConfigureAwait(false);
@@ -117,7 +117,7 @@ public sealed partial class CodeSessionApiHandler : ServiceEntity {
     /// <param name="ct">取消令牌</param>
     /// <returns>删除成功时 Success 为 true；会话不存在时为 false</returns>
     public async ValueTask<CodeSessionApiResponse> HandleDeleteAsync(
-        string sessionId,
+        SessionId sessionId,
         CancellationToken ct = default) {
         try {
             var deleted = await _manager.DeleteSessionAsync(sessionId, ct).ConfigureAwait(false);
@@ -230,14 +230,14 @@ public sealed partial class CodeSessionApiHandler : ServiceEntity {
     }
 
     private async Task HandleGetRouteAsync(HttpListenerContext context, string path, CancellationToken ct) {
-        var sessionId = path["/code-sessions/".Length..];
+        var sessionId = global::JoinCode.Abstractions.Ids.SessionId.From(path["/code-sessions/".Length..]);
         var result = await HandleGetAsync(sessionId, ct).ConfigureAwait(false);
         context.Response.StatusCode = result.Success ? 200 : 404;
         await WriteJsonAsync(context.Response, result).ConfigureAwait(false);
     }
 
     private async Task HandleDeleteRouteAsync(HttpListenerContext context, string path, CancellationToken ct) {
-        var sessionId = path["/code-sessions/".Length..];
+        var sessionId = global::JoinCode.Abstractions.Ids.SessionId.From(path["/code-sessions/".Length..]);
         var result = await HandleDeleteAsync(sessionId, ct).ConfigureAwait(false);
         context.Response.StatusCode = result.Success ? 200 : 404;
         await WriteJsonAsync(context.Response, result).ConfigureAwait(false);

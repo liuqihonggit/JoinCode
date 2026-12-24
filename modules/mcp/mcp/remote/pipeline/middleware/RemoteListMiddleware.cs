@@ -77,7 +77,7 @@ public sealed partial class RemoteListMiddleware : ServiceEntity, IRemoteSyncMid
 
         ctx.ToolsResult = toolsResult;
         ctx.SyncedNames = toolsResult.GetData()
-            .Select(t => McpNameNormalizer.BuildMcpToolName(ctx.ClientId, t.Name))
+            .Select(t => McpNameNormalizer.BuildMcpToolName(ctx.ClientId.Value, t.Name))
             .ToList();
 
         _logger.LogInformation(

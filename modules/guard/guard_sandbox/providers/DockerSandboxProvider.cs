@@ -7,7 +7,7 @@ namespace Core.Security.Sandbox.Providers;
 [NodeFactory("sandbox-providers", "docker-sandbox-provider")]
 public sealed partial class DockerSandboxProvider : SandboxProviderBase {
     private readonly IProcessService _processService;
-    private ImmutableHamT<string, string> _containerIds = ImmutableHamT<string, string>.Empty;
+    private ImmutableHamT<SandboxId, string> _containerIds = ImmutableHamT<SandboxId, string>.Empty;
     private volatile bool _isAvailableCache;
     private volatile bool _isAvailableProbed;
 
@@ -152,7 +152,7 @@ public sealed partial class DockerSandboxProvider : SandboxProviderBase {
     /// <param name="ct">取消令牌</param>
     /// <returns>容器内执行结果</returns>
     public async Task<ProviderExecutionResult> ExecuteInContainerAsync(
-        string sandboxId,
+        SandboxId sandboxId,
         string command,
         int? timeoutMs = null,
         CancellationToken ct = default) {

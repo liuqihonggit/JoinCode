@@ -160,9 +160,9 @@ public sealed record HookHttpPayload {
     /// <summary>工具名称，可为空</summary>
     public string? ToolName { get; init; }
     /// <summary>工具调用 ID，可为空</summary>
-    public string? ToolUseId { get; init; }
+    public ToolUseId? ToolUseId { get; init; }
     /// <summary>会话 ID，可为空</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
     /// <summary>事件匹配器，可为空</summary>
     public string? Matcher { get; init; }
     /// <summary>事件负载</summary>

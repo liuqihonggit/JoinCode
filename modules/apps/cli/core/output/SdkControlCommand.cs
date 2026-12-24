@@ -11,7 +11,7 @@ public sealed record SdkControlCommand {
     /// <summary>
     /// 控制请求 ID — 应答必须原样带回。空值属于协议错误（无从回包），由调用方在构造前丢弃。
     /// </summary>
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
 
     /// <summary>请求子类型（<c>interrupt</c> / <c>set_permission_mode</c> / …），即 handler 的注册键。</summary>
     public required string Subtype { get; init; }
@@ -46,7 +46,7 @@ public sealed record SdkControlOutcome {
     /// <summary>确认收到 — 空载荷（对齐基准 <c>response:{}</c>），用于 interrupt 这类无返回值的指令。</summary>
     /// <param name="requestId">原请求 ID</param>
     /// <returns>处理结果</returns>
-    public static SdkControlOutcome Acknowledge(string requestId) => new() {
+    public static SdkControlOutcome Acknowledge(RequestId requestId) => new() {
         Response = SdkStreamControlResponse.Success(requestId),
     };
 
@@ -57,7 +57,7 @@ public sealed record SdkControlOutcome {
     /// <param name="requestId">原请求 ID</param>
     /// <param name="effectiveMode">实际生效的模式</param>
     /// <returns>处理结果</returns>
-    public static SdkControlOutcome Acknowledge(string requestId, string effectiveMode) =>
+    public static SdkControlOutcome Acknowledge(RequestId requestId, string effectiveMode) =>
         Acknowledge(requestId, "mode", effectiveMode);
 
     /// <summary>
@@ -68,14 +68,14 @@ public sealed record SdkControlOutcome {
     /// <param name="key">字段名</param>
     /// <param name="value">实际生效值</param>
     /// <returns>处理结果</returns>
-    public static SdkControlOutcome Acknowledge(string requestId, string key, string value) => new() {
+    public static SdkControlOutcome Acknowledge(RequestId requestId, string key, string value) => new() {
         Response = SdkStreamControlResponse.Success(requestId, key, value),
     };
 
     /// <summary>取消在途回合 — 应答空载荷，另带取消意图。</summary>
     /// <param name="requestId">原请求 ID</param>
     /// <returns>处理结果</returns>
-    public static SdkControlOutcome Interrupt(string requestId) => new() {
+    public static SdkControlOutcome Interrupt(RequestId requestId) => new() {
         Response = SdkStreamControlResponse.Success(requestId),
         CancelActiveTurn = true,
     };
@@ -87,7 +87,7 @@ public sealed record SdkControlOutcome {
     /// <param name="requestId">原请求 ID</param>
     /// <param name="reason">可读原因（应带「下一步怎么做」）</param>
     /// <returns>处理结果</returns>
-    public static SdkControlOutcome Reject(string requestId, string reason) => new() {
+    public static SdkControlOutcome Reject(RequestId requestId, string reason) => new() {
         Response = SdkStreamControlResponse.Failure(requestId, reason),
         Diagnostic = reason,
     };

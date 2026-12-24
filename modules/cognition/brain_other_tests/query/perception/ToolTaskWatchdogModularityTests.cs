@@ -142,7 +142,7 @@ public sealed class ToolTaskWatchdogModularityTests {
     [Fact]
     public async Task Monitor_UsesInjectedEvidenceAndNoticeParts() {
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>()))
+        host.Setup(h => h.List(It.IsAny<SessionId?>()))
             .Returns([Snapshot(TimeSpan.FromHours(1.2), toolName: "bash", groupId: "shell")]);
         var probe = new StubProbe("custom", 5, "custom=probe");
         var sink = new RecordingSink("capture", 10, ToolTaskWatchdogSinkOutcome.Handled);
@@ -163,7 +163,7 @@ public sealed class ToolTaskWatchdogModularityTests {
     [Fact]
     public async Task Monitor_InjectedRecoveryWithoutCallback_UsesCompletionNotifier() {
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>()))
+        host.Setup(h => h.List(It.IsAny<SessionId?>()))
             .Returns([Snapshot(TimeSpan.FromHours(1.2), toolName: "read_file")]);
         host.Setup(h => h.TryRestart(TaskId.From("tooltask-slow")))
             .Returns(new ToolTaskHandle(TaskId.From("tooltask-new"), Task.FromResult(new ToolResult())));
@@ -183,7 +183,7 @@ public sealed class ToolTaskWatchdogModularityTests {
     [Fact]
     public async Task Monitor_NoticeExhausted_StepProjectionReceivesUndeliveredMustNotify() {
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([Snapshot(TimeSpan.FromMinutes(6))]);
+        host.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([Snapshot(TimeSpan.FromMinutes(6))]);
         var monitor = new ToolTaskWatchdogMonitor(host.Object, Options(), noticeSinks: [
             new RecordingSink("first", 10, ToolTaskWatchdogSinkOutcome.Fallback),
             new RecordingSink("second", 20, ToolTaskWatchdogSinkOutcome.Fallback),
@@ -206,7 +206,7 @@ public sealed class ToolTaskWatchdogModularityTests {
     [Fact]
     public async Task Monitor_UndeliveredNotice_UpgradesAndClearsOnTerminal() {
         var host = new Mock<IToolTaskHost>();
-        host.SetupSequence(h => h.List(It.IsAny<string?>()))
+        host.SetupSequence(h => h.List(It.IsAny<SessionId?>()))
             .Returns([Snapshot(TimeSpan.FromMinutes(6))])
             .Returns([Snapshot(TimeSpan.FromHours(1.2))])
             .Returns([Snapshot(TimeSpan.FromHours(1.2), ToolTaskStatus.Cancelled)]);
@@ -233,7 +233,7 @@ public sealed class ToolTaskWatchdogModularityTests {
 
     private static ToolTaskSnapshot Snapshot(
         TimeSpan elapsed, ToolTaskStatus status = ToolTaskStatus.Running, string toolName = "write", string groupId = "file") =>
-        new(TaskId.From("tooltask-slow"), toolName, groupId, "session-a",
+        new(TaskId.From("tooltask-slow"), toolName, groupId, SessionId.From("session-a"),
             DateTimeOffset.UtcNow - elapsed, status, elapsed, null, null);
 
     private sealed class StubProbe(string name, int order, string? text, bool fail = false) : IToolTaskWatchdogEvidenceProbe {
@@ -270,7 +270,7 @@ public sealed class ToolTaskWatchdogModularityTests {
         public TaskCompletionSource<bool> Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public Task<WakeOutcome> WakeAsync(
-            string sessionId, WakeReason reason, string text, CancellationToken ct = default) {
+            SessionId sessionId, WakeReason reason, string text, CancellationToken ct = default) {
             Calls.Enqueue(reason);
             if (reason is WakeReason.BackgroundTaskCompleted)
                 Completed.TrySetResult(true);

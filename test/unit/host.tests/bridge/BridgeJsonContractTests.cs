@@ -205,9 +205,9 @@ public sealed class BridgeJsonContractTests {
     [Fact]
     public void Serialize_SubagentEvents_CarryCamelCaseFields() {
         var events = new CliBridge.BridgeEvent[] {
-            new CliBridge.BridgeEvent.SubagentStarted("agent-1", "explore", "搜索渲染链"),
-            new CliBridge.BridgeEvent.SubagentToolUse("agent-1", "Grep", "命中 3 处", 120),
-            new CliBridge.BridgeEvent.SubagentFinished("agent-1", IsError: true, TokenTotal: 1250),
+            new CliBridge.BridgeEvent.SubagentStarted(AgentId.From("agent-1"), "explore", "搜索渲染链"),
+            new CliBridge.BridgeEvent.SubagentToolUse(AgentId.From("agent-1"), "Grep", "命中 3 处", 120),
+            new CliBridge.BridgeEvent.SubagentFinished(AgentId.From("agent-1"), IsError: true, TokenTotal: 1250),
         };
         var expected = new[] {
             "{\"type\":\"subagent_started\",\"subagentId\":\"agent-1\",\"agentType\":\"explore\",\"description\":\"搜索渲染链\"}",

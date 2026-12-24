@@ -36,19 +36,19 @@ public sealed class QueryProfileConsumptionTests {
     public async Task QueryAsync_ProfileStopHookCanResumeTheCoreWithinOneQuery() {
         var model = new CountingQueryService();
         var stop = new Mock<IQueryStopHookManager>();
-        stop.SetupSequence(m => m.ExecuteStopHooksAsync("profile-session", "query-complete", It.IsAny<CancellationToken>()))
+        stop.SetupSequence(m => m.ExecuteStopHooksAsync(SessionId.From("profile-session"), "query-complete", It.IsAny<CancellationToken>()))
             .ReturnsAsync(StopHookResult.Block("请继续收尾"))
             .ReturnsAsync(StopHookResult.Stop());
         await using var provider = CreateProvider(model, CreateBaseProfile(RateLimit(1), Node("stop-hook-mw", 800)),
             stop: stop.Object, config: new QueryEngineConfig { MaxStopHookReplyRounds = 1 });
         var engine = provider.GetRequiredService<IQueryEngine>();
         var history = new MessageList();
-        var chunks = await DrainAsync(engine, history, new QueryOptions { SessionId = "profile-session" });
+        var chunks = await DrainAsync(engine, history, new QueryOptions { SessionId = SessionId.From("profile-session") });
 
         chunks.Should().ContainSingle(chunk => chunk.Type == AgentStreamChunkType.Complete);
         history.Should().Contain(message => message.Content == "请继续收尾");
         model.Calls.Should().Be(2);
-        stop.Verify(m => m.ExecuteStopHooksAsync("profile-session", "query-complete", It.IsAny<CancellationToken>()), Times.Exactly(2));
+        stop.Verify(m => m.ExecuteStopHooksAsync(SessionId.From("profile-session"), "query-complete", It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     /// <summary>切换装配不改变工具调用上限：一次工具执行后终止，不再向模型发请求。</summary>

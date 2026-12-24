@@ -10,8 +10,8 @@ public sealed class DToTStateStoreTests {
         await using var fileSystem = new IOFileSystem();
         var store = new DToTStateStore(fileSystem, Path.Combine(Path.GetTempPath(), "dtot-state-test", Guid.NewGuid().ToString("N")));
         var snapshot = new DToTStateSnapshot(
-            "s1",
-            DToTStateStore.BuildStateId("s1"),
+            SessionId.From("s1"),
+            DToTStateStore.BuildStateId(SessionId.From("s1")),
             "dtot.clarify.intent",
             new Dictionary<string, FactValue>(StringComparer.Ordinal) {
                 [DToTFacts.HistoryHits] = FactValue.FromInt(3),
@@ -25,7 +25,7 @@ public sealed class DToTStateStoreTests {
             DateTimeOffset.UnixEpoch);
 
         store.Save(snapshot);
-        var loaded = store.TryLoad("s1");
+        var loaded = store.TryLoad(SessionId.From("s1"));
 
         loaded.Should().NotBeNull();
         var actual = loaded ?? throw new InvalidOperationException("快照未加载");
@@ -44,12 +44,12 @@ public sealed class DToTStateStoreTests {
         await using var fileSystem = new IOFileSystem();
         var store = new DToTStateStore(fileSystem, Path.Combine(Path.GetTempPath(), "dtot-state-test", Guid.NewGuid().ToString("N")));
 
-        store.TryLoad("nobody").Should().BeNull();
+        store.TryLoad(SessionId.From("nobody")).Should().BeNull();
     }
 
     [Fact]
     public void StateId_SanitizesSessionId() {
-        DToTStateStore.BuildStateId("20260101-1200-proj-branch/parent-1").Should().NotContain("/");
-        DToTStateStore.BuildStateId("a:b").Should().Be("dtot_a_b");
+        DToTStateStore.BuildStateId(SessionId.From("20260101-1200-proj-branch/parent-1")).Should().NotContain("/");
+        DToTStateStore.BuildStateId(SessionId.From("a:b")).Should().Be("dtot_a_b");
     }
 }

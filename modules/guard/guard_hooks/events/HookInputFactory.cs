@@ -16,9 +16,9 @@ public static class HookInputFactory {
     public static HookInput ForToolUse(
         HookEvent hookEvent,
         string toolName,
-        string toolUseId,
+        ToolUseId toolUseId,
         Dictionary<string, JsonElement> input,
-        string? sessionId = null) {
+        SessionId? sessionId = null) {
         return new HookInput {
             Event = hookEvent,
             Matcher = toolName,
@@ -27,7 +27,7 @@ public static class HookInputFactory {
             SessionId = sessionId,
             Payload = new Dictionary<string, JsonElement> {
                 [nameof(toolName)] = JsonElementHelper.FromString(toolName),
-                [nameof(toolUseId)] = JsonElementHelper.FromString(toolUseId),
+                [nameof(toolUseId)] = JsonElementHelper.FromString(toolUseId.Value),
                 ["input"] = JsonSerializer.SerializeToElement(input, HooksJsonContext.Default.DictionaryStringJsonElement)
             }
         };
@@ -45,7 +45,7 @@ public static class HookInputFactory {
         HookEvent hookEvent,
         string source,
         Dictionary<string, JsonElement>? additionalPayload = null,
-        string? sessionId = null) {
+        SessionId? sessionId = null) {
         var payload = new Dictionary<string, JsonElement> {
             ["source"] = JsonElementHelper.FromString(source)
         };
@@ -75,11 +75,11 @@ public static class HookInputFactory {
     /// <returns>组装完成的 HookInput 实例</returns>
     public static HookInput ForPermissionRequest(
         string toolName,
-        string toolUseId,
+        ToolUseId toolUseId,
         Dictionary<string, JsonElement> input,
         string? permissionMode = null,
         List<PermissionUpdate>? suggestions = null,
-        string? sessionId = null) {
+        SessionId? sessionId = null) {
         return new HookInput {
             Event = HookEvent.PermissionRequest,
             Matcher = toolName,
@@ -88,7 +88,7 @@ public static class HookInputFactory {
             SessionId = sessionId,
             Payload = new Dictionary<string, JsonElement> {
                 [nameof(toolName)] = JsonElementHelper.FromString(toolName),
-                [nameof(toolUseId)] = JsonElementHelper.FromString(toolUseId),
+                [nameof(toolUseId)] = JsonElementHelper.FromString(toolUseId.Value),
                 ["input"] = JsonSerializer.SerializeToElement(input, HooksJsonContext.Default.DictionaryStringJsonElement),
                 ["permissionMode"] = JsonElementHelper.FromString(permissionMode),
                 ["suggestions"] = suggestions != null

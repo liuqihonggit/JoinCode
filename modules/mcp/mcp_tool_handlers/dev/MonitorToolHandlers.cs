@@ -38,7 +38,7 @@ public partial class MonitorToolHandlers {
 
         try {
             var response = new System.Text.StringBuilder();
-            var error = await AppendMonitorSectionsAsync(response, monitorType.Value, client_id, cancellationToken).ConfigureAwait(false);
+            var error = await AppendMonitorSectionsAsync(response, monitorType.Value, string.IsNullOrWhiteSpace(client_id) ? null : ClientId.From(client_id), cancellationToken).ConfigureAwait(false);
             if (error is not null) return error;
 
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();
@@ -48,7 +48,7 @@ public partial class MonitorToolHandlers {
         }
     }
 
-    private async Task<ToolResult?> AppendMonitorSectionsAsync(System.Text.StringBuilder response, MonitorType monitorType, string? clientId, CancellationToken cancellationToken) {
+    private async Task<ToolResult?> AppendMonitorSectionsAsync(System.Text.StringBuilder response, MonitorType monitorType, ClientId? clientId, CancellationToken cancellationToken) {
         switch (monitorType) {
             case MonitorType.Status:
             var localCount = await _toolRegistry.GetLocalToolCountAsync(cancellationToken).ConfigureAwait(false);
@@ -85,12 +85,12 @@ public partial class MonitorToolHandlers {
         return null;
     }
 
-    private async Task<ToolResult?> AppendHealthSectionAsync(System.Text.StringBuilder response, string? clientId, CancellationToken cancellationToken) {
-        if (!string.IsNullOrEmpty(clientId)) {
+    private async Task<ToolResult?> AppendHealthSectionAsync(System.Text.StringBuilder response, ClientId? clientId, CancellationToken cancellationToken) {
+        if (clientId is { IsEmpty: false }) {
             var client = await _toolRegistry.GetRemoteClientAsync(clientId, cancellationToken).ConfigureAwait(false);
             if (client == null)
-                return ToolResultBuilder.Error().WithText(L.T(StringKey.MonitorClientNotFound, clientId)).Build();
-            response.AppendLine(L.T(StringKey.MonitorClientHealthCheck, clientId));
+                return ToolResultBuilder.Error().WithText(L.T(StringKey.MonitorClientNotFound, clientId.Value)).Build();
+            response.AppendLine(L.T(StringKey.MonitorClientHealthCheck, clientId.Value));
             response.AppendLine(L.T(StringKey.LabelServer, client.ServerInfo?.Name ?? L.T(StringKey.MonitorUnknown)));
             response.AppendLine(L.T(StringKey.LabelStatus, client.IsConnected ? L.T(StringKey.MonitorConnected) : L.T(StringKey.MonitorDisconnected)));
             return null;

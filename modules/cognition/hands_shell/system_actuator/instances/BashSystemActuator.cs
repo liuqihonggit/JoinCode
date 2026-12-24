@@ -35,8 +35,8 @@ public sealed partial class BashSystemActuator : SystemActuatorBase {
         ISandboxManager? sandboxManager = null,
         IPreventSleepService? preventSleepService = null,
         ShellExecutionConfig? config = null,
-        string? toolUseId = null,
-        string? spanId = null)
+        ToolUseId? toolUseId = null,
+        SpanId? spanId = null)
         : base(SystemActuatorKind.Bash, fs, logger, sandboxManager, preventSleepService, config, toolUseId, spanId) {
         _probeService = probeService;
         _snapshotFilePath = TryCreateSnapshot(fs, logger);

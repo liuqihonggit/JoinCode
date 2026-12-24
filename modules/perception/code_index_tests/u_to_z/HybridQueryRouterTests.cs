@@ -67,7 +67,7 @@ public sealed class HybridQueryRouterTests : IDisposable {
     [Fact]
     public async Task SearchAsync_WithReadyEmbedding_ReturnsSemanticResults() {
         var chunk = new ChunkInfo {
-            ChunkId = "c1",
+            ChunkId = ChunkId.From("c1"),
             SymbolFqn = "Test.Foo",
             Kind = SymbolKind.Method,
             FilePath = "test.cs",

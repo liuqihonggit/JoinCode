@@ -24,7 +24,7 @@ public sealed class ToolProgressRelayTests
         var channel = new SubAgentEventChannel();
         using (channel.EnterScope())
         {
-            var relay = ToolProgressRelay.Build("Bash", "call-1");
+            var relay = ToolProgressRelay.Build("Bash", ToolCallId.From("call-1"));
             if (relay is not { } emit)
             {
                 throw new Xunit.Sdk.XunitException("通道在场时 Build 应返回非空回调");
@@ -32,7 +32,7 @@ public sealed class ToolProgressRelayTests
 
             emit(new ToolProgressData {
                 ProgressType = "bash_progress",
-                ToolUseId = "bash_progress-0",
+                ToolUseId = ToolUseId.From("bash_progress-0"),
                 Message = "line1\nline2",
             });
         }
@@ -40,7 +40,7 @@ public sealed class ToolProgressRelayTests
         var evt = Assert.Single(channel.TryDrain());
         Assert.Equal(ChatStreamEventType.ToolProgress, evt.Type);
         Assert.Equal("Bash", evt.ToolName);
-        Assert.Equal("call-1", evt.ToolCallId);
+        Assert.Equal(ToolCallId.From("call-1"), evt.ToolCallId);
         Assert.Equal("bash_progress", evt.ProgressType);
         Assert.Equal("line1\nline2", evt.ProgressMessage);
     }
@@ -53,7 +53,7 @@ public sealed class ToolProgressRelayTests
         var channel = new SubAgentEventChannel();
         using (channel.EnterScope())
         {
-            var relay = ToolProgressRelay.Build("Bash", "call-1");
+            var relay = ToolProgressRelay.Build("Bash", ToolCallId.From("call-1"));
             if (relay is not { } emit)
             {
                 throw new Xunit.Sdk.XunitException("通道在场时 Build 应返回非空回调");
@@ -61,7 +61,7 @@ public sealed class ToolProgressRelayTests
 
             emit(new ToolProgressData {
                 ProgressType = "bash_progress",
-                ToolUseId = "bash_progress-0",
+                ToolUseId = ToolUseId.From("bash_progress-0"),
                 Message = "output",
                 ElapsedTimeMs = 3200,
             });
@@ -83,7 +83,7 @@ public sealed class ToolProgressRelayTests
                 throw new Xunit.Sdk.XunitException("通道在场时 Build 应返回非空回调");
             }
 
-            emit(new ToolProgressData { ProgressType = "bash_progress", ToolUseId = "u" });
+            emit(new ToolProgressData { ProgressType = "bash_progress", ToolUseId = ToolUseId.From("u") });
         }
 
         var evt = Assert.Single(channel.TryDrain());
@@ -98,7 +98,7 @@ public sealed class ToolProgressRelayTests
         var channel = new SubAgentEventChannel();
         using (channel.EnterScope())
         {
-            var relay = ToolProgressRelay.Build("Bash", "call-1");
+            var relay = ToolProgressRelay.Build("Bash", ToolCallId.From("call-1"));
 
             if (relay is not { } emit) {
                 throw new Xunit.Sdk.XunitException("通道在场时 Build 应返回非空回调");
@@ -106,7 +106,7 @@ public sealed class ToolProgressRelayTests
 
             await Task.Run(() => emit(new ToolProgressData {
                 ProgressType = "bash_progress",
-                ToolUseId = "u",
+                ToolUseId = ToolUseId.From("u"),
                 Message = "pooled output",
             }));
         }
@@ -130,7 +130,7 @@ public sealed class ToolProgressRelayTests
         channel.Complete();
 
         if (relay is { } emit) {
-            emit(new ToolProgressData { ProgressType = "bash_progress", ToolUseId = "u", Message = "late" });
+            emit(new ToolProgressData { ProgressType = "bash_progress", ToolUseId = ToolUseId.From("u"), Message = "late" });
         }
         Assert.Empty(channel.TryDrain());
     }

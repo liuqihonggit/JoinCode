@@ -9,7 +9,7 @@ public sealed class GuardianJournalIntegrationTests {
                 minPatternLength: 5, checkInterval: 1, requiredRepeats: 3, cooldownChars: 0),
             journal: journal);
 
-        guardian.SetContext("test-session", 1, 0);
+        guardian.SetContext(SessionId.From("test-session"), 1, 0);
 
         var pattern = "这是重复的输出内容。";
         var text = "前置内容" + string.Concat(Enumerable.Repeat(pattern, 3));
@@ -33,7 +33,7 @@ public sealed class GuardianJournalIntegrationTests {
                 confirmationWindow: TimeSpan.FromSeconds(5)),
             journal: journal);
 
-        guardian.SetContext("test-session", 1, 0);
+        guardian.SetContext(SessionId.From("test-session"), 1, 0);
 
         var high = string.Concat(Enumerable.Range(0, 26).SelectMany(i => new string((char)('a' + i), 4)));
         var medium = string.Concat(Enumerable.Range(0, 5).SelectMany(i => new string((char)('a' + i), 8)));
@@ -64,7 +64,7 @@ public sealed class GuardianJournalIntegrationTests {
                 windowSize: 6, minPatternLength: 2, requiredRepeats: 3),
             journal: journal);
 
-        guardian.SetContext("test-session", 1, 0);
+        guardian.SetContext(SessionId.From("test-session"), 1, 0);
 
         using var doc1 = JsonDocument.Parse("\"test.cs\"");
         using var doc2 = JsonDocument.Parse("\"TODO\"");
@@ -97,7 +97,7 @@ public sealed class GuardianJournalIntegrationTests {
                 minPatternLength: 5, checkInterval: 1, requiredRepeats: 3, cooldownChars: 0),
             journal: journal);
 
-        guardian.SetContext("test-session", 1, 0);
+        guardian.SetContext(SessionId.From("test-session"), 1, 0);
 
         var pattern = "重复内容文本。";
         var text = string.Concat(Enumerable.Repeat(pattern, 3));
@@ -124,7 +124,7 @@ public sealed class GuardianJournalIntegrationTests {
                 minPatternLength: 5, checkInterval: 1, requiredRepeats: 3, cooldownChars: 0),
             journal: journal);
 
-        guardian.SetContext("session-A", 5, 10);
+        guardian.SetContext(SessionId.From("session-A"), 5, 10);
 
         var pattern = "重复内容文本。";
         var text = string.Concat(Enumerable.Repeat(pattern, 3));
@@ -150,7 +150,7 @@ public sealed class GuardianJournalIntegrationTests {
                 minPatternLength: 5, checkInterval: 1, requiredRepeats: 3, cooldownChars: 0),
             journal: journal);
 
-        guardian.SetContext("test-session", 1, 0);
+        guardian.SetContext(SessionId.From("test-session"), 1, 0);
 
         var pattern = "重复内容文本。";
 

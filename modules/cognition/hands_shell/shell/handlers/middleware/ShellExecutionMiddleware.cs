@@ -111,7 +111,7 @@ public sealed partial class ShellExecutionMiddleware : ServiceEntity, IShellMidd
 
                 onProgress(new ToolProgressData {
                     ProgressType = progressType,
-                    ToolUseId = $"{progressType}-{progressCounter++}",
+                    ToolUseId = ToolUseId.From($"{progressType}-{progressCounter++}"),
                     Message = lastLines,
                     ElapsedTimeMs = elapsedMs,
                     Extra = new Dictionary<string, JsonElement> {

@@ -47,7 +47,7 @@ public sealed class DToTPreCheckMiddlewareTests {
     private static QueryMiddlewareContext CreateContext(string input, bool skipDToT = false) => new() {
         UserInput = input,
         ChatHistory = new MessageList(),
-        Options = new QueryOptions { SessionId = "dtot-mw-session", SkipDToTPreCheck = skipDToT },
+        Options = new QueryOptions { SessionId = SessionId.From("dtot-mw-session"), SkipDToTPreCheck = skipDToT },
         Config = new QueryEngineConfig(),
         Kernel = new Mock<IChatClient>().Object,
         ToolRegistry = new Mock<IToolRegistry>().Object,
@@ -147,7 +147,7 @@ public sealed class DToTPreCheckMiddlewareTests {
         }
 
         calls.Should().Be(1, "斜杠命令的一次性内部提示词必须放行模型链路");
-        store.TryLoad("dtot-mw-session").Should().BeNull("跳过检查不得把内部提示词写进会话 D-ToT 快照");
+        store.TryLoad(SessionId.From("dtot-mw-session")).Should().BeNull("跳过检查不得把内部提示词写进会话 D-ToT 快照");
     }
 
     [Fact]

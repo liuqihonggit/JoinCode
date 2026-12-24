@@ -156,7 +156,7 @@ public sealed partial class BridgeMainTests {
         deps.IsWorktreeAvailable = () => true;
         await using var main = new BridgeMain(deps);
 
-        var result = await main.RunAsync(new BridgeMainArgs { SessionId = "existing-session" }).ConfigureAwait(true);
+        var result = await main.RunAsync(new BridgeMainArgs { SessionId = SessionId.From("existing-session") }).ConfigureAwait(true);
 
         Assert.False(dialogCalled);
     }

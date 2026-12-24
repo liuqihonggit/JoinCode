@@ -129,22 +129,22 @@ public sealed partial class AnalyticsService : ServiceEntity, IAnalyticsService,
     /// </summary>
     /// <param name="agentName">代理名称</param>
     /// <param name="sessionId">会话标识（可选）</param>
-    public void TrackAgentStart(string agentName, string? sessionId = null) {
+    public void TrackAgentStart(string agentName, SessionId? sessionId = null) {
         TrackEvent(
             AnalyticsEventType.AgentStart,
             $"agent_{agentName}_start",
             new Dictionary<string, JsonElement> {
-                ["session_id"] = JsonSerializer.SerializeToElement(sessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId, CostTrackingJsonContext.Default.String)
+                ["session_id"] = JsonSerializer.SerializeToElement(sessionId?.Value ?? global::Core.Utils.SessionIdFactory.DefaultSessionId, CostTrackingJsonContext.Default.String)
             },
             agentName);
 
         if (_telemetryService != null) {
             var span = _telemetryService.StartSpan($"agent.{agentName}", TelemetrySpanKind.Server);
             span.SetTag("agent.name", agentName);
-            if (!string.IsNullOrEmpty(sessionId)) {
-                span.SetTag("agent.session_id", sessionId);
+            if (sessionId is { } sid && !sid.IsEmpty) {
+                span.SetTag("agent.session_id", sid.Value);
             }
-            var spanKey = $"{agentName}:{sessionId ?? string.Empty}";
+            var spanKey = $"{agentName}:{sessionId?.Value ?? string.Empty}";
             while (true) {
                 var current = _agentSpans;
                 if (Interlocked.CompareExchange(ref _agentSpans, current.SetItem(spanKey, span), current) == current) break;
@@ -160,19 +160,19 @@ public sealed partial class AnalyticsService : ServiceEntity, IAnalyticsService,
     /// <param name="durationMs">执行耗时（毫秒）</param>
     /// <param name="sessionId">会话标识（可选）</param>
     /// <returns>表示异步操作的任务</returns>
-    public async Task TrackAgentCompleteAsync(string agentName, bool success, double durationMs, string? sessionId = null) {
+    public async Task TrackAgentCompleteAsync(string agentName, bool success, double durationMs, SessionId? sessionId = null) {
         TrackEvent(
             AnalyticsEventType.AgentComplete,
             $"agent_{agentName}_complete",
             new Dictionary<string, JsonElement> {
                 ["success"] = JsonSerializer.SerializeToElement(success, CostTrackingJsonContext.Default.Boolean),
                 ["duration_ms"] = JsonSerializer.SerializeToElement(durationMs, CostTrackingJsonContext.Default.Double),
-                ["session_id"] = JsonSerializer.SerializeToElement(sessionId ?? string.Empty, CostTrackingJsonContext.Default.String)
+                ["session_id"] = JsonSerializer.SerializeToElement(sessionId?.Value ?? string.Empty, CostTrackingJsonContext.Default.String)
             },
             agentName);
 
         if (_telemetryService is null) return;
-        var spanKey = $"{agentName}:{sessionId ?? string.Empty}";
+        var spanKey = $"{agentName}:{sessionId?.Value ?? string.Empty}";
         if (_agentSpans.TryGetValue(spanKey, out var span)) {
             while (true) {
                 var current = _agentSpans;

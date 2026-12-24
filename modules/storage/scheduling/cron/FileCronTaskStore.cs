@@ -50,14 +50,14 @@ public sealed partial class FileCronTaskStore : ActorBase<ICronStoreCommand, Uni
     /// 设置会话隔离标识 — 重新计算文件路径并重新初始化 watcher。
     /// 路径变为 {_baseDir}/{sessionId}/{ScheduledTasksFileName}。
     /// </summary>
-    public void SetSessionId(string sessionId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public void SetSessionId(SessionId sessionId) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value, nameof(sessionId));
         if (_watcher is not null) {
             DisposeWatcherSubscriptions();
             _ = _watcher.DisposeAsync();
         }
         _watcher = null;
-        var sessionDir = Path.Combine(_baseDir, sessionId);
+        var sessionDir = Path.Combine(_baseDir, sessionId.Value);
         _filePath = Path.Combine(sessionDir, AppDataConstants.ScheduledTasksFileName);
         InitializeWatcher();
     }

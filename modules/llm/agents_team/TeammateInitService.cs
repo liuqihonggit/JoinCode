@@ -71,10 +71,10 @@ public sealed partial class TeammateInitService : ServiceEntity, ITeammateInitSe
     /// <param name="sessionId">会话标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    public async Task InitializeTeammateHooksAsync(TeamId teamId, AgentId agentId, string sessionId, CancellationToken cancellationToken = default) {
+    public async Task InitializeTeammateHooksAsync(TeamId teamId, AgentId agentId, SessionId sessionId, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(teamId.Value);
         ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
 
         if (_sessionHookManager is null) {
             _logger?.LogDebug("[TeammateInitService] ISessionHookManager 未注册，跳过钩子初始化");

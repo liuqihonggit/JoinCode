@@ -34,12 +34,12 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
         var metadata = new Dictionary<string, string> { ["env"] = "test" };
 
         // Act
-        var session = await _sut.StartSessionAsync("client-001", metadata).ConfigureAwait(true);
+        var session = await _sut.StartSessionAsync(ClientId.From("client-001"), metadata).ConfigureAwait(true);
 
         // Assert
         session.Should().NotBeNull();
-        session.SessionId.Should().NotBeNullOrEmpty();
-        session.ClientId.Should().Be("client-001");
+        session.SessionId.Value.Should().NotBeNullOrEmpty();
+        session.ClientId.Should().Be(ClientId.From("client-001"));
         session.Status.Should().Be(BridgeSessionStatus.Active);
         session.CreatedAt.Should().BeCloseTo(_fakeTime.GetUtcNow(), TimeSpan.FromSeconds(5));
         session.LastActiveAt.Should().BeCloseTo(_fakeTime.GetUtcNow(), TimeSpan.FromSeconds(5));
@@ -54,10 +54,10 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
         await _sut.DisposeAsync().ConfigureAwait(true);
         _sut = CreateSut(config);
 
-        await _sut.StartSessionAsync("client-001").ConfigureAwait(true);
+        await _sut.StartSessionAsync(ClientId.From("client-001")).ConfigureAwait(true);
 
         // Act
-        var act = async () => await _sut.StartSessionAsync("client-002").ConfigureAwait(true);
+        var act = async () => await _sut.StartSessionAsync(ClientId.From("client-002")).ConfigureAwait(true);
 
         // Assert
         await act.Should().ThrowAsync<InvalidOperationException>()
@@ -67,7 +67,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
     [Fact]
     public async Task StopSessionAsync_ShouldCloseSession() {
         // Arrange
-        var session = await _sut.StartSessionAsync("client-003").ConfigureAwait(true);
+        var session = await _sut.StartSessionAsync(ClientId.From("client-003")).ConfigureAwait(true);
 
         // Act
         await _sut.StopSessionAsync(session.SessionId).ConfigureAwait(true);
@@ -81,7 +81,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
     [Fact]
     public async Task GetSession_ShouldReturnSession_WhenExists() {
         // Arrange
-        var session = await _sut.StartSessionAsync("client-004").ConfigureAwait(true);
+        var session = await _sut.StartSessionAsync(ClientId.From("client-004")).ConfigureAwait(true);
 
         // Act
         var found = _sut.GetSession(session.SessionId);
@@ -89,7 +89,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
         // Assert
         found.Should().NotBeNull();
         found!.SessionId.Should().Be(session.SessionId);
-        found.ClientId.Should().Be("client-004");
+        found.ClientId.Should().Be(ClientId.From("client-004"));
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
         var fakeId = Guid.NewGuid().ToString("N");
 
         // Act
-        var found = _sut.GetSession(fakeId);
+        var found = _sut.GetSession(SessionId.From(fakeId));
 
         // Assert
         found.Should().BeNull();
@@ -107,8 +107,8 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
     [Fact]
     public async Task GetActiveSessions_ShouldReturnOnlyActiveSessions() {
         // Arrange
-        var session1 = await _sut.StartSessionAsync("client-005").ConfigureAwait(true);
-        var session2 = await _sut.StartSessionAsync("client-006").ConfigureAwait(true);
+        var session1 = await _sut.StartSessionAsync(ClientId.From("client-005")).ConfigureAwait(true);
+        var session2 = await _sut.StartSessionAsync(ClientId.From("client-006")).ConfigureAwait(true);
         await _sut.StopSessionAsync(session1.SessionId).ConfigureAwait(true);
 
         // Act
@@ -123,7 +123,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
     [Fact]
     public async Task KeepAliveAsync_ShouldUpdateLastActiveAt() {
         // Arrange
-        var session = await _sut.StartSessionAsync("client-007").ConfigureAwait(true);
+        var session = await _sut.StartSessionAsync(ClientId.From("client-007")).ConfigureAwait(true);
         var originalLastActiveAt = session.LastActiveAt;
 
         // 模拟时间流逝
@@ -148,7 +148,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
         await _sut.DisposeAsync().ConfigureAwait(true);
         _sut = CreateSut(config);
 
-        var session = await _sut.StartSessionAsync("client-008").ConfigureAwait(true);
+        var session = await _sut.StartSessionAsync(ClientId.From("client-008")).ConfigureAwait(true);
 
         // 推进时间使会话超时
         _fakeTime.Advance(TimeSpan.FromMilliseconds(200));
@@ -164,7 +164,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
     [Fact]
     public async Task SuspendSessionAsync_ShouldSetStatusToSuspended() {
         // Arrange
-        var session = await _sut.StartSessionAsync("client-suspend-001").ConfigureAwait(true);
+        var session = await _sut.StartSessionAsync(ClientId.From("client-suspend-001")).ConfigureAwait(true);
 
         // Act
         await _sut.SuspendSessionAsync(session.SessionId).ConfigureAwait(true);
@@ -178,7 +178,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
     [Fact]
     public async Task SuspendSessionAsync_ShouldNotSuspend_ClosedSession() {
         // Arrange
-        var session = await _sut.StartSessionAsync("client-suspend-002").ConfigureAwait(true);
+        var session = await _sut.StartSessionAsync(ClientId.From("client-suspend-002")).ConfigureAwait(true);
         await _sut.StopSessionAsync(session.SessionId).ConfigureAwait(true);
 
         // Act - 挂起已关闭的会话应被忽略
@@ -193,7 +193,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
     [Fact]
     public async Task ResumeSessionAsync_ShouldSetStatusToActive() {
         // Arrange
-        var session = await _sut.StartSessionAsync("client-resume-001").ConfigureAwait(true);
+        var session = await _sut.StartSessionAsync(ClientId.From("client-resume-001")).ConfigureAwait(true);
         await _sut.SuspendSessionAsync(session.SessionId).ConfigureAwait(true);
 
         // Act
@@ -208,7 +208,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
     [Fact]
     public async Task ResumeSessionAsync_ShouldNotResume_NonSuspendedSession() {
         // Arrange
-        var session = await _sut.StartSessionAsync("client-resume-002").ConfigureAwait(true);
+        var session = await _sut.StartSessionAsync(ClientId.From("client-resume-002")).ConfigureAwait(true);
 
         // Act - 恢复非挂起会话应被忽略
         await _sut.ResumeSessionAsync(session.SessionId).ConfigureAwait(true);
@@ -222,7 +222,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
     [Fact]
     public async Task CreateSnapshot_ShouldCaptureSessionState() {
         // Arrange
-        var session = await _sut.StartSessionAsync("client-snapshot-001").ConfigureAwait(true);
+        var session = await _sut.StartSessionAsync(ClientId.From("client-snapshot-001")).ConfigureAwait(true);
 
         // Act
         var created = _sut.TryCreateSnapshot(session.SessionId, out var snapshot);
@@ -231,7 +231,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
         created.Should().BeTrue();
         var actual = snapshot ?? throw new InvalidOperationException("会话快照应创建成功");
         actual.SessionId.Should().Be(session.SessionId);
-        actual.ClientId.Should().Be("client-snapshot-001");
+        actual.ClientId.Should().Be(ClientId.From("client-snapshot-001"));
         actual.State.Should().Be(BridgeSessionStatus.Active);
         actual.CapturedAt.Should().BeCloseTo(_fakeTime.GetUtcNow(), TimeSpan.FromSeconds(5));
     }
@@ -239,7 +239,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
     [Fact]
     public void CreateSnapshot_ShouldReturnNull_WhenSessionNotFound() {
         // Act
-        var created = _sut.TryCreateSnapshot("non-existent-session", out var snapshot);
+        var created = _sut.TryCreateSnapshot(SessionId.From("non-existent-session"), out var snapshot);
 
         // Assert
         created.Should().BeFalse();
@@ -249,7 +249,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
     [Fact]
     public async Task RestoreFromSnapshotAsync_ShouldResumeSuspendedSession() {
         // Arrange
-        var session = await _sut.StartSessionAsync("client-restore-001").ConfigureAwait(true);
+        var session = await _sut.StartSessionAsync(ClientId.From("client-restore-001")).ConfigureAwait(true);
         _sut.TryCreateSnapshot(session.SessionId, out var snapshot).Should().BeTrue();
         var recordedSnapshot = snapshot ?? throw new InvalidOperationException("会话快照应创建成功");
         await _sut.SuspendSessionAsync(session.SessionId).ConfigureAwait(true);
@@ -265,7 +265,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
     [Fact]
     public async Task RestoreFromSnapshotAsync_ShouldReturnNull_WhenSessionClosed() {
         // Arrange
-        var session = await _sut.StartSessionAsync("client-restore-002").ConfigureAwait(true);
+        var session = await _sut.StartSessionAsync(ClientId.From("client-restore-002")).ConfigureAwait(true);
         _sut.TryCreateSnapshot(session.SessionId, out var snapshot).Should().BeTrue();
         var recordedSnapshot = snapshot ?? throw new InvalidOperationException("会话快照应创建成功");
         await _sut.StopSessionAsync(session.SessionId).ConfigureAwait(true);
@@ -280,7 +280,7 @@ public sealed class BridgeSessionRunnerTests : IAsyncDisposable {
     [Fact]
     public async Task SessionStateChanged_ShouldFire_OnSuspendAndResume() {
         // Arrange
-        var session = await _sut.StartSessionAsync("client-events-001").ConfigureAwait(true);
+        var session = await _sut.StartSessionAsync(ClientId.From("client-events-001")).ConfigureAwait(true);
         var stateChanges = new List<BridgeSessionStateChangedEventArgs>();
         _onSessionStateChanged = (_, args) => stateChanges.Add(args);
         _sut.SessionStateChanged += _onSessionStateChanged;

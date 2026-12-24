@@ -418,4 +418,4 @@ public sealed record CrashDumpSnapshotDto(
 public sealed record CrashDumpFrameDto(int Depth, string ExceptionType, string Message, string? ErrorCode);
 
 /// <summary>执行上下文 DTO。</summary>
-public sealed record CrashDumpContextDto(string? OperationName, string? ToolName, int? TurnIndex, string? RequestId, int ProcessId);
+public sealed record CrashDumpContextDto(string? OperationName, string? ToolName, int? TurnIndex, RequestId? RequestId, int ProcessId);

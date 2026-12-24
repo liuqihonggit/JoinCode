@@ -77,7 +77,7 @@ public sealed class BridgeRemoteCoreRebuildTests {
         var config = new V2BridgeConfig { HeartbeatIntervalMs = 20_000 };
 
         await BridgeRemoteCore.RebuildTransportAsync(
-            Credentials(epoch: 99), "session-1", Params(), config,
+            Credentials(epoch: 99), SessionId.From("session-1"), Params(), config,
             logger: null, oldTransport, factory, state,
             new BridgeTokenRefreshScheduler(new TokenRefreshOptions {
             GetAccessToken = () => "token",
@@ -103,7 +103,7 @@ public sealed class BridgeRemoteCoreRebuildTests {
         var config = new V2BridgeConfig { HeartbeatIntervalMs = 25_000, ConnectTimeoutMs = 15_000 };
 
         await BridgeRemoteCore.RebuildTransportAsync(
-            Credentials(), "session-1", Params(), config,
+            Credentials(), SessionId.From("session-1"), Params(), config,
             logger: null, new FakeTransport { LastSequenceNumValue = 3 }, factory, InitState(),
             new BridgeTokenRefreshScheduler(new TokenRefreshOptions {
             GetAccessToken = () => "token",
@@ -123,7 +123,7 @@ public sealed class BridgeRemoteCoreRebuildTests {
         state.TornDown = true;
 
         await BridgeRemoteCore.RebuildTransportAsync(
-            Credentials(), "session-1", Params(), new V2BridgeConfig(),
+            Credentials(), SessionId.From("session-1"), Params(), new V2BridgeConfig(),
             logger: null, new FakeTransport(), factory, state,
             new BridgeTokenRefreshScheduler(new TokenRefreshOptions {
             GetAccessToken = () => "token",

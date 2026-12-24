@@ -6,7 +6,7 @@ public sealed record CliAuthorizationScope {
     public required AgentId AgentId { get; init; }
 
     /// <summary>来源会话标识。</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>允许工具集合；空表示未收紧。</summary>
     public IReadOnlyList<string> AllowedTools { get; init; } = [];

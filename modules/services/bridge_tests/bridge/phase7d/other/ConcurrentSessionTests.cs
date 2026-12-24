@@ -10,7 +10,7 @@ public sealed class ConcurrentSessionTests {
     public async Task RegisterAsync_ShouldWritePidFile() {
         var sut = CreateSut();
 
-        var result = await sut.RegisterAsync("test-session-001").ConfigureAwait(true);
+        var result = await sut.RegisterAsync(SessionId.From("test-session-001")).ConfigureAwait(true);
 
         Assert.True(result);
         var path = sut.GetPidFilePath();
@@ -20,7 +20,7 @@ public sealed class ConcurrentSessionTests {
         var record = JsonSerializer.Deserialize(json, BridgeJsonContext.Default.ConcurrentSessionRecord);
         Assert.NotNull(record);
         Assert.Equal(Environment.ProcessId, record.Pid);
-        Assert.Equal("test-session-001", record.SessionId);
+        Assert.Equal(SessionId.From("test-session-001"), record.SessionId);
         Assert.Equal("interactive", record.Kind);
     }
 
@@ -44,7 +44,7 @@ public sealed class ConcurrentSessionTests {
     [Fact]
     public async Task UnregisterAsync_ShouldDeletePidFile() {
         var sut = CreateSut();
-        await sut.RegisterAsync("session-1").ConfigureAwait(true);
+        await sut.RegisterAsync(SessionId.From("session-1")).ConfigureAwait(true);
 
         Assert.True(_fs.FileExists(sut.GetPidFilePath()));
 
@@ -64,7 +64,7 @@ public sealed class ConcurrentSessionTests {
     [Fact]
     public async Task UpdateBridgeSessionIdAsync_ShouldUpdateRecord() {
         var sut = CreateSut();
-        await sut.RegisterAsync("session-1").ConfigureAwait(true);
+        await sut.RegisterAsync(SessionId.From("session-1")).ConfigureAwait(true);
 
         await sut.UpdateBridgeSessionIdAsync("session_compat_123").ConfigureAwait(true);
 
@@ -79,7 +79,7 @@ public sealed class ConcurrentSessionTests {
     [Fact]
     public async Task UpdateBridgeSessionIdAsync_WithNull_ShouldClearValue() {
         var sut = CreateSut();
-        await sut.RegisterAsync("session-1").ConfigureAwait(true);
+        await sut.RegisterAsync(SessionId.From("session-1")).ConfigureAwait(true);
         await sut.UpdateBridgeSessionIdAsync("session_compat_123").ConfigureAwait(true);
 
         await sut.UpdateBridgeSessionIdAsync(null).ConfigureAwait(true);
@@ -94,7 +94,7 @@ public sealed class ConcurrentSessionTests {
     [Fact]
     public async Task UpdateSessionNameAsync_ShouldUpdateName() {
         var sut = CreateSut();
-        await sut.RegisterAsync("session-1").ConfigureAwait(true);
+        await sut.RegisterAsync(SessionId.From("session-1")).ConfigureAwait(true);
 
         await sut.UpdateSessionNameAsync("my-session").ConfigureAwait(true);
 
@@ -108,7 +108,7 @@ public sealed class ConcurrentSessionTests {
     [Fact]
     public async Task UpdateSessionActivityAsync_ShouldUpdateStatus() {
         var sut = CreateSut();
-        await sut.RegisterAsync("session-1").ConfigureAwait(true);
+        await sut.RegisterAsync(SessionId.From("session-1")).ConfigureAwait(true);
 
         await sut.UpdateSessionActivityAsync("busy", "user_input").ConfigureAwait(true);
 
@@ -141,7 +141,7 @@ public sealed class ConcurrentSessionTests {
     public async Task CountConcurrentSessions_ShouldCountCurrentProcess() {
         Skip.IfNot(OperatingSystem.IsWindows(), "InMemoryFileSystem 路径匹配 Linux 差异待调查");
         var sut = CreateSut();
-        await sut.RegisterAsync("session-1").ConfigureAwait(true);
+        await sut.RegisterAsync(SessionId.From("session-1")).ConfigureAwait(true);
 
         var count = sut.CountConcurrentSessions();
 
@@ -152,7 +152,7 @@ public sealed class ConcurrentSessionTests {
     public async Task CountConcurrentSessions_ShouldCleanupStaleFiles() {
         Skip.IfNot(OperatingSystem.IsWindows(), "InMemoryFileSystem 路径匹配 Linux 差异待调查");
         var sut = CreateSut();
-        await sut.RegisterAsync("session-1").ConfigureAwait(true);
+        await sut.RegisterAsync(SessionId.From("session-1")).ConfigureAwait(true);
 
         // 写入一个过期 PID 文件（PID 不存在）
         var sessionsDir = ConcurrentSessionService.GetSessionsDir();
@@ -162,7 +162,7 @@ public sealed class ConcurrentSessionTests {
         var stalePath = Path.Combine(sessionsDir, "99999999.json");
         var staleRecord = new ConcurrentSessionRecord {
             Pid = 99999999,
-            SessionId = "stale",
+            SessionId = SessionId.From("stale"),
             StartedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
             Kind = "interactive",
         };
@@ -182,7 +182,7 @@ public sealed class ConcurrentSessionTests {
         var sessionsDir = ConcurrentSessionService.GetSessionsDir();
 
         // 目录可能不存在
-        var result = await sut.RegisterAsync("session-1").ConfigureAwait(true);
+        var result = await sut.RegisterAsync(SessionId.From("session-1")).ConfigureAwait(true);
 
         Assert.True(result);
         Assert.True(_fs.DirectoryExists(sessionsDir));

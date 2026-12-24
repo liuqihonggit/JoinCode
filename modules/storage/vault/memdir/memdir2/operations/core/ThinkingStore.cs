@@ -4,7 +4,7 @@ namespace Core.Memdir;
 /// 思考记录存储实现 — 按会话 ID 维护思考条目列表,支持加载、保存、查询最近/最新条目与清空操作。
 /// </summary>
 public sealed partial class ThinkingStore : ServiceEntity, IThinkingStore, IDisposable {
-    private ImmutableHamT<string, ImmutableList<ThinkingEntry>> _entries = ImmutableHamT<string, ImmutableList<ThinkingEntry>>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
+    private ImmutableHamT<SessionId, ImmutableList<ThinkingEntry>> _entries = ImmutableHamT<SessionId, ImmutableList<ThinkingEntry>>.Empty;
     private readonly string _storagePath;
     private readonly IFileOperationService _fileOperationService;
     private readonly IFileSystem _fs;
@@ -37,8 +37,8 @@ public sealed partial class ThinkingStore : ServiceEntity, IThinkingStore, IDisp
     }
 
     /// <inheritdoc />
-    public async Task StoreAsync(string sessionId, string content, string? modelId, CancellationToken cancellationToken = default) {
-        if (string.IsNullOrEmpty(sessionId)) throw new ArgumentNullException(nameof(sessionId));
+    public async Task StoreAsync(SessionId sessionId, string content, string? modelId, CancellationToken cancellationToken = default) {
+        if (sessionId.IsEmpty) throw new ArgumentNullException(nameof(sessionId));
         if (string.IsNullOrEmpty(content)) return;
 
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
@@ -58,7 +58,7 @@ public sealed partial class ThinkingStore : ServiceEntity, IThinkingStore, IDisp
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ThinkingEntry>> GetRecentAsync(string sessionId, int count, CancellationToken cancellationToken = default) {
+    public async Task<IReadOnlyList<ThinkingEntry>> GetRecentAsync(SessionId sessionId, int count, CancellationToken cancellationToken = default) {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
         if (!Volatile.Read(ref _entries).TryGetValue(sessionId, out var entries)) {
             return [];
@@ -68,7 +68,7 @@ public sealed partial class ThinkingStore : ServiceEntity, IThinkingStore, IDisp
     }
 
     /// <inheritdoc />
-    public async Task<ThinkingEntry?> GetLatestAsync(string sessionId, CancellationToken cancellationToken = default) {
+    public async Task<ThinkingEntry?> GetLatestAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
         if (!Volatile.Read(ref _entries).TryGetValue(sessionId, out var entries)) {
             return null;
@@ -78,7 +78,7 @@ public sealed partial class ThinkingStore : ServiceEntity, IThinkingStore, IDisp
     }
 
     /// <inheritdoc />
-    public async Task ClearAsync(string sessionId, CancellationToken cancellationToken = default) {
+    public async Task ClearAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
         ImmutableInterlocked.Update(ref _entries, d => d.Remove(sessionId));
         _ = SaveAsync(_disposeCts.Token).WaitAsync(FeatureFlagCatalog.GetTimeSpan("ThinkingStore.WaitTimeout1Ms"), _disposeCts.Token).ConfigureAwait(false);
@@ -100,7 +100,7 @@ public sealed partial class ThinkingStore : ServiceEntity, IThinkingStore, IDisp
 
             ImmutableInterlocked.Update(ref _entries, d => {
                 foreach (var kvp in data.Entries)
-                    d = d.SetItem(kvp.Key, kvp.Value.ToImmutableList());
+                    d = d.SetItem(global::JoinCode.Abstractions.Ids.SessionId.From(kvp.Key), kvp.Value.ToImmutableList());
                 return d;
             });
         } catch (Exception ex) {
@@ -122,7 +122,7 @@ public sealed partial class ThinkingStore : ServiceEntity, IThinkingStore, IDisp
         try {
             var data = new ThinkingStoreData();
             foreach (var kvp in Volatile.Read(ref _entries)) {
-                data.Entries[kvp.Key] = kvp.Value.ToList();
+                data.Entries[kvp.Key.Value] = kvp.Value.ToList();
             }
 
             var filePath = GetFilePath();

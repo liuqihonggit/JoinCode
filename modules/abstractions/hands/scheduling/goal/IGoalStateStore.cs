@@ -8,14 +8,14 @@ namespace JoinCode.Abstractions.Interfaces.Scheduling;
 /// </summary>
 public interface IGoalStateStore : IStore {
     /// <summary>加载目标状态（不存在返回 null）</summary>
-    Task<GoalState?> LoadAsync(string sessionId, GoalId goalId, CancellationToken cancellationToken = default);
+    Task<GoalState?> LoadAsync(SessionId sessionId, GoalId goalId, CancellationToken cancellationToken = default);
 
     /// <summary>保存目标状态（新增或更新，原子写入）。state.SessionId 确定隔离目录。</summary>
     Task SaveAsync(GoalState state, CancellationToken cancellationToken = default);
 
     /// <summary>删除目标状态</summary>
-    Task DeleteAsync(string sessionId, GoalId goalId, CancellationToken cancellationToken = default);
+    Task DeleteAsync(SessionId sessionId, GoalId goalId, CancellationToken cancellationToken = default);
 
     /// <summary>获取指定会话的所有未完成目标（Status=Pursuing 或 Paused）</summary>
-    Task<IReadOnlyList<GoalState>> GetActiveGoalsAsync(string sessionId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<GoalState>> GetActiveGoalsAsync(SessionId sessionId, CancellationToken cancellationToken = default);
 }

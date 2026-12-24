@@ -1,4 +1,4 @@
-namespace JoinCode.Abstractions.Interfaces;
+﻿namespace JoinCode.Abstractions.Interfaces;
 
 #region Agent Summary Models
 
@@ -66,7 +66,7 @@ public sealed record AgentExecutionSummary {
     /// <summary>
     /// 执行ID
     /// </summary>
-    public required string ExecutionId { get; init; }
+    public required ExecutionId ExecutionId { get; init; }
 
     /// <summary>
     /// 代理名称
@@ -215,32 +215,32 @@ public interface IAgentSummaryService {
     /// <summary>
     /// 更新执行状态
     /// </summary>
-    void UpdateExecution(string executionId, TaskExecutionStatus status, string? resultSummary = null);
+    void UpdateExecution(ExecutionId executionId, TaskExecutionStatus status, string? resultSummary = null);
 
     /// <summary>
     /// 完成执行
     /// </summary>
-    void CompleteExecution(string executionId, bool success, string? resultSummary = null, string? errorMessage = null);
+    void CompleteExecution(ExecutionId executionId, bool success, string? resultSummary = null, string? errorMessage = null);
 
     /// <summary>
     /// 记录工具调用
     /// </summary>
-    void RecordToolCall(string executionId, string toolName);
+    void RecordToolCall(ExecutionId executionId, string toolName);
 
     /// <summary>
     /// 记录消息
     /// </summary>
-    void RecordMessage(string executionId, bool sent);
+    void RecordMessage(ExecutionId executionId, bool sent);
 
     /// <summary>
     /// 记录步骤
     /// </summary>
-    void RecordStep(string executionId, bool succeeded);
+    void RecordStep(ExecutionId executionId, bool succeeded);
 
     /// <summary>
     /// 获取执行摘要
     /// </summary>
-    AgentExecutionSummary? GetExecutionSummary(string executionId);
+    AgentExecutionSummary? GetExecutionSummary(ExecutionId executionId);
 
     /// <summary>
     /// 获取代理的执行历史

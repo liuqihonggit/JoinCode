@@ -13,8 +13,8 @@ public sealed class BridgeServeMultiQueryTests {
     [Fact]
     public async Task TwoSubmits_Concurrently_BothRunToCompletion() {
         using var stdin = new StringReader(string.Join('\n',
-            WriteRequest(new CliBridge.BridgeRequest.Submit("第一问") { QueryId = "q-1" }),
-            WriteRequest(new CliBridge.BridgeRequest.Submit("第二问") { QueryId = "q-2" })));
+            WriteRequest(new CliBridge.BridgeRequest.Submit("第一问") { QueryId = QueryId.From("q-1") }),
+            WriteRequest(new CliBridge.BridgeRequest.Submit("第二问") { QueryId = QueryId.From("q-2") })));
         await using var stdout = new StringWriter();
 
         var bothStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -56,8 +56,8 @@ public sealed class BridgeServeMultiQueryTests {
     [Fact]
     public async Task DuplicateQueryId_IsRejected_WithoutTouchingRunningQuery() {
         using var stdin = new StringReader(string.Join('\n',
-            WriteRequest(new CliBridge.BridgeRequest.Submit("在途") { QueryId = "q-dup" }),
-            WriteRequest(new CliBridge.BridgeRequest.Submit("复用身份") { QueryId = "q-dup" })));
+            WriteRequest(new CliBridge.BridgeRequest.Submit("在途") { QueryId = QueryId.From("q-dup") }),
+            WriteRequest(new CliBridge.BridgeRequest.Submit("复用身份") { QueryId = QueryId.From("q-dup") })));
         await using var stdout = new StringWriter();
 
         var exitCode = await BridgeServeLoop.RunAsync(stdin, stdout, new StringWriter(),
@@ -77,7 +77,7 @@ public sealed class BridgeServeMultiQueryTests {
     /// <summary>空提交（缺 text 且无附件）在协议层结构化拒绝：不执行回合、不冒 NRE 英文原文。</summary>
     [Fact]
     public async Task Submit_WithoutTextOrImages_ReturnsStructuredError() {
-        using var stdin = new StringReader(WriteRequest(new CliBridge.BridgeRequest.Submit(" ") { QueryId = "q-empty" }));
+        using var stdin = new StringReader(WriteRequest(new CliBridge.BridgeRequest.Submit(" ") { QueryId = QueryId.From("q-empty") }));
         await using var stdout = new StringWriter();
         var executed = false;
 
@@ -99,9 +99,9 @@ public sealed class BridgeServeMultiQueryTests {
     [Fact]
     public async Task Interrupt_TargetsOnlyMatchingQuery() {
         using var stdin = new StringReader(string.Join('\n',
-            WriteRequest(new CliBridge.BridgeRequest.Submit("慢") { QueryId = "q-slow" }),
-            WriteRequest(new CliBridge.BridgeRequest.Submit("快") { QueryId = "q-fast" }),
-            WriteRequest(new CliBridge.BridgeRequest.Interrupt { QueryId = "q-slow" }),
+            WriteRequest(new CliBridge.BridgeRequest.Submit("慢") { QueryId = QueryId.From("q-slow") }),
+            WriteRequest(new CliBridge.BridgeRequest.Submit("快") { QueryId = QueryId.From("q-fast") }),
+            WriteRequest(new CliBridge.BridgeRequest.Interrupt { QueryId = QueryId.From("q-slow") }),
             WriteRequest(new CliBridge.BridgeRequest.Quit())));
         await using var stdout = new StringWriter();
 
@@ -132,8 +132,8 @@ public sealed class BridgeServeMultiQueryTests {
     [Fact]
     public async Task Quit_CancelsAllActiveQueries() {
         using var stdin = new StringReader(string.Join('\n',
-            WriteRequest(new CliBridge.BridgeRequest.Submit("甲") { QueryId = "q-a" }),
-            WriteRequest(new CliBridge.BridgeRequest.Submit("乙") { QueryId = "q-b" }),
+            WriteRequest(new CliBridge.BridgeRequest.Submit("甲") { QueryId = QueryId.From("q-a") }),
+            WriteRequest(new CliBridge.BridgeRequest.Submit("乙") { QueryId = QueryId.From("q-b") }),
             WriteRequest(new CliBridge.BridgeRequest.Quit())));
         await using var stdout = new StringWriter();
 

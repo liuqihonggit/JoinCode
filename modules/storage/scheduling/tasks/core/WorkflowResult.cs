@@ -5,7 +5,7 @@ namespace Core.Scheduling.Tasks;
 /// </summary>
 public sealed partial class WorkflowResult {
     /// <summary>工作流唯一标识。</summary>
-    public required string WorkflowId { get; init; }
+    public required WorkflowId WorkflowId { get; init; }
     /// <summary>工作流最终执行状态。</summary>
     public required TaskExecutionStatus Status { get; init; }
     /// <summary>各步骤结果字典,键为步骤标识,值为 JSON 元素。</summary>

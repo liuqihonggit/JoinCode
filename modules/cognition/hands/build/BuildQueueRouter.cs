@@ -13,7 +13,7 @@ namespace Services.Build;
 /// </summary>
 public sealed class BuildQueueRouter : BuildQueueBase {
     private readonly BuildQueueRouterActor _router;
-    private readonly ConcurrentDictionary<string, CancellationTokenSource> _cancelSources = new();
+    private readonly ConcurrentDictionary<BuildId, CancellationTokenSource> _cancelSources = new();
     private readonly ILogger<BuildQueueRouter>? _logger;
 
     /// <summary>
@@ -56,7 +56,7 @@ public sealed class BuildQueueRouter : BuildQueueBase {
     }
 
     /// <inheritdoc />
-    public override async Task<string> SubmitAsync(BuildRequest request, CancellationToken ct) {
+    public override async Task<BuildId> SubmitAsync(BuildRequest request, CancellationToken ct) {
         ThrowIfDisposed(nameof(BuildQueueRouter));
 
         var (entry, tcs) = CreateQueuedEntry(request);
@@ -86,7 +86,7 @@ public sealed class BuildQueueRouter : BuildQueueBase {
     }
 
     /// <inheritdoc />
-    public override Task<bool> CancelAsync(string buildId, CancellationToken ct) {
+    public override Task<bool> CancelAsync(BuildId buildId, CancellationToken ct) {
         if (!_store.TryGetEntry(buildId, out var entry))
             return Task.FromResult(false);
 
@@ -158,7 +158,7 @@ internal sealed class BuildQueueRouterActor : RouterActor<BuildWorker.ICommand> 
 /// <summary>
 /// 编译事件 — 编译开始/完成/取消/失败事件,通过 OutputAsync 流输出。
 /// </summary>
-internal sealed record BuildEvent(string BuildId, string WorkerId, BuildQueueEntryStatus Status, string? Message = null);
+internal sealed record BuildEvent(BuildId BuildId, string WorkerId, BuildQueueEntryStatus Status, string? Message = null);
 
 /// <summary>
 /// 编译 Worker — 单消费者 Actor,串行处理编译命令。

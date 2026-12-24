@@ -7,23 +7,23 @@ namespace Brain.Tests.Context;
 public sealed class ChatQueryScopeTests {
     [Fact]
     public async Task Enter_DifferentQueries_IsolateToolUseContext() {
-        using (var outer = Core.Context.ChatQueryScope.Enter("q-outer")) {
+        using (var outer = Core.Context.ChatQueryScope.Enter(QueryId.From("q-outer"))) {
             var outerContext = Core.Context.ChatQueryScope.Current.ToolUseContext;
             await Task.Yield();
 
-            using (var inner = Core.Context.ChatQueryScope.Enter("q-inner")) {
-                Assert.Equal("q-inner", Core.Context.ChatQueryScope.Current.QueryId);
+            using (var inner = Core.Context.ChatQueryScope.Enter(QueryId.From("q-inner"))) {
+                Assert.Equal(QueryId.From("q-inner"), Core.Context.ChatQueryScope.Current.QueryId);
                 Assert.NotSame(outerContext, Core.Context.ChatQueryScope.Current.ToolUseContext);
             }
 
-            Assert.Equal("q-outer", Core.Context.ChatQueryScope.Current.QueryId);
+            Assert.Equal(QueryId.From("q-outer"), Core.Context.ChatQueryScope.Current.QueryId);
             Assert.Same(outerContext, Core.Context.ChatQueryScope.Current.ToolUseContext);
         }
     }
 
     [Fact]
     public async Task Enter_ConcurrentFlows_KeepIndependentScopes() {
-        static async Task<(string QueryId, ToolUseContext Context)> RunAsync(string queryId) {
+        static async Task<(QueryId QueryId, ToolUseContext Context)> RunAsync(QueryId queryId) {
             using var scope = Core.Context.ChatQueryScope.Enter(queryId);
             await Task.Delay(10);
             return (
@@ -31,10 +31,10 @@ public sealed class ChatQueryScopeTests {
                 Core.Context.ChatQueryScope.Current.ToolUseContext);
         }
 
-        var results = await Task.WhenAll(RunAsync("q-a"), RunAsync("q-b"));
+        var results = await Task.WhenAll(RunAsync(QueryId.From("q-a")), RunAsync(QueryId.From("q-b")));
 
-        Assert.Equal("q-a", results[0].QueryId);
-        Assert.Equal("q-b", results[1].QueryId);
+        Assert.Equal(QueryId.From("q-a"), results[0].QueryId);
+        Assert.Equal(QueryId.From("q-b"), results[1].QueryId);
         Assert.NotSame(results[0].Context, results[1].Context);
     }
 
@@ -42,30 +42,30 @@ public sealed class ChatQueryScopeTests {
     public void Enter_WithoutQueryId_GeneratesNonEmptyId() {
         using var scope = Core.Context.ChatQueryScope.Enter();
 
-        Assert.False(string.IsNullOrWhiteSpace(Core.Context.ChatQueryScope.Current.QueryId));
+        Assert.False(Core.Context.ChatQueryScope.Current.QueryId.IsEmpty);
     }
 
     /// <summary>ADR 0167 — 会话代次必须随查询钉住：scope 内读到的 sessionId 不随外部切换而变化。</summary>
     [Fact]
     public async Task Enter_WithSessionId_PinsItAcrossExternalSwitch() {
-        using var scope = Core.Context.ChatQueryScope.Enter("q-1", sessionId: "s-old");
+        using var scope = Core.Context.ChatQueryScope.Enter(QueryId.From("q-1"), sessionId: SessionId.From("s-old"));
 
         await Task.Yield();
 
-        Assert.Equal("s-old", Core.Context.ChatQueryScope.Current.SessionId);
+        Core.Context.ChatQueryScope.Current.SessionId.Should().Be(SessionId.From("s-old"));
     }
 
     /// <summary>ADR 0167 — 并发查询各持自己的代次，外层切换不影响内层。</summary>
     [Fact]
     public async Task Enter_NestedScopes_KeepIndependentSessionIds() {
-        using (Core.Context.ChatQueryScope.Enter("q-outer", sessionId: "s-old")) {
+        using (Core.Context.ChatQueryScope.Enter(QueryId.From("q-outer"), sessionId: SessionId.From("s-old"))) {
             await Task.Yield();
 
-            using (Core.Context.ChatQueryScope.Enter("q-inner", sessionId: "s-new")) {
-                Assert.Equal("s-new", Core.Context.ChatQueryScope.Current.SessionId);
+            using (Core.Context.ChatQueryScope.Enter(QueryId.From("q-inner"), sessionId: SessionId.From("s-new"))) {
+                Core.Context.ChatQueryScope.Current.SessionId.Should().Be(SessionId.From("s-new"));
             }
 
-            Assert.Equal("s-old", Core.Context.ChatQueryScope.Current.SessionId);
+            Core.Context.ChatQueryScope.Current.SessionId.Should().Be(SessionId.From("s-old"));
         }
     }
 }

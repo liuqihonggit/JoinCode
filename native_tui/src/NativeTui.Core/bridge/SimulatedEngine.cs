@@ -70,7 +70,7 @@ public sealed class SimulatedEngine : IReplEngine
     private long _turnStart;
 
     /// <summary>当前演示查询身份（ADR 0165）— 演示引擎单回合，事件统一经 <see cref="Enqueue"/> 打标。</summary>
-    private string? _queryId;
+    private QueryId? _queryId;
 
     /// <summary>已推进到的阶段（0=Thinking / 1=ToolUse / 2=Responding / 3=完成）。</summary>
     private int _stage;
@@ -224,7 +224,7 @@ public sealed class SimulatedEngine : IReplEngine
     /// <param name="text">提交文本（占位已由 shell 剥离）。</param>
     /// <param name="images">图片附件（null/空 = 等价单参提交，不计数）。</param>
     /// <param name="queryId">显式查询身份；null/空时生成。</param>
-    public string Submit(string text, IReadOnlyList<BridgeImageAttachment>? images, string? queryId = null)
+    public QueryId Submit(string text, IReadOnlyList<BridgeImageAttachment>? images, QueryId? queryId = null)
     {
         SubmittedImageCount += images?.Count ?? 0;
         return Submit(text, queryId);
@@ -248,13 +248,13 @@ public sealed class SimulatedEngine : IReplEngine
     public int SubmittedImageCount { get; private set; }
 
     /// <summary>提交查询（单参形态，ADR 0165）。</summary>
-    public string Submit(string text) => Submit(text, queryId: null);
+    public QueryId Submit(string text) => Submit(text, queryId: null);
 
     /// <summary>提交回合：忙时拒绝回 Error 诱导（演示引擎保持单脚本语义）；未知命令拒绝回 Error 诱导；
     /// 有效命令选定脚本、入队带 queryId 的 TurnStarted 并开始计时。</summary>
-    private string Submit(string text, string? queryId)
+    private QueryId Submit(string text, QueryId? queryId)
     {
-        var effective = string.IsNullOrWhiteSpace(queryId) ? QueryIdFactory.New() : queryId;
+        var effective = queryId is null || queryId.IsEmpty ? QueryId.New() : queryId;
         if (_inTurn)
         {
             Enqueue(new BridgeEvent.Error("回合进行中，请等待完成或按 Esc 打断后再提交。") { QueryId = effective });
@@ -342,7 +342,7 @@ public sealed class SimulatedEngine : IReplEngine
         $"未知演示命令「{input}」。可用命令：md（Markdown 全形态渲染）、diff（结构化补丁）、perm（权限对话框）、all（完整回合 = 补丁 + Markdown）、agents（并行子代理分组，可带数量如 agents 300）。可直接输入命令或输入 / 弹出补全列表选择。";
 
     /// <summary>打断当前演示查询（null = 当前查询；显式非当前 queryId 则 no-op）。</summary>
-    public void Interrupt(string? queryId = null)
+    public void Interrupt(QueryId? queryId = null)
     {
         if (!_inTurn || (queryId is not null && queryId != _queryId))
         {

@@ -13,7 +13,7 @@ public abstract record ChatContextCommand {
 }
 
 /// <summary>加载上下文 — 对应 LoadContextAsync</summary>
-public sealed record LoadContextCmd(TaskCompletionSource Reply, string SessionId) : ChatContextCommand {
+public sealed record LoadContextCmd(TaskCompletionSource Reply, SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
@@ -23,19 +23,19 @@ public sealed record AddUserMessageCmd(
     string Content,
     MessageOriginKind? OriginKind,
     TaskCompletionSource Reply,
-    string SessionId) : ChatContextCommand {
+    SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
 
 /// <summary>添加压缩摘要消息 — 对应 AddCompactSummaryMessageAsync</summary>
-public sealed record AddCompactSummaryCmd(string Content, TaskCompletionSource Reply, string SessionId) : ChatContextCommand {
+public sealed record AddCompactSummaryCmd(string Content, TaskCompletionSource Reply, SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
 
 /// <summary>添加助手消息 — 对应 AddAssistantMessageAsync</summary>
-public sealed record AddAssistantMessageCmd(string Content, TaskCompletionSource Reply, string SessionId) : ChatContextCommand {
+public sealed record AddAssistantMessageCmd(string Content, TaskCompletionSource Reply, SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
@@ -45,7 +45,7 @@ public sealed record AddAssistantToolCallCmd(
     string? Content,
     IReadOnlyDictionary<string, JsonElement> Metadata,
     TaskCompletionSource Reply,
-    string SessionId) : ChatContextCommand {
+    SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
@@ -55,7 +55,7 @@ public sealed record AddToolResultCmd(
     string Content,
     IReadOnlyDictionary<string, JsonElement> Metadata,
     TaskCompletionSource Reply,
-    string SessionId) : ChatContextCommand {
+    SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
@@ -66,13 +66,13 @@ public sealed record AddToolResultWithBlocksCmd(
     IReadOnlyDictionary<string, JsonElement> Metadata,
     IReadOnlyList<ToolContent>? ContentBlocks,
     TaskCompletionSource Reply,
-    string SessionId) : ChatContextCommand {
+    SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
 
 /// <summary>添加系统消息 — 对应 AddSystemMessageAsync</summary>
-public sealed record AddSystemMessageCmd(string Content, TaskCompletionSource Reply, string SessionId) : ChatContextCommand {
+public sealed record AddSystemMessageCmd(string Content, TaskCompletionSource Reply, SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
@@ -90,7 +90,7 @@ public sealed record ClearDynamicSystemMessagesCmd(TaskCompletionSource Reply) :
 }
 
 /// <summary>清空对话消息 — 对应 ClearMessagesAsync</summary>
-public sealed record ClearMessagesCmd(TaskCompletionSource Reply, string SessionId) : ChatContextCommand {
+public sealed record ClearMessagesCmd(TaskCompletionSource Reply, SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
@@ -102,13 +102,13 @@ public sealed record UpdateSystemPromptCmd(string SystemPrompt, TaskCompletionSo
 }
 
 /// <summary>获取组装后的消息列表 — 对应 GetMessageListAsync</summary>
-public sealed record GetMessageListCmd(TaskCompletionSource<MessageList> Reply, string SessionId) : ChatContextCommand {
+public sealed record GetMessageListCmd(TaskCompletionSource<MessageList> Reply, SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
 
 /// <summary>保存上下文 — 对应 SaveContextAsync</summary>
-public sealed record SaveContextCmd(TaskCompletionSource Reply, string SessionId) : ChatContextCommand {
+public sealed record SaveContextCmd(TaskCompletionSource Reply, SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
@@ -118,26 +118,26 @@ public sealed record FoldIfNeededCmd(
     ContextFoldDecision Decision,
     AgentId? AgentId,
     TaskCompletionSource<ContextFoldResult> Reply,
-    string SessionId) : ChatContextCommand {
+    SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
 
 /// <summary>撤回最后一轮对话 — 对应 RewindLastTurnAsync</summary>
-public sealed record RewindLastTurnCmd(TaskCompletionSource<RewindResult> Reply, string SessionId) : ChatContextCommand {
+public sealed record RewindLastTurnCmd(TaskCompletionSource<RewindResult> Reply, SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
 
 /// <summary>撤回到指定消息索引 — 对应 RewindToMessageIndexAsync</summary>
 public sealed record RewindToMessageIndexCmd(
-    int MessageIndex, TaskCompletionSource<RewindResult> Reply, string SessionId) : ChatContextCommand {
+    int MessageIndex, TaskCompletionSource<RewindResult> Reply, SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
 
 /// <summary>撤回到会话初始状态 — 对应 RewindToStartAsync</summary>
-public sealed record RewindToStartCmd(TaskCompletionSource<RewindResult> Reply, string SessionId) : ChatContextCommand {
+public sealed record RewindToStartCmd(TaskCompletionSource<RewindResult> Reply, SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
@@ -154,7 +154,7 @@ public sealed record UpdateToolSpecsCmd(
 public sealed record RecordPromptStateCmd(
     AgentId? AgentId,
     TaskCompletionSource<PromptStateSnapshot> Reply,
-    string SessionId) : ChatContextCommand {
+    SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
@@ -165,7 +165,7 @@ public sealed record CheckCacheBreakCmd(
     TokenUsage Usage,
     AgentId? AgentId,
     TaskCompletionSource<CacheBreakResult> Reply,
-    string SessionId) : ChatContextCommand {
+    SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }

@@ -35,7 +35,7 @@ public sealed class MockQueryLoopMiddleware : IChatMiddleware {
 
         if (turn.ToolCalls is { Count: > 0 }) {
             foreach (var tc in turn.ToolCalls) {
-                var callId = tc.ToolCallId ?? $"call-{Guid.NewGuid():N}";
+                var callId = tc.ToolCallId is { IsEmpty: false } ? tc.ToolCallId : ToolCallId.From($"call-{Guid.NewGuid():N}");
                 yield return ChatStreamEvent.ToolStart(tc.ToolName, callId, tc.Arguments);
                 yield return ChatStreamEvent.ToolEnd(tc.ToolName, tc.Result ?? $"[Mock] {tc.ToolName} result", callId);
             }
@@ -82,6 +82,6 @@ public sealed record MockScriptEntry {
 public sealed record MockToolCallEntry {
     public required string ToolName { get; init; }
     public required string Arguments { get; init; }
-    public string? ToolCallId { get; init; }
+    public ToolCallId? ToolCallId { get; init; }
     public string? Result { get; init; }
 }

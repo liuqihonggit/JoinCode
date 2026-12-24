@@ -55,7 +55,7 @@ public sealed partial class McpToolSyncBridge : ServiceEntity {
     /// <param name="clientId">MCP 客户端标识。</param>
     /// <param name="syncResult">同步结果（含当前资源 URI 列表）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    public async Task OnResourcesListChangedAsync(string clientId, OperationResult<IReadOnlyList<string>> syncResult, CancellationToken cancellationToken = default) {
+    public async Task OnResourcesListChangedAsync(ClientId clientId, OperationResult<IReadOnlyList<string>> syncResult, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(syncResult);
 
         try {
@@ -78,7 +78,7 @@ public sealed partial class McpToolSyncBridge : ServiceEntity {
     /// <param name="clientId">MCP 客户端标识。</param>
     /// <param name="syncResult">同步结果（含当前提示模板名称列表）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    public async Task OnPromptsListChangedAsync(string clientId, OperationResult<IReadOnlyList<string>> syncResult, CancellationToken cancellationToken = default) {
+    public async Task OnPromptsListChangedAsync(ClientId clientId, OperationResult<IReadOnlyList<string>> syncResult, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(syncResult);
 
         try {

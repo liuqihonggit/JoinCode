@@ -5,7 +5,7 @@ namespace JoinCode.Abstractions.CodeIndex;
 /// </summary>
 public sealed record ChunkSearchResult {
     /// <summary>块唯一标识。</summary>
-    public required string ChunkId { get; init; }
+    public required ChunkId ChunkId { get; init; }
     /// <summary>文件路径。</summary>
     public required string FilePath { get; init; }
     /// <summary>关联符号的完全限定名。</summary>

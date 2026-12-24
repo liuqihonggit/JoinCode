@@ -123,7 +123,7 @@ public class PlanModeToolHandlers {
     private static ToolResult BuildAwaitingLeaderApprovalResult(PlanOperationResult result) {
         var approvalSb = new System.Text.StringBuilder();
         approvalSb.AppendLine("Plan approval request sent to team lead. Waiting for approval...");
-        if (!string.IsNullOrEmpty(result.ApprovalRequestId))
+        if (result.ApprovalRequestId is { IsEmpty: false })
             approvalSb.AppendLine($"Approval Request ID: {result.ApprovalRequestId}");
         if (!string.IsNullOrEmpty(result.PlanFileContent)) {
             approvalSb.AppendLine();

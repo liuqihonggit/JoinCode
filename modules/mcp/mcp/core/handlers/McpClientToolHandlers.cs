@@ -63,7 +63,7 @@ public partial class McpClientToolHandlers : ServiceEntity {
             }
             SaveConnectionEntry(connection_name, endpoint, transport_type, use_oauth, auth_name);
             if (_deps.ElicitationHandler is not null) client.SetElicitationHandler(_deps.ElicitationHandler);
-            var syncWarning = await SyncRemoteToolsAsync(connection_name, client, cancellationToken).ConfigureAwait(false);
+            var syncWarning = await SyncRemoteToolsAsync(ClientId.From(connection_name), client, cancellationToken).ConfigureAwait(false);
             var responseText = BuildConnectResponse(connection_name, client);
             if (syncWarning is not null) responseText = $"{responseText}{Environment.NewLine}{syncWarning}";
             if (!_isRestoring) {
@@ -125,14 +125,14 @@ public partial class McpClientToolHandlers : ServiceEntity {
         }
     }
 
-    private async Task<string?> SyncRemoteToolsAsync(string connectionName, IMcpClient client, CancellationToken cancellationToken) {
+    private async Task<string?> SyncRemoteToolsAsync(ClientId connectionName, IMcpClient client, CancellationToken cancellationToken) {
         if (_deps.ToolRegistry is null) return null;
         _deps.ToolRegistry.RegisterRemoteClient(connectionName, client);
         var syncResult = await _deps.ToolRegistry.SyncRemoteToolsAsync(connectionName, cancellationToken).ConfigureAwait(false);
         if (syncResult.Success) return null;
         _logger?.LogWarning("MCP 服务器 '{ConnectionName}' 连接成功但同步工具失败: {Error}", connectionName, syncResult.ErrorMessage);
         _deps.TelemetryService.RecordError("mcp", $"MCP 服务器 '{connectionName}' 连接成功但同步工具失败: {syncResult.ErrorMessage}", new Dictionary<string, string> {
-            ["operation"] = "mcp_connect", ["connection"] = connectionName, ["phase"] = "sync_tools",
+            ["operation"] = "mcp_connect", ["connection"] = connectionName.Value, ["phase"] = "sync_tools",
         });
         return $"警告：连接已建立，但同步工具失败：{syncResult.ErrorMessage}。可重试 mcp_connect 重新同步，或用 mcp_list_tools 检查。";
     }
@@ -162,7 +162,7 @@ public partial class McpClientToolHandlers : ServiceEntity {
             }
 
             if (_deps.ToolRegistry is not null) {
-                await _deps.ToolRegistry.UnregisterRemoteClientAsync(connection_name, cancellationToken).ConfigureAwait(false);
+                await _deps.ToolRegistry.UnregisterRemoteClientAsync(ClientId.From(connection_name), cancellationToken).ConfigureAwait(false);
             }
 
             if (!_isRestoring) {
@@ -247,7 +247,7 @@ public partial class McpClientToolHandlers : ServiceEntity {
                 }
 
                 if (_deps.ToolRegistry is not null) {
-                    await _deps.ToolRegistry.UnregisterRemoteClientAsync(connection_name, cancellationToken).ConfigureAwait(false);
+                    await _deps.ToolRegistry.UnregisterRemoteClientAsync(ClientId.From(connection_name), cancellationToken).ConfigureAwait(false);
                 }
             }
         } catch (Exception ex) when (ex is not OperationCanceledException) {

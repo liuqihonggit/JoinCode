@@ -20,7 +20,7 @@ internal sealed class SandboxLifecycleActor : ActorBase<ISandboxCommand, Unit> {
     private readonly ILogger<SandboxManager>? _logger;
 
     private volatile ISandboxProvider? _activeProvider;
-    private volatile string? _activeSandboxId;
+    private volatile SandboxId? _activeSandboxId;
     private volatile SandboxHealthState _healthState = SandboxHealthState.Healthy;
 
     /// <summary>
@@ -45,7 +45,7 @@ internal sealed class SandboxLifecycleActor : ActorBase<ISandboxCommand, Unit> {
     /// <summary>获取当前活跃的沙箱提供者。</summary>
     public ISandboxProvider? ActiveProvider => _activeProvider;
     /// <summary>获取当前活跃的沙箱标识。</summary>
-    public string? ActiveSandboxId => _activeSandboxId;
+    public SandboxId? ActiveSandboxId => _activeSandboxId;
     /// <summary>获取沙箱健康状态。</summary>
     public SandboxHealthState HealthState => _healthState;
 

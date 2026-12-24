@@ -7,3 +7,4 @@ global using JoinCode.Abstractions.Services;
 global using JoinCode.Abstractions.Utils;
 global using System.Diagnostics;
 global using System.Text.Json;
+global using JoinCode.Abstractions.Ids;

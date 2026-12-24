@@ -5,7 +5,7 @@ namespace Core.Memdir;
 /// 会话标签服务 — 管理会话的标签集合,支持增删查与持久化
 /// </summary>
 public sealed partial class SessionTagService : ServiceEntity, ISessionTagService, IDisposable {
-    private ImmutableHamT<string, ImmutableHamTSet<string>> _tags = ImmutableHamT.Create<string, ImmutableHamTSet<string>>(StringComparer.OrdinalIgnoreCase);
+    private ImmutableHamT<SessionId, ImmutableHamTSet<string>> _tags = ImmutableHamT<SessionId, ImmutableHamTSet<string>>.Empty;
     private readonly string _storagePath;
     private readonly IFileOperationService _fileOperationService;
     private readonly ILogger<SessionTagService>? _logger;
@@ -36,8 +36,8 @@ public sealed partial class SessionTagService : ServiceEntity, ISessionTagServic
     }
 
     /// <inheritdoc />
-    public bool AddTag(string sessionId, string tag) {
-        ArgumentNullException.ThrowIfNull(sessionId);
+    public bool AddTag(SessionId sessionId, string tag) {
+        if (sessionId.IsEmpty) throw new ArgumentNullException(nameof(sessionId));
         ArgumentNullException.ThrowIfNull(tag);
 
         var added = false;
@@ -56,8 +56,7 @@ public sealed partial class SessionTagService : ServiceEntity, ISessionTagServic
     }
 
     /// <inheritdoc />
-    public bool RemoveTag(string sessionId, string tag) {
-        ArgumentNullException.ThrowIfNull(sessionId);
+    public bool RemoveTag(SessionId sessionId, string tag) {
         ArgumentNullException.ThrowIfNull(tag);
 
         var removed = false;
@@ -77,9 +76,7 @@ public sealed partial class SessionTagService : ServiceEntity, ISessionTagServic
     }
 
     /// <inheritdoc />
-    public IEnumerable<string> GetTags(string sessionId) {
-        ArgumentNullException.ThrowIfNull(sessionId);
-
+    public IEnumerable<string> GetTags(SessionId sessionId) {
         var tags = Volatile.Read(ref _tags).GetValueOrDefault(sessionId);
         return tags is null ? [] : tags.OrderBy(t => t, StringComparer.OrdinalIgnoreCase);
     }
@@ -89,7 +86,7 @@ public sealed partial class SessionTagService : ServiceEntity, ISessionTagServic
         var result = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var kvp in Volatile.Read(ref _tags)) {
             if (kvp.Value.Count > 0) {
-                result[kvp.Key] = kvp.Value.OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList();
+                result[kvp.Key.Value] = kvp.Value.OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList();
             }
         }
         return result;
@@ -105,7 +102,7 @@ public sealed partial class SessionTagService : ServiceEntity, ISessionTagServic
 
             ImmutableInterlocked.Update(ref _tags, d => {
                 foreach (var kvp in data.Entries)
-                    d = d.SetItem(kvp.Key, ImmutableHamTSet.CreateRange(kvp.Value, StringComparer.OrdinalIgnoreCase));
+                    d = d.SetItem(global::JoinCode.Abstractions.Ids.SessionId.From(kvp.Key), ImmutableHamTSet.CreateRange(kvp.Value, StringComparer.OrdinalIgnoreCase));
                 return d;
             });
 
@@ -123,7 +120,7 @@ public sealed partial class SessionTagService : ServiceEntity, ISessionTagServic
         try {
             var data = new SessionTagData {
                 Entries = _tags.ToDictionary(
-                    kvp => kvp.Key,
+                    kvp => kvp.Key.Value,
                     kvp => kvp.Value.ToList())
             };
 

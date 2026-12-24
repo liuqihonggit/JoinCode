@@ -36,8 +36,8 @@ public sealed class ToolsCallHandler : IMessageHandler {
             var handler = await context.ToolRegistry.GetToolAsync(request.ToolName, cancellationToken).ConfigureAwait(false);
             if (handler == null) {
                 return new ToolsCallResponse {
-                    Id = Guid.NewGuid().ToString("N"),
-                    ToolCallId = request.Id,
+                    Id = MessageId.New(),
+                    ToolCallId = ToolCallId.From(request.Id.Value),
                     Success = false,
                     Error = $"Tool not found: {request.ToolName}"
                 };
@@ -47,8 +47,8 @@ public sealed class ToolsCallHandler : IMessageHandler {
             var result = await handler.ExecuteAsync(arguments, cancellationToken).ConfigureAwait(false);
 
             return new ToolsCallResponse {
-                Id = Guid.NewGuid().ToString("N"),
-                ToolCallId = request.Id,
+                Id = MessageId.New(),
+                ToolCallId = ToolCallId.From(request.Id.Value),
                 Success = result.Content?.Any(c => c.Type == ToolContentType.Error) != true,
                 Result = result.Content != null ? JsonSerializer.SerializeToElement(result.Content, BridgeJsonContext.Default.ListToolContent) : null,
                 Error = result.Content?.FirstOrDefault(c => c.Type == ToolContentType.Error)?.Text
@@ -56,8 +56,8 @@ public sealed class ToolsCallHandler : IMessageHandler {
         } catch (Exception ex) {
             context.Logger?.LogError(ex, "[ToolsCallHandler] 工具调用失败: {ToolName}", request.ToolName);
             return new ToolsCallResponse {
-                Id = Guid.NewGuid().ToString("N"),
-                ToolCallId = request.Id,
+                Id = MessageId.New(),
+                ToolCallId = ToolCallId.From(request.Id.Value),
                 Success = false,
                 Error = ex.Message
             };

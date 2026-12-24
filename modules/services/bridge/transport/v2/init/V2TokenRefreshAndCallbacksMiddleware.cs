@@ -71,7 +71,7 @@ internal sealed partial class V2TokenRefreshAndCallbacksMiddleware : ServiceEnti
     }
 
     private static BridgeTokenRefreshScheduler CreateRefreshScheduler(
-        V2BridgeInitContext ctx, BridgeInitState state, string sessionId, BridgeRemoteCredentials credentials) {
+        V2BridgeInitContext ctx, BridgeInitState state, SessionId sessionId, BridgeRemoteCredentials credentials) {
         var config = ctx.Config;
         var parameters = ctx.Parameters;
         return new BridgeTokenRefreshScheduler(
@@ -94,14 +94,14 @@ internal sealed partial class V2TokenRefreshAndCallbacksMiddleware : ServiceEnti
 
     private static V2BridgeHandle CreateBridgeHandle(
         V2BridgeInitContext ctx,
-        string sessionId,
+        SessionId sessionId,
         BridgeRemoteCredentials credentials,
         IReplBridgeTransport transport,
         BridgeInitState state,
         BridgeTokenRefreshScheduler refresh) =>
         new(
             new V2BridgeSessionContext {
-                Session = new BridgeSessionInfo { SessionId = sessionId, EnvironmentId = string.Empty, SessionIngressUrl = credentials.ApiBaseUrl },
+                Session = new BridgeSessionInfo { SessionId = sessionId, EnvironmentId = EnvironmentId.Empty, SessionIngressUrl = credentials.ApiBaseUrl },
                 State = state,
                 Parameters = ctx.Parameters,
             },

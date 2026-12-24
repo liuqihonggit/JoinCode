@@ -32,9 +32,10 @@ public sealed class DesktopSceneClickToolHandlers {
         [McpToolParameter("X 坐标", Required = true)] int x,
         [McpToolParameter("Y 坐标", Required = true)] int y,
         CancellationToken cancellationToken = default) {
+        var typedSceneId = SceneId.From(sceneId);
         var op = await _inputService.ClickAsync(x, y, MouseAction.Click, KeyModifier.None, cancellationToken).ConfigureAwait(false);
 
-        var state = await _stateStore.LoadAsync(sceneId, cancellationToken).ConfigureAwait(false);
+        var state = await _stateStore.LoadAsync(typedSceneId, cancellationToken).ConfigureAwait(false);
         if (state is not null) {
             var newState = state with { LastAction = $"click({x},{y})" };
             await _stateStore.SaveAsync(newState, cancellationToken).ConfigureAwait(false);
@@ -47,7 +48,7 @@ public sealed class DesktopSceneClickToolHandlers {
             }
         };
         var result = new DesktopClickResult {
-            SceneId = sceneId,
+            SceneId = typedSceneId,
             Succeeded = op.Succeeded,
             X = op.Succeeded ? x : null,
             Y = op.Succeeded ? y : null,

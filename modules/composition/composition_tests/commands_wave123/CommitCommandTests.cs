@@ -38,7 +38,7 @@ public sealed class CommitCommandTests {
 
     [Fact]
     public async Task Execute_FirstCall_WithSessionId_ShouldReturnContinue_WithoutExecutingGit() {
-        var sessionId = $"test-first-{Guid.NewGuid():N}";
+        var sessionId = SessionId.From($"test-first-{Guid.NewGuid():N}");
         var gitRunner = CreateMockGitRunner();
         var cmd = new CommitCommand();
         var context = new ChatCommandContext {
@@ -59,7 +59,7 @@ public sealed class CommitCommandTests {
 
     [Fact]
     public async Task Execute_SecondCall_WithSessionId_ShouldExecuteGit() {
-        var sessionId = $"test-second-{Guid.NewGuid():N}";
+        var sessionId = SessionId.From($"test-second-{Guid.NewGuid():N}");
         var gitRunner = CreateMockGitRunner();
         var cmd = new CommitCommand();
         var services = new CommandServiceProvider(CreateCommandServices(gitRunner.Object));
@@ -93,7 +93,7 @@ public sealed class CommitCommandTests {
         var cmd = new CommitCommand();
         var context = new ChatCommandContext {
             Arguments = "",
-            SessionId = "",
+            SessionId = SessionId.Empty,
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(CreateCommandServices(gitRunner.Object)),
         };
@@ -109,7 +109,7 @@ public sealed class CommitCommandTests {
 
     [Fact]
     public async Task Execute_SecondCall_WithinWindow_ShouldExecuteGit() {
-        var sessionId = $"test-window-{Guid.NewGuid():N}";
+        var sessionId = SessionId.From($"test-window-{Guid.NewGuid():N}");
         var gitRunner = CreateMockGitRunner();
         var cmd = new CommitCommand();
         var services = new CommandServiceProvider(CreateCommandServices(gitRunner.Object));
@@ -191,7 +191,7 @@ public sealed class CommitCommandTests {
         var services = CommandTestHarness.CreateServices(
             configureDi: di => di.AddSingleton(gitRunner.Object));
         var context = CommandTestHarness.CreateContext(
-            services, arguments: "{\"message\":\"fix: json message\"}", sessionId: "", confirm: _ => true);
+            services, arguments: "{\"message\":\"fix: json message\"}", sessionId: SessionId.Empty, confirm: _ => true);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(
             () => new CommitCommand().ExecuteAsync(context));

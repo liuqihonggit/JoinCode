@@ -24,7 +24,7 @@ public sealed partial class CompactHookMiddleware : ServiceEntity, ICompactMiddl
     public async Task InvokeAsync(CompactContext context, MiddlewareDelegate<CompactContext> next, CancellationToken ct) {
         if (_compactHookManager != null) {
             var hookContext = new CompactHookContext {
-                SessionId = "unknown",
+                SessionId = global::JoinCode.Abstractions.Ids.SessionId.From("unknown"),
                 Trigger = context.Request.Trigger.ToString(),
                 CurrentTokenCount = _microcompactService.EstimateMessageTokens(context.Request.Messages),
                 TargetTokenCount = 0
@@ -48,7 +48,7 @@ public sealed partial class CompactHookMiddleware : ServiceEntity, ICompactMiddl
         // Post hook: 在管道执行完毕后调用
         if (_compactHookManager != null && context.Result is { Compacted: true }) {
             var postContext = new CompactHookContext {
-                SessionId = "unknown",
+                SessionId = global::JoinCode.Abstractions.Ids.SessionId.From("unknown"),
                 Trigger = context.Request.Trigger.ToString(),
                 CurrentTokenCount = context.Result.PreCompactTokenCount,
                 TargetTokenCount = context.Result.PostCompactTokenCount

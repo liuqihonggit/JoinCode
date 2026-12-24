@@ -14,7 +14,7 @@ public interface ISessionStartHookManager : IHookManager, IHookHandler<SessionSt
 
 public sealed partial class SessionStartHookContext {
     /// <summary>获取会话标识。</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
     /// <summary>获取启动来源。</summary>
     public required string Source { get; init; }
     /// <summary>获取配置字典。</summary>

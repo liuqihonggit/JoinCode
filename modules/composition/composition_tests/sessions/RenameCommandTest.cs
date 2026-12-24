@@ -8,7 +8,7 @@ public sealed class RenameCommandTest {
     [Fact]
     public async Task Execute_WithoutSession_ShowsNoActiveSessionWithoutRawException() {
         var services = CommandTestHarness.CreateServices();
-        var context = CommandTestHarness.CreateContext(services, arguments: "新名字", sessionId: "");
+        var context = CommandTestHarness.CreateContext(services, arguments: "新名字", sessionId: SessionId.Empty);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(
             () => new RenameCommand().ExecuteAsync(context));

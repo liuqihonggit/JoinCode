@@ -102,7 +102,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         var createResult = await _teamManager.CreateTeamAsync("测试群", initialMembers: new List<string> { "sender" });
         var teamId = createResult.Data!.TeamId;
 
-        var revokeResult = await _teamManager.RevokeMessageAsync(teamId, "nonexistent_msg_id", "sender");
+        var revokeResult = await _teamManager.RevokeMessageAsync(teamId, MessageId.From("nonexistent_msg_id"), "sender");
 
         revokeResult.Success.Should().BeFalse();
         revokeResult.ErrorMessage.Should().Contain("不存在");
@@ -148,7 +148,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
     public async Task PersistTeamMessage_AdminOnly_OnlyDeliversToAdmins() {
         var createResult = await _teamManager.CreateTeamAsync("测试群", initialMembers: new List<string> { "owner", "admin1", "member1" });
         var teamId = createResult.Data!.TeamId;
-        SetTeamSession(teamId, "session1");
+        SetTeamSession(teamId, SessionId.From("session1"));
 
         await _teamManager.AddTeamMemberAsync(teamId, AgentId.From("admin1"));
         SetMemberRole(teamId, AgentId.From("admin1"), "admin");
@@ -176,7 +176,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
     public async Task PersistTeamMessage_Private_OnlyDeliversToToAgentId() {
         var createResult = await _teamManager.CreateTeamAsync("测试群", initialMembers: new List<string> { "sender", "target", "bystander" });
         var teamId = createResult.Data!.TeamId;
-        SetTeamSession(teamId, "session1");
+        SetTeamSession(teamId, SessionId.From("session1"));
 
         var sentAgents = new List<string>();
         _mailboxServiceMock
@@ -185,7 +185,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
             .Returns(() => ValueTask.FromResult<CoordinatorMessage>(null!));
 
         var privateMsg = new TeamMessage {
-            MessageId = Guid.NewGuid().ToString("N"),
+            MessageId = MessageId.New(),
             TeamId = teamId,
             SenderId = "sender",
             Content = "私信",
@@ -204,10 +204,10 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
     public async Task PersistTeamMessage_Hidden_DoesNotDeliver() {
         var createResult = await _teamManager.CreateTeamAsync("测试群", initialMembers: new List<string> { "sender", "receiver" });
         var teamId = createResult.Data!.TeamId;
-        SetTeamSession(teamId, "session1");
+        SetTeamSession(teamId, SessionId.From("session1"));
 
         var hiddenMsg = new TeamMessage {
-            MessageId = Guid.NewGuid().ToString("N"),
+            MessageId = MessageId.New(),
             TeamId = teamId,
             SenderId = "sender",
             Content = "已撤回",
@@ -220,7 +220,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         _mailboxServiceMock.Verify(m => m.SendAsync(It.IsAny<MailboxSendRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    private void SetTeamSession(TeamId teamId, string sessionId) {
+    private void SetTeamSession(TeamId teamId, SessionId sessionId) {
         var registryField = typeof(TeamManager).GetField("_registry",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         var registry = (TeamRegistry)registryField!.GetValue(_teamManager)!;

@@ -13,7 +13,7 @@ public sealed class McpProtocolException : WorkflowException {
     /// <summary>
     /// 请求ID
     /// </summary>
-    public string? RequestId { get; }
+    public RequestId? RequestId { get; }
 
     /// <summary>
     /// 方法名
@@ -43,7 +43,7 @@ public sealed class McpProtocolException : WorkflowException {
     public McpProtocolException(
         string message,
         int? jsonRpcErrorCode = null,
-        string? requestId = null,
+        RequestId? requestId = null,
         string? methodName = null,
         string? rawMessage = null,
         ExceptionContext? context = null)
@@ -68,7 +68,7 @@ public sealed class McpProtocolException : WorkflowException {
         string message,
         Exception innerException,
         int? jsonRpcErrorCode = null,
-        string? requestId = null,
+        RequestId? requestId = null,
         string? methodName = null,
         string? rawMessage = null,
         ExceptionContext? context = null)
@@ -110,7 +110,7 @@ public sealed class McpProtocolException : WorkflowException {
     /// <param name="requestId">请求 ID</param>
     /// <param name="reason">无效原因</param>
     /// <returns>McpProtocolException 实例（错误码 -32600）</returns>
-    public static McpProtocolException InvalidRequest(string requestId, string reason) {
+    public static McpProtocolException InvalidRequest(RequestId requestId, string reason) {
         return new McpProtocolException(
             $"无效请求: {reason}",
             jsonRpcErrorCode: -32600,
@@ -123,7 +123,7 @@ public sealed class McpProtocolException : WorkflowException {
     /// <param name="methodName">方法名</param>
     /// <param name="requestId">请求 ID</param>
     /// <returns>McpProtocolException 实例（错误码 -32601）</returns>
-    public static McpProtocolException MethodNotFound(string methodName, string requestId) {
+    public static McpProtocolException MethodNotFound(string methodName, RequestId requestId) {
         return new McpProtocolException(
             $"方法未找到: {methodName}",
             jsonRpcErrorCode: -32601,
@@ -138,7 +138,7 @@ public sealed class McpProtocolException : WorkflowException {
     /// <param name="requestId">请求 ID</param>
     /// <param name="reason">无效原因</param>
     /// <returns>McpProtocolException 实例（错误码 -32602）</returns>
-    public static McpProtocolException InvalidParams(string methodName, string requestId, string reason) {
+    public static McpProtocolException InvalidParams(string methodName, RequestId requestId, string reason) {
         return new McpProtocolException(
             $"无效参数: {reason}",
             jsonRpcErrorCode: -32602,
@@ -153,7 +153,7 @@ public sealed class McpProtocolException : WorkflowException {
     /// <param name="reason">错误原因</param>
     /// <param name="errorCode">错误码（默认 -32000）</param>
     /// <returns>McpProtocolException 实例</returns>
-    public static McpProtocolException ServerError(string requestId, string reason, int errorCode = -32000) {
+    public static McpProtocolException ServerError(RequestId requestId, string reason, int errorCode = -32000) {
         return new McpProtocolException(
             $"服务器错误: {reason}",
             jsonRpcErrorCode: errorCode,

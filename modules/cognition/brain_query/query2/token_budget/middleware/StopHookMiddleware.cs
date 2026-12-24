@@ -37,7 +37,7 @@ public sealed partial class StopHookMiddleware : ServiceEntity, IQueryMiddleware
     private async Task ExecuteStopHooksAsync(QueryMiddlewareContext context, CancellationToken ct) {
         var stopHookManager = _stopHookManager ?? throw new InvalidOperationException("StopHookManager not available.");
         // TASK071 query2-③ — sessionId 从查询选项取（旧硬编码 "session-id" 臺会话级钩子永不匹配）
-        var sessionId = context.Options?.SessionId ?? "query2-default";
+        var sessionId = context.Options?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From("query2-default");
         var stopResult = await stopHookManager.ExecuteStopHooksAsync(sessionId, "query-complete", ct).ConfigureAwait(false);
 
         // TASK071 query2-③ — 对齐 TS stopHooks.ts:257-263 blockingError 语义：

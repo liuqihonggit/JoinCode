@@ -10,8 +10,8 @@ public static class LogScope {
     public static IDisposable? Begin(ILogger? logger, ObjectId objectId) {
         var activity = Activity.Current;
         var state = new LogScopeState(
-            activity?.TraceId.ToString(),
-            activity?.SpanId.ToString(),
+            activity is null ? null : TraceId.From(activity.TraceId.ToString()),
+            activity is null ? null : SpanId.From(activity.SpanId.ToString()),
             objectId);
         return logger?.BeginScope(state);
     }
@@ -23,8 +23,8 @@ public static class LogScope {
         var activity = Activity.Current;
         if (activity is null) return null;
         var state = new LogScopeState(
-            activity.TraceId.ToString(),
-            activity.SpanId.ToString(),
+            TraceId.From(activity.TraceId.ToString()),
+            SpanId.From(activity.SpanId.ToString()),
             ObjectId.Empty);
         return logger?.BeginScope(state);
     }

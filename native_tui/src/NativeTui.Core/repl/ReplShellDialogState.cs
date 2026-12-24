@@ -69,7 +69,7 @@ internal sealed class ReplBackgroundWorkState {
     public CancellationTokenSource? GlobalSearchCts { get; set; }
 
     /// <summary>前台查询标识。</summary>
-    public string? ForegroundQueryId { get; set; }
+    public QueryId? ForegroundQueryId { get; set; }
 
     /// <summary>工作区根目录。</summary>
     public string? WorkspaceRoot { get; set; }

@@ -5,7 +5,7 @@ namespace Core.Bridge;
 /// </summary>
 public sealed class BridgeSessionStateChangedEventArgs : EventArgs {
     /// <summary>会话标识</summary>
-    public string SessionId { get; }
+    public SessionId SessionId { get; }
     /// <summary>新状态</summary>
     public BridgeSessionStatus NewStatus { get; }
     /// <summary>前一状态，首次创建为 null</summary>
@@ -18,7 +18,7 @@ public sealed class BridgeSessionStateChangedEventArgs : EventArgs {
     /// <param name="newStatus">新状态</param>
     /// <param name="previousStatus">前一状态，首次创建为 null</param>
     public BridgeSessionStateChangedEventArgs(
-        string sessionId,
+        SessionId sessionId,
         BridgeSessionStatus newStatus,
         BridgeSessionStatus? previousStatus) {
         SessionId = sessionId;

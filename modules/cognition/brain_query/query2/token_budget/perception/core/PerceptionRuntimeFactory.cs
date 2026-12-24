@@ -110,14 +110,14 @@ internal sealed class PerceptionRuntimeFactory : IPerceptionRuntimeFactory {
         bool MarkerPresent(string marker) => context.ChatHistory.Any(message =>
             message.Content?.Contains(marker, StringComparison.Ordinal) == true);
         var sessionId = request.ResolveSessionId(context) ?? "default";
-        var queryId = Guid.NewGuid().ToString("N")[..12];
+        var queryId = QueryId.From(Guid.NewGuid().ToString("N")[..12]);
         var perceptionLedger = JccFeatureFlags.PerceptionLedgerEnabled
-            ? PerceptionLedger.CreateDefault(sessionId, queryId)
+            ? PerceptionLedger.CreateDefault(SessionId.From(sessionId), queryId)
             : null;
         Diag.WriteLine($"[PERCEPTION] session sources={sourceList.Count} providers=[{string.Join(',', descriptors.Select(static d => d.Id))}] backgroundAlreadyInjected={hasBackgroundDigest}");
         return new PerceptionSession(
             sourceList, hasBackgroundDigest, MarkerPresent,
-            perceptionLedger, sessionId, queryId, JccFeatureFlags.PerceptionRecommendationsEnabled);
+            perceptionLedger, SessionId.From(sessionId), queryId, JccFeatureFlags.PerceptionRecommendationsEnabled);
     }
 
     private static bool IsProviderEnabled(PerceptionProviderDescriptor descriptor) {

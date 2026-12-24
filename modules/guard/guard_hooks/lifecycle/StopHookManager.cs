@@ -9,7 +9,7 @@ public interface IStopHookManager {
 /// <summary>Stop Hook 上下文 — 包含会话 ID、停止原因和元数据</summary>
 public sealed partial class StopHookContext {
     /// <summary>会话 ID</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
     /// <summary>停止原因</summary>
     public required string Reason { get; init; }
     /// <summary>附加元数据</summary>
@@ -51,7 +51,7 @@ public sealed partial class StopHookManager : ServiceEntity, IStopHookManager {
     /// <inheritdoc />
     public async Task<StopHookResult> OnStopAsync(StopHookContext context, CancellationToken ct = default) {
         var payload = new Dictionary<string, JsonElement> {
-            ["sessionId"] = JsonElementHelper.FromString(context.SessionId),
+            ["sessionId"] = JsonElementHelper.FromString(context.SessionId.Value),
             ["reason"] = JsonElementHelper.FromString(context.Reason),
             ["metadata"] = JsonSerializer.SerializeToElement(context.Metadata, HooksJsonContext.Default.DictionaryStringJsonElement)
         };

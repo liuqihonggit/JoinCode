@@ -14,7 +14,7 @@ public interface IContentReplacementService {
     /// <param name="content">工具结果内容</param>
     /// <param name="sessionId">会话 ID</param>
     /// <returns>替换字符串；未超限或持久化失败时返回 null</returns>
-    ValueTask<string?> MaybePersistLargeToolResult(string toolName, string toolUseId, string content, string sessionId);
+    ValueTask<string?> MaybePersistLargeToolResult(string toolName, ToolUseId toolUseId, string content, SessionId sessionId);
 
     /// <summary>
     /// 对齐 TS applyToolResultBudget — 返回处理后的消息和新产生的替换记录
@@ -32,7 +32,7 @@ public interface IContentReplacementService {
     Task<ContentReplacementOutcome> ApplyToolResultBudgetAsync(
         IReadOnlyList<ApiMessage> messages,
         ContentReplacementState state,
-        string sessionId,
+        SessionId sessionId,
         HashSet<string>? neverPersistTools = null,
         CancellationToken cancellationToken = default);
 

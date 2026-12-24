@@ -5,7 +5,7 @@ namespace Core.Scheduling.Tasks;
 /// </summary>
 public sealed partial class WorkflowDefinition {
     /// <summary>工作流唯一标识。</summary>
-    public required string WorkflowId { get; init; }
+    public required WorkflowId WorkflowId { get; init; }
     /// <summary>工作流步骤列表,按声明顺序或依赖关系执行。</summary>
     public required List<WorkflowStep> Steps { get; init; }
     /// <summary>执行模式 — 顺序、并行或 DAG 拓扑排序,默认 Sequential。</summary>

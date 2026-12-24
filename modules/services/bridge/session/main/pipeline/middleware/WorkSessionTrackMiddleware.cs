@@ -29,7 +29,7 @@ public sealed partial class WorkSessionTrackMiddleware : ServiceEntity, IHandleW
         var work = ctx.Work;
         var handle = ctx.Handle ?? throw new InvalidOperationException("Handle is not set. Ensure SpawnSubprocessMiddleware runs before WorkSessionTrackMiddleware.");
 
-        var compatId = SessionIdCompat.ToCompatSessionId(work.SessionId);
+        var compatId = SessionIdCompat.ToCompatSessionId(work.SessionId.Value);
         ctx.Tracker.Sessions.Register(work.SessionId, new BridgeSessionState {
             Handle = handle,
             StartTime = _clock.GetUtcNow(),

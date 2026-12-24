@@ -9,7 +9,7 @@ internal abstract record MailboxCommand;
 internal sealed record AppendMessageCmd(MailboxMessage Message, TaskCompletionSource<MailboxMessage> Tcs) : MailboxCommand;
 
 /// <summary>标记已读命令</summary>
-internal sealed record MarkAsReadCmd(HashSet<string> MessageIds, TaskCompletionSource Tcs) : MailboxCommand;
+internal sealed record MarkAsReadCmd(HashSet<MessageId> MessageIds, TaskCompletionSource Tcs) : MailboxCommand;
 
 /// <summary>
 /// 邮箱 Actor — 单 Consumer 线程独占访问邮箱文件，无锁串行化写操作。
@@ -65,7 +65,7 @@ internal sealed class MailboxActor : ActorBase<MailboxCommand, Unit> {
         }
     }
 
-    private async ValueTask MarkAsReadCoreAsync(HashSet<string> messageIds, CancellationToken ct) {
+    private async ValueTask MarkAsReadCoreAsync(HashSet<MessageId> messageIds, CancellationToken ct) {
         if (_crossProcess) {
             // 租约必须覆盖整个读-改-写：锁外读快照、锁内覆盖写会把窗口内的追加抹掉。
             // 租约跟随注入的文件系统，避免内容写在内存 FS、租约却落在物理盘。
@@ -76,7 +76,7 @@ internal sealed class MailboxActor : ActorBase<MailboxCommand, Unit> {
         }
     }
 
-    private async ValueTask MarkAsReadUnlockedAsync(HashSet<string> messageIds, CancellationToken ct) {
+    private async ValueTask MarkAsReadUnlockedAsync(HashSet<MessageId> messageIds, CancellationToken ct) {
         if (!_fs.FileExists(_filePath)) return;
 
         var lines = await _fs.ReadAllLinesAsync(_filePath, ct).ConfigureAwait(false);

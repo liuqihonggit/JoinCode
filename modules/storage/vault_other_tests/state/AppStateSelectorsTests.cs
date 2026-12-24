@@ -33,7 +33,7 @@ public sealed class AppStateSelectorsTests : IDisposable {
     public void SelectSessionId_ReturnsSessionId() {
         var selector = _selectors.SelectSessionId();
 
-        selector.CurrentValue.Should().Be("session-001");
+        selector.CurrentValue.Should().Be(SessionId.From("session-001"));
     }
 
     [Fact]
@@ -285,7 +285,7 @@ public sealed class AppStateSelectorsTests : IDisposable {
     public void SelectSessionOverview_ReturnsCorrectOverview() {
         var selector = _selectors.SelectSessionOverview();
 
-        selector.CurrentValue.SessionId.Should().Be("session-001");
+        selector.CurrentValue.SessionId.Should().Be(SessionId.From("session-001"));
         selector.CurrentValue.CurrentModel.Should().Be("test-model");
         selector.CurrentValue.MessageCount.Should().Be(2);
         selector.CurrentValue.IsPlanMode.Should().BeTrue();
@@ -331,7 +331,7 @@ public sealed class AppStateSelectorsTests : IDisposable {
     private static AppState CreateSampleState() {
         return new AppState {
             Session = new SessionState {
-                SessionId = "session-001",
+                SessionId = SessionId.From("session-001"),
                 SystemPrompt = "You are a helpful assistant",
                 MessageList = ImmutableList.Create(
                     new ApiMessageState { Role = "user", Content = "Hi", Timestamp = DateTime.UtcNow },

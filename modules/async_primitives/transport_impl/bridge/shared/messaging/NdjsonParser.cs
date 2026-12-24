@@ -38,7 +38,7 @@ public sealed class NdjsonPermissionRequest {
     public required string Type { get; init; }
 
     /// <summary>请求 ID — 对齐 TS 端 request_id</summary>
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
 
     /// <summary>工具名称 — 对齐 TS 端 request.tool_name</summary>
     public required string ToolName { get; init; }
@@ -47,7 +47,7 @@ public sealed class NdjsonPermissionRequest {
     public required Dictionary<string, JsonElement> Input { get; init; }
 
     /// <summary>工具使用 ID — 对齐 TS 端 request.tool_use_id</summary>
-    public required string ToolUseId { get; init; }
+    public required ToolUseId ToolUseId { get; init; }
 }
 
 /// <summary>
@@ -61,7 +61,7 @@ public sealed class NdjsonControlRequestDto {
 
     /// <summary>工具使用 ID — 对齐 TS 端 request.tool_use_id</summary>
     [JsonPropertyName("tool_use_id")]
-    public string? ToolUseId { get; set; }
+    public ToolUseId? ToolUseId { get; set; }
 
     /// <summary>工具输入 — 对齐 TS 端 request.input（JsonElement 避免 NativeAOT 不兼容）</summary>
     [JsonPropertyName("input")]
@@ -165,7 +165,7 @@ public static class NdjsonParser {
 
         // 必须有 request_id
         if (!json.TryGetValue("request_id", out var reqIdEl) || reqIdEl.ValueKind != JsonValueKind.String) return null;
-        var requestId = reqIdEl.GetString() ?? string.Empty;
+        var requestId = RequestId.From(reqIdEl.GetString());
 
         // 必须有 request 对象
         if (!json.TryGetValue("request", out var reqEl) || reqEl.ValueKind != JsonValueKind.Object) return null;
@@ -177,7 +177,7 @@ public static class NdjsonParser {
         // 固定字段 DTO 化提取 — tool_name/tool_use_id/input
         var reqDto = DeserializeDto(reqEl, TransportBridgeJsonContext.Default.NdjsonControlRequestDto);
         var toolName = reqDto?.ToolName ?? "Unknown";
-        var toolUseId = reqDto?.ToolUseId ?? "";
+        var toolUseId = reqDto?.ToolUseId ?? ToolUseId.Empty;
         var input = reqDto?.Input ?? new Dictionary<string, JsonElement>();
 
         return new NdjsonPermissionRequest {

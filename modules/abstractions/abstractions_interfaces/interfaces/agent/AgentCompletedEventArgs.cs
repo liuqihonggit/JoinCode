@@ -21,7 +21,7 @@ public sealed class AgentCompletedEventArgs : EventArgs {
     /// <summary>获取执行器变体。</summary>
     public ExecutorVariant? Variant { get; init; }
     /// <summary>获取工具使用标识。</summary>
-    public string? ToolUseId { get; init; }
+    public ToolUseId? ToolUseId { get; init; }
     /// <summary>获取工作树路径。</summary>
     public string? WorktreePath { get; init; }
     /// <summary>获取工作树分支。</summary>

@@ -16,7 +16,7 @@ public sealed class DshSessionForkTests {
         services.Sessions.AttachTranscripts(transcripts);
         var created = await services.Sessions.CreateAsync(null, @"D:\proj\demo", "deepseek", "deepseek-v4-pro", CancellationToken.None);
         var sourceId = (created ?? throw new Xunit.Sdk.XunitException("session/create 失败")).SessionId;
-        await transcripts.AppendEntriesAsync(sourceId, [
+        await transcripts.AppendEntriesAsync(SessionId.From(sourceId), [
             new TranscriptEntry { Role = "user", Content = "第一问" },
             new TranscriptEntry { Role = "assistant", Content = "第一答" },
         ], CancellationToken.None);
@@ -54,11 +54,11 @@ public sealed class DshSessionForkTests {
             ?? throw new Xunit.Sdk.XunitException("fork 未返回新会话 ID");
         newId.Should().NotBe(sourceId);
         // 新会话历史完整（两条消息）
-        var entries = await transcripts.LoadTranscriptAsync(newId, CancellationToken.None);
+        var entries = await transcripts.LoadTranscriptAsync(SessionId.From(newId), CancellationToken.None);
         entries.Count.Should().Be(2);
         entries[0].Content.Should().Be("第一问");
         // 源会话不受影响
-        (await transcripts.LoadTranscriptAsync(sourceId, CancellationToken.None)).Count.Should().Be(2);
+        (await transcripts.LoadTranscriptAsync(SessionId.From(sourceId), CancellationToken.None)).Count.Should().Be(2);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class DshSessionForkTests {
         services.Sessions.AttachTranscripts(transcripts);
         var created = await services.Sessions.CreateAsync(null, @"D:\proj\demo", "deepseek", "deepseek-v4-pro", CancellationToken.None);
         var sourceId = (created ?? throw new Xunit.Sdk.XunitException("session/create 失败")).SessionId;
-        await transcripts.AppendEntriesAsync(sourceId, [
+        await transcripts.AppendEntriesAsync(SessionId.From(sourceId), [
             new TranscriptEntry { Role = "user", Content = "历史问" },
         ], CancellationToken.None);
         fs.DeleteFile($"/test/sessions/{sourceId}/meta.json");
@@ -83,7 +83,7 @@ public sealed class DshSessionForkTests {
         if (result.Ok) {
             var newId = result.Value.GetValueOrDefault().GetProperty("sessionId").GetString()
                 ?? throw new Xunit.Sdk.XunitException("fork 未返回新会话 ID");
-            (await transcripts.LoadTranscriptAsync(newId, CancellationToken.None)).Count.Should().Be(1);
+            (await transcripts.LoadTranscriptAsync(SessionId.From(newId), CancellationToken.None)).Count.Should().Be(1);
         }
     }
 

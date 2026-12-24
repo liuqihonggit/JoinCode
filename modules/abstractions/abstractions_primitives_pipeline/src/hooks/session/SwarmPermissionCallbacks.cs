@@ -10,7 +10,7 @@ public interface ISwarmPermissionCallbacks {
     /// <param name="input">输入参数。</param>
     /// <param name="description">描述。</param>
     /// <param name="suggestions">权限建议列表。</param>
-    SwarmPermissionRequest CreatePermissionRequest(string toolName, string toolUseId, Dictionary<string, JsonElement> input, string description, List<PermissionUpdate>? suggestions);
+    SwarmPermissionRequest CreatePermissionRequest(string toolName, ToolUseId toolUseId, Dictionary<string, JsonElement> input, string description, List<PermissionUpdate>? suggestions);
 
     /// <summary>通过邮箱异步发送权限请求。</summary>
     /// <param name="request">权限请求。</param>
@@ -32,12 +32,12 @@ public interface ISwarmPermissionCallbackHandler : ISwarmPermissionCallbacks {
     /// <param name="updatedInput">更新后的工具输入参数。</param>
     /// <param name="permissionUpdates">权限更新列表。</param>
     /// <param name="feedback">反馈信息。</param>
-    Task HandlePermissionResponseAsync(string requestId, bool allowed, Dictionary<string, JsonElement>? updatedInput, List<PermissionUpdate>? permissionUpdates, string? feedback);
+    Task HandlePermissionResponseAsync(RequestId requestId, bool allowed, Dictionary<string, JsonElement>? updatedInput, List<PermissionUpdate>? permissionUpdates, string? feedback);
 
     /// <summary>获取指定请求的待处理权限请求。</summary>
     /// <param name="requestId">请求唯一标识。</param>
     /// <returns>待处理权限请求，不存在则返回 null。</returns>
-    SwarmPermissionRequest? GetPendingRequest(string requestId);
+    SwarmPermissionRequest? GetPendingRequest(RequestId requestId);
 
     /// <summary>异步处理收到的权限响应消息。</summary>
     /// <param name="message">收到的协调器消息。</param>
@@ -50,11 +50,11 @@ public interface ISwarmPermissionCallbackHandler : ISwarmPermissionCallbacks {
 /// </summary>
 public sealed record SwarmPermissionRequest {
     /// <summary>获取请求标识。</summary>
-    public required string Id { get; init; }
+    public required RequestId Id { get; init; }
     /// <summary>获取工具名称。</summary>
     public required string ToolName { get; init; }
     /// <summary>获取工具调用标识。</summary>
-    public required string ToolUseId { get; init; }
+    public required ToolUseId ToolUseId { get; init; }
     /// <summary>获取输入参数。</summary>
     public required Dictionary<string, JsonElement> Input { get; init; }
     /// <summary>获取描述。</summary>
@@ -68,9 +68,9 @@ public sealed record SwarmPermissionRequest {
 /// </summary>
 public sealed record SwarmPermissionCallback {
     /// <summary>获取请求标识。</summary>
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>获取工具调用标识。</summary>
-    public required string ToolUseId { get; init; }
+    public required ToolUseId ToolUseId { get; init; }
     /// <summary>获取允许回调。</summary>
     public required Func<Dictionary<string, JsonElement>?, List<PermissionUpdate>?, string?, Task> OnAllow { get; init; }
     /// <summary>获取拒绝回调。</summary>

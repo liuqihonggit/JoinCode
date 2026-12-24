@@ -12,7 +12,7 @@ internal sealed class DshWireMessage {
     public DshWireMessageSource Source { get; set; } = new();
     /// <summary>工具结果对应的调用标识（仅 tool 角色）</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? ToolCallId { get; set; }
+    public ToolCallId? ToolCallId { get; set; }
     /// <summary>是否工具错误（仅 tool 角色）</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? IsError { get; set; }

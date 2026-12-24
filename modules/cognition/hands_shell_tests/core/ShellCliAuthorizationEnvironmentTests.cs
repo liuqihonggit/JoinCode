@@ -87,7 +87,7 @@ public sealed class ShellCliAuthorizationEnvironmentTests {
         AgentId = agentId,
         Role = AgentRole.Executor,
         Task = "authorization environment test",
-        SessionId = "session-" + agentId,
+        SessionId = SessionId.From("session-" + agentId),
         AllowedTools = allowedTools,
     };
 }

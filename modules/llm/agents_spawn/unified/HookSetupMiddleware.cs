@@ -37,7 +37,7 @@ public sealed partial class HookSetupMiddleware : ServiceEntity, IUnifiedSpawnMi
         if (definition?.Hooks is null || definition.Hooks.Count == 0)
             return;
 
-        var sessionId = global::Core.Utils.SessionIdFactory.DefaultSessionId;
+        var sessionId = global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
 
         try {
             foreach (var (eventName, matchers) in definition.Hooks) {

@@ -9,7 +9,7 @@ public sealed record AnalyticsEvent {
     /// <summary>时间戳（UTC ISO 8601）</summary>
     public required DateTimeOffset Timestamp { get; init; }
     /// <summary>会话 ID</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
     /// <summary>事件标签（键值对）</summary>
     public Dictionary<string, string> Tags { get; init; } = [];
     /// <summary>事件数值（可选，用于度量事件）</summary>
@@ -142,7 +142,7 @@ public sealed partial class AnalyticsFileSink : ActorBase<IAnalyticsCommand, Uni
     }
 
     /// <inheritdoc />
-    public void LogEvent(string name, Dictionary<string, string>? tags = null, double? value = null, string? sessionId = null) {
+    public void LogEvent(string name, Dictionary<string, string>? tags = null, double? value = null, SessionId? sessionId = null) {
         LogEvent(new AnalyticsEvent {
             Name = name,
             Timestamp = DateTimeOffset.UtcNow,
@@ -257,7 +257,7 @@ public interface IAnalyticsFileSink : IAsyncDisposable {
     void LogEvent(AnalyticsEvent @event);
 
     /// <summary>记录事件（便捷重载）</summary>
-    void LogEvent(string name, Dictionary<string, string>? tags = null, double? value = null, string? sessionId = null);
+    void LogEvent(string name, Dictionary<string, string>? tags = null, double? value = null, SessionId? sessionId = null);
 
     /// <summary>手动 flush 待写入事件</summary>
     Task FlushAsync(CancellationToken cancellationToken = default);

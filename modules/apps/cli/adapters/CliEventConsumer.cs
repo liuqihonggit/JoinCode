@@ -3,7 +3,7 @@ namespace JoinCode.Adapters;
 /// <summary>SDK 会话初始化选项 — 把 14 个平铺构造参数收敛为单一对象。</summary>
 public sealed record SdkSessionInitOptions {
     /// <summary>会话 ID。</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
     /// <summary>工具名列表。</summary>
     public System.Collections.Generic.IReadOnlyList<string>? Tools { get; init; }
     /// <summary>模型标识。</summary>
@@ -43,7 +43,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     private readonly SdkPendingEvents _pending = new();
     private readonly SdkSessionInfo _session = new();
 
-    private string? _currentToolCallId;
+    private ToolCallId? _currentToolCallId;
     private long _toolStartTimestamp;
 
     /// <summary>获取权限拒绝列表 — 供 NonInteractiveModeRunner 填充到 SdkResultMessage</summary>
@@ -99,7 +99,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     public bool IsFirstToken => _response.IsFirstToken;
 
     /// <summary>更新会话 ID — 恢复会话时由 CliSession.OverrideSessionId 调用，确保 NDJSON 输出的 session_id 与恢复的会话一致</summary>
-    public void UpdateSessionId(string sessionId) => _session.SessionId = sessionId;
+    public void UpdateSessionId(SessionId sessionId) => _session.SessionId = sessionId;
 
     /// <summary>重置状态（新一轮对话前调用）</summary>
     public void Reset() {
@@ -144,7 +144,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>工具调用开始</summary>
-    public void OnToolStart(string toolName, string? toolCallId, string? arguments) {
+    public void OnToolStart(string toolName, ToolCallId? toolCallId, string? arguments) {
         if (toolCallId is not null)
             _pending.ToolInputs[toolCallId] = arguments;
         _currentToolCallId = toolCallId;
@@ -152,7 +152,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
         if (_agentMode) {
             EnsureSystemInit();
             _pending.Blocks.Add(new Cli.Output.SdkToolUseBlock {
-                Id = toolCallId ?? string.Empty,
+                Id = toolCallId?.Value ?? string.Empty,
                 Name = toolName,
                 Input = ParseInputToJsonElement(arguments)
             });
@@ -169,22 +169,22 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>工具调用结束</summary>
-    public void OnToolEnd(string toolName, string? resultText, string? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) {
+    public void OnToolEnd(string toolName, string? resultText, ToolCallId? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) {
         // 结构化优先：错误码是权威判定；只有旧路径不产出错误码时才退回文本兜底（TASK125）
         var isPermissionDenial = errorCode is not null
             ? JoinCode.Abstractions.Tools.ToolErrorCodes.IsPermissionDenial(errorCode)
             : isError && resultText is not null && resultText.Contains("拒绝");
         if (isPermissionDenial) {
-            _pending.ToolInputs.TryGetValue(toolCallId ?? string.Empty, out var toolArgs);
+            _pending.ToolInputs.TryGetValue(toolCallId ?? ToolCallId.Empty, out var toolArgs);
             _pending.PermissionDenials.Add(new Cli.Output.SdkPermissionDenial {
                 ToolName = toolName,
-                ToolUseId = toolCallId ?? string.Empty,
+                ToolUseId = ToolUseId.From(toolCallId?.Value),
                 ToolInput = ParseInputToJsonElement(toolArgs)
             });
         }
         if (_agentMode) {
             _pending.ToolResults.Add(new Cli.Output.SdkToolResultBlock {
-                ToolUseId = toolCallId ?? string.Empty,
+                ToolUseId = ToolUseId.From(toolCallId?.Value),
                 Content = resultText ?? string.Empty,
                 IsError = isError
             });
@@ -220,7 +220,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
         if (_agentMode) {
             WriteSdkJson(Cli.Output.SdkToolProgressMessage.Create(_session.SessionId) with {
                 ToolName = toolName,
-                ToolUseId = _currentToolCallId ?? string.Empty,
+                ToolUseId = ToolUseId.From(_currentToolCallId?.Value),
                 ElapsedTimeSeconds = _toolStartTimestamp > 0 ? System.Diagnostics.Stopwatch.GetElapsedTime(_toolStartTimestamp).TotalSeconds : 0,
             });
         } else {
@@ -255,13 +255,13 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>子代理启动</summary>
-    public void OnSubagentStarted(string subagentId, string agentType, string description, string? role = null) { }
+    public void OnSubagentStarted(AgentCoreIdentity agent, string description) { }
 
     /// <summary>子代理工具活动</summary>
-    public void OnSubagentToolUse(string subagentId, string toolName, string summary, int tokenGain) { }
+    public void OnSubagentToolUse(AgentId subagentId, string toolName, string summary, int tokenGain) { }
 
     /// <summary>子代理完成</summary>
-    public void OnSubagentFinished(string subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) { }
+    public void OnSubagentFinished(AgentId subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) { }
 
     /// <summary>上下文窗口余量</summary>
     public void OnContextUsage(int promptTokens, int contextWindowTokens, int percentLeft) { }
@@ -294,7 +294,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>Hook 开始 — NDJSON 模式输出 SdkHookStartedMessage</summary>
-    public void OnHookStarted(string hookId, string hookName, string hookEvent) {
+    public void OnHookStarted(HookId hookId, string hookName, string hookEvent) {
         if (_agentMode) {
             EnsureSystemInit();
             WriteSdkJson(Cli.Output.SdkHookStartedMessage.Create(_session.SessionId, hookId, hookName, hookEvent));
@@ -302,7 +302,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>Hook 进度 — NDJSON 模式输出 SdkHookProgressMessage</summary>
-    public void OnHookProgress(string hookId, string hookName, string hookEvent, string? stdout, string? stderr) {
+    public void OnHookProgress(HookId hookId, string hookName, string hookEvent, string? stdout, string? stderr) {
         if (_agentMode) {
             EnsureSystemInit();
             var msg = Cli.Output.SdkHookProgressMessage.Create(_session.SessionId, hookId, hookName, hookEvent);
@@ -311,7 +311,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>Hook 完成 — NDJSON 模式输出 SdkHookResponseMessage</summary>
-    public void OnHookResponse(string hookId, string hookName, string hookEvent, string? output, string? stdout, string? stderr, int? exitCode, string outcome) {
+    public void OnHookResponse(HookId hookId, string hookName, string hookEvent, string? output, string? stdout, string? stderr, int? exitCode, string outcome) {
         if (_agentMode) {
             EnsureSystemInit();
             var msg = Cli.Output.SdkHookResponseMessage.Create(_session.SessionId, hookId, hookName, hookEvent);
@@ -332,7 +332,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>任务开始 — NDJSON 模式输出 SdkTaskStartedMessage</summary>
-    public void OnTaskStarted(TaskId taskId, string description, string? toolUseId = null, string? taskType = null, string? workflowName = null, string? prompt = null) {
+    public void OnTaskStarted(TaskId taskId, string description, ToolUseId? toolUseId = null, string? taskType = null, string? workflowName = null, string? prompt = null) {
         if (_agentMode) {
             EnsureSystemInit();
             var msg = Cli.Output.SdkTaskStartedMessage.Create(_session.SessionId, taskId, description);
@@ -341,7 +341,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>任务进度 — NDJSON 模式输出 SdkTaskProgressMessage</summary>
-    public void OnTaskProgress(TaskId taskId, string description, string? toolUseId = null, string? lastToolName = null, string? summary = null) {
+    public void OnTaskProgress(TaskId taskId, string description, ToolUseId? toolUseId = null, string? lastToolName = null, string? summary = null) {
         if (_agentMode) {
             EnsureSystemInit();
             var msg = Cli.Output.SdkTaskProgressMessage.Create(_session.SessionId, taskId, description);
@@ -350,7 +350,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>任务完成通知 — NDJSON 模式输出 SdkTaskNotificationMessage</summary>
-    public void OnTaskNotification(TaskId taskId, string status, string summary, string? toolUseId = null, string? outputFile = null) {
+    public void OnTaskNotification(TaskId taskId, string status, string summary, ToolUseId? toolUseId = null, string? outputFile = null) {
         if (_agentMode) {
             EnsureSystemInit();
             var msg = Cli.Output.SdkTaskNotificationMessage.Create(_session.SessionId, taskId, status, summary);
@@ -439,7 +439,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>流式事件透传 — --include-partial-messages 启用时输出 SdkStreamEventMessage</summary>
-    public void OnStreamEvent(System.Text.Json.JsonElement eventJson, string? parentToolUseId = null) {
+    public void OnStreamEvent(System.Text.Json.JsonElement eventJson, ToolUseId? parentToolUseId = null) {
         if (_agentMode && _session.IncludePartialMessages) {
             EnsureSystemInit();
             WriteSdkJson(Cli.Output.SdkStreamEventMessage.Create(_session.SessionId, eventJson, parentToolUseId));
@@ -450,7 +450,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     private void EnsureSystemInit() {
         if (_session.SystemInitSent) return;
         _session.SystemInitSent = true;
-        _session.SessionId ??= System.Guid.NewGuid().ToString("N");
+        _session.SessionId ??= SessionId.From(System.Guid.NewGuid().ToString("N"));
         WriteSdkJson(Cli.Output.SdkSystemInitMessage.Create(_session.SessionId) with {
             ClaudeCodeVersion = _session.Version ?? System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? string.Empty,
             Cwd = System.IO.Directory.GetCurrentDirectory(),
@@ -523,7 +523,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
 
     /// <summary>当前查询身份（ADR 0165 / TASK137）— 回合作用域外（system/init 握手等）返回 null，
     /// 序列化时 WhenWritingNull 不写字段，旧消费方零影响。</summary>
-    private static string? CurrentQueryId() => Core.Context.ChatQueryScope.CurrentOrNull?.QueryId;
+    private static QueryId? CurrentQueryId() => Core.Context.ChatQueryScope.CurrentOrNull?.QueryId;
 
     /// <summary>写入 SDK JSON 消息到 stdout（ADR 0165 / TASK137 — 逐条打查询身份）</summary>
     private void WriteSdkJson<T>(T message) where T : Cli.Output.SdkMessageBase {

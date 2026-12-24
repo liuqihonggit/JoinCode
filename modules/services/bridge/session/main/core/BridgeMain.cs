@@ -40,10 +40,10 @@ public sealed partial class BridgeMain : ServiceEntity {
     public bool IsRunning => _run.LoopTask is { IsCompleted: false };
 
     /// <summary>环境 ID</summary>
-    public string? EnvironmentId { get; internal set; }
+    public EnvironmentId? EnvironmentId { get; internal set; }
 
     /// <summary>获取环境 ID，未注册时抛出异常</summary>
-    internal string GetEnvironmentId() =>
+    internal EnvironmentId GetEnvironmentId() =>
         EnvironmentId ?? throw new InvalidOperationException("Environment not registered yet. Call RegisterEnvironmentAsync first.");
 
     /// <summary>环境密钥</summary>

@@ -29,7 +29,7 @@ public partial class RecallToolHandlers {
     [McpTool(SystemToolNameEnumConstants.RecallList, "List folded conversation archives that can be recalled", "notebook")]
     public async Task<ToolResult> ListArchivesAsync(CancellationToken cancellationToken = default) {
         try {
-            var entries = await _notebookService.ListArchivesAsync("default", cancellationToken).ConfigureAwait(false);
+            var entries = await _notebookService.ListArchivesAsync(SessionId.From("default"), cancellationToken).ConfigureAwait(false);
 
             if (entries.Count == 0) {
                 return ToolResultBuilder.Success().WithText("No folded archives found. Archives are created automatically when conversation history is folded or compacted.").Build();
@@ -71,7 +71,7 @@ public partial class RecallToolHandlers {
                 return ToolResultBuilder.Error().WithText("fold_id is required").Build();
             }
 
-            var content = await _notebookService.ReadArchiveAsync("default", fold_id, cancellationToken).ConfigureAwait(false);
+            var content = await _notebookService.ReadArchiveAsync(SessionId.From("default"), fold_id, cancellationToken).ConfigureAwait(false);
 
             if (content is null) {
                 return ToolResultBuilder.Error().WithText($"Archive '{fold_id}' not found. Use recall_list to see available archives.").Build();
@@ -99,7 +99,7 @@ public partial class RecallToolHandlers {
                 return ToolResultBuilder.Error().WithText("keyword is required").Build();
             }
 
-            var entries = await _notebookService.SearchArchivesAsync("default", keyword, cancellationToken).ConfigureAwait(false);
+            var entries = await _notebookService.SearchArchivesAsync(SessionId.From("default"), keyword, cancellationToken).ConfigureAwait(false);
 
             if (entries.Count == 0) {
                 return ToolResultBuilder.Success().WithText($"No archives found matching '{keyword}'.").Build();

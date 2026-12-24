@@ -52,7 +52,7 @@ public sealed partial class PromptSuggestionCallback : ServiceEntity, IPostSampl
 
     private async Task<string?> GenerateSuggestionAsync(PostSamplingContext context) {
         var forkOptions = new ForkOptions {
-            ParentSessionId = context.SessionId ?? string.Empty,
+            ParentSessionId = context.SessionId?.Value ?? string.Empty,
             TaskDescription = "prompt_suggestion",
             AllowedTools = [],
             UseExactTools = true,

@@ -35,7 +35,7 @@ public sealed partial class MetadataMiddleware : ServiceEntity, IUnifiedSpawnMid
 
     private async Task SaveAgentMetadataAsync(IAgent agent, JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition? definition, CancellationToken cancellationToken) {
         try {
-            await (_transcriptService ?? throw new InvalidOperationException("TranscriptService not available")).SaveMetadataAsync(SubAgentContext.Current?.SessionId ?? SessionIdFactory.DefaultSessionId, new AgentMetadata {
+            await (_transcriptService ?? throw new InvalidOperationException("TranscriptService not available")).SaveMetadataAsync(SubAgentContext.Current?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From(SessionIdFactory.DefaultSessionId), new AgentMetadata {
                 AgentId = AgentId.From(agent.ObjectId.UniqueId),
                 AgentType = agent.Options.Variant?.ToValue() ?? agent.Options.Role.ToValue(),
                 Description = agent.Descriptor.Task,

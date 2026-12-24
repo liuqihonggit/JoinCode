@@ -113,10 +113,10 @@ public sealed record PerceptionLedgerEntry {
     [JsonPropertyName("ts")] public string Timestamp { get; init; } = string.Empty;
 
     /// <summary>会话 ID（跨查询/跨电脑关联键）。</summary>
-    [JsonPropertyName("sessionId")] public string SessionId { get; init; } = string.Empty;
+    [JsonPropertyName("sessionId")] public SessionId SessionId { get; init; } = SessionId.Empty;
 
     /// <summary>查询 ID。</summary>
-    [JsonPropertyName("queryId")] public string QueryId { get; init; } = string.Empty;
+    [JsonPropertyName("queryId")] public QueryId QueryId { get; init; } = QueryId.Empty;
 
     /// <summary>条件评估 ID。</summary>
     [JsonPropertyName("evaluationId")] public string EvaluationId { get; init; } = string.Empty;

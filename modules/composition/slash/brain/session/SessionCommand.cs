@@ -93,7 +93,7 @@ public sealed class SessionCommand : ChatCommandBase {
             return;
         }
 
-        await ResumeCommand.ResumeSessionAsync(id, context, ResumeEntrypoint.SlashCommandSessionId).ConfigureAwait(false);
+        await ResumeCommand.ResumeSessionAsync(SessionId.From(id), context, ResumeEntrypoint.SlashCommandSessionId).ConfigureAwait(false);
     }
 
     /// <summary>交互宿主（TUI 选择器 / 非管道终端）才需要二次确认；与 ResumeCommand 的宿主判定同源。</summary>
@@ -108,7 +108,7 @@ public sealed class SessionCommand : ChatCommandBase {
         }
 
         // 删除的是整份会话目录（不可恢复），且当前会话边写边删会破坏 transcript
-        if (string.Equals(id, context.SessionId, StringComparison.OrdinalIgnoreCase)) {
+        if (string.Equals(id, context.SessionId.Value, StringComparison.OrdinalIgnoreCase)) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}不能删除当前正在使用的会话，请切换/退出后再删除{AnsiStyleEnumConstants.Reset}");
             return;
         }
@@ -131,12 +131,12 @@ public sealed class SessionCommand : ChatCommandBase {
             return;
         }
 
-        if (!await transcriptService.TranscriptExistsAsync(id, context.CancellationToken).ConfigureAwait(false)) {
+        if (!await transcriptService.TranscriptExistsAsync(SessionId.From(id), context.CancellationToken).ConfigureAwait(false)) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}会话不存在: {id}（运行 /session list 查看可用会话）{AnsiStyleEnumConstants.Reset}");
             return;
         }
 
-        var deleted = await transcriptService.DeleteTranscriptAsync(id, context.CancellationToken).ConfigureAwait(false);
+        var deleted = await transcriptService.DeleteTranscriptAsync(SessionId.From(id), context.CancellationToken).ConfigureAwait(false);
         if (deleted) {
             TerminalHelper.WriteLine($"{TerminalColors.Success}已删除会话: {id}{AnsiStyleEnumConstants.Reset}");
         } else {

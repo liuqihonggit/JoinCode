@@ -1,5 +1,6 @@
 global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.Clock;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.LLM.Chat;
 global using JoinCode.Abstractions.Models;

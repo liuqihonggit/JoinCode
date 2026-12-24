@@ -152,7 +152,7 @@ public sealed class BasicAuthProvider : StaticAuthProviderBase {
 /// </summary>
 public sealed record OAuth2ProviderOptions {
     /// <summary>OAuth2 客户端 ID。</summary>
-    public required string ClientId { get; init; }
+    public required ClientId ClientId { get; init; }
 
     /// <summary>OAuth2 客户端密钥。</summary>
     public required string ClientSecret { get; init; }
@@ -286,7 +286,7 @@ public sealed class OAuth2AuthProvider : IMcpAuthProvider, IAsyncDisposable {
 
                 var parameters = new Dictionary<string, string> {
                     ["grant_type"] = "client_credentials",
-                    ["client_id"] = _options.ClientId,
+                    ["client_id"] = _options.ClientId.Value,
                     ["client_secret"] = _options.ClientSecret,
                     ["scope"] = string.Join(" ", _scopes)
                 };

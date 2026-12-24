@@ -97,7 +97,7 @@ public static class CliErrorCatalog {
             retryable: false);
 
     /// <summary>会话不存在</summary>
-    public static CliStructuredError ResourceSessionNotFound(string sessionId) =>
+    public static CliStructuredError ResourceSessionNotFound(SessionId sessionId) =>
         new("RESOURCE_SESSION_NOT_FOUND",
             $"会话 '{sessionId}' 不存在",
             "在 jcc 交互界面输入 /session list 查看可恢复会话",

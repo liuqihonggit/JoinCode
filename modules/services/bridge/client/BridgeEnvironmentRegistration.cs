@@ -41,5 +41,5 @@ public sealed partial class BridgeEnvironmentRegistration {
     /// 重连时传递，让服务器尝试复活同一环境
     /// </summary>
     [JsonPropertyName("reuse_environment_id")]
-    public string? ReuseEnvironmentId { get; init; }
+    public EnvironmentId? ReuseEnvironmentId { get; init; }
 }

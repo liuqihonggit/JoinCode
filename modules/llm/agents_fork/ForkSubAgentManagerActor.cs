@@ -530,7 +530,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         try {
             var sessionId = _deps.MessageBroker.GetSessionId(agentId);
             if (sessionId is not null) {
-                _deps.MailboxPoller.StopPolling(agentId, sessionId);
+                _deps.MailboxPoller.StopPolling(agentId, sessionId.Value);
             }
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "Failed to stop mailbox polling for agent {AgentId}", agentId);

@@ -10,12 +10,12 @@ public sealed class MicrocompactServiceTests {
         await using var service = new MicrocompactService(JoinCode.Abstractions.Clock.SystemClockService.Instance);
         var messages = new List<ApiMessage>
         {
-            CreateAssistantToolCallMessage("call_1", "bash"),
-            CreateToolResultMessage("call_1", new string('x', 1000)),
-            CreateAssistantToolCallMessage("call_2", "bash"),
-            CreateToolResultMessage("call_2", new string('y', 1000)),
-            CreateAssistantToolCallMessage("call_3", "bash"),
-            CreateToolResultMessage("call_3", new string('z', 1000)),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_1"), "bash"),
+            CreateToolResultMessage(ToolCallId.From("call_1"), new string('x', 1000)),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_2"), "bash"),
+            CreateToolResultMessage(ToolCallId.From("call_2"), new string('y', 1000)),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_3"), "bash"),
+            CreateToolResultMessage(ToolCallId.From("call_3"), new string('z', 1000)),
         };
 
         var result = service.CompactMessages(messages, keepRecent: 1);
@@ -35,10 +35,10 @@ public sealed class MicrocompactServiceTests {
         await using var service = new MicrocompactService(JoinCode.Abstractions.Clock.SystemClockService.Instance);
         var messages = new List<ApiMessage>
         {
-            CreateAssistantToolCallMessage("call_1", "bash"),
-            CreateToolResultMessage("call_1", new string('x', 1000)),
-            CreateAssistantToolCallMessage("call_2", "UnknownTool"),
-            CreateToolResultMessage("call_2", new string('y', 1000)),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_1"), "bash"),
+            CreateToolResultMessage(ToolCallId.From("call_1"), new string('x', 1000)),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_2"), "UnknownTool"),
+            CreateToolResultMessage(ToolCallId.From("call_2"), new string('y', 1000)),
         };
 
         var result = service.CompactMessages(messages, keepRecent: 1);
@@ -53,10 +53,10 @@ public sealed class MicrocompactServiceTests {
         await using var service = new MicrocompactService(JoinCode.Abstractions.Clock.SystemClockService.Instance);
         var messages = new List<ApiMessage>
         {
-            CreateAssistantToolCallMessage("call_1", "bash"),
-            CreateToolResultMessage("call_1", ContentReplacementConstants.ToolResultClearedMessage),
-            CreateAssistantToolCallMessage("call_2", "bash"),
-            CreateToolResultMessage("call_2", new string('y', 1000)),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_1"), "bash"),
+            CreateToolResultMessage(ToolCallId.From("call_1"), ContentReplacementConstants.ToolResultClearedMessage),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_2"), "bash"),
+            CreateToolResultMessage(ToolCallId.From("call_2"), new string('y', 1000)),
         };
 
         var result = service.CompactMessages(messages, keepRecent: 1);
@@ -99,7 +99,7 @@ public sealed class MicrocompactServiceTests {
         var messages = new List<ApiMessage>
         {
             new(MessageRole.Assistant, null, assistantMetadata),
-            CreateToolResultMessage("call_1", new string('x', 1000)),
+            CreateToolResultMessage(ToolCallId.From("call_1"), new string('x', 1000)),
         };
 
         var result = service.CompactMessages(messages, keepRecent: 0);
@@ -114,10 +114,10 @@ public sealed class MicrocompactServiceTests {
         var customTools = new HashSet<string> { "MyCustomTool" };
         var messages = new List<ApiMessage>
         {
-            CreateAssistantToolCallMessage("call_1", "MyCustomTool"),
-            CreateToolResultMessage("call_1", new string('x', 1000)),
-            CreateAssistantToolCallMessage("call_2", "bash"),
-            CreateToolResultMessage("call_2", new string('y', 1000)),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_1"), "MyCustomTool"),
+            CreateToolResultMessage(ToolCallId.From("call_1"), new string('x', 1000)),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_2"), "bash"),
+            CreateToolResultMessage(ToolCallId.From("call_2"), new string('y', 1000)),
         };
 
         var result = service.CompactMessages(messages, compactableToolNames: customTools, keepRecent: 0);
@@ -195,7 +195,7 @@ public sealed class MicrocompactServiceTests {
         await using var service = new MicrocompactService(JoinCode.Abstractions.Clock.SystemClockService.Instance);
         var messages = new List<ApiMessage>
         {
-            CreateAssistantToolCallMessage("call_1", "bash"),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_1"), "bash"),
         };
 
         var tokens = service.EstimateMessageTokens(messages);
@@ -220,14 +220,14 @@ public sealed class MicrocompactServiceTests {
         await using var service = new MicrocompactService(JoinCode.Abstractions.Clock.SystemClockService.Instance);
         var messages = new List<ApiMessage>
         {
-            CreateAssistantToolCallMessage("call_1", "bash"),
-            CreateToolResultMessage("call_1", new string('x', 1000)),
-            CreateAssistantToolCallMessage("call_2", "grep"),
-            CreateToolResultMessage("call_2", new string('y', 1000)),
-            CreateAssistantToolCallMessage("call_3", "read"),
-            CreateToolResultMessage("call_3", new string('z', 1000)),
-            CreateAssistantToolCallMessage("call_4", "bash"),
-            CreateToolResultMessage("call_4", new string('w', 1000)),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_1"), "bash"),
+            CreateToolResultMessage(ToolCallId.From("call_1"), new string('x', 1000)),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_2"), "grep"),
+            CreateToolResultMessage(ToolCallId.From("call_2"), new string('y', 1000)),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_3"), "read"),
+            CreateToolResultMessage(ToolCallId.From("call_3"), new string('z', 1000)),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_4"), "bash"),
+            CreateToolResultMessage(ToolCallId.From("call_4"), new string('w', 1000)),
         };
 
         var result = service.CompactMessages(messages, keepRecent: 2);
@@ -248,10 +248,10 @@ public sealed class MicrocompactServiceTests {
         };
         var messages = new List<ApiMessage>
         {
-            CreateAssistantToolCallMessage("call_1", "bash"),
-            CreateToolResultMessage("call_1", new string('x', 5000)),
-            CreateAssistantToolCallMessage("call_2", "bash"),
-            CreateToolResultMessage("call_2", new string('y', 5000)),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_1"), "bash"),
+            CreateToolResultMessage(ToolCallId.From("call_1"), new string('x', 5000)),
+            CreateAssistantToolCallMessage(ToolCallId.From("call_2"), "bash"),
+            CreateToolResultMessage(ToolCallId.From("call_2"), new string('y', 5000)),
             // 最后一条 assistant 消息带旧时间戳
             new(MessageRole.Assistant, "done", assistantMetadata),
         };
@@ -267,7 +267,7 @@ public sealed class MicrocompactServiceTests {
     /// <summary>
     /// 创建 Assistant 工具调用消息 — 使用简化的 Metadata 格式
     /// </summary>
-    private static ApiMessage CreateAssistantToolCallMessage(string toolCallId, string toolName) {
+    private static ApiMessage CreateAssistantToolCallMessage(ToolCallId toolCallId, string toolName) {
         var toolCalls = new List<Dictionary<string, JsonElement>>
         {
             new()
@@ -286,7 +286,7 @@ public sealed class MicrocompactServiceTests {
     /// <summary>
     /// 创建 Tool 结果消息 — 对齐 ChatService 存储格式 Metadata["ToolCallId"]
     /// </summary>
-    private static ApiMessage CreateToolResultMessage(string toolCallId, string content) {
+    private static ApiMessage CreateToolResultMessage(ToolCallId toolCallId, string content) {
         var metadata = new Dictionary<string, JsonElement> {
             ["ToolCallId"] = JsonSerializer.SerializeToElement(toolCallId),
         };

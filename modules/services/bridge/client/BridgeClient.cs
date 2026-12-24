@@ -151,7 +151,7 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
     /// 发送请求并等待响应
     /// </summary>
     public async Task<BridgeMessage?> SendRequestAsync(BridgeMessage request, TimeSpan? timeout = null, CancellationToken ct = default) {
-        using var scope = new BridgeRequestScope(this, request.Id, timeout ?? _options.DefaultRequestTimeout, ct);
+        using var scope = new BridgeRequestScope(this, RequestId.From(request.Id.Value), timeout ?? _options.DefaultRequestTimeout, ct);
         await SendMessageAsync(request, scope.Token).ConfigureAwait(false);
         return await scope.ResponseTask.WaitAsync(scope.Token).ConfigureAwait(false);
     }
@@ -184,7 +184,7 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
         /// <param name="requestId">请求标识，用于匹配响应</param>
         /// <param name="timeout">请求超时</param>
         /// <param name="ct">外部取消令牌</param>
-        public BridgeRequestScope(BridgeClient client, string requestId, TimeSpan timeout, CancellationToken ct) {
+        public BridgeRequestScope(BridgeClient client, RequestId requestId, TimeSpan timeout, CancellationToken ct) {
             _client = client;
             _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             _timeoutCts = new CancellationTokenSource(timeout);
@@ -193,7 +193,7 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
             _onMessageReceived = (_, e) => {
                 if (e.Response is ControlResponse controlResponse && controlResponse.RequestId == requestId)
                     _tcs.TrySetResult(e.Response);
-                else if (e.Response is ToolsCallResponse toolsResponse && toolsResponse.ToolCallId == requestId)
+                else if (e.Response is ToolsCallResponse toolsResponse && toolsResponse.ToolCallId.Value == requestId.Value)
                     _tcs.TrySetResult(e.Response);
             };
 
@@ -324,7 +324,7 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
 
         try {
             // 1. 消息去重检查
-            if (!await _processedMessageIds.AddAsync(message.Id).ConfigureAwait(false)) {
+            if (!await _processedMessageIds.AddAsync(message.Id.Value).ConfigureAwait(false)) {
                 _stats.RecordDuplicatesFiltered();
                 _logger?.LogDebug("[BridgeClient] 忽略重复消息: {MessageId}", message.Id);
                 return;
@@ -462,12 +462,12 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
             await _transportManager.StartAsync(cmd.Ct).ConfigureAwait(false);
 
             if (_jwtService != null) {
-                _authToken = _jwtService.GenerateToken("bridge-client", _options.HeartbeatIntervalMs / 1000 * 300);
+                _authToken = _jwtService.GenerateToken(ClientId.From("bridge-client"), _options.HeartbeatIntervalMs / 1000 * 300);
                 _logger?.LogInformation("[BridgeClient] JWT Token 已生成");
             }
 
             if (_sessionRunner != null) {
-                await _sessionRunner.StartSessionAsync("bridge-client", new Dictionary<string, string> { ["transport"] = "websocket" }).ConfigureAwait(false);
+                await _sessionRunner.StartSessionAsync(ClientId.From("bridge-client"), new Dictionary<string, string> { ["transport"] = "websocket" }).ConfigureAwait(false);
                 _logger?.LogInformation("[BridgeClient] Bridge 会话已创建");
             }
 

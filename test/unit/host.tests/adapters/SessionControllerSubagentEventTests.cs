@@ -15,7 +15,7 @@ public sealed class SessionControllerSubagentEventTests
         var services = new ServiceCollection();
         var sp = services.BuildServiceProvider();
         var chatService = CreateMockChatService(events);
-        return new SessionController(chatService, consumer, new TurnDiffService(), "test-session", sp);
+        return new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"), sp);
     }
 
     /// <summary>AgentStarted 事件 — 路由 OnSubagentStarted（id/名称/描述全字段）。</summary>
@@ -33,8 +33,8 @@ public sealed class SessionControllerSubagentEventTests
 
         Assert.True(result.Succeeded);
         var started = Assert.Single(consumer.SubagentStarts);
-        Assert.Equal("agent-1", started.SubagentId);
-        Assert.Equal("explore", started.AgentType);
+        Assert.Equal(AgentId.From("agent-1"), started.Agent.AgentId);
+        Assert.Equal("explore", started.Agent.DisplayName);
         Assert.Equal("搜索渲染链", started.Description);
     }
 
@@ -54,7 +54,7 @@ public sealed class SessionControllerSubagentEventTests
 
         Assert.True(result.Succeeded, $"回合失败: {result.ErrorMessage ?? "(无)"}");
         var finished = Assert.Single(consumer.SubagentFinishes);
-        Assert.Equal("agent-1", finished.SubagentId);
+        Assert.Equal(AgentId.From("agent-1"), finished.SubagentId);
         Assert.True(finished.IsError);
         Assert.Equal(350, finished.TokenTotal);
     }
@@ -76,7 +76,7 @@ public sealed class SessionControllerSubagentEventTests
 
         Assert.True(result.Succeeded);
         Assert.Equal(2, consumer.SubagentToolUses.Count);
-        Assert.All(consumer.SubagentToolUses, use => Assert.Equal("agent-1", use.SubagentId));
+        Assert.All(consumer.SubagentToolUses, use => Assert.Equal(AgentId.From("agent-1"), use.SubagentId));
         Assert.Equal("Read", consumer.SubagentToolUses[0].ToolName);
         Assert.Equal("file.cs", consumer.SubagentToolUses[0].Summary);
         Assert.Equal("Read", consumer.SubagentToolUses[1].ToolName);
@@ -92,8 +92,8 @@ public sealed class SessionControllerSubagentEventTests
         var consumer = new RecordingSubagentConsumer();
         var controller = CreateController(
         [
-            ChatStreamEvent.ToolStart("Read", "call-1", "file.cs"),
-            ChatStreamEvent.ToolEnd("Read", "内容…", "call-1"),
+            ChatStreamEvent.ToolStart("Read", ToolCallId.From("call-1"), "file.cs"),
+            ChatStreamEvent.ToolEnd("Read", "内容…", ToolCallId.From("call-1")),
             ChatStreamEvent.Done(),
         ], consumer);
 
@@ -156,13 +156,13 @@ public sealed class SessionControllerSubagentEventTests
         Assert.True(result.Succeeded, $"回合失败: {result.ErrorMessage ?? "(无)"}");
         Assert.Equal("主回复", result.Response);
         var started = Assert.Single(consumer.SubagentStarts);
-        Assert.Equal("sub-1", started.SubagentId);
-        Assert.Equal("explore", started.AgentType);
+        Assert.Equal(AgentId.From("sub-1"), started.Agent.AgentId);
+        Assert.Equal("explore", started.Agent.DisplayName);
         Assert.Equal("搜索渲染链", started.Description);
         Assert.Equal(2, consumer.SubagentToolUses.Count);
-        Assert.All(consumer.SubagentToolUses, use => Assert.Equal("sub-1", use.SubagentId));
+        Assert.All(consumer.SubagentToolUses, use => Assert.Equal(AgentId.From("sub-1"), use.SubagentId));
         var finished = Assert.Single(consumer.SubagentFinishes);
-        Assert.Equal("sub-1", finished.SubagentId);
+        Assert.Equal(AgentId.From("sub-1"), finished.SubagentId);
         Assert.False(finished.IsError);
     }
 
@@ -201,7 +201,7 @@ public sealed class SessionControllerSubagentEventTests
         var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine, logger: null);
         var sp = new ServiceCollection().BuildServiceProvider();
         var chatService = CreateMockChatService(Array.Empty<ChatStreamEvent>());
-        return new SessionController(chatService, consumer, new TurnDiffService(), "test-session", sp, mainAgent: agent);
+        return new SessionController(chatService, consumer, new TurnDiffService(), SessionId.From("test-session"), sp, mainAgent: agent);
     }
 
     /// <summary>mock QueryEngine — chunk 流的 enumerator 在 yield 前回调（模拟工具执行段发射子代理事件到通道）。</summary>
@@ -258,23 +258,23 @@ public sealed class SessionControllerSubagentEventTests
     /// <summary>记录子代理 + 普通事件的 fake 消费者（对齐 RecordingEventConsumer 先例 + 三子代理回调）。</summary>
     private sealed class RecordingSubagentConsumer : IEventConsumer {
         public List<string> TextEvents { get; } = [];
-        public List<(string toolName, string? toolCallId, string? arguments)> ToolStarts { get; } = [];
-        public List<(string toolName, string? resultText, string? toolCallId, bool isError)> ToolEnds { get; } = [];
+        public List<(string toolName, ToolCallId? toolCallId, string? arguments)> ToolStarts { get; } = [];
+        public List<(string toolName, string? resultText, ToolCallId? toolCallId, bool isError)> ToolEnds { get; } = [];
         public List<(TokenUsage? usage, string? modelId)> DoneEvents { get; } = [];
-        public List<(string SubagentId, string AgentType, string Description, string? Role)> SubagentStarts { get; } = [];
-        public List<(string SubagentId, string ToolName, string Summary, int TokenGain)> SubagentToolUses { get; } = [];
-        public List<(string SubagentId, bool IsError, int TokenTotal)> SubagentFinishes { get; } = [];
+        public List<(AgentCoreIdentity Agent, string Description)> SubagentStarts { get; } = [];
+        public List<(AgentId SubagentId, string ToolName, string Summary, int TokenGain)> SubagentToolUses { get; } = [];
+        public List<(AgentId SubagentId, bool IsError, int TokenTotal)> SubagentFinishes { get; } = [];
 
         public void OnText(string content) => TextEvents.Add(content);
         public void OnThinking(string thinking) { }
-        public void OnToolStart(string toolName, string? toolCallId, string? arguments) => ToolStarts.Add((toolName, toolCallId, arguments));
-        public void OnToolEnd(string toolName, string? resultText, string? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) => ToolEnds.Add((toolName, resultText, toolCallId, isError));
+        public void OnToolStart(string toolName, ToolCallId? toolCallId, string? arguments) => ToolStarts.Add((toolName, toolCallId, arguments));
+        public void OnToolEnd(string toolName, string? resultText, ToolCallId? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) => ToolEnds.Add((toolName, resultText, toolCallId, isError));
         public void OnToolProgress(string toolName, string progressType, string? progressMessage, long? elapsedTimeMs = null) { }
         public void OnLoopDetected(int triggerCount, int loopStartIndex, string? repeatedPattern) { }
         public void OnTimingSummary(string summary) { }
         public void OnDone(TokenUsage? usage, string? modelId, string? stopReason = null) => DoneEvents.Add((usage, modelId));
-        public void OnSubagentStarted(string subagentId, string agentType, string description, string? role = null) => SubagentStarts.Add((subagentId, agentType, description, role));
-        public void OnSubagentToolUse(string subagentId, string toolName, string summary, int tokenGain) => SubagentToolUses.Add((subagentId, toolName, summary, tokenGain));
-        public void OnSubagentFinished(string subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) => SubagentFinishes.Add((subagentId, isError, tokenTotal));
+        public void OnSubagentStarted(AgentCoreIdentity agent, string description) => SubagentStarts.Add((agent, description));
+        public void OnSubagentToolUse(AgentId subagentId, string toolName, string summary, int tokenGain) => SubagentToolUses.Add((subagentId, toolName, summary, tokenGain));
+        public void OnSubagentFinished(AgentId subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) => SubagentFinishes.Add((subagentId, isError, tokenTotal));
     }
 }

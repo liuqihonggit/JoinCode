@@ -40,19 +40,19 @@ public sealed class BridgePermissionCallbacksTests {
         var service = new BridgePermissionCallbackService(transport);
 
         var fired = false;
-        var unsub = service.OnResponse("req1", _ => { fired = true; return Task.CompletedTask; });
+        var unsub = service.OnResponse(RequestId.From("req1"), _ => { fired = true; return Task.CompletedTask; });
 
         var response = new PermissionCallbackResponse {
             Behavior = PermissionBehaviorEnumConstants.Allow,
         };
-        await service.HandleResponseAsync("req1", response).ConfigureAwait(true);
+        await service.HandleResponseAsync(RequestId.From("req1"), response).ConfigureAwait(true);
 
         Assert.True(fired);
 
         // 取消订阅后不再触发
         unsub();
         fired = false;
-        await service.HandleResponseAsync("req1", response).ConfigureAwait(true);
+        await service.HandleResponseAsync(RequestId.From("req1"), response).ConfigureAwait(true);
         Assert.False(fired);
     }
 
@@ -66,7 +66,7 @@ public sealed class BridgePermissionCallbacksTests {
         };
 
         // 不应抛异常
-        await service.HandleResponseAsync("unknown", response).ConfigureAwait(true);
+        await service.HandleResponseAsync(RequestId.From("unknown"), response).ConfigureAwait(true);
     }
 
     [Fact]
@@ -74,8 +74,8 @@ public sealed class BridgePermissionCallbacksTests {
         await using var transport = new MockTransport();
         var service = new BridgePermissionCallbackService(transport);
 
-        service.SendRequest("req1", "ReadFile", new Dictionary<string, JsonElement>(),
-            "tool1", "test description");
+        service.SendRequest(RequestId.From("req1"), "ReadFile", new Dictionary<string, JsonElement>(),
+            ToolUseId.From("tool1"), "test description");
 
         Assert.Single(transport.WrittenMessages);
         Assert.Contains("permission_request", transport.WrittenMessages[0]);
@@ -86,7 +86,7 @@ public sealed class BridgePermissionCallbacksTests {
         await using var transport = new MockTransport();
         var service = new BridgePermissionCallbackService(transport);
 
-        service.CancelRequest("req1");
+        service.CancelRequest(RequestId.From("req1"));
 
         Assert.Single(transport.WrittenMessages);
         Assert.Contains("permission_cancel", transport.WrittenMessages[0]);

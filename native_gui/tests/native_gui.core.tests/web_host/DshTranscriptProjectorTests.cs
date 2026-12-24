@@ -9,7 +9,7 @@ public sealed class DshTranscriptProjectorTests {
 
     /// <summary>按引擎转录形状造一条消息条目</summary>
     private static TranscriptEntry Message(string role, string content, int seconds = 0) =>
-        new() { SessionId = "s1", Role = role, Content = content, Timestamp = T0.AddSeconds(seconds) };
+        new() { SessionId = SessionId.From("s1"), Role = role, Content = content, Timestamp = T0.AddSeconds(seconds) };
 
     [Fact]
     public void Project_EmptyTranscript_ReturnsEmpty() {
@@ -58,8 +58,8 @@ public sealed class DshTranscriptProjectorTests {
     [Fact]
     public void Project_SkipsMetadataAndSidechainEntries() {
         var records = DshTranscriptProjector.Project("s1", [
-            new TranscriptEntry { SessionId = "s1", Role = "system", Content = "Session renamed to: x", Type = "custom-title", CustomTitle = "x", Timestamp = T0 },
-            new TranscriptEntry { SessionId = "s1", Role = "user", Content = "侧链消息", IsSidechain = true, Timestamp = T0 },
+            new TranscriptEntry { SessionId = SessionId.From("s1"), Role = "system", Content = "Session renamed to: x", Type = "custom-title", CustomTitle = "x", Timestamp = T0 },
+            new TranscriptEntry { SessionId = SessionId.From("s1"), Role = "user", Content = "侧链消息", IsSidechain = true, Timestamp = T0 },
             Message("user", "真消息", 1),
         ]);
 

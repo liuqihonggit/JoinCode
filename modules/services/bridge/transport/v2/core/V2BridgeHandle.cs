@@ -16,9 +16,9 @@ internal sealed class V2BridgeHandle : IReplBridgeHandle {
     private volatile BridgeState _bridgeState;
 
     /// <summary>会话 ID</summary>
-    public string SessionId { get; }
+    public SessionId SessionId { get; }
     /// <summary>环境 ID</summary>
-    public string EnvironmentId { get; }
+    public EnvironmentId EnvironmentId { get; }
     /// <summary>会话入口 URL</summary>
     public string SessionIngressUrl { get; }
     /// <summary>桥状态</summary>
@@ -74,7 +74,7 @@ internal sealed class V2BridgeHandle : IReplBridgeHandle {
             var onUserMessage = _params.OnUserMessage;
             foreach (var msg in messages) {
                 var text = BridgeMessaging.ExtractTitleText(msg);
-                if (text is not null && onUserMessage(text, SessionId)) {
+                if (text is not null && onUserMessage(text, SessionId.Value)) {
                     _state.UserMessageCallbackDone = true;
                     break;
                 }
@@ -169,7 +169,7 @@ internal sealed class V2BridgeHandle : IReplBridgeHandle {
 
     /// <summary>发送取消控制请求 — 对齐 TS 端 sendControlCancelRequest</summary>
     /// <param name="requestId">请求 ID</param>
-    public void SendControlCancelRequest(string requestId) {
+    public void SendControlCancelRequest(RequestId requestId) {
         if (_state.TornDown) return;
         // 对齐 TS 端: 401 恢复期间丢弃取消请求
         if (_state.AuthRecoveryInFlight) return;

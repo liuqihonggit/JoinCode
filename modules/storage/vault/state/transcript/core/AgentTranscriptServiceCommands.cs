@@ -10,6 +10,6 @@ public abstract record AgentTranscriptCommand;
 
 /// <summary>保存 Agent 元数据 — 对应 SaveMetadataAsync</summary>
 public sealed record SaveMetadataCmd(
-    string SessionId,
+    SessionId SessionId,
     JoinCode.Abstractions.Interfaces.AgentMetadata Metadata,
     TaskCompletionSource Reply) : AgentTranscriptCommand;

@@ -23,8 +23,8 @@ public sealed class CmdSystemActuator : SystemActuatorBase {
         ISandboxManager? sandboxManager = null,
         IPreventSleepService? preventSleepService = null,
         ShellExecutionConfig? config = null,
-        string? toolUseId = null,
-        string? spanId = null)
+        ToolUseId? toolUseId = null,
+        SpanId? spanId = null)
         : base(SystemActuatorKind.Cmd, fs, logger, sandboxManager, preventSleepService, config, toolUseId, spanId) { }
 
     /// <summary>

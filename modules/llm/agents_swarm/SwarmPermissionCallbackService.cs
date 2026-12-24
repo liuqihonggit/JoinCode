@@ -8,7 +8,7 @@ public sealed partial class SwarmPermissionRequestData {
     /// <summary>
     /// 请求唯一标识
     /// </summary>
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>
     /// 工具名称
     /// </summary>
@@ -16,7 +16,7 @@ public sealed partial class SwarmPermissionRequestData {
     /// <summary>
     /// 工具调用唯一标识
     /// </summary>
-    public required string ToolUseId { get; init; }
+    public required ToolUseId ToolUseId { get; init; }
     /// <summary>
     /// 工具调用描述
     /// </summary>
@@ -34,7 +34,7 @@ public sealed partial class SwarmPermissionResponseData {
     /// <summary>
     /// 对应请求的唯一标识
     /// </summary>
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>
     /// 权限行为（allow/deny）
     /// </summary>
@@ -72,8 +72,8 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
     private readonly IMailbox _messageBroker;
     private readonly ILogger<SwarmPermissionCallbackService>? _logger;
     private readonly ISubAgentContextAccessor _subAgentContextAccessor;
-    private volatile ImmutableHamT<string, SwarmPermissionCallback> _pendingCallbacks = ImmutableHamT<string, SwarmPermissionCallback>.Empty;
-    private volatile ImmutableHamT<string, SwarmPermissionRequest> _pendingRequests = ImmutableHamT<string, SwarmPermissionRequest>.Empty;
+    private volatile ImmutableHamT<RequestId, SwarmPermissionCallback> _pendingCallbacks = ImmutableHamT<RequestId, SwarmPermissionCallback>.Empty;
+    private volatile ImmutableHamT<RequestId, SwarmPermissionRequest> _pendingRequests = ImmutableHamT<RequestId, SwarmPermissionRequest>.Empty;
 
     /// <summary>
     /// 初始化 Swarm 权限回调服务
@@ -101,12 +101,12 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
     /// <returns>创建的权限请求</returns>
     public SwarmPermissionRequest CreatePermissionRequest(
         string toolName,
-        string toolUseId,
+        ToolUseId toolUseId,
         Dictionary<string, JsonElement> input,
         string description,
         List<PermissionUpdate>? suggestions) {
         var request = new SwarmPermissionRequest {
-            Id = Guid.NewGuid().ToString("N"),
+            Id = RequestId.New(),
             ToolName = toolName,
             ToolUseId = toolUseId,
             Input = input,
@@ -177,7 +177,7 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
     /// <param name="feedback">反馈信息</param>
     /// <returns>表示异步操作的任务</returns>
     public async Task HandlePermissionResponseAsync(
-        string requestId,
+        RequestId requestId,
         bool allowed,
         Dictionary<string, JsonElement>? updatedInput,
         List<PermissionUpdate>? permissionUpdates,
@@ -205,7 +205,7 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
     /// </summary>
     /// <param name="requestId">请求唯一标识</param>
     /// <returns>待处理权限请求，不存在则返回 null</returns>
-    public SwarmPermissionRequest? GetPendingRequest(string requestId) {
+    public SwarmPermissionRequest? GetPendingRequest(RequestId requestId) {
         return _pendingRequests.GetValueOrDefault(requestId);
     }
 
@@ -251,7 +251,7 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
     /// </summary>
     public int PendingRequestCount => _pendingRequests.Count;
 
-    private void SetPendingCallback(string key, SwarmPermissionCallback value) {
+    private void SetPendingCallback(RequestId key, SwarmPermissionCallback value) {
         var current = _pendingCallbacks;
         while (true) {
             var updated = current.SetItem(key, value);
@@ -260,7 +260,7 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
         }
     }
 
-    private void SetPendingRequest(string key, SwarmPermissionRequest value) {
+    private void SetPendingRequest(RequestId key, SwarmPermissionRequest value) {
         var current = _pendingRequests;
         while (true) {
             var updated = current.SetItem(key, value);
@@ -269,7 +269,7 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
         }
     }
 
-    private bool TryRemovePendingCallback(string key, [NotNullWhen(true)] out SwarmPermissionCallback? value) {
+    private bool TryRemovePendingCallback(RequestId key, [NotNullWhen(true)] out SwarmPermissionCallback? value) {
         value = null;
         var current = _pendingCallbacks;
         while (current.TryGetValue(key, out var existing)) {
@@ -281,7 +281,7 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
         return false;
     }
 
-    private bool TryRemovePendingRequest(string key, [NotNullWhen(true)] out SwarmPermissionRequest? value) {
+    private bool TryRemovePendingRequest(RequestId key, [NotNullWhen(true)] out SwarmPermissionRequest? value) {
         value = null;
         var current = _pendingRequests;
         while (current.TryGetValue(key, out var existing)) {

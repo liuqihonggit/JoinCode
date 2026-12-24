@@ -68,7 +68,7 @@ public sealed class BridgeCommand : ChatCommandBase {
             return;
         }
 
-        var sessionId = Guid.NewGuid().ToString("N")[..16];
+        var sessionId = SessionId.From(Guid.NewGuid().ToString("N")[..16]);
         var endpoint = "ws://localhost:3456";
 
         var qrData = await bridgeUIService.GenerateQRDataAsync(sessionId, endpoint).ConfigureAwait(false);

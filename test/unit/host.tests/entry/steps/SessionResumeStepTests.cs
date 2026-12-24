@@ -168,7 +168,7 @@ public class SessionResumeStepTests {
         fs.CreateDirectory(SessionsDir);
 
         var transcriptMock = new Mock<ITranscriptService>();
-        transcriptMock.Setup(t => t.TranscriptExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        transcriptMock.Setup(t => t.TranscriptExistsAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
         transcriptMock.Setup(t => t.ListTranscriptsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
@@ -269,7 +269,7 @@ public class SessionResumeStepTests {
             .ReturnsAsync(sessions
                 .OrderByDescending(s => s.Modified)
                 .Select(s => new TranscriptSummary {
-                    SessionId = s.SessionId,
+                    SessionId = SessionId.From(s.SessionId),
                     CreatedAt = s.Modified,
                     LastModifiedAt = s.Modified,
                     MessageCount = s.MessageCount,
@@ -277,7 +277,7 @@ public class SessionResumeStepTests {
                 .ToList());
         foreach (var (sessionId, projectPath, _, _) in sessions) {
             var info = projectPath is null ? null : new SessionInfo { Id = sessionId, ProjectPath = projectPath };
-            mock.Setup(s => s.GetSessionInfoAsync(sessionId, It.IsAny<CancellationToken>())).ReturnsAsync(info);
+            mock.Setup(s => s.GetSessionInfoAsync(SessionId.From(sessionId), It.IsAny<CancellationToken>())).ReturnsAsync(info);
         }
         return mock;
     }
@@ -293,7 +293,7 @@ public class SessionResumeStepTests {
 
         var sessionId = await SessionResumeStep.FindMostRecentSessionIdAsync(service.Object, currentProject, CancellationToken.None);
 
-        sessionId.Should().Be("older-current", "--continue 应按 ProjectPath 过滤选当前项目的最近会话（尾分隔符差异归一）");
+        sessionId.Should().Be(SessionId.From("older-current"), "--continue 应按 ProjectPath 过滤选当前项目的最近会话（尾分隔符差异归一）");
     }
 
     [Fact]
@@ -320,7 +320,7 @@ public class SessionResumeStepTests {
 
         var sessionId = await SessionResumeStep.FindMostRecentSessionIdAsync(service.Object, currentProject, CancellationToken.None);
 
-        sessionId.Should().Be("current-project", "无 meta 的旧会话应跳过，不阻塞当前项目会话命中");
+        sessionId.Should().Be(SessionId.From("current-project"), "无 meta 的旧会话应跳过，不阻塞当前项目会话命中");
     }
 
     /// <summary>--continue 应跳过空会话（MessageCount=0）— 刚创建的新会话 transcript.jsonl 为空，
@@ -335,6 +335,6 @@ public class SessionResumeStepTests {
 
         var sessionId = await SessionResumeStep.FindMostRecentSessionIdAsync(service.Object, currentProject, CancellationToken.None);
 
-        sessionId.Should().Be("nonempty-older", "空会话（MessageCount=0）应跳过，选有内容的较旧会话");
+        sessionId.Should().Be(SessionId.From("nonempty-older"), "空会话（MessageCount=0）应跳过，选有内容的较旧会话");
     }
 }

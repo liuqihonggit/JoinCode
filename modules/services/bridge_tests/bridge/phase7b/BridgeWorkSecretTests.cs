@@ -25,14 +25,14 @@ public sealed class BridgeWorkSecretTests {
 
     [Fact]
     public void BuildSdkUrl_ReturnsCorrectUrl() {
-        var url = BridgeWorkSecretDecoder.BuildSdkUrl("https://api.example.com", "env123");
+        var url = BridgeWorkSecretDecoder.BuildSdkUrl("https://api.example.com", SessionId.From("env123"));
         Assert.Contains("env123", url);
         Assert.Contains("api.example.com", url);
     }
 
     [Fact]
     public void BuildCCRv2SdkUrl_ReturnsCorrectUrl() {
-        var url = BridgeWorkSecretDecoder.BuildCCRv2SdkUrl("https://api2.example.com", "env456");
+        var url = BridgeWorkSecretDecoder.BuildCCRv2SdkUrl("https://api2.example.com", SessionId.From("env456"));
         Assert.Contains("env456", url);
     }
 

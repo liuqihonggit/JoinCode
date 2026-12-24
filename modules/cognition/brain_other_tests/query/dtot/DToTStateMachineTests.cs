@@ -6,7 +6,7 @@ namespace Core.Tests.Query.DToT;
 /// </summary>
 [Collection("DToT-Env")]
 public sealed class DToTStateMachineTests {
-    private const string SessionId = "s-dtot";
+    private static readonly SessionId SessionId = SessionId.From("s-dtot");
     private const string StateId = "dtot_s-dtot";
     private const string Questions = "Q1 purpose / Q2 defect / Q3 requirement_change";
 

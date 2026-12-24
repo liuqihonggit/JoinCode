@@ -30,7 +30,7 @@ public class PipeQueryServiceTests {
         var result = PipeQueryService.ConvertToMessage(msg);
 
         result.Role.Should().Be("tool");
-        result.ToolCallId.Should().Be("call-1");
+        result.ToolCallId.Should().Be(ToolCallId.From("call-1"));
         result.Name.Should().Be("grep");
         result.Content!.Text.Should().Be("result");
     }

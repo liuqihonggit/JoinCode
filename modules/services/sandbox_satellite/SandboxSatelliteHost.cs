@@ -52,7 +52,7 @@ public sealed class SandboxSatelliteHost : IAsyncDisposable {
         } catch (Exception ex) {
             await WriteResponseAsync(new SandboxIpcResponse {
                 Type = "error",
-                RequestId = "",
+                RequestId = RequestId.Empty,
                 Success = false,
                 Error = $"Failed to parse request: {ex.Message}"
             }, ct).ConfigureAwait(false);

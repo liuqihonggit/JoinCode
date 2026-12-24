@@ -414,8 +414,8 @@ public sealed partial class GoalEngine {
         if (_deps.StateStore is null || _run.State is null)
             return;
         try {
-            if (_run.SessionId is not null)
-                _run.State.SessionId = _run.SessionId;
+            if (_run.SessionId is { } sid)
+                _run.State.SessionId = sid;
             _run.State.PersistedHistory = [.. _run.ChatHistory.Select(m => new ApiMessageDocument
             {
                 Role = m.Role.ToString().ToLowerInvariant(),
@@ -438,13 +438,13 @@ public sealed partial class GoalEngine {
     }
 
     private async Task RehydrateCoreAsync(CancellationToken cancellationToken, GoalId? goalId) {
-        if (_deps.StateStore is null || _run.SessionId is null) return;
+        if (_deps.StateStore is null || _run.SessionId is not { } sessionId) return;
         try {
             GoalState? target;
             if (goalId is not null) {
-                target = await _deps.StateStore.LoadAsync(_run.SessionId, goalId.Value, cancellationToken).ConfigureAwait(false);
+                target = await _deps.StateStore.LoadAsync(sessionId, goalId.Value, cancellationToken).ConfigureAwait(false);
             } else {
-                var activeGoals = await _deps.StateStore.GetActiveGoalsAsync(_run.SessionId, cancellationToken).ConfigureAwait(false);
+                var activeGoals = await _deps.StateStore.GetActiveGoalsAsync(sessionId, cancellationToken).ConfigureAwait(false);
                 target = activeGoals.Count > 0 ? activeGoals[0] : null;
             }
 

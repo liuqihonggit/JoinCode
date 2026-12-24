@@ -120,7 +120,7 @@ public sealed class TranscriptFileWriterJsonlTests : IAsyncDisposable {
     }
 
     private static TranscriptEntry NewEntry(string role, string content) => new() {
-        SessionId = "s",
+        SessionId = SessionId.From("s"),
         Role = role,
         Content = content,
         Timestamp = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),

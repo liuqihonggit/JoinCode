@@ -25,7 +25,7 @@ internal sealed class DToTStateStore {
     /// <summary>按环境变量与默认会话目录解析实际存储目录。</summary>
     /// <param name="sessionId">会话 id。</param>
     /// <returns>该会话的快照目录。</returns>
-    public string ResolveDirectory(string sessionId) {
+    public string ResolveDirectory(SessionId sessionId) {
         if (_overrideDirectory is not null) {
             return _overrideDirectory;
         }
@@ -35,20 +35,20 @@ internal sealed class DToTStateStore {
             return configured;
         }
 
-        return Path.Combine(AppDataConstants.Paths.SessionsDirectory, Sanitize(sessionId), "dtot");
+        return Path.Combine(AppDataConstants.Paths.SessionsDirectory, Sanitize(sessionId.Value), "dtot");
     }
 
     /// <summary>构造快照文件名（不含扩展名）。</summary>
     /// <param name="sessionId">会话 id。</param>
     /// <returns>状态 id。</returns>
-    public static string BuildStateId(string sessionId) => "dtot_" + Sanitize(sessionId);
+    public static string BuildStateId(SessionId sessionId) => "dtot_" + Sanitize(sessionId.Value);
 
     /// <summary>
     /// 尝试读取快照；不存在或损坏返回 <see langword="null"/>。
     /// </summary>
     /// <param name="sessionId">会话 id。</param>
     /// <returns>快照或 <see langword="null"/>。</returns>
-    public DToTStateSnapshot? TryLoad(string sessionId) {
+    public DToTStateSnapshot? TryLoad(SessionId sessionId) {
         var path = GetSnapshotPath(sessionId);
         try {
             if (!_fileSystem.FileExists(path)) {
@@ -101,7 +101,7 @@ internal sealed class DToTStateStore {
         }
     }
 
-    private string GetSnapshotPath(string sessionId) =>
+    private string GetSnapshotPath(SessionId sessionId) =>
         Path.Combine(ResolveDirectory(sessionId), BuildStateId(sessionId) + ".json");
 
     private static string Sanitize(string value) {

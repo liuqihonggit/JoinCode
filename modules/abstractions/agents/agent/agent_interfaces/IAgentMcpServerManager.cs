@@ -7,7 +7,7 @@ public interface IAgentMcpServerManager {
     /// <param name="cancellationToken">取消令牌。</param>
     Task<AgentMcpServerResult> InitializeAgentMcpServersAsync(
         JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition agentDefinition,
-        IReadOnlyList<string>? parentClientIds = null,
+        IReadOnlyList<ClientId>? parentClientIds = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>清理代理 MCP 服务器。</summary>
@@ -29,7 +29,7 @@ public sealed class McpConnectedServer {
     /// <summary>获取服务器名称。</summary>
     public required string ServerName { get; init; }
     /// <summary>获取客户端标识。</summary>
-    public required string ClientId { get; init; }
+    public required ClientId ClientId { get; init; }
     /// <summary>获取是否为新创建的服务器。</summary>
     public required bool IsNewlyCreated { get; init; }
 }

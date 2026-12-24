@@ -230,7 +230,7 @@ internal static partial class MediaCommands {
         Directory.CreateDirectory(StateDir);
         var shotPath = Path.Combine(StateDir, sceneId + "_screenshot.png");
         File.WriteAllBytes(shotPath, BclPng.Encode(img));
-        var state = new SceneState(sceneId, 0, "L0", [], shotPath, "look", DateTimeOffset.UtcNow);
+        var state = new SceneState(SceneId.From(sceneId), 0, "L0", [], shotPath, "look", DateTimeOffset.UtcNow);
         File.WriteAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".jcc", "scenarios", sceneId + ".json"),
             JsonSerializer.Serialize(state, SceneStateJsonContext.Default.SceneState));
         Console.Out.WriteLine(QuadtreeCodec.FormatGrid(grid, "桌面场景构建完成"));
@@ -245,7 +245,7 @@ internal static partial class MediaCommands {
         var sceneDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".jcc", "scenarios");
         var path = Path.Combine(sceneDir, sceneId + ".json");
         var state = File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), SceneStateJsonContext.Default.SceneState) : null;
-        state ??= new SceneState(sceneId, 0, "L0", [], null, null, DateTimeOffset.UtcNow);
+        state ??= new SceneState(SceneId.From(sceneId), 0, "L0", [], null, null, DateTimeOffset.UtcNow);
         var depth = back ? Math.Max(0, state.CurrentDepth - 1) : state.CurrentDepth + 1;
         var cell = "L0" + (back ? "" : "." + (quadrant - 1));
         var history = state.ZoomHistory.ToList();

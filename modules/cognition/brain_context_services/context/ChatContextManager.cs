@@ -24,7 +24,7 @@ public sealed record ChatContextOptions {
     /// <summary>会话统计追踪器（可选）</summary>
     public SessionStats? SessionStats { get; init; }
     /// <summary>会话标识（可选，null 时使用进程主 ID）</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
     /// <summary>遥测服务（可选）</summary>
     public ITelemetryService? TelemetryService { get; init; }
     /// <summary>时钟服务（可选，null 时使用系统时钟）</summary>
@@ -43,7 +43,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     private readonly ChatContextActor _actor;
     private readonly IContextWindowResolver _contextWindowResolver;
     private readonly ITelemetryService? _telemetryService;
-    private string _sessionId;
+    private SessionId _sessionId;
     private readonly IClockService _clock;
     private DateTime _sessionStartedAtUtc;
     private int _callSeq;
@@ -75,7 +75,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
         var metaStore = options?.MetaStore;
         var sessionStats = options?.SessionStats;
         // T10：无显式会话时用进程主 ID（五段式真 ID），禁止 "default" 字面量落盘
-        _sessionId = options?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
+        _sessionId = options?.SessionId ?? SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
         _telemetryService = options?.TelemetryService;
         var clock = options?.Clock ?? SystemClockService.Instance;
         _clock = clock;
@@ -104,14 +104,15 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// </summary>
     public string NextCallId() {
         var seq = NextCallSeq();
-        var shortId = _sessionId.Length > 4 ? _sessionId[..4] : _sessionId;
+        var raw = _sessionId.Value;
+        var shortId = raw.Length > 4 ? raw[..4] : raw;
         return $"{shortId}.{seq}";
     }
 
     /// <summary>
     /// 当前会话标识
     /// </summary>
-    public string SessionId => _sessionId;
+    public SessionId SessionId => _sessionId;
 
     /// <summary>当前会话开始时间（UTC）— 切换会话即重置</summary>
     public DateTime SessionStartedAtUtc => _sessionStartedAtUtc;
@@ -120,23 +121,23 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     public int CurrentMessageCount => _sessionStore.CountOf(ResolveSessionId());
 
     /// <summary>切换会话 — 按 sessionId 隔离对话历史，切回时自动恢复对应桶</summary>
-    public void SwitchSession(string sessionId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public void SwitchSession(SessionId sessionId) {
+        if (sessionId.IsEmpty) throw new ArgumentException("会话标识不能为空", nameof(sessionId));
         _sessionId = sessionId;
         _sessionStartedAtUtc = _clock.GetUtcNow();
         _sessionStore.SwitchSession(sessionId);
     }
 
     /// <summary>释放已封存的会话桶（ADR 0167）— /clear 换代号后旧代不再需要驻留内存。</summary>
-    public void ReleaseSession(string sessionId) {
-        if (!string.IsNullOrWhiteSpace(sessionId))
+    public void ReleaseSession(SessionId sessionId) {
+        if (!sessionId.IsEmpty)
             _sessionStore.ReleaseSession(sessionId);
     }
 
     /// <summary>解析本条命令应作用到哪个会话桶（ADR 0167）— 作用域内钉住出生代次，否则跟随当前指针。
     /// 必须在**调用线程**解析：Actor 消费时 AsyncLocal 已离开。</summary>
-    private string ResolveSessionId() =>
-        ChatQueryScope.CurrentOrNull?.SessionId is { Length: > 0 } scoped ? scoped : _sessionId;
+    private SessionId ResolveSessionId() =>
+        ChatQueryScope.CurrentOrNull?.SessionId is { IsEmpty: false } scoped ? scoped : _sessionId;
 
     /// <summary>
     /// 从持久化存储加载聊天上下文，恢复系统提示词和对话历史
@@ -403,7 +404,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
         await _actor.DisposeAsync().ConfigureAwait(false);
     }
 
-    private List<ApiMessage> AssembleMessages(string? sessionId) {
+    private List<ApiMessage> AssembleMessages(SessionId? sessionId) {
         var messages = new List<ApiMessage>();
 
         var systemMessages = _promptStore.GetOrCreateCachedSystemMessages();
@@ -419,7 +420,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// <summary>
     /// 记录提示词前缀状态快照内部实现 — 编排 PromptStore + ToolSpecStore + CacheBreakStore
     /// </summary>
-    private Task<PromptStateSnapshot> RecordPromptStateInternalAsync(AgentId? agentId, string? sessionId, CancellationToken cancellationToken) {
+    private Task<PromptStateSnapshot> RecordPromptStateInternalAsync(AgentId? agentId, SessionId? sessionId, CancellationToken cancellationToken) {
         var prefix = new ImmutablePrefix(_promptStore.StaticPrompt, _toolSpecStore.CurrentSpecs, []);
         var dynamicContent = _promptStore.GetDynamicContent();
         var snapshot = _cacheBreakStore.RecordPromptState(agentId, prefix, dynamicContent, _sessionStore.ToMessages(sessionId));
@@ -443,7 +444,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// <summary>
     /// 检测缓存失效内部实现 — 编排 PromptStore + ToolSpecStore + CacheBreakStore
     /// </summary>
-    private Task<CacheBreakResult> CheckCacheBreakInternalAsync(PromptStateSnapshot snapshot, TokenUsage usage, AgentId? agentId, string? sessionId, CancellationToken cancellationToken) {
+    private Task<CacheBreakResult> CheckCacheBreakInternalAsync(PromptStateSnapshot snapshot, TokenUsage usage, AgentId? agentId, SessionId? sessionId, CancellationToken cancellationToken) {
         var currentPrefix = new ImmutablePrefix(_promptStore.StaticPrompt, _toolSpecStore.CurrentSpecs, []);
         var currentDynamicContent = _promptStore.GetDynamicContent();
         var result = _cacheBreakStore.CheckCacheBreak(agentId, snapshot, currentPrefix, currentDynamicContent, usage, _sessionStore.ToMessages(sessionId));
@@ -613,7 +614,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
             => _logger.LogWarning(ex, "ChatContextActor 命令处理异常");
     }
 
-    private void AddUserMessageInternal(string content, MessageOriginKind? originKind, string sessionId) {
+    private void AddUserMessageInternal(string content, MessageOriginKind? originKind, SessionId sessionId) {
         var metadata = originKind is null
             ? null
             : new Dictionary<string, JsonElement> {
@@ -625,7 +626,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
         _logger.LogDebug("已添加用户消息，当前对话数: {Count}", _sessionStore.CountOf(sessionId));
     }
 
-    private void AddCompactSummaryInternal(string content, string sessionId) {
+    private void AddCompactSummaryInternal(string content, SessionId sessionId) {
         _sessionStore.Append(new ApiMessage(MessageRole.User, content, new Dictionary<string, JsonElement> {
             ["isCompactSummary"] = JsonElementHelper.FromBoolean(true)
         }), sessionId);

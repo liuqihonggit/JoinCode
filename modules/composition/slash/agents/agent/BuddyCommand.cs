@@ -18,7 +18,7 @@ public sealed class BuddyCommand : ChatCommandBase {
         if (buddyService is null)
             return Task.FromResult(ChatCommandResult.Continue());
 
-        var userId = context.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
+        var userId = context.SessionId.IsEmpty ? global::Core.Utils.SessionIdFactory.DefaultSessionId : context.SessionId.Value;
         var buddy = buddyService.GetBuddy(userId);
 
         TerminalHelper.WriteLine(buddy.AsciiArt);

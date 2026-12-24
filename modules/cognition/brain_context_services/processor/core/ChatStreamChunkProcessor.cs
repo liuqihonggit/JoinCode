@@ -31,7 +31,7 @@ public sealed partial class IterationState {
     /// <summary>检测到的工具调用名称</summary>
     public string? ToolCallName { get; set; }
     /// <summary>工具调用 ID</summary>
-    public string? ToolCallId { get; set; }
+    public ToolCallId? ToolCallId { get; set; }
     /// <summary>工具调用参数（已解析）</summary>
     public Dictionary<string, JsonElement> ToolCallArguments { get; set; } = [];
     /// <summary>
@@ -122,7 +122,7 @@ public sealed partial class ChatStreamChunkProcessor : ServiceEntity, IChatStrea
         }
         var first = state.ToolCalls[0];
         state.ToolCallName = first.Name;
-        state.ToolCallId = first.Id;
+        state.ToolCallId = ToolCallId.From(first.Id);
         state.ToolCallArguments = JsonArgumentParser.Parse(first.Arguments);
         result = new StreamChunkResult { Action = streamingToolExecution ? ChunkAction.ToolUseDetected : ChunkAction.Break, Events = [] };
         return true;
@@ -136,10 +136,10 @@ public sealed partial class ChatStreamChunkProcessor : ServiceEntity, IChatStrea
             var toolUseId = chunk.Metadata?.TryGetValue("tool_use_id", out var tuiEl) == true && tuiEl.ValueKind == JsonValueKind.String
                 ? tuiEl.GetString() : null;
             if (chunk.Metadata?.TryGetValue("query_update", out var quEl) == true && quEl.ValueKind == JsonValueKind.String) {
-                result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [ChatStreamEvent.ToolProgress(toolName, "query_update", quEl.GetString() ?? "", toolUseId)] };
+                result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [ChatStreamEvent.ToolProgress(toolName, "query_update", quEl.GetString() ?? "", toolUseId is null ? null : ToolCallId.From(toolUseId))] };
                 return true;
             }
-            result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [ChatStreamEvent.ToolProgress(toolName, "server_tool_use", "Searching…", toolUseId)] };
+            result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [ChatStreamEvent.ToolProgress(toolName, "server_tool_use", "Searching…", toolUseId is null ? null : ToolCallId.From(toolUseId))] };
             return true;
         }
         if (chunk.Metadata?.TryGetValue("web_search_result", out var wsrEl) != true || wsrEl.ValueKind != JsonValueKind.True) return false;
@@ -147,11 +147,11 @@ public sealed partial class ChatStreamChunkProcessor : ServiceEntity, IChatStrea
             ? tuiEl2.GetString() : null;
         if (chunk.Metadata?.TryGetValue("search_links", out var slEl) == true && slEl.ValueKind == JsonValueKind.String) {
             var links = slEl.GetString() ?? "";
-            result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [ChatStreamEvent.ToolProgress("web_search", "search_results_received", $"Found {links.Count(c => c == '\n')} results", toolUseId2)] };
+            result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [ChatStreamEvent.ToolProgress("web_search", "search_results_received", $"Found {links.Count(c => c == '\n')} results", toolUseId2 is null ? null : ToolCallId.From(toolUseId2))] };
             return true;
         }
         if (chunk.Metadata?.TryGetValue("search_error", out var seEl) == true && seEl.ValueKind == JsonValueKind.String) {
-            result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [ChatStreamEvent.ToolProgress("web_search", "search_results_received", $"Search error: {seEl.GetString() ?? "unknown"}", toolUseId2)] };
+            result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [ChatStreamEvent.ToolProgress("web_search", "search_results_received", $"Search error: {seEl.GetString() ?? "unknown"}", toolUseId2 is null ? null : ToolCallId.From(toolUseId2))] };
             return true;
         }
         result = new StreamChunkResult { Action = ChunkAction.Continue, Events = [] };

@@ -12,10 +12,10 @@ public interface IPermissionQueueOperations {
     /// <summary>
     /// 按工具使用ID移除队列项
     /// </summary>
-    void Remove(string toolUseId);
+    void Remove(ToolUseId toolUseId);
 
     /// <summary>
     /// 按工具使用ID更新队列项
     /// </summary>
-    void Update(string toolUseId, Action<PermissionQueueItem> patch);
+    void Update(ToolUseId toolUseId, Action<PermissionQueueItem> patch);
 }

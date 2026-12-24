@@ -58,7 +58,7 @@ public sealed class AzureProviderDefinition : ProviderDefinitionBase {
     /// <inheritdoc />
     public override OAuthConfig? GetOAuthConfig() => new() {
         Provider = VendorKindEnumConstants.Azure,
-        ClientId = Environment.GetEnvironmentVariable(JccEnvVar.AzureClientId.ToValue()) ?? "",
+        ClientId = ClientId.From(Environment.GetEnvironmentVariable(JccEnvVar.AzureClientId.ToValue())),
         AuthorizationEndpoint = JccEndpointsResolver.AzureOAuthAuthorizeUrl,
         TokenEndpoint = JccEndpointsResolver.AzureOAuthTokenUrl,
         RedirectUri = JccEndpoints.AzureOAuthRedirectUri,

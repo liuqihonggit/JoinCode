@@ -21,10 +21,10 @@ public sealed record AppEvent {
     public string? Sender { get; init; }
 
     /// <summary>会话 ID（可选）</summary>
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 
     /// <summary>创建应用事件。</summary>
-    public static AppEvent Create(ServiceMessageType kind, string? detail = null, object? data = null, string? sender = null, string? sessionId = null) => new() {
+    public static AppEvent Create(ServiceMessageType kind, string? detail = null, object? data = null, string? sender = null, SessionId? sessionId = null) => new() {
         Kind = kind,
         Detail = detail,
         Data = data,

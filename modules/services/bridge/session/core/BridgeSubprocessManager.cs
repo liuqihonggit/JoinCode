@@ -15,7 +15,7 @@ public sealed class BridgeSubprocessHandle : PluginResourceBase {
     private readonly Task _monitorExitTask;
 
     /// <summary>会话 ID</summary>
-    public new string SessionId { get; }
+    public new SessionId SessionId { get; }
 
     /// <summary>进程退出 Promise — 对齐 TS 端 done</summary>
     public Task<BridgeSubprocessStatus> Done => _state.Done;
@@ -63,7 +63,7 @@ public sealed class BridgeSubprocessHandle : PluginResourceBase {
     /// 私有构造 — 通过 CreateAsync 工厂方法创建
     /// </summary>
     private BridgeSubprocessHandle(IInteractiveProcess process, BridgeSubprocessOptions options, ILogger? logger, ResilientSubprocess? resilientSubprocess = null)
-        : base("Bridge", PluginResourceKind.Hook, options.SessionId) {
+        : base("Bridge", PluginResourceKind.Hook, options.SessionId.Value) {
         SessionId = options.SessionId;
         AccessToken = options.AccessToken;
         _logger = logger;
@@ -374,7 +374,7 @@ public sealed class BridgeSubprocessSpawner {
     /// <returns>创建好的子进程句柄</returns>
     public async Task<BridgeSubprocessHandle> SpawnAsync(BridgeSubprocessOptions options, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(options);
-        var safeId = SafeFilenameId(options.SessionId);
+        var safeId = SafeFilenameId(options.SessionId.Value);
         ResolveDebugPaths(options, safeId, out var debugFile, out var transcriptPath);
         var argList = BuildChildArguments(new BridgeSubprocessOptions {
             SessionId = options.SessionId, SdkUrl = options.SdkUrl, AccessToken = options.AccessToken,
@@ -581,7 +581,7 @@ public sealed class BridgeSubprocessSpawner {
 /// </summary>
 public sealed class BridgeSubprocessOptions {
     /// <summary>会话 ID</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>可执行文件路径 — 由 Spawner 填充</summary>
     public string? ExecPath { get; init; }

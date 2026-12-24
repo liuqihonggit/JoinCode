@@ -24,7 +24,7 @@ internal sealed class RewindService : IRewindService {
     }
 
     /// <inheritdoc />
-    public RewindResult RewindLastTurn(string? sessionId) {
+    public RewindResult RewindLastTurn(SessionId? sessionId) {
         var removed = _sessionStore.TrimLastTurn(sessionId);
         _logger.LogInformation("撤回最后一轮对话 (SP-3)，移除 {Count} 条消息，剩余 {Remaining} 条",
             removed, _sessionStore.CountOf(sessionId));
@@ -35,7 +35,7 @@ internal sealed class RewindService : IRewindService {
     }
 
     /// <inheritdoc />
-    public RewindResult RewindToMessageIndex(int messageIndex, string? sessionId) {
+    public RewindResult RewindToMessageIndex(int messageIndex, SessionId? sessionId) {
         var count = _sessionStore.CountOf(sessionId);
         if (messageIndex < 0 || messageIndex > count) {
             return RewindResult.Fail(count == 0
@@ -51,7 +51,7 @@ internal sealed class RewindService : IRewindService {
     }
 
     /// <inheritdoc />
-    public RewindResult RewindToStart(string? sessionId) {
+    public RewindResult RewindToStart(SessionId? sessionId) {
         var removed = _sessionStore.CountOf(sessionId);
         _sessionStore.CompactInPlace([], sessionId);
         _promptStore.ResetCache();

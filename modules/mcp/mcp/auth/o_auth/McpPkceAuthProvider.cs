@@ -18,7 +18,7 @@ public sealed partial class McpPkceAuthProvider : IMcpAuthProvider, IAsyncDispos
     private string? _codeVerifier;
     private string? _codeChallenge;
     private string? _pendingStepUpScope;
-    private string? _resolvedClientId;
+    private ClientId? _resolvedClientId;
     private string? _resolvedAuthorizationUrl;
     private string? _resolvedTokenUrl; // 对齐 TS ClaudeAuthProvider._pendingStepUpScope
     private int _disposed;
@@ -172,7 +172,7 @@ public sealed partial class McpPkceAuthProvider : IMcpAuthProvider, IAsyncDispos
 
         var queryParams = new Dictionary<string, string> {
             ["response_type"] = "code",
-            ["client_id"] = _resolvedClientId ?? _options.ClientId ?? throw new InvalidOperationException("ClientId is not set."),
+            ["client_id"] = ResolveClientId(),
             ["redirect_uri"] = _options.RedirectUrl,
             ["code_challenge"] = _codeChallenge ?? throw new InvalidOperationException("CodeChallenge is not set. Call GeneratePkceChallenge first."),
             ["code_challenge_method"] = "S256"
@@ -209,7 +209,7 @@ public sealed partial class McpPkceAuthProvider : IMcpAuthProvider, IAsyncDispos
                     ["grant_type"] = "authorization_code",
                     ["code"] = authorizationCode,
                     ["redirect_uri"] = _options.RedirectUrl,
-                    ["client_id"] = _resolvedClientId ?? _options.ClientId ?? throw new InvalidOperationException("ClientId is not set."),
+                    ["client_id"] = ResolveClientId(),
                     ["code_verifier"] = _codeVerifier ?? string.Empty
                 };
 
@@ -239,6 +239,12 @@ public sealed partial class McpPkceAuthProvider : IMcpAuthProvider, IAsyncDispos
 
     }
 
+    private string ResolveClientId() {
+        var clientId = _resolvedClientId is { IsEmpty: false } ? _resolvedClientId : _options.ClientId;
+        if (clientId.IsEmpty) throw new InvalidOperationException("ClientId is not set.");
+        return clientId.Value;
+    }
+
     private async Task EnsureAuthenticatedAsync(CancellationToken cancellationToken) {
         if (IsAuthenticated) {
             return;
@@ -251,7 +257,7 @@ public sealed partial class McpPkceAuthProvider : IMcpAuthProvider, IAsyncDispos
     }
 
     private async Task EnsureClientConfiguredAsync(CancellationToken cancellationToken) {
-        if (_resolvedClientId != null && _resolvedAuthorizationUrl != null && _resolvedTokenUrl != null) {
+        if (_resolvedClientId is { IsEmpty: false } && _resolvedAuthorizationUrl != null && _resolvedTokenUrl != null) {
             return;
         }
 
@@ -281,7 +287,7 @@ public sealed partial class McpPkceAuthProvider : IMcpAuthProvider, IAsyncDispos
             throw new InvalidOperationException("[MCP012] OAuth 元数据缺少 authorization_endpoint 或 token_endpoint");
         }
 
-        if (!string.IsNullOrEmpty(_options.ClientId)) {
+        if (!_options.ClientId.IsEmpty) {
             _resolvedClientId = _options.ClientId;
             return;
         }
@@ -307,7 +313,7 @@ public sealed partial class McpPkceAuthProvider : IMcpAuthProvider, IAsyncDispos
             var parameters = new Dictionary<string, string> {
                 ["grant_type"] = "refresh_token",
                 ["refresh_token"] = _authContext.RefreshToken ?? throw new InvalidOperationException("RefreshToken is not set."),
-                ["client_id"] = _resolvedClientId ?? _options.ClientId
+                ["client_id"] = (_resolvedClientId is { IsEmpty: false } ? _resolvedClientId : _options.ClientId).Value
             };
 
             if (!string.IsNullOrEmpty(_options.ClientSecret)) {

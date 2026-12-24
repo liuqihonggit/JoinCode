@@ -7,7 +7,7 @@ public sealed record BuildQueueResult {
     /// <summary>
     /// 编译 ID
     /// </summary>
-    public required string BuildId { get; init; }
+    public required BuildId BuildId { get; init; }
 
     /// <summary>
     /// 退出码

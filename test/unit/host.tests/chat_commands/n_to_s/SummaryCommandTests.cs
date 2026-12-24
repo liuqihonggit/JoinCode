@@ -57,7 +57,7 @@ public sealed class SummaryCommandTests {
 
         var context = new ChatCommandContext {
             Arguments = "",
-            SessionId = "test-session",
+            SessionId = SessionId.From("test-session"),
             SessionStartedAt = DateTime.UtcNow.AddMinutes(-30),
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(new CommandServices {

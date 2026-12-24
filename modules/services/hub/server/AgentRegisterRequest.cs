@@ -8,7 +8,7 @@ public sealed class AgentRegisterRequest {
 
     /// <summary>会话标识符（可选）。</summary>
     [JsonPropertyName("session_id")]
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 
     /// <summary>能力标签列表（可选，用于按能力路由）。</summary>
     [JsonPropertyName("capabilities")]

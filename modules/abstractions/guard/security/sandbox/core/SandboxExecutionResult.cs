@@ -1,10 +1,10 @@
-namespace JoinCode.Abstractions.Security.Sandbox;
+﻿namespace JoinCode.Abstractions.Security.Sandbox;
 
 public sealed partial class SandboxExecutionResult {
     /// <summary>获取执行状态。</summary>
     public required SandboxExecutionState State { get; init; }
     /// <summary>获取执行标识。</summary>
-    public required string ExecutionId { get; init; }
+    public required ExecutionId ExecutionId { get; init; }
     /// <summary>获取标准输出。</summary>
     public string? Stdout { get; init; }
     /// <summary>获取标准错误。</summary>

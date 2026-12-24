@@ -31,7 +31,7 @@ public sealed class CliToolPolicyTrustTests {
         await using var broker = new CliAuthorizationBroker(enforcePolicyTrust: true);
         var session = broker.CreateSession(new CliAuthorizationScope {
             AgentId = AgentId.From("agent-test"),
-            SessionId = "session-test"
+            SessionId = SessionId.From("session-test")
         });
 
         var decision = await CliToolAuthorizationClient.AuthorizeAsync(
@@ -51,7 +51,7 @@ public sealed class CliToolPolicyTrustTests {
         await using var broker = new CliAuthorizationBroker(enforcePolicyTrust: true);
         var session = broker.CreateSession(new CliAuthorizationScope {
             AgentId = AgentId.From("agent-test"),
-            SessionId = "session-test"
+            SessionId = SessionId.From("session-test")
         });
 
         var decision = await CliToolAuthorizationClient.AuthorizeAsync(
@@ -69,7 +69,7 @@ public sealed class CliToolPolicyTrustTests {
         await using var broker = new CliAuthorizationBroker(enforcePolicyTrust: true);
         var session = broker.CreateSession(new CliAuthorizationScope {
             AgentId = AgentId.From("agent-test"),
-            SessionId = "session-test"
+            SessionId = SessionId.From("session-test")
         });
 
         var allowed = await CliToolAuthorizationClient.AuthorizeAsync(

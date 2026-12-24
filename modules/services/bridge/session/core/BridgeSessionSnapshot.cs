@@ -5,9 +5,9 @@ namespace Core.Bridge;
 /// </summary>
 public sealed class BridgeSessionSnapshot {
     /// <summary>会话唯一标识</summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
     /// <summary>客户端标识</summary>
-    public required string ClientId { get; init; }
+    public required ClientId ClientId { get; init; }
     /// <summary>会话状态</summary>
     public required BridgeSessionStatus State { get; init; }
     /// <summary>快照捕获时间（UTC）</summary>

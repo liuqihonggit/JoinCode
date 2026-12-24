@@ -29,7 +29,7 @@ public sealed record SdkToolUseBlock : SdkContentBlock {
 public sealed record SdkToolResultBlock : SdkContentBlock {
     /// <summary>对应的 tool_use id</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
-    public string ToolUseId { get; init; } = string.Empty;
+    public ToolUseId ToolUseId { get; init; } = ToolUseId.Empty;
     /// <summary>工具结果文本</summary>
     public string Content { get; init; } = string.Empty;
     /// <summary>是否为错误</summary>
@@ -50,7 +50,7 @@ public abstract record SdkMessageBase {
     public string? Uuid { get; init; }
     /// <summary>会话标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("session_id")]
-    public string? SessionId { get; init; }
+    public SessionId? SessionId { get; init; }
 
     /// <summary>
     /// 查询身份（ADR 0165 / TASK137）— 一条进程可承载多次查询（SDK 流式输入、bridge_serve），
@@ -58,7 +58,7 @@ public abstract record SdkMessageBase {
     /// </summary>
     [System.Text.Json.Serialization.JsonPropertyName("query_id")]
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public string? QueryId { get; init; }
+    public QueryId? QueryId { get; init; }
 
     /// <summary>生成新的标准 UUID 字符串</summary>
     protected static string NewUuid() => System.Guid.NewGuid().ToString();
@@ -71,11 +71,11 @@ public sealed record SdkAssistantMessage : SdkMessageBase {
     public required SdkMessageBody Message { get; init; }
     /// <summary>父工具调用标识（子代理嵌套）</summary>
     [System.Text.Json.Serialization.JsonPropertyName("parent_tool_use_id")]
-    public string? ParentToolUseId { get; init; }
+    public ToolUseId? ParentToolUseId { get; init; }
     /// <summary>错误类型（authentication_failed/billing_error/rate_limit/invalid_request/server_error/unknown/max_output_tokens）— 对齐基准侧 assistant.error 字段</summary>
     public string? Error { get; init; }
     /// <summary>创建带默认 Uuid 的实例</summary>
-    public static SdkAssistantMessage Create(SdkMessageBody message, string? sessionId) => new() { Message = message, Uuid = NewUuid(), SessionId = sessionId };
+    public static SdkAssistantMessage Create(SdkMessageBody message, SessionId? sessionId) => new() { Message = message, Uuid = NewUuid(), SessionId = sessionId };
 }
 
 public sealed record SdkUserMessage : SdkMessageBase {
@@ -85,7 +85,7 @@ public sealed record SdkUserMessage : SdkMessageBase {
     public required SdkMessageBody Message { get; init; }
     /// <summary>父工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("parent_tool_use_id")]
-    public string? ParentToolUseId { get; init; }
+    public ToolUseId? ParentToolUseId { get; init; }
     /// <summary>结构化工具输出 — 对齐基准侧 tool_use_result（object 类型，C# 侧用 JsonElement 保留结构）</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_result")]
     public System.Text.Json.JsonElement? ToolUseResult { get; init; }
@@ -100,7 +100,7 @@ public sealed record SdkUserMessage : SdkMessageBase {
     [System.Text.Json.Serialization.JsonPropertyName("isReplay")]
     public bool? IsReplay { get; init; }
     /// <summary>创建带默认 Uuid 的实例</summary>
-    public static SdkUserMessage Create(SdkMessageBody message, string? sessionId) => new() { Message = message, Uuid = NewUuid(), SessionId = sessionId };
+    public static SdkUserMessage Create(SdkMessageBody message, SessionId? sessionId) => new() { Message = message, Uuid = NewUuid(), SessionId = sessionId };
 }
 
 public sealed record SdkMcpServer {
@@ -161,7 +161,7 @@ public sealed record SdkSystemInitMessage : SdkMessageBase {
     [System.Text.Json.Serialization.JsonPropertyName("fast_mode_state")]
     public string? FastModeState { get; init; }
     /// <summary>创建带默认 Uuid 的实例</summary>
-    public static SdkSystemInitMessage Create(string? sessionId) => new() { Uuid = NewUuid(), SessionId = sessionId };
+    public static SdkSystemInitMessage Create(SessionId? sessionId) => new() { Uuid = NewUuid(), SessionId = sessionId };
 }
 
 public sealed record SdkUsage {
@@ -212,7 +212,7 @@ public sealed record SdkPermissionDenial {
     public string ToolName { get; init; } = string.Empty;
     /// <summary>工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
-    public string ToolUseId { get; init; } = string.Empty;
+    public ToolUseId ToolUseId { get; init; } = ToolUseId.Empty;
     /// <summary>工具输入参数</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_input")]
     public System.Text.Json.JsonElement ToolInput { get; init; }
@@ -262,7 +262,7 @@ public sealed record SdkResultMessage : SdkMessageBase {
     [System.Text.Json.Serialization.JsonPropertyName("fast_mode_state")]
     public string? FastModeState { get; init; }
     /// <summary>创建带默认 Uuid 的实例</summary>
-    public static SdkResultMessage Create(string? sessionId) => new() { Uuid = NewUuid(), SessionId = sessionId };
+    public static SdkResultMessage Create(SessionId? sessionId) => new() { Uuid = NewUuid(), SessionId = sessionId };
 }
 
 public sealed record SdkToolProgressMessage : SdkMessageBase {
@@ -270,13 +270,13 @@ public sealed record SdkToolProgressMessage : SdkMessageBase {
     public string Type => "tool_progress";
     /// <summary>工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
-    public string ToolUseId { get; init; } = string.Empty;
+    public ToolUseId ToolUseId { get; init; } = ToolUseId.Empty;
     /// <summary>工具名称</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_name")]
     public string ToolName { get; init; } = string.Empty;
     /// <summary>父工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("parent_tool_use_id")]
-    public string? ParentToolUseId { get; init; }
+    public ToolUseId? ParentToolUseId { get; init; }
     /// <summary>已用秒数</summary>
     [System.Text.Json.Serialization.JsonPropertyName("elapsed_time_seconds")]
     public double ElapsedTimeSeconds { get; init; }
@@ -284,7 +284,7 @@ public sealed record SdkToolProgressMessage : SdkMessageBase {
     [System.Text.Json.Serialization.JsonPropertyName("task_id")]
     public TaskId? TaskId { get; init; }
     /// <summary>创建带默认 Uuid 的实例</summary>
-    public static SdkToolProgressMessage Create(string? sessionId) => new() { Uuid = NewUuid(), SessionId = sessionId };
+    public static SdkToolProgressMessage Create(SessionId? sessionId) => new() { Uuid = NewUuid(), SessionId = sessionId };
 }
 
 /// <summary>会话状态变更消息 — 对齐基准侧 system/session_state_changed 事件，state: idle|running|requires_action</summary>
@@ -296,7 +296,7 @@ public sealed record SdkSessionStateChangedMessage : SdkMessageBase {
     /// <summary>会话状态（idle/running/requires_action）— 对齐基准侧 state 字段</summary>
     public string State { get; init; } = "idle";
     /// <summary>创建带默认 Uuid 的实例</summary>
-    public static SdkSessionStateChangedMessage Create(string? sessionId, string state) => new() { Uuid = NewUuid(), SessionId = sessionId, State = state };
+    public static SdkSessionStateChangedMessage Create(SessionId? sessionId, string state) => new() { Uuid = NewUuid(), SessionId = sessionId, State = state };
 }
 
 /// <summary>API 重试消息 — 对齐基准侧 system/api_retry 事件</summary>
@@ -320,7 +320,7 @@ public sealed record SdkApiRetryMessage : SdkMessageBase {
     /// <summary>错误原因</summary>
     public string? Error { get; init; }
     /// <summary>创建带默认 Uuid 的 API 重试消息实例</summary>
-    public static SdkApiRetryMessage Create(string? sessionId, int attempt, int maxRetries, int delayMs, string reason) => new() { Uuid = NewUuid(), SessionId = sessionId, Attempt = attempt, MaxRetries = maxRetries, RetryDelayMs = delayMs, Error = reason };
+    public static SdkApiRetryMessage Create(SessionId? sessionId, int attempt, int maxRetries, int delayMs, string reason) => new() { Uuid = NewUuid(), SessionId = sessionId, Attempt = attempt, MaxRetries = maxRetries, RetryDelayMs = delayMs, Error = reason };
 }
 
 /// <summary>压缩边界消息 — 对齐基准侧 system/compact_boundary 事件</summary>
@@ -333,7 +333,7 @@ public sealed record SdkCompactBoundaryMessage : SdkMessageBase {
     [System.Text.Json.Serialization.JsonPropertyName("compact_metadata")]
     public SdkCompactMetadata? CompactMetadata { get; init; }
     /// <summary>创建带默认 Uuid 的压缩边界消息实例</summary>
-    public static SdkCompactBoundaryMessage Create(string? sessionId, SdkCompactMetadata? metadata) => new() { Uuid = NewUuid(), SessionId = sessionId, CompactMetadata = metadata };
+    public static SdkCompactBoundaryMessage Create(SessionId? sessionId, SdkCompactMetadata? metadata) => new() { Uuid = NewUuid(), SessionId = sessionId, CompactMetadata = metadata };
 }
 
 public sealed record SdkCompactMetadata {
@@ -359,7 +359,7 @@ public sealed record SdkStatusMessage : SdkMessageBase {
     [System.Text.Json.Serialization.JsonPropertyName("permissionMode")]
     public string? PermissionMode { get; init; }
     /// <summary>创建带默认 Uuid 的状态消息实例</summary>
-    public static SdkStatusMessage Create(string? sessionId, string? status) => new() { Uuid = NewUuid(), SessionId = sessionId, Status = status };
+    public static SdkStatusMessage Create(SessionId? sessionId, string? status) => new() { Uuid = NewUuid(), SessionId = sessionId, Status = status };
 }
 
 /// <summary>认证状态消息 — 对齐基准侧 auth_status 事件</summary>
@@ -374,7 +374,7 @@ public sealed record SdkAuthStatusMessage : SdkMessageBase {
     /// <summary>认证错误信息</summary>
     public string? Error { get; init; }
     /// <summary>创建带默认 Uuid 的认证状态消息实例</summary>
-    public static SdkAuthStatusMessage Create(string? sessionId, bool isAuthenticating) => new() { Uuid = NewUuid(), SessionId = sessionId, IsAuthenticating = isAuthenticating };
+    public static SdkAuthStatusMessage Create(SessionId? sessionId, bool isAuthenticating) => new() { Uuid = NewUuid(), SessionId = sessionId, IsAuthenticating = isAuthenticating };
 }
 
 /// <summary>Hook 开始消息 — 对齐基准侧 system/hook_started 事件</summary>
@@ -385,7 +385,7 @@ public sealed record SdkHookStartedMessage : SdkMessageBase {
     public string Subtype => "hook_started";
     /// <summary>Hook 标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("hook_id")]
-    public string HookId { get; init; } = string.Empty;
+    public HookId HookId { get; init; } = HookId.Empty;
     /// <summary>Hook 名称</summary>
     [System.Text.Json.Serialization.JsonPropertyName("hook_name")]
     public string HookName { get; init; } = string.Empty;
@@ -393,7 +393,7 @@ public sealed record SdkHookStartedMessage : SdkMessageBase {
     [System.Text.Json.Serialization.JsonPropertyName("hook_event")]
     public string HookEvent { get; init; } = string.Empty;
     /// <summary>创建带默认 Uuid 的 Hook 开始消息实例</summary>
-    public static SdkHookStartedMessage Create(string? sessionId, string hookId, string hookName, string hookEvent) => new() { Uuid = NewUuid(), SessionId = sessionId, HookId = hookId, HookName = hookName, HookEvent = hookEvent };
+    public static SdkHookStartedMessage Create(SessionId? sessionId, HookId hookId, string hookName, string hookEvent) => new() { Uuid = NewUuid(), SessionId = sessionId, HookId = hookId, HookName = hookName, HookEvent = hookEvent };
 }
 
 /// <summary>Hook 进度消息 — 对齐基准侧 system/hook_progress 事件</summary>
@@ -404,7 +404,7 @@ public sealed record SdkHookProgressMessage : SdkMessageBase {
     public string Subtype => "hook_progress";
     /// <summary>Hook 标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("hook_id")]
-    public string HookId { get; init; } = string.Empty;
+    public HookId HookId { get; init; } = HookId.Empty;
     /// <summary>Hook 名称</summary>
     [System.Text.Json.Serialization.JsonPropertyName("hook_name")]
     public string HookName { get; init; } = string.Empty;
@@ -418,7 +418,7 @@ public sealed record SdkHookProgressMessage : SdkMessageBase {
     /// <summary>输出内容</summary>
     public string? Output { get; init; }
     /// <summary>创建带默认 Uuid 的 Hook 进度消息实例</summary>
-    public static SdkHookProgressMessage Create(string? sessionId, string hookId, string hookName, string hookEvent) => new() { Uuid = NewUuid(), SessionId = sessionId, HookId = hookId, HookName = hookName, HookEvent = hookEvent };
+    public static SdkHookProgressMessage Create(SessionId? sessionId, HookId hookId, string hookName, string hookEvent) => new() { Uuid = NewUuid(), SessionId = sessionId, HookId = hookId, HookName = hookName, HookEvent = hookEvent };
 }
 
 /// <summary>Hook 响应消息 — 对齐基准侧 system/hook_response 事件</summary>
@@ -429,7 +429,7 @@ public sealed record SdkHookResponseMessage : SdkMessageBase {
     public string Subtype => "hook_response";
     /// <summary>Hook 标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("hook_id")]
-    public string HookId { get; init; } = string.Empty;
+    public HookId HookId { get; init; } = HookId.Empty;
     /// <summary>Hook 名称</summary>
     [System.Text.Json.Serialization.JsonPropertyName("hook_name")]
     public string HookName { get; init; } = string.Empty;
@@ -448,7 +448,7 @@ public sealed record SdkHookResponseMessage : SdkMessageBase {
     /// <summary>执行结果（success/error/aborted）</summary>
     public string? Outcome { get; init; }
     /// <summary>创建带默认 Uuid 的 Hook 响应消息实例</summary>
-    public static SdkHookResponseMessage Create(string? sessionId, string hookId, string hookName, string hookEvent) => new() { Uuid = NewUuid(), SessionId = sessionId, HookId = hookId, HookName = hookName, HookEvent = hookEvent };
+    public static SdkHookResponseMessage Create(SessionId? sessionId, HookId hookId, string hookName, string hookEvent) => new() { Uuid = NewUuid(), SessionId = sessionId, HookId = hookId, HookName = hookName, HookEvent = hookEvent };
 }
 
 /// <summary>任务开始消息 — 对齐基准侧 system/task_started 事件</summary>
@@ -462,7 +462,7 @@ public sealed record SdkTaskStartedMessage : SdkMessageBase {
     public TaskId TaskId { get; init; } = TaskId.Empty;
     /// <summary>关联的工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
-    public string? ToolUseId { get; init; }
+    public ToolUseId? ToolUseId { get; init; }
     /// <summary>任务描述</summary>
     public string Description { get; init; } = string.Empty;
     /// <summary>任务类型</summary>
@@ -474,7 +474,7 @@ public sealed record SdkTaskStartedMessage : SdkMessageBase {
     /// <summary>任务提示词</summary>
     public string? Prompt { get; init; }
     /// <summary>创建带默认 Uuid 的任务开始消息实例</summary>
-    public static SdkTaskStartedMessage Create(string? sessionId, TaskId taskId, string description) => new() { Uuid = NewUuid(), SessionId = sessionId, TaskId = taskId, Description = description };
+    public static SdkTaskStartedMessage Create(SessionId? sessionId, TaskId taskId, string description) => new() { Uuid = NewUuid(), SessionId = sessionId, TaskId = taskId, Description = description };
 }
 
 /// <summary>任务进度消息 — 对齐基准侧 system/task_progress 事件</summary>
@@ -488,7 +488,7 @@ public sealed record SdkTaskProgressMessage : SdkMessageBase {
     public TaskId TaskId { get; init; } = TaskId.Empty;
     /// <summary>关联的工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
-    public string? ToolUseId { get; init; }
+    public ToolUseId? ToolUseId { get; init; }
     /// <summary>任务描述</summary>
     public string Description { get; init; } = string.Empty;
     /// <summary>token 用量</summary>
@@ -499,7 +499,7 @@ public sealed record SdkTaskProgressMessage : SdkMessageBase {
     /// <summary>任务摘要</summary>
     public string? Summary { get; init; }
     /// <summary>创建带默认 Uuid 的任务进度消息实例</summary>
-    public static SdkTaskProgressMessage Create(string? sessionId, TaskId taskId, string description) => new() { Uuid = NewUuid(), SessionId = sessionId, TaskId = taskId, Description = description };
+    public static SdkTaskProgressMessage Create(SessionId? sessionId, TaskId taskId, string description) => new() { Uuid = NewUuid(), SessionId = sessionId, TaskId = taskId, Description = description };
 }
 
 /// <summary>任务通知消息 — 对齐基准侧 system/task_notification 事件</summary>
@@ -513,7 +513,7 @@ public sealed record SdkTaskNotificationMessage : SdkMessageBase {
     public TaskId TaskId { get; init; } = TaskId.Empty;
     /// <summary>关联的工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
-    public string? ToolUseId { get; init; }
+    public ToolUseId? ToolUseId { get; init; }
     /// <summary>任务状态</summary>
     public string Status { get; init; } = string.Empty;
     /// <summary>输出文件路径</summary>
@@ -524,7 +524,7 @@ public sealed record SdkTaskNotificationMessage : SdkMessageBase {
     /// <summary>token 用量</summary>
     public SdkUsage? Usage { get; init; }
     /// <summary>创建带默认 Uuid 的任务通知消息实例</summary>
-    public static SdkTaskNotificationMessage Create(string? sessionId, TaskId taskId, string status, string summary) => new() { Uuid = NewUuid(), SessionId = sessionId, TaskId = taskId, Status = status, Summary = summary };
+    public static SdkTaskNotificationMessage Create(SessionId? sessionId, TaskId taskId, string status, string summary) => new() { Uuid = NewUuid(), SessionId = sessionId, TaskId = taskId, Status = status, Summary = summary };
 }
 
 /// <summary>工具使用摘要消息 — 对齐基准侧 tool_use_summary 事件</summary>
@@ -537,7 +537,7 @@ public sealed record SdkToolUseSummaryMessage : SdkMessageBase {
     [System.Text.Json.Serialization.JsonPropertyName("preceding_tool_use_ids")]
     public System.Collections.Generic.List<string> PrecedingToolUseIds { get; init; } = [];
     /// <summary>创建带默认 Uuid 的工具使用摘要消息实例</summary>
-    public static SdkToolUseSummaryMessage Create(string? sessionId, string summary) => new() { Uuid = NewUuid(), SessionId = sessionId, Summary = summary };
+    public static SdkToolUseSummaryMessage Create(SessionId? sessionId, string summary) => new() { Uuid = NewUuid(), SessionId = sessionId, Summary = summary };
 }
 
 /// <summary>速率限制事件消息 — 对齐基准侧 rate_limit_event 事件</summary>
@@ -548,7 +548,7 @@ public sealed record SdkRateLimitEventMessage : SdkMessageBase {
     [System.Text.Json.Serialization.JsonPropertyName("rate_limit_info")]
     public SdkRateLimitInfo? RateLimitInfo { get; init; }
     /// <summary>创建带默认 Uuid 的速率限制事件消息实例</summary>
-    public static SdkRateLimitEventMessage Create(string? sessionId, SdkRateLimitInfo? info) => new() { Uuid = NewUuid(), SessionId = sessionId, RateLimitInfo = info };
+    public static SdkRateLimitEventMessage Create(SessionId? sessionId, SdkRateLimitInfo? info) => new() { Uuid = NewUuid(), SessionId = sessionId, RateLimitInfo = info };
 }
 
 public sealed record SdkRateLimitInfo {
@@ -582,9 +582,9 @@ public sealed record SdkHookSystemMessage : SdkMessageBase {
     public string? HookEvent { get; init; }
     /// <summary>关联工具调用标识 — 同上，保留 null 不写</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
-    public string? ToolUseId { get; init; }
+    public ToolUseId? ToolUseId { get; init; }
     /// <summary>创建带默认 Uuid 的 Hook 系统旁白消息实例</summary>
-    public static SdkHookSystemMessage Create(string? sessionId, string content) => new() { Uuid = NewUuid(), SessionId = sessionId, Content = content };
+    public static SdkHookSystemMessage Create(SessionId? sessionId, string content) => new() { Uuid = NewUuid(), SessionId = sessionId, Content = content };
 }
 
 /// <summary>本地命令输出消息 — 对齐基准侧 system/local_command_output 事件</summary>
@@ -596,7 +596,7 @@ public sealed record SdkLocalCommandOutputMessage : SdkMessageBase {
     /// <summary>命令输出内容</summary>
     public string Content { get; init; } = string.Empty;
     /// <summary>创建带默认 Uuid 的本地命令输出消息实例</summary>
-    public static SdkLocalCommandOutputMessage Create(string? sessionId, string content) => new() { Uuid = NewUuid(), SessionId = sessionId, Content = content };
+    public static SdkLocalCommandOutputMessage Create(SessionId? sessionId, string content) => new() { Uuid = NewUuid(), SessionId = sessionId, Content = content };
 }
 
 /// <summary>持久化文件信息 — 对齐基准侧 files_persisted.files 数组元素</summary>
@@ -630,7 +630,7 @@ public sealed record SdkFilesPersistedMessage : SdkMessageBase {
     [System.Text.Json.Serialization.JsonPropertyName("processed_at")]
     public string ProcessedAt { get; init; } = string.Empty;
     /// <summary>创建带默认 Uuid 的文件持久化事件消息实例</summary>
-    public static SdkFilesPersistedMessage Create(string? sessionId) => new() { Uuid = NewUuid(), SessionId = sessionId };
+    public static SdkFilesPersistedMessage Create(SessionId? sessionId) => new() { Uuid = NewUuid(), SessionId = sessionId };
 }
 
 /// <summary>引导完成消息 — 对齐基准侧 system/elicitation_complete 事件</summary>
@@ -646,7 +646,7 @@ public sealed record SdkElicitationCompleteMessage : SdkMessageBase {
     [System.Text.Json.Serialization.JsonPropertyName("elicitation_id")]
     public string ElicitationId { get; init; } = string.Empty;
     /// <summary>创建带默认 Uuid 的引导完成消息实例</summary>
-    public static SdkElicitationCompleteMessage Create(string? sessionId, string mcpServerName, string elicitationId) => new() { Uuid = NewUuid(), SessionId = sessionId, McpServerName = mcpServerName, ElicitationId = elicitationId };
+    public static SdkElicitationCompleteMessage Create(SessionId? sessionId, string mcpServerName, string elicitationId) => new() { Uuid = NewUuid(), SessionId = sessionId, McpServerName = mcpServerName, ElicitationId = elicitationId };
 }
 
 /// <summary>提示建议消息 — 对齐基准侧 prompt_suggestion 事件</summary>
@@ -656,7 +656,7 @@ public sealed record SdkPromptSuggestionMessage : SdkMessageBase {
     /// <summary>建议内容</summary>
     public string Suggestion { get; init; } = string.Empty;
     /// <summary>创建带默认 Uuid 的提示建议消息实例</summary>
-    public static SdkPromptSuggestionMessage Create(string? sessionId, string suggestion) => new() { Uuid = NewUuid(), SessionId = sessionId, Suggestion = suggestion };
+    public static SdkPromptSuggestionMessage Create(SessionId? sessionId, string suggestion) => new() { Uuid = NewUuid(), SessionId = sessionId, Suggestion = suggestion };
 }
 
 /// <summary>流式事件消息 — 对齐基准侧 stream_event 事件（--include-partial-messages 启用时输出）</summary>
@@ -668,7 +668,7 @@ public sealed record SdkStreamEventMessage : SdkMessageBase {
     public System.Text.Json.JsonElement Event { get; init; }
     /// <summary>父工具调用 ID（子代理场景下设置，主对话为 null）</summary>
     [System.Text.Json.Serialization.JsonPropertyName("parent_tool_use_id")]
-    public string? ParentToolUseId { get; init; }
+    public ToolUseId? ParentToolUseId { get; init; }
     /// <summary>创建带默认 Uuid 的流式事件消息实例</summary>
-    public static SdkStreamEventMessage Create(string? sessionId, System.Text.Json.JsonElement eventJson, string? parentToolUseId = null) => new() { Uuid = NewUuid(), SessionId = sessionId, Event = eventJson, ParentToolUseId = parentToolUseId };
+    public static SdkStreamEventMessage Create(SessionId? sessionId, System.Text.Json.JsonElement eventJson, ToolUseId? parentToolUseId = null) => new() { Uuid = NewUuid(), SessionId = sessionId, Event = eventJson, ParentToolUseId = parentToolUseId };
 }

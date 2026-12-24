@@ -21,10 +21,10 @@ public sealed class TranscriptCrashRecoveryRealFsTests : IDisposable {
     /// </summary>
     [Fact]
     public async Task SidecarWrittenBeforeCrash_SurvivesRestart_AndIsAdoptedExactlyOnce() {
-        const string sessionId = "s-t142-crash";
-        const string queryId = "q-t142-crash";
+        var sessionId = SessionId.From("s-t142-crash");
+        var queryId = QueryId.From("q-t142-crash");
         const string partial = "崩溃前已生成并落盘的正文";
-        var sidecar = Path.Combine(_root, sessionId, $"streaming.{queryId}.jsonl");
+        var sidecar = Path.Combine(_root, sessionId.Value, $"streaming.{queryId.Value}.jsonl");
 
         await using var beforeCrash = new TranscriptService(_fs, _root);
         await beforeCrash.AppendEntryAsync(sessionId, new TranscriptEntry {
@@ -49,18 +49,18 @@ public sealed class TranscriptCrashRecoveryRealFsTests : IDisposable {
     /// <summary>多个查询的旁路各自独立：一个查询的崩溃不能丢掉另一个查询的残稿。</summary>
     [Fact]
     public async Task MultipleQuerySidecars_AllSurviveCrash_AndAreAdoptedSeparately() {
-        const string sessionId = "s-t142-multi";
+        var sessionId = SessionId.From("s-t142-multi");
         await using var beforeCrash = new TranscriptService(_fs, _root);
-        await beforeCrash.AppendStreamingSnapshotAsync(sessionId, "q-a", 1, "A 的残稿").ConfigureAwait(true);
-        await beforeCrash.AppendStreamingSnapshotAsync(sessionId, "q-b", 2, "B 的残稿").ConfigureAwait(true);
+        await beforeCrash.AppendStreamingSnapshotAsync(sessionId, QueryId.From("q-a"), 1, "A 的残稿").ConfigureAwait(true);
+        await beforeCrash.AppendStreamingSnapshotAsync(sessionId, QueryId.From("q-b"), 2, "B 的残稿").ConfigureAwait(true);
 
         await using var afterRestart = new TranscriptService(_fs, _root);
         var adopted = await afterRestart.LoadTranscriptAsync(sessionId).ConfigureAwait(true);
 
         adopted.Should().ContainSingle(e => e.Content == "A 的残稿");
         adopted.Should().ContainSingle(e => e.Content == "B 的残稿");
-        _fs.FileExists(Path.Combine(_root, sessionId, "streaming.q-a.jsonl")).Should().BeFalse();
-        _fs.FileExists(Path.Combine(_root, sessionId, "streaming.q-b.jsonl")).Should().BeFalse();
+        _fs.FileExists(Path.Combine(_root, sessionId.Value, "streaming.q-a.jsonl")).Should().BeFalse();
+        _fs.FileExists(Path.Combine(_root, sessionId.Value, "streaming.q-b.jsonl")).Should().BeFalse();
     }
 
     /// <summary>按 Xunit 约定清理真实临时目录。</summary>

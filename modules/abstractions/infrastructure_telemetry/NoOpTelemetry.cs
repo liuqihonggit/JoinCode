@@ -6,11 +6,11 @@ namespace Core.Telemetry;
 /// </summary>
 internal sealed class NoOpTelemetrySpan : ITelemetrySpan {
     /// <summary>获取 Span 标识（空操作实现,返回空字符串）</summary>
-    public string SpanId => string.Empty;
+    public SpanId SpanId => SpanId.Empty;
     /// <summary>获取 Trace 标识（空操作实现,返回空字符串）</summary>
-    public string TraceId => string.Empty;
+    public TraceId TraceId => TraceId.Empty;
     /// <summary>获取父 Span 标识（空操作实现,返回 null）</summary>
-    public string? ParentSpanId => null;
+    public SpanId? ParentSpanId => null;
     /// <summary>获取 Span 名称</summary>
     public string Name { get; }
     /// <summary>获取 Span 类型</summary>

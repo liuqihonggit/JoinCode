@@ -26,8 +26,8 @@ public sealed class SleepEntity : ToolExecutionEntity {
     public SleepEntity(
         int durationSeconds = 0,
         string? reason = null,
-        string? toolUseId = null,
-        string? spanId = null,
+        ToolUseId? toolUseId = null,
+        SpanId? spanId = null,
         string? displayName = null,
         ObjectId sessionId = default)
         : base(SystemToolName.Sleep.ToValue(), toolUseId, spanId, displayName ?? $"sleep:{durationSeconds}s", sessionId) {

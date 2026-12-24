@@ -10,7 +10,7 @@ public interface ISessionCostPersistence {
     /// <param name="sessionId">会话标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    Task SaveCurrentSessionCostsAsync(string sessionId, CancellationToken ct = default);
+    Task SaveCurrentSessionCostsAsync(SessionId sessionId, CancellationToken ct = default);
 
     /// <summary>
     /// 异步恢复指定会话的成本状态
@@ -18,7 +18,7 @@ public interface ISessionCostPersistence {
     /// <param name="sessionId">会话标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>恢复的成本统计信息；若不存在或读取失败则返回 null</returns>
-    Task<CostStatistics?> RestoreCostStateForSessionAsync(string sessionId, CancellationToken ct = default);
+    Task<CostStatistics?> RestoreCostStateForSessionAsync(SessionId sessionId, CancellationToken ct = default);
 
     /// <summary>
     /// 异步获取所有已保存成本数据的会话标识列表
@@ -33,7 +33,7 @@ public interface ISessionCostPersistence {
     /// <param name="sessionId">会话标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    Task DeleteSessionCostsAsync(string sessionId, CancellationToken ct = default);
+    Task DeleteSessionCostsAsync(SessionId sessionId, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -43,7 +43,7 @@ public sealed partial class SessionCostData {
     /// <summary>
     /// 会话标识
     /// </summary>
-    public required string SessionId { get; init; }
+    public required SessionId SessionId { get; init; }
 
     /// <summary>
     /// 会话成本统计信息
@@ -95,8 +95,8 @@ public sealed partial class SessionCostPersistence : ServiceEntity, ISessionCost
     /// <param name="sessionId">会话标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    public async Task SaveCurrentSessionCostsAsync(string sessionId, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public async Task SaveCurrentSessionCostsAsync(SessionId sessionId, CancellationToken ct = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value, nameof(sessionId));
 
         try {
             var stats = _costTracker.GetSessionStatistics(sessionId);
@@ -134,8 +134,8 @@ public sealed partial class SessionCostPersistence : ServiceEntity, ISessionCost
     /// <param name="sessionId">会话标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>恢复的成本统计信息；若不存在或读取失败则返回 null</returns>
-    public async Task<CostStatistics?> RestoreCostStateForSessionAsync(string sessionId, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public async Task<CostStatistics?> RestoreCostStateForSessionAsync(SessionId sessionId, CancellationToken ct = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value, nameof(sessionId));
 
         try {
             var filePath = Path.Combine(AppDataConstants.Paths.CostsDirectory, $"{sessionId}.json");
@@ -204,8 +204,8 @@ public sealed partial class SessionCostPersistence : ServiceEntity, ISessionCost
     /// <param name="sessionId">会话标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    public async Task DeleteSessionCostsAsync(string sessionId, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+    public async Task DeleteSessionCostsAsync(SessionId sessionId, CancellationToken ct = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value, nameof(sessionId));
 
         try {
             var filePath = Path.Combine(AppDataConstants.Paths.CostsDirectory, $"{sessionId}.json");

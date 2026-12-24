@@ -397,7 +397,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
         _notificationQueue?.EnqueueNotice(entry.AgentId?.Value, xml, $"task:{entry.TaskId}", NoticeKind.Fact, entry.TaskId.Value);
 
         // ADR 0172: 到期交权后会话可能已经没有在途轮次，光入队等于没人看 —— 空闲时直接开轮叫醒主代理
-        if (_agentWaker is { } waker && entry.SessionId is { Length: > 0 } sessionId) {
+        if (_agentWaker is { } waker && entry.SessionId is { IsEmpty: false } sessionId) {
             _ = SafeWakeAsync(waker, sessionId, xml);
         }
 
@@ -410,7 +410,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
     /// <param name="waker">唤醒器</param>
     /// <param name="sessionId">目标会话</param>
     /// <param name="text">注入该轮的文本</param>
-    private async Task SafeWakeAsync(IAgentWaker waker, string sessionId, string text) {
+    private async Task SafeWakeAsync(IAgentWaker waker, SessionId sessionId, string text) {
         try {
             await waker.WakeAsync(sessionId, WakeReason.BackgroundTaskCompleted, text).ConfigureAwait(false);
         } catch (Exception ex) {
@@ -426,7 +426,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
         /// <summary>获取或设置工作目录（可为 null）。</summary>
         public string? WorkingDirectory { get; init; }
         /// <summary>获取注册时所在会话（ADR 0172，后台完成唤醒按会话寻址，可为 null）。</summary>
-        public string? SessionId { get; init; }
+        public SessionId? SessionId { get; init; }
         /// <summary>获取或设置代理 ID（可为 null）。</summary>
         public AgentId? AgentId { get; init; }
         /// <summary>获取或设置任务执行状态。</summary>

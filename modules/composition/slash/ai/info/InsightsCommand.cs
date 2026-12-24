@@ -459,7 +459,7 @@ public sealed class InsightsCommand : ChatCommandBase {
     /// 4. JsonLenientCoercer（类型强制转换）
     /// </para>
     /// </summary>
-    private static SessionFacets? ParseFacetResponse(string response, string sessionId) {
+    private static SessionFacets? ParseFacetResponse(string response, SessionId sessionId) {
         var facet = LlmJsonHelper.Deserialize(response, SessionFacetsJsonContext.Default.SessionFacets, out _);
         if (facet is null) return null;
 

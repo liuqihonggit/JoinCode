@@ -25,13 +25,13 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
     public bool IsRunning => _run.IsRunning != 0;
 
     /// <summary>当前已注册的 Bridge 环境标识</summary>
-    public string? CurrentEnvironmentId => _run.EnvironmentId;
+    public EnvironmentId? CurrentEnvironmentId => _run.EnvironmentId;
 
     /// <summary>当前工作项关联的会话标识</summary>
     public string? CurrentSessionId => _run.CurrentSessionId;
 
     /// <summary>当前正在处理的工作项标识</summary>
-    public string? CurrentWorkId => _run.CurrentWorkId;
+    public WorkId? CurrentWorkId => _run.CurrentWorkId;
 
     /// <summary>当前活跃的桥传输实例</summary>
     public IReplBridgeTransport? CurrentTransport => _run.CurrentTransport;
@@ -135,7 +135,7 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
     /// 环境已在外部注册，直接使用 environmentId + environmentSecret 开始轮询
     /// </summary>
     public bool StartWithExistingEnvironment(
-        string environmentId,
+        EnvironmentId environmentId,
         string environmentSecret,
         CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(environmentId);
@@ -221,7 +221,7 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
         if (_run.CurrentSessionId is null) return;
 
         try {
-            await _deps.ApiClient.ArchiveSessionAsync(_run.CurrentSessionId, ct).ConfigureAwait(false);
+            await _deps.ApiClient.ArchiveSessionAsync(global::JoinCode.Abstractions.Ids.SessionId.From(_run.CurrentSessionId), ct).ConfigureAwait(false);
             _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 会话已归档");
         } catch (Exception ex) {
             _deps.Logger?.LogWarning(ex, "[BridgeWorkPollLoop] 归档会话失败");
@@ -484,7 +484,7 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
 
         // 更新当前工作状态
         _run.CurrentWorkId = work.WorkId;
-        _run.CurrentSessionId = work.SessionId;
+        _run.CurrentSessionId = work.SessionId.Value;
         _run.CurrentIngressToken = ingressToken;
 
         // 通知外部调用方 — 由外部创建传输并设置
@@ -603,13 +603,13 @@ public sealed class BridgeWorkPollOptions {
 /// </summary>
 public sealed class BridgeWorkReceivedEventArgs : EventArgs {
     /// <summary>会话标识</summary>
-    public string SessionId { get; }
+    public SessionId SessionId { get; }
 
     /// <summary>会话入口令牌</summary>
     public string? IngressToken { get; }
 
     /// <summary>工作项标识</summary>
-    public string WorkId { get; }
+    public WorkId WorkId { get; }
 
     /// <summary>SDK URL</summary>
     public string? SdkUrl { get; }
@@ -633,9 +633,9 @@ public sealed class BridgeWorkReceivedEventArgs : EventArgs {
     /// <param name="apiBaseUrl">API 基础 URL</param>
     /// <param name="useCcrV2">是否使用 CCR v2 协议</param>
     public BridgeWorkReceivedEventArgs(
-        string sessionId,
+        SessionId sessionId,
         string? ingressToken,
-        string workId,
+        WorkId workId,
         string? sdkUrl,
         string? apiBaseUrl,
         bool useCcrV2 = false) {

@@ -70,13 +70,13 @@ internal static class CommandTestHarness {
     internal static ChatCommandContext CreateContext(
         CommandServices services,
         string arguments = "",
-        string sessionId = "test-session",
+        SessionId? sessionId = null,
         Func<string, bool>? confirm = null,
         Func<string, string?>? prompt = null,
         Func<string, string?>? readPassword = null) {
         return new ChatCommandContext {
             Arguments = arguments,
-            SessionId = sessionId,
+            SessionId = sessionId ?? SessionId.From("test-session"),
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(services),
             Confirm = confirm,

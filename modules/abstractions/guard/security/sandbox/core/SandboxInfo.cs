@@ -4,7 +4,7 @@ public sealed partial class SandboxInfo {
     /// <summary>获取沙箱类型。</summary>
     public required SandboxType Type { get; init; }
     /// <summary>获取沙箱标识。</summary>
-    public required string SandboxId { get; init; }
+    public required SandboxId SandboxId { get; init; }
     /// <summary>获取沙箱根路径。</summary>
     public required string RootPath { get; init; }
     /// <summary>获取进入沙箱的时间。</summary>

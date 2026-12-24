@@ -9,7 +9,7 @@ public interface ISessionHookManagerInternal : ISessionHookManager {
     /// 获取会话钩子
     /// </summary>
     Task<List<SourcedHookConfig>> GetSessionHooksAsync(
-        string sessionId,
+        SessionId sessionId,
         HookEvent? hookEvent = null,
         CancellationToken cancellationToken = default);
 
@@ -17,7 +17,7 @@ public interface ISessionHookManagerInternal : ISessionHookManager {
     /// 获取会话函数钩子
     /// </summary>
     Task<List<FunctionHook>> GetSessionFunctionHooksAsync(
-        string sessionId,
+        SessionId sessionId,
         HookEvent? hookEvent = null,
         CancellationToken cancellationToken = default);
 
@@ -25,7 +25,7 @@ public interface ISessionHookManagerInternal : ISessionHookManager {
     /// 清除会话的所有钩子
     /// </summary>
     Task ClearSessionHooksAsync(
-        string sessionId,
+        SessionId sessionId,
         CancellationToken cancellationToken = default);
 }
 
@@ -119,7 +119,7 @@ public sealed partial class SessionHookManager : ServiceEntity, ISessionHookMana
     /// </summary>
     internal static readonly int DefaultFunctionHookTimeoutSeconds = FeatureFlagCatalog.GetInt("SessionHookManager.DefaultFunctionHookTimeoutSeconds"); // yaml默认 5
 
-    private ImmutableHamT<string, SessionHookStore> _sessionStores = ImmutableHamT<string, SessionHookStore>.Empty;
+    private ImmutableHamT<SessionId, SessionHookStore> _sessionStores = ImmutableHamT<SessionId, SessionHookStore>.Empty;
     private readonly ILogger<SessionHookManager>? _logger;
 
     /// <summary>
@@ -131,12 +131,12 @@ public sealed partial class SessionHookManager : ServiceEntity, ISessionHookMana
 
     /// <inheritdoc />
     public Task AddSessionHookAsync(
-        string sessionId,
+        SessionId sessionId,
         HookEvent hookEvent,
         string? matcher,
         HookCommand hook,
         CancellationToken cancellationToken = default) {
-        ArgumentNullException.ThrowIfNull(sessionId);
+        if (sessionId.IsEmpty) throw new ArgumentException("会话标识不能为空", nameof(sessionId));
         ArgumentNullException.ThrowIfNull(hook);
 
         if (!Volatile.Read(ref _sessionStores).TryGetValue(sessionId, out var store)) {
@@ -159,18 +159,18 @@ public sealed partial class SessionHookManager : ServiceEntity, ISessionHookMana
     }
 
     /// <inheritdoc />
-    public Task<string> AddFunctionHookAsync(
-        string sessionId,
+    public Task<HookId> AddFunctionHookAsync(
+        SessionId sessionId,
         HookEvent hookEvent,
         string? matcher,
         Func<HookInput, CancellationToken, Task<HookResult>> callback,
         string? errorMessage = null,
         int? timeout = null,
         CancellationToken cancellationToken = default) {
-        ArgumentNullException.ThrowIfNull(sessionId);
+        if (sessionId.IsEmpty) throw new ArgumentException("会话标识不能为空", nameof(sessionId));
         ArgumentNullException.ThrowIfNull(callback);
 
-        var hookId = $"function-hook-{Guid.NewGuid():N}";
+        var hookId = HookId.From($"function-hook-{Guid.NewGuid():N}");
 
         var functionHook = new FunctionHook {
             Id = hookId,
@@ -200,9 +200,9 @@ public sealed partial class SessionHookManager : ServiceEntity, ISessionHookMana
 
     /// <inheritdoc />
     public Task RemoveFunctionHookAsync(
-        string sessionId,
+        SessionId sessionId,
         HookEvent hookEvent,
-        string hookId,
+        HookId hookId,
         CancellationToken cancellationToken = default) {
         if (!Volatile.Read(ref _sessionStores).TryGetValue(sessionId, out var store)) {
             return Task.CompletedTask;
@@ -222,7 +222,7 @@ public sealed partial class SessionHookManager : ServiceEntity, ISessionHookMana
 
     /// <inheritdoc />
     public Task RemoveSessionHookAsync(
-        string sessionId,
+        SessionId sessionId,
         HookEvent hookEvent,
         string? matcher,
         HookCommand hook,
@@ -244,7 +244,7 @@ public sealed partial class SessionHookManager : ServiceEntity, ISessionHookMana
 
     /// <inheritdoc />
     public Task<List<SourcedHookConfig>> GetSessionHooksAsync(
-        string sessionId,
+        SessionId sessionId,
         HookEvent? hookEvent = null,
         CancellationToken cancellationToken = default) {
         if (!Volatile.Read(ref _sessionStores).TryGetValue(sessionId, out var store)) {
@@ -288,7 +288,7 @@ public sealed partial class SessionHookManager : ServiceEntity, ISessionHookMana
 
     /// <inheritdoc />
     public Task<List<FunctionHook>> GetSessionFunctionHooksAsync(
-        string sessionId,
+        SessionId sessionId,
         HookEvent? hookEvent = null,
         CancellationToken cancellationToken = default) {
         if (!Volatile.Read(ref _sessionStores).TryGetValue(sessionId, out var store)) {
@@ -319,7 +319,7 @@ public sealed partial class SessionHookManager : ServiceEntity, ISessionHookMana
     /// <inheritdoc />
 
     public Task ClearSessionHooksAsync(
-        string sessionId,
+        SessionId sessionId,
         CancellationToken cancellationToken = default) {
         var hadStore = Volatile.Read(ref _sessionStores).TryGetValue(sessionId, out var store);
         ImmutableInterlocked.Update(ref _sessionStores, d => d.Remove(sessionId));
@@ -334,7 +334,7 @@ public sealed partial class SessionHookManager : ServiceEntity, ISessionHookMana
     /// <summary>
     /// 获取所有会话ID的快照拷贝
     /// </summary>
-    public string[] GetAllSessionIds() => Volatile.Read(ref _sessionStores).Keys.ToArray();
+    public SessionId[] GetAllSessionIds() => Volatile.Read(ref _sessionStores).Keys.ToArray();
 
     /// <summary>
     /// 清除所有会话钩子
@@ -344,7 +344,7 @@ public sealed partial class SessionHookManager : ServiceEntity, ISessionHookMana
             store.Clear();
         }
 
-        Volatile.Write(ref _sessionStores, ImmutableHamT<string, SessionHookStore>.Empty);
+        Volatile.Write(ref _sessionStores, ImmutableHamT<SessionId, SessionHookStore>.Empty);
         _logger?.LogDebug("Cleared all session hooks");
     }
 }

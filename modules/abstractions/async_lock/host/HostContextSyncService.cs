@@ -148,7 +148,7 @@ public sealed class HostContextSyncService : IAsyncDisposable {
                 BuildQueue = new BuildQueueState {
                     PendingCount = dto.BuildQueue?.Pending ?? 0,
                     RunningCount = dto.BuildQueue?.Running ?? 0,
-                    PendingTasks = Array.Empty<string>()
+                    PendingTasks = Array.Empty<RequestId>()
                 }
             };
         } catch {
@@ -160,7 +160,7 @@ public sealed class HostContextSyncService : IAsyncDisposable {
                 BuildQueue = new BuildQueueState {
                     PendingCount = 0,
                     RunningCount = 0,
-                    PendingTasks = Array.Empty<string>()
+                    PendingTasks = Array.Empty<RequestId>()
                 }
             };
         }

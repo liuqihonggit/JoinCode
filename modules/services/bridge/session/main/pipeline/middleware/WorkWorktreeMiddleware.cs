@@ -35,7 +35,7 @@ public sealed partial class WorkWorktreeMiddleware : ServiceEntity, IHandleWorkM
 
         try {
             var worktreeResult = await _worktreeService.CreateAgentWorktreeAsync(
-                AgentId.From(ctx.Work.SessionId),
+                AgentId.From(ctx.Work.SessionId.Value),
                 ctx.Config.Dir,
                 cancellationToken: ct).ConfigureAwait(false);
 

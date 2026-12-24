@@ -17,7 +17,7 @@ public sealed class AgentMessageRouteLoopTests
     public async Task ShutdownWithNoMessages_CompletesWithinDeadline()
     {
         var broker = CreateBroker();
-        broker.RegisterAgent(AgentId.From("agent-1"), "session-1");
+        broker.RegisterAgent(AgentId.From("agent-1"), SessionId.From("session-1"));
         await using var loop = new AgentMessageRouteLoop(broker, AgentId.From("agent-1"), static (_, _) => Task.CompletedTask);
         loop.Start();
 
@@ -30,13 +30,13 @@ public sealed class AgentMessageRouteLoopTests
     public async Task Start_RoutesMessagesToHandler()
     {
         var broker = CreateBroker();
-        broker.RegisterAgent(AgentId.From("agent-1"), "session-1");
+        broker.RegisterAgent(AgentId.From("agent-1"), SessionId.From("session-1"));
         await broker.WaitForCommandsDrainedAsync();
         var tcs = new TaskCompletionSource<CoordinatorMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var loop = new AgentMessageRouteLoop(broker, AgentId.From("agent-1"), (msg, _) => { tcs.TrySetResult(msg); return Task.CompletedTask; });
         loop.Start();
 
-        await broker.SendAsync(AgentId.From("agent-1"), new CoordinatorMessage { MessageType = "test.ping", MessageId = "m-1", FromAgentId = "sender", ToAgentId = "agent-1", Content = "{}" }, CancellationToken.None);
+        await broker.SendAsync(AgentId.From("agent-1"), new CoordinatorMessage { MessageType = "test.ping", MessageId = MessageId.From("m-1"), FromAgentId = "sender", ToAgentId = "agent-1", Content = "{}" }, CancellationToken.None);
         var received = await tcs.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal("test.ping", received.MessageType);
     }
@@ -46,14 +46,14 @@ public sealed class AgentMessageRouteLoopTests
     public async Task AfterShutdown_NewMessagesNotRouted()
     {
         var broker = CreateBroker();
-        broker.RegisterAgent(AgentId.From("agent-1"), "session-1");
+        broker.RegisterAgent(AgentId.From("agent-1"), SessionId.From("session-1"));
         await broker.WaitForCommandsDrainedAsync();
         var received = new List<CoordinatorMessage>();
         await using var loop = new AgentMessageRouteLoop(broker, AgentId.From("agent-1"), (msg, _) => { received.Add(msg); return Task.CompletedTask; });
         loop.Start();
         await loop.DisposeAsync();
 
-        await broker.SendAsync(AgentId.From("agent-1"), new CoordinatorMessage { MessageType = "test.late", MessageId = "m-2", FromAgentId = "sender", ToAgentId = "agent-1", Content = "{}" }, CancellationToken.None);
+        await broker.SendAsync(AgentId.From("agent-1"), new CoordinatorMessage { MessageType = "test.late", MessageId = MessageId.From("m-2"), FromAgentId = "sender", ToAgentId = "agent-1", Content = "{}" }, CancellationToken.None);
         await Task.Delay(200);
         Assert.DoesNotContain(received, m => m.MessageType == "test.late");
     }

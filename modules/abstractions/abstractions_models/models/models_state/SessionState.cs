@@ -7,7 +7,7 @@ public sealed record SessionState {
     /// <summary>
     /// 会话 ID
     /// </summary>
-    public string SessionId { get; init; } = Guid.NewGuid().ToString("N");
+    public SessionId SessionId { get; init; } = SessionId.From(Guid.NewGuid().ToString("N"));
 
     /// <summary>
     /// 系统提示词

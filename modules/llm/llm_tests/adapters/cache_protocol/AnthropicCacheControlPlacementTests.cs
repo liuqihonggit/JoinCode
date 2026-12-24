@@ -82,8 +82,8 @@ public sealed class AnthropicCacheControlPlacementTests {
     public void PlaceCacheControlOnToolResults_LastResult_GetsCacheControl() {
         var toolResults = new List<AnthropicToolResultBlock>
         {
-            new() { ToolUseId = "id1", Content = JsonElementHelper.FromString("result1") },
-            new() { ToolUseId = "id2", Content = JsonElementHelper.FromString("result2") }
+            new() { ToolUseId = ToolUseId.From("id1"), Content = JsonElementHelper.FromString("result1") },
+            new() { ToolUseId = ToolUseId.From("id2"), Content = JsonElementHelper.FromString("result2") }
         };
 
         _protocol.PlaceCacheControlOnToolResults(toolResults, hasMcpTools: false);
@@ -98,7 +98,7 @@ public sealed class AnthropicCacheControlPlacementTests {
     public void PlaceCacheControlOnToolResults_WithMcpTools_ScopeShouldBeOrg() {
         var toolResults = new List<AnthropicToolResultBlock>
         {
-            new() { ToolUseId = "id1", Content = JsonElementHelper.FromString("result") }
+            new() { ToolUseId = ToolUseId.From("id1"), Content = JsonElementHelper.FromString("result") }
         };
 
         _protocol.PlaceCacheControlOnToolResults(toolResults, hasMcpTools: true);
@@ -113,7 +113,7 @@ public sealed class AnthropicCacheControlPlacementTests {
     public void PlaceCacheControlOnToolResults_WithoutMcpTools_ScopeShouldBeNull() {
         var toolResults = new List<AnthropicToolResultBlock>
         {
-            new() { ToolUseId = "id1", Content = JsonElementHelper.FromString("result") }
+            new() { ToolUseId = ToolUseId.From("id1"), Content = JsonElementHelper.FromString("result") }
         };
 
         _protocol.PlaceCacheControlOnToolResults(toolResults, hasMcpTools: false);

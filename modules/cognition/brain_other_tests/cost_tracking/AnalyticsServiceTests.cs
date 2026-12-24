@@ -119,7 +119,7 @@ public sealed class AnalyticsServiceTests {
     public async Task TrackAgentStart_RecordsAgentStartEvent() {
         await using var service = new AnalyticsService();
 
-        service.TrackAgentStart("planner", sessionId: "sess1");
+        service.TrackAgentStart("planner", sessionId: SessionId.From("sess1"));
 
         var history = service.GetEventHistory(AnalyticsEventType.AgentStart);
         Assert.Single(history);
@@ -499,7 +499,7 @@ public sealed class AnalyticsServiceTests {
         mockTelemetry.Setup(t => t.StartSpan(It.IsAny<string>(), It.IsAny<JoinCode.Abstractions.Models.Telemetry.TelemetrySpanKind>(), It.IsAny<ITelemetrySpan?>())).Returns(mockSpan.Object);
 
         await using var service = new AnalyticsService(telemetryService: mockTelemetry.Object);
-        service.TrackAgentStart("planner", sessionId: "sess1");
+        service.TrackAgentStart("planner", sessionId: SessionId.From("sess1"));
 
         mockTelemetry.Verify(t => t.StartSpan("agent.planner", JoinCode.Abstractions.Models.Telemetry.TelemetrySpanKind.Server, It.IsAny<ITelemetrySpan?>()), Times.Once);
         mockSpan.Verify(s => s.SetTag("agent.name", "planner"), Times.Once);
@@ -515,8 +515,8 @@ public sealed class AnalyticsServiceTests {
         mockTelemetry.Setup(t => t.GetHistogram(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>())).Returns(mockHistogram.Object);
 
         await using var service = new AnalyticsService(telemetryService: mockTelemetry.Object);
-        service.TrackAgentStart("worker", sessionId: "s1");
-        await service.TrackAgentCompleteAsync("worker", success: true, durationMs: 300, sessionId: "s1");
+        service.TrackAgentStart("worker", sessionId: SessionId.From("s1"));
+        await service.TrackAgentCompleteAsync("worker", success: true, durationMs: 300, sessionId: SessionId.From("s1"));
 
         mockSpan.Verify(s => s.SetStatus(JoinCode.Abstractions.Models.Telemetry.TelemetryStatusCode.Ok, It.IsAny<string?>()), Times.Once);
         mockSpan.Verify(s => s.SetTag("agent.duration_ms", 300.0), Times.Once);
@@ -533,8 +533,8 @@ public sealed class AnalyticsServiceTests {
         mockTelemetry.Setup(t => t.GetHistogram(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>())).Returns(mockHistogram.Object);
 
         await using var service = new AnalyticsService(telemetryService: mockTelemetry.Object);
-        service.TrackAgentStart("failing", sessionId: "s2");
-        await service.TrackAgentCompleteAsync("failing", success: false, durationMs: 50, sessionId: "s2");
+        service.TrackAgentStart("failing", sessionId: SessionId.From("s2"));
+        await service.TrackAgentCompleteAsync("failing", success: false, durationMs: 50, sessionId: SessionId.From("s2"));
 
         mockSpan.Verify(s => s.SetStatus(JoinCode.Abstractions.Models.Telemetry.TelemetryStatusCode.Error, It.IsAny<string?>()), Times.Once);
     }

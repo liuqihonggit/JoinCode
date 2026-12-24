@@ -17,8 +17,8 @@ public sealed class BackgroundTaskEventPumpTests {
 
         public void OnText(string content) { }
         public void OnThinking(string thinking) { }
-        public void OnToolStart(string toolName, string? toolCallId, string? arguments) { }
-        public void OnToolEnd(string toolName, string? resultText, string? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) { }
+        public void OnToolStart(string toolName, ToolCallId? toolCallId, string? arguments) { }
+        public void OnToolEnd(string toolName, string? resultText, ToolCallId? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) { }
         public void OnToolProgress(string toolName, string progressType, string? progressMessage, long? elapsedTimeMs = null) { }
         public void OnLoopDetected(int triggerCount, int loopStartIndex, string? repeatedPattern) { }
         public void OnTimingSummary(string summary) { }
@@ -392,19 +392,19 @@ public sealed class BackgroundTaskEventPumpTests {
         forkManager.Setup(m => m.CancelForkAsync(ForkId.From("fork-123"), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         var waker = new Mock<IAgentWaker>();
-        waker.Setup(w => w.WakeAsync("sess-1", WakeReason.BackgroundTaskCancelled, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        waker.Setup(w => w.WakeAsync(SessionId.From("sess-1"), WakeReason.BackgroundTaskCancelled, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(WakeOutcome.StartedTurn);
         var mailbox = new SteerInputMailbox();
         await using var pump = new BackgroundTaskEventPump(
             forkManager.Object, teammateExecutor: null,
-            waker: waker.Object, mailbox: mailbox, sessionId: "sess-1");
+            waker: waker.Object, mailbox: mailbox, sessionId: SessionId.From("sess-1"));
 
         await pump.StopTaskAsync("fork", TaskId.From("fork-123"));
 
-        waker.Verify(w => w.WakeAsync("sess-1", WakeReason.BackgroundTaskCancelled,
+        waker.Verify(w => w.WakeAsync(SessionId.From("sess-1"), WakeReason.BackgroundTaskCancelled,
             It.Is<string>(t => t.Contains("background-cancelled") && t.Contains("fork-123")),
             It.IsAny<CancellationToken>()), Times.Once);
-        Assert.False(mailbox.HasPending("sess-1"), "已开轮承载文本，同一句不得再进邮箱");
+        Assert.False(mailbox.HasPending(SessionId.From("sess-1")), "已开轮承载文本，同一句不得再进邮箱");
     }
 
     /// <summary>
@@ -416,16 +416,16 @@ public sealed class BackgroundTaskEventPumpTests {
         teammateExecutor.Setup(m => m.StopTeammateAsync(TeammateId.From("teammate-9"), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         var waker = new Mock<IAgentWaker>();
-        waker.Setup(w => w.WakeAsync(It.IsAny<string>(), It.IsAny<WakeReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        waker.Setup(w => w.WakeAsync(It.IsAny<SessionId>(), It.IsAny<WakeReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(WakeOutcome.RunningNoop);
         var mailbox = new SteerInputMailbox();
         await using var pump = new BackgroundTaskEventPump(
             forkManager: null, teammateExecutor.Object,
-            waker: waker.Object, mailbox: mailbox, sessionId: "sess-1");
+            waker: waker.Object, mailbox: mailbox, sessionId: SessionId.From("sess-1"));
 
         await pump.StopTaskAsync("teammate", TaskId.From("teammate-9"));
 
-        Assert.True(mailbox.HasPending("sess-1"), "轮内必须走注入邮箱，否则主代理永远不知道任务被关");
+        Assert.True(mailbox.HasPending(SessionId.From("sess-1")), "轮内必须走注入邮箱，否则主代理永远不知道任务被关");
     }
 
     /// <summary>无会话归因时静默跳过回灌（不为无法寻址的事件猜会话）。</summary>
@@ -439,7 +439,7 @@ public sealed class BackgroundTaskEventPumpTests {
 
         await pump.StopTaskAsync("fork", TaskId.From("fork-9"));
 
-        waker.Verify(w => w.WakeAsync(It.IsAny<string>(), It.IsAny<WakeReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        waker.Verify(w => w.WakeAsync(It.IsAny<SessionId>(), It.IsAny<WakeReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     /// <summary>
@@ -449,11 +449,11 @@ public sealed class BackgroundTaskEventPumpTests {
     [Fact]
     public async Task PublishSnapshot_IncludesRunningManagedToolTasks() {
         var toolHost = new Mock<IToolTaskHost>();
-        toolHost.Setup(h => h.List(It.IsAny<string?>()))
+        toolHost.Setup(h => h.List(It.IsAny<SessionId?>()))
             .Returns([ToolSnapshot(TaskId.From("tooltask-1"), ToolTaskStatus.Running), ToolSnapshot(TaskId.From("tooltask-2"), ToolTaskStatus.Completed)]);
         var consumer = new RecordingConsumer();
         await using var pump = new BackgroundTaskEventPump(
-            forkManager: null, teammateExecutor: null, sessionId: "sess-1", toolTaskHost: toolHost.Object);
+            forkManager: null, teammateExecutor: null, sessionId: SessionId.From("sess-1"), toolTaskHost: toolHost.Object);
         pump.Bind(consumer);
 
         await pump.PublishSnapshotAsync();
@@ -486,7 +486,7 @@ public sealed class BackgroundTaskEventPumpTests {
 
     /// <summary>构造托管任务快照</summary>
     private static ToolTaskSnapshot ToolSnapshot(TaskId taskId, ToolTaskStatus status) =>
-        new(taskId, "code_build", "code", "sess-1", DateTimeOffset.UtcNow.AddMinutes(-1),
+        new(taskId, "code_build", "code", SessionId.From("sess-1"), DateTimeOffset.UtcNow.AddMinutes(-1),
             status, TimeSpan.FromSeconds(30), Result: null, Error: null);
 
 }

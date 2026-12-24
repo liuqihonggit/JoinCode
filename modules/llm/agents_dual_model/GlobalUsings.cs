@@ -7,3 +7,4 @@ global using JoinCode.Abstractions.Models.Plan;
 global using Microsoft.Extensions.Logging;
 global using System.Threading;
 global using System.Threading.Tasks;
+global using JoinCode.Abstractions.Ids;

@@ -88,7 +88,7 @@ public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMess
     /// <summary>
     /// 注册 Agent — 本地注册 + 通知主机路由表更新。
     /// </summary>
-    public new void RegisterAgent(AgentId agentId, string? sessionId = null) {
+    public new void RegisterAgent(AgentId agentId, SessionId? sessionId = null) {
         SetAgentProcess(agentId, _transport.ProcessId);
         base.RegisterAgent(agentId, sessionId);
     }

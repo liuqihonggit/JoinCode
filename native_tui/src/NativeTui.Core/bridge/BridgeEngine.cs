@@ -17,17 +17,17 @@ public sealed class BridgeEngine : IReplEngine, IDisposable
     public bool IsAlive => _client.IsEngineAlive;
 
     /// <summary>提交查询 — 写子进程 stdin（submit 请求），返回 queryId（ADR 0165）。</summary>
-    public string Submit(string text) => _client.Submit(text);
+    public QueryId Submit(string text) => _client.Submit(text);
 
     /// <summary>提交查询（带图片附件 + queryId — ADR 0165 / TASK066 板块 G G4）。</summary>
     /// <param name="text">提交文本（图片占位 [Image #N] 已由 shell 剥离）。</param>
     /// <param name="images">图片附件快照（bridge 协议 DTO — null/空 = 无附件）。</param>
     /// <param name="queryId">显式查询身份；null/空时由 BridgeClient 生成。</param>
-    public string Submit(string text, IReadOnlyList<BridgeImageAttachment>? images, string? queryId = null) =>
+    public QueryId Submit(string text, IReadOnlyList<BridgeImageAttachment>? images, QueryId? queryId = null) =>
         _client.Submit(text, images, queryId);
 
     /// <summary>打断指定查询 — 写子进程 stdin（interrupt 请求，ADR 0165）。</summary>
-    public void Interrupt(string? queryId = null) => _client.Interrupt(queryId);
+    public void Interrupt(QueryId? queryId = null) => _client.Interrupt(queryId);
 
     /// <summary>请求权限模式切换 — 写子进程 stdin（回执事件为准）。</summary>
     public void SetPermissionMode(string mode) => _client.SetPermissionMode(mode);

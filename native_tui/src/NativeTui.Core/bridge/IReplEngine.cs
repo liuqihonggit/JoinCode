@@ -16,13 +16,13 @@ public interface IReplEngine
     /// <param name="images">图片附件快照（null/空 = 无附件）。</param>
     /// <param name="queryId">显式查询身份；null/空由实现生成。</param>
     /// <returns>生效 queryId（与本次查询产生的全部事件一致）。</returns>
-    string Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, string? queryId = null);
+    QueryId Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, QueryId? queryId = null);
 
     /// <summary>
     /// 打断指定查询（ADR 0165）— 实现负责回 turn_interrupted；闲时 no-op。
     /// null 兼容旧语义：无聚焦概念的阶段 0 取消全部在途查询，阶段 1 由 ReplShell 传显式 queryId。
     /// </summary>
-    void Interrupt(string? queryId = null);
+    void Interrupt(QueryId? queryId = null);
 
     /// <summary>请求权限模式切换（footer 以 permission_mode_changed 回执为准 — 本地实现立即回执）。</summary>
     void SetPermissionMode(string mode);

@@ -39,11 +39,11 @@ public static class SessionEpochSwitcher {
         var opts = options ?? new SessionEpochOptions();
         var oldSessionId = contextManager.SessionId;
         var newSessionId = global::Core.Utils.SessionIdFactory.CreateParent(opts.ProjectPath);
-        contextManager.SwitchSession(newSessionId);
+        contextManager.SwitchSession(SessionId.From(newSessionId));
 
         if (transcriptService is not null) {
             try {
-                await transcriptService.EnsureSessionAsync(newSessionId, new JoinCode.Abstractions.Interfaces.SessionInfo {
+                await transcriptService.EnsureSessionAsync(SessionId.From(newSessionId), new JoinCode.Abstractions.Interfaces.SessionInfo {
                     Id = newSessionId,
                     ProjectPath = opts.ProjectPath ?? Environment.CurrentDirectory,
                     ModelId = opts.ModelId ?? string.Empty,
@@ -56,7 +56,7 @@ public static class SessionEpochSwitcher {
             }
         }
 
-        if (opts.ReleaseOldBucket && !string.Equals(oldSessionId, newSessionId, StringComparison.Ordinal)) {
+        if (opts.ReleaseOldBucket && !string.Equals(oldSessionId.Value, newSessionId, StringComparison.Ordinal)) {
             contextManager.ReleaseSession(oldSessionId);
         }
 

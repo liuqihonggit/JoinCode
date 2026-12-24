@@ -17,7 +17,7 @@ public sealed class SubAgentContext {
     /// <summary>获取或设置父 Agent 标识。</summary>
     public string? ParentAgentId { get; set; }
     /// <summary>获取或设置会话标识。</summary>
-    public string? SessionId { get; set; }
+    public SessionId? SessionId { get; set; }
     /// <summary>获取或设置工作树路径。</summary>
     public string? WorktreePath { get; set; }
     /// <summary>获取或设置当前工作目录覆盖值。</summary>

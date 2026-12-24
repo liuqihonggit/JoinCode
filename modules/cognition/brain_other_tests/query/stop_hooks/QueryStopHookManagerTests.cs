@@ -5,7 +5,7 @@ public class QueryStopHookManagerTests {
 
     [Fact]
     public async Task ExecuteStopHooksAsync_NoHooks_ShouldReturnStop() {
-        var result = await _manager.ExecuteStopHooksAsync("session-1", "timeout").ConfigureAwait(true);
+        var result = await _manager.ExecuteStopHooksAsync(SessionId.From("session-1"), "timeout").ConfigureAwait(true);
 
         result.ShouldStop.Should().BeTrue();
     }
@@ -15,7 +15,7 @@ public class QueryStopHookManagerTests {
         var hook = CreateMockHook("hook-1", 10, StopHookResult.Continue());
         _manager.RegisterStopHook(hook.Object);
 
-        var result = await _manager.ExecuteStopHooksAsync("session-1", "timeout").ConfigureAwait(true);
+        var result = await _manager.ExecuteStopHooksAsync(SessionId.From("session-1"), "timeout").ConfigureAwait(true);
 
         result.ShouldStop.Should().BeTrue();
     }
@@ -28,7 +28,7 @@ public class QueryStopHookManagerTests {
         _manager.RegisterStopHook(stopHook.Object);
         _manager.RegisterStopHook(continueHook.Object);
 
-        var result = await _manager.ExecuteStopHooksAsync("session-1", "timeout").ConfigureAwait(true);
+        var result = await _manager.ExecuteStopHooksAsync(SessionId.From("session-1"), "timeout").ConfigureAwait(true);
 
         result.ShouldStop.Should().BeTrue();
         result.Message.Should().Be("budget exceeded");
@@ -56,7 +56,7 @@ public class QueryStopHookManagerTests {
         _manager.RegisterStopHook(hook1.Object);
         _manager.RegisterStopHook(hook2.Object);
 
-        await _manager.ExecuteStopHooksAsync("session-1", "timeout").ConfigureAwait(true);
+        await _manager.ExecuteStopHooksAsync(SessionId.From("session-1"), "timeout").ConfigureAwait(true);
 
         executionOrder.Should().Equal(["hook-p1", "hook-p5", "hook-p10"]);
     }
@@ -82,21 +82,21 @@ public class QueryStopHookManagerTests {
 
         _manager.UnregisterStopHook("removable-hook");
 
-        var result = await _manager.ExecuteStopHooksAsync("session-1", "timeout").ConfigureAwait(true);
+        var result = await _manager.ExecuteStopHooksAsync(SessionId.From("session-1"), "timeout").ConfigureAwait(true);
         result.ShouldStop.Should().BeTrue();
         result.Message.Should().BeNull();
     }
 
     [Fact]
-    public async Task ExecuteStopHooksAsync_NullSessionId_ShouldThrowArgumentNullException() {
-        var act = async () => await _manager.ExecuteStopHooksAsync(null!, "timeout").ConfigureAwait(true);
+    public async Task ExecuteStopHooksAsync_EmptySessionId_ShouldThrowArgumentException() {
+        var act = async () => await _manager.ExecuteStopHooksAsync(SessionId.Empty, "timeout").ConfigureAwait(true);
 
-        await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(true);
+        await act.Should().ThrowAsync<ArgumentException>().ConfigureAwait(true);
     }
 
     [Fact]
     public async Task ExecuteStopHooksAsync_NullReason_ShouldThrowArgumentNullException() {
-        var act = async () => await _manager.ExecuteStopHooksAsync("session-1", null!).ConfigureAwait(true);
+        var act = async () => await _manager.ExecuteStopHooksAsync(SessionId.From("session-1"), null!).ConfigureAwait(true);
 
         await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(true);
     }
@@ -111,7 +111,7 @@ public class QueryStopHookManagerTests {
         _manager.RegisterStopHook(failingHook.Object);
         _manager.RegisterStopHook(nextHook.Object);
 
-        var result = await _manager.ExecuteStopHooksAsync("session-1", "timeout").ConfigureAwait(true);
+        var result = await _manager.ExecuteStopHooksAsync(SessionId.From("session-1"), "timeout").ConfigureAwait(true);
 
         result.ShouldStop.Should().BeTrue();
         result.Message.Should().Be("next stopped");
@@ -126,7 +126,7 @@ public class QueryStopHookManagerTests {
         _manager.RegisterStopHook(second.Object);
         _manager.RegisterStopHook(third.Object);
 
-        var result = await _manager.ExecuteStopHooksAsync("session-1", "query-complete").ConfigureAwait(true);
+        var result = await _manager.ExecuteStopHooksAsync(SessionId.From("session-1"), "query-complete").ConfigureAwait(true);
 
         result.BlockingError.Should().Be("need tidy-up");
         result.Trace.Select(t => $"{t.Hook}:{t.Outcome}").Should().Equal("first:continued", "second:stopped");
@@ -144,7 +144,7 @@ public class QueryStopHookManagerTests {
         _manager.RegisterStopHook(failing.Object);
         _manager.RegisterStopHook(next.Object);
 
-        var result = await _manager.ExecuteStopHooksAsync("session-1", "timeout").ConfigureAwait(true);
+        var result = await _manager.ExecuteStopHooksAsync(SessionId.From("session-1"), "timeout").ConfigureAwait(true);
 
         result.Trace.Select(t => $"{t.Hook}:{t.Outcome}").Should().Equal("failing:error", "next:stopped");
         result.Trace[0].Reason.Should().Contain("InvalidOperationException: boom");
@@ -156,7 +156,7 @@ public class QueryStopHookManagerTests {
         var second = CreateMockHook("second", 2, StopHookResult.Continue());
         await using var manager = new QueryStopHookManager(hooks: [second.Object, first.Object]);
 
-        var result = await manager.ExecuteStopHooksAsync("session-1", "timeout").ConfigureAwait(true);
+        var result = await manager.ExecuteStopHooksAsync(SessionId.From("session-1"), "timeout").ConfigureAwait(true);
 
         result.ShouldStop.Should().BeTrue();
         result.Message.Should().BeNull();
@@ -184,7 +184,7 @@ public class QueryStopHookManagerTests {
         var hook = CreateMockHook("injected", 1, StopHookResult.Continue());
         await using var manager = new QueryStopHookManager(hooks: [hook.Object]);
 
-        await manager.ExecuteStopHooksAsync("session-1", "query-complete").ConfigureAwait(true);
+        await manager.ExecuteStopHooksAsync(SessionId.From("session-1"), "query-complete").ConfigureAwait(true);
 
         hook.Verify(h => h.OnStopAsync(It.IsAny<StopHookContext>(), It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -202,7 +202,7 @@ public class QueryStopHookManagerTests {
             .ReturnsAsync(StopHookResult.Continue());
         await using var manager = new QueryStopHookManager(hooks: [late.Object, early.Object]);
 
-        await manager.ExecuteStopHooksAsync("session-1", "query-complete").ConfigureAwait(true);
+        await manager.ExecuteStopHooksAsync(SessionId.From("session-1"), "query-complete").ConfigureAwait(true);
 
         order.Should().Equal(["early", "late"], "注入顺序无关，执行顺序由 Priority（orders.yaml 派生）决定");
     }

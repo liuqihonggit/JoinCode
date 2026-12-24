@@ -11,11 +11,11 @@ public sealed class CostTrackingBudgetWiringTests {
         public decimal TotalCost { get; set; }
 
         public CostStatistics GetTotalStatistics() => new() { TotalCostUsd = TotalCost };
-        public CostStatistics GetSessionStatistics(string sessionId) => new() { TotalCostUsd = TotalCost };
+        public CostStatistics GetSessionStatistics(SessionId sessionId) => new() { TotalCostUsd = TotalCost };
         public CostStatistics GetTodayStatistics() => new() { TotalCostUsd = TotalCost };
-        public void RecordUsage(string model, int promptTokens, int completionTokens, string? sessionId = null) { }
-        public void RecordUsage(string model, int promptTokens, int completionTokens, int cacheCreationTokens, int cacheReadTokens, string? sessionId = null) { }
-        public void RecordUsage(string model, int promptTokens, int completionTokens, int cacheCreationTokens, int cacheReadTokens, double apiDurationMs, string? sessionId = null) { }
+        public void RecordUsage(string model, int promptTokens, int completionTokens, SessionId? sessionId = null) { }
+        public void RecordUsage(string model, int promptTokens, int completionTokens, int cacheCreationTokens, int cacheReadTokens, SessionId? sessionId = null) { }
+        public void RecordUsage(string model, int promptTokens, int completionTokens, int cacheCreationTokens, int cacheReadTokens, double apiDurationMs, SessionId? sessionId = null) { }
         public void RecordLinesChanged(int added, int removed) { }
         public void Reset() { }
     }

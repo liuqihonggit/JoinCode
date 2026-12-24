@@ -259,7 +259,7 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
     public ToolTaskWatchdogStatus? TryGetStatus(TaskId taskId) => _registry.TryGetStatus(taskId);
 
     /// <inheritdoc />
-    public IReadOnlyList<ToolTaskWatchdogStatus> ListStatuses(string? sessionId = null) {
+    public IReadOnlyList<ToolTaskWatchdogStatus> ListStatuses(SessionId? sessionId = null) {
         var statuses = new List<ToolTaskWatchdogStatus>();
         foreach (var snapshot in _host.List(sessionId)) {
             if (_registry.TryGetStatus(snapshot.TaskId) is { } status)
@@ -279,9 +279,9 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
 
     /// <summary>清空指定会话的监控状态（会话翻页/结束清理时调用；不负责取消宿主任务）。</summary>
     /// <param name="sessionId">会话 id。</param>
-    public void ClearSession(string sessionId) {
+    public void ClearSession(SessionId sessionId) {
         foreach (var entry in _undelivered.Values) {
-            if (string.Equals(entry.SessionId, sessionId, StringComparison.Ordinal))
+            if (entry.SessionId == sessionId)
                 _undelivered.TryRemove(entry.TaskId, out _);
         }
         _registry.ClearSession(sessionId);
@@ -310,7 +310,7 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
     private string? TryAutoRecover(ToolTaskSnapshot snapshot, ToolTaskRecoveryAction action) {
         if (_recovery is null || action is not ToolTaskRecoveryAction.Retry)
             return null;
-        if (_recovery.TryRecover(snapshot, _completion.Schedule) is { } restarted) {
+        if (_recovery.TryRecover(snapshot, (h, t, s) => _completion.Schedule(h, t, SessionId.From(s))) is { } restarted) {
             Diag.WriteLine($"[WATCHDOG] auto-recovery restarted task={snapshot.TaskId} -> {restarted.TaskId} attempt={snapshot.Attempt + 1}");
             return $"auto-recovery=restarted {restarted.TaskId} attempt={snapshot.Attempt + 1}";
         }
@@ -373,6 +373,6 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
 
     /// <summary>通知链耗尽后保留的未送达记录 — 供步首投影兜底为 MustNotify 事件。</summary>
     private sealed record UndeliveredNotice(
-        TaskId TaskId, string ToolName, string? SessionId, ToolTaskWatchdogNoticeLevel Level,
+        TaskId TaskId, string ToolName, SessionId? SessionId, ToolTaskWatchdogNoticeLevel Level,
         string Text, ToolTaskRecoveryAction Action, IReadOnlyList<WatchdogNoticeDeliveryAttempt> Attempts);
 }

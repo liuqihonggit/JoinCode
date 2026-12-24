@@ -213,12 +213,12 @@ public class ExceptionServiceTests {
     public void WorkflowException_WithContext_ShouldAllowContextConfiguration() {
         // Arrange & Act
         var exception = new WorkflowException("Test error")
-            .WithRequestId("req-123")
+            .WithRequestId(RequestId.From("req-123"))
             .WithOperation("test-operation")
             .WithContext(ctx => ctx.WithData("key", "value"));
 
         // Assert
-        Assert.Equal("req-123", exception.Context.RequestId);
+        Assert.Equal(RequestId.From("req-123"), exception.Context.RequestId);
         Assert.Equal("test-operation", exception.Context.OperationName);
         Assert.Equal("value", exception.Context.Data["key"].GetString());
     }

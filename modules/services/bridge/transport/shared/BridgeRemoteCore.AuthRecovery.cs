@@ -24,7 +24,7 @@ public static partial class BridgeRemoteCore {
     /// <param name="refresh">令牌刷新调度器</param>
     /// <param name="ct">取消令牌</param>
     internal static async Task RecoverFromAuthFailureAsync(
-        string sessionId,
+        SessionId sessionId,
         V2BridgeParams parameters,
         HttpClient httpClient,
         V2BridgeConfig config,
@@ -107,7 +107,7 @@ public static partial class BridgeRemoteCore {
     /// <param name="ct">取消令牌</param>
     internal static async Task RebuildTransportAsync(
         BridgeRemoteCredentials fresh,
-        string sessionId,
+        SessionId sessionId,
         V2BridgeParams parameters,
         V2BridgeConfig config,
         ILogger? logger,
@@ -177,7 +177,7 @@ public static partial class BridgeRemoteCore {
 
     internal static void WireTransportCallbacks(
         IReplBridgeTransport transport,
-        string sessionId,
+        SessionId sessionId,
         V2BridgeParams parameters,
         V2BridgeConfig config,
         ILogger? logger,

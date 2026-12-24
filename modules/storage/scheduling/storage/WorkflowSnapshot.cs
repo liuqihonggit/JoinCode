@@ -6,7 +6,7 @@ namespace Core.Scheduling;
 /// </summary>
 public sealed partial class WorkflowSnapshot {
     /// <summary>Workflow 唯一标识</summary>
-    public required string WorkflowId { get; init; }
+    public required WorkflowId WorkflowId { get; init; }
 
     /// <summary>各步骤执行状态（StepId → StepState），断点续跑只需状态不需完整结果</summary>
     public required Dictionary<string, StepState> StepStates { get; init; }

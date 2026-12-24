@@ -11,7 +11,7 @@ public sealed class DshApprovalBrokerTests {
 
     /// <summary>引擎侧确认请求（与 GuiPermissionConfirmationHandler 转发载荷同形状）</summary>
     private static PermissionConfirmationRequest EngineRequest(string tool = "Bash") =>
-        new(tool, "权限确认: [黄灯ask] 执行 shell 命令", RequestId: "req-1", RuleContent: null);
+        new(tool, "权限确认: [黄灯ask] 执行 shell 命令", RequestId: RequestId.From("req-1"), RuleContent: null);
 
     /// <summary>构造前端回帖 outcome（与 $events/result 请求体同形状）</summary>
     private static DshEventOutcome Outcome(string kind, string? value = null) => new() {
@@ -59,7 +59,7 @@ public sealed class DshApprovalBrokerTests {
         _broker.Attach(frame => {
             capture.Add(frame);
             return Task.CompletedTask;
-        }, "client-1");
+        }, ClientId.From("client-1"));
         return capture;
     }
 
@@ -68,7 +68,7 @@ public sealed class DshApprovalBrokerTests {
         var frames = AttachCapture();
         var pending = _broker.RequestAsync(EngineRequest());
         await frames.WaitNextAsync();
-        await _broker.SettleAsync("client-1", frames.FirstEventId(), outcome);
+        await _broker.SettleAsync(ClientId.From("client-1"), frames.FirstEventId(), outcome);
         return await pending;
     }
 
@@ -97,7 +97,7 @@ public sealed class DshApprovalBrokerTests {
             request.EnumerateObject().Select(p => p.Name).Should().NotContain("agent").And.NotContain("signal");
             frame.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(["type", "event", "eventId", "agentId", "request"]);
         } finally {
-            await _broker.SettleAsync("client-1", frames.FirstEventId(), Outcome("result", "rejected"));
+            await _broker.SettleAsync(ClientId.From("client-1"), frames.FirstEventId(), Outcome("result", "rejected"));
             await pending;
         }
     }
@@ -126,9 +126,9 @@ public sealed class DshApprovalBrokerTests {
         var frames = AttachCapture();
         var pending = _broker.RequestAsync(EngineRequest());
         await frames.WaitNextAsync();
-        await _broker.SettleAsync("client-1", frames.FirstEventId(), Outcome("result", "allowed-once"));
+        await _broker.SettleAsync(ClientId.From("client-1"), frames.FirstEventId(), Outcome("result", "allowed-once"));
         await pending;
-        (await _broker.SettleAsync("client-1", "no-such-event", Outcome("result", "allowed-once"))).Should().BeFalse();
+        (await _broker.SettleAsync(ClientId.From("client-1"), "no-such-event", Outcome("result", "allowed-once"))).Should().BeFalse();
     }
 
     [Fact]
@@ -150,10 +150,10 @@ public sealed class DshApprovalBrokerTests {
         var pending = _broker.RequestAsync(EngineRequest());
         await frames.WaitNextAsync();
         var eventId = frames.FirstEventId();
-        await _broker.SettleAsync("client-1", eventId, Outcome("result", "allowed-once"));
+        await _broker.SettleAsync(ClientId.From("client-1"), eventId, Outcome("result", "allowed-once"));
         (await pending).Should().Be(PermissionConfirmationDecision.Allow);
         // 重复回帖幂等：不抛异常，返回 false
-        (await _broker.SettleAsync("client-1", eventId, Outcome("result", "rejected"))).Should().BeFalse();
+        (await _broker.SettleAsync(ClientId.From("client-1"), eventId, Outcome("result", "rejected"))).Should().BeFalse();
     }
 
     // ---- 审批审计对（approval/asked + approval/decided，对齐 DSH dsh-user-approval）----
@@ -191,7 +191,7 @@ public sealed class DshApprovalBrokerTests {
         var frames = AttachCapture();
         var pending = _broker.RequestAsync(EngineRequest());
         await frames.WaitNextAsync();
-        await _broker.SettleAsync("client-1", frames.FirstEventId(), outcome);
+        await _broker.SettleAsync(ClientId.From("client-1"), frames.FirstEventId(), outcome);
         return await pending;
     }
 
@@ -214,7 +214,7 @@ public sealed class DshApprovalBrokerTests {
         asked.GetProperty("reason").GetString().Should().Contain("权限确认");
         asked.GetProperty("callId").GetString().Should().Be("req-1");
 
-        await _broker.SettleAsync("client-1", frames.FirstEventId(), Outcome("result", "allowed-once"));
+        await _broker.SettleAsync(ClientId.From("client-1"), frames.FirstEventId(), Outcome("result", "allowed-once"));
         (await pending).Should().Be(PermissionConfirmationDecision.Allow);
 
         // 回帖后闭合审计对：同 id、outcome=allowed-once
@@ -251,7 +251,7 @@ public sealed class DshApprovalBrokerTests {
         var frames = AttachCapture();
         var pending = _broker.RequestAsync(EngineRequest());
         await frames.WaitNextAsync();
-        await _broker.SettleAsync("client-1", frames.FirstEventId(), Outcome("result", "allowed-once"));
+        await _broker.SettleAsync(ClientId.From("client-1"), frames.FirstEventId(), Outcome("result", "allowed-once"));
 
         (await pending).Should().Be(PermissionConfirmationDecision.Allow);
         audit.Snapshot().Should().BeEmpty("没有开放轮次就不该落审计（DSH 要求审计对被轮次包住）");
@@ -275,7 +275,7 @@ public sealed class DshApprovalBrokerTests {
         audit.Clear();
         var later = _broker.RequestAsync(EngineRequest());
         await frames.WaitNextAsync();
-        await _broker.SettleAsync("client-1", frames.LastEventId(), Outcome("result", "rejected"));
+        await _broker.SettleAsync(ClientId.From("client-1"), frames.LastEventId(), Outcome("result", "rejected"));
         await later;
         audit.Snapshot().Should().BeEmpty();
     }
@@ -308,7 +308,7 @@ public sealed class DshApprovalBrokerTests {
     }
 
     /// <summary>构造 $events/result 请求体（DTO + JsonContext，与前端 connection.rpc.call 载荷同形状）</summary>
-    private static JsonElement ResultArgs(string clientId, string eventId, DshEventOutcome outcome) =>
+    private static JsonElement ResultArgs(ClientId clientId, string eventId, DshEventOutcome outcome) =>
         JsonSerializer.SerializeToElement(
             new DshEventsResultArgs { ClientId = clientId, EventId = eventId, Outcome = outcome },
             DshJsonContext.Default.DshEventsResultArgs);
@@ -321,14 +321,14 @@ public sealed class DshApprovalBrokerTests {
         services.Approvals.Attach(frame => {
             capture.Add(frame);
             return Task.CompletedTask;
-        }, "client-1");
+        }, ClientId.From("client-1"));
 
         var pending = services.Approvals.RequestAsync(EngineRequest());
         await capture.WaitNextAsync();
         var eventId = capture.FirstEventId();
 
         // 正常回帖：ok=true，请求结算为 Allow
-        var ok = await dispatcher.HandleAsync("$events/result", ResultArgs("client-1", eventId, Outcome("result", "allowed-once")));
+        var ok = await dispatcher.HandleAsync("$events/result", ResultArgs(ClientId.From("client-1"), eventId, Outcome("result", "allowed-once")));
         ok.Ok.Should().BeTrue(ok.Error?.Message);
         (await pending).Should().Be(PermissionConfirmationDecision.Allow);
 

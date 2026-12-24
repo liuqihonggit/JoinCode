@@ -22,7 +22,7 @@ public sealed class PermissionRequest {
     /// <summary>
     /// 请求ID
     /// </summary>
-    public string RequestId { get; }
+    public RequestId RequestId { get; }
 
     /// <summary>
     /// 创建权限请求
@@ -33,7 +33,7 @@ public sealed class PermissionRequest {
         ToolName = toolName ?? throw new ArgumentNullException(nameof(toolName));
         Arguments = arguments ?? [];
         RequestTime = DateTimeOffset.UtcNow;
-        RequestId = Guid.NewGuid().ToString("N");
+        RequestId = RequestId.New();
     }
 
     /// <summary>
@@ -43,7 +43,7 @@ public sealed class PermissionRequest {
     /// <param name="arguments">工具参数</param>
     /// <param name="requestId">请求ID</param>
     /// <param name="requestTime">请求时间</param>
-    public PermissionRequest(string toolName, Dictionary<string, JsonElement>? arguments, string requestId, DateTimeOffset requestTime) {
+    public PermissionRequest(string toolName, Dictionary<string, JsonElement>? arguments, RequestId requestId, DateTimeOffset requestTime) {
         ToolName = toolName ?? throw new ArgumentNullException(nameof(toolName));
         Arguments = arguments ?? [];
         RequestId = requestId ?? throw new ArgumentNullException(nameof(requestId));

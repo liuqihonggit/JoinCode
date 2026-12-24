@@ -39,7 +39,7 @@ public sealed class ToolTaskHostRetryTests {
         var attempts = 0;
 
         var handle = host.Start(
-            new ToolTaskStartOptions("gh_run_wait", "github", "session-a"),
+            new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("session-a")),
             _ => {
                 var current = Interlocked.Increment(ref attempts);
                 return Task.FromResult(current < 2 ? Transient() : Text("ok"));
@@ -65,7 +65,7 @@ public sealed class ToolTaskHostRetryTests {
         var attempts = 0;
 
         var handle = host.Start(
-            new ToolTaskStartOptions("gh_run_wait", "github", "session-a"),
+            new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("session-a")),
             _ => {
                 Interlocked.Increment(ref attempts);
                 return Task.FromResult(Transient("HTTP 502 仍然失败"));
@@ -93,7 +93,7 @@ public sealed class ToolTaskHostRetryTests {
         var attempts = 0;
 
         var handle = host.Start(
-            new ToolTaskStartOptions("gh_run_wait", "github", "session-a"),
+            new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("session-a")),
             _ => {
                 Interlocked.Increment(ref attempts);
                 return Task.FromResult(ToolResultBuilder.Error().WithText("Run 不存在").Build());
@@ -117,7 +117,7 @@ public sealed class ToolTaskHostRetryTests {
         var attempts = 0;
 
         var handle = host.Start(
-            new ToolTaskStartOptions("gh_run_wait", "github", "session-a"),
+            new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("session-a")),
             async _ => {
                 if (Interlocked.Increment(ref attempts) == 1) return Transient();
                 secondAttemptStarted.TrySetResult(true);
@@ -144,7 +144,7 @@ public sealed class ToolTaskHostRetryTests {
         var attempts = 0;
 
         var handle = host.Start(
-            new ToolTaskStartOptions("gh_run_wait", "github", "session-a"),
+            new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("session-a")),
             _ => {
                 Interlocked.Increment(ref attempts);
                 return Task.FromResult(Transient());
@@ -179,7 +179,7 @@ public sealed class ToolTaskHostRetryTests {
         var attempts = 0;
 
         var handle = host.Start(
-            new ToolTaskStartOptions("gh_run_wait", "github", "session-a"),
+            new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("session-a")),
             _ => {
                 Interlocked.Increment(ref attempts);
                 return Task.FromResult(Transient());
@@ -198,7 +198,7 @@ public sealed class ToolTaskHostRetryTests {
         var before = BackgroundEventMetrics.Snapshot();
 
         var handle = host.Start(
-            new ToolTaskStartOptions("gh_run_wait", "github", "session-a"),
+            new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("session-a")),
             _ => Task.FromResult(Interlocked.Increment(ref attempts) == 1 ? Transient() : Text("ok")));
 
         var result = await handle.Completion;
@@ -217,7 +217,7 @@ public sealed class ToolTaskHostRetryTests {
         var before = BackgroundEventMetrics.Snapshot();
 
         var handle = host.Start(
-            new ToolTaskStartOptions("gh_run_wait", "github", "session-a"),
+            new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("session-a")),
             _ => Task.FromResult(Transient()));
 
         var result = await handle.Completion;
@@ -237,7 +237,7 @@ public sealed class ToolTaskHostRetryTests {
         var attempts = 0;
 
         var handle = host.Start(
-            new ToolTaskStartOptions("gh_run_wait", "github", "session-a", Retry: new ToolRetryOverride(Disabled: true)),
+            new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("session-a"), Retry: new ToolRetryOverride(Disabled: true)),
             _ => Task.FromResult(Interlocked.Increment(ref attempts) == 1 ? Transient() : Text("ok")));
 
         var result = await handle.Completion;
@@ -256,7 +256,7 @@ public sealed class ToolTaskHostRetryTests {
         var attempts = 0;
 
         var handle = host.Start(
-            new ToolTaskStartOptions("gh_run_wait", "github", "session-a", Retry: new ToolRetryOverride(MaxAttempts: 5)),
+            new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("session-a"), Retry: new ToolRetryOverride(MaxAttempts: 5)),
             _ => Task.FromResult(Interlocked.Increment(ref attempts) == 5 ? Text("ok") : Transient()));
 
         var result = await handle.Completion;
@@ -277,7 +277,7 @@ public sealed class ToolTaskHostRetryTests {
         const string waitKey = "gh_run_wait:o/r:1";
 
         var handle = host.Start(
-            new ToolTaskStartOptions("gh_run_wait", "github", "session-a", WaitKey: waitKey),
+            new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("session-a"), WaitKey: waitKey),
             _ => Task.FromResult(Transient("HTTP 502")));
 
         var result = await handle.Completion;
@@ -290,7 +290,7 @@ public sealed class ToolTaskHostRetryTests {
         Assert.Equal(2, advice.LastAttempts);
 
         var retryHandle = host.Start(
-            new ToolTaskStartOptions("gh_run_wait", "github", "session-a", WaitKey: waitKey),
+            new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("session-a"), WaitKey: waitKey),
             _ => Task.FromResult(Text("ok")));
         await retryHandle.Completion;
 
@@ -316,7 +316,7 @@ public sealed class ToolTaskRetryPolicyTests {
         var policy = new ToolTaskRetryPolicy();
         var errorCode = code == "EF005" ? ToolErrorCode.UpstreamTransient : ToolErrorCode.UpstreamRateLimited;
 
-        policy.ShouldRetry(new ToolTaskStartOptions("gh_run_wait", "github", "s"), ErrorWith(errorCode)).Should().BeTrue();
+        policy.ShouldRetry(new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("s")), ErrorWith(errorCode)).Should().BeTrue();
     }
 
     [Fact]
@@ -324,8 +324,8 @@ public sealed class ToolTaskRetryPolicyTests {
         var policy = new ToolTaskRetryPolicy();
         var plain = ToolResultBuilder.Error().WithText("Run 不存在").Build();
 
-        policy.ShouldRetry(new ToolTaskStartOptions("gh_run_wait", "github", "s"), plain).Should().BeFalse();
-        policy.ShouldRetry(new ToolTaskStartOptions("gh_run_wait", "github", "s"),
+        policy.ShouldRetry(new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("s")), plain).Should().BeFalse();
+        policy.ShouldRetry(new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("s")),
             ErrorWith(ToolErrorCode.ExecutionFailedException)).Should().BeFalse();
     }
 
@@ -333,7 +333,7 @@ public sealed class ToolTaskRetryPolicyTests {
     public void ShouldRetry_UndeclaredTool_IsFalse() {
         var policy = new ToolTaskRetryPolicy();
 
-        policy.ShouldRetry(new ToolTaskStartOptions("shell_bash", "shell", "s"),
+        policy.ShouldRetry(new ToolTaskStartOptions("shell_bash", "shell", SessionId.From("s")),
             ErrorWith(ToolErrorCode.UpstreamTransient)).Should().BeFalse();
     }
 
@@ -350,7 +350,7 @@ public sealed class ToolTaskRetryPolicyTests {
     [Fact]
     public void BudgetExhausted_ByAttempts_AndByActiveElapsed() {
         var policy = new ToolTaskRetryPolicy();
-        var options = new ToolTaskStartOptions("gh_run_wait", "github", "s");
+        var options = new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("s"));
 
         policy.MaxAttempts.Should().Be(3);
         policy.BudgetExhausted(options, 1, TimeSpan.Zero).Should().BeFalse();
@@ -363,11 +363,11 @@ public sealed class ToolTaskRetryPolicyTests {
     [Fact]
     public void EffectiveMaxAttempts_HonorsCallerOverride() {
         var policy = new ToolTaskRetryPolicy();
-        var normal = new ToolTaskStartOptions("gh_run_wait", "github", "s");
-        var disabled = new ToolTaskStartOptions("gh_run_wait", "github", "s", Retry: new ToolRetryOverride(Disabled: true));
-        var raised = new ToolTaskStartOptions("gh_run_wait", "github", "s", Retry: new ToolRetryOverride(MaxAttempts: 5));
-        var absurd = new ToolTaskStartOptions("gh_run_wait", "github", "s", Retry: new ToolRetryOverride(MaxAttempts: 99));
-        var undeclared = new ToolTaskStartOptions("shell_bash", "shell", "s", Retry: new ToolRetryOverride(MaxAttempts: 5));
+        var normal = new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("s"));
+        var disabled = new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("s"), Retry: new ToolRetryOverride(Disabled: true));
+        var raised = new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("s"), Retry: new ToolRetryOverride(MaxAttempts: 5));
+        var absurd = new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("s"), Retry: new ToolRetryOverride(MaxAttempts: 99));
+        var undeclared = new ToolTaskStartOptions("shell_bash", "shell", SessionId.From("s"), Retry: new ToolRetryOverride(MaxAttempts: 5));
 
         policy.EffectiveMaxAttempts(normal).Should().Be(3);
         policy.EffectiveMaxAttempts(disabled).Should().Be(1);
@@ -380,9 +380,9 @@ public sealed class ToolTaskRetryPolicyTests {
     [Fact]
     public void ShouldRetry_WhenCallerDisabled_IsFalse() {
         var policy = new ToolTaskRetryPolicy();
-        var options = new ToolTaskStartOptions("gh_run_wait", "github", "s", Retry: new ToolRetryOverride(Disabled: true));
+        var options = new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("s"), Retry: new ToolRetryOverride(Disabled: true));
 
         policy.ShouldRetry(options, ErrorWith(ToolErrorCode.UpstreamTransient)).Should().BeFalse();
-        policy.ShouldRetry(new ToolTaskStartOptions("gh_run_wait", "github", "s"), ErrorWith(ToolErrorCode.UpstreamTransient)).Should().BeTrue();
+        policy.ShouldRetry(new ToolTaskStartOptions("gh_run_wait", "github", SessionId.From("s")), ErrorWith(ToolErrorCode.UpstreamTransient)).Should().BeTrue();
     }
 }

@@ -9,8 +9,8 @@ namespace JoinCode.CodeIndex.Embedding;
 public sealed class InMemoryParentDocumentStore : IParentDocumentStore, IIndexStore, IDisposable {
 
     private readonly IKvStoreLeaseFactory _factory;
-    private ImmutableHamT<string, ParentDocument> _documents = ImmutableHamT<string, ParentDocument>.Empty;
-    private ImmutableHamT<string, ImmutableHashSet<string>> _fileToDocs = ImmutableHamT<string, ImmutableHashSet<string>>.Empty;
+    private ImmutableHamT<ChunkId, ParentDocument> _documents = ImmutableHamT<ChunkId, ParentDocument>.Empty;
+    private ImmutableHamT<string, ImmutableHashSet<ChunkId>> _fileToDocs = ImmutableHamT<string, ImmutableHashSet<ChunkId>>.Empty;
     private int _disposed;
     private static readonly byte[] KeyParentDocs = System.Text.Encoding.UTF8.GetBytes("parent-docs");
 
@@ -51,30 +51,30 @@ public sealed class InMemoryParentDocumentStore : IParentDocumentStore, IIndexSt
         CasRetry.Spin(ref _fileToDocs, current => {
             var updated = current;
             foreach (var doc in documents) {
-                var existing = updated.TryGetValue(doc.FilePath, out var set) ? set : ImmutableHashSet<string>.Empty;
+                var existing = updated.TryGetValue(doc.FilePath, out var set) ? set : ImmutableHashSet<ChunkId>.Empty;
                 updated = updated.SetItem(doc.FilePath, existing.Add(doc.ChunkId));
             }
             return updated;
         });
     }
 
-    private void AddCore(string chunkId, ParentDocument doc, string filePath) {
+    private void AddCore(ChunkId chunkId, ParentDocument doc, string filePath) {
         CasRetry.Spin(ref _documents, current => current.SetItem(chunkId, doc));
         CasRetry.Spin(ref _fileToDocs, current => {
-            var existing = current.TryGetValue(filePath, out var set) ? set : ImmutableHashSet<string>.Empty;
+            var existing = current.TryGetValue(filePath, out var set) ? set : ImmutableHashSet<ChunkId>.Empty;
             return current.SetItem(filePath, existing.Add(chunkId));
         });
     }
 
     /// <summary>按 ChunkId 获取父文档 — 不存在返回 null。无锁读取。</summary>
-    public ParentDocument? Get(string chunkId) {
-        ArgumentNullException.ThrowIfNull(chunkId);
+    public ParentDocument? Get(ChunkId chunkId) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(chunkId.Value);
         return Volatile.Read(ref _documents).TryGetValue(chunkId, out var doc) ? doc : null;
     }
 
     /// <summary>删除单个父文档。</summary>
-    public void Remove(string chunkId) {
-        ArgumentNullException.ThrowIfNull(chunkId);
+    public void Remove(ChunkId chunkId) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(chunkId.Value);
         var doc = Get(chunkId);
         if (doc is null) return;
         CasRetry.Spin(ref _documents, current => current.Remove(chunkId));
@@ -95,8 +95,8 @@ public sealed class InMemoryParentDocumentStore : IParentDocumentStore, IIndexSt
 
     /// <summary>清空所有父文档。</summary>
     public void Clear() {
-        Volatile.Write(ref _documents, ImmutableHamT<string, ParentDocument>.Empty);
-        Volatile.Write(ref _fileToDocs, ImmutableHamT<string, ImmutableHashSet<string>>.Empty);
+        Volatile.Write(ref _documents, ImmutableHamT<ChunkId, ParentDocument>.Empty);
+        Volatile.Write(ref _fileToDocs, ImmutableHamT<string, ImmutableHashSet<ChunkId>>.Empty);
     }
 
     /// <summary>
@@ -114,7 +114,7 @@ public sealed class InMemoryParentDocumentStore : IParentDocumentStore, IIndexSt
         bw.Write(snapshot.Count);
         foreach (var (_, doc) in snapshot) {
             ct.ThrowIfCancellationRequested();
-            WriteString(bw, doc.ChunkId);
+            WriteString(bw, doc.ChunkId.Value);
             WriteString(bw, doc.FilePath);
             WriteString(bw, doc.SymbolFqn);
             bw.Write(doc.StartLine);
@@ -148,7 +148,7 @@ public sealed class InMemoryParentDocumentStore : IParentDocumentStore, IIndexSt
         for (var i = 0; i < count; i++) {
             ct.ThrowIfCancellationRequested();
             docs.Add(new ParentDocument {
-                ChunkId = ReadString(br),
+                ChunkId = ChunkId.From(ReadString(br)),
                 FilePath = ReadString(br),
                 SymbolFqn = ReadString(br),
                 StartLine = br.ReadInt32(),

@@ -28,7 +28,7 @@ public static class MemorySection {
             : await LoadMemoriesAsync(fs).ConfigureAwait(false);
         var memoryContent = string.IsNullOrEmpty(memories) ? "[暂无记忆]" : memories;
         if (JccFeatureFlags.MemoryFreshnessEnabled && !string.IsNullOrEmpty(memories)) {
-            var freshnessNote = await BuildFreshnessNoteAsync(fs, metaRender).ConfigureAwait(false);
+            var freshnessNote = BuildFreshnessNote(fs, metaRender);
             if (!string.IsNullOrEmpty(freshnessNote))
                 memoryContent = memoryContent.TrimEnd() + "\n" + freshnessNote;
         }
@@ -44,9 +44,9 @@ public static class MemorySection {
     }
 
     /// <summary>
-    /// 构建每回合注入的记忆时效提示（ADR 0251）：时间来自 JSON 账本首次登记时间，缺失时回退 mtime。
+    /// 构建每回合注入的记忆时效提示（ADR 0251）：按记忆文件 mtime 计算已过天数。
     /// </summary>
-    private static async Task<string> BuildFreshnessNoteAsync(IFileSystem fs, MetaMemoryRender? metaRender) {
+    private static string BuildFreshnessNote(IFileSystem fs, MetaMemoryRender? metaRender) {
         try {
             var cwd = fs.GetCurrentDirectory();
             string? path = null;
@@ -65,12 +65,7 @@ public static class MemorySection {
                 return string.Empty;
 
             var mtimeMs = new DateTimeOffset(fs.GetLastWriteTimeUtc(path)).ToUnixTimeMilliseconds();
-            DateTimeOffset? recordedAt = null;
-            if (JccFeatureFlags.MemoryFreshnessJsonLedgerEnabled) {
-                var ledger = await MemoryTimestampLedger.ReadAsync(fs, cwd).ConfigureAwait(false);
-                recordedAt = MemoryTimestampLedger.FindRecordedAt(ledger, cwd, path);
-            }
-            return MemoryFreshnessNote.FreshnessNote(mtimeMs, recordedAt).TrimEnd();
+            return MemoryFreshnessNote.FreshnessNote(mtimeMs).TrimEnd();
         } catch (Exception ex) {
             PromptConfigSnapshot.Current.Logger?.LogWarning("记忆时效提示计算失败: {Error}", ex.Message);
             return string.Empty;

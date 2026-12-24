@@ -342,15 +342,7 @@ flags:
     default: true
     fail_safe: true
     group: behavior
-    description: "记忆时效提示总开关（默认启用；关闭保持改造前 mtime 口径与既有提示语义，ADR 0251）"
-  - key: MemoryFreshnessJsonLedger
-    parent: MemoryFreshness
-    env: JCC_MEMORY_FRESHNESS_JSON_LEDGER
-    type: bool
-    default: true
-    fail_safe: true
-    group: behavior
-    description: "记忆时间 JSON 账本读写（默认启用；关闭只读文件 mtime，ADR 0251）"
+    description: "记忆时效提示总开关（默认启用；关闭回退改造前无提示语义，ADR 0251）"
   - key: MemoryFreshnessPromptNotice
     parent: MemoryFreshness
     env: JCC_MEMORY_FRESHNESS_PROMPT_NOTICE

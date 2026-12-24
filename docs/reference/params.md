@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **54** / 阈值 **6** / 参数 **1184** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **53** / 阈值 **6** / 参数 **1184** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -74,8 +74,7 @@
 | `MetaMemoryWriteTool` | true | `JCC_META_MEMORY_WRITE_TOOL` | 启用 LLM 专用写工具 memory_meta_write（整篇覆盖+超限拒绝不落盘；关闭时工具拒绝写入，元记忆只读注入，TASK361） |
 | `MetaMemoryWriteGuard` | true | `JCC_META_MEMORY_WRITE_GUARD` | 写入防御链 guard-meta-memory 步骤拦截通用 file_write/file_edit 等改写元记忆路径（关闭不拦截，TASK361） |
 | `MetaMemoryTopicLayers` | true | `JCC_META_MEMORY_TOPIC_LAYERS` | 项目记忆索引+主题分层：每回合只注入 .jcc/memory/MEMORY.md 索引，正文按需读主题文件，写入口 memory_topic_write/archive（关闭回退扁平 .jcc/MEMORY.md，ADR 0249） |
-| `MemoryFreshness` | true | `JCC_MEMORY_FRESHNESS` | 记忆时效提示总开关（默认启用；关闭保持改造前 mtime 口径与既有提示语义，ADR 0251） |
-| `MemoryFreshnessJsonLedger` | true | `JCC_MEMORY_FRESHNESS_JSON_LEDGER` | 记忆时间 JSON 账本读写（默认启用；关闭只读文件 mtime，ADR 0251） |
+| `MemoryFreshness` | true | `JCC_MEMORY_FRESHNESS` | 记忆时效提示总开关（默认启用；关闭回退改造前无提示语义，ADR 0251） |
 | `MemoryFreshnessPromptNotice` | true | `JCC_MEMORY_FRESHNESS_PROMPT_NOTICE` | 统一中文记忆时效提示（默认启用；关闭回退既有英文提示，ADR 0251） |
 | `MemoryWiring` | true | `JCC_MEMORY_WIRING` | 记忆模块接线修复总开关（默认启用；关闭回退修复前各接入点语义，TASK360） |
 | `MemoryWiringRememberSkill` | true | `JCC_MEMORY_WIRING_REMEMBER_SKILL` | remember 技能改用 memory_meta_write 并携带结构化参数（关闭回退旧技能定义，TASK360） |

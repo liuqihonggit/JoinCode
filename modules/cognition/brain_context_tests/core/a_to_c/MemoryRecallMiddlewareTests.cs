@@ -194,11 +194,7 @@ public class MemoryRecallMiddlewareTests {
     }
 
     [Fact]
-    public void Format_WithLedger_MarksOldRecallEntry() {
-        var recordedAt = DateTimeOffset.UtcNow.AddDays(-30);
-        var ledger = new MemoryTimestampLedger.Ledger(1, recordedAt, new[] {
-            new MemoryTimestampLedger.Entry(".jcc/memory/topic.md", recordedAt, "topic")
-        });
+    public void Format_AppendsRecallFreshnessNotice() {
         var hits = new List<Core.Memdir.DetailedScoredMemory> {
             new() {
                 Memory = new Core.Memdir.MemoryEntry {
@@ -212,9 +208,10 @@ public class MemoryRecallMiddlewareTests {
             },
         };
 
-        var text = MemoryRecallMiddleware.Format(hits, ledger);
+        var text = MemoryRecallMiddleware.Format(hits);
 
-        text.Should().Contain("旧缓存策略").And.Contain("[已过 30 天]");
-        MemoryRecallMiddleware.Format(hits).Should().NotContain("[已过");
+        text.Should().Contain("旧缓存策略");
+        text.Should().Contain("[记忆时效提醒]");
+        text.Should().Contain("历史检索线索，不是现状，也不是法律或规范");
     }
 }

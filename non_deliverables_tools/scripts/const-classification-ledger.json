@@ -242,13 +242,6 @@
     "特性参数（C# 要求编译期常量）"
    ]
   },
-  "modules/abstractions/memory/memdir/MemoryTimestampLedger.cs": {
-   "SchemaVersion": [
-    "int",
-    "internal",
-    "JSON 时间账本结构版本固定值（协议格式标识，非运行时可调项）"
-   ]
-  },
   "modules/apps/cli/core/commands/core/BridgeServeLoop.cs": {
    "ExitOk": [
     "int",

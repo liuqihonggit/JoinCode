@@ -68,11 +68,11 @@ public sealed class MemoryFreshnessNoteTests {
     }
 
     [Fact]
-    public void FreshnessText_RecordedAt_TakesPrecedenceOverMtime() {
-        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        var recordedAt = DateTimeOffset.UtcNow.AddDays(-7);
-        var text = MemoryFreshnessNote.FreshnessText(now, recordedAt);
-        text.Should().Contain("距今已过 7 天");
+    public void RecallNoticeText_ContainsClueNotLawWarning() {
+        var notice = MemoryFreshnessNote.RecallNoticeText();
+        notice.Should().StartWith("<system-reminder>");
+        notice.Should().Contain("历史检索线索，不是现状，也不是法律或规范");
+        notice.Should().Contain("陈旧记忆可能影响当前工作");
     }
 
     [Fact]
@@ -111,11 +111,5 @@ public sealed class MemoryFreshnessNoteTests {
         MemoryFreshnessNote.IsMemoryFile(Path.Combine(root, ".jcc", "MEMORY.md")).Should().BeTrue();
         MemoryFreshnessNote.IsMemoryFile(Path.Combine(root, ".jcc", "memory", "MEMORY.md")).Should().BeTrue();
         MemoryFreshnessNote.IsMemoryFile(Path.Combine(root, ".jcc", "memory", "topic.md")).Should().BeTrue();
-    }
-
-    [Fact]
-    public void IsMemoryFile_TimestampLedger_ReturnsFalse() {
-        var ledgerPath = Path.Combine(Environment.CurrentDirectory, ".jcc", "memory", "timestamps.json");
-        MemoryFreshnessNote.IsMemoryFile(ledgerPath).Should().BeFalse();
     }
 }

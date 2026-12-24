@@ -3,7 +3,7 @@ namespace JoinCode.Abstractions.Configuration.Settings;
 
 /// <summary>
 /// 记忆新鲜度提示（ADR 0251 统一时效文案来源）
-/// 在读取记忆文件时计算已过天数，提示 AI 记忆只是线索而非现状和法律，陈旧记忆可能影响当前工作。
+/// 按记忆文件最后写入时间（mtime）计算已过天数，提示 AI 记忆只是线索而非现状和法律，陈旧记忆可能影响当前工作。
 /// </summary>
 public static class MemoryFreshnessNote {
     /// <summary>
@@ -34,16 +34,15 @@ public static class MemoryFreshnessNote {
     }
 
     /// <summary>
-    /// 纯文本过时警告（超过门槛天数的记忆）；<paramref name="recordedAt"/> 来自 JSON 时间账本，缺失时回退 mtime。
+    /// 纯文本过时警告（超过门槛天数的记忆）。
     /// </summary>
-    public static string FreshnessText(long mtimeMs, DateTimeOffset? recordedAt = null) {
-        var effectiveMs = recordedAt?.ToUnixTimeMilliseconds() ?? mtimeMs;
-        var days = MemoryAgeDays(effectiveMs);
+    public static string FreshnessText(long mtimeMs) {
+        var days = MemoryAgeDays(mtimeMs);
         var minAgeDays = FeatureFlagCatalog.GetInt(MinAgeDaysParameterKey);
         if (days <= minAgeDays) return string.Empty;
 
         if (JccFeatureFlags.MemoryFreshnessEnabled && JccFeatureFlags.MemoryFreshnessPromptNoticeEnabled) {
-            var recordedDate = DateTimeOffset.FromUnixTimeMilliseconds(effectiveMs)
+            var recordedDate = DateTimeOffset.FromUnixTimeMilliseconds(mtimeMs)
                 .ToUniversalTime()
                 .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             return $"[记忆时效提醒] 这份记忆记录于 {recordedDate}，距今已过 {days} 天。" +
@@ -60,19 +59,28 @@ public static class MemoryFreshnessNote {
     /// <summary>
     /// 包装在 system-reminder 标签中的过时提示，用于文件读取输出与每回合注入。
     /// </summary>
-    public static string FreshnessNote(long mtimeMs, DateTimeOffset? recordedAt = null) {
-        var text = FreshnessText(mtimeMs, recordedAt);
+    public static string FreshnessNote(long mtimeMs) {
+        var text = FreshnessText(mtimeMs);
         if (string.IsNullOrEmpty(text)) return string.Empty;
         return $"<system-reminder>{text}</system-reminder>\n";
     }
 
     /// <summary>
-    /// 检查文件路径是否为记忆文件（覆盖项目元记忆/索引/主题/规则与用户记忆/rules/memdir，排除时间账本本身）。
+    /// 查询期自动召回块的统一时效提醒；总开关关闭时返回空字符串。
+    /// 召回条目来自内存索引、无可靠单条写入时间，故只给定性提醒不逐条标天数。
+    /// </summary>
+    public static string RecallNoticeText() {
+        if (!JccFeatureFlags.MemoryFreshnessEnabled) return string.Empty;
+        return JccFeatureFlags.MemoryFreshnessPromptNoticeEnabled
+            ? "<system-reminder>[记忆时效提醒] 以上为历史检索线索，不是现状，也不是法律或规范；陈旧记忆可能影响当前工作。请以当前代码、配置、git 记录与实测为准核验后再据此行动。</system-reminder>"
+            : "<system-reminder>These recalled memories are point-in-time observations, not live state or rules. Verify against current code before acting.</system-reminder>";
+    }
+
+    /// <summary>
+    /// 检查文件路径是否为记忆文件（覆盖项目元记忆/索引/主题/规则与用户记忆/rules/memdir）。
     /// </summary>
     public static bool IsMemoryFile(string filePath) {
         if (string.IsNullOrWhiteSpace(filePath)) return false;
-        if (string.Equals(Path.GetFileName(filePath), "timestamps.json", StringComparison.OrdinalIgnoreCase))
-            return false;
 
         var normalizedPath = Path.GetFullPath(filePath);
         var cwd = Path.GetFullPath(Environment.CurrentDirectory);

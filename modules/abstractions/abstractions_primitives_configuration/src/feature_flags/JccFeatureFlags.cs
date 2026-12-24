@@ -144,11 +144,8 @@ public static class JccFeatureFlags {
     /// <summary>项目记忆索引+主题分层启用（默认启用；关闭回退扁平 .jcc/MEMORY.md 全文模式，ADR 0249）。</summary>
     public static bool MetaMemoryTopicLayersEnabled => IsEnabled(JccFeatureFlag.MetaMemoryTopicLayers);
 
-    /// <summary>记忆时效提示总开关启用（默认启用；关闭保持既有 mtime 口径与英文提示，ADR 0251）。</summary>
+    /// <summary>记忆时效提示总开关启用（默认启用；关闭回退改造前无提示语义，ADR 0251）。</summary>
     public static bool MemoryFreshnessEnabled => IsEnabled(JccFeatureFlag.MemoryFreshness);
-
-    /// <summary>记忆时间 JSON 账本读写启用（默认启用；关闭只读 mtime，ADR 0251）。</summary>
-    public static bool MemoryFreshnessJsonLedgerEnabled => IsEnabled(JccFeatureFlag.MemoryFreshnessJsonLedger);
 
     /// <summary>统一中文记忆时效提示启用（默认启用；关闭回退既有英文提示，ADR 0251）。</summary>
     public static bool MemoryFreshnessPromptNoticeEnabled => IsEnabled(JccFeatureFlag.MemoryFreshnessPromptNotice);

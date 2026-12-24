@@ -27,12 +27,13 @@ internal static class DeadCodeAuditEngine {
         var facts = await LoadAndExtractAsync(projectPaths, roots, options.Jobs).ConfigureAwait(false);
         loadSw.Stop();
 
+        var useSimd = !options.Simd.Equals("off", StringComparison.OrdinalIgnoreCase);
         var graphSw = Stopwatch.StartNew();
-        var graph = DeadCodeGlobalAnalyzer.BuildGraph(facts);
+        var graph = DeadCodeGlobalAnalyzer.BuildGraph(facts, options.Jobs, useSimd);
         graphSw.Stop();
 
         var reachSw = Stopwatch.StartNew();
-        var reachability = DeadCodeGlobalAnalyzer.ComputeReachability(graph);
+        var reachability = DeadCodeGlobalAnalyzer.ComputeReachability(graph, useSimd);
         reachSw.Stop();
 
         var timings = new DeadCodeTimings {

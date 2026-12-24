@@ -113,8 +113,12 @@ internal sealed class DeadCodeGlobalGraph {
     public List<DeadCodeNode> Nodes { get; } = [];
     /// <summary>获取键到节点索引映射。</summary>
     public Dictionary<string, int> IndexById { get; } = new(StringComparer.Ordinal);
-    /// <summary>获取邻接表。</summary>
-    public List<int>[] Adjacency { get; set; } = [];
+    /// <summary>获取 CSR 边偏移（长度 N+1）。</summary>
+    public int[] EdgeOffsets { get; set; } = [];
+    /// <summary>获取 CSR 边目标（按源分组升序去重）。</summary>
+    public int[] EdgeTargets { get; set; } = [];
+    /// <summary>获取或设置是否启用 SIMD 位图内核。</summary>
+    public bool UseSimd { get; set; } = true;
     /// <summary>获取槽位到分派目标映射。</summary>
     public Dictionary<int, List<DeadCodeDispatchTarget>> DispatchBySlot { get; } = [];
     /// <summary>获取实例化类型集合。</summary>
@@ -127,14 +131,16 @@ internal sealed class DeadCodeGlobalGraph {
 
 /// <summary>可达性计算结果。</summary>
 internal sealed class DeadCodeReachabilityResult {
-    /// <summary>获取主根可达集合。</summary>
-    public HashSet<int> MainReachable { get; set; } = [];
-    /// <summary>获取测试根可达集合。</summary>
-    public HashSet<int> TestReachable { get; set; } = [];
-    /// <summary>获取主根 BFS 父指针。</summary>
-    public Dictionary<int, int> MainParent { get; set; } = [];
-    /// <summary>获取测试根 BFS 父指针。</summary>
-    public Dictionary<int, int> TestParent { get; set; } = [];
+    /// <summary>获取或设置主根可达位图。</summary>
+    public DeadCodeBitset MainReachable { get; set; } = new(0);
+    /// <summary>获取或设置测试根可达位图。</summary>
+    public DeadCodeBitset TestReachable { get; set; } = new(0);
+    /// <summary>获取或设置主根 BFS 父指针（-2 未访问，-1 根）。</summary>
+    public int[] MainParent { get; set; } = [];
+    /// <summary>获取或设置测试根 BFS 父指针（-2 未访问，-1 根）。</summary>
+    public int[] TestParent { get; set; } = [];
+    /// <summary>获取或设置是否启用 SIMD。</summary>
+    public bool UseSimd { get; set; } = true;
 }
 
 /// <summary>单次审计结果（含 explain 所需上下文）。</summary>

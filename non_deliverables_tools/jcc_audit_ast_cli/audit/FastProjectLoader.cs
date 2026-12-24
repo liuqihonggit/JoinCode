@@ -240,9 +240,26 @@ public static class FastProjectLoader {
         var files = new List<string>();
         foreach (var root in roots) {
             if (!Directory.Exists(root)) continue;
-            files.AddRange(Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories));
+            foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)) {
+                if (IsSkippedFrameworkGenerator(root, file)) continue;
+                files.Add(file);
+            }
         }
         return files;
+    }
+
+    private static readonly HashSet<string> SkippedFrameworkGenerators = new(StringComparer.OrdinalIgnoreCase) {
+        "System.Text.Json.SourceGeneration",
+        "System.Text.RegularExpressions.Generator",
+        "Microsoft.Extensions.Configuration.Binder.SourceGeneration",
+        "Microsoft.Interop.LibraryImportGenerator",
+    };
+
+    private static bool IsSkippedFrameworkGenerator(string root, string file) {
+        var relative = Path.GetRelativePath(root, file);
+        var separator = relative.IndexOfAny(['\\', '/']);
+        if (separator <= 0) return false;
+        return SkippedFrameworkGenerators.Contains(relative[..separator]);
     }
 
     /// <summary>

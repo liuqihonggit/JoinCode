@@ -6,9 +6,12 @@ namespace JccAuditCli;
 internal static class DeadCodeGlobalAnalyzer {
     /// <summary>构建全局图。</summary>
     /// <param name="projectFacts">各项目事实。</param>
+    /// <param name="jobs">建图并行度；小于等于 0 使用 CPU 核数。</param>
+    /// <param name="useSimd">是否启用 SIMD 位图内核。</param>
     /// <returns>全局图。</returns>
-    public static DeadCodeGlobalGraph BuildGraph(IReadOnlyList<DeadCodeProjectFacts> projectFacts) {
-        var graph = new DeadCodeGlobalGraph();
+    public static DeadCodeGlobalGraph BuildGraph(
+        IReadOnlyList<DeadCodeProjectFacts> projectFacts, int jobs = 0, bool useSimd = true) {
+        var graph = new DeadCodeGlobalGraph { UseSimd = useSimd };
         var methodMap = new Dictionary<string, DeadCodeMethodFact>(StringComparer.Ordinal);
         var allIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var project in projectFacts) CollectProjectIds(project, methodMap, allIds, graph.InstantiatedTypes);
@@ -17,7 +20,7 @@ internal static class DeadCodeGlobalAnalyzer {
             graph.IndexById[orderedIds[i]] = i;
             graph.Nodes.Add(methodMap.TryGetValue(orderedIds[i], out var fact) ? ToNode(fact) : CreateExternalNode(orderedIds[i]));
         }
-        BuildAdjacency(graph, projectFacts);
+        DeadCodeGraphKernel.BuildAdjacency(graph, projectFacts, jobs);
         BuildDispatch(graph, projectFacts);
         BuildRoots(graph, projectFacts);
         return graph;
@@ -62,20 +65,6 @@ internal static class DeadCodeGlobalAnalyzer {
         Kind = "external",
         IsExternal = true,
     };
-
-    private static void BuildAdjacency(DeadCodeGlobalGraph graph, IReadOnlyList<DeadCodeProjectFacts> projectFacts) {
-        var edgeSets = new HashSet<int>[graph.Nodes.Count];
-        for (var i = 0; i < edgeSets.Length; i++) edgeSets[i] = [];
-        foreach (var project in projectFacts) {
-            foreach (var edge in project.Edges) {
-                if (!graph.IndexById.TryGetValue(edge.SourceId, out var source)) continue;
-                if (!graph.IndexById.TryGetValue(edge.TargetId, out var target)) continue;
-                edgeSets[source].Add(target);
-            }
-        }
-        graph.Adjacency = new List<int>[graph.Nodes.Count];
-        for (var i = 0; i < edgeSets.Length; i++) graph.Adjacency[i] = edgeSets[i].OrderBy(x => x).ToList();
-    }
 
     private static void BuildDispatch(DeadCodeGlobalGraph graph, IReadOnlyList<DeadCodeProjectFacts> projectFacts) {
         var dispatchSets = new Dictionary<int, HashSet<DeadCodeDispatchTarget>>();
@@ -130,55 +119,26 @@ internal static class DeadCodeGlobalAnalyzer {
 
     /// <summary>计算主根与测试根两域可达性。</summary>
     /// <param name="graph">全局图。</param>
+    /// <param name="useSimd">是否启用 SIMD 位图内核；null 使用图默认值。</param>
     /// <returns>可达性结果。</returns>
-    public static DeadCodeReachabilityResult ComputeReachability(DeadCodeGlobalGraph graph) {
-        var main = Bfs(graph, graph.MainRoots.Keys);
-        var test = Bfs(graph, graph.TestRoots.Keys);
+    public static DeadCodeReachabilityResult ComputeReachability(DeadCodeGlobalGraph graph, bool? useSimd = null) {
+        var enabled = useSimd ?? graph.UseSimd;
+        var main = DeadCodeGraphKernel.Bfs(graph, BuildRootBitset(graph, graph.MainRoots), enabled);
+        var test = DeadCodeGraphKernel.Bfs(graph, BuildRootBitset(graph, graph.TestRoots), enabled);
         return new DeadCodeReachabilityResult {
             MainReachable = main.Visited,
             MainParent = main.Parent,
             TestReachable = test.Visited,
             TestParent = test.Parent,
+            UseSimd = enabled,
         };
     }
 
-    private sealed record BfsOutcome(HashSet<int> Visited, Dictionary<int, int> Parent);
-
-    private static BfsOutcome Bfs(DeadCodeGlobalGraph graph, IEnumerable<int> rootIds) {
-        var visited = new HashSet<int>();
-        var parent = new Dictionary<int, int>();
-        var queue = new Queue<int>();
-        foreach (var root in rootIds) {
-            if (!visited.Add(root)) continue;
-            parent[root] = -1;
-            queue.Enqueue(root);
-        }
-        while (queue.Count > 0) {
-            var current = queue.Dequeue();
-            ExpandAdjacent(graph, current, visited, parent, queue);
-            ExpandDispatch(graph, current, visited, parent, queue);
-        }
-        return new BfsOutcome(visited, parent);
-    }
-
-    private static void ExpandAdjacent(
-        DeadCodeGlobalGraph graph, int current, HashSet<int> visited, Dictionary<int, int> parent, Queue<int> queue) {
-        foreach (var next in graph.Adjacency[current]) MarkVisited(next, current, visited, parent, queue);
-    }
-
-    private static void ExpandDispatch(
-        DeadCodeGlobalGraph graph, int current, HashSet<int> visited, Dictionary<int, int> parent, Queue<int> queue) {
-        if (!graph.DispatchBySlot.TryGetValue(current, out var targets)) return;
-        foreach (var target in targets) {
-            if (!graph.InstantiatedTypes.Contains(target.DeclaringTypeId)) continue;
-            MarkVisited(target.ImplNodeId, current, visited, parent, queue);
-        }
-    }
-
-    private static void MarkVisited(int next, int current, HashSet<int> visited, Dictionary<int, int> parent, Queue<int> queue) {
-        if (!visited.Add(next)) return;
-        parent[next] = current;
-        queue.Enqueue(next);
+    private static DeadCodeBitset BuildRootBitset(
+        DeadCodeGlobalGraph graph, Dictionary<int, DeadCodeRootInfo> roots) {
+        var bitset = new DeadCodeBitset(graph.Nodes.Count);
+        foreach (var root in roots.Keys) bitset.Set(root);
+        return bitset;
     }
 
     /// <summary>按三态生成报告。</summary>
@@ -233,27 +193,20 @@ internal static class DeadCodeGlobalAnalyzer {
         return findings;
     }
 
-    private static HashSet<int> ComputeUncertainReachable(
+    private static DeadCodeBitset ComputeUncertainReachable(
         DeadCodeGlobalGraph graph, DeadCodeReachabilityResult reach) {
-        var visited = new HashSet<int>();
-        var queue = new Queue<int>();
+        var roots = new DeadCodeBitset(graph.Nodes.Count);
         for (var i = 0; i < graph.Nodes.Count; i++) {
             var node = graph.Nodes[i];
             if (node.IsExternal || !node.IsDispatchTarget) continue;
             if (reach.MainReachable.Contains(i) || reach.TestReachable.Contains(i)) continue;
-            if (visited.Add(i)) queue.Enqueue(i);
+            roots.Set(i);
         }
-        var ignoredParent = new Dictionary<int, int>();
-        while (queue.Count > 0) {
-            var current = queue.Dequeue();
-            ExpandAdjacent(graph, current, visited, ignoredParent, queue);
-            ExpandDispatch(graph, current, visited, ignoredParent, queue);
-        }
-        return visited;
+        return DeadCodeGraphKernel.Bfs(graph, roots, reach.UseSimd).Visited;
     }
 
     private static DeadCodeFinding ClassifyFinding(
-        DeadCodeGlobalGraph graph, DeadCodeReachabilityResult reach, HashSet<int> uncertainReach, int index, DeadCodeNode node) {
+        DeadCodeGlobalGraph graph, DeadCodeReachabilityResult reach, DeadCodeBitset uncertainReach, int index, DeadCodeNode node) {
         if (reach.TestReachable.Contains(index)) {
             var root = FindRoot(reach.TestParent, graph.TestRoots, index);
             var path = BuildPath(graph, reach.TestParent, index);
@@ -296,26 +249,27 @@ internal static class DeadCodeGlobalAnalyzer {
     private sealed record RootMatch(int NodeId, DeadCodeRootInfo Info);
 
     private static RootMatch? FindRoot(
-        Dictionary<int, int> parent, Dictionary<int, DeadCodeRootInfo> roots, int startIndex) {
+        int[] parent, Dictionary<int, DeadCodeRootInfo> roots, int startIndex) {
         var current = startIndex;
         var guard = 0;
-        while (parent.TryGetValue(current, out var previous) && previous >= 0 && guard <= parent.Count) {
+        while ((uint)current < (uint)parent.Length && parent[current] >= 0 && guard <= parent.Length) {
             guard++;
-            current = previous;
+            current = parent[current];
         }
         if (roots.TryGetValue(current, out var info)) return new RootMatch(current, info);
         return null;
     }
 
-    private static string[]? BuildPath(DeadCodeGlobalGraph graph, Dictionary<int, int> parent, int startIndex) {
-        if (!parent.ContainsKey(startIndex)) return null;
+    private static string[]? BuildPath(DeadCodeGlobalGraph graph, int[] parent, int startIndex) {
+        if ((uint)startIndex >= (uint)parent.Length || parent[startIndex] == -2) return null;
         var reversed = new List<int>();
         var current = startIndex;
         var guard = 0;
-        while (guard <= parent.Count) {
+        while ((uint)current < (uint)parent.Length && guard <= parent.Length) {
             guard++;
             reversed.Add(current);
-            if (!parent.TryGetValue(current, out var previous) || previous < 0) break;
+            var previous = parent[current];
+            if (previous < 0) break;
             current = previous;
         }
         reversed.Reverse();

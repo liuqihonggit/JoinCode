@@ -286,12 +286,20 @@ internal sealed class DeadCodeFactExtractor {
         if (node is not (SimpleNameSyntax or MemberAccessExpressionSyntax or InvocationExpressionSyntax
             or ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax
             or ElementAccessExpressionSyntax or ConstructorInitializerSyntax or AttributeSyntax)) return;
+        if (IsCoveredByParent(node)) return;
         var info = model.GetSymbolInfo(node);
         if (info.Symbol is not null) {
             AddSymbolIds(info.Symbol, ids);
             return;
         }
         foreach (var candidate in info.CandidateSymbols) AddSymbolIds(candidate, ids);
+    }
+
+    private static bool IsCoveredByParent(SyntaxNode node) {
+        if (node is SimpleNameSyntax && node.Parent is MemberAccessExpressionSyntax or InvocationExpressionSyntax
+            or ObjectCreationExpressionSyntax or AttributeSyntax or ElementAccessExpressionSyntax) return true;
+        return node is MemberAccessExpressionSyntax && node.Parent is InvocationExpressionSyntax invocation
+            && invocation.Expression == node;
     }
 
     private static void AddSymbolIds(ISymbol? symbol, ISet<string> ids) {

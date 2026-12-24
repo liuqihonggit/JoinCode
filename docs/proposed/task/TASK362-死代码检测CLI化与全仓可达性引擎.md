@@ -84,9 +84,9 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 
 ### P4 性能内核（数据导向 + Span/并行/SIMD）
 
-- [ ] 图内核：`int` 节点 + CSR + bitset frontier；`Vector128/256/512` 热循环（运行时 `IsHardwareAccelerated` 分发）+ 标量回退；`--simd auto|off`；`Parallel` 建图/分层遍历；零显式锁。
-- [ ] 减少语义查询：语法预筛 + 仅候选节点做 `GetSymbolInfo`；元数据引用缓存复用。
-- [ ] 同一 scope 跑 3 次取中位数，分阶段计时写 `.xxx/logs/deadcode/perf-*.json` 并抄入本文档。
+- [x] 图内核：`int` 节点 + CSR + bitset frontier；`Vector128/256/512` 热循环（运行时 `IsHardwareAccelerated` 分发）+ 标量回退；`--simd auto|off`；`PLINQ` 并行建图；零显式锁。
+- [x] 减少语义查询：对 `MemberAccess/Invocation/ObjectCreation/Attribute` 下冗余 `SimpleNameSyntax` 预筛跳过；语义模型按语法树缓存复用；生成源码加载跳过框架生成器目录（保留自定义生成器输出以维持可达性）。
+- [x] 同一 scope 跑 3 次取中位数，分阶段计时写 `.xxx/logs/deadcode/p4-services-*.json` 并抄入本文档。
 - 退出判据：`--simd off` 与 `--simd auto` 同一输入输出 sha256 相同；相对 P3 基线耗时下降并留有数据（ADR 0234）；`grep` 无显式锁。
 
 ### P5 基线与门禁（只卡新增）
@@ -116,7 +116,7 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 | `jcc-audit deadcode` 子命令骨架 + JSON 契约 + `-h` | 本仓库脚本/门禁、jcc 通用 Agent | 已实现（P1） | 已验收（P1 真机） |
 | `deadcode analyze` 单编译符号级扫描 | 分析器同源语义对照、门禁快路径 | 已实现（P2） | 已验收（P2 夹具真跑 + 单测） |
 | `deadcode audit` 全仓图 + 根清单 + RTA + 三态 | 死代码报告与清理决策 | 已实现（P3） | 已验收（P3 真机全仓 + 抽样 20 条 0 误报 + 单测 19/19） |
-| 数据导向图内核 + Span/并行/SIMD + 分阶段计时 | 全仓性能 | 待 P4 | 待验收 |
+| 数据导向图内核 + Span/并行/SIMD + 分阶段计时 | 全仓性能 | 已实现（P4） | 已验收（P4：off/auto 规范化输出一致；scope 3 次中位数 27.1s→21.9s；全仓 274.5s→165.4s） |
 | `--baseline`/`--fail-on` + `Verify-DeadCode.py` | CI 异步/本地门禁 | 待 P5 | 待验收 |
 | `DeadCodeRule` 符号级可达性修正 + 共享根定义 | `aot_safety_generator` 编译期提示 | 待 P6 | 待验收 |
 | 旧 `GraphAnalytics` 死代码路径退役 + 首轮清理 | code_index/工具目录 | 待 P7 | 待验收 |
@@ -128,7 +128,7 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 | 行为 | 关闭（同一输入） | 开启（同一输入） | 差异判据 |
 |---|---|---|---|
 | JCC7001 分析器组：`/p:JccAnalyzerFeatures=-DeadCode` vs `DeadCode`，夹具含 1 个死 private 方法 + 1 个接口实现 + 1 个活方法 | 待验收：期望 JCC7001 0 条 | 待验收：期望只命中死 private 方法 1 条 | 关=无诊断；开=精准命中，不误报接口实现/活方法 |
-| SIMD 路径：`jcc-audit deadcode audit <scope> --simd off` vs `--simd auto` | 待验收：JSON 报告 + `timingsMs` | 待验收：同一报告（sha256 相同）+ `timingsMs` | 报告逐字节一致；仅耗时差 |
+| SIMD 路径：`jcc-audit deadcode audit build\sln\JoinCode.slnx --scope modules\services --simd off` vs `--simd auto` | 已验收：`p4-services-off-run{2,3}.json`/`p4-services-off.json`，`dead=9 test-only=4 uncertain=25`，规范化载荷 sha256 `839BE9D3…3EC4134` | 已验收：`p4-services-auto*.json`，同一 `dead=9 test-only=4 uncertain=25`，规范化载荷 sha256 `839BE9D3…3EC4134` | 6 次运行 Summary+Findings 规范化载荷完全一致；仅 `Timestamp`/`timingsMs` 变化（两字段不参与哈希） |
 | 门禁：`--fail-on none` vs `--fail-on new`，同一夹具含 1 个新增死方法 | 待验收：exit 0 + 报告 | 待验收：exit 2 + 同一报告 | 只有退出码变化，报告内容一致 |
 | 基线棘轮：无 baseline vs 有 baseline（仅存量 dead） | 待验收：dead 计数 N | 待验收：new=0、exit 0 | 存量不计新增 |
 
@@ -196,3 +196,5 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 | 18 | `JoinCode.Entry.StartupWorkflow.BuildUpdatedConfig` | jcc | 仅被死链 `PromptAndSaveProviderConfigAsync` 调用，真 dead |
 | 19 | `Structura.Collections.SwissTableHelper.FindForInsertForSse2` | Structura | 仅被死链 `DispatchFindForInsert` 调用，真 dead |
 | 20 | `Tools.Handlers.FileToolHandlers.RecordFileOperationTelemetry` | JoinCode.Hands.Core | 仅声明无调用（调用方直接调用 `_telemetry.RecordFileOperationTelemetry`），真 dead |
+
+- P4：新增 `DeadCodeBitset`（位图 + `Vector512/Vector256/Vector128` 运行时 OR 分发 + 标量回退）与 `DeadCodeGraphKernel`（PLINQ 并行构建 CSR 邻接、位图分层 BFS、RTA 分派遍历、父指针 `int[]`）；`DeadCodeGlobalAnalyzer` 适配 CSR/位图/`int[]` 父指针；`DeadCodeAuditCommand` 传递 `--jobs`/`--simd`；`DeadCodeFactExtractor` 跳过被父节点覆盖的冗余 `SimpleNameSyntax` 语义查询；`FastProjectLoader` 生成源码加载跳过 `System.Text.Json.SourceGeneration`、`System.Text.RegularExpressions.Generator`、`Microsoft.Extensions.Configuration.Binder.SourceGeneration`、`Microsoft.Interop.LibraryImportGenerator`，保留自定义生成器（`McpToolDispatch`/`EnumMetadata`/`PartCatalog`/`ToolPrompt` 等）。验证：`dotnet build non_deliverables_tools\jcc_audit_ast_cli\JccAuditCli.csproj -v:minimal` 0 警告 0 错误；`dotnet test ... --filter FullyQualifiedName~DeadCode` 19/19 通过。二值：`artifacts\bin\JccAuditCli\Debug\net10.0\jcc-audit.exe deadcode audit build\sln\JoinCode.slnx --scope modules\services --format text --output <file> --simd off|auto` 各跑 3 次全部 exit 0；归一化 `Summary`+`Findings`（剔除 `Timestamp`/`TimingsMs`）载荷 sha256 六次全为 `839BE9D32F95AB82CC729E5A63E53DEB4923940C6D9C44E8FFEEDA8263EC4134`，`dead=9 test-only=4 uncertain=25`。计时（3 次中位数）：auto `LoadMs=21691.3 GraphMs=40.5 ReachMs=4.2 TotalMs=21912.7`；off `LoadMs=23669.9 GraphMs=30.8 ReachMs=3.8 TotalMs=23869.2`；P3 同 scope 基线 `LoadMs=26854.8 GraphMs=35.8 ReachMs=3.0 TotalMs=27061.8`（日志 `.xxx/logs/deadcode/p4-services-*.json`）。全仓：`jcc-audit.exe deadcode audit build\sln\JoinCode.slnx --format text --output .xxx\logs\deadcode\p4-full.json` exit 0，耗时 165.4s（P3 274.5s，-39.7%），`projects=234 total=310 dead=110 test-only=94 uncertain=106 protected=55997`；与 `.xxx\logs\deadcode\p3-full.json` 的 `dead` 符号集合逐条一致（无新增 dead），`BuildTokenUsage` 归 protected，6 条 JsonConverter 由 test-only 归 uncertain（更保守）；`protected` 下降来自框架生成器方法不再入图。显式锁扫描 `lock(`/`Monitor.`/`SemaphoreSlim`/`Mutex`/`SpinLock` 0 命中。

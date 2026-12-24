@@ -124,7 +124,7 @@ public class CoordinatorHandlerTests {
             "test_tool",
             new Dictionary<string, JsonElement> { ["test_key"] = JsonElementHelper.FromString("test_value") },
             "msg_123",
-            "tool_use_123",
+            ToolUseId.From("tool_use_123"),
             _logger);
     }
 

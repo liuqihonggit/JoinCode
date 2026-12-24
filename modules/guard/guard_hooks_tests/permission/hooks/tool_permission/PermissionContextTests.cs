@@ -13,7 +13,7 @@ public class PermissionContextTests {
         var toolName = "test_tool";
         var input = new Dictionary<string, JsonElement> { ["key"] = JsonElementHelper.FromString("value") };
         var messageId = "msg_123";
-        var toolUseId = "tool_use_123";
+        var toolUseId = ToolUseId.From("tool_use_123");
 
         var ctx = new PermissionContext(toolName, input, messageId, toolUseId, _logger);
 
@@ -184,7 +184,7 @@ public class PermissionContextTests {
         var queueOps = new TestPermissionQueueOperations();
         var ctx = CreateTestContext(queueOps: queueOps);
         var item = new PermissionQueueItem {
-            ToolUseId = "test_id",
+            ToolUseId = ToolUseId.From("test_id"),
             ToolName = "test_tool",
             Description = "Test",
             PermissionPromptStartTime = DateTimeOffset.UtcNow
@@ -212,7 +212,7 @@ public class PermissionContextTests {
             "test_tool",
             new Dictionary<string, JsonElement> { ["key"] = JsonElementHelper.FromString("value") },
             "msg_123",
-            "tool_use_123",
+            ToolUseId.From("tool_use_123"),
             _logger,
             queueOps,
             cancellationToken);
@@ -238,18 +238,18 @@ public class PermissionContextTests {
 
     private class TestPermissionQueueOperations : IPermissionQueueOperations {
         public List<PermissionQueueItem> PushedItems { get; } = new();
-        public List<string> RemovedToolUseIds { get; } = new();
-        public List<(string ToolUseId, Action<PermissionQueueItem> Patch)> Updates { get; } = new();
+        public List<ToolUseId> RemovedToolUseIds { get; } = new();
+        public List<(ToolUseId ToolUseId, Action<PermissionQueueItem> Patch)> Updates { get; } = new();
 
         public void Push(PermissionQueueItem item) {
             PushedItems.Add(item);
         }
 
-        public void Remove(string toolUseId) {
+        public void Remove(ToolUseId toolUseId) {
             RemovedToolUseIds.Add(toolUseId);
         }
 
-        public void Update(string toolUseId, Action<PermissionQueueItem> patch) {
+        public void Update(ToolUseId toolUseId, Action<PermissionQueueItem> patch) {
             Updates.Add((toolUseId, patch));
         }
     }

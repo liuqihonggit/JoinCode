@@ -31,7 +31,7 @@ public sealed record HookInput {
     public string? ToolName { get; init; }
 
     /// <summary>获取工具使用标识。</summary>
-    public string? ToolUseId { get; init; }
+    public ToolUseId? ToolUseId { get; init; }
 
     /// <summary>获取会话标识。</summary>
     public SessionId? SessionId { get; init; }

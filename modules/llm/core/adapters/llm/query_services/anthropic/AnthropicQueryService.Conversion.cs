@@ -31,12 +31,12 @@ public sealed partial class AnthropicQueryService {
     }
 
     /// <summary>构建 ContentBlockStart 中 server_tool_use 块的 metadata</summary>
-    internal static Dictionary<string, JsonElement> BuildServerToolUseStartMetadata(string messageId, string modelName, string serverToolUseId, string toolName) {
+    internal static Dictionary<string, JsonElement> BuildServerToolUseStartMetadata(string messageId, string modelName, ToolUseId serverToolUseId, string toolName) {
         return new Dictionary<string, JsonElement> {
             ["Id"] = JsonElementHelper.FromString(messageId),
             ["Model"] = JsonElementHelper.FromString(modelName),
             ["server_tool_use"] = JsonElementHelper.FromBoolean(true),
-            ["tool_use_id"] = JsonElementHelper.FromString(serverToolUseId),
+            ["tool_use_id"] = JsonElementHelper.FromString(serverToolUseId.Value),
             ["tool_name"] = JsonElementHelper.FromString(toolName)
         };
     }
@@ -155,7 +155,7 @@ public sealed partial class AnthropicQueryService {
         int idx,
         AnthropicStreamingDelta delta,
         Dictionary<int, (string Id, string Name, StringBuilder Arguments)> toolCallAccumulator,
-        Dictionary<int, (string ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)> serverToolUseTracker,
+        Dictionary<int, (ToolUseId ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)> serverToolUseTracker,
         string messageId,
         string modelName) {
         if (toolCallAccumulator.TryGetValue(idx, out var existing)) {
@@ -183,7 +183,7 @@ public sealed partial class AnthropicQueryService {
             ["Id"] = JsonElementHelper.FromString(messageId),
             ["Model"] = JsonElementHelper.FromString(modelName),
             ["server_tool_use"] = JsonElementHelper.FromBoolean(true),
-            ["tool_use_id"] = JsonElementHelper.FromString(tracker.ToolUseId),
+            ["tool_use_id"] = JsonElementHelper.FromString(tracker.ToolUseId.Value),
             ["tool_name"] = JsonElementHelper.FromString("web_search"),
             ["query_update"] = JsonElementHelper.FromString(extractedQuery)
         };

@@ -29,7 +29,7 @@ public sealed record SdkToolUseBlock : SdkContentBlock {
 public sealed record SdkToolResultBlock : SdkContentBlock {
     /// <summary>对应的 tool_use id</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
-    public string ToolUseId { get; init; } = string.Empty;
+    public ToolUseId ToolUseId { get; init; } = ToolUseId.Empty;
     /// <summary>工具结果文本</summary>
     public string Content { get; init; } = string.Empty;
     /// <summary>是否为错误</summary>
@@ -71,7 +71,7 @@ public sealed record SdkAssistantMessage : SdkMessageBase {
     public required SdkMessageBody Message { get; init; }
     /// <summary>父工具调用标识（子代理嵌套）</summary>
     [System.Text.Json.Serialization.JsonPropertyName("parent_tool_use_id")]
-    public string? ParentToolUseId { get; init; }
+    public ToolUseId? ParentToolUseId { get; init; }
     /// <summary>错误类型（authentication_failed/billing_error/rate_limit/invalid_request/server_error/unknown/max_output_tokens）— 对齐基准侧 assistant.error 字段</summary>
     public string? Error { get; init; }
     /// <summary>创建带默认 Uuid 的实例</summary>
@@ -85,7 +85,7 @@ public sealed record SdkUserMessage : SdkMessageBase {
     public required SdkMessageBody Message { get; init; }
     /// <summary>父工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("parent_tool_use_id")]
-    public string? ParentToolUseId { get; init; }
+    public ToolUseId? ParentToolUseId { get; init; }
     /// <summary>结构化工具输出 — 对齐基准侧 tool_use_result（object 类型，C# 侧用 JsonElement 保留结构）</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_result")]
     public System.Text.Json.JsonElement? ToolUseResult { get; init; }
@@ -212,7 +212,7 @@ public sealed record SdkPermissionDenial {
     public string ToolName { get; init; } = string.Empty;
     /// <summary>工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
-    public string ToolUseId { get; init; } = string.Empty;
+    public ToolUseId ToolUseId { get; init; } = ToolUseId.Empty;
     /// <summary>工具输入参数</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_input")]
     public System.Text.Json.JsonElement ToolInput { get; init; }
@@ -270,13 +270,13 @@ public sealed record SdkToolProgressMessage : SdkMessageBase {
     public string Type => "tool_progress";
     /// <summary>工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
-    public string ToolUseId { get; init; } = string.Empty;
+    public ToolUseId ToolUseId { get; init; } = ToolUseId.Empty;
     /// <summary>工具名称</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_name")]
     public string ToolName { get; init; } = string.Empty;
     /// <summary>父工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("parent_tool_use_id")]
-    public string? ParentToolUseId { get; init; }
+    public ToolUseId? ParentToolUseId { get; init; }
     /// <summary>已用秒数</summary>
     [System.Text.Json.Serialization.JsonPropertyName("elapsed_time_seconds")]
     public double ElapsedTimeSeconds { get; init; }
@@ -462,7 +462,7 @@ public sealed record SdkTaskStartedMessage : SdkMessageBase {
     public TaskId TaskId { get; init; } = TaskId.Empty;
     /// <summary>关联的工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
-    public string? ToolUseId { get; init; }
+    public ToolUseId? ToolUseId { get; init; }
     /// <summary>任务描述</summary>
     public string Description { get; init; } = string.Empty;
     /// <summary>任务类型</summary>
@@ -488,7 +488,7 @@ public sealed record SdkTaskProgressMessage : SdkMessageBase {
     public TaskId TaskId { get; init; } = TaskId.Empty;
     /// <summary>关联的工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
-    public string? ToolUseId { get; init; }
+    public ToolUseId? ToolUseId { get; init; }
     /// <summary>任务描述</summary>
     public string Description { get; init; } = string.Empty;
     /// <summary>token 用量</summary>
@@ -513,7 +513,7 @@ public sealed record SdkTaskNotificationMessage : SdkMessageBase {
     public TaskId TaskId { get; init; } = TaskId.Empty;
     /// <summary>关联的工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
-    public string? ToolUseId { get; init; }
+    public ToolUseId? ToolUseId { get; init; }
     /// <summary>任务状态</summary>
     public string Status { get; init; } = string.Empty;
     /// <summary>输出文件路径</summary>
@@ -582,7 +582,7 @@ public sealed record SdkHookSystemMessage : SdkMessageBase {
     public string? HookEvent { get; init; }
     /// <summary>关联工具调用标识 — 同上，保留 null 不写</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
-    public string? ToolUseId { get; init; }
+    public ToolUseId? ToolUseId { get; init; }
     /// <summary>创建带默认 Uuid 的 Hook 系统旁白消息实例</summary>
     public static SdkHookSystemMessage Create(SessionId? sessionId, string content) => new() { Uuid = NewUuid(), SessionId = sessionId, Content = content };
 }
@@ -668,7 +668,7 @@ public sealed record SdkStreamEventMessage : SdkMessageBase {
     public System.Text.Json.JsonElement Event { get; init; }
     /// <summary>父工具调用 ID（子代理场景下设置，主对话为 null）</summary>
     [System.Text.Json.Serialization.JsonPropertyName("parent_tool_use_id")]
-    public string? ParentToolUseId { get; init; }
+    public ToolUseId? ParentToolUseId { get; init; }
     /// <summary>创建带默认 Uuid 的流式事件消息实例</summary>
-    public static SdkStreamEventMessage Create(SessionId? sessionId, System.Text.Json.JsonElement eventJson, string? parentToolUseId = null) => new() { Uuid = NewUuid(), SessionId = sessionId, Event = eventJson, ParentToolUseId = parentToolUseId };
+    public static SdkStreamEventMessage Create(SessionId? sessionId, System.Text.Json.JsonElement eventJson, ToolUseId? parentToolUseId = null) => new() { Uuid = NewUuid(), SessionId = sessionId, Event = eventJson, ParentToolUseId = parentToolUseId };
 }

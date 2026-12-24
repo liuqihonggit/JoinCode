@@ -252,7 +252,7 @@ public sealed partial class AnthropicQueryService : QueryServiceBase {
         internal string MessageId = string.Empty;
         internal string ModelName = string.Empty;
         internal readonly Dictionary<int, (string Id, string Name, StringBuilder Arguments)> ToolCallAccumulator = new();
-        internal readonly Dictionary<int, (string ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)> ServerToolUseTracker = new();
+        internal readonly Dictionary<int, (ToolUseId ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)> ServerToolUseTracker = new();
         internal FrozenDictionary<string, JsonElement> TextDeltaMetadata = FrozenDictionary<string, JsonElement>.Empty;
         internal FrozenDictionary<string, JsonElement> ThinkingDeltaMetadata = FrozenDictionary<string, JsonElement>.Empty;
         internal string? DescRequestContent;
@@ -294,7 +294,7 @@ public sealed partial class AnthropicQueryService : QueryServiceBase {
         if (evt.ContentBlock.Type == AnthropicContentBlockType.ToolUse) {
             state.ToolCallAccumulator[idx] = (evt.ContentBlock.Id ?? "", evt.ContentBlock.Name ?? "", new StringBuilder());
         } else if (evt.ContentBlock.Type == AnthropicContentBlockType.ServerToolUse) {
-            var serverToolUseId = evt.ContentBlock.Id ?? "";
+            var serverToolUseId = ToolUseId.From(evt.ContentBlock.Id);
             state.ServerToolUseTracker[idx] = (serverToolUseId, null, new StringBuilder(), 0);
             var metadata = BuildServerToolUseStartMetadata(state.MessageId, state.ModelName, serverToolUseId, evt.ContentBlock.Name ?? "");
             events.Add(new StreamEvent(MessageRole.Assistant, string.Empty, state.ModelName, metadata, data));

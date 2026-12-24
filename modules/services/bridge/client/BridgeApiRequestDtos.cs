@@ -258,7 +258,7 @@ internal sealed record BridgePermissionRequestBodyDto {
     public required string ToolName { get; init; }
     /// <summary>工具使用标识</summary>
     [JsonPropertyName("tool_use_id")]
-    public required string ToolUseId { get; init; }
+    public required ToolUseId ToolUseId { get; init; }
     /// <summary>权限请求描述</summary>
     [JsonPropertyName("description")]
     public required string Description { get; init; }

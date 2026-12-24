@@ -89,7 +89,7 @@ public sealed partial class BridgeMainTests {
         Assert.Equal("control_request", permReq.Type);
         Assert.Equal("req-123", permReq.RequestId);
         Assert.Equal("Bash", permReq.ToolName);
-        Assert.Equal("tu-456", permReq.ToolUseId);
+        Assert.Equal("tu-456", permReq.ToolUseId.Value);
         Assert.True(permReq.Input.ContainsKey("command"));
     }
 

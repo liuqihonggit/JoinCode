@@ -30,7 +30,7 @@ public interface IPermissionHookExecutor {
     /// <returns>权限钩子结果异步流</returns>
     IAsyncEnumerable<PermissionHookResult> ExecuteHooksAsync(
         string toolName,
-        string toolUseId,
+        ToolUseId toolUseId,
         Dictionary<string, JsonElement> input,
         string? permissionMode,
         List<PermissionUpdate>? suggestions,

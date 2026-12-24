@@ -1,4 +1,4 @@
-﻿namespace JoinCode.Tests.Guard;
+namespace JoinCode.Tests.Guard;
 
 public class CoordinatorHandlerClassifierTests {
     private sealed class StubCommandClassifier : ICommandClassifier {
@@ -22,8 +22,8 @@ public class CoordinatorHandlerClassifierTests {
     private sealed class StubQueueOps : IPermissionQueueOperations {
         public readonly List<PermissionQueueItem> Items = [];
         public void Push(PermissionQueueItem item) => Items.Add(item);
-        public void Remove(string toolUseId) { }
-        public void Update(string toolUseId, Action<PermissionQueueItem> patch) { }
+        public void Remove(ToolUseId toolUseId) { }
+        public void Update(ToolUseId toolUseId, Action<PermissionQueueItem> patch) { }
     }
 
     private static Dictionary<string, JsonElement> MakeInput(string command) {
@@ -38,7 +38,7 @@ public class CoordinatorHandlerClassifierTests {
             new CommandClassification(CommandCategory.ReadOnly, []));
         var queueOps = new StubQueueOps();
         var ctx = new PermissionContext(
-            "bash", MakeInput("ls -la"), "msg1", "tool1",
+            "bash", MakeInput("ls -la"), "msg1", ToolUseId.From("tool1"),
             new StubPermissionLogger(), queueOps);
 
         await using var handler = new CoordinatorHandler();
@@ -59,7 +59,7 @@ public class CoordinatorHandlerClassifierTests {
             new CommandClassification(CommandCategory.Destructive, [CommandRisk.FileDeletion], "rm detected"));
         var queueOps = new StubQueueOps();
         var ctx = new PermissionContext(
-            "bash", MakeInput("rm -rf /"), "msg1", "tool1",
+            "bash", MakeInput("rm -rf /"), "msg1", ToolUseId.From("tool1"),
             new StubPermissionLogger(), queueOps);
 
         await using var handler = new CoordinatorHandler();
@@ -80,7 +80,7 @@ public class CoordinatorHandlerClassifierTests {
             new CommandClassification(CommandCategory.Unknown, []));
         var queueOps = new StubQueueOps();
         var ctx = new PermissionContext(
-            "bash", MakeInput("npm run build"), "msg1", "tool1",
+            "bash", MakeInput("npm run build"), "msg1", ToolUseId.From("tool1"),
             new StubPermissionLogger(), queueOps);
 
         await using var handler = new CoordinatorHandler();
@@ -98,7 +98,7 @@ public class CoordinatorHandlerClassifierTests {
     public async Task HandleAsync_NoClassifier_ReturnsNull() {
         var queueOps = new StubQueueOps();
         var ctx = new PermissionContext(
-            "bash", MakeInput("ls -la"), "msg1", "tool1",
+            "bash", MakeInput("ls -la"), "msg1", ToolUseId.From("tool1"),
             new StubPermissionLogger(), queueOps);
 
         await using var handler = new CoordinatorHandler();
@@ -118,7 +118,7 @@ public class CoordinatorHandlerClassifierTests {
             new CommandClassification(CommandCategory.ReadOnly, []));
         var queueOps = new StubQueueOps();
         var ctx = new PermissionContext(
-            "fileedit", MakeInput("some file"), "msg1", "tool1",
+            "fileedit", MakeInput("some file"), "msg1", ToolUseId.From("tool1"),
             new StubPermissionLogger(), queueOps);
 
         await using var handler = new CoordinatorHandler();
@@ -138,7 +138,7 @@ public class CoordinatorHandlerClassifierTests {
             new CommandClassification(CommandCategory.ReadOnly, []));
         var queueOps = new StubQueueOps();
         var ctx = new PermissionContext(
-            "bash", MakeInput("ls -la"), "msg1", "tool1",
+            "bash", MakeInput("ls -la"), "msg1", ToolUseId.From("tool1"),
             new StubPermissionLogger(), queueOps);
 
         await using var handler = new CoordinatorHandler();
@@ -158,7 +158,7 @@ public class CoordinatorHandlerClassifierTests {
             new CommandClassification(CommandCategory.PathViolation, [CommandRisk.PathEscape], "path escape"));
         var queueOps = new StubQueueOps();
         var ctx = new PermissionContext(
-            "bash", MakeInput("cat /etc/passwd"), "msg1", "tool1",
+            "bash", MakeInput("cat /etc/passwd"), "msg1", ToolUseId.From("tool1"),
             new StubPermissionLogger(), queueOps);
 
         await using var handler = new CoordinatorHandler();
@@ -177,7 +177,7 @@ public class CoordinatorHandlerClassifierTests {
         public Task RegisterHookAsync(IPermissionHook hook, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task UnregisterHookAsync(string hookName, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public async IAsyncEnumerable<PermissionHookResult> ExecuteHooksAsync(
-            string toolName, string toolUseId, Dictionary<string, JsonElement> input,
+            string toolName, ToolUseId toolUseId, Dictionary<string, JsonElement> input,
             string? permissionMode, List<HookPermissionUpdate>? suggestions,
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default) {
             await Task.CompletedTask.ConfigureAwait(true);

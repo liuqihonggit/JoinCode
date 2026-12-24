@@ -22,7 +22,7 @@ public sealed record TranscriptEntry {
     /// <summary>获取工具名称。</summary>
     public string? ToolName { get; init; }
     /// <summary>获取工具使用标识。</summary>
-    public string? ToolUseId { get; init; }
+    public ToolUseId? ToolUseId { get; init; }
 
     /// <summary>
     /// 条目类型 — 对齐 TS append-only 元数据模式。

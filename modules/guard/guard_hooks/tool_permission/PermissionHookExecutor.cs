@@ -32,7 +32,7 @@ public sealed partial class PermissionHookExecutor : ServiceEntity, IPermissionH
     /// <inheritdoc />
     public async IAsyncEnumerable<PermissionHookResult> ExecuteHooksAsync(
         string toolName,
-        string toolUseId,
+        ToolUseId toolUseId,
         Dictionary<string, JsonElement> input,
         string? permissionMode,
         List<PermissionUpdate>? suggestions,
@@ -190,7 +190,7 @@ public sealed record PermissionHookContext {
     /// <summary>
     /// 工具使用ID
     /// </summary>
-    public required string ToolUseId { get; init; }
+    public required ToolUseId ToolUseId { get; init; }
 
     /// <summary>
     /// 工具输入参数

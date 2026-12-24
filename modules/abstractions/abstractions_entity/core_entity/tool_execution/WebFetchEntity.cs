@@ -15,7 +15,7 @@ public sealed class WebFetchEntity : ToolExecutionEntity {
     /// <summary>构造 Web 请求实体。</summary>
     public WebFetchEntity(
         string? url = null,
-        string? toolUseId = null,
+        ToolUseId? toolUseId = null,
         string? spanId = null,
         string? displayName = null,
         ObjectId sessionId = default)

@@ -187,7 +187,7 @@ public sealed partial class AnthropicQueryService {
                     msg.Metadata.TryGetValue("ToolCallId", out var toolCallIdObj) &&
                     toolCallIdObj.TryGetString(out var toolCallId)) {
                     pendingToolResults.Add(new AnthropicToolResultBlock {
-                        ToolUseId = toolCallId ?? string.Empty,
+                        ToolUseId = ToolUseId.From(toolCallId),
                         Content = JsonElementHelper.FromString(msg.Content)
                     });
                 }
@@ -238,11 +238,11 @@ public sealed partial class AnthropicQueryService {
     }
 
     internal static AnthropicToolResultBlock CreateToolResultBlock(ApiMessage msg) {
-        var toolUseId = "";
+        var toolUseId = ToolUseId.Empty;
         if (msg.Metadata != null &&
             msg.Metadata.TryGetValue("ToolCallId", out var idObj) &&
             idObj.TryGetString(out var tid)) {
-            toolUseId = tid;
+            toolUseId = ToolUseId.From(tid);
         }
 
         JsonElement? content;
@@ -274,7 +274,7 @@ public sealed partial class AnthropicQueryService {
         }
 
         return new AnthropicToolResultBlock {
-            ToolUseId = toolUseId ?? string.Empty,
+            ToolUseId = toolUseId,
             Content = content
         };
     }

@@ -30,7 +30,7 @@ public sealed class PermissionContext {
     /// <summary>
     /// 工具使用ID
     /// </summary>
-    public string ToolUseId => ToolCall.ToolUseId;
+    public ToolUseId ToolUseId => ToolCall.ToolUseId;
 
     /// <summary>
     /// 取消令牌
@@ -58,7 +58,7 @@ public sealed class PermissionContext {
         string toolName,
         Dictionary<string, JsonElement> input,
         string messageId,
-        string toolUseId,
+        ToolUseId toolUseId,
         IPermissionLogger logger,
         IPermissionQueueOperations? queueOps = null,
         CancellationToken cancellationToken = default)

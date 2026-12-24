@@ -173,7 +173,7 @@ internal sealed class AnthropicToolUseBlock : AnthropicContentBlock {
 internal sealed class AnthropicToolResultBlock : AnthropicContentBlock {
     /// <summary>获取或设置对应的工具使用 ID。</summary>
     [JsonPropertyName("tool_use_id")]
-    public string ToolUseId { get; set; } = string.Empty;
+    public ToolUseId ToolUseId { get; set; } = ToolUseId.Empty;
 
     /// <summary>获取或设置工具结果内容。</summary>
     [JsonPropertyName("content")]

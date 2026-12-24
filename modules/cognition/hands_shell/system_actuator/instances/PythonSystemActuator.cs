@@ -23,7 +23,7 @@ public sealed class PythonSystemActuator : SystemActuatorBase {
         ISandboxManager? sandboxManager = null,
         IPreventSleepService? preventSleepService = null,
         ShellExecutionConfig? config = null,
-        string? toolUseId = null,
+        ToolUseId? toolUseId = null,
         string? spanId = null)
         : base(SystemActuatorKind.Python, fs, logger, sandboxManager, preventSleepService, config, toolUseId, spanId) { }
 

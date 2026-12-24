@@ -72,7 +72,7 @@ internal sealed class RemoteMcpToolDispatch : IToolHandler {
 
                 onProgress(new ToolProgressData {
                     ProgressType = progress.Type,
-                    ToolUseId = toolUseId,
+                    ToolUseId = ToolUseId.From(toolUseId),
                     Message = progress.ProgressMessage,
                     Extra = extra
                 });

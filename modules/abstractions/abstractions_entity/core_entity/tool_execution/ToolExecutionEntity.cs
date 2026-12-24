@@ -15,7 +15,7 @@ public class ToolExecutionEntity : Entity {
     public string ToolName { get; }
 
     /// <summary>工具调用ID — LLM 返回的 tool_use 唯一标识</summary>
-    public string? ToolUseId { get; init; }
+    public ToolUseId? ToolUseId { get; init; }
 
     /// <summary>关联的遥测 SpanId — 与 PermissionAwareToolExecutor 创建的 Span 对接</summary>
     public string? SpanId { get; init; }
@@ -38,7 +38,7 @@ public class ToolExecutionEntity : Entity {
     /// <summary>构造 ToolExecutionEntity 实例并注册到全局注册器。</summary>
     public ToolExecutionEntity(
         string toolName,
-        string? toolUseId = null,
+        ToolUseId? toolUseId = null,
         string? spanId = null,
         string? displayName = null,
         ObjectId sessionId = default)
@@ -55,7 +55,7 @@ public class ToolExecutionEntity : Entity {
     protected ToolExecutionEntity(
         ObjectType objectType,
         string toolName,
-        string? toolUseId = null,
+        ToolUseId? toolUseId = null,
         string? spanId = null,
         string? displayName = null,
         ObjectId sessionId = default)

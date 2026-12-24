@@ -84,7 +84,7 @@ public sealed class SwarmWorkerHandlerTests {
             "bash",
             new Dictionary<string, JsonElement>(),
             "msg-1",
-            "tooluse-1",
+            ToolUseId.From("tooluse-1"),
             Mock.Of<IPermissionLogger>());
         var @params = new SwarmWorkerPermissionParams {
             Context = ctx,
@@ -105,7 +105,7 @@ public sealed class SwarmWorkerHandlerTests {
             "bash",
             new Dictionary<string, JsonElement>(),
             "msg-1",
-            "tooluse-1",
+            ToolUseId.From("tooluse-1"),
             Mock.Of<IPermissionLogger>());
         var @params = new SwarmWorkerPermissionParams {
             Context = ctx,

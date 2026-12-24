@@ -116,7 +116,7 @@ internal static class GitHubRunPoller {
         if (onProgress is null) return;
         onProgress(new ToolProgressData {
             ProgressType = progressType,
-            ToolUseId = $"{progressType}-{pollCount}",
+            ToolUseId = ToolUseId.From($"{progressType}-{pollCount}"),
             Message = $"{coreMessage} (第 {pollCount} 次轮询, 已等待 {elapsedMs / 1000}s)",
             ElapsedTimeMs = elapsedMs,
         });

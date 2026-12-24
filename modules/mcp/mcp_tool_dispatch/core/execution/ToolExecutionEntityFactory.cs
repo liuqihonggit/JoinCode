@@ -17,7 +17,7 @@ public static class ToolExecutionEntityFactory {
     /// <returns>对应工具的执行实体实例</returns>
     public static ToolExecutionEntity Create(
         string toolName,
-        string? toolUseId = null,
+        ToolUseId? toolUseId = null,
         string? spanId = null,
         Dictionary<string, JsonElement>? arguments = null,
         ObjectId sessionId = default) {
@@ -32,33 +32,33 @@ public static class ToolExecutionEntityFactory {
     }
 
     private static BashProcessEntity CreateBashEntity(
-        Dictionary<string, JsonElement>? arguments, string? toolUseId, string? spanId, ObjectId sessionId) {
+        Dictionary<string, JsonElement>? arguments, ToolUseId? toolUseId, string? spanId, ObjectId sessionId) {
         var command = arguments?.TryGetValue("command", out var cmd) == true ? SafeGetString(cmd) : null;
         var workingDir = arguments?.TryGetValue("working_directory", out var wd) == true ? SafeGetString(wd) : null;
         return new BashProcessEntity(command: command, workingDirectory: workingDir, toolUseId: toolUseId, spanId: spanId, sessionId: sessionId);
     }
 
     private static WebFetchEntity CreateWebEntity(
-        Dictionary<string, JsonElement>? arguments, string? toolUseId, string? spanId, ObjectId sessionId) {
+        Dictionary<string, JsonElement>? arguments, ToolUseId? toolUseId, string? spanId, ObjectId sessionId) {
         var url = arguments?.TryGetValue("url", out var u) == true ? SafeGetString(u) : null;
         return new WebFetchEntity(url: url, toolUseId: toolUseId, spanId: spanId, sessionId: sessionId);
     }
 
     private static SleepEntity CreateSleepEntity(
-        Dictionary<string, JsonElement>? arguments, string? toolUseId, string? spanId, ObjectId sessionId) {
+        Dictionary<string, JsonElement>? arguments, ToolUseId? toolUseId, string? spanId, ObjectId sessionId) {
         var duration = arguments?.TryGetValue("duration_seconds", out var d) == true ? d.GetInt32() : 0;
         var reason = arguments?.TryGetValue("reason", out var r) == true ? SafeGetString(r) : null;
         return new SleepEntity(durationSeconds: duration, reason: reason, toolUseId: toolUseId, spanId: spanId, sessionId: sessionId);
     }
 
     private static ReplSessionEntity CreateReplEntity(
-        Dictionary<string, JsonElement>? arguments, string? toolUseId, string? spanId, ObjectId sessionId) {
+        Dictionary<string, JsonElement>? arguments, ToolUseId? toolUseId, string? spanId, ObjectId sessionId) {
         var language = arguments?.TryGetValue("language", out var l) == true ? SafeGetString(l) ?? "csharp" : "csharp";
         return new ReplSessionEntity(language: language, toolUseId: toolUseId, spanId: spanId, sessionId: sessionId);
     }
 
     private static UserInteractionEntity CreateUserInteractionEntity(
-        Dictionary<string, JsonElement>? arguments, string? toolUseId, string? spanId, ObjectId sessionId) {
+        Dictionary<string, JsonElement>? arguments, ToolUseId? toolUseId, string? spanId, ObjectId sessionId) {
         var question = arguments?.TryGetValue("question", out var q) == true ? SafeGetString(q) : null;
         return new UserInteractionEntity(question: question, toolUseId: toolUseId, spanId: spanId, sessionId: sessionId);
     }

@@ -22,5 +22,5 @@ public sealed record PermissionToolCall {
     /// <summary>
     /// 工具使用ID
     /// </summary>
-    public required string ToolUseId { get; init; }
+    public required ToolUseId ToolUseId { get; init; }
 }

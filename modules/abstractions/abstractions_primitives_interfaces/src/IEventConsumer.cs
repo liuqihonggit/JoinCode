@@ -199,7 +199,7 @@ public interface IEventConsumer {
     /// <param name="taskType">任务类型；null = 未提供</param>
     /// <param name="workflowName">工作流名称；null = 未提供</param>
     /// <param name="prompt">任务提示词；null = 未提供</param>
-    void OnTaskStarted(TaskId taskId, string description, string? toolUseId = null, string? taskType = null, string? workflowName = null, string? prompt = null) { }
+    void OnTaskStarted(TaskId taskId, string description, ToolUseId? toolUseId = null, string? taskType = null, string? workflowName = null, string? prompt = null) { }
 
     /// <summary>
     /// 任务进度更新（TASK073 Phase 3 — 对齐基准侧 system/task_progress 事件；
@@ -210,7 +210,7 @@ public interface IEventConsumer {
     /// <param name="toolUseId">关联的工具调用标识；null = 未提供</param>
     /// <param name="lastToolName">最后使用的工具名称；null = 未提供</param>
     /// <param name="summary">任务摘要；null = 未提供</param>
-    void OnTaskProgress(TaskId taskId, string description, string? toolUseId = null, string? lastToolName = null, string? summary = null) { }
+    void OnTaskProgress(TaskId taskId, string description, ToolUseId? toolUseId = null, string? lastToolName = null, string? summary = null) { }
 
     /// <summary>
     /// 任务完成通知（TASK073 Phase 3 — 对齐基准侧 system/task_notification 事件；
@@ -221,7 +221,7 @@ public interface IEventConsumer {
     /// <param name="summary">任务摘要</param>
     /// <param name="toolUseId">关联的工具调用标识；null = 未提供</param>
     /// <param name="outputFile">输出文件路径；null = 未提供</param>
-    void OnTaskNotification(TaskId taskId, string status, string summary, string? toolUseId = null, string? outputFile = null) { }
+    void OnTaskNotification(TaskId taskId, string status, string summary, ToolUseId? toolUseId = null, string? outputFile = null) { }
 
     /// <summary>
     /// 状态消息（TASK073 Phase 3 — 对齐基准侧 system/status 事件；
@@ -299,7 +299,7 @@ public interface IEventConsumer {
     /// </summary>
     /// <param name="eventJson">原始 LLM 流式事件 JSON</param>
     /// <param name="parentToolUseId">父工具调用 ID（子代理场景下设置，主对话为 null）</param>
-    void OnStreamEvent(System.Text.Json.JsonElement eventJson, string? parentToolUseId = null) { }
+    void OnStreamEvent(System.Text.Json.JsonElement eventJson, ToolUseId? parentToolUseId = null) { }
 }
 
 /// <summary>

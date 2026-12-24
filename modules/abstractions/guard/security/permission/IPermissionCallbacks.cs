@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Security.Permission;
 public interface IPermissionCallbacks {
     /// <summary>发送权限请求</summary>
     void SendRequest(string requestId, string toolName, Dictionary<string, JsonElement> input,
-        string toolUseId, string description, List<PermissionCallbackUpdate>? suggestions = null, string? blockedPath = null);
+        ToolUseId toolUseId, string description, List<PermissionCallbackUpdate>? suggestions = null, string? blockedPath = null);
 
     /// <summary>发送权限响应</summary>
     void SendResponse(string requestId, PermissionCallbackResponse response);

@@ -92,7 +92,7 @@ public sealed partial class AgentHookExecutor : HookExecutorBase<AgentHook> {
 
             Event Type: {{input.Event}}
             Tool Name: {{input.ToolName ?? "N/A"}}
-            Tool Use ID: {{input.ToolUseId ?? "N/A"}}
+            Tool Use ID: {{input.ToolUseId?.Value ?? "N/A"}}
 
             Input Parameters:
             ```json

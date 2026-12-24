@@ -36,7 +36,7 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
     /// <returns>替换字符串；未超限或持久化失败时返回 null</returns>
     public async ValueTask<string?> MaybePersistLargeToolResult(
         string toolName,
-        string toolUseId,
+        ToolUseId toolUseId,
         string content,
         SessionId sessionId) {
         // 对齐 TS isToolResultContentEmpty — 空结果替换为标记文本
@@ -121,7 +121,7 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
                 if (r.Success && r.Replacement is not null) {
                     newlyReplaced.Add(new ContentReplacementRecord {
                         Kind = ContentReplacementRecordKind.ToolResult,
-                        ToolUseId = r.ToolCallId,
+                        ToolUseId = ToolUseId.From(r.ToolCallId),
                         Replacement = r.Replacement,
                     });
                 }
@@ -145,7 +145,7 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
         (string ToolCallId, string Content) c, SessionId sessionId,
         ContentReplacementState state, Dictionary<string, string> replacementMap, CancellationToken cancellationToken) {
         try {
-            var persisted = await _fileService.PersistToolResultAsync(sessionId, c.ToolCallId, c.Content, cancellationToken).ConfigureAwait(false);
+            var persisted = await _fileService.PersistToolResultAsync(sessionId, ToolUseId.From(c.ToolCallId), c.Content, cancellationToken).ConfigureAwait(false);
             var replacement = ContentReplacementConstants.BuildPersistedOutputMessage(persisted);
             // 对齐 TS: 标记 seen 与 replacements 同步，保证并发读者不会看到 X∈seenIds 但 X∉replacements
             state.Replacements[c.ToolCallId] = replacement;
@@ -400,8 +400,8 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
             // 对齐 TS: 仅处理 kind=ToolResult 的记录
             if (record.Kind != ContentReplacementRecordKind.ToolResult)
                 continue;
-            state.SeenIds.TryAdd(record.ToolUseId, 0);
-            state.Replacements[record.ToolUseId] = record.Replacement;
+            state.SeenIds.TryAdd(record.ToolUseId.Value, 0);
+            state.Replacements[record.ToolUseId.Value] = record.Replacement;
         }
         return state;
     }
@@ -434,8 +434,8 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
         // 对齐 TS: r.kind === 'tool-result' && candidateIds.has(r.toolUseId)
         foreach (var record in records) {
             if (record.Kind == ContentReplacementRecordKind.ToolResult &&
-                candidateIds.Contains(record.ToolUseId)) {
-                state.Replacements[record.ToolUseId] = record.Replacement;
+                candidateIds.Contains(record.ToolUseId.Value)) {
+                state.Replacements[record.ToolUseId.Value] = record.Replacement;
             }
         }
 

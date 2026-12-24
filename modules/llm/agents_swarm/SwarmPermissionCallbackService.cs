@@ -16,7 +16,7 @@ public sealed partial class SwarmPermissionRequestData {
     /// <summary>
     /// 工具调用唯一标识
     /// </summary>
-    public required string ToolUseId { get; init; }
+    public required ToolUseId ToolUseId { get; init; }
     /// <summary>
     /// 工具调用描述
     /// </summary>
@@ -101,7 +101,7 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
     /// <returns>创建的权限请求</returns>
     public SwarmPermissionRequest CreatePermissionRequest(
         string toolName,
-        string toolUseId,
+        ToolUseId toolUseId,
         Dictionary<string, JsonElement> input,
         string description,
         List<PermissionUpdate>? suggestions) {

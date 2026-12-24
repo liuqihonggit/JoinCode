@@ -601,7 +601,7 @@ public sealed class AnthropicQueryServiceTests {
 
         var block = AnthropicQueryService.CreateToolResultBlock(msg);
 
-        block.ToolUseId.Should().Be("call-1");
+        block.ToolUseId.Value.Should().Be("call-1");
         block.Content!.Value.ValueKind.Should().Be(JsonValueKind.String);
         block.Content.Value.GetString().Should().Be("plain text");
     }
@@ -677,7 +677,7 @@ public sealed class AnthropicQueryServiceTests {
 
         var block = AnthropicQueryService.CreateToolResultBlock(msg);
 
-        block.ToolUseId.Should().BeEmpty();
+        block.ToolUseId.IsEmpty.Should().BeTrue();
     }
 
     #endregion
@@ -1001,7 +1001,7 @@ public sealed class AnthropicQueryServiceTests {
 
     [Fact]
     public void BuildServerToolUseStartMetadata_ContainsAllRequiredFields() {
-        var metadata = AnthropicQueryService.BuildServerToolUseStartMetadata("msg-1", "test-model", "wsu-1", "web_search");
+        var metadata = AnthropicQueryService.BuildServerToolUseStartMetadata("msg-1", "test-model", ToolUseId.From("wsu-1"), "web_search");
 
         metadata["Id"].GetString().Should().Be("msg-1");
         metadata["Model"].GetString().Should().Be("test-model");
@@ -1012,14 +1012,14 @@ public sealed class AnthropicQueryServiceTests {
 
     [Fact]
     public void BuildServerToolUseStartMetadata_HasExactlyFiveKeys() {
-        var metadata = AnthropicQueryService.BuildServerToolUseStartMetadata("m", "c", "id", "name");
+        var metadata = AnthropicQueryService.BuildServerToolUseStartMetadata("m", "c", ToolUseId.From("id"), "name");
 
         metadata.Should().HaveCount(5);
     }
 
     [Fact]
     public void BuildServerToolUseStartMetadata_EmptyStrings_StillBuildsMetadata() {
-        var metadata = AnthropicQueryService.BuildServerToolUseStartMetadata("", "", "", "");
+        var metadata = AnthropicQueryService.BuildServerToolUseStartMetadata("", "", ToolUseId.Empty, "");
 
         metadata["Id"].GetString().Should().Be("");
         metadata["tool_use_id"].GetString().Should().Be("");
@@ -1176,7 +1176,7 @@ public sealed class AnthropicQueryServiceTests {
     public void TryBuildQueryUpdateStreamEvent_NoServerToolUseTracker_ReturnsNull() {
         var delta = new AnthropicStreamingDelta { PartialJson = """{"query":"x"}""" };
         var toolAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
-        var tracker = new Dictionary<int, (string ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)>();
+        var tracker = new Dictionary<int, (ToolUseId ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)>();
 
         var result = AnthropicQueryService.TryBuildQueryUpdateStreamEvent(0, delta, toolAccumulator, tracker, "msg-1", "test-model");
 
@@ -1187,8 +1187,8 @@ public sealed class AnthropicQueryServiceTests {
     public void TryBuildQueryUpdateStreamEvent_PartialJsonTooShort_ReturnsNull() {
         var delta = new AnthropicStreamingDelta { PartialJson = "short" };
         var toolAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
-        var tracker = new Dictionary<int, (string ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)> {
-            [0] = ("wsu-1", null, new StringBuilder(), 0)
+        var tracker = new Dictionary<int, (ToolUseId ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)> {
+            [0] = (ToolUseId.From("wsu-1"), null, new StringBuilder(), 0)
         };
 
         var result = AnthropicQueryService.TryBuildQueryUpdateStreamEvent(0, delta, toolAccumulator, tracker, "msg-1", "test-model");
@@ -1201,8 +1201,8 @@ public sealed class AnthropicQueryServiceTests {
         var partialJson = """{"query":"search term here padding to reach fifty chars"}""";
         var delta = new AnthropicStreamingDelta { PartialJson = partialJson };
         var toolAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
-        var tracker = new Dictionary<int, (string ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)> {
-            [0] = ("wsu-1", null, new StringBuilder(), 0)
+        var tracker = new Dictionary<int, (ToolUseId ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)> {
+            [0] = (ToolUseId.From("wsu-1"), null, new StringBuilder(), 0)
         };
 
         var result = AnthropicQueryService.TryBuildQueryUpdateStreamEvent(0, delta, toolAccumulator, tracker, "msg-1", "test-model");
@@ -1217,8 +1217,8 @@ public sealed class AnthropicQueryServiceTests {
         var delta = new AnthropicStreamingDelta { PartialJson = partialJson };
         var toolAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
         var extractedQuery = AnthropicQueryService.ExtractQueryFromPartialJson(partialJson);
-        var tracker = new Dictionary<int, (string ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)> {
-            [0] = ("wsu-1", extractedQuery, new StringBuilder(partialJson), partialJson.Length)
+        var tracker = new Dictionary<int, (ToolUseId ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)> {
+            [0] = (ToolUseId.From("wsu-1"), extractedQuery, new StringBuilder(partialJson), partialJson.Length)
         };
 
         var result = AnthropicQueryService.TryBuildQueryUpdateStreamEvent(0, delta, toolAccumulator, tracker, "msg-1", "test-model");
@@ -1233,7 +1233,7 @@ public sealed class AnthropicQueryServiceTests {
         var toolAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)> {
             [0] = ("call-1", "tool", new StringBuilder())
         };
-        var tracker = new Dictionary<int, (string ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)>();
+        var tracker = new Dictionary<int, (ToolUseId ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)>();
 
         AnthropicQueryService.TryBuildQueryUpdateStreamEvent(0, delta, toolAccumulator, tracker, "msg-1", "test-model");
 

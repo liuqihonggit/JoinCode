@@ -75,7 +75,7 @@ public sealed class BridgePermissionCallbacksTests {
         var service = new BridgePermissionCallbackService(transport);
 
         service.SendRequest("req1", "ReadFile", new Dictionary<string, JsonElement>(),
-            "tool1", "test description");
+            ToolUseId.From("tool1"), "test description");
 
         Assert.Single(transport.WrittenMessages);
         Assert.Contains("permission_request", transport.WrittenMessages[0]);

@@ -1,4 +1,4 @@
-﻿namespace Abs.Tests.Ids;
+namespace Abs.Tests.Ids;
 
 /// <summary>
 /// 强类型 ID 的 JSON 线上契约 — 必须与历史裸字符串字段兼容（AOT 源码生成上下文）。
@@ -348,6 +348,46 @@ public sealed class TypedIdJsonContractTests {
         parsed!.Value.Should().Be("exec-y");
         parsed.ToString().Should().Be("exec-y");
     }
+
+    internal sealed record ToolUseRef {
+        public ToolUseId ToolUseId { get; init; } = ToolUseId.Empty;
+        public ToolUseId? OptionalToolUseId { get; init; }
+    }
+
+    [Fact]
+    public void ToolUseId_Serializes_AsBareString() {
+        var dto = new ToolUseRef { ToolUseId = ToolUseId.From("toolu_abc") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.ToolUseRef);
+        json.Should().Be("""{"toolUseId":"toolu_abc","optionalToolUseId":null}""");
+    }
+
+    [Fact]
+    public void ToolUseId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"toolUseId":"toolu_1","optionalToolUseId":"toolu_2"}""", PaneIdTestJsonContext.Default.ToolUseRef);
+        dto.Should().NotBeNull();
+        dto.ToolUseId.Should().Be(ToolUseId.From("toolu_1"));
+        dto.OptionalToolUseId.Should().Be(ToolUseId.From("toolu_2"));
+        var empty = JsonSerializer.Deserialize("""{"toolUseId":""}""", PaneIdTestJsonContext.Default.ToolUseRef);
+        empty!.ToolUseId.Should().Be(ToolUseId.Empty);
+        empty.OptionalToolUseId.Should().BeNull();
+    }
+
+    [Fact]
+    public void ToolUseId_NonStringJson_Throws() {
+        var act = () => JsonSerializer.Deserialize("""{"toolUseId":123}""", PaneIdTestJsonContext.Default.ToolUseRef);
+        act.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void ToolUseId_FromParseTryParse_NormalizesEmpty() {
+        ToolUseId.From(null).Should().Be(ToolUseId.Empty);
+        ToolUseId.From("").IsEmpty.Should().BeTrue();
+        ToolUseId.From("toolu_x").ToString().Should().Be("toolu_x");
+        ToolUseId.TryParse(null, out _).Should().BeFalse();
+        ToolUseId.TryParse("", out _).Should().BeFalse();
+        ToolUseId.TryParse("toolu_y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(ToolUseId.From("toolu_y"));
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -360,4 +400,5 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.AgentRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.SessionRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.ExecutionRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ToolUseRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

@@ -52,8 +52,8 @@ public sealed class AddCacheBreakpointsTests {
                 Role = "user",
                 Content = new List<AnthropicContentBlock>
                 {
-                    new AnthropicToolResultBlock { ToolUseId = "id1", Content = JsonElementHelper.FromString("result1") },
-                    new AnthropicToolResultBlock { ToolUseId = "id2", Content = JsonElementHelper.FromString("result2") }
+                    new AnthropicToolResultBlock { ToolUseId = ToolUseId.From("id1"), Content = JsonElementHelper.FromString("result1") },
+                    new AnthropicToolResultBlock { ToolUseId = ToolUseId.From("id2"), Content = JsonElementHelper.FromString("result2") }
                 }
             }
         };
@@ -134,7 +134,7 @@ public sealed class AddCacheBreakpointsTests {
                 Role = "user",
                 Content = new List<AnthropicContentBlock>
                 {
-                    new AnthropicToolResultBlock { ToolUseId = "id1", Content = JsonElementHelper.FromString("result1") }
+                    new AnthropicToolResultBlock { ToolUseId = ToolUseId.From("id1"), Content = JsonElementHelper.FromString("result1") }
                 }
             },
             new()
@@ -142,7 +142,7 @@ public sealed class AddCacheBreakpointsTests {
                 Role = "user",
                 Content = new List<AnthropicContentBlock>
                 {
-                    new AnthropicToolResultBlock { ToolUseId = "id2", Content = JsonElementHelper.FromString("result2") }
+                    new AnthropicToolResultBlock { ToolUseId = ToolUseId.From("id2"), Content = JsonElementHelper.FromString("result2") }
                 }
             }
         };

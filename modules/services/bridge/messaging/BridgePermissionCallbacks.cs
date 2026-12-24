@@ -37,7 +37,7 @@ public sealed class BridgePermissionCallbackService : IBridgePermissionCallbacks
     /// <param name="suggestions">权限建议列表(可选)</param>
     /// <param name="blockedPath">被阻止的路径(可选)</param>
     public void SendRequest(string requestId, string toolName, Dictionary<string, JsonElement> input,
-        string toolUseId, string description, List<PermissionCallbackUpdate>? suggestions = null, string? blockedPath = null) {
+        ToolUseId toolUseId, string description, List<PermissionCallbackUpdate>? suggestions = null, string? blockedPath = null) {
         var dto = new BridgePermissionRequestDto {
             RequestId = requestId,
             Request = new BridgePermissionRequestBodyDto {

@@ -22,7 +22,7 @@ public sealed record PermissionLogContext {
     /// <summary>
     /// 工具使用ID
     /// </summary>
-    public required string ToolUseId { get; init; }
+    public required ToolUseId ToolUseId { get; init; }
 
     /// <summary>
     /// 是否启用沙箱

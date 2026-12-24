@@ -15,7 +15,7 @@ public interface IChatContentReplacer {
     /// <summary>
     /// 持久化超大工具结果
     /// </summary>
-    ValueTask<string?> MaybePersistLargeToolResult(string toolName, string toolUseId, string content, SessionId sessionId);
+    ValueTask<string?> MaybePersistLargeToolResult(string toolName, ToolUseId toolUseId, string content, SessionId sessionId);
 
     /// <summary>
     /// 应用 per-message 预算

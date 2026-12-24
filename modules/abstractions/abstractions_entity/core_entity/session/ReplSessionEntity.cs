@@ -13,7 +13,7 @@ public sealed class ReplSessionEntity : ToolExecutionEntity {
     /// <summary>构造 ReplSessionEntity 实例。</summary>
     public ReplSessionEntity(
         string language = ReplLanguageEnumConstants.CSharp,
-        string? toolUseId = null,
+        ToolUseId? toolUseId = null,
         string? spanId = null,
         string? displayName = null,
         ObjectId sessionId = default)

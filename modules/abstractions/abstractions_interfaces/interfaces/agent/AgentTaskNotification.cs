@@ -11,7 +11,7 @@ public sealed class AgentTaskNotification {
     /// <summary>获取任务描述。</summary>
     public required string Description { get; init; }
     /// <summary>获取工具使用标识。</summary>
-    public string? ToolUseId { get; init; }
+    public ToolUseId? ToolUseId { get; init; }
     /// <summary>获取任务输出。</summary>
     public string? Output { get; init; }
     /// <summary>获取错误信息。</summary>
@@ -36,8 +36,8 @@ public sealed class AgentTaskNotification {
         var sb = new System.Text.StringBuilder();
         sb.AppendLine("<task-notification>");
         sb.Append("<task-id>").Append(TaskId).AppendLine("</task-id>");
-        if (!string.IsNullOrEmpty(ToolUseId))
-            sb.Append("<tool-use-id>").Append(ToolUseId).AppendLine("</tool-use-id>");
+        if (ToolUseId is { IsEmpty: false } toolUseId)
+            sb.Append("<tool-use-id>").Append(toolUseId.Value).AppendLine("</tool-use-id>");
         sb.Append("<status>").Append(Status).AppendLine("</status>");
         sb.Append("<summary>Agent \"").Append(Description).Append("\" ").Append(Status).AppendLine("</summary>");
         if (!string.IsNullOrEmpty(Output)) {

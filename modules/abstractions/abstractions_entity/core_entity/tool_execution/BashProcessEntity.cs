@@ -21,7 +21,7 @@ public sealed class BashProcessEntity : ToolExecutionEntity {
         int? processId = null,
         string? command = null,
         string? workingDirectory = null,
-        string? toolUseId = null,
+        ToolUseId? toolUseId = null,
         string? spanId = null,
         string? displayName = null,
         ObjectId sessionId = default)

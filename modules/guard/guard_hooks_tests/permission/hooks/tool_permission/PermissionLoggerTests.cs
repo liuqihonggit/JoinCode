@@ -152,7 +152,7 @@ public class PermissionLoggerTests {
             ToolName = "test_tool",
             Input = new Dictionary<string, JsonElement>(),
             MessageId = "msg_123",
-            ToolUseId = "tool_use_123",
+            ToolUseId = ToolUseId.From("tool_use_123"),
             WaitingForUserPermissionMs = 1500
         };
         var args = new AcceptDecisionArgs {
@@ -175,7 +175,7 @@ public class PermissionLoggerTests {
                 ["command"] = JsonElementHelper.FromString("echo test")
             },
             MessageId = "msg_123",
-            ToolUseId = "tool_use_123",
+            ToolUseId = ToolUseId.From("tool_use_123"),
             SandboxEnabled = true
         };
     }

@@ -36,7 +36,7 @@ public sealed class ContentReplacementServiceTests {
         state.Replacements.Should().ContainKey("tool_1");
 
         // newlyReplaced 应包含一条记录
-        newlyReplaced.Should().ContainSingle(r => r.ToolUseId == "tool_1");
+        newlyReplaced.Should().ContainSingle(r => r.ToolUseId == ToolUseId.From("tool_1"));
     }
 
     /// <summary>
@@ -128,7 +128,7 @@ public sealed class ContentReplacementServiceTests {
         var firstReplacement = result1.First(m => m.Role == MessageRole.Tool).Content;
 
         // newlyReplaced 应有记录
-        newlyReplaced1.Should().ContainSingle(r => r.ToolUseId == "tool_1");
+        newlyReplaced1.Should().ContainSingle(r => r.ToolUseId == ToolUseId.From("tool_1"));
 
         // 第二次调用: 应重新应用相同的替换字符串
         var (result2, newlyReplaced2) = await service.ApplyToolResultBudgetAsync(messages, state, SessionId.From("session1")).ConfigureAwait(true);
@@ -317,7 +317,7 @@ public sealed class ContentReplacementServiceTests {
             new()
             {
                 Kind = ContentReplacementRecordKind.ToolResult,
-                ToolUseId = "tool_1",
+                ToolUseId = ToolUseId.From("tool_1"),
                 Replacement = "<persisted-output>replaced1</persisted-output>",
             },
         };
@@ -355,7 +355,7 @@ public sealed class ContentReplacementServiceTests {
             new()
             {
                 Kind = ContentReplacementRecordKind.ToolResult,
-                ToolUseId = "tool_1",
+                ToolUseId = ToolUseId.From("tool_1"),
                 Replacement = "replaced1",
             },
         };
@@ -375,7 +375,7 @@ public sealed class ContentReplacementServiceTests {
         var fileService = new MockToolResultFileService();
         await using var service = CreateService();
 
-        var result = await service.MaybePersistLargeToolResult("TestTool", "id1", "", SessionId.From("session1"));
+        var result = await service.MaybePersistLargeToolResult("TestTool", ToolUseId.From("id1"), "", SessionId.From("session1"));
 
         result.Should().NotBeNull();
         result.Should().Contain("TestTool");
@@ -391,7 +391,7 @@ public sealed class ContentReplacementServiceTests {
         await using var service = CreateService();
 
         var smallContent = new string('a', 1000);
-        var result = await service.MaybePersistLargeToolResult("TestTool", "id1", smallContent, SessionId.From("session1"));
+        var result = await service.MaybePersistLargeToolResult("TestTool", ToolUseId.From("id1"), smallContent, SessionId.From("session1"));
 
         result.Should().BeNull();
     }
@@ -406,7 +406,7 @@ public sealed class ContentReplacementServiceTests {
         await using var service = CreateService();
 
         var largeContent = new string('x', 250_000);
-        var result = await service.MaybePersistLargeToolResult("TestTool", "id1", largeContent, SessionId.From("session1"));
+        var result = await service.MaybePersistLargeToolResult("TestTool", ToolUseId.From("id1"), largeContent, SessionId.From("session1"));
 
         result.Should().NotBeNull();
         result.Should().Contain("<persisted-output>");
@@ -438,7 +438,7 @@ public sealed class ContentReplacementServiceTests {
 
         // read 工具的阈值为 -1 (Infinity)，永不持久化
         var largeContent = new string('x', 250_000);
-        var result = await service.MaybePersistLargeToolResult("read", "id1", largeContent, SessionId.From("session1"));
+        var result = await service.MaybePersistLargeToolResult("read", ToolUseId.From("id1"), largeContent, SessionId.From("session1"));
 
         result.Should().BeNull();
     }
@@ -470,10 +470,10 @@ public sealed class ContentReplacementServiceTests {
     /// Mock IToolResultFileService — 模拟持久化到磁盘
     /// </summary>
     private sealed class MockToolResultFileService : IToolResultFileService {
-        public ValueTask<PersistedToolResult> PersistToolResult(SessionId sessionId, string toolUseId, string content) {
+        public ValueTask<PersistedToolResult> PersistToolResult(SessionId sessionId, ToolUseId toolUseId, string content) {
             var (preview, hasMore) = GeneratePreview(content, ContentReplacementConstants.PreviewSizeChars);
             return ValueTask.FromResult(new PersistedToolResult {
-                Filepath = $"/mock/tool-results/{sessionId}/{SanitizeFilename(toolUseId)}.txt",
+                Filepath = $"/mock/tool-results/{sessionId}/{SanitizeFilename(toolUseId.Value)}.txt",
                 OriginalSize = content.Length,
                 IsJson = false,
                 Preview = preview,
@@ -481,11 +481,11 @@ public sealed class ContentReplacementServiceTests {
             });
         }
 
-        public async Task<PersistedToolResult> PersistToolResultAsync(SessionId sessionId, string toolUseId, string content, CancellationToken cancellationToken = default) {
+        public async Task<PersistedToolResult> PersistToolResultAsync(SessionId sessionId, ToolUseId toolUseId, string content, CancellationToken cancellationToken = default) {
             return await PersistToolResult(sessionId, toolUseId, content);
         }
 
-        public ValueTask<string?> ReadToolResult(SessionId sessionId, string toolUseId) => ValueTask.FromResult<string?>(null);
+        public ValueTask<string?> ReadToolResult(SessionId sessionId, ToolUseId toolUseId) => ValueTask.FromResult<string?>(null);
 
         private static (string Preview, bool HasMore) GeneratePreview(string content, int maxChars) {
             if (content.Length <= maxChars) return (content, false);

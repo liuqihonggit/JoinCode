@@ -35,7 +35,7 @@ public sealed partial class BashSystemActuator : SystemActuatorBase {
         ISandboxManager? sandboxManager = null,
         IPreventSleepService? preventSleepService = null,
         ShellExecutionConfig? config = null,
-        string? toolUseId = null,
+        ToolUseId? toolUseId = null,
         string? spanId = null)
         : base(SystemActuatorKind.Bash, fs, logger, sandboxManager, preventSleepService, config, toolUseId, spanId) {
         _probeService = probeService;

@@ -178,13 +178,13 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
             _pending.ToolInputs.TryGetValue(toolCallId ?? string.Empty, out var toolArgs);
             _pending.PermissionDenials.Add(new Cli.Output.SdkPermissionDenial {
                 ToolName = toolName,
-                ToolUseId = toolCallId ?? string.Empty,
+                ToolUseId = ToolUseId.From(toolCallId),
                 ToolInput = ParseInputToJsonElement(toolArgs)
             });
         }
         if (_agentMode) {
             _pending.ToolResults.Add(new Cli.Output.SdkToolResultBlock {
-                ToolUseId = toolCallId ?? string.Empty,
+                ToolUseId = ToolUseId.From(toolCallId),
                 Content = resultText ?? string.Empty,
                 IsError = isError
             });
@@ -220,7 +220,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
         if (_agentMode) {
             WriteSdkJson(Cli.Output.SdkToolProgressMessage.Create(_session.SessionId) with {
                 ToolName = toolName,
-                ToolUseId = _currentToolCallId ?? string.Empty,
+                ToolUseId = ToolUseId.From(_currentToolCallId),
                 ElapsedTimeSeconds = _toolStartTimestamp > 0 ? System.Diagnostics.Stopwatch.GetElapsedTime(_toolStartTimestamp).TotalSeconds : 0,
             });
         } else {
@@ -332,7 +332,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>任务开始 — NDJSON 模式输出 SdkTaskStartedMessage</summary>
-    public void OnTaskStarted(TaskId taskId, string description, string? toolUseId = null, string? taskType = null, string? workflowName = null, string? prompt = null) {
+    public void OnTaskStarted(TaskId taskId, string description, ToolUseId? toolUseId = null, string? taskType = null, string? workflowName = null, string? prompt = null) {
         if (_agentMode) {
             EnsureSystemInit();
             var msg = Cli.Output.SdkTaskStartedMessage.Create(_session.SessionId, taskId, description);
@@ -341,7 +341,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>任务进度 — NDJSON 模式输出 SdkTaskProgressMessage</summary>
-    public void OnTaskProgress(TaskId taskId, string description, string? toolUseId = null, string? lastToolName = null, string? summary = null) {
+    public void OnTaskProgress(TaskId taskId, string description, ToolUseId? toolUseId = null, string? lastToolName = null, string? summary = null) {
         if (_agentMode) {
             EnsureSystemInit();
             var msg = Cli.Output.SdkTaskProgressMessage.Create(_session.SessionId, taskId, description);
@@ -350,7 +350,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>任务完成通知 — NDJSON 模式输出 SdkTaskNotificationMessage</summary>
-    public void OnTaskNotification(TaskId taskId, string status, string summary, string? toolUseId = null, string? outputFile = null) {
+    public void OnTaskNotification(TaskId taskId, string status, string summary, ToolUseId? toolUseId = null, string? outputFile = null) {
         if (_agentMode) {
             EnsureSystemInit();
             var msg = Cli.Output.SdkTaskNotificationMessage.Create(_session.SessionId, taskId, status, summary);
@@ -439,7 +439,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>流式事件透传 — --include-partial-messages 启用时输出 SdkStreamEventMessage</summary>
-    public void OnStreamEvent(System.Text.Json.JsonElement eventJson, string? parentToolUseId = null) {
+    public void OnStreamEvent(System.Text.Json.JsonElement eventJson, ToolUseId? parentToolUseId = null) {
         if (_agentMode && _session.IncludePartialMessages) {
             EnsureSystemInit();
             WriteSdkJson(Cli.Output.SdkStreamEventMessage.Create(_session.SessionId, eventJson, parentToolUseId));

@@ -72,7 +72,7 @@ public sealed class ToolTaskHostTests {
 
         sink.Report(new ToolProgressData {
             ProgressType = "write_progress",
-            ToolUseId = "call-1",
+            ToolUseId = ToolUseId.From("call-1"),
             Message = "已写入 50%",
         });
         var snapshot = host.TryGet(handle.TaskId);

@@ -42,7 +42,7 @@ public class PermissionHookExecutorTests {
 
         var results = new List<PermissionHookResult>();
         await foreach (var result in _executor.ExecuteHooksAsync(
-            "test-tool", "tool-1", new Dictionary<string, JsonElement>(), null, null)) {
+            "test-tool", ToolUseId.From("tool-1"), new Dictionary<string, JsonElement>(), null, null)) {
             results.Add(result);
         }
 
@@ -63,7 +63,7 @@ public class PermissionHookExecutorTests {
 
         var results = new List<PermissionHookResult>();
         await foreach (var result in _executor.ExecuteHooksAsync(
-            "test-tool", "tool-1", new Dictionary<string, JsonElement>(), null, null)) {
+            "test-tool", ToolUseId.From("tool-1"), new Dictionary<string, JsonElement>(), null, null)) {
             results.Add(result);
         }
 
@@ -79,7 +79,7 @@ public class PermissionHookExecutorTests {
 
         var results = new List<PermissionHookResult>();
         await foreach (var result in _executor.ExecuteHooksAsync(
-            "test-tool", "tool-1", new Dictionary<string, JsonElement>(), null, null)) {
+            "test-tool", ToolUseId.From("tool-1"), new Dictionary<string, JsonElement>(), null, null)) {
             results.Add(result);
         }
 

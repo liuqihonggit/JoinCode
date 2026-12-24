@@ -26,7 +26,7 @@ public sealed class SleepEntity : ToolExecutionEntity {
     public SleepEntity(
         int durationSeconds = 0,
         string? reason = null,
-        string? toolUseId = null,
+        ToolUseId? toolUseId = null,
         string? spanId = null,
         string? displayName = null,
         ObjectId sessionId = default)

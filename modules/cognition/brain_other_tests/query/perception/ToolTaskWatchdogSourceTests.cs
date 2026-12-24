@@ -57,7 +57,7 @@ public sealed class ToolTaskWatchdogSourceTests {
             LastProgressAt = now - TimeSpan.FromMinutes(10),
             LastProgress = new ToolProgressData {
                 ProgressType = "bash_progress",
-                ToolUseId = "call-shell",
+                ToolUseId = ToolUseId.From("call-shell"),
                 Message = "build output",
                 Extra = new Dictionary<string, System.Text.Json.JsonElement> {
                     ["taskId"] = System.Text.Json.JsonSerializer.SerializeToElement("shell-1"),
@@ -211,7 +211,7 @@ public sealed class ToolTaskWatchdogSourceTests {
             ProgressMessage = "still building",
             LastProgress = new ToolProgressData {
                 ProgressType = "bash_progress",
-                ToolUseId = "call-shell",
+                ToolUseId = ToolUseId.From("call-shell"),
                 Message = "still building",
             },
         };

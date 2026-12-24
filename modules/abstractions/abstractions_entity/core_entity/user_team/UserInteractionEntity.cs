@@ -18,7 +18,7 @@ public sealed class UserInteractionEntity : ToolExecutionEntity {
     /// <param name="sessionId">会话标识。</param>
     public UserInteractionEntity(
         string? question = null,
-        string? toolUseId = null,
+        ToolUseId? toolUseId = null,
         string? spanId = null,
         string? displayName = null,
         ObjectId sessionId = default)

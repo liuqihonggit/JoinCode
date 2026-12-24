@@ -96,7 +96,7 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
         ISandboxManager? sandboxManager = null,
         IPreventSleepService? preventSleepService = null,
         ShellExecutionConfig? config = null,
-        string? toolUseId = null,
+        ToolUseId? toolUseId = null,
         string? spanId = null)
         : base(ObjectType.Executor, kind.Id, toolUseId, spanId, GetCachedCapability(kind).DisplayName) {
         _kind = kind;

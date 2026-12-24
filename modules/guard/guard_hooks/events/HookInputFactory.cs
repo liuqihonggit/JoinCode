@@ -16,7 +16,7 @@ public static class HookInputFactory {
     public static HookInput ForToolUse(
         HookEvent hookEvent,
         string toolName,
-        string toolUseId,
+        ToolUseId toolUseId,
         Dictionary<string, JsonElement> input,
         SessionId? sessionId = null) {
         return new HookInput {
@@ -27,7 +27,7 @@ public static class HookInputFactory {
             SessionId = sessionId,
             Payload = new Dictionary<string, JsonElement> {
                 [nameof(toolName)] = JsonElementHelper.FromString(toolName),
-                [nameof(toolUseId)] = JsonElementHelper.FromString(toolUseId),
+                [nameof(toolUseId)] = JsonElementHelper.FromString(toolUseId.Value),
                 ["input"] = JsonSerializer.SerializeToElement(input, HooksJsonContext.Default.DictionaryStringJsonElement)
             }
         };
@@ -75,7 +75,7 @@ public static class HookInputFactory {
     /// <returns>组装完成的 HookInput 实例</returns>
     public static HookInput ForPermissionRequest(
         string toolName,
-        string toolUseId,
+        ToolUseId toolUseId,
         Dictionary<string, JsonElement> input,
         string? permissionMode = null,
         List<PermissionUpdate>? suggestions = null,
@@ -88,7 +88,7 @@ public static class HookInputFactory {
             SessionId = sessionId,
             Payload = new Dictionary<string, JsonElement> {
                 [nameof(toolName)] = JsonElementHelper.FromString(toolName),
-                [nameof(toolUseId)] = JsonElementHelper.FromString(toolUseId),
+                [nameof(toolUseId)] = JsonElementHelper.FromString(toolUseId.Value),
                 ["input"] = JsonSerializer.SerializeToElement(input, HooksJsonContext.Default.DictionaryStringJsonElement),
                 ["permissionMode"] = JsonElementHelper.FromString(permissionMode),
                 ["suggestions"] = suggestions != null

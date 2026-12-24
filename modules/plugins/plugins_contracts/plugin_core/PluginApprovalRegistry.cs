@@ -58,7 +58,7 @@ public sealed class PluginApprovalRequest {
     public ApprovalRequestId RequestId { get; }
 
     /// <summary>插件 ID</summary>
-    public string PluginId { get; }
+    public PluginId PluginId { get; }
 
     /// <summary>请求原因</summary>
     public string? Reason { get; }
@@ -75,7 +75,7 @@ public sealed class PluginApprovalRequest {
     /// <summary>拒绝反馈（拒绝后设置）</summary>
     public string? Feedback { get; private set; }
 
-    internal PluginApprovalRequest(ApprovalRequestId requestId, string pluginId, string? reason, DateTimeOffset createdAt) {
+    internal PluginApprovalRequest(ApprovalRequestId requestId, PluginId pluginId, string? reason, DateTimeOffset createdAt) {
         RequestId = requestId;
         PluginId = pluginId;
         Reason = reason;
@@ -113,7 +113,7 @@ public sealed class PluginApprovalRegistry {
     public ApprovalRequestId MintId() => new(Interlocked.Increment(ref _counter));
 
     /// <summary>创建待审批请求</summary>
-    public PluginApprovalRequest ArmRequest(string pluginId, string? reason = null) {
+    public PluginApprovalRequest ArmRequest(PluginId pluginId, string? reason = null) {
         var id = MintId();
         var now = _clock?.Invoke() ?? DateTimeOffset.UtcNow;
         var req = new PluginApprovalRequest(id, pluginId, reason, now);
@@ -144,7 +144,7 @@ public sealed class PluginApprovalRegistry {
     /// <param name="pluginId">插件标识。</param>
     /// <param name="request">待审批请求（找到时非 null）。</param>
     /// <returns>true=存在待审批请求。</returns>
-    public bool TryGetPendingRequestFor(string pluginId, [NotNullWhen(true)] out PluginApprovalRequest? request) {
+    public bool TryGetPendingRequestFor(PluginId pluginId, [NotNullWhen(true)] out PluginApprovalRequest? request) {
         foreach (var req in Volatile.Read(ref _requests).Values) {
             if (req.PluginId == pluginId && req.State == ApprovalState.Pending) {
                 request = req;

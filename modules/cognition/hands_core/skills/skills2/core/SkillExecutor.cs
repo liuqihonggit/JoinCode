@@ -120,7 +120,7 @@ public sealed partial class SkillExecutor {
             stepStopwatch.Stop();
 
             return new StepResult {
-                StepId = step.Id,
+                StepId = StepId.From(step.Id),
                 IsSuccess = true,
                 Output = output,
                 ExecutionTime = stepStopwatch.Elapsed
@@ -129,7 +129,7 @@ public sealed partial class SkillExecutor {
             stepStopwatch.Stop();
 
             return new StepResult {
-                StepId = step.Id,
+                StepId = StepId.From(step.Id),
                 IsSuccess = false,
                 Error = ex.Message,
                 ExecutionTime = stepStopwatch.Elapsed

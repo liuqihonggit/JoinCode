@@ -11,5 +11,5 @@ public interface IAgentNameIndex {
     void Unregister(AgentId agentId, string name, string task, string? displayName);
 
     /// <summary>按名称查找 agentId — O(1) 字典查找</summary>
-    string? Find(string name);
+    AgentId? Find(string name);
 }

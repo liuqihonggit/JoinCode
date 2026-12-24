@@ -154,7 +154,7 @@ internal sealed class TestRouterActor : RouterActor<string> {
 
     /// <summary>添加测试用 Worker 并返回句柄</summary>
     public async ValueTask<ChildActorHandle> AddTestWorkerAsync(string id) {
-        return await AddWorkerAsync(id, _ => new ValueTask<IAsyncDisposable>(new TestWorker(id)));
+        return await AddWorkerAsync(WorkerId.From(id), _ => new ValueTask<IAsyncDisposable>(new TestWorker(id)));
     }
 
     /// <summary>暴露 Watch 供测试调用</summary>

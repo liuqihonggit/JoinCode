@@ -30,14 +30,14 @@ internal sealed class TeamMessageDispatcher {
     /// <para>Private → 仅 ToAgentId</para>
     /// <para>Hidden → 空列表（仅持久化不投递）</para>
     /// </summary>
-    public IReadOnlyList<string> FilterRecipientsByVisibility(TeamId teamId, TeamMessage message) {
-        if (message.Visibility == MessageVisibility.Hidden) return Array.Empty<string>();
+    public IReadOnlyList<AgentId> FilterRecipientsByVisibility(TeamId teamId, TeamMessage message) {
+        if (message.Visibility == MessageVisibility.Hidden) return Array.Empty<AgentId>();
 
         if (message.Visibility == MessageVisibility.Private) {
-            return message.ToAgentId is not null ? new[] { message.ToAgentId } : Array.Empty<string>();
+            return message.ToAgentId is not null ? new[] { message.ToAgentId.Value } : Array.Empty<AgentId>();
         }
 
-        if (!_registry.TryGetRoom(teamId, out var room)) return Array.Empty<string>();
+        if (!_registry.TryGetRoom(teamId, out var room)) return Array.Empty<AgentId>();
         var members = room.Members;
 
         if (message.Visibility == MessageVisibility.AdminOnly) {
@@ -45,11 +45,10 @@ internal sealed class TeamMessageDispatcher {
             var team = room.Info;
             return members
                 .Where(m => m.Value != message.SenderId && IsAdminOrOwner(m, details, team))
-                .Select(m => m.Value)
                 .ToList();
         }
 
-        return members.Where(m => m.Value != message.SenderId).Select(m => m.Value).ToList();
+        return members.Where(m => m.Value != message.SenderId).ToList();
     }
 
     /// <summary>
@@ -75,7 +74,7 @@ internal sealed class TeamMessageDispatcher {
         if (_mailboxService is not null && sessionId is not null) {
             var tasks = targetAgentIds
                 .Select(m => _mailboxService.SendAsync(new MailboxSendRequest {
-                    FromAgentId = message.SenderId,
+                    FromAgentId = AgentId.From(message.SenderId),
                     ToAgentId = m,
                     MessageType = message.MessageType,
                     Content = message.Content,
@@ -92,8 +91,8 @@ internal sealed class TeamMessageDispatcher {
 
         if (_mailboxHub is not null) {
             var coordinatorMsg = new CoordinatorMessage {
-                FromAgentId = message.SenderId,
-                ToAgentId = message.Visibility == MessageVisibility.Private ? message.ToAgentId ?? "" : "broadcast",
+                FromAgentId = AgentId.From(message.SenderId),
+                ToAgentId = message.ToAgentId ?? AgentId.From("broadcast"),
                 MessageType = message.MessageType,
                 Content = message.Content,
                 Visibility = message.Visibility,
@@ -111,14 +110,14 @@ internal sealed class TeamMessageDispatcher {
     /// 持久化直发消息到文件邮箱与 MailboxHub
     /// </summary>
     public async Task PersistDirectMessageToMailboxAsync(
-        string targetAgentId, string senderId, string content, string messageType, TeamId teamId,
+        AgentId targetAgentId, string senderId, string content, string messageType, TeamId teamId,
         CancellationToken cancellationToken) {
         var sessionId = _registry.TryGetRoom(teamId, out var room) ? room.SessionId : null;
 
         if (_mailboxService is not null && sessionId is not null) {
             try {
                 await _mailboxService.SendAsync(new MailboxSendRequest {
-                    FromAgentId = senderId,
+                    FromAgentId = AgentId.From(senderId),
                     ToAgentId = targetAgentId,
                     MessageType = messageType,
                     Content = content,
@@ -131,14 +130,14 @@ internal sealed class TeamMessageDispatcher {
 
         if (_mailboxHub is not null) {
             var coordinatorMsg = new CoordinatorMessage {
-                FromAgentId = senderId,
+                FromAgentId = AgentId.From(senderId),
                 ToAgentId = targetAgentId,
                 MessageType = messageType,
                 Content = content,
             };
 
             try {
-                await _mailboxHub.SendAsync(AgentId.From(targetAgentId), coordinatorMsg, cancellationToken).ConfigureAwait(false);
+                await _mailboxHub.SendAsync(targetAgentId, coordinatorMsg, cancellationToken).ConfigureAwait(false);
             } catch (Exception ex2) when (ex2 is not OperationCanceledException) {
                 _logger?.LogWarning(ex2, "直发消息到 MailboxHub 失败");
             }

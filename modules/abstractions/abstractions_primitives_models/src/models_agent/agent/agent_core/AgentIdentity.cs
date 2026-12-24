@@ -21,5 +21,5 @@ public readonly record struct TeamIdentity(
 /// 消息端点身份 — CoordinatorMessage 的 From/To AgentId 对
 /// </summary>
 public readonly record struct MessageEndpoints(
-    string FromAgentId,
-    string ToAgentId);
+    AgentId FromAgentId,
+    AgentId ToAgentId);

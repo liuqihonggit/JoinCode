@@ -67,7 +67,7 @@ public sealed class SwitchCommand : ChatCommandBase {
         if (current is null) {
             TerminalHelper.WriteLine("当前模式: 显示全部子代理输出");
         } else {
-            TerminalHelper.WriteLine($"当前模式: 只看子代理 {current} 的输出");
+            TerminalHelper.WriteLine($"当前模式: 只看子代理 {current.Value} 的输出");
         }
 
         var agents = outputManager.GetActiveAgents();
@@ -76,7 +76,7 @@ public sealed class SwitchCommand : ChatCommandBase {
         } else {
             TerminalHelper.WriteLine("活跃子代理:");
             foreach (var agent in agents) {
-                var marker = string.Equals(agent.AgentId.Value, current, StringComparison.OrdinalIgnoreCase) ? " *" : "";
+                var marker = agent.AgentId == current ? " *" : "";
                 TerminalHelper.WriteLine($"  {agent.DisplayName ?? agent.AgentId.Value}{marker}");
             }
             TerminalHelper.WriteLine("  (* = 当前选中)");

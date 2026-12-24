@@ -33,5 +33,5 @@ public sealed record AgentProfile {
     public GoalId? GoalId { get; init; }
 
     /// <summary>图节点标识。</summary>
-    public string? GraphNodeId { get; init; }
+    public NodeId? GraphNodeId { get; init; }
 }

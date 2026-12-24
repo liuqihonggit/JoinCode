@@ -78,7 +78,7 @@ public sealed class DefenderAgent : ReasoningAgent {
                 action.TokensUsed = promptTokens;
             }
 
-            await SendMessageAsync(AgentRole.Judge.ToValue(), "counter_evidence_submitted",
+            await SendMessageAsync(AgentId.From(AgentRole.Judge.ToValue()), "counter_evidence_submitted",
                 $"辩方对 {targets.Count} 个项目提交了 {action.CounterEvidence.Count} 条反驳和 {action.Doubts.Count} 个质疑", ct).ConfigureAwait(false);
         }
 

@@ -147,11 +147,11 @@ internal sealed class DshTerminalRpcHandlers {
     }
 
     /// <summary>校验 attachment ID（返回非空值）</summary>
-    private static string RequireAttachment(string? attachmentId, string method) {
-        if (string.IsNullOrWhiteSpace(attachmentId)) {
+    private static string RequireAttachment(AttachmentId? attachmentId, string method) {
+        if (attachmentId is null || attachmentId.Value.IsEmpty) {
             throw new DshTerminalException("terminal/rejected", $"{method} 缺少 attachmentId；请重新打开终端面板以建立可写连接");
         }
-        return attachmentId;
+        return attachmentId.Value.Value;
     }
 
     /// <summary>把收到的 args 原样摘出（截断），供拒绝提示里指认到底传了什么</summary>

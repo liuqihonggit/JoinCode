@@ -71,7 +71,7 @@ public static class ToolGroupDeclaration {
     /// <param name="groupId">工具组 ID。</param>
     /// <returns>启用返回 <see langword="true"/>。</returns>
     public static bool IsEnabled(ResolvedProfile? profile, string groupId) =>
-        ConsumerDeclaration.IsEnabled(profile, ConsumerId, groupId);
+        ConsumerDeclaration.IsEnabled(profile, ConsumerId, NodeId.From(groupId));
 
     /// <summary>
     /// 取当前 profile 下启用的工具组 ID。

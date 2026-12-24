@@ -75,7 +75,7 @@ public sealed class DToTStateMachineTests {
         var result = await RunAsync(new FakeProbes { Hits = 2 }, "实现增量编译优化", null).ConfigureAwait(true);
 
         result.Terminal.Should().Be(DToTTerminal.Suspended);
-        result.SuspendNodeId.Should().Be("dtot.clarify.intent");
+        result.SuspendNodeId.Should().Be(NodeId.From("dtot.clarify.intent"));
         result.OutputText.Should().Contain("Q1 purpose");
         result.Snapshot.S3Turns.Should().Be(1);
     }
@@ -122,7 +122,7 @@ public sealed class DToTStateMachineTests {
         var snapshot = new DToTStateSnapshot(
             SessionId,
             StateId,
-            "dtot.echo",
+            NodeId.From("dtot.echo"),
             new Dictionary<string, FactValue>(StringComparer.Ordinal) { [DToTFacts.TaskDescription] = FactValue.FromString("实现增量编译优化") },
             [],
             [],
@@ -145,7 +145,7 @@ public sealed class DToTStateMachineTests {
         var snapshot = new DToTStateSnapshot(
             SessionId,
             StateId,
-            "dtot.echo",
+            NodeId.From("dtot.echo"),
             new Dictionary<string, FactValue>(StringComparer.Ordinal) { [DToTFacts.TaskDescription] = FactValue.FromString("实现增量编译优化") },
             [],
             [],
@@ -168,7 +168,7 @@ public sealed class DToTStateMachineTests {
         var snapshot = new DToTStateSnapshot(
             SessionId,
             StateId,
-            "dtot.dispatch",
+            NodeId.From("dtot.dispatch"),
             new Dictionary<string, FactValue>(StringComparer.Ordinal) { [DToTFacts.TaskDescription] = FactValue.FromString("实现增量编译优化") },
             [],
             [],
@@ -194,7 +194,7 @@ public sealed class DToTStateMachineTests {
 
         second.Terminal.Should().Be(DToTTerminal.Pass);
         second.Snapshot.S3Turns.Should().Be(0, "放弃 S3 追问后不得在下一轮继续按 S3 答案解析");
-        second.Snapshot.CurrentNodeId.Should().NotBe("dtot.clarify.intent");
+        second.Snapshot.CurrentNodeId.Should().NotBe(NodeId.From("dtot.clarify.intent"));
         second.Snapshot.Facts[DToTFacts.TaskDescription].StringValue.Should().Be("实现增量编译优化");
         probes.HistoryCalls.Should().Be(1, "第二轮方向确认不再重跑探针");
     }
@@ -207,7 +207,7 @@ public sealed class DToTStateMachineTests {
 
         var second = await RunAsync(probes, "我不知道", first.Snapshot).ConfigureAwait(true);
         second.Terminal.Should().Be(DToTTerminal.Suspended);
-        second.SuspendNodeId.Should().Be("dtot.clarify.fallback");
+        second.SuspendNodeId.Should().Be(NodeId.From("dtot.clarify.fallback"));
         second.OutputText.Should().Contain("未能识别");
 
         var third = await RunAsync(probes, "还是不知道", second.Snapshot).ConfigureAwait(true);

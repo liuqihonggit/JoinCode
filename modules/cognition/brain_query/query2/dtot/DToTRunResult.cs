@@ -7,6 +7,6 @@ namespace Core.Query.DToT;
 /// <param name="Snapshot">本次运行结束时的状态快照。</param>
 internal sealed record DToTRunResult(
     DToTTerminal Terminal,
-    string? SuspendNodeId,
+    NodeId? SuspendNodeId,
     string? OutputText,
     DToTStateSnapshot Snapshot);

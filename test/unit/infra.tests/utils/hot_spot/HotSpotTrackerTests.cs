@@ -13,12 +13,12 @@ public sealed class HotSpotTrackerTests
     }
 
     private static FileModifyIntent MakeIntent(string path, ModifyIntent intent, string workerId) =>
-        new() { FilePath = path, Intent = intent, WorkerId = workerId, ReportedAt = DateTimeOffset.UtcNow };
+        new() { FilePath = path, Intent = intent, WorkerId = WorkerId.From(workerId), ReportedAt = DateTimeOffset.UtcNow };
 
     [Fact]
     public async Task IsHotSpot_HotFileOneContractClaim_ShouldTrigger()
     {
-        await _collector.ReportAsync("w1", [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
 
         _sut.IsHotSpot("src/Abstractions/IFoo.cs").Should().BeTrue("热文件1个契约认领即触发（阈值=1）");
     }
@@ -26,7 +26,7 @@ public sealed class HotSpotTrackerTests
     [Fact]
     public async Task IsHotSpot_HotFileCaptainOnly_ShouldNotTrigger()
     {
-        await _collector.ReportAsync("captain", [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "captain")]);
+        await _collector.ReportAsync(WorkerId.From("captain"), [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "captain")]);
 
         _sut.IsHotSpot("src/Abstractions/IFoo.cs").Should().BeFalse("队长修改不计入认领集合");
     }
@@ -34,7 +34,7 @@ public sealed class HotSpotTrackerTests
     [Fact]
     public async Task IsHotSpot_HotFileInternalOnly_ShouldNotTrigger()
     {
-        await _collector.ReportAsync("w1", [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.InternalChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.InternalChange, "w1")]);
 
         _sut.IsHotSpot("src/Abstractions/IFoo.cs").Should().BeFalse("内部修改不触发热点");
     }
@@ -42,7 +42,7 @@ public sealed class HotSpotTrackerTests
     [Fact]
     public async Task IsHotSpot_NormalFileOneContractClaim_ShouldNotTrigger()
     {
-        await _collector.ReportAsync("w1", [MakeIntent("src/utils/helper.cs", ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent("src/utils/helper.cs", ModifyIntent.ContractChange, "w1")]);
 
         _sut.IsHotSpot("src/utils/helper.cs").Should().BeFalse("非热文件1个契约认领未达阈值3");
     }
@@ -51,9 +51,9 @@ public sealed class HotSpotTrackerTests
     public async Task IsHotSpot_NormalFileThreeContractClaims_ShouldTrigger()
     {
         var file = "src/utils/helper.cs";
-        await _collector.ReportAsync("w1", [MakeIntent(file, ModifyIntent.ContractChange, "w1")]);
-        await _collector.ReportAsync("w2", [MakeIntent(file, ModifyIntent.ContractChange, "w2")]);
-        await _collector.ReportAsync("w3", [MakeIntent(file, ModifyIntent.ContractChange, "w3")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent(file, ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w2"), [MakeIntent(file, ModifyIntent.ContractChange, "w2")]);
+        await _collector.ReportAsync(WorkerId.From("w3"), [MakeIntent(file, ModifyIntent.ContractChange, "w3")]);
 
         _sut.IsHotSpot(file).Should().BeTrue("非热文件3个契约认领达阈值触发");
     }
@@ -62,8 +62,8 @@ public sealed class HotSpotTrackerTests
     public async Task IsHotSpot_NormalFileTwoContractClaims_ShouldNotTrigger()
     {
         var file = "src/utils/helper.cs";
-        await _collector.ReportAsync("w1", [MakeIntent(file, ModifyIntent.ContractChange, "w1")]);
-        await _collector.ReportAsync("w2", [MakeIntent(file, ModifyIntent.ContractChange, "w2")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent(file, ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w2"), [MakeIntent(file, ModifyIntent.ContractChange, "w2")]);
 
         _sut.IsHotSpot(file).Should().BeFalse("非热文件2个契约认领未达阈值3");
     }
@@ -72,8 +72,8 @@ public sealed class HotSpotTrackerTests
     public async Task IsHotSpot_CaptainAndWorkerOnHotFile_OnlyWorkerCounts()
     {
         var file = "src/Abstractions/IFoo.cs";
-        await _collector.ReportAsync("captain", [MakeIntent(file, ModifyIntent.ContractChange, "captain")]);
-        await _collector.ReportAsync("w1", [MakeIntent(file, ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("captain"), [MakeIntent(file, ModifyIntent.ContractChange, "captain")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent(file, ModifyIntent.ContractChange, "w1")]);
 
         var info = _sut.GetHotSpotInfo(file);
         info.ContractClaimCount.Should().Be(1, "队长不计入，只有w1");
@@ -84,9 +84,9 @@ public sealed class HotSpotTrackerTests
     public async Task IsHotSpot_MixedIntent_OnlyContractTriggers()
     {
         var file = "src/utils/helper.cs";
-        await _collector.ReportAsync("w1", [MakeIntent(file, ModifyIntent.InternalChange, "w1")]);
-        await _collector.ReportAsync("w2", [MakeIntent(file, ModifyIntent.InternalChange, "w2")]);
-        await _collector.ReportAsync("w3", [MakeIntent(file, ModifyIntent.InternalChange, "w3")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent(file, ModifyIntent.InternalChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w2"), [MakeIntent(file, ModifyIntent.InternalChange, "w2")]);
+        await _collector.ReportAsync(WorkerId.From("w3"), [MakeIntent(file, ModifyIntent.InternalChange, "w3")]);
 
         _sut.IsHotSpot(file).Should().BeFalse("3个内部修改不触发热点");
     }
@@ -95,9 +95,9 @@ public sealed class HotSpotTrackerTests
     public async Task GetHotSpotInfo_ReturnsCorrectCounts()
     {
         var file = "src/Abstractions/IFoo.cs";
-        await _collector.ReportAsync("w1", [MakeIntent(file, ModifyIntent.ContractChange, "w1")]);
-        await _collector.ReportAsync("w2", [MakeIntent(file, ModifyIntent.InternalChange, "w2")]);
-        await _collector.ReportAsync("captain", [MakeIntent(file, ModifyIntent.ContractChange, "captain")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent(file, ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w2"), [MakeIntent(file, ModifyIntent.InternalChange, "w2")]);
+        await _collector.ReportAsync(WorkerId.From("captain"), [MakeIntent(file, ModifyIntent.ContractChange, "captain")]);
 
         var info = _sut.GetHotSpotInfo(file);
 
@@ -112,8 +112,8 @@ public sealed class HotSpotTrackerTests
     [Fact]
     public async Task GetHotSpotFiles_ReturnsAllTriggeredFiles()
     {
-        await _collector.ReportAsync("w1", [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
-        await _collector.ReportAsync("w2", [MakeIntent("src/Abstractions/IBar.cs", ModifyIntent.ContractChange, "w2")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w2"), [MakeIntent("src/Abstractions/IBar.cs", ModifyIntent.ContractChange, "w2")]);
 
         var hotSpots = _sut.GetHotSpotFiles();
 
@@ -125,8 +125,8 @@ public sealed class HotSpotTrackerTests
     [Fact]
     public async Task GetHotSpotFiles_ExcludesNonHotSpots()
     {
-        await _collector.ReportAsync("w1", [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
-        await _collector.ReportAsync("w1", [MakeIntent("src/utils/helper.cs", ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent("src/utils/helper.cs", ModifyIntent.ContractChange, "w1")]);
 
         var hotSpots = _sut.GetHotSpotFiles();
 
@@ -139,7 +139,7 @@ public sealed class HotSpotTrackerTests
     {
         _sut.SetThresholds(hotFileThreshold: 2, normalFileThreshold: 5);
 
-        await _collector.ReportAsync("w1", [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
 
         _sut.IsHotSpot("src/Abstractions/IFoo.cs").Should().BeFalse("热文件阈值改为2，1个认领不触发");
     }
@@ -154,7 +154,7 @@ public sealed class HotSpotTrackerTests
     [Fact]
     public async Task Clear_RemovesAllIntents()
     {
-        await _collector.ReportAsync("w1", [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
         _sut.IsHotSpot("src/Abstractions/IFoo.cs").Should().BeTrue();
 
         await _sut.ClearAsync();
@@ -167,7 +167,7 @@ public sealed class HotSpotTrackerTests
     public async Task IsHotSpot_DuplicateWorkerClaims_CountedOnce()
     {
         var file = "src/Abstractions/IFoo.cs";
-        await _collector.ReportAsync("w1", [
+        await _collector.ReportAsync(WorkerId.From("w1"), [
             MakeIntent(file, ModifyIntent.ContractChange, "w1"),
             MakeIntent(file, ModifyIntent.ContractChange, "w1")
         ]);

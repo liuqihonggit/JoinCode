@@ -106,7 +106,7 @@ public sealed partial class MailboxHub : IMailboxHub {
             break;
             case MailboxKind.File:
             foreach (var agentId in _inProcess.GetRegisteredAgents()) {
-                if (agentId.Value != message.FromAgentId)
+                if (agentId != message.FromAgentId)
                     await SendToFileMailboxAsync(agentId, message, ct).ConfigureAwait(false);
             }
             break;
@@ -132,14 +132,14 @@ public sealed partial class MailboxHub : IMailboxHub {
 
         if (_fileMailbox is not null) {
             foreach (var agentId in _inProcess.GetRegisteredAgents()) {
-                if (agentId.Value != message.FromAgentId)
+                if (agentId != message.FromAgentId)
                     await SendToFileMailboxAsync(agentId, message, ct).ConfigureAwait(false);
             }
         }
 
         foreach (var (kind, mailbox) in _extraChannels) {
             try {
-                mailbox.TellBroadcast(message, AgentId.From(message.FromAgentId));
+                mailbox.TellBroadcast(message, message.FromAgentId);
             } catch (Exception ex) when (ex is not OperationCanceledException) {
                 _logger?.LogWarning(ex, "MailboxHub: broadcast failed on {Kind}", kind);
             }
@@ -163,17 +163,17 @@ public sealed partial class MailboxHub : IMailboxHub {
             return;
 
             case MessageVisibility.Private:
-            if (string.IsNullOrEmpty(message.ToAgentId)) {
+            if (message.ToAgentId.IsEmpty) {
                 _logger?.LogWarning("MailboxHub: private message {MessageId} has no ToAgentId, dropped", message.MessageId);
                 return;
             }
-            await SendAsync(AgentId.From(message.ToAgentId), message, ct).ConfigureAwait(false);
+            await SendAsync(message.ToAgentId, message, ct).ConfigureAwait(false);
             return;
 
             case MessageVisibility.AdminOnly:
             foreach (var (agentId, role) in _agentChannels.GetAllRoles()) {
                 if (role > ChatRoomRole.Admin) continue;
-                if (agentId.Value == message.FromAgentId) continue;
+                if (agentId == message.FromAgentId) continue;
                 await SendAsync(agentId, message, ct).ConfigureAwait(false);
             }
             return;
@@ -306,7 +306,7 @@ public sealed partial class MailboxHub : IMailboxHub {
         try {
             var request = new MailboxSendRequest {
                 FromAgentId = message.FromAgentId,
-                ToAgentId = agentId.Value,
+                ToAgentId = agentId,
                 MessageType = message.MessageType,
                 Content = message.Content,
                 SessionId = sessionId.Value
@@ -342,7 +342,7 @@ public sealed partial class MailboxHub : IMailboxHub {
         }
 
         try {
-            mailbox.TellBroadcast(message, AgentId.From(message.FromAgentId));
+            mailbox.TellBroadcast(message, message.FromAgentId);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogWarning(ex, "Failed to broadcast on {Kind}", kind);
         }

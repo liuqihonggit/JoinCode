@@ -54,7 +54,7 @@ public sealed class FallbackExecutionResult {
     /// <summary>
     /// 成功的Agent ID（如果所有都失败则为null）
     /// </summary>
-    public string? SuccessAgentId { get; init; }
+    public AgentId? SuccessAgentId { get; init; }
 
     /// <summary>
     /// 尝试次数

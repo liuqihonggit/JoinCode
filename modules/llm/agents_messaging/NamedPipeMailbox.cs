@@ -10,7 +10,7 @@ namespace Core.Agents.Coordinator;
 /// </summary>
 public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMessage, TransportFrame> {
     private readonly NamedPipeTransport _transport;
-    private volatile ImmutableHamT<AgentId, string> _agentToProcess = ImmutableHamT<AgentId, string>.Empty;
+    private volatile ImmutableHamT<AgentId, ProcessId> _agentToProcess = ImmutableHamT<AgentId, ProcessId>.Empty;
     private readonly ILogger<NamedPipeMailbox>? _logger;
 
     /// <summary>
@@ -63,7 +63,7 @@ public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMess
             && targetPid != _transport.ProcessId) {
             await SendRemoteAsync(targetPid, message, ct).ConfigureAwait(false);
         } else if (_transport.Role == ProcessRole.Slave) {
-            await SendRemoteAsync(_transport.HostProcessId, message, ct).ConfigureAwait(false);
+            await SendRemoteAsync(ProcessId.From(_transport.HostProcessId), message, ct).ConfigureAwait(false);
         }
     }
 
@@ -119,16 +119,14 @@ public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMess
 
         if (message is null) return ValueTask.CompletedTask;
 
-        if (message.ToAgentId is not null) {
-            var targetAgentId = AgentId.From(message.ToAgentId);
-            TryAddAgentProcess(targetAgentId, frame.SourceProcessId);
-            DeliverToAgent(targetAgentId, message);
-        }
+        var targetAgentId = message.ToAgentId;
+        TryAddAgentProcess(targetAgentId, ProcessId.From(frame.SourceProcessId));
+        DeliverToAgent(targetAgentId, message);
 
         return ValueTask.CompletedTask;
     }
 
-    private void SetAgentProcess(AgentId key, string value) {
+    private void SetAgentProcess(AgentId key, ProcessId value) {
         var current = _agentToProcess;
         while (true) {
             var updated = current.SetItem(key, value);
@@ -137,7 +135,7 @@ public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMess
         }
     }
 
-    private void TryAddAgentProcess(AgentId key, string value) {
+    private void TryAddAgentProcess(AgentId key, ProcessId value) {
         var current = _agentToProcess;
         while (!current.ContainsKey(key)) {
             var updated = current.Add(key, value);
@@ -156,11 +154,11 @@ public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMess
     /// <summary>
     /// 序列化消息并通过传输层发送到指定进程。
     /// </summary>
-    private async ValueTask SendRemoteAsync(string targetPid, CoordinatorMessage message, CancellationToken ct) {
+    private async ValueTask SendRemoteAsync(ProcessId targetPid, CoordinatorMessage message, CancellationToken ct) {
         try {
             var data = JsonSerializer.Serialize(message, MailboxJsonContext.Default.CoordinatorMessage);
             var bytes = Encoding.UTF8.GetBytes(data);
-            await _transport.SendAsync(targetPid, bytes, ct).ConfigureAwait(false);
+            await _transport.SendAsync(targetPid.Value, bytes, ct).ConfigureAwait(false);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogWarning(ex, "NamedPipeMailbox: remote send to {Target} failed", targetPid);
         }

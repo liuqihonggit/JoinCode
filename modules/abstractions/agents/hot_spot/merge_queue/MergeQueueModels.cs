@@ -5,7 +5,7 @@ namespace JoinCode.Abstractions.Models.Agent;
 /// </summary>
 public sealed record MergeQueueItem {
     /// <summary>获取工作器标识。</summary>
-    public required string WorkerId { get; init; }
+    public required WorkerId WorkerId { get; init; }
     /// <summary>获取工作树分支。</summary>
     public required string WorktreeBranch { get; init; }
     /// <summary>获取任务标识。</summary>
@@ -25,10 +25,10 @@ public sealed record MergeResult {
     /// <summary>获取合并后的分支名。</summary>
     public required string? MergedBranch { get; init; }
     /// <summary>获取失败的工作器标识。</summary>
-    public required string? FailedWorkerId { get; init; }
+    public required WorkerId? FailedWorkerId { get; init; }
 
     /// <summary>创建合并成功结果。</summary>
-    public static MergeResult Ok(string branch, string workerId) => new() {
+    public static MergeResult Ok(string branch, WorkerId workerId) => new() {
         Success = true,
         Message = $"合并成功: {branch}",
         MergedBranch = branch,
@@ -36,7 +36,7 @@ public sealed record MergeResult {
     };
 
     /// <summary>创建编译失败结果。</summary>
-    public static MergeResult CompileFailed(string workerId, string reason) => new() {
+    public static MergeResult CompileFailed(WorkerId workerId, string reason) => new() {
         Success = false,
         Message = $"编译校验失败: {reason}",
         MergedBranch = null,
@@ -44,7 +44,7 @@ public sealed record MergeResult {
     };
 
     /// <summary>创建合并失败结果。</summary>
-    public static MergeResult MergeFailed(string workerId, string reason) => new() {
+    public static MergeResult MergeFailed(WorkerId workerId, string reason) => new() {
         Success = false,
         Message = $"合并失败: {reason}",
         MergedBranch = null,

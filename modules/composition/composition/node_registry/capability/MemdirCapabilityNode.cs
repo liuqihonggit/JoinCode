@@ -1,4 +1,4 @@
-﻿namespace JoinCode.Composition.NodeRegistry;
+namespace JoinCode.Composition.NodeRegistry;
 
 /// <summary>记忆目录能力节点。</summary>
 public sealed class MemdirCapabilityNode : ICapabilityNode {
@@ -6,7 +6,7 @@ public sealed class MemdirCapabilityNode : ICapabilityNode {
     public const string Id = CapabilityNodes.Memdir;
 
     /// <inheritdoc />
-    public string NodeId => Id;
+    public NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public string Summary => "记忆目录与上下文压缩（IMemoryManagementService）";

@@ -91,10 +91,10 @@ public sealed class ForkCommandTest {
                 Entry("user", "side question", isSidechain: true),
             });
         IReadOnlyList<TranscriptEntry>? forkedEntries = null;
-        string? forkSessionId = null;
+        SessionId? forkSessionId = null;
         transcript.Setup(t => t.AppendEntriesAsync(It.IsAny<SessionId>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
             .Callback<SessionId, IReadOnlyList<TranscriptEntry>, CancellationToken>((id, entries, _) => {
-                forkSessionId = id.Value;
+                forkSessionId = id;
                 forkedEntries = entries;
             })
             .Returns(Task.CompletedTask);
@@ -104,14 +104,14 @@ public sealed class ForkCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         forkSessionId.Should().NotBeNull();
-        forkSessionId.Should().StartWith("parent-session-fork-", "fork 会话 ID 应为 {parent}-fork-{序号} 派生格式");
+        forkSessionId.Value.Value.Should().StartWith("parent-session-fork-", "fork 会话 ID 应为 {parent}-fork-{序号} 派生格式");
         forkedEntries.Should().NotBeNull();
         Assert.NotNull(forkedEntries);
         forkedEntries.Count.Should().Be(2, "仅主对话消息(2条)应被复制,侧链消息(1条)应排除");
         forkedEntries.Should().OnlyContain(e => !e.IsSidechain, "复制的条目 IsSidechain 应重置为 false");
         forkedEntries[0].Role.Should().Be("user", "复制应保留消息角色");
         forkedEntries[0].Content.Should().Be("Hello World", "复制应保留消息内容");
-        forkedEntries.Select(e => e.SessionId.Value).Should().AllBe(forkSessionId,
+        forkedEntries.Select(e => e.SessionId.Value).Should().AllBe(forkSessionId.Value.Value,
             "复制后的条目 SessionId 应全部指向 fork 会话");
         output.Should().Contain("已创建对话分支");
         output.Should().Contain("消息数: 2");

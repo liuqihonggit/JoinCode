@@ -2,7 +2,7 @@ namespace JoinCode.Abstractions.Interfaces;
 
 public interface IAgentLifecycleManager {
     /// <summary>异步生成单个子 Agent。</summary>
-    Task<IAgent> SpawnSubAgentAsync(string task, SubAgentOptions? options = null, CancellationToken cancellationToken = default, string? parentSessionId = null);
+    Task<IAgent> SpawnSubAgentAsync(string task, SubAgentOptions? options = null, CancellationToken cancellationToken = default, SessionId? parentSessionId = null);
     /// <summary>异步批量生成子 Agent。</summary>
     Task<IReadOnlyList<IAgent>> SpawnSubAgentsAsync(IEnumerable<string> tasks, SubAgentOptions? options = null, CancellationToken cancellationToken = default);
     /// <summary>异步执行指定 Agent。</summary>

@@ -45,7 +45,7 @@ internal static class CliProfileGate {
     /// <param name="consumerId">消费点 ID（如 <c>tool-groups</c>）。</param>
     /// <param name="nodeId">节点 ID（kebab-case）。</param>
     /// <returns>启用返回 <see langword="true"/>；profile 不可用时视为全开。</returns>
-    public static bool IsEnabled(string consumerId, string nodeId) =>
+    public static bool IsEnabled(string consumerId, NodeId nodeId) =>
         Abstractions.Composition.Profile.ConsumerDeclaration.IsEnabled(s_profile.Value, consumerId, nodeId);
 
     /// <summary>

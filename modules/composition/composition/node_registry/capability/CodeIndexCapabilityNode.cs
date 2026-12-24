@@ -1,4 +1,4 @@
-﻿namespace JoinCode.Composition.NodeRegistry;
+namespace JoinCode.Composition.NodeRegistry;
 
 /// <summary>代码索引能力节点。</summary>
 public sealed class CodeIndexCapabilityNode : ICapabilityNode {
@@ -6,7 +6,7 @@ public sealed class CodeIndexCapabilityNode : ICapabilityNode {
     public const string Id = CapabilityNodes.CodeIndex;
 
     /// <inheritdoc />
-    public string NodeId => Id;
+    public NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public string Summary => "代码索引（CSharpLanguagePlugin / CodeIndexService）";

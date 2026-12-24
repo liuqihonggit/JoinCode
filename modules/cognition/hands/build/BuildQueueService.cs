@@ -135,7 +135,7 @@ public sealed partial class BuildQueueService : BuildQueueBase {
             PendingCount = pendingCount,
             IsBuilding = isBuilding,
             CurrentBuildId = currentBuild?.BuildId,
-            CurrentBuildAgentId = currentBuild is null ? null : currentBuild.Request.AgentId?.Value,
+            CurrentBuildAgentId = currentBuild is null ? null : currentBuild.Request.AgentId,
             RecentBuilds = _store.GetAllEntries()
                 .OrderByDescending(e => e.Request.SubmittedAt)
                 .Take(10)

@@ -21,7 +21,7 @@ public sealed class BackgroundNotificationHandlerTests {
     [Fact]
     public async Task DrainPendingNotificationTexts_AgentNotification_WrapsWithCompletionHeader() {
         var queue = new AgentNotificationQueue();
-        queue.Enqueue("agent-1", "<result>done</result>");
+        queue.Enqueue(AgentId.From("agent-1"), "<result>done</result>");
 
         await using var handler = new BackgroundNotificationHandler(new Mock<IChatContextManager>().Object, queue);
 

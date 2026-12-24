@@ -14,7 +14,7 @@ public interface ITransportTopology : IAsyncDisposable {
     ProcessRole Role { get; }
 
     /// <summary>当前进程标识（PID 或句柄字符串）。</summary>
-    string ProcessId { get; }
+    ProcessId ProcessId { get; }
 
     /// <summary>主机进程标识；从机模式下为主机 PID，主机模式下为自身 PID。</summary>
     string HostProcessId { get; }

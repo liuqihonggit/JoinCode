@@ -118,8 +118,8 @@ public sealed class AutoRebaseService : IAutoRebaseService {
         if (request.CaptainId is null) return;
         var filesText = conflictFiles.Count > 0 ? string.Join("\n", conflictFiles) : "(未知)";
         var msg = new CoordinatorMessage {
-            FromAgentId = request.AgentId.Value,
-            ToAgentId = request.CaptainId,
+            FromAgentId = request.AgentId,
+            ToAgentId = AgentId.From(request.CaptainId),
             MessageType = TeammateMessageTypeEnumConstants.ForceSync,
             Content = FormattableString.Invariant($"Worker {request.AgentId} rebase {request.UpstreamBranch} 产生冲突，已 abort。冲突文件:\n{filesText}\n请处理冲突后重新派发任务。"),
             StructuredType = TeammateMessageType.ForceSync,

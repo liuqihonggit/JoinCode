@@ -11,7 +11,7 @@ public interface IIntentCollector {
     /// <param name="workerId">上报的 Worker ID</param>
     /// <param name="intents">修改意图列表</param>
     /// <param name="cancellationToken">取消令牌</param>
-    Task ReportAsync(string workerId, IReadOnlyList<FileModifyIntent> intents, CancellationToken cancellationToken = default);
+    Task ReportAsync(WorkerId workerId, IReadOnlyList<FileModifyIntent> intents, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 查询某文件的所有修改意图
@@ -31,5 +31,5 @@ public interface IIntentCollector {
     /// </summary>
     /// <param name="workerId">Worker ID</param>
     /// <param name="cancellationToken">取消令牌</param>
-    Task RemoveWorkerAsync(string workerId, CancellationToken cancellationToken = default);
+    Task RemoveWorkerAsync(WorkerId workerId, CancellationToken cancellationToken = default);
 }

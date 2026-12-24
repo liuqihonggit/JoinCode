@@ -14,7 +14,7 @@ public sealed record BackpressureMessage<T>(
     long SequenceId,
     int RetryCount,
     string SourceId,
-    string TargetId) where T : notnull;
+    TargetId TargetId) where T : notnull;
 
 /// <summary>
 /// 背压信号 — 接收方反向通知发送方(射后不理),包含水位等级和建议延迟
@@ -28,7 +28,7 @@ public sealed record BackpressureMessage<T>(
 public sealed record BackpressureSignal(
     long SequenceId,
     string SourceId,
-    string TargetId,
+    TargetId TargetId,
     WatermarkLevel Level,
     TimeSpan SuggestedDelay,
     int RetryCount);

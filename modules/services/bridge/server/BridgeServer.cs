@@ -238,7 +238,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
         // Check device trust if available
         if (_trustedDeviceStore != null) {
             var deviceId = context.Request.Headers["X-Device-Id"];
-            if (!string.IsNullOrEmpty(deviceId) && !await _trustedDeviceStore.IsTrustedAsync(deviceId).ConfigureAwait(false)) {
+            if (!string.IsNullOrEmpty(deviceId) && !await _trustedDeviceStore.IsTrustedAsync(DeviceId.From(deviceId)).ConfigureAwait(false)) {
                 _logger?.LogWarning("[BridgeServer] 设备未受信任: {DeviceId}", deviceId);
                 await webSocket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Device not trusted", cancellationToken).ConfigureAwait(false);
                 return null;

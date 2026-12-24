@@ -43,14 +43,13 @@ public sealed class SubAgentChainStallDetector {
     /// <param name="confirmedAgentIds">已确认卡死的 agent ID 集合</param>
     /// <returns>链路卡死判定结果</returns>
     public ChainStallResult CheckChain(
-        string rootAgentId,
+        AgentId rootAgentId,
         IReadOnlyDictionary<string, string> parentMap,
         IReadOnlySet<string> confirmedAgentIds) {
-        ArgumentNullException.ThrowIfNull(rootAgentId);
         ArgumentNullException.ThrowIfNull(parentMap);
         ArgumentNullException.ThrowIfNull(confirmedAgentIds);
 
-        var chain = BuildChain(rootAgentId, parentMap);
+        var chain = BuildChain(rootAgentId.Value, parentMap);
         var confirmedCount = 0;
         foreach (var id in chain) {
             if (confirmedAgentIds.Contains(id))
@@ -75,7 +74,7 @@ public sealed class SubAgentChainStallDetector {
 
         var results = new List<ChainStallResult>();
         foreach (var agentId in confirmedAgentIds) {
-            var result = CheckChain(agentId, parentMap, confirmedAgentIds);
+            var result = CheckChain(AgentId.From(agentId), parentMap, confirmedAgentIds);
             if (result.IsChainStalled)
                 results.Add(result);
         }

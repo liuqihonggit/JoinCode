@@ -51,7 +51,7 @@ public sealed partial class FileMailbox : MailboxBase<CoordinatorMessage>, IMail
     /// 广播消息到所有已注册 Agent。
     /// </summary>
     public async Task BroadcastAsync(CoordinatorMessage message, CancellationToken cancellationToken = default)
-        => TellBroadcast(message, AgentId.From(message.FromAgentId));
+        => TellBroadcast(message, message.FromAgentId);
 
     /// <summary>
     /// 发送命令处理 — 本地投递 + 文件持久化。
@@ -94,7 +94,7 @@ public sealed partial class FileMailbox : MailboxBase<CoordinatorMessage>, IMail
         try {
             var request = new MailboxSendRequest {
                 FromAgentId = message.FromAgentId,
-                ToAgentId = agentId.Value,
+                ToAgentId = agentId,
                 MessageType = message.MessageType,
                 Content = message.Content,
                 SessionId = sessionId.Value

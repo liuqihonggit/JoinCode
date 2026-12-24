@@ -364,7 +364,7 @@ internal sealed class AttachmentUploadResponse {
 internal sealed class NodeIdResponse {
     /// <summary>node ID(GraphQL mutation 需要)</summary>
     [JsonPropertyName("node_id")]
-    public string? NodeId { get; init; }
+    public NodeId? NodeId { get; init; }
 }
 /// <summary>Auth 用户响应 — GET /user</summary>
 internal sealed class AuthUserResponse {

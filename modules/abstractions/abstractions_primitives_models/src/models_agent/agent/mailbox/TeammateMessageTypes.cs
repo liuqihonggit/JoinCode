@@ -36,9 +36,9 @@ public sealed class TeammateStructuredMessage {
     /// <summary>获取请求标识。</summary>
     public required RequestId RequestId { get; init; }
     /// <summary>获取来源智能体标识。</summary>
-    public string? FromAgentId { get; init; }
+    public AgentId? FromAgentId { get; init; }
     /// <summary>获取目标智能体标识。</summary>
-    public string? ToAgentId { get; init; }
+    public AgentId? ToAgentId { get; init; }
     /// <summary>获取原因。</summary>
     public string? Reason { get; init; }
     /// <summary>获取内容。</summary>

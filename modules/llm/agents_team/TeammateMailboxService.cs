@@ -47,7 +47,9 @@ public sealed partial class TeammateMailboxService : ServiceEntity, ITeammateMai
     /// <param name="ct">取消令牌</param>
     /// <returns>已发送的邮箱消息</returns>
     public async ValueTask<MailboxMessage> SendAsync(MailboxSendRequest request, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(request.ToAgentId);
+        if (request.ToAgentId.IsEmpty) {
+            throw new ArgumentException("邮箱目标智能体标识不能为空", nameof(request));
+        }
         ArgumentException.ThrowIfNullOrWhiteSpace(request.SessionId.Value);
 
         var message = new MailboxMessage {
@@ -61,8 +63,8 @@ public sealed partial class TeammateMailboxService : ServiceEntity, ITeammateMai
             IsRead = false
         };
 
-        EnsureMailboxDirectoryExists(request.SessionId, AgentId.From(request.ToAgentId));
-        var actor = GetOrCreateActor(request.SessionId, AgentId.From(request.ToAgentId));
+        EnsureMailboxDirectoryExists(request.SessionId, request.ToAgentId);
+        var actor = GetOrCreateActor(request.SessionId, request.ToAgentId);
         var tcs = new TaskCompletionSource<MailboxMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
         try {
             actor.Tell(new AppendMessageCmd(message, tcs));

@@ -194,7 +194,7 @@ public class TodoToolHandlers {
         }
 
         var result = await _todoService.UpdateTodoAsync(
-            todo_id,
+            TodoId.From(todo_id),
             content,
             status,
             priority,

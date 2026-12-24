@@ -113,9 +113,9 @@ public sealed class BashDefenseService {
     /// </summary>
     /// <param name="nodeId">节点 ID（kebab-case）</param>
     /// <returns>该节点的步骤委托</returns>
-    public BashDefenseStepAsync StepOf(string nodeId) {
-        ArgumentException.ThrowIfNullOrEmpty(nodeId);
-        return _stepById.TryGetValue(nodeId, out var step)
+    public BashDefenseStepAsync StepOf(NodeId nodeId) {
+        ArgumentException.ThrowIfNullOrEmpty(nodeId.Value);
+        return _stepById.TryGetValue(nodeId.Value, out var step)
             ? step
             : throw new InvalidOperationException(
                 $"Bash 防御链没有节点 '{nodeId}'。已注册: {string.Join(", ", _stepById.Keys.Order(StringComparer.Ordinal))}。");

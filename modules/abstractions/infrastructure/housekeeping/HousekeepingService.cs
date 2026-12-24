@@ -41,7 +41,7 @@ public sealed partial class HousekeepingService : ServiceEntity, IHousekeepingSe
     /// <param name="currentSessionId">当前会话 ID，用于保留当前会话的图片缓存</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>清理的文件/目录总数</returns>
-    public async Task<int> RunAllCleanupAsync(string currentSessionId = "", CancellationToken cancellationToken = default) {
+    public async Task<int> RunAllCleanupAsync(SessionId? currentSessionId = default, CancellationToken cancellationToken = default) {
         var total = 0;
 
         // cleanupPeriodDays 接线 — WorkflowConfig.CleanupPeriodDays（settings 键，默认 30 对齐 TS）；
@@ -53,7 +53,7 @@ public sealed partial class HousekeepingService : ServiceEntity, IHousekeepingSe
         total += CleanupOldSessionEnvDirs();
         total += CleanupOldDebugLogs();
         total += CleanupOldMessageFiles();
-        total += CleanupOldImageCaches(currentSessionId);
+        total += CleanupOldImageCaches(currentSessionId ?? JoinCode.Abstractions.Ids.SessionId.Empty);
         total += CleanupOldPastes();
         total += CleanupOldPlanFiles();
         total += CleanupNpmCache();
@@ -349,7 +349,7 @@ public sealed partial class HousekeepingService : ServiceEntity, IHousekeepingSe
     /// 清理旧图片缓存目录 — 对齐 TS cleanupOldImageCaches
     /// 删除 image-cache/ 下非当前会话的子目录，空目录也删除
     /// </summary>
-    public int CleanupOldImageCaches(string currentSessionId) {
+    public int CleanupOldImageCaches(SessionId currentSessionId) {
         var imageCacheDir = Path.Combine(JccDir, "image-cache");
 
         if (!_fs.DirectoryExists(imageCacheDir)) return 0;
@@ -359,7 +359,7 @@ public sealed partial class HousekeepingService : ServiceEntity, IHousekeepingSe
 
             foreach (var sessionDir in _fs.EnumerateDirectories(imageCacheDir, "*", SearchOption.TopDirectoryOnly)) {
                 var dirName = Path.GetFileName(sessionDir);
-                if (dirName == currentSessionId) continue;
+                if (dirName == currentSessionId.Value) continue;
 
                 try {
                     _fs.DeleteDirectory(sessionDir, recursive: true);

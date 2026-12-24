@@ -5,7 +5,7 @@ namespace JoinCode.Composition.NodeRegistry;
 /// </summary>
 internal sealed class Node<TService> : INode {
     /// <summary>节点唯一标识</summary>
-    public string NodeId { get; }
+    public NodeId NodeId { get; }
 
     /// <summary>节点元数据</summary>
     public NodeMetadata Metadata { get; }
@@ -20,7 +20,7 @@ internal sealed class Node<TService> : INode {
     /// 构造运行期节点；metadata 由配置注入（G4），不再在构造函数里写死 Version/Capabilities。
     /// 未提供时落到 <see cref="NodeMetadata.Unspecified"/> 这个唯一默认值。
     /// </summary>
-    internal Node(string nodeId, TService service, NodeMetadata? metadata = null) {
+    internal Node(NodeId nodeId, TService service, NodeMetadata? metadata = null) {
         NodeId = nodeId;
         Service = service;
         State = NodeState.Active;

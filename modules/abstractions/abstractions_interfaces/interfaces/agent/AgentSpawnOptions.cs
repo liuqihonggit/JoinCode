@@ -71,7 +71,7 @@ public sealed record AgentSpawnOptions {
     /// <summary>
     /// Graph 节点绑定标识 — 该 Agent 绑定到 Goal Graph 的哪个节点
     /// </summary>
-    public string? GraphNodeId { get; init; }
+    public NodeId? GraphNodeId { get; init; }
 
     /// <summary>
     /// Token 预算 — 限制 Agent 的 Token 消耗

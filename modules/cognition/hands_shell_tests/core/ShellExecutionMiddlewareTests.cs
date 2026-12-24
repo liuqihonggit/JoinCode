@@ -43,7 +43,7 @@ public sealed class ShellExecutionMiddlewareTests {
             Stdout = string.Empty,
             Stderr = string.Empty,
             ExitCode = null,
-            BackgroundTaskId = status == SystemActuatorCommandStatus.Backgrounded ? "bash-task-1" : null,
+            BackgroundTaskId = status == SystemActuatorCommandStatus.Backgrounded ? TaskId.From("bash-task-1") : null,
         }));
         ctx.Setup(c => c.DisposeAsync()).Returns(ValueTask.CompletedTask);
 

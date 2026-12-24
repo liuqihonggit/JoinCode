@@ -58,7 +58,7 @@ public sealed record HookExecutionContext {
     /// <summary>
     /// 插件ID
     /// </summary>
-    public string? PluginId { get; init; }
+    public PluginId? PluginId { get; init; }
 
     /// <summary>
     /// 开始时间

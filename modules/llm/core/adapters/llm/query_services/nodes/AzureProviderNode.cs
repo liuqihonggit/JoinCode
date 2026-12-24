@@ -4,7 +4,7 @@ namespace Api.LLM.QueryServices.Nodes;
 [NodeFactory(LlmProviderNodes.ConsumerId, "azure")]
 public sealed class AzureProviderNode : IProtocolQueryServiceNode {
     /// <inheritdoc />
-    public string NodeId => "azure";
+    public NodeId NodeId => NodeId.From("azure");
 
     /// <inheritdoc />
     public ProtocolKind Kind => ProtocolKind.Azure;

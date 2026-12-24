@@ -378,8 +378,8 @@ public sealed class ReasoningEngine : IReasoningEngine {
     /// <summary>
     /// 增量重算 — 只重算受影响的子图
     /// </summary>
-    public IReadOnlyList<ReasoningPayload> IncrementalRecompute(string changedNodeId) {
-        var affected = _dag.GetAffectedSubgraph(changedNodeId);
+    public IReadOnlyList<ReasoningPayload> IncrementalRecompute(NodeId changedNodeId) {
+        var affected = _dag.GetAffectedSubgraph(changedNodeId.Value);
         return affected.Select(n => n.Payload).ToList();
     }
 

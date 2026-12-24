@@ -115,7 +115,7 @@ public sealed class ReasoningEngineTests {
         var item = new DataItem { Content = "假定1", State = DataState.Assumption, Source = "测试" };
         await engine.AddAssumptionsAsync([item], CancellationToken.None);
 
-        var affected = engine.IncrementalRecompute(item.Id);
+        var affected = engine.IncrementalRecompute(NodeId.From(item.Id));
         Assert.Single(affected);
         Assert.Equal(item.Id, affected[0].Id);
     }

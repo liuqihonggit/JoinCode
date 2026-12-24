@@ -29,7 +29,7 @@ public sealed partial class TeammateRegistrationMiddleware : ServiceEntity, ITea
     public async Task InvokeAsync(TeammateExecutionContext ctx, MiddlewareDelegate<TeammateExecutionContext> next, CancellationToken ct) {
         var definition = ctx.Definition;
 
-        var sessionId = definition.ParentSessionId is not null ? global::JoinCode.Abstractions.Ids.SessionId.From(definition.ParentSessionId) : (_subAgentContextAccessor.Current?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId));
+        var sessionId = definition.ParentSessionId ?? _subAgentContextAccessor.Current?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
         _messageBroker.RegisterAgent(AgentId.From(definition.TeammateId.Value), sessionId);
 
         StartMailboxPollingIfNeeded(definition.TeammateId);
@@ -41,7 +41,7 @@ public sealed partial class TeammateRegistrationMiddleware : ServiceEntity, ITea
             TeamName = definition.TeamName ?? "default",
             Color = definition.Color,
             PlanModeRequired = definition.PlanModeRequired,
-            ParentSessionId = definition.ParentSessionId ?? sessionId.Value,
+            ParentSessionId = definition.ParentSessionId ?? sessionId,
             IsInProcess = true
         };
 

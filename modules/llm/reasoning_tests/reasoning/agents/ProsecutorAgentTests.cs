@@ -93,7 +93,7 @@ public sealed class ProsecutorAgentTests {
         await agent.ReasonAsync(context, CancellationToken.None);
 
         Assert.Single(broker.SentMessages);
-        Assert.Equal(AgentRole.Defender.ToValue(), broker.SentMessages[0].ToAgentId);
+        Assert.Equal(AgentRole.Defender.ToValue(), broker.SentMessages[0].ToAgentId.Value);
         Assert.Equal("evidence_submitted", broker.SentMessages[0].MessageType);
     }
 

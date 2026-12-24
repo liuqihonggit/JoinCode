@@ -88,7 +88,7 @@ public record CommandLineOptions {
     /// 支持完整 sessionId 或自定义标题关键字模糊匹配
     /// 对齐 TS: claude --resume &lt;session-id&gt;
     /// </summary>
-    public string? ResumeSessionId { get; init; }
+    public SessionId? ResumeSessionId { get; init; }
 
     /// <summary>
     /// 权限模式字符串（--permission-mode &lt;mode&gt; 参数）

@@ -5,7 +5,7 @@ namespace JoinCode.Abstractions.Composition;
 /// </summary>
 public sealed class CommandCategoryNode : INode {
     /// <summary>节点唯一标识（如 "session-command"、"model-command"）</summary>
-    public string NodeId { get; }
+    public NodeId NodeId { get; }
 
     /// <summary>节点元数据</summary>
     public NodeMetadata Metadata { get; }
@@ -24,8 +24,9 @@ public sealed class CommandCategoryNode : INode {
     /// <param name="category">命令分类</param>
     /// <param name="commands">该分类下的所有命令</param>
     /// <param name="priority">优先级</param>
-    public CommandCategoryNode(string nodeId, ChatCommandCategory category, IReadOnlyList<IChatCommand> commands, int priority = 100) {
-        ArgumentException.ThrowIfNullOrEmpty(nodeId);
+    public CommandCategoryNode(NodeId nodeId, ChatCommandCategory category, IReadOnlyList<IChatCommand> commands, int priority = 100) {
+        if (nodeId.IsEmpty)
+            throw new ArgumentException("nodeId 不能为 null 或空", nameof(nodeId));
         NodeId = nodeId;
         Category = category;
         Commands = commands;

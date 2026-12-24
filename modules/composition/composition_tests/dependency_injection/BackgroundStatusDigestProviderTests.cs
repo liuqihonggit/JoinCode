@@ -39,7 +39,7 @@ public sealed class BackgroundStatusDigestProviderTests {
             ShellTask(TaskId.From("local_bash_run01"), "dotnet build", TaskState.Running, DateTime.UtcNow.AddMinutes(-3)),
         ]);
         var toolMap = new SessionToolMap();
-        toolMap.Register(Lifecycle("bash:dotnet build", pid: 4242, backgroundTaskId: "local_bash_run01"));
+        toolMap.Register(Lifecycle("bash:dotnet build", pid: 4242, backgroundTaskId: TaskId.From("local_bash_run01")));
         toolMap.Register(Lifecycle("bash:sleep 600", pid: 5353));
         var provider = new BackgroundStatusDigestProvider(registry.Object, toolMap);
 
@@ -415,7 +415,7 @@ public sealed class BackgroundStatusDigestProviderTests {
     };
 
     /// <summary>构造一条进程生命周期条目 — 与 SystemActuatorCommandContext 注册时的形态一致。</summary>
-    private static ToolLifecycleInfo Lifecycle(string toolName, int pid, string? backgroundTaskId = null) => new(
+    private static ToolLifecycleInfo Lifecycle(string toolName, int pid, TaskId? backgroundTaskId = null) => new(
         ToolName: toolName,
         ProcessId: pid,
         StartTime: DateTime.UtcNow.AddMinutes(-1),

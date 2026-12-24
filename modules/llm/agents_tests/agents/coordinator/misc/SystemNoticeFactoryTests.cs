@@ -2,7 +2,7 @@ namespace Core.Tests.Agents.Coordinator;
 
 public sealed class SystemNoticeFactoryTests {
     private static readonly JoinCode.Abstractions.Ids.TeamId TeamId = JoinCode.Abstractions.Ids.TeamId.From("team_test");
-    private const string ActorId = "bot小明";
+    private static readonly AgentId ActorId = AgentId.From("bot小明");
 
     [Fact]
     public void Create_AllKinds_ReturnSystemNoticeMessage() {
@@ -37,7 +37,7 @@ public sealed class SystemNoticeFactoryTests {
 
     [Fact]
     public void Create_HostChanged_IncludesNewHostInContent() {
-        var msg = SystemNoticeFactory.Create(SystemNoticeKind.HostChanged, TeamId, "oldHost", "newHost");
+        var msg = SystemNoticeFactory.Create(SystemNoticeKind.HostChanged, TeamId, AgentId.From("oldHost"), "newHost");
 
         msg.Content.Should().Be("主机切换：oldHost → newHost");
         msg.Visibility.Should().Be(MessageVisibility.System);
@@ -45,14 +45,14 @@ public sealed class SystemNoticeFactoryTests {
 
     [Fact]
     public void Create_HostChanged_WithNullExtra_ShowsUnknown() {
-        var msg = SystemNoticeFactory.Create(SystemNoticeKind.HostChanged, TeamId, "oldHost", null);
+        var msg = SystemNoticeFactory.Create(SystemNoticeKind.HostChanged, TeamId, AgentId.From("oldHost"), null);
 
         msg.Content.Should().Be("主机切换：oldHost → 未知");
     }
 
     [Fact]
     public void Create_BuildQueueBusy_IncludesQueuePositionInContent() {
-        var msg = SystemNoticeFactory.Create(SystemNoticeKind.BuildQueueBusy, TeamId, "agent1", "3");
+        var msg = SystemNoticeFactory.Create(SystemNoticeKind.BuildQueueBusy, TeamId, AgentId.From("agent1"), "3");
 
         msg.Content.Should().Contain("3");
         msg.Visibility.Should().Be(MessageVisibility.System);
@@ -60,7 +60,7 @@ public sealed class SystemNoticeFactoryTests {
 
     [Fact]
     public void Create_BuildQueueBusy_WithNullExtra_ShowsUnknown() {
-        var msg = SystemNoticeFactory.Create(SystemNoticeKind.BuildQueueBusy, TeamId, "agent1", null);
+        var msg = SystemNoticeFactory.Create(SystemNoticeKind.BuildQueueBusy, TeamId, AgentId.From("agent1"), null);
 
         msg.Content.Should().Contain("未知");
     }

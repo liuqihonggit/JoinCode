@@ -8,7 +8,7 @@ public sealed record HostElectionResult {
     public required ProcessRole Role { get; init; }
 
     /// <summary>当前进程标识。</summary>
-    public required string ProcessId { get; init; }
+    public required ProcessId ProcessId { get; init; }
 
     /// <summary>主机进程标识（主机模式下为自身，从机模式下为探测到的主机）。</summary>
     public required string HostProcessId { get; init; }
@@ -44,7 +44,7 @@ public sealed class HostElectionService : ActorBase<IHostElectionCommand, Unit> 
     private readonly ILogger? _logger;
     private readonly TimeSpan _heartbeatInterval;
     private readonly TimeSpan _heartbeatTimeout;
-    private readonly string _processId;
+    private readonly ProcessId _processId;
     private readonly Channel<HostElectionResult> _electionChannel = Channel.CreateBounded<HostElectionResult>(new BoundedChannelOptions(16) {
         FullMode = BoundedChannelFullMode.DropOldest,
         SingleReader = true,
@@ -70,17 +70,17 @@ public sealed class HostElectionService : ActorBase<IHostElectionCommand, Unit> 
         ILogger? logger = null,
         TimeSpan? heartbeatInterval = null,
         TimeSpan? heartbeatTimeout = null,
-        string? processId = null)
+        ProcessId? processId = null)
         : base(logger: logger) {
         _pipeName = pipeName;
         _logger = logger;
-        _processId = processId ?? Environment.ProcessId.ToString();
+        _processId = processId ?? ProcessId.From(Environment.ProcessId.ToString());
         _heartbeatInterval = heartbeatInterval ?? FeatureFlagCatalog.GetTimeSpan("HostElectionService.DurationMs");
         _heartbeatTimeout = heartbeatTimeout ?? FeatureFlagCatalog.GetTimeSpan("HostElectionService.TimeoutMs");
     }
 
     /// <summary>当前进程标识 — 使用 PID 或注入的测试值。</summary>
-    public string ProcessId => _processId;
+    public ProcessId ProcessId => _processId;
 
     /// <summary>当前角色（null 表示尚未选举）。Actor 内部写，外部 Volatile.Read 安全。</summary>
     public HostElectionResult? CurrentRole => Volatile.Read(ref _currentRole);
@@ -200,19 +200,19 @@ public sealed class HostElectionService : ActorBase<IHostElectionCommand, Unit> 
             return new HostElectionResult {
                 Role = ProcessRole.Host,
                 ProcessId = pid,
-                HostProcessId = pid,
+                HostProcessId = pid.Value,
                 IsNewlyElected = true
             };
         }
 
-        if (int.TryParse(existingHostPid, out var hostPid) && int.TryParse(_processId, out var myPid) && hostPid > myPid) {
+        if (int.TryParse(existingHostPid, out var hostPid) && int.TryParse(_processId.Value, out var myPid) && hostPid > myPid) {
             _logger?.LogInformation(
                 "HostElection: CONFLICT resolved — local pid={Local} < remote pid={Remote}, taking over as HOST",
                 _processId, hostPid);
             return new HostElectionResult {
                 Role = ProcessRole.Host,
                 ProcessId = pid,
-                HostProcessId = pid,
+                HostProcessId = pid.Value,
                 IsNewlyElected = true
             };
         }

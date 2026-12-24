@@ -10,9 +10,9 @@ public sealed class CoordinatorMessage {
     /// <summary>消息唯一标识 — 自动生成 GUID，跨进程去重的唯一依据</summary>
     public MessageId MessageId { get; init; } = MessageId.New();
     /// <summary>获取发送方智能体标识。</summary>
-    public required string FromAgentId { get; init; }
+    public required AgentId FromAgentId { get; init; }
     /// <summary>获取接收方智能体标识。</summary>
-    public required string ToAgentId { get; init; }
+    public required AgentId ToAgentId { get; init; }
     /// <summary>获取消息类型。</summary>
     public required string MessageType { get; init; }
     /// <summary>获取消息内容。</summary>

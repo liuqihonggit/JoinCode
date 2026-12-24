@@ -85,10 +85,10 @@ public sealed class WriteDefense {
     /// </summary>
     /// <param name="stepId">步骤 id（kebab-case，与 profile 消费点节点 id 对齐）。</param>
     /// <param name="step">步骤委托。</param>
-    public WriteDefense Then(string stepId, WriteDefenseStepAsync step) {
-        ArgumentException.ThrowIfNullOrEmpty(stepId);
+    public WriteDefense Then(StepId stepId, WriteDefenseStepAsync step) {
+        ArgumentException.ThrowIfNullOrEmpty(stepId.Value);
         ArgumentNullException.ThrowIfNull(step);
-        _steps.Add(new WriteDefenseStep(stepId, step));
+        _steps.Add(new WriteDefenseStep(stepId.Value, step));
         return this;
     }
 

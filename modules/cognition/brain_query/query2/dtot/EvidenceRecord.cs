@@ -7,7 +7,7 @@ namespace Core.Query.DToT;
 /// <param name="HitCount">命中条数。</param>
 /// <param name="TopRefs">前 N 条 文件:行号 / commit hash。</param>
 internal sealed record EvidenceRecord(
-    string NodeId,
+    NodeId NodeId,
     string Source,
     string Query,
     int HitCount,

@@ -28,7 +28,7 @@ public sealed class PluginNodeBridge {
     /// <param name="pluginName">插件名（事件参数）。</param>
     public void OnPluginLoaded(string pluginName) {
         if (string.IsNullOrWhiteSpace(pluginName)) return;
-        var nodeId = "plugin:" + pluginName;
+        var nodeId = NodeId.From("plugin:" + pluginName);
         var metadata = new NodeMetadata(
             Version: "plugin",
             Dependencies: [], Capabilities: [], RequiredCapabilities: [],
@@ -77,7 +77,7 @@ public sealed class PluginNodeBridge {
     /// <summary>插件节点的运行期表示 — INode 最小实现，仅暴露身份与元数据。</summary>
     private sealed class PluginNode : INode {
         /// <summary>节点 ID。</summary>
-        public string NodeId { get; }
+        public NodeId NodeId { get; }
         /// <summary>节点元数据（Version=plugin，标识来自运行期注册）。</summary>
         public NodeMetadata Metadata { get; }
         /// <summary>生命周期状态。</summary>
@@ -89,7 +89,7 @@ public sealed class PluginNodeBridge {
         /// <param name="nodeId">节点 ID。</param>
         /// <param name="pluginName">插件名。</param>
         /// <param name="metadata">元数据。</param>
-        internal PluginNode(string nodeId, string pluginName, NodeMetadata metadata) {
+        internal PluginNode(NodeId nodeId, string pluginName, NodeMetadata metadata) {
             NodeId = nodeId;
             PluginName = pluginName;
             Metadata = metadata;

@@ -48,7 +48,7 @@ internal sealed class PluginLifecycleTracker {
                 try { undoChain[i](); } catch (Exception ex) {
                     _logger?.LogWarning(ex, "插件 {PluginName} 撤销链第 {Index} 项执行失败", pluginName, i);
                     _reportDiagnostic?.Invoke(new PluginDiagnostic {
-                        PluginId = pluginName,
+                        PluginId = PluginId.From(pluginName),
                         Kind = PluginDiagnosticKind.RevertFailed,
                         Message = $"撤销链第 {i} 项执行失败: {ex.Message}",
                         Suggestion = "检查副作用撤销操作是否正确处理了已释放的资源"
@@ -67,7 +67,7 @@ internal sealed class PluginLifecycleTracker {
                 try { await chain[i].DisposeAsync().ConfigureAwait(false); } catch (Exception ex) {
                     _logger?.LogWarning(ex, "插件 {PluginName} async 撤销链第 {Index} 项失败", pluginName, i);
                     _reportDiagnostic?.Invoke(new PluginDiagnostic {
-                        PluginId = pluginName,
+                        PluginId = PluginId.From(pluginName),
                         Kind = PluginDiagnosticKind.RevertFailed,
                         Message = $"异步撤销链第 {i} 项失败: {ex.Message}",
                         Suggestion = "检查 IAsyncDisposable.DisposeAsync 是否正确处理了已释放的资源"

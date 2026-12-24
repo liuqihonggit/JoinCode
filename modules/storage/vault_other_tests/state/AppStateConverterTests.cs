@@ -24,7 +24,7 @@ public sealed class AppStateConverterTests {
         Agents = ImmutableHamT.CreateRange(new Dictionary<string, AgentState> {
             ["agent-1"] = new() {
                 AgentId = AgentId.From("agent-1"), Name = "Alpha", Role = AgentRole.Coordinator, Status = AgentStatus.Running,
-                WorkingDirectory = "/work", CurrentTaskId = "task-1",
+                WorkingDirectory = "/work", CurrentTaskId = TaskId.From("task-1"),
                 Metadata = ImmutableHamT.CreateRange(new Dictionary<string, string> { ["team"] = "x" }),
                 LastActivityAt = new DateTime(2026, 1, 1, 0, 30, 0, DateTimeKind.Utc)
             }

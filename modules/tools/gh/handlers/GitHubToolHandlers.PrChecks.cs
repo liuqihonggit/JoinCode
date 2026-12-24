@@ -119,7 +119,7 @@ public partial class GitHubToolHandlers {
         IGitHubApiClient client, string owner, string repo, string number, CancellationToken ct) {
         // autoMergeRequest 只能走 GraphQL：REST 的 auto_merge 字段 GitHub 已废弃
         var (nodeId, nodeErr) = await GetPrNodeIdAsync(client, owner, repo, number, ct).ConfigureAwait(false);
-        if (string.IsNullOrEmpty(nodeId)) return (default, false, nodeErr ?? "无法获取 PR node_id");
+        if (nodeId.IsEmpty) return (default, false, nodeErr ?? "无法获取 PR node_id");
 
         var graphqlBody = $$"""{"query":"query { node(id: \"{{nodeId}}\") { ... on PullRequest { autoMergeRequest { enabledAt mergeMethod } } } }"}""";
         var gqlResult = await client.SendAsync(HttpMethod.Post, "graphql", graphqlBody, ct: ct).ConfigureAwait(false);

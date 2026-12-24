@@ -72,7 +72,7 @@ public sealed class DataDrivenPipelineCompositionTest {
             var parts = kvp.Key.Split(':', 2);
             var consumerId = parts[0];
             var nodeId = parts[1];
-            var key = NodeServiceResolver.CombineKey(consumerId, nodeId);
+            var key = NodeServiceResolver.CombineKey(consumerId, NodeId.From(nodeId));
             factories.Should().ContainKey(key, $"key '{key}' should be in factories");
         }
     }

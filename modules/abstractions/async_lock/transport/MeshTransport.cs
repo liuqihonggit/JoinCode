@@ -15,7 +15,7 @@ public sealed class MeshTransport : ITransportTopology {
     private ImmutableHamT<string, MeshPeerConnection> _peerConnections = ImmutableHamT<string, MeshPeerConnection>.Empty;
     private readonly Channel<TransportFrame> _receiveChannel;
     private readonly CancellationTokenSource _cts;
-    private readonly string _processId;
+    private readonly ProcessId _processId;
     private Task? _acceptTask;
     private NamedPipeServerStream? _initialServer;
     private int _started;
@@ -30,10 +30,10 @@ public sealed class MeshTransport : ITransportTopology {
     public MeshTransport(
         string basePipeName = "jcc-mesh",
         ILogger? logger = null,
-        string? processId = null) {
+        ProcessId? processId = null) {
         _basePipeName = basePipeName;
         _logger = logger;
-        _processId = processId ?? Environment.ProcessId.ToString();
+        _processId = processId ?? ProcessId.From(Environment.ProcessId.ToString());
         _receiveChannel = Channel.CreateBounded<TransportFrame>(new BoundedChannelOptions(1024) {
             SingleReader = true,
             SingleWriter = false,
@@ -49,10 +49,10 @@ public sealed class MeshTransport : ITransportTopology {
     public ProcessRole Role => ProcessRole.Host;
 
     /// <inheritdoc/>
-    public string ProcessId => _processId;
+    public ProcessId ProcessId => _processId;
 
     /// <inheritdoc/>
-    public string HostProcessId => ProcessId;
+    public string HostProcessId => ProcessId.Value;
 
     /// <inheritdoc/>
     public bool IsRunning => Volatile.Read(ref _disposed) == 0 && Volatile.Read(ref _started) != 0;
@@ -82,8 +82,8 @@ public sealed class MeshTransport : ITransportTopology {
     /// <inheritdoc/>
     public async ValueTask SendAsync(string targetProcessId, ReadOnlyMemory<byte> data, CancellationToken ct = default) {
         ThrowIfDisposed();
-        if (targetProcessId == ProcessId) {
-            _receiveChannel.Writer.TryWrite(new TransportFrame(ProcessId, data));
+        if (targetProcessId == ProcessId.Value) {
+            _receiveChannel.Writer.TryWrite(new TransportFrame(ProcessId.Value, data));
             return;
         }
 
@@ -96,14 +96,14 @@ public sealed class MeshTransport : ITransportTopology {
             return;
         }
 
-        var envelope = BinaryProtocol.Encode(MessageType.Data, ProcessId, targetProcessId, data);
+        var envelope = BinaryProtocol.Encode(MessageType.Data, ProcessId.Value, targetProcessId, data);
         await conn.WriteAsync(envelope, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
     public async ValueTask BroadcastAsync(ReadOnlyMemory<byte> data, CancellationToken ct = default) {
         ThrowIfDisposed();
-        var envelope = BinaryProtocol.Encode(MessageType.Broadcast, ProcessId, null, data);
+        var envelope = BinaryProtocol.Encode(MessageType.Broadcast, ProcessId.Value, null, data);
 
         foreach (var kvp in Volatile.Read(ref _peerConnections)) {
             await kvp.Value.WriteAsync(envelope, ct).ConfigureAwait(false);
@@ -126,7 +126,7 @@ public sealed class MeshTransport : ITransportTopology {
     /// <returns>是否成功连接</returns>
     public async ValueTask<bool> AddPeerAsync(string peerPid, CancellationToken ct = default) {
         ThrowIfDisposed();
-        if (peerPid == ProcessId) return true;
+        if (peerPid == ProcessId.Value) return true;
         var conn = await GetOrCreatePeerConnectionAsync(peerPid, ct).ConfigureAwait(false);
         return conn is not null;
     }
@@ -185,7 +185,7 @@ public sealed class MeshTransport : ITransportTopology {
 
         var handshake = BinaryProtocol.Encode(
             MessageType.Control,
-            ProcessId,
+            ProcessId.Value,
             peerPid,
             Encoding.UTF8.GetBytes($"PEER:{ProcessId}"));
         await client.WriteAsync(handshake, ct).ConfigureAwait(false);

@@ -142,7 +142,7 @@ public sealed record TeamMessage {
     public MessageVisibility Visibility { get; init; } = MessageVisibility.Public;
 
     /// <summary>私信目标 AgentId（仅 Visibility=Private 时有效）</summary>
-    public string? ToAgentId { get; init; }
+    public AgentId? ToAgentId { get; init; }
 
     /// <summary>撤回原因（仅 Visibility=Hidden 时有效，记录撤回原因供审计）</summary>
     public string? RevokeReason { get; init; }

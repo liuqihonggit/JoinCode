@@ -84,17 +84,17 @@ public abstract class ReasoningAgent : AgentBase {
     /// <summary>
     /// 向指定Agent发送消息
     /// </summary>
-    protected async Task SendMessageAsync(string toAgentId, string messageType, string content, CancellationToken ct = default) {
+    protected async Task SendMessageAsync(AgentId toAgentId, string messageType, string content, CancellationToken ct = default) {
         if (_messageBroker is null) return;
 
         var message = new CoordinatorMessage {
-            FromAgentId = Descriptor.Role.ToValue(),
+            FromAgentId = AgentId.From(Descriptor.Role.ToValue()),
             ToAgentId = toAgentId,
             MessageType = messageType,
             Content = content,
         };
 
-        await _messageBroker.SendAsync(AgentId.From(toAgentId), message, ct).ConfigureAwait(false);
+        await _messageBroker.SendAsync(toAgentId, message, ct).ConfigureAwait(false);
         _logger?.LogDebug("[{AgentName}] 发送消息 → {ToAgent}: {Type}", Descriptor.Name, toAgentId, messageType);
     }
 
@@ -105,8 +105,8 @@ public abstract class ReasoningAgent : AgentBase {
         if (_messageBroker is null) return;
 
         var message = new CoordinatorMessage {
-            FromAgentId = Descriptor.Role.ToValue(),
-            ToAgentId = "broadcast",
+            FromAgentId = AgentId.From(Descriptor.Role.ToValue()),
+            ToAgentId = AgentId.From("broadcast"),
             MessageType = messageType,
             Content = content,
         };

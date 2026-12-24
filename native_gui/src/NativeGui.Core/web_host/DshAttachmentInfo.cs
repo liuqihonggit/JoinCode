@@ -3,7 +3,7 @@ namespace JoinCode.Gui.WebHost;
 /// <summary>附件元数据</summary>
 internal sealed class DshAttachmentInfo {
     /// <summary>附件 ID</summary>
-    public string AttachmentId { get; set; } = "";
+    public AttachmentId AttachmentId { get; set; } = AttachmentId.Empty;
     /// <summary>媒体类型</summary>
     public string MediaType { get; set; } = "";
     /// <summary>字节数</summary>

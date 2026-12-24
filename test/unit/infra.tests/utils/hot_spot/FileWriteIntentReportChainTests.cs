@@ -27,7 +27,7 @@ public sealed class FileWriteIntentReportChainTests
         var intents = collector.GetIntents("src/Abstractions/IFoo.cs");
         intents.Should().HaveCount(1);
         intents[0].Intent.Should().Be(ModifyIntent.ContractChange);
-        intents[0].WorkerId.Should().Be("worker-1");
+        intents[0].WorkerId.Value.Should().Be("worker-1");
         tracker.IsHotSpot("src/Abstractions/IFoo.cs").Should().BeTrue();
     }
 
@@ -97,7 +97,7 @@ public sealed class FileWriteIntentReportChainTests
 
         var intents = collector.GetIntents(hotFile);
         intents.Should().HaveCount(1);
-        intents[0].WorkerId.Should().Be("worker-1");
+        intents[0].WorkerId.Value.Should().Be("worker-1");
         intents[0].Intent.Should().Be(ModifyIntent.ContractChange);
         tracker.IsHotSpot(hotFile).Should().BeTrue();
     }

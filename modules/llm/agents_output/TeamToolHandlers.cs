@@ -262,7 +262,7 @@ public class TeamToolHandlers {
         [McpToolParameter("Message content")] string content,
         [McpToolParameter("Message type (optional)", Required = false)] string? message_type = null,
         CancellationToken cancellationToken = default) {
-        var command = new TeamSendDirectMessageCommand(target_agent_id, sender_id, content, message_type);
+        var command = new TeamSendDirectMessageCommand(AgentId.From(target_agent_id), sender_id, content, message_type);
         var validationError = ValidateCommand(command);
         if (validationError != null) {
             var diag = BuildValidationDiagnostic("team_send_direct_message", validationError);
@@ -367,7 +367,7 @@ public class TeamToolHandlers {
             var diag = BuildValidationDiagnostic("team_set_speaking_mode", $"未知发言模式: {mode}（可选: free_chat / round_robin）");
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
-        var result = await _teamManager.SetSpeakingModeAsync(TeamId.From(team_id), parsed, moderator_id, cancellationToken).ConfigureAwait(false);
+        var result = await _teamManager.SetSpeakingModeAsync(TeamId.From(team_id), parsed, AgentId.From(moderator_id), cancellationToken).ConfigureAwait(false);
         if (!result.Success) {
             var diag = BuildOperationFailedDiagnostic("team_set_speaking_mode", result.ErrorMessage ?? "设置失败");
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
@@ -416,7 +416,7 @@ public class TeamToolHandlers {
             var diag = BuildValidationDiagnostic("team_speech_choice", $"未知选择: {choice}（可选: speak / silent / yield）");
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
-        var result = await _teamManager.SubmitSpeechAsync(TeamId.From(team_id), speaker_id, parsed, content, cancellationToken).ConfigureAwait(false);
+        var result = await _teamManager.SubmitSpeechAsync(TeamId.From(team_id), AgentId.From(speaker_id), parsed, content, cancellationToken).ConfigureAwait(false);
         if (!result.Success) {
             var diag = BuildOperationFailedDiagnostic("team_speech_choice", result.ErrorMessage ?? "提交失败");
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
@@ -438,7 +438,7 @@ public class TeamToolHandlers {
         var budget = await _teamManager.GetBudgetAsync(TeamId.From(team_id), cancellationToken).ConfigureAwait(false);
         var team = await _teamManager.GetTeamAsync(TeamId.From(team_id), cancellationToken).ConfigureAwait(false);
         var members = (team?.MemberDetails ?? []).Select(m => {
-            var offline = budget.Offline.TryGetValue(m.AgentId.Value, out var record) ? record : null;
+            var offline = budget.Offline.TryGetValue(m.AgentId, out var record) ? record : null;
             return new BriefMember {
                 AgentId = m.AgentId,
                 Role = m.Role,
@@ -468,7 +468,7 @@ public class TeamToolHandlers {
         var member = team?.MemberDetails.FirstOrDefault(m => m.AgentId.Value == member_id);
         var quota = member?.Model?.QuotaUsd;
         var budget = await _teamManager.GetBudgetAsync(TeamId.From(team_id), cancellationToken).ConfigureAwait(false);
-        var decision = BudgetLedger.Check(budget, member_id, quota, cost);
+        var decision = BudgetLedger.Check(budget, AgentId.From(member_id), quota, cost);
         var verdict = PresencePolicy.Decide(decision, 0);
         var text = decision.Allowed
             ? $"准入通过 · 成员: {member_id}\n预估: {cost:F4} USD\n" +
@@ -496,8 +496,8 @@ public class TeamToolHandlers {
             AtUtc = DateTime.UtcNow,
         };
         var newBudget = BudgetLedger.Cancel(budget with {
-            Offline = budget.Offline.SetItem(member_id, record),
-        }, member_id);
+            Offline = budget.Offline.SetItem(AgentId.From(member_id), record),
+        }, AgentId.From(member_id));
         var result = await _teamManager.UpdateBudgetAsync(TeamId.From(team_id), newBudget, [member_id], cancellationToken).ConfigureAwait(false);
         if (!result.Success) {
             var diag = BuildOperationFailedDiagnostic("team_mark_offline", result.ErrorMessage ?? "标记失败");
@@ -523,7 +523,7 @@ public class TeamToolHandlers {
         }
 
         var outcome = await MeetingControl
-            .TopUpAsync(_teamManager, TeamId.From(team_id), amount, member_id, cancellationToken)
+            .TopUpAsync(_teamManager, TeamId.From(team_id), amount, member_id is null ? null : AgentId.From(member_id), cancellationToken)
             .ConfigureAwait(false);
         if (outcome.Success) {
             return ToolResultBuilder.Success().WithText(string.Join("\n", outcome.Lines)).Build();
@@ -550,7 +550,7 @@ public class TeamToolHandlers {
         }
 
         var outcome = await MeetingControl
-            .RejoinAsync(_teamManager, TeamId.From(team_id), member_id, addQuota, cancellationToken)
+            .RejoinAsync(_teamManager, TeamId.From(team_id), AgentId.From(member_id), addQuota, cancellationToken)
             .ConfigureAwait(false);
         if (outcome.Success) {
             return ToolResultBuilder.Success().WithText(string.Join("\n", outcome.Lines)).Build();
@@ -560,12 +560,12 @@ public class TeamToolHandlers {
     }
 
     private ToolResult? ValidateSetModelRequest(
-        string memberId, ModelRef? current,
+        AgentId memberId, ModelRef? current,
         string? model, string? provider, string? endpoint, out string nextProvider) {
         nextProvider = current?.Provider ?? string.Empty;
         if (current is null && (string.IsNullOrWhiteSpace(model) || string.IsNullOrWhiteSpace(provider))) {
             return MemberModelValidationError("team_set_member_model",
-                $"成员 {memberId} 尚未挂模型，本次必须同时给 model 与 provider（如 deepseek-chat / openai-compatible）");
+                $"成员 {memberId.Value} 尚未挂模型，本次必须同时给 model 与 provider（如 deepseek-chat / openai-compatible）");
         }
         var providerPatched = !string.IsNullOrWhiteSpace(provider);
         if (providerPatched) nextProvider = provider?.Trim() ?? string.Empty;
@@ -640,7 +640,7 @@ public class TeamToolHandlers {
 
         var current = member.Model;
         var validationError = ValidateSetModelRequest(
-            member_id, current, model, provider, endpoint, out _);
+            AgentId.From(member_id), current, model, provider, endpoint, out _);
         if (validationError is not null) return validationError;
 
         var nextModelId = string.IsNullOrWhiteSpace(model) ? current?.ModelId : model.Trim();
@@ -654,7 +654,7 @@ public class TeamToolHandlers {
         var outcome = await MeetingControl.SetModelAsync(
             _teamManager,
             TeamId.From(team_id),
-            member_id,
+            AgentId.From(member_id),
             new MemberModelPatch {
                 ModelId = model,
                 Provider = provider,
@@ -843,7 +843,7 @@ public class TeamToolHandlers {
     private static string FormatRoundTurn(RoundTurn turn) {
         var sb = new System.Text.StringBuilder();
         sb.AppendLine($"=== 第 {turn.Round} 轮 · 轮盘点名 ===");
-        sb.AppendLine($"被点名者: {turn.SpeakerId ?? "(无)"}");
+        sb.AppendLine($"被点名者: {turn.SpeakerId?.Value ?? "(无)"}");
         sb.AppendLine($"水位线: {turn.Waterline}/{turn.WaterlineThreshold} → {(turn.NeedsSpeak ? "有实质内容待回应" : "暂无迫切发言需求")}");
         if (turn.RoundCompleted) sb.AppendLine("(本轮遍历完成，下次将进入新一轮)");
         sb.AppendLine("选项:");
@@ -955,7 +955,7 @@ public class TeamToolHandlers {
             TeamSendMessageCommand cmd => cmd.TeamId.IsEmpty ? L.T(StringKey.TeamIdCannotBeEmpty)
                 : string.IsNullOrWhiteSpace(cmd.SenderId) ? L.T(StringKey.SenderIdCannotBeEmpty)
                 : string.IsNullOrWhiteSpace(cmd.Content) ? L.T(StringKey.ContentCannotBeEmpty) : null,
-            TeamSendDirectMessageCommand cmd => string.IsNullOrWhiteSpace(cmd.TargetAgentId) ? L.T(StringKey.TargetAgentIdCannotBeEmpty)
+            TeamSendDirectMessageCommand cmd => cmd.TargetAgentId.IsEmpty ? L.T(StringKey.TargetAgentIdCannotBeEmpty)
                 : string.IsNullOrWhiteSpace(cmd.SenderId) ? L.T(StringKey.SenderIdCannotBeEmpty)
                 : string.IsNullOrWhiteSpace(cmd.Content) ? L.T(StringKey.ContentCannotBeEmpty) : null,
             TeamBroadcastMessageCommand cmd => cmd.TeamId.IsEmpty ? L.T(StringKey.TeamIdCannotBeEmpty)

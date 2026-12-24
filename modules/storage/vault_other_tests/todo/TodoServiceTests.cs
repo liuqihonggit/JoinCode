@@ -251,7 +251,7 @@ public sealed class TodoServiceTests {
         }).ConfigureAwait(true);
         _clock.Advance(TimeSpan.FromMinutes(1));
 
-        var result = await sut.UpdateTodoAsync("u1", content: "New", status: TodoStatusEnumConstants.Completed, priority: TodoPriorityEnumConstants.High).ConfigureAwait(true);
+        var result = await sut.UpdateTodoAsync(TodoId.From("u1"), content: "New", status: TodoStatusEnumConstants.Completed, priority: TodoPriorityEnumConstants.High).ConfigureAwait(true);
 
         result.Success.Should().BeTrue();
         var updated = result.Data;
@@ -266,7 +266,7 @@ public sealed class TodoServiceTests {
     public async Task UpdateTodoAsync_NonExisting_ReturnsFail() {
         await using var sut = CreateSut(withTaskRuntime: false);
 
-        var result = await sut.UpdateTodoAsync("missing", content: "X").ConfigureAwait(true);
+        var result = await sut.UpdateTodoAsync(TodoId.From("missing"), content: "X").ConfigureAwait(true);
 
         result.Success.Should().BeFalse();
         result.Data.Should().BeNull();
@@ -280,7 +280,7 @@ public sealed class TodoServiceTests {
             new(Id: "u2", Content: "Old", Status: TodoStatusEnumConstants.Pending, ActiveForm: "Olding")
         }).ConfigureAwait(true);
 
-        await sut.UpdateTodoAsync("u2", content: "New", status: TodoStatusEnumConstants.InProgress, priority: TodoPriorityEnumConstants.Medium).ConfigureAwait(true);
+        await sut.UpdateTodoAsync(TodoId.From("u2"), content: "New", status: TodoStatusEnumConstants.InProgress, priority: TodoPriorityEnumConstants.Medium).ConfigureAwait(true);
 
         _taskRuntime.Updates.Should().ContainSingle(u =>
             u.TaskId == TaskId.From("u2") &&
@@ -293,7 +293,7 @@ public sealed class TodoServiceTests {
     public async Task UpdateTodoAsync_NullOrWhitespaceId_ThrowsArgumentException() {
         await using var sut = CreateSut(withTaskRuntime: false);
 
-        var act = async () => await sut.UpdateTodoAsync("  ").ConfigureAwait(true);
+        var act = async () => await sut.UpdateTodoAsync(TodoId.From("  ")).ConfigureAwait(true);
 
         await act.Should().ThrowAsync<ArgumentException>().ConfigureAwait(true);
     }

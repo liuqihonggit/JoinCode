@@ -45,7 +45,7 @@ public sealed class ForkCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
-            var forkSessionId = SessionId.From(global::Core.Utils.SessionIdFactory.CreateFork(currentSessionId.Value));
+            var forkSessionId = SessionId.From(global::Core.Utils.SessionIdFactory.CreateFork(currentSessionId));
 
             var mainEntries = entries
                 .Where(e => !e.IsSidechain)

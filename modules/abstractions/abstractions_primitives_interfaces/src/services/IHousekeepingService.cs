@@ -13,7 +13,7 @@ public interface IHousekeepingService {
     /// </summary>
     /// <param name="currentSessionId">当前会话 ID，CleanupOldImageCaches 会跳过此会话的目录；空字符串则全部删除</param>
     /// <param name="cancellationToken">取消令牌</param>
-    Task<int> RunAllCleanupAsync(string currentSessionId = "", CancellationToken cancellationToken = default);
+    Task<int> RunAllCleanupAsync(SessionId? currentSessionId = default, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 清理旧会话文件 — 对齐 TS cleanupOldSessionFiles
@@ -61,7 +61,7 @@ public interface IHousekeepingService {
     /// 清理旧图片缓存目录 — 对齐 TS cleanupOldImageCaches
     /// 删除 image-cache/ 下非当前会话的子目录，空目录也删除
     /// </summary>
-    int CleanupOldImageCaches(string currentSessionId);
+    int CleanupOldImageCaches(SessionId currentSessionId);
 
     /// <summary>
     /// 清理旧粘贴缓存 — 对齐 TS cleanupOldPastes

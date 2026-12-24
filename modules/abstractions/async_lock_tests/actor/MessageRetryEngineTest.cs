@@ -19,7 +19,7 @@ public class MessageRetryEngineTest {
             retryQueueCapacity: retryQueueCapacity,
             maxRetries: maxRetries,
             inputWriter: input.Writer,
-            actorId: "test-actor",
+            actorId: ActorId.From("test-actor"),
             logger: null,
             shutdownCt: cts.Token,
             onSendFailed: (cmd, retry) => sendFailed.Add((cmd, retry)),
@@ -176,7 +176,7 @@ public class MessageRetryEngineTest {
             retryQueueCapacity: 100,
             maxRetries: 16,
             inputWriter: input.Writer,
-            actorId: "test",
+            actorId: ActorId.From("test"),
             logger: null,
             shutdownCt: cts.Token,
             onSendFailed: (cmd, retry) => sendFailed.Add((cmd, retry)),
@@ -205,22 +205,11 @@ public class MessageRetryEngineTest {
 
     [Fact]
     [Trait("Category", "Deterministic")]
-    public void Constructor_NullActorId_ThrowsArgumentNullException() {
-        var input = MakeInput();
-        var act = () => new MessageRetryEngine<string>(
-            retryQueueCapacity: 1024, maxRetries: 16, inputWriter: input.Writer,
-            actorId: null!, logger: null, shutdownCt: CancellationToken.None,
-            onSendFailed: (_, _) => { }, onEnqueuedToInput: () => { });
-        act.Should().Throw<ArgumentNullException>();
-    }
-
-    [Fact]
-    [Trait("Category", "Deterministic")]
     public void Constructor_EmptyActorId_ThrowsArgumentException() {
         var input = MakeInput();
         var act = () => new MessageRetryEngine<string>(
             retryQueueCapacity: 1024, maxRetries: 16, inputWriter: input.Writer,
-            actorId: "", logger: null, shutdownCt: CancellationToken.None,
+            actorId: ActorId.Empty, logger: null, shutdownCt: CancellationToken.None,
             onSendFailed: (_, _) => { }, onEnqueuedToInput: () => { });
         act.Should().Throw<ArgumentException>().WithMessage("*actorId*");
     }
@@ -231,7 +220,7 @@ public class MessageRetryEngineTest {
         var input = MakeInput();
         var act = () => new MessageRetryEngine<string>(
             retryQueueCapacity: 0, maxRetries: 16, inputWriter: input.Writer,
-            actorId: "a", logger: null, shutdownCt: CancellationToken.None,
+            actorId: ActorId.From("a"), logger: null, shutdownCt: CancellationToken.None,
             onSendFailed: (_, _) => { }, onEnqueuedToInput: () => { });
         act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*retryQueueCapacity*");
     }
@@ -242,7 +231,7 @@ public class MessageRetryEngineTest {
         var input = MakeInput();
         var act = () => new MessageRetryEngine<string>(
             retryQueueCapacity: -1, maxRetries: 16, inputWriter: input.Writer,
-            actorId: "a", logger: null, shutdownCt: CancellationToken.None,
+            actorId: ActorId.From("a"), logger: null, shutdownCt: CancellationToken.None,
             onSendFailed: (_, _) => { }, onEnqueuedToInput: () => { });
         act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*retryQueueCapacity*");
     }
@@ -253,7 +242,7 @@ public class MessageRetryEngineTest {
         var input = MakeInput();
         var act = () => new MessageRetryEngine<string>(
             retryQueueCapacity: 1024, maxRetries: 0, inputWriter: input.Writer,
-            actorId: "a", logger: null, shutdownCt: CancellationToken.None,
+            actorId: ActorId.From("a"), logger: null, shutdownCt: CancellationToken.None,
             onSendFailed: (_, _) => { }, onEnqueuedToInput: () => { });
         act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*maxRetries*");
     }
@@ -264,7 +253,7 @@ public class MessageRetryEngineTest {
         var input = MakeInput();
         var act = () => new MessageRetryEngine<string>(
             retryQueueCapacity: 1024, maxRetries: -1, inputWriter: input.Writer,
-            actorId: "a", logger: null, shutdownCt: CancellationToken.None,
+            actorId: ActorId.From("a"), logger: null, shutdownCt: CancellationToken.None,
             onSendFailed: (_, _) => { }, onEnqueuedToInput: () => { });
         act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*maxRetries*");
     }
@@ -275,7 +264,7 @@ public class MessageRetryEngineTest {
         var input = MakeInput();
         var engine = new MessageRetryEngine<string>(
             retryQueueCapacity: 1024, maxRetries: 16, inputWriter: input.Writer,
-            actorId: "valid-actor", logger: null, shutdownCt: CancellationToken.None,
+            actorId: ActorId.From("valid-actor"), logger: null, shutdownCt: CancellationToken.None,
             onSendFailed: (_, _) => { }, onEnqueuedToInput: () => { });
         engine.RetryQueueCount.Should().Be(0);
         engine.Complete();

@@ -51,7 +51,7 @@ public sealed class BackgroundHousekeepingService : PeriodicBackgroundServiceBas
         if (IsRecentlyRun()) return;
 
         try {
-            var count = await _housekeeping.RunAllCleanupAsync(currentSessionId: "", cancellationToken).ConfigureAwait(false);
+            var count = await _housekeeping.RunAllCleanupAsync(currentSessionId: null, cancellationToken).ConfigureAwait(false);
             await WriteMarkerFileAsync().ConfigureAwait(false);
 
             if (count > 0) {

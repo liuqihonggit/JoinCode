@@ -47,8 +47,8 @@ public sealed class CrossChannelVisibilityE2ETests {
             (AgentId.From("member_pipe"), MailboxKind.NamedPipe, ChatRoomRole.Member));
 
         var message = new CoordinatorMessage {
-            FromAgentId = "sender",
-            ToAgentId = "broadcast",
+            FromAgentId = AgentId.From("sender"),
+            ToAgentId = AgentId.From("broadcast"),
             MessageType = "text",
             Content = "管理员通知",
             Visibility = MessageVisibility.AdminOnly,
@@ -85,8 +85,8 @@ public sealed class CrossChannelVisibilityE2ETests {
             (AgentId.From("agent_c"), MailboxKind.InProcess, ChatRoomRole.Member));
 
         var message = new CoordinatorMessage {
-            FromAgentId = "agent_a",
-            ToAgentId = "agent_b",
+            FromAgentId = AgentId.From("agent_a"),
+            ToAgentId = AgentId.From("agent_b"),
             MessageType = "text",
             Content = "私信",
             Visibility = MessageVisibility.Private,
@@ -117,8 +117,8 @@ public sealed class CrossChannelVisibilityE2ETests {
             (AgentId.From("agent_b"), MailboxKind.NamedPipe, ChatRoomRole.Member));
 
         var message = new CoordinatorMessage {
-            FromAgentId = "agent_a",
-            ToAgentId = "broadcast",
+            FromAgentId = AgentId.From("agent_a"),
+            ToAgentId = AgentId.From("broadcast"),
             MessageType = "text",
             Content = "隐藏消息",
             Visibility = MessageVisibility.Hidden,
@@ -148,8 +148,8 @@ public sealed class CrossChannelVisibilityE2ETests {
             (AgentId.From("agent_pipe"), MailboxKind.NamedPipe, ChatRoomRole.Member));
 
         var message = new CoordinatorMessage {
-            FromAgentId = "sender",
-            ToAgentId = "broadcast",
+            FromAgentId = AgentId.From("sender"),
+            ToAgentId = AgentId.From("broadcast"),
             MessageType = "text",
             Content = "公开广播",
             Visibility = MessageVisibility.Public,
@@ -181,8 +181,8 @@ public sealed class CrossChannelVisibilityE2ETests {
             (AgentId.From("agent_pipe"), MailboxKind.NamedPipe, ChatRoomRole.Member));
 
         var message = new CoordinatorMessage {
-            FromAgentId = "system",
-            ToAgentId = "broadcast",
+            FromAgentId = AgentId.From("system"),
+            ToAgentId = AgentId.From("broadcast"),
             MessageType = "system_notice",
             Content = "成员加入",
             Visibility = MessageVisibility.System,

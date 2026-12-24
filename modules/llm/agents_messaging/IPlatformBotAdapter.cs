@@ -26,7 +26,7 @@ public interface IPlatformBotAdapter : IAsyncDisposable {
     /// <param name="text">消息文本</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>平台返回的消息ID（失败返回null）</returns>
-    ValueTask<MessageId?> SendAsync(string targetId, string text, CancellationToken ct = default);
+    ValueTask<MessageId?> SendAsync(TargetId targetId, string text, CancellationToken ct = default);
 
     /// <summary>
     /// 从平台接收消息流 — 阻塞式 IAsyncEnumerable，适配器运行期间持续产出。
@@ -43,4 +43,4 @@ public interface IPlatformBotAdapter : IAsyncDisposable {
 /// <param name="TargetId">目标标识（频道ID/群ID）</param>
 /// <param name="Text">消息文本内容</param>
 /// <param name="Timestamp">消息时间戳</param>
-public sealed record PlatformMessage(string SourceId, string TargetId, string Text, DateTimeOffset Timestamp);
+public sealed record PlatformMessage(string SourceId, TargetId TargetId, string Text, DateTimeOffset Timestamp);

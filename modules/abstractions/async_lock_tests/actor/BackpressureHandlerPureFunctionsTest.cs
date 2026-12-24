@@ -8,7 +8,7 @@ namespace Core.Utils;
 [Trait("Category", "Deterministic")]
 public class BackpressureHandlerPureFunctionsTest {
     private static BackpressureSignal Signal(TimeSpan delay)
-        => new(0, "src", "tgt", WatermarkLevel.High, delay, 0);
+        => new(0, "src", TargetId.From("tgt"), WatermarkLevel.High, delay, 0);
 
     #region ShouldDelayRetry — 延迟判断纯函数
 

@@ -32,19 +32,19 @@ public sealed record MeetingBudget {
     public decimal SpentUsd { get; init; }
 
     /// <summary>在途发言的预占（memberId → 估值 USD）；一轮只点一人，故每成员最多一笔。</summary>
-    public ImmutableDictionary<string, decimal> Reserved { get; init; } = ImmutableDictionary<string, decimal>.Empty;
+    public ImmutableDictionary<AgentId, decimal> Reserved { get; init; } = ImmutableDictionary<AgentId, decimal>.Empty;
 
     /// <summary>成员已结算花费（memberId → USD）。</summary>
-    public ImmutableDictionary<string, decimal> MemberSpent { get; init; } = ImmutableDictionary<string, decimal>.Empty;
+    public ImmutableDictionary<AgentId, decimal> MemberSpent { get; init; } = ImmutableDictionary<AgentId, decimal>.Empty;
 
     /// <summary>成员在场状态（memberId → 掉线记录）；缺席表示在场 — DSG061 / ADR 0204。</summary>
-    public ImmutableDictionary<string, MemberOfflineRecord> Offline { get; init; } = ImmutableDictionary<string, MemberOfflineRecord>.Empty;
+    public ImmutableDictionary<AgentId, MemberOfflineRecord> Offline { get; init; } = ImmutableDictionary<AgentId, MemberOfflineRecord>.Empty;
 
     /// <summary>
     /// 成员连续错误次数（memberId → 次数）— 真实发言链路用于累计失败，
     /// 达 <see cref="PresencePolicy.DefaultErrorThreshold"/> 即掉线；成功发言后清零。
     /// </summary>
-    public ImmutableDictionary<string, int> MemberErrors { get; init; } = ImmutableDictionary<string, int>.Empty;
+    public ImmutableDictionary<AgentId, int> MemberErrors { get; init; } = ImmutableDictionary<AgentId, int>.Empty;
 
     /// <summary>当前预占总额（USD）。</summary>
     public decimal ReservedTotal => Reserved.Values.Sum();
@@ -53,16 +53,16 @@ public sealed record MeetingBudget {
     public decimal RemainingUsd => TotalUsd - SpentUsd - ReservedTotal;
 
     /// <summary>取成员已结算花费；未记录按 0。</summary>
-    public decimal SpentOf(string memberId) => MemberSpent.TryGetValue(memberId, out var value) ? value : 0m;
+    public decimal SpentOf(AgentId memberId) => MemberSpent.TryGetValue(memberId, out var value) ? value : 0m;
 
     /// <summary>取成员在途预占；未记录按 0。</summary>
-    public decimal ReservedOf(string memberId) => Reserved.TryGetValue(memberId, out var value) ? value : 0m;
+    public decimal ReservedOf(AgentId memberId) => Reserved.TryGetValue(memberId, out var value) ? value : 0m;
 
     /// <summary>取成员连续错误次数；未记录按 0。</summary>
-    public int ErrorsOf(string memberId) => MemberErrors.TryGetValue(memberId, out var value) ? value : 0;
+    public int ErrorsOf(AgentId memberId) => MemberErrors.TryGetValue(memberId, out var value) ? value : 0;
 
     /// <summary>取成员掉线记录；在线返回 null。</summary>
-    public MemberOfflineRecord? OfflineOf(string memberId) => Offline.TryGetValue(memberId, out var value) ? value : null;
+    public MemberOfflineRecord? OfflineOf(AgentId memberId) => Offline.TryGetValue(memberId, out var value) ? value : null;
 
     /// <summary>
     /// 金额显示：最多 4 位小数、至少 2 位，去掉无意义的尾零。
@@ -156,7 +156,7 @@ public static class BudgetLedger {
     /// <returns>准入判定，含失败层级与原因。</returns>
     public static BudgetDecision Check(
         MeetingBudget budget,
-        string memberId,
+        AgentId memberId,
         decimal? memberQuotaUsd,
         decimal estimatedCostUsd) {
         var meetingRemaining = budget.RemainingUsd;
@@ -202,7 +202,7 @@ public static class BudgetLedger {
     /// <param name="memberId">发言成员 ID。</param>
     /// <param name="estimatedCostUsd">预估成本（USD）；非正数不预占。</param>
     /// <returns>预占后的新账本。</returns>
-    public static MeetingBudget Reserve(MeetingBudget budget, string memberId, decimal estimatedCostUsd) {
+    public static MeetingBudget Reserve(MeetingBudget budget, AgentId memberId, decimal estimatedCostUsd) {
         if (estimatedCostUsd <= 0m) return budget;
         return budget with {
             Reserved = budget.Reserved.SetItem(memberId, budget.ReservedOf(memberId) + estimatedCostUsd),
@@ -222,7 +222,7 @@ public static class BudgetLedger {
     /// <returns>冲正后的新账本。</returns>
     public static MeetingBudget Settle(
         MeetingBudget budget,
-        string memberId,
+        AgentId memberId,
         int actualPromptTokens,
         int actualCompletionTokens,
         decimal promptCostPer1K,
@@ -239,7 +239,7 @@ public static class BudgetLedger {
     /// <param name="budget">含预占的账本。</param>
     /// <param name="memberId">发言成员 ID。</param>
     /// <returns>释放预占后的新账本。</returns>
-    public static MeetingBudget Cancel(MeetingBudget budget, string memberId) =>
+    public static MeetingBudget Cancel(MeetingBudget budget, AgentId memberId) =>
         budget with { Reserved = budget.Reserved.Remove(memberId) };
 
     /// <summary>
@@ -249,14 +249,14 @@ public static class BudgetLedger {
     /// <param name="budget">当前账本。</param>
     /// <param name="memberId">成员 ID。</param>
     /// <returns>计数 +1 后的账本。</returns>
-    public static MeetingBudget RegisterError(MeetingBudget budget, string memberId) =>
+    public static MeetingBudget RegisterError(MeetingBudget budget, AgentId memberId) =>
         budget with { MemberErrors = budget.MemberErrors.SetItem(memberId, budget.ErrorsOf(memberId) + 1) };
 
     /// <summary>清零成员连续错误计数（发言成功后调用）。</summary>
     /// <param name="budget">当前账本。</param>
     /// <param name="memberId">成员 ID。</param>
     /// <returns>计数清零后的账本；无记录时原样返回。</returns>
-    public static MeetingBudget ResetErrors(MeetingBudget budget, string memberId) =>
+    public static MeetingBudget ResetErrors(MeetingBudget budget, AgentId memberId) =>
         budget.MemberErrors.ContainsKey(memberId)
             ? budget with { MemberErrors = budget.MemberErrors.Remove(memberId) }
             : budget;
@@ -274,7 +274,7 @@ public static class BudgetLedger {
     /// <returns>落好掉线记录的账本。</returns>
     public static MeetingBudget MarkOffline(
         MeetingBudget budget,
-        string memberId,
+        AgentId memberId,
         PresenceStatus status,
         string reason,
         DateTime atUtc) {
@@ -286,7 +286,7 @@ public static class BudgetLedger {
     /// <param name="budget">当前账本。</param>
     /// <param name="memberId">成员 ID。</param>
     /// <returns>恢复后的账本。</returns>
-    public static MeetingBudget MarkOnline(MeetingBudget budget, string memberId) =>
+    public static MeetingBudget MarkOnline(MeetingBudget budget, AgentId memberId) =>
         ResetErrors(
             budget.Offline.ContainsKey(memberId)
                 ? budget with { Offline = budget.Offline.Remove(memberId) }

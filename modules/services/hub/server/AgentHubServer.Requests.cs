@@ -493,8 +493,8 @@ public sealed partial class AgentHubServer {
             return;
         }
 
-        if (!string.IsNullOrEmpty(messageRequest.ToAgentId)) {
-            var delivered = await _agentRegistry.DeliverMessageAsync(messageRequest.ToAgentId, messageRequest, cancellationToken).ConfigureAwait(false);
+        if (messageRequest.ToAgentId is { IsEmpty: false } targetAgentId) {
+            var delivered = await _agentRegistry.DeliverMessageAsync(targetAgentId, messageRequest, cancellationToken).ConfigureAwait(false);
             await WriteJsonResponseAsync(context.Response, new HubStatusResponse { Status = delivered ? "delivered" : "agent_not_found" }).ConfigureAwait(false);
         } else {
             await _agentRegistry.BroadcastMessageAsync(messageRequest.FromAgentId, messageRequest, cancellationToken).ConfigureAwait(false);

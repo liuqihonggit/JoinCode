@@ -44,7 +44,7 @@ internal sealed class DshAgentRpcHandlers {
             return DshRpcResults.Fail("gateway/bad-request",
                 $"subagents/prompt 需要 request.requestId（客户端消息 ID，宿主原样回显为 messageId）；收到 args={Describe(args)}");
         }
-        if (string.IsNullOrWhiteSpace(request.ChildSessionId)) {
+        if (request.ChildSessionId.IsEmpty) {
             return DshRpcResults.Fail("gateway/bad-request",
                 $"subagents/prompt 需要 request.childSessionId（目标子代理会话 ID，可从 session/projections 的子代理列表获取）；收到 args={Describe(args)}");
         }
@@ -74,7 +74,7 @@ internal sealed class DshAgentRpcHandlers {
         if (_services.Engine is not { } engine) {
             return DshRpcResults.Fail("session/not-ready", "子代理投递依赖引擎；引擎仍在组装中，稍后重试（进度见 dumps/startup_timing.log）。");
         }
-        var forwarded = await engine.ForwardInputToSubAgentAsync(request.ChildSessionId, text, cancellationToken);
+        var forwarded = await engine.ForwardInputToSubAgentAsync(request.ChildSessionId.Value, text, cancellationToken);
         return forwarded
             ? Ok(new DshSubagentPromptReceipt { MessageId = request.RequestId.Value })
             : DshRpcResults.Fail("subagent/not-found",
@@ -87,14 +87,14 @@ internal sealed class DshAgentRpcHandlers {
     /// </summary>
     public async Task<DshRpcResult> SubagentInterruptByParent(JsonElement args, CancellationToken cancellationToken) {
         var request = args.Deserialize(DshJsonContext.Default.DshSubagentInterruptArgs);
-        if (request is null || string.IsNullOrWhiteSpace(request.ChildSessionId)) {
+        if (request is null || request.ChildSessionId.IsEmpty) {
             return DshRpcResults.Fail("gateway/bad-request",
                 $"subagents/interruptByParent 需要 childSessionId（目标子代理会话 ID）；收到 args={Describe(args)}");
         }
         if (_services.Engine is not { } engine) {
             return DshRpcResults.Fail("session/not-ready", "子代理中断依赖引擎；引擎仍在组装中，稍后重试（进度见 dumps/startup_timing.log）。");
         }
-        var accepted = await engine.InterruptSubAgentAsync(request.ChildSessionId, cancellationToken);
+        var accepted = await engine.InterruptSubAgentAsync(request.ChildSessionId.Value, cancellationToken);
         return accepted
             ? Ok(new DshSubagentInterruptReceipt())
             : DshRpcResults.Fail("subagent/not-found",

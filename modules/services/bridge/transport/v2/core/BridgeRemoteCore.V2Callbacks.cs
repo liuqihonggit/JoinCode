@@ -287,7 +287,7 @@ public static partial class BridgeRemoteCore {
             try { await parameters.ArchiveSession(newSessionId, ct).ConfigureAwait(false); } catch (Exception ex) { context.Logger?.LogWarning(ex, "[BridgeRemoteCore] 中止期间归档会话失败"); }
             return false;
         }
-        await ResetFreshSessionStateAsync(parameters, newSessionId, context, ct).ConfigureAwait(false);
+        await ResetFreshSessionStateAsync(parameters, SessionId.From(newSessionId), context, ct).ConfigureAwait(false);
         return true;
     }
 
@@ -314,7 +314,7 @@ public static partial class BridgeRemoteCore {
     }
 
     private static async Task ResetFreshSessionStateAsync(
-        BridgeCoreParams parameters, string newSessionId, FreshSessionContext context, CancellationToken ct) {
+        BridgeCoreParams parameters, SessionId newSessionId, FreshSessionContext context, CancellationToken ct) {
         // 重置传输状态 — 对齐 TS 端: lastTransportSequenceNum = 0, recentInboundUUIDs.clear()
         context.State.LastTransportSequenceNum = 0;
 
@@ -322,7 +322,7 @@ public static partial class BridgeRemoteCore {
         try {
             var pointerService = new BridgePointerService(context.Fs, context.Logger);
             await pointerService.WriteAsync(parameters.Dir, new BridgePointer {
-                SessionId = SessionId.From(newSessionId),
+                SessionId = newSessionId,
                 EnvironmentId = context.ReconnectState.EnvironmentId,
                 Source = BridgePointerSource.Repl.ToValue(),
             }, ct).ConfigureAwait(false);
@@ -337,7 +337,7 @@ public static partial class BridgeRemoteCore {
         context.State.UserMessageCallbackDone = parameters.OnUserMessage is null;
 
         // reconnect 创建新会话后更新 PID 文件中的 bridgeSessionId
-        var compatId = SessionIdCompat.ToCompatSessionId(newSessionId);
+        var compatId = SessionIdCompat.ToCompatSessionId(newSessionId.Value);
         parameters.ConcurrentSessionService?.UpdateBridgeSessionIdAsync(compatId, ct).ConfigureAwait(false);
         context.Logger?.LogInformation("Bridge v1: 新会话已创建: {SessionId}", newSessionId);
     }

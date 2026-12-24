@@ -66,7 +66,7 @@ public sealed partial class SwarmPermissionRequestProcessor : ServiceEntity, ISw
 
         var content = JsonSerializer.Serialize(responseData, SwarmJsonContext.Default.SwarmPermissionResponseData);
 
-        var coordinatorId = _subAgentContextAccessor.Current?.AgentId.Value ?? AgentRole.Coordinator.ToValue();
+        var coordinatorId = _subAgentContextAccessor.Current?.AgentId ?? AgentId.From(AgentRole.Coordinator.ToValue());
 
         var message = new CoordinatorAgentMessage {
             FromAgentId = coordinatorId,
@@ -75,7 +75,7 @@ public sealed partial class SwarmPermissionRequestProcessor : ServiceEntity, ISw
             Content = content
         };
 
-        await _messageBroker.SendAsync(AgentId.From(requestData.WorkerAgentId), message, ct).ConfigureAwait(false);
+        await _messageBroker.SendAsync(requestData.WorkerAgentId, message, ct).ConfigureAwait(false);
 
         _logger?.LogInformation(
             "权限响应已发送: RequestId={RequestId}, Decision={Decision}, Worker={WorkerId}",
@@ -99,7 +99,7 @@ public sealed partial class SwarmPermissionRequestProcessor : ServiceEntity, ISw
 
         try {
             var checkResult = await _permissionManager.CheckToolPermissionAsync(
-                requestData.WorkerAgentId,
+                requestData.WorkerAgentId.Value,
                 toolName,
                 null,
                 ct).ConfigureAwait(false);

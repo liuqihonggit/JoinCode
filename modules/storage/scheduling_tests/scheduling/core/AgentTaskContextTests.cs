@@ -150,7 +150,7 @@ public class AgentTaskContextTests {
         };
 
         var subContext = parentContext.CreateSubContext(
-            "sub-001",
+            TaskId.From("sub-001"),
             "子任务",
             "子任务描述",
             "子工作范围");
@@ -182,7 +182,7 @@ public class AgentTaskContextTests {
         };
 
         var subContext = parentContext.CreateSubContext(
-            "sub-001",
+            TaskId.From("sub-001"),
             "子任务",
             "子任务描述",
             "子工作范围");
@@ -207,7 +207,7 @@ public class AgentTaskContextTests {
         };
 
         var subContext = parentContext.CreateSubContext(
-            "sub-001",
+            TaskId.From("sub-001"),
             "子任务",
             "子任务描述",
             "子工作范围");
@@ -368,7 +368,7 @@ public class AgentTaskContextTests {
         parentContext.SetMetadataValue("inherited-key", "inherited-value");
 
         var subContext = parentContext.CreateSubContext(
-            "sub-001",
+            TaskId.From("sub-001"),
             "子任务",
             "子任务描述",
             "子工作范围");

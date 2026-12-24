@@ -59,7 +59,7 @@ public sealed record ShellExecutionResult {
     /// <summary>
     /// 后台任务 ID — 对齐 TS backgroundTaskId
     /// </summary>
-    public string? BackgroundTaskId { get; init; }
+    public TaskId? BackgroundTaskId { get; init; }
 
     /// <summary>
     /// CWD 是否被重置 — 对齐 TS resetCwdIfOutsideProject

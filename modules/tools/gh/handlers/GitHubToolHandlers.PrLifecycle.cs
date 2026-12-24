@@ -55,15 +55,15 @@ public partial class GitHubToolHandlers {
     /// <summary>
     /// 获取 PR 的 node_id — 用于 GraphQL mutation（auto-merge enable/disable）
     /// </summary>
-    private async Task<(string NodeId, string? Error)> GetPrNodeIdAsync(IGitHubApiClient client, string owner, string repoName, string number, CancellationToken ct) {
+    private async Task<(NodeId NodeId, string? Error)> GetPrNodeIdAsync(IGitHubApiClient client, string owner, string repoName, string number, CancellationToken ct) {
         var prResult = await client.SendAsync(HttpMethod.Get, $"repos/{owner}/{repoName}/pulls/{number}", ct: ct).ConfigureAwait(false);
-        if (!prResult.Success) return ("", prResult.Error);
+        if (!prResult.Success) return (NodeId.Empty, prResult.Error);
         try {
             var prDetail = JsonSerializer.Deserialize(prResult.Body, GitHubApiJsonContext.Safe.PrDetailResponse);
             var nodeId = prDetail?.NodeId;
-            if (string.IsNullOrEmpty(nodeId)) return ("", "无法从 PR 响应中解析 node_id");
-            return (nodeId, null);
-        } catch (Exception ex) { return ("", $"解析 PR node_id 失败: {ex.Message}"); }
+            if (nodeId is not { } parsedNodeId || parsedNodeId.IsEmpty) return (NodeId.Empty, "无法从 PR 响应中解析 node_id");
+            return (parsedNodeId, null);
+        } catch (Exception ex) { return (NodeId.Empty, $"解析 PR node_id 失败: {ex.Message}"); }
     }
 
     /// <summary>
@@ -204,16 +204,16 @@ public partial class GitHubToolHandlers {
             var (prNumber, nodeId) = ExtractPrInfoFromResponse(result.Body);
             if (prNumber > 0) await AddPrPostCreateAttributesAsync(client, owner, repoName, prNumber, assignee, label, reviewer, milestone, cancellationToken).ConfigureAwait(false);
             string? projectWarning = null;
-            if (project is not null && prNumber > 0 && !string.IsNullOrEmpty(nodeId)) {
-                var projectResult = await AddToProjectAsync(client, owner, nodeId, project.Value, cancellationToken).ConfigureAwait(false);
+            if (project is not null && prNumber > 0 && nodeId is { } projectNodeId && !projectNodeId.IsEmpty) {
+                var projectResult = await AddToProjectAsync(client, owner, projectNodeId, project.Value, cancellationToken).ConfigureAwait(false);
                 if (!projectResult.Success) projectWarning = $"\n⚠ 添加到 Project #{project} 失败: {projectResult.Error}";
             }
             var auditWarning = await auditTask.ConfigureAwait(false);
             // PR URL 必须是首行: 终端输出可能被审计/警告段落淹没, AI 与人都需要第一眼拿到位置
             var prUrl = TryExtractJsonField(result.Body, "html_url") ?? TryExtractJsonField(result.Body, "url");
             var location = prUrl ?? $"PR #{prNumber}";
-            if (auto_merge == true && prNumber > 0 && !string.IsNullOrEmpty(nodeId)) {
-                var autoMergeResult = await EnableAutoMergeAsync(client, nodeId, merge_method, cancellationToken).ConfigureAwait(false);
+            if (auto_merge == true && prNumber > 0 && nodeId is { } autoNodeId && !autoNodeId.IsEmpty) {
+                var autoMergeResult = await EnableAutoMergeAsync(client, autoNodeId, merge_method, cancellationToken).ConfigureAwait(false);
                 var msg = autoMergeResult.Success
                     ? $"{location}\nPR {prNumber} 创建成功，已启用 auto-merge（{autoMergeResult.Method}）"
                     : $"{location}\nPR {prNumber} 创建成功（auto-merge 启用失败: {autoMergeResult.Error}）";
@@ -311,7 +311,7 @@ public partial class GitHubToolHandlers {
     /// <summary>
     /// 从 PR 创建响应提取 number 和 node_id — 用于后续添加 assignee/label/reviewer 和启用 auto-merge
     /// </summary>
-    private (int Number, string? NodeId) ExtractPrInfoFromResponse(string body) {
+    private (int Number, NodeId? NodeId) ExtractPrInfoFromResponse(string body) {
         try {
             var pr = JsonSerializer.Deserialize(body, GitHubApiJsonContext.Safe.PrDetailResponse);
             return (pr is not null ? pr.Number.Value : 0, pr?.NodeId);
@@ -327,7 +327,7 @@ public partial class GitHubToolHandlers {
     /// <param name="projectNumber">Project 编号</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>(成功?, 错误信息)</returns>
-    private async Task<(bool Success, string? Error)> AddToProjectAsync(IGitHubApiClient client, string owner, string contentNodeId, int projectNumber, CancellationToken ct) {
+    private async Task<(bool Success, string? Error)> AddToProjectAsync(IGitHubApiClient client, string owner, NodeId contentNodeId, int projectNumber, CancellationToken ct) {
         var projectQuery = BuildGraphQL($"query{{organization(login:\"{owner}\"){{projectV2(number:{projectNumber}){{id}}}}}}");
         var projectResult = await client.SendAsync(HttpMethod.Post, "graphql", projectQuery, ct: ct).ConfigureAwait(false);
         string? projectId = null;
@@ -358,7 +358,7 @@ public partial class GitHubToolHandlers {
     /// <summary>
     /// 启用 auto-merge — 调 GraphQL enablePullRequestAutoMerge mutation，复用于 GhPrCreate 和 GhPrMerge
     /// </summary>
-    private async Task<(bool Success, string Method, string? Error)> EnableAutoMergeAsync(IGitHubApiClient client, string nodeId, string? mergeMethod, CancellationToken ct) {
+    private async Task<(bool Success, string Method, string? Error)> EnableAutoMergeAsync(IGitHubApiClient client, NodeId nodeId, string? mergeMethod, CancellationToken ct) {
         var method = string.IsNullOrWhiteSpace(mergeMethod) ? "squash" : mergeMethod;
         var graphqlMethod = method.ToUpperInvariant() switch { "SQUASH" => "SQUASH", "REBASE" => "REBASE", _ => "MERGE" };
         var graphqlBody = $$"""{"query":"mutation { enablePullRequestAutoMerge(input: {pullRequestId: \"{{nodeId}}\", mergeMethod: {{graphqlMethod}}}) { pullRequest { number } } }"}""";
@@ -510,13 +510,13 @@ public partial class GitHubToolHandlers {
                 if (string.IsNullOrEmpty(nodeId)) return Fail($"无法获取 PR {number} 的 node_id。可能原因: ① PR 不存在 ② Token 缺少 repo scope ③ 网络错误");
                 if (!string.IsNullOrWhiteSpace(add_project)) {
                     foreach (var pTitle in ParseCsvToList(add_project)) {
-                        var (ok, err) = await AddToProjectByTitleAsync(client, owner, nodeId, pTitle, cancellationToken).ConfigureAwait(false);
+                        var (ok, err) = await AddToProjectByTitleAsync(client, owner, NodeId.From(nodeId), pTitle, cancellationToken).ConfigureAwait(false);
                         if (!ok) return Fail(err);
                     }
                 }
                 if (!string.IsNullOrWhiteSpace(remove_project)) {
                     foreach (var pTitle in ParseCsvToList(remove_project)) {
-                        var (ok, err) = await RemoveFromProjectByTitleAsync(client, owner, nodeId, pTitle, cancellationToken).ConfigureAwait(false);
+                        var (ok, err) = await RemoveFromProjectByTitleAsync(client, owner, NodeId.From(nodeId), pTitle, cancellationToken).ConfigureAwait(false);
                         if (!ok) return Fail(err);
                     }
                 }

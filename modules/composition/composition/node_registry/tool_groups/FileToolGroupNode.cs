@@ -7,5 +7,5 @@ public sealed class FileToolGroupNode : ToolGroupNodeBase {
     public const string Id = ToolGroupDeclaration.File;
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 }

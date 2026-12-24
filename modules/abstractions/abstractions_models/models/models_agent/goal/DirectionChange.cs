@@ -14,7 +14,7 @@ namespace JoinCode.Abstractions.Models.Goal;
 /// <param name="ChangeIndex">本任务内的第几次换向（从 1 开始）。</param>
 /// <param name="EvidenceRefs">受阻证据引用（文件:行 / 失败节点 / 重试记录）；为空即门不放行。</param>
 public sealed record DirectionChange(
-    string NodeId,
+    NodeId NodeId,
     string Obstacle,
     string RootCause,
     string WhyNewDirectionAvoidsIt,

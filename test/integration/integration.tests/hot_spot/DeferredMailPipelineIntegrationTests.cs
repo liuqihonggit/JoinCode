@@ -6,8 +6,8 @@ namespace Integration.Tests.HotSpot;
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class DeferredMailPipelineIntegrationTests {
-    private const string WorkerId = "worker-1";
-    private const string CaptainId = "captain";
+    private const string WorkerName = "worker-1";
+    private const string CaptainName = "captain";
 
     private static JoinCode.Abstractions.Models.Agent.FileModifyIntent CreateIntent(
         string filePath,
@@ -16,7 +16,7 @@ public sealed class DeferredMailPipelineIntegrationTests {
         new() {
             FilePath = filePath,
             Intent = intent,
-            WorkerId = WorkerId,
+            WorkerId = WorkerId.From(WorkerName),
             ReportedAt = DateTimeOffset.UtcNow,
             Marker = marker
         };
@@ -45,18 +45,18 @@ public sealed class DeferredMailPipelineIntegrationTests {
         var intent = CreateIntent("src/Service.cs",
             JoinCode.Abstractions.Models.Agent.ModifyIntent.InternalChange,
             JoinCode.Abstractions.Models.Agent.MailMarker.TestFileConflict);
-        await reporter.ReportModifyIntentsAsync(WorkerId, CaptainId, [intent]);
+        await reporter.ReportModifyIntentsAsync(WorkerId.From(WorkerName), AgentId.From(CaptainName), [intent]);
 
-        var immature = deferredMailService.TickTurns(AgentId.From(CaptainId));
+        var immature = deferredMailService.TickTurns(AgentId.From(CaptainName));
         Assert.Empty(immature);
 
-        var consumed = deferredMailService.FlushOnTaskEnd(AgentId.From(CaptainId));
+        var consumed = deferredMailService.FlushOnTaskEnd(AgentId.From(CaptainName));
         Assert.Single(consumed);
         Assert.Equal(JoinCode.Abstractions.Models.Agent.MailMarker.TestFileConflict, consumed[0].Marker);
-        Assert.Equal(CaptainId, consumed[0].To);
-        Assert.Equal(WorkerId, consumed[0].From);
+        Assert.Equal(CaptainName, consumed[0].To);
+        Assert.Equal(WorkerName, consumed[0].From);
 
-        var afterConsume = deferredMailService.FlushOnTaskEnd(AgentId.From(CaptainId));
+        var afterConsume = deferredMailService.FlushOnTaskEnd(AgentId.From(CaptainName));
         Assert.Empty(afterConsume);
     }
 
@@ -76,11 +76,11 @@ public sealed class DeferredMailPipelineIntegrationTests {
         var intent = CreateIntent("src/HotFile.cs",
             JoinCode.Abstractions.Models.Agent.ModifyIntent.ContractChange,
             JoinCode.Abstractions.Models.Agent.MailMarker.HotFileConflict);
-        await reporter.ReportModifyIntentsAsync(WorkerId, CaptainId, [intent]);
+        await reporter.ReportModifyIntentsAsync(WorkerId.From(WorkerName), AgentId.From(CaptainName), [intent]);
 
-        mailbox.Verify(m => m.SendAsync(AgentId.From(CaptainId), It.IsAny<JoinCode.Abstractions.Models.Agent.CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Once);
+        mailbox.Verify(m => m.SendAsync(AgentId.From(CaptainName), It.IsAny<JoinCode.Abstractions.Models.Agent.CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Once);
 
-        var deferred = deferredMailService.FlushOnTaskEnd(AgentId.From(CaptainId));
+        var deferred = deferredMailService.FlushOnTaskEnd(AgentId.From(CaptainName));
         Assert.Empty(deferred);
     }
 
@@ -101,9 +101,9 @@ public sealed class DeferredMailPipelineIntegrationTests {
         var intent = CreateIntent("src/Shared.cs",
             JoinCode.Abstractions.Models.Agent.ModifyIntent.InternalChange,
             combinedMarker);
-        await reporter.ReportModifyIntentsAsync(WorkerId, CaptainId, [intent]);
+        await reporter.ReportModifyIntentsAsync(WorkerId.From(WorkerName), AgentId.From(CaptainName), [intent]);
 
-        var consumed = deferredMailService.FlushOnTaskEnd(AgentId.From(CaptainId));
+        var consumed = deferredMailService.FlushOnTaskEnd(AgentId.From(CaptainName));
         Assert.Single(consumed);
         Assert.Equal(combinedMarker, consumed[0].Marker);
         Assert.True(consumed[0].Marker.HasFlag(JoinCode.Abstractions.Models.Agent.MailMarker.TestFileConflict));
@@ -131,9 +131,9 @@ public sealed class DeferredMailPipelineIntegrationTests {
                 JoinCode.Abstractions.Models.Agent.ModifyIntent.InternalChange,
                 JoinCode.Abstractions.Models.Agent.MailMarker.ResourceRefChange),
         };
-        await reporter.ReportModifyIntentsAsync(WorkerId, CaptainId, intents);
+        await reporter.ReportModifyIntentsAsync(WorkerId.From(WorkerName), AgentId.From(CaptainName), intents);
 
-        var testOnly = deferredMailService.FlushOnTaskEnd(AgentId.From(CaptainId), JoinCode.Abstractions.Models.Agent.MailMarker.TestFileConflict);
+        var testOnly = deferredMailService.FlushOnTaskEnd(AgentId.From(CaptainName), JoinCode.Abstractions.Models.Agent.MailMarker.TestFileConflict);
         Assert.Single(testOnly);
         Assert.Equal(JoinCode.Abstractions.Models.Agent.MailMarker.TestFileConflict, testOnly[0].Marker);
     }
@@ -153,14 +153,14 @@ public sealed class DeferredMailPipelineIntegrationTests {
         var intent = CreateIntent("src/Lazy.cs",
             JoinCode.Abstractions.Models.Agent.ModifyIntent.InternalChange,
             JoinCode.Abstractions.Models.Agent.MailMarker.ResourceRefChange);
-        await reporter.ReportModifyIntentsAsync(WorkerId, CaptainId, [intent]);
+        await reporter.ReportModifyIntentsAsync(WorkerId.From(WorkerName), AgentId.From(CaptainName), [intent]);
 
         for (var i = 0; i < 19; i++) {
-            var immature = deferredMailService.TickTurns(AgentId.From(CaptainId));
+            var immature = deferredMailService.TickTurns(AgentId.From(CaptainName));
             Assert.Empty(immature);
         }
 
-        var matured = deferredMailService.TickTurns(AgentId.From(CaptainId));
+        var matured = deferredMailService.TickTurns(AgentId.From(CaptainName));
         Assert.Single(matured);
         Assert.Equal(JoinCode.Abstractions.Models.Agent.MailMarker.ResourceRefChange, matured[0].Marker);
     }

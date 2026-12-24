@@ -152,9 +152,9 @@ public sealed class DeviceTrustHandler : ControlRequestHandlerBase {
                 if (string.IsNullOrWhiteSpace(deviceId))
                     return CreateErrorResponse(request, "Missing 'deviceId' parameter");
 
-                var isTrusted = await _trustedDeviceStore.IsTrustedAsync(deviceId, cancellationToken).ConfigureAwait(false);
+                var isTrusted = await _trustedDeviceStore.IsTrustedAsync(DeviceId.From(deviceId), cancellationToken).ConfigureAwait(false);
                 return CreateSuccessResponse(request, JsonSerializer.SerializeToElement(
-                    new DeviceTrustResultData { DeviceId = deviceId, IsTrusted = isTrusted },
+                    new DeviceTrustResultData { DeviceId = DeviceId.From(deviceId), IsTrusted = isTrusted },
                     BridgeJsonContext.Default.DeviceTrustResultData));
             }
 
@@ -166,7 +166,7 @@ public sealed class DeviceTrustHandler : ControlRequestHandlerBase {
                 var fingerprint = GetOptionalString(parameters, "publicKeyFingerprint") ?? string.Empty;
 
                 var entry = new TrustedDeviceEntry {
-                    DeviceId = deviceId,
+                    DeviceId = DeviceId.From(deviceId),
                     DeviceName = deviceName,
                     PublicKeyFingerprint = fingerprint,
                     TrustLevel = DeviceTrustLevel.Basic
@@ -180,7 +180,7 @@ public sealed class DeviceTrustHandler : ControlRequestHandlerBase {
                 if (string.IsNullOrWhiteSpace(deviceId))
                     return CreateErrorResponse(request, "Missing 'deviceId' parameter");
 
-                var revoked = await _trustedDeviceStore.RevokeAsync(deviceId, cancellationToken).ConfigureAwait(false);
+                var revoked = await _trustedDeviceStore.RevokeAsync(DeviceId.From(deviceId), cancellationToken).ConfigureAwait(false);
                 return revoked
                     ? CreateSuccessResponse(request)
                     : CreateErrorResponse(request, "Device not found or already revoked");
@@ -228,9 +228,9 @@ public sealed class SecretHandler : ControlRequestHandlerBase {
                 if (string.IsNullOrWhiteSpace(secretId) || string.IsNullOrWhiteSpace(plainValue))
                     return CreateErrorResponse(request, "Missing 'secretId' or 'plainValue' parameter");
 
-                var isValid = await _workSecretStore.ValidateAsync(secretId, plainValue, cancellationToken).ConfigureAwait(false);
+                var isValid = await _workSecretStore.ValidateAsync(SecretId.From(secretId), plainValue, cancellationToken).ConfigureAwait(false);
                 return CreateSuccessResponse(request, JsonSerializer.SerializeToElement(
-                    new SecretValidateResultData { SecretId = secretId, IsValid = isValid },
+                    new SecretValidateResultData { SecretId = SecretId.From(secretId), IsValid = isValid },
                     BridgeJsonContext.Default.SecretValidateResultData));
             }
 
@@ -241,9 +241,9 @@ public sealed class SecretHandler : ControlRequestHandlerBase {
                 if (string.IsNullOrWhiteSpace(secretId) || string.IsNullOrWhiteSpace(newPlainValue))
                     return CreateErrorResponse(request, "Missing 'secretId' or 'newPlainValue' parameter");
 
-                var newEntry = await _workSecretStore.RotateAsync(secretId, newPlainValue, ct: cancellationToken).ConfigureAwait(false);
+                var newEntry = await _workSecretStore.RotateAsync(SecretId.From(secretId), newPlainValue, ct: cancellationToken).ConfigureAwait(false);
                 return CreateSuccessResponse(request, JsonSerializer.SerializeToElement(
-                    new SecretRotateResultData { NewSecretId = newEntry.SecretId, Name = newEntry.Name },
+                    new SecretRotateResultData { NewSecretId = newEntry.SecretId.Value, Name = newEntry.Name },
                     BridgeJsonContext.Default.SecretRotateResultData));
             }
 

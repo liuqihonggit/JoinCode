@@ -22,7 +22,7 @@ public sealed class SwitchCommandTest {
     }
 
     private static Mock<IAgentOutputChannelManager> ManagerWithAgents(
-        string? displayMode = null,
+        AgentId? displayMode = null,
         params AgentOutputInfo[] agents) {
         var manager = new Mock<IAgentOutputChannelManager>();
         manager.Setup(m => m.GetDisplayMode()).Returns(displayMode);
@@ -65,13 +65,13 @@ public sealed class SwitchCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("当前模式: 显示全部子代理输出");
         output.Should().Contain("当前无活跃子代理", "无活跃代理时应提示空列表");
-        manager.Verify(m => m.SetDisplayMode(It.IsAny<string?>()), Times.Never, "查看模式不应修改显示模式");
+        manager.Verify(m => m.SetDisplayMode(It.IsAny<AgentId?>()), Times.Never, "查看模式不应修改显示模式");
     }
 
     [Fact]
     public async Task Execute_EmptyArgs_FocusedModeMarksCurrentAgent() {
         var manager = ManagerWithAgents(
-            displayMode: "agent-1",
+            displayMode: AgentId.From("agent-1"),
             new AgentOutputInfo { AgentId = AgentId.From("agent-1"), DisplayName = "explore" },
             new AgentOutputInfo { AgentId = AgentId.From("agent-2"), DisplayName = "coder" });
         var (cmd, context, _, _) = Arrange(outputManager: manager);
@@ -118,13 +118,13 @@ public sealed class SwitchCommandTest {
         var manager = new Mock<IAgentOutputChannelManager>();
         var agentService = new Mock<IAgentService>();
         agentService.Setup(a => a.FindAgentIdByNameAsync("explore", It.IsAny<CancellationToken>()))
-            .ReturnsAsync("agent-1");
+            .ReturnsAsync(AgentId.From("agent-1"));
         var (cmd, context, _, _) = Arrange(arguments: "explore", outputManager: manager, agentService: agentService);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        manager.Verify(m => m.SetDisplayMode("agent-1"), Times.Once, "按名称切换应写入解析到的 AgentId");
+        manager.Verify(m => m.SetDisplayMode(AgentId.From("agent-1")), Times.Once, "按名称切换应写入解析到的 AgentId");
         output.Should().Contain("已切换到只看子代理 explore 的输出");
     }
 
@@ -133,7 +133,7 @@ public sealed class SwitchCommandTest {
         var manager = ManagerWithAgents(displayMode: null);
         var agentService = new Mock<IAgentService>();
         agentService.Setup(a => a.FindAgentIdByNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string?)null);
+            .ReturnsAsync((AgentId?)null);
         var (cmd, context, _, _) = Arrange(arguments: "ghost", outputManager: manager, agentService: agentService);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
@@ -141,7 +141,7 @@ public sealed class SwitchCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未找到子代理 ghost", "未找到代理应给出明确警告");
         output.Should().Contain("当前模式: 显示全部子代理输出", "未找到时应回显当前模式辅助定位");
-        manager.Verify(m => m.SetDisplayMode(It.IsAny<string?>()), Times.Never, "未找到代理不应改变显示模式");
+        manager.Verify(m => m.SetDisplayMode(It.IsAny<AgentId?>()), Times.Never, "未找到代理不应改变显示模式");
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class SwitchCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("IAgentService 服务未初始化", "代理服务缺失应提示而非崩溃");
-        manager.Verify(m => m.SetDisplayMode(It.IsAny<string?>()), Times.Never);
+        manager.Verify(m => m.SetDisplayMode(It.IsAny<AgentId?>()), Times.Never);
     }
 
     [Fact]

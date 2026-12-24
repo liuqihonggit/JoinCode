@@ -184,7 +184,7 @@ public sealed class TeamMemorySyncServiceTests : IAsyncDisposable {
 
         status!.HasConflicts.Should().BeTrue();
         status.Conflicts.Should().ContainSingle();
-        status.Conflicts[0].MemoryId.Should().Be("conflict.md");
+        status.Conflicts[0].MemoryId.Should().Be(MemoryId.From("conflict.md"));
         status.Conflicts[0].ConflictType.Should().Be(ConflictType.ContentMismatch);
     }
 

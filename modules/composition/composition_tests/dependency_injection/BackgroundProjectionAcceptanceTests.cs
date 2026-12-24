@@ -35,11 +35,11 @@ public sealed class BackgroundProjectionAcceptanceTests {
 
         // 完成事实带任务句柄入队（与 SystemActuatorRegistry 生产路径同形）。
         queue.EnqueueNotice(
-            "agent-acc",
+            AgentId.From("agent-acc"),
             "<task-notification><status>completed</status></task-notification>",
             "task:local_bash_acc", NoticeKind.Fact, "local_bash_acc");
 
-        var pending = queue.DequeueAll("agent-acc");
+        var pending = queue.DequeueAll(AgentId.From("agent-acc"));
         pending.Should().HaveCount(2, "两条通道的键不同（pid / task），结构压实压不掉，必须由 drain 复核兜底");
 
         var running = await new BackgroundStatusDigestProvider(toolMap: map).GetRunningHandlesAsync();
@@ -70,7 +70,7 @@ public sealed class BackgroundProjectionAcceptanceTests {
 
         await notifier.NotifyWarningAsync(info);
 
-        var pending = queue.DequeueAll("agent-acc");
+        var pending = queue.DequeueAll(AgentId.From("agent-acc"));
         var running = await new BackgroundStatusDigestProvider(toolMap: map).GetRunningHandlesAsync();
         var delivered = NotificationCompaction.DropStaleAssertions(pending, running);
 

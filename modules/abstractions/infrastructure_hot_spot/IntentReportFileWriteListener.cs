@@ -39,7 +39,7 @@ public sealed class IntentReportFileWriteListener : IFileWriteListener {
         var isHotFile = _hotFileDetector.IsHotFile(e.FilePath);
         var isFromCaptain = string.Equals(e.AgentId.Value, _captainId, StringComparison.OrdinalIgnoreCase);
         var intent = isHotFile ? ModifyIntent.ContractChange : ModifyIntent.InternalChange;
-        var workerId = isFromCaptain ? "captain" : e.AgentId.Value;
+        var workerId = isFromCaptain ? WorkerId.From("captain") : WorkerId.From(e.AgentId.Value);
 
         var fileIntent = new FileModifyIntent {
             FilePath = e.FilePath,
@@ -52,7 +52,7 @@ public sealed class IntentReportFileWriteListener : IFileWriteListener {
         _logger?.LogDebug("[IntentReport] {AgentId} 改 {FilePath} → {Intent} (HotFile={IsHotFile})", e.AgentId, e.FilePath, intent, isHotFile);
     }
 
-    private async Task ReportAsync(string workerId, FileModifyIntent intent) {
+    private async Task ReportAsync(WorkerId workerId, FileModifyIntent intent) {
         try {
             await _intentCollector.ReportAsync(workerId, [intent]).ConfigureAwait(false);
         } catch (Exception ex) {

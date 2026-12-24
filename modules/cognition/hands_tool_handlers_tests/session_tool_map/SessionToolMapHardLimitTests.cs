@@ -115,7 +115,7 @@ public sealed class SessionToolMapHardLimitTests {
     public void TryExtend_Unknown_Target_Returns_False() {
         var map = new Services.SystemActuator.SessionToolMap();
 
-        map.TryExtend("local_bash_missing", 999_999, TimeSpan.FromMinutes(10)).Should().BeFalse();
+        map.TryExtend(TaskId.From("local_bash_missing"), 999_999, TimeSpan.FromMinutes(10)).Should().BeFalse();
     }
 
     [Fact]

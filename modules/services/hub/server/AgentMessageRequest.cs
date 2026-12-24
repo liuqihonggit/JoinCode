@@ -4,11 +4,11 @@ namespace Core.Hub.Server;
 public sealed class AgentMessageRequest {
     /// <summary>发送方 Agent 标识符。</summary>
     [JsonPropertyName("from_agent_id")]
-    public string FromAgentId { get; init; } = string.Empty;
+    public AgentId FromAgentId { get; init; } = AgentId.Empty;
 
     /// <summary>接收方 Agent 标识符（null 表示广播）。</summary>
     [JsonPropertyName("to_agent_id")]
-    public string? ToAgentId { get; init; }
+    public AgentId? ToAgentId { get; init; }
 
     /// <summary>消息类型（如 "text"）。</summary>
     [JsonPropertyName("message_type")]

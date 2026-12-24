@@ -59,7 +59,7 @@ public sealed class JccChatSessionShellTaskTests {
     public async Task StopBackgroundShellTaskAsync_BackgroundedTask_Uses_Registry_Cancel_Channel() {
         var map = new global::Services.SystemActuator.SessionToolMap(null, new StubActiveClock());
         map.Register(Entry("bash:sleep 120", instance: "bash:sleep 120#42", pid: int.MaxValue, sessionId: "s-1") with {
-            BackgroundTaskId = "bt-42",
+            BackgroundTaskId = JoinCode.Abstractions.Ids.TaskId.From("bt-42"),
         });
         var registry = new Mock<ISystemActuatorRegistry>();
         registry.Setup(r => r.CancelTaskAsync(JoinCode.Abstractions.Ids.TaskId.From("bt-42"), It.IsAny<CancellationToken>())).ReturnsAsync(true);

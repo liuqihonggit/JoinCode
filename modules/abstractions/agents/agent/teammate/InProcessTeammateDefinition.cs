@@ -29,7 +29,7 @@ public sealed partial class InProcessTeammateDefinition {
     /// <summary>团队唯一标识,可选。</summary>
     public TeamId? TeamId { get; init; }
     /// <summary>父会话标识,可选,用于关联子会话树。</summary>
-    public string? ParentSessionId { get; init; }
+    public SessionId? ParentSessionId { get; init; }
     /// <summary>UI 显示颜色,可选。</summary>
     public string? Color { get; init; }
     /// <summary>是否要求 Plan 模式 — 为 true 时自动进入 Plan 模式。</summary>

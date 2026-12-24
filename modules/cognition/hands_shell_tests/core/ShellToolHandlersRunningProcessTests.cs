@@ -21,7 +21,7 @@ public sealed class ShellToolHandlersRunningProcessTests {
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5)) {
-            BackgroundTaskId = "local_bash_1",
+            BackgroundTaskId = TaskId.From("local_bash_1"),
         });
 
         var text = ShellToolHandlers.FormatRunningProcessesSection(map, DateTime.UtcNow);

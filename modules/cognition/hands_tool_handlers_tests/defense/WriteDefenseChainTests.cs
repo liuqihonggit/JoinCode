@@ -101,7 +101,7 @@ public class WriteDefenseChainTests {
     [Fact]
     public void Service_StepOf_UnknownId_Throws() {
         var service = CreateService();
-        var ex = Assert.Throws<InvalidOperationException>(() => service.StepOf("not-a-real-step"));
+        var ex = Assert.Throws<InvalidOperationException>(() => service.StepOf(NodeId.From("not-a-real-step")));
         Assert.Contains("not-a-real-step", ex.Message, StringComparison.Ordinal);
     }
 
@@ -112,9 +112,9 @@ public class WriteDefenseChainTests {
         var executed = new List<string>();
         var defense = WriteDefense
             .Begin("/test.txt", "content", FileOperationType.Write, "writing")
-            .Then("first", (_, _) => { executed.Add("first"); return ValueTask.FromResult<ToolResult?>(null); })
-            .Then("second", (_, _) => { executed.Add("second"); return ValueTask.FromResult<ToolResult?>(rejection); })
-            .Then("third", (_, _) => { executed.Add("third"); return ValueTask.FromResult<ToolResult?>(null); });
+            .Then(StepId.From("first"), (_, _) => { executed.Add("first"); return ValueTask.FromResult<ToolResult?>(null); })
+            .Then(StepId.From("second"), (_, _) => { executed.Add("second"); return ValueTask.FromResult<ToolResult?>(rejection); })
+            .Then(StepId.From("third"), (_, _) => { executed.Add("third"); return ValueTask.FromResult<ToolResult?>(null); });
 
         var outcome = await defense.ExecuteAsync(CancellationToken.None);
 
@@ -133,8 +133,8 @@ public class WriteDefenseChainTests {
     public async Task ExecuteAsync_AllNamedStepsPass_RecordsFullTrail() {
         var defense = WriteDefense
             .Begin("/test.txt", "content", FileOperationType.Write, "writing")
-            .Then("alpha", (_, _) => ValueTask.FromResult<ToolResult?>(null))
-            .Then("beta", (_, _) => ValueTask.FromResult<ToolResult?>(null));
+            .Then(StepId.From("alpha"), (_, _) => ValueTask.FromResult<ToolResult?>(null))
+            .Then(StepId.From("beta"), (_, _) => ValueTask.FromResult<ToolResult?>(null));
 
         var outcome = await defense.ExecuteAsync(CancellationToken.None);
 
@@ -148,7 +148,7 @@ public class WriteDefenseChainTests {
         var rejection = ToolResultBuilder.Error().WithText("plain rejection").Build();
         var defense = WriteDefense
             .Begin("/test.txt", "content", FileOperationType.Write, "writing")
-            .Then("only-step", (_, _) => ValueTask.FromResult<ToolResult?>(rejection));
+            .Then(StepId.From("only-step"), (_, _) => ValueTask.FromResult<ToolResult?>(rejection));
 
         var outcome = await defense.ExecuteAsync(CancellationToken.None);
 

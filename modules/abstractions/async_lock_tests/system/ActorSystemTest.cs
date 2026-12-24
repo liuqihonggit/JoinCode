@@ -8,7 +8,7 @@ public class ActorSystemTest {
     public async Task Register_And_Select_ReturnsSameInstance() {
         await using var system = new ActorSystem("test");
         var actor = new DisposableTestActor();
-        system.Register("my-actor", actor);
+        system.Register(ActorId.From("my-actor"), actor);
 
         Assert.True(system.TryGetSelection("my-actor", out var selected));
         selected.Should().BeSameAs(actor);
@@ -25,9 +25,9 @@ public class ActorSystemTest {
     public async Task Unregister_RemovesActor() {
         await using var system = new ActorSystem();
         var actor = new DisposableTestActor();
-        system.Register("a1", actor);
+        system.Register(ActorId.From("a1"), actor);
 
-        system.Unregister("a1").Should().BeTrue();
+        system.Unregister(ActorId.From("a1")).Should().BeTrue();
         Assert.False(system.TryGetSelection("a1", out var selected));
         selected.Should().BeNull();
     }
@@ -36,7 +36,7 @@ public class ActorSystemTest {
     public async Task DisposeAsync_CascadesDisposeToAllActors() {
         var system = new ActorSystem();
         var actor = new DisposableTestActor();
-        system.Register("a1", actor);
+        system.Register(ActorId.From("a1"), actor);
 
         await system.DisposeAsync();
 
@@ -46,8 +46,8 @@ public class ActorSystemTest {
     [Fact]
     public async Task GetRegisteredIds_ReturnsAllIds() {
         await using var system = new ActorSystem();
-        system.Register("a1", new DisposableTestActor());
-        system.Register("a2", new DisposableTestActor());
+        system.Register(ActorId.From("a1"), new DisposableTestActor());
+        system.Register(ActorId.From("a2"), new DisposableTestActor());
 
         system.GetRegisteredIds().Should().BeEquivalentTo(new[] { "a1", "a2" });
     }
@@ -57,7 +57,7 @@ public class ActorSystemTest {
         var system = new ActorSystem();
         await system.DisposeAsync();
 
-        var act = () => system.Register("x", new DisposableTestActor());
+        var act = () => system.Register(ActorId.From("x"), new DisposableTestActor());
         act.Should().Throw<ObjectDisposedException>();
     }
 
@@ -66,7 +66,7 @@ public class ActorSystemTest {
     public async Task ActorSelection_Resolve_FindsActor() {
         await using var system = new ActorSystem();
         var actor = new SelectionTestActor();
-        system.Register("target", actor);
+        system.Register(ActorId.From("target"), actor);
 
         var selection = system.ActorSelection("target");
         selection.Resolve().Should().BeSameAs(actor);
@@ -77,7 +77,7 @@ public class ActorSystemTest {
     public async Task ActorSelection_Tell_SendsMessage() {
         await using var system = new ActorSystem();
         var actor = new SelectionTestActor();
-        system.Register("target", actor);
+        system.Register(ActorId.From("target"), actor);
 
         system.ActorSelection("target").Tell("hello");
 

@@ -61,7 +61,7 @@ public sealed partial class NetworkMailbox : StreamMailboxBase<CoordinatorMessag
     protected override async ValueTask HandleSendAsync(AgentId agentId, CoordinatorMessage message, CancellationToken ct) {
         DeliverToAgent(agentId, message);
 
-        var targetId = _targetIdSelector?.Invoke(message) ?? agentId.Value;
+        var targetId = TargetId.From(_targetIdSelector?.Invoke(message) ?? agentId.Value);
         var text = _textSelector?.Invoke(message) ?? message.Content ?? string.Empty;
         var platformMsgId = await _adapter.SendAsync(targetId, text, ct).ConfigureAwait(false);
         if (platformMsgId is not null) {
@@ -80,7 +80,7 @@ public sealed partial class NetworkMailbox : StreamMailboxBase<CoordinatorMessag
             if (agentId == excludeAgentId) continue;
             DeliverToAgent(agentId, message);
 
-            var targetId = _targetIdSelector?.Invoke(message) ?? agentId.Value;
+            var targetId = TargetId.From(_targetIdSelector?.Invoke(message) ?? agentId.Value);
             await _adapter.SendAsync(targetId, text, ct).ConfigureAwait(false);
         }
     }
@@ -100,13 +100,13 @@ public sealed partial class NetworkMailbox : StreamMailboxBase<CoordinatorMessag
     /// <param name="ct">取消令牌</param>
     protected override ValueTask HandleFrameAsync(PlatformMessage frame, CancellationToken ct) {
         var coordinatorMsg = new CoordinatorMessage {
-            FromAgentId = frame.SourceId,
-            ToAgentId = frame.TargetId,
+            FromAgentId = AgentId.From(frame.SourceId),
+            ToAgentId = AgentId.From(frame.TargetId.Value),
             MessageType = "text",
             Content = frame.Text,
             Timestamp = frame.Timestamp.UtcDateTime
         };
-        DeliverToAgent(AgentId.From(frame.TargetId), coordinatorMsg);
+        DeliverToAgent(AgentId.From(frame.TargetId.Value), coordinatorMsg);
         _logger?.LogDebug("NetworkMailbox: received from {Source} on {Platform}",
             frame.SourceId, _adapter.PlatformName);
         return ValueTask.CompletedTask;

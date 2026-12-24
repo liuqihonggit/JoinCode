@@ -107,7 +107,7 @@ public sealed class BridgeExtensionHandlersTests {
     public async Task DeviceTrustHandler_VerifyTrustedDevice_ReturnsTrue() {
         await using var store = new TrustedDeviceStore(NullLogger<TrustedDeviceStore>.Instance);
         await store.AddAsync(new TrustedDeviceEntry {
-            DeviceId = "device-1",
+            DeviceId = DeviceId.From("device-1"),
             DeviceName = "Test Device",
             PublicKeyFingerprint = "fp-1",
             TrustLevel = DeviceTrustLevel.Basic
@@ -155,14 +155,14 @@ public sealed class BridgeExtensionHandlersTests {
 
         var response = result.Should().BeOfType<ControlResponse>().Subject;
         response.Success.Should().BeTrue();
-        (await store.IsTrustedAsync("device-2").ConfigureAwait(true)).Should().BeTrue();
+        (await store.IsTrustedAsync(DeviceId.From("device-2")).ConfigureAwait(true)).Should().BeTrue();
     }
 
     [Fact]
     public async Task DeviceTrustHandler_RevokeDevice_ReturnsTrueWhenExists() {
         await using var store = new TrustedDeviceStore(NullLogger<TrustedDeviceStore>.Instance);
         await store.AddAsync(new TrustedDeviceEntry {
-            DeviceId = "device-3",
+            DeviceId = DeviceId.From("device-3"),
             DeviceName = "Test Device",
             PublicKeyFingerprint = "fp-3",
             TrustLevel = DeviceTrustLevel.Basic

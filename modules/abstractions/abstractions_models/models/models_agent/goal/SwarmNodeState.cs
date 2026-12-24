@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Models.Goal;
 /// </summary>
 public sealed class SwarmNodeState {
     /// <summary>节点 ID（计划内唯一）</summary>
-    public string NodeId { get; init; } = string.Empty;
+    public NodeId NodeId { get; init; } = NodeId.Empty;
     /// <summary>节点标题</summary>
     public string Title { get; init; } = string.Empty;
     /// <summary>子目标描述</summary>

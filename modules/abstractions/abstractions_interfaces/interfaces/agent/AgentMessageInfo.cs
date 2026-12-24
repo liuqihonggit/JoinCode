@@ -5,7 +5,7 @@ namespace JoinCode.Abstractions.Interfaces;
 /// </summary>
 public sealed record AgentMessageInfo {
     /// <summary>获取来源代理标识。</summary>
-    public required string FromAgentId { get; init; }
+    public required AgentId FromAgentId { get; init; }
     /// <summary>获取消息类型。</summary>
     public required string MessageType { get; init; }
     /// <summary>获取消息内容。</summary>

@@ -128,7 +128,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
 
     [Fact]
     public async Task SystemNoticeFactory_MemberMuted_IsAdminOnlyVisibility() {
-        var notice = SystemNoticeFactory.Create(SystemNoticeKind.MemberMuted, TeamId.From("team1"), "agent1");
+        var notice = SystemNoticeFactory.Create(SystemNoticeKind.MemberMuted, TeamId.From("team1"), AgentId.From("agent1"));
 
         notice.Visibility.Should().Be(MessageVisibility.AdminOnly);
         notice.Content.Should().Be("agent1 被禁言");
@@ -138,7 +138,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
 
     [Fact]
     public async Task SystemNoticeFactory_MemberJoined_IsSystemVisibility() {
-        var notice = SystemNoticeFactory.Create(SystemNoticeKind.MemberJoined, TeamId.From("team1"), "agent1");
+        var notice = SystemNoticeFactory.Create(SystemNoticeKind.MemberJoined, TeamId.From("team1"), AgentId.From("agent1"));
 
         notice.Visibility.Should().Be(MessageVisibility.System);
         notice.Content.Should().Be("agent1 加入聊天室");
@@ -152,13 +152,13 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
 
         await _teamManager.AddTeamMemberAsync(teamId, AgentId.From("admin1"));
         SetMemberRole(teamId, AgentId.From("admin1"), "admin");
-        var sentAgents = new List<string>();
+        var sentAgents = new List<AgentId>();
         _mailboxServiceMock
             .Setup(m => m.SendAsync(It.IsAny<MailboxSendRequest>(), It.IsAny<CancellationToken>()))
             .Callback<MailboxSendRequest, CancellationToken>((req, _) => sentAgents.Add(req.ToAgentId))
             .Returns(() => ValueTask.FromResult<CoordinatorMessage>(null!));
 
-        var notice = SystemNoticeFactory.Create(SystemNoticeKind.MemberMuted, teamId, "member1");
+        var notice = SystemNoticeFactory.Create(SystemNoticeKind.MemberMuted, teamId, AgentId.From("member1"));
         var registryField = typeof(TeamManager).GetField("_registry",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         var registry = (TeamRegistry)registryField!.GetValue(_teamManager)!;
@@ -168,8 +168,8 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
 
         await InvokePersistTeamMessageAsync(teamId, notice, CancellationToken.None);
 
-        sentAgents.Should().NotContain("member1");
-        sentAgents.Should().Contain("admin1");
+        sentAgents.Should().NotContain(AgentId.From("member1"));
+        sentAgents.Should().Contain(AgentId.From("admin1"));
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         var teamId = createResult.Data!.TeamId;
         SetTeamSession(teamId, SessionId.From("session1"));
 
-        var sentAgents = new List<string>();
+        var sentAgents = new List<AgentId>();
         _mailboxServiceMock
             .Setup(m => m.SendAsync(It.IsAny<MailboxSendRequest>(), It.IsAny<CancellationToken>()))
             .Callback<MailboxSendRequest, CancellationToken>((req, _) => sentAgents.Add(req.ToAgentId))
@@ -191,13 +191,13 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
             Content = "私信",
             MessageType = "direct",
             Visibility = MessageVisibility.Private,
-            ToAgentId = "target",
+            ToAgentId = AgentId.From("target"),
         };
 
         await InvokePersistTeamMessageAsync(teamId, privateMsg, CancellationToken.None);
 
         sentAgents.Should().ContainSingle();
-        sentAgents[0].Should().Be("target");
+        sentAgents[0].Should().Be(AgentId.From("target"));
     }
 
     [Fact]
@@ -253,7 +253,8 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         for (var i = 0; i < declared.Count; i++) {
             var advance = await _teamManager.AdvanceRoundAsync(created.TeamId);
             advance.Success.Should().BeTrue($"第 {i + 1} 次点名应成功: {advance.ErrorMessage}");
-            picked.Add(advance.Data?.SpeakerId ?? string.Empty);
+            var speakerId = advance.Data?.SpeakerId ?? AgentId.Empty;
+            picked.Add(speakerId.Value);
         }
         picked.Should().Equal(declared, "轮盘顺序必须等于装配声明顺序");
     }

@@ -39,11 +39,11 @@ internal sealed class WatermarkMonitor {
             case WatermarkLevel.Critical when !_criticalFired:
                 _criticalFired = true;
                 _highFired = true;
-                args = new BackpressureEventArgs(actorTypeName, currentCount, _backpressure.Capacity, level);
+                args = new BackpressureEventArgs(ActorId.From(actorTypeName), currentCount, _backpressure.Capacity, level);
                 return true;
             case WatermarkLevel.High when !_highFired:
                 _highFired = true;
-                args = new BackpressureEventArgs(actorTypeName, currentCount, _backpressure.Capacity, level);
+                args = new BackpressureEventArgs(ActorId.From(actorTypeName), currentCount, _backpressure.Capacity, level);
                 return true;
             case WatermarkLevel.Normal:
                 _highFired = false;

@@ -138,8 +138,8 @@ public partial class ShakeWindowToolHandlers {
             return;
         try {
             await _mailboxService.SendAsync(new MailboxSendRequest {
-                FromAgentId = $"bot-{pid}",
-                ToAgentId = "all-agents",
+                FromAgentId = AgentId.From($"bot-{pid}"),
+                ToAgentId = AgentId.From("all-agents"),
                 MessageType = "shake",
                 Content = $"{machine}:{pid}:{reason ?? ""}",
                 SessionId = SessionId.From("shake-broadcast")

@@ -39,9 +39,9 @@ internal sealed class DToTRunState {
 
     /// <summary>登记一次节点执行；重复执行同一节点累加回边计数。</summary>
     /// <param name="nodeId">节点 id。</param>
-    public void RecordVisit(string nodeId) {
-        var count = _visits.TryGetValue(nodeId, out var previous) ? previous + 1 : 1;
-        _visits[nodeId] = count;
+    public void RecordVisit(NodeId nodeId) {
+        var count = _visits.TryGetValue(nodeId.Value, out var previous) ? previous + 1 : 1;
+        _visits[nodeId.Value] = count;
         if (count > 1) {
             BackEdgeCount++;
         }
@@ -179,7 +179,7 @@ internal static class DToTNodeHandlers {
             state.Facts[DToTFacts.HistoryEvidence] = FactValue.FromString(DToTTextComposer.HistoryEvidence(context.Texts, history));
             state.Facts[DToTFacts.IsNewTask] = FactValue.FromBool(history.TotalHits == 0);
             foreach (var hit in history.Hits) {
-                state.Evidence.Add(new EvidenceRecord(context.Node.Id, hit.Source, hit.Query, hit.HitCount, hit.TopRefs));
+                state.Evidence.Add(new EvidenceRecord(NodeId.From(context.Node.Id), hit.Source, hit.Query, hit.HitCount, hit.TopRefs));
             }
             Diag.WriteLine($"[DTOT-S1] 三路检索: {string.Join(", ", history.Hits.Select(hit => $"{hit.Source}={hit.HitCount}"))}，is_new_task={history.TotalHits == 0}");
             return DToTNodeOutcome.Continue;
@@ -199,7 +199,7 @@ internal static class DToTNodeHandlers {
             state.Facts[DToTFacts.CompletionVerdict] = FactValue.FromString(completion.Verdict.ToString().ToLowerInvariant());
             state.Facts[DToTFacts.CompletionEvidence] = FactValue.FromString(completion.EvidenceText);
             state.Evidence.Add(new EvidenceRecord(
-                context.Node.Id, "code+test", "symbol_grep + test_file_probe", completion.TopRefs.Length, completion.TopRefs));
+                NodeId.From(context.Node.Id), "code+test", "symbol_grep + test_file_probe", completion.TopRefs.Length, completion.TopRefs));
             Diag.WriteLine($"[DTOT-S2] 完成度={completion.Verdict}: {completion.EvidenceText}");
             return DToTNodeOutcome.Continue;
         }
@@ -221,7 +221,7 @@ internal static class DToTNodeHandlers {
             state.Facts[DToTFacts.DefectHits] = FactValue.FromInt(code.HitCount);
             state.Facts[DToTFacts.DefectEvidence] = FactValue.FromString(code.EvidenceText);
             state.Evidence.Add(new EvidenceRecord(
-                context.Node.Id, "code", "defect_description_grep", code.TopRefs.Length, code.TopRefs));
+                NodeId.From(context.Node.Id), "code", "defect_description_grep", code.TopRefs.Length, code.TopRefs));
             Diag.WriteLine($"[DTOT-S2B] 缺陷/变更相关代码: {code.EvidenceText}");
             return DToTNodeOutcome.Continue;
         }

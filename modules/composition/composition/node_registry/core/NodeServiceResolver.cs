@@ -58,7 +58,7 @@ public sealed class NodeServiceResolver {
     public IReadOnlyDictionary<string, Func<IServiceProvider, object>> Factories => _factories;
 
     /// <summary>按 consumerId + nodeId 尝试解析服务实例</summary>
-    public bool TryResolve(string consumerId, string nodeId, IServiceProvider sp, [NotNullWhen(true)] out object? service) {
+    public bool TryResolve(string consumerId, NodeId nodeId, IServiceProvider sp, [NotNullWhen(true)] out object? service) {
         var key = CombineKey(consumerId, nodeId);
         // TASK164 §5.4 D3 测试接缝：零件级故障注入的唯一调用点。
         // 放在解析入口而不是各中间件内部 —— 一处断言即可证明「装配失败不会带病继续」。
@@ -136,7 +136,7 @@ public sealed class NodeServiceResolver {
     }
 
     /// <summary>按 consumerId + nodeId 尝试解析服务实例（类型安全版本）</summary>
-    public bool TryResolve<T>(string consumerId, string nodeId, IServiceProvider sp, [NotNullWhen(true)] out T? service) where T : class {
+    public bool TryResolve<T>(string consumerId, NodeId nodeId, IServiceProvider sp, [NotNullWhen(true)] out T? service) where T : class {
         if (TryResolve(consumerId, nodeId, sp, out var raw) && raw is T typed) {
             service = typed;
             return true;
@@ -146,9 +146,9 @@ public sealed class NodeServiceResolver {
     }
 
     /// <summary>组合 key 格式：consumerId + ":" + nodeId</summary>
-    public static string CombineKey(string consumerId, string nodeId) {
-        if (consumerId.Contains(':') || nodeId.Contains(':'))
-            throw new ArgumentException($"consumerId and nodeId must not contain ':' — got consumerId='{consumerId}', nodeId='{nodeId}'");
-        return $"{consumerId}:{nodeId}";
+    public static string CombineKey(string consumerId, NodeId nodeId) {
+        if (consumerId.Contains(':') || nodeId.Value.Contains(':'))
+            throw new ArgumentException($"consumerId and nodeId must not contain ':' — got consumerId='{consumerId}', nodeId='{nodeId.Value}'");
+        return $"{consumerId}:{nodeId.Value}";
     }
 }

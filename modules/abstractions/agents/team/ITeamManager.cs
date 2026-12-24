@@ -117,7 +117,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// 发送消息给指定代理
     /// </summary>
     Task<OperationResult<TeamInfo?>> SendMessageToAgentAsync(
-        string targetAgentId,
+        AgentId targetAgentId,
         string senderId,
         string content,
         string? messageType = null,
@@ -147,7 +147,7 @@ public interface ITeamManager : IAsyncDisposable {
     Task<OperationResult<TeamInfo?>> SetSpeakingModeAsync(
         TeamId teamId,
         SpeakingMode mode,
-        string moderatorId,
+        AgentId moderatorId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -170,7 +170,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// </summary>
     Task<OperationResult<RoundTurn?>> SubmitSpeechAsync(
         TeamId teamId,
-        string speakerId,
+        AgentId speakerId,
         SpeechChoice choice,
         string? content,
         CancellationToken cancellationToken = default);

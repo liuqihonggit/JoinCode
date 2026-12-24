@@ -132,14 +132,14 @@ internal static class DToTGraphValidator {
         foreach (var root in graph.Nodes.Keys) {
             if (state.ContainsKey(root)) continue;
 
-            var frames = new Stack<(string NodeId, IEnumerator<string> Targets)>();
+            var frames = new Stack<(NodeId NodeId, IEnumerator<string> Targets)>();
             state[root] = 1;
-            frames.Push((root, GetTargets(graph, root)));
+            frames.Push((NodeId.From(root), GetTargets(graph, NodeId.From(root))));
 
             while (frames.Count > 0) {
                 var frame = frames.Peek();
                 if (!frame.Targets.MoveNext()) {
-                    state[frame.NodeId] = 2;
+                    state[frame.NodeId.Value] = 2;
                     frames.Pop();
                     frame.Targets.Dispose();
                     continue;
@@ -149,17 +149,17 @@ internal static class DToTGraphValidator {
                 state.TryGetValue(to, out var targetState);
                 if (targetState == 0) {
                     state[to] = 1;
-                    frames.Push((to, GetTargets(graph, to)));
+                    frames.Push((NodeId.From(to), GetTargets(graph, NodeId.From(to))));
                 } else if (targetState == 1) {
-                    backEdges.Add((frame.NodeId, to));
+                    backEdges.Add((frame.NodeId.Value, to));
                 }
             }
         }
 
         return backEdges;
 
-        static IEnumerator<string> GetTargets(DToTGraph g, string nodeId) =>
-            g.Nodes[nodeId].Transitions
+        static IEnumerator<string> GetTargets(DToTGraph g, NodeId nodeId) =>
+            g.Nodes[nodeId.Value].Transitions
                 .Where(t => !DToTReservedTargets.All.Contains(t.To))
                 .Select(t => t.To)
                 .GetEnumerator();

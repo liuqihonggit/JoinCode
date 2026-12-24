@@ -61,7 +61,7 @@ partial class Program {
         if (args is ["--selftest-crossproc"])
             return await CrossProcessSelftest.RunParentAsync().ConfigureAwait(false);
         if (args.Length == 6 && args[0] == "--selftest-crossproc" && args[1] == "worker")
-            return await CrossProcessSelftest.RunWorkerAsync(args[2], args[3], args[4], args[5]).ConfigureAwait(false);
+            return await CrossProcessSelftest.RunWorkerAsync(args[2], args[3], WorkerId.From(args[4]), args[5]).ConfigureAwait(false);
         return null;
     }
 
@@ -383,7 +383,7 @@ partial class Program {
     private static string? DetectExplicitEmptyValue(string[] args, CommandLineOptions options) {
         if (HasEmptyValueFor(args, "-p", "--prompt") && string.IsNullOrWhiteSpace(options.Prompt))
             return "-p/--prompt 需要一个非空值：请写 jcc -p \"你的问题\"；只想进入界面请直接运行 jcc";
-        if (HasEmptyValueFor(args, "-r", "--resume") && string.IsNullOrWhiteSpace(options.ResumeSessionId))
+        if (HasEmptyValueFor(args, "-r", "--resume") && string.IsNullOrWhiteSpace(options.ResumeSessionId?.Value))
             return "-r/--resume 需要一个非空会话标识：用 /session list 查看可恢复会话";
         return null;
     }

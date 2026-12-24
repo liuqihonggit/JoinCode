@@ -15,7 +15,7 @@ internal sealed class BridgeLoopRunner {
     /// 注册环境 → 轮询工作 → 确认工作 → 生成子进程 → 管理生命周期
     /// </summary>
     internal async Task RunBridgeLoopAsync(
-        BridgeConfig config, string? initialSessionId, CancellationToken ct) {
+        BridgeConfig config, SessionId? initialSessionId, CancellationToken ct) {
         _owner.Services.Logger?.LogInformation("BridgeMain: entering runBridgeLoop, maxSessions={MaxSessions}, spawnMode={SpawnMode}",
             config.MaxSessions, config.SpawnMode);
 
@@ -23,7 +23,7 @@ internal sealed class BridgeLoopRunner {
 
         var environmentId = _owner.EnvironmentId;
         if (initialSessionId is not null && environmentId is not null) {
-            await ReconnectInitialSessionAsync(environmentId, initialSessionId, ct).ConfigureAwait(false);
+            await ReconnectInitialSessionAsync(environmentId, initialSessionId.Value, ct).ConfigureAwait(false);
         }
 
         // 主轮询循环
@@ -73,10 +73,10 @@ internal sealed class BridgeLoopRunner {
         await TrackBridgeShutdownAsync(config, ct).ConfigureAwait(false);
     }
 
-    private async Task ReconnectInitialSessionAsync(EnvironmentId environmentId, string initialSessionId, CancellationToken ct) {
+    private async Task ReconnectInitialSessionAsync(EnvironmentId environmentId, SessionId initialSessionId, CancellationToken ct) {
         try {
             await _owner._deps.ApiClient.ReconnectSessionAsync(
-                environmentId, SessionId.From(initialSessionId), ct).ConfigureAwait(false);
+                environmentId, initialSessionId, ct).ConfigureAwait(false);
             _owner.Services.Logger?.LogInformation("BridgeMain: reconnected session {SessionId}", initialSessionId);
         } catch (Exception ex) {
             _owner.Services.Logger?.LogWarning(ex, "BridgeMain: reconnect failed for {SessionId}", initialSessionId);

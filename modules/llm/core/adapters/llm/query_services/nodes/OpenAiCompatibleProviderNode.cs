@@ -10,7 +10,7 @@ namespace Api.LLM.QueryServices.Nodes;
 [NodeFactory(LlmProviderNodes.ConsumerId, "openai-compatible")]
 public sealed class OpenAiCompatibleProviderNode : IProtocolQueryServiceNode {
     /// <inheritdoc />
-    public string NodeId => "openai-compatible";
+    public NodeId NodeId => NodeId.From("openai-compatible");
 
     /// <inheritdoc />
     public ProtocolKind Kind => ProtocolKind.OpenAiCompatible;

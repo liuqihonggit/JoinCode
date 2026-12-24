@@ -65,7 +65,7 @@ public sealed class DynamicPluginRegistryTests {
         var approval = new PluginApprovalRegistry();
         var reg = CreateRegistry(approval);
         DefineSample(reg);
-        approval.ArmRequest("alpha", "需要审批");
+        approval.ArmRequest(PluginId.From("alpha"), "需要审批");
         var ex = Assert.Throws<InvalidOperationException>(() => reg.RunPlugin("alpha"));
         Assert.Contains("DYN-RUN-PENDING-APPROVAL", ex.Message);
     }
@@ -75,7 +75,7 @@ public sealed class DynamicPluginRegistryTests {
         var approval = new PluginApprovalRegistry();
         var reg = CreateRegistry(approval);
         DefineSample(reg);
-        var req = approval.ArmRequest("alpha", "需要审批");
+        var req = approval.ArmRequest(PluginId.From("alpha"), "需要审批");
         approval.Approve(req.RequestId);
         reg.RunPlugin("alpha");
         Assert.Equal(DynamicPluginState.Running, reg.GetState("alpha"));

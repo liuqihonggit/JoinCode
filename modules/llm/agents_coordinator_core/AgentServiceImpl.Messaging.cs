@@ -18,8 +18,8 @@ public sealed partial class AgentServiceImpl {
         }
 
         var agentMessage = new CoordinatorAgentMessage {
-            FromAgentId = "parent",
-            ToAgentId = agentId.Value,
+            FromAgentId = AgentId.From("parent"),
+            ToAgentId = agentId,
             MessageType = "user_message",
             Content = message,
             // TASK063 steer — @子代理邮箱转发打断并发送：消息入邮箱同时请求目标代理打断当前轮
@@ -81,8 +81,8 @@ public sealed partial class AgentServiceImpl {
 
         var messageType = structuredData.Type.ToValue();
         var agentMessage = new CoordinatorAgentMessage {
-            FromAgentId = "parent",
-            ToAgentId = agentId.Value,
+            FromAgentId = AgentId.From("parent"),
+            ToAgentId = agentId,
             MessageType = messageType,
             Content = rawMessage,
             StructuredType = structuredData.Type,

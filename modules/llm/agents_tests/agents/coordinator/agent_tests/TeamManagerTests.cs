@@ -231,7 +231,7 @@ public class TeamManagerTests : IAsyncLifetime {
         var teamId = createResult.Data!.TeamId;
 
         // Act
-        var result = await _teamManager.SendMessageToAgentAsync("agent2", "agent1", "Private message").ConfigureAwait(true);
+        var result = await _teamManager.SendMessageToAgentAsync(AgentId.From("agent2"), "agent1", "Private message").ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeTrue();

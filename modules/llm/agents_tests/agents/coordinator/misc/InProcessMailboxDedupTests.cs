@@ -6,8 +6,8 @@ namespace Core.Tests.Agents.Coordinator;
 public sealed class InProcessMailboxDedupTests {
     private static AgentMsg CreateMessage(string messageId, string from = "sender", string to = "agent1") => new() {
         MessageId = MessageId.From(messageId),
-        FromAgentId = from,
-        ToAgentId = to,
+        FromAgentId = AgentId.From(from),
+        ToAgentId = AgentId.From(to),
         MessageType = "text",
         Content = "hello",
     };
@@ -90,7 +90,7 @@ public sealed class InProcessMailboxDedupTests {
         var fileMailboxMock = new Mock<ITeammateMailboxService>();
         fileMailboxMock
             .Setup(m => m.SendAsync(It.IsAny<MailboxSendRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new MailboxMessage { MessageId = MessageId.From("x"), FromAgentId = "a", ToAgentId = "b", MessageType = "t", Content = "c", SessionId = SessionId.From("s") });
+            .ReturnsAsync(new MailboxMessage { MessageId = MessageId.From("x"), FromAgentId = AgentId.From("a"), ToAgentId = AgentId.From("b"), MessageType = "t", Content = "c", SessionId = SessionId.From("s") });
 
         await using var mailbox = new InProcessMailbox(null, fileMailboxMock.Object);
         mailbox.RegisterAgent(AgentId.From("agent1"), SessionId.From("session1"));

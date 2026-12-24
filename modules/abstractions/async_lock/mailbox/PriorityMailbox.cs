@@ -18,7 +18,7 @@ public enum MessagePriority {
 /// 优先级背压事件参数。
 /// </summary>
 public sealed record PriorityBackpressureEventArgs(
-    string ActorId,
+    ActorId ActorId,
     MessagePriority Priority,
     int CurrentCount,
     int Capacity,
@@ -265,7 +265,7 @@ public abstract class PriorityMailbox<TCommand> : IAsyncDisposable {
                    : WatermarkLevel.Normal;
         if (level != WatermarkLevel.Normal) {
             PriorityWatermarkReached?.Invoke(this, new PriorityBackpressureEventArgs(
-                GetType().Name, priority, count, bp.Capacity, level));
+                ActorId.From(GetType().Name), priority, count, bp.Capacity, level));
         }
     }
 

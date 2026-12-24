@@ -37,8 +37,8 @@ public sealed class AgentNameIndex : IAgentNameIndex {
     /// <summary>
     /// 按名称查找 agentId — O(1) 字典查找
     /// </summary>
-    public string? Find(string name) {
-        return _index.TryGetValue(name, out var agentId) ? agentId.Value : null;
+    public AgentId? Find(string name) {
+        return _index.TryGetValue(name, out var agentId) ? agentId : (AgentId?)null;
     }
 
     private void SetIndex(string key, AgentId value) {

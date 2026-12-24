@@ -36,7 +36,7 @@ public sealed class SlashCommandRunnerTests {
     /// <summary>构造 mock INodeRegistry — 返回包含探测命令的 CommandCategoryNode。</summary>
     private static INodeRegistry BuildNodeRegistryWithProbe(ProbeCommand probe) {
         var category = ChatCommandCategory.Other;
-        var node = new CommandCategoryNode($"{category.ToValue()}-command", category, new[] { probe });
+        var node = new CommandCategoryNode(NodeId.From($"{category.ToValue()}-command"), category, new[] { probe });
         var mock = new Mock<INodeRegistry>();
         mock.Setup(r => r.GetServicesForConsumerAsync<CommandCategoryNode>(
             "command-dispatch", It.IsAny<ResolvedProfile>(), It.IsAny<CancellationToken>(), It.IsAny<bool>()))
@@ -155,7 +155,7 @@ public sealed class SlashCommandRunnerTests {
 
     /// <summary>构造 mock INodeRegistry — 返回单个命令节点（category 无关，非空即可）。</summary>
     private static INodeRegistry BuildNodeRegistry(IChatCommand command) {
-        var node = new CommandCategoryNode($"{ChatCommandCategory.Other.ToValue()}-command", ChatCommandCategory.Other, new[] { command });
+        var node = new CommandCategoryNode(NodeId.From($"{ChatCommandCategory.Other.ToValue()}-command"), ChatCommandCategory.Other, new[] { command });
         var mock = new Mock<INodeRegistry>();
         mock.Setup(r => r.GetServicesForConsumerAsync<CommandCategoryNode>(
             "command-dispatch", It.IsAny<ResolvedProfile>(), It.IsAny<CancellationToken>(), It.IsAny<bool>()))

@@ -52,7 +52,7 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
         // MemoryScanner（/memory db、搜索、健康报告）读取的是按类型分目录的单条 JSON，
         // 只写 MemoryStore 聚合快照会出现「添加成功、列表却查不到」。这里补上扫描器可见的文件。
         if (_optional?.MemoryPaths is not null && _optional.FileOperationService is not null) {
-            var filePath = _optional.MemoryPaths.GetMemoryFilePath(entry.Id, type);
+            var filePath = _optional.MemoryPaths.GetMemoryFilePath(MemoryId.From(entry.Id), type);
             var json = RelaxedJsonSerializer.Serialize(entry, MemdirJsonContext.Default);
             var write = await _optional.FileOperationService.WriteFileAsync(filePath, json, ct).ConfigureAwait(false);
             if (!write.Success)
@@ -176,7 +176,7 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
                 var agedRelevance = _optional?.AgeCalculator.CalculateAgedRelevance(m);
                 var shouldArchive = _optional?.AgeCalculator.ShouldArchive(m);
                 return new MemoryAgeInfo {
-                    MemoryId = m.Id,
+                    MemoryId = MemoryId.From(m.Id),
                     CreatedAt = m.CreatedAt,
                     LastAccessedAt = m.LastAccessedAt,
                     AccessCount = m.AccessCount
@@ -186,7 +186,7 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
         }
 
         return memories.Select(m => new MemoryAgeInfo {
-            MemoryId = m.Id,
+            MemoryId = MemoryId.From(m.Id),
             CreatedAt = m.CreatedAt,
             LastAccessedAt = m.LastAccessedAt,
             AccessCount = m.AccessCount
@@ -353,17 +353,17 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
 
             if (ageInfo.DaysSinceLastAccess > deleteDays && ageInfo.AccessCount < 2) {
                 // 删除旧且很少访问的记忆
-                _memoryStore.DeleteMemory(ageInfo.MemoryId);
+                _memoryStore.DeleteMemory(ageInfo.MemoryId.Value);
                 result.DeletedCount++;
-                result.ProcessedIds.Add(ageInfo.MemoryId);
+                result.ProcessedIds.Add(ageInfo.MemoryId.Value);
                 _logger?.LogDebug(L.T(StringKey.VaultLogDeleteMemory), ageInfo.MemoryId);
             } else if (_optional?.AgeCalculator != null) {
                 // 使用 IMemoryAgeCalculator 判断是否应该归档
-                if (_memoryStore.TryGetMemory(ageInfo.MemoryId, out var memory)
+                if (_memoryStore.TryGetMemory(ageInfo.MemoryId.Value, out var memory)
                     && _optional.AgeCalculator.ShouldArchive(memory)) {
                     await ArchiveMemoryAsync(ageInfo.MemoryId, ct).ConfigureAwait(false);
                     result.ArchivedCount++;
-                    result.ProcessedIds.Add(ageInfo.MemoryId);
+                    result.ProcessedIds.Add(ageInfo.MemoryId.Value);
                     _logger?.LogDebug(L.T(StringKey.VaultLogArchiveMemory), ageInfo.MemoryId);
                 } else {
                     result.RetainedCount++;
@@ -372,7 +372,7 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
                 // 归档较旧且访问较少的记忆
                 await ArchiveMemoryAsync(ageInfo.MemoryId, ct).ConfigureAwait(false);
                 result.ArchivedCount++;
-                result.ProcessedIds.Add(ageInfo.MemoryId);
+                result.ProcessedIds.Add(ageInfo.MemoryId.Value);
                 _logger?.LogDebug(L.T(StringKey.VaultLogArchiveMemory), ageInfo.MemoryId);
             } else {
                 result.RetainedCount++;
@@ -388,17 +388,17 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
     }
 
     /// <inheritdoc />
-    public async Task<bool> ArchiveMemoryAsync(string memoryId, CancellationToken ct = default) {
+    public async Task<bool> ArchiveMemoryAsync(MemoryId memoryId, CancellationToken ct = default) {
         ct.ThrowIfCancellationRequested();
         await _memoryStore.InitializeAsync(ct).ConfigureAwait(false);
-        return _memoryStore.ArchiveMemory(memoryId);
+        return _memoryStore.ArchiveMemory(memoryId.Value);
     }
 
     /// <inheritdoc />
-    public async Task<bool> RestoreMemoryAsync(string memoryId, CancellationToken ct = default) {
+    public async Task<bool> RestoreMemoryAsync(MemoryId memoryId, CancellationToken ct = default) {
         ct.ThrowIfCancellationRequested();
         await _memoryStore.InitializeAsync(ct).ConfigureAwait(false);
-        return _memoryStore.RestoreMemory(memoryId);
+        return _memoryStore.RestoreMemory(memoryId.Value);
     }
 
     /// <inheritdoc />
@@ -432,7 +432,7 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
     public async Task<DailyLogEntry> AppendDailyLogEntryAsync(
         string content,
         DailyLogCategory category = DailyLogCategory.Action,
-        string? relatedMemoryId = null,
+        MemoryId? relatedMemoryId = null,
         CancellationToken ct = default) {
         if (_optional?.DailyLogService is null) {
             _logger?.LogWarning(L.T(StringKey.VaultLogDailyLogNotRegistered));

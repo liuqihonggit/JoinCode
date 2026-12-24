@@ -91,7 +91,7 @@ public sealed partial class MagicDocsManager : ServiceEntity, IFileReadListener,
 
         if (_forkManager is not null && context.SessionId is { } parentSessionId && !parentSessionId.IsEmpty) {
             var forkOptions = new ForkOptions {
-                ParentSessionId = parentSessionId.Value,
+                ParentSessionId = parentSessionId,
                 TaskDescription = "magic_docs",
                 AllowedTools = [FileToolNameEnumConstants.FileEdit],
                 UseExactTools = true,

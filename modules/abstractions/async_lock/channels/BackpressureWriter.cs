@@ -23,7 +23,7 @@ public static class BackpressureWriter {
     public static void WriteFireAndForget<T>(
         BackpressureChannel<T> channel,
         T item,
-        string targetId,
+        TargetId targetId,
         CancellationToken ct,
         ILogger? logger = null) where T : notnull {
         if (channel.TryWrite(item, targetId, 0)) return;
@@ -43,7 +43,7 @@ public static class BackpressureWriter {
     public static async ValueTask<bool> WriteWithRetryAsync<T>(
         BackpressureChannel<T> channel,
         T item,
-        string targetId,
+        TargetId targetId,
         CancellationToken ct,
         ILogger? logger = null) where T : notnull {
         return await RetryLoopAsync(channel, item, targetId, ct, logger).ConfigureAwait(false);
@@ -52,7 +52,7 @@ public static class BackpressureWriter {
     private static async ValueTask<bool> RetryLoopAsync<T>(
         BackpressureChannel<T> channel,
         T item,
-        string targetId,
+        TargetId targetId,
         CancellationToken ct,
         ILogger? logger) where T : notnull {
 

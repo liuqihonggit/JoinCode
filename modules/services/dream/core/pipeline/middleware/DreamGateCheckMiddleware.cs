@@ -65,8 +65,8 @@ public sealed partial class DreamGateCheckMiddleware : ServiceEntity, IDreamMidd
         var sessionIds = await _sessionScanner.ListSessionsTouchedSinceAsync(sinceMs, ct).ConfigureAwait(false);
 
         // TASK071 服务域-③ — 对齐 TS autoDream.ts:163-165：排除当前活跃会话（恒满足 mtime 条件会虚增计数）
-        if (!string.IsNullOrEmpty(_config.CurrentSessionId)) {
-            sessionIds = sessionIds.Where(id => !string.Equals(id, _config.CurrentSessionId, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (_config.CurrentSessionId is { } currentSessionId && !currentSessionId.IsEmpty) {
+            sessionIds = sessionIds.Where(id => !string.Equals(id, currentSessionId.Value, StringComparison.OrdinalIgnoreCase)).ToList();
         }
 
         if (sessionIds.Count < _config.MinSessions) {

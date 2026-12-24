@@ -34,7 +34,7 @@ public sealed record TeamMemoryConflict {
     /// 冲突涉及的记忆 ID
     /// </summary>
     [JsonPropertyName("memoryId")]
-    public required string MemoryId { get; init; }
+    public required MemoryId MemoryId { get; init; }
 
     /// <summary>
     /// 本地版本内容摘要

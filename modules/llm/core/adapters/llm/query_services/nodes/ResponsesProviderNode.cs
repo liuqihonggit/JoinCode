@@ -4,7 +4,7 @@ namespace Api.LLM.QueryServices.Nodes;
 [NodeFactory(LlmProviderNodes.ConsumerId, "openai-responses")]
 public sealed class ResponsesProviderNode : IProtocolQueryServiceNode {
     /// <inheritdoc />
-    public string NodeId => "openai-responses";
+    public NodeId NodeId => NodeId.From("openai-responses");
 
     /// <inheritdoc />
     public ProtocolKind Kind => ProtocolKind.OpenAiResponses;

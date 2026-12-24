@@ -19,7 +19,7 @@ public sealed class ContractChangeBroadcasterTests
 
         sent.Should().Be(3);
         _mailbox.SentMessages.Should().HaveCount(3);
-        _mailbox.SentMessages.Select(m => m.ToAgentId).Should().BeEquivalentTo(["w1", "w2", "w3"]);
+        _mailbox.SentMessages.Select(m => m.ToAgentId.Value).Should().BeEquivalentTo(["w1", "w2", "w3"]);
     }
 
     [Fact]
@@ -55,8 +55,8 @@ public sealed class ContractChangeBroadcasterTests
         await _sut.BroadcastContractChangeAsync("captain", "src/Abstractions/IFoo.cs", ["w1"]);
 
         var msg = _mailbox.SentMessages[0];
-        msg.FromAgentId.Should().Be("captain");
-        msg.ToAgentId.Should().Be("w1");
+        msg.FromAgentId.Should().Be(AgentId.From("captain"));
+        msg.ToAgentId.Should().Be(AgentId.From("w1"));
         msg.StructuredType.Should().Be(TeammateMessageType.ContractChanged);
         msg.Content.Should().Contain("IFoo.cs");
         msg.Content.Should().Contain("captain");

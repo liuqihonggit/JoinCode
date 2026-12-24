@@ -42,7 +42,7 @@ public sealed partial class ForkPermissionMiddleware : ServiceEntity, IForkMiddl
         try {
             var request = new PermissionSyncRequest {
                 AgentId = AgentId.From(context.ForkId.Value),
-                CoordinatorId = context.Options.ParentSessionId,
+                CoordinatorId = context.Options.ParentSessionId.Value,
                 Mode = context.Options.PermissionMode,
                 AllowedTools = context.Options.AllowedTools,
                 DeniedTools = context.Options.DeniedTools

@@ -58,7 +58,7 @@ public sealed class AgentDescriptor {
     /// <summary>
     /// 所属 Graph 节点 Id — 该 Agent 绑定到 Graph 的哪个节点
     /// </summary>
-    public string? GraphNodeId { get; init; }
+    public NodeId? GraphNodeId { get; init; }
 
     /// <summary>
     /// 是否使用全新上下文（FreshContext）— 不继承父 Agent 的 ChatHistory

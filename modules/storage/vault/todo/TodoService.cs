@@ -140,10 +140,11 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
     }
 
     /// <inheritdoc />
-    public async Task<OperationResult<TodoItem?>> UpdateTodoAsync(string todoId, string? content = null, string? status = null, string? priority = null, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(todoId);
+    public async Task<OperationResult<TodoItem?>> UpdateTodoAsync(TodoId todoId, string? content = null, string? status = null, string? priority = null, CancellationToken cancellationToken = default) {
+        var todoIdValue = todoId.Value;
+        ArgumentException.ThrowIfNullOrWhiteSpace(todoIdValue);
         await EnsureTodosLoadedAsync(cancellationToken).ConfigureAwait(false);
-        if (!_todoDag.Nodes.TryGetValue(todoId, out var existingNode)) {
+        if (!_todoDag.Nodes.TryGetValue(todoIdValue, out var existingNode)) {
             return OperationResult<TodoItem?>.Fail(L.T(StringKey.VaultTodoNotFound));
         }
 
@@ -155,18 +156,18 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
             UpdatedAt = _clock.GetUtcNow()
         };
 
-        _todoDag.RemoveNode(todoId);
-        _todoDag.AddNode(new DagNode<TodoItem> { Id = todoId, Payload = updatedTodo });
+        _todoDag.RemoveNode(todoIdValue);
+        _todoDag.AddNode(new DagNode<TodoItem> { Id = todoIdValue, Payload = updatedTodo });
         if (updatedTodo.DependsOn is { Count: > 0 }) {
             foreach (var depId in updatedTodo.DependsOn) {
                 if (_todoDag.Nodes.ContainsKey(depId)) {
-                    _todoDag.AddEdge(new DagEdge { FromId = depId, ToId = todoId, Label = "depends-on" });
+                    _todoDag.AddEdge(new DagEdge { FromId = depId, ToId = todoIdValue, Label = "depends-on" });
                 }
             }
         }
 
         if (_taskRuntime != null) {
-            await _taskRuntime.UpdateTaskAsync(TaskId.From(todoId), new RuntimeTaskUpdate {
+            await _taskRuntime.UpdateTaskAsync(TaskId.From(todoIdValue), new RuntimeTaskUpdate {
                 Description = content,
                 Status = status != null ? MapStatus(status) : null,
                 Priority = priority != null ? MapPriority(priority) : null

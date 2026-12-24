@@ -24,7 +24,7 @@ public sealed partial class SwarmPermissionRequestData {
     /// <summary>
     /// 发起请求的 Worker 智能体标识
     /// </summary>
-    public required string WorkerAgentId { get; init; }
+    public required AgentId WorkerAgentId { get; init; }
 }
 
 /// <summary>
@@ -130,8 +130,8 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
     public async Task SendPermissionRequestViaMailboxAsync(
         SwarmPermissionRequest request,
         CancellationToken cancellationToken = default) {
-        var workerAgentId = _subAgentContextAccessor.Current?.AgentId.Value ?? "unknown";
-        var leaderAgentId = _subAgentContextAccessor.Current?.ParentAgentId ?? AgentRole.Coordinator.ToValue();
+        var workerAgentId = AgentId.From(_subAgentContextAccessor.Current?.AgentId.Value ?? "unknown");
+        var leaderAgentId = _subAgentContextAccessor.Current?.ParentAgentId ?? AgentId.From(AgentRole.Coordinator.ToValue());
 
         var data = new SwarmPermissionRequestData {
             RequestId = request.Id,
@@ -150,7 +150,7 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
             Content = content
         };
 
-        await _messageBroker.SendAsync(AgentId.From(leaderAgentId), message, cancellationToken).ConfigureAwait(false);
+        await _messageBroker.SendAsync(leaderAgentId, message, cancellationToken).ConfigureAwait(false);
 
         _logger?.LogInformation(
             "权限请求已发送到 Leader: RequestId={RequestId}, Tool={ToolName}, Leader={LeaderId}",

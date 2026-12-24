@@ -36,7 +36,7 @@ public sealed class LlmProviderDeclaration {
         var enabled = new HashSet<ProtocolKind>();
         var unknown = new List<string>();
         foreach (var nodeId in declaredNodeIds) {
-            var kind = LlmProviderNodes.KindOf(nodeId);
+            var kind = LlmProviderNodes.KindOf(NodeId.From(nodeId));
             if (kind is null)
                 unknown.Add(nodeId);
             else

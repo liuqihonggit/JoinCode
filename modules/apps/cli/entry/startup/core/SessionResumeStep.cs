@@ -16,7 +16,7 @@ internal sealed partial class SessionResumeStep : ServiceEntity, IMiddleware<Sta
         var options = context.Options;
 
         // 无 --continue 也无 --resume → 跳过
-        if (!options.ContinueSession && string.IsNullOrEmpty(options.ResumeSessionId)) {
+        if (!options.ContinueSession && options.ResumeSessionId is null or { IsEmpty: true }) {
             await next(context, ct).ConfigureAwait(false);
             return;
         }
@@ -39,7 +39,7 @@ internal sealed partial class SessionResumeStep : ServiceEntity, IMiddleware<Sta
         // 找目标会话 ID
         var sessionId = options.ContinueSession
             ? await FindMostRecentSessionIdAsync(transcriptService, Environment.CurrentDirectory, ct).ConfigureAwait(false)
-            : await FindSessionByIdOrTitleAsync(transcriptService, options.ResumeSessionId ?? throw new InvalidOperationException("ResumeSessionId required"), ct).ConfigureAwait(false);
+            : await FindSessionByIdOrTitleAsync(transcriptService, (options.ResumeSessionId ?? throw new InvalidOperationException("ResumeSessionId required")).Value, ct).ConfigureAwait(false);
 
         if (sessionId is not { } targetSessionId) {
             if (await HandleMissingSessionAsync(context, options.ContinueSession, options.ResumeSessionId).ConfigureAwait(false)) {
@@ -55,7 +55,7 @@ internal sealed partial class SessionResumeStep : ServiceEntity, IMiddleware<Sta
     private static Task<bool> HandleMissingSessionAsync(
         StartupContext context,
         bool continueSession,
-        string? resumeSessionId) {
+        SessionId? resumeSessionId) {
         if (continueSession) {
             // --continue 无历史会话 → 提示到 stderr（不污染 stdout JSON），启动新会话
             Cli.TerminalHelper.WriteError("无历史会话可恢复，将启动新会话");
@@ -67,7 +67,7 @@ internal sealed partial class SessionResumeStep : ServiceEntity, IMiddleware<Sta
         var resumeId = resumeSessionId ?? throw new InvalidOperationException("ResumeSessionId required");
         Diag.WriteLine($"[STEP] SessionResume: 未找到会话: {resumeId}");
         context.ExitCode = (int)ExitCode.SessionResumeFailed;
-        context.StructuredError = Cli.Output.CliErrorCatalog.ResourceSessionNotFound(global::JoinCode.Abstractions.Ids.SessionId.From(resumeId));
+        context.StructuredError = Cli.Output.CliErrorCatalog.ResourceSessionNotFound(resumeId);
         if (context.OutputContract is null) {
             Cli.TerminalHelper.WriteLine($"错误: 未找到会话 '{resumeId}'");
             Cli.TerminalHelper.WriteLine("使用 /session list 查看可用会话列表");

@@ -114,7 +114,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// <param name="cancellationToken">取消令牌</param>
     /// <param name="parentSessionId">可选父会话 ID，用于生成自定义唯一标识</param>
     /// <returns>已生成的子 Agent 实例</returns>
-    public async Task<IAgent> SpawnSubAgentAsync(string task, SubAgentOptions? options = null, CancellationToken cancellationToken = default, string? parentSessionId = null) {
+    public async Task<IAgent> SpawnSubAgentAsync(string task, SubAgentOptions? options = null, CancellationToken cancellationToken = default, SessionId? parentSessionId = null) {
         using var spawnPermit = await _spawnPermits.AcquireAsync(cancellationToken).ConfigureAwait(false);
         var ctx = new UnifiedSpawnContext {
             Task = task,

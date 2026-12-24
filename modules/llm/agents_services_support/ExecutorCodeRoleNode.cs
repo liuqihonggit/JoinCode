@@ -7,8 +7,8 @@ public sealed class ExecutorCodeRoleNode : IAgentRoleNode {
     public const string Id = "executor-code";
 
     /// <inheritdoc />
-    public string NodeId => Id;
+    public NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
-    public AgentRoleProfile Profile => AgentRoleNodes.ProfileOf(Id);
+    public AgentRoleProfile Profile => AgentRoleNodes.ProfileOf(NodeId.From(Id));
 }

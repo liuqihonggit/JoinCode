@@ -106,6 +106,6 @@ public class AgentForkMiddlewareTests {
             return;
         }
 
-        capturedOptions.ParentSessionId.Should().Be("chat-session-9");
+        capturedOptions.ParentSessionId.Should().Be(SessionId.From("chat-session-9"));
     }
 }

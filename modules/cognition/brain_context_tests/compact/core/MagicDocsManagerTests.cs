@@ -193,7 +193,7 @@ public sealed class MagicDocsManagerTests {
 
         forkMock.Verify(f => f.ForkAsync(
             It.Is<ForkOptions>(o =>
-                o.ParentSessionId == "session-1" &&
+                o.ParentSessionId == SessionId.From("session-1") &&
                 o.TaskDescription == "magic_docs" &&
                 o.AllowedTools!.Contains("edit")),
             It.IsAny<CancellationToken>()), Times.Once);

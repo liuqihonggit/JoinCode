@@ -381,16 +381,16 @@ public class AgentStreamExecutionMiddlewareTests {
     [Fact]
     public void BuildChunkEvent_AllEventTypes_StampAgentId() {
         // 所有事件类型都应携带 agentId 参数（非 chunk.AgentId）,因为 agentId 在首块后由主流程填充
-        const string expectedAgentId = "resolved-id";
+        var expectedAgentId = AgentId.From("resolved-id");
         var contentChunk = new AgentStreamChunk { Type = AgentStreamChunkType.Content, Content = "x", AgentId = AgentId.From("raw-1") };
         var toolStartChunk = new AgentStreamChunk { Type = AgentStreamChunkType.ToolCallStart, ToolName = "T", AgentId = AgentId.From("raw-2") };
         var toolEndChunk = new AgentStreamChunk { Type = AgentStreamChunkType.ToolCallEnd, ToolName = "T", AgentId = AgentId.From("raw-3") };
         var toolProgChunk = new AgentStreamChunk { Type = AgentStreamChunkType.ToolProgress, ToolName = "T", AgentId = AgentId.From("raw-4") };
 
-        AgentStreamExecutionMiddleware.BuildChunkEvent(contentChunk, AgentId.From(expectedAgentId))!.AgentId.Should().Be(AgentId.From(expectedAgentId));
-        AgentStreamExecutionMiddleware.BuildChunkEvent(toolStartChunk, AgentId.From(expectedAgentId))!.AgentId.Should().Be(AgentId.From(expectedAgentId));
-        AgentStreamExecutionMiddleware.BuildChunkEvent(toolEndChunk, AgentId.From(expectedAgentId))!.AgentId.Should().Be(AgentId.From(expectedAgentId));
-        AgentStreamExecutionMiddleware.BuildChunkEvent(toolProgChunk, AgentId.From(expectedAgentId))!.AgentId.Should().Be(AgentId.From(expectedAgentId));
+        AgentStreamExecutionMiddleware.BuildChunkEvent(contentChunk, expectedAgentId)!.AgentId.Should().Be(expectedAgentId);
+        AgentStreamExecutionMiddleware.BuildChunkEvent(toolStartChunk, expectedAgentId)!.AgentId.Should().Be(expectedAgentId);
+        AgentStreamExecutionMiddleware.BuildChunkEvent(toolEndChunk, expectedAgentId)!.AgentId.Should().Be(expectedAgentId);
+        AgentStreamExecutionMiddleware.BuildChunkEvent(toolProgChunk, expectedAgentId)!.AgentId.Should().Be(expectedAgentId);
     }
 
     [Fact]

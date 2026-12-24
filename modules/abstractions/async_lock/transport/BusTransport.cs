@@ -16,7 +16,7 @@ public sealed class BusTransport : ITransportTopology {
     private ImmutableHamT<string, BusClientConnection> _clientConnections = ImmutableHamT<string, BusClientConnection>.Empty;
     private readonly Channel<TransportFrame> _receiveChannel;
     private readonly CancellationTokenSource _cts;
-    private readonly string _processId;
+    private readonly ProcessId _processId;
     private NamedPipeClientStream? _slaveClient;
     private HostElectionResult? _role;
     private Task? _acceptTask;
@@ -35,9 +35,9 @@ public sealed class BusTransport : ITransportTopology {
         string pipeName = "jcc-bus",
         HostElectionService? election = null,
         ILogger? logger = null,
-        string? processId = null) {
+        ProcessId? processId = null) {
         _pipeName = pipeName;
-        _processId = processId ?? Environment.ProcessId.ToString();
+        _processId = processId ?? ProcessId.From(Environment.ProcessId.ToString());
         _election = election ?? new HostElectionService(pipeName, logger, processId: _processId);
         _logger = logger;
         _receiveChannel = Channel.CreateBounded<TransportFrame>(new BoundedChannelOptions(1024) {
@@ -55,10 +55,10 @@ public sealed class BusTransport : ITransportTopology {
     public ProcessRole Role => _role?.Role ?? ProcessRole.Slave;
 
     /// <inheritdoc/>
-    public string ProcessId => _processId;
+    public ProcessId ProcessId => _processId;
 
     /// <inheritdoc/>
-    public string HostProcessId => _role?.HostProcessId ?? ProcessId;
+    public string HostProcessId => _role?.HostProcessId ?? ProcessId.Value;
 
     /// <inheritdoc/>
     public bool IsRunning => Volatile.Read(ref _disposed) == 0 && _role is not null;
@@ -83,11 +83,11 @@ public sealed class BusTransport : ITransportTopology {
         ThrowIfDisposed();
         if (_role is null) throw new InvalidOperationException("Transport not started");
 
-        var envelope = BinaryProtocol.Encode(MessageType.Data, ProcessId, targetProcessId, data);
+        var envelope = BinaryProtocol.Encode(MessageType.Data, ProcessId.Value, targetProcessId, data);
 
         if (_role.Role == ProcessRole.Host) {
-            if (targetProcessId == ProcessId) {
-                _receiveChannel.Writer.TryWrite(new TransportFrame(ProcessId, data));
+            if (targetProcessId == ProcessId.Value) {
+                _receiveChannel.Writer.TryWrite(new TransportFrame(ProcessId.Value, data));
                 return;
             }
 
@@ -108,7 +108,7 @@ public sealed class BusTransport : ITransportTopology {
         ThrowIfDisposed();
         if (_role is null) throw new InvalidOperationException("Transport not started");
 
-        var envelope = BinaryProtocol.Encode(MessageType.Broadcast, ProcessId, null, data);
+        var envelope = BinaryProtocol.Encode(MessageType.Broadcast, ProcessId.Value, null, data);
 
         if (_role.Role == ProcessRole.Host) {
             foreach (var kvp in Volatile.Read(ref _clientConnections)) {
@@ -152,7 +152,7 @@ public sealed class BusTransport : ITransportTopology {
 
         var handshake = BinaryProtocol.Encode(
             MessageType.Control,
-            ProcessId,
+            ProcessId.Value,
             role.HostProcessId,
             Encoding.UTF8.GetBytes($"BUS_SLAVE:{ProcessId}"));
         await _slaveClient.WriteAsync(handshake, ct).ConfigureAwait(false);
@@ -185,13 +185,13 @@ public sealed class BusTransport : ITransportTopology {
 
             var ack = BinaryProtocol.Encode(
                 MessageType.Control,
-                ProcessId,
+                ProcessId.Value,
                 slavePid,
                 Encoding.UTF8.GetBytes($"BUS_HOST:{ProcessId}"));
             await server.WriteAsync(ack, ct).ConfigureAwait(false);
             TransportDiagnostics.Log("BUS", () => $"host sent ACK to slave {slavePid}");
 
-            var conn = new BusClientConnection(slavePid, server, _logger);
+            var conn = new BusClientConnection(ProcessId.From(slavePid), server, _logger);
             ImmutableInterlocked.Update(ref _clientConnections, d => d.SetItem(slavePid, conn));
             _logger?.LogDebug("BusTransport: slave {Slave} joined bus", slavePid);
 
@@ -274,7 +274,7 @@ internal sealed class BusClientConnection : IAsyncDisposable {
     private int _disposed;
 
     /// <summary>获取从机进程标识。</summary>
-    public string ProcessId { get; }
+    public ProcessId ProcessId { get; }
 
     /// <summary>
     /// 构造总线客户端连接。
@@ -282,7 +282,7 @@ internal sealed class BusClientConnection : IAsyncDisposable {
     /// <param name="processId">从机进程标识</param>
     /// <param name="stream">命名管道服务端流</param>
     /// <param name="logger">日志记录器(可选)</param>
-    public BusClientConnection(string processId, NamedPipeServerStream stream, ILogger? logger) {
+    public BusClientConnection(ProcessId processId, NamedPipeServerStream stream, ILogger? logger) {
         ProcessId = processId;
         _stream = stream;
         _logger = logger;

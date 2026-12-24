@@ -18,5 +18,5 @@ internal static class CliToolGate {
     /// <param name="groupId">工具组 ID（与 <c>cli_groups.yaml</c> 的组 ID 相同）。</param>
     /// <returns>启用返回 <see langword="true"/>。</returns>
     public static bool IsEnabled(string groupId) =>
-        CliProfileGate.IsEnabled(Composition.NodeRegistry.ToolGroupNodes.ConsumerId, groupId);
+        CliProfileGate.IsEnabled(Composition.NodeRegistry.ToolGroupNodes.ConsumerId, NodeId.From(groupId));
 }

@@ -48,7 +48,7 @@ internal sealed class DshWorkspaceStore {
             }
             var now = DateTimeOffset.UtcNow.ToString("O");
             var created = new DshWorkspaceItem {
-                WorkspaceId = Guid.NewGuid().ToString("n"),
+                WorkspaceId = WorkspaceId.From(Guid.NewGuid().ToString("n")),
                 Path = normalized,
                 Title = TitleOf(normalized),
                 SessionIds = [],
@@ -62,7 +62,7 @@ internal sealed class DshWorkspaceStore {
     }
 
     /// <summary>workspace/rename：改显示名</summary>
-    internal Task<DshWorkspaceItem?> RenameAsync(string workspaceId, string title, CancellationToken cancellationToken = default) {
+    internal Task<DshWorkspaceItem?> RenameAsync(WorkspaceId workspaceId, string title, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         return _actor.RunAsync(async () => {
             var document = await LoadAsync(cancellationToken).ConfigureAwait(false);
@@ -74,10 +74,10 @@ internal sealed class DshWorkspaceStore {
     }
 
     /// <summary>workspace/delete：移除工作区行（会话本身留在会话存中）</summary>
-    internal Task<bool> DeleteAsync(string workspaceId, CancellationToken cancellationToken = default) =>
+    internal Task<bool> DeleteAsync(WorkspaceId workspaceId, CancellationToken cancellationToken = default) =>
         _actor.RunAsync(async () => {
             var document = await LoadAsync(cancellationToken).ConfigureAwait(false);
-            var removed = document.Items.RemoveAll(item => string.Equals(item.WorkspaceId, workspaceId, StringComparison.Ordinal)) > 0;
+            var removed = document.Items.RemoveAll(item => item.WorkspaceId == workspaceId) > 0;
             if (removed) {
                 await SaveAsync(document, cancellationToken).ConfigureAwait(false);
             }
@@ -85,38 +85,38 @@ internal sealed class DshWorkspaceStore {
         });
 
     /// <summary>workspace/insertBefore：把工作区移到锚点之前（锚点省略则追加到末尾），返回完整顺序</summary>
-    internal Task<List<string>?> InsertBeforeAsync(string workspaceId, string? beforeWorkspaceId, CancellationToken cancellationToken = default) =>
+    internal Task<List<string>?> InsertBeforeAsync(WorkspaceId workspaceId, string? beforeWorkspaceId, CancellationToken cancellationToken = default) =>
         _actor.RunAsync<List<string>?>(async () => {
             var document = await LoadAsync(cancellationToken).ConfigureAwait(false);
-            var moved = document.Items.FirstOrDefault(item => string.Equals(item.WorkspaceId, workspaceId, StringComparison.Ordinal));
+            var moved = document.Items.FirstOrDefault(item => item.WorkspaceId == workspaceId);
             if (moved is null) {
                 return null;
             }
             document.Items.Remove(moved);
             var anchor = beforeWorkspaceId is null
                 ? -1
-                : document.Items.FindIndex(item => string.Equals(item.WorkspaceId, beforeWorkspaceId, StringComparison.Ordinal));
+                : document.Items.FindIndex(item => item.WorkspaceId.Value == beforeWorkspaceId);
             document.Items.Insert(anchor < 0 ? document.Items.Count : anchor, moved);
             await SaveAsync(document, cancellationToken).ConfigureAwait(false);
-            return [.. document.Items.Select(item => item.WorkspaceId)];
+            return [.. document.Items.Select(item => item.WorkspaceId.Value)];
         });
 
     /// <summary>workspace/insertSessionBefore：把会话移到同工作区锚点之前，返回该工作区行</summary>
-    internal Task<DshWorkspaceItem?> InsertSessionBeforeAsync(string workspaceId, string sessionId, string? beforeSessionId, CancellationToken cancellationToken = default) =>
+    internal Task<DshWorkspaceItem?> InsertSessionBeforeAsync(WorkspaceId workspaceId, string sessionId, SessionId? beforeSessionId, CancellationToken cancellationToken = default) =>
         _actor.RunAsync(async () => {
             var document = await LoadAsync(cancellationToken).ConfigureAwait(false);
             return await MutateAsync(document, workspaceId, item => {
                 item.SessionIds.RemoveAll(candidate => string.Equals(candidate, sessionId, StringComparison.Ordinal));
                 var anchor = beforeSessionId is null
                     ? -1
-                    : item.SessionIds.FindIndex(candidate => string.Equals(candidate, beforeSessionId, StringComparison.Ordinal));
+                    : item.SessionIds.FindIndex(candidate => string.Equals(candidate, beforeSessionId.Value.Value, StringComparison.Ordinal));
                 item.SessionIds.Insert(anchor < 0 ? item.SessionIds.Count : anchor, sessionId);
                 return item;
             }, cancellationToken).ConfigureAwait(false);
         });
 
     /// <summary>把会话登记到工作区（会话创建/恢复时调用）</summary>
-    internal Task<DshWorkspaceItem?> AttachSessionAsync(string workspaceId, string sessionId, CancellationToken cancellationToken = default) =>
+    internal Task<DshWorkspaceItem?> AttachSessionAsync(WorkspaceId workspaceId, string sessionId, CancellationToken cancellationToken = default) =>
         _actor.RunAsync(async () => {
             var document = await LoadAsync(cancellationToken).ConfigureAwait(false);
             return await MutateAsync(document, workspaceId, item => {
@@ -128,10 +128,10 @@ internal sealed class DshWorkspaceStore {
         });
 
     /// <summary>按 workspaceId 找已存在的工作区（会话创建时解析工作目录）</summary>
-    internal Task<DshWorkspaceItem?> FindAsync(string workspaceId, CancellationToken cancellationToken = default) =>
+    internal Task<DshWorkspaceItem?> FindAsync(WorkspaceId workspaceId, CancellationToken cancellationToken = default) =>
         _actor.RunAsync(async () => {
             var document = await LoadAsync(cancellationToken).ConfigureAwait(false);
-            return document.Items.FirstOrDefault(item => string.Equals(item.WorkspaceId, workspaceId, StringComparison.Ordinal));
+            return document.Items.FirstOrDefault(item => item.WorkspaceId == workspaceId);
         });
 
     /// <summary>按路径找已存在的工作区（会话创建时用于回填归属）</summary>
@@ -187,10 +187,10 @@ internal sealed class DshWorkspaceStore {
     /// <summary>对目标工作区行应用变更并落库（找不到返回 null）</summary>
     private async Task<DshWorkspaceItem?> MutateAsync(
         DshWorkspaceBaselineValue document,
-        string workspaceId,
+        WorkspaceId workspaceId,
         Func<DshWorkspaceItem, DshWorkspaceItem> change,
         CancellationToken cancellationToken) {
-        if (document.Items.FirstOrDefault(item => string.Equals(item.WorkspaceId, workspaceId, StringComparison.Ordinal)) is not { } target) {
+        if (document.Items.FirstOrDefault(item => item.WorkspaceId == workspaceId) is not { } target) {
             return null;
         }
         var updated = change(target);

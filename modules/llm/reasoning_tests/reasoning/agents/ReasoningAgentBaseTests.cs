@@ -94,7 +94,7 @@ public sealed class ReasoningAgentBaseTests {
     public async Task SendMessageAsync_WhenBrokerIsNull_DoesNothing() {
         await using var agent = new TestAgent(NullLogger<TestAgent>.Instance);
 
-        await agent.SendMessageAsync("to", "type", "content", CancellationToken.None);
+        await agent.SendMessageAsync(AgentId.From("to"), "type", "content", CancellationToken.None);
 
         Assert.True(true);
     }
@@ -104,11 +104,11 @@ public sealed class ReasoningAgentBaseTests {
         var broker = new FakeMessageBroker();
         await using var agent = new TestAgent(NullLogger<TestAgent>.Instance, messageBroker: broker);
 
-        await agent.SendMessageAsync("defender", "evidence", "hello", CancellationToken.None);
+        await agent.SendMessageAsync(AgentId.From("defender"), "evidence", "hello", CancellationToken.None);
 
         Assert.Single(broker.SentMessages);
-        Assert.Equal("prosecutor", broker.SentMessages[0].FromAgentId);
-        Assert.Equal("defender", broker.SentMessages[0].ToAgentId);
+        Assert.Equal("prosecutor", broker.SentMessages[0].FromAgentId.Value);
+        Assert.Equal("defender", broker.SentMessages[0].ToAgentId.Value);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public sealed class ReasoningAgentBaseTests {
         await agent.BroadcastAsync("verdict", "done", CancellationToken.None);
 
         Assert.Single(broker.BroadcastMessages);
-        Assert.Equal("broadcast", broker.BroadcastMessages[0].ToAgentId);
+        Assert.Equal("broadcast", broker.BroadcastMessages[0].ToAgentId.Value);
     }
 
     [Fact]
@@ -229,7 +229,7 @@ public sealed class ReasoningAgentBaseTests {
         public new Task<ReasoningCallResult> CallLlmAsync(string userPrompt, float temperature = 0.3f, int maxTokens = 2000, CancellationToken ct = default)
             => base.CallLlmAsync(userPrompt, temperature, maxTokens, ct);
 
-        public new Task SendMessageAsync(string toAgentId, string messageType, string content, CancellationToken ct = default)
+        public new Task SendMessageAsync(AgentId toAgentId, string messageType, string content, CancellationToken ct = default)
             => base.SendMessageAsync(toAgentId, messageType, content, ct);
 
         public new Task BroadcastAsync(string messageType, string content, CancellationToken ct = default)

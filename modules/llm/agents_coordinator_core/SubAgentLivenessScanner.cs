@@ -172,7 +172,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
         var activeForks = await _forkManager.GetActiveForksAsync(ct).ConfigureAwait(false);
         var sessionsWithActiveChildren = activeForks
             .Where(f => f.State == ForkState.Running)
-            .Select(f => f.ParentSessionId)
+            .Select(f => f.ParentSessionId.Value)
             .ToFrozenSet();
 
         var confirmedIds = new HashSet<string>();
@@ -215,8 +215,8 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
 
         // 构建 parentMap（用于链路检测）
         var parentId = GetParentAgentId(agent);
-        if (parentId is not null)
-            parentMap[agentId.Value] = parentId;
+        if (parentId is { IsEmpty: false } pid)
+            parentMap[agentId.Value] = pid.Value;
 
         if (result.IsStalled) {
             confirmedIds.Add(agentId.Value);
@@ -260,7 +260,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
         return agent.Context?.SessionId?.Value ?? agent.ObjectId.UniqueId;
     }
 
-    private static string? GetParentAgentId(IAgent agent) {
+    private static AgentId? GetParentAgentId(IAgent agent) {
         return agent.Context?.ParentAgentId;
     }
 

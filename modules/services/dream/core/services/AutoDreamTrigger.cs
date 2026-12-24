@@ -89,7 +89,7 @@ public sealed class AutoDreamTrigger {
     /// <param name="currentSessionId">当前活跃会话 ID（会话门要排除它 — 它的 mtime 恒为现在，会虚增计数）。</param>
     /// <param name="ct">取消令牌（应用退出时取消；取消也算失败并回滚锁）。</param>
     /// <returns>命中的门或执行结果。</returns>
-    public async Task<AutoDreamTriggerOutcome> FireAsync(string? currentSessionId, CancellationToken ct = default) {
+    public async Task<AutoDreamTriggerOutcome> FireAsync(SessionId? currentSessionId, CancellationToken ct = default) {
         // 进程内互斥放在最前面：省掉后续所有 IO。跨进程靠锁文件（第 5 步）。
         if (Interlocked.CompareExchange(ref _running, 1, 0) != 0) {
             Diag.WriteLine("[DREAM-AUTO] skip: already-running");
@@ -110,7 +110,7 @@ public sealed class AutoDreamTrigger {
     }
 
     private async Task<(AutoDreamTriggerOutcome Outcome, IReadOnlyList<string> SessionIds, long PriorMtime)> EvaluateAsync(
-        string? currentSessionId,
+        SessionId? currentSessionId,
         CancellationToken ct) {
         if (!_config.Enabled) {
             Diag.WriteLine("[DREAM-AUTO] skip: disabled");
@@ -144,9 +144,9 @@ public sealed class AutoDreamTrigger {
 
         // ── 会话门：自上次合并以来被写过的会话，排除当前会话 ──
         var sessionIds = await _sessionScanner.ListSessionsTouchedSinceAsync(priorMtime, ct).ConfigureAwait(false);
-        var pending = string.IsNullOrEmpty(currentSessionId)
-            ? sessionIds.ToList()
-            : sessionIds.Where(id => !string.Equals(id, currentSessionId, StringComparison.OrdinalIgnoreCase)).ToList();
+        var pending = currentSessionId is { } sessionId && !sessionId.IsEmpty
+            ? sessionIds.Where(id => !string.Equals(id, sessionId.Value, StringComparison.OrdinalIgnoreCase)).ToList()
+            : sessionIds.ToList();
 
         if (pending.Count < _config.MinSessions) {
             Diag.WriteLine($"[DREAM-AUTO] skip: session-gate {pending.Count} < {_config.MinSessions}");

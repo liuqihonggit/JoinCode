@@ -176,11 +176,11 @@ public sealed class ToolTaskWatchdogMonitorTests {
         public bool HasPendingNotifications => !_notices.IsEmpty;
         public int PendingCount => _notices.Count;
 
-        public void Enqueue(string? parentAgentId, string notificationXml) { }
+        public void Enqueue(AgentId? parentAgentId, string notificationXml) { }
 
-        public void EnqueueNotice(string? parentAgentId, string notificationXml, string? key, NoticeKind kind, string? handle = null) =>
+        public void EnqueueNotice(AgentId? parentAgentId, string notificationXml, string? key, NoticeKind kind, string? handle = null) =>
             _notices.Enqueue((key, kind, notificationXml));
 
-        public IReadOnlyList<QueuedNotification> DequeueAll(string? currentAgentId = null) => [];
+        public IReadOnlyList<QueuedNotification> DequeueAll(AgentId? currentAgentId = null) => [];
     }
 }

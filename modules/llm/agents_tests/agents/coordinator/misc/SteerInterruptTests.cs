@@ -13,8 +13,8 @@ public class SteerInterruptTests
     [Fact]
     public void CoordinatorMessage_InterruptAndSend_Property()
     {
-        var legacy = new CoordinatorMessage { FromAgentId = "a", ToAgentId = "b", MessageType = "user_message", Content = "hi" };
-        var steer = new CoordinatorMessage { FromAgentId = "a", ToAgentId = "b", MessageType = "user_message", Content = "hi", InterruptAndSend = true };
+        var legacy = new CoordinatorMessage { FromAgentId = AgentId.From("a"), ToAgentId = AgentId.From("b"), MessageType = "user_message", Content = "hi" };
+        var steer = new CoordinatorMessage { FromAgentId = AgentId.From("a"), ToAgentId = AgentId.From("b"), MessageType = "user_message", Content = "hi", InterruptAndSend = true };
 
         Assert.False(legacy.InterruptAndSend);
         Assert.True(steer.InterruptAndSend);

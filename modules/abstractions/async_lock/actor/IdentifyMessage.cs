@@ -33,7 +33,7 @@ public sealed record DeadLetter(object Message, object? Sender, string Path, str
 /// <param name="Message">未处理的消息</param>
 /// <param name="Sender">发送者(null=无 sender)</param>
 /// <param name="ActorId">目标 Actor Id</param>
-public sealed record UnhandledMessage(object Message, object? Sender, string ActorId);
+public sealed record UnhandledMessage(object Message, object? Sender, ActorId ActorId);
 
 /// <summary>
 /// 成功状态消息 — Actor 操作成功时回复,携带结果(Akka Status.Success 对齐)。

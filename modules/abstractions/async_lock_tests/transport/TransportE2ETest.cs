@@ -38,8 +38,8 @@ public class TransportE2ETest {
         var hostPid = "100001";
         var slavePid = "100002";
 
-        await using var host = new BusTransport(pipeName: pipeName, processId: hostPid);
-        await using var slave = new BusTransport(pipeName: pipeName, processId: slavePid);
+        await using var host = new BusTransport(pipeName: pipeName, processId: ProcessId.From(hostPid));
+        await using var slave = new BusTransport(pipeName: pipeName, processId: ProcessId.From(slavePid));
 
         await host.StartAsync();
         await TestWaitHelper.WaitUntilAsync(() => Task.FromResult(host.Role == ProcessRole.Host), TimeSpan.FromSeconds(2));
@@ -64,8 +64,8 @@ public class TransportE2ETest {
         var lowPid = "200001";
         var highPid = "200002";
 
-        await using var transport1 = new BusTransport(pipeName: pipeName, processId: lowPid);
-        await using var transport2 = new BusTransport(pipeName: pipeName, processId: highPid);
+        await using var transport1 = new BusTransport(pipeName: pipeName, processId: ProcessId.From(lowPid));
+        await using var transport2 = new BusTransport(pipeName: pipeName, processId: ProcessId.From(highPid));
 
         await transport1.StartAsync();
         await TestWaitHelper.WaitUntilAsync(() => Task.FromResult(transport1.Role == ProcessRole.Host), TimeSpan.FromSeconds(2));
@@ -92,8 +92,8 @@ public class TransportE2ETest {
             var pid1 = "300001";
             var pid2 = "300002";
 
-            await using var peer1 = new MeshTransport(basePipeName: baseName, processId: pid1);
-            await using var peer2 = new MeshTransport(basePipeName: baseName, processId: pid2);
+            await using var peer1 = new MeshTransport(basePipeName: baseName, processId: ProcessId.From(pid1));
+            await using var peer2 = new MeshTransport(basePipeName: baseName, processId: ProcessId.From(pid2));
 
             await peer1.StartAsync();
             await peer2.StartAsync();
@@ -126,8 +126,8 @@ public class TransportE2ETest {
         var pid1 = "400001";
         var pid2 = "400002";
 
-        await using var peer1 = new MeshTransport(basePipeName: baseName, processId: pid1);
-        await using var peer2 = new MeshTransport(basePipeName: baseName, processId: pid2);
+        await using var peer1 = new MeshTransport(basePipeName: baseName, processId: ProcessId.From(pid1));
+        await using var peer2 = new MeshTransport(basePipeName: baseName, processId: ProcessId.From(pid2));
 
         await peer1.StartAsync();
         await peer2.StartAsync();
@@ -165,8 +165,8 @@ public class TransportE2ETest {
         var hostPid = "500001";
         var slavePid = "500002";
 
-        await using var host = new NamedPipeTransport(pipeName: pipeName, processId: hostPid);
-        await using var slave = new NamedPipeTransport(pipeName: pipeName, processId: slavePid);
+        await using var host = new NamedPipeTransport(pipeName: pipeName, processId: ProcessId.From(hostPid));
+        await using var slave = new NamedPipeTransport(pipeName: pipeName, processId: ProcessId.From(slavePid));
 
         await host.StartAsync();
         await TestWaitHelper.WaitUntilAsync(() => Task.FromResult(host.Role == ProcessRole.Host), TimeSpan.FromSeconds(2));
@@ -207,9 +207,9 @@ public class TransportE2ETest {
 
         TransportDiagnostics.Enabled = true;
         try {
-        await using var host = new BusTransport(pipeName: pipeName, processId: hostPid);
-        await using var slave1 = new BusTransport(pipeName: pipeName, processId: slave1Pid);
-        await using var slave2 = new BusTransport(pipeName: pipeName, processId: slave2Pid);
+        await using var host = new BusTransport(pipeName: pipeName, processId: ProcessId.From(hostPid));
+        await using var slave1 = new BusTransport(pipeName: pipeName, processId: ProcessId.From(slave1Pid));
+        await using var slave2 = new BusTransport(pipeName: pipeName, processId: ProcessId.From(slave2Pid));
 
         await host.StartAsync();
         await slave1.StartAsync();

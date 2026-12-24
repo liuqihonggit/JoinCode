@@ -14,12 +14,12 @@ public sealed class CaptainDispatchGuardTests
     }
 
     private static FileModifyIntent MakeIntent(string path, ModifyIntent intent, string workerId) =>
-        new() { FilePath = path, Intent = intent, WorkerId = workerId, ReportedAt = DateTimeOffset.UtcNow };
+        new() { FilePath = path, Intent = intent, WorkerId = WorkerId.From(workerId), ReportedAt = DateTimeOffset.UtcNow };
 
     [Fact]
     public async Task Check_NoHotSpot_ShouldDispatchToWorker()
     {
-        await _collector.ReportAsync("w1", [MakeIntent("src/utils/helper.cs", ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent("src/utils/helper.cs", ModifyIntent.ContractChange, "w1")]);
 
         var decision = _sut.CheckBeforeDispatch(["src/utils/helper.cs"]);
 
@@ -30,7 +30,7 @@ public sealed class CaptainDispatchGuardTests
     [Fact]
     public async Task Check_HasHotSpot_ShouldCaptainHandle()
     {
-        await _collector.ReportAsync("w1", [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
 
         var decision = _sut.CheckBeforeDispatch(["src/Abstractions/IFoo.cs"]);
 
@@ -42,7 +42,7 @@ public sealed class CaptainDispatchGuardTests
     [Fact]
     public async Task Check_MixedFiles_ShouldCaptainHandleIfAnyHotSpot()
     {
-        await _collector.ReportAsync("w1", [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
 
         var decision = _sut.CheckBeforeDispatch(["src/utils/helper.cs", "src/Abstractions/IFoo.cs"]);
 

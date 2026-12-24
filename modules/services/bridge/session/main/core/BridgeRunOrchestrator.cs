@@ -45,13 +45,13 @@ internal sealed class BridgeRunOrchestrator {
             }
         }
 
-        ConfigureRuntimeHooks(config, initialSessionId?.Value);
+        ConfigureRuntimeHooks(config, initialSessionId);
 
         await using var statusTimer = new Timer(_ => _owner.UpdateStatusDisplay(config), null,
             FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.DurationMs"), FeatureFlagCatalog.GetTimeSpan("BridgeRunOrchestrator.Duration1Ms"));
 
         _owner.Run.LoopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _owner.Run.LoopTask = _owner.RunBridgeLoopAsync(config, initialSessionId?.Value, _owner.Run.LoopCts.Token);
+        _owner.Run.LoopTask = _owner.RunBridgeLoopAsync(config, initialSessionId, _owner.Run.LoopCts.Token);
         try {
             await (_owner.Run.LoopTask ?? Task.CompletedTask).ConfigureAwait(false);
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
@@ -64,7 +64,7 @@ internal sealed class BridgeRunOrchestrator {
         return new BridgeMainResult { Completed = true };
     }
 
-    private void ConfigureRuntimeHooks(BridgeConfig config, string? initialSessionId) {
+    private void ConfigureRuntimeHooks(BridgeConfig config, SessionId? initialSessionId) {
         if (_owner._deps.RegisterKeyboardListener is not null) {
             _owner._deps.RegisterKeyboardListener(_owner.OnKeyboardInputAsync);
         }
@@ -92,7 +92,7 @@ internal sealed class BridgeRunOrchestrator {
         _owner._deps.BridgeLogger?.PrintBanner(config, _owner.GetEnvironmentId());
         _owner._deps.BridgeLogger?.UpdateSessionCount(0, config.MaxSessions, config.SpawnMode);
         if (initialSessionId is not null) {
-            var compatId = _owner.GetCompatId(SessionId.From(initialSessionId));
+            var compatId = _owner.GetCompatId(initialSessionId.Value);
             _owner._deps.BridgeLogger?.SetAttached(SessionId.From(compatId));
         }
         if (config.GitRepoUrl is not null || config.Branch is not null) {
@@ -124,7 +124,7 @@ internal sealed class BridgeRunOrchestrator {
             return new BridgeMainResult { Error = "Bridge 配置构建失败" };
         }
 
-        var initialSessionId = await CreateInitialSessionIfNeededAsync(resume.SessionId?.Value, args, config, ct).ConfigureAwait(false);
+        var initialSessionId = await CreateInitialSessionIfNeededAsync(resume.SessionId, args, config, ct).ConfigureAwait(false);
         SetupRuntimeHelpers(config, initialSessionId);
 
         await using var statusTimer = new Timer(_ => _owner.UpdateStatusDisplay(config), null,
@@ -303,17 +303,18 @@ internal sealed class BridgeRunOrchestrator {
         return (config, null);
     }
 
-    private async Task<string?> CreateInitialSessionIfNeededAsync(
-        string? resumeSessionId, BridgeMainArgs args, BridgeConfig config, CancellationToken ct) {
+    private async Task<SessionId?> CreateInitialSessionIfNeededAsync(
+        SessionId? resumeSessionId, BridgeMainArgs args, BridgeConfig config, CancellationToken ct) {
         // 9.5 创建初始会话 — 对齐 TS 端: createBridgeSession
         // preCreateSession 且非 KAIROS 恢复模式时，预创建一个会话
         if (resumeSessionId is not null) {
             return resumeSessionId;
         }
-        return await _owner.TryCreateInitialSessionAsync(args.Name, _owner._deps.PermissionMode, config, ct).ConfigureAwait(false);
+        var createdSessionId = await _owner.TryCreateInitialSessionAsync(args.Name, _owner._deps.PermissionMode, config, ct).ConfigureAwait(false);
+        return createdSessionId is null ? null : SessionId.From(createdSessionId);
     }
 
-    private void SetupRuntimeHelpers(BridgeConfig config, string? initialSessionId) {
+    private void SetupRuntimeHelpers(BridgeConfig config, SessionId? initialSessionId) {
         // 10. 注册键盘监听 — 对齐 TS 端: process.stdin.setRawMode(true) + on('data', onStdinData)
         if (_owner._deps.RegisterKeyboardListener is not null) {
             _owner._deps.RegisterKeyboardListener(_owner.OnKeyboardInputAsync);
@@ -347,7 +348,7 @@ internal sealed class BridgeRunOrchestrator {
         _owner._deps.BridgeLogger?.PrintBanner(config, _owner.GetEnvironmentId());
         _owner._deps.BridgeLogger?.UpdateSessionCount(0, config.MaxSessions, config.SpawnMode);
         if (initialSessionId is not null) {
-            var compatId = _owner.GetCompatId(SessionId.From(initialSessionId));
+            var compatId = _owner.GetCompatId(initialSessionId.Value);
             _owner._deps.BridgeLogger?.SetAttached(SessionId.From(compatId));
         }
         if (config.GitRepoUrl is not null || config.Branch is not null) {
@@ -375,9 +376,10 @@ internal sealed class BridgeRunOrchestrator {
             throw new InvalidOperationException($"Registration failed: {ex.Message}", ex);
         }
         _owner.Services.Logger?.LogInformation("BridgeMain(headless): environment registered, ID={EnvId}", _owner.EnvironmentId);
-        string? initialSessionId = null;
+        SessionId? initialSessionId = null;
         if (opts.CreateSessionOnStart) {
-            initialSessionId = await _owner.TryCreateInitialSessionAsync(opts.Name, opts.PermissionMode, config, ct).ConfigureAwait(false);
+            var createdSessionId = await _owner.TryCreateInitialSessionAsync(opts.Name, opts.PermissionMode, config, ct).ConfigureAwait(false);
+            initialSessionId = createdSessionId is null ? null : SessionId.From(createdSessionId);
         }
         _owner._deps.BridgeLogger?.PrintBanner(config, _owner.GetEnvironmentId());
         _owner.Run.LoopCts = CancellationTokenSource.CreateLinkedTokenSource(ct);

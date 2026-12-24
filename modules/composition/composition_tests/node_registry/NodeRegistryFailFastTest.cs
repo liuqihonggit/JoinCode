@@ -27,7 +27,7 @@ public sealed class NodeRegistryFailFastTest {
         NodeRegistry.Build(new EmptyServiceProvider(), [
             new KeyValuePair<string, Func<IServiceProvider, NodeMetadata?, INode>>(
                 $"{ConsumerId}:{PresentNode}",
-                (_, meta) => new Node<ProbeService>(PresentNode, new ProbeService(), meta))
+                (_, meta) => new Node<ProbeService>(NodeId.From(PresentNode), new ProbeService(), meta))
         ]);
 
     private static ResolvedProfile Profile(params (string Id, string? FeatureFlag)[] nodes) =>

@@ -76,7 +76,7 @@ public sealed class AutoDreamStopHook : Core.Query.StopHooks.IQueryStopHook, Cor
             // 用 _drainCts.Token 而不是 ct：ct 属于本回合，回合返回后就会被取消，
             // 传下去会让整合刚开始就被打断（然后回滚锁、永远整合不成）。
             // 它同时是排空超时的取消源 —— 只有宿主明说要等且等不到时才掐。
-            _inFlight = trigger.FireAsync(context.SessionId.Value, _drainCts.Token);
+            _inFlight = trigger.FireAsync(context.SessionId, _drainCts.Token);
         } catch (Exception ex) {
             // FireAsync 内部已全捕获；这里只兜「投递本身」抛出的极端情况（如线程池拒绝）。
             _logger?.LogWarning(ex, "[AutoDreamStopHook] 自动整合投递失败（忽略，不影响回合）");

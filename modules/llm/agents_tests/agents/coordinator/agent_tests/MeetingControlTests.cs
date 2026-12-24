@@ -35,7 +35,7 @@ public sealed class MeetingControlTests {
         var manager = ArrangeTeam("deepseek");
 
         var outcome = await MeetingControl.SetModelAsync(
-            manager.Object, TeamId.From("team-1"), "alice", new MemberModelPatch { ModelId = "qwen-max" }, null);
+            manager.Object, TeamId.From("team-1"), AgentId.From("alice"), new MemberModelPatch { ModelId = "qwen-max" }, null);
 
         outcome.Success.Should().BeTrue("只换模型时应沿用装配时已接受的 provider=deepseek");
         manager.Verify(m => m.SetMemberModelAsync(
@@ -49,7 +49,7 @@ public sealed class MeetingControlTests {
         var manager = ArrangeTeam("deepseek");
 
         var outcome = await MeetingControl.SetModelAsync(
-            manager.Object, TeamId.From("team-1"), "alice",
+            manager.Object, TeamId.From("team-1"), AgentId.From("alice"),
             new MemberModelPatch { ModelId = "qwen-max", Endpoint = "not-a-url" }, null);
 
         outcome.Success.Should().BeFalse("非法端点不能先保存，等下一回合才炸");
@@ -63,7 +63,7 @@ public sealed class MeetingControlTests {
         var manager = ArrangeTeam("deepseek");
 
         var outcome = await MeetingControl.SetModelAsync(
-            manager.Object, TeamId.From("team-1"), "alice",
+            manager.Object, TeamId.From("team-1"), AgentId.From("alice"),
             new MemberModelPatch { ModelId = "qwen-max", Provider = "bogus" }, null);
 
         outcome.Success.Should().BeFalse();

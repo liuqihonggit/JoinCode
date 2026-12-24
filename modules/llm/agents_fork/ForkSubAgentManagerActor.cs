@@ -35,14 +35,14 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         ForkState State,
         string? Result,
         AgentId? AgentId,
-        string ParentSessionId,
+        SessionId ParentSessionId,
         CancellationTokenSource? Cts,
         DateTime CreatedAt);
 
     /// <summary>命令标记接口 — Consumer 串行处理</summary>
     public interface IForkCommand;
 
-    private sealed record CalculateForkDepthQuery(string ParentSessionId, TaskCompletionSource<int> Tcs) : IForkCommand;
+    private sealed record CalculateForkDepthQuery(SessionId ParentSessionId, TaskCompletionSource<int> Tcs) : IForkCommand;
     private sealed record SetupForkEntryCmd(ForkOptions Options, ForkId ForkId, DateTime CreatedAt, ForkContext Context) : IForkCommand;
     private sealed record RemoveForkEntryCmd(ForkId ForkId) : IForkCommand;
     private sealed record SetForkStateCmd(ForkId ForkId, ForkState State, string? Result) : IForkCommand;
@@ -298,12 +298,12 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         _logger?.LogError(ex, "[ForkSubAgentManagerActor] Consumer 命令处理异常");
     }
 
-    private int CalculateForkDepth(string parentSessionId) {
+    private int CalculateForkDepth(SessionId parentSessionId) {
         var depth = 0;
         var current = parentSessionId;
 
         for (var i = 0; i < 100; i++) {
-            if (!_entries.TryGetValue(ForkId.From(current), out var entry)) break;
+            if (!_entries.TryGetValue(ForkId.From(current.Value), out var entry)) break;
             depth++;
             current = entry.Identity.ParentSessionId;
         }
@@ -313,8 +313,8 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
 
     private void SetupForkEntry(ForkOptions options, ForkId forkId, DateTime createdAt, ForkContext context) {
         if (options.ShareCache) {
-            var parentCache = _sharedCache.GetValueOrDefault(options.ParentSessionId, []);
-            _sharedCache[options.ParentSessionId] = parentCache;
+            var parentCache = _sharedCache.GetValueOrDefault(options.ParentSessionId.Value, []);
+            _sharedCache[options.ParentSessionId.Value] = parentCache;
             _sharedCache[forkId.Value] = parentCache;
             context.SharedCache = parentCache;
         } else {
@@ -388,13 +388,13 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
 
         if (IsSharedCacheForFork(forkId, parentSessionId)) {
             var forkCache = _sharedCache.GetValueOrDefault(forkId.Value, []);
-            var parentCache = _sharedCache.GetValueOrDefault(parentSessionId, []);
+            var parentCache = _sharedCache.GetValueOrDefault(parentSessionId.Value, []);
 
             foreach (var kvp in forkCache) {
                 parentCache[kvp.Key] = kvp.Value;
             }
 
-            _sharedCache[parentSessionId] = parentCache;
+            _sharedCache[parentSessionId.Value] = parentCache;
         }
 
         entry.Runtime.State = ForkState.Merged;
@@ -413,9 +413,9 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         };
     }
 
-    private bool IsSharedCacheForFork(ForkId forkId, string parentSessionId) {
+    private bool IsSharedCacheForFork(ForkId forkId, SessionId parentSessionId) {
         if (!_sharedCache.TryGetValue(forkId.Value, out var forkCache)) return false;
-        if (!_sharedCache.TryGetValue(parentSessionId, out var parentCache)) return false;
+        if (!_sharedCache.TryGetValue(parentSessionId.Value, out var parentCache)) return false;
         return ReferenceEquals(forkCache, parentCache);
     }
 
@@ -432,7 +432,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         _sharedCache.Clear();
     }
 
-    private async Task<int> AskForkDepthAsync(string parentSessionId, CancellationToken ct) {
+    private async Task<int> AskForkDepthAsync(SessionId parentSessionId, CancellationToken ct) {
         var tcs = TcsFactory.Create<int>();
         Tell(new CalculateForkDepthQuery(parentSessionId, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);

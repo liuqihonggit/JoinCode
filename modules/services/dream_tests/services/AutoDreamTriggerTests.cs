@@ -85,7 +85,7 @@ public sealed class AutoDreamTriggerTests {
             .ReturnsAsync(["cur", "s1"]);
         var trigger = CreateTrigger(new AutoDreamConfig { MinHours = 0, MinSessions = 2 });
 
-        (await trigger.FireAsync("cur").ConfigureAwait(true)).Should().Be(AutoDreamTriggerOutcome.SessionGate);
+        (await trigger.FireAsync(SessionId.From("cur")).ConfigureAwait(true)).Should().Be(AutoDreamTriggerOutcome.SessionGate);
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public sealed class AutoDreamTriggerTests {
             .ReturnsAsync(DreamResult.Success("ok", TaskId.From("task-1"), 1, 5));
         var trigger = CreateTrigger(new AutoDreamConfig { MinHours = 0, MinSessions = 1 });
 
-        (await trigger.FireAsync("other").ConfigureAwait(true)).Should().Be(AutoDreamTriggerOutcome.Fired);
+        (await trigger.FireAsync(SessionId.From("other")).ConfigureAwait(true)).Should().Be(AutoDreamTriggerOutcome.Fired);
 
         Assert.NotNull(captured);
         captured.Force.Should().BeTrue("自动触发已过门，执行体不应再自行判门");

@@ -275,7 +275,7 @@ public sealed partial class QueryEngine {
         var progressSink = new ToolTaskProgressSink();
         // DSG069：任务归属发起方 Agent 与 bot 类型，bot 释放时可按 OwnerAgentId 连带取消。
         var owner = SubAgentContext.Current;
-        var ownerAgentId = owner?.AgentId is { IsEmpty: false } ownerId ? ownerId.Value : "main";
+        var ownerAgentId = owner?.AgentId is { IsEmpty: false } ownerId ? ownerId : AgentId.From("main");
         var bot = owner is null ? "coordinator" : owner.Variant?.ToValue() ?? owner.Role.ToValue();
         return host.Start(
             new ToolTaskStartOptions(
@@ -469,7 +469,7 @@ public sealed partial class QueryEngine {
         var queue = _serviceProvider?.GetService<IAgentNotificationQueue>();
         if (queue is null)
             return false;
-        queue.EnqueueNotice(agentId?.Value, text, $"task:{taskId}", NoticeKind.Fact, taskId.Value);
+        queue.EnqueueNotice(agentId, text, $"task:{taskId}", NoticeKind.Fact, taskId.Value);
         return true;
     }
 
@@ -513,7 +513,7 @@ public sealed partial class QueryEngine {
                 }
             },
             State = lifecycle?.ToResultState() ?? ToolResultState.Pending,
-            BackgroundTaskId = taskId.Value,
+            BackgroundTaskId = taskId,
             IsError = false
         };
     }

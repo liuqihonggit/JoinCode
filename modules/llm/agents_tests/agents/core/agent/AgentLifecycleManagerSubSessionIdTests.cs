@@ -16,11 +16,11 @@ public sealed class AgentLifecycleManagerSubSessionIdTests {
         var stateMachine = new AgentStateMachine();
         await using var manager = new AgentLifecycleManager(queryEngineMock.Object, stateMachine, new AgentFactory());
 
-        const string parentSessionId = "20260822-1512-myproject-w2";
+        var parentSessionId = SessionId.From("20260822-1512-myproject-w2");
 
         var agent = await manager.SpawnSubAgentAsync("test task", null, default, parentSessionId).ConfigureAwait(true);
 
-        agent.ObjectId.UniqueId.Should().StartWith($"{parentSessionId}-sub-");
+        agent.ObjectId.UniqueId.Should().StartWith($"{parentSessionId.Value}-sub-");
         agent.ObjectId.UniqueId.Should().MatchRegex(@"^20260822-1512-myproject-w2-sub-\d{2}$");
     }
 
@@ -50,12 +50,12 @@ public sealed class AgentLifecycleManagerSubSessionIdTests {
         var stateMachine = new AgentStateMachine();
         await using var manager = new AgentLifecycleManager(queryEngineMock.Object, stateMachine, new AgentFactory());
 
-        const string parentSessionId = "20260822-1512-myproject-w2";
+        var parentSessionId = SessionId.From("20260822-1512-myproject-w2");
 
         var agent1 = await manager.SpawnSubAgentAsync("task1", null, default, parentSessionId).ConfigureAwait(true);
         var agent2 = await manager.SpawnSubAgentAsync("task2", null, default, parentSessionId).ConfigureAwait(true);
 
         agent1.ObjectId.UniqueId.Should().NotBe(agent2.ObjectId.UniqueId, "两次 spawn 应生成不同 ID");
-        agent2.ObjectId.UniqueId.Should().StartWith($"{parentSessionId}-sub-");
+        agent2.ObjectId.UniqueId.Should().StartWith($"{parentSessionId.Value}-sub-");
     }
 }

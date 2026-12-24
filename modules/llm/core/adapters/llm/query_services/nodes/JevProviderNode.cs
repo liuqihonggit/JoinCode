@@ -4,7 +4,7 @@ namespace Api.LLM.QueryServices.Nodes;
 [NodeFactory(LlmProviderNodes.ConsumerId, "jev")]
 public sealed class JevProviderNode : IProtocolQueryServiceNode {
     /// <inheritdoc />
-    public string NodeId => "jev";
+    public NodeId NodeId => NodeId.From("jev");
 
     /// <inheritdoc />
     public ProtocolKind Kind => ProtocolKind.Jev;

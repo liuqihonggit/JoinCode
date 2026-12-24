@@ -18,5 +18,5 @@ public static partial class CapabilityNodes {
     /// <param name="capabilityId">能力节点 ID。</param>
     /// <returns>启用返回 <see langword="true"/>。</returns>
     public static bool IsEnabled(ResolvedProfile? profile, string capabilityId) =>
-        ConsumerDeclaration.IsEnabled(profile, ConsumerId, capabilityId);
+        ConsumerDeclaration.IsEnabled(profile, ConsumerId, NodeId.From(capabilityId));
 }

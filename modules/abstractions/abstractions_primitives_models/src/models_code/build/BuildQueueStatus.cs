@@ -22,7 +22,7 @@ public sealed record BuildQueueStatus {
     /// <summary>
     /// 当前编译的 Agent ID
     /// </summary>
-    public string? CurrentBuildAgentId { get; init; }
+    public AgentId? CurrentBuildAgentId { get; init; }
 
     /// <summary>
     /// 最近的编译记录

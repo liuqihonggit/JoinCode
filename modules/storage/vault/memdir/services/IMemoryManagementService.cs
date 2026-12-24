@@ -57,12 +57,12 @@ public interface IMemoryManagementService : IAsyncDisposable {
     /// <summary>
     /// 归档记忆
     /// </summary>
-    Task<bool> ArchiveMemoryAsync(string memoryId, CancellationToken ct = default);
+    Task<bool> ArchiveMemoryAsync(MemoryId memoryId, CancellationToken ct = default);
 
     /// <summary>
     /// 恢复归档的记忆
     /// </summary>
-    Task<bool> RestoreMemoryAsync(string memoryId, CancellationToken ct = default);
+    Task<bool> RestoreMemoryAsync(MemoryId memoryId, CancellationToken ct = default);
 
     /// <summary>
     /// 异步搜索过往对话记忆
@@ -80,7 +80,7 @@ public interface IMemoryManagementService : IAsyncDisposable {
     Task<DailyLogEntry> AppendDailyLogEntryAsync(
         string content,
         DailyLogCategory category = DailyLogCategory.Action,
-        string? relatedMemoryId = null,
+        MemoryId? relatedMemoryId = null,
         CancellationToken ct = default);
 
     /// <summary>

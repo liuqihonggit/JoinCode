@@ -323,10 +323,10 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
     private sealed class RecordingWorkflowProgressSink : IWorkflowProgressSink {
         public List<string> Events { get; } = new();
 
-        public void OnStepStarted(WorkflowId workflowId, string stepId, string stepName) => Events.Add($"Started:{stepId}");
-        public void OnStepCompleted(WorkflowId workflowId, string stepId, TimeSpan duration) => Events.Add($"Completed:{stepId}");
-        public void OnStepFailed(WorkflowId workflowId, string stepId, string error, string? errorCode = null) => Events.Add($"Failed:{stepId}");
-        public void OnStepSkipped(WorkflowId workflowId, string stepId, string reason) => Events.Add($"Skipped:{stepId}");
-        public void OnStepRetried(WorkflowId workflowId, string stepId, int attempt) => Events.Add($"Retried:{stepId}:{attempt}");
+        public void OnStepStarted(WorkflowId workflowId, StepId stepId, string stepName) => Events.Add($"Started:{stepId.Value}");
+        public void OnStepCompleted(WorkflowId workflowId, StepId stepId, TimeSpan duration) => Events.Add($"Completed:{stepId.Value}");
+        public void OnStepFailed(WorkflowId workflowId, StepId stepId, string error, string? errorCode = null) => Events.Add($"Failed:{stepId.Value}");
+        public void OnStepSkipped(WorkflowId workflowId, StepId stepId, string reason) => Events.Add($"Skipped:{stepId.Value}");
+        public void OnStepRetried(WorkflowId workflowId, StepId stepId, int attempt) => Events.Add($"Retried:{stepId.Value}:{attempt}");
     }
 }

@@ -12,7 +12,7 @@ public sealed class PluginYamlConfig {
     public string Version { get; set; } = "1.0.0";
 
     /// <summary>节点 ID — 与 ToolCategory.[EnumValue] 对齐（如 "shell"、"file"、"web"）</summary>
-    public string NodeId { get; set; } = string.Empty;
+    public NodeId NodeId { get; set; } = NodeId.Empty;
 
     /// <summary>DLL 程序集路径（相对于 plugin.yaml 所在目录）</summary>
     public string AssemblyPath { get; set; } = string.Empty;

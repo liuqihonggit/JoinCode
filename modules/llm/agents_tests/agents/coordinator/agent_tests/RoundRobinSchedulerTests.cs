@@ -14,13 +14,13 @@ public sealed class RoundRobinSchedulerTests {
         Content = id,
     };
 
-    private static string RequireSpeaker(RoundTurn turn) =>
+    private static AgentId RequireSpeaker(RoundTurn turn) =>
         turn.SpeakerId ?? throw new InvalidOperationException("本轮应有被点名者");
 
     [Fact]
     public void Advance_FullRound_EachMemberExactlyOnce() {
         var state = new RoundRobinState();
-        var seen = new List<string>();
+        var seen = new List<AgentId>();
 
         for (var i = 0; i < s_members.Length; i++) {
             var result = RoundRobinScheduler.Advance(state, s_members, [Msg($"m{i}")]);
@@ -28,7 +28,7 @@ public sealed class RoundRobinSchedulerTests {
             seen.Add(RequireSpeaker(result.Turn));
         }
 
-        seen.Should().BeEquivalentTo(s_members, "公平轮转：一轮内每个成员恰好被点名一次");
+        seen.Should().BeEquivalentTo(s_members.Select(AgentId.From), "公平轮转：一轮内每个成员恰好被点名一次");
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public sealed class RoundRobinSchedulerTests {
         state.Spoken.Should().BeEmpty("换轮后本轮集合清空");
 
         var round2 = RoundRobinScheduler.Advance(state, s_members, []);
-        RequireSpeaker(round2.Turn).Should().Be(s_members[0], "新一轮从第一位重新开始，保证公平");
+        RequireSpeaker(round2.Turn).Value.Should().Be(s_members[0], "新一轮从第一位重新开始，保证公平");
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class RoundRobinSchedulerTests {
         var speaker = RequireSpeaker(result.Turn);
         state = RoundRobinScheduler.ApplyChoice(result.State, s_members, speaker, SpeechChoice.StaySilent);
 
-        state.Spoken.Should().Contain(speaker, "沉默也占用本轮机会，不留到下一轮重复点名");
+        state.Spoken.Should().Contain(speaker.Value, "沉默也占用本轮机会，不留到下一轮重复点名");
         state.Waterline.Should().Be(1, "沉默累加水位（压力上升）");
     }
 
@@ -78,7 +78,7 @@ public sealed class RoundRobinSchedulerTests {
         var yielded = RequireSpeaker(result.Turn);
         state = RoundRobinScheduler.ApplyChoice(result.State, s_members, yielded, SpeechChoice.Yield);
 
-        state.Spoken.Should().Contain(yielded, "让贤仍消耗本轮机会");
+        state.Spoken.Should().Contain(yielded.Value, "让贤仍消耗本轮机会");
         var nextTurn = RoundRobinScheduler.Advance(state, s_members, []).Turn;
         RequireSpeaker(nextTurn).Should().NotBe(yielded, "让贤后立即转下一位，不重复点自己");
 
@@ -127,7 +127,7 @@ public sealed class RoundRobinSchedulerTests {
     public void Advance_MembersChanged_StillFair() {
         var state = new RoundRobinState();
         string[] withNewMember = ["alice", "bob", "carol", "dave"];
-        var seen = new List<string>();
+        var seen = new List<AgentId>();
 
         for (var i = 0; i < withNewMember.Length; i++) {
             var result = RoundRobinScheduler.Advance(state, withNewMember, []);
@@ -135,6 +135,6 @@ public sealed class RoundRobinSchedulerTests {
             seen.Add(RequireSpeaker(result.Turn));
         }
 
-        seen.Should().BeEquivalentTo(withNewMember, "成员增减后重算有序活跃表，一轮仍覆盖全员且公平");
+        seen.Should().BeEquivalentTo(withNewMember.Select(AgentId.From), "成员增减后重算有序活跃表，一轮仍覆盖全员且公平");
     }
 }

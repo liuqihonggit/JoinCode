@@ -14,7 +14,7 @@ public sealed class AsyncFlowIdentity {
     /// <summary>获取异步流标识(0 表示未注册)。</summary>
     public int FlowId { get; init; }
     /// <summary>获取 Actor 标识(null 表示非 Actor 上下文)。</summary>
-    public string? ActorId { get; init; }
+    public ActorId? ActorId { get; init; }
 
     private static readonly AsyncLocal<AsyncFlowIdentity?> _current = new();
 
@@ -25,7 +25,7 @@ public sealed class AsyncFlowIdentity {
     public static int CurrentFlowId => _current.Value?.FlowId ?? 0;
 
     /// <summary>当前 ActorId(null 表示非 Actor 上下文)</summary>
-    public static string? CurrentActorId => _current.Value?.ActorId;
+    public static ActorId? CurrentActorId => _current.Value?.ActorId;
 
     /// <summary>仅设置 FlowId,保留当前 ActorId</summary>
     public static void SetFlowId(int flowId) {
@@ -34,7 +34,7 @@ public sealed class AsyncFlowIdentity {
     }
 
     /// <summary>仅设置 ActorId,保留当前 FlowId</summary>
-    public static void SetActorId(string? actorId) {
+    public static void SetActorId(ActorId? actorId) {
         var prev = _current.Value;
         _current.Value = new AsyncFlowIdentity { FlowId = prev?.FlowId ?? 0, ActorId = actorId };
     }
@@ -46,7 +46,7 @@ public sealed class AsyncFlowIdentity {
     /// 进入 Actor 作用域 — 设置 ActorId(保留当前 FlowId),返回 scope(Dispose 时恢复原值)。
     /// 比 SetActorId+try-finally+ClearActorId 更安全:正确处理嵌套 Actor(恢复外层 ActorId 而非置空)。
     /// </summary>
-    public static IDisposable EnterActorScope(string actorId) {
+    public static IDisposable EnterActorScope(ActorId actorId) {
         var prev = _current.Value;
         _current.Value = new AsyncFlowIdentity { FlowId = prev?.FlowId ?? 0, ActorId = actorId };
         return new ActorScope(_current, prev);

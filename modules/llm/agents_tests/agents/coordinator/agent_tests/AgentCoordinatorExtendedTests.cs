@@ -60,7 +60,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
         await using var agent1 = new AgentBase(new AgentCreateContext { Task = "Task 1" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
         await using var agent2 = new AgentBase(new AgentCreateContext { Task = "Task 2" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
 
-        _lifecycleManagerMock.SetupSequence(x => x.SpawnSubAgentAsync(It.IsAny<string>(), null, default))
+        _lifecycleManagerMock.SetupSequence(x => x.SpawnSubAgentAsync(It.IsAny<string>(), null, default, It.IsAny<SessionId?>()))
             .ReturnsAsync(agent1)
             .ReturnsAsync(agent2);
 
@@ -77,7 +77,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
         for (var i = 0; i < tasks.Length; i++) {
             var task = tasks[i];
             await using var agent = new AgentBase(new AgentCreateContext { Task = task }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
-            _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync(task, null, default))
+            _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync(task, null, default, It.IsAny<SessionId?>()))
                 .ReturnsAsync(agent);
         }
 
@@ -201,7 +201,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
         var agentId = AgentId.From(agent.ObjectId.UniqueId);
         var expectedResult = new SubAgentResult { AgentId = agentId, IsSuccess = true, Output = "Success" };
 
-        _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), null, default)).ReturnsAsync(agent);
+        _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), null, default, It.IsAny<SessionId?>())).ReturnsAsync(agent);
         _worktreeManagerMock.Setup(x => x.IsWorktreeIsolationEnabled).Returns(false);
         _lifecycleManagerMock.Setup(x => x.RetryAsync(agentId, default)).ReturnsAsync(expectedResult);
 
@@ -316,7 +316,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
         // Arrange
         await using var agent = new AgentBase(new AgentCreateContext { Task = "Task" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
         var agentId = AgentId.From(agent.ObjectId.UniqueId);
-        var message = new AgentMsg { FromAgentId = "sender", ToAgentId = agentId.Value, MessageType = "text", Content = "Hello" };
+        var message = new AgentMsg { FromAgentId = AgentId.From("sender"), ToAgentId = agentId, MessageType = "text", Content = "Hello" };
         agent.Status = TaskExecutionStatus.Running;
 
         _lifecycleManagerMock.Setup(x => x.GetAgentAsync(agentId, default)).ReturnsAsync(agent);
@@ -332,7 +332,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     [Fact]
     public async Task BroadcastAsync_ShouldBroadcastMessageToAllAgents() {
         // Arrange
-        var message = new AgentMsg { FromAgentId = "sender", ToAgentId = "broadcast", MessageType = "text", Content = "Hello everyone" };
+        var message = new AgentMsg { FromAgentId = AgentId.From("sender"), ToAgentId = AgentId.From("broadcast"), MessageType = "text", Content = "Hello everyone" };
 
         // Act
         await _coordinator.BroadcastAsync(message).ConfigureAwait(true);

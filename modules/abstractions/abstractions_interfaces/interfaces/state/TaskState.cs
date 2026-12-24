@@ -32,7 +32,7 @@ public sealed record TaskState {
     /// <summary>
     /// 父任务 ID
     /// </summary>
-    public string? ParentTaskId { get; init; }
+    public TaskId? ParentTaskId { get; init; }
 
     /// <summary>
     /// 子任务 ID 列表

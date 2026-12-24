@@ -79,7 +79,7 @@ public sealed record DailyLogEntry {
     /// 关联的记忆 ID（可选）
     /// </summary>
     [JsonPropertyName("relatedMemoryId")]
-    public string? RelatedMemoryId { get; init; }
+    public MemoryId? RelatedMemoryId { get; init; }
 }
 
 /// <summary>
@@ -116,7 +116,7 @@ public interface IAssistantDailyLogService : IAsyncDisposable {
     Task<DailyLogEntry> AppendEntryAsync(
         string content,
         DailyLogCategory category = DailyLogCategory.Action,
-        string? relatedMemoryId = null,
+        MemoryId? relatedMemoryId = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -186,7 +186,7 @@ public sealed partial class AssistantDailyLogService : ServiceEntity, IAssistant
     public async Task<DailyLogEntry> AppendEntryAsync(
         string content,
         DailyLogCategory category = DailyLogCategory.Action,
-        string? relatedMemoryId = null,
+        MemoryId? relatedMemoryId = null,
         CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(content);
 
@@ -202,7 +202,7 @@ public sealed partial class AssistantDailyLogService : ServiceEntity, IAssistant
     private async Task<DailyLogEntry> AppendEntryInternalAsync(
         string content,
         DailyLogCategory category,
-        string? relatedMemoryId,
+        MemoryId? relatedMemoryId,
         CancellationToken cancellationToken) {
         var entry = new DailyLogEntry {
             Timestamp = _clock.GetUtcNow(),
@@ -261,8 +261,10 @@ public sealed partial class AssistantDailyLogService : ServiceEntity, IAssistant
 
         // 补充关联记忆的上下文
         var relatedMemoryIds = logFile.Entries
-            .Where(e => !string.IsNullOrEmpty(e.RelatedMemoryId))
-            .Select(e => e.RelatedMemoryId ?? string.Empty)
+            .Select(e => e.RelatedMemoryId)
+            .OfType<MemoryId>()
+            .Where(id => !id.IsEmpty)
+            .Select(id => id.Value)
             .Distinct()
             .Take(5)
             .ToList();

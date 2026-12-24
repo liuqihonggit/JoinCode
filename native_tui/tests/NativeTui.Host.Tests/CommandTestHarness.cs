@@ -55,14 +55,14 @@ internal static class CommandTestHarness
     /// <summary>节点注册表桩 — 命令分类按 ChatCommandRegistry 实时投影（探针后注册也可见）。</summary>
     private sealed class FakeNodeRegistry(ChatCommandRegistry registry) : INodeRegistry
     {
-        public bool TryGetNode(string nodeId, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out INode? node)
+        public bool TryGetNode(NodeId nodeId, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out INode? node)
         {
             node = Project().FirstOrDefault(candidate => candidate.NodeId == nodeId);
             return node is not null;
         }
 
         /// <summary>桩不接受运行期节点注册 — 节点由命令注册表实时投影。</summary>
-        public RegistrationHandle Register(string nodeId, Func<IServiceProvider, NodeMetadata?, INode> factory) =>
+        public RegistrationHandle Register(NodeId nodeId, Func<IServiceProvider, NodeMetadata?, INode> factory) =>
             new(dispose: static () => { }, replace: static _ => { });
 
         public Task<IReadOnlyList<INode>> GetNodesForConsumerAsync(
@@ -78,7 +78,7 @@ internal static class CommandTestHarness
         private IReadOnlyList<INode> Project() =>
             Enum.GetValues<ChatCommandCategory>()
                 .Select(category => (INode)new CommandCategoryNode(
-                    $"{category.ToValue()}-command", category, registry.GetByCategory(category)))
+                    NodeId.From($"{category.ToValue()}-command"), category, registry.GetByCategory(category)))
                 .ToList();
     }
 

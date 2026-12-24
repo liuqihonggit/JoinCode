@@ -252,7 +252,7 @@ public sealed class DynamicPluginRegistry {
         if (_runtime.TryGetRunning(name, out var existing))
             return existing.PackageId;
 
-        if (_approval.TryGetPendingRequestFor(name, out var pending)) {
+        if (_approval.TryGetPendingRequestFor(PluginId.From(name), out var pending)) {
             throw new InvalidOperationException(
                 $"[DYN-RUN-PENDING-APPROVAL] 插件 {name} 有待审批请求 {pending.RequestId}，请先审批。");
         }

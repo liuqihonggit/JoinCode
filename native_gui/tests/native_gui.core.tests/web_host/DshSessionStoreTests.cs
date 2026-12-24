@@ -442,7 +442,7 @@ public sealed class DshSessionStoreTests {
         var dispatcher = new DshRpcDispatcher(services);
         var (workspace, _) = await services.Workspaces.CreateAsync(wsPath);
 
-        var result = await dispatcher.HandleAsync("session/create", WorkspaceCreateArgs(workspace.WorkspaceId));
+        var result = await dispatcher.HandleAsync("session/create", WorkspaceCreateArgs(workspace.WorkspaceId.Value));
 
         result.Ok.Should().BeTrue(result.Error?.Message);
         var sessionId = result.Value.GetValueOrDefault().GetProperty("sessionId").GetString()
@@ -494,7 +494,7 @@ public sealed class DshSessionStoreTests {
     /// <summary>按 workspaceId 构造 session/create 参数</summary>
     private static JsonElement WorkspaceCreateArgs(string workspaceId) =>
         JsonSerializer.SerializeToElement(
-            new DshRequestEnvelope<DshSessionCreateArgs> { Request = new DshSessionCreateArgs { WorkspaceId = workspaceId } },
+            new DshRequestEnvelope<DshSessionCreateArgs> { Request = new DshSessionCreateArgs { WorkspaceId = WorkspaceId.From(workspaceId) } },
             DshJsonContext.Default.DshRequestEnvelopeDshSessionCreateArgs);
 
     /// <summary>按 DSH 远程契约形状构造 session/page 参数（具名参数在 request 下）</summary>

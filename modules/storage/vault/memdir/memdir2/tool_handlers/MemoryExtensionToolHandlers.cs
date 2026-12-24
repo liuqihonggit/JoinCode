@@ -42,15 +42,15 @@ public class MemoryExtensionToolHandlers {
         var categoryValue = DailyLogCategoryExtensions.FromValue(category) ?? DailyLogCategory.Observation;
 
         var entry = await _memoryManagementService.AppendDailyLogEntryAsync(
-            content, categoryValue, related_memory_id, cancellationToken).ConfigureAwait(false);
+            content, categoryValue, MemoryId.From(related_memory_id), cancellationToken).ConfigureAwait(false);
 
         var response = new StringBuilder();
         response.AppendLine($"{StatusSymbol.Tick.ToValue()} {L.T(StringKey.VaultLogEntryAppended)}");
         response.AppendLine(L.T(StringKey.VaultLabelCategory, categoryValue.GetLabel()));
         response.AppendLine(L.T(StringKey.VaultLabelContent, entry.Content));
 
-        if (!string.IsNullOrEmpty(entry.RelatedMemoryId)) {
-            response.AppendLine(L.T(StringKey.VaultLabelRelatedMemory, entry.RelatedMemoryId));
+        if (entry.RelatedMemoryId is { } relatedId && !relatedId.IsEmpty) {
+            response.AppendLine(L.T(StringKey.VaultLabelRelatedMemory, relatedId.Value));
         }
 
         response.AppendLine(L.T(StringKey.VaultLabelTime, entry.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")));
@@ -170,7 +170,7 @@ public class MemoryExtensionToolHandlers {
                     _ => conflict.ConflictType.ToString()
                 };
 
-                response.AppendLine(L.T(StringKey.VaultConflictMemoryId, conflictType, conflict.MemoryId));
+                response.AppendLine(L.T(StringKey.VaultConflictMemoryId, conflictType, conflict.MemoryId.Value));
             }
 
             if (status.Conflicts.Count > 10) {

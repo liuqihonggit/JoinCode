@@ -7,5 +7,5 @@ public sealed class WebToolGroupNode : ToolGroupNodeBase {
     public const string Id = ToolGroupDeclaration.Web;
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 }

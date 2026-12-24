@@ -80,7 +80,7 @@ internal sealed class DshPlatformRpcHandlers {
             return DshRpcResults.Fail("gateway/context-not-found",
                 $"会话 {request.AgentId} 不存在（或引擎会话存储尚未就绪），无法解析 @ 会话引用；请先打开一个已存在的会话再输入 @");
         }
-        var candidates = await _services.Sessions.ReferenceCandidatesAsync(request.AgentId, request.Query, cancellationToken);
+        var candidates = await _services.Sessions.ReferenceCandidatesAsync(SessionId.From(request.AgentId), request.Query, cancellationToken);
         return DshRpcResults.Ok(JsonSerializer.SerializeToElement(candidates.ToList(), DshJsonContext.Default.ListDshSessionReferenceCandidate));
     }
 

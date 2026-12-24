@@ -28,7 +28,7 @@ public sealed class BudgetLedgerTests {
     public void Check_MemberQuotaInsufficient_ShortfallIsMember() {
         var budget = new MeetingBudget();
 
-        var decision = BudgetLedger.Check(budget, "alice", 10m, 20m);
+        var decision = BudgetLedger.Check(budget, AgentId.From("alice"), 10m, 20m);
 
         decision.Allowed.Should().BeFalse();
         decision.Shortfall.Should().Be(BudgetShortfall.Member, "成员额度仅 10，先于会议总池判定");
@@ -40,7 +40,7 @@ public sealed class BudgetLedgerTests {
     public void Check_MeetingPoolInsufficient_ShortfallIsMeeting() {
         var budget = new MeetingBudget { TotalUsd = 30m };
 
-        var decision = BudgetLedger.Check(budget, "bob", null, 40m);
+        var decision = BudgetLedger.Check(budget, AgentId.From("bob"), null, 40m);
 
         decision.Allowed.Should().BeFalse();
         decision.Shortfall.Should().Be(BudgetShortfall.Meeting, "成员无额度时只由会议池判定");
@@ -51,7 +51,7 @@ public sealed class BudgetLedgerTests {
     public void Check_NoMemberQuota_OnlyMeetingPoolApplies() {
         var budget = new MeetingBudget { TotalUsd = 100m };
 
-        var decision = BudgetLedger.Check(budget, "carol", null, 99m);
+        var decision = BudgetLedger.Check(budget, AgentId.From("carol"), null, 99m);
 
         decision.Allowed.Should().BeTrue("无成员额度者只受会议池约束");
         decision.MemberRemainingUsd.Should().BeNull();
@@ -61,23 +61,23 @@ public sealed class BudgetLedgerTests {
     [Fact]
     public void Check_ReserveThenCheck_ReducedMeetingRemaining() {
         var budget = new MeetingBudget { TotalUsd = 100m };
-        var reserved = BudgetLedger.Reserve(budget, "alice", 30m);
+        var reserved = BudgetLedger.Reserve(budget, AgentId.From("alice"), 30m);
 
-        reserved.ReservedOf("alice").Should().Be(30m);
+        reserved.ReservedOf(AgentId.From("alice")).Should().Be(30m);
         reserved.RemainingUsd.Should().Be(70m, "预占锁定后会议池剩余下降");
-        var decision = BudgetLedger.Check(reserved, "bob", null, 80m);
+        var decision = BudgetLedger.Check(reserved, AgentId.From("bob"), null, 80m);
         decision.Allowed.Should().BeFalse("预占已占用池容量，后来的成员额度被挤占");
     }
 
     [Fact]
     public void Settle_ReleasesReservation_AndChargesActualTokens() {
         var budget = new MeetingBudget { TotalUsd = 100m };
-        var reserved = BudgetLedger.Reserve(budget, "alice", 20m);
+        var reserved = BudgetLedger.Reserve(budget, AgentId.From("alice"), 20m);
 
-        var settled = BudgetLedger.Settle(reserved, "alice", 1000, 500, PromptPer1K, CompletionPer1K);
+        var settled = BudgetLedger.Settle(reserved, AgentId.From("alice"), 1000, 500, PromptPer1K, CompletionPer1K);
 
-        settled.ReservedOf("alice").Should().Be(0m, "结算必须释放预占");
-        settled.SpentOf("alice").Should().Be(0.025m, "按实际 token 记账，非预估值");
+        settled.ReservedOf(AgentId.From("alice")).Should().Be(0m, "结算必须释放预占");
+        settled.SpentOf(AgentId.From("alice")).Should().Be(0.025m, "按实际 token 记账，非预估值");
         settled.SpentUsd.Should().Be(0.025m);
         settled.RemainingUsd.Should().Be(99.975m);
     }
@@ -85,20 +85,20 @@ public sealed class BudgetLedgerTests {
     [Fact]
     public void Settle_MemberSpendIsIsolated() {
         var budget = new MeetingBudget { TotalUsd = 100m };
-        var alice = BudgetLedger.Settle(budget, "alice", 1000, 0, PromptPer1K, CompletionPer1K);
-        var both = BudgetLedger.Settle(alice, "bob", 2000, 0, PromptPer1K, CompletionPer1K);
+        var alice = BudgetLedger.Settle(budget, AgentId.From("alice"), 1000, 0, PromptPer1K, CompletionPer1K);
+        var both = BudgetLedger.Settle(alice, AgentId.From("bob"), 2000, 0, PromptPer1K, CompletionPer1K);
 
-        both.SpentOf("alice").Should().Be(0.01m);
-        both.SpentOf("bob").Should().Be(0.02m, "成员花费必须隔离，不能串账");
+        both.SpentOf(AgentId.From("alice")).Should().Be(0.01m);
+        both.SpentOf(AgentId.From("bob")).Should().Be(0.02m, "成员花费必须隔离，不能串账");
         both.SpentUsd.Should().Be(0.03m, "会议池累计两笔");
     }
 
     [Fact]
     public void Cancel_ReleasesReservation_NoCharge() {
         var budget = new MeetingBudget { TotalUsd = 100m };
-        var reserved = BudgetLedger.Reserve(budget, "alice", 30m);
+        var reserved = BudgetLedger.Reserve(budget, AgentId.From("alice"), 30m);
 
-        var cancelled = BudgetLedger.Cancel(reserved, "alice");
+        var cancelled = BudgetLedger.Cancel(reserved, AgentId.From("alice"));
 
         cancelled.RemainingUsd.Should().Be(100m, "掉线取消预占应全额释放");
         cancelled.SpentUsd.Should().Be(0m);
@@ -118,8 +118,8 @@ public sealed class BudgetLedgerTests {
 
         restored.TotalUsd.Should().Be(50m);
         restored.SpentUsd.Should().Be(12.5m);
-        restored.ReservedOf("alice").Should().Be(3m);
-        restored.SpentOf("alice").Should().Be(12.5m);
+        restored.ReservedOf(AgentId.From("alice")).Should().Be(3m);
+        restored.SpentOf(AgentId.From("alice")).Should().Be(12.5m);
         roundTrip.Reserved["alice"].Should().Be(3m, "DTO → 状态 → DTO 往返不丢预占");
         roundTrip.MemberSpent["alice"].Should().Be(12.5m, "往返不丢成员花费");
     }
@@ -142,12 +142,12 @@ public sealed class BudgetLedgerTests {
     [Fact]
     public void MarkOnline_ClearsOfflineRecordAndErrorCount() {
         var budget = BudgetLedger.MarkOffline(
-            BudgetLedger.RegisterError(BudgetLedger.RegisterError(new MeetingBudget(), "alice"), "alice"),
-            "alice", PresenceStatus.TooManyErrors, "连续 2 次错误", DateTime.UtcNow);
+            BudgetLedger.RegisterError(BudgetLedger.RegisterError(new MeetingBudget(), AgentId.From("alice")), AgentId.From("alice")),
+            AgentId.From("alice"), PresenceStatus.TooManyErrors, "连续 2 次错误", DateTime.UtcNow);
 
-        var restored = BudgetLedger.MarkOnline(budget, "alice");
+        var restored = BudgetLedger.MarkOnline(budget, AgentId.From("alice"));
 
-        restored.OfflineOf("alice").Should().BeNull("复会后不应残留离线条目");
-        restored.ErrorsOf("alice").Should().Be(0, "复会应清零连续错误，否则下一回合立刻又被判掉线");
+        restored.OfflineOf(AgentId.From("alice")).Should().BeNull("复会后不应残留离线条目");
+        restored.ErrorsOf(AgentId.From("alice")).Should().Be(0, "复会应清零连续错误，否则下一回合立刻又被判掉线");
     }
 }

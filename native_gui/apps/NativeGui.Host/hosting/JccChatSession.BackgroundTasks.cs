@@ -160,10 +160,10 @@ internal sealed partial class JccChatSession {
             return false;
         }
 
-        if (info.BackgroundTaskId is { Length: > 0 } backgroundTaskId
+        if (info.BackgroundTaskId is { IsEmpty: false } backgroundTaskId
             && _services.GetService<ISystemActuatorRegistry>() is { } registry) {
             // UI 层项目禁 ConfigureAwait(false)（JCC3014）— 该门面在宿主侧异步路径上调用
-            return await registry.CancelTaskAsync(TaskId.From(backgroundTaskId), cancellationToken);
+            return await registry.CancelTaskAsync(backgroundTaskId, cancellationToken);
         }
 
         return toolMap.TryStop(info.Key);
@@ -247,7 +247,8 @@ internal sealed partial class JccChatSession {
         var agentService = _services.GetService<IAgentService>();
         if (agentService is null)
             return null;
-        return await agentService.FindAgentIdByNameAsync(name, cancellationToken);
+        var foundId = await agentService.FindAgentIdByNameAsync(name, cancellationToken);
+        return foundId is { IsEmpty: false } resolved ? resolved.Value : null;
     }
 
     /// <inheritdoc />
@@ -267,7 +268,7 @@ internal sealed partial class JccChatSession {
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<SubSessionInfo>> GetSubSessionsAsync(string parentSessionId, CancellationToken cancellationToken = default) {
+    public async Task<IReadOnlyList<SubSessionInfo>> GetSubSessionsAsync(SessionId parentSessionId, CancellationToken cancellationToken = default) {
         var result = new List<SubSessionInfo>();
 
         // teammate 子会话（GUI 子代理走 teammate 模型，支持 Interrupt 中断 + idle 恢复）
@@ -275,7 +276,7 @@ internal sealed partial class JccChatSession {
         if (teammateExecutor is not null) {
             var snapshots = await teammateExecutor.GetActiveTeammateSnapshotsAsync(cancellationToken);
             foreach (var s in snapshots) {
-                if (s.ParentSessionId != parentSessionId)
+                if (s.ParentSessionId is not { } sParentSessionId || !string.Equals(sParentSessionId.Value, parentSessionId.Value, StringComparison.Ordinal))
                     continue;
                 var title = $"子会话 {s.TeammateId.Value.AsSpan(0, Math.Min(8, s.TeammateId.Value.Length)).ToString()}";
                 var worktree = await GetSubAgentWorktreePathAsync(s.TeammateId.Value, cancellationToken);
@@ -289,7 +290,7 @@ internal sealed partial class JccChatSession {
         if (forkManager is not null) {
             var forks = await forkManager.GetActiveForksAsync(cancellationToken);
             foreach (var f in forks) {
-                if (f.ParentSessionId != parentSessionId)
+                if (!string.Equals(f.ParentSessionId.Value, parentSessionId.Value, StringComparison.Ordinal))
                     continue;
                 var title = $"子会话 {f.ForkId.Value.AsSpan(0, Math.Min(8, f.ForkId.Value.Length)).ToString()}";
                 var worktree = await GetSubAgentWorktreePathAsync(f.ForkId.Value, cancellationToken);

@@ -19,7 +19,7 @@ public class WatermarkMonitorTest {
         args!.Level.Should().Be(WatermarkLevel.High);
         args.CurrentCount.Should().Be(50);
         args.Capacity.Should().Be(100);
-        args.ActorId.Should().Be("TestActor");
+        args.ActorId.Should().Be(ActorId.From("TestActor"));
     }
 
     /// <summary>High 已触发后再次 Check High → 不重复触发(防抖核心)</summary>
@@ -131,13 +131,13 @@ public class WatermarkMonitorTest {
         monitor.Check(10, "MyActor", out var critArgs);
 
         highArgs.Should().NotBeNull();
-        highArgs!.ActorId.Should().Be("MyActor");
+        highArgs!.ActorId.Should().Be(ActorId.From("MyActor"));
         highArgs.CurrentCount.Should().Be(5);
         highArgs.Capacity.Should().Be(30);
         highArgs.Level.Should().Be(WatermarkLevel.High);
 
         critArgs.Should().NotBeNull();
-        critArgs!.ActorId.Should().Be("MyActor");
+        critArgs!.ActorId.Should().Be(ActorId.From("MyActor"));
         critArgs.CurrentCount.Should().Be(10);
         critArgs.Capacity.Should().Be(30);
         critArgs.Level.Should().Be(WatermarkLevel.Critical);

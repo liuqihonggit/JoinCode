@@ -122,20 +122,20 @@ public sealed class MeetingBudgetData {
     public static MeetingBudgetData FromState(MeetingBudget budget) => new() {
         TotalUsd = budget.TotalUsd,
         SpentUsd = budget.SpentUsd,
-        Reserved = budget.Reserved.ToDictionary(kvp => kvp.Key, kvp => kvp.Value),
-        MemberSpent = budget.MemberSpent.ToDictionary(kvp => kvp.Key, kvp => kvp.Value),
-        Offline = budget.Offline.ToDictionary(kvp => kvp.Key, kvp => MemberOfflineRecordData.FromRecord(kvp.Value)),
-        MemberErrors = budget.MemberErrors.ToDictionary(kvp => kvp.Key, kvp => kvp.Value),
+        Reserved = budget.Reserved.ToDictionary(kvp => kvp.Key.Value, kvp => kvp.Value),
+        MemberSpent = budget.MemberSpent.ToDictionary(kvp => kvp.Key.Value, kvp => kvp.Value),
+        Offline = budget.Offline.ToDictionary(kvp => kvp.Key.Value, kvp => MemberOfflineRecordData.FromRecord(kvp.Value)),
+        MemberErrors = budget.MemberErrors.ToDictionary(kvp => kvp.Key.Value, kvp => kvp.Value),
     };
 
     /// <summary>还原为不可变账本状态。</summary>
     public MeetingBudget ToState() => new() {
         TotalUsd = TotalUsd,
         SpentUsd = SpentUsd,
-        Reserved = Reserved.ToImmutableDictionary(),
-        MemberSpent = MemberSpent.ToImmutableDictionary(),
-        Offline = Offline.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.ToRecord()).ToImmutableDictionary(),
-        MemberErrors = MemberErrors.ToImmutableDictionary(),
+        Reserved = Reserved.ToImmutableDictionary(kvp => AgentId.From(kvp.Key), kvp => kvp.Value),
+        MemberSpent = MemberSpent.ToImmutableDictionary(kvp => AgentId.From(kvp.Key), kvp => kvp.Value),
+        Offline = Offline.ToDictionary(kvp => AgentId.From(kvp.Key), kvp => kvp.Value.ToRecord()).ToImmutableDictionary(),
+        MemberErrors = MemberErrors.ToImmutableDictionary(kvp => AgentId.From(kvp.Key), kvp => kvp.Value),
     };
 }
 

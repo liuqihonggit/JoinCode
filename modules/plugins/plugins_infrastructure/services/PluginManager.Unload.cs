@@ -267,7 +267,7 @@ public partial class PluginManager {
             _deps.Logger?.LogError("插件 {Plugin} 卸载后有 {Count} 个资源泄漏,已加入黑名单,拒绝再次加载",
                 pluginName, report.LeakedResourceIds.Count);
             ReportDiagnostic(new PluginDiagnostic {
-                PluginId = pluginName,
+                PluginId = PluginId.From(pluginName),
                 Kind = PluginDiagnosticKind.AlcLeak,
                 Message = $"卸载后有 {report.LeakedResourceIds.Count} 个资源泄漏,已加入黑名单",
                 Suggestion = PluginErrors.AlcLeak(pluginName)

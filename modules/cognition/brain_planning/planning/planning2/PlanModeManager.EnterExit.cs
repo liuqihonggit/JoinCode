@@ -131,7 +131,7 @@ public sealed partial class PlanModeManager {
         }
         try {
             await _mailboxService.SendAsync(new MailboxSendRequest {
-                FromAgentId = agentContext.AgentId.Value, ToAgentId = "team-lead",
+                FromAgentId = agentContext.AgentId, ToAgentId = AgentId.From("team-lead"),
                 MessageType = TeammateMessageTypeEnumConstants.PlanApprovalRequest,
                 Content = JsonSerializer.Serialize(requestMessage, PlanJsonContext.Default.PlanApprovalRequestMessage),
                 SessionId = agentContext.SessionId ?? SessionId.Empty

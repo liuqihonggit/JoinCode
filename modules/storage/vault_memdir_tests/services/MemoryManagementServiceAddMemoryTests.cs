@@ -73,7 +73,7 @@ public class MemoryManagementServiceAddMemoryTests : IDisposable {
     public async Task AddMemoryAsync_WithScannerServices_WritesScannerVisibleFile() {
         // Arrange — MemoryScanner 只认按类型分目录的单条 JSON
         var paths = new Mock<IMemoryPaths>();
-        paths.Setup(p => p.GetMemoryFilePath(It.IsAny<string>(), MemoryType.User, null))
+        paths.Setup(p => p.GetMemoryFilePath(It.IsAny<MemoryId>(), MemoryType.User, null))
             .Returns("/test/memdir/users/default/new-memory.json");
         var fileOp = new Mock<IFileOperationService>();
         string? writtenPath = null;
@@ -105,7 +105,7 @@ public class MemoryManagementServiceAddMemoryTests : IDisposable {
     public async Task ArchiveMemoryAsync_Existing_ShouldArchiveInStore() {
         var memoryId = await _sut.AddMemoryAsync("Memory to archive via service").ConfigureAwait(true);
 
-        var result = await _sut.ArchiveMemoryAsync(memoryId).ConfigureAwait(true);
+        var result = await _sut.ArchiveMemoryAsync(MemoryId.From(memoryId)).ConfigureAwait(true);
 
         result.Should().BeTrue();
         _store.TryGetMemory(memoryId, out var memory).Should().BeTrue();
@@ -116,9 +116,9 @@ public class MemoryManagementServiceAddMemoryTests : IDisposable {
     [Fact]
     public async Task RestoreMemoryAsync_Archived_ShouldRestoreInStore() {
         var memoryId = await _sut.AddMemoryAsync("Memory to restore via service").ConfigureAwait(true);
-        await _sut.ArchiveMemoryAsync(memoryId).ConfigureAwait(true);
+        await _sut.ArchiveMemoryAsync(MemoryId.From(memoryId)).ConfigureAwait(true);
 
-        var result = await _sut.RestoreMemoryAsync(memoryId).ConfigureAwait(true);
+        var result = await _sut.RestoreMemoryAsync(MemoryId.From(memoryId)).ConfigureAwait(true);
 
         result.Should().BeTrue();
         _store.TryGetMemory(memoryId, out var memory).Should().BeTrue();
@@ -149,13 +149,13 @@ public class MemoryManagementServiceAddMemoryTests : IDisposable {
 
     [Fact]
     public async Task ArchiveMemoryAsync_NonExistent_ShouldReturnFalse() {
-        var result = await _sut.ArchiveMemoryAsync("nonexistent_id").ConfigureAwait(true);
+        var result = await _sut.ArchiveMemoryAsync(MemoryId.From("nonexistent_id")).ConfigureAwait(true);
         result.Should().BeFalse();
     }
 
     [Fact]
     public async Task RestoreMemoryAsync_NonExistent_ShouldReturnFalse() {
-        var result = await _sut.RestoreMemoryAsync("nonexistent_id").ConfigureAwait(true);
+        var result = await _sut.RestoreMemoryAsync(MemoryId.From("nonexistent_id")).ConfigureAwait(true);
         result.Should().BeFalse();
     }
 }

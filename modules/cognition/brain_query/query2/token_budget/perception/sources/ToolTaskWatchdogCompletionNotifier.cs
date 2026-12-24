@@ -44,7 +44,7 @@ internal sealed class ToolTaskWatchdogCompletionNotifier {
             if (outcome is WakeOutcome.StartedTurn)
                 return;
             _mailbox?.EnqueueNotice(
-                SubAgentContext.Current?.AgentId.Value, text, $"task:{handle.TaskId}", NoticeKind.Fact, handle.TaskId.Value);
+                SubAgentContext.Current?.AgentId, text, $"task:{handle.TaskId}", NoticeKind.Fact, handle.TaskId.Value);
         } catch (Exception ex) {
             Diag.WriteLine($"[WATCHDOG] restarted completion wake failed task={handle.TaskId}: {ex.Message}");
         }

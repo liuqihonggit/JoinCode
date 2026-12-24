@@ -44,7 +44,7 @@ public sealed record ToolLifecycleInfo(
     /// <summary>
     /// 后台任务句柄 — 命令已转后台时回填，到期待决事件随行带出，主代理可直接兑换终止（ADR 0172）
     /// </summary>
-    public string? BackgroundTaskId { get; init; }
+    public TaskId? BackgroundTaskId { get; init; }
 
     /// <summary>
     /// 命令耗时特征键 — 到期待决事件用它去查历史耗时，把"这类命令通常多久"直接写进提示（ADR 0172）
@@ -221,12 +221,12 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// </summary>
     /// <param name="backgroundTaskId">后台任务 ID（转到后台时回填的那个）</param>
     /// <returns>命中条目返回 true</returns>
-    public bool MarkExplicitStop(string backgroundTaskId) {
-        if (string.IsNullOrEmpty(backgroundTaskId))
+    public bool MarkExplicitStop(TaskId backgroundTaskId) {
+        if (backgroundTaskId.IsEmpty)
             return false;
 
         foreach (var kvp in _tools) {
-            if (!string.Equals(kvp.Value.BackgroundTaskId, backgroundTaskId, StringComparison.Ordinal))
+            if (kvp.Value.BackgroundTaskId != backgroundTaskId)
                 continue;
             if (!_tools.TryRemove(kvp.Key, out _))
                 continue;
@@ -271,7 +271,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// <param name="keyOrToolName">实例键或工具名</param>
     /// <param name="backgroundTaskId">后台任务 ID</param>
     /// <returns>回填成功返回 true；条目不存在返回 false</returns>
-    public bool TrySetBackgroundTaskId(string keyOrToolName, string backgroundTaskId) {
+    public bool TrySetBackgroundTaskId(string keyOrToolName, TaskId backgroundTaskId) {
         for (var attempt = 0; attempt < 3; attempt++) {
             var info = Get(keyOrToolName);
             if (info is null) return false;
@@ -504,13 +504,13 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// <param name="processId">进程 ID（前台未转后台的命令用这个）</param>
     /// <param name="extension">延长时长</param>
     /// <returns>命中并续期返回 true</returns>
-    public bool TryExtend(string? backgroundTaskId, int? processId, TimeSpan extension) {
+    public bool TryExtend(TaskId? backgroundTaskId, int? processId, TimeSpan extension) {
         if (extension <= TimeSpan.Zero)
             return false;
 
         foreach (var kvp in _tools) {
             var info = kvp.Value;
-            var matches = (backgroundTaskId is { Length: > 0 } id && string.Equals(info.BackgroundTaskId, id, StringComparison.Ordinal))
+            var matches = (backgroundTaskId is { IsEmpty: false } id && info.BackgroundTaskId == id)
                           || (processId is not null && info.ProcessId == processId.Value);
             if (!matches)
                 continue;

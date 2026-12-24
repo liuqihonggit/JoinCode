@@ -35,11 +35,11 @@ public sealed class QqBotAdapter : PlatformBotAdapterBase<QqBotConfig> {
     }
 
     /// <inheritdoc/>
-    protected override string BuildSendUrl(string targetId)
-        => $"{Config.ApiBaseUrl}/channels/{targetId}/messages";
+    protected override string BuildSendUrl(TargetId targetId)
+        => $"{Config.ApiBaseUrl}/channels/{targetId.Value}/messages";
 
     /// <inheritdoc/>
-    protected override string BuildSendContent(string targetId, string text)
+    protected override string BuildSendContent(TargetId targetId, string text)
         => JsonSerializer.Serialize(new QqSendMessageDto { Content = text }, BotAdapterJsonContext.Default.QqSendMessageDto);
 
     /// <inheritdoc/>

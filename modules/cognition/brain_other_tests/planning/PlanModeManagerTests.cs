@@ -605,7 +605,7 @@ public class PlanModeManagerTests {
                 AgentName = "test-teammate",
                 TeamName = "test-team",
                 PlanModeRequired = planModeRequired,
-                ParentSessionId = "parent-session"
+                ParentSessionId = SessionId.From("parent-session")
             }
         };
     }
@@ -754,7 +754,7 @@ public class PlanModeManagerTests {
     }
 
     private static JoinCode.Abstractions.Models.Agent.CoordinatorMessage MakeMailboxMessage() =>
-        new() { FromAgentId = "x", ToAgentId = "y", MessageType = "t", Content = "c" };
+        new() { FromAgentId = AgentId.From("x"), ToAgentId = AgentId.From("y"), MessageType = "t", Content = "c" };
 
     [Fact]
     public async Task ExitPlanModeAsync_TeammateApprovalFlow_ReturnsAwaitingApproval() {

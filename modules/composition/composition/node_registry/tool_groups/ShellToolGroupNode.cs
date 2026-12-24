@@ -7,5 +7,5 @@ public sealed class ShellToolGroupNode : ToolGroupNodeBase {
     public const string Id = ToolGroupDeclaration.Shell;
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 }

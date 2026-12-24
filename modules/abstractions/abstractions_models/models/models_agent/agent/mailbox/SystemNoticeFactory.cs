@@ -49,7 +49,7 @@ public static class SystemNoticeFactory {
     /// <param name="actorAgentId">操作主体 AgentId（如加入者/被禁言者/撤回者）</param>
     /// <param name="extra">附加信息（如 HostChanged 的新主机 ID、BuildQueueBusy 的排队位置）</param>
     /// <returns>构造好的 <see cref="TeamMessage"/>，MessageType="system_notice"，SenderId="system"</returns>
-    public static TeamMessage Create(SystemNoticeKind kind, TeamId teamId, string actorAgentId, string? extra = null) {
+    public static TeamMessage Create(SystemNoticeKind kind, TeamId teamId, AgentId actorAgentId, string? extra = null) {
         var (content, visibility) = kind switch {
             SystemNoticeKind.MemberJoined => ($"{actorAgentId} 加入聊天室", MessageVisibility.System),
             SystemNoticeKind.MemberLeft => ($"{actorAgentId} 退出聊天室", MessageVisibility.System),

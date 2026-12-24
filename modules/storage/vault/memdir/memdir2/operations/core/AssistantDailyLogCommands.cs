@@ -12,5 +12,5 @@ public abstract record AssistantDailyLogCommand;
 public sealed record AppendEntryCmd(
     string Content,
     DailyLogCategory Category,
-    string? RelatedMemoryId,
+    MemoryId? RelatedMemoryId,
     TaskCompletionSource<DailyLogEntry> Reply) : AssistantDailyLogCommand;

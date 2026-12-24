@@ -248,7 +248,7 @@ public sealed partial class TeamMemorySyncService : ActorBase<ITeamMemorySyncCom
 
         var conflicts = conflictEvents
             .Select(e => new TeamMemoryConflict {
-                MemoryId = Path.GetFileName(e.FilePath),
+                MemoryId = MemoryId.From(Path.GetFileName(e.FilePath)),
                 LocalVersion = "local",
                 RemoteVersion = "remote",
                 ConflictType = ConflictType.ContentMismatch,

@@ -29,7 +29,7 @@ public interface IMemoryPaths {
     /// <summary>
     /// 获取记忆文件路径
     /// </summary>
-    string GetMemoryFilePath(string memoryId, MemoryType type, string? contextId = null);
+    string GetMemoryFilePath(MemoryId memoryId, MemoryType type, string? contextId = null);
 }
 
 /// <summary>
@@ -84,9 +84,9 @@ public sealed partial class MemoryPaths : ServiceEntity, IMemoryPaths {
     }
 
     /// <inheritdoc />
-    public string GetMemoryFilePath(string memoryId, MemoryType type, string? contextId = null) {
+    public string GetMemoryFilePath(MemoryId memoryId, MemoryType type, string? contextId = null) {
         var directory = GetMemoryDirectoryByType(type, contextId);
-        return Path.Combine(directory, $"{memoryId}.json");
+        return Path.Combine(directory, $"{memoryId.Value}.json");
     }
 
     /// <summary>

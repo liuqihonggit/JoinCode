@@ -66,7 +66,7 @@ public sealed class PluginLifecycleTrackerTest {
 
         reported.Should().NotBeNull();
         reported!.Kind.Should().Be(PluginDiagnosticKind.RevertFailed);
-        reported.PluginId.Should().Be("p");
+        reported.PluginId.Value.Should().Be("p");
     }
 
     [Fact]

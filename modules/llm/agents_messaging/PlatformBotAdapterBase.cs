@@ -56,7 +56,7 @@ public abstract class PlatformBotAdapterBase<TConfig> : IPlatformBotAdapter {
     }
 
     /// <inheritdoc/>
-    public async ValueTask<MessageId?> SendAsync(string targetId, string text, CancellationToken ct = default) {
+    public async ValueTask<MessageId?> SendAsync(TargetId targetId, string text, CancellationToken ct = default) {
         if (_token is null) throw new InvalidOperationException("Adapter not started");
         if (Volatile.Read(ref _disposed) != 0) return null;
 
@@ -99,7 +99,7 @@ public abstract class PlatformBotAdapterBase<TConfig> : IPlatformBotAdapter {
     /// </summary>
     /// <param name="targetId">目标标识</param>
     /// <returns>完整请求 URL</returns>
-    protected abstract string BuildSendUrl(string targetId);
+    protected abstract string BuildSendUrl(TargetId targetId);
 
     /// <summary>
     /// 构造发送消息的请求体 — 子类实现平台特定的 JSON 内容拼装。
@@ -107,7 +107,7 @@ public abstract class PlatformBotAdapterBase<TConfig> : IPlatformBotAdapter {
     /// <param name="targetId">目标标识</param>
     /// <param name="text">消息文本</param>
     /// <returns>JSON 请求体字符串</returns>
-    protected abstract string BuildSendContent(string targetId, string text);
+    protected abstract string BuildSendContent(TargetId targetId, string text);
 
     /// <summary>
     /// 从平台响应 JSON 中提取消息 ID — 子类实现平台特定的响应解析。

@@ -1,4 +1,4 @@
-﻿namespace JoinCode.Composition.NodeRegistry;
+namespace JoinCode.Composition.NodeRegistry;
 
 /// <summary>任务能力节点。</summary>
 public sealed class TaskCapabilityNode : ICapabilityNode {
@@ -6,7 +6,7 @@ public sealed class TaskCapabilityNode : ICapabilityNode {
     public const string Id = CapabilityNodes.Task;
 
     /// <inheritdoc />
-    public string NodeId => Id;
+    public NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public string Summary => "任务创建、查询与状态流转（ITaskService）";

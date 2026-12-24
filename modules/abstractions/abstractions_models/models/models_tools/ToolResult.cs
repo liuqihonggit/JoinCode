@@ -22,7 +22,7 @@ public sealed record ToolResult {
     /// </summary>
     [JsonPropertyName("backgroundTaskId")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? BackgroundTaskId { get; init; }
+    public TaskId? BackgroundTaskId { get; init; }
 
     /// <summary>获取是否为错误结果。</summary>
     [JsonPropertyName("isError")]

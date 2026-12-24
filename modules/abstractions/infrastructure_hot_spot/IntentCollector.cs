@@ -23,8 +23,9 @@ public sealed class IntentCollector : IIntentCollector {
     /// <param name="intents">文件修改意图列表</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    public Task ReportAsync(string workerId, IReadOnlyList<FileModifyIntent> intents, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(workerId);
+    public Task ReportAsync(WorkerId workerId, IReadOnlyList<FileModifyIntent> intents, CancellationToken cancellationToken = default) {
+        if (workerId.IsEmpty)
+            throw new ArgumentException("workerId 不能为 null 或空", nameof(workerId));
         ArgumentNullException.ThrowIfNull(intents);
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -65,8 +66,9 @@ public sealed class IntentCollector : IIntentCollector {
     /// <param name="workerId">Worker ID</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    public Task RemoveWorkerAsync(string workerId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(workerId);
+    public Task RemoveWorkerAsync(WorkerId workerId, CancellationToken cancellationToken = default) {
+        if (workerId.IsEmpty)
+            throw new ArgumentException("workerId 不能为 null 或空", nameof(workerId));
         cancellationToken.ThrowIfCancellationRequested();
 
         foreach (var kvp in Volatile.Read(ref _intentsByFile)) {

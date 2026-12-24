@@ -15,7 +15,7 @@ public sealed class SubAgentContext {
     /// <summary>获取任务描述。</summary>
     public required string Task { get; init; }
     /// <summary>获取或设置父 Agent 标识。</summary>
-    public string? ParentAgentId { get; set; }
+    public AgentId? ParentAgentId { get; set; }
     /// <summary>获取或设置会话标识。</summary>
     public SessionId? SessionId { get; set; }
     /// <summary>获取或设置工作树路径。</summary>

@@ -42,7 +42,7 @@ internal sealed class BridgePollRunState {
     public string? EnvironmentSecret { get; set; }
 
     /// <summary>当前会话标识。</summary>
-    public string? CurrentSessionId { get; set; }
+    public SessionId? CurrentSessionId { get; set; }
 
     /// <summary>当前工作项标识。</summary>
     public WorkId? CurrentWorkId { get; set; }

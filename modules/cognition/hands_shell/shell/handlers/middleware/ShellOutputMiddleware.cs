@@ -110,7 +110,7 @@ public sealed partial class ShellOutputMiddleware : ServiceEntity, IShellMiddlew
         if (result.Interrupted)
             metadata.Add(EntityMetadataEntry.Bool("interrupted", true));
         if (result.BackgroundTaskId is not null)
-            metadata.Add(EntityMetadataEntry.String("background_task_id", result.BackgroundTaskId));
+            metadata.Add(EntityMetadataEntry.String("background_task_id", result.BackgroundTaskId.Value.Value));
         metadata.Add(EntityMetadataEntry.Long("execution_time_ms", (long)result.ExecutionTime.TotalMilliseconds));
         return metadata;
     }

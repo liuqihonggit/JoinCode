@@ -75,16 +75,16 @@ public sealed class DshUserQuestionsTests {
 
         public int PendingCount => _items.Count;
 
-        public void Enqueue(string? parentAgentId, string notificationXml) =>
+        public void Enqueue(AgentId? parentAgentId, string notificationXml) =>
             _items.Enqueue(new QueuedNotification { Xml = notificationXml, TargetAgentId = parentAgentId });
 
         public void EnqueueNotice(
-            string? parentAgentId, string notificationXml, string? key, NoticeKind kind, string? handle = null) =>
+            AgentId? parentAgentId, string notificationXml, string? key, NoticeKind kind, string? handle = null) =>
             _items.Enqueue(new QueuedNotification {
                 Xml = notificationXml, TargetAgentId = parentAgentId, Key = key, Kind = kind, Handle = handle,
             });
 
-        public IReadOnlyList<QueuedNotification> DequeueAll(string? currentAgentId = null) {
+        public IReadOnlyList<QueuedNotification> DequeueAll(AgentId? currentAgentId = null) {
             var drained = new List<QueuedNotification>();
             while (_items.TryDequeue(out var item)) {
                 drained.Add(item);

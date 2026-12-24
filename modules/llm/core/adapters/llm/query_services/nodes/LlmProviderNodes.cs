@@ -16,14 +16,14 @@ public static class LlmProviderNodes {
 
     /// <summary>全部节点 ID。</summary>
     public static IReadOnlyList<string> AllNodeIds { get; } =
-        [.. All.Select(static node => node.NodeId)];
+        [.. All.Select(static node => node.NodeId.Value)];
 
     /// <summary>按节点 ID 取协议类型；未知 ID 返回 null。</summary>
     /// <param name="nodeId">节点 ID（kebab-case）。</param>
     /// <returns>协议类型；未知时返回 null。</returns>
-    public static ProtocolKind? KindOf(string nodeId) {
+    public static ProtocolKind? KindOf(NodeId nodeId) {
         foreach (var node in All) {
-            if (string.Equals(node.NodeId, nodeId, StringComparison.OrdinalIgnoreCase))
+            if (node.NodeId == nodeId)
                 return node.Kind;
         }
         return null;

@@ -9,7 +9,7 @@ public class AgentNameIndexTests {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
         index.Register(AgentId.From("agent-001"), "explorer", "探索代码库", "Explorer");
 
-        Assert.Equal("agent-001", index.Find("agent-001"));
+        Assert.Equal(AgentId.From("agent-001"), index.Find("agent-001"));
     }
 
     [Fact]
@@ -17,7 +17,7 @@ public class AgentNameIndexTests {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
         index.Register(AgentId.From("agent-001"), "explorer", "探索代码库", "Explorer");
 
-        Assert.Equal("agent-001", index.Find("explorer"));
+        Assert.Equal(AgentId.From("agent-001"), index.Find("explorer"));
     }
 
     [Fact]
@@ -25,7 +25,7 @@ public class AgentNameIndexTests {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
         index.Register(AgentId.From("agent-001"), "explorer", "探索代码库", "Explorer");
 
-        Assert.Equal("agent-001", index.Find("探索代码库"));
+        Assert.Equal(AgentId.From("agent-001"), index.Find("探索代码库"));
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public class AgentNameIndexTests {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
         index.Register(AgentId.From("agent-001"), "explorer", "探索代码库", "Explorer");
 
-        Assert.Equal("agent-001", index.Find("Explorer"));
+        Assert.Equal(AgentId.From("agent-001"), index.Find("Explorer"));
     }
 
     [Fact]
@@ -41,8 +41,8 @@ public class AgentNameIndexTests {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
         index.Register(AgentId.From("agent-001"), "explorer", "探索代码库", "Explorer");
 
-        Assert.Equal("agent-001", index.Find("EXPLORER"));
-        Assert.Equal("agent-001", index.Find("Agent-001"));
+        Assert.Equal(AgentId.From("agent-001"), index.Find("EXPLORER"));
+        Assert.Equal(AgentId.From("agent-001"), index.Find("Agent-001"));
     }
 
     [Fact]
@@ -81,9 +81,9 @@ public class AgentNameIndexTests {
         index.Unregister(AgentId.From("agent-001"), "worker", "任务A", "Worker");
 
         Assert.Null(index.Find("任务A"));
-        Assert.Equal("agent-002", index.Find("worker"));
-        Assert.Equal("agent-002", index.Find("Worker"));
-        Assert.Equal("agent-002", index.Find("任务B"));
+        Assert.Equal(AgentId.From("agent-002"), index.Find("worker"));
+        Assert.Equal(AgentId.From("agent-002"), index.Find("Worker"));
+        Assert.Equal(AgentId.From("agent-002"), index.Find("任务B"));
     }
 
     [Fact]
@@ -93,10 +93,10 @@ public class AgentNameIndexTests {
         index.Register(AgentId.From("agent-002"), "planner", "制定计划", "Planner");
         index.Register(AgentId.From("agent-003"), "coder", "编写代码", null);
 
-        Assert.Equal("agent-001", index.Find("explorer"));
-        Assert.Equal("agent-002", index.Find("planner"));
-        Assert.Equal("agent-003", index.Find("coder"));
-        Assert.Equal("agent-003", index.Find("编写代码"));
+        Assert.Equal(AgentId.From("agent-001"), index.Find("explorer"));
+        Assert.Equal(AgentId.From("agent-002"), index.Find("planner"));
+        Assert.Equal(AgentId.From("agent-003"), index.Find("coder"));
+        Assert.Equal(AgentId.From("agent-003"), index.Find("编写代码"));
     }
 
     [Fact]
@@ -104,8 +104,8 @@ public class AgentNameIndexTests {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
         index.Register(AgentId.From("agent-001"), "explorer", "探索代码库", null);
 
-        Assert.Equal("agent-001", index.Find("explorer"));
-        Assert.Equal("agent-001", index.Find("探索代码库"));
+        Assert.Equal(AgentId.From("agent-001"), index.Find("explorer"));
+        Assert.Equal(AgentId.From("agent-001"), index.Find("探索代码库"));
     }
 
     [Fact]
@@ -113,8 +113,8 @@ public class AgentNameIndexTests {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
         index.Register(AgentId.From("agent-001"), "", "探索代码库", "Explorer");
 
-        Assert.Equal("agent-001", index.Find("agent-001"));
-        Assert.Equal("agent-001", index.Find("探索代码库"));
-        Assert.Equal("agent-001", index.Find("Explorer"));
+        Assert.Equal(AgentId.From("agent-001"), index.Find("agent-001"));
+        Assert.Equal(AgentId.From("agent-001"), index.Find("探索代码库"));
+        Assert.Equal(AgentId.From("agent-001"), index.Find("Explorer"));
     }
 }

@@ -12,5 +12,5 @@ public interface IIntentReporter {
     /// <param name="captainId">队长 Agent ID（接收通知）</param>
     /// <param name="intents">修改意图列表</param>
     /// <param name="cancellationToken">取消令牌</param>
-    Task ReportModifyIntentsAsync(string workerId, string captainId, IReadOnlyList<FileModifyIntent> intents, CancellationToken cancellationToken = default);
+    Task ReportModifyIntentsAsync(WorkerId workerId, AgentId captainId, IReadOnlyList<FileModifyIntent> intents, CancellationToken cancellationToken = default);
 }

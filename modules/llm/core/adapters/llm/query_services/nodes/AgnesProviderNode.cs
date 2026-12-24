@@ -4,7 +4,7 @@ namespace Api.LLM.QueryServices.Nodes;
 [NodeFactory(LlmProviderNodes.ConsumerId, "agnes")]
 public sealed class AgnesProviderNode : IProtocolQueryServiceNode {
     /// <inheritdoc />
-    public string NodeId => "agnes";
+    public NodeId NodeId => NodeId.From("agnes");
 
     /// <inheritdoc />
     public ProtocolKind Kind => ProtocolKind.Agnes;

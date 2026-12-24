@@ -853,6 +853,46 @@ public sealed class TypedIdJsonContractTests {
         parsed.Should().Be(MessageId.From("msg-y"));
         MessageId.New().Value.Should().HaveLength(32);
     }
+
+    internal sealed record ChunkRef {
+        public ChunkId ChunkId { get; init; } = ChunkId.Empty;
+    }
+
+    [Fact]
+    public void ChunkId_Serializes_AsBareString() {
+        var dto = new ChunkRef { ChunkId = ChunkId.From("chunk_hash_001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.ChunkRef);
+        json.Should().Be("""{"chunkId":"chunk_hash_001"}""");
+    }
+
+    [Fact]
+    public void ChunkId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"chunkId":"chunk_hash_001"}""", PaneIdTestJsonContext.Default.ChunkRef);
+        dto.Should().NotBeNull();
+        dto.ChunkId.Should().Be(ChunkId.From("chunk_hash_001"));
+        var blank = JsonSerializer.Deserialize("""{"chunkId":" "}""", PaneIdTestJsonContext.Default.ChunkRef);
+        blank!.ChunkId.Should().Be(ChunkId.Empty);
+    }
+
+    [Fact]
+    public void ChunkId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"chunkId":123}""", PaneIdTestJsonContext.Default.ChunkRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void ChunkId_FromParseTryParse_NormalizesBlank() {
+        ChunkId.From(null).Should().Be(ChunkId.Empty);
+        ChunkId.From(" ").Should().Be(ChunkId.Empty);
+        ChunkId.Empty.Value.Should().Be("");
+        ChunkId.Parse("chunk-x").ToString().Should().Be("chunk-x");
+        var parseBlank = () => ChunkId.Parse(" ");
+        parseBlank.Should().Throw<ArgumentException>();
+        ChunkId.TryParse(null, out _).Should().BeFalse();
+        ChunkId.TryParse(" ", out _).Should().BeFalse();
+        ChunkId.TryParse("chunk-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(ChunkId.From("chunk-y"));
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -877,4 +917,5 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.EnvironmentRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.SceneRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.MessageRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ChunkRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

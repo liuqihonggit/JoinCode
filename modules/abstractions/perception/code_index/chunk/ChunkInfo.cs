@@ -7,7 +7,7 @@ namespace JoinCode.Abstractions.CodeIndex;
 /// </summary>
 public sealed record ChunkInfo {
     /// <summary>块唯一标识 = hash(filePath + fqn + contentHash)。</summary>
-    public required string ChunkId { get; init; }
+    public required ChunkId ChunkId { get; init; }
     /// <summary>关联符号的完全限定名。</summary>
     public required string SymbolFqn { get; init; }
     /// <summary>符号类型（Method/Class/Function/...）。</summary>

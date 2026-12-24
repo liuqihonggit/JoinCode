@@ -11,9 +11,9 @@ public interface IParentDocumentStore : IIndexStore {
     /// <summary>批量添加父文档。</summary>
     void AddRange(IReadOnlyList<ParentDocument> documents);
     /// <summary>按 ChunkId 获取父文档 — 不存在返回 null。</summary>
-    ParentDocument? Get(string chunkId);
+    ParentDocument? Get(ChunkId chunkId);
     /// <summary>删除单个父文档。</summary>
-    void Remove(string chunkId);
+    void Remove(ChunkId chunkId);
     /// <summary>删除文件关联的所有父文档。</summary>
     void RemoveFile(string filePath);
     /// <summary>清空所有父文档。</summary>

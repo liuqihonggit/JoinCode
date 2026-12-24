@@ -17,10 +17,10 @@ internal interface IEmbeddingPersistence : IAsyncDisposable {
     Task<EmbeddingSnapshot?> LoadAsync(string dirPath, CancellationToken ct);
 
     /// <summary>增量写入单个 chunk — 自动管理存储句柄，无需显式打开。</summary>
-    Task PersistChunkAsync(string dirPath, string chunkId, float[] vector, ChunkMetadata meta, string hash, CancellationToken ct);
+    Task PersistChunkAsync(string dirPath, ChunkId chunkId, float[] vector, ChunkMetadata meta, string hash, CancellationToken ct);
 
     /// <summary>增量删除单个 chunk — 自动管理存储句柄。</summary>
-    Task DeleteChunkAsync(string dirPath, string chunkId, CancellationToken ct);
+    Task DeleteChunkAsync(string dirPath, ChunkId chunkId, CancellationToken ct);
 
     /// <summary>刷盘 — bin 把扩展字典缓冲合并写入 bin 文件，LSM 空操作（每次 Put 已持久化）。</summary>
     Task FlushAsync(string dirPath, CancellationToken ct);
@@ -33,7 +33,7 @@ internal sealed record EmbeddingSnapshot {
     /// <summary>向量维度。</summary>
     public required int Dims { get; init; }
     /// <summary>所有块的三元组（chunkId, 向量, 元数据, 哈希）。</summary>
-    public required IReadOnlyList<(string ChunkId, float[] Vector, ChunkMetadata Meta, string Hash)> Chunks { get; init; }
+    public required IReadOnlyList<(ChunkId ChunkId, float[] Vector, ChunkMetadata Meta, string Hash)> Chunks { get; init; }
     /// <summary>ANN 图段字节（null=无图）。</summary>
     public byte[]? GraphBytes { get; init; }
 }

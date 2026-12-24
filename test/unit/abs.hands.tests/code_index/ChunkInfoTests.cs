@@ -15,7 +15,7 @@ public sealed class ChunkInfoTests {
         string languageId = "c-sharp",
         string contentHash = "abc123",
         string? sourceText = "void Bar() { }") => new() {
-        ChunkId = chunkId,
+        ChunkId = ChunkId.From(chunkId),
         SymbolFqn = symbolFqn,
         Kind = kind,
         FilePath = filePath,
@@ -29,7 +29,7 @@ public sealed class ChunkInfoTests {
     [Fact]
     public void Constructor_WithAllRequired_ShouldCreate() {
         var chunk = CreateChunk();
-        chunk.ChunkId.Should().Be("chunk-001");
+        chunk.ChunkId.Should().Be(ChunkId.From("chunk-001"));
         chunk.SymbolFqn.Should().Be("Test.Foo.Bar");
         chunk.Kind.Should().Be(SymbolKind.Method);
         chunk.FilePath.Should().Be("test.cs");

@@ -95,8 +95,8 @@ public sealed class ChunkExtractionTests {
         var result1 = _extractor.ExtractAll(source1, "test.cs");
         var result2 = _extractor.ExtractAll(source2, "test.cs");
 
-        var ids1 = new HashSet<string>(result1.Chunks.Select(c => c.ChunkId));
-        var ids2 = new HashSet<string>(result2.Chunks.Select(c => c.ChunkId));
+        var ids1 = new HashSet<ChunkId>(result1.Chunks.Select(c => c.ChunkId));
+        var ids2 = new HashSet<ChunkId>(result2.Chunks.Select(c => c.ChunkId));
         Assert.NotEqual(ids1, ids2);
     }
 

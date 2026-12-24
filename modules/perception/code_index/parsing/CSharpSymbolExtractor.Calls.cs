@@ -62,7 +62,7 @@ public sealed partial class CSharpSymbolExtractor {
             if (string.IsNullOrWhiteSpace(sourceText)) continue;
 
             var contentHash = HashUtility.ComputeContentHash(sourceText);
-            var chunkId = HashUtility.ComputeContentHash($"{filePath}|{symbol.FullyQualifiedName}|{contentHash}");
+            var chunkId = ChunkId.From(HashUtility.ComputeContentHash($"{filePath}|{symbol.FullyQualifiedName}|{contentHash}"));
             var parent = ResolveParentLocation(symbol, classFqnToLocation, filePath, hasTopLevelChildren, fileParentStartLine, fileParentEndLine);
 
             chunks.Add(new ChunkInfo {

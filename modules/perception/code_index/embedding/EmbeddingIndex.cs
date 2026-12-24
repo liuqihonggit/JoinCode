@@ -16,10 +16,10 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
     private readonly IEmbeddingPersistence _persistence;
     private string? _incrementalDir;
 
-    private ImmutableHamT<string, ChunkMetadata> _metadata = ImmutableHamT<string, ChunkMetadata>.Empty;
-    private ImmutableHamT<string, string> _chunkHashes = ImmutableHamT<string, string>.Empty;
-    private ImmutableHamT<string, ImmutableHashSet<string>> _fileToChunks = ImmutableHamT<string, ImmutableHashSet<string>>.Empty;
-    private ImmutableHamT<string, float[]> _vectors = ImmutableHamT<string, float[]>.Empty;
+    private ImmutableHamT<ChunkId, ChunkMetadata> _metadata = ImmutableHamT<ChunkId, ChunkMetadata>.Empty;
+    private ImmutableHamT<ChunkId, string> _chunkHashes = ImmutableHamT<ChunkId, string>.Empty;
+    private ImmutableHamT<string, ImmutableHashSet<ChunkId>> _fileToChunks = ImmutableHamT<string, ImmutableHashSet<ChunkId>>.Empty;
+    private ImmutableHamT<ChunkId, float[]> _vectors = ImmutableHamT<ChunkId, float[]>.Empty;
     private volatile int _status;
     private int _disposed;
 
@@ -119,13 +119,13 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
 
     private int PersistChunkEmbeddings(List<ChunkInfo> toEmbed, float[] flatVectors, int dim) {
         var successCount = 0;
-        var metadataToAdd = new List<(string ChunkId, ChunkMetadata Meta)>(toEmbed.Count);
-        var hashesToAdd = new List<(string ChunkId, string Hash)>(toEmbed.Count);
-        var fileChunksToAdd = new List<(string FilePath, string ChunkId)>(toEmbed.Count);
+        var metadataToAdd = new List<(ChunkId ChunkId, ChunkMetadata Meta)>(toEmbed.Count);
+        var hashesToAdd = new List<(ChunkId ChunkId, string Hash)>(toEmbed.Count);
+        var fileChunksToAdd = new List<(string FilePath, ChunkId ChunkId)>(toEmbed.Count);
 
         for (var i = 0; i < toEmbed.Count; i++) {
             var chunk = toEmbed[i];
-            _ann.Add(chunk.ChunkId, flatVectors.AsSpan(i * dim, dim));
+            _ann.Add(chunk.ChunkId.Value, flatVectors.AsSpan(i * dim, dim));
             metadataToAdd.Add((chunk.ChunkId, new ChunkMetadata {
                 ChunkId = chunk.ChunkId,
                 FilePath = chunk.FilePath,
@@ -149,7 +149,7 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
         CasBulkUpdateMetadata(metadataToAdd);
         CasBulkUpdateHashes(hashesToAdd);
         CasBulkUpdateFileChunks(fileChunksToAdd);
-        var vectorsToAdd = new List<(string ChunkId, float[] Vector)>(toEmbed.Count);
+        var vectorsToAdd = new List<(ChunkId ChunkId, float[] Vector)>(toEmbed.Count);
         for (var i = 0; i < toEmbed.Count; i++) {
             vectorsToAdd.Add((toEmbed[i].ChunkId, flatVectors.AsSpan(i * dim, dim).ToArray()));
         }
@@ -189,7 +189,7 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
         return sb.ToString();
     }
 
-    private void CasBulkUpdateMetadata(List<(string ChunkId, ChunkMetadata Meta)> items) {
+    private void CasBulkUpdateMetadata(List<(ChunkId ChunkId, ChunkMetadata Meta)> items) {
         if (items.Count == 0) return;
         CasRetry.Spin(ref _metadata, current => {
             var updated = current;
@@ -200,7 +200,7 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
         });
     }
 
-    private void CasBulkUpdateHashes(List<(string ChunkId, string Hash)> items) {
+    private void CasBulkUpdateHashes(List<(ChunkId ChunkId, string Hash)> items) {
         if (items.Count == 0) return;
         CasRetry.Spin(ref _chunkHashes, current => {
             var updated = current;
@@ -211,19 +211,19 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
         });
     }
 
-    private void CasBulkUpdateFileChunks(List<(string FilePath, string ChunkId)> items) {
+    private void CasBulkUpdateFileChunks(List<(string FilePath, ChunkId ChunkId)> items) {
         if (items.Count == 0) return;
         CasRetry.Spin(ref _fileToChunks, current => {
             var updated = current;
             foreach (var (filePath, chunkId) in items) {
-                var existing = updated.TryGetValue(filePath, out var set) ? set : ImmutableHashSet<string>.Empty;
+                var existing = updated.TryGetValue(filePath, out var set) ? set : ImmutableHashSet<ChunkId>.Empty;
                 updated = updated.SetItem(filePath, existing.Add(chunkId));
             }
             return updated;
         });
     }
 
-    private void CasBulkUpdateVectors(List<(string ChunkId, float[] Vector)> items) {
+    private void CasBulkUpdateVectors(List<(ChunkId ChunkId, float[] Vector)> items) {
         if (items.Count == 0) return;
         CasRetry.Spin(ref _vectors, current => {
             var updated = current;
@@ -255,11 +255,11 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
 
     /// <summary>收集待持久化的块快照 — 向量+元数据+哈希三元组对齐。</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private List<(string ChunkId, float[] Vector, ChunkMetadata Meta, string Hash)> CollectChunksForSave() {
+    private List<(ChunkId ChunkId, float[] Vector, ChunkMetadata Meta, string Hash)> CollectChunksForSave() {
         var vectorsSnapshot = Volatile.Read(ref _vectors);
         var metadataSnapshot = Volatile.Read(ref _metadata);
         var hashesSnapshot = Volatile.Read(ref _chunkHashes);
-        var chunks = new List<(string, float[], ChunkMetadata, string)>(vectorsSnapshot.Count);
+        var chunks = new List<(ChunkId, float[], ChunkMetadata, string)>(vectorsSnapshot.Count);
         foreach (var (chunkId, vector) in vectorsSnapshot) {
             if (!metadataSnapshot.TryGetValue(chunkId, out var meta)) continue;
             hashesSnapshot.TryGetValue(chunkId, out var hash);
@@ -297,16 +297,16 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
 
     /// <summary>将快照填充到内存索引字段 — CAS 批量更新 metadata/vectors/hashes/fileToChunks。</summary>
     private void ApplySnapshot(EmbeddingSnapshot snapshot) {
-        var metadataBuilder = ImmutableHamT.CreateBuilder<string, ChunkMetadata>();
-        var hashBuilder = ImmutableHamT.CreateBuilder<string, string>();
-        var vectorBuilder = ImmutableHamT.CreateBuilder<string, float[]>();
-        var fileToChunksBuilder = ImmutableHamT.CreateBuilder<string, ImmutableHashSet<string>>();
+        var metadataBuilder = ImmutableHamT.CreateBuilder<ChunkId, ChunkMetadata>();
+        var hashBuilder = ImmutableHamT.CreateBuilder<ChunkId, string>();
+        var vectorBuilder = ImmutableHamT.CreateBuilder<ChunkId, float[]>();
+        var fileToChunksBuilder = ImmutableHamT.CreateBuilder<string, ImmutableHashSet<ChunkId>>();
 
         foreach (var (chunkId, vector, meta, hash) in snapshot.Chunks) {
             vectorBuilder.Add(chunkId, vector);
             metadataBuilder.Add(chunkId, meta);
             fileToChunksBuilder.TryGetValue(meta.FilePath, out var existing);
-            fileToChunksBuilder[meta.FilePath] = (existing ?? ImmutableHashSet<string>.Empty).Add(chunkId);
+            fileToChunksBuilder[meta.FilePath] = (existing ?? ImmutableHashSet<ChunkId>.Empty).Add(chunkId);
             hashBuilder.Add(chunkId, hash);
         }
 
@@ -326,14 +326,14 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
             if (hasGraph == 1) {
                 var vectorsDict = new Dictionary<string, float[]>(snapshot.Chunks.Count);
                 foreach (var (id, vec, _, _) in snapshot.Chunks) {
-                    vectorsDict[id] = vec;
+                    vectorsDict[id.Value] = vec;
                 }
                 gp.LoadGraph(br, vectorsDict);
                 return;
             }
         }
         foreach (var (id, vec, _, _) in snapshot.Chunks) {
-            _ann.Add(id, vec);
+            _ann.Add(id.Value, vec);
         }
     }
 
@@ -343,10 +343,10 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
         return _persistence.ExistsAsync(dirPath, ct);
     }
 
-    /// <summary>增量删除单个 chunk — 从存储移除，无需全量重建。无需显式打开。</summary>
-    public Task DeleteChunkAsync(string dirPath, string chunkId, CancellationToken ct = default) {
+/// <summary>增量删除单个 chunk — 从存储移除，无需全量重建。无需显式打开。</summary>
+    public Task DeleteChunkAsync(string dirPath, ChunkId chunkId, CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(dirPath);
-        ArgumentNullException.ThrowIfNull(chunkId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(chunkId.Value);
         _incrementalDir = dirPath;
         return _persistence.DeleteChunkAsync(dirPath, chunkId, ct);
     }
@@ -400,7 +400,7 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
         var includeSource = options?.IncludeSourceText ?? false;
         var includeParent = options?.IncludeParentDocument ?? false;
         foreach (var (id, score) in annResults) {
-            if (!metadataSnapshot.TryGetValue(id, out var meta)) continue;
+            if (!metadataSnapshot.TryGetValue(ChunkId.From(id), out var meta)) continue;
             if (hasFilter) {
                 if (!string.IsNullOrEmpty(fileType) && !MatchesFileType(meta.FilePath, fileType)) continue;
                 if (!string.IsNullOrEmpty(namespaceFilter) && !MatchesNamespaceAny(meta.SymbolFqn, meta.ContainedSymbolFqns, namespaceFilter)) continue;
@@ -502,7 +502,7 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
             return Task.CompletedTask;
         }
         foreach (var chunkId in chunkIds) {
-            _ann.Remove(chunkId);
+            _ann.Remove(chunkId.Value);
         }
         CasRetry.Spin(ref _metadata, current => current.RemoveRange(chunkIds));
         CasRetry.Spin(ref _chunkHashes, current => current.RemoveRange(chunkIds));
@@ -516,9 +516,9 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
 
     /// <summary>清空索引。</summary>
     public void Clear() {
-        Volatile.Write(ref _metadata, ImmutableHamT<string, ChunkMetadata>.Empty);
-        Volatile.Write(ref _chunkHashes, ImmutableHamT<string, string>.Empty);
-        Volatile.Write(ref _fileToChunks, ImmutableHamT<string, ImmutableHashSet<string>>.Empty);
+        Volatile.Write(ref _metadata, ImmutableHamT<ChunkId, ChunkMetadata>.Empty);
+        Volatile.Write(ref _chunkHashes, ImmutableHamT<ChunkId, string>.Empty);
+        Volatile.Write(ref _fileToChunks, ImmutableHamT<string, ImmutableHashSet<ChunkId>>.Empty);
         Interlocked.Exchange(ref _status, (int)IndexStatus.NotReady);
     }
 

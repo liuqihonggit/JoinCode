@@ -12,7 +12,7 @@ public sealed class ChunkSearchResultTests {
         int startLine = 1,
         int endLine = 10,
         float score = 0.95f) => new() {
-        ChunkId = chunkId,
+        ChunkId = ChunkId.From(chunkId),
         FilePath = filePath,
         SymbolFqn = symbolFqn,
         StartLine = startLine,
@@ -23,7 +23,7 @@ public sealed class ChunkSearchResultTests {
     [Fact]
     public void Constructor_WithAllRequired_ShouldCreate() {
         var result = CreateResult();
-        result.ChunkId.Should().Be("chunk-001");
+        result.ChunkId.Should().Be(ChunkId.From("chunk-001"));
         result.FilePath.Should().Be("test.cs");
         result.SymbolFqn.Should().Be("Test.Foo.Bar");
         result.StartLine.Should().Be(1);

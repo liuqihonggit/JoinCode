@@ -17,7 +17,7 @@ public sealed class EmbeddingIndexTests {
         int start = 1, int end = 10,
         string hash = "h1",
         string text = "void Foo() {}") => new() {
-        ChunkId = id,
+        ChunkId = ChunkId.From(id),
         SymbolFqn = fqn,
         Kind = SymbolKind.Method,
         FilePath = file,
@@ -106,7 +106,7 @@ public sealed class EmbeddingIndexTests {
 
         var results = await index.SearchAsync("void Foo() {}", 2, CancellationToken.None);
         Assert.NotEmpty(results);
-        Assert.Equal("c1", results[0].ChunkId);
+        Assert.Equal(ChunkId.From("c1"), results[0].ChunkId);
     }
 
     [Fact]
@@ -484,8 +484,8 @@ public sealed class EmbeddingIndexTests {
         var results = await index.SearchAsync("Foo", 10, CancellationToken.None,
             new SearchOptions { SymbolKind = "constructor" });
 
-        Assert.Contains(results, r => r.ChunkId == "c1");
-        Assert.DoesNotContain(results, r => r.ChunkId == "c2");
+        Assert.Contains(results, r => r.ChunkId == ChunkId.From("c1"));
+        Assert.DoesNotContain(results, r => r.ChunkId == ChunkId.From("c2"));
     }
 
     [Fact]
@@ -505,9 +505,9 @@ public sealed class EmbeddingIndexTests {
             new SearchOptions { SymbolKind = "constructor" });
 
         var resultIds = results.Select(r => r.ChunkId).ToHashSet();
-        Assert.Contains("c1", resultIds);
-        Assert.Contains("c3", resultIds);
-        Assert.DoesNotContain("c2", resultIds);
+        Assert.Contains(ChunkId.From("c1"), resultIds);
+        Assert.Contains(ChunkId.From("c3"), resultIds);
+        Assert.DoesNotContain(ChunkId.From("c2"), resultIds);
     }
 
     [Fact]

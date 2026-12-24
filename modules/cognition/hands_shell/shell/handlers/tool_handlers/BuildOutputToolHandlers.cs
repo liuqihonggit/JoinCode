@@ -54,9 +54,10 @@ public partial class BuildOutputToolHandlers {
         }
 
         try {
-            var output = _buildQueueService.GetOutputRange(build_id, start_line, end_line);
+            var buildId = BuildId.From(build_id);
+            var output = _buildQueueService.GetOutputRange(buildId, start_line, end_line);
 
-            var entry = _buildQueueService.GetBuild(build_id);
+            var entry = _buildQueueService.GetBuild(buildId);
             var totalInfo = entry?.Result is not null
                 ? $"\n[Build {build_id}, exit={entry.Result.ExitCode}]"
                 : "";
@@ -135,13 +136,14 @@ public partial class BuildOutputToolHandlers {
         }
 
         try {
-            var cancelled = await _buildQueueService.CancelAsync(build_id, cancellationToken).ConfigureAwait(false);
+            var buildId = BuildId.From(build_id);
+            var cancelled = await _buildQueueService.CancelAsync(buildId, cancellationToken).ConfigureAwait(false);
 
             if (cancelled) {
                 return ToolResultBuilder.Success().WithText($"Build {build_id} cancelled").Build();
             }
 
-            var notFoundDiag = BuildBuildNotFoundDiagnostic(build_id);
+            var notFoundDiag = BuildBuildNotFoundDiagnostic(buildId);
             return ToolResultBuilder.Error()
                 .WithText(notFoundDiag.FormattedMessage)
                 .WithDiagnostic(notFoundDiag)
@@ -179,11 +181,11 @@ public partial class BuildOutputToolHandlers {
             ],
             suggestions: ["start_line 从 1 开始计数，请提供 >= 1 的值"]);
 
-    internal static ToolDiagnostic BuildBuildNotFoundDiagnostic(string buildId) =>
+internal static ToolDiagnostic BuildBuildNotFoundDiagnostic(BuildId buildId) =>
         ToolDiagnostic.Create(
             reason: "构建未找到或已完成",
             formattedMessage: $"Build {buildId} not found or already completed",
-            details: [new DiagnosticDetail("build_id", buildId)],
+            details: [new DiagnosticDetail("build_id", buildId.Value)],
             suggestions: ["使用 build_queue_status 查看当前队列状态", "确认 build_id 是否正确"]);
 
     #endregion

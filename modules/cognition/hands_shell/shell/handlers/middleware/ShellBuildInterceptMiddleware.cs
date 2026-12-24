@@ -68,7 +68,7 @@ public sealed partial class ShellBuildInterceptMiddleware : ServiceEntity, IShel
         }
     }
 
-    private void SetCancelledResult(ShellPipelineContext context, string buildId) {
+    private void SetCancelledResult(ShellPipelineContext context, BuildId buildId) {
         context.ExecutionResult = new SystemActuatorExecutionResult {
             Stdout = string.Empty,
             Stderr = "Build was cancelled",
@@ -81,7 +81,7 @@ public sealed partial class ShellBuildInterceptMiddleware : ServiceEntity, IShel
             .Build();
     }
 
-    private async Task WaitForBuildAsync(ShellPipelineContext context, string buildId, CancellationToken ct) {
+    private async Task WaitForBuildAsync(ShellPipelineContext context, BuildId buildId, CancellationToken ct) {
         var waitTask = _buildQueueService.WaitAsync(buildId, ct);
         var timeoutTask = Task.Delay(DefaultTimeout, ct);
         var completedTask = await Task.WhenAny(waitTask, timeoutTask).ConfigureAwait(false);
@@ -129,19 +129,19 @@ public sealed partial class ShellBuildInterceptMiddleware : ServiceEntity, IShel
             : ToolResultBuilder.Error().WithText(displayOutput).WithDiagnostic(BuildFailedDiagnostic(r.BuildId, r.ExitCode)).WithEntityMetadata(metadata).Build();
     }
 
-    internal static ToolDiagnostic BuildCancelledDiagnostic(string buildId) =>
+    internal static ToolDiagnostic BuildCancelledDiagnostic(BuildId buildId) =>
         ToolDiagnostic.Create(
             reason: "构建已取消",
             formattedMessage: "Build was cancelled",
-            details: [new DiagnosticDetail("build_id", buildId)]);
+            details: [new DiagnosticDetail("build_id", buildId.Value)]);
 
-    internal static ToolDiagnostic BuildFailedDiagnostic(string buildId, int exitCode) =>
+    internal static ToolDiagnostic BuildFailedDiagnostic(BuildId buildId, int exitCode) =>
         ToolDiagnostic.Create(
             reason: "构建失败",
             formattedMessage: $"Build {buildId} failed with exit code {exitCode}",
             details:
             [
-                new DiagnosticDetail("build_id", buildId),
+                new DiagnosticDetail("build_id", buildId.Value),
                 new DiagnosticDetail("exit_code", exitCode.ToString())
             ],
             suggestions: ["检查编译输出中的错误信息", $"使用 {SystemToolNameEnumConstants.BuildOutput} 工具查看完整编译日志"]);
@@ -151,7 +151,7 @@ public sealed partial class ShellBuildInterceptMiddleware : ServiceEntity, IShel
     /// <summary>
     /// 截断编译输出 — 超过 MaxTailLines 行只返回尾部，附带行数提示
     /// </summary>
-    internal static string TruncateOutput(string output, string buildId) {
+    internal static string TruncateOutput(string output, BuildId buildId) {
         if (string.IsNullOrEmpty(output)) return output;
 
         var lines = output.Split('\n');

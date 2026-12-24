@@ -255,8 +255,8 @@ public sealed class BackgroundStatusDigestProviderTests {
         buildQueue.Setup(q => q.GetStatus()).Returns(new BuildQueueStatus {
             PendingCount = 0,
             IsBuilding = true,
-            CurrentBuildId = "b-0001",
-            RecentBuilds = [QueueEntry("b-0001", "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building)],
+            CurrentBuildId = BuildId.From("b-0001"),
+            RecentBuilds = [QueueEntry(BuildId.From("b-0001"), "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building)],
         });
         var provider = new BackgroundStatusDigestProvider(buildQueue: buildQueue.Object);
 
@@ -285,8 +285,8 @@ public sealed class BackgroundStatusDigestProviderTests {
         buildQueue.Setup(q => q.GetStatus()).Returns(new BuildQueueStatus {
             PendingCount = 0,
             IsBuilding = true,
-            CurrentBuildId = "b-0001",
-            RecentBuilds = [QueueEntry("b-0001", "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building)],
+            CurrentBuildId = BuildId.From("b-0001"),
+            RecentBuilds = [QueueEntry(BuildId.From("b-0001"), "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building)],
         });
         var provider = new BackgroundStatusDigestProvider(toolMap: toolMap, buildQueue: buildQueue.Object);
 
@@ -304,10 +304,10 @@ public sealed class BackgroundStatusDigestProviderTests {
         buildQueue.Setup(q => q.GetStatus()).Returns(new BuildQueueStatus {
             PendingCount = 1,
             IsBuilding = true,
-            CurrentBuildId = "b-0001",
+            CurrentBuildId = BuildId.From("b-0001"),
             RecentBuilds = [
-                QueueEntry("b-0001", "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building),
-                QueueEntry("b-0002", "dotnet build modules/composition/composition/composition.csproj", BuildQueueEntryStatus.Queued),
+                QueueEntry(BuildId.From("b-0001"), "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building),
+                QueueEntry(BuildId.From("b-0002"), "dotnet build modules/composition/composition/composition.csproj", BuildQueueEntryStatus.Queued),
             ],
         });
         var provider = new BackgroundStatusDigestProvider(buildQueue: buildQueue.Object);
@@ -327,8 +327,8 @@ public sealed class BackgroundStatusDigestProviderTests {
         buildQueue.Setup(q => q.GetStatus()).Returns(new BuildQueueStatus {
             PendingCount = 0,
             IsBuilding = true,
-            CurrentBuildId = "b-0001",
-            RecentBuilds = [QueueEntry("b-0001", "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building)],
+            CurrentBuildId = BuildId.From("b-0001"),
+            RecentBuilds = [QueueEntry(BuildId.From("b-0001"), "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building)],
         });
         var provider = new BackgroundStatusDigestProvider(buildQueue: buildQueue.Object);
 
@@ -368,8 +368,8 @@ public sealed class BackgroundStatusDigestProviderTests {
         buildQueue.Setup(q => q.GetStatus()).Returns(new BuildQueueStatus {
             PendingCount = 0,
             IsBuilding = true,
-            CurrentBuildId = "b-0001",
-            RecentBuilds = [QueueEntry("b-0001", "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building)],
+            CurrentBuildId = BuildId.From("b-0001"),
+            RecentBuilds = [QueueEntry(BuildId.From("b-0001"), "dotnet build modules/mcp/mcp/mcp.csproj", BuildQueueEntryStatus.Building)],
         });
         var toolTaskHost = new Mock<IToolTaskHost>();
         toolTaskHost.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([
@@ -398,7 +398,7 @@ public sealed class BackgroundStatusDigestProviderTests {
     }
 
     /// <summary>构造一条编译队列条目 — 只填摘要关心的字段。</summary>
-    private static BuildQueueEntry QueueEntry(string buildId, string command, BuildQueueEntryStatus status) => new() {
+    private static BuildQueueEntry QueueEntry(BuildId buildId, string command, BuildQueueEntryStatus status) => new() {
         BuildId = buildId,
         Request = new BuildRequest { Command = command, WorkingDirectory = Path.Combine(Path.GetTempPath(), "repo") },
         Status = status,

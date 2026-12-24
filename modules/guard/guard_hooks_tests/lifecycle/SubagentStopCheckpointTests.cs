@@ -141,7 +141,7 @@ public class SubagentStopCheckpointTests {
 
     private void SetupBuild(int exitCode, string output = "") {
         var buildResult = new BuildQueueResult {
-            BuildId = "b1",
+            BuildId = BuildId.From("b1"),
             ExitCode = exitCode,
             Output = output,
             ErrorOutput = "",
@@ -151,8 +151,8 @@ public class SubagentStopCheckpointTests {
         };
 
         _buildQueueMock.Setup(b => b.SubmitAsync(It.IsAny<BuildRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync("b1");
-        _buildQueueMock.Setup(b => b.WaitAsync("b1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildId.From("b1"));
+        _buildQueueMock.Setup(b => b.WaitAsync(BuildId.From("b1"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(buildResult);
     }
 }

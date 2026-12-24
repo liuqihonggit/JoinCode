@@ -11,12 +11,12 @@ public class ShellBuildInterceptMiddlewareTests {
     public async Task InvokeAsync_BuildCommand_SubmitsToQueue() {
         var queueMock = new Mock<IBuildQueueService>();
         queueMock.Setup(x => x.SubmitAsync(It.IsAny<BuildRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync("b-0001");
-        queueMock.Setup(x => x.GetBuild("b-0001"))
+            .ReturnsAsync(BuildId.From("b-0001"));
+        queueMock.Setup(x => x.GetBuild(BuildId.From("b-0001")))
             .Returns((BuildQueueEntry?)null);
-        queueMock.Setup(x => x.WaitAsync("b-0001", It.IsAny<CancellationToken>()))
+        queueMock.Setup(x => x.WaitAsync(BuildId.From("b-0001"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new BuildQueueResult {
-                BuildId = "b-0001",
+                BuildId = BuildId.From("b-0001"),
                 ExitCode = 0,
                 Output = "ok",
                 ErrorOutput = "",
@@ -38,12 +38,12 @@ public class ShellBuildInterceptMiddlewareTests {
     public async Task InvokeAsync_BuildCommand_DoesNotCallNext() {
         var queueMock = new Mock<IBuildQueueService>();
         queueMock.Setup(x => x.SubmitAsync(It.IsAny<BuildRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync("b-0001");
-        queueMock.Setup(x => x.GetBuild("b-0001"))
+            .ReturnsAsync(BuildId.From("b-0001"));
+        queueMock.Setup(x => x.GetBuild(BuildId.From("b-0001")))
             .Returns((BuildQueueEntry?)null);
-        queueMock.Setup(x => x.WaitAsync("b-0001", It.IsAny<CancellationToken>()))
+        queueMock.Setup(x => x.WaitAsync(BuildId.From("b-0001"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new BuildQueueResult {
-                BuildId = "b-0001",
+                BuildId = BuildId.From("b-0001"),
                 ExitCode = 0,
                 Output = "ok",
                 ErrorOutput = "",
@@ -84,12 +84,12 @@ public class ShellBuildInterceptMiddlewareTests {
     public async Task InvokeAsync_RecognizesBuildCommands(string command) {
         var queueMock = new Mock<IBuildQueueService>();
         queueMock.Setup(x => x.SubmitAsync(It.IsAny<BuildRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync("b-0001");
-        queueMock.Setup(x => x.GetBuild("b-0001"))
+            .ReturnsAsync(BuildId.From("b-0001"));
+        queueMock.Setup(x => x.GetBuild(BuildId.From("b-0001")))
             .Returns((BuildQueueEntry?)null);
-        queueMock.Setup(x => x.WaitAsync("b-0001", It.IsAny<CancellationToken>()))
+        queueMock.Setup(x => x.WaitAsync(BuildId.From("b-0001"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new BuildQueueResult {
-                BuildId = "b-0001",
+                BuildId = BuildId.From("b-0001"),
                 ExitCode = 0,
                 Output = "ok",
                 ErrorOutput = "",
@@ -111,12 +111,12 @@ public class ShellBuildInterceptMiddlewareTests {
         Skip.IfNot(OperatingSystem.IsWindows(), "Windows 完整路径格式");
         var queueMock = new Mock<IBuildQueueService>();
         queueMock.Setup(x => x.SubmitAsync(It.IsAny<BuildRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync("b-0001");
-        queueMock.Setup(x => x.GetBuild("b-0001"))
+            .ReturnsAsync(BuildId.From("b-0001"));
+        queueMock.Setup(x => x.GetBuild(BuildId.From("b-0001")))
             .Returns((BuildQueueEntry?)null);
-        queueMock.Setup(x => x.WaitAsync("b-0001", It.IsAny<CancellationToken>()))
+        queueMock.Setup(x => x.WaitAsync(BuildId.From("b-0001"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new BuildQueueResult {
-                BuildId = "b-0001",
+                BuildId = BuildId.From("b-0001"),
                 ExitCode = 0,
                 Output = "ok",
                 ErrorOutput = "",
@@ -159,12 +159,12 @@ public class ShellBuildInterceptMiddlewareTests {
     public async Task InvokeAsync_BuildCommand_PassesWorkingDirectory() {
         var queueMock = new Mock<IBuildQueueService>();
         queueMock.Setup(x => x.SubmitAsync(It.IsAny<BuildRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync("b-0001");
-        queueMock.Setup(x => x.GetBuild("b-0001"))
+            .ReturnsAsync(BuildId.From("b-0001"));
+        queueMock.Setup(x => x.GetBuild(BuildId.From("b-0001")))
             .Returns((BuildQueueEntry?)null);
-        queueMock.Setup(x => x.WaitAsync("b-0001", It.IsAny<CancellationToken>()))
+        queueMock.Setup(x => x.WaitAsync(BuildId.From("b-0001"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new BuildQueueResult {
-                BuildId = "b-0001",
+                BuildId = BuildId.From("b-0001"),
                 ExitCode = 0,
                 Output = "ok",
                 ErrorOutput = "",
@@ -188,14 +188,14 @@ public class ShellBuildInterceptMiddlewareTests {
     public async Task InvokeAsync_CacheHitCompleted_ReturnsFullOutput() {
         var queueMock = new Mock<IBuildQueueService>();
         queueMock.Setup(x => x.SubmitAsync(It.IsAny<BuildRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync("b-0001");
-        queueMock.Setup(x => x.GetBuild("b-0001"))
+            .ReturnsAsync(BuildId.From("b-0001"));
+        queueMock.Setup(x => x.GetBuild(BuildId.From("b-0001")))
             .Returns(new BuildQueueEntry {
-                BuildId = "b-0001",
+                BuildId = BuildId.From("b-0001"),
                 Request = CreateRequest(),
                 Status = BuildQueueEntryStatus.Completed,
                 Result = new BuildQueueResult {
-                    BuildId = "b-0001",
+                    BuildId = BuildId.From("b-0001"),
                     ExitCode = 0,
                     Output = "Build succeeded.",
                     ErrorOutput = "",
@@ -220,12 +220,12 @@ public class ShellBuildInterceptMiddlewareTests {
     public async Task InvokeAsync_BuildCompletesWithinTimeout_ReturnsFullOutput() {
         var queueMock = new Mock<IBuildQueueService>();
         queueMock.Setup(x => x.SubmitAsync(It.IsAny<BuildRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync("b-0001");
-        queueMock.Setup(x => x.GetBuild("b-0001"))
+            .ReturnsAsync(BuildId.From("b-0001"));
+        queueMock.Setup(x => x.GetBuild(BuildId.From("b-0001")))
             .Returns((BuildQueueEntry?)null);
-        queueMock.Setup(x => x.WaitAsync("b-0001", It.IsAny<CancellationToken>()))
+        queueMock.Setup(x => x.WaitAsync(BuildId.From("b-0001"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new BuildQueueResult {
-                BuildId = "b-0001",
+                BuildId = BuildId.From("b-0001"),
                 ExitCode = 0,
                 Output = "Build OK",
                 ErrorOutput = "",
@@ -249,12 +249,12 @@ public class ShellBuildInterceptMiddlewareTests {
     public async Task InvokeAsync_BuildFails_ReturnsErrorOutput() {
         var queueMock = new Mock<IBuildQueueService>();
         queueMock.Setup(x => x.SubmitAsync(It.IsAny<BuildRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync("b-0001");
-        queueMock.Setup(x => x.GetBuild("b-0001"))
+            .ReturnsAsync(BuildId.From("b-0001"));
+        queueMock.Setup(x => x.GetBuild(BuildId.From("b-0001")))
             .Returns((BuildQueueEntry?)null);
-        queueMock.Setup(x => x.WaitAsync("b-0001", It.IsAny<CancellationToken>()))
+        queueMock.Setup(x => x.WaitAsync(BuildId.From("b-0001"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new BuildQueueResult {
-                BuildId = "b-0001",
+                BuildId = BuildId.From("b-0001"),
                 ExitCode = 1,
                 Output = "Build output",
                 ErrorOutput = "error CS0001",
@@ -280,10 +280,10 @@ public class ShellBuildInterceptMiddlewareTests {
     public async Task InvokeAsync_CancelledBuild_ReturnsCancelledMessage() {
         var queueMock = new Mock<IBuildQueueService>();
         queueMock.Setup(x => x.SubmitAsync(It.IsAny<BuildRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync("b-0001");
-        queueMock.Setup(x => x.GetBuild("b-0001"))
+            .ReturnsAsync(BuildId.From("b-0001"));
+        queueMock.Setup(x => x.GetBuild(BuildId.From("b-0001")))
             .Returns(new BuildQueueEntry {
-                BuildId = "b-0001",
+                BuildId = BuildId.From("b-0001"),
                 Request = CreateRequest(),
                 Status = BuildQueueEntryStatus.Cancelled,
             });
@@ -302,7 +302,7 @@ public class ShellBuildInterceptMiddlewareTests {
 
     [Fact]
     public void BuildCancelledDiagnostic_ReturnsCorrectStructure() {
-        var diagnostic = ShellBuildInterceptMiddleware.BuildCancelledDiagnostic("b-002");
+        var diagnostic = ShellBuildInterceptMiddleware.BuildCancelledDiagnostic(BuildId.From("b-002"));
 
         diagnostic.Reason.Should().Be("构建已取消");
         diagnostic.FormattedMessage.Should().Be("Build was cancelled");
@@ -311,7 +311,7 @@ public class ShellBuildInterceptMiddlewareTests {
 
     [Fact]
     public void BuildFailedDiagnostic_ReturnsCorrectStructure() {
-        var diagnostic = ShellBuildInterceptMiddleware.BuildFailedDiagnostic("b-003", 42);
+        var diagnostic = ShellBuildInterceptMiddleware.BuildFailedDiagnostic(BuildId.From("b-003"), 42);
 
         diagnostic.Reason.Should().Be("构建失败");
         diagnostic.FormattedMessage.Should().Contain("b-003");

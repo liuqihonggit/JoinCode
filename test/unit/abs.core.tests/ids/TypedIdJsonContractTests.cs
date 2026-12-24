@@ -595,6 +595,49 @@ public sealed class TypedIdJsonContractTests {
         parsed.Should().Be(ClientId.From("client-y"));
         ClientId.New().Value.Should().HaveLength(32);
     }
+
+    internal sealed record BuildRef {
+        public BuildId BuildId { get; init; } = BuildId.Empty;
+        public BuildId? OptionalBuildId { get; init; }
+    }
+
+    [Fact]
+    public void BuildId_Serializes_AsBareString() {
+        var dto = new BuildRef { BuildId = BuildId.From("b-0001"), OptionalBuildId = null };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.BuildRef);
+        json.Should().Be("""{"buildId":"b-0001","optionalBuildId":null}""");
+    }
+
+    [Fact]
+    public void BuildId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"buildId":"b-0001","optionalBuildId":"b-0002"}""", PaneIdTestJsonContext.Default.BuildRef);
+        dto.Should().NotBeNull();
+        dto.BuildId.Should().Be(BuildId.From("b-0001"));
+        dto.OptionalBuildId.Should().Be(BuildId.From("b-0002"));
+        var empty = JsonSerializer.Deserialize("""{"buildId":"","optionalBuildId":null}""", PaneIdTestJsonContext.Default.BuildRef);
+        empty!.BuildId.Should().Be(BuildId.Empty);
+        empty.OptionalBuildId.Should().BeNull();
+    }
+
+    [Fact]
+    public void BuildId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"buildId":123}""", PaneIdTestJsonContext.Default.BuildRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void BuildId_FromParseTryParse_NormalizesEmpty() {
+        BuildId.From(null).Should().Be(BuildId.Empty);
+        BuildId.From("").Should().Be(BuildId.Empty);
+        BuildId.Parse("b-0001").ToString().Should().Be("b-0001");
+        var parseEmpty = () => BuildId.Parse("");
+        parseEmpty.Should().Throw<ArgumentException>();
+        BuildId.TryParse(null, out _).Should().BeFalse();
+        BuildId.TryParse("", out _).Should().BeFalse();
+        BuildId.TryParse("b-0002", out var parsed).Should().BeTrue();
+        parsed.Should().Be(BuildId.From("b-0002"));
+        BuildId.Empty.Value.Should().Be("");
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -613,4 +656,5 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.QueryRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.RequestRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.ClientRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.BuildRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

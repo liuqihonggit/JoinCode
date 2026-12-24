@@ -462,12 +462,12 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
             await _transportManager.StartAsync(cmd.Ct).ConfigureAwait(false);
 
             if (_jwtService != null) {
-                _authToken = _jwtService.GenerateToken("bridge-client", _options.HeartbeatIntervalMs / 1000 * 300);
+                _authToken = _jwtService.GenerateToken(ClientId.From("bridge-client"), _options.HeartbeatIntervalMs / 1000 * 300);
                 _logger?.LogInformation("[BridgeClient] JWT Token 已生成");
             }
 
             if (_sessionRunner != null) {
-                await _sessionRunner.StartSessionAsync("bridge-client", new Dictionary<string, string> { ["transport"] = "websocket" }).ConfigureAwait(false);
+                await _sessionRunner.StartSessionAsync(ClientId.From("bridge-client"), new Dictionary<string, string> { ["transport"] = "websocket" }).ConfigureAwait(false);
                 _logger?.LogInformation("[BridgeClient] Bridge 会话已创建");
             }
 

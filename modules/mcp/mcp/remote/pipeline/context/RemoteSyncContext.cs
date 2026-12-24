@@ -23,7 +23,7 @@ public sealed class RemoteSyncContext : IPipelineContext {
     // === 输入 ===
 
     /// <summary>客户端 ID</summary>
-    public required string ClientId { get; init; }
+    public required ClientId ClientId { get; init; }
 
     /// <summary>操作类型</summary>
     public required RemoteSyncOperation Operation { get; init; }

@@ -150,7 +150,7 @@ internal static class DshSmokeRunner {
         }
         var ready = item.Value.Deserialize(DshJsonContext.Default.DshEventsReady)
             ?? throw new InvalidOperationException("$events 首帧不是 ready");
-        GuardNotEmpty(ready.ClientId, "$events ready 缺 clientId");
+        GuardNotEmpty(ready.ClientId.Value, "$events ready 缺 clientId");
         Console.WriteLine($"[dsh-smoke] stream $events ready client={ready.ClientId}");
     }
 

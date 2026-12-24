@@ -5,20 +5,20 @@ namespace Core.Bridge;
 /// 从 BridgeServer 提取,降低大类字段数和客户端管理逻辑复杂度
 /// </summary>
 internal sealed class ClientRegistry {
-    private readonly ConcurrentDictionary<string, WebSocket> _clients = new();
+    private readonly ConcurrentDictionary<ClientId, WebSocket> _clients = new();
 
     /// <summary>添加客户端连接</summary>
-    public void Add(string clientId, WebSocket webSocket) => _clients[clientId] = webSocket;
+    public void Add(ClientId clientId, WebSocket webSocket) => _clients[clientId] = webSocket;
 
     /// <summary>移除客户端连接</summary>
-    public bool TryRemove(string clientId) => _clients.TryRemove(clientId, out _);
+    public bool TryRemove(ClientId clientId) => _clients.TryRemove(clientId, out _);
 
     /// <summary>尝试获取客户端连接</summary>
-    public bool TryGet(string clientId, [MaybeNullWhen(false)] out WebSocket webSocket)
+    public bool TryGet(ClientId clientId, [MaybeNullWhen(false)] out WebSocket webSocket)
         => _clients.TryGetValue(clientId, out webSocket);
 
     /// <summary>所有客户端 ID 的快照拷贝</summary>
-    public string[] GetAllKeys() => _clients.Keys.ToArray();
+    public ClientId[] GetAllKeys() => _clients.Keys.ToArray();
 
     /// <summary>客户端数量</summary>
     public int Count => _clients.Count;

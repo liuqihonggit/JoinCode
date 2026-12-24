@@ -41,7 +41,7 @@ public class McpResourceToolHandlers {
         }
 
         foreach (var (clientId, client) in clients) {
-            if (!string.IsNullOrEmpty(client_id) && clientId != client_id) {
+            if (!string.IsNullOrEmpty(client_id) && clientId.Value != client_id) {
                 continue;
             }
 
@@ -100,12 +100,12 @@ public class McpResourceToolHandlers {
         }
 
         // 如果指定了客户端ID，优先使用该客户端
-        if (!string.IsNullOrEmpty(client_id)) {
-            if (!clients.TryGetValue(client_id, out var specificClient)) {
+        if (ClientId.TryParse(client_id, out var requestedClientId) && requestedClientId is not null) {
+            if (!clients.TryGetValue(requestedClientId, out var specificClient)) {
                 return ToolResultBuilder.Error().WithText($"Client not found: {client_id}").Build();
             }
 
-            return await ReadResourceFromClientAsync(specificClient, uri, client_id, cancellationToken).ConfigureAwait(false);
+            return await ReadResourceFromClientAsync(specificClient, uri, requestedClientId, cancellationToken).ConfigureAwait(false);
         }
 
         // 尝试所有客户端
@@ -140,7 +140,7 @@ public class McpResourceToolHandlers {
         }
 
         foreach (var (clientId, client) in clients) {
-            if (!string.IsNullOrEmpty(client_id) && clientId != client_id) {
+            if (!string.IsNullOrEmpty(client_id) && clientId.Value != client_id) {
                 continue;
             }
 
@@ -217,12 +217,12 @@ public class McpResourceToolHandlers {
         }
 
         // 如果指定了客户端ID，优先使用该客户端
-        if (!string.IsNullOrEmpty(client_id)) {
-            if (!clients.TryGetValue(client_id, out var specificClient)) {
+        if (ClientId.TryParse(client_id, out var requestedClientId) && requestedClientId is not null) {
+            if (!clients.TryGetValue(requestedClientId, out var specificClient)) {
                 return ToolResultBuilder.Error().WithText($"Client not found: {client_id}").Build();
             }
 
-            return await GetPromptFromClientAsync(specificClient, prompt_name, args, client_id, cancellationToken).ConfigureAwait(false);
+            return await GetPromptFromClientAsync(specificClient, prompt_name, args, requestedClientId, cancellationToken).ConfigureAwait(false);
         }
 
         // 尝试所有客户端
@@ -277,7 +277,7 @@ public class McpResourceToolHandlers {
     private async Task<ToolResult> ReadResourceFromClientAsync(
         IMcpClient client,
         string uri,
-        string clientId,
+        ClientId clientId,
         CancellationToken cancellationToken) {
         try {
             var result = await client.ReadResourceAsync(uri, cancellationToken).ConfigureAwait(false);
@@ -299,7 +299,7 @@ public class McpResourceToolHandlers {
             }
 
             response.AppendLine();
-            response.AppendLine($"<mcp_resource uri=\"{XmlTag.EscapeAttribute(uri)}\" client=\"{XmlTag.EscapeAttribute(clientId)}\" mime_type=\"{XmlTag.EscapeAttribute(result.Data.MimeType ?? string.Empty)}\">");
+            response.AppendLine($"<mcp_resource uri=\"{XmlTag.EscapeAttribute(uri)}\" client=\"{XmlTag.EscapeAttribute(clientId.Value)}\" mime_type=\"{XmlTag.EscapeAttribute(result.Data.MimeType ?? string.Empty)}\">");
 
             if (!string.IsNullOrEmpty(result.Data.Text)) {
                 response.AppendLine(result.Data.Text);
@@ -319,7 +319,7 @@ public class McpResourceToolHandlers {
         IMcpClient client,
         string promptName,
         Dictionary<string, JsonElement>? arguments,
-        string clientId,
+        ClientId clientId,
         CancellationToken cancellationToken) {
         try {
             var result = await client.GetPromptAsync(promptName, arguments, cancellationToken).ConfigureAwait(false);
@@ -343,7 +343,7 @@ public class McpResourceToolHandlers {
             response.AppendLine();
             response.AppendLine("Messages:");
             response.AppendLine();
-            response.AppendLine($"<mcp_prompt name=\"{XmlTag.EscapeAttribute(promptName)}\" client=\"{XmlTag.EscapeAttribute(clientId)}\">");
+            response.AppendLine($"<mcp_prompt name=\"{XmlTag.EscapeAttribute(promptName)}\" client=\"{XmlTag.EscapeAttribute(clientId.Value)}\">");
 
             foreach (var message in result.Data.Messages) {
                 var roleIcon = message.Role switch {
@@ -368,7 +368,7 @@ public class McpResourceToolHandlers {
 
             return ToolResultBuilder.Success().WithText(response.ToString()).Build();
         } catch (Exception ex) when (ex is not OperationCanceledException) {
-            return ToolExceptionDiagnosticHelper.BuildErrorResult("mcp_get_prompt", ex, _logger, "promptName", promptName, "clientId", clientId);
+            return ToolExceptionDiagnosticHelper.BuildErrorResult("mcp_get_prompt", ex, _logger, "promptName", promptName, "clientId", clientId.Value);
         }
     }
 

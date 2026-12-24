@@ -5,11 +5,11 @@ namespace McpToolRegistry;
 /// 持有以 clientId 为 key 的不可变字典，无锁 CAS 更新
 /// </summary>
 internal sealed class RemoteReconnectCtsRegistry {
-    private volatile ImmutableHamT<string, CancellationTokenSource> _ctsMap = ImmutableHamT<string, CancellationTokenSource>.Empty;
+    private volatile ImmutableHamT<ClientId, CancellationTokenSource> _ctsMap = ImmutableHamT<ClientId, CancellationTokenSource>.Empty;
 
     /// <summary>设置重连 CTS（取消并释放旧的，创建并注册新的）</summary>
     /// <returns>新创建的 CTS</returns>
-    public CancellationTokenSource Setup(string clientId) {
+    public CancellationTokenSource Setup(ClientId clientId) {
         while (true) {
             var current = _ctsMap;
             var oldCts = current.GetValueOrDefault(clientId);
@@ -25,7 +25,7 @@ internal sealed class RemoteReconnectCtsRegistry {
     }
 
     /// <summary>清理重连 CTS（仅当字典中的 CTS 与传入的一致时才移除，然后释放）</summary>
-    public void Cleanup(string clientId, CancellationTokenSource cts) {
+    public void Cleanup(ClientId clientId, CancellationTokenSource cts) {
         while (true) {
             var current = _ctsMap;
             if (!current.TryGetValue(clientId, out var currentCts) || currentCts != cts) {
@@ -40,8 +40,8 @@ internal sealed class RemoteReconnectCtsRegistry {
         }
     }
 
-    /// <summary>取消并移除指定客户端的重连 CTS（注销时调用）</summary>
-    public void CancelAndRemove(string clientId) {
+/// <summary>取消并移除指定客户端的重连 CTS（注销时调用）</summary>
+    public void CancelAndRemove(ClientId clientId) {
         while (true) {
             var current = _ctsMap;
             if (!current.TryGetValue(clientId, out var cts)) return;
@@ -66,7 +66,7 @@ internal sealed class RemoteReconnectCtsRegistry {
     public void Clear() {
         while (true) {
             var current = _ctsMap;
-            if (Interlocked.CompareExchange(ref _ctsMap, ImmutableHamT<string, CancellationTokenSource>.Empty, current) == current) break;
+            if (Interlocked.CompareExchange(ref _ctsMap, ImmutableHamT<ClientId, CancellationTokenSource>.Empty, current) == current) break;
         }
     }
 }

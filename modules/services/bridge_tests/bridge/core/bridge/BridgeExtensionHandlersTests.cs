@@ -1,4 +1,4 @@
-﻿#nullable disable
+#nullable disable
 
 namespace Bridge.Tests;
 
@@ -69,7 +69,7 @@ public sealed class BridgeExtensionHandlersTests {
     [Fact]
     public async Task AuthHandler_ValidToken_ReturnsSuccessWithClientId() {
         var jwtService = CreateJwtService();
-        var token = jwtService.GenerateToken("client-001");
+        var token = jwtService.GenerateToken(ClientId.From("client-001"));
         var handler = new AuthHandler(jwtService);
         var request = CreateRequest(new Dictionary<string, JsonElement> {
             ["token"] = JsonSerializer.SerializeToElement(token)

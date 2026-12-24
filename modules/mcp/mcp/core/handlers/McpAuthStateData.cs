@@ -33,7 +33,7 @@ public sealed record McpAuthEntry {
     public string? Password { get; init; }
 
     /// <summary>OAuth2 客户端 ID</summary>
-    public string? ClientId { get; init; }
+    public ClientId? ClientId { get; init; }
     /// <summary>OAuth2 客户端密钥</summary>
     public string? ClientSecret { get; init; }
     /// <summary>OAuth2 令牌获取 URL</summary>

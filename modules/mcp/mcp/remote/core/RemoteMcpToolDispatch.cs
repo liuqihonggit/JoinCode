@@ -5,7 +5,7 @@ namespace McpToolRegistry;
 /// 远程 MCP 工具处理器
 /// </summary>
 internal sealed class RemoteMcpToolDispatch : IToolHandler {
-    private readonly string _clientId;
+    private readonly ClientId _clientId;
     private readonly IMcpClient _client;
     private readonly ToolInfo _tool;
 
@@ -31,11 +31,11 @@ internal sealed class RemoteMcpToolDispatch : IToolHandler {
     /// <param name="client">MCP 客户端</param>
     /// <param name="tool">工具信息</param>
     /// <param name="groupName">工具组名（可选）</param>
-    public RemoteMcpToolDispatch(string clientId, IMcpClient client, ToolInfo tool, string? groupName = null) {
+    public RemoteMcpToolDispatch(ClientId clientId, IMcpClient client, ToolInfo tool, string? groupName = null) {
         _clientId = clientId;
         _client = client;
         _tool = tool;
-        Name = McpNameNormalizer.BuildMcpToolName(clientId, tool.Name);
+        Name = McpNameNormalizer.BuildMcpToolName(clientId.Value, tool.Name);
         GroupName = groupName;
     }
 
@@ -54,7 +54,7 @@ internal sealed class RemoteMcpToolDispatch : IToolHandler {
         if (onProgress is not null) {
             var clientId = _clientId;
             var toolName = _tool.Name;
-            var serverNameElement = JsonSerializer.SerializeToElement(clientId, McpClientJsonContext.Default.String);
+            var serverNameElement = JsonSerializer.SerializeToElement(clientId.Value, McpClientJsonContext.Default.String);
             var toolNameElement = JsonSerializer.SerializeToElement(toolName, McpClientJsonContext.Default.String);
             var toolUseId = $"{clientId}.{toolName}";
             mcpProgress = progress => {

@@ -20,8 +20,8 @@ public sealed partial class BridgeSessionFactory {
     /// <param name="clientId">客户端标识</param>
     /// <param name="metadata">可选元数据</param>
     /// <returns>新创建的 Bridge 会话</returns>
-    public BridgeSession Create(string clientId, Dictionary<string, string>? metadata = null) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(clientId);
+    public BridgeSession Create(ClientId clientId, Dictionary<string, string>? metadata = null) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(clientId.Value);
 
         var now = _timeProvider.GetUtcNow();
         return new BridgeSession {

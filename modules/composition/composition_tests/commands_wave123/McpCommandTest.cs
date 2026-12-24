@@ -33,12 +33,12 @@ public sealed class McpCommandTest {
 
     private static Mock<IMcpToolRegistry> CreateRegistry(
         int localTools = 0, int remoteClients = 0,
-        IReadOnlyDictionary<string, IMcpClient>? clients = null) {
+        IReadOnlyDictionary<ClientId, IMcpClient>? clients = null) {
         var registry = new Mock<IMcpToolRegistry>();
         registry.Setup(r => r.GetLocalToolCountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(localTools);
         registry.Setup(r => r.GetRemoteClientCountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(remoteClients);
         registry.Setup(r => r.GetAllRemoteClientsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(clients ?? new Dictionary<string, IMcpClient>());
+            .ReturnsAsync(clients ?? new Dictionary<ClientId, IMcpClient>());
         registry.Setup(r => r.GetAllToolsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<string, IToolHandler>());
         return registry;
@@ -80,7 +80,7 @@ public sealed class McpCommandTest {
 
         output.Should().Contain("未知参数: extra");
         output.Should().Contain("用法: /mcp reconnect <server-name>");
-        registry.Verify(r => r.GetRemoteClientAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+        registry.Verify(r => r.GetRemoteClientAsync(It.IsAny<ClientId>(), It.IsAny<CancellationToken>()), Times.Never,
             "参数错误时不应触达 MCP 客户端");
     }
 
@@ -321,7 +321,7 @@ public sealed class McpCommandTest {
         var client = new Mock<IMcpClient>();
         client.Setup(c => c.IsConnected).Returns(true);
         var registry = CreateRegistry();
-        registry.Setup(r => r.GetRemoteClientAsync("srv", It.IsAny<CancellationToken>())).ReturnsAsync(client.Object);
+        registry.Setup(r => r.GetRemoteClientAsync(ClientId.From("srv"), It.IsAny<CancellationToken>())).ReturnsAsync(client.Object);
         var (cmd, _, context) = Arrange(arguments: "reconnect srv", registry: registry);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
@@ -337,7 +337,7 @@ public sealed class McpCommandTest {
         var client = new Mock<IMcpClient>();
         client.Setup(c => c.IsConnected).Returns(true);
         var registry = CreateRegistry();
-        registry.Setup(r => r.GetRemoteClientAsync("srv", It.IsAny<CancellationToken>())).ReturnsAsync(client.Object);
+        registry.Setup(r => r.GetRemoteClientAsync(ClientId.From("srv"), It.IsAny<CancellationToken>())).ReturnsAsync(client.Object);
         var (cmd, _, context) = Arrange(arguments: "enable srv", registry: registry);
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
@@ -375,7 +375,7 @@ public sealed class McpCommandTest {
     [Fact]
     public async Task Execute_EnableUnknownServer_ShowsNotFound() {
         var registry = CreateRegistry();
-        registry.Setup(r => r.GetRemoteClientAsync("ghost", It.IsAny<CancellationToken>())).ReturnsAsync((IMcpClient?)null);
+        registry.Setup(r => r.GetRemoteClientAsync(ClientId.From("ghost"), It.IsAny<CancellationToken>())).ReturnsAsync((IMcpClient?)null);
         var (cmd, _, context) = Arrange(arguments: "enable ghost", registry: registry);
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
@@ -404,7 +404,7 @@ public sealed class McpCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain(expected);
-        registry.Verify(r => r.GetRemoteClientAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+        registry.Verify(r => r.GetRemoteClientAsync(It.IsAny<ClientId>(), It.IsAny<CancellationToken>()), Times.Never,
             "参数错误时不应触碰 MCP 客户端");
     }
 

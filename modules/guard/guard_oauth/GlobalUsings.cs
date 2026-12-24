@@ -5,6 +5,7 @@ global using JoinCode.Abstractions.Clock;
 global using JoinCode.Abstractions.Configuration.AppData;
 global using JoinCode.Abstractions.Entity;
 global using JoinCode.Abstractions.Http;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Services;
 global using JoinCode.Abstractions.Configuration.Settings;

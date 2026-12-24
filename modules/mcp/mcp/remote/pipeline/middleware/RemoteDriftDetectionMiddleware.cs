@@ -34,7 +34,7 @@ public sealed partial class RemoteDriftDetectionMiddleware : ServiceEntity, IRem
 
         var newSpecs = ctx.ToolsResult.GetData()
             .Select(t => new ToolSpec(
-                McpNameNormalizer.BuildMcpToolName(ctx.ClientId, t.Name),
+                McpNameNormalizer.BuildMcpToolName(ctx.ClientId.Value, t.Name),
                 t.Description,
                 t.InputSchema?.ToString()))
             .ToList();

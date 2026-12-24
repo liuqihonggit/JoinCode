@@ -226,7 +226,7 @@ public sealed partial class SessionController {
     /// ElicitationComplete 事件处理器 — 将 MCP 引导完成通知转发到 IEventConsumer.OnElicitationComplete
     /// </summary>
     private void OnElicitationCompleteReceived(object? sender, ElicitationCompleteEventArgs e) {
-        _deps.Consumer.OnElicitationComplete(e.ClientId, e.ElicitationId);
+        _deps.Consumer.OnElicitationComplete(e.ClientId.Value, e.ElicitationId);
     }
 
     /// <summary>

@@ -138,7 +138,7 @@ public sealed partial class McpToolSyncBridgeTests {
             .Returns(Task.CompletedTask);
 
         await using var sut = CreateSut();
-        await sut.OnResourcesListChangedAsync("server1", syncResult).ConfigureAwait(true);
+        await sut.OnResourcesListChangedAsync(ClientId.From("server1"), syncResult).ConfigureAwait(true);
 
         _contextManager.Verify(m => m.AddDynamicSystemMessageAsync(
             It.Is<string>(msg => msg.Contains("server1") && msg.Contains("resource1")),
@@ -150,7 +150,7 @@ public sealed partial class McpToolSyncBridgeTests {
         var syncResult = OperationResult<IReadOnlyList<string>>.Fail("sync failed");
 
         await using var sut = CreateSut();
-        await sut.OnResourcesListChangedAsync("server1", syncResult).ConfigureAwait(true);
+        await sut.OnResourcesListChangedAsync(ClientId.From("server1"), syncResult).ConfigureAwait(true);
 
         _contextManager.Verify(m => m.AddDynamicSystemMessageAsync(
             It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -162,7 +162,7 @@ public sealed partial class McpToolSyncBridgeTests {
             new List<string>().AsReadOnly());
 
         await using var sut = CreateSut();
-        await sut.OnResourcesListChangedAsync("server1", syncResult).ConfigureAwait(true);
+        await sut.OnResourcesListChangedAsync(ClientId.From("server1"), syncResult).ConfigureAwait(true);
 
         _contextManager.Verify(m => m.AddDynamicSystemMessageAsync(
             It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -177,7 +177,7 @@ public sealed partial class McpToolSyncBridgeTests {
             .ThrowsAsync(new InvalidOperationException("error"));
 
         await using var sut = CreateSut();
-        var act = async () => await sut.OnResourcesListChangedAsync("server1", syncResult).ConfigureAwait(true);
+        var act = async () => await sut.OnResourcesListChangedAsync(ClientId.From("server1"), syncResult).ConfigureAwait(true);
         await act.Should().NotThrowAsync().ConfigureAwait(true);
     }
 
@@ -190,7 +190,7 @@ public sealed partial class McpToolSyncBridgeTests {
             .Returns(Task.CompletedTask);
 
         await using var sut = CreateSut();
-        await sut.OnPromptsListChangedAsync("server1", syncResult).ConfigureAwait(true);
+        await sut.OnPromptsListChangedAsync(ClientId.From("server1"), syncResult).ConfigureAwait(true);
 
         _contextManager.Verify(m => m.AddDynamicSystemMessageAsync(
             It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -201,7 +201,7 @@ public sealed partial class McpToolSyncBridgeTests {
         var syncResult = OperationResult<IReadOnlyList<string>>.Fail("sync failed");
 
         await using var sut = CreateSut();
-        await sut.OnPromptsListChangedAsync("server1", syncResult).ConfigureAwait(true);
+        await sut.OnPromptsListChangedAsync(ClientId.From("server1"), syncResult).ConfigureAwait(true);
 
         _contextManager.Verify(m => m.AddDynamicSystemMessageAsync(
             It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -213,7 +213,7 @@ public sealed partial class McpToolSyncBridgeTests {
             new List<string>().AsReadOnly());
 
         await using var sut = CreateSut();
-        await sut.OnPromptsListChangedAsync("server1", syncResult).ConfigureAwait(true);
+        await sut.OnPromptsListChangedAsync(ClientId.From("server1"), syncResult).ConfigureAwait(true);
 
         _contextManager.Verify(m => m.AddDynamicSystemMessageAsync(
             It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -228,7 +228,7 @@ public sealed partial class McpToolSyncBridgeTests {
             .ThrowsAsync(new InvalidOperationException("error"));
 
         await using var sut = CreateSut();
-        var act = async () => await sut.OnPromptsListChangedAsync("server1", syncResult).ConfigureAwait(true);
+        var act = async () => await sut.OnPromptsListChangedAsync(ClientId.From("server1"), syncResult).ConfigureAwait(true);
         await act.Should().NotThrowAsync().ConfigureAwait(true);
     }
 

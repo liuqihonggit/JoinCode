@@ -651,7 +651,7 @@ public sealed class DoctorCommand : ChatCommandBase {
             var clients = await registry.GetAllRemoteClientsAsync(context.CancellationToken).ConfigureAwait(false);
             foreach (var (clientId, client) in clients) {
                 var connected = client.IsConnected;
-                var serverName = client.ServerInfo?.Name ?? clientId;
+                var serverName = client.ServerInfo?.Name ?? clientId.Value;
                 var status = connected
                     ? $"{TerminalColors.Success}已连接{AnsiStyleEnumConstants.Reset}"
                     : $"{TerminalColors.Error}断开{AnsiStyleEnumConstants.Reset}";

@@ -5,7 +5,7 @@ namespace McpToolRegistry;
 /// 持有以 clientId 为 key 的不可变字典，无锁 CAS 更新
 /// </summary>
 internal sealed class RemoteClientRegistry {
-    private volatile ImmutableHamT<string, McpClientEntry> _clients = ImmutableHamT<string, McpClientEntry>.Empty;
+    private volatile ImmutableHamT<ClientId, McpClientEntry> _clients = ImmutableHamT<ClientId, McpClientEntry>.Empty;
     private readonly IClockService _clock;
 
     /// <summary>初始化 <see cref="RemoteClientRegistry"/> 实例</summary>
@@ -19,7 +19,7 @@ internal sealed class RemoteClientRegistry {
     public int Count => _clients.Count;
 
     /// <summary>注册客户端（返回是否成功，失败=已存在）</summary>
-    public bool TryAdd(string clientId, IMcpClient client) {
+    public bool TryAdd(ClientId clientId, IMcpClient client) {
         var entry = new McpClientEntry {
             ClientId = clientId,
             Client = client,
@@ -34,15 +34,15 @@ internal sealed class RemoteClientRegistry {
     }
 
     /// <summary>获取客户端（未找到返回 null）</summary>
-    public IMcpClient? GetClient(string clientId)
+    public IMcpClient? GetClient(ClientId clientId)
         => _clients.GetValueOrDefault(clientId)?.Client;
 
     /// <summary>获取所有客户端（clientId → IMcpClient 快照）</summary>
-    public IReadOnlyDictionary<string, IMcpClient> GetAll()
+    public IReadOnlyDictionary<ClientId, IMcpClient> GetAll()
         => _clients.ToFrozenDictionary(kvp => kvp.Key, kvp => kvp.Value.Client);
 
     /// <summary>注销客户端（DisposeAsync 客户端 + 移除记录），返回是否找到</summary>
-    public async Task<bool> TryRemoveAsync(string clientId) {
+    public async Task<bool> TryRemoveAsync(ClientId clientId) {
         while (true) {
             var current = _clients;
             if (!current.TryGetValue(clientId, out var entry)) return false;
@@ -56,10 +56,10 @@ internal sealed class RemoteClientRegistry {
 
     /// <summary>清空所有客户端（逐个 DisposeAsync 后原子替换为空字典）</summary>
     public async Task ClearAllAsync() {
-        var snapshot = ImmutableHamT<string, McpClientEntry>.Empty;
+        var snapshot = ImmutableHamT<ClientId, McpClientEntry>.Empty;
         while (true) {
             var current = _clients;
-            if (Interlocked.CompareExchange(ref _clients, ImmutableHamT<string, McpClientEntry>.Empty, current) == current) { snapshot = current; break; }
+            if (Interlocked.CompareExchange(ref _clients, ImmutableHamT<ClientId, McpClientEntry>.Empty, current) == current) { snapshot = current; break; }
         }
         await Task.WhenAll(snapshot.Values
             .Select(entry => entry.Client.DisposeAsync().AsTask())).ConfigureAwait(false);

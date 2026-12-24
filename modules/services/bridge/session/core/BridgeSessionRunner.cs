@@ -89,7 +89,7 @@ public sealed partial class BridgeSessionRunner : ServiceEntity {
     /// <returns>新创建的会话</returns>
     /// <exception cref="InvalidOperationException">活跃会话数已达上限</exception>
     public Task<BridgeSession> StartSessionAsync(
-        string clientId,
+        ClientId clientId,
         Dictionary<string, string>? metadata = null,
         CancellationToken cancellationToken = default) {
         var activeCount = _registry.CountActive();
@@ -223,7 +223,7 @@ public sealed partial class BridgeSessionRunner : ServiceEntity {
     /// </summary>
     /// <param name="clientId">客户端标识</param>
     /// <returns>会话实例，不存在则返回 null</returns>
-    public BridgeSession? GetByClientId(string clientId) {
+    public BridgeSession? GetByClientId(ClientId clientId) {
         return _registry.GetByClientId(clientId);
     }
 

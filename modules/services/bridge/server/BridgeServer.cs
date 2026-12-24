@@ -192,7 +192,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
     /// </summary>
 
     private async Task HandleWebSocketAsync(HttpListenerContext context, CancellationToken cancellationToken) {
-        var clientId = Guid.NewGuid().ToString("N")[..8];
+        var clientId = ClientId.From(Guid.NewGuid().ToString("N")[..8]);
         try {
             var wsContext = await context.AcceptWebSocketAsync(null).ConfigureAwait(false);
             var webSocket = wsContext.WebSocket;
@@ -208,8 +208,8 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
             }
             await SendWelcomeAsync(clientId, cancellationToken).ConfigureAwait(false);
             _bridgeUIService?.RegisterSession(new BridgeSessionDisplay {
-                SessionId = global::JoinCode.Abstractions.Ids.SessionId.From(clientId),
-                ClientName = clientId,
+                SessionId = global::JoinCode.Abstractions.Ids.SessionId.From(clientId.Value),
+                ClientName = clientId.Value,
                 Status = "connected",
                 ConnectedAt = _clock.GetUtcNowOffset().ToUnixTimeMilliseconds()
             });
@@ -221,8 +221,8 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
         }
     }
 
-    private async Task<string?> ValidateConnectionAsync(
-        HttpListenerContext context, WebSocket webSocket, string clientId, CancellationToken cancellationToken) {
+    private async Task<ClientId?> ValidateConnectionAsync(
+        HttpListenerContext context, WebSocket webSocket, ClientId clientId, CancellationToken cancellationToken) {
         // Verify JWT token if available
         var token = context.Request.Headers["Authorization"]?.Replace("Bearer ", "");
         if (_jwtService is { } jwtService && !string.IsNullOrEmpty(token)) {
@@ -232,7 +232,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
                 await webSocket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Authentication failed", cancellationToken).ConfigureAwait(false);
                 return null;
             }
-            clientId = validationResult.Payload?.Sub ?? clientId;
+            if (!string.IsNullOrWhiteSpace(validationResult.Payload?.Sub)) { clientId = ClientId.From(validationResult.Payload.Sub); }
             _logger?.LogInformation("[BridgeServer] 客户端 JWT 验证通过: {ClientId}", clientId);
         }
         // Check device trust if available
@@ -247,14 +247,14 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
         return clientId;
     }
 
-    private async Task SendWelcomeAsync(string clientId, CancellationToken cancellationToken) {
+    private async Task SendWelcomeAsync(ClientId clientId, CancellationToken cancellationToken) {
         await SendMessageAsync(clientId, new BridgeServerMessage {
             Type = "connected",
             Data = JsonSerializer.SerializeToElement(new BridgeConnectedData { ClientId = clientId, Version = "1.0" }, BridgeJsonContext.Default.BridgeConnectedData)
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task ReceiveMessagesAsync(WebSocket webSocket, string clientId, CancellationToken cancellationToken) {
+    private async Task ReceiveMessagesAsync(WebSocket webSocket, ClientId clientId, CancellationToken cancellationToken) {
         // 接收消息循环（带读超时保护，防对端挂死）
         var wsReadTimeout = GetWsReadTimeout();
         var buffer = new byte[WorkflowConstants.Limits.BufferSizeBytes];
@@ -284,12 +284,12 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
         return wsReadTimeout;
     }
 
-    private async Task CleanupConnectionAsync(string clientId) {
+    private async Task CleanupConnectionAsync(ClientId clientId) {
         if (_sessionRunner != null) {
             var session = _sessionRunner.GetByClientId(clientId);
             if (session != null) await _sessionRunner.StopSessionAsync(session.SessionId).ConfigureAwait(false);
         }
-        _bridgeUIService?.UnregisterSession(global::JoinCode.Abstractions.Ids.SessionId.From(clientId));
+        _bridgeUIService?.UnregisterSession(global::JoinCode.Abstractions.Ids.SessionId.From(clientId.Value));
         _clientRegistry.TryRemove(clientId);
         _logger?.LogInformation("[BridgeServer] 客户端 {ClientId} 已断开", clientId);
     }
@@ -314,7 +314,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
                 break;
 
                 case "/clients":
-                await WriteJsonResponseAsync(response, new BridgeClientsData { Clients = _clientRegistry.GetAllKeys().ToList() }, BridgeJsonContext.Default.BridgeClientsData).ConfigureAwait(false);
+                await WriteJsonResponseAsync(response, new BridgeClientsData { Clients = _clientRegistry.GetAllKeys().Select(c => c.Value).ToList() }, BridgeJsonContext.Default.BridgeClientsData).ConfigureAwait(false);
                 break;
 
                 case "/sessions":
@@ -342,7 +342,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
     /// <summary>
     /// 处理消息
     /// </summary>
-    private async Task HandleMessageAsync(string clientId, string messageJson, CancellationToken cancellationToken) {
+    private async Task HandleMessageAsync(ClientId clientId, string messageJson, CancellationToken cancellationToken) {
         try {
             var message = RelaxedJsonSerializer.Deserialize(messageJson, BridgeJsonContext.Default.BridgeServerMessage);
 
@@ -392,7 +392,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
     /// <summary>
     /// 处理获取文件请求
     /// </summary>
-    private async Task HandleGetFileAsync(string clientId, BridgeServerMessage message, CancellationToken cancellationToken) {
+    private async Task HandleGetFileAsync(ClientId clientId, BridgeServerMessage message, CancellationToken cancellationToken) {
         var path = message.Data?.GetProperty("path").GetString();
 
         if (string.IsNullOrEmpty(path) || !_fileOperationService.FileExists(path)) {
@@ -427,7 +427,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
     /// <summary>
     /// 处理设置选区请求 — 调用 IIdeIntegrationService.SetSelectionAsync 定位光标
     /// </summary>
-    private async Task HandleSetSelectionAsync(string clientId, BridgeServerMessage message, CancellationToken cancellationToken) {
+    private async Task HandleSetSelectionAsync(ClientId clientId, BridgeServerMessage message, CancellationToken cancellationToken) {
         var response = await BuildSetSelectionResponseAsync(message, cancellationToken).ConfigureAwait(false);
         await SendMessageAsync(clientId, response, cancellationToken).ConfigureAwait(false);
     }
@@ -435,7 +435,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
     /// <summary>
     /// 处理执行命令请求 — 调用 ISystemActuator.ExecuteAsync 执行命令
     /// </summary>
-    private async Task HandleExecuteCommandAsync(string clientId, BridgeServerMessage message, CancellationToken cancellationToken) {
+    private async Task HandleExecuteCommandAsync(ClientId clientId, BridgeServerMessage message, CancellationToken cancellationToken) {
         var response = await BuildExecuteCommandResponseAsync(message, cancellationToken).ConfigureAwait(false);
         await SendMessageAsync(clientId, response, cancellationToken).ConfigureAwait(false);
     }
@@ -535,7 +535,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
     /// <param name="clientId">客户端 ID</param>
     /// <param name="message">消息内容</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public async Task SendMessageAsync(string clientId, BridgeServerMessage message, CancellationToken cancellationToken) {
+    public async Task SendMessageAsync(ClientId clientId, BridgeServerMessage message, CancellationToken cancellationToken) {
         if (!_clientRegistry.TryGet(clientId, out var webSocket)) {
             return;
         }

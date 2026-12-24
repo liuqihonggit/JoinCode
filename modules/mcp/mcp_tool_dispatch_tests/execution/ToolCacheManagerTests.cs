@@ -18,12 +18,12 @@ public class ToolCacheKeysTests {
 
     [Fact]
     public void ForClientPrefix_ReturnsCorrectPrefix() {
-        ToolCacheKeys.ForClientPrefix("mcp1").Should().Be("mcp1.");
+        ToolCacheKeys.ForClientPrefix(ClientId.From("mcp1")).Should().Be("mcp1.");
     }
 
     [Fact]
     public void ForClientPrefix_DifferentClients_ReturnDifferentPrefixes() {
-        ToolCacheKeys.ForClientPrefix("mcp1").Should().NotBe(ToolCacheKeys.ForClientPrefix("mcp2"));
+        ToolCacheKeys.ForClientPrefix(ClientId.From("mcp1")).Should().NotBe(ToolCacheKeys.ForClientPrefix(ClientId.From("mcp2")));
     }
 }
 
@@ -182,7 +182,7 @@ public class ToolCacheManagerTests {
         var toolInfo = new ToolInfo { Name = "mcp1.tool1", Description = "Tool 1" };
         _manager.TryGetToolInfo("mcp1.tool1", () => toolInfo, out _);
 
-        _manager.InvalidateClientTools("mcp1", () => ["mcp1.tool1", "mcp2.tool2"]);
+        _manager.InvalidateClientTools(ClientId.From("mcp1"), () => ["mcp1.tool1", "mcp2.tool2"]);
 
         var factoryCalled = false;
         _manager.TryGetToolInfo("mcp1.tool1", () => {
@@ -198,7 +198,7 @@ public class ToolCacheManagerTests {
         var toolInfo = new ToolInfo { Name = "mcp2.tool1", Description = "Tool 1" };
         _manager.TryGetToolInfo("mcp2.tool1", () => toolInfo, out _);
 
-        _manager.InvalidateClientTools("mcp1", () => ["mcp1.tool1", "mcp2.tool1"]);
+        _manager.InvalidateClientTools(ClientId.From("mcp1"), () => ["mcp1.tool1", "mcp2.tool1"]);
 
         var factoryCalled = false;
         _manager.TryGetToolInfo("mcp2.tool1", () => {

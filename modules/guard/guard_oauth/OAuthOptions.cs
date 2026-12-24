@@ -13,7 +13,7 @@ public sealed class OAuthOptions {
     /// <summary>
     /// 客户端 ID
     /// </summary>
-    public string ClientId { get; set; } = string.Empty;
+    public ClientId ClientId { get; set; } = ClientId.Empty;
 
     /// <summary>
     /// 客户端密钥

@@ -44,7 +44,7 @@ public sealed class AuthHandler : ControlRequestHandlerBase {
             Success = validationResult.IsValid,
             Result = validationResult.IsValid
                 ? JsonSerializer.SerializeToElement(
-                    new AuthVerifyResultData { ClientId = validationResult.Payload?.Sub ?? string.Empty, IsValid = true },
+                    new AuthVerifyResultData { ClientId = ClientId.From(validationResult.Payload?.Sub), IsValid = true },
                     BridgeJsonContext.Default.AuthVerifyResultData)
                 : null,
             Error = validationResult.IsValid ? null : validationResult.Error
@@ -82,11 +82,11 @@ public sealed class SessionHandler : ControlRequestHandlerBase {
 
         switch (action) {
             case "create": {
-                var clientId = GetRequiredString(parameters, "clientId");
-                if (string.IsNullOrWhiteSpace(clientId))
+                var clientIdRaw = GetRequiredString(parameters, "clientId");
+                if (string.IsNullOrWhiteSpace(clientIdRaw))
                     return CreateErrorResponse(request, "Missing 'clientId' parameter");
 
-                var session = await _sessionRunner.StartSessionAsync(clientId, cancellationToken: cancellationToken).ConfigureAwait(false);
+                var session = await _sessionRunner.StartSessionAsync(ClientId.From(clientIdRaw), cancellationToken: cancellationToken).ConfigureAwait(false);
                 return CreateSuccessResponse(request, JsonSerializer.SerializeToElement(
                     new SessionManageResultData { SessionId = session.SessionId, Status = session.Status.ToString() },
                     BridgeJsonContext.Default.SessionManageResultData));

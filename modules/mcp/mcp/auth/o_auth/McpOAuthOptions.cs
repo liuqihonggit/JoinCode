@@ -8,7 +8,7 @@ public sealed class McpOAuthOptions {
     /// <summary>
     /// OAuth 客户端 ID
     /// </summary>
-    public string ClientId { get; init; } = string.Empty;
+    public ClientId ClientId { get; init; } = ClientId.Empty;
 
     /// <summary>
     /// OAuth 客户端密钥（机密应用用，公开 PKCE 应用可空）
@@ -48,5 +48,5 @@ public sealed class McpOAuthOptions {
     /// <summary>
     /// 是否已预配置客户端（ClientId、AuthorizationUrl、TokenUrl 均非空时为 true）
     /// </summary>
-    public bool HasPreconfiguredClient => !string.IsNullOrEmpty(ClientId) && !string.IsNullOrEmpty(AuthorizationUrl) && !string.IsNullOrEmpty(TokenUrl);
+    public bool HasPreconfiguredClient => !ClientId.IsEmpty && !string.IsNullOrEmpty(AuthorizationUrl) && !string.IsNullOrEmpty(TokenUrl);
 }

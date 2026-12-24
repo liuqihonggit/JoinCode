@@ -11,7 +11,7 @@ public sealed class BridgeSession {
 
     /// <summary>客户端标识</summary>
     [JsonPropertyName("clientId")]
-    public required string ClientId { get; init; }
+    public required ClientId ClientId { get; init; }
 
     /// <summary>会话创建时间（UTC）</summary>
     [JsonPropertyName("createdAt")]

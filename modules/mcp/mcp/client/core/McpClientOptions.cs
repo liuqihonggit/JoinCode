@@ -207,7 +207,7 @@ public sealed class McpAuthConfigBuilder {
     private string? _bearerToken;
     private string? _username;
     private string? _password;
-    private string? _clientId;
+    private ClientId? _clientId;
     private string? _clientSecret;
     private string? _tokenUrl;
     private List<string> _scopes = [];
@@ -237,7 +237,7 @@ public sealed class McpAuthConfigBuilder {
     /// <param name="clientSecret">客户端密钥。</param>
     /// <param name="tokenUrl">令牌端点 URL。</param>
     /// <returns>当前构建器实例,用于链式调用。</returns>
-    public McpAuthConfigBuilder UseOAuth2(string clientId, string clientSecret, string tokenUrl) { _type = McpAuthType.OAuth2; _clientId = clientId; _clientSecret = clientSecret; _tokenUrl = tokenUrl; return this; }
+    public McpAuthConfigBuilder UseOAuth2(ClientId clientId, string clientSecret, string tokenUrl) { _type = McpAuthType.OAuth2; _clientId = clientId; _clientSecret = clientSecret; _tokenUrl = tokenUrl; return this; }
 
     /// <summary>追加单个 OAuth2 scope。</summary>
     /// <param name="scope">scope 字符串。</param>

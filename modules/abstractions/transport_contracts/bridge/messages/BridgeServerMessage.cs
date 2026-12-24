@@ -25,7 +25,7 @@ public sealed class BridgeServerMessage {
 public sealed class BridgeConnectedData {
     /// <summary>客户端 ID</summary>
     [JsonPropertyName("clientId")]
-    public required string ClientId { get; init; }
+    public required ClientId ClientId { get; init; }
 
     /// <summary>协议版本</summary>
     [JsonPropertyName("version")]

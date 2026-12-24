@@ -109,7 +109,7 @@ public sealed class McpAuthProvidersTests {
     public void Factory_Create_OAuth2_ReturnsOAuth2Provider() {
         var config = new McpAuthConfig {
             Type = McpAuthType.OAuth2,
-            ClientId = "cid",
+            ClientId = ClientId.From("cid"),
             ClientSecret = "csecret",
             TokenUrl = "https://example.com/token"
         };

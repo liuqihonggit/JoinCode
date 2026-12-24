@@ -13,7 +13,7 @@ public sealed record OAuthConfig {
     /// <summary>
     /// 客户端 ID
     /// </summary>
-    public required string ClientId { get; init; }
+    public required ClientId ClientId { get; init; }
 
     /// <summary>
     /// 客户端密钥（可选，用于某些流程）

@@ -35,8 +35,8 @@ public class MonitorMcpTaskExecutorTests : IAsyncDisposable {
             .Setup(x => x.ListResourcesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(OperationResult<IReadOnlyList<McpResource>>.Ok(Array.Empty<McpResource>()));
 
-        var clients = new Dictionary<string, IMcpClient> {
-            ["test-server"] = mcpClientMock.Object
+        var clients = new Dictionary<ClientId, IMcpClient> {
+            [ClientId.From("test-server")] = mcpClientMock.Object
         };
 
         _mcpToolRegistryMock
@@ -82,8 +82,8 @@ public class MonitorMcpTaskExecutorTests : IAsyncDisposable {
             .Setup(x => x.ListResourcesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(OperationResult<IReadOnlyList<McpResource>>.Ok(Array.Empty<McpResource>()));
 
-        var clients = new Dictionary<string, IMcpClient> {
-            ["test-server"] = mcpClientMock.Object
+        var clients = new Dictionary<ClientId, IMcpClient> {
+            [ClientId.From("test-server")] = mcpClientMock.Object
         };
 
         _mcpToolRegistryMock
@@ -114,8 +114,8 @@ public class MonitorMcpTaskExecutorTests : IAsyncDisposable {
             .Setup(x => x.ListResourcesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(OperationResult<IReadOnlyList<McpResource>>.Ok(Array.Empty<McpResource>()));
 
-        var clients = new Dictionary<string, IMcpClient> {
-            ["test-server"] = mcpClientMock.Object
+        var clients = new Dictionary<ClientId, IMcpClient> {
+            [ClientId.From("test-server")] = mcpClientMock.Object
         };
 
         _mcpToolRegistryMock
@@ -150,8 +150,8 @@ public class MonitorMcpTaskExecutorTests : IAsyncDisposable {
             .Setup(x => x.ListResourcesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(OperationResult<IReadOnlyList<McpResource>>.Ok(Array.Empty<McpResource>()));
 
-        var clients = new Dictionary<string, IMcpClient> {
-            ["test-server"] = mcpClientMock.Object
+        var clients = new Dictionary<ClientId, IMcpClient> {
+            [ClientId.From("test-server")] = mcpClientMock.Object
         };
 
         _mcpToolRegistryMock

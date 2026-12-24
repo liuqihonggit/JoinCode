@@ -38,7 +38,7 @@ public sealed partial class RemoteToolRegistrationMiddleware : ServiceEntity, IR
             var toolItems = ctx.ToolsResult.GetData()
                 .Select(tool => {
                     var remoteToolHandler = new RemoteMcpToolDispatch(ctx.ClientId, ctx.Client, tool);
-                    var fullToolName = McpNameNormalizer.BuildMcpToolName(ctx.ClientId, tool.Name);
+                    var fullToolName = McpNameNormalizer.BuildMcpToolName(ctx.ClientId.Value, tool.Name);
                     return (FullToolName: fullToolName, Handler: remoteToolHandler);
                 })
                 .ToList();
@@ -47,7 +47,7 @@ public sealed partial class RemoteToolRegistrationMiddleware : ServiceEntity, IR
 
             var newSpecs = ctx.ToolsResult.GetData()
                 .Select(t => new ToolSpec(
-                    McpNameNormalizer.BuildMcpToolName(ctx.ClientId, t.Name),
+                    McpNameNormalizer.BuildMcpToolName(ctx.ClientId.Value, t.Name),
                     t.Description,
                     t.InputSchema?.ToString()))
                 .ToList();

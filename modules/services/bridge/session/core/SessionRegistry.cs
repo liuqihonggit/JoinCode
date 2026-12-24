@@ -9,7 +9,7 @@ namespace Core.Bridge;
 /// </summary>
 internal sealed class SessionRegistry {
     private readonly ConcurrentDictionary<SessionId, BridgeSession> _sessions = new();
-    private readonly ConcurrentDictionary<string, SessionId> _clientIdToSessionId = new();
+    private readonly ConcurrentDictionary<ClientId, SessionId> _clientIdToSessionId = new();
 
     /// <summary>添加会话 — 同时写入 session 和 client 映射</summary>
     public void Add(BridgeSession session) {
@@ -22,17 +22,17 @@ internal sealed class SessionRegistry {
         => _sessions.TryGetValue(sessionId, out session);
 
     /// <summary>根据 clientId 获取会话</summary>
-    public BridgeSession? GetByClientId(string clientId)
+    public BridgeSession? GetByClientId(ClientId clientId)
         => _clientIdToSessionId.TryGetValue(clientId, out var sessionId)
             ? (_sessions.TryGetValue(sessionId, out var session) ? session : null)
             : null;
 
     /// <summary>移除 client 映射（会话关闭时调用,session 保留在字典中等待清理）</summary>
-    public void RemoveClientMapping(string clientId)
+    public void RemoveClientMapping(ClientId clientId)
         => _clientIdToSessionId.TryRemove(clientId, out _);
 
     /// <summary>检查 clientId 映射的 sessionId 是否匹配</summary>
-    public bool IsClientMappedTo(string clientId, SessionId sessionId)
+    public bool IsClientMappedTo(ClientId clientId, SessionId sessionId)
         => _clientIdToSessionId.TryGetValue(clientId, out var mappedId) && mappedId == sessionId;
 
     /// <summary>移除会话（清理时调用）</summary>

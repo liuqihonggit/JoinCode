@@ -156,7 +156,7 @@ public sealed partial class McpAuthToolHandlers : IAsyncDisposable, IMcpAuthConf
                 .ToList() ?? new List<string>();
 
             var provider = new OAuth2AuthProvider(new OAuth2ProviderOptions {
-                ClientId = client_id,
+                ClientId = ClientId.From(client_id),
                 ClientSecret = client_secret,
                 TokenUrl = token_url,
                 Scopes = scopeList,
@@ -167,7 +167,7 @@ public sealed partial class McpAuthToolHandlers : IAsyncDisposable, IMcpAuthConf
             SetProvider(auth_name, provider);
 
             await PersistAuthConfigAsync(auth_name, McpAuthConfigType.OAuth2, cancellationToken).ConfigureAwait(false);
-            await SaveAuthEntryAsync(new McpAuthEntry { AuthName = auth_name, AuthType = "OAuth2", ClientId = client_id, ClientSecret = client_secret, TokenUrl = token_url, Scopes = scopeList }, cancellationToken).ConfigureAwait(false);
+            await SaveAuthEntryAsync(new McpAuthEntry { AuthName = auth_name, AuthType = "OAuth2", ClientId = ClientId.From(client_id), ClientSecret = client_secret, TokenUrl = token_url, Scopes = scopeList }, cancellationToken).ConfigureAwait(false);
 
             var response = new System.Text.StringBuilder();
             response.AppendLine(L.T(StringKey.OAuth2AuthConfigured, auth_name));

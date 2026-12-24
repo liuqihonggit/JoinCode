@@ -17,7 +17,7 @@ public sealed class BridgeJwtServiceTests {
         await using var sut = CreateSut();
 
         // Act
-        var token = sut.GenerateToken("client-001");
+        var token = sut.GenerateToken(ClientId.From("client-001"));
 
         // Assert
         token.Should().NotBeNullOrEmpty();
@@ -31,7 +31,7 @@ public sealed class BridgeJwtServiceTests {
         await using var sut = CreateSut();
 
         // Act
-        var act = () => sut.GenerateToken("");
+        var act = () => sut.GenerateToken(ClientId.From(""));
 
         // Assert
         act.Should().Throw<ArgumentException>();
@@ -41,7 +41,7 @@ public sealed class BridgeJwtServiceTests {
     public async Task ValidateToken_ShouldReturnValid_WhenTokenIsValid() {
         // Arrange
         await using var sut = CreateSut();
-        var token = sut.GenerateToken("client-002");
+        var token = sut.GenerateToken(ClientId.From("client-002"));
 
         // Act
         var result = sut.ValidateToken(token);
@@ -58,7 +58,7 @@ public sealed class BridgeJwtServiceTests {
     public async Task ValidateToken_ShouldReturnInvalid_WhenTokenIsTampered() {
         // Arrange
         await using var sut = CreateSut();
-        var token = sut.GenerateToken("client-003");
+        var token = sut.GenerateToken(ClientId.From("client-003"));
         // 篡改 payload 段
         var parts = token.Split('.');
         var tamperedToken = $"{parts[0]}.{parts[1][..^3]}XXX.{parts[2]}";
@@ -77,7 +77,7 @@ public sealed class BridgeJwtServiceTests {
         var fakeTime = new FakeTimeProvider();
         await using var sut = CreateSut(timeProvider: fakeTime);
         // 生成一个已过期的 token（1 秒有效期）
-        var token = sut.GenerateToken("client-004", expirationSeconds: 1);
+        var token = sut.GenerateToken(ClientId.From("client-004"), expirationSeconds: 1);
 
         // 推进时间使 token 过期
         fakeTime.Advance(TimeSpan.FromSeconds(2));
@@ -110,7 +110,7 @@ public sealed class BridgeJwtServiceTests {
         // Arrange
         await using var sut = CreateSut();
         // 生成一个有效期 299 秒的 token，使其立即进入刷新窗口（剩余 <= 300 秒）
-        var token = sut.GenerateToken("client-005", expirationSeconds: 299);
+        var token = sut.GenerateToken(ClientId.From("client-005"), expirationSeconds: 299);
 
         // Act
         var result = sut.RefreshToken(token);
@@ -131,7 +131,7 @@ public sealed class BridgeJwtServiceTests {
         // Arrange
         await using var sut = CreateSut();
         // 默认 3600 秒有效期，远超 300 秒刷新窗口
-        var token = sut.GenerateToken("client-006");
+        var token = sut.GenerateToken(ClientId.From("client-006"));
 
         // Act
         var result = sut.RefreshToken(token);
@@ -147,7 +147,7 @@ public sealed class BridgeJwtServiceTests {
         // Arrange
         var fakeTime = new FakeTimeProvider();
         await using var sut = CreateSut(timeProvider: fakeTime);
-        var token = sut.GenerateToken("client-007", expirationSeconds: 1);
+        var token = sut.GenerateToken(ClientId.From("client-007"), expirationSeconds: 1);
 
         // 推进时间使 token 过期
         fakeTime.Advance(TimeSpan.FromSeconds(2));
@@ -163,7 +163,7 @@ public sealed class BridgeJwtServiceTests {
     public async Task IsTokenExpired_ShouldReturnFalse_WhenTokenIsNotExpired() {
         // Arrange
         await using var sut = CreateSut();
-        var token = sut.GenerateToken("client-008");
+        var token = sut.GenerateToken(ClientId.From("client-008"));
 
         // Act
         var result = sut.IsTokenExpired(token);
@@ -176,7 +176,7 @@ public sealed class BridgeJwtServiceTests {
     public async Task GetClaims_ShouldReturnPayload_WhenTokenIsValid() {
         // Arrange
         await using var sut = CreateSut();
-        var token = sut.GenerateToken("client-009");
+        var token = sut.GenerateToken(ClientId.From("client-009"));
 
         // Act
         var parsed = sut.TryGetClaims(token, out var claims);
@@ -208,7 +208,7 @@ public sealed class BridgeJwtServiceTests {
     public async Task RevokeToken_ShouldInvalidateToken() {
         // Arrange
         await using var sut = CreateSut();
-        var token = sut.GenerateToken("client-revoke-001");
+        var token = sut.GenerateToken(ClientId.From("client-revoke-001"));
 
         // 验证 Token 初始有效
         sut.ValidateToken(token).IsValid.Should().BeTrue();
@@ -226,7 +226,7 @@ public sealed class BridgeJwtServiceTests {
     public async Task IsTokenRevoked_ShouldReturnTrue_WhenTokenIsRevoked() {
         // Arrange
         await using var sut = CreateSut();
-        var token = sut.GenerateToken("client-revoke-002");
+        var token = sut.GenerateToken(ClientId.From("client-revoke-002"));
 
         // Act
         sut.RevokeToken(token);
@@ -239,7 +239,7 @@ public sealed class BridgeJwtServiceTests {
     public async Task IsTokenRevoked_ShouldReturnFalse_WhenTokenIsNotRevoked() {
         // Arrange
         await using var sut = CreateSut();
-        var token = sut.GenerateToken("client-revoke-003");
+        var token = sut.GenerateToken(ClientId.From("client-revoke-003"));
 
         // Assert
         sut.IsTokenRevoked(token).Should().BeFalse();
@@ -249,8 +249,8 @@ public sealed class BridgeJwtServiceTests {
     public async Task RevokeToken_ShouldNotAffectOtherTokens() {
         // Arrange
         await using var sut = CreateSut();
-        var token1 = sut.GenerateToken("client-revoke-004a");
-        var token2 = sut.GenerateToken("client-revoke-004b");
+        var token1 = sut.GenerateToken(ClientId.From("client-revoke-004a"));
+        var token2 = sut.GenerateToken(ClientId.From("client-revoke-004b"));
 
         // Act
         sut.RevokeToken(token1);
@@ -265,7 +265,7 @@ public sealed class BridgeJwtServiceTests {
         // Arrange
         var fakeTime = new FakeTimeProvider();
         await using var sut = CreateSut(timeProvider: fakeTime);
-        var token = sut.GenerateToken("client-cleanup-001", expirationSeconds: 1);
+        var token = sut.GenerateToken(ClientId.From("client-cleanup-001"), expirationSeconds: 1);
         sut.RevokeToken(token);
 
         // 推进时间使 Token 过期

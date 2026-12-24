@@ -201,7 +201,7 @@ public sealed class McpCommandTests {
 
         var mcpRegistryMock = new Mock<IMcpToolRegistry>();
         mcpRegistryMock.Setup(r => r.GetAllRemoteClientsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, IMcpClient>().AsReadOnly());
+            .ReturnsAsync(new Dictionary<ClientId, IMcpClient>().AsReadOnly());
         mcpRegistryMock.Setup(r => r.GetLocalToolCountAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(0);
         mcpRegistryMock.Setup(r => r.GetRemoteClientCountAsync(It.IsAny<CancellationToken>()))

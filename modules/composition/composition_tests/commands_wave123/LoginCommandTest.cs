@@ -520,7 +520,7 @@ public sealed class LoginCommandTest {
     public async Task Execute_OAuthEmptyAuthCode_ShowsErrorWithoutTokenSave() {
         var oauthConfig = new OAuthConfig {
             Provider = "openai",
-            ClientId = "client-id",
+            ClientId = ClientId.From("client-id"),
             AuthorizationEndpoint = "https://auth.example.com/authorize",
             TokenEndpoint = "https://auth.example.com/token",
             RedirectUri = "http://localhost:8913/callback",

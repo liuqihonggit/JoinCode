@@ -73,7 +73,7 @@ public sealed partial class OAuthClient : ServiceEntity, IOAuthClient {
         var scope = string.Join(" ", config.Scope);
 
         var queryParams = new Dictionary<string, string> {
-            ["client_id"] = config.ClientId,
+            ["client_id"] = config.ClientId.Value,
             ["response_type"] = "code",
             ["redirect_uri"] = config.RedirectUri,
             ["state"] = state,
@@ -107,7 +107,7 @@ public sealed partial class OAuthClient : ServiceEntity, IOAuthClient {
 
         var requestBody = new Dictionary<string, string> {
             ["grant_type"] = "authorization_code",
-            ["client_id"] = config.ClientId,
+            ["client_id"] = config.ClientId.Value,
             ["code"] = code,
             ["redirect_uri"] = config.RedirectUri
         };
@@ -134,7 +134,7 @@ public sealed partial class OAuthClient : ServiceEntity, IOAuthClient {
 
         var requestBody = new Dictionary<string, string> {
             ["grant_type"] = "refresh_token",
-            ["client_id"] = config.ClientId,
+            ["client_id"] = config.ClientId.Value,
             ["refresh_token"] = refreshToken
         };
 
@@ -158,7 +158,7 @@ public sealed partial class OAuthClient : ServiceEntity, IOAuthClient {
 
         var requestBody = new Dictionary<string, string> {
             ["token"] = token,
-            ["client_id"] = config.ClientId
+            ["client_id"] = config.ClientId.Value
         };
 
         if (!string.IsNullOrEmpty(config.ClientSecret)) {

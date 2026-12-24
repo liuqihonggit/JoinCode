@@ -18,7 +18,7 @@ internal sealed class DshUserQuestionBroker {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Pending> _pending = new(StringComparer.Ordinal);
 
     /// <summary>当前 $events 连接的发送通道（null = 前端未连接/已断开）</summary>
-    private sealed record EventsChannel(Func<JsonElement, Task> Send, string ClientId);
+    private sealed record EventsChannel(Func<JsonElement, Task> Send, ClientId ClientId);
 
     private EventsChannel? _events;
 
@@ -34,7 +34,7 @@ internal sealed class DshUserQuestionBroker {
     /// <summary>$events 流打开时挂接发送通道（连接级单例；旧连接被新连接替换）</summary>
     /// <param name="send">帧值发送委托（宿主闭包绑定 streamId）</param>
     /// <param name="clientId">就绪帧下发的客户端标识</param>
-    internal void Attach(Func<JsonElement, Task> send, string clientId) {
+    internal void Attach(Func<JsonElement, Task> send, ClientId clientId) {
         Volatile.Write(ref _events, new EventsChannel(send, clientId));
         GuiDiag.Log($"[DSH-QUESTION] events stream attached client={clientId}");
     }
@@ -185,7 +185,7 @@ internal sealed class DshUserQuestionBroker {
     /// <param name="eventId">waterfall 帧的 eventId</param>
     /// <param name="outcome">监听器处理结果</param>
     /// <returns>是否结算了一个挂起中的提问</returns>
-    internal async Task<bool> SettleAsync(string clientId, string eventId, DshEventOutcome? outcome) {
+    internal async Task<bool> SettleAsync(ClientId clientId, string eventId, DshEventOutcome? outcome) {
         if (!IsCurrentClient(clientId)) {
             return false;
         }
@@ -270,6 +270,6 @@ internal sealed class DshUserQuestionBroker {
     /// <summary>同步校验回帖客户端是否仍是当前 $events 连接（重连后的旧代际回帖幂等忽略）</summary>
     /// <param name="clientId">回帖声称的客户端标识</param>
     /// <returns>是否为当前连接</returns>
-    private bool IsCurrentClient(string clientId) =>
-        Volatile.Read(ref _events) is { } channel && string.Equals(channel.ClientId, clientId, StringComparison.Ordinal);
+    private bool IsCurrentClient(ClientId clientId) =>
+        Volatile.Read(ref _events) is { } channel && channel.ClientId == clientId;
 }

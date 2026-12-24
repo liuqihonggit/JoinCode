@@ -6,7 +6,7 @@ namespace Core.Agents.Coordinator;
 public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abstractions.Interfaces.IAgentMcpServerManager {
     private readonly IRemoteClientManager _remoteClientManager;
     private readonly ILogger<AgentMcpServerManager>? _logger;
-    private volatile ImmutableHamT<AgentId, List<string>> _agentClients = ImmutableHamT<AgentId, List<string>>.Empty;
+    private volatile ImmutableHamT<AgentId, List<ClientId>> _agentClients = ImmutableHamT<AgentId, List<ClientId>>.Empty;
     private readonly IMcpAuthConfigProvider? _authConfigProvider;
     private readonly IMcpClientFactory? _mcpClientFactory;
 
@@ -37,7 +37,7 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
     /// <returns>初始化结果，包含已连接服务器列表与同步得到的工具名称集合</returns>
     public async Task<JoinCode.Abstractions.Interfaces.AgentMcpServerResult> InitializeAgentMcpServersAsync(
         JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition agentDefinition,
-        IReadOnlyList<string>? parentClientIds = null,
+        IReadOnlyList<ClientId>? parentClientIds = null,
         CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(agentDefinition);
 
@@ -58,7 +58,7 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
             await ConnectDeclaredServersAsync(agentDefinition, cancellationToken).ConfigureAwait(false);
 
         // 合并 parent + agent-specific clients
-        var allClientIds = new List<string>();
+        var allClientIds = new List<ClientId>();
         if (effectiveParentClientIds is not null && effectiveParentClientIds.Count > 0) {
             allClientIds.AddRange(effectiveParentClientIds);
         }
@@ -72,7 +72,7 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
         return result;
     }
 
-    private async Task<IReadOnlyList<string>?> ResolveParentClientIdsAsync(IReadOnlyList<string>? parentClientIds, CancellationToken cancellationToken) {
+    private async Task<IReadOnlyList<ClientId>?> ResolveParentClientIdsAsync(IReadOnlyList<ClientId>? parentClientIds, CancellationToken cancellationToken) {
         if (parentClientIds is not null) return parentClientIds;
         try {
             var allClients = await _remoteClientManager.GetAllClientsAsync(cancellationToken).ConfigureAwait(false);
@@ -86,12 +86,12 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
     private async Task<(
         List<JoinCode.Abstractions.Interfaces.McpConnectedServer> ConnectedServers,
         List<string> AllToolNames,
-        List<string> NewlyCreatedClientIds)> ConnectDeclaredServersAsync(
+        List<ClientId> NewlyCreatedClientIds)> ConnectDeclaredServersAsync(
         JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition agentDefinition,
         CancellationToken cancellationToken) {
         var connectedServers = new List<JoinCode.Abstractions.Interfaces.McpConnectedServer>();
         var allToolNames = new List<string>();
-        var newlyCreatedClientIds = new List<string>();
+        var newlyCreatedClientIds = new List<ClientId>();
 
         foreach (var spec in agentDefinition.McpServers ?? []) {
             try {
@@ -137,7 +137,7 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
         }
     }
 
-    private void SetAgentClients(AgentId key, List<string> value) {
+    private void SetAgentClients(AgentId key, List<ClientId> value) {
         var current = _agentClients;
         while (true) {
             var updated = current.SetItem(key, value);
@@ -146,7 +146,7 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
         }
     }
 
-    private bool TryRemoveAgentClients(AgentId key, [NotNullWhen(true)] out List<string>? value) {
+    private bool TryRemoveAgentClients(AgentId key, [NotNullWhen(true)] out List<ClientId>? value) {
         value = null;
         var current = _agentClients;
         while (current.ContainsKey(key)) {
@@ -158,7 +158,7 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
         return false;
     }
 
-    private async Task<(string? ClientId, bool IsNewlyCreated)> ConnectMcpServerAsync(
+    private async Task<(ClientId? ClientId, bool IsNewlyCreated)> ConnectMcpServerAsync(
         JoinCode.Abstractions.Prompts.ToolPrompts.AgentMcpServerSpec spec,
         CancellationToken cancellationToken) {
         if (spec.InlineConfig is not null)
@@ -170,7 +170,7 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
         return (null, false);
     }
 
-    private async Task<(string ClientId, bool IsNewlyCreated)> ConnectInlineServerAsync(
+    private async Task<(ClientId ClientId, bool IsNewlyCreated)> ConnectInlineServerAsync(
         string name, JoinCode.Abstractions.Prompts.ToolPrompts.AgentMcpServerInlineConfig config,
         CancellationToken cancellationToken) {
         var transportType = McpClientTransportTypeExtensions.FromValue(config.TransportType)
@@ -195,7 +195,7 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
             Auth = authConfig
         };
 
-        var clientId = $"agent-mcp-{name}-{Guid.NewGuid():N}";
+        var clientId = ClientId.From($"agent-mcp-{name}-{Guid.NewGuid():N}");
 
         if (_mcpClientFactory is null)
             throw new InvalidOperationException("[MCP007] IMcpClientFactory 未注册，无法创建 MCP 客户端");
@@ -211,9 +211,9 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
         return (clientId, true);
     }
 
-    private Task<(string ClientId, bool IsNewlyCreated)> ConnectReferencedServerAsync(
+    private Task<(ClientId ClientId, bool IsNewlyCreated)> ConnectReferencedServerAsync(
         string serverName, CancellationToken cancellationToken) {
-        var clientId = $"agent-ref-{serverName}";
+        var clientId = ClientId.From($"agent-ref-{serverName}");
         _logger?.LogInformation("Agent 引用全局 MCP 服务器: {ServerName} (ClientId={ClientId})",
             serverName, clientId);
 

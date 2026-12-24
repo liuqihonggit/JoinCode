@@ -70,9 +70,9 @@ public sealed partial class McpAuthToolHandlers {
             break;
 
             case "OAuth2":
-            if (!string.IsNullOrEmpty(entry.ClientId) && !string.IsNullOrEmpty(entry.ClientSecret) && !string.IsNullOrEmpty(entry.TokenUrl)) {
+            if (entry.ClientId is { IsEmpty: false } clientId && !string.IsNullOrEmpty(entry.ClientSecret) && !string.IsNullOrEmpty(entry.TokenUrl)) {
                 provider = new OAuth2AuthProvider(new OAuth2ProviderOptions {
-                    ClientId = entry.ClientId,
+                    ClientId = clientId,
                     ClientSecret = entry.ClientSecret,
                     TokenUrl = entry.TokenUrl,
                     Scopes = entry.Scopes ?? new List<string>(),

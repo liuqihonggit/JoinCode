@@ -92,8 +92,8 @@ public sealed partial class ToolRegistryAdapter : IMcpToolRegistry {
     /// </summary>
     /// <param name="clientId">客户端标识</param>
     /// <param name="client">MCP 客户端实例</param>
-    public void RegisterRemoteClient(string clientId, IMcpClient client) {
-        ArgumentException.ThrowIfNullOrEmpty(clientId);
+    public void RegisterRemoteClient(ClientId clientId, IMcpClient client) {
+        ArgumentException.ThrowIfNullOrEmpty(clientId.Value);
         ArgumentNullException.ThrowIfNull(client);
 
         _ = _remoteClientManager.RegisterClientAsync(clientId, client, CancellationToken.None).ConfigureAwait(false);
@@ -105,7 +105,7 @@ public sealed partial class ToolRegistryAdapter : IMcpToolRegistry {
     /// <param name="clientId">客户端标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>若注销成功返回 true；否则 false</returns>
-    public Task<bool> UnregisterRemoteClientAsync(string clientId, CancellationToken cancellationToken = default) {
+    public Task<bool> UnregisterRemoteClientAsync(ClientId clientId, CancellationToken cancellationToken = default) {
         return _remoteClientManager.UnregisterClientAsync(clientId, cancellationToken);
     }
 
@@ -115,7 +115,7 @@ public sealed partial class ToolRegistryAdapter : IMcpToolRegistry {
     /// <param name="clientId">客户端标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>MCP 客户端实例；若不存在返回 null</returns>
-    public Task<IMcpClient?> GetRemoteClientAsync(string clientId, CancellationToken cancellationToken = default) {
+    public Task<IMcpClient?> GetRemoteClientAsync(ClientId clientId, CancellationToken cancellationToken = default) {
         return _remoteClientManager.GetClientAsync(clientId, cancellationToken);
     }
 
@@ -124,7 +124,7 @@ public sealed partial class ToolRegistryAdapter : IMcpToolRegistry {
     /// </summary>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>以客户端标识为键的 MCP 客户端只读字典</returns>
-    public Task<IReadOnlyDictionary<string, IMcpClient>> GetAllRemoteClientsAsync(CancellationToken cancellationToken = default) {
+    public Task<IReadOnlyDictionary<ClientId, IMcpClient>> GetAllRemoteClientsAsync(CancellationToken cancellationToken = default) {
         return _remoteClientManager.GetAllClientsAsync(cancellationToken);
     }
 
@@ -134,7 +134,7 @@ public sealed partial class ToolRegistryAdapter : IMcpToolRegistry {
     /// <param name="clientId">客户端标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>远程工具同步结果</returns>
-    public Task<RemoteToolsSyncResult> SyncRemoteToolsAsync(string clientId, CancellationToken cancellationToken = default) {
+    public Task<RemoteToolsSyncResult> SyncRemoteToolsAsync(ClientId clientId, CancellationToken cancellationToken = default) {
         return _remoteClientManager.SyncToolsAsync(clientId, cancellationToken);
     }
 

@@ -7,7 +7,7 @@ public sealed class TelemetrySpanData {
     /// <summary>获取 Span 标识。</summary>
     public SpanId SpanId { get; init; } = SpanId.Empty;
     /// <summary>获取 Trace 标识。</summary>
-    public string TraceId { get; init; } = string.Empty;
+    public TraceId TraceId { get; init; } = TraceId.Empty;
     /// <summary>获取父 Span 标识。</summary>
     public SpanId? ParentSpanId { get; init; }
     /// <summary>获取 Span 类型。</summary>

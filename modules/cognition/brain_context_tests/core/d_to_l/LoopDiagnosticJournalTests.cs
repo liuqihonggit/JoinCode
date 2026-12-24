@@ -7,7 +7,7 @@ public sealed class LoopDiagnosticJournalTests {
         var entry = journal.Record("tool_start", SessionId.From("session1"), 1, 0);
 
         Assert.NotNull(entry.TraceId);
-        Assert.Equal(12, entry.TraceId.Length);
+        Assert.Equal(12, entry.TraceId.Value.Length);
         Assert.Equal("tool_start", entry.EventType);
         entry.SessionId.Should().Be(SessionId.From("session1"));
     }
@@ -56,7 +56,7 @@ public sealed class LoopDiagnosticJournalTests {
         Assert.Equal(6, anomaly.ToolCallCount);
         Assert.Equal(2, anomaly.TriggerCount);
         Assert.Equal(1.234, anomaly.Entropy);
-        Assert.Equal(12, anomaly.TraceId.Length);
+        Assert.Equal(12, anomaly.TraceId.Value.Length);
     }
 
     [Fact]

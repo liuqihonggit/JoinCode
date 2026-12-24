@@ -38,7 +38,7 @@ public interface ITelemetrySpan : IAsyncDisposable {
     SpanId SpanId { get; }
 
     /// <summary>获取追踪标识。</summary>
-    string TraceId { get; }
+    TraceId TraceId { get; }
 
     /// <summary>获取父跨度标识。</summary>
     SpanId? ParentSpanId { get; }

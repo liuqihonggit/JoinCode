@@ -116,6 +116,6 @@ public sealed class TelemetrySpanTests {
         await using var span = service.StartSpan("test");
 
         Assert.False(span.SpanId.IsEmpty);
-        Assert.NotEmpty(span.TraceId);
+        Assert.False(span.TraceId.IsEmpty);
     }
 }

@@ -114,7 +114,7 @@ public sealed class FakeTelemetryService : ITelemetryService {
         public SpanId SpanId => SpanId.From(Guid.Empty.ToString());
 
         /// <summary>获取追踪标识。</summary>
-        public string TraceId => Guid.Empty.ToString();
+        public TraceId TraceId => TraceId.From(Guid.Empty.ToString());
 
         /// <summary>获取父跨度标识。</summary>
         public SpanId? ParentSpanId => null;

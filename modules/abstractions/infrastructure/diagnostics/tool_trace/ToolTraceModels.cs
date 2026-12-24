@@ -6,7 +6,7 @@ public sealed record ToolTraceRecord {
     [JsonPropertyName("ts")] public string Ts { get; init; } = string.Empty;
 
     /// <summary>链路追踪 ID（优先遥测 Span / Activity，缺省为本次调用生成的 16 位十六进制）。</summary>
-    [JsonPropertyName("traceId")] public string TraceId { get; init; } = string.Empty;
+    [JsonPropertyName("traceId")] public TraceId TraceId { get; init; } = TraceId.Empty;
 
     /// <summary>Span ID（可为空）。</summary>
     [JsonPropertyName("spanId")] public SpanId? SpanId { get; init; }

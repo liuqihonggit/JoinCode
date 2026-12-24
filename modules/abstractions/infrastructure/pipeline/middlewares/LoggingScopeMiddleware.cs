@@ -15,7 +15,7 @@ public sealed class LoggingScopeMiddleware<TContext>(
     public async Task InvokeAsync(TContext context, MiddlewareDelegate<TContext> next, CancellationToken ct) {
         var activity = Activity.Current;
         var state = new LogScopeState(
-            activity?.TraceId.ToString(),
+            activity is null ? null : TraceId.From(activity.TraceId.ToString()),
             activity is null ? null : SpanId.From(activity.SpanId.ToString()),
             _objectIdSelector(context));
         using var scope = logger?.BeginScope(state);
@@ -39,7 +39,7 @@ public sealed class StreamLoggingScopeMiddleware<TContext, TEvent>(
         [EnumeratorCancellation] CancellationToken ct) {
         var activity = Activity.Current;
         var state = new LogScopeState(
-            activity?.TraceId.ToString(),
+            activity is null ? null : TraceId.From(activity.TraceId.ToString()),
             activity is null ? null : SpanId.From(activity.SpanId.ToString()),
             _objectIdSelector(context));
         using var scope = logger?.BeginScope(state);

@@ -94,7 +94,7 @@ public sealed class ToolTraceTests {
         string tool, string status, double ms, string? errorCode = null,
         int outputChars = 10, string preview = "ok") => new() {
         Ts = "2026-12-21T00:00:00.0000000+00:00",
-        TraceId = "0123456789abcdef",
+        TraceId = TraceId.From("0123456789abcdef"),
         Tool = tool,
         Group = "file",
         Tier = "primary",

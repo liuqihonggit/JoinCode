@@ -8,7 +8,7 @@ internal sealed class NoOpTelemetrySpan : ITelemetrySpan {
     /// <summary>获取 Span 标识（空操作实现,返回空字符串）</summary>
     public SpanId SpanId => SpanId.Empty;
     /// <summary>获取 Trace 标识（空操作实现,返回空字符串）</summary>
-    public string TraceId => string.Empty;
+    public TraceId TraceId => TraceId.Empty;
     /// <summary>获取父 Span 标识（空操作实现,返回 null）</summary>
     public SpanId? ParentSpanId => null;
     /// <summary>获取 Span 名称</summary>

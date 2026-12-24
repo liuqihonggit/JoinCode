@@ -47,7 +47,7 @@ public abstract class Entity : IAsyncDisposable, ICloneableEntity {
     /// <summary>
     /// 关联的链路追踪ID — 构造时自动捕获 Activity.Current?.TraceId
     /// </summary>
-    public string? TraceId { get; }
+    public TraceId? TraceId { get; }
 
     private bool _disposed;
 
@@ -58,7 +58,9 @@ public abstract class Entity : IAsyncDisposable, ICloneableEntity {
         SessionId = sessionId.IsEmpty ? (SessionContext.Current ?? ObjectId) : sessionId;
         CreatedAt = DateTime.UtcNow;
         LastActivityAt = CreatedAt;
-        TraceId = System.Diagnostics.Activity.Current?.TraceId.ToString();
+        TraceId = System.Diagnostics.Activity.Current is { } activity
+            ? TraceId.From(activity.TraceId.ToString())
+            : null;
         ObjectIdManager.Register(this, ObjectId);
         if (registerToSessionRouter)
             SessionRouter.GetOrCreateScope(SessionId).Register(this);

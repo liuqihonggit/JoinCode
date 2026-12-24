@@ -16,7 +16,7 @@ public sealed class TelemetrySpan : ITelemetrySpan {
     /// <summary>Span 标识</summary>
     public SpanId SpanId => SpanId.From(_activity.SpanId.ToString());
     /// <summary>Trace 标识</summary>
-    public string TraceId => _activity.TraceId.ToString();
+    public TraceId TraceId => TraceId.From(_activity.TraceId.ToString());
     /// <summary>父 Span 标识</summary>
     public SpanId? ParentSpanId => SpanId.From(_activity.ParentSpanId.ToString());
     /// <summary>Span 名称</summary>
@@ -108,7 +108,7 @@ public sealed class TelemetrySpan : ITelemetrySpan {
         return new TelemetrySpanData {
             Name = _activity.DisplayName,
             SpanId = SpanId.From(_activity.SpanId.ToString()),
-            TraceId = _activity.TraceId.ToString(),
+            TraceId = TraceId.From(_activity.TraceId.ToString()),
             ParentSpanId = SpanId.From(_activity.ParentSpanId.ToString()),
             Kind = _kind,
             Status = Status,

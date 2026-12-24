@@ -152,7 +152,7 @@ public sealed record DiagnosticLogEntry {
     /// <summary>
     /// 追踪ID — 每条日志唯一标识，用于构建追踪链
     /// </summary>
-    public string TraceId { get; init; } = Guid.NewGuid().ToString("N")[..12];
+    public TraceId TraceId { get; init; } = TraceId.From(Guid.NewGuid().ToString("N")[..12]);
 
     /// <summary>是否为异常事件（如工具错误、循环检测触发）</summary>
     public bool IsAnomaly { get; init; }
@@ -175,7 +175,7 @@ public sealed record DiagnosticLogEntryDto {
     public required string Session { get; init; }
     /// <summary>追踪ID — 每条日志唯一标识，用于构建追踪链</summary>
     [JsonPropertyName("trace")]
-    public required string Trace { get; init; }
+    public required TraceId Trace { get; init; }
     /// <summary>是否为异常事件（仅 true 时输出，null 时由 WhenWritingNull 忽略）</summary>
     [JsonPropertyName("anomaly")]
     public bool? Anomaly { get; init; }

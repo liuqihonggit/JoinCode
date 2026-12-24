@@ -115,7 +115,7 @@ public sealed class ToolTraceScope {
     private readonly string? _bot;
     private string _group;
     private string _tier;
-    private string? _traceId;
+    private TraceId? _traceId;
     private SpanId? _spanId;
 
     private ToolTraceScope() {
@@ -186,8 +186,8 @@ public sealed class ToolTraceScope {
             var output = ToolTraceSanitizer.CaptureOutput(result.GetTextContent(), FeatureFlagCatalog.GetInt("ToolTrace.MaxResultChars"));
             var status = forcedStatus ?? (result.IsError ? "error" : "ok");
             var traceId = _traceId
-                ?? Activity.Current?.TraceId.ToHexString()
-                ?? Guid.NewGuid().ToString("N")[..16];
+                ?? (Activity.Current is { } activity ? TraceId.From(activity.TraceId.ToHexString()) : null)
+                ?? TraceId.From(Guid.NewGuid().ToString("N")[..16]);
             var record = new ToolTraceRecord {
                 Ts = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
                 TraceId = traceId,

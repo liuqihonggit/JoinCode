@@ -43,7 +43,7 @@ public sealed partial class SandboxManager {
     /// <summary>
     /// 填充沙箱环境变量（JCC_SANDBOX_ROOT/NO_NETWORK/ALLOWED_PATHS）
     /// </summary>
-    private static void PopulateSandboxEnvVars(Dictionary<string, string> envVars, ISandboxProvider provider, string sandboxId) {
+    private static void PopulateSandboxEnvVars(Dictionary<string, string> envVars, ISandboxProvider provider, SandboxId sandboxId) {
         var sandboxInfo = provider.GetSandboxInfo(sandboxId);
         if (sandboxInfo is null) return;
 
@@ -185,7 +185,7 @@ public sealed partial class SandboxManager {
 
     private async Task<AbstractionsSandboxExecutionResult?> TryExecuteInActiveSandboxAsync(
         ISandboxProvider? activeProvider,
-        string? activeSandboxId,
+        SandboxId? activeSandboxId,
         ExecutionId executionId,
         string command,
         TimeSpan configuredTimeout,

@@ -22,9 +22,9 @@ internal readonly struct SandboxProviderRef {
     /// <summary>异步创建沙箱。</summary>
     public Task<SandboxInfo> CreateSandboxAsync(SandboxOptions options, CancellationToken ct = default) => _provider.CreateSandboxAsync(options, ct);
     /// <summary>异步销毁沙箱。</summary>
-    public Task DestroySandboxAsync(string sandboxId, CancellationToken ct = default) => _provider.DestroySandboxAsync(sandboxId, ct);
+    public Task DestroySandboxAsync(SandboxId sandboxId, CancellationToken ct = default) => _provider.DestroySandboxAsync(sandboxId, ct);
     /// <summary>获取沙箱信息。</summary>
-    public SandboxInfo? GetSandboxInfo(string sandboxId) => _provider.GetSandboxInfo(sandboxId);
+    public SandboxInfo? GetSandboxInfo(SandboxId sandboxId) => _provider.GetSandboxInfo(sandboxId);
     /// <summary>解析沙箱内路径。</summary>
-    public string ResolvePath(string path, string sandboxId) => _provider.ResolvePath(path, sandboxId);
+    public string ResolvePath(string path, SandboxId sandboxId) => _provider.ResolvePath(path, sandboxId);
 }

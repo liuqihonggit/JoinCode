@@ -14,7 +14,7 @@ namespace Composition.Tests.Commands;
 public sealed class SandboxToggleCommandTest {
     private static SandboxInfo CreateInfo(string rootPath = @"C:\sandbox-root") => new() {
         Type = SandboxType.Soft,
-        SandboxId = "sb-1",
+        SandboxId = JoinCode.Abstractions.Ids.SandboxId.From("sb-1"),
         RootPath = rootPath,
         EnteredAt = new DateTime(2026, 1, 1, 10, 0, 0),
         IsRestricted = true,

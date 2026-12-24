@@ -1,4 +1,4 @@
-﻿namespace Hands.Shell.Tests.Core;
+namespace Hands.Shell.Tests.Core;
 
 /// <summary>
 /// ShellSandboxPolicy 测试 — settings 驱动的 per-command 沙箱门控在 Shell 链路的落点：
@@ -168,7 +168,7 @@ public class ShellSandboxPolicyTest {
         public SandboxType ActiveSandboxType => SandboxType.Bubblewrap;
         public bool IsInSandbox => InSandbox;
         public SandboxInfo? CurrentSandbox => null;
-        public string? CurrentSandboxId => null;
+        public SandboxId? CurrentSandboxId => null;
         public SandboxHealthState HealthState => SandboxHealthState.Healthy;
         public bool CanWrapCommand => SupportsWrap;
 
@@ -196,9 +196,9 @@ public class ShellSandboxPolicyTest {
         public Task SwitchProviderAsync(SandboxType type, CancellationToken ct = default) => throw new NotSupportedException();
         public string ResolvePath(string path) => path;
         public Task<SandboxInfo> CreateSandboxAsync(SandboxType type, SandboxOptions options, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task DestroySandboxAsync(string sandboxId, CancellationToken ct = default) => throw new NotSupportedException();
-        public SandboxInfo? GetSandboxInfo(string sandboxId) => null;
-        public string ResolvePath(string path, string sandboxId) => path;
+        public Task DestroySandboxAsync(SandboxId sandboxId, CancellationToken ct = default) => throw new NotSupportedException();
+        public SandboxInfo? GetSandboxInfo(SandboxId sandboxId) => null;
+        public string ResolvePath(string path, SandboxId sandboxId) => path;
         public Task<SandboxDegradationResult> TryEnterWithFallbackAsync(SandboxOptions options, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<SandboxExecutionResult> ExecuteInSandboxAsync(string command, SandboxExecutionOptions options, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<SandboxExecutionResult> ContinueExecutionAsync(ExecutionId executionId, string action, CancellationToken ct = default) => throw new NotSupportedException();

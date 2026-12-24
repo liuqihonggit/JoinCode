@@ -15,8 +15,8 @@ public sealed class SoftSandboxProviderTests {
         var info = await _sut.CreateSandboxAsync(options).ConfigureAwait(true);
 
         info.Should().NotBeNull();
-        info.SandboxId.Should().NotBeNullOrEmpty();
-        info.SandboxId.Length.Should().Be(12);
+        info.SandboxId.Value.Should().NotBeNullOrEmpty();
+        info.SandboxId.Value.Length.Should().Be(12);
         info.Type.Should().Be(SandboxType.Soft);
 
         await _sut.DestroySandboxAsync(info.SandboxId).ConfigureAwait(true);
@@ -84,7 +84,7 @@ public sealed class SoftSandboxProviderTests {
 
     [Fact]
     public async Task IsPathInSandboxAsync_InvalidSandboxId_ShouldReturnFalse() {
-        var result = await _sut.IsPathInSandboxAsync("/some/path", "nonexistent-id").ConfigureAwait(true);
+        var result = await _sut.IsPathInSandboxAsync("/some/path", SandboxId.From("nonexistent-id")).ConfigureAwait(true);
 
         result.Should().BeFalse();
     }
@@ -118,7 +118,7 @@ public sealed class SoftSandboxProviderTests {
 
     [Fact]
     public async Task ResolvePath_InvalidSandboxId_ShouldThrowInvalidOperationException() {
-        var act = () => _sut.ResolvePath("file.txt", "nonexistent-id");
+        var act = () => _sut.ResolvePath("file.txt", SandboxId.From("nonexistent-id"));
 
         act.Should().Throw<InvalidOperationException>();
     }
@@ -135,7 +135,7 @@ public sealed class SoftSandboxProviderTests {
 
     [Fact]
     public async Task DestroySandboxAsync_NonExistentSandbox_ShouldNotThrow() {
-        var act = async () => await _sut.DestroySandboxAsync("nonexistent-id").ConfigureAwait(true);
+        var act = async () => await _sut.DestroySandboxAsync(SandboxId.From("nonexistent-id")).ConfigureAwait(true);
 
         await act.Should().NotThrowAsync().ConfigureAwait(true);
     }

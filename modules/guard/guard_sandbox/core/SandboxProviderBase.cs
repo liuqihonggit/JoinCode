@@ -9,7 +9,7 @@ public abstract class SandboxProviderBase : ISandboxProvider {
     private protected readonly ILogger? Logger;
     private protected readonly IClockService Clock;
     private protected readonly ITelemetryService? TelemetryService;
-    private volatile ImmutableHamT<string, SandboxInfo> _sandboxes = ImmutableHamT<string, SandboxInfo>.Empty;
+    private volatile ImmutableHamT<SandboxId, SandboxInfo> _sandboxes = ImmutableHamT<SandboxId, SandboxInfo>.Empty;
     private int _disposed;
 
     /// <inheritdoc/>
@@ -40,7 +40,7 @@ public abstract class SandboxProviderBase : ISandboxProvider {
         ArgumentNullException.ThrowIfNull(options);
 
         var effectiveType = DetermineEffectiveType(options.Type);
-        var sandboxId = Guid.NewGuid().ToString("N")[..12];
+        var sandboxId = SandboxId.From(Guid.NewGuid().ToString("N")[..12]);
         var rootPath = ResolveRootPath(options, sandboxId);
 
         await EnsureRootPathExistsAsync(rootPath, ct).ConfigureAwait(false);
@@ -70,7 +70,7 @@ public abstract class SandboxProviderBase : ISandboxProvider {
     }
 
     /// <inheritdoc/>
-    public async Task DestroySandboxAsync(string sandboxId, CancellationToken ct = default) {
+    public async Task DestroySandboxAsync(SandboxId sandboxId, CancellationToken ct = default) {
         if (!TryRemoveSandbox(sandboxId, out var info)) {
             Logger?.LogWarning("[Sandbox:{Type}] 沙箱 '{Id}' 不存在", SandboxType, sandboxId);
             return;
@@ -87,12 +87,12 @@ public abstract class SandboxProviderBase : ISandboxProvider {
     }
 
     /// <inheritdoc/>
-    public SandboxInfo? GetSandboxInfo(string sandboxId) {
+    public SandboxInfo? GetSandboxInfo(SandboxId sandboxId) {
         return _sandboxes.TryGetValue(sandboxId, out var info) ? info : null;
     }
 
     /// <inheritdoc/>
-    public string ResolvePath(string path, string sandboxId) {
+    public string ResolvePath(string path, SandboxId sandboxId) {
         if (!_sandboxes.TryGetValue(sandboxId, out var info)) {
             throw new InvalidOperationException($"[GRD010] 沙箱 '{sandboxId}' 不存在");
         }
@@ -105,7 +105,7 @@ public abstract class SandboxProviderBase : ISandboxProvider {
     }
 
     /// <inheritdoc/>
-    public Task<bool> IsPathInSandboxAsync(string path, string sandboxId, CancellationToken ct = default) {
+    public Task<bool> IsPathInSandboxAsync(string path, SandboxId sandboxId, CancellationToken ct = default) {
         if (!_sandboxes.TryGetValue(sandboxId, out var info)) {
             return Task.FromResult(false);
         }
@@ -136,7 +136,7 @@ public abstract class SandboxProviderBase : ISandboxProvider {
         return new ValueTask(Task.WhenAll(tasks));
     }
 
-    private void SetSandbox(string sandboxId, SandboxInfo info) {
+    private void SetSandbox(SandboxId sandboxId, SandboxInfo info) {
         var current = _sandboxes;
         while (true) {
             var updated = current.SetItem(sandboxId, info);
@@ -145,7 +145,7 @@ public abstract class SandboxProviderBase : ISandboxProvider {
         }
     }
 
-    private bool TryRemoveSandbox(string sandboxId, [NotNullWhen(true)] out SandboxInfo? info) {
+    private bool TryRemoveSandbox(SandboxId sandboxId, [NotNullWhen(true)] out SandboxInfo? info) {
         info = null;
         var current = _sandboxes;
         while (current.ContainsKey(sandboxId)) {
@@ -176,9 +176,9 @@ public abstract class SandboxProviderBase : ISandboxProvider {
         return SandboxType;
     }
 
-    private protected virtual string ResolveRootPath(SandboxOptions options, string sandboxId) {
+    private protected virtual string ResolveRootPath(SandboxOptions options, SandboxId sandboxId) {
         return options.SandboxRoot
-               ?? Path.Combine(Path.GetTempPath(), "jcc-sandbox", sandboxId);
+               ?? Path.Combine(Path.GetTempPath(), "jcc-sandbox", sandboxId.Value);
     }
 
     private protected virtual Task EnsureRootPathExistsAsync(string rootPath, CancellationToken ct) {
@@ -219,6 +219,6 @@ public abstract class SandboxProviderBase : ISandboxProvider {
         => TelemetryService?.RecordCount("sandbox.operation.count", new Dictionary<string, string> { ["operation"] = operation, ["type"] = type }, description: "Sandbox operation count");
 
     /// <inheritdoc/>
-    public virtual Task<ProviderExecutionResult?> ExecuteAsync(string sandboxId, string command, string? workingDirectory, int timeoutMs, CancellationToken ct)
+    public virtual Task<ProviderExecutionResult?> ExecuteAsync(SandboxId sandboxId, string command, string? workingDirectory, int timeoutMs, CancellationToken ct)
         => Task.FromResult<ProviderExecutionResult?>(null);
 }

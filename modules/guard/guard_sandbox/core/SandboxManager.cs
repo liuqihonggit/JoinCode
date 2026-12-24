@@ -11,7 +11,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
     private readonly IFileSystem _fs;
     private readonly SandboxIpcClient? _ipcClient;
     private volatile ImmutableHamT<ExecutionId, SandboxActiveExecution> _activeExecutions = ImmutableHamT<ExecutionId, SandboxActiveExecution>.Empty;
-    private volatile ImmutableHamT<string, ISandboxProvider> _sandboxToProvider = ImmutableHamT<string, ISandboxProvider>.Empty;
+    private volatile ImmutableHamT<SandboxId, ISandboxProvider> _sandboxToProvider = ImmutableHamT<SandboxId, ISandboxProvider>.Empty;
     private readonly SandboxType[] _fallbackOrder;
 
     /// <summary>
@@ -120,7 +120,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
     public SandboxInfo? CurrentSandbox => _lifecycleActor.CurrentSandbox;
 
     /// <inheritdoc/>
-    public string? CurrentSandboxId => _lifecycleActor.ActiveSandboxId;
+    public SandboxId? CurrentSandboxId => _lifecycleActor.ActiveSandboxId;
 
     /// <inheritdoc/>
     public SandboxHealthState HealthState => _lifecycleActor.HealthState;
@@ -308,7 +308,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
     }
 
     /// <inheritdoc/>
-    public async Task DestroySandboxAsync(string sandboxId, CancellationToken ct = default) {
+    public async Task DestroySandboxAsync(SandboxId sandboxId, CancellationToken ct = default) {
         if (ResolveProviderBySandboxId(sandboxId) is { } provider) {
             await provider.DestroySandboxAsync(sandboxId, ct).ConfigureAwait(false);
             TryRemoveSandboxToProvider(sandboxId);
@@ -319,13 +319,13 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
     }
 
     /// <inheritdoc/>
-    public SandboxInfo? GetSandboxInfo(string sandboxId) {
+    public SandboxInfo? GetSandboxInfo(SandboxId sandboxId) {
         var provider = ResolveProviderBySandboxId(sandboxId);
         return provider?.GetSandboxInfo(sandboxId);
     }
 
     /// <inheritdoc/>
-    public string ResolvePath(string path, string sandboxId) {
+    public string ResolvePath(string path, SandboxId sandboxId) {
         if (ResolveProviderBySandboxId(sandboxId) is { } provider) {
             return provider.ResolvePath(path, sandboxId);
         }
@@ -338,7 +338,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
     /// O(1)查找sandboxId对应的provider — 先查冗余索引,miss时fallback线性遍历并补建索引。
     /// 返回借用句柄(SandboxProviderRef),调用方仅借用不释放,消除 JCC9305 误报。
     /// </summary>
-    private SandboxProviderRef? ResolveProviderBySandboxId(string sandboxId) {
+    private SandboxProviderRef? ResolveProviderBySandboxId(SandboxId sandboxId) {
         if (_sandboxToProvider.TryGetValue(sandboxId, out var provider)) {
             return new SandboxProviderRef(provider);
         }
@@ -490,7 +490,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
         return false;
     }
 
-    private void SetSandboxToProvider(string sandboxId, ISandboxProvider provider) {
+    private void SetSandboxToProvider(SandboxId sandboxId, ISandboxProvider provider) {
         var current = _sandboxToProvider;
         while (true) {
             var updated = current.SetItem(sandboxId, provider);
@@ -499,7 +499,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
         }
     }
 
-    private void TryRemoveSandboxToProvider(string sandboxId) {
+    private void TryRemoveSandboxToProvider(SandboxId sandboxId) {
         var current = _sandboxToProvider;
         while (current.ContainsKey(sandboxId)) {
             var updated = current.Remove(sandboxId);

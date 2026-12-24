@@ -13,7 +13,7 @@ public class SandboxProviderFallbackTests {
         mock.Setup(p => p.CreateSandboxAsync(It.IsAny<SandboxOptions>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((SandboxOptions options, CancellationToken _) => new SandboxInfo {
                 Type = type,
-                SandboxId = type.ToValue(),
+                SandboxId = JoinCode.Abstractions.Ids.SandboxId.From(type.ToValue()),
                 RootPath = Path.GetTempPath(),
                 EnteredAt = DateTime.UtcNow,
                 IsRestricted = false,

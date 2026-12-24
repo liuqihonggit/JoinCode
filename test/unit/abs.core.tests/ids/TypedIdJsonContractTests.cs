@@ -428,6 +428,45 @@ public sealed class TypedIdJsonContractTests {
         ToolCallId.TryParse("call_y", out var parsed).Should().BeTrue();
         parsed.Should().Be(ToolCallId.From("call_y"));
     }
+
+    internal sealed record SandboxRef {
+        public SandboxId? SandboxId { get; init; }
+    }
+
+    [Fact]
+    public void SandboxId_Serializes_AsBareString() {
+        var dto = new SandboxRef { SandboxId = SandboxId.From("abcdef123456") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.SandboxRef);
+        json.Should().Be("""{"sandboxId":"abcdef123456"}""");
+    }
+
+    [Fact]
+    public void SandboxId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"sandboxId":"sb-1"}""", PaneIdTestJsonContext.Default.SandboxRef);
+        dto.Should().NotBeNull();
+        dto.SandboxId.Should().Be(SandboxId.From("sb-1"));
+        var empty = JsonSerializer.Deserialize("""{"sandboxId":null}""", PaneIdTestJsonContext.Default.SandboxRef);
+        empty!.SandboxId.Should().BeNull();
+    }
+
+    [Fact]
+    public void SandboxId_NonStringOrBlankJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"sandboxId":123}""", PaneIdTestJsonContext.Default.SandboxRef);
+        nonString.Should().Throw<JsonException>();
+        var blank = () => JsonSerializer.Deserialize("""{"sandboxId":" "}""", PaneIdTestJsonContext.Default.SandboxRef);
+        blank.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void SandboxId_FromParseTryParse_RejectsBlank() {
+        var fromBlank = () => SandboxId.From(" ");
+        fromBlank.Should().Throw<ArgumentException>();
+        SandboxId.TryParse(null, out _).Should().BeFalse();
+        SandboxId.TryParse("", out _).Should().BeFalse();
+        SandboxId.TryParse("sb-2", out var parsed).Should().BeTrue();
+        parsed.Should().Be(SandboxId.From("sb-2"));
+        SandboxId.From("sb-3").ToString().Should().Be("sb-3");
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -442,4 +481,5 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.ExecutionRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.ToolUseRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.ToolCallRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.SandboxRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

@@ -93,54 +93,6 @@ public partial class GitHubToolHandlers {
     }
 
     /// <summary>
-    /// 计算字符预算内可显示的最大行数 — 行数主约束 与 字符安全阀 取交集
-    /// <para>从第0行起累计字符,超过 charThreshold 则停止;至少返回1行避免空输出</para>
-    /// </summary>
-    private static int ComputeMaxLinesWithinCharBudget(IReadOnlyList<(int Start, int Length)> ranges, int pageSize, int charThreshold) {
-        var limit = Math.Min(pageSize, ranges.Count);
-        var accumChars = 0;
-        for (var i = 0; i < limit; i++) {
-            accumChars += ranges[i].Length + 1; // +1 for newline
-            if (accumChars > charThreshold) return Math.Max(i, 1);
-        }
-        return limit;
-    }
-
-    /// <summary>
-    /// 为多行输出加行号(单行不加,保持简洁)
-    /// </summary>
-    private static string AddLineNumbersIfMultiLine(string output, int effectiveSkip, bool compactLinePrefix, bool addLineNumbers) {
-        if (!addLineNumbers) return output;
-        var ranges = LineSpanIndexer.BuildLineRanges(output.AsSpan());
-        if (ranges.Count <= 1) return output;
-        var sb = new StringBuilder(output.Length + ranges.Count * 8);
-        var span = output.AsSpan();
-        for (var i = 0; i < ranges.Count; i++) {
-            var (start, length) = ranges[i];
-            var line = span.Slice(start, length).ToString();
-            sb.Append(LineNumberFormatter.Format(effectiveSkip + i + 1, line, compactLinePrefix));
-            sb.Append('\n');
-        }
-        return sb.ToString();
-    }
-
-    /// <summary>
-    /// 跳过前 N 行 — 偏移量分页
-    /// </summary>
-    private static string SkipLines(string output, int skipCount) {
-        if (skipCount <= 0) return output;
-        var ranges = LineSpanIndexer.BuildLineRanges(output.AsSpan());
-        if (skipCount >= ranges.Count) return $"[已跳过全部 {ranges.Count} 行，无更多内容]";
-        var sb = new StringBuilder(output.Length - ranges[skipCount - 1].Start);
-        var span = output.AsSpan();
-        for (var i = skipCount; i < ranges.Count; i++) {
-            sb.Append(span.Slice(ranges[i].Start, ranges[i].Length));
-            sb.Append('\n');
-        }
-        return sb.ToString();
-    }
-
-    /// <summary>
     /// 获取输出截断阈值 — JCC_MAX_OUTPUT_CHARS 环境变量(默认 30000, 对齐 bash)
     /// </summary>
     private static int GetMaxOutputChars() {

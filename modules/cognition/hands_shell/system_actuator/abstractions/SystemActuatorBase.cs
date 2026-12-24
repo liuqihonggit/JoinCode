@@ -126,13 +126,6 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
         ImmutableInterlocked.Update(ref _capabilityCache, d => d.SetItem(capability.Kind, capability));
     }
 
-    /// <summary>
-    /// 重置缓存 — 仅用于测试
-    /// </summary>
-    internal static void ResetCapabilityCache() {
-        Volatile.Write(ref _capabilityCache, ImmutableHamT<SystemActuatorKind, SystemActuatorCapability>.Empty);
-    }
-
     #endregion
 
     #region ISystemActuator — 子类必须实现

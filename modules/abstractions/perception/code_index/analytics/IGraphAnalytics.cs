@@ -18,12 +18,6 @@ public interface IGraphAnalytics {
     Task<IReadOnlyList<HubNodeInfo>> GetHubNodesAsync(int topN, CancellationToken ct);
 
     /// <summary>
-    /// 死代码检测 — 找出从未被调用的非入口方法(无调用方的非 public 方法)
-    /// 对齐 code-review-graph 的 dead code detection
-    /// </summary>
-    Task<IReadOnlyList<DeadCodeEntry>> DetectDeadCodeAsync(CancellationToken ct);
-
-    /// <summary>
     /// 提取子图 — 以指定符号为中心,提取 N 跳范围内的调用图子图
     /// 对齐 code-review-graph 的 subgraph extraction
     /// </summary>

@@ -2,8 +2,6 @@ namespace Core.Query.Perception;
 
 /// <summary>感知独立进程端点与可用性。</summary>
 internal sealed record PerceptionDaemonEndpoint(string? BaseUrl, bool Available, string Detail) {
-    /// <summary>不可用端点。</summary>
-    public static PerceptionDaemonEndpoint Unavailable(string detail) => new(null, false, detail);
 }
 
 /// <summary>

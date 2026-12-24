@@ -206,24 +206,6 @@ public sealed class ModelListFetcher : IModelListFetcher {
     }
 
     /// <summary>
-    /// 解析 JSON 对象中的字符串数组属性 — 返回只读列表，属性不存在或非数组时返回空
-    /// </summary>
-    private static IReadOnlyList<string> ParseStringArray(JsonElement item, string propertyName) {
-        if (!item.TryGetProperty(propertyName, out var prop) || prop.ValueKind != JsonValueKind.Array)
-            return [];
-
-        var list = new List<string>();
-        foreach (var el in prop.EnumerateArray()) {
-            if (el.ValueKind == JsonValueKind.String) {
-                var s = el.GetString();
-                if (!string.IsNullOrEmpty(s))
-                    list.Add(s);
-            }
-        }
-        return list;
-    }
-
-    /// <summary>
     /// 过滤字符串数组中的 null 和空字符串 — 返回只读列表，null 输入返回空
     /// </summary>
     private static IReadOnlyList<string> FilterNonEmpty(string[]? source) {

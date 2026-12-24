@@ -371,16 +371,6 @@ partial class Program {
     }
 
     /// <summary>
-    /// 写入结构化 JSON 错误到 stderr — 供 JSON 模式下的异常捕获链使用
-    /// </summary>
-    private static void WriteJsonError(Cli.Output.CliStructuredError error) {
-        var contract = new Cli.Output.CliOutputContract(
-            jsonMode: true,
-            jsonContext: Cli.Output.CliOutputJsonContext.Default);
-        contract.WriteError(error);
-    }
-
-    /// <summary>
     /// 写入结构化错误到 stdout — Bug 14: 支持 JSON 信封和 NDJSON 事件两种格式
     /// <para>JSON 模式: 输出 {ok:false, error:{...}} 信封</para>
     /// <para>NDJSON 模式: 输出 {type:"error", data:{error:{...}}} 事件</para>

@@ -83,7 +83,4 @@ public sealed class SyncDisposeOnAsyncDisposableRule : AnalyzerRuleBase<SyncDisp
             return identifier.Identifier.ValueText;
         return string.Empty;
     }
-
-    /// <summary>BCL 白名单已移除 — BCL 调用通过 lib/bcl_bridge/ 隔离区封装，分析器不扫描隔离区</summary>
-    private static bool IsWhitelistedDualInterface(INamedTypeSymbol type) => false;
 }

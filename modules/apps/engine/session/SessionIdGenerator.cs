@@ -15,37 +15,4 @@ public static class SessionIdGenerator {
         // T10：委托统一工厂 — 五段式 {日期}-{项目名}-{分支}-parent-{ObjectId全局递增数}
         return global::Core.Utils.SessionIdFactory.CreateParent(workingDirectory, createdAt);
     }
-
-    /// <summary>获取当前 git 分支名 — 失败返回 null</summary>
-    private static string? GetCurrentBranch(string workingDir) {
-        try {
-            var psi = new System.Diagnostics.ProcessStartInfo("git", "rev-parse --abbrev-ref HEAD") {
-                WorkingDirectory = workingDir,
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            using var p = System.Diagnostics.Process.Start(psi);
-            if (p is null) return null;
-            var branch = p.StandardOutput.ReadToEnd().Trim();
-            p.WaitForExit(3000);
-            if (p.ExitCode != 0) return null;
-            return string.IsNullOrEmpty(branch) || branch == "HEAD" ? null : branch;
-        } catch (Exception ex) {
-            System.Diagnostics.Debug.WriteLine($"[SessionIdGenerator] git 分支获取失败: {ex.Message}");
-            return null;
-        }
-    }
-
-    /// <summary>清理路径非法字符 — 文件夹名不能含 / \ : * ? " &lt; &gt; |</summary>
-    private static string SanitizeForPath(string? value) {
-        if (string.IsNullOrEmpty(value)) return string.Empty;
-        var invalid = Path.GetInvalidFileNameChars();
-        var sb = new StringBuilder(value.Length);
-        foreach (var c in value) {
-            if (Array.IndexOf(invalid, c) < 0)
-                sb.Append(c);
-        }
-        return sb.ToString();
-    }
 }

@@ -68,9 +68,6 @@ internal sealed partial class DownloadStateMachine : IDisposable {
             _ => throw new ArgumentOutOfRangeException(nameof(op), op, "[DOWN006] 未知下载操作")
         };
 
-    /// <summary>强制设置状态(仅用于测试/恢复场景,跳过校验)</summary>
-    internal void ForceSet(DownloadState state) => _fsm.ForceSet(state);
-
     private DownloadStateTransition Trigger(DownloadOperation op) {
         var result = _fsm.Trigger(op);
         if (result.Transitioned)

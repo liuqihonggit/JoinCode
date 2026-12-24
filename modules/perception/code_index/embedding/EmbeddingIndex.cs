@@ -343,18 +343,6 @@ public sealed class EmbeddingIndex : IAsyncDisposable, IIndexStore {
         return _persistence.ExistsAsync(dirPath, ct);
     }
 
-    /// <summary>
-    /// 增量写入单个 chunk — 直接追加到存储，无需全量重建索引。
-    /// <para>bin 后端超过千万行时自动切换到 LSM 后端。</para>
-    /// <para>无需显式打开，直接可用。</para>
-    /// </summary>
-    internal async Task PersistChunkAsync(string dirPath, string chunkId, float[] vector, ChunkMetadata meta, string hash, CancellationToken ct = default) {
-        ArgumentNullException.ThrowIfNull(dirPath);
-        ArgumentNullException.ThrowIfNull(chunkId);
-        _incrementalDir = dirPath;
-        await _persistence.PersistChunkAsync(dirPath, chunkId, vector, meta, hash, ct).ConfigureAwait(false);
-    }
-
     /// <summary>增量删除单个 chunk — 从存储移除，无需全量重建。无需显式打开。</summary>
     public Task DeleteChunkAsync(string dirPath, string chunkId, CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(dirPath);

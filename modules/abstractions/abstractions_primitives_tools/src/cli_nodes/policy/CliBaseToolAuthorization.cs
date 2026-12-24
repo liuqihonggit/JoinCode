@@ -84,17 +84,6 @@ public static class CliBaseToolAuthorization {
             : CliAuthorizationDecision.Allow("Base.Manual");
     }
 
-    internal static CliAuthorizationDecision Authorize(
-        string metaCommand,
-        string parameter,
-        string? imagePath) {
-        if (!HasSession()) return CliAuthorizationDecision.Allow("Base.Manual");
-        if (string.IsNullOrWhiteSpace(imagePath)) {
-            return DenyPolicyUnavailable("无法解析 jcc 镜像路径");
-        }
-        return AuthorizeWithPolicy(metaCommand, parameter, LoadPolicy(imagePath));
-    }
-
     private static bool HasSession() {
         var pipeName = Environment.GetEnvironmentVariable(CliAuthorizationEnvironment.PipeVariable);
         var token = Environment.GetEnvironmentVariable(CliAuthorizationEnvironment.TokenVariable);

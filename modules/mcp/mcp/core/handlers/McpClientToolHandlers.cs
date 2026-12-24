@@ -718,30 +718,6 @@ public partial class McpClientToolHandlers : ServiceEntity {
         }
     }
 
-    private void RecordToolResultErrorTelemetry(
-        string operation,
-        ToolResult result,
-        string? connectionName = null,
-        string? toolName = null) {
-        if (!result.IsError) {
-            return;
-        }
-
-        var message = result.Content.FirstOrDefault(c => c.Type == ToolContentType.Text)?.Text ?? "未知错误";
-        var tags = new Dictionary<string, string> {
-            ["operation"] = operation,
-            ["phase"] = "result",
-        };
-        if (!string.IsNullOrEmpty(connectionName)) {
-            tags["connection"] = connectionName;
-        }
-        if (!string.IsNullOrEmpty(toolName)) {
-            tags["tool"] = toolName;
-        }
-
-        _deps.TelemetryService.RecordError("mcp", message, tags);
-    }
-
     private static string GetExtensionFromMimeType(string mimeType) {
         // 委托单数据源 MimeExtensionCatalog，未命中回退 png（图片场景默认）
         if (MimeExtensionCatalog.TryGetExtension(mimeType, out var ext))

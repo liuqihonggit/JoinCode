@@ -218,18 +218,6 @@ internal sealed class TranscriptFileWriter : IAsyncDisposable {
         }
     }
 
-    private async Task EnsureFileExists(string filePath) {
-        if (!_fs.FileExists(filePath)) {
-            try {
-                await _fs.CreateStream(filePath, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite).DisposeAsync().ConfigureAwait(false);
-            } catch (IOException ex) when (_fs.FileExists(filePath)) {
-                _logger?.LogDebug(ex, "Transcript file already exists (created by another process): {FilePath}", filePath);
-            } catch (UnauthorizedAccessException) {
-                LogRestrictedWarning("[Transcript:CREATE:223]", filePath);
-            }
-        }
-    }
-
     /// <summary>异步释放资源。</summary>
     public async ValueTask DisposeAsync() {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;

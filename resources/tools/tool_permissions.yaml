@@ -1,4 +1,4 @@
-# DSG068 二级工具权限三档 — 唯一真相源（484 个二级 id，全覆盖、两两不交）
+# DSG068 二级工具权限三档 — 唯一真相源（485 个二级 id，全覆盖、两两不交）
 # 档位语义：allow 只读放行 / ask 变更询问（生成器落成 policies/<组>.yaml 的 effect: ask）/
 #           ctl 控制面（仅主代理可用，子代理工具域一律 deny）。
 # 生成物 policies/*.yaml 与子代理 deny 集均从本文件派生；改档位只改这里。
@@ -130,7 +130,6 @@ secondary:
     - search_comprehensive
     - graph_detect_communities
     - graph_get_hub_nodes
-    - graph_detect_dead_code
     - search_subgraph
     - graph_analyze_change_impact
     - graph_load

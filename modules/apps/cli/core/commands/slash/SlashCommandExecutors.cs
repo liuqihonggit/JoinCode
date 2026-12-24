@@ -376,30 +376,4 @@ internal static class SlashSchemaExecutor {
 
         return Task.FromResult<int?>(0);
     }
-
-    /// <summary>分类显示名 — 目录里存英文键，展示统一用枚举中文值。</summary>
-    private static string DisplayCategory(string key) =>
-        Enum.TryParse<ChatCommandCategory>(key, ignoreCase: true, out var category) ? category.ToValue() : key;
-
-    /// <summary>分类过滤解析 — 同时接受英文键（Agent）与中文显示名（智能体）。</summary>
-    private static string? ResolveCategoryKey(string category, IEnumerable<string> keys) {
-        var direct = keys.FirstOrDefault(key => string.Equals(key, category, StringComparison.OrdinalIgnoreCase));
-        if (direct is not null) return direct;
-        var parsed = ChatCommandCategoryExtensions.FromValue(category);
-        if (parsed is null) return null;
-        var english = parsed.Value.ToString();
-        return keys.FirstOrDefault(key => string.Equals(key, english, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>未知分类 — JSON 模式返回结构化错误，文本模式写 stderr。</summary>
-    private static void WriteUnknownCategory(string category, IEnumerable<string> availableKeys, bool json) {
-        var available = availableKeys.Select(DisplayCategory).OrderBy(static key => key, StringComparer.OrdinalIgnoreCase);
-        var message = $"未知分类: {category}。可用分类: {string.Join(", ", available)}";
-        if (json) {
-            System.Console.WriteLine(Cli.Output.CliOutputEnvelope.Fail(
-                new Cli.Output.CliStructuredError("TOOL_ERROR", message, "用 jcc slash_list 查看全部命令分类")).ToString());
-            return;
-        }
-        TerminalHelper.WriteError(message);
-    }
 }

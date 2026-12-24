@@ -249,43 +249,6 @@ internal class AsyncIssueRewriter : CSharpSyntaxRewriter {
     }
 
     /// <summary>
-    /// 修复3：对 var x = obj.Method() 加 await，当 Method 返回 Task/ValueTask 且未被 await
-    /// </summary>
-    private VariableDeclaratorSyntax? TryAddAwaitToInitializer(VariableDeclaratorSyntax declarator) {
-        var initializer = declarator.Initializer;
-        if (initializer is null) return null;
-        var value = initializer.Value;
-        if (IsAlreadyAwaited(value)) return null;
-        if (!ReturnsTaskOrValueTask(value)) return null;
-        var awaited = SyntaxHelpers.CreateAwaitExpression(value, value, _isTestFile);
-        return declarator.WithInitializer(initializer.WithValue(awaited));
-    }
-
-    /// <summary>
-    /// 修复3b：对 x = obj.Method() 加 await
-    /// </summary>
-    private AssignmentExpressionSyntax? TryAddAwaitToAssignment(AssignmentExpressionSyntax assignment) {
-        if (!assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)) return null;
-        var value = assignment.Right;
-        if (IsAlreadyAwaited(value)) return null;
-        if (!ReturnsTaskOrValueTask(value)) return null;
-        var awaited = SyntaxHelpers.CreateAwaitExpression(value, value, _isTestFile);
-        return assignment.WithRight(awaited);
-    }
-
-    /// <summary>
-    /// 修复3c：对 obj.Method() 语句加 await（如 SessionRouter.ClearAsync()）
-    /// </summary>
-    private ExpressionStatementSyntax? TryAddAwaitToStatement(ExpressionStatementSyntax stmt) {
-        var expr = stmt.Expression;
-        if (expr is not InvocationExpressionSyntax invocation) return null;
-        if (IsAlreadyAwaited(invocation)) return null;
-        if (!ReturnsTaskOrValueTask(invocation)) return null;
-        var awaited = SyntaxHelpers.CreateAwaitExpression(invocation, invocation, _isTestFile);
-        return stmt.WithExpression(awaited);
-    }
-
-    /// <summary>
     /// 修复5：await xxx.Should().Be(...) → (await xxx).Should().Be(...)
     /// 检测 await 表达式内部含 .Should() 调用，且最内层返回 Task/ValueTask
     /// </summary>

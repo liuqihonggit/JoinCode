@@ -1,0 +1,17 @@
+version: 1
+# 本仓库死代码根清单。
+# contract.useProjectProperty=true：MSBuild 属性 JccApiVisibility=public 的项目自动作为契约项目，
+# 其 public/protected 成员视为契约根；contract.projects / contract.types 可补充显式项目或类型。
+# entries 为入口（Main 已由引擎自动识别；可写 Namespace.Type.Method 或 Namespace.Type）。
+entries: []
+contract:
+  useProjectProperty: true
+  projects: []
+  types: []
+# manifests：YAML 装配清单目录（type 视为已装配类型根、factory 视为入口方法根）。
+manifests:
+  - resources/composition/services
+# assemblies：经 YAML 装配/反射/DI 动态实例化的类型（Namespace.Type），列出的类型视为已装配并与其实例化点等价。
+assemblies: []
+# testProjects：ProjectType=test 的项目已自动识别，可在此补充其它测试项目名。
+testProjects: []

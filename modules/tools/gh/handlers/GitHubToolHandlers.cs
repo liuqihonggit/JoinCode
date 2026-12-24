@@ -86,16 +86,6 @@ public partial class GitHubToolHandlers {
     }
 
     /// <summary>
-    /// 转义并引用命令行参数 — 值用双引号包裹，内部双引号转义
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static string Quote(string value) {
-        if (string.IsNullOrEmpty(value)) return "\"\"";
-        if (!value.Contains('"')) return string.Concat("\"", value, "\"");
-        return string.Concat("\"", value.Replace("\"", "\\\""), "\"");
-    }
-
-    /// <summary>
     /// 截断输出到指定行数 — 避免大日志撑爆 LLM 上下文（避坑2/5）
     /// </summary>
     private static string TruncateLines(string output, int maxLines) {
@@ -612,18 +602,6 @@ public partial class GitHubToolHandlers {
             foreach (var issue in issues) sb.AppendLine($"{issue.Number}\t{issue.State}\t{issue.Title}\t{issue.User?.Login ?? ""}");
             return sb.ToString();
         } catch (Exception ex) { return GitHubToolFallback.RawJson("summarize_issue_list", json, ex); }
-    }
-
-
-
-    /// <summary>
-    /// 将源 JsonElement 的指定属性原样复制到 Utf8JsonWriter — AOT 友好(无反射/emit)
-    /// </summary>
-    private static void CopyProperty(JsonElement source, Utf8JsonWriter writer, string name) {
-        if (source.TryGetProperty(name, out var value)) {
-            writer.WritePropertyName(name);
-            writer.WriteRawValue(value.GetRawText());
-        }
     }
 
     /// <summary>

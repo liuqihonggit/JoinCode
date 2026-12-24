@@ -353,11 +353,4 @@ public sealed partial class BridgeMain {
     internal void TelemetryCount(string eventName, Dictionary<string, string>? tags = null) {
         _services.Telemetry?.GetCounter(eventName)?.Add(1, tags);
     }
-
-    /// <summary>
-    /// 记录遥测直方图事件 — 对齐 TS 端 logEvent(eventName, {duration_ms: ...})
-    /// </summary>
-    internal void TelemetryHistogram(string eventName, double value, Dictionary<string, string>? tags = null) {
-        _services.Telemetry?.GetHistogram(eventName)?.Record(value, tags);
-    }
 }

@@ -121,14 +121,6 @@ public readonly struct ObjectId : IEquatable<ObjectId>, IComparable<ObjectId> {
         return true;
     }
 
-    /// <summary>
-    /// 重置全局序列号（测试用）— 按 ObjectType 独立计数后重置所有槽
-    /// </summary>
-    internal static void ResetSequence() {
-        for (var i = 0; i < _slots.Length; i++)
-            Interlocked.Exchange(ref _slots[i], 0);
-    }
-
     private static string GenerateUniqueId(ObjectType type) {
         var prefix = type.ToValue();
         var guid = Guid.NewGuid().ToString("N")[..8];

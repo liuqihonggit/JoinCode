@@ -39,7 +39,6 @@ jcc-tool-search — search 工具分组（47 个工具）
   search_comprehensive               C# AST comprehensive search ONLY. Fuzzy match C# symbols then AST-extract references + callers/callees. Do NOT use for config, docs, JSON, YAML, or non-C# content - use grep/glob instead.
   graph_detect_communities           Detect code communities (modules/subsystems) using label propagation algorithm on the call graph
   graph_get_hub_nodes                Find hub nodes with highest connectivity (in-degree + out-degree) in the call graph
-  graph_detect_dead_code             Detect potentially dead code: methods with no callers that are not entry points
   search_subgraph                    Extract a subgraph centered on a symbol with N hops radius
   graph_analyze_change_impact        Analyze the blast radius of changes to specified files
   graph_save                         Save the code index to disk for fast reload on next startup
@@ -192,9 +191,6 @@ jcc-tool-search — search 工具分组（47 个工具）
 
   graph_get_hub_nodes — Find hub nodes with highest connectivity (in-degree + out-degree) in the call graph
     --top_n                      integer   必填   Number of top hub nodes to return (default 10)  默认=10
-    --repo_id                    string    必填   Repository ID (default: default)
-
-  graph_detect_dead_code — Detect potentially dead code: methods with no callers that are not entry points
     --repo_id                    string    必填   Repository ID (default: default)
 
   search_subgraph — Extract a subgraph centered on a symbol with N hops radius

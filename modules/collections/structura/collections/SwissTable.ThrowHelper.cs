@@ -345,16 +345,6 @@ namespace Structura.Collections
         }
 
         /// <summary>
-        /// 按资源键获取本地化资源字符串，获取失败时返回指定的默认字符串。
-        /// </summary>
-        internal static string GetResourceString(string resourceKey, string defaultString)
-        {
-            string resourceString = GetResourceString(resourceKey);
-
-            return resourceKey == resourceString || resourceString == null ? defaultString : resourceString;
-        }
-
-        /// <summary>
         /// 用指定参数格式化资源字符串；资源键模式下以逗号拼接参数。
         /// </summary>
         internal static string Format(string resourceFormat, object? p1)
@@ -378,94 +368,6 @@ namespace Structura.Collections
             }
 
             return string.Format(resourceFormat, p1, p2);
-        }
-
-        /// <summary>
-        /// 用指定三个参数格式化资源字符串；资源键模式下以逗号拼接参数。
-        /// </summary>
-        internal static string Format(string resourceFormat, object? p1, object? p2, object? p3)
-        {
-            if (UsingResourceKeys())
-            {
-                return string.Join(", ", resourceFormat, p1, p2, p3);
-            }
-
-            return string.Format(resourceFormat, p1, p2, p3);
-        }
-
-        /// <summary>
-        /// 用参数数组格式化资源字符串；资源键模式下以逗号拼接参数。
-        /// </summary>
-        internal static string Format(string resourceFormat, params object?[]? args)
-        {
-            if (args != null)
-            {
-                if (UsingResourceKeys())
-                {
-                    return resourceFormat + ", " + string.Join(", ", args);
-                }
-
-                return string.Format(resourceFormat, args);
-            }
-
-            return resourceFormat;
-        }
-
-        /// <summary>
-        /// 用指定格式提供者和参数格式化资源字符串；资源键模式下以逗号拼接参数。
-        /// </summary>
-        internal static string Format(IFormatProvider? provider, string resourceFormat, object? p1)
-        {
-            if (UsingResourceKeys())
-            {
-                return string.Join(", ", resourceFormat, p1);
-            }
-
-            return string.Format(provider, resourceFormat, p1);
-        }
-
-        /// <summary>
-        /// 用指定格式提供者和两个参数格式化资源字符串；资源键模式下以逗号拼接参数。
-        /// </summary>
-        internal static string Format(IFormatProvider? provider, string resourceFormat, object? p1, object? p2)
-        {
-            if (UsingResourceKeys())
-            {
-                return string.Join(", ", resourceFormat, p1, p2);
-            }
-
-            return string.Format(provider, resourceFormat, p1, p2);
-        }
-
-        /// <summary>
-        /// 用指定格式提供者和三个参数格式化资源字符串；资源键模式下以逗号拼接参数。
-        /// </summary>
-        internal static string Format(IFormatProvider? provider, string resourceFormat, object? p1, object? p2, object? p3)
-        {
-            if (UsingResourceKeys())
-            {
-                return string.Join(", ", resourceFormat, p1, p2, p3);
-            }
-
-            return string.Format(provider, resourceFormat, p1, p2, p3);
-        }
-
-        /// <summary>
-        /// 用指定格式提供者和参数数组格式化资源字符串；资源键模式下以逗号拼接参数。
-        /// </summary>
-        internal static string Format(IFormatProvider? provider, string resourceFormat, params object?[]? args)
-        {
-            if (args != null)
-            {
-                if (UsingResourceKeys())
-                {
-                    return resourceFormat + ", " + string.Join(", ", args);
-                }
-
-                return string.Format(provider, resourceFormat, args);
-            }
-
-            return resourceFormat;
         }
     }
 

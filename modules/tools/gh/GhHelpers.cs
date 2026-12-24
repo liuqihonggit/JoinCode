@@ -26,7 +26,6 @@ internal static class CliArgCliOptionConstants {
 internal static class TerminalHelper {
     public static void WriteLine(string? msg = null) => Console.WriteLine(msg);
     public static void WriteError(string msg) => Console.Error.WriteLine(msg);
-    public static void NewLine() => Console.WriteLine();
 }
 
 internal static class FlatSubCommandRouter {

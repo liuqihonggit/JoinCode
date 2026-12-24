@@ -80,16 +80,6 @@ public partial class FileToolHandlers : IDisposable {
 
     private static bool IsBlockedDevicePath(string filePath) => FilePathResolver.IsBlockedDevicePath(filePath);
 
-    /// <summary>
-    /// 替换字符串中第一个匹配项（用于预模拟编辑）。
-    /// 对齐 TS: file.replace(actualOldString, new_string) — 非替换所有时只替换第一个匹配
-    /// </summary>
-    private static string ReplaceFirst(string text, string search, string replace) {
-        var index = text.IndexOf(search, StringComparison.Ordinal);
-        if (index < 0) return text;
-        return string.Concat(text.AsSpan(0, index), replace, text.AsSpan(index + search.Length));
-    }
-
     internal static string AddLineNumbers(string content, int startLine, bool compact) =>
         LineNumberFormatter.FormatMultiLine(content, startLine, compact);
 
@@ -101,18 +91,6 @@ public partial class FileToolHandlers : IDisposable {
     /// 对齐 TS: tengu_file_operation — 通用文件操作（路径哈希脱敏）
     /// </summary>
     private void RecordFileReadTelemetry(string filePath, string content, int totalLines, int readLines, int? offset, int? limit) => _telemetry.RecordFileReadTelemetry(filePath, content, totalLines, readLines, offset, limit);
-
-    /// <summary>
-    /// 记录 PDF 读取遥测。
-    /// 对齐 TS: tengu_pdf_page_extraction — PDF 页面提取事件
-    /// </summary>
-    private void RecordPdfReadTelemetry(string filePath, long fileSize, bool success) => _telemetry.RecordPdfReadTelemetry(filePath, fileSize, success);
-
-    /// <summary>
-    /// 记录文件操作遥测（路径哈希脱敏）。
-    /// 对齐 TS: tengu_file_operation — 通用文件操作事件
-    /// </summary>
-    private void RecordFileOperationTelemetry(string filePath, string operation) => _telemetry.RecordFileOperationTelemetry(filePath, operation);
 
     private async Task<string> ResolveSandboxPathAsync(string path, CancellationToken cancellationToken) => await _pathResolver.ResolveSandboxPathAsync(path, cancellationToken).ConfigureAwait(false);
 }

@@ -1975,11 +1975,6 @@ tools:
     tier: secondary
     mode: host
     summary: "Detect code communities (modules/subsystems) using label propagation algorithm on the call graph"
-  - id: graph_detect_dead_code
-    group: search
-    tier: secondary
-    mode: host
-    summary: "Detect potentially dead code: methods with no callers that are not entry points"
   - id: graph_export_dot
     group: search
     tier: secondary
@@ -3082,16 +3077,6 @@ tools:
     tier: secondary
     mode: host
     summary: "Replace the fixed-budget (40000 chars) flat meta memory; fails when over budget (only when topic layers disabled)"
-  - id: memory_topic_write
-    group: system
-    tier: secondary
-    mode: host
-    summary: "Write or update a project memory topic and rebuild the MEMORY.md index; fails when index exceeds budget"
-  - id: memory_topic_archive
-    group: system
-    tier: secondary
-    mode: host
-    summary: "Archive a project memory topic into .jcc/memory/archive and remove its index line"
   - id: memory_remove_team_path
     group: system
     tier: secondary
@@ -3122,6 +3107,16 @@ tools:
     tier: secondary
     mode: host
     summary: "Sync team memories"
+  - id: memory_topic_archive
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Archive a project memory topic into .jcc/memory/archive and remove its index line"
+  - id: memory_topic_write
+    group: system
+    tier: secondary
+    mode: host
+    summary: "Write or update a project memory topic and rebuild the MEMORY.md index; fails when index exceeds budget"
   - id: model_search
     group: system
     tier: secondary

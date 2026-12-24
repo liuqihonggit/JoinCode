@@ -274,35 +274,6 @@ public sealed class GraphAnalyticsTests : IDisposable {
     }
 
     [Fact]
-    public async Task DetectDeadCodeAsync_PrivateMethodWithNoCaller_IsReported() {
-        InsertMethod("Unused", "Ns.Unused", "file.cs", "private");
-
-        var dead = await _analytics.DetectDeadCodeAsync(CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Single(dead);
-        Assert.Equal("Ns.Unused", dead[0].SymbolName);
-    }
-
-    [Fact]
-    public async Task DetectDeadCodeAsync_PublicMethod_IsNotReported() {
-        InsertMethod("PublicApi", "Ns.PublicApi", "file.cs", "public");
-
-        var dead = await _analytics.DetectDeadCodeAsync(CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Empty(dead);
-    }
-
-    [Fact]
-    public async Task DetectDeadCodeAsync_MethodWithCaller_IsNotReported() {
-        InsertMethod("Used", "Ns.Used", "file.cs", "private");
-        InsertCallEdge("Ns.Caller", "Ns.Used", "file.cs", 1, CallKind.Direct);
-
-        var dead = await _analytics.DetectDeadCodeAsync(CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Empty(dead);
-    }
-
-    [Fact]
     public async Task ExtractSubgraphAsync_TwoHops_ReturnsExpectedNodes() {
         InsertCallEdge("A", "B", "a.cs", 1, CallKind.Direct);
         InsertCallEdge("B", "C", "b.cs", 1, CallKind.Direct);
@@ -560,45 +531,6 @@ public sealed class GraphAnalyticsTests : IDisposable {
     public void BuildCommunities_EmptyGraph_ReturnsEmpty() {
         var communities = GraphAnalytics.BuildCommunities([], EmptyCallIndex(), EmptyCallIndex());
         Assert.Empty(communities);
-    }
-
-    // ============ IsEntryPoint 确定性测试 ============
-
-    private static SymbolInfo SymForEntry(string name, SymbolKind kind) => new() {
-        Name = name, FullyQualifiedName = name, Kind = kind,
-        FilePath = "t.cs", StartLine = 1, EndLine = 1, StartColumn = 1, EndColumn = 1,
-    };
-
-    [Theory]
-    [InlineData("Main")]
-    [InlineData("MainAsync")]
-    [InlineData("Program")]
-    public void IsEntryPoint_WellKnownNames_ReturnsTrue(string name) {
-        Assert.True(GraphAnalytics.IsEntryPoint(SymForEntry(name, SymbolKind.Method)));
-    }
-
-    [Fact]
-    public void IsEntryPoint_OnPrefixMethod_ReturnsTrue() {
-        Assert.True(GraphAnalytics.IsEntryPoint(SymForEntry("OnClick", SymbolKind.Method)));
-        Assert.True(GraphAnalytics.IsEntryPoint(SymForEntry("OnPropertyChanged", SymbolKind.Method)));
-    }
-
-    [Fact]
-    public void IsEntryPoint_OnPrefixNonMethod_ReturnsFalse() {
-        // On 前缀但 Kind 不是 Method → false
-        Assert.False(GraphAnalytics.IsEntryPoint(SymForEntry("OnClick", SymbolKind.Class)));
-    }
-
-    [Fact]
-    public void IsEntryPoint_RegularMethod_ReturnsFalse() {
-        Assert.False(GraphAnalytics.IsEntryPoint(SymForEntry("Process", SymbolKind.Method)));
-        Assert.False(GraphAnalytics.IsEntryPoint(SymForEntry("Validate", SymbolKind.Method)));
-    }
-
-    [Fact]
-    public void IsEntryPoint_LowerCaseOn_ReturnsFalse() {
-        // StartsWith("On") 大小写敏感
-        Assert.False(GraphAnalytics.IsEntryPoint(SymForEntry("onClick", SymbolKind.Method)));
     }
 
     // ============ FindFilePath 确定性测试 ============

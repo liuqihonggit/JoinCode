@@ -109,7 +109,7 @@ public class DeadCodeHintAnalyzerTests {
 
         if (analyzer.TryAnalyze(context, out var feedback)) {
             feedback.Suggestion.Should().NotBeNullOrEmpty();
-            feedback.Suggestion.Should().Contain("GraphDetectDeadCode");
+            feedback.Suggestion.Should().Contain("jcc-audit deadcode");
         } else {
             Assert.Fail("Expected TryAnalyze to return true for unreferenced keyword");
         }

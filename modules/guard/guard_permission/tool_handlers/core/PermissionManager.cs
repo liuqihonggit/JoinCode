@@ -375,9 +375,5 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
             Result = result;
             ExpirationTime = expirationTime;
         }
-
-        /// <summary>判断缓存是否已过期。</summary>
-        /// <param name="now">当前时间。</param>
-        public bool IsExpired(DateTimeOffset now) => now > ExpirationTime;
     }
 }

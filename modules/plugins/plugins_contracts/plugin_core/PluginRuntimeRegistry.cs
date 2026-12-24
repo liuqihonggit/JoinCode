@@ -63,14 +63,6 @@ internal sealed class PluginRuntimeRegistry {
     public bool TryDefine(string name, PluginPackage package)
         => _entries.TryAdd(name, new PluginRuntimeState { Package = package });
 
-    /// <summary>设置运行实例并标记为 Running</summary>
-    public void SetRunning(string name, RunningPluginInstance instance) {
-        while (_entries.TryGetValue(name, out var state)) {
-            if (_entries.TryUpdate(name, state with { RunningInstance = instance, State = DynamicPluginState.Running }, state))
-                return;
-        }
-    }
-
     /// <summary>
     /// 原子设置运行实例 — 仅当当前无运行实例时成功（CAS 无锁占位）
     /// <para>成功：返回 true，existing = null</para>

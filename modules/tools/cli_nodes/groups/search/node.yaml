@@ -8,7 +8,7 @@ summary: "Fast file pattern matching tool that works with any codebase size. Sup
 category: search
 exe: jcc-tool-search.exe
 tags: [code, create, glob, graph, grep, search, symbol, update]
-tool_count: 47
+tool_count: 46
 local_tool_count: 14
 parameters: []
 tools:
@@ -111,9 +111,6 @@ tools:
   - id: graph_get_hub_nodes
     mode: host
     description: "Find hub nodes with highest connectivity (in-degree + out-degree) in the call graph"
-  - id: graph_detect_dead_code
-    mode: host
-    description: "Detect potentially dead code: methods with no callers that are not entry points"
   - id: search_subgraph
     mode: host
     description: "Extract a subgraph centered on a symbol with N hops radius"

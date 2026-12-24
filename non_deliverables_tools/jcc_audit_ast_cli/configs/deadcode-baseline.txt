@@ -1,0 +1,3 @@
+# 死代码存量基线（只减不增；每行一个符号，# 开头为注释）
+# 由 jcc-audit deadcode audit / Verify-DeadCode.py --update-baseline 维护，新增死代码不得写入基线。
+# 当前全仓无存量 dead（2026-12-24 首轮清理 + 引用去重修复后全仓审计 dead=0）。

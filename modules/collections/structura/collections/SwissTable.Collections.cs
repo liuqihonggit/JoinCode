@@ -263,17 +263,6 @@ namespace Structura.Collections
             };
         }
 
-        internal ref TValue FindValue(TKey key)
-        {
-            // TODO: We might choose to dulpcate here too just like FindBucketIndex, but not now.
-            ref Entry bucket = ref FindBucket(key);
-            if (Unsafe.IsNullRef(ref bucket))
-            {
-                return ref Unsafe.NullRef<TValue>();
-            }
-            return ref bucket.Value;
-        }
-
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private ref Entry FindBucket(TKey key)
         {

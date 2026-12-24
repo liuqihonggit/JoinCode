@@ -56,16 +56,6 @@ internal static class GitHubRunLogFilter {
     };
 
     /// <summary>
-    /// 获取 section 的预览文本 — 第一行截断到 60 字符
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static string GetSectionPreview(List<string> lines) {
-        if (lines.Count == 0) return string.Empty;
-        var first = lines[0];
-        return first.Length <= 60 ? first : string.Concat(first.AsSpan(0, 60), "...");
-    }
-
-    /// <summary>
     /// 跳过前 skipLines 行,再截断到 maxLines 行 — 返回 (结果文本, 是否还有更多行)
     /// <para>截断提示包含 start_line 续读参数(1-indexed),LLM 可直接分页获取后续行</para>
     /// <para>行号格式委托给 LineRangeReader.Read → LineNumberFormatter,统一 compact/wide 双模式</para>
@@ -73,36 +63,6 @@ internal static class GitHubRunLogFilter {
     public static (string text, bool hasMore) SkipAndTruncate(IReadOnlyList<string> lines, int maxLines, int skipLines, bool compactLinePrefix) {
         var result = LineRangeReader.Read(lines, skipLines, maxLines, compactLinePrefix);
         return (result.Text, result.HasMore);
-    }
-
-    /// <summary>
-    /// 对日志行列表应用标记过滤
-    /// </summary>
-    public static List<string> ApplyFilter(List<string> lines, FrozenSet<string>? markers) {
-        if (markers is null) return lines;
-        if (lines.Count >= 1000)
-            return lines.AsCpuParallel().AsOrdered().Where(line => LineMatchesAnyMarkerInline(line, markers)).ToList();
-        var result = new List<string>(lines.Count);
-        foreach (var line in lines) {
-            var lineSpan = line.AsSpan();
-            foreach (var marker in markers) {
-                if (lineSpan.Contains(marker, StringComparison.OrdinalIgnoreCase)) {
-                    result.Add(line);
-                    break;
-                }
-            }
-        }
-        return result;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool LineMatchesAnyMarkerInline(string line, FrozenSet<string> markers) {
-        var lineSpan = line.AsSpan();
-        foreach (var marker in markers) {
-            if (lineSpan.Contains(marker, StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-        return false;
     }
 
     /// <summary>

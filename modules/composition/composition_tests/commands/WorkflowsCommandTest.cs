@@ -12,13 +12,13 @@ public sealed class WorkflowsCommandTest {
         var executor = new Mock<IWorkflowTaskExecutor>();
         executor.Setup(e => e.ExecuteWorkflowAsync(It.IsAny<WorkflowDefinition>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(result ?? new WorkflowResult {
-                WorkflowId = "wf-run-1",
+                WorkflowId = WorkflowId.From("wf-run-1"),
                 Status = TaskState.Completed,
                 Duration = TimeSpan.FromMilliseconds(120),
             });
-        executor.Setup(e => e.GetWorkflowStatusAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        executor.Setup(e => e.GetWorkflowStatusAsync(It.IsAny<WorkflowId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(status ?? new WorkflowStatus {
-                WorkflowId = "wf-run-1",
+                WorkflowId = WorkflowId.From("wf-run-1"),
                 State = TaskState.Completed,
                 CompletedSteps = 2,
                 TotalSteps = 3,
@@ -160,7 +160,7 @@ public sealed class WorkflowsCommandTest {
     [Fact]
     public async Task Execute_Run_LoadedWorkflow_ExecutesAndRendersResult() {
         var definition = new WorkflowDefinition {
-            WorkflowId = "deploy-wf",
+            WorkflowId = WorkflowId.From("deploy-wf"),
             Steps = [new WorkflowStep { StepId = "step-1", Name = "构建" }],
         };
         var plugin = new Mock<IWorkflowPlugin>();
@@ -179,7 +179,7 @@ public sealed class WorkflowsCommandTest {
             manager.Setup(m => m.LoadedWorkflowPluginNames).Returns(["deploy-wf"]);
             manager.Setup(m => m.GetWorkflowPlugin("deploy-wf")).Returns(host);
             var executor = CreateExecutor(result: new WorkflowResult {
-                WorkflowId = "wf-run-1",
+                WorkflowId = WorkflowId.From("wf-run-1"),
                 Status = TaskState.Completed,
                 Duration = TimeSpan.FromMilliseconds(120),
             });
@@ -190,7 +190,7 @@ public sealed class WorkflowsCommandTest {
 
             result.ShouldContinue.Should().BeTrue();
             executorMock.Verify(e => e.ExecuteWorkflowAsync(
-                It.Is<WorkflowDefinition>(d => d.WorkflowId == "deploy-wf"),
+                It.Is<WorkflowDefinition>(d => d.WorkflowId == WorkflowId.From("deploy-wf")),
                 It.IsAny<CancellationToken>()), Times.Once, "应执行插件注册的工作流定义");
             output.Should().Contain("deploy-wf");
             output.Should().Contain("wf-run-1");
@@ -207,7 +207,7 @@ public sealed class WorkflowsCommandTest {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("/workflows status <workflow_id>");
         output.Should().Contain("/workflows list", "缺 ID 时要告诉用户去哪里看已加载工作流");
-        executor.Verify(e => e.GetWorkflowStatusAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+        executor.Verify(e => e.GetWorkflowStatusAsync(It.IsAny<WorkflowId>(), It.IsAny<CancellationToken>()),
             Times.Never, "缺工作流 ID 时不应查询");
     }
 
@@ -224,7 +224,7 @@ public sealed class WorkflowsCommandTest {
     [Fact]
     public async Task Execute_Status_WithId_RendersStatusSnapshot() {
         var status = new WorkflowStatus {
-            WorkflowId = "wf-query",
+            WorkflowId = WorkflowId.From("wf-query"),
             State = TaskState.Running,
             CompletedSteps = 1,
             TotalSteps = 4,
@@ -239,7 +239,7 @@ public sealed class WorkflowsCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        executorMock.Verify(e => e.GetWorkflowStatusAsync("wf-query", It.IsAny<CancellationToken>()), Times.Once);
+        executorMock.Verify(e => e.GetWorkflowStatusAsync(WorkflowId.From("wf-query"), It.IsAny<CancellationToken>()), Times.Once);
         output.Should().Contain("wf-query");
         output.Should().Contain("Running");
         output.Should().Contain("1/4");
@@ -248,7 +248,7 @@ public sealed class WorkflowsCommandTest {
     [Fact]
     public async Task Execute_Status_UnknownWorkflow_ShowsNotFoundInsteadOfFakeFailed() {
         var status = new WorkflowStatus {
-            WorkflowId = "ghost",
+            WorkflowId = WorkflowId.From("ghost"),
             State = TaskState.Failed,
             CompletedSteps = 0,
             TotalSteps = 0,

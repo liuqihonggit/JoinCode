@@ -13,7 +13,7 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
     private readonly ITelemetryService? _telemetryService;
     private readonly IWorkflowStateStore? _stateStore;
     private readonly IWorkflowProgressSink? _progressSink;
-    private readonly ConcurrentDictionary<string, WorkflowRunState> _activeWorkflows = new();
+    private readonly ConcurrentDictionary<WorkflowId, WorkflowRunState> _activeWorkflows = new();
 
     /// <summary>
     /// 构造工作流任务执行器。
@@ -77,7 +77,7 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
     }
 
     /// <inheritdoc/>
-    public Task<WorkflowStatus> GetWorkflowStatusAsync(string workflowId, CancellationToken ct = default) {
+    public Task<WorkflowStatus> GetWorkflowStatusAsync(WorkflowId workflowId, CancellationToken ct = default) {
         if (_activeWorkflows.TryGetValue(workflowId, out var runState)) {
             return Task.FromResult(runState.ToStatus());
         }
@@ -91,7 +91,7 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
     }
 
     /// <inheritdoc/>
-    public Task CancelWorkflowAsync(string workflowId, CancellationToken ct = default) {
+    public Task CancelWorkflowAsync(WorkflowId workflowId, CancellationToken ct = default) {
         if (_activeWorkflows.TryGetValue(workflowId, out var runState)) {
             runState.State = TaskExecutionStatus.Cancelled;
             runState.Cts.Cancel();
@@ -366,7 +366,7 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
 
     private async Task<string> ExecuteSubWorkflowStepAsync(WorkflowStep step, WorkflowRunState parentState, CancellationToken ct) {
         var subDefinition = new WorkflowDefinition {
-            WorkflowId = $"{parentState.Definition.WorkflowId}:{step.StepId}",
+            WorkflowId = WorkflowId.From($"{parentState.Definition.WorkflowId}:{step.StepId}"),
             Steps = step.Parameters?.GetValueOrDefault("steps") is JsonElement stepsEl && stepsEl.ValueKind == JsonValueKind.Array
                 ? RelaxedJsonSerializer.Deserialize(stepsEl, SchedulingTasksJsonContext.Default.ListWorkflowStep) ?? []
                 : [],

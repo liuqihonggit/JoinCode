@@ -35,9 +35,9 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
             .ReturnsAsync(new ToolResult { Content = new List<ToolContent> { new() { Type = ToolContentType.Text, Text = resultText } } });
     }
 
-    private static WorkflowDefinition CreateDagWorkflow(string workflowId = "wf-dag") {
+    private static WorkflowDefinition CreateDagWorkflow(WorkflowId? workflowId = null) {
         return new WorkflowDefinition {
-            WorkflowId = workflowId,
+            WorkflowId = workflowId ?? WorkflowId.From("wf-dag"),
             ExecutionMode = WorkflowExecutionMode.Dag,
             Steps = new List<WorkflowStep>
             {
@@ -56,7 +56,7 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
         var result = await executor.ExecuteWorkflowAsync(CreateDagWorkflow()).ConfigureAwait(true);
 
         result.Status.Should().Be(TaskExecutionStatus.Completed);
-        var snapshot = await _stateStore.LoadSnapshotAsync("wf-dag").ConfigureAwait(true);
+        var snapshot = await _stateStore.LoadSnapshotAsync(WorkflowId.From("wf-dag")).ConfigureAwait(true);
         snapshot.Should().NotBeNull("DAG 执行后应保存快照");
     }
 
@@ -65,9 +65,9 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
         SetupToolSuccess();
         await using var executor = CreateExecutor();
 
-        await executor.ExecuteWorkflowAsync(CreateDagWorkflow("wf-steps")).ConfigureAwait(true);
+        await executor.ExecuteWorkflowAsync(CreateDagWorkflow(WorkflowId.From("wf-steps"))).ConfigureAwait(true);
 
-        var snapshot = await _stateStore.LoadSnapshotAsync("wf-steps").ConfigureAwait(true);
+        var snapshot = await _stateStore.LoadSnapshotAsync(WorkflowId.From("wf-steps")).ConfigureAwait(true);
         snapshot!.StepStates.Should().HaveCount(3);
         snapshot.StepStates["step-a"].Should().Be(StepState.Completed);
         snapshot.StepStates["step-b"].Should().Be(StepState.Completed);
@@ -82,7 +82,7 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
             _lifecycleManagerMock.Object,
             NullLogger<WorkflowTaskExecutor>.Instance);
 
-        var result = await executor.ExecuteWorkflowAsync(CreateDagWorkflow("wf-no-store")).ConfigureAwait(true);
+        var result = await executor.ExecuteWorkflowAsync(CreateDagWorkflow(WorkflowId.From("wf-no-store"))).ConfigureAwait(true);
 
         result.Status.Should().Be(TaskExecutionStatus.Completed);
     }
@@ -99,7 +99,7 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
         await using var executor = CreateExecutor();
 
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-fail",
+            WorkflowId = WorkflowId.From("wf-fail"),
             ExecutionMode = WorkflowExecutionMode.Dag,
             Steps = new List<WorkflowStep>
             {
@@ -110,7 +110,7 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
 
         await executor.ExecuteWorkflowAsync(definition).ConfigureAwait(true);
 
-        var snapshot = await _stateStore.LoadSnapshotAsync("wf-fail").ConfigureAwait(true);
+        var snapshot = await _stateStore.LoadSnapshotAsync(WorkflowId.From("wf-fail")).ConfigureAwait(true);
         snapshot!.StepStates["step-ok"].Should().Be(StepState.Completed);
         snapshot.StepStates["step-fail"].Should().Be(StepState.Failed);
     }
@@ -121,14 +121,14 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
         await using var executor = CreateExecutor();
 
         var snapshot = new WorkflowSnapshot {
-            WorkflowId = "wf-resume",
+            WorkflowId = WorkflowId.From("wf-resume"),
             StepStates = new Dictionary<string, StepState> { ["step-a"] = StepState.Completed },
             LastUpdated = DateTimeOffset.UtcNow
         };
-        await _stateStore.SaveSnapshotAsync("wf-resume", snapshot).ConfigureAwait(true);
+        await _stateStore.SaveSnapshotAsync(WorkflowId.From("wf-resume"), snapshot).ConfigureAwait(true);
 
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-resume",
+            WorkflowId = WorkflowId.From("wf-resume"),
             ExecutionMode = WorkflowExecutionMode.Dag,
             Steps = new List<WorkflowStep>
             {
@@ -149,14 +149,14 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
         await using var executor = CreateExecutor();
 
         var snapshot = new WorkflowSnapshot {
-            WorkflowId = "wf-resume-result",
+            WorkflowId = WorkflowId.From("wf-resume-result"),
             StepStates = new Dictionary<string, StepState> { ["step-a"] = StepState.Completed },
             LastUpdated = DateTimeOffset.UtcNow
         };
-        await _stateStore.SaveSnapshotAsync("wf-resume-result", snapshot).ConfigureAwait(true);
+        await _stateStore.SaveSnapshotAsync(WorkflowId.From("wf-resume-result"), snapshot).ConfigureAwait(true);
 
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-resume-result",
+            WorkflowId = WorkflowId.From("wf-resume-result"),
             ExecutionMode = WorkflowExecutionMode.Dag,
             Steps = new List<WorkflowStep>
             {
@@ -175,16 +175,16 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
         SetupToolSuccess();
 
         await using var executor1 = CreateExecutor();
-        await executor1.ExecuteWorkflowAsync(CreateDagWorkflow("wf-restart")).ConfigureAwait(true);
+        await executor1.ExecuteWorkflowAsync(CreateDagWorkflow(WorkflowId.From("wf-restart"))).ConfigureAwait(true);
 
-        var snapshotAfterFirstRun = await _stateStore.LoadSnapshotAsync("wf-restart").ConfigureAwait(true);
+        var snapshotAfterFirstRun = await _stateStore.LoadSnapshotAsync(WorkflowId.From("wf-restart")).ConfigureAwait(true);
         snapshotAfterFirstRun!.StepStates.Should().HaveCount(3, "首次执行后应保存全部 3 步骤快照");
 
         _toolGatewayMock.Reset();
         SetupToolSuccess();
 
         await using var executor2 = CreateExecutor();
-        var result = await executor2.ExecuteWorkflowAsync(CreateDagWorkflow("wf-restart")).ConfigureAwait(true);
+        var result = await executor2.ExecuteWorkflowAsync(CreateDagWorkflow(WorkflowId.From("wf-restart"))).ConfigureAwait(true);
 
         _toolGatewayMock.Verify(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never, "重启后所有步骤应从快照恢复,不重复执行");
         result.Status.Should().Be(TaskExecutionStatus.Completed);
@@ -196,14 +196,14 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
         await using var executor = CreateExecutor();
 
         var snapshot = new WorkflowSnapshot {
-            WorkflowId = "wf-inconsistent",
+            WorkflowId = WorkflowId.From("wf-inconsistent"),
             StepStates = new Dictionary<string, StepState> { ["non-existent-step"] = StepState.Completed },
             LastUpdated = DateTimeOffset.UtcNow
         };
-        await _stateStore.SaveSnapshotAsync("wf-inconsistent", snapshot).ConfigureAwait(true);
+        await _stateStore.SaveSnapshotAsync(WorkflowId.From("wf-inconsistent"), snapshot).ConfigureAwait(true);
 
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-inconsistent",
+            WorkflowId = WorkflowId.From("wf-inconsistent"),
             ExecutionMode = WorkflowExecutionMode.Dag,
             Steps = new List<WorkflowStep>
             {
@@ -222,7 +222,7 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
         SetupToolSuccess();
 
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-seq-restart",
+            WorkflowId = WorkflowId.From("wf-seq-restart"),
             ExecutionMode = WorkflowExecutionMode.Sequential,
             Steps = new List<WorkflowStep>
             {
@@ -249,7 +249,7 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
         SetupToolSuccess();
 
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-par-restart",
+            WorkflowId = WorkflowId.From("wf-par-restart"),
             ExecutionMode = WorkflowExecutionMode.Parallel,
             Steps = new List<WorkflowStep>
             {
@@ -282,7 +282,7 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
             stateStore: _stateStore,
             progressSink: sink);
 
-        await executor.ExecuteWorkflowAsync(CreateDagWorkflow("wf-progress")).ConfigureAwait(true);
+        await executor.ExecuteWorkflowAsync(CreateDagWorkflow(WorkflowId.From("wf-progress"))).ConfigureAwait(true);
 
         sink.Events.Should().Contain("Started:step-a", "Started:step-b", "Started:step-c");
         sink.Events.Should().Contain("Completed:step-a", "Completed:step-b", "Completed:step-c");
@@ -306,7 +306,7 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
             progressSink: sink);
 
         var definition = new WorkflowDefinition {
-            WorkflowId = "wf-progress-fail",
+            WorkflowId = WorkflowId.From("wf-progress-fail"),
             ExecutionMode = WorkflowExecutionMode.Dag,
             Steps = new List<WorkflowStep>
             {
@@ -323,10 +323,10 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
     private sealed class RecordingWorkflowProgressSink : IWorkflowProgressSink {
         public List<string> Events { get; } = new();
 
-        public void OnStepStarted(string workflowId, string stepId, string stepName) => Events.Add($"Started:{stepId}");
-        public void OnStepCompleted(string workflowId, string stepId, TimeSpan duration) => Events.Add($"Completed:{stepId}");
-        public void OnStepFailed(string workflowId, string stepId, string error, string? errorCode = null) => Events.Add($"Failed:{stepId}");
-        public void OnStepSkipped(string workflowId, string stepId, string reason) => Events.Add($"Skipped:{stepId}");
-        public void OnStepRetried(string workflowId, string stepId, int attempt) => Events.Add($"Retried:{stepId}:{attempt}");
+        public void OnStepStarted(WorkflowId workflowId, string stepId, string stepName) => Events.Add($"Started:{stepId}");
+        public void OnStepCompleted(WorkflowId workflowId, string stepId, TimeSpan duration) => Events.Add($"Completed:{stepId}");
+        public void OnStepFailed(WorkflowId workflowId, string stepId, string error, string? errorCode = null) => Events.Add($"Failed:{stepId}");
+        public void OnStepSkipped(WorkflowId workflowId, string stepId, string reason) => Events.Add($"Skipped:{stepId}");
+        public void OnStepRetried(WorkflowId workflowId, string stepId, int attempt) => Events.Add($"Retried:{stepId}:{attempt}");
     }
 }

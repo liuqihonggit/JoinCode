@@ -638,6 +638,49 @@ public sealed class TypedIdJsonContractTests {
         parsed.Should().Be(BuildId.From("b-0002"));
         BuildId.Empty.Value.Should().Be("");
     }
+
+    internal sealed record WorkflowRef {
+        public WorkflowId WorkflowId { get; init; } = WorkflowId.Empty;
+        public WorkflowId? OptionalWorkflowId { get; init; }
+    }
+
+    [Fact]
+    public void WorkflowId_Serializes_AsBareString() {
+        var dto = new WorkflowRef { WorkflowId = WorkflowId.From("wf-001"), OptionalWorkflowId = null };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.WorkflowRef);
+        json.Should().Be("""{"workflowId":"wf-001","optionalWorkflowId":null}""");
+    }
+
+    [Fact]
+    public void WorkflowId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"workflowId":"wf-001","optionalWorkflowId":"wf-002"}""", PaneIdTestJsonContext.Default.WorkflowRef);
+        dto.Should().NotBeNull();
+        dto.WorkflowId.Should().Be(WorkflowId.From("wf-001"));
+        dto.OptionalWorkflowId.Should().Be(WorkflowId.From("wf-002"));
+        var empty = JsonSerializer.Deserialize("""{"workflowId":"","optionalWorkflowId":null}""", PaneIdTestJsonContext.Default.WorkflowRef);
+        empty!.WorkflowId.Should().Be(WorkflowId.Empty);
+        empty.OptionalWorkflowId.Should().BeNull();
+    }
+
+    [Fact]
+    public void WorkflowId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"workflowId":123}""", PaneIdTestJsonContext.Default.WorkflowRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void WorkflowId_FromParseTryParse_NormalizesEmpty() {
+        WorkflowId.From(null).Should().Be(WorkflowId.Empty);
+        WorkflowId.From("").Should().Be(WorkflowId.Empty);
+        WorkflowId.Parse("wf-001").ToString().Should().Be("wf-001");
+        var parseEmpty = () => WorkflowId.Parse("");
+        parseEmpty.Should().Throw<ArgumentException>();
+        WorkflowId.TryParse(null, out _).Should().BeFalse();
+        WorkflowId.TryParse("", out _).Should().BeFalse();
+        WorkflowId.TryParse("wf-002", out var parsed).Should().BeTrue();
+        parsed.Should().Be(WorkflowId.From("wf-002"));
+        WorkflowId.Empty.Value.Should().Be("");
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -657,4 +700,5 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.RequestRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.ClientRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.BuildRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.WorkflowRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

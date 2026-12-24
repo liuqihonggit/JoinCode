@@ -18,12 +18,12 @@ public interface IWorkflowTaskExecutor {
     /// <param name="workflowId">工作流唯一标识。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>工作流状态快照,包含各步骤状态与完成进度。</returns>
-    Task<WorkflowStatus> GetWorkflowStatusAsync(string workflowId, CancellationToken ct = default);
+    Task<WorkflowStatus> GetWorkflowStatusAsync(WorkflowId workflowId, CancellationToken ct = default);
 
     /// <summary>
     /// 异步取消指定工作流的执行。
     /// </summary>
     /// <param name="workflowId">工作流唯一标识。</param>
     /// <param name="ct">取消令牌。</param>
-    Task CancelWorkflowAsync(string workflowId, CancellationToken ct = default);
+    Task CancelWorkflowAsync(WorkflowId workflowId, CancellationToken ct = default);
 }

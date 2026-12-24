@@ -28,13 +28,13 @@ public sealed partial class WorkflowStateStore : ServiceEntity, IWorkflowStateSt
     }
 
     /// <inheritdoc/>
-    public async Task SaveSnapshotAsync(string workflowId, WorkflowSnapshot snapshot, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrEmpty(workflowId);
+    public async Task SaveSnapshotAsync(WorkflowId workflowId, WorkflowSnapshot snapshot, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrEmpty(workflowId.Value);
         ArgumentNullException.ThrowIfNull(snapshot);
         await _actor.SaveSnapshotAsync(workflowId, snapshot, cancellationToken).ConfigureAwait(false);
     }
 
-    internal async Task SaveSnapshotCoreAsync(string workflowId, WorkflowSnapshot snapshot, CancellationToken cancellationToken) {
+    internal async Task SaveSnapshotCoreAsync(WorkflowId workflowId, WorkflowSnapshot snapshot, CancellationToken cancellationToken) {
         if (!_fileOperationService.DirectoryExists(_persistenceDirectory)) {
             _fileOperationService.CreateDirectory(_persistenceDirectory);
         }
@@ -57,12 +57,12 @@ public sealed partial class WorkflowStateStore : ServiceEntity, IWorkflowStateSt
     }
 
     /// <inheritdoc/>
-    public async Task<WorkflowSnapshot?> LoadSnapshotAsync(string workflowId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrEmpty(workflowId);
+    public async Task<WorkflowSnapshot?> LoadSnapshotAsync(WorkflowId workflowId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrEmpty(workflowId.Value);
         return await _actor.LoadSnapshotAsync(workflowId, cancellationToken).ConfigureAwait(false);
     }
 
-    internal async Task<WorkflowSnapshot?> LoadSnapshotCoreAsync(string workflowId, CancellationToken cancellationToken) {
+    internal async Task<WorkflowSnapshot?> LoadSnapshotCoreAsync(WorkflowId workflowId, CancellationToken cancellationToken) {
         var filePath = GetSnapshotFilePath(workflowId);
         if (!_fileOperationService.FileExists(filePath)) {
             return null;
@@ -83,7 +83,7 @@ public sealed partial class WorkflowStateStore : ServiceEntity, IWorkflowStateSt
         }
     }
 
-    private string GetSnapshotFilePath(string workflowId) => Path.Combine(_persistenceDirectory, $"workflow_{workflowId}.state.json");
+    private string GetSnapshotFilePath(WorkflowId workflowId) => Path.Combine(_persistenceDirectory, $"workflow_{workflowId.Value}.state.json");
 
     /// <summary>
     /// 隔离损坏的快照文件 — 移动到带时间戳的 .corrupt 后缀，避免反复报错且保留证据

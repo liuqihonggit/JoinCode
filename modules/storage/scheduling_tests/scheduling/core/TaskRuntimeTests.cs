@@ -193,7 +193,7 @@ public class TaskRuntimeTests : IDisposable {
 
     [Fact]
     public async Task ExecuteWorkflowTaskAsync_WithoutExecutor_ShouldThrow() {
-        var act = () => _runtime.ExecuteWorkflowTaskAsync(new WorkflowDefinition { WorkflowId = "x", Steps = new List<WorkflowStep>() });
+        var act = () => _runtime.ExecuteWorkflowTaskAsync(new WorkflowDefinition { WorkflowId = WorkflowId.From("x"), Steps = new List<WorkflowStep>() });
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 

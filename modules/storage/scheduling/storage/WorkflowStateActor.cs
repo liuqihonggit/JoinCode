@@ -6,8 +6,8 @@ namespace Core.Scheduling;
 /// </summary>
 internal interface IWorkflowStateCommand;
 
-internal sealed record SaveSnapshotCmd(string WorkflowId, WorkflowSnapshot Snapshot, CancellationToken Ct, TaskCompletionSource Tcs) : IWorkflowStateCommand;
-internal sealed record LoadSnapshotCmd(string WorkflowId, CancellationToken Ct, TaskCompletionSource<WorkflowSnapshot?> Tcs) : IWorkflowStateCommand;
+internal sealed record SaveSnapshotCmd(WorkflowId WorkflowId, WorkflowSnapshot Snapshot, CancellationToken Ct, TaskCompletionSource Tcs) : IWorkflowStateCommand;
+internal sealed record LoadSnapshotCmd(WorkflowId WorkflowId, CancellationToken Ct, TaskCompletionSource<WorkflowSnapshot?> Tcs) : IWorkflowStateCommand;
 
 /// <summary>
 /// Workflow 状态存储 Actor — 序列化文件 I/O，消除 AsyncLock 锁内长 await。
@@ -27,14 +27,14 @@ internal sealed class WorkflowStateActor : ActorBase<IWorkflowStateCommand, Unit
 
 
     /// <summary>异步保存工作流快照。</summary>
-    public async Task SaveSnapshotAsync(string workflowId, WorkflowSnapshot snapshot, CancellationToken ct) {
+    public async Task SaveSnapshotAsync(WorkflowId workflowId, WorkflowSnapshot snapshot, CancellationToken ct) {
         var tcs = TcsFactory.Create();
         Tell(new SaveSnapshotCmd(workflowId, snapshot, ct, tcs));
         await AskAwait(tcs, ct).ConfigureAwait(false);
     }
 
     /// <summary>异步加载工作流快照。</summary>
-    public async Task<WorkflowSnapshot?> LoadSnapshotAsync(string workflowId, CancellationToken ct) {
+    public async Task<WorkflowSnapshot?> LoadSnapshotAsync(WorkflowId workflowId, CancellationToken ct) {
         var tcs = TcsFactory.Create<WorkflowSnapshot?>();
         Tell(new LoadSnapshotCmd(workflowId, ct, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);

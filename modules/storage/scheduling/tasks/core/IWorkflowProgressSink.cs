@@ -6,17 +6,17 @@ namespace Core.Scheduling;
 /// </summary>
 public interface IWorkflowProgressSink {
     /// <summary>步骤开始执行</summary>
-    void OnStepStarted(string workflowId, string stepId, string stepName);
+    void OnStepStarted(WorkflowId workflowId, string stepId, string stepName);
 
     /// <summary>步骤成功完成</summary>
-    void OnStepCompleted(string workflowId, string stepId, TimeSpan duration);
+    void OnStepCompleted(WorkflowId workflowId, string stepId, TimeSpan duration);
 
     /// <summary>步骤执行失败</summary>
-    void OnStepFailed(string workflowId, string stepId, string error, string? errorCode = null);
+    void OnStepFailed(WorkflowId workflowId, string stepId, string error, string? errorCode = null);
 
     /// <summary>步骤被跳过（依赖失败等）</summary>
-    void OnStepSkipped(string workflowId, string stepId, string reason);
+    void OnStepSkipped(WorkflowId workflowId, string stepId, string reason);
 
     /// <summary>步骤重试</summary>
-    void OnStepRetried(string workflowId, string stepId, int attempt);
+    void OnStepRetried(WorkflowId workflowId, string stepId, int attempt);
 }

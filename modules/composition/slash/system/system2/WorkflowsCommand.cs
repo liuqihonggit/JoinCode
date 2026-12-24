@@ -46,7 +46,7 @@ public sealed class WorkflowsCommand : ChatCommandBase {
                 TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsListHint));
                 return ChatCommandResult.Continue();
             }
-            return await GetWorkflowStatusAsync(context, workflowId).ConfigureAwait(false);
+            return await GetWorkflowStatusAsync(context, WorkflowId.From(workflowId)).ConfigureAwait(false);
         }
 
         TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsUnknownAction, args));
@@ -158,7 +158,7 @@ public sealed class WorkflowsCommand : ChatCommandBase {
         return ChatCommandResult.Continue();
     }
 
-    private static async Task<ChatCommandResult> GetWorkflowStatusAsync(ChatCommandContext context, string workflowId) {
+    private static async Task<ChatCommandResult> GetWorkflowStatusAsync(ChatCommandContext context, WorkflowId workflowId) {
         var executor = context.GetCommandServices().WorkflowTaskExecutor;
         if (executor is null) {
             TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsExecutorNotInitialized));

@@ -26,7 +26,7 @@ public abstract record HookExecutionEvent {
     /// <summary>
     /// 钩子ID
     /// </summary>
-    public required string HookId { get; init; }
+    public required HookId HookId { get; init; }
 
     /// <summary>
     /// 钩子名称

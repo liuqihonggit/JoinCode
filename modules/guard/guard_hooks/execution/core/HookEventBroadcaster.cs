@@ -18,13 +18,13 @@ public interface IHookEventBroadcaster {
     /// <summary>
     /// 广播钩子开始事件
     /// </summary>
-    void BroadcastStarted(string hookId, string hookName, HookEvent hookEvent);
+    void BroadcastStarted(HookId hookId, string hookName, HookEvent hookEvent);
 
     /// <summary>
     /// 广播钩子进度事件
     /// </summary>
     void BroadcastProgress(
-        string hookId,
+        HookId hookId,
         string hookName,
         HookEvent hookEvent,
         string? stdout = null,
@@ -101,7 +101,7 @@ public sealed partial class HookEventBroadcaster : ServiceEntity, IHookEventBroa
     }
 
     /// <inheritdoc />
-    public void BroadcastStarted(string hookId, string hookName, HookEvent hookEvent) {
+    public void BroadcastStarted(HookId hookId, string hookName, HookEvent hookEvent) {
         if (!ShouldEmit(hookEvent)) return;
 
         var evt = new HookStartedEvent {
@@ -115,7 +115,7 @@ public sealed partial class HookEventBroadcaster : ServiceEntity, IHookEventBroa
 
     /// <inheritdoc />
     public void BroadcastProgress(
-        string hookId,
+        HookId hookId,
         string hookName,
         HookEvent hookEvent,
         string? stdout = null,
@@ -231,7 +231,7 @@ public interface IHookProgressReporter {
 /// </summary>
 public sealed partial class HookProgressReporter : IHookProgressReporter, IDisposable {
     private readonly IHookEventBroadcaster _broadcaster;
-    private readonly string _hookId;
+    private readonly HookId _hookId;
     private readonly string _hookName;
     private readonly HookEvent _hookEvent;
     private readonly Func<Task<(string Stdout, string Stderr)>> _getOutput;
@@ -254,7 +254,7 @@ public sealed partial class HookProgressReporter : IHookProgressReporter, IDispo
     /// <param name="logger">可选的日志记录器</param>
     public HookProgressReporter(
         IHookEventBroadcaster broadcaster,
-        string hookId,
+        HookId hookId,
         string hookName,
         HookEvent hookEvent,
         Func<Task<(string Stdout, string Stderr)>> getOutput,
@@ -329,7 +329,7 @@ public sealed record BroadcastContext {
     /// <summary>
     /// 钩子唯一标识
     /// </summary>
-    public required string HookId { get; init; }
+    public required HookId HookId { get; init; }
     /// <summary>
     /// 钩子名称
     /// </summary>

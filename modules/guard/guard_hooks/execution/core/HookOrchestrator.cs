@@ -74,7 +74,7 @@ public sealed partial class HookOrchestrator : ServiceEntity, IHookOrchestratorI
             yield break;
         }
 
-        var hookId = Guid.NewGuid().ToString("N");
+        var hookId = HookId.New();
 
         _logger?.LogDebug(
             "Executing hooks for event {Event}, matcher={Matcher}",

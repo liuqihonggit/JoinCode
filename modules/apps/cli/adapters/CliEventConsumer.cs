@@ -294,7 +294,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>Hook 开始 — NDJSON 模式输出 SdkHookStartedMessage</summary>
-    public void OnHookStarted(string hookId, string hookName, string hookEvent) {
+    public void OnHookStarted(HookId hookId, string hookName, string hookEvent) {
         if (_agentMode) {
             EnsureSystemInit();
             WriteSdkJson(Cli.Output.SdkHookStartedMessage.Create(_session.SessionId, hookId, hookName, hookEvent));
@@ -302,7 +302,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>Hook 进度 — NDJSON 模式输出 SdkHookProgressMessage</summary>
-    public void OnHookProgress(string hookId, string hookName, string hookEvent, string? stdout, string? stderr) {
+    public void OnHookProgress(HookId hookId, string hookName, string hookEvent, string? stdout, string? stderr) {
         if (_agentMode) {
             EnsureSystemInit();
             var msg = Cli.Output.SdkHookProgressMessage.Create(_session.SessionId, hookId, hookName, hookEvent);
@@ -311,7 +311,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>Hook 完成 — NDJSON 模式输出 SdkHookResponseMessage</summary>
-    public void OnHookResponse(string hookId, string hookName, string hookEvent, string? output, string? stdout, string? stderr, int? exitCode, string outcome) {
+    public void OnHookResponse(HookId hookId, string hookName, string hookEvent, string? output, string? stdout, string? stderr, int? exitCode, string outcome) {
         if (_agentMode) {
             EnsureSystemInit();
             var msg = Cli.Output.SdkHookResponseMessage.Create(_session.SessionId, hookId, hookName, hookEvent);

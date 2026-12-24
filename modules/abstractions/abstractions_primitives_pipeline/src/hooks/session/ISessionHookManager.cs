@@ -17,7 +17,7 @@ public interface ISessionHookManager : IHookManager {
     /// <summary>
     /// 添加函数钩子
     /// </summary>
-    Task<string> AddFunctionHookAsync(
+    Task<HookId> AddFunctionHookAsync(
         SessionId sessionId,
         HookEvent hookEvent,
         string? matcher,
@@ -32,7 +32,7 @@ public interface ISessionHookManager : IHookManager {
     Task RemoveFunctionHookAsync(
         SessionId sessionId,
         HookEvent hookEvent,
-        string hookId,
+        HookId hookId,
         CancellationToken cancellationToken = default);
 
     /// <summary>

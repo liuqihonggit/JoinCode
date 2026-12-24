@@ -30,7 +30,7 @@ public sealed partial class FunctionHookExecutor : HookExecutorBase<FunctionHook
             var result = await ExecuteWithTimeoutAsync(
                 ct => hook.Callback(input, ct),
                 context.Timeout,
-                hook.Id,
+                hook.Id.ToString(),
                 cancellationToken).ConfigureAwait(false);
 
             // 如果执行成功但结果为 null，返回空成功

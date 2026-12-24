@@ -68,7 +68,7 @@ public class HookOrchestratorTests {
     public async Task ExecuteHooksAsync_WithFunctionHook_ShouldExecuteAndReturnResult() {
         var hookExecuted = false;
         var functionHook = new FunctionHook {
-            Id = "test-hook",
+            Id = HookId.From("test-hook"),
             Callback = (input, ct) => {
                 hookExecuted = true;
                 return Task.FromResult(HookResult.Success());
@@ -99,7 +99,7 @@ public class HookOrchestratorTests {
         var secondHookExecuted = false;
 
         var hook1 = new FunctionHook {
-            Id = "hook-1",
+            Id = HookId.From("hook-1"),
             Callback = (input, ct) => {
                 firstHookExecuted = true;
                 return Task.FromResult(HookResult.Blocking("error", "cmd"));
@@ -107,7 +107,7 @@ public class HookOrchestratorTests {
         };
 
         var hook2 = new FunctionHook {
-            Id = "hook-2",
+            Id = HookId.From("hook-2"),
             Callback = (input, ct) => {
                 secondHookExecuted = true;
                 return Task.FromResult(HookResult.Success());
@@ -141,7 +141,7 @@ public class HookOrchestratorTests {
 
         var hookExecuted = false;
         var functionHook = new FunctionHook {
-            Id = "test-hook",
+            Id = HookId.From("test-hook"),
             If = "Bash(git *)",
             Callback = (input, ct) => {
                 hookExecuted = true;
@@ -170,7 +170,7 @@ public class HookOrchestratorTests {
     public async Task ExecuteHooksAsync_WithOnceHook_ShouldRemoveAfterExecution() {
         var hookExecuted = false;
         var functionHook = new FunctionHook {
-            Id = "once-hook",
+            Id = HookId.From("once-hook"),
             Once = true,
             Callback = (input, ct) => {
                 hookExecuted = true;
@@ -183,7 +183,7 @@ public class HookOrchestratorTests {
             .ReturnsAsync(new List<FunctionHook> { functionHook });
 
         _sessionManagerMock
-            .Setup(m => m.RemoveFunctionHookAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(m => m.RemoveFunctionHookAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent>(), It.IsAny<HookId>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         var input = new HookInput {
@@ -197,7 +197,7 @@ public class HookOrchestratorTests {
 
         hookExecuted.Should().BeTrue();
         _sessionManagerMock.Verify(
-            m => m.RemoveFunctionHookAsync(SessionId.From("test-session"), HookEvent.PreToolUse, "once-hook", It.IsAny<CancellationToken>()),
+            m => m.RemoveFunctionHookAsync(SessionId.From("test-session"), HookEvent.PreToolUse, HookId.From("once-hook"), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -235,7 +235,7 @@ public class HookOrchestratorTests {
         _sessionManagerMock
             .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> {
-                new() { Id = "test-hook", Callback = (_, _) => { hookExecuted = true; return Task.FromResult(HookResult.Success()); } }
+                new() { Id = HookId.From("test-hook"), Callback = (_, _) => { hookExecuted = true; return Task.FromResult(HookResult.Success()); } }
             });
 
         var input = new HookInput {
@@ -267,7 +267,7 @@ public class HookOrchestratorTests {
         _sessionManagerMock
             .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> {
-                new() { Id = "test-hook", Callback = (_, _) => { hookExecuted = true; return Task.FromResult(HookResult.Success()); } }
+                new() { Id = HookId.From("test-hook"), Callback = (_, _) => { hookExecuted = true; return Task.FromResult(HookResult.Success()); } }
             });
 
         var input = new HookInput {
@@ -289,7 +289,7 @@ public class HookOrchestratorTests {
         _sessionManagerMock
             .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> {
-                new() { Id = "test-hook", Callback = (_, _) => { hookExecuted = true; return Task.FromResult(HookResult.Success()); } }
+                new() { Id = HookId.From("test-hook"), Callback = (_, _) => { hookExecuted = true; return Task.FromResult(HookResult.Success()); } }
             });
 
         var input = new HookInput {
@@ -311,7 +311,7 @@ public class HookOrchestratorTests {
             .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> {
                 new() {
-                    Id = "notice-hook",
+                    Id = HookId.From("notice-hook"),
                     Callback = (_, _) => Task.FromResult(new HookResult {
                         Outcome = HookOutcome.Success,
                         SystemMessage = "工具前旁白"
@@ -340,7 +340,7 @@ public class HookOrchestratorTests {
             .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> {
                 new() {
-                    Id = "blank-hook",
+                    Id = HookId.From("blank-hook"),
                     Callback = (_, _) => Task.FromResult(new HookResult {
                         Outcome = HookOutcome.Success,
                         SystemMessage = "   "
@@ -369,7 +369,7 @@ public class HookOrchestratorTests {
             .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> {
                 new() {
-                    Id = "prompt-hook",
+                    Id = HookId.From("prompt-hook"),
                     Callback = (_, _) => Task.FromResult(new HookResult {
                         Outcome = HookOutcome.Success,
                         SystemMessage = "不应重复"
@@ -397,7 +397,7 @@ public class HookOrchestratorTests {
             .Setup(m => m.GetSessionFunctionHooksAsync(It.IsAny<SessionId>(), It.IsAny<HookEvent?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<FunctionHook> {
                 new() {
-                    Id = "blocking-hook",
+                    Id = HookId.From("blocking-hook"),
                     Callback = (_, _) => Task.FromResult(new HookResult {
                         Outcome = HookOutcome.Blocking,
                         PreventContinuation = true,

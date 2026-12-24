@@ -159,7 +159,7 @@ public sealed partial class SessionHookManager : ServiceEntity, ISessionHookMana
     }
 
     /// <inheritdoc />
-    public Task<string> AddFunctionHookAsync(
+    public Task<HookId> AddFunctionHookAsync(
         SessionId sessionId,
         HookEvent hookEvent,
         string? matcher,
@@ -170,7 +170,7 @@ public sealed partial class SessionHookManager : ServiceEntity, ISessionHookMana
         if (sessionId.IsEmpty) throw new ArgumentException("会话标识不能为空", nameof(sessionId));
         ArgumentNullException.ThrowIfNull(callback);
 
-        var hookId = $"function-hook-{Guid.NewGuid():N}";
+        var hookId = HookId.From($"function-hook-{Guid.NewGuid():N}");
 
         var functionHook = new FunctionHook {
             Id = hookId,
@@ -202,7 +202,7 @@ public sealed partial class SessionHookManager : ServiceEntity, ISessionHookMana
     public Task RemoveFunctionHookAsync(
         SessionId sessionId,
         HookEvent hookEvent,
-        string hookId,
+        HookId hookId,
         CancellationToken cancellationToken = default) {
         if (!Volatile.Read(ref _sessionStores).TryGetValue(sessionId, out var store)) {
             return Task.CompletedTask;

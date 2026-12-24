@@ -36,7 +36,7 @@ public sealed class HookEventCaptureTests : OpenAIMockTestBase {
 
         // Act - 模拟 LLM 输出包含关键字
         _broadcaster.BroadcastResponse(new BroadcastContext {
-            HookId = "test-hook-1",
+            HookId = HookId.From("test-hook-1"),
             HookName = "LLMResponse",
             HookEvent = HookEvent.PostToolUse,
             Output = "An error occurred while processing your request.",
@@ -69,7 +69,7 @@ public sealed class HookEventCaptureTests : OpenAIMockTestBase {
 
         // Act - 模拟控制台输出
         _broadcaster.BroadcastProgress(
-            hookId: "test-hook-2",
+            hookId: HookId.From("test-hook-2"),
             hookName: "ConsoleOutput",
             hookEvent: HookEvent.SessionStart,
             stdout: "Processing command...",
@@ -101,7 +101,7 @@ public sealed class HookEventCaptureTests : OpenAIMockTestBase {
 
         // Act
         _broadcaster.BroadcastResponse(new BroadcastContext {
-            HookId = "test-hook-3",
+            HookId = HookId.From("test-hook-3"),
             HookName = "ErrorLogger",
             HookEvent = HookEvent.PostToolUseFailure,
             Output = "[ERROR] Connection timeout occurred",
@@ -133,7 +133,7 @@ public sealed class HookEventCaptureTests : OpenAIMockTestBase {
 
         // Act
         _broadcaster.BroadcastStarted(
-            hookId: "test-hook-4",
+            hookId: HookId.From("test-hook-4"),
             hookName: "SystemPromptLoader",
             hookEvent: HookEvent.Setup);
 
@@ -159,7 +159,7 @@ public sealed class HookEventCaptureTests : OpenAIMockTestBase {
 
         // Act
         _broadcaster.BroadcastResponse(new BroadcastContext {
-            HookId = "test-hook-5",
+            HookId = HookId.From("test-hook-5"),
             HookName = "UserPromptHandler",
             HookEvent = HookEvent.UserPromptSubmit,
             Output = "Hello, how are you?",
@@ -189,7 +189,7 @@ public sealed class HookEventCaptureTests : OpenAIMockTestBase {
 
         // Act
         _broadcaster.BroadcastStarted(
-            hookId: "test-hook-6",
+            hookId: HookId.From("test-hook-6"),
             hookName: "MultiHandlerTest",
             hookEvent: HookEvent.SessionStart);
 
@@ -211,7 +211,7 @@ public sealed class HookEventCaptureTests : OpenAIMockTestBase {
 
         // Act
         _broadcaster.BroadcastStarted(
-            hookId: "test-hook-7",
+            hookId: HookId.From("test-hook-7"),
             hookName: "ExceptionTest",
             hookEvent: HookEvent.SessionStart);
 
@@ -236,7 +236,7 @@ public sealed class HookEventCaptureTests : OpenAIMockTestBase {
         // Act - 模拟多次进度更新
         for (var i = 0; i < 3; i++) {
             _broadcaster.BroadcastProgress(
-                hookId: "test-hook-8",
+                hookId: HookId.From("test-hook-8"),
                 hookName: "ProgressTest",
                 hookEvent: HookEvent.PostToolUse,
                 stdout: $"Progress: {i + 1}/3",

@@ -34,7 +34,7 @@ public sealed class HookAsyncRegistryLoggingTests {
 
         registry.Register(new PendingAsyncHook {
             ProcessId = "p1",
-            HookId = "h1",
+            HookId = HookId.From("h1"),
             HookName = "test-hook",
             HookEvent = HookEvent.SessionStart,
             Command = "cmd",

@@ -108,7 +108,7 @@ public class HookCommandTests {
     public void FunctionHook_ShouldHaveCorrectType() {
         // Arrange
         var hook = new FunctionHook {
-            Id = "test-hook",
+            Id = HookId.From("test-hook"),
             Callback = (input, ct) => Task.FromResult(HookResult.Success())
         };
 

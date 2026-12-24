@@ -153,7 +153,7 @@ public interface IEventConsumer {
     /// <param name="hookId">Hook 标识</param>
     /// <param name="hookName">Hook 名称</param>
     /// <param name="hookEvent">Hook 事件类型</param>
-    void OnHookStarted(string hookId, string hookName, string hookEvent) { }
+    void OnHookStarted(HookId hookId, string hookName, string hookEvent) { }
 
     /// <summary>
     /// Hook 执行进度更新（TASK073 Phase 3 — 对齐基准侧 system/hook_progress 事件；
@@ -164,7 +164,7 @@ public interface IEventConsumer {
     /// <param name="hookEvent">Hook 事件类型</param>
     /// <param name="stdout">标准输出</param>
     /// <param name="stderr">标准错误输出</param>
-    void OnHookProgress(string hookId, string hookName, string hookEvent, string? stdout, string? stderr) { }
+    void OnHookProgress(HookId hookId, string hookName, string hookEvent, string? stdout, string? stderr) { }
 
     /// <summary>
     /// Hook 执行完成（TASK073 Phase 3 — 对齐基准侧 system/hook_response 事件；
@@ -178,7 +178,7 @@ public interface IEventConsumer {
     /// <param name="stderr">标准错误输出</param>
     /// <param name="exitCode">退出码</param>
     /// <param name="outcome">执行结果（success/error/cancelled）</param>
-    void OnHookResponse(string hookId, string hookName, string hookEvent, string? output, string? stdout, string? stderr, int? exitCode, string outcome) { }
+    void OnHookResponse(HookId hookId, string hookName, string hookEvent, string? output, string? stdout, string? stderr, int? exitCode, string outcome) { }
 
     /// <summary>
     /// 速率限制事件（TASK073 Phase 3 — 对齐基准侧 rate_limit_event 事件；

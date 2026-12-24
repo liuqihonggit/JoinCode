@@ -893,6 +893,47 @@ public sealed class TypedIdJsonContractTests {
         ChunkId.TryParse("chunk-y", out var parsed).Should().BeTrue();
         parsed.Should().Be(ChunkId.From("chunk-y"));
     }
+
+    internal sealed record HookRef {
+        public HookId HookId { get; init; } = HookId.Empty;
+    }
+
+    [Fact]
+    public void HookId_Serializes_AsBareString() {
+        var dto = new HookRef { HookId = HookId.From("hook_001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.HookRef);
+        json.Should().Be("""{"hookId":"hook_001"}""");
+    }
+
+    [Fact]
+    public void HookId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"hookId":"function-hook-abc"}""", PaneIdTestJsonContext.Default.HookRef);
+        dto.Should().NotBeNull();
+        dto.HookId.Should().Be(HookId.From("function-hook-abc"));
+        var blank = JsonSerializer.Deserialize("""{"hookId":" "}""", PaneIdTestJsonContext.Default.HookRef);
+        blank!.HookId.Should().Be(HookId.Empty);
+    }
+
+    [Fact]
+    public void HookId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"hookId":123}""", PaneIdTestJsonContext.Default.HookRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void HookId_FromParseTryParse_NormalizesBlank() {
+        HookId.From(null).Should().Be(HookId.Empty);
+        HookId.From(" ").Should().Be(HookId.Empty);
+        HookId.Empty.Value.Should().Be("");
+        HookId.Parse("hook-x").ToString().Should().Be("hook-x");
+        var parseBlank = () => HookId.Parse(" ");
+        parseBlank.Should().Throw<ArgumentException>();
+        HookId.TryParse(null, out _).Should().BeFalse();
+        HookId.TryParse(" ", out _).Should().BeFalse();
+        HookId.TryParse("hook-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(HookId.From("hook-y"));
+        HookId.New().Value.Should().HaveLength(32);
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -918,4 +959,5 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.SceneRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.MessageRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.ChunkRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.HookRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

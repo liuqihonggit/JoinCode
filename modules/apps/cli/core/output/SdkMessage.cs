@@ -385,7 +385,7 @@ public sealed record SdkHookStartedMessage : SdkMessageBase {
     public string Subtype => "hook_started";
     /// <summary>Hook 标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("hook_id")]
-    public string HookId { get; init; } = string.Empty;
+    public HookId HookId { get; init; } = HookId.Empty;
     /// <summary>Hook 名称</summary>
     [System.Text.Json.Serialization.JsonPropertyName("hook_name")]
     public string HookName { get; init; } = string.Empty;
@@ -393,7 +393,7 @@ public sealed record SdkHookStartedMessage : SdkMessageBase {
     [System.Text.Json.Serialization.JsonPropertyName("hook_event")]
     public string HookEvent { get; init; } = string.Empty;
     /// <summary>创建带默认 Uuid 的 Hook 开始消息实例</summary>
-    public static SdkHookStartedMessage Create(SessionId? sessionId, string hookId, string hookName, string hookEvent) => new() { Uuid = NewUuid(), SessionId = sessionId, HookId = hookId, HookName = hookName, HookEvent = hookEvent };
+    public static SdkHookStartedMessage Create(SessionId? sessionId, HookId hookId, string hookName, string hookEvent) => new() { Uuid = NewUuid(), SessionId = sessionId, HookId = hookId, HookName = hookName, HookEvent = hookEvent };
 }
 
 /// <summary>Hook 进度消息 — 对齐基准侧 system/hook_progress 事件</summary>
@@ -404,7 +404,7 @@ public sealed record SdkHookProgressMessage : SdkMessageBase {
     public string Subtype => "hook_progress";
     /// <summary>Hook 标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("hook_id")]
-    public string HookId { get; init; } = string.Empty;
+    public HookId HookId { get; init; } = HookId.Empty;
     /// <summary>Hook 名称</summary>
     [System.Text.Json.Serialization.JsonPropertyName("hook_name")]
     public string HookName { get; init; } = string.Empty;
@@ -418,7 +418,7 @@ public sealed record SdkHookProgressMessage : SdkMessageBase {
     /// <summary>输出内容</summary>
     public string? Output { get; init; }
     /// <summary>创建带默认 Uuid 的 Hook 进度消息实例</summary>
-    public static SdkHookProgressMessage Create(SessionId? sessionId, string hookId, string hookName, string hookEvent) => new() { Uuid = NewUuid(), SessionId = sessionId, HookId = hookId, HookName = hookName, HookEvent = hookEvent };
+    public static SdkHookProgressMessage Create(SessionId? sessionId, HookId hookId, string hookName, string hookEvent) => new() { Uuid = NewUuid(), SessionId = sessionId, HookId = hookId, HookName = hookName, HookEvent = hookEvent };
 }
 
 /// <summary>Hook 响应消息 — 对齐基准侧 system/hook_response 事件</summary>
@@ -429,7 +429,7 @@ public sealed record SdkHookResponseMessage : SdkMessageBase {
     public string Subtype => "hook_response";
     /// <summary>Hook 标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("hook_id")]
-    public string HookId { get; init; } = string.Empty;
+    public HookId HookId { get; init; } = HookId.Empty;
     /// <summary>Hook 名称</summary>
     [System.Text.Json.Serialization.JsonPropertyName("hook_name")]
     public string HookName { get; init; } = string.Empty;
@@ -448,7 +448,7 @@ public sealed record SdkHookResponseMessage : SdkMessageBase {
     /// <summary>执行结果（success/error/aborted）</summary>
     public string? Outcome { get; init; }
     /// <summary>创建带默认 Uuid 的 Hook 响应消息实例</summary>
-    public static SdkHookResponseMessage Create(SessionId? sessionId, string hookId, string hookName, string hookEvent) => new() { Uuid = NewUuid(), SessionId = sessionId, HookId = hookId, HookName = hookName, HookEvent = hookEvent };
+    public static SdkHookResponseMessage Create(SessionId? sessionId, HookId hookId, string hookName, string hookEvent) => new() { Uuid = NewUuid(), SessionId = sessionId, HookId = hookId, HookName = hookName, HookEvent = hookEvent };
 }
 
 /// <summary>任务开始消息 — 对齐基准侧 system/task_started 事件</summary>

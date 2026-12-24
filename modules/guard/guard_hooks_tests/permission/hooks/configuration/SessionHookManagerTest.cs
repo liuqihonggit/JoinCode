@@ -242,7 +242,7 @@ public sealed class SessionHookManagerTest {
         var id2 = await manager.AddFunctionHookAsync(SessionId.From("s1"), HookEvent.PreToolUse, null, callback);
 
         id1.Should().NotBe(id2);
-        id1.Should().StartWith("function-hook-");
+        id1.Value.Should().StartWith("function-hook-");
     }
 
     [Fact]

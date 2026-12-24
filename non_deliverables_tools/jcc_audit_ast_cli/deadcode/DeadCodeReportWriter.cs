@@ -11,6 +11,8 @@ internal static class DeadCodeReportWriter {
     /// <param name="options">选项。</param>
     /// <returns>进程退出码。</returns>
     public static async Task<int> WriteAsync(DeadCodeReport report, DeadCodeOptions options) {
+        var exitCode = ComputeExitCode(report, options);
+        if (exitCode == DeadCodeExitCodes.UsageError) return exitCode;
         var json = JsonSerializer.Serialize(report, DeadCodeJsonContext.Default.DeadCodeReport);
         var hasOutput = !string.IsNullOrWhiteSpace(options.Output);
         if (hasOutput) {
@@ -22,7 +24,7 @@ internal static class DeadCodeReportWriter {
         } else {
             PrintTextReport(report);
         }
-        return ComputeExitCode(report, options);
+        return exitCode;
     }
 
     private static async Task WriteToFileAsync(string json, DeadCodeOptions options) {
@@ -56,7 +58,22 @@ internal static class DeadCodeReportWriter {
     private static int ComputeExitCode(DeadCodeReport report, DeadCodeOptions options) {
         if (options.FailOn == "none") return DeadCodeExitCodes.Ok;
         if (options.FailOn == "dead") return report.Summary.Dead > 0 ? DeadCodeExitCodes.Findings : DeadCodeExitCodes.Ok;
-        Console.Error.WriteLine("deadcode: --fail-on new 需要 --baseline（基线比较在 P5 落地）。");
-        return DeadCodeExitCodes.UsageError;
+        return ComputeNewExitCode(report, options);
+    }
+
+    private static int ComputeNewExitCode(DeadCodeReport report, DeadCodeOptions options) {
+        if (string.IsNullOrWhiteSpace(options.Baseline)) {
+            Console.Error.WriteLine("deadcode: --fail-on new 需要 --baseline <file>");
+            return DeadCodeExitCodes.UsageError;
+        }
+        if (!DeadCodeBaseline.TryLoad(options.Baseline, out var baseline, out var error)) {
+            Console.Error.WriteLine($"deadcode: {error}");
+            return DeadCodeExitCodes.UsageError;
+        }
+        var evaluation = DeadCodeBaseline.Evaluate(report, baseline);
+        Console.Error.WriteLine(
+            $"[deadcode] baseline={evaluation.BaselineCount} new={evaluation.NewDead.Count} resolved={evaluation.Resolved.Count}");
+        foreach (var symbol in evaluation.NewDead) Console.Error.WriteLine($"  [new-dead] {symbol}");
+        return evaluation.NewDead.Count > 0 ? DeadCodeExitCodes.Findings : DeadCodeExitCodes.Ok;
     }
 }

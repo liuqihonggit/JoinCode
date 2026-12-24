@@ -91,8 +91,8 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 
 ### P5 基线与门禁（只卡新增）
 
-- [ ] `--baseline <file>`、`--fail-on new|dead`；baseline 只减不增。
-- [ ] `non_deliverables_tools/scripts/Verify-DeadCode.py`：`timeout 30`，只跑 `deadcode analyze` / 受影响 scope 快路径；全仓 `audit` 走异步/定期任务，不进同步门禁。
+- [x] `--baseline <file>`、`--fail-on new|dead`；baseline 只减不增。
+- [x] `non_deliverables_tools/scripts/Verify-DeadCode.py`：`timeout 30`，只跑 `deadcode analyze` / 受影响 scope 快路径；全仓 `audit` 走异步/定期任务，不进同步门禁。
 - 退出判据：夹具注入 1 个新死方法 → 门禁红（exit 2/脚本 exit 1）；移除 → 绿；`--fail-on none` 同输入 exit 0；原样输出留档。
 
 ### P6 分析器 P0 修正（JCC7001/2/3）
@@ -117,7 +117,7 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 | `deadcode analyze` 单编译符号级扫描 | 分析器同源语义对照、门禁快路径 | 已实现（P2） | 已验收（P2 夹具真跑 + 单测） |
 | `deadcode audit` 全仓图 + 根清单 + RTA + 三态 | 死代码报告与清理决策 | 已实现（P3） | 已验收（P3 真机全仓 + 抽样 20 条 0 误报 + 单测 19/19） |
 | 数据导向图内核 + Span/并行/SIMD + 分阶段计时 | 全仓性能 | 已实现（P4） | 已验收（P4：off/auto 规范化输出一致；scope 3 次中位数 27.1s→21.9s；全仓 274.5s→165.4s） |
-| `--baseline`/`--fail-on` + `Verify-DeadCode.py` | CI 异步/本地门禁 | 待 P5 | 待验收 |
+| `--baseline`/`--fail-on` + `Verify-DeadCode.py` | CI 异步/本地门禁 | 已实现（P5） | 已验收（P5：夹具注入红→回退绿；fail-on none 载荷一致；单测 22/22；scope 快路径 26.8s 通过） |
 | `DeadCodeRule` 符号级可达性修正 + 共享根定义 | `aot_safety_generator` 编译期提示 | 待 P6 | 待验收 |
 | 旧 `GraphAnalytics` 死代码路径退役 + 首轮清理 | code_index/工具目录 | 待 P7 | 待验收 |
 
@@ -129,8 +129,8 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 |---|---|---|---|
 | JCC7001 分析器组：`/p:JccAnalyzerFeatures=-DeadCode` vs `DeadCode`，夹具含 1 个死 private 方法 + 1 个接口实现 + 1 个活方法 | 待验收：期望 JCC7001 0 条 | 待验收：期望只命中死 private 方法 1 条 | 关=无诊断；开=精准命中，不误报接口实现/活方法 |
 | SIMD 路径：`jcc-audit deadcode audit build\sln\JoinCode.slnx --scope modules\services --simd off` vs `--simd auto` | 已验收：`p4-services-off-run{2,3}.json`/`p4-services-off.json`，`dead=9 test-only=4 uncertain=25`，规范化载荷 sha256 `839BE9D3…3EC4134` | 已验收：`p4-services-auto*.json`，同一 `dead=9 test-only=4 uncertain=25`，规范化载荷 sha256 `839BE9D3…3EC4134` | 6 次运行 Summary+Findings 规范化载荷完全一致；仅 `Timestamp`/`timingsMs` 变化（两字段不参与哈希） |
-| 门禁：`--fail-on none` vs `--fail-on new`，同一夹具含 1 个新增死方法 | 待验收：exit 0 + 报告 | 待验收：exit 2 + 同一报告 | 只有退出码变化，报告内容一致 |
-| 基线棘轮：无 baseline vs 有 baseline（仅存量 dead） | 待验收：dead 计数 N | 待验收：new=0、exit 0 | 存量不计新增 |
+| 门禁：`--fail-on none` vs `--fail-on new`，同一夹具含 1 个新增死方法 | 已验收：`p5-cli-none.json`，exit 0，`dead=4` | 已验收：`p5-cli-new.json`，exit 2，`baseline=3 new=1 resolved=0`，命中 `M:FixtureApp.Program.DeadInjected` | 只有退出码与 `baseline/new` 诊断变化；`Summary`+`Findings` 载荷一致（`reportPayloadEqual=True`） |
+| 基线棘轮：无 baseline vs 有 baseline（仅存量 dead） | 已验收：夹具当前 3 条存量 dead、基线 3 条，`new=0` exit 0；`--update-baseline` 模拟旧基线多 1 条时收缩 4→3 | 已验收：新增 1 条后 `new=1` exit 2；`--update-baseline` 遇新增 dead 拒绝扩大基线 exit 1 | 存量不计新增；基线只减不增 |
 
 ## 7. 其他验收方式
 
@@ -198,3 +198,4 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 | 20 | `Tools.Handlers.FileToolHandlers.RecordFileOperationTelemetry` | JoinCode.Hands.Core | 仅声明无调用（调用方直接调用 `_telemetry.RecordFileOperationTelemetry`），真 dead |
 
 - P4：新增 `DeadCodeBitset`（位图 + `Vector512/Vector256/Vector128` 运行时 OR 分发 + 标量回退）与 `DeadCodeGraphKernel`（PLINQ 并行构建 CSR 邻接、位图分层 BFS、RTA 分派遍历、父指针 `int[]`）；`DeadCodeGlobalAnalyzer` 适配 CSR/位图/`int[]` 父指针；`DeadCodeAuditCommand` 传递 `--jobs`/`--simd`；`DeadCodeFactExtractor` 跳过被父节点覆盖的冗余 `SimpleNameSyntax` 语义查询；`FastProjectLoader` 生成源码加载跳过 `System.Text.Json.SourceGeneration`、`System.Text.RegularExpressions.Generator`、`Microsoft.Extensions.Configuration.Binder.SourceGeneration`、`Microsoft.Interop.LibraryImportGenerator`，保留自定义生成器（`McpToolDispatch`/`EnumMetadata`/`PartCatalog`/`ToolPrompt` 等）。验证：`dotnet build non_deliverables_tools\jcc_audit_ast_cli\JccAuditCli.csproj -v:minimal` 0 警告 0 错误；`dotnet test ... --filter FullyQualifiedName~DeadCode` 19/19 通过。二值：`artifacts\bin\JccAuditCli\Debug\net10.0\jcc-audit.exe deadcode audit build\sln\JoinCode.slnx --scope modules\services --format text --output <file> --simd off|auto` 各跑 3 次全部 exit 0；归一化 `Summary`+`Findings`（剔除 `Timestamp`/`TimingsMs`）载荷 sha256 六次全为 `839BE9D32F95AB82CC729E5A63E53DEB4923940C6D9C44E8FFEEDA8263EC4134`，`dead=9 test-only=4 uncertain=25`。计时（3 次中位数）：auto `LoadMs=21691.3 GraphMs=40.5 ReachMs=4.2 TotalMs=21912.7`；off `LoadMs=23669.9 GraphMs=30.8 ReachMs=3.8 TotalMs=23869.2`；P3 同 scope 基线 `LoadMs=26854.8 GraphMs=35.8 ReachMs=3.0 TotalMs=27061.8`（日志 `.xxx/logs/deadcode/p4-services-*.json`）。全仓：`jcc-audit.exe deadcode audit build\sln\JoinCode.slnx --format text --output .xxx\logs\deadcode\p4-full.json` exit 0，耗时 165.4s（P3 274.5s，-39.7%），`projects=234 total=310 dead=110 test-only=94 uncertain=106 protected=55997`；与 `.xxx\logs\deadcode\p3-full.json` 的 `dead` 符号集合逐条一致（无新增 dead），`BuildTokenUsage` 归 protected，6 条 JsonConverter 由 test-only 归 uncertain（更保守）；`protected` 下降来自框架生成器方法不再入图。显式锁扫描 `lock(`/`Monitor.`/`SemaphoreSlim`/`Mutex`/`SpinLock` 0 命中。
+- P5：新增 `DeadCodeBaseline`（支持逐行文本与历史 `DeadCodeReport` JSON；`--fail-on new` 仅拦当前 dead 不在基线中的新增项，退出码 2，诊断写 stderr，报告载荷不变）；`DeadCodeReportWriter` 在写报告前校验基线，缺基线/解析失败 exit 64 且不写报告；新增 `configs/deadcode-baseline.txt`（从 P4 全仓报告生成的 110 条存量 dead）；新增 `non_deliverables_tools/scripts/Verify-DeadCode.py`（内建 `timeout=30` 上限、只允许 `--scope` audit 或 `--project` analyze，禁止全仓默认路径；`--update-baseline` 只允许收缩、`--init-baseline` 显式初始化）。验证：`dotnet build JccAuditCli.csproj` 0 警告；`dotnet test --filter FullyQualifiedName~DeadCode` 22/22 通过（新增 `DeadCodeBaselineTests` 3 条：文本解析、JSON 只取 dead、new/resolved 计算）。夹具红绿：`Verify-DeadCode.py --project .xxx/deadcode-accept/fixtures/FixtureApp/FixtureApp.csproj --roots .xxx/deadcode-accept/fixtures/roots.yaml --baseline .xxx/deadcode-accept/baselines/fixture-baseline.txt` 存量 3 条时 exit 0（`.xxx/deadcode-accept/logs/p5-gate-green.stdout.log`）；向 `Program.cs` 注入 `DeadInjected` 后脚本 exit 1（`baseline=3 new=1 resolved=0`，`p5-gate-red.stdout.log`），CLI `--fail-on new` exit 2 且命中 `M:FixtureApp.Program.DeadInjected`，`--fail-on none` 同输入 exit 0，报告 `Summary`+`Findings` 载荷一致（`p5-cli-new.json` vs `p5-cli-none.json`）；回退注入后门禁 exit 0（`p5-gate-green-after-revert.stdout.log`）。棘轮：伪造旧基线多 1 条 → `--update-baseline` 收缩 `4 -> 3` exit 0（`p5-baseline-shrink.stdout.log`）；基线仅含 1 条存量 → `--update-baseline` 拒绝扩大 exit 1 并列出新增 2 条（`p5-baseline-grow-refuse.stdout.log`）。单域快路径：`python non_deliverables_tools\scripts\Verify-DeadCode.py --scope modules\services` exit 0，耗时 26.8s（内建 30s 上限内），`baseline=110 new=0 resolved=101`，`dead=9`（`p5-gate-scope-services.stdout.log`）。

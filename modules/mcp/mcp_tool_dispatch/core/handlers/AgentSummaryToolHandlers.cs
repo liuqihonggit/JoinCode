@@ -1,4 +1,4 @@
-
+﻿
 
 
 namespace McpToolDispatch;
@@ -236,7 +236,7 @@ public class AgentSummaryToolHandlers {
             return Task.FromResult(ToolResultBuilder.Error().WithText(L.T(StringKey.ExecutionIdCannotBeEmpty)).Build());
         }
 
-        var execution = _agentSummaryService.GetExecutionSummary(execution_id);
+        var execution = _agentSummaryService.GetExecutionSummary(ExecutionId.From(execution_id));
 
         if (execution == null) {
             return Task.FromResult(ToolResultBuilder.Error().WithText(L.T(StringKey.ExecutionNotFound, execution_id)).Build());

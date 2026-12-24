@@ -1,4 +1,4 @@
-namespace JoinCode.Abstractions.Security.Sandbox;
+﻿namespace JoinCode.Abstractions.Security.Sandbox;
 
 public interface ISandboxManager : IAsyncDisposable {
     /// <summary>获取当前活跃的沙箱提供器。</summary>
@@ -75,7 +75,7 @@ public interface ISandboxManager : IAsyncDisposable {
     /// <param name="executionId">执行标识。</param>
     /// <param name="action">执行动作。</param>
     /// <param name="ct">取消令牌。</param>
-    Task<SandboxExecutionResult> ContinueExecutionAsync(string executionId, string action, CancellationToken ct = default);
+    Task<SandboxExecutionResult> ContinueExecutionAsync(ExecutionId executionId, string action, CancellationToken ct = default);
 
     /// <summary>
     /// 逐命令沙箱包装 — 选择一个具备真隔离能力的 provider 包装命令；

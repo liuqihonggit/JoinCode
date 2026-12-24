@@ -1,4 +1,4 @@
-namespace Abs.Tests.Ids;
+﻿namespace Abs.Tests.Ids;
 
 /// <summary>
 /// 强类型 ID 的 JSON 线上契约 — 必须与历史裸字符串字段兼容（AOT 源码生成上下文）。
@@ -307,6 +307,44 @@ public sealed class TypedIdJsonContractTests {
         SessionId.TryParse("session-y", out var parsed).Should().BeTrue();
         parsed.Value.Should().Be("session-y");
     }
+
+    internal sealed record ExecutionRef {
+        public ExecutionId ExecutionId { get; init; } = ExecutionId.From("exec-default");
+        public ExecutionId? OptionalExecutionId { get; init; }
+    }
+
+    [Fact]
+    public void ExecutionId_Serializes_AsBareString() {
+        var dto = new ExecutionRef { ExecutionId = ExecutionId.From("exec-abc") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.ExecutionRef);
+        json.Should().Be("""{"executionId":"exec-abc","optionalExecutionId":null}""");
+    }
+
+    [Fact]
+    public void ExecutionId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"executionId":"exec-1","optionalExecutionId":"exec-2"}""", PaneIdTestJsonContext.Default.ExecutionRef);
+        dto.Should().NotBeNull();
+        dto.ExecutionId.Should().Be(ExecutionId.From("exec-1"));
+        dto.OptionalExecutionId.Should().Be(ExecutionId.From("exec-2"));
+    }
+
+    [Fact]
+    public void ExecutionId_NullOrBlank_Throws() {
+        var nullAct = () => JsonSerializer.Deserialize("""{"executionId":null}""", PaneIdTestJsonContext.Default.ExecutionRef);
+        nullAct.Should().Throw<JsonException>();
+        var blankAct = () => ExecutionId.From("  ");
+        blankAct.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void ExecutionId_ParseAndTryParse_RejectBlank() {
+        ExecutionId.TryParse(null, out _).Should().BeFalse();
+        ExecutionId.TryParse("  ", out _).Should().BeFalse();
+        ExecutionId.TryParse("exec-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(ExecutionId.From("exec-y"));
+        parsed!.Value.Should().Be("exec-y");
+        parsed.ToString().Should().Be("exec-y");
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -318,4 +356,5 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.TaskRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.AgentRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.SessionRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ExecutionRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

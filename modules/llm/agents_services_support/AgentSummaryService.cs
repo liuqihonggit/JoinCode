@@ -1,4 +1,4 @@
-namespace Core.Agents;
+﻿namespace Core.Agents;
 
 /// <summary>
 /// 代理摘要服务实现
@@ -13,7 +13,7 @@ public sealed partial class AgentSummaryService : ServiceEntity, IAgentSummarySe
         _logger = logger;
         _telemetryService = telemetryService;
     }
-    private volatile ImmutableHamT<string, AgentExecutionSummary> _executions = ImmutableHamT<string, AgentExecutionSummary>.Empty;
+    private volatile ImmutableHamT<ExecutionId, AgentExecutionSummary> _executions = ImmutableHamT<ExecutionId, AgentExecutionSummary>.Empty;
     private volatile ImmutableHamT<string, AgentMetricsAccumulator> _metrics = ImmutableHamT<string, AgentMetricsAccumulator>.Empty;
     private readonly ILogger<AgentSummaryService>? _logger;
     private readonly ITelemetryService? _telemetryService;
@@ -21,7 +21,7 @@ public sealed partial class AgentSummaryService : ServiceEntity, IAgentSummarySe
 
     /// <inheritdoc />
     public AgentExecutionSummary StartExecution(string agentName, string? taskDescription = null) {
-        var executionId = Guid.NewGuid().ToString("N")[..8];
+        var executionId = ExecutionId.From(Guid.NewGuid().ToString("N")[..8]);
 
         var summary = new AgentExecutionSummary {
             ExecutionId = executionId,
@@ -45,7 +45,7 @@ public sealed partial class AgentSummaryService : ServiceEntity, IAgentSummarySe
     }
 
     /// <inheritdoc />
-    public void UpdateExecution(string executionId, TaskExecutionStatus status, string? resultSummary = null) {
+    public void UpdateExecution(ExecutionId executionId, TaskExecutionStatus status, string? resultSummary = null) {
         if (_executions.TryGetValue(executionId, out var summary)) {
             SetExecution(executionId, summary with {
                 Status = status,
@@ -58,7 +58,7 @@ public sealed partial class AgentSummaryService : ServiceEntity, IAgentSummarySe
     }
 
     /// <inheritdoc />
-    public void CompleteExecution(string executionId, bool success, string? resultSummary = null, string? errorMessage = null) {
+    public void CompleteExecution(ExecutionId executionId, bool success, string? resultSummary = null, string? errorMessage = null) {
         if (!_executions.TryGetValue(executionId, out var summary)) return;
 
         var completedAt = _clock.GetUtcNow();
@@ -97,7 +97,7 @@ public sealed partial class AgentSummaryService : ServiceEntity, IAgentSummarySe
     }
 
     /// <inheritdoc />
-    public void RecordToolCall(string executionId, string toolName) {
+    public void RecordToolCall(ExecutionId executionId, string toolName) {
         if (_executions.TryGetValue(executionId, out var summary)) {
             SetExecution(executionId, summary with {
                 Metrics = summary.Metrics with {
@@ -109,7 +109,7 @@ public sealed partial class AgentSummaryService : ServiceEntity, IAgentSummarySe
     }
 
     /// <inheritdoc />
-    public void RecordMessage(string executionId, bool sent) {
+    public void RecordMessage(ExecutionId executionId, bool sent) {
         if (_executions.TryGetValue(executionId, out var summary)) {
             SetExecution(executionId, summary with {
                 Metrics = summary.Metrics with {
@@ -122,7 +122,7 @@ public sealed partial class AgentSummaryService : ServiceEntity, IAgentSummarySe
     }
 
     /// <inheritdoc />
-    public void RecordStep(string executionId, bool succeeded) {
+    public void RecordStep(ExecutionId executionId, bool succeeded) {
         if (_executions.TryGetValue(executionId, out var summary)) {
             SetExecution(executionId, summary with {
                 Metrics = summary.Metrics with {
@@ -136,7 +136,7 @@ public sealed partial class AgentSummaryService : ServiceEntity, IAgentSummarySe
     }
 
     /// <inheritdoc />
-    public AgentExecutionSummary? GetExecutionSummary(string executionId) {
+    public AgentExecutionSummary? GetExecutionSummary(ExecutionId executionId) {
         return _executions.TryGetValue(executionId, out var summary) ? summary : null;
     }
 
@@ -232,7 +232,7 @@ public sealed partial class AgentSummaryService : ServiceEntity, IAgentSummarySe
         }
     }
 
-    private void RemoveExecutionKeys(List<string> keys) {
+    private void RemoveExecutionKeys(List<ExecutionId> keys) {
         if (keys.Count == 0) return;
         while (true) {
             var current = _executions;
@@ -241,7 +241,7 @@ public sealed partial class AgentSummaryService : ServiceEntity, IAgentSummarySe
         }
     }
 
-    private void SetExecution(string key, AgentExecutionSummary value) {
+    private void SetExecution(ExecutionId key, AgentExecutionSummary value) {
         var current = _executions;
         while (true) {
             var updated = current.SetItem(key, value);
@@ -250,7 +250,7 @@ public sealed partial class AgentSummaryService : ServiceEntity, IAgentSummarySe
         }
     }
 
-    private bool TryRemoveExecution(string key, [NotNullWhen(true)] out AgentExecutionSummary? value) {
+    private bool TryRemoveExecution(ExecutionId key, [NotNullWhen(true)] out AgentExecutionSummary? value) {
         value = null;
         var current = _executions;
         while (current.TryGetValue(key, out var existing)) {

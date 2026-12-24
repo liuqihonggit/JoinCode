@@ -1,4 +1,4 @@
-global using IO.FileSystem;
+﻿global using IO.FileSystem;
 global using Core.Utils;
 global using Core.Security.Sandbox.Ipc;
 global using Core.Security.Sandbox.Providers;
@@ -8,6 +8,7 @@ global using JoinCode.Abstractions.Clock;
 global using JoinCode.Abstractions.Configuration.AppData;
 global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using JoinCode.Abstractions.Entity;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Models.Runtime;
 global using JoinCode.Abstractions.Security.Sandbox;

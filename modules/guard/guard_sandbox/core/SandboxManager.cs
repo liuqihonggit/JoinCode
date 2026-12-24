@@ -1,4 +1,4 @@
-namespace Core.Security.Sandbox;
+﻿namespace Core.Security.Sandbox;
 
 
 /// <summary>
@@ -10,7 +10,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
     private readonly ILogger<SandboxManager>? _logger;
     private readonly IFileSystem _fs;
     private readonly SandboxIpcClient? _ipcClient;
-    private volatile ImmutableHamT<string, SandboxActiveExecution> _activeExecutions = ImmutableHamT<string, SandboxActiveExecution>.Empty;
+    private volatile ImmutableHamT<ExecutionId, SandboxActiveExecution> _activeExecutions = ImmutableHamT<ExecutionId, SandboxActiveExecution>.Empty;
     private volatile ImmutableHamT<string, ISandboxProvider> _sandboxToProvider = ImmutableHamT<string, ISandboxProvider>.Empty;
     private readonly SandboxType[] _fallbackOrder;
 
@@ -359,8 +359,8 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
 
 
     /// <inheritdoc/>
-    public async Task<AbstractionsSandboxExecutionResult> ContinueExecutionAsync(string executionId, string action, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrEmpty(executionId);
+    public async Task<AbstractionsSandboxExecutionResult> ContinueExecutionAsync(ExecutionId executionId, string action, CancellationToken ct = default) {
+        ArgumentNullException.ThrowIfNull(executionId);
         ArgumentException.ThrowIfNullOrEmpty(action);
 
         if (!_activeExecutions.TryGetValue(executionId, out var execution)) {
@@ -388,7 +388,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
         };
     }
 
-    private AbstractionsSandboxExecutionResult StopActiveExecution(string executionId, SandboxActiveExecution execution) {
+    private AbstractionsSandboxExecutionResult StopActiveExecution(ExecutionId executionId, SandboxActiveExecution execution) {
         _logger?.LogInformation("[SandboxManager] LLM 决定强行停止执行 - ExecutionId: {Id}", executionId);
         ForceStopExecution(executionId);
 
@@ -404,7 +404,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
     }
 
     private async Task<AbstractionsSandboxExecutionResult> WaitActiveExecutionAsync(
-        string executionId,
+        ExecutionId executionId,
         SandboxActiveExecution execution,
         CancellationToken ct) {
         _logger?.LogInformation("[SandboxManager] LLM 决定继续等待 - ExecutionId: {Id}", executionId);
@@ -444,7 +444,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
         }
     }
 
-    private void ForceStopExecution(string executionId) {
+    private void ForceStopExecution(ExecutionId executionId) {
         if (!TryRemoveExecution(executionId, out var execution)) {
             return;
         }
@@ -460,7 +460,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
         execution.Stopwatch.Stop();
     }
 
-    private void SetExecution(string executionId, SandboxActiveExecution execution) {
+    private void SetExecution(ExecutionId executionId, SandboxActiveExecution execution) {
         var current = _activeExecutions;
         while (true) {
             var updated = current.SetItem(executionId, execution);
@@ -469,7 +469,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
         }
     }
 
-    private void TryRemoveExecution(string executionId) {
+    private void TryRemoveExecution(ExecutionId executionId) {
         var current = _activeExecutions;
         while (current.ContainsKey(executionId)) {
             var updated = current.Remove(executionId);
@@ -478,7 +478,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
         }
     }
 
-    private bool TryRemoveExecution(string executionId, [NotNullWhen(true)] out SandboxActiveExecution? execution) {
+    private bool TryRemoveExecution(ExecutionId executionId, [NotNullWhen(true)] out SandboxActiveExecution? execution) {
         execution = null;
         var current = _activeExecutions;
         while (current.ContainsKey(executionId)) {
@@ -517,7 +517,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
 
 internal sealed class SandboxActiveExecution {
     /// <summary>获取执行标识。</summary>
-    public required string ExecutionId { get; init; }
+    public required ExecutionId ExecutionId { get; init; }
     /// <summary>获取进程。</summary>
     public required Process Process { get; init; }
     /// <summary>获取标准输出构建器。</summary>

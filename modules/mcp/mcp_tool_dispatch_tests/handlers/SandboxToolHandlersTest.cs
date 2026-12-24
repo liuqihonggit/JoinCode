@@ -1,4 +1,4 @@
-namespace McpToolRegistry.Tests;
+﻿namespace McpToolRegistry.Tests;
 
 /// <summary>
 /// SandboxToolHandlers 纯函数确定性测试 — 执行结果响应构建、隔离级别变更描述
@@ -10,7 +10,7 @@ public class SandboxToolHandlersTest {
     public void BuildExecResultResponse_Completed_IncludesExitCodeAndOutput() {
         var result = new SandboxExecutionResult {
             State = SandboxExecutionState.Completed,
-            ExecutionId = "exec-1",
+            ExecutionId = ExecutionId.From("exec-1"),
             ExitCode = 0,
             Stdout = "hello",
             Stderr = "",
@@ -32,7 +32,7 @@ public class SandboxToolHandlersTest {
     public void BuildExecResultResponse_CompletedWithStderr_IncludesStderrSection() {
         var result = new SandboxExecutionResult {
             State = SandboxExecutionState.Completed,
-            ExecutionId = "exec-2",
+            ExecutionId = ExecutionId.From("exec-2"),
             ExitCode = 0,
             Stdout = "",
             Stderr = "warning",
@@ -48,7 +48,7 @@ public class SandboxToolHandlersTest {
     public void BuildExecResultResponse_TimedOut_IncludesTimeoutNotice() {
         var result = new SandboxExecutionResult {
             State = SandboxExecutionState.TimedOut,
-            ExecutionId = "exec-3",
+            ExecutionId = ExecutionId.From("exec-3"),
             Stdout = "partial",
             Elapsed = TimeSpan.FromSeconds(60),
             ConfiguredTimeout = TimeSpan.FromMinutes(1)
@@ -65,7 +65,7 @@ public class SandboxToolHandlersTest {
     public void BuildExecResultResponse_ForceStopped_IncludesKillNotice() {
         var result = new SandboxExecutionResult {
             State = SandboxExecutionState.ForceStopped,
-            ExecutionId = "exec-4",
+            ExecutionId = ExecutionId.From("exec-4"),
             Stdout = "before",
             Elapsed = TimeSpan.FromSeconds(2)
         };
@@ -81,7 +81,7 @@ public class SandboxToolHandlersTest {
     public void BuildExecResultResponse_Failed_IncludesErrorMessage() {
         var result = new SandboxExecutionResult {
             State = SandboxExecutionState.Failed,
-            ExecutionId = "exec-5",
+            ExecutionId = ExecutionId.From("exec-5"),
             ErrorMessage = "boom",
             Elapsed = TimeSpan.FromSeconds(0)
         };
@@ -103,7 +103,7 @@ public class SandboxToolHandlersTest {
         foreach (var state in states) {
             var result = new SandboxExecutionResult {
                 State = state,
-                ExecutionId = "e",
+                ExecutionId = ExecutionId.From("e"),
                 Elapsed = TimeSpan.Zero
             };
             var response = SandboxToolHandlers.BuildExecResultResponse(result);

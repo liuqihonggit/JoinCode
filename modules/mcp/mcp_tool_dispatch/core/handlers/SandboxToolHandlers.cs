@@ -1,4 +1,4 @@
-namespace McpToolDispatch;
+﻿namespace McpToolDispatch;
 
 
 /// <summary>
@@ -281,7 +281,7 @@ public sealed class SandboxToolHandlers {
         }
 
         try {
-            var result = await _sandboxManager.ContinueExecutionAsync(executionId, action, cancellationToken).ConfigureAwait(false);
+            var result = await _sandboxManager.ContinueExecutionAsync(ExecutionId.From(executionId), action, cancellationToken).ConfigureAwait(false);
 
             return BuildExecResultResponse(result);
         } catch (Exception ex) {

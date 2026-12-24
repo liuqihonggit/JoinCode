@@ -1,4 +1,4 @@
-namespace Hands.Shell.Tests.Core;
+﻿namespace Hands.Shell.Tests.Core;
 
 /// <summary>
 /// ShellSandboxPolicy 测试 — settings 驱动的 per-command 沙箱门控在 Shell 链路的落点：
@@ -201,7 +201,7 @@ public class ShellSandboxPolicyTest {
         public string ResolvePath(string path, string sandboxId) => path;
         public Task<SandboxDegradationResult> TryEnterWithFallbackAsync(SandboxOptions options, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<SandboxExecutionResult> ExecuteInSandboxAsync(string command, SandboxExecutionOptions options, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<SandboxExecutionResult> ContinueExecutionAsync(string executionId, string action, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<SandboxExecutionResult> ContinueExecutionAsync(ExecutionId executionId, string action, CancellationToken ct = default) => throw new NotSupportedException();
         public bool AddProvider(ISandboxProvider provider) => false;
         public bool RemoveProvider(SandboxType type) => false;
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;

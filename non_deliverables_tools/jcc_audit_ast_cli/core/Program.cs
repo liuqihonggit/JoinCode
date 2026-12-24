@@ -15,7 +15,16 @@ public static partial class Program {
         // 注册 MSBuild，确保 MSBuildWorkspace 能找到正确的构建工具
         Microsoft.Build.Locator.MSBuildLocator.RegisterDefaults();
 
-        if (args.Length == 0 || args.Contains("--help", StringComparer.Ordinal) || args.Contains("-h", StringComparer.Ordinal)) {
+        if (args.Length == 0) {
+            PrintUsage();
+            return 0;
+        }
+
+        if (args[0] == "deadcode") {
+            return await DeadCodeCli.RunAsync(args[1..]).ConfigureAwait(false);
+        }
+
+        if (args.Contains("--help", StringComparer.Ordinal) || args.Contains("-h", StringComparer.Ordinal)) {
             PrintUsage();
             return 0;
         }

@@ -61,6 +61,9 @@ public static partial class Program {
         Console.WriteLine("  jcc-audit ctor-audit <csproj-or-slnx> [选项]    构造函数参数审计");
         Console.WriteLine("  jcc-audit layer-audit <slnx> [选项]             层依赖审计");
         Console.WriteLine();
+        Console.WriteLine("=== 死代码审计（DeadCode）— 只读，不修改文件 ===");
+        Console.WriteLine("  jcc-audit deadcode <audit|analyze|explain> <path> [选项]  死代码/可达性审计");
+        Console.WriteLine();
         Console.WriteLine("=== 修复组（Fix）— 修改源码文件 ===");
         Console.WriteLine("  jcc-audit replace <csproj-or-slnx> [选项]       AST 批量替换（应用 CodeFix）");
         Console.WriteLine("  jcc-audit strip-bom <directory> [选项]          移除 .cs 文件 UTF-8 BOM");

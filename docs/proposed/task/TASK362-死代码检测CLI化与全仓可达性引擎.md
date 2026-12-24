@@ -63,9 +63,9 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 
 ### P1 CLI 骨架与契约（jcc-audit 内）
 
-- [ ] `Program.cs` 注册 `deadcode` 子命令（`audit` / `analyze` / `explain` 占位，参数先定）；`jcc-audit deadcode -h` 自描述。
-- [ ] 参数：`--path <slnx|csproj|dir>`、`--roots <yaml>`、`--scope <dir>`、`--format json|text`、`--output <file>`、`--fail-on none|dead|new`、`--simd auto|off`、`--jobs <n>`、`--baseline <file>`。
-- [ ] 报告 DTO + `JsonSerializerContext` 源生成（不手拼 JSON）；退出码常量；分阶段计时 `timingsMs`（load/parse/graph/reachability/report）。
+- [x] `Program.cs` 注册 `deadcode` 子命令（`audit` / `analyze` / `explain` 占位，参数先定）；`jcc-audit deadcode -h` 自描述。
+- [x] 参数：`--path <slnx|csproj|dir>`、`--roots <yaml>`、`--scope <dir>`、`--format json|text`、`--output <file>`、`--fail-on none|dead|new`、`--simd auto|off`、`--jobs <n>`、`--baseline <file>`。
+- [x] 报告 DTO + `JsonSerializerContext` 源生成（不手拼 JSON）；退出码常量；分阶段计时 `timingsMs`（load/parse/graph/reachability/report）。
 - 退出判据：真机 `jcc-audit.exe deadcode -h` 与缺参用法提示（exit 64）；工程 0 警告；未实现路径明确返回“未实现”而不是假报告。
 
 ### P2 单编译符号级扫描（`deadcode analyze`）
@@ -166,3 +166,8 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 - 所有报告/基准/计时写 `.xxx/logs/deadcode/`；不落仓库根（调用一律显式 `--output`，避免 `audit-report-*.json` 散落 cwd）。
 - `roots.yaml` / baseline 文件：每项带原因；baseline 只降不升；过期或有变更即复审并归档旧版。
 - 收尾检查：`git status --short` 仅含预期文件；`.xxx/` 归档文件存在；旧符号 `grep` 0 命中；全仓编译 0 警告；本文档转 `implemented/` 并同步 `docs/README.md` 计数（`Verify-DocMetadata.py --check-index` 对账通过）。
+
+## 9. 验证记录（逐批累计）
+
+- P0：`Verify-DocMetadata.py`、`Verify-AdrNumbering.py`（245 ADR）、`Verify-TaskNumbering.py` 均 exit 0；基线 JCC7001=393 / JCC7002=247 / JCC7003=1（216 项目，111.6s / 107.8s / 93.7s），报告在 `.xxx/logs/deadcode/baseline-jcc700*.json`；夹具 `dotnet build` 0 警告 0 错误。
+- P1：`dotnet build JccAuditCli.csproj` 0 警告；`DeadCodeCliTests` 10/10；真机 `deadcode -h` exit 0、`deadcode` exit 64、`deadcode audit --format json` exit 64、`deadcode audit .xxx/deadcode-accept/fixtures` exit 3 并输出“尚未实现”，原样输出在 `.xxx/deadcode-accept/logs/p1-*.txt`。

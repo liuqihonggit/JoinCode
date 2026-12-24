@@ -103,7 +103,7 @@ public sealed class AppStateSelectorsTests : IDisposable {
         var selector = _selectors.SelectActiveAgents();
 
         selector.CurrentValue.Should().HaveCount(1);
-        selector.CurrentValue[0].AgentId.Should().Be("agent-1");
+        selector.CurrentValue[0].AgentId.Should().Be(AgentId.From("agent-1"));
     }
 
     #endregion

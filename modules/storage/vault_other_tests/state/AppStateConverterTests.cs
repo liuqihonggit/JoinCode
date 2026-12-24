@@ -67,7 +67,7 @@ public sealed class AppStateConverterTests {
         var doc = AppStateConverter.ToDocument(state);
         doc.Agents.Should().ContainKey("agent-1");
         var agent = doc.Agents["agent-1"];
-        agent.AgentId.Should().Be("agent-1");
+        agent.AgentId.Should().Be(AgentId.From("agent-1"));
         agent.Name.Should().Be("Alpha");
         agent.Status.Should().Be(AgentStatus.Running);
         agent.WorkingDirectory.Should().Be("/work");

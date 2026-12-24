@@ -205,8 +205,8 @@ public partial class FileToolHandlers {
             response.AppendLine();
         }
         response.AppendLine("</file_content>");
-        // 对齐 TS: FileReadTool — 记忆文件新鲜度提示
-        if (MemoryFreshnessNote.IsMemoryFile(filePath)) {
+        // ADR 0251 — 记忆文件时效提示（按 mtime 计算已过天数；写入自动刷新）
+        if (JccFeatureFlags.MemoryFreshnessEnabled && MemoryFreshnessNote.IsMemoryFile(filePath)) {
             var mtimeMs = new DateTimeOffset(_fs.GetLastWriteTimeUtc(filePath)).ToUnixTimeMilliseconds();
             var freshnessNote = MemoryFreshnessNote.FreshnessNote(mtimeMs);
             if (!string.IsNullOrEmpty(freshnessNote)) {

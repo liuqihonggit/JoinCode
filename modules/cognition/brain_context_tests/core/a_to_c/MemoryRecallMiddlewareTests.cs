@@ -192,4 +192,26 @@ public class MemoryRecallMiddlewareTests {
         text.Should().Contain("首行标题");
         text.Should().NotContain("\n第二行正文", "标题只取首行");
     }
+
+    [Fact]
+    public void Format_AppendsRecallFreshnessNotice() {
+        var hits = new List<Core.Memdir.DetailedScoredMemory> {
+            new() {
+                Memory = new Core.Memdir.MemoryEntry {
+                    Id = "m1",
+                    Type = Core.Memdir.MemoryType.User,
+                    Title = "旧缓存策略",
+                    Content = "本地文件缓存",
+                    Source = ".jcc/memory/topic.md",
+                },
+                RelevanceScore = 0.9,
+            },
+        };
+
+        var text = MemoryRecallMiddleware.Format(hits);
+
+        text.Should().Contain("旧缓存策略");
+        text.Should().Contain("[记忆时效提醒]");
+        text.Should().Contain("历史检索线索，不是现状，也不是法律或规范");
+    }
 }

@@ -27,6 +27,11 @@ public static class MemorySection {
             ? metaRender.Block
             : await LoadMemoriesAsync(fs).ConfigureAwait(false);
         var memoryContent = string.IsNullOrEmpty(memories) ? "[暂无记忆]" : memories;
+        if (JccFeatureFlags.MemoryFreshnessEnabled && !string.IsNullOrEmpty(memories)) {
+            var freshnessNote = BuildFreshnessNote(fs, metaRender);
+            if (!string.IsNullOrEmpty(freshnessNote))
+                memoryContent = memoryContent.TrimEnd() + "\n" + freshnessNote;
+        }
 
         var sb = new StringBuilder();
         sb.AppendLine(SectionResources.RenderBlock("memory", "header", ("memory_content", memoryContent)));
@@ -36,6 +41,35 @@ public static class MemorySection {
         AppendRecordingBlock(sb, metaRender);
         sb.AppendLine(SectionResources.Block("memory", "trusting_recall"));
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// 构建每回合注入的记忆时效提示（ADR 0251）：按记忆文件 mtime 计算已过天数。
+    /// </summary>
+    private static string BuildFreshnessNote(IFileSystem fs, MetaMemoryRender? metaRender) {
+        try {
+            var cwd = fs.GetCurrentDirectory();
+            string? path = null;
+            if (metaRender is not null) {
+                path = metaRender.LegacyFallback || !metaRender.IsTopic
+                    ? MetaMemoryContract.ResolvePath(cwd)
+                    : MetaMemoryContract.ResolveIndexPath(cwd);
+            } else {
+                var candidates = new[] {
+                    System.IO.Path.Combine(cwd, "MEMORY.md"),
+                    MetaMemoryContract.ResolvePath(cwd)
+                };
+                path = candidates.FirstOrDefault(p => fs.FileExists(p));
+            }
+            if (string.IsNullOrEmpty(path) || !fs.FileExists(path) || !MemoryFreshnessNote.IsMemoryFile(path))
+                return string.Empty;
+
+            var mtimeMs = new DateTimeOffset(fs.GetLastWriteTimeUtc(path)).ToUnixTimeMilliseconds();
+            return MemoryFreshnessNote.FreshnessNote(mtimeMs).TrimEnd();
+        } catch (Exception ex) {
+            PromptConfigSnapshot.Current.Logger?.LogWarning("记忆时效提示计算失败: {Error}", ex.Message);
+            return string.Empty;
+        }
     }
 
     private static async Task AppendDailyLogAsync(StringBuilder sb, Func<Task<string>>? dailyLogPromptBuilder) {

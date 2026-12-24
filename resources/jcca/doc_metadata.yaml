@@ -704,3 +704,6 @@ documents:
   - path: docs/implemented/adr/engineering_ci_test/0250-dead-code-audit-single-host-cli.md
     kind: ADR
     valid_until: "2027-12-24"
+  - path: docs/implemented/adr/architecture/0251-memory-time-ledger-and-freshness-notice.md
+    kind: ADR
+    valid_until: "2027-12-24"

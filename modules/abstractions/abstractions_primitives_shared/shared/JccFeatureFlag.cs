@@ -148,6 +148,12 @@ public enum JccFeatureFlag {
     /// <summary>项目记忆索引+主题分层（<c>JCC_META_MEMORY_TOPIC_LAYERS</c>，未设置=启用；关闭回退扁平 .jcc/MEMORY.md 全文模式，ADR 0249）。</summary>
     MetaMemoryTopicLayers,
 
+    /// <summary>记忆时效提示总开关（<c>JCC_MEMORY_FRESHNESS</c>，未设置=启用；关闭回退改造前无提示语义，ADR 0251）。</summary>
+    MemoryFreshness,
+
+    /// <summary>统一中文记忆时效提示（<c>JCC_MEMORY_FRESHNESS_PROMPT_NOTICE</c>，未设置=启用；关闭回退既有英文提示，ADR 0251）。</summary>
+    MemoryFreshnessPromptNotice,
+
     /// <summary>记忆模块接线修复总开关（<c>JCC_MEMORY_WIRING</c>，未设置=启用；关闭回退修复前各接入点语义，TASK360）。</summary>
     MemoryWiring,
 

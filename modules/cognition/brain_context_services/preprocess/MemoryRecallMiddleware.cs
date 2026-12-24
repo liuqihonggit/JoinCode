@@ -123,9 +123,12 @@ public sealed partial class MemoryRecallMiddleware : ServiceEntity, IPreparePrep
         ArgumentNullException.ThrowIfNull(hits);
 
         var builder = new System.Text.StringBuilder();
-        builder.AppendLine("以下记忆与当前问题相关（系统自动检索，非用户提供）：");
+        var header = "以下记忆与当前问题相关（系统自动检索，非用户提供）：";
+        var notice = JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.RecallNoticeText();
+        if (!string.IsNullOrEmpty(notice)) header += " " + notice;
+        builder.AppendLine(header);
 
-        var used = 0;
+        var used = builder.Length;
         var count = 0;
         foreach (var hit in hits) {
             if (count >= MaxMemories) {

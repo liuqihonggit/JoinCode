@@ -35,7 +35,7 @@ public sealed record CompressionRequest {
     public int MinCompressionThreshold { get; init; } = WorkflowConstants.ContextCompression.MinCompressionThreshold;
 
     /// <summary>获取请求标识。</summary>
-    public string RequestId { get; init; } = Guid.NewGuid().ToString("N");
+    public RequestId RequestId { get; init; } = RequestId.New();
 
     /// <summary>获取创建时间。</summary>
     public DateTime CreatedAt { get; init; } = DateTime.UtcNow;

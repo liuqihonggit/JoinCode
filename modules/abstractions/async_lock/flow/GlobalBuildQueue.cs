@@ -12,7 +12,7 @@ public sealed class GlobalBuildQueue : ActorBase<GlobalBuildCommand, GlobalBuild
     private readonly GlobalBuildExecutor _executor;
     private readonly ITransportTopology? _transport;
     private readonly ILogger? _logger;
-    private readonly ConcurrentDictionary<string, TaskCompletionSource<GlobalBuildResult>> _pending;
+    private readonly ConcurrentDictionary<RequestId, TaskCompletionSource<GlobalBuildResult>> _pending;
     private GlobalBuildRequest? _currentBuild;
 
     /// <summary>
@@ -29,7 +29,7 @@ public sealed class GlobalBuildQueue : ActorBase<GlobalBuildCommand, GlobalBuild
         _executor = executor ?? throw new ArgumentNullException(nameof(executor));
         _transport = transport;
         _logger = logger;
-        _pending = new ConcurrentDictionary<string, TaskCompletionSource<GlobalBuildResult>>();
+        _pending = new ConcurrentDictionary<RequestId, TaskCompletionSource<GlobalBuildResult>>();
     }
 
     /// <summary>当前正在执行的编译请求（null 表示空闲）。</summary>
@@ -59,7 +59,7 @@ public sealed class GlobalBuildQueue : ActorBase<GlobalBuildCommand, GlobalBuild
     /// 取消编译请求。
     /// </summary>
     /// <param name="requestId">请求标识</param>
-    public void Cancel(string requestId)
+    public void Cancel(RequestId requestId)
         => Tell(new CancelGlobalBuildCmd(requestId));
 
     /// <summary>
@@ -121,7 +121,7 @@ public sealed class GlobalBuildQueue : ActorBase<GlobalBuildCommand, GlobalBuild
         }
     }
 
-    private void HandleCancel(string requestId) {
+    private void HandleCancel(RequestId requestId) {
         if (_pending.TryRemove(requestId, out var tcs)) {
             tcs.TrySetCanceled();
             _logger?.LogInformation("GlobalBuildQueue: build cancelled (id={Id})", requestId);

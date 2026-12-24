@@ -144,7 +144,7 @@ public sealed class BridgeMessageSerializationTests {
         var deserialized = BridgeMessageSerialization.FromJson(json);
 
         var response = deserialized.Should().BeOfType<ControlResponse>().Subject;
-        response.RequestId.Should().Be("ctrl-1");
+        response.RequestId.Should().Be(RequestId.From("ctrl-1"));
         response.Success.Should().BeTrue();
     }
 

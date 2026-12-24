@@ -48,7 +48,7 @@ public interface IReplBridgeHandle {
     void SendControlResponse(string responseJson);
 
     /// <summary>发送取消控制请求 — 对齐 TS 端 sendControlCancelRequest(requestId)</summary>
-    void SendControlCancelRequest(string requestId);
+    void SendControlCancelRequest(RequestId requestId);
 
     /// <summary>发送结果消息 — 对齐 TS 端 sendResult()</summary>
     void SendResult();

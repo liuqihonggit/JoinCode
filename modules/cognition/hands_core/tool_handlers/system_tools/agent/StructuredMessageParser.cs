@@ -36,7 +36,7 @@ public static class StructuredMessageParser {
 
             data = new StructuredMessageData {
                 Type = structuredType.Value,
-                RequestId = json.TryGetValue("request_id", out var reqId) ? reqId.GetString() : null,
+                RequestId = json.TryGetValue("request_id", out var reqId) ? RequestId.From(reqId.GetString()) : null,
                 Approve = json.TryGetValue("approve", out var approve) ? approve.ValueKind == JsonValueKind.True : (bool?)null,
                 Reason = json.TryGetValue("reason", out var reason) ? reason.GetString() : null,
                 Feedback = json.TryGetValue("feedback", out var feedback) ? feedback.GetString() : null,

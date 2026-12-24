@@ -34,7 +34,7 @@ public sealed class TeammateStructuredMessage {
     /// <summary>获取消息类型。</summary>
     public required TeammateMessageType Type { get; init; }
     /// <summary>获取请求标识。</summary>
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>获取来源智能体标识。</summary>
     public string? FromAgentId { get; init; }
     /// <summary>获取目标智能体标识。</summary>
@@ -66,7 +66,7 @@ public sealed class TeammateIdleNotification {
 
 public sealed class TeammateShutdownRequest {
     /// <summary>获取请求标识。</summary>
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>获取智能体标识。</summary>
     public required AgentId AgentId { get; init; }
     /// <summary>获取原因。</summary>

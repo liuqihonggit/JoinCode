@@ -16,7 +16,7 @@ public sealed class BridgeServerMessage {
     /// <summary>对应请求的 ID</summary>
     [JsonPropertyName("requestId")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? RequestId { get; init; }
+    public RequestId? RequestId { get; init; }
 }
 
 /// <summary>

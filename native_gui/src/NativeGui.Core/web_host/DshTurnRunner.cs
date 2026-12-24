@@ -73,7 +73,7 @@ internal sealed class DshTurnRunner {
         if (_services.Streams.TryBeginTurn(sessionId) is not { } turn)
             return false;
 
-        _ = BeginTurnAsync(engine, sessionId, NewPending($"wake-{Guid.NewGuid():N}", text), turn);
+        _ = BeginTurnAsync(engine, sessionId, NewPending(RequestId.From($"wake-{Guid.NewGuid():N}"), text), turn);
         return true;
     }
 
@@ -134,7 +134,7 @@ internal sealed class DshTurnRunner {
             Id = $"{sessionId}:{turn.Turn}:user",
             Role = "user",
             Content = [new DshWireContentBlock { Text = prompt.Text }],
-            Source = new DshWireMessageSource { Kind = "user", RpcId = prompt.RequestId },
+            Source = new DshWireMessageSource { Kind = "user", RpcId = prompt.RequestId.Value },
         }, surfaceOp: "append");
         _ = RunTurnAsync(engine, sessionId, prompt.Text, turn.Turn, turn.Token);
     }
@@ -169,7 +169,7 @@ internal sealed class DshTurnRunner {
             _pending.GetOrAdd(sessionId, _ => new System.Collections.Concurrent.ConcurrentQueue<PendingPrompt>()).Enqueue(prompt));
 
     /// <summary>构造带操作句柄的排队项</summary>
-    private static PendingPrompt NewPending(string requestId, string text) =>
+    private static PendingPrompt NewPending(RequestId requestId, string text) =>
         new(Guid.NewGuid().ToString("N"), requestId, text);
 
     /// <summary>
@@ -525,10 +525,10 @@ internal sealed class DshTurnRunner {
     /// <summary>排队中的一条用户输入</summary>
     /// <param name="RequestId">提交身份（回填 user/message 的 source.rpcId）</param>
     /// <param name="Text">已校验文本</param>
-    private sealed record PendingPrompt(string ItemId, string RequestId, string Text);
+    private sealed record PendingPrompt(string ItemId, RequestId RequestId, string Text);
 
     /// <summary>队列项快照（ListQueue 供 updateQueue 与测试消费）</summary>
-    internal sealed record QueueItem(string ItemId, string RequestId, string Text);
+    internal sealed record QueueItem(string ItemId, RequestId RequestId, string Text);
 
     /// <summary>会话队列快照（按入队顺序）</summary>
     internal IReadOnlyList<QueueItem> ListQueue(string sessionId) =>

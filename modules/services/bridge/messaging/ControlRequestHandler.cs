@@ -38,7 +38,7 @@ public sealed class ControlRequestHandler : IMessageHandler {
 
         return new ControlResponse {
             Id = Guid.NewGuid().ToString("N"),
-            RequestId = request.Id,
+            RequestId = RequestId.From(request.Id),
             Success = false,
             Error = $"Unknown command: {request.Command}"
         };
@@ -47,7 +47,7 @@ public sealed class ControlRequestHandler : IMessageHandler {
     private static Task<ControlResponse> HandlePingAsync(ControlRequest request, MessageHandlerContext context, CancellationToken cancellationToken) {
         return Task.FromResult(new ControlResponse {
             Id = Guid.NewGuid().ToString("N"),
-            RequestId = request.Id,
+            RequestId = RequestId.From(request.Id),
             Success = true,
             Result = JsonSerializer.SerializeToElement(new PingTimestampData { Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }, BridgeJsonContext.Default.PingTimestampData)
         });
@@ -69,7 +69,7 @@ public sealed class ControlRequestHandler : IMessageHandler {
 
         return new ControlResponse {
             Id = Guid.NewGuid().ToString("N"),
-            RequestId = request.Id,
+            RequestId = RequestId.From(request.Id),
             Success = true,
             Result = JsonSerializer.SerializeToElement(status, BridgeJsonContext.Default.ServerStatusData)
         };
@@ -86,7 +86,7 @@ public sealed class ControlRequestHandler : IMessageHandler {
 
         return new ControlResponse {
             Id = Guid.NewGuid().ToString("N"),
-            RequestId = request.Id,
+            RequestId = RequestId.From(request.Id),
             Success = true,
             Result = JsonSerializer.SerializeToElement(new CacheClearedData { Cleared = true }, BridgeJsonContext.Default.CacheClearedData)
         };
@@ -104,7 +104,7 @@ public sealed class ControlRequestHandler : IMessageHandler {
 
         return new ControlResponse {
             Id = Guid.NewGuid().ToString("N"),
-            RequestId = request.Id,
+            RequestId = RequestId.From(request.Id),
             Success = true,
             Result = JsonSerializer.SerializeToElement(new SkillsReloadedData { Reloaded = true }, BridgeJsonContext.Default.SkillsReloadedData)
         };

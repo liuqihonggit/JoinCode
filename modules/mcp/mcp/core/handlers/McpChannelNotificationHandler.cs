@@ -6,7 +6,7 @@ namespace McpClient;
 /// </summary>
 public sealed partial class McpChannelNotificationHandler {
     private readonly ILogger<McpChannelNotificationHandler>? _logger;
-    private ImmutableHamT<string, TaskCompletionSource<ChannelPermissionResponse>> _pendingRequests = ImmutableHamT<string, TaskCompletionSource<ChannelPermissionResponse>>.Empty;
+    private ImmutableHamT<RequestId, TaskCompletionSource<ChannelPermissionResponse>> _pendingRequests = ImmutableHamT<RequestId, TaskCompletionSource<ChannelPermissionResponse>>.Empty;
 
     /// <summary>接收到 Channel 消息时触发</summary>
     public event EventHandler<McpChannelMessageEventArgs>? ChannelMessageReceived;
@@ -135,7 +135,7 @@ public sealed partial class McpChannelNotificationHandler {
         var requestId = parsed.RequestId;
         var behavior = parsed.Behavior;
 
-        if (string.IsNullOrEmpty(requestId) || string.IsNullOrEmpty(behavior)) return;
+        if (requestId is null || requestId.IsEmpty || string.IsNullOrEmpty(behavior)) return;
 
         _logger?.LogInformation("Channel 权限回复: server={Server}, requestId={RequestId}, behavior={Behavior}", serverName, requestId, behavior);
 
@@ -165,7 +165,7 @@ public sealed partial class McpChannelNotificationHandler {
     /// <param name="timeout">等待超时时间</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>权限响应；超时或取消时返回 null</returns>
-    public async Task<ChannelPermissionResponse?> WaitForPermissionResponseAsync(string requestId, TimeSpan timeout, CancellationToken cancellationToken = default) {
+    public async Task<ChannelPermissionResponse?> WaitForPermissionResponseAsync(RequestId requestId, TimeSpan timeout, CancellationToken cancellationToken = default) {
         var tcs = TcsFactory.Create<ChannelPermissionResponse>();
         while (true) {
             var current = _pendingRequests;
@@ -295,7 +295,7 @@ public sealed partial class McpChannelMessageEventArgs : EventArgs {
 /// </summary>
 public sealed partial class McpChannelPermissionResponseEventArgs : EventArgs {
     /// <summary>请求标识</summary>
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>权限行为（allow/deny 等）</summary>
     public required string Behavior { get; init; }
     /// <summary>来源服务器名称</summary>

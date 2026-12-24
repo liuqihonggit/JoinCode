@@ -104,7 +104,7 @@ public sealed partial class ApiLoggingHandler : DelegatingHandler {
         HttpRequestMessage request,
         CancellationToken cancellationToken) {
         var stopwatch = Stopwatch.StartNew();
-        var requestId = Guid.NewGuid().ToString("N")[..8];
+        var requestId = RequestId.From(Guid.NewGuid().ToString("N")[..8]);
 
         await LogRequestAsync(request, requestId).ConfigureAwait(false);
 
@@ -121,7 +121,7 @@ public sealed partial class ApiLoggingHandler : DelegatingHandler {
     /// <summary>
     /// 记录请求信息
     /// </summary>
-    private async Task LogRequestAsync(HttpRequestMessage request, string requestId, CancellationToken cancellationToken = default) {
+    private async Task LogRequestAsync(HttpRequestMessage request, RequestId requestId, CancellationToken cancellationToken = default) {
         try {
             var method = request.Method;
             var uri = request.RequestUri?.ToString() ?? "unknown";
@@ -151,7 +151,7 @@ public sealed partial class ApiLoggingHandler : DelegatingHandler {
     /// </summary>
     private async Task LogResponseAsync(
         HttpResponseMessage? response,
-        string requestId,
+        RequestId requestId,
         TimeSpan duration,
         HttpRequestMessage request,
         CancellationToken cancellationToken = default) {

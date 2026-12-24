@@ -9,7 +9,7 @@ namespace JoinCode.Gui.WebView;
 internal sealed class PermissionPromptBroker {
     private readonly Action<BridgeMessage> _send;
     private readonly TimeSpan _timeout;
-    private readonly ConcurrentDictionary<string, TaskCompletionSource<PermissionConfirmationDecision>> _pending = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<RequestId, TaskCompletionSource<PermissionConfirmationDecision>> _pending = new();
 
     /// <summary>构造权限弹窗代理</summary>
     /// <param name="send">桥接消息出口（宿主注入 PostWebMessageAsJson 封装）</param>
@@ -29,7 +29,7 @@ internal sealed class PermissionPromptBroker {
     /// </summary>
     public async Task<PermissionConfirmationDecision> RequestAsync(PermissionConfirmationRequest request, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(request);
-        var id = string.IsNullOrWhiteSpace(request.RequestId) ? Guid.NewGuid().ToString("N") : request.RequestId;
+        var id = request.RequestId is { IsEmpty: false } ? request.RequestId : RequestId.New();
         var completion = new TaskCompletionSource<PermissionConfirmationDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!_pending.TryAdd(id, completion)) {
             // 同 Id 重复请求（引擎复用 RequestId）：拒绝新请求，避免覆盖在途应答
@@ -38,7 +38,7 @@ internal sealed class PermissionPromptBroker {
         }
         try {
             _send(new PermissionRequestMessage(
-                id,
+                id.Value,
                 request.ToolName,
                 request.ConfirmationPrompt,
                 request.RuleContent,
@@ -62,7 +62,7 @@ internal sealed class PermissionPromptBroker {
     public void Resolve(PermissionResponseMessage response) {
         ArgumentNullException.ThrowIfNull(response);
         var decision = ParseDecision(response.Decision);
-        if (!_pending.TryRemove(response.Id, out var completion)) {
+        if (!_pending.TryRemove(RequestId.From(response.Id), out var completion)) {
             GuiDiag.Log($"[WebUI] permission response 无匹配请求 id={response.Id} decision={response.Decision}");
             return;
         }

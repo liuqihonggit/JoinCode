@@ -155,7 +155,7 @@ public static class BridgeMessaging {
     }
 
     private static async Task HandleSetModelAsync(
-        JsonElement request, ServerControlRequestHandlers handlers, string requestId, CancellationToken ct) {
+        JsonElement request, ServerControlRequestHandlers handlers, RequestId requestId, CancellationToken ct) {
         var transport = handlers.Transport;
         if (transport is null) return;
         var model = GetRequestField(request, "model");
@@ -164,7 +164,7 @@ public static class BridgeMessaging {
     }
 
     private static async Task HandleSetMaxThinkingTokensAsync(
-        JsonElement request, ServerControlRequestHandlers handlers, string requestId, CancellationToken ct) {
+        JsonElement request, ServerControlRequestHandlers handlers, RequestId requestId, CancellationToken ct) {
         var transport = handlers.Transport;
         if (transport is null) return;
         var maxTokens = GetRequestIntField(request, "max_thinking_tokens");
@@ -173,7 +173,7 @@ public static class BridgeMessaging {
     }
 
     private static async Task HandleSetPermissionModeAsync(
-        JsonElement request, ServerControlRequestHandlers handlers, string requestId, CancellationToken ct) {
+        JsonElement request, ServerControlRequestHandlers handlers, RequestId requestId, CancellationToken ct) {
         var transport = handlers.Transport;
         if (transport is null) return;
         var mode = GetRequestField(request, "mode");
@@ -197,7 +197,7 @@ public static class BridgeMessaging {
     /// </summary>
     private static async Task HandleInitializeAsync(
         IReplBridgeTransport transport,
-        string requestId,
+        RequestId requestId,
         SessionId sessionId,
         CancellationToken ct) {
         var json = new StringBuilder()
@@ -218,7 +218,7 @@ public static class BridgeMessaging {
     /// </summary>
     private static async Task SendControlResponseAsync(
         IReplBridgeTransport transport,
-        string requestId,
+        RequestId requestId,
         SessionId sessionId,
         bool success,
         string? error = null,
@@ -378,11 +378,11 @@ public static class BridgeMessaging {
     }
 
     /// <summary>获取 request_id</summary>
-    private static string GetRequestId(JsonElement root) {
+    private static RequestId GetRequestId(JsonElement root) {
         try {
-            return root.Deserialize(BridgeJsonContext.Default.BridgeRequestIdDto)?.RequestId ?? string.Empty;
+            return root.Deserialize(BridgeJsonContext.Default.BridgeRequestIdDto)?.RequestId ?? RequestId.Empty;
         } catch {
-            return string.Empty;
+            return RequestId.Empty;
         }
     }
 

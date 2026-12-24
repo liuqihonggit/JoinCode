@@ -52,7 +52,7 @@ public class HostContextSyncServiceSerializeSnapshotTests {
         BuildQueue = new BuildQueueState {
             PendingCount = pending,
             RunningCount = running,
-            PendingTasks = Array.Empty<string>()
+            PendingTasks = Array.Empty<RequestId>()
         }
     };
 
@@ -112,7 +112,7 @@ public class HostContextSyncServiceDeserializeSnapshotTests {
             BuildQueue = new BuildQueueState {
                 PendingCount = 3,
                 RunningCount = 1,
-                PendingTasks = Array.Empty<string>()
+                PendingTasks = Array.Empty<RequestId>()
             }
         };
         var json = HostContextSyncService.SerializeSnapshot(snap);
@@ -147,7 +147,7 @@ public class HostContextSyncServiceDeserializeSnapshotTests {
             BuildQueue = new BuildQueueState {
                 PendingCount = 7,
                 RunningCount = 2,
-                PendingTasks = Array.Empty<string>()
+                PendingTasks = Array.Empty<RequestId>()
             }
         };
         var json = HostContextSyncService.SerializeSnapshot(snap);

@@ -144,7 +144,7 @@ internal sealed class DshApprovalBroker {
             await AppendAuditAsync(sessionId, "approval/asked", new DshApprovalAskedData {
                 Id = approvalId,
                 ToolName = request.ToolName,
-                CallId = request.RequestId,
+                CallId = request.RequestId?.Value,
                 Reason = request.ConfirmationPrompt,
             });
         } else {
@@ -164,7 +164,7 @@ internal sealed class DshApprovalBroker {
                 new DshApprovalRequestBody {
                     ToolName = request.ToolName,
                     Reason = request.ConfirmationPrompt,
-                    CallId = request.RequestId,
+                    CallId = request.RequestId?.Value,
                 }, DshJsonContext.Default.DshApprovalRequestBody),
         };
         _pending[eventId] = pending;

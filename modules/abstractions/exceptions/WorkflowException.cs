@@ -64,7 +64,7 @@ public class WorkflowException : Exception {
     /// <summary>
     /// 添加请求ID
     /// </summary>
-    public WorkflowException WithRequestId(string requestId) {
+    public WorkflowException WithRequestId(RequestId requestId) {
         Context.RequestId = requestId;
         return this;
     }

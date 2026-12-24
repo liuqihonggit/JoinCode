@@ -119,7 +119,7 @@ public class ControlResponse : BridgeMessage {
 
     /// <summary>对应请求的 ID</summary>
     [JsonPropertyName("request_id")]
-    public string RequestId { get; init; } = string.Empty;
+    public RequestId RequestId { get; init; } = RequestId.Empty;
 }
 
 /// <summary>

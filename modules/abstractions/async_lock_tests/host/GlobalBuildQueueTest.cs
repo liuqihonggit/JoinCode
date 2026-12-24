@@ -14,16 +14,16 @@ public class GlobalBuildQueueTest {
                 Duration = TimeSpan.FromMilliseconds(10)
             }));
 
-        var request = CreateRequest("build-1");
+        var request = CreateRequest(RequestId.From("build-1"));
         var result = await queue.EnqueueAsync(request, CancellationToken.None);
 
         result.Success.Should().BeTrue();
-        result.RequestId.Should().Be("build-1");
+        result.RequestId.Should().Be(RequestId.From("build-1"));
     }
 
     [Fact]
     public async Task EnqueueAsync_MultipleRequests_ExecutedSerially() {
-        var executionOrder = new ConcurrentQueue<string>();
+        var executionOrder = new ConcurrentQueue<RequestId>();
 
         await using var queue = new GlobalBuildQueue((req, ct) => {
             executionOrder.Enqueue(req.RequestId);
@@ -36,7 +36,7 @@ public class GlobalBuildQueueTest {
         });
 
         var requests = Enumerable.Range(0, 5)
-            .Select(i => CreateRequest($"build-{i}"))
+            .Select(i => CreateRequest(RequestId.From($"build-{i}")))
             .ToArray();
 
         var tasks = requests.Select(r => queue.EnqueueAsync(r, CancellationToken.None)).ToArray();
@@ -45,7 +45,7 @@ public class GlobalBuildQueueTest {
         results.Should().HaveCount(5);
         results.Should().AllSatisfy(r => r.Success.Should().BeTrue());
         executionOrder.Should().HaveCount(5);
-        executionOrder.Should().BeEquivalentTo(new[] { "build-0", "build-1", "build-2", "build-3", "build-4" });
+        executionOrder.Should().BeEquivalentTo(new[] { RequestId.From("build-0"), RequestId.From("build-1"), RequestId.From("build-2"), RequestId.From("build-3"), RequestId.From("build-4") });
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public class GlobalBuildQueueTest {
         await using var queue = new GlobalBuildQueue((req, ct) =>
             throw new InvalidOperationException("build failed"));
 
-        var request = CreateRequest("build-fail");
+        var request = CreateRequest(RequestId.From("build-fail"));
         var result = await queue.EnqueueAsync(request, CancellationToken.None);
 
         result.Success.Should().BeFalse();
@@ -73,11 +73,11 @@ public class GlobalBuildQueueTest {
             };
         });
 
-        var request = CreateRequest("long-build");
+        var request = CreateRequest(RequestId.From("long-build"));
         var buildTask = queue.EnqueueAsync(request, CancellationToken.None);
 
         await TestWaitHelper.WaitUntilAsync(() => queue.CurrentBuild is not null, TimeSpan.FromMilliseconds(500));
-        queue.CurrentBuild!.RequestId.Should().Be("long-build");
+        queue.CurrentBuild!.RequestId.Should().Be(RequestId.From("long-build"));
 
         tcs.SetResult();
         await buildTask;
@@ -100,7 +100,7 @@ public class GlobalBuildQueueTest {
         state.PendingCount.Should().Be(0);
         state.RunningCount.Should().Be(0);
 
-        var request = CreateRequest("build-1");
+        var request = CreateRequest(RequestId.From("build-1"));
         await queue.EnqueueAsync(request);
 
         var stateAfter = queue.GetQueueState();
@@ -126,7 +126,7 @@ public class GlobalBuildQueueTest {
 
         // 确定性驱动 Handle: 本用例只验证 OutputAsync 的事件流, 不依赖 Consumer 线程调度。
         // EnqueueAsync 的 Ask 等待由同文件其他用例覆盖; 此处走 Ask 会在 CI 并发高压下撞 10s 超时。
-        queue.ProcessSingleCommand(new EnqueueGlobalBuildCmd(CreateRequest("build-1")), CancellationToken.None)
+        queue.ProcessSingleCommand(new EnqueueGlobalBuildCmd(CreateRequest(RequestId.From("build-1"))), CancellationToken.None)
             .Should().BeTrue();
 
         await TestWaitHelper.WaitUntilAsync(() => events.Count >= 2, TimeSpan.FromMilliseconds(500));
@@ -139,7 +139,7 @@ public class GlobalBuildQueueTest {
         events.Should().Contain(e => e is GlobalBuildCompletedEvt);
     }
 
-    private static GlobalBuildRequest CreateRequest(string id) => new() {
+    private static GlobalBuildRequest CreateRequest(RequestId id) => new() {
         RequestId = id,
         ProjectPath = "test.csproj",
         Arguments = Array.Empty<string>(),

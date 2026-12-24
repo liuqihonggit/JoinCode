@@ -206,7 +206,7 @@ internal sealed class V1BridgeHandle : IReplBridgeHandle {
 
     /// <summary>发送取消控制请求 — 对齐 TS 端 sendControlCancelRequest，鉴权恢复期间跳过</summary>
     /// <param name="requestId">待取消的请求标识</param>
-    public void SendControlCancelRequest(string requestId) {
+    public void SendControlCancelRequest(RequestId requestId) {
         var transport = _coreContext.PollLoop.CurrentTransport;
         if (transport is null || _state.TornDown) return;
         if (_state.AuthRecoveryInFlight) return;

@@ -13,7 +13,7 @@ public sealed class DshTurnRunnerTests {
         var harness = await Harness.CreateAsync("回答：你好");
         await using var transcripts = harness.Transcripts;
 
-        var started = await harness.Runner.StartAsync(TextRequest("rpc-1", "你好"), CancellationToken.None);
+        var started = await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-1"), "你好"), CancellationToken.None);
 
         started.Should().BeNull();
         await harness.WaitForAsync("turn/end");
@@ -44,7 +44,7 @@ public sealed class DshTurnRunnerTests {
             mutation: ("one\ntwo\n", "one\nTWO\nthree\n"));
         await using var transcripts = harness.Transcripts;
 
-        (await harness.Runner.StartAsync(TextRequest("rpc-1", "改文件"), CancellationToken.None)).Should().BeNull();
+        (await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-1"), "改文件"), CancellationToken.None)).Should().BeNull();
         await harness.WaitForAsync("turn/end");
 
         harness.Types().Should().ContainInOrder("tool/call", "tool/result", "assistant/message", "workspace/changes", "step/end", "turn/end");
@@ -64,7 +64,7 @@ public sealed class DshTurnRunnerTests {
         var harness = await Harness.CreateAsync("完成", emitToolCalls: true);
         await using var transcripts = harness.Transcripts;
 
-        (await harness.Runner.StartAsync(TextRequest("rpc-1", "读文件"), CancellationToken.None)).Should().BeNull();
+        (await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-1"), "读文件"), CancellationToken.None)).Should().BeNull();
         await harness.WaitForAsync("turn/end");
 
         harness.Types().Should().NotContain("workspace/changes", "没有文件改动时不发 workspace/changes");
@@ -75,10 +75,10 @@ public sealed class DshTurnRunnerTests {
         var harness = await Harness.CreateAsync("慢回答", gate: true);
         await using var transcripts = harness.Transcripts;
 
-        (await harness.Runner.StartAsync(TextRequest("rpc-1", "第一轮"), CancellationToken.None)).Should().BeNull();
+        (await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-1"), "第一轮"), CancellationToken.None)).Should().BeNull();
         await harness.WaitForAsync("user/message");
 
-        var second = await harness.Runner.StartAsync(TextRequest("rpc-2", "第二轮"), CancellationToken.None);
+        var second = await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-2"), "第二轮"), CancellationToken.None);
 
         var error = second ?? throw new InvalidOperationException("并发发送应当被拒绝");
         error.Code.Should().Be("session/busy");
@@ -103,7 +103,7 @@ public sealed class DshTurnRunnerTests {
         var harness = await Harness.CreateAsync("慢回答", gate: true);
         await using var transcripts = harness.Transcripts;
 
-        (await harness.Runner.StartAsync(TextRequest("rpc-1", "第一轮"), CancellationToken.None)).Should().BeNull();
+        (await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-1"), "第一轮"), CancellationToken.None)).Should().BeNull();
         await harness.WaitForAsync("user/message");
 
         harness.Runner.TryWake(SessionId, "<task-notification/>").Should().BeFalse("轮次在跑时不得重复投递");
@@ -114,7 +114,7 @@ public sealed class DshTurnRunnerTests {
         var harness = await Harness.CreateAsync("x", createSession: false);
         await using var transcripts = harness.Transcripts;
 
-        var result = await harness.Runner.StartAsync(TextRequest("rpc-1", "hi"), CancellationToken.None);
+        var result = await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-1"), "hi"), CancellationToken.None);
 
         var error = result ?? throw new InvalidOperationException("未知会话应当被拒绝");
         error.Code.Should().Be("session/unknown");
@@ -126,7 +126,7 @@ public sealed class DshTurnRunnerTests {
         await using var transcripts = harness.Transcripts;
 
         var result = await harness.Runner.StartAsync(new DshSessionPromptArgs {
-            RequestId = "rpc-1",
+            RequestId = RequestId.From("rpc-1"),
             SessionId = SessionId,
             Content = [new DshPromptContent { Type = "image", MediaType = "image/png", Data = "AAA" }],
         }, CancellationToken.None);
@@ -143,7 +143,7 @@ public sealed class DshTurnRunnerTests {
         await transcripts.EnsureSessionAsync(global::JoinCode.Abstractions.Ids.SessionId.From(SessionId), new SessionInfo { Id = SessionId });
 
         var result = await new DshTurnRunner(new DshHostServices(fs)).StartAsync(
-            new DshSessionPromptArgs { RequestId = "r", SessionId = SessionId, Content = [new() { Text = "hi" }] },
+            new DshSessionPromptArgs { RequestId = RequestId.From("r"), SessionId = SessionId, Content = [new() { Text = "hi" }] },
             CancellationToken.None);
 
         var error = result ?? throw new InvalidOperationException("引擎未就绪应当被拒绝");
@@ -155,7 +155,7 @@ public sealed class DshTurnRunnerTests {
         var harness = await Harness.CreateAsync("计划", permissionMode: PermissionMode.Plan);
         await using var transcripts = harness.Transcripts;
 
-        (await harness.Runner.StartAsync(TextRequest("rpc-1", "规划一下"), CancellationToken.None)).Should().BeNull();
+        (await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-1"), "规划一下"), CancellationToken.None)).Should().BeNull();
         await harness.WaitForAsync("turn/end");
 
         harness.Types().First().Should().Be("plan/mode", "计划模式状态必须先于 turn/start 到达前端");
@@ -169,9 +169,9 @@ public sealed class DshTurnRunnerTests {
         var harness = await Harness.CreateAsync("计划", permissionMode: PermissionMode.Plan);
         await using var transcripts = harness.Transcripts;
 
-        (await harness.Runner.StartAsync(TextRequest("rpc-1", "第一轮"), CancellationToken.None)).Should().BeNull();
+        (await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-1"), "第一轮"), CancellationToken.None)).Should().BeNull();
         await harness.WaitForAsync("turn/end");
-        (await harness.Runner.StartAsync(TextRequest("rpc-2", "第二轮"), CancellationToken.None)).Should().BeNull();
+        (await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-2"), "第二轮"), CancellationToken.None)).Should().BeNull();
         await harness.WaitForCountAsync("turn/end", 2);
 
         harness.Types().Count(type => type == "plan/mode").Should().Be(1, "计划模式未变化时不得重复写事件");
@@ -182,11 +182,11 @@ public sealed class DshTurnRunnerTests {
         var harness = await Harness.CreateAsync("先计划", permissionMode: PermissionMode.Plan);
         await using var transcripts = harness.Transcripts;
 
-        (await harness.Runner.StartAsync(TextRequest("rpc-1", "第一轮"), CancellationToken.None)).Should().BeNull();
+        (await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-1"), "第一轮"), CancellationToken.None)).Should().BeNull();
         await harness.WaitForAsync("turn/end");
 
         harness.Engine.Mode = PermissionMode.Auto;
-        (await harness.Runner.StartAsync(TextRequest("rpc-2", "第二轮"), CancellationToken.None)).Should().BeNull();
+        (await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-2"), "第二轮"), CancellationToken.None)).Should().BeNull();
         await harness.WaitForCountAsync("plan/mode", 2);
 
         var modes = harness.Events.Where(entry => entry.Event.Type == "plan/mode").ToList();
@@ -199,7 +199,7 @@ public sealed class DshTurnRunnerTests {
         var harness = await Harness.CreateAsync("x", throwOnStream: true);
         await using var transcripts = harness.Transcripts;
 
-        (await harness.Runner.StartAsync(TextRequest("rpc-1", "hi"), CancellationToken.None)).Should().BeNull();
+        (await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-1"), "hi"), CancellationToken.None)).Should().BeNull();
         await harness.WaitForAsync("turn/end");
 
         var reason = harness.Events[^1].Event.Data.GetProperty("reason");
@@ -213,7 +213,7 @@ public sealed class DshTurnRunnerTests {
         var harness = await Harness.CreateAsync("慢回答", gate: true);
         await using var transcripts = harness.Transcripts;
 
-        (await harness.Runner.StartAsync(TextRequest("rpc-1", "hi"), CancellationToken.None)).Should().BeNull();
+        (await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-1"), "hi"), CancellationToken.None)).Should().BeNull();
         await harness.WaitForAsync("user/message");
 
         harness.Hub.Cancel(SessionId).Should().BeTrue("有轮次在跑时停止生成必须真正取消");
@@ -261,10 +261,10 @@ public sealed class DshTurnRunnerTests {
         var harness = await Harness.CreateAsync("排队回复", gate: true);
         await using var transcripts = harness.Transcripts;
 
-        (await harness.Runner.StartAsync(TextRequest("rpc-1", "第一条"), CancellationToken.None)).Should().BeNull();
+        (await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-1"), "第一条"), CancellationToken.None)).Should().BeNull();
         await harness.WaitForAsync("user/message");
 
-        (await harness.Runner.StartAsync(QueueRequest("rpc-2", "第二条"), CancellationToken.None)).Should().BeNull("mode=queue 在忙时应受理而不是拒绝");
+        (await harness.Runner.StartAsync(QueueRequest(RequestId.From("rpc-2"), "第二条"), CancellationToken.None)).Should().BeNull("mode=queue 在忙时应受理而不是拒绝");
         harness.Types().Count(type => type == "turn/start").Should().Be(1, "排队输入不得抢占当前轮");
 
         harness.Engine.Release();
@@ -280,7 +280,7 @@ public sealed class DshTurnRunnerTests {
         var harness = await Harness.CreateAsync("真正的回复", emitSystemNotice: true);
         await using var transcripts = harness.Transcripts;
 
-        (await harness.Runner.StartAsync(TextRequest("rpc-1", "你好"), CancellationToken.None)).Should().BeNull();
+        (await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-1"), "你好"), CancellationToken.None)).Should().BeNull();
         await harness.WaitForAsync("turn/end");
 
         harness.Types().Should().NotContain("system/message");
@@ -293,7 +293,7 @@ public sealed class DshTurnRunnerTests {
         var harness = await Harness.CreateAsync("已读取", emitToolCalls: true);
         await using var transcripts = harness.Transcripts;
 
-        (await harness.Runner.StartAsync(TextRequest("rpc-1", "读一下 a.txt"), CancellationToken.None)).Should().BeNull();
+        (await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-1"), "读一下 a.txt"), CancellationToken.None)).Should().BeNull();
         await harness.WaitForAsync("turn/end");
 
         harness.Types().Should().Equal(
@@ -321,21 +321,21 @@ public sealed class DshTurnRunnerTests {
         var harness = await Harness.CreateAsync("失败", emitToolCalls: true, toolFails: true);
         await using var transcripts = harness.Transcripts;
 
-        (await harness.Runner.StartAsync(TextRequest("rpc-1", "读一下"), CancellationToken.None)).Should().BeNull();
+        (await harness.Runner.StartAsync(TextRequest(RequestId.From("rpc-1"), "读一下"), CancellationToken.None)).Should().BeNull();
         await harness.WaitForAsync("turn/end");
 
         var result = harness.Events.Single(entry => entry.Event.Type == "tool/result").Event.Data.GetProperty("message");
         result.GetProperty("isError").GetBoolean().Should().BeTrue();
     }
 
-    private static DshSessionPromptArgs TextRequest(string requestId, string text) => new() {
+    private static DshSessionPromptArgs TextRequest(RequestId requestId, string text) => new() {
         RequestId = requestId,
         SessionId = SessionId,
         Mode = "direct",
         Content = [new DshPromptContent { Type = "text", Text = text }],
     };
 
-    private static DshSessionPromptArgs QueueRequest(string requestId, string text) => new() {
+    private static DshSessionPromptArgs QueueRequest(RequestId requestId, string text) => new() {
         RequestId = requestId,
         SessionId = SessionId,
         Mode = "queue",

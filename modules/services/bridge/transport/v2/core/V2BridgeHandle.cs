@@ -169,7 +169,7 @@ internal sealed class V2BridgeHandle : IReplBridgeHandle {
 
     /// <summary>发送取消控制请求 — 对齐 TS 端 sendControlCancelRequest</summary>
     /// <param name="requestId">请求 ID</param>
-    public void SendControlCancelRequest(string requestId) {
+    public void SendControlCancelRequest(RequestId requestId) {
         if (_state.TornDown) return;
         // 对齐 TS 端: 401 恢复期间丢弃取消请求
         if (_state.AuthRecoveryInFlight) return;

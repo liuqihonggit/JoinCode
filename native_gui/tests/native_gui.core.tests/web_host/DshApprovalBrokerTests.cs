@@ -11,7 +11,7 @@ public sealed class DshApprovalBrokerTests {
 
     /// <summary>引擎侧确认请求（与 GuiPermissionConfirmationHandler 转发载荷同形状）</summary>
     private static PermissionConfirmationRequest EngineRequest(string tool = "Bash") =>
-        new(tool, "权限确认: [黄灯ask] 执行 shell 命令", RequestId: "req-1", RuleContent: null);
+        new(tool, "权限确认: [黄灯ask] 执行 shell 命令", RequestId: RequestId.From("req-1"), RuleContent: null);
 
     /// <summary>构造前端回帖 outcome（与 $events/result 请求体同形状）</summary>
     private static DshEventOutcome Outcome(string kind, string? value = null) => new() {

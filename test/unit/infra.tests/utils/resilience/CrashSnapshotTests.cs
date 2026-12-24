@@ -45,14 +45,14 @@ public sealed class CrashSnapshotTests {
         var ctx = new CrashExecutionContext {
             ToolName = "Bash",
             TurnIndex = 3,
-            RequestId = "req-123",
+            RequestId = RequestId.From("req-123"),
             SessionId = SessionId.From("sess-456")
         };
         var snapshot = new CrashSnapshot("ToolFence", CrashSeverity.Error, ex, ctx);
 
         snapshot.ExecutionContext.ToolName.Should().Be("Bash");
         snapshot.ExecutionContext.TurnIndex.Should().Be(3);
-        snapshot.ExecutionContext.RequestId.Should().Be("req-123");
+        snapshot.ExecutionContext.RequestId.Should().Be(RequestId.From("req-123"));
     }
 
     [Fact]

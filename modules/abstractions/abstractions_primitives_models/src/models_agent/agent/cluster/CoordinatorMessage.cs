@@ -30,7 +30,7 @@ public sealed class CoordinatorMessage {
     public TeammateMessageType? StructuredType { get; init; }
 
     /// <summary>请求标识 — 进程内邮箱层关联请求-响应对</summary>
-    public string? RequestId { get; init; }
+    public RequestId? RequestId { get; init; }
 
     /// <summary>结构化负载 — 进程内邮箱层携带键值对负载</summary>
     public Dictionary<string, JsonElement> Payload { get; init; } = [];

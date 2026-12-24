@@ -17,7 +17,7 @@ public sealed partial class ToolInvokeContext {
     /// <summary>
     /// 请求ID
     /// </summary>
-    public string RequestId { get; }
+    public RequestId RequestId { get; }
 
     /// <summary>
     /// 调用时间
@@ -30,14 +30,14 @@ public sealed partial class ToolInvokeContext {
     public ToolInvokeContext(string toolName, Dictionary<string, JsonElement>? arguments = null) {
         ToolName = toolName ?? throw new ArgumentNullException(nameof(toolName));
         Arguments = arguments ?? [];
-        RequestId = Guid.NewGuid().ToString("N");
+        RequestId = RequestId.New();
         InvokeTime = DateTimeOffset.UtcNow;
     }
 
     /// <summary>
     /// 创建工具调用上下文（指定请求ID）
     /// </summary>
-    public ToolInvokeContext(string toolName, Dictionary<string, JsonElement>? arguments, string requestId) {
+    public ToolInvokeContext(string toolName, Dictionary<string, JsonElement>? arguments, RequestId requestId) {
         ToolName = toolName ?? throw new ArgumentNullException(nameof(toolName));
         Arguments = arguments ?? [];
         RequestId = requestId ?? throw new ArgumentNullException(nameof(requestId));

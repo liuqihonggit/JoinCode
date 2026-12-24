@@ -4,5 +4,5 @@ namespace Core.Bridge;
 public sealed class BridgeRequestIdDto {
     /// <summary>请求 ID</summary>
     [JsonPropertyName("request_id")]
-    public string? RequestId { get; init; }
+    public RequestId? RequestId { get; init; }
 }

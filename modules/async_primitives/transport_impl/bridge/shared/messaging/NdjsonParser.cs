@@ -38,7 +38,7 @@ public sealed class NdjsonPermissionRequest {
     public required string Type { get; init; }
 
     /// <summary>请求 ID — 对齐 TS 端 request_id</summary>
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
 
     /// <summary>工具名称 — 对齐 TS 端 request.tool_name</summary>
     public required string ToolName { get; init; }
@@ -165,7 +165,7 @@ public static class NdjsonParser {
 
         // 必须有 request_id
         if (!json.TryGetValue("request_id", out var reqIdEl) || reqIdEl.ValueKind != JsonValueKind.String) return null;
-        var requestId = reqIdEl.GetString() ?? string.Empty;
+        var requestId = RequestId.From(reqIdEl.GetString());
 
         // 必须有 request 对象
         if (!json.TryGetValue("request", out var reqEl) || reqEl.ValueKind != JsonValueKind.Object) return null;

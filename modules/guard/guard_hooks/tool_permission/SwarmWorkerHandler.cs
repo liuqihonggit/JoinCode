@@ -191,7 +191,7 @@ public sealed partial class SwarmWorkerHandler : ServiceEntity {
 
     private async Task<PermissionDecision> WaitForLeaderDecisionAsync(
         PermissionContext ctx,
-        string requestId,
+        RequestId requestId,
         TaskCompletionSource<PermissionDecision> tcs,
         ResolveOnce<PermissionDecision> resolveOnce) {
         await using (ctx.CancellationToken.Register(() => {

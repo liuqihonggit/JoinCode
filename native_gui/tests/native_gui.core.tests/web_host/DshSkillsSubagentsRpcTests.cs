@@ -19,7 +19,7 @@ public sealed class DshSkillsSubagentsRpcTests {
         JsonSerializer.SerializeToElement(new { request = new { sessionId } });
 
     private static JsonElement PromptArgs(
-        string requestId,
+        RequestId requestId,
         string childSessionId,
         object[] content,
         string delivery = "queue") =>
@@ -89,7 +89,7 @@ public sealed class DshSkillsSubagentsRpcTests {
         var dispatcher = NewDispatcher(out var engine);
         engine.SubAgentForwardSink = (_, _) => true;
 
-        var result = await dispatcher.HandleAsync("subagents/prompt", PromptArgs("req-1", "child-9", [
+        var result = await dispatcher.HandleAsync("subagents/prompt", PromptArgs(RequestId.From("req-1"), "child-9", [
             new { type = "text", text = "第一行" },
             new { type = "text", text = "第二行" },
         ]));
@@ -103,7 +103,7 @@ public sealed class DshSkillsSubagentsRpcTests {
     public async Task SubagentPrompt_ImageBlock_ReturnsGuidance() {
         var dispatcher = NewDispatcher(out var engine);
 
-        var result = await dispatcher.HandleAsync("subagents/prompt", PromptArgs("req-2", "child-9", [
+        var result = await dispatcher.HandleAsync("subagents/prompt", PromptArgs(RequestId.From("req-2"), "child-9", [
             new { type = "image", mediaType = "image/png", data = "AAA" },
         ]));
 
@@ -119,7 +119,7 @@ public sealed class DshSkillsSubagentsRpcTests {
         var dispatcher = NewDispatcher(out var engine);
         engine.SubAgentForwardSink = (_, _) => false;
 
-        var result = await dispatcher.HandleAsync("subagents/prompt", PromptArgs("req-3", "missing", [
+        var result = await dispatcher.HandleAsync("subagents/prompt", PromptArgs(RequestId.From("req-3"), "missing", [
             new { type = "text", text = "hello" },
         ]));
 
@@ -134,7 +134,7 @@ public sealed class DshSkillsSubagentsRpcTests {
         var dispatcher = NewDispatcher(out _);
         var args = JsonSerializer.SerializeToElement(new {
             request = new {
-                requestId = "req-4",
+                requestId = RequestId.From("req-4"),
                 parentSessionId = SessionId,
                 childSessionId = "child-9",
                 mode = "one-shot",

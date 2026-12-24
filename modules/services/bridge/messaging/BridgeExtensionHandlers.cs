@@ -40,7 +40,7 @@ public sealed class AuthHandler : ControlRequestHandlerBase {
 
         return Task.FromResult(new ControlResponse {
             Id = Guid.NewGuid().ToString("N"),
-            RequestId = request.Id,
+            RequestId = RequestId.From(request.Id),
             Success = validationResult.IsValid,
             Result = validationResult.IsValid
                 ? JsonSerializer.SerializeToElement(

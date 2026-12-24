@@ -83,7 +83,7 @@ public class HostElectionServiceTest {
             BuildQueue = new BuildQueueState {
                 PendingCount = 0,
                 RunningCount = 0,
-                PendingTasks = Array.Empty<string>()
+                PendingTasks = Array.Empty<RequestId>()
             }
         };
 

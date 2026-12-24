@@ -18,7 +18,7 @@ public sealed class SdkControlIntegrationTests {
         outcome.CancelActiveTurn.Should().BeTrue();
         var body = outcome.Response.Response;
         body.Subtype.Should().Be("success");
-        body.RequestId.Should().Be("i-1");
+        body.RequestId.Should().Be(RequestId.From("i-1"));
         body.Response.Should().BeEmpty();
     }
 
@@ -33,7 +33,7 @@ public sealed class SdkControlIntegrationTests {
 
         var body = outcome.Response.Response;
         body.Subtype.Should().Be("success");
-        body.RequestId.Should().Be("pm-ok");
+        body.RequestId.Should().Be(RequestId.From("pm-ok"));
         body.Response.Should().ContainKey("mode").WhoseValue.Should().Be("ask");
     }
 
@@ -46,7 +46,7 @@ public sealed class SdkControlIntegrationTests {
 
         var body = outcome.Response.Response;
         body.Subtype.Should().Be("error");
-        body.RequestId.Should().Be("pm-bad");
+        body.RequestId.Should().Be(RequestId.From("pm-bad"));
         body.Error.Should().Contain("bogus").And.Contain(PermissionModeApplierFactory.ValidPermissionModes);
     }
 
@@ -59,7 +59,7 @@ public sealed class SdkControlIntegrationTests {
 
         var body = outcome.Response.Response;
         body.Subtype.Should().Be("error");
-        body.RequestId.Should().Be("pm-none");
+        body.RequestId.Should().Be(RequestId.From("pm-none"));
         body.Error.Should().Contain("mode");
     }
 
@@ -74,7 +74,7 @@ public sealed class SdkControlIntegrationTests {
 
         var body = outcome.Response.Response;
         body.Subtype.Should().Be("error");
-        body.RequestId.Should().Be("init-1");
+        body.RequestId.Should().Be(RequestId.From("init-1"));
         body.Error.Should().Contain("initialize").And.Contain("interrupt")
             .And.Contain("set_permission_mode").And.Contain("set_model");
     }
@@ -91,7 +91,7 @@ public sealed class SdkControlIntegrationTests {
 
         var body = outcome.Response.Response;
         body.Subtype.Should().Be("success");
-        body.RequestId.Should().Be("m-ok");
+        body.RequestId.Should().Be(RequestId.From("m-ok"));
         body.Response.Should().ContainKey("model").WhoseValue.Should().Be("gpt-4o-mini");
     }
 

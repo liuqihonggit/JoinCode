@@ -57,7 +57,7 @@ public abstract class ControlRequestHandlerBase : IMessageHandler {
     protected static ControlResponse CreateSuccessResponse(ControlRequest request, JsonElement? result = null) {
         return new ControlResponse {
             Id = Guid.NewGuid().ToString("N"),
-            RequestId = request.Id,
+            RequestId = RequestId.From(request.Id),
             Success = true,
             Result = result
         };
@@ -72,7 +72,7 @@ public abstract class ControlRequestHandlerBase : IMessageHandler {
     protected static ControlResponse CreateErrorResponse(ControlRequest request, string error) {
         return new ControlResponse {
             Id = Guid.NewGuid().ToString("N"),
-            RequestId = request.Id,
+            RequestId = RequestId.From(request.Id),
             Success = false,
             Error = error
         };

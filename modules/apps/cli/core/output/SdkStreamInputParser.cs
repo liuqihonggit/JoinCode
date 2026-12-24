@@ -110,7 +110,7 @@ public static class SdkStreamInputParser {
             return SdkStreamInputLine.Failed($"[INPUT] control_request 无法解析（{ex.Message}）；已跳过。");
         }
 
-        if (control is null || string.IsNullOrWhiteSpace(control.RequestId))
+        if (control is null || control.RequestId is not { IsEmpty: false } requestId)
             return SdkStreamInputLine.Failed("[INPUT] control_request 缺 request_id，已跳过；请补上 request_id 以便回 control_response。");
 
         // request 缺失或不是对象时 payload 为 Undefined：subtype 读成空，由控制面回 error（仍带 request_id）。
@@ -119,7 +119,7 @@ public static class SdkStreamInputParser {
             : default(System.Text.Json.JsonElement);
 
         return SdkStreamInputLine.ControlCommand(new SdkControlCommand {
-            RequestId = control.RequestId,
+            RequestId = requestId,
             Subtype = SdkControlPayload.ReadString(payload, "subtype") ?? string.Empty,
             Payload = payload,
         });

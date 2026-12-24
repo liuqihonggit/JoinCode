@@ -57,7 +57,7 @@ public sealed class BridgeHandleTests {
         public void WriteSdkMessages(string[] messages) { }
         public void SendControlRequest(string requestJson) { }
         public void SendControlResponse(string responseJson) { }
-        public void SendControlCancelRequest(string requestId) { }
+        public void SendControlCancelRequest(RequestId requestId) { }
         public void SendResult() { }
         public Task TeardownAsync(CancellationToken ct = default) => Task.CompletedTask;
         public Task FlushAsync(CancellationToken ct = default) => Task.CompletedTask;

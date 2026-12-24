@@ -186,8 +186,8 @@ public sealed partial class PlanModeManager {
     /// <param name="agentId">Agent 标识</param>
     /// <param name="timestamp">时间戳</param>
     /// <returns>审批请求 ID，格式 plan_approval_{agentId}_{yyyyMMddHHmmss}</returns>
-    internal static string BuildPlanApprovalRequestId(AgentId agentId, DateTimeOffset timestamp) {
-        return $"plan_approval_{agentId}_{timestamp:yyyyMMddHHmmss}";
+    internal static RequestId BuildPlanApprovalRequestId(AgentId agentId, DateTimeOffset timestamp) {
+        return RequestId.From($"plan_approval_{agentId}_{timestamp:yyyyMMddHHmmss}");
     }
 
     /// <summary>
@@ -199,7 +199,7 @@ public sealed partial class PlanModeManager {
     /// <param name="planContent">Plan 内容</param>
     /// <param name="requestId">请求 ID</param>
     /// <returns>审批请求消息</returns>
-    internal static PlanApprovalRequestMessage BuildPlanApprovalRequestMessage(AgentId agentId, DateTimeOffset timestamp, string? planFilePath, string planContent, string requestId) {
+    internal static PlanApprovalRequestMessage BuildPlanApprovalRequestMessage(AgentId agentId, DateTimeOffset timestamp, string? planFilePath, string planContent, RequestId requestId) {
         return new PlanApprovalRequestMessage {
             From = agentId.Value,
             Timestamp = timestamp.ToString("o"),
@@ -215,7 +215,7 @@ public sealed partial class PlanModeManager {
     /// <param name="plan">当前计划状态</param>
     /// <param name="requestId">审批请求 ID</param>
     /// <returns>标记 AwaitingLeaderApproval 的操作结果</returns>
-    internal static PlanOperationResult BuildApprovalAwaitingResult(PlanState plan, string requestId) {
+    internal static PlanOperationResult BuildApprovalAwaitingResult(PlanState plan, RequestId requestId) {
         return new PlanOperationResult(true, plan, "Plan approval request sent to team lead. Awaiting approval before proceeding.") {
             AwaitingLeaderApproval = true,
             ApprovalRequestId = requestId

@@ -57,7 +57,7 @@ public sealed record TokenUsageRecord {
     /// <summary>
     /// 请求 ID
     /// </summary>
-    public string? RequestId { get; init; }
+    public RequestId? RequestId { get; init; }
 }
 
 /// <summary>
@@ -169,7 +169,7 @@ public interface IUsageTracker {
     /// <param name="responseContent">响应内容</param>
     /// <param name="sessionId">可选会话 ID</param>
     /// <param name="requestId">可选请求 ID</param>
-    void RecordFromResponse(string model, string endpoint, string responseContent, SessionId? sessionId = null, string? requestId = null);
+    void RecordFromResponse(string model, string endpoint, string responseContent, SessionId? sessionId = null, RequestId? requestId = null);
 
     /// <summary>
     /// 获取今日统计
@@ -251,7 +251,7 @@ public sealed partial class UsageTracker : ServiceEntity, IUsageTracker, IDispos
     }
 
     /// <inheritdoc />
-    public void RecordFromResponse(string model, string endpoint, string responseContent, SessionId? sessionId = null, string? requestId = null) {
+    public void RecordFromResponse(string model, string endpoint, string responseContent, SessionId? sessionId = null, RequestId? requestId = null) {
         try {
             var (inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens) = ExtractTokenUsage(responseContent);
 

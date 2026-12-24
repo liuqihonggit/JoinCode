@@ -166,7 +166,7 @@ internal sealed class BridgeControlResponseDto {
     public string Type { get; init; } = "control_response";
     /// <summary>请求 ID</summary>
     [JsonPropertyName("request_id")]
-    public string RequestId { get; init; } = "";
+    public RequestId RequestId { get; init; } = RequestId.Empty;
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]
     public SessionId SessionId { get; init; } = SessionId.Empty;
@@ -199,7 +199,7 @@ internal sealed class BridgeCancelControlRequestMessageDto {
     public string Type { get; init; } = "cancel_control_request";
     /// <summary>请求 ID</summary>
     [JsonPropertyName("request_id")]
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
 }
 
 /// <summary>Bridge 简化 result 消息(V1 协议)</summary>
@@ -229,7 +229,7 @@ internal sealed class BridgeV2ControlCancelRequestDto {
     public string Type { get; init; } = "control_cancel_request";
     /// <summary>请求 ID</summary>
     [JsonPropertyName("request_id")]
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]
     public required SessionId SessionId { get; init; }
@@ -242,7 +242,7 @@ internal sealed class BridgePermissionRequestDto {
     public string Type { get; init; } = "control_request";
     /// <summary>请求 ID</summary>
     [JsonPropertyName("request_id")]
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>请求体</summary>
     [JsonPropertyName("request")]
     public required BridgePermissionRequestBodyDto Request { get; init; }
@@ -297,7 +297,7 @@ internal sealed class BridgePermissionResponseMessageDto {
     public string Type { get; init; } = "control_response";
     /// <summary>请求 ID</summary>
     [JsonPropertyName("request_id")]
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>响应体</summary>
     [JsonPropertyName("response")]
     public required BridgePermissionResponseBodyDto Response { get; init; }
@@ -320,7 +320,7 @@ internal sealed class BridgePermissionCancelDto {
     public string Type { get; init; } = "control_request";
     /// <summary>请求 ID</summary>
     [JsonPropertyName("request_id")]
-    public required string RequestId { get; init; }
+    public required RequestId RequestId { get; init; }
     /// <summary>请求体</summary>
     [JsonPropertyName("request")]
     public required BridgePermissionCancelBodyDto Request { get; init; }

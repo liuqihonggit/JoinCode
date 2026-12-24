@@ -91,7 +91,7 @@ public sealed class SdkStreamInputParserTests {
         parsed.Diagnostic.Should().BeNull();
         var control = RequireControl(parsed);
         control.Subtype.Should().Be("interrupt");
-        control.RequestId.Should().Be("req-1");
+        control.RequestId.Should().Be(RequestId.From("req-1"));
     }
 
     /// <summary>基准侧对 control_response / keep_alive 是静默忽略（本仓不发 control_request，无待处理请求）。</summary>
@@ -116,7 +116,7 @@ public sealed class SdkStreamInputParserTests {
         parsed.Diagnostic.Should().BeNull("拒绝是控制面的职责，解析器不预判");
         var control = RequireControl(parsed);
         control.Subtype.Should().Be("set_model");
-        control.RequestId.Should().Be("r2");
+        control.RequestId.Should().Be(RequestId.From("r2"));
     }
 
     /// <summary>
@@ -133,7 +133,7 @@ public sealed class SdkStreamInputParserTests {
         parsed.Diagnostic.Should().BeNull();
         var control = RequireControl(parsed);
         control.Subtype.Should().Be("set_permission_mode");
-        control.RequestId.Should().Be("req-pm");
+        control.RequestId.Should().Be(RequestId.From("req-pm"));
         SdkControlPayload.ReadString(control.Payload, "mode").Should().Be("ask");
     }
 
@@ -148,7 +148,7 @@ public sealed class SdkStreamInputParserTests {
             """{"type":"control_request","request_id":"req-pm2","request":{"subtype":"set_permission_mode"}}""");
 
         var control = RequireControl(parsed);
-        control.RequestId.Should().Be("req-pm2", "没有 request_id 就无从回 error，有 request_id 就必须交给控制面");
+        control.RequestId.Should().Be(RequestId.From("req-pm2"), "没有 request_id 就无从回 error，有 request_id 就必须交给控制面");
         SdkControlPayload.ReadString(control.Payload, "mode").Should().BeNull();
     }
 
@@ -163,7 +163,7 @@ public sealed class SdkStreamInputParserTests {
     [Fact]
     public void ControlErrorResponse_UsesProtocolErrorBranch() {
         var json = RelaxedJsonSerializer.Serialize(
-            SdkStreamControlResponse.Failure("req-pm3", "未知权限模式 'bogus'"),
+            SdkStreamControlResponse.Failure(RequestId.From("req-pm3"), "未知权限模式 'bogus'"),
             JoinCode.Cli.Output.CliOutputJsonContext.Default);
 
         using var document = JsonDocument.Parse(json);
@@ -183,7 +183,7 @@ public sealed class SdkStreamInputParserTests {
     [Fact]
     public void ControlSuccessResponse_ReportsEffectiveMode() {
         var json = RelaxedJsonSerializer.Serialize(
-            SdkStreamControlResponse.Success("req-pm4", "auto"),
+            SdkStreamControlResponse.Success(RequestId.From("req-pm4"), "auto"),
             JoinCode.Cli.Output.CliOutputJsonContext.Default);
 
         using var document = JsonDocument.Parse(json);

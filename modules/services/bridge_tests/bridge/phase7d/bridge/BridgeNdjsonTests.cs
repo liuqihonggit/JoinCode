@@ -87,7 +87,7 @@ public sealed partial class BridgeMainTests {
         var permReq = BridgeNdjsonParser.ExtractPermissionRequest(ndjson);
         Assert.NotNull(permReq);
         Assert.Equal("control_request", permReq.Type);
-        Assert.Equal("req-123", permReq.RequestId);
+        Assert.Equal(RequestId.From("req-123"), permReq.RequestId);
         Assert.Equal("Bash", permReq.ToolName);
         Assert.Equal("tu-456", permReq.ToolUseId.Value);
         Assert.True(permReq.Input.ContainsKey("command"));

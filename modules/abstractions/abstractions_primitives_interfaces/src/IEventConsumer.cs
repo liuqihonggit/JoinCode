@@ -69,11 +69,9 @@ public interface IEventConsumer {
     /// 子代理启动（DSG041 批1 — 协议本体先扩，投影层后跟；默认空实现 — 既有实现方零改动，
     /// 默认实现须经接口类型调用才可见）
     /// </summary>
-    /// <param name="subagentId">子代理标识（事件路由键，分组渲染 AddAgent 键）</param>
-    /// <param name="agentType">代理类型（组头同型拼接 + 八色取色键）</param>
+    /// <param name="agent">代理身份对象（AgentId + 显示名/类型 + 角色 + 变体），不拆成 AgentId + agentType 散参</param>
     /// <param name="description">任务描述（状态行括号段）</param>
-    /// <param name="role">代理角色（executor/researcher/planner 等）；null = 未提供</param>
-    void OnSubagentStarted(AgentId subagentId, string agentType, string description, string? role = null) { }
+    void OnSubagentStarted(AgentCoreIdentity agent, string description) { }
 
     /// <summary>
     /// 子代理工具活动（DSG041 批1 — Started 与 Finished 间的过程事件；默认空实现）

@@ -169,8 +169,8 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
 
     /// <summary>子代理启动 → SubagentStarted（DSG041 批4 — 显式实现：DIM 默认实现经类类型调用不可见；
     /// ReplBridgeDriver 路由已就绪，分组渲染零改动验收面）。</summary>
-    public void OnSubagentStarted(AgentId subagentId, string agentType, string description, string? role = null) {
-        WriteEvent(new BridgeEvent.SubagentStarted(subagentId.Value, agentType, description));
+    public void OnSubagentStarted(AgentCoreIdentity agent, string description) {
+        WriteEvent(new BridgeEvent.SubagentStarted(agent.AgentId.Value, agent.DisplayName ?? string.Empty, description));
     }
 
     /// <summary>子代理工具活动 → SubagentToolUse（原地更新组条目 + 活动日志环形缓冲）。</summary>

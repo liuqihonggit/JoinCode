@@ -106,8 +106,8 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>子代理启动 → subagent_started（DSG041 批3 — 显式实现：DIM 默认实现经类类型调用不可见）。</summary>
-    public void OnSubagentStarted(AgentId subagentId, string agentType, string description, string? role = null) {
-        WriteEvent(new Cli.Bridge.BridgeEvent.SubagentStarted(subagentId, agentType, description));
+    public void OnSubagentStarted(AgentCoreIdentity agent, string description) {
+        WriteEvent(new Cli.Bridge.BridgeEvent.SubagentStarted(agent.AgentId, agent.DisplayName ?? string.Empty, description));
     }
 
     /// <summary>子代理工具活动 → subagent_tool_use（原地更新组条目不逐条刷屏）。</summary>

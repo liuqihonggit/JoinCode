@@ -255,7 +255,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>子代理启动</summary>
-    public void OnSubagentStarted(AgentId subagentId, string agentType, string description, string? role = null) { }
+    public void OnSubagentStarted(AgentCoreIdentity agent, string description) { }
 
     /// <summary>子代理工具活动</summary>
     public void OnSubagentToolUse(AgentId subagentId, string toolName, string summary, int tokenGain) { }

@@ -95,7 +95,9 @@ public sealed partial class SessionController {
 
         switch (evt.Type) {
             case ChatStreamEventType.AgentStarted:
-                _deps.Consumer.OnSubagentStarted(agentId, evt.AgentName ?? string.Empty, evt.AgentDescription ?? string.Empty, evt.AgentRole);
+                _deps.Consumer.OnSubagentStarted(
+                    new AgentCoreIdentity(agentId, evt.AgentName, AgentRoleExtensions.FromValue(evt.AgentRole)),
+                    evt.AgentDescription ?? string.Empty);
                 return true;
             case ChatStreamEventType.AgentFinished:
                 _deps.Consumer.OnSubagentFinished(agentId, isError: evt.AgentSuccess is not true, tokenTotal: evt.Usage?.TotalTokens ?? 0, usage: evt.Usage);

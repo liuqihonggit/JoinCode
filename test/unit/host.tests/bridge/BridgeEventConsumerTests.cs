@@ -19,7 +19,7 @@ public sealed class BridgeEventConsumerTests {
     public void SubagentCallbacks_EmitSubagentEventLines() {
         var (consumer, @out) = Create();
 
-        consumer.OnSubagentStarted(AgentId.From("agent-1"), "explore", "搜索渲染链");
+        consumer.OnSubagentStarted(new AgentCoreIdentity(AgentId.From("agent-1"), "explore"), "搜索渲染链");
         consumer.OnSubagentToolUse(AgentId.From("agent-1"), "Grep", "命中 3 处", 120);
         consumer.OnSubagentFinished(AgentId.From("agent-1"), isError: false, tokenTotal: 1250);
 

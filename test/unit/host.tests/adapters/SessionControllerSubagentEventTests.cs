@@ -33,8 +33,8 @@ public sealed class SessionControllerSubagentEventTests
 
         Assert.True(result.Succeeded);
         var started = Assert.Single(consumer.SubagentStarts);
-        Assert.Equal(AgentId.From("agent-1"), started.SubagentId);
-        Assert.Equal("explore", started.AgentType);
+        Assert.Equal(AgentId.From("agent-1"), started.Agent.AgentId);
+        Assert.Equal("explore", started.Agent.DisplayName);
         Assert.Equal("搜索渲染链", started.Description);
     }
 
@@ -156,8 +156,8 @@ public sealed class SessionControllerSubagentEventTests
         Assert.True(result.Succeeded, $"回合失败: {result.ErrorMessage ?? "(无)"}");
         Assert.Equal("主回复", result.Response);
         var started = Assert.Single(consumer.SubagentStarts);
-        Assert.Equal(AgentId.From("sub-1"), started.SubagentId);
-        Assert.Equal("explore", started.AgentType);
+        Assert.Equal(AgentId.From("sub-1"), started.Agent.AgentId);
+        Assert.Equal("explore", started.Agent.DisplayName);
         Assert.Equal("搜索渲染链", started.Description);
         Assert.Equal(2, consumer.SubagentToolUses.Count);
         Assert.All(consumer.SubagentToolUses, use => Assert.Equal(AgentId.From("sub-1"), use.SubagentId));
@@ -261,7 +261,7 @@ public sealed class SessionControllerSubagentEventTests
         public List<(string toolName, ToolCallId? toolCallId, string? arguments)> ToolStarts { get; } = [];
         public List<(string toolName, string? resultText, ToolCallId? toolCallId, bool isError)> ToolEnds { get; } = [];
         public List<(TokenUsage? usage, string? modelId)> DoneEvents { get; } = [];
-        public List<(AgentId SubagentId, string AgentType, string Description, string? Role)> SubagentStarts { get; } = [];
+        public List<(AgentCoreIdentity Agent, string Description)> SubagentStarts { get; } = [];
         public List<(AgentId SubagentId, string ToolName, string Summary, int TokenGain)> SubagentToolUses { get; } = [];
         public List<(AgentId SubagentId, bool IsError, int TokenTotal)> SubagentFinishes { get; } = [];
 
@@ -273,7 +273,7 @@ public sealed class SessionControllerSubagentEventTests
         public void OnLoopDetected(int triggerCount, int loopStartIndex, string? repeatedPattern) { }
         public void OnTimingSummary(string summary) { }
         public void OnDone(TokenUsage? usage, string? modelId, string? stopReason = null) => DoneEvents.Add((usage, modelId));
-        public void OnSubagentStarted(AgentId subagentId, string agentType, string description, string? role = null) => SubagentStarts.Add((subagentId, agentType, description, role));
+        public void OnSubagentStarted(AgentCoreIdentity agent, string description) => SubagentStarts.Add((agent, description));
         public void OnSubagentToolUse(AgentId subagentId, string toolName, string summary, int tokenGain) => SubagentToolUses.Add((subagentId, toolName, summary, tokenGain));
         public void OnSubagentFinished(AgentId subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) => SubagentFinishes.Add((subagentId, isError, tokenTotal));
     }

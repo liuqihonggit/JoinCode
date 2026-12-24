@@ -220,7 +220,7 @@ internal static class SubagentSelftest
     /// <summary>记录子代理三回调的消费面（selftest 断言用 — 对齐 E2E RecordingSubagentConsumer 形态）。</summary>
     private sealed class RecordingSubagentConsumer : JoinCode.Abstractions.Interfaces.IEventConsumer
     {
-        public List<(AgentId SubagentId, string AgentType, string Description)> SubagentStarts { get; } = [];
+        public List<(AgentCoreIdentity Agent, string Description)> SubagentStarts { get; } = [];
         public List<(AgentId SubagentId, string ToolName, string Summary, int TokenGain)> SubagentToolUses { get; } = [];
         public List<(AgentId SubagentId, bool IsError, int TokenTotal)> SubagentFinishes { get; } = [];
 
@@ -232,7 +232,7 @@ internal static class SubagentSelftest
         public void OnLoopDetected(int triggerCount, int loopStartIndex, string? repeatedPattern) { }
         public void OnTimingSummary(string summary) { }
         public void OnDone(TokenUsage? usage, string? modelId, string? stopReason = null) { }
-        public void OnSubagentStarted(AgentId subagentId, string agentType, string description, string? role = null) => SubagentStarts.Add((subagentId, agentType, description));
+        public void OnSubagentStarted(AgentCoreIdentity agent, string description) => SubagentStarts.Add((agent, description));
         public void OnSubagentToolUse(AgentId subagentId, string toolName, string summary, int tokenGain) => SubagentToolUses.Add((subagentId, toolName, summary, tokenGain));
         public void OnSubagentFinished(AgentId subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) => SubagentFinishes.Add((subagentId, isError, tokenTotal));
     }

@@ -29,6 +29,7 @@ global using JoinCode.Llm.DependencyInjection;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Hosting;
 global using System.Runtime.CompilerServices;
+global using System.Text;
 global using System.Text.Json.Serialization;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 global using JoinCode.Abstractions.Configuration.FeatureFlags;

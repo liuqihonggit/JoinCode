@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/storage：48 项
+# parameters/storage：49 项
 schema_version: 1
 
 parameters:
@@ -340,3 +340,24 @@ parameters:
     fail_safe: true
     group: storage
     description: "最近搜索历史默认返回条数"
+  - key: MetaMemory.MaxChars
+    env: JCC_PARAM_META_MEMORY_MAX_CHARS
+    type: int
+    default: 40000
+    fail_safe: true
+    group: storage
+    description: "项目常驻元记忆固定字符预算（Unicode 字符；默认 40000，对齐 WorkBuddy 项目记忆索引+标题上限；读侧超限截断、写侧超限拒绝不落盘）"
+  - key: MetaMemory.SoftMaxLines
+    env: JCC_PARAM_META_MEMORY_SOFT_MAX_LINES
+    type: int
+    default: 200
+    fail_safe: true
+    group: storage
+    description: "项目记忆索引软提醒行数（默认 200；超过时注入附带精简提醒但不阻断写入，ADR 0249）"
+  - key: MetaMemory.SoftMaxBytes
+    env: JCC_PARAM_META_MEMORY_SOFT_MAX_BYTES
+    type: int
+    default: 25600
+    fail_safe: true
+    group: storage
+    description: "项目记忆索引软提醒字节上限（UTF-8，默认 25600≈25KB；超过时注入附带精简提醒但不阻断写入，ADR 0249）"

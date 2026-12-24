@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **157** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **168** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -90,6 +90,14 @@
 | `JCC_MAX_OUTPUT_CHARS` | 运行时与会话 | 用户 | 单次文本输出字符上限（内容替换阈值）。 | `modules/abstractions/abstractions_primitives_models/src/models_chat/chat/ContentReplacementConstants.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
 | `JCC_MCP_REGISTRY_URL` | 工具与外围 | 用户 | MCP 注册表地址。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
 | `JCC_MEETING_CONFIG` | 路径与文件 | 用户 | meeting.json 路径覆盖；未设置时加载器明确报错。 | `modules/llm/agents_configuration/MeetingConfigLoader.cs` |
+| `JCC_MEMORY_WIRING` | 工具与外围 | 用户 | 记忆模块接线修复总开关（默认开启；关闭回退各接入点修复前语义，见 ADR 0248）。 | `modules/cognition/hands_skills_tests/MemoryWiringFlagsTests.cs` |
+| `JCC_MEMORY_WIRING_DREAM_PERSIST` | 工具与外围 | 用户 | Dream 整合结果落盘到规范元记忆（默认开启；关闭只记录 DreamTurn 不落盘）。 | `modules/cognition/hands_skills_tests/MemoryWiringFlagsTests.cs` |
+| `JCC_MEMORY_WIRING_EXTRACT_META` | 工具与外围 | 用户 | ExtractMemories 合并写入规范元记忆 .jcc/MEMORY.md（默认开启；关闭回退 .jcc/memory 主题文件模式）。 | `modules/cognition/hands_skills_tests/MemoryWiringFlagsTests.cs` |
+| `JCC_MEMORY_WIRING_MEMORY_COMMAND` | 工具与外围 | 用户 | /memory 与 MemoryPaths 统一到 memdir 实际目录并展示元记忆（默认开启；关闭回退旧目录展示）。 | `modules/cognition/hands_skills_tests/MemoryWiringFlagsTests.cs` |
+| `JCC_MEMORY_WIRING_POST_SAMPLING` | 工具与外围 | 用户 | Post-sampling 记忆回调从 DI 自动注册（默认开启；关闭不自动注册）。 | `modules/cognition/hands_skills_tests/MemoryWiringFlagsTests.cs` |
+| `JCC_MEMORY_WIRING_REMEMBER_SKILL` | 工具与外围 | 用户 | remember 技能改用记忆写入口（主题模式 memory_topic_write，扁平模式 memory_meta_write；默认开启；关闭回退旧技能定义）。 | `modules/cognition/hands_skills_tests/MemoryWiringFlagsTests.cs` |
+| `JCC_META_MEMORY` | 工具与外围 | 用户 | 项目常驻元记忆固定字符预算闭环总开关（默认开启；关闭回退既有 memory 段与文件工具语义，见 ADR 0247）。 | `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs` |
+| `JCC_META_MEMORY_TOPIC_LAYERS` | 工具与外围 | 用户 | 项目记忆索引+主题分层开关（默认开启；每回合注入 .jcc/memory/MEMORY.md 索引，正文主题按需读取；关闭回退扁平 .jcc/MEMORY.md 全文模式，见 ADR 0249）。 | `modules/cognition/brain_context_tests/compact/core/ExtractMemoriesCallbackTests.cs`, `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs`, `modules/cognition/hands_skills_tests/MemoryWiringFlagsTests.cs` 等 5 处 |
 | `JCC_MODEL_ID` | 模型与供应商 | 用户 | 当前使用的模型 ID。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 8 处 |
 | `JCC_NODE_PROFILE` | 运行时与会话 | 用户 | 节点管道 Profile（base/headless/sdk/ci）。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs`, `modules/apps/cli/core/commands/core/CliProfileGate.cs`, `modules/apps/cli/core/services/CliArg.cs` |
 | `JCC_NON_STREAMING_TIMEOUT_MS` | 模型与供应商 | 用户 | 非流式回退请求超时毫秒数。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
@@ -99,6 +107,9 @@
 | `JCC_OUTPUT_FORMAT` | 运行时与会话 | 用户 | CLI 输出格式（如 text/json）。 | `modules/apps/cli/core/commands/core/FlatSubCommandRouter.cs`, `modules/tools/gh/GhHelpers.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` 等 4 处 |
 | `JCC_PAGE_SIZE` | 工具与外围 | 用户 | gh 分页抓取每页数量。 | `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
 | `JCC_PARAM_AGENT_WORKTREE_SERVICE_AUTO_RECLAIM_GRACE_MS` | 工具与外围 | 用户 | 子代理临时 worktree 自动清扫宽限期（毫秒，默认 300000）。 | `modules/llm/agents_tests/agents/worktree/WorktreeStaleCleanupTests.cs` |
+| `JCC_PARAM_META_MEMORY_MAX_CHARS` | 工具与外围 | 用户 | 项目常驻元记忆固定字符预算（Unicode 字符，默认 40000；读侧超限截断、写侧超限拒绝）。 | `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs`, `modules/storage/vault_memdir_tests/services/MemoryTopicServiceTests.cs` |
+| `JCC_PARAM_META_MEMORY_SOFT_MAX_BYTES` | 工具与外围 | 用户 | 项目记忆索引软提醒 UTF-8 字节上限（默认 25600≈25KB；超过时注入附带精简提醒，不阻断写入）。 | `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs` |
+| `JCC_PARAM_META_MEMORY_SOFT_MAX_LINES` | 工具与外围 | 用户 | 项目记忆索引软提醒行数（默认 200；超过时注入附带精简提醒，不阻断写入）。 | `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs` |
 | `JCC_PERCEPTION_DAEMON_URL` | 代码索引与感知 | 内部 | 感知独立进程（jccperception）端点覆盖；用于测试或手工启动的 daemon。 | `modules/apps/cli/core/commands/core/PerceptionDaemonCliClient.cs`, `modules/cognition/brain_query/query2/token_budget/perception/core/PerceptionDaemonLauncher.cs` |
 | `JCC_PERMISSION_AUDIT_PATH` | 路径与文件 | 用户 | 权限审计日志输出路径。 | `modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs` |
 | `JCC_PERMISSION_MODE` | 安全与权限 | 用户 | 权限审批模式设置。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/guard/guard_permission/tool_handlers/core/PermissionChecker.cs` |

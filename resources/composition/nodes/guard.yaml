@@ -52,6 +52,8 @@ parts:
     factory: WriteResolveSandboxStepNodeFactory
   - key: write-defense-chain:check-team-mem-secrets
     factory: WriteCheckTeamMemSecretsStepNodeFactory
+  - key: write-defense-chain:guard-meta-memory
+    factory: WriteGuardMetaMemoryStepNodeFactory
   - key: write-defense-chain:validate-settings-edit
     factory: WriteValidateSettingsEditStepNodeFactory
   - key: write-defense-chain:validate-keyword-sections-edit

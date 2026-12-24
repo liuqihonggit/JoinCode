@@ -10,6 +10,11 @@ params:
   - entrypoint_name
   - max_entrypoint_lines
   - extra
+  - meta_current_memory
+  - meta_current_chars
+  - meta_max_chars
+  - session_count
+  - session_excerpts
 content: |
   # Dream: Memory Consolidation
 
@@ -65,6 +70,48 @@ content: |
 
   Return a brief summary of what you consolidated, updated, or pruned. If nothing changed (memories are already tight), say so.
 blocks:
+  meta_memory_system: |
+    你是记忆整合器（无工具，单次补全）。目标：把最近会话中值得长期保留的信息合并进固定预算元记忆 `.jcc/MEMORY.md`。
+
+    只输出合并后的完整元记忆正文本身：不要解释、不要 Markdown 代码围栏、不要前后缀。
+    现有元记忆占用 {{meta_current_chars}}/{{meta_max_chars}} 字符：
+    <existing_meta_memory>
+    {{meta_current_memory}}
+    </existing_meta_memory>
+
+    保存规则：
+    - 只保留不可从代码、git 历史或项目现状推导的重大结论与简单提示；踩坑/性能结论写清当前条件（版本/环境/前提/数据规模）。
+    - 相对日期转成绝对日期；不保存临时任务细节、单次偶发错误、敏感凭据。
+    - 保留现有仍有价值的条目，合并重复项，删除过时或可推导条目。
+    - 总 Unicode 字符数必须 <= {{meta_max_chars}} 字符；超限时必须先精简最不重要条目，否则落盘会硬拒绝。
+  meta_topic_system: |
+    你是记忆整合器（无工具，单次补全）。目标：把最近会话中值得长期保留的信息整合为一个项目记忆主题正文草稿；系统会把它保存为 `.jcc/memory/dream-digest.md` 并自动重建 `.jcc/memory/MEMORY.md` 索引。
+
+    只输出主题正文本身：不要解释、不要 Markdown 代码围栏、不要 frontmatter、不要索引行，不要前后缀。
+    现有项目记忆（索引 + 主题正文摘录）占用 {{meta_current_chars}}/{{meta_max_chars}} 字符：
+    <existing_project_memory>
+    {{meta_current_memory}}
+    </existing_project_memory>
+
+    保存规则：
+    - 只保留不可从代码、git 历史或项目现状推导的重大结论与简单提示；踩坑/性能结论写清当前条件（版本/环境/前提/数据规模）。
+    - 相对日期转成绝对日期；不保存临时任务细节、单次偶发错误、敏感凭据。
+    - 按语义主题组织，合并重复项，删除过时或可推导条目。
+    - 输出正文的总 Unicode 字符数必须 <= {{meta_max_chars}} 字符；超限时必须先精简最不重要内容，否则落盘会硬拒绝。
+  meta_topic_user: |
+    最近会话摘录（共 {{session_count}} 个会话，按尾部截取）：
+    <session_excerpts>
+    {{session_excerpts}}
+    </session_excerpts>
+
+    请输出整合后的主题正文（仅正文，不要 frontmatter、索引行或代码围栏）。若没有值得变更的内容，原样输出已有主题要点。
+  meta_memory_user: |
+    最近会话摘录（共 {{session_count}} 个会话，按尾部截取）：
+    <session_excerpts>
+    {{session_excerpts}}
+    </session_excerpts>
+
+    请输出合并后的完整元记忆正文（仅正文，不要代码围栏）。若没有值得变更的内容，原样输出现有正文。
   tool_constraints: |
     **Tool constraints for this run:** Bash is restricted to read-only commands (`ls`, `find`, `grep`, `cat`, `stat`, `wc`, `head`, `tail`, and similar). Anything that writes, redirects to a file, or modifies state will be denied. Plan your exploration with this in mind - no need to probe.
   additional_context: |

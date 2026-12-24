@@ -631,3 +631,47 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "会话启动清扫残留临时 worktree（默认开启）。"
+  - name: JCC_META_MEMORY
+    category: "工具与外围"
+    audience: user
+    description: "项目常驻元记忆固定字符预算闭环总开关（默认开启；关闭回退既有 memory 段与文件工具语义，见 ADR 0247）。"
+  - name: JCC_META_MEMORY_TOPIC_LAYERS
+    category: "工具与外围"
+    audience: user
+    description: "项目记忆索引+主题分层开关（默认开启；每回合注入 .jcc/memory/MEMORY.md 索引，正文主题按需读取；关闭回退扁平 .jcc/MEMORY.md 全文模式，见 ADR 0249）。"
+  - name: JCC_MEMORY_WIRING
+    category: "工具与外围"
+    audience: user
+    description: "记忆模块接线修复总开关（默认开启；关闭回退各接入点修复前语义，见 ADR 0248）。"
+  - name: JCC_MEMORY_WIRING_REMEMBER_SKILL
+    category: "工具与外围"
+    audience: user
+    description: "remember 技能改用记忆写入口（主题模式 memory_topic_write，扁平模式 memory_meta_write；默认开启；关闭回退旧技能定义）。"
+  - name: JCC_MEMORY_WIRING_POST_SAMPLING
+    category: "工具与外围"
+    audience: user
+    description: "Post-sampling 记忆回调从 DI 自动注册（默认开启；关闭不自动注册）。"
+  - name: JCC_MEMORY_WIRING_EXTRACT_META
+    category: "工具与外围"
+    audience: user
+    description: "ExtractMemories 合并写入规范元记忆 .jcc/MEMORY.md（默认开启；关闭回退 .jcc/memory 主题文件模式）。"
+  - name: JCC_MEMORY_WIRING_MEMORY_COMMAND
+    category: "工具与外围"
+    audience: user
+    description: "/memory 与 MemoryPaths 统一到 memdir 实际目录并展示元记忆（默认开启；关闭回退旧目录展示）。"
+  - name: JCC_MEMORY_WIRING_DREAM_PERSIST
+    category: "工具与外围"
+    audience: user
+    description: "Dream 整合结果落盘到规范元记忆（默认开启；关闭只记录 DreamTurn 不落盘）。"
+  - name: JCC_PARAM_META_MEMORY_MAX_CHARS
+    category: "工具与外围"
+    audience: user
+    description: "项目常驻元记忆固定字符预算（Unicode 字符，默认 40000；读侧超限截断、写侧超限拒绝）。"
+  - name: JCC_PARAM_META_MEMORY_SOFT_MAX_LINES
+    category: "工具与外围"
+    audience: user
+    description: "项目记忆索引软提醒行数（默认 200；超过时注入附带精简提醒，不阻断写入）。"
+  - name: JCC_PARAM_META_MEMORY_SOFT_MAX_BYTES
+    category: "工具与外围"
+    audience: user
+    description: "项目记忆索引软提醒 UTF-8 字节上限（默认 25600≈25KB；超过时注入附带精简提醒，不阻断写入）。"

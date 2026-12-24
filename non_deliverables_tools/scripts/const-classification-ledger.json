@@ -1155,6 +1155,18 @@
     "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
    ]
   },
+  "modules/services/dream/core/services/DreamMetaMemoryStore.cs": {
+   "MaxCharsPerSession": [
+    "int",
+    "internal",
+    "Dream 会话转录摘录的每会话尾部裁剪长度，提示词输入内部预算，不作为运行期可调参数"
+   ],
+   "MaxTotalTranscriptChars": [
+    "int",
+    "internal",
+    "Dream 会话转录摘录的总字符上限，提示词输入内部预算，不作为运行期可调参数"
+   ]
+  },
   "modules/services/hub/app/Program.cs": {
    "DefaultPort": [
     "int",

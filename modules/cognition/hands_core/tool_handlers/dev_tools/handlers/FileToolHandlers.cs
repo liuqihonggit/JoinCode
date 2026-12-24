@@ -65,7 +65,8 @@ public partial class FileToolHandlers : IDisposable {
                 new SandboxGuardNode(_ctx.Sandbox.SandboxManager),
                 new FileStateGuardNode(_fs, _ctx.Observability.FileStateCache),
                 new FormatValidatorNode(_fs, _ctx.Observability.SubAgentContextAccessor),
-                _ctx.Observability.TelemetryService);
+                _ctx.Observability.TelemetryService,
+                fs: _fs);
     }
 
     /// <summary>

@@ -20,13 +20,11 @@ public sealed partial class MagicDocsManager : ServiceEntity, IFileReadListener,
     /// </summary>
     /// <param name="fileSystem">文件系统抽象。</param>
     /// <param name="fileReadListenerRegistry">FileRead 监听器注册表，可选。</param>
-    /// <param name="postSamplingCallbacks">采样后回调注册表，可选。</param>
     /// <param name="forkManager">子智能体分叉管理器，可选。</param>
     /// <param name="logger">日志记录器，可选。</param>
     public MagicDocsManager(
         IFileSystem fileSystem,
         IFileReadListenerRegistry? fileReadListenerRegistry = null,
-        IPostSamplingCallbackManager? postSamplingCallbacks = null,
         IForkSubAgentManager? forkManager = null,
         ILogger<MagicDocsManager>? logger = null) {
         _fileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
@@ -36,10 +34,6 @@ public sealed partial class MagicDocsManager : ServiceEntity, IFileReadListener,
 
         if (fileReadListenerRegistry is not null) {
             _fileReadSubscription = fileReadListenerRegistry.Register(this);
-        }
-
-        if (postSamplingCallbacks is not null) {
-            postSamplingCallbacks.Register(this);
         }
     }
 

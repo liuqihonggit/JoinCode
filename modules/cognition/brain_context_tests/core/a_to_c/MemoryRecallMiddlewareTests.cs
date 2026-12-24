@@ -151,6 +151,11 @@ public class MemoryRecallMiddlewareTests {
     }
 
     [Fact]
+    public void DefaultTotalChars_AlignsWithWorkBuddyTopicDirectoryBudget() {
+        MemoryRecallMiddleware.MaxTotalChars.Should().Be(2500);
+    }
+
+    [Fact]
     public void Format_RespectsCountAndCharBudget() {
         var hits = Enumerable.Range(0, 8)
             .Select(i => new Core.Memdir.DetailedScoredMemory {

@@ -16,7 +16,7 @@ public sealed partial class MemoryRecallMiddleware : ServiceEntity, IPreparePrep
     internal static readonly int MaxMemories = FeatureFlagCatalog.GetInt("MemoryRecallMiddleware.MaxMemories"); // yaml默认 5
 
     /// <summary>注入文本总字符上限 —— 这是本行为唯一的上下文成本。</summary>
-    internal static readonly int MaxTotalChars = FeatureFlagCatalog.GetInt("MemoryRecallMiddleware.MaxTotalChars"); // yaml默认 1500
+    internal static readonly int MaxTotalChars = FeatureFlagCatalog.GetInt("MemoryRecallMiddleware.MaxTotalChars"); // yaml默认 2500（WorkBuddy 主题目录预算）
 
     /// <summary>单条内容截断长度。</summary>
     internal static readonly int MaxContentChars = FeatureFlagCatalog.GetInt("MemoryRecallMiddleware.MaxContentChars"); // yaml默认 240

@@ -692,3 +692,12 @@ documents:
   - path: docs/implemented/design/DSG078-感知推荐决策闭环与AB实验设计.md
     kind: design
     valid_until: "2027-12-22"
+  - path: docs/implemented/adr/architecture/0247-meta-memory-fixed-budget-write-contract.md
+    kind: ADR
+    valid_until: "2027-12-24"
+  - path: docs/implemented/adr/architecture/0248-memory-wiring-unified-entry-and-switches.md
+    kind: ADR
+    valid_until: "2027-12-24"
+  - path: docs/implemented/adr/architecture/0249-project-memory-index-topic-layers.md
+    kind: ADR
+    valid_until: "2027-12-24"

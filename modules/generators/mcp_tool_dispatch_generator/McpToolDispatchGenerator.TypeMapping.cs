@@ -179,6 +179,8 @@ public sealed partial class McpToolDispatchGenerator {
             return "number";
         if (simplified == "bool" || simplified == "bool?")
             return "boolean";
+        if (IsDictionaryOfJsonElement(typeName))
+            return "object";
         if (IsArrayType(typeName, out var elementType)) {
             var simplifiedElement = GetSimpleTypeName(elementType);
             if (simplifiedElement == "string" || simplifiedElement == "string?")

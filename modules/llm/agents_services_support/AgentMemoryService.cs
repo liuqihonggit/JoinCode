@@ -3,7 +3,9 @@ namespace Core.Agents;
 
 /// <summary>
 /// Agent 记忆服务实现 — 对齐 TS agentMemory.ts + agentMemorySnapshot.ts
-/// 管理三种作用域记忆（user/project/local）和快照机制
+/// 管理三种作用域记忆（user/project/local）和快照机制。
+/// 作用域边界（ADR 0248）：仅由 PromptBuildingMiddleware 为 spawn 子代理加载/同步，按 agentType+scope 隔离；
+/// 主代理长期记忆走固定预算元记忆 .jcc/MEMORY.md（memory_meta_write）与可检索 memdir（/memory、memory_* 工具），不注入本服务。
 /// </summary>
 public sealed partial class AgentMemoryService : ServiceEntity, IAgentMemoryService {
     private const string AgentMemorySubdir = "agent-memory";

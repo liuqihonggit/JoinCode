@@ -129,6 +129,39 @@ public static class JccFeatureFlags {
     /// <summary>Goal 蜂群 DAG 子开关启用（默认启用；关闭拒绝 /goal_swarm 启动）。</summary>
     public static bool GoalSwarmEnabled => IsEnabled(JccFeatureFlag.GoalSwarm);
 
+    /// <summary>项目常驻元记忆固定字符预算闭环总开关（默认启用；关闭保持既有 memory 段与文件工具语义，TASK361）。</summary>
+    public static bool MetaMemoryEnabled => IsEnabled(JccFeatureFlag.MetaMemory);
+
+    /// <summary>每回合注入固定预算元记忆启用（默认启用；关闭回退 MemorySection 既有双路径无上限读取，TASK361）。</summary>
+    public static bool MetaMemoryInjectEnabled => IsEnabled(JccFeatureFlag.MetaMemoryInject);
+
+    /// <summary>LLM 专用写元记忆工具 memory_meta_write 启用（默认启用；关闭时工具拒绝写入，TASK361）。</summary>
+    public static bool MetaMemoryWriteToolEnabled => IsEnabled(JccFeatureFlag.MetaMemoryWriteTool);
+
+    /// <summary>写入防御链拦截通用文件工具写元记忆路径启用（默认启用；关闭不拦截，TASK361）。</summary>
+    public static bool MetaMemoryWriteGuardEnabled => IsEnabled(JccFeatureFlag.MetaMemoryWriteGuard);
+
+    /// <summary>项目记忆索引+主题分层启用（默认启用；关闭回退扁平 .jcc/MEMORY.md 全文模式，ADR 0249）。</summary>
+    public static bool MetaMemoryTopicLayersEnabled => IsEnabled(JccFeatureFlag.MetaMemoryTopicLayers);
+
+    /// <summary>记忆模块接线修复总开关（默认启用；关闭回退修复前各接入点语义，TASK360）。</summary>
+    public static bool MemoryWiringEnabled => IsEnabled(JccFeatureFlag.MemoryWiring);
+
+    /// <summary>remember 技能改用 memory_meta_write（默认启用；关闭回退旧技能定义，TASK360）。</summary>
+    public static bool MemoryWiringRememberSkillEnabled => IsEnabled(JccFeatureFlag.MemoryWiringRememberSkill);
+
+    /// <summary>Post-sampling 回调自动注册（默认启用；关闭不自动注册，TASK360）。</summary>
+    public static bool MemoryWiringPostSamplingEnabled => IsEnabled(JccFeatureFlag.MemoryWiringPostSampling);
+
+    /// <summary>ExtractMemories 合并写入规范元记忆（默认启用；关闭回退 .jcc/memory 主题文件模式，TASK360）。</summary>
+    public static bool MemoryWiringExtractMetaEnabled => IsEnabled(JccFeatureFlag.MemoryWiringExtractMeta);
+
+    /// <summary>/memory 命令与 MemoryPaths 统一到 memdir 并展示元记忆（默认启用；关闭回退旧目录展示，TASK360）。</summary>
+    public static bool MemoryWiringMemoryCommandEnabled => IsEnabled(JccFeatureFlag.MemoryWiringMemoryCommand);
+
+    /// <summary>Dream 整合结果落盘到规范元记忆（默认启用；关闭只记录 DreamTurn 不落盘，TASK360）。</summary>
+    public static bool MemoryWiringDreamPersistEnabled => IsEnabled(JccFeatureFlag.MemoryWiringDreamPersist);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

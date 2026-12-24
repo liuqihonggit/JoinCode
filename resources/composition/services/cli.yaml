@@ -139,6 +139,8 @@ parts:
   # CLI 宿主装配（ADR 0183 批次⑨）— 工厂零件 JoinCode.App.Modules.CliParts
   - id: service/ChatCommandRegistry
     factory: JoinCode.App.Modules.CliParts.CreateChatCommandRegistry
+  - id: service/ICommandRegistry
+    factory: Core.DependencyInjection.SlashCommandParts.CreateCommandRegistry
   - id: service/ICmdMap
     factory: JoinCode.App.Modules.CliParts.CreateCmdMap
   - id: service/CommandServices

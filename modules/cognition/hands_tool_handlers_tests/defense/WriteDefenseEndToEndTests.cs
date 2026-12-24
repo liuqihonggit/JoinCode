@@ -12,7 +12,8 @@ public class WriteDefenseEndToEndTests {
             new WriteNotifyNode(fs),
             new SandboxGuardNode(),
             new FileStateGuardNode(fs, cache),
-            new FormatValidatorNode(fs));
+            new FormatValidatorNode(fs),
+            fs: fs);
     }
 
     private static async ValueTask<WriteDefenseOutcome> RunWriteDefenseAsync(

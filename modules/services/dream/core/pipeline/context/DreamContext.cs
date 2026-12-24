@@ -31,6 +31,8 @@ public sealed class DreamContext : PipelineContextBase {
     public bool TaskRegistered { get; set; }
     /// <summary>是否已构建提示词</summary>
     public bool PromptBuilt { get; set; }
+    /// <summary>本次整合是否使用固定预算元记忆模式（由提示构建中间件设置，记录中间件据此落盘）</summary>
+    public bool MetaMemoryPersistEnabled { get; set; }
     /// <summary>LLM 是否已完成</summary>
     public bool LlmCompleted { get; set; }
     /// <summary>是否已记录回合</summary>

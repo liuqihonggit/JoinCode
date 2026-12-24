@@ -1,15 +1,15 @@
 namespace CliNodes.Tests;
 
 /// <summary>
-/// 统一工具目录契约 — 锁定 660 条工具的数量、canonical 名称、分组与说明，
+/// 统一工具目录契约 — 锁定 663 条工具的数量、canonical 名称、分组与说明，
 /// 防止 tool_search / mcp_search / jcc tool find 出现少工具、丢描述或分组漂移。
 /// </summary>
 public sealed class ToolCatalogTests {
     [Fact]
-    public void LoadDefault_Has660UniqueSnakeCaseTools() {
+    public void LoadDefault_Has663UniqueSnakeCaseTools() {
         var catalog = ToolCatalog.LoadDefault();
 
-        Assert.Equal(660, catalog.Count);
+        Assert.Equal(663, catalog.Count);
         Assert.Equal(catalog.Count, catalog.All.Select(entry => entry.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(catalog.All, entry => {
             Assert.Matches("^[a-z][a-z0-9_]*$", entry.Id);

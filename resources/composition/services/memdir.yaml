@@ -31,6 +31,10 @@ parts:
     type: Core.Memdir.MemorySearchHistoryService
   - id: service/IMemoryTruncator
     type: Core.Memdir.MemoryTruncator
+  - id: service/IMetaMemoryService
+    type: Core.Memdir.MetaMemoryService
+  - id: service/IMemoryTopicService
+    type: Core.Memdir.MemoryTopicService
   - id: service/ISessionTagService
     type: Core.Memdir.SessionTagService
   - id: service/ISyncStartMiddleware

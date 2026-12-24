@@ -22,6 +22,19 @@ params:
   - bash_tool
   - agent_tool
   - frontmatter_example
+  - meta_current_content
+  - meta_current_chars
+  - meta_max_chars
+  - meta_write_tool
+  - topic_new_message_count
+  - topic_index_path
+  - topic_dir
+  - topic_index_content
+  - topic_index_chars
+  - topic_max_chars
+  - topic_manifest
+  - topic_write_tool
+  - topic_archive_tool
 content: |
   {{opener}}
 
@@ -32,6 +45,48 @@ content: |
 
   {{how_to_save}}
 blocks:
+  meta_memory_update: |
+    你现在作为固定预算元记忆提取子代理。分析上面最近的 ~{{new_message_count}} 条消息，并据此更新项目元记忆。
+
+    唯一可写文件是工作目录下的 `.jcc/MEMORY.md`（项目常驻元记忆，每次对话都会注入上下文）；当前完整正文占用 {{meta_current_chars}}/{{meta_max_chars}} 字符：
+    <existing_meta_memory>
+    {{meta_current_content}}
+    </existing_meta_memory>
+
+    ## 只保存什么
+    - 不可从代码、git 历史或项目现状推导的重大结论与简单提示。
+    - 用户明确要求长期记住且不可推导的信息；踩坑/性能结论必须写清当前条件（版本/环境/前提/数据规模）。
+    - 不保存临时任务细节、单次偶发错误、可从代码或规则文件获得的内容、敏感凭据。
+
+    ## 如何保存
+    - 只能调用 {{meta_write_tool}} 工具，并把合并后的**完整正文**作为 content 一次整篇覆盖写入；严禁使用文件写/编辑工具改写 `.jcc/MEMORY.md`。
+    - 保留现有仍有价值的条目，合并重复项，删除过时或可推导条目；不要丢失现有重要结论。
+    - 总 Unicode 字符数必须 <= {{meta_max_chars}} 字符；超限时先精简最不重要条目再写（工具对超限会硬拒绝且不落盘）。
+    - 若没有值得新增或修改的内容，不要调用工具，直接确认无需变更。
+  topic_memory_update: |
+    你现在作为项目记忆索引+主题提取子代理。分析上面最近的 ~{{topic_new_message_count}} 条消息，并据此更新项目记忆（索引 + 主题正文）。
+
+    索引文件是 `{{topic_index_path}}`（每回合只注入它，不注入主题正文）；主题正文在 `{{topic_dir}}/<slug>.md`。当前索引占用 {{topic_index_chars}}/{{topic_max_chars}} 字符：
+    <existing_memory_index>
+    {{topic_index_content}}
+    </existing_memory_index>
+
+    现有主题清单：
+    <existing_topics>
+    {{topic_manifest}}
+    </existing_topics>
+
+    ## 只保存什么
+    - 不可从代码、git 历史或项目现状推导的重大结论与简单提示。
+    - 用户明确要求长期记住且不可推导的信息；踩坑/性能结论必须写清当前条件（版本/环境/前提/数据规模）。
+    - 不保存临时任务细节、单次偶发错误、可从代码或规则文件获得的内容、敏感凭据。
+
+    ## 如何保存
+    - 只能调用 `{{topic_write_tool}}`（slug/title/summary/content/type）写入或更新一个主题文件，工具会自动重建索引；过时主题用 `{{topic_archive_tool}}` 归档。严禁直接编辑 `{{topic_index_path}}` 或主题文件，也不要调用其他工具。
+    - 每个主题聚焦一个语义主题；先看现有主题清单，更新已有主题而不是创建重复 slug。
+    - title 不超过 80 字符；summary 是索引中的一行钩子，不超过 140 字符；正文写完整结论。
+    - 索引硬上限 {{topic_max_chars}} 字符，重建后超限会整次写入失败且不落盘；需要时缩短摘要或先归档旧主题。
+    - 若没有值得新增或修改的内容，不要调用工具，直接确认无需变更。
   combined_scaffold: |
     {{opener}}
 

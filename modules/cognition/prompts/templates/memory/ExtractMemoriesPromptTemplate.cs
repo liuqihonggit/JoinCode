@@ -13,6 +13,48 @@ public static class ExtractMemoriesSection {
     private const string ResourceName = "extract_memories";
 
     /// <summary>
+    /// 构建索引+主题分层模式的项目记忆提取提示词（ADR 0249）。
+    /// </summary>
+    /// <param name="newMessageCount">最近待分析消息估算数。</param>
+    /// <param name="indexContent">当前索引正文。</param>
+    /// <param name="maxChars">索引字符预算。</param>
+    /// <param name="manifest">现有主题清单。</param>
+    /// <returns>子代理提示词。</returns>
+    public static string BuildTopicMemoryUpdatePrompt(int newMessageCount, string indexContent, int maxChars, string manifest) {
+        var catalog = PromptResourceLoader.Default;
+        return catalog.RenderBlock(ResourceName, "topic_memory_update", new Dictionary<string, string> {
+            ["topic_new_message_count"] = newMessageCount.ToString(CultureInfo.InvariantCulture),
+            ["topic_index_path"] = MetaMemoryContract.GetIndexDisplayPath(),
+            ["topic_dir"] = MetaMemoryContract.GetMemoryDirectoryDisplayPath(),
+            ["topic_index_content"] = string.IsNullOrWhiteSpace(indexContent) ? "（当前索引为空）" : indexContent,
+            ["topic_index_chars"] = MetaMemoryContract.CountChars(indexContent).ToString(CultureInfo.InvariantCulture),
+            ["topic_max_chars"] = maxChars.ToString(CultureInfo.InvariantCulture),
+            ["topic_manifest"] = string.IsNullOrWhiteSpace(manifest) ? "（当前没有主题文件）" : manifest,
+            ["topic_write_tool"] = MemoryToolNameEnumConstants.MemoryTopicWrite,
+            ["topic_archive_tool"] = MemoryToolNameEnumConstants.MemoryTopicArchive,
+        });
+    }
+
+    /// <summary>
+    /// 构建固定预算元记忆合并提示词（合并写入 .jcc/MEMORY.md，唯一工具 memory_meta_write）。
+    /// </summary>
+    /// <param name="newMessageCount">最近待分析消息估算数。</param>
+    /// <param name="currentContent">当前元记忆完整正文（空内容用占位文本）。</param>
+    /// <param name="maxChars">Unicode 字符预算。</param>
+    /// <returns>子代理提示词。</returns>
+    public static string BuildMetaMemoryUpdatePrompt(int newMessageCount, string currentContent, int maxChars) {
+        var catalog = PromptResourceLoader.Default;
+        var content = string.IsNullOrEmpty(currentContent) ? "（当前为空）" : currentContent;
+        return catalog.RenderBlock(ResourceName, "meta_memory_update", new Dictionary<string, string> {
+            ["new_message_count"] = newMessageCount.ToString(CultureInfo.InvariantCulture),
+            ["meta_current_content"] = content,
+            ["meta_current_chars"] = MetaMemoryContract.CountChars(currentContent).ToString(CultureInfo.InvariantCulture),
+            ["meta_max_chars"] = maxChars.ToString(CultureInfo.InvariantCulture),
+            ["meta_write_tool"] = MemoryToolNameEnumConstants.MemoryMetaWrite,
+        });
+    }
+
+    /// <summary>
     /// 构建记忆提取提示词（仅自动记忆模式）
     /// </summary>
     public static string BuildExtractAutoOnlyPrompt(int newMessageCount, string existingMemories, bool skipIndex = false) =>

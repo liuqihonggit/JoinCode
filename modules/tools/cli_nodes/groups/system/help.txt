@@ -1,4 +1,4 @@
-jcc-tool-system — system 工具分组（77 个工具）
+jcc-tool-system — system 工具分组（79 个工具）
 
 用法:
   jcc-tool-system.exe <工具名> [参数...]
@@ -82,7 +82,9 @@ jcc-tool-system — system 工具分组（77 个工具）
   memory_list_team_paths             List team memory paths
   memory_remove_team_path            Remove a team memory path
   memory_scan_team                   Scan team shared memories
-  memory_meta_write                  Replace the fixed-budget (2K) meta memory; fails when over budget
+  memory_meta_write                  Replace the fixed-budget (40000 chars) flat meta memory; fails when over budget (only when topic layers disabled)
+  memory_topic_write                 Write or update a project memory topic and rebuild the MEMORY.md index; fails when index exceeds budget
+  memory_topic_archive               Archive a project memory topic into .jcc/memory/archive and remove its index line
 
 单个工具的参数说明:
 
@@ -373,7 +375,9 @@ jcc-tool-system — system 工具分组（77 个工具）
   memory_list_team_paths — List team memory paths
     --team_id                    string    可选   Team ID (optional, omit to show all)
 
-  memory_meta_write — Replace the fixed-budget (2K) meta memory; fails when over budget
+  memory_meta_write — Replace the fixed-budget (40000 chars) flat meta memory; fails when over budget (only when topic layers disabled)
+  memory_topic_write — Write or update a project memory topic and rebuild the MEMORY.md index; fails when index exceeds budget
+  memory_topic_archive — Archive a project memory topic into .jcc/memory/archive and remove its index line
     --content                    string    必填   Full replacement content for the meta memory file (UTF-8, must fit the byte budget)
 
   memory_remove_team_path — Remove a team memory path

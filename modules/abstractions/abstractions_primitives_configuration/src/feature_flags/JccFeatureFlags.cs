@@ -141,6 +141,9 @@ public static class JccFeatureFlags {
     /// <summary>写入防御链拦截通用文件工具写元记忆路径启用（默认启用；关闭不拦截，TASK359）。</summary>
     public static bool MetaMemoryWriteGuardEnabled => IsEnabled(JccFeatureFlag.MetaMemoryWriteGuard);
 
+    /// <summary>项目记忆索引+主题分层启用（默认启用；关闭回退扁平 .jcc/MEMORY.md 全文模式，ADR 0249）。</summary>
+    public static bool MetaMemoryTopicLayersEnabled => IsEnabled(JccFeatureFlag.MetaMemoryTopicLayers);
+
     /// <summary>记忆模块接线修复总开关（默认启用；关闭回退修复前各接入点语义，TASK360）。</summary>
     public static bool MemoryWiringEnabled => IsEnabled(JccFeatureFlag.MemoryWiring);
 

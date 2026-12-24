@@ -32,13 +32,23 @@ public static class DreamMetaMemoryStore {
         AutoDreamConfig? config,
         IEnumerable<string> sessionIds,
         CancellationToken ct = default) {
+        var projectDir = config?.ProjectDir ?? fs.GetCurrentDirectory();
+        var maxChars = MetaMemoryContract.GetMaxChars();
+        var sessionList = sessionIds.ToList();
+        var excerpts = await BuildTranscriptExcerptsAsync(fs, sessionList, ct).ConfigureAwait(false);
+        if (JccFeatureFlags.MetaMemoryTopicLayersEnabled) {
+            var indexRead = await MemoryTopicFiles.ReadIndexAsync(fs, projectDir, ct).ConfigureAwait(false);
+            var topics = await MemoryTopicFiles.ReadAllTopicsAsync(fs, projectDir, maxChars, ct).ConfigureAwait(false);
+            var combined = string.IsNullOrWhiteSpace(topics)
+                ? indexRead.Content
+                : $"{indexRead.Content}\n\n--- 主题正文 ---\n{topics}";
+            return ConsolidationPrompt.BuildTopicMemoryPrompts(combined, maxChars, excerpts, sessionList.Count);
+        }
         var metaPath = ResolveMetaPath(config, fs);
         var current = fs.FileExists(metaPath)
             ? await fs.ReadAllTextAsync(metaPath, ct).ConfigureAwait(false)
             : string.Empty;
-        var sessionList = sessionIds.ToList();
-        var excerpts = await BuildTranscriptExcerptsAsync(fs, sessionList, ct).ConfigureAwait(false);
-        return ConsolidationPrompt.BuildMetaMemoryPrompts(current, MetaMemoryContract.GetMaxChars(), excerpts, sessionList.Count);
+        return ConsolidationPrompt.BuildMetaMemoryPrompts(current, maxChars, excerpts, sessionList.Count);
     }
 
     /// <summary>校验并整篇写入元记忆（超预算/空内容拒绝且不落盘）。</summary>
@@ -61,6 +71,15 @@ public static class DreamMetaMemoryStore {
         var chars = MetaMemoryContract.CountChars(content);
         if (chars > maxChars) {
             return new DreamPersistResult(false, null, content, chars, $"整合结果 {chars} 字符超出元记忆预算 {maxChars} 字符");
+        }
+
+        if (JccFeatureFlags.MetaMemoryTopicLayersEnabled) {
+            var projectDir = config?.ProjectDir ?? fs.GetCurrentDirectory();
+            var topicResult = await MemoryTopicFiles.WriteTopicAsync(
+                fs, projectDir, "dream-digest", "Dream 整合摘要", "最近会话整合结论（Dream 自动维护）", "project", content, ct).ConfigureAwait(false);
+            return topicResult.Success
+                ? new DreamPersistResult(true, topicResult.TopicPath, content, chars, topicResult.Message)
+                : new DreamPersistResult(false, null, content, chars, topicResult.Message);
         }
 
         var metaPath = ResolveMetaPath(config, fs);

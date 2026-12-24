@@ -634,7 +634,11 @@ env_vars:
   - name: JCC_META_MEMORY
     category: "工具与外围"
     audience: user
-    description: "2K 元记忆固定预算闭环总开关（默认开启；关闭回退既有 memory 段与文件工具语义，见 ADR 0247）。"
+    description: "项目常驻元记忆固定字符预算闭环总开关（默认开启；关闭回退既有 memory 段与文件工具语义，见 ADR 0247）。"
+  - name: JCC_META_MEMORY_TOPIC_LAYERS
+    category: "工具与外围"
+    audience: user
+    description: "项目记忆索引+主题分层开关（默认开启；每回合注入 .jcc/memory/MEMORY.md 索引，正文主题按需读取；关闭回退扁平 .jcc/MEMORY.md 全文模式，见 ADR 0249）。"
   - name: JCC_MEMORY_WIRING
     category: "工具与外围"
     audience: user
@@ -642,7 +646,7 @@ env_vars:
   - name: JCC_MEMORY_WIRING_REMEMBER_SKILL
     category: "工具与外围"
     audience: user
-    description: "remember 技能改用 memory_meta_write（默认开启；关闭回退旧技能定义）。"
+    description: "remember 技能改用记忆写入口（主题模式 memory_topic_write，扁平模式 memory_meta_write；默认开启；关闭回退旧技能定义）。"
   - name: JCC_MEMORY_WIRING_POST_SAMPLING
     category: "工具与外围"
     audience: user
@@ -663,3 +667,11 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "项目常驻元记忆固定字符预算（Unicode 字符，默认 40000；读侧超限截断、写侧超限拒绝）。"
+  - name: JCC_PARAM_META_MEMORY_SOFT_MAX_LINES
+    category: "工具与外围"
+    audience: user
+    description: "项目记忆索引软提醒行数（默认 200；超过时注入附带精简提醒，不阻断写入）。"
+  - name: JCC_PARAM_META_MEMORY_SOFT_MAX_BYTES
+    category: "工具与外围"
+    audience: user
+    description: "项目记忆索引软提醒 UTF-8 字节上限（默认 25600≈25KB；超过时注入附带精简提醒，不阻断写入）。"

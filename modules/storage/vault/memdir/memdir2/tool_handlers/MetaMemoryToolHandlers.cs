@@ -25,6 +25,10 @@ public class MetaMemoryToolHandlers {
             var disabled = $"元记忆写入工具未启用（需开启总开关 {JccFeatureFlag.MetaMemory} 与子开关 {JccFeatureFlag.MetaMemoryWriteTool}，如设置环境变量 JCC_META_MEMORY=1）；未写入任何内容。";
             return ToolResultBuilder.Error().WithText(disabled).Build();
         }
+        if (JccFeatureFlags.MetaMemoryTopicLayersEnabled) {
+            var redirected = "主题分层模式已启用：项目记忆索引为 .jcc/memory/MEMORY.md、正文在 .jcc/memory/<slug>.md；请改用 memory_topic_write 写入主题（索引自动重建），不要写旧扁平 .jcc/MEMORY.md。未写入任何内容。";
+            return ToolResultBuilder.Error().WithText(redirected).Build();
+        }
 
         var result = await _metaMemoryService.WriteAsync(content ?? string.Empty, cancellationToken).ConfigureAwait(false);
         return result.Success

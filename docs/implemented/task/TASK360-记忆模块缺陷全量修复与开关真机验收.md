@@ -106,3 +106,55 @@
 2. **全局记忆层（20,000 字符）**：为 memdir 条目标记 `scope=global|project`、`enabled`、`updated_at`；每回合注入启用全局条目，按更新时间倒序填充，预算与 Dream 主题目录共享 20,000 字符，放不下的旧条目跳过，当轮最新条目始终保留（即使超长）。
 3. **Dream 主题目录（2,500 字符）+ 按需条目读取**：独立于 `.jcc/MEMORY.md` 的 `topics/entries/indexes`，Dream 将候选先抽取到主题条目，再生成主题目录注入；查询期先看目录，命中后用 `memory_topic_read` 读详情，而不是把全文直接合并进项目元记忆。
 4. **稳定的记忆快照**：同一会话内只有内容哈希变化、恢复会话或上下文压缩后才刷新动态记忆段，进一步降低重复注入成本；需要先完成前 1–3 项再评估。
+
+## 同日补充：项目记忆索引 + 主题分层（ADR 0249）
+
+### 目标与设计落点
+
+按用户已批准方案，以 Claude Code 式 `.jcc/memory/MEMORY.md` 索引 + `.jcc/memory/<slug>.md` 主题正文为主线，叠加 WorkBuddy 预算优化层：索引硬上限 40,000 字符（超限写侧拒绝且主题/索引都不落盘）、软提醒 200 行 / 25,600 字节（只告警不阻断）；每回合只注入索引，主题正文按需读取；全局 20k 与 Dream 2.5k 层不在本轮范围。设计固定于 [ADR 0249](../adr/architecture/0249-project-memory-index-topic-layers.md)，全部行为挂在 `MetaMemory` 下新增子开关 `MetaMemoryTopicLayers`（`JCC_META_MEMORY_TOPIC_LAYERS`，默认 true）。
+
+### 落地清单（四列验收）
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| `MetaMemoryContract`：索引/主题/归档路径、slug/title/summary 规范化、索引行渲染解析与增删、行数/字节统计、frontmatter、路径守卫（`IsMetaMemoryPath`/`IsIndexPath`/`IsTopicPath`/`IsMemoryDirectoryMarkdownPath`/`IsGuardedMetaMemoryPath`） | 注入/写工具/防御/Dream/提取/命令 | 唯一路径契约与 40,000 字符/软阈值口径 | `MetaMemoryServiceTests` + `MemoryTopicServiceTests` 13/13；真机注入与写入全链 |
+| `MemoryTopicFiles`（Abstractions.Memory）+ `IMemoryTopicService`/`MemoryTopicService`（Core.Memdir，`resources/composition/services/memdir.yaml` 注册） | `MemoryTopicToolHandlers`、`RememberSkill`、`DreamMetaMemoryStore` | 写主题→重建索引→校验硬上限，超限整体失败；旧扁平存在且无索引时自动迁入 `legacy-core.md` 保留旧文件；归档移动到 `.jcc/memory/archive/<slug>.<UTC>.md` 并从索引移除 | 真机写/更新/归档/超限拒写/旧扁平迁移均通过；单测 13/13 |
+| 新工具 `memory_topic_write(slug,title,summary,content,type?)` / `memory_topic_archive(slug)` + `MemoryTopicToolHandlers`，同步 `tool_catalog.yaml`/`cli_groups.yaml`/`tool_permissions.yaml`/`policies/system.yaml`/`system/node.yaml`/`help.txt` | LLM 工具调用与技能执行 | 两工具在 system 组可搜索、schema 正确、switch 关闭拒绝 | 真机 `mcp_search` 返回两工具；`mcp_schema` 必填四参数；关闭 EXIT=1 无文件、开启 EXIT=0 落盘 |
+| `memory_meta_write` 主题模式拒绝并引导 `memory_topic_write`；关闭保留旧行为 | LLM 旧扁平写入口 | 防止写到不被注入的 `.jcc/MEMORY.md` | 真机主题默认 EXIT=1 且无文件；`JCC_META_MEMORY_TOPIC_LAYERS=0` EXIT=0 写 `.jcc/MEMORY.md` |
+| `MetaMemoryContract` 软阈值参数 `MetaMemory.SoftMaxLines=200`、`MetaMemory.SoftMaxBytes=25600` + `params-storage.yaml`/`env_catalog.yaml` | `MemorySection` 注入告警 | 超软阈值只附加提醒，不阻断写入 | 真机 `JCC_PARAM_META_MEMORY_SOFT_MAX_LINES=2`：`soft_exceeded="true"` 且输出软提醒（3 行/137 字节 > 2 行/25600 字节） |
+| `MemorySection` + `memory.yml`：`topic_extracted`/`topic_empty`/`topic_soft_notice`/`topic_truncated_notice`/`topic_legacy_notice`/`topic_recording`/`topic_recording_readonly` | 每回合系统提示词 `memory` 动态段（位于 AGENTS.md 之后） | 主题开启只注入 `.jcc/memory/MEMORY.md` 索引并标明 `topic_dir`，超 40,000 字符截断告警；索引缺失时读旧扁平并提示迁移；关闭回退扁平全文 | 真机同输入关→开：关显示 `FLAT-LEGACY-MARKER` 无 `memory_index`；开显示 `memory_index path=".jcc/memory/MEMORY.md" used_chars="81" max_chars="40000" lines="3" bytes="137"` 且不含主题正文；硬截断 `max_chars=40` 时 `over_budget="true"` 并截断告警；旧扁平单独存在时显示迁移提示 |
+| `ExtractMemoriesPromptTemplate` + `extract_memories.yml` 增加 `topic_memory_update`；`ExtractMemoriesCallback` 主题模式读取索引与主题清单，`AllowedTools=[memory_topic_write,memory_topic_archive]`、`MaxIterations=5`，关闭回退旧模式 | post-sampling 自动提取回调 | 提示词与工具白名单对齐主题写入口 | `ExtractMemoriesCallbackTests` 9/9（含主题提示/工具白名单/旧扁平回退）；真实 LLM fork 受上游 401 限制未端到端 |
+| Dream：`ConsolidationPrompt` + `dream_consolidation.yml` 增加 `meta_topic_system`/`meta_topic_user` 与 `BuildTopicMemoryPrompts`，`DreamMetaMemoryStore` 主题模式读取索引+全部主题正文，输出 `dream-digest.md` 后重建索引，超限拒绝不触碰索引 | `/dream` 整合 | 不再整篇覆盖索引，改为独立主题+重建索引 | `DreamMetaMemoryStoreTests` 8/8（主题提示读取、落盘 `dream-digest`、超限/空拒绝、开关回退）；真实 LLM 整合受上游 401 限制未端到端 |
+| `RememberSkill` 3.0：主题模式四参数 `slug/title/summary/content` 调 `memory_topic_write`，关闭回退扁平 `memory_meta_write` 2.0，再关回退 legacy 1.0 | LLM `skill_execute remember` | 技能定义与开关联动 | 真机关→开：关写 `.jcc/MEMORY.md`；开写 `.jcc/memory/remember-test.md` 并生成索引；`RememberSkillTests` 3/3 |
+| 写防御 `WriteDefenseService.GuardMetaMemory`：主题开启保护旧扁平、索引、主题、归档全部 `.md`；关闭仅保护旧扁平（验收中发现关闭态仍误拦 `.jcc/memory/*.md` 且提示旧文案，已修复） | `write`/`edit`/写入防御链 | 防绕过且开关回退语义准确 | 真机：开时 `write` 对 topic/index/archive/flat 全部 EXIT=1（`MetaMemoryWriteGuard`）且内容不变、`edit` 被拒、`other.txt` EXIT=0；关时写 topic EXIT=0 放行、写 `.jcc/MEMORY.md` 仍被拒；`WriteDefense` 单测 23/23 |
+| `MemoryCommand`：主题模式展示“元记忆索引（项目常驻，上限 40000 字符）”与“项目记忆主题目录（按需读取，含索引与主题）”，关闭展示旧扁平条目 | `/memory` 列表 | 展示与存储目录一致 | 真机 `/memory` 关→开：关仅旧条目 `.jcc/MEMORY.md`；开显示索引 `.jcc/memory/MEMORY.md` 与主题目录 `./.jcc/memory/`；`MemoryCommandTest` 54/54；`MemoryWiringFlagsTests` 1/1（新增开关断言） |
+| 资源/文档：`flags.yaml`、`params-storage.yaml`、`env_catalog.yaml`、`doc_metadata.yaml`、`docs/README.md` 计数、`docs/reference` 生成物 | 配置加载、文档导航、CI 门禁 | 51 开关/1183 参数/168 环境变量；ADR 索引 223 | 全部门禁 exit 0；`Gen-UserReferenceDocs.py --check` 与 `Sync-OrgReferenceDocs.py --check` 通过 |
+
+### 真机二值验收表（`JCC_META_MEMORY_TOPIC_LAYERS` 关 → 开）
+
+原始输出保存在 `.xxx/memory-topic-accept/logs/`；夹具在 `.xxx/memory-topic-accept/`；二进制 `D:\project\w1\artifacts\bin\JoinCode\Debug\net10.0\jcc.exe`。同一夹具/同一输入，除开关或预算参数外环境一致。
+
+| 行为 | 关闭（或对比侧） | 开启（默认侧） | 差异判据 |
+|---|---|---|---|
+| 每回合注入（`jcc prompt --section memory`，夹具含旧扁平 `FLAT-LEGACY-MARKER`、索引 2 行 81 字符、主题正文 `TOPIC-BODY-SECRET-123`） | `EXIT=0`：注入旧扁平 `FLAT-LEGACY-MARKER`，无 `memory_index` | `EXIT=0`：`<memory_index path=".jcc/memory/MEMORY.md" topic_dir=".jcc/memory" used_chars="81" max_chars="40000" lines="3" bytes="137" soft_exceeded="false" over_budget="false">`，仅索引行、不含 `TOPIC-BODY-SECRET-123`，写记忆指引改为 `memory_topic_write`/`memory_topic_archive` | 开关控制索引注入与旧扁平全文 |
+| 旧扁平只读兜底（仅 `.jcc/MEMORY.md=LEGACY-ONLY-FLAT-MEMORY`，主题开） | — | `EXIT=0`：`memory_index path=".jcc/MEMORY.md"` 显示旧正文，并附“当前读取的是旧版扁平…下次 memory_topic_write 自动迁入 legacy-core.md” | 旧数据可读且有迁移引导 |
+| 软提醒（`JCC_PARAM_META_MEMORY_SOFT_MAX_LINES=2`） | 默认 200 行时 `soft_exceeded="false"` | `EXIT=0`：`soft_exceeded="true"`，附“当前 3 行 / 137 字节，超过建议上限 2 行 / 25600 字节”提醒，仍完整注入 | 软阈值只告警不阻断 |
+| 读侧硬截断（`JCC_PARAM_META_MEMORY_MAX_CHARS=40`） | 默认 40000 时 `over_budget="false"` | `EXIT=0`：`used_chars="81" max_chars="40" over_budget="true"`，正文截断并附“实际 81 字符 > 上限 40 字符”告警 | 读侧截断在预算内并显式告警 |
+| 工具发现/schema（`mcp_search memory_topic`、`mcp_schema memory_topic_write`） | — | `mcp_search` 返回 `memory_topic_write`、`memory_topic_archive`（共 668 工具）；schema `required=["slug","title","summary","content"]`，可选 `type` | LLM 可发现且参数契约正确 |
+| 写主题（`mcp_call memory_topic_write` 同一 payload） | `EXIT=1`：“主题记忆工具未启用…未写入任何内容”，夹具无任何文件 | `EXIT=0`：“主题记忆已写入：.jcc/memory/build-rules.md（正文 16/40000 字符）；索引 1 行 / 62 字节 / 36/40000 字符”；生成 `build-rules.md` 与 `MEMORY.md`；随后注入含索引标题但不含正文 | 关闭拒绝零落盘；开启写主题并重建索引 |
+| 更新主题与归档（同一夹具先写 `deploy-rules`，再 `memory_topic_archive {"slug":"build-rules"}`） | `EXIT=1`：“主题记忆工具未启用…未做任何修改”，索引仍 2 行 | 更新成功索引 2 行 70 字符；归档 `EXIT=0`：“主题已归档：.jcc/memory/build-rules.md → .jcc/memory/archive/build-rules.20261223T235653Z.md；索引 1 行”，索引只剩 `deploy-rules`，归档文件存在 | 归档移动不删除、索引同步移除 |
+| 写侧索引硬超限（`JCC_PARAM_META_MEMORY_MAX_CHARS=80`，标题+100 字摘要重建索引 127 字符） | 同一 payload 默认 40000：`EXIT=0` 写入 127/40000 字符，生成主题与索引 | `EXIT=1`：“索引写入失败：重建后索引 127 字符，超过固定预算 80 字符（超出 47 字符）；未写入主题与索引”；夹具无任何文件 | 超限主题与索引都不落盘，提示 AI 精简 |
+| 旧扁平迁移（仅 `.jcc/MEMORY.md=OLD-FLAT-CONTENT`，写 `rules` 主题） | — | `EXIT=0`：生成 `.jcc/memory/legacy-core.md`、`rules.md`、`MEMORY.md`（2 行：旧版项目元记忆 + 项目规则），旧 `.jcc/MEMORY.md` 保留原文 | 首次写入自动迁移且不删旧文件 |
+| 旧写工具 `memory_meta_write`（`{"content":"旧版扁平元记忆写入"}`） | `EXIT=0`：写入 `.jcc/MEMORY.md`（9/40000 字符） | `EXIT=1`：“主题分层模式已启用…请改用 memory_topic_write…未写入任何内容”，无文件 | 防止主题模式下写入不被注入的旧文件 |
+| 通用写入防绕过（`mcp_call write`/`edit` 指向 `.jcc/memory/topic.md`、`MEMORY.md`、`archive/old.20261224.md`、旧 `.jcc/MEMORY.md`） | `write` 写 topic：`EXIT=0` 放行；写旧 `.jcc/MEMORY.md`：`EXIT=1` 仍被 `MetaMemoryWriteGuard` 拒绝 | topic/index/archive/flat 全部 `EXIT=1`、`reason=MetaMemoryWriteGuard`、文件保持 `ORIGINAL-*`；`edit` topic 被拒；`other.txt` `EXIT=0` 写入 `OTHER-OK` | 主题模式扩大保护范围且关闭时严格回退旧行为 |
+| `/memory`（`jcc slash_call /memory`） | `EXIT=0`：显示“元记忆（项目常驻，上限 40000 字符）”`./.jcc/MEMORY.md`，无主题目录条目 | `EXIT=0`：显示“元记忆索引（项目常驻，上限 40000 字符）”`./.jcc/memory/MEMORY.md` 与“项目记忆主题目录（按需读取，含索引与主题）”`./.jcc/memory/` | 展示与主题存储一致 |
+| `remember` 技能（`mcp_call skill_execute`） | `EXIT=0`：只传 `content` 时写 `.jcc/MEMORY.md`（“元记忆已写入：7/40000 字符”） | `EXIT=0`：传 `slug/title/summary/content` 时写 `.jcc/memory/remember-test.md` 并生成索引（“主题记忆已写入…索引 1 行 / 77 字节 / 49/40000 字符”） | 技能参数与写入口随开关切换 |
+| ExtractMemories / Dream 主题链路 | 扁平回退由单测覆盖 | 提示词构建、读取索引+主题、落盘 `dream-digest.md`、超限/空拒绝由单测覆盖；真实 LLM 调用受上游 401 限制未端到端 | 真机不可用，不冒称 LLM 全链通过 |
+
+### 验证记录（索引 + 主题分层）
+
+- 全仓编译：`pwsh -NoProfile -File non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed -IncludeUntracked` → `[build] 通过：240 个项目`（最终日志 `.xxx/logs/build/20261224-080433-full.log`）。
+- 单元测试（`--no-build --filter`，全部 exit 0）：`MetaMemoryServiceTests|MemoryTopicServiceTests` 13/13、`MemoryPromptGuidanceTests` 8/8、`ExtractMemoriesCallbackTests` 9/9、`RememberSkillTests|MemoryWiringFlagsTests` 4/4、`DreamMetaMemoryStoreTests` 8/8、`MemoryCommandTest` 54/54、`WriteDefense` 23/23。
+- 静态门禁（全部 exit 0）：`Verify-ToolSurface.py`、`Verify-ToolExecutionPolicy.py`、`Verify-ToolParamNames.py`、`Verify-PromptYamlConsistency.py`、`Verify-FeatureFlagCatalog.py`、`Verify-EnvCatalog.py`、`Verify-PartCatalog.py`、`Verify-ServiceClassification.py`、`Verify-NodeFactoryCoverage.py`、`Verify-NodeConsistency.py`、`Verify-DocMetadata.py`、`Verify-AdrNumbering.py`、`Verify-TaskNumbering.py`、`Verify-JccaRegulation.py`、`Verify-ToolGroupNodes.py`、`Verify-CliNodeInheritance.py`、`Verify-SlashCommandPolicies.py`、`Verify-ExecutionToolRegistry.py`、`Sync-OrgReferenceDocs.py --check`、`Gen-UserReferenceDocs.py --check`。
+- 验收中修复的真实缺陷：`GuardMetaMemory` 原先把 `.jcc/memory/*.md` 写死进守卫，导致 `MetaMemoryTopicLayers=0` 时仍拒绝通用写入且错误提示旧扁平路径；修复为先判断开关，关闭时仅保护 `.jcc/MEMORY.md`。修复后重跑真机：关→`EXIT=0` 放行 topic、旧扁平仍被拒；开→topic/index/archive/flat 全被拒。
+- 文档/生成物：`docs/README.md` 计数更新为 implemented/adr 223、architecture 59；`docs/reference` 的 `params.md`/`modules.md`/`env-vars.md` 等重新生成；`env_catalog.yaml` 移除遗留“2K”旧文案并更新 remember 技能说明。

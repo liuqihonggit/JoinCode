@@ -250,8 +250,15 @@ public sealed class MemoryCommand : ChatCommandBase {
         files.Add(("项目 CLAUDE 规则", claudePath, DisplayPath(claudePath), fs.FileExists(claudePath)));
 
         if (JccFeatureFlags.MetaMemoryEnabled && JccFeatureFlags.MemoryWiringEnabled && JccFeatureFlags.MemoryWiringMemoryCommandEnabled) {
-            var metaPath = MetaMemoryContract.ResolvePath(cwd);
-            files.Add(($"元记忆（项目常驻，上限 {MetaMemoryContract.GetMaxChars()} 字符）", metaPath, DisplayPath(metaPath), fs.FileExists(metaPath)));
+            if (JccFeatureFlags.MetaMemoryTopicLayersEnabled) {
+                var indexPath = MetaMemoryContract.ResolveIndexPath(cwd);
+                files.Add(($"元记忆索引（项目常驻，上限 {MetaMemoryContract.GetMaxChars()} 字符）", indexPath, DisplayPath(indexPath), fs.FileExists(indexPath)));
+                var topicDir = MetaMemoryContract.ResolveMemoryDirectory(cwd);
+                files.Add(("项目记忆主题目录（按需读取，含索引与主题）", topicDir, DisplayPath(topicDir) + "/", fs.DirectoryExists(topicDir)));
+            } else {
+                var metaPath = MetaMemoryContract.ResolvePath(cwd);
+                files.Add(($"元记忆（项目常驻，上限 {MetaMemoryContract.GetMaxChars()} 字符）", metaPath, DisplayPath(metaPath), fs.FileExists(metaPath)));
+            }
         }
 
         var autoMemDir = ResolveAutoMemoryDirectory(context);

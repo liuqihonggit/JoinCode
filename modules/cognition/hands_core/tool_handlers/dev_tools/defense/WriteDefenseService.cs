@@ -339,17 +339,36 @@ public sealed class WriteDefenseService {
             return ValueTask.FromResult<ToolResult?>(null);
 
         var workingDirectory = _fs.GetCurrentDirectory();
-        if (!MetaMemoryContract.IsMetaMemoryPath(ctx.ResolvedPath, workingDirectory))
+        var topicLayers = JccFeatureFlags.MetaMemoryTopicLayersEnabled;
+        var guarded = topicLayers
+            ? MetaMemoryContract.IsGuardedMetaMemoryPath(ctx.ResolvedPath, workingDirectory)
+            : MetaMemoryContract.IsMetaMemoryPath(ctx.ResolvedPath, workingDirectory);
+        if (!guarded)
             return ValueTask.FromResult<ToolResult?>(null);
 
-        var displayPath = MetaMemoryContract.GetDisplayPath();
-        var writeTool = MemoryToolNameEnumConstants.MemoryMetaWrite;
         var maxChars = MetaMemoryContract.GetMaxChars();
+        string message;
+        string[] suggestions;
+        if (topicLayers) {
+            var relPath = Path.GetRelativePath(workingDirectory, ctx.ResolvedPath).Replace('\\', '/');
+            if (MetaMemoryContract.IsMetaMemoryPath(ctx.ResolvedPath, workingDirectory)) {
+                message = $"主题分层已启用：旧扁平元记忆文件 {relPath} 不再接受通用文件工具写入；请改用 {MemoryToolNameEnumConstants.MemoryTopicWrite} 写入主题（.jcc/memory/<slug>.md，索引自动重建，硬上限 {maxChars} 字符）。";
+                suggestions = [$"调用 {MemoryToolNameEnumConstants.MemoryTopicWrite} 传入 slug/title/summary/content。"];
+            } else {
+                message = $"项目记忆文件 {relPath} 只能通过 {MemoryToolNameEnumConstants.MemoryTopicWrite}（写主题并重建索引）或 {MemoryToolNameEnumConstants.MemoryTopicArchive}（归档）维护；通用文件工具禁止改写 .jcc/memory/ 下的记忆文件（索引硬上限 {maxChars} 字符）。";
+                suggestions = [$"用 {MemoryToolNameEnumConstants.MemoryTopicWrite} 更新主题，或用 {MemoryToolNameEnumConstants.MemoryTopicArchive} 归档。"];
+            }
+        } else {
+            var displayPath = MetaMemoryContract.GetDisplayPath();
+            var writeTool = MemoryToolNameEnumConstants.MemoryMetaWrite;
+            message = $"元记忆文件 {displayPath} 只能通过 {writeTool} 工具整篇覆盖写入（固定预算 {maxChars} 字符，超限拒绝）；通用文件工具禁止改写该路径。";
+            suggestions = [$"调用 {writeTool} 并传入完整替换内容（Unicode ≤ {maxChars} 字符）。"];
+        }
         var diag = ToolDiagnostic.Create(
             "MetaMemoryWriteRejected",
-            $"元记忆文件 {displayPath} 只能通过 {writeTool} 工具整篇覆盖写入（固定预算 {maxChars} 字符，超限拒绝）；通用文件工具禁止改写该路径。",
+            message,
             [new DiagnosticDetail("filePath", ctx.ResolvedPath), new DiagnosticDetail("reason", "MetaMemoryWriteGuard")],
-            [$"调用 {writeTool} 并传入完整替换内容（Unicode ≤ {maxChars} 字符）。"]);
+            suggestions);
 
         RecordFileMetrics(ctx.Operation, FileOperationResult.Rejected);
         return ValueTask.FromResult<ToolResult?>(

@@ -428,6 +428,8 @@ secondary:
     - memory_age
     - memory_cleanup
     - memory_meta_write
+    - memory_topic_write
+    - memory_topic_archive
     - memory_add_team_path
     - memory_remove_team_path
     - memory_scan_team

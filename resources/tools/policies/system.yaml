@@ -449,6 +449,24 @@ tools:
     parameters:
       content:
         effect: allow
+  memory_topic_write:
+    effect: ask
+    parameters:
+      slug:
+        effect: allow
+      title:
+        effect: allow
+      summary:
+        effect: allow
+      content:
+        effect: allow
+      type:
+        effect: allow
+  memory_topic_archive:
+    effect: ask
+    parameters:
+      slug:
+        effect: allow
   memory_remove_team_path:
     effect: ask
     parameters:

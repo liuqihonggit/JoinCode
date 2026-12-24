@@ -8,7 +8,7 @@ summary: "Get a configuration setting value; Set a configuration setting value; 
 category: system
 exe: jcc-tool-system.exe
 tags: [agent, analytics, ask, brief, config, confirm, continue, ctx]
-tool_count: 77
+tool_count: 79
 local_tool_count: 22
 parameters: []
 tools:
@@ -242,4 +242,10 @@ tools:
     description: "Scan team shared memories"
   - id: memory_meta_write
     mode: host
-    description: "Replace the fixed-budget (2K) meta memory; fails when over budget"
+    description: "Replace the fixed-budget (40000 chars) flat meta memory; fails when over budget (only when topic layers disabled)"
+  - id: memory_topic_write
+    mode: host
+    description: "Write or update a project memory topic and rebuild the MEMORY.md index; fails when index exceeds budget"
+  - id: memory_topic_archive
+    mode: host
+    description: "Archive a project memory topic into .jcc/memory/archive and remove its index line"

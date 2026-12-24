@@ -145,6 +145,9 @@ public enum JccFeatureFlag {
     /// <summary>写入防御链拦截通用文件工具写元记忆路径（<c>JCC_META_MEMORY_WRITE_GUARD</c>，未设置=启用；关闭不拦截，TASK359）。</summary>
     MetaMemoryWriteGuard,
 
+    /// <summary>项目记忆索引+主题分层（<c>JCC_META_MEMORY_TOPIC_LAYERS</c>，未设置=启用；关闭回退扁平 .jcc/MEMORY.md 全文模式，ADR 0249）。</summary>
+    MetaMemoryTopicLayers,
+
     /// <summary>记忆模块接线修复总开关（<c>JCC_MEMORY_WIRING</c>，未设置=启用；关闭回退修复前各接入点语义，TASK360）。</summary>
     MemoryWiring,
 

@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **50** / 阈值 **6** / 参数 **1181** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **51** / 阈值 **6** / 参数 **1183** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -22,7 +22,7 @@
 | `perception` | 17 | [resources/config/feature_flags/params-perception.yaml](../../resources/config/feature_flags/params-perception.yaml) |
 | `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
 | `services` | 94 | [resources/config/feature_flags/params-services.yaml](../../resources/config/feature_flags/params-services.yaml) |
-| `storage` | 49 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
+| `storage` | 51 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
 | `tools` | 89 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
 
 ## 安全开关（flags）
@@ -73,6 +73,7 @@
 | `MetaMemoryInject` | true | `JCC_META_MEMORY_INJECT` | 每回合注入项目常驻字符预算元记忆（读 .jcc/MEMORY.md，带预算头/超限截断提示；关闭回退 MemorySection 既有双路径无上限读取，TASK359） |
 | `MetaMemoryWriteTool` | true | `JCC_META_MEMORY_WRITE_TOOL` | 启用 LLM 专用写工具 memory_meta_write（整篇覆盖+超限拒绝不落盘；关闭时工具拒绝写入，元记忆只读注入，TASK359） |
 | `MetaMemoryWriteGuard` | true | `JCC_META_MEMORY_WRITE_GUARD` | 写入防御链 guard-meta-memory 步骤拦截通用 file_write/file_edit 等改写元记忆路径（关闭不拦截，TASK359） |
+| `MetaMemoryTopicLayers` | true | `JCC_META_MEMORY_TOPIC_LAYERS` | 项目记忆索引+主题分层：每回合只注入 .jcc/memory/MEMORY.md 索引，正文按需读主题文件，写入口 memory_topic_write/archive（关闭回退扁平 .jcc/MEMORY.md，ADR 0249） |
 | `MemoryWiring` | true | `JCC_MEMORY_WIRING` | 记忆模块接线修复总开关（默认启用；关闭回退修复前各接入点语义，TASK360） |
 | `MemoryWiringRememberSkill` | true | `JCC_MEMORY_WIRING_REMEMBER_SKILL` | remember 技能改用 memory_meta_write 并携带结构化参数（关闭回退旧技能定义，TASK360） |
 | `MemoryWiringPostSampling` | true | `JCC_MEMORY_WIRING_POST_SAMPLING` | Post-sampling 回调从 DI 自动注册到管理器（关闭不自动注册，TASK360） |
@@ -1196,7 +1197,7 @@
 | `V2BridgeConfig.UuidDedupBufferSize` | 2000 | `JCC_PARAM_V2_BRIDGE_CONFIG_UUID_DEDUP_BUFFER_SIZE` | 桥 v2 UUID 去重缓冲区大小 |
 | `WorkCcrV2RegisterMiddleware.DelayMs` | 2000 | `JCC_PARAM_WORK_CCR_V2_REGISTER_MIDDLEWARE_DELAY_MS` | WorkCcrV2RegisterMiddleware Delay（时长；默认 2 秒） |
 
-### storage（49）
+### storage（51）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1232,6 +1233,8 @@
 | `MemoryType.ReferenceRetentionMs` | 2592000000 | `JCC_PARAM_MEMORY_TYPE_REFERENCE_RETENTION_MS` | MemoryType ReferenceRetention（时长；默认 30 天） |
 | `MemoryType.UserRetentionMs` | 31536000000 | `JCC_PARAM_MEMORY_TYPE_USER_RETENTION_MS` | MemoryType UserRetention（时长；默认 365 天） |
 | `MetaMemory.MaxChars` | 40000 | `JCC_PARAM_META_MEMORY_MAX_CHARS` | 项目常驻元记忆固定字符预算（Unicode 字符；默认 40000，对齐 WorkBuddy 项目记忆索引+标题上限；读侧超限截断、写侧超限拒绝不落盘） |
+| `MetaMemory.SoftMaxBytes` | 25600 | `JCC_PARAM_META_MEMORY_SOFT_MAX_BYTES` | 项目记忆索引软提醒字节上限（UTF-8，默认 25600≈25KB；超过时注入附带精简提醒但不阻断写入，ADR 0249） |
+| `MetaMemory.SoftMaxLines` | 200 | `JCC_PARAM_META_MEMORY_SOFT_MAX_LINES` | 项目记忆索引软提醒行数（默认 200；超过时注入附带精简提醒但不阻断写入，ADR 0249） |
 | `ParallelTaskScheduler.Delay1Ms` | 100 | `JCC_PARAM_PARALLEL_TASK_SCHEDULER_DELAY1_MS` | ParallelTaskScheduler Delay（时长；默认 100 毫秒） |
 | `ParallelTaskScheduler.DelayMs` | 100 | `JCC_PARAM_PARALLEL_TASK_SCHEDULER_DELAY_MS` | ParallelTaskScheduler Delay（时长；默认 100 毫秒） |
 | `RemoteAgentTask.BackoffBaseMs` | 500 | `JCC_PARAM_REMOTE_AGENT_TASK_BACKOFF_BASE_MS` | 重试退避基础间隔（毫秒，按剩余重试次数线性放大） |

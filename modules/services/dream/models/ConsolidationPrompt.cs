@@ -83,6 +83,33 @@ public static class ConsolidationPrompt {
     }
 
     /// <summary>
+    /// 构建索引+主题分层模式的 Dream 整合提示词（输出保存为 dream-digest 主题并重建索引，ADR 0249）。
+    /// </summary>
+    /// <param name="currentProjectMemory">当前索引与主题正文摘录。</param>
+    /// <param name="maxChars">单主题字符上限。</param>
+    /// <param name="transcriptExcerpts">会话摘录。</param>
+    /// <param name="sessionCount">会话数量。</param>
+    public static DreamPrompts BuildTopicMemoryPrompts(
+        string currentProjectMemory,
+        int maxChars,
+        string transcriptExcerpts,
+        int sessionCount) {
+        var catalog = PromptResourceLoader.Default;
+        var current = string.IsNullOrEmpty(currentProjectMemory) ? "（当前为空）" : currentProjectMemory;
+        var excerpts = string.IsNullOrEmpty(transcriptExcerpts) ? "（无可用会话摘录）" : transcriptExcerpts;
+        var system = catalog.RenderBlock("dream_consolidation", "meta_topic_system", new Dictionary<string, string> {
+            ["meta_current_memory"] = current,
+            ["meta_current_chars"] = MetaMemoryContract.CountChars(currentProjectMemory).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["meta_max_chars"] = maxChars.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        });
+        var user = catalog.RenderBlock("dream_consolidation", "meta_topic_user", new Dictionary<string, string> {
+            ["session_count"] = sessionCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["session_excerpts"] = excerpts,
+        });
+        return new DreamPrompts(system, user);
+    }
+
+    /// <summary>
     /// 工具约束说明 — 正文来自 <c>resources/prompts/templates/dream/dream_consolidation.yml</c>。
     /// </summary>
     public static string ToolConstraints =>

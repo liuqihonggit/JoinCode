@@ -57,9 +57,34 @@ public sealed partial class ExtractMemoriesCallback : ServiceEntity, IPostSampli
 
     private async Task<ForkOptions> BuildForkOptionsAsync(int newMessageCount, PostSamplingContext context) {
         var useMetaMemory = JccFeatureFlags.MetaMemoryEnabled && JccFeatureFlags.MemoryWiringEnabled && JccFeatureFlags.MemoryWiringExtractMetaEnabled;
-        return useMetaMemory
-            ? await BuildMetaMemoryForkOptionsAsync(newMessageCount, context).ConfigureAwait(false)
-            : BuildLegacyForkOptions(newMessageCount, context);
+        if (!useMetaMemory)
+            return BuildLegacyForkOptions(newMessageCount, context);
+        return JccFeatureFlags.MetaMemoryTopicLayersEnabled
+            ? await BuildTopicMemoryForkOptionsAsync(newMessageCount, context).ConfigureAwait(false)
+            : await BuildMetaMemoryForkOptionsAsync(newMessageCount, context).ConfigureAwait(false);
+    }
+
+    private async Task<ForkOptions> BuildTopicMemoryForkOptionsAsync(int newMessageCount, PostSamplingContext context) {
+        var cwd = _fileSystem.GetCurrentDirectory();
+        var indexRead = await MemoryTopicFiles.ReadIndexAsync(_fileSystem, cwd, context.CancellationToken).ConfigureAwait(false);
+        var manifest = await MemoryTopicFiles.BuildTopicManifestAsync(_fileSystem, cwd, context.CancellationToken).ConfigureAwait(false);
+        var maxChars = MetaMemoryContract.GetMaxChars();
+        var userPrompt = ExtractMemoriesSection.BuildTopicMemoryUpdatePrompt(newMessageCount, indexRead.Content, maxChars, manifest);
+
+        _logger?.LogDebug("ExtractMemories 主题记忆提示词已构建，索引={Index} 字符={Chars}/{Max} 长度={Length}",
+            MetaMemoryContract.GetIndexDisplayPath(), MetaMemoryContract.CountChars(indexRead.Content), maxChars, userPrompt.Length);
+
+        return new ForkOptions {
+            ParentSessionId = context.SessionId ?? string.Empty,
+            TaskDescription = userPrompt,
+            AllowedTools = [MemoryToolNameEnumConstants.MemoryTopicWrite, MemoryToolNameEnumConstants.MemoryTopicArchive],
+            UseExactTools = true,
+            RunInBackground = true,
+            ShareCache = false,
+            ShareContext = false,
+            MaxIterations = 5,
+            SystemPrompt = "你是项目记忆索引+主题提取子代理。只能调用 memory_topic_write / memory_topic_archive 维护 .jcc/memory/ 下的主题文件，索引由工具自动重建；不要直接写文件，完成后停止。"
+        };
     }
 
     private async Task<ForkOptions> BuildMetaMemoryForkOptionsAsync(int newMessageCount, PostSamplingContext context) {

@@ -59,4 +59,12 @@ public enum MemoryToolName {
     [EnumValue("memory_meta_write")]
     [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
     MemoryMetaWrite,
+
+    [EnumValue("memory_topic_write")]
+    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
+    MemoryTopicWrite,
+
+    [EnumValue("memory_topic_archive")]
+    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
+    MemoryTopicArchive,
 }

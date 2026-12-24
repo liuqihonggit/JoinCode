@@ -698,3 +698,6 @@ documents:
   - path: docs/implemented/adr/architecture/0248-memory-wiring-unified-entry-and-switches.md
     kind: ADR
     valid_until: "2027-12-24"
+  - path: docs/implemented/adr/architecture/0249-project-memory-index-topic-layers.md
+    kind: ADR
+    valid_until: "2027-12-24"

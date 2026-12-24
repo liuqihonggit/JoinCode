@@ -328,6 +328,14 @@ flags:
     fail_safe: true
     group: behavior
     description: "写入防御链 guard-meta-memory 步骤拦截通用 file_write/file_edit 等改写元记忆路径（关闭不拦截，TASK359）"
+  - key: MetaMemoryTopicLayers
+    parent: MetaMemory
+    env: JCC_META_MEMORY_TOPIC_LAYERS
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "项目记忆索引+主题分层：每回合只注入 .jcc/memory/MEMORY.md 索引，正文按需读主题文件，写入口 memory_topic_write/archive（关闭回退扁平 .jcc/MEMORY.md，ADR 0249）"
   - key: MemoryWiring
     env: JCC_MEMORY_WIRING
     type: bool

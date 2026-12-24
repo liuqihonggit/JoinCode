@@ -26,7 +26,7 @@ public sealed record ToolCatalogEntry {
 }
 
 /// <summary>
-/// 统一工具目录 — 660 个工具（4 个一级 + 656 个 CLI）的搜索用索引。
+/// 统一工具目录 — 663 个工具（4 个一级 + 659 个 CLI）的搜索用索引。
 /// <para>数据源为内嵌的 <c>resources/tools/tool_catalog.yaml</c>，由
 /// <c>scripts/migrate_mcp_tools_to_cli_nodes.py --index-only</c> 从各 node.yaml 与 base.yaml 生成；
 /// 禁止在 C# 里另写一份清单。</para>

@@ -7,9 +7,6 @@ namespace McpToolDispatch;
 internal readonly record struct JobLogCacheKey(long JobId) {
     /// <summary>构造 LSM 缓存 key 字节(gh:log:{jobId}) — 静态,反查时无需实例</summary>
     public static byte[] BuildCacheKey(long jobId) => Encoding.UTF8.GetBytes($"gh:log:{jobId}");
-
-    /// <summary>构造 LSM 缓存 key 字节(gh:log:{jobId}) — 实例,写入时用</summary>
-    public byte[] ToCacheKeyBytes() => BuildCacheKey(JobId);
 }
 
 /// <summary>
@@ -147,12 +144,6 @@ internal sealed class RunLogCacheStore {
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "写入超时 job 集合缓存失败 runId={RunId}", runId);
         }
-    }
-
-    /// <summary>从 job 日志缓存反查 runId — value 头 8 字节。</summary>
-    public async Task<long?> TryGetRunIdByJobIdAsync(long jobId, CancellationToken ct) {
-        if (_cache is null) return null;
-        return await _cache.TryGetRunIdByJobIdAsync(jobId, ct).ConfigureAwait(false);
     }
 
     /// <summary>反查 PR → run-id。</summary>

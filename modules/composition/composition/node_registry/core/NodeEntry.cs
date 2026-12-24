@@ -25,12 +25,4 @@ internal sealed class NodeEntry {
         Interlocked.CompareExchange(ref _cachedNode, node, null);
         return _cachedNode;
     }
-
-    /// <summary>创建指定服务类型的节点注册条目；metadata 在 <see cref="CreateNode"/> 时由 Profile 注入。</summary>
-    public static NodeEntry Create<TService>(string nodeId) where TService : notnull {
-        return new NodeEntry(nodeId, (sp, metadata) => {
-            var service = sp.GetRequiredService<TService>();
-            return new Node<TService>(nodeId, service, metadata);
-        });
-    }
 }

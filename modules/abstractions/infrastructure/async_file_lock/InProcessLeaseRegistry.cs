@@ -18,9 +18,6 @@ internal static class InProcessLeaseRegistry {
 
     private static readonly ConcurrentDictionary<string, Claim> Claims = new(StringComparer.Ordinal);
 
-    /// <summary>非阻塞占位 — 已占用立即返回 false（调用方按业务降级）。</summary>
-    public static bool TryClaim(string key) => Claims.TryAdd(key, new Claim([]));
-
     /// <summary>释放占位 — 幂等。</summary>
     public static void Release(string key) => Claims.TryRemove(key, out _);
 

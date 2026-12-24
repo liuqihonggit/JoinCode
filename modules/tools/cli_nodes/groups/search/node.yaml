@@ -111,9 +111,6 @@ tools:
   - id: graph_get_hub_nodes
     mode: host
     description: "Find hub nodes with highest connectivity (in-degree + out-degree) in the call graph"
-  - id: graph_detect_dead_code
-    mode: host
-    description: "Detect potentially dead code: methods with no callers that are not entry points"
   - id: search_subgraph
     mode: host
     description: "Extract a subgraph centered on a symbol with N hops radius"

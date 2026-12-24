@@ -247,11 +247,6 @@ tools:
         effect: allow
       repo_id:
         effect: allow
-  graph_detect_dead_code:
-    effect: allow
-    parameters:
-      repo_id:
-        effect: allow
   search_subgraph:
     effect: allow
     parameters:

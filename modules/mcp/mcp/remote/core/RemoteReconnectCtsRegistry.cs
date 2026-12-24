@@ -40,10 +40,6 @@ internal sealed class RemoteReconnectCtsRegistry {
         }
     }
 
-    /// <summary>获取客户端的重连 CTS（未找到返回 null）</summary>
-    public CancellationTokenSource? TryGet(string clientId)
-        => _ctsMap.GetValueOrDefault(clientId);
-
     /// <summary>取消并移除指定客户端的重连 CTS（注销时调用）</summary>
     public void CancelAndRemove(string clientId) {
         while (true) {

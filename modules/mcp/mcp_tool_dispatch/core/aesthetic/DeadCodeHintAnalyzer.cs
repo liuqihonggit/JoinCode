@@ -41,7 +41,7 @@ public sealed class DeadCodeHintAnalyzer : IAestheticAnalyzer {
         feedback = new AestheticFeedback {
             Emotion = AestheticEmotion.Confusion,
             Message = "我还想查看更多，这里函数的关系图谱好像连接不起来，疑似死代码。",
-            Suggestion = "用 GraphDetectDeadCode 工具确认，或检查调用链是否完整。"
+            Suggestion = "用 jcc-audit deadcode audit 或 deadcode explain 确认，或检查调用链是否完整。"
         };
         return true;
     }

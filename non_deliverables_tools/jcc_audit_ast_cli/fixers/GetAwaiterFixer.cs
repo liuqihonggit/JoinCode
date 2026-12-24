@@ -156,13 +156,6 @@ internal class GetAwaiterRewriter : CSharpSyntaxRewriter {
             .WithReturnType(newReturnType);
     }
 
-    /// <summary>
-    /// 转换返回类型: void→Task, T→Task&lt;T&gt;, Task/ValueTask 不变。
-    /// </summary>
-    private static TypeSyntax TransformReturnType(TypeSyntax returnType) {
-        return SyntaxHelpers.TransformReturnType(returnType);
-    }
-
     public override SyntaxNode? VisitInvocationExpression(InvocationExpressionSyntax node) {
         // 只处理目标方法直接体内的 violation（中风险 private 方法）
         if (!_inTargetMethod) return base.VisitInvocationExpression(node);

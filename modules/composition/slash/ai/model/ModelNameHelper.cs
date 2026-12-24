@@ -15,8 +15,4 @@ public sealed class ModelNameHelper(IModelConfigLoader? modelConfigLoader = null
     public string GetCanonicalName(string fullModelName) {
         return _modelConfigLoader?.GetCanonicalName(fullModelName) ?? fullModelName;
     }
-
-    internal string FirstPartyNameToCanonical(string fullModelName) {
-        return _modelConfigLoader?.GetCanonicalName(fullModelName) ?? fullModelName;
-    }
 }

@@ -106,41 +106,6 @@ public sealed class GraphToolHandlers {
     }
 
     /// <summary>
-    /// 检测潜在死代码：无调用方且非入口点的方法
-    /// </summary>
-    /// <param name="repo_id">仓库 ID（默认为 default）</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>包含潜在死代码列表的工具结果</returns>
-    [McpTool(CodeToolNameEnumConstants.GraphDetectDeadCode, "Detect potentially dead code: methods with no callers that are not entry points", "graph")]
-    public async Task<ToolResult> DetectDeadCodeAsync(
-        [McpToolParameter("Repository ID (default: default)")] string? repo_id = null,
-        CancellationToken cancellationToken = default) {
-        try {
-            var indexer = await ResolveIndexerAsync(repo_id, cancellationToken).ConfigureAwait(false);
-            var dead = await indexer.Analytics.DetectDeadCodeAsync(cancellationToken).ConfigureAwait(false);
-
-            if (dead.Count == 0)
-                return ToolResultBuilder.Success().WithText("No dead code detected.").Build();
-
-            var sb = new System.Text.StringBuilder();
-            sb.AppendLine($"Detected {dead.Count} potentially dead code entries:");
-            sb.AppendLine();
-
-            var grouped = dead.GroupBy(d => d.FilePath);
-            foreach (var group in grouped) {
-                sb.AppendLine($"File: {group.Key}");
-                foreach (var entry in group.OrderBy(e => e.Line))
-                    sb.AppendLine($"  Line {entry.Line}: {entry.SymbolName} ({entry.Reason})");
-                sb.AppendLine();
-            }
-
-            return ToolResultBuilder.Success().WithText(sb.ToString()).Build();
-        } catch (Exception ex) {
-            return ToolResultBuilder.Error().WithText($"Dead code detection failed: {ex.Message}").Build();
-        }
-    }
-
-    /// <summary>
     /// 提取以指定符号为中心、N 跳半径的子图
     /// </summary>
     /// <param name="center_symbol">中心符号名称</param>

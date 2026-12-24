@@ -77,40 +77,6 @@ public sealed class GraphAnalytics : ServiceEntity, IGraphAnalytics {
     }
 
     /// <summary>
-    /// 检测死代码 — 查找无调用方的非公开方法/局部函数
-    /// </summary>
-    /// <param name="ct">取消令牌</param>
-    /// <returns>死代码条目列表</returns>
-    public Task<IReadOnlyList<DeadCodeEntry>> DetectDeadCodeAsync(CancellationToken ct) {
-        var snap = _store.GetSnapshot();
-        var dead = new List<DeadCodeEntry>();
-
-        foreach (var kvp in snap.SymbolsByFqn) {
-            var symbol = kvp.Value;
-            if (symbol.Kind != SymbolKind.Method && symbol.Kind != SymbolKind.LocalFunction)
-                continue;
-
-            if (symbol.Accessibility == "public" || symbol.Accessibility == "internal")
-                continue;
-
-            if (IsEntryPoint(symbol))
-                continue;
-
-            if (!snap.CallsByCallee.ContainsKey(symbol.FullyQualifiedName) &&
-                !snap.CallsByCallee.ContainsKey(symbol.Name)) {
-                dead.Add(new DeadCodeEntry {
-                    SymbolName = symbol.FullyQualifiedName,
-                    FilePath = symbol.FilePath,
-                    Line = symbol.StartLine,
-                    Reason = "No callers found in index",
-                });
-            }
-        }
-
-        return Task.FromResult<IReadOnlyList<DeadCodeEntry>>(dead);
-    }
-
-    /// <summary>
     /// 提取子图 — 以指定符号为中心，按跳数扩展收集相关节点与边
     /// </summary>
     /// <param name="centerSymbol">中心符号全限定名</param>
@@ -699,10 +665,4 @@ public sealed class GraphAnalytics : ServiceEntity, IGraphAnalytics {
         });
     }
 
-    internal static bool IsEntryPoint(SymbolInfo symbol) {
-        if (symbol.Name is "Main" or "MainAsync" or "Program") return true;
-        if (symbol.Kind == SymbolKind.Method &&
-            symbol.Name.StartsWith("On", StringComparison.Ordinal)) return true;
-        return false;
     }
-}

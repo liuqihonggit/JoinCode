@@ -204,9 +204,6 @@ groups:
       - id: graph_detect_communities
         execution: backend
         sync_budget_seconds: 600
-      - id: graph_detect_dead_code
-        execution: backend
-        sync_budget_seconds: 600
       - id: graph_analyze_change_impact
         execution: backend
         sync_budget_seconds: 600

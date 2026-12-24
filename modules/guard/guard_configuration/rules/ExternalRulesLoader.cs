@@ -192,17 +192,4 @@ public sealed partial class ExternalRulesLoader {
 
     internal static bool MatchesGlobPattern(string input, string pattern)
         => GlobMatcher.IsMatch(input, pattern);
-
-    private static List<RuleFile> Deduplicate(List<RuleFile> rules) {
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var result = new List<RuleFile>();
-
-        foreach (var rule in rules) {
-            if (seen.Add(rule.SourcePath)) {
-                result.Add(rule);
-            }
-        }
-
-        return result;
-    }
 }

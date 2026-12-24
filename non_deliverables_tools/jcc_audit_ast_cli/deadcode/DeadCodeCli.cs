@@ -10,8 +10,6 @@ internal static class DeadCodeExitCodes {
     public const int InternalError = 1;
     /// <summary>命中 --fail-on 判据。</summary>
     public const int Findings = 2;
-    /// <summary>子命令尚未实现。</summary>
-    public const int NotImplemented = 3;
     /// <summary>用法错误。</summary>
     public const int UsageError = 64;
 }
@@ -305,7 +303,6 @@ internal static class DeadCodeCli {
         writer.WriteLine("退出码:");
         writer.WriteLine("  0   分析完成（未命中 --fail-on）");
         writer.WriteLine("  2   命中 --fail-on 判据");
-        writer.WriteLine("  3   子命令尚未实现");
         writer.WriteLine("  1   内部错误");
         writer.WriteLine("  64  用法错误");
     }

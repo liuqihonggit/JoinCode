@@ -35,6 +35,4 @@ public sealed class FixedRetryMiddleware<TContext>(
         _ = _isRetryable;
         await next(context, ct).ConfigureAwait(false);
     }
-
-    private bool IsRetryable(Exception ex) => _isRetryable?.Invoke(ex) ?? true;
 }

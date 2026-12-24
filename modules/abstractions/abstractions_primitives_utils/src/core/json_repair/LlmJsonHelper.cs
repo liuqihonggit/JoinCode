@@ -206,33 +206,6 @@ public static class LlmJsonHelper {
     }
 
     /// <summary>
-    /// 带修复的重试反序列化：先直接反序列化，失败后 RepairJson 再试
-    /// </summary>
-    private static T? TryDeserializeWithRepair<T>(string json, JsonTypeInfo<T> jsonTypeInfo, ref string? repairHint, ILogger? logger = null) where T : class {
-        try {
-            return JsonSerializer.Deserialize(json, jsonTypeInfo);
-        } catch (JsonException ex) {
-            logger?.LogDebug(ex, "[LlmJsonHelper] Direct deserialize failed, will try repair");
-        }
-
-        var repairResult = ToolCallRepairService.RepairJson(json);
-        if (!repairResult.Success)
-            return null;
-
-        try {
-            var result = JsonSerializer.Deserialize(repairResult.RepairedJson, jsonTypeInfo);
-            if (result is not null) {
-                repairHint = repairResult.RepairHint;
-                return result;
-            }
-        } catch (JsonException ex) {
-            logger?.LogDebug(ex, "[LlmJsonHelper] Repaired JSON deserialize still failed");
-        }
-
-        return null;
-    }
-
-    /// <summary>
     /// 纵深防御反序列化：严格 → 语法修复 → 类型强制转换，失败字段降级并精确记录。
     /// 贯穿三层，任一字段的失败都被聚合进 report.CoercionIssues 供上层报告给 LLM。
     /// </summary>

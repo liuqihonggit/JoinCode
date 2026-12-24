@@ -494,16 +494,6 @@ public sealed class PromptSectionGenerator : IIncrementalGenerator {
         sb.AppendLine();
     }
 
-    private static string EscapeRegex(string s) {
-        var sb = new StringBuilder(s.Length);
-        foreach (var c in s) {
-            if (".+*?[](){}^$|\\".Contains(c))
-                sb.Append('\\');
-            sb.Append(c);
-        }
-        return sb.ToString();
-    }
-
     private static string EscapeVerbatimString(string s) {
         return s.Replace("\"", "\"\"");
     }

@@ -1975,11 +1975,6 @@ tools:
     tier: secondary
     mode: host
     summary: "Detect code communities (modules/subsystems) using label propagation algorithm on the call graph"
-  - id: graph_detect_dead_code
-    group: search
-    tier: secondary
-    mode: host
-    summary: "Detect potentially dead code: methods with no callers that are not entry points"
   - id: graph_export_dot
     group: search
     tier: secondary

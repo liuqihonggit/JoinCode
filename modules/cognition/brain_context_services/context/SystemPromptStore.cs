@@ -38,9 +38,6 @@ internal sealed class SystemPromptStore : IPromptStore {
     /// <summary>获取动态消息拼接内容（用于缓存破坏检测）</summary>
     public string GetDynamicContent() => string.Join("\n", _dynamicMessages);
 
-    /// <summary>获取动态消息列表引用（用于遍历）</summary>
-    public List<string> GetDynamicMessages() => _dynamicMessages;
-
     /// <summary>获取或创建缓存的系统消息列表 — 动态消息未变时复用缓存</summary>
     public IReadOnlyList<ApiMessage> GetOrCreateCachedSystemMessages() {
         var dynamicContent = GetDynamicContent();

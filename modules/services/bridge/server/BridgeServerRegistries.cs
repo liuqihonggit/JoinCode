@@ -23,12 +23,6 @@ internal sealed class ClientRegistry {
     /// <summary>客户端数量</summary>
     public int Count => _clients.Count;
 
-    /// <summary>所有 WebSocket 连接的快照拷贝</summary>
-    public WebSocket[] GetAllSockets() => _clients.Values.ToArray();
-
-    /// <summary>清空所有客户端</summary>
-    public void Clear() => _clients.Clear();
-
     /// <summary>关闭所有客户端连接并清空注册表</summary>
     public async Task CloseAllAsync(WebSocketCloseStatus status, string reason, CancellationToken cancellationToken) {
         await Task.WhenAll(_clients.Values

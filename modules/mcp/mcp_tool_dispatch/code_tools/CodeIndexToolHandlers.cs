@@ -450,20 +450,6 @@ public sealed partial class CodeIndexToolHandlers {
         }
     }
 
-    private async Task AppendGraphRelationsAsync(StringBuilder sb, string fqn, CancellationToken ct) {
-        var callers = await _indexer.CallGraph.GetCallersAsync(fqn, ct).ConfigureAwait(false);
-        var callees = await _indexer.CallGraph.GetCalleesAsync(fqn, ct).ConfigureAwait(false);
-        if (callers.Count == 0 && callees.Count == 0) return;
-        sb.AppendLine("   --- Triples ---");
-        foreach (var c in callers.Take(3)) {
-            sb.AppendLine($"   ({c.CallerSymbol}, calls, {fqn})");
-        }
-        foreach (var c in callees.Take(3)) {
-            sb.AppendLine($"   ({fqn}, calls, {c.CalleeSymbol})");
-        }
-        sb.AppendLine("   --- End Triples ---");
-    }
-
     private static StringBuilder FormatVectorResults(IReadOnlyList<ChunkSearchResult> results, string query, string mode, bool includeSource) {
         var sb = new StringBuilder();
         sb.AppendLine($"Found {results.Count} match(s) for: \"{query}\" (mode={mode})");

@@ -129,20 +129,4 @@ internal static class BridgeApiErrors {
         return err.Message.Contains("external_poll_sessions", StringComparison.OrdinalIgnoreCase) ||
                err.Message.Contains("environments:manage", StringComparison.OrdinalIgnoreCase);
     }
-
-    /// <summary>
-    /// 描述 HTTP 错误 — 对齐 TS 端 describeAxiosError
-    /// 从 HttpResponseMessage 提取基础消息 + 服务器返回的详细信息
-    /// </summary>
-    public static string DescribeHttpError(Exception ex, ILogger? logger = null) {
-        var msg = ex.Message;
-        if (ex is HttpRequestException httpEx && httpEx.Data.Contains("ResponseBody")) {
-            var body = httpEx.Data["ResponseBody"] as string;
-            var detail = ExtractErrorDetail(body, logger);
-            if (detail is not null) {
-                return $"{msg}: {detail}";
-            }
-        }
-        return msg;
-    }
 }

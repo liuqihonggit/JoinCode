@@ -179,41 +179,12 @@ public partial class BuildOutputToolHandlers {
             ],
             suggestions: ["start_line 从 1 开始计数，请提供 >= 1 的值"]);
 
-    internal static ToolDiagnostic BuildGetOutputFailedDiagnostic(string buildId, string errorMessage) =>
-        ToolDiagnostic.Create(
-            reason: "获取编译输出失败",
-            formattedMessage: $"Failed: {errorMessage}",
-            details:
-            [
-                new DiagnosticDetail("build_id", buildId),
-                new DiagnosticDetail("error", errorMessage)
-            ],
-            suggestions: ["检查 build_id 是否正确", "使用 build_queue_status 查看队列状态"]);
-
-    internal static ToolDiagnostic BuildGetStatusFailedDiagnostic(string errorMessage) =>
-        ToolDiagnostic.Create(
-            reason: "查询编译队列状态失败",
-            formattedMessage: $"Failed: {errorMessage}",
-            details: [new DiagnosticDetail("error", errorMessage)],
-            suggestions: ["检查构建队列服务状态"]);
-
     internal static ToolDiagnostic BuildBuildNotFoundDiagnostic(string buildId) =>
         ToolDiagnostic.Create(
             reason: "构建未找到或已完成",
             formattedMessage: $"Build {buildId} not found or already completed",
             details: [new DiagnosticDetail("build_id", buildId)],
             suggestions: ["使用 build_queue_status 查看当前队列状态", "确认 build_id 是否正确"]);
-
-    internal static ToolDiagnostic BuildCancelFailedDiagnostic(string buildId, string errorMessage) =>
-        ToolDiagnostic.Create(
-            reason: "取消构建失败",
-            formattedMessage: $"Failed: {errorMessage}",
-            details:
-            [
-                new DiagnosticDetail("build_id", buildId),
-                new DiagnosticDetail("error", errorMessage)
-            ],
-            suggestions: ["检查 build_id 是否正确", "使用 build_queue_status 查看队列状态"]);
 
     #endregion
 }

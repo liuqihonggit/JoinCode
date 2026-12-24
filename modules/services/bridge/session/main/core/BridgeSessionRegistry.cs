@@ -134,13 +134,6 @@ internal sealed class BridgeSessionRegistry {
             _ => throw new InvalidOperationException($"Session {sessionId} not found"),
             (_, old) => old with { WorktreePath = path });
 
-    /// <summary>更新会话句柄的 access token</summary>
-    public async Task UpdateAccessTokenAsync(string sessionId, string token, CancellationToken ct) {
-        if (_sessions.TryGetValue(sessionId, out var s) && s.Handle is not null) {
-            await s.Handle.UpdateAccessTokenAsync(token, ct).ConfigureAwait(false);
-        }
-    }
-
     /// <summary>移除 worktree 记录并返回路径</summary>
     public bool RemoveWorktree(string sessionId, out string? worktreePath) {
         while (_sessions.TryGetValue(sessionId, out var s)) {

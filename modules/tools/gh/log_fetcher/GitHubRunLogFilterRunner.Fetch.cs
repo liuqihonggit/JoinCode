@@ -137,15 +137,6 @@ internal sealed partial class GitHubRunLogFilterRunner {
         }
     }
 
-    /// <summary>
-    /// 从 job 日志缓存反查 runId — key=gh:log:{jobId},value 头 8 字节为 runId(long)（JobLogCacheRecord 解码）
-    /// <para>用于从 jobId 反查所属 runId(如告警只存 jobId 时定位 run)</para>
-    /// </summary>
-    public async Task<long?> TryGetRunIdByJobIdAsync(long jobId, CancellationToken ct) {
-        if (!_cache.IsAvailable) return null;
-        return await _cache.TryGetRunIdByJobIdAsync(jobId, ct).ConfigureAwait(false);
-    }
-
     /// <summary>反查索引 TTL — PR→run-id 映射可能随新 push 变化,5 分钟过期;SHA→run-id 固定用 CacheTtl(7天)</summary>
     internal static readonly TimeSpan RunIdReverseLookupTtl = FeatureFlagCatalog.GetTimeSpan("GitHubRunLogFilterRunner.RunIdReverseLookupTtlMs");
 

@@ -25,20 +25,6 @@ internal sealed class ModelPricingTable {
     public static readonly decimal DefaultCompletionCostPer1K = JoinCode.Abstractions.LLM.Execution.Pricing.ModelPricingTable.DefaultCompletionCostPer1K;
 
     /// <summary>
-    /// 获取指定模型的每 1K Prompt Token 成本
-    /// </summary>
-    /// <param name="modelId">模型标识</param>
-    /// <returns>每 1K Prompt Token 成本 (USD)</returns>
-    public decimal GetPromptCostPer1K(string modelId) => _inner.GetPromptCostPer1K(modelId);
-
-    /// <summary>
-    /// 获取指定模型的每 1K Completion Token 成本
-    /// </summary>
-    /// <param name="modelId">模型标识</param>
-    /// <returns>每 1K Completion Token 成本 (USD)</returns>
-    public decimal GetCompletionCostPer1K(string modelId) => _inner.GetCompletionCostPer1K(modelId);
-
-    /// <summary>
     /// 获取所有定价表条目
     /// </summary>
     /// <returns>定价条目列表，每项包含关键词、Prompt 成本和 Completion 成本</returns>

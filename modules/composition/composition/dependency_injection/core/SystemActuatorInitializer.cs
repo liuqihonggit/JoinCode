@@ -52,12 +52,4 @@ public static class SystemActuatorInitializer {
             baseActuator.ToolMap = toolMap;
         return actuator;
     }
-
-    /// <summary>
-    /// 重置 — 仅用于测试
-    /// </summary>
-    internal static void Reset() {
-        _initialized = 0;
-        SystemActuatorBase.ResetCapabilityCache();
-    }
 }

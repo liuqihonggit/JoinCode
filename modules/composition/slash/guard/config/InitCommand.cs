@@ -184,13 +184,6 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
     /// <summary>
     /// 写入配置模板文件到 .jcc/config/ — 源码生成器自动生成，改 C# 类属性后重新编译自动更新（ADR 0114）
     /// </summary>
-    private static string BuildDefaultSettingsJson() {
-        return Core.Configuration.SettingsLoader.BuildDefaultSettingsJson();
-    }
-
-    /// <summary>
-    /// 写入配置模板文件到 .jcc/config/ — 源码生成器自动生成，改 C# 类属性后重新编译自动更新（ADR 0114）
-    /// </summary>
     private static async Task WriteConfigTemplatesAsync(ChatCommandContext context, IFileSystem fs, string jccDir) {
         var configDir = Path.Combine(jccDir, "config");
         if (!fs.DirectoryExists(configDir))

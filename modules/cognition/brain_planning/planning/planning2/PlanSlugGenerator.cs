@@ -92,25 +92,6 @@ internal static class PlanSlugGenerator {
     }
 
     /// <summary>
-    /// 对齐 TS clearPlanSlug(): 清除指定 session 的 slug 缓存
-    /// </summary>
-    public static void ClearSlug(string sessionId) {
-        while (true) {
-            var current = SlugCache;
-            if (!current.ContainsKey(sessionId)) return;
-            var updated = current.Remove(sessionId);
-            if (Interlocked.CompareExchange(ref SlugCache, updated, current) == current) return;
-        }
-    }
-
-    /// <summary>
-    /// 对齐 TS clearAllPlanSlugs(): 清除所有 slug 缓存
-    /// </summary>
-    public static void ClearAllSlugs() {
-        Interlocked.Exchange(ref SlugCache, ImmutableHamT<string, string>.Empty);
-    }
-
-    /// <summary>
     /// 对齐 TS generateWordSlug(): 生成 {adjective}-{verb}-{noun} 格式的随机 slug
     /// </summary>
     internal static string GenerateWordSlug() {

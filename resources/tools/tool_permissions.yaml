@@ -130,7 +130,6 @@ secondary:
     - search_comprehensive
     - graph_detect_communities
     - graph_get_hub_nodes
-    - graph_detect_dead_code
     - search_subgraph
     - graph_analyze_change_impact
     - graph_load

@@ -239,31 +239,6 @@ public partial class GitHubToolHandlers {
     }
 
     /// <summary>
-    /// 构建失败 job 汇要 — expand=failed 时前置显示,让 AI 一眼看到所有失败 job 而非只看到第一个错误
-    /// <para>避免 AI 只看到第一个 chcp 错误就以为修完了,实际 24 个 job 全失败</para>
-    /// </summary>
-    private async Task<string?> BuildFailedJobsSummaryAsync(string owner, string repo, string runId, bool wantRefresh, CancellationToken ct) {
-        try {
-            var (jobs, timeoutIds, jobsError) = await GetJobsWithTimeoutIdsAsync(owner, repo, runId, wantRefresh, ct).ConfigureAwait(false);
-            if (jobsError is not null) return null;
-            var failedJobs = jobs
-                .Where(j => CiJobSeverityExtensions.FromConclusion(j.Conclusion, j.Status, timeoutIds.Contains(j.Id.Value)).IsAnomaly())
-                .ToList();
-            if (failedJobs.Count == 0) return null;
-            var sb = new StringBuilder($"⚠️ 失败 job 汇总({failedJobs.Count} 个,先看全貌再修,禁止只修一个就 push):");
-            foreach (var job in failedJobs) {
-                var severity = CiJobSeverityExtensions.FromConclusion(job.Conclusion, job.Status, timeoutIds.Contains(job.Id.Value));
-                sb.Append($"\n  {severity.Marker()}  {job.Name}  [{severity.ToConclusionDisplay(job.Conclusion)}]");
-            }
-            return sb.ToString();
-        } catch (JsonException) {
-            return null;
-        } catch (InvalidOperationException) {
-            return null;
-        }
-    }
-
-    /// <summary>
     /// 获取 job 列表 + 超时取消 ID 集合 — 组合 TryGetOrFetchJobsAsync + GetOrFetchTimeoutJobIdsAsync
     /// <para>超时取消判定(check-run annotation)让 cancelled 区分超时/手动取消,5 处展示消费点统一走此入口,禁止散落重复探测</para>
     /// <para>jobs 端点失败(如 404)返回错误并透传,不得吞成"无失败 job"。</para>
@@ -564,13 +539,6 @@ public partial class GitHubToolHandlers {
     }
 
     /// <summary>
-    /// 列出 Run 下的所有 job(不下载日志,轻量 API 调用) — 诱导式 drill-down 第一步
-    /// <para>返回 job ID/名称/状态/结论,AI 选择目标 job 后用 expand=steps job_id=xxx 按需下载</para>
-    /// </summary>
-    private Task<ToolResult> ListJobsAsync(IGitHubApiClient client, string owner, string repo, string runId, CancellationToken ct)
-        => _logFetcher.ListJobsAsync(client, owner, repo, runId, ct);
-
-    /// <summary>
     /// 正则表达式过滤日志行 — 当 filter 不是预定义级别(error/warning/info/all/failed)时宽容当作正则匹配
     /// <para>架构统一: 直接用日志流(先入库 LSM 缓存再流式正则),不通过 StreamAndFilterAsync 间接获取文本</para>
     /// <para>宽容: bash 转义的 \| 自动转为 | (或操作符)</para>
@@ -617,17 +585,6 @@ public partial class GitHubToolHandlers {
         string owner, string repo, string runId, string? jobId, string stepName, string sectionType,
         bool refresh, CancellationToken ct)
         => LogFilterRunner.GetOrFetchSectionAsync(owner, repo, runId, jobId, stepName, sectionType, refresh, ct);
-
-
-
-    /// <summary>
-    /// 获取指定 Run 中所有失败 job 的日志 — 逐行 yield(合并多个 job 日志)
-    /// <para>用于 expand=failed 模式,只拉 conclusion=failure 的 job 日志</para>
-    /// </summary>
-    private IAsyncEnumerable<string> GetFailedJobLogsAsync(
-        string owner, string repo, string runId, bool wantRefresh,
-        CancellationToken ct)
-        => LogFilterRunner.GetFailedJobLogsAsync(owner, repo, runId, wantRefresh, ct);
     /// <summary>
     /// 智能过滤测试失败行 — 状态机提取 Failed + Error Message + Stack Trace,Rust 风格输出
     /// <para>状态机: Normal → InFailedTest(遇到 Failed/[FAIL]) → InErrorMessage(Error Message:) → InStackTrace(Stack Trace:) → Normal</para>

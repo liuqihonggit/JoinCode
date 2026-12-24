@@ -46,20 +46,4 @@ internal static class SectionResources {
         }
         return PromptResourceLoader.Default.RenderBlock(name, block, map);
     }
-
-    /// <summary>
-    /// 把文本块按行拆成条目列表 — 供 items 循环类段落使用（yml 一个条目一行，渲染时再统一加前缀）。
-    /// </summary>
-    /// <param name="name">段落名。</param>
-    /// <param name="block">块名。</param>
-    /// <returns>去掉空行、逐条 trim 后的条目列表。</returns>
-    public static IReadOnlyList<string> Lines(string name, string block) => SplitLines(Block(name, block));
-
-    /// <summary>
-    /// 把一段多行文本拆成条目列表。
-    /// </summary>
-    /// <param name="text">多行文本（通常来自 <see cref="RenderBlock"/> 的渲染结果）。</param>
-    /// <returns>去掉空行、逐条 trim 后的条目列表。</returns>
-    public static IReadOnlyList<string> SplitLines(string text) =>
-        text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }

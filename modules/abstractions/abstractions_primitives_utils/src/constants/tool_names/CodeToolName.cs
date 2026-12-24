@@ -188,10 +188,6 @@ public enum CodeToolName {
     [SecurityClass("readonly", AutoAllowed = true, PlanAllowed = true, AskAllowed = true)]
     GraphGetHubNodes,
 
-    [EnumValue("graph_detect_dead_code")]
-    [SecurityClass("readonly", AutoAllowed = true, PlanAllowed = true, AskAllowed = true)]
-    GraphDetectDeadCode,
-
     [EnumValue("search_subgraph")]
     [SecurityClass("readonly", AutoAllowed = true, PlanAllowed = true, AskAllowed = true)]
     GraphExtractSubgraph,

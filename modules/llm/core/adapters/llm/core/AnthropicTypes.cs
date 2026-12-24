@@ -522,11 +522,6 @@ internal sealed class AnthropicToolChoice {
     public static readonly AnthropicToolChoice Auto = new() { Type = "auto" };
     public static readonly AnthropicToolChoice Any = new() { Type = "any" };
     public static readonly AnthropicToolChoice None = new() { Type = "none" };
-
-    /// <summary>创建指定工具名称的选择策略。</summary>
-    /// <param name="toolName">工具名称。</param>
-    /// <returns>指向指定工具的 AnthropicToolChoice 实例。</returns>
-    public static AnthropicToolChoice Named(string toolName) => new() { Type = "tool", Name = toolName };
 }
 
 /// <summary>

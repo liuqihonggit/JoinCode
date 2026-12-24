@@ -11,10 +11,6 @@ public sealed class TreeCache : IDisposable {
     private readonly ILogger? _logger;
     private int _disposed;
 
-    private void Log(string message) {
-        _logger?.LogDebug(message);
-    }
-
     /// <summary>
     /// 构造 TreeCache
     /// </summary>

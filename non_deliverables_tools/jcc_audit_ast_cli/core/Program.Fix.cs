@@ -98,6 +98,7 @@ public static partial class Program {
         Console.WriteLine("  2  超时");
         Console.WriteLine("  3  有 Warning");
         Console.WriteLine("  4  有 Error");
+        Console.WriteLine("  deadcode 子命令: 0 完成 / 2 命中 --fail-on / 1 内部错误 / 64 用法错误");
     }
 
     /// <summary>

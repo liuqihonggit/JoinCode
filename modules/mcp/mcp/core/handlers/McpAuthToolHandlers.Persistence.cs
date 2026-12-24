@@ -121,62 +121,6 @@ public sealed partial class McpAuthToolHandlers {
         }
     }
 
-    /// <summary>
-    /// 保存当前所有认证配置到磁盘（全量覆盖）。
-    /// </summary>
-    private async Task SaveAuthStateAsync(CancellationToken ct) {
-        if (_authPersistenceFs is null || _authStateFilePath is null) return;
-
-        try {
-            var entries = new List<McpAuthEntry>();
-            foreach (var (name, provider) in _authProviders) {
-                var entry = BuildAuthEntryFromProvider(name, provider);
-                if (entry is not null) entries.Add(entry);
-            }
-
-            var data = new McpAuthStateData { AuthConfigs = entries };
-            await WriteAuthStateDataAsync(data, ct).ConfigureAwait(false);
-        } catch (Exception ex) {
-            _logger?.LogWarning(ex, "保存 MCP 认证状态失败");
-        }
-    }
-
-    /// <summary>
-    /// 从内存 provider 构建持久化记录（仅限可提取属性的类型）。
-    /// OAuth2 因属性私有，需在各方法中直接构建 entry 保存。
-    /// </summary>
-    private static McpAuthEntry? BuildAuthEntryFromProvider(string name, IMcpAuthProvider provider) {
-        var authType = provider.AuthType.ToString();
-
-        switch (provider) {
-            case ApiKeyAuthProvider keyProvider:
-            return new McpAuthEntry {
-                AuthName = name,
-                AuthType = authType,
-                ApiKey = keyProvider.ApiKey,
-                HeaderName = keyProvider.HeaderName
-            };
-
-            case BearerAuthProvider bearerProvider:
-            return new McpAuthEntry {
-                AuthName = name,
-                AuthType = authType,
-                Token = bearerProvider.Token
-            };
-
-            case BasicAuthProvider basicProvider:
-            return new McpAuthEntry {
-                AuthName = name,
-                AuthType = authType,
-                Username = basicProvider.Username,
-                Password = basicProvider.Password
-            };
-
-            default:
-            return null;
-        }
-    }
-
     private async Task<McpAuthStateData?> LoadAuthStateDataAsync() {
         if (_authPersistenceFs is null || _authStateFilePath is null) return null;
         var sourcePath = _authPersistenceFs.FileExists(_authStateFilePath)

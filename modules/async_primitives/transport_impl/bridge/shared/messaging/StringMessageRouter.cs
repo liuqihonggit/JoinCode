@@ -35,7 +35,7 @@ public sealed partial class StringMessageRouter : IMessageRouter {
     /// <param name="cancellationToken">取消令牌</param>
     public async Task ProcessMessageAsync(
         string messageJson,
-        Func<string, string?> messageIdExtractor,
+        Func<string, MessageId?> messageIdExtractor,
         CancellationToken cancellationToken = default) {
         try {
             var messageId = messageIdExtractor(messageJson);
@@ -46,7 +46,7 @@ public sealed partial class StringMessageRouter : IMessageRouter {
             }
 
             // 消息去重检查
-            if (!await _processedMessageIds.AddAsync(messageId, cancellationToken).ConfigureAwait(false)) {
+            if (!await _processedMessageIds.AddAsync(messageId.Value, cancellationToken).ConfigureAwait(false)) {
                 _logger?.LogDebug("[StringMessageRouter] 忽略重复消息: {MessageId}", messageId);
                 return;
             }

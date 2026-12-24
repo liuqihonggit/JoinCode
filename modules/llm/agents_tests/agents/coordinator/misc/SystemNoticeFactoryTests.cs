@@ -12,7 +12,7 @@ public sealed class SystemNoticeFactoryTests {
             msg.SenderId.Should().Be("system");
             msg.MessageType.Should().Be("system_notice");
             msg.TeamId.Should().Be(TeamId);
-            msg.MessageId.Should().NotBeNullOrEmpty();
+            msg.MessageId.IsEmpty.Should().BeFalse();
             msg.Content.Should().NotBeNullOrEmpty();
             msg.Timestamp.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
         }

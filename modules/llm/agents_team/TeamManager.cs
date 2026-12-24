@@ -673,9 +673,9 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         return TeamId.From($"team_{counter:D4}_{_clock.GetUtcNow():yyyyMMddHHmmss}");
     }
 
-    private string GenerateMessageId() {
+    private MessageId GenerateMessageId() {
         var counter = Interlocked.Increment(ref _messageCounter);
-        return $"msg_{counter:D6}_{_clock.GetUtcNow():yyyyMMddHHmmssfff}";
+        return MessageId.From($"msg_{counter:D6}_{_clock.GetUtcNow():yyyyMMddHHmmssfff}");
     }
 
     private void RecordTeamMetrics(string operation, bool isSuccess)
@@ -886,7 +886,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     /// </summary>
     public async Task<OperationResult<TeamInfo?>> RevokeMessageAsync(
         TeamId teamId,
-        string messageId,
+        MessageId messageId,
         string revokerId,
         string? reason = null,
         CancellationToken cancellationToken = default) {

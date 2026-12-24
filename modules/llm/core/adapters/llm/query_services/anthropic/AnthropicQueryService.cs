@@ -249,7 +249,7 @@ public sealed partial class AnthropicQueryService : QueryServiceBase {
     }
 
     private sealed class AnthropicStreamState {
-        internal string MessageId = string.Empty;
+        internal MessageId MessageId = MessageId.Empty;
         internal string ModelName = string.Empty;
         internal readonly Dictionary<int, (string Id, string Name, StringBuilder Arguments)> ToolCallAccumulator = new();
         internal readonly Dictionary<int, (ToolUseId ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)> ServerToolUseTracker = new();
@@ -264,7 +264,7 @@ public sealed partial class AnthropicQueryService : QueryServiceBase {
         switch (evt.Type) {
             case AnthropicStreamingEventType.MessageStart:
                 if (evt.Message != null) {
-                    state.MessageId = evt.Message.Id;
+                    state.MessageId = MessageId.From(evt.Message.Id);
                     state.ModelName = evt.Message.Model;
                     (state.TextDeltaMetadata, state.ThinkingDeltaMetadata) = BuildMessageStartMetadata(state.MessageId, state.ModelName);
                 }

@@ -110,14 +110,16 @@ public sealed partial class TransportManager : ITransportManager {
     /// <summary>
     /// 从 JSON 消息中提取消息 ID
     /// </summary>
-    private static string? ExtractMessageId(string messageJson) {
+    private static MessageId? ExtractMessageId(string messageJson) {
         try {
             var node = JsonNode.Parse(messageJson);
             if (node is not JsonObject obj)
                 return null;
 
-            if (obj.TryGetPropertyValue("id", out var idNode))
-                return idNode?.GetValue<string>();
+            if (obj.TryGetPropertyValue("id", out var idNode)) {
+                var id = idNode?.GetValue<string>();
+                return id is null ? null : MessageId.From(id);
+            }
 
             return null;
         } catch {

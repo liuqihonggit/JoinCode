@@ -13,7 +13,7 @@ public sealed class ChatRoomStateTests {
 
     private static TeamMessage CreateMessage(string messageId, DateTime? timestamp = null, MessageVisibility visibility = MessageVisibility.Public) {
         return new TeamMessage {
-            MessageId = messageId,
+            MessageId = MessageId.From(messageId),
             TeamId = TeamId.From("team_test"),
             SenderId = "sender",
             Content = $"消息 {messageId}",
@@ -78,11 +78,11 @@ public sealed class ChatRoomStateTests {
 
         removed.Should().Be(2);
         newState.MessageCount.Should().Be(3);
-        newState.Messages.Should().NotContainKey("msg0");
-        newState.Messages.Should().NotContainKey("msg1");
-        newState.Messages.Should().ContainKey("msg2");
-        newState.Messages.Should().ContainKey("msg3");
-        newState.Messages.Should().ContainKey("msg4");
+        newState.Messages.Should().NotContainKey(MessageId.From("msg0"));
+        newState.Messages.Should().NotContainKey(MessageId.From("msg1"));
+        newState.Messages.Should().ContainKey(MessageId.From("msg2"));
+        newState.Messages.Should().ContainKey(MessageId.From("msg3"));
+        newState.Messages.Should().ContainKey(MessageId.From("msg4"));
     }
 
     [Fact]
@@ -104,8 +104,8 @@ public sealed class ChatRoomStateTests {
 
         var messages = state.GetMessages();
 
-        messages[0].MessageId.Should().Be("new");
-        messages[1].MessageId.Should().Be("old");
+        messages[0].MessageId.Should().Be(MessageId.From("new"));
+        messages[1].MessageId.Should().Be(MessageId.From("old"));
     }
 
     [Fact]
@@ -131,9 +131,9 @@ public sealed class ChatRoomStateTests {
         var systemMsgs = state.GetMessages(MessageVisibility.System);
         var adminMsgs = state.GetMessages(MessageVisibility.AdminOnly);
 
-        publicMsgs.Should().ContainSingle(m => m.MessageId == "public1");
-        systemMsgs.Should().ContainSingle(m => m.MessageId == "system1");
-        adminMsgs.Should().ContainSingle(m => m.MessageId == "admin1");
+        publicMsgs.Should().ContainSingle(m => m.MessageId == MessageId.From("public1"));
+        systemMsgs.Should().ContainSingle(m => m.MessageId == MessageId.From("system1"));
+        adminMsgs.Should().ContainSingle(m => m.MessageId == MessageId.From("admin1"));
     }
 
     [Fact]

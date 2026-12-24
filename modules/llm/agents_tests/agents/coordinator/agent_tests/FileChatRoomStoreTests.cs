@@ -24,7 +24,7 @@ public sealed class FileChatRoomStoreTests : IDisposable {
         };
         for (var i = 0; i < messageCount; i++) {
             state = state.TryAddMessage(new TeamMessage {
-                MessageId = $"msg_{i:D4}",
+                MessageId = MessageId.From($"msg_{i:D4}"),
                 TeamId = id,
                 SenderId = "sender",
                 Content = $"消息 {i}",

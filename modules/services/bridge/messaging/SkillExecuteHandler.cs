@@ -36,7 +36,7 @@ public sealed class SkillExecuteHandler : IMessageHandler {
             var skill = await context.SkillService.GetSkillAsync(request.SkillName, cancellationToken).ConfigureAwait(false);
             if (skill == null) {
                 return new SkillExecuteResponse {
-                    Id = Guid.NewGuid().ToString("N"),
+                    Id = MessageId.New(),
                     Success = false,
                     Error = $"Skill not found: {request.SkillName}"
                 };
@@ -47,7 +47,7 @@ public sealed class SkillExecuteHandler : IMessageHandler {
             var result = await context.SkillService.ExecuteAsync(request.SkillName, parameters, ctx).ConfigureAwait(false);
 
             return new SkillExecuteResponse {
-                Id = Guid.NewGuid().ToString("N"),
+                Id = MessageId.New(),
                 Success = result.Success,
                 Result = result.Success ? JsonSerializer.SerializeToElement(new SkillOutputData { Output = result.Output }, BridgeJsonContext.Default.SkillOutputData) : null,
                 Error = result.ErrorMessage,
@@ -56,7 +56,7 @@ public sealed class SkillExecuteHandler : IMessageHandler {
         } catch (Exception ex) {
             context.Logger?.LogError(ex, "[SkillExecuteHandler] 技能执行失败: {SkillName}", request.SkillName);
             return new SkillExecuteResponse {
-                Id = Guid.NewGuid().ToString("N"),
+                Id = MessageId.New(),
                 Success = false,
                 Error = ex.Message
             };

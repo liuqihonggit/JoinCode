@@ -25,7 +25,7 @@ public sealed class PermissionContext {
     /// <summary>
     /// 消息ID
     /// </summary>
-    public string MessageId => ToolCall.MessageId;
+    public MessageId MessageId => ToolCall.MessageId;
 
     /// <summary>
     /// 工具使用ID
@@ -57,7 +57,7 @@ public sealed class PermissionContext {
     public PermissionContext(
         string toolName,
         Dictionary<string, JsonElement> input,
-        string messageId,
+        MessageId messageId,
         ToolUseId toolUseId,
         IPermissionLogger logger,
         IPermissionQueueOperations? queueOps = null,

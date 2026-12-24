@@ -39,8 +39,8 @@ public sealed class AuthHandler : ControlRequestHandlerBase {
         var validationResult = _jwtService.ValidateToken(token);
 
         return Task.FromResult(new ControlResponse {
-            Id = Guid.NewGuid().ToString("N"),
-            RequestId = RequestId.From(request.Id),
+            Id = MessageId.New(),
+            RequestId = RequestId.From(request.Id.Value),
             Success = validationResult.IsValid,
             Result = validationResult.IsValid
                 ? JsonSerializer.SerializeToElement(

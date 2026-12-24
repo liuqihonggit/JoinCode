@@ -13,6 +13,6 @@ public interface IMessageRouter : IAsyncDisposable {
     /// </summary>
     Task ProcessMessageAsync(
         string messageJson,
-        Func<string, string?> messageIdExtractor,
+        Func<string, MessageId?> messageIdExtractor,
         CancellationToken cancellationToken = default);
 }

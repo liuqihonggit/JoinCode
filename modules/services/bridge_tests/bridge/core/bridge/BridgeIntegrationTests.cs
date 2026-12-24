@@ -317,7 +317,7 @@ public sealed class BridgeIntegrationTests {
         await peerSessionManager.MarkConnectedAsync(session.SessionId).ConfigureAwait(true);
 
         // Act - 发送消息到对等节点
-        var testMessage = new PingMessage { Id = "peer-ping-001" };
+        var testMessage = new PingMessage { Id = MessageId.From("peer-ping-001") };
         await peerSessionManager.SendMessageToPeerAsync(session.SessionId, testMessage).ConfigureAwait(true);
 
         // Assert - 消息应被路由

@@ -38,7 +38,7 @@ public class CoordinatorHandlerClassifierTests {
             new CommandClassification(CommandCategory.ReadOnly, []));
         var queueOps = new StubQueueOps();
         var ctx = new PermissionContext(
-            "bash", MakeInput("ls -la"), "msg1", ToolUseId.From("tool1"),
+            "bash", MakeInput("ls -la"), MessageId.From("msg1"), ToolUseId.From("tool1"),
             new StubPermissionLogger(), queueOps);
 
         await using var handler = new CoordinatorHandler();
@@ -59,7 +59,7 @@ public class CoordinatorHandlerClassifierTests {
             new CommandClassification(CommandCategory.Destructive, [CommandRisk.FileDeletion], "rm detected"));
         var queueOps = new StubQueueOps();
         var ctx = new PermissionContext(
-            "bash", MakeInput("rm -rf /"), "msg1", ToolUseId.From("tool1"),
+            "bash", MakeInput("rm -rf /"), MessageId.From("msg1"), ToolUseId.From("tool1"),
             new StubPermissionLogger(), queueOps);
 
         await using var handler = new CoordinatorHandler();
@@ -80,7 +80,7 @@ public class CoordinatorHandlerClassifierTests {
             new CommandClassification(CommandCategory.Unknown, []));
         var queueOps = new StubQueueOps();
         var ctx = new PermissionContext(
-            "bash", MakeInput("npm run build"), "msg1", ToolUseId.From("tool1"),
+            "bash", MakeInput("npm run build"), MessageId.From("msg1"), ToolUseId.From("tool1"),
             new StubPermissionLogger(), queueOps);
 
         await using var handler = new CoordinatorHandler();
@@ -98,7 +98,7 @@ public class CoordinatorHandlerClassifierTests {
     public async Task HandleAsync_NoClassifier_ReturnsNull() {
         var queueOps = new StubQueueOps();
         var ctx = new PermissionContext(
-            "bash", MakeInput("ls -la"), "msg1", ToolUseId.From("tool1"),
+            "bash", MakeInput("ls -la"), MessageId.From("msg1"), ToolUseId.From("tool1"),
             new StubPermissionLogger(), queueOps);
 
         await using var handler = new CoordinatorHandler();
@@ -118,7 +118,7 @@ public class CoordinatorHandlerClassifierTests {
             new CommandClassification(CommandCategory.ReadOnly, []));
         var queueOps = new StubQueueOps();
         var ctx = new PermissionContext(
-            "fileedit", MakeInput("some file"), "msg1", ToolUseId.From("tool1"),
+            "fileedit", MakeInput("some file"), MessageId.From("msg1"), ToolUseId.From("tool1"),
             new StubPermissionLogger(), queueOps);
 
         await using var handler = new CoordinatorHandler();
@@ -138,7 +138,7 @@ public class CoordinatorHandlerClassifierTests {
             new CommandClassification(CommandCategory.ReadOnly, []));
         var queueOps = new StubQueueOps();
         var ctx = new PermissionContext(
-            "bash", MakeInput("ls -la"), "msg1", ToolUseId.From("tool1"),
+            "bash", MakeInput("ls -la"), MessageId.From("msg1"), ToolUseId.From("tool1"),
             new StubPermissionLogger(), queueOps);
 
         await using var handler = new CoordinatorHandler();
@@ -158,7 +158,7 @@ public class CoordinatorHandlerClassifierTests {
             new CommandClassification(CommandCategory.PathViolation, [CommandRisk.PathEscape], "path escape"));
         var queueOps = new StubQueueOps();
         var ctx = new PermissionContext(
-            "bash", MakeInput("cat /etc/passwd"), "msg1", ToolUseId.From("tool1"),
+            "bash", MakeInput("cat /etc/passwd"), MessageId.From("msg1"), ToolUseId.From("tool1"),
             new StubPermissionLogger(), queueOps);
 
         await using var handler = new CoordinatorHandler();

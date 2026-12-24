@@ -83,7 +83,7 @@ public sealed partial class MailboxPoller : IMailboxPoller, IAsyncDisposable {
 
                     if (unreadMessages.Count == 0) continue;
 
-                    var messageIds = new List<string>(unreadMessages.Count);
+                    var messageIds = new List<MessageId>(unreadMessages.Count);
 
                     for (var i = 0; i < unreadMessages.Count; i++) {
                         var mailboxMsg = unreadMessages[i];

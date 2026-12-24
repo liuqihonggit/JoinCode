@@ -58,7 +58,7 @@ public enum BridgeMessageType {
 public abstract class BridgeMessage {
     /// <summary>消息唯一标识</summary>
     [JsonPropertyName("id")]
-    public string Id { get; init; } = Guid.NewGuid().ToString("N");
+    public MessageId Id { get; init; } = MessageId.New();
 
     /// <summary>消息类型字符串</summary>
     [JsonPropertyName("type")]
@@ -350,7 +350,7 @@ public class EchoMessage : BridgeMessage {
 
     /// <summary>原始消息 ID</summary>
     [JsonPropertyName("original_message_id")]
-    public string OriginalMessageId { get; init; } = string.Empty;
+    public MessageId OriginalMessageId { get; init; } = MessageId.Empty;
 
     /// <summary>回显数据</summary>
     [JsonPropertyName("echo_data")]

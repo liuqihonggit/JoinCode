@@ -18,7 +18,7 @@ public sealed record ChatRoomState {
     public ImmutableHamTSet<AgentId> Members { get; init; } = ImmutableHamTSet<AgentId>.Empty;
 
     /// <summary>消息字典（MessageId → Message），O(1) 去重检查 + O(1) 按 MessageId 查找 — ADR 0109 决策10。</summary>
-    public ImmutableHamT<string, TeamMessage> Messages { get; init; } = ImmutableHamT<string, TeamMessage>.Empty;
+    public ImmutableHamT<MessageId, TeamMessage> Messages { get; init; } = ImmutableHamT<MessageId, TeamMessage>.Empty;
 
     /// <summary>按 Timestamp 升序排序的消息列表，O(1) 取最新/最旧 + O(limit) 逆序遍历 + O(log n) 二分法插入 — 制造排序条件提升检索效率。</summary>
     public ImmutableList<TeamMessage> MessagesByTime { get; init; } = ImmutableList<TeamMessage>.Empty;
@@ -72,7 +72,7 @@ public sealed record ChatRoomState {
     /// <param name="messageId">要替换的消息 ID</param>
     /// <param name="newMessage">新消息内容</param>
     /// <returns>新状态（消息不存在则返回原状态）</returns>
-    public ChatRoomState ReplaceMessage(string messageId, TeamMessage newMessage) {
+    public ChatRoomState ReplaceMessage(MessageId messageId, TeamMessage newMessage) {
         if (!Messages.TryGetValue(messageId, out var oldMessage)) return this;
         var newMessages = Messages.SetItem(messageId, newMessage);
         var oldIndex = MessagesByTime.IndexOf(oldMessage);

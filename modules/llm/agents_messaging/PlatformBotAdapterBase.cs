@@ -56,7 +56,7 @@ public abstract class PlatformBotAdapterBase<TConfig> : IPlatformBotAdapter {
     }
 
     /// <inheritdoc/>
-    public async ValueTask<string?> SendAsync(string targetId, string text, CancellationToken ct = default) {
+    public async ValueTask<MessageId?> SendAsync(string targetId, string text, CancellationToken ct = default) {
         if (_token is null) throw new InvalidOperationException("Adapter not started");
         if (Volatile.Read(ref _disposed) != 0) return null;
 
@@ -114,7 +114,7 @@ public abstract class PlatformBotAdapterBase<TConfig> : IPlatformBotAdapter {
     /// </summary>
     /// <param name="json">平台响应 JSON</param>
     /// <returns>消息 ID（失败返回 null）</returns>
-    protected abstract string? ExtractMessageId(string json);
+    protected abstract MessageId? ExtractMessageId(string json);
 
     /// <inheritdoc/>
     public ValueTask DisposeAsync() {

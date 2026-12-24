@@ -65,7 +65,7 @@ public static class SystemNoticeFactory {
         };
 
         return new TeamMessage {
-            MessageId = Guid.NewGuid().ToString("N"),
+            MessageId = MessageId.New(),
             TeamId = teamId,
             SenderId = "system",
             Content = content,

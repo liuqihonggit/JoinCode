@@ -151,7 +151,7 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
     /// 发送请求并等待响应
     /// </summary>
     public async Task<BridgeMessage?> SendRequestAsync(BridgeMessage request, TimeSpan? timeout = null, CancellationToken ct = default) {
-        using var scope = new BridgeRequestScope(this, RequestId.From(request.Id), timeout ?? _options.DefaultRequestTimeout, ct);
+        using var scope = new BridgeRequestScope(this, RequestId.From(request.Id.Value), timeout ?? _options.DefaultRequestTimeout, ct);
         await SendMessageAsync(request, scope.Token).ConfigureAwait(false);
         return await scope.ResponseTask.WaitAsync(scope.Token).ConfigureAwait(false);
     }
@@ -324,7 +324,7 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
 
         try {
             // 1. 消息去重检查
-            if (!await _processedMessageIds.AddAsync(message.Id).ConfigureAwait(false)) {
+            if (!await _processedMessageIds.AddAsync(message.Id.Value).ConfigureAwait(false)) {
                 _stats.RecordDuplicatesFiltered();
                 _logger?.LogDebug("[BridgeClient] 忽略重复消息: {MessageId}", message.Id);
                 return;

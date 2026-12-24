@@ -13,7 +13,7 @@ public sealed class ShakeMessagePollerHostedServiceTests {
 
     private static CoordinatorMessage CreateShakeMessage(string messageType = "shake")
         => new() {
-            MessageId = Guid.NewGuid().ToString("N"),
+            MessageId = MessageId.New(),
             FromAgentId = "bot-123",
             ToAgentId = "all-agents",
             MessageType = messageType,
@@ -53,7 +53,7 @@ public sealed class ShakeMessagePollerHostedServiceTests {
 
         shakeServiceMock.Verify(x => x.ShakeWindowAsync(It.IsAny<CancellationToken>()), Times.Once);
         mailboxMock.Verify(x => x.MarkAsReadAsync(AgentId.From("all-agents"), SessionId.From("shake-broadcast"),
-            It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()), Times.Once);
+            It.IsAny<IEnumerable<MessageId>>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class ShakeMessagePollerHostedServiceTests {
 
         shakeServiceMock.Verify(x => x.ShakeWindowAsync(It.IsAny<CancellationToken>()), Times.Never);
         mailboxMock.Verify(x => x.MarkAsReadAsync(It.IsAny<AgentId>(), It.IsAny<SessionId>(),
-            It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+            It.IsAny<IEnumerable<MessageId>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -119,6 +119,6 @@ public sealed class ShakeMessagePollerHostedServiceTests {
         await service.PollOnceAsync(CancellationToken.None);
 
         mailboxMock.Verify(x => x.MarkAsReadAsync(AgentId.From("all-agents"), SessionId.From("shake-broadcast"),
-            It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()), Times.Once);
+            It.IsAny<IEnumerable<MessageId>>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 }

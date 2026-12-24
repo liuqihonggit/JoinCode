@@ -102,7 +102,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         var createResult = await _teamManager.CreateTeamAsync("测试群", initialMembers: new List<string> { "sender" });
         var teamId = createResult.Data!.TeamId;
 
-        var revokeResult = await _teamManager.RevokeMessageAsync(teamId, "nonexistent_msg_id", "sender");
+        var revokeResult = await _teamManager.RevokeMessageAsync(teamId, MessageId.From("nonexistent_msg_id"), "sender");
 
         revokeResult.Success.Should().BeFalse();
         revokeResult.ErrorMessage.Should().Contain("不存在");
@@ -185,7 +185,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
             .Returns(() => ValueTask.FromResult<CoordinatorMessage>(null!));
 
         var privateMsg = new TeamMessage {
-            MessageId = Guid.NewGuid().ToString("N"),
+            MessageId = MessageId.New(),
             TeamId = teamId,
             SenderId = "sender",
             Content = "私信",
@@ -207,7 +207,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         SetTeamSession(teamId, SessionId.From("session1"));
 
         var hiddenMsg = new TeamMessage {
-            MessageId = Guid.NewGuid().ToString("N"),
+            MessageId = MessageId.New(),
             TeamId = teamId,
             SenderId = "sender",
             Content = "已撤回",

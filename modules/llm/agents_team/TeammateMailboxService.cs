@@ -113,14 +113,14 @@ public sealed partial class TeammateMailboxService : ServiceEntity, ITeammateMai
     /// <param name="ct">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
     public async ValueTask MarkAsReadAsync(
-        AgentId agentId, SessionId sessionId, IEnumerable<string> messageIds,
+        AgentId agentId, SessionId sessionId, IEnumerable<MessageId> messageIds,
         CancellationToken ct = default) {
         var filePath = GetMailboxFilePath(sessionId, agentId);
         if (!_fs.FileExists(filePath)) {
             return;
         }
 
-        var idSet = new HashSet<string>(messageIds);
+        var idSet = new HashSet<MessageId>(messageIds);
         if (idSet.Count == 0) return;
 
         var actor = GetOrCreateActor(sessionId, agentId);
@@ -240,9 +240,9 @@ public sealed partial class TeammateMailboxService : ServiceEntity, ITeammateMai
         return $"{sessionId}:{agentId}";
     }
 
-    private string GenerateMessageId() {
+    private MessageId GenerateMessageId() {
         var counter = Interlocked.Increment(ref _messageCounter);
-        return $"mail_{counter:D6}_{_clock.GetUtcNow():yyyyMMddHHmmssfff}";
+        return MessageId.From($"mail_{counter:D6}_{_clock.GetUtcNow():yyyyMMddHHmmssfff}");
     }
 
     private static void ValidateId(string id, string paramName) {

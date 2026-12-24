@@ -38,7 +38,7 @@ public class BridgeClientIntegrationTests : IAsyncLifetime {
         await using var handler = CreateMessageHandler();
 
         var initRequest = new InitializeRequest {
-            Id = Guid.NewGuid().ToString("N"),
+            Id = MessageId.New(),
             ProtocolVersion = "1.0",
             ClientInfo = new ClientInfo { Name = "test-client", Version = "1.0.0" }
         };
@@ -67,7 +67,7 @@ public class BridgeClientIntegrationTests : IAsyncLifetime {
         await using var handler = CreateMessageHandler(toolRegistry: toolRegistry);
 
         var toolsListRequest = new ToolsListRequest {
-            Id = Guid.NewGuid().ToString("N")
+            Id = MessageId.New()
         };
 
         // Act
@@ -97,7 +97,7 @@ public class BridgeClientIntegrationTests : IAsyncLifetime {
         await using var handler = CreateMessageHandler(toolRegistry: toolRegistry);
 
         var toolCallRequest = new ToolsCallRequest {
-            Id = Guid.NewGuid().ToString("N"),
+            Id = MessageId.New(),
             ToolName = "echo_tool",
             Arguments = new Dictionary<string, System.Text.Json.JsonElement> {
                 ["message"] = System.Text.Json.JsonDocument.Parse("\"Hello World\"").RootElement
@@ -126,7 +126,7 @@ public class BridgeClientIntegrationTests : IAsyncLifetime {
         await using var handler = CreateMessageHandler(skillService: skillService);
 
         var skillRequest = new SkillExecuteRequest {
-            Id = Guid.NewGuid().ToString("N"),
+            Id = MessageId.New(),
             SkillName = "non_existent_skill",
             Parameters = new Dictionary<string, System.Text.Json.JsonElement>()
         };
@@ -188,7 +188,7 @@ public class BridgeClientIntegrationTests : IAsyncLifetime {
         await using var handler = CreateMessageHandler(skillService: skillService);
 
         var skillRequest = new SkillExecuteRequest {
-            Id = Guid.NewGuid().ToString("N"),
+            Id = MessageId.New(),
             SkillName = "test_skill",
             Parameters = new Dictionary<string, System.Text.Json.JsonElement> {
                 ["input"] = System.Text.Json.JsonDocument.Parse("\"test_value\"").RootElement
@@ -215,7 +215,7 @@ public class BridgeClientIntegrationTests : IAsyncLifetime {
         // Arrange
         await using var handler = CreateMessageHandler();
 
-        var ping = new PingMessage { Id = Guid.NewGuid().ToString("N") };
+        var ping = new PingMessage { Id = MessageId.New() };
 
         // Act
         var response = await handler.HandleAsync(ping).ConfigureAwait(true);
@@ -231,7 +231,7 @@ public class BridgeClientIntegrationTests : IAsyncLifetime {
         await using var handler = CreateMessageHandler();
 
         var controlRequest = new ControlRequest {
-            Id = Guid.NewGuid().ToString("N"),
+            Id = MessageId.New(),
             Command = "ping"
         };
 
@@ -263,7 +263,7 @@ public class BridgeClientIntegrationTests : IAsyncLifetime {
         await using var handler = CreateMessageHandler(toolRegistry: toolRegistry, skillService: skillService);
 
         var controlRequest = new ControlRequest {
-            Id = Guid.NewGuid().ToString("N"),
+            Id = MessageId.New(),
             Command = "getStatus"
         };
 
@@ -284,7 +284,7 @@ public class BridgeClientIntegrationTests : IAsyncLifetime {
         await using var handler = CreateMessageHandler();
 
         var controlRequest = new ControlRequest {
-            Id = Guid.NewGuid().ToString("N"),
+            Id = MessageId.New(),
             Command = "unknown_command"
         };
 
@@ -308,14 +308,14 @@ public class BridgeClientIntegrationTests : IAsyncLifetime {
         // Arrange - Echo 消息在 TransportManager 层被过滤
         // 这里测试 EchoMessage 类型是否正确创建
         var echoMessage = new EchoMessage {
-            Id = Guid.NewGuid().ToString("N"),
-            OriginalMessageId = Guid.NewGuid().ToString("N"),
+            Id = MessageId.New(),
+            OriginalMessageId = MessageId.New(),
             EchoData = System.Text.Json.JsonDocument.Parse("{}").RootElement
         };
 
         // Assert
         echoMessage.Type.Should().Be("echo");
-        echoMessage.OriginalMessageId.Should().NotBeNullOrEmpty();
+        echoMessage.OriginalMessageId.IsEmpty.Should().BeFalse();
     }
 
     #endregion

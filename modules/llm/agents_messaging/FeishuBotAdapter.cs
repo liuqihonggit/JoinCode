@@ -45,7 +45,7 @@ public sealed class FeishuBotAdapter : PlatformBotAdapterBase<FeishuBotConfig> {
     }
 
     /// <inheritdoc/>
-    protected override string? ExtractMessageId(string json) {
+    protected override MessageId? ExtractMessageId(string json) {
         try {
             var dto = JsonSerializer.Deserialize(json, BotAdapterJsonContext.Default.FeishuMessageCallbackDto);
             return dto?.Data?.MessageId;
@@ -80,5 +80,5 @@ public sealed class FeishuMessageCallbackDto {
 public sealed class FeishuMessageCallbackDataDto {
     /// <summary>消息 ID。</summary>
     [JsonPropertyName("message_id")]
-    public string? MessageId { get; init; }
+    public MessageId? MessageId { get; init; }
 }

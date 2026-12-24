@@ -151,7 +151,7 @@ public class PermissionLoggerTests {
         var context = new PermissionLogContext {
             ToolName = "test_tool",
             Input = new Dictionary<string, JsonElement>(),
-            MessageId = "msg_123",
+            MessageId = MessageId.From("msg_123"),
             ToolUseId = ToolUseId.From("tool_use_123"),
             WaitingForUserPermissionMs = 1500
         };
@@ -174,7 +174,7 @@ public class PermissionLoggerTests {
                 ["path"] = JsonElementHelper.FromString("/test/path"),
                 ["command"] = JsonElementHelper.FromString("echo test")
             },
-            MessageId = "msg_123",
+            MessageId = MessageId.From("msg_123"),
             ToolUseId = ToolUseId.From("tool_use_123"),
             SandboxEnabled = true
         };

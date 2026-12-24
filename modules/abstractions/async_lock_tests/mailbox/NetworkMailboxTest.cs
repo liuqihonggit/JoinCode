@@ -153,9 +153,9 @@ internal sealed class MockPlatformBotAdapter : IPlatformBotAdapter {
     /// <param name="text">消息文本</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>消息 ID</returns>
-    public ValueTask<string?> SendAsync(string targetId, string text, CancellationToken ct = default) {
+    public ValueTask<MessageId?> SendAsync(string targetId, string text, CancellationToken ct = default) {
         SentMessages.Add((targetId, text));
-        return ValueTask.FromResult<string?>($"mock-msg-{SentMessages.Count}");
+        return ValueTask.FromResult<MessageId?>(MessageId.From($"mock-msg-{SentMessages.Count}"));
     }
 
     /// <summary>接收消息流</summary>

@@ -152,7 +152,7 @@ public sealed class AnthropicQueryServiceTests {
 
     [Fact]
     public void BuildRedactedThinkingMetadata_CarriesBothMarkers() {
-        var metadata = AnthropicQueryService.BuildRedactedThinkingMetadata("msg-1", "claude");
+        var metadata = AnthropicQueryService.BuildRedactedThinkingMetadata(MessageId.From("msg-1"), "claude");
 
         metadata.Should().ContainKey("thinking_content");
         metadata.Should().ContainKey("thinking_redacted");
@@ -818,7 +818,7 @@ public sealed class AnthropicQueryServiceTests {
             Content = JsonElementHelper.FromJson("""[{"title":"A","url":"https://a"},{"title":"B","url":"https://b"}]""")
         };
 
-        var metadata = AnthropicQueryService.BuildWebSearchResultMetadata(block, "msg-1", "claude");
+        var metadata = AnthropicQueryService.BuildWebSearchResultMetadata(block, MessageId.From("msg-1"), "claude");
 
         metadata["Id"].GetString().Should().Be("msg-1");
         metadata["Model"].GetString().Should().Be("claude");
@@ -836,7 +836,7 @@ public sealed class AnthropicQueryServiceTests {
             Content = JsonElementHelper.FromJson("""{"error_code":"timeout"}""")
         };
 
-        var metadata = AnthropicQueryService.BuildWebSearchResultMetadata(block, "m", "model");
+        var metadata = AnthropicQueryService.BuildWebSearchResultMetadata(block, MessageId.From("m"), "model");
 
         metadata.Should().ContainKey("search_error");
         metadata["search_error"].GetString().Should().Be("timeout");
@@ -850,7 +850,7 @@ public sealed class AnthropicQueryServiceTests {
             Content = null
         };
 
-        var metadata = AnthropicQueryService.BuildWebSearchResultMetadata(block, "m", "model");
+        var metadata = AnthropicQueryService.BuildWebSearchResultMetadata(block, MessageId.From("m"), "model");
 
         metadata.Should().HaveCount(4);
         metadata.Should().NotContainKey("search_links");
@@ -864,7 +864,7 @@ public sealed class AnthropicQueryServiceTests {
             Content = JsonElementHelper.FromJson("[]")
         };
 
-        var metadata = AnthropicQueryService.BuildWebSearchResultMetadata(block, "m", "model");
+        var metadata = AnthropicQueryService.BuildWebSearchResultMetadata(block, MessageId.From("m"), "model");
 
         metadata.Should().NotContainKey("search_links", "空数组无链接不写 search_links");
     }
@@ -877,7 +877,7 @@ public sealed class AnthropicQueryServiceTests {
             Id = null
         };
 
-        var metadata = AnthropicQueryService.BuildWebSearchResultMetadata(block, "m", "model");
+        var metadata = AnthropicQueryService.BuildWebSearchResultMetadata(block, MessageId.From("m"), "model");
 
         metadata["tool_use_id"].GetString().Should().Be("");
     }
@@ -956,7 +956,7 @@ public sealed class AnthropicQueryServiceTests {
 
     [Fact]
     public void BuildMessageStartMetadata_ContainsIdAndModelInBothDictionaries() {
-        var (text, thinking) = AnthropicQueryService.BuildMessageStartMetadata("msg-1", "test-model");
+        var (text, thinking) = AnthropicQueryService.BuildMessageStartMetadata(MessageId.From("msg-1"), "test-model");
 
         text["Id"].GetString().Should().Be("msg-1");
         text["Model"].GetString().Should().Be("test-model");
@@ -966,7 +966,7 @@ public sealed class AnthropicQueryServiceTests {
 
     [Fact]
     public void BuildMessageStartMetadata_ThinkingContainsThinkingContentFlag() {
-        var (_, thinking) = AnthropicQueryService.BuildMessageStartMetadata("msg-1", "test-model");
+        var (_, thinking) = AnthropicQueryService.BuildMessageStartMetadata(MessageId.From("msg-1"), "test-model");
 
         thinking.Should().ContainKey("thinking_content");
         thinking["thinking_content"].GetBoolean().Should().BeTrue();
@@ -974,14 +974,14 @@ public sealed class AnthropicQueryServiceTests {
 
     [Fact]
     public void BuildMessageStartMetadata_TextDoesNotContainThinkingContent() {
-        var (text, _) = AnthropicQueryService.BuildMessageStartMetadata("msg-1", "test-model");
+        var (text, _) = AnthropicQueryService.BuildMessageStartMetadata(MessageId.From("msg-1"), "test-model");
 
         text.Should().NotContainKey("thinking_content");
     }
 
     [Fact]
     public void BuildMessageStartMetadata_EmptyStrings_StillBuildsMetadata() {
-        var (text, thinking) = AnthropicQueryService.BuildMessageStartMetadata("", "");
+        var (text, thinking) = AnthropicQueryService.BuildMessageStartMetadata(MessageId.From(""), "");
 
         text["Id"].GetString().Should().Be("");
         thinking["Model"].GetString().Should().Be("");
@@ -989,7 +989,7 @@ public sealed class AnthropicQueryServiceTests {
 
     [Fact]
     public void BuildMessageStartMetadata_ReturnsFrozenDictionaries() {
-        var (text, thinking) = AnthropicQueryService.BuildMessageStartMetadata("msg-1", "test-model");
+        var (text, thinking) = AnthropicQueryService.BuildMessageStartMetadata(MessageId.From("msg-1"), "test-model");
 
         text.Should().BeAssignableTo<FrozenDictionary<string, JsonElement>>();
         thinking.Should().BeAssignableTo<FrozenDictionary<string, JsonElement>>();
@@ -1001,7 +1001,7 @@ public sealed class AnthropicQueryServiceTests {
 
     [Fact]
     public void BuildServerToolUseStartMetadata_ContainsAllRequiredFields() {
-        var metadata = AnthropicQueryService.BuildServerToolUseStartMetadata("msg-1", "test-model", ToolUseId.From("wsu-1"), "web_search");
+        var metadata = AnthropicQueryService.BuildServerToolUseStartMetadata(MessageId.From("msg-1"), "test-model", ToolUseId.From("wsu-1"), "web_search");
 
         metadata["Id"].GetString().Should().Be("msg-1");
         metadata["Model"].GetString().Should().Be("test-model");
@@ -1012,14 +1012,14 @@ public sealed class AnthropicQueryServiceTests {
 
     [Fact]
     public void BuildServerToolUseStartMetadata_HasExactlyFiveKeys() {
-        var metadata = AnthropicQueryService.BuildServerToolUseStartMetadata("m", "c", ToolUseId.From("id"), "name");
+        var metadata = AnthropicQueryService.BuildServerToolUseStartMetadata(MessageId.From("m"), "c", ToolUseId.From("id"), "name");
 
         metadata.Should().HaveCount(5);
     }
 
     [Fact]
     public void BuildServerToolUseStartMetadata_EmptyStrings_StillBuildsMetadata() {
-        var metadata = AnthropicQueryService.BuildServerToolUseStartMetadata("", "", ToolUseId.Empty, "");
+        var metadata = AnthropicQueryService.BuildServerToolUseStartMetadata(MessageId.From(""), "", ToolUseId.Empty, "");
 
         metadata["Id"].GetString().Should().Be("");
         metadata["tool_use_id"].GetString().Should().Be("");
@@ -1074,7 +1074,7 @@ public sealed class AnthropicQueryServiceTests {
         var delta = new AnthropicStreamingDelta { StopReason = AnthropicStopReason.EndTurn };
         var toolAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
 
-        var metadata = AnthropicQueryService.BuildMessageDeltaMetadata("msg-1", "test-model", delta, null, toolAccumulator);
+        var metadata = AnthropicQueryService.BuildMessageDeltaMetadata(MessageId.From("msg-1"), "test-model", delta, null, toolAccumulator);
 
         metadata["Id"].GetString().Should().Be("msg-1");
         metadata["Model"].GetString().Should().Be("test-model");
@@ -1087,7 +1087,7 @@ public sealed class AnthropicQueryServiceTests {
         var usage = new AnthropicUsage { InputTokens = 10, OutputTokens = 20 };
         var toolAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
 
-        var metadata = AnthropicQueryService.BuildMessageDeltaMetadata("msg-1", "test-model", delta, usage, toolAccumulator);
+        var metadata = AnthropicQueryService.BuildMessageDeltaMetadata(MessageId.From("msg-1"), "test-model", delta, usage, toolAccumulator);
 
         metadata.Should().ContainKey("Usage");
     }
@@ -1099,7 +1099,7 @@ public sealed class AnthropicQueryServiceTests {
             [1] = ("call-1", "get_weather", new StringBuilder("{\"city\":\"SF\"}"))
         };
 
-        var metadata = AnthropicQueryService.BuildMessageDeltaMetadata("msg-1", "test-model", delta, null, toolAccumulator);
+        var metadata = AnthropicQueryService.BuildMessageDeltaMetadata(MessageId.From("msg-1"), "test-model", delta, null, toolAccumulator);
 
         metadata.Should().ContainKey("AllToolCalls");
         metadata["AllToolCalls"].GetArrayLength().Should().Be(1);
@@ -1112,7 +1112,7 @@ public sealed class AnthropicQueryServiceTests {
             [1] = ("call-1", "tool", new StringBuilder("{}"))
         };
 
-        var metadata = AnthropicQueryService.BuildMessageDeltaMetadata("msg-1", "test-model", delta, null, toolAccumulator);
+        var metadata = AnthropicQueryService.BuildMessageDeltaMetadata(MessageId.From("msg-1"), "test-model", delta, null, toolAccumulator);
 
         metadata.Should().NotContainKey("AllToolCalls", "非 tool_use 停止原因不写 AllToolCalls");
     }
@@ -1122,7 +1122,7 @@ public sealed class AnthropicQueryServiceTests {
         var delta = new AnthropicStreamingDelta { StopReason = AnthropicStopReason.ToolUse };
         var toolAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
 
-        var metadata = AnthropicQueryService.BuildMessageDeltaMetadata("msg-1", "test-model", delta, null, toolAccumulator);
+        var metadata = AnthropicQueryService.BuildMessageDeltaMetadata(MessageId.From("msg-1"), "test-model", delta, null, toolAccumulator);
 
         metadata.Should().NotContainKey("AllToolCalls", "空累积器不写 AllToolCalls");
     }
@@ -1131,7 +1131,7 @@ public sealed class AnthropicQueryServiceTests {
     public void BuildMessageDeltaMetadata_NullDeltaAndUsage_StillBuildsBaseMetadata() {
         var toolAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
 
-        var metadata = AnthropicQueryService.BuildMessageDeltaMetadata("msg-1", "test-model", null, null, toolAccumulator);
+        var metadata = AnthropicQueryService.BuildMessageDeltaMetadata(MessageId.From("msg-1"), "test-model", null, null, toolAccumulator);
 
         metadata["Id"].GetString().Should().Be("msg-1");
         metadata["Model"].GetString().Should().Be("test-model");
@@ -1178,7 +1178,7 @@ public sealed class AnthropicQueryServiceTests {
         var toolAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
         var tracker = new Dictionary<int, (ToolUseId ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)>();
 
-        var result = AnthropicQueryService.TryBuildQueryUpdateStreamEvent(0, delta, toolAccumulator, tracker, "msg-1", "test-model");
+        var result = AnthropicQueryService.TryBuildQueryUpdateStreamEvent(0, delta, toolAccumulator, tracker, MessageId.From("msg-1"), "test-model");
 
         result.Should().BeNull("无 server_tool_use 追踪条目时返回 null");
     }
@@ -1191,7 +1191,7 @@ public sealed class AnthropicQueryServiceTests {
             [0] = (ToolUseId.From("wsu-1"), null, new StringBuilder(), 0)
         };
 
-        var result = AnthropicQueryService.TryBuildQueryUpdateStreamEvent(0, delta, toolAccumulator, tracker, "msg-1", "test-model");
+        var result = AnthropicQueryService.TryBuildQueryUpdateStreamEvent(0, delta, toolAccumulator, tracker, MessageId.From("msg-1"), "test-model");
 
         result.Should().BeNull("累积 JSON 不足 50 字符时不提取");
     }
@@ -1205,7 +1205,7 @@ public sealed class AnthropicQueryServiceTests {
             [0] = (ToolUseId.From("wsu-1"), null, new StringBuilder(), 0)
         };
 
-        var result = AnthropicQueryService.TryBuildQueryUpdateStreamEvent(0, delta, toolAccumulator, tracker, "msg-1", "test-model");
+        var result = AnthropicQueryService.TryBuildQueryUpdateStreamEvent(0, delta, toolAccumulator, tracker, MessageId.From("msg-1"), "test-model");
 
         result.Should().NotBeNull("应提取到 query 并返回 StreamEvent");
         result!.Metadata.Should().ContainKey("query_update");
@@ -1221,7 +1221,7 @@ public sealed class AnthropicQueryServiceTests {
             [0] = (ToolUseId.From("wsu-1"), extractedQuery, new StringBuilder(partialJson), partialJson.Length)
         };
 
-        var result = AnthropicQueryService.TryBuildQueryUpdateStreamEvent(0, delta, toolAccumulator, tracker, "msg-1", "test-model");
+        var result = AnthropicQueryService.TryBuildQueryUpdateStreamEvent(0, delta, toolAccumulator, tracker, MessageId.From("msg-1"), "test-model");
 
         result.Should().BeNull("query 未变化时不发事件");
     }
@@ -1235,7 +1235,7 @@ public sealed class AnthropicQueryServiceTests {
         };
         var tracker = new Dictionary<int, (ToolUseId ToolUseId, string? LastQuery, StringBuilder JsonBuilder, int LastExtractionLength)>();
 
-        AnthropicQueryService.TryBuildQueryUpdateStreamEvent(0, delta, toolAccumulator, tracker, "msg-1", "test-model");
+        AnthropicQueryService.TryBuildQueryUpdateStreamEvent(0, delta, toolAccumulator, tracker, MessageId.From("msg-1"), "test-model");
 
         toolAccumulator[0].Arguments.ToString().Should().Be(partialJson, "工具调用累积器应追加 partial json");
     }

@@ -12,7 +12,7 @@ public class PermissionContextTests {
     public void Constructor_ShouldSetProperties() {
         var toolName = "test_tool";
         var input = new Dictionary<string, JsonElement> { ["key"] = JsonElementHelper.FromString("value") };
-        var messageId = "msg_123";
+        var messageId = MessageId.From("msg_123");
         var toolUseId = ToolUseId.From("tool_use_123");
 
         var ctx = new PermissionContext(toolName, input, messageId, toolUseId, _logger);
@@ -211,7 +211,7 @@ public class PermissionContextTests {
         return new PermissionContext(
             "test_tool",
             new Dictionary<string, JsonElement> { ["key"] = JsonElementHelper.FromString("value") },
-            "msg_123",
+            MessageId.From("msg_123"),
             ToolUseId.From("tool_use_123"),
             _logger,
             queueOps,

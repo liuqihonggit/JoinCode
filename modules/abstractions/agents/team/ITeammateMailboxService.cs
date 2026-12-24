@@ -11,7 +11,7 @@ public interface ITeammateMailboxService {
     ValueTask<IReadOnlyList<MailboxMessage>> ReadSinceAsync(AgentId agentId, SessionId sessionId, int sinceLineIndex, CancellationToken ct = default);
 
     /// <summary>异步标记消息为已读。</summary>
-    ValueTask MarkAsReadAsync(AgentId agentId, SessionId sessionId, IEnumerable<string> messageIds, CancellationToken ct = default);
+    ValueTask MarkAsReadAsync(AgentId agentId, SessionId sessionId, IEnumerable<MessageId> messageIds, CancellationToken ct = default);
 
     /// <summary>异步获取未读消息数。</summary>
     ValueTask<int> GetUnreadCountAsync(AgentId agentId, SessionId sessionId, CancellationToken ct = default);

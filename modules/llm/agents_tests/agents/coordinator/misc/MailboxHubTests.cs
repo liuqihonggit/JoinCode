@@ -12,7 +12,7 @@ public sealed class MailboxHubTests {
     };
 
     private static MailboxMessage CreateMailboxMessage() => new() {
-        MessageId = "msg1",
+        MessageId = MessageId.From("msg1"),
         FromAgentId = "sender",
         ToAgentId = "agent1",
         MessageType = "text",

@@ -8,7 +8,7 @@ namespace JoinCode.Abstractions.Models.Agent;
 /// </summary>
 public sealed class CoordinatorMessage {
     /// <summary>消息唯一标识 — 自动生成 GUID，跨进程去重的唯一依据</summary>
-    public string MessageId { get; init; } = Guid.NewGuid().ToString("N");
+    public MessageId MessageId { get; init; } = MessageId.New();
     /// <summary>获取发送方智能体标识。</summary>
     public required string FromAgentId { get; init; }
     /// <summary>获取接收方智能体标识。</summary>

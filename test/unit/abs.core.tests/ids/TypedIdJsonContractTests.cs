@@ -810,6 +810,49 @@ public sealed class TypedIdJsonContractTests {
         parsed.Should().Be(SceneId.From("sc-y"));
         SceneId.Empty.Value.Should().Be("");
     }
+
+    internal sealed record MessageRef {
+        public MessageId MessageId { get; init; } = MessageId.Empty;
+        public MessageId? OptionalMessageId { get; init; }
+    }
+
+    [Fact]
+    public void MessageId_Serializes_AsBareString() {
+        var dto = new MessageRef { MessageId = MessageId.From("msg_001"), OptionalMessageId = null };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.MessageRef);
+        json.Should().Be("""{"messageId":"msg_001","optionalMessageId":null}""");
+    }
+
+    [Fact]
+    public void MessageId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"messageId":"m1","optionalMessageId":"m2"}""", PaneIdTestJsonContext.Default.MessageRef);
+        dto.Should().NotBeNull();
+        dto.MessageId.Should().Be(MessageId.From("m1"));
+        dto.OptionalMessageId.Should().Be(MessageId.From("m2"));
+        var empty = JsonSerializer.Deserialize("""{"messageId":"","optionalMessageId":null}""", PaneIdTestJsonContext.Default.MessageRef);
+        empty!.MessageId.Should().Be(MessageId.Empty);
+        empty.OptionalMessageId.Should().BeNull();
+    }
+
+    [Fact]
+    public void MessageId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"messageId":123}""", PaneIdTestJsonContext.Default.MessageRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void MessageId_FromParseTryParse_NormalizesBlank() {
+        MessageId.From(null).Should().Be(MessageId.Empty);
+        MessageId.From(" ").Should().Be(MessageId.Empty);
+        MessageId.Parse("msg-x").ToString().Should().Be("msg-x");
+        var parseBlank = () => MessageId.Parse(" ");
+        parseBlank.Should().Throw<ArgumentException>();
+        MessageId.TryParse(null, out _).Should().BeFalse();
+        MessageId.TryParse(" ", out _).Should().BeFalse();
+        MessageId.TryParse("msg-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(MessageId.From("msg-y"));
+        MessageId.New().Value.Should().HaveLength(32);
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -833,4 +876,5 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.SpanRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.EnvironmentRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.SceneRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.MessageRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

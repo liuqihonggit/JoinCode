@@ -13,10 +13,10 @@ public static class MemoryFreshnessNote {
     public static string MemoryAge(long mtimeMs) => JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.MemoryAge(mtimeMs);
 
     /// <inheritdoc cref="JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.FreshnessText"/>
-    public static string FreshnessText(long mtimeMs) => JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.FreshnessText(mtimeMs);
+    public static string FreshnessText(long mtimeMs, DateTimeOffset? recordedAt = null) => JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.FreshnessText(mtimeMs, recordedAt);
 
     /// <inheritdoc cref="JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.FreshnessNote"/>
-    public static string FreshnessNote(long mtimeMs) => JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.FreshnessNote(mtimeMs);
+    public static string FreshnessNote(long mtimeMs, DateTimeOffset? recordedAt = null) => JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.FreshnessNote(mtimeMs, recordedAt);
 
     /// <inheritdoc cref="JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.IsMemoryFile"/>
     public static bool IsMemoryFile(string filePath) => JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.IsMemoryFile(filePath);

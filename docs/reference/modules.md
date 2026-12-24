@@ -24,7 +24,7 @@
 | [`persistence`](#domain-persistence) | LSM树持久化 | 2（2 / 0） | — | `abstractions` | — |
 | [`plugins`](#domain-plugins) | 插件系统 | 3（2 / 1） | — | `abstractions`、`generators` | [params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml)（9 项） |
 | [`services`](#domain-services) | 服务层(桥接+浏览器+梦境+更新+沙箱) | 13（8 / 5） | `Hub`、`PerceptionDaemon`、`SandboxSatellite` | `abstractions`、`async_primitives`、`generators`、`guard`、`llm`、`plugins`、`storage` | [params-services.yaml](../../resources/config/feature_flags/params-services.yaml)（94 项） |
-| [`storage`](#domain-storage) | 存储+调度+下载 | 10（5 / 5） | — | `abstractions`、`composition`、`generators`、`guard`、`llm`、`mcp`、`persistence` | [params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml)（51 项） |
+| [`storage`](#domain-storage) | 存储+调度+下载 | 10（5 / 5） | — | `abstractions`、`composition`、`generators`、`guard`、`llm`、`mcp`、`persistence` | [params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml)（52 项） |
 | [`tools`](#domain-tools) | 辅助/非交付工具 | 26（21 / 5） | `CtorScanner`、`gh`、`OnnxEmbeddingVerify`、`rg`、`SimdVectorVerify` | `abstractions`、`generators`、`persistence`、`storage` | [params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml)（89 项） |
 | [`native_tui`](#domain-native_tui) | 原生终端界面（TUI） | 10（5 / 5） | — | — | — |
 | [`native_gui`](#domain-native_gui) | 原生桌面界面（GUI） | 4（2 / 2） | `NativeGui.Host` | `abstractions`、`apps`、`composition`、`generators`、`guard`、`storage` | [params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml)（31 项） |
@@ -407,7 +407,7 @@
 - **定位**：存储+调度+下载
 - **可执行入口**：—
 - **依赖域**：`abstractions`、`composition`、`generators`、`guard`、`llm`、`mcp`、`persistence`
-- **参数目录**：[params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml)（51 项）
+- **参数目录**：[params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml)（52 项）
 - **项目清单**：[`modules/storage/README.md`](../../modules/storage/README.md)
 
 | 工程 | 角色 | 说明 |

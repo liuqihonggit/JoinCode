@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **51** / 阈值 **6** / 参数 **1183** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **54** / 阈值 **6** / 参数 **1184** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -22,7 +22,7 @@
 | `perception` | 17 | [resources/config/feature_flags/params-perception.yaml](../../resources/config/feature_flags/params-perception.yaml) |
 | `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
 | `services` | 94 | [resources/config/feature_flags/params-services.yaml](../../resources/config/feature_flags/params-services.yaml) |
-| `storage` | 51 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
+| `storage` | 52 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
 | `tools` | 89 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
 
 ## 安全开关（flags）
@@ -74,6 +74,9 @@
 | `MetaMemoryWriteTool` | true | `JCC_META_MEMORY_WRITE_TOOL` | 启用 LLM 专用写工具 memory_meta_write（整篇覆盖+超限拒绝不落盘；关闭时工具拒绝写入，元记忆只读注入，TASK361） |
 | `MetaMemoryWriteGuard` | true | `JCC_META_MEMORY_WRITE_GUARD` | 写入防御链 guard-meta-memory 步骤拦截通用 file_write/file_edit 等改写元记忆路径（关闭不拦截，TASK361） |
 | `MetaMemoryTopicLayers` | true | `JCC_META_MEMORY_TOPIC_LAYERS` | 项目记忆索引+主题分层：每回合只注入 .jcc/memory/MEMORY.md 索引，正文按需读主题文件，写入口 memory_topic_write/archive（关闭回退扁平 .jcc/MEMORY.md，ADR 0249） |
+| `MemoryFreshness` | true | `JCC_MEMORY_FRESHNESS` | 记忆时效提示总开关（默认启用；关闭保持改造前 mtime 口径与既有提示语义，ADR 0251） |
+| `MemoryFreshnessJsonLedger` | true | `JCC_MEMORY_FRESHNESS_JSON_LEDGER` | 记忆时间 JSON 账本读写（默认启用；关闭只读文件 mtime，ADR 0251） |
+| `MemoryFreshnessPromptNotice` | true | `JCC_MEMORY_FRESHNESS_PROMPT_NOTICE` | 统一中文记忆时效提示（默认启用；关闭回退既有英文提示，ADR 0251） |
 | `MemoryWiring` | true | `JCC_MEMORY_WIRING` | 记忆模块接线修复总开关（默认启用；关闭回退修复前各接入点语义，TASK360） |
 | `MemoryWiringRememberSkill` | true | `JCC_MEMORY_WIRING_REMEMBER_SKILL` | remember 技能改用 memory_meta_write 并携带结构化参数（关闭回退旧技能定义，TASK360） |
 | `MemoryWiringPostSampling` | true | `JCC_MEMORY_WIRING_POST_SAMPLING` | Post-sampling 回调从 DI 自动注册到管理器（关闭不自动注册，TASK360） |
@@ -1197,7 +1200,7 @@
 | `V2BridgeConfig.UuidDedupBufferSize` | 2000 | `JCC_PARAM_V2_BRIDGE_CONFIG_UUID_DEDUP_BUFFER_SIZE` | 桥 v2 UUID 去重缓冲区大小 |
 | `WorkCcrV2RegisterMiddleware.DelayMs` | 2000 | `JCC_PARAM_WORK_CCR_V2_REGISTER_MIDDLEWARE_DELAY_MS` | WorkCcrV2RegisterMiddleware Delay（时长；默认 2 秒） |
 
-### storage（51）
+### storage（52）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1216,6 +1219,7 @@
 | `GoalHeartbeat.DurationMs` | 30000 | `JCC_PARAM_GOAL_HEARTBEAT_DURATION_MS` | GoalHeartbeat Duration（时长；默认 30 秒） |
 | `McpMonitorConfig.PollIntervalMs` | 5000 | `JCC_PARAM_MCP_MONITOR_CONFIG_POLL_INTERVAL_MS` | McpMonitorConfig PollInterval（时长；默认 5 秒） |
 | `MemoryAgeCalculator.MaxAgeMs` | 31536000000 | `JCC_PARAM_MEMORY_AGE_CALCULATOR_MAX_AGE_MS` | MemoryAgeCalculator MaxAge（时长；默认 365 天） |
+| `MemoryFreshness.MinAgeDays` | 1 | `JCC_PARAM_MEMORY_FRESHNESS_MIN_AGE_DAYS` | 记忆时效提示的最小天数门槛（默认 1，即已过天数 > 1 才提示；≤1 天视为新鲜不抖动，ADR 0251） |
 | `MemoryManagementToolHandlers.DefaultScanLimit` | 10 | `JCC_PARAM_MEMORY_MANAGEMENT_TOOL_HANDLERS_DEFAULT_SCAN_LIMIT` | 记忆扫描默认返回条数上限 |
 | `MemoryManagementToolHandlers.MaxContentPreviewChars` | 100 | `JCC_PARAM_MEMORY_MANAGEMENT_TOOL_HANDLERS_MAX_CONTENT_PREVIEW_CHARS` | 记忆内容预览展示最大字符数 |
 | `MemoryManagementToolHandlers.ProcessedIdsDisplayLimit` | 10 | `JCC_PARAM_MEMORY_MANAGEMENT_TOOL_HANDLERS_PROCESSED_IDS_DISPLAY_LIMIT` | 记忆清理已处理 ID 展示条数上限 |

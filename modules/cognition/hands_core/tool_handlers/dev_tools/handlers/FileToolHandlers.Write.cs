@@ -60,9 +60,15 @@ public partial class FileToolHandlers {
             toolResult.StructuredPatch = result.StructuredPatch.ToArray();
         }
 
-        // ── 统一写入后通知 — LSP 诊断清除 + LSP 文件变更 + 遥测 + 写入监听器 ──
-        _writeDefense.NotifyWriteComplete(result.FilePath, content, FileToolNameEnumConstants.FileWrite, FileOperationType.Write);
+        await NotifyWriteCompleteAndRecordAsync(result.FilePath, content, cancellationToken).ConfigureAwait(false);
         return toolResult;
+    }
+
+    private async Task NotifyWriteCompleteAndRecordAsync(string filePath, string content, CancellationToken ct) {
+        // 记忆写入时间登记（ADR 0251；首次登记为准，非记忆路径自动跳过）
+        await MemoryTimestampLedger.TryRecordAsync(_fs, _fs.GetCurrentDirectory(), filePath, "user", ct: ct).ConfigureAwait(false);
+        // 统一写入后通知 — LSP 诊断清除 + LSP 文件变更 + 遥测 + 写入监听器
+        _writeDefense.NotifyWriteComplete(filePath, content, FileToolNameEnumConstants.FileWrite, FileOperationType.Write);
     }
 
     private async Task<(ToolResult? Rejection, string ResolvedPath)> RunWriteDefenseAsync(

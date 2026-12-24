@@ -51,6 +51,7 @@ global using JoinCode.Abstractions.Security.Shell;
 global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Transport;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Utils.Diagnostics;
 global using System.Collections.Frozen;
 global using System.Collections.Immutable;
 global using System.ComponentModel.DataAnnotations;

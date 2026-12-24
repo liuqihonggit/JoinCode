@@ -192,4 +192,29 @@ public class MemoryRecallMiddlewareTests {
         text.Should().Contain("首行标题");
         text.Should().NotContain("\n第二行正文", "标题只取首行");
     }
+
+    [Fact]
+    public void Format_WithLedger_MarksOldRecallEntry() {
+        var recordedAt = DateTimeOffset.UtcNow.AddDays(-30);
+        var ledger = new MemoryTimestampLedger.Ledger(1, recordedAt, new[] {
+            new MemoryTimestampLedger.Entry(".jcc/memory/topic.md", recordedAt, "topic")
+        });
+        var hits = new List<Core.Memdir.DetailedScoredMemory> {
+            new() {
+                Memory = new Core.Memdir.MemoryEntry {
+                    Id = "m1",
+                    Type = Core.Memdir.MemoryType.User,
+                    Title = "旧缓存策略",
+                    Content = "本地文件缓存",
+                    Source = ".jcc/memory/topic.md",
+                },
+                RelevanceScore = 0.9,
+            },
+        };
+
+        var text = MemoryRecallMiddleware.Format(hits, ledger);
+
+        text.Should().Contain("旧缓存策略").And.Contain("[已过 30 天]");
+        MemoryRecallMiddleware.Format(hits).Should().NotContain("[已过");
+    }
 }

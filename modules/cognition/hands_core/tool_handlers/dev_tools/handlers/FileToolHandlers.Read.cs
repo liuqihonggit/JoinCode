@@ -60,7 +60,7 @@ public partial class FileToolHandlers {
         }
 
         var compactPrefix = _ctx.Edit.FileOperationConfig?.CompactLinePrefix ?? true;
-        var responseText = BuildReadResponseText(file_path, result, compactPrefix);
+        var responseText = await BuildReadResponseTextAsync(file_path, result, compactPrefix, cancellationToken).ConfigureAwait(false);
         return FinalizeReadSuccess(file_path, result, offset, limit, responseText);
     }
 
@@ -191,7 +191,7 @@ public partial class FileToolHandlers {
         return ToolResultBuilder.Error().WithText(tokenDiagnostic.FormattedMessage).WithDiagnostic(tokenDiagnostic).Build();
     }
 
-    private string BuildReadResponseText(string filePath, FileReadResult result, bool compactPrefix) {
+    private async Task<string> BuildReadResponseTextAsync(string filePath, FileReadResult result, bool compactPrefix, CancellationToken ct) {
         var numberedContent = AddLineNumbers(result.Content, result.StartLine, compactPrefix);
         var response = new StringBuilder(256);
         response.Append("<file_content");
@@ -205,10 +205,16 @@ public partial class FileToolHandlers {
             response.AppendLine();
         }
         response.AppendLine("</file_content>");
-        // 对齐 TS: FileReadTool — 记忆文件新鲜度提示
-        if (MemoryFreshnessNote.IsMemoryFile(filePath)) {
+        // ADR 0251 — 记忆文件时效提示（JSON 账本 recorded_at 优先，缺失回退 mtime）
+        if (JccFeatureFlags.MemoryFreshnessEnabled && MemoryFreshnessNote.IsMemoryFile(filePath)) {
             var mtimeMs = new DateTimeOffset(_fs.GetLastWriteTimeUtc(filePath)).ToUnixTimeMilliseconds();
-            var freshnessNote = MemoryFreshnessNote.FreshnessNote(mtimeMs);
+            DateTimeOffset? recordedAt = null;
+            if (JccFeatureFlags.MemoryFreshnessJsonLedgerEnabled) {
+                var cwd = _fs.GetCurrentDirectory();
+                var ledger = await MemoryTimestampLedger.ReadAsync(_fs, cwd, ct).ConfigureAwait(false);
+                recordedAt = MemoryTimestampLedger.FindRecordedAt(ledger, cwd, filePath);
+            }
+            var freshnessNote = MemoryFreshnessNote.FreshnessNote(mtimeMs, recordedAt);
             if (!string.IsNullOrEmpty(freshnessNote)) {
                 response.Append(freshnessNote);
             }

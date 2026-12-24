@@ -62,8 +62,17 @@ public sealed class MemoryFreshnessNoteTests {
     public void FreshnessText_TwoDaysOld_ReturnsWarning() {
         var twoDays = DateTimeOffset.UtcNow.AddDays(-2).ToUnixTimeMilliseconds();
         var text = MemoryFreshnessNote.FreshnessText(twoDays);
-        text.Should().Contain("2 days old");
-        text.Should().Contain("point-in-time observations");
+        text.Should().Contain("距今已过 2 天");
+        text.Should().Contain("记忆只是当时写下的线索，不是现状，也不是法律或规范");
+        text.Should().Contain("陈旧记忆可能影响当前工作");
+    }
+
+    [Fact]
+    public void FreshnessText_RecordedAt_TakesPrecedenceOverMtime() {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var recordedAt = DateTimeOffset.UtcNow.AddDays(-7);
+        var text = MemoryFreshnessNote.FreshnessText(now, recordedAt);
+        text.Should().Contain("距今已过 7 天");
     }
 
     [Fact]
@@ -77,7 +86,7 @@ public sealed class MemoryFreshnessNoteTests {
         var twoDays = DateTimeOffset.UtcNow.AddDays(-2).ToUnixTimeMilliseconds();
         var note = MemoryFreshnessNote.FreshnessNote(twoDays);
         note.Should().StartWith("<system-reminder>");
-        note.Should().Contain("2 days old");
+        note.Should().Contain("距今已过 2 天");
         note.Should().EndWith("</system-reminder>\n");
     }
 
@@ -94,5 +103,19 @@ public sealed class MemoryFreshnessNoteTests {
     [Fact]
     public void IsMemoryFile_RegularFile_ReturnsFalse() {
         MemoryFreshnessNote.IsMemoryFile("C:\\Users\\test\\project\\src\\Program.cs").Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsMemoryFile_ProjectMetaAndTopic_ReturnsTrue() {
+        var root = Environment.CurrentDirectory;
+        MemoryFreshnessNote.IsMemoryFile(Path.Combine(root, ".jcc", "MEMORY.md")).Should().BeTrue();
+        MemoryFreshnessNote.IsMemoryFile(Path.Combine(root, ".jcc", "memory", "MEMORY.md")).Should().BeTrue();
+        MemoryFreshnessNote.IsMemoryFile(Path.Combine(root, ".jcc", "memory", "topic.md")).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsMemoryFile_TimestampLedger_ReturnsFalse() {
+        var ledgerPath = Path.Combine(Environment.CurrentDirectory, ".jcc", "memory", "timestamps.json");
+        MemoryFreshnessNote.IsMemoryFile(ledgerPath).Should().BeFalse();
     }
 }

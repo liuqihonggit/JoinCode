@@ -361,3 +361,10 @@ parameters:
     fail_safe: true
     group: storage
     description: "项目记忆索引软提醒字节上限（UTF-8，默认 25600≈25KB；超过时注入附带精简提醒但不阻断写入，ADR 0249）"
+  - key: MemoryFreshness.MinAgeDays
+    env: JCC_PARAM_MEMORY_FRESHNESS_MIN_AGE_DAYS
+    type: int
+    default: 1
+    fail_safe: true
+    group: storage
+    description: "记忆时效提示的最小天数门槛（默认 1，即已过天数 > 1 才提示；≤1 天视为新鲜不抖动，ADR 0251）"

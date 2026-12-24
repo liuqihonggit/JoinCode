@@ -160,6 +160,8 @@ public static class MemoryTopicFiles {
         var document = MetaMemoryContract.BuildTopicDocument(normalizedTitle, normalizedSummary, type ?? "project", DateTimeOffset.UtcNow, body);
         await fs.WriteAllTextAsync(topicPath, document, Utf8NoBom, ct).ConfigureAwait(false);
         await fs.WriteAllTextAsync(indexPath, updatedIndex, Utf8NoBom, ct).ConfigureAwait(false);
+        await MemoryTimestampLedger.TryRecordAsync(fs, workingDirectory, topicPath, "topic", ct: ct).ConfigureAwait(false);
+        await MemoryTimestampLedger.TryRecordAsync(fs, workingDirectory, indexPath, "index", ct: ct).ConfigureAwait(false);
 
         var lines = MetaMemoryContract.CountLines(updatedIndex);
         var bytes = MetaMemoryContract.CountUtf8Bytes(updatedIndex);

@@ -30,18 +30,22 @@ public sealed partial class MemoryRecallMiddleware : ServiceEntity, IPreparePrep
     private readonly IMemoryManagementService? _memoryService;
     private readonly IChatContextManager? _contextManager;
     private readonly WorkflowConfig? _workflowConfig;
+    private readonly IFileSystem? _fs;
 
     /// <summary>构造查询期召回中间件。</summary>
     /// <param name="memoryService">记忆管理服务（无记忆子系统的宿主为 null → 恒不召回）。</param>
     /// <param name="contextManager">聊天上下文管理器（写动态系统消息的入口）。</param>
     /// <param name="workflowConfig">工作流配置（读 <c>MemoryAutoRecallEnabled</c>；null 视为开启）。</param>
+    /// <param name="fs">文件系统抽象（读取记忆时间账本；无注入时跳过账本标注）。</param>
     public MemoryRecallMiddleware(
         IMemoryManagementService? memoryService = null,
         IChatContextManager? contextManager = null,
-        WorkflowConfig? workflowConfig = null) {
+        WorkflowConfig? workflowConfig = null,
+        IFileSystem? fs = null) {
         _memoryService = memoryService;
         _contextManager = contextManager;
         _workflowConfig = workflowConfig;
+        _fs = fs;
     }
 
     /// <inheritdoc/>
@@ -109,7 +113,10 @@ public sealed partial class MemoryRecallMiddleware : ServiceEntity, IPreparePrep
             return null;
         }
 
-        var text = Format(hits);
+        var ledger = _fs is not null && JccFeatureFlags.MemoryFreshnessEnabled && JccFeatureFlags.MemoryFreshnessJsonLedgerEnabled
+            ? await MemoryTimestampLedger.ReadAsync(_fs, _fs.GetCurrentDirectory(), ct).ConfigureAwait(false)
+            : null;
+        var text = Format(hits, ledger);
         if (string.IsNullOrWhiteSpace(text)) {
             return null;
         }
@@ -119,7 +126,7 @@ public sealed partial class MemoryRecallMiddleware : ServiceEntity, IPreparePrep
     }
 
     /// <summary>格式化注入文本 —— 条数 ≤ <see cref="MaxMemories"/>、总字符 ≤ <see cref="MaxTotalChars"/>。</summary>
-    internal static string Format(IReadOnlyList<DetailedScoredMemory> hits) {
+    internal static string Format(IReadOnlyList<DetailedScoredMemory> hits, MemoryTimestampLedger.Ledger? ledger = null) {
         ArgumentNullException.ThrowIfNull(hits);
 
         var builder = new System.Text.StringBuilder();
@@ -127,12 +134,16 @@ public sealed partial class MemoryRecallMiddleware : ServiceEntity, IPreparePrep
 
         var used = 0;
         var count = 0;
+        var cwd = Environment.CurrentDirectory;
+        var minAgeDays = FeatureFlagCatalog.GetInt(JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.MinAgeDaysParameterKey);
         foreach (var hit in hits) {
             if (count >= MaxMemories) {
                 break;
             }
 
             var line = $"- {DescribeTitle(hit.Memory)}: {Truncate(hit.Memory.Content, MaxContentChars)}";
+            var ageTag = BuildAgeTag(hit.Memory.Source, ledger, cwd, minAgeDays);
+            if (ageTag.Length > 0) line = string.Concat(line, ageTag);
             if (used + line.Length + 1 > MaxTotalChars) {
                 break;
             }
@@ -143,6 +154,15 @@ public sealed partial class MemoryRecallMiddleware : ServiceEntity, IPreparePrep
         }
 
         return count == 0 ? string.Empty : builder.ToString().TrimEnd();
+    }
+
+    /// <summary>按记忆时间账本构建条内天数标记；无账本记录或不超门槛返回空字符串。</summary>
+    private static string BuildAgeTag(string? source, MemoryTimestampLedger.Ledger? ledger, string cwd, int minAgeDays) {
+        if (ledger is null || string.IsNullOrWhiteSpace(source)) return string.Empty;
+        var recordedAt = MemoryTimestampLedger.FindRecordedAt(ledger, cwd, source);
+        if (!recordedAt.HasValue) return string.Empty;
+        var days = JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.MemoryAgeDays(recordedAt.Value.ToUnixTimeMilliseconds());
+        return days > minAgeDays ? $" [已过 {days} 天]" : string.Empty;
     }
 
     /// <summary>标题优先取 <c>Title</c>，缺失时取内容首行前 40 字符。</summary>

@@ -2,9 +2,8 @@
 namespace JoinCode.Abstractions.Configuration.Settings;
 
 /// <summary>
-/// 记忆新鲜度提示
-/// 对齐 TS: memdir/memoryAge.ts — memoryFreshnessNote + memoryFreshnessText + memoryAge
-/// 在读取记忆文件时，如果文件超过1天，在输出前加一个 system-reminder 提示记忆可能过时
+/// 记忆新鲜度提示（ADR 0251 统一时效文案来源）
+/// 在读取记忆文件时计算已过天数，提示 AI 记忆只是线索而非现状和法律，陈旧记忆可能影响当前工作。
 /// </summary>
 public static class MemoryFreshnessNote {
     /// <summary>
@@ -12,9 +11,12 @@ public static class MemoryFreshnessNote {
     /// </summary>
     private const long MillisecondsPerDay = 86_400_000L;
 
+    /// <summary>记忆时效提示天数门槛参数键。</summary>
+    public const string MinAgeDaysParameterKey = "MemoryFreshness.MinAgeDays";
+
     /// <summary>
     /// 计算记忆年龄（天数）
-    /// 对齐 TS: memoryAgeDays — 向下取整，0=今天，1=昨天，2+=更早
+    /// 向下取整，0=今天，1=昨天，2+=更早
     /// </summary>
     public static int MemoryAgeDays(long mtimeMs) {
         var ageMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - mtimeMs;
@@ -23,7 +25,6 @@ public static class MemoryFreshnessNote {
 
     /// <summary>
     /// 人类可读的年龄字符串
-    /// 对齐 TS: memoryAge — "today" / "yesterday" / "N days ago"
     /// </summary>
     public static string MemoryAge(long mtimeMs) {
         var days = MemoryAgeDays(mtimeMs);
@@ -33,12 +34,23 @@ public static class MemoryFreshnessNote {
     }
 
     /// <summary>
-    /// 纯文本过时警告（超过1天的记忆）
-    /// 对齐 TS: memoryFreshnessText — 新鲜记忆返回空字符串
+    /// 纯文本过时警告（超过门槛天数的记忆）；<paramref name="recordedAt"/> 来自 JSON 时间账本，缺失时回退 mtime。
     /// </summary>
-    public static string FreshnessText(long mtimeMs) {
-        var days = MemoryAgeDays(mtimeMs);
-        if (days <= 1) return string.Empty;
+    public static string FreshnessText(long mtimeMs, DateTimeOffset? recordedAt = null) {
+        var effectiveMs = recordedAt?.ToUnixTimeMilliseconds() ?? mtimeMs;
+        var days = MemoryAgeDays(effectiveMs);
+        var minAgeDays = FeatureFlagCatalog.GetInt(MinAgeDaysParameterKey);
+        if (days <= minAgeDays) return string.Empty;
+
+        if (JccFeatureFlags.MemoryFreshnessEnabled && JccFeatureFlags.MemoryFreshnessPromptNoticeEnabled) {
+            var recordedDate = DateTimeOffset.FromUnixTimeMilliseconds(effectiveMs)
+                .ToUniversalTime()
+                .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return $"[记忆时效提醒] 这份记忆记录于 {recordedDate}，距今已过 {days} 天。" +
+                   "记忆只是当时写下的线索，不是现状，也不是法律或规范；陈旧记忆可能影响当前工作。" +
+                   "请以当前代码、配置、git 记录与实测为准核验后再据此行动，并按需更新或归档该记忆。";
+        }
+
         return $"This memory is {days} days old. " +
                "Memories are point-in-time observations, not live state — " +
                "claims about code behavior or file:line citations may be outdated. " +
@@ -46,42 +58,39 @@ public static class MemoryFreshnessNote {
     }
 
     /// <summary>
-    /// 包装在 system-reminder 标签中的过时提示
-    /// 对齐 TS: memoryFreshnessNote — 用于 FileReadTool 输出
-    /// 新鲜记忆（≤1天）返回空字符串
+    /// 包装在 system-reminder 标签中的过时提示，用于文件读取输出与每回合注入。
     /// </summary>
-    public static string FreshnessNote(long mtimeMs) {
-        var text = FreshnessText(mtimeMs);
+    public static string FreshnessNote(long mtimeMs, DateTimeOffset? recordedAt = null) {
+        var text = FreshnessText(mtimeMs, recordedAt);
         if (string.IsNullOrEmpty(text)) return string.Empty;
         return $"<system-reminder>{text}</system-reminder>\n";
     }
 
     /// <summary>
-    /// 检查文件路径是否为记忆文件
-    /// 对齐 TS: isAutoMemFile — 检查路径是否在记忆目录下
-    /// 记忆目录: ~/.jcc/memories/ 或 ~/.jcc/rules/ 或项目下的 .jcc/rules/
+    /// 检查文件路径是否为记忆文件（覆盖项目元记忆/索引/主题/规则与用户记忆/rules/memdir，排除时间账本本身）。
     /// </summary>
     public static bool IsMemoryFile(string filePath) {
         if (string.IsNullOrWhiteSpace(filePath)) return false;
+        if (string.Equals(Path.GetFileName(filePath), "timestamps.json", StringComparison.OrdinalIgnoreCase))
+            return false;
 
         var normalizedPath = Path.GetFullPath(filePath);
-
-        // ~/.jcc/memories/ 目录下的文件
-        var autoMemDir = Path.Combine(AppDataConstants.Paths.JccDirectory, "memories");
-        if (normalizedPath.StartsWith(autoMemDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        var cwd = Path.GetFullPath(Environment.CurrentDirectory);
+        var projectConfigDir = Path.Combine(cwd, AppDataConstants.Paths.ProjectConfigFolderName);
+        if (string.Equals(normalizedPath, Path.Combine(projectConfigDir, "MEMORY.md"), StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (IsUnder(normalizedPath, Path.Combine(projectConfigDir, "memory"))
+            || IsUnder(normalizedPath, Path.Combine(projectConfigDir, "rules")))
             return true;
 
-        // ~/.jcc/rules/ 目录下的文件
-        var rulesDir = Path.Combine(AppDataConstants.Paths.JccDirectory, AppDataConstants.RulesFolderName);
-        if (normalizedPath.StartsWith(rulesDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            return true;
+        var jccDir = AppDataConstants.Paths.JccDirectory;
+        return IsUnder(normalizedPath, Path.Combine(jccDir, "memories"))
+            || IsUnder(normalizedPath, Path.Combine(jccDir, "rules"))
+            || IsUnder(normalizedPath, Path.Combine(jccDir, "memdir"));
+    }
 
-        // 项目下的 .jcc/rules/ 目录 — 项目级目录固定 ".jcc"（AppDataFolder 可能是绝对路径）
-        var cwd = Environment.CurrentDirectory;
-        var projectRulesDir = Path.Combine(cwd, AppDataConstants.Paths.ProjectConfigFolderName, AppDataConstants.RulesFolderName);
-        if (normalizedPath.StartsWith(projectRulesDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        return false;
+    private static bool IsUnder(string fullPath, string directory) {
+        var dir = Path.GetFullPath(directory);
+        return fullPath.StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 }

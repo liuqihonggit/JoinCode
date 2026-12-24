@@ -52,6 +52,7 @@ public sealed class MetaMemoryService : ServiceEntity, IMetaMemoryService {
             _fs.CreateDirectory(directory);
 
         await _fs.WriteAllTextAsync(path, content, Utf8NoBom, ct).ConfigureAwait(false);
+        await MemoryTimestampLedger.TryRecordAsync(_fs, _fs.GetCurrentDirectory(), path, "meta", ct: ct).ConfigureAwait(false);
         var success = $"元记忆已写入：{charCount}/{maxChars} 字符（写入前 {previousCharCount} 字符），下一回合注入生效。";
         return new MetaMemoryWriteResult(true, charCount, maxChars, previousCharCount, success);
     }

@@ -47,7 +47,7 @@
 - 静态门禁（均 exit 0）：`Verify-DocMetadata.py`（224 份/222 ADR 索引对账通过）、`Verify-AdrNumbering.py`（243 ADR）、`Verify-TaskNumbering.py`（353 份）、`Verify-FeatureFlagCatalog.py`（50 开关/多级 29/1181 参数）、`Verify-EnvCatalog.py`（165 项）、`Verify-PromptYamlConsistency.py`（102 yml）、`Verify-PartCatalog.py`（nodes=276/services=940）、`Verify-ToolSurface.py`、`Verify-ToolExecutionPolicy.py`、`Verify-ToolParamNames.py`（36 项）、`Verify-ServiceClassification.py`（baseline=1091）、`Verify-NodeFactoryCoverage.py`、`Verify-NodeConsistency.py`、`Verify-JccaRegulation.py`、`Sync-OrgReferenceDocs.py --check`（5 份参考页最新）。
 - 未验证路径及原因：
   - 真实 LLM 端到端：本机环境变量 `DEEPSEEK_API_KEY` 被上游 HTTP 401 拒绝，TUI `/dream` 能到达 LLM 调用但无法获得补全；因此 Dream 的“LLM 输出 → 落盘”与 ExtractMemories 的真实 fork 执行只由单元测试覆盖，未取得真机端到端成功输出。
-  - `MetaMemory` 的旧验收证据（2K 截断/超限拒写/防绕过）沿用 TASK359，本轮改动仅把默认值从 false 改为 true 并重验注入关→开与顺序。
+  - `MetaMemory` 的旧验收证据（2K 截断/超限拒写/防绕过）沿用 TASK361，本轮改动仅把默认值从 false 改为 true 并重验注入关→开与顺序。
   - **注意**：`AgentMemoryService` 为纯设计边界收口，无代码行为改动。
 
 ## 同日补充：按 WorkBuddy 字数限制调整记忆预算并核对分层
@@ -75,7 +75,7 @@
 | `MetaMemoryService`（`MaxChars/CharCount/PreviousCharCount`）、`MetaMemoryToolHandlers`、`WriteDefenseService`、`MemoryCommand` | `memory_meta_write`、`guard-meta-memory`、`/memory` | 写/拒/防绕过/命令文案统一字符口径 | 真机 `mcp_call memory_meta_write` 默认 6/40000 字符成功；参数覆盖 `JCC_PARAM_META_MEMORY_MAX_CHARS=6` 下 7 字符拒写 `EXIT=1`、文件未创建；`/memory` 显示 `元记忆（项目常驻，上限 40000 字符）` |
 | 提取/Dream 提示词：`extract_memories.yml`、`ExtractMemoriesPromptTemplate`、`dream_consolidation.yml`、`ConsolidationPrompt`、`DreamMetaMemoryStore`、`RememberSkill` | `ExtractMemoriesCallback`、`/dream`、`remember` 技能 | 子代理/Dream 提示的占用与上限参数改为字符，超限消息为字符 | 真机 `mcp_call skill_execute remember` → `元记忆已写入：6/40000 字符（写入前 0 字符）`，下一回合注入 `used_chars="6" max_chars="40000"`；`ExtractMemoriesCallbackTests` 8/8、`DreamMetaMemoryStoreTests` + `DreamPluginTests` 13/13、`RememberSkillTests` 2/2 |
 | 相关记忆召回层 `MemoryRecallMiddleware.MaxTotalChars` 默认 2500 | 查询期自动召回动态系统消息 | 总字符预算与 WorkBuddy Dreaming 主题目录 2,500 字符对齐；仍 top 5、单条 240 字符摘要 | `MemoryRecallMiddlewareTests` 12/12（新增默认值断言 2500） |
-| 文档：ADR 0247/0248 同步字符口径与分层缺口 | 规范与后续开发 | 现行规则不再保留 2K 字节描述；历史 TASK359 保持当时记录 | 文档门禁与引用检查通过 |
+| 文档：ADR 0247/0248 同步字符口径与分层缺口 | 规范与后续开发 | 现行规则不再保留 2K 字节描述；历史 TASK361 保持当时记录 | 文档门禁与引用检查通过 |
 
 ### 真机二值验收表（字符预算）
 

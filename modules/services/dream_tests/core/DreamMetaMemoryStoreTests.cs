@@ -142,7 +142,7 @@ public sealed class DreamMetaMemoryStoreTests {
             .Use(new DreamRecordTurnMiddleware(registry, fs, config))
             .Build();
 
-        var ctx = new DreamContext { Request = new DreamRequest(), SessionIds = ["s1"], TaskId = "t1" };
+        var ctx = new DreamContext { Request = new DreamRequest(), SessionIds = ["s1"], TaskId = TaskId.From("t1") };
         await pipeline.ExecuteAsync(ctx, CancellationToken.None).ConfigureAwait(true);
 
         ctx.Result.Should().NotBeNull();

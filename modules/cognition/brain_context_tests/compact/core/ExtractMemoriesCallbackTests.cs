@@ -104,7 +104,7 @@ public sealed class ExtractMemoriesCallbackTests {
             ForkOptions? captured = null;
             forkMock.Setup(f => f.ForkAsync(It.IsAny<ForkOptions>(), It.IsAny<CancellationToken>()))
                 .Callback<ForkOptions, CancellationToken>((o, _) => captured = o)
-                .ReturnsAsync(new ForkResult { ForkId = "fork-1", State = ForkState.Completed });
+                .ReturnsAsync(new ForkResult { ForkId = ForkId.From("fork-1"), State = ForkState.Completed });
 
             await using var callback = CreateCallback(fs, forkMock.Object);
             await callback.OnPostSamplingAsync(CreateContext()).ConfigureAwait(true);
@@ -135,7 +135,7 @@ public sealed class ExtractMemoriesCallbackTests {
             ForkOptions? captured = null;
             forkMock.Setup(f => f.ForkAsync(It.IsAny<ForkOptions>(), It.IsAny<CancellationToken>()))
                 .Callback<ForkOptions, CancellationToken>((o, _) => captured = o)
-                .ReturnsAsync(new ForkResult { ForkId = "fork-1", State = ForkState.Completed });
+                .ReturnsAsync(new ForkResult { ForkId = ForkId.From("fork-1"), State = ForkState.Completed });
 
             await using var callback = CreateCallback(fs, forkMock.Object);
             await callback.OnPostSamplingAsync(CreateContext()).ConfigureAwait(true);

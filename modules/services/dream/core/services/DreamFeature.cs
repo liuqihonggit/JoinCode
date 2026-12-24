@@ -179,7 +179,7 @@ public sealed partial class DreamFeature : ServiceEntity, IDreamFeature {
     }
 
     private async Task<(string TurnText, IReadOnlyList<string> TouchedPaths)> PersistMetaMemoryAsync(
-        string taskId, string consolidationResult, CancellationToken cancellationToken) {
+        TaskId taskId, string consolidationResult, CancellationToken cancellationToken) {
         if (_fileSystem is null) {
             throw new InvalidOperationException("Dream 元记忆落盘需要 IFileSystem");
         }

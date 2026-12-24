@@ -20,7 +20,7 @@ public sealed class CrossChannelVisibilityE2ETests {
 
     private static async Task SetupHubAsync(
         MailboxHub hub, InProcessMailbox inProcess, InProcessMailbox namedPipe,
-        params (string AgentId, MailboxKind Kind, ChatRoomRole Role)[] agents) {
+        params (AgentId AgentId, MailboxKind Kind, ChatRoomRole Role)[] agents) {
         foreach (var (agentId, kind, role) in agents) {
             if (kind == MailboxKind.InProcess)
                 inProcess.RegisterAgent(agentId);
@@ -41,10 +41,10 @@ public sealed class CrossChannelVisibilityE2ETests {
         hub.RegisterChannel(MailboxKind.NamedPipe, namedPipeMailbox);
 
         await SetupHubAsync(hub, inProcessMailbox, namedPipeMailbox,
-            ("admin_inproc", MailboxKind.InProcess, ChatRoomRole.Admin),
-            ("member_inproc", MailboxKind.InProcess, ChatRoomRole.Member),
-            ("admin_pipe", MailboxKind.NamedPipe, ChatRoomRole.Owner),
-            ("member_pipe", MailboxKind.NamedPipe, ChatRoomRole.Member));
+            (AgentId.From("admin_inproc"), MailboxKind.InProcess, ChatRoomRole.Admin),
+            (AgentId.From("member_inproc"), MailboxKind.InProcess, ChatRoomRole.Member),
+            (AgentId.From("admin_pipe"), MailboxKind.NamedPipe, ChatRoomRole.Owner),
+            (AgentId.From("member_pipe"), MailboxKind.NamedPipe, ChatRoomRole.Member));
 
         var message = new CoordinatorMessage {
             FromAgentId = "sender",
@@ -58,10 +58,10 @@ public sealed class CrossChannelVisibilityE2ETests {
         await inProcessMailbox.WaitForCommandsDrainedAsync();
         await namedPipeMailbox.WaitForCommandsDrainedAsync();
 
-        var adminInProcMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync("admin_inproc", CancellationToken.None));
-        var adminPipeMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync("admin_pipe", CancellationToken.None));
-        var memberInProcMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync("member_inproc", CancellationToken.None));
-        var memberPipeMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync("member_pipe", CancellationToken.None));
+        var adminInProcMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync(AgentId.From("admin_inproc"), CancellationToken.None));
+        var adminPipeMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync(AgentId.From("admin_pipe"), CancellationToken.None));
+        var memberInProcMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync(AgentId.From("member_inproc"), CancellationToken.None));
+        var memberPipeMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync(AgentId.From("member_pipe"), CancellationToken.None));
 
         adminInProcMsgs.Should().HaveCount(1);
         adminInProcMsgs[0].Content.Should().Be("管理员通知");
@@ -80,9 +80,9 @@ public sealed class CrossChannelVisibilityE2ETests {
         hub.RegisterChannel(MailboxKind.NamedPipe, namedPipeMailbox);
 
         await SetupHubAsync(hub, inProcessMailbox, namedPipeMailbox,
-            ("agent_a", MailboxKind.InProcess, ChatRoomRole.Member),
-            ("agent_b", MailboxKind.NamedPipe, ChatRoomRole.Member),
-            ("agent_c", MailboxKind.InProcess, ChatRoomRole.Member));
+            (AgentId.From("agent_a"), MailboxKind.InProcess, ChatRoomRole.Member),
+            (AgentId.From("agent_b"), MailboxKind.NamedPipe, ChatRoomRole.Member),
+            (AgentId.From("agent_c"), MailboxKind.InProcess, ChatRoomRole.Member));
 
         var message = new CoordinatorMessage {
             FromAgentId = "agent_a",
@@ -96,8 +96,8 @@ public sealed class CrossChannelVisibilityE2ETests {
         await inProcessMailbox.WaitForCommandsDrainedAsync();
         await namedPipeMailbox.WaitForCommandsDrainedAsync();
 
-        var agentBMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync("agent_b", CancellationToken.None));
-        var agentCMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync("agent_c", CancellationToken.None));
+        var agentBMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync(AgentId.From("agent_b"), CancellationToken.None));
+        var agentCMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync(AgentId.From("agent_c"), CancellationToken.None));
 
         agentBMsgs.Should().HaveCount(1);
         agentBMsgs[0].Content.Should().Be("私信");
@@ -113,8 +113,8 @@ public sealed class CrossChannelVisibilityE2ETests {
         hub.RegisterChannel(MailboxKind.NamedPipe, namedPipeMailbox);
 
         await SetupHubAsync(hub, inProcessMailbox, namedPipeMailbox,
-            ("agent_a", MailboxKind.InProcess, ChatRoomRole.Member),
-            ("agent_b", MailboxKind.NamedPipe, ChatRoomRole.Member));
+            (AgentId.From("agent_a"), MailboxKind.InProcess, ChatRoomRole.Member),
+            (AgentId.From("agent_b"), MailboxKind.NamedPipe, ChatRoomRole.Member));
 
         var message = new CoordinatorMessage {
             FromAgentId = "agent_a",
@@ -128,8 +128,8 @@ public sealed class CrossChannelVisibilityE2ETests {
         await inProcessMailbox.WaitForCommandsDrainedAsync();
         await namedPipeMailbox.WaitForCommandsDrainedAsync();
 
-        var agentAMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync("agent_a", CancellationToken.None));
-        var agentBMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync("agent_b", CancellationToken.None));
+        var agentAMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync(AgentId.From("agent_a"), CancellationToken.None));
+        var agentBMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync(AgentId.From("agent_b"), CancellationToken.None));
 
         agentAMsgs.Should().BeEmpty();
         agentBMsgs.Should().BeEmpty();
@@ -144,8 +144,8 @@ public sealed class CrossChannelVisibilityE2ETests {
         hub.RegisterChannel(MailboxKind.NamedPipe, namedPipeMailbox);
 
         await SetupHubAsync(hub, inProcessMailbox, namedPipeMailbox,
-            ("agent_inproc", MailboxKind.InProcess, ChatRoomRole.Member),
-            ("agent_pipe", MailboxKind.NamedPipe, ChatRoomRole.Member));
+            (AgentId.From("agent_inproc"), MailboxKind.InProcess, ChatRoomRole.Member),
+            (AgentId.From("agent_pipe"), MailboxKind.NamedPipe, ChatRoomRole.Member));
 
         var message = new CoordinatorMessage {
             FromAgentId = "sender",
@@ -159,8 +159,8 @@ public sealed class CrossChannelVisibilityE2ETests {
         await inProcessMailbox.WaitForCommandsDrainedAsync();
         await namedPipeMailbox.WaitForCommandsDrainedAsync();
 
-        var inProcMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync("agent_inproc", CancellationToken.None));
-        var pipeMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync("agent_pipe", CancellationToken.None));
+        var inProcMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync(AgentId.From("agent_inproc"), CancellationToken.None));
+        var pipeMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync(AgentId.From("agent_pipe"), CancellationToken.None));
 
         inProcMsgs.Should().HaveCount(1);
         inProcMsgs[0].Content.Should().Be("公开广播");
@@ -177,8 +177,8 @@ public sealed class CrossChannelVisibilityE2ETests {
         hub.RegisterChannel(MailboxKind.NamedPipe, namedPipeMailbox);
 
         await SetupHubAsync(hub, inProcessMailbox, namedPipeMailbox,
-            ("agent_inproc", MailboxKind.InProcess, ChatRoomRole.Member),
-            ("agent_pipe", MailboxKind.NamedPipe, ChatRoomRole.Member));
+            (AgentId.From("agent_inproc"), MailboxKind.InProcess, ChatRoomRole.Member),
+            (AgentId.From("agent_pipe"), MailboxKind.NamedPipe, ChatRoomRole.Member));
 
         var message = new CoordinatorMessage {
             FromAgentId = "system",
@@ -192,8 +192,8 @@ public sealed class CrossChannelVisibilityE2ETests {
         await inProcessMailbox.WaitForCommandsDrainedAsync();
         await namedPipeMailbox.WaitForCommandsDrainedAsync();
 
-        var inProcMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync("agent_inproc", CancellationToken.None));
-        var pipeMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync("agent_pipe", CancellationToken.None));
+        var inProcMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync(AgentId.From("agent_inproc"), CancellationToken.None));
+        var pipeMsgs = await ReceiveWithTimeoutAsync(hub.ReceiveAsync(AgentId.From("agent_pipe"), CancellationToken.None));
 
         inProcMsgs.Should().HaveCount(1);
         inProcMsgs[0].Content.Should().Be("成员加入");

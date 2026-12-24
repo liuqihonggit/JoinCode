@@ -202,7 +202,7 @@ internal sealed class TaskExecutor {
 
         var cleanupTasks = agentIds.Select(async agentId => {
             try {
-                await _agentCoordinator.DisposeAgentAsync(agentId).ConfigureAwait(false);
+                await _agentCoordinator.DisposeAgentAsync(AgentId.From(agentId)).ConfigureAwait(false);
             } catch (Exception ex) {
                 _logger?.LogWarning(ex, L.T(StringKey.CleanupAgentFailedLog, agentId));
             }

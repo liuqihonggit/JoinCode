@@ -10,7 +10,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     private readonly AgentStateMachine _stateMachine;
     private readonly IToolLifecycleKiller? _toolLifecycleKiller;
     private readonly IAgentFactory _agentFactory;
-    private ImmutableHamT<string, AgentEntry> _entries = ImmutableHamT<string, AgentEntry>.Empty;
+    private ImmutableHamT<AgentId, AgentEntry> _entries = ImmutableHamT<AgentId, AgentEntry>.Empty;
     private readonly SubAgentLivenessOptions? _livenessOptions;
     private int _agentCounter;
 
@@ -50,7 +50,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     /// 原子添加新 agent 条目 — 无锁 CAS 循环
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void AddEntry(string agentId, IAgent agent) {
+    private void AddEntry(AgentId agentId, IAgent agent) {
         while (true) {
             var current = _entries;
             var updated = current.Add(agentId, new AgentEntry(agent));
@@ -62,7 +62,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     /// 原子更新 agent 条目 — 无锁 CAS 循环，updater 接收当前条目返回新条目
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void UpdateEntry(string agentId, Func<AgentEntry, AgentEntry> updater) {
+    private void UpdateEntry(AgentId agentId, Func<AgentEntry, AgentEntry> updater) {
         while (true) {
             var current = _entries;
             if (!current.TryGetValue(agentId, out var existing)) return;
@@ -93,7 +93,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
             goalId: options?.GoalId,
             graphNodeId: options?.GraphNodeId,
             customUniqueId: customUniqueId);
-        var agentId = agent.ObjectId.UniqueId;
+        var agentId = AgentId.From(agent.ObjectId.UniqueId);
 
         AddEntry(agentId, agent);
         _stateMachine.RegisterAgent(agentId, task, options);
@@ -120,41 +120,41 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     /// 执行单个Agent
     /// </summary>
     public async Task<SubAgentResult> ExecuteAsync(IAgent agent, CancellationToken cancellationToken = default) {
-        if (!await _stateMachine.TryTransitionAsync(agent.ObjectId.UniqueId, TaskExecutionStatus.Running, "开始执行", cancellationToken).ConfigureAwait(false)) {
-            return CreateErrorResult(agent.ObjectId.UniqueId, "Agent状态不允许执行");
+        if (!await _stateMachine.TryTransitionAsync(AgentId.From(agent.ObjectId.UniqueId), TaskExecutionStatus.Running, "开始执行", cancellationToken).ConfigureAwait(false)) {
+            return CreateErrorResult(AgentId.From(agent.ObjectId.UniqueId), "Agent状态不允许执行");
         }
 
         try {
-            _logger?.LogInformation("[AgentLifecycleManager] 开始执行Agent {AgentId}", agent.ObjectId.UniqueId);
+            _logger?.LogInformation("[AgentLifecycleManager] 开始执行Agent {AgentId}", AgentId.From(agent.ObjectId.UniqueId));
 
             var timeoutSeconds = _livenessOptions?.AgentTimeoutSeconds ?? 0;
             if (timeoutSeconds > 0)
                 _logger?.LogDebug("[AgentLifecycleManager] Agent {AgentId} 启用 L1 超时保护: {Timeout}s",
-                    agent.ObjectId.UniqueId, timeoutSeconds);
+                    AgentId.From(agent.ObjectId.UniqueId), timeoutSeconds);
             var result = timeoutSeconds > 0
                 ? await ExecuteWithTimeoutAsync(agent, timeoutSeconds, cancellationToken).ConfigureAwait(false)
                 : await agent.ExecuteAsync(cancellationToken).ConfigureAwait(false);
 
-            UpdateEntry(agent.ObjectId.UniqueId, e => e with { Result = result });
+            UpdateEntry(AgentId.From(agent.ObjectId.UniqueId), e => e with { Result = result });
 
             var finalState = result.IsSuccess ? TaskExecutionStatus.Completed : TaskExecutionStatus.Failed;
-            await _stateMachine.TryTransitionAsync(agent.ObjectId.UniqueId, finalState, result.Error, cancellationToken).ConfigureAwait(false);
+            await _stateMachine.TryTransitionAsync(AgentId.From(agent.ObjectId.UniqueId), finalState, result.Error, cancellationToken).ConfigureAwait(false);
 
             _logger?.LogInformation("[AgentLifecycleManager] Agent {AgentId} 执行完成，状态: {State}",
-                agent.ObjectId.UniqueId, finalState);
+                AgentId.From(agent.ObjectId.UniqueId), finalState);
 
             return result;
         } catch (TimeoutException ex) {
-            _logger?.LogWarning("[AgentLifecycleManager] Agent {AgentId} 执行超时: {Message}", agent.ObjectId.UniqueId, ex.Message);
-            await _stateMachine.TryTransitionAsync(agent.ObjectId.UniqueId, TaskExecutionStatus.Cancelled, ex.Message, cancellationToken).ConfigureAwait(false);
-            return CreateErrorResult(agent.ObjectId.UniqueId, ex.Message);
+            _logger?.LogWarning("[AgentLifecycleManager] Agent {AgentId} 执行超时: {Message}", AgentId.From(agent.ObjectId.UniqueId), ex.Message);
+            await _stateMachine.TryTransitionAsync(AgentId.From(agent.ObjectId.UniqueId), TaskExecutionStatus.Cancelled, ex.Message, cancellationToken).ConfigureAwait(false);
+            return CreateErrorResult(AgentId.From(agent.ObjectId.UniqueId), ex.Message);
         } catch (OperationCanceledException) {
-            await _stateMachine.TryTransitionAsync(agent.ObjectId.UniqueId, TaskExecutionStatus.Cancelled, "任务被取消", cancellationToken).ConfigureAwait(false);
-            return CreateErrorResult(agent.ObjectId.UniqueId, "任务被取消");
+            await _stateMachine.TryTransitionAsync(AgentId.From(agent.ObjectId.UniqueId), TaskExecutionStatus.Cancelled, "任务被取消", cancellationToken).ConfigureAwait(false);
+            return CreateErrorResult(AgentId.From(agent.ObjectId.UniqueId), "任务被取消");
         } catch (Exception ex) {
-            _logger?.LogError(ex, "[AgentLifecycleManager] Agent {AgentId} 执行失败", agent.ObjectId.UniqueId);
-            await _stateMachine.TryTransitionAsync(agent.ObjectId.UniqueId, TaskExecutionStatus.Failed, ex.Message, cancellationToken).ConfigureAwait(false);
-            return CreateErrorResult(agent.ObjectId.UniqueId, ex.Message);
+            _logger?.LogError(ex, "[AgentLifecycleManager] Agent {AgentId} 执行失败", AgentId.From(agent.ObjectId.UniqueId));
+            await _stateMachine.TryTransitionAsync(AgentId.From(agent.ObjectId.UniqueId), TaskExecutionStatus.Failed, ex.Message, cancellationToken).ConfigureAwait(false);
+            return CreateErrorResult(AgentId.From(agent.ObjectId.UniqueId), ex.Message);
         }
     }
 
@@ -171,7 +171,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     /// <summary>
     /// 暂停Agent
     /// </summary>
-    public async Task<bool> PauseAgentAsync(string agentId, CancellationToken ct = default) {
+    public async Task<bool> PauseAgentAsync(AgentId agentId, CancellationToken ct = default) {
         var entry = _entries.GetValueOrDefault(agentId);
         if (entry is not null) {
             entry.Agent.Pause();
@@ -183,7 +183,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     /// <summary>
     /// 恢复Agent
     /// </summary>
-    public async Task<bool> ResumeAgentAsync(string agentId, CancellationToken ct = default) {
+    public async Task<bool> ResumeAgentAsync(AgentId agentId, CancellationToken ct = default) {
         var entry = _entries.GetValueOrDefault(agentId);
         if (entry is not null) {
             entry.Agent.Resume();
@@ -195,7 +195,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     /// <summary>
     /// 取消Agent
     /// </summary>
-    public async Task<bool> CancelAgentAsync(string agentId, CancellationToken ct = default) {
+    public async Task<bool> CancelAgentAsync(AgentId agentId, CancellationToken ct = default) {
         var entry = _entries.GetValueOrDefault(agentId);
         if (entry is not null) {
             entry.Agent.Cancel();
@@ -216,13 +216,13 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
         foreach (var entry in snapshot.Values) {
             entry.Agent.Cancel();
             // 批量取消时杀死其所有工具子进程（ADR 0152 防孤儿进程）
-            var killed = _toolLifecycleKiller?.KillByAgent(entry.Agent.ObjectId.UniqueId) ?? 0;
+            var killed = _toolLifecycleKiller?.KillByAgent(AgentId.From(entry.Agent.ObjectId.UniqueId)) ?? 0;
             if (killed > 0)
-                _logger?.LogWarning("[AgentLifecycleManager] 批量取消 Agent {AgentId}，杀死 {Count} 个工具子进程", entry.Agent.ObjectId.UniqueId, killed);
+                _logger?.LogWarning("[AgentLifecycleManager] 批量取消 Agent {AgentId}，杀死 {Count} 个工具子进程", AgentId.From(entry.Agent.ObjectId.UniqueId), killed);
         }
 
         await Task.WhenAll(snapshot.Values.Select(entry =>
-            _stateMachine.TryTransitionAsync(entry.Agent.ObjectId.UniqueId, TaskExecutionStatus.Cancelled, "批量取消", ct).AsTask())).ConfigureAwait(false);
+            _stateMachine.TryTransitionAsync(AgentId.From(entry.Agent.ObjectId.UniqueId), TaskExecutionStatus.Cancelled, "批量取消", ct).AsTask())).ConfigureAwait(false);
 
         _logger?.LogInformation("[AgentLifecycleManager] 已取消所有Agent");
     }
@@ -230,7 +230,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     /// <summary>
     /// 重试失败的Agent
     /// </summary>
-    public async Task<SubAgentResult?> RetryAsync(string agentId, CancellationToken cancellationToken = default) {
+    public async Task<SubAgentResult?> RetryAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         var entry = _entries.GetValueOrDefault(agentId);
         if (entry is null) {
             return null;
@@ -252,7 +252,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     /// <summary>
     /// 释放Agent资源 — 直接 Dispose + 杀死工具子进程（对齐 ClaudeCode，无回池复用）
     /// </summary>
-    public async Task DisposeAgentAsync(string agentId, CancellationToken cancellationToken = default) {
+    public async Task DisposeAgentAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         IAgent? agent = null;
         while (true) {
             var current = _entries;
@@ -275,7 +275,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     /// <summary>杀死指定 agent 的所有工具子进程（ADR 0152 防孤儿进程）</summary>
     /// <param name="agentId">agent ID</param>
     /// <param name="reason">杀死原因（日志用）</param>
-    private void KillToolsForAgent(string agentId, string reason) {
+    private void KillToolsForAgent(AgentId agentId, string reason) {
         var killed = _toolLifecycleKiller?.KillByAgent(agentId) ?? 0;
         if (killed > 0)
             _logger?.LogWarning("[AgentLifecycleManager] Agent {AgentId} {Reason}，杀死 {Count} 个工具子进程", agentId, reason, killed);
@@ -284,7 +284,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     /// <summary>
     /// 获取Agent
     /// </summary>
-    public Task<IAgent?> GetAgentAsync(string agentId, CancellationToken cancellationToken = default) {
+    public Task<IAgent?> GetAgentAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         return Task.FromResult<IAgent?>(_entries.GetValueOrDefault(agentId)?.Agent);
     }
 
@@ -298,7 +298,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     /// <summary>
     /// 获取Agent结果
     /// </summary>
-    public Task<SubAgentResult?> GetResultAsync(string agentId, CancellationToken cancellationToken = default) {
+    public Task<SubAgentResult?> GetResultAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         return Task.FromResult(_entries.GetValueOrDefault(agentId)?.Result);
     }
 
@@ -311,7 +311,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
             _entries
                 .Where(kvp => kvp.Value.Result is not null)
                 .ToFrozenDictionary(
-                    kvp => kvp.Key,
+                    kvp => kvp.Key.Value,
                     kvp => kvp.Value.Result ?? throw new InvalidOperationException($"Agent {kvp.Key} 结果在过滤后为空")));
     }
 
@@ -350,7 +350,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     /// <summary>
     /// 按 ID 获取运行中的 Agent — O(1) 字典查找
     /// </summary>
-    public Task<RunningAgentInfo?> GetRunningAgentByIdAsync(string agentId, CancellationToken cancellationToken = default) {
+    public Task<RunningAgentInfo?> GetRunningAgentByIdAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         if (_entries.TryGetValue(agentId, out var entry) && entry.Agent.Status == TaskExecutionStatus.Running) {
             return Task.FromResult<RunningAgentInfo?>(new RunningAgentInfo {
                 Id = entry.Agent.ObjectId.UniqueId,
@@ -368,7 +368,7 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
         return $"agent-{counter:D4}-{Guid.NewGuid().ToString("N")[..8]}";
     }
 
-    private static SubAgentResult CreateErrorResult(string agentId, string error) {
+    private static SubAgentResult CreateErrorResult(AgentId agentId, string error) {
         return new SubAgentResult {
             AgentId = agentId,
             IsSuccess = false,

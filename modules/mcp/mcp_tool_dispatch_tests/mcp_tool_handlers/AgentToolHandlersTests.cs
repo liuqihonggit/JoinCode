@@ -31,21 +31,21 @@ public class AgentToolHandlersTests {
                 StartedAt = DateTime.UtcNow
             });
 
-        _agentService.Setup(x => x.WaitForAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        _agentService.Setup(x => x.WaitForAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AgentResult {
-                AgentId = "test-agent",
+                AgentId = AgentId.From("test-agent"),
                 Success = true,
                 Output = "代理执行完成"
             });
 
-        _agentService.Setup(x => x.GetAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string id, CancellationToken _) => id == "nonexistent" ? null : new JoinCode.Abstractions.Interfaces.AgentInfo {
-                Id = id,
+        _agentService.Setup(x => x.GetAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((AgentId id, CancellationToken _) => id == AgentId.From("nonexistent") ? null : new JoinCode.Abstractions.Interfaces.AgentInfo {
+                Id = id.Value,
                 Description = "测试代理",
                 Status = AgentStatus.Running
             });
 
-        _agentService.Setup(x => x.StopAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        _agentService.Setup(x => x.StopAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         _agentService.Setup(x => x.GetAvailableAgentTypesAsync(It.IsAny<CancellationToken>()))
@@ -117,7 +117,7 @@ public class AgentToolHandlersTests {
 
     [Fact]
     public async Task ForwardUserInputAsync_ValidInput_ReturnsSuccess() {
-        _agentService.Setup(x => x.ForwardUserInputToAgentAsync("agent-1", "hello", It.IsAny<CancellationToken>()))
+        _agentService.Setup(x => x.ForwardUserInputToAgentAsync(AgentId.From("agent-1"), "hello", It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         var result = await _handler.ForwardUserInputAsync("agent-1", "hello", CancellationToken.None).ConfigureAwait(true);
@@ -144,7 +144,7 @@ public class AgentToolHandlersTests {
 
     [Fact]
     public async Task ForwardUserInputAsync_ForwardFails_ReturnsError() {
-        _agentService.Setup(x => x.ForwardUserInputToAgentAsync("nonexistent", "hello", It.IsAny<CancellationToken>()))
+        _agentService.Setup(x => x.ForwardUserInputToAgentAsync(AgentId.From("nonexistent"), "hello", It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
 
         var result = await _handler.ForwardUserInputAsync("nonexistent", "hello", CancellationToken.None).ConfigureAwait(true);

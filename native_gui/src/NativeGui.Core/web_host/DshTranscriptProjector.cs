@@ -86,7 +86,7 @@ internal static class DshTranscriptProjector {
                 ? new DshWireMessageSource { Kind = "user", RpcId = $"engine-{_seq}" }
                 : new DshWireMessageSource {
                     Kind = "model",
-                    Provider = entry.AgentId ?? "engine",
+                    Provider = entry.AgentId is { } transcriptAgentId ? transcriptAgentId.Value : "engine",
                     Model = entry.ModelId ?? "engine",
                 },
         };

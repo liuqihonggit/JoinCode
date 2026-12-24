@@ -24,11 +24,11 @@ public class NetworkMailboxTest {
         await using var mailbox = new NetworkMailbox(adapter);
         await mailbox.StartAsync();
 
-        mailbox.RegisterAgent("agent-1", "session-1");
-        await WaitForRegistrationAsync(mailbox, "agent-1");
+        mailbox.RegisterAgent(AgentId.From("agent-1"), "session-1");
+        await WaitForRegistrationAsync(mailbox, AgentId.From("agent-1"));
         var msg = new CoordinatorMessage { FromAgentId = "sender", ToAgentId = "agent-1", MessageType = "text", Content = "hello" };
 
-        mailbox.Tell("agent-1", msg);
+        mailbox.Tell(AgentId.From("agent-1"), msg);
         await mailbox.WaitForCommandsDrainedAsync();
 
         adapter.SentMessages.Should().ContainSingle(m => m.targetId == "agent-1" && m.text == "hello");
@@ -41,10 +41,10 @@ public class NetworkMailboxTest {
         await using var mailbox = new NetworkMailbox(adapter);
         await mailbox.StartAsync();
 
-        mailbox.RegisterAgent("agent-1", "s1");
-        mailbox.RegisterAgent("agent-2", "s1");
-        await WaitForRegistrationAsync(mailbox, "agent-1");
-        await WaitForRegistrationAsync(mailbox, "agent-2");
+        mailbox.RegisterAgent(AgentId.From("agent-1"), "s1");
+        mailbox.RegisterAgent(AgentId.From("agent-2"), "s1");
+        await WaitForRegistrationAsync(mailbox, AgentId.From("agent-1"));
+        await WaitForRegistrationAsync(mailbox, AgentId.From("agent-2"));
         var msg = new CoordinatorMessage { FromAgentId = "sender", ToAgentId = "all", MessageType = "text", Content = "broadcast" };
 
         mailbox.TellBroadcast(msg, excludeAgentId: null);
@@ -60,13 +60,13 @@ public class NetworkMailboxTest {
         await using var mailbox = new NetworkMailbox(adapter);
         await mailbox.StartAsync();
 
-        mailbox.RegisterAgent("agent-1", "s1");
-        mailbox.RegisterAgent("agent-2", "s1");
-        await WaitForRegistrationAsync(mailbox, "agent-1");
-        await WaitForRegistrationAsync(mailbox, "agent-2");
+        mailbox.RegisterAgent(AgentId.From("agent-1"), "s1");
+        mailbox.RegisterAgent(AgentId.From("agent-2"), "s1");
+        await WaitForRegistrationAsync(mailbox, AgentId.From("agent-1"));
+        await WaitForRegistrationAsync(mailbox, AgentId.From("agent-2"));
         var msg = new CoordinatorMessage { FromAgentId = "sender", ToAgentId = "all", MessageType = "text", Content = "broadcast" };
 
-        mailbox.TellBroadcast(msg, excludeAgentId: "agent-1");
+        mailbox.TellBroadcast(msg, excludeAgentId: AgentId.From("agent-1"));
         await mailbox.WaitForCommandsDrainedAsync();
 
         adapter.SentMessages.Should().ContainSingle(m => m.targetId == "agent-2");
@@ -79,12 +79,12 @@ public class NetworkMailboxTest {
         await using var mailbox = new NetworkMailbox(adapter);
         await mailbox.StartAsync();
 
-        mailbox.RegisterAgent("agent-1", "s1");
-        await WaitForRegistrationAsync(mailbox, "agent-1");
+        mailbox.RegisterAgent(AgentId.From("agent-1"), "s1");
+        await WaitForRegistrationAsync(mailbox, AgentId.From("agent-1"));
 
         adapter.Deliver(new PlatformMessage("remote-user", "agent-1", "from-remote", DateTimeOffset.UtcNow));
 
-        var received = await mailbox.ReceiveAsync("agent-1").FirstOrDefaultAsync();
+        var received = await mailbox.ReceiveAsync(AgentId.From("agent-1")).FirstOrDefaultAsync();
         received.Should().NotBeNull();
         received!.Content.Should().Be("from-remote");
         received.FromAgentId.Should().Be("remote-user");
@@ -95,7 +95,7 @@ public class NetworkMailboxTest {
     /// 紧接的 ReceiveAsync 在 agent 未注册时返回空流导致 null。轮询 GetRegisteredAgents 确认注册完成。
     /// 与 MailboxBaseTest.WaitForRegistrationAsync 保持同一模式。
     /// </summary>
-    private static async Task WaitForRegistrationAsync(NetworkMailbox mailbox, string agentId, TimeSpan? perRetryTimeout = null) {
+    private static async Task WaitForRegistrationAsync(NetworkMailbox mailbox, AgentId agentId, TimeSpan? perRetryTimeout = null) {
         var timeout = perRetryTimeout ?? TimeSpan.FromMilliseconds(500);
         for (var i = 0; i < 16; i++) {
             var deadline = DateTime.UtcNow + timeout;

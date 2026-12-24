@@ -1,3 +1,3 @@
 namespace Core.Scheduling.Cron;
 
-internal sealed record GetTasksByAgentIdCmd(string AgentId, CancellationToken Ct, TaskCompletionSource<IReadOnlyList<CronTask>> Tcs) : ICronStoreCommand;
+internal sealed record GetTasksByAgentIdCmd(AgentId AgentId, CancellationToken Ct, TaskCompletionSource<IReadOnlyList<CronTask>> Tcs) : ICronStoreCommand;

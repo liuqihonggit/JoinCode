@@ -36,7 +36,7 @@ public sealed partial class InProcessMailbox : MailboxBase<CoordinatorMessage>, 
     /// 注销 Agent 邮箱 — 清理去重记录 + 同步注销。
     /// </summary>
     /// <param name="agentId">Agent 标识</param>
-    public new void UnregisterAgent(string agentId) {
+    public new void UnregisterAgent(AgentId agentId) {
         _dedup.Clear(agentId);
         base.UnregisterAgent(agentId);
     }
@@ -50,7 +50,7 @@ public sealed partial class InProcessMailbox : MailboxBase<CoordinatorMessage>, 
     /// <param name="message">消息</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>是否成功投递（重复消息返回 false）</returns>
-    public async Task<bool> SendAsync(string agentId, CoordinatorMessage message, CancellationToken cancellationToken = default) {
+    public async Task<bool> SendAsync(AgentId agentId, CoordinatorMessage message, CancellationToken cancellationToken = default) {
         if (IsDuplicate(agentId, message.MessageId)) {
             _logger?.LogDebug("Duplicate message {MessageId} skipped for {AgentId}", message.MessageId, agentId);
             return false;
@@ -65,14 +65,14 @@ public sealed partial class InProcessMailbox : MailboxBase<CoordinatorMessage>, 
     /// 广播消息到所有已注册 Agent（跳过发送者）。
     /// </summary>
     public async Task BroadcastAsync(CoordinatorMessage message, CancellationToken cancellationToken = default)
-        => TellBroadcast(message, message.FromAgentId);
+        => TellBroadcast(message, AgentId.From(message.FromAgentId));
 
     /// <summary>
     /// 投递跨进程入站消息 — 只写入本地 Agent Channel，不持久化。
     /// <para>由 MailboxMessageSink 调用，断开 Broker→Poller→Broker 循环。</para>
     /// <para>用 MessageId 去重：重复消息只投递一次。</para>
     /// </summary>
-    public async Task DeliverInboundAsync(string agentId, CoordinatorMessage message, CancellationToken cancellationToken = default) {
+    public async Task DeliverInboundAsync(AgentId agentId, CoordinatorMessage message, CancellationToken cancellationToken = default) {
         if (IsDuplicate(agentId, message.MessageId)) {
             _logger?.LogDebug("Duplicate inbound message {MessageId} skipped for {AgentId}", message.MessageId, agentId);
             return;
@@ -85,7 +85,7 @@ public sealed partial class InProcessMailbox : MailboxBase<CoordinatorMessage>, 
     /// <summary>
     /// 发送命令处理 — 加去重后投递到本地 Agent Channel。
     /// </summary>
-    protected override ValueTask HandleSendAsync(string agentId, CoordinatorMessage message, CancellationToken ct) {
+    protected override ValueTask HandleSendAsync(AgentId agentId, CoordinatorMessage message, CancellationToken ct) {
         if (IsDuplicate(agentId, message.MessageId)) return ValueTask.CompletedTask;
         DeliverToAgent(agentId, message);
         return ValueTask.CompletedTask;
@@ -94,13 +94,13 @@ public sealed partial class InProcessMailbox : MailboxBase<CoordinatorMessage>, 
     /// <summary>
     /// 检查消息是否已投递给指定 Agent — 用 MessageId 去重。
     /// </summary>
-    private bool IsDuplicate(string agentId, string messageId)
+    private bool IsDuplicate(AgentId agentId, string messageId)
         => _dedup.IsDuplicate(agentId, messageId);
 
     /// <summary>
     /// 持久化消息到文件邮箱 — 可选，配置了 mailboxService 时生效。
     /// </summary>
-    private async Task PersistToMailboxAsync(string agentId, CoordinatorMessage message, CancellationToken cancellationToken) {
+    private async Task PersistToMailboxAsync(AgentId agentId, CoordinatorMessage message, CancellationToken cancellationToken) {
         if (_mailboxService is null) return;
 
         var sessionId = GetSessionId(agentId);
@@ -109,7 +109,7 @@ public sealed partial class InProcessMailbox : MailboxBase<CoordinatorMessage>, 
         try {
             var request = new MailboxSendRequest {
                 FromAgentId = message.FromAgentId,
-                ToAgentId = agentId,
+                ToAgentId = agentId.Value,
                 MessageType = message.MessageType,
                 Content = message.Content,
                 SessionId = sessionId

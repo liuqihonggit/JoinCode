@@ -30,7 +30,7 @@ public sealed class PromptBuildingMiddlewareModelTests {
         var builder = new CapturingPromptBuilder();
         var accessor = new Mock<ISubAgentContextAccessor>();
         accessor.SetupGet(x => x.Current).Returns(new SubAgentContext {
-            AgentId = "parent",
+            AgentId = AgentId.From("parent"),
             Role = AgentRole.Coordinator,
             Task = "main",
             CacheSafeParams = new CacheSafeParams { ModelId = "claude-opus-4-6" },

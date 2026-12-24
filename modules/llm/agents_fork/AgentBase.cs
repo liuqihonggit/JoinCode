@@ -107,7 +107,7 @@ public class AgentBase : Entity, IAgent {
         ContextManager = contextManager;
 
         Context = new SubAgentContext {
-            AgentId = UniqueId,
+            AgentId = AgentId.From(UniqueId),
             Role = context.Role,
             Variant = context.Variant,
             Task = context.Task,
@@ -189,7 +189,7 @@ public class AgentBase : Entity, IAgent {
         CompletedAt = _clock.GetUtcNow();
         Status = TaskExecutionStatus.Completed;
         return new SubAgentResult {
-            AgentId = UniqueId,
+            AgentId = AgentId.From(UniqueId),
             IsSuccess = true,
             Output = $"已达最大迭代次数 {Options.MaxIterations}",
             ExecutionTimeMs = 0,
@@ -258,7 +258,7 @@ public class AgentBase : Entity, IAgent {
         var output = responseBuilder.ToString();
         _logger?.LogInformation("[Agent {AgentId}] 任务执行完成，耗时{ElapsedMs}ms", UniqueId, stopwatch.ElapsedMilliseconds);
         return new SubAgentResult {
-            AgentId = UniqueId,
+            AgentId = AgentId.From(UniqueId),
             IsSuccess = true,
             Output = output,
             ExecutionTimeMs = stopwatch.ElapsedMilliseconds,
@@ -279,7 +279,7 @@ public class AgentBase : Entity, IAgent {
         MarkExecutionTerminal(TaskExecutionStatus.Failed, AgentStatus.Failed);
         _logger?.LogError(ex, "[Agent {AgentId}] 任务执行失败", UniqueId);
         return new SubAgentResult {
-            AgentId = UniqueId,
+            AgentId = AgentId.From(UniqueId),
             IsSuccess = false,
             Output = string.Empty,
             Error = ex.Message
@@ -335,7 +335,7 @@ public class AgentBase : Entity, IAgent {
             await HandleStreamPauseAsync(linkedToken).ConfigureAwait(false);
             UpdateStreamProgress(chunk, responseBuilder, ref succeeded, ref errorMessage, ref sawComplete);
             if (Ports.OutputChannelManager is not null && chunk.Type == AgentStreamChunkType.Content && !string.IsNullOrEmpty(chunk.Content)) {
-                Ports.OutputChannelManager.Write(UniqueId, Options.DisplayName ?? Descriptor.Name, chunk.Content, JoinCode.Abstractions.Interfaces.AgentOutputChunkType.Text);
+                Ports.OutputChannelManager.Write(AgentId.From(UniqueId), Options.DisplayName ?? Descriptor.Name, chunk.Content, JoinCode.Abstractions.Interfaces.AgentOutputChunkType.Text);
             }
             yield return BuildForwardedChunk(chunk);
         }
@@ -352,7 +352,7 @@ public class AgentBase : Entity, IAgent {
     private AgentStreamChunk BuildMaxIterationsChunk() {
         CompletedAt = _clock.GetUtcNow();
         Status = TaskExecutionStatus.Completed;
-        return new AgentStreamChunk { Type = AgentStreamChunkType.Complete, Content = $"已达最大迭代次数 {Options.MaxIterations}", AgentId = UniqueId };
+        return new AgentStreamChunk { Type = AgentStreamChunkType.Complete, Content = $"已达最大迭代次数 {Options.MaxIterations}", AgentId = AgentId.From(UniqueId) };
     }
 
     private AgentStreamChunk BuildCompleteChunk(string? finalOutput, System.Diagnostics.Stopwatch stopwatch) {
@@ -360,7 +360,7 @@ public class AgentBase : Entity, IAgent {
             Type = AgentStreamChunkType.Complete,
             Content = finalOutput,
             ExecutionTimeMs = stopwatch.ElapsedMilliseconds,
-            AgentId = UniqueId
+            AgentId = AgentId.From(UniqueId)
         };
     }
 
@@ -446,7 +446,7 @@ public class AgentBase : Entity, IAgent {
             TotalTurns = chunk.TotalTurns,
             CostUsd = chunk.CostUsd,
             StructuredOutput = chunk.StructuredOutput,
-            AgentId = UniqueId
+            AgentId = AgentId.From(UniqueId)
         };
     }
 
@@ -548,7 +548,7 @@ public class AgentBase : Entity, IAgent {
         var hasTaskInput = false;
 
         if (Ports.InputForwardQueue is not null) {
-            var pendingInputs = Ports.InputForwardQueue.TryDrain(UniqueId);
+            var pendingInputs = Ports.InputForwardQueue.TryDrain(AgentId.From(UniqueId));
             if (pendingInputs.Count > 0) {
                 hasTaskInput = true;
                 foreach (var input in pendingInputs) {
@@ -574,8 +574,8 @@ public class AgentBase : Entity, IAgent {
         // 延迟邮件: 有任务输入时只消费到期邮件(TickTurns), 空闲时立即读取全部(FlushOnTaskEnd)
         if (Ports.DeferredMailService is not null) {
             var mails = hasTaskInput
-                ? Ports.DeferredMailService.TickTurns(UniqueId)
-                : Ports.DeferredMailService.FlushOnTaskEnd(UniqueId);
+                ? Ports.DeferredMailService.TickTurns(AgentId.From(UniqueId))
+                : Ports.DeferredMailService.FlushOnTaskEnd(AgentId.From(UniqueId));
             foreach (var mail in mails) {
                 chatHistory.AddUserMessage($"[延迟邮件] {mail.Subject}: {mail.Body}");
             }

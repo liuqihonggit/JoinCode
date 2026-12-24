@@ -12,7 +12,7 @@ public interface ISwarmPermissionBridge : IAsyncDisposable {
     /// <param name="request">权限同步请求</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    Task SyncPermissionsAsync(string agentId, PermissionSyncRequest request, CancellationToken ct = default);
+    Task SyncPermissionsAsync(AgentId agentId, PermissionSyncRequest request, CancellationToken ct = default);
 
     /// <summary>
     /// 异步获取指定智能体的权限同步状态
@@ -20,7 +20,7 @@ public interface ISwarmPermissionBridge : IAsyncDisposable {
     /// <param name="agentId">智能体标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>权限同步状态</returns>
-    Task<PermissionSyncState> GetPermissionStateAsync(string agentId, CancellationToken ct = default);
+    Task<PermissionSyncState> GetPermissionStateAsync(AgentId agentId, CancellationToken ct = default);
 
     /// <summary>
     /// 异步撤销指定智能体的所有权限
@@ -28,7 +28,7 @@ public interface ISwarmPermissionBridge : IAsyncDisposable {
     /// <param name="agentId">智能体标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    Task RevokePermissionsAsync(string agentId, CancellationToken ct = default);
+    Task RevokePermissionsAsync(AgentId agentId, CancellationToken ct = default);
 
     /// <summary>
     /// 权限变更事件
@@ -43,7 +43,7 @@ public sealed partial class PermissionSyncRequest {
     /// <summary>
     /// 目标智能体标识
     /// </summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>
     /// 协调器智能体标识
     /// </summary>
@@ -77,7 +77,7 @@ public sealed partial class PermissionSyncState {
     /// <summary>
     /// 智能体标识
     /// </summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>
     /// 权限模式
     /// </summary>
@@ -103,7 +103,7 @@ public sealed partial class PermissionSyncEventArgs : EventArgs {
     /// <summary>
     /// 智能体标识
     /// </summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>
     /// 变更类型（sync/revoke）
     /// </summary>
@@ -125,7 +125,7 @@ public sealed partial class SwarmPermissionBridge : ServiceEntity, ISwarmPermiss
     private readonly ILogger<SwarmPermissionBridge>? _logger;
     private readonly IClockService _clock;
     private readonly ITelemetryService? _telemetryService;
-    private volatile ImmutableHamT<string, PermissionSyncState> _permissionStates = ImmutableHamT<string, PermissionSyncState>.Empty;
+    private volatile ImmutableHamT<AgentId, PermissionSyncState> _permissionStates = ImmutableHamT<AgentId, PermissionSyncState>.Empty;
     private bool _disposed;
 
     /// <summary>
@@ -161,9 +161,9 @@ public sealed partial class SwarmPermissionBridge : ServiceEntity, ISwarmPermiss
     /// <param name="request">权限同步请求</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    public async Task SyncPermissionsAsync(string agentId, PermissionSyncRequest request, CancellationToken ct = default) {
+    public async Task SyncPermissionsAsync(AgentId agentId, PermissionSyncRequest request, CancellationToken ct = default) {
         var rule = new AgentPermissionRule {
-            AgentPattern = request.AgentId,
+            AgentPattern = request.AgentId.Value,
             Mode = request.Mode,
             AllowedTools = request.AllowedTools,
             DeniedTools = request.DeniedTools,
@@ -190,7 +190,7 @@ public sealed partial class SwarmPermissionBridge : ServiceEntity, ISwarmPermiss
 
         var message = new CoordinatorAgentMessage {
             FromAgentId = request.CoordinatorId,
-            ToAgentId = agentId,
+            ToAgentId = agentId.Value,
             MessageType = "permission_sync",
             Content = $"Permission sync: mode={request.Mode}"
         };
@@ -216,12 +216,12 @@ public sealed partial class SwarmPermissionBridge : ServiceEntity, ISwarmPermiss
     /// <param name="agentId">智能体标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>权限同步状态</returns>
-    public async Task<PermissionSyncState> GetPermissionStateAsync(string agentId, CancellationToken ct = default) {
+    public async Task<PermissionSyncState> GetPermissionStateAsync(AgentId agentId, CancellationToken ct = default) {
         if (_permissionStates.TryGetValue(agentId, out var state)) {
             return state;
         }
 
-        var rule = await _permissionManager.GetRuleForAgentAsync(agentId, ct).ConfigureAwait(false);
+        var rule = await _permissionManager.GetRuleForAgentAsync(agentId.Value, ct).ConfigureAwait(false);
 
         return new PermissionSyncState {
             AgentId = agentId,
@@ -238,8 +238,8 @@ public sealed partial class SwarmPermissionBridge : ServiceEntity, ISwarmPermiss
     /// <param name="agentId">智能体标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    public async Task RevokePermissionsAsync(string agentId, CancellationToken ct = default) {
-        await _permissionManager.RemoveRuleAsync(agentId, ct).ConfigureAwait(false);
+    public async Task RevokePermissionsAsync(AgentId agentId, CancellationToken ct = default) {
+        await _permissionManager.RemoveRuleAsync(agentId.Value, ct).ConfigureAwait(false);
 
         TryRemovePermissionState(agentId, out _);
 
@@ -276,7 +276,7 @@ public sealed partial class SwarmPermissionBridge : ServiceEntity, ISwarmPermiss
         return changes;
     }
 
-    private void SetPermissionState(string key, PermissionSyncState value) {
+    private void SetPermissionState(AgentId key, PermissionSyncState value) {
         var current = _permissionStates;
         while (true) {
             var updated = current.SetItem(key, value);
@@ -285,7 +285,7 @@ public sealed partial class SwarmPermissionBridge : ServiceEntity, ISwarmPermiss
         }
     }
 
-    private bool TryRemovePermissionState(string key, [NotNullWhen(true)] out PermissionSyncState? value) {
+    private bool TryRemovePermissionState(AgentId key, [NotNullWhen(true)] out PermissionSyncState? value) {
         value = null;
         var current = _permissionStates;
         while (current.TryGetValue(key, out var existing)) {

@@ -141,7 +141,7 @@ public sealed class TasksCommand : ChatCommandBase {
 
         var agentCoordinator = ChatCommandBase.GetService<IAgentService>(context, typeof(IAgentService));
         if (agentCoordinator is not null) {
-            var stopped = await agentCoordinator.StopAgentAsync(taskId, context.CancellationToken).ConfigureAwait(false);
+            var stopped = await agentCoordinator.StopAgentAsync(AgentId.From(taskId), context.CancellationToken).ConfigureAwait(false);
             if (stopped) {
                 TerminalHelper.WriteLine($"{TerminalColors.Success}已停止 Agent: {taskId}{AnsiStyleEnumConstants.Reset}");
                 return;

@@ -5,7 +5,7 @@ namespace Core.Agents.Coordinator;
 /// 独立于 AgentMessageBroker，不干扰权限响应路由
 /// </summary>
 public sealed partial class AgentInputForwardQueue : ServiceEntity, JoinCode.Abstractions.Interfaces.IAgentInputForwardQueue {
-    private volatile ImmutableHamT<string, Channel<string>> _queues = ImmutableHamT<string, Channel<string>>.Empty;
+    private volatile ImmutableHamT<AgentId, Channel<string>> _queues = ImmutableHamT<AgentId, Channel<string>>.Empty;
     private readonly ILogger? _logger;
 
     /// <summary>
@@ -19,21 +19,21 @@ public sealed partial class AgentInputForwardQueue : ServiceEntity, JoinCode.Abs
     /// <summary>
     /// 注册子代理的输入转发队列
     /// </summary>
-    public void Register(string agentId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+    public void Register(AgentId agentId) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
         SetQueue(agentId, Channel.CreateBounded<string>(new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait }));
     }
 
     /// <summary>
     /// 注销子代理的输入转发队列
     /// </summary>
-    public void Unregister(string agentId) {
+    public void Unregister(AgentId agentId) {
         if (TryRemoveQueue(agentId, out var channel)) {
             channel.Writer.TryComplete();
         }
     }
 
-    private void SetQueue(string key, Channel<string> value) {
+    private void SetQueue(AgentId key, Channel<string> value) {
         var current = _queues;
         while (true) {
             var updated = current.SetItem(key, value);
@@ -42,7 +42,7 @@ public sealed partial class AgentInputForwardQueue : ServiceEntity, JoinCode.Abs
         }
     }
 
-    private bool TryRemoveQueue(string key, [NotNullWhen(true)] out Channel<string>? value) {
+    private bool TryRemoveQueue(AgentId key, [NotNullWhen(true)] out Channel<string>? value) {
         value = null;
         var current = _queues;
         while (current.ContainsKey(key)) {
@@ -57,8 +57,8 @@ public sealed partial class AgentInputForwardQueue : ServiceEntity, JoinCode.Abs
     /// <summary>
     /// 向运行中的子代理追加用户输入
     /// </summary>
-    public async Task EnqueueAsync(string agentId, string userInput, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+    public async Task EnqueueAsync(AgentId agentId, string userInput, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
         ArgumentException.ThrowIfNullOrWhiteSpace(userInput);
 
         if (_queues.TryGetValue(agentId, out var channel)) {
@@ -72,7 +72,7 @@ public sealed partial class AgentInputForwardQueue : ServiceEntity, JoinCode.Abs
     /// <summary>
     /// 非阻塞 drain 队列中所有待处理的用户输入
     /// </summary>
-    public IReadOnlyList<string> TryDrain(string agentId) {
+    public IReadOnlyList<string> TryDrain(AgentId agentId) {
         if (!_queues.TryGetValue(agentId, out var channel)) {
             return Array.Empty<string>();
         }
@@ -87,7 +87,7 @@ public sealed partial class AgentInputForwardQueue : ServiceEntity, JoinCode.Abs
     /// <summary>
     /// 检查指定子代理是否有待处理的用户输入
     /// </summary>
-    public bool HasPending(string agentId) {
+    public bool HasPending(AgentId agentId) {
         return _queues.TryGetValue(agentId, out var channel) && channel.Reader.Count > 0;
     }
 
@@ -99,7 +99,7 @@ public sealed partial class AgentInputForwardQueue : ServiceEntity, JoinCode.Abs
         foreach (var kvp in snapshot) {
             kvp.Value.Writer.TryComplete();
         }
-        _queues = ImmutableHamT<string, Channel<string>>.Empty;
+        _queues = ImmutableHamT<AgentId, Channel<string>>.Empty;
         base.Dispose();
     }
 }

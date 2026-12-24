@@ -5,7 +5,7 @@ namespace Infrastructure.HotSpot;
 /// 轮次计数到期或任务结束注入时投递
 /// </summary>
 public sealed class DeferredMailService : IDeferredMailService {
-    private ImmutableHamT<string, ImmutableList<DeferredMailEntry>> _pending = ImmutableHamT<string, ImmutableList<DeferredMailEntry>>.Empty;
+    private ImmutableHamT<AgentId, ImmutableList<DeferredMailEntry>> _pending = ImmutableHamT<AgentId, ImmutableList<DeferredMailEntry>>.Empty;
 
     /// <summary>
     /// 延迟投递邮件 — 加入待发送队列，按 OpenAfterTurns 计数到期后投递
@@ -17,7 +17,7 @@ public sealed class DeferredMailService : IDeferredMailService {
         cancellationToken.ThrowIfCancellationRequested();
 
         var entry = new DeferredMailEntry { Mail = mail, RemainingTurns = mail.OpenAfterTurns };
-        Publish(mail.To, list => list.Add(entry));
+        Publish(AgentId.From(mail.To), list => list.Add(entry));
         return Task.CompletedTask;
     }
 
@@ -26,8 +26,8 @@ public sealed class DeferredMailService : IDeferredMailService {
     /// </summary>
     /// <param name="agentId">目标 Agent 标识</param>
     /// <returns>已到期可投递的邮件列表</returns>
-    public IReadOnlyList<DeferredMail> TickTurns(string agentId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+    public IReadOnlyList<DeferredMail> TickTurns(AgentId agentId) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
 
         while (true) {
             var current = Volatile.Read(ref _pending);
@@ -55,8 +55,8 @@ public sealed class DeferredMailService : IDeferredMailService {
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="markerFilter">邮件标记过滤器；为 null 时投递全部</param>
     /// <returns>已投递的邮件列表</returns>
-    public IReadOnlyList<DeferredMail> FlushOnTaskEnd(string agentId, MailMarker? markerFilter = null) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+    public IReadOnlyList<DeferredMail> FlushOnTaskEnd(AgentId agentId, MailMarker? markerFilter = null) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
 
         while (true) {
             var current = Volatile.Read(ref _pending);
@@ -64,7 +64,7 @@ public sealed class DeferredMailService : IDeferredMailService {
                 return [];
 
             List<DeferredMail> flushed;
-            ImmutableHamT<string, ImmutableList<DeferredMailEntry>> next;
+            ImmutableHamT<AgentId, ImmutableList<DeferredMailEntry>> next;
 
             if (markerFilter is { } filter) {
                 flushed = list.Where(e => e.Mail.Marker.HasFlag(filter)).Select(e => e.Mail).ToList();
@@ -86,8 +86,8 @@ public sealed class DeferredMailService : IDeferredMailService {
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="markerFilter">邮件标记过滤器；为 null 时返回全部</param>
     /// <returns>待发送邮件列表</returns>
-    public IReadOnlyList<DeferredMail> GetPending(string agentId, MailMarker? markerFilter = null) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+    public IReadOnlyList<DeferredMail> GetPending(AgentId agentId, MailMarker? markerFilter = null) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
         if (!Volatile.Read(ref _pending).TryGetValue(agentId, out var list))
             return [];
         var mails = list.Select(e => e.Mail);
@@ -96,7 +96,7 @@ public sealed class DeferredMailService : IDeferredMailService {
         return mails.ToList();
     }
 
-    private void Publish(string agentId, Func<ImmutableList<DeferredMailEntry>, ImmutableList<DeferredMailEntry>> mutate) {
+    private void Publish(AgentId agentId, Func<ImmutableList<DeferredMailEntry>, ImmutableList<DeferredMailEntry>> mutate) {
         while (true) {
             var current = Volatile.Read(ref _pending);
             var list = current.GetValueOrDefault(agentId, ImmutableList<DeferredMailEntry>.Empty);

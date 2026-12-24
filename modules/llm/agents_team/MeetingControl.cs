@@ -89,7 +89,7 @@ public static class MeetingControl {
         }
 
         var trimmedId = memberId.Trim();
-        var member = team.MemberDetails.FirstOrDefault(m => string.Equals(m.AgentId, trimmedId, StringComparison.Ordinal));
+        var member = team.MemberDetails.FirstOrDefault(m => m.AgentId.Value == trimmedId);
         if (member?.Model is not { } modelRef) {
             return Fail($"成员 {trimmedId} 不存在或未挂模型（只有装配过的会议成员才有模型画像）");
         }
@@ -101,7 +101,7 @@ public static class MeetingControl {
 
         var newQuota = quota + amount;
         var modelResult = await teamManager
-            .SetMemberModelAsync(teamId, trimmedId, modelRef with { QuotaUsd = newQuota }, cancellationToken)
+            .SetMemberModelAsync(teamId, AgentId.From(trimmedId), modelRef with { QuotaUsd = newQuota }, cancellationToken)
             .ConfigureAwait(false);
         if (!modelResult.Success) {
             return Fail(modelResult.ErrorMessage ?? "成员额度充值失败");
@@ -143,7 +143,7 @@ public static class MeetingControl {
             return Fail($"团队 {teamId} 不存在（/room ls 可查）");
         }
 
-        var member = team.MemberDetails.FirstOrDefault(m => string.Equals(m.AgentId, trimmedId, StringComparison.Ordinal));
+        var member = team.MemberDetails.FirstOrDefault(m => m.AgentId.Value == trimmedId);
         if (member is null) {
             return Fail($"代理 {trimmedId} 不是团队 {teamId} 的成员（/room who 可查成员表）");
         }
@@ -160,7 +160,7 @@ public static class MeetingControl {
             return Fail(budgetResult.ErrorMessage ?? "清除离线条目失败");
         }
 
-        var activeResult = await teamManager.SetMemberActiveAsync(teamId, trimmedId, true, cancellationToken).ConfigureAwait(false);
+        var activeResult = await teamManager.SetMemberActiveAsync(teamId, AgentId.From(trimmedId), true, cancellationToken).ConfigureAwait(false);
         if (!activeResult.Success) {
             return Fail(activeResult.ErrorMessage ?? "重新激活成员失败");
         }
@@ -194,7 +194,7 @@ public static class MeetingControl {
         var oldQuota = modelRef.QuotaUsd;
         var newQuota = (oldQuota ?? 0m) + addQuota;
         var modelResult = await teamManager
-            .SetMemberModelAsync(teamId, trimmedId, modelRef with { QuotaUsd = newQuota }, cancellationToken)
+            .SetMemberModelAsync(teamId, AgentId.From(trimmedId), modelRef with { QuotaUsd = newQuota }, cancellationToken)
             .ConfigureAwait(false);
         if (!modelResult.Success) {
             return (string.Empty, Fail(modelResult.ErrorMessage ?? "加额度失败"));
@@ -259,7 +259,7 @@ public static class MeetingControl {
             return Fail($"团队 {teamId} 不存在（/room ls 可查）");
         }
 
-        var member = team.MemberDetails.FirstOrDefault(m => string.Equals(m.AgentId, trimmedId, StringComparison.Ordinal));
+        var member = team.MemberDetails.FirstOrDefault(m => m.AgentId.Value == trimmedId);
         if (member is null) {
             return Fail($"代理 {trimmedId} 不是团队 {teamId} 的成员");
         }
@@ -282,7 +282,7 @@ public static class MeetingControl {
             QuotaUsd = patch.PatchQuota ? patch.QuotaUsd : current?.QuotaUsd,
         };
 
-        var result = await teamManager.SetMemberModelAsync(teamId, trimmedId, nextRef, cancellationToken).ConfigureAwait(false);
+        var result = await teamManager.SetMemberModelAsync(teamId, AgentId.From(trimmedId), nextRef, cancellationToken).ConfigureAwait(false);
         if (!result.Success) {
             return Fail(result.ErrorMessage ?? "更新成员模型失败");
         }

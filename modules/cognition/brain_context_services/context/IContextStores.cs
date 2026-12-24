@@ -120,7 +120,7 @@ internal interface ICacheBreakStore {
     /// <param name="messages">对话消息序列</param>
     /// <returns>当前请求的状态快照</returns>
     PromptStateSnapshot RecordPromptState(
-        string? agentId,
+        AgentId? agentId,
         ImmutablePrefix prefix,
         string dynamicContent,
         IReadOnlyList<ApiMessage> messages);
@@ -134,7 +134,7 @@ internal interface ICacheBreakStore {
     /// <param name="messages">当前对话消息序列</param>
     /// <returns>缓存破坏检测结果</returns>
     CacheBreakResult CheckCacheBreak(
-        string? agentId,
+        AgentId? agentId,
         PromptStateSnapshot snapshot,
         ImmutablePrefix currentPrefix,
         string currentDynamicContent,
@@ -142,5 +142,5 @@ internal interface ICacheBreakStore {
         IReadOnlyList<ApiMessage> messages);
 
     /// <summary>通知压缩发生，重置缓存基线</summary>
-    void NotifyCompaction(string? agentId);
+    void NotifyCompaction(AgentId? agentId);
 }

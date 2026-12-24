@@ -61,12 +61,12 @@ public interface ISystemActuatorRegistry : IRegistry {
     /// <summary>
     /// 列出指定 Agent 的后台任务
     /// </summary>
-    Task<List<SystemActuatorBackgroundTaskInfo>> ListTasksForAgentAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<List<SystemActuatorBackgroundTaskInfo>> ListTasksForAgentAsync(AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 取消指定 Agent 的所有后台任务
     /// </summary>
-    Task<int> CancelTasksForAgentAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<int> CancelTasksForAgentAsync(AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 强制杀死所有运行中的后台任务 — tree-kill 杀死进程树

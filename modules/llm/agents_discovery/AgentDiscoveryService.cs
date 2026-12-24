@@ -65,7 +65,7 @@ public sealed partial class AgentDiscoveryService : ServiceEntity, IAgentDiscove
     /// <summary>
     /// 注销指定 agent
     /// </summary>
-    public async Task UnregisterAsync(string agentId, string sessionId, CancellationToken cancellationToken = default) {
+    public async Task UnregisterAsync(AgentId agentId, string sessionId, CancellationToken cancellationToken = default) {
         await UpdateRegistryAsync(agents => {
             agents.RemoveAll(a => a.AgentId == agentId && a.SessionId == sessionId);
         }, cancellationToken).ConfigureAwait(false);
@@ -76,7 +76,7 @@ public sealed partial class AgentDiscoveryService : ServiceEntity, IAgentDiscove
     /// <summary>
     /// 更新心跳时间
     /// </summary>
-    public async Task HeartbeatAsync(string agentId, string sessionId, CancellationToken cancellationToken = default) {
+    public async Task HeartbeatAsync(AgentId agentId, string sessionId, CancellationToken cancellationToken = default) {
         var now = _clock.GetUtcNow();
         await UpdateRegistryAsync(agents => {
             for (var i = 0; i < agents.Count; i++) {
@@ -108,7 +108,7 @@ public sealed partial class AgentDiscoveryService : ServiceEntity, IAgentDiscove
     /// <summary>
     /// 启动心跳循环 — 定期更新心跳时间
     /// </summary>
-    public async Task StartHeartbeatLoopAsync(string agentId, string sessionId, TimeSpan? interval = null, CancellationToken cancellationToken = default) {
+    public async Task StartHeartbeatLoopAsync(AgentId agentId, string sessionId, TimeSpan? interval = null, CancellationToken cancellationToken = default) {
         var heartbeatInterval = interval ?? FeatureFlagCatalog.GetTimeSpan("AgentDiscoveryService.DurationMs");
         using var timer = new PeriodicTimer(heartbeatInterval);
 

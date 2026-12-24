@@ -112,7 +112,7 @@ public sealed partial class ShellBackgroundMiddleware : ServiceEntity, IShellMid
         }
 
         var command = string.IsNullOrWhiteSpace(coreCommand) ? context.Command : coreCommand;
-        var agentId = _subAgentContextAccessor?.Current?.AgentId ?? "main";
+        var agentId = _subAgentContextAccessor?.Current?.AgentId ?? AgentId.From("main");
         var request = BuildRequest.Parse(command, context.WorkingDirectory) with { AgentId = agentId };
         var buildId = await buildQueue.SubmitAsync(request, ct).ConfigureAwait(false);
         var entry = buildQueue.GetBuild(buildId);

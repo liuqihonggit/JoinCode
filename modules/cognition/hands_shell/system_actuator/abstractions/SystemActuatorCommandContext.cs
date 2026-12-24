@@ -163,7 +163,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     }
 
     private static string? RegisterToolLifecycle(
-        Process process, string command, string workingDirectory, SessionToolMap? toolMap, string? agentId) {
+        Process process, string command, string workingDirectory, SessionToolMap? toolMap, AgentId? agentId) {
         if (toolMap is null) {
             return null;
         }

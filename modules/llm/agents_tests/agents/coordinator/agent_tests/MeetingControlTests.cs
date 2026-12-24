@@ -12,10 +12,10 @@ public sealed class MeetingControlTests {
             .ReturnsAsync(new TeamInfo {
                 TeamId = TeamId.From("team-1"),
                 TeamName = "边界测试会议",
-                Members = ["alice"],
+                Members = [AgentId.From("alice")],
                 MemberDetails = [
                     new TeamMemberInfo {
-                        AgentId = "alice",
+                        AgentId = AgentId.From("alice"),
                         Model = new ModelRef {
                             Provider = provider,
                             ModelId = "deepseek-chat",
@@ -25,7 +25,7 @@ public sealed class MeetingControlTests {
                     },
                 ],
             });
-        manager.Setup(m => m.SetMemberModelAsync(TeamId.From("team-1"), "alice", It.IsAny<ModelRef>(), It.IsAny<CancellationToken>()))
+        manager.Setup(m => m.SetMemberModelAsync(TeamId.From("team-1"), AgentId.From("alice"), It.IsAny<ModelRef>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(OperationResult<TeamInfo?>.Ok(new TeamInfo { TeamId = TeamId.From("team-1"), TeamName = "边界测试会议" }));
         return manager;
     }
@@ -39,7 +39,7 @@ public sealed class MeetingControlTests {
 
         outcome.Success.Should().BeTrue("只换模型时应沿用装配时已接受的 provider=deepseek");
         manager.Verify(m => m.SetMemberModelAsync(
-            TeamId.From("team-1"), "alice",
+            TeamId.From("team-1"), AgentId.From("alice"),
             It.Is<ModelRef>(r => r.Provider == "deepseek" && r.ModelId == "qwen-max"),
             It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -55,7 +55,7 @@ public sealed class MeetingControlTests {
         outcome.Success.Should().BeFalse("非法端点不能先保存，等下一回合才炸");
         outcome.Error.Should().Contain("endpoint 非法");
         manager.Verify(m => m.SetMemberModelAsync(
-            It.IsAny<TeamId>(), It.IsAny<string>(), It.IsAny<ModelRef>(), It.IsAny<CancellationToken>()), Times.Never);
+            It.IsAny<TeamId>(), It.IsAny<AgentId>(), It.IsAny<ModelRef>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -69,6 +69,6 @@ public sealed class MeetingControlTests {
         outcome.Success.Should().BeFalse();
         outcome.Error.Should().Contain("未知 provider: bogus");
         manager.Verify(m => m.SetMemberModelAsync(
-            It.IsAny<TeamId>(), It.IsAny<string>(), It.IsAny<ModelRef>(), It.IsAny<CancellationToken>()), Times.Never);
+            It.IsAny<TeamId>(), It.IsAny<AgentId>(), It.IsAny<ModelRef>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

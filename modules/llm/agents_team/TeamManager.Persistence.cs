@@ -58,7 +58,7 @@ public sealed partial class TeamManager {
             var room = new ChatRoomState { Info = team };
 
             if (data.TeamMembers is not null && data.TeamMembers.TryGetValue(team.TeamId.Value, out var memberList)) {
-                room = room with { Members = memberList.ToImmutableHamTSet() };
+                room = room with { Members = memberList.Select(AgentId.From).ToImmutableHamTSet() };
             }
 
             if (data.TeamMessages is not null && data.TeamMessages.TryGetValue(team.TeamId.Value, out var msgList)) {
@@ -90,7 +90,7 @@ public sealed partial class TeamManager {
         if (data.AgentToTeam is null) return;
 
         foreach (var kvp in data.AgentToTeam) {
-            _registry.RegisterAgentToTeam(kvp.Key, TeamId.From(kvp.Value));
+            _registry.RegisterAgentToTeam(AgentId.From(kvp.Key), TeamId.From(kvp.Value));
         }
     }
 
@@ -104,10 +104,10 @@ public sealed partial class TeamManager {
             var roomsSnapshot = _registry.SnapshotRooms();
             var data = new TeamStateData {
                 Teams = roomsSnapshot.Values.Select(r => r.Info).ToList(),
-                TeamMembers = roomsSnapshot.ToDictionary(kvp => kvp.Key.Value, kvp => kvp.Value.Members.ToList()),
+                TeamMembers = roomsSnapshot.ToDictionary(kvp => kvp.Key.Value, kvp => kvp.Value.Members.Select(m => m.Value).ToList()),
                 TeamMessages = roomsSnapshot.ToDictionary(kvp => kvp.Key.Value, kvp => kvp.Value.Messages.Values.ToList()),
                 TeamMemberDetails = roomsSnapshot.ToDictionary(kvp => kvp.Key.Value, kvp => kvp.Value.MemberDetails.Values.ToList()),
-                AgentToTeam = _registry.SnapshotAgentToTeam().ToDictionary(kv => kv.Key, kv => kv.Value.Value),
+                AgentToTeam = _registry.SnapshotAgentToTeam().ToDictionary(kv => kv.Key.Value, kv => kv.Value.Value),
                 TeamCounter = _teamCounter,
                 MessageCounter = _messageCounter,
                 SpeakingModes = roomsSnapshot

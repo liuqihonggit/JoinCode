@@ -167,7 +167,7 @@ public static class MeetingAssembler {
                 ApiKeyEnv = apiKeyEnv.Trim(),
                 QuotaUsd = member.QuotaUsd,
             };
-            var attached = await teamManager.SetMemberModelAsync(teamId, memberId.Trim(), modelRef, cancellationToken).ConfigureAwait(false);
+            var attached = await teamManager.SetMemberModelAsync(teamId, AgentId.From(memberId.Trim()), modelRef, cancellationToken).ConfigureAwait(false);
             if (!attached.Success) {
                 return Fail(
                     $"成员 {memberId} 挂模型失败: {attached.ErrorMessage}",

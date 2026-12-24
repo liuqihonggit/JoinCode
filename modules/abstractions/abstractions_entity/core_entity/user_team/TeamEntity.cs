@@ -12,7 +12,7 @@ public sealed class TeamEntity : Entity {
     /// <summary>获取或设置队长代理对象 ID。</summary>
     public ObjectId? LeadAgentObjectId { get; init; }
     /// <summary>获取或设置成员列表。</summary>
-    public List<string> Members { get; init; } = [];
+    public List<AgentId> Members { get; init; } = [];
 
     /// <summary>
     /// 全局唯一 Team 注册器
@@ -52,7 +52,7 @@ public sealed class TeamEntity : Entity {
         TeamId = TeamId.From(UniqueId),
         TeamName = TeamName,
         Description = Description,
-        LeadAgentId = LeadAgentObjectId?.SequenceId.ToString(CultureInfo.InvariantCulture),
+        LeadAgentId = LeadAgentObjectId is { } lead ? AgentId.From(lead.SequenceId.ToString(CultureInfo.InvariantCulture)) : null,
         Members = Members,
         CreatedAt = CreatedAt,
         LastActivityAt = LastActivityAt

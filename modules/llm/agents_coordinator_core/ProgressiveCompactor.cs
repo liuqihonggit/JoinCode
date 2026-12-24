@@ -26,7 +26,7 @@ public enum CompactionLevel {
 /// </summary>
 public sealed record CompactionResult {
     /// <summary>子代理 ID</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
 
     /// <summary>最终达到的压缩级别</summary>
     public required CompactionLevel Level { get; init; }
@@ -44,7 +44,7 @@ public sealed record CompactionResult {
     public IReadOnlyList<string> Trace { get; init; } = [];
 
     /// <summary>压缩成功（Light 级别）</summary>
-    public static CompactionResult LightSucceeded(string agentId, ContextFoldResult result) => new() {
+    public static CompactionResult LightSucceeded(AgentId agentId, ContextFoldResult result) => new() {
         AgentId = agentId,
         Level = CompactionLevel.Light,
         Success = true,
@@ -52,7 +52,7 @@ public sealed record CompactionResult {
     };
 
     /// <summary>压缩成功（Aggressive 级别）</summary>
-    public static CompactionResult AggressiveSucceeded(string agentId, ContextFoldResult result) => new() {
+    public static CompactionResult AggressiveSucceeded(AgentId agentId, ContextFoldResult result) => new() {
         AgentId = agentId,
         Level = CompactionLevel.Aggressive,
         Success = true,
@@ -60,7 +60,7 @@ public sealed record CompactionResult {
     };
 
     /// <summary>退出并输出摘要</summary>
-    public static CompactionResult ExitedWithSummary(string agentId, string summary) => new() {
+    public static CompactionResult ExitedWithSummary(AgentId agentId, string summary) => new() {
         AgentId = agentId,
         Level = CompactionLevel.ExitWithSummary,
         Success = true,
@@ -100,8 +100,7 @@ public sealed class ProgressiveCompactor {
     /// </summary>
     /// <param name="agentId">卡死的子代理 ID</param>
     /// <param name="ct">取消令牌</param>
-    public async Task<CompactionResult> CompactProgressiveAsync(string agentId, CancellationToken ct = default) {
-        ArgumentNullException.ThrowIfNull(agentId);
+    public async Task<CompactionResult> CompactProgressiveAsync(AgentId agentId, CancellationToken ct = default) {
         _logger?.LogDebug("[ProgressiveCompactor] 开始渐进式压缩 Agent {AgentId}，链: {Chain}",
             agentId, string.Join(" > ", _data.CompactionChain.Select(s => s.Id)));
 
@@ -136,14 +135,14 @@ public sealed class ProgressiveCompactor {
     /// <summary>
     /// 尝试指定级别的压缩
     /// </summary>
-    private async Task<ContextFoldResult> TryCompactAsync(string agentId, ContextFoldDecision decision, CancellationToken ct) {
+    private async Task<ContextFoldResult> TryCompactAsync(AgentId agentId, ContextFoldDecision decision, CancellationToken ct) {
         return await _contextManager.FoldIfNeededAsync(decision, agentId, ct).ConfigureAwait(false);
     }
 
     /// <summary>
     /// 生成任务摘要 — ExitWithSummary 级别使用
     /// </summary>
-    private async Task<string> GenerateSummaryAsync(string agentId, CancellationToken ct) {
+    private async Task<string> GenerateSummaryAsync(AgentId agentId, CancellationToken ct) {
         var messages = await _contextManager.GetMessageListAsync(ct).ConfigureAwait(false);
         var recentMessages = messages.TakeLast(_data.SummaryRecentMessages).ToList();
         var summary = string.Join("\n", recentMessages.Select(m => $"[{m.Role}] {m.Content}"));

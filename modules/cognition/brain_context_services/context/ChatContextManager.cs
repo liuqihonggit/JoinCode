@@ -301,7 +301,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// <summary>
     /// 根据折叠决策执行上下文折叠操作（普通/激进/摘要退出）
     /// </summary>
-    public async Task<ContextFoldResult> FoldIfNeededAsync(ContextFoldDecision decision, string? agentId = null, CancellationToken cancellationToken = default) {
+    public async Task<ContextFoldResult> FoldIfNeededAsync(ContextFoldDecision decision, AgentId? agentId = null, CancellationToken cancellationToken = default) {
         var reply = TcsFactory.Create<ContextFoldResult>();
         _actor.Tell(new FoldIfNeededCmd(decision, agentId, reply, ResolveSessionId()));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
@@ -354,7 +354,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// <summary>
     /// 记录当前提示词前缀状态快照，用于后续缓存失效检测
     /// </summary>
-    public async Task<PromptStateSnapshot> RecordPromptStateAsync(string? agentId = null, CancellationToken cancellationToken = default) {
+    public async Task<PromptStateSnapshot> RecordPromptStateAsync(AgentId? agentId = null, CancellationToken cancellationToken = default) {
         var reply = TcsFactory.Create<PromptStateSnapshot>();
         _actor.Tell(new RecordPromptStateCmd(agentId, reply, ResolveSessionId()));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
@@ -363,7 +363,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// <summary>
     /// 检测缓存是否失效，对比快照与当前前缀状态并结合 token 用量判断
     /// </summary>
-    public async Task<CacheBreakResult> CheckCacheBreakAsync(PromptStateSnapshot snapshot, TokenUsage usage, string? agentId = null, CancellationToken cancellationToken = default) {
+    public async Task<CacheBreakResult> CheckCacheBreakAsync(PromptStateSnapshot snapshot, TokenUsage usage, AgentId? agentId = null, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(usage);
 
@@ -419,7 +419,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// <summary>
     /// 记录提示词前缀状态快照内部实现 — 编排 PromptStore + ToolSpecStore + CacheBreakStore
     /// </summary>
-    private Task<PromptStateSnapshot> RecordPromptStateInternalAsync(string? agentId, string? sessionId, CancellationToken cancellationToken) {
+    private Task<PromptStateSnapshot> RecordPromptStateInternalAsync(AgentId? agentId, string? sessionId, CancellationToken cancellationToken) {
         var prefix = new ImmutablePrefix(_promptStore.StaticPrompt, _toolSpecStore.CurrentSpecs, []);
         var dynamicContent = _promptStore.GetDynamicContent();
         var snapshot = _cacheBreakStore.RecordPromptState(agentId, prefix, dynamicContent, _sessionStore.ToMessages(sessionId));
@@ -443,7 +443,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     /// <summary>
     /// 检测缓存失效内部实现 — 编排 PromptStore + ToolSpecStore + CacheBreakStore
     /// </summary>
-    private Task<CacheBreakResult> CheckCacheBreakInternalAsync(PromptStateSnapshot snapshot, TokenUsage usage, string? agentId, string? sessionId, CancellationToken cancellationToken) {
+    private Task<CacheBreakResult> CheckCacheBreakInternalAsync(PromptStateSnapshot snapshot, TokenUsage usage, AgentId? agentId, string? sessionId, CancellationToken cancellationToken) {
         var currentPrefix = new ImmutablePrefix(_promptStore.StaticPrompt, _toolSpecStore.CurrentSpecs, []);
         var currentDynamicContent = _promptStore.GetDynamicContent();
         var result = _cacheBreakStore.CheckCacheBreak(agentId, snapshot, currentPrefix, currentDynamicContent, usage, _sessionStore.ToMessages(sessionId));

@@ -64,19 +64,19 @@ public sealed class QueryEngineExecutionClassTests {
 
     /// <summary>记录入队目标与文本的通知队列替身</summary>
     private sealed class RecordingNotificationQueue : IAgentNotificationQueue {
-        private readonly ConcurrentQueue<(string? AgentId, string Xml)> _items = new();
+        private readonly ConcurrentQueue<(AgentId? AgentId, string Xml)> _items = new();
 
-        public IReadOnlyCollection<(string? AgentId, string Xml)> Items => _items;
+        public IReadOnlyCollection<(AgentId? AgentId, string Xml)> Items => _items;
 
         public bool HasPendingNotifications => !_items.IsEmpty;
 
         public int PendingCount => _items.Count;
 
-        public void Enqueue(string? parentAgentId, string notificationXml) => _items.Enqueue((parentAgentId, notificationXml));
+        public void Enqueue(string? parentAgentId, string notificationXml) => _items.Enqueue((string.IsNullOrEmpty(parentAgentId) ? null : AgentId.From(parentAgentId), notificationXml));
 
         public void EnqueueNotice(
             string? parentAgentId, string notificationXml, string? key, NoticeKind kind, string? handle = null) =>
-            _items.Enqueue((parentAgentId, notificationXml));
+            _items.Enqueue((string.IsNullOrEmpty(parentAgentId) ? null : AgentId.From(parentAgentId), notificationXml));
 
         public IReadOnlyList<QueuedNotification> DequeueAll(string? currentAgentId = null) => [];
     }
@@ -206,7 +206,7 @@ public sealed class QueryEngineExecutionClassTests {
                 FakeToolTaskHost.BlockingExecution(ct));
 
         using var scope = new SubAgentContext {
-            AgentId = "subagent-7",
+            AgentId = AgentId.From("subagent-7"),
             Role = AgentRole.Executor,
             Variant = ExecutorVariant.Code,
             Task = "修复代码"
@@ -556,7 +556,7 @@ public sealed class QueryEngineExecutionClassTests {
             new PolicyProvider(CustomPolicy(), fakeHost, waker, queue));
 
         var subAgent = new SubAgentContext {
-            AgentId = "sub-7", Role = AgentRole.Executor, Task = "跑一个长任务", SessionId = "session-parent",
+            AgentId = AgentId.From("sub-7"), Role = AgentRole.Executor, Task = "跑一个长任务", SessionId = "session-parent",
         };
         ToolResult? pending = null;
         using (subAgent.EnterScope()) {
@@ -570,7 +570,7 @@ public sealed class QueryEngineExecutionClassTests {
             await Task.Delay(20);
 
         var item = Assert.Single(queue.Items.ToArray());
-        Assert.Equal("sub-7", item.AgentId);
+        Assert.Equal("sub-7", item.AgentId?.Value);
         Assert.Contains("agent_id=\"sub-7\"", item.Xml, StringComparison.Ordinal);
         Assert.Contains("sub result", item.Xml, StringComparison.Ordinal);
     }
@@ -790,7 +790,7 @@ public sealed class QueryEngineExecutionClassTests {
 
         public Task<ToolResult>? TryGetCompletion(TaskId taskId) => _completion;
 
-        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null) => [];
+        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null) => [];
 
         public bool TryCancel(TaskId taskId) => false;
 
@@ -798,7 +798,7 @@ public sealed class QueryEngineExecutionClassTests {
 
         public int CancelSession(string sessionId) => 0;
 
-        public int CancelByAgent(string agentId) => 0;
+        public int CancelByAgent(AgentId agentId) => 0;
     }
 
     /// <summary>最小失败台账替身 — 只需按 WaitKey 给出预置建议，覆盖 QueryEngine 的 Pending 建议接线。</summary>
@@ -874,9 +874,9 @@ public sealed class QueryEngineExecutionClassTests {
 
         public Task<ToolResult>? TryGetCompletion(TaskId taskId) => _completions.TryGetValue(taskId.Value, out var t) ? t.Task : null;
 
-        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null) =>
+        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null) =>
             _snapshots.Where(snapshot => sessionId is null || snapshot.SessionId == sessionId)
-                .Where(snapshot => agentId is null || snapshot.OwnerAgentId == agentId).ToArray();
+                .Where(snapshot => agentId is null || snapshot.OwnerAgentId == agentId?.Value).ToArray();
 
         public bool TryCancel(TaskId taskId) {
             _cancelled.Add(taskId.Value);
@@ -887,7 +887,7 @@ public sealed class QueryEngineExecutionClassTests {
 
         public int CancelSession(string sessionId) => 0;
 
-        public int CancelByAgent(string agentId) => 0;
+        public int CancelByAgent(AgentId agentId) => 0;
 
         public void CancelAll() {
             foreach (var id in _completions.Keys) _cancelled.Add(id);

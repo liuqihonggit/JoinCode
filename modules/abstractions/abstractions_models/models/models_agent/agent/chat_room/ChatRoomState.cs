@@ -15,7 +15,7 @@ public sealed record ChatRoomState {
     public required TeamInfo Info { get; init; }
 
     /// <summary>成员 ID 集合（不可变，O(1) 包含查询）</summary>
-    public ImmutableHamTSet<string> Members { get; init; } = ImmutableHamTSet<string>.Empty;
+    public ImmutableHamTSet<AgentId> Members { get; init; } = ImmutableHamTSet<AgentId>.Empty;
 
     /// <summary>消息字典（MessageId → Message），O(1) 去重检查 + O(1) 按 MessageId 查找 — ADR 0109 决策10。</summary>
     public ImmutableHamT<string, TeamMessage> Messages { get; init; } = ImmutableHamT<string, TeamMessage>.Empty;
@@ -30,7 +30,7 @@ public sealed record ChatRoomState {
     public ImmutableHamT<string, TeamAllowedPath> AllowedPaths { get; init; } = ImmutableHamT<string, TeamAllowedPath>.Empty;
 
     /// <summary>成员详情（AgentId → TeamMemberInfo，不可变）</summary>
-    public ImmutableHamT<string, TeamMemberInfo> MemberDetails { get; init; } = ImmutableHamT<string, TeamMemberInfo>.Empty;
+    public ImmutableHamT<AgentId, TeamMemberInfo> MemberDetails { get; init; } = ImmutableHamT<AgentId, TeamMemberInfo>.Empty;
 
     /// <summary>最大消息保留数（默认 1000，对标 QQ 本地缓存）— ADR 0109 决策13。</summary>
     public int MaxMessageCount { get; init; } = 1000;

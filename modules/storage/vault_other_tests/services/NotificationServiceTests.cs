@@ -101,7 +101,7 @@ public partial class NotificationServiceTests {
         var agentName = "Test Agent";
         var message = "Test message";
 
-        await _notificationService.NotifyAgentMessageAsync(agentId, agentName, message).ConfigureAwait(true);
+        await _notificationService.NotifyAgentMessageAsync(AgentId.From(agentId), agentName, message).ConfigureAwait(true);
 
         _loggerMock.Verify(
             x => x.Log(
@@ -206,7 +206,7 @@ public partial class ConsoleNotificationServiceTests {
         var agentName = "Test Agent";
         var message = "Test message";
 
-        await _consoleNotificationService.NotifyAgentMessageAsync(agentId, agentName, message).ConfigureAwait(true);
+        await _consoleNotificationService.NotifyAgentMessageAsync(AgentId.From(agentId), agentName, message).ConfigureAwait(true);
 
         _loggerMock.Verify(
             x => x.Log(

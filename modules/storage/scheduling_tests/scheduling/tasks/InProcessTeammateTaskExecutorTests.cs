@@ -24,7 +24,7 @@ public class InProcessTeammateTaskExecutorTests {
         var agent = new AgentBase(new AgentCreateContext { Task = "Test task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         var agentResult = new SubAgentResult {
-            AgentId = "agent-1",
+            AgentId = AgentId.From("agent-1"),
             IsSuccess = true,
             Output = "Task completed successfully"
         };
@@ -36,7 +36,7 @@ public class InProcessTeammateTaskExecutorTests {
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
             .ReturnsAsync(agentResult);
         _lifecycleManagerMock
-            .Setup(x => x.DisposeAgentAsync(agent.ObjectId.UniqueId, It.IsAny<CancellationToken>()))
+            .Setup(x => x.DisposeAgentAsync(AgentId.From(agent.ObjectId.UniqueId), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         var definition = new InProcessTeammateDefinition {
@@ -49,7 +49,7 @@ public class InProcessTeammateTaskExecutorTests {
 
         result.IsSuccess.Should().BeTrue();
         result.TaskId.Value.Should().Be("tm-001");
-        result.AgentId.Should().Be("teammate-1");
+        result.AgentId.Should().Be(AgentId.From("teammate-1"));
         result.Output.Should().Be("Task completed successfully");
     }
 
@@ -59,7 +59,7 @@ public class InProcessTeammateTaskExecutorTests {
         var agent = new AgentBase(new AgentCreateContext { Task = "Failing task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         var agentResult = new SubAgentResult {
-            AgentId = "agent-2",
+            AgentId = AgentId.From("agent-2"),
             IsSuccess = false,
             Output = "",
             Error = "Agent failed"
@@ -72,7 +72,7 @@ public class InProcessTeammateTaskExecutorTests {
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
             .ReturnsAsync(agentResult);
         _lifecycleManagerMock
-            .Setup(x => x.DisposeAgentAsync(agent.ObjectId.UniqueId, It.IsAny<CancellationToken>()))
+            .Setup(x => x.DisposeAgentAsync(AgentId.From(agent.ObjectId.UniqueId), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         var definition = new InProcessTeammateDefinition {
@@ -100,7 +100,7 @@ public class InProcessTeammateTaskExecutorTests {
         var agent = new AgentBase(new AgentCreateContext { Task = "Task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         var agentResult = new SubAgentResult {
-            AgentId = "agent-3",
+            AgentId = AgentId.From("agent-3"),
             IsSuccess = true,
             Output = "Done"
         };
@@ -112,7 +112,7 @@ public class InProcessTeammateTaskExecutorTests {
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
             .ReturnsAsync(agentResult);
         _lifecycleManagerMock
-            .Setup(x => x.DisposeAgentAsync(agent.ObjectId.UniqueId, It.IsAny<CancellationToken>()))
+            .Setup(x => x.DisposeAgentAsync(AgentId.From(agent.ObjectId.UniqueId), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         var definition = new InProcessTeammateDefinition {
@@ -123,8 +123,8 @@ public class InProcessTeammateTaskExecutorTests {
 
         await _executor.ExecuteTeammateAsync(definition).ConfigureAwait(true);
 
-        _messageBrokerMock.Verify(x => x.RegisterAgent("teammate-3", It.IsAny<string?>()), Times.Once);
-        _messageBrokerMock.Verify(x => x.UnregisterAgent("teammate-3"), Times.Once);
+        _messageBrokerMock.Verify(x => x.RegisterAgent(AgentId.From("teammate-3"), It.IsAny<string?>()), Times.Once);
+        _messageBrokerMock.Verify(x => x.UnregisterAgent(AgentId.From("teammate-3")), Times.Once);
     }
 
     [Fact]
@@ -144,13 +144,13 @@ public class InProcessTeammateTaskExecutorTests {
         };
 
         _messageBrokerMock
-            .Setup(x => x.SendAsync("teammate-1", message, It.IsAny<CancellationToken>()))
+            .Setup(x => x.SendAsync(AgentId.From("teammate-1"), message, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         var result = await _executor.SendMessageToTeammateAsync(TeammateId.From("teammate-1"), message).ConfigureAwait(true);
 
         result.Should().BeTrue();
-        _messageBrokerMock.Verify(x => x.SendAsync("teammate-1", message, It.IsAny<CancellationToken>()), Times.Once);
+        _messageBrokerMock.Verify(x => x.SendAsync(AgentId.From("teammate-1"), message, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -166,7 +166,7 @@ public class InProcessTeammateTaskExecutorTests {
         await using var agent = new AgentBase(new AgentCreateContext { Task = "Continuous task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         var successResult = new SubAgentResult {
-            AgentId = "agent-c",
+            AgentId = AgentId.From("agent-c"),
             IsSuccess = true,
             Output = "ok"
         };
@@ -185,7 +185,7 @@ public class InProcessTeammateTaskExecutorTests {
                 return Task.FromResult(successResult);
             });
         _lifecycleManagerMock
-            .Setup(x => x.DisposeAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.DisposeAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         var definition = new InProcessTeammateDefinition {
@@ -232,14 +232,14 @@ public class InProcessTeammateTaskExecutorTests {
             .Returns(async (IAgent _, CancellationToken ct) => {
                 try {
                     await Task.Delay(Timeout.Infinite, ct).ConfigureAwait(true);
-                    return new SubAgentResult { AgentId = "agent-i", IsSuccess = true, Output = "done" };
+                    return new SubAgentResult { AgentId = AgentId.From("agent-i"), IsSuccess = true, Output = "done" };
                 } catch (OperationCanceledException) {
                     workCancelledTcs.TrySetResult(true);
                     throw;
                 }
             });
         _lifecycleManagerMock
-            .Setup(x => x.DisposeAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.DisposeAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         var definition = new InProcessTeammateDefinition {
@@ -279,10 +279,10 @@ public class InProcessTeammateTaskExecutorTests {
             .Setup(x => x.ExecuteAsync(It.IsAny<IAgent>(), It.IsAny<CancellationToken>()))
             .Returns(async (IAgent _, CancellationToken ct) => {
                 await Task.Delay(Timeout.Infinite, ct).ConfigureAwait(true);
-                return new SubAgentResult { AgentId = "agent-s", IsSuccess = true, Output = "done" };
+                return new SubAgentResult { AgentId = AgentId.From("agent-s"), IsSuccess = true, Output = "done" };
             });
         _lifecycleManagerMock
-            .Setup(x => x.DisposeAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.DisposeAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         var definition = new InProcessTeammateDefinition {
@@ -318,15 +318,15 @@ public class InProcessTeammateTaskExecutorTests {
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new SubAgentResult { AgentId = "agent-wt", IsSuccess = true, Output = "done" });
+            .ReturnsAsync(new SubAgentResult { AgentId = AgentId.From("agent-wt"), IsSuccess = true, Output = "done" });
         _lifecycleManagerMock
-            .Setup(x => x.DisposeAgentAsync(agent.ObjectId.UniqueId, It.IsAny<CancellationToken>()))
+            .Setup(x => x.DisposeAgentAsync(AgentId.From(agent.ObjectId.UniqueId), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         var worktreeServiceMock = new Mock<IAgentWorktreeService>();
 
         var wtSession = new AgentWorktreeSession {
-            AgentId = agent.ObjectId.UniqueId,
+            AgentId = AgentId.From(agent.ObjectId.UniqueId),
             OriginalCwd = "D:\\repo",
             WorktreePath = "D:\\repo\\.worktrees\\agent-wt",
             BranchName = "wt/agent-wt",
@@ -336,10 +336,10 @@ public class InProcessTeammateTaskExecutorTests {
 
         var worktreeManagerMock = new Mock<IAgentWorktreeManager>();
         worktreeManagerMock
-            .Setup(x => x.CreateWorktreeForAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.CreateWorktreeForAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(wtSession);
         worktreeManagerMock
-            .Setup(x => x.CleanupWorktreeAsync(It.IsAny<string>(), It.IsAny<WorktreeCleanupMode>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.CleanupWorktreeAsync(It.IsAny<AgentId>(), It.IsAny<WorktreeCleanupMode>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(WorktreeCleanupDetail.SuccessfullyRemoved);
 
         await using var executor = new InProcessTeammateTaskExecutor(
@@ -359,8 +359,8 @@ public class InProcessTeammateTaskExecutorTests {
         var result = await executor.ExecuteTeammateAsync(definition).ConfigureAwait(true);
 
         result.IsSuccess.Should().BeTrue();
-        worktreeManagerMock.Verify(x => x.CreateWorktreeForAgentAsync(agent.ObjectId.UniqueId, It.IsAny<CancellationToken>()), Times.Once);
-        worktreeManagerMock.Verify(x => x.CleanupWorktreeAsync(agent.ObjectId.UniqueId, It.IsAny<WorktreeCleanupMode>(), It.IsAny<CancellationToken>()), Times.Once);
+        worktreeManagerMock.Verify(x => x.CreateWorktreeForAgentAsync(AgentId.From(agent.ObjectId.UniqueId), It.IsAny<CancellationToken>()), Times.Once);
+        worktreeManagerMock.Verify(x => x.CleanupWorktreeAsync(AgentId.From(agent.ObjectId.UniqueId), It.IsAny<WorktreeCleanupMode>(), It.IsAny<CancellationToken>()), Times.Once);
         agent.Options.WorktreePath.Should().Be("D:\\repo\\.worktrees\\agent-wt");
         agent.Options.WorktreeBranch.Should().Be("wt/agent-wt");
     }
@@ -375,22 +375,22 @@ public class InProcessTeammateTaskExecutorTests {
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new SubAgentResult { AgentId = "agent-deg", IsSuccess = true, Output = "ok" });
+            .ReturnsAsync(new SubAgentResult { AgentId = AgentId.From("agent-deg"), IsSuccess = true, Output = "ok" });
         _lifecycleManagerMock
-            .Setup(x => x.DisposeAgentAsync(agent.ObjectId.UniqueId, It.IsAny<CancellationToken>()))
+            .Setup(x => x.DisposeAgentAsync(AgentId.From(agent.ObjectId.UniqueId), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         var worktreeServiceMock = new Mock<IAgentWorktreeService>();
         worktreeServiceMock
-            .Setup(x => x.CreateAgentWorktreeAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<WorktreeOptions?>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.CreateAgentWorktreeAsync(It.IsAny<AgentId>(), It.IsAny<string?>(), It.IsAny<WorktreeOptions?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(WorktreeCreateResult.FailureResult("disk full"));
 
         var worktreeManagerMock = new Mock<IAgentWorktreeManager>();
         worktreeManagerMock
-            .Setup(x => x.CreateWorktreeForAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.CreateWorktreeForAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((AgentWorktreeSession?)null);
         worktreeManagerMock
-            .Setup(x => x.CleanupWorktreeAsync(It.IsAny<string>(), It.IsAny<WorktreeCleanupMode>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.CleanupWorktreeAsync(It.IsAny<AgentId>(), It.IsAny<WorktreeCleanupMode>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(WorktreeCleanupDetail.NotIsolated);
 
         await using var executor = new InProcessTeammateTaskExecutor(

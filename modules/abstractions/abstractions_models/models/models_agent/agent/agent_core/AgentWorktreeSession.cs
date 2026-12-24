@@ -8,7 +8,7 @@ public sealed record AgentWorktreeSession {
     /// <summary>
     /// 智能体 ID
     /// </summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
 
     /// <summary>
     /// 原始工作目录
@@ -68,16 +68,16 @@ public sealed record AgentWorktreeSession {
     /// <summary>
     /// 生成 worktree 分支名
     /// </summary>
-    public static string GenerateBranchName(string agentId) {
-        var safeId = agentId.Replace("/", "+").Replace("\\", "+");
+    public static string GenerateBranchName(AgentId agentId) {
+        var safeId = agentId.Value.Replace("/", "+").Replace("\\", "+");
         return $"worktree-{safeId}";
     }
 
     /// <summary>
     /// 生成 worktree 路径
     /// </summary>
-    public static string GenerateWorktreePath(string gitRoot, string agentId) {
-        var safeId = agentId.Replace("/", "+").Replace("\\", "+");
+    public static string GenerateWorktreePath(string gitRoot, AgentId agentId) {
+        var safeId = agentId.Value.Replace("/", "+").Replace("\\", "+");
         return WorkflowConstants.Paths.GetProjectWorktreePath(gitRoot, agentId);
     }
 

@@ -1,4 +1,4 @@
-﻿namespace Host.Tests.DependencyInjection;
+namespace Host.Tests.DependencyInjection;
 
 /// <summary>
 /// ShakeMessagePollerHostedService 单元测试 — 验证跨进程 shake 消息轮询行为
@@ -38,7 +38,7 @@ public sealed class ShakeMessagePollerHostedServiceTests {
     public async Task PollOnceAsync_ReceivesShakeMessage_ShakesWindow() {
         var mailboxMock = new Mock<ITeammateMailboxService>();
         var shakeMsg = CreateShakeMessage();
-        mailboxMock.Setup(x => x.ReadUnreadAsync("all-agents", "shake-broadcast", It.IsAny<CancellationToken>()))
+        mailboxMock.Setup(x => x.ReadUnreadAsync(AgentId.From("all-agents"), "shake-broadcast", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<CoordinatorMessage> { shakeMsg });
 
         var shakeServiceMock = new Mock<IWindowShakeService>();
@@ -52,14 +52,14 @@ public sealed class ShakeMessagePollerHostedServiceTests {
         await service.PollOnceAsync(CancellationToken.None);
 
         shakeServiceMock.Verify(x => x.ShakeWindowAsync(It.IsAny<CancellationToken>()), Times.Once);
-        mailboxMock.Verify(x => x.MarkAsReadAsync("all-agents", "shake-broadcast",
+        mailboxMock.Verify(x => x.MarkAsReadAsync(AgentId.From("all-agents"), "shake-broadcast",
             It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task PollOnceAsync_NoShakeMessages_DoesNotShake() {
         var mailboxMock = new Mock<ITeammateMailboxService>();
-        mailboxMock.Setup(x => x.ReadUnreadAsync("all-agents", "shake-broadcast", It.IsAny<CancellationToken>()))
+        mailboxMock.Setup(x => x.ReadUnreadAsync(AgentId.From("all-agents"), "shake-broadcast", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<CoordinatorMessage>());
 
         var shakeServiceMock = new Mock<IWindowShakeService>();
@@ -70,14 +70,14 @@ public sealed class ShakeMessagePollerHostedServiceTests {
         await service.PollOnceAsync(CancellationToken.None);
 
         shakeServiceMock.Verify(x => x.ShakeWindowAsync(It.IsAny<CancellationToken>()), Times.Never);
-        mailboxMock.Verify(x => x.MarkAsReadAsync(It.IsAny<string>(), It.IsAny<string>(),
+        mailboxMock.Verify(x => x.MarkAsReadAsync(It.IsAny<AgentId>(), It.IsAny<string>(),
             It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task PollOnceAsync_NonShakeMessages_DoesNotShake() {
         var mailboxMock = new Mock<ITeammateMailboxService>();
-        mailboxMock.Setup(x => x.ReadUnreadAsync("all-agents", "shake-broadcast", It.IsAny<CancellationToken>()))
+        mailboxMock.Setup(x => x.ReadUnreadAsync(AgentId.From("all-agents"), "shake-broadcast", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<CoordinatorMessage> { CreateShakeMessage("text"), CreateShakeMessage("status") });
 
         var shakeServiceMock = new Mock<IWindowShakeService>();
@@ -93,7 +93,7 @@ public sealed class ShakeMessagePollerHostedServiceTests {
     [Fact]
     public async Task PollOnceAsync_CoordinatorDisabled_DoesNotShake() {
         var mailboxMock = new Mock<ITeammateMailboxService>();
-        mailboxMock.Setup(x => x.ReadUnreadAsync("all-agents", "shake-broadcast", It.IsAny<CancellationToken>()))
+        mailboxMock.Setup(x => x.ReadUnreadAsync(AgentId.From("all-agents"), "shake-broadcast", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<CoordinatorMessage> { CreateShakeMessage() });
 
         var shakeServiceMock = new Mock<IWindowShakeService>();
@@ -109,7 +109,7 @@ public sealed class ShakeMessagePollerHostedServiceTests {
     [Fact]
     public async Task PollOnceAsync_ShakeServiceNull_MarksAsReadWithoutShaking() {
         var mailboxMock = new Mock<ITeammateMailboxService>();
-        mailboxMock.Setup(x => x.ReadUnreadAsync("all-agents", "shake-broadcast", It.IsAny<CancellationToken>()))
+        mailboxMock.Setup(x => x.ReadUnreadAsync(AgentId.From("all-agents"), "shake-broadcast", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<CoordinatorMessage> { CreateShakeMessage() });
 
         var coordinator = CreateCoordinator();
@@ -118,7 +118,7 @@ public sealed class ShakeMessagePollerHostedServiceTests {
 
         await service.PollOnceAsync(CancellationToken.None);
 
-        mailboxMock.Verify(x => x.MarkAsReadAsync("all-agents", "shake-broadcast",
+        mailboxMock.Verify(x => x.MarkAsReadAsync(AgentId.From("all-agents"), "shake-broadcast",
             It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 }

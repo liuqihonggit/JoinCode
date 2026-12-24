@@ -113,8 +113,8 @@ public sealed partial class HubQueryService : IQueryService {
             client.DefaultRequestHeaders.Add("Authorization", $"Bearer {apiKey}");
         }
 
-        if (!string.IsNullOrEmpty(config.AgentId)) {
-            client.DefaultRequestHeaders.Add("X-Agent-Id", config.AgentId);
+        if (!config.AgentId.IsEmpty) {
+            client.DefaultRequestHeaders.Add("X-Agent-Id", config.AgentId.Value);
         }
 
         return client;
@@ -220,7 +220,7 @@ public sealed class HubTransportConfig {
     public string Endpoint { get; init; } = "http://localhost:3457";
 
     /// <summary>当前 Agent 标识符。</summary>
-    public string AgentId { get; init; } = string.Empty;
+    public AgentId AgentId { get; init; } = AgentId.Empty;
 
     /// <summary>默认模型 ID — 从 ProviderConfig.ModelId 传入，作为 ChatRequest.Model 的首选值。</summary>
     public string ModelId { get; init; } = string.Empty;

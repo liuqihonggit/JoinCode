@@ -409,12 +409,12 @@ public sealed class RoomCommand : ChatCommandBase {
         TerminalHelper.WriteLine("成员:");
 
         foreach (var member in team.MemberDetails.OrderBy(m => m.JoinedAt)) {
-            var offline = budget.OfflineOf(member.AgentId);
+            var offline = budget.OfflineOf(member.AgentId.Value);
             var state = member.IsActive ? "在线" : $"冻结（{FormatStatus(offline?.Status)}）";
             var quota = member.Model?.QuotaUsd is { } q ? $"{MeetingBudget.FormatUsd(q)} USD" : "仅总池";
             var model = member.Model is { } m ? $"{m.ModelId} @ {DescribeEndpoint(m.Endpoint)}" : "未挂模型";
             TerminalHelper.WriteLine($"  {(member.IsActive ? "·" : "×")} {member.AgentId}{(member.Role is null ? string.Empty : $"（{member.Role}）")} — {state}");
-            TerminalHelper.WriteLine($"      {model} · 额度 {quota} · 已花 {MeetingBudget.FormatUsd(budget.SpentOf(member.AgentId))} USD");
+            TerminalHelper.WriteLine($"      {model} · 额度 {quota} · 已花 {MeetingBudget.FormatUsd(budget.SpentOf(member.AgentId.Value))} USD");
             if (offline is { } record && !member.IsActive) {
                 TerminalHelper.WriteLine($"      {TerminalColors.Muted}原因: {record.Reason}{AnsiStyleEnumConstants.Reset}");
             }

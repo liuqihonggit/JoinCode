@@ -58,10 +58,10 @@ public sealed partial class NetworkMailbox : StreamMailboxBase<CoordinatorMessag
     /// <summary>
     /// 发送命令处理 — 本地投递 + 远程平台投递。
     /// </summary>
-    protected override async ValueTask HandleSendAsync(string agentId, CoordinatorMessage message, CancellationToken ct) {
+    protected override async ValueTask HandleSendAsync(AgentId agentId, CoordinatorMessage message, CancellationToken ct) {
         DeliverToAgent(agentId, message);
 
-        var targetId = _targetIdSelector?.Invoke(message) ?? agentId;
+        var targetId = _targetIdSelector?.Invoke(message) ?? agentId.Value;
         var text = _textSelector?.Invoke(message) ?? message.Content ?? string.Empty;
         var platformMsgId = await _adapter.SendAsync(targetId, text, ct).ConfigureAwait(false);
         if (platformMsgId is not null) {
@@ -73,14 +73,14 @@ public sealed partial class NetworkMailbox : StreamMailboxBase<CoordinatorMessag
     /// <summary>
     /// 广播命令处理 — 本地广播 + 远程平台逐个投递。
     /// </summary>
-    protected override async ValueTask HandleBroadcastAsync(CoordinatorMessage message, string? excludeAgentId, CancellationToken ct) {
+    protected override async ValueTask HandleBroadcastAsync(CoordinatorMessage message, AgentId? excludeAgentId, CancellationToken ct) {
         var text = _textSelector?.Invoke(message) ?? message.Content ?? string.Empty;
 
         foreach (var agentId in GetRegisteredAgents()) {
             if (agentId == excludeAgentId) continue;
             DeliverToAgent(agentId, message);
 
-            var targetId = _targetIdSelector?.Invoke(message) ?? agentId;
+            var targetId = _targetIdSelector?.Invoke(message) ?? agentId.Value;
             await _adapter.SendAsync(targetId, text, ct).ConfigureAwait(false);
         }
     }
@@ -106,7 +106,7 @@ public sealed partial class NetworkMailbox : StreamMailboxBase<CoordinatorMessag
             Content = frame.Text,
             Timestamp = frame.Timestamp.UtcDateTime
         };
-        DeliverToAgent(frame.TargetId, coordinatorMsg);
+        DeliverToAgent(AgentId.From(frame.TargetId), coordinatorMsg);
         _logger?.LogDebug("NetworkMailbox: received from {Source} on {Platform}",
             frame.SourceId, _adapter.PlatformName);
         return ValueTask.CompletedTask;

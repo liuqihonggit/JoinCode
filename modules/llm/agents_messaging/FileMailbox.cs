@@ -37,7 +37,7 @@ public sealed partial class FileMailbox : MailboxBase<CoordinatorMessage>, IMail
     /// 发送消息 — tell 异步，本地投递 + 文件持久化。
     /// <para>用 MessageId 去重：重复消息只投递一次。</para>
     /// </summary>
-    public async Task<bool> SendAsync(string agentId, CoordinatorMessage message, CancellationToken cancellationToken = default) {
+    public async Task<bool> SendAsync(AgentId agentId, CoordinatorMessage message, CancellationToken cancellationToken = default) {
         if (IsDuplicate(agentId, message.MessageId)) {
             _logger?.LogDebug("FileMailbox: duplicate message {MessageId} skipped for {AgentId}", message.MessageId, agentId);
             return false;
@@ -51,12 +51,12 @@ public sealed partial class FileMailbox : MailboxBase<CoordinatorMessage>, IMail
     /// 广播消息到所有已注册 Agent。
     /// </summary>
     public async Task BroadcastAsync(CoordinatorMessage message, CancellationToken cancellationToken = default)
-        => TellBroadcast(message, message.FromAgentId);
+        => TellBroadcast(message, AgentId.From(message.FromAgentId));
 
     /// <summary>
     /// 发送命令处理 — 本地投递 + 文件持久化。
     /// </summary>
-    protected override async ValueTask HandleSendAsync(string agentId, CoordinatorMessage message, CancellationToken ct) {
+    protected override async ValueTask HandleSendAsync(AgentId agentId, CoordinatorMessage message, CancellationToken ct) {
         if (IsDuplicate(agentId, message.MessageId)) return;
 
         DeliverToAgent(agentId, message);
@@ -66,7 +66,7 @@ public sealed partial class FileMailbox : MailboxBase<CoordinatorMessage>, IMail
     /// <summary>
     /// 广播命令处理 — 本地广播 + 文件持久化。
     /// </summary>
-    protected override async ValueTask HandleBroadcastAsync(CoordinatorMessage message, string? excludeAgentId, CancellationToken ct) {
+    protected override async ValueTask HandleBroadcastAsync(CoordinatorMessage message, AgentId? excludeAgentId, CancellationToken ct) {
         foreach (var agentId in GetRegisteredAgents()) {
             if (agentId == excludeAgentId) continue;
             if (IsDuplicate(agentId, message.MessageId)) continue;
@@ -78,13 +78,13 @@ public sealed partial class FileMailbox : MailboxBase<CoordinatorMessage>, IMail
     /// <summary>
     /// 检查消息是否已投递 — 用 MessageId 去重。
     /// </summary>
-    private bool IsDuplicate(string agentId, string messageId)
+    private bool IsDuplicate(AgentId agentId, string messageId)
         => _dedup.IsDuplicate(agentId, messageId);
 
     /// <summary>
     /// 持久化消息到文件邮箱。
     /// </summary>
-    private async Task PersistToMailboxAsync(string agentId, CoordinatorMessage message, CancellationToken cancellationToken) {
+    private async Task PersistToMailboxAsync(AgentId agentId, CoordinatorMessage message, CancellationToken cancellationToken) {
         var sessionId = GetSessionId(agentId);
         if (string.IsNullOrEmpty(sessionId)) {
             _logger?.LogDebug("FileMailbox: no session for {AgentId}, skip persist", agentId);
@@ -94,7 +94,7 @@ public sealed partial class FileMailbox : MailboxBase<CoordinatorMessage>, IMail
         try {
             var request = new MailboxSendRequest {
                 FromAgentId = message.FromAgentId,
-                ToAgentId = agentId,
+                ToAgentId = agentId.Value,
                 MessageType = message.MessageType,
                 Content = message.Content,
                 SessionId = sessionId

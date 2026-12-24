@@ -51,7 +51,7 @@ public sealed partial class WorktreeSpawnMiddleware : ServiceEntity, IUnifiedSpa
         await next(context, ct).ConfigureAwait(false);
     }
 
-    private async Task<bool> CreatePerAgentWorktreeAsync(UnifiedSpawnContext context, string agentId, CancellationToken ct) {
+    private async Task<bool> CreatePerAgentWorktreeAsync(UnifiedSpawnContext context, AgentId agentId, CancellationToken ct) {
         _logger?.LogInformation("[WorktreeSpawn] 为 Agent {AgentId} 创建隔离 Worktree (per-agent)", agentId);
 
         if (context.Agent is not { } agent) {
@@ -91,7 +91,7 @@ public sealed partial class WorktreeSpawnMiddleware : ServiceEntity, IUnifiedSpa
         }
     }
 
-    private async Task<bool> CreateGlobalWorktreeAsync(UnifiedSpawnContext context, string agentId, CancellationToken ct) {
+    private async Task<bool> CreateGlobalWorktreeAsync(UnifiedSpawnContext context, AgentId agentId, CancellationToken ct) {
         if (_worktreeManager is not { } worktreeManager) {
             _logger?.LogWarning("[WorktreeSpawn] Worktree 管理器不可用，降级为普通模式");
             return false;

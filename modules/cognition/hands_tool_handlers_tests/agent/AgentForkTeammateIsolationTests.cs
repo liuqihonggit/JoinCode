@@ -123,7 +123,7 @@ public sealed class AgentForkTeammateIsolationTests {
                 IsSuccess = true,
                 Output = "",
                 ExecutionTimeMs = 0,
-                AgentId = "test-agent",
+                AgentId = AgentId.From("test-agent"),
             });
         return mock.Object;
     }

@@ -71,5 +71,5 @@ public sealed record ProviderConfig {
     /// <summary>
     /// Agent 标识符 — Hub 模式下标识当前 jcc 实例，用于 Agent 间消息路由
     /// </summary>
-    public string AgentId { get; init; } = string.Empty;
+    public AgentId AgentId { get; init; } = AgentId.Empty;
 }

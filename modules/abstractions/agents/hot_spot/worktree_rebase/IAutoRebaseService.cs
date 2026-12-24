@@ -54,7 +54,7 @@ public sealed record AutoRebaseRequest {
     public required string WorktreePath { get; init; }
 
     /// <summary>Worker Agent ID（用于邮箱通知发件人/收件人）</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
 
     /// <summary>上游分支（默认 origin/main）</summary>
     public string UpstreamBranch { get; init; } = "origin/main";

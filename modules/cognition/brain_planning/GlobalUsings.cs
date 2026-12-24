@@ -75,3 +75,4 @@ global using CoreErrorMessages = Core.Utils.ErrorMessages;
 global using ICostTracker = JoinCode.Abstractions.Interfaces.ICostTracker;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 global using JoinCode.Abstractions.Configuration.FeatureFlags;
+global using JoinCode.Abstractions.Ids;

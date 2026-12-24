@@ -27,7 +27,7 @@ public sealed record TaskState {
     /// <summary>
     /// 所属 Agent ID
     /// </summary>
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
 
     /// <summary>
     /// 父任务 ID

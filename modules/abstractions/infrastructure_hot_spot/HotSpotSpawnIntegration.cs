@@ -65,7 +65,7 @@ public sealed partial class HotSpotSpawnIntegration : IHotSpotSpawnIntegration {
     /// <summary>
     /// 获取或创建 Worker 的契约变更通知队列
     /// </summary>
-    public ConcurrentQueue<string> GetOrCreateNotificationQueue(string agentId) {
+    public ConcurrentQueue<string> GetOrCreateNotificationQueue(AgentId agentId) {
         return _router.GetOrCreateQueue(agentId);
     }
 }

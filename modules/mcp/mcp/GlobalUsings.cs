@@ -121,3 +121,4 @@ global using ValidationResult = Structura.Primitives.ValidationResult;
 global using Structura.Collections;
 global using YamlDotNet.RepresentationModel;
 global using JoinCode.Abstractions.Configuration.FeatureFlags;
+global using JoinCode.Abstractions.Ids;

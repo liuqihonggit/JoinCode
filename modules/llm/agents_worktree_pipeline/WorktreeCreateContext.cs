@@ -7,7 +7,7 @@ public sealed class WorktreeCreateContext : PipelineContextBase {
     // === 输入 ===
 
     /// <summary>代理唯一标识</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>git 根目录（可选，未指定时自动查找）</summary>
     public string? GitRootPath { get; init; }
     /// <summary>worktree 创建选项</summary>

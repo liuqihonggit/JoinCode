@@ -7,15 +7,15 @@ public sealed class MailboxMessageSinkTests {
     [Fact]
     public async Task DeliverAsync_CallsDeliverInboundAsync_MessageReachesChannel() {
         await using var mailbox = new InProcessMailbox();
-        mailbox.RegisterAgent("agent1");
+        mailbox.RegisterAgent(AgentId.From("agent1"));
         await mailbox.WaitForCommandsDrainedAsync();
         var sink = new MailboxMessageSink(mailbox);
         var msg = new AgentMsg { FromAgentId = "sender", ToAgentId = "agent1", MessageType = "text", Content = "hello" };
 
-        await sink.DeliverAsync("agent1", msg);
+        await sink.DeliverAsync(AgentId.From("agent1"), msg);
 
         var received = new List<AgentMsg>();
-        await foreach (var m in mailbox.ReceiveAsync("agent1", CancellationToken.None)) {
+        await foreach (var m in mailbox.ReceiveAsync(AgentId.From("agent1"), CancellationToken.None)) {
             received.Add(m);
             break;
         }
@@ -38,7 +38,7 @@ public sealed class MailboxMessageSinkTests {
         var sink = new MailboxMessageSink(mailbox);
         var msg = new AgentMsg { FromAgentId = "sender", ToAgentId = "agent1", MessageType = "text", Content = "hello" };
 
-        var act = () => sink.DeliverAsync("unregistered", msg);
+        var act = () => sink.DeliverAsync(AgentId.From("unregistered"), msg);
 
         await act.Should().NotThrowAsync();
     }

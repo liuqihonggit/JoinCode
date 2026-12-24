@@ -8,22 +8,23 @@ public sealed partial class AgentCoordinator {
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>执行结果</returns>
     public async Task<SubAgentResult> ExecuteAsync(IAgent agent, CancellationToken cancellationToken = default) {
-        if (!_executionContexts.TryGetValue(agent.ObjectId.UniqueId, out var context)) {
+        var agentId = AgentId.From(agent.ObjectId.UniqueId);
+        if (!_executionContexts.TryGetValue(agentId, out var context)) {
             context = new AgentExecutionContext {
-                AgentId = agent.ObjectId.UniqueId,
+                AgentId = agentId,
                 Task = agent.Descriptor.Task,
                 SpawnedAt = _clock.GetUtcNow(),
                 RetryCount = 0
             };
-            SetExecutionContext(agent.ObjectId.UniqueId, context);
+            SetExecutionContext(agentId, context);
         }
 
-        context = UpdateExecutionContext(agent.ObjectId.UniqueId, ctx => ctx with { LastExecutionStart = _clock.GetUtcNow() }) ?? context;
+        context = UpdateExecutionContext(agentId, ctx => ctx with { LastExecutionStart = _clock.GetUtcNow() }) ?? context;
 
         try {
             var result = await _lifecycleManager.ExecuteAsync(agent, cancellationToken).ConfigureAwait(false);
 
-            context = UpdateExecutionContext(agent.ObjectId.UniqueId, ctx => ctx with {
+            context = UpdateExecutionContext(agentId, ctx => ctx with {
                 LastExecutionEnd = _clock.GetUtcNow(),
                 Outcome = result.IsSuccess ? AgentOutcome.Succeeded : AgentOutcome.Failed
             }) ?? context;
@@ -36,7 +37,7 @@ public sealed partial class AgentCoordinator {
 
             return result;
         } catch (Exception ex) {
-            context = UpdateExecutionContext(agent.ObjectId.UniqueId, ctx => ctx with {
+            context = UpdateExecutionContext(agentId, ctx => ctx with {
                 LastExecutionEnd = _clock.GetUtcNow(),
                 Outcome = AgentOutcome.Failed
             }) ?? context;
@@ -51,7 +52,7 @@ public sealed partial class AgentCoordinator {
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>是否成功暂停</returns>
-    public Task<bool> PauseAgentAsync(string agentId, CancellationToken ct = default) {
+    public Task<bool> PauseAgentAsync(AgentId agentId, CancellationToken ct = default) {
         _logger?.LogInformation("[AgentCoordinator] 暂停Agent {AgentId}", agentId);
         return _lifecycleManager.PauseAgentAsync(agentId, ct);
     }
@@ -62,7 +63,7 @@ public sealed partial class AgentCoordinator {
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>是否成功恢复</returns>
-    public Task<bool> ResumeAgentAsync(string agentId, CancellationToken ct = default) {
+    public Task<bool> ResumeAgentAsync(AgentId agentId, CancellationToken ct = default) {
         _logger?.LogInformation("[AgentCoordinator] 恢复Agent {AgentId}", agentId);
         return _lifecycleManager.ResumeAgentAsync(agentId, ct);
     }
@@ -73,7 +74,7 @@ public sealed partial class AgentCoordinator {
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>是否成功取消</returns>
-    public async Task<bool> CancelAgentAsync(string agentId, CancellationToken ct = default) {
+    public async Task<bool> CancelAgentAsync(AgentId agentId, CancellationToken ct = default) {
         _logger?.LogInformation("[AgentCoordinator] 取消Agent {AgentId}", agentId);
 
         UpdateExecutionContext(agentId, ctx => ctx with { Outcome = AgentOutcome.Cancelled });
@@ -101,14 +102,14 @@ public sealed partial class AgentCoordinator {
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>重试结果；找不到上下文或达到最大重试次数时返回 null</returns>
-    public async Task<SubAgentResult?> RetryAsync(string agentId, CancellationToken cancellationToken = default) {
+    public async Task<SubAgentResult?> RetryAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         return await RetryWithPolicyAsync(agentId, RetryPolicy.Default, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// 使用指定策略重试Agent
     /// </summary>
-    public async Task<SubAgentResult?> RetryWithPolicyAsync(string agentId, RetryPolicy policy, CancellationToken cancellationToken = default) {
+    public async Task<SubAgentResult?> RetryWithPolicyAsync(AgentId agentId, RetryPolicy policy, CancellationToken cancellationToken = default) {
         if (!_executionContexts.TryGetValue(agentId, out var context)) {
             _logger?.LogWarning("[AgentCoordinator] 无法找到Agent {AgentId} 的执行上下文", agentId);
             return null;
@@ -147,10 +148,11 @@ public sealed partial class AgentCoordinator {
     /// </summary>
     public async Task<SubAgentResult> ExecuteWithRetryAsync(AgentBase agent, RetryPolicy? policy = null, CancellationToken cancellationToken = default) {
         policy ??= RetryPolicy.Default;
+        var agentId = AgentId.From(agent.ObjectId.UniqueId);
         var result = await ExecuteAsync(agent, cancellationToken).ConfigureAwait(false);
 
         while (!result.IsSuccess && !cancellationToken.IsCancellationRequested) {
-            if (!_executionContexts.TryGetValue(agent.ObjectId.UniqueId, out var context)) {
+            if (!_executionContexts.TryGetValue(agentId, out var context)) {
                 break;
             }
 
@@ -158,7 +160,7 @@ public sealed partial class AgentCoordinator {
                 break;
             }
 
-            var retryResult = await RetryWithPolicyAsync(agent.ObjectId.UniqueId, policy, cancellationToken).ConfigureAwait(false);
+            var retryResult = await RetryWithPolicyAsync(agentId, policy, cancellationToken).ConfigureAwait(false);
             if (retryResult == null) {
                 break;
             }
@@ -174,7 +176,7 @@ public sealed partial class AgentCoordinator {
     /// </summary>
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public async Task DisposeAgentAsync(string agentId, CancellationToken cancellationToken = default) {
+    public async Task DisposeAgentAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         _logger?.LogInformation("[AgentCoordinator] 释放Agent {AgentId} 资源", agentId);
 
         await _stopHookRunner.OnSubagentStopHookAsync(agentId, cancellationToken).ConfigureAwait(false);
@@ -208,7 +210,7 @@ public sealed partial class AgentCoordinator {
         _logger?.LogInformation("[AgentCoordinator] 并行执行 {Count} 个Agent", agentList.Count);
 
         foreach (var agent in agentList) {
-            UpdateExecutionContext(agent.ObjectId.UniqueId, ctx => ctx with { ExecutionMode = AgentExecutionMode.Parallel });
+            UpdateExecutionContext(AgentId.From(agent.ObjectId.UniqueId), ctx => ctx with { ExecutionMode = AgentExecutionMode.Parallel });
         }
 
         return await _executionEngine.ExecuteParallelAsync(agentList, options, clusterOptions, cancellationToken).ConfigureAwait(false);
@@ -227,7 +229,7 @@ public sealed partial class AgentCoordinator {
         _logger?.LogInformation("[AgentCoordinator] 串行执行 {Count} 个Agent", agentList.Count);
 
         foreach (var agent in agentList) {
-            UpdateExecutionContext(agent.ObjectId.UniqueId, ctx => ctx with { ExecutionMode = AgentExecutionMode.Sequential });
+            UpdateExecutionContext(AgentId.From(agent.ObjectId.UniqueId), ctx => ctx with { ExecutionMode = AgentExecutionMode.Sequential });
         }
 
         return await _executionEngine.ExecuteSequentialAsync(agentList, cancellationToken).ConfigureAwait(false);
@@ -296,7 +298,7 @@ public sealed partial class AgentCoordinator {
     /// <param name="message">要发送的消息</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>是否成功投递</returns>
-    public async Task<bool> SendMessageAsync(string agentId, CoordinatorAgentMessage message, CancellationToken cancellationToken = default) {
+    public async Task<bool> SendMessageAsync(AgentId agentId, CoordinatorAgentMessage message, CancellationToken cancellationToken = default) {
         var agent = await _lifecycleManager.GetAgentAsync(agentId, cancellationToken).ConfigureAwait(false);
         if (agent == null) {
             _logger?.LogWarning("[AgentCoordinator] 无法向不存在的Agent {AgentId} 发送消息", agentId);
@@ -331,7 +333,7 @@ public sealed partial class AgentCoordinator {
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>消息异步枚举流</returns>
-    public IAsyncEnumerable<CoordinatorAgentMessage> ReadMessagesAsync(string agentId, CancellationToken cancellationToken = default) {
+    public IAsyncEnumerable<CoordinatorAgentMessage> ReadMessagesAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         return _messageBroker.ReceiveAsync(agentId, cancellationToken);
     }
 

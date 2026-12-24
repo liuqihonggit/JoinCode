@@ -22,8 +22,8 @@ public sealed partial class AgentToolHandlers {
             if (ValidateMessagePayload(to, message, summary, isStructured, structuredData) is { } payloadError) return payloadError;
             if (to == "*") return await HandleBroadcastAsync(message, summary, cancellationToken).ConfigureAwait(false);
             var sent = isStructured && structuredData is not null
-                ? await _agentService.SendStructuredMessageAsync(to, structuredData, message, cancellationToken).ConfigureAwait(false)
-                : await _agentService.SendMessageToAgentAsync(to, message, cancellationToken).ConfigureAwait(false);
+                ? await _agentService.SendStructuredMessageAsync(AgentId.From(to), structuredData, message, cancellationToken).ConfigureAwait(false)
+                : await _agentService.SendMessageToAgentAsync(AgentId.From(to), message, cancellationToken).ConfigureAwait(false);
             if (!sent) return await HandleSendFailureAsync(to, message, summary).ConfigureAwait(false);
             ToolTelemetryHelper.RecordToolCount(_telemetryService, "agent.handler.count", "send_message", true);
             if (isStructured && structuredData is not null) return BuildStructuredSendResponse(to, structuredData);
@@ -63,9 +63,9 @@ public sealed partial class AgentToolHandlers {
     }
 
     private async Task<ToolResult> HandleSendFailureAsync(string to, string message, string? summary) {
-        var dryState = await TryLoadDryRunStateAsync(to).ConfigureAwait(false);
+        var dryState = await TryLoadDryRunStateAsync(AgentId.From(to)).ConfigureAwait(false);
         if (dryState is not null) {
-            await AppendDryRunMessageAsync(to, message, summary).ConfigureAwait(false);
+            await AppendDryRunMessageAsync(AgentId.From(to), message, summary).ConfigureAwait(false);
             return ToolResultBuilder.Success().WithText(BuildSentText(to, summary)).Build();
         }
         ToolTelemetryHelper.RecordToolCount(_telemetryService, "agent.handler.count", "send_message", false);
@@ -111,7 +111,7 @@ public sealed partial class AgentToolHandlers {
                 .Build();
         }
 
-        var currentAgentId = _subAgentContextAccessor.Current?.AgentId ?? "unknown";
+        var currentAgentId = _subAgentContextAccessor.Current?.AgentId.Value ?? "unknown";
         var sentCount = 0;
 
         foreach (var team in teams) {
@@ -135,7 +135,8 @@ public sealed partial class AgentToolHandlers {
         [McpToolParameter("Target sub-agent ID")] string agentId,
         [McpToolParameter("User input to forward")] string userInput,
         CancellationToken cancellationToken = default) {
-        if (string.IsNullOrWhiteSpace(agentId)) {
+        var targetAgentId = AgentId.From(agentId);
+        if (targetAgentId.IsEmpty) {
             return ToolResultBuilder.Error()
                 .WithText("agentId 不能为空")
                 .Build();
@@ -148,15 +149,15 @@ public sealed partial class AgentToolHandlers {
         }
 
         try {
-            var dryState = await TryLoadDryRunStateAsync(agentId).ConfigureAwait(false);
+            var dryState = await TryLoadDryRunStateAsync(targetAgentId).ConfigureAwait(false);
             if (dryState is not null) {
-                await AppendDryRunMessageAsync(agentId, userInput, "forwarded_user_input").ConfigureAwait(false);
+                await AppendDryRunMessageAsync(targetAgentId, userInput, "forwarded_user_input").ConfigureAwait(false);
                 return ToolResultBuilder.Success()
                     .WithText($"用户输入已转发给子代理 {agentId}")
                     .Build();
             }
 
-            var sent = await _agentService.ForwardUserInputToAgentAsync(agentId, userInput, cancellationToken).ConfigureAwait(false);
+            var sent = await _agentService.ForwardUserInputToAgentAsync(targetAgentId, userInput, cancellationToken).ConfigureAwait(false);
 
             if (!sent) {
                 ToolTelemetryHelper.RecordToolCount(_telemetryService, "agent.handler.count", "forward_user_input", false);

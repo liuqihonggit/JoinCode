@@ -31,7 +31,7 @@ internal sealed class ChatRoomViewBuilder {
         var statuses = await _getTeammateStatuses(teamId, cancellationToken).ConfigureAwait(false);
         var members = statuses.Select(s => new ChatRoomMember {
             AgentId = s.AgentId,
-            DisplayName = s.DisplayName ?? s.AgentId,
+            DisplayName = s.DisplayName ?? s.AgentId.Value,
             Role = MapToChatRoomRole(s.Role, s.AgentId, team.LeadAgentId),
             Status = MapToChatRoomMemberStatus(s),
             JoinedAt = room.MemberDetails.TryGetValue(s.AgentId, out var md) ? md.JoinedAt : DateTime.UtcNow,
@@ -49,8 +49,8 @@ internal sealed class ChatRoomViewBuilder {
         };
     }
 
-    private static ChatRoomRole MapToChatRoomRole(string? role, string agentId, string? leadAgentId) {
-        if (agentId == leadAgentId) return ChatRoomRole.Owner;
+    private static ChatRoomRole MapToChatRoomRole(string? role, AgentId agentId, AgentId? leadAgentId) {
+        if (leadAgentId is { } lead && agentId == lead) return ChatRoomRole.Owner;
         return role switch {
             "admin" => ChatRoomRole.Admin,
             _ => ChatRoomRole.Member,

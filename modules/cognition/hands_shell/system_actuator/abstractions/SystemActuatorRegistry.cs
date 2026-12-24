@@ -252,8 +252,8 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
     }
 
     /// <inheritdoc />
-    public Task<List<SystemActuatorBackgroundTaskInfo>> ListTasksForAgentAsync(string agentId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+    public Task<List<SystemActuatorBackgroundTaskInfo>> ListTasksForAgentAsync(AgentId agentId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
 
         var infos = Volatile.Read(ref _tasks).Values
             .Where(t => t.AgentId == agentId)
@@ -265,8 +265,8 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
     }
 
     /// <inheritdoc />
-    public async Task<int> CancelTasksForAgentAsync(string agentId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+    public async Task<int> CancelTasksForAgentAsync(AgentId agentId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
 
         var agentTaskIds = Volatile.Read(ref _tasks).Values
             .Where(t => t.AgentId == agentId && BackgroundTaskStateTransitions.CanCancel(t.Status))
@@ -394,7 +394,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
             """;
 
         // DSG058：完成是事实 —— 带任务键入队；同键的进度/告警断言在入队时就地作废。
-        _notificationQueue?.EnqueueNotice(entry.AgentId, xml, $"task:{entry.TaskId}", NoticeKind.Fact, entry.TaskId.Value);
+        _notificationQueue?.EnqueueNotice(entry.AgentId?.Value, xml, $"task:{entry.TaskId}", NoticeKind.Fact, entry.TaskId.Value);
 
         // ADR 0172: 到期交权后会话可能已经没有在途轮次，光入队等于没人看 —— 空闲时直接开轮叫醒主代理
         if (_agentWaker is { } waker && entry.SessionId is { Length: > 0 } sessionId) {
@@ -428,7 +428,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
         /// <summary>获取注册时所在会话（ADR 0172，后台完成唤醒按会话寻址，可为 null）。</summary>
         public string? SessionId { get; init; }
         /// <summary>获取或设置代理 ID（可为 null）。</summary>
-        public string? AgentId { get; init; }
+        public AgentId? AgentId { get; init; }
         /// <summary>获取或设置任务执行状态。</summary>
         public TaskExecutionStatus Status { get; set; }
         /// <summary>获取创建时间。</summary>

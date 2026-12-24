@@ -51,9 +51,9 @@ public class TeamManagerTests : IAsyncLifetime {
         // Assert
         result.Success.Should().BeTrue();
         result.Data!.Members.Should().HaveCount(3);
-        result.Data.Members.Should().Contain("agent1");
-        result.Data.Members.Should().Contain("agent2");
-        result.Data.Members.Should().Contain("agent3");
+        result.Data.Members.Should().Contain(AgentId.From("agent1"));
+        result.Data.Members.Should().Contain(AgentId.From("agent2"));
+        result.Data.Members.Should().Contain(AgentId.From("agent3"));
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public class TeamManagerTests : IAsyncLifetime {
         var teamId = createResult.Data!.TeamId;
 
         // Act
-        var result = await _teamManager.AddTeamMemberAsync(teamId, "agent1").ConfigureAwait(true);
+        var result = await _teamManager.AddTeamMemberAsync(teamId, AgentId.From("agent1")).ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -139,7 +139,7 @@ public class TeamManagerTests : IAsyncLifetime {
     [Fact]
     public async Task AddTeamMemberAsync_WithNonExistentTeam_ShouldFail() {
         // Act
-        var result = await _teamManager.AddTeamMemberAsync(TeamId.From("non-existent-id"), "agent1").ConfigureAwait(true);
+        var result = await _teamManager.AddTeamMemberAsync(TeamId.From("non-existent-id"), AgentId.From("agent1")).ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -151,10 +151,10 @@ public class TeamManagerTests : IAsyncLifetime {
         // Arrange
         var createResult = await _teamManager.CreateTeamAsync("Test Team").ConfigureAwait(true);
         var teamId = createResult.Data!.TeamId;
-        await _teamManager.AddTeamMemberAsync(teamId, "agent1").ConfigureAwait(true);
+        await _teamManager.AddTeamMemberAsync(teamId, AgentId.From("agent1")).ConfigureAwait(true);
 
         // Act
-        var result = await _teamManager.AddTeamMemberAsync(teamId, "agent1").ConfigureAwait(true);
+        var result = await _teamManager.AddTeamMemberAsync(teamId, AgentId.From("agent1")).ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -166,10 +166,10 @@ public class TeamManagerTests : IAsyncLifetime {
         // Arrange
         var createResult = await _teamManager.CreateTeamAsync("Test Team").ConfigureAwait(true);
         var teamId = createResult.Data!.TeamId;
-        await _teamManager.AddTeamMemberAsync(teamId, "agent1").ConfigureAwait(true);
+        await _teamManager.AddTeamMemberAsync(teamId, AgentId.From("agent1")).ConfigureAwait(true);
 
         // Act
-        var result = await _teamManager.RemoveTeamMemberAsync(teamId, "agent1").ConfigureAwait(true);
+        var result = await _teamManager.RemoveTeamMemberAsync(teamId, AgentId.From("agent1")).ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -185,7 +185,7 @@ public class TeamManagerTests : IAsyncLifetime {
         var teamId = createResult.Data!.TeamId;
 
         // Act
-        var result = await _teamManager.RemoveTeamMemberAsync(teamId, "non-existent-agent").ConfigureAwait(true);
+        var result = await _teamManager.RemoveTeamMemberAsync(teamId, AgentId.From("non-existent-agent")).ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -340,9 +340,9 @@ public class TeamManagerTests : IAsyncLifetime {
         var teamId = teamResult.Data!.TeamId;
 
         // 添加成员
-        await _teamManager.AddTeamMemberAsync(teamId, "lead").ConfigureAwait(true);
-        await _teamManager.AddTeamMemberAsync(teamId, "dev1").ConfigureAwait(true);
-        await _teamManager.AddTeamMemberAsync(teamId, "dev2").ConfigureAwait(true);
+        await _teamManager.AddTeamMemberAsync(teamId, AgentId.From("lead")).ConfigureAwait(true);
+        await _teamManager.AddTeamMemberAsync(teamId, AgentId.From("dev1")).ConfigureAwait(true);
+        await _teamManager.AddTeamMemberAsync(teamId, AgentId.From("dev2")).ConfigureAwait(true);
 
         // 发送消息
         await _teamManager.SendMessageAsync(teamId, "lead", "Welcome to the team!").ConfigureAwait(true);

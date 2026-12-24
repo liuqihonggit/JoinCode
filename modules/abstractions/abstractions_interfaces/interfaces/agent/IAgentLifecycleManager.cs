@@ -8,23 +8,23 @@ public interface IAgentLifecycleManager {
     /// <summary>异步执行指定 Agent。</summary>
     Task<SubAgentResult> ExecuteAsync(IAgent agent, CancellationToken cancellationToken = default);
     /// <summary>异步暂停指定 Agent。</summary>
-    Task<bool> PauseAgentAsync(string agentId, CancellationToken ct = default);
+    Task<bool> PauseAgentAsync(AgentId agentId, CancellationToken ct = default);
     /// <summary>异步恢复指定 Agent。</summary>
-    Task<bool> ResumeAgentAsync(string agentId, CancellationToken ct = default);
+    Task<bool> ResumeAgentAsync(AgentId agentId, CancellationToken ct = default);
     /// <summary>异步取消指定 Agent。</summary>
-    Task<bool> CancelAgentAsync(string agentId, CancellationToken ct = default);
+    Task<bool> CancelAgentAsync(AgentId agentId, CancellationToken ct = default);
     /// <summary>异步取消所有 Agent。</summary>
     Task CancelAllAsync(CancellationToken ct = default);
     /// <summary>异步重试指定 Agent。</summary>
-    Task<SubAgentResult?> RetryAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<SubAgentResult?> RetryAsync(AgentId agentId, CancellationToken cancellationToken = default);
     /// <summary>异步释放指定 Agent 资源。</summary>
-    Task DisposeAgentAsync(string agentId, CancellationToken cancellationToken = default);
+    Task DisposeAgentAsync(AgentId agentId, CancellationToken cancellationToken = default);
     /// <summary>异步获取指定 Agent。</summary>
-    Task<IAgent?> GetAgentAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<IAgent?> GetAgentAsync(AgentId agentId, CancellationToken cancellationToken = default);
     /// <summary>异步获取所有 Agent。</summary>
     Task<IReadOnlyCollection<IAgent>> GetAllAgentsAsync(CancellationToken cancellationToken = default);
     /// <summary>异步获取指定 Agent 的执行结果。</summary>
-    Task<SubAgentResult?> GetResultAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<SubAgentResult?> GetResultAsync(AgentId agentId, CancellationToken cancellationToken = default);
     /// <summary>异步获取所有 Agent 的执行结果。</summary>
     Task<IReadOnlyDictionary<string, SubAgentResult>> GetAllResultsAsync(CancellationToken cancellationToken = default);
     /// <summary>异步等待所有 Agent 完成。</summary>
@@ -38,5 +38,5 @@ public interface IAgentLifecycleManager {
     /// <param name="agentId">Agent ID</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>运行中的 Agent 信息；不存在或非运行状态返回 null</returns>
-    Task<RunningAgentInfo?> GetRunningAgentByIdAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<RunningAgentInfo?> GetRunningAgentByIdAsync(AgentId agentId, CancellationToken cancellationToken = default);
 }

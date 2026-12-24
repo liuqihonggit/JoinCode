@@ -78,7 +78,7 @@ public sealed class AppStateSelectorsTests : IDisposable {
 
     [Fact]
     public void SelectAgent_ExistingAgent_ReturnsAgent() {
-        var selector = _selectors.SelectAgent("agent-1");
+        var selector = _selectors.SelectAgent(AgentId.From("agent-1"));
 
         selector.CurrentValue.Should().NotBeNull();
         selector.CurrentValue!.Name.Should().Be("Alpha");
@@ -86,7 +86,7 @@ public sealed class AppStateSelectorsTests : IDisposable {
 
     [Fact]
     public void SelectAgent_NonExistingAgent_ReturnsNull() {
-        var selector = _selectors.SelectAgent("missing-agent");
+        var selector = _selectors.SelectAgent(AgentId.From("missing-agent"));
 
         selector.CurrentValue.Should().BeNull();
     }
@@ -340,8 +340,8 @@ public sealed class AppStateSelectorsTests : IDisposable {
                 IsPlanMode = true
             },
             Agents = ImmutableHamT.CreateRange(new Dictionary<string, AgentState> {
-                ["agent-1"] = new() { AgentId = "agent-1", Name = "Alpha", Status = AgentStatus.Running },
-                ["agent-2"] = new() { AgentId = "agent-2", Name = "Beta", Status = AgentStatus.Idle }
+                ["agent-1"] = new() { AgentId = AgentId.From("agent-1"), Name = "Alpha", Status = AgentStatus.Running },
+                ["agent-2"] = new() { AgentId = AgentId.From("agent-2"), Name = "Beta", Status = AgentStatus.Idle }
             }),
             Tasks = ImmutableHamT.CreateRange(new Dictionary<string, JoinCode.Abstractions.State.TaskState> {
                 ["task-1"] = new() { TaskId = TaskId.From("task-1"), Name = "Task One", Status = TaskExecutionStatus.Running },

@@ -53,7 +53,7 @@ public sealed partial class RegisterMessageMiddleware : ServiceEntity, IUnifiedS
         await next(context, ct).ConfigureAwait(false);
     }
 
-    private async Task InitializeTeammateHooksIfNeededAsync(string agentId, string? sessionId, CancellationToken cancellationToken) {
+    private async Task InitializeTeammateHooksIfNeededAsync(AgentId agentId, string? sessionId, CancellationToken cancellationToken) {
         if (ResolvedTeammateInitService is null || sessionId is null) return;
 
         var teamId = _subAgentContextAccessor.Current?.TeamId;

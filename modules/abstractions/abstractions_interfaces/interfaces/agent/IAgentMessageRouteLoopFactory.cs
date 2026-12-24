@@ -7,6 +7,6 @@ public interface IAgentMessageRouteLoopFactory {
     /// <summary>创建路由循环实例（不自动启动 — 调用方负责 Start）</summary>
     IAgentMessageRouteLoop Create(
         IMailbox broker,
-        string agentId,
+        AgentId agentId,
         Func<CoordinatorMessage, CancellationToken, Task> handler);
 }

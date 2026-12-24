@@ -292,9 +292,9 @@ public sealed class EngineApplicationBuilder {
         swSettings?.Stop();
         var agentId = $"agent-{Guid.NewGuid():N}"[..16];
         var swReg = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.RegisterAgent(HTTP)");
-        await RegisterAgentAsync(hubEndpoint, agentId).ConfigureAwait(false);
+        await RegisterAgentAsync(hubEndpoint, AgentId.From(agentId)).ConfigureAwait(false);
         swReg?.Stop();
-        var config = BuildHubBaseConfig(hubEndpoint, agentId);
+        var config = BuildHubBaseConfig(hubEndpoint, AgentId.From(agentId));
         if (settings is not null) config = ApplyHubSettings(config, settings);
         var swSandbox = JoinCode.Abstractions.Utils.PerfTimer.Start("  Hub.ApplySandboxConfig");
         config = await Core.Configuration.ConfigLoader.ApplySandboxConfigAsync(config, fs, options.Settings).ConfigureAwait(false);
@@ -310,7 +310,7 @@ public sealed class EngineApplicationBuilder {
         return await FinalizeHubConfigAsync(fs, config, options).ConfigureAwait(false);
     }
 
-    private static WorkflowConfig BuildHubBaseConfig(string hubEndpoint, string agentId) => new WorkflowConfig {
+    private static WorkflowConfig BuildHubBaseConfig(string hubEndpoint, AgentId agentId) => new WorkflowConfig {
         Provider = new ProviderConfig {
             Vendor = "hub",
             Protocol = ProtocolKind.Hub.ToValue(),
@@ -621,7 +621,7 @@ public sealed class EngineApplicationBuilder {
     /// <summary>
     /// 向 Hub 服务端注册当前 Agent
     /// </summary>
-    private static async Task RegisterAgentAsync(string hubEndpoint, string agentId) {
+    private static async Task RegisterAgentAsync(string hubEndpoint, AgentId agentId) {
         try {
             using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("EngineApplicationBuilder.Timeout3Ms") };
             var requestBody = JsonSerializer.Serialize(
@@ -646,8 +646,8 @@ public sealed class EngineApplicationBuilder {
     /// <summary>
     /// 向 Hub 服务端注销当前 Agent
     /// </summary>
-    public static async Task UnregisterAgentAsync(string hubEndpoint, string agentId) {
-        if (string.IsNullOrEmpty(agentId)) return;
+    public static async Task UnregisterAgentAsync(string hubEndpoint, AgentId agentId) {
+        if (agentId.IsEmpty) return;
         try {
             using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("EngineApplicationBuilder.Timeout4Ms") };
             var requestBody = JsonSerializer.Serialize(

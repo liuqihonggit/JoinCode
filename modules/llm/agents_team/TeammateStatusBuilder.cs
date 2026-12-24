@@ -76,7 +76,7 @@ internal sealed class TeammateStatusBuilder {
         TeamMemberInfo memberInfo,
         TeamInfo team,
         Dictionary<string, TeammateInfo> runningMap) {
-        runningMap.TryGetValue(memberInfo.AgentId, out var running);
+        runningMap.TryGetValue(memberInfo.AgentId.Value, out var running);
 
         return new TeammateStatus {
             AgentId = memberInfo.AgentId,
@@ -84,7 +84,7 @@ internal sealed class TeammateStatusBuilder {
             TeamName = team.TeamName,
             Role = memberInfo.Role,
             ColorHex = memberInfo.Color ?? running?.ColorHex,
-            DisplayName = running?.DisplayName ?? memberInfo.AgentId,
+            DisplayName = running?.DisplayName ?? memberInfo.AgentId.Value,
             Status = running?.State ?? AgentStatus.Pending,
             IsActive = memberInfo.IsActive,
             StartedAt = running?.StartedAt,

@@ -85,11 +85,11 @@ public sealed class ToolTaskHost : IToolTaskHost {
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null) {
+    public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null) {
         var now = _clock.GetUtcNow();
         return _tasks.Values
             .Where(entry => sessionId is null || string.Equals(entry.SessionId, sessionId, StringComparison.Ordinal))
-            .Where(entry => agentId is null || string.Equals(entry.OwnerAgentId, agentId, StringComparison.Ordinal))
+            .Where(entry => agentId is null || string.Equals(entry.OwnerAgentId, agentId.Value.Value, StringComparison.Ordinal))
             .OrderByDescending(entry => entry.StartedAt)
             .Select(entry => entry.ToSnapshot(now, _runtimeClock))
             .ToArray();
@@ -124,12 +124,12 @@ public sealed class ToolTaskHost : IToolTaskHost {
     }
 
     /// <inheritdoc />
-    public int CancelByAgent(string agentId) {
-        if (string.IsNullOrWhiteSpace(agentId)) return 0;
+    public int CancelByAgent(AgentId agentId) {
+        if (agentId.IsEmpty) return 0;
 
         var cancelled = 0;
         foreach (var pair in _tasks) {
-            if (!string.Equals(pair.Value.OwnerAgentId, agentId, StringComparison.Ordinal)) continue;
+            if (!string.Equals(pair.Value.OwnerAgentId, agentId.Value, StringComparison.Ordinal)) continue;
             if (pair.Value.TryCancel(_clock.GetUtcNow()))
                 cancelled++;
             _tasks.TryRemove(pair.Key, out _);

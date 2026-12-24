@@ -17,7 +17,7 @@ public sealed record ToolLifecycleInfo(
     TimeSpan TimeoutDuration,
     TimeSpan WarningThreshold,
     TimeSpan KillThreshold,
-    string? AgentId = null
+    AgentId? AgentId = null
 ) {
     /// <summary>
     /// 工具所属会话 ID — 让监控循环（不在子代理作用域内）也能按会话寻址（ADR 0171）
@@ -187,7 +187,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     public IReadOnlyDictionary<string, ToolLifecycleInfo> GetAll() => _tools;
 
     /// <summary>获取指定子代理的所有工具</summary>
-    public IReadOnlyList<ToolLifecycleInfo> GetByAgent(string agentId) =>
+    public IReadOnlyList<ToolLifecycleInfo> GetByAgent(AgentId agentId) =>
         [.. _tools.Values.Where(t => t.AgentId == agentId)];
 
     /// <summary>
@@ -200,12 +200,12 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// <param name="command">原始命令</param>
     /// <param name="sessionId">限定会话；null 表示不限</param>
     /// <param name="agentId">限定代理；null 表示不限</param>
-    public int KillByCommand(string command, string? sessionId = null, string? agentId = null) {
+    public int KillByCommand(string command, string? sessionId = null, AgentId? agentId = null) {
         var toolName = BuildToolName(command);
         var killed = 0;
         foreach (var info in _tools.Values.Where(t => string.Equals(t.ToolName, toolName, StringComparison.Ordinal)
                      && (sessionId is null || string.Equals(t.SessionId, sessionId, StringComparison.Ordinal))
-                     && (agentId is null || string.Equals(t.AgentId, agentId, StringComparison.Ordinal))).ToList()) {
+                     && (agentId is null || t.AgentId == agentId)).ToList()) {
             if (TryKillProcess(info))
                 killed++;
         }
@@ -286,7 +286,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     }
 
     /// <summary>杀死指定子代理的所有工具子进程 — 子代理崩溃时调用（ADR 0152 双向绑定）</summary>
-    public int KillByAgent(string agentId) {
+    public int KillByAgent(AgentId agentId) {
         var tools = GetByAgent(agentId);
         var killed = 0;
         foreach (var info in tools) {

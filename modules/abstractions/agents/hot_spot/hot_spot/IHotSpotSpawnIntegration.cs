@@ -20,5 +20,5 @@ public interface IHotSpotSpawnIntegration {
     /// </summary>
     /// <param name="agentId">Worker 的 AgentId</param>
     /// <returns>该 Worker 专属的契约变更通知队列</returns>
-    ConcurrentQueue<string> GetOrCreateNotificationQueue(string agentId);
+    ConcurrentQueue<string> GetOrCreateNotificationQueue(AgentId agentId);
 }

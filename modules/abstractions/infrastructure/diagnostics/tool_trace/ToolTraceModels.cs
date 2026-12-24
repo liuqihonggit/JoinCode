@@ -15,7 +15,7 @@ public sealed record ToolTraceRecord {
     [JsonPropertyName("sessionId")] public string? SessionId { get; init; }
 
     /// <summary>Agent ID（来自 SubAgentContext，可为空）。</summary>
-    [JsonPropertyName("agentId")] public string? AgentId { get; init; }
+    [JsonPropertyName("agentId")] public AgentId? AgentId { get; init; }
 
     /// <summary>Bot 名称（SubagentName，缺省为 AgentRole，可为空）。</summary>
     [JsonPropertyName("bot")] public string? Bot { get; init; }

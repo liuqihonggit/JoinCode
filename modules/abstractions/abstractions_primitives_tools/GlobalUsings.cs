@@ -13,3 +13,4 @@ global using System.Diagnostics;
 global using System.Reflection;
 global using YamlDotNet.Core;
 global using YamlDotNet.RepresentationModel;
+global using JoinCode.Abstractions.Ids;

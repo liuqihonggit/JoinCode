@@ -240,7 +240,7 @@ internal static class CliToolCommand {
         }
 
         return CliAuthorizationBrokerRuntime.EnsureEnvironment(
-            agentId: "jcc-manual",
+            agentId: AgentId.From("jcc-manual"),
             sessionId: "jcc-tool-call",
             allowedTools: [],
             deniedTools: [],

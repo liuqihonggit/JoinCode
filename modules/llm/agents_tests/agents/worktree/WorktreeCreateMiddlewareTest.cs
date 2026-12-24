@@ -35,7 +35,7 @@ public class WorktreeCreateMiddlewareTest {
     /// <summary>
     /// 构造测试上下文，BranchName/WorktreePath 默认为空字符串（模拟上游未填充的场景）。
     /// </summary>
-    private static WorktreeCreateContext CreateContext(string agentId, string gitRoot, string branchName = "", string worktreePath = "", WorktreeOptions? options = null)
+    private static WorktreeCreateContext CreateContext(AgentId agentId, string gitRoot, string branchName = "", string worktreePath = "", WorktreeOptions? options = null)
         => new() {
             AgentId = agentId,
             GitRoot = gitRoot,
@@ -54,7 +54,7 @@ public class WorktreeCreateMiddlewareTest {
     [Fact]
     public async Task InvokeAsync_EmptyBranchName_AutoGeneratesFromAgentId() {
         var (middleware, _, capturedArgs) = CreateMiddleware();
-        var context = CreateContext("test-agent", "/repo");
+        var context = CreateContext(AgentId.From("test-agent"), "/repo");
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
@@ -69,7 +69,7 @@ public class WorktreeCreateMiddlewareTest {
     [Fact]
     public async Task InvokeAsync_NonEmptyBranchName_ShouldNotOverwrite() {
         var (middleware, _, capturedArgs) = CreateMiddleware();
-        var context = CreateContext("test-agent", "/repo", branchName: "feature-x");
+        var context = CreateContext(AgentId.From("test-agent"), "/repo", branchName: "feature-x");
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
@@ -83,11 +83,11 @@ public class WorktreeCreateMiddlewareTest {
     [Fact]
     public async Task InvokeAsync_EmptyWorktreePath_AutoGeneratesFromGitRootAndAgentId() {
         var (middleware, _, capturedArgs) = CreateMiddleware();
-        var context = CreateContext("test-agent", "/repo");
+        var context = CreateContext(AgentId.From("test-agent"), "/repo");
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
-        var expectedPath = AgentWorktreeSession.GenerateWorktreePath("/repo", "test-agent");
+        var expectedPath = AgentWorktreeSession.GenerateWorktreePath("/repo", AgentId.From("test-agent"));
         context.WorktreePath.Should().Be(expectedPath);
         context.Failed.Should().BeFalse();
         capturedArgs.Should().NotBeEmpty();
@@ -98,7 +98,7 @@ public class WorktreeCreateMiddlewareTest {
     public async Task InvokeAsync_NonEmptyWorktreePath_ShouldNotOverwrite() {
         var (middleware, _, capturedArgs) = CreateMiddleware();
         var customPath = "/custom/worktree/path";
-        var context = CreateContext("test-agent", "/repo", worktreePath: customPath);
+        var context = CreateContext(AgentId.From("test-agent"), "/repo", worktreePath: customPath);
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
@@ -111,12 +111,12 @@ public class WorktreeCreateMiddlewareTest {
     [Fact]
     public async Task InvokeAsync_BothEmpty_AutoGeneratesBoth() {
         var (middleware, _, capturedArgs) = CreateMiddleware();
-        var context = CreateContext("my-agent", "/project");
+        var context = CreateContext(AgentId.From("my-agent"), "/project");
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
         context.BranchName.Should().Be("worktree-my-agent");
-        var expectedPath = AgentWorktreeSession.GenerateWorktreePath("/project", "my-agent");
+        var expectedPath = AgentWorktreeSession.GenerateWorktreePath("/project", AgentId.From("my-agent"));
         context.WorktreePath.Should().Be(expectedPath);
         context.Failed.Should().BeFalse();
         capturedArgs.Should().NotBeEmpty();
@@ -127,7 +127,7 @@ public class WorktreeCreateMiddlewareTest {
     [Fact]
     public async Task InvokeAsync_BothProvided_ShouldNotOverwriteEither() {
         var (middleware, _, capturedArgs) = CreateMiddleware();
-        var context = CreateContext("my-agent", "/project", branchName: "dev-branch", worktreePath: "/custom/wt");
+        var context = CreateContext(AgentId.From("my-agent"), "/project", branchName: "dev-branch", worktreePath: "/custom/wt");
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
@@ -142,7 +142,7 @@ public class WorktreeCreateMiddlewareTest {
     [Fact]
     public async Task InvokeAsync_EmptyBranchName_GitCommandUsesGeneratedBranchNotEmpty() {
         var (middleware, _, capturedArgs) = CreateMiddleware();
-        var context = CreateContext("agent-42", "/repo");
+        var context = CreateContext(AgentId.From("agent-42"), "/repo");
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
@@ -156,7 +156,7 @@ public class WorktreeCreateMiddlewareTest {
     [Fact]
     public async Task InvokeAsync_EmptyBranchNameWithSlashes_FlattensToPlusInGeneratedBranch() {
         var (middleware, _, capturedArgs) = CreateMiddleware();
-        var context = CreateContext("user/feature", "/repo");
+        var context = CreateContext(AgentId.From("user/feature"), "/repo");
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
@@ -176,7 +176,7 @@ public class WorktreeCreateMiddlewareTest {
             .Setup(x => x.ExecuteGitCommandAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Callback<string, string, CancellationToken>((_, args, _) => capturedArgs.Add(args))
             .ReturnsAsync(new GitCommandResult { Success = false, Error = "fatal: '' is not a valid branch name" });
-        var context = CreateContext("test-agent", "/repo");
+        var context = CreateContext(AgentId.From("test-agent"), "/repo");
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
@@ -192,7 +192,7 @@ public class WorktreeCreateMiddlewareTest {
         opsMock
             .Setup(x => x.HasLocalBranchAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
-        var context = CreateContext("test-agent", "/repo", branchName: "existing-branch");
+        var context = CreateContext(AgentId.From("test-agent"), "/repo", branchName: "existing-branch");
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
@@ -210,7 +210,7 @@ public class WorktreeCreateMiddlewareTest {
         opsMock
             .Setup(x => x.ApplySparseCheckoutAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
-        var context = CreateContext("test-agent", "/repo", options: new WorktreeOptions { SparsePaths = new List<string> { "src/", "tests/" } });
+        var context = CreateContext(AgentId.From("test-agent"), "/repo", options: new WorktreeOptions { SparsePaths = new List<string> { "src/", "tests/" } });
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
@@ -228,7 +228,7 @@ public class WorktreeCreateMiddlewareTest {
         opsMock
             .Setup(x => x.ApplySparseCheckoutAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
-        var context = CreateContext("test-agent", "/repo", options: new WorktreeOptions { SparsePaths = new List<string> { "src/" } });
+        var context = CreateContext(AgentId.From("test-agent"), "/repo", options: new WorktreeOptions { SparsePaths = new List<string> { "src/" } });
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
@@ -255,7 +255,7 @@ public class WorktreeCreateMiddlewareTest {
             .Returns(() => Task.FromResult(callCount == 1
                 ? new GitCommandResult { Success = true }
                 : new GitCommandResult { Success = false, Error = "checkout failed" }));
-        var context = CreateContext("test-agent", "/repo", options: new WorktreeOptions { SparsePaths = new List<string> { "src/" } });
+        var context = CreateContext(AgentId.From("test-agent"), "/repo", options: new WorktreeOptions { SparsePaths = new List<string> { "src/" } });
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
@@ -270,7 +270,7 @@ public class WorktreeCreateMiddlewareTest {
     [Fact]
     public async Task InvokeAsync_WithBaseBranch_UsesBaseRefInCommand() {
         var (middleware, _, capturedArgs) = CreateMiddleware();
-        var context = CreateContext("test-agent", "/repo");
+        var context = CreateContext(AgentId.From("test-agent"), "/repo");
         context.BaseBranch = "main";
 
         await middleware.InvokeAsync(context, NextNoOp, default);

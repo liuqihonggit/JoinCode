@@ -30,7 +30,7 @@ public sealed partial class TeammateRegistrationMiddleware : ServiceEntity, ITea
         var definition = ctx.Definition;
 
         var sessionId = definition.ParentSessionId ?? _subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
-        _messageBroker.RegisterAgent(definition.TeammateId.Value, sessionId);
+        _messageBroker.RegisterAgent(AgentId.From(definition.TeammateId.Value), sessionId);
 
         StartMailboxPollingIfNeeded(definition.TeammateId);
 
@@ -65,11 +65,11 @@ public sealed partial class TeammateRegistrationMiddleware : ServiceEntity, ITea
     private void StartMailboxPollingIfNeeded(TeammateId teammateId) {
         if (_mailboxPoller == null) return;
 
-        var sessionId = _messageBroker.GetSessionId(teammateId.Value);
+        var sessionId = _messageBroker.GetSessionId(AgentId.From(teammateId.Value));
         if (sessionId is null) return;
 
         try {
-            _mailboxPoller.StartPolling(teammateId.Value, sessionId);
+            _mailboxPoller.StartPolling(AgentId.From(teammateId.Value), sessionId);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "Failed to start mailbox polling for teammate {TeammateId}", teammateId);
         }

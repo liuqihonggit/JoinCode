@@ -12,7 +12,7 @@ public interface IPendingConfirmationQueue {
     /// <param name="arguments">工具参数快照（用于前台展示，不应包含密钥）。</param>
     /// <returns>待确认票据；前台通过 <see cref="TryResolve"/> 结算。</returns>
     PendingConfirmationItem Enqueue(
-        string? agentId,
+        AgentId? agentId,
         string toolName,
         string reason,
         IReadOnlyDictionary<string, System.Text.Json.JsonElement> arguments);
@@ -39,7 +39,7 @@ public sealed record PendingConfirmationItem {
     /// <summary>票据 ID（稳定唯一）。</summary>
     public required string Id { get; init; }
     /// <summary>发起事项的后台代理 ID（null 表示主线程）。</summary>
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
     /// <summary>待执行工具名。</summary>
     public required string ToolName { get; init; }
     /// <summary>权限管道给出的确认原因。</summary>

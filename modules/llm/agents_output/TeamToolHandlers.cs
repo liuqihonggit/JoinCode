@@ -164,7 +164,7 @@ public class TeamToolHandlers {
         [McpToolParameter("Team ID")] string team_id,
         [McpToolParameter("Agent ID")] string agent_id,
         CancellationToken cancellationToken = default) {
-        var command = new TeamAddMemberCommand(TeamId.From(team_id), agent_id);
+        var command = new TeamAddMemberCommand(TeamId.From(team_id), AgentId.From(agent_id));
         var validationError = ValidateCommand(command);
         if (validationError != null) {
             var diag = BuildValidationDiagnostic("team_add_member", validationError);
@@ -194,7 +194,7 @@ public class TeamToolHandlers {
         [McpToolParameter("Team ID")] string team_id,
         [McpToolParameter("Agent ID")] string agent_id,
         CancellationToken cancellationToken = default) {
-        var command = new TeamRemoveMemberCommand(TeamId.From(team_id), agent_id);
+        var command = new TeamRemoveMemberCommand(TeamId.From(team_id), AgentId.From(agent_id));
         var validationError = ValidateCommand(command);
         if (validationError != null) {
             var diag = BuildValidationDiagnostic("team_remove_member", validationError);
@@ -438,7 +438,7 @@ public class TeamToolHandlers {
         var budget = await _teamManager.GetBudgetAsync(TeamId.From(team_id), cancellationToken).ConfigureAwait(false);
         var team = await _teamManager.GetTeamAsync(TeamId.From(team_id), cancellationToken).ConfigureAwait(false);
         var members = (team?.MemberDetails ?? []).Select(m => {
-            var offline = budget.Offline.TryGetValue(m.AgentId, out var record) ? record : null;
+            var offline = budget.Offline.TryGetValue(m.AgentId.Value, out var record) ? record : null;
             return new BriefMember {
                 AgentId = m.AgentId,
                 Role = m.Role,
@@ -465,7 +465,7 @@ public class TeamToolHandlers {
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
         var team = await _teamManager.GetTeamAsync(TeamId.From(team_id), cancellationToken).ConfigureAwait(false);
-        var member = team?.MemberDetails.FirstOrDefault(m => m.AgentId == member_id);
+        var member = team?.MemberDetails.FirstOrDefault(m => m.AgentId.Value == member_id);
         var quota = member?.Model?.QuotaUsd;
         var budget = await _teamManager.GetBudgetAsync(TeamId.From(team_id), cancellationToken).ConfigureAwait(false);
         var decision = BudgetLedger.Check(budget, member_id, quota, cost);
@@ -632,7 +632,7 @@ public class TeamToolHandlers {
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
 
-        var member = team.MemberDetails.FirstOrDefault(m => string.Equals(m.AgentId, member_id, StringComparison.Ordinal));
+        var member = team.MemberDetails.FirstOrDefault(m => string.Equals(m.AgentId.Value, member_id, StringComparison.Ordinal));
         if (member is null) {
             var diag = BuildOperationFailedDiagnostic("team_set_member_model", $"代理 {member_id} 不是团队 {team_id} 的成员");
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
@@ -949,9 +949,9 @@ public class TeamToolHandlers {
             TeamDeleteCommand cmd => cmd.TeamId.IsEmpty ? L.T(StringKey.TeamIdCannotBeEmpty) : null,
             TeamGetCommand cmd => cmd.TeamId.IsEmpty ? L.T(StringKey.TeamIdCannotBeEmpty) : null,
             TeamAddMemberCommand cmd => cmd.TeamId.IsEmpty ? L.T(StringKey.TeamIdCannotBeEmpty)
-                : string.IsNullOrWhiteSpace(cmd.AgentId) ? L.T(StringKey.AgentIdCannotBeEmpty) : null,
+                : string.IsNullOrWhiteSpace(cmd.AgentId.Value) ? L.T(StringKey.AgentIdCannotBeEmpty) : null,
             TeamRemoveMemberCommand cmd => cmd.TeamId.IsEmpty ? L.T(StringKey.TeamIdCannotBeEmpty)
-                : string.IsNullOrWhiteSpace(cmd.AgentId) ? L.T(StringKey.AgentIdCannotBeEmpty) : null,
+                : string.IsNullOrWhiteSpace(cmd.AgentId.Value) ? L.T(StringKey.AgentIdCannotBeEmpty) : null,
             TeamSendMessageCommand cmd => cmd.TeamId.IsEmpty ? L.T(StringKey.TeamIdCannotBeEmpty)
                 : string.IsNullOrWhiteSpace(cmd.SenderId) ? L.T(StringKey.SenderIdCannotBeEmpty)
                 : string.IsNullOrWhiteSpace(cmd.Content) ? L.T(StringKey.ContentCannotBeEmpty) : null,

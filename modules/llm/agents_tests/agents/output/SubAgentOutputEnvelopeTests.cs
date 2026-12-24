@@ -3,7 +3,7 @@ namespace Core.Agents;
 public sealed class SubAgentOutputEnvelopeTests {
     [Fact]
     public void Wrap_WithSummary_ProducesXmlWithSummaryTag() {
-        var xml = SubAgentOutputEnvelope.Wrap("agent-1", SubAgentEnvelopeState.Completed, "修复了登录bug", "done");
+        var xml = SubAgentOutputEnvelope.Wrap(AgentId.From("agent-1"), SubAgentEnvelopeState.Completed, "修复了登录bug", "done");
 
         xml.Should().Contain("<task id=\"agent-1\" state=\"completed\">");
         xml.Should().Contain("<summary>修复了登录bug</summary>");
@@ -14,7 +14,7 @@ public sealed class SubAgentOutputEnvelopeTests {
 
     [Fact]
     public void Wrap_WithoutSummary_OmitsSummaryTag() {
-        var xml = SubAgentOutputEnvelope.Wrap("agent-2", SubAgentEnvelopeState.Completed, null, "ok");
+        var xml = SubAgentOutputEnvelope.Wrap(AgentId.From("agent-2"), SubAgentEnvelopeState.Completed, null, "ok");
 
         xml.Should().NotContain("<summary>");
         xml.Should().Contain("<task_result>");
@@ -23,28 +23,28 @@ public sealed class SubAgentOutputEnvelopeTests {
 
     [Fact]
     public void Wrap_ErrorState_UsesErrorState() {
-        var xml = SubAgentOutputEnvelope.Wrap("agent-3", SubAgentEnvelopeState.Error, null, "failed");
+        var xml = SubAgentOutputEnvelope.Wrap(AgentId.From("agent-3"), SubAgentEnvelopeState.Error, null, "failed");
 
         xml.Should().Contain("state=\"error\"");
     }
 
     [Fact]
     public void Wrap_CompletedState_UsesCompletedState() {
-        var xml = SubAgentOutputEnvelope.Wrap("agent-4", SubAgentEnvelopeState.Completed, null, "ok");
+        var xml = SubAgentOutputEnvelope.Wrap(AgentId.From("agent-4"), SubAgentEnvelopeState.Completed, null, "ok");
 
         xml.Should().Contain("state=\"completed\"");
     }
 
     [Fact]
     public void Wrap_EscapesAgentId_SpecialChars() {
-        var xml = SubAgentOutputEnvelope.Wrap("a<b>&\"c", SubAgentEnvelopeState.Completed, null, "x");
+        var xml = SubAgentOutputEnvelope.Wrap(AgentId.From("a<b>&\"c"), SubAgentEnvelopeState.Completed, null, "x");
 
         xml.Should().Contain("id=\"a&lt;b&gt;&amp;&quot;c\"");
     }
 
     [Fact]
     public void Wrap_ContentNotEscaped() {
-        var xml = SubAgentOutputEnvelope.Wrap("agent", SubAgentEnvelopeState.Completed, null, "code < tag > here");
+        var xml = SubAgentOutputEnvelope.Wrap(AgentId.From("agent"), SubAgentEnvelopeState.Completed, null, "code < tag > here");
 
         xml.Should().Contain("code < tag > here");
     }

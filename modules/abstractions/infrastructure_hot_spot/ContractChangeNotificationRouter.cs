@@ -6,7 +6,7 @@ namespace Infrastructure.HotSpot;
 /// Worker 的 AgentBase.ContractChangeNotifications 指向此路由器管理的队列
 /// </summary>
 public sealed class ContractChangeNotificationRouter : IContractChangeNotificationRouter {
-    private ImmutableHamT<string, ConcurrentQueue<string>> _queues = ImmutableHamT<string, ConcurrentQueue<string>>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase);
+    private ImmutableHamT<AgentId, ConcurrentQueue<string>> _queues = ImmutableHamT<AgentId, ConcurrentQueue<string>>.Empty;
     private readonly ILogger<ContractChangeNotificationRouter>? _logger;
 
     /// <summary>
@@ -20,16 +20,16 @@ public sealed class ContractChangeNotificationRouter : IContractChangeNotificati
     /// <summary>
     /// 获取或创建指定 agent 的通知队列（Worker spawn 时调用，赋给 AgentBase.ContractChangeNotifications）
     /// </summary>
-    public ConcurrentQueue<string> GetOrCreateQueue(string agentId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+    public ConcurrentQueue<string> GetOrCreateQueue(AgentId agentId) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
         return GetOrAddQueue(agentId);
     }
 
     /// <summary>
     /// 往目标 agent 的队列塞契约变更通知（队长广播时调用）
     /// </summary>
-    public void EnqueueNotification(string agentId, string notification) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+    public void EnqueueNotification(AgentId agentId, string notification) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
         ArgumentException.ThrowIfNullOrWhiteSpace(notification);
 
         var queue = GetOrAddQueue(agentId);
@@ -43,14 +43,14 @@ public sealed class ContractChangeNotificationRouter : IContractChangeNotificati
     public void EnqueueNotifications(IReadOnlyList<string> agentIds, string notification) {
         ArgumentNullException.ThrowIfNull(agentIds);
         foreach (var agentId in agentIds) {
-            EnqueueNotification(agentId, notification);
+            EnqueueNotification(AgentId.From(agentId), notification);
         }
     }
 
     /// <summary>
     /// 移除指定 agent 的队列（Worker 结束时调用）
     /// </summary>
-    public void RemoveQueue(string agentId) {
+    public void RemoveQueue(AgentId agentId) {
         ImmutableInterlocked.Update(ref _queues, d => d.Remove(agentId));
     }
 
@@ -58,7 +58,7 @@ public sealed class ContractChangeNotificationRouter : IContractChangeNotificati
     /// 清空所有队列映射 — 供批量清理和 Dispose 时调用
     /// </summary>
     public void ClearAllQueues() {
-        ImmutableInterlocked.Update(ref _queues, _ => ImmutableHamT<string, ConcurrentQueue<string>>.Empty.WithComparers(StringComparer.OrdinalIgnoreCase));
+        ImmutableInterlocked.Update(ref _queues, _ => ImmutableHamT<AgentId, ConcurrentQueue<string>>.Empty);
     }
 
     /// <summary>
@@ -68,7 +68,7 @@ public sealed class ContractChangeNotificationRouter : IContractChangeNotificati
         ClearAllQueues();
     }
 
-    private ConcurrentQueue<string> GetOrAddQueue(string agentId) {
+    private ConcurrentQueue<string> GetOrAddQueue(AgentId agentId) {
         var snapshot = Volatile.Read(ref _queues);
         if (snapshot.TryGetValue(agentId, out var existing))
             return existing;

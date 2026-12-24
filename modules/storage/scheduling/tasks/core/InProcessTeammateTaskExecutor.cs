@@ -112,7 +112,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
             await pipeline.ExecuteAsync(ctx, ct).ConfigureAwait(false);
         }
 
-        return ctx.Result ?? AgentTaskResult.Failure(definition.TaskId, definition.TeammateId.Value, "Pipeline produced no result", 0);
+        return ctx.Result ?? AgentTaskResult.Failure(definition.TaskId, AgentId.From(definition.TeammateId.Value), "Pipeline produced no result", 0);
     }
 
     private async Task<AgentTaskResult> ExecuteTeammateDirectAsync(InProcessTeammateDefinition definition, CancellationToken ct) {
@@ -133,7 +133,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
                 scope.Detach();
 
                 var elapsed = (long)(_clock.GetUtcNow() - startTime).TotalMilliseconds;
-                return AgentTaskResult.Success(definition.TaskId, definition.TeammateId.Value, "Teammate started in continuous mode", elapsed);
+                return AgentTaskResult.Success(definition.TaskId, AgentId.From(definition.TeammateId.Value), "Teammate started in continuous mode", elapsed);
             }
 
             if (definition.PlanModeRequired && _planModeManager != null && !_planModeManager.IsInPlanMode) {
@@ -145,15 +145,15 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
 
             RecordTeammateMetrics("execute", result.IsSuccess);
             return result.IsSuccess
-                ? AgentTaskResult.Success(definition.TaskId, definition.TeammateId.Value, result.Output ?? string.Empty, elapsed2)
-                : AgentTaskResult.Failure(definition.TaskId, definition.TeammateId.Value, result.Error ?? "Teammate execution failed", elapsed2);
+                ? AgentTaskResult.Success(definition.TaskId, AgentId.From(definition.TeammateId.Value), result.Output ?? string.Empty, elapsed2)
+                : AgentTaskResult.Failure(definition.TaskId, AgentId.From(definition.TeammateId.Value), result.Error ?? "Teammate execution failed", elapsed2);
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
             throw;
         } catch (Exception ex) {
             var elapsed = (long)(_clock.GetUtcNow() - startTime).TotalMilliseconds;
             _logger?.LogError(ex, L.T(StringKey.InProcessTeammateFailedLog, definition.TeammateId));
             RecordTeammateMetrics("execute", false);
-            return AgentTaskResult.Failure(definition.TaskId, definition.TeammateId.Value, ex.Message, elapsed);
+            return AgentTaskResult.Failure(definition.TaskId, AgentId.From(definition.TeammateId.Value), ex.Message, elapsed);
         }
     }
 
@@ -163,7 +163,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
             await channel.Writer.WriteAsync(message, ct).ConfigureAwait(false);
         }
 
-        return await _messageBroker.SendAsync(teammateId.Value, message, ct).ConfigureAwait(false);
+        return await _messageBroker.SendAsync(AgentId.From(teammateId.Value), message, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -415,7 +415,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
             }
 
             var sessionId = _definition.ParentSessionId ?? _owner._subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
-            _owner._messageBroker.RegisterAgent(_teammateId.Value, sessionId);
+            _owner._messageBroker.RegisterAgent(AgentId.From(_teammateId.Value), sessionId);
             _brokerRegistered = true;
             _owner._cleanupHelper.StartMailboxPollingIfNeeded(_teammateId);
 
@@ -447,9 +447,9 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
             try {
                 AgentWorktreeSession? wtSession = null;
                 if (_owner._worktreeManager is not null) {
-                    wtSession = await _owner._worktreeManager.CreateWorktreeForAgentAsync(agent.ObjectId.UniqueId, cancellationToken: _externalCt).ConfigureAwait(false);
+                    wtSession = await _owner._worktreeManager.CreateWorktreeForAgentAsync(AgentId.From(agent.ObjectId.UniqueId), cancellationToken: _externalCt).ConfigureAwait(false);
                 } else if (_owner._worktreeService is not null) {
-                    var wtResult = await _owner._worktreeService.CreateAgentWorktreeAsync(agent.ObjectId.UniqueId, cancellationToken: _externalCt).ConfigureAwait(false);
+                    var wtResult = await _owner._worktreeService.CreateAgentWorktreeAsync(AgentId.From(agent.ObjectId.UniqueId), cancellationToken: _externalCt).ConfigureAwait(false);
                     wtSession = wtResult.Success ? wtResult.Session : null;
                 }
 
@@ -519,11 +519,11 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
             _lifecycleCts = null;
             if (_brokerRegistered) {
                 _owner._cleanupHelper.StopMailboxPollingIfNeeded(_teammateId);
-                _owner._messageBroker.UnregisterAgent(_teammateId.Value);
+                _owner._messageBroker.UnregisterAgent(AgentId.From(_teammateId.Value));
             }
             if (_agent is not null) {
                 try {
-                    await _owner._agentLifecycleManager.DisposeAgentAsync(_agent.ObjectId.UniqueId, CancellationToken.None).ConfigureAwait(false);
+                    await _owner._agentLifecycleManager.DisposeAgentAsync(AgentId.From(_agent.ObjectId.UniqueId), CancellationToken.None).ConfigureAwait(false);
                 } catch (Exception ex) {
                     _owner._logger?.LogWarning(ex, "清理 Teammate {TeammateId} 半成品 Agent 资源失败", _teammateId);
                 }

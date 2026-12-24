@@ -11,9 +11,9 @@ public sealed class SubAgentControlToolHandlersTest {
         var mock = new Mock<IAgentService>();
         mock.Setup(x => x.GetRunningAgentsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(agents ?? []);
-        mock.Setup(x => x.StopAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        mock.Setup(x => x.StopAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
-        mock.Setup(x => x.ForwardUserInputToAgentAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        mock.Setup(x => x.ForwardUserInputToAgentAsync(It.IsAny<AgentId>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         return mock;
     }
@@ -94,13 +94,13 @@ public sealed class SubAgentControlToolHandlersTest {
         var result = await handlers.ControlAsync(Opts("stop", "a1"));
         result.IsError.Should().BeFalse();
         GetText(result).Should().Contain("已终止");
-        agentMock.Verify(x => x.StopAgentAsync("a1", It.IsAny<CancellationToken>()), Times.Once);
+        agentMock.Verify(x => x.StopAgentAsync(AgentId.From("a1"), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task ControlAsync_Stop_StopFails_ReturnsError() {
         var agentMock = new Mock<IAgentService>();
-        agentMock.Setup(x => x.StopAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        agentMock.Setup(x => x.StopAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
                  .ReturnsAsync(false);
         await using var handlers = new SubAgentControlToolHandlers(agentMock.Object);
         var result = await handlers.ControlAsync(Opts("stop", "a1"));
@@ -116,7 +116,7 @@ public sealed class SubAgentControlToolHandlersTest {
         var result = await handlers.ControlAsync(Opts("stop_all"));
         result.IsError.Should().BeFalse();
         GetText(result).Should().Contain("已终止 3");
-        agentMock.Verify(x => x.StopAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+        agentMock.Verify(x => x.StopAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public sealed class SubAgentControlToolHandlersTest {
         var result = await handlers.ControlAsync(Opts("resume_from_transcript", "old-agent"));
         result.IsError.Should().BeFalse();
         GetText(result).Should().Contain("已从 transcript 恢复").And.Contain("old-agent").And.Contain("new-agent");
-        agentMock.Verify(x => x.ResumeAgentAsync(It.Is<AgentResumeOptions>(o => o.AgentId == "old-agent"), It.IsAny<CancellationToken>()), Times.Once);
+        agentMock.Verify(x => x.ResumeAgentAsync(It.Is<AgentResumeOptions>(o => o.AgentId == AgentId.From("old-agent")), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

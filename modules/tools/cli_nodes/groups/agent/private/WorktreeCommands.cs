@@ -10,11 +10,11 @@ internal static partial class AgentCommands {
     private static string WorktreesDir(string gitRoot) => Path.Combine(gitRoot, ".jcc", "worktrees");
 
     /// <summary>与 AgentWorktreeSession.GenerateBranchName/GenerateWorktreePath 同一套 safeId 规则。</summary>
-    private static string SafeAgentId(string agentId) => agentId.Replace("/", "+").Replace("\\", "+");
+    private static string SafeAgentId(AgentId agentId) => agentId.Replace("/", "+").Replace("\\", "+");
 
-    private static string BranchFor(string agentId) => "worktree-" + SafeAgentId(agentId);
+    private static string BranchFor(AgentId agentId) => "worktree-" + SafeAgentId(agentId);
 
-    private static string WorktreePathFor(string gitRoot, string agentId) => Path.Combine(WorktreesDir(gitRoot), SafeAgentId(agentId));
+    private static string WorktreePathFor(string gitRoot, AgentId agentId) => Path.Combine(WorktreesDir(gitRoot), SafeAgentId(agentId));
 
     private static string? Opt(IReadOnlyDictionary<string, string> o, string key) =>
         o.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;

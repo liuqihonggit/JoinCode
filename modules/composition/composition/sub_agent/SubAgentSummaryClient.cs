@@ -20,7 +20,7 @@ public sealed partial class SubAgentSummaryClient : ServiceEntity, ISubAgentSumm
     }
 
     /// <inheritdoc />
-    public async Task<string?> SummarizeAsync(string text, string agentId, int maxOutputTokens, CancellationToken cancellationToken = default) {
+    public async Task<string?> SummarizeAsync(string text, AgentId agentId, int maxOutputTokens, CancellationToken cancellationToken = default) {
         if (string.IsNullOrEmpty(text))
             return null;
 

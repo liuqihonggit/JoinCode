@@ -31,7 +31,7 @@ public class LocalShellTaskExecutorTests {
 
         result.IsSuccess.Should().BeTrue();
         result.TaskId.Value.Should().Be("shell-001");
-        result.AgentId.Should().Be("local-shell");
+        result.AgentId.Should().Be(AgentId.From("local-shell"));
         result.Output.Should().Be("hello world");
     }
 
@@ -52,7 +52,7 @@ public class LocalShellTaskExecutorTests {
 
         result.IsSuccess.Should().BeFalse();
         result.TaskId.Value.Should().Be("shell-002");
-        result.AgentId.Should().Be("local-shell");
+        result.AgentId.Should().Be(AgentId.From("local-shell"));
         result.Error.Should().Be("command not found");
     }
 
@@ -100,7 +100,7 @@ public class LocalShellTaskExecutorTests {
 
         result.IsSuccess.Should().BeTrue();
         result.TaskId.Value.Should().Be("ps-001");
-        result.AgentId.Should().Be("local-powershell");
+        result.AgentId.Should().Be(AgentId.From("local-powershell"));
         result.Output.Should().Be("PS output");
     }
 
@@ -120,7 +120,7 @@ public class LocalShellTaskExecutorTests {
         var result = await _executor.ExecutePowerShellAsync(definition).ConfigureAwait(true);
 
         result.IsSuccess.Should().BeFalse();
-        result.AgentId.Should().Be("local-powershell");
+        result.AgentId.Should().Be(AgentId.From("local-powershell"));
         result.Error.Should().Be("PowerShell error");
     }
 

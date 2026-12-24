@@ -9,7 +9,7 @@ public sealed class DisposeShellTasksMiddlewareTests {
         var host = new FakeToolTaskHost { CancelResult = 2 };
         await using var middleware = new DisposeShellTasksMiddleware(
             NullLogger<DisposeShellTasksMiddleware>.Instance, actuatorRegistry: null, toolTaskHost: host);
-        var ctx = new AgentDisposeContext { AgentId = "agent-42" };
+        var ctx = new AgentDisposeContext { AgentId = AgentId.From("agent-42") };
         var nextCalled = false;
 
         await middleware.InvokeAsync(ctx, (_, _) => {
@@ -27,7 +27,7 @@ public sealed class DisposeShellTasksMiddlewareTests {
         var host = new FakeToolTaskHost { ThrowOnCancel = true };
         await using var middleware = new DisposeShellTasksMiddleware(
             NullLogger<DisposeShellTasksMiddleware>.Instance, actuatorRegistry: null, toolTaskHost: host);
-        var ctx = new AgentDisposeContext { AgentId = "agent-42" };
+        var ctx = new AgentDisposeContext { AgentId = AgentId.From("agent-42") };
         var nextCalled = false;
 
         await middleware.InvokeAsync(ctx, (_, _) => {
@@ -48,13 +48,13 @@ public sealed class DisposeShellTasksMiddlewareTests {
             throw new NotSupportedException();
         public ToolTaskSnapshot? TryGet(TaskId taskId) => null;
         public Task<ToolResult>? TryGetCompletion(TaskId taskId) => null;
-        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null) => [];
+        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null) => [];
         public bool TryCancel(TaskId taskId) => false;
         public ToolTaskHandle? TryRestart(TaskId taskId) => null;
         public int CancelSession(string sessionId) => 0;
 
-        public int CancelByAgent(string agentId) {
-            LastCancelledAgent = agentId;
+        public int CancelByAgent(AgentId agentId) {
+            LastCancelledAgent = agentId.Value;
             if (ThrowOnCancel) throw new InvalidOperationException("boom");
             return CancelResult;
         }

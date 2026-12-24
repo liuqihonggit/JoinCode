@@ -404,10 +404,10 @@ public class BuildQueueServiceTests {
             crossProcessLockPath: uniqueLockPath);
     }
 
-    private static BuildRequest CreateRequest(string? command = null, string? agentId = null) {
+    private static BuildRequest CreateRequest(string? command = null, AgentId? agentId = null) {
         return new BuildRequest {
             Command = command ?? "dotnet build JoinCode.slnx -c Release",
-            AgentId = agentId ?? "test-agent",
+            AgentId = agentId ?? AgentId.From("test-agent"),
         };
     }
 }

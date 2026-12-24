@@ -189,7 +189,7 @@ public sealed class RoomCommandTest {
             result.ShouldContinue.Should().BeTrue();
             output.Should().Contain(expected);
             manager.Verify(m => m.SetMemberModelAsync(
-                It.IsAny<TeamId>(), It.IsAny<string>(), It.IsAny<ModelRef?>(), It.IsAny<CancellationToken>()), Times.Never,
+                It.IsAny<TeamId>(), It.IsAny<AgentId>(), It.IsAny<ModelRef?>(), It.IsAny<CancellationToken>()), Times.Never,
                 "缺值的旗标不能当「不修改」继续提交并报成功");
         } finally {
             await RoomSession.ClearAsync(null, CancellationToken.None);

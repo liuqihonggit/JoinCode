@@ -39,8 +39,8 @@ public sealed class FileChatRoomStoreTests : IDisposable {
     public async Task SaveAsync_LoadAsync_RoundTrip() {
         var state = CreateState(TeamId.From("team_001"), messageCount: 3);
         state = state with { SessionId = "session1" };
-        state = state with { Members = state.Members.Add("agent1").Add("agent2") };
-        state = state with { MemberDetails = state.MemberDetails.Add("agent1", new TeamMemberInfo { AgentId = "agent1", Role = "owner", JoinedAt = DateTime.UtcNow }) };
+        state = state with { Members = state.Members.Add(AgentId.From("agent1")).Add(AgentId.From("agent2")) };
+        state = state with { MemberDetails = state.MemberDetails.Add(AgentId.From("agent1"), new TeamMemberInfo { AgentId = AgentId.From("agent1"), Role = "owner", JoinedAt = DateTime.UtcNow }) };
         state = state with { AllowedPaths = state.AllowedPaths.Add("/tmp", new TeamAllowedPath { Path = "/tmp", AccessLevel = AccessLevel.Write }) };
 
         await _store.SaveAsync(TeamId.From("team_001"), state);
@@ -50,10 +50,11 @@ public sealed class FileChatRoomStoreTests : IDisposable {
         loaded!.Info.TeamId.Should().Be(TeamId.From("team_001"));
         loaded.Info.TeamName.Should().Be("群_team_001");
         loaded.SessionId.Should().Be("session1");
-        loaded.Members.Should().Contain("agent1", "agent2");
+        loaded.Members.Should().Contain(AgentId.From("agent1"));
+        loaded.Members.Should().Contain(AgentId.From("agent2"));
         loaded.Messages.Should().HaveCount(3);
-        loaded.MemberDetails.Should().ContainKey("agent1");
-        loaded.MemberDetails["agent1"].Role.Should().Be("owner");
+        loaded.MemberDetails.Should().ContainKey(AgentId.From("agent1"));
+        loaded.MemberDetails[AgentId.From("agent1")].Role.Should().Be("owner");
         loaded.AllowedPaths.Should().ContainKey("/tmp");
         loaded.AllowedPaths["/tmp"].AccessLevel.Should().Be(AccessLevel.Write);
     }

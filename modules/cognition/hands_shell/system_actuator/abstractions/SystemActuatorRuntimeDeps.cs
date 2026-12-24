@@ -4,5 +4,5 @@ namespace Services.SystemActuator;
 public sealed record SystemActuatorRuntimeDeps(
     ILogger? Logger = null,
     SessionToolMap? ToolMap = null,
-    string? AgentId = null,
+    AgentId? AgentId = null,
     IActiveRuntimeClock? Clock = null);

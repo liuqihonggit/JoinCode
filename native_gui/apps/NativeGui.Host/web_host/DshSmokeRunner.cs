@@ -72,7 +72,7 @@ internal static class DshSmokeRunner {
     private static async Task CheckPendingConfirmationsAsync(
         HttpClient http, string baseUrl, SmokePendingQueue queue, CancellationToken cancellationToken) {
         var ticket = queue.Enqueue(
-            "smoke-agent",
+            AgentId.From("smoke-agent"),
             "Bash",
             "冒烟：后台任务请求确认",
             new Dictionary<string, JsonElement>(StringComparer.Ordinal) {
@@ -323,7 +323,7 @@ internal static class DshSmokeRunner {
 
         /// <inheritdoc />
         public PendingConfirmationItem Enqueue(
-            string? agentId, string toolName, string reason,
+            AgentId? agentId, string toolName, string reason,
             IReadOnlyDictionary<string, JsonElement> arguments) {
             var completion = new TaskCompletionSource<PendingConfirmationDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
             var item = new PendingConfirmationItem {

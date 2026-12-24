@@ -74,9 +74,9 @@ public sealed class SubAgentRecoveryTests {
     public void StateMachine_DuplicateStall_Rejected() {
         var sm = new SubAgentRecoveryStateMachine();
 
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.Stalled, out var firstFrom, out var firstTo).Should().BeTrue();
-        sm.GetPhase("agent-1").Should().Be(SubAgentStallDefensePhase.Activating);
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.Stalled, out _, out _).Should().BeFalse();
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.Stalled, out var firstFrom, out var firstTo).Should().BeTrue();
+        sm.GetPhase(AgentId.From("agent-1")).Should().Be(SubAgentStallDefensePhase.Activating);
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.Stalled, out _, out _).Should().BeFalse();
         firstFrom.Should().Be(SubAgentStallDefensePhase.Idle);
         firstTo.Should().Be(SubAgentStallDefensePhase.Activating);
         sm.Count.Should().Be(1);
@@ -86,48 +86,48 @@ public sealed class SubAgentRecoveryTests {
     public void StateMachine_ActivationFailed_ReturnsToIdleAfterCompaction() {
         var sm = new SubAgentRecoveryStateMachine();
 
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.Stalled, out _, out _).Should().BeTrue();
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.ActivationFailed, out _, out var compacting).Should().BeTrue();
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.Stalled, out _, out _).Should().BeTrue();
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.ActivationFailed, out _, out var compacting).Should().BeTrue();
         compacting.Should().Be(SubAgentStallDefensePhase.Compacting);
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.CompactionCompleted, out _, out var idle).Should().BeTrue();
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.CompactionCompleted, out _, out var idle).Should().BeTrue();
         idle.Should().Be(SubAgentStallDefensePhase.Idle);
         sm.Count.Should().Be(0);
-        sm.GetPhase("agent-1").Should().Be(SubAgentStallDefensePhase.Idle);
+        sm.GetPhase(AgentId.From("agent-1")).Should().Be(SubAgentStallDefensePhase.Idle);
     }
 
     [Fact]
     public void StateMachine_RecoveryTimeout_GoesThroughCompacting() {
         var sm = new SubAgentRecoveryStateMachine();
 
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.Stalled, out _, out _).Should().BeTrue();
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.ActivationSucceeded, out _, out var awaiting).Should().BeTrue();
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.Stalled, out _, out _).Should().BeTrue();
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.ActivationSucceeded, out _, out var awaiting).Should().BeTrue();
         awaiting.Should().Be(SubAgentStallDefensePhase.AwaitingRecovery);
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.RecoveryTimeout, out _, out var compacting).Should().BeTrue();
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.RecoveryTimeout, out _, out var compacting).Should().BeTrue();
         compacting.Should().Be(SubAgentStallDefensePhase.Compacting);
     }
 
     [Fact]
     public void StateMachine_MarkRecovered_ClearsAwaitingRecovery() {
         var sm = new SubAgentRecoveryStateMachine();
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.Stalled, out _, out _).Should().BeTrue();
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.ActivationSucceeded, out _, out _).Should().BeTrue();
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.Stalled, out _, out _).Should().BeTrue();
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.ActivationSucceeded, out _, out _).Should().BeTrue();
 
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.RecoveryObserved, out _, out var idle).Should().BeTrue();
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.RecoveryObserved, out _, out var idle).Should().BeTrue();
 
         idle.Should().Be(SubAgentStallDefensePhase.Idle);
         sm.Count.Should().Be(0);
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.RecoveryTimeout, out _, out _).Should().BeFalse();
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.RecoveryTimeout, out _, out _).Should().BeFalse();
     }
 
     [Fact]
     public void StateMachine_ChainStalled_TakesOverInFlightRecovery() {
         var sm = new SubAgentRecoveryStateMachine();
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.Stalled, out _, out _).Should().BeTrue();
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.ActivationSucceeded, out _, out _).Should().BeTrue();
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.Stalled, out _, out _).Should().BeTrue();
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.ActivationSucceeded, out _, out _).Should().BeTrue();
 
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.ChainStalled, out _, out var compacting).Should().BeTrue();
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.ChainStalled, out _, out var compacting).Should().BeTrue();
         compacting.Should().Be(SubAgentStallDefensePhase.Compacting);
-        sm.TryTransit("agent-1", SubAgentStallDefenseEvent.ActivationSucceeded, out _, out _).Should().BeFalse();
+        sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.ActivationSucceeded, out _, out _).Should().BeFalse();
     }
 
     [Fact]
@@ -136,12 +136,12 @@ public sealed class SubAgentRecoveryTests {
         var winners = 0;
 
         Enumerable.Range(0, 16).AsParallel().ForAll(i => {
-            if (sm.TryTransit("agent-1", SubAgentStallDefenseEvent.Stalled, out _, out _)) {
+            if (sm.TryTransit(AgentId.From("agent-1"), SubAgentStallDefenseEvent.Stalled, out _, out _)) {
                 Interlocked.Increment(ref winners);
             }
         });
 
         winners.Should().Be(1);
-        sm.GetPhase("agent-1").Should().Be(SubAgentStallDefensePhase.Activating);
+        sm.GetPhase(AgentId.From("agent-1")).Should().Be(SubAgentStallDefensePhase.Activating);
     }
 }

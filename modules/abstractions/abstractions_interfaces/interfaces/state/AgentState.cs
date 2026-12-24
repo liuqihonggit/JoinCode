@@ -7,7 +7,7 @@ public sealed record AgentState {
     /// <summary>
     /// Agent ID
     /// </summary>
-    public string AgentId { get; init; } = string.Empty;
+    public AgentId AgentId { get; init; } = AgentId.Empty;
 
     /// <summary>
     /// Agent 名称

@@ -15,7 +15,7 @@ public class AgentToolHandlersErrorDiagnosticTests {
 
     [Fact]
     public void BuildAgentNotFoundDiagnostic_ReturnsCorrectStructure() {
-        var diag = AgentDiagnostics.BuildAgentNotFoundDiagnostic("agent-123");
+        var diag = AgentDiagnostics.BuildAgentNotFoundDiagnostic(AgentId.From("agent-123"));
         diag.Reason.Should().Be("AgentNotFound");
         diag.FormattedMessage.Should().Be("Agent not found: agent-123");
         diag.Details.Should().Contain(d => d.Key == "AgentId" && d.Value == "agent-123");
@@ -24,7 +24,7 @@ public class AgentToolHandlersErrorDiagnosticTests {
 
     [Fact]
     public void BuildStopAgentFailedDiagnostic_ReturnsCorrectStructure() {
-        var diag = AgentDiagnostics.BuildStopAgentFailedDiagnostic("agent-456");
+        var diag = AgentDiagnostics.BuildStopAgentFailedDiagnostic(AgentId.From("agent-456"));
         diag.Reason.Should().Be("AgentStopFailed");
         diag.FormattedMessage.Should().Be("Failed to stop agent or agent not found: agent-456");
         diag.Details.Should().Contain(d => d.Key == "AgentId" && d.Value == "agent-456");

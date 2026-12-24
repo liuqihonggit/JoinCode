@@ -42,7 +42,7 @@ public partial class TaskStopToolHandlers {
 
         try {
             var taskMatch = await _taskService.GetRunningTaskByIdAsync(TaskId.From(id), cancellationToken).ConfigureAwait(false);
-            var agentMatch = await _agentCoordinator.GetRunningAgentByIdAsync(id, cancellationToken).ConfigureAwait(false);
+            var agentMatch = await _agentCoordinator.GetRunningAgentByIdAsync(AgentId.From(id), cancellationToken).ConfigureAwait(false);
 
             if (taskMatch is null && agentMatch is null)
                 return ToolResultBuilder.Error().WithText($"No task found with ID: {id}").Build();
@@ -59,7 +59,7 @@ public partial class TaskStopToolHandlers {
             if (agentMatch is not null) {
                 taskType = "agent";
                 command = agentMatch.Description;
-                await _agentCoordinator.StopAgentAsync(id, cancellationToken).ConfigureAwait(false);
+                await _agentCoordinator.StopAgentAsync(AgentId.From(id), cancellationToken).ConfigureAwait(false);
             }
 
             _logger?.LogInformation("Stopped task {TaskId} (type: {TaskType})", id, taskType);
@@ -104,7 +104,7 @@ public partial class TaskStopToolHandlers {
         var tasks = ids.Select(async id => {
             try {
                 var taskStopped = await _taskService.StopTaskAsync(TaskId.From(id), false, cancellationToken).ConfigureAwait(false);
-                var agentStopped = await _agentCoordinator.StopAgentAsync(id, cancellationToken).ConfigureAwait(false);
+                var agentStopped = await _agentCoordinator.StopAgentAsync(AgentId.From(id), cancellationToken).ConfigureAwait(false);
                 return (Id: id, Success: taskStopped || agentStopped, Detail: taskStopped || agentStopped ? "stopped" : "not found");
             } catch (Exception ex) when (ex is not OperationCanceledException) {
                 return (Id: id, Success: false, Detail: $"error: [{ex.GetType().Name}] {ex.Message}");

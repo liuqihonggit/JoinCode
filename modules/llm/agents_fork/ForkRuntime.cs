@@ -25,7 +25,7 @@ internal sealed class ForkRuntime {
     public string? Result;
 
     /// <summary>子代理标识(分配后填充,未分配为 null)</summary>
-    public string? AgentId;
+    public AgentId? AgentId;
 
     /// <summary>进度跟踪器实例(可选),用于上报子代理执行进度</summary>
     public ProgressTracker? ProgressTracker;

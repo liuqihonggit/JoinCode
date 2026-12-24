@@ -47,7 +47,7 @@ public sealed class SessionStateDocument {
 /// </summary>
 public sealed class AgentStateDocument {
     /// <summary>获取或设置 Agent 标识。</summary>
-    public string AgentId { get; init; } = string.Empty;
+    public AgentId AgentId { get; init; } = AgentId.Empty;
     /// <summary>获取或设置 Agent 名称。</summary>
     public string Name { get; init; } = string.Empty;
     /// <summary>获取或设置 Agent 类型。</summary>
@@ -81,7 +81,7 @@ public sealed class TaskStateDocument {
     /// <summary>获取或设置任务执行状态。</summary>
     public TaskExecutionStatus Status { get; init; }
     /// <summary>获取或设置负责 Agent 标识。</summary>
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
     /// <summary>获取或设置父任务标识。</summary>
     public string? ParentTaskId { get; init; }
     /// <summary>获取或设置子任务标识列表。</summary>

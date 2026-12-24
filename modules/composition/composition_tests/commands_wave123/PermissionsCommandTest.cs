@@ -485,7 +485,7 @@ public sealed class PermissionsCommandTest {
     public async Task Execute_Pending_ListsDeferredTickets() {
         var item = new PendingConfirmationItem {
             Id = "ticket-1",
-            AgentId = "agent-bg",
+            AgentId = AgentId.From("agent-bg"),
             ToolName = "Bash",
             Reason = "后台执行需要确认",
             Arguments = new Dictionary<string, System.Text.Json.JsonElement>(StringComparer.Ordinal) {

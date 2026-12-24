@@ -71,7 +71,7 @@ public sealed partial class PendingConfirmationResolver : ServiceEntity, IPendin
             + $" decision=\"{verdict}\">"
             + Escape(instruction)
             + "</pending-confirmation-decision>";
-        _notifications.Enqueue(item.AgentId, xml);
+        _notifications.Enqueue(item.AgentId?.Value, xml);
     }
 
     /// <summary>XML 文本转义（票据 ID/工具名/固定文案均可能被前端回传污染）。</summary>

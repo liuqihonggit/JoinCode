@@ -455,7 +455,7 @@ public sealed partial class AgentHubServer {
         var body = await ReadRequestBodyAsync(context.Request, cancellationToken).ConfigureAwait(false);
         var registerRequest = RelaxedJsonSerializer.Deserialize(body, HubServerJsonContext.Default.AgentRegisterRequest);
 
-        if (registerRequest == null || string.IsNullOrEmpty(registerRequest.AgentId)) {
+        if (registerRequest == null || registerRequest.AgentId.IsEmpty) {
             context.Response.StatusCode = 400;
             await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = "AgentId required" }).ConfigureAwait(false);
             return;
@@ -471,7 +471,7 @@ public sealed partial class AgentHubServer {
         var body = await ReadRequestBodyAsync(context.Request, cancellationToken).ConfigureAwait(false);
         var unregisterRequest = RelaxedJsonSerializer.Deserialize(body, HubServerJsonContext.Default.AgentUnregisterRequest);
 
-        if (unregisterRequest == null || string.IsNullOrEmpty(unregisterRequest.AgentId)) {
+        if (unregisterRequest == null || unregisterRequest.AgentId.IsEmpty) {
             context.Response.StatusCode = 400;
             await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = "AgentId required" }).ConfigureAwait(false);
             return;
@@ -523,7 +523,7 @@ public sealed partial class AgentHubServer {
 
         await WriteJsonResponseAsync(context.Response, new HubRouteResponse {
             Status = targetAgentId is not null ? "delivered" : "no_agent",
-            AgentId = targetAgentId
+            AgentId = targetAgentId is not null ? AgentId.From(targetAgentId) : null
         }).ConfigureAwait(false);
     }
 
@@ -531,7 +531,7 @@ public sealed partial class AgentHubServer {
         var body = await ReadRequestBodyAsync(context.Request, cancellationToken).ConfigureAwait(false);
         var heartbeatRequest = RelaxedJsonSerializer.Deserialize(body, HubServerJsonContext.Default.AgentHeartbeatRequest);
 
-        if (heartbeatRequest == null || string.IsNullOrEmpty(heartbeatRequest.AgentId)) {
+        if (heartbeatRequest == null || heartbeatRequest.AgentId.IsEmpty) {
             context.Response.StatusCode = 400;
             await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = "AgentId required" }).ConfigureAwait(false);
             return;
@@ -550,7 +550,7 @@ public sealed partial class AgentHubServer {
     private async Task HandleAgentMessagesSseAsync(HttpListenerContext context, string path, CancellationToken cancellationToken) {
         var agentId = path["/agent/messages/".Length..];
 
-        if (string.IsNullOrEmpty(agentId) || !_agentRegistry.IsRegistered(agentId)) {
+        if (string.IsNullOrEmpty(agentId) || !_agentRegistry.IsRegistered(AgentId.From(agentId))) {
             context.Response.StatusCode = 404;
             await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = "Agent not found" }).ConfigureAwait(false);
             return;
@@ -561,7 +561,7 @@ public sealed partial class AgentHubServer {
         context.Response.Headers["Connection"] = "keep-alive";
 
         try {
-            await foreach (var message in _agentRegistry.ReceiveAsync(agentId, cancellationToken).ConfigureAwait(false)) {
+            await foreach (var message in _agentRegistry.ReceiveAsync(AgentId.From(agentId), cancellationToken).ConfigureAwait(false)) {
                 var json = JsonSerializer.Serialize(message, HubServerJsonContext.Default.AgentMessageRequest);
                 var sseData = $"data: {json}\n\n";
                 var buffer = Encoding.UTF8.GetBytes(sseData);

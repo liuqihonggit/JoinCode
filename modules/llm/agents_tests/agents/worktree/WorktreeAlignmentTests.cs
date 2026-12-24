@@ -1,4 +1,4 @@
-﻿namespace JoinCode.Agents.Tests.Worktree;
+namespace JoinCode.Agents.Tests.Worktree;
 
 public class WorktreeAlignmentTests {
     [Fact]
@@ -28,33 +28,33 @@ public class WorktreeAlignmentTests {
 
     [Fact]
     public void GenerateBranchName_ShouldFlattenSlashes() {
-        var result = AgentWorktreeSession.GenerateBranchName("user/feature");
+        var result = AgentWorktreeSession.GenerateBranchName(AgentId.From("user/feature"));
         result.Should().Be("worktree-user+feature");
     }
 
     [Fact]
     public void GenerateBranchName_ShouldNotTruncate() {
         var longId = new string('a', 64);
-        var result = AgentWorktreeSession.GenerateBranchName(longId);
+        var result = AgentWorktreeSession.GenerateBranchName(AgentId.From(longId));
         result.Should().Be($"worktree-{longId}");
     }
 
     [Fact]
     public void GenerateBranchName_ShouldFlattenBackslashes() {
-        var result = AgentWorktreeSession.GenerateBranchName("user\\feature");
+        var result = AgentWorktreeSession.GenerateBranchName(AgentId.From("user\\feature"));
         result.Should().Be("worktree-user+feature");
     }
 
     [Fact]
     public void GenerateWorktreePath_ShouldUseJccWorktreesDir() {
-        var result = AgentWorktreeSession.GenerateWorktreePath("/home/user/project", "my-agent");
+        var result = AgentWorktreeSession.GenerateWorktreePath("/home/user/project", AgentId.From("my-agent"));
         var normalized = result.Replace('\\', '/');
         normalized.Should().Be("/home/user/project/.jcc/worktrees/my-agent");
     }
 
     [Fact]
     public void GenerateWorktreePath_ShouldFlattenSlashes() {
-        var result = AgentWorktreeSession.GenerateWorktreePath("/home/user/project", "user/feature");
+        var result = AgentWorktreeSession.GenerateWorktreePath("/home/user/project", AgentId.From("user/feature"));
         var normalized = result.Replace('\\', '/');
         normalized.Should().Be("/home/user/project/.jcc/worktrees/user+feature");
     }
@@ -96,7 +96,7 @@ public class WorktreeAlignmentTests {
         await using var service = new AgentWorktreeService(fs, gitRunner.Object, fs.FileSystem);
 
         var session = new AgentWorktreeSession {
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
             OriginalCwd = "/home/user/project",
             WorktreePath = "/home/user/project/.jcc/worktrees/test-agent",
             BranchName = "worktree-test-agent",
@@ -106,12 +106,12 @@ public class WorktreeAlignmentTests {
         };
 
         await service.SaveSessionAsync(session);
-        var savedSession = await service.GetSessionAsync("test-agent");
+        var savedSession = await service.GetSessionAsync(AgentId.From("test-agent"));
         savedSession.Should().NotBeNull();
 
-        await service.KeepWorktreeAsync("test-agent");
+        await service.KeepWorktreeAsync(AgentId.From("test-agent"));
 
-        var afterKeep = await service.GetSessionAsync("test-agent");
+        var afterKeep = await service.GetSessionAsync(AgentId.From("test-agent"));
         afterKeep.Should().BeNull();
     }
 }

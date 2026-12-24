@@ -260,7 +260,7 @@ public sealed class WorktreeCommandTests {
             .ReturnsAsync((IReadOnlyList<AgentWorktreeSession>)Array.Empty<AgentWorktreeSession>());
 
         // GetSessionAsync 返回 null (未找到)
-        mock.Setup(s => s.GetSessionAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        mock.Setup(s => s.GetSessionAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((AgentWorktreeSession?)null);
 
         // HasUncommittedChangesAsync 返回 false
@@ -269,14 +269,14 @@ public sealed class WorktreeCommandTests {
 
         // CreateAgentWorktreeAsync 返回失败(避免实际目录创建)
         mock.Setup(s => s.CreateAgentWorktreeAsync(
-            It.IsAny<string>(),
+            It.IsAny<AgentId>(),
             It.IsAny<string?>(),
             It.IsAny<WorktreeOptions?>(),
             It.IsAny<CancellationToken>()))
             .ReturnsAsync(WorktreeCreateResult.FailureResult("Mock"));
 
         // RemoveAgentWorktreeAsync 返回失败
-        mock.Setup(s => s.RemoveAgentWorktreeAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+        mock.Setup(s => s.RemoveAgentWorktreeAsync(It.IsAny<AgentId>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(WorktreeCleanupResult.FailureResult("Mock"));
 
         // CleanupStaleWorktreesAsync 返回 0

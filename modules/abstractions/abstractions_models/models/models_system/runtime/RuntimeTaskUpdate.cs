@@ -8,7 +8,7 @@ public sealed record RuntimeTaskUpdate {
     /// <summary>获取任务优先级。</summary>
     public RuntimeTaskPriority? Priority { get; init; }
     /// <summary>获取代理标识。</summary>
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
     /// <summary>获取任务结果。</summary>
     public string? Result { get; init; }
     /// <summary>获取错误信息。</summary>

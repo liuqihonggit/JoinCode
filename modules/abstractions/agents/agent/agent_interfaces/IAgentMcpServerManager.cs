@@ -13,12 +13,12 @@ public interface IAgentMcpServerManager {
     /// <summary>清理代理 MCP 服务器。</summary>
     /// <param name="agentId">代理标识。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    Task CleanupAgentMcpServersAsync(string agentId, CancellationToken cancellationToken = default);
+    Task CleanupAgentMcpServersAsync(AgentId agentId, CancellationToken cancellationToken = default);
 }
 
 public sealed class AgentMcpServerResult {
     /// <summary>获取代理标识。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>获取已连接服务器列表。</summary>
     public List<McpConnectedServer> ConnectedServers { get; set; } = [];
     /// <summary>获取工具名称列表。</summary>

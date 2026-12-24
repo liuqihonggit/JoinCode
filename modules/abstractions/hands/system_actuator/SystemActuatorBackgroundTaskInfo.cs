@@ -27,7 +27,7 @@ public sealed record SystemActuatorBackgroundTaskInfo {
     /// <summary>获取工作目录。</summary>
     public string? WorkingDirectory { get; init; }
     /// <summary>获取代理 ID。</summary>
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
     /// <summary>
     /// 活跃运行时长（ADR 0177 — 不含睡眠/挂起；零值表示该任务没有接入活跃时钟）
     /// <para>面板显示"跑了多久"必须用这个值：睡眠 3 小时之后的墙钟差会把 10 分钟的任务说成 3 小时，

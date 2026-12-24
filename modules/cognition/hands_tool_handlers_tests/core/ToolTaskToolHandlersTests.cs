@@ -284,7 +284,7 @@ public sealed class ToolTaskToolHandlersTests {
 
         public Task<ToolResult>? TryGetCompletion(TaskId taskId) => null;
 
-        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null) => [snapshot];
+        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null) => [snapshot];
 
         public bool TryCancel(TaskId taskId) => false;
 
@@ -292,6 +292,6 @@ public sealed class ToolTaskToolHandlersTests {
 
         public int CancelSession(string sessionId) => 0;
 
-        public int CancelByAgent(string agentId) => 0;
+        public int CancelByAgent(AgentId agentId) => 0;
     }
 }

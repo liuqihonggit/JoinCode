@@ -85,7 +85,7 @@ public sealed partial class ShakeMessagePollerHostedService : ServiceEntity, IHo
     internal async Task PollOnceAsync(CancellationToken ct) {
         if (_mailboxService is null) return;
 
-        var messages = await _mailboxService.ReadUnreadAsync(MailboxAgentId, MailboxSessionId, ct).ConfigureAwait(false);
+        var messages = await _mailboxService.ReadUnreadAsync(AgentId.From(MailboxAgentId), MailboxSessionId, ct).ConfigureAwait(false);
         if (messages.Count == 0) return;
 
         var shakeMessages = messages.Where(m => m.MessageType == "shake").ToList();
@@ -98,6 +98,6 @@ public sealed partial class ShakeMessagePollerHostedService : ServiceEntity, IHo
         }
 
         var messageIds = shakeMessages.Select(m => m.MessageId).ToList();
-        await _mailboxService.MarkAsReadAsync(MailboxAgentId, MailboxSessionId, messageIds, ct).ConfigureAwait(false);
+        await _mailboxService.MarkAsReadAsync(AgentId.From(MailboxAgentId), MailboxSessionId, messageIds, ct).ConfigureAwait(false);
     }
 }

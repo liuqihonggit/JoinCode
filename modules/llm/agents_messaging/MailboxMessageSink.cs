@@ -26,7 +26,7 @@ public sealed class MailboxMessageSink : IMailboxMessageSink {
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="message">要投递的消息</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public async Task DeliverAsync(string agentId, CoordinatorMessage message, CancellationToken cancellationToken = default) {
+    public async Task DeliverAsync(AgentId agentId, CoordinatorMessage message, CancellationToken cancellationToken = default) {
         try {
             await _mailbox.DeliverInboundAsync(agentId, message, cancellationToken).ConfigureAwait(false);
             _logger?.LogDebug("Inbound message delivered to {AgentId} from {FromId}", agentId, message.FromAgentId);

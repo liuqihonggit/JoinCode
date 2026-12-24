@@ -34,7 +34,7 @@ public class AgentForkMiddlewareTests {
         // 启动事件即刻发射 — GUI 运行面板立刻出现该 fork 行
         var started = drained.FirstOrDefault(e => e.Type == ChatStreamEventType.AgentStarted);
         started.Should().NotBeNull("fork 启动必须发射 AgentStarted");
-        started!.AgentId.Should().Be("fork-1");
+        started!.AgentId.Should().Be(AgentId.From("fork-1"));
         started.AgentDescription.Should().Be("fork 任务提示词");
 
         // 通道引用传入 options — 供后台完成发射终态

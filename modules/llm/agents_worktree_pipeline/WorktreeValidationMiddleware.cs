@@ -17,16 +17,16 @@ public sealed partial class WorktreeValidationMiddleware : ServiceEntity, IWorkt
     public Task InvokeAsync(WorktreeCreateContext context, MiddlewareDelegate<WorktreeCreateContext> next, CancellationToken ct) {
         var agentId = context.AgentId;
 
-        if (string.IsNullOrWhiteSpace(agentId)) {
+        if (agentId.IsEmpty) {
             throw new ArgumentException("[AGT017] Agent ID 不能为空", nameof(agentId));
         }
 
-        if (agentId.Length > 64) {
+        if (agentId.Value.Length > 64) {
             throw new ArgumentException("[AGT018] Agent ID 长度超过 64 字符限制", nameof(agentId));
         }
 
-        if (agentId.Contains("..") || agentId.Contains('/') || agentId.Contains('\\') || agentId.Contains(':')
-            || agentId.Contains('\0') || agentId.Any(char.IsControl)) {
+        if (agentId.Value.Contains("..") || agentId.Value.Contains('/') || agentId.Value.Contains('\\') || agentId.Value.Contains(':')
+            || agentId.Value.Contains('\0') || agentId.Value.Any(char.IsControl)) {
             throw new ArgumentException("[AGT019] Agent ID 包含非法字符", nameof(agentId));
         }
 

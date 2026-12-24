@@ -9,7 +9,7 @@ public sealed class TeammateInitContext {
     /// <summary>团队名称</summary>
     public required string TeamName { get; init; }
     /// <summary>当前队友的 Agent 唯一标识</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>当前队友的角色名称（可选）</summary>
     public string? AgentRole { get; init; }
     /// <summary>团队中其他成员的标识列表</summary>
@@ -33,7 +33,7 @@ public sealed class TeammateInitContext {
         var env = new Dictionary<string, string> {
             [JccEnvVar.TeamId.ToValue()] = TeamId.Value,
             [JccEnvVar.TeamName.ToValue()] = TeamName,
-            [JccEnvVar.TeammateId.ToValue()] = AgentId
+            [JccEnvVar.TeammateId.ToValue()] = AgentId.Value
         };
 
         if (!string.IsNullOrEmpty(AgentRole))
@@ -95,10 +95,10 @@ public interface ITeammateInitService {
     /// <summary>
     /// 构建队友初始化上下文
     /// </summary>
-    Task<TeammateInitContext?> BuildInitContextAsync(TeamId teamId, string agentId, CancellationToken cancellationToken = default);
+    Task<TeammateInitContext?> BuildInitContextAsync(TeamId teamId, AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 初始化队友钩子：应用团队权限 + 注册 Stop Hook 用于空闲通知
     /// </summary>
-    Task InitializeTeammateHooksAsync(TeamId teamId, string agentId, string sessionId, CancellationToken cancellationToken = default);
+    Task InitializeTeammateHooksAsync(TeamId teamId, AgentId agentId, string sessionId, CancellationToken cancellationToken = default);
 }

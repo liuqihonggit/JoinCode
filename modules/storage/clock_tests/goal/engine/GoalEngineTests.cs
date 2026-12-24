@@ -1,4 +1,4 @@
-﻿
+
 #pragma warning disable JCC3010, JCC3011, JCC3012
 namespace Core.Goal.Tests;
 
@@ -35,12 +35,12 @@ public sealed class GoalEngineTests {
         yield return new AgentStreamChunk {
             Type = AgentStreamChunkType.Content,
             Content = "工作完成",
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
         };
         yield return new AgentStreamChunk {
             Type = AgentStreamChunkType.Complete,
             Content = "工作完成",
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
             Usage = new TokenUsage { PromptTokens = 10 },
             ExecutionTimeMs = 100,
         };
@@ -80,12 +80,12 @@ public sealed class GoalEngineTests {
         yield return new AgentStreamChunk {
             Type = AgentStreamChunkType.Content,
             Content = "工作中",
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
         };
         yield return new AgentStreamChunk {
             Type = AgentStreamChunkType.Complete,
             Content = "工作中",
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
             ExecutionTimeMs = 50,
         };
     }
@@ -123,12 +123,12 @@ public sealed class GoalEngineTests {
         yield return new AgentStreamChunk {
             Type = AgentStreamChunkType.Content,
             Content = "工作中",
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
         };
         yield return new AgentStreamChunk {
             Type = AgentStreamChunkType.Complete,
             Content = "工作中",
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
             ExecutionTimeMs = 50,
         };
     }

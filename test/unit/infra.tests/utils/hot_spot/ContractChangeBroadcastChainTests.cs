@@ -28,11 +28,11 @@ public sealed class ContractChangeBroadcastChainTests
     {
         var (registry, router, _) = Setup("captain-1");
 
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = "worker-1" });
-        var workerQueue = router.GetOrCreateQueue("worker-1");
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = AgentId.From("worker-1") });
+        var workerQueue = router.GetOrCreateQueue(AgentId.From("worker-1"));
         workerQueue.Should().BeEmpty();
 
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "edit", AgentId = "captain-1" });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "edit", AgentId = AgentId.From("captain-1") });
 
         workerQueue.Should().NotBeEmpty();
         var notification = string.Empty;
@@ -46,10 +46,10 @@ public sealed class ContractChangeBroadcastChainTests
     {
         var (registry, router, _) = Setup("captain-1");
 
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Utils/Helper.cs", Operation = "write", AgentId = "worker-1" });
-        var workerQueue = router.GetOrCreateQueue("worker-1");
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Utils/Helper.cs", Operation = "write", AgentId = AgentId.From("worker-1") });
+        var workerQueue = router.GetOrCreateQueue(AgentId.From("worker-1"));
 
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Utils/Helper.cs", Operation = "edit", AgentId = "captain-1" });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Utils/Helper.cs", Operation = "edit", AgentId = AgentId.From("captain-1") });
 
         workerQueue.Should().BeEmpty();
     }
@@ -59,10 +59,10 @@ public sealed class ContractChangeBroadcastChainTests
     {
         var (registry, router, _) = Setup("captain-1");
 
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = "worker-1" });
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "edit", AgentId = "worker-2" });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = AgentId.From("worker-1") });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "edit", AgentId = AgentId.From("worker-2") });
 
-        var worker1Queue = router.GetOrCreateQueue("worker-1");
+        var worker1Queue = router.GetOrCreateQueue(AgentId.From("worker-1"));
         worker1Queue.Should().BeEmpty();
     }
 
@@ -71,9 +71,9 @@ public sealed class ContractChangeBroadcastChainTests
     {
         var (registry, router, _) = Setup("captain-1");
 
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = "captain-1" });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = AgentId.From("captain-1") });
 
-        var queues = router.GetOrCreateQueue("any-worker");
+        var queues = router.GetOrCreateQueue(AgentId.From("any-worker"));
         queues.Should().BeEmpty();
     }
 }

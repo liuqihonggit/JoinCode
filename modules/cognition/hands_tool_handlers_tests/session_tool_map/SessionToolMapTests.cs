@@ -5,7 +5,7 @@ namespace Hands.ToolHandlers.Tests;
 /// SessionToolMap 单元测试 — 验证 session 级别工具生命周期管理（ADR 0152）
 /// </summary>
 public sealed class SessionToolMapTests {
-    private static ToolLifecycleInfo CreateInfo(string name, int pid, TimeSpan? warning = null, TimeSpan? kill = null, string? agentId = null) =>
+    private static ToolLifecycleInfo CreateInfo(string name, int pid, TimeSpan? warning = null, TimeSpan? kill = null, AgentId? agentId = null) =>
         new(name, ProcessId: pid, StartTime: DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: warning ?? TimeSpan.FromSeconds(30),
@@ -21,7 +21,7 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void Register_And_Get_Should_Work() {
         var map = new SessionToolMap();
-        var info = CreateInfo("bash:ls", 12345, agentId: "agent-1");
+        var info = CreateInfo("bash:ls", 12345, agentId: AgentId.From("agent-1"));
 
         map.Register(info);
 
@@ -29,7 +29,7 @@ public sealed class SessionToolMapTests {
         retrieved.Should().NotBeNull();
         retrieved!.ToolName.Should().Be("bash:ls");
         retrieved.ProcessId.Should().Be(12345);
-        retrieved.AgentId.Should().Be("agent-1");
+        retrieved.AgentId.Should().Be(AgentId.From("agent-1"));
     }
 
     [Fact]
@@ -44,11 +44,11 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void GetByAgent_Should_Return_Only_Agent_Tools() {
         var map = new SessionToolMap();
-        map.Register(CreateInfo("bash:ls", 1, agentId: "agent-1"));
-        map.Register(CreateInfo("bash:pwd", 2, agentId: "agent-1"));
-        map.Register(CreateInfo("bash:cat", 3, agentId: "agent-2"));
+        map.Register(CreateInfo("bash:ls", 1, agentId: AgentId.From("agent-1")));
+        map.Register(CreateInfo("bash:pwd", 2, agentId: AgentId.From("agent-1")));
+        map.Register(CreateInfo("bash:cat", 3, agentId: AgentId.From("agent-2")));
 
-        var agent1Tools = map.GetByAgent("agent-1");
+        var agent1Tools = map.GetByAgent(AgentId.From("agent-1"));
         agent1Tools.Should().HaveCount(2);
         agent1Tools.Select(t => t.ToolName).Should().Contain(["bash:ls", "bash:pwd"]);
     }
@@ -171,14 +171,14 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void KillByAgent_Should_Remove_Agent_Tools_From_Map() {
         var map = new SessionToolMap();
-        map.Register(CreateInfo("bash:ls", 99999, agentId: "agent-1"));
-        map.Register(CreateInfo("bash:pwd", 99998, agentId: "agent-1"));
-        map.Register(CreateInfo("bash:cat", 99997, agentId: "agent-2"));
+        map.Register(CreateInfo("bash:ls", 99999, agentId: AgentId.From("agent-1")));
+        map.Register(CreateInfo("bash:pwd", 99998, agentId: AgentId.From("agent-1")));
+        map.Register(CreateInfo("bash:cat", 99997, agentId: AgentId.From("agent-2")));
 
-        map.KillByAgent("agent-1");
+        map.KillByAgent(AgentId.From("agent-1"));
 
-        map.GetByAgent("agent-1").Should().BeEmpty();
-        map.GetByAgent("agent-2").Should().HaveCount(1);
+        map.GetByAgent(AgentId.From("agent-1")).Should().BeEmpty();
+        map.GetByAgent(AgentId.From("agent-2")).Should().HaveCount(1);
     }
 
     [Fact]

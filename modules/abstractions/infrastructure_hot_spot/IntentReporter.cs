@@ -52,7 +52,7 @@ public sealed class IntentReporter : IIntentReporter {
                 Content = FormattableString.Invariant($"Worker {workerId} 上报热文件契约修改: {string.Join(", ", distinctFiles)}"),
                 StructuredType = TeammateMessageType.IntentReport
             };
-            await _mailbox.SendAsync(captainId, message, cancellationToken).ConfigureAwait(false);
+            await _mailbox.SendAsync(AgentId.From(captainId), message, cancellationToken).ConfigureAwait(false);
         }
 
         var deferredIntents = intents

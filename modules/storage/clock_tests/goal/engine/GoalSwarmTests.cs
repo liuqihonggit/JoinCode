@@ -41,12 +41,12 @@ public sealed class GoalSwarmTests {
         yield return new AgentStreamChunk {
             Type = AgentStreamChunkType.Content,
             Content = text,
-            AgentId = "swarm-test-agent",
+            AgentId = AgentId.From("swarm-test-agent"),
         };
         yield return new AgentStreamChunk {
             Type = AgentStreamChunkType.Complete,
             Content = text,
-            AgentId = "swarm-test-agent",
+            AgentId = AgentId.From("swarm-test-agent"),
             Usage = new TokenUsage { PromptTokens = tokens },
             ExecutionTimeMs = 10,
         };
@@ -61,12 +61,12 @@ public sealed class GoalSwarmTests {
         yield return new AgentStreamChunk {
             Type = AgentStreamChunkType.Content,
             Content = $"输出:{opts.Description}",
-            AgentId = "swarm-test-agent",
+            AgentId = AgentId.From("swarm-test-agent"),
         };
         yield return new AgentStreamChunk {
             Type = AgentStreamChunkType.Complete,
             Content = $"输出:{opts.Description}",
-            AgentId = "swarm-test-agent",
+            AgentId = AgentId.From("swarm-test-agent"),
             Usage = new TokenUsage { PromptTokens = 10 },
             ExecutionTimeMs = 10,
         };
@@ -241,7 +241,7 @@ public sealed class GoalSwarmTests {
             capturedOptions[1].ConversationSnapshot![1].Role.Should().Be("assistant");
             capturedOptions[1].ConversationSnapshot![1].Content.Should().Be("节点第1轮产出");
             var node = state.SwarmNodes[0];
-            node.AgentId.Should().Be("swarm-test-agent");
+            node.AgentId.Should().Be(AgentId.From("swarm-test-agent"));
             node.ConversationSnapshot.Should().HaveCount(4);
             node.SnapshotUpdatedAt.Should().NotBeNull();
         } finally {
@@ -452,7 +452,7 @@ public sealed class GoalSwarmTests {
             await enteredEvaluator.Task.WaitAsync(DisposeTimeout).ConfigureAwait(true);
             var state = Assert.IsType<GoalState>(engine.CurrentState);
             Assert.Equal(GoalNodeStatus.Communicating, state.SwarmNodes[0].Status);
-            Assert.Equal("swarm-test-agent", state.SwarmNodes[0].AgentId);
+            Assert.Equal(AgentId.From("swarm-test-agent"), state.SwarmNodes[0].AgentId);
             Assert.Equal(2, state.SwarmNodes[0].ConversationSnapshot.Count);
             releaseEvaluator.TrySetResult(true);
             await engine.WaitForCompletionAsync().WaitAsync(DisposeTimeout).ConfigureAwait(true);

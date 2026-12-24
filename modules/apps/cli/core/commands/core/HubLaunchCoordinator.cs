@@ -24,7 +24,7 @@ internal static class HubLaunchCoordinator {
             if (!healthResponse.IsSuccessStatusCode) return null;
 
             var agentId = Api.Chat.HubAgentClient.GenerateAgentId();
-            var agent = new Api.Chat.HubAgentClient(agentId, capabilities: []);
+            var agent = new Api.Chat.HubAgentClient(AgentId.From(agentId), capabilities: []);
             var registered = await agent.RegisterAsync().ConfigureAwait(false);
             if (!registered) return null;
 

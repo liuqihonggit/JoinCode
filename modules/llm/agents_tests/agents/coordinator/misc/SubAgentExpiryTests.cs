@@ -9,7 +9,7 @@ public sealed class SubAgentExpiryTests {
     [Fact]
     public void Expired_Text_Should_Say_Still_Running_And_Offer_Control_Commands() {
         var text = JoinCode.Abstractions.Interfaces.BackgroundEventTexts.SubAgentExpired(
-            "agent-7", "重构解析器", TimeSpan.FromMinutes(15));
+            AgentId.From("agent-7"), "重构解析器", TimeSpan.FromMinutes(15));
 
         text.Should().Contain("<subagent-expired agent_id=\"agent-7\">");
         text.Should().Contain("仍在运行", "说成已终止会诱导主代理重跑已完成的工作");
@@ -30,7 +30,7 @@ public sealed class SubAgentExpiryTests {
             .ReturnsAsync(JoinCode.Abstractions.Interfaces.WakeOutcome.RunningNoop);
         using var service = CreateService(waker.Object);
 
-        var delivered = await service.NotifySubAgentExpiredAsync("agent-7", "重构解析器", "s-1", TimeSpan.FromMinutes(15));
+        var delivered = await service.NotifySubAgentExpiredAsync(AgentId.From("agent-7"), "重构解析器", "s-1", TimeSpan.FromMinutes(15));
 
         delivered.Should().BeTrue();
         waker.Verify(w => w.WakeAsync(
@@ -45,7 +45,7 @@ public sealed class SubAgentExpiryTests {
     public async Task Notify_Without_Waker_Returns_False() {
         using var service = CreateService(waker: null);
 
-        var delivered = await service.NotifySubAgentExpiredAsync("agent-7", "重构解析器", "s-1", TimeSpan.FromMinutes(15));
+        var delivered = await service.NotifySubAgentExpiredAsync(AgentId.From("agent-7"), "重构解析器", "s-1", TimeSpan.FromMinutes(15));
 
         delivered.Should().BeFalse();
     }

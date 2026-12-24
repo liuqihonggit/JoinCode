@@ -9,4 +9,4 @@ public sealed record TeamAddMemberCommand(
     TeamId TeamId,
     [Required(ErrorMessage = "agent_id 不能为空")]
     [StringLength(50, ErrorMessage = "代理ID过长")]
-    string AgentId);
+    AgentId AgentId);

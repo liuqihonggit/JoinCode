@@ -17,7 +17,7 @@ public sealed record FileWriteEventArgs {
     /// <summary>
     /// 执行写入的 Agent ID（从 ISubAgentContextAccessor 获取）
     /// </summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
 }
 
 /// <summary>

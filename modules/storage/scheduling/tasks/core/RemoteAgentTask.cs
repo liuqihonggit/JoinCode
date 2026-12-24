@@ -89,14 +89,14 @@ public sealed partial class RemoteAgentTaskExecutor : ServiceEntity, IRemoteAgen
                 var result = RelaxedJsonSerializer.Deserialize(json, SchedulingTasksJsonContext.Default.RemoteAgentExecuteResponse);
 
                 if (result is null) {
-                    return AgentTaskResult.Failure(definition.TaskId, "remote", "Failed to deserialize remote response");
+                    return AgentTaskResult.Failure(definition.TaskId, AgentId.From("remote"), "Failed to deserialize remote response");
                 }
 
                 var elapsed = (long)(_clock.GetUtcNow() - startTime).TotalMilliseconds;
                 RecordRemoteMetrics("execute", result.Success);
                 return result.Success
-                    ? AgentTaskResult.Success(definition.TaskId, "remote", result.Output ?? string.Empty, elapsed)
-                    : AgentTaskResult.Failure(definition.TaskId, "remote", result.Error ?? "Remote execution failed", elapsed);
+                    ? AgentTaskResult.Success(definition.TaskId, AgentId.From("remote"), result.Output ?? string.Empty, elapsed)
+                    : AgentTaskResult.Failure(definition.TaskId, AgentId.From("remote"), result.Error ?? "Remote execution failed", elapsed);
             } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
                 throw;
             } catch (Exception ex) when (remainingRetries > 0) {
@@ -106,12 +106,12 @@ public sealed partial class RemoteAgentTaskExecutor : ServiceEntity, IRemoteAgen
             } catch (Exception ex) {
                 var elapsed = (long)(_clock.GetUtcNow() - startTime).TotalMilliseconds;
                 RecordRemoteMetrics("execute", false);
-                return AgentTaskResult.Failure(definition.TaskId, "remote", ex.Message, elapsed);
+                return AgentTaskResult.Failure(definition.TaskId, AgentId.From("remote"), ex.Message, elapsed);
             }
         }
 
         RecordRemoteMetrics("execute", false);
-        return AgentTaskResult.Failure(definition.TaskId, "remote", "Max retries exceeded");
+        return AgentTaskResult.Failure(definition.TaskId, AgentId.From("remote"), "Max retries exceeded");
     }
 
     /// <inheritdoc/>

@@ -42,7 +42,7 @@ public sealed partial class LifecycleSpawnMiddleware : ServiceEntity, IUnifiedSp
 
         if (context.SpawnOptions is not null) {
             if (agent.Context is not null) {
-                agent.Context.ParentAgentId = _subAgentContextAccessor.Current?.AgentId;
+                agent.Context.ParentAgentId = _subAgentContextAccessor.Current?.AgentId.Value;
                 agent.Context.SessionId = parentSessionId ?? agent.SessionId.UniqueId;
             }
         }

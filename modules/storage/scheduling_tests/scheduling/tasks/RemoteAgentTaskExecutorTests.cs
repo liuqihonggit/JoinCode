@@ -28,7 +28,7 @@ public class RemoteAgentTaskExecutorTests {
 
         result.IsSuccess.Should().BeTrue();
         result.TaskId.Value.Should().Be("task-001");
-        result.AgentId.Should().Be("remote");
+        result.AgentId.Should().Be(AgentId.From("remote"));
         result.Output.Should().Be("task completed");
     }
 

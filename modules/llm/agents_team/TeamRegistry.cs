@@ -8,7 +8,7 @@ namespace Core.Agents.Coordinator;
 /// </summary>
 internal sealed class TeamRegistry {
     private ImmutableHamT<TeamId, ChatRoomState> _rooms = ImmutableHamT<TeamId, ChatRoomState>.Empty;
-    private ImmutableHamT<string, TeamId> _agentToTeam = ImmutableHamT<string, TeamId>.Empty;
+    private ImmutableHamT<AgentId, TeamId> _agentToTeam = ImmutableHamT<AgentId, TeamId>.Empty;
     private ImmutableHamT<string, TeamId> _bySessionId = ImmutableHamT<string, TeamId>.Empty;
     private ImmutableHamT<string, TeamId> _byTeamName = ImmutableHamT<string, TeamId>.Empty;
 
@@ -31,7 +31,7 @@ internal sealed class TeamRegistry {
     /// <summary>
     /// agent→team 映射快照 — 用于持久化序列化。返回不可变引用,无需拷贝。
     /// </summary>
-    public IReadOnlyDictionary<string, TeamId> SnapshotAgentToTeam()
+    public IReadOnlyDictionary<AgentId, TeamId> SnapshotAgentToTeam()
         => _agentToTeam;
 
     /// <summary>
@@ -44,7 +44,7 @@ internal sealed class TeamRegistry {
     /// <summary>
     /// 查找 agent 所属的 teamId。
     /// </summary>
-    public bool TryGetTeamIdForAgent(string agentId, [MaybeNullWhen(false)] out TeamId teamId)
+    public bool TryGetTeamIdForAgent(AgentId agentId, [MaybeNullWhen(false)] out TeamId teamId)
         => _agentToTeam.TryGetValue(agentId, out teamId);
 
     /// <summary>
@@ -96,13 +96,13 @@ internal sealed class TeamRegistry {
     /// <summary>
     /// 注册 agent→team 映射。
     /// </summary>
-    public void RegisterAgentToTeam(string agentId, TeamId teamId)
+    public void RegisterAgentToTeam(AgentId agentId, TeamId teamId)
         => ImmutableInterlocked.Update(ref _agentToTeam, static (dict, arg) => dict.SetItem(arg.agentId, arg.teamId), (agentId, teamId));
 
     /// <summary>
     /// 注销 agent→team 映射。
     /// </summary>
-    public bool UnregisterAgentFromTeam(string agentId) {
+    public bool UnregisterAgentFromTeam(AgentId agentId) {
         var existed = _agentToTeam.ContainsKey(agentId);
         if (existed) ImmutableInterlocked.Update(ref _agentToTeam, static (dict, id) => dict.Remove(id), agentId);
         return existed;

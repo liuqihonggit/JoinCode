@@ -20,7 +20,7 @@ public sealed class BackgroundProjectionAcceptanceTests {
         var key = $"bash#{process.Id}";
         map.Register(Lifecycle(key, process.Id));
         var info = new ToolTimeoutInfo(
-            "bash", process.Id, "agent-acc",
+            "bash", process.Id, AgentId.From("agent-acc"),
             TimeSpan.FromSeconds(31), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(5)) {
             SessionId = "s-acc",
             InstanceId = key,
@@ -62,7 +62,7 @@ public sealed class BackgroundProjectionAcceptanceTests {
         var key = $"bash#{process.Id}";
         map.Register(Lifecycle(key, process.Id));
         var info = new ToolTimeoutInfo(
-            "bash", process.Id, "agent-acc",
+            "bash", process.Id, AgentId.From("agent-acc"),
             TimeSpan.FromSeconds(31), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(5)) {
             SessionId = "s-acc",
             InstanceId = key,
@@ -97,7 +97,7 @@ public sealed class BackgroundProjectionAcceptanceTests {
         TimeoutDuration: TimeSpan.FromMinutes(10),
         WarningThreshold: TimeSpan.FromSeconds(30),
         KillThreshold: TimeSpan.FromMinutes(5),
-        AgentId: "agent-acc") {
+        AgentId: AgentId.From("agent-acc")) {
         InstanceId = instanceId,
         SessionId = "s-acc",
     };

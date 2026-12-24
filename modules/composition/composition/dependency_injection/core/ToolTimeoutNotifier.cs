@@ -56,7 +56,7 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
             sessionId, JoinCode.Abstractions.Interfaces.WakeReason.ToolWarning, prompt,
             NoticeKind.Warning, NoticeKey(info), info.ProcessId.ToString(), info.AgentId, ct).ConfigureAwait(false);
         _logger?.LogInformation("[ToolTimeoutNotifier] 工具超时已投递（{Receipt}）: {ToolName} 已运行 {Elapsed}s PID={Pid} Session={Session} Agent={Agent}",
-            receipt, info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId, sessionId, info.AgentId ?? "main");
+            receipt, info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId, sessionId, info.AgentId is { } timeoutAgentId ? timeoutAgentId.Value : "main");
         return receipt;
     }
 
@@ -65,7 +65,7 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
         // ADR 0172: 越过 KillThreshold 不再意味着"已死"——执行层不再处决，只是把决定权交回来。
         // 提示语必须如实说"仍在运行"，否则主代理会以为任务没了而去重跑（编译类任务重跑等于清零）。
         _logger?.LogWarning("[ToolTimeoutNotifier] 工具到期待决（未终止）: {ToolName} 已运行 {Elapsed}s PID={Pid} Agent={Agent}",
-            info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId, info.AgentId ?? "main");
+            info.ToolName, (int)info.Elapsed.TotalSeconds, info.ProcessId, info.AgentId is { } timeoutAgentId ? timeoutAgentId.Value : "main");
 
         var sessionId = info.SessionId ?? SubAgentContext.Current?.SessionId;
         if (string.IsNullOrEmpty(sessionId))
@@ -97,7 +97,7 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     /// </summary>
     private async Task<ToolNoticeReceipt> DeliverAsync(
         string sessionId, JoinCode.Abstractions.Interfaces.WakeReason reason, string prompt,
-        NoticeKind kind, string key, string handle, string? agentId, CancellationToken ct) {
+        NoticeKind kind, string key, string handle, AgentId? agentId, CancellationToken ct) {
         if (_waker is null) {
             Enqueue(sessionId, kind, key, handle, agentId, prompt);
             return ToolNoticeReceipt.Undeliverable;
@@ -125,9 +125,9 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     }
 
     /// <summary>把断言放进通知队列；未装配队列时回退 steer 邮箱（旧行为）。</summary>
-    private void Enqueue(string sessionId, NoticeKind kind, string key, string handle, string? agentId, string prompt) {
+    private void Enqueue(string sessionId, NoticeKind kind, string key, string handle, AgentId? agentId, string prompt) {
         if (_notifications is not null && JccFeatureFlags.NotifyCompactionEnabled) {
-            _notifications.EnqueueNotice(agentId, prompt, key, kind, handle);
+            _notifications.EnqueueNotice(agentId?.Value, prompt, key, kind, handle);
             return;
         }
         _mailbox.Enqueue(sessionId, prompt);

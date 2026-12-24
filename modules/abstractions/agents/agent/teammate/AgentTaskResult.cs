@@ -31,7 +31,7 @@ public sealed class AgentTaskResult : IAgentTaskResult {
     /// <summary>
     /// 执行任务的 Agent ID
     /// </summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
 
     /// <summary>
     /// Agent 名称
@@ -56,7 +56,7 @@ public sealed class AgentTaskResult : IAgentTaskResult {
     /// <returns>任务结果</returns>
     public static AgentTaskResult Success(
         TaskId taskId,
-        string agentId,
+        AgentId agentId,
         string output,
         long executionTimeMs) {
         return new AgentTaskResult {
@@ -80,7 +80,7 @@ public sealed class AgentTaskResult : IAgentTaskResult {
     /// <returns>任务结果</returns>
     public static AgentTaskResult Failure(
         TaskId taskId,
-        string agentId,
+        AgentId agentId,
         string error,
         long executionTimeMs = 0) {
         return new AgentTaskResult {

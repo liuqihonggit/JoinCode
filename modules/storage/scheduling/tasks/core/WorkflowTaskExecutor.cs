@@ -359,7 +359,7 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
 
         var agent = await _agentLifecycleManager.SpawnSubAgentAsync(description, options, ct).ConfigureAwait(false);
         var result = await _agentLifecycleManager.ExecuteAsync(agent, ct).ConfigureAwait(false);
-        await _agentLifecycleManager.DisposeAgentAsync(agent.ObjectId.UniqueId, ct).ConfigureAwait(false);
+        await _agentLifecycleManager.DisposeAgentAsync(AgentId.From(agent.ObjectId.UniqueId), ct).ConfigureAwait(false);
 
         return result.Output ?? string.Empty;
     }

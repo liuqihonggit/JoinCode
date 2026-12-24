@@ -16,7 +16,7 @@ public sealed record TranscriptEntry {
     /// <summary>获取补全 Token 数。</summary>
     public int CompletionTokens { get; init; }
     /// <summary>获取代理标识。</summary>
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
     /// <summary>获取是否为侧链。</summary>
     public bool IsSidechain { get; init; }
     /// <summary>获取工具名称。</summary>
@@ -68,7 +68,7 @@ public sealed record TranscriptEntry {
     /// <summary>
     /// 创建带有 Agent 元数据的副本（设置 SessionId、AgentId、IsSidechain）
     /// </summary>
-    public TranscriptEntry WithAgentMeta(string sessionId, string agentId) =>
+    public TranscriptEntry WithAgentMeta(string sessionId, AgentId agentId) =>
         this with { SessionId = sessionId, AgentId = agentId, IsSidechain = true };
 }
 

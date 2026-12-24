@@ -30,7 +30,7 @@ public sealed class CliToolPolicyTrustTests {
     public async Task Broker_TrustEnforced_RejectsPolicyOutsideCatalog() {
         await using var broker = new CliAuthorizationBroker(enforcePolicyTrust: true);
         var session = broker.CreateSession(new CliAuthorizationScope {
-            AgentId = "agent-test",
+            AgentId = AgentId.From("agent-test"),
             SessionId = "session-test"
         });
 
@@ -50,7 +50,7 @@ public sealed class CliToolPolicyTrustTests {
     public async Task Broker_TrustEnforced_AllowsShippedPolicyWithMatchingHash() {
         await using var broker = new CliAuthorizationBroker(enforcePolicyTrust: true);
         var session = broker.CreateSession(new CliAuthorizationScope {
-            AgentId = "agent-test",
+            AgentId = AgentId.From("agent-test"),
             SessionId = "session-test"
         });
 
@@ -68,7 +68,7 @@ public sealed class CliToolPolicyTrustTests {
     public async Task Broker_SlashPolicy_EnforcesParameterWhitelistForHostExecutable() {
         await using var broker = new CliAuthorizationBroker(enforcePolicyTrust: true);
         var session = broker.CreateSession(new CliAuthorizationScope {
-            AgentId = "agent-test",
+            AgentId = AgentId.From("agent-test"),
             SessionId = "session-test"
         });
 

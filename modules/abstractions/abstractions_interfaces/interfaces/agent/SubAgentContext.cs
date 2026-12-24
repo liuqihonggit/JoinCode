@@ -7,7 +7,7 @@ public sealed class SubAgentContext {
     public static SubAgentContext? Current => _current.Value;
 
     /// <summary>获取 Agent 标识。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>获取 Agent 角色。</summary>
     public required AgentRole Role { get; init; }
     /// <summary>获取或设置执行器变体。</summary>

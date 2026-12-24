@@ -10,7 +10,7 @@ internal sealed record CliAuthorizationAuditEntry {
     public required string Timestamp { get; init; }
 
     /// <summary>来源 agent；token 无效时为空。</summary>
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
 
     /// <summary>来源会话。</summary>
     public string? SessionId { get; init; }

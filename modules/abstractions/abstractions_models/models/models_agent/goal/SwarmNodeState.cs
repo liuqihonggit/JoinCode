@@ -20,7 +20,7 @@ public sealed class SwarmNodeState {
     /// <summary>节点执行状态</summary>
     public GoalNodeStatus Status { get; set; } = GoalNodeStatus.Pending;
     /// <summary>最近一次执行该节点的子代理 ID</summary>
-    public string? AgentId { get; set; }
+    public AgentId? AgentId { get; set; }
     /// <summary>子代理思考记录快照 — 每轮用户指令与子代理输出按顺序持久化，重启后作为上下文继续</summary>
     public List<ApiMessageDocument> ConversationSnapshot { get; set; } = [];
     /// <summary>最近一次快照更新时间</summary>

@@ -10,7 +10,7 @@ namespace Core.Agents.Coordinator;
 /// </summary>
 public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMessage, TransportFrame> {
     private readonly NamedPipeTransport _transport;
-    private volatile ImmutableHamT<string, string> _agentToProcess = ImmutableHamT<string, string>.Empty;
+    private volatile ImmutableHamT<AgentId, string> _agentToProcess = ImmutableHamT<AgentId, string>.Empty;
     private readonly ILogger<NamedPipeMailbox>? _logger;
 
     /// <summary>
@@ -56,7 +56,7 @@ public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMess
     /// <para>目标 Agent 在本进程：直接写入 Agent Channel。</para>
     /// <para>目标 Agent 在远程进程：序列化后通过传输层发送。</para>
     /// </summary>
-    protected override async ValueTask HandleSendAsync(string agentId, CoordinatorMessage message, CancellationToken ct) {
+    protected override async ValueTask HandleSendAsync(AgentId agentId, CoordinatorMessage message, CancellationToken ct) {
         DeliverToAgent(agentId, message);
 
         if (_agentToProcess.TryGetValue(agentId, out var targetPid)
@@ -70,7 +70,7 @@ public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMess
     /// <summary>
     /// 广播命令处理 — 本地广播 + 跨进程广播。
     /// </summary>
-    protected override async ValueTask HandleBroadcastAsync(CoordinatorMessage message, string? excludeAgentId, CancellationToken ct) {
+    protected override async ValueTask HandleBroadcastAsync(CoordinatorMessage message, AgentId? excludeAgentId, CancellationToken ct) {
         foreach (var kvp in _agentToProcess) {
             if (kvp.Key == excludeAgentId) continue;
             DeliverToAgent(kvp.Key, message);
@@ -88,7 +88,7 @@ public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMess
     /// <summary>
     /// 注册 Agent — 本地注册 + 通知主机路由表更新。
     /// </summary>
-    public new void RegisterAgent(string agentId, string? sessionId = null) {
+    public new void RegisterAgent(AgentId agentId, string? sessionId = null) {
         SetAgentProcess(agentId, _transport.ProcessId);
         base.RegisterAgent(agentId, sessionId);
     }
@@ -120,14 +120,15 @@ public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMess
         if (message is null) return ValueTask.CompletedTask;
 
         if (message.ToAgentId is not null) {
-            TryAddAgentProcess(message.ToAgentId, frame.SourceProcessId);
-            DeliverToAgent(message.ToAgentId, message);
+            var targetAgentId = AgentId.From(message.ToAgentId);
+            TryAddAgentProcess(targetAgentId, frame.SourceProcessId);
+            DeliverToAgent(targetAgentId, message);
         }
 
         return ValueTask.CompletedTask;
     }
 
-    private void SetAgentProcess(string key, string value) {
+    private void SetAgentProcess(AgentId key, string value) {
         var current = _agentToProcess;
         while (true) {
             var updated = current.SetItem(key, value);
@@ -136,7 +137,7 @@ public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMess
         }
     }
 
-    private void TryAddAgentProcess(string key, string value) {
+    private void TryAddAgentProcess(AgentId key, string value) {
         var current = _agentToProcess;
         while (!current.ContainsKey(key)) {
             var updated = current.Add(key, value);

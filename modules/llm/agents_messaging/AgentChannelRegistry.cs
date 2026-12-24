@@ -16,34 +16,34 @@ internal sealed record AgentChannelInfo {
 /// 持有以 agentId 为 key 的合并字典，提供注册、注销、查询、遍历操作
 /// </summary>
 internal sealed class AgentChannelRegistry {
-    private volatile ImmutableHamT<string, AgentChannelInfo> _entries = ImmutableHamT<string, AgentChannelInfo>.Empty;
+    private volatile ImmutableHamT<AgentId, AgentChannelInfo> _entries = ImmutableHamT<AgentId, AgentChannelInfo>.Empty;
 
     // ── 查询 ──
 
     /// <summary>获取 agent 的通道类型（未注册返回 InProcess）</summary>
-    public MailboxKind GetChannel(string agentId)
+    public MailboxKind GetChannel(AgentId agentId)
         => _entries.TryGetValue(agentId, out var info) ? info.Channel : MailboxKind.InProcess;
 
     /// <summary>获取 agent 的聊天室角色（未注册返回 Member）</summary>
-    public ChatRoomRole GetRole(string agentId)
+    public ChatRoomRole GetRole(AgentId agentId)
         => _entries.TryGetValue(agentId, out var info) ? info.Role : ChatRoomRole.Member;
 
     /// <summary>获取所有 agent 的角色映射（用于 AdminOnly 广播过滤）</summary>
-    public IEnumerable<KeyValuePair<string, ChatRoomRole>> GetAllRoles()
-        => _entries.Select(kvp => new KeyValuePair<string, ChatRoomRole>(kvp.Key, kvp.Value.Role));
+    public IEnumerable<KeyValuePair<AgentId, ChatRoomRole>> GetAllRoles()
+        => _entries.Select(kvp => new KeyValuePair<AgentId, ChatRoomRole>(kvp.Key, kvp.Value.Role));
 
     // ── 修改 ──
 
     /// <summary>注册 agent 通道和角色（同时设置，覆盖已有记录）</summary>
-    public void Register(string agentId, MailboxKind channel, ChatRoomRole role)
+    public void Register(AgentId agentId, MailboxKind channel, ChatRoomRole role)
         => SetEntry(agentId, new AgentChannelInfo { Channel = channel, Role = role });
 
     /// <summary>仅设置通道类型，保留已有角色（未注册则用默认 Member）</summary>
-    public void SetChannel(string agentId, MailboxKind channel)
+    public void SetChannel(AgentId agentId, MailboxKind channel)
         => SetChannelEntry(agentId, channel);
 
     /// <summary>注销 agent（返回是否找到，并输出通道类型用于后续清理）</summary>
-    public bool Unregister(string agentId, out MailboxKind channel) {
+    public bool Unregister(AgentId agentId, out MailboxKind channel) {
         if (TryRemoveEntry(agentId, out var info)) {
             channel = info.Channel;
             return true;
@@ -52,7 +52,7 @@ internal sealed class AgentChannelRegistry {
         return false;
     }
 
-    private void SetEntry(string key, AgentChannelInfo value) {
+    private void SetEntry(AgentId key, AgentChannelInfo value) {
         var current = _entries;
         while (true) {
             var updated = current.SetItem(key, value);
@@ -61,7 +61,7 @@ internal sealed class AgentChannelRegistry {
         }
     }
 
-    private void SetChannelEntry(string agentId, MailboxKind channel) {
+    private void SetChannelEntry(AgentId agentId, MailboxKind channel) {
         var current = _entries;
         while (true) {
             var updated = current.TryGetValue(agentId, out var existing)
@@ -72,7 +72,7 @@ internal sealed class AgentChannelRegistry {
         }
     }
 
-    private bool TryRemoveEntry(string key, [NotNullWhen(true)] out AgentChannelInfo? value) {
+    private bool TryRemoveEntry(AgentId key, [NotNullWhen(true)] out AgentChannelInfo? value) {
         value = null;
         var current = _entries;
         while (current.ContainsKey(key)) {

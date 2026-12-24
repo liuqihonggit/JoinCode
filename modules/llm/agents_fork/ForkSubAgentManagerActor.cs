@@ -34,7 +34,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
     private sealed record ForkEntrySnapshot(
         ForkState State,
         string? Result,
-        string? AgentId,
+        AgentId? AgentId,
         string ParentSessionId,
         CancellationTokenSource? Cts,
         DateTime CreatedAt);
@@ -46,7 +46,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
     private sealed record SetupForkEntryCmd(ForkOptions Options, ForkId ForkId, DateTime CreatedAt, ForkContext Context) : IForkCommand;
     private sealed record RemoveForkEntryCmd(ForkId ForkId) : IForkCommand;
     private sealed record SetForkStateCmd(ForkId ForkId, ForkState State, string? Result) : IForkCommand;
-    private sealed record SetForkAgentIdCmd(ForkId ForkId, string? AgentId) : IForkCommand;
+    private sealed record SetForkAgentIdCmd(ForkId ForkId, AgentId? AgentId) : IForkCommand;
     private sealed record SetForkCtsCmd(ForkId ForkId, CancellationTokenSource? Cts) : IForkCommand;
     private sealed record BuildForkResultQuery(ForkId ForkId, TaskCompletionSource<ForkResult> Tcs) : IForkCommand;
     private sealed record GetForkEntrySnapshotQuery(ForkId ForkId, TaskCompletionSource<ForkEntrySnapshot?> Tcs) : IForkCommand;
@@ -133,7 +133,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
                 };
             }
             if (context.Agent is not null) {
-                Tell(new SetForkAgentIdCmd(forkId, context.Agent.ObjectId.UniqueId));
+                Tell(new SetForkAgentIdCmd(forkId, AgentId.From(context.Agent.ObjectId.UniqueId)));
             }
             if (context.IsBackground && context.Agent is not null) {
                 semaphoreTransferredToBackground = true;
@@ -231,8 +231,8 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         }
         Tell(new SetForkCtsCmd(forkId, null));
 
-        var agentIdToCancel = snapshot.AgentId;
-        if (agentIdToCancel is not null) {
+        if (snapshot.AgentId is not null) {
+            var agentIdToCancel = snapshot.AgentId.Value;
             Tell(new SetForkAgentIdCmd(forkId, null));
             StopMailboxPollingIfNeeded(agentIdToCancel);
             await _deps.LifecycleManager.CancelAgentAsync(agentIdToCancel, ct).ConfigureAwait(false);
@@ -457,7 +457,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
                 return;
             var snapshot = await AskForkEntryAsync(forkId, CancellationToken.None).ConfigureAwait(false);
             eventChannel.Emit(JoinCode.Abstractions.LLM.Chat.ChatStreamEvent.AgentFinished(
-                snapshot?.AgentId ?? forkId.Value,
+                snapshot?.AgentId ?? AgentId.From(forkId.Value),
                 success: success,
                 finalOutput: output));
         }
@@ -504,7 +504,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
             string? worktreePath = null;
 
             if (_deps.WorktreeManager != null && snapshot.AgentId is not null) {
-                var session = await _deps.WorktreeManager.GetWorktreeSessionAsync(snapshot.AgentId).ConfigureAwait(false);
+                var session = await _deps.WorktreeManager.GetWorktreeSessionAsync(snapshot.AgentId.Value).ConfigureAwait(false);
                 worktreePath = session?.WorktreePath;
             }
 
@@ -524,7 +524,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
     private void RecordForkMetrics(string operation, bool isSuccess)
         => ToolTelemetryHelper.RecordToolCount(_deps.TelemetryService, "fork.operation.count", operation, isSuccess, "Fork operation count");
 
-    private void StopMailboxPollingIfNeeded(string agentId) {
+    private void StopMailboxPollingIfNeeded(AgentId agentId) {
         if (_deps.MailboxPoller == null) return;
 
         try {

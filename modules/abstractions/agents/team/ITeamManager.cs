@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Interfaces;
 /// </summary>
 public sealed record TeammateStatus {
     /// <summary>获取代理标识。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>获取团队标识。</summary>
     public required TeamId TeamId { get; init; }
     /// <summary>获取团队名称。</summary>
@@ -85,7 +85,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// </summary>
     Task<OperationResult<TeamInfo?>> AddTeamMemberAsync(
         TeamId teamId,
-        string agentId,
+        AgentId agentId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -93,7 +93,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// </summary>
     Task<OperationResult<TeamInfo?>> RemoveTeamMemberAsync(
         TeamId teamId,
-        string agentId,
+        AgentId agentId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -196,7 +196,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// </summary>
     Task<OperationResult<TeamInfo?>> SetMemberActiveAsync(
         TeamId teamId,
-        string agentId,
+        AgentId agentId,
         bool isActive,
         CancellationToken cancellationToken = default);
 
@@ -206,7 +206,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// </summary>
     Task<OperationResult<TeamInfo?>> SetMemberModelAsync(
         TeamId teamId,
-        string agentId,
+        AgentId agentId,
         ModelRef? model,
         CancellationToken cancellationToken = default);
 

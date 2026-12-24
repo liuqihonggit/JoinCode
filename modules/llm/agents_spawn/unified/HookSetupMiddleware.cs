@@ -33,7 +33,7 @@ public sealed partial class HookSetupMiddleware : ServiceEntity, IUnifiedSpawnMi
         await next(context, ct).ConfigureAwait(false);
     }
 
-    private async Task RegisterAgentHooksAsync(string agentId, JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition? definition, CancellationToken cancellationToken) {
+    private async Task RegisterAgentHooksAsync(AgentId agentId, JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition? definition, CancellationToken cancellationToken) {
         if (definition?.Hooks is null || definition.Hooks.Count == 0)
             return;
 

@@ -231,6 +231,44 @@ public sealed class TypedIdJsonContractTests {
         TaskId.TryParse("task-y", out var parsed).Should().BeTrue();
         parsed.Value.Should().Be("task-y");
     }
+
+    internal sealed record AgentRef {
+        public AgentId AgentId { get; init; }
+        public AgentId? OptionalAgentId { get; init; }
+    }
+
+    [Fact]
+    public void AgentId_Serializes_AsBareString() {
+        var dto = new AgentRef { AgentId = AgentId.From("agent-abc") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.AgentRef);
+        json.Should().Be("""{"agentId":"agent-abc","optionalAgentId":null}""");
+    }
+
+    [Fact]
+    public void AgentId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"agentId":"agent-1","optionalAgentId":"agent-2"}""", PaneIdTestJsonContext.Default.AgentRef);
+        dto.Should().NotBeNull();
+        dto.AgentId.Should().Be(AgentId.From("agent-1"));
+        dto.OptionalAgentId.Should().Be(AgentId.From("agent-2"));
+    }
+
+    [Fact]
+    public void AgentId_Null_Deserializes_ToEmpty() {
+        var dto = JsonSerializer.Deserialize("""{"agentId":null}""", PaneIdTestJsonContext.Default.AgentRef);
+        dto.Should().NotBeNull();
+        dto.AgentId.IsEmpty.Should().BeTrue();
+        dto.AgentId.Should().Be(AgentId.Empty);
+    }
+
+    [Fact]
+    public void AgentId_NullAndEmpty_AreEquivalent() {
+        AgentId.From(null).Should().Be(AgentId.Empty);
+        AgentId.From("").Should().Be(AgentId.Empty);
+        AgentId.Parse("agent-x").Value.Should().Be("agent-x");
+        AgentId.TryParse(null, out _).Should().BeFalse();
+        AgentId.TryParse("agent-y", out var parsed).Should().BeTrue();
+        parsed.Value.Should().Be("agent-y");
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -240,4 +278,5 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.ForkRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.TeamRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.TaskRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.AgentRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

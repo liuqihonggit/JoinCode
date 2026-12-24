@@ -62,7 +62,7 @@ public partial class NotificationService : ServiceEntity, INotificationService {
     }
 
     /// <inheritdoc />
-    public async Task NotifyAgentMessageAsync(string agentId, string agentName, string message, CancellationToken cancellationToken = default) {
+    public async Task NotifyAgentMessageAsync(AgentId agentId, string agentName, string message, CancellationToken cancellationToken = default) {
         var title = L.T(StringKey.VaultAgentMessage, agentName);
         var displayMessage = $"[{agentId}] {message}";
         await NotifyAsync(title, displayMessage, cancellationToken).ConfigureAwait(false);
@@ -157,7 +157,7 @@ public partial class ConsoleNotificationService : INotificationService {
     }
 
     /// <inheritdoc />
-    public Task NotifyAgentMessageAsync(string agentId, string agentName, string message, CancellationToken cancellationToken = default) {
+    public Task NotifyAgentMessageAsync(AgentId agentId, string agentName, string message, CancellationToken cancellationToken = default) {
         var title = L.T(StringKey.VaultAgentMessage, agentName);
         var displayMessage = $"[{agentId}] {message}";
         return NotifyAsync(title, displayMessage, cancellationToken);

@@ -340,7 +340,7 @@ public class ShellBuildInterceptMiddlewareTests {
 
     private static BuildRequest CreateRequest() => new() {
         Command = "dotnet build JoinCode.slnx -c Release",
-        AgentId = "test-agent",
+        AgentId = AgentId.From("test-agent"),
     };
 
     private static Task Next(ShellPipelineContext ctx, CancellationToken ct) => Task.CompletedTask;

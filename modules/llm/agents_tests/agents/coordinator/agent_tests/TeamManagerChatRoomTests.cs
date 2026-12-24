@@ -35,8 +35,8 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         var chatRoom = await _teamManager.GetChatRoomInfoAsync(teamId);
 
         chatRoom!.Members.Should().HaveCount(2);
-        chatRoom.Members.Should().Contain(m => m.AgentId == "owner");
-        chatRoom.Members.Should().Contain(m => m.AgentId == "member1");
+        chatRoom.Members.Should().Contain(m => m.AgentId == AgentId.From("owner"));
+        chatRoom.Members.Should().Contain(m => m.AgentId == AgentId.From("member1"));
     }
 
     [Fact]
@@ -150,8 +150,8 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         var teamId = createResult.Data!.TeamId;
         SetTeamSession(teamId, "session1");
 
-        await _teamManager.AddTeamMemberAsync(teamId, "admin1");
-        SetMemberRole(teamId, "admin1", "admin");
+        await _teamManager.AddTeamMemberAsync(teamId, AgentId.From("admin1"));
+        SetMemberRole(teamId, AgentId.From("admin1"), "admin");
         var sentAgents = new List<string>();
         _mailboxServiceMock
             .Setup(m => m.SendAsync(It.IsAny<MailboxSendRequest>(), It.IsAny<CancellationToken>()))
@@ -268,7 +268,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         }
     }
 
-    private void SetMemberRole(TeamId teamId, string agentId, string role) {        var registryField = typeof(TeamManager).GetField("_registry",
+    private void SetMemberRole(TeamId teamId, AgentId agentId, string role) {        var registryField = typeof(TeamManager).GetField("_registry",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         var registry = (TeamRegistry)registryField!.GetValue(_teamManager)!;
         var rooms = registry.SnapshotRooms();

@@ -37,20 +37,20 @@ public sealed class SessionToolMapIntegrationTests {
                 TimeoutDuration: TimeSpan.FromMinutes(10),
                 WarningThreshold: TimeSpan.FromSeconds(30),
                 KillThreshold: TimeSpan.FromMinutes(5),
-                AgentId: "agent-test-1");
+                AgentId: AgentId.From("agent-test-1"));
 
             map.Register(info);
 
-            map.GetByAgent("agent-test-1").Should().HaveCount(1);
+            map.GetByAgent(AgentId.From("agent-test-1")).Should().HaveCount(1);
 
-            var killed = map.KillByAgent("agent-test-1");
+            var killed = map.KillByAgent(AgentId.From("agent-test-1"));
 
             killed.Should().Be(1, "应杀死 1 个进程");
 
             process.WaitForExit(5000).Should().BeTrue("进程应在 5s 内退出");
             process.HasExited.Should().BeTrue("进程已退出");
 
-            map.GetByAgent("agent-test-1").Should().BeEmpty("KillByAgent 后 map 中该 agent 的工具应被移除");
+            map.GetByAgent(AgentId.From("agent-test-1")).Should().BeEmpty("KillByAgent 后 map 中该 agent 的工具应被移除");
         } finally {
             if (!process.HasExited)
                 process.Kill(entireProcessTree: true);
@@ -74,12 +74,12 @@ public sealed class SessionToolMapIntegrationTests {
                     TimeoutDuration: TimeSpan.FromMinutes(10),
                     WarningThreshold: TimeSpan.FromSeconds(30),
                     KillThreshold: TimeSpan.FromMinutes(5),
-                    AgentId: "agent-multi"));
+                    AgentId: AgentId.From("agent-multi")));
             }
 
-            map.GetByAgent("agent-multi").Should().HaveCount(3);
+            map.GetByAgent(AgentId.From("agent-multi")).Should().HaveCount(3);
 
-            var killed = map.KillByAgent("agent-multi");
+            var killed = map.KillByAgent(AgentId.From("agent-multi"));
 
             killed.Should().Be(3, "应杀死 3 个进程");
 
@@ -88,7 +88,7 @@ public sealed class SessionToolMapIntegrationTests {
                 process.HasExited.Should().BeTrue("进程已退出");
             }
 
-            map.GetByAgent("agent-multi").Should().BeEmpty("所有工具应被移除");
+            map.GetByAgent(AgentId.From("agent-multi")).Should().BeEmpty("所有工具应被移除");
         } finally {
             foreach (var process in processes) {
                 if (!process.HasExited)
@@ -112,7 +112,7 @@ public sealed class SessionToolMapIntegrationTests {
                 TimeoutDuration: TimeSpan.FromMinutes(10),
                 WarningThreshold: TimeSpan.FromSeconds(30),
                 KillThreshold: TimeSpan.FromMinutes(5),
-                AgentId: "agent-a"));
+                AgentId: AgentId.From("agent-a")));
 
             map.Register(new ToolLifecycleInfo(
                 ToolName: $"bash:{commandB}-b",
@@ -121,9 +121,9 @@ public sealed class SessionToolMapIntegrationTests {
                 TimeoutDuration: TimeSpan.FromMinutes(10),
                 WarningThreshold: TimeSpan.FromSeconds(30),
                 KillThreshold: TimeSpan.FromMinutes(5),
-                AgentId: "agent-b"));
+                AgentId: AgentId.From("agent-b")));
 
-            var killed = map.KillByAgent("agent-a");
+            var killed = map.KillByAgent(AgentId.From("agent-a"));
 
             killed.Should().Be(1, "只杀死 agent-a 的 1 个进程");
 
@@ -132,8 +132,8 @@ public sealed class SessionToolMapIntegrationTests {
 
             processB.HasExited.Should().BeFalse("agent-b 的进程应仍在运行");
 
-            map.GetByAgent("agent-a").Should().BeEmpty("agent-a 的工具应被移除");
-            map.GetByAgent("agent-b").Should().HaveCount(1, "agent-b 的工具应仍存在");
+            map.GetByAgent(AgentId.From("agent-a")).Should().BeEmpty("agent-a 的工具应被移除");
+            map.GetByAgent(AgentId.From("agent-b")).Should().HaveCount(1, "agent-b 的工具应仍存在");
         } finally {
             if (!processA.HasExited)
                 processA.Kill(entireProcessTree: true);
@@ -157,9 +157,9 @@ public sealed class SessionToolMapIntegrationTests {
                 TimeoutDuration: TimeSpan.FromMinutes(10),
                 WarningThreshold: TimeSpan.FromSeconds(30),
                 KillThreshold: TimeSpan.FromMinutes(5),
-                AgentId: "agent-iface"));
+                AgentId: AgentId.From("agent-iface")));
 
-            var killed = killer.KillByAgent("agent-iface");
+            var killed = killer.KillByAgent(AgentId.From("agent-iface"));
 
             killed.Should().Be(1);
             process.WaitForExit(5000).Should().BeTrue();

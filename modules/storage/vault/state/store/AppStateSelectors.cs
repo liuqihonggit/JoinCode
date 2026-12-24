@@ -79,9 +79,9 @@ public sealed partial class AppStateSelectors : ServiceEntity {
     /// <summary>
     /// 选择特定 Agent
     /// </summary>
-    public IStoreSelector<AppState, AgentState?> SelectAgent(string agentId) {
+    public IStoreSelector<AppState, AgentState?> SelectAgent(AgentId agentId) {
         RecordSelectorMetrics("agent", "agent");
-        return _store.Select(state => state.Agents.GetValueOrDefault(agentId));
+        return _store.Select(state => state.Agents.GetValueOrDefault(agentId.Value));
     }
 
     /// <summary>

@@ -56,19 +56,19 @@ internal sealed class SubAgentRecoveryStateMachine {
             [new(SubAgentStallDefensePhase.Compacting, SubAgentStallDefenseEvent.Aborted)] = SubAgentStallDefensePhase.Idle,
         }.ToFrozenDictionary();
 
-    private volatile ImmutableHamT<string, SubAgentStallDefensePhase> _phases =
-        ImmutableHamT<string, SubAgentStallDefensePhase>.Empty;
+    private volatile ImmutableHamT<AgentId, SubAgentStallDefensePhase> _phases =
+        ImmutableHamT<AgentId, SubAgentStallDefensePhase>.Empty;
 
     /// <summary>当前跟踪的进行中 Agent 数量。</summary>
     internal int Count => _phases.Count;
 
     /// <summary>查询指定 Agent 的当前状态；未记录视为 <see cref="SubAgentStallDefensePhase.Idle"/>。</summary>
-    internal SubAgentStallDefensePhase GetPhase(string agentId) =>
+    internal SubAgentStallDefensePhase GetPhase(AgentId agentId) =>
         _phases.TryGetValue(agentId, out var phase) ? phase : SubAgentStallDefensePhase.Idle;
 
     /// <summary>尝试对指定 Agent 应用事件；迁移不合法或并发竞争失败返回 false。</summary>
-    internal bool TryTransit(string agentId, SubAgentStallDefenseEvent evt, out SubAgentStallDefensePhase previous, out SubAgentStallDefensePhase next) {
-        ArgumentException.ThrowIfNullOrEmpty(agentId);
+    internal bool TryTransit(AgentId agentId, SubAgentStallDefenseEvent evt, out SubAgentStallDefensePhase previous, out SubAgentStallDefensePhase next) {
+        if (agentId.IsEmpty) throw new ArgumentException("Value cannot be null or empty.", nameof(agentId));
         while (true) {
             var current = _phases;
             previous = current.TryGetValue(agentId, out var phase) ? phase : SubAgentStallDefensePhase.Idle;
@@ -89,7 +89,7 @@ internal sealed class SubAgentRecoveryStateMachine {
     internal void Clear() {
         while (true) {
             var current = _phases;
-            if (Interlocked.CompareExchange(ref _phases, ImmutableHamT<string, SubAgentStallDefensePhase>.Empty, current) == current) {
+            if (Interlocked.CompareExchange(ref _phases, ImmutableHamT<AgentId, SubAgentStallDefensePhase>.Empty, current) == current) {
                 return;
             }
         }

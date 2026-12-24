@@ -32,12 +32,12 @@ public sealed class GoalEngineLoopTests {
         yield return new AgentStreamChunk {
             Type = AgentStreamChunkType.Content,
             Content = text,
-            AgentId = "goal-test-agent",
+            AgentId = AgentId.From("goal-test-agent"),
         };
         yield return new AgentStreamChunk {
             Type = AgentStreamChunkType.Complete,
             Content = text,
-            AgentId = "goal-test-agent",
+            AgentId = AgentId.From("goal-test-agent"),
             Usage = new TokenUsage { PromptTokens = tokens },
             ExecutionTimeMs = 10,
         };
@@ -219,7 +219,7 @@ public sealed class GoalEngineLoopTests {
             await Task.CompletedTask;
             if (DateTime.UtcNow.Year > 2000)
                 throw new InvalidOperationException("模拟代理执行失败");
-            yield return new AgentStreamChunk { Type = AgentStreamChunkType.Complete, AgentId = "goal-test-agent" };
+            yield return new AgentStreamChunk { Type = AgentStreamChunkType.Complete, AgentId = AgentId.From("goal-test-agent") };
         }
 
         var (engine, _, _, _, _) = CreateHarness(

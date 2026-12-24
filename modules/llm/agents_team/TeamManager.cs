@@ -101,7 +101,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         // 加入时间必须按声明顺序单调递增：轮盘公平性以 JoinedAt 为稳定序（ADR 0203）。
         // 早先在无序集合上逐成员取时钟，微秒抖动会把顺序打乱（真机实测 alice→carol→bob），
         // 故这里先固定顺序快照，再用 +1 tick 保序（tick=100ns，显示精度不受影响）。
-        var orderedMembers = initialMembers is null ? new List<string>() : new List<string>(initialMembers);
+        var orderedMembers = initialMembers is null ? new List<AgentId>() : initialMembers.Select(AgentId.From).ToList();
         var joinedBase = _clock.GetUtcNow();
         var members = orderedMembers.ToImmutableHamTSet();
         var memberDetails = orderedMembers
@@ -110,7 +110,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
                 x => x.Id,
                 x => new TeamMemberInfo { AgentId = x.Id, JoinedAt = x.JoinedAt });
 
-        var leadAgentId = initialMembers?.FirstOrDefault();
+        AgentId? leadAgentId = orderedMembers.Count > 0 ? orderedMembers[0] : null;
 
         var team = new TeamInfo {
             TeamId = teamId,
@@ -136,7 +136,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         if (initialMembers is null) return;
 
         foreach (var member in initialMembers) {
-            _registry.RegisterAgentToTeam(member, teamId);
+            _registry.RegisterAgentToTeam(AgentId.From(member), teamId);
         }
     }
 
@@ -213,7 +213,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     /// <returns>添加结果（成功包含更新后的团队信息）</returns>
     public async Task<OperationResult<TeamInfo?>> AddTeamMemberAsync(
         TeamId teamId,
-        string agentId,
+        AgentId agentId,
         CancellationToken cancellationToken = default) {
         var reply = TcsFactory.Create<OperationResult<TeamInfo?>>();
         _actor.Tell(new AddMemberCmd(teamId, agentId, reply));
@@ -221,7 +221,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     }
 
     private async Task<OperationResult<TeamInfo?>> AddMemberInternalAsync(
-        TeamId teamId, string agentId, CancellationToken cancellationToken) {
+        TeamId teamId, AgentId agentId, CancellationToken cancellationToken) {
         if (!_registry.TryGetRoom(teamId, out var room)) {
             return OperationResult<TeamInfo?>.Fail($"团队 {teamId} 不存在");
         }
@@ -251,7 +251,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     /// <returns>移除结果（成功包含更新后的团队信息）</returns>
     public async Task<OperationResult<TeamInfo?>> RemoveTeamMemberAsync(
         TeamId teamId,
-        string agentId,
+        AgentId agentId,
         CancellationToken cancellationToken = default) {
         var reply = TcsFactory.Create<OperationResult<TeamInfo?>>();
         _actor.Tell(new RemoveMemberCmd(teamId, agentId, reply));
@@ -259,7 +259,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     }
 
     private async Task<OperationResult<TeamInfo?>> RemoveMemberInternalAsync(
-        TeamId teamId, string agentId, CancellationToken cancellationToken) {
+        TeamId teamId, AgentId agentId, CancellationToken cancellationToken) {
         if (!_registry.TryGetRoom(teamId, out var room)) {
             return OperationResult<TeamInfo?>.Fail($"团队 {teamId} 不存在");
         }
@@ -294,7 +294,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
             return Task.FromResult<IReadOnlyCollection<string>>(Array.Empty<string>());
         }
 
-        return Task.FromResult<IReadOnlyCollection<string>>(room.Members);
+        return Task.FromResult<IReadOnlyCollection<string>>(room.Members.Select(m => m.Value).ToArray());
     }
 
     /// <summary>
@@ -323,7 +323,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
             return OperationResult<TeamInfo?>.Fail($"团队 {teamId} 不存在");
         }
 
-        if (!room.Members.Contains(senderId)) {
+        if (!room.Members.Contains(AgentId.From(senderId))) {
             return OperationResult<TeamInfo?>.Fail($"发送者 {senderId} 不是团队成员");
         }
 
@@ -372,7 +372,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
 
     private async Task<OperationResult<TeamInfo?>> SendDirectMsgInternalAsync(
         string targetAgentId, string senderId, string content, string? messageType, CancellationToken cancellationToken) {
-        if (!_registry.TryGetTeamIdForAgent(targetAgentId, out var teamId)) {
+        if (!_registry.TryGetTeamIdForAgent(AgentId.From(targetAgentId), out var teamId)) {
             return OperationResult<TeamInfo?>.Fail($"代理 {targetAgentId} 不属于任何团队");
         }
 
@@ -380,7 +380,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
             return OperationResult<TeamInfo?>.Fail($"团队 {teamId} 不存在");
         }
 
-        if (!room.Members.Contains(senderId)) {
+        if (!room.Members.Contains(AgentId.From(senderId))) {
             return OperationResult<TeamInfo?>.Fail($"发送者 {senderId} 不是团队成员");
         }
 
@@ -496,8 +496,8 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         var newDetails = room.MemberDetails;
         if (offlineMemberIds is not null) {
             foreach (var memberId in offlineMemberIds) {
-                if (newDetails.TryGetValue(memberId, out var member) && member.IsActive) {
-                    newDetails = newDetails.SetItem(memberId, member with { IsActive = false });
+                if (newDetails.TryGetValue(AgentId.From(memberId), out var member) && member.IsActive) {
+                    newDetails = newDetails.SetItem(AgentId.From(memberId), member with { IsActive = false });
                 }
             }
         }
@@ -536,7 +536,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         if (!_registry.TryGetRoom(teamId, out var room)) {
             return OperationResult<TeamInfo?>.Fail($"团队 {teamId} 不存在");
         }
-        if (!TeamMessageDispatcher.IsAdminOrOwner(moderatorId, room.MemberDetails, room.Info)) {
+        if (!TeamMessageDispatcher.IsAdminOrOwner(AgentId.From(moderatorId), room.MemberDetails, room.Info)) {
             return OperationResult<TeamInfo?>.Fail($"成员 {moderatorId} 无权切换发言模式（仅群主/管理员）");
         }
         // 开关守卫（领域层，挡住所有调用路径）：轮盘模式需 JCC_TEAM_ROUND_ROBIN=1；切回自由聊天永远允许。
@@ -583,7 +583,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         var current = room.RoundRobin ?? new RoundRobinState();
         var orderedActive = GetOrderedActiveMembers(room);
         // 主持人可代提交，故不强制 speakerId 必须等于被点名者；但必须是在线成员。
-        if (!room.Members.Contains(speakerId)) {
+        if (!room.Members.Contains(AgentId.From(speakerId))) {
             return OperationResult<RoundTurn?>.Fail($"成员 {speakerId} 不在团队中");
         }
 
@@ -630,8 +630,8 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         return room.MemberDetails.Values
             .Where(m => m.IsActive)
             .OrderBy(m => m.JoinedAt)
-            .ThenBy(m => m.AgentId, StringComparer.Ordinal)
-            .Select(m => m.AgentId)
+            .ThenBy(m => m.AgentId.Value, StringComparer.Ordinal)
+            .Select(m => m.AgentId.Value)
             .ToList();
     }
 
@@ -641,7 +641,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
             return OperationResult<TeamInfo?>.Fail($"团队 {teamId} 不存在");
         }
 
-        if (!room.Members.Contains(senderId)) {
+        if (!room.Members.Contains(AgentId.From(senderId))) {
             return OperationResult<TeamInfo?>.Fail($"发送者 {senderId} 不是团队成员");
         }
 
@@ -715,7 +715,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     /// <returns>设置结果（成功包含更新后的团队信息）</returns>
     public async Task<OperationResult<TeamInfo?>> SetMemberActiveAsync(
         TeamId teamId,
-        string agentId,
+        AgentId agentId,
         bool isActive,
         CancellationToken cancellationToken = default) {
         var reply = TcsFactory.Create<OperationResult<TeamInfo?>>();
@@ -733,7 +733,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     /// <returns>设置结果（成功包含更新后的团队信息）</returns>
     public async Task<OperationResult<TeamInfo?>> SetMemberModelAsync(
         TeamId teamId,
-        string agentId,
+        AgentId agentId,
         ModelRef? model,
         CancellationToken cancellationToken = default) {
         var reply = TcsFactory.Create<OperationResult<TeamInfo?>>();
@@ -742,7 +742,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     }
 
     private async Task<OperationResult<TeamInfo?>> SetMemberModelInternalAsync(
-        TeamId teamId, string agentId, ModelRef? model, CancellationToken cancellationToken) {
+        TeamId teamId, AgentId agentId, ModelRef? model, CancellationToken cancellationToken) {
         if (!_registry.TryGetRoom(teamId, out var room)) {
             return OperationResult<TeamInfo?>.Fail($"团队 {teamId} 不存在");
         }
@@ -766,7 +766,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     }
 
     private async Task<OperationResult<TeamInfo?>> SetMemberActiveInternalAsync(
-        TeamId teamId, string agentId, bool isActive, CancellationToken cancellationToken) {
+        TeamId teamId, AgentId agentId, bool isActive, CancellationToken cancellationToken) {
         if (!_registry.TryGetRoom(teamId, out var room)) {
             return OperationResult<TeamInfo?>.Fail($"团队 {teamId} 不存在");
         }
@@ -899,7 +899,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         }
 
         var isSender = originalMsg.SenderId == revokerId;
-        var isAdmin = TeamMessageDispatcher.IsAdminOrOwner(revokerId, room.MemberDetails, room.Info);
+        var isAdmin = TeamMessageDispatcher.IsAdminOrOwner(AgentId.From(revokerId), room.MemberDetails, room.Info);
         if (!isSender && !isAdmin) {
             return OperationResult<TeamInfo?>.Fail($"撤回者 {revokerId} 无权限：仅发送者或管理员可撤回");
         }

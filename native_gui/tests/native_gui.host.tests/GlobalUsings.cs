@@ -1,3 +1,4 @@
+global using JoinCode.Abstractions.Ids;
 global using Api.Chat;
 global using Core.Configuration;
 global using Core.Hooks.Execution.Interception;
@@ -58,4 +59,5 @@ global using System.Text.Json;
 global using System.Threading.Tasks;
 global using Xunit;
 global using Infrastructure.Pipeline;
+
 

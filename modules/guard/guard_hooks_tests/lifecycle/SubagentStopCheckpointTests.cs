@@ -19,7 +19,7 @@ public class SubagentStopCheckpointTests {
 
     [Fact]
     public async Task ExecuteAsync_NoWorkingDir_ShouldPass() {
-        var context = new CheckpointContext { AgentId = "a1", SessionId = "s1", WorkingDirectory = "" };
+        var context = new CheckpointContext { AgentId = AgentId.From("a1"), SessionId = "s1", WorkingDirectory = "" };
 
         var result = await _sut.ExecuteAsync(context);
 
@@ -107,7 +107,7 @@ public class SubagentStopCheckpointTests {
 
     [Fact]
     public async Task ExecuteAsync_WithWorktreePath_ShouldUseWorktreeDir() {
-        var context = new CheckpointContext { AgentId = "a1", SessionId = "s1", WorktreePath = "/tmp/worktree", WorkingDirectory = "/main" };
+        var context = new CheckpointContext { AgentId = AgentId.From("a1"), SessionId = "s1", WorktreePath = "/tmp/worktree", WorkingDirectory = "/main" };
 
         _diffProviderMock.Setup(d => d.GetStagedFileNamesAsync("/tmp/worktree", It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
@@ -126,7 +126,7 @@ public class SubagentStopCheckpointTests {
     }
 
     private static CheckpointContext CreateContext() =>
-        new() { AgentId = "agent-001", SessionId = "session-001", WorkingDirectory = "/repo" };
+        new() { AgentId = AgentId.From("agent-001"), SessionId = "session-001", WorkingDirectory = "/repo" };
 
     private void SetupSecretScan(bool safe) {
         _diffProviderMock.Setup(d => d.GetStagedFileNamesAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))

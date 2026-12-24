@@ -5,7 +5,7 @@ namespace Core.Agents.Coordinator;
 /// </summary>
 public sealed class AgentDisposeContext : PipelineContextBase {
     /// <summary>目标 Agent 标识（必填）</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>取消令牌，用于协作式取消释放流程</summary>
     public CancellationToken CancellationToken { get; init; }
 

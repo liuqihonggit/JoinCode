@@ -38,7 +38,7 @@ public sealed partial class MailboxPoller : IMailboxPoller, IAsyncDisposable {
     /// </summary>
     /// <param name="agentId">Agent 标识</param>
     /// <param name="sessionId">会话标识</param>
-    public void StartPolling(string agentId, string sessionId) {
+    public void StartPolling(AgentId agentId, string sessionId) {
         var key = GetPollingKey(agentId, sessionId);
         if (_pollingAgents.ContainsKey(key)) {
             _logger?.LogDebug("Polling already active for {AgentId} in session {SessionId}", agentId, sessionId);
@@ -61,7 +61,7 @@ public sealed partial class MailboxPoller : IMailboxPoller, IAsyncDisposable {
     /// </summary>
     /// <param name="agentId">Agent 标识</param>
     /// <param name="sessionId">会话标识</param>
-    public void StopPolling(string agentId, string sessionId) {
+    public void StopPolling(AgentId agentId, string sessionId) {
         var key = GetPollingKey(agentId, sessionId);
         if (TryRemovePollingAgent(key, out var cts)) {
             cts.Cancel();
@@ -70,7 +70,7 @@ public sealed partial class MailboxPoller : IMailboxPoller, IAsyncDisposable {
         }
     }
 
-    private async Task PollLoopAsync(string agentId, string sessionId, CancellationToken cancellationToken) {
+    private async Task PollLoopAsync(AgentId agentId, string sessionId, CancellationToken cancellationToken) {
         try {
             var cursor = await _mailboxService.GetOrCreateCursorAsync(agentId, sessionId, cancellationToken).ConfigureAwait(false);
 
@@ -112,7 +112,7 @@ public sealed partial class MailboxPoller : IMailboxPoller, IAsyncDisposable {
         }
     }
 
-    private static string GetPollingKey(string agentId, string sessionId) {
+    private static string GetPollingKey(AgentId agentId, string sessionId) {
         return $"{sessionId}:{agentId}";
     }
 

@@ -20,33 +20,33 @@ public sealed class AgentDiscoveryServiceTests : IAsyncDisposable {
         _service = new AgentDiscoveryService(_fs, _tempRegistryPath, null, _clockMock.Object);
     }
 
-    private static AgentRegistryInfo CreateAgentInfo(string agentId, string sessionId = "session1") => new() {
+    private static AgentRegistryInfo CreateAgentInfo(AgentId agentId, string sessionId = "session1") => new() {
         AgentId = agentId,
         SessionId = sessionId,
         ProcessId = Environment.ProcessId,
-        DisplayName = agentId,
+        DisplayName = agentId.Value,
         Role = "Worker",
     };
 
     [Fact]
     public async Task RegisterAsync_ThenDiscoverAsync_ReturnsRegisteredAgent() {
-        var info = CreateAgentInfo("agent-001");
+        var info = CreateAgentInfo(AgentId.From("agent-001"));
 
         await _service.RegisterAsync(info);
         var discovered = await _service.DiscoverAsync();
 
-        discovered.Should().ContainSingle(a => a.AgentId == "agent-001");
+        discovered.Should().ContainSingle(a => a.AgentId == AgentId.From("agent-001"));
     }
 
     [Fact]
     public async Task UnregisterAsync_RemovesAgentFromDiscovery() {
-        var info = CreateAgentInfo("agent-002");
+        var info = CreateAgentInfo(AgentId.From("agent-002"));
         await _service.RegisterAsync(info);
 
-        await _service.UnregisterAsync("agent-002", "session1");
+        await _service.UnregisterAsync(AgentId.From("agent-002"), "session1");
         var discovered = await _service.DiscoverAsync();
 
-        discovered.Should().NotContain(a => a.AgentId == "agent-002");
+        discovered.Should().NotContain(a => a.AgentId == AgentId.From("agent-002"));
     }
 
     [Fact]
@@ -54,31 +54,31 @@ public sealed class AgentDiscoveryServiceTests : IAsyncDisposable {
         var baseTime = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         _clockMock.Setup(c => c.GetUtcNow()).Returns(baseTime);
 
-        var info = CreateAgentInfo("agent-fresh");
+        var info = CreateAgentInfo(AgentId.From("agent-fresh"));
         info.LastHeartbeat = baseTime;
         await _service.RegisterAsync(info);
 
-        var staleInfo = CreateAgentInfo("agent-stale");
+        var staleInfo = CreateAgentInfo(AgentId.From("agent-stale"));
         staleInfo.LastHeartbeat = baseTime - TimeSpan.FromSeconds(60);
         await _service.RegisterAsync(staleInfo);
 
         var discovered = await _service.DiscoverAsync();
 
-        discovered.Should().ContainSingle(a => a.AgentId == "agent-fresh");
-        discovered.Should().NotContain(a => a.AgentId == "agent-stale");
+        discovered.Should().ContainSingle(a => a.AgentId == AgentId.From("agent-fresh"));
+        discovered.Should().NotContain(a => a.AgentId == AgentId.From("agent-stale"));
     }
 
     [Fact]
     public async Task DiscoverBySessionAsync_FiltersBySession() {
-        var info1 = CreateAgentInfo("agent-a", "session1");
-        var info2 = CreateAgentInfo("agent-b", "session2");
+        var info1 = CreateAgentInfo(AgentId.From("agent-a"), "session1");
+        var info2 = CreateAgentInfo(AgentId.From("agent-b"), "session2");
         await _service.RegisterAsync(info1);
         await _service.RegisterAsync(info2);
 
         var session1Agents = await _service.DiscoverBySessionAsync("session1");
 
-        session1Agents.Should().ContainSingle(a => a.AgentId == "agent-a");
-        session1Agents.Should().NotContain(a => a.AgentId == "agent-b");
+        session1Agents.Should().ContainSingle(a => a.AgentId == AgentId.From("agent-a"));
+        session1Agents.Should().NotContain(a => a.AgentId == AgentId.From("agent-b"));
     }
 
     [Fact]
@@ -86,15 +86,15 @@ public sealed class AgentDiscoveryServiceTests : IAsyncDisposable {
         var baseTime = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         _clockMock.Setup(c => c.GetUtcNow()).Returns(baseTime);
 
-        var info = CreateAgentInfo("agent-hb");
+        var info = CreateAgentInfo(AgentId.From("agent-hb"));
         await _service.RegisterAsync(info);
 
         var laterTime = baseTime + TimeSpan.FromSeconds(5);
         _clockMock.Setup(c => c.GetUtcNow()).Returns(laterTime);
-        await _service.HeartbeatAsync("agent-hb", "session1");
+        await _service.HeartbeatAsync(AgentId.From("agent-hb"), "session1");
 
         var discovered = await _service.DiscoverAsync();
-        var agent = discovered.Should().ContainSingle(a => a.AgentId == "agent-hb").Subject;
+        var agent = discovered.Should().ContainSingle(a => a.AgentId == AgentId.From("agent-hb")).Subject;
         agent.LastHeartbeat.Should().Be(laterTime);
     }
 

@@ -69,7 +69,7 @@ public sealed partial class SubagentStopHookManager : ServiceEntity, ISubagentSt
     private static Dictionary<string, JsonElement> BuildStopPayload(SubagentStopHookContext context) {
         var payload = new Dictionary<string, JsonElement> {
             ["sessionId"] = JsonElementHelper.FromString(context.SessionId),
-            ["agentId"] = JsonElementHelper.FromString(context.AgentId),
+            ["agentId"] = JsonElementHelper.FromString(context.AgentId.Value),
             ["agentType"] = JsonElementHelper.FromString(context.AgentType),
             ["isSuccess"] = JsonElementHelper.FromBoolean(context.IsSuccess),
             ["error"] = JsonElementHelper.FromString(context.Error ?? string.Empty),

@@ -17,7 +17,7 @@ public sealed record BuildRequest {
     /// <summary>
     /// 提交者 Agent 标识
     /// </summary>
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
 
     /// <summary>
     /// 提交时间

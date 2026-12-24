@@ -92,7 +92,7 @@ public interface IChatContextManager {
     /// <param name="decision">折叠决策。</param>
     /// <param name="agentId">代理标识，null 表示主代理。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    Task<ContextFoldResult> FoldIfNeededAsync(ContextFoldDecision decision, string? agentId = null, CancellationToken cancellationToken = default);
+    Task<ContextFoldResult> FoldIfNeededAsync(ContextFoldDecision decision, AgentId? agentId = null, CancellationToken cancellationToken = default);
     /// <summary>获取上下文最大 Token 数。</summary>
     int GetContextMaxTokens();
 
@@ -122,7 +122,7 @@ public interface IChatContextManager {
     /// </summary>
     /// <param name="agentId">代理标识，null 表示主代理。不同代理维护独立的缓存检测基线。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    Task<PromptStateSnapshot> RecordPromptStateAsync(string? agentId = null, CancellationToken cancellationToken = default);
+    Task<PromptStateSnapshot> RecordPromptStateAsync(AgentId? agentId = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 检测缓存失效（LLM 响应后调用）。两阶段检测的第二阶段，与请求前的快照对比。
@@ -131,7 +131,7 @@ public interface IChatContextManager {
     /// <param name="usage">LLM 响应的 token 用量。</param>
     /// <param name="agentId">代理标识，null 表示主代理。需与 RecordPromptStateAsync 使用相同的 agentId。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    Task<CacheBreakResult> CheckCacheBreakAsync(PromptStateSnapshot snapshot, TokenUsage usage, string? agentId = null, CancellationToken cancellationToken = default);
+    Task<CacheBreakResult> CheckCacheBreakAsync(PromptStateSnapshot snapshot, TokenUsage usage, AgentId? agentId = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取已发现的延迟工具集合。用于 Deferred Tools 请求构建。

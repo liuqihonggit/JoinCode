@@ -82,7 +82,7 @@ public sealed class UnifiedSpawnContext : PipelineContextBase {
     /// <summary>
     /// 代理 ID 计算属性
     /// </summary>
-    public string AgentId => Agent?.ObjectId.UniqueId ?? string.Empty;
+    public AgentId AgentId => Agent?.ObjectId.UniqueId is { } id ? AgentId.From(id) : AgentId.Empty;
 
     // ═══════════════════════════════════════════════════════════
     // 协调层登记（set，来自路径 B）

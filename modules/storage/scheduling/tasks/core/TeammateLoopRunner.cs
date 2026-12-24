@@ -84,11 +84,11 @@ internal sealed class TeammateLoopRunner {
         TeammateState state,
         CancellationToken lifecycleCt) {
         var subAgentContext = new SubAgentContext {
-            AgentId = definition.TeammateId.Value,
+            AgentId = AgentId.From(definition.TeammateId.Value),
             Role = AgentRole.Executor,
             Variant = ExecutorVariant.Teammate,
             Task = definition.Task,
-            ParentAgentId = _subAgentContextAccessor.Current?.AgentId,
+            ParentAgentId = _subAgentContextAccessor.Current?.AgentId.Value,
             // DSG068：teammate 属于子代理，ctl 控制面工具一律 deny。
             DeniedTools = JoinCode.Abstractions.Tools.ToolPermissionsManifest.LoadDefault().MergeSubAgentDenied([]),
             SessionId = definition.ParentSessionId ?? _subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId,
@@ -240,7 +240,7 @@ internal sealed class TeammateLoopRunner {
     private async Task NotifyIdleAsync(TeammateId teammateId, TeammateState state, string? lastResult) {
         try {
             var idleNotification = new TeammateIdleNotification {
-                AgentId = teammateId.Value,
+                AgentId = AgentId.From(teammateId.Value),
                 TeamName = state.TeammateMeta.TeamName,
                 LastResult = lastResult
             };
@@ -254,7 +254,7 @@ internal sealed class TeammateLoopRunner {
                 Content = content
             };
 
-            await _messageBroker.SendAsync(AgentRole.Coordinator.ToValue(), message).ConfigureAwait(false);
+            await _messageBroker.SendAsync(AgentId.From(AgentRole.Coordinator.ToValue()), message).ConfigureAwait(false);
 
             _logger?.LogDebug("Teammate {TeammateId} sent idle notification", teammateId);
         } catch (Exception ex) {

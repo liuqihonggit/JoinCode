@@ -222,17 +222,17 @@ public sealed class ToolTaskHostTests {
         Assert.Equal("agent-a", ownedSnapshot.OwnerAgentId);
         Assert.Equal("code", ownedSnapshot.Bot);
         Assert.Equal(2, host.List("session-a").Count);
-        Assert.Single(host.List(agentId: "agent-a"));
-        Assert.Single(host.List("session-a", "agent-b"));
+        Assert.Single(host.List(agentId: AgentId.From("agent-a")));
+        Assert.Single(host.List("session-a", AgentId.From("agent-b")));
 
-        Assert.Equal(1, host.CancelByAgent("agent-a"));
-        Assert.Equal(0, host.CancelByAgent("agent-a"));
+        Assert.Equal(1, host.CancelByAgent(AgentId.From("agent-a")));
+        Assert.Equal(0, host.CancelByAgent(AgentId.From("agent-a")));
         _ = await doomed.Completion;
 
         // 被释放 bot 的条目清表；其它 bot 同会话的任务不受影响。
         Assert.Null(host.TryGet(doomed.TaskId));
-        Assert.Empty(host.List(agentId: "agent-a"));
-        Assert.Single(host.List(agentId: "agent-b"));
+        Assert.Empty(host.List(agentId: AgentId.From("agent-a")));
+        Assert.Single(host.List(agentId: AgentId.From("agent-b")));
         var survivorSnapshot = host.TryGet(survivor.TaskId);
         Assert.NotNull(survivorSnapshot);
         Assert.Equal(ToolTaskStatus.Running, survivorSnapshot.Status);
@@ -248,9 +248,9 @@ public sealed class ToolTaskHostTests {
             _ => Task.FromResult(Text("done")));
         await completed.Completion;
 
-        Assert.Equal(0, host.CancelByAgent("agent-a"));
+        Assert.Equal(0, host.CancelByAgent(AgentId.From("agent-a")));
         Assert.Null(host.TryGet(completed.TaskId));
-        Assert.Empty(host.List(agentId: "agent-a"));
+        Assert.Empty(host.List(agentId: AgentId.From("agent-a")));
     }
 
     [Fact]

@@ -2,8 +2,8 @@
 namespace Core.Hub.Server;
 
 public sealed partial class AgentRegistry {
-    private readonly ConcurrentDictionary<string, AgentInfo> _agents = new();
-    private readonly ConcurrentDictionary<string, Channel<AgentMessageRequest>> _mailboxes = new();
+    private readonly ConcurrentDictionary<AgentId, AgentInfo> _agents = new();
+    private readonly ConcurrentDictionary<AgentId, Channel<AgentMessageRequest>> _mailboxes = new();
     private readonly ILogger? _logger;
     private readonly TimeSpan _heartbeatTimeout = FeatureFlagCatalog.GetTimeSpan("AgentRegistry._heartbeatTimeoutMs");
     private readonly TimeSpan _scanInterval = FeatureFlagCatalog.GetTimeSpan("AgentRegistry._scanIntervalMs");
@@ -23,7 +23,7 @@ public sealed partial class AgentRegistry {
     /// <param name="agentId">Agent 标识符。</param>
     /// <param name="sessionId">会话标识符（可选）。</param>
     /// <param name="capabilities">能力标签列表（可选，用于按能力路由）。</param>
-    public void Register(string agentId, string? sessionId = null, List<string>? capabilities = null) {
+    public void Register(AgentId agentId, string? sessionId = null, List<string>? capabilities = null) {
         var now = DateTimeOffset.UtcNow;
         var info = new AgentInfo {
             AgentId = agentId,
@@ -42,7 +42,7 @@ public sealed partial class AgentRegistry {
 
     /// <summary>注销 Agent。</summary>
     /// <param name="agentId">Agent 标识符。</param>
-    public void Unregister(string agentId) {
+    public void Unregister(AgentId agentId) {
         _agents.TryRemove(agentId, out _);
         if (_mailboxes.TryRemove(agentId, out var channel)) {
             channel.Writer.TryComplete();
@@ -55,20 +55,21 @@ public sealed partial class AgentRegistry {
 
     /// <summary>检查 Agent 是否已注册。</summary>
     /// <param name="agentId">Agent 标识符。</param>
-    public bool IsRegistered(string agentId) => _agents.ContainsKey(agentId);
+    public bool IsRegistered(AgentId agentId) => _agents.ContainsKey(agentId);
 
     /// <summary>向指定 Agent 投递消息。</summary>
     /// <param name="toAgentId">目标 Agent 标识符。</param>
     /// <param name="message">消息内容。</param>
     /// <param name="ct">取消令牌。</param>
     public async Task<bool> DeliverMessageAsync(string toAgentId, AgentMessageRequest message, CancellationToken ct) {
-        if (!_mailboxes.TryGetValue(toAgentId, out var channel)) {
+        var targetId = AgentId.From(toAgentId);
+        if (!_mailboxes.TryGetValue(targetId, out var channel)) {
             _logger?.LogWarning("[AgentRegistry] Agent 不存在: {AgentId}", toAgentId);
             return false;
         }
         await channel.Writer.WriteAsync(message, ct).ConfigureAwait(false);
-        if (_agents.TryGetValue(toAgentId, out var info)) {
-            _agents[toAgentId] = info with { PendingMessages = info.PendingMessages + 1 };
+        if (_agents.TryGetValue(targetId, out var info)) {
+            _agents[targetId] = info with { PendingMessages = info.PendingMessages + 1 };
         }
         return true;
     }
@@ -79,7 +80,7 @@ public sealed partial class AgentRegistry {
     /// <param name="ct">取消令牌。</param>
     public async Task BroadcastMessageAsync(string? fromAgentId, AgentMessageRequest message, CancellationToken ct) {
         foreach (var (agentId, channel) in _mailboxes) {
-            if (agentId == fromAgentId) continue;
+            if (agentId.Value == fromAgentId) continue;
             await channel.Writer.WriteAsync(message, ct).ConfigureAwait(false);
             if (_agents.TryGetValue(agentId, out var info)) {
                 _agents[agentId] = info with { PendingMessages = info.PendingMessages + 1 };
@@ -106,14 +107,14 @@ public sealed partial class AgentRegistry {
         }
 
         var target = candidates[0];
-        var delivered = await DeliverMessageAsync(target.AgentId, message, ct).ConfigureAwait(false);
-        return delivered ? target.AgentId : null;
+        var delivered = await DeliverMessageAsync(target.AgentId.Value, message, ct).ConfigureAwait(false);
+        return delivered ? target.AgentId.Value : null;
     }
 
     /// <summary>异步接收指定 Agent 的消息流。</summary>
     /// <param name="agentId">Agent 标识符。</param>
     /// <param name="ct">取消令牌。</param>
-    public IAsyncEnumerable<AgentMessageRequest> ReceiveAsync(string agentId, CancellationToken ct) {
+    public IAsyncEnumerable<AgentMessageRequest> ReceiveAsync(AgentId agentId, CancellationToken ct) {
         if (!_mailboxes.TryGetValue(agentId, out var channel)) {
             throw new InvalidOperationException($"Agent '{agentId}' not registered");
         }
@@ -123,7 +124,7 @@ public sealed partial class AgentRegistry {
     /// <summary>更新 Agent 心跳时间。</summary>
     /// <param name="agentId">Agent 标识符。</param>
     /// <returns>心跳更新成功返回 true，Agent 不存在返回 false。</returns>
-    public bool UpdateHeartbeat(string agentId) {
+    public bool UpdateHeartbeat(AgentId agentId) {
         if (!_agents.TryGetValue(agentId, out var info)) {
             return false;
         }
@@ -167,7 +168,7 @@ public sealed partial class AgentRegistry {
 public sealed record AgentInfo {
     /// <summary>Agent 标识符。</summary>
     [JsonPropertyName("agent_id")]
-    public string AgentId { get; init; } = string.Empty;
+    public AgentId AgentId { get; init; } = AgentId.Empty;
 
     /// <summary>会话标识符。</summary>
     [JsonPropertyName("session_id")]

@@ -72,8 +72,8 @@ public sealed class SwitchCommandTest {
     public async Task Execute_EmptyArgs_FocusedModeMarksCurrentAgent() {
         var manager = ManagerWithAgents(
             displayMode: "agent-1",
-            new AgentOutputInfo { AgentId = "agent-1", DisplayName = "explore" },
-            new AgentOutputInfo { AgentId = "agent-2", DisplayName = "coder" });
+            new AgentOutputInfo { AgentId = AgentId.From("agent-1"), DisplayName = "explore" },
+            new AgentOutputInfo { AgentId = AgentId.From("agent-2"), DisplayName = "coder" });
         var (cmd, context, _, _) = Arrange(outputManager: manager);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
@@ -90,7 +90,7 @@ public sealed class SwitchCommandTest {
     public async Task Execute_EmptyArgs_AgentWithoutDisplayName_FallsBackToId() {
         var manager = ManagerWithAgents(
             displayMode: null,
-            new AgentOutputInfo { AgentId = "agent-9", DisplayName = null });
+            new AgentOutputInfo { AgentId = AgentId.From("agent-9"), DisplayName = null });
         var (cmd, context, _, _) = Arrange(outputManager: manager);
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));

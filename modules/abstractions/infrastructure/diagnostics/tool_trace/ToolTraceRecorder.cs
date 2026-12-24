@@ -111,7 +111,7 @@ public sealed class ToolTraceScope {
     private readonly int _argsChars;
     private readonly string _argsPreview;
     private readonly string? _sessionId;
-    private readonly string? _agentId;
+    private readonly AgentId? _agentId;
     private readonly string? _bot;
     private string _group;
     private string _tier;
@@ -128,7 +128,7 @@ public sealed class ToolTraceScope {
 
     private ToolTraceScope(
         string toolName, long startedAt, string argsPreview, int argsChars,
-        string? sessionId, string? agentId, string? bot, string? group, string? tier) {
+        string? sessionId, AgentId? agentId, string? bot, string? group, string? tier) {
         _enabled = true;
         _toolName = toolName;
         _startedAt = startedAt;

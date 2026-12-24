@@ -23,7 +23,7 @@ public sealed class AppStateConverterTests {
         },
         Agents = ImmutableHamT.CreateRange(new Dictionary<string, AgentState> {
             ["agent-1"] = new() {
-                AgentId = "agent-1", Name = "Alpha", Role = AgentRole.Coordinator, Status = AgentStatus.Running,
+                AgentId = AgentId.From("agent-1"), Name = "Alpha", Role = AgentRole.Coordinator, Status = AgentStatus.Running,
                 WorkingDirectory = "/work", CurrentTaskId = "task-1",
                 Metadata = ImmutableHamT.CreateRange(new Dictionary<string, string> { ["team"] = "x" }),
                 LastActivityAt = new DateTime(2026, 1, 1, 0, 30, 0, DateTimeKind.Utc)
@@ -32,7 +32,7 @@ public sealed class AppStateConverterTests {
         Tasks = ImmutableHamT.CreateRange(new Dictionary<string, JoinCode.Abstractions.State.TaskState> {
             ["task-1"] = new() {
                 TaskId = TaskId.From("task-1"), Name = "Task One", Description = "desc",
-                Status = TaskExecutionStatus.Running, AgentId = "agent-1",
+                Status = TaskExecutionStatus.Running, AgentId = AgentId.From("agent-1"),
                 SubTaskIds = ImmutableList.Create("task-2"),
                 Progress = 50, Result = "ok",
                 CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),

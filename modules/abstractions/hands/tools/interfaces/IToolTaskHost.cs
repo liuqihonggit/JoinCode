@@ -147,7 +147,7 @@ public interface IToolTaskHost {
     Task<ToolResult>? TryGetCompletion(TaskId taskId);
 
     /// <summary>列出任务；<paramref name="sessionId"/> 非空时只列该会话，<paramref name="agentId"/> 非空时只列该 Agent 派发的任务。</summary>
-    IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null);
+    IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null);
 
     /// <summary>取消一个仍在执行的任务；已终态返回 false。</summary>
     bool TryCancel(TaskId taskId);
@@ -167,5 +167,5 @@ public interface IToolTaskHost {
     /// Bot 收尾（DSG069）：取消该 <paramref name="agentId"/> 派发的全部在跑任务并移除其条目，返回取消数量。
     /// <para>用于子代理/bot 被停止或释放时连带终止其派发的托管长任务，避免任务继续偷跑。</para>
     /// </summary>
-    int CancelByAgent(string agentId);
+    int CancelByAgent(AgentId agentId);
 }

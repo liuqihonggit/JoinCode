@@ -30,9 +30,9 @@ public class SubAgentEventChannelTests {
         using var scope = new SubAgentEventChannel().EnterScope();
         var channel = SubAgentEventChannel.Current!;
 
-        channel.Emit(ChatStreamEvent.AgentStarted("a1", "explore", "d", "r"));
-        channel.Emit(new ChatStreamEvent { Type = ChatStreamEventType.ToolCallStart, ToolName = "FileRead", AgentId = "a1" });
-        channel.Emit(ChatStreamEvent.AgentFinished("a1", success: true));
+        channel.Emit(ChatStreamEvent.AgentStarted(AgentId.From("a1"), "explore", "d", "r"));
+        channel.Emit(new ChatStreamEvent { Type = ChatStreamEventType.ToolCallStart, ToolName = "FileRead", AgentId = AgentId.From("a1") });
+        channel.Emit(ChatStreamEvent.AgentFinished(AgentId.From("a1"), success: true));
 
         // AsyncLocal 跨 await 流动 — 模拟真实管道中的异步排空
         await Task.Yield();
@@ -49,7 +49,7 @@ public class SubAgentEventChannelTests {
     [Fact]
     public void Emit_WithoutScope_ShouldNotThrow() {
         // 无作用域时静默丢弃 — CLI/测试环境无 GUI 显示也不得崩溃
-        var act = () => new SubAgentEventChannel().Emit(ChatStreamEvent.AgentStarted("a2"));
+        var act = () => new SubAgentEventChannel().Emit(ChatStreamEvent.AgentStarted(AgentId.From("a2")));
         act.Should().NotThrow();
     }
 
@@ -57,8 +57,8 @@ public class SubAgentEventChannelTests {
     public void TryDrain_ShouldReturnAllAndClear() {
         using var scope = new SubAgentEventChannel().EnterScope();
         var channel = SubAgentEventChannel.Current!;
-        channel.Emit(ChatStreamEvent.AgentStarted("a3"));
-        channel.Emit(ChatStreamEvent.AgentFinished("a3", success: false));
+        channel.Emit(ChatStreamEvent.AgentStarted(AgentId.From("a3")));
+        channel.Emit(ChatStreamEvent.AgentFinished(AgentId.From("a3"), success: false));
 
         var drained = channel.TryDrain();
 

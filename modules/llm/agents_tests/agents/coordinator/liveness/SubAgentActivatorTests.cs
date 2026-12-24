@@ -13,11 +13,11 @@ public sealed class SubAgentActivatorTests {
     public async Task ActivateAsync_AgentNotFound_ReturnsAgentNotFound() {
         var lifecycleMock = new Mock<IAgentLifecycleManager>();
         lifecycleMock
-            .Setup(x => x.GetAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IAgent?)null);
         var activator = new SubAgentActivator(lifecycleMock.Object);
 
-        var result = await activator.ActivateAsync("nonexistent-id");
+        var result = await activator.ActivateAsync(AgentId.From("nonexistent-id"));
 
         result.Success.Should().BeFalse();
         result.Reason.Should().Contain("不存在");
@@ -29,15 +29,15 @@ public sealed class SubAgentActivatorTests {
         agent.Status = TaskExecutionStatus.Running;
         var lifecycleMock = new Mock<IAgentLifecycleManager>();
         lifecycleMock
-            .Setup(x => x.GetAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(agent);
         var activator = new SubAgentActivator(lifecycleMock.Object);
 
-        var result = await activator.ActivateAsync(agent.ObjectId.UniqueId, idleSeconds: 45);
+        var result = await activator.ActivateAsync(AgentId.From(agent.ObjectId.UniqueId), idleSeconds: 45);
 
         result.Success.Should().BeTrue();
         agent.ChatHistory.Should().Contain(m => m.Content!.Contains("45s") && m.Role == MessageRole.System);
-        lifecycleMock.Verify(x => x.ResumeAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        lifecycleMock.Verify(x => x.ResumeAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -46,15 +46,15 @@ public sealed class SubAgentActivatorTests {
         agent.Status = TaskExecutionStatus.Paused;
         var lifecycleMock = new Mock<IAgentLifecycleManager>();
         lifecycleMock
-            .Setup(x => x.GetAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(agent);
         var activator = new SubAgentActivator(lifecycleMock.Object);
 
-        var result = await activator.ActivateAsync(agent.ObjectId.UniqueId);
+        var result = await activator.ActivateAsync(AgentId.From(agent.ObjectId.UniqueId));
 
         result.Success.Should().BeTrue();
         agent.ChatHistory.Should().Contain(m => m.Role == MessageRole.System);
-        lifecycleMock.Verify(x => x.ResumeAgentAsync(agent.ObjectId.UniqueId, It.IsAny<CancellationToken>()), Times.Once);
+        lifecycleMock.Verify(x => x.ResumeAgentAsync(AgentId.From(agent.ObjectId.UniqueId), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -64,12 +64,12 @@ public sealed class SubAgentActivatorTests {
         var before = agent.LastActivityAt;
         var lifecycleMock = new Mock<IAgentLifecycleManager>();
         lifecycleMock
-            .Setup(x => x.GetAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(agent);
         var activator = new SubAgentActivator(lifecycleMock.Object);
 
         await Task.Delay(10);
-        await activator.ActivateAsync(agent.ObjectId.UniqueId);
+        await activator.ActivateAsync(AgentId.From(agent.ObjectId.UniqueId));
 
         agent.LastActivityAt.Should().BeAfter(before);
     }
@@ -80,11 +80,11 @@ public sealed class SubAgentActivatorTests {
         agent.Status = TaskExecutionStatus.Running;
         var lifecycleMock = new Mock<IAgentLifecycleManager>();
         lifecycleMock
-            .Setup(x => x.GetAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(agent);
         var activator = new SubAgentActivator(lifecycleMock.Object);
 
-        await activator.ActivateAsync(agent.ObjectId.UniqueId);
+        await activator.ActivateAsync(AgentId.From(agent.ObjectId.UniqueId));
 
         agent.ChatHistory.Should().Contain(m => m.Content!.Contains("30s"));
     }

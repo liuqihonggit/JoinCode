@@ -44,17 +44,17 @@ public sealed partial class TeammateReconnectService : ServiceEntity, JoinCode.A
         }
 
         var members = await _teamManager.GetTeammateStatusesAsync(team.TeamId, cancellationToken).ConfigureAwait(false);
-        var teammates = new Dictionary<string, JoinCode.Abstractions.Interfaces.ReconnectTeammateEntry>(StringComparer.Ordinal);
+        var teammates = new Dictionary<AgentId, JoinCode.Abstractions.Interfaces.ReconnectTeammateEntry>();
 
         foreach (var member in members) {
-            if (string.IsNullOrEmpty(member.AgentId)) continue;
+            if (member.AgentId.IsEmpty) continue;
             teammates[member.AgentId] = new JoinCode.Abstractions.Interfaces.ReconnectTeammateEntry {
                 AgentId = member.AgentId,
-                Name = member.DisplayName ?? member.AgentId,
+                Name = member.DisplayName ?? member.AgentId.Value,
                 Color = member.ColorHex,
                 IsActive = member.IsActive,
                 Mode = member.PermissionMode,
-                SessionId = member.AgentId,
+                SessionId = member.AgentId.Value,
                 WorktreePath = member.WorktreePath
             };
         }
@@ -93,9 +93,9 @@ public sealed partial class TeammateReconnectService : ServiceEntity, JoinCode.A
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>重连结果</returns>
     public async Task<JoinCode.Abstractions.Interfaces.ReconnectResult> ReconnectTeammateAsync(
-        TeamId teamId, string agentId, CancellationToken cancellationToken = default) {
+        TeamId teamId, AgentId agentId, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(teamId.Value);
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
 
         var attemptKey = $"{teamId}:{agentId}";
         var attempt = IncrementReconnectAttempt(attemptKey);
@@ -144,7 +144,7 @@ public sealed partial class TeammateReconnectService : ServiceEntity, JoinCode.A
     }
 
     private static JoinCode.Abstractions.Interfaces.ReconnectResult BuildReconnectResult(
-        string agentId,
+        AgentId agentId,
         JoinCode.Abstractions.Interfaces.ReconnectStatus status,
         int attemptCount,
         string? errorMessage = null) =>
@@ -171,7 +171,7 @@ public sealed partial class TeammateReconnectService : ServiceEntity, JoinCode.A
         if (!disconnected.Any()) {
             _logger?.LogDebug("No disconnected teammates in team {TeamId}", teamId);
             return new JoinCode.Abstractions.Interfaces.ReconnectResult {
-                AgentId = "all",
+                AgentId = AgentId.From("all"),
                 Status = JoinCode.Abstractions.Interfaces.ReconnectStatus.Success,
                 AttemptCount = 0
             };
@@ -191,7 +191,7 @@ public sealed partial class TeammateReconnectService : ServiceEntity, JoinCode.A
         }
 
         return new JoinCode.Abstractions.Interfaces.ReconnectResult {
-            AgentId = "all",
+            AgentId = AgentId.From("all"),
             Status = worstStatus,
             AttemptCount = totalAttempts
         };

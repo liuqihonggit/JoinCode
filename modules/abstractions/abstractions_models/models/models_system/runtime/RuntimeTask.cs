@@ -12,7 +12,7 @@ public sealed record RuntimeTask {
     /// <summary>获取目标标识。</summary>
     public GoalId? GoalId { get; init; }
     /// <summary>获取或设置代理标识。</summary>
-    public string? AgentId { get; set; }
+    public AgentId? AgentId { get; set; }
     /// <summary>获取依赖任务列表。</summary>
     public List<string> Dependencies { get; init; } = [];
     /// <summary>获取 Cron 表达式。</summary>

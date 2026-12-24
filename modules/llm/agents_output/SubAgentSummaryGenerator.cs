@@ -77,7 +77,7 @@ public sealed partial class SubAgentSummaryGenerator : ServiceEntity {
     /// <param name="remainingTokenBudget">主智能体剩余 token 预算</param>
     /// <param name="cancellationToken">取消令牌</param>
     public async Task<SubAgentSummaryResult> TrySummarizeAsync(
-        string agentId,
+        AgentId agentId,
         string output,
         int remainingTokenBudget,
         CancellationToken cancellationToken = default) {
@@ -106,7 +106,7 @@ public sealed partial class SubAgentSummaryGenerator : ServiceEntity {
     }
 
     private async Task<string?> CallWithRetriesAsync(
-        string agentId,
+        AgentId agentId,
         string output,
         int maxOutputTokens,
         CancellationToken cancellationToken) {

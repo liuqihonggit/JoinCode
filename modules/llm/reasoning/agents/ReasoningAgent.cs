@@ -94,7 +94,7 @@ public abstract class ReasoningAgent : AgentBase {
             Content = content,
         };
 
-        await _messageBroker.SendAsync(toAgentId, message, ct).ConfigureAwait(false);
+        await _messageBroker.SendAsync(AgentId.From(toAgentId), message, ct).ConfigureAwait(false);
         _logger?.LogDebug("[{AgentName}] 发送消息 → {ToAgent}: {Type}", Descriptor.Name, toAgentId, messageType);
     }
 

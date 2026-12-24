@@ -1,4 +1,4 @@
-﻿namespace JoinCode.Adapters;
+namespace JoinCode.Adapters;
 
 public sealed partial class SessionController {
     /// <summary>缺省上下文窗口兜底（对齐 ChatContextManager.DefaultContextWindowResolver 的 200K）。</summary>
@@ -95,19 +95,19 @@ public sealed partial class SessionController {
 
         switch (evt.Type) {
             case ChatStreamEventType.AgentStarted:
-                _deps.Consumer.OnSubagentStarted(agentId, evt.AgentName ?? string.Empty, evt.AgentDescription ?? string.Empty, evt.AgentRole);
+                _deps.Consumer.OnSubagentStarted(agentId.Value, evt.AgentName ?? string.Empty, evt.AgentDescription ?? string.Empty, evt.AgentRole);
                 return true;
             case ChatStreamEventType.AgentFinished:
-                _deps.Consumer.OnSubagentFinished(agentId, isError: evt.AgentSuccess is not true, tokenTotal: evt.Usage?.TotalTokens ?? 0, usage: evt.Usage);
+                _deps.Consumer.OnSubagentFinished(agentId.Value, isError: evt.AgentSuccess is not true, tokenTotal: evt.Usage?.TotalTokens ?? 0, usage: evt.Usage);
                 return true;
             case ChatStreamEventType.ToolCallStart:
-                _deps.Consumer.OnSubagentToolUse(agentId, evt.ToolName ?? string.Empty, evt.ToolArguments ?? string.Empty, tokenGain: 0);
+                _deps.Consumer.OnSubagentToolUse(agentId.Value, evt.ToolName ?? string.Empty, evt.ToolArguments ?? string.Empty, tokenGain: 0);
                 return true;
             case ChatStreamEventType.ToolCallEnd:
-                _deps.Consumer.OnSubagentToolUse(agentId, evt.ToolName ?? string.Empty, evt.ToolResultText ?? string.Empty, tokenGain: 0);
+                _deps.Consumer.OnSubagentToolUse(agentId.Value, evt.ToolName ?? string.Empty, evt.ToolResultText ?? string.Empty, tokenGain: 0);
                 return true;
             case ChatStreamEventType.ToolProgress:
-                _deps.Consumer.OnSubagentToolUse(agentId, evt.ToolName ?? string.Empty, evt.ProgressMessage ?? string.Empty, tokenGain: 0);
+                _deps.Consumer.OnSubagentToolUse(agentId.Value, evt.ToolName ?? string.Empty, evt.ProgressMessage ?? string.Empty, tokenGain: 0);
                 return true;
             default:
                 // 子代理的其他事件类型（Content/Thinking 等）暂不投影 — 消费面仅三回调

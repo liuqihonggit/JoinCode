@@ -1,4 +1,4 @@
-﻿namespace Core.Agents.Tests.Unit.Agents;
+namespace Core.Agents.Tests.Unit.Agents;
 
 /// <summary>
 /// 统一 Spawn 管道主代理 no-op 单元测试
@@ -64,8 +64,8 @@ public sealed class UnifiedSpawnMainAgentTests {
         var ctx = CreateMainAgentContext();
         await mw.InvokeAsync(ctx, NoopNext, default);
 
-        worktreeService.Verify(x => x.CreateAgentWorktreeAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<JoinCode.Abstractions.Models.WorktreeOptions?>(), It.IsAny<CancellationToken>()), Times.Never);
-        worktreeManager.Verify(x => x.CreateWorktreeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        worktreeService.Verify(x => x.CreateAgentWorktreeAsync(It.IsAny<AgentId>(), It.IsAny<string?>(), It.IsAny<JoinCode.Abstractions.Models.WorktreeOptions?>(), It.IsAny<CancellationToken>()), Times.Never);
+        worktreeManager.Verify(x => x.CreateWorktreeAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()), Times.Never);
         Assert.False(ctx.WorktreeCreated);
     }
 
@@ -92,7 +92,7 @@ public sealed class UnifiedSpawnMainAgentTests {
         var ctx = CreateMainAgentContext();
         await mw.InvokeAsync(ctx, NoopNext, default);
 
-        transcriptService.Verify(x => x.AppendEntryAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<TranscriptEntry>(), It.IsAny<CancellationToken>()), Times.Never);
+        transcriptService.Verify(x => x.AppendEntryAsync(It.IsAny<string>(), It.IsAny<AgentId>(), It.IsAny<TranscriptEntry>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class UnifiedSpawnMainAgentTests {
         var ctx = CreateMainAgentContext();
         await mw.InvokeAsync(ctx, NoopNext, default);
 
-        messageBroker.Verify(x => x.RegisterAgent(It.IsAny<string>(), It.IsAny<string?>()), Times.Never);
+        messageBroker.Verify(x => x.RegisterAgent(It.IsAny<AgentId>(), It.IsAny<string?>()), Times.Never);
         Assert.False(ctx.MessageRegistered);
     }
 

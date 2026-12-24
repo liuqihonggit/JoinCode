@@ -12,17 +12,17 @@ public interface IAgentService {
     /// <summary>
     /// 等待代理完成（阻塞直到代理执行结束）
     /// </summary>
-    Task<AgentResult> WaitForAgentAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<AgentResult> WaitForAgentAsync(AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取代理信息
     /// </summary>
-    Task<AgentInfo?> GetAgentAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<AgentInfo?> GetAgentAsync(AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 停止代理
     /// </summary>
-    Task<bool> StopAgentAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<bool> StopAgentAsync(AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取可用的代理类型
@@ -48,23 +48,23 @@ public interface IAgentService {
     /// <summary>
     /// 向运行中的代理发送消息
     /// </summary>
-    Task<bool> SendMessageToAgentAsync(string agentId, string message, CancellationToken cancellationToken = default);
+    Task<bool> SendMessageToAgentAsync(AgentId agentId, string message, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 将用户输入转发给运行中的子代理 — 用户在子代理运行期间追加的输入
     /// 与 SendMessageToAgentAsync 区别：消息入 IAgentInputForwardQueue，由子代理每轮 LLM 调用前主动消费
     /// </summary>
-    Task<bool> ForwardUserInputToAgentAsync(string agentId, string userInput, CancellationToken cancellationToken = default);
+    Task<bool> ForwardUserInputToAgentAsync(AgentId agentId, string userInput, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 向运行中的代理发送结构化消息 — 对齐 TS SendMessageTool 结构化消息路由
     /// </summary>
-    Task<bool> SendStructuredMessageAsync(string agentId, StructuredMessageData structuredData, string rawMessage, CancellationToken cancellationToken = default);
+    Task<bool> SendStructuredMessageAsync(AgentId agentId, StructuredMessageData structuredData, string rawMessage, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取代理的待处理消息
     /// </summary>
-    Task<IEnumerable<AgentMessageInfo>> GetAgentMessagesAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<IEnumerable<AgentMessageInfo>> GetAgentMessagesAsync(AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 代理完成事件（后台代理完成时触发）
@@ -74,7 +74,7 @@ public interface IAgentService {
     /// <summary>
     /// 获取代理的进度信息
     /// </summary>
-    Task<AgentProgress?> GetAgentProgressAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<AgentProgress?> GetAgentProgressAsync(AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 流式运行子智能体 — 对齐 TS runAgent AsyncGenerator
@@ -94,7 +94,7 @@ public interface IAgentService {
     /// <param name="agentId">代理 ID</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>运行中的代理信息；不存在或非运行状态返回 null</returns>
-    Task<RunningAgentInfo?> GetRunningAgentByIdAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<RunningAgentInfo?> GetRunningAgentByIdAsync(AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 按 ID 获取子代理活动历史 — O(1) 字典查找，返回最多 200 条活动条目快照
@@ -102,7 +102,7 @@ public interface IAgentService {
     /// <param name="agentId">代理 ID</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>活动历史快照；代理不存在返回 null</returns>
-    Task<IReadOnlyList<AgentActivityEntry>?> GetAgentActivityHistoryAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AgentActivityEntry>?> GetAgentActivityHistoryAsync(AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 按名称查找运行中子代理的 ID — O(1) 字典查找
@@ -116,6 +116,6 @@ public interface IAgentService {
     /// 获取指定子代理的 worktree 隔离目录 — 供 GUI 右键直达资源管理器。
     /// 未启用 worktree 或代理不存在返回 null。
     /// </summary>
-    Task<string?> GetAgentWorktreePathAsync(string agentId, CancellationToken cancellationToken = default)
+    Task<string?> GetAgentWorktreePathAsync(AgentId agentId, CancellationToken cancellationToken = default)
         => Task.FromResult<string?>(null);
 }

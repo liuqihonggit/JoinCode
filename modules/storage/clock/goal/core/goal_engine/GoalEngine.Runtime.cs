@@ -123,9 +123,9 @@ public sealed partial class GoalEngine {
 
         var chunks = new List<string>();
         var tokensUsed = 0;
-        string? agentId = null;
+        AgentId? agentId = null;
         await foreach (var chunk in agentService.RunAgentStreamAsync(options, ct).ConfigureAwait(false)) {
-            if (agentId is null && !string.IsNullOrEmpty(chunk.AgentId))
+            if (agentId is null && !string.IsNullOrEmpty(chunk.AgentId.Value))
                 agentId = chunk.AgentId;
             switch (chunk.Type) {
                 case AgentStreamChunkType.Content when !string.IsNullOrEmpty(chunk.Content):
@@ -172,7 +172,7 @@ public sealed partial class GoalEngine {
         await RestorePermissionModeAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
-    private readonly record struct GoalRoundOutput(string Text, int TokensUsed, string? AgentId = null);
+    private readonly record struct GoalRoundOutput(string Text, int TokensUsed, AgentId? AgentId = null);
 
     private GoalId GenerateGoalId() {
         var counter = Interlocked.Increment(ref _run.GoalCounter);

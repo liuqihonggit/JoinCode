@@ -598,7 +598,7 @@ public class PlanModeManagerTests {
 
     private static SubAgentContext CreateAgentContext(bool planModeRequired) {
         return new SubAgentContext {
-            AgentId = "agent-test",
+            AgentId = AgentId.From("agent-test"),
             Role = AgentRole.Executor,
             Task = "test task",
             TeammateMeta = new TeammateMeta {
@@ -626,7 +626,7 @@ public class PlanModeManagerTests {
     public void ShouldEnterApprovalFlow_NullTeammateMeta_ShouldReturnFalse() {
         var mockMailbox = new Mock<ITeammateMailboxService>();
         var agentContext = new SubAgentContext {
-            AgentId = "agent-1",
+            AgentId = AgentId.From("agent-1"),
             Role = AgentRole.Executor,
             Task = "test"
         };
@@ -650,7 +650,7 @@ public class PlanModeManagerTests {
     [Fact]
     public void BuildPlanApprovalRequestId_ShouldContainAgentIdAndTimestamp() {
         var ts = new DateTimeOffset(2026, 9, 30, 14, 30, 0, TimeSpan.Zero);
-        var id = PlanModeManager.BuildPlanApprovalRequestId("agent-42", ts);
+        var id = PlanModeManager.BuildPlanApprovalRequestId(AgentId.From("agent-42"), ts);
         id.Should().StartWith("plan_approval_agent-42_");
         id.Should().Contain("20260930143000");
     }
@@ -658,15 +658,15 @@ public class PlanModeManagerTests {
     [Fact]
     public void BuildPlanApprovalRequestId_DifferentAgents_ShouldProduceDifferentIds() {
         var ts = DateTimeOffset.UtcNow;
-        var id1 = PlanModeManager.BuildPlanApprovalRequestId("agent-A", ts);
-        var id2 = PlanModeManager.BuildPlanApprovalRequestId("agent-B", ts);
+        var id1 = PlanModeManager.BuildPlanApprovalRequestId(AgentId.From("agent-A"), ts);
+        var id2 = PlanModeManager.BuildPlanApprovalRequestId(AgentId.From("agent-B"), ts);
         id1.Should().NotBe(id2);
     }
 
     [Fact]
     public void BuildPlanApprovalRequestMessage_ShouldSetAllFields() {
         var ts = new DateTimeOffset(2026, 9, 30, 14, 30, 0, TimeSpan.Zero);
-        var msg = PlanModeManager.BuildPlanApprovalRequestMessage("agent-1", ts, "/path/plan.md", "plan content", "req-123");
+        var msg = PlanModeManager.BuildPlanApprovalRequestMessage(AgentId.From("agent-1"), ts, "/path/plan.md", "plan content", "req-123");
         msg.From.Should().Be("agent-1");
         msg.Timestamp.Should().Be(ts.ToString("o"));
         msg.PlanFilePath.Should().Be("/path/plan.md");
@@ -677,7 +677,7 @@ public class PlanModeManagerTests {
     [Fact]
     public void BuildPlanApprovalRequestMessage_NullPlanFilePath_ShouldUseEmptyString() {
         var ts = DateTimeOffset.UtcNow;
-        var msg = PlanModeManager.BuildPlanApprovalRequestMessage("agent-1", ts, null, "content", "req-1");
+        var msg = PlanModeManager.BuildPlanApprovalRequestMessage(AgentId.From("agent-1"), ts, null, "content", "req-1");
         msg.PlanFilePath.Should().BeEmpty();
     }
 

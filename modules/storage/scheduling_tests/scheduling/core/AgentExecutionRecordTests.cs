@@ -40,8 +40,8 @@ public class AgentExecutionRecordTests {
             TotalDuration = TimeSpan.Zero,
             AgentResults = new List<SubAgentResult>
             {
-                new() { AgentId = "a1", IsSuccess = true, Output = "o1" },
-                new() { AgentId = "a2", IsSuccess = true, Output = "o2" }
+                new() { AgentId = AgentId.From("a1"), IsSuccess = true, Output = "o1" },
+                new() { AgentId = AgentId.From("a2"), IsSuccess = true, Output = "o2" }
             }
         };
 
@@ -58,8 +58,8 @@ public class AgentExecutionRecordTests {
             TotalDuration = TimeSpan.Zero,
             AgentResults = new List<SubAgentResult>
             {
-                new() { AgentId = "a1", IsSuccess = true, Output = "o1" },
-                new() { AgentId = "a2", IsSuccess = false, Output = "o2" }
+                new() { AgentId = AgentId.From("a1"), IsSuccess = true, Output = "o1" },
+                new() { AgentId = AgentId.From("a2"), IsSuccess = false, Output = "o2" }
             }
         };
 
@@ -76,9 +76,9 @@ public class AgentExecutionRecordTests {
             TotalDuration = TimeSpan.Zero,
             AgentResults = new List<SubAgentResult>
             {
-                new() { AgentId = "a1", IsSuccess = true, Output = "o1" },
-                new() { AgentId = "a2", IsSuccess = false, Output = "o2" },
-                new() { AgentId = "a3", IsSuccess = true, Output = "o3" }
+                new() { AgentId = AgentId.From("a1"), IsSuccess = true, Output = "o1" },
+                new() { AgentId = AgentId.From("a2"), IsSuccess = false, Output = "o2" },
+                new() { AgentId = AgentId.From("a3"), IsSuccess = true, Output = "o3" }
             }
         };
 
@@ -121,10 +121,10 @@ public class AgentExecutionRecordTests {
             TotalDuration = TimeSpan.Zero,
             AgentResults = new List<SubAgentResult>
             {
-                new() { AgentId = "a1", IsSuccess = true, Output = "first" },
-                new() { AgentId = "a2", IsSuccess = false, Output = "failed" },
-                new() { AgentId = "a3", IsSuccess = true, Output = "" },
-                new() { AgentId = "a4", IsSuccess = true, Output = "second" }
+                new() { AgentId = AgentId.From("a1"), IsSuccess = true, Output = "first" },
+                new() { AgentId = AgentId.From("a2"), IsSuccess = false, Output = "failed" },
+                new() { AgentId = AgentId.From("a3"), IsSuccess = true, Output = "" },
+                new() { AgentId = AgentId.From("a4"), IsSuccess = true, Output = "second" }
             }
         };
 

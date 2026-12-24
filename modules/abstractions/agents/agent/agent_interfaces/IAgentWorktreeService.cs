@@ -14,7 +14,7 @@ public interface IAgentWorktreeService {
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>创建结果</returns>
     Task<WorktreeCreateResult> CreateAgentWorktreeAsync(
-        string agentId,
+        AgentId agentId,
         string? gitRootPath = null,
         WorktreeOptions? options = null,
         CancellationToken cancellationToken = default);
@@ -27,7 +27,7 @@ public interface IAgentWorktreeService {
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>清理结果</returns>
     Task<WorktreeCleanupResult> RemoveAgentWorktreeAsync(
-        string agentId,
+        AgentId agentId,
         bool force = false,
         CancellationToken cancellationToken = default);
 
@@ -37,7 +37,7 @@ public interface IAgentWorktreeService {
     /// <param name="agentId">智能体 ID</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>会话信息，如果不存在则返回 null</returns>
-    Task<AgentWorktreeSession?> GetSessionAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<AgentWorktreeSession?> GetSessionAsync(AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 检查智能体是否有活动的 Worktree
@@ -45,7 +45,7 @@ public interface IAgentWorktreeService {
     /// <param name="agentId">智能体 ID</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>是否有活动 worktree</returns>
-    Task<bool> HasActiveWorktreeAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<bool> HasActiveWorktreeAsync(AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取所有活动的 Worktree 会话
@@ -111,5 +111,5 @@ public interface IAgentWorktreeService {
     /// </summary>
     /// <param name="agentId">智能体 ID</param>
     /// <param name="cancellationToken">取消令牌</param>
-    Task KeepWorktreeAsync(string agentId, CancellationToken cancellationToken = default);
+    Task KeepWorktreeAsync(AgentId agentId, CancellationToken cancellationToken = default);
 }

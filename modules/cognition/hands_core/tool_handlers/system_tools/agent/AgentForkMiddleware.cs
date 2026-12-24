@@ -100,7 +100,7 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
 
         JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel.Current?.Emit(
             JoinCode.Abstractions.LLM.Chat.ChatStreamEvent.AgentStarted(
-                teammateId.Value,
+                AgentId.From(teammateId.Value),
                 name: "teammate",
                 description: context.Prompt,
                 role: AgentRole.Coordinator.ToValue()));
@@ -163,7 +163,7 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
         // 立即发射启动事件（此刻仍在回合作用域内，GUI 运行面板即刻出现该 fork 的卡片行）
         JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel.Current?.Emit(
             JoinCode.Abstractions.LLM.Chat.ChatStreamEvent.AgentStarted(
-                result.ForkId.Value,
+                AgentId.From(result.ForkId.Value),
                 name: "fork",
                 description: context.Prompt,
                 role: AgentRole.Coordinator.ToValue()));

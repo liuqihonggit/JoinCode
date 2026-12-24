@@ -9,7 +9,7 @@ public sealed class SubAgentContextCwdIsolationTests {
     public void GetEffectiveCwd_WithCwdOverride_ReturnsOverride() {
         var expectedCwd = Path.GetTempPath();
         var context = new SubAgentContext {
-            AgentId = "agent-test",
+            AgentId = AgentId.From("agent-test"),
             Role = AgentRole.Executor,
             Task = "test",
             CwdOverride = expectedCwd,
@@ -31,7 +31,7 @@ public sealed class SubAgentContextCwdIsolationTests {
     public void GetEffectiveCwd_WithoutOverride_ReturnsFallback() {
         var fallback = "/tmp/fallback";
         var context = new SubAgentContext {
-            AgentId = "agent-test",
+            AgentId = AgentId.From("agent-test"),
             Role = AgentRole.Executor,
             Task = "test",
         };
@@ -46,7 +46,7 @@ public sealed class SubAgentContextCwdIsolationTests {
         var overrideCwd = Path.GetTempPath();
         var fallback = "/tmp/fallback";
         var context = new SubAgentContext {
-            AgentId = "agent-test",
+            AgentId = AgentId.From("agent-test"),
             Role = AgentRole.Executor,
             Task = "test",
         };
@@ -61,7 +61,7 @@ public sealed class SubAgentContextCwdIsolationTests {
     public async Task GetEffectiveCwd_AsyncFlow_PreservesCwdOverrideAcrossAwait() {
         var expectedCwd = Path.GetTempPath();
         var context = new SubAgentContext {
-            AgentId = "agent-test",
+            AgentId = AgentId.From("agent-test"),
             Role = AgentRole.Executor,
             Task = "test",
         };

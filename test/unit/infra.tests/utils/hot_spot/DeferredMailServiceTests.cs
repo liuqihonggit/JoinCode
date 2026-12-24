@@ -13,12 +13,12 @@ public sealed class DeferredMailServiceTests
     {
         await _sut.DeferAsync(MakeMail("w1", turns: 3));
 
-        _sut.TickTurns("w1").Should().BeEmpty();
-        _sut.TickTurns("w1").Should().BeEmpty();
-        var matured = _sut.TickTurns("w1");
+        _sut.TickTurns(AgentId.From("w1")).Should().BeEmpty();
+        _sut.TickTurns(AgentId.From("w1")).Should().BeEmpty();
+        var matured = _sut.TickTurns(AgentId.From("w1"));
 
         matured.Should().HaveCount(1);
-        _sut.GetPending("w1").Should().BeEmpty();
+        _sut.GetPending(AgentId.From("w1")).Should().BeEmpty();
     }
 
     [Fact]
@@ -27,9 +27,9 @@ public sealed class DeferredMailServiceTests
         await _sut.DeferAsync(MakeMail("w1", turns: 20));
 
         for (var i = 0; i < 19; i++)
-            _sut.TickTurns("w1").Should().BeEmpty($"第{i+1}轮不应到期");
+            _sut.TickTurns(AgentId.From("w1")).Should().BeEmpty($"第{i+1}轮不应到期");
 
-        _sut.TickTurns("w1").Should().HaveCount(1, "第20轮到期");
+        _sut.TickTurns(AgentId.From("w1")).Should().HaveCount(1, "第20轮到期");
     }
 
     [Fact]
@@ -38,10 +38,10 @@ public sealed class DeferredMailServiceTests
         await _sut.DeferAsync(MakeMail("w1", turns: 100));
         await _sut.DeferAsync(MakeMail("w1", turns: 100));
 
-        var all = _sut.FlushOnTaskEnd("w1");
+        var all = _sut.FlushOnTaskEnd(AgentId.From("w1"));
 
         all.Should().HaveCount(2);
-        _sut.GetPending("w1").Should().BeEmpty();
+        _sut.GetPending(AgentId.From("w1")).Should().BeEmpty();
     }
 
     [Fact]
@@ -50,9 +50,9 @@ public sealed class DeferredMailServiceTests
         await _sut.DeferAsync(MakeMail("w1", turns: 5));
         await _sut.DeferAsync(MakeMail("w1", turns: 10));
 
-        _sut.GetPending("w1").Should().HaveCount(2);
-        _sut.TickTurns("w1");
-        _sut.GetPending("w1").Should().HaveCount(2, "Tick不移除未到期邮件");
+        _sut.GetPending(AgentId.From("w1")).Should().HaveCount(2);
+        _sut.TickTurns(AgentId.From("w1"));
+        _sut.GetPending(AgentId.From("w1")).Should().HaveCount(2, "Tick不移除未到期邮件");
     }
 
     [Fact]
@@ -61,16 +61,16 @@ public sealed class DeferredMailServiceTests
         await _sut.DeferAsync(MakeMail("w1", turns: 1));
         await _sut.DeferAsync(MakeMail("w2", turns: 1));
 
-        _sut.TickTurns("w1").Should().HaveCount(1);
-        _sut.TickTurns("w2").Should().HaveCount(1);
-        _sut.GetPending("w1").Should().BeEmpty();
-        _sut.GetPending("w2").Should().BeEmpty();
+        _sut.TickTurns(AgentId.From("w1")).Should().HaveCount(1);
+        _sut.TickTurns(AgentId.From("w2")).Should().HaveCount(1);
+        _sut.GetPending(AgentId.From("w1")).Should().BeEmpty();
+        _sut.GetPending(AgentId.From("w2")).Should().BeEmpty();
     }
 
     [Fact]
     public async Task TickTurns_NoMails_ShouldReturnEmpty()
     {
-        _sut.TickTurns("nonexistent").Should().BeEmpty();
+        _sut.TickTurns(AgentId.From("nonexistent")).Should().BeEmpty();
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class DeferredMailServiceTests
     {
         await _sut.DeferAsync(MakeMail("w1", turns: 1, marker: MailMarker.HotFileConflict));
 
-        var matured = _sut.TickTurns("w1");
+        var matured = _sut.TickTurns(AgentId.From("w1"));
         matured[0].IsHighPriority.Should().BeTrue();
         matured[0].Marker.Should().Be(MailMarker.HotFileConflict);
     }
@@ -90,11 +90,11 @@ public sealed class DeferredMailServiceTests
         await _sut.DeferAsync(MakeMail("w1", turns: 100, marker: MailMarker.TestFileConflict));
         await _sut.DeferAsync(MakeMail("w1", turns: 100, marker: MailMarker.HotFileConflict | MailMarker.ResourceRefChange));
 
-        _sut.GetPending("w1", MailMarker.HotFileConflict).Should().HaveCount(2, "两封含 HotFileConflict");
-        _sut.GetPending("w1", MailMarker.TestFileConflict).Should().HaveCount(1, "一封含 TestFileConflict");
-        _sut.GetPending("w1", MailMarker.ResourceRefChange).Should().HaveCount(1, "一封含 ResourceRefChange");
-        _sut.GetPending("w1").Should().HaveCount(3, "无过滤返回全部");
-        _sut.GetPending("w1", MailMarker.None).Should().HaveCount(3, "None 过滤等同不过滤");
+        _sut.GetPending(AgentId.From("w1"), MailMarker.HotFileConflict).Should().HaveCount(2, "两封含 HotFileConflict");
+        _sut.GetPending(AgentId.From("w1"), MailMarker.TestFileConflict).Should().HaveCount(1, "一封含 TestFileConflict");
+        _sut.GetPending(AgentId.From("w1"), MailMarker.ResourceRefChange).Should().HaveCount(1, "一封含 ResourceRefChange");
+        _sut.GetPending(AgentId.From("w1")).Should().HaveCount(3, "无过滤返回全部");
+        _sut.GetPending(AgentId.From("w1"), MailMarker.None).Should().HaveCount(3, "None 过滤等同不过滤");
     }
 
     [Fact]
@@ -103,11 +103,11 @@ public sealed class DeferredMailServiceTests
         await _sut.DeferAsync(MakeMail("w1", turns: 100, marker: MailMarker.HotFileConflict));
         await _sut.DeferAsync(MakeMail("w1", turns: 100, marker: MailMarker.TestFileConflict));
 
-        var hot = _sut.FlushOnTaskEnd("w1", MailMarker.HotFileConflict);
+        var hot = _sut.FlushOnTaskEnd(AgentId.From("w1"), MailMarker.HotFileConflict);
 
         hot.Should().HaveCount(1);
         hot[0].Marker.Should().Be(MailMarker.HotFileConflict);
-        _sut.GetPending("w1").Should().HaveCount(1, "未匹配的应保留");
-        _sut.GetPending("w1")[0].Marker.Should().Be(MailMarker.TestFileConflict);
+        _sut.GetPending(AgentId.From("w1")).Should().HaveCount(1, "未匹配的应保留");
+        _sut.GetPending(AgentId.From("w1"))[0].Marker.Should().Be(MailMarker.TestFileConflict);
     }
 }

@@ -116,7 +116,7 @@ public sealed record SaveContextCmd(TaskCompletionSource Reply, string SessionId
 /// <summary>折叠上下文 — 对应 FoldIfNeededAsync</summary>
 public sealed record FoldIfNeededCmd(
     ContextFoldDecision Decision,
-    string? AgentId,
+    AgentId? AgentId,
     TaskCompletionSource<ContextFoldResult> Reply,
     string SessionId) : ChatContextCommand {
     /// <inheritdoc />
@@ -152,7 +152,7 @@ public sealed record UpdateToolSpecsCmd(
 
 /// <summary>记录提示词前缀状态快照 — 对应 RecordPromptStateAsync</summary>
 public sealed record RecordPromptStateCmd(
-    string? AgentId,
+    AgentId? AgentId,
     TaskCompletionSource<PromptStateSnapshot> Reply,
     string SessionId) : ChatContextCommand {
     /// <inheritdoc />
@@ -163,7 +163,7 @@ public sealed record RecordPromptStateCmd(
 public sealed record CheckCacheBreakCmd(
     PromptStateSnapshot Snapshot,
     TokenUsage Usage,
-    string? AgentId,
+    AgentId? AgentId,
     TaskCompletionSource<CacheBreakResult> Reply,
     string SessionId) : ChatContextCommand {
     /// <inheritdoc />

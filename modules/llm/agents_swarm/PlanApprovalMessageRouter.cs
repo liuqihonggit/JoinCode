@@ -42,7 +42,7 @@ public sealed partial class PlanApprovalMessageRouter : ServiceEntity, IPlanAppr
     /// <summary>
     /// 启动 Leader 侧路由：监听 plan_approval_request 并自动批准
     /// </summary>
-    public void StartLeaderRouting(string coordinatorAgentId) {
+    public void StartLeaderRouting(AgentId coordinatorAgentId) {
         if (_leaderCts != null) return;
 
         _leaderCts = new CancellationTokenSource();
@@ -54,14 +54,14 @@ public sealed partial class PlanApprovalMessageRouter : ServiceEntity, IPlanAppr
     /// <summary>
     /// 启动 Teammate 侧路由：监听 plan_approval_response 并调用 HandlePlanApprovalResponseAsync
     /// </summary>
-    public void StartTeammateRouting(string teammateAgentId) {
+    public void StartTeammateRouting(AgentId teammateAgentId) {
         // 经 AgentMessageRouteLoop 单一职责循环 — ct 传递为类内构造契约，
         // 防 ReceiveAsync 漏传 ct 缺陷模式再犯（同 AgentServiceImpl:679 缺陷）
         _teammateRoutings.Add(StartTeammateLoop(teammateAgentId));
     }
 
     /// <summary>构造并启动 Teammate 响应路由循环（所有权随返回值转移给调用方列表 — StopRoutingAsync 统一收尾）。</summary>
-    private IAgentMessageRouteLoop StartTeammateLoop(string teammateAgentId) {
+    private IAgentMessageRouteLoop StartTeammateLoop(AgentId teammateAgentId) {
         var loop = _routeLoopFactory.Create(_messageBroker, teammateAgentId, RouteTeammateResponseMessageAsync);
         loop.Start();
         return loop;
@@ -115,7 +115,7 @@ public sealed partial class PlanApprovalMessageRouter : ServiceEntity, IPlanAppr
     /// Leader 侧消息路由：监听 plan_approval_request 并自动批准
     /// 对齐 TS: Leader 收到 teammate 的 plan_approval_request 后自动批准
     /// </summary>
-    private async Task RouteLeaderMessagesAsync(string coordinatorAgentId, CancellationToken ct) {
+    private async Task RouteLeaderMessagesAsync(AgentId coordinatorAgentId, CancellationToken ct) {
         try {
             await foreach (var message in _messageBroker.ReceiveAsync(coordinatorAgentId, ct).ConfigureAwait(false)) {
                 if (ct.IsCancellationRequested) break;
@@ -172,7 +172,7 @@ public sealed partial class PlanApprovalMessageRouter : ServiceEntity, IPlanAppr
                 Content = responseContent
             };
 
-            await _messageBroker.SendAsync(message.FromAgentId, responseMessage, ct).ConfigureAwait(false);
+            await _messageBroker.SendAsync(AgentId.From(message.FromAgentId), responseMessage, ct).ConfigureAwait(false);
 
             _logger?.LogInformation(
                 "Plan 审批已自动批准: RequestId={RequestId}, To={ToId}, PermissionMode={Mode}",

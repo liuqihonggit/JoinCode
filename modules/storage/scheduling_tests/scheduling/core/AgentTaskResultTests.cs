@@ -15,14 +15,14 @@ public class AgentTaskResultTests {
     public void Success_ShouldCreateSuccessfulResult() {
         var result = AgentTaskResult.Success(
             TaskId.From("task-001"),
-            "agent-001",
+            AgentId.From("agent-001"),
             "成功输出",
             1000);
 
         result.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.TaskId.Should().Be(TaskId.From("task-001"));
-        result.AgentId.Should().Be("agent-001");
+        result.AgentId.Should().Be(AgentId.From("agent-001"));
         result.Output.Should().Be("成功输出");
         result.ExecutionTimeMs.Should().Be(1000);
     }
@@ -34,7 +34,7 @@ public class AgentTaskResultTests {
     public void Success_ShouldSetTimestamps() {
         var beforeCreation = DateTime.UtcNow.AddSeconds(-1);
 
-        var result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出", 100);
+        var result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出", 100);
 
         var afterCreation = DateTime.UtcNow.AddSeconds(1);
 
@@ -48,7 +48,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void Success_ShouldHaveNullError() {
-        var result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出", 100);
+        var result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出", 100);
 
         result.Error.Should().BeNull();
     }
@@ -64,14 +64,14 @@ public class AgentTaskResultTests {
     public void Failure_ShouldCreateFailedResult() {
         var result = AgentTaskResult.Failure(
             TaskId.From("task-001"),
-            "agent-001",
+            AgentId.From("agent-001"),
             "错误信息",
             500);
 
         result.Should().NotBeNull();
         result.IsSuccess.Should().BeFalse();
         result.TaskId.Should().Be(TaskId.From("task-001"));
-        result.AgentId.Should().Be("agent-001");
+        result.AgentId.Should().Be(AgentId.From("agent-001"));
         result.Error.Should().Be("错误信息");
         result.ExecutionTimeMs.Should().Be(500);
     }
@@ -81,7 +81,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void Failure_DefaultExecutionTime_ShouldBeZero() {
-        var result = AgentTaskResult.Failure(TaskId.From("task-001"), "agent-001", "错误");
+        var result = AgentTaskResult.Failure(TaskId.From("task-001"), AgentId.From("agent-001"), "错误");
 
         result.ExecutionTimeMs.Should().Be(0);
     }
@@ -91,7 +91,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void Failure_ShouldHaveEmptyOutput() {
-        var result = AgentTaskResult.Failure(TaskId.From("task-001"), "agent-001", "错误");
+        var result = AgentTaskResult.Failure(TaskId.From("task-001"), AgentId.From("agent-001"), "错误");
 
         result.Output.Should().BeEmpty();
     }
@@ -103,7 +103,7 @@ public class AgentTaskResultTests {
     public void Failure_ShouldSetTimestamps() {
         var beforeCreation = DateTime.UtcNow.AddSeconds(-1);
 
-        var result = AgentTaskResult.Failure(TaskId.From("task-001"), "agent-001", "错误", 100);
+        var result = AgentTaskResult.Failure(TaskId.From("task-001"), AgentId.From("agent-001"), "错误", 100);
 
         var afterCreation = DateTime.UtcNow.AddSeconds(1);
 
@@ -120,7 +120,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void WithMetadata_ShouldAddMetadataAndSupportChaining() {
-        var result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出", 100)
+        var result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出", 100)
             .WithMetadata("key1", "value1")
             .WithMetadata("key2", 42);
 
@@ -140,7 +140,7 @@ public class AgentTaskResultTests {
             { "key3", JsonSerializer.SerializeToElement(true, SchedulingJsonContext.Default.Boolean) }
         };
 
-        var result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出", 100)
+        var result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出", 100)
             .WithMetadata(metadata);
 
         result.GetMetadataValue<string>("key1").Should().Be("value1");
@@ -153,7 +153,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void GetMetadataValue_NonExistentKey_ShouldReturnDefault() {
-        var result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出", 100);
+        var result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出", 100);
 
         var value = result.GetMetadataValue<string>("non-existent");
 
@@ -165,7 +165,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void GetMetadataValue_WithDefaultValue_ShouldReturnProvidedDefault() {
-        var result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出", 100);
+        var result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出", 100);
 
         var value = result.GetMetadataValue("non-existent", "default");
 
@@ -177,7 +177,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void MetadataProperty_ShouldReturnCopyOfMetadata() {
-        var result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出", 100)
+        var result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出", 100)
             .WithMetadata("key", "value");
 
         var metadata1 = result.GetMetadata();
@@ -192,7 +192,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void MetadataProperty_ModifyingCopy_ShouldNotAffectOriginal() {
-        var result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出", 100)
+        var result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出", 100)
             .WithMetadata("key", "value");
 
         var metadata = result.GetMetadata();
@@ -210,7 +210,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void WithAgentInfo_ShouldCreateNewInstanceWithAgentInfo() {
-        var original = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出", 100);
+        var original = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出", 100);
         var modified = original.WithAgentInfo("测试Agent", 2);
 
         modified.Should().NotBeSameAs(original);
@@ -223,7 +223,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void WithAgentInfo_ShouldPreserveOtherProperties() {
-        var original = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出", 100)
+        var original = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出", 100)
             .WithMetadata("key", "value");
         var modified = original.WithAgentInfo("测试Agent", 2);
 
@@ -244,7 +244,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void ToString_SuccessResult_ShouldContainSuccessIndicator() {
-        var result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出", 100);
+        var result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出", 100);
 
         var str = result.ToString();
 
@@ -259,7 +259,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void ToString_FailureResult_ShouldContainFailureIndicator() {
-        var result = AgentTaskResult.Failure(TaskId.From("task-001"), "agent-001", "错误", 50);
+        var result = AgentTaskResult.Failure(TaskId.From("task-001"), AgentId.From("agent-001"), "错误", 50);
 
         var str = result.ToString();
 
@@ -277,7 +277,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void AgentTaskResult_ShouldImplementIAgentTaskResult() {
-        var result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出", 100);
+        var result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出", 100);
 
         result.Should().BeAssignableTo<IAgentTaskResult>();
     }
@@ -287,7 +287,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void IAgentTaskResult_ShouldAllowPropertyAccess() {
-        IAgentTaskResult result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出内容", 1000);
+        IAgentTaskResult result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出内容", 1000);
 
         result.TaskId.Should().Be(TaskId.From("task-001"));
         result.IsSuccess.Should().BeTrue();
@@ -301,7 +301,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void IAgentTaskResult_ShouldAllowMetadataAccess() {
-        var result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出", 100)
+        var result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出", 100)
             .WithMetadata("key", "value");
 
         IAgentTaskResult interfaceResult = result;
@@ -319,7 +319,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void Success_WithEmptyOutput_ShouldWork() {
-        var result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "", 100);
+        var result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "", 100);
 
         result.Output.Should().BeEmpty();
     }
@@ -330,7 +330,7 @@ public class AgentTaskResultTests {
     [Fact]
     public void Success_WithLongOutput_ShouldWork() {
         var longOutput = new string('x', 10000);
-        var result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", longOutput, 100);
+        var result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), longOutput, 100);
 
         result.Output.Should().Be(longOutput);
         result.Output.Length.Should().Be(10000);
@@ -341,7 +341,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void Success_WithZeroExecutionTime_ShouldWork() {
-        var result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出", 0);
+        var result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出", 0);
 
         result.ExecutionTimeMs.Should().Be(0);
     }
@@ -351,7 +351,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void Success_WithNegativeExecutionTime_ShouldAccept() {
-        var result = AgentTaskResult.Success(TaskId.From("task-001"), "agent-001", "输出", -100);
+        var result = AgentTaskResult.Success(TaskId.From("task-001"), AgentId.From("agent-001"), "输出", -100);
 
         result.ExecutionTimeMs.Should().Be(-100);
     }
@@ -361,7 +361,7 @@ public class AgentTaskResultTests {
     /// </summary>
     [Fact]
     public void Failure_WithEmptyError_ShouldWork() {
-        var result = AgentTaskResult.Failure(TaskId.From("task-001"), "agent-001", "");
+        var result = AgentTaskResult.Failure(TaskId.From("task-001"), AgentId.From("agent-001"), "");
 
         result.Error.Should().BeEmpty();
     }
@@ -372,7 +372,7 @@ public class AgentTaskResultTests {
     [Fact]
     public void Failure_WithLongError_ShouldWork() {
         var longError = new string('e', 5000);
-        var result = AgentTaskResult.Failure(TaskId.From("task-001"), "agent-001", longError);
+        var result = AgentTaskResult.Failure(TaskId.From("task-001"), AgentId.From("agent-001"), longError);
 
         result.Error.Should().Be(longError);
     }

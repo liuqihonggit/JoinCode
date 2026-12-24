@@ -56,7 +56,7 @@ public sealed partial class WorkSpawnMiddleware : ServiceEntity, IHandleWorkMidd
             if (ctx.CreatedWorktreePath is not null && _worktreeService is not null) {
                 try {
                     await _worktreeService.RemoveAgentWorktreeAsync(
-                        ctx.Work.SessionId, force: true, cancellationToken: ct).ConfigureAwait(false);
+                        AgentId.From(ctx.Work.SessionId), force: true, cancellationToken: ct).ConfigureAwait(false);
                 } catch (Exception cleanupEx) {
                     _logger?.LogDebug(cleanupEx, "BridgeMain: worktree cleanup after spawn failure for {SessionId} (non-fatal)", ctx.Work.SessionId);
                 }

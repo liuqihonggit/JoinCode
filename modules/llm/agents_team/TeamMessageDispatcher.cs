@@ -44,18 +44,19 @@ internal sealed class TeamMessageDispatcher {
             var details = room.MemberDetails;
             var team = room.Info;
             return members
-                .Where(m => m != message.SenderId && IsAdminOrOwner(m, details, team))
+                .Where(m => m.Value != message.SenderId && IsAdminOrOwner(m, details, team))
+                .Select(m => m.Value)
                 .ToList();
         }
 
-        return members.Where(m => m != message.SenderId).ToList();
+        return members.Where(m => m.Value != message.SenderId).Select(m => m.Value).ToList();
     }
 
     /// <summary>
     /// 判断成员是否为管理员或群主
     /// </summary>
-    public static bool IsAdminOrOwner(string agentId, IReadOnlyDictionary<string, TeamMemberInfo>? details, TeamInfo? team) {
-        if (agentId == team?.LeadAgentId) return true;
+    public static bool IsAdminOrOwner(AgentId agentId, IReadOnlyDictionary<AgentId, TeamMemberInfo>? details, TeamInfo? team) {
+        if (team?.LeadAgentId is { } lead && agentId == lead) return true;
         if (details is not null && details.TryGetValue(agentId, out var md)) {
             return md.Role is "admin" or "owner";
         }
@@ -137,7 +138,7 @@ internal sealed class TeamMessageDispatcher {
             };
 
             try {
-                await _mailboxHub.SendAsync(targetAgentId, coordinatorMsg, cancellationToken).ConfigureAwait(false);
+                await _mailboxHub.SendAsync(AgentId.From(targetAgentId), coordinatorMsg, cancellationToken).ConfigureAwait(false);
             } catch (Exception ex2) when (ex2 is not OperationCanceledException) {
                 _logger?.LogWarning(ex2, "直发消息到 MailboxHub 失败");
             }

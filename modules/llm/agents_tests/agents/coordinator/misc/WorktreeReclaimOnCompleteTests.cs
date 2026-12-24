@@ -16,7 +16,7 @@ public sealed class WorktreeReclaimOnCompleteTests {
         await foreach (var chunk in service.RunAgentStreamAsync(NewOptions())) { }
 
         worktreeManager.Verify(
-            w => w.CleanupWorktreeAsync(agent.Object.ObjectId.UniqueId, WorktreeCleanupMode.OnTaskComplete, It.IsAny<CancellationToken>()),
+            w => w.CleanupWorktreeAsync(AgentId.From(agent.Object.ObjectId.UniqueId), WorktreeCleanupMode.OnTaskComplete, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -28,7 +28,7 @@ public sealed class WorktreeReclaimOnCompleteTests {
         await foreach (var chunk in service.RunAgentStreamAsync(NewOptions())) { }
 
         worktreeManager.Verify(
-            w => w.CleanupWorktreeAsync(It.IsAny<string>(), It.IsAny<WorktreeCleanupMode>(), It.IsAny<CancellationToken>()),
+            w => w.CleanupWorktreeAsync(It.IsAny<AgentId>(), It.IsAny<WorktreeCleanupMode>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -40,7 +40,7 @@ public sealed class WorktreeReclaimOnCompleteTests {
         await service.SpawnAgentAsync(NewOptions());
 
         worktreeManager.Verify(
-            w => w.CleanupWorktreeAsync(agent.Object.ObjectId.UniqueId, WorktreeCleanupMode.OnTaskComplete, It.IsAny<CancellationToken>()),
+            w => w.CleanupWorktreeAsync(AgentId.From(agent.Object.ObjectId.UniqueId), WorktreeCleanupMode.OnTaskComplete, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -56,10 +56,10 @@ public sealed class WorktreeReclaimOnCompleteTests {
 
         var lifecycle = new Mock<IAgentLifecycleManager>();
         lifecycle.Setup(l => l.ExecuteAsync(It.IsAny<IAgent>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new SubAgentResult { AgentId = objectId.UniqueId, IsSuccess = true, Output = "ok" });
+            .ReturnsAsync(new SubAgentResult { AgentId = AgentId.From(objectId.UniqueId), IsSuccess = true, Output = "ok" });
 
         var worktreeManager = new Mock<IAgentWorktreeManager>();
-        worktreeManager.Setup(w => w.CleanupWorktreeAsync(It.IsAny<string>(), It.IsAny<WorktreeCleanupMode>(), It.IsAny<CancellationToken>()))
+        worktreeManager.Setup(w => w.CleanupWorktreeAsync(It.IsAny<AgentId>(), It.IsAny<WorktreeCleanupMode>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(WorktreeCleanupDetail.SuccessfullyRemoved);
 
         var pipeline = new MiddlewarePipeline<UnifiedSpawnContext>(
@@ -76,7 +76,7 @@ public sealed class WorktreeReclaimOnCompleteTests {
 
     private static async IAsyncEnumerable<AgentStreamChunk> EmptyStream() {
         await Task.Yield();
-        yield return new AgentStreamChunk { Type = AgentStreamChunkType.Content, Content = "ok", AgentId = "agent-test" };
+        yield return new AgentStreamChunk { Type = AgentStreamChunkType.Content, Content = "ok", AgentId = AgentId.From("agent-test") };
         yield break;
     }
 

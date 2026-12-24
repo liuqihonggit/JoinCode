@@ -36,7 +36,7 @@ internal sealed class TeammateCleanupHelper {
     /// </summary>
     public async Task CleanupTeammateAsync(TeammateId teammateId, TeammateState state) {
         StopMailboxPollingIfNeeded(teammateId);
-        _messageBroker.UnregisterAgent(teammateId.Value);
+        _messageBroker.UnregisterAgent(AgentId.From(teammateId.Value));
         await CleanupWorktreeSafelyAsync(teammateId, state).ConfigureAwait(false);
         await DisposeAgentSafelyAsync(teammateId, state).ConfigureAwait(false);
         state.LifecycleCts.Dispose();
@@ -48,7 +48,7 @@ internal sealed class TeammateCleanupHelper {
     private async Task CleanupWorktreeSafelyAsync(TeammateId teammateId, TeammateState state) {
         if (_worktreeManager is null) return;
         try {
-            var cleanupDetail = await _worktreeManager.CleanupWorktreeAsync(state.Agent.ObjectId.UniqueId, cancellationToken: CancellationToken.None).ConfigureAwait(false);
+            var cleanupDetail = await _worktreeManager.CleanupWorktreeAsync(AgentId.From(state.Agent.ObjectId.UniqueId), cancellationToken: CancellationToken.None).ConfigureAwait(false);
             if (cleanupDetail.Kept) {
                 _logger?.LogInformation("Teammate {TeammateId} worktree kept: {Path} (reason: {Reason})",
                     teammateId, cleanupDetail.WorktreePath, cleanupDetail.Reason);
@@ -63,7 +63,7 @@ internal sealed class TeammateCleanupHelper {
     /// </summary>
     private async Task DisposeAgentSafelyAsync(TeammateId teammateId, TeammateState state) {
         try {
-            await _agentLifecycleManager.DisposeAgentAsync(state.Agent.ObjectId.UniqueId, CancellationToken.None).ConfigureAwait(false);
+            await _agentLifecycleManager.DisposeAgentAsync(AgentId.From(state.Agent.ObjectId.UniqueId), CancellationToken.None).ConfigureAwait(false);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "清理 Teammate {TeammateId} 的 Agent 资源失败", teammateId);
         }
@@ -72,10 +72,10 @@ internal sealed class TeammateCleanupHelper {
     /// <summary>按需停止邮箱轮询。</summary>
     public void StopMailboxPollingIfNeeded(TeammateId teammateId) {
         if (_mailboxPoller == null) return;
-        var sessionId = _messageBroker.GetSessionId(teammateId.Value);
+        var sessionId = _messageBroker.GetSessionId(AgentId.From(teammateId.Value));
         if (sessionId is null) return;
         try {
-            _mailboxPoller.StopPolling(teammateId.Value, sessionId);
+            _mailboxPoller.StopPolling(AgentId.From(teammateId.Value), sessionId);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "Failed to stop mailbox polling for teammate {TeammateId}", teammateId);
         }
@@ -84,10 +84,10 @@ internal sealed class TeammateCleanupHelper {
     /// <summary>按需启动邮箱轮询。</summary>
     public void StartMailboxPollingIfNeeded(TeammateId teammateId) {
         if (_mailboxPoller == null) return;
-        var sessionId = _messageBroker.GetSessionId(teammateId.Value);
+        var sessionId = _messageBroker.GetSessionId(AgentId.From(teammateId.Value));
         if (sessionId is null) return;
         try {
-            _mailboxPoller.StartPolling(teammateId.Value, sessionId);
+            _mailboxPoller.StartPolling(AgentId.From(teammateId.Value), sessionId);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "Failed to start mailbox polling for teammate {TeammateId}", teammateId);
         }

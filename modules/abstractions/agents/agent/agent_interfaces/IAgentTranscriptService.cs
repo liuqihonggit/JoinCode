@@ -5,7 +5,7 @@ namespace JoinCode.Abstractions.Interfaces;
 /// </summary>
 public sealed class AgentMetadata {
     /// <summary>获取代理标识。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>获取代理角色。</summary>
     public AgentRole Role { get; init; }
     /// <summary>获取执行器变体。</summary>
@@ -53,17 +53,17 @@ public interface IAgentTranscriptService {
     /// <summary>
     /// 追加代理对话条目
     /// </summary>
-    Task AppendEntryAsync(string sessionId, string agentId, JoinCode.Abstractions.LLM.Chat.TranscriptEntry entry, CancellationToken cancellationToken = default);
+    Task AppendEntryAsync(string sessionId, AgentId agentId, JoinCode.Abstractions.LLM.Chat.TranscriptEntry entry, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 批量追加代理对话条目
     /// </summary>
-    Task AppendEntriesAsync(string sessionId, string agentId, IEnumerable<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> entries, CancellationToken cancellationToken = default);
+    Task AppendEntriesAsync(string sessionId, AgentId agentId, IEnumerable<JoinCode.Abstractions.LLM.Chat.TranscriptEntry> entries, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 加载代理对话记录
     /// </summary>
-    Task<IEnumerable<JoinCode.Abstractions.LLM.Chat.TranscriptEntry>> LoadTranscriptAsync(string sessionId, string agentId, CancellationToken cancellationToken = default);
+    Task<IEnumerable<JoinCode.Abstractions.LLM.Chat.TranscriptEntry>> LoadTranscriptAsync(string sessionId, AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 保存代理元数据
@@ -73,7 +73,7 @@ public interface IAgentTranscriptService {
     /// <summary>
     /// 加载代理元数据
     /// </summary>
-    Task<AgentMetadata?> LoadMetadataAsync(string sessionId, string agentId, CancellationToken cancellationToken = default);
+    Task<AgentMetadata?> LoadMetadataAsync(string sessionId, AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 列出会话下所有代理的元数据

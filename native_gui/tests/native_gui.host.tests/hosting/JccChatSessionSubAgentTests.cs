@@ -1,4 +1,4 @@
-﻿namespace JoinCode.Gui.Tests.Hosting;
+namespace JoinCode.Gui.Tests.Hosting;
 
 /// <summary>
 /// JccChatSession.GetAvailableSubAgentsAsync 测试 — 验证从 IAgentDefinitionProvider 提取
@@ -76,8 +76,8 @@ public class JccChatSessionSubAgentTests {
                      new() { Id = "a2", Description = "agent-a2", State = AgentStatus.Paused },
                      new() { Id = "a3", Description = "agent-a3", State = AgentStatus.Pending },
                  });
-        agentMock.Setup(x => x.StopAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                 .Callback<string, CancellationToken>((id, _) => stopped.Add(id))
+        agentMock.Setup(x => x.StopAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
+                 .Callback((AgentId id, CancellationToken _) => stopped.Add(id.Value))
                  .ReturnsAsync(true);
         var services = new ServiceCollection();
         services.AddSingleton(agentMock.Object);
@@ -98,7 +98,7 @@ public class JccChatSessionSubAgentTests {
     [Fact]
     public async Task StopSubAgentAsync_DelegatesToAgentServiceStop() {
         var agentMock = new Mock<IAgentService>();
-        agentMock.Setup(x => x.StopAgentAsync("hit", It.IsAny<CancellationToken>()))
+        agentMock.Setup(x => x.StopAgentAsync(AgentId.From("hit"), It.IsAny<CancellationToken>()))
                  .ReturnsAsync(true);
         var services = new ServiceCollection();
         services.AddSingleton(agentMock.Object);
@@ -112,7 +112,7 @@ public class JccChatSessionSubAgentTests {
         var ok = await session.StopSubAgentAsync("hit");
 
         ok.Should().BeTrue();
-        agentMock.Verify(x => x.StopAgentAsync("hit", It.IsAny<CancellationToken>()), Times.Once);
+        agentMock.Verify(x => x.StopAgentAsync(AgentId.From("hit"), It.IsAny<CancellationToken>()), Times.Once);
     }
 }
 

@@ -58,7 +58,7 @@ public static class BackgroundEventTexts {
     /// <param name="description">任务描述</param>
     /// <param name="elapsed">已运行时长</param>
     /// <returns>注入文本</returns>
-    public static string SubAgentExpired(string agentId, string description, TimeSpan elapsed) =>
+    public static string SubAgentExpired(AgentId agentId, string description, TimeSpan elapsed) =>
         $"""
         <subagent-expired agent_id="{agentId}">
         子代理 "{description}" 已运行 {Duration(elapsed)}，越过提示阈值但**仍在运行**。
@@ -82,12 +82,12 @@ public static class BackgroundEventTexts {
     /// <returns>注入文本。</returns>
     public static string ToolTaskCompleted(
         string toolName, TaskId taskId, TimeSpan elapsed, string? resultText, bool isError,
-        string? agentId = null, string? subject = null, int attempts = 1) {
+        AgentId? agentId = null, string? subject = null, int attempts = 1) {
         var retried = attempts > 1;
         var retryAttributes = retried ? $" attempts=\"{attempts}\" retried=\"true\"" : string.Empty;
         var retryNote = retried ? $"，已自动重试 {attempts - 1} 次后得到" : string.Empty;
         return $"""
-        <tool-task-completed task_id="{taskId}" tool="{toolName}" is_error="{isError.ToString().ToLowerInvariant()}"{retryAttributes}{(string.IsNullOrWhiteSpace(agentId) ? string.Empty : $" agent_id=\"{agentId}\"")}{(string.IsNullOrWhiteSpace(subject) ? string.Empty : $" subject=\"{EscapeAttribute(subject)}\"")}>
+        <tool-task-completed task_id="{taskId}" tool="{toolName}" is_error="{isError.ToString().ToLowerInvariant()}"{retryAttributes}{(string.IsNullOrWhiteSpace(agentId?.Value) ? string.Empty : $" agent_id=\"{agentId}\"")}{(string.IsNullOrWhiteSpace(subject) ? string.Empty : $" subject=\"{EscapeAttribute(subject)}\"")}>
         这是此前 task_id={taskId} 的那次调用的最终结果{(string.IsNullOrWhiteSpace(subject) ? string.Empty : $"（目标：{subject}）")}{retryNote}（用时 {Duration(elapsed)}），**不是新一次调用**，不要重复发起。
         <result>
         {(string.IsNullOrWhiteSpace(resultText) ? "(无文本输出)" : resultText)}

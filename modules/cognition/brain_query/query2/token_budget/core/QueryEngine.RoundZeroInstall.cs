@@ -30,7 +30,7 @@ public sealed partial class QueryEngine {
                 return fact; // 已失败/取消不自动重试，回退为推荐安装命令，避免每轮重复拉起安装
         }
         var owner = SubAgentContext.Current;
-        var ownerAgentId = string.IsNullOrWhiteSpace(owner?.AgentId) ? "main" : owner.AgentId;
+        var ownerAgentId = owner?.AgentId is { IsEmpty: false } ownerId ? ownerId.Value : "main";
         var bot = owner is null ? "coordinator" : owner.Variant?.ToValue() ?? owner.Role.ToValue();
         var taskName = "environment_install";
         var sessionId = context.Options?.SessionId;

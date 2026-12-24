@@ -111,7 +111,7 @@ public sealed class AgentBackgroundSpawnMiddlewareTests {
         var drained = channel.TryDrain();
         drained.Should().ContainSingle("后台 spawn 只该补一条启动事件，不该夹带内部活动");
         drained[0].Type.Should().Be(JoinCode.Abstractions.LLM.Chat.ChatStreamEventType.AgentStarted);
-        drained[0].AgentId.Should().Be("ag-1");
+        drained[0].AgentId.Should().Be(AgentId.From("ag-1"));
     }
 
     private static Harness CreateSut(bool completed) {
@@ -120,9 +120,9 @@ public sealed class AgentBackgroundSpawnMiddlewareTests {
         agentService.Setup(s => s.SpawnAgentAsync(It.IsAny<JoinCode.Abstractions.Interfaces.AgentSpawnOptions>(), It.IsAny<CancellationToken>()))
             .Callback<JoinCode.Abstractions.Interfaces.AgentSpawnOptions, CancellationToken>((options, _) => spawns.Add(options))
             .ReturnsAsync(new AgentInfo { Id = "ag-1", Description = "调研" });
-        agentService.Setup(s => s.WaitForAgentAsync("ag-1", It.IsAny<CancellationToken>()))
+        agentService.Setup(s => s.WaitForAgentAsync(AgentId.From("ag-1"), It.IsAny<CancellationToken>()))
             .Returns(completed
-                ? Task.FromResult(new AgentResult { AgentId = "ag-1", Success = true, Output = "调研结果" })
+                ? Task.FromResult(new AgentResult { AgentId = AgentId.From("ag-1"), Success = true, Output = "调研结果" })
                 : new TaskCompletionSource<AgentResult>().Task);
         return new Harness(new AgentBackgroundSpawnMiddleware(agentService.Object), spawns);
     }

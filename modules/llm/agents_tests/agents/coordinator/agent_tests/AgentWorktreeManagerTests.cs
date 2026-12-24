@@ -20,7 +20,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
     [Fact]
     public async Task CreateWorktreeAsync_ShouldReturnTrue_WhenServiceSucceeds() {
-        var agentId = "test-agent-1";
+        var agentId = AgentId.From("test-agent-1");
         var session = CreateSession(agentId);
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
@@ -34,7 +34,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
     [Fact]
     public async Task CreateWorktreeAsync_ShouldReturnFalse_WhenServiceFails() {
-        var agentId = "test-agent-1";
+        var agentId = AgentId.From("test-agent-1");
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
             .ReturnsAsync(WorktreeCreateResult.FailureResult("git not found"));
@@ -46,7 +46,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
     [Fact]
     public async Task CreateWorktreeAsync_ShouldFireWorktreeCreatedEvent() {
-        var agentId = "test-agent-1";
+        var agentId = AgentId.From("test-agent-1");
         var session = CreateSession(agentId);
         WorktreeEventArgs? firedArgs = null;
         _onWorktreeCreated = (_, args) => firedArgs = args;
@@ -69,14 +69,14 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
             worktreeService: _worktreeServiceMock.Object,
             enableWorktreeIsolation: false);
 
-        var result = await manager.CreateWorktreeAsync("any-agent").ConfigureAwait(true);
+        var result = await manager.CreateWorktreeAsync(AgentId.From("any-agent")).ConfigureAwait(true);
 
         result.Should().BeFalse();
     }
 
     [Fact]
     public async Task CleanupWorktreeAsync_ShouldRemoveUnchangedWorktree() {
-        var agentId = "test-agent-1";
+        var agentId = AgentId.From("test-agent-1");
         var session = CreateSession(agentId);
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
@@ -97,7 +97,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
     [Fact]
     public async Task CleanupWorktreeAsync_ShouldKeepWorktreeWithChanges() {
-        var agentId = "test-agent-1";
+        var agentId = AgentId.From("test-agent-1");
         var session = CreateSession(agentId);
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
@@ -112,12 +112,12 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
         result.WorktreePath.Should().Be(session.WorktreePath);
         result.BranchName.Should().Be(session.BranchName);
         result.Reason.Should().Be("has_changes");
-        _worktreeServiceMock.Verify(x => x.RemoveAgentWorktreeAsync(It.IsAny<string>(), It.IsAny<bool>(), default), Times.Never);
+        _worktreeServiceMock.Verify(x => x.RemoveAgentWorktreeAsync(It.IsAny<AgentId>(), It.IsAny<bool>(), default), Times.Never);
     }
 
     [Fact]
     public async Task CleanupWorktreeAsync_ShouldKeepWorktreeWithUncommittedChanges() {
-        var agentId = "test-agent-1";
+        var agentId = AgentId.From("test-agent-1");
         var session = CreateSession(agentId);
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
@@ -136,7 +136,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
     [Fact]
     public async Task CleanupWorktreeAsync_ShouldKeepHookBasedWorktree() {
-        var agentId = "test-agent-1";
+        var agentId = AgentId.From("test-agent-1");
         var session = CreateSession(agentId, hookBased: true);
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
@@ -148,12 +148,12 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
         result.Kept.Should().BeTrue();
         result.WorktreePath.Should().Be(session.WorktreePath);
         result.Reason.Should().Be("hook-based");
-        _worktreeServiceMock.Verify(x => x.RemoveAgentWorktreeAsync(It.IsAny<string>(), It.IsAny<bool>(), default), Times.Never);
+        _worktreeServiceMock.Verify(x => x.RemoveAgentWorktreeAsync(It.IsAny<AgentId>(), It.IsAny<bool>(), default), Times.Never);
     }
 
     [Fact]
     public async Task CleanupWorktreeAsync_ShouldRemoveWorktree_WhenNoChanges() {
-        var agentId = "test-agent-1";
+        var agentId = AgentId.From("test-agent-1");
         var session = CreateSession(agentId);
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
@@ -177,21 +177,21 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
             worktreeService: null,
             enableWorktreeIsolation: true);
 
-        var result = await manager.CleanupWorktreeAsync("any-agent").ConfigureAwait(true);
+        var result = await manager.CleanupWorktreeAsync(AgentId.From("any-agent")).ConfigureAwait(true);
 
         result.Should().Be(WorktreeCleanupDetail.NotIsolated);
     }
 
     [Fact]
     public async Task CleanupWorktreeAsync_ShouldReturnNoSession_WhenNoSessionExists() {
-        var result = await _manager.CleanupWorktreeAsync("nonexistent-agent").ConfigureAwait(true);
+        var result = await _manager.CleanupWorktreeAsync(AgentId.From("nonexistent-agent")).ConfigureAwait(true);
 
         result.Should().Be(WorktreeCleanupDetail.NoSession);
     }
 
     [Fact]
     public async Task ForceRemoveWorktreeAsync_ShouldFireWorktreeCleanedEvent() {
-        var agentId = "test-agent-1";
+        var agentId = AgentId.From("test-agent-1");
         var session = CreateSession(agentId);
         WorktreeEventArgs? cleanedArgs = null;
         _onWorktreeCleaned = (_, args) => cleanedArgs = args;
@@ -211,7 +211,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
     [Fact]
     public async Task GetWorktreeSessionAsync_ShouldReturnSession_AfterCreate() {
-        var agentId = "test-agent-1";
+        var agentId = AgentId.From("test-agent-1");
         var session = CreateSession(agentId);
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
@@ -226,7 +226,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
     [Fact]
     public async Task GetWorktreeSessionAsync_ShouldReturnNull_WhenNotCreated() {
-        var result = await _manager.GetWorktreeSessionAsync("nonexistent").ConfigureAwait(true);
+        var result = await _manager.GetWorktreeSessionAsync(AgentId.From("nonexistent")).ConfigureAwait(true);
 
         result.Should().BeNull();
     }
@@ -242,7 +242,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
     [Fact]
     public async Task CreateWorktreeAsync_ShouldTriggerWorktreeCreateHook() {
-        var agentId = "test-agent-hook";
+        var agentId = AgentId.From("test-agent-hook");
         var session = CreateSession(agentId);
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
@@ -265,7 +265,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
     [Fact]
     public async Task ForceRemoveWorktreeAsync_ShouldTriggerWorktreeRemoveHook() {
-        var agentId = "test-agent-hook-remove";
+        var agentId = AgentId.From("test-agent-hook-remove");
         var session = CreateSession(agentId);
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
@@ -291,7 +291,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
     [Fact]
     public async Task FullWorkflow_CreateAndCleanupUnchanged_ShouldRemoveWorktree() {
-        var agentId = "workflow-agent";
+        var agentId = AgentId.From("workflow-agent");
         var session = CreateSession(agentId);
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
@@ -315,7 +315,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
     [Fact]
     public async Task FullWorkflow_CreateAndCleanupWithChanges_ShouldKeepWorktree() {
-        var agentId = "workflow-agent-changes";
+        var agentId = AgentId.From("workflow-agent-changes");
         var session = CreateSession(agentId);
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
@@ -333,7 +333,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
         cleanup.Reason.Should().Be("has_changes");
     }
 
-    private static AgentWorktreeSession CreateSession(string agentId, bool hookBased = false) {
+    private static AgentWorktreeSession CreateSession(AgentId agentId, bool hookBased = false) {
         return new AgentWorktreeSession {
             AgentId = agentId,
             OriginalCwd = "/home/user/project",
@@ -389,10 +389,10 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
                 It.IsAny<string?>(), It.IsAny<string?>(), default))
             .Returns(ToAsyncEnumerable(hookResults));
 
-        var created = await _manager.CreateWorktreeAsync("test-agent-empty-hook-msg").ConfigureAwait(true);
+        var created = await _manager.CreateWorktreeAsync(AgentId.From("test-agent-empty-hook-msg")).ConfigureAwait(true);
 
         created.Should().BeTrue();
-        var session = await _manager.GetWorktreeSessionAsync("test-agent-empty-hook-msg").ConfigureAwait(true);
+        var session = await _manager.GetWorktreeSessionAsync(AgentId.From("test-agent-empty-hook-msg")).ConfigureAwait(true);
         Assert.NotNull(session);
         session.HookBased.Should().BeTrue();
         session.WorktreePath.Should().Be(hookPath);

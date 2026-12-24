@@ -2,7 +2,7 @@ namespace JoinCode.Abstractions.Models.Agent;
 
 public sealed class AgentStateInfo {
     /// <summary>获取智能体标识。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>获取任务描述。</summary>
     public required string Task { get; init; }
     /// <summary>获取当前执行状态。</summary>

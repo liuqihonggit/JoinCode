@@ -9,7 +9,7 @@ public sealed record RuntimeTaskInput {
     /// <summary>获取或设置目标 ID。</summary>
     public GoalId? GoalId { get; init; }
     /// <summary>获取或设置代理 ID。</summary>
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
     /// <summary>获取或设置依赖任务 ID 列表。</summary>
     public List<string>? Dependencies { get; init; }
     /// <summary>获取或设置 Cron 表达式。</summary>

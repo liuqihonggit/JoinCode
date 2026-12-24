@@ -123,7 +123,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
                 FlushPendingToolCalls();
                 _pending.Blocks.Add(new Cli.Output.SdkTextBlock { Text = content });
             } else if (_outputChannelManager is not null) {
-                _outputChannelManager.Write("main", "AI助手", content, JoinCode.Abstractions.Interfaces.AgentOutputChunkType.Text);
+                _outputChannelManager.Write(AgentId.From("main"), "AI助手", content, JoinCode.Abstractions.Interfaces.AgentOutputChunkType.Text);
             } else {
                 using var _ = TerminalHelper.SetColor(ConsoleColor.Cyan);
                 TerminalHelper.WriteRaw(content);

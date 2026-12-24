@@ -4,7 +4,7 @@ namespace Core.Agents.Coordinator;
 /// 邮箱中枢 — 统一消息传递入口，按 MailboxKind 路由到四种通道 — ADR 0111。
 /// <para>通道：InProcess（内存）/ File（JSONL 持久化）/ NamedPipe（跨进程双工）/ Network（QQ/飞书）。</para>
 /// <para>NamedPipe/Network 通道通过 <see cref="RegisterChannel"/> 运行时注册，InProcess/File 通过构造函数注入。</para>
-/// <para>自动路由：<see cref="SendAsync(string, CoordinatorMessage, CancellationToken)"/> 按 agent 注册的通道路由。</para>
+/// <para>自动路由：<see cref="SendAsync(AgentId, CoordinatorMessage, CancellationToken)"/> 按 agent 注册的通道路由。</para>
 /// <para>跨通道广播：<see cref="BroadcastAsync(CoordinatorMessage, CancellationToken)"/> 向所有已注册通道广播。</para>
 /// </summary>
 public sealed partial class MailboxHub : IMailboxHub {
@@ -71,7 +71,7 @@ public sealed partial class MailboxHub : IMailboxHub {
     /// <param name="kind">通道类型。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>true=已投递；false=通道未注册或投递失败。</returns>
-    public async ValueTask<bool> SendAsync(string agentId, CoordinatorMessage message, MailboxKind kind, CancellationToken ct = default) {
+    public async ValueTask<bool> SendAsync(AgentId agentId, CoordinatorMessage message, MailboxKind kind, CancellationToken ct = default) {
         return kind switch {
             MailboxKind.InProcess => await _inProcess.SendAsync(agentId, message, ct).ConfigureAwait(false),
             MailboxKind.File => await SendToFileMailboxAsync(agentId, message, ct).ConfigureAwait(false),
@@ -88,7 +88,7 @@ public sealed partial class MailboxHub : IMailboxHub {
     /// <param name="message">消息内容。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>true=已投递；false=通道未注册或投递失败。</returns>
-    public ValueTask<bool> SendAsync(string agentId, CoordinatorMessage message, CancellationToken ct = default) {
+    public ValueTask<bool> SendAsync(AgentId agentId, CoordinatorMessage message, CancellationToken ct = default) {
         var kind = _agentChannels.GetChannel(agentId);
         return SendAsync(agentId, message, kind, ct);
     }
@@ -106,7 +106,7 @@ public sealed partial class MailboxHub : IMailboxHub {
             break;
             case MailboxKind.File:
             foreach (var agentId in _inProcess.GetRegisteredAgents()) {
-                if (agentId != message.FromAgentId)
+                if (agentId.Value != message.FromAgentId)
                     await SendToFileMailboxAsync(agentId, message, ct).ConfigureAwait(false);
             }
             break;
@@ -132,14 +132,14 @@ public sealed partial class MailboxHub : IMailboxHub {
 
         if (_fileMailbox is not null) {
             foreach (var agentId in _inProcess.GetRegisteredAgents()) {
-                if (agentId != message.FromAgentId)
+                if (agentId.Value != message.FromAgentId)
                     await SendToFileMailboxAsync(agentId, message, ct).ConfigureAwait(false);
             }
         }
 
         foreach (var (kind, mailbox) in _extraChannels) {
             try {
-                mailbox.TellBroadcast(message, message.FromAgentId);
+                mailbox.TellBroadcast(message, AgentId.From(message.FromAgentId));
             } catch (Exception ex) when (ex is not OperationCanceledException) {
                 _logger?.LogWarning(ex, "MailboxHub: broadcast failed on {Kind}", kind);
             }
@@ -167,13 +167,13 @@ public sealed partial class MailboxHub : IMailboxHub {
                 _logger?.LogWarning("MailboxHub: private message {MessageId} has no ToAgentId, dropped", message.MessageId);
                 return;
             }
-            await SendAsync(message.ToAgentId, message, ct).ConfigureAwait(false);
+            await SendAsync(AgentId.From(message.ToAgentId), message, ct).ConfigureAwait(false);
             return;
 
             case MessageVisibility.AdminOnly:
             foreach (var (agentId, role) in _agentChannels.GetAllRoles()) {
                 if (role > ChatRoomRole.Admin) continue;
-                if (agentId == message.FromAgentId) continue;
+                if (agentId.Value == message.FromAgentId) continue;
                 await SendAsync(agentId, message, ct).ConfigureAwait(false);
             }
             return;
@@ -187,7 +187,7 @@ public sealed partial class MailboxHub : IMailboxHub {
     }
 
     /// <summary>获取 agent 的聊天室角色 — ADR 0111 决策7。</summary>
-    public ChatRoomRole GetAgentRole(string agentId)
+    public ChatRoomRole GetAgentRole(AgentId agentId)
         => _agentChannels.GetRole(agentId);
 
     /// <summary>
@@ -196,7 +196,7 @@ public sealed partial class MailboxHub : IMailboxHub {
     /// <param name="agentId">接收 agent ID。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>消息异步流；通道未注册时返回空流。</returns>
-    public IAsyncEnumerable<CoordinatorMessage> ReceiveAsync(string agentId, CancellationToken ct = default) {
+    public IAsyncEnumerable<CoordinatorMessage> ReceiveAsync(AgentId agentId, CancellationToken ct = default) {
         var kind = _agentChannels.GetChannel(agentId);
         return kind switch {
             MailboxKind.InProcess => _inProcess.ReceiveAsync(agentId, ct),
@@ -216,7 +216,7 @@ public sealed partial class MailboxHub : IMailboxHub {
     /// <param name="sessionId">会话 ID（文件邮箱需要）。</param>
     /// <param name="role">聊天室角色（默认 Member）— ADR 0111 决策7，用于 AdminOnly 可见性过滤。</param>
     /// <param name="ct">取消令牌。</param>
-    public async ValueTask RegisterAgentAsync(string agentId, MailboxKind kind = MailboxKind.InProcess, string? sessionId = null, ChatRoomRole role = ChatRoomRole.Member, CancellationToken ct = default) {
+    public async ValueTask RegisterAgentAsync(AgentId agentId, MailboxKind kind = MailboxKind.InProcess, string? sessionId = null, ChatRoomRole role = ChatRoomRole.Member, CancellationToken ct = default) {
         _agentChannels.Register(agentId, kind, role);
 
         switch (kind) {
@@ -233,13 +233,13 @@ public sealed partial class MailboxHub : IMailboxHub {
     }
 
     /// <summary>IMailboxHub 显式实现 — 简化注册（默认 InProcess 通道）</summary>
-    ValueTask IMailboxHub.RegisterAgentAsync(string agentId, string? sessionId, CancellationToken ct)
+    ValueTask IMailboxHub.RegisterAgentAsync(AgentId agentId, string? sessionId, CancellationToken ct)
         => RegisterAgentAsync(agentId, MailboxKind.InProcess, sessionId, ChatRoomRole.Member, ct);
 
     /// <summary>
     /// 注册 agent 到进程内邮箱（遗留同步重载 — InProcess 通道，同步注册）。
     /// </summary>
-    public void RegisterAgent(string agentId, string? sessionId = null) {
+    public void RegisterAgent(AgentId agentId, string? sessionId = null) {
         _agentChannels.SetChannel(agentId, MailboxKind.InProcess);
         _inProcess.RegisterAgent(agentId, sessionId);
     }
@@ -249,7 +249,7 @@ public sealed partial class MailboxHub : IMailboxHub {
     /// </summary>
     /// <param name="agentId">agent ID。</param>
     /// <param name="ct">取消令牌。</param>
-    public async ValueTask UnregisterAgentAsync(string agentId, CancellationToken ct = default) {
+    public async ValueTask UnregisterAgentAsync(AgentId agentId, CancellationToken ct = default) {
         _agentChannels.Unregister(agentId, out var kind);
         switch (kind) {
             case MailboxKind.InProcess:
@@ -267,14 +267,14 @@ public sealed partial class MailboxHub : IMailboxHub {
     /// <summary>
     /// 注销 agent 邮箱（遗留同步重载 — InProcess 通道，同步注销）。
     /// </summary>
-    public void UnregisterAgent(string agentId) {
+    public void UnregisterAgent(AgentId agentId) {
         _agentChannels.Unregister(agentId, out _);
         _inProcess.UnregisterAgent(agentId);
     }
 
     /// <summary>获取所有已注册 agent — 跨通道聚合的快照拷贝。</summary>
-    public string[] GetRegisteredAgents() {
-        var result = new List<string>();
+    public AgentId[] GetRegisteredAgents() {
+        var result = new List<AgentId>();
         var inProcessAgents = _inProcess.GetRegisteredAgents();
         result.AddRange(inProcessAgents);
         foreach (var (_, mailbox) in _extraChannels)
@@ -285,13 +285,13 @@ public sealed partial class MailboxHub : IMailboxHub {
     }
 
     /// <summary>获取 agent 的会话 ID（从进程内邮箱查询）。</summary>
-    public string? GetSessionId(string agentId) => _inProcess.GetSessionId(agentId);
+    public string? GetSessionId(AgentId agentId) => _inProcess.GetSessionId(agentId);
 
     /// <summary>获取 agent 注册的通道类型。</summary>
-    public MailboxKind GetAgentChannel(string agentId)
+    public MailboxKind GetAgentChannel(AgentId agentId)
         => _agentChannels.GetChannel(agentId);
 
-    private async ValueTask<bool> SendToFileMailboxAsync(string agentId, CoordinatorMessage message, CancellationToken ct) {
+    private async ValueTask<bool> SendToFileMailboxAsync(AgentId agentId, CoordinatorMessage message, CancellationToken ct) {
         if (_fileMailbox is null) {
             _logger?.LogWarning("File mailbox not configured, message to {AgentId} dropped", agentId);
             return false;
@@ -306,7 +306,7 @@ public sealed partial class MailboxHub : IMailboxHub {
         try {
             var request = new MailboxSendRequest {
                 FromAgentId = message.FromAgentId,
-                ToAgentId = agentId,
+                ToAgentId = agentId.Value,
                 MessageType = message.MessageType,
                 Content = message.Content,
                 SessionId = sessionId
@@ -320,7 +320,7 @@ public sealed partial class MailboxHub : IMailboxHub {
         }
     }
 
-    private async ValueTask<bool> SendToExtraChannelAsync(MailboxKind kind, string agentId, CoordinatorMessage message, CancellationToken ct) {
+    private async ValueTask<bool> SendToExtraChannelAsync(MailboxKind kind, AgentId agentId, CoordinatorMessage message, CancellationToken ct) {
         if (!_extraChannels.TryGetValue(kind, out var mailbox)) {
             _logger?.LogWarning("Channel {Kind} not registered, message to {AgentId} dropped", kind, agentId);
             return false;
@@ -342,7 +342,7 @@ public sealed partial class MailboxHub : IMailboxHub {
         }
 
         try {
-            mailbox.TellBroadcast(message, message.FromAgentId);
+            mailbox.TellBroadcast(message, AgentId.From(message.FromAgentId));
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogWarning(ex, "Failed to broadcast on {Kind}", kind);
         }

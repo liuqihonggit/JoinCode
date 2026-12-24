@@ -1,4 +1,4 @@
-﻿
+
 namespace Sync.Tests.Scheduling.Tasks;
 
 public class WorkflowTaskExecutorTests {
@@ -124,7 +124,7 @@ public class WorkflowTaskExecutorTests {
         var agent = new AgentBase(new AgentCreateContext { Task = "Test task" }, options: null, queryEngine: new Mock<JoinCode.Abstractions.Interfaces.IQueryEngine>().Object, logger: null);
 
         var agentResult = new SubAgentResult {
-            AgentId = "agent-1",
+            AgentId = AgentId.From("agent-1"),
             IsSuccess = true,
             Output = "Agent completed"
         };
@@ -136,7 +136,7 @@ public class WorkflowTaskExecutorTests {
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
             .ReturnsAsync(agentResult);
         _lifecycleManagerMock
-            .Setup(x => x.DisposeAgentAsync(agent.ObjectId.UniqueId, It.IsAny<CancellationToken>()))
+            .Setup(x => x.DisposeAgentAsync(AgentId.From(agent.ObjectId.UniqueId), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         var definition = new WorkflowDefinition {
@@ -161,7 +161,7 @@ public class WorkflowTaskExecutorTests {
             x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()),
             Times.Once);
         _lifecycleManagerMock.Verify(
-            x => x.DisposeAgentAsync(agent.ObjectId.UniqueId, It.IsAny<CancellationToken>()),
+            x => x.DisposeAgentAsync(AgentId.From(agent.ObjectId.UniqueId), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 

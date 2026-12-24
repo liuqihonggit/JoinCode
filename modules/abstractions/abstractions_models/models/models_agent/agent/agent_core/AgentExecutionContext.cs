@@ -7,7 +7,7 @@ public sealed record AgentExecutionContext {
     /// <summary>
     /// Agent ID
     /// </summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
 
     /// <summary>
     /// 任务描述

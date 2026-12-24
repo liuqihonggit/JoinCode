@@ -5,7 +5,7 @@ namespace JoinCode.Abstractions.Interfaces;
 /// </summary>
 public readonly record struct AgentOutputChunk {
     /// <summary>产生此 chunk 的 Agent ID</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
 
     /// <summary>Agent 显示名（可为 null）</summary>
     public string? AgentName { get; init; }
@@ -43,7 +43,7 @@ public enum AgentOutputChunkType {
 /// </summary>
 public sealed record AgentOutputInfo {
     /// <summary>获取 Agent 标识。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>获取显示名称。</summary>
     public string? DisplayName { get; init; }
 }
@@ -56,17 +56,17 @@ public interface IAgentOutputChannelManager {
     /// <summary>
     /// 注册 Agent（启动时调用）
     /// </summary>
-    void Register(string agentId, string? displayName);
+    void Register(AgentId agentId, string? displayName);
 
     /// <summary>
     /// 注销 Agent（结束时调用）
     /// </summary>
-    void Unregister(string agentId);
+    void Unregister(AgentId agentId);
 
     /// <summary>
     /// 向输出 channel 写入 chunk
     /// </summary>
-    void Write(string agentId, string? agentName, string content, AgentOutputChunkType type);
+    void Write(AgentId agentId, string? agentName, string content, AgentOutputChunkType type);
 
     /// <summary>
     /// 从输出 channel 拉取所有 chunk（前台显示用，阻塞式 IAsyncEnumerable）
@@ -91,5 +91,5 @@ public interface IAgentOutputChannelManager {
     /// <summary>
     /// 判断指定 Agent 的输出是否应显示（根据当前显示模式）
     /// </summary>
-    bool ShouldDisplay(string agentId);
+    bool ShouldDisplay(AgentId agentId);
 }

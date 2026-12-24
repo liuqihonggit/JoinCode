@@ -681,6 +681,49 @@ public sealed class TypedIdJsonContractTests {
         parsed.Should().Be(WorkflowId.From("wf-002"));
         WorkflowId.Empty.Value.Should().Be("");
     }
+
+    internal sealed record SpanRef {
+        public SpanId SpanId { get; init; } = SpanId.Empty;
+        public SpanId? OptionalSpanId { get; init; }
+    }
+
+    [Fact]
+    public void SpanId_Serializes_AsBareString() {
+        var dto = new SpanRef { SpanId = SpanId.From("span-abc"), OptionalSpanId = null };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.SpanRef);
+        json.Should().Be("""{"spanId":"span-abc","optionalSpanId":null}""");
+    }
+
+    [Fact]
+    public void SpanId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"spanId":"span-1","optionalSpanId":"span-2"}""", PaneIdTestJsonContext.Default.SpanRef);
+        dto.Should().NotBeNull();
+        dto.SpanId.Should().Be(SpanId.From("span-1"));
+        dto.OptionalSpanId.Should().Be(SpanId.From("span-2"));
+        var empty = JsonSerializer.Deserialize("""{"spanId":"","optionalSpanId":null}""", PaneIdTestJsonContext.Default.SpanRef);
+        empty!.SpanId.Should().Be(SpanId.Empty);
+        empty.OptionalSpanId.Should().BeNull();
+    }
+
+    [Fact]
+    public void SpanId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"spanId":123}""", PaneIdTestJsonContext.Default.SpanRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void SpanId_FromParseTryParse_NormalizesBlank() {
+        SpanId.From(null).Should().Be(SpanId.Empty);
+        SpanId.From(" ").Should().Be(SpanId.Empty);
+        SpanId.Parse("span-x").ToString().Should().Be("span-x");
+        var parseBlank = () => SpanId.Parse(" ");
+        parseBlank.Should().Throw<ArgumentException>();
+        SpanId.TryParse(null, out _).Should().BeFalse();
+        SpanId.TryParse(" ", out _).Should().BeFalse();
+        SpanId.TryParse("span-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(SpanId.From("span-y"));
+        SpanId.New().Value.Should().HaveLength(16);
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -701,4 +744,5 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.ClientRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.BuildRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.WorkflowRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.SpanRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

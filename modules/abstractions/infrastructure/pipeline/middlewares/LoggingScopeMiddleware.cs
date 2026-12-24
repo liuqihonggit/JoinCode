@@ -16,7 +16,7 @@ public sealed class LoggingScopeMiddleware<TContext>(
         var activity = Activity.Current;
         var state = new LogScopeState(
             activity?.TraceId.ToString(),
-            activity?.SpanId.ToString(),
+            activity is null ? null : SpanId.From(activity.SpanId.ToString()),
             _objectIdSelector(context));
         using var scope = logger?.BeginScope(state);
         await next(context, ct).ConfigureAwait(false);
@@ -40,7 +40,7 @@ public sealed class StreamLoggingScopeMiddleware<TContext, TEvent>(
         var activity = Activity.Current;
         var state = new LogScopeState(
             activity?.TraceId.ToString(),
-            activity?.SpanId.ToString(),
+            activity is null ? null : SpanId.From(activity.SpanId.ToString()),
             _objectIdSelector(context));
         using var scope = logger?.BeginScope(state);
         await foreach (var evt in next(context, ct).ConfigureAwait(false)) {

@@ -8,7 +8,7 @@ public sealed class ToolExecutionEntityCloneTests {
         await using var source = new ToolExecutionEntity(
             "bash",
             toolUseId: ToolUseId.From("tu_001"),
-            spanId: "span_001",
+            spanId: SpanId.From("span_001"),
             displayName: "bash-exec",
             sessionId: sourceSession) {
             ArgumentsSummary = "ls -la",
@@ -29,7 +29,7 @@ public sealed class ToolExecutionEntityCloneTests {
         cloned.SessionId.Should().Be(targetSession);
         cloned.ToolName.Should().Be("bash");
         cloned.ToolUseId.Should().Be(ToolUseId.From("tu_001"));
-        cloned.SpanId.Should().Be("span_001");
+        cloned.SpanId.Should().Be(SpanId.From("span_001"));
         cloned.DisplayName.Should().Be("bash-exec");
         cloned.ArgumentsSummary.Should().Be("ls -la");
         cloned.ResultSummary.Should().Be("total 42");
@@ -78,7 +78,7 @@ public sealed class ToolExecutionEntityCloneTests {
             command: "dotnet build",
             workingDirectory: "/home/user/project",
             toolUseId: ToolUseId.From("tu_bash_001"),
-            spanId: "span_bash_001",
+            spanId: SpanId.From("span_bash_001"),
             displayName: "bash-build",
             sessionId: sourceSession) {
             ArgumentsSummary = "dotnet build -c Release",
@@ -98,7 +98,7 @@ public sealed class ToolExecutionEntityCloneTests {
         cloned.Command.Should().Be("dotnet build");
         cloned.WorkingDirectory.Should().Be("/home/user/project");
         cloned.ToolUseId.Should().Be(ToolUseId.From("tu_bash_001"));
-        cloned.SpanId.Should().Be("span_bash_001");
+        cloned.SpanId.Should().Be(SpanId.From("span_bash_001"));
         cloned.DisplayName.Should().Be("bash-build");
         cloned.ExitCode.Should().Be(0);
         cloned.Status.Should().Be(BashProcessStatus.Exited);
@@ -361,7 +361,7 @@ public sealed class ToolExecutionEntityCloneTests {
         await using var source = new WebFetchEntity(
             url: "https://example.com/api",
             toolUseId: ToolUseId.From("tu_web_001"),
-            spanId: "span_web",
+            spanId: SpanId.From("span_web"),
             sessionId: new ObjectId(ObjectType.Session, "src-web")) {
             HttpStatusCode = 200,
             ContentLength = 1024,

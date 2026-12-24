@@ -14,7 +14,7 @@ public sealed class ReplSessionEntity : ToolExecutionEntity {
     public ReplSessionEntity(
         string language = ReplLanguageEnumConstants.CSharp,
         ToolUseId? toolUseId = null,
-        string? spanId = null,
+        SpanId? spanId = null,
         string? displayName = null,
         ObjectId sessionId = default)
         : base(SystemToolName.Repl.ToValue(), toolUseId, spanId, displayName ?? $"repl:{language}", sessionId) {

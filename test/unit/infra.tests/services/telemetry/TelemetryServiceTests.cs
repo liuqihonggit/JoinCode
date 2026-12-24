@@ -39,7 +39,7 @@ public sealed class TelemetryServiceTests {
 
         Assert.NotNull(span);
         Assert.Equal("test-operation", span.Name);
-        Assert.False(string.IsNullOrEmpty(span.SpanId));
+        Assert.False(span.SpanId.IsEmpty);
         Assert.False(string.IsNullOrEmpty(span.TraceId));
         Assert.True(span.IsRecording);
     }

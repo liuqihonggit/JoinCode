@@ -30,7 +30,7 @@ public sealed class LoggingScopeMiddlewareTests {
     public void LogScopeState_AllFields_SetCorrectly() {
         var objectId = new ObjectId(ObjectType.Agent, "test-agent");
 
-        var state = new LogScopeState("trace123", "span456", objectId);
+        var state = new LogScopeState("trace123", SpanId.From("span456"), objectId);
 
         state.Count.Should().Be(4);
         state[0].Key.Should().Be("TraceId");
@@ -56,7 +56,7 @@ public sealed class LoggingScopeMiddlewareTests {
     [Fact]
     public void LogScopeState_ToString_WithAllFields() {
         var objectId = new ObjectId(ObjectType.Agent, "test-agent");
-        var state = new LogScopeState("trace123", "span456", objectId);
+        var state = new LogScopeState("trace123", SpanId.From("span456"), objectId);
 
         var str = state.ToString();
 
@@ -79,7 +79,7 @@ public sealed class LoggingScopeMiddlewareTests {
     [Fact]
     public void LogScopeState_EnumeratesAllFields() {
         var objectId = new ObjectId(ObjectType.Session, "my-session");
-        var state = new LogScopeState("t", "s", objectId);
+        var state = new LogScopeState("t", SpanId.From("s"), objectId);
 
         var list = state.ToList();
 

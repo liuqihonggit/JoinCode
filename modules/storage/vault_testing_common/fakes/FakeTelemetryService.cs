@@ -111,13 +111,13 @@ public sealed class FakeTelemetryService : ITelemetryService {
 
     private sealed class NullTelemetrySpan : ITelemetrySpan {
         /// <summary>获取跨度标识。</summary>
-        public string SpanId => Guid.Empty.ToString();
+        public SpanId SpanId => SpanId.From(Guid.Empty.ToString());
 
         /// <summary>获取追踪标识。</summary>
         public string TraceId => Guid.Empty.ToString();
 
         /// <summary>获取父跨度标识。</summary>
-        public string? ParentSpanId => null;
+        public SpanId? ParentSpanId => null;
 
         /// <summary>获取跨度名称。</summary>
         public string Name => string.Empty;

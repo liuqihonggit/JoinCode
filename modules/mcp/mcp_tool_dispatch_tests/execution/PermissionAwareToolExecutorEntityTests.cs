@@ -69,8 +69,8 @@ public sealed class PermissionAwareToolExecutorEntityTests {
 
     [Fact]
     public async Task ToolExecutionEntity_SpanId_LinkedToTelemetry() {
-        await using var entity = new ToolExecutionEntity("bash", spanId: "span_abc123");
-        entity.SpanId.Should().Be("span_abc123");
+        await using var entity = new ToolExecutionEntity("bash", spanId: SpanId.From("span_abc123"));
+        entity.SpanId.Should().Be(SpanId.From("span_abc123"));
 
     }
 

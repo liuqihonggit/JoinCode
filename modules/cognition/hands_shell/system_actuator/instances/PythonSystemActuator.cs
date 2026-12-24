@@ -24,7 +24,7 @@ public sealed class PythonSystemActuator : SystemActuatorBase {
         IPreventSleepService? preventSleepService = null,
         ShellExecutionConfig? config = null,
         ToolUseId? toolUseId = null,
-        string? spanId = null)
+        SpanId? spanId = null)
         : base(SystemActuatorKind.Python, fs, logger, sandboxManager, preventSleepService, config, toolUseId, spanId) { }
 
     /// <summary>

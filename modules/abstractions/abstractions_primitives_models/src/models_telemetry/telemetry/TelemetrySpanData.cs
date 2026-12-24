@@ -5,11 +5,11 @@ public sealed class TelemetrySpanData {
     /// <summary>获取 Span 名称。</summary>
     public string Name { get; init; } = string.Empty;
     /// <summary>获取 Span 标识。</summary>
-    public string SpanId { get; init; } = string.Empty;
+    public SpanId SpanId { get; init; } = SpanId.Empty;
     /// <summary>获取 Trace 标识。</summary>
     public string TraceId { get; init; } = string.Empty;
     /// <summary>获取父 Span 标识。</summary>
-    public string? ParentSpanId { get; init; }
+    public SpanId? ParentSpanId { get; init; }
     /// <summary>获取 Span 类型。</summary>
     public TelemetrySpanKind Kind { get; init; }
     /// <summary>获取状态码。</summary>

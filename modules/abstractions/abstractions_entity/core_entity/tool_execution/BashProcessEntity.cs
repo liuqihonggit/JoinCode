@@ -22,7 +22,7 @@ public sealed class BashProcessEntity : ToolExecutionEntity {
         string? command = null,
         string? workingDirectory = null,
         ToolUseId? toolUseId = null,
-        string? spanId = null,
+        SpanId? spanId = null,
         string? displayName = null,
         ObjectId sessionId = default)
         : base(ObjectType.ShellCommand, ShellToolName.Bash.ToValue(), toolUseId, spanId, displayName ?? command ?? $"pid:{processId}", sessionId) {

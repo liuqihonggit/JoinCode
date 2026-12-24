@@ -18,7 +18,7 @@ public class ToolExecutionEntity : Entity {
     public ToolUseId? ToolUseId { get; init; }
 
     /// <summary>关联的遥测 SpanId — 与 PermissionAwareToolExecutor 创建的 Span 对接</summary>
-    public string? SpanId { get; init; }
+    public SpanId? SpanId { get; init; }
 
     /// <summary>执行参数摘要（截断，避免内存爆炸）</summary>
     public string? ArgumentsSummary { get; set; }
@@ -39,7 +39,7 @@ public class ToolExecutionEntity : Entity {
     public ToolExecutionEntity(
         string toolName,
         ToolUseId? toolUseId = null,
-        string? spanId = null,
+        SpanId? spanId = null,
         string? displayName = null,
         ObjectId sessionId = default)
         : base(ObjectType.Tool, sessionId, displayName ?? toolName) {
@@ -56,7 +56,7 @@ public class ToolExecutionEntity : Entity {
         ObjectType objectType,
         string toolName,
         ToolUseId? toolUseId = null,
-        string? spanId = null,
+        SpanId? spanId = null,
         string? displayName = null,
         ObjectId sessionId = default)
         : base(objectType, sessionId, displayName ?? toolName) {

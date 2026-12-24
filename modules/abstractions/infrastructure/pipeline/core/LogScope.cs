@@ -11,7 +11,7 @@ public static class LogScope {
         var activity = Activity.Current;
         var state = new LogScopeState(
             activity?.TraceId.ToString(),
-            activity?.SpanId.ToString(),
+            activity is null ? null : SpanId.From(activity.SpanId.ToString()),
             objectId);
         return logger?.BeginScope(state);
     }
@@ -24,7 +24,7 @@ public static class LogScope {
         if (activity is null) return null;
         var state = new LogScopeState(
             activity.TraceId.ToString(),
-            activity.SpanId.ToString(),
+            SpanId.From(activity.SpanId.ToString()),
             ObjectId.Empty);
         return logger?.BeginScope(state);
     }

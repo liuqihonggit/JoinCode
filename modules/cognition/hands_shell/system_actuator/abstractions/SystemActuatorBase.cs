@@ -97,7 +97,7 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
         IPreventSleepService? preventSleepService = null,
         ShellExecutionConfig? config = null,
         ToolUseId? toolUseId = null,
-        string? spanId = null)
+        SpanId? spanId = null)
         : base(ObjectType.Executor, kind.Id, toolUseId, spanId, GetCachedCapability(kind).DisplayName) {
         _kind = kind;
         _fs = fs ?? throw new ArgumentNullException(nameof(fs));

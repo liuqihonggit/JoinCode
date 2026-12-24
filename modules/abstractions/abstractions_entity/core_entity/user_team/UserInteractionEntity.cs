@@ -19,7 +19,7 @@ public sealed class UserInteractionEntity : ToolExecutionEntity {
     public UserInteractionEntity(
         string? question = null,
         ToolUseId? toolUseId = null,
-        string? spanId = null,
+        SpanId? spanId = null,
         string? displayName = null,
         ObjectId sessionId = default)
         : base("ask_user", toolUseId, spanId, displayName ?? "ask_user", sessionId) {

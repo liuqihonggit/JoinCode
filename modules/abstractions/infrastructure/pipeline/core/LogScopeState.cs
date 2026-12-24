@@ -17,9 +17,9 @@ public sealed class LogScopeState : IReadOnlyList<KeyValuePair<string, object?>>
     /// <param name="traceId">追踪 ID</param>
     /// <param name="spanId">Span ID</param>
     /// <param name="objectId">对象 ID，Empty 时 ObjectId/ObjectType 输出 null</param>
-    public LogScopeState(string? traceId, string? spanId, ObjectId objectId) {
+    public LogScopeState(string? traceId, SpanId? spanId, ObjectId objectId) {
         _traceId = new("TraceId", traceId);
-        _spanId = new("SpanId", spanId);
+        _spanId = new("SpanId", spanId is { IsEmpty: false } ? spanId.Value : null);
         _objectId = new("ObjectId", objectId.IsEmpty ? null : objectId.ToString());
         _objectType = new("ObjectType", objectId.IsEmpty ? null : objectId.Type.ToValue());
     }

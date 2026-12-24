@@ -35,13 +35,13 @@ public interface ITelemetryService : IAsyncDisposable {
 
 public interface ITelemetrySpan : IAsyncDisposable {
     /// <summary>获取跨度标识。</summary>
-    string SpanId { get; }
+    SpanId SpanId { get; }
 
     /// <summary>获取追踪标识。</summary>
     string TraceId { get; }
 
     /// <summary>获取父跨度标识。</summary>
-    string? ParentSpanId { get; }
+    SpanId? ParentSpanId { get; }
 
     /// <summary>获取跨度名称。</summary>
     string Name { get; }

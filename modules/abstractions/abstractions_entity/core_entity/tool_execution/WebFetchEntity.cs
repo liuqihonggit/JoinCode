@@ -16,7 +16,7 @@ public sealed class WebFetchEntity : ToolExecutionEntity {
     public WebFetchEntity(
         string? url = null,
         ToolUseId? toolUseId = null,
-        string? spanId = null,
+        SpanId? spanId = null,
         string? displayName = null,
         ObjectId sessionId = default)
         : base(WebToolName.WebFetch.ToValue(), toolUseId, spanId, displayName ?? url, sessionId) {

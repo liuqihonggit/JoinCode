@@ -116,7 +116,7 @@ public sealed class ToolTraceScope {
     private string _group;
     private string _tier;
     private string? _traceId;
-    private string? _spanId;
+    private SpanId? _spanId;
 
     private ToolTraceScope() {
         _enabled = false;

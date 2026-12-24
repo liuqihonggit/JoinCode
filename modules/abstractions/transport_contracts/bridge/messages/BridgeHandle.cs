@@ -27,7 +27,7 @@ public interface IReplBridgeHandle {
     SessionId SessionId { get; }
 
     /// <summary>环境 ID — 对齐 TS 端 environmentId</summary>
-    string EnvironmentId { get; }
+    EnvironmentId EnvironmentId { get; }
 
     /// <summary>Session-Ingress URL — 对齐 TS 端 sessionIngressUrl</summary>
     string SessionIngressUrl { get; }

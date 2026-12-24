@@ -93,7 +93,8 @@ public sealed partial class BridgeMain {
     /// 后台刷新 v2 会话 — 对齐 TS 端 reconnectSession 双 ID 尝试
     /// </summary>
     internal void ReconnectV2SessionFireAndForget(SessionId sessionId) {
-        if (EnvironmentId is null || _deps.ReconnectSession is null) return;
+        var environmentId = EnvironmentId;
+        if (environmentId is null || _deps.ReconnectSession is null) return;
         _ = FireAndForgetTask<Unit>.Run(async ct => {
             var infraId = global::JoinCode.Abstractions.Ids.SessionId.From(SessionIdCompat.ToInfraSessionId(sessionId.Value));
             var candidates = infraId == sessionId
@@ -101,7 +102,7 @@ public sealed partial class BridgeMain {
                 : new[] { sessionId, infraId };
             foreach (var candidateId in candidates) {
                 try {
-                    await _deps.ReconnectSession(EnvironmentId, candidateId.Value, CancellationToken.None).ConfigureAwait(false);
+                    await _deps.ReconnectSession(environmentId, candidateId.Value, CancellationToken.None).ConfigureAwait(false);
                     _services.Logger?.LogDebug("BridgeMain: reconnectSession succeeded for {CandidateId}", candidateId);
                     return;
                 } catch (Exception ex) {
@@ -155,7 +156,7 @@ public sealed partial class BridgeMain {
     /// <summary>
     /// 构建 BridgeConfig — 对齐 TS 端 config 构建
     /// </summary>
-    internal BridgeConfig BuildConfig(BridgeMainArgs args, string baseUrl, string? reuseEnvironmentId,
+    internal BridgeConfig BuildConfig(BridgeMainArgs args, string baseUrl, EnvironmentId? reuseEnvironmentId,
         BridgeSpawnMode? dialogChosenSpawnMode = null, bool isResuming = false,
         BridgeSpawnModeSource spawnModeSource = BridgeSpawnModeSource.GateDefault) {
         var spawnMode = dialogChosenSpawnMode ?? args.SpawnMode ?? _deps.DefaultSpawnMode ?? BridgeSpawnMode.SingleSession;

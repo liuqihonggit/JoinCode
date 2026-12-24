@@ -89,7 +89,7 @@ internal sealed partial class V1WorkPollSetupMiddleware : ServiceEntity, IMiddle
 
     private static void SubscribeWorkReceived(
         BridgeWorkPollLoop pollLoop, V1WorkPollEventState eventState, BridgeInitState state,
-        SessionId sessionId, string environmentId, string sessionIngressUrl, BridgeCoreParams parameters,
+        SessionId sessionId, EnvironmentId environmentId, string sessionIngressUrl, BridgeCoreParams parameters,
         IFileSystem fs, BridgeApiClient apiClient, IReplBridgeTransportFactory transportFactory, ILogger? logger, CancellationToken ct) {
         var getOAuthToken = parameters.GetAccessToken;
 // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
@@ -129,7 +129,7 @@ internal sealed partial class V1WorkPollSetupMiddleware : ServiceEntity, IMiddle
     }
 
     private static void RefreshPointerBestEffort(
-        BridgeCoreParams parameters, IFileSystem fs, SessionId sessionId, string environmentId, ILogger? logger, CancellationToken ct) {
+        BridgeCoreParams parameters, IFileSystem fs, SessionId sessionId, EnvironmentId environmentId, ILogger? logger, CancellationToken ct) {
         // 刷新指针 mtime — best-effort
         try {
             var pointerService = new BridgePointerService(fs, logger);
@@ -158,7 +158,7 @@ internal sealed partial class V1WorkPollSetupMiddleware : ServiceEntity, IMiddle
     private static void StartCcrV2Work(
         V1WorkPollEventState eventState, BridgeWorkPollLoop pollLoop, IReplBridgeTransportFactory transportFactory,
         BridgeCoreParams parameters, BridgeInitState state, BridgeApiClient apiClient, ILogger? logger,
-        SessionId sessionId, string environmentId, BridgeWorkReceivedEventArgs e, CancellationToken ct) {
+        SessionId sessionId, EnvironmentId environmentId, BridgeWorkReceivedEventArgs e, CancellationToken ct) {
         var sessionUrl = BridgeWorkSecretDecoder.BuildCCRv2SdkUrl(e.ApiBaseUrl ?? parameters.BaseUrl, e.SessionId);
         var thisGen = eventState.V2Generation;
         logger?.LogInformation("Bridge v1: CCR v2 路径: sessionUrl={Url}, session={Session}, gen={Gen}", sessionUrl, e.SessionId, thisGen);

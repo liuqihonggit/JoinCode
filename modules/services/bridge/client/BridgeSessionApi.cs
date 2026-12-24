@@ -17,7 +17,7 @@ public static class BridgeSessionApi {
     /// 返回 session ID，失败返回 null（非致命错误）
     /// </summary>
     public static async Task<string?> CreateAsync(
-        string environmentId,
+        EnvironmentId environmentId,
         string? title,
         string[] events,
         string? gitRepoUrl,
@@ -163,7 +163,7 @@ public static class BridgeSessionApi {
             var responseJson = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
             var envId = ExtractJsonString(responseJson, "environment_id");
             var title = ExtractJsonString(responseJson, "title");
-            return new BridgeSessionLookup(envId, title);
+            return new BridgeSessionLookup(envId is null ? null : EnvironmentId.From(envId), title);
         } catch {
             return new BridgeSessionLookup(null, null);
         }
@@ -274,7 +274,7 @@ public static class BridgeSessionApi {
     /// POST /v1/environments/{environmentId}/bridge/reconnect
     /// </summary>
     public static async Task<string?> ReconnectAsync(
-        string environmentId,
+        EnvironmentId environmentId,
         SessionId sessionId,
         string baseUrl,
         string accessToken,
@@ -318,7 +318,7 @@ public static class BridgeSessionApi {
     /// 与 BridgeApiClient.ReconnectSessionAsync 端点一致，消除重复实现
     /// </summary>
     public static async Task<BridgeReconnectResponse?> ReconnectSessionAsync(
-        string environmentId,
+        EnvironmentId environmentId,
         SessionId sessionId,
         HttpClient httpClient,
         CancellationToken ct = default) {
@@ -406,4 +406,4 @@ public static class BridgeSessionApi {
 /// </summary>
 /// <param name="EnvironmentId">会话绑定的环境标识；缺失为 null。</param>
 /// <param name="Title">会话标题；缺失为 null。</param>
-public sealed record BridgeSessionLookup(string? EnvironmentId, string? Title);
+public sealed record BridgeSessionLookup(EnvironmentId? EnvironmentId, string? Title);

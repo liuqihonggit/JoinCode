@@ -195,9 +195,9 @@ internal sealed class BridgeRunOrchestrator {
         return (new DirectRunContext(baseUrl, accessToken), null);
     }
 
-    private async Task<(SessionId? SessionId, string? ReuseEnvironmentId)> ResolveResumeTargetAsync(BridgeMainArgs args, CancellationToken ct) {
+    private async Task<(SessionId? SessionId, EnvironmentId? ReuseEnvironmentId)> ResolveResumeTargetAsync(BridgeMainArgs args, CancellationToken ct) {
         SessionId? resumeSessionId = null;
-        string? reuseEnvironmentId = null;
+        EnvironmentId? reuseEnvironmentId = null;
         if (args.ContinueSession) {
             var found = await _owner._deps.PointerService.ReadAcrossWorktreesAsync(
                 _owner._deps.WorkingDirectory, ct).ConfigureAwait(false);
@@ -278,7 +278,7 @@ internal sealed class BridgeRunOrchestrator {
     }
 
     private async Task<(BridgeConfig? Config, BridgeMainResult? Error)> BuildAndRegisterConfigAsync(
-        BridgeMainArgs args, string baseUrl, string? reuseEnvironmentId,
+        BridgeMainArgs args, string baseUrl, EnvironmentId? reuseEnvironmentId,
         BridgeSpawnMode? effectiveSpawnMode, BridgeSpawnModeSource spawnModeSource, bool isResuming, CancellationToken ct) {
         // 8. 构建 BridgeConfig — 对齐 TS 端 config 构建
         var config = _owner.BuildConfig(args, baseUrl, reuseEnvironmentId, effectiveSpawnMode, isResuming, spawnModeSource);

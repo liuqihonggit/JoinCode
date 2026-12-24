@@ -21,7 +21,7 @@ internal sealed class BridgeReconnectRequestBody {
 internal sealed class BridgeReconnectSessionRequestBody {
     /// <summary>环境 ID</summary>
     [JsonPropertyName("environment_id")]
-    public string EnvironmentId { get; init; } = "";
+    public EnvironmentId EnvironmentId { get; init; } = EnvironmentId.Empty;
     /// <summary>会话 ID</summary>
     [JsonPropertyName("session_id")]
     public SessionId SessionId { get; init; } = SessionId.Empty;
@@ -31,7 +31,7 @@ internal sealed class BridgeReconnectSessionRequestBody {
 internal sealed class BridgeCreateSessionRequestBody {
     /// <summary>环境 ID</summary>
     [JsonPropertyName("environment_id")]
-    public string EnvironmentId { get; init; } = "";
+    public EnvironmentId EnvironmentId { get; init; } = EnvironmentId.Empty;
     /// <summary>来源(固定 remote-control)</summary>
     [JsonPropertyName("source")]
     public string Source { get; init; } = "remote-control";

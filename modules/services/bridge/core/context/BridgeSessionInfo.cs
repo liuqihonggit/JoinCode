@@ -12,7 +12,7 @@ public sealed record BridgeSessionInfo {
     /// <summary>
     /// 环境 ID（v2 env-less 模式为空字符串）
     /// </summary>
-    public required string EnvironmentId { get; init; }
+    public required EnvironmentId EnvironmentId { get; init; }
 
     /// <summary>
     /// 会话入口 URL

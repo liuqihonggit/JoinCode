@@ -33,7 +33,7 @@ public sealed class HandleWorkContext : IPipelineContext {
     public bool ShortCircuited { get; set; }
 
     /// <summary>环境 ID</summary>
-    public string? EnvironmentId { get; set; }
+    public EnvironmentId? EnvironmentId { get; set; }
 
     /// <summary>子进程启动目录</summary>
     public string? SpawnDir { get; set; }

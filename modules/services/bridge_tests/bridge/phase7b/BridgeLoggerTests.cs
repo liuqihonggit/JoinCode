@@ -7,7 +7,7 @@ public sealed class NullBridgeLoggerTests {
         IBridgeLogger logger = new NullBridgeLogger();
 
         // 所有方法调用不应抛异常
-        logger.PrintBanner(new BridgeConfig(), "env1");
+        logger.PrintBanner(new BridgeConfig(), EnvironmentId.From("env1"));
         logger.UpdateIdleStatus();
         logger.UpdateReconnectingStatus("5s", "10s");
         logger.UpdateSessionStatus(SessionId.From("session1"), "1m", BridgeSessionActivity.Thinking, []);

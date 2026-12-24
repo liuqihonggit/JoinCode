@@ -9,7 +9,7 @@ namespace Core.Bridge;
 /// </summary>
 public interface IBridgeLogger {
     /// <summary>打印启动横幅</summary>
-    void PrintBanner(BridgeConfig config, string environmentId);
+    void PrintBanner(BridgeConfig config, EnvironmentId environmentId);
 
     /// <summary>更新空闲状态</summary>
     void UpdateIdleStatus();
@@ -65,7 +65,7 @@ public interface IBridgeLogger {
 /// </summary>
 public sealed class NullBridgeLogger : IBridgeLogger {
     /// <summary>打印启动横幅 — 空实现</summary>
-    public void PrintBanner(BridgeConfig config, string environmentId) { }
+    public void PrintBanner(BridgeConfig config, EnvironmentId environmentId) { }
     /// <summary>更新空闲状态 — 空实现</summary>
     public void UpdateIdleStatus() { }
     /// <summary>更新重连中状态 — 空实现</summary>
@@ -114,7 +114,7 @@ public sealed class HeadlessBridgeLogger : IBridgeLogger {
     }
 
     /// <summary>打印启动横幅</summary>
-    public void PrintBanner(BridgeConfig config, string environmentId)
+    public void PrintBanner(BridgeConfig config, EnvironmentId environmentId)
         => _log($"registered environmentId={environmentId} dir={config.Dir} spawnMode={config.SpawnMode.ToValue()} capacity={config.MaxSessions}");
 
     /// <summary>添加会话</summary>

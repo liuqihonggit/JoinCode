@@ -7,9 +7,9 @@ public sealed partial class BridgeMainTests {
     [Fact]
     public void BridgeCreateSessionRequest_RequiredFields() {
         var req = new BridgeCreateSessionRequest {
-            EnvironmentId = "env-123",
+            EnvironmentId = EnvironmentId.From("env-123"),
         };
-        Assert.Equal("env-123", req.EnvironmentId);
+        Assert.Equal(EnvironmentId.From("env-123"), req.EnvironmentId);
         Assert.Null(req.Title);
         Assert.Null(req.GitRepoUrl);
         Assert.Null(req.Branch);
@@ -19,13 +19,13 @@ public sealed partial class BridgeMainTests {
     [Fact]
     public void BridgeCreateSessionRequest_AllFields() {
         var req = new BridgeCreateSessionRequest {
-            EnvironmentId = "env-456",
+            EnvironmentId = EnvironmentId.From("env-456"),
             Title = "test-session",
             GitRepoUrl = "https://github.com/test/repo",
             Branch = "main",
             PermissionMode = "auto-accept",
         };
-        Assert.Equal("env-456", req.EnvironmentId);
+        Assert.Equal(EnvironmentId.From("env-456"), req.EnvironmentId);
         Assert.Equal("test-session", req.Title);
         Assert.Equal("https://github.com/test/repo", req.GitRepoUrl);
         Assert.Equal("main", req.Branch);

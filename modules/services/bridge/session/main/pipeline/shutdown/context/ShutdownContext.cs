@@ -12,7 +12,7 @@ public sealed class ShutdownContext : IPipelineContext {
     public bool FatalExit { get; init; }
 
     /// <summary>环境 ID</summary>
-    public string? EnvironmentId { get; init; }
+    public EnvironmentId? EnvironmentId { get; init; }
 
     /// <summary>子进程派生模式</summary>
     public BridgeSpawnMode SpawnMode { get; init; }

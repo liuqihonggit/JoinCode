@@ -119,7 +119,7 @@ public sealed class FaultInjectionBridgeApiClient : IDisposable {
     /// <param name="ct">取消令牌</param>
     /// <param name="reclaimOlderThanMs">回收超过此毫秒的旧工作项(可选)</param>
     /// <returns>工作项,无工作时返回 null</returns>
-    public Task<BridgeWorkItem?> PollForWorkAsync(string environmentId, CancellationToken ct, int? reclaimOlderThanMs = null) {
+    public Task<BridgeWorkItem?> PollForWorkAsync(EnvironmentId environmentId, CancellationToken ct, int? reclaimOlderThanMs = null) {
         CheckFault("pollForWork");
         return _inner.PollForWorkAsync(environmentId, ct, reclaimOlderThanMs);
     }
@@ -143,7 +143,7 @@ public sealed class FaultInjectionBridgeApiClient : IDisposable {
     /// <param name="sessionId">会话标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>重连响应,失败时返回 null</returns>
-    public Task<BridgeReconnectResponse?> ReconnectSessionAsync(string environmentId, SessionId sessionId, CancellationToken ct) {
+    public Task<BridgeReconnectResponse?> ReconnectSessionAsync(EnvironmentId environmentId, SessionId sessionId, CancellationToken ct) {
         CheckFault("reconnectSession");
         return _inner.ReconnectSessionAsync(environmentId, sessionId, ct);
     }
@@ -157,7 +157,7 @@ public sealed class FaultInjectionBridgeApiClient : IDisposable {
     /// <param name="ct">取消令牌</param>
     /// <returns>心跳响应,失败时返回 null</returns>
     public Task<BridgeHeartbeatResponse?> HeartbeatWorkAsync(
-        string environmentId, string workId, string? sessionToken = null, CancellationToken ct = default) {
+        EnvironmentId environmentId, string workId, string? sessionToken = null, CancellationToken ct = default) {
         CheckFault("heartbeatWork");
         return _inner.HeartbeatWorkAsync(environmentId, workId, sessionToken, ct);
     }

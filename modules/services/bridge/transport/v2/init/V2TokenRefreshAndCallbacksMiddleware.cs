@@ -101,7 +101,7 @@ internal sealed partial class V2TokenRefreshAndCallbacksMiddleware : ServiceEnti
         BridgeTokenRefreshScheduler refresh) =>
         new(
             new V2BridgeSessionContext {
-                Session = new BridgeSessionInfo { SessionId = sessionId, EnvironmentId = string.Empty, SessionIngressUrl = credentials.ApiBaseUrl },
+                Session = new BridgeSessionInfo { SessionId = sessionId, EnvironmentId = EnvironmentId.Empty, SessionIngressUrl = credentials.ApiBaseUrl },
                 State = state,
                 Parameters = ctx.Parameters,
             },

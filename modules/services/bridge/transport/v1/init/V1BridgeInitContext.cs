@@ -21,11 +21,11 @@ public sealed class V1BridgeInitContext : ITokenValidationContext, INullCheckCon
     /// <summary>先前的崩溃恢复指针</summary>
     public BridgePointer? PriorPointer { get; set; }
     /// <summary>先前会话的环境 ID</summary>
-    public string? PriorSessionEnvId { get; set; }
+    public EnvironmentId? PriorSessionEnvId { get; set; }
     /// <summary>桥 API 客户端</summary>
     public BridgeApiClient? ApiClient { get; set; }
     /// <summary>环境 ID</summary>
-    public string? EnvironmentId { get; set; }
+    public EnvironmentId? EnvironmentId { get; set; }
     /// <summary>环境密钥</summary>
     public string? EnvironmentSecret { get; set; }
     /// <summary>会话入口 URL</summary>

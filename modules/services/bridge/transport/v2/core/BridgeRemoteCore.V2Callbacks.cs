@@ -121,7 +121,7 @@ public static partial class BridgeRemoteCore {
     /// </summary>
     internal static async Task<bool> ReconnectEnvironmentWithSessionAsync(
         SessionId sessionId,
-        string environmentId,
+        EnvironmentId environmentId,
         BridgeCoreParams parameters,
         BridgeApiClient apiClient,
         HttpClient httpClient,
@@ -214,7 +214,7 @@ public static partial class BridgeRemoteCore {
     }
 
     private static async Task<BridgeEnvironmentRegistrationResponse?> RegisterEnvironmentForReconnectAsync(
-        BridgeCoreParams parameters, string environmentId, BridgeApiClient apiClient, ILogger? logger, CancellationToken ct) {
+        BridgeCoreParams parameters, EnvironmentId environmentId, BridgeApiClient apiClient, ILogger? logger, CancellationToken ct) {
         // 传递 reuseEnvironmentId 让服务器尝试复活同一环境
         var bridgeConfig = new BridgeEnvironmentRegistration {
             BridgeId = Guid.NewGuid().ToString("N"),
@@ -247,7 +247,7 @@ public static partial class BridgeRemoteCore {
     }
 
     private static async Task<bool> TryReconnectSessionInPlaceAsync(
-        string environmentId, SessionId sessionId, V1ReconnectState reconnectState, HttpClient httpClient, ILogger? logger, CancellationToken ct) {
+        EnvironmentId environmentId, SessionId sessionId, V1ReconnectState reconnectState, HttpClient httpClient, ILogger? logger, CancellationToken ct) {
         try {
             var result = await BridgeSessionApi.ReconnectSessionAsync(
                 reconnectState.EnvironmentId, sessionId, httpClient, ct).ConfigureAwait(false);

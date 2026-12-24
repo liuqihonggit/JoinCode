@@ -57,7 +57,7 @@ public sealed class BridgeInitState {
 /// </summary>
 internal sealed class V1ReconnectState {
     /// <summary>环境 ID</summary>
-    public string EnvironmentId;
+    public EnvironmentId EnvironmentId;
     /// <summary>环境密钥</summary>
     public string EnvironmentSecret;
     /// <summary>会话 ID</summary>
@@ -71,7 +71,7 @@ internal sealed class V1ReconnectState {
     /// <param name="environmentId">环境 ID</param>
     /// <param name="environmentSecret">环境密钥</param>
     /// <param name="sessionId">会话 ID</param>
-    public V1ReconnectState(string environmentId, string environmentSecret, SessionId sessionId) {
+    public V1ReconnectState(EnvironmentId environmentId, string environmentSecret, SessionId sessionId) {
         EnvironmentId = environmentId;
         EnvironmentSecret = environmentSecret;
         SessionId = sessionId;

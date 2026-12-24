@@ -84,7 +84,7 @@ public sealed class BridgeGateCoreDispatchMiddleware : IBridgeInitGateMiddleware
             SessionIngressUrl = BridgeInit.ResolveSessionIngressUrl(baseUrl),
             WorkerType = "tengu",
             GetAccessToken = ctx.GetAccessToken,
-            CreateSession = (envId, sessionTitle, gitRepoUrl, token, cts) =>
+            CreateSession = (EnvironmentId envId, string sessionTitle, string? gitRepoUrl, string token, CancellationToken cts) =>
                 BridgeInit.CreateSessionViaApiAsync(baseUrl, token, envId, sessionTitle, httpClient, cts),
             ArchiveSession = (sid, cts) =>
                 BridgeSessionApi.ArchiveAsync(SessionId.From(sid), baseUrl, ctx.GetAccessToken() ?? throw new InvalidOperationException("AccessToken is not available."),

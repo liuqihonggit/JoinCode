@@ -724,6 +724,49 @@ public sealed class TypedIdJsonContractTests {
         parsed.Should().Be(SpanId.From("span-y"));
         SpanId.New().Value.Should().HaveLength(16);
     }
+
+    internal sealed record EnvironmentRef {
+        public EnvironmentId EnvironmentId { get; init; } = EnvironmentId.Empty;
+        public EnvironmentId? OptionalEnvironmentId { get; init; }
+    }
+
+    [Fact]
+    public void EnvironmentId_Serializes_AsBareString() {
+        var dto = new EnvironmentRef { EnvironmentId = EnvironmentId.From("env-123"), OptionalEnvironmentId = null };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.EnvironmentRef);
+        json.Should().Be("""{"environmentId":"env-123","optionalEnvironmentId":null}""");
+    }
+
+    [Fact]
+    public void EnvironmentId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"environmentId":"env-1","optionalEnvironmentId":"env-2"}""", PaneIdTestJsonContext.Default.EnvironmentRef);
+        dto.Should().NotBeNull();
+        dto.EnvironmentId.Should().Be(EnvironmentId.From("env-1"));
+        dto.OptionalEnvironmentId.Should().Be(EnvironmentId.From("env-2"));
+        var empty = JsonSerializer.Deserialize("""{"environmentId":"","optionalEnvironmentId":null}""", PaneIdTestJsonContext.Default.EnvironmentRef);
+        empty!.EnvironmentId.Should().Be(EnvironmentId.Empty);
+        empty.OptionalEnvironmentId.Should().BeNull();
+    }
+
+    [Fact]
+    public void EnvironmentId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"environmentId":123}""", PaneIdTestJsonContext.Default.EnvironmentRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void EnvironmentId_FromParseTryParse_NormalizesBlank() {
+        EnvironmentId.From(null).Should().Be(EnvironmentId.Empty);
+        EnvironmentId.From(" ").Should().Be(EnvironmentId.Empty);
+        EnvironmentId.Parse("env-x").ToString().Should().Be("env-x");
+        var parseBlank = () => EnvironmentId.Parse(" ");
+        parseBlank.Should().Throw<ArgumentException>();
+        EnvironmentId.TryParse(null, out _).Should().BeFalse();
+        EnvironmentId.TryParse(" ", out _).Should().BeFalse();
+        EnvironmentId.TryParse("env-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(EnvironmentId.From("env-y"));
+        EnvironmentId.New().Value.Should().HaveLength(32);
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -745,4 +788,5 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.BuildRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.WorkflowRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.SpanRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.EnvironmentRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

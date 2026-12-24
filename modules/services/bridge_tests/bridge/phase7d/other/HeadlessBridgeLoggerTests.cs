@@ -22,7 +22,7 @@ public sealed partial class BridgeMainTests {
             SpawnMode = BridgeSpawnMode.SameDir,
             MaxSessions = 5,
         };
-        logger.PrintBanner(config, "env-123");
+        logger.PrintBanner(config, EnvironmentId.From("env-123"));
 
         Assert.Single(messages);
         Assert.Contains("env-123", messages[0]);

@@ -10,7 +10,7 @@ namespace Bridge.Tests.Phase7D;
 internal sealed class TestBridgeLogger : IBridgeLogger {
     public Action<SessionId, string>? OnSetSessionTitle { get; init; }
 
-    public void PrintBanner(BridgeConfig config, string environmentId) { }
+    public void PrintBanner(BridgeConfig config, EnvironmentId environmentId) { }
     public void UpdateIdleStatus() { }
     public void UpdateReconnectingStatus(string delayStr, string elapsedStr) { }
     public void UpdateSessionStatus(SessionId sessionId, string elapsed, BridgeSessionActivity activity, IReadOnlyList<string> trail) { }

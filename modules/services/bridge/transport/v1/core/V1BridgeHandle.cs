@@ -27,7 +27,7 @@ internal sealed class V1BridgeHandle : IReplBridgeHandle {
     public SessionId SessionId { get; }
 
     /// <summary>环境标识</summary>
-    public string EnvironmentId { get; }
+    public EnvironmentId EnvironmentId { get; }
 
     /// <summary>会话入口 URL</summary>
     public string SessionIngressUrl { get; }

@@ -18,7 +18,7 @@ public sealed class BridgeRunContext : PipelineContextBase {
     /// <summary>恢复会话 ID</summary>
     public SessionId? ResumeSessionId { get; set; }
     /// <summary>复用环境 ID</summary>
-    public string? ReuseEnvironmentId { get; set; }
+    public EnvironmentId? ReuseEnvironmentId { get; set; }
     /// <summary>恢复指针目录</summary>
     public string? ResumePointerDir { get; set; }
     /// <summary>是否处于恢复模式</summary>

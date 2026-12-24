@@ -28,7 +28,7 @@ public sealed class BridgePointer {
 
     /// <summary>环境 ID</summary>
     [JsonPropertyName("environmentId")]
-    public required string EnvironmentId { get; init; }
+    public required EnvironmentId EnvironmentId { get; init; }
 
     /// <summary>指针来源（BridgePointerSource.ToValue()）</summary>
     [JsonPropertyName("source")]

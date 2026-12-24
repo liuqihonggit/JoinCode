@@ -19,7 +19,7 @@ internal sealed class BridgeWorkApiClient {
     }
 
     /// <summary>ACK 工作 — 吞咽异常仅记录警告</summary>
-    public async Task AckWorkAsync(string? environmentId, string workId, string sessionToken, CancellationToken ct) {
+    public async Task AckWorkAsync(EnvironmentId? environmentId, string workId, string sessionToken, CancellationToken ct) {
         try {
             await _apiClient.AcknowledgeWorkAsync(
                 environmentId ?? throw new InvalidOperationException("EnvironmentId not set"), workId, sessionToken, ct).ConfigureAwait(false);
@@ -29,7 +29,7 @@ internal sealed class BridgeWorkApiClient {
     }
 
     /// <summary>带重试的停止工作 — 最多重试 3 次,指数退避</summary>
-    public async Task StopWorkWithRetryAsync(string? environmentId, string workId, CancellationToken ct, int baseDelayMs = 1000) {
+    public async Task StopWorkWithRetryAsync(EnvironmentId? environmentId, string workId, CancellationToken ct, int baseDelayMs = 1000) {
         if (environmentId is null) return;
 
         for (var attempt = 0; attempt < 3; attempt++) {
@@ -51,7 +51,7 @@ internal sealed class BridgeWorkApiClient {
     }
 
     /// <summary>单次停止工作 + 吞咽异常</summary>
-    public async Task SafeStopWorkAsync(string? environmentId, string workId, CancellationToken ct) {
+    public async Task SafeStopWorkAsync(EnvironmentId? environmentId, string workId, CancellationToken ct) {
         if (environmentId is null) return;
         try {
             await _apiClient.StopWorkAsync(environmentId, workId, ct).ConfigureAwait(false);

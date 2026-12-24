@@ -25,19 +25,19 @@ public sealed class BridgeStatusUtilTests {
 
     [Fact]
     public void BuildBridgeConnectUrl_ReturnsCorrectUrl() {
-        var url = BridgeStatusUtil.BuildBridgeConnectUrl("env123");
+        var url = BridgeStatusUtil.BuildBridgeConnectUrl(EnvironmentId.From("env123"));
         Assert.Equal("https://claude.ai/bridge/env123", url);
     }
 
     [Fact]
     public void BuildBridgeConnectUrl_WithCustomIngress_ReturnsCorrectUrl() {
-        var url = BridgeStatusUtil.BuildBridgeConnectUrl("env123", "https://custom.api.com");
+        var url = BridgeStatusUtil.BuildBridgeConnectUrl(EnvironmentId.From("env123"), "https://custom.api.com");
         Assert.Equal("https://custom.api.com/bridge/env123", url);
     }
 
     [Fact]
     public void BuildBridgeSessionUrl_ReturnsCorrectUrl() {
-        var url = BridgeStatusUtil.BuildBridgeSessionUrl(SessionId.From("sess1"), "env123");
+        var url = BridgeStatusUtil.BuildBridgeSessionUrl(SessionId.From("sess1"), EnvironmentId.From("env123"));
         Assert.Equal("https://claude.ai/bridge/env123/sess1", url);
     }
 

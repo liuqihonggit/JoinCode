@@ -50,7 +50,7 @@ public sealed class BridgeHandleTests {
     /// <summary>测试用桥句柄</summary>
     private sealed class TestBridgeHandle : IReplBridgeHandle {
         public required SessionId SessionId { get; init; }
-        public string EnvironmentId { get; } = string.Empty;
+        public EnvironmentId EnvironmentId { get; } = EnvironmentId.Empty;
         public string SessionIngressUrl { get; } = string.Empty;
         public JoinCode.Transport.Bridge.BridgeState State => JoinCode.Transport.Bridge.BridgeState.Connected;
         public void WriteMessages(string[] messages) { }

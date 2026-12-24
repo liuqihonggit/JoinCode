@@ -25,7 +25,7 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
     public bool IsRunning => _run.IsRunning != 0;
 
     /// <summary>当前已注册的 Bridge 环境标识</summary>
-    public string? CurrentEnvironmentId => _run.EnvironmentId;
+    public EnvironmentId? CurrentEnvironmentId => _run.EnvironmentId;
 
     /// <summary>当前工作项关联的会话标识</summary>
     public string? CurrentSessionId => _run.CurrentSessionId;
@@ -135,7 +135,7 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
     /// 环境已在外部注册，直接使用 environmentId + environmentSecret 开始轮询
     /// </summary>
     public bool StartWithExistingEnvironment(
-        string environmentId,
+        EnvironmentId environmentId,
         string environmentSecret,
         CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(environmentId);

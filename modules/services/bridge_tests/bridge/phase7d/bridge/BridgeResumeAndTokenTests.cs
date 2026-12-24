@@ -57,7 +57,7 @@ public sealed partial class BridgeMainTests {
 
         await pointerService.WriteAsync("C:\\test", new BridgePointer {
             SessionId = SessionId.From("existing-session"),
-            EnvironmentId = "env-123",
+            EnvironmentId = EnvironmentId.From("env-123"),
             Source = BridgePointerSource.Standalone.ToValue(),
         }).ConfigureAwait(true);
 
@@ -91,7 +91,7 @@ public sealed partial class BridgeMainTests {
 
     [Fact]
     public void TokenRefresh_V2Session_CallsReconnectSession() {
-        string? reconnectedEnvId = null;
+        EnvironmentId? reconnectedEnvId = null;
         string? reconnectedSessionId = null;
         var deps = new BridgeMainDeps {
             ApiClient = BridgeTestHelperMethods.CreateMockApiClient(),

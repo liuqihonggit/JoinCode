@@ -76,7 +76,7 @@ public class TeamToolHandlersDiagnosticTests {
 
     [Fact]
     public void BuildTeamNotFoundDiagnostic_ReturnsCorrectStructure() {
-        var diag = TeamToolHandlers.BuildTeamNotFoundDiagnostic("team-123");
+        var diag = TeamToolHandlers.BuildTeamNotFoundDiagnostic(TeamId.From("team-123"));
         diag.Reason.Should().Be("Team not found");
         diag.FormattedMessage.Should().Be(L.T(StringKey.TeamNotFound, "team-123"));
         diag.Details.Should().Contain(d => d.Key == "TeamId" && d.Value == "team-123");

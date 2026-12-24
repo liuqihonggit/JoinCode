@@ -43,14 +43,14 @@ public sealed partial class SubAgentControlToolHandlers : ServiceEntity {
         CancellationToken cancellationToken = default) {
         return options.Action switch {
             "list" => await ListAsync(cancellationToken).ConfigureAwait(false),
-            "pause" => await PauseAsync(options.Id, cancellationToken).ConfigureAwait(false),
-            "resume" => await ResumeAsync(options.Id, cancellationToken).ConfigureAwait(false),
-            "stop" => await StopAsync(options.Id, cancellationToken).ConfigureAwait(false),
+            "pause" => await PauseAsync(AgentId.From(options.Id), cancellationToken).ConfigureAwait(false),
+            "resume" => await ResumeAsync(AgentId.From(options.Id), cancellationToken).ConfigureAwait(false),
+            "stop" => await StopAsync(AgentId.From(options.Id), cancellationToken).ConfigureAwait(false),
             "pause_all" => await PauseAllAsync(cancellationToken).ConfigureAwait(false),
             "resume_all" => await ResumeAllAsync(cancellationToken).ConfigureAwait(false),
             "stop_all" => await StopAllAsync(cancellationToken).ConfigureAwait(false),
             "clean" => await CleanAsync(cancellationToken).ConfigureAwait(false),
-            "resume_from_transcript" => await ResumeFromTranscriptAsync(options.Id, options.Prompt, cancellationToken).ConfigureAwait(false),
+            "resume_from_transcript" => await ResumeFromTranscriptAsync(AgentId.From(options.Id), options.Prompt, cancellationToken).ConfigureAwait(false),
             "resume_all_from_transcript" => await ResumeAllFromTranscriptAsync(options.Prompt, cancellationToken).ConfigureAwait(false),
             _ => ToolResultBuilder.Error().WithText($"未知 action: {options.Action}，有效值: list/pause/resume/stop/pause_all/resume_all/stop_all/clean/resume_from_transcript/resume_all_from_transcript").Build()
         };
@@ -66,21 +66,21 @@ public sealed partial class SubAgentControlToolHandlers : ServiceEntity {
     }
 
     /// <summary>暂停指定子代理 — 委托 InterruptTeammateAsync（teammate 进 idle 等 next prompt）</summary>
-    private async Task<ToolResult> PauseAsync(string? agentId, CancellationToken ct) {
-        if (string.IsNullOrEmpty(agentId))
+    private async Task<ToolResult> PauseAsync(AgentId? agentId, CancellationToken ct) {
+        if (agentId is null || agentId.Value.IsEmpty)
             return ToolResultBuilder.Error().WithText("pause 需要 id 参数").Build();
         if (_teammateExecutor is null)
             return ToolResultBuilder.Error().WithText("teammate 执行器未注入，暂停不可用").Build();
-        var ok = await _teammateExecutor.InterruptTeammateAsync(agentId, ct).ConfigureAwait(false);
+        var ok = await _teammateExecutor.InterruptTeammateAsync(TeammateId.From(agentId.Value.Value), ct).ConfigureAwait(false);
         return ok ? ToolResultBuilder.Success().WithText($"子代理 {agentId} 已暂停（进 idle 等 next prompt）").Build()
                   : ToolResultBuilder.Error().WithText($"暂停失败：子代理 {agentId} 不存在或非 teammate 路径").Build();
     }
 
     /// <summary>恢复指定子代理 — 委托 ForwardUserInputToAgentAsync（转发空消息唤醒 idle teammate）</summary>
-    private async Task<ToolResult> ResumeAsync(string? agentId, CancellationToken ct) {
-        if (string.IsNullOrEmpty(agentId))
+    private async Task<ToolResult> ResumeAsync(AgentId? agentId, CancellationToken ct) {
+        if (agentId is null || agentId.Value.IsEmpty)
             return ToolResultBuilder.Error().WithText("resume 需要 id 参数").Build();
-        var ok = await _agentService.ForwardUserInputToAgentAsync(agentId, string.Empty, ct).ConfigureAwait(false);
+        var ok = await _agentService.ForwardUserInputToAgentAsync(agentId.Value, string.Empty, ct).ConfigureAwait(false);
         return ok ? ToolResultBuilder.Success().WithText($"子代理 {agentId} 已恢复").Build()
                   : ToolResultBuilder.Error().WithText($"恢复失败：子代理 {agentId} 不存在").Build();
     }
@@ -92,7 +92,7 @@ public sealed partial class SubAgentControlToolHandlers : ServiceEntity {
         var agents = await _agentService.GetRunningAgentsAsync(ct).ConfigureAwait(false);
         var count = 0;
         foreach (var agent in agents) {
-            if (await _teammateExecutor.InterruptTeammateAsync(agent.Id, ct).ConfigureAwait(false))
+            if (await _teammateExecutor.InterruptTeammateAsync(TeammateId.From(agent.Id), ct).ConfigureAwait(false))
                 count++;
         }
         return ToolResultBuilder.Success().WithText($"已暂停 {count} 个子代理").Build();
@@ -103,17 +103,17 @@ public sealed partial class SubAgentControlToolHandlers : ServiceEntity {
         var agents = await _agentService.GetRunningAgentsAsync(ct).ConfigureAwait(false);
         var count = 0;
         foreach (var agent in agents) {
-            if (await _agentService.ForwardUserInputToAgentAsync(agent.Id, string.Empty, ct).ConfigureAwait(false))
+            if (await _agentService.ForwardUserInputToAgentAsync(AgentId.From(agent.Id), string.Empty, ct).ConfigureAwait(false))
                 count++;
         }
         return ToolResultBuilder.Success().WithText($"已恢复 {count} 个子代理").Build();
     }
 
     /// <summary>终止指定子代理 — 委托 StopAgentAsync（终止性，不可恢复）</summary>
-    private async Task<ToolResult> StopAsync(string? agentId, CancellationToken ct) {
-        if (string.IsNullOrEmpty(agentId))
+    private async Task<ToolResult> StopAsync(AgentId? agentId, CancellationToken ct) {
+        if (agentId is null || agentId.Value.IsEmpty)
             return ToolResultBuilder.Error().WithText("stop 需要 id 参数").Build();
-        var ok = await _agentService.StopAgentAsync(agentId, ct).ConfigureAwait(false);
+        var ok = await _agentService.StopAgentAsync(agentId.Value, ct).ConfigureAwait(false);
         return ok ? ToolResultBuilder.Success().WithText($"子代理 {agentId} 已终止").Build()
                    : ToolResultBuilder.Error().WithText($"终止失败：子代理 {agentId} 不存在").Build();
     }
@@ -123,7 +123,7 @@ public sealed partial class SubAgentControlToolHandlers : ServiceEntity {
         var agents = await _agentService.GetRunningAgentsAsync(ct).ConfigureAwait(false);
         var count = 0;
         foreach (var agent in agents) {
-            if (await _agentService.StopAgentAsync(agent.Id, ct).ConfigureAwait(false))
+            if (await _agentService.StopAgentAsync(AgentId.From(agent.Id), ct).ConfigureAwait(false))
                 count++;
         }
         return ToolResultBuilder.Success().WithText($"已终止 {count} 个子代理").Build();
@@ -139,13 +139,13 @@ public sealed partial class SubAgentControlToolHandlers : ServiceEntity {
     }
 
     /// <summary>从 transcript 恢复单个子代理 — 加载历史对话+工具记录，重新 spawn 带历史的子代理</summary>
-    private async Task<ToolResult> ResumeFromTranscriptAsync(string? agentId, string? prompt, CancellationToken ct) {
-        if (string.IsNullOrEmpty(agentId))
+    private async Task<ToolResult> ResumeFromTranscriptAsync(AgentId? agentId, string? prompt, CancellationToken ct) {
+        if (agentId is null || agentId.Value.IsEmpty)
             return ToolResultBuilder.Error().WithText("resume_from_transcript 需要 id 参数").Build();
         var resumePrompt = string.IsNullOrEmpty(prompt) ? "请继续执行你之前被中断的任务" : prompt;
         try {
             var info = await _agentService.ResumeAgentAsync(new AgentResumeOptions {
-                AgentId = agentId,
+                AgentId = agentId.Value,
                 NewPrompt = resumePrompt,
                 RunInBackground = true,
             }, ct).ConfigureAwait(false);

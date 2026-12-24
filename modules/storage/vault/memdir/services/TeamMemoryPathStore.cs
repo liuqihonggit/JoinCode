@@ -6,7 +6,7 @@ namespace Core.Memdir;
 internal sealed class TeamMemoryPathStore {
     private readonly Dictionary<TeamMemoryPathKey, TeamMemoryPath> _teamMemoryPaths = new();
 
-    private readonly record struct TeamMemoryPathKey(string TeamId, string Path);
+    private readonly record struct TeamMemoryPathKey(TeamId TeamId, string Path);
     private readonly IPersistencePipeline? _persistencePipeline;
     private readonly IFileSystem? _fs;
     private readonly ILogger? _logger;
@@ -29,7 +29,7 @@ internal sealed class TeamMemoryPathStore {
     /// <summary>
     /// 添加团队内存路径 — 移除已存在的相同路径后重新插入并持久化
     /// </summary>
-    public async Task AddTeamMemoryPathCoreAsync(string teamId, string path, bool isShared, List<string>? allowedAgents, CancellationToken ct) {
+    public async Task AddTeamMemoryPathCoreAsync(TeamId teamId, string path, bool isShared, List<string>? allowedAgents, CancellationToken ct) {
         await EnsureTeamPathsLoadedAsync(ct).ConfigureAwait(false);
         // 移除已存在的相同路径
         _teamMemoryPaths.Remove(new TeamMemoryPathKey(teamId, path));
@@ -48,7 +48,7 @@ internal sealed class TeamMemoryPathStore {
     /// <summary>
     /// 获取团队内存路径列表 — 按 teamId 过滤（null 或空则返回全部）
     /// </summary>
-    public async Task<List<TeamMemoryPath>> GetTeamMemoryPathsCoreAsync(string? teamId, CancellationToken ct) {
+    public async Task<List<TeamMemoryPath>> GetTeamMemoryPathsCoreAsync(TeamId? teamId, CancellationToken ct) {
         await EnsureTeamPathsLoadedAsync(ct).ConfigureAwait(false);
         return GetTeamMemoryPathsCore(teamId);
     }
@@ -56,10 +56,10 @@ internal sealed class TeamMemoryPathStore {
     /// <summary>
     /// 同步获取团队内存路径列表（无加载检查，调用方需先 EnsureTeamPathsLoadedAsync）
     /// </summary>
-    public List<TeamMemoryPath> GetTeamMemoryPathsCore(string? teamId) {
+    public List<TeamMemoryPath> GetTeamMemoryPathsCore(TeamId? teamId) {
         var paths = _teamMemoryPaths.Values.AsEnumerable();
 
-        if (!string.IsNullOrEmpty(teamId)) {
+        if (teamId is { IsEmpty: false }) {
             paths = paths.Where(p => p.TeamId == teamId);
         }
 
@@ -69,7 +69,7 @@ internal sealed class TeamMemoryPathStore {
     /// <summary>
     /// 移除团队内存路径 — 成功移除后持久化
     /// </summary>
-    public async Task<bool> RemoveTeamMemoryPathCoreAsync(string teamId, string path, CancellationToken ct) {
+    public async Task<bool> RemoveTeamMemoryPathCoreAsync(TeamId teamId, string path, CancellationToken ct) {
         await EnsureTeamPathsLoadedAsync(ct).ConfigureAwait(false);
         var removed = _teamMemoryPaths.Remove(new TeamMemoryPathKey(teamId, path));
         if (removed) {

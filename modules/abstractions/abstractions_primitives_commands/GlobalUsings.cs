@@ -1,6 +1,7 @@
 global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.ChatCommands;
 global using JoinCode.Abstractions.Commands;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Utils;
 global using System.Collections.Frozen;
 global using System.ComponentModel.DataAnnotations;

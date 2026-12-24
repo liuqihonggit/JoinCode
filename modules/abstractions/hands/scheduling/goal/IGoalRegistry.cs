@@ -16,10 +16,10 @@ public interface IGoalRegistry : IRegistry {
     Task<IReadOnlyList<GoalState>> ListActiveGoalsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>获取指定目标引擎</summary>
-    IGoalEngine? GetEngine(string goalId);
+    IGoalEngine? GetEngine(GoalId goalId);
 
     /// <summary>切换当前活跃目标</summary>
-    bool SetCurrent(string goalId);
+    bool SetCurrent(GoalId goalId);
 
     /// <summary>从持久化恢复所有活跃目标</summary>
     Task RehydrateAllAsync(CancellationToken cancellationToken = default);

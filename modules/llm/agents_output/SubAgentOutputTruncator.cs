@@ -46,7 +46,7 @@ public sealed partial class SubAgentOutputTruncator : ServiceEntity {
     /// <param name="summary">一句话概要（可选），来自 L0 包装</param>
     /// <param name="cancellationToken">取消令牌</param>
     public async Task<SubAgentOutputTruncationResult> TruncateAsync(
-        string agentId,
+        AgentId agentId,
         string output,
         int remainingTokenBudget,
         string? summary = null,
@@ -69,12 +69,12 @@ public sealed partial class SubAgentOutputTruncator : ServiceEntity {
     /// </summary>
     public static int EstimateTokens(string text) => text.Length / CharsPerToken;
 
-    private static string BuildPointer(string agentId, int lineCount, int tokenCount, string? summary, string path) {
+    private static string BuildPointer(AgentId agentId, int lineCount, int tokenCount, string? summary, string path) {
         var summaryPart = string.IsNullOrWhiteSpace(summary) ? "" : $"，概要：{summary}";
         return $"[子智能体 {agentId} 报告 {lineCount}行/{tokenCount}token{summaryPart}。完整存档 {path}，read 查看]";
     }
 
-    private async Task<string> ArchiveAsync(string agentId, string output, CancellationToken cancellationToken) {
+    private async Task<string> ArchiveAsync(AgentId agentId, string output, CancellationToken cancellationToken) {
         if (!_fs.DirectoryExists(_archiveDir))
             _fs.CreateDirectory(_archiveDir);
 
@@ -136,9 +136,10 @@ public sealed partial class SubAgentOutputTruncator : ServiceEntity {
     /// <summary>文件名非法字符集（缓存避免每次调用 Path.GetInvalidFileNameChars + Array.IndexOf 的 O(n²) 开销）</summary>
     private static readonly FrozenSet<char> InvalidFileNameChars = FrozenSet.Create(Path.GetInvalidFileNameChars());
 
-    private static string SanitizeAgentId(string agentId) {
-        var sb = new StringBuilder(agentId.Length);
-        foreach (var c in agentId)
+    private static string SanitizeAgentId(AgentId agentId) {
+        var value = agentId.Value;
+        var sb = new StringBuilder(value.Length);
+        foreach (var c in value)
             sb.Append(InvalidFileNameChars.Contains(c) ? '_' : c);
         return sb.ToString();
     }

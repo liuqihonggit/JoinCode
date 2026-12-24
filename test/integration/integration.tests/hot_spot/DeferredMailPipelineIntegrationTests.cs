@@ -47,16 +47,16 @@ public sealed class DeferredMailPipelineIntegrationTests {
             JoinCode.Abstractions.Models.Agent.MailMarker.TestFileConflict);
         await reporter.ReportModifyIntentsAsync(WorkerId, CaptainId, [intent]);
 
-        var immature = deferredMailService.TickTurns(CaptainId);
+        var immature = deferredMailService.TickTurns(AgentId.From(CaptainId));
         Assert.Empty(immature);
 
-        var consumed = deferredMailService.FlushOnTaskEnd(CaptainId);
+        var consumed = deferredMailService.FlushOnTaskEnd(AgentId.From(CaptainId));
         Assert.Single(consumed);
         Assert.Equal(JoinCode.Abstractions.Models.Agent.MailMarker.TestFileConflict, consumed[0].Marker);
         Assert.Equal(CaptainId, consumed[0].To);
         Assert.Equal(WorkerId, consumed[0].From);
 
-        var afterConsume = deferredMailService.FlushOnTaskEnd(CaptainId);
+        var afterConsume = deferredMailService.FlushOnTaskEnd(AgentId.From(CaptainId));
         Assert.Empty(afterConsume);
     }
 
@@ -78,9 +78,9 @@ public sealed class DeferredMailPipelineIntegrationTests {
             JoinCode.Abstractions.Models.Agent.MailMarker.HotFileConflict);
         await reporter.ReportModifyIntentsAsync(WorkerId, CaptainId, [intent]);
 
-        mailbox.Verify(m => m.SendAsync(CaptainId, It.IsAny<JoinCode.Abstractions.Models.Agent.CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Once);
+        mailbox.Verify(m => m.SendAsync(AgentId.From(CaptainId), It.IsAny<JoinCode.Abstractions.Models.Agent.CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Once);
 
-        var deferred = deferredMailService.FlushOnTaskEnd(CaptainId);
+        var deferred = deferredMailService.FlushOnTaskEnd(AgentId.From(CaptainId));
         Assert.Empty(deferred);
     }
 
@@ -103,7 +103,7 @@ public sealed class DeferredMailPipelineIntegrationTests {
             combinedMarker);
         await reporter.ReportModifyIntentsAsync(WorkerId, CaptainId, [intent]);
 
-        var consumed = deferredMailService.FlushOnTaskEnd(CaptainId);
+        var consumed = deferredMailService.FlushOnTaskEnd(AgentId.From(CaptainId));
         Assert.Single(consumed);
         Assert.Equal(combinedMarker, consumed[0].Marker);
         Assert.True(consumed[0].Marker.HasFlag(JoinCode.Abstractions.Models.Agent.MailMarker.TestFileConflict));
@@ -133,7 +133,7 @@ public sealed class DeferredMailPipelineIntegrationTests {
         };
         await reporter.ReportModifyIntentsAsync(WorkerId, CaptainId, intents);
 
-        var testOnly = deferredMailService.FlushOnTaskEnd(CaptainId, JoinCode.Abstractions.Models.Agent.MailMarker.TestFileConflict);
+        var testOnly = deferredMailService.FlushOnTaskEnd(AgentId.From(CaptainId), JoinCode.Abstractions.Models.Agent.MailMarker.TestFileConflict);
         Assert.Single(testOnly);
         Assert.Equal(JoinCode.Abstractions.Models.Agent.MailMarker.TestFileConflict, testOnly[0].Marker);
     }
@@ -156,11 +156,11 @@ public sealed class DeferredMailPipelineIntegrationTests {
         await reporter.ReportModifyIntentsAsync(WorkerId, CaptainId, [intent]);
 
         for (var i = 0; i < 19; i++) {
-            var immature = deferredMailService.TickTurns(CaptainId);
+            var immature = deferredMailService.TickTurns(AgentId.From(CaptainId));
             Assert.Empty(immature);
         }
 
-        var matured = deferredMailService.TickTurns(CaptainId);
+        var matured = deferredMailService.TickTurns(AgentId.From(CaptainId));
         Assert.Single(matured);
         Assert.Equal(JoinCode.Abstractions.Models.Agent.MailMarker.ResourceRefChange, matured[0].Marker);
     }

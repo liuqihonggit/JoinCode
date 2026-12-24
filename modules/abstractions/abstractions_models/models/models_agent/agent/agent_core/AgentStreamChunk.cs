@@ -125,13 +125,13 @@ public sealed class AgentStreamChunk {
     /// <summary>
     /// 智能体 ID
     /// </summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
 
     /// <summary>
     /// 从 ChatStreamEvent 创建 AgentStreamChunk — 主代理走 ChatService 管道时使用此转换
     /// 返回 null 表示该事件类型无对应 AgentStreamChunk（如 Tombstone），调用方应跳过
     /// </summary>
-    public static AgentStreamChunk? FromChatStreamEvent(ChatStreamEvent evt, string agentId) {
+    public static AgentStreamChunk? FromChatStreamEvent(ChatStreamEvent evt, AgentId agentId) {
         return evt.Type switch {
             ChatStreamEventType.Content => new AgentStreamChunk {
                 Type = AgentStreamChunkType.Content,

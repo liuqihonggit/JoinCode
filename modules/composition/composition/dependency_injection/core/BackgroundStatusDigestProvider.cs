@@ -233,10 +233,10 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         if (_shellRegistry is null) return seq;
         var tasks = await _shellRegistry.ListTasksAsync(cancellationToken).ConfigureAwait(false);
         foreach (var task in tasks.Where(t => t.Status is TaskExecutionStatus.Pending or TaskExecutionStatus.Running).OrderBy(t => t.CreatedAt)) {
-            shellTaskIds.Add(task.TaskId);
+            shellTaskIds.Add(task.TaskId.Value);
             var (subject, waitKey) = WaitTarget.FromCommand(task.Command);
-            entries.Add(new DigestEntry(KeyOrFallback(waitKey, $"shell:{task.TaskId}"), subject, task.TaskId,
-                task.Command, task.TaskId, "活跃", task.ActiveElapsed, ToOffset(task.CreatedAt), seq++) {
+            entries.Add(new DigestEntry(KeyOrFallback(waitKey, $"shell:{task.TaskId}"), subject, task.TaskId.Value,
+                task.Command, task.TaskId.Value, "活跃", task.ActiveElapsed, ToOffset(task.CreatedAt), seq++) {
                 InspectHint = "shell_background_list / shell_background_output",
             });
         }
@@ -282,7 +282,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                 : null;
             entries.Add(new DigestEntry(KeyOrFallback(task.WaitKey, $"task:{task.TaskId}"),
                 string.IsNullOrWhiteSpace(task.Subject) ? task.ToolName : task.Subject,
-                task.TaskId, task.ToolName, task.TaskId, "活跃", task.Elapsed, ToOffset(task.StartedAt), seq++, retryNote) {
+                task.TaskId.Value, task.ToolName, task.TaskId.Value, "活跃", task.Elapsed, ToOffset(task.StartedAt), seq++, retryNote) {
                 InspectHint = "tool_task_list / tool_task_output",
             });
         }

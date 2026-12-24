@@ -2,6 +2,7 @@ global using System.Diagnostics.CodeAnalysis;
 global using Core.Agents.Coordinator;
 global using Infrastructure.Pipeline;
 global using JoinCode.Abstractions.Attributes;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Interfaces.Context;
 global using JoinCode.Abstractions.LLM;

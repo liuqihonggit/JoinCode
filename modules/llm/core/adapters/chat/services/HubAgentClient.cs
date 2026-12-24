@@ -11,7 +11,7 @@ public sealed partial class HubAgentClient : IAsyncDisposable {
     private static readonly int MaxSseFailures = FeatureFlagCatalog.GetInt("HubAgentClient.MaxSseFailures"); // yaml默认 3
 
     private readonly HttpClient _httpClient;
-    private readonly string _agentId;
+    private readonly AgentId _agentId;
     private readonly List<string> _capabilities;
     private readonly ILogger<HubAgentClient>? _logger;
     private readonly CancellationTokenSource _cts = new();
@@ -20,7 +20,7 @@ public sealed partial class HubAgentClient : IAsyncDisposable {
     private int _disposed;
 
     /// <summary>当前 Agent 标识符。</summary>
-    public string AgentId => _agentId;
+    public AgentId AgentId => _agentId;
 
     /// <summary>
     /// 构造 HubAgentClient。
@@ -28,8 +28,9 @@ public sealed partial class HubAgentClient : IAsyncDisposable {
     /// <param name="agentId">Agent 标识符（格式：jcc-{PID}-{短GUID}）。</param>
     /// <param name="capabilities">能力标签列表。</param>
     /// <param name="logger">日志记录器（可选）。</param>
-    public HubAgentClient(string agentId, List<string>? capabilities = null, ILogger<HubAgentClient>? logger = null) {
-        _agentId = agentId ?? throw new ArgumentNullException(nameof(agentId));
+    public HubAgentClient(AgentId agentId, List<string>? capabilities = null, ILogger<HubAgentClient>? logger = null) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
+        _agentId = agentId;
         _capabilities = capabilities ?? [];
         _logger = logger;
         _httpClient = new HttpClient { BaseAddress = new Uri(HubEndpoint), Timeout = FeatureFlagCatalog.GetTimeSpan("HubAgentClient.TimeoutMs") };
@@ -274,7 +275,7 @@ public sealed partial class HubAgentClient : IAsyncDisposable {
 public sealed class AgentRegisterRequest {
     /// <summary>Agent 标识符。</summary>
     [JsonPropertyName("agent_id")]
-    public string AgentId { get; init; } = string.Empty;
+    public AgentId AgentId { get; init; } = AgentId.Empty;
 
     /// <summary>能力标签列表。</summary>
     [JsonPropertyName("capabilities")]
@@ -285,14 +286,14 @@ public sealed class AgentRegisterRequest {
 public sealed class AgentUnregisterRequest {
     /// <summary>Agent 标识符。</summary>
     [JsonPropertyName("agent_id")]
-    public string AgentId { get; init; } = string.Empty;
+    public AgentId AgentId { get; init; } = AgentId.Empty;
 }
 
 /// <summary>Agent 心跳请求 DTO（客户端侧）。</summary>
 public sealed class AgentHeartbeatRequest {
     /// <summary>Agent 标识符。</summary>
     [JsonPropertyName("agent_id")]
-    public string AgentId { get; init; } = string.Empty;
+    public AgentId AgentId { get; init; } = AgentId.Empty;
 }
 
 /// <summary>HubAgentClient JSON 序列化上下文。</summary>

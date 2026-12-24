@@ -5,7 +5,7 @@ namespace Core.Agents.Coordinator.Liveness;
 /// </summary>
 public sealed class SubAgentStalledEventArgs : EventArgs {
     /// <summary>卡死的子代理 ID</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
 
     /// <summary>卡死类型</summary>
     public required StallKind Kind { get; init; }
@@ -47,7 +47,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
     private readonly SubAgentLivenessOptions _options;
     private readonly ILogger? _logger;
     private readonly Func<DateTimeOffset> _clock;
-    private volatile ImmutableHamT<string, SubAgentIdleDetector> _detectors = ImmutableHamT<string, SubAgentIdleDetector>.Empty;
+    private volatile ImmutableHamT<AgentId, SubAgentIdleDetector> _detectors = ImmutableHamT<AgentId, SubAgentIdleDetector>.Empty;
     private readonly SubAgentChainStallDetector _chainDetector;
     private readonly PeriodicTimer _scanTimer;
     private readonly FireAndForgetTracker _fft = new();
@@ -190,7 +190,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
         FrozenSet<string> sessionsWithActiveChildren,
         HashSet<string> confirmedIds,
         Dictionary<string, string> parentMap) {
-        var agentId = agent.ObjectId.UniqueId;
+        var agentId = AgentId.From(agent.ObjectId.UniqueId);
         var lastActivity = GetLastActivityAt(agent);
         var sessionId = GetSessionId(agent);
         var hasGrandchildren = sessionsWithActiveChildren.Contains(sessionId);
@@ -216,10 +216,10 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
         // 构建 parentMap（用于链路检测）
         var parentId = GetParentAgentId(agent);
         if (parentId is not null)
-            parentMap[agentId] = parentId;
+            parentMap[agentId.Value] = parentId;
 
         if (result.IsStalled) {
-            confirmedIds.Add(agentId);
+            confirmedIds.Add(agentId.Value);
             _logger?.LogWarning("[SubAgentLivenessScanner] 子代理 {AgentId} 确认卡死，最后活动: {LastActivity}",
                 agentId, lastActivity);
 
@@ -245,7 +245,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
     /// <summary>
     /// 标记子代理已恢复 — 干预后调用
     /// </summary>
-    public void MarkRecovered(string agentId) {
+    public void MarkRecovered(AgentId agentId) {
         if (_detectors.TryGetValue(agentId, out var detector)) {
             detector.MarkRecovered();
             _logger?.LogInformation("[SubAgentLivenessScanner] Agent {AgentId} 已标记恢复", agentId);
@@ -264,7 +264,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
         return agent.Context?.ParentAgentId;
     }
 
-    private SubAgentIdleDetector GetOrAddDetector(string key, Func<string, SubAgentIdleDetector> factory) {
+    private SubAgentIdleDetector GetOrAddDetector(AgentId key, Func<AgentId, SubAgentIdleDetector> factory) {
         var current = _detectors;
         if (current.TryGetValue(key, out var existing)) return existing;
         var value = factory(key);
@@ -276,7 +276,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
         }
     }
 
-    private bool TryRemoveDetector(string key, [NotNullWhen(true)] out SubAgentIdleDetector? value) {
+    private bool TryRemoveDetector(AgentId key, [NotNullWhen(true)] out SubAgentIdleDetector? value) {
         value = null;
         var current = _detectors;
         while (current.ContainsKey(key)) {
@@ -304,7 +304,7 @@ public sealed partial class SubAgentLivenessScanner : IAsyncDisposable {
         await _fft.DisposeAsync(FeatureFlagCatalog.GetTimeSpan("SubAgentLivenessScanner.DisposeTimeoutMs")).ConfigureAwait(false);
         while (true) {
             var current = _detectors;
-            if (Interlocked.CompareExchange(ref _detectors, ImmutableHamT<string, SubAgentIdleDetector>.Empty, current) == current) break;
+            if (Interlocked.CompareExchange(ref _detectors, ImmutableHamT<AgentId, SubAgentIdleDetector>.Empty, current) == current) break;
         }
     }
 }

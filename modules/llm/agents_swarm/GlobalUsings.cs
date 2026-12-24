@@ -4,6 +4,7 @@ global using JoinCode.Abstractions.Clock;
 global using JoinCode.Abstractions.Entity;
 global using JoinCode.Abstractions.Hooks;
 global using JoinCode.Abstractions.Hooks.Session;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Interfaces.Scheduling;
 global using JoinCode.Abstractions.Models.Agent;

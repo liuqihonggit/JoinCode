@@ -1,4 +1,4 @@
-﻿namespace Dream.Tests.Persistence;
+namespace Dream.Tests.Persistence;
 
 /// <summary>
 /// 持久化做梦任务注册表单元测试
@@ -11,7 +11,7 @@ public sealed class PersistentDreamTaskRegistryTests {
 
         var taskId = await registry.RegisterDreamTaskAsync(CreateRequest()).ConfigureAwait(true);
 
-        Assert.NotNull(taskId);
+        Assert.False(taskId.IsEmpty);
         persistence.Verify(p => p.SaveAsync(It.Is<DreamTaskState>(t => t.Id == taskId), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -71,7 +71,7 @@ public sealed class PersistentDreamTaskRegistryTests {
         var persistence = new Mock<IDreamTaskPersistence>();
         await using var registry = new PersistentDreamTaskRegistry(persistence.Object);
 
-        var exception = await Record.ExceptionAsync(() => registry.KillDreamTaskAsync("missing")).ConfigureAwait(true);
+        var exception = await Record.ExceptionAsync(() => registry.KillDreamTaskAsync(TaskId.From("missing"))).ConfigureAwait(true);
 
         Assert.Null(exception);
     }
@@ -91,9 +91,9 @@ public sealed class PersistentDreamTaskRegistryTests {
     [Fact]
     public async Task GetTaskStateAsync_FromPersistence_WhenNotActive() {
         var persistence = new Mock<IDreamTaskPersistence>();
-        persistence.Setup(p => p.LoadAsync("d12345678", It.IsAny<CancellationToken>()))
+        persistence.Setup(p => p.LoadAsync(TaskId.From("d12345678"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DreamTaskState {
-                Id = "d12345678",
+                Id = TaskId.From("d12345678"),
                 Description = "dreaming",
                 StartTime = DateTime.UtcNow,
                 SessionsReviewing = 1,
@@ -101,10 +101,10 @@ public sealed class PersistentDreamTaskRegistryTests {
             });
         await using var registry = new PersistentDreamTaskRegistry(persistence.Object);
 
-        var task = await registry.GetTaskStateAsync("d12345678").ConfigureAwait(true);
+        var task = await registry.GetTaskStateAsync(TaskId.From("d12345678")).ConfigureAwait(true);
 
         Assert.NotNull(task);
-        Assert.Equal("d12345678", task.Id);
+        Assert.Equal("d12345678", task.Id.Value);
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public sealed class PersistentDreamTaskRegistryTests {
             {
                 new()
                 {
-                    Id = "persisted",
+                    Id = TaskId.From("persisted"),
                     Description = "dreaming",
                     StartTime = DateTime.UtcNow,
                     SessionsReviewing = 1,
@@ -129,7 +129,7 @@ public sealed class PersistentDreamTaskRegistryTests {
 
         Assert.Equal(2, all.Count);
         Assert.Contains(activeId, all.Keys);
-        Assert.Contains("persisted", all.Keys);
+        Assert.Contains(TaskId.From("persisted"), all.Keys);
     }
 
     [Fact]
@@ -138,15 +138,15 @@ public sealed class PersistentDreamTaskRegistryTests {
         persistence.Setup(p => p.LoadAllAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<DreamTaskState>
             {
-                new() { Id = "active", Description = "dreaming", StartTime = DateTime.UtcNow, SessionsReviewing = 1, PriorMtime = 0, Status = DreamTaskStatus.Running },
-                new() { Id = "completed", Description = "dreaming", StartTime = DateTime.UtcNow, SessionsReviewing = 1, PriorMtime = 0, Status = DreamTaskStatus.Completed }
+                new() { Id = TaskId.From("active"), Description = "dreaming", StartTime = DateTime.UtcNow, SessionsReviewing = 1, PriorMtime = 0, Status = DreamTaskStatus.Running },
+                new() { Id = TaskId.From("completed"), Description = "dreaming", StartTime = DateTime.UtcNow, SessionsReviewing = 1, PriorMtime = 0, Status = DreamTaskStatus.Completed }
             });
         await using var registry = new PersistentDreamTaskRegistry(persistence.Object);
 
         await registry.LoadActiveTasksAsync().ConfigureAwait(true);
 
-        Assert.NotNull(await registry.GetTaskStateAsync("active").ConfigureAwait(true));
-        Assert.Null(await registry.GetTaskStateAsync("completed").ConfigureAwait(true));
+        Assert.NotNull(await registry.GetTaskStateAsync(TaskId.From("active")).ConfigureAwait(true));
+        Assert.Null(await registry.GetTaskStateAsync(TaskId.From("completed")).ConfigureAwait(true));
     }
 
     [Fact]

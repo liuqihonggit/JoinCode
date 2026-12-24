@@ -62,10 +62,10 @@ public sealed class ToolTaskWatchdogSource : IPerceptionSource {
 
     /// <summary>查询某任务的升级票据（诊断/测试）；未升级或已关单返回 null。</summary>
     /// <param name="taskId">任务句柄。</param>
-    public ToolTaskEscalationTicket? TryGetTicket(string taskId) => _monitor?.TryGetTicket(taskId);
+    public ToolTaskEscalationTicket? TryGetTicket(TaskId taskId) => _monitor?.TryGetTicket(taskId);
 
     /// <summary>显式确认升级票据（用户/AI 选定处置动作后调用）；票据不存在或已确认返回 false。</summary>
     /// <param name="taskId">任务句柄。</param>
     /// <param name="action">确认的处置动作（如 <c>cancel</c> / <c>retry</c> / <c>switch_tool</c>）。</param>
-    public bool TryConfirmTicket(string taskId, string action) => _monitor?.TryConfirmTicket(taskId, action) ?? false;
+    public bool TryConfirmTicket(TaskId taskId, string action) => _monitor?.TryConfirmTicket(taskId, action) ?? false;
 }

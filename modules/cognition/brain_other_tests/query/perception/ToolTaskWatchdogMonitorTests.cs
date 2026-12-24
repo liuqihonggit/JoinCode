@@ -20,22 +20,22 @@ public sealed class ToolTaskWatchdogMonitorTests {
         await monitor.ScanEventsAsync();
         await monitor.ScanEventsAsync();
         waker.Calls.Should().ContainSingle().Which.Reason.Should().Be(WakeReason.ToolWarning);
-        var suspectStatus = monitor.TryGetStatus("tooltask-slow");
+        var suspectStatus = monitor.TryGetStatus(TaskId.From("tooltask-slow"));
         Assert.NotNull(suspectStatus);
         suspectStatus.Health.Should().Be(ToolTaskHealthState.Diagnosing);
-        monitor.TryGetTicket("tooltask-slow").Should().BeNull();
+        monitor.TryGetTicket(TaskId.From("tooltask-slow")).Should().BeNull();
 
         await monitor.ScanEventsAsync();
         await monitor.ScanEventsAsync();
         waker.Calls.Should().HaveCount(2);
         waker.Calls.Last().Reason.Should().Be(WakeReason.ToolHardLimit);
-        var ticket = monitor.TryGetTicket("tooltask-slow");
+        var ticket = monitor.TryGetTicket(TaskId.From("tooltask-slow"));
         Assert.NotNull(ticket);
         ticket.State.Should().Be(ToolTaskEscalationState.AwaitingConfirmation);
 
-        monitor.TryConfirmTicket("tooltask-slow", "cancel").Should().BeTrue();
-        monitor.TryConfirmTicket("tooltask-slow", "cancel").Should().BeFalse("票据确认后不可重复确认");
-        var confirmed = monitor.TryGetTicket("tooltask-slow");
+        monitor.TryConfirmTicket(TaskId.From("tooltask-slow"), "cancel").Should().BeTrue();
+        monitor.TryConfirmTicket(TaskId.From("tooltask-slow"), "cancel").Should().BeFalse("票据确认后不可重复确认");
+        var confirmed = monitor.TryGetTicket(TaskId.From("tooltask-slow"));
         Assert.NotNull(confirmed);
         confirmed.ConfirmedAction.Should().Be("cancel");
     }
@@ -66,12 +66,12 @@ public sealed class ToolTaskWatchdogMonitorTests {
         var monitor = CreateMonitor(host.Object, new RecordingWaker());
 
         await monitor.ScanEventsAsync();
-        monitor.TryGetTicket("tooltask-slow").Should().NotBeNull();
+        monitor.TryGetTicket(TaskId.From("tooltask-slow")).Should().NotBeNull();
 
         await monitor.ScanEventsAsync();
-        monitor.TryGetTicket("tooltask-slow").Should().BeNull();
-        monitor.TryGetStatus("tooltask-slow").Should().BeNull();
-        monitor.TryConfirmTicket("tooltask-slow", "cancel").Should().BeFalse();
+        monitor.TryGetTicket(TaskId.From("tooltask-slow")).Should().BeNull();
+        monitor.TryGetStatus(TaskId.From("tooltask-slow")).Should().BeNull();
+        monitor.TryConfirmTicket(TaskId.From("tooltask-slow"), "cancel").Should().BeFalse();
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class ToolTaskWatchdogMonitorTests {
 
         first.Events.Should().ContainSingle().Subject.Severity.Should().Be(PerceptionEventSeverity.MustNotify);
         second.Events.Should().ContainSingle().Subject.Severity.Should().Be(PerceptionEventSeverity.MustNotify);
-        secondQuery.TryGetTicket("tooltask-slow").Should().NotBeNull("票据随常驻监控跨查询存活");
+        secondQuery.TryGetTicket(TaskId.From("tooltask-slow")).Should().NotBeNull("票据随常驻监控跨查询存活");
         waker.Calls.Should().ContainSingle("同一任务升级只唤醒一次");
     }
 
@@ -113,8 +113,8 @@ public sealed class ToolTaskWatchdogMonitorTests {
     public async Task AutoRecovery_RestartsReadOnlyTaskOnceAndWakesCompletion() {
         var host = new Mock<IToolTaskHost>();
         host.Setup(h => h.List(It.IsAny<string?>())).Returns([Snapshot(TimeSpan.FromHours(1.2), toolName: "read_file")]);
-        host.Setup(h => h.TryRestart("tooltask-slow"))
-            .Returns(new ToolTaskHandle("tooltask-new", Task.FromResult(Text("recovered"))));
+        host.Setup(h => h.TryRestart(TaskId.From("tooltask-slow")))
+            .Returns(new ToolTaskHandle(TaskId.From("tooltask-new"), Task.FromResult(Text("recovered"))));
         var waker = new RecordingWaker();
         var options = Options() with { EnableAutoRecovery = true, RecoveryMaxAttempts = 2 };
         var monitor = new ToolTaskWatchdogMonitor(host.Object, options, waker: waker);
@@ -122,8 +122,8 @@ public sealed class ToolTaskWatchdogMonitorTests {
         await monitor.ScanEventsAsync();
         await monitor.ScanEventsAsync();
 
-        host.Verify(h => h.TryRestart("tooltask-slow"), Times.Once);
-        var status = monitor.TryGetStatus("tooltask-slow");
+        host.Verify(h => h.TryRestart(TaskId.From("tooltask-slow")), Times.Once);
+        var status = monitor.TryGetStatus(TaskId.From("tooltask-slow"));
         Assert.NotNull(status);
         status.RecoveryNote.Should().Contain("auto-recovery=restarted tooltask-new");
         await WaitUntilAsync(() => waker.Calls.Any(c => c.Reason == WakeReason.BackgroundTaskCompleted));
@@ -141,7 +141,7 @@ public sealed class ToolTaskWatchdogMonitorTests {
 
     private static ToolTaskSnapshot Snapshot(
         TimeSpan elapsed, ToolTaskStatus status = ToolTaskStatus.Running, string toolName = "write") =>
-        new("tooltask-slow", toolName, "file", "session-a",
+        new(TaskId.From("tooltask-slow"), toolName, "file", "session-a",
             DateTimeOffset.UtcNow - elapsed, status, elapsed, null, null);
 
     private static async Task WaitUntilAsync(Func<bool> condition) {

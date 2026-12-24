@@ -1,4 +1,4 @@
-﻿namespace Core.Agents.Tests.Unit.Agents;
+namespace Core.Agents.Tests.Unit.Agents;
 
 
 /// <summary>
@@ -114,8 +114,8 @@ public sealed class AgentBaseContractChangeTests {
             CreatedAt = DateTimeOffset.UtcNow
         };
         var mailMock = new Mock<IDeferredMailService>();
-        mailMock.Setup(x => x.TickTurns(It.IsAny<string>())).Returns(new List<DeferredMail> { mail }.AsReadOnly());
-        mailMock.Setup(x => x.FlushOnTaskEnd(It.IsAny<string>(), It.IsAny<MailMarker?>())).Returns(Array.Empty<DeferredMail>().AsReadOnly());
+        mailMock.Setup(x => x.TickTurns(It.IsAny<AgentId>())).Returns(new List<DeferredMail> { mail }.AsReadOnly());
+        mailMock.Setup(x => x.FlushOnTaskEnd(It.IsAny<AgentId>(), It.IsAny<MailMarker?>())).Returns(Array.Empty<DeferredMail>().AsReadOnly());
         agent.Ports.DeferredMailService = mailMock.Object;
 
         await agent.ExecuteAsync();
@@ -152,8 +152,8 @@ public sealed class AgentBaseContractChangeTests {
             CreatedAt = DateTimeOffset.UtcNow
         };
         var mailMock = new Mock<IDeferredMailService>();
-        mailMock.Setup(x => x.FlushOnTaskEnd(It.IsAny<string>(), It.IsAny<MailMarker?>())).Returns(new List<DeferredMail> { mail }.AsReadOnly());
-        mailMock.Setup(x => x.TickTurns(It.IsAny<string>())).Returns(Array.Empty<DeferredMail>().AsReadOnly());
+        mailMock.Setup(x => x.FlushOnTaskEnd(It.IsAny<AgentId>(), It.IsAny<MailMarker?>())).Returns(new List<DeferredMail> { mail }.AsReadOnly());
+        mailMock.Setup(x => x.TickTurns(It.IsAny<AgentId>())).Returns(Array.Empty<DeferredMail>().AsReadOnly());
         agent.Ports.DeferredMailService = mailMock.Object;
 
         await agent.ExecuteAsync();
@@ -184,8 +184,8 @@ public sealed class AgentBaseContractChangeTests {
             CreatedAt = DateTimeOffset.UtcNow
         };
         var mailMock = new Mock<IDeferredMailService>();
-        mailMock.Setup(x => x.TickTurns(It.IsAny<string>())).Returns(Array.Empty<DeferredMail>().AsReadOnly());
-        mailMock.Setup(x => x.FlushOnTaskEnd(It.IsAny<string>(), It.IsAny<MailMarker?>())).Returns(new List<DeferredMail> { immatured }.AsReadOnly());
+        mailMock.Setup(x => x.TickTurns(It.IsAny<AgentId>())).Returns(Array.Empty<DeferredMail>().AsReadOnly());
+        mailMock.Setup(x => x.FlushOnTaskEnd(It.IsAny<AgentId>(), It.IsAny<MailMarker?>())).Returns(new List<DeferredMail> { immatured }.AsReadOnly());
         agent.Ports.DeferredMailService = mailMock.Object;
 
         await agent.ExecuteAsync();

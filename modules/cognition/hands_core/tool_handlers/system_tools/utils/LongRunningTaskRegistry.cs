@@ -5,7 +5,7 @@ namespace Tools.Handlers;
 /// 续期策略: kill+重启（非续等原进程），每次续期是全新执行
 /// </summary>
 public sealed class LongRunningTaskRegistry {
-    private readonly ConcurrentDictionary<string, LongRunningTask> _tasks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<TaskId, LongRunningTask> _tasks = new();
     private readonly ISystemActuatorRegistry _actuatorRegistry;
     private readonly ILogger<LongRunningTaskRegistry>? _logger;
     private readonly int _maxRetries;
@@ -38,7 +38,7 @@ public sealed class LongRunningTaskRegistry {
         string? workingDirectory,
         int timeoutMinutes,
         CancellationToken ct = default) {
-        var taskId = $"task-{Interlocked.Increment(ref _nextId)}";
+        var taskId = TaskId.From($"task-{Interlocked.Increment(ref _nextId)}");
         var timeoutMs = timeoutMinutes * 60 * 1000;
         var task = new LongRunningTask(taskId, command, originalTool, workingDirectory, timeoutMinutes);
         _tasks[taskId] = task;
@@ -50,7 +50,7 @@ public sealed class LongRunningTaskRegistry {
     /// 继续续期任务 — 仅允许对处于 <see cref="LongRunningTaskState.TimedOut"/> 的任务再次执行同一命令
     /// </summary>
     public async Task<LongRunningTaskResult> ContinueTaskAsync(
-        string taskId,
+        TaskId taskId,
         int additionalMinutes,
         CancellationToken ct = default) {
         if (!_tasks.TryGetValue(taskId, out var task)) {
@@ -84,13 +84,13 @@ public sealed class LongRunningTaskRegistry {
     /// <summary>
     /// 停止续期任务 — 从注册表移除；兼容返回 bool
     /// </summary>
-    public bool StopTask(string taskId) => StopTaskWithResult(taskId).State == LongRunningTaskState.Stopped;
+    public bool StopTask(TaskId taskId) => StopTaskWithResult(taskId).State == LongRunningTaskState.Stopped;
 
     /// <summary>
     /// 停止任务并返回状态机结果 — 成功迁移到 <see cref="LongRunningTaskState.Stopped"/> 时产出 Stopped，
     /// 不存在或已终结时产出 <see cref="LongRunningTaskState.NotFound"/>。
     /// </summary>
-    public LongRunningTaskResult StopTaskWithResult(string taskId) {
+    public LongRunningTaskResult StopTaskWithResult(TaskId taskId) {
         if (!_tasks.TryGetValue(taskId, out var task)) {
             return NotFoundResult(taskId, $"任务 {taskId} 不存在或已完成");
         }
@@ -113,7 +113,7 @@ public sealed class LongRunningTaskRegistry {
     /// <summary>
     /// 获取任务信息
     /// </summary>
-    internal LongRunningTask? GetTask(string taskId) {
+    internal LongRunningTask? GetTask(TaskId taskId) {
         return _tasks.TryGetValue(taskId, out var task) ? task : null;
     }
 
@@ -243,7 +243,7 @@ public sealed class LongRunningTaskRegistry {
         RetryCount = retryCount,
     };
 
-    private static LongRunningTaskResult NotFoundResult(string taskId, string message) => new() {
+    private static LongRunningTaskResult NotFoundResult(TaskId taskId, string message) => new() {
         TaskId = taskId,
         State = LongRunningTaskState.NotFound,
         Stderr = message,
@@ -363,7 +363,7 @@ internal static class LongRunningTaskStateMachine {
 /// <summary>长时间任务结果</summary>
 public sealed record LongRunningTaskResult {
     /// <summary>任务ID</summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
     /// <summary>任务最终状态</summary>
     public required LongRunningTaskState State { get; init; }
     /// <summary>标准输出</summary>
@@ -400,7 +400,7 @@ internal sealed class LongRunningTask {
     private long _lastElapsedTicks;
 
     /// <summary>获取任务 ID。</summary>
-    public string TaskId { get; }
+    public TaskId TaskId { get; }
     /// <summary>获取命令文本。</summary>
     public string Command { get; }
     /// <summary>获取原始工具名称。</summary>
@@ -425,7 +425,7 @@ internal sealed class LongRunningTask {
     /// <param name="originalTool">原始工具名称。</param>
     /// <param name="workingDirectory">工作目录（可为 null）。</param>
     /// <param name="timeoutMinutes">超时分钟数。</param>
-    public LongRunningTask(string taskId, string command, string originalTool, string? workingDirectory, int timeoutMinutes) {
+    public LongRunningTask(TaskId taskId, string command, string originalTool, string? workingDirectory, int timeoutMinutes) {
         TaskId = taskId;
         Command = command;
         OriginalTool = originalTool;

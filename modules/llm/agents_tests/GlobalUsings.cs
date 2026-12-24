@@ -38,6 +38,7 @@ global using JoinCode.Abstractions.Configuration.Settings;
 global using JoinCode.Abstractions.Entity;
 global using JoinCode.Abstractions.Exceptions;
 global using JoinCode.Abstractions.Hooks;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Interfaces.Context;
 global using JoinCode.Abstractions.Interfaces.Lsp;

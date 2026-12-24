@@ -17,5 +17,5 @@ public interface ISubAgentCoordinator {
     /// <summary>
     /// 释放子代理资源
     /// </summary>
-    Task DisposeAgentAsync(string agentId, CancellationToken cancellationToken = default);
+    Task DisposeAgentAsync(AgentId agentId, CancellationToken cancellationToken = default);
 }

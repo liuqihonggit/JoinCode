@@ -42,8 +42,8 @@ public sealed partial class TeammateExecutionMiddleware : ServiceEntity, ITeamma
             RecordTeammateMetrics("execute", result.IsSuccess);
 
             ctx.Result = result.IsSuccess
-                ? AgentTaskResult.Success(ctx.Definition.TaskId, ctx.Definition.TeammateId, result.Output ?? string.Empty, elapsed)
-                : AgentTaskResult.Failure(ctx.Definition.TaskId, ctx.Definition.TeammateId, result.Error ?? "Teammate execution failed", elapsed);
+                ? AgentTaskResult.Success(ctx.Definition.TaskId, AgentId.From(ctx.Definition.TeammateId.Value), result.Output ?? string.Empty, elapsed)
+                : AgentTaskResult.Failure(ctx.Definition.TaskId, AgentId.From(ctx.Definition.TeammateId.Value), result.Error ?? "Teammate execution failed", elapsed);
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
             if (ctx.TryCleanupAsync is not null) {
                 await ctx.TryCleanupAsync(ctx.Definition.TeammateId).ConfigureAwait(false);
@@ -58,7 +58,7 @@ public sealed partial class TeammateExecutionMiddleware : ServiceEntity, ITeamma
             }
 
             RecordTeammateMetrics("execute", false);
-            ctx.Result = AgentTaskResult.Failure(ctx.Definition.TaskId, ctx.Definition.TeammateId, ex.Message, elapsed);
+            ctx.Result = AgentTaskResult.Failure(ctx.Definition.TaskId, AgentId.From(ctx.Definition.TeammateId.Value), ex.Message, elapsed);
         }
     }
 

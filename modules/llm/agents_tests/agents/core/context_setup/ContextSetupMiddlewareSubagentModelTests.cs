@@ -112,7 +112,7 @@ public sealed class ContextSetupMiddlewareSubagentModelTests {
         var contextAccessor = new Mock<ISubAgentContextAccessor>();
         if (parentModel is not null) {
             var parentContext = new SubAgentContext {
-                AgentId = "parent-agent",
+                AgentId = AgentId.From("parent-agent"),
                 Role = AgentRole.Executor,
                 Task = "parent task",
                 CacheSafeParams = new CacheSafeParams { ModelId = parentModel },

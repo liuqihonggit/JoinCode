@@ -6,9 +6,9 @@ namespace JoinCode.Abstractions.Interfaces;
 /// </summary>
 public sealed record TeammateStatus {
     /// <summary>获取代理标识。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>获取团队标识。</summary>
-    public required string TeamId { get; init; }
+    public required TeamId TeamId { get; init; }
     /// <summary>获取团队名称。</summary>
     public string? TeamName { get; init; }
     /// <summary>获取代理类型。</summary>
@@ -56,14 +56,14 @@ public interface ITeamManager : IAsyncDisposable {
     /// 删除团队
     /// </summary>
     Task<OperationResult<TeamInfo?>> DeleteTeamAsync(
-        string teamId,
+        TeamId teamId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取团队信息
     /// </summary>
     Task<TeamInfo?> GetTeamAsync(
-        string teamId,
+        TeamId teamId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -84,30 +84,30 @@ public interface ITeamManager : IAsyncDisposable {
     /// 添加团队成员
     /// </summary>
     Task<OperationResult<TeamInfo?>> AddTeamMemberAsync(
-        string teamId,
-        string agentId,
+        TeamId teamId,
+        AgentId agentId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 移除团队成员
     /// </summary>
     Task<OperationResult<TeamInfo?>> RemoveTeamMemberAsync(
-        string teamId,
-        string agentId,
+        TeamId teamId,
+        AgentId agentId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取团队成员
     /// </summary>
     Task<IReadOnlyCollection<string>> GetTeamMembersAsync(
-        string teamId,
+        TeamId teamId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 发送消息给团队成员
     /// </summary>
     Task<OperationResult<TeamInfo?>> SendMessageAsync(
-        string teamId,
+        TeamId teamId,
         string senderId,
         string content,
         string? messageType = null,
@@ -127,7 +127,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// 获取团队消息历史
     /// </summary>
     Task<IReadOnlyList<TeamMessage>> GetTeamMessagesAsync(
-        string teamId,
+        TeamId teamId,
         int limit = 50,
         CancellationToken cancellationToken = default);
 
@@ -135,7 +135,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// 广播消息给所有团队成员
     /// </summary>
     Task<OperationResult<TeamInfo?>> BroadcastMessageAsync(
-        string teamId,
+        TeamId teamId,
         string senderId,
         string content,
         string? messageType = null,
@@ -145,7 +145,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// 设置聊天室发言模式（仅群主/管理员）— DSG060 / ADR 0203。
     /// </summary>
     Task<OperationResult<TeamInfo?>> SetSpeakingModeAsync(
-        string teamId,
+        TeamId teamId,
         SpeakingMode mode,
         string moderatorId,
         CancellationToken cancellationToken = default);
@@ -154,14 +154,14 @@ public interface ITeamManager : IAsyncDisposable {
     /// 获取聊天室发言模式 — DSG060 / ADR 0203。
     /// </summary>
     Task<SpeakingMode> GetSpeakingModeAsync(
-        string teamId,
+        TeamId teamId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 推进一轮轮盘，点名下一发言者并返回上下文+水位线+选项；非 RoundRobin 模式返回失败 — DSG060 / ADR 0203。
     /// </summary>
     Task<OperationResult<RoundTurn?>> AdvanceRoundAsync(
-        string teamId,
+        TeamId teamId,
         CancellationToken cancellationToken = default,
         int waterlineThreshold = 0);
 
@@ -169,7 +169,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// 提交被点名者的发言选择（发言/沉默/让贤）；发言走现有广播管道 — DSG060 / ADR 0203。
     /// </summary>
     Task<OperationResult<RoundTurn?>> SubmitSpeechAsync(
-        string teamId,
+        TeamId teamId,
         string speakerId,
         SpeechChoice choice,
         string? content,
@@ -179,14 +179,14 @@ public interface ITeamManager : IAsyncDisposable {
     /// 获取房间会议额度账本（不存在时返回默认总池 200 USD）— DSG061 / ADR 0204。
     /// </summary>
     Task<MeetingBudget> GetBudgetAsync(
-        string teamId,
+        TeamId teamId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 提交额度账本变更（预占/冲正/掉线记录由编排层纯逻辑算好后写回）— DSG061 / ADR 0204。
     /// </summary>
     Task<OperationResult<MeetingBudget?>> UpdateBudgetAsync(
-        string teamId,
+        TeamId teamId,
         MeetingBudget budget,
         IReadOnlyList<string>? offlineMemberIds = null,
         CancellationToken cancellationToken = default);
@@ -195,8 +195,8 @@ public interface ITeamManager : IAsyncDisposable {
     /// 设置成员活跃状态
     /// </summary>
     Task<OperationResult<TeamInfo?>> SetMemberActiveAsync(
-        string teamId,
-        string agentId,
+        TeamId teamId,
+        AgentId agentId,
         bool isActive,
         CancellationToken cancellationToken = default);
 
@@ -205,8 +205,8 @@ public interface ITeamManager : IAsyncDisposable {
     /// <para>模型为 null 表示清空画像，回落全局供应商配置。</para>
     /// </summary>
     Task<OperationResult<TeamInfo?>> SetMemberModelAsync(
-        string teamId,
-        string agentId,
+        TeamId teamId,
+        AgentId agentId,
         ModelRef? model,
         CancellationToken cancellationToken = default);
 
@@ -214,14 +214,14 @@ public interface ITeamManager : IAsyncDisposable {
     /// 获取团队允许路径
     /// </summary>
     Task<IReadOnlyCollection<TeamAllowedPath>> GetTeamAllowedPathsAsync(
-        string teamId,
+        TeamId teamId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 添加团队允许路径
     /// </summary>
     Task<OperationResult<TeamInfo?>> AddTeamAllowedPathAsync(
-        string teamId,
+        TeamId teamId,
         string path,
         AccessLevel accessLevel = AccessLevel.Read,
         CancellationToken cancellationToken = default);
@@ -230,7 +230,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// 获取指定团队所有成员的运行时状态
     /// </summary>
     Task<IReadOnlyList<TeammateStatus>> GetTeammateStatusesAsync(
-        string teamId,
+        TeamId teamId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -243,7 +243,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// 获取聊天室信息 — 团队的聊天室视图，包含房间名和成员显示名列表 — ADR 0109
     /// </summary>
     Task<ChatRoomInfo?> GetChatRoomInfoAsync(
-        string teamId,
+        TeamId teamId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -258,7 +258,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>撤回结果（成功包含团队信息）</returns>
     Task<OperationResult<TeamInfo?>> RevokeMessageAsync(
-        string teamId,
+        TeamId teamId,
         string messageId,
         string revokerId,
         string? reason = null,

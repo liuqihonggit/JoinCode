@@ -17,7 +17,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     private readonly TeammateReconnectDispatcher _reconnectDispatcher;
     private readonly AgentStateMachine _stateMachine;
 
-    private volatile ImmutableHamT<string, AgentExecutionContext> _executionContexts = ImmutableHamT<string, AgentExecutionContext>.Empty;
+    private volatile ImmutableHamT<AgentId, AgentExecutionContext> _executionContexts = ImmutableHamT<AgentId, AgentExecutionContext>.Empty;
     private readonly Core.Lifecycle.AgentStartTimer _agentStartTimer = new();
     private readonly SecretaryRegistry _secretaryRegistry;
     private readonly MiddlewarePipeline<AgentDisposeContext> _disposePipeline;
@@ -79,7 +79,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     }
 
     private void OnStateChanged(object? sender, AgentStateChangedEventArgs e) {
-        TaskStatusChanged?.Invoke(this, new AgentTaskStatusChangedEventArgs(e.AgentId, e.OldState, e.NewState));
+        TaskStatusChanged?.Invoke(this, new AgentTaskStatusChangedEventArgs(TaskId.From(e.AgentId.Value), e.OldState, e.NewState));
         TeammateChanged?.Invoke(this, new TeammateChangedEventArgs {
             AgentId = e.AgentId,
             OldState = e.OldState.ToAgentStatus(),
@@ -176,7 +176,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>执行结果；不存在时返回 null</returns>
-    public async Task<SubAgentResult?> GetResultAsync(string agentId, CancellationToken cancellationToken = default) {
+    public async Task<SubAgentResult?> GetResultAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         return await _lifecycleManager.GetResultAsync(agentId, cancellationToken).ConfigureAwait(false);
     }
 
@@ -222,7 +222,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
             FailedCount = stateReport.FailedCount,
             CancelledCount = stateReport.CancelledCount,
             Agents = stateReport.Agents.Select(a => new AgentInfo {
-                Id = a.AgentId,
+                Id = a.AgentId.Value,
                 Task = a.Task,
                 State = a.CurrentState,
                 ExecutionTimeMs = a.ExecutionTimeMs
@@ -239,7 +239,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>Worktree 会话；不存在时返回 null</returns>
-    public Task<AgentWorktreeSession?> GetWorktreeSessionAsync(string agentId, CancellationToken cancellationToken = default) {
+    public Task<AgentWorktreeSession?> GetWorktreeSessionAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         return _worktreeManager.GetWorktreeSessionAsync(agentId, cancellationToken);
     }
 
@@ -255,7 +255,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// <summary>
     /// 获取Agent的执行上下文
     /// </summary>
-    public AgentExecutionContext? GetExecutionContext(string agentId) {
+    public AgentExecutionContext? GetExecutionContext(AgentId agentId) {
         _executionContexts.TryGetValue(agentId, out var context);
         return context;
     }
@@ -263,7 +263,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// <summary>
     /// 获取Agent的执行持续时间
     /// </summary>
-    public TimeSpan? GetAgentExecutionDuration(string agentId) {
+    public TimeSpan? GetAgentExecutionDuration(AgentId agentId) {
         if (_agentStartTimer.TryGet(agentId) is not { } startTime) {
             return null;
         }
@@ -283,7 +283,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>是否成功停止</returns>
-    public async Task<bool> StopAgentAsync(string agentId, CancellationToken cancellationToken = default) {
+    public async Task<bool> StopAgentAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         var agent = await _lifecycleManager.GetAgentAsync(agentId, cancellationToken).ConfigureAwait(false);
         if (agent == null) {
             _logger?.LogWarning("[AgentCoordinator] 无法停止不存在的Agent {AgentId}", agentId);
@@ -320,7 +320,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// <param name="agentId">Agent ID</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>运行中的 Agent 信息；不存在或非运行状态返回 null</returns>
-    public Task<RunningAgentInfo?> GetRunningAgentByIdAsync(string agentId, CancellationToken cancellationToken = default) {
+    public Task<RunningAgentInfo?> GetRunningAgentByIdAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         return _lifecycleManager.GetRunningAgentByIdAsync(agentId, cancellationToken);
     }
 
@@ -340,8 +340,8 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
         var options = info.Options;
         var progress = info.Progress;
         return new TeammateInfo {
-            Id = info.AgentId,
-            DisplayName = options?.DisplayName ?? info.AgentId,
+            Id = info.AgentId.Value,
+            DisplayName = options?.DisplayName ?? info.AgentId.Value,
             SpinnerVerb = options?.SpinnerVerb ?? "Working",
             ColorHex = options?.ColorHex ?? "#2587EB",
             State = info.CurrentState.ToAgentStatus(),
@@ -394,7 +394,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="request">权限同步请求</param>
     /// <param name="ct">取消令牌</param>
-    public Task SyncAgentPermissionsAsync(string agentId, PermissionSyncRequest request, CancellationToken ct = default) {
+    public Task SyncAgentPermissionsAsync(AgentId agentId, PermissionSyncRequest request, CancellationToken ct = default) {
         if (_permissionBridge == null)
             throw new InvalidOperationException("[AGT007] SwarmPermissionBridge 未注册");
         return _permissionBridge.SyncPermissionsAsync(agentId, request, ct);
@@ -402,7 +402,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
 
 
 
-    private void SetExecutionContext(string key, AgentExecutionContext value) {
+    private void SetExecutionContext(AgentId key, AgentExecutionContext value) {
         var current = _executionContexts;
         while (true) {
             var updated = current.SetItem(key, value);
@@ -416,7 +416,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// <para>消除 Lost Update：updater 基于最新 existing 计算，而非调用方的旧快照。</para>
     /// </summary>
     /// <returns>更新后的值；key 不存在则 null</returns>
-    internal AgentExecutionContext? UpdateExecutionContext(string key, Func<AgentExecutionContext, AgentExecutionContext> updater) {
+    internal AgentExecutionContext? UpdateExecutionContext(AgentId key, Func<AgentExecutionContext, AgentExecutionContext> updater) {
         while (true) {
             var current = _executionContexts;
             if (!current.TryGetValue(key, out var existing)) return null;
@@ -426,7 +426,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
         }
     }
 
-    private bool TryRemoveExecutionContext(string key, [NotNullWhen(true)] out AgentExecutionContext? value) {
+    private bool TryRemoveExecutionContext(AgentId key, [NotNullWhen(true)] out AgentExecutionContext? value) {
         value = null;
         var current = _executionContexts;
         while (current.TryGetValue(key, out var existing)) {
@@ -445,7 +445,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// <param name="agentId">目标队友标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>重连结果；服务未注册或重连失败时返回 null</returns>
-    public Task<JoinCode.Abstractions.Interfaces.ReconnectResult?> ReconnectDisconnectedTeammateAsync(string teamId, string agentId, CancellationToken cancellationToken = default) {
+    public Task<JoinCode.Abstractions.Interfaces.ReconnectResult?> ReconnectDisconnectedTeammateAsync(TeamId teamId, AgentId agentId, CancellationToken cancellationToken = default) {
         return _reconnectDispatcher.ReconnectDisconnectedTeammateAsync(teamId, agentId, cancellationToken);
     }
 
@@ -455,7 +455,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// <param name="teamId">团队标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>重连结果列表；服务未注册时返回空列表</returns>
-    public Task<IReadOnlyList<JoinCode.Abstractions.Interfaces.ReconnectResult>> ReconnectAllDisconnectedAsync(string teamId, CancellationToken cancellationToken = default) {
+    public Task<IReadOnlyList<JoinCode.Abstractions.Interfaces.ReconnectResult>> ReconnectAllDisconnectedAsync(TeamId teamId, CancellationToken cancellationToken = default) {
         return _reconnectDispatcher.ReconnectAllDisconnectedAsync(teamId, cancellationToken);
     }
 

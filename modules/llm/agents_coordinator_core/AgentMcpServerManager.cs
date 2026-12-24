@@ -6,7 +6,7 @@ namespace Core.Agents.Coordinator;
 public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abstractions.Interfaces.IAgentMcpServerManager {
     private readonly IRemoteClientManager _remoteClientManager;
     private readonly ILogger<AgentMcpServerManager>? _logger;
-    private volatile ImmutableHamT<string, List<string>> _agentClients = ImmutableHamT<string, List<string>>.Empty.WithComparers(StringComparer.Ordinal);
+    private volatile ImmutableHamT<AgentId, List<string>> _agentClients = ImmutableHamT<AgentId, List<string>>.Empty;
     private readonly IMcpAuthConfigProvider? _authConfigProvider;
     private readonly IMcpClientFactory? _mcpClientFactory;
 
@@ -44,13 +44,13 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
         var effectiveParentClientIds = await ResolveParentClientIdsAsync(parentClientIds, cancellationToken).ConfigureAwait(false);
 
         var result = new JoinCode.Abstractions.Interfaces.AgentMcpServerResult {
-            AgentId = agentDefinition.DisplayId
+            AgentId = AgentId.From(agentDefinition.DisplayId)
         };
 
         if (agentDefinition.McpServers is null or { Count: 0 }) {
             // 没有 agent-specific MCP，仍然记录 parent 继承
             if (effectiveParentClientIds is { Count: > 0 })
-                SetAgentClients(agentDefinition.DisplayId, [.. effectiveParentClientIds]);
+                SetAgentClients(AgentId.From(agentDefinition.DisplayId), [.. effectiveParentClientIds]);
             return result;
         }
 
@@ -65,7 +65,7 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
         allClientIds.AddRange(newlyCreatedClientIds);
 
         if (allClientIds.Count > 0)
-            SetAgentClients(agentDefinition.DisplayId, allClientIds);
+            SetAgentClients(AgentId.From(agentDefinition.DisplayId), allClientIds);
 
         result.ConnectedServers = connectedServers;
         result.ToolNames = allToolNames;
@@ -123,7 +123,7 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
     /// </summary>
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public async Task CleanupAgentMcpServersAsync(string agentId, CancellationToken cancellationToken = default) {
+    public async Task CleanupAgentMcpServersAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         if (!TryRemoveAgentClients(agentId, out var clientIds))
             return;
 
@@ -137,7 +137,7 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
         }
     }
 
-    private void SetAgentClients(string key, List<string> value) {
+    private void SetAgentClients(AgentId key, List<string> value) {
         var current = _agentClients;
         while (true) {
             var updated = current.SetItem(key, value);
@@ -146,7 +146,7 @@ public sealed partial class AgentMcpServerManager : ServiceEntity, JoinCode.Abst
         }
     }
 
-    private bool TryRemoveAgentClients(string key, [NotNullWhen(true)] out List<string>? value) {
+    private bool TryRemoveAgentClients(AgentId key, [NotNullWhen(true)] out List<string>? value) {
         value = null;
         var current = _agentClients;
         while (current.ContainsKey(key)) {

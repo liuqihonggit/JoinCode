@@ -35,7 +35,7 @@ public sealed class DreamTaskPersistenceRealLockTests {
                 new AutoDreamConfig { AutoMemoryPath = dir }, fileOperations);
 
             var task = new DreamTaskState {
-                Id = "self-deadlock-probe",
+                Id = TaskId.From("self-deadlock-probe"),
                 Description = "TASK159",
                 StartTime = DateTime.UtcNow,
                 SessionsReviewing = 2,
@@ -59,7 +59,7 @@ public sealed class DreamTaskPersistenceRealLockTests {
                 new AutoDreamConfig { AutoMemoryPath = dir }, fileOperations);
 
             var task = new DreamTaskState {
-                Id = "delete-self-deadlock-probe",
+                Id = TaskId.From("delete-self-deadlock-probe"),
                 Description = "TASK259",
                 StartTime = DateTime.UtcNow,
                 SessionsReviewing = 2,
@@ -88,7 +88,7 @@ public sealed class DreamTaskPersistenceRealLockTests {
                 new AutoDreamConfig { AutoMemoryPath = dir }, fileOperations);
 
             var task = new DreamTaskState {
-                Id = "two-writes",
+                Id = TaskId.From("two-writes"),
                 Description = "TASK159",
                 StartTime = DateTime.UtcNow,
                 SessionsReviewing = 2,
@@ -112,7 +112,7 @@ public sealed class DreamTaskPersistenceRealLockTests {
         return (fs, fileOperations, dir);
     }
 
-    private static string TaskFilePath(string dir, string taskId)
+    private static string TaskFilePath(string dir, TaskId taskId)
         => Path.Combine(dir, "tasks", taskId + ".json");
 
     /// <summary>删除本次创建的唯一临时目录（租约文件与目录都在里面，留着会污染下一轮）。</summary>

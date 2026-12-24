@@ -76,8 +76,8 @@ public sealed class SwitchCommand : ChatCommandBase {
         } else {
             TerminalHelper.WriteLine("活跃子代理:");
             foreach (var agent in agents) {
-                var marker = string.Equals(agent.AgentId, current, StringComparison.OrdinalIgnoreCase) ? " *" : "";
-                TerminalHelper.WriteLine($"  {agent.DisplayName ?? agent.AgentId}{marker}");
+                var marker = string.Equals(agent.AgentId.Value, current, StringComparison.OrdinalIgnoreCase) ? " *" : "";
+                TerminalHelper.WriteLine($"  {agent.DisplayName ?? agent.AgentId.Value}{marker}");
             }
             TerminalHelper.WriteLine("  (* = 当前选中)");
         }

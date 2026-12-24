@@ -53,22 +53,22 @@ public sealed class TeammateExecutionContext : IPipelineContext {
     /// <summary>
     /// 尝试清理回调 — 按队友名称进行轻量清理
     /// </summary>
-    public Func<string, Task>? TryCleanupAsync { get; set; }
+    public Func<TeammateId, Task>? TryCleanupAsync { get; set; }
 
     /// <summary>
     /// 清理回调 — 按队友名称和状态进行完整清理
     /// </summary>
-    public Func<string, TeammateState, Task>? CleanupAsync { get; set; }
+    public Func<TeammateId, TeammateState, Task>? CleanupAsync { get; set; }
 
     /// <summary>
     /// 活跃队友表 — 队友 ID 到其运行时状态的映射
     /// </summary>
-    public ConcurrentDictionary<string, TeammateState> ActiveTeammates { get; init; } = new();
+    public ConcurrentDictionary<TeammateId, TeammateState> ActiveTeammates { get; init; } = new();
 
     /// <summary>
     /// 待处理消息表 — 队友 ID 到其消息通道的映射
     /// </summary>
-    public ConcurrentDictionary<string, Channel<CoordinatorMessage>> PendingMessages { get; init; } = new();
+    public ConcurrentDictionary<TeammateId, Channel<CoordinatorMessage>> PendingMessages { get; init; } = new();
 
     /// <inheritdoc/>
     bool IPipelineContext.Failed { get; set; }

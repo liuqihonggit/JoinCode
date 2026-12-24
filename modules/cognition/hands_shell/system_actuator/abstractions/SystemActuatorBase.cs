@@ -45,7 +45,7 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
     public SessionToolMap? ToolMap { get; set; }
 
     /// <summary>当前子代理 ID（ADR 0152，用于关联工具与子代理）</summary>
-    public string? CurrentAgentId { get; set; }
+    public AgentId? CurrentAgentId { get; set; }
 
     /// <inheritdoc />
     public Encoding OutputEncoding => Capability.OutputEncoding;
@@ -164,7 +164,7 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
             ? JoinCode.Abstractions.Tools.ToolPermissionsManifest.LoadDefault().MergeSubAgentDenied(scope.DeniedTools)
             : scope?.DeniedTools ?? [];
         var authorization = CliAuthorizationBrokerRuntime.EnsureEnvironment(
-            scope?.AgentId ?? "main",
+            scope?.AgentId ?? AgentId.From("main"),
             scope?.SessionId ?? "main",
             scope?.AllowedTools ?? [],
             deniedTools,

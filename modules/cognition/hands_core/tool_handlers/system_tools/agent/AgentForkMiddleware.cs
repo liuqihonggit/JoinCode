@@ -83,11 +83,11 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
     private async Task ExecuteTeammatePathAsync(AgentToolContext context, CancellationToken ct) {
         if (_teammateExecutor is null) return;
 
-        var teammateId = $"teammate-{Guid.NewGuid():N}";
+        var teammateId = TeammateId.From($"teammate-{Guid.NewGuid():N}");
         var sessionId = ResolveSessionId();
 
         var definition = new InProcessTeammateDefinition {
-            TaskId = teammateId,
+            TaskId = TaskId.From(teammateId.Value),
             TeammateId = teammateId,
             Task = context.Prompt,
             ParentSessionId = sessionId,
@@ -100,7 +100,7 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
 
         JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel.Current?.Emit(
             JoinCode.Abstractions.LLM.Chat.ChatStreamEvent.AgentStarted(
-                teammateId,
+                AgentId.From(teammateId.Value),
                 name: "teammate",
                 description: context.Prompt,
                 role: AgentRole.Coordinator.ToValue()));
@@ -163,7 +163,7 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
         // 立即发射启动事件（此刻仍在回合作用域内，GUI 运行面板即刻出现该 fork 的卡片行）
         JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel.Current?.Emit(
             JoinCode.Abstractions.LLM.Chat.ChatStreamEvent.AgentStarted(
-                result.ForkId,
+                AgentId.From(result.ForkId.Value),
                 name: "fork",
                 description: context.Prompt,
                 role: AgentRole.Coordinator.ToValue()));

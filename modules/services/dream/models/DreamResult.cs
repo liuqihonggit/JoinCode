@@ -22,7 +22,7 @@ public sealed record DreamResult {
     /// <summary>
     /// 任务ID
     /// </summary>
-    public string? TaskId { get; init; }
+    public TaskId? TaskId { get; init; }
 
     /// <summary>
     /// 处理的会话数量
@@ -37,7 +37,7 @@ public sealed record DreamResult {
     /// <summary>
     /// 创建成功结果
     /// </summary>
-    public static DreamResult Success(string content, string taskId, int sessionsProcessed, long executionTimeMs) {
+    public static DreamResult Success(string content, TaskId taskId, int sessionsProcessed, long executionTimeMs) {
         return new DreamResult {
             IsSuccess = true,
             IsSkipped = false,

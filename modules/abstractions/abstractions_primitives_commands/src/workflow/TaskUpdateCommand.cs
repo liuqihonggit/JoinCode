@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Commands;
 public sealed record TaskUpdateCommand(
     [Required(ErrorMessage = "task_id 不能为空")]
     [StringLength(50, ErrorMessage = "任务ID过长")]
-    string TaskId,
+    TaskId TaskId,
     [StringLength(200, ErrorMessage = "标题过长")]
     string? Title,
     [StringLength(2000, ErrorMessage = "描述过长")]

@@ -2,7 +2,7 @@ namespace JoinCode.Abstractions.Models.Shell;
 
 public sealed record ShellBackgroundTaskInfo {
     /// <summary>获取任务标识。</summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
     /// <summary>获取命令。</summary>
     public required string Command { get; init; }
     /// <summary>获取任务执行状态。</summary>
@@ -24,5 +24,5 @@ public sealed record ShellBackgroundTaskInfo {
     /// <summary>获取工作目录。</summary>
     public string? WorkingDirectory { get; init; }
     /// <summary>获取代理标识。</summary>
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
 }

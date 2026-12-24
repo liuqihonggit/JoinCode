@@ -1,4 +1,4 @@
-﻿namespace JoinCode.Host.Tests.Adapters;
+namespace JoinCode.Host.Tests.Adapters;
 
 /// <summary>
 /// SessionController 子代理事件路由测试（DSG041 批1 — L3 协议扩展）：
@@ -25,7 +25,7 @@ public sealed class SessionControllerSubagentEventTests
         var consumer = new RecordingSubagentConsumer();
         var controller = CreateController(
         [
-            ChatStreamEvent.AgentStarted("agent-1", "explore", "搜索渲染链", "researcher"),
+            ChatStreamEvent.AgentStarted(AgentId.From("agent-1"), "explore", "搜索渲染链", "researcher"),
             ChatStreamEvent.Done(),
         ], consumer);
 
@@ -45,8 +45,8 @@ public sealed class SessionControllerSubagentEventTests
         var consumer = new RecordingSubagentConsumer();
         var controller = CreateController(
         [
-            ChatStreamEvent.AgentStarted("agent-1", "explore", "搜索"),
-            new ChatStreamEvent { Type = ChatStreamEventType.AgentFinished, AgentId = "agent-1", AgentSuccess = false, Usage = new TokenUsage(300, 50) },
+            ChatStreamEvent.AgentStarted(AgentId.From("agent-1"), "explore", "搜索"),
+            new ChatStreamEvent { Type = ChatStreamEventType.AgentFinished, AgentId = AgentId.From("agent-1"), AgentSuccess = false, Usage = new TokenUsage(300, 50) },
             ChatStreamEvent.Done(),
         ], consumer);
 
@@ -66,9 +66,9 @@ public sealed class SessionControllerSubagentEventTests
         var consumer = new RecordingSubagentConsumer();
         var controller = CreateController(
         [
-            ChatStreamEvent.AgentStarted("agent-1", "explore", "搜索"),
-            new ChatStreamEvent { Type = ChatStreamEventType.ToolCallStart, AgentId = "agent-1", ToolName = "Read", ToolArguments = "file.cs" },
-            new ChatStreamEvent { Type = ChatStreamEventType.ToolCallEnd, AgentId = "agent-1", ToolName = "Read", ToolResultText = "内容…" },
+            ChatStreamEvent.AgentStarted(AgentId.From("agent-1"), "explore", "搜索"),
+            new ChatStreamEvent { Type = ChatStreamEventType.ToolCallStart, AgentId = AgentId.From("agent-1"), ToolName = "Read", ToolArguments = "file.cs" },
+            new ChatStreamEvent { Type = ChatStreamEventType.ToolCallEnd, AgentId = AgentId.From("agent-1"), ToolName = "Read", ToolResultText = "内容…" },
             ChatStreamEvent.Done(),
         ], consumer);
 
@@ -116,9 +116,9 @@ public sealed class SessionControllerSubagentEventTests
         var controller = CreateController(
         [
             ChatStreamEvent.Text("主回复前段"),
-            ChatStreamEvent.AgentStarted("agent-1", "explore", "搜索"),
-            new ChatStreamEvent { Type = ChatStreamEventType.ToolCallEnd, AgentId = "agent-1", ToolName = "Grep", ToolResultText = "命中" },
-            new ChatStreamEvent { Type = ChatStreamEventType.AgentFinished, AgentId = "agent-1", AgentSuccess = true },
+            ChatStreamEvent.AgentStarted(AgentId.From("agent-1"), "explore", "搜索"),
+            new ChatStreamEvent { Type = ChatStreamEventType.ToolCallEnd, AgentId = AgentId.From("agent-1"), ToolName = "Grep", ToolResultText = "命中" },
+            new ChatStreamEvent { Type = ChatStreamEventType.AgentFinished, AgentId = AgentId.From("agent-1"), AgentSuccess = true },
             ChatStreamEvent.Text("主回复后段"),
             ChatStreamEvent.Done(null, "test-model"),
         ], consumer);
@@ -178,7 +178,7 @@ public sealed class SessionControllerSubagentEventTests
         chunkIndex => {
             if (chunkIndex == 0) {
                 SubAgentEventChannel.Current?.Emit(new ChatStreamEvent {
-                    Type = ChatStreamEventType.ToolCallStart, AgentId = "sub-1", ToolName = "Read", ToolArguments = "file.cs" });
+                    Type = ChatStreamEventType.ToolCallStart, AgentId = AgentId.From("sub-1"), ToolName = "Read", ToolArguments = "file.cs" });
             }
         }, consumer);
 
@@ -221,10 +221,10 @@ public sealed class SessionControllerSubagentEventTests
             return;
         }
 
-        channel.Emit(ChatStreamEvent.AgentStarted("sub-1", "explore", "搜索渲染链"));
-        channel.Emit(new ChatStreamEvent { Type = ChatStreamEventType.ToolCallStart, AgentId = "sub-1", ToolName = "Grep", ToolArguments = "pattern" });
-        channel.Emit(new ChatStreamEvent { Type = ChatStreamEventType.ToolCallEnd, AgentId = "sub-1", ToolName = "Grep", ToolResultText = "命中" });
-        channel.Emit(ChatStreamEvent.AgentFinished("sub-1", success: true));
+        channel.Emit(ChatStreamEvent.AgentStarted(AgentId.From("sub-1"), "explore", "搜索渲染链"));
+        channel.Emit(new ChatStreamEvent { Type = ChatStreamEventType.ToolCallStart, AgentId = AgentId.From("sub-1"), ToolName = "Grep", ToolArguments = "pattern" });
+        channel.Emit(new ChatStreamEvent { Type = ChatStreamEventType.ToolCallEnd, AgentId = AgentId.From("sub-1"), ToolName = "Grep", ToolResultText = "命中" });
+        channel.Emit(ChatStreamEvent.AgentFinished(AgentId.From("sub-1"), success: true));
     }
 
     /// <summary>chunk 流 + yield 前回调（AsyncLocal 作用域在 enumerator 恢复时继承调用方作用域）。</summary>

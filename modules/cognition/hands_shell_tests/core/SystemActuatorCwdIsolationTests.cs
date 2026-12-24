@@ -25,7 +25,7 @@ public sealed class SystemActuatorCwdIsolationTests {
         fs.Setup(x => x.GetCurrentDirectory()).Returns(processCwd);
 
         var context = new SubAgentContext {
-            AgentId = "agent-test",
+            AgentId = AgentId.From("agent-test"),
             Role = AgentRole.Executor,
             Task = "test",
         };
@@ -45,7 +45,7 @@ public sealed class SystemActuatorCwdIsolationTests {
         fs.Setup(x => x.GetCurrentDirectory()).Returns(processCwd);
 
         var context = new SubAgentContext {
-            AgentId = "agent-test",
+            AgentId = AgentId.From("agent-test"),
             Role = AgentRole.Executor,
             Task = "test",
         };

@@ -30,9 +30,9 @@ public sealed partial class AgentTranscriptService : ServiceEntity, JoinCode.Abs
     }
 
     /// <inheritdoc/>
-    public async Task AppendEntryAsync(string sessionId, string agentId, TranscriptEntry entry, CancellationToken cancellationToken = default) {
+    public async Task AppendEntryAsync(string sessionId, AgentId agentId, TranscriptEntry entry, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
         ArgumentNullException.ThrowIfNull(entry);
 
         var filePath = GetAgentTranscriptPath(sessionId, agentId);
@@ -41,9 +41,9 @@ public sealed partial class AgentTranscriptService : ServiceEntity, JoinCode.Abs
     }
 
     /// <inheritdoc/>
-    public async Task AppendEntriesAsync(string sessionId, string agentId, IEnumerable<TranscriptEntry> entries, CancellationToken cancellationToken = default) {
+    public async Task AppendEntriesAsync(string sessionId, AgentId agentId, IEnumerable<TranscriptEntry> entries, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
         ArgumentNullException.ThrowIfNull(entries);
 
         if (!entries.Any()) return;
@@ -54,9 +54,9 @@ public sealed partial class AgentTranscriptService : ServiceEntity, JoinCode.Abs
     }
 
     /// <inheritdoc/>
-    public async Task<IEnumerable<TranscriptEntry>> LoadTranscriptAsync(string sessionId, string agentId, CancellationToken cancellationToken = default) {
+    public async Task<IEnumerable<TranscriptEntry>> LoadTranscriptAsync(string sessionId, AgentId agentId, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
 
         var filePath = GetAgentTranscriptPath(sessionId, agentId);
         return await _writer.LoadTranscriptAsync(filePath, cancellationToken).ConfigureAwait(false);
@@ -91,9 +91,9 @@ public sealed partial class AgentTranscriptService : ServiceEntity, JoinCode.Abs
     }
 
     /// <inheritdoc/>
-    public async Task<JoinCode.Abstractions.Interfaces.AgentMetadata?> LoadMetadataAsync(string sessionId, string agentId, CancellationToken cancellationToken = default) {
+    public async Task<JoinCode.Abstractions.Interfaces.AgentMetadata?> LoadMetadataAsync(string sessionId, AgentId agentId, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
 
         var filePath = GetAgentMetadataPath(sessionId, agentId);
         if (!_fs.FileExists(filePath)) {
@@ -143,20 +143,20 @@ public sealed partial class AgentTranscriptService : ServiceEntity, JoinCode.Abs
         }
     }
 
-    private string GetAgentTranscriptPath(string sessionId, string agentId) {
+    private string GetAgentTranscriptPath(string sessionId, AgentId agentId) {
         TranscriptFileWriter.ValidateId(sessionId, nameof(sessionId));
-        TranscriptFileWriter.ValidateId(agentId, nameof(agentId));
-        return Path.Combine(_sessionsDirectory, sessionId, "subagents", agentId, "transcript.jsonl");
+        TranscriptFileWriter.ValidateId(agentId.Value, nameof(agentId));
+        return Path.Combine(_sessionsDirectory, sessionId, "subagents", agentId.Value, "transcript.jsonl");
     }
 
-    private string GetAgentMetadataPath(string sessionId, string agentId) {
+    private string GetAgentMetadataPath(string sessionId, AgentId agentId) {
         TranscriptFileWriter.ValidateId(sessionId, nameof(sessionId));
-        TranscriptFileWriter.ValidateId(agentId, nameof(agentId));
-        return Path.Combine(_sessionsDirectory, sessionId, "subagents", agentId, "meta.json");
+        TranscriptFileWriter.ValidateId(agentId.Value, nameof(agentId));
+        return Path.Combine(_sessionsDirectory, sessionId, "subagents", agentId.Value, "meta.json");
     }
 
-    private void EnsureAgentDirectoryExists(string sessionId, string agentId) {
-        var dir = Path.Combine(_sessionsDirectory, sessionId, "subagents", agentId);
+    private void EnsureAgentDirectoryExists(string sessionId, AgentId agentId) {
+        var dir = Path.Combine(_sessionsDirectory, sessionId, "subagents", agentId.Value);
         DirectoryHelper.EnsureDirectoryExists(_fs, dir);
     }
 

@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Commands;
 public sealed record TeamSendMessageCommand(
     [Required(ErrorMessage = "team_id 不能为空")]
     [StringLength(50, ErrorMessage = "团队ID过长")]
-    string TeamId,
+    TeamId TeamId,
     [Required(ErrorMessage = "sender_id 不能为空")]
     [StringLength(50, ErrorMessage = "发送者ID过长")]
     string SenderId,

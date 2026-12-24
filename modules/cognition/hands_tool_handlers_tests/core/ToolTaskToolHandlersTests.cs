@@ -25,7 +25,7 @@ public sealed class ToolTaskToolHandlersTests {
             _ => Task.FromResult(Text("pr body")));
         await handle.Completion;
 
-        var result = await handlers.ToolTaskOutputAsync(handle.TaskId);
+        var result = await handlers.ToolTaskOutputAsync(handle.TaskId.Value);
 
         Assert.False(result.IsError);
         Assert.Contains("已完成", result.GetFirstText(), StringComparison.Ordinal);
@@ -39,11 +39,11 @@ public sealed class ToolTaskToolHandlersTests {
             new ToolTaskStartOptions("code_build", "code", "session-a"),
             Never);
 
-        var result = await handlers.ToolTaskOutputAsync(handle.TaskId, block: true, timeout_ms: 40);
+        var result = await handlers.ToolTaskOutputAsync(handle.TaskId.Value, block: true, timeout_ms: 40);
 
         Assert.False(result.IsError);
         Assert.Contains("仍在运行", result.GetFirstText(), StringComparison.Ordinal);
-        Assert.Contains(handle.TaskId, result.GetFirstText(), StringComparison.Ordinal);
+        Assert.Contains(handle.TaskId.Value, result.GetFirstText(), StringComparison.Ordinal);
         host.TryCancel(handle.TaskId);
     }
 
@@ -64,11 +64,11 @@ public sealed class ToolTaskToolHandlersTests {
             new ToolTaskStartOptions("code_build", "code", "session-a"),
             Never);
 
-        var result = await handlers.ToolTaskWaitAsync(handle.TaskId, pump_ms: 20);
+        var result = await handlers.ToolTaskWaitAsync(handle.TaskId.Value, pump_ms: 20);
 
         Assert.False(result.IsError);
         Assert.Contains("仍在运行", result.GetFirstText(), StringComparison.Ordinal);
-        Assert.Contains(handle.TaskId, result.GetFirstText(), StringComparison.Ordinal);
+        Assert.Contains(handle.TaskId.Value, result.GetFirstText(), StringComparison.Ordinal);
         host.TryCancel(handle.TaskId);
     }
 
@@ -79,7 +79,7 @@ public sealed class ToolTaskToolHandlersTests {
             new ToolTaskStartOptions("code_build", "code", "session-a"),
             Never);
 
-        var cancelResult = await handlers.ToolTaskCancelAsync(handle.TaskId);
+        var cancelResult = await handlers.ToolTaskCancelAsync(handle.TaskId.Value);
 
         Assert.False(cancelResult.IsError);
         Assert.Contains("已取消", cancelResult.GetFirstText(), StringComparison.Ordinal);
@@ -94,7 +94,7 @@ public sealed class ToolTaskToolHandlersTests {
             _ => Task.FromResult(Text("done")));
         await handle.Completion;
 
-        var result = await handlers.ToolTaskCancelAsync(handle.TaskId);
+        var result = await handlers.ToolTaskCancelAsync(handle.TaskId.Value);
 
         Assert.False(result.IsError);
         Assert.Contains("已是终态", result.GetFirstText(), StringComparison.Ordinal);
@@ -112,12 +112,12 @@ public sealed class ToolTaskToolHandlersTests {
             Never);
 
         var sessionA = await handlers.ToolTaskListAsync("session-a");
-        Assert.Contains(a.TaskId, sessionA.GetFirstText(), StringComparison.Ordinal);
-        Assert.DoesNotContain(b.TaskId, sessionA.GetFirstText(), StringComparison.Ordinal);
+        Assert.Contains(a.TaskId.Value, sessionA.GetFirstText(), StringComparison.Ordinal);
+        Assert.DoesNotContain(b.TaskId.Value, sessionA.GetFirstText(), StringComparison.Ordinal);
 
         var sessionB = await handlers.ToolTaskListAsync("session-b");
-        Assert.Contains(b.TaskId, sessionB.GetFirstText(), StringComparison.Ordinal);
-        Assert.DoesNotContain(a.TaskId, sessionB.GetFirstText(), StringComparison.Ordinal);
+        Assert.Contains(b.TaskId.Value, sessionB.GetFirstText(), StringComparison.Ordinal);
+        Assert.DoesNotContain(a.TaskId.Value, sessionB.GetFirstText(), StringComparison.Ordinal);
 
         var empty = await handlers.ToolTaskListAsync("session-none");
         Assert.Contains("当前没有后台工具任务", empty.GetFirstText(), StringComparison.Ordinal);
@@ -158,11 +158,11 @@ public sealed class ToolTaskToolHandlersTests {
     [Fact]
     public async Task Output_AbandonedTask_SaysNoResultWillCome() {
         var snapshot = new ToolTaskSnapshot(
-            "tooltask-dead", "code_build", "code", "session-a",
+            TaskId.From("tooltask-dead"), "code_build", "code", "session-a",
             DateTimeOffset.UnixEpoch, ToolTaskStatus.Abandoned, TimeSpan.FromSeconds(3), null, null);
         var handlers = new ToolTaskToolHandlers(new StubHost(snapshot));
 
-        var result = await handlers.ToolTaskOutputAsync(snapshot.TaskId);
+        var result = await handlers.ToolTaskOutputAsync(snapshot.TaskId.Value);
 
         Assert.True(result.IsError);
         Assert.Contains("已放弃", result.GetFirstText(), StringComparison.Ordinal);
@@ -177,7 +177,7 @@ public sealed class ToolTaskToolHandlersTests {
         var handlers = new ToolTaskToolHandlers(host, monitor);
 
         var list = await handlers.ToolTaskListAsync("session-a");
-        var output = await handlers.ToolTaskOutputAsync(handle.TaskId);
+        var output = await handlers.ToolTaskOutputAsync(handle.TaskId.Value);
 
         var listText = list.GetFirstText();
         Assert.Contains("health=escalated", listText, StringComparison.Ordinal);
@@ -198,8 +198,8 @@ public sealed class ToolTaskToolHandlersTests {
         var monitor = new FakeWatchdogMonitor(handle.TaskId);
         var handlers = new ToolTaskToolHandlers(host, monitor);
 
-        await handlers.ToolTaskWaitAsync(handle.TaskId, pump_ms: 10);
-        await handlers.ToolTaskCancelAsync(handle.TaskId);
+        await handlers.ToolTaskWaitAsync(handle.TaskId.Value, pump_ms: 10);
+        await handlers.ToolTaskCancelAsync(handle.TaskId.Value);
 
         Assert.Equal(["wait", "cancel"], monitor.ConfirmedActions);
     }
@@ -208,7 +208,7 @@ public sealed class ToolTaskToolHandlersTests {
     [Fact]
     public async Task OutputAndList_RunningTaskWithRetry_ExposeRetryDetails() {
         var snapshot = new ToolTaskSnapshot(
-            "tooltask-retry", "gh_run_wait", "github", "session-a",
+            TaskId.From("tooltask-retry"), "gh_run_wait", "github", "session-a",
             DateTimeOffset.UnixEpoch, ToolTaskStatus.Running, TimeSpan.FromSeconds(130), null, null) {
             Subject = "Run 12345",
             Attempt = 2,
@@ -217,7 +217,7 @@ public sealed class ToolTaskToolHandlersTests {
         };
         var handlers = new ToolTaskToolHandlers(new StubHost(snapshot));
 
-        var running = await handlers.ToolTaskOutputAsync(snapshot.TaskId);
+        var running = await handlers.ToolTaskOutputAsync(snapshot.TaskId.Value);
         var list = await handlers.ToolTaskListAsync("session-a");
 
         var runningText = running.GetFirstText();
@@ -237,9 +237,9 @@ public sealed class ToolTaskToolHandlersTests {
     [Fact]
     public void ToolTaskCompleted_WithAttempts_AnnotatesRetried() {
         var retried = BackgroundEventTexts.ToolTaskCompleted(
-            "gh_run_wait", "tooltask-abc", TimeSpan.FromSeconds(310), "ok", false, attempts: 2);
+            "gh_run_wait", TaskId.From("tooltask-abc"), TimeSpan.FromSeconds(310), "ok", false, attempts: 2);
         var single = BackgroundEventTexts.ToolTaskCompleted(
-            "gh_run_wait", "tooltask-abc", TimeSpan.FromSeconds(1), "ok", false);
+            "gh_run_wait", TaskId.From("tooltask-abc"), TimeSpan.FromSeconds(1), "ok", false);
 
         Assert.Contains("attempts=\"2\" retried=\"true\"", retried, StringComparison.Ordinal);
         Assert.Contains("已自动重试 1 次后得到", retried, StringComparison.Ordinal);
@@ -248,11 +248,11 @@ public sealed class ToolTaskToolHandlersTests {
     }
 
     /// <summary>看门狗监控替身 — 固定返回升级票据并记录工具面确认动作。</summary>
-    private sealed class FakeWatchdogMonitor(string taskId) : IToolTaskWatchdogMonitor {
+    private sealed class FakeWatchdogMonitor(TaskId taskId) : IToolTaskWatchdogMonitor {
         public List<string> ConfirmedActions { get; } = [];
 
-        public ToolTaskWatchdogStatus? TryGetStatus(string id) =>
-            string.Equals(id, taskId, StringComparison.Ordinal)
+        public ToolTaskWatchdogStatus? TryGetStatus(TaskId id) =>
+            id == taskId
                 ? new ToolTaskWatchdogStatus(taskId, ToolTaskHealthState.Escalated, "Cancel",
                     new ToolTaskEscalationTicket($"escalation:{taskId}", taskId,
                         ToolTaskEscalationState.AwaitingConfirmation, null, DateTimeOffset.UnixEpoch),
@@ -262,10 +262,10 @@ public sealed class ToolTaskToolHandlersTests {
         public IReadOnlyList<ToolTaskWatchdogStatus> ListStatuses(string? sessionId = null) =>
             TryGetStatus(taskId) is { } status ? [status] : [];
 
-        public ToolTaskEscalationTicket? TryGetTicket(string id) => TryGetStatus(id)?.Ticket;
+        public ToolTaskEscalationTicket? TryGetTicket(TaskId id) => TryGetStatus(id)?.Ticket;
 
-        public bool TryConfirmTicket(string id, string action) {
-            if (!string.Equals(id, taskId, StringComparison.Ordinal))
+        public bool TryConfirmTicket(TaskId id, string action) {
+            if (id != taskId)
                 return false;
             ConfirmedActions.Add(action);
             return true;
@@ -279,19 +279,19 @@ public sealed class ToolTaskToolHandlersTests {
         public ToolTaskHandle Start(ToolTaskStartOptions options, Func<CancellationToken, Task<ToolResult>> execute) =>
             throw new NotSupportedException("替身不执行任务");
 
-        public ToolTaskSnapshot? TryGet(string taskId) =>
-            string.Equals(taskId, snapshot.TaskId, StringComparison.Ordinal) ? snapshot : null;
+        public ToolTaskSnapshot? TryGet(TaskId taskId) =>
+            taskId == snapshot.TaskId ? snapshot : null;
 
-        public Task<ToolResult>? TryGetCompletion(string taskId) => null;
+        public Task<ToolResult>? TryGetCompletion(TaskId taskId) => null;
 
-        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null) => [snapshot];
+        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null) => [snapshot];
 
-        public bool TryCancel(string taskId) => false;
+        public bool TryCancel(TaskId taskId) => false;
 
-        public ToolTaskHandle? TryRestart(string taskId) => null;
+        public ToolTaskHandle? TryRestart(TaskId taskId) => null;
 
         public int CancelSession(string sessionId) => 0;
 
-        public int CancelByAgent(string agentId) => 0;
+        public int CancelByAgent(AgentId agentId) => 0;
     }
 }

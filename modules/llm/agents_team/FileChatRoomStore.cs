@@ -26,10 +26,10 @@ public sealed class FileChatRoomStore : IChatRoomStore {
     }
 
     /// <summary>获取聊天室文件路径</summary>
-    private string GetRoomFilePath(string teamId) => Path.Combine(_roomsDir, $"{teamId}.json");
+    private string GetRoomFilePath(TeamId teamId) => Path.Combine(_roomsDir, $"{teamId}.json");
 
     /// <inheritdoc/>
-    public async Task<ChatRoomState?> LoadAsync(string teamId, CancellationToken ct = default) {
+    public async Task<ChatRoomState?> LoadAsync(TeamId teamId, CancellationToken ct = default) {
         var filePath = GetRoomFilePath(teamId);
         if (!_fs.FileExists(filePath)) return null;
 
@@ -46,7 +46,7 @@ public sealed class FileChatRoomStore : IChatRoomStore {
     }
 
     /// <inheritdoc/>
-    public async Task SaveAsync(string teamId, ChatRoomState state, CancellationToken ct = default) {
+    public async Task SaveAsync(TeamId teamId, ChatRoomState state, CancellationToken ct = default) {
         try {
             if (!_fs.DirectoryExists(_roomsDir)) {
                 _fs.CreateDirectory(_roomsDir);
@@ -78,7 +78,7 @@ public sealed class FileChatRoomStore : IChatRoomStore {
     }
 
     /// <inheritdoc/>
-    public Task DeleteAsync(string teamId, CancellationToken ct = default) {
+    public Task DeleteAsync(TeamId teamId, CancellationToken ct = default) {
         var filePath = GetRoomFilePath(teamId);
         if (_fs.FileExists(filePath)) {
             _fs.DeleteFile(filePath);
@@ -91,7 +91,7 @@ public sealed class FileChatRoomStore : IChatRoomStore {
         var roomIds = await ListRoomIdsAsync(ct).ConfigureAwait(false);
         var result = new List<ChatRoomCleanupCandidate>();
 
-        foreach (var teamId in roomIds) {
+        foreach (var teamId in roomIds.Select(TeamId.From)) {
             var state = await LoadAsync(teamId, ct).ConfigureAwait(false);
             if (state is not null && state.NeedsCleanup) {
                 result.Add(new ChatRoomCleanupCandidate(teamId, state.MessageCount, state.MaxMessageCount));

@@ -14,7 +14,7 @@ public sealed class SystemActuatorRegistryDefensiveTests {
         await using var sut = CreateSut();
         var completed = false;
         var task = Task.Run(async () => {
-            var result = await sut.CancelTasksForAgentAsync("agent-1");
+            var result = await sut.CancelTasksForAgentAsync(AgentId.From("agent-1"));
             result.Should().Be(0);
             completed = true;
         });
@@ -26,7 +26,7 @@ public sealed class SystemActuatorRegistryDefensiveTests {
     [Fact]
     public async Task CancelTasksForAgentAsync_UnknownAgent_ReturnsZero() {
         await using var sut = CreateSut();
-        var result = await sut.CancelTasksForAgentAsync("unknown-agent");
+        var result = await sut.CancelTasksForAgentAsync(AgentId.From("unknown-agent"));
         result.Should().Be(0);
     }
 
@@ -36,7 +36,7 @@ public sealed class SystemActuatorRegistryDefensiveTests {
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        await FluentActions.Invoking(() => sut.CancelTasksForAgentAsync("agent-1", cts.Token))
+        await FluentActions.Invoking(() => sut.CancelTasksForAgentAsync(AgentId.From("agent-1"), cts.Token))
             .Should().ThrowAsync<OperationCanceledException>();
     }
 }

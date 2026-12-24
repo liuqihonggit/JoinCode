@@ -45,7 +45,7 @@ public sealed record TeammateInfo {
 
 public sealed class TeammateChangedEventArgs : EventArgs {
     /// <summary>获取代理标识。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>获取旧状态。</summary>
     public required AgentStatus OldState { get; init; }
     /// <summary>获取新状态。</summary>

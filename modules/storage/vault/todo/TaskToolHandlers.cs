@@ -103,7 +103,7 @@ public class TaskToolHandlers {
     public async Task<ToolResult> TaskUpdateAsync(
         [McpToolOptions] TaskUpdateOptions options,
         CancellationToken cancellationToken = default) {
-        var command = new TaskUpdateCommand(options.TaskId, options.Title, options.Description, options.Status, options.Assignee, options.DueDate, options.Priority, options.Tags);
+        var command = new TaskUpdateCommand(TaskId.From(options.TaskId), options.Title, options.Description, options.Status, options.Assignee, options.DueDate, options.Priority, options.Tags);
         var validationError = ValidateCommand(command);
         if (validationError is not null) {
             return ToolResultBuilder.Error().WithText(validationError.FormattedMessage).WithDiagnostic(validationError).Build();
@@ -125,7 +125,7 @@ public class TaskToolHandlers {
         if (!result.Success) {
             var errorMsg = result.ErrorMessage ?? L.T(StringKey.VaultUpdateTaskFailed);
             var diagnostic = ToolDiagnostic.Create("ServiceFailure", errorMsg,
-                [new DiagnosticDetail("operation", "UpdateTask"), new DiagnosticDetail("taskId", command.TaskId)],
+                [new DiagnosticDetail("operation", "UpdateTask"), new DiagnosticDetail("taskId", command.TaskId.Value)],
                 ["确认 task_id 是否存在，可先调用 task_list 获取已有任务的 ID。"]);
             return ToolResultBuilder.Error().WithText(errorMsg).WithDiagnostic(diagnostic).Build();
         }
@@ -141,7 +141,7 @@ public class TaskToolHandlers {
     public async Task<ToolResult> TaskGetAsync(
         [McpToolParameter("Task ID")] string task_id,
         CancellationToken cancellationToken = default) {
-        var command = new TaskGetCommand(task_id);
+        var command = new TaskGetCommand(TaskId.From(task_id));
         var validationError = ValidateCommand(command);
         if (validationError is not null) {
             return ToolResultBuilder.Error().WithText(validationError.FormattedMessage).WithDiagnostic(validationError).Build();
@@ -152,7 +152,7 @@ public class TaskToolHandlers {
         if (task == null) {
             var errorMsg = L.T(StringKey.VaultTaskNotFound, command.TaskId);
             var diagnostic = ToolDiagnostic.Create("TaskNotFound", errorMsg,
-                [new DiagnosticDetail("taskId", command.TaskId)],
+                [new DiagnosticDetail("taskId", command.TaskId.Value)],
                 ["确认 task_id 是否存在，可先调用 task_list 获取已有任务的 ID。"]);
             return ToolResultBuilder.Error().WithText(errorMsg).WithDiagnostic(diagnostic).Build();
         }
@@ -170,7 +170,7 @@ public class TaskToolHandlers {
         [McpToolParameter("Depends-on task ID")] string depends_on_task_id,
         [McpToolParameter("Dependency type: blocks, soft, subtask, default blocks", Required = false, DefaultValue = "blocks")] string? dependency_type = null,
         CancellationToken cancellationToken = default) {
-        var command = new TaskSetDependencyCommand(task_id, depends_on_task_id, dependency_type);
+        var command = new TaskSetDependencyCommand(TaskId.From(task_id), TaskId.From(depends_on_task_id), dependency_type);
         var validationError = ValidateCommand(command);
         if (validationError is not null) {
             return ToolResultBuilder.Error().WithText(validationError.FormattedMessage).WithDiagnostic(validationError).Build();
@@ -187,7 +187,7 @@ public class TaskToolHandlers {
         if (!result.Success) {
             var errorMsg = result.ErrorMessage ?? L.T(StringKey.VaultSetDependencyFailed);
             var diagnostic = ToolDiagnostic.Create("ServiceFailure", errorMsg,
-                [new DiagnosticDetail("operation", "SetTaskDependency"), new DiagnosticDetail("taskId", command.TaskId), new DiagnosticDetail("dependsOnTaskId", command.DependsOnTaskId)],
+                [new DiagnosticDetail("operation", "SetTaskDependency"), new DiagnosticDetail("taskId", command.TaskId.Value), new DiagnosticDetail("dependsOnTaskId", command.DependsOnTaskId.Value)],
                 ["确认两个 task_id 是否存在，或检查是否已存在相同依赖关系。"]);
             return ToolResultBuilder.Error().WithText(errorMsg).WithDiagnostic(diagnostic).Build();
         }
@@ -209,7 +209,7 @@ public class TaskToolHandlers {
         [McpToolParameter("Task ID")] string task_id,
         [McpToolParameter("Depends-on task ID")] string depends_on_task_id,
         CancellationToken cancellationToken = default) {
-        var command = new TaskRemoveDependencyCommand(task_id, depends_on_task_id);
+        var command = new TaskRemoveDependencyCommand(TaskId.From(task_id), TaskId.From(depends_on_task_id));
         var validationError = ValidateCommand(command);
         if (validationError is not null) {
             return ToolResultBuilder.Error().WithText(validationError.FormattedMessage).WithDiagnostic(validationError).Build();
@@ -223,7 +223,7 @@ public class TaskToolHandlers {
         if (!result.Success) {
             var errorMsg = result.ErrorMessage ?? L.T(StringKey.VaultRemoveDependencyFailed);
             var diagnostic = ToolDiagnostic.Create("ServiceFailure", errorMsg,
-                [new DiagnosticDetail("operation", "RemoveTaskDependency"), new DiagnosticDetail("taskId", command.TaskId), new DiagnosticDetail("dependsOnTaskId", command.DependsOnTaskId)],
+                [new DiagnosticDetail("operation", "RemoveTaskDependency"), new DiagnosticDetail("taskId", command.TaskId.Value), new DiagnosticDetail("dependsOnTaskId", command.DependsOnTaskId.Value)],
                 ["确认两个 task_id 是否存在，或检查依赖关系是否已建立。"]);
             return ToolResultBuilder.Error().WithText(errorMsg).WithDiagnostic(diagnostic).Build();
         }
@@ -243,7 +243,7 @@ public class TaskToolHandlers {
     public async Task<ToolResult> TaskGetDependenciesAsync(
         [McpToolParameter("Task ID")] string task_id,
         CancellationToken cancellationToken = default) {
-        var command = new TaskGetDependenciesCommand(task_id);
+        var command = new TaskGetDependenciesCommand(TaskId.From(task_id));
         var validationError = ValidateCommand(command);
         if (validationError is not null) {
             return ToolResultBuilder.Error().WithText(validationError.FormattedMessage).WithDiagnostic(validationError).Build();
@@ -274,7 +274,7 @@ public class TaskToolHandlers {
     public async Task<ToolResult> TaskCanExecuteAsync(
         [McpToolParameter("Task ID")] string task_id,
         CancellationToken cancellationToken = default) {
-        var command = new TaskCanExecuteCommand(task_id);
+        var command = new TaskCanExecuteCommand(TaskId.From(task_id));
         var validationError = ValidateCommand(command);
         if (validationError is not null) {
             return ToolResultBuilder.Error().WithText(validationError.FormattedMessage).WithDiagnostic(validationError).Build();
@@ -324,17 +324,19 @@ public class TaskToolHandlers {
 
     #region Private Methods
 
+    private static bool IsBlank(TaskId id) => string.IsNullOrWhiteSpace(id.Value);
+
     private static ToolDiagnostic? ValidateCommand<TCommand>(TCommand command) {
         return command switch {
             TaskCreateCommand cmd => string.IsNullOrWhiteSpace(cmd.Title) ? BuildEmptyFieldDiagnostic("EmptyTitle", "title", L.T(StringKey.VaultTitleCannotBeEmpty)) : null,
-            TaskUpdateCommand cmd => string.IsNullOrWhiteSpace(cmd.TaskId) ? BuildEmptyTaskIdDiagnostic() : null,
-            TaskGetCommand cmd => string.IsNullOrWhiteSpace(cmd.TaskId) ? BuildEmptyTaskIdDiagnostic() : null,
-            TaskSetDependencyCommand cmd => string.IsNullOrWhiteSpace(cmd.TaskId) ? BuildEmptyTaskIdDiagnostic()
-                : string.IsNullOrWhiteSpace(cmd.DependsOnTaskId) ? BuildEmptyFieldDiagnostic("EmptyDependsOnTaskId", "depends_on_task_id", L.T(StringKey.VaultDependsOnTaskIdCannotBeEmpty)) : null,
-            TaskRemoveDependencyCommand cmd => string.IsNullOrWhiteSpace(cmd.TaskId) ? BuildEmptyTaskIdDiagnostic()
-                : string.IsNullOrWhiteSpace(cmd.DependsOnTaskId) ? BuildEmptyFieldDiagnostic("EmptyDependsOnTaskId", "depends_on_task_id", L.T(StringKey.VaultDependsOnTaskIdCannotBeEmpty)) : null,
-            TaskGetDependenciesCommand cmd => string.IsNullOrWhiteSpace(cmd.TaskId) ? BuildEmptyTaskIdDiagnostic() : null,
-            TaskCanExecuteCommand cmd => string.IsNullOrWhiteSpace(cmd.TaskId) ? BuildEmptyTaskIdDiagnostic() : null,
+            TaskUpdateCommand cmd => IsBlank(cmd.TaskId) ? BuildEmptyTaskIdDiagnostic() : null,
+            TaskGetCommand cmd => IsBlank(cmd.TaskId) ? BuildEmptyTaskIdDiagnostic() : null,
+            TaskSetDependencyCommand cmd => IsBlank(cmd.TaskId) ? BuildEmptyTaskIdDiagnostic()
+                : IsBlank(cmd.DependsOnTaskId) ? BuildEmptyFieldDiagnostic("EmptyDependsOnTaskId", "depends_on_task_id", L.T(StringKey.VaultDependsOnTaskIdCannotBeEmpty)) : null,
+            TaskRemoveDependencyCommand cmd => IsBlank(cmd.TaskId) ? BuildEmptyTaskIdDiagnostic()
+                : IsBlank(cmd.DependsOnTaskId) ? BuildEmptyFieldDiagnostic("EmptyDependsOnTaskId", "depends_on_task_id", L.T(StringKey.VaultDependsOnTaskIdCannotBeEmpty)) : null,
+            TaskGetDependenciesCommand cmd => IsBlank(cmd.TaskId) ? BuildEmptyTaskIdDiagnostic() : null,
+            TaskCanExecuteCommand cmd => IsBlank(cmd.TaskId) ? BuildEmptyTaskIdDiagnostic() : null,
             _ => null
         };
     }

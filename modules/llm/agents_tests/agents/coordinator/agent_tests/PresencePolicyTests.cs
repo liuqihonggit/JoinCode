@@ -54,8 +54,8 @@ public sealed class PresencePolicyTests {
     public void Brief_ReflectsActiveOfflineCountsAndQuota() {
         var budget = new MeetingBudget { TotalUsd = 100m, SpentUsd = 10m };
         var members = new List<BriefMember> {
-            new() { AgentId = "alice", Role = "moderator", QuotaUsd = 50m, IsActive = true },
-            new() { AgentId = "bob", IsActive = false, Status = PresenceStatus.QuotaExhausted },
+            new() { AgentId = AgentId.From("alice"), Role = "moderator", QuotaUsd = 50m, IsActive = true },
+            new() { AgentId = AgentId.From("bob"), IsActive = false, Status = PresenceStatus.QuotaExhausted },
         };
 
         var brief = MeetingBrief.Build(budget, members);
@@ -70,7 +70,7 @@ public sealed class PresencePolicyTests {
 
     [Fact]
     public void Brief_NoQuotaMember_UsesMeetingPoolLabel() {
-        var members = new List<BriefMember> { new() { AgentId = "carol", IsActive = true } };
+        var members = new List<BriefMember> { new() { AgentId = AgentId.From("carol"), IsActive = true } };
 
         var brief = MeetingBrief.Build(new MeetingBudget(), members);
 

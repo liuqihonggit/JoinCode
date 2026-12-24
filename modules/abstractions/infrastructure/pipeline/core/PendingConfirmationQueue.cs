@@ -62,7 +62,7 @@ public sealed partial class PendingConfirmationQueue : ServiceEntity, JoinCode.A
 
     /// <inheritdoc/>
     public JoinCode.Abstractions.Interfaces.PendingConfirmationItem Enqueue(
-        string? agentId,
+        AgentId? agentId,
         string toolName,
         string reason,
         IReadOnlyDictionary<string, System.Text.Json.JsonElement> arguments) {
@@ -85,8 +85,8 @@ public sealed partial class PendingConfirmationQueue : ServiceEntity, JoinCode.A
         };
 
         _pending[id] = new Entry(item, completion);
-        _logger?.LogDebug("[PendingConfirmationQueue] 登记: id={Id}, agent={Agent}, tool={Tool}", id, agentId ?? "(main)", toolName);
-        Diag.WriteLine($"[PENDING-CONFIRM-QUEUE] enqueue id={id} agent={agentId ?? "(main)"} tool={toolName}");
+        _logger?.LogDebug("[PendingConfirmationQueue] 登记: id={Id}, agent={Agent}, tool={Tool}", id, agentId?.Value ?? "(main)", toolName);
+        Diag.WriteLine($"[PENDING-CONFIRM-QUEUE] enqueue id={id} agent={agentId?.Value ?? "(main)"} tool={toolName}");
         return item;
     }
 

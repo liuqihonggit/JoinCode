@@ -37,9 +37,9 @@ public sealed class IntentReportFileWriteListener : IFileWriteListener {
         ArgumentNullException.ThrowIfNull(e);
 
         var isHotFile = _hotFileDetector.IsHotFile(e.FilePath);
-        var isFromCaptain = string.Equals(e.AgentId, _captainId, StringComparison.OrdinalIgnoreCase);
+        var isFromCaptain = string.Equals(e.AgentId.Value, _captainId, StringComparison.OrdinalIgnoreCase);
         var intent = isHotFile ? ModifyIntent.ContractChange : ModifyIntent.InternalChange;
-        var workerId = isFromCaptain ? "captain" : e.AgentId;
+        var workerId = isFromCaptain ? "captain" : e.AgentId.Value;
 
         var fileIntent = new FileModifyIntent {
             FilePath = e.FilePath,

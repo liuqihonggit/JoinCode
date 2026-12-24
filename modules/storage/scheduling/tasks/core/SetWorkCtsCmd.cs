@@ -1,6 +1,6 @@
 namespace Core.Scheduling.Tasks;
 
 internal sealed record SetWorkCtsCmd(
-    string TeammateId,
+    TeammateId TeammateId,
     CancellationTokenSource WorkCts,
     TaskCompletionSource Tcs) : ITeammateCommand;

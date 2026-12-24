@@ -59,7 +59,7 @@ public sealed class MeetingAssemblerTests {
         var manager = new Mock<ITeamManager>();
         manager
             .Setup(m => m.GetTeamByNameAsync("评审会", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TeamInfo { TeamId = "team_0001", TeamName = "评审会" });
+            .ReturnsAsync(new TeamInfo { TeamId = TeamId.From("team_0001"), TeamName = "评审会" });
 
         var result = await MeetingAssembler.AssembleAsync(manager.Object, CreateConfig(), "unit-test");
 

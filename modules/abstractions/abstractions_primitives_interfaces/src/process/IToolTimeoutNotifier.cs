@@ -12,7 +12,7 @@ namespace JoinCode.Abstractions.Interfaces;
 public sealed record ToolTimeoutInfo(
     string ToolName,
     int ProcessId,
-    string? AgentId,
+    AgentId? AgentId,
     TimeSpan Elapsed,
     TimeSpan WarningThreshold,
     TimeSpan KillThreshold) {

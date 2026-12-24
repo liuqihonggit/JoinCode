@@ -25,7 +25,7 @@ public sealed class GoalStateStore : IGoalStateStore {
     /// <summary>
     /// 加载目标状态（不存在返回 null）
     /// </summary>
-    public async Task<GoalState?> LoadAsync(string sessionId, string goalId, CancellationToken cancellationToken = default) {
+    public async Task<GoalState?> LoadAsync(string sessionId, GoalId goalId, CancellationToken cancellationToken = default) {
         var path = GetPath(sessionId, goalId);
         if (!_fs.FileExists(path))
             return null;
@@ -53,7 +53,7 @@ public sealed class GoalStateStore : IGoalStateStore {
     /// <summary>
     /// 删除目标状态
     /// </summary>
-    public Task DeleteAsync(string sessionId, string goalId, CancellationToken cancellationToken = default) {
+    public Task DeleteAsync(string sessionId, GoalId goalId, CancellationToken cancellationToken = default) {
         var path = GetPath(sessionId, goalId);
         if (_fs.FileExists(path))
             _fs.DeleteFile(path);
@@ -85,5 +85,5 @@ public sealed class GoalStateStore : IGoalStateStore {
     }
 
     private string GetSessionDir(string sessionId) => _fs.CombinePath(_baseDir, sessionId);
-    private string GetPath(string sessionId, string goalId) => _fs.CombinePath(GetSessionDir(sessionId), $"{goalId}.json");
+    private string GetPath(string sessionId, GoalId goalId) => _fs.CombinePath(GetSessionDir(sessionId), $"{goalId}.json");
 }

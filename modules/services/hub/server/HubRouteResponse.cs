@@ -8,5 +8,5 @@ public sealed class HubRouteResponse {
 
     /// <summary>被选中的目标 Agent 标识符（成功时）。</summary>
     [JsonPropertyName("agent_id")]
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
 }

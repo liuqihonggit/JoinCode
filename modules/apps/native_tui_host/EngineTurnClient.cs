@@ -126,7 +126,7 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
 
     /// <summary>停止后台任务（M8-8 后续 — x 停止委托的引擎侧落点，kind: fork|teammate 分派泵
     /// CancelFork/StopTeammate）。fire-and-forget：泵内部吞异常降级 + cancelled 终态 upsert 推回面板（事件队列）。</summary>
-    public void StopBackgroundTask(string kind, string taskId) =>
+    public void StopBackgroundTask(string kind, TaskId taskId) =>
         _ = _backgroundPump?.StopTaskAsync(kind, taskId);
 
     /// <summary>排空事件队列 — 主循环每 tick 调用（生命周期 + 查询内部事件同队 FIFO）。</summary>

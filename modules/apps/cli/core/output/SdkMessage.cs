@@ -282,7 +282,7 @@ public sealed record SdkToolProgressMessage : SdkMessageBase {
     public double ElapsedTimeSeconds { get; init; }
     /// <summary>任务标识 — 对齐基准侧 task_id 字段</summary>
     [System.Text.Json.Serialization.JsonPropertyName("task_id")]
-    public string? TaskId { get; init; }
+    public TaskId? TaskId { get; init; }
     /// <summary>创建带默认 Uuid 的实例</summary>
     public static SdkToolProgressMessage Create(string? sessionId) => new() { Uuid = NewUuid(), SessionId = sessionId };
 }
@@ -459,7 +459,7 @@ public sealed record SdkTaskStartedMessage : SdkMessageBase {
     public string Subtype => "task_started";
     /// <summary>任务标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("task_id")]
-    public string TaskId { get; init; } = string.Empty;
+    public TaskId TaskId { get; init; } = TaskId.Empty;
     /// <summary>关联的工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
     public string? ToolUseId { get; init; }
@@ -474,7 +474,7 @@ public sealed record SdkTaskStartedMessage : SdkMessageBase {
     /// <summary>任务提示词</summary>
     public string? Prompt { get; init; }
     /// <summary>创建带默认 Uuid 的任务开始消息实例</summary>
-    public static SdkTaskStartedMessage Create(string? sessionId, string taskId, string description) => new() { Uuid = NewUuid(), SessionId = sessionId, TaskId = taskId, Description = description };
+    public static SdkTaskStartedMessage Create(string? sessionId, TaskId taskId, string description) => new() { Uuid = NewUuid(), SessionId = sessionId, TaskId = taskId, Description = description };
 }
 
 /// <summary>任务进度消息 — 对齐基准侧 system/task_progress 事件</summary>
@@ -485,7 +485,7 @@ public sealed record SdkTaskProgressMessage : SdkMessageBase {
     public string Subtype => "task_progress";
     /// <summary>任务标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("task_id")]
-    public string TaskId { get; init; } = string.Empty;
+    public TaskId TaskId { get; init; } = TaskId.Empty;
     /// <summary>关联的工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
     public string? ToolUseId { get; init; }
@@ -499,7 +499,7 @@ public sealed record SdkTaskProgressMessage : SdkMessageBase {
     /// <summary>任务摘要</summary>
     public string? Summary { get; init; }
     /// <summary>创建带默认 Uuid 的任务进度消息实例</summary>
-    public static SdkTaskProgressMessage Create(string? sessionId, string taskId, string description) => new() { Uuid = NewUuid(), SessionId = sessionId, TaskId = taskId, Description = description };
+    public static SdkTaskProgressMessage Create(string? sessionId, TaskId taskId, string description) => new() { Uuid = NewUuid(), SessionId = sessionId, TaskId = taskId, Description = description };
 }
 
 /// <summary>任务通知消息 — 对齐基准侧 system/task_notification 事件</summary>
@@ -510,7 +510,7 @@ public sealed record SdkTaskNotificationMessage : SdkMessageBase {
     public string Subtype => "task_notification";
     /// <summary>任务标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("task_id")]
-    public string TaskId { get; init; } = string.Empty;
+    public TaskId TaskId { get; init; } = TaskId.Empty;
     /// <summary>关联的工具调用标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("tool_use_id")]
     public string? ToolUseId { get; init; }
@@ -524,7 +524,7 @@ public sealed record SdkTaskNotificationMessage : SdkMessageBase {
     /// <summary>token 用量</summary>
     public SdkUsage? Usage { get; init; }
     /// <summary>创建带默认 Uuid 的任务通知消息实例</summary>
-    public static SdkTaskNotificationMessage Create(string? sessionId, string taskId, string status, string summary) => new() { Uuid = NewUuid(), SessionId = sessionId, TaskId = taskId, Status = status, Summary = summary };
+    public static SdkTaskNotificationMessage Create(string? sessionId, TaskId taskId, string status, string summary) => new() { Uuid = NewUuid(), SessionId = sessionId, TaskId = taskId, Status = status, Summary = summary };
 }
 
 /// <summary>工具使用摘要消息 — 对齐基准侧 tool_use_summary 事件</summary>

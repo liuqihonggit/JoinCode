@@ -19,7 +19,7 @@ public sealed partial class SubagentStopHookContext {
     /// <summary>会话 ID</summary>
     public required string SessionId { get; init; }
     /// <summary>Agent ID</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>Agent 类型（用作 hook matcher）</summary>
     public required string AgentType { get; init; }
     /// <summary>工作树路径（可选）</summary>

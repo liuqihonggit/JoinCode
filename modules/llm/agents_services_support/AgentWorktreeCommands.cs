@@ -9,7 +9,7 @@ public abstract record WorktreeSessionCommand;
 
 /// <summary>获取单个会话 — 对应 GetSessionAsync</summary>
 public sealed record GetSessionCmd(
-    string AgentId,
+    AgentId AgentId,
     TaskCompletionSource<AgentWorktreeSession?> Reply) : WorktreeSessionCommand;
 
 /// <summary>获取所有会话 — 对应 GetAllSessionsAsync。返回 IEnumerable 不可变引用,无需拷贝。</summary>
@@ -23,5 +23,5 @@ public sealed record SaveSessionCmd(
 
 /// <summary>移除会话 — 对应 RemoveSessionAsync</summary>
 public sealed record RemoveSessionCmd(
-    string AgentId,
+    AgentId AgentId,
     TaskCompletionSource Reply) : WorktreeSessionCommand;

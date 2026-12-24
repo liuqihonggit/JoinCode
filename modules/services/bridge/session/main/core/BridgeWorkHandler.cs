@@ -217,7 +217,7 @@ internal sealed class BridgeWorkHandler {
         if (config.SpawnMode != BridgeSpawnMode.Worktree || _owner._deps.WorktreeService is null) return (spawnDir, null, false);
         try {
             var worktreeResult = await _owner._deps.WorktreeService.CreateAgentWorktreeAsync(
-                work.SessionId, config.Dir, cancellationToken: ct).ConfigureAwait(false);
+                AgentId.From(work.SessionId), config.Dir, cancellationToken: ct).ConfigureAwait(false);
             if (worktreeResult.Success && worktreeResult.Session?.WorktreePath is not null) {
                 spawnDir = worktreeResult.Session.WorktreePath;
                 _owner.Services.Tracker.Sessions.UpdateWorktree(work.SessionId, worktreeResult.Session.WorktreePath);
@@ -271,7 +271,7 @@ internal sealed class BridgeWorkHandler {
             if (createdWorktreePath is not null && _owner._deps.WorktreeService is not null) {
                 try {
                     await _owner._deps.WorktreeService.RemoveAgentWorktreeAsync(
-                        work.SessionId, force: true, cancellationToken: ct).ConfigureAwait(false);
+                        AgentId.From(work.SessionId), force: true, cancellationToken: ct).ConfigureAwait(false);
                     _owner.Services.Tracker.Sessions.RemoveWorktree(work.SessionId, out _);
                 } catch (Exception cleanupEx) {
                     _owner.Services.Logger?.LogDebug(cleanupEx, "BridgeMain: worktree cleanup after spawn failure for {SessionId} (non-fatal)", work.SessionId);

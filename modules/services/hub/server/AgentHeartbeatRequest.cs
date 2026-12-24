@@ -4,5 +4,5 @@ namespace Core.Hub.Server;
 public sealed class AgentHeartbeatRequest {
     /// <summary>Agent 标识符。</summary>
     [JsonPropertyName("agent_id")]
-    public string AgentId { get; init; } = string.Empty;
+    public AgentId AgentId { get; init; } = AgentId.Empty;
 }

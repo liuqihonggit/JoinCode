@@ -4,7 +4,7 @@ public sealed class AgentTaskNotificationTests {
     [Fact]
     public void ToXml_ContainsAllFields() {
         var notification = new JoinCode.Abstractions.Interfaces.AgentTaskNotification {
-            TaskId = "agent-123",
+            TaskId = TaskId.From("agent-123"),
             Status = "completed",
             Description = "Check README",
             ToolUseId = "call_abc",
@@ -37,7 +37,7 @@ public sealed class AgentTaskNotificationTests {
     [Fact]
     public void ToXml_WithoutWorktree_NoWorktreeElement() {
         var notification = new JoinCode.Abstractions.Interfaces.AgentTaskNotification {
-            TaskId = "agent-456",
+            TaskId = TaskId.From("agent-456"),
             Status = "failed",
             Description = "Search code",
             Error = "Network timeout"
@@ -54,7 +54,7 @@ public sealed class AgentTaskNotificationTests {
     [Fact]
     public void ToXml_WithWorktreePathOnly_NoBranch() {
         var notification = new JoinCode.Abstractions.Interfaces.AgentTaskNotification {
-            TaskId = "agent-789",
+            TaskId = TaskId.From("agent-789"),
             Status = "completed",
             Description = "Build check",
             WorktreePath = "/tmp/wt-789"
@@ -70,7 +70,7 @@ public sealed class AgentTaskNotificationTests {
     [Fact]
     public void ToXml_FailedAgent_ContainsErrorNotResult() {
         var notification = new JoinCode.Abstractions.Interfaces.AgentTaskNotification {
-            TaskId = "agent-fail",
+            TaskId = TaskId.From("agent-fail"),
             Status = "failed",
             Description = "Broken task",
             Error = "Something went wrong"

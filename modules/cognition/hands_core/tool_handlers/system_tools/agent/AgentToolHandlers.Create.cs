@@ -61,7 +61,7 @@ public sealed partial class AgentToolHandlers {
 
         if (isolationMode == AgentIsolationMode.Worktree && _worktreeManager is not null) {
             try {
-                var wtSession = await _worktreeManager.CreateWorktreeForAgentAsync(agentId, cancellationToken).ConfigureAwait(false);
+                var wtSession = await _worktreeManager.CreateWorktreeForAgentAsync(AgentId.From(agentId), cancellationToken).ConfigureAwait(false);
                 if (wtSession is not null) {
                     worktreePath = wtSession.WorktreePath;
                     worktreeBranch = wtSession.BranchName;
@@ -117,7 +117,7 @@ public sealed partial class AgentToolHandlers {
     /// <summary>
     /// 从 ~/.jcc/agents/{agentId}.json 加载 dry-run agent 状态
     /// </summary>
-    private async Task<DryRunAgentState?> TryLoadDryRunStateAsync(string agentId) {
+    private async Task<DryRunAgentState?> TryLoadDryRunStateAsync(AgentId agentId) {
         var statePath = Path.Combine(
             AppDataConstants.Paths.AgentsDirectory, $"{agentId}.json");
         if (!_fs.FileExists(statePath))
@@ -171,7 +171,7 @@ public sealed partial class AgentToolHandlers {
     /// <summary>
     /// 追加 dry-run agent 消息到 ~/.jcc/agents/{agentId}.messages.json
     /// </summary>
-    private async Task AppendDryRunMessageAsync(string agentId, string content, string? summary) {
+    private async Task AppendDryRunMessageAsync(AgentId agentId, string content, string? summary) {
         var msgDir = AppDataConstants.Paths.AgentsDirectory;
         _fs.CreateDirectory(msgDir);
         var msgPath = Path.Combine(msgDir, $"{agentId}.messages.json");
@@ -197,7 +197,7 @@ public sealed partial class AgentToolHandlers {
     /// <summary>
     /// 从 ~/.jcc/agents/{agentId}.messages.json 加载 dry-run agent 消息
     /// </summary>
-    private async Task<List<DryRunAgentMessage>?> TryLoadDryRunMessagesAsync(string agentId) {
+    private async Task<List<DryRunAgentMessage>?> TryLoadDryRunMessagesAsync(AgentId agentId) {
         var msgPath = Path.Combine(
             AppDataConstants.Paths.AgentsDirectory, $"{agentId}.messages.json");
         if (!_fs.FileExists(msgPath))

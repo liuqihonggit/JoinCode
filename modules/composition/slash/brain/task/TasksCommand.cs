@@ -85,7 +85,7 @@ public sealed class TasksCommand : ChatCommandBase {
             var running = tasks.Where(t => t.Status == TaskExecutionStatus.Running || t.Status == TaskExecutionStatus.Pending).ToList();
             foreach (var t in running) {
                 var status = t.Status == TaskExecutionStatus.Running ? "运行中" : "等待中";
-                allTasks.Add((t.TaskId, "Shell", t.Command, status));
+                allTasks.Add((t.TaskId.Value, "Shell", t.Command, status));
             }
         }
 
@@ -131,17 +131,17 @@ public sealed class TasksCommand : ChatCommandBase {
 
         var shellService = ChatCommandBase.GetService<ISystemActuatorRegistry>(context, typeof(ISystemActuatorRegistry));
         if (shellService is not null) {
-            var cancelled = await shellService.CancelTaskAsync(taskId, context.CancellationToken).ConfigureAwait(false);
+            var cancelled = await shellService.CancelTaskAsync(TaskId.From(taskId), context.CancellationToken).ConfigureAwait(false);
             if (cancelled) {
                 TerminalHelper.WriteLine($"{TerminalColors.Success}已停止 Shell 任务: {taskId}{AnsiStyleEnumConstants.Reset}");
-                await NotifyUserCancelledAsync(context, "shell", taskId).ConfigureAwait(false);
+                await NotifyUserCancelledAsync(context, "shell", TaskId.From(taskId)).ConfigureAwait(false);
                 return;
             }
         }
 
         var agentCoordinator = ChatCommandBase.GetService<IAgentService>(context, typeof(IAgentService));
         if (agentCoordinator is not null) {
-            var stopped = await agentCoordinator.StopAgentAsync(taskId, context.CancellationToken).ConfigureAwait(false);
+            var stopped = await agentCoordinator.StopAgentAsync(AgentId.From(taskId), context.CancellationToken).ConfigureAwait(false);
             if (stopped) {
                 TerminalHelper.WriteLine($"{TerminalColors.Success}已停止 Agent: {taskId}{AnsiStyleEnumConstants.Reset}");
                 return;
@@ -150,7 +150,7 @@ public sealed class TasksCommand : ChatCommandBase {
 
         var taskService = context.GetCommandServices().TaskService;
         if (taskService is not null) {
-            var result = await taskService.StopTaskAsync(taskId, reason: "Killed by /tasks kill", cancellationToken: context.CancellationToken).ConfigureAwait(false);
+            var result = await taskService.StopTaskAsync(TaskId.From(taskId), reason: "Killed by /tasks kill", cancellationToken: context.CancellationToken).ConfigureAwait(false);
             if (result.Success) {
                 TerminalHelper.WriteLine($"{TerminalColors.Success}已停止任务: {taskId}{AnsiStyleEnumConstants.Reset}");
                 return;
@@ -169,7 +169,7 @@ public sealed class TasksCommand : ChatCommandBase {
     /// <param name="context">命令上下文（提供会话 ID 与服务容器）。</param>
     /// <param name="kind">任务类别（shell / fork / teammate）。</param>
     /// <param name="taskId">任务标识。</param>
-    private static async Task NotifyUserCancelledAsync(ChatCommandContext context, string kind, string taskId) {
+    private static async Task NotifyUserCancelledAsync(ChatCommandContext context, string kind, TaskId taskId) {
         if (context.SessionId is not { Length: > 0 } sessionId)
             return;
 
@@ -204,16 +204,16 @@ public sealed class TasksCommand : ChatCommandBase {
 
         var shellService = ChatCommandBase.GetService<ISystemActuatorRegistry>(context, typeof(ISystemActuatorRegistry));
         if (shellService is not null) {
-            var task = await shellService.GetTaskAsync(taskId, context.CancellationToken).ConfigureAwait(false);
+            var task = await shellService.GetTaskAsync(TaskId.From(taskId), context.CancellationToken).ConfigureAwait(false);
             if (task is not null) {
-                await RenderShellTaskDetailAsync(shellService, task, taskId, context.CancellationToken).ConfigureAwait(false);
+                await RenderShellTaskDetailAsync(shellService, task, TaskId.From(taskId), context.CancellationToken).ConfigureAwait(false);
                 return;
             }
         }
 
         var taskService = context.GetCommandServices().TaskService;
         if (taskService is not null) {
-            var task = await taskService.GetTaskAsync(taskId, context.CancellationToken).ConfigureAwait(false);
+            var task = await taskService.GetTaskAsync(TaskId.From(taskId), context.CancellationToken).ConfigureAwait(false);
             if (task is not null) {
                 RenderTaskServiceDetail(task);
                 return;
@@ -227,7 +227,7 @@ public sealed class TasksCommand : ChatCommandBase {
     /// <summary>
     /// 渲染 Shell 任务详情 — 对齐 TS bashes.tsx 中的任务详情展示
     /// </summary>
-    private static async Task RenderShellTaskDetailAsync(ISystemActuatorRegistry shellService, SystemActuatorBackgroundTaskInfo task, string taskId, CancellationToken ct) {
+    private static async Task RenderShellTaskDetailAsync(ISystemActuatorRegistry shellService, SystemActuatorBackgroundTaskInfo task, TaskId taskId, CancellationToken ct) {
         TerminalHelper.WriteLine($"{AnsiStyleEnumConstants.Bold}── Shell 任务详情 ──{AnsiStyleEnumConstants.Reset}");
         TerminalHelper.WriteLine($"  ID: {task.TaskId}");
         TerminalHelper.WriteLine($"  命令: {task.Command}");
@@ -438,7 +438,7 @@ public sealed class TasksCommand : ChatCommandBase {
 
         var result = await taskService.UpdateTaskAsync(
             new UpdateTaskRequest {
-                TaskId = taskId,
+                TaskId = TaskId.From(taskId),
                 Title = newTitle,
                 Status = newStatus,
                 Priority = newPriority,
@@ -533,7 +533,7 @@ public sealed class TasksCommand : ChatCommandBase {
 
         var result = await taskService.UpdateTaskAsync(
             new UpdateTaskRequest {
-                TaskId = taskId,
+                TaskId = TaskId.From(taskId),
                 Status = TodoStatus.Completed.ToValue(),
             },
             cancellationToken: context.CancellationToken).ConfigureAwait(false);

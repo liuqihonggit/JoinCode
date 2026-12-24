@@ -48,6 +48,7 @@ global using JoinCode.Abstractions.Configuration.Providers;
 global using JoinCode.Abstractions.Configuration.Settings;
 global using JoinCode.Abstractions.Exceptions;
 global using JoinCode.Abstractions.Hooks;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Interfaces.Scheduling;
 global using JoinCode.Abstractions.LLM.Chat;

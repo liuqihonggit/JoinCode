@@ -1,4 +1,4 @@
-﻿namespace JoinCode.Reasoning.Tests.Agents;
+namespace JoinCode.Reasoning.Tests.Agents;
 
 public sealed class ReasoningAgentBaseTests {
     [Fact]
@@ -155,14 +155,14 @@ public sealed class ReasoningAgentBaseTests {
         var result = await agent.CompressPromptIfNeededAsync(context, AgentRole.Prosecutor, prompt, CancellationToken.None);
 
         Assert.Same(prompt, result);
-        ctxMgr.Verify(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        ctxMgr.Verify(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task CompressPromptIfNeededAsync_WhenFoldDecision_ReturnsLastUserMessageFromManager() {
         var ctxMgr = new Mock<IChatContextManager>();
         ctxMgr.Setup(x => x.DecideAfterUsage(It.IsAny<TokenUsage>(), It.IsAny<bool>())).Returns(ContextFoldDecision.FoldNormal);
-        ctxMgr.Setup(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        ctxMgr.Setup(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ContextFoldResult());
         var foldedMessages = new MessageList {
             new ApiMessage(MessageRole.System, "系统摘要"),
@@ -176,14 +176,14 @@ public sealed class ReasoningAgentBaseTests {
         var result = await agent.CompressPromptIfNeededAsync(context, AgentRole.Prosecutor, prompt, CancellationToken.None);
 
         Assert.Equal("压缩后的提示词", result);
-        ctxMgr.Verify(x => x.FoldIfNeededAsync(ContextFoldDecision.FoldNormal, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+        ctxMgr.Verify(x => x.FoldIfNeededAsync(ContextFoldDecision.FoldNormal, It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task CompressPromptIfNeededAsync_WhenFoldDecisionAndNoUserMessage_ReturnsOriginalPrompt() {
         var ctxMgr = new Mock<IChatContextManager>();
         ctxMgr.Setup(x => x.DecideAfterUsage(It.IsAny<TokenUsage>(), It.IsAny<bool>())).Returns(ContextFoldDecision.FoldAggressive);
-        ctxMgr.Setup(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        ctxMgr.Setup(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ContextFoldResult());
         var foldedMessages = new MessageList {
             new ApiMessage(MessageRole.System, "仅系统消息无用户消息"),

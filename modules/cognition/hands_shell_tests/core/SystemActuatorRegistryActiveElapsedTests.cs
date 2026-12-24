@@ -24,7 +24,7 @@ public sealed class SystemActuatorRegistryActiveElapsedTests {
         clock.Active = TimeSpan.FromMinutes(10);
 
         await using var registry = new SystemActuatorRegistry(TestFileSystem.Current, toolMap: toolMap);
-        await registry.RegisterContextAsync(CreateContext("bg-1", "dotnet build"));
+        await registry.RegisterContextAsync(CreateContext(TaskId.From("bg-1"), "dotnet build"));
 
         var info = Assert.Single(await registry.ListTasksAsync());
 
@@ -36,7 +36,7 @@ public sealed class SystemActuatorRegistryActiveElapsedTests {
     [Fact]
     public async Task ListTasks_NoLifecycleEntry_LeavesActiveElapsedZero() {
         await using var registry = new SystemActuatorRegistry(TestFileSystem.Current);
-        await registry.RegisterContextAsync(CreateContext("bg-2", "npm run dev"));
+        await registry.RegisterContextAsync(CreateContext(TaskId.From("bg-2"), "npm run dev"));
 
         var info = Assert.Single(await registry.ListTasksAsync());
 
@@ -45,7 +45,7 @@ public sealed class SystemActuatorRegistryActiveElapsedTests {
     }
 
     /// <summary>可控进程上下文 — 任务只注册不执行（这里关心的是信息投影，不是进程生命周期）。</summary>
-    private static ISystemActuatorCommandContext CreateContext(string taskId, string command) {
+    private static ISystemActuatorCommandContext CreateContext(TaskId taskId, string command) {
         var context = new Mock<ISystemActuatorCommandContext>();
         context.SetupGet(c => c.TaskId).Returns(taskId);
         context.SetupGet(c => c.Command).Returns(command);

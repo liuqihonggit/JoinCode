@@ -9,7 +9,7 @@ public sealed class DreamTaskStateTests {
     public void Constructor_ShouldInitializeWithDefaultValues() {
         // Arrange & Act
         var state = new DreamTaskState {
-            Id = "d12345678",
+            Id = TaskId.From("d12345678"),
             Description = "test",
             StartTime = DateTime.UtcNow,
             SessionsReviewing = 5,
@@ -17,7 +17,7 @@ public sealed class DreamTaskStateTests {
         };
 
         // Assert
-        Assert.Equal("d12345678", state.Id);
+        Assert.Equal("d12345678", state.Id.Value);
         Assert.Equal(DreamTaskStatus.Running, state.Status);
         Assert.Equal(DreamPhase.Starting, state.Phase);
         Assert.Equal(5, state.SessionsReviewing);
@@ -126,7 +126,7 @@ public sealed class DreamTaskStateTests {
         // Arrange
         var cts = new CancellationTokenSource();
         var state = new DreamTaskState {
-            Id = "d12345678",
+            Id = TaskId.From("d12345678"),
             Description = "test",
             StartTime = DateTime.UtcNow,
             SessionsReviewing = 5,
@@ -168,7 +168,7 @@ public sealed class DreamTaskStateTests {
     }
 
     private static DreamTaskState CreateTestState() => new() {
-        Id = TaskIdGenerator.GenerateTaskId(TaskType.Dream),
+        Id = TaskId.From(TaskIdGenerator.GenerateTaskId(TaskType.Dream)),
         Description = "test",
         StartTime = DateTime.UtcNow,
         SessionsReviewing = 5,

@@ -342,7 +342,7 @@ public sealed class PermissionsCommand : ChatCommandBase {
 
         TerminalHelper.WriteLine($"后台待确认事项（{items.Count}）");
         foreach (var item in items) {
-            var agent = string.IsNullOrEmpty(item.AgentId) ? "main" : item.AgentId;
+            var agent = item.AgentId is { } pendingAgentId && !pendingAgentId.IsEmpty ? pendingAgentId.Value : "main";
             var created = item.CreatedAtUtc.ToLocalTime().ToString("HH:mm:ss");
             TerminalHelper.WriteLine($"  {TerminalColors.Warning}[{item.Id}]{AnsiStyleEnumConstants.Reset} {item.ToolName} · {agent} · {created}");
             TerminalHelper.WriteLine($"    {item.Reason}");

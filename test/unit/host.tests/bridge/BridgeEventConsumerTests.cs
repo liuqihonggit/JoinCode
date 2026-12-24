@@ -48,8 +48,8 @@ public sealed class BridgeEventConsumerTests {
     public void OnBackgroundTask_EmitsBackgroundTaskEventLine() {
         var (consumer, @out) = Create();
 
-        consumer.OnBackgroundTask("fork", "fork-123", "检查README", "running");
-        consumer.OnBackgroundTask("teammate", "teammate-9", "调研渲染链", "completed");
+        consumer.OnBackgroundTask("fork", TaskId.From("fork-123"), "检查README", "running");
+        consumer.OnBackgroundTask("teammate", TaskId.From("teammate-9"), "调研渲染链", "completed");
 
         Assert.Equal(
             "{\"type\":\"background_task\",\"kind\":\"fork\",\"taskId\":\"fork-123\",\"description\":\"检查README\",\"state\":\"running\"}\n" +
@@ -62,7 +62,7 @@ public sealed class BridgeEventConsumerTests {
     public void OnBackgroundTask_WithDetail_EmitsDetailField() {
         var (consumer, @out) = Create();
 
-        consumer.OnBackgroundTask("shell", "local_bash_1", "dotnet build", "running", "已运行 3m0s（其中睡眠/挂起 2h0m 未计入）");
+        consumer.OnBackgroundTask("shell", TaskId.From("local_bash_1"), "dotnet build", "running", "已运行 3m0s（其中睡眠/挂起 2h0m 未计入）");
 
         Assert.Equal(
             "{\"type\":\"background_task\",\"kind\":\"shell\",\"taskId\":\"local_bash_1\",\"description\":\"dotnet build\"," +

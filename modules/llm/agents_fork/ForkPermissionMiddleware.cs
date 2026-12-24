@@ -41,14 +41,14 @@ public sealed partial class ForkPermissionMiddleware : ServiceEntity, IForkMiddl
 
         try {
             var request = new PermissionSyncRequest {
-                AgentId = context.ForkId,
+                AgentId = AgentId.From(context.ForkId.Value),
                 CoordinatorId = context.Options.ParentSessionId,
                 Mode = context.Options.PermissionMode,
                 AllowedTools = context.Options.AllowedTools,
                 DeniedTools = context.Options.DeniedTools
             };
 
-            await _permissionBridge.SyncPermissionsAsync(context.ForkId, request, ct).ConfigureAwait(false);
+            await _permissionBridge.SyncPermissionsAsync(AgentId.From(context.ForkId.Value), request, ct).ConfigureAwait(false);
             context.PermissionsSynced = true;
 
             _logger?.LogDebug("Fork {ForkId} permissions synced: Mode={Mode}, Allowed={AllowedCount}, Denied={DeniedCount}",

@@ -80,3 +80,4 @@ global using ChatMessageRole = JoinCode.Abstractions.LLM.Chat.MessageRole;
 global using InfraFakeTimeProvider = Infrastructure.Time.FakeTimeProvider;
 global using MessageList = JoinCode.Abstractions.LLM.Chat.MessageList;
 global using TestInMemFs = Testing.Common.Services.InMemoryFileSystem;
+global using JoinCode.Abstractions.Ids;

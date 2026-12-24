@@ -18,7 +18,7 @@ public class RemoteAgentTaskExecutorTests {
         _handler.SetResponse(System.Net.HttpStatusCode.OK, responseJson);
 
         var definition = new RemoteAgentTaskDefinition {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             Endpoint = "http://localhost:8080",
             TaskDescription = "Run analysis",
             MaxRetries = 0
@@ -27,8 +27,8 @@ public class RemoteAgentTaskExecutorTests {
         var result = await _executor.ExecuteRemoteAsync(definition).ConfigureAwait(true);
 
         result.IsSuccess.Should().BeTrue();
-        result.TaskId.Should().Be("task-001");
-        result.AgentId.Should().Be("remote");
+        result.TaskId.Value.Should().Be("task-001");
+        result.AgentId.Should().Be(AgentId.From("remote"));
         result.Output.Should().Be("task completed");
     }
 
@@ -38,7 +38,7 @@ public class RemoteAgentTaskExecutorTests {
         _handler.SetResponse(System.Net.HttpStatusCode.OK, responseJson);
 
         var definition = new RemoteAgentTaskDefinition {
-            TaskId = "task-002",
+            TaskId = TaskId.From("task-002"),
             Endpoint = "http://localhost:8080",
             TaskDescription = "Run analysis",
             MaxRetries = 0
@@ -47,7 +47,7 @@ public class RemoteAgentTaskExecutorTests {
         var result = await _executor.ExecuteRemoteAsync(definition).ConfigureAwait(true);
 
         result.IsSuccess.Should().BeFalse();
-        result.TaskId.Should().Be("task-002");
+        result.TaskId.Value.Should().Be("task-002");
         result.Error.Should().Be("something went wrong");
     }
 
@@ -56,7 +56,7 @@ public class RemoteAgentTaskExecutorTests {
         _handler.SetResponse(System.Net.HttpStatusCode.InternalServerError, "");
 
         var definition = new RemoteAgentTaskDefinition {
-            TaskId = "task-003",
+            TaskId = TaskId.From("task-003"),
             Endpoint = "http://localhost:8080",
             TaskDescription = "Run analysis",
             MaxRetries = 0
@@ -65,7 +65,7 @@ public class RemoteAgentTaskExecutorTests {
         var result = await _executor.ExecuteRemoteAsync(definition).ConfigureAwait(true);
 
         result.IsSuccess.Should().BeFalse();
-        result.TaskId.Should().Be("task-003");
+        result.TaskId.Value.Should().Be("task-003");
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public class RemoteAgentTaskExecutorTests {
     public async Task CancelRemoteAsync_ShouldExecuteWithoutError() {
         _handler.SetResponse(System.Net.HttpStatusCode.OK, "");
 
-        var act = () => _executor.CancelRemoteAsync("task-001");
+        var act = () => _executor.CancelRemoteAsync(TaskId.From("task-001"));
 
         await act.Should().NotThrowAsync().ConfigureAwait(true);
     }
@@ -115,7 +115,7 @@ public class RemoteAgentTaskExecutorTests {
     public async Task CancelRemoteAsync_HttpError_ShouldNotThrow() {
         _handler.SetException(new HttpRequestException("Connection refused"));
 
-        var act = () => _executor.CancelRemoteAsync("task-001");
+        var act = () => _executor.CancelRemoteAsync(TaskId.From("task-001"));
 
         await act.Should().NotThrowAsync().ConfigureAwait(true);
     }

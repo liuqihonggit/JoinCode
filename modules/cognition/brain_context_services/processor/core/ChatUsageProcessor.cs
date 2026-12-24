@@ -39,7 +39,7 @@ public sealed partial class ChatUsageProcessor : ServiceEntity, IChatUsageProces
     /// <summary>
     /// 处理 Usage 数据：计算成本、记录统计、检查缓存失效、上下文折叠
     /// </summary>
-    public async Task ProcessUsageAsync(TokenUsage usage, string? modelId, PromptStateSnapshot promptSnapshot, string? agentId = null, CancellationToken ct = default) {
+    public async Task ProcessUsageAsync(TokenUsage usage, string? modelId, PromptStateSnapshot promptSnapshot, AgentId? agentId = null, CancellationToken ct = default) {
         var costUsd = ComputeCostUsd(modelId, usage);
 
         var cacheBreakResult = await _contextManager.CheckCacheBreakAsync(promptSnapshot, usage, agentId, ct).ConfigureAwait(false);

@@ -89,7 +89,7 @@ public sealed partial class ForkExecutionMiddleware : ServiceEntity, IForkMiddle
         if (string.IsNullOrEmpty(agentId) || _worktreeManager is null) return;
 
         try {
-            var cleanupDetail = await _worktreeManager.CleanupWorktreeAsync(agentId, cancellationToken: ct).ConfigureAwait(false);
+            var cleanupDetail = await _worktreeManager.CleanupWorktreeAsync(AgentId.From(agentId), cancellationToken: ct).ConfigureAwait(false);
             if (cleanupDetail.Kept) {
                 _logger?.LogInformation("Fork agent {AgentId} worktree kept: {Path} (reason: {Reason})",
                     agentId, cleanupDetail.WorktreePath, cleanupDetail.Reason);

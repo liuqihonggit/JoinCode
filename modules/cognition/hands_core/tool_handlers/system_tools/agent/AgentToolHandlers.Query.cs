@@ -46,14 +46,14 @@ public sealed partial class AgentToolHandlers {
             return ErrorFromDiagnostic(AgentDiagnostics.BuildAgentIdEmptyDiagnostic());
         }
 
-        var agent = await _agentService.GetAgentAsync(agent_id, cancellationToken).ConfigureAwait(false);
+        var agent = await _agentService.GetAgentAsync(AgentId.From(agent_id), cancellationToken).ConfigureAwait(false);
 
-        if (agent == null && await TryLoadDryRunStateAsync(agent_id).ConfigureAwait(false) is { } dryState) {
+        if (agent == null && await TryLoadDryRunStateAsync(AgentId.From(agent_id)).ConfigureAwait(false) is { } dryState) {
             return ToolResultBuilder.Success().WithText(BuildDryRunStatusText(dryState)).Build();
         }
 
         if (agent == null) {
-            return ErrorFromDiagnostic(AgentDiagnostics.BuildAgentNotFoundDiagnostic(agent_id));
+            return ErrorFromDiagnostic(AgentDiagnostics.BuildAgentNotFoundDiagnostic(AgentId.From(agent_id)));
         }
 
         return ToolResultBuilder.Success()
@@ -128,10 +128,10 @@ public sealed partial class AgentToolHandlers {
                 .Build();
         }
 
-        var success = await _agentService.StopAgentAsync(agent_id, cancellationToken).ConfigureAwait(false);
+        var success = await _agentService.StopAgentAsync(AgentId.From(agent_id), cancellationToken).ConfigureAwait(false);
 
         if (!success) {
-            var dryState = await TryLoadDryRunStateAsync(agent_id).ConfigureAwait(false);
+            var dryState = await TryLoadDryRunStateAsync(AgentId.From(agent_id)).ConfigureAwait(false);
             if (dryState is not null) {
                 dryState.Status = "stopped";
                 dryState.CompletedAt = _clock.GetUtcNow();
@@ -146,7 +146,7 @@ public sealed partial class AgentToolHandlers {
             }
 
             ToolTelemetryHelper.RecordToolCount(_telemetryService, "agent.handler.count", "stop", false);
-            var stopDiag = AgentDiagnostics.BuildStopAgentFailedDiagnostic(agent_id);
+            var stopDiag = AgentDiagnostics.BuildStopAgentFailedDiagnostic(AgentId.From(agent_id));
             return ToolResultBuilder.Error()
                 .WithText(stopDiag.FormattedMessage)
                 .WithDiagnostic(stopDiag)
@@ -239,10 +239,10 @@ public sealed partial class AgentToolHandlers {
         }
 
         try {
-            var messages = (await _agentService.GetAgentMessagesAsync(agent_id, cancellationToken).ConfigureAwait(false)).ToList();
+            var messages = (await _agentService.GetAgentMessagesAsync(AgentId.From(agent_id), cancellationToken).ConfigureAwait(false)).ToList();
 
             if (messages.Count == 0) {
-                var dryMsgs = await TryLoadDryRunMessagesAsync(agent_id).ConfigureAwait(false);
+                var dryMsgs = await TryLoadDryRunMessagesAsync(AgentId.From(agent_id)).ConfigureAwait(false);
                 if (dryMsgs is not null && dryMsgs.Count > 0) {
                     var dryResponse = new System.Text.StringBuilder();
                     dryResponse.AppendLine($"Pending messages for agent {agent_id}: {dryMsgs.Count}");

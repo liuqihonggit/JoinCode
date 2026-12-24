@@ -2,7 +2,7 @@ namespace JoinCode.Abstractions.Models.Agent;
 
 public sealed class SubAgentResult {
     /// <summary>获取子代理标识。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>获取一个值，指示执行是否成功。</summary>
     public bool IsSuccess { get; init; }
     /// <summary>获取输出内容。</summary>

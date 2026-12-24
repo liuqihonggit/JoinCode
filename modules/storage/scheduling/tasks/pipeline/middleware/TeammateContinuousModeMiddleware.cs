@@ -32,7 +32,7 @@ public sealed partial class TeammateContinuousModeMiddleware : ServiceEntity, IT
         var elapsed = (long)(_clock.GetUtcNow() - ctx.StartTime).TotalMilliseconds;
         ctx.Result = AgentTaskResult.Success(
             ctx.Definition.TaskId,
-            ctx.Definition.TeammateId,
+            AgentId.From(ctx.Definition.TeammateId.Value),
             "Teammate started in continuous mode",
             elapsed);
         ctx.ContinuousModeHandled = true;

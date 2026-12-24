@@ -6,7 +6,7 @@ namespace Core.Agents.Coordinator;
 /// <para>无锁不可变嵌套: ImmutableDictionary&lt;agentId, ImmutableHamTSet&lt;messageId&gt;&gt; + ImmutableInterlocked.Update 原子更新</para>
 /// </summary>
 internal sealed class MessageDedupTracker {
-    private ImmutableHamT<string, ImmutableHamTSet<string>> _delivered = ImmutableHamT<string, ImmutableHamTSet<string>>.Empty;
+    private ImmutableHamT<AgentId, ImmutableHamTSet<string>> _delivered = ImmutableHamT<AgentId, ImmutableHamTSet<string>>.Empty;
 
     /// <summary>
     /// 检查消息是否已投递给指定 Agent；若未投递则标记为已投递。
@@ -14,7 +14,7 @@ internal sealed class MessageDedupTracker {
     /// <param name="agentId">目标 Agent 标识。</param>
     /// <param name="messageId">消息标识。</param>
     /// <returns>true=重复（已投递过）；false=首次投递（已标记）。</returns>
-    public bool IsDuplicate(string agentId, string messageId) {
+    public bool IsDuplicate(AgentId agentId, string messageId) {
         var box = new StrongBox<bool>();
         ImmutableInterlocked.Update(ref _delivered, static (dict, arg) => {
             var set = dict.GetValueOrDefault(arg.agentId) ?? ImmutableHamTSet<string>.Empty;
@@ -31,6 +31,6 @@ internal sealed class MessageDedupTracker {
     /// <summary>
     /// 清除指定 Agent 的所有去重记录 — 注销 Agent 时调用。
     /// </summary>
-    public void Clear(string agentId)
+    public void Clear(AgentId agentId)
         => ImmutableInterlocked.Update(ref _delivered, static (dict, id) => dict.Remove(id), agentId);
 }

@@ -22,7 +22,7 @@ public class SwarmPermissionBridgeTests : IAsyncLifetime {
             .Setup(x => x.AddRuleAsync(It.IsAny<AgentPermissionRule>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         _messageBrokerMock
-            .Setup(x => x.SendAsync(It.IsAny<string>(), It.IsAny<AgentMsg>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SendAsync(It.IsAny<AgentId>(), It.IsAny<AgentMsg>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         PermissionSyncEventArgs? capturedArgs = null;
@@ -30,24 +30,24 @@ public class SwarmPermissionBridgeTests : IAsyncLifetime {
         _bridge.PermissionChanged += _onPermissionChanged;
 
         var request = new PermissionSyncRequest {
-            AgentId = "agent-1",
+            AgentId = AgentId.From("agent-1"),
             CoordinatorId = "coordinator-1",
             Mode = PermissionMode.Auto,
             AllowedTools = new List<string> { "tool-1", "tool-2" },
             DeniedTools = new List<string> { "tool-3" }
         };
 
-        await _bridge.SyncPermissionsAsync("agent-1", request).ConfigureAwait(true);
+        await _bridge.SyncPermissionsAsync(AgentId.From("agent-1"), request).ConfigureAwait(true);
 
         _permissionManagerMock.Verify(
             x => x.AddRuleAsync(It.IsAny<AgentPermissionRule>(), It.IsAny<CancellationToken>()),
             Times.Once);
         _messageBrokerMock.Verify(
-            x => x.SendAsync("agent-1", It.IsAny<AgentMsg>(), It.IsAny<CancellationToken>()),
+            x => x.SendAsync(AgentId.From("agent-1"), It.IsAny<AgentMsg>(), It.IsAny<CancellationToken>()),
             Times.Once);
 
         capturedArgs.Should().NotBeNull();
-        capturedArgs!.AgentId.Should().Be("agent-1");
+        capturedArgs!.AgentId.Should().Be(AgentId.From("agent-1"));
         capturedArgs.ChangeType.Should().Be("sync");
     }
 
@@ -57,21 +57,21 @@ public class SwarmPermissionBridgeTests : IAsyncLifetime {
             .Setup(x => x.AddRuleAsync(It.IsAny<AgentPermissionRule>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         _messageBrokerMock
-            .Setup(x => x.SendAsync(It.IsAny<string>(), It.IsAny<AgentMsg>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SendAsync(It.IsAny<AgentId>(), It.IsAny<AgentMsg>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         var request = new PermissionSyncRequest {
-            AgentId = "agent-2",
+            AgentId = AgentId.From("agent-2"),
             CoordinatorId = "coordinator-1",
             Mode = PermissionMode.Ask,
             AllowedTools = new List<string> { "read_tool" }
         };
 
-        await _bridge.SyncPermissionsAsync("agent-2", request).ConfigureAwait(true);
+        await _bridge.SyncPermissionsAsync(AgentId.From("agent-2"), request).ConfigureAwait(true);
 
-        var state = await _bridge.GetPermissionStateAsync("agent-2").ConfigureAwait(true);
+        var state = await _bridge.GetPermissionStateAsync(AgentId.From("agent-2")).ConfigureAwait(true);
 
-        state.AgentId.Should().Be("agent-2");
+        state.AgentId.Should().Be(AgentId.From("agent-2"));
         state.Mode.Should().Be(PermissionMode.Ask);
         state.AllowedTools.Should().Contain("read_tool");
     }
@@ -88,9 +88,9 @@ public class SwarmPermissionBridgeTests : IAsyncLifetime {
             .Setup(x => x.GetRuleForAgentAsync("agent-3", It.IsAny<CancellationToken>()))
             .ReturnsAsync(rule);
 
-        var state = await _bridge.GetPermissionStateAsync("agent-3").ConfigureAwait(true);
+        var state = await _bridge.GetPermissionStateAsync(AgentId.From("agent-3")).ConfigureAwait(true);
 
-        state.AgentId.Should().Be("agent-3");
+        state.AgentId.Should().Be(AgentId.From("agent-3"));
         state.Mode.Should().Be(PermissionMode.Plan);
         state.AllowedTools.Should().Contain("plan_tool");
     }
@@ -101,9 +101,9 @@ public class SwarmPermissionBridgeTests : IAsyncLifetime {
             .Setup(x => x.GetRuleForAgentAsync("agent-unknown", It.IsAny<CancellationToken>()))
             .ReturnsAsync((AgentPermissionRule?)null);
 
-        var state = await _bridge.GetPermissionStateAsync("agent-unknown").ConfigureAwait(true);
+        var state = await _bridge.GetPermissionStateAsync(AgentId.From("agent-unknown")).ConfigureAwait(true);
 
-        state.AgentId.Should().Be("agent-unknown");
+        state.AgentId.Should().Be(AgentId.From("agent-unknown"));
         state.Mode.Should().Be(PermissionMode.Auto);
     }
 
@@ -117,14 +117,14 @@ public class SwarmPermissionBridgeTests : IAsyncLifetime {
         _onPermissionChanged = (_, args) => capturedArgs = args;
         _bridge.PermissionChanged += _onPermissionChanged;
 
-        await _bridge.RevokePermissionsAsync("agent-4").ConfigureAwait(true);
+        await _bridge.RevokePermissionsAsync(AgentId.From("agent-4")).ConfigureAwait(true);
 
         _permissionManagerMock.Verify(
             x => x.RemoveRuleAsync("agent-4", It.IsAny<CancellationToken>()),
             Times.Once);
 
         capturedArgs.Should().NotBeNull();
-        capturedArgs!.AgentId.Should().Be("agent-4");
+        capturedArgs!.AgentId.Should().Be(AgentId.From("agent-4"));
         capturedArgs.ChangeType.Should().Be("revoke");
     }
 
@@ -137,23 +137,23 @@ public class SwarmPermissionBridgeTests : IAsyncLifetime {
             .Setup(x => x.RemoveRuleAsync("agent-5", It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         _messageBrokerMock
-            .Setup(x => x.SendAsync(It.IsAny<string>(), It.IsAny<AgentMsg>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SendAsync(It.IsAny<AgentId>(), It.IsAny<AgentMsg>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         var request = new PermissionSyncRequest {
-            AgentId = "agent-5",
+            AgentId = AgentId.From("agent-5"),
             CoordinatorId = "coordinator-1",
             Mode = PermissionMode.Auto
         };
 
-        await _bridge.SyncPermissionsAsync("agent-5", request).ConfigureAwait(true);
-        await _bridge.RevokePermissionsAsync("agent-5").ConfigureAwait(true);
+        await _bridge.SyncPermissionsAsync(AgentId.From("agent-5"), request).ConfigureAwait(true);
+        await _bridge.RevokePermissionsAsync(AgentId.From("agent-5")).ConfigureAwait(true);
 
         _permissionManagerMock
             .Setup(x => x.GetRuleForAgentAsync("agent-5", It.IsAny<CancellationToken>()))
             .ReturnsAsync((AgentPermissionRule?)null);
 
-        var state = await _bridge.GetPermissionStateAsync("agent-5").ConfigureAwait(true);
+        var state = await _bridge.GetPermissionStateAsync(AgentId.From("agent-5")).ConfigureAwait(true);
         state.Mode.Should().Be(PermissionMode.Auto);
         state.AllowedTools.Should().BeEmpty();
     }

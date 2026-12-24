@@ -12,7 +12,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     private readonly IFileSystem _fs;
     private readonly WorktreeOptions _defaultOptions;
     private readonly ITelemetryService? _telemetryService;
-    private ImmutableHamT<string, AgentWorktreeSession> _sessions = ImmutableHamT<string, AgentWorktreeSession>.Empty;
+    private ImmutableHamT<AgentId, AgentWorktreeSession> _sessions = ImmutableHamT<AgentId, AgentWorktreeSession>.Empty;
     private readonly WorktreeSessionActor _sessionActor;
     private readonly MiddlewarePipeline<WorktreeCreateContext>? _createPipeline;
     private int _disposed;
@@ -69,7 +69,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>worktree 创建结果</returns>
     public async Task<WorktreeCreateResult> CreateAgentWorktreeAsync(
-        string agentId,
+        AgentId agentId,
         string? gitRootPath = null,
         WorktreeOptions? options = null,
         CancellationToken cancellationToken = default) {
@@ -82,7 +82,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
             };
 
             await using var span = _telemetryService?.StartSpan("worktree.create", TelemetrySpanKind.Server);
-            span?.SetTag("worktree.agent_id", agentId);
+            span?.SetTag("worktree.agent_id", agentId.Value);
 
             try {
                 await _createPipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false);
@@ -118,7 +118,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>清理结果</returns>
     public async Task<WorktreeCleanupResult> RemoveAgentWorktreeAsync(
-        string agentId,
+        AgentId agentId,
         bool force = false,
         CancellationToken cancellationToken = default) {
         var session = await GetSessionAsync(agentId).ConfigureAwait(false);
@@ -127,7 +127,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
         }
 
         await using var span = _telemetryService?.StartSpan("worktree.remove", TelemetrySpanKind.Server);
-        span?.SetTag("worktree.agent_id", agentId);
+        span?.SetTag("worktree.agent_id", agentId.Value);
         span?.SetTag("worktree.force", force);
 
         try {
@@ -182,7 +182,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     /// <param name="agentId">代理唯一标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>worktree 会话；不存在时返回 null</returns>
-    public async Task<AgentWorktreeSession?> GetSessionAsync(string agentId, CancellationToken cancellationToken = default) {
+    public async Task<AgentWorktreeSession?> GetSessionAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         var reply = TcsFactory.Create<AgentWorktreeSession?>();
         _sessionActor.Tell(new GetSessionCmd(agentId, reply));
         var session = await _sessionActor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
@@ -193,8 +193,8 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     /// 从磁盘现有 worktree 反查会话 — 覆盖进程重启后仅内存丢失会话记录的场景，
     /// 让 /worktree status/remove 仍能识别已存在的 worktree 与分支。
     /// </summary>
-    private AgentWorktreeSession? DiscoverSession(string agentId) {
-        if (string.IsNullOrWhiteSpace(agentId)) return null;
+    private AgentWorktreeSession? DiscoverSession(AgentId agentId) {
+        if (agentId.IsEmpty) return null;
 
         var cwd = _fileOperationService.GetCurrentDirectory();
         // 当前目录若是 git worktree，FindGitRootAsync 会解析到主仓库；worktree 存放目录属于当前工作区，须用工作区根。
@@ -217,7 +217,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     /// <summary>
     /// 获取会话的内部实现 — 由 Actor Consumer 串行调用，无需锁
     /// </summary>
-    private AgentWorktreeSession? GetSessionInternal(string agentId)
+    private AgentWorktreeSession? GetSessionInternal(AgentId agentId)
         => _sessions.TryGetValue(agentId, out var session) ? session : null;
 
     /// <summary>
@@ -226,7 +226,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     /// <param name="agentId">代理唯一标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>是否有活跃 worktree</returns>
-    public async Task<bool> HasActiveWorktreeAsync(string agentId, CancellationToken cancellationToken = default) {
+    public async Task<bool> HasActiveWorktreeAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         var session = await GetSessionAsync(agentId).ConfigureAwait(false);
         if (session == null) {
             return false;
@@ -256,9 +256,9 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
         var worktreesDir = WorkflowConstants.Paths.GetProjectWorktreesDir(workspaceRoot);
         if (!_fileOperationService.DirectoryExists(worktreesDir)) return;
 
-        var known = sessions.Select(s => s.AgentId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var known = sessions.Select(s => s.AgentId).ToHashSet();
         foreach (var entry in _fileOperationService.GetDirectories(worktreesDir, "*", SearchOption.TopDirectoryOnly)) {
-            var agentId = Path.GetFileName(entry);
+            var agentId = AgentId.From(Path.GetFileName(entry));
             if (!known.Add(agentId)) continue;
             sessions.Add(new AgentWorktreeSession {
                 AgentId = agentId,
@@ -410,7 +410,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
         if (removeResult.Success) {
             await ExecuteGitCommandAsync(
                 workspaceRoot,
-                $"branch -D {AgentWorktreeSession.GenerateBranchName(dirName)}",
+                $"branch -D {AgentWorktreeSession.GenerateBranchName(AgentId.From(dirName))}",
                 cancellationToken).ConfigureAwait(false);
             _logger?.LogInformation("清理过期 worktree: {Worktree}", entry);
             return true;
@@ -469,7 +469,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     /// </summary>
     /// <param name="agentId">代理唯一标识</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public async Task KeepWorktreeAsync(string agentId, CancellationToken cancellationToken = default) {
+    public async Task KeepWorktreeAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         var session = await GetSessionAsync(agentId, cancellationToken).ConfigureAwait(false);
         if (session is null) return;
 
@@ -548,7 +548,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     /// 移除指定代理的会话记录并清除持久化的活跃会话
     /// </summary>
     /// <param name="agentId">代理唯一标识</param>
-    internal async Task RemoveSessionAsync(string agentId) {
+    internal async Task RemoveSessionAsync(AgentId agentId) {
         var reply = TcsFactory.Create();
         _sessionActor.Tell(new RemoveSessionCmd(agentId, reply));
         await _sessionActor.AskReplyAsync(reply, default).ConfigureAwait(false);
@@ -557,7 +557,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     /// <summary>
     /// 移除会话的内部实现 — 由 Actor Consumer 串行调用，无需锁
     /// </summary>
-    private async Task RemoveSessionInternalAsync(string agentId) {
+    private async Task RemoveSessionInternalAsync(AgentId agentId) {
         _sessions = _sessions.Remove(agentId);
         await ClearActiveWorktreeSessionAsync().ConfigureAwait(false);
     }
@@ -576,11 +576,11 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
             root["activeWorktreeSession"] = new JsonObject {
                 ["originalCwd"] = session.OriginalCwd,
                 ["worktreePath"] = session.WorktreePath,
-                ["worktreeName"] = session.AgentId,
+                ["worktreeName"] = session.AgentId.Value,
                 ["worktreeBranch"] = session.BranchName,
                 ["originalBranch"] = session.OriginalBranch,
                 ["originalHeadCommit"] = session.BaseCommitSha,
-                ["sessionId"] = session.AgentId,
+                ["sessionId"] = session.AgentId.Value,
                 ["hookBased"] = session.HookBased,
                 ["creationDurationMs"] = session.CreationDurationMs,
                 ["usedSparsePaths"] = session.SparsePaths?.Count > 0

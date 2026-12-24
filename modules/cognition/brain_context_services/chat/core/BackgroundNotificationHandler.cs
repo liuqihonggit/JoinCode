@@ -74,5 +74,5 @@ public sealed partial class BackgroundNotificationHandler : ServiceEntity, IBack
 
     /// <inheritdoc/>
     public IReadOnlyList<QueuedNotification> DrainPendingNotifications() =>
-        _notificationQueue?.DequeueAll(SubAgentContext.Current?.AgentId) ?? [];
+        _notificationQueue?.DequeueAll(SubAgentContext.Current?.AgentId.Value) ?? [];
 }

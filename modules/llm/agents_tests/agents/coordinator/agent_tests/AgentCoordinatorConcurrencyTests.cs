@@ -66,7 +66,7 @@ public class AgentCoordinatorConcurrencyTests {
             .ReturnsAsync(agent);
 
         var spawned = await _coordinator.SpawnSubAgentAsync("concurrent-test").ConfigureAwait(true);
-        var agentId = spawned.ObjectId.UniqueId;
+        var agentId = AgentId.From(spawned.ObjectId.UniqueId);
 
         using var barrier = new Barrier(threadCount);
         var tasks = new Task[threadCount];
@@ -97,7 +97,7 @@ public class AgentCoordinatorConcurrencyTests {
             .ReturnsAsync(agent);
 
         var spawned = await _coordinator.SpawnSubAgentAsync("mixed-concurrent").ConfigureAwait(true);
-        var agentId = spawned.ObjectId.UniqueId;
+        var agentId = AgentId.From(spawned.ObjectId.UniqueId);
 
         const int retryThreads = 8;
         const int retryPerThread = 500;

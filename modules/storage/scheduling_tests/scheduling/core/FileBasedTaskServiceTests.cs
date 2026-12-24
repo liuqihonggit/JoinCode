@@ -1,4 +1,4 @@
-﻿
+
 namespace Core.Tests.Scheduling;
 
 /// <summary>
@@ -68,7 +68,7 @@ public sealed class FileBasedTaskServiceTests : IDisposable {
         var taskId = createResult.Data!.Id;
 
         // Act
-        var task = await _service.GetTaskAsync(taskId).ConfigureAwait(true);
+        var task = await _service.GetTaskAsync(TaskId.From(taskId)).ConfigureAwait(true);
 
         // Assert
         Assert.NotNull(task);
@@ -79,7 +79,7 @@ public sealed class FileBasedTaskServiceTests : IDisposable {
     [Fact]
     public async Task GetTaskAsync_WithNonExistingTask_ShouldReturnNull() {
         // Act
-        var task = await _service.GetTaskAsync("task-9999").ConfigureAwait(true);
+        var task = await _service.GetTaskAsync(TaskId.From("task-9999")).ConfigureAwait(true);
 
         // Assert
         Assert.Null(task);
@@ -105,7 +105,7 @@ public sealed class FileBasedTaskServiceTests : IDisposable {
     public async Task ListTasksAsync_WithStatusFilter_ShouldFilterCorrectly() {
         // Arrange
         var createResult = await _service.CreateTaskAsync("待处理任务", null, null, null, "medium", null).ConfigureAwait(true);
-        await _service.UpdateTaskAsync(new UpdateTaskRequest { TaskId = createResult.Data!.Id, Status = "completed" }).ConfigureAwait(true);
+        await _service.UpdateTaskAsync(new UpdateTaskRequest { TaskId = TaskId.From(createResult.Data!.Id), Status = "completed" }).ConfigureAwait(true);
 
         await _service.CreateTaskAsync("另一个待处理", null, null, null, "medium", null).ConfigureAwait(true);
 
@@ -127,7 +127,7 @@ public sealed class FileBasedTaskServiceTests : IDisposable {
         // Act
         var updateResult = await _service.UpdateTaskAsync(
             new UpdateTaskRequest {
-                TaskId = taskId,
+                TaskId = TaskId.From(taskId),
                 Title = "新标题",
                 Description = "新描述",
                 Status = "in_progress",
@@ -140,14 +140,14 @@ public sealed class FileBasedTaskServiceTests : IDisposable {
         Assert.Equal("in_progress", updateResult.Data.Status);
 
         // 验证持久化
-        var task = await _service.GetTaskAsync(taskId).ConfigureAwait(true);
+        var task = await _service.GetTaskAsync(TaskId.From(taskId)).ConfigureAwait(true);
         Assert.Equal("新标题", task!.Title);
     }
 
     [Fact]
     public async Task UpdateTaskAsync_WithNonExistingTask_ShouldFail() {
         // Act
-        var result = await _service.UpdateTaskAsync(new UpdateTaskRequest { TaskId = "task-9999", Title = "标题" }).ConfigureAwait(true);
+        var result = await _service.UpdateTaskAsync(new UpdateTaskRequest { TaskId = TaskId.From("task-9999"), Title = "标题" }).ConfigureAwait(true);
 
         // Assert
         Assert.False(result.Success);
@@ -158,10 +158,10 @@ public sealed class FileBasedTaskServiceTests : IDisposable {
     public async Task StopTaskAsync_WithRunningTask_ShouldStop() {
         // Arrange
         var createResult = await _service.CreateTaskAsync("运行中任务", null, null, null, "medium", null).ConfigureAwait(true);
-        await _service.UpdateTaskAsync(new UpdateTaskRequest { TaskId = createResult.Data!.Id, Status = "in_progress" }).ConfigureAwait(true);
+        await _service.UpdateTaskAsync(new UpdateTaskRequest { TaskId = TaskId.From(createResult.Data!.Id), Status = "in_progress" }).ConfigureAwait(true);
 
         // Act
-        var stopResult = await _service.StopTaskAsync(createResult.Data.Id, "测试停止", CancellationToken.None).ConfigureAwait(true);
+        var stopResult = await _service.StopTaskAsync(TaskId.From(createResult.Data.Id), "测试停止", CancellationToken.None).ConfigureAwait(true);
 
         // Assert
         Assert.True(stopResult.Success);
@@ -175,11 +175,11 @@ public sealed class FileBasedTaskServiceTests : IDisposable {
         var taskId = createResult.Data!.Id;
 
         // Act
-        var deleted = await _service.DeleteTaskAsync(taskId).ConfigureAwait(true);
+        var deleted = await _service.DeleteTaskAsync(TaskId.From(taskId)).ConfigureAwait(true);
 
         // Assert
         Assert.True(deleted);
-        var task = await _service.GetTaskAsync(taskId).ConfigureAwait(true);
+        var task = await _service.GetTaskAsync(TaskId.From(taskId)).ConfigureAwait(true);
         Assert.Null(task);
     }
 
@@ -191,19 +191,19 @@ public sealed class FileBasedTaskServiceTests : IDisposable {
 
         // Act
         var result = await _service.SetTaskDependencyAsync(
-            task2.Data!.Id,
-            task1.Data!.Id,
+            TaskId.From(task2.Data!.Id),
+            TaskId.From(task1.Data!.Id),
             TaskDependencyType.Blocks).ConfigureAwait(true);
 
         // Assert
         Assert.True(result.Success);
 
-        var canExecute = await _service.CanExecuteTaskAsync(task2.Data.Id).ConfigureAwait(true);
+        var canExecute = await _service.CanExecuteTaskAsync(TaskId.From(task2.Data.Id)).ConfigureAwait(true);
         Assert.False(canExecute); // 依赖未完成
 
         // 完成依赖任务
-        await _service.UpdateTaskAsync(new UpdateTaskRequest { TaskId = task1.Data.Id, Status = "completed" }).ConfigureAwait(true);
-        canExecute = await _service.CanExecuteTaskAsync(task2.Data.Id).ConfigureAwait(true);
+        await _service.UpdateTaskAsync(new UpdateTaskRequest { TaskId = TaskId.From(task1.Data.Id), Status = "completed" }).ConfigureAwait(true);
+        canExecute = await _service.CanExecuteTaskAsync(TaskId.From(task2.Data.Id)).ConfigureAwait(true);
         Assert.True(canExecute);
     }
 
@@ -264,7 +264,7 @@ public sealed class FileBasedTaskServiceTests : IDisposable {
         var fileOps = new TaskFileOperations(_fileOperationService, taskFileWriter, taskFileReader, _fs, new InMemoryKvStoreLeaseFactory());
         await using var newService = new FileBasedTaskService(fileOps, options);
 
-        var task = await newService.GetTaskAsync(taskId).ConfigureAwait(true);
+        var task = await newService.GetTaskAsync(TaskId.From(taskId)).ConfigureAwait(true);
 
         // Assert
         Assert.NotNull(task);

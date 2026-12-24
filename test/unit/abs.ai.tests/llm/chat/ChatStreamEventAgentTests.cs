@@ -5,7 +5,7 @@ namespace JoinCode.Abs.Tests.LLM.Chat;
 /// 对齐 GUI 多 subAgent 运行期显示需求：子代理活动事件必须携带身份，主对话按 AgentId 分组路由。
 /// </summary>
 public class ChatStreamEventAgentTests {
-    private const string TestAgentId = "agent-001";
+    private static readonly AgentId TestAgentId = AgentId.From("agent-001");
 
     [Fact]
     public void AgentStartedEvent_ShouldCarryIdentity() {

@@ -59,9 +59,9 @@ public class TimeoutRecoveryToolHandlers {
 
             _logger?.LogInformation("继续长期任务: taskId={Id}, additional={Min}min", task_id, additionalMin);
 
-            var result = await _taskRegistry.ContinueTaskAsync(task_id, additionalMin, ct).ConfigureAwait(false);
+            var result = await _taskRegistry.ContinueTaskAsync(TaskId.From(task_id), additionalMin, ct).ConfigureAwait(false);
 
-            var task = _taskRegistry.GetTask(task_id);
+            var task = _taskRegistry.GetTask(TaskId.From(task_id));
             return BuildResult(result, task?.Command ?? "(unknown)");
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             return ToolExceptionDiagnosticHelper.BuildErrorResult("continue_long_running_task", ex, _logger, "task_id", task_id);
@@ -77,7 +77,7 @@ public class TimeoutRecoveryToolHandlers {
         [McpToolParameter("任务ID", Required = true)] string task_id,
         CancellationToken ct = default) {
         try {
-            var stopResult = _taskRegistry.StopTaskWithResult(task_id);
+            var stopResult = _taskRegistry.StopTaskWithResult(TaskId.From(task_id));
             if (stopResult.State == LongRunningTaskState.Stopped) {
                 return Task.FromResult(ToolResultBuilder.Success().WithText($"任务 {task_id} 已终止。").Build());
             }
@@ -114,7 +114,7 @@ public class TimeoutRecoveryToolHandlers {
             .WithDiagnostic(ToolDiagnostic.Create(
                 reason: "任务状态不允许操作",
                 formattedMessage: $"Invalid task state for operation: {result.Stderr}",
-                details: [new DiagnosticDetail("task_id", result.TaskId)]))
+                details: [new DiagnosticDetail("task_id", result.TaskId.Value)]))
             .Build();
     }
 
@@ -196,14 +196,14 @@ public class TimeoutRecoveryToolHandlers {
                 new DiagnosticDetail("exit_code", exitCode.ToString())
             ]);
 
-    internal static ToolDiagnostic BuildTimedOutDiagnostic(string command, string taskId, int retryCount) =>
+    internal static ToolDiagnostic BuildTimedOutDiagnostic(string command, TaskId taskId, int retryCount) =>
         ToolDiagnostic.Create(
             reason: "任务超时",
             formattedMessage: $"Task timed out (retry #{retryCount})",
             details:
             [
                 new DiagnosticDetail("command", command),
-                new DiagnosticDetail("task_id", taskId),
+                new DiagnosticDetail("task_id", taskId.Value),
                 new DiagnosticDetail("retry_count", retryCount.ToString())
             ],
             suggestions:

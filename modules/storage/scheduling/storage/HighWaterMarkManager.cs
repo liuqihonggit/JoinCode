@@ -84,8 +84,8 @@ public sealed class HighWaterMarkManager : IDisposable {
     /// <summary>
     /// 从任务ID解析整数值
     /// </summary>
-    public static int ParseTaskId(string taskId) {
-        if (int.TryParse(taskId, out var value)) {
+    public static int ParseTaskId(TaskId taskId) {
+        if (int.TryParse(taskId.Value, out var value)) {
             return value;
         }
         return 0;

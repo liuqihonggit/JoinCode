@@ -15,7 +15,7 @@ public static class CliAuthorizationBrokerRuntime {
     /// <param name="permissionMode">权限模式快照。</param>
     /// <returns>broker 管道名与 token 环境变量。</returns>
     public static IReadOnlyDictionary<string, string> EnsureEnvironment(
-        string agentId,
+        AgentId agentId,
         string sessionId,
         IEnumerable<string> allowedTools,
         IEnumerable<string> deniedTools,

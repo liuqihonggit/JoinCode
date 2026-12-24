@@ -34,7 +34,7 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
     private readonly ToolTaskWatchdogOptions _options;
     private readonly ToolTaskWatchdogPolicyChain _policies;
     private readonly ToolTaskWatchdogRegistry _registry = new();
-    private readonly ConcurrentDictionary<string, UndeliveredNotice> _undelivered = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<TaskId, UndeliveredNotice> _undelivered = new();
     private readonly ToolTaskWatchdogEvidenceCollector _evidence;
     private readonly ToolTaskWatchdogNoticeDispatcher _notices;
     private readonly ToolTaskWatchdogCompletionNotifier _completion;
@@ -153,7 +153,7 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
     /// <returns>看门狗感知事件列表。</returns>
     public async Task<IReadOnlyList<PerceptionEvent>> ScanEventsAsync(CancellationToken cancellationToken = default) {
         var events = new List<PerceptionEvent>();
-        var activeTasks = new HashSet<string>(StringComparer.Ordinal);
+        var activeTasks = new HashSet<TaskId>();
         foreach (var snapshot in _host.List()) {
             if (snapshot.Status == ToolTaskStatus.Running)
                 activeTasks.Add(snapshot.TaskId);
@@ -165,7 +165,7 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
         return events;
     }
 
-    private void AppendUndeliveredEvents(List<PerceptionEvent> events, HashSet<string> activeTasks) {
+    private void AppendUndeliveredEvents(List<PerceptionEvent> events, HashSet<TaskId> activeTasks) {
         foreach (var entry in _undelivered.Values) {
             if (!activeTasks.Contains(entry.TaskId)) {
                 _undelivered.TryRemove(entry.TaskId, out _);
@@ -256,7 +256,7 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
     }
 
     /// <inheritdoc />
-    public ToolTaskWatchdogStatus? TryGetStatus(string taskId) => _registry.TryGetStatus(taskId);
+    public ToolTaskWatchdogStatus? TryGetStatus(TaskId taskId) => _registry.TryGetStatus(taskId);
 
     /// <inheritdoc />
     public IReadOnlyList<ToolTaskWatchdogStatus> ListStatuses(string? sessionId = null) {
@@ -270,12 +270,12 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
 
     /// <summary>查询某任务的升级票据（诊断/工具面）；未升级或已关单返回 null。</summary>
     /// <param name="taskId">任务句柄。</param>
-    public ToolTaskEscalationTicket? TryGetTicket(string taskId) => _registry.TryGetTicket(taskId);
+    public ToolTaskEscalationTicket? TryGetTicket(TaskId taskId) => _registry.TryGetTicket(taskId);
 
     /// <summary>显式确认升级票据（AI/用户选定处置动作后调用）；票据不存在或已确认返回 false。</summary>
     /// <param name="taskId">任务句柄。</param>
     /// <param name="action">确认的处置动作（如 <c>cancel</c> / <c>wait</c> / <c>retry</c>）。</param>
-    public bool TryConfirmTicket(string taskId, string action) => _registry.TryConfirmTicket(taskId, action);
+    public bool TryConfirmTicket(TaskId taskId, string action) => _registry.TryConfirmTicket(taskId, action);
 
     /// <summary>清空指定会话的监控状态（会话翻页/结束清理时调用；不负责取消宿主任务）。</summary>
     /// <param name="sessionId">会话 id。</param>
@@ -373,6 +373,6 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
 
     /// <summary>通知链耗尽后保留的未送达记录 — 供步首投影兜底为 MustNotify 事件。</summary>
     private sealed record UndeliveredNotice(
-        string TaskId, string ToolName, string? SessionId, ToolTaskWatchdogNoticeLevel Level,
+        TaskId TaskId, string ToolName, string? SessionId, ToolTaskWatchdogNoticeLevel Level,
         string Text, ToolTaskRecoveryAction Action, IReadOnlyList<WatchdogNoticeDeliveryAttempt> Attempts);
 }

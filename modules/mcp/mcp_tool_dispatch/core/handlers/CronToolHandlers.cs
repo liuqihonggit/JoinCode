@@ -125,7 +125,7 @@ public class CronToolHandlers {
     }
 
     private static ToolResult BuildCreateCronResponse(
-        CronTask task, string cron, bool isRecurring, bool isDurable, string? agentId, long? nextRun) {
+        CronTask task, string cron, bool isRecurring, bool isDurable, AgentId? agentId, long? nextRun) {
         var humanSchedule = CronToHuman(cron);
         var response = new StringBuilder();
         response.Append($"Created scheduled task {task.Id}: {humanSchedule} ({(isRecurring ? "recurring" : "one-shot")})");
@@ -159,7 +159,7 @@ public class CronToolHandlers {
         CancellationToken cancellationToken = default) {
         var agentId = _subAgentContextAccessor.Current?.AgentId;
         var tasks = agentId is not null
-            ? await _taskStore.GetTasksByAgentIdAsync(agentId, cancellationToken).ConfigureAwait(false)
+            ? await _taskStore.GetTasksByAgentIdAsync(agentId.Value, cancellationToken).ConfigureAwait(false)
             : await _taskStore.GetAllTasksAsync(cancellationToken).ConfigureAwait(false);
 
         if (tasks.Count == 0) {

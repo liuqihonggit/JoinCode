@@ -27,3 +27,4 @@ global using System.Runtime.CompilerServices;
 global using Core.Plugins;
 global using JoinCode.Abstractions.Entity;
 global using JoinCode.Abstractions.Models;
+global using JoinCode.Abstractions.Ids;

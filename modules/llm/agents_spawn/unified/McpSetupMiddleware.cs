@@ -33,7 +33,7 @@ public sealed partial class McpSetupMiddleware : ServiceEntity, IUnifiedSpawnMid
         await next(context, ct).ConfigureAwait(false);
     }
 
-    private async Task InitializeMcpServersIfNeededAsync(string agentId, JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition? definition, CancellationToken cancellationToken) {
+    private async Task InitializeMcpServersIfNeededAsync(AgentId agentId, JoinCode.Abstractions.Prompts.ToolPrompts.AgentDefinition? definition, CancellationToken cancellationToken) {
         if (definition is null) return;
         if (definition.McpServers is null or { Count: 0 }) return;
 

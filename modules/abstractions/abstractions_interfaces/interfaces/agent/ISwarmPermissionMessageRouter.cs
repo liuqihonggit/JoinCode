@@ -8,13 +8,13 @@ public interface ISwarmPermissionMessageRouter {
     /// 启动 Leader 侧消息路由，监听权限请求
     /// </summary>
     /// <param name="coordinatorAgentId">协调器智能体标识</param>
-    void StartRouting(string coordinatorAgentId);
+    void StartRouting(AgentId coordinatorAgentId);
 
     /// <summary>
     /// 启动 Worker 侧响应路由，监听权限响应消息
     /// </summary>
     /// <param name="workerAgentId">Worker 智能体标识</param>
-    void StartWorkerResponseRouting(string workerAgentId);
+    void StartWorkerResponseRouting(AgentId workerAgentId);
 
     /// <summary>
     /// 异步停止消息路由并释放相关资源

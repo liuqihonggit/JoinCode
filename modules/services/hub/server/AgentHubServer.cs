@@ -286,7 +286,7 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
             using var reader = new StreamReader(stream, new UTF8Encoding(false));
 
             var agentIdLine = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-            if (string.IsNullOrEmpty(agentIdLine) || !_agentRegistry.IsRegistered(agentIdLine)) {
+            if (string.IsNullOrEmpty(agentIdLine) || !_agentRegistry.IsRegistered(AgentId.From(agentIdLine))) {
                 var errorMsg = new UTF8Encoding(false).GetBytes("ERROR: agent not found\n");
                 await stream.WriteAsync(errorMsg, cancellationToken).ConfigureAwait(false);
                 return;
@@ -296,7 +296,7 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
             await stream.WriteAsync(okMsg, cancellationToken).ConfigureAwait(false);
             _logger?.LogInformation("[AgentHubServer] TCP 连接: {AgentId}", agentIdLine);
 
-            await foreach (var message in _agentRegistry.ReceiveAsync(agentIdLine, cancellationToken).ConfigureAwait(false)) {
+            await foreach (var message in _agentRegistry.ReceiveAsync(AgentId.From(agentIdLine), cancellationToken).ConfigureAwait(false)) {
                 var json = JsonSerializer.Serialize(message, HubServerJsonContext.Default.AgentMessageRequest);
                 var jsonBytes = new UTF8Encoding(false).GetBytes(json);
                 var lengthPrefix = BitConverter.GetBytes(jsonBytes.Length);

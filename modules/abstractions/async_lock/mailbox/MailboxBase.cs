@@ -12,7 +12,7 @@ namespace Core.Utils;
 /// </summary>
 /// <typeparam name="TMessage">消息类型 — 建议用 sealed class 或 record</typeparam>
 public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, MailboxEvt<TMessage>> {
-    private readonly ConcurrentDictionary<string, AgentMailboxEntry<TMessage>> _agentMailboxes;
+    private readonly ConcurrentDictionary<AgentId, AgentMailboxEntry<TMessage>> _agentMailboxes;
     private readonly ActorBackpressure _agentBackpressure;
 
     /// <summary>
@@ -26,7 +26,7 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
         ActorBackpressure? agentBackpressure = null,
         int? outputCapacity = null)
         : base(commandBackpressure, outputCapacity) {
-        _agentMailboxes = new ConcurrentDictionary<string, AgentMailboxEntry<TMessage>>();
+        _agentMailboxes = new ConcurrentDictionary<AgentId, AgentMailboxEntry<TMessage>>();
         _agentBackpressure = agentBackpressure ?? DefaultAgentBackpressure;
     }
 
@@ -44,7 +44,7 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
     /// </summary>
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="message">消息内容</param>
-    public void Tell(string agentId, TMessage message)
+    public void Tell(AgentId agentId, TMessage message)
         => Tell(new SendCmd<TMessage>(agentId, message));
 
     /// <summary>
@@ -52,7 +52,7 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
     /// </summary>
     /// <param name="message">消息内容</param>
     /// <param name="excludeAgentId">排除的 Agent（通常为发送者），null 表示不排除</param>
-    public void TellBroadcast(TMessage message, string? excludeAgentId = null)
+    public void TellBroadcast(TMessage message, AgentId? excludeAgentId = null)
         => Tell(new BroadcastCmd<TMessage>(message, excludeAgentId));
 
     /// <summary>
@@ -79,14 +79,14 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
     /// </summary>
     /// <param name="agentId">Agent 标识</param>
     /// <param name="sessionId">可选会话 ID（跨进程邮箱用于路由）</param>
-    public void RegisterAgent(string agentId, string? sessionId = null)
+    public void RegisterAgent(AgentId agentId, string? sessionId = null)
         => Tell(new RegisterAgentCmd<TMessage>(agentId, sessionId));
 
     /// <summary>
     /// 注销 Agent 邮箱 — 完成对应 Channel 并移除映射。
     /// </summary>
     /// <param name="agentId">Agent 标识</param>
-    public void UnregisterAgent(string agentId)
+    public void UnregisterAgent(AgentId agentId)
         => Tell(new UnregisterAgentCmd<TMessage>(agentId));
 
     /// <summary>
@@ -96,7 +96,7 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
     /// <param name="agentId">Agent 标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>消息异步枚举流</returns>
-    public IAsyncEnumerable<TMessage> ReceiveAsync(string agentId, CancellationToken ct = default) {
+    public IAsyncEnumerable<TMessage> ReceiveAsync(AgentId agentId, CancellationToken ct = default) {
         if (_agentMailboxes.TryGetValue(agentId, out var entry)) {
             return entry.Channel.Reader.ReadAllAsync(ct);
         }
@@ -104,25 +104,25 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
     }
 
     /// <summary>获取所有已注册 Agent 标识的快照拷贝。</summary>
-    public string[] GetRegisteredAgents() => _agentMailboxes.Keys.ToArray();
+    public AgentId[] GetRegisteredAgents() => _agentMailboxes.Keys.ToArray();
 
     /// <summary>获取指定 Agent 关联的会话 ID。</summary>
     /// <param name="agentId">Agent 标识</param>
     /// <returns>会话 ID；未关联时返回 null</returns>
-    public string? GetSessionId(string agentId) => _agentMailboxes.GetValueOrDefault(agentId)?.SessionId;
+    public string? GetSessionId(AgentId agentId) => _agentMailboxes.GetValueOrDefault(agentId)?.SessionId;
 
     /// <summary>获取指定 Agent 通道的当前消息数（无界通道返回 0）。</summary>
-    public int GetAgentMessageCount(string agentId)
+    public int GetAgentMessageCount(AgentId agentId)
         => _agentMailboxes.TryGetValue(agentId, out var e) && e.Channel.Reader.CanCount ? e.Channel.Reader.Count : 0;
 
     /// <summary>指定 Agent 是否达到高水位线（生产方应限速）。</summary>
-    public bool IsAgentHighWatermark(string agentId)
+    public bool IsAgentHighWatermark(AgentId agentId)
         => _agentMailboxes.TryGetValue(agentId, out var e)
            && e.Channel.Reader.CanCount
            && e.Channel.Reader.Count >= _agentBackpressure.EffectiveHighWatermark;
 
     /// <summary>指定 Agent 是否达到危险水位线（即将满）。</summary>
-    public bool IsAgentCriticalWatermark(string agentId)
+    public bool IsAgentCriticalWatermark(AgentId agentId)
         => _agentMailboxes.TryGetValue(agentId, out var e)
            && e.Channel.Reader.CanCount
            && e.Channel.Reader.Count >= _agentBackpressure.EffectiveCriticalWatermark;
@@ -165,7 +165,7 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
     /// <param name="agentId">目标 Agent</param>
     /// <param name="message">消息</param>
     /// <param name="ct">取消令牌</param>
-    protected virtual ValueTask HandleSendAsync(string agentId, TMessage message, CancellationToken ct) {
+    protected virtual ValueTask HandleSendAsync(AgentId agentId, TMessage message, CancellationToken ct) {
         DeliverToAgent(agentId, message);
         return ValueTask.CompletedTask;
     }
@@ -177,7 +177,7 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
     /// <param name="message">消息</param>
     /// <param name="excludeAgentId">排除的 Agent</param>
     /// <param name="ct">取消令牌</param>
-    protected virtual ValueTask HandleBroadcastAsync(TMessage message, string? excludeAgentId, CancellationToken ct) {
+    protected virtual ValueTask HandleBroadcastAsync(TMessage message, AgentId? excludeAgentId, CancellationToken ct) {
         foreach (var kvp in _agentMailboxes) {
             if (kvp.Key != excludeAgentId) {
                 DeliverToAgent(kvp.Key, message);
@@ -192,7 +192,7 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
     /// </summary>
     /// <param name="agentId">目标 Agent</param>
     /// <param name="message">消息</param>
-    protected void DeliverToAgent(string agentId, TMessage message) {
+    protected void DeliverToAgent(AgentId agentId, TMessage message) {
         if (_agentMailboxes.TryGetValue(agentId, out var entry)) {
             if (entry.Channel.Writer.TryWrite(message)) {
                 CheckAgentWatermark(agentId, entry.Channel);
@@ -201,10 +201,10 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
     }
 
     /// <summary>获取或创建 Agent Channel — 子类可用于直接访问通道。</summary>
-    protected Channel<TMessage>? GetAgentChannel(string agentId)
+    protected Channel<TMessage>? GetAgentChannel(AgentId agentId)
         => _agentMailboxes.GetValueOrDefault(agentId)?.Channel;
 
-    private void HandleRegisterAgent(string agentId, string? sessionId) {
+    private void HandleRegisterAgent(AgentId agentId, string? sessionId) {
         if (_agentMailboxes.ContainsKey(agentId)) return;
 
         var channel = Channel.CreateBounded<TMessage>(new BoundedChannelOptions(_agentBackpressure.Capacity) {
@@ -218,14 +218,14 @@ public abstract class MailboxBase<TMessage> : ActorBase<MailboxCmd<TMessage>, Ma
         TryPublish(new AgentRegisteredEvt<TMessage>(agentId));
     }
 
-    private void HandleUnregisterAgent(string agentId) {
+    private void HandleUnregisterAgent(AgentId agentId) {
         if (_agentMailboxes.TryRemove(agentId, out var entry)) {
             entry.Channel.Writer.TryComplete();
             TryPublish(new AgentUnregisteredEvt<TMessage>(agentId));
         }
     }
 
-    private void CheckAgentWatermark(string agentId, Channel<TMessage> channel) {
+    private void CheckAgentWatermark(AgentId agentId, Channel<TMessage> channel) {
         if (!channel.Reader.CanCount) return;
         var count = channel.Reader.Count;
         var level = count >= _agentBackpressure.EffectiveCriticalWatermark ? WatermarkLevel.Critical

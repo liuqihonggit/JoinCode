@@ -27,13 +27,13 @@ internal static class AgentDiagnostics {
     /// <summary>
     /// 构建代理未找到的结构化诊断。
     /// </summary>
-    internal static ToolDiagnostic BuildAgentNotFoundDiagnostic(string agentId) {
+    internal static ToolDiagnostic BuildAgentNotFoundDiagnostic(AgentId agentId) {
         return ToolDiagnostic.Create(
             reason: "AgentNotFound",
             formattedMessage: $"Agent not found: {agentId}",
             details:
             [
-                new DiagnosticDetail("AgentId", agentId),
+                new DiagnosticDetail("AgentId", agentId.Value),
             ],
             suggestions:
             [
@@ -45,13 +45,13 @@ internal static class AgentDiagnostics {
     /// <summary>
     /// 构建停止代理失败的结构化诊断。
     /// </summary>
-    internal static ToolDiagnostic BuildStopAgentFailedDiagnostic(string agentId) {
+    internal static ToolDiagnostic BuildStopAgentFailedDiagnostic(AgentId agentId) {
         return ToolDiagnostic.Create(
             reason: "AgentStopFailed",
             formattedMessage: $"Failed to stop agent or agent not found: {agentId}",
             details:
             [
-                new DiagnosticDetail("AgentId", agentId),
+                new DiagnosticDetail("AgentId", agentId.Value),
             ],
             suggestions:
             [

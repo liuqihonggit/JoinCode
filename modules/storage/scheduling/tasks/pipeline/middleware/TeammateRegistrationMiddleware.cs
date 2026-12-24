@@ -30,14 +30,14 @@ public sealed partial class TeammateRegistrationMiddleware : ServiceEntity, ITea
         var definition = ctx.Definition;
 
         var sessionId = definition.ParentSessionId ?? _subAgentContextAccessor.Current?.SessionId ?? global::Core.Utils.SessionIdFactory.DefaultSessionId;
-        _messageBroker.RegisterAgent(definition.TeammateId, sessionId);
+        _messageBroker.RegisterAgent(AgentId.From(definition.TeammateId.Value), sessionId);
 
         StartMailboxPollingIfNeeded(definition.TeammateId);
 
         var lifecycleCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
 
         var teammateMeta = new TeammateMeta {
-            AgentName = definition.TeammateId,
+            AgentName = definition.TeammateId.Value,
             TeamName = definition.TeamName ?? "default",
             Color = definition.Color,
             PlanModeRequired = definition.PlanModeRequired,
@@ -62,14 +62,14 @@ public sealed partial class TeammateRegistrationMiddleware : ServiceEntity, ITea
         await next(ctx, ct).ConfigureAwait(false);
     }
 
-    private void StartMailboxPollingIfNeeded(string teammateId) {
+    private void StartMailboxPollingIfNeeded(TeammateId teammateId) {
         if (_mailboxPoller == null) return;
 
-        var sessionId = _messageBroker.GetSessionId(teammateId);
+        var sessionId = _messageBroker.GetSessionId(AgentId.From(teammateId.Value));
         if (sessionId is null) return;
 
         try {
-            _mailboxPoller.StartPolling(teammateId, sessionId);
+            _mailboxPoller.StartPolling(AgentId.From(teammateId.Value), sessionId);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "Failed to start mailbox polling for teammate {TeammateId}", teammateId);
         }

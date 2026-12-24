@@ -33,28 +33,28 @@ internal sealed class MemoryMgmtActor : ActorBase<IMemoryMgmtCommand, Unit> {
     }
 
     /// <summary>异步添加团队记忆路径。</summary>
-    public async Task AddTeamMemoryPathAsync(string teamId, string path, bool isShared, List<string>? allowedAgents, CancellationToken ct) {
+    public async Task AddTeamMemoryPathAsync(TeamId teamId, string path, bool isShared, List<string>? allowedAgents, CancellationToken ct) {
         var tcs = TcsFactory.Create();
         Tell(new AddTeamMemoryPathCmd(teamId, path, isShared, allowedAgents, ct, tcs));
         await AskAwait(tcs, ct).ConfigureAwait(false);
     }
 
     /// <summary>异步获取团队记忆路径列表。</summary>
-    public async Task<List<TeamMemoryPath>> GetTeamMemoryPathsAsync(string? teamId, CancellationToken ct) {
+    public async Task<List<TeamMemoryPath>> GetTeamMemoryPathsAsync(TeamId? teamId, CancellationToken ct) {
         var tcs = TcsFactory.Create<List<TeamMemoryPath>>();
         Tell(new GetTeamMemoryPathsCmd(teamId, ct, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }
 
     /// <summary>异步移除团队记忆路径。</summary>
-    public async Task<bool> RemoveTeamMemoryPathAsync(string teamId, string path, CancellationToken ct) {
+    public async Task<bool> RemoveTeamMemoryPathAsync(TeamId teamId, string path, CancellationToken ct) {
         var tcs = TcsFactory.Create<bool>();
         Tell(new RemoveTeamMemoryPathCmd(teamId, path, ct, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }
 
     /// <summary>异步扫描团队记忆。</summary>
-    public async Task<MemoryScanResult> ScanTeamMemoriesAsync(string teamId, string query, int limit, CancellationToken ct) {
+    public async Task<MemoryScanResult> ScanTeamMemoriesAsync(TeamId teamId, string query, int limit, CancellationToken ct) {
         var tcs = TcsFactory.Create<MemoryScanResult>();
         Tell(new ScanTeamMemoriesCmd(teamId, query, limit, ct, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);

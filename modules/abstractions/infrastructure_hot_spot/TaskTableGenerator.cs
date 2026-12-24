@@ -36,12 +36,12 @@ public sealed class TaskTableGenerator : ITaskTableGenerator {
     /// <param name="taskId">待更新任务的标识</param>
     /// <param name="newStatus">新状态文本</param>
     /// <returns>更新后渲染的 Markdown 字符串</returns>
-    public string UpdateStatus(IReadOnlyList<TaskTableEntry> entries, string taskId, string newStatus) {
+    public string UpdateStatus(IReadOnlyList<TaskTableEntry> entries, TaskId taskId, string newStatus) {
         ArgumentNullException.ThrowIfNull(entries);
-        ArgumentException.ThrowIfNullOrWhiteSpace(taskId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(taskId.Value);
 
         var updated = entries.Select(e =>
-            e.Id == taskId ? e with { Status = newStatus } : e).ToList();
+            e.Id == taskId.Value ? e with { Status = newStatus } : e).ToList();
 
         return Generate(updated);
     }

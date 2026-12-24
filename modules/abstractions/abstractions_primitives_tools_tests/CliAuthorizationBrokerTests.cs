@@ -54,8 +54,8 @@ public sealed class CliAuthorizationBrokerTests {
 
     [Fact]
     public void RuntimeEnvironment_IsReusableForSameScope() {
-        var first = CliAuthorizationBrokerRuntime.EnsureEnvironment("agent-a", "session-a", ["read"], [], null);
-        var second = CliAuthorizationBrokerRuntime.EnsureEnvironment("agent-a", "session-a", ["read"], [], null);
+        var first = CliAuthorizationBrokerRuntime.EnsureEnvironment(AgentId.From("agent-a"), "session-a", ["read"], [], null);
+        var second = CliAuthorizationBrokerRuntime.EnsureEnvironment(AgentId.From("agent-a"), "session-a", ["read"], [], null);
 
         Assert.Equal(first[CliAuthorizationEnvironment.PipeVariable], second[CliAuthorizationEnvironment.PipeVariable]);
         Assert.Equal(first[CliAuthorizationEnvironment.TokenVariable], second[CliAuthorizationEnvironment.TokenVariable]);
@@ -342,7 +342,7 @@ public sealed class CliAuthorizationBrokerTests {
             Assert.NotNull(deniedEntry);
 
             Assert.True(allowedEntry.Allowed);
-            Assert.Equal("agent-test", allowedEntry.AgentId);
+            Assert.Equal(AgentId.From("agent-test"), allowedEntry.AgentId);
             Assert.Equal("session-test", allowedEntry.SessionId);
             Assert.Equal("cli.auth_test", allowedEntry.PolicyId);
             Assert.False(string.IsNullOrEmpty(allowedEntry.ArgumentDigest));
@@ -360,7 +360,7 @@ public sealed class CliAuthorizationBrokerTests {
     [Fact]
     public async Task Gate_SubAgentScopeEnvironment_IntersectsToolDomain() {
         var env = CliAuthorizationBrokerRuntime.EnsureEnvironment(
-            agentId: "agent-sub-" + Guid.NewGuid().ToString("N"),
+            agentId: AgentId.From("agent-sub-" + Guid.NewGuid().ToString("N")),
             sessionId: "session-sub",
             allowedTools: ["file_snip_lines"],
             deniedTools: [],
@@ -390,7 +390,7 @@ public sealed class CliAuthorizationBrokerTests {
     }
 
     private static CliAuthorizationScope CreateScope(string[] allowed, string[] denied) => new() {
-        AgentId = "agent-test",
+        AgentId = AgentId.From("agent-test"),
         SessionId = "session-test",
         AllowedTools = allowed,
         DeniedTools = denied,

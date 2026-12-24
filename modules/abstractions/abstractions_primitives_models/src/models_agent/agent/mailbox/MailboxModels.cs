@@ -5,7 +5,7 @@ namespace JoinCode.Abstractions.Models.Agent;
 
 public sealed record MailboxReadCursor {
     /// <summary>获取代理标识。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>获取会话标识。</summary>
     public required string SessionId { get; init; }
     /// <summary>获取最后读取行索引。</summary>

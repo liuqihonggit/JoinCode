@@ -62,12 +62,12 @@ public sealed class JccChatSessionShellTaskTests {
             BackgroundTaskId = "bt-42",
         });
         var registry = new Mock<ISystemActuatorRegistry>();
-        registry.Setup(r => r.CancelTaskAsync("bt-42", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        registry.Setup(r => r.CancelTaskAsync(JoinCode.Abstractions.Ids.TaskId.From("bt-42"), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         await using var session = NewSession(map, "s-1", registry.Object);
 
         (await session.StopBackgroundShellTaskAsync("bash:sleep 120#42")).Should().BeTrue();
-        registry.Verify(r => r.CancelTaskAsync("bt-42", It.IsAny<CancellationToken>()), Times.Once,
+        registry.Verify(r => r.CancelTaskAsync(JoinCode.Abstractions.Ids.TaskId.From("bt-42"), It.IsAny<CancellationToken>()), Times.Once,
             "后台化条目必须按注册表任务 id 取消");
     }
 
@@ -82,7 +82,7 @@ public sealed class JccChatSessionShellTaskTests {
 
         // 假 PID 杀不到 → false；关键断言是注册表通道不被误用
         (await session.StopBackgroundShellTaskAsync("i-fg")).Should().BeFalse();
-        registry.Verify(r => r.CancelTaskAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+        registry.Verify(r => r.CancelTaskAsync(It.IsAny<JoinCode.Abstractions.Ids.TaskId>(), It.IsAny<CancellationToken>()), Times.Never,
             "没有后台任务句柄的条目不能走注册表取消");
     }
 

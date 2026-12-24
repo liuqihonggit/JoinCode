@@ -27,10 +27,10 @@ public class ToolPortingSchedulerTests {
         _scheduler.InitializeTasks();
         var first = _scheduler.GetFirstWaveTasks().First();
 
-        var result = _scheduler.StartTask(first.Id);
+        var result = _scheduler.StartTask(TaskId.From(first.Id));
 
         result.Should().BeTrue();
-        _scheduler.GetTask(first.Id)!.Status.Should().Be(ScheduledTaskStatus.InProgress);
+        _scheduler.GetTask(TaskId.From(first.Id))!.Status.Should().Be(ScheduledTaskStatus.InProgress);
     }
 
     [Fact]
@@ -42,11 +42,11 @@ public class ToolPortingSchedulerTests {
         DependencyMetEventArgs? captured = null;
         using var subscription1 = _scheduler.SubscribeOnDependencyMet((_, e) => captured = e);
 
-        _scheduler.StartTask(first.Id);
-        var result = _scheduler.CompleteTask(first.Id, "done");
+        _scheduler.StartTask(TaskId.From(first.Id));
+        var result = _scheduler.CompleteTask(TaskId.From(first.Id), "done");
 
         result.Should().BeTrue();
-        _scheduler.GetTask(first.Id)!.Status.Should().Be(ScheduledTaskStatus.Completed);
+        _scheduler.GetTask(TaskId.From(first.Id))!.Status.Should().Be(ScheduledTaskStatus.Completed);
         if (dependents.Count > 0) {
             captured.Should().NotBeNull();
             captured!.CompletedDependencyId.Should().Be(first.Id);
@@ -56,7 +56,7 @@ public class ToolPortingSchedulerTests {
     [Fact]
     public void CompleteTask_NonExistent_ShouldReturnFalse() {
         _scheduler.InitializeTasks();
-        _scheduler.CompleteTask("missing", "done").Should().BeFalse();
+        _scheduler.CompleteTask(TaskId.From("missing"), "done").Should().BeFalse();
     }
 
     [Fact]
@@ -64,9 +64,9 @@ public class ToolPortingSchedulerTests {
         _scheduler.InitializeTasks();
         var first = _scheduler.GetFirstWaveTasks().First();
 
-        _scheduler.StartTask(first.Id);
-        _scheduler.FailTask(first.Id, "error").Should().BeTrue();
-        _scheduler.GetTask(first.Id)!.Status.Should().Be(ScheduledTaskStatus.Failed);
+        _scheduler.StartTask(TaskId.From(first.Id));
+        _scheduler.FailTask(TaskId.From(first.Id), "error").Should().BeTrue();
+        _scheduler.GetTask(TaskId.From(first.Id))!.Status.Should().Be(ScheduledTaskStatus.Failed);
     }
 
     [Fact]
@@ -74,8 +74,8 @@ public class ToolPortingSchedulerTests {
         _scheduler.InitializeTasks();
         var firstWave = _scheduler.GetFirstWaveTasks();
         foreach (var task in firstWave) {
-            _scheduler.StartTask(task.Id);
-            _scheduler.CompleteTask(task.Id);
+            _scheduler.StartTask(TaskId.From(task.Id));
+            _scheduler.CompleteTask(TaskId.From(task.Id));
         }
 
         var report = _scheduler.GetReport();
@@ -99,7 +99,7 @@ public class ToolPortingSchedulerTests {
         using var subscription2 = _scheduler.SubscribeTaskStatusChanged((_, _) => triggered = true);
 
         var first = _scheduler.GetFirstWaveTasks().First();
-        _scheduler.StartTask(first.Id);
+        _scheduler.StartTask(TaskId.From(first.Id));
 
         triggered.Should().BeTrue();
     }

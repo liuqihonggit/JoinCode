@@ -30,7 +30,7 @@ public sealed class HubModelInfo {
 public sealed class HubAgentRegisterRequest {
     /// <summary>Agent 标识符。</summary>
     [JsonPropertyName("agent_id")]
-    public string AgentId { get; init; } = string.Empty;
+    public AgentId AgentId { get; init; } = AgentId.Empty;
 
     /// <summary>会话标识符。</summary>
     [JsonPropertyName("session_id")]
@@ -45,7 +45,7 @@ public sealed class HubAgentRegisterRequest {
 public sealed class HubAgentUnregisterRequest {
     /// <summary>Agent 标识符。</summary>
     [JsonPropertyName("agent_id")]
-    public string AgentId { get; init; } = string.Empty;
+    public AgentId AgentId { get; init; } = AgentId.Empty;
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip, PropertyNameCaseInsensitive = true)]

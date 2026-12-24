@@ -9,7 +9,7 @@ public sealed record TeamAllowedPath {
 
 public sealed record TeamMemberInfo {
     /// <summary>获取 Agent 标识。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>获取角色。</summary>
     public string? Role { get; init; }
     /// <summary>获取是否活跃。</summary>
@@ -56,7 +56,7 @@ public sealed record TeamInfo {
     /// <summary>
     /// 团队ID
     /// </summary>
-    public required string TeamId { get; init; }
+    public required TeamId TeamId { get; init; }
 
     /// <summary>
     /// 团队名称
@@ -71,12 +71,12 @@ public sealed record TeamInfo {
     /// <summary>
     /// 团队Leader的AgentId
     /// </summary>
-    public string? LeadAgentId { get; init; }
+    public AgentId? LeadAgentId { get; init; }
 
     /// <summary>
     /// 成员列表
     /// </summary>
-    public IReadOnlyCollection<string> Members { get; init; } = Array.Empty<string>();
+    public IReadOnlyCollection<AgentId> Members { get; init; } = Array.Empty<AgentId>();
 
     /// <summary>
     /// 成员详细信息
@@ -111,7 +111,7 @@ public sealed record TeamMessage {
     /// <summary>
     /// 团队ID
     /// </summary>
-    public required string TeamId { get; init; }
+    public required TeamId TeamId { get; init; }
 
     /// <summary>
     /// 发送者ID

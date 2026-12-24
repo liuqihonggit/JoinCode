@@ -64,19 +64,19 @@ public sealed class QueryEngineExecutionClassTests {
 
     /// <summary>记录入队目标与文本的通知队列替身</summary>
     private sealed class RecordingNotificationQueue : IAgentNotificationQueue {
-        private readonly ConcurrentQueue<(string? AgentId, string Xml)> _items = new();
+        private readonly ConcurrentQueue<(AgentId? AgentId, string Xml)> _items = new();
 
-        public IReadOnlyCollection<(string? AgentId, string Xml)> Items => _items;
+        public IReadOnlyCollection<(AgentId? AgentId, string Xml)> Items => _items;
 
         public bool HasPendingNotifications => !_items.IsEmpty;
 
         public int PendingCount => _items.Count;
 
-        public void Enqueue(string? parentAgentId, string notificationXml) => _items.Enqueue((parentAgentId, notificationXml));
+        public void Enqueue(string? parentAgentId, string notificationXml) => _items.Enqueue((string.IsNullOrEmpty(parentAgentId) ? null : AgentId.From(parentAgentId), notificationXml));
 
         public void EnqueueNotice(
             string? parentAgentId, string notificationXml, string? key, NoticeKind kind, string? handle = null) =>
-            _items.Enqueue((parentAgentId, notificationXml));
+            _items.Enqueue((string.IsNullOrEmpty(parentAgentId) ? null : AgentId.From(parentAgentId), notificationXml));
 
         public IReadOnlyList<QueuedNotification> DequeueAll(string? currentAgentId = null) => [];
     }
@@ -206,7 +206,7 @@ public sealed class QueryEngineExecutionClassTests {
                 FakeToolTaskHost.BlockingExecution(ct));
 
         using var scope = new SubAgentContext {
-            AgentId = "subagent-7",
+            AgentId = AgentId.From("subagent-7"),
             Role = AgentRole.Executor,
             Variant = ExecutorVariant.Code,
             Task = "修复代码"
@@ -352,7 +352,7 @@ public sealed class QueryEngineExecutionClassTests {
         // 到点之后任务还在托管中继续，最终能拿到结果 —— 这正是"编译 4 分钟不该被 3 分钟预算杀掉"。
         gate.SetResult(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "built" }] });
         var taskId = Assert.IsType<string>(fakeHost.LastTaskId);
-        var completion = fakeHost.TryGetCompletion(taskId);
+        var completion = fakeHost.TryGetCompletion(TaskId.From(taskId));
         Assert.NotNull(completion);
         var final = await completion.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal("built", final.GetFirstText());
@@ -556,7 +556,7 @@ public sealed class QueryEngineExecutionClassTests {
             new PolicyProvider(CustomPolicy(), fakeHost, waker, queue));
 
         var subAgent = new SubAgentContext {
-            AgentId = "sub-7", Role = AgentRole.Executor, Task = "跑一个长任务", SessionId = "session-parent",
+            AgentId = AgentId.From("sub-7"), Role = AgentRole.Executor, Task = "跑一个长任务", SessionId = "session-parent",
         };
         ToolResult? pending = null;
         using (subAgent.EnterScope()) {
@@ -570,7 +570,7 @@ public sealed class QueryEngineExecutionClassTests {
             await Task.Delay(20);
 
         var item = Assert.Single(queue.Items.ToArray());
-        Assert.Equal("sub-7", item.AgentId);
+        Assert.Equal("sub-7", item.AgentId?.Value);
         Assert.Contains("agent_id=\"sub-7\"", item.Xml, StringComparison.Ordinal);
         Assert.Contains("sub result", item.Xml, StringComparison.Ordinal);
     }
@@ -783,22 +783,22 @@ public sealed class QueryEngineExecutionClassTests {
             if (options.Lifecycle is not null)
                 options.Lifecycle.TryComplete(result, DateTimeOffset.UtcNow);
             _completion = Task.FromResult(result);
-            return new ToolTaskHandle("tooltask-sync", _completion);
+            return new ToolTaskHandle(TaskId.From("tooltask-sync"), _completion);
         }
 
-        public ToolTaskSnapshot? TryGet(string taskId) => null;
+        public ToolTaskSnapshot? TryGet(TaskId taskId) => null;
 
-        public Task<ToolResult>? TryGetCompletion(string taskId) => _completion;
+        public Task<ToolResult>? TryGetCompletion(TaskId taskId) => _completion;
 
-        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null) => [];
+        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null) => [];
 
-        public bool TryCancel(string taskId) => false;
+        public bool TryCancel(TaskId taskId) => false;
 
-        public ToolTaskHandle? TryRestart(string taskId) => null;
+        public ToolTaskHandle? TryRestart(TaskId taskId) => null;
 
         public int CancelSession(string sessionId) => 0;
 
-        public int CancelByAgent(string agentId) => 0;
+        public int CancelByAgent(AgentId agentId) => 0;
     }
 
     /// <summary>最小失败台账替身 — 只需按 WaitKey 给出预置建议，覆盖 QueryEngine 的 Pending 建议接线。</summary>
@@ -850,44 +850,44 @@ public sealed class QueryEngineExecutionClassTests {
             var completion = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
             _completions[taskId] = completion;
             _snapshots.Add(new ToolTaskSnapshot(
-                taskId, options.ToolName, options.GroupId, options.SessionId,
+                TaskId.From(taskId), options.ToolName, options.GroupId, options.SessionId,
                 DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.Zero, null, null) { WaitKey = options.WaitKey });
             var cts = new CancellationTokenSource();
             _tokens.Add(cts);
-            _ = RunAsync(execute, cts.Token, taskId, completion);
-            return new ToolTaskHandle(taskId, completion.Task);
+            _ = RunAsync(execute, cts.Token, TaskId.From(taskId), completion);
+            return new ToolTaskHandle(TaskId.From(taskId), completion.Task);
         }
 
         private async Task RunAsync(
-            Func<CancellationToken, Task<ToolResult>> execute, CancellationToken token, string taskId, TaskCompletionSource<ToolResult> completion) {
+            Func<CancellationToken, Task<ToolResult>> execute, CancellationToken token, TaskId taskId, TaskCompletionSource<ToolResult> completion) {
             try {
                 completion.TrySetResult(await execute(token));
             } catch (OperationCanceledException) {
-                _cancelled.Add(taskId);
+                _cancelled.Add(taskId.Value);
                 completion.TrySetResult(new ToolResult { IsError = true });
             } catch (Exception ex) {
                 completion.TrySetException(ex);
             }
         }
 
-        public ToolTaskSnapshot? TryGet(string taskId) => null;
+        public ToolTaskSnapshot? TryGet(TaskId taskId) => null;
 
-        public Task<ToolResult>? TryGetCompletion(string taskId) => _completions.TryGetValue(taskId, out var t) ? t.Task : null;
+        public Task<ToolResult>? TryGetCompletion(TaskId taskId) => _completions.TryGetValue(taskId.Value, out var t) ? t.Task : null;
 
-        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null) =>
+        public IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null) =>
             _snapshots.Where(snapshot => sessionId is null || snapshot.SessionId == sessionId)
-                .Where(snapshot => agentId is null || snapshot.OwnerAgentId == agentId).ToArray();
+                .Where(snapshot => agentId is null || snapshot.OwnerAgentId == agentId?.Value).ToArray();
 
-        public bool TryCancel(string taskId) {
-            _cancelled.Add(taskId);
+        public bool TryCancel(TaskId taskId) {
+            _cancelled.Add(taskId.Value);
             return true;
         }
 
-        public ToolTaskHandle? TryRestart(string taskId) => null;
+        public ToolTaskHandle? TryRestart(TaskId taskId) => null;
 
         public int CancelSession(string sessionId) => 0;
 
-        public int CancelByAgent(string agentId) => 0;
+        public int CancelByAgent(AgentId agentId) => 0;
 
         public void CancelAll() {
             foreach (var id in _completions.Keys) _cancelled.Add(id);

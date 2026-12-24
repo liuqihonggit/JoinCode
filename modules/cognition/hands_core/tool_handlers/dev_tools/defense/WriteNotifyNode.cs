@@ -69,7 +69,7 @@ public sealed class WriteNotifyNode : IDisposable {
 
     private void NotifyFileWrite(string filePath, string operation) {
         if (_fileWriteListenerRegistry is null) return;
-        var agentId = _subAgentContextAccessor?.Current?.AgentId ?? "main";
+        var agentId = _subAgentContextAccessor?.Current?.AgentId ?? AgentId.From("main");
         try {
             _fileWriteListenerRegistry.Notify(new FileWriteEventArgs { FilePath = filePath, Operation = operation, AgentId = agentId });
         } catch (Exception ex) {

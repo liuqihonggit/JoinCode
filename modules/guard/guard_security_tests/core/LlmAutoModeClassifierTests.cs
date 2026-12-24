@@ -196,12 +196,12 @@ public sealed class LlmAutoModeClassifierTests {
         await using var classifier = new LlmAutoModeClassifier(new StubClassifier(CreateGrayRuleResult()), judge,
             fileSystem: null, auditPath: "", cacheTimeProvider: new FakeTimeProvider());
         foreach (var index in Enumerable.Range(0, capacity)) {
-            using var itemScope = CreateCacheScope($"candidate-{index}").EnterScope();
+            using var itemScope = CreateCacheScope(AgentId.From($"candidate-{index}")).EnterScope();
             await classifier.ClassifyAsync(CreateCacheRequest(description: $"candidate-{index}"));
         }
         classifier.CachedCandidateCount.Should().Be(capacity);
 
-        using var overflowScope = CreateCacheScope("candidate-overflow").EnterScope();
+        using var overflowScope = CreateCacheScope(AgentId.From("candidate-overflow")).EnterScope();
         (await classifier.ClassifyAsync(CreateCacheRequest(description: "overflow"))).Reason.Should().Be("valid");
         classifier.CachedCandidateCount.Should().BeLessThanOrEqualTo(capacity);
         Mock.Get(judge).Verify(x => x.JudgeAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Exactly(capacity + 1));
@@ -221,7 +221,7 @@ public sealed class LlmAutoModeClassifierTests {
         using var scope = agent.EnterScope();
         await classifier.ClassifyAsync(CreateCacheRequest());
 
-        var nextAgent = dimension == "agent" ? CreateCacheScope(agentId: "other-agent") : agent;
+        var nextAgent = dimension == "agent" ? CreateCacheScope(agentId: AgentId.From("other-agent")) : agent;
         if (dimension == "session") nextAgent.SessionId = "other-session";
         if (dimension == "cwd") nextAgent.CwdOverride = Path.Combine(Path.GetTempPath(), "other-worktree");
         using var nextScope = nextAgent.EnterScope();
@@ -570,7 +570,7 @@ public sealed class LlmAutoModeClassifierTests {
         var judge = CreateMockJudge("""{"classification":"lowRisk","confidence":0.95,"reason":"valid","action":"autoApprove"}""");
         await using var fs = new InMemoryFileSystem();
         await using var classifier = new LlmAutoModeClassifier(new StubClassifier(rule), judge, fs, "/audit/permission_judge.jsonl");
-        using var scope = CreateCacheScope("budget-agent").EnterScope();
+        using var scope = CreateCacheScope(AgentId.From("budget-agent")).EnterScope();
 
         (await classifier.ClassifyAsync(CreateBudgetRequest("probe-1", maxCalls: 2))).Action.Should().Be(SecurityAction.AutoApprove);
         (await classifier.ClassifyAsync(CreateBudgetRequest("probe-2", maxCalls: 2))).Action.Should().Be(SecurityAction.AutoApprove);
@@ -600,11 +600,11 @@ public sealed class LlmAutoModeClassifierTests {
         var judge = CreateMockJudge("""{"classification":"lowRisk","confidence":0.95,"reason":"valid","action":"autoApprove"}""");
         await using var classifier = new LlmAutoModeClassifier(new StubClassifier(rule), judge);
 
-        using (var firstTask = CreateCacheScope("budget-task-a").EnterScope()) {
+        using (var firstTask = CreateCacheScope(AgentId.From("budget-task-a")).EnterScope()) {
             (await classifier.ClassifyAsync(CreateBudgetRequest("probe-a1", maxCalls: 1))).Action.Should().Be(SecurityAction.AutoApprove);
             (await classifier.ClassifyAsync(CreateBudgetRequest("probe-a2", maxCalls: 1))).Should().BeSameAs(rule);
         }
-        using (var secondTask = CreateCacheScope("budget-task-b").EnterScope()) {
+        using (var secondTask = CreateCacheScope(AgentId.From("budget-task-b")).EnterScope()) {
             (await classifier.ClassifyAsync(CreateBudgetRequest("probe-b1", maxCalls: 1))).Action.Should().Be(SecurityAction.AutoApprove);
         }
 
@@ -618,7 +618,7 @@ public sealed class LlmAutoModeClassifierTests {
         var judge = CreateMockJudge("""{"classification":"mediumRisk","confidence":0.9,"reason":"valid","action":"requireConfirmation"}""");
         await using var fs = new InMemoryFileSystem();
         await using var classifier = new LlmAutoModeClassifier(new StubClassifier(rule), judge, fs, "/audit/permission_judge.jsonl");
-        using var scope = CreateCacheScope("cache-budget-agent").EnterScope();
+        using var scope = CreateCacheScope(AgentId.From("cache-budget-agent")).EnterScope();
         var cachedRequest = CreateCacheRequest(description: "cache-budget", maxCalls: 1);
 
         (await classifier.ClassifyAsync(cachedRequest)).Reason.Should().Be("valid");
@@ -658,8 +658,8 @@ public sealed class LlmAutoModeClassifierTests {
     }
 
     /// <summary>建立带会话、代理及绝对工作目录的缓存测试作用域。</summary>
-    private static SubAgentContext CreateCacheScope(string agentId = "cache-agent") => new() {
-        AgentId = agentId,
+    private static SubAgentContext CreateCacheScope(AgentId? agentId = null) => new() {
+        AgentId = agentId ?? AgentId.From("cache-agent"),
         Role = JoinCode.Abstractions.Models.Agent.AgentRole.Executor,
         Task = "Judge cache test",
         SessionId = "cache-session",

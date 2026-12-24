@@ -47,7 +47,7 @@ public sealed record CronTask {
     /// <summary>
     /// 创建者 Agent ID（可选）
     /// </summary>
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
 
     /// <summary>
     /// 检查任务是否已过期
@@ -90,7 +90,7 @@ public interface ICronTaskStore : IStore {
     /// <summary>
     /// 根据 AgentId 获取该 Agent 创建的所有任务
     /// </summary>
-    Task<IReadOnlyList<CronTask>> GetTasksByAgentIdAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<CronTask>> GetTasksByAgentIdAsync(AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>设置会话隔离标识 — 持久化按 {baseDir}/{sessionId}/ 隔离</summary>
     void SetSessionId(string sessionId);

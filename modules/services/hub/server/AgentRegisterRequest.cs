@@ -4,7 +4,7 @@ namespace Core.Hub.Server;
 public sealed class AgentRegisterRequest {
     /// <summary>Agent 标识符。</summary>
     [JsonPropertyName("agent_id")]
-    public string AgentId { get; init; } = string.Empty;
+    public AgentId AgentId { get; init; } = AgentId.Empty;
 
     /// <summary>会话标识符（可选）。</summary>
     [JsonPropertyName("session_id")]

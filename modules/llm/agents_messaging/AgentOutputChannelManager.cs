@@ -12,7 +12,7 @@ public sealed partial class AgentOutputChannelManager : ServiceEntity, JoinCode.
             SingleReader = true,
             SingleWriter = false
         });
-    private volatile ImmutableHamT<string, string?> _activeAgents = ImmutableHamT<string, string?>.Empty;
+    private volatile ImmutableHamT<AgentId, string?> _activeAgents = ImmutableHamT<AgentId, string?>.Empty;
     private volatile string? _displayModeTarget;
     private readonly ILogger? _logger;
 
@@ -27,22 +27,22 @@ public sealed partial class AgentOutputChannelManager : ServiceEntity, JoinCode.
     /// <summary>
     /// 注册 Agent
     /// </summary>
-    public void Register(string agentId, string? displayName) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+    public void Register(AgentId agentId, string? displayName) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
         SetActiveAgent(agentId, displayName);
     }
 
     /// <summary>
     /// 注销 Agent
     /// </summary>
-    public void Unregister(string agentId) {
+    public void Unregister(AgentId agentId) {
         TryRemoveActiveAgent(agentId, out _);
     }
 
     /// <summary>
     /// 向输出 channel 写入 chunk
     /// </summary>
-    public void Write(string agentId, string? agentName, string content, JoinCode.Abstractions.Interfaces.AgentOutputChunkType type) {
+    public void Write(AgentId agentId, string? agentName, string content, JoinCode.Abstractions.Interfaces.AgentOutputChunkType type) {
         if (string.IsNullOrEmpty(content)) return;
         _outputChannel.Writer.TryWrite(new JoinCode.Abstractions.Interfaces.AgentOutputChunk {
             AgentId = agentId,
@@ -87,12 +87,12 @@ public sealed partial class AgentOutputChannelManager : ServiceEntity, JoinCode.
     /// <summary>
     /// 判断指定 Agent 的输出是否应显示
     /// </summary>
-    public bool ShouldDisplay(string agentId) {
+    public bool ShouldDisplay(AgentId agentId) {
         var target = _displayModeTarget;
-        return target is null || string.Equals(target, agentId, StringComparison.OrdinalIgnoreCase);
+        return target is null || string.Equals(target, agentId.Value, StringComparison.OrdinalIgnoreCase);
     }
 
-    private void SetActiveAgent(string key, string? value) {
+    private void SetActiveAgent(AgentId key, string? value) {
         var current = _activeAgents;
         while (true) {
             var updated = current.SetItem(key, value);
@@ -101,7 +101,7 @@ public sealed partial class AgentOutputChannelManager : ServiceEntity, JoinCode.
         }
     }
 
-    private bool TryRemoveActiveAgent(string key, out string? value) {
+    private bool TryRemoveActiveAgent(AgentId key, out string? value) {
         value = null;
         var current = _activeAgents;
         while (current.ContainsKey(key)) {

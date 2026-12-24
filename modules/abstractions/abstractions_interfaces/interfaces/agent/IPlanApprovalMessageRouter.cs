@@ -8,13 +8,13 @@ public interface IPlanApprovalMessageRouter {
     /// 启动 Leader 侧路由：监听 plan_approval_request 并自动批准
     /// </summary>
     /// <param name="coordinatorAgentId">协调器智能体标识</param>
-    void StartLeaderRouting(string coordinatorAgentId);
+    void StartLeaderRouting(AgentId coordinatorAgentId);
 
     /// <summary>
     /// 启动 Teammate 侧路由：监听 plan_approval_response
     /// </summary>
     /// <param name="teammateAgentId">Teammate 智能体标识</param>
-    void StartTeammateRouting(string teammateAgentId);
+    void StartTeammateRouting(AgentId teammateAgentId);
 
     /// <summary>
     /// 停止 Leader 侧路由 + Teammate 侧路由（全部收尾）

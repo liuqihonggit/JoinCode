@@ -6,7 +6,7 @@ public sealed class GoalStateTests {
     public void Default_Values_Should_Be_Correct() {
         var state = new GoalState();
 
-        Assert.Equal(string.Empty, state.GoalId);
+        Assert.True(state.GoalId.IsEmpty);
         Assert.Equal(string.Empty, state.Objective);
         Assert.Equal(GoalStatus.Pursuing, state.Status);
         Assert.Empty(state.Constraints);
@@ -21,7 +21,7 @@ public sealed class GoalStateTests {
     [Fact]
     public void Elapsed_Should_Calculate_For_Active_Goal() {
         var state = new GoalState {
-            GoalId = "g1",
+            GoalId = GoalId.From("g1"),
             Objective = "test",
             CreatedAt = DateTime.UtcNow.AddMinutes(-5)
         };
@@ -36,7 +36,7 @@ public sealed class GoalStateTests {
         var created = DateTime.UtcNow.AddMinutes(-10);
         var achieved = DateTime.UtcNow.AddMinutes(-3);
         var state = new GoalState {
-            GoalId = "g1",
+            GoalId = GoalId.From("g1"),
             Objective = "test",
             CreatedAt = created,
             AchievedAt = achieved
@@ -47,7 +47,7 @@ public sealed class GoalStateTests {
 
     [Fact]
     public void Status_Should_Be_Mutable() {
-        var state = new GoalState { GoalId = "g1", Objective = "test" };
+        var state = new GoalState { GoalId = GoalId.From("g1"), Objective = "test" };
 
         Assert.Equal(GoalStatus.Pursuing, state.Status);
 
@@ -66,7 +66,7 @@ public sealed class GoalStateTests {
 
     [Fact]
     public void TokensUsed_Should_Be_Mutable() {
-        var state = new GoalState { GoalId = "g1", Objective = "test" };
+        var state = new GoalState { GoalId = GoalId.From("g1"), Objective = "test" };
 
         Assert.Equal(0, state.TokensUsed);
 
@@ -76,7 +76,7 @@ public sealed class GoalStateTests {
 
     [Fact]
     public void TurnsCompleted_Should_Be_Mutable() {
-        var state = new GoalState { GoalId = "g1", Objective = "test" };
+        var state = new GoalState { GoalId = GoalId.From("g1"), Objective = "test" };
 
         Assert.Equal(0, state.TurnsCompleted);
 
@@ -86,7 +86,7 @@ public sealed class GoalStateTests {
 
     [Fact]
     public void LastEvaluation_Should_Be_Settable() {
-        var state = new GoalState { GoalId = "g1", Objective = "test" };
+        var state = new GoalState { GoalId = GoalId.From("g1"), Objective = "test" };
 
         Assert.Null(state.LastEvaluation);
 
@@ -98,7 +98,7 @@ public sealed class GoalStateTests {
 
     [Fact]
     public void PausedAt_Should_Be_Settable() {
-        var state = new GoalState { GoalId = "g1", Objective = "test" };
+        var state = new GoalState { GoalId = GoalId.From("g1"), Objective = "test" };
 
         Assert.Null(state.PausedAt);
 
@@ -110,7 +110,7 @@ public sealed class GoalStateTests {
     [Fact]
     public void Constraints_Should_Be_Initialized() {
         var state = new GoalState {
-            GoalId = "g1",
+            GoalId = GoalId.From("g1"),
             Objective = "test",
             Constraints = ["不修改公共API", "测试覆盖率达到80%"]
         };
@@ -122,14 +122,14 @@ public sealed class GoalStateTests {
 
     [Fact]
     public void TokenBudget_Should_Be_Null_By_Default() {
-        var state = new GoalState { GoalId = "g1", Objective = "test" };
+        var state = new GoalState { GoalId = GoalId.From("g1"), Objective = "test" };
 
         Assert.Null(state.TokenBudget);
     }
 
     [Fact]
     public void TokenBudget_Should_Be_Settable() {
-        var state = new GoalState { GoalId = "g1", Objective = "test", TokenBudget = 50000 };
+        var state = new GoalState { GoalId = GoalId.From("g1"), Objective = "test", TokenBudget = 50000 };
 
         Assert.Equal(50000, state.TokenBudget);
     }

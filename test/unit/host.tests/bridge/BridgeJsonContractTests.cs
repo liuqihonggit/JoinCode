@@ -39,7 +39,7 @@ public sealed class BridgeJsonContractTests {
     [Fact]
     public void Serialize_StopTask_CarriesCamelCaseFields() {
         var json = JsonSerializer.Serialize(
-            new CliBridge.BridgeRequest.StopTask("teammate", "teammate-9"), CliBridge.BridgeJsonContext.Safe.BridgeRequest);
+            new CliBridge.BridgeRequest.StopTask("teammate", TaskId.From("teammate-9")), CliBridge.BridgeJsonContext.Safe.BridgeRequest);
         Assert.Equal(
             "{\"type\":\"stop_task\",\"kind\":\"teammate\",\"taskId\":\"teammate-9\"}", json);
 
@@ -47,7 +47,7 @@ public sealed class BridgeJsonContractTests {
         var request = JsonSerializer.Deserialize(
             "{\"type\":\"stop_task\",\"kind\":\"fork\",\"taskId\":\"fork-123\"}", CliBridge.BridgeJsonContext.Safe.BridgeRequest);
         var stopTask = Assert.IsType<CliBridge.BridgeRequest.StopTask>(request);
-        Assert.Equal(("fork", "fork-123"), (stopTask.Kind, stopTask.TaskId));
+        Assert.Equal(("fork", "fork-123"), (stopTask.Kind, stopTask.TaskId.Value));
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed class BridgeJsonContractTests {
     [Fact]
     public void Serialize_BackgroundTask_CarriesCamelCaseFields() {
         var json = JsonSerializer.Serialize(
-            new CliBridge.BridgeEvent.BackgroundTask("fork", "fork-123", "检查README", "running"),
+            new CliBridge.BridgeEvent.BackgroundTask("fork", TaskId.From("fork-123"), "检查README", "running"),
             CliBridge.BridgeJsonContext.Safe.BridgeEvent);
         Assert.Equal(
             "{\"type\":\"background_task\",\"kind\":\"fork\",\"taskId\":\"fork-123\",\"description\":\"检查README\",\"state\":\"running\"}",

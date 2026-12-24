@@ -5,7 +5,7 @@ namespace JoinCode.Abstractions.Interfaces;
 /// </summary>
 public sealed class AgentTaskNotification {
     /// <summary>获取任务标识。</summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
     /// <summary>获取任务状态。</summary>
     public required string Status { get; init; }
     /// <summary>获取任务描述。</summary>

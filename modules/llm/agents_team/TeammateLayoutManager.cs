@@ -11,10 +11,10 @@ public sealed partial class TeammateLayoutManager : ServiceEntity, JoinCode.Abst
 
     private readonly JoinCode.Abstractions.Interfaces.IPaneBackend _backend;
     private readonly ILogger<TeammateLayoutManager>? _logger;
-    private readonly ConcurrentDictionary<string, TeammateEntry> _teammates = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<TeammateId, TeammateEntry> _teammates = new();
     private int _colorIndex;
 
-    private record TeammateEntry(string PaneId, string Color);
+    private record TeammateEntry(PaneId PaneId, string Color);
 
     /// <summary>
     /// 当前面板后端类型
@@ -42,13 +42,13 @@ public sealed partial class TeammateLayoutManager : ServiceEntity, JoinCode.Abst
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>创建面板结果</returns>
     public async Task<JoinCode.Abstractions.Interfaces.CreatePaneResult> CreateTeammatePaneAsync(
-        string teammateId, string agentType, string command, CancellationToken cancellationToken = default) {
+        TeammateId teammateId, string agentType, string command, CancellationToken cancellationToken = default) {
 
         var result = await _backend.CreateTeammatePaneAsync(teammateId, command, cancellationToken).ConfigureAwait(false);
         var color = AssignTeammateColor(teammateId);
         _teammates[teammateId] = new TeammateEntry(result.PaneId, color);
         await _backend.SetPaneBorderColorAsync(result.PaneId, color, cancellationToken).ConfigureAwait(false);
-        await _backend.SetPaneTitleAsync(result.PaneId, $"{agentType}:{teammateId[..Math.Min(8, teammateId.Length)]}", cancellationToken).ConfigureAwait(false);
+        await _backend.SetPaneTitleAsync(result.PaneId, $"{agentType}:{teammateId.Value[..Math.Min(8, teammateId.Value.Length)]}", cancellationToken).ConfigureAwait(false);
 
         _logger?.LogInformation("Created teammate pane: TeammateId={TeammateId}, PaneId={PaneId}, Backend={Backend}",
             teammateId, result.PaneId, result.BackendType);
@@ -62,7 +62,7 @@ public sealed partial class TeammateLayoutManager : ServiceEntity, JoinCode.Abst
     /// </summary>
     /// <param name="teammateId">Teammate 标识</param>
     /// <returns>分配的颜色十六进制字符串</returns>
-    public string AssignTeammateColor(string teammateId) {
+    public string AssignTeammateColor(TeammateId teammateId) {
         if (_teammates.TryGetValue(teammateId, out var existing))
             return existing.Color;
 
@@ -76,7 +76,7 @@ public sealed partial class TeammateLayoutManager : ServiceEntity, JoinCode.Abst
     /// <param name="teammateId">Teammate 标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    public async Task RemoveTeammatePaneAsync(string teammateId, CancellationToken cancellationToken = default) {
+    public async Task RemoveTeammatePaneAsync(TeammateId teammateId, CancellationToken cancellationToken = default) {
 
         if (_teammates.TryGetValue(teammateId, out var entry)) {
             await _backend.KillPaneAsync(entry.PaneId, cancellationToken).ConfigureAwait(false);

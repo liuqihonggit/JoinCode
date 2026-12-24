@@ -5,7 +5,7 @@ namespace Core.Scheduling;
 /// 执行上下文 - 封装并行执行的状态
 /// </summary>
 internal sealed class ExecutionContext : IAsyncDisposable {
-    private readonly ConcurrentDictionary<string, byte> _completedTaskIds;
+    private readonly ConcurrentDictionary<TaskId, byte> _completedTaskIds;
     private readonly ConcurrentDictionary<Task, byte> _runningTasks = new();
     private int _isDisposed;
 
@@ -16,7 +16,7 @@ internal sealed class ExecutionContext : IAsyncDisposable {
         Options = options;
         CancellationToken = cancellationToken;
         ConcurrencyLock = new PermitPool(Math.Max(1, options.MaxConcurrentTasks));
-        _completedTaskIds = new ConcurrentDictionary<string, byte>();
+        _completedTaskIds = new ConcurrentDictionary<TaskId, byte>();
     }
 
     /// <summary>获取执行选项。</summary>
@@ -62,17 +62,17 @@ internal sealed class ExecutionContext : IAsyncDisposable {
     /// <summary>
     /// 尝试将任务标记为已完成，返回是否成功标记
     /// </summary>
-    public bool TryMarkCompleted(string taskId) => _completedTaskIds.TryAdd(taskId, 0);
+    public bool TryMarkCompleted(TaskId taskId) => _completedTaskIds.TryAdd(taskId, 0);
 
     /// <summary>
     /// 检查任务是否已完成
     /// </summary>
-    public bool IsCompleted(string taskId) => _completedTaskIds.ContainsKey(taskId);
+    public bool IsCompleted(TaskId taskId) => _completedTaskIds.ContainsKey(taskId);
 
     /// <summary>
     /// 获取已完成任务ID的快照拷贝
     /// </summary>
-    public string[] GetCompletedTaskIds() => _completedTaskIds.Keys.ToArray();
+    public TaskId[] GetCompletedTaskIds() => _completedTaskIds.Keys.ToArray();
 
     /// <summary>
     /// 异步释放资源

@@ -13,7 +13,7 @@ public sealed class DshSubAgentEventProjectionTests {
 
         var events = tracker.OnAgentStarted(new ChatStreamEvent {
             Type = ChatStreamEventType.AgentStarted,
-            AgentId = "agent-1",
+            AgentId = AgentId.From("agent-1"),
             AgentName = "explore",
         });
 
@@ -31,9 +31,9 @@ public sealed class DshSubAgentEventProjectionTests {
     [Fact]
     public void SubsequentAgentStart_SingleEvent_SequentialSeq() {
         var tracker = new DshAgentRunTracker("run");
-        tracker.OnAgentStarted(AgentStarted("agent-1", "explore"));
+        tracker.OnAgentStarted(AgentStarted(AgentId.From("agent-1"), "explore"));
 
-        var events = tracker.OnAgentStarted(AgentStarted("agent-2", "coder"));
+        var events = tracker.OnAgentStarted(AgentStarted(AgentId.From("agent-2"), "coder"));
 
         events.Should().ContainSingle().Which.Type.Should().Be("tool-workflow/agent-start");
         events[0].Data.GetProperty("seq").GetInt32().Should().Be(2);
@@ -42,12 +42,12 @@ public sealed class DshSubAgentEventProjectionTests {
     [Fact]
     public void AgentEnd_MatchesSeqByAgentId_OutcomeMapsSuccess() {
         var tracker = new DshAgentRunTracker("run");
-        tracker.OnAgentStarted(AgentStarted("agent-1", "explore"));
-        tracker.OnAgentStarted(AgentStarted("agent-2", "coder"));
+        tracker.OnAgentStarted(AgentStarted(AgentId.From("agent-1"), "explore"));
+        tracker.OnAgentStarted(AgentStarted(AgentId.From("agent-2"), "coder"));
 
         var events = tracker.OnAgentFinished(new ChatStreamEvent {
             Type = ChatStreamEventType.AgentFinished,
-            AgentId = "agent-1",
+            AgentId = AgentId.From("agent-1"),
             AgentSuccess = true,
         });
 
@@ -59,11 +59,11 @@ public sealed class DshSubAgentEventProjectionTests {
     [Fact]
     public void AgentEnd_Failure_OutcomeFailed() {
         var tracker = new DshAgentRunTracker("run");
-        tracker.OnAgentStarted(AgentStarted("agent-1", "explore"));
+        tracker.OnAgentStarted(AgentStarted(AgentId.From("agent-1"), "explore"));
 
         var events = tracker.OnAgentFinished(new ChatStreamEvent {
             Type = ChatStreamEventType.AgentFinished,
-            AgentId = "agent-1",
+            AgentId = AgentId.From("agent-1"),
             AgentSuccess = false,
         });
 
@@ -74,10 +74,10 @@ public sealed class DshSubAgentEventProjectionTests {
     public void AgentEnd_UnknownAgent_IgnoredNoEvent() {
         var tracker = new DshAgentRunTracker("run");
 
-        tracker.OnAgentStarted(AgentStarted("agent-1", "explore"));
+        tracker.OnAgentStarted(AgentStarted(AgentId.From("agent-1"), "explore"));
         var events = tracker.OnAgentFinished(new ChatStreamEvent {
             Type = ChatStreamEventType.AgentFinished,
-            AgentId = "never-started",
+            AgentId = AgentId.From("never-started"),
         });
 
         events.Should().BeEmpty("未 start 的 agent end 无法配对，静默丢弃");
@@ -91,7 +91,7 @@ public sealed class DshSubAgentEventProjectionTests {
     [Fact]
     public void RunEnd_AfterAgents_CarriesRunIdAndStopReason() {
         var tracker = new DshAgentRunTracker("s1:9:agents");
-        tracker.OnAgentStarted(AgentStarted("agent-1", "explore"));
+        tracker.OnAgentStarted(AgentStarted(AgentId.From("agent-1"), "explore"));
 
         var end = tracker.BuildRunEnd("cancelled").Should().BeAssignableTo<DshAgentRunTracker.WorkflowEvent>().Subject;
 
@@ -101,7 +101,7 @@ public sealed class DshSubAgentEventProjectionTests {
     }
 
     /// <summary>构造 AgentStarted 事件</summary>
-    private static ChatStreamEvent AgentStarted(string agentId, string name) => new() {
+    private static ChatStreamEvent AgentStarted(AgentId agentId, string name) => new() {
         Type = ChatStreamEventType.AgentStarted,
         AgentId = agentId,
         AgentName = name,

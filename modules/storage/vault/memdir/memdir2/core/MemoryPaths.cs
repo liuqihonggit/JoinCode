@@ -107,17 +107,17 @@ public interface ITeamMemoryPaths {
     /// <summary>
     /// 获取团队记忆基础目录
     /// </summary>
-    string GetTeamMemoryDirectory(string teamId);
+    string GetTeamMemoryDirectory(TeamId teamId);
 
     /// <summary>
     /// 获取团队共享记忆目录
     /// </summary>
-    string GetTeamSharedDirectory(string teamId);
+    string GetTeamSharedDirectory(TeamId teamId);
 
     /// <summary>
     /// 获取团队成员个人记忆目录
     /// </summary>
-    string GetTeamMemberDirectory(string teamId, string userId);
+    string GetTeamMemberDirectory(TeamId teamId, string userId);
 }
 
 /// <summary>
@@ -137,17 +137,17 @@ public sealed partial class TeamMemoryPaths : ServiceEntity, ITeamMemoryPaths {
     }
 
     /// <inheritdoc />
-    public string GetTeamMemoryDirectory(string teamId) {
-        return Path.Combine(_baseDirectory, "teams", teamId);
+    public string GetTeamMemoryDirectory(TeamId teamId) {
+        return Path.Combine(_baseDirectory, "teams", teamId.Value);
     }
 
     /// <inheritdoc />
-    public string GetTeamSharedDirectory(string teamId) {
+    public string GetTeamSharedDirectory(TeamId teamId) {
         return Path.Combine(GetTeamMemoryDirectory(teamId), "shared");
     }
 
     /// <inheritdoc />
-    public string GetTeamMemberDirectory(string teamId, string userId) {
+    public string GetTeamMemberDirectory(TeamId teamId, string userId) {
         return Path.Combine(GetTeamMemoryDirectory(teamId), "members", userId);
     }
 }

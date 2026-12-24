@@ -275,7 +275,7 @@ public sealed partial class QueryEngine {
         var progressSink = new ToolTaskProgressSink();
         // DSG069：任务归属发起方 Agent 与 bot 类型，bot 释放时可按 OwnerAgentId 连带取消。
         var owner = SubAgentContext.Current;
-        var ownerAgentId = string.IsNullOrWhiteSpace(owner?.AgentId) ? "main" : owner.AgentId;
+        var ownerAgentId = owner?.AgentId is { IsEmpty: false } ownerId ? ownerId.Value : "main";
         var bot = owner is null ? "coordinator" : owner.Variant?.ToValue() ?? owner.Role.ToValue();
         return host.Start(
             new ToolTaskStartOptions(
@@ -426,7 +426,7 @@ public sealed partial class QueryEngine {
     }
 
     private async Task WakeWhenToolTaskCompletesAsync(
-        ToolTaskHandle handle, IToolTaskHost host, string toolName, string sessionId, IAgentWaker waker, string? agentId) {
+        ToolTaskHandle handle, IToolTaskHost host, string toolName, string sessionId, IAgentWaker waker, AgentId? agentId) {
         try {
             var result = await handle.Completion.ConfigureAwait(false);
             var snapshot = host.TryGet(handle.TaskId);
@@ -465,11 +465,11 @@ public sealed partial class QueryEngine {
     /// <param name="agentId">发起这次调用的子代理 ID（主代理为 null）</param>
     /// <param name="taskId">托管任务句柄 — 完成是事实，带键入队以便作废同任务的过期告警（DSG058）</param>
     /// <returns>队列可用并入队成功返回 true</returns>
-    private bool EnqueueCompletion(string text, string? agentId, string taskId) {
+    private bool EnqueueCompletion(string text, AgentId? agentId, TaskId taskId) {
         var queue = _serviceProvider?.GetService<IAgentNotificationQueue>();
         if (queue is null)
             return false;
-        queue.EnqueueNotice(agentId, text, $"task:{taskId}", NoticeKind.Fact, taskId);
+        queue.EnqueueNotice(agentId?.Value, text, $"task:{taskId}", NoticeKind.Fact, taskId.Value);
         return true;
     }
 
@@ -490,7 +490,7 @@ public sealed partial class QueryEngine {
     /// 对已托管的任务来说，重发等于把同一件事跑两遍。</para>
     /// </summary>
     private static ToolResult BuildPendingResult(
-        ToolCallLifecycle? lifecycle, string taskId, string toolName, string reason, string? advice = null) {
+        ToolCallLifecycle? lifecycle, TaskId taskId, string toolName, string reason, string? advice = null) {
         // Pending 只允许从 Offloaded 出（ADR 0220）：违反即说明有人绕过了状态机，
         // 改造前这件事只能靠 review 分支位置来保证。开关关闭时 lifecycle 为空，旧路径明确按 Pending 处理。
         if (lifecycle is not null && lifecycle.ToResultState() != ToolResultState.Pending) {
@@ -513,7 +513,7 @@ public sealed partial class QueryEngine {
                 }
             },
             State = lifecycle?.ToResultState() ?? ToolResultState.Pending,
-            BackgroundTaskId = taskId,
+            BackgroundTaskId = taskId.Value,
             IsError = false
         };
     }

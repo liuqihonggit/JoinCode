@@ -9,7 +9,7 @@ internal sealed class TaskExecutor {
     private readonly ToolPortingScheduler _scheduler;
     private readonly ILogger? _logger;
     private readonly CancellationTokenSource _cts;
-    private readonly ConcurrentDictionary<string, AgentExecutionRecord> _executionRecords;
+    private readonly ConcurrentDictionary<TaskId, AgentExecutionRecord> _executionRecords;
     private readonly ISubAgentContextAccessor _subAgentContextAccessor;
     private readonly IClockService _clock;
 
@@ -26,7 +26,7 @@ internal sealed class TaskExecutor {
         ToolPortingScheduler scheduler,
         ILogger? logger,
         CancellationTokenSource cts,
-        ConcurrentDictionary<string, AgentExecutionRecord> executionRecords,
+        ConcurrentDictionary<TaskId, AgentExecutionRecord> executionRecords,
         ISubAgentContextAccessor subAgentContextAccessor,
         IClockService? clock = null) {
         _agentCoordinator = agentCoordinator;
@@ -52,7 +52,7 @@ internal sealed class TaskExecutor {
     /// </summary>
     private async Task ExecuteAsync(ScheduledTask task, ExecutionOptions options) {
         _logger?.LogInformation(L.T(StringKey.StartTaskLog, task.Name, task.RequiredAgents));
-        _scheduler.StartTask(task.Id);
+        _scheduler.StartTask(TaskId.From(task.Id));
 
         try {
             if (_agentCoordinator != null) {
@@ -61,11 +61,11 @@ internal sealed class TaskExecutor {
                 await ExecuteInSimulationModeAsync(task, options).ConfigureAwait(false);
             }
         } catch (OperationCanceledException) {
-            _scheduler.FailTask(task.Id, L.T(StringKey.TaskCancelledMsg));
+            _scheduler.FailTask(TaskId.From(task.Id), L.T(StringKey.TaskCancelledMsg));
             _logger?.LogWarning(L.T(StringKey.TaskCancelledLog, task.Name));
             throw;
         } catch (Exception ex) {
-            _scheduler.FailTask(task.Id, ex.Message);
+            _scheduler.FailTask(TaskId.From(task.Id), ex.Message);
             _logger?.LogError(ex, L.T(StringKey.TaskExecErrorLog, task.Name));
         }
     }
@@ -104,7 +104,7 @@ internal sealed class TaskExecutor {
     /// 创建任务上下文
     /// </summary>
     private AgentTaskContext CreateTaskContext(ScheduledTask task) => new() {
-        TaskId = task.Id,
+        TaskId = TaskId.From(task.Id),
         AgentIndex = 0,
         TotalAgents = task.RequiredAgents,
         WorkScope = task.Description,
@@ -181,15 +181,15 @@ internal sealed class TaskExecutor {
         var anySuccess = results.Any(r => r.IsSuccess);
 
         if (allSuccess) {
-            _scheduler.CompleteTask(task.Id, executionLog);
+            _scheduler.CompleteTask(TaskId.From(task.Id), executionLog);
             _logger?.LogInformation(L.T(StringKey.TaskAllAgentsSuccessLog, task.Name, results.Count));
         } else if (anySuccess) {
             var successCount = results.Count(r => r.IsSuccess);
-            _scheduler.CompleteTask(task.Id, executionLog);
+            _scheduler.CompleteTask(TaskId.From(task.Id), executionLog);
             _logger?.LogWarning(L.T(StringKey.TaskPartialSuccessLog, task.Name, successCount, results.Count));
         } else {
             var errorMessage = L.T(StringKey.AllAgentsFailedMsg, string.Join("; ", results.Where(r => !r.IsSuccess).Select(r => r.Error)));
-            _scheduler.FailTask(task.Id, errorMessage);
+            _scheduler.FailTask(TaskId.From(task.Id), errorMessage);
             _logger?.LogError(L.T(StringKey.TaskFailedLog, task.Name, errorMessage));
         }
     }
@@ -202,7 +202,7 @@ internal sealed class TaskExecutor {
 
         var cleanupTasks = agentIds.Select(async agentId => {
             try {
-                await _agentCoordinator.DisposeAgentAsync(agentId).ConfigureAwait(false);
+                await _agentCoordinator.DisposeAgentAsync(AgentId.From(agentId)).ConfigureAwait(false);
             } catch (Exception ex) {
                 _logger?.LogWarning(ex, L.T(StringKey.CleanupAgentFailedLog, agentId));
             }
@@ -217,7 +217,7 @@ internal sealed class TaskExecutor {
     private async Task ExecuteInSimulationModeAsync(ScheduledTask task, ExecutionOptions options) {
         _logger?.LogInformation(L.T(StringKey.SimModeExecLog, task.Name));
         await Task.Delay(options.SimulatedWorkDurationMs, _cts.Token).ConfigureAwait(false);
-        _scheduler.CompleteTask(task.Id, L.T(StringKey.SimModeCompleteLog, task.RequiredAgents));
+        _scheduler.CompleteTask(TaskId.From(task.Id), L.T(StringKey.SimModeCompleteLog, task.RequiredAgents));
         _logger?.LogInformation(L.T(StringKey.SimModeExecLog, task.Name));
     }
 
@@ -254,14 +254,14 @@ internal sealed class TaskExecutor {
         sb.AppendLine();
 
         var record = new AgentExecutionRecord {
-            TaskId = task.Id,
+            TaskId = TaskId.From(task.Id),
             TaskName = task.Name,
             StartTime = startTime,
             EndTime = endTime,
             TotalDuration = totalDuration,
             AgentResults = results.ToList()
         };
-        _executionRecords[task.Id] = record;
+        _executionRecords[TaskId.From(task.Id)] = record;
 
         for (var i = 0; i < results.Count; i++) {
             var result = results[i];

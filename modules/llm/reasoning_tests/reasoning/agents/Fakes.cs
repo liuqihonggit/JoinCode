@@ -97,11 +97,11 @@ internal sealed class FakeMessageBroker : IMailbox {
     public List<CoordinatorMessage> SentMessages { get; } = [];
     public List<CoordinatorMessage> BroadcastMessages { get; } = [];
 
-    public void RegisterAgent(string agentId, string? sessionId = null) { }
+    public void RegisterAgent(AgentId agentId, string? sessionId = null) { }
 
-    public void UnregisterAgent(string agentId) { }
+    public void UnregisterAgent(AgentId agentId) { }
 
-    public Task<bool> SendAsync(string agentId, CoordinatorMessage message, CancellationToken cancellationToken = default) {
+    public Task<bool> SendAsync(AgentId agentId, CoordinatorMessage message, CancellationToken cancellationToken = default) {
         SentMessages.Add(message);
         return Task.FromResult(true);
     }
@@ -111,13 +111,13 @@ internal sealed class FakeMessageBroker : IMailbox {
         return Task.CompletedTask;
     }
 
-    public IAsyncEnumerable<CoordinatorMessage> ReceiveAsync(string agentId, CancellationToken cancellationToken = default) {
+    public IAsyncEnumerable<CoordinatorMessage> ReceiveAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         return AsyncEnumerable.Empty<CoordinatorMessage>();
     }
 
-    public string[] GetRegisteredAgents() => [];
+    public AgentId[] GetRegisteredAgents() => [];
 
-    public string? GetSessionId(string agentId) => null;
+    public string? GetSessionId(AgentId agentId) => null;
 }
 
 /// <summary>

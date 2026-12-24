@@ -51,12 +51,12 @@ public sealed record TaskDependency {
     /// <summary>
     /// 任务ID
     /// </summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
 
     /// <summary>
     /// 依赖的任务ID
     /// </summary>
-    public required string DependsOnTaskId { get; init; }
+    public required TaskId DependsOnTaskId { get; init; }
 
     /// <summary>
     /// 依赖类型

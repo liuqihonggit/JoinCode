@@ -27,7 +27,7 @@ public sealed class AutoDreamTriggerTests {
 
     private void SetupSuccess() =>
         _dream.Setup(d => d.ExecuteAsync(It.IsAny<DreamRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(DreamResult.Success("ok", "task-1", 1, 5));
+            .ReturnsAsync(DreamResult.Success("ok", TaskId.From("task-1"), 1, 5));
 
     private async Task<long> ReadLockAsync() => await _lock.ReadLastConsolidatedAtAsync().ConfigureAwait(true);
 
@@ -107,7 +107,7 @@ public sealed class AutoDreamTriggerTests {
         DreamRequest? captured = null;
         _dream.Setup(d => d.ExecuteAsync(It.IsAny<DreamRequest>(), It.IsAny<CancellationToken>()))
             .Callback((DreamRequest r, CancellationToken _) => captured = r)
-            .ReturnsAsync(DreamResult.Success("ok", "task-1", 1, 5));
+            .ReturnsAsync(DreamResult.Success("ok", TaskId.From("task-1"), 1, 5));
         var trigger = CreateTrigger(new AutoDreamConfig { MinHours = 0, MinSessions = 1 });
 
         (await trigger.FireAsync("other").ConfigureAwait(true)).Should().Be(AutoDreamTriggerOutcome.Fired);
@@ -163,7 +163,7 @@ public sealed class AutoDreamTriggerTests {
             .Returns(async (DreamRequest request, CancellationToken token) => {
                 entered.TrySetResult();
                 await release.Task.ConfigureAwait(true);
-                return DreamResult.Success("ok", "task-1", 1, 5);
+                return DreamResult.Success("ok", TaskId.From("task-1"), 1, 5);
             });
         var trigger = CreateTrigger(new AutoDreamConfig { MinHours = 0, MinSessions = 1 });
 

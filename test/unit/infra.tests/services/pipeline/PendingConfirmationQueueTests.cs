@@ -7,7 +7,7 @@ public sealed class PendingConfirmationQueueTests {
     [Fact]
     public async Task Enqueue_Snapshot_ExposesItemWithoutRemoving() {
         await using var queue = new PendingConfirmationQueue();
-        var item = queue.Enqueue("agent-1", "Bash", "需要确认", new Dictionary<string, System.Text.Json.JsonElement>());
+        var item = queue.Enqueue(AgentId.From("agent-1"), "Bash", "需要确认", new Dictionary<string, System.Text.Json.JsonElement>());
 
         queue.HasPending.Should().BeTrue();
         queue.Snapshot().Should().ContainSingle(candidate => candidate.Id == item.Id);
@@ -65,8 +65,8 @@ public sealed class PendingConfirmationQueueTests {
     [Fact]
     public async Task Snapshot_OrdersByCreatedAtAscending() {
         await using var queue = new PendingConfirmationQueue();
-        var first = queue.Enqueue("agent-1", "Bash", "一", new Dictionary<string, System.Text.Json.JsonElement>());
-        var second = queue.Enqueue("agent-2", "FileWrite", "二", new Dictionary<string, System.Text.Json.JsonElement>());
+        var first = queue.Enqueue(AgentId.From("agent-1"), "Bash", "一", new Dictionary<string, System.Text.Json.JsonElement>());
+        var second = queue.Enqueue(AgentId.From("agent-2"), "FileWrite", "二", new Dictionary<string, System.Text.Json.JsonElement>());
 
         queue.Snapshot().Select(item => item.Id).Should().Equal(first.Id, second.Id);
     }

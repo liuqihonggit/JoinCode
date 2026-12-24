@@ -229,7 +229,7 @@ public sealed class WorktreeCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知参数: --forc");
-        worktree.Verify(w => w.RemoveAgentWorktreeAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()),
+        worktree.Verify(w => w.RemoveAgentWorktreeAsync(It.IsAny<AgentId>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()),
             Times.Never, "拼错的 --force 不能被当成非强制移除直接执行");
     }
 
@@ -240,7 +240,7 @@ public sealed class WorktreeCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("未知选项: --force");
-        worktree.Verify(w => w.CreateAgentWorktreeAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<WorktreeOptions?>(), It.IsAny<CancellationToken>()),
+        worktree.Verify(w => w.CreateAgentWorktreeAsync(It.IsAny<AgentId>(), It.IsAny<string?>(), It.IsAny<WorktreeOptions?>(), It.IsAny<CancellationToken>()),
             Times.Never, "伪选项不能被当成 Agent ID 去创建 worktree");
     }
 
@@ -264,7 +264,7 @@ public sealed class WorktreeCommandTest {
             .ReturnsAsync([gitListPath]);
         worktree.Setup(w => w.GetAllSessionsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([new AgentWorktreeSession {
-                AgentId = "demo",
+                AgentId = AgentId.From("demo"),
                 OriginalCwd = root,
                 WorktreePath = sessionPath,
                 BranchName = "worktree-demo",

@@ -27,5 +27,5 @@ public sealed record CreateCronTaskRequest {
     /// <summary>
     /// 创建者 Agent ID
     /// </summary>
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
 }

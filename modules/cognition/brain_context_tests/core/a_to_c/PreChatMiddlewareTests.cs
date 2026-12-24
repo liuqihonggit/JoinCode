@@ -7,7 +7,7 @@ namespace Brain.Tests.Context;
 public sealed class PreChatMiddlewareTests {
     private static PreChatMiddleware Create(Mock<IChatPreprocessor> preprocessor) {
         var contextManager = new Mock<IChatContextManager>();
-        contextManager.Setup(c => c.RecordPromptStateAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        contextManager.Setup(c => c.RecordPromptStateAsync(It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PromptStateSnapshot {
                 SystemPromptHash = "s",
                 ToolSpecsHash = "t",

@@ -1,4 +1,4 @@
-﻿namespace JoinCode.Agents.Tests.Worktree;
+namespace JoinCode.Agents.Tests.Worktree;
 
 /// <summary>
 /// Worktree 中间件顺序无关性测试 — 验证综合防御策略:
@@ -93,7 +93,7 @@ public class WorktreeMiddlewareOrderAgnosticTests {
             new Lazy<IWorktreePipelineOperations>(() => opsMock.Object));
 
         var context = new WorktreeCreateContext {
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
             GitRoot = "",
             WorktreePath = "",
             OriginalCwd = gitRoot,
@@ -105,7 +105,7 @@ public class WorktreeMiddlewareOrderAgnosticTests {
         context.GitRoot.Should().NotBeEmpty("ConfigMiddleware 应通过 Enricher 自给自足填充 GitRoot");
         context.WorktreePath.Should().NotBeEmpty("ConfigMiddleware 应通过 Enricher 自给自足填充 WorktreePath");
         context.GitRoot.Should().Be(gitRoot);
-        context.WorktreePath.Should().Be(AgentWorktreeSession.GenerateWorktreePath(gitRoot, "test-agent"));
+        context.WorktreePath.Should().Be(AgentWorktreeSession.GenerateWorktreePath(gitRoot, AgentId.From("test-agent")));
 
         var destSettingsFile = fs.CombinePath(context.WorktreePath, ".jcc", "settings.local.yml");
         fs.FileExists(destSettingsFile).Should().BeTrue("配置文件应已复制到 worktree 中");
@@ -131,7 +131,7 @@ public class WorktreeMiddlewareOrderAgnosticTests {
             clockMock.Object);
 
         var context = new WorktreeCreateContext {
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
             GitRoot = "",
             OriginalCwd = gitRoot,
             Options = new WorktreeOptions(),
@@ -166,7 +166,7 @@ public class WorktreeMiddlewareOrderAgnosticTests {
             fs);
 
         var context = new WorktreeCreateContext {
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
             GitRoot = "",
             OriginalCwd = gitRoot,
             Options = new WorktreeOptions(),
@@ -199,7 +199,7 @@ public class WorktreeMiddlewareOrderAgnosticTests {
             clockMock.Object);
 
         var context = new WorktreeCreateContext {
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
             GitRoot = gitRoot,
             WorktreePath = "",
             BranchName = "",
@@ -221,7 +221,7 @@ public class WorktreeMiddlewareOrderAgnosticTests {
     public void Enricher_EnsureGitRoot_EmptyFillsFromOriginalCwd() {
         var fs = new InMemoryFileOperationService();
         var context = new WorktreeCreateContext {
-            AgentId = "test",
+            AgentId = AgentId.From("test"),
             GitRoot = "",
             OriginalCwd = "/custom/cwd",
         };
@@ -236,7 +236,7 @@ public class WorktreeMiddlewareOrderAgnosticTests {
     public void Enricher_EnsureGitRoot_EmptyOriginalCwdFillsFromCurrentDirectory() {
         var fs = new InMemoryFileOperationService();
         var context = new WorktreeCreateContext {
-            AgentId = "test",
+            AgentId = AgentId.From("test"),
             GitRoot = "",
             OriginalCwd = "",
         };
@@ -251,7 +251,7 @@ public class WorktreeMiddlewareOrderAgnosticTests {
     public void Enricher_EnsureGitRoot_NonEmptyDoesNotOverwrite() {
         var fs = new InMemoryFileOperationService();
         var context = new WorktreeCreateContext {
-            AgentId = "test",
+            AgentId = AgentId.From("test"),
             GitRoot = "/existing/root",
             OriginalCwd = "/custom/cwd",
         };
@@ -264,21 +264,21 @@ public class WorktreeMiddlewareOrderAgnosticTests {
     [Fact]
     public void Enricher_EnsureWorktreePath_EmptyGeneratesFromGitRoot() {
         var context = new WorktreeCreateContext {
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
             GitRoot = "/repo",
             WorktreePath = "",
         };
 
         WorktreeContextEnricher.EnsureWorktreePath(context);
 
-        var expected = AgentWorktreeSession.GenerateWorktreePath("/repo", "test-agent");
+        var expected = AgentWorktreeSession.GenerateWorktreePath("/repo", AgentId.From("test-agent"));
         context.WorktreePath.Should().Be(expected);
     }
 
     [Fact]
     public void Enricher_EnsureWorktreePath_EmptyGitRootDoesNothing() {
         var context = new WorktreeCreateContext {
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
             GitRoot = "",
             WorktreePath = "",
         };
@@ -291,7 +291,7 @@ public class WorktreeMiddlewareOrderAgnosticTests {
     [Fact]
     public void Enricher_EnsureWorktreePath_NonEmptyDoesNotOverwrite() {
         var context = new WorktreeCreateContext {
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
             GitRoot = "/repo",
             WorktreePath = "/custom/path",
         };
@@ -304,7 +304,7 @@ public class WorktreeMiddlewareOrderAgnosticTests {
     [Fact]
     public void Enricher_EnsureBranchName_EmptyGeneratesFromAgentId() {
         var context = new WorktreeCreateContext {
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
             BranchName = "",
         };
 
@@ -317,7 +317,7 @@ public class WorktreeMiddlewareOrderAgnosticTests {
     public void Enricher_EnsureAllPaths_FillsAllThree() {
         var fs = new InMemoryFileOperationService();
         var context = new WorktreeCreateContext {
-            AgentId = "test-agent",
+            AgentId = AgentId.From("test-agent"),
             GitRoot = "",
             WorktreePath = "",
             BranchName = "",
@@ -327,7 +327,7 @@ public class WorktreeMiddlewareOrderAgnosticTests {
         WorktreeContextEnricher.EnsureAllPaths(context, fs);
 
         context.GitRoot.Should().Be("/repo");
-        context.WorktreePath.Should().Be(AgentWorktreeSession.GenerateWorktreePath("/repo", "test-agent"));
+        context.WorktreePath.Should().Be(AgentWorktreeSession.GenerateWorktreePath("/repo", AgentId.From("test-agent")));
         context.BranchName.Should().Be("worktree-test-agent");
     }
 

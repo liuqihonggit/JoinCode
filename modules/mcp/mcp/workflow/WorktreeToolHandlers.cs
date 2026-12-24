@@ -47,7 +47,7 @@ public class WorktreeToolHandlers {
             BaseBranch = base_branch
         };
 
-        var result = await _worktreeService.CreateAgentWorktreeAsync(agent_id, git_root, options, cancellationToken).ConfigureAwait(false);
+        var result = await _worktreeService.CreateAgentWorktreeAsync(AgentId.From(agent_id), git_root, options, cancellationToken).ConfigureAwait(false);
 
         if (!result.Success) {
             return ToolResultBuilder.Error().WithText(L.T(StringKey.WorktreeCreateFailed, result.ErrorMessage)).Build();
@@ -84,7 +84,7 @@ public class WorktreeToolHandlers {
         }
 
         // 先检查是否有未提交更改
-        var session = await _worktreeService.GetSessionAsync(agent_id).ConfigureAwait(false);
+        var session = await _worktreeService.GetSessionAsync(AgentId.From(agent_id)).ConfigureAwait(false);
         if (session != null) {
             var hasChanges = await _worktreeService.HasUncommittedChangesAsync(session.WorktreePath, cancellationToken).ConfigureAwait(false);
             if (hasChanges && force != true) {
@@ -95,9 +95,9 @@ public class WorktreeToolHandlers {
         }
 
         // 优先走 worktreeService(同进程),失败时走 worktreeManager(跨进程重建+直接 git 命令)
-        var result = await _worktreeService.RemoveAgentWorktreeAsync(agent_id, force ?? false, cancellationToken).ConfigureAwait(false);
+        var result = await _worktreeService.RemoveAgentWorktreeAsync(AgentId.From(agent_id), force ?? false, cancellationToken).ConfigureAwait(false);
         if (!result.Success && _worktreeManager is not null) {
-            var cleanupDetail = await _worktreeManager.ForceRemoveWorktreeAsync(agent_id, cancellationToken).ConfigureAwait(false);
+            var cleanupDetail = await _worktreeManager.ForceRemoveWorktreeAsync(AgentId.From(agent_id), cancellationToken).ConfigureAwait(false);
             if (!cleanupDetail.Kept && cleanupDetail.WorktreePath is null) {
                 result = WorktreeCleanupResult.SuccessResult(force ?? false);
             }
@@ -162,7 +162,7 @@ public class WorktreeToolHandlers {
             return ToolResultBuilder.Error().WithText(L.T(StringKey.WorktreeAgentIdCannotBeEmpty)).Build();
         }
 
-        var session = await _worktreeService.GetSessionAsync(agent_id).ConfigureAwait(false);
+        var session = await _worktreeService.GetSessionAsync(AgentId.From(agent_id)).ConfigureAwait(false);
 
         if (session == null) {
             return ToolResultBuilder.Error().WithText(L.T(StringKey.WorktreeSessionNotFound, agent_id)).Build();

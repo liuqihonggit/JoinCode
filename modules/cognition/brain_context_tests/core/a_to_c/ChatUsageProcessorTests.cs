@@ -5,7 +5,7 @@ public sealed class ChatUsageProcessorTests {
     public async Task ProcessUsageAsync_PassesCacheBreakResultToRecordTurn() {
         await using var stats = new SessionStats();
         var contextManager = new Mock<IChatContextManager>();
-        contextManager.Setup(cm => cm.CheckCacheBreakAsync(It.IsAny<PromptStateSnapshot>(), It.IsAny<TokenUsage>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        contextManager.Setup(cm => cm.CheckCacheBreakAsync(It.IsAny<PromptStateSnapshot>(), It.IsAny<TokenUsage>(), It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(CacheBreakResult.Break(CacheBreakKind.ToolSpecsChanged, "tools changed"));
         contextManager.Setup(cm => cm.DecideAfterUsage(It.IsAny<TokenUsage>()))
             .Returns(ContextFoldDecision.None);
@@ -30,7 +30,7 @@ public sealed class ChatUsageProcessorTests {
     public async Task ProcessUsageAsync_NoCacheBreak_NoSectionBreakIncrement() {
         await using var stats = new SessionStats();
         var contextManager = new Mock<IChatContextManager>();
-        contextManager.Setup(cm => cm.CheckCacheBreakAsync(It.IsAny<PromptStateSnapshot>(), It.IsAny<TokenUsage>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        contextManager.Setup(cm => cm.CheckCacheBreakAsync(It.IsAny<PromptStateSnapshot>(), It.IsAny<TokenUsage>(), It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(CacheBreakResult.NoBreak());
         contextManager.Setup(cm => cm.DecideAfterUsage(It.IsAny<TokenUsage>()))
             .Returns(ContextFoldDecision.None);
@@ -58,7 +58,7 @@ public sealed class ChatUsageProcessorTests {
     public async Task ProcessUsageAsync_SystemPromptBreak_IncrementSystemSection() {
         await using var stats = new SessionStats();
         var contextManager = new Mock<IChatContextManager>();
-        contextManager.Setup(cm => cm.CheckCacheBreakAsync(It.IsAny<PromptStateSnapshot>(), It.IsAny<TokenUsage>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        contextManager.Setup(cm => cm.CheckCacheBreakAsync(It.IsAny<PromptStateSnapshot>(), It.IsAny<TokenUsage>(), It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(CacheBreakResult.Break(CacheBreakKind.SystemPromptChanged, "system changed"));
         contextManager.Setup(cm => cm.DecideAfterUsage(It.IsAny<TokenUsage>()))
             .Returns(ContextFoldDecision.None);
@@ -83,7 +83,7 @@ public sealed class ChatUsageProcessorTests {
     public async Task ProcessUsageAsync_CacheEvictionBreak_IncrementEvictionSection() {
         await using var stats = new SessionStats();
         var contextManager = new Mock<IChatContextManager>();
-        contextManager.Setup(cm => cm.CheckCacheBreakAsync(It.IsAny<PromptStateSnapshot>(), It.IsAny<TokenUsage>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        contextManager.Setup(cm => cm.CheckCacheBreakAsync(It.IsAny<PromptStateSnapshot>(), It.IsAny<TokenUsage>(), It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(CacheBreakResult.Break(CacheBreakKind.CacheEviction, "eviction"));
         contextManager.Setup(cm => cm.DecideAfterUsage(It.IsAny<TokenUsage>()))
             .Returns(ContextFoldDecision.None);

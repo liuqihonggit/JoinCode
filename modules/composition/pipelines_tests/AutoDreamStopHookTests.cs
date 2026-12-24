@@ -40,7 +40,7 @@ public sealed class AutoDreamStopHookTests {
         dream.Setup(d => d.ExecuteAsync(It.IsAny<JoinCode.Dream.DreamRequest>(), It.IsAny<CancellationToken>()))
             .Returns((JoinCode.Dream.DreamRequest request, CancellationToken token) => {
                 fired.TrySetResult();
-                return Task.FromResult(JoinCode.Dream.DreamResult.Success("ok", "task-1", 1, 5));
+                return Task.FromResult(JoinCode.Dream.DreamResult.Success("ok", TaskId.From("task-1"), 1, 5));
             });
         var scanner = new Mock<JoinCode.Dream.Services.ISessionScanner>();
         scanner.Setup(s => s.ListSessionsTouchedSinceAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))
@@ -81,7 +81,7 @@ public sealed class AutoDreamStopHookTests {
             .Returns(async (JoinCode.Dream.DreamRequest request, CancellationToken token) => {
                 entered.TrySetResult();
                 await release.Task.ConfigureAwait(true);
-                return JoinCode.Dream.DreamResult.Success("ok", "task-1", 1, 5);
+                return JoinCode.Dream.DreamResult.Success("ok", TaskId.From("task-1"), 1, 5);
             });
         var scanner = new Mock<JoinCode.Dream.Services.ISessionScanner>();
         scanner.Setup(s => s.ListSessionsTouchedSinceAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))
@@ -148,7 +148,7 @@ public sealed class AutoDreamStopHookTests {
         dream.Setup(d => d.ExecuteAsync(It.IsAny<JoinCode.Dream.DreamRequest>(), It.IsAny<CancellationToken>()))
             .Returns((JoinCode.Dream.DreamRequest request, CancellationToken token) => {
                 fired.TrySetResult();
-                return Task.FromResult(JoinCode.Dream.DreamResult.Success("ok", "task-1", 1, 5));
+                return Task.FromResult(JoinCode.Dream.DreamResult.Success("ok", TaskId.From("task-1"), 1, 5));
             });
         var scanner = new Mock<JoinCode.Dream.Services.ISessionScanner>();
         scanner.Setup(s => s.ListSessionsTouchedSinceAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))
@@ -190,7 +190,7 @@ public sealed class AutoDreamStopHookTests {
         dream.Setup(d => d.ExecuteAsync(It.IsAny<JoinCode.Dream.DreamRequest>(), It.IsAny<CancellationToken>()))
             .Returns((JoinCode.Dream.DreamRequest request, CancellationToken token) => {
                 fired.TrySetResult();
-                return Task.FromResult(JoinCode.Dream.DreamResult.Success("ok", "task-1", 1, 5));
+                return Task.FromResult(JoinCode.Dream.DreamResult.Success("ok", TaskId.From("task-1"), 1, 5));
             });
         var scanner = new Mock<JoinCode.Dream.Services.ISessionScanner>();
         scanner.Setup(s => s.ListSessionsTouchedSinceAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))
@@ -253,7 +253,7 @@ public sealed class AutoDreamStopHookTests {
         dream.Setup(d => d.ExecuteAsync(It.IsAny<JoinCode.Dream.DreamRequest>(), It.IsAny<CancellationToken>()))
             .Returns((JoinCode.Dream.DreamRequest request, CancellationToken token) => {
                 fired.TrySetResult();
-                return Task.FromResult(JoinCode.Dream.DreamResult.Success("ok", "task-1", 1, 5));
+                return Task.FromResult(JoinCode.Dream.DreamResult.Success("ok", TaskId.From("task-1"), 1, 5));
             });
         var scanner = new Mock<JoinCode.Dream.Services.ISessionScanner>();
         scanner.Setup(s => s.ListSessionsTouchedSinceAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))
@@ -291,7 +291,7 @@ public sealed class AutoDreamStopHookTests {
             .Returns(async (JoinCode.Dream.DreamRequest request, CancellationToken token) => {
                 entered.TrySetResult();
                 await release.Task.ConfigureAwait(true);
-                return JoinCode.Dream.DreamResult.Success("ok", "task-1", 1, 5);
+                return JoinCode.Dream.DreamResult.Success("ok", TaskId.From("task-1"), 1, 5);
             });
         var scanner = new Mock<JoinCode.Dream.Services.ISessionScanner>();
         scanner.Setup(s => s.ListSessionsTouchedSinceAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))
@@ -324,7 +324,7 @@ public sealed class AutoDreamStopHookTests {
             .Returns(async (JoinCode.Dream.DreamRequest request, CancellationToken token) => {
                 entered.TrySetResult();
                 await Task.Delay(Timeout.Infinite, token).ConfigureAwait(true);
-                return JoinCode.Dream.DreamResult.Success("ok", "task-1", 1, 5);
+                return JoinCode.Dream.DreamResult.Success("ok", TaskId.From("task-1"), 1, 5);
             });
         var scanner = new Mock<JoinCode.Dream.Services.ISessionScanner>();
         scanner.Setup(s => s.ListSessionsTouchedSinceAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()))

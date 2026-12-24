@@ -16,6 +16,7 @@ global using JoinCode.Abstractions.Configuration.AppData;
 global using JoinCode.Abstractions.Configuration.Execution;
 global using JoinCode.Abstractions.Entity;
 global using JoinCode.Abstractions.Execution;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Models;
 global using JoinCode.Abstractions.Network;

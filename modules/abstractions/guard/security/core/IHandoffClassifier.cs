@@ -17,7 +17,7 @@ public sealed partial class HandoffClassificationRequest {
     /// <summary>
     /// 子智能体 ID
     /// </summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
 
     /// <summary>
     /// 子智能体类型（如 Explore/Plan/generic）

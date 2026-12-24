@@ -123,7 +123,7 @@ public sealed partial class DreamFeature : ServiceEntity, IDreamFeature {
         }
     }
 
-    private async Task<(string Text, string TaskId)> RunConsolidationAsync(
+    private async Task<(string Text, TaskId TaskId)> RunConsolidationAsync(
         IReadOnlyList<string> sessionIds, CancellationToken cancellationToken) {
         // 3. 注册任务
         var taskId = await _taskRegistry.RegisterDreamTaskAsync(
@@ -173,17 +173,17 @@ public sealed partial class DreamFeature : ServiceEntity, IDreamFeature {
     }
 
     /// <inheritdoc />
-    public Task<DreamTaskState?> GetTaskStatusAsync(string taskId, CancellationToken cancellationToken = default) {
+    public Task<DreamTaskState?> GetTaskStatusAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         return _taskRegistry.GetTaskStateAsync(taskId, cancellationToken);
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyDictionary<string, DreamTaskState>> ListTasksAsync(CancellationToken cancellationToken = default) {
+    public Task<IReadOnlyDictionary<TaskId, DreamTaskState>> ListTasksAsync(CancellationToken cancellationToken = default) {
         return _taskRegistry.GetAllTasksAsync(cancellationToken);
     }
 
     /// <inheritdoc />
-    public Task KillTaskAsync(string taskId, CancellationToken cancellationToken = default) {
+    public Task KillTaskAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         return _taskRegistry.KillDreamTaskAsync(taskId, cancellationToken);
     }
 

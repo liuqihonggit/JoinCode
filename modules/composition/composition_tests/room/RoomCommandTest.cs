@@ -178,9 +178,9 @@ public sealed class RoomCommandTest {
     public async Task Model_FlagWithoutValue_ShowsErrorWithoutApplying(string flag, string expected) {
         await using var fs = new IO.FileSystem.InMemoryFileSystem();
         var manager = new Mock<ITeamManager>();
-        manager.Setup(m => m.GetTeamAsync("team_x", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TeamInfo { TeamId = "team_x", TeamName = "测试会" });
-        await RoomSession.SaveAsync(fs, "team_x", CancellationToken.None);
+        manager.Setup(m => m.GetTeamAsync(TeamId.From("team_x"), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TeamInfo { TeamId = TeamId.From("team_x"), TeamName = "测试会" });
+        await RoomSession.SaveAsync(fs, TeamId.From("team_x"), CancellationToken.None);
         try {
             var (cmd, context) = Arrange($"model alice deepseek-chat {flag}", teamManager: manager.Object, fileSystem: fs);
 
@@ -189,7 +189,7 @@ public sealed class RoomCommandTest {
             result.ShouldContinue.Should().BeTrue();
             output.Should().Contain(expected);
             manager.Verify(m => m.SetMemberModelAsync(
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ModelRef?>(), It.IsAny<CancellationToken>()), Times.Never,
+                It.IsAny<TeamId>(), It.IsAny<AgentId>(), It.IsAny<ModelRef?>(), It.IsAny<CancellationToken>()), Times.Never,
                 "缺值的旗标不能当「不修改」继续提交并报成功");
         } finally {
             await RoomSession.ClearAsync(null, CancellationToken.None);

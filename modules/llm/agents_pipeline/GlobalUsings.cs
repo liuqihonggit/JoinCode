@@ -1,6 +1,7 @@
 global using Core.Agents.Coordinator;
 global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.Entity;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Pipeline;
 global using JoinCode.Abstractions.Tools;

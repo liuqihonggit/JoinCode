@@ -13,5 +13,5 @@ public interface IToolLifecycleKiller {
     /// </summary>
     /// <param name="agentId">子代理 ID。</param>
     /// <returns>成功杀死的进程数。</returns>
-    int KillByAgent(string agentId);
+    int KillByAgent(AgentId agentId);
 }

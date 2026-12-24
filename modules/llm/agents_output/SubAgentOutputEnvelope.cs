@@ -27,10 +27,10 @@ public static class SubAgentOutputEnvelope {
     /// <param name="state">完成/错误状态</param>
     /// <param name="summary">一句话概要（可选，null 则省略 summary 标签）</param>
     /// <param name="content">输出正文（O / 自摘要 S / 落盘指针）</param>
-    public static string Wrap(string agentId, SubAgentEnvelopeState state, string? summary, string content) {
+    public static string Wrap(AgentId agentId, SubAgentEnvelopeState state, string? summary, string content) {
         var stateStr = state == SubAgentEnvelopeState.Error ? "error" : "completed";
         var summaryLine = string.IsNullOrWhiteSpace(summary) ? "" : $"<summary>{EscapeXml(summary)}</summary>\n";
-        return $"<task id=\"{EscapeXml(agentId)}\" state=\"{stateStr}\">\n{summaryLine}<task_result>\n{content}\n</task_result>\n</task>";
+        return $"<task id=\"{EscapeXml(agentId.Value)}\" state=\"{stateStr}\">\n{summaryLine}<task_result>\n{content}\n</task_result>\n</task>";
     }
 
     /// <summary>

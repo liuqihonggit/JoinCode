@@ -22,3 +22,4 @@ global using System.Text.Json;
 global using System.Text.Json.Serialization;
 global using System.Threading;
 global using System.Threading.Channels;
+global using JoinCode.Abstractions.Ids;

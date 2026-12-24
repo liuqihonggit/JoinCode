@@ -14,7 +14,7 @@ public interface ISubagentStopCheckpoint {
 /// </summary>
 public sealed class CheckpointContext {
     /// <summary>获取代理 ID。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>获取会话 ID。</summary>
     public required string SessionId { get; init; }
     /// <summary>获取工作树路径。</summary>

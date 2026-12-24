@@ -13,5 +13,5 @@ public interface ITaskTableGenerator {
     /// <summary>
     /// 增量更新：标记某任务状态变化，返回更新后的 Markdown
     /// </summary>
-    string UpdateStatus(IReadOnlyList<TaskTableEntry> entries, string taskId, string newStatus);
+    string UpdateStatus(IReadOnlyList<TaskTableEntry> entries, TaskId taskId, string newStatus);
 }

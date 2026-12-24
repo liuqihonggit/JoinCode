@@ -29,7 +29,7 @@ public sealed partial class LocalShellTaskDefinition {
     /// <summary>
     /// 任务 ID — 唯一标识本次任务执行
     /// </summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
 
     /// <summary>
     /// 要执行的命令文本
@@ -100,18 +100,18 @@ public sealed partial class LocalShellTaskExecutor : ServiceEntity, ILocalShellT
                     : $"{result.Stdout}\n[stderr] {result.Stderr}";
 
                 RecordShellMetrics("shell", true);
-                return AgentTaskResult.Success(definition.TaskId, "local-shell", output, elapsed);
+                return AgentTaskResult.Success(definition.TaskId, AgentId.From("local-shell"), output, elapsed);
             }
 
             var error = result.ErrorMessage ?? (result.Interrupted ? L.T(StringKey.CommandTimeout) : $"Exit code: {result.ExitCode}");
             RecordShellMetrics("shell", false);
-            return AgentTaskResult.Failure(definition.TaskId, "local-shell", error, elapsed);
+            return AgentTaskResult.Failure(definition.TaskId, AgentId.From("local-shell"), error, elapsed);
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
             throw;
         } catch (Exception ex) {
             var elapsed = (long)(_clock.GetUtcNow() - startTime).TotalMilliseconds;
             _logger?.LogError(ex, L.T(StringKey.LocalShellTaskFailedLog, definition.TaskId));
-            return AgentTaskResult.Failure(definition.TaskId, "local-shell", ex.Message, elapsed);
+            return AgentTaskResult.Failure(definition.TaskId, AgentId.From("local-shell"), ex.Message, elapsed);
         }
     }
 
@@ -135,18 +135,18 @@ public sealed partial class LocalShellTaskExecutor : ServiceEntity, ILocalShellT
                     : $"{result.Stdout}\n[stderr] {result.Stderr}";
 
                 RecordShellMetrics("powershell", true);
-                return AgentTaskResult.Success(definition.TaskId, "local-powershell", output, elapsed);
+                return AgentTaskResult.Success(definition.TaskId, AgentId.From("local-powershell"), output, elapsed);
             }
 
             var error = result.ErrorMessage ?? (result.Interrupted ? L.T(StringKey.CommandTimeout) : $"Exit code: {result.ExitCode}");
             RecordShellMetrics("powershell", false);
-            return AgentTaskResult.Failure(definition.TaskId, "local-powershell", error, elapsed);
+            return AgentTaskResult.Failure(definition.TaskId, AgentId.From("local-powershell"), error, elapsed);
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
             throw;
         } catch (Exception ex) {
             var elapsed = (long)(_clock.GetUtcNow() - startTime).TotalMilliseconds;
             _logger?.LogError(ex, L.T(StringKey.LocalPowershellTaskFailedLog, definition.TaskId));
-            return AgentTaskResult.Failure(definition.TaskId, "local-powershell", ex.Message, elapsed);
+            return AgentTaskResult.Failure(definition.TaskId, AgentId.From("local-powershell"), ex.Message, elapsed);
         }
     }
 

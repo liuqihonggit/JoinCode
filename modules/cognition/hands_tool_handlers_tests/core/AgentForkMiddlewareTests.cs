@@ -13,7 +13,7 @@ public class AgentForkMiddlewareTests {
         var forkManager = new Mock<IForkSubAgentManager>();
         forkManager.Setup(f => f.ForkAsync(It.IsAny<ForkOptions>(), It.IsAny<CancellationToken>()))
             .Callback<ForkOptions, CancellationToken>((o, _) => capturedOptions = o)
-            .ReturnsAsync(new ForkResult { ForkId = "fork-1", State = ForkState.Running });
+            .ReturnsAsync(new ForkResult { ForkId = ForkId.From("fork-1"), State = ForkState.Running });
 
         await using var sut = new AgentForkMiddleware(
             new SubAgentContextAccessor(),
@@ -34,7 +34,7 @@ public class AgentForkMiddlewareTests {
         // 启动事件即刻发射 — GUI 运行面板立刻出现该 fork 行
         var started = drained.FirstOrDefault(e => e.Type == ChatStreamEventType.AgentStarted);
         started.Should().NotBeNull("fork 启动必须发射 AgentStarted");
-        started!.AgentId.Should().Be("fork-1");
+        started!.AgentId.Should().Be(AgentId.From("fork-1"));
         started.AgentDescription.Should().Be("fork 任务提示词");
 
         // 通道引用传入 options — 供后台完成发射终态
@@ -84,7 +84,7 @@ public class AgentForkMiddlewareTests {
         var forkManager = new Mock<IForkSubAgentManager>();
         forkManager.Setup(f => f.ForkAsync(It.IsAny<JoinCode.Abstractions.Interfaces.ForkOptions>(), It.IsAny<CancellationToken>()))
             .Callback<JoinCode.Abstractions.Interfaces.ForkOptions, CancellationToken>((o, _) => capturedOptions = o)
-            .ReturnsAsync(new ForkResult { ForkId = "fork-2", State = ForkState.Running });
+            .ReturnsAsync(new ForkResult { ForkId = ForkId.From("fork-2"), State = ForkState.Running });
 
         var contextManager = new Mock<JoinCode.Abstractions.Interfaces.IChatContextManager>();
         contextManager.SetupGet(c => c.SessionId).Returns("chat-session-9");

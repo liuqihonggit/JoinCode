@@ -41,7 +41,7 @@ public abstract record BridgeRequest
 
     /// <summary>停止后台任务（M8-8 后续 — kind: fork|teammate 分派 CancelFork/StopTeammate；
     /// 面板 cancelled 终态 upsert 事件回执，引擎真实终态事件随后覆盖）。</summary>
-    public sealed record StopTask(string Kind, string TaskId) : BridgeRequest;
+    public sealed record StopTask(string Kind, TaskId TaskId) : BridgeRequest;
 
     /// <summary>退出会话。</summary>
     public sealed record Quit() : BridgeRequest;
@@ -216,7 +216,7 @@ public abstract record BridgeEvent
 
     /// <summary>后台任务状态更新（M8-8 — upsert 语义：TUI 按 (kind,taskId) 更新/插入面板条目；终态由 state 自含）。
     /// Detail 为已格式化的耗时说明（ADR 0177 — 只有拿到活跃口径的任务类别才带，null 不输出字段）。</summary>
-    public sealed record BackgroundTask(string Kind, string TaskId, string Description, string State,
+    public sealed record BackgroundTask(string Kind, TaskId TaskId, string Description, string State,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Detail = null) : BridgeEvent;
 
     /// <summary>完整助手消息（追加滚动区）。</summary>

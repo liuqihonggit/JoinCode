@@ -20,7 +20,8 @@ internal sealed class DshAgentRunTracker(string runId) {
 
     /// <summary>处理一个 AgentStarted：首个自动先发 run-start，再发 agent-start（轮内序号 1 起）</summary>
     internal List<WorkflowEvent> OnAgentStarted(ChatStreamEvent evt) {
-        if (string.IsNullOrEmpty(evt.AgentId)) {
+        var agentId = evt.AgentId?.Value;
+        if (string.IsNullOrEmpty(agentId)) {
             return [];
         }
         var events = new List<WorkflowEvent>();
@@ -32,19 +33,20 @@ internal sealed class DshAgentRunTracker(string runId) {
             })));
         }
         var seq = ++_nextSeq;
-        _seqByAgent[evt.AgentId] = seq;
+        _seqByAgent[agentId] = seq;
         events.Add(new WorkflowEvent("tool-workflow/agent-start", Serialize(new DshWorkflowAgentStartData {
             RunId = runId,
             Seq = seq,
-            Label = string.IsNullOrEmpty(evt.AgentName) ? evt.AgentId : evt.AgentName,
-            ChildId = evt.AgentId,
+            Label = string.IsNullOrEmpty(evt.AgentName) ? agentId : evt.AgentName,
+            ChildId = agentId,
         })));
         return events;
     }
 
     /// <summary>处理一个 AgentFinished：按 AgentId 配对序号发 agent-end（成功→completed，失败/未知→failed）；未 start 的丢弃</summary>
     internal List<WorkflowEvent> OnAgentFinished(ChatStreamEvent evt) {
-        if (string.IsNullOrEmpty(evt.AgentId) || !_seqByAgent.TryGetValue(evt.AgentId, out var seq)) {
+        var agentId = evt.AgentId?.Value;
+        if (string.IsNullOrEmpty(agentId) || !_seqByAgent.TryGetValue(agentId, out var seq)) {
             return [];
         }
         return [

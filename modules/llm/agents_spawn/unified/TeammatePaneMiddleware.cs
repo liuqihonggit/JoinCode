@@ -37,7 +37,7 @@ public sealed partial class TeammatePaneMiddleware : ServiceEntity, IUnifiedSpaw
             try {
                 var agentType = current?.Variant?.ToValue() ?? current?.Role.ToValue() ?? "agent";
                 var command = $"# Agent: {context.Task}";
-                await _layoutManager.CreateTeammatePaneAsync(context.AgentId, agentType, command, context.CancellationToken).ConfigureAwait(false);
+                await _layoutManager.CreateTeammatePaneAsync(TeammateId.From(context.AgentId.Value), agentType, command, context.CancellationToken).ConfigureAwait(false);
                 context.TeammatePaneCreated = true;
             } catch (Exception ex) {
                 _logger.LogWarning(ex, "[TeammatePane] 创建 Teammate {AgentId} Pane 失败", context.AgentId);

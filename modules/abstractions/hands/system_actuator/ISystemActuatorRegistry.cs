@@ -36,7 +36,7 @@ public interface ISystemActuatorRegistry : IRegistry {
     /// <summary>
     /// 获取后台任务
     /// </summary>
-    Task<SystemActuatorBackgroundTaskInfo?> GetTaskAsync(string taskId, CancellationToken cancellationToken = default);
+    Task<SystemActuatorBackgroundTaskInfo?> GetTaskAsync(TaskId taskId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 列出所有后台任务
@@ -46,27 +46,27 @@ public interface ISystemActuatorRegistry : IRegistry {
     /// <summary>
     /// 取消后台任务
     /// </summary>
-    Task<bool> CancelTaskAsync(string taskId, CancellationToken cancellationToken = default);
+    Task<bool> CancelTaskAsync(TaskId taskId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 等待后台任务完成
     /// </summary>
-    Task<SystemActuatorBackgroundTaskInfo> WaitForTaskAsync(string taskId, CancellationToken cancellationToken = default);
+    Task<SystemActuatorBackgroundTaskInfo> WaitForTaskAsync(TaskId taskId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取后台任务输出
     /// </summary>
-    Task<string> GetTaskOutputAsync(string taskId, CancellationToken cancellationToken = default);
+    Task<string> GetTaskOutputAsync(TaskId taskId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 列出指定 Agent 的后台任务
     /// </summary>
-    Task<List<SystemActuatorBackgroundTaskInfo>> ListTasksForAgentAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<List<SystemActuatorBackgroundTaskInfo>> ListTasksForAgentAsync(AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 取消指定 Agent 的所有后台任务
     /// </summary>
-    Task<int> CancelTasksForAgentAsync(string agentId, CancellationToken cancellationToken = default);
+    Task<int> CancelTasksForAgentAsync(AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 强制杀死所有运行中的后台任务 — tree-kill 杀死进程树

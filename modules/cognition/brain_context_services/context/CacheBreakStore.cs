@@ -8,8 +8,8 @@ namespace Core.Context;
 internal sealed class CacheBreakStore : ICacheBreakStore {
     private ImmutableHamT<string, CacheBreakDetector> _detectorsByAgent = ImmutableHamT<string, CacheBreakDetector>.Empty;
 
-    private CacheBreakDetector GetOrAddDetector(string? agentId) {
-        var key = agentId ?? "main";
+    private CacheBreakDetector GetOrAddDetector(AgentId? agentId) {
+        var key = agentId?.Value ?? "main";
         if (_detectorsByAgent.TryGetValue(key, out var existing)) return existing;
         var newDetector = new CacheBreakDetector();
         while (true) {
@@ -22,7 +22,7 @@ internal sealed class CacheBreakStore : ICacheBreakStore {
 
     /// <inheritdoc />
     public PromptStateSnapshot RecordPromptState(
-        string? agentId,
+        AgentId? agentId,
         ImmutablePrefix prefix,
         string dynamicContent,
         IReadOnlyList<ApiMessage> messages) {
@@ -31,7 +31,7 @@ internal sealed class CacheBreakStore : ICacheBreakStore {
 
     /// <inheritdoc />
     public CacheBreakResult CheckCacheBreak(
-        string? agentId,
+        AgentId? agentId,
         PromptStateSnapshot snapshot,
         ImmutablePrefix currentPrefix,
         string currentDynamicContent,
@@ -41,7 +41,7 @@ internal sealed class CacheBreakStore : ICacheBreakStore {
     }
 
     /// <inheritdoc />
-    public void NotifyCompaction(string? agentId) {
+    public void NotifyCompaction(AgentId? agentId) {
         GetOrAddDetector(agentId).NotifyCompaction();
     }
 }

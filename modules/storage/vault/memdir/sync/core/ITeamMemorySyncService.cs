@@ -55,12 +55,12 @@ public interface ITeamMemorySyncService : IAsyncDisposable {
     /// <param name="teamId">团队 ID</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>同步状态</returns>
-    Task<TeamSyncStatus> SyncTeamMemoryAsync(string teamId, CancellationToken cancellationToken = default);
+    Task<TeamSyncStatus> SyncTeamMemoryAsync(TeamId teamId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取团队同步状态
     /// </summary>
     /// <param name="teamId">团队 ID</param>
     /// <returns>同步状态，不存在则返回 null</returns>
-    TeamSyncStatus? GetSyncStatus(string teamId);
+    TeamSyncStatus? GetSyncStatus(TeamId teamId);
 }

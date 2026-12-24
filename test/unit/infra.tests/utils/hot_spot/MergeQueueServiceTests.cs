@@ -4,7 +4,7 @@ namespace Infra.Tests.HotSpot;
 public sealed class MergeQueueServiceTests
 {
     private static MergeQueueItem MakeItem(string workerId = "w1", string branch = "worktree-w1") =>
-        new() { WorkerId = workerId, WorktreeBranch = branch, TaskId = "T1", EnqueuedAt = DateTimeOffset.UtcNow };
+        new() { WorkerId = workerId, WorktreeBranch = branch, TaskId = JoinCode.Abstractions.Ids.TaskId.From("T1"), EnqueuedAt = DateTimeOffset.UtcNow };
 
     private static IMergeQueueService CreateSut(
         out Func<string, CancellationToken, Task<bool>> compileValidator,

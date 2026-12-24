@@ -10,9 +10,9 @@ public sealed record RuntimeTask {
     /// <summary>获取或设置任务优先级。</summary>
     public RuntimeTaskPriority Priority { get; set; } = RuntimeTaskPriority.Later;
     /// <summary>获取目标标识。</summary>
-    public string? GoalId { get; init; }
+    public GoalId? GoalId { get; init; }
     /// <summary>获取或设置代理标识。</summary>
-    public string? AgentId { get; set; }
+    public AgentId? AgentId { get; set; }
     /// <summary>获取依赖任务列表。</summary>
     public List<string> Dependencies { get; init; } = [];
     /// <summary>获取 Cron 表达式。</summary>

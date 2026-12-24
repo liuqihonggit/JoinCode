@@ -6,7 +6,7 @@ public sealed class AgentStreamChunkAdapterTests {
         var chunk = new AgentStreamChunk {
             Type = AgentStreamChunkType.Error,
             Content = "boom",
-            AgentId = "agent-1"
+            AgentId = AgentId.From("agent-1")
         };
 
         var evt = AgentStreamChunkAdapter.ToChatStreamEvent(chunk);
@@ -25,7 +25,7 @@ public sealed class AgentStreamChunkAdapterTests {
             ToolResultText = "permission denied",
             IsToolError = true,
             ToolErrorCode = "PD002",
-            AgentId = "agent-1"
+            AgentId = AgentId.From("agent-1")
         };
 
         var evt = AgentStreamChunkAdapter.ToChatStreamEvent(chunk);
@@ -38,7 +38,7 @@ public sealed class AgentStreamChunkAdapterTests {
     public void ToChatStreamEvent_ThinkingEnd_ReturnsNull() {
         var chunk = new AgentStreamChunk {
             Type = AgentStreamChunkType.ThinkingEnd,
-            AgentId = "agent-1"
+            AgentId = AgentId.From("agent-1")
         };
 
         Assert.Null(AgentStreamChunkAdapter.ToChatStreamEvent(chunk));

@@ -67,9 +67,9 @@ public sealed class ToolTaskWatchdogSourceTests {
         var host = new Mock<IToolTaskHost>();
         host.Setup(h => h.List(It.IsAny<string?>())).Returns([snapshot]);
         var actuator = new Mock<ISystemActuatorRegistry>();
-        actuator.Setup(a => a.GetTaskAsync("shell-1", It.IsAny<CancellationToken>()))
+        actuator.Setup(a => a.GetTaskAsync(TaskId.From("shell-1"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SystemActuatorBackgroundTaskInfo {
-                TaskId = "shell-1",
+                TaskId = TaskId.From("shell-1"),
                 Command = "npm run build",
                 Status = JoinCode.Abstractions.State.TaskExecutionStatus.Running,
                 ActiveElapsed = TimeSpan.FromMinutes(9),
@@ -146,12 +146,12 @@ public sealed class ToolTaskWatchdogSourceTests {
         await source.CollectAsync();
 
         notice.Should().Contain("ticket=\"escalation:tooltask-slow\"");
-        var pending = source.TryGetTicket("tooltask-slow");
+        var pending = source.TryGetTicket(TaskId.From("tooltask-slow"));
         Assert.NotNull(pending);
         pending.State.Should().Be(ToolTaskEscalationState.AwaitingConfirmation);
-        source.TryConfirmTicket("tooltask-slow", "cancel").Should().BeTrue();
-        source.TryConfirmTicket("tooltask-slow", "cancel").Should().BeFalse();
-        var confirmed = source.TryGetTicket("tooltask-slow");
+        source.TryConfirmTicket(TaskId.From("tooltask-slow"), "cancel").Should().BeTrue();
+        source.TryConfirmTicket(TaskId.From("tooltask-slow"), "cancel").Should().BeFalse();
+        var confirmed = source.TryGetTicket(TaskId.From("tooltask-slow"));
         Assert.NotNull(confirmed);
         confirmed.State.Should().Be(ToolTaskEscalationState.Confirmed);
         confirmed.ConfirmedAction.Should().Be("cancel");
@@ -159,19 +159,19 @@ public sealed class ToolTaskWatchdogSourceTests {
         host.Setup(h => h.List(It.IsAny<string?>())).Returns([running with { Status = ToolTaskStatus.Cancelled }]);
         await source.CollectAsync();
 
-        source.TryGetTicket("tooltask-slow").Should().BeNull();
+        source.TryGetTicket(TaskId.From("tooltask-slow")).Should().BeNull();
     }
 
     [Fact]
     public async Task Collect_EscalatedReadOnlyTask_AutoRestartsWithExecutor() {
         var now = DateTimeOffset.UtcNow;
         var snapshot = new ToolTaskSnapshot(
-            "tooltask-slow", "read_file", "file", "session",
+            TaskId.From("tooltask-slow"), "read_file", "file", "session",
             now - TimeSpan.FromHours(2), ToolTaskStatus.Running, TimeSpan.FromHours(2), null, null);
         var host = new Mock<IToolTaskHost>();
         host.Setup(h => h.List(It.IsAny<string?>())).Returns([snapshot]);
-        host.Setup(h => h.TryRestart("tooltask-slow"))
-            .Returns(new ToolTaskHandle("tooltask-new", Task.FromResult(new ToolResult())));
+        host.Setup(h => h.TryRestart(TaskId.From("tooltask-slow")))
+            .Returns(new ToolTaskHandle(TaskId.From("tooltask-new"), Task.FromResult(new ToolResult())));
         ToolTaskHandle? restartedSeen = null;
         var executor = new ToolTaskRecoveryExecutor(host.Object, 2, (handle, _, _) => restartedSeen = handle);
         var source = new ToolTaskWatchdogSource(
@@ -183,8 +183,8 @@ public sealed class ToolTaskWatchdogSourceTests {
         first.Events.Should().ContainSingle().Subject.Text
             .Should().Contain("auto-recovery=restarted tooltask-new attempt=2");
         Assert.NotNull(restartedSeen);
-        restartedSeen.TaskId.Should().Be("tooltask-new");
-        host.Verify(h => h.TryRestart("tooltask-slow"), Times.Once);
+        restartedSeen.TaskId.Value.Should().Be("tooltask-new");
+        host.Verify(h => h.TryRestart(TaskId.From("tooltask-slow")), Times.Once);
         second.Events.Should().ContainSingle();
     }
 
@@ -199,7 +199,7 @@ public sealed class ToolTaskWatchdogSourceTests {
 
         var result = await source.CollectAsync();
 
-        host.Verify(h => h.TryRestart(It.IsAny<string>()), Times.Never);
+        host.Verify(h => h.TryRestart(It.IsAny<TaskId>()), Times.Never);
         result.Events.Should().ContainSingle().Subject.Text.Should().Contain("写入/未知类仅建议");
     }
 
@@ -265,6 +265,6 @@ public sealed class ToolTaskWatchdogSourceTests {
     }
 
     private static ToolTaskSnapshot Snapshot(TimeSpan elapsed, ToolTaskStatus status = ToolTaskStatus.Running) =>
-        new("tooltask-slow", "write", "file", "session",
+        new(TaskId.From("tooltask-slow"), "write", "file", "session",
             DateTimeOffset.UtcNow - elapsed, status, elapsed, null, null);
 }

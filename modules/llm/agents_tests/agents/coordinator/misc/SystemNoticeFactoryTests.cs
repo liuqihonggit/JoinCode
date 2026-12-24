@@ -1,7 +1,7 @@
 namespace Core.Tests.Agents.Coordinator;
 
 public sealed class SystemNoticeFactoryTests {
-    private const string TeamId = "team_test";
+    private static readonly JoinCode.Abstractions.Ids.TeamId TeamId = JoinCode.Abstractions.Ids.TeamId.From("team_test");
     private const string ActorId = "bot小明";
 
     [Fact]

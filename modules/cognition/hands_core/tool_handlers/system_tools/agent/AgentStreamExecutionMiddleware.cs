@@ -32,7 +32,7 @@ public sealed partial class AgentStreamExecutionMiddleware : ServiceEntity, IAge
 
     public async Task InvokeAsync(AgentToolContext context, MiddlewareDelegate<AgentToolContext> next, CancellationToken ct) {
         var spawnOptions = context.SpawnOptions ?? BuildSpawnOptions(context);
-        string? agentId = null;
+        AgentId? agentId = null;
         var succeeded = true;
         string? errorMessage = null;
         string? finalOutput = null;
@@ -43,7 +43,7 @@ public sealed partial class AgentStreamExecutionMiddleware : ServiceEntity, IAge
             await foreach (var chunk in _agentService.RunAgentStreamAsync(spawnOptions, ct).ConfigureAwait(false)) {
                 var isFirstChunk = agentId is null;
                 agentId ??= chunk.AgentId;
-                if (isFirstChunk && agentId is not null) EmitStarted(channel, spawnOptions, context, roleValue, agentId);
+                if (isFirstChunk && agentId is not null) EmitStarted(channel, spawnOptions, context, roleValue, agentId.Value);
                 ProcessChunk(chunk, context, agentId, channel, ref succeeded, ref errorMessage, ref finalOutput, ref finalUsage);
             }
         } catch (OperationCanceledException) {
@@ -71,7 +71,7 @@ public sealed partial class AgentStreamExecutionMiddleware : ServiceEntity, IAge
         Cwd = context.Cwd
     };
 
-    private static void EmitStarted(JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel? channel, AgentSpawnOptions spawnOptions, AgentToolContext context, string roleValue, string id) {
+    private static void EmitStarted(JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel? channel, AgentSpawnOptions spawnOptions, AgentToolContext context, string roleValue, AgentId id) {
         channel?.Emit(JoinCode.Abstractions.LLM.Chat.ChatStreamEvent.AgentStarted(
             id,
             name: spawnOptions.Name ?? context.ResolvedPrimaryType ?? context.SubagentType,
@@ -79,7 +79,7 @@ public sealed partial class AgentStreamExecutionMiddleware : ServiceEntity, IAge
             role: roleValue));
     }
 
-    private void ProcessChunk(AgentStreamChunk chunk, AgentToolContext context, string? agentId, JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel? channel, ref bool succeeded, ref string? errorMessage, ref string? finalOutput, ref JoinCode.Abstractions.LLM.Chat.TokenUsage? finalUsage) {
+    private void ProcessChunk(AgentStreamChunk chunk, AgentToolContext context, AgentId? agentId, JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel? channel, ref bool succeeded, ref string? errorMessage, ref string? finalOutput, ref JoinCode.Abstractions.LLM.Chat.TokenUsage? finalUsage) {
         switch (chunk.Type) {
             case AgentStreamChunkType.Content:
                 context.ContentBuilder.Append(chunk.Content);
@@ -112,21 +112,21 @@ public sealed partial class AgentStreamExecutionMiddleware : ServiceEntity, IAge
         }
     }
 
-    private static string HandleStreamExceptionAgentId(string? agentId, JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel? channel, AgentSpawnOptions spawnOptions, AgentToolContext context, string roleValue) {
-        if (agentId is not null) return agentId;
-        var newId = $"agent-error-{Guid.NewGuid():N}"[..^16];
+    private static AgentId HandleStreamExceptionAgentId(AgentId? agentId, JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel? channel, AgentSpawnOptions spawnOptions, AgentToolContext context, string roleValue) {
+        if (agentId is not null) return agentId.Value;
+        var newId = AgentId.From($"agent-error-{Guid.NewGuid():N}"[..^16]);
         EmitStarted(channel, spawnOptions, context, roleValue, newId);
         return newId;
     }
 
-    private static void FinalizeContext(AgentToolContext context, string? agentId, bool succeeded, string? errorMessage, JoinCode.Abstractions.LLM.Chat.TokenUsage? finalUsage, string? finalOutput, JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel? channel) {
+    private static void FinalizeContext(AgentToolContext context, AgentId? agentId, bool succeeded, string? errorMessage, JoinCode.Abstractions.LLM.Chat.TokenUsage? finalUsage, string? finalOutput, JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel? channel) {
         context.AgentId = agentId;
         context.Succeeded = succeeded;
         context.ErrorMessage = errorMessage;
         context.SubagentUsage = finalUsage;
         if (agentId is not null) {
             channel?.Emit(JoinCode.Abstractions.LLM.Chat.ChatStreamEvent.AgentFinished(
-                agentId, success: succeeded, executionTimeMs: context.ExecutionTimeMs, usage: finalUsage,
+                agentId.Value, success: succeeded, executionTimeMs: context.ExecutionTimeMs, usage: finalUsage,
                 finalOutput: succeeded ? finalOutput : errorMessage));
         }
     }
@@ -137,7 +137,7 @@ public sealed partial class AgentStreamExecutionMiddleware : ServiceEntity, IAge
     /// <param name="chunk">流式块</param>
     /// <param name="agentId">代理 ID（首块后填充）</param>
     /// <returns>对应的事件;null 表示该块无需发射事件（Thinking 空内容、Complete/Error 由主流程处理状态）</returns>
-    internal static JoinCode.Abstractions.LLM.Chat.ChatStreamEvent? BuildChunkEvent(AgentStreamChunk chunk, string? agentId) {
+    internal static JoinCode.Abstractions.LLM.Chat.ChatStreamEvent? BuildChunkEvent(AgentStreamChunk chunk, AgentId? agentId) {
         return chunk.Type switch {
             AgentStreamChunkType.Content => new JoinCode.Abstractions.LLM.Chat.ChatStreamEvent {
                 Type = JoinCode.Abstractions.LLM.Chat.ChatStreamEventType.Content,

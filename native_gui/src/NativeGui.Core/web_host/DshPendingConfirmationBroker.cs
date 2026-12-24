@@ -99,7 +99,7 @@ internal sealed class DshPendingConfirmationBroker {
     /// <summary>票据 → 前端 DTO（参数已由队列脱敏，时间转 Unix 毫秒）。</summary>
     private static DshPendingConfirmationItem ToDto(PendingConfirmationItem item) => new() {
         Id = item.Id,
-        AgentId = item.AgentId,
+        AgentId = item.AgentId?.Value,
         ToolName = item.ToolName,
         Reason = item.Reason,
         Arguments = new Dictionary<string, System.Text.Json.JsonElement>(item.Arguments, StringComparer.Ordinal),

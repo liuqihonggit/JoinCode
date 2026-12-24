@@ -131,7 +131,7 @@ public sealed partial class PlanModeManager {
         }
         try {
             await _mailboxService.SendAsync(new MailboxSendRequest {
-                FromAgentId = agentContext.AgentId, ToAgentId = "team-lead",
+                FromAgentId = agentContext.AgentId.Value, ToAgentId = "team-lead",
                 MessageType = TeammateMessageTypeEnumConstants.PlanApprovalRequest,
                 Content = JsonSerializer.Serialize(requestMessage, PlanJsonContext.Default.PlanApprovalRequestMessage),
                 SessionId = agentContext.SessionId ?? ""
@@ -186,7 +186,7 @@ public sealed partial class PlanModeManager {
     /// <param name="agentId">Agent 标识</param>
     /// <param name="timestamp">时间戳</param>
     /// <returns>审批请求 ID，格式 plan_approval_{agentId}_{yyyyMMddHHmmss}</returns>
-    internal static string BuildPlanApprovalRequestId(string agentId, DateTimeOffset timestamp) {
+    internal static string BuildPlanApprovalRequestId(AgentId agentId, DateTimeOffset timestamp) {
         return $"plan_approval_{agentId}_{timestamp:yyyyMMddHHmmss}";
     }
 
@@ -199,9 +199,9 @@ public sealed partial class PlanModeManager {
     /// <param name="planContent">Plan 内容</param>
     /// <param name="requestId">请求 ID</param>
     /// <returns>审批请求消息</returns>
-    internal static PlanApprovalRequestMessage BuildPlanApprovalRequestMessage(string agentId, DateTimeOffset timestamp, string? planFilePath, string planContent, string requestId) {
+    internal static PlanApprovalRequestMessage BuildPlanApprovalRequestMessage(AgentId agentId, DateTimeOffset timestamp, string? planFilePath, string planContent, string requestId) {
         return new PlanApprovalRequestMessage {
-            From = agentId,
+            From = agentId.Value,
             Timestamp = timestamp.ToString("o"),
             PlanFilePath = planFilePath ?? "",
             PlanContent = planContent,

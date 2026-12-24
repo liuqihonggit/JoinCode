@@ -60,13 +60,13 @@ public sealed class ToolTaskProgressSink {
 /// </summary>
 /// <param name="TaskId">形如 <c>tooltask-xxxxxxxx</c> 的句柄。</param>
 /// <param name="Completion">任务的完成信号；不等待也不会丢失结果（宿主已记录终态）。</param>
-public sealed record ToolTaskHandle(string TaskId, Task<ToolResult> Completion);
+public sealed record ToolTaskHandle(TaskId TaskId, Task<ToolResult> Completion);
 
 /// <summary>
 /// 某个托管调用在某一刻的快照 — 列表与详情都用它，避免暴露内部可变状态。
 /// </summary>
 public sealed record ToolTaskSnapshot(
-    string TaskId,
+    TaskId TaskId,
     string ToolName,
     string GroupId,
     string? SessionId,
@@ -137,20 +137,20 @@ public interface IToolTaskHost {
     ToolTaskHandle Start(ToolTaskStartOptions options, Func<CancellationToken, Task<ToolResult>> execute);
 
     /// <summary>按句柄查询快照；未知句柄返回 null。</summary>
-    ToolTaskSnapshot? TryGet(string taskId);
+    ToolTaskSnapshot? TryGet(TaskId taskId);
 
     /// <summary>
     /// 取任务完成信号；未知句柄返回 null。
     /// <para>调用方自行决定等多久 —— 句柄语义要求"查询"与"等待"是两件事。</para>
     /// </summary>
     /// <param name="taskId">句柄。</param>
-    Task<ToolResult>? TryGetCompletion(string taskId);
+    Task<ToolResult>? TryGetCompletion(TaskId taskId);
 
     /// <summary>列出任务；<paramref name="sessionId"/> 非空时只列该会话，<paramref name="agentId"/> 非空时只列该 Agent 派发的任务。</summary>
-    IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, string? agentId = null);
+    IReadOnlyList<ToolTaskSnapshot> List(string? sessionId = null, AgentId? agentId = null);
 
     /// <summary>取消一个仍在执行的任务；已终态返回 false。</summary>
-    bool TryCancel(string taskId);
+    bool TryCancel(TaskId taskId);
 
     /// <summary>
     /// 重启一个仍在执行的任务：先按取消终态收尾旧任务，再用同一启动上下文与执行体启动新条目（ADR 0225）。
@@ -158,7 +158,7 @@ public interface IToolTaskHost {
     /// </summary>
     /// <param name="taskId">要重启的任务句柄。</param>
     /// <returns>新任务句柄；不可重启时返回 null。</returns>
-    ToolTaskHandle? TryRestart(string taskId);
+    ToolTaskHandle? TryRestart(TaskId taskId);
 
     /// <summary>会话收尾：取消该会话全部在跑任务并清表，返回取消数量。</summary>
     int CancelSession(string sessionId);
@@ -167,5 +167,5 @@ public interface IToolTaskHost {
     /// Bot 收尾（DSG069）：取消该 <paramref name="agentId"/> 派发的全部在跑任务并移除其条目，返回取消数量。
     /// <para>用于子代理/bot 被停止或释放时连带终止其派发的托管长任务，避免任务继续偷跑。</para>
     /// </summary>
-    int CancelByAgent(string agentId);
+    int CancelByAgent(AgentId agentId);
 }

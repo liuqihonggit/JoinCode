@@ -49,7 +49,7 @@ public class FormatValidatorNodeTests {
     public void TryGetDoctorAgentEditViolation_DoctorAgentAllowedPath_ReturnsFalse() {
         var accessor = new Mock<ISubAgentContextAccessor>();
         accessor.SetupGet(a => a.Current).Returns(new SubAgentContext {
-            AgentId = "test",
+            AgentId = AgentId.From("test"),
             Role = AgentRole.Executor,
             Task = "test",
             Variant = ExecutorVariant.Doctor
@@ -66,7 +66,7 @@ public class FormatValidatorNodeTests {
     public void TryGetDoctorAgentEditViolation_DoctorAgentDisallowedPath_ReturnsViolation() {
         var accessor = new Mock<ISubAgentContextAccessor>();
         accessor.SetupGet(a => a.Current).Returns(new SubAgentContext {
-            AgentId = "test",
+            AgentId = AgentId.From("test"),
             Role = AgentRole.Executor,
             Task = "test",
             Variant = ExecutorVariant.Doctor

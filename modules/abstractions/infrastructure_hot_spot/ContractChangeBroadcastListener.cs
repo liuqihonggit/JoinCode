@@ -40,7 +40,7 @@ public sealed class ContractChangeBroadcastListener : IFileWriteListener {
     public void OnFileWrite(FileWriteEventArgs e) {
         ArgumentNullException.ThrowIfNull(e);
 
-        var isCaptain = string.Equals(e.AgentId, _captainId, StringComparison.OrdinalIgnoreCase);
+        var isCaptain = string.Equals(e.AgentId.Value, _captainId, StringComparison.OrdinalIgnoreCase);
         if (!isCaptain) return;
 
         var isHotFile = _hotFileDetector.IsHotFile(e.FilePath);

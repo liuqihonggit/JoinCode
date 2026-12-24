@@ -50,7 +50,7 @@ public static class CronJitterHelper {
     public static long? JitteredNextCronRunMs(
         string cron,
         long fromMs,
-        string taskId,
+        TaskId taskId,
         CronJitterConfig? config = null) {
         config ??= CronJitterConfig.Default;
 
@@ -73,7 +73,7 @@ public static class CronJitterHelper {
     public static long? OneShotJitteredNextCronRunMs(
         string cron,
         long fromMs,
-        string taskId,
+        TaskId taskId,
         CronJitterConfig? config = null) {
         config ??= CronJitterConfig.Default;
 
@@ -161,11 +161,12 @@ public static class CronJitterHelper {
     /// <summary>
     /// 从任务 ID 计算抖动比例（0-1）
     /// </summary>
-    private static double JitterFrac(string taskId) {
-        if (string.IsNullOrEmpty(taskId) || taskId.Length < 8)
+    private static double JitterFrac(TaskId taskId) {
+        var raw = taskId.Value;
+        if (string.IsNullOrEmpty(raw) || raw.Length < 8)
             return 0;
 
-        var hex = taskId[..8];
+        var hex = raw[..8];
         if (uint.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out var value)) {
             return value / (double)uint.MaxValue;
         }

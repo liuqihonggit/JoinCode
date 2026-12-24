@@ -33,7 +33,7 @@ internal sealed partial class JccChatSession {
                 if (fork.State != ForkState.Running)
                     continue;
                 result.Add(new BackgroundAgentInfo(
-                    fork.ForkId,
+                    fork.ForkId.Value,
                     Name: "fork",
                     Description: $"fork {fork.ForkId}",
                     State: AgentStatus.Running,
@@ -63,7 +63,7 @@ internal sealed partial class JccChatSession {
 
         var tasks = taskHost.List(sessionId)
             .Select(snapshot => new BackgroundToolTaskInfo(
-                snapshot.TaskId,
+                snapshot.TaskId.Value,
                 snapshot.ToolName,
                 snapshot.GroupId,
                 snapshot.Status,
@@ -87,7 +87,7 @@ internal sealed partial class JccChatSession {
             return Task.FromResult(false);
 
         // 已终态的任务没有可停止的东西 —— 先查一次让"停不掉"与"本来就结束了"都返回 false，不再依赖 TryCancel 的副作用。
-        var snapshot = taskHost.TryGet(taskId);
+        var snapshot = taskHost.TryGet(TaskId.From(taskId));
         if (snapshot is null || snapshot.Status != ToolTaskStatus.Running)
             return Task.FromResult(false);
 
@@ -99,7 +99,7 @@ internal sealed partial class JccChatSession {
             return Task.FromResult(false);
         }
 
-        return Task.FromResult(taskHost.TryCancel(taskId));
+        return Task.FromResult(taskHost.TryCancel(TaskId.From(taskId)));
     }
 
     /// <summary>
@@ -163,7 +163,7 @@ internal sealed partial class JccChatSession {
         if (info.BackgroundTaskId is { Length: > 0 } backgroundTaskId
             && _services.GetService<ISystemActuatorRegistry>() is { } registry) {
             // UI 层项目禁 ConfigureAwait(false)（JCC3014）— 该门面在宿主侧异步路径上调用
-            return await registry.CancelTaskAsync(backgroundTaskId, cancellationToken);
+            return await registry.CancelTaskAsync(TaskId.From(backgroundTaskId), cancellationToken);
         }
 
         return toolMap.TryStop(info.Key);
@@ -182,14 +182,14 @@ internal sealed partial class JccChatSession {
     /// <summary>终止后台代理 — 先按 agentId 停止；未命中且是活跃 teammate 时停止之；再未命中且是活跃 fork 时取消之</summary>
     public async Task<bool> StopBackgroundAgentAsync(string agentId, CancellationToken cancellationToken = default) {
         var agentService = _services.GetService<IAgentService>();
-        if (agentService is not null && await agentService.StopAgentAsync(agentId, cancellationToken))
+        if (agentService is not null && await agentService.StopAgentAsync(AgentId.From(agentId), cancellationToken))
             return true;
 
         var teammateExecutor = _services.GetService<IInProcessTeammateTaskExecutor>();
         if (teammateExecutor is not null) {
             var teammates = await teammateExecutor.GetActiveTeammatesAsync(cancellationToken);
-            if (teammates.Contains(agentId)) {
-                await teammateExecutor.StopTeammateAsync(agentId, cancellationToken);
+            if (teammates.Contains(TeammateId.From(agentId))) {
+                await teammateExecutor.StopTeammateAsync(TeammateId.From(agentId), cancellationToken);
                 return true;
             }
         }
@@ -197,8 +197,8 @@ internal sealed partial class JccChatSession {
         var forkManager = _services.GetService<IForkSubAgentManager>();
         if (forkManager is not null) {
             var forks = await forkManager.GetActiveForksAsync(cancellationToken);
-            if (forks.Any(f => f.ForkId == agentId)) {
-                await forkManager.CancelForkAsync(agentId, cancellationToken);
+            if (forks.Any(f => f.ForkId == ForkId.From(agentId))) {
+                await forkManager.CancelForkAsync(ForkId.From(agentId), cancellationToken);
                 return true;
             }
         }
@@ -218,7 +218,7 @@ internal sealed partial class JccChatSession {
         if (string.IsNullOrWhiteSpace(sessionId))
             return;
 
-        var text = JoinCode.Abstractions.Interfaces.BackgroundEventTexts.UserCancelled(kind, taskId);
+        var text = JoinCode.Abstractions.Interfaces.BackgroundEventTexts.UserCancelled(kind, TaskId.From(taskId));
         JoinCode.Abstractions.Interfaces.BackgroundEventMetrics.RecordUserCancelled();
         var mailbox = _services.GetService<ISteerInputMailbox>();
         var waker = _services.GetService<IAgentWaker>();
@@ -238,7 +238,7 @@ internal sealed partial class JccChatSession {
         var teammateExecutor = _services.GetService<IInProcessTeammateTaskExecutor>();
         if (teammateExecutor is null)
             return false;
-        return await teammateExecutor.InterruptTeammateAsync(agentId, cancellationToken);
+        return await teammateExecutor.InterruptTeammateAsync(TeammateId.From(agentId), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -254,7 +254,7 @@ internal sealed partial class JccChatSession {
         var agentService = _services.GetService<IAgentService>();
         if (agentService is null)
             return false;
-        return await agentService.ForwardUserInputToAgentAsync(agentId, message, cancellationToken);
+        return await agentService.ForwardUserInputToAgentAsync(AgentId.From(agentId), message, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -262,7 +262,7 @@ internal sealed partial class JccChatSession {
         var agentService = _services.GetService<IAgentService>();
         if (agentService is null)
             return null;
-        return await agentService.GetAgentWorktreePathAsync(agentId, cancellationToken);
+        return await agentService.GetAgentWorktreePathAsync(AgentId.From(agentId), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -276,10 +276,10 @@ internal sealed partial class JccChatSession {
             foreach (var s in snapshots) {
                 if (s.ParentSessionId != parentSessionId)
                     continue;
-                var title = $"子会话 {s.TeammateId.AsSpan(0, Math.Min(8, s.TeammateId.Length)).ToString()}";
-                var worktree = await GetSubAgentWorktreePathAsync(s.TeammateId, cancellationToken);
+                var title = $"子会话 {s.TeammateId.Value.AsSpan(0, Math.Min(8, s.TeammateId.Value.Length)).ToString()}";
+                var worktree = await GetSubAgentWorktreePathAsync(s.TeammateId.Value, cancellationToken);
                 var state = s.IsIdle ? "Idle" : "Running";
-                result.Add(new SubSessionInfo(s.TeammateId, s.ParentSessionId ?? parentSessionId, title, state, worktree));
+                result.Add(new SubSessionInfo(s.TeammateId.Value, s.ParentSessionId ?? parentSessionId, title, state, worktree));
             }
         }
 
@@ -290,9 +290,9 @@ internal sealed partial class JccChatSession {
             foreach (var f in forks) {
                 if (f.ParentSessionId != parentSessionId)
                     continue;
-                var title = $"子会话 {f.ForkId.AsSpan(0, Math.Min(8, f.ForkId.Length)).ToString()}";
-                var worktree = await GetSubAgentWorktreePathAsync(f.ForkId, cancellationToken);
-                result.Add(new SubSessionInfo(f.ForkId, f.ParentSessionId, title, f.State.ToString(), worktree));
+                var title = $"子会话 {f.ForkId.Value.AsSpan(0, Math.Min(8, f.ForkId.Value.Length)).ToString()}";
+                var worktree = await GetSubAgentWorktreePathAsync(f.ForkId.Value, cancellationToken);
+                result.Add(new SubSessionInfo(f.ForkId.Value, f.ParentSessionId, title, f.State.ToString(), worktree));
             }
         }
 

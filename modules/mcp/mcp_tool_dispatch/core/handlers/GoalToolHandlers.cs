@@ -54,7 +54,7 @@ public sealed class GoalToolHandlers {
                     var deps = node.DependsOn.Count > 0 ? $" <- {string.Join(",", node.DependsOn)}" : string.Empty;
                     var blocked = node.IsBlocked ? " [BLOCKED]" : string.Empty;
                     var reason = string.IsNullOrWhiteSpace(node.StopReason) ? string.Empty : $" reason={node.StopReason}";
-                    response.AppendLine($"- #{i + 1} [{node.Status.ToValue()}]{blocked} {node.NodeId} — {node.Title}{deps} | agent={node.AgentId ?? "-"} | turns={node.TurnsCompleted} | snapshot={node.ConversationSnapshot.Count}{reason}");
+                    response.AppendLine($"- #{i + 1} [{node.Status.ToValue()}]{blocked} {node.NodeId} — {node.Title}{deps} | agent={node.AgentId?.Value ?? "-"} | turns={node.TurnsCompleted} | snapshot={node.ConversationSnapshot.Count}{reason}");
                 }
             }
         }

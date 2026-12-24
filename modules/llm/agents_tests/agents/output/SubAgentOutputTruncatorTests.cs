@@ -28,7 +28,7 @@ public sealed class SubAgentOutputTruncatorTests {
         var fsMock = new Mock<IFileSystem>();
         await using var sut = CreateSut(fsMock);
 
-        var result = await sut.TruncateAsync("agent-1", "small output", 100);
+        var result = await sut.TruncateAsync(AgentId.From("agent-1"), "small output", 100);
 
         result.WasTruncated.Should().BeFalse();
         result.ArchivedPath.Should().BeNull();
@@ -48,7 +48,7 @@ public sealed class SubAgentOutputTruncatorTests {
         await using var sut = CreateSut(fsMock);
 
         var bigOutput = new string('x', 1000);
-        var result = await sut.TruncateAsync("agent-2", bigOutput, 10);
+        var result = await sut.TruncateAsync(AgentId.From("agent-2"), bigOutput, 10);
 
         result.WasTruncated.Should().BeTrue();
         result.ArchivedPath.Should().NotBeNull();
@@ -67,7 +67,7 @@ public sealed class SubAgentOutputTruncatorTests {
               .Returns(Task.CompletedTask);
         await using var sut = CreateSut(fsMock);
 
-        var result = await sut.TruncateAsync("agent-3", new string('y', 800), 10, "修复了登录bug");
+        var result = await sut.TruncateAsync(AgentId.From("agent-3"), new string('y', 800), 10, "修复了登录bug");
 
         result.FinalText.Should().Contain("概要：修复了登录bug");
     }
@@ -77,7 +77,7 @@ public sealed class SubAgentOutputTruncatorTests {
         var fsMock = new Mock<IFileSystem>();
         await using var sut = CreateSut(fsMock);
 
-        var result = await sut.TruncateAsync("agent-4", "", 10);
+        var result = await sut.TruncateAsync(AgentId.From("agent-4"), "", 10);
 
         result.WasTruncated.Should().BeFalse();
         result.FinalText.Should().Be("");
@@ -89,7 +89,7 @@ public sealed class SubAgentOutputTruncatorTests {
         await using var sut = CreateSut(fsMock);
 
         var output = new string('z', 400);
-        var result = await sut.TruncateAsync("agent-5", output, 100);
+        var result = await sut.TruncateAsync(AgentId.From("agent-5"), output, 100);
 
         result.WasTruncated.Should().BeFalse();
         result.FinalText.Should().Be(output);
@@ -114,7 +114,7 @@ public sealed class SubAgentOutputTruncatorTests {
         // 保留期按文件名里的归档时间判定，不看 mtime —— 两个文件都是刚写出来的，mtime 不参与
 
         await using var sut = CreateSut(fsMock, retentionDays: 7);
-        await sut.TruncateAsync("agent-6", new string('x', 1000), 10);
+        await sut.TruncateAsync(AgentId.From("agent-6"), new string('x', 1000), 10);
 
         fsMock.Verify(x => x.DeleteFile(expired), Times.Once);
         fsMock.Verify(x => x.DeleteFile(fresh), Times.Never);
@@ -131,7 +131,7 @@ public sealed class SubAgentOutputTruncatorTests {
               .Returns(Task.CompletedTask);
 
         await using var sut = CreateSut(fsMock, retentionDays: 0);
-        await sut.TruncateAsync("agent-9", new string('x', 1000), 10);
+        await sut.TruncateAsync(AgentId.From("agent-9"), new string('x', 1000), 10);
 
         fsMock.Verify(x => x.EnumerateFiles(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<SearchOption>()), Times.Never);
         fsMock.Verify(x => x.DeleteFile(It.IsAny<string>()), Times.Never);

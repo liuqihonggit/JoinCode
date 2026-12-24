@@ -9,7 +9,7 @@ public sealed partial class AgentStateMachine {
     private static readonly FrozenDictionary<TaskExecutionStatus, FrozenSet<TaskExecutionStatus>> Transitions = CreateTransitionTable();
 
     private readonly ILogger? _logger;
-    private volatile ImmutableHamT<string, AgentStateContext> _states = ImmutableHamT<string, AgentStateContext>.Empty;
+    private volatile ImmutableHamT<AgentId, AgentStateContext> _states = ImmutableHamT<AgentId, AgentStateContext>.Empty;
     private readonly IClockService _clock;
 
     /// <summary>Agent 状态变更事件，参数携带 Agent ID 与新旧状态</summary>
@@ -42,7 +42,7 @@ public sealed partial class AgentStateMachine {
     /// <summary>
     /// 注册Agent状态
     /// </summary>
-    public void RegisterAgent(string agentId, string task, SubAgentOptions? options = null) {
+    public void RegisterAgent(AgentId agentId, string task, SubAgentOptions? options = null) {
         var now = _clock.GetUtcNow();
         var context = new AgentStateContext(agentId, task, options, now, _clock); // escapes into _states via SetState
         SetState(agentId, context);
@@ -52,7 +52,7 @@ public sealed partial class AgentStateMachine {
     /// <summary>
     /// 尝试转换状态
     /// </summary>
-    public async ValueTask<bool> TryTransitionAsync(string agentId, TaskExecutionStatus newState, string? reason = null, CancellationToken ct = default) {
+    public async ValueTask<bool> TryTransitionAsync(AgentId agentId, TaskExecutionStatus newState, string? reason = null, CancellationToken ct = default) {
         if (!_states.TryGetValue(agentId, out var context)) {
             _logger?.LogWarning("[AgentStateMachine] Agent {AgentId} 未找到", agentId);
             return false;
@@ -93,14 +93,14 @@ public sealed partial class AgentStateMachine {
     /// <summary>
     /// 获取Agent当前状态
     /// </summary>
-    public TaskExecutionStatus? GetState(string agentId) {
+    public TaskExecutionStatus? GetState(AgentId agentId) {
         return _states.TryGetValue(agentId, out var context) ? context.CurrentState : null;
     }
 
     /// <summary>
     /// 获取Agent状态上下文
     /// </summary>
-    public AgentStateContext? GetContext(string agentId) {
+    public AgentStateContext? GetContext(AgentId agentId) {
         return _states.TryGetValue(agentId, out var context) ? context : null;
     }
 
@@ -109,14 +109,14 @@ public sealed partial class AgentStateMachine {
     /// </summary>
     public IReadOnlyDictionary<string, TaskExecutionStatus> GetAllStates() {
         return _states.ToDictionary(
-            kvp => kvp.Key,
+            kvp => kvp.Key.Value,
             kvp => kvp.Value.CurrentState);
     }
 
     /// <summary>
     /// 检查Agent是否处于最终状态
     /// </summary>
-    public bool IsInFinalState(string agentId) {
+    public bool IsInFinalState(AgentId agentId) {
         var state = GetState(agentId);
         return state.HasValue && state.Value.IsTerminal();
     }
@@ -127,7 +127,7 @@ public sealed partial class AgentStateMachine {
     public IEnumerable<string> GetAgentsInState(TaskExecutionStatus state) {
         return _states
             .Where(kvp => kvp.Value.CurrentState == state)
-            .Select(kvp => kvp.Key);
+            .Select(kvp => kvp.Key.Value);
     }
 
     /// <summary>
@@ -173,11 +173,11 @@ public sealed partial class AgentStateMachine {
     /// <summary>
     /// 移除Agent状态
     /// </summary>
-    public bool RemoveAgent(string agentId) {
+    public bool RemoveAgent(AgentId agentId) {
         return TryRemoveState(agentId, out _);
     }
 
-    private void SetState(string key, AgentStateContext value) {
+    private void SetState(AgentId key, AgentStateContext value) {
         var current = _states;
         while (true) {
             var updated = current.SetItem(key, value);
@@ -186,7 +186,7 @@ public sealed partial class AgentStateMachine {
         }
     }
 
-    private bool TryRemoveState(string key, [NotNullWhen(true)] out AgentStateContext? value) {
+    private bool TryRemoveState(AgentId key, [NotNullWhen(true)] out AgentStateContext? value) {
         value = null;
         var current = _states;
         while (current.ContainsKey(key)) {
@@ -234,7 +234,7 @@ public sealed class AgentStateContext : IAsyncDisposable {
     private int _disposed;
 
     /// <summary>Agent 标识</summary>
-    public string AgentId { get; }
+    public AgentId AgentId { get; }
     /// <summary>任务描述</summary>
     public string Task { get; }
     /// <summary>子 Agent 选项</summary>
@@ -267,7 +267,7 @@ public sealed class AgentStateContext : IAsyncDisposable {
     /// <param name="options">子 Agent 选项，缺省时使用默认选项</param>
     /// <param name="createdAt">上下文创建时间</param>
     /// <param name="clock">可选时钟服务</param>
-    public AgentStateContext(string agentId, string task, SubAgentOptions? options, DateTime createdAt, IClockService? clock = null) {
+    public AgentStateContext(AgentId agentId, string task, SubAgentOptions? options, DateTime createdAt, IClockService? clock = null) {
         AgentId = agentId;
         Task = task;
         Options = options ?? new SubAgentOptions();
@@ -307,9 +307,9 @@ public sealed record StateTransition(
 /// <summary>
 /// Agent 状态变更事件参数
 /// </summary>
-public sealed class AgentStateChangedEventArgs(string agentId, TaskExecutionStatus oldState, TaskExecutionStatus newState) : EventArgs {
+public sealed class AgentStateChangedEventArgs(AgentId agentId, TaskExecutionStatus oldState, TaskExecutionStatus newState) : EventArgs {
     /// <summary>Agent 标识</summary>
-    public string AgentId { get; } = agentId;
+    public AgentId AgentId { get; } = agentId;
     /// <summary>变更前的状态</summary>
     public TaskExecutionStatus OldState { get; } = oldState;
     /// <summary>变更后的状态</summary>

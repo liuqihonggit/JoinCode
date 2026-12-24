@@ -26,7 +26,7 @@ internal interface IContextFoldService {
     /// <returns>折叠结果</returns>
     Task<ContextFoldResult> FoldIfNeededAsync(
         ContextFoldDecision decision,
-        string? agentId,
+        AgentId? agentId,
         string? sessionId,
         CancellationToken cancellationToken);
 }

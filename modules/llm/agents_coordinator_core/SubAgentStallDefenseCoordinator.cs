@@ -63,7 +63,7 @@ public sealed partial class SubAgentStallDefenseCoordinator : IAsyncDisposable {
     /// <summary>
     /// 标记子代理已恢复 — 干预后调用
     /// </summary>
-    public void MarkRecovered(string agentId) {
+    public void MarkRecovered(AgentId agentId) {
         _scanner.MarkRecovered(agentId);
         if (TryTransition(agentId, SubAgentStallDefenseEvent.RecoveryObserved, out var previous, out _)) {
             _logger?.LogInformation("[SubAgentStallDefense] Agent {AgentId} 已恢复：{From} → Idle，清除激活记录", agentId, previous);
@@ -73,7 +73,7 @@ public sealed partial class SubAgentStallDefenseCoordinator : IAsyncDisposable {
     }
 
     private bool TryTransition(
-        string agentId,
+        AgentId agentId,
         SubAgentStallDefenseEvent evt,
         out SubAgentStallDefensePhase previous,
         out SubAgentStallDefensePhase next) {
@@ -141,7 +141,7 @@ public sealed partial class SubAgentStallDefenseCoordinator : IAsyncDisposable {
     /// <summary>
     /// 等待子代理恢复 — 超时后触发 L4 压缩
     /// </summary>
-    private async Task WaitForRecoveryAsync(string agentId) {
+    private async Task WaitForRecoveryAsync(AgentId agentId) {
         try {
             await Task.Delay(TimeSpan.FromSeconds(_options.ActivationRecoverySeconds)).ConfigureAwait(false);
 
@@ -163,7 +163,7 @@ public sealed partial class SubAgentStallDefenseCoordinator : IAsyncDisposable {
     }
 
     /// <summary>统一 L4 升级动作：杀子进程 + 渐进压缩 + CompactionCompleted/Aborted 收尾，保证状态不残留。</summary>
-    private async Task EscalateCompactionAsync(string agentId, string reason) {
+    private async Task EscalateCompactionAsync(AgentId agentId, string reason) {
         try {
             var killed = _toolLifecycleKiller?.KillByAgent(agentId) ?? 0;
             if (killed > 0) {
@@ -197,7 +197,8 @@ public sealed partial class SubAgentStallDefenseCoordinator : IAsyncDisposable {
                 string.Join("→", e.Chain));
 
             // 从叶子到根依次杀死工具子进程（ADR 0152 防孤儿）+ 压缩；状态机避免与单点恢复重复压缩
-            foreach (var agentId in e.Chain) {
+            foreach (var chainId in e.Chain) {
+                var agentId = AgentId.From(chainId);
                 if (!TryTransition(agentId, SubAgentStallDefenseEvent.ChainStalled, out _, out _)) {
                     _logger?.LogDebug("[SubAgentStallDefense] 链路卡死：Agent {AgentId} 已在压缩中，跳过重复压缩", agentId);
                     continue;

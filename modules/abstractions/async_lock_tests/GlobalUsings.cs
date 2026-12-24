@@ -14,3 +14,4 @@ global using System.Threading.Channels;
 global using Testing.Common;
 global using Xunit;
 global using Xunit.Abstractions;
+global using JoinCode.Abstractions.Ids;

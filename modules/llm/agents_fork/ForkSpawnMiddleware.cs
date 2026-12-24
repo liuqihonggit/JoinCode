@@ -75,11 +75,11 @@ public sealed partial class ForkSpawnMiddleware : ServiceEntity, IForkMiddleware
 
         var agent = await _lifecycleManager.SpawnSubAgentAsync(
             forkDirective, agentOptions, ct, context.Options.ParentSessionId).ConfigureAwait(false);
-        _messageBroker.RegisterAgent(agent.ObjectId.UniqueId, context.Options.ParentSessionId);
+        _messageBroker.RegisterAgent(AgentId.From(agent.ObjectId.UniqueId), context.Options.ParentSessionId);
         context.Agent = agent;
 
         await ApplyWorktreeIsolationAsync(agent, agentOptions, context, ct).ConfigureAwait(false);
-        StartMailboxPollingIfNeeded(agent.ObjectId.UniqueId, context.Options.ParentSessionId);
+        StartMailboxPollingIfNeeded(AgentId.From(agent.ObjectId.UniqueId), context.Options.ParentSessionId);
         RegisterHotSpotIntegration(agent);
         _logger?.LogInformation("Fork {ForkId} created for parent session {ParentSessionId}",
             context.ForkId, context.Options.ParentSessionId);
@@ -133,10 +133,10 @@ public sealed partial class ForkSpawnMiddleware : ServiceEntity, IForkMiddleware
         if ((!perAgentIsolation && !globalIsolation) || _worktreeManager is null) return;
         AgentWorktreeSession? session = null;
         if (perAgentIsolation) {
-            session = await _worktreeManager.CreateWorktreeForAgentAsync(agent.ObjectId.UniqueId, ct).ConfigureAwait(false);
+            session = await _worktreeManager.CreateWorktreeForAgentAsync(AgentId.From(agent.ObjectId.UniqueId), ct).ConfigureAwait(false);
         } else {
-            var worktreeCreated = await _worktreeManager.CreateWorktreeAsync(agent.ObjectId.UniqueId, ct).ConfigureAwait(false);
-            session = worktreeCreated ? await _worktreeManager.GetWorktreeSessionAsync(agent.ObjectId.UniqueId, ct).ConfigureAwait(false) : null;
+            var worktreeCreated = await _worktreeManager.CreateWorktreeAsync(AgentId.From(agent.ObjectId.UniqueId), ct).ConfigureAwait(false);
+            session = worktreeCreated ? await _worktreeManager.GetWorktreeSessionAsync(AgentId.From(agent.ObjectId.UniqueId), ct).ConfigureAwait(false) : null;
         }
         if (session is null) return;
         var parentCwd = _subAgentContextAccessor.Current?.WorktreePath ?? Environment.CurrentDirectory;
@@ -149,13 +149,13 @@ public sealed partial class ForkSpawnMiddleware : ServiceEntity, IForkMiddleware
     private void RegisterHotSpotIntegration(IAgent agent) {
         // 热点集成 — 注册文件写入监听器 + 设置契约变更通知队列
         if (_hotSpotIntegration is null || agent is not AgentBase agentBase) return;
-        var captainId = _subAgentContextAccessor.Current?.AgentId ?? "main";
+        var captainId = _subAgentContextAccessor.Current?.AgentId.Value ?? "main";
         _hotSpotIntegration.EnsureListenersRegistered(captainId);
-        agentBase.Ports.ContractChangeNotifications = _hotSpotIntegration.GetOrCreateNotificationQueue(agent.ObjectId.UniqueId);
+        agentBase.Ports.ContractChangeNotifications = _hotSpotIntegration.GetOrCreateNotificationQueue(AgentId.From(agent.ObjectId.UniqueId));
         agentBase.Ports.DeferredMailService = _deferredMailService;
     }
 
-    private void StartMailboxPollingIfNeeded(string agentId, string sessionId) {
+    private void StartMailboxPollingIfNeeded(AgentId agentId, string sessionId) {
         if (_mailboxPoller == null) return;
 
         try {

@@ -43,8 +43,8 @@ public sealed class ConsolidationLockTests : IDisposable {
             AbortController: new CancellationTokenSource())).ConfigureAwait(true);
 
         // Assert
-        Assert.NotNull(taskId);
-        Assert.NotEmpty(taskId);
+        Assert.False(taskId.IsEmpty);
+        Assert.NotEmpty(taskId.Value);
 
         var task = await _taskRegistry.GetTaskStateAsync(taskId).ConfigureAwait(true);
         Assert.NotNull(task);
@@ -149,7 +149,7 @@ public sealed class ConsolidationLockTests : IDisposable {
     public void DreamTaskState_AddTurn_ShouldLimitMaxTurns() {
         // Arrange
         var task = new DreamTaskState {
-            Id = "test-task",
+            Id = TaskId.From("test-task"),
             Description = "Test",
             StartTime = DateTime.UtcNow,
             SessionsReviewing = 1,
@@ -169,7 +169,7 @@ public sealed class ConsolidationLockTests : IDisposable {
     public void DreamTaskState_Complete_ShouldSetStatusAndEndTime() {
         // Arrange
         var task = new DreamTaskState {
-            Id = "test-task",
+            Id = TaskId.From("test-task"),
             Description = "Test",
             StartTime = DateTime.UtcNow,
             SessionsReviewing = 1,
@@ -190,7 +190,7 @@ public sealed class ConsolidationLockTests : IDisposable {
         // Arrange
         var cts = new CancellationTokenSource();
         var task = new DreamTaskState {
-            Id = "test-task",
+            Id = TaskId.From("test-task"),
             Description = "Test",
             StartTime = DateTime.UtcNow,
             SessionsReviewing = 1,

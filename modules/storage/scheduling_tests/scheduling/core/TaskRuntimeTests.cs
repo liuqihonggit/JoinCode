@@ -37,14 +37,14 @@ public class TaskRuntimeTests : IDisposable {
         var b = await _runtime.CreateTaskAsync(new RuntimeTaskInput { Description = "b", Dependencies = new List<string> { a.Data!.Id } });
 
         b.Data!.Dependencies.Should().Contain(a.Data.Id);
-        (await _runtime.CanExecuteTaskAsync(b.Data.Id)).Should().BeFalse();
-        await _runtime.UpdateTaskAsync(a.Data.Id, new RuntimeTaskUpdate { Status = TaskExecutionStatus.Completed });
-        (await _runtime.CanExecuteTaskAsync(b.Data.Id)).Should().BeTrue();
+        (await _runtime.CanExecuteTaskAsync(TaskId.From(b.Data.Id))).Should().BeFalse();
+        await _runtime.UpdateTaskAsync(TaskId.From(a.Data.Id), new RuntimeTaskUpdate { Status = TaskExecutionStatus.Completed });
+        (await _runtime.CanExecuteTaskAsync(TaskId.From(b.Data.Id))).Should().BeTrue();
     }
 
     [Fact]
     public async Task UpdateTaskAsync_NonExistent_ShouldFail() {
-        var result = await _runtime.UpdateTaskAsync("missing", new RuntimeTaskUpdate { Status = TaskExecutionStatus.Completed });
+        var result = await _runtime.UpdateTaskAsync(TaskId.From("missing"), new RuntimeTaskUpdate { Status = TaskExecutionStatus.Completed });
         result.Success.Should().BeFalse();
     }
 
@@ -52,7 +52,7 @@ public class TaskRuntimeTests : IDisposable {
     public async Task UpdateTaskAsync_ShouldSetStartedAt_WhenRunning() {
         var created = await _runtime.CreateTaskAsync(new RuntimeTaskInput { Description = "x" });
 
-        var result = await _runtime.UpdateTaskAsync(created.Data!.Id, new RuntimeTaskUpdate { Status = TaskExecutionStatus.Running });
+        var result = await _runtime.UpdateTaskAsync(TaskId.From(created.Data!.Id), new RuntimeTaskUpdate { Status = TaskExecutionStatus.Running });
 
         result.Success.Should().BeTrue();
         result.Data!.StartedAt.Should().NotBeNull();
@@ -62,7 +62,7 @@ public class TaskRuntimeTests : IDisposable {
     public async Task UpdateTaskAsync_ShouldSetCompletedAt_WhenTerminal() {
         var created = await _runtime.CreateTaskAsync(new RuntimeTaskInput { Description = "x" });
 
-        var result = await _runtime.UpdateTaskAsync(created.Data!.Id, new RuntimeTaskUpdate { Status = TaskExecutionStatus.Completed });
+        var result = await _runtime.UpdateTaskAsync(TaskId.From(created.Data!.Id), new RuntimeTaskUpdate { Status = TaskExecutionStatus.Completed });
 
         result.Success.Should().BeTrue();
         result.Data!.CompletedAt.Should().NotBeNull();
@@ -70,7 +70,7 @@ public class TaskRuntimeTests : IDisposable {
 
     [Fact]
     public async Task GetTaskAsync_NonExistent_ShouldFail() {
-        var result = await _runtime.GetTaskAsync("missing");
+        var result = await _runtime.GetTaskAsync(TaskId.From("missing"));
         result.Success.Should().BeFalse();
     }
 
@@ -78,7 +78,7 @@ public class TaskRuntimeTests : IDisposable {
     public async Task ListTasksAsync_ShouldFilterByStatus() {
         var a = await _runtime.CreateTaskAsync(new RuntimeTaskInput { Description = "a" });
         await _runtime.CreateTaskAsync(new RuntimeTaskInput { Description = "b" });
-        await _runtime.UpdateTaskAsync(a.Data!.Id, new RuntimeTaskUpdate { Status = TaskExecutionStatus.Running });
+        await _runtime.UpdateTaskAsync(TaskId.From(a.Data!.Id), new RuntimeTaskUpdate { Status = TaskExecutionStatus.Running });
 
         var result = await _runtime.ListTasksAsync(new RuntimeTaskQuery { Status = TaskExecutionStatus.Running });
 
@@ -90,7 +90,7 @@ public class TaskRuntimeTests : IDisposable {
     public async Task ListTasksAsync_IncludeCompletedFalse_ShouldExcludeCompleted() {
         var a = await _runtime.CreateTaskAsync(new RuntimeTaskInput { Description = "a" });
         var b = await _runtime.CreateTaskAsync(new RuntimeTaskInput { Description = "b" });
-        await _runtime.UpdateTaskAsync(a.Data!.Id, new RuntimeTaskUpdate { Status = TaskExecutionStatus.Completed });
+        await _runtime.UpdateTaskAsync(TaskId.From(a.Data!.Id), new RuntimeTaskUpdate { Status = TaskExecutionStatus.Completed });
 
         var result = await _runtime.ListTasksAsync(new RuntimeTaskQuery { IncludeCompleted = false });
 
@@ -114,7 +114,7 @@ public class TaskRuntimeTests : IDisposable {
         var a = await _runtime.CreateTaskAsync(new RuntimeTaskInput { Description = "a" });
         var b = await _runtime.CreateTaskAsync(new RuntimeTaskInput { Description = "b", Dependencies = new List<string> { a.Data!.Id } });
 
-        var result = await _runtime.SetDependencyAsync(a.Data.Id, b.Data!.Id);
+        var result = await _runtime.SetDependencyAsync(TaskId.From(a.Data.Id), TaskId.From(b.Data!.Id));
         result.Success.Should().BeFalse();
     }
 
@@ -122,7 +122,7 @@ public class TaskRuntimeTests : IDisposable {
     public async Task SetDependencyAsync_NonExistentTask_ShouldFail() {
         var a = await _runtime.CreateTaskAsync(new RuntimeTaskInput { Description = "a" });
 
-        var result = await _runtime.SetDependencyAsync(a.Data!.Id, "missing");
+        var result = await _runtime.SetDependencyAsync(TaskId.From(a.Data!.Id), TaskId.From("missing"));
         result.Success.Should().BeFalse();
     }
 
@@ -130,9 +130,9 @@ public class TaskRuntimeTests : IDisposable {
     public async Task SetDependencyAsync_Duplicate_ShouldBeAllowed() {
         var a = await _runtime.CreateTaskAsync(new RuntimeTaskInput { Description = "a" });
         var b = await _runtime.CreateTaskAsync(new RuntimeTaskInput { Description = "b" });
-        await _runtime.SetDependencyAsync(b.Data!.Id, a.Data!.Id);
+        await _runtime.SetDependencyAsync(TaskId.From(b.Data!.Id), TaskId.From(a.Data!.Id));
 
-        var result = await _runtime.SetDependencyAsync(b.Data.Id, a.Data.Id);
+        var result = await _runtime.SetDependencyAsync(TaskId.From(b.Data.Id), TaskId.From(a.Data.Id));
         result.Success.Should().BeTrue();
         b.Data.Dependencies.Should().Contain(a.Data.Id);
     }
@@ -141,24 +141,24 @@ public class TaskRuntimeTests : IDisposable {
     public async Task RemoveDependencyAsync_ShouldWork() {
         var a = await _runtime.CreateTaskAsync(new RuntimeTaskInput { Description = "a" });
         var b = await _runtime.CreateTaskAsync(new RuntimeTaskInput { Description = "b" });
-        await _runtime.SetDependencyAsync(b.Data!.Id, a.Data!.Id);
+        await _runtime.SetDependencyAsync(TaskId.From(b.Data!.Id), TaskId.From(a.Data!.Id));
 
-        var result = await _runtime.RemoveDependencyAsync(b.Data.Id, a.Data.Id);
+        var result = await _runtime.RemoveDependencyAsync(TaskId.From(b.Data.Id), TaskId.From(a.Data.Id));
         result.Success.Should().BeTrue();
-        (await _runtime.CanExecuteTaskAsync(b.Data.Id)).Should().BeTrue();
+        (await _runtime.CanExecuteTaskAsync(TaskId.From(b.Data.Id))).Should().BeTrue();
     }
 
     [Fact]
     public async Task CanExecuteTaskAsync_NonExistent_ShouldReturnFalse() {
-        (await _runtime.CanExecuteTaskAsync("missing")).Should().BeFalse();
+        (await _runtime.CanExecuteTaskAsync(TaskId.From("missing"))).Should().BeFalse();
     }
 
     [Fact]
     public async Task CanExecuteTaskAsync_NonPendingOrReady_ShouldReturnFalse() {
         var task = await _runtime.CreateTaskAsync(new RuntimeTaskInput { Description = "x" });
-        await _runtime.UpdateTaskAsync(task.Data!.Id, new RuntimeTaskUpdate { Status = TaskExecutionStatus.Running });
+        await _runtime.UpdateTaskAsync(TaskId.From(task.Data!.Id), new RuntimeTaskUpdate { Status = TaskExecutionStatus.Running });
 
-        (await _runtime.CanExecuteTaskAsync(task.Data.Id)).Should().BeFalse();
+        (await _runtime.CanExecuteTaskAsync(TaskId.From(task.Data.Id))).Should().BeFalse();
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public class TaskRuntimeTests : IDisposable {
         ready.Select(t => t.Id).Should().Contain(a.Data.Id).And.Contain(lightweight.Data!.Id);
         ready.Select(t => t.Id).Should().NotContain(b.Data!.Id);
 
-        await _runtime.UpdateTaskAsync(a.Data.Id, new RuntimeTaskUpdate { Status = TaskExecutionStatus.Completed });
+        await _runtime.UpdateTaskAsync(TaskId.From(a.Data.Id), new RuntimeTaskUpdate { Status = TaskExecutionStatus.Completed });
         ready = await _runtime.DequeueReadyTasksAsync();
         ready.Select(t => t.Id).Should().Contain(b.Data.Id);
     }
@@ -187,7 +187,7 @@ public class TaskRuntimeTests : IDisposable {
 
     [Fact]
     public async Task ExecuteRemoteAgentTaskAsync_WithoutExecutor_ShouldThrow() {
-        var act = () => _runtime.ExecuteRemoteAgentTaskAsync(new RemoteAgentTaskDefinition { TaskId = "x", Endpoint = "http://x", TaskDescription = "d" });
+        var act = () => _runtime.ExecuteRemoteAgentTaskAsync(new RemoteAgentTaskDefinition { TaskId = TaskId.From("x"), Endpoint = "http://x", TaskDescription = "d" });
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
@@ -205,13 +205,13 @@ public class TaskRuntimeTests : IDisposable {
 
     [Fact]
     public async Task ExecuteLocalShellTaskAsync_WithoutExecutor_ShouldThrow() {
-        var act = () => _runtime.ExecuteLocalShellTaskAsync(new LocalShellTaskDefinition { TaskId = "x", Command = "echo" });
+        var act = () => _runtime.ExecuteLocalShellTaskAsync(new LocalShellTaskDefinition { TaskId = TaskId.From("x"), Command = "echo" });
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]
     public async Task ExecuteInProcessTeammateAsync_WithoutExecutor_ShouldThrow() {
-        var act = () => _runtime.ExecuteInProcessTeammateAsync(new InProcessTeammateDefinition { TaskId = "x", TeammateId = "t", Task = "task" });
+        var act = () => _runtime.ExecuteInProcessTeammateAsync(new InProcessTeammateDefinition { TaskId = TaskId.From("x"), TeammateId = TeammateId.From("t"), Task = "task" });
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 }

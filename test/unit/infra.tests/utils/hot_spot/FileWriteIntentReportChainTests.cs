@@ -22,7 +22,7 @@ public sealed class FileWriteIntentReportChainTests
     {
         var (collector, tracker, registry, _) = Setup();
 
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = "worker-1" });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = AgentId.From("worker-1") });
 
         var intents = collector.GetIntents("src/Abstractions/IFoo.cs");
         intents.Should().HaveCount(1);
@@ -36,7 +36,7 @@ public sealed class FileWriteIntentReportChainTests
     {
         var (collector, tracker, registry, _) = Setup();
 
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Utils/Helper.cs", Operation = "write", AgentId = "worker-1" });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Utils/Helper.cs", Operation = "write", AgentId = AgentId.From("worker-1") });
 
         var intents = collector.GetIntents("src/Utils/Helper.cs");
         intents.Should().HaveCount(1);
@@ -49,7 +49,7 @@ public sealed class FileWriteIntentReportChainTests
     {
         var (collector, tracker, registry, _) = Setup("captain-1");
 
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = "captain-1" });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = AgentId.From("captain-1") });
 
         var intents = collector.GetIntents("src/Abstractions/IFoo.cs");
         intents.Should().HaveCount(1);
@@ -62,8 +62,8 @@ public sealed class FileWriteIntentReportChainTests
     {
         var (collector, tracker, registry, _) = Setup();
 
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = "worker-1" });
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "edit", AgentId = "worker-2" });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = AgentId.From("worker-1") });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "edit", AgentId = AgentId.From("worker-2") });
 
         tracker.IsHotSpot("src/Abstractions/IFoo.cs").Should().BeTrue();
         var info = tracker.GetHotSpotInfo("src/Abstractions/IFoo.cs");
@@ -75,7 +75,7 @@ public sealed class FileWriteIntentReportChainTests
     {
         var (collector, tracker, registry, _) = Setup();
 
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/bin/IFoo.cs", Operation = "write", AgentId = "worker-1" });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/bin/IFoo.cs", Operation = "write", AgentId = AgentId.From("worker-1") });
 
         var intents = collector.GetIntents("src/bin/IFoo.cs");
         intents[0].Intent.Should().Be(ModifyIntent.InternalChange);
@@ -93,7 +93,7 @@ public sealed class FileWriteIntentReportChainTests
         var (collector, tracker, registry, _) = Setup();
         const string hotFile = "src/Abstractions/IBar.cs";
 
-        registry.Notify(new FileWriteEventArgs { FilePath = hotFile, Operation = operation, AgentId = "worker-1" });
+        registry.Notify(new FileWriteEventArgs { FilePath = hotFile, Operation = operation, AgentId = AgentId.From("worker-1") });
 
         var intents = collector.GetIntents(hotFile);
         intents.Should().HaveCount(1);
@@ -107,8 +107,8 @@ public sealed class FileWriteIntentReportChainTests
     {
         var (collector, tracker, registry, _) = Setup();
 
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IA.cs", Operation = "batch-edit", AgentId = "worker-1" });
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IB.cs", Operation = "batch-edit", AgentId = "worker-1" });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IA.cs", Operation = "batch-edit", AgentId = AgentId.From("worker-1") });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IB.cs", Operation = "batch-edit", AgentId = AgentId.From("worker-1") });
 
         collector.GetIntents("src/Abstractions/IA.cs").Should().HaveCount(1);
         collector.GetIntents("src/Abstractions/IB.cs").Should().HaveCount(1);
@@ -121,9 +121,9 @@ public sealed class FileWriteIntentReportChainTests
     {
         var (collector, tracker, registry, _) = Setup();
 
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IA.cs", Operation = "apply-patch", AgentId = "worker-1" });
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IB.cs", Operation = "apply-patch", AgentId = "worker-1" });
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IC.cs", Operation = "apply-patch", AgentId = "worker-2" });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IA.cs", Operation = "apply-patch", AgentId = AgentId.From("worker-1") });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IB.cs", Operation = "apply-patch", AgentId = AgentId.From("worker-1") });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IC.cs", Operation = "apply-patch", AgentId = AgentId.From("worker-2") });
 
         tracker.IsHotSpot("src/Abstractions/IA.cs").Should().BeTrue();
         tracker.IsHotSpot("src/Abstractions/IB.cs").Should().BeTrue();

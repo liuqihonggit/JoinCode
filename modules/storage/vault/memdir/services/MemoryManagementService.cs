@@ -228,42 +228,42 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
     }
 
     /// <inheritdoc />
-    public async Task AddTeamMemoryPathAsync(string teamId, string path, bool isShared = true, List<string>? allowedAgents = null, CancellationToken ct = default) {
+    public async Task AddTeamMemoryPathAsync(TeamId teamId, string path, bool isShared = true, List<string>? allowedAgents = null, CancellationToken ct = default) {
         ct.ThrowIfCancellationRequested();
         await _mgmtActor.AddTeamMemoryPathAsync(teamId, path, isShared, allowedAgents, ct).ConfigureAwait(false);
     }
 
-    internal Task AddTeamMemoryPathCoreAsync(string teamId, string path, bool isShared, List<string>? allowedAgents, CancellationToken ct) {
+    internal Task AddTeamMemoryPathCoreAsync(TeamId teamId, string path, bool isShared, List<string>? allowedAgents, CancellationToken ct) {
         return _teamPathStore.AddTeamMemoryPathCoreAsync(teamId, path, isShared, allowedAgents, ct);
     }
 
     /// <inheritdoc />
-    public async Task<List<TeamMemoryPath>> GetTeamMemoryPathsAsync(string? teamId = null, CancellationToken ct = default) {
+    public async Task<List<TeamMemoryPath>> GetTeamMemoryPathsAsync(TeamId? teamId = null, CancellationToken ct = default) {
         ct.ThrowIfCancellationRequested();
         return await _mgmtActor.GetTeamMemoryPathsAsync(teamId, ct).ConfigureAwait(false);
     }
 
-    internal Task<List<TeamMemoryPath>> GetTeamMemoryPathsCoreAsync(string? teamId, CancellationToken ct) {
+    internal Task<List<TeamMemoryPath>> GetTeamMemoryPathsCoreAsync(TeamId? teamId, CancellationToken ct) {
         return _teamPathStore.GetTeamMemoryPathsCoreAsync(teamId, ct);
     }
 
     /// <inheritdoc />
-    public async Task<bool> RemoveTeamMemoryPathAsync(string teamId, string path, CancellationToken ct = default) {
+    public async Task<bool> RemoveTeamMemoryPathAsync(TeamId teamId, string path, CancellationToken ct = default) {
         ct.ThrowIfCancellationRequested();
         return await _mgmtActor.RemoveTeamMemoryPathAsync(teamId, path, ct).ConfigureAwait(false);
     }
 
-    internal Task<bool> RemoveTeamMemoryPathCoreAsync(string teamId, string path, CancellationToken ct) {
+    internal Task<bool> RemoveTeamMemoryPathCoreAsync(TeamId teamId, string path, CancellationToken ct) {
         return _teamPathStore.RemoveTeamMemoryPathCoreAsync(teamId, path, ct);
     }
 
     /// <inheritdoc />
-    public async Task<MemoryScanResult> ScanTeamMemoriesAsync(string teamId, string query, int limit = 10, CancellationToken ct = default) {
+    public async Task<MemoryScanResult> ScanTeamMemoriesAsync(TeamId teamId, string query, int limit = 10, CancellationToken ct = default) {
         ct.ThrowIfCancellationRequested();
         return await _mgmtActor.ScanTeamMemoriesAsync(teamId, query, limit, ct).ConfigureAwait(false);
     }
 
-    internal async Task<MemoryScanResult> ScanTeamMemoriesCoreAsync(string teamId, string query, int limit, CancellationToken ct) {
+    internal async Task<MemoryScanResult> ScanTeamMemoriesCoreAsync(TeamId teamId, string query, int limit, CancellationToken ct) {
         await _memoryStore.InitializeAsync(ct).ConfigureAwait(false);
         var teamPaths = _teamPathStore.GetTeamMemoryPathsCore(teamId);
 
@@ -459,7 +459,7 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
     }
 
     /// <inheritdoc />
-    public Task<TeamSyncStatus> SyncTeamMemoryAsync(string teamId, CancellationToken ct = default) {
+    public Task<TeamSyncStatus> SyncTeamMemoryAsync(TeamId teamId, CancellationToken ct = default) {
         if (_optional?.TeamMemorySyncService is null) {
             _logger?.LogWarning(L.T(StringKey.VaultLogTeamSyncNotRegistered));
             return Task.FromResult(new TeamSyncStatus {
@@ -473,7 +473,7 @@ public sealed partial class MemoryManagementService : ServiceEntity, IMemoryMana
     }
 
     /// <inheritdoc />
-    public TeamSyncStatus? GetTeamSyncStatus(string teamId) {
+    public TeamSyncStatus? GetTeamSyncStatus(TeamId teamId) {
         return _optional?.TeamMemorySyncService?.GetSyncStatus(teamId);
     }
 

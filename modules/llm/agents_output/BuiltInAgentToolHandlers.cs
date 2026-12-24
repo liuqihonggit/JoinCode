@@ -82,7 +82,7 @@ public partial class BuiltInAgentToolHandlers : ServiceEntity {
             };
 
             var agentInfo = await _agentService.SpawnAgentAsync(options, cancellationToken).ConfigureAwait(false);
-            var result = await _agentService.WaitForAgentAsync(agentInfo.Id, cancellationToken).ConfigureAwait(false);
+            var result = await _agentService.WaitForAgentAsync(AgentId.From(agentInfo.Id), cancellationToken).ConfigureAwait(false);
 
             if (!result.Success) {
                 var diag = BuildPlanCreationFailedDiagnostic(result.Error);
@@ -93,7 +93,7 @@ public partial class BuiltInAgentToolHandlers : ServiceEntity {
             }
 
             RecordAgentToolMetrics("plan", true);
-            return ToolResultBuilder.Success().WithText(await BuildAgentOutputAsync(agentInfo.Id, result.Output, cancellationToken).ConfigureAwait(false)).Build();
+            return ToolResultBuilder.Success().WithText(await BuildAgentOutputAsync(AgentId.From(agentInfo.Id), result.Output, cancellationToken).ConfigureAwait(false)).Build();
         } catch (Exception ex) {
             _logger?.LogError(ex, L.T(StringKey.PlanAgentErrorLog));
             RecordAgentToolMetrics("plan", false);
@@ -128,7 +128,7 @@ public partial class BuiltInAgentToolHandlers : ServiceEntity {
             };
 
             var agentInfo = await _agentService.SpawnAgentAsync(options, cancellationToken).ConfigureAwait(false);
-            var result = await _agentService.WaitForAgentAsync(agentInfo.Id, cancellationToken).ConfigureAwait(false);
+            var result = await _agentService.WaitForAgentAsync(AgentId.From(agentInfo.Id), cancellationToken).ConfigureAwait(false);
 
             if (!result.Success) {
                 var diag = BuildExploreFailedDiagnostic(result.Error);
@@ -139,7 +139,7 @@ public partial class BuiltInAgentToolHandlers : ServiceEntity {
             }
 
             RecordAgentToolMetrics("explore", true);
-            return ToolResultBuilder.Success().WithText(await BuildAgentOutputAsync(agentInfo.Id, result.Output, cancellationToken).ConfigureAwait(false)).Build();
+            return ToolResultBuilder.Success().WithText(await BuildAgentOutputAsync(AgentId.From(agentInfo.Id), result.Output, cancellationToken).ConfigureAwait(false)).Build();
         } catch (Exception ex) {
             _logger?.LogError(ex, L.T(StringKey.ExploreAgentErrorLog));
             RecordAgentToolMetrics("explore", false);
@@ -174,7 +174,7 @@ public partial class BuiltInAgentToolHandlers : ServiceEntity {
             };
 
             var agentInfo = await _agentService.SpawnAgentAsync(options, cancellationToken).ConfigureAwait(false);
-            var result = await _agentService.WaitForAgentAsync(agentInfo.Id, cancellationToken).ConfigureAwait(false);
+            var result = await _agentService.WaitForAgentAsync(AgentId.From(agentInfo.Id), cancellationToken).ConfigureAwait(false);
 
             if (!result.Success) {
                 var diag = BuildVerificationFailedDiagnostic(result.Error);
@@ -185,7 +185,7 @@ public partial class BuiltInAgentToolHandlers : ServiceEntity {
             }
 
             RecordAgentToolMetrics("verification", true);
-            return ToolResultBuilder.Success().WithText(await BuildAgentOutputAsync(agentInfo.Id, result.Output, cancellationToken).ConfigureAwait(false)).Build();
+            return ToolResultBuilder.Success().WithText(await BuildAgentOutputAsync(AgentId.From(agentInfo.Id), result.Output, cancellationToken).ConfigureAwait(false)).Build();
         } catch (Exception ex) {
             _logger?.LogError(ex, L.T(StringKey.VerificationAgentErrorLog));
             RecordAgentToolMetrics("verification", false);
@@ -218,7 +218,7 @@ public partial class BuiltInAgentToolHandlers : ServiceEntity {
             };
 
             var agentInfo = await _agentService.SpawnAgentAsync(options, cancellationToken).ConfigureAwait(false);
-            var result = await _agentService.WaitForAgentAsync(agentInfo.Id, cancellationToken).ConfigureAwait(false);
+            var result = await _agentService.WaitForAgentAsync(AgentId.From(agentInfo.Id), cancellationToken).ConfigureAwait(false);
 
             if (!result.Success) {
                 var diag = BuildGeneralTaskFailedDiagnostic(result.Error);
@@ -229,7 +229,7 @@ public partial class BuiltInAgentToolHandlers : ServiceEntity {
             }
 
             RecordAgentToolMetrics("general", true);
-            return ToolResultBuilder.Success().WithText(await BuildAgentOutputAsync(agentInfo.Id, result.Output, cancellationToken).ConfigureAwait(false)).Build();
+            return ToolResultBuilder.Success().WithText(await BuildAgentOutputAsync(AgentId.From(agentInfo.Id), result.Output, cancellationToken).ConfigureAwait(false)).Build();
         } catch (Exception ex) {
             _logger?.LogError(ex, L.T(StringKey.GeneralAgentErrorLog));
             RecordAgentToolMetrics("general", false);
@@ -271,7 +271,7 @@ public partial class BuiltInAgentToolHandlers : ServiceEntity {
             };
 
             var agentInfo = await _agentService.SpawnAgentAsync(options, cancellationToken).ConfigureAwait(false);
-            var result = await _agentService.WaitForAgentAsync(agentInfo.Id, cancellationToken).ConfigureAwait(false);
+            var result = await _agentService.WaitForAgentAsync(AgentId.From(agentInfo.Id), cancellationToken).ConfigureAwait(false);
 
             if (!result.Success) {
                 var diag = BuildGuideFailedDiagnostic(result.Error);
@@ -282,7 +282,7 @@ public partial class BuiltInAgentToolHandlers : ServiceEntity {
             }
 
             RecordAgentToolMetrics("guide", true);
-            return ToolResultBuilder.Success().WithText(await BuildAgentOutputAsync(agentInfo.Id, result.Output, cancellationToken).ConfigureAwait(false)).Build();
+            return ToolResultBuilder.Success().WithText(await BuildAgentOutputAsync(AgentId.From(agentInfo.Id), result.Output, cancellationToken).ConfigureAwait(false)).Build();
         } catch (Exception ex) {
             _logger?.LogError(ex, L.T(StringKey.GuideAgentErrorLog));
             RecordAgentToolMetrics("guide", false);
@@ -344,7 +344,7 @@ public partial class BuiltInAgentToolHandlers : ServiceEntity {
     /// <para>步3: L0+L3 固定阈值。步4: 接入 L2 自摘要。后续4: 动态预算 R = min(ctxMax/4, fallback)。</para>
     /// </summary>
 
-    private async Task<string> BuildAgentOutputAsync(string agentId, string output, CancellationToken cancellationToken) {
+    private async Task<string> BuildAgentOutputAsync(AgentId agentId, string output, CancellationToken cancellationToken) {
         if (_outputTruncator is null)
             return output;
 

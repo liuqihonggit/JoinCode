@@ -79,7 +79,7 @@ public sealed partial class AgentBackgroundSpawnMiddleware : ServiceEntity, IAge
         EmitAgentStarted(agent, context);
 
         // 有界同步等待：短任务照旧把结果还给主代理，长任务立刻交还句柄（ADR 0172 P4）
-        if (await TryAwaitCompletionAsync(agent.Id, ct).ConfigureAwait(false) is { } completed) {
+        if (await TryAwaitCompletionAsync(AgentId.From(agent.Id), ct).ConfigureAwait(false) is { } completed) {
             context.Result = BuildCompletedResult(agent, completed);
             return;
         }
@@ -134,7 +134,7 @@ public sealed partial class AgentBackgroundSpawnMiddleware : ServiceEntity, IAge
     /// <param name="agentId">子代理 ID</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>预算内完成则返回结果；否则返回 null</returns>
-    private async Task<JoinCode.Abstractions.Interfaces.AgentResult?> TryAwaitCompletionAsync(string agentId, CancellationToken ct) {
+    private async Task<JoinCode.Abstractions.Interfaces.AgentResult?> TryAwaitCompletionAsync(AgentId agentId, CancellationToken ct) {
         var budget = SyncWaitBudget;
         if (budget <= TimeSpan.Zero)
             return null;
@@ -178,7 +178,7 @@ public sealed partial class AgentBackgroundSpawnMiddleware : ServiceEntity, IAge
         var name = context.Name ?? agent.Variant?.ToValue() ?? "subagent";
         JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel.Current?.Emit(
             JoinCode.Abstractions.LLM.Chat.ChatStreamEvent.AgentStarted(
-                agent.Id,
+                AgentId.From(agent.Id),
                 name: name,
                 description: agent.Description,
                 role: agent.Role.ToValue()));

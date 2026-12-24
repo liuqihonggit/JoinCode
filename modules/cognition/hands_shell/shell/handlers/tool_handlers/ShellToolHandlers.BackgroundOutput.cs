@@ -36,11 +36,11 @@ public partial class ShellToolHandlers {
     /// </summary>
     internal static async Task<ToolResult> ReadBackgroundOutputAsync(
         ISystemActuatorRegistry registry,
-        string taskId,
+        TaskId taskId,
         bool? block,
         int? timeoutMs,
         CancellationToken cancellationToken) {
-        if (string.IsNullOrWhiteSpace(taskId)) {
+        if (taskId.IsEmpty) {
             var emptyDiag = BuildEmptyTaskIdDiagnostic();
             return ToolResultBuilder.Error().WithText(emptyDiag.FormattedMessage).WithDiagnostic(emptyDiag).Build();
         }
@@ -68,7 +68,7 @@ public partial class ShellToolHandlers {
     /// </summary>
     internal static async Task WaitForCompletionAsync(
         ISystemActuatorRegistry registry,
-        string taskId,
+        TaskId taskId,
         int timeoutMs,
         CancellationToken cancellationToken) {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

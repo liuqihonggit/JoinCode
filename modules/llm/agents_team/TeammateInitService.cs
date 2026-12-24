@@ -37,9 +37,9 @@ public sealed partial class TeammateInitService : ServiceEntity, ITeammateInitSe
     /// <param name="agentId">智能体标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>初始化上下文，团队不存在则返回 null</returns>
-    public async Task<TeammateInitContext?> BuildInitContextAsync(string teamId, string agentId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(teamId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+    public async Task<TeammateInitContext?> BuildInitContextAsync(TeamId teamId, AgentId agentId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(teamId.Value);
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
 
         var team = await _teamManager.GetTeamAsync(teamId, cancellationToken).ConfigureAwait(false);
         if (team is null) {
@@ -48,7 +48,7 @@ public sealed partial class TeammateInitService : ServiceEntity, ITeammateInitSe
         }
 
         var members = await _teamManager.GetTeamMembersAsync(teamId, cancellationToken).ConfigureAwait(false);
-        var otherMembers = members.Where(m => m != agentId).ToList();
+        var otherMembers = members.Where(m => m != agentId.Value).ToList();
         var allowedPaths = await _teamManager.GetTeamAllowedPathsAsync(teamId, cancellationToken).ConfigureAwait(false);
 
         return new TeammateInitContext {
@@ -58,7 +58,7 @@ public sealed partial class TeammateInitService : ServiceEntity, ITeammateInitSe
             TeamDescription = team.Description,
             OtherMembers = otherMembers,
             CoordinatorId = otherMembers.FirstOrDefault(),
-            LeadAgentId = team.LeadAgentId,
+            LeadAgentId = team.LeadAgentId?.Value,
             AllowedPaths = allowedPaths
         };
     }
@@ -71,9 +71,9 @@ public sealed partial class TeammateInitService : ServiceEntity, ITeammateInitSe
     /// <param name="sessionId">会话标识</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    public async Task InitializeTeammateHooksAsync(string teamId, string agentId, string sessionId, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(teamId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+    public async Task InitializeTeammateHooksAsync(TeamId teamId, AgentId agentId, string sessionId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(teamId.Value);
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
 
         if (_sessionHookManager is null) {
@@ -98,14 +98,14 @@ public sealed partial class TeammateInitService : ServiceEntity, ITeammateInitSe
     }
 
     private async Task<HookResult> HandleStopHookAsync(
-        string teamId, string agentId, HookInput input, CancellationToken ct) {
+        TeamId teamId, AgentId agentId, HookInput input, CancellationToken ct) {
         if (_messageBroker is null) {
             return HookResult.Success();
         }
 
         try {
             var team = await _teamManager.GetTeamAsync(teamId, ct).ConfigureAwait(false);
-            var teamName = team?.TeamName ?? teamId;
+            var teamName = team?.TeamName ?? teamId.Value;
 
             var idleNotification = new TeammateIdleNotification {
                 AgentId = agentId,
@@ -119,7 +119,7 @@ public sealed partial class TeammateInitService : ServiceEntity, ITeammateInitSe
                 TeammateInitJsonContext.Default.TeammateIdleNotification);
 
             var message = new CoordinatorAgentMessage {
-                FromAgentId = agentId,
+                FromAgentId = agentId.Value,
                 ToAgentId = AgentRole.Coordinator.ToValue(),
                 MessageType = JoinCode.Abstractions.Models.Agent.TeammateMessageType.IdleNotification.ToString(),
                 Content = serialized

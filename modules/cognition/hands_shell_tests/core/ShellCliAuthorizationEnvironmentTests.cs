@@ -14,7 +14,7 @@ public sealed class ShellCliAuthorizationEnvironmentTests {
 
     [Fact]
     public async Task GetEnvironmentOverrides_InjectsBrokerSessionVariables() {
-        var context = CreateContext("agent-shell", ["read"]);
+        var context = CreateContext(AgentId.From("agent-shell"), ["read"]);
         await using var actuator = new CmdSystemActuator(new PhysicalFileSystem());
 
         using (context.EnterScope()) {
@@ -29,7 +29,7 @@ public sealed class ShellCliAuthorizationEnvironmentTests {
 
     [Fact]
     public async Task GetEnvironmentOverrides_SameScope_ReusesSameSession() {
-        var context = CreateContext("agent-shell", ["read"]);
+        var context = CreateContext(AgentId.From("agent-shell"), ["read"]);
         await using var actuator = new CmdSystemActuator(new PhysicalFileSystem());
 
         using (context.EnterScope()) {
@@ -46,13 +46,13 @@ public sealed class ShellCliAuthorizationEnvironmentTests {
         await using var actuator = new CmdSystemActuator(new PhysicalFileSystem());
 
         string firstToken;
-        using (CreateContext("agent-a", ["read"]).EnterScope()) {
+        using (CreateContext(AgentId.From("agent-a"), ["read"]).EnterScope()) {
             var env = await actuator.GetEnvironmentOverridesAsync("echo a");
             firstToken = env[CliAuthorizationEnvironment.TokenVariable];
         }
 
         string secondToken;
-        using (CreateContext("agent-b", ["read"]).EnterScope()) {
+        using (CreateContext(AgentId.From("agent-b"), ["read"]).EnterScope()) {
             var env = await actuator.GetEnvironmentOverridesAsync("echo b");
             secondToken = env[CliAuthorizationEnvironment.TokenVariable];
         }
@@ -62,7 +62,7 @@ public sealed class ShellCliAuthorizationEnvironmentTests {
 
     [Fact]
     public async Task GetEnvironmentOverrides_InjectedScope_RestrictsBrokerToolDomain() {
-        var context = CreateContext("agent-tool-domain", ["todo_write"]);
+        var context = CreateContext(AgentId.From("agent-tool-domain"), ["todo_write"]);
         await using var actuator = new CmdSystemActuator(new PhysicalFileSystem());
 
         using (context.EnterScope()) {
@@ -83,7 +83,7 @@ public sealed class ShellCliAuthorizationEnvironmentTests {
         }
     }
 
-    private static SubAgentContext CreateContext(string agentId, string[] allowedTools) => new() {
+    private static SubAgentContext CreateContext(AgentId agentId, string[] allowedTools) => new() {
         AgentId = agentId,
         Role = AgentRole.Executor,
         Task = "authorization environment test",

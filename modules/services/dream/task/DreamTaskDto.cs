@@ -56,7 +56,7 @@ public sealed record DreamTaskDto {
     /// <returns>对应的 DTO 实例</returns>
     public static DreamTaskDto FromState(DreamTaskState state) {
         return new DreamTaskDto {
-            Id = state.Id,
+            Id = state.Id.Value,
             Status = state.Status.ToString(),
             Description = state.Description,
             StartTime = state.StartTime,
@@ -79,7 +79,7 @@ public sealed record DreamTaskDto {
     /// <returns>对应的状态对象</returns>
     public DreamTaskState ToState() {
         var state = new DreamTaskState {
-            Id = Id,
+            Id = TaskId.From(Id),
             Description = Description,
             StartTime = StartTime,
             EndTime = EndTime,

@@ -120,7 +120,7 @@ public sealed class BuildQueueRouter : BuildQueueBase {
             PendingCount = pendingCount,
             IsBuilding = buildingCount > 0,
             CurrentBuildId = currentBuild?.BuildId,
-            CurrentBuildAgentId = currentBuild?.Request.AgentId,
+            CurrentBuildAgentId = currentBuild is null ? null : currentBuild.Request.AgentId?.Value,
             RecentBuilds = _store.GetAllEntries()
                 .OrderByDescending(e => e.Request.SubmittedAt)
                 .Take(10)

@@ -106,7 +106,7 @@ public sealed class AgentToolContext {
     /// <summary>
     /// 代理 ID — 由流式执行中间件设置
     /// </summary>
-    public string? AgentId { get; set; }
+    public AgentId? AgentId { get; set; }
 
     /// <summary>
     /// 代理是否成功

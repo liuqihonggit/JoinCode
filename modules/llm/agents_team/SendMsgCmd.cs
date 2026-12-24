@@ -2,7 +2,7 @@ namespace Core.Agents.Coordinator;
 
 /// <summary>发送团队消息 — 对应 SendMessageAsync</summary>
 public sealed record SendMsgCmd(
-    string TeamId,
+    TeamId TeamId,
     string SenderId,
     string Content,
     string? MessageType,

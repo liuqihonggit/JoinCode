@@ -6,4 +6,4 @@ namespace JoinCode.Abstractions.Commands;
 public sealed record TaskGetCommand(
     [Required(ErrorMessage = "task_id 不能为空")]
     [StringLength(50, ErrorMessage = "任务ID过长")]
-    string TaskId);
+    TaskId TaskId);

@@ -123,7 +123,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
                 FlushPendingToolCalls();
                 _pending.Blocks.Add(new Cli.Output.SdkTextBlock { Text = content });
             } else if (_outputChannelManager is not null) {
-                _outputChannelManager.Write("main", "AI助手", content, JoinCode.Abstractions.Interfaces.AgentOutputChunkType.Text);
+                _outputChannelManager.Write(AgentId.From("main"), "AI助手", content, JoinCode.Abstractions.Interfaces.AgentOutputChunkType.Text);
             } else {
                 using var _ = TerminalHelper.SetColor(ConsoleColor.Cyan);
                 TerminalHelper.WriteRaw(content);
@@ -332,7 +332,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>任务开始 — NDJSON 模式输出 SdkTaskStartedMessage</summary>
-    public void OnTaskStarted(string taskId, string description, string? toolUseId = null, string? taskType = null, string? workflowName = null, string? prompt = null) {
+    public void OnTaskStarted(TaskId taskId, string description, string? toolUseId = null, string? taskType = null, string? workflowName = null, string? prompt = null) {
         if (_agentMode) {
             EnsureSystemInit();
             var msg = Cli.Output.SdkTaskStartedMessage.Create(_session.SessionId, taskId, description);
@@ -341,7 +341,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>任务进度 — NDJSON 模式输出 SdkTaskProgressMessage</summary>
-    public void OnTaskProgress(string taskId, string description, string? toolUseId = null, string? lastToolName = null, string? summary = null) {
+    public void OnTaskProgress(TaskId taskId, string description, string? toolUseId = null, string? lastToolName = null, string? summary = null) {
         if (_agentMode) {
             EnsureSystemInit();
             var msg = Cli.Output.SdkTaskProgressMessage.Create(_session.SessionId, taskId, description);
@@ -350,7 +350,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>任务完成通知 — NDJSON 模式输出 SdkTaskNotificationMessage</summary>
-    public void OnTaskNotification(string taskId, string status, string summary, string? toolUseId = null, string? outputFile = null) {
+    public void OnTaskNotification(TaskId taskId, string status, string summary, string? toolUseId = null, string? outputFile = null) {
         if (_agentMode) {
             EnsureSystemInit();
             var msg = Cli.Output.SdkTaskNotificationMessage.Create(_session.SessionId, taskId, status, summary);

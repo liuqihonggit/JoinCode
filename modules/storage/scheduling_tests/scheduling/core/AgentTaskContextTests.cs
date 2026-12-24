@@ -14,7 +14,7 @@ public class AgentTaskContextTests {
     [Fact]
     public void CreateContext_WithRequiredProperties_ShouldCreateSuccessfully() {
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 3,
             WorkScope = "测试工作范围",
@@ -24,7 +24,7 @@ public class AgentTaskContextTests {
         };
 
         context.Should().NotBeNull();
-        context.TaskId.Should().Be("task-001");
+        context.TaskId.Value.Should().Be("task-001");
         context.AgentIndex.Should().Be(0);
         context.TotalAgents.Should().Be(3);
         context.WorkScope.Should().Be("测试工作范围");
@@ -40,7 +40,7 @@ public class AgentTaskContextTests {
         var beforeCreation = DateTime.UtcNow.AddSeconds(-1);
 
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -61,7 +61,7 @@ public class AgentTaskContextTests {
     [Fact]
     public void CreateContext_DefaultPriority_ShouldBeZero() {
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -79,7 +79,7 @@ public class AgentTaskContextTests {
     [Fact]
     public void CreateContext_DefaultParentTaskId_ShouldBeNull() {
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -97,7 +97,7 @@ public class AgentTaskContextTests {
     [Fact]
     public void CreateContext_WithCustomPriority_ShouldSetCorrectly() {
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -116,17 +116,17 @@ public class AgentTaskContextTests {
     [Fact]
     public void CreateContext_WithParentTaskId_ShouldSetCorrectly() {
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
             TaskName = "任务",
             Description = "描述",
-            ParentTaskId = "parent-task-001",
+            ParentTaskId = TaskId.From("parent-task-001"),
             CancellationToken = CancellationToken.None
         };
 
-        context.ParentTaskId.Should().Be("parent-task-001");
+        context.ParentTaskId.Value.Value.Should().Be("parent-task-001");
     }
 
     #endregion
@@ -139,7 +139,7 @@ public class AgentTaskContextTests {
     [Fact]
     public void CreateSubContext_ShouldCreateValidSubContext() {
         var parentContext = new AgentTaskContext {
-            TaskId = "parent-001",
+            TaskId = TaskId.From("parent-001"),
             AgentIndex = 0,
             TotalAgents = 2,
             WorkScope = "父工作范围",
@@ -156,11 +156,11 @@ public class AgentTaskContextTests {
             "子工作范围");
 
         subContext.Should().NotBeNull();
-        subContext.TaskId.Should().Be("sub-001");
+        subContext.TaskId.Value.Should().Be("sub-001");
         subContext.TaskName.Should().Be("子任务");
         subContext.Description.Should().Be("子任务描述");
         subContext.WorkScope.Should().Be("子工作范围");
-        subContext.ParentTaskId.Should().Be("parent-001");
+        subContext.ParentTaskId!.Value.Value.Should().Be("parent-001");
         subContext.Priority.Should().Be(3);
     }
 
@@ -171,7 +171,7 @@ public class AgentTaskContextTests {
     public void CreateSubContext_ShouldInheritCancellationToken() {
         using var cts = new CancellationTokenSource();
         var parentContext = new AgentTaskContext {
-            TaskId = "parent-001",
+            TaskId = TaskId.From("parent-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -197,7 +197,7 @@ public class AgentTaskContextTests {
     [Fact]
     public void CreateSubContext_ShouldResetAgentIndexAndTotalAgents() {
         var parentContext = new AgentTaskContext {
-            TaskId = "parent-001",
+            TaskId = TaskId.From("parent-001"),
             AgentIndex = 2,
             TotalAgents = 5,
             WorkScope = "范围",
@@ -226,7 +226,7 @@ public class AgentTaskContextTests {
     [Fact]
     public void Metadata_SetAndGetValue_ShouldWorkCorrectly() {
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -247,7 +247,7 @@ public class AgentTaskContextTests {
     [Fact]
     public void GetMetadataValue_NonExistentKey_ShouldReturnDefault() {
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -267,7 +267,7 @@ public class AgentTaskContextTests {
     [Fact]
     public void GetMetadataValue_WithDefaultValue_ShouldReturnProvidedDefault() {
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -287,7 +287,7 @@ public class AgentTaskContextTests {
     [Fact]
     public void SetMetadataValue_UpdateExisting_ShouldUpdateValue() {
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -308,7 +308,7 @@ public class AgentTaskContextTests {
     [Fact]
     public void MetadataProperty_ShouldReturnCopyOfMetadata() {
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -335,7 +335,7 @@ public class AgentTaskContextTests {
     [InlineData("double-key", 3.14)]
     public void Metadata_DifferentTypes_ShouldWorkCorrectly(string key, object value) {
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -356,7 +356,7 @@ public class AgentTaskContextTests {
     [Fact]
     public void CreateSubContext_ShouldInheritParentMetadata() {
         var parentContext = new AgentTaskContext {
-            TaskId = "parent-001",
+            TaskId = TaskId.From("parent-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -387,7 +387,7 @@ public class AgentTaskContextTests {
     public void IsCancellationRequested_WhenNotCancelled_ShouldReturnFalse() {
         using var cts = new CancellationTokenSource();
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -407,7 +407,7 @@ public class AgentTaskContextTests {
     public void IsCancellationRequested_WhenCancelled_ShouldReturnTrue() {
         using var cts = new CancellationTokenSource();
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -429,7 +429,7 @@ public class AgentTaskContextTests {
     public void ThrowIfCancellationRequested_WhenNotCancelled_ShouldNotThrow() {
         using var cts = new CancellationTokenSource();
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -451,7 +451,7 @@ public class AgentTaskContextTests {
     public void ThrowIfCancellationRequested_WhenCancelled_ShouldThrow() {
         using var cts = new CancellationTokenSource();
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -475,7 +475,7 @@ public class AgentTaskContextTests {
     public void Cancel_ShouldCancelTask() {
         using var cts = new CancellationTokenSource();
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -498,7 +498,7 @@ public class AgentTaskContextTests {
         var fakeTime = new FakeTimeProvider();
         using var cts = new CancellationTokenSource(TimeSpan.FromHours(1), fakeTime);
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -524,7 +524,7 @@ public class AgentTaskContextTests {
         using var cts1 = new CancellationTokenSource();
         using var cts2 = new CancellationTokenSource();
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -548,7 +548,7 @@ public class AgentTaskContextTests {
         using var cts1 = new CancellationTokenSource();
         using var cts2 = new CancellationTokenSource();
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -572,7 +572,7 @@ public class AgentTaskContextTests {
     public void CreateLinkedToken_WithNullSource_ShouldReturnAdditionalToken() {
         using var cts = new CancellationTokenSource();
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -597,7 +597,7 @@ public class AgentTaskContextTests {
     [Fact]
     public void AgentTaskContext_ShouldImplementIAgentTaskContext() {
         var context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",
@@ -615,25 +615,25 @@ public class AgentTaskContextTests {
     [Fact]
     public void IAgentTaskContext_ShouldAllowPropertyAccess() {
         IAgentTaskContext context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 1,
             TotalAgents = 3,
             WorkScope = "工作范围",
             TaskName = "任务名称",
             Description = "任务描述",
             Priority = 5,
-            ParentTaskId = "parent-001",
+            ParentTaskId = TaskId.From("parent-001"),
             CancellationToken = CancellationToken.None
         };
 
-        context.TaskId.Should().Be("task-001");
+        context.TaskId.Value.Should().Be("task-001");
         context.AgentIndex.Should().Be(1);
         context.TotalAgents.Should().Be(3);
         context.WorkScope.Should().Be("工作范围");
         context.TaskName.Should().Be("任务名称");
         context.Description.Should().Be("任务描述");
         context.Priority.Should().Be(5);
-        context.ParentTaskId.Should().Be("parent-001");
+        context.ParentTaskId!.Value.Value.Should().Be("parent-001");
     }
 
     /// <summary>
@@ -642,7 +642,7 @@ public class AgentTaskContextTests {
     [Fact]
     public void IAgentTaskContext_ShouldAllowMetadataOperations() {
         IAgentTaskContext context = new AgentTaskContext {
-            TaskId = "task-001",
+            TaskId = TaskId.From("task-001"),
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = "范围",

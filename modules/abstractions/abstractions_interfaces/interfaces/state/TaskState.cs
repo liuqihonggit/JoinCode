@@ -7,7 +7,7 @@ public sealed record TaskState {
     /// <summary>
     /// 任务 ID
     /// </summary>
-    public string TaskId { get; init; } = string.Empty;
+    public TaskId TaskId { get; init; } = JoinCode.Abstractions.Ids.TaskId.Empty;
 
     /// <summary>
     /// 任务名称
@@ -27,7 +27,7 @@ public sealed record TaskState {
     /// <summary>
     /// 所属 Agent ID
     /// </summary>
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
 
     /// <summary>
     /// 父任务 ID

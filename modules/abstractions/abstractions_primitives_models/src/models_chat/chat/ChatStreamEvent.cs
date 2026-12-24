@@ -98,7 +98,7 @@ public sealed class ChatStreamEvent {
     /// 子代理 ID — 非 null 表示该事件是子代理内部活动（GUI 按此路由到 SubAgentRunTracker），
     /// 对齐 TS onProgress 附着 toolUseID 的模式；主对话事件此字段为 null
     /// </summary>
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
 
     /// <summary>子代理显示名（如 "explore"）— 仅 AgentStarted 事件携带</summary>
     public string? AgentName { get; init; }
@@ -197,7 +197,7 @@ public sealed class ChatStreamEvent {
     /// <summary>
     /// 子代理启动事件 — 携带身份元数据（名称/描述/角色），GUI 据此创建运行卡片
     /// </summary>
-    public static ChatStreamEvent AgentStarted(string agentId, string? name = null, string? description = null, string? role = null) => new() {
+    public static ChatStreamEvent AgentStarted(AgentId agentId, string? name = null, string? description = null, string? role = null) => new() {
         Type = ChatStreamEventType.AgentStarted,
         AgentId = agentId,
         AgentName = name,
@@ -209,7 +209,7 @@ public sealed class ChatStreamEvent {
     /// 子代理结束事件 — 携带成功标记/执行时长/token 用量/最终输出，GUI 定格统计卡片
     /// </summary>
     public static ChatStreamEvent AgentFinished(
-        string agentId, bool success, long? executionTimeMs = null, TokenUsage? usage = null, string? finalOutput = null) => new() {
+        AgentId agentId, bool success, long? executionTimeMs = null, TokenUsage? usage = null, string? finalOutput = null) => new() {
             Type = ChatStreamEventType.AgentFinished,
             AgentId = agentId,
             AgentSuccess = success,
@@ -249,10 +249,10 @@ public sealed class ChatStreamEvent {
             ChatStreamEventType.TimingSummary => onTimingSummary(Content ?? ""),
             ChatStreamEventType.Complete => onDone(Usage, ModelId),
             ChatStreamEventType.AgentStarted => onAgentStarted is not null
-                ? onAgentStarted(AgentId ?? string.Empty)
+                ? onAgentStarted(AgentId?.Value ?? string.Empty)
                 : throw new InvalidOperationException($"AgentStarted 事件需要 {nameof(onAgentStarted)} 回调"),
             ChatStreamEventType.AgentFinished => onAgentFinished is not null
-                ? onAgentFinished(AgentId ?? string.Empty, AgentSuccess)
+                ? onAgentFinished(AgentId?.Value ?? string.Empty, AgentSuccess)
                 : throw new InvalidOperationException($"AgentFinished 事件需要 {nameof(onAgentFinished)} 回调"),
             ChatStreamEventType.SteerInput => onSteerInput is not null
                 ? onSteerInput(Content ?? string.Empty)
@@ -305,10 +305,10 @@ public sealed class ChatStreamEvent {
             break;
             // Agent 事件在未提供回调时静默忽略 — 保证既有消费方（AskClarifyCommand/SessionController）零改动兼容
             case ChatStreamEventType.AgentStarted:
-            onAgentStarted?.Invoke(AgentId ?? string.Empty);
+            onAgentStarted?.Invoke(AgentId?.Value ?? string.Empty);
             break;
             case ChatStreamEventType.AgentFinished:
-            onAgentFinished?.Invoke(AgentId ?? string.Empty, AgentSuccess);
+            onAgentFinished?.Invoke(AgentId?.Value ?? string.Empty, AgentSuccess);
             break;
             // 轮内注入在未提供回调时静默忽略 — 既有 CLI 消费方（未启用 steer）零改动
             case ChatStreamEventType.SteerInput:

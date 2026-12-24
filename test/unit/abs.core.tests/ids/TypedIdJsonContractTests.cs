@@ -1,0 +1,282 @@
+namespace Abs.Tests.Ids;
+
+/// <summary>
+/// 强类型 ID 的 JSON 线上契约 — 必须与历史裸字符串字段兼容（AOT 源码生成上下文）。
+/// </summary>
+public sealed class TypedIdJsonContractTests {
+    internal sealed record PaneRef {
+        public PaneId PaneId { get; init; }
+        public PaneId? OptionalPaneId { get; init; }
+    }
+
+    [Fact]
+    public void PaneId_Serializes_AsBareString() {
+        var dto = new PaneRef { PaneId = PaneId.From("%1") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.PaneRef);
+        json.Should().Be("""{"paneId":"%1","optionalPaneId":null}""");
+    }
+
+    [Fact]
+    public void PaneId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"paneId":"%2","optionalPaneId":"iterm2-3"}""", PaneIdTestJsonContext.Default.PaneRef);
+        dto.Should().NotBeNull();
+        dto.PaneId.Should().Be(PaneId.From("%2"));
+        dto.OptionalPaneId.Should().Be(PaneId.From("iterm2-3"));
+    }
+
+    [Fact]
+    public void PaneId_Null_Deserializes_ToEmpty() {
+        var dto = JsonSerializer.Deserialize("""{"paneId":null}""", PaneIdTestJsonContext.Default.PaneRef);
+        dto.Should().NotBeNull();
+        dto.PaneId.IsEmpty.Should().BeTrue();
+        dto.PaneId.Should().Be(PaneId.Empty);
+    }
+
+    [Fact]
+    public void PaneId_NullAndEmpty_AreEquivalent() {
+        PaneId.From(null).Should().Be(PaneId.Empty);
+        PaneId.From("").Should().Be(PaneId.Empty);
+        PaneId.Parse("%3").Value.Should().Be("%3");
+        PaneId.TryParse(null, out _).Should().BeFalse();
+        PaneId.TryParse("%4", out var parsed).Should().BeTrue();
+        parsed.Value.Should().Be("%4");
+    }
+
+    internal sealed record GoalRef {
+        public GoalId GoalId { get; init; }
+        public GoalId? OptionalGoalId { get; init; }
+    }
+
+    [Fact]
+    public void GoalId_Serializes_AsBareString() {
+        var dto = new GoalRef { GoalId = GoalId.From("goal_0001_20261224") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.GoalRef);
+        json.Should().Be("""{"goalId":"goal_0001_20261224","optionalGoalId":null}""");
+    }
+
+    [Fact]
+    public void GoalId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"goalId":"g1","optionalGoalId":"goal_0002_20261224"}""", PaneIdTestJsonContext.Default.GoalRef);
+        dto.Should().NotBeNull();
+        dto.GoalId.Should().Be(GoalId.From("g1"));
+        dto.OptionalGoalId.Should().Be(GoalId.From("goal_0002_20261224"));
+    }
+
+    [Fact]
+    public void GoalId_Null_Deserializes_ToEmpty() {
+        var dto = JsonSerializer.Deserialize("""{"goalId":null}""", PaneIdTestJsonContext.Default.GoalRef);
+        dto.Should().NotBeNull();
+        dto.GoalId.IsEmpty.Should().BeTrue();
+        dto.GoalId.Should().Be(GoalId.Empty);
+    }
+
+    [Fact]
+    public void GoalId_NullAndEmpty_AreEquivalent() {
+        GoalId.From(null).Should().Be(GoalId.Empty);
+        GoalId.From("").Should().Be(GoalId.Empty);
+        GoalId.Parse("g2").Value.Should().Be("g2");
+        GoalId.TryParse(null, out _).Should().BeFalse();
+        GoalId.TryParse("g3", out var parsed).Should().BeTrue();
+        parsed.Value.Should().Be("g3");
+    }
+
+    internal sealed record TeammateRef {
+        public TeammateId TeammateId { get; init; }
+        public TeammateId? OptionalTeammateId { get; init; }
+    }
+
+    [Fact]
+    public void TeammateId_Serializes_AsBareString() {
+        var dto = new TeammateRef { TeammateId = TeammateId.From("teammate-abc") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.TeammateRef);
+        json.Should().Be("""{"teammateId":"teammate-abc","optionalTeammateId":null}""");
+    }
+
+    [Fact]
+    public void TeammateId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"teammateId":"teammate-1","optionalTeammateId":"teammate-2"}""", PaneIdTestJsonContext.Default.TeammateRef);
+        dto.Should().NotBeNull();
+        dto.TeammateId.Should().Be(TeammateId.From("teammate-1"));
+        dto.OptionalTeammateId.Should().Be(TeammateId.From("teammate-2"));
+    }
+
+    [Fact]
+    public void TeammateId_Null_Deserializes_ToEmpty() {
+        var dto = JsonSerializer.Deserialize("""{"teammateId":null}""", PaneIdTestJsonContext.Default.TeammateRef);
+        dto.Should().NotBeNull();
+        dto.TeammateId.IsEmpty.Should().BeTrue();
+        dto.TeammateId.Should().Be(TeammateId.Empty);
+    }
+
+    [Fact]
+    public void TeammateId_NullAndEmpty_AreEquivalent() {
+        TeammateId.From(null).Should().Be(TeammateId.Empty);
+        TeammateId.From("").Should().Be(TeammateId.Empty);
+        TeammateId.Parse("teammate-x").Value.Should().Be("teammate-x");
+        TeammateId.TryParse(null, out _).Should().BeFalse();
+        TeammateId.TryParse("teammate-y", out var parsed).Should().BeTrue();
+        parsed.Value.Should().Be("teammate-y");
+    }
+
+    internal sealed record ForkRef {
+        public ForkId ForkId { get; init; }
+        public ForkId? OptionalForkId { get; init; }
+    }
+
+    [Fact]
+    public void ForkId_Serializes_AsBareString() {
+        var dto = new ForkRef { ForkId = ForkId.From("fork-abc") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.ForkRef);
+        json.Should().Be("""{"forkId":"fork-abc","optionalForkId":null}""");
+    }
+
+    [Fact]
+    public void ForkId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"forkId":"fork-1","optionalForkId":"fork-2"}""", PaneIdTestJsonContext.Default.ForkRef);
+        dto.Should().NotBeNull();
+        dto.ForkId.Should().Be(ForkId.From("fork-1"));
+        dto.OptionalForkId.Should().Be(ForkId.From("fork-2"));
+    }
+
+    [Fact]
+    public void ForkId_Null_Deserializes_ToEmpty() {
+        var dto = JsonSerializer.Deserialize("""{"forkId":null}""", PaneIdTestJsonContext.Default.ForkRef);
+        dto.Should().NotBeNull();
+        dto.ForkId.IsEmpty.Should().BeTrue();
+        dto.ForkId.Should().Be(ForkId.Empty);
+    }
+
+    [Fact]
+    public void ForkId_NullAndEmpty_AreEquivalent() {
+        ForkId.From(null).Should().Be(ForkId.Empty);
+        ForkId.From("").Should().Be(ForkId.Empty);
+        ForkId.Parse("fork-x").Value.Should().Be("fork-x");
+        ForkId.TryParse(null, out _).Should().BeFalse();
+        ForkId.TryParse("fork-y", out var parsed).Should().BeTrue();
+        parsed.Value.Should().Be("fork-y");
+    }
+
+    internal sealed record TeamRef {
+        public TeamId TeamId { get; init; }
+        public TeamId? OptionalTeamId { get; init; }
+    }
+
+    [Fact]
+    public void TeamId_Serializes_AsBareString() {
+        var dto = new TeamRef { TeamId = TeamId.From("team-abc") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.TeamRef);
+        json.Should().Be("""{"teamId":"team-abc","optionalTeamId":null}""");
+    }
+
+    [Fact]
+    public void TeamId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"teamId":"team-1","optionalTeamId":"team-2"}""", PaneIdTestJsonContext.Default.TeamRef);
+        dto.Should().NotBeNull();
+        dto.TeamId.Should().Be(TeamId.From("team-1"));
+        dto.OptionalTeamId.Should().Be(TeamId.From("team-2"));
+    }
+
+    [Fact]
+    public void TeamId_Null_Deserializes_ToEmpty() {
+        var dto = JsonSerializer.Deserialize("""{"teamId":null}""", PaneIdTestJsonContext.Default.TeamRef);
+        dto.Should().NotBeNull();
+        dto.TeamId.IsEmpty.Should().BeTrue();
+        dto.TeamId.Should().Be(TeamId.Empty);
+    }
+
+    [Fact]
+    public void TeamId_NullAndEmpty_AreEquivalent() {
+        TeamId.From(null).Should().Be(TeamId.Empty);
+        TeamId.From("").Should().Be(TeamId.Empty);
+        TeamId.Parse("team-x").Value.Should().Be("team-x");
+        TeamId.TryParse(null, out _).Should().BeFalse();
+        TeamId.TryParse("team-y", out var parsed).Should().BeTrue();
+        parsed.Value.Should().Be("team-y");
+    }
+
+    internal sealed record TaskRef {
+        public TaskId TaskId { get; init; }
+        public TaskId? OptionalTaskId { get; init; }
+    }
+
+    [Fact]
+    public void TaskId_Serializes_AsBareString() {
+        var dto = new TaskRef { TaskId = TaskId.From("task-abc") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.TaskRef);
+        json.Should().Be("""{"taskId":"task-abc","optionalTaskId":null}""");
+    }
+
+    [Fact]
+    public void TaskId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"taskId":"task-1","optionalTaskId":"task-2"}""", PaneIdTestJsonContext.Default.TaskRef);
+        dto.Should().NotBeNull();
+        dto.TaskId.Should().Be(TaskId.From("task-1"));
+        dto.OptionalTaskId.Should().Be(TaskId.From("task-2"));
+    }
+
+    [Fact]
+    public void TaskId_Null_Deserializes_ToEmpty() {
+        var dto = JsonSerializer.Deserialize("""{"taskId":null}""", PaneIdTestJsonContext.Default.TaskRef);
+        dto.Should().NotBeNull();
+        dto.TaskId.IsEmpty.Should().BeTrue();
+        dto.TaskId.Should().Be(TaskId.Empty);
+    }
+
+    [Fact]
+    public void TaskId_NullAndEmpty_AreEquivalent() {
+        TaskId.From(null).Should().Be(TaskId.Empty);
+        TaskId.From("").Should().Be(TaskId.Empty);
+        TaskId.Parse("task-x").Value.Should().Be("task-x");
+        TaskId.TryParse(null, out _).Should().BeFalse();
+        TaskId.TryParse("task-y", out var parsed).Should().BeTrue();
+        parsed.Value.Should().Be("task-y");
+    }
+
+    internal sealed record AgentRef {
+        public AgentId AgentId { get; init; }
+        public AgentId? OptionalAgentId { get; init; }
+    }
+
+    [Fact]
+    public void AgentId_Serializes_AsBareString() {
+        var dto = new AgentRef { AgentId = AgentId.From("agent-abc") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.AgentRef);
+        json.Should().Be("""{"agentId":"agent-abc","optionalAgentId":null}""");
+    }
+
+    [Fact]
+    public void AgentId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"agentId":"agent-1","optionalAgentId":"agent-2"}""", PaneIdTestJsonContext.Default.AgentRef);
+        dto.Should().NotBeNull();
+        dto.AgentId.Should().Be(AgentId.From("agent-1"));
+        dto.OptionalAgentId.Should().Be(AgentId.From("agent-2"));
+    }
+
+    [Fact]
+    public void AgentId_Null_Deserializes_ToEmpty() {
+        var dto = JsonSerializer.Deserialize("""{"agentId":null}""", PaneIdTestJsonContext.Default.AgentRef);
+        dto.Should().NotBeNull();
+        dto.AgentId.IsEmpty.Should().BeTrue();
+        dto.AgentId.Should().Be(AgentId.Empty);
+    }
+
+    [Fact]
+    public void AgentId_NullAndEmpty_AreEquivalent() {
+        AgentId.From(null).Should().Be(AgentId.Empty);
+        AgentId.From("").Should().Be(AgentId.Empty);
+        AgentId.Parse("agent-x").Value.Should().Be("agent-x");
+        AgentId.TryParse(null, out _).Should().BeFalse();
+        AgentId.TryParse("agent-y", out var parsed).Should().BeTrue();
+        parsed.Value.Should().Be("agent-y");
+    }
+}
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(TypedIdJsonContractTests.PaneRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.GoalRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.TeammateRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ForkRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.TeamRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.TaskRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.AgentRef))]
+internal partial class PaneIdTestJsonContext : JsonSerializerContext;

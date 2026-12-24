@@ -6,4 +6,4 @@ namespace JoinCode.Abstractions.Commands;
 public sealed record TeamGetCommand(
     [Required(ErrorMessage = "team_id 不能为空")]
     [StringLength(50, ErrorMessage = "团队ID过长")]
-    string TeamId);
+    TeamId TeamId);

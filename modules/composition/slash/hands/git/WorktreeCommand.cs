@@ -228,9 +228,9 @@ public sealed class WorktreeCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"智能体: {agentId}");
         TerminalHelper.WriteLine($"强制模式: {(force ? "是" : "否")}\n");
 
-        var session = await worktreeService.GetSessionAsync(agentId).ConfigureAwait(false);
+        var session = await worktreeService.GetSessionAsync(AgentId.From(agentId)).ConfigureAwait(false);
         if (session is null) {
-            if (await TryRemoveUnrecordedWorktreeAsync(context, worktreeService, agentId).ConfigureAwait(false)) {
+            if (await TryRemoveUnrecordedWorktreeAsync(context, worktreeService, AgentId.From(agentId)).ConfigureAwait(false)) {
                 return;
             }
 
@@ -247,7 +247,7 @@ public sealed class WorktreeCommand : ChatCommandBase {
             force = true;
         }
 
-        var result = await worktreeService.RemoveAgentWorktreeAsync(agentId, force, context.CancellationToken).ConfigureAwait(false);
+        var result = await worktreeService.RemoveAgentWorktreeAsync(AgentId.From(agentId), force, context.CancellationToken).ConfigureAwait(false);
 
         if (result.Success) {
             TerminalHelper.WriteLine($"{TerminalColors.Success}成功移除 worktree{(result.Forced ? " (强制)" : "")}{AnsiStyleEnumConstants.Reset}");
@@ -262,7 +262,7 @@ public sealed class WorktreeCommand : ChatCommandBase {
     /// <summary>
     /// 尝试移除未记录的 worktree 目录；返回 true 表示已移除并应直接返回，false 表示未处理。
     /// </summary>
-    private async Task<bool> TryRemoveUnrecordedWorktreeAsync(ChatCommandContext context, IAgentWorktreeService worktreeService, string agentId) {
+    private async Task<bool> TryRemoveUnrecordedWorktreeAsync(ChatCommandContext context, IAgentWorktreeService worktreeService, AgentId agentId) {
         var gitRoot = await worktreeService.FindGitRootAsync(context.GetCommandServices().FileSystem.GetCurrentDirectory()).ConfigureAwait(false);
         if (string.IsNullOrEmpty(gitRoot)) return false;
 
@@ -297,7 +297,7 @@ public sealed class WorktreeCommand : ChatCommandBase {
         TerminalHelper.WriteLine("=== 创建 Worktree ===");
         TerminalHelper.WriteLine($"智能体: {agentId}\n");
 
-        var result = await worktreeService.CreateAgentWorktreeAsync(agentId, null, null, context.CancellationToken).ConfigureAwait(false);
+        var result = await worktreeService.CreateAgentWorktreeAsync(AgentId.From(agentId), null, null, context.CancellationToken).ConfigureAwait(false);
 
         if (result.Success) {
             var session = result.Session
@@ -332,7 +332,7 @@ public sealed class WorktreeCommand : ChatCommandBase {
         TerminalHelper.WriteLine("=== Worktree 状态 ===\n");
 
         if (!string.IsNullOrEmpty(agentId)) {
-            var session = await worktreeService.GetSessionAsync(agentId).ConfigureAwait(false);
+            var session = await worktreeService.GetSessionAsync(AgentId.From(agentId)).ConfigureAwait(false);
             if (session is null) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}未找到智能体 '{agentId}' 的 worktree{AnsiStyleEnumConstants.Reset}");
                 return;

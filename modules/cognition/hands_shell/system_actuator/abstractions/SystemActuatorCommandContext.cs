@@ -18,7 +18,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     private static readonly int SizeWatchdogIntervalMs = FeatureFlagCatalog.GetInt("SystemActuatorCommandContext.SizeWatchdogIntervalMs"); // yaml默认 5_000
 
     /// <summary>任务唯一标识（自动生成）</summary>
-    public string TaskId { get; } = TaskIdGenerator.GenerateTaskId(TaskType.LocalBash);
+    public TaskId TaskId { get; } = TaskId.From(TaskIdGenerator.GenerateTaskId(TaskType.LocalBash));
     /// <summary>命令当前状态</summary>
     public SystemActuatorCommandStatus Status => _run.Status;
     /// <summary>命令执行结果任务 — 前台等待用：进程退出、被杀死，或转后台时立刻完成</summary>
@@ -163,7 +163,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     }
 
     private static string? RegisterToolLifecycle(
-        Process process, string command, string workingDirectory, SessionToolMap? toolMap, string? agentId) {
+        Process process, string command, string workingDirectory, SessionToolMap? toolMap, AgentId? agentId) {
         if (toolMap is null) {
             return null;
         }
@@ -198,7 +198,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// 转后台即交权：前台等待（<see cref="ResultTask"/>）立刻以"已后台化"结果完成，进程继续跑，
     /// 真实退出结果走 <see cref="ExitTask"/>。ADR 0172：到期不再执刑，只交权。
     /// </summary>
-    public bool Background(string taskId) => BackgroundInternal(taskId, byUser: false);
+    public bool Background(TaskId taskId) => BackgroundInternal(taskId, byUser: false);
 
     /// <summary>
     /// 转后台内部实现 — 区分触发来源（用户手动 / 执行层到期）
@@ -206,10 +206,10 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// <param name="taskId">后台任务 ID</param>
     /// <param name="byUser">是否由用户手动触发</param>
     /// <returns>成功转后台返回 true；命令非 Running 状态返回 false</returns>
-    private bool BackgroundInternal(string taskId, bool byUser) {
+    private bool BackgroundInternal(TaskId taskId, bool byUser) {
         if (_run.Status != SystemActuatorCommandStatus.Running) return false;
 
-        _run.BackgroundTaskId = taskId;
+        _run.BackgroundTaskId = taskId.Value;
         _run.Status = SystemActuatorCommandStatus.Backgrounded;
         _run.IsForeground = false;
 
@@ -222,7 +222,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
 
         // ADR 0172 终止面：把句柄回填进生命周期条目，"到期待决"事件才能带上可兑换的 task_id
         if (_config.ToolMap is not null && _config.InstanceKey is not null)
-            _config.ToolMap.TrySetBackgroundTaskId(_config.InstanceKey, taskId);
+            _config.ToolMap.TrySetBackgroundTaskId(_config.InstanceKey, taskId.Value);
 
         // 前台等待立刻结束，交还句柄；进程仍在跑，最终结果由 ExitTask 承载
         _completion.Result.TrySetResult(new SystemActuatorExecutionResult {
@@ -230,13 +230,13 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
             Stderr = _outputCollector.GetCurrentStderr(),
             ExitCode = null,
             Interrupted = false,
-            BackgroundTaskId = taskId,
+            BackgroundTaskId = taskId.Value,
             BackgroundedByUser = byUser,
             AssistantAutoBackgrounded = !byUser,
             ExecutionTime = _stopwatch.Elapsed,
         });
 
-        Backgrounded?.Invoke(this, taskId);
+        Backgrounded?.Invoke(this, taskId.Value);
 
         return true;
     }
@@ -269,7 +269,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
 
                 var outputLength = ctx._outputCollector.GetCurrentStdoutLength();
                 if (outputLength > SystemActuatorExecutionResult.MaxPersistedSizeBytes) {
-                    ctx._config.Logger?.LogWarning("任务输出超过硬上限，强制杀死: {TaskId}, Size={Size}", ctx._run.BackgroundTaskId ?? ctx.TaskId, outputLength);
+                    ctx._config.Logger?.LogWarning("任务输出超过硬上限，强制杀死: {TaskId}, Size={Size}", ctx._run.BackgroundTaskId ?? ctx.TaskId.Value, outputLength);
                     ctx.Kill();
                 }
             }

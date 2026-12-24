@@ -295,7 +295,7 @@ public sealed partial class GoalEngine {
                 continue;
             var blocked = node.IsBlocked ? " [已屏蔽]" : string.Empty;
             var reason = string.IsNullOrWhiteSpace(node.StopReason) ? string.Empty : $" | 原因: {node.StopReason}";
-            lines.Add($"#{i + 1} [{StatusText(node.Status)}]{blocked} {node.NodeId} — {node.Title} | agent={node.AgentId ?? "-"} | 轮次={node.TurnsCompleted} | 快照={node.ConversationSnapshot.Count}条{reason}");
+            lines.Add($"#{i + 1} [{StatusText(node.Status)}]{blocked} {node.NodeId} — {node.Title} | agent={node.AgentId?.Value ?? "-"} | 轮次={node.TurnsCompleted} | 快照={node.ConversationSnapshot.Count}条{reason}");
         }
         return string.Join("\n", lines);
     }

@@ -16,34 +16,34 @@ public interface ITeammateReconnectService {
     /// <param name="teamId">团队标识。</param>
     /// <param name="agentId">Agent 标识。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    Task<ReconnectResult> ReconnectTeammateAsync(string teamId, string agentId, CancellationToken cancellationToken = default);
+    Task<ReconnectResult> ReconnectTeammateAsync(TeamId teamId, AgentId agentId, CancellationToken cancellationToken = default);
 
     /// <summary>重连团队中所有已断开的队友。</summary>
     /// <param name="teamId">团队标识。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    Task<ReconnectResult> ReconnectAllDisconnectedAsync(string teamId, CancellationToken cancellationToken = default);
+    Task<ReconnectResult> ReconnectAllDisconnectedAsync(TeamId teamId, CancellationToken cancellationToken = default);
 }
 
 public sealed class TeamContext {
     /// <summary>获取团队名称。</summary>
     public required string TeamName { get; init; }
     /// <summary>获取团队标识。</summary>
-    public required string TeamId { get; init; }
+    public required TeamId TeamId { get; init; }
     /// <summary>获取主 Agent 标识。</summary>
-    public string? LeadAgentId { get; init; }
+    public AgentId? LeadAgentId { get; init; }
     /// <summary>获取自身 Agent 标识。</summary>
-    public string? SelfAgentId { get; init; }
+    public AgentId? SelfAgentId { get; init; }
     /// <summary>获取自身 Agent 名称。</summary>
     public string? SelfAgentName { get; init; }
     /// <summary>获取是否为主 Agent。</summary>
     public bool IsLeader { get; init; }
     /// <summary>获取队友字典（AgentId → 队友条目）。</summary>
-    public Dictionary<string, ReconnectTeammateEntry> Teammates { get; init; } = new(StringComparer.Ordinal);
+    public Dictionary<AgentId, ReconnectTeammateEntry> Teammates { get; init; } = new();
 }
 
 public sealed class ReconnectTeammateEntry {
     /// <summary>获取 Agent 标识。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>获取队友名称。</summary>
     public required string Name { get; init; }
     /// <summary>获取颜色标识。</summary>
@@ -60,7 +60,7 @@ public sealed class ReconnectTeammateEntry {
 
 public sealed class ReconnectResult {
     /// <summary>获取 Agent 标识。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>获取重连状态。</summary>
     public required ReconnectStatus Status { get; init; }
     /// <summary>获取尝试次数。</summary>

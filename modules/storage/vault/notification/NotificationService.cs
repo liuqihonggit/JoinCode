@@ -55,14 +55,14 @@ public partial class NotificationService : ServiceEntity, INotificationService {
     }
 
     /// <inheritdoc />
-    public async Task NotifyTaskCompletedAsync(string taskId, string description, bool success, CancellationToken cancellationToken = default) {
+    public async Task NotifyTaskCompletedAsync(TaskId taskId, string description, bool success, CancellationToken cancellationToken = default) {
         var title = success ? L.T(StringKey.VaultTaskCompleted) : L.T(StringKey.VaultTaskFailed);
         var msg = $"[{taskId}] {description}";
         await NotifyAsync(title, msg, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public async Task NotifyAgentMessageAsync(string agentId, string agentName, string message, CancellationToken cancellationToken = default) {
+    public async Task NotifyAgentMessageAsync(AgentId agentId, string agentName, string message, CancellationToken cancellationToken = default) {
         var title = L.T(StringKey.VaultAgentMessage, agentName);
         var displayMessage = $"[{agentId}] {message}";
         await NotifyAsync(title, displayMessage, cancellationToken).ConfigureAwait(false);
@@ -150,14 +150,14 @@ public partial class ConsoleNotificationService : INotificationService {
     }
 
     /// <inheritdoc />
-    public Task NotifyTaskCompletedAsync(string taskId, string description, bool success, CancellationToken cancellationToken = default) {
+    public Task NotifyTaskCompletedAsync(TaskId taskId, string description, bool success, CancellationToken cancellationToken = default) {
         var title = success ? L.T(StringKey.VaultTaskCompleted) : L.T(StringKey.VaultTaskFailed);
         var message = $"[{taskId}] {description}";
         return NotifyAsync(title, message, cancellationToken);
     }
 
     /// <inheritdoc />
-    public Task NotifyAgentMessageAsync(string agentId, string agentName, string message, CancellationToken cancellationToken = default) {
+    public Task NotifyAgentMessageAsync(AgentId agentId, string agentName, string message, CancellationToken cancellationToken = default) {
         var title = L.T(StringKey.VaultAgentMessage, agentName);
         var displayMessage = $"[{agentId}] {message}";
         return NotifyAsync(title, displayMessage, cancellationToken);

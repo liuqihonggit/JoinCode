@@ -6,11 +6,11 @@ namespace Core.Goal;
 /// 对齐 PersistentDreamTaskRegistry 模式：内存缓存 + 持久化 + 启动恢复。
 /// </summary>
 public sealed partial class PersistentGoalRegistry : IGoalRegistry {
-    private readonly ConcurrentDictionary<string, GoalEngine> _engines = new();
+    private readonly ConcurrentDictionary<GoalId, GoalEngine> _engines = new();
     private readonly IServiceProvider _serviceProvider;
     private readonly IGoalStateStore? _stateStore = null;
     private readonly ILogger<PersistentGoalRegistry>? _logger;
-    private volatile string? _currentGoalId;
+    private GoalId? _currentGoalId;
     private string? _sessionId;
 
     /// <summary>
@@ -35,7 +35,7 @@ public sealed partial class PersistentGoalRegistry : IGoalRegistry {
     }
 
     /// <inheritdoc />
-    public IGoalEngine? CurrentEngine => _currentGoalId is not null && _engines.TryGetValue(_currentGoalId, out var e) ? e : null;
+    public IGoalEngine? CurrentEngine => _currentGoalId is { } current && _engines.TryGetValue(current, out var e) ? e : null;
 
     /// <inheritdoc />
     public async Task<GoalState> StartAsync(string objective, List<string>? constraints = null, int? tokenBudget = null, CancellationToken cancellationToken = default) {
@@ -62,12 +62,12 @@ public sealed partial class PersistentGoalRegistry : IGoalRegistry {
     }
 
     /// <inheritdoc />
-    public IGoalEngine? GetEngine(string goalId) {
+    public IGoalEngine? GetEngine(GoalId goalId) {
         return _engines.TryGetValue(goalId, out var e) ? e : null;
     }
 
     /// <inheritdoc />
-    public bool SetCurrent(string goalId) {
+    public bool SetCurrent(GoalId goalId) {
         if (!_engines.ContainsKey(goalId)) return false;
         _currentGoalId = goalId;
         return true;
@@ -113,8 +113,8 @@ public sealed partial class PersistentGoalRegistry : IGoalRegistry {
         await engine.ClearAsync(cancellationToken).ConfigureAwait(false);
 
         if (_currentGoalId is not null) {
-            _engines.TryRemove(_currentGoalId, out _);
-            _currentGoalId = _engines.Keys.FirstOrDefault();
+            _engines.TryRemove(_currentGoalId.Value, out _);
+            _currentGoalId = _engines.IsEmpty ? null : _engines.Keys.First();
         }
     }
 

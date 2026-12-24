@@ -33,7 +33,7 @@ public enum ChatRoomMemberStatus {
 /// </summary>
 public sealed record ChatRoomMember {
     /// <summary>成员 Agent 标识</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
 
     /// <summary>成员显示名（bot 中文名或用户指定名）</summary>
     public required string DisplayName { get; init; }

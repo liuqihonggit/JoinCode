@@ -9,7 +9,7 @@ public sealed class DshPendingConfirmationsTests {
     private sealed class TestQueue(params PendingConfirmationItem[] items) : IPendingConfirmationQueue {
         public bool HasPending => items.Length > 0;
 
-        public PendingConfirmationItem Enqueue(string? agentId, string toolName, string reason,
+        public PendingConfirmationItem Enqueue(AgentId? agentId, string toolName, string reason,
             IReadOnlyDictionary<string, JsonElement> arguments) => throw new NotSupportedException();
 
         public IReadOnlyList<PendingConfirmationItem> Snapshot() => items;
@@ -39,7 +39,7 @@ public sealed class DshPendingConfirmationsTests {
 
     private static PendingConfirmationItem Item(string id, string tool, string reason, DateTime createdAt) => new() {
         Id = id,
-        AgentId = "agent-bg",
+        AgentId = AgentId.From("agent-bg"),
         ToolName = tool,
         Reason = reason,
         Arguments = new Dictionary<string, JsonElement>(StringComparer.Ordinal) {

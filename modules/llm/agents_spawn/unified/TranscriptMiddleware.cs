@@ -46,7 +46,7 @@ public sealed partial class TranscriptMiddleware : ServiceEntity, IUnifiedSpawnM
         await next(context, ct).ConfigureAwait(false);
     }
 
-    private async Task AppendTranscriptEntryAsync(string ownerSessionId, string agentId, string role, string content, CancellationToken cancellationToken) {
+    private async Task AppendTranscriptEntryAsync(string ownerSessionId, AgentId agentId, string role, string content, CancellationToken cancellationToken) {
         try {
             await (_transcriptService ?? throw new InvalidOperationException("TranscriptService not available")).AppendEntryAsync(ownerSessionId, agentId, new TranscriptEntry {
                 SessionId = ownerSessionId,

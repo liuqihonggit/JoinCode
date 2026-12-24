@@ -64,7 +64,7 @@ public sealed class Goal : Entity {
     /// 转换为 GoalState DTO（供 IGoalEngine 等消费方使用）
     /// </summary>
     public GoalState ToGoalState() => new() {
-        GoalId = UniqueId,
+        GoalId = GoalId.From(UniqueId),
         Objective = Objective,
         Status = Status,
         Constraints = Constraints,
@@ -85,7 +85,7 @@ public sealed class Goal : Entity {
         objective: state.Objective,
         constraints: state.Constraints,
         tokenBudget: state.TokenBudget,
-        displayName: state.GoalId,
+        displayName: state.GoalId.Value,
         sessionId: sessionId) {
         Status = state.Status,
         TokensUsed = state.TokensUsed,

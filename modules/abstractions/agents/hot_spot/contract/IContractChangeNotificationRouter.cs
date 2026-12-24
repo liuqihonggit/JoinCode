@@ -7,12 +7,12 @@ public interface IContractChangeNotificationRouter : IDisposable {
     /// <summary>
     /// 获取或创建指定 agent 的通知队列
     /// </summary>
-    ConcurrentQueue<string> GetOrCreateQueue(string agentId);
+    ConcurrentQueue<string> GetOrCreateQueue(AgentId agentId);
 
     /// <summary>
     /// 往目标 agent 的队列塞契约变更通知
     /// </summary>
-    void EnqueueNotification(string agentId, string notification);
+    void EnqueueNotification(AgentId agentId, string notification);
 
     /// <summary>
     /// 批量通知多个 agent
@@ -22,7 +22,7 @@ public interface IContractChangeNotificationRouter : IDisposable {
     /// <summary>
     /// 移除指定 agent 的队列
     /// </summary>
-    void RemoveQueue(string agentId);
+    void RemoveQueue(AgentId agentId);
 
     /// <summary>
     /// 清空所有队列映射 — 供批量清理和 Dispose 时调用

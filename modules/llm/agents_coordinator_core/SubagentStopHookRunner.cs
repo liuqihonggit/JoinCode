@@ -32,7 +32,7 @@ internal sealed class SubagentStopHookRunner {
     /// </summary>
     /// <param name="agentId">目标 Agent 标识</param>
     /// <param name="cancellationToken">取消令牌</param>
-    public async Task OnSubagentStopHookAsync(string agentId, CancellationToken cancellationToken) {
+    public async Task OnSubagentStopHookAsync(AgentId agentId, CancellationToken cancellationToken) {
         if (_subagentStopHookManager is not null) {
             var subAgentContext = _subAgentContextAccessor.Current;
             var agentType = subAgentContext?.Role.ToValue() ?? AgentRole.Executor.ToValue();
@@ -58,7 +58,7 @@ internal sealed class SubagentStopHookRunner {
     /// <summary>
     /// SubagentStop 时自动 rebase 同步主干 — 取代软通知模式（ADR T5.1）
     /// </summary>
-    private async Task TryAutoRebaseAsync(string agentId, CancellationToken cancellationToken) {
+    private async Task TryAutoRebaseAsync(AgentId agentId, CancellationToken cancellationToken) {
         if (_autoRebaseService is null)
             return;
 

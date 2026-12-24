@@ -26,7 +26,7 @@ public interface IRemoteAgentTaskExecutor {
     /// </summary>
     /// <param name="taskId">要取消的任务Id</param>
     /// <param name="ct">取消令牌</param>
-    Task CancelRemoteAsync(string taskId, CancellationToken ct = default);
+    Task CancelRemoteAsync(TaskId taskId, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -34,7 +34,7 @@ public interface IRemoteAgentTaskExecutor {
 /// </summary>
 public sealed partial class RemoteAgentTaskDefinition {
     /// <summary>任务唯一标识</summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
     /// <summary>远程端点地址</summary>
     public required string Endpoint { get; init; }
     /// <summary>任务描述</summary>
@@ -89,14 +89,14 @@ public sealed partial class RemoteAgentTaskExecutor : ServiceEntity, IRemoteAgen
                 var result = RelaxedJsonSerializer.Deserialize(json, SchedulingTasksJsonContext.Default.RemoteAgentExecuteResponse);
 
                 if (result is null) {
-                    return AgentTaskResult.Failure(definition.TaskId, "remote", "Failed to deserialize remote response");
+                    return AgentTaskResult.Failure(definition.TaskId, AgentId.From("remote"), "Failed to deserialize remote response");
                 }
 
                 var elapsed = (long)(_clock.GetUtcNow() - startTime).TotalMilliseconds;
                 RecordRemoteMetrics("execute", result.Success);
                 return result.Success
-                    ? AgentTaskResult.Success(definition.TaskId, "remote", result.Output ?? string.Empty, elapsed)
-                    : AgentTaskResult.Failure(definition.TaskId, "remote", result.Error ?? "Remote execution failed", elapsed);
+                    ? AgentTaskResult.Success(definition.TaskId, AgentId.From("remote"), result.Output ?? string.Empty, elapsed)
+                    : AgentTaskResult.Failure(definition.TaskId, AgentId.From("remote"), result.Error ?? "Remote execution failed", elapsed);
             } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
                 throw;
             } catch (Exception ex) when (remainingRetries > 0) {
@@ -106,12 +106,12 @@ public sealed partial class RemoteAgentTaskExecutor : ServiceEntity, IRemoteAgen
             } catch (Exception ex) {
                 var elapsed = (long)(_clock.GetUtcNow() - startTime).TotalMilliseconds;
                 RecordRemoteMetrics("execute", false);
-                return AgentTaskResult.Failure(definition.TaskId, "remote", ex.Message, elapsed);
+                return AgentTaskResult.Failure(definition.TaskId, AgentId.From("remote"), ex.Message, elapsed);
             }
         }
 
         RecordRemoteMetrics("execute", false);
-        return AgentTaskResult.Failure(definition.TaskId, "remote", "Max retries exceeded");
+        return AgentTaskResult.Failure(definition.TaskId, AgentId.From("remote"), "Max retries exceeded");
     }
 
     /// <inheritdoc/>
@@ -125,7 +125,7 @@ public sealed partial class RemoteAgentTaskExecutor : ServiceEntity, IRemoteAgen
     }
 
     /// <inheritdoc/>
-    public async Task CancelRemoteAsync(string taskId, CancellationToken ct = default) {
+    public async Task CancelRemoteAsync(TaskId taskId, CancellationToken ct = default) {
         try {
             await _httpClient.DeleteAsync($"/api/agent/cancel/{taskId}", ct).ConfigureAwait(false);
         } catch (Exception ex) {
@@ -164,7 +164,7 @@ public sealed partial class RemoteAgentTaskExecutor : ServiceEntity, IRemoteAgen
 /// </summary>
 public sealed partial class RemoteAgentExecuteRequest {
     /// <summary>任务唯一标识</summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
     /// <summary>任务描述</summary>
     public required string TaskDescription { get; init; }
     /// <summary>系统提示词,为空时使用远程端默认值</summary>

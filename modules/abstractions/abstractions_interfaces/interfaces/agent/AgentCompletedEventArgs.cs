@@ -5,7 +5,7 @@ namespace JoinCode.Abstractions.Interfaces;
 /// </summary>
 public sealed class AgentCompletedEventArgs : EventArgs {
     /// <summary>获取代理标识。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>获取代理完成状态。</summary>
     public required AgentStatus Status { get; init; }
     /// <summary>获取代理描述。</summary>

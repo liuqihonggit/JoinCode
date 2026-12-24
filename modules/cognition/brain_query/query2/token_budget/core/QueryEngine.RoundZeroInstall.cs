@@ -24,23 +24,23 @@ public sealed partial class QueryEngine {
         EnvironmentFact fact, IToolTaskHost host, string cwd, RuntimeRoundZeroConfig config, QueryMiddlewareContext context) {
         if (!EnvironmentInstallCatalog.TryGetPlan(fact.Name, out var plan) || !plan.AutoInstallable)
             return fact;
-        if (s_roundZeroInstallTasks.TryGetValue(fact.Name, out var existingId) && host.TryGet(existingId) is { } existing) {
+        if (s_roundZeroInstallTasks.TryGetValue(fact.Name, out var existingId) && host.TryGet(TaskId.From(existingId)) is { } existing) {
             if (existing.Status == ToolTaskStatus.Running) return fact with { InstallTaskId = existingId };
             if (existing.Status is ToolTaskStatus.Failed or ToolTaskStatus.Cancelled or ToolTaskStatus.Abandoned)
                 return fact; // 已失败/取消不自动重试，回退为推荐安装命令，避免每轮重复拉起安装
         }
         var owner = SubAgentContext.Current;
-        var ownerAgentId = string.IsNullOrWhiteSpace(owner?.AgentId) ? "main" : owner.AgentId;
+        var ownerAgentId = owner?.AgentId is { IsEmpty: false } ownerId ? ownerId.Value : "main";
         var bot = owner is null ? "coordinator" : owner.Variant?.ToValue() ?? owner.Role.ToValue();
         var taskName = "environment_install";
         var sessionId = context.Options?.SessionId;
         var handle = host.Start(
             new ToolTaskStartOptions(taskName, "system", sessionId, $"后台安装 {fact.Name}", OwnerAgentId: ownerAgentId, Bot: bot),
             innerToken => RunBackgroundInstallAsync(plan, fact.Name, cwd, config, innerToken));
-        s_roundZeroInstallTasks[fact.Name] = handle.TaskId;
+        s_roundZeroInstallTasks[fact.Name] = handle.TaskId.Value;
         ScheduleCompletionWake(handle, host, taskName, sessionId);
         Diag.WriteLine($"[PERCEPTION-ENV] round0 background install started tool={fact.Name} task={handle.TaskId} cmd={plan.DisplayCommand}");
-        return fact with { InstallTaskId = handle.TaskId };
+        return fact with { InstallTaskId = handle.TaskId.Value };
     }
 
     private async Task<ToolResult> RunBackgroundInstallAsync(

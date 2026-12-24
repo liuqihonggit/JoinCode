@@ -9,5 +9,5 @@ public interface IMailboxMessageSink {
     /// <param name="agentId">目标 agent ID。</param>
     /// <param name="message">消息内容。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    Task DeliverAsync(string agentId, CoordinatorMessage message, CancellationToken cancellationToken = default);
+    Task DeliverAsync(AgentId agentId, CoordinatorMessage message, CancellationToken cancellationToken = default);
 }

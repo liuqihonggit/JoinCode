@@ -1,4 +1,4 @@
-﻿namespace Host.Tests.Adapters;
+namespace Host.Tests.Adapters;
 
 public sealed class SessionControllerTests {
     [Fact]
@@ -594,7 +594,7 @@ public sealed class SessionControllerTests {
         var preprocessor = new Mock<IChatPreprocessor>();
         var fileContextService = new Mock<IChatFileContextService>();
         var contextManager = new Mock<IChatContextManager>();
-        contextManager.Setup(c => c.RecordPromptStateAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        contextManager.Setup(c => c.RecordPromptStateAsync(It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PromptStateSnapshot {
                 SystemPromptHash = "sys",
                 ToolSpecsHash = "tools",
@@ -658,7 +658,7 @@ public sealed class SessionControllerTests {
         await using var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine.Object, logger: null);
 
         var contextManager = new Mock<IChatContextManager>();
-        contextManager.Setup(c => c.RecordPromptStateAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        contextManager.Setup(c => c.RecordPromptStateAsync(It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PromptStateSnapshot {
                 SystemPromptHash = "sys",
                 ToolSpecsHash = "tools",
@@ -944,7 +944,7 @@ public sealed class SessionControllerTests {
         var structuredJson = JsonDocument.Parse("""{"name":"test","value":42}""").RootElement.Clone();
         var chunk = new AgentStreamChunk {
             Type = AgentStreamChunkType.Complete,
-            AgentId = "main",
+            AgentId = AgentId.From("main"),
             StructuredOutput = structuredJson
         };
 
@@ -967,7 +967,7 @@ public sealed class SessionControllerTests {
 
         var chunk = new AgentStreamChunk {
             Type = AgentStreamChunkType.Complete,
-            AgentId = "main",
+            AgentId = AgentId.From("main"),
             StopReason = "end_turn"
         };
 
@@ -989,7 +989,7 @@ public sealed class SessionControllerTests {
         var structuredJson = JsonDocument.Parse("""{"status":"done"}""").RootElement.Clone();
         controller.ApplyCompletionChunk(new AgentStreamChunk {
             Type = AgentStreamChunkType.Complete,
-            AgentId = "main",
+            AgentId = AgentId.From("main"),
             StructuredOutput = structuredJson
         });
         controller.LastStructuredOutput.Should().NotBeNull("前置条件：先设置 StructuredOutput");

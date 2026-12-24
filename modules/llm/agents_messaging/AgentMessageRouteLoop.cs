@@ -11,17 +11,18 @@ namespace Core.Agents.Coordinator;
 internal sealed class AgentMessageRouteLoop : IAgentMessageRouteLoop
 {
     private readonly IMailbox _broker;
-    private readonly string _agentId;
+    private readonly AgentId _agentId;
     private readonly Func<CoordinatorMessage, CancellationToken, Task> _handler;
     private readonly CancellationTokenSource _cts = new();
     private Task? _loop;
     private bool _disposed;
 
     /// <summary>构造 — broker=邮箱；agentId=接收方路由键；handler=消息处理器（收到消息时调用，异常由调用方语义负责）。</summary>
-    public AgentMessageRouteLoop(IMailbox broker, string agentId, Func<CoordinatorMessage, CancellationToken, Task> handler)
+    public AgentMessageRouteLoop(IMailbox broker, AgentId agentId, Func<CoordinatorMessage, CancellationToken, Task> handler)
     {
         _broker = broker ?? throw new ArgumentNullException(nameof(broker));
-        _agentId = agentId ?? throw new ArgumentNullException(nameof(agentId));
+        _agentId = agentId;
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId.Value);
         _handler = handler ?? throw new ArgumentNullException(nameof(handler));
     }
 
@@ -84,7 +85,7 @@ public sealed class AgentMessageRouteLoopFactory : IAgentMessageRouteLoopFactory
     /// <summary>创建路由循环实例（不自动启动 — 调用方负责 Start）</summary>
     public IAgentMessageRouteLoop Create(
         IMailbox broker,
-        string agentId,
+        AgentId agentId,
         Func<CoordinatorMessage, CancellationToken, Task> handler)
         => new AgentMessageRouteLoop(broker, agentId, handler);
 }

@@ -12,7 +12,7 @@ public sealed class AutoRebaseServiceTests
     }
 
     private static AutoRebaseRequest MakeRequest(string? captainId = "captain") =>
-        new() { WorktreePath = "/fake/worktree", AgentId = "worker-1", CaptainId = captainId };
+        new() { WorktreePath = "/fake/worktree", AgentId = AgentId.From("worker-1"), CaptainId = captainId };
 
     [Fact]
     public async Task FetchFails_ShouldReturnFailed()

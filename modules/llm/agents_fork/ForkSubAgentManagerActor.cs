@@ -34,7 +34,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
     private sealed record ForkEntrySnapshot(
         ForkState State,
         string? Result,
-        string? AgentId,
+        AgentId? AgentId,
         string ParentSessionId,
         CancellationTokenSource? Cts,
         DateTime CreatedAt);
@@ -43,22 +43,22 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
     public interface IForkCommand;
 
     private sealed record CalculateForkDepthQuery(string ParentSessionId, TaskCompletionSource<int> Tcs) : IForkCommand;
-    private sealed record SetupForkEntryCmd(ForkOptions Options, string ForkId, DateTime CreatedAt, ForkContext Context) : IForkCommand;
-    private sealed record RemoveForkEntryCmd(string ForkId) : IForkCommand;
-    private sealed record SetForkStateCmd(string ForkId, ForkState State, string? Result) : IForkCommand;
-    private sealed record SetForkAgentIdCmd(string ForkId, string? AgentId) : IForkCommand;
-    private sealed record SetForkCtsCmd(string ForkId, CancellationTokenSource? Cts) : IForkCommand;
-    private sealed record BuildForkResultQuery(string ForkId, TaskCompletionSource<ForkResult> Tcs) : IForkCommand;
-    private sealed record GetForkEntrySnapshotQuery(string ForkId, TaskCompletionSource<ForkEntrySnapshot?> Tcs) : IForkCommand;
+    private sealed record SetupForkEntryCmd(ForkOptions Options, ForkId ForkId, DateTime CreatedAt, ForkContext Context) : IForkCommand;
+    private sealed record RemoveForkEntryCmd(ForkId ForkId) : IForkCommand;
+    private sealed record SetForkStateCmd(ForkId ForkId, ForkState State, string? Result) : IForkCommand;
+    private sealed record SetForkAgentIdCmd(ForkId ForkId, AgentId? AgentId) : IForkCommand;
+    private sealed record SetForkCtsCmd(ForkId ForkId, CancellationTokenSource? Cts) : IForkCommand;
+    private sealed record BuildForkResultQuery(ForkId ForkId, TaskCompletionSource<ForkResult> Tcs) : IForkCommand;
+    private sealed record GetForkEntrySnapshotQuery(ForkId ForkId, TaskCompletionSource<ForkEntrySnapshot?> Tcs) : IForkCommand;
     private sealed record GetActiveForksQuery(TaskCompletionSource<IReadOnlyList<ForkSubAgent>> Tcs) : IForkCommand;
-    private sealed record MergeForkQuery(string ForkId, TaskCompletionSource<ForkResult> Tcs) : IForkCommand;
+    private sealed record MergeForkQuery(ForkId ForkId, TaskCompletionSource<ForkResult> Tcs) : IForkCommand;
     private sealed record CleanupAllCmd() : IForkCommand;
 
     private readonly MiddlewarePipeline<ForkContext> _pipeline;
     private readonly ForkManagerDependencies _deps;
     private readonly ILogger<ForkSubAgentManagerActor>? _logger;
     private readonly IClockService _clock;
-    private readonly Dictionary<string, ForkEntry> _entries = [];
+    private readonly Dictionary<ForkId, ForkEntry> _entries = [];
     private readonly Dictionary<string, Dictionary<string, string>> _sharedCache = [];
     private volatile PermitPool? _forkPermits;
     private int _disposed;
@@ -105,7 +105,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         var semaphoreTransferredToBackground = false;
         try {
             var forkDepth = await AskForkDepthAsync(options.ParentSessionId, ct).ConfigureAwait(false);
-            var forkId = $"fork-{Guid.NewGuid():N}";
+            var forkId = ForkId.From($"fork-{Guid.NewGuid():N}");
             var createdAt = _clock.GetUtcNow();
             var context = new ForkContext {
                 Options = options,
@@ -133,7 +133,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
                 };
             }
             if (context.Agent is not null) {
-                Tell(new SetForkAgentIdCmd(forkId, context.Agent.ObjectId.UniqueId));
+                Tell(new SetForkAgentIdCmd(forkId, AgentId.From(context.Agent.ObjectId.UniqueId)));
             }
             if (context.IsBackground && context.Agent is not null) {
                 semaphoreTransferredToBackground = true;
@@ -147,7 +147,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         }
     }
 
-    private async Task<ForkResult> HandleForkCancelledAsync(string forkId, string taskDescription, CancellationToken ct) {
+    private async Task<ForkResult> HandleForkCancelledAsync(ForkId forkId, string taskDescription, CancellationToken ct) {
         Tell(new SetForkStateCmd(forkId, ForkState.Cancelled, null));
         RecordForkMetrics("fork_cancelled", false);
         _logger?.LogInformation("Fork {ForkId} was cancelled", forkId);
@@ -155,7 +155,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         return await AskBuildForkResultAsync(forkId, ct).ConfigureAwait(false);
     }
 
-    private async Task<ForkResult> HandleForkFailedAsync(string forkId, string taskDescription, Exception ex, CancellationToken ct) {
+    private async Task<ForkResult> HandleForkFailedAsync(ForkId forkId, string taskDescription, Exception ex, CancellationToken ct) {
         Tell(new SetForkStateCmd(forkId, ForkState.Failed, ex.Message));
         RecordForkMetrics("fork_error", false);
         _logger?.LogError(ex, "Fork {ForkId} failed with exception", forkId);
@@ -163,7 +163,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         return await AskBuildForkResultAsync(forkId, ct).ConfigureAwait(false);
     }
 
-    private ForkResult StartBackgroundFork(string forkId, ForkContext context, ForkOptions options, IDisposable? releaser) {
+    private ForkResult StartBackgroundFork(ForkId forkId, ForkContext context, ForkOptions options, IDisposable? releaser) {
         var forkCts = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
         Tell(new SetForkCtsCmd(forkId, forkCts));
         var forkToken = forkCts.Token;
@@ -184,7 +184,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
     }
 
     private async Task<ForkResult> CompleteForkAsync(
-        string forkId, ForkContext context, string taskDescription, CancellationToken ct) {
+        ForkId forkId, ForkContext context, string taskDescription, CancellationToken ct) {
         Tell(new SetForkStateCmd(forkId, context.FinalState, context.FinalResult));
         await FireForkCompletedAsync(forkId, taskDescription, ct).ConfigureAwait(false);
         return await AskBuildForkResultAsync(forkId, ct).ConfigureAwait(false);
@@ -207,7 +207,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
     /// <param name="forkId">Fork 标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>合并结果</returns>
-    public async Task<ForkResult> MergeForkAsync(string forkId, CancellationToken ct = default) {
+    public async Task<ForkResult> MergeForkAsync(ForkId forkId, CancellationToken ct = default) {
         var tcs = TcsFactory.Create<ForkResult>();
         Tell(new MergeForkQuery(forkId, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
@@ -220,7 +220,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
     /// <param name="forkId">Fork 标识</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    public async Task CancelForkAsync(string forkId, CancellationToken ct = default) {
+    public async Task CancelForkAsync(ForkId forkId, CancellationToken ct = default) {
         var snapshot = await AskForkEntryAsync(forkId, ct).ConfigureAwait(false);
         if (snapshot is null || snapshot.State != ForkState.Running)
             return;
@@ -231,8 +231,8 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         }
         Tell(new SetForkCtsCmd(forkId, null));
 
-        var agentIdToCancel = snapshot.AgentId;
-        if (agentIdToCancel is not null) {
+        if (snapshot.AgentId is not null) {
+            var agentIdToCancel = snapshot.AgentId.Value;
             Tell(new SetForkAgentIdCmd(forkId, null));
             StopMailboxPollingIfNeeded(agentIdToCancel);
             await _deps.LifecycleManager.CancelAgentAsync(agentIdToCancel, ct).ConfigureAwait(false);
@@ -256,7 +256,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
             break;
             case RemoveForkEntryCmd(var forkId):
             _entries.Remove(forkId);
-            _sharedCache.Remove(forkId);
+            _sharedCache.Remove(forkId.Value);
             break;
             case SetForkStateCmd(var forkId, var state, var result):
             if (_entries.TryGetValue(forkId, out var stateEntry)) {
@@ -303,7 +303,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         var current = parentSessionId;
 
         for (var i = 0; i < 100; i++) {
-            if (!_entries.TryGetValue(current, out var entry)) break;
+            if (!_entries.TryGetValue(ForkId.From(current), out var entry)) break;
             depth++;
             current = entry.Identity.ParentSessionId;
         }
@@ -311,15 +311,15 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         return depth;
     }
 
-    private void SetupForkEntry(ForkOptions options, string forkId, DateTime createdAt, ForkContext context) {
+    private void SetupForkEntry(ForkOptions options, ForkId forkId, DateTime createdAt, ForkContext context) {
         if (options.ShareCache) {
             var parentCache = _sharedCache.GetValueOrDefault(options.ParentSessionId, []);
             _sharedCache[options.ParentSessionId] = parentCache;
-            _sharedCache[forkId] = parentCache;
+            _sharedCache[forkId.Value] = parentCache;
             context.SharedCache = parentCache;
         } else {
             var forkCache = new Dictionary<string, string>();
-            _sharedCache[forkId] = forkCache;
+            _sharedCache[forkId.Value] = forkCache;
             context.SharedCache = forkCache;
         }
 
@@ -328,8 +328,8 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         };
     }
 
-    private ForkResult BuildForkResult(string forkId) {
-        var cache = _sharedCache.GetValueOrDefault(forkId, []);
+    private ForkResult BuildForkResult(ForkId forkId) {
+        var cache = _sharedCache.GetValueOrDefault(forkId.Value, []);
         var entry = _entries.GetValueOrDefault(forkId);
 
         return new ForkResult {
@@ -340,7 +340,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         };
     }
 
-    private ForkEntrySnapshot? GetForkEntrySnapshot(string forkId) {
+    private ForkEntrySnapshot? GetForkEntrySnapshot(ForkId forkId) {
         if (!_entries.TryGetValue(forkId, out var entry)) return null;
         return new ForkEntrySnapshot(
             entry.Runtime.State,
@@ -367,7 +367,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
             .ToList();
     }
 
-    private ForkResult MergeFork(string forkId) {
+    private ForkResult MergeFork(ForkId forkId) {
         if (!_entries.TryGetValue(forkId, out var entry)) {
             return new ForkResult {
                 ForkId = forkId,
@@ -387,7 +387,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         var parentSessionId = entry.Identity.ParentSessionId;
 
         if (IsSharedCacheForFork(forkId, parentSessionId)) {
-            var forkCache = _sharedCache.GetValueOrDefault(forkId, []);
+            var forkCache = _sharedCache.GetValueOrDefault(forkId.Value, []);
             var parentCache = _sharedCache.GetValueOrDefault(parentSessionId, []);
 
             foreach (var kvp in forkCache) {
@@ -402,7 +402,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         _logger?.LogInformation("Fork {ForkId} merged into parent {ParentSessionId}",
             forkId, parentSessionId);
 
-        var cache = _sharedCache.GetValueOrDefault(forkId, []);
+        var cache = _sharedCache.GetValueOrDefault(forkId.Value, []);
         var mergedEntry = _entries.GetValueOrDefault(forkId);
 
         return new ForkResult {
@@ -413,8 +413,8 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         };
     }
 
-    private bool IsSharedCacheForFork(string forkId, string parentSessionId) {
-        if (!_sharedCache.TryGetValue(forkId, out var forkCache)) return false;
+    private bool IsSharedCacheForFork(ForkId forkId, string parentSessionId) {
+        if (!_sharedCache.TryGetValue(forkId.Value, out var forkCache)) return false;
         if (!_sharedCache.TryGetValue(parentSessionId, out var parentCache)) return false;
         return ReferenceEquals(forkCache, parentCache);
     }
@@ -438,26 +438,26 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }
 
-    private async Task<ForkResult> AskBuildForkResultAsync(string forkId, CancellationToken ct) {
+    private async Task<ForkResult> AskBuildForkResultAsync(ForkId forkId, CancellationToken ct) {
         var tcs = TcsFactory.Create<ForkResult>();
         Tell(new BuildForkResultQuery(forkId, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }
 
-    private async Task<ForkEntrySnapshot?> AskForkEntryAsync(string forkId, CancellationToken ct) {
+    private async Task<ForkEntrySnapshot?> AskForkEntryAsync(ForkId forkId, CancellationToken ct) {
         var tcs = TcsFactory.Create<ForkEntrySnapshot?>();
         Tell(new GetForkEntrySnapshotQuery(forkId, tcs));
         return await AskAwait(tcs, ct).ConfigureAwait(false);
     }
 
-    private async Task RunBackgroundForkAsync(string forkId, IAgent agent, string taskDescription,
+    private async Task RunBackgroundForkAsync(ForkId forkId, IAgent agent, string taskDescription,
         JoinCode.Abstractions.LLM.Chat.SubAgentEventChannel? eventChannel, CancellationToken cancellationToken) {
         async Task EmitFinishedAsync(bool success, string? output) {
             if (eventChannel is null)
                 return;
             var snapshot = await AskForkEntryAsync(forkId, CancellationToken.None).ConfigureAwait(false);
             eventChannel.Emit(JoinCode.Abstractions.LLM.Chat.ChatStreamEvent.AgentFinished(
-                snapshot?.AgentId ?? forkId,
+                snapshot?.AgentId ?? AgentId.From(forkId.Value),
                 success: success,
                 finalOutput: output));
         }
@@ -496,7 +496,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
         }
     }
 
-    private async Task FireForkCompletedAsync(string forkId, string taskDescription, CancellationToken ct) {
+    private async Task FireForkCompletedAsync(ForkId forkId, string taskDescription, CancellationToken ct) {
         try {
             var snapshot = await AskForkEntryAsync(forkId, ct).ConfigureAwait(false);
             if (snapshot is null) return;
@@ -504,7 +504,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
             string? worktreePath = null;
 
             if (_deps.WorktreeManager != null && snapshot.AgentId is not null) {
-                var session = await _deps.WorktreeManager.GetWorktreeSessionAsync(snapshot.AgentId).ConfigureAwait(false);
+                var session = await _deps.WorktreeManager.GetWorktreeSessionAsync(snapshot.AgentId.Value).ConfigureAwait(false);
                 worktreePath = session?.WorktreePath;
             }
 
@@ -524,7 +524,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
     private void RecordForkMetrics(string operation, bool isSuccess)
         => ToolTelemetryHelper.RecordToolCount(_deps.TelemetryService, "fork.operation.count", operation, isSuccess, "Fork operation count");
 
-    private void StopMailboxPollingIfNeeded(string agentId) {
+    private void StopMailboxPollingIfNeeded(AgentId agentId) {
         if (_deps.MailboxPoller == null) return;
 
         try {

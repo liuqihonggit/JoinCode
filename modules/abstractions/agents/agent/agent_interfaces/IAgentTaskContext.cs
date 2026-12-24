@@ -2,7 +2,7 @@ namespace JoinCode.Abstractions.Interfaces;
 
 public interface IAgentTaskContext {
     /// <summary>获取任务标识。</summary>
-    string TaskId { get; }
+    TaskId TaskId { get; }
 
     /// <summary>获取当前 Agent 索引。</summary>
     int AgentIndex { get; }
@@ -26,7 +26,7 @@ public interface IAgentTaskContext {
     int Priority { get; }
 
     /// <summary>获取父任务标识。</summary>
-    string? ParentTaskId { get; }
+    TaskId? ParentTaskId { get; }
 
     /// <summary>获取元数据字典。</summary>
     Dictionary<string, JsonElement> GetMetadata();

@@ -517,7 +517,7 @@ public static class Program {
         // TASK078 — 填充闭包委托引用（ReplShell 构造时传入的闭包现在生效）
         refs.Clipboard = text => _ = clipboardService?.SetTextAsync(text);
         refs.CopySelection = text => _ = clipboardService?.SetTextAsync(text);
-        refs.OnStopTask = (kind, taskId) => session.Client.StopBackgroundTask(kind, taskId);
+        refs.OnStopTask = (kind, taskId) => session.Client.StopBackgroundTask(kind, TaskId.From(taskId));
         refs.SaveThemeAsync = name => SaveThemeAsync(session.Services, name);
         refs.StatusLineModelProvider = () => session.Services.GetService<IFastModeService>()?.PrimaryModelId;
         refs.GitignorePredicate = preferences.GitignorePredicate;

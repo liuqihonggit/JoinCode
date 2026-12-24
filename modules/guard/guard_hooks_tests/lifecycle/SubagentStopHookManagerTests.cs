@@ -53,7 +53,7 @@ public class SubagentStopHookManagerTests {
 
     [Fact]
     public async Task OnSubagentStopAsync_ShouldPassAgentIdInPayload() {
-        var context = CreateContext(agentId: "agent-123");
+        var context = CreateContext(agentId: AgentId.From("agent-123"));
         Dictionary<string, JsonElement>? capturedPayload = null;
 
         _orchestratorMock.Setup(o => o.ExecuteHooksAsync(
@@ -99,13 +99,13 @@ public class SubagentStopHookManagerTests {
     }
 
     private static SubagentStopHookContext CreateContext(
-        string agentId = "agent-001",
+        AgentId? agentId = null,
         string agentType = "executor",
         string? worktreePath = null,
         bool isSuccess = true) {
         return new SubagentStopHookContext {
             SessionId = "session-001",
-            AgentId = agentId,
+            AgentId = agentId ?? AgentId.From("agent-001"),
             AgentType = agentType,
             WorktreePath = worktreePath,
             IsSuccess = isSuccess,

@@ -23,7 +23,7 @@ public sealed class AppStateConverterTests {
         },
         Agents = ImmutableHamT.CreateRange(new Dictionary<string, AgentState> {
             ["agent-1"] = new() {
-                AgentId = "agent-1", Name = "Alpha", Role = AgentRole.Coordinator, Status = AgentStatus.Running,
+                AgentId = AgentId.From("agent-1"), Name = "Alpha", Role = AgentRole.Coordinator, Status = AgentStatus.Running,
                 WorkingDirectory = "/work", CurrentTaskId = "task-1",
                 Metadata = ImmutableHamT.CreateRange(new Dictionary<string, string> { ["team"] = "x" }),
                 LastActivityAt = new DateTime(2026, 1, 1, 0, 30, 0, DateTimeKind.Utc)
@@ -31,8 +31,8 @@ public sealed class AppStateConverterTests {
         }),
         Tasks = ImmutableHamT.CreateRange(new Dictionary<string, JoinCode.Abstractions.State.TaskState> {
             ["task-1"] = new() {
-                TaskId = "task-1", Name = "Task One", Description = "desc",
-                Status = TaskExecutionStatus.Running, AgentId = "agent-1",
+                TaskId = TaskId.From("task-1"), Name = "Task One", Description = "desc",
+                Status = TaskExecutionStatus.Running, AgentId = AgentId.From("agent-1"),
                 SubTaskIds = ImmutableList.Create("task-2"),
                 Progress = 50, Result = "ok",
                 CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
@@ -67,7 +67,7 @@ public sealed class AppStateConverterTests {
         var doc = AppStateConverter.ToDocument(state);
         doc.Agents.Should().ContainKey("agent-1");
         var agent = doc.Agents["agent-1"];
-        agent.AgentId.Should().Be("agent-1");
+        agent.AgentId.Should().Be(AgentId.From("agent-1"));
         agent.Name.Should().Be("Alpha");
         agent.Status.Should().Be(AgentStatus.Running);
         agent.WorkingDirectory.Should().Be("/work");
@@ -80,7 +80,7 @@ public sealed class AppStateConverterTests {
         var doc = AppStateConverter.ToDocument(state);
         doc.Tasks.Should().ContainKey("task-1");
         var task = doc.Tasks["task-1"];
-        task.TaskId.Should().Be("task-1");
+        task.TaskId.Value.Should().Be("task-1");
         task.Name.Should().Be("Task One");
         task.Status.Should().Be(TaskExecutionStatus.Running);
         task.Progress.Should().Be(50);

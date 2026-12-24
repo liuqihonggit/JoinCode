@@ -70,7 +70,7 @@ public sealed record TeamSyncStatus {
     /// 团队 ID
     /// </summary>
     [JsonPropertyName("teamId")]
-    public required string TeamId { get; init; }
+    public required TeamId TeamId { get; init; }
 
     /// <summary>
     /// 最后同步时间

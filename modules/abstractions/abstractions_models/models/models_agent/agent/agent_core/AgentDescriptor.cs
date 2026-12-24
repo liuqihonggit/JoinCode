@@ -8,7 +8,7 @@ public sealed class AgentDescriptor {
     /// <summary>
     /// 唯一标识 — 格式: "agent-{Guid:N}" 前8位
     /// </summary>
-    public required string Id { get; init; }
+    public required AgentId Id { get; init; }
 
     /// <summary>
     /// Agent 名称（如 "executor", "reviewer", "explorer"）
@@ -28,7 +28,7 @@ public sealed class AgentDescriptor {
     /// <summary>
     /// 父 Agent Id — subAgent 指向创建它的 mainAgent，mainAgent 为 null
     /// </summary>
-    public string? ParentAgentId { get; init; }
+    public AgentId? ParentAgentId { get; init; }
 
     /// <summary>
     /// 当前状态
@@ -53,7 +53,7 @@ public sealed class AgentDescriptor {
     /// <summary>
     /// 所属 GoalId — 该 Agent 服务于哪个 Goal
     /// </summary>
-    public string? GoalId { get; init; }
+    public GoalId? GoalId { get; init; }
 
     /// <summary>
     /// 所属 Graph 节点 Id — 该 Agent 绑定到 Graph 的哪个节点
@@ -113,7 +113,7 @@ public sealed class AgentDescriptor {
     /// <summary>
     /// 生成唯一 Agent Id
     /// </summary>
-    public static string GenerateId() => $"agent-{Guid.NewGuid():N}"[..20];
+    public static AgentId GenerateId() => AgentId.From($"agent-{Guid.NewGuid():N}"[..20]);
 
     /// <summary>投影为 AgentCoreIdentity（Id → AgentId, Name → DisplayName）</summary>
     public AgentCoreIdentity ToIdentity() => new(Id, Name);

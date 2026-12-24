@@ -73,7 +73,7 @@ public static class PresencePolicy {
 /// <summary>开会提示中的单个成员状态快照。</summary>
 public sealed record BriefMember {
     /// <summary>成员 AgentId。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>成员角色（可空）。</summary>
     public string? Role { get; init; }
     /// <summary>成员级额度上限（USD）；null 表示只用会议总池。</summary>
@@ -118,12 +118,12 @@ public static class MeetingBrief {
 
         var active = 0;
         var offline = 0;        foreach (var member in members) {
-            var spent = MeetingBudget.FormatUsd(budget.SpentOf(member.AgentId));
+            var spent = MeetingBudget.FormatUsd(budget.SpentOf(member.AgentId.Value));
             if (member.IsActive) {
                 active++;
                 var quota = member.QuotaUsd is { } q ? $"{MeetingBudget.FormatUsd(q)} USD" : "未单设（用总池）";
                 var remaining = member.QuotaUsd is { } cap
-                    ? $"，剩余 {MeetingBudget.FormatUsd(Math.Max(0m, cap - budget.SpentOf(member.AgentId)))} USD"
+                    ? $"，剩余 {MeetingBudget.FormatUsd(Math.Max(0m, cap - budget.SpentOf(member.AgentId.Value)))} USD"
                     : string.Empty;
                 lines.Add($"· {member.AgentId}{(member.Role is null ? string.Empty : $"（{member.Role}）")}：在线，成员额度 {quota}，已花 {spent} USD{remaining}");
             } else {

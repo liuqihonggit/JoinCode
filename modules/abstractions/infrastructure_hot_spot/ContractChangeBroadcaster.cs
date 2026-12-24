@@ -40,7 +40,7 @@ public sealed class ContractChangeBroadcaster : IContractChangeBroadcaster {
                 Content = FormattableString.Invariant($"队长 {captainId} push 热文件 {filePath} 契约变更，请停止契约修改，系统将在你完成后自动 rebase 同步主干"),
                 StructuredType = TeammateMessageType.ContractChanged
             };
-            if (await _mailbox.SendAsync(workerId, msg, cancellationToken).ConfigureAwait(false))
+            if (await _mailbox.SendAsync(AgentId.From(workerId), msg, cancellationToken).ConfigureAwait(false))
                 sentCount++;
         }
 

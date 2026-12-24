@@ -13,7 +13,7 @@ public interface IDreamTaskPersistence {
     /// <summary>
     /// 加载任务状态
     /// </summary>
-    Task<DreamTaskState?> LoadAsync(string taskId, CancellationToken ct = default);
+    Task<DreamTaskState?> LoadAsync(TaskId taskId, CancellationToken ct = default);
 
     /// <summary>
     /// 加载所有任务
@@ -23,7 +23,7 @@ public interface IDreamTaskPersistence {
     /// <summary>
     /// 删除任务
     /// </summary>
-    Task DeleteAsync(string taskId, CancellationToken ct = default);
+    Task DeleteAsync(TaskId taskId, CancellationToken ct = default);
 
     /// <summary>
     /// 清理已完成的任务（保留最近N个）
@@ -92,8 +92,8 @@ public sealed partial class JsonFileDreamTaskPersistence : IDreamTaskPersistence
     }
 
     /// <inheritdoc />
-    public async Task<DreamTaskState?> LoadAsync(string taskId, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(taskId);
+    public async Task<DreamTaskState?> LoadAsync(TaskId taskId, CancellationToken ct = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(taskId.Value);
         var filePath = GetFilePath(taskId);
 
         try {
@@ -126,7 +126,7 @@ public sealed partial class JsonFileDreamTaskPersistence : IDreamTaskPersistence
             foreach (var file in files) {
                 try {
                     var taskId = Path.GetFileNameWithoutExtension(file);
-                    var task = await LoadAsync(taskId, ct).ConfigureAwait(false);
+                    var task = await LoadAsync(TaskId.From(taskId), ct).ConfigureAwait(false);
                     if (task != null) {
                         tasks.Add(task);
                     }
@@ -142,8 +142,8 @@ public sealed partial class JsonFileDreamTaskPersistence : IDreamTaskPersistence
     }
 
     /// <inheritdoc />
-    public async Task DeleteAsync(string taskId, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(taskId);
+    public async Task DeleteAsync(TaskId taskId, CancellationToken ct = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(taskId.Value);
         var filePath = GetFilePath(taskId);
 
         // TASK259 — 与 SaveAsync 同理：IFileOperationService.DeleteFileAsync 内部已经加锁，
@@ -174,17 +174,18 @@ public sealed partial class JsonFileDreamTaskPersistence : IDreamTaskPersistence
         }
     }
 
-    private string GetFilePath(string taskId) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(taskId);
-        if (taskId.Contains("..", StringComparison.Ordinal)) {
+    private string GetFilePath(TaskId taskId) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(taskId.Value);
+        var raw = taskId.Value;
+        if (raw.Contains("..", StringComparison.Ordinal)) {
             throw new ArgumentException("taskId 含目录穿越字符 '..'", nameof(taskId));
         }
         var invalidChars = Path.GetInvalidFileNameChars();
-        var idx = taskId.AsSpan().IndexOfAny(invalidChars);
+        var idx = raw.AsSpan().IndexOfAny(invalidChars);
         if (idx >= 0) {
-            throw new ArgumentException($"taskId 含非法路径字符 '{taskId[idx]}'", nameof(taskId));
+            throw new ArgumentException($"taskId 含非法路径字符 '{raw[idx]}'", nameof(taskId));
         }
-        return Path.Combine(_storageDir, $"{taskId}.json");
+        return Path.Combine(_storageDir, $"{raw}.json");
     }
 
     /// <summary>

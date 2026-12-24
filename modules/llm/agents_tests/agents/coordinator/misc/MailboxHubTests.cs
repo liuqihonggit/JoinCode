@@ -22,29 +22,29 @@ public sealed class MailboxHubTests {
 
     [Fact]
     public async Task SendAsync_InProcess_DelegatesToInProcessMailbox() {
-        _inProcessMock.Setup(m => m.SendAsync("agent1", It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()))
+        _inProcessMock.Setup(m => m.SendAsync(AgentId.From("agent1"), It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         var hub = new MailboxHub(_inProcessMock.Object, _fileMailboxMock.Object);
         var message = CreateMessage();
 
-        var result = await hub.SendAsync("agent1", message, MailboxKind.InProcess);
+        var result = await hub.SendAsync(AgentId.From("agent1"), message, MailboxKind.InProcess);
 
         result.Should().BeTrue();
-        _inProcessMock.Verify(m => m.SendAsync("agent1", message, It.IsAny<CancellationToken>()), Times.Once);
+        _inProcessMock.Verify(m => m.SendAsync(AgentId.From("agent1"), message, It.IsAny<CancellationToken>()), Times.Once);
         _fileMailboxMock.Verify(m => m.SendAsync(It.IsAny<MailboxSendRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task SendAsync_File_DelegatesToFileMailbox() {
-        _inProcessMock.Setup(m => m.GetSessionId("agent1")).Returns("session1");
+        _inProcessMock.Setup(m => m.GetSessionId(AgentId.From("agent1"))).Returns("session1");
         _fileMailboxMock.Setup(m => m.SendAsync(It.IsAny<MailboxSendRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(CreateMailboxMessage());
 
         var hub = new MailboxHub(_inProcessMock.Object, _fileMailboxMock.Object);
         var message = CreateMessage();
 
-        var result = await hub.SendAsync("agent1", message, MailboxKind.File);
+        var result = await hub.SendAsync(AgentId.From("agent1"), message, MailboxKind.File);
 
         result.Should().BeTrue();
         _fileMailboxMock.Verify(m => m.SendAsync(It.IsAny<MailboxSendRequest>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -55,19 +55,19 @@ public sealed class MailboxHubTests {
         var hub = new MailboxHub(_inProcessMock.Object, null);
         var message = CreateMessage();
 
-        var result = await hub.SendAsync("agent1", message, MailboxKind.File);
+        var result = await hub.SendAsync(AgentId.From("agent1"), message, MailboxKind.File);
 
         result.Should().BeFalse();
     }
 
     [Fact]
     public async Task SendAsync_File_NoSessionId_ReturnsFalse() {
-        _inProcessMock.Setup(m => m.GetSessionId("agent1")).Returns((string?)null);
+        _inProcessMock.Setup(m => m.GetSessionId(AgentId.From("agent1"))).Returns((string?)null);
 
         var hub = new MailboxHub(_inProcessMock.Object, _fileMailboxMock.Object);
         var message = CreateMessage();
 
-        var result = await hub.SendAsync("agent1", message, MailboxKind.File);
+        var result = await hub.SendAsync(AgentId.From("agent1"), message, MailboxKind.File);
 
         result.Should().BeFalse();
         _fileMailboxMock.Verify(m => m.SendAsync(It.IsAny<MailboxSendRequest>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -90,18 +90,18 @@ public sealed class MailboxHubTests {
     public void RegisterAgent_DelegatesToInProcessMailbox() {
         var hub = new MailboxHub(_inProcessMock.Object);
 
-        hub.RegisterAgent("agent1", "session1");
+        hub.RegisterAgent(AgentId.From("agent1"), "session1");
 
-        _inProcessMock.Verify(m => m.RegisterAgent("agent1", "session1"), Times.Once);
+        _inProcessMock.Verify(m => m.RegisterAgent(AgentId.From("agent1"), "session1"), Times.Once);
     }
 
     [Fact]
     public void UnregisterAgent_DelegatesToInProcessMailbox() {
         var hub = new MailboxHub(_inProcessMock.Object);
 
-        hub.UnregisterAgent("agent1");
+        hub.UnregisterAgent(AgentId.From("agent1"));
 
-        _inProcessMock.Verify(m => m.UnregisterAgent("agent1"), Times.Once);
+        _inProcessMock.Verify(m => m.UnregisterAgent(AgentId.From("agent1")), Times.Once);
     }
 
     [Fact]
@@ -130,12 +130,12 @@ public sealed class MailboxHubTests {
     [Fact]
     public async Task RegisterChannel_NamedPipe_ThenSendAsync_RoutesToExtraChannel() {
         await using var namedPipeMailbox = new InProcessMailbox();
-        namedPipeMailbox.RegisterAgent("agent1");
+        namedPipeMailbox.RegisterAgent(AgentId.From("agent1"));
         var hub = new MailboxHub(_inProcessMock.Object);
         hub.RegisterChannel(MailboxKind.NamedPipe, namedPipeMailbox);
 
         var message = CreateMessage();
-        var result = await hub.SendAsync("agent1", message, MailboxKind.NamedPipe);
+        var result = await hub.SendAsync(AgentId.From("agent1"), message, MailboxKind.NamedPipe);
 
         result.Should().BeTrue();
     }
@@ -145,7 +145,7 @@ public sealed class MailboxHubTests {
         var hub = new MailboxHub(_inProcessMock.Object);
         var message = CreateMessage();
 
-        var result = await hub.SendAsync("agent1", message, MailboxKind.NamedPipe);
+        var result = await hub.SendAsync(AgentId.From("agent1"), message, MailboxKind.NamedPipe);
 
         result.Should().BeFalse();
     }
@@ -166,31 +166,31 @@ public sealed class MailboxHubTests {
 
     [Fact]
     public async Task SendAsync_AutoRoute_DefaultsToInProcess() {
-        _inProcessMock.Setup(m => m.SendAsync("agent1", It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()))
+        _inProcessMock.Setup(m => m.SendAsync(AgentId.From("agent1"), It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         var hub = new MailboxHub(_inProcessMock.Object);
         var message = CreateMessage();
 
-        var result = await hub.SendAsync("agent1", message);
+        var result = await hub.SendAsync(AgentId.From("agent1"), message);
 
         result.Should().BeTrue();
-        _inProcessMock.Verify(m => m.SendAsync("agent1", message, It.IsAny<CancellationToken>()), Times.Once);
+        _inProcessMock.Verify(m => m.SendAsync(AgentId.From("agent1"), message, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task SendAsync_AutoRoute_RoutesToRegisteredKind() {
         await using var namedPipeMailbox = new InProcessMailbox();
-        namedPipeMailbox.RegisterAgent("agent1");
+        namedPipeMailbox.RegisterAgent(AgentId.From("agent1"));
         var hub = new MailboxHub(_inProcessMock.Object);
         hub.RegisterChannel(MailboxKind.NamedPipe, namedPipeMailbox);
-        await hub.RegisterAgentAsync("agent1", MailboxKind.NamedPipe);
+        await hub.RegisterAgentAsync(AgentId.From("agent1"), MailboxKind.NamedPipe);
 
         var message = CreateMessage();
-        var result = await hub.SendAsync("agent1", message);
+        var result = await hub.SendAsync(AgentId.From("agent1"), message);
 
         result.Should().BeTrue();
-        _inProcessMock.Verify(m => m.SendAsync("agent1", It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Never);
+        _inProcessMock.Verify(m => m.SendAsync(AgentId.From("agent1"), It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -200,9 +200,9 @@ public sealed class MailboxHubTests {
         _inProcessMock.Setup(m => m.GetRegisteredAgents()).Returns([]);
 
         await using var namedPipeMailbox = new InProcessMailbox();
-        namedPipeMailbox.RegisterAgent("agent1");
+        namedPipeMailbox.RegisterAgent(AgentId.From("agent1"));
         await using var networkMailbox = new InProcessMailbox();
-        networkMailbox.RegisterAgent("agent2");
+        networkMailbox.RegisterAgent(AgentId.From("agent2"));
 
         var hub = new MailboxHub(_inProcessMock.Object);
         hub.RegisterChannel(MailboxKind.NamedPipe, namedPipeMailbox);
@@ -220,46 +220,46 @@ public sealed class MailboxHubTests {
         var hub = new MailboxHub(_inProcessMock.Object);
         hub.RegisterChannel(MailboxKind.NamedPipe, namedPipeMailbox);
 
-        await hub.RegisterAgentAsync("agent1", MailboxKind.NamedPipe);
+        await hub.RegisterAgentAsync(AgentId.From("agent1"), MailboxKind.NamedPipe);
 
-        hub.GetAgentChannel("agent1").Should().Be(MailboxKind.NamedPipe);
+        hub.GetAgentChannel(AgentId.From("agent1")).Should().Be(MailboxKind.NamedPipe);
     }
 
     [Fact]
     public async Task RegisterAgentAsync_InProcess_StoresChannelPreference() {
         var hub = new MailboxHub(_inProcessMock.Object);
 
-        await hub.RegisterAgentAsync("agent1", MailboxKind.InProcess, "session1");
+        await hub.RegisterAgentAsync(AgentId.From("agent1"), MailboxKind.InProcess, "session1");
 
-        hub.GetAgentChannel("agent1").Should().Be(MailboxKind.InProcess);
-        _inProcessMock.Verify(m => m.RegisterAgent("agent1", "session1"), Times.Once);
+        hub.GetAgentChannel(AgentId.From("agent1")).Should().Be(MailboxKind.InProcess);
+        _inProcessMock.Verify(m => m.RegisterAgent(AgentId.From("agent1"), "session1"), Times.Once);
     }
 
     [Fact]
     public async Task UnregisterAgentAsync_RemovesChannelPreference() {
         var hub = new MailboxHub(_inProcessMock.Object);
 
-        await hub.RegisterAgentAsync("agent1", MailboxKind.InProcess);
-        hub.GetAgentChannel("agent1").Should().Be(MailboxKind.InProcess);
+        await hub.RegisterAgentAsync(AgentId.From("agent1"), MailboxKind.InProcess);
+        hub.GetAgentChannel(AgentId.From("agent1")).Should().Be(MailboxKind.InProcess);
 
-        await hub.UnregisterAgentAsync("agent1");
-        hub.GetAgentChannel("agent1").Should().Be(MailboxKind.InProcess);
+        await hub.UnregisterAgentAsync(AgentId.From("agent1"));
+        hub.GetAgentChannel(AgentId.From("agent1")).Should().Be(MailboxKind.InProcess);
     }
 
     [Fact]
     public async Task ReceiveAsync_FromNamedPipeChannel_ReturnsMessages() {
         await using var namedPipeMailbox = new InProcessMailbox();
-        namedPipeMailbox.RegisterAgent("agent1");
+        namedPipeMailbox.RegisterAgent(AgentId.From("agent1"));
         var hub = new MailboxHub(_inProcessMock.Object);
         hub.RegisterChannel(MailboxKind.NamedPipe, namedPipeMailbox);
-        await hub.RegisterAgentAsync("agent1", MailboxKind.NamedPipe);
+        await hub.RegisterAgentAsync(AgentId.From("agent1"), MailboxKind.NamedPipe);
 
         var message = CreateMessage(to: "agent1");
-        namedPipeMailbox.Tell("agent1", message);
+        namedPipeMailbox.Tell(AgentId.From("agent1"), message);
         await namedPipeMailbox.WaitForCommandsDrainedAsync();
 
         var received = new List<CoordinatorMessage>();
-        await foreach (var msg in hub.ReceiveAsync("agent1", CancellationToken.None)) {
+        await foreach (var msg in hub.ReceiveAsync(AgentId.From("agent1"), CancellationToken.None)) {
             received.Add(msg);
             break;
         }
@@ -275,7 +275,7 @@ public sealed class MailboxHubTests {
 
         await hub.BroadcastAsync(message, MessageVisibility.Hidden);
 
-        _inProcessMock.Verify(m => m.SendAsync(It.IsAny<string>(), It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Never);
+        _inProcessMock.Verify(m => m.SendAsync(It.IsAny<AgentId>(), It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Never);
         _inProcessMock.Verify(m => m.BroadcastAsync(It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -284,32 +284,32 @@ public sealed class MailboxHubTests {
         var hub = new MailboxHub(_inProcessMock.Object, _fileMailboxMock.Object);
         var message = CreateMessage(to: "target_agent");
 
-        _inProcessMock.Setup(m => m.SendAsync("target_agent", It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()))
+        _inProcessMock.Setup(m => m.SendAsync(AgentId.From("target_agent"), It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         await hub.BroadcastAsync(message, MessageVisibility.Private);
 
-        _inProcessMock.Verify(m => m.SendAsync("target_agent", It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Once);
-        _inProcessMock.Verify(m => m.SendAsync(It.Is<string>(s => s != "target_agent"), It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Never);
+        _inProcessMock.Verify(m => m.SendAsync(AgentId.From("target_agent"), It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Once);
+        _inProcessMock.Verify(m => m.SendAsync(It.Is<AgentId>(s => s.Value != "target_agent"), It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task BroadcastAsync_AdminOnlyVisibility_OnlySendsToAdmins() {
         var hub = new MailboxHub(_inProcessMock.Object, _fileMailboxMock.Object);
 
-        await hub.RegisterAgentAsync("admin1", MailboxKind.InProcess, role: ChatRoomRole.Admin);
-        await hub.RegisterAgentAsync("admin2", MailboxKind.InProcess, role: ChatRoomRole.Owner);
-        await hub.RegisterAgentAsync("member1", MailboxKind.InProcess, role: ChatRoomRole.Member);
+        await hub.RegisterAgentAsync(AgentId.From("admin1"), MailboxKind.InProcess, role: ChatRoomRole.Admin);
+        await hub.RegisterAgentAsync(AgentId.From("admin2"), MailboxKind.InProcess, role: ChatRoomRole.Owner);
+        await hub.RegisterAgentAsync(AgentId.From("member1"), MailboxKind.InProcess, role: ChatRoomRole.Member);
 
-        _inProcessMock.Setup(m => m.SendAsync(It.IsAny<string>(), It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()))
+        _inProcessMock.Setup(m => m.SendAsync(It.IsAny<AgentId>(), It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         var message = CreateMessage(from: "sender");
         await hub.BroadcastAsync(message, MessageVisibility.AdminOnly);
 
-        _inProcessMock.Verify(m => m.SendAsync("admin1", It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Once);
-        _inProcessMock.Verify(m => m.SendAsync("admin2", It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Once);
-        _inProcessMock.Verify(m => m.SendAsync("member1", It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Never);
+        _inProcessMock.Verify(m => m.SendAsync(AgentId.From("admin1"), It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Once);
+        _inProcessMock.Verify(m => m.SendAsync(AgentId.From("admin2"), It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Once);
+        _inProcessMock.Verify(m => m.SendAsync(AgentId.From("member1"), It.IsAny<CoordinatorMessage>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -336,15 +336,15 @@ public sealed class MailboxHubTests {
     public async Task RegisterAgentAsync_WithRole_StoresRoleForVisibilityFiltering() {
         var hub = new MailboxHub(_inProcessMock.Object, _fileMailboxMock.Object);
 
-        await hub.RegisterAgentAsync("agent1", MailboxKind.InProcess, role: ChatRoomRole.Admin);
+        await hub.RegisterAgentAsync(AgentId.From("agent1"), MailboxKind.InProcess, role: ChatRoomRole.Admin);
 
-        hub.GetAgentRole("agent1").Should().Be(ChatRoomRole.Admin);
+        hub.GetAgentRole(AgentId.From("agent1")).Should().Be(ChatRoomRole.Admin);
     }
 
     [Fact]
     public void GetAgentRole_UnregisteredAgent_ReturnsDefaultMember() {
         var hub = new MailboxHub(_inProcessMock.Object, _fileMailboxMock.Object);
 
-        hub.GetAgentRole("unknown").Should().Be(ChatRoomRole.Member);
+        hub.GetAgentRole(AgentId.From("unknown")).Should().Be(ChatRoomRole.Member);
     }
 }

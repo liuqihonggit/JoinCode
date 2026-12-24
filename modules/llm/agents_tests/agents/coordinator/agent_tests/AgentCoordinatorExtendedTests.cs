@@ -1,4 +1,4 @@
-﻿
+
 namespace Core.Tests.Agents.Coordinator;
 
 public class AgentCoordinatorExtendedTests : IAsyncLifetime {
@@ -149,9 +149,9 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
             CancelledCount = 0,
             Agents = new List<AgentStateInfo>
             {
-                new() { AgentId = "agent-1", Task = "Task 1", CurrentState = TaskExecutionStatus.Pending },
-                new() { AgentId = "agent-2", Task = "Task 2", CurrentState = TaskExecutionStatus.Running },
-                new() { AgentId = "agent-3", Task = "Task 3", CurrentState = TaskExecutionStatus.Completed }
+                new() { AgentId = AgentId.From("agent-1"), Task = "Task 1", CurrentState = TaskExecutionStatus.Pending },
+                new() { AgentId = AgentId.From("agent-2"), Task = "Task 2", CurrentState = TaskExecutionStatus.Running },
+                new() { AgentId = AgentId.From("agent-3"), Task = "Task 3", CurrentState = TaskExecutionStatus.Completed }
             }
         };
 
@@ -171,7 +171,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     [Fact]
     public async Task PauseResumeAgent_ShouldChangeTaskExecutionStatus() {
         // Arrange
-        var agentId = "test-agent";
+        var agentId = AgentId.From("test-agent");
         _lifecycleManagerMock.Setup(x => x.PauseAgentAsync(agentId, default)).ReturnsAsync(true);
         _lifecycleManagerMock.Setup(x => x.ResumeAgentAsync(agentId, default)).ReturnsAsync(true);
 
@@ -183,7 +183,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     [Fact]
     public async Task CancelAgent_ShouldCancelSpecificAgent() {
         // Arrange
-        var agentId = "test-agent";
+        var agentId = AgentId.From("test-agent");
         _lifecycleManagerMock.Setup(x => x.CancelAgentAsync(agentId, default)).ReturnsAsync(true);
 
         // Act
@@ -198,7 +198,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     public async Task RetryAsync_ShouldRetryFailedAgent() {
         // Arrange - 需要先创建Agent以建立执行上下文
         await using var agent = new AgentBase(new AgentCreateContext { Task = "Task" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
-        var agentId = agent.ObjectId.UniqueId;
+        var agentId = AgentId.From(agent.ObjectId.UniqueId);
         var expectedResult = new SubAgentResult { AgentId = agentId, IsSuccess = true, Output = "Success" };
 
         _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), null, default)).ReturnsAsync(agent);
@@ -218,7 +218,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     [Fact]
     public async Task GetResult_ShouldReturnAgentResult() {
         // Arrange
-        var agentId = "test-agent";
+        var agentId = AgentId.From("test-agent");
         var expectedResult = new SubAgentResult { AgentId = agentId, IsSuccess = true, Output = "Output" };
 
         _lifecycleManagerMock.Setup(x => x.GetResultAsync(agentId, default)).ReturnsAsync(expectedResult);
@@ -234,8 +234,8 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     public async Task GetAllResults_ShouldReturnAllAgentResults() {
         // Arrange
         var results = new Dictionary<string, SubAgentResult> {
-            ["agent-1"] = new() { AgentId = "agent-1", IsSuccess = true, Output = "Output 1" },
-            ["agent-2"] = new() { AgentId = "agent-2", IsSuccess = false, Output = "Output 2" }
+            ["agent-1"] = new() { AgentId = AgentId.From("agent-1"), IsSuccess = true, Output = "Output 1" },
+            ["agent-2"] = new() { AgentId = AgentId.From("agent-2"), IsSuccess = false, Output = "Output 2" }
         };
 
         _lifecycleManagerMock.Setup(x => x.GetAllResultsAsync(default)).ReturnsAsync(results);
@@ -250,7 +250,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     [Fact]
     public async Task DisposeAgentAsync_ShouldCleanupResources() {
         // Arrange
-        var agentId = "test-agent";
+        var agentId = AgentId.From("test-agent");
         _worktreeManagerMock.Setup(x => x.IsWorktreeIsolationEnabled).Returns(true);
         _worktreeManagerMock.Setup(x => x.CleanupWorktreeAsync(agentId, It.IsAny<WorktreeCleanupMode>(), default))
             .ReturnsAsync(WorktreeCleanupDetail.SuccessfullyRemoved);
@@ -267,7 +267,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     [Fact]
     public async Task DisposeAgentAsync_WhenWorktreeDisabled_ShouldNotCleanupWorktree() {
         // Arrange
-        var agentId = "test-agent";
+        var agentId = AgentId.From("test-agent");
         _worktreeManagerMock.Setup(x => x.IsWorktreeIsolationEnabled).Returns(false);
 
         // Act
@@ -315,8 +315,8 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     public async Task SendMessageAsync_ShouldSendMessageToAgent() {
         // Arrange
         await using var agent = new AgentBase(new AgentCreateContext { Task = "Task" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
-        var agentId = agent.ObjectId.UniqueId;
-        var message = new AgentMsg { FromAgentId = "sender", ToAgentId = agentId, MessageType = "text", Content = "Hello" };
+        var agentId = AgentId.From(agent.ObjectId.UniqueId);
+        var message = new AgentMsg { FromAgentId = "sender", ToAgentId = agentId.Value, MessageType = "text", Content = "Hello" };
         agent.Status = TaskExecutionStatus.Running;
 
         _lifecycleManagerMock.Setup(x => x.GetAgentAsync(agentId, default)).ReturnsAsync(agent);
@@ -341,7 +341,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
         _messageBrokerMock.Verify(x => x.BroadcastAsync(message, default), Times.Once);
     }
 
-    private static AgentWorktreeSession CreateTestWorktreeSession(string agentId, string worktreePath) {
+    private static AgentWorktreeSession CreateTestWorktreeSession(AgentId agentId, string worktreePath) {
         return new AgentWorktreeSession {
             AgentId = agentId,
             WorktreePath = worktreePath,
@@ -355,7 +355,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     [Fact]
     public async Task GetWorktreeSession_ShouldReturnWorktreeSession() {
         // Arrange
-        var agentId = "test-agent";
+        var agentId = AgentId.From("test-agent");
         var expectedSession = CreateTestWorktreeSession(agentId, "/path/to/worktree");
 
         _worktreeManagerMock.Setup(x => x.GetWorktreeSessionAsync(agentId, default)).ReturnsAsync(expectedSession);
@@ -371,8 +371,8 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     public async Task GetAllWorktreeSessions_ShouldReturnAllSessions() {
         // Arrange
         var sessions = new Dictionary<string, AgentWorktreeSession> {
-            ["agent-1"] = CreateTestWorktreeSession("agent-1", "/path/1"),
-            ["agent-2"] = CreateTestWorktreeSession("agent-2", "/path/2")
+            ["agent-1"] = CreateTestWorktreeSession(AgentId.From("agent-1"), "/path/1"),
+            ["agent-2"] = CreateTestWorktreeSession(AgentId.From("agent-2"), "/path/2")
         };
 
         _worktreeManagerMock.Setup(x => x.GetAllWorktreeSessionsAsync(default)).ReturnsAsync(sessions);
@@ -388,7 +388,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     public async Task StopAgentAsync_ShouldStopRunningAgent() {
         // Arrange
         await using var agent = new AgentBase(new AgentCreateContext { Task = "Task" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
-        var agentId = agent.ObjectId.UniqueId;
+        var agentId = AgentId.From(agent.ObjectId.UniqueId);
         agent.Status = TaskExecutionStatus.Running;
 
         _lifecycleManagerMock.Setup(x => x.GetAgentAsync(agentId, default)).ReturnsAsync(agent);

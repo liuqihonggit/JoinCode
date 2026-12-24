@@ -36,8 +36,8 @@ public sealed class StructuredTaskMarkdownWriter {
         sb.AppendLine(L.T(StringKey.LabelCreatedAt, context.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")));
         sb.AppendLine(L.T(StringKey.LabelWorkScope, context.WorkScope));
 
-        if (!string.IsNullOrEmpty(context.ParentTaskId)) {
-            sb.AppendLine(L.T(StringKey.LabelParentTask, context.ParentTaskId));
+        if (context.ParentTaskId is { IsEmpty: false } parentTaskId) {
+            sb.AppendLine(L.T(StringKey.LabelParentTask, parentTaskId.Value));
         }
 
         sb.AppendLine();

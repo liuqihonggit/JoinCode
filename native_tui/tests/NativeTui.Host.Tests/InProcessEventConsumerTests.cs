@@ -362,7 +362,7 @@ public sealed class InProcessEventConsumerTests
     {
         var consumer = new InProcessEventConsumer();
 
-        consumer.OnBackgroundTask("fork", "fork-123", "检查README", "running");
+        consumer.OnBackgroundTask("fork", JoinCode.Abstractions.Ids.TaskId.From("fork-123"), "检查README", "running");
 
         var events = consumer.DrainEvents();
         var task = Assert.IsType<BridgeEvent.BackgroundTask>(Assert.Single(events));

@@ -291,15 +291,15 @@ partial class Program {
 
     private static async Task UnregisterHubAgentAsync() {
         // ADR 0155: Agent 注销 — 进程退出时通知 Hub 服务端
-        if (string.IsNullOrEmpty(_hubAgentId)) return;
+        if (_hubAgentId is not { } hubAgentId || hubAgentId.IsEmpty) return;
         try {
-            await EngineApplicationBuilder.UnregisterAgentAsync("http://localhost:3457", _hubAgentId).ConfigureAwait(false);
+            await EngineApplicationBuilder.UnregisterAgentAsync("http://localhost:3457", hubAgentId).ConfigureAwait(false);
         } catch (Exception ex) {
             Diag.WriteLine($"[HUB] Agent 注销失败: {ex.Message}");
         }
     }
 
-    private static string? _hubAgentId;
+    private static AgentId? _hubAgentId;
 
     /// <summary>
     /// ADR 0069 的 jcc doctor 入口映射 — 仅在首个位置参数是 doctor 且不带帮助标志时生效。

@@ -6,9 +6,9 @@ public sealed class ToolTaskWatchdogMonitorHostedServiceTests {
     public async Task Start_StartsResidentLoop_And_Stop_CancelsEachSessionOnce() {
         var host = new Mock<IToolTaskHost>();
         host.Setup(h => h.List(It.IsAny<string?>())).Returns([
-            Snapshot("tooltask-a1", "session-a"),
-            Snapshot("tooltask-a2", "session-a"),
-            Snapshot("tooltask-b1", "session-b"),
+            Snapshot(TaskId.From("tooltask-a1"), "session-a"),
+            Snapshot(TaskId.From("tooltask-a2"), "session-a"),
+            Snapshot(TaskId.From("tooltask-b1"), "session-b"),
         ]);
         host.Setup(h => h.CancelSession(It.IsAny<string>())).Returns(1);
         var waker = new RecordingWaker();
@@ -25,14 +25,14 @@ public sealed class ToolTaskWatchdogMonitorHostedServiceTests {
 
         host.Verify(h => h.CancelSession("session-a"), Times.Once);
         host.Verify(h => h.CancelSession("session-b"), Times.Once);
-        monitor.TryGetStatus("tooltask-a1").Should().BeNull("宿主收尾清空监控状态");
-        monitor.TryGetStatus("tooltask-b1").Should().BeNull();
+        monitor.TryGetStatus(TaskId.From("tooltask-a1")).Should().BeNull("宿主收尾清空监控状态");
+        monitor.TryGetStatus(TaskId.From("tooltask-b1")).Should().BeNull();
     }
 
     [Fact]
     public void Dispose_AlsoCancelsSessionsAndIsIdempotent() {
         var host = new Mock<IToolTaskHost>();
-        host.Setup(h => h.List(It.IsAny<string?>())).Returns([Snapshot("tooltask-d1", "session-d")]);
+        host.Setup(h => h.List(It.IsAny<string?>())).Returns([Snapshot(TaskId.From("tooltask-d1"), "session-d")]);
         var monitor = new Core.Query.Perception.ToolTaskWatchdogMonitor(host.Object, Options());
         var service = new ToolTaskWatchdogMonitorHostedService(monitor, host.Object);
 
@@ -45,7 +45,7 @@ public sealed class ToolTaskWatchdogMonitorHostedServiceTests {
     private static Core.Query.Perception.ToolTaskWatchdogOptions Options() => new(
         TimeSpan.FromMinutes(5), TimeSpan.FromHours(1), TimeSpan.FromMilliseconds(30));
 
-    private static ToolTaskSnapshot Snapshot(string taskId, string sessionId) =>
+    private static ToolTaskSnapshot Snapshot(TaskId taskId, string sessionId) =>
         new(taskId, "write", "file", sessionId,
             DateTimeOffset.UtcNow - TimeSpan.FromMinutes(10), ToolTaskStatus.Running, TimeSpan.FromMinutes(10), null, null);
 

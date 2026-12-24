@@ -14,11 +14,11 @@ public sealed class BuiltInAgentToolHandlersOutputTests {
         return fsMock;
     }
 
-    private static async Task<(BuiltInAgentToolHandlers handler, Mock<IAgentService> svc)> CreateWithTruncator(string agentId, bool success, string output) {
+    private static async Task<(BuiltInAgentToolHandlers handler, Mock<IAgentService> svc)> CreateWithTruncator(AgentId agentId, bool success, string output) {
         var svcMock = new Mock<IAgentService>();
         svcMock.Setup(x => x.SpawnAgentAsync(It.IsAny<AgentSpawnOptions>(), It.IsAny<CancellationToken>()))
-               .ReturnsAsync(new JoinCode.Abstractions.Interfaces.AgentInfo { Id = agentId, Description = "test" });
-        svcMock.Setup(x => x.WaitForAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+               .ReturnsAsync(new JoinCode.Abstractions.Interfaces.AgentInfo { Id = agentId.Value, Description = "test" });
+        svcMock.Setup(x => x.WaitForAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
                .ReturnsAsync(new AgentResult { AgentId = agentId, Success = success, Output = output });
 
         var roleMock = new Mock<IAgentRoleRegistry>();
@@ -29,12 +29,12 @@ public sealed class BuiltInAgentToolHandlersOutputTests {
     }
 
     private static async Task<(BuiltInAgentToolHandlers handler, Mock<IAgentService> svc, Mock<ISubAgentSummaryClient> summaryMock)> CreateWithSummary(
-        string agentId, bool success, string output,
+        AgentId agentId, bool success, string output,
         SubAgentConfig? subAgentConfig = null) {
         var svcMock = new Mock<IAgentService>();
         svcMock.Setup(x => x.SpawnAgentAsync(It.IsAny<AgentSpawnOptions>(), It.IsAny<CancellationToken>()))
-               .ReturnsAsync(new JoinCode.Abstractions.Interfaces.AgentInfo { Id = agentId, Description = "test" });
-        svcMock.Setup(x => x.WaitForAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+               .ReturnsAsync(new JoinCode.Abstractions.Interfaces.AgentInfo { Id = agentId.Value, Description = "test" });
+        svcMock.Setup(x => x.WaitForAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
                .ReturnsAsync(new AgentResult { AgentId = agentId, Success = success, Output = output });
 
         var roleMock = new Mock<IAgentRoleRegistry>();
@@ -48,7 +48,7 @@ public sealed class BuiltInAgentToolHandlersOutputTests {
 
     [Fact]
     public async Task PlanAgentAsync_SmallOutput_WrappedInXml_NoArchive() {
-        var (handler, _) = await CreateWithTruncator("agent-small", true, "计划完成");
+        var (handler, _) = await CreateWithTruncator(AgentId.From("agent-small"), true, "计划完成");
 
         var result = await handler.PlanAgentAsync("目标");
 
@@ -62,7 +62,7 @@ public sealed class BuiltInAgentToolHandlersOutputTests {
     [Fact]
     public async Task PlanAgentAsync_HugeOutput_ArchivedPointer_NoCrash() {
         var big = new string('x', 300_000);
-        var (handler, _) = await CreateWithTruncator("agent-big", true, big);
+        var (handler, _) = await CreateWithTruncator(AgentId.From("agent-big"), true, big);
 
         var result = await handler.PlanAgentAsync("目标");
 
@@ -76,8 +76,8 @@ public sealed class BuiltInAgentToolHandlersOutputTests {
         var svcMock = new Mock<IAgentService>();
         svcMock.Setup(x => x.SpawnAgentAsync(It.IsAny<AgentSpawnOptions>(), It.IsAny<CancellationToken>()))
                .ReturnsAsync(new JoinCode.Abstractions.Interfaces.AgentInfo { Id = "raw", Description = "t" });
-        svcMock.Setup(x => x.WaitForAgentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-               .ReturnsAsync(new AgentResult { AgentId = "raw", Success = true, Output = "raw output" });
+        svcMock.Setup(x => x.WaitForAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
+               .ReturnsAsync(new AgentResult { AgentId = AgentId.From("raw"), Success = true, Output = "raw output" });
         var roleMock = new Mock<IAgentRoleRegistry>();
         await using var handler = new BuiltInAgentToolHandlers(svcMock.Object, roleMock.Object, null, null, null);
 
@@ -90,7 +90,7 @@ public sealed class BuiltInAgentToolHandlersOutputTests {
     [Fact]
     public async Task ExploreAgentAsync_HugeOutput_ArchivedPointer_NoCrash() {
         var big = new string('y', 300_000);
-        var (handler, _) = await CreateWithTruncator("agent-explore", true, big);
+        var (handler, _) = await CreateWithTruncator(AgentId.From("agent-explore"), true, big);
 
         var result = await handler.ExploreAgentAsync("src/");
 
@@ -102,10 +102,10 @@ public sealed class BuiltInAgentToolHandlersOutputTests {
     public async Task PlanAgentAsync_MediumOutput_L2SummarySuccess_PlaceSummary() {
         var config = new SubAgentConfig { FallbackOutputTokenBudget = 100, Summary = new SubAgentSummaryConfig { Auto = true } };
         var big = new string('x', 400 * 4);
-        var (handler, _, summaryMock) = await CreateWithSummary("agent-med", true, big, config);
+        var (handler, _, summaryMock) = await CreateWithSummary(AgentId.From("agent-med"), true, big, config);
         var summaryText = new string('s', 50 * 4);
         summaryMock
-            .Setup(c => c.SummarizeAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Setup(c => c.SummarizeAsync(It.IsAny<string>(), It.IsAny<AgentId>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(summaryText);
 
         var result = await handler.PlanAgentAsync("目标");
@@ -120,9 +120,9 @@ public sealed class BuiltInAgentToolHandlersOutputTests {
     public async Task PlanAgentAsync_MediumOutput_L2Failed_FallbackToL3Archive() {
         var config = new SubAgentConfig { FallbackOutputTokenBudget = 100, Summary = new SubAgentSummaryConfig { Auto = true, MaxRetries = 0 } };
         var big = new string('x', 400 * 4);
-        var (handler, _, summaryMock) = await CreateWithSummary("agent-fail", true, big, config);
+        var (handler, _, summaryMock) = await CreateWithSummary(AgentId.From("agent-fail"), true, big, config);
         summaryMock
-            .Setup(c => c.SummarizeAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Setup(c => c.SummarizeAsync(It.IsAny<string>(), It.IsAny<AgentId>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((string?)null);
 
         var result = await handler.PlanAgentAsync("目标");
@@ -135,25 +135,25 @@ public sealed class BuiltInAgentToolHandlersOutputTests {
     public async Task PlanAgentAsync_L2Disabled_FallbackToL3Archive() {
         var config = new SubAgentConfig { FallbackOutputTokenBudget = 100, Summary = new SubAgentSummaryConfig { Auto = false } };
         var big = new string('x', 400 * 4);
-        var (handler, _, summaryMock) = await CreateWithSummary("agent-disabled", true, big, config);
+        var (handler, _, summaryMock) = await CreateWithSummary(AgentId.From("agent-disabled"), true, big, config);
 
         var result = await handler.PlanAgentAsync("目标");
 
         result.IsError.Should().BeFalse();
         result.GetFirstText().Should().Contain("read 查看");
-        summaryMock.Verify(c => c.SummarizeAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        summaryMock.Verify(c => c.SummarizeAsync(It.IsAny<string>(), It.IsAny<AgentId>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task PlanAgentAsync_SmallOutput_WithSummaryGenerator_PlaceOriginal() {
         var config = new SubAgentConfig { FallbackOutputTokenBudget = 100, Summary = new SubAgentSummaryConfig { Auto = true } };
-        var (handler, _, summaryMock) = await CreateWithSummary("agent-small-l2", true, "小输出", config);
+        var (handler, _, summaryMock) = await CreateWithSummary(AgentId.From("agent-small-l2"), true, "小输出", config);
 
         var result = await handler.PlanAgentAsync("目标");
 
         result.IsError.Should().BeFalse();
         result.GetFirstText().Should().Contain("小输出");
         result.GetFirstText().Should().NotContain("read 查看");
-        summaryMock.Verify(c => c.SummarizeAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        summaryMock.Verify(c => c.SummarizeAsync(It.IsAny<string>(), It.IsAny<AgentId>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

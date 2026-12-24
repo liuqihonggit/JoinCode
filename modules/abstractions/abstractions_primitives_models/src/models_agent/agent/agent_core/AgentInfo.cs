@@ -5,7 +5,7 @@ namespace JoinCode.Abstractions.Models.Agent;
 /// </summary>
 public sealed class AgentRegistryInfo {
     /// <summary>Agent 唯一标识</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
 
     /// <summary>会话标识</summary>
     public required string SessionId { get; init; }

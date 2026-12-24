@@ -36,13 +36,13 @@ public sealed partial class AgentHandoffMiddleware : ServiceEntity, IAgentToolMi
     public async Task InvokeAsync(AgentToolContext context, MiddlewareDelegate<AgentToolContext> next, CancellationToken ct) {
         // 执行 handoff 安全审查
         var handoffInfo = new AgentInfo {
-            Id = context.AgentId ?? "unknown",
+            Id = context.AgentId?.Value ?? "unknown",
             Description = context.Description,
             Role = context.SubagentRole,
             Variant = context.SubagentVariant
         };
         var handoffResult = new JoinCode.Abstractions.Interfaces.AgentResult {
-            AgentId = context.AgentId ?? "unknown",
+            AgentId = context.AgentId ?? AgentId.From("unknown"),
             Success = context.Succeeded,
             Output = context.Succeeded ? context.ContentBuilder.ToString() : string.Empty,
             Error = context.ErrorMessage
@@ -104,7 +104,7 @@ public sealed partial class AgentHandoffMiddleware : ServiceEntity, IAgentToolMi
             // 构建工具调用记录 — 从 AgentResult 中提取
             // 当前 AgentResult 不包含详细工具调用记录，使用简化版审查
             var request = new HandoffClassificationRequest {
-                AgentId = agentInfo.Id,
+                AgentId = AgentId.From(agentInfo.Id),
                 AgentType = agentInfo.Variant?.ToValue() ?? agentInfo.Role.ToValue(),
                 ToolInvocations = [], // AgentResult 暂无工具调用明细
                 PermissionMode = PermissionMode.Auto, // 默认 auto 模式审查
@@ -126,11 +126,11 @@ public sealed partial class AgentHandoffMiddleware : ServiceEntity, IAgentToolMi
     /// 追加 worktree 信息到响应 — 对齐 TS LocalAgentTask worktreeSection
     /// </summary>
     private async Task AppendWorktreeInfoAsync(AgentToolContext context, StringBuilder responseBuilder, CancellationToken ct) {
-        if (context.AgentId is null || _worktreeManager is null || !_worktreeManager.IsWorktreeIsolationEnabled)
+        if (context.AgentId is not { } agentId || _worktreeManager is null || !_worktreeManager.IsWorktreeIsolationEnabled)
             return;
 
         try {
-            var session = await _worktreeManager.GetWorktreeSessionAsync(context.AgentId, ct).ConfigureAwait(false);
+            var session = await _worktreeManager.GetWorktreeSessionAsync(agentId, ct).ConfigureAwait(false);
             if (session is not null) {
                 context.WorktreePath = session.WorktreePath;
                 context.WorktreeBranch = session.BranchName;

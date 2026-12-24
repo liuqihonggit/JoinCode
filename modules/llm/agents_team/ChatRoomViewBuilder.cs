@@ -5,14 +5,14 @@ namespace Core.Agents.Coordinator;
 /// </summary>
 internal sealed class ChatRoomViewBuilder {
     private readonly TeamRegistry _registry;
-    private readonly Func<string, CancellationToken, Task<IReadOnlyList<TeammateStatus>>> _getTeammateStatuses;
+    private readonly Func<TeamId, CancellationToken, Task<IReadOnlyList<TeammateStatus>>> _getTeammateStatuses;
 
     /// <summary>
     /// 构造聊天室视图构建器实例
     /// </summary>
     /// <param name="registry">团队注册表</param>
     /// <param name="getTeammateStatuses">获取 Teammate 状态列表的委托</param>
-    public ChatRoomViewBuilder(TeamRegistry registry, Func<string, CancellationToken, Task<IReadOnlyList<TeammateStatus>>> getTeammateStatuses) {
+    public ChatRoomViewBuilder(TeamRegistry registry, Func<TeamId, CancellationToken, Task<IReadOnlyList<TeammateStatus>>> getTeammateStatuses) {
         _registry = registry;
         _getTeammateStatuses = getTeammateStatuses;
     }
@@ -21,7 +21,7 @@ internal sealed class ChatRoomViewBuilder {
     /// 获取聊天室信息 — 团队的聊天室视图，含房间 ID/成员角色/在线数/最后消息时间 — ADR 0109。
     /// </summary>
     public async Task<ChatRoomInfo?> GetChatRoomInfoAsync(
-        string teamId,
+        TeamId teamId,
         CancellationToken cancellationToken = default) {
         if (!_registry.TryGetRoom(teamId, out var room))
             return null;
@@ -31,7 +31,7 @@ internal sealed class ChatRoomViewBuilder {
         var statuses = await _getTeammateStatuses(teamId, cancellationToken).ConfigureAwait(false);
         var members = statuses.Select(s => new ChatRoomMember {
             AgentId = s.AgentId,
-            DisplayName = s.DisplayName ?? s.AgentId,
+            DisplayName = s.DisplayName ?? s.AgentId.Value,
             Role = MapToChatRoomRole(s.Role, s.AgentId, team.LeadAgentId),
             Status = MapToChatRoomMemberStatus(s),
             JoinedAt = room.MemberDetails.TryGetValue(s.AgentId, out var md) ? md.JoinedAt : DateTime.UtcNow,
@@ -41,7 +41,7 @@ internal sealed class ChatRoomViewBuilder {
         var lastMessageAt = room.LastMessageAt;
 
         return new ChatRoomInfo {
-            ChatRoomId = team.TeamId,
+            ChatRoomId = team.TeamId.Value,
             RoomName = team.TeamName,
             Members = members,
             OnlineCount = onlineCount,
@@ -49,8 +49,8 @@ internal sealed class ChatRoomViewBuilder {
         };
     }
 
-    private static ChatRoomRole MapToChatRoomRole(string? role, string agentId, string? leadAgentId) {
-        if (agentId == leadAgentId) return ChatRoomRole.Owner;
+    private static ChatRoomRole MapToChatRoomRole(string? role, AgentId agentId, AgentId? leadAgentId) {
+        if (leadAgentId is { } lead && agentId == lead) return ChatRoomRole.Owner;
         return role switch {
             "admin" => ChatRoomRole.Admin,
             _ => ChatRoomRole.Member,

@@ -91,7 +91,7 @@ public sealed class MeetingTurnPromptTests {
             Round = 2,
             Waterline = 3,
             WaterlineThreshold = 3,
-            TeamId = "team_1",
+            TeamId = TeamId.From("team_1"),
             MeetingName = "架构评审会",
             BriefLines = ["会议预算：总池 200.00 USD，剩余 199.99 USD"],
             RecentMessages = [new MeetingPromptLine { SenderId = "bob", Content = "我建议先做真实链路" }],

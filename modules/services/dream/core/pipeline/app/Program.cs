@@ -66,7 +66,7 @@ internal static class DreamEntryPoint {
             }
             case "status" when args.Length > 1: {
                 var taskId = args[1];
-                var task = await dreamFeature.GetTaskStatusAsync(taskId).ConfigureAwait(false);
+                var task = await dreamFeature.GetTaskStatusAsync(TaskId.From(taskId)).ConfigureAwait(false);
                 if (task == null) { Console.WriteLine($"Task not found: {taskId}"); return 1; }
                 Console.WriteLine($"  ID:     {task.Id}");
                 Console.WriteLine($"  Status: {task.Status}");
@@ -75,7 +75,7 @@ internal static class DreamEntryPoint {
                 return 0;
             }
             case "kill" when args.Length > 1:
-                await dreamFeature.KillTaskAsync(args[1]).ConfigureAwait(false);
+                await dreamFeature.KillTaskAsync(TaskId.From(args[1])).ConfigureAwait(false);
                 Console.WriteLine($"Task {args[1]} killed.");
                 return 0;
             default:

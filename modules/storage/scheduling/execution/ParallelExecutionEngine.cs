@@ -11,7 +11,7 @@ public sealed partial class ParallelExecutionEngine : IAsyncDisposable {
     private readonly ILogger<ParallelExecutionEngine>? _logger;
     private readonly ISubAgentContextAccessor _subAgentContextAccessor;
     private readonly CancellationTokenSource _cts;
-    private readonly ConcurrentDictionary<string, AgentExecutionRecord> _agentExecutionRecords = new();
+    private readonly ConcurrentDictionary<TaskId, AgentExecutionRecord> _agentExecutionRecords = new();
     private bool _disposed;
 
     /// <summary>
@@ -89,7 +89,7 @@ public sealed partial class ParallelExecutionEngine : IAsyncDisposable {
     private async Task StartTasksAsync(IEnumerable<ScheduledTask> tasks, ExecutionContext context, TaskExecutor executor) {
         var taskList = tasks.ToList();
         var newTasks = taskList
-            .Where(t => context.TryMarkCompleted(t.Id))
+            .Where(t => context.TryMarkCompleted(TaskId.From(t.Id)))
             .Select(async task => {
                 var taskExecution = executor.ExecuteWithSemaphoreAsync(task, context);
                 await context.AddRunningTaskAsync(taskExecution).ConfigureAwait(false);
@@ -127,7 +127,7 @@ public sealed partial class ParallelExecutionEngine : IAsyncDisposable {
 
             var executor = new TaskExecutor(_agentCoordinator, _scheduler, _logger, _cts, _agentExecutionRecords, _subAgentContextAccessor);
             var newExecutableTasks = _scheduler.GetExecutableTasks()
-                .Where(t => !context.IsCompleted(t.Id));
+                .Where(t => !context.IsCompleted(TaskId.From(t.Id)));
 
             await StartTasksAsync(newExecutableTasks, context, executor).ConfigureAwait(false);
 
@@ -167,7 +167,7 @@ public sealed partial class ParallelExecutionEngine : IAsyncDisposable {
             CompletionPercentage = schedulerReport.CompletionPercentage,
             ExecutionDuration = CalculateExecutionDuration(allTasks),
             TaskDetails = allTasks.Select(t => new TaskExecutionDetail {
-                TaskId = t.Id,
+                TaskId = TaskId.From(t.Id),
                 TaskName = t.Name,
                 Status = t.Status,
                 RequiredAgents = t.RequiredAgents,
@@ -273,7 +273,7 @@ public sealed partial class ExecutionReport {
 /// </summary>
 public sealed partial class TaskExecutionDetail {
     /// <summary>任务 ID</summary>
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
 
     /// <summary>任务名称</summary>
     public required string TaskName { get; init; }

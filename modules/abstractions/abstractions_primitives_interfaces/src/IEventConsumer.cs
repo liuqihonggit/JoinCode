@@ -114,7 +114,7 @@ public interface IEventConsumer {
     /// <param name="state">任务状态（协议原串）</param>
     /// <param name="detail">耗时详情（已格式化，如 <c>已运行 3m12s（其中睡眠/挂起 2h0m 未计入）</c>）；
     /// null = 该任务类别没有活跃口径来源（ADR 0177：宁可不说，也不拿墙钟差值糊弄成"已运行 3 小时"）</param>
-    void OnBackgroundTask(string kind, string taskId, string description, string state, string? detail = null) { }
+    void OnBackgroundTask(string kind, TaskId taskId, string description, string state, string? detail = null) { }
 
     /// <summary>
     /// 上下文压缩完成（TASK070 C6/DSG046 — 手动 /compact 与回合末自动压缩共用出口；
@@ -199,7 +199,7 @@ public interface IEventConsumer {
     /// <param name="taskType">任务类型；null = 未提供</param>
     /// <param name="workflowName">工作流名称；null = 未提供</param>
     /// <param name="prompt">任务提示词；null = 未提供</param>
-    void OnTaskStarted(string taskId, string description, string? toolUseId = null, string? taskType = null, string? workflowName = null, string? prompt = null) { }
+    void OnTaskStarted(TaskId taskId, string description, string? toolUseId = null, string? taskType = null, string? workflowName = null, string? prompt = null) { }
 
     /// <summary>
     /// 任务进度更新（TASK073 Phase 3 — 对齐基准侧 system/task_progress 事件；
@@ -210,7 +210,7 @@ public interface IEventConsumer {
     /// <param name="toolUseId">关联的工具调用标识；null = 未提供</param>
     /// <param name="lastToolName">最后使用的工具名称；null = 未提供</param>
     /// <param name="summary">任务摘要；null = 未提供</param>
-    void OnTaskProgress(string taskId, string description, string? toolUseId = null, string? lastToolName = null, string? summary = null) { }
+    void OnTaskProgress(TaskId taskId, string description, string? toolUseId = null, string? lastToolName = null, string? summary = null) { }
 
     /// <summary>
     /// 任务完成通知（TASK073 Phase 3 — 对齐基准侧 system/task_notification 事件；
@@ -221,7 +221,7 @@ public interface IEventConsumer {
     /// <param name="summary">任务摘要</param>
     /// <param name="toolUseId">关联的工具调用标识；null = 未提供</param>
     /// <param name="outputFile">输出文件路径；null = 未提供</param>
-    void OnTaskNotification(string taskId, string status, string summary, string? toolUseId = null, string? outputFile = null) { }
+    void OnTaskNotification(TaskId taskId, string status, string summary, string? toolUseId = null, string? outputFile = null) { }
 
     /// <summary>
     /// 状态消息（TASK073 Phase 3 — 对齐基准侧 system/status 事件；

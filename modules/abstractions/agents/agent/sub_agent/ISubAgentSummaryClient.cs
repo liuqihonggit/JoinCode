@@ -14,5 +14,5 @@ public interface ISubAgentSummaryClient {
     /// <param name="maxOutputTokens">摘要最大 token 数</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>摘要文本；null 表示失败（调用方应走 L3 落盘兜底）</returns>
-    Task<string?> SummarizeAsync(string text, string agentId, int maxOutputTokens, CancellationToken cancellationToken = default);
+    Task<string?> SummarizeAsync(string text, AgentId agentId, int maxOutputTokens, CancellationToken cancellationToken = default);
 }

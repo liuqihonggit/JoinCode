@@ -5,7 +5,7 @@ namespace Core.Scheduling.Tasks;
 /// </summary>
 public sealed class TeammateCompletedEventArgs : EventArgs {
     /// <summary>teammate 唯一标识。</summary>
-    public required string TeammateId { get; init; }
+    public required TeammateId TeammateId { get; init; }
     /// <summary>任务描述。</summary>
     public required string Task { get; init; }
     /// <summary>teammate 输出内容,可选。</summary>

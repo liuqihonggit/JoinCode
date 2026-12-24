@@ -289,7 +289,7 @@ public sealed class RoomCommand : ChatCommandBase {
         }
 
         var raw = rest[0].Trim();
-        var team = await teamManager.GetTeamAsync(raw, context.CancellationToken).ConfigureAwait(false);
+        var team = await teamManager.GetTeamAsync(TeamId.From(raw), context.CancellationToken).ConfigureAwait(false);
         team ??= await teamManager.GetTeamByNameAsync(raw, context.CancellationToken).ConfigureAwait(false);
 
         if (team is null) {
@@ -409,12 +409,12 @@ public sealed class RoomCommand : ChatCommandBase {
         TerminalHelper.WriteLine("成员:");
 
         foreach (var member in team.MemberDetails.OrderBy(m => m.JoinedAt)) {
-            var offline = budget.OfflineOf(member.AgentId);
+            var offline = budget.OfflineOf(member.AgentId.Value);
             var state = member.IsActive ? "在线" : $"冻结（{FormatStatus(offline?.Status)}）";
             var quota = member.Model?.QuotaUsd is { } q ? $"{MeetingBudget.FormatUsd(q)} USD" : "仅总池";
             var model = member.Model is { } m ? $"{m.ModelId} @ {DescribeEndpoint(m.Endpoint)}" : "未挂模型";
             TerminalHelper.WriteLine($"  {(member.IsActive ? "·" : "×")} {member.AgentId}{(member.Role is null ? string.Empty : $"（{member.Role}）")} — {state}");
-            TerminalHelper.WriteLine($"      {model} · 额度 {quota} · 已花 {MeetingBudget.FormatUsd(budget.SpentOf(member.AgentId))} USD");
+            TerminalHelper.WriteLine($"      {model} · 额度 {quota} · 已花 {MeetingBudget.FormatUsd(budget.SpentOf(member.AgentId.Value))} USD");
             if (offline is { } record && !member.IsActive) {
                 TerminalHelper.WriteLine($"      {TerminalColors.Muted}原因: {record.Reason}{AnsiStyleEnumConstants.Reset}");
             }
@@ -627,15 +627,15 @@ public sealed class RoomCommand : ChatCommandBase {
     private static async Task<TeamInfo?> ResolveCurrentTeamAsync(ChatCommandContext context, ITeamManager teamManager) {
         var fs = ResolveFileSystem(context);
         var current = await RoomSession.LoadAsync(fs, context.CancellationToken).ConfigureAwait(false);
-        if (current is null) {
+        if (current is not { } currentTeamId) {
             TerminalHelper.WriteLine("还没进入聊天室。用 /room 自动进入，或 /room ls 看看有哪些。");
             return null;
         }
 
-        var team = await teamManager.GetTeamAsync(current, context.CancellationToken).ConfigureAwait(false);
+        var team = await teamManager.GetTeamAsync(currentTeamId, context.CancellationToken).ConfigureAwait(false);
         if (team is null) {
             await RoomSession.ClearAsync(fs, context.CancellationToken).ConfigureAwait(false);
-            TerminalHelper.WriteLine($"{TerminalColors.Error}聊天室 {current} 已不存在，已退出。用 /room ls 重新选择。{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Error}聊天室 {currentTeamId} 已不存在，已退出。用 /room ls 重新选择。{AnsiStyleEnumConstants.Reset}");
         }
         return team;
     }
@@ -684,10 +684,10 @@ public sealed class RoomCommand : ChatCommandBase {
         }
     }
 
-    private static void PrintTeamTable(IReadOnlyList<TeamInfo> teams, string? currentTeamId) {
+    private static void PrintTeamTable(IReadOnlyList<TeamInfo> teams, TeamId? currentTeamId) {
         TerminalHelper.WriteLine("会议（房间）:");
         foreach (var team in teams.OrderByDescending(t => t.CreatedAt)) {
-            var marker = string.Equals(team.TeamId, currentTeamId, StringComparison.Ordinal) ? "*" : " ";
+            var marker = team.TeamId == currentTeamId ? "*" : " ";
             var members = team.MemberDetails.Count == 0 ? team.Members.Count : team.MemberDetails.Count;
             TerminalHelper.WriteLine($"{marker} {team.TeamName}  （{team.TeamId}）· {members} 人");
         }
@@ -783,7 +783,7 @@ public sealed class RoomCommand : ChatCommandBase {
 /// <para>落地在 <c>~/.jcc/teams/current-room</c>，跨 TUI 重启仍然记得；写失败时退化为进程内。</para>
 /// </summary>
 internal static class RoomSession {
-    private static string? _cached;
+    private static TeamId? _cached;
 
     private static string StatePath => System.IO.Path.Combine(AppDataConstants.TeamsDirectory, "current-room");
 
@@ -791,7 +791,7 @@ internal static class RoomSession {
     /// <param name="fs">文件系统（null 时只用进程内缓存）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>团队 ID 或 null。</returns>
-    public static async Task<string?> LoadAsync(IFileSystem? fs, CancellationToken cancellationToken) {
+    public static async Task<TeamId?> LoadAsync(IFileSystem? fs, CancellationToken cancellationToken) {
         if (_cached is not null) {
             return _cached;
         }
@@ -808,8 +808,9 @@ internal static class RoomSession {
             if (text.Length == 0) {
                 return null;
             }
-            _cached = text;
-            return text;
+            var teamId = TeamId.From(text);
+            _cached = teamId;
+            return teamId;
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
             Diag.WriteLine($"[ROOM] 读取当前房间失败: {ex.Message}");
             return null;
@@ -821,7 +822,7 @@ internal static class RoomSession {
     /// <param name="teamId">团队 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>任务。</returns>
-    public static async Task SaveAsync(IFileSystem? fs, string teamId, CancellationToken cancellationToken) {
+    public static async Task SaveAsync(IFileSystem? fs, TeamId teamId, CancellationToken cancellationToken) {
         _cached = teamId;
         if (fs is null) {
             return;
@@ -833,7 +834,7 @@ internal static class RoomSession {
             if (!string.IsNullOrEmpty(directory)) {
                 fs.CreateDirectory(directory);
             }
-            await fs.WriteAllTextAsync(path, teamId, cancellationToken).ConfigureAwait(false);
+            await fs.WriteAllTextAsync(path, teamId.Value, cancellationToken).ConfigureAwait(false);
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
             Diag.WriteLine($"[ROOM] 保存当前房间失败（仅本次会话有效）: {ex.Message}");
         }

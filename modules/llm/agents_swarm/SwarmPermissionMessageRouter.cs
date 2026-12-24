@@ -10,7 +10,7 @@ public sealed partial class SwarmPermissionMessageRouter : ServiceEntity, ISwarm
     private readonly IAgentMessageRouteLoopFactory _routeLoopFactory;
     private CancellationTokenSource? _cts;
     private Task? _routingTask;
-    private readonly List<(string WorkerId, IAgentMessageRouteLoop Loop)> _workerLoops = [];
+    private readonly List<(AgentId WorkerId, IAgentMessageRouteLoop Loop)> _workerLoops = [];
 
     /// <summary>
     /// 初始化 Swarm 权限消息路由器
@@ -37,7 +37,7 @@ public sealed partial class SwarmPermissionMessageRouter : ServiceEntity, ISwarm
     /// 启动 Leader 侧消息路由，监听权限请求
     /// </summary>
     /// <param name="coordinatorAgentId">协调器智能体标识</param>
-    public void StartRouting(string coordinatorAgentId) {
+    public void StartRouting(AgentId coordinatorAgentId) {
         if (_cts != null) return;
 
         _cts = new CancellationTokenSource();
@@ -85,12 +85,12 @@ public sealed partial class SwarmPermissionMessageRouter : ServiceEntity, ISwarm
     /// ct 传递为类内构造契约，防 ReceiveAsync 漏传 ct 缺陷模式再犯）
     /// </summary>
     /// <param name="workerAgentId">Worker 智能体标识</param>
-    public void StartWorkerResponseRouting(string workerAgentId) {
+    public void StartWorkerResponseRouting(AgentId workerAgentId) {
         _workerLoops.Add((workerAgentId, StartWorkerLoop(workerAgentId)));
     }
 
     /// <summary>构造并启动 Worker 响应路由循环（所有权随返回值转移给调用方列表 — StopRoutingAsync 统一收尾）。</summary>
-    private IAgentMessageRouteLoop StartWorkerLoop(string workerAgentId) {
+    private IAgentMessageRouteLoop StartWorkerLoop(AgentId workerAgentId) {
         var loop = _routeLoopFactory.Create(_messageBroker, workerAgentId, RouteWorkerResponseMessageAsync);
         loop.Start();
         return loop;
@@ -107,7 +107,7 @@ public sealed partial class SwarmPermissionMessageRouter : ServiceEntity, ISwarm
         }
     }
 
-    private async Task RouteMessagesAsync(string coordinatorAgentId, CancellationToken ct) {
+    private async Task RouteMessagesAsync(AgentId coordinatorAgentId, CancellationToken ct) {
         try {
             await foreach (var message in _messageBroker.ReceiveAsync(coordinatorAgentId, ct).ConfigureAwait(false)) {
                 if (ct.IsCancellationRequested) break;

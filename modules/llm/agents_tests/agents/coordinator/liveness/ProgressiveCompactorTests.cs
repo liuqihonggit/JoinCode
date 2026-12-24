@@ -15,45 +15,45 @@ public sealed class ProgressiveCompactorTests {
     public async Task CompactProgressiveAsync_LightFoldSucceeds_ReturnsLightLevel() {
         var ctxMock = CreateContextMock();
         ctxMock
-            .Setup(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ContextFoldResult { Folded = true, Decision = ContextFoldDecision.FoldNormal });
         var compactor = new ProgressiveCompactor(ctxMock.Object);
 
-        var result = await compactor.CompactProgressiveAsync("agent-1");
+        var result = await compactor.CompactProgressiveAsync(AgentId.From("agent-1"));
 
         result.Level.Should().Be(CompactionLevel.Light);
         result.Success.Should().BeTrue();
         result.FoldResult.Should().NotBeNull();
-        ctxMock.Verify(x => x.FoldIfNeededAsync(ContextFoldDecision.FoldNormal, "agent-1", It.IsAny<CancellationToken>()), Times.Once);
-        ctxMock.Verify(x => x.FoldIfNeededAsync(ContextFoldDecision.FoldAggressive, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        ctxMock.Verify(x => x.FoldIfNeededAsync(ContextFoldDecision.FoldNormal, AgentId.From("agent-1"), It.IsAny<CancellationToken>()), Times.Once);
+        ctxMock.Verify(x => x.FoldIfNeededAsync(ContextFoldDecision.FoldAggressive, It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task CompactProgressiveAsync_LightFails_AggressiveSucceeds_ReturnsAggressiveLevel() {
         var ctxMock = CreateContextMock();
-        ctxMock.SetupSequence(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        ctxMock.SetupSequence(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ContextFoldResult { Folded = false, Decision = ContextFoldDecision.FoldNormal })
             .ReturnsAsync(new ContextFoldResult { Folded = true, Decision = ContextFoldDecision.FoldAggressive });
         var compactor = new ProgressiveCompactor(ctxMock.Object);
 
-        var result = await compactor.CompactProgressiveAsync("agent-1");
+        var result = await compactor.CompactProgressiveAsync(AgentId.From("agent-1"));
 
         result.Level.Should().Be(CompactionLevel.Aggressive);
         result.Success.Should().BeTrue();
         result.FoldResult.Should().NotBeNull();
-        ctxMock.Verify(x => x.FoldIfNeededAsync(ContextFoldDecision.FoldNormal, "agent-1", It.IsAny<CancellationToken>()), Times.Once);
-        ctxMock.Verify(x => x.FoldIfNeededAsync(ContextFoldDecision.FoldAggressive, "agent-1", It.IsAny<CancellationToken>()), Times.Once);
+        ctxMock.Verify(x => x.FoldIfNeededAsync(ContextFoldDecision.FoldNormal, AgentId.From("agent-1"), It.IsAny<CancellationToken>()), Times.Once);
+        ctxMock.Verify(x => x.FoldIfNeededAsync(ContextFoldDecision.FoldAggressive, AgentId.From("agent-1"), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task CompactProgressiveAsync_BothFoldFail_ReturnsExitWithSummary() {
         var ctxMock = CreateContextMock();
-        ctxMock.SetupSequence(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        ctxMock.SetupSequence(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ContextFoldResult { Folded = false, Decision = ContextFoldDecision.FoldNormal })
             .ReturnsAsync(new ContextFoldResult { Folded = false, Decision = ContextFoldDecision.FoldAggressive });
         var compactor = new ProgressiveCompactor(ctxMock.Object);
 
-        var result = await compactor.CompactProgressiveAsync("agent-1");
+        var result = await compactor.CompactProgressiveAsync(AgentId.From("agent-1"));
 
         result.Level.Should().Be(CompactionLevel.ExitWithSummary);
         result.Success.Should().BeTrue();
@@ -68,14 +68,14 @@ public sealed class ProgressiveCompactorTests {
         messages.AddAssistantMessage("working on A");
         messages.AddUserMessage("continue");
         var ctxMock = new Mock<IChatContextManager>();
-        ctxMock.SetupSequence(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        ctxMock.SetupSequence(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ContextFoldResult { Folded = false })
             .ReturnsAsync(new ContextFoldResult { Folded = false });
         ctxMock.Setup(x => x.GetMessageListAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(messages);
         var compactor = new ProgressiveCompactor(ctxMock.Object);
 
-        var result = await compactor.CompactProgressiveAsync("agent-42");
+        var result = await compactor.CompactProgressiveAsync(AgentId.From("agent-42"));
 
         result.Summary.Should().Contain("do task A");
         result.Summary.Should().Contain("working on A");
@@ -89,7 +89,7 @@ public sealed class ProgressiveCompactorTests {
         messages.AddUserMessage("old message");
         messages.AddUserMessage("recent message");
         var ctxMock = new Mock<IChatContextManager>();
-        ctxMock.SetupSequence(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        ctxMock.SetupSequence(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ContextFoldResult { Folded = false })
             .ReturnsAsync(new ContextFoldResult { Folded = false });
         ctxMock.Setup(x => x.GetMessageListAsync(It.IsAny<CancellationToken>()))
@@ -113,7 +113,7 @@ public sealed class ProgressiveCompactorTests {
         var data = SubAgentRecoveryData.Parse(yaml, "test");
         var compactor = new ProgressiveCompactor(ctxMock.Object, null, data);
 
-        var result = await compactor.CompactProgressiveAsync("agent-42");
+        var result = await compactor.CompactProgressiveAsync(AgentId.From("agent-42"));
 
         result.Summary.Should().Contain("recent message");
         result.Summary.Should().NotContain("old message");
@@ -121,11 +121,15 @@ public sealed class ProgressiveCompactorTests {
     }
 
     [Fact]
-    public async Task CompactProgressiveAsync_NullAgentId_ThrowsArgumentNullException() {
-        var compactor = new ProgressiveCompactor(CreateContextMock().Object);
+    public async Task CompactProgressiveAsync_EmptyAgentId_Completes() {
+        var ctxMock = CreateContextMock();
+        ctxMock
+            .Setup(x => x.FoldIfNeededAsync(It.IsAny<ContextFoldDecision>(), It.IsAny<AgentId?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContextFoldResult { Folded = true, Decision = ContextFoldDecision.FoldNormal });
+        var compactor = new ProgressiveCompactor(ctxMock.Object);
 
-        var act = () => compactor.CompactProgressiveAsync(null!);
+        var result = await compactor.CompactProgressiveAsync(AgentId.Empty);
 
-        await act.Should().ThrowAsync<ArgumentNullException>();
+        result.Success.Should().BeTrue();
     }
 }

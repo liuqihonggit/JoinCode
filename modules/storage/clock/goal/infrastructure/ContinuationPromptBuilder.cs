@@ -45,7 +45,7 @@ public static class ContinuationPromptBuilder {
     /// <param name="stagnationAlert">停滞告警文本，可为空</param>
     /// <returns>本轮完整执行提示词</returns>
     public static string BuildRoundPrompt(
-        string goalId,
+        GoalId goalId,
         string objective,
         string verification,
         IReadOnlyList<string> constraints,
@@ -54,12 +54,12 @@ public static class ContinuationPromptBuilder {
         int? tokenBudget,
         GoalEvaluationResult? lastEvaluation,
         string? stagnationAlert) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(goalId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(goalId.Value);
         ArgumentException.ThrowIfNullOrWhiteSpace(objective);
         ArgumentNullException.ThrowIfNull(constraints);
 
         return PromptResourceLoader.Default.RenderBlock("continuation", "round_prompt", new Dictionary<string, string> {
-            ["goal_id"] = goalId,
+            ["goal_id"] = goalId.Value,
             ["objective"] = objective,
             ["verification"] = string.IsNullOrWhiteSpace(verification)
                 ? "未单独指定；以 Objective 的交付结果和可复现验证证据为准"
@@ -89,7 +89,7 @@ public static class ContinuationPromptBuilder {
     /// <param name="lastEvaluation">节点最近一次评估结果，可为空</param>
     /// <returns>节点本轮完整执行提示词</returns>
     public static string BuildSwarmNodePrompt(
-        string goalId,
+        GoalId goalId,
         string rootObjective,
         string nodeId,
         string nodeTitle,
@@ -101,14 +101,14 @@ public static class ContinuationPromptBuilder {
         int tokensUsed,
         int? tokenBudget,
         GoalEvaluationResult? lastEvaluation) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(goalId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(goalId.Value);
         ArgumentException.ThrowIfNullOrWhiteSpace(rootObjective);
         ArgumentException.ThrowIfNullOrWhiteSpace(nodeId);
         ArgumentException.ThrowIfNullOrWhiteSpace(objective);
         ArgumentNullException.ThrowIfNull(constraints);
 
         return PromptResourceLoader.Default.RenderBlock("continuation", "swarm_node_prompt", new Dictionary<string, string> {
-            ["goal_id"] = goalId,
+            ["goal_id"] = goalId.Value,
             ["root_objective"] = rootObjective,
             ["node_id"] = nodeId,
             ["node_title"] = string.IsNullOrWhiteSpace(nodeTitle) ? nodeId : nodeTitle,

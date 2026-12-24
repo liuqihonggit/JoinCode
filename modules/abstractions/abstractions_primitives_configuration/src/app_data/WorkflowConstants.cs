@@ -166,8 +166,8 @@ public static class WorkflowConstants {
         /// <summary>
         /// 获取项目级 worktree 的完整路径
         /// </summary>
-        public static string GetProjectWorktreePath(string gitRoot, string agentId) {
-            var safeId = agentId.Replace("/", "+").Replace("\\", "+");
+        public static string GetProjectWorktreePath(string gitRoot, AgentId agentId) {
+            var safeId = agentId.Value.Replace("/", "+").Replace("\\", "+");
             return Path.Combine(GetProjectWorktreesDir(gitRoot), safeId);
         }
     }

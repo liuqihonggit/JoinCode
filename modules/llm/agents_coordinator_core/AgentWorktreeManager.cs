@@ -9,8 +9,8 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
     private readonly IHookOrchestrator? _hookOrchestrator;
     private readonly ILogger? _logger;
     private readonly IClockService _clock;
-    private static volatile ImmutableHamT<string, AgentWorktreeSession> s_worktreeSessions = ImmutableHamT<string, AgentWorktreeSession>.Empty;
-    private volatile ImmutableHamT<string, WorktreeLifecycleGuard> _lifecycleGuards = ImmutableHamT<string, WorktreeLifecycleGuard>.Empty;
+    private static volatile ImmutableHamT<AgentId, AgentWorktreeSession> s_worktreeSessions = ImmutableHamT<AgentId, AgentWorktreeSession>.Empty;
+    private volatile ImmutableHamT<AgentId, WorktreeLifecycleGuard> _lifecycleGuards = ImmutableHamT<AgentId, WorktreeLifecycleGuard>.Empty;
     private readonly bool _enableWorktreeIsolation;
     private readonly IFileOperationService? _fileOperationService;
     private readonly IGitCommandRunner? _gitRunner;
@@ -57,7 +57,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
     /// <summary>
     /// 为 Agent 创建 Worktree
     /// </summary>
-    public async Task<bool> CreateWorktreeAsync(string agentId, CancellationToken cancellationToken = default) {
+    public async Task<bool> CreateWorktreeAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         if (!_enableWorktreeIsolation || _worktreeService == null) {
             return false;
         }
@@ -109,7 +109,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
     /// per-agent Worktree 创建 — 不依赖全局隔离开关，显式请求时直接创建。
     /// 存储 session + 注册 guard，确保清理路径能找到 worktree。
     /// </summary>
-    public async Task<AgentWorktreeSession?> CreateWorktreeForAgentAsync(string agentId, CancellationToken cancellationToken = default) {
+    public async Task<AgentWorktreeSession?> CreateWorktreeForAgentAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         if (_worktreeService is null) {
             return null;
         }
@@ -136,11 +136,11 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
         }
     }
 
-    private async Task<string?> TryCreateWorktreeViaHookAsync(string agentId, CancellationToken cancellationToken) {
+    private async Task<string?> TryCreateWorktreeViaHookAsync(AgentId agentId, CancellationToken cancellationToken) {
         var hookOrchestrator = _hookOrchestrator ?? throw new InvalidOperationException("Hook orchestrator not available.");
         try {
             var payload = new Dictionary<string, System.Text.Json.JsonElement> {
-                ["agent_id"] = System.Text.Json.JsonSerializer.SerializeToElement(agentId, LifecycleJsonContext.Default.String),
+                ["agent_id"] = System.Text.Json.JsonSerializer.SerializeToElement(agentId.Value, LifecycleJsonContext.Default.String),
                 ["action"] = System.Text.Json.JsonSerializer.SerializeToElement("create", LifecycleJsonContext.Default.String)
             };
 
@@ -177,7 +177,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
     /// agent_stop 不调用此方法(保留 worktree 供检查)。
     /// </summary>
     public async Task<WorktreeCleanupDetail> CleanupWorktreeAsync(
-        string agentId,
+        AgentId agentId,
         WorktreeCleanupMode mode = WorktreeCleanupMode.OnTaskComplete,
         CancellationToken cancellationToken = default) {
         if (_worktreeService == null) {
@@ -224,7 +224,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
     }
 
     /// <summary>ForceRemove 模式便捷包装</summary>
-    public Task<WorktreeCleanupDetail> ForceRemoveWorktreeAsync(string agentId, CancellationToken cancellationToken = default)
+    public Task<WorktreeCleanupDetail> ForceRemoveWorktreeAsync(AgentId agentId, CancellationToken cancellationToken = default)
         => CleanupWorktreeAsync(agentId, WorktreeCleanupMode.ForceRemove, cancellationToken);
 
     private static WorktreeCleanupDetail KeptDetail(AgentWorktreeSession session, string reason) => new() {
@@ -239,7 +239,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
     /// 用确定性路径(agentId → GenerateWorktreePath + GenerateBranchName)从磁盘反查 worktree,
     /// 若路径存在则构造 synthetic session 继续清理;不存在则返回 null。
     /// </summary>
-    private async Task<AgentWorktreeSession?> ReconstructSessionFromDiskAsync(string agentId, CancellationToken cancellationToken) {
+    private async Task<AgentWorktreeSession?> ReconstructSessionFromDiskAsync(AgentId agentId, CancellationToken cancellationToken) {
         if (_fileSystem is null) {
             return null;
         }
@@ -291,7 +291,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
     /// <summary>
     /// 获取Agent的Worktree会话
     /// </summary>
-    public Task<AgentWorktreeSession?> GetWorktreeSessionAsync(string agentId, CancellationToken cancellationToken = default) {
+    public Task<AgentWorktreeSession?> GetWorktreeSessionAsync(AgentId agentId, CancellationToken cancellationToken = default) {
         return Task.FromResult(s_worktreeSessions.GetValueOrDefault(agentId));
     }
 
@@ -300,7 +300,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
     /// </summary>
     public Task<IReadOnlyDictionary<string, AgentWorktreeSession>> GetAllWorktreeSessionsAsync(CancellationToken cancellationToken = default) {
         return Task.FromResult<IReadOnlyDictionary<string, AgentWorktreeSession>>(
-            s_worktreeSessions.ToDictionary(kvp => kvp.Key, kvp => kvp.Value));
+            s_worktreeSessions.ToDictionary(kvp => kvp.Key.Value, kvp => kvp.Value));
     }
 
     /// <summary>
@@ -308,7 +308,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
     /// </summary>
     public bool IsWorktreeIsolationEnabled => _enableWorktreeIsolation;
 
-    private void FireWorktreeCreated(string agentId, string worktreePath, string branchName) {
+    private void FireWorktreeCreated(AgentId agentId, string worktreePath, string branchName) {
         try {
             WorktreeCreated?.Invoke(this, new WorktreeEventArgs {
                 AgentId = agentId,
@@ -322,7 +322,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
         FireWorktreeHookAsync(HookEvent.WorktreeCreate, agentId, worktreePath, branchName);
     }
 
-    private void FireWorktreeCleaned(string agentId, string worktreePath, string branchName) {
+    private void FireWorktreeCleaned(AgentId agentId, string worktreePath, string branchName) {
         try {
             WorktreeCleaned?.Invoke(this, new WorktreeEventArgs {
                 AgentId = agentId,
@@ -339,13 +339,13 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
     /// <summary>
     /// 触发 WorktreeCreate/WorktreeRemove hook — 对齐 TS executeWorktreeCreateHook/executeWorktreeRemoveHook
     /// </summary>
-    private void FireWorktreeHookAsync(HookEvent hookEvent, string agentId, string worktreePath, string branchName) {
+    private void FireWorktreeHookAsync(HookEvent hookEvent, AgentId agentId, string worktreePath, string branchName) {
         if (_hookOrchestrator is null) return;
 
         _ = FireAndForgetTask<Unit>.Run(async ct => {
             try {
                 var payload = new Dictionary<string, System.Text.Json.JsonElement> {
-                    ["agent_id"] = System.Text.Json.JsonSerializer.SerializeToElement(agentId, LifecycleJsonContext.Default.String),
+                    ["agent_id"] = System.Text.Json.JsonSerializer.SerializeToElement(agentId.Value, LifecycleJsonContext.Default.String),
                     ["worktree_path"] = System.Text.Json.JsonSerializer.SerializeToElement(worktreePath, LifecycleJsonContext.Default.String),
                     ["branch_name"] = System.Text.Json.JsonSerializer.SerializeToElement(branchName, LifecycleJsonContext.Default.String)
                 };
@@ -361,7 +361,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
     /// <summary>
     /// 为 worktree 注册生命周期守卫 — 构造时锁定路径，Dispose 时用同一路径删除，从不二次计算。
     /// </summary>
-    private void RegisterLifecycleGuard(string agentId, string worktreePath, string mainPath, string? branchName) {
+    private void RegisterLifecycleGuard(AgentId agentId, string worktreePath, string mainPath, string? branchName) {
         if (_fileOperationService is null) return;
         try {
             var guard = new WorktreeLifecycleGuard(worktreePath, mainPath, _fileOperationService, _gitRunner, branchName, _logger); // escapes — 所有权转移至 _lifecycleGuards 字典
@@ -375,7 +375,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
     /// 通过 guard 释放 worktree — 优先用构造时锁定的路径，guard 不存在时回退到 worktreeService，
     /// service 也失败时(跨进程 session 不共享)用 _gitRunner 直接执行 git worktree remove + branch -D。
     /// </summary>
-    private async Task<bool> RemoveWorktreeViaGuardAsync(string agentId, AgentWorktreeSession session, CancellationToken cancellationToken) {
+    private async Task<bool> RemoveWorktreeViaGuardAsync(AgentId agentId, AgentWorktreeSession session, CancellationToken cancellationToken) {
         if (TryRemoveLifecycleGuard(agentId, out var guard)) {
             var result = await guard.ReleaseAsync(force: true, cancellationToken).ConfigureAwait(false);
             if (!result.Success) {
@@ -435,12 +435,12 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
     public override void Dispose() {
         while (true) {
             var current = _lifecycleGuards;
-            if (Interlocked.CompareExchange(ref _lifecycleGuards, ImmutableHamT<string, WorktreeLifecycleGuard>.Empty, current) == current) break;
+            if (Interlocked.CompareExchange(ref _lifecycleGuards, ImmutableHamT<AgentId, WorktreeLifecycleGuard>.Empty, current) == current) break;
         }
         base.Dispose();
     }
 
-    private static void SetWorktreeSession(string key, AgentWorktreeSession value) {
+    private static void SetWorktreeSession(AgentId key, AgentWorktreeSession value) {
         var current = s_worktreeSessions;
         while (true) {
             var updated = current.SetItem(key, value);
@@ -449,7 +449,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
         }
     }
 
-    private static bool TryRemoveWorktreeSession(string key, [NotNullWhen(true)] out AgentWorktreeSession? value) {
+    private static bool TryRemoveWorktreeSession(AgentId key, [NotNullWhen(true)] out AgentWorktreeSession? value) {
         value = null;
         var current = s_worktreeSessions;
         while (current.TryGetValue(key, out var existing)) {
@@ -461,7 +461,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
         return false;
     }
 
-    private void SetLifecycleGuard(string key, WorktreeLifecycleGuard value) {
+    private void SetLifecycleGuard(AgentId key, WorktreeLifecycleGuard value) {
         var current = _lifecycleGuards;
         while (true) {
             var updated = current.SetItem(key, value);
@@ -470,7 +470,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
         }
     }
 
-    private bool TryRemoveLifecycleGuard(string key, [NotNullWhen(true)] out WorktreeLifecycleGuard? value) {
+    private bool TryRemoveLifecycleGuard(AgentId key, [NotNullWhen(true)] out WorktreeLifecycleGuard? value) {
         value = null;
         var current = _lifecycleGuards;
         while (current.TryGetValue(key, out var existing)) {

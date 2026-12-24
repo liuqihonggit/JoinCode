@@ -251,14 +251,14 @@ public class SkillToolHandlers {
         };
     }
 
-    private async Task<(StringBuilder ResponseBuilder, List<SkillProgressMessage> ProgressMessages, string? AgentId, bool HasError, string? ErrorMessage)> ConsumeForkedSkillStreamAsync(
+    private async Task<(StringBuilder ResponseBuilder, List<SkillProgressMessage> ProgressMessages, AgentId? AgentId, bool HasError, string? ErrorMessage)> ConsumeForkedSkillStreamAsync(
         AgentSpawnOptions spawnOptions, CancellationToken cancellationToken) {
         // 对齐 TS: for await (const message of runAgent(...))
         // 使用 RunAgentStreamAsync 流式消费子智能体输出
         // TS 仅在消息包含 tool_use/tool_result 时调用 onProgress
         var responseBuilder = new StringBuilder(256);
         var progressMessages = new List<SkillProgressMessage>();
-        string? agentId = null;
+        AgentId? agentId = null;
         var hasError = false;
         string? errorMessage = null;
 
@@ -294,7 +294,7 @@ public class SkillToolHandlers {
 
     private static ToolResult BuildForkedSkillResult(
         string skillName, StringBuilder responseBuilder, List<SkillProgressMessage> progressMessages,
-        string? agentId, bool hasError, string? errorMessage) {
+        AgentId? agentId, bool hasError, string? errorMessage) {
         var resultBuilder = new StringBuilder(256);
         resultBuilder.AppendLine($"Skill \"{skillName}\" completed (forked execution).");
         if (agentId is not null) resultBuilder.AppendLine($"Agent ID: {agentId}");

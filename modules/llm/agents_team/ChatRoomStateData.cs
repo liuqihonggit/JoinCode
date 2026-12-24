@@ -9,7 +9,7 @@ public sealed class ChatRoomStateData {
     public TeamInfo? Info { get; set; }
 
     /// <summary>成员 ID 列表</summary>
-    public List<string> Members { get; set; } = [];
+    public List<AgentId> Members { get; set; } = [];
 
     /// <summary>消息列表</summary>
     public List<TeamMessage> Messages { get; set; } = [];

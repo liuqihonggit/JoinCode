@@ -6,6 +6,7 @@ global using System.Net;
 global using System.Net.Http;
 global using System.Text;
 global using System.Text.Json;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Models.Search;
 global using Core.Agents.Coordinator;
 global using Core.Bridge;

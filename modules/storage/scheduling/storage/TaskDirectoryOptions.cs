@@ -37,7 +37,7 @@ public sealed record TaskDirectoryOptions {
     /// <summary>
     /// 获取任务文件完整路径
     /// </summary>
-    public string GetTaskFilePath(string taskId) {
+    public string GetTaskFilePath(TaskId taskId) {
         return Path.Combine(TaskDirectoryPath, $"{TaskFilePrefix}{taskId}{TaskFileExtension}");
     }
 

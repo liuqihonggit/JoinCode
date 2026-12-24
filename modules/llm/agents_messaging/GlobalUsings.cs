@@ -26,3 +26,4 @@ global using System.Threading;
 global using System.Threading.Channels;
 global using System.Threading.Tasks;
 global using JoinCode.Abstractions.Configuration.FeatureFlags;
+global using JoinCode.Abstractions.Ids;

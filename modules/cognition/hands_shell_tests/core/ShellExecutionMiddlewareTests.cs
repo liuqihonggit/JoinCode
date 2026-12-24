@@ -36,7 +36,7 @@ public sealed class ShellExecutionMiddlewareTests {
         provider.SetupGet(p => p.Kind).Returns(SystemActuatorKind.Bash);
 
         var ctx = new Mock<ISystemActuatorCommandContext>();
-        ctx.SetupGet(c => c.TaskId).Returns("bash-task-1");
+        ctx.SetupGet(c => c.TaskId).Returns(TaskId.From("bash-task-1"));
         ctx.SetupGet(c => c.Command).Returns("dotnet build");
         ctx.SetupGet(c => c.Status).Returns(status);
         ctx.SetupGet(c => c.ResultTask).Returns(Task.FromResult(new SystemActuatorExecutionResult {

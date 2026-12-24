@@ -135,7 +135,7 @@ public sealed partial class FileCronTaskStore : ActorBase<ICronStoreCommand, Uni
     }
 
     /// <inheritdoc/>
-    public async Task<IReadOnlyList<CronTask>> GetTasksByAgentIdAsync(string agentId, CancellationToken ct = default) {
+    public async Task<IReadOnlyList<CronTask>> GetTasksByAgentIdAsync(AgentId agentId, CancellationToken ct = default) {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         var tcs = TcsFactory.Create<IReadOnlyList<CronTask>>();
         Tell(new GetTasksByAgentIdCmd(agentId, ct, tcs));

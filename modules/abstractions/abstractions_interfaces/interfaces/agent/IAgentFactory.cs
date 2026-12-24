@@ -20,7 +20,7 @@ public interface IAgentFactory {
         string? systemPrompt = null,
         string? instruction = null,
 
-        string? goalId = null,
+        GoalId? goalId = null,
         string? graphNodeId = null,
         ObjectId sessionId = default,
         IChatContextManager? contextManager = null,

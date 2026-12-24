@@ -55,8 +55,8 @@ public sealed class HotSpotSpawnIntegrationTests
     {
         var sut = CreateSut(out _, out _);
 
-        var q1 = sut.GetOrCreateNotificationQueue("worker-1");
-        var q2 = sut.GetOrCreateNotificationQueue("worker-1");
+        var q1 = sut.GetOrCreateNotificationQueue(AgentId.From("worker-1"));
+        var q2 = sut.GetOrCreateNotificationQueue(AgentId.From("worker-1"));
 
         q2.Should().BeSameAs(q1);
     }
@@ -66,8 +66,8 @@ public sealed class HotSpotSpawnIntegrationTests
     {
         var sut = CreateSut(out _, out _);
 
-        var q1 = sut.GetOrCreateNotificationQueue("worker-1");
-        var q2 = sut.GetOrCreateNotificationQueue("worker-2");
+        var q1 = sut.GetOrCreateNotificationQueue(AgentId.From("worker-1"));
+        var q2 = sut.GetOrCreateNotificationQueue(AgentId.From("worker-2"));
 
         q2.Should().NotBeSameAs(q1);
     }
@@ -78,9 +78,9 @@ public sealed class HotSpotSpawnIntegrationTests
         var sut = CreateSut(out var registry, out var router);
         sut.EnsureListenersRegistered("captain-1");
 
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = "worker-1" });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = AgentId.From("worker-1") });
 
-        var queue = router.GetOrCreateQueue("worker-1");
+        var queue = router.GetOrCreateQueue(AgentId.From("worker-1"));
         queue.Should().BeEmpty();
     }
 
@@ -90,10 +90,10 @@ public sealed class HotSpotSpawnIntegrationTests
         var sut = CreateSut(out var registry, out var router);
         sut.EnsureListenersRegistered("captain-1");
 
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = "worker-1" });
-        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "edit", AgentId = "captain-1" });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = AgentId.From("worker-1") });
+        registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "edit", AgentId = AgentId.From("captain-1") });
 
-        var queue = sut.GetOrCreateNotificationQueue("worker-1");
+        var queue = sut.GetOrCreateNotificationQueue(AgentId.From("worker-1"));
         queue.Should().NotBeEmpty();
         var notification = string.Empty;
         queue.TryDequeue(out notification).Should().BeTrue();

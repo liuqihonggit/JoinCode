@@ -45,7 +45,7 @@ public sealed partial class ShellBuildInterceptMiddleware : ServiceEntity, IShel
     }
 
     private async Task HandleBuildAsync(ShellPipelineContext context, string coreCommand, CancellationToken ct) {
-        var agentId = _subAgentContextAccessor.Current?.AgentId ?? "main";
+        var agentId = _subAgentContextAccessor.Current?.AgentId ?? AgentId.From("main");
         var request = BuildRequest.Parse(coreCommand, context.WorkingDirectory) with { AgentId = agentId };
         var buildId = await _buildQueueService.SubmitAsync(request, ct).ConfigureAwait(false);
 

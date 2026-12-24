@@ -1,4 +1,4 @@
-﻿namespace Dream.Tests.Pipeline;
+namespace Dream.Tests.Pipeline;
 
 
 public sealed class DreamMiddlewareTests {
@@ -104,7 +104,8 @@ public sealed class DreamMiddlewareTests {
 
         await mw.InvokeAsync(ctx, (c, ct) => Task.CompletedTask, CancellationToken.None).ConfigureAwait(true);
 
-        ctx.TaskId.Should().NotBeNullOrEmpty();
+        ctx.TaskId.Should().NotBeNull();
+        ctx.TaskId!.Value.Value.Should().NotBeNullOrEmpty();
         ctx.TaskRegistered.Should().BeTrue();
     }
 
@@ -149,7 +150,7 @@ public sealed class DreamMiddlewareTests {
         await using var mw = new DreamRecordTurnMiddleware(_taskRegistry);
         var ctx = new DreamContext {
             Request = new DreamRequest(),
-            TaskId = "test-task",
+            TaskId = TaskId.From("test-task"),
             SessionIds = ["s1"],
             ConsolidationResult = "result",
         };

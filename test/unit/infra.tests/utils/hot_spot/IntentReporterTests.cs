@@ -111,7 +111,7 @@ public sealed class IntentReporterTests
         await _sut.ReportModifyIntentsAsync("w1", "captain", [intent]);
 
         _mailbox.SentMessages.Should().BeEmpty("测试文件冲突走延迟不走实时");
-        var pending = _deferredMail.GetPending("captain");
+        var pending = _deferredMail.GetPending(AgentId.From("captain"));
         pending.Should().HaveCount(1);
         pending[0].Marker.Should().Be(MailMarker.TestFileConflict);
         pending[0].From.Should().Be("w1");
@@ -125,7 +125,7 @@ public sealed class IntentReporterTests
 
         await _sut.ReportModifyIntentsAsync("w1", "captain", [intent]);
 
-        var pending = _deferredMail.GetPending("captain");
+        var pending = _deferredMail.GetPending(AgentId.From("captain"));
         pending.Should().HaveCount(1);
         pending[0].Marker.Should().Be(MailMarker.ResourceRefChange);
     }
@@ -138,7 +138,7 @@ public sealed class IntentReporterTests
         await _sut.ReportModifyIntentsAsync("w1", "captain", [intent]);
 
         _mailbox.SentMessages.Should().HaveCount(1, "热文件契约改实时通知");
-        _deferredMail.GetPending("captain").Should().BeEmpty("无中低标记不延迟");
+        _deferredMail.GetPending(AgentId.From("captain")).Should().BeEmpty("无中低标记不延迟");
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public sealed class IntentReporterTests
 
         await _sut.ReportModifyIntentsAsync("w1", "captain", [intent]);
 
-        var pending = _deferredMail.GetPending("captain");
+        var pending = _deferredMail.GetPending(AgentId.From("captain"));
         pending.Should().HaveCount(1, "一个 intent 投递一封延迟邮件");
         pending[0].Marker.Should().Be(MailMarker.TestFileConflict | MailMarker.ResourceRefChange);
     }
@@ -158,15 +158,15 @@ internal sealed class FakeMailbox : IMailbox
 {
     public List<CoordinatorMessage> SentMessages { get; } = [];
 
-    public void RegisterAgent(string agentId, string? sessionId = null) { }
-    public void UnregisterAgent(string agentId) { }
-    public Task<bool> SendAsync(string agentId, CoordinatorMessage message, CancellationToken cancellationToken = default)
+    public void RegisterAgent(AgentId agentId, string? sessionId = null) { }
+    public void UnregisterAgent(AgentId agentId) { }
+    public Task<bool> SendAsync(AgentId agentId, CoordinatorMessage message, CancellationToken cancellationToken = default)
     {
         SentMessages.Add(message);
         return Task.FromResult(true);
     }
     public Task BroadcastAsync(CoordinatorMessage message, CancellationToken cancellationToken = default) => Task.CompletedTask;
-    public IAsyncEnumerable<CoordinatorMessage> ReceiveAsync(string agentId, CancellationToken cancellationToken = default) => AsyncEnumerable.Empty<CoordinatorMessage>();
-    public string[] GetRegisteredAgents() => [];
-    public string? GetSessionId(string agentId) => null;
+    public IAsyncEnumerable<CoordinatorMessage> ReceiveAsync(AgentId agentId, CancellationToken cancellationToken = default) => AsyncEnumerable.Empty<CoordinatorMessage>();
+    public AgentId[] GetRegisteredAgents() => [];
+    public string? GetSessionId(AgentId agentId) => null;
 }

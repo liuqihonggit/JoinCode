@@ -5,13 +5,13 @@ internal sealed class ProcessOutputCollector : IAsyncDisposable {
     private readonly StringBuilder _stderrBuilder = new();
     private readonly IFileSystem _fs;
     private readonly ILogger? _logger;
-    private readonly string _taskId;
+    private readonly TaskId _taskId;
     private string? _spillFilePath;
     private int _isDisposed;
 
     private static readonly int SpillThresholdChars = FeatureFlagCatalog.GetInt("ProcessOutputCollector.SpillThresholdChars"); // yaml默认 100_000
 
-    internal ProcessOutputCollector(IFileSystem fs, ILogger? logger, string taskId) {
+    internal ProcessOutputCollector(IFileSystem fs, ILogger? logger, TaskId taskId) {
         _fs = fs;
         _logger = logger;
         _taskId = taskId;
@@ -41,7 +41,7 @@ internal sealed class ProcessOutputCollector : IAsyncDisposable {
             var tempDir = JoinCode.Abstractions.Configuration.AppData.AppDataConstants.UserRuntimeToolResultsDirectory;
             DirectoryHelper.EnsureDirectoryExists(_fs, tempDir);
 
-            _spillFilePath = Path.Combine(tempDir, $"spill-{_taskId}.txt");
+            _spillFilePath = Path.Combine(tempDir, $"spill-{_taskId.Value}.txt");
 
             if (_stdoutBuilder.Length > 0) {
                 _fs.WriteAllText(_spillFilePath, _stdoutBuilder.ToString()).GetAwaiter().GetResult();  // style-allow: sync-block — 进程 stdout 同步事件回调: 溢出写盘须保持行序

@@ -28,3 +28,4 @@ global using AbstractionsAgentRole = JoinCode.Abstractions.Models.Agent.AgentRol
 global using AbstractionsExecutorVariant = JoinCode.Abstractions.Models.Agent.ExecutorVariant;
 global using AgentRole = JoinCode.Abstractions.Models.Agent.AgentRole;
 global using CoordinatorMessage = JoinCode.Abstractions.Models.Agent.CoordinatorMessage;
+global using JoinCode.Abstractions.Ids;

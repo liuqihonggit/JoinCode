@@ -10,7 +10,7 @@ public interface IDreamTaskRegistry : IRegistry {
     /// <param name="request">任务注册请求</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>任务 ID</returns>
-    Task<string> RegisterDreamTaskAsync(DreamTaskRegistrationRequest request, CancellationToken ct = default);
+    Task<TaskId> RegisterDreamTaskAsync(DreamTaskRegistrationRequest request, CancellationToken ct = default);
 
     /// <summary>
     /// 添加回合记录
@@ -19,28 +19,28 @@ public interface IDreamTaskRegistry : IRegistry {
     /// <param name="turn">回合数据</param>
     /// <param name="touchedPaths">触及的文件路径列表</param>
     /// <param name="ct">取消令牌</param>
-    Task AddDreamTurnAsync(string taskId, DreamTurn turn, IReadOnlyList<string> touchedPaths, CancellationToken ct = default);
+    Task AddDreamTurnAsync(TaskId taskId, DreamTurn turn, IReadOnlyList<string> touchedPaths, CancellationToken ct = default);
 
     /// <summary>
     /// 完成任务
     /// </summary>
     /// <param name="taskId">任务 ID</param>
     /// <param name="ct">取消令牌</param>
-    Task CompleteDreamTaskAsync(string taskId, CancellationToken ct = default);
+    Task CompleteDreamTaskAsync(TaskId taskId, CancellationToken ct = default);
 
     /// <summary>
     /// 标记任务失败
     /// </summary>
     /// <param name="taskId">任务 ID</param>
     /// <param name="ct">取消令牌</param>
-    Task FailDreamTaskAsync(string taskId, CancellationToken ct = default);
+    Task FailDreamTaskAsync(TaskId taskId, CancellationToken ct = default);
 
     /// <summary>
     /// 杀死任务
     /// </summary>
     /// <param name="taskId">任务 ID</param>
     /// <param name="ct">取消令牌</param>
-    Task KillDreamTaskAsync(string taskId, CancellationToken ct = default);
+    Task KillDreamTaskAsync(TaskId taskId, CancellationToken ct = default);
 
     /// <summary>
     /// 获取任务状态
@@ -48,14 +48,14 @@ public interface IDreamTaskRegistry : IRegistry {
     /// <param name="taskId">任务 ID</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>任务状态 — null 表示任务不存在</returns>
-    Task<DreamTaskState?> GetTaskStateAsync(string taskId, CancellationToken ct = default);
+    Task<DreamTaskState?> GetTaskStateAsync(TaskId taskId, CancellationToken ct = default);
 
     /// <summary>
     /// 获取所有任务
     /// </summary>
     /// <param name="ct">取消令牌</param>
     /// <returns>任务 ID 到任务状态的字典</returns>
-    Task<IReadOnlyDictionary<string, DreamTaskState>> GetAllTasksAsync(CancellationToken ct = default);
+    Task<IReadOnlyDictionary<TaskId, DreamTaskState>> GetAllTasksAsync(CancellationToken ct = default);
 
     /// <summary>设置会话隔离标识 — 持久化按 {storageDir}/{sessionId}/ 隔离</summary>
     /// <param name="sessionId">会话 ID</param>
@@ -80,7 +80,7 @@ public sealed record DreamTaskRegistrationRequest(
 /// 内存中的做梦任务注册表实现
 /// </summary>
 public sealed partial class InMemoryDreamTaskRegistry : IDreamTaskRegistry, IAsyncDisposable {
-    private readonly ConcurrentDictionary<string, DreamTaskState> _tasks = new();
+    private readonly ConcurrentDictionary<TaskId, DreamTaskState> _tasks = new();
     private int _disposed;
 
     /// <summary>
@@ -93,8 +93,8 @@ public sealed partial class InMemoryDreamTaskRegistry : IDreamTaskRegistry, IAsy
     public void SetSessionId(string sessionId) { }
 
     /// <inheritdoc />
-    public Task<string> RegisterDreamTaskAsync(DreamTaskRegistrationRequest request, CancellationToken ct = default) {
-        var taskId = TaskIdGenerator.GenerateTaskId(TaskType.Dream);
+    public Task<TaskId> RegisterDreamTaskAsync(DreamTaskRegistrationRequest request, CancellationToken ct = default) {
+        var taskId = TaskId.From(TaskIdGenerator.GenerateTaskId(TaskType.Dream));
 
         var task = new DreamTaskState {
             Id = taskId,
@@ -114,7 +114,7 @@ public sealed partial class InMemoryDreamTaskRegistry : IDreamTaskRegistry, IAsy
     }
 
     /// <inheritdoc />
-    public Task AddDreamTurnAsync(string taskId, DreamTurn turn, IReadOnlyList<string> touchedPaths, CancellationToken ct = default) {
+    public Task AddDreamTurnAsync(TaskId taskId, DreamTurn turn, IReadOnlyList<string> touchedPaths, CancellationToken ct = default) {
         if (_tasks.TryGetValue(taskId, out var task)) {
             task.AddTurn(turn, touchedPaths);
         }
@@ -122,7 +122,7 @@ public sealed partial class InMemoryDreamTaskRegistry : IDreamTaskRegistry, IAsy
     }
 
     /// <inheritdoc />
-    public Task CompleteDreamTaskAsync(string taskId, CancellationToken ct = default) {
+    public Task CompleteDreamTaskAsync(TaskId taskId, CancellationToken ct = default) {
         if (_tasks.TryGetValue(taskId, out var task)) {
             task.Complete();
         }
@@ -130,7 +130,7 @@ public sealed partial class InMemoryDreamTaskRegistry : IDreamTaskRegistry, IAsy
     }
 
     /// <inheritdoc />
-    public Task FailDreamTaskAsync(string taskId, CancellationToken ct = default) {
+    public Task FailDreamTaskAsync(TaskId taskId, CancellationToken ct = default) {
         if (_tasks.TryGetValue(taskId, out var task)) {
             task.Fail();
         }
@@ -138,7 +138,7 @@ public sealed partial class InMemoryDreamTaskRegistry : IDreamTaskRegistry, IAsy
     }
 
     /// <inheritdoc />
-    public async Task KillDreamTaskAsync(string taskId, CancellationToken ct = default) {
+    public async Task KillDreamTaskAsync(TaskId taskId, CancellationToken ct = default) {
         if (!_tasks.TryGetValue(taskId, out var task)) return;
 
         if (task.IsTerminal) return;
@@ -153,14 +153,14 @@ public sealed partial class InMemoryDreamTaskRegistry : IDreamTaskRegistry, IAsy
     }
 
     /// <inheritdoc />
-    public Task<DreamTaskState?> GetTaskStateAsync(string taskId, CancellationToken ct = default) {
+    public Task<DreamTaskState?> GetTaskStateAsync(TaskId taskId, CancellationToken ct = default) {
         _tasks.TryGetValue(taskId, out var task);
         return Task.FromResult(task);
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyDictionary<string, DreamTaskState>> GetAllTasksAsync(CancellationToken ct = default) {
-        return Task.FromResult<IReadOnlyDictionary<string, DreamTaskState>>(new Dictionary<string, DreamTaskState>(_tasks));
+    public Task<IReadOnlyDictionary<TaskId, DreamTaskState>> GetAllTasksAsync(CancellationToken ct = default) {
+        return Task.FromResult<IReadOnlyDictionary<TaskId, DreamTaskState>>(new Dictionary<TaskId, DreamTaskState>(_tasks));
     }
 
     /// <inheritdoc />

@@ -7,7 +7,7 @@ public class AgentNameIndexTests {
     [Fact]
     public void Find_ByAgentId_ReturnsAgentId() {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
-        index.Register("agent-001", "explorer", "探索代码库", "Explorer");
+        index.Register(AgentId.From("agent-001"), "explorer", "探索代码库", "Explorer");
 
         Assert.Equal("agent-001", index.Find("agent-001"));
     }
@@ -15,7 +15,7 @@ public class AgentNameIndexTests {
     [Fact]
     public void Find_ByName_ReturnsAgentId() {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
-        index.Register("agent-001", "explorer", "探索代码库", "Explorer");
+        index.Register(AgentId.From("agent-001"), "explorer", "探索代码库", "Explorer");
 
         Assert.Equal("agent-001", index.Find("explorer"));
     }
@@ -23,7 +23,7 @@ public class AgentNameIndexTests {
     [Fact]
     public void Find_ByTask_ReturnsAgentId() {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
-        index.Register("agent-001", "explorer", "探索代码库", "Explorer");
+        index.Register(AgentId.From("agent-001"), "explorer", "探索代码库", "Explorer");
 
         Assert.Equal("agent-001", index.Find("探索代码库"));
     }
@@ -31,7 +31,7 @@ public class AgentNameIndexTests {
     [Fact]
     public void Find_ByDisplayName_ReturnsAgentId() {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
-        index.Register("agent-001", "explorer", "探索代码库", "Explorer");
+        index.Register(AgentId.From("agent-001"), "explorer", "探索代码库", "Explorer");
 
         Assert.Equal("agent-001", index.Find("Explorer"));
     }
@@ -39,7 +39,7 @@ public class AgentNameIndexTests {
     [Fact]
     public void Find_CaseInsensitive_ReturnsAgentId() {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
-        index.Register("agent-001", "explorer", "探索代码库", "Explorer");
+        index.Register(AgentId.From("agent-001"), "explorer", "探索代码库", "Explorer");
 
         Assert.Equal("agent-001", index.Find("EXPLORER"));
         Assert.Equal("agent-001", index.Find("Agent-001"));
@@ -48,7 +48,7 @@ public class AgentNameIndexTests {
     [Fact]
     public void Find_NotRegistered_ReturnsNull() {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
-        index.Register("agent-001", "explorer", "探索代码库", "Explorer");
+        index.Register(AgentId.From("agent-001"), "explorer", "探索代码库", "Explorer");
 
         Assert.Null(index.Find("nonexistent"));
     }
@@ -62,9 +62,9 @@ public class AgentNameIndexTests {
     [Fact]
     public void Unregister_RemovesAllKeysForAgent() {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
-        index.Register("agent-001", "explorer", "探索代码库", "Explorer");
+        index.Register(AgentId.From("agent-001"), "explorer", "探索代码库", "Explorer");
 
-        index.Unregister("agent-001", "explorer", "探索代码库", "Explorer");
+        index.Unregister(AgentId.From("agent-001"), "explorer", "探索代码库", "Explorer");
 
         Assert.Null(index.Find("agent-001"));
         Assert.Null(index.Find("explorer"));
@@ -75,10 +75,10 @@ public class AgentNameIndexTests {
     [Fact]
     public void Unregister_SameNameDifferentAgents_OnlyRemovesTargetAgent() {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
-        index.Register("agent-001", "worker", "任务A", "Worker");
-        index.Register("agent-002", "worker", "任务B", "Worker");
+        index.Register(AgentId.From("agent-001"), "worker", "任务A", "Worker");
+        index.Register(AgentId.From("agent-002"), "worker", "任务B", "Worker");
 
-        index.Unregister("agent-001", "worker", "任务A", "Worker");
+        index.Unregister(AgentId.From("agent-001"), "worker", "任务A", "Worker");
 
         Assert.Null(index.Find("任务A"));
         Assert.Equal("agent-002", index.Find("worker"));
@@ -89,9 +89,9 @@ public class AgentNameIndexTests {
     [Fact]
     public void Register_MultipleAgents_AllFindable() {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
-        index.Register("agent-001", "explorer", "探索代码库", "Explorer");
-        index.Register("agent-002", "planner", "制定计划", "Planner");
-        index.Register("agent-003", "coder", "编写代码", null);
+        index.Register(AgentId.From("agent-001"), "explorer", "探索代码库", "Explorer");
+        index.Register(AgentId.From("agent-002"), "planner", "制定计划", "Planner");
+        index.Register(AgentId.From("agent-003"), "coder", "编写代码", null);
 
         Assert.Equal("agent-001", index.Find("explorer"));
         Assert.Equal("agent-002", index.Find("planner"));
@@ -102,7 +102,7 @@ public class AgentNameIndexTests {
     [Fact]
     public void Register_NullDisplayName_SkipsDisplayNameKey() {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
-        index.Register("agent-001", "explorer", "探索代码库", null);
+        index.Register(AgentId.From("agent-001"), "explorer", "探索代码库", null);
 
         Assert.Equal("agent-001", index.Find("explorer"));
         Assert.Equal("agent-001", index.Find("探索代码库"));
@@ -111,7 +111,7 @@ public class AgentNameIndexTests {
     [Fact]
     public void Register_EmptyName_SkipsNameKey() {
         var index = new Coordinator.Core.Messaging.AgentNameIndex();
-        index.Register("agent-001", "", "探索代码库", "Explorer");
+        index.Register(AgentId.From("agent-001"), "", "探索代码库", "Explorer");
 
         Assert.Equal("agent-001", index.Find("agent-001"));
         Assert.Equal("agent-001", index.Find("探索代码库"));

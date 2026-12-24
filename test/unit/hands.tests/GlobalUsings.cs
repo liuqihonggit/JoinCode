@@ -3,6 +3,7 @@ global using System.Net.Http;
 global using System.Text;
 global using FluentAssertions;
 global using IO.FileSystem;
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.LLM;
 global using JoinCode.Abstractions.LLM.Chat;

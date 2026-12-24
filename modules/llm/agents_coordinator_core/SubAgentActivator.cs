@@ -5,18 +5,18 @@ namespace Core.Agents.Coordinator.Liveness;
 /// </summary>
 public sealed record ActivationResult {
     /// <summary>子代理 ID</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
     /// <summary>是否成功激活</summary>
     public required bool Success { get; init; }
     /// <summary>原因描述</summary>
     public string? Reason { get; init; }
 
     /// <summary>激活成功</summary>
-    public static ActivationResult Succeeded(string agentId) => new() { AgentId = agentId, Success = true };
+    public static ActivationResult Succeeded(AgentId agentId) => new() { AgentId = agentId, Success = true };
     /// <summary>Agent 不存在</summary>
-    public static ActivationResult AgentNotFound(string agentId) => new() { AgentId = agentId, Success = false, Reason = "Agent 不存在" };
+    public static ActivationResult AgentNotFound(AgentId agentId) => new() { AgentId = agentId, Success = false, Reason = "Agent 不存在" };
     /// <summary>Agent 已在运行</summary>
-    public static ActivationResult AlreadyRunning(string agentId) => new() { AgentId = agentId, Success = true, Reason = "Agent 已在运行" };
+    public static ActivationResult AlreadyRunning(AgentId agentId) => new() { AgentId = agentId, Success = true, Reason = "Agent 已在运行" };
 }
 
 /// <summary>
@@ -46,7 +46,7 @@ public sealed class SubAgentActivator {
     /// <param name="agentId">卡死的子代理 ID</param>
     /// <param name="idleSeconds">无活动时长（秒），用于提示消息</param>
     /// <param name="ct">取消令牌</param>
-    public async Task<ActivationResult> ActivateAsync(string agentId, int idleSeconds = 30, CancellationToken ct = default) {
+    public async Task<ActivationResult> ActivateAsync(AgentId agentId, int idleSeconds = 30, CancellationToken ct = default) {
         _logger?.LogDebug("[SubAgentActivator] 尝试激活 Agent {AgentId}，无活动 {Seconds}s", agentId, idleSeconds);
 
         var agent = await _lifecycleManager.GetAgentAsync(agentId, ct).ConfigureAwait(false);

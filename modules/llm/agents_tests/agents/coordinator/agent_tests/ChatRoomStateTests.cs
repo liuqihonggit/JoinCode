@@ -4,7 +4,7 @@ public sealed class ChatRoomStateTests {
     private static ChatRoomState CreateState(int maxMessageCount = 1000) {
         return new ChatRoomState {
             Info = new TeamInfo {
-                TeamId = "team_test",
+                TeamId = TeamId.From("team_test"),
                 TeamName = "测试群",
             },
             MaxMessageCount = maxMessageCount,
@@ -14,7 +14,7 @@ public sealed class ChatRoomStateTests {
     private static TeamMessage CreateMessage(string messageId, DateTime? timestamp = null, MessageVisibility visibility = MessageVisibility.Public) {
         return new TeamMessage {
             MessageId = messageId,
-            TeamId = "team_test",
+            TeamId = TeamId.From("team_test"),
             SenderId = "sender",
             Content = $"消息 {messageId}",
             MessageType = "text",

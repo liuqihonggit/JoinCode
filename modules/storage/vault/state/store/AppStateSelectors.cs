@@ -79,9 +79,9 @@ public sealed partial class AppStateSelectors : ServiceEntity {
     /// <summary>
     /// 选择特定 Agent
     /// </summary>
-    public IStoreSelector<AppState, AgentState?> SelectAgent(string agentId) {
+    public IStoreSelector<AppState, AgentState?> SelectAgent(AgentId agentId) {
         RecordSelectorMetrics("agent", "agent");
-        return _store.Select(state => state.Agents.GetValueOrDefault(agentId));
+        return _store.Select(state => state.Agents.GetValueOrDefault(agentId.Value));
     }
 
     /// <summary>
@@ -118,9 +118,9 @@ public sealed partial class AppStateSelectors : ServiceEntity {
     /// <summary>
     /// 选择特定任务
     /// </summary>
-    public IStoreSelector<AppState, TaskState?> SelectTask(string taskId) {
+    public IStoreSelector<AppState, TaskState?> SelectTask(TaskId taskId) {
         RecordSelectorMetrics("task", "task");
-        return _store.Select(state => state.Tasks.GetValueOrDefault(taskId));
+        return _store.Select(state => state.Tasks.GetValueOrDefault(taskId.Value));
     }
 
     /// <summary>

@@ -40,9 +40,9 @@ public sealed partial class ToolPortingScheduler {
     }
 
     private void RegisterSecondWaveTasks(string task01Id, string task04Id) {
-        _scheduler.RegisterTask("Task-02-User-Interaction", L.T(StringKey.Task02Desc), requiredAgents: 2, priority: TodoPriority.High, dependencies: new List<string> { task01Id });
-        _scheduler.RegisterTask("Task-06-Todo-Search", L.T(StringKey.Task06Desc), requiredAgents: 1, priority: TodoPriority.Medium, dependencies: new List<string> { task04Id });
-        _scheduler.RegisterTask("Task-12-Skill-Messaging", L.T(StringKey.Task12Desc), requiredAgents: 2, priority: TodoPriority.High, dependencies: new List<string> { task01Id });
+        _scheduler.RegisterTask("Task-02-User-Interaction", L.T(StringKey.Task02Desc), requiredAgents: 2, priority: TodoPriority.High, dependencies: new List<TaskId> { TaskId.From(task01Id) });
+        _scheduler.RegisterTask("Task-06-Todo-Search", L.T(StringKey.Task06Desc), requiredAgents: 1, priority: TodoPriority.Medium, dependencies: new List<TaskId> { TaskId.From(task04Id) });
+        _scheduler.RegisterTask("Task-12-Skill-Messaging", L.T(StringKey.Task12Desc), requiredAgents: 2, priority: TodoPriority.High, dependencies: new List<TaskId> { TaskId.From(task01Id) });
     }
 
     /// <summary>
@@ -62,22 +62,22 @@ public sealed partial class ToolPortingScheduler {
     /// <summary>
     /// 启动任务
     /// </summary>
-    public bool StartTask(string taskId) {
+    public bool StartTask(TaskId taskId) {
         return _scheduler.UpdateTaskStatus(taskId, ScheduledTaskStatus.InProgress, L.T(StringKey.TaskStarted));
     }
 
     /// <summary>
     /// 完成任务
     /// </summary>
-    public bool CompleteTask(string taskId, string? message = null) {
+    public bool CompleteTask(TaskId taskId, string? message = null) {
         var result = _scheduler.UpdateTaskStatus(taskId, ScheduledTaskStatus.Completed, message ?? L.T(StringKey.TaskCompletedMsg));
 
         // 检查是否有依赖此任务的其他任务现在可以启动
         if (result) {
             var dependentTasks = _scheduler.GetDependentTasks(taskId);
             foreach (var dependentTask in dependentTasks) {
-                if (_scheduler.AreDependenciesMet(dependentTask.Id) && dependentTask.Status == ScheduledTaskStatus.Pending) {
-                    OnDependencyMet?.Invoke(this, new DependencyMetEventArgs(dependentTask, taskId));
+                if (_scheduler.AreDependenciesMet(TaskId.From(dependentTask.Id)) && dependentTask.Status == ScheduledTaskStatus.Pending) {
+                    OnDependencyMet?.Invoke(this, new DependencyMetEventArgs(dependentTask, taskId.Value));
                 }
             }
         }
@@ -88,7 +88,7 @@ public sealed partial class ToolPortingScheduler {
     /// <summary>
     /// 标记任务失败
     /// </summary>
-    public bool FailTask(string taskId, string errorMessage) {
+    public bool FailTask(TaskId taskId, string errorMessage) {
         return _scheduler.UpdateTaskStatus(taskId, ScheduledTaskStatus.Failed, errorMessage);
     }
 
@@ -150,8 +150,8 @@ public sealed partial class ToolPortingScheduler {
     /// <summary>
     /// 获取任务详情
     /// </summary>
-    public ScheduledTask? GetTask(string taskId) {
-        return _scheduler.GetAllTasks().FirstOrDefault(t => t.Id == taskId);
+    public ScheduledTask? GetTask(TaskId taskId) {
+        return _scheduler.GetAllTasks().FirstOrDefault(t => t.Id == taskId.Value);
     }
 
     /// <summary>
@@ -193,7 +193,7 @@ public sealed partial class DependencyMetEventArgs : EventArgs {
 /// </summary>
 public sealed partial class TaskExecutionContext {
     /// <summary>任务 ID</summary>
-    public string TaskId { get; }
+    public TaskId TaskId { get; }
 
     /// <summary>任务名称</summary>
     public string TaskName { get; }
@@ -216,7 +216,7 @@ public sealed partial class TaskExecutionContext {
     /// <param name="totalAgents">智能体总数</param>
     /// <param name="cancellationToken">取消令牌</param>
     public TaskExecutionContext(
-        string taskId,
+        TaskId taskId,
         string taskName,
         int agentIndex,
         int totalAgents,

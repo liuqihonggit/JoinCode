@@ -4,9 +4,9 @@ public sealed record RuntimeTaskQuery {
     /// <summary>获取任务状态过滤条件。</summary>
     public TaskExecutionStatus? Status { get; init; }
     /// <summary>获取目标标识过滤条件。</summary>
-    public string? GoalId { get; init; }
+    public GoalId? GoalId { get; init; }
     /// <summary>获取代理标识过滤条件。</summary>
-    public string? AgentId { get; init; }
+    public AgentId? AgentId { get; init; }
     /// <summary>获取优先级过滤条件。</summary>
     public RuntimeTaskPriority? Priority { get; init; }
     /// <summary>获取是否包含已完成任务。</summary>

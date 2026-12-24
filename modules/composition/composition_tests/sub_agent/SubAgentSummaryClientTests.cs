@@ -62,7 +62,7 @@ public sealed class SubAgentSummaryClientTests {
     [Fact]
     public async Task SummarizeAsync_NullText_ReturnsNullWithoutCallingLlm() {
         await using var sut = CreateSut();
-        var result = await sut.SummarizeAsync(null!, "agent1", 100).ConfigureAwait(true);
+        var result = await sut.SummarizeAsync(null!, AgentId.From("agent1"), 100).ConfigureAwait(true);
 
         result.Should().BeNull();
         _queryService.Verify(q => q.GetApiMessageContentsAsync(
@@ -73,7 +73,7 @@ public sealed class SubAgentSummaryClientTests {
     [Fact]
     public async Task SummarizeAsync_EmptyText_ReturnsNullWithoutCallingLlm() {
         await using var sut = CreateSut();
-        var result = await sut.SummarizeAsync(string.Empty, "agent1", 100).ConfigureAwait(true);
+        var result = await sut.SummarizeAsync(string.Empty, AgentId.From("agent1"), 100).ConfigureAwait(true);
 
         result.Should().BeNull();
         _queryService.Verify(q => q.GetApiMessageContentsAsync(
@@ -88,7 +88,7 @@ public sealed class SubAgentSummaryClientTests {
             .ReturnsAsync([new ApiMessage(MessageRole.Assistant, "这是摘要")]);
 
         await using var sut = CreateSut();
-        var result = await sut.SummarizeAsync("需要摘要的文本", "agent1", 100).ConfigureAwait(true);
+        var result = await sut.SummarizeAsync("需要摘要的文本", AgentId.From("agent1"), 100).ConfigureAwait(true);
 
         result.Should().Be("这是摘要");
     }
@@ -100,7 +100,7 @@ public sealed class SubAgentSummaryClientTests {
             .ReturnsAsync([new ApiMessage(MessageRole.Assistant, "")]);
 
         await using var sut = CreateSut();
-        var result = await sut.SummarizeAsync("文本", "agent1", 100).ConfigureAwait(true);
+        var result = await sut.SummarizeAsync("文本", AgentId.From("agent1"), 100).ConfigureAwait(true);
 
         result.Should().BeNull();
     }
@@ -112,7 +112,7 @@ public sealed class SubAgentSummaryClientTests {
             .ReturnsAsync([new ApiMessage(MessageRole.Assistant, null)]);
 
         await using var sut = CreateSut();
-        var result = await sut.SummarizeAsync("文本", "agent1", 100).ConfigureAwait(true);
+        var result = await sut.SummarizeAsync("文本", AgentId.From("agent1"), 100).ConfigureAwait(true);
 
         result.Should().BeNull();
     }
@@ -124,7 +124,7 @@ public sealed class SubAgentSummaryClientTests {
             .ReturnsAsync([]);
 
         await using var sut = CreateSut();
-        var result = await sut.SummarizeAsync("文本", "agent1", 100).ConfigureAwait(true);
+        var result = await sut.SummarizeAsync("文本", AgentId.From("agent1"), 100).ConfigureAwait(true);
 
         result.Should().BeNull();
     }
@@ -139,7 +139,7 @@ public sealed class SubAgentSummaryClientTests {
             ]);
 
         await using var sut = CreateSut();
-        var result = await sut.SummarizeAsync("文本", "agent1", 100).ConfigureAwait(true);
+        var result = await sut.SummarizeAsync("文本", AgentId.From("agent1"), 100).ConfigureAwait(true);
 
         result.Should().Be("第一条摘要");
     }
@@ -151,7 +151,7 @@ public sealed class SubAgentSummaryClientTests {
             .ThrowsAsync(new InvalidOperationException("LLM 故障"));
 
         await using var sut = CreateSut();
-        var result = await sut.SummarizeAsync("文本", "agent1", 100).ConfigureAwait(true);
+        var result = await sut.SummarizeAsync("文本", AgentId.From("agent1"), 100).ConfigureAwait(true);
 
         result.Should().BeNull();
     }
@@ -163,7 +163,7 @@ public sealed class SubAgentSummaryClientTests {
             .ThrowsAsync(new OperationCanceledException());
 
         await using var sut = CreateSut();
-        var act = async () => await sut.SummarizeAsync("文本", "agent1", 100).ConfigureAwait(true);
+        var act = async () => await sut.SummarizeAsync("文本", AgentId.From("agent1"), 100).ConfigureAwait(true);
         await act.Should().ThrowAsync<OperationCanceledException>().ConfigureAwait(true);
     }
 
@@ -176,7 +176,7 @@ public sealed class SubAgentSummaryClientTests {
             .ReturnsAsync([new ApiMessage(MessageRole.Assistant, "摘要")]);
 
         await using var sut = CreateSut();
-        await sut.SummarizeAsync("用户输入文本", "agent1", 256).ConfigureAwait(true);
+        await sut.SummarizeAsync("用户输入文本", AgentId.From("agent1"), 256).ConfigureAwait(true);
 
         capturedHistory.Should().NotBeNull();
         capturedHistory!.Count.Should().Be(2);

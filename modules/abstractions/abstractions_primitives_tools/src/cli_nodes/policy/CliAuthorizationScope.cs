@@ -3,7 +3,7 @@ namespace JoinCode.Abstractions.Tools;
 /// <summary>一次 CLI 工具调用所属的 agent/session 权限作用域。</summary>
 public sealed record CliAuthorizationScope {
     /// <summary>来源 agent 标识。</summary>
-    public required string AgentId { get; init; }
+    public required AgentId AgentId { get; init; }
 
     /// <summary>来源会话标识。</summary>
     public required string SessionId { get; init; }

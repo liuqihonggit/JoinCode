@@ -13,7 +13,7 @@ public sealed partial class CronScheduler : ActorBase<ICronSchedulerCommand, Uni
     private int _disposed;
 
     private readonly Dictionary<string, long> _nextFireAt = new();
-    private readonly HashSet<string> _inFlight = new();
+    private readonly HashSet<TaskId> _inFlight = new();
 
     /// <summary>
     /// 初始化 Cron 调度器实例 — 使用指定选项、任务存储与时钟
@@ -140,7 +140,7 @@ public sealed partial class CronScheduler : ActorBase<ICronSchedulerCommand, Uni
 
             seen.Add(task.Id);
 
-            if (_inFlight.Contains(task.Id)) continue;
+            if (_inFlight.Contains(TaskId.From(task.Id))) continue;
 
             var next = GetNextFireTime(task, now);
             if (next == null) continue;
@@ -174,13 +174,13 @@ public sealed partial class CronScheduler : ActorBase<ICronSchedulerCommand, Uni
             next = CronJitterHelper.JitteredNextCronRunMs(
                 task.CronExpression,
                 task.LastFiredAt ?? task.CreatedAt,
-                task.Id,
+                TaskId.From(task.Id),
                 _options.JitterConfig);
         } else {
             next = CronJitterHelper.OneShotJitteredNextCronRunMs(
                 task.CronExpression,
                 task.CreatedAt,
-                task.Id,
+                TaskId.From(task.Id),
                 _options.JitterConfig);
         }
 
@@ -197,19 +197,19 @@ public sealed partial class CronScheduler : ActorBase<ICronSchedulerCommand, Uni
 
             if (task.IsRecurring && !task.IsExpired(now, _options.JitterConfig.RecurringMaxAgeMs)) {
                 var newNext = CronJitterHelper.JitteredNextCronRunMs(
-                    task.CronExpression, now, task.Id, _options.JitterConfig);
+                    task.CronExpression, now, TaskId.From(task.Id), _options.JitterConfig);
 
                 _nextFireAt[task.Id] = newNext ?? long.MaxValue;
                 firedRecurring.Add(task.Id);
             } else {
-                _inFlight.Add(task.Id);
+                _inFlight.Add(TaskId.From(task.Id));
                 _nextFireAt.Remove(task.Id);
 
                 _ = FireAndForgetTask<Unit>.Run(async ct => {
                     try {
                         await _taskStore.RemoveTasksAsync([task.Id]).ConfigureAwait(false);
                     } finally {
-                        TrySend(new CronRemoveInFlightCmd(task.Id));
+                        TrySend(new CronRemoveInFlightCmd(TaskId.From(task.Id)));
                     }
                 }, $"cron-remove-{task.Id}");
             }

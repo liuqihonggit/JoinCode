@@ -62,7 +62,7 @@
 | `JCC_EMBEDDING_BACKEND` | 代码索引与感知 | 用户 | 代码索引嵌入后端选择。 | `modules/perception/code_index/indexing/CodeIndexHyperParams.cs` |
 | `JCC_ENABLE_OAUTH` | 认证与权限 | 用户 | 启用 OAuth 认证流程。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
 | `JCC_ENABLE_STREAM_WATCHDOG` | 模型与供应商 | 诊断 | 启用流式响应空闲看门狗。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
-| `JCC_ENDPOINT` | 模型与供应商 | 用户 | LLM 服务端点地址。 | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs`, `modules/cognition/hands/network/RemoteTriggerService.cs`, `modules/composition/composition_tests/commands_wave123/VendorCommandTest.cs` 等 9 处 |
+| `JCC_ENDPOINT` | 模型与供应商 | 用户 | LLM 服务端点地址。 | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs`, `modules/cognition/hands/network/RemoteTriggerService.cs`, `modules/composition/composition_tests/commands_wave123/VendorCommandTest.cs` 等 8 处 |
 | `JCC_ENTRYPOINT` | 桥接与传输 | 内部 | 桥接会话入口类型标识。 | `modules/services/bridge/core/runtime/ConcurrentSession.cs` |
 | `JCC_EXEC_PATH` | 桥接与传输 | 用户 | 桥接命令使用的 JCC 可执行文件路径。 | `modules/composition/slash/transport/BridgeMainCommand.cs` |
 | `JCC_EXPERIENCE_ADOPT` | 运行时与会话 | 内部 | 启动期采纳的经验 cue（经验库实验）。 | `modules/composition/composition/improvement/ImprovementStore.cs` |
@@ -98,7 +98,7 @@
 | `JCC_MEMORY_WIRING_REMEMBER_SKILL` | 工具与外围 | 用户 | remember 技能改用记忆写入口（主题模式 memory_topic_write，扁平模式 memory_meta_write；默认开启；关闭回退旧技能定义）。 | `modules/cognition/hands_skills_tests/MemoryWiringFlagsTests.cs` |
 | `JCC_META_MEMORY` | 工具与外围 | 用户 | 项目常驻元记忆固定字符预算闭环总开关（默认开启；关闭回退既有 memory 段与文件工具语义，见 ADR 0247）。 | `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs` |
 | `JCC_META_MEMORY_TOPIC_LAYERS` | 工具与外围 | 用户 | 项目记忆索引+主题分层开关（默认开启；每回合注入 .jcc/memory/MEMORY.md 索引，正文主题按需读取；关闭回退扁平 .jcc/MEMORY.md 全文模式，见 ADR 0249）。 | `modules/cognition/brain_context_tests/compact/core/ExtractMemoriesCallbackTests.cs`, `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs`, `modules/cognition/hands_skills_tests/MemoryWiringFlagsTests.cs` 等 5 处 |
-| `JCC_MODEL_ID` | 模型与供应商 | 用户 | 当前使用的模型 ID。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 8 处 |
+| `JCC_MODEL_ID` | 模型与供应商 | 用户 | 当前使用的模型 ID。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 7 处 |
 | `JCC_NODE_PROFILE` | 运行时与会话 | 用户 | 节点管道 Profile（base/headless/sdk/ci）。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs`, `modules/apps/cli/core/commands/core/CliProfileGate.cs`, `modules/apps/cli/core/services/CliArg.cs` |
 | `JCC_NON_STREAMING_TIMEOUT_MS` | 模型与供应商 | 用户 | 非流式回退请求超时毫秒数。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
 | `JCC_NO_MOUSE_TRACKING` | 界面与终端 | 用户 | 禁用 TUI 鼠标追踪。 | `modules/apps/native_tui_host/Program.cs` |
@@ -171,7 +171,7 @@
 | `JCC_UPDATE_SOURCE_TYPE` | 更新与分发 | 用户 | 更新来源类型选择。 | `modules/guard/guard_configuration/core/mapping/UpdateSourceConfigResolver.cs` |
 | `JCC_USER_TYPE` | 安全与权限 | 用户 | 用户类型（影响 Shell 工具授权策略）。 | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
 | `JCC_USE_POWERSHELL_TOOL` | 工具与外围 | 用户 | 在 Windows 上优先使用 PowerShell 工具执行 Shell。 | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
-| `JCC_VENDOR` | 模型与供应商 | 用户 | LLM 供应商名称。 | `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 10 处 |
+| `JCC_VENDOR` | 模型与供应商 | 用户 | LLM 供应商名称。 | `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 9 处 |
 | `JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK` | 工具与外围 | 用户 | 网页搜索允许回退到公共检索实现。 | `modules/cognition/hands_web/web/search_providers/providers/subagent/SubAgentSearchProvider.cs` |
 | `JCC_WORKTREE_AUTO_RECLAIM` | 工具与外围 | 用户 | 子代理 worktree 自动回收总开关（默认开启）。 | `modules/llm/agents_tests/agents/worktree/WorktreeStaleCleanupTests.cs` |
 | `JCC_WORKTREE_RECLAIM_ON_COMPLETE` | 工具与外围 | 用户 | 子代理任务自然结束后自动回收无变更 worktree（默认开启）。 | `modules/llm/agents_tests/agents/coordinator/misc/WorktreeReclaimOnCompleteTests.cs` |

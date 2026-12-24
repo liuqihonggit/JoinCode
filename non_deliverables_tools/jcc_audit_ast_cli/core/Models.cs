@@ -218,7 +218,12 @@ public sealed record DiRegistrationExtraction(
 /// <param name="Name">项目名（AssemblyName）。</param>
 /// <param name="FilePath">项目文件路径。</param>
 /// <param name="Compilation">Roslyn 编译对象。</param>
-public sealed record LoadedProjectCompilation(string Name, string FilePath, CSharpCompilation Compilation);
+public sealed record LoadedProjectCompilation(
+    string Name,
+    string FilePath,
+    CSharpCompilation Compilation,
+    string JccApiVisibility = "",
+    string ProjectType = "");
 
 /// <summary>
 /// UTF-8 BOM 移除报告

@@ -76,10 +76,10 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 
 ### P3 全仓跨项目图 + 根清单 + RTA + 三态（`deadcode audit`）
 
-- [ ] 跨项目符号归一（`SymbolKey`/docId）+ 边类型（调用、构造、属性、方法组、类型引用、特性、泛型、接口/虚分派）；项目流式加载，抽取紧凑事实后释放 `Compilation`。
-- [ ] 根加载 `roots.yaml`：通用默认 + 本仓库 `non_deliverables_tools/jcc_audit_ast_cli/configs/deadcode-roots.yaml`（`JccApiVisibility=public`、`services/*.yaml`、`node.yaml`、`[McpTool]`、`[DynamicDependency]`、`JsonContext`）。
-- [ ] RTA：仅从实例化点集合解析接口/虚方法目标。
-- [ ] 三态 + reason + root/protecting path；`explain <symbol>` 输出到根路径或保护根。
+- [x] 跨项目符号归一（`SymbolKey`/docId）+ 边类型（调用、构造、属性、方法组、类型引用、特性、泛型、接口/虚分派）；项目流式加载，抽取紧凑事实后释放 `Compilation`。
+- [x] 根加载 `roots.yaml`：通用默认 + 本仓库 `non_deliverables_tools/jcc_audit_ast_cli/configs/deadcode-roots.yaml`（`JccApiVisibility=public`、`services/*.yaml`、`node.yaml`、`[McpTool]`、`[DynamicDependency]`、`JsonContext`）。
+- [x] RTA：仅从实例化点集合解析接口/虚方法目标。
+- [x] 三态 + reason + root/protecting path；`explain <symbol>` 输出到根路径或保护根。
 - 退出判据：先 `--scope modules/<单域>` 跑通，再 `build/sln/JoinCode.slnx` 全仓出报告；`dead` 类抽样 20 条人工核对 0 误报（记录表）；JSON `schemaVersion=1`。
 
 ### P4 性能内核（数据导向 + Span/并行/SIMD）
@@ -115,7 +115,7 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 |---|---|---|---|
 | `jcc-audit deadcode` 子命令骨架 + JSON 契约 + `-h` | 本仓库脚本/门禁、jcc 通用 Agent | 已实现（P1） | 已验收（P1 真机） |
 | `deadcode analyze` 单编译符号级扫描 | 分析器同源语义对照、门禁快路径 | 已实现（P2） | 已验收（P2 夹具真跑 + 单测） |
-| `deadcode audit` 全仓图 + 根清单 + RTA + 三态 | 死代码报告与清理决策 | 待 P3 | 待验收 |
+| `deadcode audit` 全仓图 + 根清单 + RTA + 三态 | 死代码报告与清理决策 | 已实现（P3） | 已验收（P3 真机全仓 + 抽样 20 条 0 误报 + 单测 19/19） |
 | 数据导向图内核 + Span/并行/SIMD + 分阶段计时 | 全仓性能 | 待 P4 | 待验收 |
 | `--baseline`/`--fail-on` + `Verify-DeadCode.py` | CI 异步/本地门禁 | 待 P5 | 待验收 |
 | `DeadCodeRule` 符号级可达性修正 + 共享根定义 | `aot_safety_generator` 编译期提示 | 待 P6 | 待验收 |
@@ -172,3 +172,27 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 - P0：`Verify-DocMetadata.py`、`Verify-AdrNumbering.py`（245 ADR）、`Verify-TaskNumbering.py` 均 exit 0；基线 JCC7001=393 / JCC7002=247 / JCC7003=1（216 项目，111.6s / 107.8s / 93.7s），报告在 `.xxx/logs/deadcode/baseline-jcc700*.json`；夹具 `dotnet build` 0 警告 0 错误。
 - P1：`dotnet build JccAuditCli.csproj` 0 警告；`DeadCodeCliTests` 10/10；真机 `deadcode -h` exit 0、`deadcode` exit 64、`deadcode audit --format json` exit 64、`deadcode audit .xxx/deadcode-accept/fixtures` exit 3 并输出“尚未实现”，原样输出在 `.xxx/deadcode-accept/logs/p1-*.txt`。
 - P2：`dotnet build JccAuditCli.csproj` 0 警告；新增 `DeadCodeSingleCompilationAnalyzer`、`DeadCodeAnalyzeCommand`、`DeadCodeReportWriter`、`DeadCodeTargetResolver`，`FastProjectLoader` 支持外部日志、按 `ImplicitUsings` 补全局 using 语法树并过滤运行时目录非托管 DLL（消除 13 个 CS0009，夹具 0 绑定错误）；`DeadCodeSingleCompilationAnalyzerTests` 1/1（`--filter FullyQualifiedName~DeadCode` 11/11）；夹具真机 `jcc-audit.exe deadcode analyze .xxx/deadcode-accept/fixtures/FixtureApp/FixtureApp.csproj --format text` exit 0，命中 `DeadCycleA`/`DeadCycleB`/`DeadPrivate` 3 项，未误报 `OnChanged`（事件方法组）、接口实现、泛型调用、特性参数引用，原样输出在 `.xxx/deadcode-accept/logs/p2-fixture-analyze.txt`；`--fail-on dead --output` exit 2 且写出 JSON 报告（`.xxx/deadcode-accept/logs/p2-fixture-failon.json`）；同一输入两次运行，去除易变字段 `Timestamp`/`TimingsMs` 后规范化载荷 sha256 一致（`467CE10A…`）。已知限制：自举分析 `JccAuditCli.csproj` 时 `FastProjectLoader` 仍有 920 个绑定错误（Roslyn 等包引用未解析，stderr 已告警“可达性结果可能不完整”），列为 P3 全仓加载前置修复项。
+- P3：`dotnet build JccAuditCli.csproj` 0 警告；新增 `DeadCodeSymbolId`、`DeadCodeRootsConfig`、`DeadCodeGraphModels`、`DeadCodeFactExtractor`、`DeadCodeGlobalAnalyzer`、`DeadCodeAuditCommand`、`DeadCodeExplainCommand` 与默认 `configs/deadcode-roots.yaml`；`dotnet test --filter FullyQualifiedName~DeadCode` 19/19 通过（新增模块初始化器根、不确定分派向上游传播单测）。真机 scope 验证：`jcc-audit.exe deadcode audit build/sln/JoinCode.slnx --scope modules/services` exit 0，`projects=13 total=38 dead=15 test-only=4 uncertain=19 protected=2918`（`ApplyReload` 归 `test-only`，保护根 `test:JoinCode.Hub.Tests`）；`--scope modules/generators` exit 0，`projects=15 total=3 dead=3 test-only=0 uncertain=0 protected=1280`；`--scope modules/storage` exit 0，`projects=10 total=33 dead=15 test-only=2 uncertain=16 protected=2429`（`MonitorSession.ToStatus` 已保护）；`--scope modules/apps/engine` exit 0，`projects=1 total=5 dead=2 test-only=0 uncertain=3 protected=842`（`CapabilityPluginCatalog.LoadAsync<TPlugin>` 经生成代码可达）。全仓最终命令：`artifacts\bin\JccAuditCli\Debug\net10.0\jcc-audit.exe deadcode audit build\sln\JoinCode.slnx --format text --output .xxx\logs\deadcode\p3-full.json > .xxx\logs\deadcode\p3-full.stdout.log 2> .xxx\logs\deadcode\p3-full.stderr.log`，exit 0，耗时 274.5s，`dead=110 test-only=101 uncertain=100 protected=62112 total=311`（报告 234 个项目，`schemaVersion=1`，`projects=234`；原样输出在 `.xxx\logs\deadcode\p3-full.stdout.log`）。P3 质量修正与验收：接口显式实现/公共接口实现纳入契约根；生成器入口与 `[Generator]` 实例化；`resources/composition/services/*.yaml` 的 `type:`/`factory:` 加入根；`ProjectReference` 传递闭包 + 按 `<AssemblyName>` 精确解析输出 DLL；MSBuild `<Using>` 全局 using 与 `<InternalsVisibleTo>` 合成；主 slnx 未纳入的测试项目自动补充（`Hub.Tests` 等）；`[ModuleInitializer]` 作为 entry 根；RTA 未命中的分派目标沿调用边传播为 `uncertain`（不再把其被调方法误报 dead）；纳入 `artifacts/obj/*/generated` 源码生成器输出且生成方法不作为报告候选。抽样：从 `.xxx/logs/deadcode/p3-full.json` 的 110 条 `dead` 以随机种子 20261226 抽取 20 条人工核对，0 误报（记录表如下）。
+
+| # | 符号 | 项目 | 核对结论 |
+|---|---|---|---|
+| 1 | `Core.Configuration.ModelFetch.ModelListFetcher.ParseStringArray` | JoinCode.Guard.Configuration | 全仓无调用，真 dead |
+| 2 | `McpToolRegistry.RemoteClientRegistry.GetAllEntries` | Mcp | 仅声明无调用（`ClearAllAsync` 直接取 `snapshot.Values`），真 dead |
+| 3 | `JoinCode.CliCommands.SlashSchemaExecutor.WriteUnknownCategory` | jcc | 同文件重复定义，共享类只调用旧版本，真 dead |
+| 4 | `Api.LLM.AnthropicToolChoice.Named` | JoinCode.Llm | 全仓无调用，真 dead |
+| 5 | `Structura.Collections.SR.Format(IFormatProvider?, string, params object?[]?)` | Structura | 无调用方（现有调用走 1~3 参数重载），真 dead |
+| 6 | `JoinCode.Entry.StartupWorkflow.RunOnboardingIfNeededAsync` | jcc | 全仓无调用，旧 onboarding 流程，真 dead |
+| 7 | `Structura.Collections.SwissTableHelper.ProbeFindForInsertValueType` | Structura | 仅被死链 `ProbeCoreFindForInsert` 调用，真 dead |
+| 8 | `JoinCode.Entry.StartupWorkflow.HandleInteractiveStepAsync` | jcc | 仅被死链 `RunOnboardingIfNeededAsync` 调用，真 dead |
+| 9 | `AotSafety.Generator.Rules.SyncDisposeOnAsyncDisposableRule.IsWhitelistedDualInterface` | AotSafety.Generator | 仅声明固定返回 false，无调用，真 dead |
+| 10 | `McpToolDispatch.GitHubRunLogFilter.GetSectionPreview` | jcc-gh | 仅声明无调用，真 dead |
+| 11 | `Core.Bridge.BridgeApiErrors.DescribeHttpError` | Bridge | 仅声明无调用（测试调用的是 `BridgeDebugUtils.DescribeHttpError`），真 dead |
+| 12 | `JccAuditCli.AsyncIssueRewriter.TryAddAwaitToInitializer` | jcc-audit | 仅声明无调用，真 dead |
+| 13 | `Structura.Collections.SwissTableHelper.ProbeFindForInsertCustomComparer` | Structura | 仅被死链 `ProbeCoreFindForInsert` 调用，真 dead |
+| 14 | `Core.Configuration.ExternalRulesLoader.Deduplicate` | JoinCode.Guard.Configuration | 仅声明无调用，真 dead |
+| 15 | `Core.Prompts.Sections.SectionResources.SplitLines` | JoinCode.Brain.Prompts | 仅被死链 `Lines(string,string)` 调用，真 dead |
+| 16 | `Core.Bridge.ClientRegistry.GetAllSockets` | Bridge | 仅声明无调用，真 dead |
+| 17 | `Tools.Shell.BuildOutputToolHandlers.BuildGetOutputFailedDiagnostic` | JoinCode.Hands.Shell | 仅声明无调用，真 dead |
+| 18 | `JoinCode.Entry.StartupWorkflow.BuildUpdatedConfig` | jcc | 仅被死链 `PromptAndSaveProviderConfigAsync` 调用，真 dead |
+| 19 | `Structura.Collections.SwissTableHelper.FindForInsertForSse2` | Structura | 仅被死链 `DispatchFindForInsert` 调用，真 dead |
+| 20 | `Tools.Handlers.FileToolHandlers.RecordFileOperationTelemetry` | JoinCode.Hands.Core | 仅声明无调用（调用方直接调用 `_telemetry.RecordFileOperationTelemetry`），真 dead |

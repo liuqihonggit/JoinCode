@@ -84,8 +84,10 @@ public sealed record DeadCodeFinding {
     public string Verdict { get; init; } = DeadCodeVerdicts.Uncertain;
     /// <summary>获取判定原因。</summary>
     public string Reason { get; init; } = string.Empty;
-    /// <summary>获取保护根或到根路径。</summary>
+    /// <summary>获取保护根符号键。</summary>
     public string? Root { get; init; }
+    /// <summary>获取根到符号的路径（根 → … → 符号）。</summary>
+    public string[]? Path { get; init; }
     /// <summary>获取所属项目。</summary>
     public string Project { get; init; } = string.Empty;
     /// <summary>获取源文件路径。</summary>
@@ -102,4 +104,5 @@ public sealed record DeadCodeFinding {
 [JsonSerializable(typeof(DeadCodeTimings))]
 [JsonSerializable(typeof(DeadCodeFinding))]
 [JsonSerializable(typeof(List<DeadCodeFinding>))]
+[JsonSerializable(typeof(DeadCodeExplainResult))]
 public sealed partial class DeadCodeJsonContext : JsonSerializerContext;

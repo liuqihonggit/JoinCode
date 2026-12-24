@@ -322,7 +322,9 @@ internal static class DeadCodeRunner {
     /// <returns>进程退出码。</returns>
     public static async Task<int> ExecuteAsync(DeadCodeOptions options) {
         if (options.Command == "analyze") return await DeadCodeAnalyzeCommand.RunAsync(options).ConfigureAwait(false);
-        Console.Error.WriteLine($"deadcode {options.Command}: 尚未实现（由 P3 落地）。");
-        return DeadCodeExitCodes.NotImplemented;
+        if (options.Command == "audit") return await DeadCodeAuditCommand.RunAsync(options).ConfigureAwait(false);
+        if (options.Command == "explain") return await DeadCodeExplainCommand.RunAsync(options).ConfigureAwait(false);
+        Console.Error.WriteLine($"deadcode: 未知子命令 {options.Command}");
+        return DeadCodeExitCodes.UsageError;
     }
 }

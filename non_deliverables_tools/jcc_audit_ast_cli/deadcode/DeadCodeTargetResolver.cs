@@ -25,11 +25,70 @@ internal static class DeadCodeTargetResolver {
             return [];
         }
 
+        if (File.Exists(fullTarget) && IsSolutionTarget(fullTarget)) {
+            AddOmittedTestProjects(projects, fullTarget);
+        }
+
         if (!string.IsNullOrWhiteSpace(scope)) {
             var fullScope = Path.GetFullPath(scope);
             projects = projects.Where(p => p.StartsWith(fullScope, StringComparison.OrdinalIgnoreCase)).ToList();
         }
         return projects.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static bool IsSolutionTarget(string path) {
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        return ext == ".slnx" || ext == ".sln";
+    }
+
+    /// <summary>
+    /// 主 slnx 未纳入全部测试项目，但测试调用决定 test-only 分类；补充同仓单元测试项目避免误报 dead。
+    /// </summary>
+    private static void AddOmittedTestProjects(List<string> projects, string solutionPath) {
+        var solutionDir = Path.GetDirectoryName(Path.GetFullPath(solutionPath)) ?? string.Empty;
+        var repoRoot = FindRepoRoot(solutionDir);
+        if (repoRoot is null) return;
+        var known = new HashSet<string>(projects, StringComparer.OrdinalIgnoreCase);
+        var topDirs = projects
+            .Select(p => Path.GetRelativePath(repoRoot, p).Split(
+                [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault())
+            .OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        foreach (var topDir in topDirs) {
+            var root = Path.Combine(repoRoot, topDir);
+            if (!Directory.Exists(root)) continue;
+            foreach (var file in Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories)) {
+                var full = Path.GetFullPath(file);
+                if (known.Contains(full) || HasExcludedSegment(root, file) || !IsTestProjectFile(full)) continue;
+                projects.Add(full);
+                known.Add(full);
+            }
+        }
+    }
+
+    private static string? FindRepoRoot(string startDir) {
+        var dir = startDir;
+        while (!string.IsNullOrEmpty(dir)) {
+            if (File.Exists(Path.Combine(dir, "Directory.Build.props"))) return dir;
+            dir = Path.GetDirectoryName(dir) ?? string.Empty;
+        }
+        return null;
+    }
+
+    private static bool HasExcludedSegment(string root, string file) {
+        var relative = Path.GetRelativePath(root, file);
+        var segments = relative.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
+        return segments.Take(segments.Length - 1).Any(s => ExcludedDirectoryNames.Contains(s));
+    }
+
+    private static bool IsTestProjectFile(string projectPath) {
+        try {
+            var text = File.ReadAllText(projectPath);
+            return Regex.IsMatch(text, @"<ProjectType>\s*test\s*</ProjectType>", RegexOptions.IgnoreCase);
+        } catch {
+            return false;
+        }
     }
 
     private static async Task<List<string>> ResolveFileTargetAsync(string path) {

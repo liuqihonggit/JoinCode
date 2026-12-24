@@ -312,7 +312,7 @@ internal static class DeadCodeCli {
 }
 
 /// <summary>
-/// deadcode 分析执行器（P1 占位；P2/P3 接入真实分析）。
+/// deadcode 分析执行器：按子命令分发。
 /// </summary>
 internal static class DeadCodeRunner {
     /// <summary>
@@ -320,8 +320,9 @@ internal static class DeadCodeRunner {
     /// </summary>
     /// <param name="options">解析后的选项。</param>
     /// <returns>进程退出码。</returns>
-    public static Task<int> ExecuteAsync(DeadCodeOptions options) {
-        Console.Error.WriteLine($"deadcode {options.Command}: 尚未实现（由 P2/P3 落地）。");
-        return Task.FromResult(DeadCodeExitCodes.NotImplemented);
+    public static async Task<int> ExecuteAsync(DeadCodeOptions options) {
+        if (options.Command == "analyze") return await DeadCodeAnalyzeCommand.RunAsync(options).ConfigureAwait(false);
+        Console.Error.WriteLine($"deadcode {options.Command}: 尚未实现（由 P3 落地）。");
+        return DeadCodeExitCodes.NotImplemented;
     }
 }

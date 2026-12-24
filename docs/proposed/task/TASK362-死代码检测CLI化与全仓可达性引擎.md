@@ -70,8 +70,8 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 
 ### P2 单编译符号级扫描（`deadcode analyze`）
 
-- [ ] 单项目：Roslyn 语义 + 编译内可达性 fixpoint；根 = public/接口实现/override/特性/入口；彻底去掉“按名字集合判活”。
-- [ ] 夹具测试：死方法报、活方法不报、死环互调报、接口实现不误报、方法组引用不误报、泛型调用不误报。
+- [x] 单项目：Roslyn 语义 + 编译内可达性 fixpoint；根 = public/接口实现/override/特性/入口；彻底去掉“按名字集合判活”。
+- [x] 夹具测试：死方法报、活方法不报、死环互调报、接口实现不误报、方法组引用不误报、泛型调用不误报。
 - 退出判据：夹具真跑符合预期；同一输入两次运行 JSON 字节一致。
 
 ### P3 全仓跨项目图 + 根清单 + RTA + 三态（`deadcode audit`）
@@ -113,8 +113,8 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|
-| `jcc-audit deadcode` 子命令骨架 + JSON 契约 + `-h` | 本仓库脚本/门禁、jcc 通用 Agent | 待 P1 | 待验收 |
-| `deadcode analyze` 单编译符号级扫描 | 分析器同源语义对照、门禁快路径 | 待 P2 | 待验收 |
+| `jcc-audit deadcode` 子命令骨架 + JSON 契约 + `-h` | 本仓库脚本/门禁、jcc 通用 Agent | 已实现（P1） | 已验收（P1 真机） |
+| `deadcode analyze` 单编译符号级扫描 | 分析器同源语义对照、门禁快路径 | 已实现（P2） | 已验收（P2 夹具真跑 + 单测） |
 | `deadcode audit` 全仓图 + 根清单 + RTA + 三态 | 死代码报告与清理决策 | 待 P3 | 待验收 |
 | 数据导向图内核 + Span/并行/SIMD + 分阶段计时 | 全仓性能 | 待 P4 | 待验收 |
 | `--baseline`/`--fail-on` + `Verify-DeadCode.py` | CI 异步/本地门禁 | 待 P5 | 待验收 |
@@ -171,3 +171,4 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 
 - P0：`Verify-DocMetadata.py`、`Verify-AdrNumbering.py`（245 ADR）、`Verify-TaskNumbering.py` 均 exit 0；基线 JCC7001=393 / JCC7002=247 / JCC7003=1（216 项目，111.6s / 107.8s / 93.7s），报告在 `.xxx/logs/deadcode/baseline-jcc700*.json`；夹具 `dotnet build` 0 警告 0 错误。
 - P1：`dotnet build JccAuditCli.csproj` 0 警告；`DeadCodeCliTests` 10/10；真机 `deadcode -h` exit 0、`deadcode` exit 64、`deadcode audit --format json` exit 64、`deadcode audit .xxx/deadcode-accept/fixtures` exit 3 并输出“尚未实现”，原样输出在 `.xxx/deadcode-accept/logs/p1-*.txt`。
+- P2：`dotnet build JccAuditCli.csproj` 0 警告；新增 `DeadCodeSingleCompilationAnalyzer`、`DeadCodeAnalyzeCommand`、`DeadCodeReportWriter`、`DeadCodeTargetResolver`，`FastProjectLoader` 支持外部日志、按 `ImplicitUsings` 补全局 using 语法树并过滤运行时目录非托管 DLL（消除 13 个 CS0009，夹具 0 绑定错误）；`DeadCodeSingleCompilationAnalyzerTests` 1/1（`--filter FullyQualifiedName~DeadCode` 11/11）；夹具真机 `jcc-audit.exe deadcode analyze .xxx/deadcode-accept/fixtures/FixtureApp/FixtureApp.csproj --format text` exit 0，命中 `DeadCycleA`/`DeadCycleB`/`DeadPrivate` 3 项，未误报 `OnChanged`（事件方法组）、接口实现、泛型调用、特性参数引用，原样输出在 `.xxx/deadcode-accept/logs/p2-fixture-analyze.txt`；`--fail-on dead --output` exit 2 且写出 JSON 报告（`.xxx/deadcode-accept/logs/p2-fixture-failon.json`）；同一输入两次运行，去除易变字段 `Timestamp`/`TimingsMs` 后规范化载荷 sha256 一致（`467CE10A…`）。已知限制：自举分析 `JccAuditCli.csproj` 时 `FastProjectLoader` 仍有 920 个绑定错误（Roslyn 等包引用未解析，stderr 已告警“可达性结果可能不完整”），列为 P3 全仓加载前置修复项。

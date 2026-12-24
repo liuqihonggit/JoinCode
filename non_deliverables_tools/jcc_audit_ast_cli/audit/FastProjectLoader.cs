@@ -15,7 +15,8 @@ public static class FastProjectLoader {
     /// 返回 (项目名, Compilation) 列表
     /// </summary>
     public static async Task<List<LoadedProjectCompilation>> LoadCompilationsAsync(
-        IReadOnlyList<string> projectPaths, CancellationToken ct = default) {
+        IReadOnlyList<string> projectPaths, CancellationToken ct = default, TextWriter? log = null) {
+        var output = log ?? Console.Out;
         var loadSw = System.Diagnostics.Stopwatch.StartNew();
 
         // 阶段1：并行加载 MSBuild 项目（每个 Task 用独立 ProjectCollection，线程安全）
@@ -33,13 +34,13 @@ public static class FastProjectLoader {
                     msbuildProjects.Add((projectPath, project, pc));
                     var count = Interlocked.Increment(ref loadedCount);
                     if (count % 10 == 0)
-                        Console.WriteLine($"  [加载 {count}/{projectPaths.Count}]...");
+                        output.WriteLine($"  [加载 {count}/{projectPaths.Count}]...");
                 } catch (Exception ex) {
                     Console.Error.WriteLine($"  加载项目失败: {Path.GetFileName(projectPath)} - {ex.Message}");
                 }
             });
         loadSw.Stop();
-        Console.WriteLine($"  [统计] MSBuild 项目加载完成 ({msbuildProjects.Count}/{projectPaths.Count})，耗时: {loadSw.Elapsed.TotalSeconds:F1}s");
+        output.WriteLine($"  [统计] MSBuild 项目加载完成 ({msbuildProjects.Count}/{projectPaths.Count})，耗时: {loadSw.Elapsed.TotalSeconds:F1}s");
 
         // 阶段2：为每个项目创建 CSharpCompilation
         var compileSw = System.Diagnostics.Stopwatch.StartNew();
@@ -59,14 +60,14 @@ public static class FastProjectLoader {
                     }
                     var count = Interlocked.Increment(ref compiledCount);
                     if (count % 10 == 0)
-                        Console.WriteLine($"  [编译 {count}/{msbuildProjects.Count}]...");
+                        output.WriteLine($"  [编译 {count}/{msbuildProjects.Count}]...");
                 } catch (Exception ex) {
                     Console.Error.WriteLine($"  创建 Compilation 失败: {Path.GetFileName(item.Path)} - {ex.Message}");
                     Interlocked.Increment(ref compiledCount);
                 }
             });
         compileSw.Stop();
-        Console.WriteLine($"  [统计] Compilation 创建完成 ({compilations.Count}/{msbuildProjects.Count})，耗时: {compileSw.Elapsed.TotalSeconds:F1}s");
+        output.WriteLine($"  [统计] Compilation 创建完成 ({compilations.Count}/{msbuildProjects.Count})，耗时: {compileSw.Elapsed.TotalSeconds:F1}s");
 
         foreach (var item in msbuildProjects) item.Collection.Dispose();
         return compilations.ToList();
@@ -78,7 +79,9 @@ public static class FastProjectLoader {
     public static async Task LoadCompilationsToChannelAsync(
         IReadOnlyList<string> projectPaths,
         System.Threading.Channels.ChannelWriter<LoadedProjectCompilation> writer,
-        CancellationToken ct = default) {
+        CancellationToken ct = default,
+        TextWriter? log = null) {
+        var output = log ?? Console.Out;
         var loadSw = System.Diagnostics.Stopwatch.StartNew();
 
         // 阶段1：并行加载 MSBuild 项目
@@ -96,13 +99,13 @@ public static class FastProjectLoader {
                     msbuildProjects.Add((projectPath, project, pc));
                     var count = Interlocked.Increment(ref loadedCount);
                     if (count % 10 == 0)
-                        Console.WriteLine($"  [加载 {count}/{projectPaths.Count}]...");
+                        output.WriteLine($"  [加载 {count}/{projectPaths.Count}]...");
                 } catch (Exception ex) {
                     Console.Error.WriteLine($"  加载项目失败: {Path.GetFileName(projectPath)} - {ex.Message}");
                 }
             });
         loadSw.Stop();
-        Console.WriteLine($"  [统计] MSBuild 项目加载完成 ({msbuildProjects.Count}/{projectPaths.Count})，耗时: {loadSw.Elapsed.TotalSeconds:F1}s");
+        output.WriteLine($"  [统计] MSBuild 项目加载完成 ({msbuildProjects.Count}/{projectPaths.Count})，耗时: {loadSw.Elapsed.TotalSeconds:F1}s");
 
         // 阶段2：并行创建 Compilation，完成后立即写入 Channel（消费者可提前开始分析）
         var compileSw = System.Diagnostics.Stopwatch.StartNew();
@@ -120,7 +123,7 @@ public static class FastProjectLoader {
                     }
                     var count = Interlocked.Increment(ref compiledCount);
                     if (count % 10 == 0)
-                        Console.WriteLine($"  [编译 {count}/{msbuildProjects.Count}]...");
+                        output.WriteLine($"  [编译 {count}/{msbuildProjects.Count}]...");
                 } catch (Exception ex) {
                     Console.Error.WriteLine($"  创建 Compilation 失败: {Path.GetFileName(item.Path)} - {ex.Message}");
                     Interlocked.Increment(ref compiledCount);
@@ -130,19 +133,59 @@ public static class FastProjectLoader {
         foreach (var item in msbuildProjects) item.Collection.Dispose();
         writer.TryComplete();
         compileSw.Stop();
-        Console.WriteLine($"  [统计] Compilation 创建完成，耗时: {compileSw.Elapsed.TotalSeconds:F1}s");
+        output.WriteLine($"  [统计] Compilation 创建完成，耗时: {compileSw.Elapsed.TotalSeconds:F1}s");
     }
 
     /// <summary>从缓存获取或创建 MetadataReference（相同 DLL 路径只创建一次）</summary>
     private static MetadataReference? GetOrCreateReference(string dllPath) {
         if (_refCache.TryGetValue(dllPath, out var cached)) return cached;
         try {
+            if (AssemblyName.GetAssemblyName(dllPath).Name is null) return null;
             var reference = MetadataReference.CreateFromFile(dllPath);
             _refCache.TryAdd(dllPath, reference);
             return reference;
         } catch {
             return null;
         }
+    }
+
+    private const string ImplicitUsingsSource = """
+        global using System;
+        global using System.Collections.Generic;
+        global using System.IO;
+        global using System.Linq;
+        global using System.Net.Http;
+        global using System.Threading;
+        global using System.Threading.Tasks;
+        """;
+
+    /// <summary>
+    /// MSBuild 求值不会展开 SDK 生成的 GlobalUsings 文件，这里按 ImplicitUsings 属性补一份等价语法树。
+    /// </summary>
+    private static SyntaxTree? CreateImplicitUsingsTree(Microsoft.Build.Evaluation.Project msbuildProject, string projectDir) {
+        var implicitUsings = msbuildProject.GetPropertyValue("ImplicitUsings");
+        if (!implicitUsings.Equals("enable", StringComparison.OrdinalIgnoreCase)
+            && !implicitUsings.Equals("true", StringComparison.OrdinalIgnoreCase)) return null;
+        var virtualPath = Path.Combine(projectDir, "obj", "__ImplicitUsings.g.cs");
+        return CSharpSyntaxTree.ParseText(ImplicitUsingsSource, path: virtualPath);
+    }
+
+    private static List<SyntaxTree> ParseSyntaxTrees(Microsoft.Build.Evaluation.Project msbuildProject, string projectDir) {
+        var sourceFiles = msbuildProject.GetItems("Compile")
+            .Where(i => !i.EvaluatedInclude.EndsWith(".generated.cs", StringComparison.OrdinalIgnoreCase))
+            .Select(i => Path.GetFullPath(Path.Combine(projectDir, i.EvaluatedInclude)))
+            .Where(File.Exists)
+            .ToList();
+        if (sourceFiles.Count == 0) return [];
+
+        // 解析源文件为 SyntaxTree（用 AsCpuParallel 链式，AOT 兼容）
+        var syntaxTrees = sourceFiles
+            .AsCpuParallel()
+            .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), path: path))
+            .ToList();
+        var implicitUsingsTree = CreateImplicitUsingsTree(msbuildProject, projectDir);
+        if (implicitUsingsTree is not null) syntaxTrees.Add(implicitUsingsTree);
+        return syntaxTrees;
     }
 
     /// <summary>
@@ -152,20 +195,8 @@ public static class FastProjectLoader {
         var projectDir = Path.GetDirectoryName(projectPath)
             ?? throw new ArgumentException($"项目路径没有父目录: {projectPath}", nameof(projectPath));
 
-        // 提取源文件
-        var sourceFiles = msbuildProject.GetItems("Compile")
-            .Where(i => !i.EvaluatedInclude.EndsWith(".generated.cs", StringComparison.OrdinalIgnoreCase))
-            .Select(i => Path.GetFullPath(Path.Combine(projectDir, i.EvaluatedInclude)))
-            .Where(File.Exists)
-            .ToList();
-
-        if (sourceFiles.Count == 0) return null;
-
-        // 解析源文件为 SyntaxTree（用 AsCpuParallel 链式，AOT 兼容）
-        var syntaxTrees = sourceFiles
-            .AsCpuParallel()
-            .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), path: path))
-            .ToArray();
+        var syntaxTrees = ParseSyntaxTrees(msbuildProject, projectDir);
+        if (syntaxTrees.Count == 0) return null;
 
         // 提取引用：优先用 .deps.json（完整 transitive 依赖），回退到手动解析
         var metadataReferences = new List<MetadataReference>();

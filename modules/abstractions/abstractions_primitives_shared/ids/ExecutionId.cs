@@ -39,12 +39,9 @@ public sealed record class ExecutionId {
 }
 
 /// <summary>
-/// ExecutionId 的 JSON 转换器 — 线上格式保持裸字符串，非字符串或空白值抛 <see cref="JsonException"/>。
+/// ExecutionId 的 JSON 转换器 — 线上格式保持裸字符串，非字符串或空白值抛 <see cref="JsonException"/>；null 由序列化框架按引用类型保持 null。
 /// </summary>
 public sealed class ExecutionIdJsonConverter : JsonConverter<ExecutionId> {
-    /// <summary>允许 null 进入 Read，由 Read 拒绝。</summary>
-    public override bool HandleNull => true;
-
     /// <summary>读取 JSON 字符串为 ExecutionId。</summary>
     public override ExecutionId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) {
         if (reader.TokenType != JsonTokenType.String) {
@@ -58,11 +55,6 @@ public sealed class ExecutionIdJsonConverter : JsonConverter<ExecutionId> {
     }
 
     /// <summary>把 ExecutionId 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, ExecutionId value, JsonSerializerOptions options) {
-        if (value is null) {
-            writer.WriteNullValue();
-            return;
-        }
+    public override void Write(Utf8JsonWriter writer, ExecutionId value, JsonSerializerOptions options) =>
         writer.WriteStringValue(value.Value);
-    }
 }

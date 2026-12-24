@@ -214,5 +214,5 @@ Top 30（decls=声明数，files=含声明的文件数，uses=标识符引用数
 - 未验证路径：ExecutionId 仅覆盖沙箱与代理摘要调用面，未跑真机 `jcc.exe` 交互式沙箱超时继续/强制停止全链路；由 240 项目编译与相关 2981 条测试覆盖调用面。
 
 <!-- 🤖 Auto Decision: ExecutionId 采用 `sealed record class`（引用语义类）而非 struct，以符合 UUID/协议型 ID 统一为类的约定；因既有值包含 8/16 位截断十六进制 GUID 片段及 MCP 测试的任意外部令牌（如 `exec-1`），类内封装 `string Value` 并校验非空白，不强制解析为 `Guid`；替代方案为强转 `Guid` 或改为 struct，前者会破坏既有 8/16 位令牌格式与测试，后者违背 UUID 型 → class 约定故不取；验证：240 项目编译 + 36/36 JSON 契约 + 相关测试全绿。 -->
-<!-- 🤖 Auto Decision: `ExecutionIdJsonConverter` 对非空引用类型设置 `HandleNull => true` 并在 `Write` 中显式写 null、`Read` 拒绝 null/空白；因为可空属性 `ExecutionId?` 序列化 null 时会调用转换器 `Write`（曾触发 NRE），需要显式写 null 才能保持 JSON 线格式；替代方案为 `HandleNull=false`，会让必填属性 `null` 绕过校验反序列化为 null 故不取；验证：ExecutionId JSON 契约 4/4 通过。 -->
+<!-- 🤖 Auto Decision: `ExecutionIdJsonConverter` 使用默认 `HandleNull=false`，由序列化框架处理 null（可空属性保持 null、序列化写 null），转换器只校验非字符串/空白值；曾试 `HandleNull=true` 并在 `Write` 显式写 null，但会让可空属性反序列化 null 时进入 `Read` 抛异常，故改为默认语义；验证：ExecutionId JSON 契约 4/4（含可空属性缺省反序列化为 null）通过。 -->
 <!-- 🤖 Auto Decision: MCP 工具处理器入参（`SandboxToolHandlers.SandboxExecContinueAsync`、`AgentSummaryToolHandlers.AgentExecutionDetailAsync`）保持 `string` 参数（工具生成器仅支持 string），在空白校验后边界 `ExecutionId.From(...)` 转强类型；替代方案为改参数类型会破坏 MCP 工具参数生成契约故不取；验证：McpToolDispatch.Tests 556/556 全绿。 -->

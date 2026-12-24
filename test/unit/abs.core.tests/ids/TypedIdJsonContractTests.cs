@@ -329,9 +329,12 @@ public sealed class TypedIdJsonContractTests {
     }
 
     [Fact]
-    public void ExecutionId_NullOrBlank_Throws() {
-        var nullAct = () => JsonSerializer.Deserialize("""{"executionId":null}""", PaneIdTestJsonContext.Default.ExecutionRef);
-        nullAct.Should().Throw<JsonException>();
+    public void ExecutionId_OptionalNull_DeserializesToNull_AndBlankThrows() {
+        var dto = JsonSerializer.Deserialize("""{"executionId":"exec-1"}""", PaneIdTestJsonContext.Default.ExecutionRef);
+        dto.Should().NotBeNull();
+        dto.OptionalExecutionId.Should().BeNull();
+        var blankJsonAct = () => JsonSerializer.Deserialize("""{"executionId":""}""", PaneIdTestJsonContext.Default.ExecutionRef);
+        blankJsonAct.Should().Throw<JsonException>();
         var blankAct = () => ExecutionId.From("  ");
         blankAct.Should().Throw<ArgumentException>();
     }

@@ -7,8 +7,8 @@ public sealed class ExecutorContextCompressionRoleNode : IAgentRoleNode {
     public const string Id = "executor-context-compression";
 
     /// <inheritdoc />
-    public string NodeId => Id;
+    public NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
-    public AgentRoleProfile Profile => AgentRoleNodes.ProfileOf(Id);
+    public AgentRoleProfile Profile => AgentRoleNodes.ProfileOf(NodeId.From(Id));
 }

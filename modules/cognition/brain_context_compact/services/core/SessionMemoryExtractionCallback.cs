@@ -49,7 +49,7 @@ public sealed partial class SessionMemoryExtractionCallback : ServiceEntity, IPo
                 var memoryPath = _extractionService.GetMemoryFilePath();
 
                 var forkOptions = new ForkOptions {
-                    ParentSessionId = parentSessionId.Value,
+                    ParentSessionId = parentSessionId,
                     TaskDescription = "session_memory",
                     AllowedTools = [FileToolNameEnumConstants.FileEdit],
                     UseExactTools = true,

@@ -4,7 +4,7 @@ namespace Core.Bridge;
 public sealed class SecretValidateResultData {
     /// <summary>密钥 ID</summary>
     [JsonPropertyName("secretId")]
-    public required string SecretId { get; init; }
+    public required SecretId SecretId { get; init; }
 
     /// <summary>是否验证通过</summary>
     [JsonPropertyName("isValid")]

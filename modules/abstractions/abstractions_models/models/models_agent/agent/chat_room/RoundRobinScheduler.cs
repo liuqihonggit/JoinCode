@@ -71,7 +71,7 @@ public sealed record RoundRobinState {
 /// </summary>
 public sealed record RoundTurn {
     /// <summary>被点名者 AgentId；成员为空时返回 null。</summary>
-    public string? SpeakerId { get; init; }
+    public AgentId? SpeakerId { get; init; }
 
     /// <summary>当前轮次。</summary>
     public int Round { get; init; }
@@ -165,6 +165,7 @@ public static class RoundRobinScheduler {
 
         var speaker = orderedActiveMembers[pickedIndex.Value];
         var newSpoken = selected.Add(speaker);
+        var speakerId = AgentId.From(speaker);
         var completed = newSpoken.Count >= count;
 
         // 换轮：本轮遍历完成 → Round++、清空、cursor 归零；否则 cursor 指向下一位。
@@ -173,7 +174,7 @@ public static class RoundRobinScheduler {
             : state with { Cursor = (pickedIndex.Value + 1) % count, Spoken = newSpoken };
 
         var turn = new RoundTurn {
-            SpeakerId = speaker,
+            SpeakerId = speakerId,
             Round = state.Round,
             Waterline = state.Waterline,
             WaterlineThreshold = threshold,
@@ -192,7 +193,7 @@ public static class RoundRobinScheduler {
     public static RoundRobinState ApplyChoice(
         RoundRobinState state,
         IReadOnlyList<string> orderedActiveMembers,
-        string speakerId,
+        AgentId speakerId,
         SpeechChoice choice) {
         return choice switch {
             SpeechChoice.Speak => state with { Waterline = 0 },

@@ -12,7 +12,7 @@ internal sealed class MessageRetryEngine<TCommand> {
     private readonly Channel<TimeSpan> _bpDelayQueue;
     private readonly ChannelWriter<MessageEnvelope<TCommand>> _inputWriter;
     private readonly ILogger? _logger;
-    private readonly string _actorId;
+    private readonly ActorId _actorId;
     private readonly int _maxRetries;
     private readonly Action<TCommand, int> _onSendFailed;
     private readonly Action _onEnqueuedToInput;
@@ -32,13 +32,12 @@ internal sealed class MessageRetryEngine<TCommand> {
         int retryQueueCapacity,
         int maxRetries,
         ChannelWriter<MessageEnvelope<TCommand>> inputWriter,
-        string actorId,
+        ActorId actorId,
         ILogger? logger,
         CancellationToken shutdownCt,
         Action<TCommand, int> onSendFailed,
         Action onEnqueuedToInput) {
-        ArgumentNullException.ThrowIfNull(actorId);
-        if (string.IsNullOrEmpty(actorId))
+        if (actorId.IsEmpty)
             throw new ArgumentException("actorId 不能为 null 或空", nameof(actorId));
         if (retryQueueCapacity <= 0)
             throw new ArgumentOutOfRangeException(nameof(retryQueueCapacity), retryQueueCapacity, "retryQueueCapacity 必须 > 0");

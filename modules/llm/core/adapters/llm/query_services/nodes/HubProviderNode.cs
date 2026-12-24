@@ -4,7 +4,7 @@ namespace Api.LLM.QueryServices.Nodes;
 [NodeFactory(LlmProviderNodes.ConsumerId, "hub")]
 public sealed class HubProviderNode : IProtocolQueryServiceNode {
     /// <inheritdoc />
-    public string NodeId => "hub";
+    public NodeId NodeId => NodeId.From("hub");
 
     /// <inheritdoc />
     public ProtocolKind Kind => ProtocolKind.Hub;

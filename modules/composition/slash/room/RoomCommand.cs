@@ -409,12 +409,12 @@ public sealed class RoomCommand : ChatCommandBase {
         TerminalHelper.WriteLine("成员:");
 
         foreach (var member in team.MemberDetails.OrderBy(m => m.JoinedAt)) {
-            var offline = budget.OfflineOf(member.AgentId.Value);
+            var offline = budget.OfflineOf(member.AgentId);
             var state = member.IsActive ? "在线" : $"冻结（{FormatStatus(offline?.Status)}）";
             var quota = member.Model?.QuotaUsd is { } q ? $"{MeetingBudget.FormatUsd(q)} USD" : "仅总池";
             var model = member.Model is { } m ? $"{m.ModelId} @ {DescribeEndpoint(m.Endpoint)}" : "未挂模型";
             TerminalHelper.WriteLine($"  {(member.IsActive ? "·" : "×")} {member.AgentId}{(member.Role is null ? string.Empty : $"（{member.Role}）")} — {state}");
-            TerminalHelper.WriteLine($"      {model} · 额度 {quota} · 已花 {MeetingBudget.FormatUsd(budget.SpentOf(member.AgentId.Value))} USD");
+            TerminalHelper.WriteLine($"      {model} · 额度 {quota} · 已花 {MeetingBudget.FormatUsd(budget.SpentOf(member.AgentId))} USD");
             if (offline is { } record && !member.IsActive) {
                 TerminalHelper.WriteLine($"      {TerminalColors.Muted}原因: {record.Reason}{AnsiStyleEnumConstants.Reset}");
             }
@@ -449,7 +449,7 @@ public sealed class RoomCommand : ChatCommandBase {
             return;
         }
 
-        var memberId = rest.Length > 1 ? rest[1] : null;
+        var memberId = rest.Length > 1 ? AgentId.From(rest[1]) : (AgentId?)null;
         var outcome = await MeetingControl.TopUpAsync(teamManager, team.TeamId, amount, memberId, cancellationToken).ConfigureAwait(false);
         PrintOutcome(outcome);
     }
@@ -476,7 +476,7 @@ public sealed class RoomCommand : ChatCommandBase {
             return;
         }
 
-        var outcome = await MeetingControl.RejoinAsync(teamManager, team.TeamId, rest[0], addQuota, cancellationToken).ConfigureAwait(false);
+        var outcome = await MeetingControl.RejoinAsync(teamManager, team.TeamId, AgentId.From(rest[0]), addQuota, cancellationToken).ConfigureAwait(false);
         PrintOutcome(outcome);
     }
 
@@ -509,7 +509,7 @@ public sealed class RoomCommand : ChatCommandBase {
             PatchQuota = quota is not null,
         };
         var outcome = await MeetingControl
-            .SetModelAsync(teamManager, team.TeamId, rest[0], patch, null, cancellationToken)
+            .SetModelAsync(teamManager, team.TeamId, AgentId.From(rest[0]), patch, null, cancellationToken)
             .ConfigureAwait(false);
         PrintOutcome(outcome);
     }
@@ -596,7 +596,7 @@ public sealed class RoomCommand : ChatCommandBase {
             return;
         }
 
-        var speaker = result.SpeakerId ?? "(未知)";
+        var speaker = result.SpeakerId is { IsEmpty: false } speakerId ? speakerId.Value : "(未知)";
         var model = result.ModelLabel is { } label ? $"（{label}）" : string.Empty;
 
         switch (result.Choice) {

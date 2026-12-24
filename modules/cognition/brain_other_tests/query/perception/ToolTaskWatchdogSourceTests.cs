@@ -125,7 +125,7 @@ public sealed class ToolTaskWatchdogSourceTests {
         await source.CollectAsync();
 
         mailbox.Verify(m => m.EnqueueNotice(
-            It.IsAny<string?>(), It.IsAny<string>(), "watchdog:tooltask-slow",
+            It.IsAny<AgentId?>(), It.IsAny<string>(), "watchdog:tooltask-slow",
             NoticeKind.HardLimit, "tooltask-slow"), Times.Once);
     }
 
@@ -138,8 +138,8 @@ public sealed class ToolTaskWatchdogSourceTests {
         var mailbox = new Mock<IAgentNotificationQueue>();
         string? notice = null;
         mailbox.Setup(m => m.EnqueueNotice(
-                It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<NoticeKind>(), It.IsAny<string?>()))
-            .Callback<string?, string, string?, NoticeKind, string?>((_, xml, _, _, _) => notice = xml);
+                It.IsAny<AgentId?>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<NoticeKind>(), It.IsAny<string?>()))
+            .Callback<AgentId?, string, string?, NoticeKind, string?>((_, xml, _, _, _) => notice = xml);
         var source = new ToolTaskWatchdogSource(
             host.Object, Suspect, Escalate, () => now, mailbox: mailbox.Object);
 

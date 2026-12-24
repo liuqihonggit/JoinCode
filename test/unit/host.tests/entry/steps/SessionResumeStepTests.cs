@@ -121,7 +121,7 @@ public class SessionResumeStepTests {
             [new SessionMessage { Role = "user", Content = "hello" }]);
 
         // --resume abc-123
-        var options = new CommandLineOptions { ResumeSessionId = "abc-123" };
+        var options = new CommandLineOptions { ResumeSessionId = SessionId.From("abc-123") };
         var context = CreateContext(options, fs);
 
         var nextCalled = false;
@@ -141,7 +141,7 @@ public class SessionResumeStepTests {
         await using var fs = new InMemoryFileSystem();
         fs.CreateDirectory(SessionsDir);
 
-        var options = new CommandLineOptions { ResumeSessionId = "non-existent-id" };
+        var options = new CommandLineOptions { ResumeSessionId = SessionId.From("non-existent-id") };
         var context = CreateContext(options, fs);
 
         var nextCalled = false;
@@ -184,7 +184,7 @@ public class SessionResumeStepTests {
         };
         var context = new StartupContext {
             Config = config,
-            Options = new CommandLineOptions { ResumeSessionId = "definitely-non-existent" },
+            Options = new CommandLineOptions { ResumeSessionId = SessionId.From("definitely-non-existent") },
             Host = hostMock.Object,
             FileSystem = fs,
             Session = new CliSession(
@@ -216,7 +216,7 @@ public class SessionResumeStepTests {
         WriteSessionFile(fs, "session-001", "重构认证模块", DateTime.UtcNow,
             [new SessionMessage { Role = "user", Content = "开始重构" }]);
 
-        var options = new CommandLineOptions { ResumeSessionId = "重构" };
+        var options = new CommandLineOptions { ResumeSessionId = SessionId.From("重构") };
         var context = CreateContext(options, fs);
 
         var nextCalled = false;

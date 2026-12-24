@@ -48,12 +48,12 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
     /// 会记在旧会话上：GUI 面板按当前会话过滤看不到，托管任务完成也唤不醒正确会话（ADR 0173）。
     /// </para>
     /// </summary>
-    private string ResolveSessionId() {
+    private SessionId ResolveSessionId() {
         var subAgentSessionId = _subAgentContextAccessor.Current?.SessionId;
-        if (subAgentSessionId is { IsEmpty: false }) return subAgentSessionId.Value.Value;
+        if (subAgentSessionId is { IsEmpty: false }) return subAgentSessionId.Value;
         var managerSessionId = _contextManager?.SessionId;
-        if (managerSessionId is { IsEmpty: false }) return managerSessionId.Value.Value;
-        return global::Core.Utils.SessionIdFactory.DefaultSessionId;
+        if (managerSessionId is { IsEmpty: false }) return managerSessionId.Value;
+        return JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
     }
 
 

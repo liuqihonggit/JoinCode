@@ -37,7 +37,7 @@ public sealed record HookInput {
     public SessionId? SessionId { get; init; }
 
     /// <summary>获取插件标识。</summary>
-    public string? PluginId { get; init; }
+    public PluginId? PluginId { get; init; }
 
     /// <summary>获取模型唤醒回调。</summary>
     public Func<string, Task>? OnModelWake { get; init; }

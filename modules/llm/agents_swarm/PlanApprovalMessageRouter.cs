@@ -166,13 +166,13 @@ public sealed partial class PlanApprovalMessageRouter : ServiceEntity, IPlanAppr
 
             // 通过 broker 发送审批响应给 teammate
             var responseMessage = new CoordinatorAgentMessage {
-                FromAgentId = "team-lead",
+                FromAgentId = AgentId.From("team-lead"),
                 ToAgentId = message.FromAgentId,
                 MessageType = TeammateMessageType.PlanApprovalResponse.ToValue(),
                 Content = responseContent
             };
 
-            await _messageBroker.SendAsync(AgentId.From(message.FromAgentId), responseMessage, ct).ConfigureAwait(false);
+            await _messageBroker.SendAsync(message.FromAgentId, responseMessage, ct).ConfigureAwait(false);
 
             _logger?.LogInformation(
                 "Plan 审批已自动批准: RequestId={RequestId}, To={ToId}, PermissionMode={Mode}",

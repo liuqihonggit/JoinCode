@@ -41,3 +41,4 @@ global using SkillContext = Core.Skills.SkillContext;
 global using TokenBudgetMiddleware = JoinCode.Pipelines.Middlewares.TokenBudgetMiddleware;
 global using Core.Plugins;
 global using JoinCode.Abstractions.Configuration.FeatureFlags;
+global using JoinCode.Abstractions.Ids;

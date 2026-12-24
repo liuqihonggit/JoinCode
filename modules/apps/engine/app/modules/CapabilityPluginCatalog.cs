@@ -19,8 +19,8 @@ internal static partial class CapabilityPluginCatalog {
     /// <param name="pluginId">插件 id。</param>
     /// <param name="factory">命中的工厂；未登记时为 <see langword="null"/>。</param>
     /// <returns>已登记返回 <see langword="true"/>。</returns>
-    internal static bool TryGet(string pluginId, [NotNullWhen(true)] out PluginFactory? factory) =>
-        Factories.TryGetValue(pluginId, out factory);
+    internal static bool TryGet(PluginId pluginId, [NotNullWhen(true)] out PluginFactory? factory) =>
+        Factories.TryGetValue(pluginId.Value, out factory);
 
     private static async Task LoadAsync<TPlugin>(IServiceProvider services, CancellationToken ct)
         where TPlugin : class, IWorkflowPlugin, new() {

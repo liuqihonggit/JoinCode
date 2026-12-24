@@ -37,7 +37,7 @@ public enum ToolTaskStatus {
 public sealed record ToolTaskStartOptions(
     string ToolName, string GroupId, SessionId? SessionId, string? Subject = null, string? WaitKey = null,
     ToolCallLifecycle? Lifecycle = null, ToolTaskProgressSink? ProgressSink = null,
-    ToolRetryOverride? Retry = null, string? OwnerAgentId = null, string? Bot = null);
+    ToolRetryOverride? Retry = null, AgentId? OwnerAgentId = null, string? Bot = null);
 
 /// <summary>
 /// 工具进度汇点 — 执行体通过网关回调写入，宿主把它投影到任务快照；
@@ -117,7 +117,7 @@ public sealed record ToolTaskSnapshot(
     public int RetryMaxAttempts { get; init; } = 1;
 
     /// <summary>派发该任务的 Agent 标识（DSG069）；null 表示未知/独立宿主。</summary>
-    public string? OwnerAgentId { get; init; }
+    public AgentId? OwnerAgentId { get; init; }
 
     /// <summary>派发该任务的 bot 类型（DSG069，如 code/explore/plan/coordinator）；null 表示未知。</summary>
     public string? Bot { get; init; }

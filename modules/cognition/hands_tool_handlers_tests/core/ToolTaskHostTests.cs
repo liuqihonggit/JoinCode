@@ -203,14 +203,14 @@ public sealed class ToolTaskHostTests {
         var startedA = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var startedB = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var doomed = host.Start(
-            new ToolTaskStartOptions("shell_bash", "shell", SessionId.From("session-a"), OwnerAgentId: "agent-a", Bot: "code"),
+            new ToolTaskStartOptions("shell_bash", "shell", SessionId.From("session-a"), OwnerAgentId: AgentId.From("agent-a"), Bot: "code"),
             async cancellationToken => {
                 startedA.TrySetResult(true);
                 await Task.Delay(Timeout.Infinite, cancellationToken);
                 return Text("不应到达");
             });
         var survivor = host.Start(
-            new ToolTaskStartOptions("shell_bash", "shell", SessionId.From("session-a"), OwnerAgentId: "agent-b", Bot: "explore"),
+            new ToolTaskStartOptions("shell_bash", "shell", SessionId.From("session-a"), OwnerAgentId: AgentId.From("agent-b"), Bot: "explore"),
             async cancellationToken => {
                 startedB.TrySetResult(true);
                 await Task.Delay(Timeout.Infinite, cancellationToken);
@@ -219,7 +219,7 @@ public sealed class ToolTaskHostTests {
         await Task.WhenAll(startedA.Task, startedB.Task);
 
         var ownedSnapshot = Assert.IsType<ToolTaskSnapshot>(host.TryGet(doomed.TaskId));
-        Assert.Equal("agent-a", ownedSnapshot.OwnerAgentId);
+        Assert.Equal(AgentId.From("agent-a"), ownedSnapshot.OwnerAgentId);
         Assert.Equal("code", ownedSnapshot.Bot);
         Assert.Equal(2, host.List(SessionId.From("session-a")).Count);
         Assert.Single(host.List(agentId: AgentId.From("agent-a")));
@@ -244,7 +244,7 @@ public sealed class ToolTaskHostTests {
     public async Task CancelByAgent_SkipsTerminalEntriesButStillRemovesThem() {
         var host = new ToolTaskHost(new Infrastructure.Time.FakeClockService());
         var completed = host.Start(
-            new ToolTaskStartOptions("read_file", "file", SessionId.From("session-a"), OwnerAgentId: "agent-a", Bot: "code"),
+            new ToolTaskStartOptions("read_file", "file", SessionId.From("session-a"), OwnerAgentId: AgentId.From("agent-a"), Bot: "code"),
             _ => Task.FromResult(Text("done")));
         await completed.Completion;
 

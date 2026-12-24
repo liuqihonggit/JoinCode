@@ -12,14 +12,14 @@ public sealed class DToTStateStoreTests {
         var snapshot = new DToTStateSnapshot(
             SessionId.From("s1"),
             DToTStateStore.BuildStateId(SessionId.From("s1")),
-            "dtot.clarify.intent",
+            NodeId.From("dtot.clarify.intent"),
             new Dictionary<string, FactValue>(StringComparer.Ordinal) {
                 [DToTFacts.HistoryHits] = FactValue.FromInt(3),
                 [DToTFacts.IntentKind] = FactValue.FromString("purpose"),
                 [DToTFacts.ParseOk] = FactValue.FromBool(true),
                 ["items"] = FactValue.FromArray(["fully", "partial"]),
             },
-            [new EvidenceRecord("dtot.check.history", "docs", "q", 3, ["docs/a.md:1"])],
+            [new EvidenceRecord(NodeId.From("dtot.check.history"), "docs", "q", 3, ["docs/a.md:1"])],
             [],
             1,
             DateTimeOffset.UnixEpoch);
@@ -29,7 +29,7 @@ public sealed class DToTStateStoreTests {
 
         loaded.Should().NotBeNull();
         var actual = loaded ?? throw new InvalidOperationException("快照未加载");
-        actual.CurrentNodeId.Should().Be("dtot.clarify.intent");
+        actual.CurrentNodeId.Should().Be(NodeId.From("dtot.clarify.intent"));
         actual.Facts[DToTFacts.HistoryHits].Kind.Should().Be(FactKind.Int);
         actual.Facts[DToTFacts.HistoryHits].IntValue.Should().Be(3);
         actual.Facts[DToTFacts.IntentKind].StringValue.Should().Be("purpose");

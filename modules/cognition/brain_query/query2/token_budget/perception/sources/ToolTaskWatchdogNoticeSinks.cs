@@ -236,7 +236,7 @@ public sealed class MailboxNoticeSink : IToolTaskWatchdogNoticeSink {
 
         if (notice.Level is ToolTaskWatchdogNoticeLevel.Suspect) {
             _mailbox.EnqueueNotice(
-                SubAgentContext.Current?.AgentId.Value,
+                SubAgentContext.Current?.AgentId,
                 $"<watchdog task_id=\"{notice.Snapshot.TaskId}\" action=\"inspect\">" +
                 $"{System.Security.SecurityElement.Escape(notice.Text)}</watchdog>",
                 $"watchdog:{notice.Snapshot.TaskId}",
@@ -245,7 +245,7 @@ public sealed class MailboxNoticeSink : IToolTaskWatchdogNoticeSink {
         } else {
             var ticketId = notice.TicketId ?? $"escalation:{notice.Snapshot.TaskId}";
             _mailbox.EnqueueNotice(
-                SubAgentContext.Current?.AgentId.Value,
+                SubAgentContext.Current?.AgentId,
                 $"<watchdog task_id=\"{notice.Snapshot.TaskId}\" ticket=\"{ticketId}\" action=\"{notice.Action}\" " +
                 $"allowed=\"cancel,wait,retry,switch_tool\">{System.Security.SecurityElement.Escape(notice.Text)}</watchdog>",
                 $"watchdog:{notice.Snapshot.TaskId}",

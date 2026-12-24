@@ -123,7 +123,7 @@ public enum WatermarkLevel {
 
 /// <summary>背压水位事件参数</summary>
 public sealed record BackpressureEventArgs(
-    string ActorId,
+    ActorId ActorId,
     int CurrentCount,
     int Capacity,
     WatermarkLevel Level);

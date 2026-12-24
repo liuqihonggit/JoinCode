@@ -3,7 +3,7 @@ namespace JoinCode.Composition.NodeRegistry;
 /// <summary>工具组节点基类 — 只有一个差异（<see cref="NodeId"/>），其余元数据完全一致。</summary>
 public abstract class ToolGroupNodeBase : IToolGroupNode {
     /// <inheritdoc />
-    public abstract string NodeId { get; }
+    public abstract NodeId NodeId { get; }
 
     /// <inheritdoc />
     public NodeMetadata Metadata => NodeMetadata.Unspecified;

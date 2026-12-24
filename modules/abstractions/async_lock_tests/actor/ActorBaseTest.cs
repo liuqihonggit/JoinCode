@@ -175,7 +175,7 @@ public class ActorBaseTest {
             retryQueueCapacity: 2,
             maxRetries: 10,
             inputWriter: inputChannel.Writer,
-            actorId: "test",
+            actorId: ActorId.From("test"),
             logger: null,
             shutdownCt: cts.Token,
             onSendFailed: (cmd, attempt) => sendFailedEvents.Add((cmd, attempt)),
@@ -358,13 +358,13 @@ public class ActorBaseTest {
     /// <summary>验证 CreateBackpressureHandler 零延迟路径恢复 AsyncFlowIdentity 上下文</summary>
     [Fact]
     public void CreateBackpressureHandler_ZeroDelay_PreservesAsyncFlowIdentity() {
-        AsyncFlowIdentity.SetActorId("test-actor");
+        AsyncFlowIdentity.SetActorId(ActorId.From("test-actor"));
         string? seenActorId = null;
         var handler = ActorBase<string, string>.CreateBackpressureHandler(() => {
-            seenActorId = AsyncFlowIdentity.CurrentActorId;
+            seenActorId = AsyncFlowIdentity.CurrentActorId?.Value;
         });
         AsyncFlowIdentity.ClearActorId();
-        handler(new BackpressureSignal(0, "src", "tgt", WatermarkLevel.High, TimeSpan.Zero, 0));
+        handler(new BackpressureSignal(0, "src", TargetId.From("tgt"), WatermarkLevel.High, TimeSpan.Zero, 0));
         seenActorId.Should().Be("test-actor");
         AsyncFlowIdentity.Clear();
     }
@@ -372,13 +372,13 @@ public class ActorBaseTest {
     /// <summary>验证 CreateBackpressureHandler 延迟路径恢复 AsyncFlowIdentity 上下文</summary>
     [Fact]
     public async Task CreateBackpressureHandler_WithDelay_PreservesAsyncFlowIdentity() {
-        AsyncFlowIdentity.SetActorId("test-actor");
+        AsyncFlowIdentity.SetActorId(ActorId.From("test-actor"));
         var tcs = new TaskCompletionSource<string?>();
         var handler = ActorBase<string, string>.CreateBackpressureHandler(() => {
-            tcs.SetResult(AsyncFlowIdentity.CurrentActorId);
+            tcs.SetResult(AsyncFlowIdentity.CurrentActorId?.Value);
         });
         AsyncFlowIdentity.ClearActorId();
-        handler(new BackpressureSignal(0, "src", "tgt", WatermarkLevel.High, TimeSpan.FromMilliseconds(10), 0));
+        handler(new BackpressureSignal(0, "src", TargetId.From("tgt"), WatermarkLevel.High, TimeSpan.FromMilliseconds(10), 0));
         var seenActorId = await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
         seenActorId.Should().Be("test-actor");
         AsyncFlowIdentity.Clear();
@@ -873,7 +873,7 @@ public class ActorBaseTest {
         await TestWaitHelper.WaitUntilAsync(() => captured is not null, TimeSpan.FromMilliseconds(500));
         captured.Should().NotBeNull();
         captured!.Message.Should().Be("unknown");
-        captured.ActorId.Should().Be(actor.Id);
+        captured.ActorId.Value.Should().Be(actor.Id);
     }
 
     /// <summary>Timers 单次定时器 delay 后发消息(Akka 对齐)</summary>

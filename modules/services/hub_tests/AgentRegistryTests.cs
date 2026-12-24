@@ -23,12 +23,12 @@ public class AgentRegistryTests {
         var registry = new AgentRegistry();
         registry.Register(AgentId.From("agent-1"));
         var message = new AgentMessageRequest {
-            FromAgentId = "agent-2",
-            ToAgentId = "agent-1",
+            FromAgentId = AgentId.From("agent-2"),
+            ToAgentId = AgentId.From("agent-1"),
             Content = "hello"
         };
 
-        var result = await registry.DeliverMessageAsync("agent-1", message, CancellationToken.None);
+        var result = await registry.DeliverMessageAsync(AgentId.From("agent-1"), message, CancellationToken.None);
 
         result.Should().BeTrue();
     }
@@ -37,12 +37,12 @@ public class AgentRegistryTests {
     public async Task DeliverMessageAsync_ToUnregisteredAgent_ReturnsFalse() {
         var registry = new AgentRegistry();
         var message = new AgentMessageRequest {
-            FromAgentId = "agent-2",
-            ToAgentId = "agent-1",
+            FromAgentId = AgentId.From("agent-2"),
+            ToAgentId = AgentId.From("agent-1"),
             Content = "hello"
         };
 
-        var result = await registry.DeliverMessageAsync("agent-1", message, CancellationToken.None);
+        var result = await registry.DeliverMessageAsync(AgentId.From("agent-1"), message, CancellationToken.None);
 
         result.Should().BeFalse();
     }
@@ -55,11 +55,11 @@ public class AgentRegistryTests {
         registry.Register(AgentId.From("agent-3"));
 
         var message = new AgentMessageRequest {
-            FromAgentId = "agent-1",
+            FromAgentId = AgentId.From("agent-1"),
             Content = "broadcast"
         };
 
-        await registry.BroadcastMessageAsync("agent-1", message, CancellationToken.None);
+        await registry.BroadcastMessageAsync(AgentId.From("agent-1"), message, CancellationToken.None);
 
         var msg2 = await registry.ReceiveAsync(AgentId.From("agent-2"), CancellationToken.None).FirstAsync();
         var msg3 = await registry.ReceiveAsync(AgentId.From("agent-3"), CancellationToken.None).FirstAsync();
@@ -73,15 +73,15 @@ public class AgentRegistryTests {
         var registry = new AgentRegistry();
         registry.Register(AgentId.From("agent-1"));
 
-        await registry.DeliverMessageAsync("agent-1", new AgentMessageRequest {
-            FromAgentId = "agent-2",
-            ToAgentId = "agent-1",
+        await registry.DeliverMessageAsync(AgentId.From("agent-1"), new AgentMessageRequest {
+            FromAgentId = AgentId.From("agent-2"),
+            ToAgentId = AgentId.From("agent-1"),
             Content = "first"
         }, CancellationToken.None);
 
-        await registry.DeliverMessageAsync("agent-1", new AgentMessageRequest {
-            FromAgentId = "agent-2",
-            ToAgentId = "agent-1",
+        await registry.DeliverMessageAsync(AgentId.From("agent-1"), new AgentMessageRequest {
+            FromAgentId = AgentId.From("agent-2"),
+            ToAgentId = AgentId.From("agent-1"),
             Content = "second"
         }, CancellationToken.None);
 
@@ -98,13 +98,13 @@ public class AgentRegistryTests {
     [Fact]
     public void GetAll_ReturnsAllRegisteredAgents() {
         var registry = new AgentRegistry();
-        registry.Register(AgentId.From("agent-1"), "session-1");
+        registry.Register(AgentId.From("agent-1"), SessionId.From("session-1"));
         registry.Register(AgentId.From("agent-2"));
 
         var all = registry.GetAll();
 
         all.Should().HaveCount(2);
-        all.Should().Contain(a => a.AgentId == AgentId.From("agent-1") && a.SessionId == "session-1");
+        all.Should().Contain(a => a.AgentId == AgentId.From("agent-1") && a.SessionId == SessionId.From("session-1"));
         all.Should().Contain(a => a.AgentId == AgentId.From("agent-2"));
     }
 
@@ -126,7 +126,7 @@ public class AgentRegistryTests {
         registry.Register(AgentId.From("agent-2"), capabilities: ["testing"]);
 
         var message = new AgentMessageRequest {
-            FromAgentId = "orchestrator",
+            FromAgentId = AgentId.From("orchestrator"),
             Content = "review this code"
         };
 
@@ -141,7 +141,7 @@ public class AgentRegistryTests {
         registry.Register(AgentId.From("agent-1"), capabilities: ["code-review"]);
 
         var message = new AgentMessageRequest {
-            FromAgentId = "orchestrator",
+            FromAgentId = AgentId.From("orchestrator"),
             Content = "deploy this"
         };
 
@@ -157,21 +157,21 @@ public class AgentRegistryTests {
         registry.Register(AgentId.From("agent-2"), capabilities: ["code-review"]);
         registry.Register(AgentId.From("agent-3"), capabilities: ["code-review"]);
 
-        await registry.DeliverMessageAsync("agent-1", new AgentMessageRequest {
-            FromAgentId = "orchestrator",
+        await registry.DeliverMessageAsync(AgentId.From("agent-1"), new AgentMessageRequest {
+            FromAgentId = AgentId.From("orchestrator"),
             Content = "task 1"
         }, CancellationToken.None);
-        await registry.DeliverMessageAsync("agent-1", new AgentMessageRequest {
-            FromAgentId = "orchestrator",
+        await registry.DeliverMessageAsync(AgentId.From("agent-1"), new AgentMessageRequest {
+            FromAgentId = AgentId.From("orchestrator"),
             Content = "task 2"
         }, CancellationToken.None);
-        await registry.DeliverMessageAsync("agent-2", new AgentMessageRequest {
-            FromAgentId = "orchestrator",
+        await registry.DeliverMessageAsync(AgentId.From("agent-2"), new AgentMessageRequest {
+            FromAgentId = AgentId.From("orchestrator"),
             Content = "task 3"
         }, CancellationToken.None);
 
         var targetId = await registry.RouteByCapabilityAsync("code-review",
-            new AgentMessageRequest { FromAgentId = "orchestrator", Content = "task 4" },
+            new AgentMessageRequest { FromAgentId = AgentId.From("orchestrator"), Content = "task 4" },
             CancellationToken.None);
 
         targetId.Should().Be("agent-3");
@@ -182,8 +182,8 @@ public class AgentRegistryTests {
         var registry = new AgentRegistry();
         registry.Register(AgentId.From("agent-1"));
 
-        await registry.DeliverMessageAsync("agent-1", new AgentMessageRequest {
-            FromAgentId = "agent-2",
+        await registry.DeliverMessageAsync(AgentId.From("agent-1"), new AgentMessageRequest {
+            FromAgentId = AgentId.From("agent-2"),
             Content = "hello"
         }, CancellationToken.None);
 
@@ -197,8 +197,8 @@ public class AgentRegistryTests {
         registry.Register(AgentId.From("agent-1"));
         registry.Register(AgentId.From("agent-2"));
 
-        await registry.BroadcastMessageAsync("agent-1", new AgentMessageRequest {
-            FromAgentId = "agent-1",
+        await registry.BroadcastMessageAsync(AgentId.From("agent-1"), new AgentMessageRequest {
+            FromAgentId = AgentId.From("agent-1"),
             Content = "broadcast"
         }, CancellationToken.None);
 
@@ -213,7 +213,7 @@ public class AgentRegistryTests {
         registry.Register(AgentId.From("agent-1"), capabilities: ["code-review"]);
 
         var targetId = await registry.RouteByCapabilityAsync("code-review",
-            new AgentMessageRequest { FromAgentId = "orchestrator", Content = "review this" },
+            new AgentMessageRequest { FromAgentId = AgentId.From("orchestrator"), Content = "review this" },
             CancellationToken.None);
 
         targetId.Should().Be("agent-1");

@@ -182,7 +182,7 @@ public sealed partial class BridgeMain : ServiceEntity {
     /// 核心轮询循环 — 委托给 BridgeLoopRunner
     /// </summary>
     internal async Task RunBridgeLoopAsync(
-        BridgeConfig config, string? initialSessionId, CancellationToken ct)
+        BridgeConfig config, SessionId? initialSessionId, CancellationToken ct)
         => await _services.LoopRunner.RunBridgeLoopAsync(config, initialSessionId, ct).ConfigureAwait(false);
 
     /// <summary>

@@ -31,7 +31,7 @@ public interface ICliCommandNode : Abstractions.Composition.INode {
 /// </summary>
 public abstract class CliCommandNodeBase : ICliCommandNode {
     /// <inheritdoc />
-    public abstract string NodeId { get; }
+    public abstract NodeId NodeId { get; }
 
     /// <inheritdoc />
     public abstract CliSubCommand Command { get; }
@@ -72,7 +72,7 @@ public static class CliCommandNodes {
         [.. Core.DependencyInjection.NodeFactoryCatalog_Jcc.CreateInstances(ConsumerId).Cast<ICliCommandNode>()];
 
     /// <summary>全部节点 ID（kebab-case）。</summary>
-    public static IReadOnlyList<string> AllNodeIds { get; } = [.. All.Select(static node => node.NodeId)];
+    public static IReadOnlyList<string> AllNodeIds { get; } = [.. All.Select(static node => node.NodeId.Value)];
 
     private static readonly Dictionary<CliSubCommand, ICliCommandNode> s_byCommand = BuildIndex();
 
@@ -120,7 +120,7 @@ public sealed class SchemaCliCommandNode : CliCommandNodeBase {
     public const string Id = "schema";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.Schema;
@@ -141,7 +141,7 @@ public sealed class ConfigPrintCliCommandNode : CliCommandNodeBase {
     public const string Id = "config-print";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.ConfigPrint;
@@ -158,7 +158,7 @@ public sealed class RemoteControlCliCommandNode : CliCommandNodeBase {
     public const string Id = "remote-control";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.RemoteControl;
@@ -178,7 +178,7 @@ public sealed class McpCallCliCommandNode : CliCommandNodeBase {
     public const string Id = "mcp-call";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.McpCall;
@@ -195,7 +195,7 @@ public sealed class McpListCliCommandNode : CliCommandNodeBase {
     public const string Id = "mcp-list";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.McpList;
@@ -212,7 +212,7 @@ public sealed class McpSchemaCliCommandNode : CliCommandNodeBase {
     public const string Id = "mcp-schema";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.McpSchema;
@@ -229,7 +229,7 @@ public sealed class McpSearchCliCommandNode : CliCommandNodeBase {
     public const string Id = "mcp-search";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.McpSearch;
@@ -246,7 +246,7 @@ public sealed class McpServeCliCommandNode : CliCommandNodeBase {
     public const string Id = "mcp-serve";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.McpServe;
@@ -263,7 +263,7 @@ public sealed class SlashCallCliCommandNode : CliCommandNodeBase {
     public const string Id = "slash-call";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.SlashCall;
@@ -280,7 +280,7 @@ public sealed class SlashListCliCommandNode : CliCommandNodeBase {
     public const string Id = "slash-list";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.SlashList;
@@ -297,7 +297,7 @@ public sealed class SlashSchemaCliCommandNode : CliCommandNodeBase {
     public const string Id = "slash-schema";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.SlashSchema;
@@ -314,7 +314,7 @@ public sealed class RgCliCommandNode : CliCommandNodeBase {
     public const string Id = "rg";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.Rg;
@@ -331,7 +331,7 @@ public sealed class GhCliCommandNode : CliCommandNodeBase {
     public const string Id = "gh";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.Gh;
@@ -348,7 +348,7 @@ public sealed class BridgeServeCliCommandNode : CliCommandNodeBase {
     public const string Id = "bridge-serve";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.BridgeServe;
@@ -365,7 +365,7 @@ public sealed class ToolCliCommandNode : CliCommandNodeBase {
     public const string Id = "tool";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.Tool;
@@ -382,7 +382,7 @@ public sealed class PromptCliCommandNode : CliCommandNodeBase {
     public const string Id = "prompt";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.Prompt;
@@ -399,7 +399,7 @@ public sealed class ExperienceCliCommandNode : CliCommandNodeBase {
     public const string Id = "experience";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.Experience;
@@ -416,7 +416,7 @@ public sealed class ProbeCliCommandNode : CliCommandNodeBase {
     public const string Id = "probe";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.Probe;
@@ -433,7 +433,7 @@ public sealed class TraceCliCommandNode : CliCommandNodeBase {
     public const string Id = "trace";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.Trace;
@@ -450,7 +450,7 @@ public sealed class InboxCliCommandNode : CliCommandNodeBase {
     public const string Id = "inbox";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.Inbox;
@@ -467,7 +467,7 @@ public sealed class PerceptionCliCommandNode : CliCommandNodeBase {
     public const string Id = "perception";
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public override CliSubCommand Command => CliSubCommand.Perception;

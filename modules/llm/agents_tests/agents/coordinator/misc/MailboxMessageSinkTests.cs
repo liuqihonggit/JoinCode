@@ -10,7 +10,7 @@ public sealed class MailboxMessageSinkTests {
         mailbox.RegisterAgent(AgentId.From("agent1"));
         await mailbox.WaitForCommandsDrainedAsync();
         var sink = new MailboxMessageSink(mailbox);
-        var msg = new AgentMsg { FromAgentId = "sender", ToAgentId = "agent1", MessageType = "text", Content = "hello" };
+        var msg = new AgentMsg { FromAgentId = AgentId.From("sender"), ToAgentId = AgentId.From("agent1"), MessageType = "text", Content = "hello" };
 
         await sink.DeliverAsync(AgentId.From("agent1"), msg);
 
@@ -36,7 +36,7 @@ public sealed class MailboxMessageSinkTests {
     public async Task DeliverAsync_ExceptionInMailbox_DoesNotPropagate() {
         await using var mailbox = new InProcessMailbox();
         var sink = new MailboxMessageSink(mailbox);
-        var msg = new AgentMsg { FromAgentId = "sender", ToAgentId = "agent1", MessageType = "text", Content = "hello" };
+        var msg = new AgentMsg { FromAgentId = AgentId.From("sender"), ToAgentId = AgentId.From("agent1"), MessageType = "text", Content = "hello" };
 
         var act = () => sink.DeliverAsync(AgentId.From("unregistered"), msg);
 

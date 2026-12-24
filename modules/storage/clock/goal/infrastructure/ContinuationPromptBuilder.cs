@@ -91,7 +91,7 @@ public static class ContinuationPromptBuilder {
     public static string BuildSwarmNodePrompt(
         GoalId goalId,
         string rootObjective,
-        string nodeId,
+        NodeId nodeId,
         string nodeTitle,
         string objective,
         string verification,
@@ -103,15 +103,15 @@ public static class ContinuationPromptBuilder {
         GoalEvaluationResult? lastEvaluation) {
         ArgumentException.ThrowIfNullOrWhiteSpace(goalId.Value);
         ArgumentException.ThrowIfNullOrWhiteSpace(rootObjective);
-        ArgumentException.ThrowIfNullOrWhiteSpace(nodeId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(nodeId.Value);
         ArgumentException.ThrowIfNullOrWhiteSpace(objective);
         ArgumentNullException.ThrowIfNull(constraints);
 
         return PromptResourceLoader.Default.RenderBlock("continuation", "swarm_node_prompt", new Dictionary<string, string> {
             ["goal_id"] = goalId.Value,
             ["root_objective"] = rootObjective,
-            ["node_id"] = nodeId,
-            ["node_title"] = string.IsNullOrWhiteSpace(nodeTitle) ? nodeId : nodeTitle,
+            ["node_id"] = nodeId.Value,
+            ["node_title"] = string.IsNullOrWhiteSpace(nodeTitle) ? nodeId.Value : nodeTitle,
             ["objective"] = objective,
             ["verification"] = string.IsNullOrWhiteSpace(verification)
                 ? "未单独指定；以 Node Objective 的交付结果和可复现验证证据为准"

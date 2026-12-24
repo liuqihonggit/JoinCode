@@ -191,17 +191,17 @@ public sealed partial class GoalEngine {
         node.SnapshotUpdatedAt = _deps.Clock.GetUtcNow();
     }
 
-    private CancellationTokenSource RegisterSwarmNodeCts(string nodeId, CancellationToken swarmCt) {
+    private CancellationTokenSource RegisterSwarmNodeCts(NodeId nodeId, CancellationToken swarmCt) {
         var nodeCts = CancellationTokenSource.CreateLinkedTokenSource(swarmCt);
-        if (_run.SwarmNodeCancels.TryGetValue(nodeId, out var previous) && !ReferenceEquals(previous, nodeCts))
+        if (_run.SwarmNodeCancels.TryGetValue(nodeId.Value, out var previous) && !ReferenceEquals(previous, nodeCts))
             TryCancelSwarmNodeCts(previous);
-        _run.SwarmNodeCancels[nodeId] = nodeCts;
+        _run.SwarmNodeCancels[nodeId.Value] = nodeCts;
         return nodeCts;
     }
 
-    private void UnregisterSwarmNodeCts(string nodeId, CancellationTokenSource nodeCts) {
-        if (_run.SwarmNodeCancels.TryGetValue(nodeId, out var current) && ReferenceEquals(current, nodeCts))
-            _run.SwarmNodeCancels.TryRemove(nodeId, out _);
+    private void UnregisterSwarmNodeCts(NodeId nodeId, CancellationTokenSource nodeCts) {
+        if (_run.SwarmNodeCancels.TryGetValue(nodeId.Value, out var current) && ReferenceEquals(current, nodeCts))
+            _run.SwarmNodeCancels.TryRemove(nodeId.Value, out _);
         nodeCts.Dispose();
     }
 
@@ -222,7 +222,7 @@ public sealed partial class GoalEngine {
 
     private static bool AllDependenciesCompleted(GoalState state, SwarmNodeState node) {
         foreach (var dep in node.DependsOn) {
-            var upstream = state.SwarmNodes.FirstOrDefault(n => n.NodeId == dep);
+            var upstream = state.SwarmNodes.FirstOrDefault(n => n.NodeId.Value == dep);
             if (upstream is null || upstream.Status != GoalNodeStatus.Completed)
                 return false;
         }
@@ -245,7 +245,7 @@ public sealed partial class GoalEngine {
 
         var parts = new List<string>(node.DependsOn.Count);
         foreach (var dep in node.DependsOn) {
-            var upstream = state.SwarmNodes.FirstOrDefault(n => n.NodeId == dep);
+            var upstream = state.SwarmNodes.FirstOrDefault(n => n.NodeId.Value == dep);
             if (upstream is null) continue;
             parts.Add($"### {upstream.NodeId} — {upstream.Title}\n{upstream.Output ?? "（无输出）"}");
         }

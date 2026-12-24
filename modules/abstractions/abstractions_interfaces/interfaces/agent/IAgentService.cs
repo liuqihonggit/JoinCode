@@ -110,7 +110,7 @@ public interface IAgentService {
     /// 几百个子代理场景下用 map 替代遍历，路由性能 O(1)
     /// </summary>
     /// <returns>匹配的 agentId，未找到返回 null</returns>
-    Task<string?> FindAgentIdByNameAsync(string name, CancellationToken cancellationToken = default);
+    Task<AgentId?> FindAgentIdByNameAsync(string name, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取指定子代理的 worktree 隔离目录 — 供 GUI 右键直达资源管理器。

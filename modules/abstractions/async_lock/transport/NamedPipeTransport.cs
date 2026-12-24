@@ -15,7 +15,7 @@ public sealed class NamedPipeTransport : ITransportTopology {
     private ImmutableHamT<string, PipeConnection> _connections = ImmutableHamT<string, PipeConnection>.Empty;
     private readonly Channel<TransportFrame> _receiveChannel;
     private readonly CancellationTokenSource _cts;
-    private readonly string _processId;
+    private readonly ProcessId _processId;
     private NamedPipeClientStream? _slaveClient;
     private HostElectionResult? _role;
     private Task? _acceptTask;
@@ -34,9 +34,9 @@ public sealed class NamedPipeTransport : ITransportTopology {
         string pipeName = "jcc-mailbox-host",
         HostElectionService? election = null,
         ILogger? logger = null,
-        string? processId = null) {
+        ProcessId? processId = null) {
         _pipeName = pipeName;
-        _processId = processId ?? Environment.ProcessId.ToString();
+        _processId = processId ?? ProcessId.From(Environment.ProcessId.ToString());
         _election = election ?? new HostElectionService(pipeName, logger, processId: _processId);
         _logger = logger;
         _receiveChannel = Channel.CreateBounded<TransportFrame>(new BoundedChannelOptions(1024) {
@@ -54,10 +54,10 @@ public sealed class NamedPipeTransport : ITransportTopology {
     public ProcessRole Role => _role?.Role ?? ProcessRole.Slave;
 
     /// <inheritdoc/>
-    public string ProcessId => _processId;
+    public ProcessId ProcessId => _processId;
 
     /// <inheritdoc/>
-    public string HostProcessId => _role?.HostProcessId ?? ProcessId;
+    public string HostProcessId => _role?.HostProcessId ?? ProcessId.Value;
 
     /// <inheritdoc/>
     public bool IsRunning => Volatile.Read(ref _disposed) == 0 && _role is not null;
@@ -81,7 +81,7 @@ public sealed class NamedPipeTransport : ITransportTopology {
 
         var envelope = BinaryProtocol.Encode(
             MessageType.Data,
-            ProcessId,
+            ProcessId.Value,
             targetProcessId,
             data);
 
@@ -103,7 +103,7 @@ public sealed class NamedPipeTransport : ITransportTopology {
 
         var envelope = BinaryProtocol.Encode(
             MessageType.Broadcast,
-            ProcessId,
+            ProcessId.Value,
             null,
             data);
 
@@ -154,7 +154,7 @@ public sealed class NamedPipeTransport : ITransportTopology {
 
         var handshake = BinaryProtocol.Encode(
             MessageType.Control,
-            ProcessId,
+            ProcessId.Value,
             role.HostProcessId,
             Encoding.UTF8.GetBytes($"SLAVE:{ProcessId}"));
         await _slaveClient.WriteAsync(handshake, ct).ConfigureAwait(false);
@@ -187,13 +187,13 @@ public sealed class NamedPipeTransport : ITransportTopology {
 
             var handshake = BinaryProtocol.Encode(
                 MessageType.Control,
-                ProcessId,
+                ProcessId.Value,
                 slavePid,
                 Encoding.UTF8.GetBytes($"HOST:{ProcessId}"));
             await server.WriteAsync(handshake, ct).ConfigureAwait(false);
             TransportDiagnostics.Log("NP", () => $"host sent ACK to slave {slavePid}");
 
-            var conn = new PipeConnection(slavePid, server, _logger);
+            var conn = new PipeConnection(ProcessId.From(slavePid), server, _logger);
             ImmutableInterlocked.Update(ref _connections, d => d.SetItem(slavePid, conn));
             _logger?.LogDebug("NamedPipeTransport: slave {Slave} connected", slavePid);
 
@@ -442,13 +442,13 @@ internal sealed class PipeConnection : IAsyncDisposable {
     private int _disposed;
 
     /// <summary>获取从机进程ID。</summary>
-    public string ProcessId { get; }
+    public ProcessId ProcessId { get; }
 
     /// <summary>初始化到指定从机的管道连接。</summary>
     /// <param name="processId">从机进程ID。</param>
     /// <param name="stream">命名管道服务端流。</param>
     /// <param name="logger">可选日志记录器。</param>
-    public PipeConnection(string processId, NamedPipeServerStream stream, ILogger? logger) {
+    public PipeConnection(ProcessId processId, NamedPipeServerStream stream, ILogger? logger) {
         ProcessId = processId;
         _stream = stream;
         _logger = logger;

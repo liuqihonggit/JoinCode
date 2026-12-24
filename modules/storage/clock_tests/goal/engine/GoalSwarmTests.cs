@@ -25,7 +25,7 @@ public sealed class GoalSwarmTests {
     }
 
     private static GoalSwarmPlannedNode Node(string id, string? objective = null, string verification = "验证通过", params string[] dependsOn) => new() {
-        NodeId = id,
+        NodeId = NodeId.From(id),
         Title = $"标题-{id}",
         Objective = objective ?? $"子目标-{id}",
         Verification = verification,

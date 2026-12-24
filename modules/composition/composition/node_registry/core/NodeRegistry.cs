@@ -64,7 +64,7 @@ public sealed class NodeRegistry : INodeRegistry {
             if (string.IsNullOrWhiteSpace(key)) continue;
             factories.Add(new(key, (provider, metadata) => {
                 var service = rawFactory(provider);
-                return service is INode typed ? typed : new Node<object>(key, service, metadata);
+                return service is INode typed ? typed : new Node<object>(NodeId.From(key), service, metadata);
             }));
         }
         if (DebugLog)
@@ -83,11 +83,11 @@ public sealed class NodeRegistry : INodeRegistry {
         // 构建期一次性批量写入并只发布一次快照（避免逐条 Register 造成的 O(n²) 重建）。
         registry.Mutate(regs => {
             foreach (var (nodeId, factory) in factories)
-                Push(regs, nodeId, Interlocked.Increment(ref registry._nextToken), factory);
+                Push(regs, NodeId.From(nodeId), Interlocked.Increment(ref registry._nextToken), factory);
             // 显式自定义工厂作为栈顶覆写层（后写者胜）——与 G2 节点继承合并语义一致。
             if (customFactories is not null)
                 foreach (var (nodeId, factory) in customFactories)
-                    Push(regs, nodeId, Interlocked.Increment(ref registry._nextToken), factory);
+                    Push(regs, NodeId.From(nodeId), Interlocked.Increment(ref registry._nextToken), factory);
             return regs;
         });
         return registry;
@@ -100,8 +100,8 @@ public sealed class NodeRegistry : INodeRegistry {
     /// <param name="nodeId">节点 ID（全局唯一节点用裸 ID；消费点专属节点用 consumerId:nodeId）。</param>
     /// <param name="factory">节点工厂。</param>
     /// <returns>回滚/替换句柄。</returns>
-    public RegistrationHandle Register(string nodeId, Func<IServiceProvider, NodeMetadata?, INode> factory) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(nodeId);
+    public RegistrationHandle Register(NodeId nodeId, Func<IServiceProvider, NodeMetadata?, INode> factory) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(nodeId.Value);
         ArgumentNullException.ThrowIfNull(factory);
         var token = Interlocked.Increment(ref _nextToken);
         Mutate(regs => {
@@ -116,11 +116,11 @@ public sealed class NodeRegistry : INodeRegistry {
 
     private static void Push(
         Dictionary<string, Registration[]> regs,
-        string nodeId,
+        NodeId nodeId,
         long token,
         Func<IServiceProvider, NodeMetadata?, INode> factory) {
-        var stack = regs.TryGetValue(nodeId, out var existing) ? existing : [];
-        regs[nodeId] = [.. stack, new Registration(token, factory)];
+        var stack = regs.TryGetValue(nodeId.Value, out var existing) ? existing : [];
+        regs[nodeId.Value] = [.. stack, new Registration(token, factory)];
     }
 
     /// <summary>
@@ -133,31 +133,31 @@ public sealed class NodeRegistry : INodeRegistry {
             var registrations = mutate(new Dictionary<string, Registration[]>(current.Registrations, StringComparer.Ordinal));
             var snapshot = new Dictionary<string, NodeEntry>(StringComparer.Ordinal);
             foreach (var (nodeId, stack) in registrations) {
-                if (stack.Length > 0) snapshot[nodeId] = new NodeEntry(nodeId, stack[^1].Factory);
+                if (stack.Length > 0) snapshot[nodeId] = new NodeEntry(NodeId.From(nodeId), stack[^1].Factory);
             }
             var next = new RegistryState(registrations, snapshot.ToFrozenDictionary(StringComparer.Ordinal));
             if (ReferenceEquals(Interlocked.CompareExchange(ref _state, next, current), current)) return;
         }
     }
 
-    private void Unregister(string nodeId, long token) {
+    private void Unregister(NodeId nodeId, long token) {
         Mutate(regs => {
-            if (!regs.TryGetValue(nodeId, out var stack)) return regs;
+            if (!regs.TryGetValue(nodeId.Value, out var stack)) return regs;
             var remaining = stack.Where(registration => registration.Token != token).ToArray();
-            if (remaining.Length == 0) regs.Remove(nodeId);
-            else regs[nodeId] = remaining;
+            if (remaining.Length == 0) regs.Remove(nodeId.Value);
+            else regs[nodeId.Value] = remaining;
             return regs;
         });
         if (DebugLog) Console.Error.WriteLine($"[DISPOSE] {nodeId} token={token} count={NodeCount}");
     }
 
-    private void Replace(string nodeId, long token, Func<IServiceProvider, NodeMetadata?, INode> factory) {
+    private void Replace(NodeId nodeId, long token, Func<IServiceProvider, NodeMetadata?, INode> factory) {
         var found = false;
         Mutate(regs => {
-            if (!regs.TryGetValue(nodeId, out var stack)) return regs;
+            if (!regs.TryGetValue(nodeId.Value, out var stack)) return regs;
             found = stack.Any(registration => registration.Token == token);
             if (!found) return regs;
-            regs[nodeId] = stack
+            regs[nodeId.Value] = stack
                 .Select(registration => registration.Token == token ? registration with { Factory = factory } : registration)
                 .ToArray();
             return regs;
@@ -170,8 +170,8 @@ public sealed class NodeRegistry : INodeRegistry {
     }
 
     /// <summary>按节点 ID 尝试获取单个节点（全局唯一节点用裸 ID；消费点专属请用消费点方法）。</summary>
-    public bool TryGetNode(string nodeId, [NotNullWhen(true)] out INode? node) {
-        if (Volatile.Read(ref _state).Nodes.TryGetValue(nodeId, out var entry)) {
+    public bool TryGetNode(NodeId nodeId, [NotNullWhen(true)] out INode? node) {
+        if (Volatile.Read(ref _state).Nodes.TryGetValue(nodeId.Value, out var entry)) {
             node = entry.CreateNode(_services);
             return true;
         }
@@ -180,11 +180,11 @@ public sealed class NodeRegistry : INodeRegistry {
     }
 
     /// <summary>消费点内节点键：先查完整 consumerId:nodeId，再回退裸 nodeId（兼容手工注册）。</summary>
-    private string LookupKey(string consumerId, string nodeId) {
+    private string LookupKey(string consumerId, NodeId nodeId) {
         var nodes = Volatile.Read(ref _state).Nodes;
         var combined = NodeServiceResolver.CombineKey(consumerId, nodeId);
-        if (nodes.ContainsKey(combined) || !nodes.ContainsKey(nodeId)) return combined;
-        return nodeId;
+        if (nodes.ContainsKey(combined) || !nodes.ContainsKey(nodeId.Value)) return combined;
+        return nodeId.Value;
     }
 
     /// <summary>
@@ -217,7 +217,7 @@ public sealed class NodeRegistry : INodeRegistry {
             }
             // H3：必需能力未开 → 设计内跳过（与 feature flag 同类，不算装配失败）。
             if (!RequiredCapabilitiesSatisfied(nodeEntry, profile)) continue;
-            var key = LookupKey(consumerId, nodeEntry.Id);
+            var key = LookupKey(consumerId, NodeId.From(nodeEntry.Id));
             if (nodes.TryGetValue(key, out var entry)) {
                 // G4 真实注入链：metadata 来自该 Profile 节点的 meta.* 保留键，
                 // 路由字段以 ResolvedNodeEntry 为权威值补齐（避免同一节点出现两个 priority）。
@@ -260,9 +260,9 @@ public sealed class NodeRegistry : INodeRegistry {
             }
             // H3：必需能力未开 → 设计内跳过（与 feature flag 同类，不算装配失败）。
             if (!RequiredCapabilitiesSatisfied(nodeEntry, profile)) continue;
-            if (resolver is not null && resolver.TryResolve<T>(consumerId, nodeEntry.Id, _services, out var service)) {
+            if (resolver is not null && resolver.TryResolve<T>(consumerId, NodeId.From(nodeEntry.Id), _services, out var service)) {
                 result.Add(service);
-            } else if (nodes.TryGetValue(LookupKey(consumerId, nodeEntry.Id), out var entry) && entry.CreateNode(_services) is Node<T> typedNode) {
+            } else if (nodes.TryGetValue(LookupKey(consumerId, NodeId.From(nodeEntry.Id)), out var entry) && entry.CreateNode(_services) is Node<T> typedNode) {
                 result.Add(typedNode.Service);
             } else {
                 // TASK100 S10（§25.7）：过去这里只记 Warning 就把节点丢掉 ——

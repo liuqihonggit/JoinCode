@@ -28,7 +28,7 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
     public EnvironmentId? CurrentEnvironmentId => _run.EnvironmentId;
 
     /// <summary>当前工作项关联的会话标识</summary>
-    public string? CurrentSessionId => _run.CurrentSessionId;
+    public SessionId? CurrentSessionId => _run.CurrentSessionId;
 
     /// <summary>当前正在处理的工作项标识</summary>
     public WorkId? CurrentWorkId => _run.CurrentWorkId;
@@ -221,7 +221,7 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
         if (_run.CurrentSessionId is null) return;
 
         try {
-            await _deps.ApiClient.ArchiveSessionAsync(global::JoinCode.Abstractions.Ids.SessionId.From(_run.CurrentSessionId), ct).ConfigureAwait(false);
+            await _deps.ApiClient.ArchiveSessionAsync(_run.CurrentSessionId.Value, ct).ConfigureAwait(false);
             _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 会话已归档");
         } catch (Exception ex) {
             _deps.Logger?.LogWarning(ex, "[BridgeWorkPollLoop] 归档会话失败");
@@ -484,7 +484,7 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
 
         // 更新当前工作状态
         _run.CurrentWorkId = work.WorkId;
-        _run.CurrentSessionId = work.SessionId.Value;
+        _run.CurrentSessionId = work.SessionId;
         _run.CurrentIngressToken = ingressToken;
 
         // 通知外部调用方 — 由外部创建传输并设置

@@ -49,8 +49,8 @@ public sealed partial class GoalEngine {
             TryCancelSwarmNodeCts(cts);
     }
 
-    private void CancelSwarmNodeOperation(string nodeId) {
-        if (!_run.SwarmNodeCancels.TryRemove(nodeId, out var cts))
+    private void CancelSwarmNodeOperation(NodeId nodeId) {
+        if (!_run.SwarmNodeCancels.TryRemove(nodeId.Value, out var cts))
             return;
         TryCancelSwarmNodeCts(cts);
     }
@@ -229,7 +229,7 @@ public sealed partial class GoalEngine {
             var excluded = new List<SwarmNodeState>();
             if (!TryResolveTokens(state, request.Except, excluded, out error))
                 return false;
-            var excludedIds = excluded.Select(n => n.NodeId).ToHashSet(StringComparer.Ordinal);
+            var excludedIds = excluded.Select(n => n.NodeId).ToHashSet();
             selected.RemoveAll(node => excludedIds.Contains(node.NodeId));
         }
         return true;
@@ -241,7 +241,7 @@ public sealed partial class GoalEngine {
         List<SwarmNodeState> resolved,
         out string? error) {
         error = null;
-        var seenIds = new HashSet<string>(resolved.Select(n => n.NodeId), StringComparer.Ordinal);
+        var seenIds = new HashSet<NodeId>(resolved.Select(n => n.NodeId));
         foreach (var raw in tokens) {
             if (IsAllToken(raw)) {
                 foreach (var allNode in state.SwarmNodes) {
@@ -273,7 +273,7 @@ public sealed partial class GoalEngine {
         if (int.TryParse(indexToken, out var number) && number >= 1 && number <= state.SwarmNodes.Count)
             return state.SwarmNodes[number - 1];
 
-        return state.SwarmNodes.FirstOrDefault(n => n.NodeId.Equals(token, StringComparison.OrdinalIgnoreCase))
+        return state.SwarmNodes.FirstOrDefault(n => string.Equals(n.NodeId.Value, token, StringComparison.OrdinalIgnoreCase))
             ?? state.SwarmNodes.FirstOrDefault(n => n.Title.Equals(token, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -288,7 +288,7 @@ public sealed partial class GoalEngine {
         var lines = new List<string> {
             $"蜂群状态: {state.Status} | 节点 {nodes.Count}/{state.SwarmNodes.Count} | 总轮次 {state.TurnsCompleted} | Token {state.TokensUsed}"
         };
-        var selectedIds = nodes.Select(n => n.NodeId).ToHashSet(StringComparer.Ordinal);
+        var selectedIds = nodes.Select(n => n.NodeId).ToHashSet();
         for (var i = 0; i < state.SwarmNodes.Count; i++) {
             var node = state.SwarmNodes[i];
             if (!selectedIds.Contains(node.NodeId))

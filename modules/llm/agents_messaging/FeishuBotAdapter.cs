@@ -35,13 +35,13 @@ public sealed class FeishuBotAdapter : PlatformBotAdapterBase<FeishuBotConfig> {
     }
 
     /// <inheritdoc/>
-    protected override string BuildSendUrl(string targetId)
+    protected override string BuildSendUrl(TargetId targetId)
         => $"{Config.ApiBaseUrl}/open-apis/im/v1/messages?receive_id_type=chat_id";
 
     /// <inheritdoc/>
-    protected override string BuildSendContent(string targetId, string text) {
+    protected override string BuildSendContent(TargetId targetId, string text) {
         var innerContent = JsonSerializer.Serialize(new FeishuMessageContentDto { Text = text }, BotAdapterJsonContext.Default.FeishuMessageContentDto);
-        return JsonSerializer.Serialize(new FeishuSendMessageDto { ReceiveId = targetId, MsgType = "text", Content = innerContent }, BotAdapterJsonContext.Default.FeishuSendMessageDto);
+        return JsonSerializer.Serialize(new FeishuSendMessageDto { ReceiveId = targetId.Value, MsgType = "text", Content = innerContent }, BotAdapterJsonContext.Default.FeishuSendMessageDto);
     }
 
     /// <inheritdoc/>

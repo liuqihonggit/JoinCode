@@ -30,7 +30,7 @@ public class InProcessTeammateTaskExecutorTests {
         };
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
@@ -66,7 +66,7 @@ public class InProcessTeammateTaskExecutorTests {
         };
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
@@ -106,7 +106,7 @@ public class InProcessTeammateTaskExecutorTests {
         };
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
@@ -137,8 +137,8 @@ public class InProcessTeammateTaskExecutorTests {
     [Fact]
     public async Task SendMessageToTeammateAsync_ShouldDelegateToBroker() {
         var message = new AgentMsg {
-            FromAgentId = "coordinator",
-            ToAgentId = "teammate-1",
+            FromAgentId = AgentId.From("coordinator"),
+            ToAgentId = AgentId.From("teammate-1"),
             MessageType = "text",
             Content = "Hello"
         };
@@ -173,7 +173,7 @@ public class InProcessTeammateTaskExecutorTests {
 
         var executeCallCount = 0;
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(It.IsAny<IAgent>(), It.IsAny<CancellationToken>()))
@@ -225,7 +225,7 @@ public class InProcessTeammateTaskExecutorTests {
         var workCancelledTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(It.IsAny<IAgent>(), It.IsAny<CancellationToken>()))
@@ -273,7 +273,7 @@ public class InProcessTeammateTaskExecutorTests {
         await using var agent = new AgentBase(new AgentCreateContext { Task = "Snapshot task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(It.IsAny<IAgent>(), It.IsAny<CancellationToken>()))
@@ -290,7 +290,7 @@ public class InProcessTeammateTaskExecutorTests {
             TeammateId = TeammateId.From("teammate-snap"),
             Task = "Snapshot task description",
             ContinuousMode = true,
-            ParentSessionId = "parent-session-1"
+            ParentSessionId = SessionId.From("parent-session-1")
         };
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -303,7 +303,7 @@ public class InProcessTeammateTaskExecutorTests {
 
         snap.Should().NotBeNull();
         snap!.Task.Should().Be("Snapshot task description");
-        snap.ParentSessionId.Should().Be("parent-session-1");
+        snap.ParentSessionId.Should().Be(SessionId.From("parent-session-1"));
 
         await _executor.StopTeammateAsync(TeammateId.From("teammate-snap")).ConfigureAwait(true);
     }
@@ -314,7 +314,7 @@ public class InProcessTeammateTaskExecutorTests {
         var agent = new AgentBase(new AgentCreateContext { Task = "Worktree task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
@@ -371,7 +371,7 @@ public class InProcessTeammateTaskExecutorTests {
         var agent = new AgentBase(new AgentCreateContext { Task = "Degrade task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))

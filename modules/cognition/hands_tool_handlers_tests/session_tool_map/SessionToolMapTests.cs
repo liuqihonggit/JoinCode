@@ -345,11 +345,11 @@ public sealed class SessionToolMapTests {
             InstanceId = "bash:dotnet#handle",
         });
 
-        map.TrySetBackgroundTaskId("bash:dotnet#handle", "local_bash_abc").Should().BeTrue();
+        map.TrySetBackgroundTaskId("bash:dotnet#handle", TaskId.From("local_bash_abc")).Should().BeTrue();
 
         clock.AdvanceBy(TimeSpan.FromMinutes(4));
         var info = map.CheckTimeouts().ToKill.Should().ContainSingle().Subject;
-        info.BackgroundTaskId.Should().Be("local_bash_abc", "到期事件必须带上可直接兑换的终止句柄（ADR 0172）");
+        info.BackgroundTaskId.Should().Be(TaskId.From("local_bash_abc"), "到期事件必须带上可直接兑换的终止句柄（ADR 0172）");
     }
 
     /// <summary>面板停止入口：未知句柄返回 false，不抛也不误删别人的条目</summary>

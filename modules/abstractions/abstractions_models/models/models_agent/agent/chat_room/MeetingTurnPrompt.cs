@@ -16,7 +16,7 @@ public sealed record MeetingPromptLine {
 /// </summary>
 public sealed record MeetingTurnPromptInput {
     /// <summary>本轮被点名者 AgentId。</summary>
-    public required string SpeakerId { get; init; }
+    public required AgentId SpeakerId { get; init; }
 
     /// <summary>当前轮次（从 1 起）。</summary>
     public int Round { get; init; }

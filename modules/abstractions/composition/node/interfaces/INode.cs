@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Composition;
 /// </summary>
 public interface INode {
     /// <summary>节点唯一标识（如 "shell"、"crash-snapshot-mw"）</summary>
-    string NodeId { get; }
+    NodeId NodeId { get; }
 
     /// <summary>节点元数据</summary>
     NodeMetadata Metadata { get; }

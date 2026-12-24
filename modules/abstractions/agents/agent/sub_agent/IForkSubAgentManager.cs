@@ -19,7 +19,7 @@ public interface IForkSubAgentManager {
 
 public sealed class ForkOptions {
     /// <summary>获取父会话标识。</summary>
-    public required string ParentSessionId { get; init; }
+    public required SessionId ParentSessionId { get; init; }
     /// <summary>获取任务描述。</summary>
     public required string TaskDescription { get; init; }
     /// <summary>获取或设置是否共享缓存。</summary>
@@ -65,7 +65,7 @@ public sealed class ForkSubAgent {
     /// <summary>获取分叉标识。</summary>
     public required ForkId ForkId { get; init; }
     /// <summary>获取父会话标识。</summary>
-    public required string ParentSessionId { get; init; }
+    public required SessionId ParentSessionId { get; init; }
     /// <summary>获取分叉状态。</summary>
     public required ForkState State { get; init; }
     /// <summary>获取创建时间。</summary>

@@ -66,7 +66,7 @@ public class BackpressurePipelineTest {
     public async Task CreateBackpressureHandler_High_DelayedRetry() {
         var retried = false;
         var handler = ActorBase<object, Unit>.CreateBackpressureHandler(() => retried = true);
-        handler(new BackpressureSignal(0, "", "", WatermarkLevel.High, TimeSpan.FromMilliseconds(50), 0));
+        handler(new BackpressureSignal(0, "", TargetId.Empty, WatermarkLevel.High, TimeSpan.FromMilliseconds(50), 0));
         retried.Should().BeFalse();
         await TestWaitHelper.WaitUntilAsync(() => retried, TimeSpan.FromMilliseconds(500));
     }
@@ -76,7 +76,7 @@ public class BackpressurePipelineTest {
     public async Task CreateBackpressureHandler_Critical_DelayedRetry() {
         var retried = false;
         var handler = ActorBase<object, Unit>.CreateBackpressureHandler(() => retried = true);
-        handler(new BackpressureSignal(0, "", "", WatermarkLevel.Critical, TimeSpan.FromMilliseconds(200), 0));
+        handler(new BackpressureSignal(0, "", TargetId.Empty, WatermarkLevel.Critical, TimeSpan.FromMilliseconds(200), 0));
         retried.Should().BeFalse();
         await TestWaitHelper.WaitUntilAsync(() => retried, TimeSpan.FromMilliseconds(500));
     }
@@ -86,7 +86,7 @@ public class BackpressurePipelineTest {
     public async Task CreateBackpressureHandler_Normal_ImmediateRetry() {
         var retried = false;
         var handler = ActorBase<object, Unit>.CreateBackpressureHandler(() => retried = true);
-        handler(new BackpressureSignal(0, "", "", WatermarkLevel.Normal, TimeSpan.Zero, 0));
+        handler(new BackpressureSignal(0, "", TargetId.Empty, WatermarkLevel.Normal, TimeSpan.Zero, 0));
         await Task.Yield();
         retried.Should().BeTrue();
     }

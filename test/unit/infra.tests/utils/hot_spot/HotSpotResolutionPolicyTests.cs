@@ -14,12 +14,12 @@ public sealed class HotSpotResolutionPolicyTests
     }
 
     private static FileModifyIntent MakeIntent(string path, ModifyIntent intent, string workerId) =>
-        new() { FilePath = path, Intent = intent, WorkerId = workerId, ReportedAt = DateTimeOffset.UtcNow };
+        new() { FilePath = path, Intent = intent, WorkerId = WorkerId.From(workerId), ReportedAt = DateTimeOffset.UtcNow };
 
     [Fact]
     public async Task Resolve_NonHotSpot_ShouldReturnNoAction()
     {
-        await _collector.ReportAsync("w1", [MakeIntent("src/utils/helper.cs", ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent("src/utils/helper.cs", ModifyIntent.ContractChange, "w1")]);
 
         var resolution = _sut.Resolve("src/utils/helper.cs");
 
@@ -33,7 +33,7 @@ public sealed class HotSpotResolutionPolicyTests
     public async Task Resolve_HotSpot_ShouldCaptainTakeOverAndNotifyWorkers()
     {
         var file = "src/Abstractions/IFoo.cs";
-        await _collector.ReportAsync("w1", [MakeIntent(file, ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent(file, ModifyIntent.ContractChange, "w1")]);
 
         var resolution = _sut.Resolve(file);
 
@@ -46,9 +46,9 @@ public sealed class HotSpotResolutionPolicyTests
     public async Task Resolve_HotSpotMultipleWorkers_ShouldNotifyAllClaimers()
     {
         var file = "src/utils/helper.cs";
-        await _collector.ReportAsync("w1", [MakeIntent(file, ModifyIntent.ContractChange, "w1")]);
-        await _collector.ReportAsync("w2", [MakeIntent(file, ModifyIntent.ContractChange, "w2")]);
-        await _collector.ReportAsync("w3", [MakeIntent(file, ModifyIntent.ContractChange, "w3")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent(file, ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w2"), [MakeIntent(file, ModifyIntent.ContractChange, "w2")]);
+        await _collector.ReportAsync(WorkerId.From("w3"), [MakeIntent(file, ModifyIntent.ContractChange, "w3")]);
 
         var resolution = _sut.Resolve(file);
 
@@ -60,7 +60,7 @@ public sealed class HotSpotResolutionPolicyTests
     public async Task Resolve_NotificationMessage_ShouldContainFilePath()
     {
         var file = "src/Abstractions/IFoo.cs";
-        await _collector.ReportAsync("w1", [MakeIntent(file, ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent(file, ModifyIntent.ContractChange, "w1")]);
 
         var resolution = _sut.Resolve(file);
 
@@ -71,8 +71,8 @@ public sealed class HotSpotResolutionPolicyTests
     [Fact]
     public async Task ResolveAll_MultipleHotSpots_ShouldReturnAllResolutions()
     {
-        await _collector.ReportAsync("w1", [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
-        await _collector.ReportAsync("w2", [MakeIntent("src/Abstractions/IBar.cs", ModifyIntent.ContractChange, "w2")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w2"), [MakeIntent("src/Abstractions/IBar.cs", ModifyIntent.ContractChange, "w2")]);
 
         var resolutions = _sut.ResolveAll();
 
@@ -90,7 +90,7 @@ public sealed class HotSpotResolutionPolicyTests
     public async Task Resolve_CaptainOnlyClaim_ShouldNotTriggerAction()
     {
         var file = "src/Abstractions/IFoo.cs";
-        await _collector.ReportAsync("captain", [MakeIntent(file, ModifyIntent.ContractChange, "captain")]);
+        await _collector.ReportAsync(WorkerId.From("captain"), [MakeIntent(file, ModifyIntent.ContractChange, "captain")]);
 
         var resolution = _sut.Resolve(file);
 

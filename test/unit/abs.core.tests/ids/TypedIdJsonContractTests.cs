@@ -1016,6 +1016,552 @@ public sealed class TypedIdJsonContractTests {
         parsed.Should().Be(WorkId.From("work-y"));
         WorkId.New().Value.Should().HaveLength(32);
     }
+
+    internal sealed record NodeRef {
+        public NodeId NodeId { get; init; } = NodeId.Empty;
+    }
+
+    [Fact]
+    public void NodeId_Serializes_AsBareString() {
+        var dto = new NodeRef { NodeId = NodeId.From("nodeId-001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.NodeRef);
+        json.Should().Be("""{"nodeId":"nodeId-001"}""");
+    }
+
+    [Fact]
+    public void NodeId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"nodeId":"nodeId_abc"}""", PaneIdTestJsonContext.Default.NodeRef);
+        dto.Should().NotBeNull();
+        dto.NodeId.Should().Be(NodeId.From("nodeId_abc"));
+        var empty = JsonSerializer.Deserialize("""{"nodeId":""}""", PaneIdTestJsonContext.Default.NodeRef);
+        empty!.NodeId.Should().Be(NodeId.Empty);
+        var nullJson = JsonSerializer.Deserialize("""{"nodeId":null}""", PaneIdTestJsonContext.Default.NodeRef);
+        nullJson!.NodeId.Should().Be(NodeId.Empty);
+    }
+
+    [Fact]
+    public void NodeId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"nodeId":123}""", PaneIdTestJsonContext.Default.NodeRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void NodeId_FromParseTryParse_NormalizesBlank() {
+        NodeId.From(null).Should().Be(NodeId.Empty);
+        NodeId.From("").Should().Be(NodeId.Empty);
+        NodeId.Empty.Value.Should().Be("");
+        NodeId.Parse("nodeId-x").ToString().Should().Be("nodeId-x");
+        var parseNull = () => NodeId.Parse(null!);
+        parseNull.Should().Throw<ArgumentNullException>();
+        NodeId.TryParse(null, out _).Should().BeFalse();
+        NodeId.TryParse("", out _).Should().BeFalse();
+        NodeId.TryParse("nodeId-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(NodeId.From("nodeId-y"));
+    }
+
+    internal sealed record ActorRef {
+        public ActorId ActorId { get; init; } = ActorId.Empty;
+    }
+
+    [Fact]
+    public void ActorId_Serializes_AsBareString() {
+        var dto = new ActorRef { ActorId = ActorId.From("actorId-001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.ActorRef);
+        json.Should().Be("""{"actorId":"actorId-001"}""");
+    }
+
+    [Fact]
+    public void ActorId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"actorId":"actorId_abc"}""", PaneIdTestJsonContext.Default.ActorRef);
+        dto.Should().NotBeNull();
+        dto.ActorId.Should().Be(ActorId.From("actorId_abc"));
+        var empty = JsonSerializer.Deserialize("""{"actorId":""}""", PaneIdTestJsonContext.Default.ActorRef);
+        empty!.ActorId.Should().Be(ActorId.Empty);
+        var nullJson = JsonSerializer.Deserialize("""{"actorId":null}""", PaneIdTestJsonContext.Default.ActorRef);
+        nullJson!.ActorId.Should().Be(ActorId.Empty);
+    }
+
+    [Fact]
+    public void ActorId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"actorId":123}""", PaneIdTestJsonContext.Default.ActorRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void ActorId_FromParseTryParse_NormalizesBlank() {
+        ActorId.From(null).Should().Be(ActorId.Empty);
+        ActorId.From("").Should().Be(ActorId.Empty);
+        ActorId.Empty.Value.Should().Be("");
+        ActorId.Parse("actorId-x").ToString().Should().Be("actorId-x");
+        var parseNull = () => ActorId.Parse(null!);
+        parseNull.Should().Throw<ArgumentNullException>();
+        ActorId.TryParse(null, out _).Should().BeFalse();
+        ActorId.TryParse("", out _).Should().BeFalse();
+        ActorId.TryParse("actorId-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(ActorId.From("actorId-y"));
+    }
+
+    internal sealed record WorkerRef {
+        public WorkerId WorkerId { get; init; } = WorkerId.Empty;
+    }
+
+    [Fact]
+    public void WorkerId_Serializes_AsBareString() {
+        var dto = new WorkerRef { WorkerId = WorkerId.From("workerId-001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.WorkerRef);
+        json.Should().Be("""{"workerId":"workerId-001"}""");
+    }
+
+    [Fact]
+    public void WorkerId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"workerId":"workerId_abc"}""", PaneIdTestJsonContext.Default.WorkerRef);
+        dto.Should().NotBeNull();
+        dto.WorkerId.Should().Be(WorkerId.From("workerId_abc"));
+        var empty = JsonSerializer.Deserialize("""{"workerId":""}""", PaneIdTestJsonContext.Default.WorkerRef);
+        empty!.WorkerId.Should().Be(WorkerId.Empty);
+        var nullJson = JsonSerializer.Deserialize("""{"workerId":null}""", PaneIdTestJsonContext.Default.WorkerRef);
+        nullJson!.WorkerId.Should().Be(WorkerId.Empty);
+    }
+
+    [Fact]
+    public void WorkerId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"workerId":123}""", PaneIdTestJsonContext.Default.WorkerRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void WorkerId_FromParseTryParse_NormalizesBlank() {
+        WorkerId.From(null).Should().Be(WorkerId.Empty);
+        WorkerId.From("").Should().Be(WorkerId.Empty);
+        WorkerId.Empty.Value.Should().Be("");
+        WorkerId.Parse("workerId-x").ToString().Should().Be("workerId-x");
+        var parseNull = () => WorkerId.Parse(null!);
+        parseNull.Should().Throw<ArgumentNullException>();
+        WorkerId.TryParse(null, out _).Should().BeFalse();
+        WorkerId.TryParse("", out _).Should().BeFalse();
+        WorkerId.TryParse("workerId-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(WorkerId.From("workerId-y"));
+    }
+
+    internal sealed record TargetRef {
+        public TargetId TargetId { get; init; } = TargetId.Empty;
+    }
+
+    [Fact]
+    public void TargetId_Serializes_AsBareString() {
+        var dto = new TargetRef { TargetId = TargetId.From("targetId-001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.TargetRef);
+        json.Should().Be("""{"targetId":"targetId-001"}""");
+    }
+
+    [Fact]
+    public void TargetId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"targetId":"targetId_abc"}""", PaneIdTestJsonContext.Default.TargetRef);
+        dto.Should().NotBeNull();
+        dto.TargetId.Should().Be(TargetId.From("targetId_abc"));
+        var empty = JsonSerializer.Deserialize("""{"targetId":""}""", PaneIdTestJsonContext.Default.TargetRef);
+        empty!.TargetId.Should().Be(TargetId.Empty);
+        var nullJson = JsonSerializer.Deserialize("""{"targetId":null}""", PaneIdTestJsonContext.Default.TargetRef);
+        nullJson!.TargetId.Should().Be(TargetId.Empty);
+    }
+
+    [Fact]
+    public void TargetId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"targetId":123}""", PaneIdTestJsonContext.Default.TargetRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void TargetId_FromParseTryParse_NormalizesBlank() {
+        TargetId.From(null).Should().Be(TargetId.Empty);
+        TargetId.From("").Should().Be(TargetId.Empty);
+        TargetId.Empty.Value.Should().Be("");
+        TargetId.Parse("targetId-x").ToString().Should().Be("targetId-x");
+        var parseNull = () => TargetId.Parse(null!);
+        parseNull.Should().Throw<ArgumentNullException>();
+        TargetId.TryParse(null, out _).Should().BeFalse();
+        TargetId.TryParse("", out _).Should().BeFalse();
+        TargetId.TryParse("targetId-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(TargetId.From("targetId-y"));
+    }
+
+    internal sealed record StepRef {
+        public StepId StepId { get; init; } = StepId.Empty;
+    }
+
+    [Fact]
+    public void StepId_Serializes_AsBareString() {
+        var dto = new StepRef { StepId = StepId.From("stepId-001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.StepRef);
+        json.Should().Be("""{"stepId":"stepId-001"}""");
+    }
+
+    [Fact]
+    public void StepId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"stepId":"stepId_abc"}""", PaneIdTestJsonContext.Default.StepRef);
+        dto.Should().NotBeNull();
+        dto.StepId.Should().Be(StepId.From("stepId_abc"));
+        var empty = JsonSerializer.Deserialize("""{"stepId":""}""", PaneIdTestJsonContext.Default.StepRef);
+        empty!.StepId.Should().Be(StepId.Empty);
+        var nullJson = JsonSerializer.Deserialize("""{"stepId":null}""", PaneIdTestJsonContext.Default.StepRef);
+        nullJson!.StepId.Should().Be(StepId.Empty);
+    }
+
+    [Fact]
+    public void StepId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"stepId":123}""", PaneIdTestJsonContext.Default.StepRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void StepId_FromParseTryParse_NormalizesBlank() {
+        StepId.From(null).Should().Be(StepId.Empty);
+        StepId.From("").Should().Be(StepId.Empty);
+        StepId.Empty.Value.Should().Be("");
+        StepId.Parse("stepId-x").ToString().Should().Be("stepId-x");
+        var parseNull = () => StepId.Parse(null!);
+        parseNull.Should().Throw<ArgumentNullException>();
+        StepId.TryParse(null, out _).Should().BeFalse();
+        StepId.TryParse("", out _).Should().BeFalse();
+        StepId.TryParse("stepId-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(StepId.From("stepId-y"));
+    }
+
+    internal sealed record AttachmentRef {
+        public AttachmentId AttachmentId { get; init; } = AttachmentId.Empty;
+    }
+
+    [Fact]
+    public void AttachmentId_Serializes_AsBareString() {
+        var dto = new AttachmentRef { AttachmentId = AttachmentId.From("attachmentId-001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.AttachmentRef);
+        json.Should().Be("""{"attachmentId":"attachmentId-001"}""");
+    }
+
+    [Fact]
+    public void AttachmentId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"attachmentId":"attachmentId_abc"}""", PaneIdTestJsonContext.Default.AttachmentRef);
+        dto.Should().NotBeNull();
+        dto.AttachmentId.Should().Be(AttachmentId.From("attachmentId_abc"));
+        var empty = JsonSerializer.Deserialize("""{"attachmentId":""}""", PaneIdTestJsonContext.Default.AttachmentRef);
+        empty!.AttachmentId.Should().Be(AttachmentId.Empty);
+        var nullJson = JsonSerializer.Deserialize("""{"attachmentId":null}""", PaneIdTestJsonContext.Default.AttachmentRef);
+        nullJson!.AttachmentId.Should().Be(AttachmentId.Empty);
+    }
+
+    [Fact]
+    public void AttachmentId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"attachmentId":123}""", PaneIdTestJsonContext.Default.AttachmentRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void AttachmentId_FromParseTryParse_NormalizesBlank() {
+        AttachmentId.From(null).Should().Be(AttachmentId.Empty);
+        AttachmentId.From("").Should().Be(AttachmentId.Empty);
+        AttachmentId.Empty.Value.Should().Be("");
+        AttachmentId.Parse("attachmentId-x").ToString().Should().Be("attachmentId-x");
+        var parseNull = () => AttachmentId.Parse(null!);
+        parseNull.Should().Throw<ArgumentNullException>();
+        AttachmentId.TryParse(null, out _).Should().BeFalse();
+        AttachmentId.TryParse("", out _).Should().BeFalse();
+        AttachmentId.TryParse("attachmentId-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(AttachmentId.From("attachmentId-y"));
+    }
+
+    internal sealed record WorkspaceRef {
+        public WorkspaceId WorkspaceId { get; init; } = WorkspaceId.Empty;
+    }
+
+    [Fact]
+    public void WorkspaceId_Serializes_AsBareString() {
+        var dto = new WorkspaceRef { WorkspaceId = WorkspaceId.From("workspaceId-001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.WorkspaceRef);
+        json.Should().Be("""{"workspaceId":"workspaceId-001"}""");
+    }
+
+    [Fact]
+    public void WorkspaceId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"workspaceId":"workspaceId_abc"}""", PaneIdTestJsonContext.Default.WorkspaceRef);
+        dto.Should().NotBeNull();
+        dto.WorkspaceId.Should().Be(WorkspaceId.From("workspaceId_abc"));
+        var empty = JsonSerializer.Deserialize("""{"workspaceId":""}""", PaneIdTestJsonContext.Default.WorkspaceRef);
+        empty!.WorkspaceId.Should().Be(WorkspaceId.Empty);
+        var nullJson = JsonSerializer.Deserialize("""{"workspaceId":null}""", PaneIdTestJsonContext.Default.WorkspaceRef);
+        nullJson!.WorkspaceId.Should().Be(WorkspaceId.Empty);
+    }
+
+    [Fact]
+    public void WorkspaceId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"workspaceId":123}""", PaneIdTestJsonContext.Default.WorkspaceRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void WorkspaceId_FromParseTryParse_NormalizesBlank() {
+        WorkspaceId.From(null).Should().Be(WorkspaceId.Empty);
+        WorkspaceId.From("").Should().Be(WorkspaceId.Empty);
+        WorkspaceId.Empty.Value.Should().Be("");
+        WorkspaceId.Parse("workspaceId-x").ToString().Should().Be("workspaceId-x");
+        var parseNull = () => WorkspaceId.Parse(null!);
+        parseNull.Should().Throw<ArgumentNullException>();
+        WorkspaceId.TryParse(null, out _).Should().BeFalse();
+        WorkspaceId.TryParse("", out _).Should().BeFalse();
+        WorkspaceId.TryParse("workspaceId-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(WorkspaceId.From("workspaceId-y"));
+    }
+
+    internal sealed record DeviceRef {
+        public DeviceId DeviceId { get; init; } = DeviceId.Empty;
+    }
+
+    [Fact]
+    public void DeviceId_Serializes_AsBareString() {
+        var dto = new DeviceRef { DeviceId = DeviceId.From("deviceId-001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.DeviceRef);
+        json.Should().Be("""{"deviceId":"deviceId-001"}""");
+    }
+
+    [Fact]
+    public void DeviceId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"deviceId":"deviceId_abc"}""", PaneIdTestJsonContext.Default.DeviceRef);
+        dto.Should().NotBeNull();
+        dto.DeviceId.Should().Be(DeviceId.From("deviceId_abc"));
+        var empty = JsonSerializer.Deserialize("""{"deviceId":""}""", PaneIdTestJsonContext.Default.DeviceRef);
+        empty!.DeviceId.Should().Be(DeviceId.Empty);
+        var nullJson = JsonSerializer.Deserialize("""{"deviceId":null}""", PaneIdTestJsonContext.Default.DeviceRef);
+        nullJson!.DeviceId.Should().Be(DeviceId.Empty);
+    }
+
+    [Fact]
+    public void DeviceId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"deviceId":123}""", PaneIdTestJsonContext.Default.DeviceRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void DeviceId_FromParseTryParse_NormalizesBlank() {
+        DeviceId.From(null).Should().Be(DeviceId.Empty);
+        DeviceId.From("").Should().Be(DeviceId.Empty);
+        DeviceId.Empty.Value.Should().Be("");
+        DeviceId.Parse("deviceId-x").ToString().Should().Be("deviceId-x");
+        var parseNull = () => DeviceId.Parse(null!);
+        parseNull.Should().Throw<ArgumentNullException>();
+        DeviceId.TryParse(null, out _).Should().BeFalse();
+        DeviceId.TryParse("", out _).Should().BeFalse();
+        DeviceId.TryParse("deviceId-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(DeviceId.From("deviceId-y"));
+    }
+
+    internal sealed record SecretRef {
+        public SecretId SecretId { get; init; } = SecretId.Empty;
+    }
+
+    [Fact]
+    public void SecretId_Serializes_AsBareString() {
+        var dto = new SecretRef { SecretId = SecretId.From("secretId-001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.SecretRef);
+        json.Should().Be("""{"secretId":"secretId-001"}""");
+    }
+
+    [Fact]
+    public void SecretId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"secretId":"secretId_abc"}""", PaneIdTestJsonContext.Default.SecretRef);
+        dto.Should().NotBeNull();
+        dto.SecretId.Should().Be(SecretId.From("secretId_abc"));
+        var empty = JsonSerializer.Deserialize("""{"secretId":""}""", PaneIdTestJsonContext.Default.SecretRef);
+        empty!.SecretId.Should().Be(SecretId.Empty);
+        var nullJson = JsonSerializer.Deserialize("""{"secretId":null}""", PaneIdTestJsonContext.Default.SecretRef);
+        nullJson!.SecretId.Should().Be(SecretId.Empty);
+    }
+
+    [Fact]
+    public void SecretId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"secretId":123}""", PaneIdTestJsonContext.Default.SecretRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void SecretId_FromParseTryParse_NormalizesBlank() {
+        SecretId.From(null).Should().Be(SecretId.Empty);
+        SecretId.From("").Should().Be(SecretId.Empty);
+        SecretId.Empty.Value.Should().Be("");
+        SecretId.Parse("secretId-x").ToString().Should().Be("secretId-x");
+        var parseNull = () => SecretId.Parse(null!);
+        parseNull.Should().Throw<ArgumentNullException>();
+        SecretId.TryParse(null, out _).Should().BeFalse();
+        SecretId.TryParse("", out _).Should().BeFalse();
+        SecretId.TryParse("secretId-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(SecretId.From("secretId-y"));
+    }
+
+    internal sealed record PluginRef {
+        public PluginId PluginId { get; init; } = PluginId.Empty;
+    }
+
+    [Fact]
+    public void PluginId_Serializes_AsBareString() {
+        var dto = new PluginRef { PluginId = PluginId.From("pluginId-001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.PluginRef);
+        json.Should().Be("""{"pluginId":"pluginId-001"}""");
+    }
+
+    [Fact]
+    public void PluginId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"pluginId":"pluginId_abc"}""", PaneIdTestJsonContext.Default.PluginRef);
+        dto.Should().NotBeNull();
+        dto.PluginId.Should().Be(PluginId.From("pluginId_abc"));
+        var empty = JsonSerializer.Deserialize("""{"pluginId":""}""", PaneIdTestJsonContext.Default.PluginRef);
+        empty!.PluginId.Should().Be(PluginId.Empty);
+        var nullJson = JsonSerializer.Deserialize("""{"pluginId":null}""", PaneIdTestJsonContext.Default.PluginRef);
+        nullJson!.PluginId.Should().Be(PluginId.Empty);
+    }
+
+    [Fact]
+    public void PluginId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"pluginId":123}""", PaneIdTestJsonContext.Default.PluginRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void PluginId_FromParseTryParse_NormalizesBlank() {
+        PluginId.From(null).Should().Be(PluginId.Empty);
+        PluginId.From("").Should().Be(PluginId.Empty);
+        PluginId.Empty.Value.Should().Be("");
+        PluginId.Parse("pluginId-x").ToString().Should().Be("pluginId-x");
+        var parseNull = () => PluginId.Parse(null!);
+        parseNull.Should().Throw<ArgumentNullException>();
+        PluginId.TryParse(null, out _).Should().BeFalse();
+        PluginId.TryParse("", out _).Should().BeFalse();
+        PluginId.TryParse("pluginId-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(PluginId.From("pluginId-y"));
+    }
+
+    internal sealed record MemoryRef {
+        public MemoryId MemoryId { get; init; } = MemoryId.Empty;
+    }
+
+    [Fact]
+    public void MemoryId_Serializes_AsBareString() {
+        var dto = new MemoryRef { MemoryId = MemoryId.From("memoryId-001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.MemoryRef);
+        json.Should().Be("""{"memoryId":"memoryId-001"}""");
+    }
+
+    [Fact]
+    public void MemoryId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"memoryId":"memoryId_abc"}""", PaneIdTestJsonContext.Default.MemoryRef);
+        dto.Should().NotBeNull();
+        dto.MemoryId.Should().Be(MemoryId.From("memoryId_abc"));
+        var empty = JsonSerializer.Deserialize("""{"memoryId":""}""", PaneIdTestJsonContext.Default.MemoryRef);
+        empty!.MemoryId.Should().Be(MemoryId.Empty);
+        var nullJson = JsonSerializer.Deserialize("""{"memoryId":null}""", PaneIdTestJsonContext.Default.MemoryRef);
+        nullJson!.MemoryId.Should().Be(MemoryId.Empty);
+    }
+
+    [Fact]
+    public void MemoryId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"memoryId":123}""", PaneIdTestJsonContext.Default.MemoryRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void MemoryId_FromParseTryParse_NormalizesBlank() {
+        MemoryId.From(null).Should().Be(MemoryId.Empty);
+        MemoryId.From("").Should().Be(MemoryId.Empty);
+        MemoryId.Empty.Value.Should().Be("");
+        MemoryId.Parse("memoryId-x").ToString().Should().Be("memoryId-x");
+        var parseNull = () => MemoryId.Parse(null!);
+        parseNull.Should().Throw<ArgumentNullException>();
+        MemoryId.TryParse(null, out _).Should().BeFalse();
+        MemoryId.TryParse("", out _).Should().BeFalse();
+        MemoryId.TryParse("memoryId-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(MemoryId.From("memoryId-y"));
+    }
+
+    internal sealed record TodoRef {
+        public TodoId TodoId { get; init; } = TodoId.Empty;
+    }
+
+    [Fact]
+    public void TodoId_Serializes_AsBareString() {
+        var dto = new TodoRef { TodoId = TodoId.From("todoId-001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.TodoRef);
+        json.Should().Be("""{"todoId":"todoId-001"}""");
+    }
+
+    [Fact]
+    public void TodoId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"todoId":"todoId_abc"}""", PaneIdTestJsonContext.Default.TodoRef);
+        dto.Should().NotBeNull();
+        dto.TodoId.Should().Be(TodoId.From("todoId_abc"));
+        var empty = JsonSerializer.Deserialize("""{"todoId":""}""", PaneIdTestJsonContext.Default.TodoRef);
+        empty!.TodoId.Should().Be(TodoId.Empty);
+        var nullJson = JsonSerializer.Deserialize("""{"todoId":null}""", PaneIdTestJsonContext.Default.TodoRef);
+        nullJson!.TodoId.Should().Be(TodoId.Empty);
+    }
+
+    [Fact]
+    public void TodoId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"todoId":123}""", PaneIdTestJsonContext.Default.TodoRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void TodoId_FromParseTryParse_NormalizesBlank() {
+        TodoId.From(null).Should().Be(TodoId.Empty);
+        TodoId.From("").Should().Be(TodoId.Empty);
+        TodoId.Empty.Value.Should().Be("");
+        TodoId.Parse("todoId-x").ToString().Should().Be("todoId-x");
+        var parseNull = () => TodoId.Parse(null!);
+        parseNull.Should().Throw<ArgumentNullException>();
+        TodoId.TryParse(null, out _).Should().BeFalse();
+        TodoId.TryParse("", out _).Should().BeFalse();
+        TodoId.TryParse("todoId-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(TodoId.From("todoId-y"));
+    }
+
+    internal sealed record ProcessRef {
+        public ProcessId ProcessId { get; init; } = ProcessId.Empty;
+    }
+
+    [Fact]
+    public void ProcessId_Serializes_AsBareString() {
+        var dto = new ProcessRef { ProcessId = ProcessId.From("processId-001") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.ProcessRef);
+        json.Should().Be("""{"processId":"processId-001"}""");
+    }
+
+    [Fact]
+    public void ProcessId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"processId":"processId_abc"}""", PaneIdTestJsonContext.Default.ProcessRef);
+        dto.Should().NotBeNull();
+        dto.ProcessId.Should().Be(ProcessId.From("processId_abc"));
+        var empty = JsonSerializer.Deserialize("""{"processId":""}""", PaneIdTestJsonContext.Default.ProcessRef);
+        empty!.ProcessId.Should().Be(ProcessId.Empty);
+        var nullJson = JsonSerializer.Deserialize("""{"processId":null}""", PaneIdTestJsonContext.Default.ProcessRef);
+        nullJson!.ProcessId.Should().Be(ProcessId.Empty);
+    }
+
+    [Fact]
+    public void ProcessId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"processId":123}""", PaneIdTestJsonContext.Default.ProcessRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void ProcessId_FromParseTryParse_NormalizesBlank() {
+        ProcessId.From(null).Should().Be(ProcessId.Empty);
+        ProcessId.From("").Should().Be(ProcessId.Empty);
+        ProcessId.Empty.Value.Should().Be("");
+        ProcessId.Parse("processId-x").ToString().Should().Be("processId-x");
+        var parseNull = () => ProcessId.Parse(null!);
+        parseNull.Should().Throw<ArgumentNullException>();
+        ProcessId.TryParse(null, out _).Should().BeFalse();
+        ProcessId.TryParse("", out _).Should().BeFalse();
+        ProcessId.TryParse("processId-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(ProcessId.From("processId-y"));
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -1044,4 +1590,17 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.HookRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.TraceRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.WorkRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.NodeRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ActorRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.WorkerRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.TargetRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.StepRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.AttachmentRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.WorkspaceRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.DeviceRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.SecretRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.PluginRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.MemoryRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.TodoRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ProcessRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

@@ -4,7 +4,7 @@ namespace Core.Query.DToT;
 internal sealed record DToTStateSnapshot(
     SessionId SessionId,
     string StateId,
-    string CurrentNodeId,
+    NodeId CurrentNodeId,
     Dictionary<string, FactValue> Facts,
     List<EvidenceRecord> Evidence,
     List<DirectionChange> DirectionChanges,

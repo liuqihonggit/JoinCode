@@ -24,7 +24,7 @@ public sealed class NodeBridgeAndCapabilityTest {
         NodeRegistry.Build(new EmptyServiceProvider(), [
             new KeyValuePair<string, Func<IServiceProvider, NodeMetadata?, INode>>(
                 $"{ConsumerId}:{NodeId}",
-                (_, meta) => new Node<ProbeService>(NodeId, new ProbeService(), meta))
+                (_, meta) => new Node<ProbeService>(global::JoinCode.Abstractions.Ids.NodeId.From(NodeId), new ProbeService(), meta))
         ]);
 
     private static ResolvedProfile ProfileWithMeta(params (string Id, string RequiredCaps)[] nodes) =>
@@ -48,14 +48,14 @@ public sealed class NodeBridgeAndCapabilityTest {
         var bridge = new PluginNodeBridge(registry);
 
         bridge.OnPluginLoaded("demo-plugin");
-        Assert.True(registry.TryGetNode("plugin:demo-plugin", out var node));
+        Assert.True(registry.TryGetNode(global::JoinCode.Abstractions.Ids.NodeId.From("plugin:demo-plugin"), out var node));
         Assert.NotNull(node);
-        Assert.Equal("plugin:demo-plugin", node.NodeId);
+        Assert.Equal("plugin:demo-plugin", node.NodeId.Value);
         Assert.Equal("plugin", node.Metadata.Version);   // 来自运行期注册的元数据
         Assert.Equal(1, bridge.TrackedCount);
 
         bridge.OnPluginUnloading("demo-plugin");
-        Assert.False(registry.TryGetNode("plugin:demo-plugin", out _));
+        Assert.False(registry.TryGetNode(global::JoinCode.Abstractions.Ids.NodeId.From("plugin:demo-plugin"), out _));
         Assert.Equal(0, bridge.TrackedCount);
     }
 
@@ -68,7 +68,7 @@ public sealed class NodeBridgeAndCapabilityTest {
         bridge.OnPluginLoaded("reload");       // 同名重复加载（模拟重载）
         Assert.Equal(2, bridge.TrackedCount);
         bridge.OnPluginUnloading("reload");    // 一次卸载应撤掉全部句柄
-        Assert.False(registry.TryGetNode("plugin:reload", out _));
+        Assert.False(registry.TryGetNode(global::JoinCode.Abstractions.Ids.NodeId.From("plugin:reload"), out _));
         Assert.Equal(0, bridge.TrackedCount);
     }
 

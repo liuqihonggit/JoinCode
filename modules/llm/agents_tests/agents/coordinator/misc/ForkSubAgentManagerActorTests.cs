@@ -44,14 +44,14 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
         };
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
             .ReturnsAsync(agentResult);
 
         var options = new ForkOptions {
-            ParentSessionId = "parent-session-1",
+            ParentSessionId = SessionId.From("parent-session-1"),
             TaskDescription = "Fork task",
             ShareCache = true
         };
@@ -77,14 +77,14 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
         };
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
             .ReturnsAsync(agentResult);
 
         var options = new ForkOptions {
-            ParentSessionId = "parent-session-2",
+            ParentSessionId = SessionId.From("parent-session-2"),
             TaskDescription = "Independent fork task",
             ShareCache = false
         };
@@ -109,14 +109,14 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
         };
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
             .ReturnsAsync(agentResult);
 
         var options = new ForkOptions {
-            ParentSessionId = "parent-session-3",
+            ParentSessionId = SessionId.From("parent-session-3"),
             TaskDescription = "Failing fork task",
             ShareCache = true
         };
@@ -164,14 +164,14 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
         };
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
             .ReturnsAsync(agentResult);
 
         var options = new ForkOptions {
-            ParentSessionId = "parent-session-4",
+            ParentSessionId = SessionId.From("parent-session-4"),
             TaskDescription = "Task",
             ShareCache = true
         };
@@ -193,14 +193,14 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
         var agent = new AgentBase(new AgentCreateContext { Task = "Desc task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SubAgentResult { AgentId = AgentId.From("fork-agent-desc"), IsSuccess = true, Output = "Done" });
 
         await _manager.ForkAsync(new ForkOptions {
-            ParentSessionId = "parent-session-desc",
+            ParentSessionId = SessionId.From("parent-session-desc"),
             TaskDescription = "面板应显示的 fork 描述",
             ShareCache = true
         }).ConfigureAwait(true);
@@ -221,7 +221,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
         var agent = new AgentBase(new AgentCreateContext { Task = "Background desc task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
@@ -235,7 +235,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
             NullLogger<ForkSubAgentManagerActor>.Instance);
 
         var result = await manager.ForkAsync(new ForkOptions {
-            ParentSessionId = "parent-bg-desc",
+            ParentSessionId = SessionId.From("parent-bg-desc"),
             TaskDescription = "后台运行期快照描述",
             RunInBackground = true
         }).ConfigureAwait(true);
@@ -257,14 +257,14 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
         var agent = new AgentBase(new AgentCreateContext { Task = "Empty desc task" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SubAgentResult { AgentId = AgentId.From("fork-agent-empty-desc"), IsSuccess = true, Output = "Done" });
 
         await _manager.ForkAsync(new ForkOptions {
-            ParentSessionId = "parent-session-empty-desc",
+            ParentSessionId = SessionId.From("parent-session-empty-desc"),
             TaskDescription = "",
             ShareCache = true
         }).ConfigureAwait(true);
@@ -300,7 +300,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
         var agent = new AgentBase(new AgentCreateContext { Task = "Background task that throws" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
 
         _lifecycleManagerMock
@@ -308,7 +308,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
             .ThrowsAsync(new FormatException("Input string was not in a correct format."));
 
         var options = new ForkOptions {
-            ParentSessionId = "parent-bg-throw",
+            ParentSessionId = SessionId.From("parent-bg-throw"),
             TaskDescription = "Background fork that throws",
             ShareCache = true,
             RunInBackground = true
@@ -327,7 +327,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
         var agent = new AgentBase(new AgentCreateContext { Task = "Fork with channel" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
@@ -335,7 +335,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
 
         var channel = new SubAgentEventChannel();
         var options = new ForkOptions {
-            ParentSessionId = "parent-session-ch",
+            ParentSessionId = SessionId.From("parent-session-ch"),
             TaskDescription = "Fork task",
             RunInBackground = true,
             EventChannel = channel
@@ -390,8 +390,8 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
         var bgDelayTask = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => bgAgentResult, TaskScheduler.Default);
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
-            .ReturnsAsync((string _, SubAgentOptions _, CancellationToken _, string? _) => agentQueue.Dequeue());
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
+            .ReturnsAsync((string _, SubAgentOptions _, CancellationToken _, SessionId? _) => agentQueue.Dequeue());
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(bgAgent, It.IsAny<CancellationToken>()))
             .Returns(bgDelayTask);
@@ -407,7 +407,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
             new SubAgentConcurrencyOptions { MaxConcurrentForks = 1 });
 
         var bgResult = await manager.ForkAsync(new ForkOptions {
-            ParentSessionId = "parent-bg",
+            ParentSessionId = SessionId.From("parent-bg"),
             TaskDescription = "BG",
             RunInBackground = true,
         }).ConfigureAwait(true);
@@ -417,7 +417,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
         _ = FireAndForgetTask<Core.Utils.Unit>.Run(async ct => {
             try {
                 await manager.ForkAsync(new ForkOptions {
-                    ParentSessionId = "parent-sync",
+                    ParentSessionId = SessionId.From("parent-sync"),
                     TaskDescription = "Sync",
                 }).ConfigureAwait(true);
                 secondForkCompleted = true;
@@ -457,8 +457,8 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
             var bgDelayTask = Task.Delay(TimeSpan.FromSeconds(1)).ContinueWith(_ => bgAgentResult, TaskScheduler.Default);
 
             _lifecycleManagerMock
-                .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
-                .ReturnsAsync((string _, SubAgentOptions _, CancellationToken _, string? _) => agentQueue.Dequeue());
+                .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
+                .ReturnsAsync((string _, SubAgentOptions _, CancellationToken _, SessionId? _) => agentQueue.Dequeue());
             _lifecycleManagerMock
                 .Setup(x => x.ExecuteAsync(bgAgent, It.IsAny<CancellationToken>()))
                 .Returns(bgDelayTask);
@@ -474,7 +474,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
                 new SubAgentConcurrencyOptions { MaxConcurrentForks = 1 });
 
             var bgResult = await manager.ForkAsync(new ForkOptions {
-                ParentSessionId = "parent-bg",
+                ParentSessionId = SessionId.From("parent-bg"),
                 TaskDescription = "BG",
                 RunInBackground = true,
             }).ConfigureAwait(true);
@@ -482,7 +482,7 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
 
             var secondForkTask = Task.Run(async () => {
                 return await manager.ForkAsync(new ForkOptions {
-                    ParentSessionId = "parent-sync",
+                    ParentSessionId = SessionId.From("parent-sync"),
                     TaskDescription = "Sync",
                 }).ConfigureAwait(true);
             });
@@ -501,23 +501,23 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
         var agent = new AgentBase(new AgentCreateContext { Task = "Task1" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SubAgentResult { AgentId = AgentId.From("a1"), IsSuccess = true, Output = "ok" });
 
-        await _manager.ForkAsync(new ForkOptions { ParentSessionId = "p1", TaskDescription = "t1" }).ConfigureAwait(true);
+        await _manager.ForkAsync(new ForkOptions { ParentSessionId = SessionId.From("p1"), TaskDescription = "t1" }).ConfigureAwait(true);
 
         var agent2 = new AgentBase(new AgentCreateContext { Task = "Task2" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent2);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent2, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SubAgentResult { AgentId = AgentId.From("a2"), IsSuccess = true, Output = "ok2" });
 
-        var result2 = await _manager.ForkAsync(new ForkOptions { ParentSessionId = "p2", TaskDescription = "t2" }).ConfigureAwait(true);
+        var result2 = await _manager.ForkAsync(new ForkOptions { ParentSessionId = SessionId.From("p2"), TaskDescription = "t2" }).ConfigureAwait(true);
         result2.State.Should().Be(ForkState.Completed);
 
         var forks = await _manager.GetActiveForksAsync().ConfigureAwait(true);
@@ -546,14 +546,14 @@ public class ForkSubAgentManagerActorTests : IAsyncLifetime {
             var agent = new AgentBase(new AgentCreateContext { Task = "Concurrent" }, options: null, queryEngine: queryEngineMock.Object, logger: null);
 
             _lifecycleManagerMock
-                .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+                .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
                 .ReturnsAsync(agent);
             _lifecycleManagerMock
                 .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new SubAgentResult { AgentId = AgentId.From("a"), IsSuccess = true, Output = "ok" });
 
             var tasks = Enumerable.Range(0, 100).Select(i =>
-                _manager.ForkAsync(new ForkOptions { ParentSessionId = $"p{i}", TaskDescription = $"t{i}" }));
+                _manager.ForkAsync(new ForkOptions { ParentSessionId = SessionId.From($"p{i}"), TaskDescription = $"t{i}" }));
 
             var results = await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
             results.Should().HaveCount(100);

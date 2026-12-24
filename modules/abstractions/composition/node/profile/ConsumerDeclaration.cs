@@ -41,10 +41,11 @@ public static class ConsumerDeclaration {
     /// <param name="consumerId">消费点 ID。</param>
     /// <param name="nodeId">节点 ID（kebab-case）。</param>
     /// <returns>启用返回 <see langword="true"/>；消费点未声明时视为全开。</returns>
-    public static bool IsEnabled(ResolvedProfile? profile, string consumerId, string nodeId) {
-        ArgumentException.ThrowIfNullOrEmpty(nodeId);
+    public static bool IsEnabled(ResolvedProfile? profile, string consumerId, NodeId nodeId) {
+        if (nodeId.IsEmpty)
+            throw new ArgumentException("nodeId 不能为 null 或空", nameof(nodeId));
         var declared = DeclaredIds(profile, consumerId);
-        return declared is null || declared.Contains(nodeId);
+        return declared is null || declared.Contains(nodeId.Value);
     }
 
     /// <summary>

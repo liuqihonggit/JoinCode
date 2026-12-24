@@ -54,7 +54,7 @@ public sealed class SkillExecutionResult {
 
 public sealed class StepResult {
     /// <summary>获取步骤标识。</summary>
-    public required string StepId { get; init; }
+    public required StepId StepId { get; init; }
     /// <summary>获取一个值，指示步骤是否成功。</summary>
     public bool IsSuccess { get; init; }
     /// <summary>获取输出内容。</summary>

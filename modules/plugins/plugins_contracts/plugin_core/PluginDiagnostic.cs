@@ -30,7 +30,7 @@ public enum PluginDiagnosticKind {
 /// </summary>
 public sealed class PluginDiagnostic {
     /// <summary>插件标识</summary>
-    public string PluginId { get; init; } = "";
+    public PluginId PluginId { get; init; } = PluginId.Empty;
     /// <summary>诊断类别</summary>
     public PluginDiagnosticKind Kind { get; init; }
     /// <summary>诊断消息</summary>

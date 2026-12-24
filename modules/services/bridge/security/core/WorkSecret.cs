@@ -21,7 +21,7 @@ public enum SecretLifecycle {
 public sealed partial class WorkSecretEntry {
     /// <summary>密钥唯一标识</summary>
     [JsonPropertyName("secretId")]
-    public required string SecretId { get; init; }
+    public required SecretId SecretId { get; init; }
 
     /// <summary>密钥名称（可读标识）</summary>
     [JsonPropertyName("name")]
@@ -71,16 +71,16 @@ public interface IWorkSecretStore : JoinCode.Abstractions.State.IStore {
     ValueTask<WorkSecretEntry> CreateAsync(string name, string plainValue, DateTimeOffset? expiresAt = null, CancellationToken ct = default);
 
     /// <summary>获取指定密钥条目</summary>
-    ValueTask<WorkSecretEntry?> GetAsync(string secretId, CancellationToken ct = default);
+    ValueTask<WorkSecretEntry?> GetAsync(SecretId secretId, CancellationToken ct = default);
 
     /// <summary>轮换密钥 - 生成新密钥并标记旧密钥为已轮换</summary>
-    ValueTask<WorkSecretEntry> RotateAsync(string secretId, string newPlainValue, DateTimeOffset? expiresAt = null, CancellationToken ct = default);
+    ValueTask<WorkSecretEntry> RotateAsync(SecretId secretId, string newPlainValue, DateTimeOffset? expiresAt = null, CancellationToken ct = default);
 
     /// <summary>撤销密钥</summary>
-    ValueTask<bool> RevokeAsync(string secretId, CancellationToken ct = default);
+    ValueTask<bool> RevokeAsync(SecretId secretId, CancellationToken ct = default);
 
     /// <summary>验证密钥 - 检查未过期、未撤销且值匹配</summary>
-    ValueTask<bool> ValidateAsync(string secretId, string plainValue, CancellationToken ct = default);
+    ValueTask<bool> ValidateAsync(SecretId secretId, string plainValue, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -127,7 +127,7 @@ public sealed partial class WorkSecretStore : ServiceEntity, IWorkSecretStore, I
         var encryptedValue = Encrypt(plainValue);
 
         var entry = new WorkSecretEntry {
-            SecretId = secretId,
+            SecretId = SecretId.From(secretId),
             Name = name,
             EncryptedValue = encryptedValue,
             ExpiresAt = expiresAt
@@ -148,19 +148,19 @@ public sealed partial class WorkSecretStore : ServiceEntity, IWorkSecretStore, I
     }
 
     /// <inheritdoc />
-    public ValueTask<WorkSecretEntry?> GetAsync(string secretId, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(secretId);
+    public ValueTask<WorkSecretEntry?> GetAsync(SecretId secretId, CancellationToken ct = default) {
+        if (secretId.IsEmpty)
+            throw new ArgumentException("[BRG005] SecretId 不能为空", nameof(secretId));
 
-        Volatile.Read(ref _secrets).TryGetValue(secretId, out var entry);
+        Volatile.Read(ref _secrets).TryGetValue(secretId.Value, out var entry);
         return new ValueTask<WorkSecretEntry?>(entry);
     }
 
     /// <inheritdoc />
-    public ValueTask<WorkSecretEntry> RotateAsync(string secretId, string newPlainValue, DateTimeOffset? expiresAt = null, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(secretId);
+    public ValueTask<WorkSecretEntry> RotateAsync(SecretId secretId, string newPlainValue, DateTimeOffset? expiresAt = null, CancellationToken ct = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(newPlainValue);
 
-        if (!Volatile.Read(ref _secrets).TryGetValue(secretId, out var oldEntry)) {
+        if (!Volatile.Read(ref _secrets).TryGetValue(secretId.Value, out var oldEntry)) {
             throw new InvalidOperationException($"[BRG006] 密钥不存在: {secretId}");
         }
 
@@ -173,7 +173,7 @@ public sealed partial class WorkSecretStore : ServiceEntity, IWorkSecretStore, I
         var encryptedValue = Encrypt(newPlainValue);
 
         var newEntry = new WorkSecretEntry {
-            SecretId = newSecretId,
+            SecretId = SecretId.From(newSecretId),
             Name = oldEntry.Name,
             EncryptedValue = encryptedValue,
             ExpiresAt = expiresAt ?? oldEntry.ExpiresAt
@@ -198,10 +198,11 @@ public sealed partial class WorkSecretStore : ServiceEntity, IWorkSecretStore, I
     }
 
     /// <inheritdoc />
-    public ValueTask<bool> RevokeAsync(string secretId, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(secretId);
+    public ValueTask<bool> RevokeAsync(SecretId secretId, CancellationToken ct = default) {
+        if (secretId.IsEmpty)
+            throw new ArgumentException("[BRG005] SecretId 不能为空", nameof(secretId));
 
-        if (!Volatile.Read(ref _secrets).TryGetValue(secretId, out var entry)) {
+        if (!Volatile.Read(ref _secrets).TryGetValue(secretId.Value, out var entry)) {
             _logger?.LogWarning("[WorkSecret] 密钥不存在，无法撤销: {SecretId}", secretId);
             return new ValueTask<bool>(false);
         }
@@ -217,11 +218,12 @@ public sealed partial class WorkSecretStore : ServiceEntity, IWorkSecretStore, I
     }
 
     /// <inheritdoc />
-    public ValueTask<bool> ValidateAsync(string secretId, string plainValue, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(secretId);
+    public ValueTask<bool> ValidateAsync(SecretId secretId, string plainValue, CancellationToken ct = default) {
+        if (secretId.IsEmpty)
+            throw new ArgumentException("[BRG005] SecretId 不能为空", nameof(secretId));
         ArgumentException.ThrowIfNullOrWhiteSpace(plainValue);
 
-        if (!Volatile.Read(ref _secrets).TryGetValue(secretId, out var entry)) {
+        if (!Volatile.Read(ref _secrets).TryGetValue(secretId.Value, out var entry)) {
             _logger?.LogWarning("[WorkSecret] 密钥不存在: {SecretId}", secretId);
             return new ValueTask<bool>(false);
         }

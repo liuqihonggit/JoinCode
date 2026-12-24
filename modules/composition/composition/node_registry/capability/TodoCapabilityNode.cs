@@ -1,4 +1,4 @@
-﻿namespace JoinCode.Composition.NodeRegistry;
+namespace JoinCode.Composition.NodeRegistry;
 
 /// <summary>待办能力节点。</summary>
 public sealed class TodoCapabilityNode : ICapabilityNode {
@@ -6,7 +6,7 @@ public sealed class TodoCapabilityNode : ICapabilityNode {
     public const string Id = CapabilityNodes.Todo;
 
     /// <inheritdoc />
-    public string NodeId => Id;
+    public NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public string Summary => "待办事项增删改查与进度跟踪（ITodoService）";

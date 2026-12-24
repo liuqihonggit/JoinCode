@@ -4,5 +4,5 @@ namespace Core.Agents.Coordinator;
 public sealed record SetSpeakingModeCmd(
     TeamId TeamId,
     SpeakingMode Mode,
-    string ModeratorId,
+    AgentId ModeratorId,
     TaskCompletionSource<OperationResult<TeamInfo?>> Reply) : TeamCommand;

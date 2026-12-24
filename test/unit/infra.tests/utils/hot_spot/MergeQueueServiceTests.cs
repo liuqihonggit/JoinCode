@@ -4,7 +4,7 @@ namespace Infra.Tests.HotSpot;
 public sealed class MergeQueueServiceTests
 {
     private static MergeQueueItem MakeItem(string workerId = "w1", string branch = "worktree-w1") =>
-        new() { WorkerId = workerId, WorktreeBranch = branch, TaskId = JoinCode.Abstractions.Ids.TaskId.From("T1"), EnqueuedAt = DateTimeOffset.UtcNow };
+        new() { WorkerId = WorkerId.From(workerId), WorktreeBranch = branch, TaskId = JoinCode.Abstractions.Ids.TaskId.From("T1"), EnqueuedAt = DateTimeOffset.UtcNow };
 
     private static IMergeQueueService CreateSut(
         out Func<string, CancellationToken, Task<bool>> compileValidator,
@@ -57,7 +57,7 @@ public sealed class MergeQueueServiceTests
         var result = await sut.ProcessNextAsync();
 
         result.Success.Should().BeFalse();
-        result.FailedWorkerId.Should().Be("w1");
+        result.FailedWorkerId.Should().Be(WorkerId.From("w1"));
         result.Message.Should().Contain("编译");
     }
 
@@ -72,7 +72,7 @@ public sealed class MergeQueueServiceTests
         var result = await sut.ProcessNextAsync();
 
         result.Success.Should().BeFalse();
-        result.FailedWorkerId.Should().Be("w1");
+        result.FailedWorkerId.Should().Be(WorkerId.From("w1"));
         result.Message.Should().Contain("合并");
     }
 
@@ -106,6 +106,6 @@ public sealed class MergeQueueServiceTests
 
         var pending = sut.GetPending();
         pending.Should().HaveCount(2);
-        pending.Select(x => x.WorkerId).Should().BeEquivalentTo(["w1", "w2"]);
+        pending.Select(x => x.WorkerId.Value).Should().BeEquivalentTo(["w1", "w2"]);
     }
 }

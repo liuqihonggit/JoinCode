@@ -4,7 +4,7 @@ namespace Api.LLM.QueryServices.Nodes;
 [NodeFactory(LlmProviderNodes.ConsumerId, "anthropic")]
 public sealed class AnthropicProviderNode : IProtocolQueryServiceNode {
     /// <inheritdoc />
-    public string NodeId => "anthropic";
+    public NodeId NodeId => NodeId.From("anthropic");
 
     /// <inheritdoc />
     public ProtocolKind Kind => ProtocolKind.Anthropic;

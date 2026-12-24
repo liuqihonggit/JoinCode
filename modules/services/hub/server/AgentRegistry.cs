@@ -61,15 +61,14 @@ public sealed partial class AgentRegistry {
     /// <param name="toAgentId">目标 Agent 标识符。</param>
     /// <param name="message">消息内容。</param>
     /// <param name="ct">取消令牌。</param>
-    public async Task<bool> DeliverMessageAsync(string toAgentId, AgentMessageRequest message, CancellationToken ct) {
-        var targetId = AgentId.From(toAgentId);
-        if (!_mailboxes.TryGetValue(targetId, out var channel)) {
+    public async Task<bool> DeliverMessageAsync(AgentId toAgentId, AgentMessageRequest message, CancellationToken ct) {
+        if (!_mailboxes.TryGetValue(toAgentId, out var channel)) {
             _logger?.LogWarning("[AgentRegistry] Agent 不存在: {AgentId}", toAgentId);
             return false;
         }
         await channel.Writer.WriteAsync(message, ct).ConfigureAwait(false);
-        if (_agents.TryGetValue(targetId, out var info)) {
-            _agents[targetId] = info with { PendingMessages = info.PendingMessages + 1 };
+        if (_agents.TryGetValue(toAgentId, out var info)) {
+            _agents[toAgentId] = info with { PendingMessages = info.PendingMessages + 1 };
         }
         return true;
     }
@@ -78,9 +77,9 @@ public sealed partial class AgentRegistry {
     /// <param name="fromAgentId">发送方 Agent 标识符（排除）。</param>
     /// <param name="message">消息内容。</param>
     /// <param name="ct">取消令牌。</param>
-    public async Task BroadcastMessageAsync(string? fromAgentId, AgentMessageRequest message, CancellationToken ct) {
+    public async Task BroadcastMessageAsync(AgentId? fromAgentId, AgentMessageRequest message, CancellationToken ct) {
         foreach (var (agentId, channel) in _mailboxes) {
-            if (agentId.Value == fromAgentId) continue;
+            if (agentId == fromAgentId) continue;
             await channel.Writer.WriteAsync(message, ct).ConfigureAwait(false);
             if (_agents.TryGetValue(agentId, out var info)) {
                 _agents[agentId] = info with { PendingMessages = info.PendingMessages + 1 };
@@ -107,7 +106,7 @@ public sealed partial class AgentRegistry {
         }
 
         var target = candidates[0];
-        var delivered = await DeliverMessageAsync(target.AgentId.Value, message, ct).ConfigureAwait(false);
+        var delivered = await DeliverMessageAsync(target.AgentId, message, ct).ConfigureAwait(false);
         return delivered ? target.AgentId.Value : null;
     }
 

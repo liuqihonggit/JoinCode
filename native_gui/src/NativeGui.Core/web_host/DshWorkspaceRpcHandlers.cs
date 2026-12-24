@@ -28,7 +28,7 @@ internal sealed class DshWorkspaceRpcHandlers {
     /// <summary>workspace/rename：改显示名</summary>
     public async Task<DshRpcResult> WorkspaceRename(JsonElement args, CancellationToken cancellationToken) {
         var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshWorkspaceRenameArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.WorkspaceId)) {
+        if (request is null || request.WorkspaceId.IsEmpty) {
             return DshRpcResults.Fail("workspace/rejected", "workspace/rename 缺少 workspaceId");
         }
         if (string.IsNullOrWhiteSpace(request.Title)) {
@@ -42,7 +42,7 @@ internal sealed class DshWorkspaceRpcHandlers {
     /// <summary>workspace/delete：移除工作区行</summary>
     public async Task<DshRpcResult> WorkspaceDelete(JsonElement args, CancellationToken cancellationToken) {
         var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshWorkspaceIdArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.WorkspaceId)) {
+        if (request is null || request.WorkspaceId.IsEmpty) {
             return DshRpcResults.Fail("workspace/rejected", "workspace/delete 缺少 workspaceId");
         }
         return await _services.Workspaces.DeleteAsync(request.WorkspaceId, cancellationToken)
@@ -53,7 +53,7 @@ internal sealed class DshWorkspaceRpcHandlers {
     /// <summary>workspace/insertBefore：调整工作区顺序，返回完整顺序</summary>
     public async Task<DshRpcResult> WorkspaceInsertBefore(JsonElement args, CancellationToken cancellationToken) {
         var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshWorkspaceInsertBeforeArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.WorkspaceId)) {
+        if (request is null || request.WorkspaceId.IsEmpty) {
             return DshRpcResults.Fail("workspace/rejected", "workspace/insertBefore 缺少 workspaceId");
         }
         return await _services.Workspaces.InsertBeforeAsync(request.WorkspaceId, request.BeforeWorkspaceId, cancellationToken) is { } order
@@ -64,7 +64,7 @@ internal sealed class DshWorkspaceRpcHandlers {
     /// <summary>workspace/insertSessionBefore：调整工作区内会话顺序</summary>
     public async Task<DshRpcResult> WorkspaceInsertSessionBefore(JsonElement args, CancellationToken cancellationToken) {
         var request = args.Deserialize(DshJsonContext.Default.DshRequestEnvelopeDshWorkspaceInsertSessionBeforeArgs)?.Request;
-        if (request is null || string.IsNullOrWhiteSpace(request.WorkspaceId) || string.IsNullOrWhiteSpace(request.SessionId)) {
+        if (request is null || request.WorkspaceId.IsEmpty || string.IsNullOrWhiteSpace(request.SessionId)) {
             return DshRpcResults.Fail("workspace/rejected", "workspace/insertSessionBefore 缺少 workspaceId 或 sessionId");
         }
         return await _services.Workspaces.InsertSessionBeforeAsync(request.WorkspaceId, request.SessionId, request.BeforeSessionId, cancellationToken) is { } workspace

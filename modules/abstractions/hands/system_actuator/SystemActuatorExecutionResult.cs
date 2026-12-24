@@ -65,7 +65,7 @@ public sealed record SystemActuatorExecutionResult : ICommandExecutionResult {
     /// <summary>
     /// 后台任务 ID
     /// </summary>
-    public string? BackgroundTaskId { get; init; }
+    public TaskId? BackgroundTaskId { get; init; }
 
     /// <summary>
     /// CWD 是否被重置
@@ -100,7 +100,7 @@ public sealed record SystemActuatorExecutionResult : ICommandExecutionResult {
         if (ErrorMessage is not null)
             builder.AddRow("错误信息", Summarize(ErrorMessage));
         if (BackgroundTaskId is not null)
-            builder.AddRow("后台任务ID", BackgroundTaskId);
+            builder.AddRow("后台任务ID", BackgroundTaskId.Value.Value);
         if (PersistedOutputPath is not null)
             builder.AddRow("持久化路径", PersistedOutputPath);
         if (PersistedOutputSize.HasValue)

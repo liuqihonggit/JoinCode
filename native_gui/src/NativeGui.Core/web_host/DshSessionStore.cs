@@ -155,18 +155,18 @@ internal sealed class DshSessionStore {
     /// <param name="query">用户已输入的查询词（空串列出全部）</param>
     /// <param name="cancellationToken">取消令牌</param>
     internal async Task<IReadOnlyList<DshSessionReferenceCandidate>> ReferenceCandidatesAsync(
-        string currentSessionId,
+        SessionId currentSessionId,
         string query,
         CancellationToken cancellationToken) {
         if (_transcripts is not { } transcripts) {
             return [];
         }
-        var currentCwd = NormalizePath((await transcripts.GetSessionInfoAsync(SessionId.From(currentSessionId), cancellationToken))?.ProjectPath);
+        var currentCwd = NormalizePath((await transcripts.GetSessionInfoAsync(currentSessionId, cancellationToken))?.ProjectPath);
         var summaries = await transcripts.ListTranscriptsAsync(ReferenceScanLimit, cancellationToken);
         var matches = new List<DshSessionReferenceCandidate>();
         foreach (var summary in summaries) {
             cancellationToken.ThrowIfCancellationRequested();
-            if (string.Equals(summary.SessionId.Value, currentSessionId, StringComparison.Ordinal)) {
+            if (string.Equals(summary.SessionId.Value, currentSessionId.Value, StringComparison.Ordinal)) {
                 continue;
             }
             var title = await transcripts.GetCustomTitleAsync(summary.SessionId, cancellationToken);
@@ -444,28 +444,28 @@ internal sealed class DshSessionStore {
     /// <param name="journal">宿主事件日志（journal 事件随分叉复制）</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>新会话 ID；源会话不存在或存储未就绪返回 null</returns>
-    internal async Task<string?> ForkAsync(string sourceSessionId, DshSessionJournal journal, CancellationToken cancellationToken) {
+    internal async Task<string?> ForkAsync(SessionId sourceSessionId, DshSessionJournal journal, CancellationToken cancellationToken) {
         if (_transcripts is not { } transcripts) {
             return null;
         }
         // meta 缺失但转录存在的历史会话（旧宿主写入/JSONL 迁移遗留）容错：构造最小 SessionInfo 继续分叉
-        var sourceInfo = await transcripts.GetSessionInfoAsync(SessionId.From(sourceSessionId), cancellationToken);
+        var sourceInfo = await transcripts.GetSessionInfoAsync(sourceSessionId, cancellationToken);
         if (sourceInfo is null) {
-            if (!await transcripts.TranscriptExistsAsync(SessionId.From(sourceSessionId), cancellationToken)) {
+            if (!await transcripts.TranscriptExistsAsync(sourceSessionId, cancellationToken)) {
                 return null;
             }
-            sourceInfo = new SessionInfo { Id = sourceSessionId, CreatedAt = DateTime.UtcNow };
+            sourceInfo = new SessionInfo { Id = sourceSessionId.Value, CreatedAt = DateTime.UtcNow };
         }
         var newId = Guid.NewGuid().ToString("N");
         await transcripts.EnsureSessionAsync(SessionId.From(newId), sourceInfo with {
             Id = newId,
             CreatedAt = DateTime.UtcNow,
         }, cancellationToken);
-        var entries = await transcripts.LoadTranscriptAsync(SessionId.From(sourceSessionId), cancellationToken);
+        var entries = await transcripts.LoadTranscriptAsync(sourceSessionId, cancellationToken);
         if (entries.Count > 0) {
             await transcripts.AppendEntriesAsync(SessionId.From(newId), entries, cancellationToken);
         }
-        var events = await journal.LoadAsync(sourceSessionId, cancellationToken);
+        var events = await journal.LoadAsync(sourceSessionId.Value, cancellationToken);
         foreach (var journalEvent in events) {
             await journal.AppendAsync(newId, journalEvent, cancellationToken);
         }

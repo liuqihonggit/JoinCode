@@ -189,8 +189,8 @@ public sealed partial class SwarmPermissionBridge : ServiceEntity, ISwarmPermiss
         var changes = BuildChanges(previousState, newState);
 
         var message = new CoordinatorAgentMessage {
-            FromAgentId = request.CoordinatorId,
-            ToAgentId = agentId.Value,
+            FromAgentId = AgentId.From(request.CoordinatorId),
+            ToAgentId = agentId,
             MessageType = "permission_sync",
             Content = $"Permission sync: mode={request.Mode}"
         };

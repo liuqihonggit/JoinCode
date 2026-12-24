@@ -65,7 +65,7 @@ public sealed partial class InProcessMailbox : MailboxBase<CoordinatorMessage>, 
     /// 广播消息到所有已注册 Agent（跳过发送者）。
     /// </summary>
     public async Task BroadcastAsync(CoordinatorMessage message, CancellationToken cancellationToken = default)
-        => TellBroadcast(message, AgentId.From(message.FromAgentId));
+        => TellBroadcast(message, message.FromAgentId);
 
     /// <summary>
     /// 投递跨进程入站消息 — 只写入本地 Agent Channel，不持久化。
@@ -109,7 +109,7 @@ public sealed partial class InProcessMailbox : MailboxBase<CoordinatorMessage>, 
         try {
             var request = new MailboxSendRequest {
                 FromAgentId = message.FromAgentId,
-                ToAgentId = agentId.Value,
+                ToAgentId = agentId,
                 MessageType = message.MessageType,
                 Content = message.Content,
                 SessionId = sessionId.Value

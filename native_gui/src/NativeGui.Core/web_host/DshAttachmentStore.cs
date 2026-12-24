@@ -33,7 +33,7 @@ internal sealed class DshAttachmentStore(IFileSystem fs, string? directory = nul
         }
         await fs.WriteAllBytesAsync(Path.Combine(ownerDir, $"{receiptId}.bin"), bytes, cancellationToken);
         var record = new DshAttachmentRecord {
-            AttachmentId = receiptId,
+            AttachmentId = AttachmentId.From(receiptId),
             Name = string.IsNullOrWhiteSpace(name) ? "attachment" : name,
             MediaType = mediaType,
             Bytes = bytes.Length,
@@ -46,7 +46,7 @@ internal sealed class DshAttachmentStore(IFileSystem fs, string? directory = nul
             new DshFileUploadResult {
                 ReceiptId = receiptId,
                 File = new DshUploadedFileInfo {
-                    AttachmentId = receiptId,
+                    AttachmentId = AttachmentId.From(receiptId),
                     Name = record.Name,
                     Bytes = record.Bytes,
                 },
@@ -55,22 +55,22 @@ internal sealed class DshAttachmentStore(IFileSystem fs, string? directory = nul
     }
 
     /// <summary>读取：receiptId → 元数据 + base64 数据（前端聊天内图片渲染）</summary>
-    internal async Task<DshRpcResult> ReadAsync(string owner, string attachmentId, CancellationToken cancellationToken) {
-        if (!IsValidReceiptId(attachmentId) || !IsValidOwner(owner)) {
+    internal async Task<DshRpcResult> ReadAsync(string owner, AttachmentId attachmentId, CancellationToken cancellationToken) {
+        if (!IsValidReceiptId(attachmentId.Value) || !IsValidOwner(owner)) {
             return DshRpcResults.Fail("session/attachment-not-found",
-                $"附件 {attachmentId} 不存在（ID 非法）；请重新上传后用新 receiptId 引用");
+                $"附件 {attachmentId.Value} 不存在（ID 非法）；请重新上传后用新 receiptId 引用");
         }
-        var recordPath = Path.Combine(_directory, owner, $"{attachmentId}.json");
+        var recordPath = Path.Combine(_directory, owner, $"{attachmentId.Value}.json");
         if (!fs.FileExists(recordPath)) {
             return DshRpcResults.Fail("session/attachment-not-found",
-                $"附件 {attachmentId} 不存在；请重新上传后用新 receiptId 引用");
+                $"附件 {attachmentId.Value} 不存在；请重新上传后用新 receiptId 引用");
         }
         var record = RelaxedJsonSerializer.Deserialize(
             await fs.ReadAllTextAsync(recordPath, cancellationToken), DshJsonContext.Default.DshAttachmentRecord);
         if (record is null) {
-            return DshRpcResults.Fail("session/attachment-not-found", $"附件 {attachmentId} 元数据损坏；请重新上传");
+            return DshRpcResults.Fail("session/attachment-not-found", $"附件 {attachmentId.Value} 元数据损坏；请重新上传");
         }
-        var bytes = await fs.ReadAllBytesAsync(Path.Combine(_directory, owner, $"{attachmentId}.bin"), cancellationToken);
+        var bytes = await fs.ReadAllBytesAsync(Path.Combine(_directory, owner, $"{attachmentId.Value}.bin"), cancellationToken);
         return DshRpcResults.Ok(JsonSerializer.SerializeToElement(
             new DshSessionAttachmentResult {
                 Attachment = new DshAttachmentInfo {

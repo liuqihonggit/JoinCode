@@ -360,7 +360,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>发送结果（成功包含团队信息）</returns>
     public async Task<OperationResult<TeamInfo?>> SendMessageToAgentAsync(
-        string targetAgentId,
+        AgentId targetAgentId,
         string senderId,
         string content,
         string? messageType = null,
@@ -371,8 +371,8 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     }
 
     private async Task<OperationResult<TeamInfo?>> SendDirectMsgInternalAsync(
-        string targetAgentId, string senderId, string content, string? messageType, CancellationToken cancellationToken) {
-        if (!_registry.TryGetTeamIdForAgent(AgentId.From(targetAgentId), out var teamId)) {
+        AgentId targetAgentId, string senderId, string content, string? messageType, CancellationToken cancellationToken) {
+        if (!_registry.TryGetTeamIdForAgent(targetAgentId, out var teamId)) {
             return OperationResult<TeamInfo?>.Fail($"代理 {targetAgentId} 不属于任何团队");
         }
 
@@ -455,7 +455,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     /// 设置聊天室发言模式（仅群主/管理员）— DSG060 / ADR 0203。
     /// </summary>
     public async Task<OperationResult<TeamInfo?>> SetSpeakingModeAsync(
-        TeamId teamId, SpeakingMode mode, string moderatorId, CancellationToken cancellationToken = default) {
+        TeamId teamId, SpeakingMode mode, AgentId moderatorId, CancellationToken cancellationToken = default) {
         var reply = TcsFactory.Create<OperationResult<TeamInfo?>>();
         _actor.Tell(new SetSpeakingModeCmd(teamId, mode, moderatorId, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
@@ -525,18 +525,18 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     /// 提交被点名者的发言选择 — DSG060 / ADR 0203。
     /// </summary>
     public async Task<OperationResult<RoundTurn?>> SubmitSpeechAsync(
-        TeamId teamId, string speakerId, SpeechChoice choice, string? content, CancellationToken cancellationToken = default) {
+        TeamId teamId, AgentId speakerId, SpeechChoice choice, string? content, CancellationToken cancellationToken = default) {
         var reply = TcsFactory.Create<OperationResult<RoundTurn?>>();
         _actor.Tell(new SubmitSpeechCmd(teamId, speakerId, choice, content, reply));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<OperationResult<TeamInfo?>> SetSpeakingModeInternalAsync(
-        TeamId teamId, SpeakingMode mode, string moderatorId, CancellationToken cancellationToken) {
+        TeamId teamId, SpeakingMode mode, AgentId moderatorId, CancellationToken cancellationToken) {
         if (!_registry.TryGetRoom(teamId, out var room)) {
             return OperationResult<TeamInfo?>.Fail($"团队 {teamId} 不存在");
         }
-        if (!TeamMessageDispatcher.IsAdminOrOwner(AgentId.From(moderatorId), room.MemberDetails, room.Info)) {
+        if (!TeamMessageDispatcher.IsAdminOrOwner(moderatorId, room.MemberDetails, room.Info)) {
             return OperationResult<TeamInfo?>.Fail($"成员 {moderatorId} 无权切换发言模式（仅群主/管理员）");
         }
         // 开关守卫（领域层，挡住所有调用路径）：轮盘模式需 JCC_TEAM_ROUND_ROBIN=1；切回自由聊天永远允许。
@@ -573,7 +573,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     }
 
     private async Task<OperationResult<RoundTurn?>> SubmitSpeechInternalAsync(
-        TeamId teamId, string speakerId, SpeechChoice choice, string? content, CancellationToken cancellationToken) {
+        TeamId teamId, AgentId speakerId, SpeechChoice choice, string? content, CancellationToken cancellationToken) {
         if (!_registry.TryGetRoom(teamId, out var room)) {
             return OperationResult<RoundTurn?>.Fail($"团队 {teamId} 不存在");
         }
@@ -583,7 +583,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         var current = room.RoundRobin ?? new RoundRobinState();
         var orderedActive = GetOrderedActiveMembers(room);
         // 主持人可代提交，故不强制 speakerId 必须等于被点名者；但必须是在线成员。
-        if (!room.Members.Contains(AgentId.From(speakerId))) {
+        if (!room.Members.Contains(speakerId)) {
             return OperationResult<RoundTurn?>.Fail($"成员 {speakerId} 不在团队中");
         }
 
@@ -598,7 +598,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
             var message = new TeamMessage {
                 MessageId = GenerateMessageId(),
                 TeamId = teamId,
-                SenderId = speakerId,
+                SenderId = speakerId.Value,
                 Content = content,
                 MessageType = "broadcast",
                 Timestamp = _clock.GetUtcNow()
@@ -915,7 +915,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         };
         room = room.ReplaceMessage(messageId, revokedMsg);
 
-        var notice = SystemNoticeFactory.Create(SystemNoticeKind.MessageRevoked, teamId, revokerId);
+        var notice = SystemNoticeFactory.Create(SystemNoticeKind.MessageRevoked, teamId, AgentId.From(revokerId));
         var noticeAdded = !room.Messages.ContainsKey(notice.MessageId);
         if (noticeAdded) {
             room = room.TryAddMessage(notice).State;

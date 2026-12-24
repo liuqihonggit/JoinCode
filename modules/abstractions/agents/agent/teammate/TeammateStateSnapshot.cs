@@ -5,7 +5,7 @@ namespace Core.Scheduling.Tasks;
 /// </summary>
 public sealed record TeammateStateSnapshot(
     TeammateId TeammateId,
-    string? ParentSessionId,
+    SessionId? ParentSessionId,
     string Task,
     bool IsIdle,
     int TurnCount,

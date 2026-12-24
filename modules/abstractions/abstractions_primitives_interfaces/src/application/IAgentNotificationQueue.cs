@@ -16,7 +16,7 @@ public interface IAgentNotificationQueue {
     /// </summary>
     /// <param name="parentAgentId">父代理 ID（null 表示主线程）。</param>
     /// <param name="notificationXml">通知 XML 内容。</param>
-    void Enqueue(string? parentAgentId, string notificationXml);
+    void Enqueue(AgentId? parentAgentId, string notificationXml);
 
     /// <summary>
     /// 入队一条带身份的系统通知（DSG058）— 同一 <paramref name="key"/> 的断言在出队压实时只留最高优先级；
@@ -28,13 +28,13 @@ public interface IAgentNotificationQueue {
     /// <param name="kind">通知类别。</param>
     /// <param name="handle">可读句柄（任务 id / PID），供 drain 时复核"断言是否仍为真"。</param>
     void EnqueueNotice(
-        string? parentAgentId, string notificationXml, string? key, NoticeKind kind, string? handle = null);
+        AgentId? parentAgentId, string notificationXml, string? key, NoticeKind kind, string? handle = null);
 
     /// <summary>
     /// 出队所有待处理通知（Query 循环 drain 时调用）
     /// </summary>
     /// <param name="currentAgentId">当前代理 ID（null 表示主线程），只返回发给此代理的通知</param>
-    IReadOnlyList<QueuedNotification> DequeueAll(string? currentAgentId = null);
+    IReadOnlyList<QueuedNotification> DequeueAll(AgentId? currentAgentId = null);
 
     /// <summary>
     /// 是否有待处理通知
@@ -70,7 +70,7 @@ public sealed record QueuedNotification {
     /// <summary>获取通知 XML 内容。</summary>
     public required string Xml { get; init; }
     /// <summary>获取目标代理标识。</summary>
-    public string? TargetAgentId { get; init; }
+    public AgentId? TargetAgentId { get; init; }
     /// <summary>获取入队时间。</summary>
     public DateTime EnqueuedAt { get; init; } = DateTime.UtcNow;
 

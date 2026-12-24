@@ -5,9 +5,9 @@ namespace JoinCode.Abstractions.Models.Goal;
 /// </summary>
 public sealed class ConflictMessage {
     /// <summary>获取源节点标识。</summary>
-    public required string SourceNodeId { get; init; }
+    public required NodeId SourceNodeId { get; init; }
     /// <summary>获取目标节点标识。</summary>
-    public required string TargetNodeId { get; init; }
+    public required NodeId TargetNodeId { get; init; }
     /// <summary>获取消息内容。</summary>
     public required string Content { get; init; }
     /// <summary>获取创建时间。</summary>

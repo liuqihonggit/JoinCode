@@ -42,7 +42,7 @@ internal sealed class PluginManifest {
     /// <summary>判断插件 id 是否已登记。</summary>
     /// <param name="pluginId">插件 id。</param>
     /// <returns>已登记返回 <see langword="true"/>。</returns>
-    internal bool Contains(string pluginId) => _ids.Contains(pluginId);
+    internal bool Contains(PluginId pluginId) => _ids.Contains(pluginId.Value);
 
     /// <summary>
     /// 装配前校验 — 清单之间的交叉引用必须闭合，否则启动失败（不做静默跳过）。
@@ -59,7 +59,7 @@ internal sealed class PluginManifest {
                     "处置: 在 capabilities.yaml 补该能力，或修正 plugins.yaml 的 capability 字段。");
             }
 
-            if (plugin.Required && !CapabilityPluginCatalog.TryGet(plugin.Id, out _)) {
+            if (plugin.Required && !CapabilityPluginCatalog.TryGet(PluginId.From(plugin.Id), out _)) {
                 throw new InvalidOperationException(
                     $"[COMPOSE] required 插件 '{plugin.Id}' 没有实现工厂（type: {plugin.Type}）。" +
                     "处置: 在 CapabilityPluginCatalog 登记工厂，或把该条从 plugins.yaml 删除。");
@@ -67,7 +67,7 @@ internal sealed class PluginManifest {
         }
 
         foreach (var capability in capabilities.Capabilities) {
-            if (capability.Plugin is { } pluginId && !Contains(pluginId)) {
+            if (capability.Plugin is { } pluginId && !Contains(PluginId.From(pluginId))) {
                 throw new InvalidOperationException(
                     $"[COMPOSE] capabilities.yaml 的能力 '{capability.Id}' 声明的插件 '{pluginId}' 未在 plugins.yaml 登记。" +
                     "处置: 在 plugins.yaml 补该插件，或删除能力上的 plugin 字段。");

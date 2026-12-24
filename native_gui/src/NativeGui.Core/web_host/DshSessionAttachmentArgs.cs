@@ -5,5 +5,5 @@ internal sealed class DshSessionAttachmentArgs {
     /// <summary>会话/代理（上传时的 owner）</summary>
     public string SessionId { get; set; } = "";
     /// <summary>附件 ID</summary>
-    public string AttachmentId { get; set; } = "";
+    public AttachmentId AttachmentId { get; set; } = AttachmentId.Empty;
 }

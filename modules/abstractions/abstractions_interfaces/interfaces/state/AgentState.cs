@@ -36,7 +36,7 @@ public sealed record AgentState {
     /// <summary>
     /// 当前任务 ID
     /// </summary>
-    public string? CurrentTaskId { get; init; }
+    public TaskId? CurrentTaskId { get; init; }
 
     /// <summary>
     /// Agent 元数据

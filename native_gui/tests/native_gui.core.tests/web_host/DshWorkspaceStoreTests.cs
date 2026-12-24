@@ -28,7 +28,7 @@ public sealed class DshWorkspaceStoreTests {
         created.Should().BeTrue();
         workspace.Path.Should().Be(RootA);
         workspace.Title.Should().Be("proj-a");
-        workspace.WorkspaceId.Should().NotBeNullOrWhiteSpace();
+        workspace.WorkspaceId.Value.Should().NotBeNullOrWhiteSpace();
         workspace.SessionIds.Should().BeEmpty();
     }
 
@@ -58,8 +58,8 @@ public sealed class DshWorkspaceStoreTests {
         var a = (await store.CreateAsync(RootA)).Workspace;
         var b = (await store.CreateAsync(RootB)).Workspace;
         (await store.RenameAsync(a.WorkspaceId, "重命名后")).Should().NotBeNull();
-        var order = await store.InsertBeforeAsync(b.WorkspaceId, a.WorkspaceId);
-        order.Should().Equal(b.WorkspaceId, a.WorkspaceId);
+        var order = await store.InsertBeforeAsync(b.WorkspaceId, a.WorkspaceId.Value);
+        order.Should().Equal(b.WorkspaceId.Value, a.WorkspaceId.Value);
         (await store.DeleteAsync(a.WorkspaceId)).Should().BeTrue();
         (await store.DeleteAsync(a.WorkspaceId)).Should().BeFalse();
         var baseline = await store.ReadBaselineAsync();
@@ -75,7 +75,7 @@ public sealed class DshWorkspaceStoreTests {
         var updated = await store.AttachSessionAsync(workspace.WorkspaceId, "s2")
             ?? throw new InvalidOperationException("AttachSessionAsync 未返回工作区");
         updated.SessionIds.Should().Equal("s1", "s2");
-        var reordered = await store.InsertSessionBeforeAsync(workspace.WorkspaceId, "s2", "s1")
+        var reordered = await store.InsertSessionBeforeAsync(workspace.WorkspaceId, "s2", SessionId.From("s1"))
             ?? throw new InvalidOperationException("InsertSessionBeforeAsync 未返回工作区");
         reordered.SessionIds.Should().Equal("s2", "s1");
     }
@@ -94,8 +94,8 @@ public sealed class DshWorkspaceStoreTests {
     [Fact]
     public async Task MutateUnknownWorkspace_ReturnsNull() {
         var (store, _) = await CreateStoreAsync();
-        (await store.RenameAsync("missing", "x")).Should().BeNull();
-        (await store.InsertBeforeAsync("missing", null)).Should().BeNull();
+        (await store.RenameAsync(WorkspaceId.From("missing"), "x")).Should().BeNull();
+        (await store.InsertBeforeAsync(WorkspaceId.From("missing"), null)).Should().BeNull();
     }
 
     [Fact]

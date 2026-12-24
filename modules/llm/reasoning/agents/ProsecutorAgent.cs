@@ -59,7 +59,7 @@ public sealed class ProsecutorAgent : ReasoningAgent {
                 action.TokensUsed = promptTokens;
             }
 
-            await SendMessageAsync(AgentRole.Defender.ToValue(), "evidence_submitted",
+            await SendMessageAsync(AgentId.From(AgentRole.Defender.ToValue()), "evidence_submitted",
                 $"控方为 {unverified.Count} 个假定提交了 {action.Evidence.Count} 条证据", ct).ConfigureAwait(false);
         }
 

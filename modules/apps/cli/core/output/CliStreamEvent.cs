@@ -76,7 +76,7 @@ public sealed class CliStreamEventData {
     public CliStructuredError? Error { get; set; }
 
     /// <summary>子代理标识（agent_started/agent_finished 事件）</summary>
-    public string? SubagentId { get; init; }
+    public AgentId? SubagentId { get; init; }
 
     /// <summary>代理类型（agent_started 事件）</summary>
     public string? AgentType { get; init; }

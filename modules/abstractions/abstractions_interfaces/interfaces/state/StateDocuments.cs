@@ -61,7 +61,7 @@ public sealed class AgentStateDocument {
     /// <summary>获取或设置工作目录。</summary>
     public string? WorkingDirectory { get; init; }
     /// <summary>获取或设置当前任务标识。</summary>
-    public string? CurrentTaskId { get; init; }
+    public TaskId? CurrentTaskId { get; init; }
     /// <summary>获取或设置元数据字典。</summary>
     public Dictionary<string, string> Metadata { get; init; } = [];
     /// <summary>获取或设置最近活动时间。</summary>
@@ -83,7 +83,7 @@ public sealed class TaskStateDocument {
     /// <summary>获取或设置负责 Agent 标识。</summary>
     public AgentId? AgentId { get; init; }
     /// <summary>获取或设置父任务标识。</summary>
-    public string? ParentTaskId { get; init; }
+    public TaskId? ParentTaskId { get; init; }
     /// <summary>获取或设置子任务标识列表。</summary>
     public IEnumerable<string> SubTaskIds { get; init; } = [];
     /// <summary>获取或设置任务进度。</summary>

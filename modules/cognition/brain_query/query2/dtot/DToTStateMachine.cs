@@ -113,34 +113,34 @@ internal sealed class DToTStateMachine {
             : new List<EvidenceRecord>();
         var s3Turns = clarifyResume && resumeSnapshot is not null ? resumeSnapshot.S3Turns : 0;
         var state = new DToTRunState(facts, evidence, s3Turns, clarifyResume ? userInput : null);
-        var currentNodeId = clarifyResume && resumeSnapshot is not null ? resumeSnapshot.CurrentNodeId : _graph.Entry;
+        var currentNodeId = clarifyResume && resumeSnapshot is not null ? resumeSnapshot.CurrentNodeId.Value : _graph.Entry;
         var lastNodeId = currentNodeId;
         for (var step = 0; step < MaxSteps; step++) {
             ct.ThrowIfCancellationRequested();
-            if (!_graph.Nodes.TryGetValue(currentNodeId, out var node)) return CreateFailOpenResult(sessionId, stateId, lastNodeId, state);
+            if (!_graph.Nodes.TryGetValue(currentNodeId, out var node)) return CreateFailOpenResult(sessionId, stateId, NodeId.From(lastNodeId), state);
             lastNodeId = node.Id;
             if (!DToTNodeHandlers.TryGet(node.Handler, out var handler)) {
                 Diag.WriteLine($"[DTOT-HANDLER] 节点 '{node.Id}' 的 handler '{node.Handler}' 未注册 → 放行");
-                return CreateFailOpenResult(sessionId, stateId, node.Id, state);
+                return CreateFailOpenResult(sessionId, stateId, NodeId.From(node.Id), state);
             }
-            state.RecordVisit(node.Id);
+            state.RecordVisit(NodeId.From(node.Id));
             var outcome = await ExecuteNodeAsync(handler, node, state, ct).ConfigureAwait(false);
-            if (outcome.Suspended) return new DToTRunResult(DToTTerminal.Suspended, node.Id, outcome.SuspendText, CreateSnapshot(sessionId, stateId, node.Id, state));
+            if (outcome.Suspended) return new DToTRunResult(DToTTerminal.Suspended, NodeId.From(node.Id), outcome.SuspendText, CreateSnapshot(sessionId, stateId, NodeId.From(node.Id), state));
             var transition = node.Transitions.FirstOrDefault(candidate => DToTPredicateEvaluator.Evaluate(candidate.When, state.Facts));
-            if (transition is null) return CreateFailOpenResult(sessionId, stateId, node.Id, state);
-            if (transition.To == DToTReservedTargets.Pass) return new DToTRunResult(DToTTerminal.Pass, null, null, CreateSnapshot(sessionId, stateId, node.Id, state));
-            if (transition.To == DToTReservedTargets.ShortCircuitEcho) return new DToTRunResult(DToTTerminal.ShortCircuitEcho, null, BuildEchoText(state.Facts), CreateSnapshot(sessionId, stateId, node.Id, state));
-            if (transition.To == DToTReservedTargets.FailOpen) return CreateFailOpenResult(sessionId, stateId, node.Id, state);
+            if (transition is null) return CreateFailOpenResult(sessionId, stateId, NodeId.From(node.Id), state);
+            if (transition.To == DToTReservedTargets.Pass) return new DToTRunResult(DToTTerminal.Pass, null, null, CreateSnapshot(sessionId, stateId, NodeId.From(node.Id), state));
+            if (transition.To == DToTReservedTargets.ShortCircuitEcho) return new DToTRunResult(DToTTerminal.ShortCircuitEcho, null, BuildEchoText(state.Facts), CreateSnapshot(sessionId, stateId, NodeId.From(node.Id), state));
+            if (transition.To == DToTReservedTargets.FailOpen) return CreateFailOpenResult(sessionId, stateId, NodeId.From(node.Id), state);
             currentNodeId = transition.To;
         }
-        return CreateFailOpenResult(sessionId, stateId, lastNodeId, state);
+        return CreateFailOpenResult(sessionId, stateId, NodeId.From(lastNodeId), state);
     }
 
     private DToTRunResult? TryBuildDirectionChoiceResult(SessionId sessionId, string stateId, string trimmedInput, DToTStateSnapshot? resumeSnapshot) {
         if (resumeSnapshot is null || DToTTaskSignalDetector.IsTask(trimmedInput, _keywords) || !DToTDirectionChoice.IsDirectionChoice(trimmedInput, _keywords)) return null;
         Diag.WriteLine("[DTOT-DIRECTION] 方向确认输入（非任务补充）→ 保留上下文直接放行");
         return new DToTRunResult(DToTTerminal.Pass, null, null, new DToTStateSnapshot(
-            sessionId, stateId, _graph.Entry,
+            sessionId, stateId, NodeId.From(_graph.Entry),
             new Dictionary<string, FactValue>(resumeSnapshot.Facts, StringComparer.Ordinal),
             new List<EvidenceRecord>(resumeSnapshot.Evidence),
             new List<DirectionChange>(resumeSnapshot.DirectionChanges), 0, _clock()));
@@ -172,10 +172,10 @@ internal sealed class DToTStateMachine {
             MaxTurnsAtS3 = _graph.Budget.MaxTurnsAtS3, ClarifyQuestions = _clarifyQuestions,
         }, ct).ConfigureAwait(false);
 
-    private DToTRunResult CreateFailOpenResult(SessionId sessionId, string stateId, string nodeId, DToTRunState state) =>
+    private DToTRunResult CreateFailOpenResult(SessionId sessionId, string stateId, NodeId nodeId, DToTRunState state) =>
         new(DToTTerminal.FailOpen, null, null, CreateSnapshot(sessionId, stateId, nodeId, state));
 
-    private DToTStateSnapshot CreateSnapshot(SessionId sessionId, string stateId, string nodeId, DToTRunState state) => new(
+    private DToTStateSnapshot CreateSnapshot(SessionId sessionId, string stateId, NodeId nodeId, DToTRunState state) => new(
         sessionId, stateId, nodeId,
         new Dictionary<string, FactValue>(state.Facts, StringComparer.Ordinal),
         new List<EvidenceRecord>(state.Evidence),
@@ -190,8 +190,8 @@ internal sealed class DToTStateMachine {
             DToTFactValues.GetString(facts, DToTFacts.IntentReason));
 
     /// <summary>该节点是否属于可打断用户的类别（用于跨轮续跑定位）。</summary>
-    private bool IsUserInteractionNode(string nodeId) =>
-        _graph.Nodes.TryGetValue(nodeId, out var node) && node.Kind == DToTNodeKind.UserInteraction;
+    private bool IsUserInteractionNode(NodeId nodeId) =>
+        _graph.Nodes.TryGetValue(nodeId.Value, out var node) && node.Kind == DToTNodeKind.UserInteraction;
 
     /// <summary>能否把本轮输入当作「中途插入要求」承接上一轮快照（非任务语义 + 30 分钟内 + 已有任务描述）。</summary>
     private bool IsSupplement(DToTStateSnapshot snapshot, string userInput) {

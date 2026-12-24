@@ -24,7 +24,7 @@ public interface IAsyncHookRegistry {
     /// <summary>
     /// 移除已交付的钩子
     /// </summary>
-    void RemoveDeliveredHooks(IEnumerable<string> processIds);
+    void RemoveDeliveredHooks(IEnumerable<ProcessId> processIds);
 
     /// <summary>
     /// 完成所有待处理的钩子
@@ -44,7 +44,7 @@ public sealed record PendingAsyncHook {
     /// <summary>
     /// 进程ID
     /// </summary>
-    public required string ProcessId { get; init; }
+    public required ProcessId ProcessId { get; init; }
 
     /// <summary>
     /// 钩子ID
@@ -69,7 +69,7 @@ public sealed record PendingAsyncHook {
     /// <summary>
     /// 插件ID
     /// </summary>
-    public string? PluginId { get; init; }
+    public PluginId? PluginId { get; init; }
 
     /// <summary>
     /// 开始时间
@@ -161,7 +161,7 @@ public sealed record AsyncHookResponse {
     /// <summary>
     /// 进程ID
     /// </summary>
-    public required string ProcessId { get; init; }
+    public required ProcessId ProcessId { get; init; }
 
     /// <summary>
     /// 响应数据
@@ -186,7 +186,7 @@ public sealed record AsyncHookResponse {
     /// <summary>
     /// 插件ID
     /// </summary>
-    public string? PluginId { get; init; }
+    public PluginId? PluginId { get; init; }
 
     /// <summary>
     /// 标准输出
@@ -212,7 +212,7 @@ public sealed record AsyncHookResponse {
 /// <summary>
 /// 异步钩子注册表实现 — 基于 MapRegistry
 /// </summary>
-public sealed partial class AsyncHookRegistry : MapRegistry<string, PendingAsyncHook>, IAsyncHookRegistry {
+public sealed partial class AsyncHookRegistry : MapRegistry<ProcessId, PendingAsyncHook>, IAsyncHookRegistry {
     private readonly ILogger<AsyncHookRegistry>? _logger;
 
     /// <summary>
@@ -233,7 +233,7 @@ public sealed partial class AsyncHookRegistry : MapRegistry<string, PendingAsync
     /// <inheritdoc />
     public async Task<List<AsyncHookResponse>> CheckForResponsesAsync(CancellationToken cancellationToken = default) {
         var responses = new List<AsyncHookResponse>();
-        var toRemove = new List<string>();
+        var toRemove = new List<ProcessId>();
 
         var hooks = AsDictionary();
         _logger?.LogDebug("Checking {Count} async hooks for responses", hooks.Count);
@@ -346,7 +346,7 @@ public sealed partial class AsyncHookRegistry : MapRegistry<string, PendingAsync
         => Where(h => !h.ResponseAttachmentSent);
 
     /// <inheritdoc />
-    public void RemoveDeliveredHooks(IEnumerable<string> processIds) {
+    public void RemoveDeliveredHooks(IEnumerable<ProcessId> processIds) {
         foreach (var processId in processIds) {
             if (RemoveCore(processId, out var hook)) {
                 hook.StopProgressInterval?.Invoke();

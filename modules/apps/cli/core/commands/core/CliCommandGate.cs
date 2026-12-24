@@ -25,7 +25,7 @@ internal static class CliCommandGate {
     /// </summary>
     /// <param name="nodeId">节点 ID（kebab-case）。</param>
     /// <returns>启用返回 <see langword="true"/>。</returns>
-    public static bool IsEnabled(string nodeId) => CliProfileGate.IsEnabled(CliCommandNodes.ConsumerId, nodeId);
+    public static bool IsEnabled(NodeId nodeId) => CliProfileGate.IsEnabled(CliCommandNodes.ConsumerId, nodeId);
 
     /// <summary>
     /// 按命令行字面量判断启用（<c>mcp_call</c> 这种下划线写法）。

@@ -54,7 +54,7 @@ public sealed class BackgroundTaskEventPumpTests {
     }
 
     private static TeammateStateSnapshot TeammateSnapshot(string teammateId, string task = "调研渲染链") =>
-        new(TeammateId: TeammateId.From(teammateId), ParentSessionId: "sess-1", Task: task, IsIdle: false, TurnCount: 3, LastResult: null);
+        new(TeammateId: TeammateId.From(teammateId), ParentSessionId: SessionId.From("sess-1"), Task: task, IsIdle: false, TurnCount: 3, LastResult: null);
 
     /// <summary>ForkCompleted → ("fork", forkId, taskDescription, state) 四参直推 — completed 终态。</summary>
     [Fact]
@@ -112,8 +112,8 @@ public sealed class BackgroundTaskEventPumpTests {
     [Fact]
     public async Task PublishSnapshot_UpsertsForksByState_AndTeammatesAsRunning() {
         var forkManager = CreateForkManager(
-            new ForkSubAgent { ForkId = ForkId.From("fork-1"), ParentSessionId = "sess-1", State = ForkState.Running, CreatedAt = DateTime.UtcNow },
-            new ForkSubAgent { ForkId = ForkId.From("fork-2"), ParentSessionId = "sess-1", State = ForkState.Completed, CreatedAt = DateTime.UtcNow, Result = "ok" });
+            new ForkSubAgent { ForkId = ForkId.From("fork-1"), ParentSessionId = SessionId.From("sess-1"), State = ForkState.Running, CreatedAt = DateTime.UtcNow },
+            new ForkSubAgent { ForkId = ForkId.From("fork-2"), ParentSessionId = SessionId.From("sess-1"), State = ForkState.Completed, CreatedAt = DateTime.UtcNow, Result = "ok" });
         var teammateExecutor = CreateTeammateExecutor(TeammateSnapshot("teammate-1"), TeammateSnapshot("teammate-2", "写单测"));
         var consumer = new RecordingConsumer();
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor.Object);
@@ -135,8 +135,8 @@ public sealed class BackgroundTaskEventPumpTests {
     [Fact]
     public async Task PublishSnapshot_ForkDescription_PassedThrough() {
         var forkManager = CreateForkManager(
-            new ForkSubAgent { ForkId = ForkId.From("fork-1"), ParentSessionId = "sess-1", State = ForkState.Running, CreatedAt = DateTime.UtcNow, TaskDescription = "后台调研渲染链" },
-            new ForkSubAgent { ForkId = ForkId.From("fork-2"), ParentSessionId = "sess-1", State = ForkState.Completed, CreatedAt = DateTime.UtcNow, Result = "ok", TaskDescription = "已完成的分叉任务" });
+            new ForkSubAgent { ForkId = ForkId.From("fork-1"), ParentSessionId = SessionId.From("sess-1"), State = ForkState.Running, CreatedAt = DateTime.UtcNow, TaskDescription = "后台调研渲染链" },
+            new ForkSubAgent { ForkId = ForkId.From("fork-2"), ParentSessionId = SessionId.From("sess-1"), State = ForkState.Completed, CreatedAt = DateTime.UtcNow, Result = "ok", TaskDescription = "已完成的分叉任务" });
         var consumer = new RecordingConsumer();
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor: null);
         pump.Bind(consumer);
@@ -160,7 +160,7 @@ public sealed class BackgroundTaskEventPumpTests {
     [InlineData("   ")]
     public async Task PublishSnapshot_ForkBlankDescription_FallsBackToEmpty(string? description) {
         var forkManager = CreateForkManager(
-            new ForkSubAgent { ForkId = ForkId.From("fork-1"), ParentSessionId = "sess-1", State = ForkState.Running, CreatedAt = DateTime.UtcNow, TaskDescription = description });
+            new ForkSubAgent { ForkId = ForkId.From("fork-1"), ParentSessionId = SessionId.From("sess-1"), State = ForkState.Running, CreatedAt = DateTime.UtcNow, TaskDescription = description });
         var consumer = new RecordingConsumer();
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor: null);
         pump.Bind(consumer);
@@ -220,7 +220,7 @@ public sealed class BackgroundTaskEventPumpTests {
     [Fact]
     public async Task PublishSnapshot_WithoutBind_IsNoOp() {
         var forkManager = CreateForkManager(
-            new ForkSubAgent { ForkId = ForkId.From("fork-1"), ParentSessionId = "sess-1", State = ForkState.Running, CreatedAt = DateTime.UtcNow });
+            new ForkSubAgent { ForkId = ForkId.From("fork-1"), ParentSessionId = SessionId.From("sess-1"), State = ForkState.Running, CreatedAt = DateTime.UtcNow });
         await using var pump = new BackgroundTaskEventPump(forkManager.Object, teammateExecutor: null);
 
         await pump.PublishSnapshotAsync();

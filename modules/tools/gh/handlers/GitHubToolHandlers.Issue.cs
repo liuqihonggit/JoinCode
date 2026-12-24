@@ -135,7 +135,7 @@ public partial class GitHubToolHandlers {
             if (project is null) return OkBrief(result.Body, "Issue 创建成功");
             var nodeId = TryExtractNodeId(result.Body, "Issue create");
             if (string.IsNullOrEmpty(nodeId)) return OkBrief(result.Body, "Issue 创建成功");
-            var projectResult = await AddToProjectAsync(client, owner, nodeId, project.Value, cancellationToken).ConfigureAwait(false);
+            var projectResult = await AddToProjectAsync(client, owner, NodeId.From(nodeId), project.Value, cancellationToken).ConfigureAwait(false);
             return OkBrief(result.Body, projectResult.Success ? "Issue 创建成功" : $"Issue 创建成功(但添加到 Project #{project} 失败: {projectResult.Error})");
         }).ConfigureAwait(false);
 
@@ -287,13 +287,13 @@ public partial class GitHubToolHandlers {
                 if (string.IsNullOrEmpty(nodeId)) return Fail($"无法获取 Issue {number} 的 node_id。可能原因: ① Issue 不存在 ② Token 缺少 repo scope ③ 网络错误");
                 if (!string.IsNullOrWhiteSpace(add_project)) {
                     foreach (var pTitle in ParseCsvToList(add_project)) {
-                        var (ok, err) = await AddToProjectByTitleAsync(client, owner, nodeId, pTitle, cancellationToken).ConfigureAwait(false);
+                        var (ok, err) = await AddToProjectByTitleAsync(client, owner, NodeId.From(nodeId), pTitle, cancellationToken).ConfigureAwait(false);
                         if (!ok) return Fail(err);
                     }
                 }
                 if (!string.IsNullOrWhiteSpace(remove_project)) {
                     foreach (var pTitle in ParseCsvToList(remove_project)) {
-                        var (ok, err) = await RemoveFromProjectByTitleAsync(client, owner, nodeId, pTitle, cancellationToken).ConfigureAwait(false);
+                        var (ok, err) = await RemoveFromProjectByTitleAsync(client, owner, NodeId.From(nodeId), pTitle, cancellationToken).ConfigureAwait(false);
                         if (!ok) return Fail(err);
                     }
                 }
@@ -567,7 +567,7 @@ public partial class GitHubToolHandlers {
     /// </summary>
     private string? TryExtractNodeId(string json, string context) {
         try {
-            return JsonSerializer.Deserialize(json, GitHubApiJsonContext.Safe.NodeIdResponse)?.NodeId;
+            return JsonSerializer.Deserialize(json, GitHubApiJsonContext.Safe.NodeIdResponse)?.NodeId?.Value;
         } catch (Exception ex) {
             _logger?.LogDebug(ex, "解析 {Context} node_id 失败", context);
             return null;

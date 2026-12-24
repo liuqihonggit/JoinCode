@@ -207,7 +207,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
             try { entry.Context.Kill(); } catch (Exception ex) { _logger?.LogDebug(ex, "杀死后台任务进程失败: {TaskId}", taskId); }
             // ADR 0172 观测：显式停止先摘除生命周期条目，避免进程随后退出被误记成"继续等"
             // ADR 0177：停止计数由 MarkExplicitStop 内部记一次，这里不再重复记（旧实现记两次）
-            _toolMap?.MarkExplicitStop(taskId.Value);
+            _toolMap?.MarkExplicitStop(taskId);
         }
 
         entry.Status = TaskExecutionStatus.Cancelled;
@@ -394,7 +394,7 @@ public sealed partial class SystemActuatorRegistry : ISystemActuatorRegistry, IA
             """;
 
         // DSG058：完成是事实 —— 带任务键入队；同键的进度/告警断言在入队时就地作废。
-        _notificationQueue?.EnqueueNotice(entry.AgentId?.Value, xml, $"task:{entry.TaskId}", NoticeKind.Fact, entry.TaskId.Value);
+        _notificationQueue?.EnqueueNotice(entry.AgentId, xml, $"task:{entry.TaskId}", NoticeKind.Fact, entry.TaskId.Value);
 
         // ADR 0172: 到期交权后会话可能已经没有在途轮次，光入队等于没人看 —— 空闲时直接开轮叫醒主代理
         if (_agentWaker is { } waker && entry.SessionId is { IsEmpty: false } sessionId) {

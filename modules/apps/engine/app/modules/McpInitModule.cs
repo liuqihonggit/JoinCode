@@ -142,7 +142,7 @@ public sealed class McpInitModule : IAppModule {
                 continue;
             }
 
-            if (!CapabilityPluginCatalog.TryGet(entry.Id, out var factory)) {
+            if (!CapabilityPluginCatalog.TryGet(PluginId.From(entry.Id), out var factory)) {
                 var message = $"[COMPOSE] 插件 '{entry.Id}' 未实现（plugins.yaml type: {entry.Type}，CapabilityPluginCatalog 无工厂）";
                 if (entry.Required) {
                     throw new InvalidOperationException(message + "；required=true → fail-closed。处置: 登记工厂或删除该条。");

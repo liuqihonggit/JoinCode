@@ -22,7 +22,7 @@ internal sealed class ChatStreamRateLimitNodeFactory : global::JoinCode.Abstract
     /// <summary>装配该节点实例。</summary>
     /// <param name="services">装配期服务提供者。</param>
     /// <returns>节点实例。</returns>
-    public object Create(IServiceProvider services) => DataDrivenPipelineComposition.CreateStreamRateLimit<ChatMiddlewareContext, ChatStreamEvent>(services, "chat-pipeline", "stream-rate-limit-mw", 30, 60);
+    public object Create(IServiceProvider services) => DataDrivenPipelineComposition.CreateStreamRateLimit<ChatMiddlewareContext, ChatStreamEvent>(services, "chat-pipeline", NodeId.From("stream-rate-limit-mw"), 30, 60);
 }
 
 /// <summary>节点 <c>preprocess-analyze-pipeline:crash-snapshot-mw</c> 的工厂。</summary>
@@ -118,7 +118,7 @@ internal sealed class WebTimeoutNodeFactory : global::JoinCode.Abstractions.Part
     /// <summary>装配该节点实例。</summary>
     /// <param name="services">装配期服务提供者。</param>
     /// <returns>节点实例。</returns>
-    public object Create(IServiceProvider services) => DataDrivenPipelineComposition.CreateTimeout<WebContext>(services, "web-pipeline", "web-timeout-mw", 30);
+    public object Create(IServiceProvider services) => DataDrivenPipelineComposition.CreateTimeout<WebContext>(services, "web-pipeline", NodeId.From("web-timeout-mw"), 30);
 }
 
 /// <summary>节点 <c>web-pipeline:web-retry-mw</c> 的工厂。</summary>
@@ -126,7 +126,7 @@ internal sealed class WebRetryNodeFactory : global::JoinCode.Abstractions.Parts.
     /// <summary>装配该节点实例。</summary>
     /// <param name="services">装配期服务提供者。</param>
     /// <returns>节点实例。</returns>
-    public object Create(IServiceProvider services) => DataDrivenPipelineComposition.CreateRetry<WebContext>(services, "web-pipeline", "web-retry-mw", 2, ex => ex is HttpRequestException or TimeoutException);
+    public object Create(IServiceProvider services) => DataDrivenPipelineComposition.CreateRetry<WebContext>(services, "web-pipeline", NodeId.From("web-retry-mw"), 2, ex => ex is HttpRequestException or TimeoutException);
 }
 
 /// <summary>节点 <c>web-pipeline:web-circuit-breaker-mw</c> 的工厂。</summary>
@@ -134,7 +134,7 @@ internal sealed class WebCircuitBreakerNodeFactory : global::JoinCode.Abstractio
     /// <summary>装配该节点实例。</summary>
     /// <param name="services">装配期服务提供者。</param>
     /// <returns>节点实例。</returns>
-    public object Create(IServiceProvider services) => DataDrivenPipelineComposition.CreateCircuitBreaker<WebContext>(services, "web-pipeline", "web-circuit-breaker-mw", 5, 30);
+    public object Create(IServiceProvider services) => DataDrivenPipelineComposition.CreateCircuitBreaker<WebContext>(services, "web-pipeline", NodeId.From("web-circuit-breaker-mw"), 5, 30);
 }
 
 /// <summary>节点 <c>shell-pipeline:crash-snapshot-mw</c> 的工厂。</summary>
@@ -158,7 +158,7 @@ internal sealed class SkillTimeoutNodeFactory : global::JoinCode.Abstractions.Pa
     /// <summary>装配该节点实例。</summary>
     /// <param name="services">装配期服务提供者。</param>
     /// <returns>节点实例。</returns>
-    public object Create(IServiceProvider services) => DataDrivenPipelineComposition.CreateTimeout<SkillContext>(services, "skill-pipeline", "skill-timeout-mw", 60);
+    public object Create(IServiceProvider services) => DataDrivenPipelineComposition.CreateTimeout<SkillContext>(services, "skill-pipeline", NodeId.From("skill-timeout-mw"), 60);
 }
 
 /// <summary>节点 <c>code-pipeline:crash-snapshot-mw</c> 的工厂。</summary>
@@ -174,7 +174,7 @@ internal sealed class CodeTimeoutNodeFactory : global::JoinCode.Abstractions.Par
     /// <summary>装配该节点实例。</summary>
     /// <param name="services">装配期服务提供者。</param>
     /// <returns>节点实例。</returns>
-    public object Create(IServiceProvider services) => DataDrivenPipelineComposition.CreateTimeout<CodeContext>(services, "code-pipeline", "code-timeout-mw", 120);
+    public object Create(IServiceProvider services) => DataDrivenPipelineComposition.CreateTimeout<CodeContext>(services, "code-pipeline", NodeId.From("code-timeout-mw"), 120);
 }
 
 /// <summary>节点 <c>dream-pipeline:crash-snapshot-mw</c> 的工厂。</summary>
@@ -207,7 +207,7 @@ internal sealed class AlwaysPromptNodeFactory : global::JoinCode.Abstractions.Pa
     public object Create(IServiceProvider services) {
         var provider = services.GetRequiredService<ISystemPromptProvider>();
         var sections = provider.GetSections().ToArray();
-        return new PromptSectionCategoryNode("always-prompt", PromptSectionGroup.Always, sections);
+        return new PromptSectionCategoryNode(NodeId.From("always-prompt"), PromptSectionGroup.Always, sections);
     }
 }
 
@@ -218,7 +218,7 @@ internal sealed class AgentModePromptNodeFactory : global::JoinCode.Abstractions
     /// <returns>节点实例。</returns>
     public object Create(IServiceProvider services) {
         var sections = PromptSectionRegistration.GetAgentModeSections().ToArray();
-        return new PromptSectionCategoryNode("agent-mode-prompt", PromptSectionGroup.AgentMode, sections);
+        return new PromptSectionCategoryNode(NodeId.From("agent-mode-prompt"), PromptSectionGroup.AgentMode, sections);
     }
 }
 
@@ -229,7 +229,7 @@ internal sealed class CoordinatorModePromptNodeFactory : global::JoinCode.Abstra
     /// <returns>节点实例。</returns>
     public object Create(IServiceProvider services) {
         var sections = PromptSectionRegistration.GetCoordinatorModeSections().ToArray();
-        return new PromptSectionCategoryNode("coordinator-mode-prompt", PromptSectionGroup.CoordinatorMode, sections);
+        return new PromptSectionCategoryNode(NodeId.From("coordinator-mode-prompt"), PromptSectionGroup.CoordinatorMode, sections);
     }
 }
 
@@ -238,11 +238,11 @@ internal sealed class CoordinatorModePromptNodeFactory : global::JoinCode.Abstra
 /// 工厂只负责把「步骤 id」翻成一个可装配节点（顺序与开关仍来自 profile）。
 /// </summary>
 internal abstract class BashDefenseStepNodeFactory : global::JoinCode.Abstractions.Parts.INodeFactory {
-    private readonly string _stepId;
+    private readonly NodeId _stepId;
 
     /// <summary>绑定一个防御步骤 id。</summary>
     /// <param name="stepId">步骤 id（与 <c>bash-defense-chain</c> 节点 id 同名）。</param>
-    protected BashDefenseStepNodeFactory(string stepId) => _stepId = stepId;
+    protected BashDefenseStepNodeFactory(NodeId stepId) => _stepId = stepId;
 
     /// <summary>装配该步骤节点。</summary>
     /// <param name="services">装配期服务提供者。</param>
@@ -254,43 +254,43 @@ internal abstract class BashDefenseStepNodeFactory : global::JoinCode.Abstractio
 /// <summary>节点 <c>bash-defense-chain:dangerous-command</c> 的工厂。</summary>
 internal sealed class BashDangerousCommandStepNodeFactory : BashDefenseStepNodeFactory {
     /// <summary>绑定 dangerous-command 步骤。</summary>
-    public BashDangerousCommandStepNodeFactory() : base("dangerous-command") { }
+    public BashDangerousCommandStepNodeFactory() : base(NodeId.From("dangerous-command")) { }
 }
 
 /// <summary>节点 <c>bash-defense-chain:strict-parse</c> 的工厂。</summary>
 internal sealed class BashStrictParseStepNodeFactory : BashDefenseStepNodeFactory {
     /// <summary>绑定 strict-parse 步骤。</summary>
-    public BashStrictParseStepNodeFactory() : base("strict-parse") { }
+    public BashStrictParseStepNodeFactory() : base(NodeId.From("strict-parse")) { }
 }
 
 /// <summary>节点 <c>bash-defense-chain:platform-guard</c> 的工厂。</summary>
 internal sealed class BashPlatformGuardStepNodeFactory : BashDefenseStepNodeFactory {
     /// <summary>绑定 platform-guard 步骤。</summary>
-    public BashPlatformGuardStepNodeFactory() : base("platform-guard") { }
+    public BashPlatformGuardStepNodeFactory() : base(NodeId.From("platform-guard")) { }
 }
 
 /// <summary>节点 <c>bash-defense-chain:redirect-whitelist</c> 的工厂。</summary>
 internal sealed class BashRedirectWhitelistStepNodeFactory : BashDefenseStepNodeFactory {
     /// <summary>绑定 redirect-whitelist 步骤。</summary>
-    public BashRedirectWhitelistStepNodeFactory() : base("redirect-whitelist") { }
+    public BashRedirectWhitelistStepNodeFactory() : base(NodeId.From("redirect-whitelist")) { }
 }
 
 /// <summary>节点 <c>bash-defense-chain:git-push-ci-guard</c> 的工厂。</summary>
 internal sealed class BashGitPushCiGuardStepNodeFactory : BashDefenseStepNodeFactory {
     /// <summary>绑定 git-push-ci-guard 步骤。</summary>
-    public BashGitPushCiGuardStepNodeFactory() : base("git-push-ci-guard") { }
+    public BashGitPushCiGuardStepNodeFactory() : base(NodeId.From("git-push-ci-guard")) { }
 }
 
 /// <summary>节点 <c>bash-defense-chain:deletion-confirm</c> 的工厂。</summary>
 internal sealed class BashDeletionConfirmStepNodeFactory : BashDefenseStepNodeFactory {
     /// <summary>绑定 deletion-confirm 步骤。</summary>
-    public BashDeletionConfirmStepNodeFactory() : base("deletion-confirm") { }
+    public BashDeletionConfirmStepNodeFactory() : base(NodeId.From("deletion-confirm")) { }
 }
 
 /// <summary>节点 <c>bash-defense-chain:argv-hash</c> 的工厂。</summary>
 internal sealed class BashArgvHashStepNodeFactory : BashDefenseStepNodeFactory {
     /// <summary>绑定 argv-hash 步骤。</summary>
-    public BashArgvHashStepNodeFactory() : base("argv-hash") { }
+    public BashArgvHashStepNodeFactory() : base(NodeId.From("argv-hash")) { }
 }
 
 /// <summary>
@@ -298,11 +298,11 @@ internal sealed class BashArgvHashStepNodeFactory : BashDefenseStepNodeFactory {
 /// 工厂只负责把步骤 id 翻成可装配节点（顺序由 profile 消费点 <c>write-defense-chain</c> 决定）。
 /// </summary>
 internal abstract class WriteDefenseStepNodeFactory : global::JoinCode.Abstractions.Parts.INodeFactory {
-    private readonly string _stepId;
+    private readonly NodeId _stepId;
 
     /// <summary>绑定一个写入防御步骤 id。</summary>
     /// <param name="stepId">步骤 id（与 <c>write-defense-chain</c> 节点 id 同名）。</param>
-    protected WriteDefenseStepNodeFactory(string stepId) => _stepId = stepId;
+    protected WriteDefenseStepNodeFactory(string stepId) => _stepId = NodeId.From(stepId);
 
     /// <summary>装配该步骤节点。</summary>
     /// <param name="services">装配期服务提供者。</param>
@@ -407,7 +407,7 @@ internal abstract class CommandDispatchNodeFactory : global::JoinCode.Abstractio
     public object Create(IServiceProvider services) {
         var categoryId = $"{_category.ToValue()}-command";
         var commands = services.GetRequiredService<ChatCommandRegistry>().GetByCategory(_category);
-        return new CommandCategoryNode(categoryId, _category, commands);
+        return new CommandCategoryNode(NodeId.From(categoryId), _category, commands);
     }
 }
 
@@ -525,6 +525,6 @@ internal sealed class QueryRateLimitNodeFactory : global::JoinCode.Abstractions.
     /// <returns>节点实例。</returns>
     public object Create(IServiceProvider services) =>
         DataDrivenPipelineComposition.CreateRateLimit<QueryMiddlewareContext>(
-            services, "query-pipeline", "query-rate-limit-mw", 60, 60,
+            services, "query-pipeline", NodeId.From("query-rate-limit-mw"), 60, 60,
             services.GetRequiredService<IProfileManager>().Current);
 }

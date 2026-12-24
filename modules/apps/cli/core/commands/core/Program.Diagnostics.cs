@@ -68,14 +68,14 @@ partial class Program {
 
     private static void RunNodeRegistrySelfTests(Composition.NodeRegistry.NodeProfileResolver resolver, IServiceProvider emptySp) {
         var probe = Composition.NodeRegistry.NodeRegistry.BuildFromCatalog(emptySp, []);
-        var h1 = probe.Register("probe", (_, _) => new ProbeNode("first"));
-        var h2 = probe.Register("probe", (_, _) => new ProbeNode("second"));
+        var h1 = probe.Register(NodeId.From("probe"), (_, _) => new ProbeNode("first"));
+        var h2 = probe.Register(NodeId.From("probe"), (_, _) => new ProbeNode("second"));
         h2.Replace((_, _) => new ProbeNode("replaced"));
-        var before = probe.TryGetNode("probe", out var bn) ? bn?.NodeId ?? "(null)" : "(missing)";
+        var before = probe.TryGetNode(NodeId.From("probe"), out var bn) ? bn?.NodeId.Value ?? "(null)" : "(missing)";
         h2.Dispose();
-        var after = probe.TryGetNode("probe", out var an) ? an?.NodeId ?? "(null)" : "(missing)";
+        var after = probe.TryGetNode(NodeId.From("probe"), out var an) ? an?.NodeId.Value ?? "(null)" : "(missing)";
         h1.Dispose();
-        var end = probe.TryGetNode("probe", out _) ? "still-present" : "removed";
+        var end = probe.TryGetNode(NodeId.From("probe"), out _) ? "still-present" : "removed";
         Cli.TerminalHelper.WriteLine($"[G1-SELFTEST] after-replace={before} after-lifo-dispose={after} after-all-disposed={end}");
         Cli.TerminalHelper.WriteLine();
 
@@ -86,14 +86,14 @@ partial class Program {
             "selftest", "真机自检");
         var handle = Composition.Improvement.DeltaComposer.Compose(skeleton, [round]);
         FusionMax(handle.Current, out var currentMax);
-        var regA = probe.Register("fusion", (_, _) => new ProbeNode("reg-A"));
-        var regB = probe.Register("fusion", (_, _) => new ProbeNode("reg-B"));
+        var regA = probe.Register(NodeId.From("fusion"), (_, _) => new ProbeNode("reg-A"));
+        var regB = probe.Register(NodeId.From("fusion"), (_, _) => new ProbeNode("reg-B"));
         handle.Track(regA);
         handle.Track(regB);
-        var regBefore = probe.TryGetNode("fusion", out var fb) ? fb?.NodeId ?? "(null)" : "(missing)";
+        var regBefore = probe.TryGetNode(NodeId.From("fusion"), out var fb) ? fb?.NodeId.Value ?? "(null)" : "(missing)";
         handle.Dispose();
         FusionMax(handle.Current, out var restoredMax);
-        var regAfter = probe.TryGetNode("fusion", out _) ? "still-present" : "removed";
+        var regAfter = probe.TryGetNode(NodeId.From("fusion"), out _) ? "still-present" : "removed";
         Cli.TerminalHelper.WriteLine($"[T098-FUSION] current-max={currentMax} after-dispose-max={restoredMax} reg-before={regBefore} reg-after={regAfter} disposed={handle.IsDisposed}");
         Cli.TerminalHelper.WriteLine();
     }
@@ -133,7 +133,7 @@ partial class Program {
                     var metaText = meta is null
                         ? ""
                         : $" [meta v={meta.Version} deps={FormatMetaList(meta.Dependencies)} caps={FormatMetaList(meta.Capabilities)} req={FormatMetaList(meta.RequiredCapabilities)}]";
-                    Cli.TerminalHelper.WriteLine($"    - {node.Id} (priority={node.Priority}){flag}{metaText}{FormatGovernedTools(consumerConfig.Contract, node.Id)}");
+                    Cli.TerminalHelper.WriteLine($"    - {node.Id} (priority={node.Priority}){flag}{metaText}{FormatGovernedTools(consumerConfig.Contract, NodeId.From(node.Id))}");
                 }
             }
             if (!json) Cli.TerminalHelper.WriteLine();
@@ -242,10 +242,10 @@ partial class Program {
     /// <param name="contract">消费点契约。</param>
     /// <param name="nodeId">节点 ID。</param>
     /// <returns>形如 <c> [tools=4]</c> 的文本；不适用时为空串。</returns>
-    private static string FormatGovernedTools(string contract, string nodeId) {
+    private static string FormatGovernedTools(string contract, NodeId nodeId) {
         if (contract is not Abstractions.Composition.Profile.NodeContract.Capability)
             return "";
-        var governed = Composition.NodeRegistry.CapabilityToolCategories.GovernedToolCount(nodeId);
+        var governed = Composition.NodeRegistry.CapabilityToolCategories.GovernedToolCount(nodeId.Value);
         return governed > 0 ? $" [tools={governed}]" : "";
     }
 
@@ -255,7 +255,7 @@ partial class Program {
     /// <summary>G1 真机自检用的最小 INode 实现（只在 --dump-nodes debug 自检里构造）。</summary>
     private sealed class ProbeNode(string id) : Abstractions.Composition.INode {
         /// <summary>自检节点 ID。</summary>
-        public string NodeId { get; } = id;
+        public NodeId NodeId { get; } = NodeId.From(id);
 
         /// <summary>自检节点元数据（用唯一默认值）。</summary>
         public Abstractions.Composition.NodeMetadata Metadata { get; } = Abstractions.Composition.NodeMetadata.Unspecified;

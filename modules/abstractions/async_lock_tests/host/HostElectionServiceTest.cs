@@ -8,7 +8,7 @@ public class HostElectionServiceTest {
     [Fact]
     public async Task ProcessId_ReturnsCurrentPid() {
         await using var service = new HostElectionService(pipeName: $"test-pipe-{Guid.NewGuid():N}");
-        service.ProcessId.Should().Be(Environment.ProcessId.ToString());
+        service.ProcessId.Value.Should().Be(Environment.ProcessId.ToString());
     }
 
     [Fact]
@@ -20,7 +20,7 @@ public class HostElectionServiceTest {
 
         result.Role.Should().Be(ProcessRole.Host);
         result.IsNewlyElected.Should().BeTrue();
-        result.HostProcessId.Should().Be(service.ProcessId);
+        result.HostProcessId.Should().Be(service.ProcessId.Value);
     }
 
     [Fact]

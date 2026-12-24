@@ -52,7 +52,7 @@ public sealed class ConsumerTest {
         var nodes = await consumer.ResolveNodesAsync(registry, profile);
 
         nodes.Should().HaveCount(2);
-        nodes.Select(n => n.NodeId).Should().BeEquivalentTo(["node-a", "node-b"]);
+        nodes.Select(n => n.NodeId.Value).Should().BeEquivalentTo(["node-a", "node-b"]);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class ConsumerTest {
         var nodes = await consumer.ResolveNodesAsync(registry, profile);
 
         nodes.Should().HaveCount(1);
-        nodes[0].NodeId.Should().Be("cmd-a");
+        nodes[0].NodeId.Value.Should().Be("cmd-a");
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class ConsumerTest {
         var nodes = await consumer.ResolveNodesAsync(registry, profile);
 
         nodes.Should().HaveCount(2);
-        nodes.Select(n => n.NodeId).Should().BeEquivalentTo(["prompt-a", "prompt-b"]);
+        nodes.Select(n => n.NodeId.Value).Should().BeEquivalentTo(["prompt-a", "prompt-b"]);
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -94,7 +94,7 @@ public sealed class ConsumerTest {
     private static INodeRegistry MakeRegistry(params string[] nodeIds) {
         var nodes = new Dictionary<string, NodeEntry>(StringComparer.Ordinal);
         foreach (var id in nodeIds) {
-            nodes[id] = new NodeEntry(id, (_, _) => new TestNode(id));
+            nodes[id] = new NodeEntry(NodeId.From(id), (_, _) => new TestNode(NodeId.From(id)));
         }
         return new TestNodeRegistry(nodes);
     }
@@ -114,7 +114,7 @@ public sealed class ConsumerTest {
         }.ToFrozenDictionary());
         var registry = NodeRegistry.Build(new EmptyServiceProvider(), [
             new KeyValuePair<string, Func<IServiceProvider, NodeMetadata?, INode>>(
-                "injected-node", (_, meta) => new Node<object>("injected-node", new object(), meta))
+                "injected-node", (_, meta) => new Node<object>(NodeId.From("injected-node"), new object(), meta))
         ]);
 
         var nodes = await registry.GetNodesForConsumerAsync("pipeline", profile);
@@ -132,7 +132,7 @@ public sealed class ConsumerTest {
         // 已是 INode 的直接用；普通服务包装成 Node<T>（G4 的 metadata 注入链因此真正生效）。
         var catalog = new[] {
             new KeyValuePair<string, Func<IServiceProvider, object>>("pipeline-a:plain", _ => new object()),
-            new KeyValuePair<string, Func<IServiceProvider, object>>("pipeline-b:typed", _ => new TestNode("typed")),
+            new KeyValuePair<string, Func<IServiceProvider, object>>("pipeline-b:typed", _ => new TestNode(NodeId.From("typed"))),
         };
         var profile = new ResolvedProfile("test", new Dictionary<string, ResolvedConsumerConfig> {
             ["pipeline-a"] = new("pipeline-a", [
@@ -153,48 +153,48 @@ public sealed class ConsumerTest {
     [Fact]
     public void NodeRegistry_RegisterReturnsHandle_DisposeRollsBackInReverseOrder() {
         var registry = NodeRegistry.Build(new EmptyServiceProvider());
-        Assert.False(registry.TryGetNode("x", out _));
+        Assert.False(registry.TryGetNode(NodeId.From("x"), out _));
 
-        var first = registry.Register("x", (_, _) => new TestNode("first"));
-        Assert.True(registry.TryGetNode("x", out var n1));
+        var first = registry.Register(NodeId.From("x"), (_, _) => new TestNode(NodeId.From("first")));
+        Assert.True(registry.TryGetNode(NodeId.From("x"), out var n1));
         Assert.NotNull(n1);
-        Assert.Equal("first", n1.NodeId);
+        Assert.Equal("first", n1.NodeId.Value);
 
-        var second = registry.Register("x", (_, _) => new TestNode("second"));
-        Assert.True(registry.TryGetNode("x", out var n2));
+        var second = registry.Register(NodeId.From("x"), (_, _) => new TestNode(NodeId.From("second")));
+        Assert.True(registry.TryGetNode(NodeId.From("x"), out var n2));
         Assert.NotNull(n2);
-        Assert.Equal("second", n2.NodeId);
+        Assert.Equal("second", n2.NodeId.Value);
 
         // 逆序回滚：后注册的先 Dispose，恢复前一个工厂（不是简单清空）。
         second.Dispose();
-        Assert.True(registry.TryGetNode("x", out var n3));
+        Assert.True(registry.TryGetNode(NodeId.From("x"), out var n3));
         Assert.NotNull(n3);
-        Assert.Equal("first", n3.NodeId);
+        Assert.Equal("first", n3.NodeId.Value);
 
         first.Dispose();
-        Assert.False(registry.TryGetNode("x", out _));
+        Assert.False(registry.TryGetNode(NodeId.From("x"), out _));
     }
 
     [Fact]
     public void NodeRegistry_HandleReplace_UpdatesFactoryInPlace() {
         var registry = NodeRegistry.Build(new EmptyServiceProvider());
-        using var handle = registry.Register("y", (_, _) => new TestNode("original"));
+        using var handle = registry.Register(NodeId.From("y"), (_, _) => new TestNode(NodeId.From("original")));
 
-        handle.Replace((_, _) => new TestNode("replaced"));
-        Assert.True(registry.TryGetNode("y", out var node));
+        handle.Replace((_, _) => new TestNode(NodeId.From("replaced")));
+        Assert.True(registry.TryGetNode(NodeId.From("y"), out var node));
         Assert.NotNull(node);
-        Assert.Equal("replaced", node.NodeId);
+        Assert.Equal("replaced", node.NodeId.Value);
 
         // Replace 幂等于就地换工厂：Dispose 后节点应消失，不留副本。
         handle.Dispose();
-        Assert.False(registry.TryGetNode("y", out _));
+        Assert.False(registry.TryGetNode(NodeId.From("y"), out _));
     }
 
     [Fact]
     public async Task NodeRegistry_DynamicallyRegisteredNode_IsConsumedByProfile() {
         // 动态注册的 consumer 专属节点（完整 key）必须能被 GetNodesForConsumerAsync 消费。
         var registry = NodeRegistry.Build(new EmptyServiceProvider());
-        using var handle = registry.Register("probe-consumer:probe", (_, _) => new TestNode("dynamic"));
+        using var handle = registry.Register(NodeId.From("probe-consumer:probe"), (_, _) => new TestNode(NodeId.From("dynamic")));
         var profile = new ResolvedProfile("probe", new Dictionary<string, ResolvedConsumerConfig> {
             ["probe-consumer"] = new("probe-consumer", [
                 new ResolvedNodeEntry("probe", 0, null, FrozenDictionary<string, string>.Empty)
@@ -204,13 +204,13 @@ public sealed class ConsumerTest {
         var nodes = await registry.GetNodesForConsumerAsync("probe-consumer", profile);
 
         var node = Assert.Single(nodes);
-        Assert.Equal("dynamic", node.NodeId);
+        Assert.Equal("dynamic", node.NodeId.Value);
         handle.Dispose();
         Assert.Empty(await registry.GetNodesForConsumerAsync("probe-consumer", profile));
     }
 
-    private sealed class TestNode(string nodeId) : INode {
-        public string NodeId { get; } = nodeId;
+    private sealed class TestNode(NodeId nodeId) : INode {
+        public NodeId NodeId { get; } = nodeId;
         public NodeMetadata Metadata { get; } = NodeMetadata.Unspecified;
         public NodeState State { get; } = NodeState.Active;
     }
@@ -218,8 +218,8 @@ public sealed class ConsumerTest {
     private sealed class TestNodeRegistry(Dictionary<string, NodeEntry> nodes) : INodeRegistry {
         private readonly FrozenDictionary<string, NodeEntry> _nodes = nodes.ToFrozenDictionary(StringComparer.Ordinal);
 
-        public bool TryGetNode(string nodeId, [NotNullWhen(true)] out INode? node) {
-            if (_nodes.TryGetValue(nodeId, out var entry)) {
+        public bool TryGetNode(NodeId nodeId, [NotNullWhen(true)] out INode? node) {
+            if (_nodes.TryGetValue(nodeId.Value, out var entry)) {
                 node = entry.CreateNode(new EmptyServiceProvider());
                 return true;
             }
@@ -237,7 +237,7 @@ public sealed class ConsumerTest {
             return Task.FromResult<IReadOnlyList<INode>>(result);
         }
 
-        public RegistrationHandle Register(string nodeId, Func<IServiceProvider, NodeMetadata?, INode> factory) =>
+        public RegistrationHandle Register(NodeId nodeId, Func<IServiceProvider, NodeMetadata?, INode> factory) =>
             throw new NotSupportedException("测试替身不支持运行期注册");
 
         public Task<IReadOnlyList<T>> GetServicesForConsumerAsync<T>(

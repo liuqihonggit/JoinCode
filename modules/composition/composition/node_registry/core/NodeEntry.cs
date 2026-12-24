@@ -7,13 +7,13 @@ internal sealed class NodeEntry {
     private readonly Func<IServiceProvider, NodeMetadata?, INode> _factory;
     private INode? _cachedNode;
 
-    internal NodeEntry(string nodeId, Func<IServiceProvider, NodeMetadata?, INode> factory) {
+    internal NodeEntry(NodeId nodeId, Func<IServiceProvider, NodeMetadata?, INode> factory) {
         NodeId = nodeId;
         _factory = factory;
     }
 
     /// <summary>节点唯一标识</summary>
-    public string NodeId { get; }
+    public NodeId NodeId { get; }
 
     /// <summary>
     /// 从 DI 容器创建节点实例（首次创建后缓存，线程安全）。

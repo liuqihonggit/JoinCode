@@ -8,7 +8,7 @@ public static class AgentNotificationQueueExtensions {
     /// <param name="queue">通知队列</param>
     /// <param name="currentAgentId">当前消费方 AgentId；null 表示顶层消费者（排空所有目标桶）；非 null 时只消费广播桶 + 自己的桶</param>
     /// <returns>格式化后的通知文本（无通知时为空列表）</returns>
-    public static IReadOnlyList<string> DrainFormatted(this IAgentNotificationQueue queue, string? currentAgentId = null) {
+    public static IReadOnlyList<string> DrainFormatted(this IAgentNotificationQueue queue, AgentId? currentAgentId = null) {
         ArgumentNullException.ThrowIfNull(queue);
 
         var pending = queue.DequeueAll(currentAgentId);

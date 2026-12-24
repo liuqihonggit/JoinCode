@@ -102,7 +102,7 @@ public sealed partial class GoalEngine {
         CancellationToken ct,
         string? description = null,
         IReadOnlyList<ApiMessageDocument>? conversationSnapshot = null,
-        string? graphNodeId = null) {
+        NodeId? graphNodeId = null) {
         var serviceProvider = _deps.ServiceProvider
             ?? throw new InvalidOperationException("[GoalEngine] 缺少 IServiceProvider，无法执行目标回合");
         var agentService = serviceProvider.GetService<IAgentService>()

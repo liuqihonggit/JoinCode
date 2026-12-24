@@ -3,7 +3,7 @@ namespace JoinCode.Gui.WebHost;
 /// <summary>附件落盘记录（{receiptId}.json）</summary>
 internal sealed class DshAttachmentRecord {
     /// <summary>附件 ID</summary>
-    public string AttachmentId { get; set; } = "";
+    public AttachmentId AttachmentId { get; set; } = AttachmentId.Empty;
     /// <summary>文件名</summary>
     public string Name { get; set; } = "";
     /// <summary>媒体类型（四类图片）</summary>

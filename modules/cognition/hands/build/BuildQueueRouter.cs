@@ -34,7 +34,7 @@ public sealed class BuildQueueRouter : BuildQueueBase {
 
         workerCount = Math.Max(1, workerCount);
         for (var i = 0; i < workerCount; i++) {
-            var workerId = $"build-worker-{i}";
+            var workerId = WorkerId.From($"build-worker-{i}");
             await router.AddWorkerAsync(workerId, _ => {
                 var worker = new BuildWorker(
                     workerId, actuatorRegistry, fs, preventSleepService,
@@ -120,7 +120,7 @@ public sealed class BuildQueueRouter : BuildQueueBase {
             PendingCount = pendingCount,
             IsBuilding = buildingCount > 0,
             CurrentBuildId = currentBuild?.BuildId,
-            CurrentBuildAgentId = currentBuild is null ? null : currentBuild.Request.AgentId?.Value,
+            CurrentBuildAgentId = currentBuild is null ? null : currentBuild.Request.AgentId,
             RecentBuilds = _store.GetAllEntries()
                 .OrderByDescending(e => e.Request.SubmittedAt)
                 .Take(10)
@@ -158,7 +158,7 @@ internal sealed class BuildQueueRouterActor : RouterActor<BuildWorker.ICommand> 
 /// <summary>
 /// 编译事件 — 编译开始/完成/取消/失败事件,通过 OutputAsync 流输出。
 /// </summary>
-internal sealed record BuildEvent(BuildId BuildId, string WorkerId, BuildQueueEntryStatus Status, string? Message = null);
+internal sealed record BuildEvent(BuildId BuildId, WorkerId WorkerId, BuildQueueEntryStatus Status, string? Message = null);
 
 /// <summary>
 /// 编译 Worker — 单消费者 Actor,串行处理编译命令。
@@ -173,7 +173,7 @@ internal sealed class BuildWorker : ActorBase<BuildWorker.ICommand, BuildEvent> 
         TaskCompletionSource<BuildQueueResult> Tcs,
         CancellationToken BuildCt) : ICommand;
 
-    private readonly string _workerId;
+    private readonly WorkerId _workerId;
     private readonly ISystemActuatorRegistry _actuatorRegistry;
     private readonly IFileSystem _fs;
     private readonly IPreventSleepService? _preventSleepService;
@@ -186,7 +186,7 @@ internal sealed class BuildWorker : ActorBase<BuildWorker.ICommand, BuildEvent> 
     /// <param name="preventSleepService">防止休眠服务（可选）。</param>
     /// <param name="logger">日志记录器（可选）。</param>
     public BuildWorker(
-        string workerId,
+        WorkerId workerId,
         ISystemActuatorRegistry actuatorRegistry,
         IFileSystem fs,
         IPreventSleepService? preventSleepService = null,

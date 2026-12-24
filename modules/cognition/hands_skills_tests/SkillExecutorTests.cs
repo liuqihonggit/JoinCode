@@ -73,10 +73,10 @@ public class SkillExecutorTests {
     [Fact]
     public void StepResult_DefaultValues_ShouldBeSet() {
         var result = new StepResult {
-            StepId = "step1"
+            StepId = StepId.From("step1")
         };
 
-        result.StepId.Should().Be("step1");
+        result.StepId.Should().Be(StepId.From("step1"));
         result.IsSuccess.Should().BeFalse();
         result.Output.Should().BeNull();
         result.Error.Should().BeNull();

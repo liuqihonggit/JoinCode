@@ -21,7 +21,7 @@ public interface IAgentFactory {
         string? instruction = null,
 
         GoalId? goalId = null,
-        string? graphNodeId = null,
+        NodeId? graphNodeId = null,
         ObjectId sessionId = default,
         IChatContextManager? contextManager = null,
         string? customUniqueId = null);

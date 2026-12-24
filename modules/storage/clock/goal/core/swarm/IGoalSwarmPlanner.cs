@@ -28,7 +28,7 @@ public sealed class GoalSwarmPlan {
 /// <summary>蜂群计划中的单个子目标节点定义。</summary>
 public sealed class GoalSwarmPlannedNode {
     /// <summary>节点 ID（计划内唯一）</summary>
-    public required string NodeId { get; init; }
+    public required NodeId NodeId { get; init; }
     /// <summary>节点标题</summary>
     public required string Title { get; init; }
     /// <summary>子目标描述</summary>

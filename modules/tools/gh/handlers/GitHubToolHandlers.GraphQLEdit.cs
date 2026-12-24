@@ -49,7 +49,7 @@ public partial class GitHubToolHandlers {
     /// 查 Project items 找到匹配 contentNodeId 的 item ID — 用于 deleteProjectV2Item
     /// <para>返回 (Result, Error): Error 非 null=GraphQL 错误, Result 非 null=找到, 都 null=未找到</para>
     /// </summary>
-    private async Task<(string? Result, string? Error)> FindProjectItemIdAsync(IGitHubApiClient client, string projectId, string contentNodeId, CancellationToken ct) {
+    private async Task<(string? Result, string? Error)> FindProjectItemIdAsync(IGitHubApiClient client, string projectId, NodeId contentNodeId, CancellationToken ct) {
         var query = BuildGraphQL($"query{{node(id:\"{projectId}\"){{...on ProjectV2{{items(first:100){{nodes{{id content{{...on Issue{{id}} ...on PullRequest{{id}}}}}}}}}}}}}}");
         var result = await client.SendAsync(HttpMethod.Post, "graphql", query, ct: ct).ConfigureAwait(false);
         if (!result.Success) return (null, result.Error);
@@ -59,7 +59,7 @@ public partial class GitHubToolHandlers {
             var nodes = resp?.Data?.Node?.Items.Nodes;
             if (nodes is not null) {
                 foreach (var node in nodes) {
-                    if (node.Content?.Id == contentNodeId) return (node.Id, null);
+                    if (node.Content?.Id == contentNodeId.Value) return (node.Id, null);
                 }
             }
         } catch (Exception ex) { _logger?.LogWarning(ex, "解析 project items 失败"); }
@@ -69,7 +69,7 @@ public partial class GitHubToolHandlers {
     /// <summary>
     /// 按 title 添加 Issue/PR 到 Project v2 — 查 project ID 后调 addProjectV2ItemById
     /// </summary>
-    private async Task<(bool Success, string? Error)> AddToProjectByTitleAsync(IGitHubApiClient client, string owner, string contentNodeId, string projectTitle, CancellationToken ct) {
+    private async Task<(bool Success, string? Error)> AddToProjectByTitleAsync(IGitHubApiClient client, string owner, NodeId contentNodeId, string projectTitle, CancellationToken ct) {
         var (projectId, projError) = await FindProjectIdByTitleAsync(client, owner, projectTitle, ct).ConfigureAwait(false);
         if (projError is not null) return (false, projError);
         if (string.IsNullOrEmpty(projectId)) return (false, $"未找到项目 \"{projectTitle}\"。可能原因: ① Token 缺少 read:project scope（运行 gh auth refresh -s project 添加） ② 项目标题不存在 ③ 项目属于其他 organization");
@@ -83,7 +83,7 @@ public partial class GitHubToolHandlers {
     /// <summary>
     /// 按 title 从 Project v2 移除 Issue/PR — 查 project ID + item ID 后调 deleteProjectV2Item
     /// </summary>
-    private async Task<(bool Success, string? Error)> RemoveFromProjectByTitleAsync(IGitHubApiClient client, string owner, string contentNodeId, string projectTitle, CancellationToken ct) {
+    private async Task<(bool Success, string? Error)> RemoveFromProjectByTitleAsync(IGitHubApiClient client, string owner, NodeId contentNodeId, string projectTitle, CancellationToken ct) {
         var (projectId, projError) = await FindProjectIdByTitleAsync(client, owner, projectTitle, ct).ConfigureAwait(false);
         if (projError is not null) return (false, projError);
         if (string.IsNullOrEmpty(projectId)) return (false, $"未找到项目 \"{projectTitle}\"。可能原因: ① Token 缺少 read:project scope（运行 gh auth refresh -s project 添加） ② 项目标题不存在 ③ 项目属于其他 organization");

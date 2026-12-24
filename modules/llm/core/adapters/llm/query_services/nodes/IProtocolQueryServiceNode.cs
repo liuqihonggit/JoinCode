@@ -14,7 +14,7 @@ namespace Api.LLM.QueryServices.Nodes;
 /// </summary>
 public interface IProtocolQueryServiceNode {
     /// <summary>节点 ID（kebab-case，与 profile 声明一致）。</summary>
-    string NodeId { get; }
+    NodeId NodeId { get; }
 
     /// <summary>该节点承载的协议类型。</summary>
     ProtocolKind Kind { get; }

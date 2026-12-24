@@ -62,7 +62,7 @@ public interface IReasoningEngine {
     /// <summary>
     /// 增量重算 — 只重算受影响的子图
     /// </summary>
-    IReadOnlyList<ReasoningPayload> IncrementalRecompute(string changedNodeId);
+    IReadOnlyList<ReasoningPayload> IncrementalRecompute(NodeId changedNodeId);
 
     /// <summary>
     /// 获取视锥冲突检测结果

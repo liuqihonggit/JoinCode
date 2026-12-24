@@ -7,7 +7,7 @@ internal sealed class DshTerminalResizeArgs {
     /// <summary>终端 ID</summary>
     public string Id { get; set; } = "";
     /// <summary>写权限 attachment</summary>
-    public string AttachmentId { get; set; } = "";
+    public AttachmentId AttachmentId { get; set; } = AttachmentId.Empty;
     /// <summary>列数</summary>
     public int Cols { get; set; }
     /// <summary>行数</summary>

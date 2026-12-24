@@ -11,7 +11,7 @@ namespace Core.Agents;
 /// </summary>
 public interface IAgentRoleNode {
     /// <summary>节点 ID（kebab-case，如 executor-code）。</summary>
-    string NodeId { get; }
+    NodeId NodeId { get; }
 
     /// <summary>该节点对应的角色档案。</summary>
     AgentRoleProfile Profile { get; }

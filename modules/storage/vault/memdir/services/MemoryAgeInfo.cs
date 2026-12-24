@@ -7,7 +7,7 @@ public sealed record MemoryAgeInfo {
     /// <summary>
     /// 记忆ID
     /// </summary>
-    public required string MemoryId { get; init; }
+    public required MemoryId MemoryId { get; init; }
 
     /// <summary>
     /// 创建时间

@@ -7,5 +7,5 @@ internal sealed class DshTerminalFollowArgs {
     /// <summary>终端 ID</summary>
     public string Id { get; set; } = "";
     /// <summary>本次 attachment 标识（取得写权限）</summary>
-    public string AttachmentId { get; set; } = "";
+    public AttachmentId AttachmentId { get; set; } = AttachmentId.Empty;
 }

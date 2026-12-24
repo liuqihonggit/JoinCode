@@ -58,7 +58,7 @@ public sealed partial class TeammateInitService : ServiceEntity, ITeammateInitSe
             TeamDescription = team.Description,
             OtherMembers = otherMembers,
             CoordinatorId = otherMembers.FirstOrDefault(),
-            LeadAgentId = team.LeadAgentId?.Value,
+            LeadAgentId = team.LeadAgentId,
             AllowedPaths = allowedPaths
         };
     }
@@ -119,8 +119,8 @@ public sealed partial class TeammateInitService : ServiceEntity, ITeammateInitSe
                 TeammateInitJsonContext.Default.TeammateIdleNotification);
 
             var message = new CoordinatorAgentMessage {
-                FromAgentId = agentId.Value,
-                ToAgentId = AgentRole.Coordinator.ToValue(),
+                FromAgentId = agentId,
+                ToAgentId = AgentId.From(AgentRole.Coordinator.ToValue()),
                 MessageType = JoinCode.Abstractions.Models.Agent.TeammateMessageType.IdleNotification.ToString(),
                 Content = serialized
             };

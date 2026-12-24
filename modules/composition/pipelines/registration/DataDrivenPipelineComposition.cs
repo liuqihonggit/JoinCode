@@ -81,7 +81,7 @@ public static partial class DataDrivenPipelineComposition {
     private static readonly FrozenDictionary<string, Func<IServiceProvider, ResolvedProfile, IMiddleware<QueryMiddlewareContext>>> QueryParameterFactories =
         new Dictionary<string, Func<IServiceProvider, ResolvedProfile, IMiddleware<QueryMiddlewareContext>>>(StringComparer.Ordinal) {
             ["crash-snapshot-mw"] = (sp, profile) => CreateCrashSnapshot<QueryMiddlewareContext>(sp, QueryConsumerId, profile),
-            [QueryRateLimitNodeId] = (sp, profile) => CreateRateLimit<QueryMiddlewareContext>(sp, QueryConsumerId, QueryRateLimitNodeId, 60, 60, profile),
+            [QueryRateLimitNodeId] = (sp, profile) => CreateRateLimit<QueryMiddlewareContext>(sp, QueryConsumerId, NodeId.From(QueryRateLimitNodeId), 60, 60, profile),
         }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>组装查询链，并在 profile 切换时原子重建中间件委托，不替换引擎。</summary>
@@ -205,7 +205,7 @@ public static partial class DataDrivenPipelineComposition {
             var configuredMiddleware = resolveConfiguredNode?.Invoke(nodeEntry);
             if (configuredMiddleware is not null) {
                 result.Add(configuredMiddleware);
-            } else if (resolver.TryResolve<TMiddleware>(consumerId, nodeEntry.Id, sp, out var middleware)) {
+            } else if (resolver.TryResolve<TMiddleware>(consumerId, NodeId.From(nodeEntry.Id), sp, out var middleware)) {
                 result.Add(middleware);
             } else {
                 // TASK100 S8（§24.2 / C2）：过去这里只记一条 Warning 就把中间件静默跳过 ——
@@ -228,12 +228,12 @@ public static partial class DataDrivenPipelineComposition {
 
     /// <summary>从 ResolvedProfile 中获取指定消费点中某个节点的 config 字段</summary>
     private static IReadOnlyDictionary<string, string> GetNodeConfig(
-        ResolvedProfile profile, string consumerId, string nodeId) {
+        ResolvedProfile profile, string consumerId, NodeId nodeId) {
         if (!profile.Consumers.TryGetValue(consumerId, out var consumerConfig))
             return FrozenDictionary<string, string>.Empty;
 
         foreach (var node in consumerConfig.Nodes) {
-            if (node.Id == nodeId)
+            if (node.Id == nodeId.Value)
                 return node.Config;
         }
 
@@ -242,7 +242,7 @@ public static partial class DataDrivenPipelineComposition {
 
     /// <summary>从 YAML config 读取 pipeline-name，带默认值回退</summary>
     private static string GetPipelineName(ResolvedProfile profile, string consumerId) {
-        var config = GetNodeConfig(profile, consumerId, "crash-snapshot-mw");
+        var config = GetNodeConfig(profile, consumerId, NodeId.From("crash-snapshot-mw"));
         return config.GetValueOrDefault("pipeline-name", consumerId);
     }
 
@@ -278,20 +278,20 @@ public static partial class DataDrivenPipelineComposition {
     }
 
     /// <summary>从 YAML config 读取 int 参数，带默认值回退</summary>
-    private static int GetConfigInt(ResolvedProfile profile, string consumerId, string nodeId, string key, int defaultValue) {
+    private static int GetConfigInt(ResolvedProfile profile, string consumerId, NodeId nodeId, string key, int defaultValue) {
         var config = GetNodeConfig(profile, consumerId, nodeId);
         return config.TryGetValue(key, out var value) && int.TryParse(value, out var result) ? result : defaultValue;
     }
 
     /// <summary>从 YAML config 读取秒数并转为 TimeSpan，带默认值回退</summary>
-    private static TimeSpan GetConfigSeconds(ResolvedProfile profile, string consumerId, string nodeId, string key, int defaultSeconds) {
+    private static TimeSpan GetConfigSeconds(ResolvedProfile profile, string consumerId, NodeId nodeId, string key, int defaultSeconds) {
         var seconds = GetConfigInt(profile, consumerId, nodeId, key, defaultSeconds);
         return TimeSpan.FromSeconds(seconds);
     }
 
     /// <summary>创建 FixedTimeoutMiddleware 实例，timeout 从 YAML config 读取</summary>
     internal static FixedTimeoutMiddleware<TContext> CreateTimeout<TContext>(
-        IServiceProvider sp, string consumerId, string nodeId, int defaultSeconds) {
+        IServiceProvider sp, string consumerId, NodeId nodeId, int defaultSeconds) {
         var profile = sp.GetRequiredService<IProfileManager>().Current;
         var timeout = GetConfigSeconds(profile, consumerId, nodeId, "timeout-seconds", defaultSeconds);
         return new FixedTimeoutMiddleware<TContext>(timeout);
@@ -299,7 +299,7 @@ public static partial class DataDrivenPipelineComposition {
 
     /// <summary>创建 FixedRateLimitMiddleware 实例，参数从 YAML config 读取</summary>
     internal static FixedRateLimitMiddleware<TContext> CreateRateLimit<TContext>(
-        IServiceProvider sp, string consumerId, string nodeId, int defaultMaxRequests, int defaultWindowSeconds,
+        IServiceProvider sp, string consumerId, NodeId nodeId, int defaultMaxRequests, int defaultWindowSeconds,
         ResolvedProfile? profile = null) {
         profile ??= sp.GetRequiredService<IProfileManager>().Current;
         var maxRequests = GetConfigInt(profile, consumerId, nodeId, "max-requests", defaultMaxRequests);
@@ -309,7 +309,7 @@ public static partial class DataDrivenPipelineComposition {
 
     /// <summary>创建 FixedStreamRateLimitMiddleware 实例，参数从 YAML config 读取</summary>
     internal static FixedStreamRateLimitMiddleware<TContext, TEvent> CreateStreamRateLimit<TContext, TEvent>(
-        IServiceProvider sp, string consumerId, string nodeId, int defaultMaxRequests, int defaultWindowSeconds) {
+        IServiceProvider sp, string consumerId, NodeId nodeId, int defaultMaxRequests, int defaultWindowSeconds) {
         var profile = sp.GetRequiredService<IProfileManager>().Current;
         var maxRequests = GetConfigInt(profile, consumerId, nodeId, "max-requests", defaultMaxRequests);
         var window = GetConfigSeconds(profile, consumerId, nodeId, "window-seconds", defaultWindowSeconds);
@@ -318,7 +318,7 @@ public static partial class DataDrivenPipelineComposition {
 
     /// <summary>创建 FixedRetryMiddleware 实例，maxRetries 从 YAML config 读取</summary>
     internal static FixedRetryMiddleware<TContext> CreateRetry<TContext>(
-        IServiceProvider sp, string consumerId, string nodeId, int defaultMaxRetries,
+        IServiceProvider sp, string consumerId, NodeId nodeId, int defaultMaxRetries,
         Func<Exception, bool> shouldRetry) {
         var profile = sp.GetRequiredService<IProfileManager>().Current;
         var maxRetries = GetConfigInt(profile, consumerId, nodeId, "max-retries", defaultMaxRetries);
@@ -327,7 +327,7 @@ public static partial class DataDrivenPipelineComposition {
 
     /// <summary>创建 FixedCircuitBreakerMiddleware 实例，参数从 YAML config 读取</summary>
     internal static FixedCircuitBreakerMiddleware<TContext> CreateCircuitBreaker<TContext>(
-        IServiceProvider sp, string consumerId, string nodeId,
+        IServiceProvider sp, string consumerId, NodeId nodeId,
         int defaultFailureThreshold, int defaultOpenDurationSeconds) {
         var profile = sp.GetRequiredService<IProfileManager>().Current;
         var failureThreshold = GetConfigInt(profile, consumerId, nodeId, "failure-threshold", defaultFailureThreshold);

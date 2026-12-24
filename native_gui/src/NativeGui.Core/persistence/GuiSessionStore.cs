@@ -227,8 +227,8 @@ public sealed class GuiSessionStore {
     private string GetSessionPath(string sessionId) => _fs.CombinePath(_sessionsDir, sessionId, "gui.json");
 
     /// <summary>枚举主会话的子会话(subagents/agent-xxx/) — 用目录名作子会话Id</summary>
-    public IReadOnlyList<SubSessionSummary> ListSubSessions(string parentSessionId) {
-        var subAgentsDir = _fs.CombinePath(_sessionsDir, parentSessionId, "subagents");
+    public IReadOnlyList<SubSessionSummary> ListSubSessions(SessionId parentSessionId) {
+        var subAgentsDir = _fs.CombinePath(_sessionsDir, parentSessionId.Value, "subagents");
         if (!_fs.DirectoryExists(subAgentsDir))
             return [];
         var result = new List<SubSessionSummary>();

@@ -13,7 +13,7 @@ public sealed class HotFileWatchdogTests
     }
 
     private static FileModifyIntent MakeIntent(string path, ModifyIntent intent, string workerId) =>
-        new() { FilePath = path, Intent = intent, WorkerId = workerId, ReportedAt = DateTimeOffset.UtcNow };
+        new() { FilePath = path, Intent = intent, WorkerId = WorkerId.From(workerId), ReportedAt = DateTimeOffset.UtcNow };
 
     [Fact]
     public void CheckChange_NormalFile_NoAlert()
@@ -37,7 +37,7 @@ public sealed class HotFileWatchdogTests
     [Fact]
     public async Task CheckChange_HotFileReported_NoAlert()
     {
-        await _collector.ReportAsync("w1", [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
+        await _collector.ReportAsync(WorkerId.From("w1"), [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w1")]);
 
         _sut.TryGetChange("src/Abstractions/IFoo.cs", "w1", out var alert).Should().BeFalse("已上报意图不告警");
         alert.Should().BeNull();
@@ -53,7 +53,7 @@ public sealed class HotFileWatchdogTests
     [Fact]
     public async Task CheckChange_HotFileReportedByOtherWorker_StillNoAlert()
     {
-        await _collector.ReportAsync("w2", [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w2")]);
+        await _collector.ReportAsync(WorkerId.From("w2"), [MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange, "w2")]);
 
         _sut.TryGetChange("src/Abstractions/IFoo.cs", "w1", out var alert).Should().BeFalse("已有上报记录（不论谁报的）不告警");
         alert.Should().BeNull();

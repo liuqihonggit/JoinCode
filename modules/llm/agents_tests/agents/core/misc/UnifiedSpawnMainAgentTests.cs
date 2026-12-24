@@ -51,7 +51,7 @@ public sealed class UnifiedSpawnMainAgentTests {
         var originalAgent = ctx.Agent;
         await mw.InvokeAsync(ctx, NoopNext, default);
 
-        lifecycleManager.Verify(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions?>(), It.IsAny<CancellationToken>()), Times.Never);
+        lifecycleManager.Verify(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions?>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()), Times.Never);
         Assert.Same(originalAgent, ctx.Agent);
     }
 

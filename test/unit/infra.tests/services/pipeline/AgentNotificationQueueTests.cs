@@ -20,11 +20,11 @@ public sealed class AgentNotificationQueueTests {
     [Fact]
     public async Task DequeueAll_WithAgentId_FiltersByTarget() {
         await using var queue = new AgentNotificationQueue();
-        queue.Enqueue("agent-1", "notification-for-1");
-        queue.Enqueue("agent-2", "notification-for-2");
+        queue.Enqueue(AgentId.From("agent-1"), "notification-for-1");
+        queue.Enqueue(AgentId.From("agent-2"), "notification-for-2");
         queue.Enqueue(null, "notification-for-main");
 
-        var results = queue.DequeueAll("agent-1");
+        var results = queue.DequeueAll(AgentId.From("agent-1"));
         results.Should().HaveCount(2);
         results.Should().Contain(n => n.Xml == "notification-for-1");
         results.Should().Contain(n => n.Xml == "notification-for-main");
@@ -50,25 +50,25 @@ public sealed class AgentNotificationQueueTests {
     [Fact]
     public async Task DequeueAll_ForOneAgent_DoesNotDropOtherAgentsNotifications() {
         await using var queue = new AgentNotificationQueue();
-        queue.Enqueue("agent-1", "notification-for-1");
-        queue.Enqueue("agent-2", "notification-for-2");
+        queue.Enqueue(AgentId.From("agent-1"), "notification-for-1");
+        queue.Enqueue(AgentId.From("agent-2"), "notification-for-2");
 
-        queue.DequeueAll("agent-1").Should().ContainSingle(n => n.Xml == "notification-for-1");
+        queue.DequeueAll(AgentId.From("agent-1")).Should().ContainSingle(n => n.Xml == "notification-for-1");
 
-        var forAgent2 = queue.DequeueAll("agent-2");
+        var forAgent2 = queue.DequeueAll(AgentId.From("agent-2"));
         forAgent2.Should().ContainSingle(n => n.Xml == "notification-for-2");
     }
 
     [Fact]
     public async Task DequeueAll_ForMainAgentId_DoesNotDrainOtherAgentsNotifications() {
         await using var queue = new AgentNotificationQueue();
-        queue.Enqueue("main", "notification-for-main");
-        queue.Enqueue("agent-1", "notification-for-1");
+        queue.Enqueue(AgentId.From("main"), "notification-for-main");
+        queue.Enqueue(AgentId.From("agent-1"), "notification-for-1");
 
-        var forMain = queue.DequeueAll("main");
+        var forMain = queue.DequeueAll(AgentId.From("main"));
         forMain.Should().ContainSingle(n => n.Xml == "notification-for-main");
 
-        queue.DequeueAll("agent-1").Should().ContainSingle(n => n.Xml == "notification-for-1");
+        queue.DequeueAll(AgentId.From("agent-1")).Should().ContainSingle(n => n.Xml == "notification-for-1");
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class AgentNotificationQueueTests {
         forMain.Should().HaveCount(1);
 
         queue.Enqueue(null, "another-main");
-        var forAgent = queue.DequeueAll("any-agent");
+        var forAgent = queue.DequeueAll(AgentId.From("any-agent"));
         forAgent.Should().HaveCount(1);
     }
 

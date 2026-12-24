@@ -116,7 +116,7 @@ public sealed class ToolTimeoutNotifierTests {
         var target = new StaticWakeTarget(running: false);
         waker.Register(SessionId.From("s-42"), target);
         var notifier = new ToolTimeoutNotifier(mailbox, waker: waker);
-        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = SessionId.From("s-42"), BackgroundTaskId = "local_bash_abc" };
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = SessionId.From("s-42"), BackgroundTaskId = TaskId.From("local_bash_abc") };
 
         await notifier.NotifyKillAsync(info);
 
@@ -161,7 +161,7 @@ public sealed class ToolTimeoutNotifierTests {
         var target = new StaticWakeTarget(running: false);
         waker.Register(SessionId.From("s-42"), target);
         var notifier = new ToolTimeoutNotifier(new SteerInputMailbox(), waker: waker);
-        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = SessionId.From("s-42"), BackgroundTaskId = "local_bash_abc" };
+        var info = TimeoutInfo("bash:dotnet build", 4242) with { SessionId = SessionId.From("s-42"), BackgroundTaskId = TaskId.From("local_bash_abc") };
 
         await notifier.NotifyHardLimitAsync(info);
 

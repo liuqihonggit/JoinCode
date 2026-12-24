@@ -30,7 +30,7 @@ public sealed record AgentCreateContext {
     public GoalId? GoalId { get; init; }
 
     /// <summary>图节点 ID。</summary>
-    public string? GraphNodeId { get; init; }
+    public NodeId? GraphNodeId { get; init; }
 
     /// <summary>会话 ID。</summary>
     public ObjectId SessionId { get; init; }

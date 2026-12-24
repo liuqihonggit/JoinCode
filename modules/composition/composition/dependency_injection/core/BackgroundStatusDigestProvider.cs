@@ -246,7 +246,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     private int CollectToolProcessEntries(List<DigestEntry> entries, HashSet<string> shellTaskIds, int seq) {
         if (_toolMap is null) return seq;
         foreach (var info in _toolMap.GetAll().Values.OrderBy(i => i.StartTime)) {
-            if (info.BackgroundTaskId is { Length: > 0 } taskId && shellTaskIds.Contains(taskId)) continue;
+            if (info.BackgroundTaskId is { IsEmpty: false } taskId && shellTaskIds.Contains(taskId.Value)) continue;
             if (JccFeatureFlags.BuildSingleEntryEnabled && BuildCommandDetector.IsBuildCommand(info.Command)) continue;
             entries.Add(new DigestEntry(KeyOrFallback(info.WaitKey, $"process:{info.ProcessId}"),
                 string.IsNullOrWhiteSpace(info.Subject) ? WaitTarget.TruncateTail(info.ToolName) : info.Subject,

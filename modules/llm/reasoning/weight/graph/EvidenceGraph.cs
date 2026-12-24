@@ -32,7 +32,7 @@ public sealed class EvidenceGraphEdge {
     /// <summary>
     /// 目标节点标识
     /// </summary>
-    public required string TargetId { get; init; }
+    public required TargetId TargetId { get; init; }
 
     /// <summary>
     /// 关系强度，默认 1.0
@@ -50,7 +50,7 @@ public sealed class EvidenceGraphEdge {
 /// </summary>
 public sealed class EvidenceGraph {
     private ImmutableHamT<string, EvidenceGraphNode> _nodes = ImmutableHamT<string, EvidenceGraphNode>.Empty;
-    private ImmutableHamT<(string SourceId, string TargetId), EvidenceGraphEdge> _edges = ImmutableHamT<(string SourceId, string TargetId), EvidenceGraphEdge>.Empty;
+    private ImmutableHamT<(string SourceId, TargetId TargetId), EvidenceGraphEdge> _edges = ImmutableHamT<(string SourceId, TargetId TargetId), EvidenceGraphEdge>.Empty;
     private readonly EvidenceWeightCalculator _calculator = new();
 
     /// <summary>
@@ -87,7 +87,7 @@ public sealed class EvidenceGraph {
     /// <summary>
     /// 添加边
     /// </summary>
-    public void AddEdge(string sourceId, string targetId, double strength = 1.0, string? label = null) {
+    public void AddEdge(string sourceId, TargetId targetId, double strength = 1.0, string? label = null) {
         var edge = new EvidenceGraphEdge {
             SourceId = sourceId,
             TargetId = targetId,
@@ -111,7 +111,7 @@ public sealed class EvidenceGraph {
             var newWeights = new Dictionary<string, double>();
 
             foreach (var node in nodesSnapshot.Values) {
-                var neighborMessages = GetNeighbors(node.EvidenceId)
+                var neighborMessages = GetNeighbors(NodeId.From(node.EvidenceId))
                     .Select(n => n.CurrentWeight * GetEdgeStrength(node.EvidenceId, n.EvidenceId))
                     .ToList();
 
@@ -131,8 +131,8 @@ public sealed class EvidenceGraph {
     /// <summary>
     /// 获取节点信任评分 — 基础权重 + 图结构影响
     /// </summary>
-    public double GetNodeTrustScore(string nodeId) {
-        if (!_nodes.TryGetValue(nodeId, out var node)) return 0;
+    public double GetNodeTrustScore(NodeId nodeId) {
+        if (!_nodes.TryGetValue(nodeId.Value, out var node)) return 0;
 
         var baseWeight = node.InitialWeight;
         var graphBoost = CalculateGraphCentrality(nodeId);
@@ -151,12 +151,12 @@ public sealed class EvidenceGraph {
     /// </summary>
     public EvidenceGraphEdge[] GetAllEdges() => _edges.Values.ToArray();
 
-    private List<EvidenceGraphNode> GetNeighbors(string nodeId) {
+    private List<EvidenceGraphNode> GetNeighbors(NodeId nodeId) {
         var edgesSnapshot = _edges;
         var nodesSnapshot = _nodes;
         var neighborIds = edgesSnapshot.Values
-            .Where(e => e.SourceId == nodeId || e.TargetId == nodeId)
-            .Select(e => e.SourceId == nodeId ? e.TargetId : e.SourceId)
+            .Where(e => e.SourceId == nodeId.Value || e.TargetId.Value == nodeId.Value)
+            .Select(e => e.SourceId == nodeId.Value ? e.TargetId.Value : e.SourceId)
             .ToHashSet();
 
         return neighborIds
@@ -167,22 +167,22 @@ public sealed class EvidenceGraph {
 
     internal double GetEdgeStrength(string fromId, string toId) {
         var edges = _edges;
-        if (edges.TryGetValue((fromId, toId), out var edge))
+        if (edges.TryGetValue((fromId, TargetId.From(toId)), out var edge))
             return edge.RelationshipStrength;
-        if (edges.TryGetValue((toId, fromId), out var reverseEdge))
+        if (edges.TryGetValue((toId, TargetId.From(fromId)), out var reverseEdge))
             return reverseEdge.RelationshipStrength;
         return 1.0;
     }
 
-    internal double CalculateGraphCentrality(string nodeId) {
+    internal double CalculateGraphCentrality(NodeId nodeId) {
         var edges = _edges;
         var nodes = _nodes;
-        var inDegree = edges.Values.Count(e => e.TargetId == nodeId);
-        var outDegree = edges.Values.Count(e => e.SourceId == nodeId);
+        var inDegree = edges.Values.Count(e => e.TargetId.Value == nodeId.Value);
+        var outDegree = edges.Values.Count(e => e.SourceId == nodeId.Value);
         return nodes.Count > 0 ? (inDegree + outDegree) / (double)nodes.Count : 0;
     }
 
-    internal double CalculateNeighborConsensus(string nodeId) {
+    internal double CalculateNeighborConsensus(NodeId nodeId) {
         var neighbors = GetNeighbors(nodeId);
         if (neighbors.Count == 0) return 0;
 

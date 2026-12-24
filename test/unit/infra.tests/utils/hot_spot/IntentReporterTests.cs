@@ -15,19 +15,19 @@ public sealed class IntentReporterTests
     }
 
     private static FileModifyIntent MakeIntent(string path, ModifyIntent intent, string workerId = "w1", MailMarker marker = MailMarker.None) =>
-        new() { FilePath = path, Intent = intent, WorkerId = workerId, ReportedAt = DateTimeOffset.UtcNow, Marker = marker };
+        new() { FilePath = path, Intent = intent, WorkerId = WorkerId.From(workerId), ReportedAt = DateTimeOffset.UtcNow, Marker = marker };
 
     [Fact]
     public async Task ReportModifyIntentsAsync_HotFileContractChange_ShouldSendMailToCaptain()
     {
         var intent = MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange);
 
-        await _sut.ReportModifyIntentsAsync("w1", "captain", [intent]);
+        await _sut.ReportModifyIntentsAsync(WorkerId.From("w1"), AgentId.From("captain"), [intent]);
 
         _mailbox.SentMessages.Should().HaveCount(1);
         var msg = _mailbox.SentMessages[0];
-        msg.FromAgentId.Should().Be("w1");
-        msg.ToAgentId.Should().Be("captain");
+        msg.FromAgentId.Value.Should().Be("w1");
+        msg.ToAgentId.Value.Should().Be("captain");
         msg.StructuredType.Should().Be(TeammateMessageType.IntentReport);
         msg.Content.Should().Contain("IFoo.cs");
     }
@@ -37,7 +37,7 @@ public sealed class IntentReporterTests
     {
         var intent = MakeIntent("src/utils/helper.cs", ModifyIntent.ContractChange);
 
-        await _sut.ReportModifyIntentsAsync("w1", "captain", [intent]);
+        await _sut.ReportModifyIntentsAsync(WorkerId.From("w1"), AgentId.From("captain"), [intent]);
 
         _mailbox.SentMessages.Should().BeEmpty("非热文件不上报邮箱");
         _collector.GetIntents("src/utils/helper.cs").Should().HaveCount(1, "但仍收集到IntentCollector");
@@ -48,7 +48,7 @@ public sealed class IntentReporterTests
     {
         var intent = MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.InternalChange);
 
-        await _sut.ReportModifyIntentsAsync("w1", "captain", [intent]);
+        await _sut.ReportModifyIntentsAsync(WorkerId.From("w1"), AgentId.From("captain"), [intent]);
 
         _mailbox.SentMessages.Should().BeEmpty("内部修改不上报邮箱");
         _collector.GetIntents("src/Abstractions/IFoo.cs").Should().HaveCount(1, "但仍收集到IntentCollector");
@@ -65,7 +65,7 @@ public sealed class IntentReporterTests
             MakeIntent("src/Abstractions/IBaz.cs", ModifyIntent.InternalChange)
         };
 
-        await _sut.ReportModifyIntentsAsync("w1", "captain", intents);
+        await _sut.ReportModifyIntentsAsync(WorkerId.From("w1"), AgentId.From("captain"), intents);
 
         _mailbox.SentMessages.Should().HaveCount(1, "只有2个热文件契约改合并为1条消息");
         _mailbox.SentMessages[0].Content.Should().Contain("IFoo.cs");
@@ -77,7 +77,7 @@ public sealed class IntentReporterTests
     [Fact]
     public async Task ReportModifyIntentsAsync_EmptyIntents_ShouldNotSendMail()
     {
-        await _sut.ReportModifyIntentsAsync("w1", "captain", []);
+        await _sut.ReportModifyIntentsAsync(WorkerId.From("w1"), AgentId.From("captain"), []);
 
         _mailbox.SentMessages.Should().BeEmpty();
     }
@@ -85,14 +85,14 @@ public sealed class IntentReporterTests
     [Fact]
     public async Task ReportModifyIntentsAsync_NullWorkerId_ShouldThrow()
     {
-        var act = () => _sut.ReportModifyIntentsAsync("", "captain", [MakeIntent("a.cs", ModifyIntent.ContractChange)]);
+        var act = () => _sut.ReportModifyIntentsAsync(WorkerId.From(""), AgentId.From("captain"), [MakeIntent("a.cs", ModifyIntent.ContractChange)]);
         await act.Should().ThrowAsync<ArgumentException>();
     }
 
     [Fact]
     public async Task ReportModifyIntentsAsync_PayloadContainsFilesList()
     {
-        await _sut.ReportModifyIntentsAsync("w1", "captain", [
+        await _sut.ReportModifyIntentsAsync(WorkerId.From("w1"), AgentId.From("captain"), [
             MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange),
             MakeIntent("src/Abstractions/IBar.cs", ModifyIntent.ContractChange)
         ]);
@@ -108,7 +108,7 @@ public sealed class IntentReporterTests
     {
         var intent = MakeIntent("tests/Foo.test.cs", ModifyIntent.ContractChange, marker: MailMarker.TestFileConflict);
 
-        await _sut.ReportModifyIntentsAsync("w1", "captain", [intent]);
+        await _sut.ReportModifyIntentsAsync(WorkerId.From("w1"), AgentId.From("captain"), [intent]);
 
         _mailbox.SentMessages.Should().BeEmpty("测试文件冲突走延迟不走实时");
         var pending = _deferredMail.GetPending(AgentId.From("captain"));
@@ -123,7 +123,7 @@ public sealed class IntentReporterTests
     {
         var intent = MakeIntent("config.json", ModifyIntent.ContractChange, marker: MailMarker.ResourceRefChange);
 
-        await _sut.ReportModifyIntentsAsync("w1", "captain", [intent]);
+        await _sut.ReportModifyIntentsAsync(WorkerId.From("w1"), AgentId.From("captain"), [intent]);
 
         var pending = _deferredMail.GetPending(AgentId.From("captain"));
         pending.Should().HaveCount(1);
@@ -135,7 +135,7 @@ public sealed class IntentReporterTests
     {
         var intent = MakeIntent("src/Abstractions/IFoo.cs", ModifyIntent.ContractChange);
 
-        await _sut.ReportModifyIntentsAsync("w1", "captain", [intent]);
+        await _sut.ReportModifyIntentsAsync(WorkerId.From("w1"), AgentId.From("captain"), [intent]);
 
         _mailbox.SentMessages.Should().HaveCount(1, "热文件契约改实时通知");
         _deferredMail.GetPending(AgentId.From("captain")).Should().BeEmpty("无中低标记不延迟");
@@ -146,7 +146,7 @@ public sealed class IntentReporterTests
     {
         var intent = MakeIntent("tests/config.test.json", ModifyIntent.ContractChange, marker: MailMarker.TestFileConflict | MailMarker.ResourceRefChange);
 
-        await _sut.ReportModifyIntentsAsync("w1", "captain", [intent]);
+        await _sut.ReportModifyIntentsAsync(WorkerId.From("w1"), AgentId.From("captain"), [intent]);
 
         var pending = _deferredMail.GetPending(AgentId.From("captain"));
         pending.Should().HaveCount(1, "一个 intent 投递一封延迟邮件");

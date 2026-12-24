@@ -370,7 +370,7 @@ public interface IJccChatSession : IAsyncDisposable {
         => Task.FromResult<string?>(null);
 
     /// <summary>获取主会话的子会话列表（fork 子代理，需求11 树形展示）。默认不支持（返回空）</summary>
-    Task<IReadOnlyList<SubSessionInfo>> GetSubSessionsAsync(string parentSessionId, CancellationToken cancellationToken = default)
+    Task<IReadOnlyList<SubSessionInfo>> GetSubSessionsAsync(SessionId parentSessionId, CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<SubSessionInfo>>([]);
 
     /// <summary>
@@ -426,7 +426,7 @@ public interface IJccChatSession : IAsyncDisposable {
 }
 
 /// <summary>子会话信息 — 供 GUI 树形展示（需求11）</summary>
-public sealed record SubSessionInfo(string Id, string ParentSessionId, string Title, string State, string? WorktreePath);
+public sealed record SubSessionInfo(string Id, SessionId ParentSessionId, string Title, string State, string? WorktreePath);
 
 /// <summary>
 /// 灌入引擎的对话历史条目 — 角色与正文成对出现，替代 <c>(MessageRole, string)</c> 元组。

@@ -221,7 +221,7 @@ public static class ApplicationBuilder {
             ForceInteractive = result.ForceInteractive,
             DebugLog = result.DebugLog,
             ContinueSession = result.Continue,
-            ResumeSessionId = result.Resume,
+            ResumeSessionId = result.Resume is { } resume ? SessionId.From(resume) : null,
             PermissionMode = result.PermissionMode,
             DangerouslySkipPermissions = result.DangerouslySkipPermissions,
             Tools = new ToolFilter {

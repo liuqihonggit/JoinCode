@@ -436,7 +436,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     /// 按名称查找运行中子代理的 ID — O(1) 字典查找
     /// 匹配键: DisplayName → Name → Description → Id（均精确匹配，大小写不敏感）
     /// </summary>
-    public Task<string?> FindAgentIdByNameAsync(string name, CancellationToken cancellationToken = default) {
+    public Task<AgentId?> FindAgentIdByNameAsync(string name, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         return Task.FromResult(_agentNameIndex.Find(name));
     }
@@ -580,7 +580,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
 
     private void BindResumedAgentContext(IAgent subAgent, SessionId sessionId) {
         if (subAgent.Context is not null) {
-            subAgent.Context.ParentAgentId = _subAgentContextAccessor.Current?.AgentId.Value;
+            subAgent.Context.ParentAgentId = _subAgentContextAccessor.Current?.AgentId;
             subAgent.Context.SessionId = sessionId;
         }
     }

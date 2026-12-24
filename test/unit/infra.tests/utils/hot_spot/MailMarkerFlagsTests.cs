@@ -75,5 +75,5 @@ public sealed class MailMarkerFlagsTests
         new() { To = "w1", From = "captain", Subject = "s", Body = "b", OpenAfterTurns = 1, Marker = marker, CreatedAt = DateTimeOffset.UtcNow };
 
     private static FileModifyIntent MakeIntent(MailMarker marker = MailMarker.None) =>
-        new() { FilePath = "foo.cs", Intent = ModifyIntent.ContractChange, WorkerId = "w1", ReportedAt = DateTimeOffset.UtcNow, Marker = marker };
+        new() { FilePath = "foo.cs", Intent = ModifyIntent.ContractChange, WorkerId = WorkerId.From("w1"), ReportedAt = DateTimeOffset.UtcNow, Marker = marker };
 }

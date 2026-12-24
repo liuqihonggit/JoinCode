@@ -53,8 +53,8 @@ public sealed class MailboxActorLostUpdateTests {
 
     private static CoordinatorMessage NewMessage(string id, string content) => new() {
         MessageId = MessageId.From(id),
-        FromAgentId = "sender",
-        ToAgentId = "agent",
+        FromAgentId = AgentId.From("sender"),
+        ToAgentId = AgentId.From("agent"),
         MessageType = "text",
         Content = content,
         SessionId = SessionId.From("session")

@@ -62,7 +62,7 @@ public class AgentCoordinatorConcurrencyTests {
     [InlineData(16, 250)]
     public async Task UpdateExecutionContext_ConcurrentRetryCountIncrement_NoLostUpdate(int threadCount, int incrementsPerThread) {
         await using var agent = new AgentBase(new AgentCreateContext { Task = "concurrent-test" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
-        _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync("concurrent-test", null, default))
+        _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync("concurrent-test", null, default, It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
 
         var spawned = await _coordinator.SpawnSubAgentAsync("concurrent-test").ConfigureAwait(true);
@@ -93,7 +93,7 @@ public class AgentCoordinatorConcurrencyTests {
     [Fact]
     public async Task UpdateExecutionContext_ConcurrentMixedUpdates_BothFieldsPreserved() {
         await using var agent = new AgentBase(new AgentCreateContext { Task = "mixed-concurrent" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
-        _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync("mixed-concurrent", null, default))
+        _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync("mixed-concurrent", null, default, It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
 
         var spawned = await _coordinator.SpawnSubAgentAsync("mixed-concurrent").ConfigureAwait(true);

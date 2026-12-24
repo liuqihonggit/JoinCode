@@ -46,7 +46,7 @@ internal static class CrossProcessSelftest {
     }
 
     /// <summary>子进程 — 按 mode 参与竞争或持有租约等待被杀。</summary>
-    public static async Task<int> RunWorkerAsync(string mode, string dataDir, string workerId, string durationMs) {
+    public static async Task<int> RunWorkerAsync(string mode, string dataDir, WorkerId workerId, string durationMs) {
         try {
             return mode switch {
                 "compete" => await RunCompeteWorkerAsync(dataDir, workerId, int.Parse(durationMs, System.Globalization.CultureInfo.InvariantCulture)),
@@ -63,7 +63,7 @@ internal static class CrossProcessSelftest {
         var workers = new List<(System.Diagnostics.Process Process, System.Collections.Concurrent.ConcurrentQueue<string> Output)>();
         try {
             for (var i = 0; i < WorkerCount; i++) {
-                workers.Add(SpawnWorker("compete", dataDir, $"w{i}", (CompeteSeconds * 1000).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                workers.Add(SpawnWorker("compete", dataDir, WorkerId.From($"w{i}"), (CompeteSeconds * 1000).ToString(System.Globalization.CultureInfo.InvariantCulture)));
             }
 
             var exitCodes = await Task.WhenAll(workers.Select(w => WaitForExitAsync(w.Process, ChildTimeout)));
@@ -108,7 +108,7 @@ internal static class CrossProcessSelftest {
 
     private static async Task<bool> RunCrashTakeoverAsync(IFileSystem fs, string dataDir) {
         Console.WriteLine("[crossproc] phase=crash-takeover");
-        var worker = SpawnWorker("crash", dataDir, "crash", "0");
+        var worker = SpawnWorker("crash", dataDir, WorkerId.From("crash"), "0");
         try {
             var acquiredLine = await WaitForLineAsync(worker.Output, "ACQUIRED", AcquiredWaitTimeout);
             if (acquiredLine is null) {
@@ -267,7 +267,7 @@ internal static class CrossProcessSelftest {
         return true;
     }
 
-    private static async Task<int> RunCompeteWorkerAsync(string dataDir, string workerId, int durationMs) {
+    private static async Task<int> RunCompeteWorkerAsync(string dataDir, WorkerId workerId, int durationMs) {
         var fs = Fs;
         var ownershipLog = Path.Combine(Path.GetDirectoryName(dataDir) ?? dataDir, "ownership.log");
         var factory = new JoinCode.Persistence.KvStore.PithosKvStoreLeaseFactory(dataDir);
@@ -305,7 +305,7 @@ internal static class CrossProcessSelftest {
         return 0;
     }
 
-    private static async Task<int> RunCrashWorkerAsync(string dataDir, string workerId) {
+    private static async Task<int> RunCrashWorkerAsync(string dataDir, WorkerId workerId) {
         var factory = new JoinCode.Persistence.KvStore.PithosKvStoreLeaseFactory(dataDir);
         using var lease = await factory.AcquireAsync().ConfigureAwait(false);
         if (lease.IsInMemory) {
@@ -321,7 +321,7 @@ internal static class CrossProcessSelftest {
         return 3;
     }
 
-    private static (System.Diagnostics.Process Process, System.Collections.Concurrent.ConcurrentQueue<string> Output) SpawnWorker(string mode, string dataDir, string workerId, string durationMs) {
+    private static (System.Diagnostics.Process Process, System.Collections.Concurrent.ConcurrentQueue<string> Output) SpawnWorker(string mode, string dataDir, WorkerId workerId, string durationMs) {
         var exePath = Environment.ProcessPath
             ?? throw new InvalidOperationException("Environment.ProcessPath 为空，无法定位 jcc.exe");
         var psi = new System.Diagnostics.ProcessStartInfo {
@@ -335,7 +335,7 @@ internal static class CrossProcessSelftest {
         psi.ArgumentList.Add("worker");
         psi.ArgumentList.Add(mode);
         psi.ArgumentList.Add(dataDir);
-        psi.ArgumentList.Add(workerId);
+        psi.ArgumentList.Add(workerId.Value);
         psi.ArgumentList.Add(durationMs);
 
         var output = new System.Collections.Concurrent.ConcurrentQueue<string>();

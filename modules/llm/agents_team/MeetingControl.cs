@@ -59,7 +59,7 @@ public static class MeetingControl {
         ITeamManager teamManager,
         TeamId teamId,
         decimal amount,
-        string? memberId = null,
+        AgentId? memberId = null,
         CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(teamManager);
 
@@ -74,7 +74,7 @@ public static class MeetingControl {
 
         var budget = await teamManager.GetBudgetAsync(teamId, cancellationToken).ConfigureAwait(false);
 
-        if (string.IsNullOrWhiteSpace(memberId)) {
+        if (memberId is null || memberId.Value.IsEmpty) {
             var newTotal = budget.TotalUsd + amount;
             var updated = await teamManager.UpdateBudgetAsync(
                 teamId, budget with { TotalUsd = newTotal }, null, cancellationToken).ConfigureAwait(false);
@@ -88,8 +88,8 @@ public static class MeetingControl {
                 "注意: 充值不改变在线状态。成员仍冻结时用 /room rejoin <成员> 让它回到座位。");
         }
 
-        var trimmedId = memberId.Trim();
-        var member = team.MemberDetails.FirstOrDefault(m => m.AgentId.Value == trimmedId);
+        var trimmedId = memberId.Value;
+        var member = team.MemberDetails.FirstOrDefault(m => m.AgentId == memberId);
         if (member?.Model is not { } modelRef) {
             return Fail($"成员 {trimmedId} 不存在或未挂模型（只有装配过的会议成员才有模型画像）");
         }
@@ -101,13 +101,13 @@ public static class MeetingControl {
 
         var newQuota = quota + amount;
         var modelResult = await teamManager
-            .SetMemberModelAsync(teamId, AgentId.From(trimmedId), modelRef with { QuotaUsd = newQuota }, cancellationToken)
+            .SetMemberModelAsync(teamId, memberId.Value, modelRef with { QuotaUsd = newQuota }, cancellationToken)
             .ConfigureAwait(false);
         if (!modelResult.Success) {
             return Fail(modelResult.ErrorMessage ?? "成员额度充值失败");
         }
 
-        var spent = budget.SpentOf(trimmedId);
+        var spent = budget.SpentOf(memberId.Value);
         return Success(
             $"成员 {trimmedId} 额度已充值 +{MeetingBudget.FormatUsd(amount)} USD",
             $"成员额度: {MeetingBudget.FormatUsd(quota)} → {MeetingBudget.FormatUsd(newQuota)} USD · 已花 {MeetingBudget.FormatUsd(spent)} · 可用 {MeetingBudget.FormatUsd(Math.Max(0m, newQuota - spent))} USD",
@@ -128,22 +128,22 @@ public static class MeetingControl {
     public static async Task<MeetingActionResult> RejoinAsync(
         ITeamManager teamManager,
         TeamId teamId,
-        string memberId,
+        AgentId memberId,
         decimal addQuota = 0m,
         CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(teamManager);
 
-        if (string.IsNullOrWhiteSpace(memberId)) {
+        if (memberId.IsEmpty) {
             return Fail("要复会哪个成员？用法: /room rejoin <成员> [追加额度]");
         }
-        var trimmedId = memberId.Trim();
+        var trimmedId = memberId.Value;
 
         var team = await teamManager.GetTeamAsync(teamId, cancellationToken).ConfigureAwait(false);
         if (team is null) {
             return Fail($"团队 {teamId} 不存在（/room ls 可查）");
         }
 
-        var member = team.MemberDetails.FirstOrDefault(m => m.AgentId.Value == trimmedId);
+        var member = team.MemberDetails.FirstOrDefault(m => m.AgentId == memberId);
         if (member is null) {
             return Fail($"代理 {trimmedId} 不是团队 {teamId} 的成员（/room who 可查成员表）");
         }
@@ -153,8 +153,8 @@ public static class MeetingControl {
         if (quotaFailure is not null) return quotaFailure;
 
         var budget = await teamManager.GetBudgetAsync(teamId, cancellationToken).ConfigureAwait(false);
-        var offlineRecord = budget.OfflineOf(trimmedId);
-        var restored = BudgetLedger.MarkOnline(budget, trimmedId);
+        var offlineRecord = budget.OfflineOf(memberId);
+        var restored = BudgetLedger.MarkOnline(budget, memberId);
         var budgetResult = await teamManager.UpdateBudgetAsync(teamId, restored, null, cancellationToken).ConfigureAwait(false);
         if (!budgetResult.Success) {
             return Fail(budgetResult.ErrorMessage ?? "清除离线条目失败");
@@ -242,24 +242,24 @@ public static class MeetingControl {
     public static async Task<MeetingActionResult> SetModelAsync(
         ITeamManager teamManager,
         TeamId teamId,
-        string memberId,
+        AgentId memberId,
         MemberModelPatch patch,
         Func<string, bool>? isProtocolEnabled = null,
         CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(teamManager);
         ArgumentNullException.ThrowIfNull(patch);
 
-        if (string.IsNullOrWhiteSpace(memberId)) {
+        if (memberId.IsEmpty) {
             return Fail("要改哪个成员？用法: /room model <成员> <模型> [端点]");
         }
-        var trimmedId = memberId.Trim();
+        var trimmedId = memberId.Value;
 
         var team = await teamManager.GetTeamAsync(teamId, cancellationToken).ConfigureAwait(false);
         if (team is null) {
             return Fail($"团队 {teamId} 不存在（/room ls 可查）");
         }
 
-        var member = team.MemberDetails.FirstOrDefault(m => m.AgentId.Value == trimmedId);
+        var member = team.MemberDetails.FirstOrDefault(m => m.AgentId == memberId);
         if (member is null) {
             return Fail($"代理 {trimmedId} 不是团队 {teamId} 的成员");
         }

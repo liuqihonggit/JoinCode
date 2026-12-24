@@ -11,7 +11,7 @@ public sealed record MeetingTurnResult {
     public string Status { get; init; } = "failed";
 
     /// <summary>本轮被点名者。</summary>
-    public string? SpeakerId { get; init; }
+    public AgentId? SpeakerId { get; init; }
 
     /// <summary>解析出的发言选择。</summary>
     public SpeechChoice Choice { get; init; } = SpeechChoice.StaySilent;
@@ -128,7 +128,7 @@ public sealed class MeetingTurnRunner {
     /// <returns>回合结果。</returns>
     public async Task<MeetingTurnResult> RunTurnAsync(TeamId teamId, CancellationToken cancellationToken = default) {
         if (teamId.IsEmpty) {
-            return Fail(string.Empty, "team_id 不能为空。请传 meeting_apply 装配出的团队 ID（team_list 可查）。");
+            return Fail(AgentId.Empty, "team_id 不能为空。请传 meeting_apply 装配出的团队 ID（team_list 可查）。");
         }
 
         if (!_inFlight.TryAdd(teamId, 0)) {
@@ -148,16 +148,16 @@ public sealed class MeetingTurnRunner {
 
     private async Task<MeetingTurnResult> RunTurnCoreAsync(TeamId teamId, CancellationToken cancellationToken) {
         var advance = await _teamManager.AdvanceRoundAsync(teamId, cancellationToken, JccFeatureFlags.TeamWaterline).ConfigureAwait(false);
-        if (!advance.Success) return Fail(string.Empty, advance.ErrorMessage ?? "推进轮盘失败");
+        if (!advance.Success) return Fail(AgentId.Empty, advance.ErrorMessage ?? "推进轮盘失败");
         var turn = advance.Data;
-        if (turn is null || string.IsNullOrWhiteSpace(turn.SpeakerId)) {
+        if (turn is null || turn.SpeakerId is null || turn.SpeakerId.Value.IsEmpty) {
             return new MeetingTurnResult {
                 Success = false, Status = "no_speaker",
                 Error = "没有可点名的在线成员。请检查成员是否都被标记掉线（team_get_budget 可看状态）。",
                 Turn = turn,
             };
         }
-        var speakerId = turn.SpeakerId;
+        var speakerId = turn.SpeakerId.Value;
         var setup = await ResolveSpeakerSetupAsync(teamId, speakerId, cancellationToken).ConfigureAwait(false);
         if (setup.Error is not null) return setup.Error;
         if (setup.Team is null || setup.Member is null || setup.Config is null) return Fail(speakerId, "成员模型画像解析失败");
@@ -193,9 +193,9 @@ public sealed class MeetingTurnRunner {
         internal MeetingTurnResult? Failure;
     }
 
-    private async Task<SpeakerSetup> ResolveSpeakerSetupAsync(TeamId teamId, string speakerId, CancellationToken cancellationToken) {
+    private async Task<SpeakerSetup> ResolveSpeakerSetupAsync(TeamId teamId, AgentId speakerId, CancellationToken cancellationToken) {
         var team = await _teamManager.GetTeamAsync(teamId, cancellationToken).ConfigureAwait(false);
-        var member = team?.MemberDetails.FirstOrDefault(m => m.AgentId.Value == speakerId);
+        var member = team?.MemberDetails.FirstOrDefault(m => m.AgentId == speakerId);
         if (member is null) {
             return new SpeakerSetup { Error = Fail(speakerId, $"被点名者 {speakerId} 不在团队 {teamId} 的成员表中。请核对 meeting.json 的成员 id。") };
         }
@@ -220,7 +220,7 @@ public sealed class MeetingTurnRunner {
         return new SpeakerSetup { Team = team, Member = member, Config = config, ModelLabel = modelLabel };
     }
 
-    private async Task<BudgetAdmission> AdmitAndReserveBudgetAsync(TeamId teamId, TeamInfo? team, TeamMemberInfo member, RoundTurn turn, string speakerId, string modelLabel, CancellationToken cancellationToken) {
+    private async Task<BudgetAdmission> AdmitAndReserveBudgetAsync(TeamId teamId, TeamInfo? team, TeamMemberInfo member, RoundTurn turn, AgentId speakerId, string modelLabel, CancellationToken cancellationToken) {
         var budget = await _teamManager.GetBudgetAsync(teamId, cancellationToken).ConfigureAwait(false);
         var prompt = BuildPrompt(teamId, team, member, turn, budget);
         var estimatedPromptTokens = EstimateTokens(prompt);
@@ -229,7 +229,7 @@ public sealed class MeetingTurnRunner {
         if (!decision.Allowed) {
             var verdict = PresencePolicy.Decide(decision, budget.ErrorsOf(speakerId));
             var marked = BudgetLedger.MarkOffline(budget, speakerId, verdict.Status, verdict.Reason, _clock.GetUtcNow());
-            await _teamManager.UpdateBudgetAsync(teamId, marked, [speakerId], cancellationToken).ConfigureAwait(false);
+            await _teamManager.UpdateBudgetAsync(teamId, marked, [speakerId.Value], cancellationToken).ConfigureAwait(false);
             return new BudgetAdmission { Blocked = new MeetingTurnResult {
                 Success = false, Status = "offline", SpeakerId = speakerId, Turn = turn, Error = verdict.Reason,
                 MemberWentOffline = verdict.ShouldGoOffline, OfflineReason = verdict.Reason,
@@ -241,7 +241,7 @@ public sealed class MeetingTurnRunner {
         return new BudgetAdmission { Prompt = prompt, Reserved = reserved };
     }
 
-    private async Task<TurnCallResult> CallAndSettleAsync(TeamId teamId, ProviderConfig config, string prompt, string speakerId, RoundTurn turn, MeetingBudget reserved, string modelLabel, CancellationToken cancellationToken) {
+    private async Task<TurnCallResult> CallAndSettleAsync(TeamId teamId, ProviderConfig config, string prompt, AgentId speakerId, RoundTurn turn, MeetingBudget reserved, string modelLabel, CancellationToken cancellationToken) {
         string? replyText;
         TokenUsage usage;
         try {
@@ -265,7 +265,7 @@ public sealed class MeetingTurnRunner {
         return new TurnCallResult { ReplyText = replyText, Usage = usage, Settled = settled };
     }
 
-    private async Task<MeetingTurnResult> SubmitSpeechAndBuildResultAsync(TeamId teamId, string speakerId, RoundTurn turn, string? replyText, TokenUsage usage, MeetingBudget settled, string modelLabel, CancellationToken cancellationToken) {
+    private async Task<MeetingTurnResult> SubmitSpeechAndBuildResultAsync(TeamId teamId, AgentId speakerId, RoundTurn turn, string? replyText, TokenUsage usage, MeetingBudget settled, string modelLabel, CancellationToken cancellationToken) {
         var draft = SpeechReplyParser.Parse(replyText);
         var submitted = await _teamManager.SubmitSpeechAsync(teamId, speakerId, draft.Choice, draft.Content, cancellationToken).ConfigureAwait(false);
         if (!submitted.Success) {
@@ -295,8 +295,8 @@ public sealed class MeetingTurnRunner {
                 Role = m.Role,
                 QuotaUsd = m.Model?.QuotaUsd,
                 IsActive = m.IsActive,
-                Status = budget.OfflineOf(m.AgentId.Value)?.Status ?? PresenceStatus.Active,
-                OfflineReason = budget.OfflineOf(m.AgentId.Value)?.Reason,
+                Status = budget.OfflineOf(m.AgentId)?.Status ?? PresenceStatus.Active,
+                OfflineReason = budget.OfflineOf(m.AgentId)?.Reason,
             })
             .ToArray();
         var brief = MeetingBrief.Build(budget, briefMembers);
@@ -308,7 +308,7 @@ public sealed class MeetingTurnRunner {
             .ToArray();
 
         return MeetingTurnPrompt.Build(new MeetingTurnPromptInput {
-            SpeakerId = member.AgentId.Value,
+            SpeakerId = member.AgentId,
             Round = turn.Round,
             Waterline = turn.Waterline,
             WaterlineThreshold = turn.WaterlineThreshold,
@@ -321,7 +321,7 @@ public sealed class MeetingTurnRunner {
 
     /// <summary>空回复（HTTP 成功但无内容）按失败处理：回滚预占并累计错误。</summary>
     private async Task<MeetingTurnResult> FailWithoutReplyAsync(
-        TeamId teamId, string speakerId, RoundTurn turn, MeetingBudget reserved, string modelLabel,
+        TeamId teamId, AgentId speakerId, RoundTurn turn, MeetingBudget reserved, string modelLabel,
         CancellationToken cancellationToken) {
         var rolled = BudgetLedger.Cancel(reserved, speakerId);
         rolled = BudgetLedger.RegisterError(rolled, speakerId);
@@ -329,7 +329,7 @@ public sealed class MeetingTurnRunner {
         if (verdict.ShouldGoOffline) {
             rolled = BudgetLedger.MarkOffline(rolled, speakerId, verdict.Status, verdict.Reason, _clock.GetUtcNow());
         }
-        var offlineIds = verdict.ShouldGoOffline ? new[] { speakerId } : null;
+        var offlineIds = verdict.ShouldGoOffline ? new[] { speakerId.Value } : null;
         await _teamManager.UpdateBudgetAsync(teamId, rolled, offlineIds, cancellationToken).ConfigureAwait(false);
         return new MeetingTurnResult {
             Success = false,
@@ -349,7 +349,7 @@ public sealed class MeetingTurnRunner {
 
     /// <summary>请求异常：回滚预占、累计连续错误、达阈值判掉线（如实报告错误类型）。</summary>
     private async Task<MeetingTurnResult> FailRequestAsync(
-        TeamId teamId, string speakerId, RoundTurn turn, MeetingBudget reserved, string modelLabel,
+        TeamId teamId, AgentId speakerId, RoundTurn turn, MeetingBudget reserved, string modelLabel,
         Exception ex, CancellationToken cancellationToken) {
         var rolled = BudgetLedger.Cancel(reserved, speakerId);
         rolled = BudgetLedger.RegisterError(rolled, speakerId);
@@ -357,7 +357,7 @@ public sealed class MeetingTurnRunner {
         if (verdict.ShouldGoOffline) {
             rolled = BudgetLedger.MarkOffline(rolled, speakerId, verdict.Status, verdict.Reason, _clock.GetUtcNow());
         }
-        var offlineIds = verdict.ShouldGoOffline ? new[] { speakerId } : null;
+        var offlineIds = verdict.ShouldGoOffline ? new[] { speakerId.Value } : null;
         await _teamManager.UpdateBudgetAsync(teamId, rolled, offlineIds, cancellationToken).ConfigureAwait(false);
 
         _logger?.LogWarning(ex, "[MEETING-TURN] 成员 {Speaker} 请求失败（连续错误 {Errors}）", speakerId, rolled.ErrorsOf(speakerId));
@@ -414,10 +414,10 @@ public sealed class MeetingTurnRunner {
         return 0;
     }
 
-    private static MeetingTurnResult Fail(string speakerId, string error) => new() {
+    private static MeetingTurnResult Fail(AgentId speakerId, string error) => new() {
         Success = false,
         Status = "failed",
-        SpeakerId = string.IsNullOrWhiteSpace(speakerId) ? null : speakerId,
+        SpeakerId = speakerId.IsEmpty ? null : speakerId,
         Error = error,
     };
 }

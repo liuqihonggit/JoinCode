@@ -72,13 +72,13 @@ public sealed class QueryEngineExecutionClassTests {
 
         public int PendingCount => _items.Count;
 
-        public void Enqueue(string? parentAgentId, string notificationXml) => _items.Enqueue((string.IsNullOrEmpty(parentAgentId) ? null : AgentId.From(parentAgentId), notificationXml));
+        public void Enqueue(AgentId? parentAgentId, string notificationXml) => _items.Enqueue((parentAgentId, notificationXml));
 
         public void EnqueueNotice(
-            string? parentAgentId, string notificationXml, string? key, NoticeKind kind, string? handle = null) =>
-            _items.Enqueue((string.IsNullOrEmpty(parentAgentId) ? null : AgentId.From(parentAgentId), notificationXml));
+            AgentId? parentAgentId, string notificationXml, string? key, NoticeKind kind, string? handle = null) =>
+            _items.Enqueue((parentAgentId, notificationXml));
 
-        public IReadOnlyList<QueuedNotification> DequeueAll(string? currentAgentId = null) => [];
+        public IReadOnlyList<QueuedNotification> DequeueAll(AgentId? currentAgentId = null) => [];
     }
 
     private sealed class RecordingWaker(WakeOutcome outcome = WakeOutcome.StartedTurn) : IAgentWaker {
@@ -191,7 +191,7 @@ public sealed class QueryEngineExecutionClassTests {
         Assert.Contains(taskId, result.GetFirstText(), StringComparison.Ordinal);
         Assert.False(fakeHost.LastCancelled, "backend 分流不能顺手取消执行体");
         Assert.NotNull(fakeHost.LastOptions);
-        Assert.Equal("main", fakeHost.LastOptions.OwnerAgentId);
+        Assert.Equal(AgentId.From("main"), fakeHost.LastOptions.OwnerAgentId);
         Assert.Equal("coordinator", fakeHost.LastOptions.Bot);
         fakeHost.CancelAll();
     }
@@ -217,7 +217,7 @@ public sealed class QueryEngineExecutionClassTests {
 
         Assert.Equal(ToolResultState.Pending, result.State);
         Assert.NotNull(fakeHost.LastOptions);
-        Assert.Equal("subagent-7", fakeHost.LastOptions.OwnerAgentId);
+        Assert.Equal(AgentId.From("subagent-7"), fakeHost.LastOptions.OwnerAgentId);
         Assert.Equal("code", fakeHost.LastOptions.Bot);
         fakeHost.CancelAll();
     }
@@ -480,7 +480,7 @@ public sealed class QueryEngineExecutionClassTests {
         await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
             new PolicyProvider(CustomPolicy(), fakeHost, waker));
         var result = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = SessionId.From("session-b5") });
-        var taskId = Assert.IsType<string>(result.BackgroundTaskId);
+        var taskId = Assert.IsType<TaskId>(result.BackgroundTaskId);
 
         gate.SetResult(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "final answer" }] });
         var deadline = DateTime.UtcNow.AddSeconds(5);
@@ -490,7 +490,7 @@ public sealed class QueryEngineExecutionClassTests {
         var call = Assert.Single(waker.Calls.ToArray());
         Assert.Equal(SessionId.From("session-b5"), call.SessionId);
         Assert.Equal(WakeReason.BackgroundTaskCompleted, call.Reason);
-        Assert.Contains(taskId, call.Text, StringComparison.Ordinal);
+        Assert.Contains(taskId.Value, call.Text, StringComparison.Ordinal);
         Assert.Contains("不是新一次调用", call.Text, StringComparison.Ordinal);
         Assert.Contains("final answer", call.Text, StringComparison.Ordinal);
 
@@ -521,7 +521,7 @@ public sealed class QueryEngineExecutionClassTests {
         await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
             new PolicyProvider(CustomPolicy(), fakeHost, waker, queue));
         var result = await RunSingleToolAsync(engine, "long_backend", new QueryOptions { SessionId = SessionId.From("session-busy") });
-        var taskId = Assert.IsType<string>(result.BackgroundTaskId);
+        var taskId = Assert.IsType<TaskId>(result.BackgroundTaskId);
 
         gate.SetResult(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "final answer" }] });
         var deadline = DateTime.UtcNow.AddSeconds(5);
@@ -530,7 +530,7 @@ public sealed class QueryEngineExecutionClassTests {
 
         var item = Assert.Single(queue.Items.ToArray());
         Assert.Null(item.AgentId);
-        Assert.Contains(taskId, item.Xml, StringComparison.Ordinal);
+        Assert.Contains(taskId.Value, item.Xml, StringComparison.Ordinal);
         Assert.Contains("final answer", item.Xml, StringComparison.Ordinal);
         // 送达的是"入队"这条通道，计数要承认它，否则工具面板显示完成 0 次而模型其实已经看到。
         BackgroundEventMetrics.Snapshot().ToolTaskCompleted.Should().Be(completedBefore + 1);
@@ -570,7 +570,7 @@ public sealed class QueryEngineExecutionClassTests {
             await Task.Delay(20);
 
         var item = Assert.Single(queue.Items.ToArray());
-        Assert.Equal("sub-7", item.AgentId?.Value);
+        Assert.Equal(AgentId.From("sub-7"), item.AgentId);
         Assert.Contains("agent_id=\"sub-7\"", item.Xml, StringComparison.Ordinal);
         Assert.Contains("sub result", item.Xml, StringComparison.Ordinal);
     }
@@ -876,7 +876,7 @@ public sealed class QueryEngineExecutionClassTests {
 
         public IReadOnlyList<ToolTaskSnapshot> List(SessionId? sessionId = null, AgentId? agentId = null) =>
             _snapshots.Where(snapshot => sessionId is null || snapshot.SessionId == sessionId)
-                .Where(snapshot => agentId is null || snapshot.OwnerAgentId == agentId?.Value).ToArray();
+                .Where(snapshot => agentId is null || snapshot.OwnerAgentId == agentId).ToArray();
 
         public bool TryCancel(TaskId taskId) {
             _cancelled.Add(taskId.Value);

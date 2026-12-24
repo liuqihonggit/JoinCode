@@ -209,7 +209,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     private bool BackgroundInternal(TaskId taskId, bool byUser) {
         if (_run.Status != SystemActuatorCommandStatus.Running) return false;
 
-        _run.BackgroundTaskId = taskId.Value;
+        _run.BackgroundTaskId = taskId;
         _run.Status = SystemActuatorCommandStatus.Backgrounded;
         _run.IsForeground = false;
 
@@ -222,7 +222,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
 
         // ADR 0172 终止面：把句柄回填进生命周期条目，"到期待决"事件才能带上可兑换的 task_id
         if (_config.ToolMap is not null && _config.InstanceKey is not null)
-            _config.ToolMap.TrySetBackgroundTaskId(_config.InstanceKey, taskId.Value);
+            _config.ToolMap.TrySetBackgroundTaskId(_config.InstanceKey, taskId);
 
         // 前台等待立刻结束，交还句柄；进程仍在跑，最终结果由 ExitTask 承载
         _completion.Result.TrySetResult(new SystemActuatorExecutionResult {
@@ -230,7 +230,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
             Stderr = _outputCollector.GetCurrentStderr(),
             ExitCode = null,
             Interrupted = false,
-            BackgroundTaskId = taskId.Value,
+            BackgroundTaskId = taskId,
             BackgroundedByUser = byUser,
             AssistantAutoBackgrounded = !byUser,
             ExecutionTime = _stopwatch.Elapsed,
@@ -269,7 +269,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
 
                 var outputLength = ctx._outputCollector.GetCurrentStdoutLength();
                 if (outputLength > SystemActuatorExecutionResult.MaxPersistedSizeBytes) {
-                    ctx._config.Logger?.LogWarning("任务输出超过硬上限，强制杀死: {TaskId}, Size={Size}", ctx._run.BackgroundTaskId ?? ctx.TaskId.Value, outputLength);
+                    ctx._config.Logger?.LogWarning("任务输出超过硬上限，强制杀死: {TaskId}, Size={Size}", ctx._run.BackgroundTaskId?.Value ?? ctx.TaskId.Value, outputLength);
                     ctx.Kill();
                 }
             }

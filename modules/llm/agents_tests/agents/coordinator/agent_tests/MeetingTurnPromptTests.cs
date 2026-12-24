@@ -87,7 +87,7 @@ public sealed class MeetingTurnPromptTests {
     [Fact]
     public void Build_ContainsSpeakerRoundWaterlineAndBudget() {
         var prompt = MeetingTurnPrompt.Build(new MeetingTurnPromptInput {
-            SpeakerId = "alice",
+            SpeakerId = AgentId.From("alice"),
             Round = 2,
             Waterline = 3,
             WaterlineThreshold = 3,
@@ -111,7 +111,7 @@ public sealed class MeetingTurnPromptTests {
     [Fact]
     public void Build_WaterlineBelowThreshold_SaysNoNewContent() {
         var prompt = MeetingTurnPrompt.Build(new MeetingTurnPromptInput {
-            SpeakerId = "bob",
+            SpeakerId = AgentId.From("bob"),
             Round = 1,
             Waterline = 0,
             WaterlineThreshold = 3,
@@ -124,7 +124,7 @@ public sealed class MeetingTurnPromptTests {
     public void Build_TruncatesLongHistoricalMessage() {
         var longText = new string('长', MeetingTurnPrompt.MaxContentChars + 50);
         var prompt = MeetingTurnPrompt.Build(new MeetingTurnPromptInput {
-            SpeakerId = "alice",
+            SpeakerId = AgentId.From("alice"),
             Round = 1,
             Waterline = 1,
             WaterlineThreshold = 3,

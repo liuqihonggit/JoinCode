@@ -21,7 +21,7 @@ public sealed class NodeHealthReport {
 /// </summary>
 public sealed class NodeHealthAlert {
     /// <summary>获取节点 ID。</summary>
-    public required string NodeId { get; init; }
+    public required NodeId NodeId { get; init; }
     /// <summary>获取告警种类。</summary>
     public required NodeAlertKind Kind { get; init; }
     /// <summary>获取告警消息。</summary>

@@ -12,7 +12,7 @@ public interface ITodoService {
     Task<TodoListResult> ListTodosAsync(string? status = null, string? priority = null, bool includeCompleted = false, CancellationToken cancellationToken = default);
 
     /// <summary>异步更新待办事项。</summary>
-    Task<OperationResult<TodoItem?>> UpdateTodoAsync(string todoId, string? content = null, string? status = null, string? priority = null, CancellationToken cancellationToken = default);
+    Task<OperationResult<TodoItem?>> UpdateTodoAsync(TodoId todoId, string? content = null, string? status = null, string? priority = null, CancellationToken cancellationToken = default);
 
     /// <summary>异步清空所有待办事项。</summary>
     Task ClearTodosAsync(CancellationToken cancellationToken = default);

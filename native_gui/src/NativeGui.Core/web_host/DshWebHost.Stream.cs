@@ -333,14 +333,14 @@ internal sealed partial class DshWebHost {
         if (request is null
             || string.IsNullOrWhiteSpace(request.AgentId)
             || string.IsNullOrWhiteSpace(request.Id)
-            || string.IsNullOrWhiteSpace(request.AttachmentId)) {
+            || request.AttachmentId.IsEmpty) {
             return ([Item(open.StreamId, StreamError("terminal/rejected",
                 "terminal/follow 需要 {agentId, id, attachmentId}；先用 terminal/create 建立终端并保存 attachmentId"))], null, null);
         }
         DshTerminalSnapshotFrame snapshot;
         DshTerminalFollower follower;
         try {
-            (snapshot, follower) = _services.Terminals.Follow(request.AgentId, request.Id, request.AttachmentId);
+            (snapshot, follower) = _services.Terminals.Follow(request.AgentId, request.Id, request.AttachmentId.Value);
         } catch (DshTerminalException ex) {
             return ([Item(open.StreamId, StreamError(ex.Code, ex.Message))], null, null);
         }

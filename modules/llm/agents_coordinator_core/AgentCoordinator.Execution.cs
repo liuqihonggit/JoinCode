@@ -254,7 +254,7 @@ public sealed partial class AgentCoordinator {
             return new FallbackExecutionResult {
                 AllResults = results,
                 SuccessfulResult = primaryResult,
-                SuccessAgentId = primaryAgent.ObjectId.UniqueId,
+                SuccessAgentId = AgentId.From(primaryAgent.ObjectId.UniqueId),
                 AttemptCount = 1
             };
         }
@@ -274,7 +274,7 @@ public sealed partial class AgentCoordinator {
                 return new FallbackExecutionResult {
                     AllResults = results,
                     SuccessfulResult = fallbackResult,
-                    SuccessAgentId = fallback.ObjectId.UniqueId,
+                    SuccessAgentId = AgentId.From(fallback.ObjectId.UniqueId),
                     AttemptCount = results.Count
                 };
             }

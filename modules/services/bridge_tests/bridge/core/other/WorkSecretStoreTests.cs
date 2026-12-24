@@ -29,7 +29,7 @@ public sealed class WorkSecretStoreTests : IDisposable {
         // Assert
         result.Should().NotBeNull();
         result.Name.Should().Be("api-key");
-        result.SecretId.Should().NotBeNullOrEmpty();
+        result.SecretId.Value.Should().NotBeNullOrEmpty();
         result.IsRevoked.Should().BeFalse();
         result.IsRotated.Should().BeFalse();
         result.CreatedAt.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromSeconds(5));
@@ -71,7 +71,7 @@ public sealed class WorkSecretStoreTests : IDisposable {
         await using var sut = CreateSut();
 
         // Act
-        var result = await sut.GetAsync("nonexistent-id").ConfigureAwait(true);
+        var result = await sut.GetAsync(SecretId.From("nonexistent-id")).ConfigureAwait(true);
 
         // Assert
         result.Should().BeNull();
@@ -139,7 +139,7 @@ public sealed class WorkSecretStoreTests : IDisposable {
         var oldAfterRotation = await sut.GetAsync(oldEntry.SecretId).ConfigureAwait(true);
         oldAfterRotation.Should().NotBeNull();
         oldAfterRotation!.IsRotated.Should().BeTrue();
-        oldAfterRotation.RotatedToSecretId.Should().Be(newEntry.SecretId);
+        oldAfterRotation.RotatedToSecretId.Should().Be(newEntry.SecretId.Value);
 
         // 新密钥应可验证
         var isValid = await sut.ValidateAsync(newEntry.SecretId, "new-secret-value").ConfigureAwait(true);

@@ -151,7 +151,7 @@ public class PluginManagerTests {
     [Fact]
     public async Task LoadExternalPlugin_PendingApproval_Throws() {
         var approval = new PluginApprovalRegistry();
-        approval.ArmRequest("unapproved-plugin", "等待审批");
+        approval.ArmRequest(PluginId.From("unapproved-plugin"), "等待审批");
         await using var fs = new InMemoryFileSystem();
         await using var pluginManager = new PluginManager(fs, approvalRegistry: approval);
 
@@ -165,7 +165,7 @@ public class PluginManagerTests {
     [Fact]
     public async Task LoadExternalPlugin_AfterApproval_Succeeds_Or_Fails_With_Other_Error() {
         var approval = new PluginApprovalRegistry();
-        var req = approval.ArmRequest("approved-plugin", "已审批");
+        var req = approval.ArmRequest(PluginId.From("approved-plugin"), "已审批");
         approval.Approve(req.RequestId);
         await using var fs = new InMemoryFileSystem();
         await using var pluginManager = new PluginManager(fs, approvalRegistry: approval);

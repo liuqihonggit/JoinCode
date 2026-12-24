@@ -14,8 +14,8 @@ public sealed class ShakeMessagePollerHostedServiceTests {
     private static CoordinatorMessage CreateShakeMessage(string messageType = "shake")
         => new() {
             MessageId = MessageId.New(),
-            FromAgentId = "bot-123",
-            ToAgentId = "all-agents",
+            FromAgentId = AgentId.From("bot-123"),
+            ToAgentId = AgentId.From("all-agents"),
             MessageType = messageType,
             Content = "MACHINE:123:reason",
             SessionId = SessionId.From("shake-broadcast"),

@@ -280,7 +280,7 @@ public sealed class TodoToolHandlersTests {
     [Fact]
     public async Task TodoUpdateAsync_ServiceFailure_ReturnsError() {
         var sut = CreateSut();
-        _todoServiceMock.Setup(s => s.UpdateTodoAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        _todoServiceMock.Setup(s => s.UpdateTodoAsync(It.IsAny<TodoId>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(OperationResult<TodoItem?>.Fail("not found"));
 
         var result = await sut.TodoUpdateAsync("id", content: "X").ConfigureAwait(true);
@@ -296,7 +296,7 @@ public sealed class TodoToolHandlersTests {
     public async Task TodoUpdateAsync_Success_IncludesSummary() {
         var sut = CreateSut();
         var updated = new TodoItem("id", "New content", TodoStatusEnumConstants.Completed, TodoPriorityEnumConstants.Medium, ActiveForm: "Doing new");
-        _todoServiceMock.Setup(s => s.UpdateTodoAsync("id", "New content", null, null, It.IsAny<CancellationToken>()))
+        _todoServiceMock.Setup(s => s.UpdateTodoAsync(TodoId.From("id"), "New content", null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(OperationResult<TodoItem?>.Ok(updated));
 
         var result = await sut.TodoUpdateAsync("id", content: "New content").ConfigureAwait(true);
@@ -314,7 +314,7 @@ public sealed class TodoToolHandlersTests {
         _todoServiceMock.Setup(s => s.WriteTodosAsync(It.IsAny<List<TodoItemInput>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TodoServiceResult(true, 1, 0, 0, new List<TodoItem>()));
         var updated = new TodoItem("id", "New content", TodoStatusEnumConstants.Completed, TodoPriorityEnumConstants.Medium, ActiveForm: "Doing new");
-        _todoServiceMock.Setup(s => s.UpdateTodoAsync("id", "New content", null, null, It.IsAny<CancellationToken>()))
+        _todoServiceMock.Setup(s => s.UpdateTodoAsync(TodoId.From("id"), "New content", null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(OperationResult<TodoItem?>.Ok(updated));
 
         var afterWriteBaseline = Infrastructure.Diagnostics.EnvironmentPerceptionSignals.TodoGeneration;

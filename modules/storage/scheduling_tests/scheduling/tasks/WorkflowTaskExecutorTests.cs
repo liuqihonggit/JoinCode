@@ -130,7 +130,7 @@ public class WorkflowTaskExecutorTests {
         };
 
         _lifecycleManagerMock
-            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent);
         _lifecycleManagerMock
             .Setup(x => x.ExecuteAsync(agent, It.IsAny<CancellationToken>()))
@@ -158,7 +158,7 @@ public class WorkflowTaskExecutorTests {
 
         result.Status.Should().Be(TaskExecutionStatus.Completed);
         _lifecycleManagerMock.Verify(
-            x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()),
+            x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()),
             Times.Once);
         _lifecycleManagerMock.Verify(
             x => x.DisposeAgentAsync(AgentId.From(agent.ObjectId.UniqueId), It.IsAny<CancellationToken>()),

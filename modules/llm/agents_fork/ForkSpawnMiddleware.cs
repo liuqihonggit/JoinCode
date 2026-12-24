@@ -73,9 +73,9 @@ public sealed partial class ForkSpawnMiddleware : ServiceEntity, IForkMiddleware
         var agentOptions = BuildAgentOptions(context, cacheSafeParams, initialMessageList, forkTracker);
         context.AgentOptions = agentOptions;
 
-        var parentSessionId = global::JoinCode.Abstractions.Ids.SessionId.From(context.Options.ParentSessionId);
+        var parentSessionId = context.Options.ParentSessionId;
         var agent = await _lifecycleManager.SpawnSubAgentAsync(
-            forkDirective, agentOptions, ct, parentSessionId.Value).ConfigureAwait(false);
+            forkDirective, agentOptions, ct, parentSessionId).ConfigureAwait(false);
         _messageBroker.RegisterAgent(AgentId.From(agent.ObjectId.UniqueId), parentSessionId);
         context.Agent = agent;
 

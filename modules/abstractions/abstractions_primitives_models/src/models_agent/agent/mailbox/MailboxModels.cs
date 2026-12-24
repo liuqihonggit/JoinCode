@@ -16,9 +16,9 @@ public sealed record MailboxReadCursor {
 
 public sealed class MailboxSendRequest {
     /// <summary>获取来源代理标识。</summary>
-    public required string FromAgentId { get; init; }
+    public required AgentId FromAgentId { get; init; }
     /// <summary>获取目标代理标识。</summary>
-    public required string ToAgentId { get; init; }
+    public required AgentId ToAgentId { get; init; }
     /// <summary>获取消息类型。</summary>
     public required string MessageType { get; init; }
     /// <summary>获取消息内容。</summary>

@@ -5,16 +5,16 @@ public sealed class MailboxHubTests {
     private readonly Mock<ITeammateMailboxService> _fileMailboxMock = new();
 
     private static AgentMsg CreateMessage(string from = "sender", string to = "agent1") => new() {
-        FromAgentId = from,
-        ToAgentId = to,
+        FromAgentId = AgentId.From(from),
+        ToAgentId = AgentId.From(to),
         MessageType = "text",
         Content = "hello",
     };
 
     private static MailboxMessage CreateMailboxMessage() => new() {
         MessageId = MessageId.From("msg1"),
-        FromAgentId = "sender",
-        ToAgentId = "agent1",
+        FromAgentId = AgentId.From("sender"),
+        ToAgentId = AgentId.From("agent1"),
         MessageType = "text",
         Content = "hello",
         SessionId = SessionId.From("session1"),

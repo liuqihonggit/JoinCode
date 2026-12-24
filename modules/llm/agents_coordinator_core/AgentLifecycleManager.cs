@@ -74,11 +74,11 @@ public sealed partial class AgentLifecycleManager : ServiceEntity, IAgentLifecyc
     /// <summary>
     /// 生成子Agent
     /// </summary>
-    public Task<IAgent> SpawnSubAgentAsync(string task, SubAgentOptions? options = null, CancellationToken cancellationToken = default, string? parentSessionId = null) {
+    public Task<IAgent> SpawnSubAgentAsync(string task, SubAgentOptions? options = null, CancellationToken cancellationToken = default, SessionId? parentSessionId = default) {
         string? customUniqueId = null;
-        if (!string.IsNullOrEmpty(parentSessionId)) {
+        if (parentSessionId is not null && !parentSessionId.Value.IsEmpty) {
             var counter = Interlocked.Increment(ref _agentCounter);
-            customUniqueId = $"{parentSessionId}-sub-{counter:D2}";
+            customUniqueId = $"{parentSessionId.Value}-sub-{counter:D2}";
         }
         var agent = _agentFactory.Create(
             task,

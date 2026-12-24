@@ -127,7 +127,7 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     /// <summary>把断言放进通知队列；未装配队列时回退 steer 邮箱（旧行为）。</summary>
     private void Enqueue(SessionId sessionId, NoticeKind kind, string key, string handle, AgentId? agentId, string prompt) {
         if (_notifications is not null && JccFeatureFlags.NotifyCompactionEnabled) {
-            _notifications.EnqueueNotice(agentId?.Value, prompt, key, kind, handle);
+            _notifications.EnqueueNotice(agentId, prompt, key, kind, handle);
             return;
         }
         _mailbox.Enqueue(sessionId, prompt);
@@ -140,8 +140,8 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
         var elapsed = (int)info.Elapsed.TotalSeconds;
         var instance = info.InstanceId ?? info.ToolName;
         // ADR 0172 终止面：命令已转后台时句柄随行带出，提示里直接给可复制的调用，别让模型去猜
-        var stopLine = info.BackgroundTaskId is { Length: > 0 } taskId
-            ? $"- 停止：shell_background_cancel task_id=\"{taskId}\""
+        var stopLine = info.BackgroundTaskId is { IsEmpty: false } taskId
+            ? $"- 停止：shell_background_cancel task_id=\"{taskId.Value}\""
             : "- 停止：结束该任务（尚未转入后台任务表，暂无 task_id 可兑换）";
         // ADR 0172 时长记忆：把"这类命令历史上要多久"直接给出来，模型不需要凭上下文记忆
         var historyLine = BuildHistoryLine(info.CommandSignature);
@@ -167,8 +167,8 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
     /// <returns>注入文本</returns>
     private string BuildHardLimitPrompt(ToolTimeoutInfo info) {
         var elapsed = (int)info.Elapsed.TotalSeconds;
-        var target = info.BackgroundTaskId is { Length: > 0 } taskId
-            ? $"task_id=\"{taskId}\""
+        var target = info.BackgroundTaskId is { IsEmpty: false } taskId
+            ? $"task_id=\"{taskId.Value}\""
             : $"pid={info.ProcessId}";
         return $"""
             <tool-hard-limit>
@@ -219,8 +219,8 @@ public sealed class ToolTimeoutNotifier : IToolTimeoutNotifier {
         var elapsed = (int)info.Elapsed.TotalSeconds;
         var killThreshold = (int)info.KillThreshold.TotalSeconds;
         // ADR 0172: 到点不再由执行层处决，"回复结束"不再等于杀进程——只能说"仍在运行"和"怎么真停"
-        var stopLine = info.BackgroundTaskId is { Length: > 0 } taskId
-            ? $"- 想提前停：shell_background_cancel task_id=\"{taskId}\""
+        var stopLine = info.BackgroundTaskId is { IsEmpty: false } taskId
+            ? $"- 想提前停：shell_background_cancel task_id=\"{taskId.Value}\""
             : "- 想提前停：结束该任务（尚未转入后台任务表，暂无 task_id 可兑换）";
         return $"""
             <tool-timeout-warning>

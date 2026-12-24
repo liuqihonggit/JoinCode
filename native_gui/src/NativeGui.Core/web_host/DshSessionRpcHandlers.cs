@@ -84,8 +84,8 @@ internal sealed class DshSessionRpcHandlers {
         if (created is not { } session) {
             return DshRpcResults.Fail("session/not-ready", "session/create 需要引擎会话存储就绪；当前引擎尚未 attach，请稍后重试");
         }
-        if (!string.IsNullOrWhiteSpace(request?.WorkspaceId)
-            && await _services.Workspaces.AttachSessionAsync(request.WorkspaceId, session.SessionId, cancellationToken) is null) {
+        if (request is { WorkspaceId: { IsEmpty: false } }
+            && await _services.Workspaces.AttachSessionAsync(request.WorkspaceId.Value, session.SessionId, cancellationToken) is null) {
             GuiDiag.Log($"[DSH-WEB] session/create 会话 {session.SessionId} 未能登记到工作区 {request.WorkspaceId}");
         }
         var agentPreset = string.IsNullOrWhiteSpace(request?.AgentPreset) ? session.AgentPreset : request.AgentPreset;
@@ -94,8 +94,8 @@ internal sealed class DshSessionRpcHandlers {
 
     /// <summary>解析会话所属工作目录：workspaceId 优先，其次 cwd，最后进程工作目录</summary>
     private async Task<string?> ResolveSessionCwdAsync(DshSessionCreateArgs? request, CancellationToken cancellationToken) {
-        if (!string.IsNullOrWhiteSpace(request?.WorkspaceId)) {
-            return (await _services.Workspaces.FindAsync(request.WorkspaceId, cancellationToken))?.Path;
+        if (request is { WorkspaceId: { IsEmpty: false } }) {
+            return (await _services.Workspaces.FindAsync(request.WorkspaceId.Value, cancellationToken))?.Path;
         }
         return !string.IsNullOrWhiteSpace(request?.Cwd) ? request.Cwd : Environment.CurrentDirectory;
     }
@@ -178,7 +178,7 @@ internal sealed class DshSessionRpcHandlers {
         if (!_services.Sessions.IsReady) {
             return DshRpcResults.Fail("session/not-ready", "会话存储尚未就绪（引擎仍在组装中），稍后重试即可");
         }
-        var newId = await _services.Sessions.ForkAsync(request.SessionId, _services.Journal, cancellationToken);
+        var newId = await _services.Sessions.ForkAsync(SessionId.From(request.SessionId), _services.Journal, cancellationToken);
         return newId is null
             ? DshRpcResults.Fail("session/unknown", $"会话 {request.SessionId} 不在磁盘上（~/.jcc/sessions/{request.SessionId}/transcript.json 不存在）；从侧栏选择一个已有会话再分叉")
             : Ok(new DshSessionForkResult { SessionId = newId });
@@ -286,7 +286,7 @@ internal sealed class DshSessionRpcHandlers {
     /// <summary>session/attachment：读附件（元数据 + base64 数据，前端聊天内图片渲染）</summary>
     public async Task<DshRpcResult> SessionAttachment(JsonElement args, CancellationToken cancellationToken) {
         var request = args.Deserialize(DshJsonContext.Default.DshSessionAttachmentArgs);
-        if (request is null || string.IsNullOrWhiteSpace(request.SessionId) || string.IsNullOrWhiteSpace(request.AttachmentId)) {
+        if (request is null || string.IsNullOrWhiteSpace(request.SessionId) || request.AttachmentId.IsEmpty) {
             return DshRpcResults.Fail("session/attachment-not-found",
                 $"session/attachment 需要 {{sessionId, attachmentId}}；收到 args={Describe(args)}");
         }

@@ -10,7 +10,7 @@ public sealed class SubAgentChainStallDetectorTests {
         var parentMap = new Dictionary<string, string>();
         var confirmed = new HashSet<string> { "agent-1" };
 
-        var result = detector.CheckChain("agent-1", parentMap, confirmed);
+        var result = detector.CheckChain(AgentId.From("agent-1"), parentMap, confirmed);
 
         result.TotalNodes.Should().Be(1);
         result.ConfirmedNodes.Should().Be(1);
@@ -26,7 +26,7 @@ public sealed class SubAgentChainStallDetectorTests {
         };
         var confirmed = new HashSet<string> { "agent-1", "agent-2", "agent-3" };
 
-        var result = detector.CheckChain("agent-3", parentMap, confirmed);
+        var result = detector.CheckChain(AgentId.From("agent-3"), parentMap, confirmed);
 
         result.TotalNodes.Should().Be(3);
         result.ConfirmedNodes.Should().Be(3);
@@ -42,7 +42,7 @@ public sealed class SubAgentChainStallDetectorTests {
         };
         var confirmed = new HashSet<string> { "agent-1", "agent-3" }; // agent-2 未确认
 
-        var result = detector.CheckChain("agent-3", parentMap, confirmed);
+        var result = detector.CheckChain(AgentId.From("agent-3"), parentMap, confirmed);
 
         result.TotalNodes.Should().Be(3);
         result.ConfirmedNodes.Should().Be(2);
@@ -55,7 +55,7 @@ public sealed class SubAgentChainStallDetectorTests {
         var parentMap = new Dictionary<string, string>();
         var confirmed = new HashSet<string> { "agent-1" };
 
-        var result = detector.CheckChain("agent-1", parentMap, confirmed);
+        var result = detector.CheckChain(AgentId.From("agent-1"), parentMap, confirmed);
 
         result.Chain.Should().ContainSingle().Which.Should().Be("agent-1");
         result.IsChainStalled.Should().BeTrue();
@@ -84,7 +84,7 @@ public sealed class SubAgentChainStallDetectorTests {
         var parentMap = new Dictionary<string, string> { ["agent-1"] = "agent-1" }; // 自环
         var confirmed = new HashSet<string> { "agent-1" };
 
-        var result = detector.CheckChain("agent-1", parentMap, confirmed);
+        var result = detector.CheckChain(AgentId.From("agent-1"), parentMap, confirmed);
 
         result.TotalNodes.Should().Be(1); // 自环被保护，不无限循环
     }

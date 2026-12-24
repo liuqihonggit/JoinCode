@@ -24,12 +24,12 @@ public sealed partial class AgentNotificationQueue : ServiceEntity, JoinCode.Abs
     }
 
     /// <inheritdoc/>
-    public void Enqueue(string? parentAgentId, string notificationXml) =>
+    public void Enqueue(AgentId? parentAgentId, string notificationXml) =>
         EnqueueNotice(parentAgentId, notificationXml, key: null, JoinCode.Abstractions.Interfaces.NoticeKind.Fact);
 
     /// <inheritdoc/>
     public void EnqueueNotice(
-        string? parentAgentId, string notificationXml, string? key,
+        AgentId? parentAgentId, string notificationXml, string? key,
         JoinCode.Abstractions.Interfaces.NoticeKind kind, string? handle = null) {
         var notification = new JoinCode.Abstractions.Interfaces.QueuedNotification {
             Xml = notificationXml,
@@ -39,14 +39,14 @@ public sealed partial class AgentNotificationQueue : ServiceEntity, JoinCode.Abs
             Handle = handle,
         };
 
-        GetBucket(parentAgentId).Enqueue(notification);
+        GetBucket(parentAgentId?.Value).Enqueue(notification);
         _logger?.LogDebug("[AgentNotificationQueue] 入队通知: TargetAgentId={AgentId}, Kind={Kind}, Key={Key}, Length={Len}",
-            parentAgentId ?? "(main)", kind, key ?? "-", notificationXml.Length);
-        Diag.WriteLine($"[NOTIFY-QUEUE] enqueue target={parentAgentId ?? "(main)"} kind={kind} key={key ?? "-"} len={notificationXml.Length}");
+            parentAgentId?.Value ?? "(main)", kind, key ?? "-", notificationXml.Length);
+        Diag.WriteLine($"[NOTIFY-QUEUE] enqueue target={parentAgentId?.Value ?? "(main)"} kind={kind} key={key ?? "-"} len={notificationXml.Length}");
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<JoinCode.Abstractions.Interfaces.QueuedNotification> DequeueAll(string? currentAgentId = null) {
+    public IReadOnlyList<JoinCode.Abstractions.Interfaces.QueuedNotification> DequeueAll(AgentId? currentAgentId = null) {
         var drained = new List<JoinCode.Abstractions.Interfaces.QueuedNotification>();
 
         if (currentAgentId is null) {
@@ -56,13 +56,13 @@ public sealed partial class AgentNotificationQueue : ServiceEntity, JoinCode.Abs
         } else {
             // 子代理只消费「广播桶 + 自己的桶」，绝不碰其他代理的桶（TASK105 D7）
             DrainExistingBucket(MainBucketKey, drained);
-            DrainExistingBucket(currentAgentId, drained);
+            DrainExistingBucket(currentAgentId.Value.Value, drained);
         }
 
         var results = Compact(drained);
         if (results.Count > 0) {
             _logger?.LogDebug("[AgentNotificationQueue] 出队 {Count} 条通知 (currentAgentId={AgentId})",
-                results.Count, currentAgentId ?? "(main)");
+                results.Count, currentAgentId?.Value ?? "(main)");
         }
         return results;
     }

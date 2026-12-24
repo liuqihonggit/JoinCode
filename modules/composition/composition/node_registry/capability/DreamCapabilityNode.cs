@@ -1,4 +1,4 @@
-﻿namespace JoinCode.Composition.NodeRegistry;
+namespace JoinCode.Composition.NodeRegistry;
 
 /// <summary>Dream 后台整理能力节点。</summary>
 public sealed class DreamCapabilityNode : ICapabilityNode {
@@ -6,7 +6,7 @@ public sealed class DreamCapabilityNode : ICapabilityNode {
     public const string Id = CapabilityNodes.Dream;
 
     /// <inheritdoc />
-    public string NodeId => Id;
+    public NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public string Summary => "Dream 后台整理任务（DreamPlugin / IDreamTaskRegistry）";

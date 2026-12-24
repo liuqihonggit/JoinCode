@@ -73,7 +73,7 @@ public sealed class BackpressureChannel<T> : IAsyncDisposable where T : notnull 
     /// <param name="targetId">接收方标识</param>
     /// <param name="retryCount">重试次数(0=首次)</param>
     /// <returns>true=写入成功,false=通道满,调用方应延迟重试</returns>
-    public bool TryWrite(T item, string targetId, int retryCount = 0) {
+    public bool TryWrite(T item, TargetId targetId, int retryCount = 0) {
         var seq = Interlocked.Increment(ref _nextSequenceId);
         var msg = new BackpressureMessage<T>(item, seq, retryCount, _ownerId, targetId);
         return _data.Writer.TryWrite(msg);
@@ -142,7 +142,7 @@ public sealed class BackpressureChannel<T> : IAsyncDisposable where T : notnull 
         };
 
         await _notifyBackpressureAsync(new BackpressureSignal(
-            msg.SequenceId, _ownerId, msg.SourceId, level, delay, msg.RetryCount
+            msg.SequenceId, _ownerId, TargetId.From(msg.SourceId), level, delay, msg.RetryCount
         )).ConfigureAwait(false);
     }
 

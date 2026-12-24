@@ -23,7 +23,7 @@ public enum DeviceTrustLevel {
 public sealed partial class TrustedDeviceEntry {
     /// <summary>设备唯一标识</summary>
     [JsonPropertyName("deviceId")]
-    public required string DeviceId { get; init; }
+    public required DeviceId DeviceId { get; init; }
 
     /// <summary>设备名称</summary>
     [JsonPropertyName("deviceName")]
@@ -58,19 +58,19 @@ public interface ITrustedDeviceStore : JoinCode.Abstractions.State.IStore {
     ValueTask<TrustedDeviceEntry> AddAsync(TrustedDeviceEntry entry, CancellationToken ct = default);
 
     /// <summary>移除受信任设备</summary>
-    ValueTask<bool> RemoveAsync(string deviceId, CancellationToken ct = default);
+    ValueTask<bool> RemoveAsync(DeviceId deviceId, CancellationToken ct = default);
 
     /// <summary>获取指定设备</summary>
-    ValueTask<TrustedDeviceEntry?> GetAsync(string deviceId, CancellationToken ct = default);
+    ValueTask<TrustedDeviceEntry?> GetAsync(DeviceId deviceId, CancellationToken ct = default);
 
     /// <summary>获取所有受信任设备 — 零拷贝值视图</summary>
     ValueTask<IEnumerable<TrustedDeviceEntry>> GetAllAsync(CancellationToken ct = default);
 
     /// <summary>检查设备是否受信任且未撤销</summary>
-    ValueTask<bool> IsTrustedAsync(string deviceId, CancellationToken ct = default);
+    ValueTask<bool> IsTrustedAsync(DeviceId deviceId, CancellationToken ct = default);
 
     /// <summary>撤销设备信任</summary>
-    ValueTask<bool> RevokeAsync(string deviceId, CancellationToken ct = default);
+    ValueTask<bool> RevokeAsync(DeviceId deviceId, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -92,14 +92,14 @@ public sealed partial class TrustedDeviceStore : ServiceEntity, ITrustedDeviceSt
     public ValueTask<TrustedDeviceEntry> AddAsync(TrustedDeviceEntry entry, CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(entry);
 
-        if (string.IsNullOrEmpty(entry.DeviceId))
+        if (entry.DeviceId.IsEmpty)
             throw new ArgumentException("[BRG002] DeviceId 不能为空", nameof(entry));
 
         var added = false;
         ImmutableInterlocked.Update(ref _devices, d => {
-            if (d.ContainsKey(entry.DeviceId)) return d;
+            if (d.ContainsKey(entry.DeviceId.Value)) return d;
             added = true;
-            return d.Add(entry.DeviceId, entry);
+            return d.Add(entry.DeviceId.Value, entry);
         });
         if (added) {
             _logger?.LogInformation("[TrustedDevice] 添加设备: {DeviceId} ({DeviceName}), 信任等级: {TrustLevel}",
@@ -111,14 +111,15 @@ public sealed partial class TrustedDeviceStore : ServiceEntity, ITrustedDeviceSt
     }
 
     /// <inheritdoc />
-    public ValueTask<bool> RemoveAsync(string deviceId, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(deviceId);
+    public ValueTask<bool> RemoveAsync(DeviceId deviceId, CancellationToken ct = default) {
+        if (deviceId.IsEmpty)
+            throw new ArgumentException("[BRG002] DeviceId 不能为空", nameof(deviceId));
 
         var removed = false;
         ImmutableInterlocked.Update(ref _devices, d => {
-            if (d.ContainsKey(deviceId)) {
+            if (d.ContainsKey(deviceId.Value)) {
                 removed = true;
-                return d.Remove(deviceId);
+                return d.Remove(deviceId.Value);
             }
             return d;
         });
@@ -132,10 +133,11 @@ public sealed partial class TrustedDeviceStore : ServiceEntity, ITrustedDeviceSt
     }
 
     /// <inheritdoc />
-    public ValueTask<TrustedDeviceEntry?> GetAsync(string deviceId, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(deviceId);
+    public ValueTask<TrustedDeviceEntry?> GetAsync(DeviceId deviceId, CancellationToken ct = default) {
+        if (deviceId.IsEmpty)
+            throw new ArgumentException("[BRG002] DeviceId 不能为空", nameof(deviceId));
 
-        Volatile.Read(ref _devices).TryGetValue(deviceId, out var entry);
+        Volatile.Read(ref _devices).TryGetValue(deviceId.Value, out var entry);
         return new ValueTask<TrustedDeviceEntry?>(entry);
     }
 
@@ -145,10 +147,11 @@ public sealed partial class TrustedDeviceStore : ServiceEntity, ITrustedDeviceSt
     }
 
     /// <inheritdoc />
-    public ValueTask<bool> IsTrustedAsync(string deviceId, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(deviceId);
+    public ValueTask<bool> IsTrustedAsync(DeviceId deviceId, CancellationToken ct = default) {
+        if (deviceId.IsEmpty)
+            throw new ArgumentException("[BRG002] DeviceId 不能为空", nameof(deviceId));
 
-        var isTrusted = Volatile.Read(ref _devices).TryGetValue(deviceId, out var entry) &&
+        var isTrusted = Volatile.Read(ref _devices).TryGetValue(deviceId.Value, out var entry) &&
                         !entry.IsRevoked &&
                         entry.TrustLevel != DeviceTrustLevel.None;
 
@@ -156,10 +159,11 @@ public sealed partial class TrustedDeviceStore : ServiceEntity, ITrustedDeviceSt
     }
 
     /// <inheritdoc />
-    public ValueTask<bool> RevokeAsync(string deviceId, CancellationToken ct = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(deviceId);
+    public ValueTask<bool> RevokeAsync(DeviceId deviceId, CancellationToken ct = default) {
+        if (deviceId.IsEmpty)
+            throw new ArgumentException("[BRG002] DeviceId 不能为空", nameof(deviceId));
 
-        if (!Volatile.Read(ref _devices).TryGetValue(deviceId, out var entry)) {
+        if (!Volatile.Read(ref _devices).TryGetValue(deviceId.Value, out var entry)) {
             _logger?.LogWarning("[TrustedDevice] 设备不存在，无法撤销: {DeviceId}", deviceId);
             return new ValueTask<bool>(false);
         }

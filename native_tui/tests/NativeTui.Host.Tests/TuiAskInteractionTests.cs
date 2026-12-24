@@ -21,16 +21,16 @@ public sealed class TuiAskInteractionTests {
     /// <summary>待处理通知队列假实现。</summary>
     private sealed class FakeNotificationQueue(bool pending) : IAgentNotificationQueue {
         /// <summary>入队不参与本测试链路。</summary>
-        public void Enqueue(string? parentAgentId, string notificationXml) {
+        public void Enqueue(AgentId? parentAgentId, string notificationXml) {
         }
 
         /// <summary>带身份入队同样不参与本测试链路。</summary>
         public void EnqueueNotice(
-            string? parentAgentId, string notificationXml, string? key, NoticeKind kind, string? handle = null) {
+            AgentId? parentAgentId, string notificationXml, string? key, NoticeKind kind, string? handle = null) {
         }
 
         /// <summary>无出队需求。</summary>
-        public IReadOnlyList<QueuedNotification> DequeueAll(string? currentAgentId = null) => [];
+        public IReadOnlyList<QueuedNotification> DequeueAll(AgentId? currentAgentId = null) => [];
 
         /// <summary>固定待处理标记。</summary>
         public bool HasPendingNotifications => pending;

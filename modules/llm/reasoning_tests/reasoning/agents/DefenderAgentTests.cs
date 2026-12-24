@@ -125,7 +125,7 @@ public sealed class DefenderAgentTests {
         await agent.ReasonAsync(context, CancellationToken.None);
 
         Assert.Single(broker.SentMessages);
-        Assert.Equal(AgentRole.Judge.ToValue(), broker.SentMessages[0].ToAgentId);
+        Assert.Equal(AgentRole.Judge.ToValue(), broker.SentMessages[0].ToAgentId.Value);
         Assert.Equal("counter_evidence_submitted", broker.SentMessages[0].MessageType);
     }
 

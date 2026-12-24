@@ -232,7 +232,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
     /// <param name="tag">错误码前缀(如 EXT-LOAD / NATIVE-LOAD / WF-LOAD)</param>
     internal void CheckPluginApproval(string pluginName, string tag) {
         if (_deps.ApprovalRegistry is null) return;
-        if (_deps.ApprovalRegistry.TryGetPendingRequestFor(pluginName, out var pending)) {
+        if (_deps.ApprovalRegistry.TryGetPendingRequestFor(PluginId.From(pluginName), out var pending)) {
             throw new InvalidOperationException(
                 $"[{tag}-PENDING-APPROVAL] 插件 {pluginName} 有待审批请求 {pending.RequestId}，"
                 + $"请先审批: 调用 PluginApprovalRegistry.Approve({pending.RequestId}) 批准,"

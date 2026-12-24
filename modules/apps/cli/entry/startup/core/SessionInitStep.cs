@@ -24,7 +24,7 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         var housekeeping = await RunHousekeepingAsync(host, ct).ConfigureAwait(false);
 
         var ctxMgr = host.Services.GetRequiredService<IChatContextManager>();
-        housekeeping?.CleanupOldImageCaches(ctxMgr.SessionId.Value);
+        housekeeping?.CleanupOldImageCaches(ctxMgr.SessionId);
         var smp = host.Services.GetRequiredService<StreamMiddlewarePipeline<ChatMiddlewareContext, ChatStreamEvent>>();
         var cpm = host.Services.GetRequiredService<ChatPromptManager>();
         var ss = host.Services.GetRequiredService<SessionStats>();

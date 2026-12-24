@@ -139,7 +139,7 @@ public sealed partial class GoalSwarmPlanner : IGoalSwarmPlanner {
             }
 
             nodes.Add(new GoalSwarmPlannedNode {
-                NodeId = nodeId,
+                NodeId = NodeId.From(nodeId),
                 Title = string.IsNullOrWhiteSpace(raw.Title) ? nodeId : raw.Title.Trim(),
                 Objective = raw.Objective.Trim(),
                 Verification = string.IsNullOrWhiteSpace(raw.Verification) ? "提供可复现的验证证据" : raw.Verification.Trim(),
@@ -156,17 +156,17 @@ public sealed partial class GoalSwarmPlanner : IGoalSwarmPlanner {
         var inDegree = new Dictionary<string, int>(StringComparer.Ordinal);
         var pending = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var node in nodes) {
-            inDegree[node.NodeId] = node.DependsOn.Count;
+            inDegree[node.NodeId.Value] = node.DependsOn.Count;
             foreach (var dep in node.DependsOn) {
                 if (!ids.Contains(dep))
                     throw new InvalidOperationException($"蜂群节点 {node.NodeId} 依赖不存在的节点: {dep}");
-                if (dep == node.NodeId)
+                if (dep == node.NodeId.Value)
                     throw new InvalidOperationException($"蜂群节点 {node.NodeId} 不能依赖自身");
                 if (!pending.TryGetValue(dep, out var children)) {
                     children = [];
                     pending[dep] = children;
                 }
-                children.Add(node.NodeId);
+                children.Add(node.NodeId.Value);
             }
         }
 

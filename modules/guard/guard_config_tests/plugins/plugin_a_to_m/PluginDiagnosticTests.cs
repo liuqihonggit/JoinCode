@@ -4,7 +4,7 @@ public sealed class PluginDiagnosticTests {
     [Fact]
     public void ToString_ContainsAllFields() {
         var d = new PluginDiagnostic {
-            PluginId = "test-plugin",
+            PluginId = PluginId.From("test-plugin"),
             Kind = PluginDiagnosticKind.RevertFailed,
             Message = "撤销失败",
             Timestamp = new DateTimeOffset(2026, 9, 10, 14, 30, 0, TimeSpan.Zero),
@@ -18,7 +18,7 @@ public sealed class PluginDiagnosticTests {
     [Fact]
     public void ToString_WithSuggestion_ContainsSuggestion() {
         var d = new PluginDiagnostic {
-            PluginId = "p",
+            PluginId = PluginId.From("p"),
             Kind = PluginDiagnosticKind.AlcLeak,
             Message = "ALC 泄漏",
             Suggestion = "检查跨插件强引用",
@@ -31,7 +31,7 @@ public sealed class PluginDiagnosticTests {
     [Fact]
     public void ToString_WithoutSuggestion_NoSuggestionLine() {
         var d = new PluginDiagnostic {
-            PluginId = "p",
+            PluginId = PluginId.From("p"),
             Kind = PluginDiagnosticKind.ActivationFailed,
             Message = "激活失败",
         };
@@ -42,7 +42,7 @@ public sealed class PluginDiagnosticTests {
     [Fact]
     public void Timestamp_DefaultsToUtcNow() {
         var before = DateTimeOffset.UtcNow;
-        var d = new PluginDiagnostic { PluginId = "p", Kind = PluginDiagnosticKind.EmptyRegistration, Message = "m" };
+        var d = new PluginDiagnostic { PluginId = PluginId.From("p"), Kind = PluginDiagnosticKind.EmptyRegistration, Message = "m" };
         var after = DateTimeOffset.UtcNow;
         Assert.InRange(d.Timestamp, before, after);
     }

@@ -61,7 +61,7 @@ internal sealed class PrDetailResponse {
     public PrNumber Number { get; init; }
     /// <summary>node ID(GraphQL)</summary>
     [JsonPropertyName("node_id")]
-    public string? NodeId { get; init; }
+    public NodeId? NodeId { get; init; }
     /// <summary>标题</summary>
     [JsonPropertyName("title")]
     public string Title { get; init; } = "";

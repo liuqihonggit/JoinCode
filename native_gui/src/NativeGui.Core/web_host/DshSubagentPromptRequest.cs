@@ -5,9 +5,9 @@ internal sealed class DshSubagentPromptRequest {
     /// <summary>调用方请求 ID（回显为 messageId）</summary>
     public RequestId RequestId { get; set; } = RequestId.Empty;
     /// <summary>父会话 ID</summary>
-    public string ParentSessionId { get; set; } = "";
+    public SessionId ParentSessionId { get; set; } = SessionId.Empty;
     /// <summary>子会话 ID</summary>
-    public string ChildSessionId { get; set; } = "";
+    public SessionId ChildSessionId { get; set; } = SessionId.Empty;
     /// <summary>投递模式（协议固定 continuable）</summary>
     public string Mode { get; set; } = "continuable";
     /// <summary>投递语义（queue / steer）</summary>

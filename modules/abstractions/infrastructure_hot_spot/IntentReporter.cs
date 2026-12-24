@@ -32,9 +32,11 @@ public sealed class IntentReporter : IIntentReporter {
     /// <param name="intents">文件修改意图列表</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
-    public async Task ReportModifyIntentsAsync(string workerId, string captainId, IReadOnlyList<FileModifyIntent> intents, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(workerId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(captainId);
+    public async Task ReportModifyIntentsAsync(WorkerId workerId, AgentId captainId, IReadOnlyList<FileModifyIntent> intents, CancellationToken cancellationToken = default) {
+        if (workerId.IsEmpty)
+            throw new ArgumentException("workerId 不能为 null 或空", nameof(workerId));
+        if (captainId.IsEmpty)
+            throw new ArgumentException("captainId 不能为 null 或空", nameof(captainId));
         ArgumentNullException.ThrowIfNull(intents);
 
         await _intentCollector.ReportAsync(workerId, intents, cancellationToken).ConfigureAwait(false);
@@ -46,13 +48,13 @@ public sealed class IntentReporter : IIntentReporter {
         if (hotFileContractIntents.Count > 0) {
             var distinctFiles = hotFileContractIntents.Select(i => i.FilePath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var message = new CoordinatorMessage {
-                FromAgentId = workerId,
+                FromAgentId = AgentId.From(workerId.Value),
                 ToAgentId = captainId,
                 MessageType = TeammateMessageTypeEnumConstants.IntentReport,
                 Content = FormattableString.Invariant($"Worker {workerId} 上报热文件契约修改: {string.Join(", ", distinctFiles)}"),
                 StructuredType = TeammateMessageType.IntentReport
             };
-            await _mailbox.SendAsync(AgentId.From(captainId), message, cancellationToken).ConfigureAwait(false);
+            await _mailbox.SendAsync(captainId, message, cancellationToken).ConfigureAwait(false);
         }
 
         var deferredIntents = intents
@@ -61,8 +63,8 @@ public sealed class IntentReporter : IIntentReporter {
 
         foreach (var i in deferredIntents) {
             var mail = new DeferredMail {
-                To = captainId,
-                From = workerId,
+                To = captainId.Value,
+                From = workerId.Value,
                 Subject = FormattableString.Invariant($"延迟通知: {i.FilePath}"),
                 Body = FormattableString.Invariant($"Worker {workerId} 上报 {i.Marker}: {i.FilePath}"),
                 OpenAfterTurns = 20,

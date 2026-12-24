@@ -89,7 +89,7 @@ public sealed class ToolTaskHost : IToolTaskHost {
         var now = _clock.GetUtcNow();
         return _tasks.Values
             .Where(entry => sessionId is null || entry.SessionId == sessionId)
-            .Where(entry => agentId is null || string.Equals(entry.OwnerAgentId, agentId.Value.Value, StringComparison.Ordinal))
+            .Where(entry => agentId is null || entry.OwnerAgentId == agentId)
             .OrderByDescending(entry => entry.StartedAt)
             .Select(entry => entry.ToSnapshot(now, _runtimeClock))
             .ToArray();
@@ -129,7 +129,7 @@ public sealed class ToolTaskHost : IToolTaskHost {
 
         var cancelled = 0;
         foreach (var pair in _tasks) {
-            if (!string.Equals(pair.Value.OwnerAgentId, agentId.Value, StringComparison.Ordinal)) continue;
+            if (pair.Value.OwnerAgentId != agentId) continue;
             if (pair.Value.TryCancel(_clock.GetUtcNow()))
                 cancelled++;
             _tasks.TryRemove(pair.Key, out _);
@@ -371,7 +371,7 @@ internal sealed class ToolTaskEntry {
     public SessionId? SessionId { get; }
 
     /// <summary>派发任务的 Agent 标识（DSG069）；null 表示未知/独立宿主。</summary>
-    public string? OwnerAgentId { get; }
+    public AgentId? OwnerAgentId { get; }
 
     /// <summary>派发任务的 bot 类型（DSG069）；null 表示未知。</summary>
     public string? Bot { get; }

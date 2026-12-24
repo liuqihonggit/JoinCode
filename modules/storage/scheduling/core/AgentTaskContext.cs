@@ -94,12 +94,12 @@ public sealed class AgentTaskContext : IAgentTaskContext {
     /// <param name="subWorkScope">子任务工作范围</param>
     /// <returns>新的子任务上下文</returns>
     public AgentTaskContext CreateSubContext(
-        string subTaskId,
+        TaskId subTaskId,
         string subTaskName,
         string subDescription,
         string subWorkScope) {
         var subContext = new AgentTaskContext {
-            TaskId = TaskId.From(subTaskId),
+            TaskId = subTaskId,
             AgentIndex = 0,
             TotalAgents = 1,
             WorkScope = subWorkScope,

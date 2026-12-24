@@ -27,12 +27,12 @@ public sealed class BackgroundEventMetricsTests {
         var clock = new Hands.ToolHandlers.Tests.ManualActiveRuntimeClock();
         var map = new Services.SystemActuator.SessionToolMap(null, clock);
         var start = DateTime.UtcNow;
-        map.Register(Info("bash:dotnet build", start) with { BackgroundTaskId = "local_bash_1" });
+        map.Register(Info("bash:dotnet build", start) with { BackgroundTaskId = TaskId.From("local_bash_1") });
         var before = BackgroundEventMetrics.Snapshot();
 
         clock.AdvanceBy(TimeSpan.FromMinutes(6));
         map.CheckTimeouts();
-        map.MarkExplicitStop("local_bash_1");
+        map.MarkExplicitStop(TaskId.From("local_bash_1"));
         // 进程随后退出 — 条目已被摘除，不能再记一次"继续等"
         map.Unregister("bash:dotnet build");
 

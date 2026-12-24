@@ -17,8 +17,8 @@ public sealed class PluginApprovalRegistryTests {
     public void ArmRequest_CreatesPendingRequest() {
         var fixedTime = new DateTimeOffset(2026, 9, 11, 10, 0, 0, TimeSpan.Zero);
         var registry = new PluginApprovalRegistry(() => fixedTime);
-        var req = registry.ArmRequest("plugin-foo", "需要审批");
-        Assert.Equal("plugin-foo", req.PluginId);
+        var req = registry.ArmRequest(PluginId.From("plugin-foo"), "需要审批");
+        Assert.Equal("plugin-foo", req.PluginId.Value);
         Assert.Equal("需要审批", req.Reason);
         Assert.Equal(ApprovalState.Pending, req.State);
         Assert.Equal(fixedTime, req.CreatedAt);
@@ -29,7 +29,7 @@ public sealed class PluginApprovalRegistryTests {
     [Fact]
     public void Approve_FirstCallerWins_SecondReturnsFalse() {
         var registry = new PluginApprovalRegistry();
-        var req = registry.ArmRequest("plugin-a");
+        var req = registry.ArmRequest(PluginId.From("plugin-a"));
         var first = registry.Approve(req.RequestId);
         var second = registry.Approve(req.RequestId);
         Assert.True(first);
@@ -40,7 +40,7 @@ public sealed class PluginApprovalRegistryTests {
     [Fact]
     public void Decline_FirstCallerWins_SecondReturnsFalse() {
         var registry = new PluginApprovalRegistry();
-        var req = registry.ArmRequest("plugin-b");
+        var req = registry.ArmRequest(PluginId.From("plugin-b"));
         var first = registry.Decline(req.RequestId, "不安全");
         var second = registry.Decline(req.RequestId);
         Assert.True(first);
@@ -52,7 +52,7 @@ public sealed class PluginApprovalRegistryTests {
     [Fact]
     public void Approve_AfterDecline_ReturnsFalse() {
         var registry = new PluginApprovalRegistry();
-        var req = registry.ArmRequest("plugin-c");
+        var req = registry.ArmRequest(PluginId.From("plugin-c"));
         registry.Decline(req.RequestId);
         var approve = registry.Approve(req.RequestId);
         Assert.False(approve);
@@ -62,7 +62,7 @@ public sealed class PluginApprovalRegistryTests {
     [Fact]
     public void Decline_AfterApprove_ReturnsFalse() {
         var registry = new PluginApprovalRegistry();
-        var req = registry.ArmRequest("plugin-d");
+        var req = registry.ArmRequest(PluginId.From("plugin-d"));
         registry.Approve(req.RequestId);
         var decline = registry.Decline(req.RequestId);
         Assert.False(decline);
@@ -72,7 +72,7 @@ public sealed class PluginApprovalRegistryTests {
     [Fact]
     public void Approve_WithFutureVersions_FlagStored() {
         var registry = new PluginApprovalRegistry();
-        var req = registry.ArmRequest("plugin-e");
+        var req = registry.ArmRequest(PluginId.From("plugin-e"));
         registry.Approve(req.RequestId, approveFutureVersions: true);
         Assert.True(req.ApproveFutureVersions);
     }
@@ -94,7 +94,7 @@ public sealed class PluginApprovalRegistryTests {
     [Fact]
     public void PeekRequest_ReturnsRequest_WithoutChangingState() {
         var registry = new PluginApprovalRegistry();
-        var req = registry.ArmRequest("plugin-f");
+        var req = registry.ArmRequest(PluginId.From("plugin-f"));
         var peeked = registry.PeekRequest(req.RequestId);
         Assert.NotNull(peeked);
         Assert.Equal(req.RequestId, peeked!.RequestId);
@@ -111,7 +111,7 @@ public sealed class PluginApprovalRegistryTests {
     [Fact]
     public void ClaimRequest_ReturnsRequest_ForCallerToDecide() {
         var registry = new PluginApprovalRegistry();
-        var req = registry.ArmRequest("plugin-g");
+        var req = registry.ArmRequest(PluginId.From("plugin-g"));
         var claimed = registry.ClaimRequest(req.RequestId);
         Assert.NotNull(claimed);
         Assert.Equal(ApprovalState.Pending, claimed!.State);
@@ -120,7 +120,7 @@ public sealed class PluginApprovalRegistryTests {
     [Fact]
     public void DisarmRequest_RemovesRequest() {
         var registry = new PluginApprovalRegistry();
-        var req = registry.ArmRequest("plugin-h");
+        var req = registry.ArmRequest(PluginId.From("plugin-h"));
         var removed = registry.DisarmRequest(req.RequestId);
         Assert.True(removed);
         Assert.Null(registry.PeekRequest(req.RequestId));
@@ -136,9 +136,9 @@ public sealed class PluginApprovalRegistryTests {
     [Fact]
     public void PendingRequestFor_FindsPendingByPluginId() {
         var registry = new PluginApprovalRegistry();
-        registry.ArmRequest("plugin-x");
-        var req2 = registry.ArmRequest("plugin-y");
-        Assert.True(registry.TryGetPendingRequestFor("plugin-y", out var found));
+        registry.ArmRequest(PluginId.From("plugin-x"));
+        var req2 = registry.ArmRequest(PluginId.From("plugin-y"));
+        Assert.True(registry.TryGetPendingRequestFor(PluginId.From("plugin-y"), out var found));
         var pending = found ?? throw new InvalidOperationException("plugin-y 应有待审批请求");
         Assert.Equal(req2.RequestId, pending.RequestId);
     }
@@ -146,16 +146,16 @@ public sealed class PluginApprovalRegistryTests {
     [Fact]
     public void PendingRequestFor_SkipsResolvedRequests() {
         var registry = new PluginApprovalRegistry();
-        var req = registry.ArmRequest("plugin-z");
+        var req = registry.ArmRequest(PluginId.From("plugin-z"));
         registry.Approve(req.RequestId);
-        Assert.False(registry.TryGetPendingRequestFor("plugin-z", out var found));
+        Assert.False(registry.TryGetPendingRequestFor(PluginId.From("plugin-z"), out var found));
         Assert.Null(found);
     }
 
     [Fact]
     public void PendingRequestFor_NonExistentPlugin_ReturnsNull() {
         var registry = new PluginApprovalRegistry();
-        Assert.False(registry.TryGetPendingRequestFor("nonexistent", out var found));
+        Assert.False(registry.TryGetPendingRequestFor(PluginId.From("nonexistent"), out var found));
         Assert.Null(found);
     }
 

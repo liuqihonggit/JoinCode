@@ -59,46 +59,46 @@ public sealed class MeetingTurnCostingTests {
     public void RegisterError_AccumulatesAndResetErrors_Clears() {
         var budget = new MeetingBudget();
 
-        budget = BudgetLedger.RegisterError(budget, "alice");
-        budget = BudgetLedger.RegisterError(budget, "alice");
-        budget.ErrorsOf("alice").Should().Be(2);
+        budget = BudgetLedger.RegisterError(budget, AgentId.From("alice"));
+        budget = BudgetLedger.RegisterError(budget, AgentId.From("alice"));
+        budget.ErrorsOf(AgentId.From("alice")).Should().Be(2);
 
-        budget = BudgetLedger.ResetErrors(budget, "alice");
-        budget.ErrorsOf("alice").Should().Be(0);
+        budget = BudgetLedger.ResetErrors(budget, AgentId.From("alice"));
+        budget.ErrorsOf(AgentId.From("alice")).Should().Be(0);
     }
 
     [Fact]
     public void MarkOffline_ReleasesReservationAndRecordsReason() {
-        var budget = BudgetLedger.Reserve(new MeetingBudget(), "alice", 0.5m);
+        var budget = BudgetLedger.Reserve(new MeetingBudget(), AgentId.From("alice"), 0.5m);
 
         var marked = BudgetLedger.MarkOffline(
-            budget, "alice", PresenceStatus.TooManyErrors, "连续 3 次错误", new DateTime(2026, 12, 12, 0, 0, 0, DateTimeKind.Utc));
+            budget, AgentId.From("alice"), PresenceStatus.TooManyErrors, "连续 3 次错误", new DateTime(2026, 12, 12, 0, 0, 0, DateTimeKind.Utc));
 
-        marked.ReservedOf("alice").Should().Be(0m, "掉线必须回滚在途预占，否则额度永久被占");
-        marked.OfflineOf("alice").Should().NotBeNull();
-        marked.OfflineOf("alice")?.Status.Should().Be(PresenceStatus.TooManyErrors);
+        marked.ReservedOf(AgentId.From("alice")).Should().Be(0m, "掉线必须回滚在途预占，否则额度永久被占");
+        marked.OfflineOf(AgentId.From("alice")).Should().NotBeNull();
+        marked.OfflineOf(AgentId.From("alice"))?.Status.Should().Be(PresenceStatus.TooManyErrors);
         marked.SpentUsd.Should().Be(0m, "掉线不记花费");
     }
 
     [Fact]
     public void MarkOnline_ClearsOfflineAndErrors() {
         var budget = BudgetLedger.MarkOffline(
-            BudgetLedger.RegisterError(new MeetingBudget(), "bob"),
-            "bob", PresenceStatus.Manual, "主持人停权", DateTime.UtcNow);
+            BudgetLedger.RegisterError(new MeetingBudget(), AgentId.From("bob")),
+            AgentId.From("bob"), PresenceStatus.Manual, "主持人停权", DateTime.UtcNow);
 
-        var online = BudgetLedger.MarkOnline(budget, "bob");
+        var online = BudgetLedger.MarkOnline(budget, AgentId.From("bob"));
 
-        online.OfflineOf("bob").Should().BeNull();
-        online.ErrorsOf("bob").Should().Be(0);
+        online.OfflineOf(AgentId.From("bob")).Should().BeNull();
+        online.ErrorsOf(AgentId.From("bob")).Should().Be(0);
     }
 
     [Fact]
     public void Settle_ReleasesReservationAndChargesActualTokens() {
-        var reserved = BudgetLedger.Reserve(new MeetingBudget { TotalUsd = 1m }, "alice", 0.5m);
+        var reserved = BudgetLedger.Reserve(new MeetingBudget { TotalUsd = 1m }, AgentId.From("alice"), 0.5m);
 
-        var settled = BudgetLedger.Settle(reserved, "alice", 1000, 1000, 0.01m, 0.03m);
+        var settled = BudgetLedger.Settle(reserved, AgentId.From("alice"), 1000, 1000, 0.01m, 0.03m);
 
-        settled.ReservedOf("alice").Should().Be(0m);
+        settled.ReservedOf(AgentId.From("alice")).Should().Be(0m);
         settled.SpentUsd.Should().Be(0.04m, "1000 输入 + 1000 输出按 0.01/0.03 每 K 计价");
         settled.RemainingUsd.Should().Be(0.96m);
     }

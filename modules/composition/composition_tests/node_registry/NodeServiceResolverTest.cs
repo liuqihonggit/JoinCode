@@ -16,7 +16,7 @@ public sealed class NodeServiceResolverTest {
             KVP("consumer-a:node-1", _ => "service-instance"),
         ]);
 
-        var found = resolver.TryResolve("consumer-a", "node-1", NullServiceProvider.Instance, out var service);
+        var found = resolver.TryResolve("consumer-a", NodeId.From("node-1"), NullServiceProvider.Instance, out var service);
 
         found.Should().BeTrue();
         service.Should().Be("service-instance");
@@ -28,7 +28,7 @@ public sealed class NodeServiceResolverTest {
             KVP("consumer-a:node-1", _ => "service-instance"),
         ]);
 
-        var found = resolver.TryResolve("consumer-b", "node-1", NullServiceProvider.Instance, out var service);
+        var found = resolver.TryResolve("consumer-b", NodeId.From("node-1"), NullServiceProvider.Instance, out var service);
 
         found.Should().BeFalse();
         service.Should().BeNull();
@@ -41,10 +41,10 @@ public sealed class NodeServiceResolverTest {
             KVP("chatinit-pipeline:crash-snapshot-mw", _ => "chatinit-instance"),
         ]);
 
-        resolver.TryResolve("preprocess-pipeline", "crash-snapshot-mw", NullServiceProvider.Instance, out var s1);
+        resolver.TryResolve("preprocess-pipeline", NodeId.From("crash-snapshot-mw"), NullServiceProvider.Instance, out var s1);
         s1.Should().Be("preprocess-instance");
 
-        resolver.TryResolve("chatinit-pipeline", "crash-snapshot-mw", NullServiceProvider.Instance, out var s2);
+        resolver.TryResolve("chatinit-pipeline", NodeId.From("crash-snapshot-mw"), NullServiceProvider.Instance, out var s2);
         s2.Should().Be("chatinit-instance");
     }
 
@@ -54,7 +54,7 @@ public sealed class NodeServiceResolverTest {
             KVP("consumer-a:node-1", _ => "typed-service"),
         ]);
 
-        var found = resolver.TryResolve<string>("consumer-a", "node-1", NullServiceProvider.Instance, out var service);
+        var found = resolver.TryResolve<string>("consumer-a", NodeId.From("node-1"), NullServiceProvider.Instance, out var service);
 
         found.Should().BeTrue();
         service.Should().Be("typed-service");
@@ -66,7 +66,7 @@ public sealed class NodeServiceResolverTest {
             KVP("consumer-a:node-1", _ => 42),
         ]);
 
-        var found = resolver.TryResolve<string>("consumer-a", "node-1", NullServiceProvider.Instance, out var service);
+        var found = resolver.TryResolve<string>("consumer-a", NodeId.From("node-1"), NullServiceProvider.Instance, out var service);
 
         found.Should().BeFalse();
         service.Should().BeNull();
@@ -74,7 +74,7 @@ public sealed class NodeServiceResolverTest {
 
     [Fact]
     public void CombineKey_ReturnsConsumerIdColonNodeId() {
-        NodeServiceResolver.CombineKey("preprocess-pipeline", "crash-snapshot-mw")
+        NodeServiceResolver.CombineKey("preprocess-pipeline", NodeId.From("crash-snapshot-mw"))
             .Should().Be("preprocess-pipeline:crash-snapshot-mw");
     }
 
@@ -85,7 +85,7 @@ public sealed class NodeServiceResolverTest {
             KVP("consumer-a:node-1", sp => sp.GetRequiredService<string>()),
         ]);
 
-        resolver.TryResolve("consumer-a", "node-1", sp, out var service);
+        resolver.TryResolve("consumer-a", NodeId.From("node-1"), sp, out var service);
         service.Should().Be("test-value");
     }
 

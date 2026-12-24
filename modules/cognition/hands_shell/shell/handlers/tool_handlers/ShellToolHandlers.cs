@@ -293,7 +293,7 @@ public partial class ShellToolHandlers : ShellToolBase {
             var suspendedNote = suspended >= FeatureFlagCatalog.GetTimeSpan("ShellToolHandlers.SuspendedThresholdMs")
                 ? $"（挂起 {(int)suspended.TotalSeconds}s）"
                 : string.Empty;
-            var handle = info.BackgroundTaskId is { Length: > 0 } taskId ? $" | task_id={taskId}" : string.Empty;
+            var handle = info.BackgroundTaskId is { IsEmpty: false } taskId ? $" | task_id={taskId}" : string.Empty;
             builder.AppendLine($"- PID={info.ProcessId} {info.ToolName} 活跃 {elapsed}s{suspendedNote}{handle}");
         }
         return builder.ToString();
@@ -408,7 +408,7 @@ public partial class ShellToolHandlers : ShellToolBase {
                 return Task.FromResult(ToolResultBuilder.Error().WithText("Tool lifecycle map is not wired; cannot extend").Build());
 
             var minutes = extend_minutes is > 0 ? extend_minutes.Value : 10;
-            var extended = _toolMap.TryExtend(task_id, pid, TimeSpan.FromMinutes(minutes));
+            var extended = _toolMap.TryExtend(TaskId.From(task_id), pid, TimeSpan.FromMinutes(minutes));
             if (!extended) {
                 return Task.FromResult(ToolResultBuilder.Error()
                     .WithText($"No running tool matched (task_id={task_id ?? "-"}, pid={(pid is > 0 ? pid.Value : 0)}). Use shell_background_list to see what is running.")

@@ -5,7 +5,7 @@ namespace JoinCode.Abstractions.Composition;
 /// </summary>
 public sealed class PromptSectionCategoryNode : INode {
     /// <summary>节点唯一标识（如 "always-prompt"、"agent-mode-prompt"、"coordinator-mode-prompt"）</summary>
-    public string NodeId { get; }
+    public NodeId NodeId { get; }
 
     /// <summary>节点元数据</summary>
     public NodeMetadata Metadata { get; }
@@ -24,8 +24,9 @@ public sealed class PromptSectionCategoryNode : INode {
     /// <param name="group">提示词分组类型</param>
     /// <param name="sections">该分组下的所有 section</param>
     /// <param name="priority">优先级</param>
-    public PromptSectionCategoryNode(string nodeId, PromptSectionGroup group, IReadOnlyList<SystemPromptSection> sections, int priority = 100) {
-        ArgumentException.ThrowIfNullOrEmpty(nodeId);
+    public PromptSectionCategoryNode(NodeId nodeId, PromptSectionGroup group, IReadOnlyList<SystemPromptSection> sections, int priority = 100) {
+        if (nodeId.IsEmpty)
+            throw new ArgumentException("nodeId 不能为 null 或空", nameof(nodeId));
         NodeId = nodeId;
         Group = group;
         Sections = sections;

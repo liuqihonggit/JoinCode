@@ -144,7 +144,7 @@ public sealed class WriteDefenseService {
 
         var chain = Begin(filePath, contentToCheck, telemetryOperation, operationLabel, oldString, newString, replaceAll);
         foreach (var stepId in stepIds)
-            chain = chain.Then(stepId, _stepById[stepId].Run);
+            chain = chain.Then(StepId.From(stepId), _stepById[stepId].Run);
         return await chain.ExecuteAsync(ct).ConfigureAwait(false);
     }
 
@@ -163,9 +163,9 @@ public sealed class WriteDefenseService {
     /// </summary>
     /// <param name="nodeId">节点 ID（kebab-case）。</param>
     /// <returns>该节点的步骤委托。</returns>
-    public WriteDefenseStepAsync StepOf(string nodeId) {
-        ArgumentException.ThrowIfNullOrEmpty(nodeId);
-        return _stepById.TryGetValue(nodeId, out var entry)
+    public WriteDefenseStepAsync StepOf(NodeId nodeId) {
+        ArgumentException.ThrowIfNullOrEmpty(nodeId.Value);
+        return _stepById.TryGetValue(nodeId.Value, out var entry)
             ? entry.Run
             : throw new InvalidOperationException(
                 $"Write 防御链没有节点 '{nodeId}'。已注册: {string.Join(", ", _stepById.Keys.Order(StringComparer.Ordinal))}。");

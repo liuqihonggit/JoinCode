@@ -48,7 +48,7 @@ public sealed class RandomRouteStrategy<TMessage> : IRouterStrategy<TMessage> {
 /// <summary>
 /// 路由事件 — 消息路由到 Worker 的事件,通过 OutputAsync 流输出。
 /// </summary>
-public sealed record RouterEvent<TMessage>(string WorkerId, TMessage Message, int WorkerIndex);
+public sealed record RouterEvent<TMessage>(WorkerId WorkerId, TMessage Message, int WorkerIndex);
 
 /// <summary>
 /// Router 命令标记接口 — 所有 Router 命令的基类。
@@ -94,13 +94,13 @@ public class RouterActor<TMessage> : ActorBase<IRouterCommand, RouterEvent<TMess
     /// <param name="workerId">Worker 唯一标识</param>
     /// <param name="workerFactory">Worker 创建工厂(重启时调用)</param>
     public async ValueTask<ChildActorHandle> AddWorkerAsync(
-        string workerId,
+        WorkerId workerId,
         Func<CancellationToken, ValueTask<IAsyncDisposable>> workerFactory) {
         var handle = new ChildActorHandle(
-            workerId, workerFactory,
+            workerId.Value, workerFactory,
             SupervisorStrategy.OneForOne,
             ReportChildFailureAsync);
-        _children[workerId] = handle;
+        _children[workerId.Value] = handle;
         await handle.StartAsync(CancellationToken.None).ConfigureAwait(false);
         return handle;
     }
@@ -143,7 +143,7 @@ public class RouterActor<TMessage> : ActorBase<IRouterCommand, RouterEvent<TMess
             var worker = children[idx];
             if (worker.Instance is not null) {
                 RegisterInFlight(deliver(msg, worker.Instance).AsTask());
-                TryPublish(new RouterEvent<TMessage>(worker.Id, msg, idx));
+                TryPublish(new RouterEvent<TMessage>(WorkerId.From(worker.Id), msg, idx));
             }
         }
     }

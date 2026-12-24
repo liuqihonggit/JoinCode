@@ -8,7 +8,7 @@ public class PersistentMailboxTest {
     public async Task PersistentSendAsync_PersistsAndEnqueues() {
         var store = new InMemoryPersistentStore<string>();
         await using var actor = new SimpleTestActor();
-        await using var mailbox = new PersistentMailbox<string, Unit>(actor, store, "actor-1");
+        await using var mailbox = new PersistentMailbox<string, Unit>(actor, store, ActorId.From("actor-1"));
 
         var tcs = new TaskCompletionSource<string>();
         await mailbox.PersistentSendAsync("hello");
@@ -20,7 +20,7 @@ public class PersistentMailboxTest {
     public async Task AckAsync_DecreasesPendingCount() {
         var store = new InMemoryPersistentStore<string>();
         await using var actor = new SimpleTestActor();
-        await using var mailbox = new PersistentMailbox<string, Unit>(actor, store, "actor-1");
+        await using var mailbox = new PersistentMailbox<string, Unit>(actor, store, ActorId.From("actor-1"));
 
         await mailbox.PersistentSendAsync("msg-1");
         await mailbox.AckAsync("msg-1");
@@ -37,7 +37,7 @@ public class PersistentMailboxTest {
     private static async Task RecoverAsync_ReplaysPendingMessages_Core(int attempt) {
         var store = new InMemoryPersistentStore<string>();
         await using var actor = new SimpleTestActor();
-        await using var mailbox = new PersistentMailbox<string, Unit>(actor, store, "actor-1");
+        await using var mailbox = new PersistentMailbox<string, Unit>(actor, store, ActorId.From("actor-1"));
 
         await mailbox.PersistentSendAsync("msg-1");
         await mailbox.PersistentSendAsync("msg-2");
@@ -58,7 +58,7 @@ public class PersistentMailboxTest {
     public async Task DisposeAsync_DisposesUnderlyingActor() {
         var store = new InMemoryPersistentStore<string>();
         var actor = new SimpleTestActor();
-        var mailbox = new PersistentMailbox<string, Unit>(actor, store, "actor-1");
+        var mailbox = new PersistentMailbox<string, Unit>(actor, store, ActorId.From("actor-1"));
 
         await mailbox.DisposeAsync();
 
@@ -69,11 +69,11 @@ public class PersistentMailboxTest {
     [Fact]
     public async Task InMemoryStore_LoadPending_ReturnsAllPersisted() {
         var store = new InMemoryPersistentStore<string>();
-        await store.PersistAsync("a", "msg-1", default);
-        await store.PersistAsync("a", "msg-2", default);
+        await store.PersistAsync(ActorId.From("a"), "msg-1", default);
+        await store.PersistAsync(ActorId.From("a"), "msg-2", default);
 
         var results = new List<string>();
-        await foreach (var cmd in store.LoadPendingAsync("a", default))
+        await foreach (var cmd in store.LoadPendingAsync(ActorId.From("a"), default))
             results.Add(cmd);
 
         results.Should().HaveCount(2);

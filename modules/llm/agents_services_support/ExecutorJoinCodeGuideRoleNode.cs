@@ -7,8 +7,8 @@ public sealed class ExecutorJoinCodeGuideRoleNode : IAgentRoleNode {
     public const string Id = "executor-join-code-guide";
 
     /// <inheritdoc />
-    public string NodeId => Id;
+    public NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
-    public AgentRoleProfile Profile => AgentRoleNodes.ProfileOf(Id);
+    public AgentRoleProfile Profile => AgentRoleNodes.ProfileOf(NodeId.From(Id));
 }

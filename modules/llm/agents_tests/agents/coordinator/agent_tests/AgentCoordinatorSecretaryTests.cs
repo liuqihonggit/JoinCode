@@ -58,7 +58,7 @@ public class AgentCoordinatorSecretaryTests : IAsyncLifetime {
     [Fact]
     public async Task EnsureSecretary_ShouldSpawnTeammateVariantAgent() {
         await using var fakeAgent = new AgentBase(new AgentCreateContext { Task = "等待队长指令" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
-        _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+        _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(fakeAgent);
 
         var secretaryId = await _coordinator.EnsureSecretaryAsync("captain-1");
@@ -73,21 +73,21 @@ public class AgentCoordinatorSecretaryTests : IAsyncLifetime {
     [Fact]
     public async Task EnsureSecretary_CalledTwice_ShouldNotRespawn() {
         await using var fakeAgent = new AgentBase(new AgentCreateContext { Task = "等待队长指令" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
-        _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+        _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(fakeAgent);
 
         var id1 = await _coordinator.EnsureSecretaryAsync("captain-1");
         var id2 = await _coordinator.EnsureSecretaryAsync("captain-1");
 
         id1.Should().Be(id2);
-        _lifecycleManagerMock.Verify(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Once);
+        _lifecycleManagerMock.Verify(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()), Times.Once);
     }
 
     [Fact]
     public async Task EnsureSecretary_DifferentOwners_ShouldSpawnSeparateSecretaries() {
         await using var agent1 = new AgentBase(new AgentCreateContext { Task = "等待队长指令" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
         await using var agent2 = new AgentBase(new AgentCreateContext { Task = "等待队长指令" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
-        _lifecycleManagerMock.SetupSequence(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+        _lifecycleManagerMock.SetupSequence(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(agent1)
             .ReturnsAsync(agent2);
 
@@ -95,7 +95,7 @@ public class AgentCoordinatorSecretaryTests : IAsyncLifetime {
         var id2 = await _coordinator.EnsureSecretaryAsync("captain-B");
 
         id1.Should().NotBe(id2);
-        _lifecycleManagerMock.Verify(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()), Times.Exactly(2));
+        _lifecycleManagerMock.Verify(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()), Times.Exactly(2));
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public class AgentCoordinatorSecretaryTests : IAsyncLifetime {
     [Fact]
     public async Task GetSecretaryId_WhenSpawned_ShouldReturnId() {
         await using var fakeAgent = new AgentBase(new AgentCreateContext { Task = "等待队长指令" }, options: null, queryEngine: _queryEngineMock.Object, logger: null);
-        _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+        _lifecycleManagerMock.Setup(x => x.SpawnSubAgentAsync(It.IsAny<string>(), It.IsAny<SubAgentOptions>(), It.IsAny<CancellationToken>(), It.IsAny<SessionId?>()))
             .ReturnsAsync(fakeAgent);
 
         var spawnedId = await _coordinator.EnsureSecretaryAsync("captain-1");

@@ -19,7 +19,7 @@ public sealed class TeammateInitContext {
     /// <summary>协调器 Agent 标识（可选）</summary>
     public string? CoordinatorId { get; init; }
     /// <summary>Leader Agent 标识（可选）</summary>
-    public string? LeadAgentId { get; init; }
+    public AgentId? LeadAgentId { get; init; }
     /// <summary>团队允许访问的路径及访问级别列表</summary>
     public IReadOnlyCollection<TeamAllowedPath> AllowedPaths { get; init; } = [];
     /// <summary>队友加入团队的时间戳（UTC）</summary>
@@ -42,8 +42,8 @@ public sealed class TeammateInitContext {
         if (!string.IsNullOrEmpty(CoordinatorId))
             env[JccEnvVar.CoordinatorId.ToValue()] = CoordinatorId;
 
-        if (!string.IsNullOrEmpty(LeadAgentId))
-            env[JccEnvVar.LeadAgentId.ToValue()] = LeadAgentId;
+        if (LeadAgentId is not null && !LeadAgentId.Value.IsEmpty)
+            env[JccEnvVar.LeadAgentId.ToValue()] = LeadAgentId.Value.Value;
 
         if (AllowedPaths.Count > 0)
             env[JccEnvVar.TeamAllowedPaths.ToValue()] = string.Join(";", AllowedPaths.Select(p => $"{p.Path}:{p.AccessLevel}"));
@@ -70,8 +70,8 @@ public sealed class TeammateInitContext {
         if (!string.IsNullOrEmpty(CoordinatorId))
             sb.AppendLine($"协调器ID: {CoordinatorId}");
 
-        if (!string.IsNullOrEmpty(LeadAgentId))
-            sb.AppendLine($"Leader ID: {LeadAgentId}");
+        if (LeadAgentId is not null && !LeadAgentId.Value.IsEmpty)
+            sb.AppendLine($"Leader ID: {LeadAgentId.Value}");
 
         if (OtherMembers.Count > 0) {
             sb.AppendLine($"其他成员: {string.Join(", ", OtherMembers)}");

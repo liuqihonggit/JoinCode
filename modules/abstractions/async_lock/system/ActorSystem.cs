@@ -28,18 +28,18 @@ public sealed class ActorSystem : IAsyncDisposable {
     /// 注册顶层 Actor — 返回传入实例便于链式调用。
     /// <para>重复注册同一 actorId 会覆盖旧引用(旧 Actor 不自动 Dispose,调用方负责)。</para>
     /// </summary>
-    public T Register<T>(string actorId, T actor) where T : IAsyncDisposable {
+    public T Register<T>(ActorId actorId, T actor) where T : IAsyncDisposable {
         ThrowIfDisposed();
-        _actors[actorId] = actor;
+        _actors[actorId.Value] = actor;
         return actor;
     }
 
     /// <summary>
     /// 注销顶层 Actor — 从注册表移除,不 Dispose(调用方负责)。
     /// </summary>
-    public bool Unregister(string actorId) {
+    public bool Unregister(ActorId actorId) {
         ThrowIfDisposed();
-        return _actors.TryRemove(actorId, out _);
+        return _actors.TryRemove(actorId.Value, out _);
     }
 
     /// <summary>

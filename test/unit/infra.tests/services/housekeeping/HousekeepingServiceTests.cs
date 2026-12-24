@@ -224,7 +224,7 @@ public sealed class HousekeepingServiceTests {
 
     [Fact]
     public void CleanupOldImageCaches_WithNoDir_ShouldReturnZero() {
-        CreateSut().CleanupOldImageCaches("session-1").Should().Be(0);
+        CreateSut().CleanupOldImageCaches(SessionId.From("session-1")).Should().Be(0);
     }
 
     [Fact]
@@ -239,7 +239,7 @@ public sealed class HousekeepingServiceTests {
         _fs.WriteAllText(Path.Combine(currentSessionDir, "image.png"), "img");
 
         await using var sut = CreateSut();
-        var result = sut.CleanupOldImageCaches("current-session");
+        var result = sut.CleanupOldImageCaches(SessionId.From("current-session"));
 
         result.Should().Be(1);
         _fs.DirectoryExists(oldSessionDir).Should().BeFalse();
@@ -256,7 +256,7 @@ public sealed class HousekeepingServiceTests {
         _fs.CreateDirectory(dir2);
 
         await using var sut = CreateSut();
-        var result = sut.CleanupOldImageCaches("");
+        var result = sut.CleanupOldImageCaches(SessionId.From(""));
 
         result.Should().Be(2);
         _fs.DirectoryExists(dir1).Should().BeFalse();
@@ -271,7 +271,7 @@ public sealed class HousekeepingServiceTests {
         _fs.CreateDirectory(oldDir);
 
         await using var sut = CreateSut();
-        sut.CleanupOldImageCaches("");
+        sut.CleanupOldImageCaches(SessionId.From(""));
 
         _fs.DirectoryExists(imageCacheDir).Should().BeFalse();
     }

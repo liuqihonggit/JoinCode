@@ -59,13 +59,13 @@ public sealed class HotSpotTracker : IHotSpotTracker {
 
         var contractWorkers = nonCaptainIntents
             .Where(i => i.Intent == ModifyIntent.ContractChange)
-            .Select(i => i.WorkerId)
+            .Select(i => i.WorkerId.Value)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         var internalWorkers = nonCaptainIntents
             .Where(i => i.Intent == ModifyIntent.InternalChange)
-            .Select(i => i.WorkerId)
+            .Select(i => i.WorkerId.Value)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
@@ -104,7 +104,7 @@ public sealed class HotSpotTracker : IHotSpotTracker {
     /// </summary>
     public async Task ClearAsync() {
         var allIntents = _intentCollector.GetAllIntents();
-        var workers = allIntents.Select(i => i.WorkerId).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var workers = allIntents.Select(i => i.WorkerId).Distinct().ToList();
         foreach (var worker in workers) {
             await _intentCollector.RemoveWorkerAsync(worker).ConfigureAwait(false);
         }

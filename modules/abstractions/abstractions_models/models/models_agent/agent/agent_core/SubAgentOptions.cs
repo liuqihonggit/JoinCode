@@ -57,7 +57,7 @@ public sealed class SubAgentOptions {
     /// <summary>获取目标标识。</summary>
     public GoalId? GoalId { get; init; }
     /// <summary>获取图节点标识。</summary>
-    public string? GraphNodeId { get; init; }
+    public NodeId? GraphNodeId { get; init; }
     /// <summary>获取 Token 预算。</summary>
     public int? TokenBudget { get; init; }
     /// <summary>获取是否使用全新上下文。</summary>

@@ -14,12 +14,12 @@ public static class AgentRoleNodes {
     /// <param name="nodeId">节点 ID（kebab-case）。</param>
     /// <returns>角色档案</returns>
     /// <exception cref="InvalidOperationException">节点 ID 在内置档案中不存在。</exception>
-    public static AgentRoleProfile ProfileOf(string nodeId) {
-        ArgumentException.ThrowIfNullOrEmpty(nodeId);
-        return s_profileByNodeId.TryGetValue(nodeId, out var profile)
+    public static AgentRoleProfile ProfileOf(NodeId nodeId) {
+        ArgumentException.ThrowIfNullOrEmpty(nodeId.Value);
+        return s_profileByNodeId.TryGetValue(nodeId.Value, out var profile)
             ? profile
             : throw new InvalidOperationException(
-                $"[AGENT-ROLE-UNKNOWN] 没有节点 ID 为 '{nodeId}' 的内置角色档案。可用: {string.Join(", ", s_profileByNodeId.Keys.Order(StringComparer.Ordinal))}。");
+                $"[AGENT-ROLE-UNKNOWN] 没有节点 ID 为 '{nodeId.Value}' 的内置角色档案。可用: {string.Join(", ", s_profileByNodeId.Keys.Order(StringComparer.Ordinal))}。");
     }
 
     /// <summary>

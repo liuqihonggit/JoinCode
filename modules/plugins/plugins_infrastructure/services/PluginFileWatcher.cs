@@ -113,7 +113,7 @@ public sealed class PluginFileWatcher : IAsyncDisposable {
             var yamlContent = _fs.ReadAllText(yamlPath).GetAwaiter().GetResult();  // style-allow: sync-block — 文件监视事件同步回调: FileSystemWatcher 事件内同步读取 YAML
             var config = ParseYaml(yamlContent);
 
-            if (string.IsNullOrWhiteSpace(config.Name) || string.IsNullOrWhiteSpace(config.NodeId)) {
+            if (string.IsNullOrWhiteSpace(config.Name) || string.IsNullOrWhiteSpace(config.NodeId.Value)) {
                 _logger?.LogWarning("[PluginFileWatcher] plugin.yaml 缺少必填字段: {Path}", yamlPath);
                 return;
             }
@@ -202,7 +202,7 @@ public sealed class PluginFileWatcher : IAsyncDisposable {
             config.Version = versionNode.ToString();
         }
         if (children.TryGetValue(new YamlScalarNode("node-id"), out var nodeIdNode)) {
-            config.NodeId = nodeIdNode.ToString();
+            config.NodeId = NodeId.From(nodeIdNode.ToString());
         }
         if (children.TryGetValue(new YamlScalarNode("assembly-path"), out var assemblyPathNode)) {
             config.AssemblyPath = assemblyPathNode.ToString();

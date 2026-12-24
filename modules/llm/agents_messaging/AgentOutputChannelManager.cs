@@ -13,7 +13,7 @@ public sealed partial class AgentOutputChannelManager : ServiceEntity, JoinCode.
             SingleWriter = false
         });
     private volatile ImmutableHamT<AgentId, string?> _activeAgents = ImmutableHamT<AgentId, string?>.Empty;
-    private volatile string? _displayModeTarget;
+    private AgentId? _displayModeTarget;
     private readonly ILogger? _logger;
 
     /// <summary>
@@ -75,21 +75,21 @@ public sealed partial class AgentOutputChannelManager : ServiceEntity, JoinCode.
     /// <summary>
     /// 设置输出显示模式
     /// </summary>
-    public void SetDisplayMode(string? targetAgentId) {
+    public void SetDisplayMode(AgentId? targetAgentId) {
         _displayModeTarget = targetAgentId;
     }
 
     /// <summary>
     /// 获取当前显示模式
     /// </summary>
-    public string? GetDisplayMode() => _displayModeTarget;
+    public AgentId? GetDisplayMode() => _displayModeTarget;
 
     /// <summary>
     /// 判断指定 Agent 的输出是否应显示
     /// </summary>
     public bool ShouldDisplay(AgentId agentId) {
         var target = _displayModeTarget;
-        return target is null || string.Equals(target, agentId.Value, StringComparison.OrdinalIgnoreCase);
+        return target is null || string.Equals(target.Value.Value, agentId.Value, StringComparison.OrdinalIgnoreCase);
     }
 
     private void SetActiveAgent(AgentId key, string? value) {

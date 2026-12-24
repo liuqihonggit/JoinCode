@@ -18,7 +18,7 @@ public sealed record FileModifyIntent {
     /// <summary>
     /// 上报的 Worker ID（队长不计入认领集合）
     /// </summary>
-    public required string WorkerId { get; init; }
+    public required WorkerId WorkerId { get; init; }
 
     /// <summary>
     /// 上报时间（UTC）
@@ -39,5 +39,5 @@ public sealed record FileModifyIntent {
     /// <summary>
     /// 是否为队长上报（队长不计入热点认领）
     /// </summary>
-    public bool IsFromCaptain => WorkerId.Equals("captain", StringComparison.OrdinalIgnoreCase);
+    public bool IsFromCaptain => WorkerId.Value.Equals("captain", StringComparison.OrdinalIgnoreCase);
 }

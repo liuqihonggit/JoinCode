@@ -15,7 +15,7 @@ public class BusTransportTest {
     [Fact]
     public async Task ProcessId_ReturnsCurrentPid() {
         await using var transport = new BusTransport(pipeName: $"test-bus-{Guid.NewGuid():N}");
-        transport.ProcessId.Should().Be(Environment.ProcessId.ToString());
+        transport.ProcessId.Value.Should().Be(Environment.ProcessId.ToString());
     }
 
     /// <summary>验证启动前运行状态为假</summary>
@@ -41,7 +41,7 @@ public class BusTransportTest {
         await using var transport = new BusTransport(pipeName: uniquePipe);
         await transport.StartAsync();
         transport.Role.Should().Be(ProcessRole.Host);
-        transport.HostProcessId.Should().Be(transport.ProcessId);
+        transport.HostProcessId.Should().Be(transport.ProcessId.Value);
     }
 
     /// <summary>验证启动前已连接进程列表为空</summary>
@@ -80,10 +80,10 @@ public class BusTransportTest {
         await transport.StartAsync();
 
         var data = new ReadOnlyMemory<byte>(Encoding.UTF8.GetBytes("self-send"));
-        await transport.SendAsync(transport.ProcessId, data);
+        await transport.SendAsync(transport.ProcessId.Value, data);
 
         var frame = await transport.ReceiveAsync().FirstAsync();
-        frame.SourceProcessId.Should().Be(transport.ProcessId);
+        frame.SourceProcessId.Should().Be(transport.ProcessId.Value);
         Encoding.UTF8.GetString(frame.Data.Span).Should().Be("self-send");
     }
 

@@ -69,7 +69,7 @@ internal sealed class SystemActuatorRunState {
     /// <summary>命令当前状态。</summary>
     public SystemActuatorCommandStatus Status = SystemActuatorCommandStatus.Running;
     /// <summary>后台任务标识。</summary>
-    public string? BackgroundTaskId;
+    public TaskId? BackgroundTaskId;
     /// <summary>是否前台运行。</summary>
     public bool IsForeground = true;
 }

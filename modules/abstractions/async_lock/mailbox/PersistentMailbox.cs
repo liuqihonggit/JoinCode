@@ -6,13 +6,13 @@ namespace Core.Utils;
 /// <typeparam name="TCommand">命令类型</typeparam>
 public interface IPersistentStore<TCommand> {
     /// <summary>持久化命令 — 发送前调用,崩溃后可恢复</summary>
-    ValueTask PersistAsync(string actorId, TCommand command, CancellationToken ct);
+    ValueTask PersistAsync(ActorId actorId, TCommand command, CancellationToken ct);
 
     /// <summary>加载未确认的命令 — 启动时重放,恢复未处理消息</summary>
-    IAsyncEnumerable<TCommand> LoadPendingAsync(string actorId, CancellationToken ct);
+    IAsyncEnumerable<TCommand> LoadPendingAsync(ActorId actorId, CancellationToken ct);
 
     /// <summary>确认命令已处理 — 处理完成后调用,从存储移除</summary>
-    ValueTask AckAsync(string actorId, TCommand command, CancellationToken ct);
+    ValueTask AckAsync(ActorId actorId, TCommand command, CancellationToken ct);
 }
 
 /// <summary>
@@ -22,13 +22,13 @@ public sealed class InMemoryPersistentStore<TCommand> : IPersistentStore<TComman
     private readonly ConcurrentQueue<TCommand> _pending = new();
 
     /// <summary>将命令入队持久化(内存实现仅入队,不真正落盘)。</summary>
-    public ValueTask PersistAsync(string actorId, TCommand command, CancellationToken ct) {
+    public ValueTask PersistAsync(ActorId actorId, TCommand command, CancellationToken ct) {
         _pending.Enqueue(command);
         return ValueTask.CompletedTask;
     }
 
     /// <summary>加载未确认的命令 — 从内存队列出队并逐条返回。</summary>
-    public async IAsyncEnumerable<TCommand> LoadPendingAsync(string actorId, [EnumeratorCancellation] CancellationToken ct) {
+    public async IAsyncEnumerable<TCommand> LoadPendingAsync(ActorId actorId, [EnumeratorCancellation] CancellationToken ct) {
         while (_pending.TryDequeue(out var cmd)) {
             yield return cmd;
             await Task.Yield();
@@ -36,7 +36,7 @@ public sealed class InMemoryPersistentStore<TCommand> : IPersistentStore<TComman
     }
 
     /// <summary>确认命令已处理(内存实现无操作,出队即确认)。</summary>
-    public ValueTask AckAsync(string actorId, TCommand command, CancellationToken ct) => ValueTask.CompletedTask;
+    public ValueTask AckAsync(ActorId actorId, TCommand command, CancellationToken ct) => ValueTask.CompletedTask;
 }
 
 /// <summary>
@@ -51,7 +51,7 @@ public sealed class InMemoryPersistentStore<TCommand> : IPersistentStore<TComman
 public sealed class PersistentMailbox<TCommand, TOut> : IAsyncDisposable {
     private readonly ActorBase<TCommand, TOut> _actor;
     private readonly IPersistentStore<TCommand> _store;
-    private readonly string _actorId;
+    private readonly ActorId _actorId;
     private int _disposed;
     private int _pendingCount;
 
@@ -67,7 +67,7 @@ public sealed class PersistentMailbox<TCommand, TOut> : IAsyncDisposable {
     /// <param name="actor">底层 Actor</param>
     /// <param name="store">持久化存储</param>
     /// <param name="actorId">Actor 唯一标识(用于存储分区)</param>
-    public PersistentMailbox(ActorBase<TCommand, TOut> actor, IPersistentStore<TCommand> store, string actorId) {
+    public PersistentMailbox(ActorBase<TCommand, TOut> actor, IPersistentStore<TCommand> store, ActorId actorId) {
         _actor = actor;
         _store = store;
         _actorId = actorId;

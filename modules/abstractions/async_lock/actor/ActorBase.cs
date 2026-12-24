@@ -65,7 +65,7 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
             retryQueueCapacity: backpressure?.RetryQueueCapacity ?? 1024,
             maxRetries: backpressure?.MaxRetries ?? BackpressureMaxRetries,
             inputWriter: inputChannel.Writer,
-            actorId: Id,
+            actorId: ActorId.From(Id),
             logger: logger,
             shutdownCt: cts.Token,
             onSendFailed: RaiseSendFailed,
@@ -373,7 +373,7 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     /// </summary>
     /// <param name="message">未处理的消息</param>
     protected void Unhandled(object message) {
-        RaiseEvent(UnhandledMessage, this, new UnhandledMessage(message, Sender, Id), nameof(UnhandledMessage));
+        RaiseEvent(UnhandledMessage, this, new UnhandledMessage(message, Sender, ActorId.From(Id)), nameof(UnhandledMessage));
     }
 
     /// <summary>
@@ -510,7 +510,7 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     protected IIdempotencyStore? IdempotencyStore { get; private set; }
 
     private async Task ConsumeLoopAsync() {
-        using var actorScope = AsyncFlowIdentity.EnterActorScope(Id);
+        using var actorScope = AsyncFlowIdentity.EnterActorScope(ActorId.From(Id));
         try {
             while (true) {
                 var ticks = Interlocked.Read(ref _receiveTimeoutTicks);
@@ -832,7 +832,7 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
         return _runtime.WaitGraphTracker.EnterScope(callerId, Id);
     }
 
-    private string? TryGetCallerActorId() => AsyncFlowIdentity.CurrentActorId;
+    private string? TryGetCallerActorId() => AsyncFlowIdentity.CurrentActorId?.Value;
 
     /// <summary>
     /// PoisonPill 触发停止 — 取消 Consumer + 完成通道,fire-and-forget 触发 DisposeAsync 做完整清理(Akka 对齐)。

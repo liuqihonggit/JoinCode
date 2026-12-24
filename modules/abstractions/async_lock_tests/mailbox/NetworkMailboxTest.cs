@@ -26,12 +26,12 @@ public class NetworkMailboxTest {
 
         mailbox.RegisterAgent(AgentId.From("agent-1"), SessionId.From("session-1"));
         await WaitForRegistrationAsync(mailbox, AgentId.From("agent-1"));
-        var msg = new CoordinatorMessage { FromAgentId = "sender", ToAgentId = "agent-1", MessageType = "text", Content = "hello" };
+        var msg = new CoordinatorMessage { FromAgentId = AgentId.From("sender"), ToAgentId = AgentId.From("agent-1"), MessageType = "text", Content = "hello" };
 
         mailbox.Tell(AgentId.From("agent-1"), msg);
         await mailbox.WaitForCommandsDrainedAsync();
 
-        adapter.SentMessages.Should().ContainSingle(m => m.targetId == "agent-1" && m.text == "hello");
+        adapter.SentMessages.Should().ContainSingle(m => m.targetId.Value == "agent-1" && m.text == "hello");
     }
 
     /// <summary>验证广播消息对所有 Agent 发送</summary>
@@ -45,7 +45,7 @@ public class NetworkMailboxTest {
         mailbox.RegisterAgent(AgentId.From("agent-2"), SessionId.From("s1"));
         await WaitForRegistrationAsync(mailbox, AgentId.From("agent-1"));
         await WaitForRegistrationAsync(mailbox, AgentId.From("agent-2"));
-        var msg = new CoordinatorMessage { FromAgentId = "sender", ToAgentId = "all", MessageType = "text", Content = "broadcast" };
+        var msg = new CoordinatorMessage { FromAgentId = AgentId.From("sender"), ToAgentId = AgentId.From("all"), MessageType = "text", Content = "broadcast" };
 
         mailbox.TellBroadcast(msg, excludeAgentId: null);
         await mailbox.WaitForCommandsDrainedAsync();
@@ -64,12 +64,12 @@ public class NetworkMailboxTest {
         mailbox.RegisterAgent(AgentId.From("agent-2"), SessionId.From("s1"));
         await WaitForRegistrationAsync(mailbox, AgentId.From("agent-1"));
         await WaitForRegistrationAsync(mailbox, AgentId.From("agent-2"));
-        var msg = new CoordinatorMessage { FromAgentId = "sender", ToAgentId = "all", MessageType = "text", Content = "broadcast" };
+        var msg = new CoordinatorMessage { FromAgentId = AgentId.From("sender"), ToAgentId = AgentId.From("all"), MessageType = "text", Content = "broadcast" };
 
         mailbox.TellBroadcast(msg, excludeAgentId: AgentId.From("agent-1"));
         await mailbox.WaitForCommandsDrainedAsync();
 
-        adapter.SentMessages.Should().ContainSingle(m => m.targetId == "agent-2");
+        adapter.SentMessages.Should().ContainSingle(m => m.targetId.Value == "agent-2");
     }
 
     /// <summary>验证适配器收到消息后投递到对应 Agent</summary>
@@ -82,12 +82,12 @@ public class NetworkMailboxTest {
         mailbox.RegisterAgent(AgentId.From("agent-1"), SessionId.From("s1"));
         await WaitForRegistrationAsync(mailbox, AgentId.From("agent-1"));
 
-        adapter.Deliver(new PlatformMessage("remote-user", "agent-1", "from-remote", DateTimeOffset.UtcNow));
+        adapter.Deliver(new PlatformMessage("remote-user", TargetId.From("agent-1"), "from-remote", DateTimeOffset.UtcNow));
 
         var received = await mailbox.ReceiveAsync(AgentId.From("agent-1")).FirstOrDefaultAsync();
         received.Should().NotBeNull();
         received!.Content.Should().Be("from-remote");
-        received.FromAgentId.Should().Be("remote-user");
+        received.FromAgentId.Value.Should().Be("remote-user");
     }
 
     /// <summary>
@@ -129,7 +129,7 @@ internal sealed class MockPlatformBotAdapter : IPlatformBotAdapter {
     /// <summary>获取平台名称</summary>
     public string PlatformName { get; }
     /// <summary>获取已发送消息列表</summary>
-    public List<(string targetId, string text)> SentMessages { get; } = new();
+    public List<(TargetId targetId, string text)> SentMessages { get; } = new();
     /// <summary>获取是否已连接</summary>
     public bool IsConnected => Volatile.Read(ref _started) != 0 && Volatile.Read(ref _disposed) == 0;
     /// <summary>获取是否已释放</summary>
@@ -153,7 +153,7 @@ internal sealed class MockPlatformBotAdapter : IPlatformBotAdapter {
     /// <param name="text">消息文本</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>消息 ID</returns>
-    public ValueTask<MessageId?> SendAsync(string targetId, string text, CancellationToken ct = default) {
+    public ValueTask<MessageId?> SendAsync(TargetId targetId, string text, CancellationToken ct = default) {
         SentMessages.Add((targetId, text));
         return ValueTask.FromResult<MessageId?>(MessageId.From($"mock-msg-{SentMessages.Count}"));
     }

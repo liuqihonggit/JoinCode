@@ -99,21 +99,21 @@ public sealed class MemoryPathsTests {
     [Fact]
     public async Task GetMemoryFilePath_AppendsJsonExtension() {
         await using var sut = CreateSut();
-        var result = sut.GetMemoryFilePath("mem-001", MemoryType.User, "alice");
+        var result = sut.GetMemoryFilePath(MemoryId.From("mem-001"), MemoryType.User, "alice");
         result.Should().Be(Path.Combine(Base, "users", "alice", "mem-001.json"));
     }
 
     [Fact]
     public async Task GetMemoryFilePath_ForReference_CombinesReferencesWithJson() {
         await using var sut = CreateSut();
-        var result = sut.GetMemoryFilePath("ref-abc", MemoryType.Reference);
+        var result = sut.GetMemoryFilePath(MemoryId.From("ref-abc"), MemoryType.Reference);
         result.Should().Be(Path.Combine(Base, "references", "ref-abc.json"));
     }
 
     [Fact]
     public async Task GetMemoryFilePath_ForFeedback_CombinesFeedbackSubdirWithJson() {
         await using var sut = CreateSut();
-        var result = sut.GetMemoryFilePath("fb-1", MemoryType.Feedback, "bob");
+        var result = sut.GetMemoryFilePath(MemoryId.From("fb-1"), MemoryType.Feedback, "bob");
         result.Should().Be(Path.Combine(Base, "users", "bob", "feedback", "fb-1.json"));
     }
 
@@ -168,8 +168,8 @@ public sealed class MemoryPathsTests {
     [Fact]
     public async Task GetMemoryFilePath_Deterministic_SameInputProducesSameOutput() {
         await using var sut = CreateSut();
-        var r1 = sut.GetMemoryFilePath("m1", MemoryType.User, "u1");
-        var r2 = sut.GetMemoryFilePath("m1", MemoryType.User, "u1");
+        var r1 = sut.GetMemoryFilePath(MemoryId.From("m1"), MemoryType.User, "u1");
+        var r2 = sut.GetMemoryFilePath(MemoryId.From("m1"), MemoryType.User, "u1");
         r1.Should().Be(r2);
     }
 

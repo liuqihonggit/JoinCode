@@ -7,5 +7,5 @@ public sealed class GithubToolGroupNode : ToolGroupNodeBase {
     public const string Id = ToolGroupDeclaration.Github;
 
     /// <inheritdoc />
-    public override string NodeId => Id;
+    public override NodeId NodeId => NodeId.From(Id);
 }

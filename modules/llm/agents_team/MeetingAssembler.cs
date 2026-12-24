@@ -119,7 +119,7 @@ public static class MeetingAssembler {
         var moderator = config.Members
             .FirstOrDefault(m => m.Role?.Contains("moderator", StringComparison.OrdinalIgnoreCase) == true)?.Id?.Trim()
             ?? memberIds[0];
-        var modeResult = await teamManager.SetSpeakingModeAsync(team.TeamId, mode, moderator, cancellationToken).ConfigureAwait(false);
+        var modeResult = await teamManager.SetSpeakingModeAsync(team.TeamId, mode, AgentId.From(moderator), cancellationToken).ConfigureAwait(false);
         if (!modeResult.Success) {
             return Fail(modeResult.ErrorMessage ?? "设置发言模式失败", $"团队 {team.TeamId} 已创建但模式未设置");
         }

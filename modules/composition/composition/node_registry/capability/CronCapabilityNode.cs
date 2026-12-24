@@ -1,4 +1,4 @@
-﻿namespace JoinCode.Composition.NodeRegistry;
+namespace JoinCode.Composition.NodeRegistry;
 
 /// <summary>定时任务能力节点。</summary>
 public sealed class CronCapabilityNode : ICapabilityNode {
@@ -6,7 +6,7 @@ public sealed class CronCapabilityNode : ICapabilityNode {
     public const string Id = CapabilityNodes.Cron;
 
     /// <inheritdoc />
-    public string NodeId => Id;
+    public NodeId NodeId => NodeId.From(Id);
 
     /// <inheritdoc />
     public string Summary => "cron 定时任务存储与 CronGoalBridge（ICronTaskStore）";

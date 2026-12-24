@@ -13,7 +13,7 @@ public sealed record TeammateMeta {
     /// <summary>是否需要 PlanMode 审批</summary>
     public bool PlanModeRequired { get; init; }
     /// <summary>父会话 ID</summary>
-    public required string ParentSessionId { get; init; }
+    public required SessionId ParentSessionId { get; init; }
     /// <summary>是否进程内执行</summary>
     public bool IsInProcess { get; init; } = true;
 }

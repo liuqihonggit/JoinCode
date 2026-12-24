@@ -88,10 +88,10 @@ internal sealed class TeammateLoopRunner {
             Role = AgentRole.Executor,
             Variant = ExecutorVariant.Teammate,
             Task = definition.Task,
-            ParentAgentId = _subAgentContextAccessor.Current?.AgentId.Value,
+            ParentAgentId = _subAgentContextAccessor.Current?.AgentId,
             // DSG068：teammate 属于子代理，ctl 控制面工具一律 deny。
             DeniedTools = JoinCode.Abstractions.Tools.ToolPermissionsManifest.LoadDefault().MergeSubAgentDenied([]),
-            SessionId = definition.ParentSessionId is not null ? SessionId.From(definition.ParentSessionId) : (_subAgentContextAccessor.Current?.SessionId ?? SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId)),
+            SessionId = definition.ParentSessionId ?? _subAgentContextAccessor.Current?.SessionId ?? SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId),
             TeamId = definition.TeamId,
             SubagentName = state.TeammateMeta.AgentName,
             IsBuiltIn = true,
@@ -248,8 +248,8 @@ internal sealed class TeammateLoopRunner {
             var content = JsonSerializer.Serialize(idleNotification, TeammateMessageJsonContext.Default.TeammateIdleNotification);
 
             var message = new CoordinatorMessage {
-                FromAgentId = teammateId.Value,
-                ToAgentId = AgentRole.Coordinator.ToValue(),
+                FromAgentId = AgentId.From(teammateId.Value),
+                ToAgentId = AgentId.From(AgentRole.Coordinator.ToValue()),
                 MessageType = TeammateMessageType.IdleNotification.ToValue(),
                 Content = content
             };

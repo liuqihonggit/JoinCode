@@ -104,10 +104,10 @@ internal sealed class DeadCodeFactExtractor {
             ContainingTypeId = typeKey,
             ContainingTypeDisplay = DeadCodeSymbolId.ForTypeDisplay(containingType) ?? string.Empty,
             IsCandidate = isCandidate,
-            IsExternallyVisible = IsExternallyVisible(normalized),
+            IsExternallyVisible = DeadCodeRootSemantics.IsExternallyVisible(normalized),
             IsStaticConstructor = normalized.MethodKind == MethodKind.StaticConstructor,
-            HasUserAttributes = HasUserAttributes(normalized),
-            IsEntryPoint = normalized.IsStatic && normalized.Name == "Main" && normalized.MethodKind == MethodKind.Ordinary,
+            HasUserAttributes = DeadCodeRootSemantics.HasUserAttributes(normalized),
+            IsEntryPoint = DeadCodeRootSemantics.IsEntryPoint(normalized),
         };
         _methodFacts[id] = fact;
         _symbols[id] = normalized;
@@ -136,9 +136,9 @@ internal sealed class DeadCodeFactExtractor {
     private void RegisterInterfaceDispatches(INamedTypeSymbol type) {
         var typeKey = DeadCodeSymbolId.ForTypeKey(type);
         if (typeKey is null) return;
-        var typeVisible = IsExternallyVisibleType(type);
+        var typeVisible = DeadCodeRootSemantics.IsExternallyVisibleType(type);
         foreach (var iface in type.AllInterfaces) {
-            var markContract = typeVisible && IsExternallyVisibleType(iface);
+            var markContract = typeVisible && DeadCodeRootSemantics.IsExternallyVisibleType(iface);
             foreach (var member in iface.GetMembers()) RegisterInterfaceMember(type, typeKey, member, markContract);
         }
     }
@@ -335,8 +335,8 @@ internal sealed class DeadCodeFactExtractor {
         if (fact.IsStaticConstructor) AddRoot(fact.Id, "static-ctor", fact.ContainingTypeDisplay);
         if (fact.IsEntryPoint) AddRoot(fact.Id, "entry", fact.DisplayName);
         if (fact.HasUserAttributes) AddRoot(fact.Id, "attribute", fact.DisplayName);
-        if (IsGeneratorEntry(_symbols[fact.Id])) AddRoot(fact.Id, "entry", fact.ContainingTypeDisplay);
-        if (IsModuleInitializer(_symbols[fact.Id])) AddRoot(fact.Id, "entry", "ModuleInitializer");
+        if (DeadCodeRootSemantics.IsGeneratorEntry(_symbols[fact.Id])) AddRoot(fact.Id, "entry", fact.ContainingTypeDisplay);
+        if (DeadCodeRootSemantics.IsModuleInitializer(_symbols[fact.Id])) AddRoot(fact.Id, "entry", "ModuleInitializer");
         if (_facts.IsContractProject && fact.IsExternallyVisible) AddRoot(fact.Id, "contract", _facts.ProjectName);
         if (fact.IsExternallyVisible && _roots.ContractTypes.Any(entry => MatchesType(fact, entry))) {
             AddRoot(fact.Id, "contract", fact.ContainingTypeDisplay);
@@ -399,47 +399,10 @@ internal sealed class DeadCodeFactExtractor {
         return method.DeclaringSyntaxReferences.Length > 0;
     }
 
-    private static bool HasUserAttributes(IMethodSymbol method) =>
-        method.GetAttributes().Any(a => !IsCompilerGeneratedAttribute(a));
-
-    private static bool IsCompilerGeneratedAttribute(AttributeData attribute) {
-        var ns = attribute.AttributeClass?.ContainingNamespace?.ToDisplayString() ?? string.Empty;
-        return ns.StartsWith("System.Runtime.CompilerServices", StringComparison.Ordinal);
-    }
-
-    private static bool IsExternallyVisible(IMethodSymbol method) {
-        if (method.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Protected or Accessibility.ProtectedOrInternal)) return false;
-        for (var type = method.ContainingType; type is not null; type = type.ContainingType) {
-            if (type.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Protected or Accessibility.ProtectedOrInternal)) return false;
-        }
-        return true;
-    }
-
-    private static bool IsModuleInitializer(IMethodSymbol method) =>
-        method.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "System.Runtime.CompilerServices.ModuleInitializerAttribute");
-
     private static bool HasGeneratorAttribute(IMethodSymbol method) {
         for (var type = method.ContainingType; type is not null; type = type.ContainingType) {
             if (type.GetAttributes().Any(a => a.AttributeClass?.Name == "GeneratorAttribute")) return true;
         }
         return false;
-    }
-
-    private static bool IsGeneratorEntry(IMethodSymbol method) {
-        if (method.IsStatic || method.DeclaredAccessibility != Accessibility.Public) return false;
-        if (method.Name is not ("Initialize" or "Execute")) return false;
-        foreach (var iface in method.ContainingType.AllInterfaces) {
-            var name = iface.ToDisplayString();
-            if (name == "Microsoft.CodeAnalysis.IIncrementalGenerator" || name == "Microsoft.CodeAnalysis.ISourceGenerator") return true;
-        }
-        return false;
-    }
-
-    private static bool IsExternallyVisibleType(INamedTypeSymbol? type) {
-        if (type is null) return false;
-        for (var current = type; current is not null; current = current.ContainingType) {
-            if (current.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Protected or Accessibility.ProtectedOrInternal)) return false;
-        }
-        return true;
     }
 }

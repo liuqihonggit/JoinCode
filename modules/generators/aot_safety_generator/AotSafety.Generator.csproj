@@ -14,6 +14,7 @@
   <!-- 通配符包含：新增检测器自动包含，无需手动添加 Compile Include -->
   <ItemGroup>
     <Compile Include="$(RepoRoot)modules/generators/aot_safety_shared/AotSafetyHelpers.cs" Link="Shared\AotSafetyHelpers.cs" />
+    <Compile Include="$(RepoRoot)modules/generators/aot_safety_shared/DeadCodeRootSemantics.cs" Link="Shared\DeadCodeRootSemantics.cs" />
     <Compile Include="$(RepoRoot)modules/generators/aot_safety_shared/SyntaxHelpers.cs" Link="Shared\SyntaxHelpers.cs" />
     <Compile Include="$(RepoRoot)modules/generators/aot_safety_shared/rule_detectors/*.cs" Link="Shared\rule_detectors\%(Filename)%(Extension)" />
   </ItemGroup>

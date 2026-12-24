@@ -29,8 +29,8 @@ public sealed class DesktopSceneCaptureService : ServiceEntity, IDesktopSceneCap
     /// <summary>
     /// 全屏截图并构建四叉树网格叠加渲染图，同时持久化场景状态
     /// </summary>
-    public async Task<DesktopSceneCapture> CaptureWithGridAsync(string sceneId, int depth = 2, CancellationToken cancellationToken = default) {
-        ArgumentNullException.ThrowIfNullOrWhiteSpace(sceneId);
+    public async Task<DesktopSceneCapture> CaptureWithGridAsync(SceneId sceneId, int depth = 2, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sceneId.Value);
         var env = DesktopEnvironmentGuard.CheckInteractiveDesktop();
         if (!env.IsInteractive)
             throw new InvalidOperationException(env.Diagnostic);
@@ -51,11 +51,11 @@ public sealed class DesktopSceneCaptureService : ServiceEntity, IDesktopSceneCap
         return new DesktopSceneCapture(screenshotBase64, renderResult.RenderedBase64, width, height, depth);
     }
 
-    private async Task<string> SaveScreenshotAsync(string sceneId, string base64, CancellationToken ct) {
+    private async Task<string> SaveScreenshotAsync(SceneId sceneId, string base64, CancellationToken ct) {
         var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".jcc", "scenarios");
         if (!_fileSystem.DirectoryExists(dir))
             _fileSystem.CreateDirectory(dir);
-        var path = _fileSystem.CombinePath(dir, sceneId + "_screenshot.b64");
+        var path = _fileSystem.CombinePath(dir, sceneId.Value + "_screenshot.b64");
         await _fileSystem.WriteAllTextAsync(path, base64, ct).ConfigureAwait(false);
         return path;
     }

@@ -21,7 +21,7 @@ public sealed class DesktopSceneSmallButtonE2ETests {
         await using var captureService = new DesktopSceneCaptureService(screenCapture, annotator, renderer, stateStore, fileSystem);
         await using var zoomService = new DesktopSceneZoomService(renderer, stateStore, fileSystem);
 
-        var sceneId = $"e2e_small_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}";
+        var sceneId = SceneId.From($"e2e_small_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}");
         var capture = await captureService.CaptureWithGridAsync(sceneId, 2);
 
         var zoomCount = 0;
@@ -60,7 +60,7 @@ public sealed class DesktopSceneSmallButtonE2ETests {
         await using var captureService = new DesktopSceneCaptureService(screenCapture, annotator, renderer, stateStore, fileSystem);
         await using var zoomService = new DesktopSceneZoomService(renderer, stateStore, fileSystem);
 
-        var sceneId = $"e2e_area_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}";
+        var sceneId = SceneId.From($"e2e_area_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}");
         var capture = await captureService.CaptureWithGridAsync(sceneId, 2);
         var previousArea = (long)capture.ImageWidth * capture.ImageHeight;
 

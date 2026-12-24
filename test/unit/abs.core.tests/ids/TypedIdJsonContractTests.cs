@@ -767,6 +767,49 @@ public sealed class TypedIdJsonContractTests {
         parsed.Should().Be(EnvironmentId.From("env-y"));
         EnvironmentId.New().Value.Should().HaveLength(32);
     }
+
+    internal sealed record SceneRef {
+        public SceneId SceneId { get; init; } = SceneId.Empty;
+        public SceneId? OptionalSceneId { get; init; }
+    }
+
+    [Fact]
+    public void SceneId_Serializes_AsBareString() {
+        var dto = new SceneRef { SceneId = SceneId.From("sc_001"), OptionalSceneId = null };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.SceneRef);
+        json.Should().Be("""{"sceneId":"sc_001","optionalSceneId":null}""");
+    }
+
+    [Fact]
+    public void SceneId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"sceneId":"sc_1","optionalSceneId":"sc_2"}""", PaneIdTestJsonContext.Default.SceneRef);
+        dto.Should().NotBeNull();
+        dto.SceneId.Should().Be(SceneId.From("sc_1"));
+        dto.OptionalSceneId.Should().Be(SceneId.From("sc_2"));
+        var empty = JsonSerializer.Deserialize("""{"sceneId":"","optionalSceneId":null}""", PaneIdTestJsonContext.Default.SceneRef);
+        empty!.SceneId.Should().Be(SceneId.Empty);
+        empty.OptionalSceneId.Should().BeNull();
+    }
+
+    [Fact]
+    public void SceneId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"sceneId":123}""", PaneIdTestJsonContext.Default.SceneRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void SceneId_FromParseTryParse_NormalizesBlank() {
+        SceneId.From(null).Should().Be(SceneId.Empty);
+        SceneId.From(" ").Should().Be(SceneId.Empty);
+        SceneId.Parse("sc-x").ToString().Should().Be("sc-x");
+        var parseBlank = () => SceneId.Parse(" ");
+        parseBlank.Should().Throw<ArgumentException>();
+        SceneId.TryParse(null, out _).Should().BeFalse();
+        SceneId.TryParse(" ", out _).Should().BeFalse();
+        SceneId.TryParse("sc-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(SceneId.From("sc-y"));
+        SceneId.Empty.Value.Should().Be("");
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -789,4 +832,5 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.WorkflowRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.SpanRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.EnvironmentRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.SceneRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

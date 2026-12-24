@@ -17,7 +17,7 @@ internal sealed record DesktopSuggestedNext {
 /// <summary>desktop_click 工具结果</summary>
 internal sealed record DesktopClickResult {
     /// <summary>场景 ID</summary>
-    [JsonPropertyName("scene_id")] public required string SceneId { get; init; }
+    [JsonPropertyName("scene_id")] public required SceneId SceneId { get; init; }
 
     /// <summary>是否点击成功</summary>
     [JsonPropertyName("succeeded")] public required bool Succeeded { get; init; }
@@ -50,7 +50,7 @@ internal sealed record DesktopDetectedElementDto {
 /// <summary>desktop_detect 工具结果</summary>
 internal sealed record DesktopDetectResult {
     /// <summary>场景 ID</summary>
-    [JsonPropertyName("scene_id")] public required string SceneId { get; init; }
+    [JsonPropertyName("scene_id")] public required SceneId SceneId { get; init; }
 
     /// <summary>识别到的 UI 元素列表</summary>
     [JsonPropertyName("elements")] public required IReadOnlyList<DesktopDetectedElementDto> Elements { get; init; }
@@ -62,7 +62,7 @@ internal sealed record DesktopDetectResult {
 /// <summary>desktop_look 工具结果</summary>
 internal sealed record DesktopLookResult {
     /// <summary>场景 ID</summary>
-    [JsonPropertyName("scene_id")] public required string SceneId { get; init; }
+    [JsonPropertyName("scene_id")] public required SceneId SceneId { get; init; }
 
     /// <summary>带网格标注的截图（Base64）</summary>
     [JsonPropertyName("screenshot")] public required string Screenshot { get; init; }
@@ -95,7 +95,7 @@ internal sealed record DesktopZoomHistoryDto {
 /// <summary>desktop_scene_status 工具结果</summary>
 internal sealed record DesktopStatusResult {
     /// <summary>场景 ID</summary>
-    [JsonPropertyName("scene_id")] public required string SceneId { get; init; }
+    [JsonPropertyName("scene_id")] public required SceneId SceneId { get; init; }
 
     /// <summary>当前四叉树层数</summary>
     [JsonPropertyName("current_depth")] public required int CurrentDepth { get; init; }
@@ -116,7 +116,7 @@ internal sealed record DesktopStatusResult {
 /// <summary>desktop_zoom 工具结果</summary>
 internal sealed record DesktopZoomResult {
     /// <summary>场景 ID</summary>
-    [JsonPropertyName("scene_id")] public required string SceneId { get; init; }
+    [JsonPropertyName("scene_id")] public required SceneId SceneId { get; init; }
 
     /// <summary>缩放后的子图（Base64）</summary>
     [JsonPropertyName("sub_image")] public required string SubImage { get; init; }

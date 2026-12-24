@@ -9,7 +9,7 @@ public interface IDesktopSceneCaptureService {
     /// <param name="depth">四叉树层数（1=4格, 2=16格），默认 2</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>截图 + 渲染图 + 尺寸信息</returns>
-    Task<DesktopSceneCapture> CaptureWithGridAsync(string sceneId, int depth = 2, CancellationToken cancellationToken = default);
+    Task<DesktopSceneCapture> CaptureWithGridAsync(SceneId sceneId, int depth = 2, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

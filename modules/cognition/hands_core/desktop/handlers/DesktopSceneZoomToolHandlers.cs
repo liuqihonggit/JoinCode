@@ -29,14 +29,15 @@ public sealed class DesktopSceneZoomToolHandlers {
         [McpToolParameter("象限编号: 1=左上 2=右上 3=左下 4=右下", Required = true)] int quadrant,
         [McpToolParameter("是否退回上一层（纠偏用），默认 false", Required = false)] bool back = false,
         CancellationToken cancellationToken = default) {
-        var zoom = await _zoomService.ZoomAsync(sceneId, quadrant, back, cancellationToken).ConfigureAwait(false);
+        var typedSceneId = SceneId.From(sceneId);
+        var zoom = await _zoomService.ZoomAsync(typedSceneId, quadrant, back, cancellationToken).ConfigureAwait(false);
 
         var suggestedNext = zoom.IsClearEnough
             ? new DesktopSuggestedNext { Tool = "desktop_detect", Reason = "已缩放到可识别粒度，调 detect 识别 UI 元素" }
             : new DesktopSuggestedNext { Tool = "desktop_zoom", Reason = "仍看不清，继续选象限缩小" };
 
         var result = new DesktopZoomResult {
-            SceneId = sceneId,
+            SceneId = typedSceneId,
             SubImage = zoom.SubImageBase64,
             CurrentCell = zoom.CurrentCellCode,
             CurrentDepth = zoom.CurrentDepth,

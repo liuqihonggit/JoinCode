@@ -23,8 +23,8 @@ public sealed class DesktopSceneDetectService : ServiceEntity, IDesktopSceneDete
     /// <summary>
     /// 识别当前缩放区域的 UI 元素（按钮/输入框/标签等）
     /// </summary>
-    public async Task<DesktopSceneDetection> DetectAsync(string sceneId, CancellationToken cancellationToken = default) {
-        ArgumentNullException.ThrowIfNullOrWhiteSpace(sceneId);
+    public async Task<DesktopSceneDetection> DetectAsync(SceneId sceneId, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sceneId.Value);
 
         var env = DesktopEnvironmentGuard.CheckInteractiveDesktop();
         if (!env.IsInteractive)

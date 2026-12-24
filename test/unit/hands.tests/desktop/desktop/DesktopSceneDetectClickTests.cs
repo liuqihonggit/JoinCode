@@ -9,8 +9,8 @@ public sealed class DesktopSceneDetectClickTests {
     [Fact]
     public async Task Detect_FindsEqualsButton_SuggestsClick() {
         var detectMock = new Mock<IDesktopSceneDetectService>();
-        detectMock.Setup(d => d.DetectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new DesktopSceneDetection("sc_calc", [
+        detectMock.Setup(d => d.DetectAsync(It.IsAny<SceneId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DesktopSceneDetection(SceneId.From("sc_calc"), [
                 new DetectedUiElement("button", "=", "L0.2.1.3"),
                 new DetectedUiElement("button", "1", "L0.2.1.0"),
                 new DetectedUiElement("input", "显示区", "L0.0")
@@ -33,8 +33,8 @@ public sealed class DesktopSceneDetectClickTests {
     [Fact]
     public async Task Detect_FindsInput_SuggestsType() {
         var detectMock = new Mock<IDesktopSceneDetectService>();
-        detectMock.Setup(d => d.DetectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new DesktopSceneDetection("sc_form", [
+        detectMock.Setup(d => d.DetectAsync(It.IsAny<SceneId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DesktopSceneDetection(SceneId.From("sc_form"), [
                 new DetectedUiElement("input", "用户名", "L0.1")
             ]));
         var handler = new DesktopSceneDetectToolHandlers(detectMock.Object);
@@ -56,8 +56,8 @@ public sealed class DesktopSceneDetectClickTests {
         inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DesktopOperation(DesktopOperationKind.Click, 500, 300, null, MouseAction.Click, null, DateTimeOffset.UtcNow, true, null));
         var stateStoreMock = new Mock<IDesktopSceneStateStore>();
-        stateStoreMock.Setup(s => s.LoadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new DesktopSceneState("sc_calc", 3, "L0.2.1.3", [], "/fake/path", "detect", DateTimeOffset.UtcNow));
+        stateStoreMock.Setup(s => s.LoadAsync(It.IsAny<SceneId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DesktopSceneState(SceneId.From("sc_calc"), 3, "L0.2.1.3", [], "/fake/path", "detect", DateTimeOffset.UtcNow));
         var handler = new DesktopSceneClickToolHandlers(inputMock.Object, stateStoreMock.Object);
 
         var result = await handler.ClickAsync("sc_calc", 500, 300);
@@ -80,7 +80,7 @@ public sealed class DesktopSceneDetectClickTests {
         inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DesktopOperation(DesktopOperationKind.Click, 0, 1080, null, MouseAction.Click, null, DateTimeOffset.UtcNow, false, "DangerousCoordinate"));
         var stateStoreMock = new Mock<IDesktopSceneStateStore>();
-        stateStoreMock.Setup(s => s.LoadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        stateStoreMock.Setup(s => s.LoadAsync(It.IsAny<SceneId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((DesktopSceneState?)null);
         var handler = new DesktopSceneClickToolHandlers(inputMock.Object, stateStoreMock.Object);
 
@@ -99,18 +99,18 @@ public sealed class DesktopSceneDetectClickTests {
     [Fact]
     public async Task FullChain_LookZoomDetectClick_SuggestedNextChain() {
         var captureMock = new Mock<IDesktopSceneCaptureService>();
-        captureMock.Setup(c => c.CaptureWithGridAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        captureMock.Setup(c => c.CaptureWithGridAsync(It.IsAny<SceneId>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DesktopSceneCapture("fake", "fake", 1920, 1080, 2));
         var lookHandler = new DesktopSceneLookToolHandlers(captureMock.Object);
 
         var zoomMock = new Mock<IDesktopSceneZoomService>();
-        zoomMock.Setup(z => z.ZoomAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+        zoomMock.Setup(z => z.ZoomAsync(It.IsAny<SceneId>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DesktopSceneZoom("fake", "L0.2.1.3", 4, 60, 34, true));
         var zoomHandler = new DesktopSceneZoomToolHandlers(zoomMock.Object);
 
         var detectMock = new Mock<IDesktopSceneDetectService>();
-        detectMock.Setup(d => d.DetectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new DesktopSceneDetection("sc_calc", [
+        detectMock.Setup(d => d.DetectAsync(It.IsAny<SceneId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DesktopSceneDetection(SceneId.From("sc_calc"), [
                 new DetectedUiElement("button", "=", "L0.2.1.3")
             ]));
         var detectHandler = new DesktopSceneDetectToolHandlers(detectMock.Object);
@@ -119,8 +119,8 @@ public sealed class DesktopSceneDetectClickTests {
         inputMock.Setup(i => i.ClickAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<MouseAction>(), It.IsAny<KeyModifier>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DesktopOperation(DesktopOperationKind.Click, 500, 300, null, MouseAction.Click, null, DateTimeOffset.UtcNow, true, null));
         var stateStoreMock = new Mock<IDesktopSceneStateStore>();
-        stateStoreMock.Setup(s => s.LoadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new DesktopSceneState("sc_calc", 4, "L0.2.1.3", [], "/fake", "detect", DateTimeOffset.UtcNow));
+        stateStoreMock.Setup(s => s.LoadAsync(It.IsAny<SceneId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DesktopSceneState(SceneId.From("sc_calc"), 4, "L0.2.1.3", [], "/fake", "detect", DateTimeOffset.UtcNow));
         var clickHandler = new DesktopSceneClickToolHandlers(inputMock.Object, stateStoreMock.Object);
 
         var lookResult = await lookHandler.LookAsync("sc_calc");

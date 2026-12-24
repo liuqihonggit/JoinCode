@@ -1,3 +1,4 @@
+global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Tools;
 global using System.Buffers.Binary;
 global using System.Collections.Frozen;

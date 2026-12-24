@@ -20,7 +20,7 @@ public sealed class DesktopSceneE2ETests {
         await using var stateStore = new DesktopSceneStateStore(fileSystem);
         await using var captureService = new DesktopSceneCaptureService(screenCapture, annotator, renderer, stateStore, fileSystem);
 
-        var sceneId = $"e2e_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}";
+        var sceneId = SceneId.From($"e2e_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}");
         var capture = await captureService.CaptureWithGridAsync(sceneId, 2);
 
         capture.ScreenshotBase64.Should().NotBeNullOrEmpty("截图 base64 应非空");
@@ -55,7 +55,7 @@ public sealed class DesktopSceneE2ETests {
         await using var captureService = new DesktopSceneCaptureService(screenCapture, annotator, renderer, stateStore, fileSystem);
         await using var zoomService = new DesktopSceneZoomService(renderer, stateStore, fileSystem);
 
-        var sceneId = $"e2e_zoom_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}";
+        var sceneId = SceneId.From($"e2e_zoom_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}");
         await captureService.CaptureWithGridAsync(sceneId, 2);
 
         var zoom = await zoomService.ZoomAsync(sceneId, 1);
@@ -87,7 +87,7 @@ public sealed class DesktopSceneE2ETests {
         await using var captureService = new DesktopSceneCaptureService(screenCapture, annotator, renderer, stateStore, fileSystem);
         await using var zoomService = new DesktopSceneZoomService(renderer, stateStore, fileSystem);
 
-        var sceneId = $"e2e_back_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}";
+        var sceneId = SceneId.From($"e2e_back_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}");
         await captureService.CaptureWithGridAsync(sceneId, 2);
         await zoomService.ZoomAsync(sceneId, 1);
         await zoomService.ZoomAsync(sceneId, 2);

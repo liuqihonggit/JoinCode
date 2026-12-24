@@ -26,8 +26,8 @@ public sealed class DesktopSceneStateStore : ServiceEntity, IDesktopSceneStateSt
     }
 
     /// <summary>加载场景状态 — 跨进程文件中转读取</summary>
-    public async Task<DesktopSceneState?> LoadAsync(string sceneId, CancellationToken cancellationToken = default) {
-        var path = _fileSystem.CombinePath(_storeDirectory, sceneId + ".json");
+    public async Task<DesktopSceneState?> LoadAsync(SceneId sceneId, CancellationToken cancellationToken = default) {
+        var path = _fileSystem.CombinePath(_storeDirectory, sceneId.Value + ".json");
         if (!_fileSystem.FileExists(path)) return null;
         var json = await _fileSystem.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
         return JsonSerializer.Deserialize(json, DesktopSceneStateJsonContext.Default.DesktopSceneState);
@@ -37,7 +37,7 @@ public sealed class DesktopSceneStateStore : ServiceEntity, IDesktopSceneStateSt
     public async Task SaveAsync(DesktopSceneState state, CancellationToken cancellationToken = default) {
         if (!_fileSystem.DirectoryExists(_storeDirectory))
             _fileSystem.CreateDirectory(_storeDirectory);
-        var path = _fileSystem.CombinePath(_storeDirectory, state.SceneId + ".json");
+        var path = _fileSystem.CombinePath(_storeDirectory, state.SceneId.Value + ".json");
         var json = JsonSerializer.Serialize(state, DesktopSceneStateJsonContext.Default.DesktopSceneState);
         await _fileSystem.WriteAllTextAsync(path, json, cancellationToken).ConfigureAwait(false);
     }

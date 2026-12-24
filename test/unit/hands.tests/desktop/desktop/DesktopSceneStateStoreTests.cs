@@ -11,16 +11,16 @@ public sealed class DesktopSceneStateStoreTests {
         var fsMock = CreateSharedFileSystemMock(storedFiles);
 
         await using var storeA = new DesktopSceneStateStore("/fake/scenarios", fsMock.Object);
-        var state = new DesktopSceneState("sc_001", 1, "L0.2",
+        var state = new DesktopSceneState(SceneId.From("sc_001"), 1, "L0.2",
             new[] { new ZoomHistoryEntry(1, "L0.2", 2, DateTimeOffset.UtcNow) },
             null, "zoom", DateTimeOffset.UtcNow);
         await storeA.SaveAsync(state);
 
         await using var storeB = new DesktopSceneStateStore("/fake/scenarios", fsMock.Object);
-        var loaded = await storeB.LoadAsync("sc_001");
+        var loaded = await storeB.LoadAsync(SceneId.From("sc_001"));
 
         loaded.Should().NotBeNull();
-        loaded!.SceneId.Should().Be("sc_001");
+        loaded!.SceneId.Should().Be(SceneId.From("sc_001"));
         loaded.CurrentDepth.Should().Be(1);
         loaded.CurrentCellCode.Should().Be("L0.2");
         loaded.ZoomHistory.Should().HaveCount(1);
@@ -32,7 +32,7 @@ public sealed class DesktopSceneStateStoreTests {
     public async Task Load_NonexistentScene_ReturnsNull() {
         var fsMock = CreateSharedFileSystemMock(new Dictionary<string, string>());
         await using var store = new DesktopSceneStateStore("/fake/scenarios", fsMock.Object);
-        var loaded = await store.LoadAsync("sc_nonexistent");
+        var loaded = await store.LoadAsync(SceneId.From("sc_nonexistent"));
         loaded.Should().BeNull();
     }
 

@@ -25,7 +25,8 @@ public sealed class DesktopSceneDetectToolHandlers {
     public async Task<ToolResult> DetectAsync(
         [McpToolParameter("场景 ID", Required = true)] string sceneId,
         CancellationToken cancellationToken = default) {
-        var detection = await _detectService.DetectAsync(sceneId, cancellationToken).ConfigureAwait(false);
+        var typedSceneId = SceneId.From(sceneId);
+        var detection = await _detectService.DetectAsync(typedSceneId, cancellationToken).ConfigureAwait(false);
 
         var elements = detection.Elements
             .Select(e => new DesktopDetectedElementDto { Type = e.Type, Label = e.Label, Cell = e.CellCode })
@@ -40,7 +41,7 @@ public sealed class DesktopSceneDetectToolHandlers {
         }
 
         var result = new DesktopDetectResult {
-            SceneId = sceneId,
+            SceneId = typedSceneId,
             Elements = elements,
             SuggestedNext = suggestions
         };

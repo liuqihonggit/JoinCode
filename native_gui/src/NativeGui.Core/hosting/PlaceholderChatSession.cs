@@ -207,17 +207,17 @@ internal sealed class PlaceholderChatSession : IJccChatSession {
         }
 
         // 后台 agent 动作 1：搜索
-        yield return ChatStreamEvent.ToolStart("web_search", "call_search_01", "{\"query\":\"" + message + "\"}");
-        yield return ChatStreamEvent.ToolProgress("web_search", "query_update", "正在搜索关键词…", "call_search_01");
+        yield return ChatStreamEvent.ToolStart("web_search", ToolCallId.From("call_search_01"), "{\"query\":\"" + message + "\"}");
+        yield return ChatStreamEvent.ToolProgress("web_search", "query_update", "正在搜索关键词…", ToolCallId.From("call_search_01"));
         await Task.Yield();
-        yield return ChatStreamEvent.ToolProgress("web_search", "search_results_received", "已获取 3 条结果", "call_search_01");
+        yield return ChatStreamEvent.ToolProgress("web_search", "search_results_received", "已获取 3 条结果", ToolCallId.From("call_search_01"));
         await Task.Yield();
-        yield return ChatStreamEvent.ToolEnd("web_search", "找到相关文档，主题与用户问题吻合", "call_search_01");
+        yield return ChatStreamEvent.ToolEnd("web_search", "找到相关文档，主题与用户问题吻合", ToolCallId.From("call_search_01"));
 
         // 后台 agent 动作 2：读文件
-        yield return ChatStreamEvent.ToolStart("ReadFile", "call_read_01", "{\"path\":\"docs/guide.md\"}");
+        yield return ChatStreamEvent.ToolStart("ReadFile", ToolCallId.From("call_read_01"), "{\"path\":\"docs/guide.md\"}");
         await Task.Yield();
-        yield return ChatStreamEvent.ToolEnd("ReadFile", "读取 120 行，包含示例代码", "call_read_01");
+        yield return ChatStreamEvent.ToolEnd("ReadFile", "读取 120 行，包含示例代码", ToolCallId.From("call_read_01"));
 
         // 思考结论
         if (EmitThinking) {

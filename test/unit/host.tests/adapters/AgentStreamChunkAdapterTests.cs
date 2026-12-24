@@ -21,7 +21,7 @@ public sealed class AgentStreamChunkAdapterTests {
         var chunk = new AgentStreamChunk {
             Type = AgentStreamChunkType.ToolCallEnd,
             ToolName = "Bash",
-            ToolCallId = "call-1",
+            ToolCallId = ToolCallId.From("call-1"),
             ToolResultText = "permission denied",
             IsToolError = true,
             ToolErrorCode = "PD002",

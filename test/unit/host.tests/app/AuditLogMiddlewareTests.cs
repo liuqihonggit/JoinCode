@@ -123,7 +123,7 @@ public sealed class AuditLogMiddlewareTests {
 
     [Fact]
     public void AccumulateEvent_ToolCallStart_ShouldFlagToolCallWithoutChangingChars() {
-        var evt = ChatStreamEvent.ToolStart("bash", "call-1", "{}");
+        var evt = ChatStreamEvent.ToolStart("bash", ToolCallId.From("call-1"), "{}");
 
         var (newChars, isToolCall) = JoinCode.Pipelines.Middlewares.AuditLogMiddleware.AccumulateEvent(evt, 42, 200);
 

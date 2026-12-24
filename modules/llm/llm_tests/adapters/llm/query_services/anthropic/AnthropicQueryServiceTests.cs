@@ -58,7 +58,7 @@ public sealed class AnthropicQueryServiceTests {
 
     [Fact]
     public void ConvertToAnthropicMessages_ToolResult_FlushesAsUserMessage() {
-        var metadata = ToolCallEntry.BuildToolResultMetadata("call-1", "ToolA");
+        var metadata = ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call-1"), "ToolA");
         var history = new MessageList
         {
             new(MessageRole.Tool, "result", metadata)
@@ -75,7 +75,7 @@ public sealed class AnthropicQueryServiceTests {
 
     [Fact]
     public void ConvertToAnthropicMessages_UserAfterToolResult_CombinesIntoSingleUserMessage() {
-        var toolMetadata = ToolCallEntry.BuildToolResultMetadata("call-1", "ToolA");
+        var toolMetadata = ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call-1"), "ToolA");
         var history = new MessageList
         {
             new(MessageRole.Tool, "result", toolMetadata),

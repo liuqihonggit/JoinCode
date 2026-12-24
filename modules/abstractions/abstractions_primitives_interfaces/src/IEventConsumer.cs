@@ -25,7 +25,7 @@ public interface IEventConsumer {
     /// <summary>
     /// 工具调用开始
     /// </summary>
-    void OnToolStart(string toolName, string? toolCallId, string? arguments);
+    void OnToolStart(string toolName, ToolCallId? toolCallId, string? arguments);
 
     /// <summary>
     /// 工具调用结束
@@ -36,7 +36,7 @@ public interface IEventConsumer {
     /// <param name="isError">是否失败</param>
     /// <param name="patch">结构化补丁（编辑类工具）</param>
     /// <param name="errorCode">结构化错误码 — 权限拒绝等判定必须靠它，禁止用结果文本猜（TASK125）</param>
-    void OnToolEnd(string toolName, string? resultText, string? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null);
+    void OnToolEnd(string toolName, string? resultText, ToolCallId? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null);
 
     /// <summary>
     /// 工具调用进度

@@ -142,8 +142,8 @@ public sealed class BridgeEventConsumerTests {
         clock = 1_000;
         consumer.OnThinking("想");
         clock = 2_000;
-        consumer.OnToolStart("Read", "call-1", "{\"path\":\"a.cs\"}");
-        consumer.OnToolEnd("Read", "41 lines", "call-1", isError: false, patch: null);
+        consumer.OnToolStart("Read", ToolCallId.From("call-1"), "{\"path\":\"a.cs\"}");
+        consumer.OnToolEnd("Read", "41 lines", ToolCallId.From("call-1"), isError: false, patch: null);
         consumer.OnDone(null, null);
 
         Assert.Equal(
@@ -158,7 +158,7 @@ public sealed class BridgeEventConsumerTests {
     public void OnToolEnd_ErrorResult_SummaryPlainAndIsErrorStructured() {
         var (consumer, @out) = Create();
 
-        consumer.OnToolEnd("Bash", "command failed: exit 1", "call-2", isError: true, patch: null);
+        consumer.OnToolEnd("Bash", "command failed: exit 1", ToolCallId.From("call-2"), isError: true, patch: null);
 
         // TASK069-M5 — 摘要不再拼 [error] 文本前缀：错误语义由结构化 isError 承载，
         // 前缀（基准 Error: ）与 error 色块归渲染侧 ToolErrorText/RenderToolErrorLine 归一
@@ -172,7 +172,7 @@ public sealed class BridgeEventConsumerTests {
         var (consumer, @out) = Create();
         var longResult = new string('x', 500);
 
-        consumer.OnToolEnd("Read", longResult, "call-3", isError: false, patch: null);
+        consumer.OnToolEnd("Read", longResult, ToolCallId.From("call-3"), isError: false, patch: null);
 
         var line = @out.ToString().TrimEnd('\n');
         Assert.DoesNotContain(new string('x', 300), line);
@@ -194,7 +194,7 @@ public sealed class BridgeEventConsumerTests {
             },
         };
 
-        consumer.OnToolEnd("Edit", "Edited a.cs", "call-1", isError: false, patch);
+        consumer.OnToolEnd("Edit", "Edited a.cs", ToolCallId.From("call-1"), isError: false, patch);
 
         // patch 投影为 hunk 渲染子集（header + lines[kind,content]，kind 数值 0/1/2 对齐 native_tui DiffLineKind）
         Assert.Equal(
@@ -210,7 +210,7 @@ public sealed class BridgeEventConsumerTests {
     public void OnToolEnd_WithEmptyPatch_OmitsPatchField() {
         var (consumer, @out) = Create();
 
-        consumer.OnToolEnd("Read", "41 lines", "call-1", isError: false, patch: []);
+        consumer.OnToolEnd("Read", "41 lines", ToolCallId.From("call-1"), isError: false, patch: []);
 
         // 空/ null 补丁不输出 patch 字段（WhenWritingNull — 旧 golden 契约不变）
         Assert.Equal("{\"type\":\"tool_result\",\"summary\":\"41 lines\"}\n", @out.ToString());
@@ -231,7 +231,7 @@ public sealed class BridgeEventConsumerTests {
             },
         };
 
-        consumer.OnToolEnd("Edit", "Edited a.cs", "call-1", isError: false, patch);
+        consumer.OnToolEnd("Edit", "Edited a.cs", ToolCallId.From("call-1"), isError: false, patch);
 
         // TASK066 F1 行号贯通：oldLineNumber/newLineNumber camelCase 序列化；对侧 null 不输出（WhenWritingNull）
         Assert.Equal(

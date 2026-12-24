@@ -360,7 +360,7 @@ internal sealed class DshTurnRunner {
 
     /// <summary>落一次工具调用或工具结果事件（callId 缺失时按序号补齐，保证调用与结果可配对）</summary>
     private async Task PublishToolCallAsync(string sessionId, int turn, ChatStreamEvent evt, List<(string CallId, string Name, string Arguments)> calls) {
-        var callId = string.IsNullOrEmpty(evt.ToolCallId) ? $"{sessionId}:{turn}:tool:{calls.Count + 1}" : evt.ToolCallId;
+        var callId = evt.ToolCallId is { IsEmpty: false } ? evt.ToolCallId.Value : $"{sessionId}:{turn}:tool:{calls.Count + 1}";
         var name = evt.ToolName ?? "tool";
         if (evt.Type == ChatStreamEventType.ToolCallStart) {
             var arguments = evt.ToolArguments ?? evt.Content ?? "";
@@ -381,7 +381,7 @@ internal sealed class DshTurnRunner {
             Message = new DshWireMessage {
                 Id = $"{callId}:result",
                 Role = "tool",
-                ToolCallId = callId,
+                ToolCallId = ToolCallId.From(callId),
                 IsError = evt.IsToolError,
                 Content = [new DshWireContentBlock { Text = text }],
                 Source = new DshWireMessageSource { Kind = "tool", CallId = callId },

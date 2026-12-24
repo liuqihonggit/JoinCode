@@ -65,7 +65,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
         endHistory.Add(new ApiMessage(MessageRole.Assistant, null, ToolCallEntry.BuildAssistantMetadata([
             new ToolCallEntry { Id = "call-1", Name = "read", Arguments = "{}" }
         ])));
-        endHistory.Add(new ApiMessage(MessageRole.Tool, "tool result", ToolCallEntry.BuildToolResultMetadata("call-1", "read")));
+        endHistory.Add(new ApiMessage(MessageRole.Tool, "tool result", ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call-1"), "read")));
         endHistory.AddAssistantMessage("final answer");
         return endHistory;
     }
@@ -242,7 +242,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
         history.Add(new ApiMessage(MessageRole.Assistant, null, ToolCallEntry.BuildAssistantMetadata([
             new ToolCallEntry { Id = "call-1", Name = "read", Arguments = "{}" }
         ])));
-        history.Add(new ApiMessage(MessageRole.Tool, "tool result", ToolCallEntry.BuildToolResultMetadata("call-1", "read")));
+        history.Add(new ApiMessage(MessageRole.Tool, "tool result", ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call-1"), "read")));
         history.AddAssistantMessage("final answer");
         yield return new QueryStreamChunk { Type = AgentStreamChunkType.Content, Content = "final answer" };
         yield return new QueryStreamChunk { Type = AgentStreamChunkType.Complete, Content = "final answer" };
@@ -258,7 +258,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
         history.Add(new ApiMessage(MessageRole.Assistant, null, ToolCallEntry.BuildAssistantMetadata([
             new ToolCallEntry { Id = "call-1", Name = "read", Arguments = "{}" }
         ])));
-        history.Add(new ApiMessage(MessageRole.Tool, "tool result", ToolCallEntry.BuildToolResultMetadata("call-1", "read")));
+        history.Add(new ApiMessage(MessageRole.Tool, "tool result", ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call-1"), "read")));
         history.AddAssistantMessage("final answer");
         yield return new QueryStreamChunk { Type = AgentStreamChunkType.Content, Content = "final answer" };
         yield return new QueryStreamChunk { Type = AgentStreamChunkType.Complete, Content = "final answer" };

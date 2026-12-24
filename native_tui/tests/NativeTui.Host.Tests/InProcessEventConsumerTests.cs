@@ -104,7 +104,7 @@ public sealed class InProcessEventConsumerTests
         var consumer = new InProcessEventConsumer();
 
         consumer.OnThinking("要用工具");
-        consumer.OnToolStart("Read", "call-1", "{\"path\":\"a.cs\"}");
+        consumer.OnToolStart("Read", ToolCallId.From("call-1"), "{\"path\":\"a.cs\"}");
 
         var events = consumer.DrainEvents();
         Assert.Equal(3, events.Count);
@@ -121,7 +121,7 @@ public sealed class InProcessEventConsumerTests
         var consumer = new InProcessEventConsumer();
         var longText = new string('x', 250);
 
-        consumer.OnToolEnd("Bash", longText, "call-1", isError: false, patch: null);
+        consumer.OnToolEnd("Bash", longText, ToolCallId.From("call-1"), isError: false, patch: null);
 
         var events = consumer.DrainEvents();
         var result = Assert.IsType<BridgeEvent.ToolResult>(Assert.Single(events));
@@ -134,7 +134,7 @@ public sealed class InProcessEventConsumerTests
     {
         var consumer = new InProcessEventConsumer();
 
-        consumer.OnToolEnd("Bash", "boom", "call-1", isError: true, patch: null);
+        consumer.OnToolEnd("Bash", "boom", ToolCallId.From("call-1"), isError: true, patch: null);
 
         var events = consumer.DrainEvents();
         var result = Assert.IsType<BridgeEvent.ToolResult>(Assert.Single(events));
@@ -162,7 +162,7 @@ public sealed class InProcessEventConsumerTests
             },
         };
 
-        consumer.OnToolEnd("Edit", "Edited a.cs", "call-1", isError: false, patch);
+        consumer.OnToolEnd("Edit", "Edited a.cs", ToolCallId.From("call-1"), isError: false, patch);
 
         var events = consumer.DrainEvents();
         var result = Assert.IsType<BridgeEvent.ToolResult>(Assert.Single(events));
@@ -184,7 +184,7 @@ public sealed class InProcessEventConsumerTests
     {
         var consumer = new InProcessEventConsumer();
 
-        consumer.OnToolEnd("Read", "41 lines", "call-1", isError: false, patch: []);
+        consumer.OnToolEnd("Read", "41 lines", ToolCallId.From("call-1"), isError: false, patch: []);
 
         var events = consumer.DrainEvents();
         var result = Assert.IsType<BridgeEvent.ToolResult>(Assert.Single(events));
@@ -212,7 +212,7 @@ public sealed class InProcessEventConsumerTests
             },
         };
 
-        consumer.OnToolEnd("Edit", "Edited a.cs", "call-1", isError: false, patch);
+        consumer.OnToolEnd("Edit", "Edited a.cs", ToolCallId.From("call-1"), isError: false, patch);
 
         var events = consumer.DrainEvents();
         var result = Assert.IsType<BridgeEvent.ToolResult>(Assert.Single(events));

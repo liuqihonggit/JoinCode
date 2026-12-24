@@ -95,7 +95,7 @@ public sealed class AppendOnlyLogTests {
         log.Append(new ApiMessage(MessageRole.User, "读取文件"));
         log.Append(new ApiMessage(MessageRole.Assistant, null, ToolCallEntry.BuildAssistantMetadata(
             [new() { Id = "call_001", Name = "Read", Arguments = "{}" }])));
-        log.Append(new ApiMessage(MessageRole.Tool, "文件内容", ToolCallEntry.BuildToolResultMetadata("call_001", "Read")));
+        log.Append(new ApiMessage(MessageRole.Tool, "文件内容", ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call_001"), "Read")));
         log.Append(new ApiMessage(MessageRole.Assistant, "已读取文件"));
 
         var removed = log.TrimLastTurn();
@@ -201,7 +201,7 @@ public sealed class AppendOnlyLogTests {
         log.Append(new ApiMessage(MessageRole.User, "第一轮用户消息"));
         log.Append(new ApiMessage(MessageRole.Assistant, null, ToolCallEntry.BuildAssistantMetadata(
             [new() { Id = "call_001", Name = "Read", Arguments = "{}" }])));
-        log.Append(new ApiMessage(MessageRole.Tool, "文件内容", ToolCallEntry.BuildToolResultMetadata("call_001", "Read")));
+        log.Append(new ApiMessage(MessageRole.Tool, "文件内容", ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call_001"), "Read")));
         log.Append(new ApiMessage(MessageRole.Assistant, "已读取文件"));
         log.Append(new ApiMessage(MessageRole.User, "第二轮用户消息"));
         log.Append(new ApiMessage(MessageRole.Assistant, "第二轮回复"));

@@ -49,7 +49,7 @@ public class ChatStreamEventAgentTests {
         var evt = new ChatStreamEvent {
             Type = ChatStreamEventType.ToolCallStart,
             ToolName = "FileRead",
-            ToolCallId = "call_1",
+            ToolCallId = ToolCallId.From("call_1"),
             AgentId = TestAgentId
         };
 

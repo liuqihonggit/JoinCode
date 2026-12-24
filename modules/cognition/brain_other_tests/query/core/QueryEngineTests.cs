@@ -144,14 +144,14 @@ public class QueryEngineTests {
         var chunk = new QueryStreamChunk {
             Type = AgentStreamChunkType.ToolProgress,
             ToolName = "WebSearch",
-            ToolCallId = "call_123",
+            ToolCallId = ToolCallId.From("call_123"),
             ProgressMessage = "Searching...",
             ProgressType = "query_update"
         };
 
         chunk.Type.Should().Be(AgentStreamChunkType.ToolProgress);
         chunk.ToolName.Should().Be("WebSearch");
-        chunk.ToolCallId.Should().Be("call_123");
+        chunk.ToolCallId.Should().Be(ToolCallId.From("call_123"));
         chunk.ProgressMessage.Should().Be("Searching...");
         chunk.ProgressType.Should().Be("query_update");
     }

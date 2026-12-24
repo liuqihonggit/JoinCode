@@ -120,7 +120,7 @@ public sealed class OpenAIResponseStrategy : ScriptedResponseStrategyBase {
         var parts = new List<string>();
         for (var i = 0; i < toolCalls.Count; i++) {
             var tc = toolCalls[i];
-            var tcId = !string.IsNullOrEmpty(tc.ToolCallId) ? tc.ToolCallId : $"call_{Guid.NewGuid():N}";
+            var tcId = tc.ToolCallId is { IsEmpty: false } ? tc.ToolCallId.Value : $"call_{Guid.NewGuid():N}";
             parts.Add($"{{\"id\":\"{tcId}\",\"type\":\"function\",\"function\":{{\"name\":\"{tc.ToolName}\",\"arguments\":\"{EscapeJsonString(tc.Arguments)}\"}}}}");
         }
         return string.Join(",", parts);

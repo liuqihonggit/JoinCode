@@ -121,7 +121,7 @@ public sealed partial class QueryEngine {
             if (string.IsNullOrEmpty(repairedName)) continue;
             state.PendingToolCalls.Add(new ToolCallRequest {
                 ToolName = repairedName,
-                ToolCallId = id,
+                ToolCallId = ToolCallId.From(id),
                 RawArguments = arguments,
                 Arguments = ExtractArguments(streamChunk.Metadata, arguments)
             });
@@ -249,7 +249,7 @@ public sealed partial class QueryEngine {
             var calls = parsed.ToolCalls
                 .Select(call => new ToolCallRequest {
                     ToolName = call.Name,
-                    ToolCallId = call.Id,
+                    ToolCallId = ToolCallId.From(call.Id),
                     RawArguments = call.Arguments,
                     Arguments = JsonArgumentParser.Parse(call.Arguments)
                 })

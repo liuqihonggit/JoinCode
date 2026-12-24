@@ -81,7 +81,7 @@ public sealed partial class DiagnosticLogRecorder : ServiceEntity, IChatMiddlewa
                 SessionId = sessionId,
                 Data = new Dictionary<string, string> {
                     ["tool_name"] = evt.ToolName ?? "",
-                    ["tool_call_id"] = evt.ToolCallId ?? "",
+                    ["tool_call_id"] = evt.ToolCallId?.Value ?? "",
                 }
             },
             ChatStreamEventType.ToolCallEnd => new DiagnosticLogEntry {
@@ -91,7 +91,7 @@ public sealed partial class DiagnosticLogRecorder : ServiceEntity, IChatMiddlewa
                 IsAnomaly = evt.IsToolError,
                 Data = new Dictionary<string, string> {
                     ["tool_name"] = evt.ToolName ?? "",
-                    ["tool_call_id"] = evt.ToolCallId ?? "",
+                    ["tool_call_id"] = evt.ToolCallId?.Value ?? "",
                     ["is_error"] = evt.IsToolError.ToString(),
                 }
             },

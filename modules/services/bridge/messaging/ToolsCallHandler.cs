@@ -37,7 +37,7 @@ public sealed class ToolsCallHandler : IMessageHandler {
             if (handler == null) {
                 return new ToolsCallResponse {
                     Id = Guid.NewGuid().ToString("N"),
-                    ToolCallId = request.Id,
+                    ToolCallId = ToolCallId.From(request.Id),
                     Success = false,
                     Error = $"Tool not found: {request.ToolName}"
                 };
@@ -48,7 +48,7 @@ public sealed class ToolsCallHandler : IMessageHandler {
 
             return new ToolsCallResponse {
                 Id = Guid.NewGuid().ToString("N"),
-                ToolCallId = request.Id,
+                ToolCallId = ToolCallId.From(request.Id),
                 Success = result.Content?.Any(c => c.Type == ToolContentType.Error) != true,
                 Result = result.Content != null ? JsonSerializer.SerializeToElement(result.Content, BridgeJsonContext.Default.ListToolContent) : null,
                 Error = result.Content?.FirstOrDefault(c => c.Type == ToolContentType.Error)?.Text
@@ -57,7 +57,7 @@ public sealed class ToolsCallHandler : IMessageHandler {
             context.Logger?.LogError(ex, "[ToolsCallHandler] 工具调用失败: {ToolName}", request.ToolName);
             return new ToolsCallResponse {
                 Id = Guid.NewGuid().ToString("N"),
-                ToolCallId = request.Id,
+                ToolCallId = ToolCallId.From(request.Id),
                 Success = false,
                 Error = ex.Message
             };

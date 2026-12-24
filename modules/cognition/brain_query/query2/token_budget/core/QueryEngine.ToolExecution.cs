@@ -18,7 +18,7 @@ public sealed partial class QueryEngine {
         for (var i = startIndex; i < toolCalls.Count; i++) {
             var toolCall = toolCalls[i];
             var assistantMetadata = toolCall.ToolCallId != null
-                ? ToolCallEntry.BuildAssistantMetadata([new() { Id = toolCall.ToolCallId, Name = toolCall.ToolName, Arguments = toolCall.RawArguments ?? "{}" }])
+                ? ToolCallEntry.BuildAssistantMetadata([new() { Id = toolCall.ToolCallId?.Value, Name = toolCall.ToolName, Arguments = toolCall.RawArguments ?? "{}" }])
                 : new Dictionary<string, JsonElement>();
             context.ChatHistory.Add(new ApiMessage(MessageRole.Assistant, assistantContent, assistantMetadata));
             context.ChatHistory.Add(new ApiMessage(MessageRole.Tool, "(aborted)",
@@ -553,13 +553,13 @@ public sealed partial class QueryEngine {
         if (context.ContentReplacementService is not null && !result.IsError && !string.IsNullOrEmpty(toolResultText)) {
             var sessionId = context.Options?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
             var replacement = await context.ContentReplacementService.MaybePersistLargeToolResult(
-                toolCall.ToolName, ToolUseId.From(toolCall.ToolCallId ?? string.Empty), toolResultText, sessionId).ConfigureAwait(false);
+                toolCall.ToolName, ToolUseId.From(toolCall.ToolCallId?.Value), toolResultText, sessionId).ConfigureAwait(false);
             if (replacement is not null)
                 toolResultText = replacement;
         }
 
         var assistantMetadata = toolCall.ToolCallId != null
-            ? ToolCallEntry.BuildAssistantMetadata([new() { Id = toolCall.ToolCallId, Name = toolCall.ToolName, Arguments = toolCall.RawArguments ?? "{}" }])
+            ? ToolCallEntry.BuildAssistantMetadata([new() { Id = toolCall.ToolCallId?.Value, Name = toolCall.ToolName, Arguments = toolCall.RawArguments ?? "{}" }])
             : new Dictionary<string, JsonElement>();
         context.ChatHistory.Add(new ApiMessage(MessageRole.Assistant, assistantContent, assistantMetadata));
 

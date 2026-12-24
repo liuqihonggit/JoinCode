@@ -8,11 +8,11 @@ public static class ApiMessageExtensions {
     /// 从 Tool 角色消息的 Metadata 中提取 ToolCallId
     /// 对齐 ChatService 写入: Metadata["ToolCallId"]
     /// </summary>
-    public static string? ExtractToolCallId(this ApiMessage msg) {
+    public static ToolCallId? ExtractToolCallId(this ApiMessage msg) {
         if (msg.Metadata is not null
             && msg.Metadata.TryGetValue(MessageMetadataKeyEnumConstants.ToolCallId, out var idObj)
             && idObj.ValueKind == JsonValueKind.String) {
-            return idObj.GetString();
+            return ToolCallId.From(idObj.GetString());
         }
 
         return null;

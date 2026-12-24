@@ -29,7 +29,7 @@ public sealed class MicrocompactServicePureFunctionsTests {
 
     [Fact]
     public void ClearToolResults_ToolMessageNotInClearSet_PreservedAsIs() {
-        var toolMsg = CreateToolResult("call_1", "content");
+        var toolMsg = CreateToolResult(ToolCallId.From("call_1"), "content");
         var (messages, saved) = MicrocompactService.ClearToolResults([toolMsg], new HashSet<string> { "call_99" });
 
         Assert.Single(messages);
@@ -39,7 +39,7 @@ public sealed class MicrocompactServicePureFunctionsTests {
 
     [Fact]
     public void ClearToolResults_ToolMessageInClearSet_ReplacedWithPlaceholder() {
-        var toolMsg = CreateToolResult("call_1", new string('x', 1000));
+        var toolMsg = CreateToolResult(ToolCallId.From("call_1"), new string('x', 1000));
         var (messages, saved) = MicrocompactService.ClearToolResults([toolMsg], new HashSet<string> { "call_1" });
 
         Assert.Single(messages);
@@ -49,7 +49,7 @@ public sealed class MicrocompactServicePureFunctionsTests {
 
     [Fact]
     public void ClearToolResults_AlreadyClearedMessage_Preserved_Idempotent() {
-        var clearedMsg = CreateToolResult("call_1", ContentReplacementConstants.ToolResultClearedMessage);
+        var clearedMsg = CreateToolResult(ToolCallId.From("call_1"), ContentReplacementConstants.ToolResultClearedMessage);
         var (messages, saved) = MicrocompactService.ClearToolResults([clearedMsg], new HashSet<string> { "call_1" });
 
         Assert.Single(messages);
@@ -70,7 +70,7 @@ public sealed class MicrocompactServicePureFunctionsTests {
     [Fact]
     public void ClearToolResults_ToolMessageWithEmptyContent_PreservedAsIs() {
         // 回归：属性测试抓到空串曾被当作可清除并计 1 token（TASK330 §5）
-        var toolMsg = CreateToolResult("call_1", "");
+        var toolMsg = CreateToolResult(ToolCallId.From("call_1"), "");
         var (messages, saved) = MicrocompactService.ClearToolResults([toolMsg], new HashSet<string> { "call_1" });
 
         Assert.Single(messages);
@@ -92,9 +92,9 @@ public sealed class MicrocompactServicePureFunctionsTests {
     [Fact]
     public void ClearToolResults_MixedMessages_OnlyMatchingCleared() {
         var userMsg = new ApiMessage(MessageRole.User, "q");
-        var tool1 = CreateToolResult("call_1", new string('a', 1000));
+        var tool1 = CreateToolResult(ToolCallId.From("call_1"), new string('a', 1000));
         var assistantMsg = new ApiMessage(MessageRole.Assistant, "resp");
-        var tool2 = CreateToolResult("call_2", new string('b', 2000));
+        var tool2 = CreateToolResult(ToolCallId.From("call_2"), new string('b', 2000));
 
         var (messages, saved) = MicrocompactService.ClearToolResults(
             [userMsg, tool1, assistantMsg, tool2],
@@ -225,7 +225,7 @@ public sealed class MicrocompactServicePureFunctionsTests {
         return new ApiMessage(MessageRole.Assistant, null, metadata);
     }
 
-    private static ApiMessage CreateToolResult(string toolCallId, string content) {
+    private static ApiMessage CreateToolResult(ToolCallId toolCallId, string content) {
         var metadata = new Dictionary<string, JsonElement> {
             ["ToolCallId"] = JsonSerializer.SerializeToElement(toolCallId),
         };

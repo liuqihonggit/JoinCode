@@ -475,12 +475,12 @@ public sealed class DshTurnRunnerTests {
                 if (Mutation is { } mutation) {
                     var fs = Fs ?? throw new InvalidOperationException("带 mutation 的引擎桩必须注入文件系统");
                     var arguments = JsonSerializer.Serialize(new { file_path = "a.txt", content = mutation.After });
-                    yield return ChatStreamEvent.ToolStart("write", "call-1", arguments);
+                    yield return ChatStreamEvent.ToolStart("write", ToolCallId.From("call-1"), arguments);
                     await fs.WriteAllTextAsync("/ws/a.txt", mutation.After);
-                    yield return ChatStreamEvent.ToolEnd("write", "ok", "call-1", false);
+                    yield return ChatStreamEvent.ToolEnd("write", "ok", ToolCallId.From("call-1"), false);
                 } else {
-                    yield return ChatStreamEvent.ToolStart("Read", "call-1", "{\"path\":\"a.txt\"}");
-                    yield return ChatStreamEvent.ToolEnd("Read", ToolFails ? "文件不存在" : "ok", "call-1", ToolFails);
+                    yield return ChatStreamEvent.ToolStart("Read", ToolCallId.From("call-1"), "{\"path\":\"a.txt\"}");
+                    yield return ChatStreamEvent.ToolEnd("Read", ToolFails ? "文件不存在" : "ok", ToolCallId.From("call-1"), ToolFails);
                 }
             }
             if (EmitSystemNotice) {

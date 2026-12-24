@@ -166,7 +166,7 @@ public sealed class StateServiceTests : IDisposable {
     /// </summary>
     [Fact]
     public async Task SaveState_WithToolResultMetadata_ShouldPreserveToolCallIdAndName() {
-        var toolMetadata = ToolCallEntry.BuildToolResultMetadata("call_001", "Read");
+        var toolMetadata = ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call_001"), "Read");
         var chatHistory = new MessageList
         {
             new(MessageRole.User, "请读取 README.md"),
@@ -182,7 +182,7 @@ public sealed class StateServiceTests : IDisposable {
         Assert.NotNull(loadedTool);
         Assert.NotNull(loadedTool.Metadata);
 
-        Assert.Equal("call_001", loadedTool.ExtractToolCallId());
+        Assert.Equal(ToolCallId.From("call_001"), loadedTool.ExtractToolCallId());
         Assert.Equal("Read", loadedTool.ExtractToolName());
     }
 
@@ -196,12 +196,12 @@ public sealed class StateServiceTests : IDisposable {
             new(MessageRole.User, "读取 README.md"),
             new(MessageRole.Assistant, null, ToolCallEntry.BuildAssistantMetadata(
                 [new() { Id = "call_001", Name = "Read", Arguments = "{\"file_path\":\"README.md\"}" }])),
-            new(MessageRole.Tool, "README content", ToolCallEntry.BuildToolResultMetadata("call_001", "Read")),
+            new(MessageRole.Tool, "README content", ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call_001"), "Read")),
             new(MessageRole.Assistant, "已读取 README.md"),
             new(MessageRole.User, "读取 CLAUDE.md"),
             new(MessageRole.Assistant, null, ToolCallEntry.BuildAssistantMetadata(
                 [new() { Id = "call_002", Name = "Read", Arguments = "{\"file_path\":\"CLAUDE.md\"}" }])),
-            new(MessageRole.Tool, "CLAUDE content", ToolCallEntry.BuildToolResultMetadata("call_002", "Read")),
+            new(MessageRole.Tool, "CLAUDE content", ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call_002"), "Read")),
             new(MessageRole.Assistant, "已读取 CLAUDE.md")
         };
 
@@ -222,7 +222,7 @@ public sealed class StateServiceTests : IDisposable {
         Assert.Equal("Read", turn1Calls[0].Name);
 
         var turn1Tool = loadedMessageList[2];
-        Assert.Equal("call_001", turn1Tool.ExtractToolCallId());
+        Assert.Equal(ToolCallId.From("call_001"), turn1Tool.ExtractToolCallId());
         Assert.Equal("Read", turn1Tool.ExtractToolName());
 
         var turn2Assistant = loadedMessageList[5];
@@ -232,7 +232,7 @@ public sealed class StateServiceTests : IDisposable {
         Assert.Equal("Read", turn2Calls[0].Name);
 
         var turn2Tool = loadedMessageList[6];
-        Assert.Equal("call_002", turn2Tool.ExtractToolCallId());
+        Assert.Equal(ToolCallId.From("call_002"), turn2Tool.ExtractToolCallId());
         Assert.Equal("Read", turn2Tool.ExtractToolName());
     }
 
@@ -247,7 +247,7 @@ public sealed class StateServiceTests : IDisposable {
             new(MessageRole.Assistant, null, ToolCallEntry.BuildAssistantMetadata(
                 [new() { Id = "call_001", Name = "Read", Arguments = "{}" }])),
             new(MessageRole.User, "File content here"),
-            new(MessageRole.Tool, "File content here", ToolCallEntry.BuildToolResultMetadata("call_001", "Read")),
+            new(MessageRole.Tool, "File content here", ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call_001"), "Read")),
             new(MessageRole.Assistant, "已读取文件")
         };
 
@@ -300,8 +300,8 @@ public sealed class StateServiceTests : IDisposable {
                     new() { Id = "call_001", Name = "Read", Arguments = "{\"file_path\":\"a.txt\"}" },
                     new() { Id = "call_002", Name = "Read", Arguments = "{\"file_path\":\"b.txt\"}" }
                 ])),
-            new(MessageRole.Tool, "Hello World", ToolCallEntry.BuildToolResultMetadata("call_001", "Read")),
-            new(MessageRole.Tool, "Hello World", ToolCallEntry.BuildToolResultMetadata("call_002", "Read")),
+            new(MessageRole.Tool, "Hello World", ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call_001"), "Read")),
+            new(MessageRole.Tool, "Hello World", ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call_002"), "Read")),
         };
 
         await _stateService.SaveStateAsync("System prompt", chatHistory);
@@ -310,7 +310,7 @@ public sealed class StateServiceTests : IDisposable {
 
         var toolMessages = loadedMessageList.Where(m => m.Role == MessageRole.Tool).ToList();
         Assert.Equal(2, toolMessages.Count);
-        Assert.Equal("call_001", toolMessages[0].ExtractToolCallId());
-        Assert.Equal("call_002", toolMessages[1].ExtractToolCallId());
+        Assert.Equal(ToolCallId.From("call_001"), toolMessages[0].ExtractToolCallId());
+        Assert.Equal(ToolCallId.From("call_002"), toolMessages[1].ExtractToolCallId());
     }
 }

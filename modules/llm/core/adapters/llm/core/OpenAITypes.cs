@@ -180,7 +180,7 @@ internal sealed class OpenAIApiMessage {
     /// <summary>获取或设置工具调用 ID。</summary>
     [JsonPropertyName("tool_call_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? ToolCallId { get; set; }
+    public ToolCallId? ToolCallId { get; set; }
 
     /// <summary>获取或设置名称。</summary>
     [JsonPropertyName("name")]

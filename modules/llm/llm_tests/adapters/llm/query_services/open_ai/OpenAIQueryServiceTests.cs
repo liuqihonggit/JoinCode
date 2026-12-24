@@ -208,13 +208,13 @@ public class OpenAIQueryServiceTests {
 
     [Fact]
     public void ConvertToOpenAIMessage_ToolMessage_MapsToolCallId() {
-        var metadata = ToolCallEntry.BuildToolResultMetadata("call-1", "ToolA");
+        var metadata = ToolCallEntry.BuildToolResultMetadata(ToolCallId.From("call-1"), "ToolA");
         var message = new ApiMessage(MessageRole.Tool, "result", metadata);
 
         var result = OpenAIQueryService.ConvertToOpenAIMessage(message);
 
         result.Role.Should().Be("tool");
-        result.ToolCallId.Should().Be("call-1");
+        result.ToolCallId.Should().Be(ToolCallId.From("call-1"));
         result.Name.Should().Be("ToolA");
         result.Content?.Text.Should().Be("result");
     }

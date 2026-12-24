@@ -118,13 +118,13 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>工具调用开始 → tool_call(name, args)；思考结束时结算 thinking_ended。</summary>
-    public void OnToolStart(string toolName, string? toolCallId, string? arguments) {        EndThinkingIfActive();
+    public void OnToolStart(string toolName, ToolCallId? toolCallId, string? arguments) {        EndThinkingIfActive();
         WriteEvent(new BridgeEvent.ToolCall(toolName, arguments ?? string.Empty));
     }
 
     /// <summary>工具调用结束 → tool_result(截断摘要 + 结构化 isError + 结构化补丁投影 + 原始输出预截断投影)。
     /// TASK069-M2/M5 — isError 结构化下发（此前只折成摘要文本前缀，TUI 拿不到权威标记）。</summary>
-    public void OnToolEnd(string toolName, string? resultText, string? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) {
+    public void OnToolEnd(string toolName, string? resultText, ToolCallId? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) {
         var (rawOutput, hiddenLines) = ProjectRawOutput(resultText);
         WriteEvent(new BridgeEvent.ToolResult(BuildSummary(resultText), ProjectPatch(patch), rawOutput, hiddenLines, isError));
     }

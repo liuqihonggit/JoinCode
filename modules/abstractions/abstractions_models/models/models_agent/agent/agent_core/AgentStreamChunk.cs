@@ -28,7 +28,7 @@ public sealed class AgentStreamChunk {
     /// <summary>
     /// 工具调用 ID（ToolCallStart/ToolCallEnd/ToolProgress 类型）— 对齐 ChatStreamEvent.ToolCallId
     /// </summary>
-    public string? ToolCallId { get; init; }
+    public ToolCallId? ToolCallId { get; init; }
 
     /// <summary>
     /// 工具调用参数（ToolCallStart 类型）— 对齐 ChatStreamEvent.ToolArguments

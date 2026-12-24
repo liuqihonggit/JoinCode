@@ -87,7 +87,7 @@ internal static class QueryChunkFactory {
     /// 此前内联构造漏了 <see cref="ToolResult.StructuredPatch"/>，Edit/Write 的 diff 预览在 TUI 永远为空
     /// （FileToolHandlers 填了 patch，但事件不带，下游 <c>ProjectPatch</c> 全链路拿不到）。
     /// </summary>
-    internal static QueryStreamChunk BuildToolCallEndChunk(string toolName, string? toolCallId, ToolResult toolResult, int callNumber) => new() {
+    internal static QueryStreamChunk BuildToolCallEndChunk(string toolName, ToolCallId? toolCallId, ToolResult toolResult, int callNumber) => new() {
         Type = AgentStreamChunkType.ToolCallEnd,
         ToolName = toolName,
         ToolCallId = toolCallId,

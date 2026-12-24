@@ -193,7 +193,7 @@ public sealed partial class BridgeClient : ActorBase<IBridgeCommand, Unit>, IAsy
             _onMessageReceived = (_, e) => {
                 if (e.Response is ControlResponse controlResponse && controlResponse.RequestId == requestId)
                     _tcs.TrySetResult(e.Response);
-                else if (e.Response is ToolsCallResponse toolsResponse && toolsResponse.ToolCallId == requestId)
+                else if (e.Response is ToolsCallResponse toolsResponse && toolsResponse.ToolCallId.Value == requestId)
                     _tcs.TrySetResult(e.Response);
             };
 

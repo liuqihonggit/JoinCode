@@ -20,7 +20,7 @@ public sealed class ContentReplacementServiceTests {
         var messages = new List<ApiMessage>
         {
             new(MessageRole.User, "test query"),
-            CreateToolMessage("tool_1", largeContent),
+            CreateToolMessage(ToolCallId.From("tool_1"), largeContent),
         };
 
         var (result, newlyReplaced) = await service.ApplyToolResultBudgetAsync(messages, state, SessionId.From("session1")).ConfigureAwait(true);
@@ -57,9 +57,9 @@ public sealed class ContentReplacementServiceTests {
         var messages = new List<ApiMessage>
         {
             new(MessageRole.User, "test query"),
-            CreateToolMessage("tool_1", content80K),
-            CreateToolMessage("tool_2", content80K2),
-            CreateToolMessage("tool_3", content80K3),
+            CreateToolMessage(ToolCallId.From("tool_1"), content80K),
+            CreateToolMessage(ToolCallId.From("tool_2"), content80K2),
+            CreateToolMessage(ToolCallId.From("tool_3"), content80K3),
         };
 
         var (result, _) = await service.ApplyToolResultBudgetAsync(messages, state, SessionId.From("session1")).ConfigureAwait(true);
@@ -88,8 +88,8 @@ public sealed class ContentReplacementServiceTests {
         var messages = new List<ApiMessage>
         {
             new(MessageRole.User, "test query"),
-            CreateToolMessage("tool_1", content50K),
-            CreateToolMessage("tool_2", content50K),
+            CreateToolMessage(ToolCallId.From("tool_1"), content50K),
+            CreateToolMessage(ToolCallId.From("tool_2"), content50K),
         };
 
         var (result, newlyReplaced) = await service.ApplyToolResultBudgetAsync(messages, state, SessionId.From("session1")).ConfigureAwait(true);
@@ -120,7 +120,7 @@ public sealed class ContentReplacementServiceTests {
         var messages = new List<ApiMessage>
         {
             new(MessageRole.User, "test query"),
-            CreateToolMessage("tool_1", largeContent),
+            CreateToolMessage(ToolCallId.From("tool_1"), largeContent),
         };
 
         // 第一次调用: 持久化
@@ -156,7 +156,7 @@ public sealed class ContentReplacementServiceTests {
         var messages = new List<ApiMessage>
         {
             new(MessageRole.User, "test query"),
-            CreateToolMessage("tool_1", largeContent, toolName: "read"),
+            CreateToolMessage(ToolCallId.From("tool_1"), largeContent, toolName: "read"),
         };
 
         var (result, newlyReplaced) = await service.ApplyToolResultBudgetAsync(messages, state, SessionId.From("session1"), neverPersist).ConfigureAwait(true);
@@ -189,10 +189,10 @@ public sealed class ContentReplacementServiceTests {
         var messages = new List<ApiMessage>
         {
             new(MessageRole.User, "query 1"),
-            CreateToolMessage("tool_1", content120K),
+            CreateToolMessage(ToolCallId.From("tool_1"), content120K),
             new(MessageRole.Assistant, "response 1"),
             new(MessageRole.User, "query 2"),
-            CreateToolMessage("tool_2", content120K),
+            CreateToolMessage(ToolCallId.From("tool_2"), content120K),
         };
 
         var (result, newlyReplaced) = await service.ApplyToolResultBudgetAsync(messages, state, SessionId.From("session1")).ConfigureAwait(true);
@@ -234,7 +234,7 @@ public sealed class ContentReplacementServiceTests {
         var messages = new List<ApiMessage>
         {
             new(MessageRole.User, "test query"),
-            CreateToolMessage("tool_1", largeContent),
+            CreateToolMessage(ToolCallId.From("tool_1"), largeContent),
         };
 
         // 先做一次预算检查，产生 replacement
@@ -285,7 +285,7 @@ public sealed class ContentReplacementServiceTests {
         var messages = new List<ApiMessage>
         {
             new(MessageRole.User, "test query"),
-            CreateToolMessage("tool_1", "original content"),
+            CreateToolMessage(ToolCallId.From("tool_1"), "original content"),
         };
 
         service.TryReconstructForSubagentResume(out var result, parentState, messages, []).Should().BeTrue();
@@ -308,8 +308,8 @@ public sealed class ContentReplacementServiceTests {
         var messages = new List<ApiMessage>
         {
             new(MessageRole.User, "query"),
-            CreateToolMessage("tool_1", "content1"),
-            CreateToolMessage("tool_2", "content2"),
+            CreateToolMessage(ToolCallId.From("tool_1"), "content1"),
+            CreateToolMessage(ToolCallId.From("tool_2"), "content2"),
         };
 
         var records = new List<ContentReplacementRecord>
@@ -458,7 +458,7 @@ public sealed class ContentReplacementServiceTests {
             Microsoft.Extensions.Options.Options.Create(config));
     }
 
-    private static ApiMessage CreateToolMessage(string toolCallId, string content, string toolName = "TestTool") {
+    private static ApiMessage CreateToolMessage(ToolCallId toolCallId, string content, string toolName = "TestTool") {
         var metadata = new Dictionary<string, JsonElement> {
             ["ToolCallId"] = JsonSerializer.SerializeToElement(toolCallId),
             ["ToolName"] = JsonSerializer.SerializeToElement(toolName),

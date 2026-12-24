@@ -108,7 +108,7 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
         var replacementMap = new Dictionary<string, string>(StringComparer.Ordinal);
         var newlyReplaced = new List<ContentReplacementRecord>();
         var budget = _maxToolResultsPerMessageChars;
-        var toPersistAll = new List<(string ToolCallId, string Content)>();
+        var toPersistAll = new List<(ToolCallId ToolCallId, string Content)>();
         foreach (var group in groups) {
             ProcessGroup(group, state, effectiveNeverPersist, toolNameMap, budget, replacementMap, toPersistAll);
         }
@@ -121,7 +121,7 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
                 if (r.Success && r.Replacement is not null) {
                     newlyReplaced.Add(new ContentReplacementRecord {
                         Kind = ContentReplacementRecordKind.ToolResult,
-                        ToolUseId = ToolUseId.From(r.ToolCallId),
+                        ToolUseId = ToolUseId.From(r.ToolCallId.Value),
                         Replacement = r.Replacement,
                     });
                 }
@@ -132,7 +132,7 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
             var needsReapply = messages.Any(m =>
                 m.Role == MessageRole.Tool &&
                 m.ExtractToolCallId() is { } id &&
-                state.Replacements.ContainsKey(id));
+                state.Replacements.ContainsKey(id.Value));
             if (!needsReapply)
                 return new JoinCode.Abstractions.Brain.Context.ContentReplacementOutcome(messages, newlyReplaced);
         }
@@ -141,23 +141,23 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
         return new JoinCode.Abstractions.Brain.Context.ContentReplacementOutcome(result, newlyReplaced);
     }
 
-    private async Task<(bool Success, string ToolCallId, string? Replacement)> PersistCandidateAsync(
-        (string ToolCallId, string Content) c, SessionId sessionId,
+    private async Task<(bool Success, ToolCallId ToolCallId, string? Replacement)> PersistCandidateAsync(
+        (ToolCallId ToolCallId, string Content) c, SessionId sessionId,
         ContentReplacementState state, Dictionary<string, string> replacementMap, CancellationToken cancellationToken) {
         try {
-            var persisted = await _fileService.PersistToolResultAsync(sessionId, ToolUseId.From(c.ToolCallId), c.Content, cancellationToken).ConfigureAwait(false);
+            var persisted = await _fileService.PersistToolResultAsync(sessionId, ToolUseId.From(c.ToolCallId.Value), c.Content, cancellationToken).ConfigureAwait(false);
             var replacement = ContentReplacementConstants.BuildPersistedOutputMessage(persisted);
             // 对齐 TS: 标记 seen 与 replacements 同步，保证并发读者不会看到 X∈seenIds 但 X∉replacements
-            state.Replacements[c.ToolCallId] = replacement;
-            state.SeenIds.TryAdd(c.ToolCallId, 0);
-            replacementMap[c.ToolCallId] = replacement;
+            state.Replacements[c.ToolCallId.Value] = replacement;
+            state.SeenIds.TryAdd(c.ToolCallId.Value, 0);
+            replacementMap[c.ToolCallId.Value] = replacement;
             _logger?.LogDebug("Budget-persisted tool result: Id={ToolUseId}, Size={Size}, File={Filepath}",
                 c.ToolCallId, c.Content.Length, persisted.Filepath);
             return (Success: true, ToolCallId: c.ToolCallId, Replacement: replacement);
         } catch (Exception ex) {
             // 对齐 TS: 持久化失败时跳过，保留原始内容
             _logger?.LogWarning(ex, "Failed to budget-persist tool result: Id={ToolUseId}", c.ToolCallId);
-            state.SeenIds.TryAdd(c.ToolCallId, 0);
+            state.SeenIds.TryAdd(c.ToolCallId.Value, 0);
             return (Success: false, ToolCallId: c.ToolCallId, Replacement: null);
         }
     }
@@ -167,9 +167,9 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
         var result = new List<ApiMessage>(messages.Count);
         foreach (var msg in messages) {
             var toolCallId = msg.ExtractToolCallId();
-            if (msg.Role == MessageRole.Tool && toolCallId is not null && replacementMap.TryGetValue(toolCallId, out var replacement)) {
+            if (msg.Role == MessageRole.Tool && toolCallId is not null && replacementMap.TryGetValue(toolCallId.Value, out var replacement)) {
                 result.Add(new ApiMessage(MessageRole.Tool, replacement, msg.Metadata));
-            } else if (msg.Role == MessageRole.Tool && toolCallId is not null && state.Replacements.TryGetValue(toolCallId, out var existingReplacement)) {
+            } else if (msg.Role == MessageRole.Tool && toolCallId is not null && state.Replacements.TryGetValue(toolCallId.Value, out var existingReplacement)) {
                 result.Add(new ApiMessage(MessageRole.Tool, existingReplacement, msg.Metadata));
             } else {
                 result.Add(msg);
@@ -183,10 +183,10 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
     /// assistant 消息创建组边界，连续的 user/tool 消息属于同一组
     /// seenAsstIds: 同一 assistant ID 的片段不创建新边界（abort/parallel-tools 场景）
     /// </summary>
-    private static List<List<(int Index, string ToolCallId, string Content, string ToolName)>> CollectCandidatesByMessage(
+    private static List<List<(int Index, ToolCallId ToolCallId, string Content, string ToolName)>> CollectCandidatesByMessage(
         IReadOnlyList<ApiMessage> messages) {
-        var groups = new List<List<(int Index, string ToolCallId, string Content, string ToolName)>>();
-        var current = new List<(int Index, string ToolCallId, string Content, string ToolName)>();
+        var groups = new List<List<(int Index, ToolCallId ToolCallId, string Content, string ToolName)>>();
+        var current = new List<(int Index, ToolCallId ToolCallId, string Content, string ToolName)>();
 
         // 对齐 TS seenAsstIds — 同一 assistant ID 重复出现时不创建新边界
         // 场景: abort/hook-stop 导致 [asst(X), user(trA), asst(X), user(trB)]
@@ -261,23 +261,23 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
     /// 不执行持久化，仅收集需要持久化的候选到 toPersistAll
     /// </summary>
     private static void ProcessGroup(
-        List<(int Index, string ToolCallId, string Content, string ToolName)> candidates,
+        List<(int Index, ToolCallId ToolCallId, string Content, string ToolName)> candidates,
         ContentReplacementState state,
         HashSet<string> neverPersistTools,
         Dictionary<string, string>? toolNameMap,
         int budget,
         Dictionary<string, string> replacementMap,
-        List<(string ToolCallId, string Content)> toPersistAll) {
+        List<(ToolCallId ToolCallId, string Content)> toPersistAll) {
         // 三分区: mustReapply / frozen / fresh — 对齐 TS partitionByPriorDecision
         var frozenSize = 0;
-        var fresh = new List<(string ToolCallId, string Content, string ToolName, int Size)>();
+        var fresh = new List<(ToolCallId ToolCallId, string Content, string ToolName, int Size)>();
 
         foreach (var c in candidates) {
-            if (state.Replacements.TryGetValue(c.ToolCallId, out var replacement)) {
+            if (state.Replacements.TryGetValue(c.ToolCallId.Value, out var replacement)) {
                 // mustReapply: 之前已被替换，必须重新应用相同字符串
-                replacementMap[c.ToolCallId] = replacement;
+                replacementMap[c.ToolCallId.Value] = replacement;
                 frozenSize += replacement.Length;
-            } else if (state.SeenIds.ContainsKey(c.ToolCallId)) {
+            } else if (state.SeenIds.ContainsKey(c.ToolCallId.Value)) {
                 // frozen: 之前已见但未替换，不可触碰
                 frozenSize += c.Content.Length;
             } else {
@@ -299,7 +299,7 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
         // 检查是否需要持久化 — 对齐 TS: frozenSize + freshSize > limit
         if (frozenSize + freshSize <= budget) {
             // 未超预算，所有 eligible 标记为 seen（frozen）
-            MarkAllSeen(eligible.Select(f => f.ToolCallId), state);
+            MarkAllSeen(eligible.Select(f => f.ToolCallId.Value), state);
             return;
         }
 
@@ -309,10 +309,10 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
         // 对齐 TS 原子性: 先标记非选中的 candidate 为 seen
         // 非选中 = 所有 candidates 中不在 toPersist 中的
         var selectedIds = new HashSet<string>(
-            toPersist.Select(p => p.ToolCallId), StringComparer.Ordinal);
+            toPersist.Select(p => p.ToolCallId.Value), StringComparer.Ordinal);
         foreach (var c in candidates) {
-            if (!selectedIds.Contains(c.ToolCallId))
-                state.SeenIds.TryAdd(c.ToolCallId, 0);
+            if (!selectedIds.Contains(c.ToolCallId.Value))
+                state.SeenIds.TryAdd(c.ToolCallId.Value, 0);
         }
 
         // 收集需要持久化的候选 — 持久化由调用方并发执行
@@ -325,25 +325,25 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
             state.SeenIds.TryAdd(id, 0);
     }
 
-    private static void MarkAllSeen(IEnumerable<(int Index, string ToolCallId, string Content, string ToolName)> candidates, ContentReplacementState state) {
+    private static void MarkAllSeen(IEnumerable<(int Index, ToolCallId ToolCallId, string Content, string ToolName)> candidates, ContentReplacementState state) {
         foreach (var c in candidates)
-            state.SeenIds.TryAdd(c.ToolCallId, 0);
+            state.SeenIds.TryAdd(c.ToolCallId.Value, 0);
     }
 
-    private static List<(string ToolCallId, string Content, string ToolName, int Size)> FilterEligibleCandidates(
-        List<(string ToolCallId, string Content, string ToolName, int Size)> fresh,
+    private static List<(ToolCallId ToolCallId, string Content, string ToolName, int Size)> FilterEligibleCandidates(
+        List<(ToolCallId ToolCallId, string Content, string ToolName, int Size)> fresh,
         Dictionary<string, string>? toolNameMap,
         HashSet<string> neverPersistTools,
         ContentReplacementState state) {
-        var eligible = new List<(string ToolCallId, string Content, string ToolName, int Size)>();
+        var eligible = new List<(ToolCallId ToolCallId, string Content, string ToolName, int Size)>();
         foreach (var f in fresh) {
             var effectiveToolName = f.ToolName;
-            if (toolNameMap is not null && toolNameMap.TryGetValue(f.ToolCallId, out var mappedName))
+            if (toolNameMap is not null && toolNameMap.TryGetValue(f.ToolCallId.Value, out var mappedName))
                 effectiveToolName = mappedName;
 
             if (neverPersistTools.Contains(effectiveToolName)) {
                 // 跳过的工具立即标记为 seen（frozen），不计入 freshSize
-                state.SeenIds.TryAdd(f.ToolCallId, 0);
+                state.SeenIds.TryAdd(f.ToolCallId.Value, 0);
                 continue;
             }
 
@@ -352,12 +352,12 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
         return eligible;
     }
 
-    private static List<(string ToolCallId, string Content)> SelectFreshToPersist(
-        List<(string ToolCallId, string Content, string ToolName, int Size)> eligible,
+    private static List<(ToolCallId ToolCallId, string Content)> SelectFreshToPersist(
+        List<(ToolCallId ToolCallId, string Content, string ToolName, int Size)> eligible,
         int remaining,
         int budget) {
         var sorted = eligible.OrderByDescending(f => f.Size);
-        var toPersist = new List<(string ToolCallId, string Content)>();
+        var toPersist = new List<(ToolCallId ToolCallId, string Content)>();
 
         foreach (var f in sorted) {
             if (remaining <= budget) break;
@@ -423,7 +423,7 @@ public sealed partial class ContentReplacementService : ServiceEntity, IContentR
         // 1. 从消息历史提取所有 candidate IDs — 对齐 TS collectCandidatesByMessage
         var groups = CollectCandidatesByMessage(messages);
         var candidateIds = new HashSet<string>(
-            groups.SelectMany(g => g).Select(c => c.ToolCallId),
+            groups.SelectMany(g => g).Select(c => c.ToolCallId.Value),
             StringComparer.Ordinal);
 
         // 2. 将所有 candidate IDs 添加到 seenIds

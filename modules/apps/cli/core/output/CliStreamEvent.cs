@@ -32,7 +32,7 @@ public sealed class CliStreamEventData {
     public string? ToolName { get; init; }
 
     /// <summary>工具调用标识（tool_* 事件）</summary>
-    public string? ToolCallId { get; init; }
+    public ToolCallId? ToolCallId { get; init; }
 
     /// <summary>工具调用参数 JSON（tool_start 事件）</summary>
     public string? Arguments { get; init; }

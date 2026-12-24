@@ -248,7 +248,7 @@ public sealed partial class PipeQueryService : IQueryService {
         // Tool 角色消息必须带 tool_call_id
         if (content.Role == MessageRole.Tool && content.Metadata != null) {
             if (content.Metadata.TryGetValue("ToolCallId", out var tcIdEl) && tcIdEl.ValueKind == JsonValueKind.String)
-                msg.ToolCallId = tcIdEl.GetString();
+                msg.ToolCallId = ToolCallId.From(tcIdEl.GetString());
             if (content.Metadata.TryGetValue("ToolName", out var tcNameEl) && tcNameEl.ValueKind == JsonValueKind.String)
                 msg.Name = tcNameEl.GetString();
         }

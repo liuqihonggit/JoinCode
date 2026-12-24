@@ -568,7 +568,7 @@ public sealed partial class SessionController {
             var toolUseIds = new List<string>();
             foreach (var tc in _run.TurnToolCalls) {
                 if (tc.CallId is not null)
-                    toolUseIds.Add(tc.CallId);
+                    toolUseIds.Add(tc.CallId.Value);
             }
             _deps.Consumer.OnToolUseSummary(summary, toolUseIds.Count > 0 ? toolUseIds : null);
             _run.TurnToolCalls.Clear();

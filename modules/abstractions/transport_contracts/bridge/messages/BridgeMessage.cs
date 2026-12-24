@@ -227,7 +227,7 @@ public class ToolsCallResponse : BridgeMessage {
 
     /// <summary>对应工具调用的 ID</summary>
     [JsonPropertyName("tool_call_id")]
-    public string ToolCallId { get; init; } = string.Empty;
+    public ToolCallId ToolCallId { get; init; } = ToolCallId.Empty;
 }
 
 /// <summary>

@@ -12,13 +12,13 @@ public sealed class MessageHealingTests {
     private static ApiMessage AssistantMsg(string content) =>
         new(MessageRole.Assistant, content);
 
-    private static ApiMessage AssistantToolCallMsg(string toolCallId, string toolName) =>
+    private static ApiMessage AssistantToolCallMsg(ToolCallId toolCallId, string toolName) =>
         new(MessageRole.Assistant, null, new Dictionary<string, JsonElement> {
             ["ToolCalls"] = JsonElementHelper.FromJson($"[{{\"Id\":\"{toolCallId}\",\"Name\":\"{toolName}\"}}]")
         });
 
-    private static ApiMessage ToolResultMsg(string toolCallId, string content) =>
-        new(MessageRole.Tool, content, new Dictionary<string, JsonElement> { ["ToolCallId"] = JsonElementHelper.FromString(toolCallId) });
+    private static ApiMessage ToolResultMsg(ToolCallId toolCallId, string content) =>
+        new(MessageRole.Tool, content, new Dictionary<string, JsonElement> { ["ToolCallId"] = JsonElementHelper.FromString(toolCallId.Value) });
 
     [Fact]
     public void Heal_TrailingAssistantToolCallWithoutResult_InsertsSyntheticToolResult() {
@@ -26,7 +26,7 @@ public sealed class MessageHealingTests {
         {
             SystemMsg("system"),
             UserMsg("hello"),
-            AssistantToolCallMsg("tc_1", "read_file"),
+            AssistantToolCallMsg(ToolCallId.From("tc_1"), "read_file"),
         };
 
         var healed = MessageHealer.Heal(messages);
@@ -67,8 +67,8 @@ public sealed class MessageHealingTests {
         var messages = new List<ApiMessage>
         {
             UserMsg("hello"),
-            AssistantToolCallMsg("tc_1", "read_file"),
-            ToolResultMsg("tc_1", "file content"),
+            AssistantToolCallMsg(ToolCallId.From("tc_1"), "read_file"),
+            ToolResultMsg(ToolCallId.From("tc_1"), "file content"),
         };
 
         var healed = MessageHealer.Heal(messages);
@@ -84,7 +84,7 @@ public sealed class MessageHealingTests {
         {
             UserMsg("hello"),
             AssistantMsg("response"),
-            ToolResultMsg("tc_unknown", "orphaned result"),
+            ToolResultMsg(ToolCallId.From("tc_unknown"), "orphaned result"),
         };
 
         var healed = MessageHealer.Heal(messages);
@@ -99,9 +99,9 @@ public sealed class MessageHealingTests {
         var messages = new List<ApiMessage>
         {
             UserMsg("hello"),
-            AssistantToolCallMsg("tc_1", "read_file"),
-            ToolResultMsg("tc_1", "content"),
-            AssistantToolCallMsg("tc_2", "search"),
+            AssistantToolCallMsg(ToolCallId.From("tc_1"), "read_file"),
+            ToolResultMsg(ToolCallId.From("tc_1"), "content"),
+            AssistantToolCallMsg(ToolCallId.From("tc_2"), "search"),
         };
 
         var healed = MessageHealer.Heal(messages);
@@ -141,8 +141,8 @@ public sealed class MessageHealingTests {
         var messages = new List<ApiMessage>
         {
             UserMsg("hello"),
-            AssistantToolCallMsg("tc_1", "read_file"),
-            ToolResultMsg("tc_1", largeContent),
+            AssistantToolCallMsg(ToolCallId.From("tc_1"), "read_file"),
+            ToolResultMsg(ToolCallId.From("tc_1"), largeContent),
         };
 
         var healed = MessageHealer.Heal(messages, maxToolResultChars: 1000);
@@ -158,8 +158,8 @@ public sealed class MessageHealingTests {
         var messages = new List<ApiMessage>
         {
             UserMsg("hello"),
-            AssistantToolCallMsg("tc_1", "read_file"),
-            ToolResultMsg("tc_1", content),
+            AssistantToolCallMsg(ToolCallId.From("tc_1"), "read_file"),
+            ToolResultMsg(ToolCallId.From("tc_1"), content),
         };
 
         var healed = MessageHealer.Heal(messages, maxToolResultChars: 1000);
@@ -172,8 +172,8 @@ public sealed class MessageHealingTests {
         var messages = new List<ApiMessage>
         {
             UserMsg("hello"),
-            AssistantToolCallMsg("tc_1", "read_file"),
-            ToolResultMsg("tc_1", "content"),
+            AssistantToolCallMsg(ToolCallId.From("tc_1"), "read_file"),
+            ToolResultMsg(ToolCallId.From("tc_1"), "content"),
             AssistantMsg("based on the file..."),
             UserMsg("follow up"),
         };
@@ -201,9 +201,9 @@ public sealed class MessageHealingTests {
         var messages = new List<ApiMessage>
         {
             UserMsg("hello"),
-            AssistantToolCallMsg("tc_1", "read_file"),
-            ToolResultMsg("tc_1", "content"),
-            AssistantToolCallMsg("tc_2", "search"),
+            AssistantToolCallMsg(ToolCallId.From("tc_1"), "read_file"),
+            ToolResultMsg(ToolCallId.From("tc_1"), "content"),
+            AssistantToolCallMsg(ToolCallId.From("tc_2"), "search"),
             UserMsg("next question"),
         };
 

@@ -25,8 +25,8 @@ public sealed class SessionControllerTests {
     public async Task StreamResponseAsync_ToolEvents_DispatchedToConsumer() {
         var events = new List<ChatStreamEvent>
         {
-            ChatStreamEvent.ToolStart("read_file", "call1", "{\"path\":\"test.cs\"}"),
-            ChatStreamEvent.ToolEnd("read_file", "file content", "call1", false),
+            ChatStreamEvent.ToolStart("read_file", ToolCallId.From("call1"), "{\"path\":\"test.cs\"}"),
+            ChatStreamEvent.ToolEnd("read_file", "file content", ToolCallId.From("call1"), false),
             ChatStreamEvent.Done()
         };
         var chatService = CreateMockChatService(events);
@@ -51,7 +51,7 @@ public sealed class SessionControllerTests {
     public async Task StreamResponseAsync_ToolEnd_ForwardsStructuredErrorCode() {
         var events = new List<ChatStreamEvent>
         {
-            ChatStreamEvent.ToolEnd("Bash", "permission denied", "call1", true, toolErrorCode: "PD002"),
+            ChatStreamEvent.ToolEnd("Bash", "permission denied", ToolCallId.From("call1"), true, toolErrorCode: "PD002"),
             ChatStreamEvent.Done()
         };
         var chatService = CreateMockChatService(events);
@@ -359,8 +359,8 @@ public sealed class SessionControllerTests {
     public async Task StreamResponseAsync_ToolOnlyTurn_EmptyTextStaysSuccess() {
         var events = new List<ChatStreamEvent>
         {
-            ChatStreamEvent.ToolStart("read_file", "call1", "{}"),
-            ChatStreamEvent.ToolEnd("read_file", "content", "call1", false),
+            ChatStreamEvent.ToolStart("read_file", ToolCallId.From("call1"), "{}"),
+            ChatStreamEvent.ToolEnd("read_file", "content", ToolCallId.From("call1"), false),
             ChatStreamEvent.Done()
         };
         var chatService = CreateMockChatService(events);
@@ -1058,8 +1058,8 @@ public sealed class SessionControllerTests {
     private sealed class RecordingEventConsumer : IEventConsumer {
         public List<string> TextEvents { get; } = [];
         public List<string> ThinkingEvents { get; } = [];
-        public List<(string toolName, string? toolCallId, string? arguments)> ToolStarts { get; } = [];
-        public List<(string toolName, string? resultText, string? toolCallId, bool isError, string? errorCode)> ToolEnds { get; } = [];
+        public List<(string toolName, ToolCallId? toolCallId, string? arguments)> ToolStarts { get; } = [];
+        public List<(string toolName, string? resultText, ToolCallId? toolCallId, bool isError, string? errorCode)> ToolEnds { get; } = [];
         public List<(string toolName, string progressType, string? progressMessage, long? elapsedTimeMs)> ToolProgressEvents { get; } = [];
         public List<(int triggerCount, int loopStartIndex, string? repeatedPattern)> LoopDetectedEvents { get; } = [];
         public List<string> TimingSummaryEvents { get; } = [];
@@ -1079,8 +1079,8 @@ public sealed class SessionControllerTests {
         /// <summary>TASK069 #18 — 脱敏思考通知计数（与正常 ThinkingEvents 分开，断言互不污染）。</summary>
         public int RedactedThinkingCount { get; private set; }
         public void OnThinkingRedacted() => RedactedThinkingCount++;
-        public void OnToolStart(string toolName, string? toolCallId, string? arguments) => ToolStarts.Add((toolName, toolCallId, arguments));
-        public void OnToolEnd(string toolName, string? resultText, string? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) => ToolEnds.Add((toolName, resultText, toolCallId, isError, errorCode));
+        public void OnToolStart(string toolName, ToolCallId? toolCallId, string? arguments) => ToolStarts.Add((toolName, toolCallId, arguments));
+        public void OnToolEnd(string toolName, string? resultText, ToolCallId? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) => ToolEnds.Add((toolName, resultText, toolCallId, isError, errorCode));
         public void OnToolProgress(string toolName, string progressType, string? progressMessage, long? elapsedTimeMs = null) => ToolProgressEvents.Add((toolName, progressType, progressMessage, elapsedTimeMs));
         public void OnLoopDetected(int triggerCount, int loopStartIndex, string? repeatedPattern) => LoopDetectedEvents.Add((triggerCount, loopStartIndex, repeatedPattern));
         public void OnTimingSummary(string summary) => TimingSummaryEvents.Add(summary);

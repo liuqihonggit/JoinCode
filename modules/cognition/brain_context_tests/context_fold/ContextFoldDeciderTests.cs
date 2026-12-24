@@ -436,7 +436,7 @@ public sealed class ContextFoldDeciderTests {
     public void SnipStaleToolResults_LargeToolResult_SnippedAndSaved() {
         var log = new AppendOnlyLog();
         log.Append(new ApiMessage(MessageRole.User, "q"));
-        log.Append(CreateToolResult("call_1", new string('x', 2000)));
+        log.Append(CreateToolResult(ToolCallId.From("call_1"), new string('x', 2000)));
         log.Append(new ApiMessage(MessageRole.User, "q2"));
         log.Append(new ApiMessage(MessageRole.Assistant, "a"));
 
@@ -453,7 +453,7 @@ public sealed class ContextFoldDeciderTests {
     public void SnipStaleToolResults_Idempotent_SecondCallNoChange() {
         var log = new AppendOnlyLog();
         log.Append(new ApiMessage(MessageRole.User, "q"));
-        log.Append(CreateToolResult("call_1", new string('x', 2000)));
+        log.Append(CreateToolResult(ToolCallId.From("call_1"), new string('x', 2000)));
         log.Append(new ApiMessage(MessageRole.User, "q2"));
         log.Append(new ApiMessage(MessageRole.Assistant, "a"));
 
@@ -503,7 +503,7 @@ public sealed class ContextFoldDeciderTests {
         return new ApiMessage(MessageRole.Assistant, content, metadata);
     }
 
-    private static ApiMessage CreateToolResult(string toolCallId, string content) {
+    private static ApiMessage CreateToolResult(ToolCallId toolCallId, string content) {
         var metadata = new Dictionary<string, JsonElement> {
             ["ToolCallId"] = JsonSerializer.SerializeToElement(toolCallId),
         };

@@ -236,7 +236,7 @@ public sealed partial class MicrocompactService : ServiceEntity, IMicrocompactSe
 
             // 不是待清除的工具结果，原样保留
             var toolCallId = msg.ExtractToolCallId();
-            if (toolCallId is null || !clearSet.Contains(toolCallId)) {
+            if (toolCallId is null || !clearSet.Contains(toolCallId.Value)) {
                 result.Add(msg);
                 continue;
             }

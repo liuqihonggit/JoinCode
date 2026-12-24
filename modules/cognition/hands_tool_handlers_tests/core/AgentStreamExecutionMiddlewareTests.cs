@@ -56,8 +56,8 @@ public class AgentStreamExecutionMiddlewareTests {
     public async Task Should_StampAgentId_OnActivityEvents() {
         var events = await InvokeAsync(
         [
-            new AgentStreamChunk { Type = AgentStreamChunkType.ToolCallStart, ToolName = "FileRead", ToolCallId = "c1", AgentId = AgentId.From("ag-2") },
-            new AgentStreamChunk { Type = AgentStreamChunkType.ToolCallEnd, ToolName = "FileRead", ToolCallId = "c1", ToolResultText = "ok", AgentId = AgentId.From("ag-2") },
+            new AgentStreamChunk { Type = AgentStreamChunkType.ToolCallStart, ToolName = "FileRead", ToolCallId = ToolCallId.From("c1"), AgentId = AgentId.From("ag-2") },
+            new AgentStreamChunk { Type = AgentStreamChunkType.ToolCallEnd, ToolName = "FileRead", ToolCallId = ToolCallId.From("c1"), ToolResultText = "ok", AgentId = AgentId.From("ag-2") },
             new AgentStreamChunk { Type = AgentStreamChunkType.Content, Content = "正文", AgentId = AgentId.From("ag-2") }
         ]);
 
@@ -276,7 +276,7 @@ public class AgentStreamExecutionMiddlewareTests {
         var chunk = new AgentStreamChunk {
             Type = AgentStreamChunkType.ToolCallStart,
             ToolName = "FileRead",
-            ToolCallId = "call-1",
+            ToolCallId = ToolCallId.From("call-1"),
             ToolArguments = "{\"path\":\"/tmp\"}",
             AgentId = AgentId.From("ag-7")
         };
@@ -284,7 +284,7 @@ public class AgentStreamExecutionMiddlewareTests {
         evt.Should().NotBeNull();
         evt!.Type.Should().Be(ChatStreamEventType.ToolCallStart);
         evt.ToolName.Should().Be("FileRead");
-        evt.ToolCallId.Should().Be("call-1");
+        evt.ToolCallId.Should().Be(ToolCallId.From("call-1"));
         evt.ToolArguments.Should().Be("{\"path\":\"/tmp\"}");
         evt.AgentId.Should().Be(AgentId.From("ag-7"));
     }
@@ -294,7 +294,7 @@ public class AgentStreamExecutionMiddlewareTests {
         var chunk = new AgentStreamChunk {
             Type = AgentStreamChunkType.ToolCallEnd,
             ToolName = "FileEdit",
-            ToolCallId = "call-2",
+            ToolCallId = ToolCallId.From("call-2"),
             ToolResultText = "ok",
             IsToolError = false,
             StructuredPatch = null,
@@ -304,7 +304,7 @@ public class AgentStreamExecutionMiddlewareTests {
         evt.Should().NotBeNull();
         evt!.Type.Should().Be(ChatStreamEventType.ToolCallEnd);
         evt.ToolName.Should().Be("FileEdit");
-        evt.ToolCallId.Should().Be("call-2");
+        evt.ToolCallId.Should().Be(ToolCallId.From("call-2"));
         evt.ToolResultText.Should().Be("ok");
         evt.IsToolError.Should().BeFalse();
         evt.StructuredPatch.Should().BeNull();
@@ -331,7 +331,7 @@ public class AgentStreamExecutionMiddlewareTests {
         var chunk = new AgentStreamChunk {
             Type = AgentStreamChunkType.ToolCallEnd,
             ToolName = "Bash",
-            ToolCallId = "call-3",
+            ToolCallId = ToolCallId.From("call-3"),
             ToolResultText = "failed",
             IsToolError = true,
             AgentId = AgentId.From("ag-9")
@@ -347,7 +347,7 @@ public class AgentStreamExecutionMiddlewareTests {
         var chunk = new AgentStreamChunk {
             Type = AgentStreamChunkType.ToolProgress,
             ToolName = "WebSearch",
-            ToolCallId = "call-4",
+            ToolCallId = ToolCallId.From("call-4"),
             ProgressType = "query_update",
             ProgressMessage = "正在搜索...",
             AgentId = AgentId.From("ag-10")
@@ -356,7 +356,7 @@ public class AgentStreamExecutionMiddlewareTests {
         evt.Should().NotBeNull();
         evt!.Type.Should().Be(ChatStreamEventType.ToolProgress);
         evt.ToolName.Should().Be("WebSearch");
-        evt.ToolCallId.Should().Be("call-4");
+        evt.ToolCallId.Should().Be(ToolCallId.From("call-4"));
         evt.ProgressType.Should().Be("query_update");
         evt.ProgressMessage.Should().Be("正在搜索...");
         evt.AgentId.Should().Be(AgentId.From("ag-10"));

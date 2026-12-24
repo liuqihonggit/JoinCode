@@ -43,7 +43,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     private readonly SdkPendingEvents _pending = new();
     private readonly SdkSessionInfo _session = new();
 
-    private string? _currentToolCallId;
+    private ToolCallId? _currentToolCallId;
     private long _toolStartTimestamp;
 
     /// <summary>获取权限拒绝列表 — 供 NonInteractiveModeRunner 填充到 SdkResultMessage</summary>
@@ -144,7 +144,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>工具调用开始</summary>
-    public void OnToolStart(string toolName, string? toolCallId, string? arguments) {
+    public void OnToolStart(string toolName, ToolCallId? toolCallId, string? arguments) {
         if (toolCallId is not null)
             _pending.ToolInputs[toolCallId] = arguments;
         _currentToolCallId = toolCallId;
@@ -152,7 +152,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
         if (_agentMode) {
             EnsureSystemInit();
             _pending.Blocks.Add(new Cli.Output.SdkToolUseBlock {
-                Id = toolCallId ?? string.Empty,
+                Id = toolCallId?.Value ?? string.Empty,
                 Name = toolName,
                 Input = ParseInputToJsonElement(arguments)
             });
@@ -169,22 +169,22 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>工具调用结束</summary>
-    public void OnToolEnd(string toolName, string? resultText, string? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) {
+    public void OnToolEnd(string toolName, string? resultText, ToolCallId? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) {
         // 结构化优先：错误码是权威判定；只有旧路径不产出错误码时才退回文本兜底（TASK125）
         var isPermissionDenial = errorCode is not null
             ? JoinCode.Abstractions.Tools.ToolErrorCodes.IsPermissionDenial(errorCode)
             : isError && resultText is not null && resultText.Contains("拒绝");
         if (isPermissionDenial) {
-            _pending.ToolInputs.TryGetValue(toolCallId ?? string.Empty, out var toolArgs);
+            _pending.ToolInputs.TryGetValue(toolCallId ?? ToolCallId.Empty, out var toolArgs);
             _pending.PermissionDenials.Add(new Cli.Output.SdkPermissionDenial {
                 ToolName = toolName,
-                ToolUseId = ToolUseId.From(toolCallId),
+                ToolUseId = ToolUseId.From(toolCallId?.Value),
                 ToolInput = ParseInputToJsonElement(toolArgs)
             });
         }
         if (_agentMode) {
             _pending.ToolResults.Add(new Cli.Output.SdkToolResultBlock {
-                ToolUseId = ToolUseId.From(toolCallId),
+                ToolUseId = ToolUseId.From(toolCallId?.Value),
                 Content = resultText ?? string.Empty,
                 IsError = isError
             });
@@ -220,7 +220,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
         if (_agentMode) {
             WriteSdkJson(Cli.Output.SdkToolProgressMessage.Create(_session.SessionId) with {
                 ToolName = toolName,
-                ToolUseId = ToolUseId.From(_currentToolCallId),
+                ToolUseId = ToolUseId.From(_currentToolCallId?.Value),
                 ElapsedTimeSeconds = _toolStartTimestamp > 0 ? System.Diagnostics.Stopwatch.GetElapsedTime(_toolStartTimestamp).TotalSeconds : 0,
             });
         } else {

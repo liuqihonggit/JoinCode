@@ -103,7 +103,7 @@ public sealed class BridgeMessageSerializationTests {
     public void ToJson_ToolsCallResponse_ContainsSuccess() {
         var message = new ToolsCallResponse {
             Id = "tcr-1",
-            ToolCallId = "tc-1",
+            ToolCallId = ToolCallId.From("tc-1"),
             Success = true
         };
 

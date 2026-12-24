@@ -63,13 +63,13 @@ public sealed class QueryStreamChunkAdapterTests {
         var evt = Map(new QueryStreamChunk {
             Type = AgentStreamChunkType.ToolCallStart,
             ToolName = "Read",
-            ToolCallId = "call-1",
+            ToolCallId = ToolCallId.From("call-1"),
             ToolArguments = """{"path":"a.cs"}"""
         });
 
         evt.Type.Should().Be(ChatStreamEventType.ToolCallStart);
         evt.ToolName.Should().Be("Read");
-        evt.ToolCallId.Should().Be("call-1");
+        evt.ToolCallId.Should().Be(ToolCallId.From("call-1"));
         evt.ToolArguments.Should().Be("""{"path":"a.cs"}""");
     }
 
@@ -82,7 +82,7 @@ public sealed class QueryStreamChunkAdapterTests {
         var evt = Map(new QueryStreamChunk {
             Type = AgentStreamChunkType.ToolCallEnd,
             ToolName = "Edit",
-            ToolCallId = "call-2",
+            ToolCallId = ToolCallId.From("call-2"),
             ToolResultText = "done",
             IsToolError = true,
             StructuredPatch = patch
@@ -99,7 +99,7 @@ public sealed class QueryStreamChunkAdapterTests {
         var evt = Map(new QueryStreamChunk {
             Type = AgentStreamChunkType.ToolProgress,
             ToolName = "WebSearch",
-            ToolCallId = "call-3"
+            ToolCallId = ToolCallId.From("call-3")
         });
 
         evt.Type.Should().Be(ChatStreamEventType.ToolProgress);

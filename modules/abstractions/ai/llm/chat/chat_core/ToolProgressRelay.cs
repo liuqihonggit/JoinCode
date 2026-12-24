@@ -20,7 +20,7 @@ public static class ToolProgressRelay
     /// </summary>
     /// <param name="toolName">工具名称（进度事件归属 — 闭包捕获）</param>
     /// <param name="toolCallId">工具调用标识（可选 — 协议侧暂不投影，通道事件携带供后续按调用路由）</param>
-    public static JoinCode.Abstractions.Tools.ToolProgressCallback? Build(string toolName, string? toolCallId = null)
+    public static JoinCode.Abstractions.Tools.ToolProgressCallback? Build(string toolName, ToolCallId? toolCallId = null)
     {
         var channel = SubAgentEventChannel.Current;
         if (channel is null)

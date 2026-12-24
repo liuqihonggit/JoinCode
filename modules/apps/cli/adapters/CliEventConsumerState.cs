@@ -79,7 +79,7 @@ internal sealed class SdkPendingEvents {
     public List<Cli.Output.SdkPermissionDenial> PermissionDenials { get; } = [];
 
     /// <summary>工具输入缓存（tool_call_id → 参数）。</summary>
-    public Dictionary<string, string?> ToolInputs { get; } = [];
+    public Dictionary<ToolCallId, string?> ToolInputs { get; } = [];
 
     /// <summary>重置新一轮状态。</summary>
     public void Reset() {

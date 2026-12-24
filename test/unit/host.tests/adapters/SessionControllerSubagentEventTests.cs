@@ -92,8 +92,8 @@ public sealed class SessionControllerSubagentEventTests
         var consumer = new RecordingSubagentConsumer();
         var controller = CreateController(
         [
-            ChatStreamEvent.ToolStart("Read", "call-1", "file.cs"),
-            ChatStreamEvent.ToolEnd("Read", "内容…", "call-1"),
+            ChatStreamEvent.ToolStart("Read", ToolCallId.From("call-1"), "file.cs"),
+            ChatStreamEvent.ToolEnd("Read", "内容…", ToolCallId.From("call-1")),
             ChatStreamEvent.Done(),
         ], consumer);
 
@@ -258,8 +258,8 @@ public sealed class SessionControllerSubagentEventTests
     /// <summary>记录子代理 + 普通事件的 fake 消费者（对齐 RecordingEventConsumer 先例 + 三子代理回调）。</summary>
     private sealed class RecordingSubagentConsumer : IEventConsumer {
         public List<string> TextEvents { get; } = [];
-        public List<(string toolName, string? toolCallId, string? arguments)> ToolStarts { get; } = [];
-        public List<(string toolName, string? resultText, string? toolCallId, bool isError)> ToolEnds { get; } = [];
+        public List<(string toolName, ToolCallId? toolCallId, string? arguments)> ToolStarts { get; } = [];
+        public List<(string toolName, string? resultText, ToolCallId? toolCallId, bool isError)> ToolEnds { get; } = [];
         public List<(TokenUsage? usage, string? modelId)> DoneEvents { get; } = [];
         public List<(string SubagentId, string AgentType, string Description, string? Role)> SubagentStarts { get; } = [];
         public List<(string SubagentId, string ToolName, string Summary, int TokenGain)> SubagentToolUses { get; } = [];
@@ -267,8 +267,8 @@ public sealed class SessionControllerSubagentEventTests
 
         public void OnText(string content) => TextEvents.Add(content);
         public void OnThinking(string thinking) { }
-        public void OnToolStart(string toolName, string? toolCallId, string? arguments) => ToolStarts.Add((toolName, toolCallId, arguments));
-        public void OnToolEnd(string toolName, string? resultText, string? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) => ToolEnds.Add((toolName, resultText, toolCallId, isError));
+        public void OnToolStart(string toolName, ToolCallId? toolCallId, string? arguments) => ToolStarts.Add((toolName, toolCallId, arguments));
+        public void OnToolEnd(string toolName, string? resultText, ToolCallId? toolCallId, bool isError, StructuredPatchHunk[]? patch, string? errorCode = null) => ToolEnds.Add((toolName, resultText, toolCallId, isError));
         public void OnToolProgress(string toolName, string progressType, string? progressMessage, long? elapsedTimeMs = null) { }
         public void OnLoopDetected(int triggerCount, int loopStartIndex, string? repeatedPattern) { }
         public void OnTimingSummary(string summary) { }

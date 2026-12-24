@@ -38,9 +38,9 @@ public sealed record ToolCallEntry {
     /// <summary>
     /// 构建 Tool 结果消息的 Metadata 字典
     /// </summary>
-    public static Dictionary<string, JsonElement> BuildToolResultMetadata(string? toolCallId, string toolName) {
+    public static Dictionary<string, JsonElement> BuildToolResultMetadata(ToolCallId? toolCallId, string toolName) {
         return new Dictionary<string, JsonElement> {
-            [MessageMetadataKeyEnumConstants.ToolCallId] = JsonElementHelper.FromString(toolCallId),
+            [MessageMetadataKeyEnumConstants.ToolCallId] = JsonElementHelper.FromString(toolCallId?.Value),
             [MessageMetadataKeyEnumConstants.ToolName] = JsonElementHelper.FromString(toolName)
         };
     }

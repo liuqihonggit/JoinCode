@@ -95,5 +95,5 @@ public sealed class ToolCallConfig {
     /// <summary>
     /// 工具调用 ID（可选，不指定则自动生成）
     /// </summary>
-    public string? ToolCallId { get; set; }
+    public ToolCallId? ToolCallId { get; set; }
 }

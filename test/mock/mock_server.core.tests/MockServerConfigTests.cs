@@ -71,7 +71,7 @@ public sealed class MockServerConfigTests : IDisposable {
         config.ScriptedTurns[1].ToolCalls.Should().HaveCount(1);
         config.ScriptedTurns[1].ToolCalls![0].ToolName.Should().Be("read");
         config.ScriptedTurns[1].ToolCalls![0].Arguments.Should().Be("{\"file_path\":\"test.txt\"}");
-        config.ScriptedTurns[1].ToolCalls![0].ToolCallId.Should().Be("call_123");
+        config.ScriptedTurns[1].ToolCalls![0].ToolCallId!.Value.Should().Be("call_123");
         config.ScriptedTurns[1].FollowUpText.Should().Be("done reading");
     }
 

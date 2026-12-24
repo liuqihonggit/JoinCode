@@ -388,6 +388,46 @@ public sealed class TypedIdJsonContractTests {
         ToolUseId.TryParse("toolu_y", out var parsed).Should().BeTrue();
         parsed.Should().Be(ToolUseId.From("toolu_y"));
     }
+
+    internal sealed record ToolCallRef {
+        public ToolCallId ToolCallId { get; init; } = ToolCallId.Empty;
+        public ToolCallId? OptionalToolCallId { get; init; }
+    }
+
+    [Fact]
+    public void ToolCallId_Serializes_AsBareString() {
+        var dto = new ToolCallRef { ToolCallId = ToolCallId.From("call_abc") };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.ToolCallRef);
+        json.Should().Be("""{"toolCallId":"call_abc","optionalToolCallId":null}""");
+    }
+
+    [Fact]
+    public void ToolCallId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"toolCallId":"call_1","optionalToolCallId":"call_2"}""", PaneIdTestJsonContext.Default.ToolCallRef);
+        dto.Should().NotBeNull();
+        dto.ToolCallId.Should().Be(ToolCallId.From("call_1"));
+        dto.OptionalToolCallId.Should().Be(ToolCallId.From("call_2"));
+        var empty = JsonSerializer.Deserialize("""{"toolCallId":""}""", PaneIdTestJsonContext.Default.ToolCallRef);
+        empty!.ToolCallId.Should().Be(ToolCallId.Empty);
+        empty.OptionalToolCallId.Should().BeNull();
+    }
+
+    [Fact]
+    public void ToolCallId_NonStringJson_Throws() {
+        var act = () => JsonSerializer.Deserialize("""{"toolCallId":123}""", PaneIdTestJsonContext.Default.ToolCallRef);
+        act.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void ToolCallId_FromParseTryParse_NormalizesEmpty() {
+        ToolCallId.From(null).Should().Be(ToolCallId.Empty);
+        ToolCallId.From("").IsEmpty.Should().BeTrue();
+        ToolCallId.From("call_x").ToString().Should().Be("call_x");
+        ToolCallId.TryParse(null, out _).Should().BeFalse();
+        ToolCallId.TryParse("", out _).Should().BeFalse();
+        ToolCallId.TryParse("call_y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(ToolCallId.From("call_y"));
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -401,4 +441,5 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.SessionRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.ExecutionRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.ToolUseRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ToolCallRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

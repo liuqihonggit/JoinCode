@@ -10,7 +10,7 @@ public sealed class QueryStreamChunk {
     /// <summary>获取工具名称。</summary>
     public string? ToolName { get; init; }
     /// <summary>获取工具调用标识。</summary>
-    public string? ToolCallId { get; init; }
+    public ToolCallId? ToolCallId { get; init; }
     /// <summary>获取工具调用参数。</summary>
     public string? ToolArguments { get; init; }
     /// <summary>获取工具调用序号。</summary>

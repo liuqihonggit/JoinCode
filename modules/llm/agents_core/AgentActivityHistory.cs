@@ -22,7 +22,7 @@ public sealed class AgentActivityHistory {
     /// <summary>
     /// 追加一条活动 — 无锁 CAS 循环，超过上限时丢弃最旧条目
     /// </summary>
-    public void Append(JoinCode.Abstractions.Interfaces.AgentActivityType type, string text, string? glyph = null, string? toolCallId = null, string? toolName = null, bool isError = false) {
+    public void Append(JoinCode.Abstractions.Interfaces.AgentActivityType type, string text, string? glyph = null, ToolCallId? toolCallId = null, string? toolName = null, bool isError = false) {
         var entry = new JoinCode.Abstractions.Interfaces.AgentActivityEntry {
             Timestamp = _clock?.GetUtcNow() ?? DateTime.UtcNow,
             Type = type,

@@ -94,7 +94,7 @@ public sealed class ContextFoldSnipTests {
 
         ContextFoldDecider.SnipStaleToolResults(log, CtxMax);
 
-        log[2].ExtractToolCallId().Should().Be("call_1");
+        log[2].ExtractToolCallId().Should().Be(ToolCallId.From("call_1"));
         log[2].ExtractToolName().Should().Be("bash");
     }
 

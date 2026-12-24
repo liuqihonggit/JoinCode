@@ -64,8 +64,8 @@ public sealed class QueryLoopQueryBackendTests {
         engine.OnQuery = history => history.AddAssistantMessage("answer");
         engine.Enqueue(
             new QueryStreamChunk { Type = AgentStreamChunkType.Content, Content = "hello" },
-            new QueryStreamChunk { Type = AgentStreamChunkType.ToolCallStart, ToolName = "Read", ToolCallId = "call-1", ToolArguments = """{"path":"a.cs"}""" },
-            new QueryStreamChunk { Type = AgentStreamChunkType.ToolCallEnd, ToolName = "Read", ToolCallId = "call-1", ToolResultText = "ok" },
+            new QueryStreamChunk { Type = AgentStreamChunkType.ToolCallStart, ToolName = "Read", ToolCallId = ToolCallId.From("call-1"), ToolArguments = """{"path":"a.cs"}""" },
+            new QueryStreamChunk { Type = AgentStreamChunkType.ToolCallEnd, ToolName = "Read", ToolCallId = ToolCallId.From("call-1"), ToolResultText = "ok" },
             new QueryStreamChunk { Type = AgentStreamChunkType.Error, Content = "警告示例" },
             new QueryStreamChunk { Type = AgentStreamChunkType.Complete, Usage = new TokenUsage(10, 20), ModelId = "gpt-test", StopReason = "end_turn", TotalToolCalls = 1, TotalTurns = 2 });
 

@@ -13,7 +13,7 @@ public sealed record AgentActivityEntry {
     /// <summary>获取图标符号（▶/🔧/💡/✓/✗ 等，供 UI 直接绑定）。</summary>
     public string? Glyph { get; init; }
     /// <summary>获取工具调用标识（仅 ToolCallStart/ToolCallEnd 有值）。</summary>
-    public string? ToolCallId { get; init; }
+    public ToolCallId? ToolCallId { get; init; }
     /// <summary>获取工具名称（仅 ToolCallStart/ToolCallEnd/ToolProgress 有值）。</summary>
     public string? ToolName { get; init; }
     /// <summary>获取是否为错误（ToolCallEnd 时标记工具失败）。</summary>

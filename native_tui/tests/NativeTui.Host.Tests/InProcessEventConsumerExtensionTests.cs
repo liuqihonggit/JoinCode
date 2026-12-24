@@ -14,7 +14,7 @@ public sealed class InProcessEventConsumerExtensionTests
     {
         var consumer = new InProcessEventConsumer();
 
-        consumer.OnToolEnd("Bash", "line1\nline2\nline3\nline4\nline5", "call-1", isError: false, patch: null);
+        consumer.OnToolEnd("Bash", "line1\nline2\nline3\nline4\nline5", ToolCallId.From("call-1"), isError: false, patch: null);
 
         var result = Assert.IsType<BridgeEvent.ToolResult>(Assert.Single(consumer.DrainEvents()));
         Assert.Equal("line1\nline2\nline3\nline4\nline5", result.Summary);
@@ -28,7 +28,7 @@ public sealed class InProcessEventConsumerExtensionTests
     {
         var consumer = new InProcessEventConsumer();
 
-        consumer.OnToolEnd("Bash", "boom", "call-1", isError: true, patch: null);
+        consumer.OnToolEnd("Bash", "boom", ToolCallId.From("call-1"), isError: true, patch: null);
 
         var result = Assert.IsType<BridgeEvent.ToolResult>(Assert.Single(consumer.DrainEvents()));
         Assert.True(result.IsError);
@@ -40,7 +40,7 @@ public sealed class InProcessEventConsumerExtensionTests
     {
         var consumer = new InProcessEventConsumer();
 
-        consumer.OnToolEnd("Bash", "ok", "call-1", isError: false, patch: null);
+        consumer.OnToolEnd("Bash", "ok", ToolCallId.From("call-1"), isError: false, patch: null);
 
         var result = Assert.IsType<BridgeEvent.ToolResult>(Assert.Single(consumer.DrainEvents()));
         Assert.False(result.IsError);
@@ -51,7 +51,7 @@ public sealed class InProcessEventConsumerExtensionTests
     public void OnToolEnd_SingleLineResult_OmitsRawOutput()
     {
         var consumer = new InProcessEventConsumer();
-        consumer.OnToolEnd("Read", "41 lines", "call-1", isError: false, patch: null);
+        consumer.OnToolEnd("Read", "41 lines", ToolCallId.From("call-1"), isError: false, patch: null);
 
         var result = Assert.IsType<BridgeEvent.ToolResult>(Assert.Single(consumer.DrainEvents()));
         Assert.Equal("41 lines", result.Summary);
@@ -65,7 +65,7 @@ public sealed class InProcessEventConsumerExtensionTests
     {
         var consumer = new InProcessEventConsumer();
 
-        consumer.OnToolEnd("Bash", "a\nb\nc\nd", "call-1", isError: false, patch: null);
+        consumer.OnToolEnd("Bash", "a\nb\nc\nd", ToolCallId.From("call-1"), isError: false, patch: null);
 
         var result = Assert.IsType<BridgeEvent.ToolResult>(Assert.Single(consumer.DrainEvents()));
         Assert.Equal("a\nb\nc\nd", result.RawOutput);
@@ -80,7 +80,7 @@ public sealed class InProcessEventConsumerExtensionTests
         var consumer = new InProcessEventConsumer();
         var text = string.Join("\n", Enumerable.Range(0, 40).Select(static i => $"line {i} " + new string('x', 50)));
 
-        consumer.OnToolEnd("Read", text, "call-1", isError: false, patch: null);
+        consumer.OnToolEnd("Read", text, ToolCallId.From("call-1"), isError: false, patch: null);
 
         var result = Assert.IsType<BridgeEvent.ToolResult>(Assert.Single(consumer.DrainEvents()));
         Assert.Equal(text, result.RawOutput);
@@ -95,7 +95,7 @@ public sealed class InProcessEventConsumerExtensionTests
         var consumer = new InProcessEventConsumer();
         var hugeResult = string.Join("\n", Enumerable.Range(0, 2000).Select(static _ => new string('x', 60)));
 
-        consumer.OnToolEnd("Bash", hugeResult, "call-1", isError: false, patch: null);
+        consumer.OnToolEnd("Bash", hugeResult, ToolCallId.From("call-1"), isError: false, patch: null);
 
         var result = Assert.IsType<BridgeEvent.ToolResult>(Assert.Single(consumer.DrainEvents()));
         Assert.NotNull(result.RawOutput);
@@ -186,9 +186,9 @@ public sealed class InProcessEventConsumerExtensionTests
     {
         var consumer = new InProcessEventConsumer();
 
-        consumer.OnToolStart("Bash", "call-1", "{\"command\":\"ls\"}");
+        consumer.OnToolStart("Bash", ToolCallId.From("call-1"), "{\"command\":\"ls\"}");
         consumer.OnToolProgress("Bash", "bash_progress", "file.txt");
-        consumer.OnToolEnd("Bash", "1 file", "call-1", isError: false, patch: null);
+        consumer.OnToolEnd("Bash", "1 file", ToolCallId.From("call-1"), isError: false, patch: null);
 
         var events = consumer.DrainEvents();
         Assert.Equal(3, events.Count);

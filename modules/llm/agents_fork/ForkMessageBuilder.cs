@@ -109,7 +109,7 @@ Output format (plain text labels, not markdown headers):
                 Role = MessageRole.Tool,
                 Content = ForkPlaceholderResult,
                 Metadata = new Dictionary<string, JsonElement> {
-                    ["ToolCallId"] = JsonElementHelper.FromString(toolCallId)
+                    ["ToolCallId"] = JsonElementHelper.FromString(toolCallId.Value)
                 }
             });
         }
@@ -122,8 +122,8 @@ Output format (plain text labels, not markdown headers):
         return result;
     }
 
-    private static List<(string ToolCallId, string ToolName)> ExtractToolCalls(ApiMessage assistantMessage) {
-        var toolCalls = new List<(string ToolCallId, string ToolName)>();
+    private static List<(ToolCallId ToolCallId, string ToolName)> ExtractToolCalls(ApiMessage assistantMessage) {
+        var toolCalls = new List<(ToolCallId ToolCallId, string ToolName)>();
 
         if (assistantMessage.Metadata is null) return toolCalls;
 
@@ -131,13 +131,13 @@ Output format (plain text labels, not markdown headers):
             foreach (var item in toolCallsObj.EnumerateArray()) {
                 var tc = item.Deserialize(AgentsJsonContext.Default.ToolCallItemJson);
                 if (tc?.Id is not null && tc.Name is not null)
-                    toolCalls.Add((tc.Id, tc.Name));
+                    toolCalls.Add((ToolCallId.From(tc.Id), tc.Name));
             }
         } else if (assistantMessage.Metadata.TryGetValue("AllToolCalls", out var allToolCallsObj) && allToolCallsObj.ValueKind == JsonValueKind.Array) {
             foreach (var item in allToolCallsObj.EnumerateArray()) {
                 var tc = item.Deserialize(AgentsJsonContext.Default.ToolCallItemJson);
                 if (tc?.Id is not null && tc.Name is not null)
-                    toolCalls.Add((tc.Id, tc.Name));
+                    toolCalls.Add((ToolCallId.From(tc.Id), tc.Name));
             }
         }
 

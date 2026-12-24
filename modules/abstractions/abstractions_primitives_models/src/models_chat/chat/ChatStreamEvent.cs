@@ -31,7 +31,7 @@ public sealed class ChatStreamEvent {
     /// <summary>获取工具名称。</summary>
     public string? ToolName { get; init; }
     /// <summary>获取工具调用标识。</summary>
-    public string? ToolCallId { get; init; }
+    public ToolCallId? ToolCallId { get; init; }
     /// <summary>获取工具调用参数。</summary>
     public string? ToolArguments { get; init; }
     /// <summary>获取工具结果文本。</summary>
@@ -141,7 +141,7 @@ public sealed class ChatStreamEvent {
     };
 
     /// <summary>创建工具调用开始事件。</summary>
-    public static ChatStreamEvent ToolStart(string toolName, string? toolCallId = null, string? arguments = null) => new() {
+    public static ChatStreamEvent ToolStart(string toolName, ToolCallId? toolCallId = null, string? arguments = null) => new() {
         Type = ChatStreamEventType.ToolCallStart,
         ToolName = toolName,
         ToolCallId = toolCallId,
@@ -149,7 +149,7 @@ public sealed class ChatStreamEvent {
     };
 
     /// <summary>创建工具调用结束事件。</summary>
-    public static ChatStreamEvent ToolEnd(string toolName, string? resultText = null, string? toolCallId = null, bool isError = false, StructuredPatchHunk[]? structuredPatch = null, string? toolErrorCode = null) => new() {
+    public static ChatStreamEvent ToolEnd(string toolName, string? resultText = null, ToolCallId? toolCallId = null, bool isError = false, StructuredPatchHunk[]? structuredPatch = null, string? toolErrorCode = null) => new() {
         Type = ChatStreamEventType.ToolCallEnd,
         ToolName = toolName,
         ToolCallId = toolCallId,
@@ -163,7 +163,7 @@ public sealed class ChatStreamEvent {
     /// 工具进度事件 — 对齐 TS WebSearchTool onProgress
     /// 传递搜索进度（query_update/search_results_received）给 TUI 层
     /// </summary>
-    public static ChatStreamEvent ToolProgress(string toolName, string progressType, string progressMessage, string? toolCallId = null, long? elapsedTimeMs = null) => new() {
+    public static ChatStreamEvent ToolProgress(string toolName, string progressType, string progressMessage, ToolCallId? toolCallId = null, long? elapsedTimeMs = null) => new() {
         Type = ChatStreamEventType.ToolProgress,
         ToolName = toolName,
         ToolCallId = toolCallId,
@@ -229,8 +229,8 @@ public sealed class ChatStreamEvent {
     public T Match<T>(
         Func<string, T> onText,
         Func<string, T> onThinking,
-        Func<string, string?, string?, T> onToolStart,
-        Func<string, string?, string?, bool, StructuredPatchHunk[]?, T> onToolEnd,
+        Func<string, ToolCallId?, string?, T> onToolStart,
+        Func<string, string?, ToolCallId?, bool, StructuredPatchHunk[]?, T> onToolEnd,
         Func<string, string, string, T> onToolProgress,
         Func<int, int, string?, T> onLoopDetected,
         Func<string, T> onTimingSummary,
@@ -268,8 +268,8 @@ public sealed class ChatStreamEvent {
     public void Switch(
         Action<string> onText,
         Action<string> onThinking,
-        Action<string, string?, string?> onToolStart,
-        Action<string, string?, string?, bool, StructuredPatchHunk[]?> onToolEnd,
+        Action<string, ToolCallId?, string?> onToolStart,
+        Action<string, string?, ToolCallId?, bool, StructuredPatchHunk[]?> onToolEnd,
         Action<string, string, string> onToolProgress,
         Action<int, int, string?> onLoopDetected,
         Action<string> onTimingSummary,

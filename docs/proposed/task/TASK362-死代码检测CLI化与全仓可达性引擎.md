@@ -1,0 +1,168 @@
+# TASK362 死代码检测 CLI 化与全仓可达性引擎
+
+- 状态：proposed（待实施）
+- 日期：2026-12-24
+- 范围：`non_deliverables_tools/jcc_audit_ast_cli/`、`modules/generators/aot_safety_shared/`、`modules/generators/aot_safety_generator/rules/dead_code/`、`modules/perception/code_index/analytics/`（退役评估）、`docs/`
+- 依据：[ADR 0241](../../implemented/adr/architecture/0241-jcca-project-style-regulation.md)（总条例与开关二值验收）、[ADR 0205](../../implemented/adr/engineering_ci_test/0205-analyzer-feature-switches-and-ratchet.md)（分析器开关与严格度棘轮）、[ADR 0194](../../implemented/adr/engineering_ci_test/0194-test-only-key-points-policy.md)（测试只守关键点）、[ADR 0080](../../implemented/adr/engineering_ci_test/0080-manual-exe-testing-guide.md)、[ADR 0185](../../implemented/adr/engineering_ci_test/0185-defense-in-depth-acceptance-method.md)（真机/纵深验收）、[ADR 0234](../../implemented/adr/engineering_ci_test/0234-empirical-performance-contract.md)（性能实证）、[ADR 0008](../../implemented/adr/architecture/0008-archive-to-xxx-not-delete.md)、[ADR 0192](../../implemented/adr/architecture/0192-archive-directory-name-is-a-single-constant.md)（归档不删除）、[ADR 0157](../../implemented/adr/cli_jcc/0157-tool-exposure-data-driven-node-cli.md)（独立 CLI 自描述）、[ADR 0209](../../implemented/adr/engineering_ci_test/0209-exemption-free-analyzer-policy.md)（豁免归零）、[ADR 0180](../../implemented/adr/component_strategy/0180-service-manifest-yaml-single-truth.md)（YAML 装配单一真相）、[ADR 0042](../../implemented/adr/state_machine_serialization/0042-json-relaxed-serializer-unification.md)/[ADR 0133](../../implemented/adr/state_machine_serialization/0133-json-dto-typed-conversion-ban-concat.md)（JSON 序列化）
+
+## 1. 目标与非目标
+
+目标：把死代码检测统一收敛到现有 `jcc-audit.exe` 的 `deadcode` 原生命令（不新起 exe），提供全仓跨项目可达性 + 声明式根清单 + 实例化点分派（RTA）+ 三态报告；内核按 net10.0 数据导向写法，允许用 `Span<T>`、并行、SIMD 做性能优化；同一 CLI 同时服务本仓库脚本/门禁与 jcc 通用 Agent（bash + `-h` 自描述 + 稳定 JSON）。
+
+非目标：
+
+- 不做 NativeAOT：Roslyn + MSBuild 与 NativeAOT 不兼容，`jcc-audit` 保持框架依赖 JIT（`IsAotCompatible=false`、`PublishAot=false`）。
+- 不把跨项目可达性塞进 `DiagnosticAnalyzer`：分析器只看单个 `Compilation`，且受 RS 约束；只做编译内快速反馈。
+- 不自动删除任何代码：删除一律按 ADR 0008 归档到 `.xxx/`。
+- 不把 `code_index` 的语法级 `graph_detect_dead_code` 升格为判据（最多保留为 AI 线索）。
+- 不替换现有 `jcc-audit audit`（逐项目分析器外跑）入口，两者语义分开。
+
+## 2. 现状基线（P0 实测后填入）
+
+| 检测位置 | 机制 | 已知缺陷 |
+|---|---|---|
+| `DeadCodeRule`（JCC7001/7002/7003，`modules/generators/aot_safety_generator/rules/dead_code/DeadCodeRule.cs`） | 单编译内语法扫描 + 方法名集合判活 | 名字级匹配漏报；`HasCustomAttribute` 一刀切；`HasInternalsVisibleTo` / `HasPublicMembers` 整类免检；无传播（死环互调不报）；跨程序集不可见；默认 `Info` 未进 `.editorconfig` 档位 |
+| `GraphAnalytics.DetectDeadCodeAsync`（`modules/perception/code_index/analytics/GraphAnalytics.cs`） | 索引调用图“无调用方” | 语法级按名提取；`IsEntryPoint` 只认 `Main/MainAsync/Program/On*`；不识别接口实现/事件/DI，误报多；只适合提示 |
+| NativeAOT trim（Release + `TrimMode=full`） | 发布时保守保留/裁剪 | 不是报告器；接口/虚分派/反射可达一律保留；只覆盖发布根 |
+
+P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字抄入本文档）：
+
+- `artifacts/bin/JccAuditCli/Debug/net10.0/jcc-audit.exe audit build/sln/JoinCode.slnx --fast --filter JCC7001 --format json --output .xxx/logs/deadcode/baseline-jcc7001.json`
+- 同口径跑 `JCC7002`、`JCC7003`。
+- 记录：各规则条数、耗时、项目数。
+
+| 基线项 | 数字 | 命令/证据路径 |
+|---|---|---|
+| JCC7001 条数 | 待填 | `.xxx/logs/deadcode/baseline-jcc7001.json` |
+| JCC7002 条数 | 待填 | `.xxx/logs/deadcode/baseline-jcc7002.json` |
+| JCC7003 条数 | 待填 | `.xxx/logs/deadcode/baseline-jcc7003.json` |
+| 全仓分析耗时 | 待填 | 同上命令的计时 |
+
+## 3. 关键设计决定（先定，后写代码）
+
+| 决定 | 内容 |
+|---|---|
+| 唯一宿主 | 全部死代码检测集中到 `non_deliverables_tools/jcc_audit_ast_cli`（`jcc-audit.exe`）；不新建 exe、不加 `jcc-tool-*` 轻量依赖墙 |
+| 长期规则落 ADR | P0 先落 1 篇 ADR：全仓死代码审计只由 `jcc-audit` 外部 CLI 承载；分析器只做编译内提示；`jcc-audit` 非 AOT 事实登记（编号开工时按 `Verify-AdrNumbering.py` 取） |
+| 根清单（唯一来源） | `roots.yaml`：`entry`（Main/宿主/ModuleInitializer）· `contract`（`JccApiVisibility=public` 项目的 public/protected、声明契约）· `assembly`（`resources/composition/services/*.yaml`、`node.yaml`、`[McpTool]`、`[DynamicDependency]`、`JsonContext`）· `test`（仅测试可达单列） |
+| 接口/虚分派 | 按实例化点（`new`/工厂/YAML 装配/DI 注册）做 RTA，不采用“接口所有实现都活”（CHA）；无实例化点的实现是候选死代码或漏注册缺陷 |
+| 三态输出 | `dead`（确定不可达）/ `test-only`（仅测试可达）/ `uncertain`（契约或动态存疑）；每项附 reason + 保护根或到根的路径；`protected` 不入报告 |
+| 输出契约 | JSON `schemaVersion: 1` + `timingsMs`；stdout 只打摘要；完整报告写 `--output`；退出码默认 0、`--fail-on` 命中 2、用法错 64、内部错 1；只读不删文件 |
+| 性能内核 | net10.0；`int` 节点 + CSR 邻接 + bitset frontier（`Span<ulong>`）；`Span<T>`/`ArrayPool`/`Parallel`（图只读、局部累积、确定性归并，零显式锁）；`--simd auto|off` 可退回标量；输出确定性（docId 排序分配 ID、固定输出顺序） |
+| 门禁边界 | 全仓 `deadcode audit` 不进同步门禁（超 30 秒上限）；同步门禁只跑单项目/受影响 scope 快路径 |
+| 与共享层边界 | 两边都要用的根/判定小函数放 `modules/generators/aot_safety_shared`（netstandard2.0 + analyzer-safe，禁 IO）；新引擎只放 `jcc-audit` 侧，不被分析器项目引用 |
+
+## 4. 分批计划（先 → 后，前批过退出判据才进下一批）
+
+### P0 文档与基线（不改行为）
+
+- [ ] 新增 1 篇 ADR（见 §3“长期规则落 ADR”），门禁通过。
+- [ ] 跑 §2 三条基线命令，数字与耗时抄入 §2。
+- [ ] 建最小夹具仓库 `.xxx/deadcode-accept/fixtures/`，覆盖 10 类：死 private 方法、互调用死环（A↔B）、接口实现无实例化点、接口实现经 YAML 装配、public 边界成员、仅测试可达、`[DynamicDependency]` 标记、泛型方法调用、显式接口实现、事件处理器。
+- 退出判据：ADR 落盘且相关门禁 exit 0；基线数字有原样证据；夹具可编译。
+
+### P1 CLI 骨架与契约（jcc-audit 内）
+
+- [ ] `Program.cs` 注册 `deadcode` 子命令（`audit` / `analyze` / `explain` 占位，参数先定）；`jcc-audit deadcode -h` 自描述。
+- [ ] 参数：`--path <slnx|csproj|dir>`、`--roots <yaml>`、`--scope <dir>`、`--format json|text`、`--output <file>`、`--fail-on none|dead|new`、`--simd auto|off`、`--jobs <n>`、`--baseline <file>`。
+- [ ] 报告 DTO + `JsonSerializerContext` 源生成（不手拼 JSON）；退出码常量；分阶段计时 `timingsMs`（load/parse/graph/reachability/report）。
+- 退出判据：真机 `jcc-audit.exe deadcode -h` 与缺参用法提示（exit 64）；工程 0 警告；未实现路径明确返回“未实现”而不是假报告。
+
+### P2 单编译符号级扫描（`deadcode analyze`）
+
+- [ ] 单项目：Roslyn 语义 + 编译内可达性 fixpoint；根 = public/接口实现/override/特性/入口；彻底去掉“按名字集合判活”。
+- [ ] 夹具测试：死方法报、活方法不报、死环互调报、接口实现不误报、方法组引用不误报、泛型调用不误报。
+- 退出判据：夹具真跑符合预期；同一输入两次运行 JSON 字节一致。
+
+### P3 全仓跨项目图 + 根清单 + RTA + 三态（`deadcode audit`）
+
+- [ ] 跨项目符号归一（`SymbolKey`/docId）+ 边类型（调用、构造、属性、方法组、类型引用、特性、泛型、接口/虚分派）；项目流式加载，抽取紧凑事实后释放 `Compilation`。
+- [ ] 根加载 `roots.yaml`：通用默认 + 本仓库 `non_deliverables_tools/jcc_audit_ast_cli/configs/deadcode-roots.yaml`（`JccApiVisibility=public`、`services/*.yaml`、`node.yaml`、`[McpTool]`、`[DynamicDependency]`、`JsonContext`）。
+- [ ] RTA：仅从实例化点集合解析接口/虚方法目标。
+- [ ] 三态 + reason + root/protecting path；`explain <symbol>` 输出到根路径或保护根。
+- 退出判据：先 `--scope modules/<单域>` 跑通，再 `build/sln/JoinCode.slnx` 全仓出报告；`dead` 类抽样 20 条人工核对 0 误报（记录表）；JSON `schemaVersion=1`。
+
+### P4 性能内核（数据导向 + Span/并行/SIMD）
+
+- [ ] 图内核：`int` 节点 + CSR + bitset frontier；`Vector128/256/512` 热循环（运行时 `IsHardwareAccelerated` 分发）+ 标量回退；`--simd auto|off`；`Parallel` 建图/分层遍历；零显式锁。
+- [ ] 减少语义查询：语法预筛 + 仅候选节点做 `GetSymbolInfo`；元数据引用缓存复用。
+- [ ] 同一 scope 跑 3 次取中位数，分阶段计时写 `.xxx/logs/deadcode/perf-*.json` 并抄入本文档。
+- 退出判据：`--simd off` 与 `--simd auto` 同一输入输出 sha256 相同；相对 P3 基线耗时下降并留有数据（ADR 0234）；`grep` 无显式锁。
+
+### P5 基线与门禁（只卡新增）
+
+- [ ] `--baseline <file>`、`--fail-on new|dead`；baseline 只减不增。
+- [ ] `non_deliverables_tools/scripts/Verify-DeadCode.py`：`timeout 30`，只跑 `deadcode analyze` / 受影响 scope 快路径；全仓 `audit` 走异步/定期任务，不进同步门禁。
+- 退出判据：夹具注入 1 个新死方法 → 门禁红（exit 2/脚本 exit 1）；移除 → 绿；`--fail-on none` 同输入 exit 0；原样输出留档。
+
+### P6 分析器 P0 修正（JCC7001/2/3）
+
+- [ ] `DeadCodeRule` 改为符号级 + 编译内可达性 fixpoint；去掉 `SyntaxReferencedMethodNames`/`AttributeMethodNames`/`EventSubscribedMethodNames` 名字集合判活、`HasCustomAttribute` 一刀切、`HasInternalsVisibleTo`/`HasPublicMembers` 整类免检；`IsInterfaceImplementation` 及 override 保留为保护根。
+- [ ] 共享根/判定辅助放 `aot_safety_shared`（netstandard2.0、analyzer-safe），与 CLI 根语义同源。
+- [ ] 分析器测试正反例（按 ADR 0194 只守关键点）。
+- 退出判据：`JccAnalyzerFeatures=-DeadCode` 与 `DeadCode` 二值真机对比记录（见 §5）；全仓编译 0 警告。
+
+### P7 消费接入、旧路径退役与清理
+
+- [ ] 旧检测路径：`GraphAnalytics.DetectDeadCodeAsync`、`DeadCodeEntry`、`GraphToolHandlers.DetectDeadCodeAsync`、`GraphDetectDeadCode` 相关枚举/DTO/测试，在新引擎验收后按归档流程退役（或保留但降格为提示并写明理由）；`DeadCodeHintAnalyzer` 保留为情绪提示。
+- [ ] jcc 通用 Agent 可见性：`jcc-audit -h` 覆盖全部子命令；若需 `jcc tool find`/`tool_catalog` 可检索，再加薄 delegate 组（照 `github` 组 → `jcc-gh` 模式）。
+- [ ] 按模块分批清理首轮确认的 `dead` 候选（每模块一批，归档 + 编译 + 测试 + 真机）。
+- 退出判据：旧符号 `grep` 0 命中（或保留理由落注释/ADR）；`git status --short` 无意外新增文件；全仓编译 0 警告；清理记录见 §7。
+
+## 5. 四列验收表
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| `jcc-audit deadcode` 子命令骨架 + JSON 契约 + `-h` | 本仓库脚本/门禁、jcc 通用 Agent | 待 P1 | 待验收 |
+| `deadcode analyze` 单编译符号级扫描 | 分析器同源语义对照、门禁快路径 | 待 P2 | 待验收 |
+| `deadcode audit` 全仓图 + 根清单 + RTA + 三态 | 死代码报告与清理决策 | 待 P3 | 待验收 |
+| 数据导向图内核 + Span/并行/SIMD + 分阶段计时 | 全仓性能 | 待 P4 | 待验收 |
+| `--baseline`/`--fail-on` + `Verify-DeadCode.py` | CI 异步/本地门禁 | 待 P5 | 待验收 |
+| `DeadCodeRule` 符号级可达性修正 + 共享根定义 | `aot_safety_generator` 编译期提示 | 待 P6 | 待验收 |
+| 旧 `GraphAnalytics` 死代码路径退役 + 首轮清理 | code_index/工具目录 | 待 P7 | 待验收 |
+
+## 6. 真机二值验收表（关 → 开）
+
+原始输出保存在 `.xxx/deadcode-accept/logs/`；同一输入、两条命令、原样贴出；缺任何一侧 = 未验收（ADR 0241 第十三条/第二十五条）。
+
+| 行为 | 关闭（同一输入） | 开启（同一输入） | 差异判据 |
+|---|---|---|---|
+| JCC7001 分析器组：`/p:JccAnalyzerFeatures=-DeadCode` vs `DeadCode`，夹具含 1 个死 private 方法 + 1 个接口实现 + 1 个活方法 | 待验收：期望 JCC7001 0 条 | 待验收：期望只命中死 private 方法 1 条 | 关=无诊断；开=精准命中，不误报接口实现/活方法 |
+| SIMD 路径：`jcc-audit deadcode audit <scope> --simd off` vs `--simd auto` | 待验收：JSON 报告 + `timingsMs` | 待验收：同一报告（sha256 相同）+ `timingsMs` | 报告逐字节一致；仅耗时差 |
+| 门禁：`--fail-on none` vs `--fail-on new`，同一夹具含 1 个新增死方法 | 待验收：exit 0 + 报告 | 待验收：exit 2 + 同一报告 | 只有退出码变化，报告内容一致 |
+| 基线棘轮：无 baseline vs 有 baseline（仅存量 dead） | 待验收：dead 计数 N | 待验收：new=0、exit 0 | 存量不计新增 |
+
+## 7. 其他验收方式
+
+| 方式 | 做法 | 判据 |
+|---|---|---|
+| 关键点单元测试（ADR 0194） | 根模型（4 类根）、RTA（有/无实例化点）、三态分类、确定性输出；只守核心语义与曾经出 bug 的模式 | 每条正反例各一；不补 getter/DTO 测试 |
+| 夹具真机验收（ADR 0080） | `.xxx/deadcode-accept/fixtures/` 10 类模式跑 `jcc-audit deadcode audit/analyze/explain` | 每类输出与原样命令日志相符 |
+| 确定性 | 同一输入连跑两次，`sha256sum` 对比 JSON | 完全一致（并行/SIMD 下仍稳定） |
+| 与既有分析器对账 | `jcc-audit audit build/sln/JoinCode.slnx --fast --filter JCC7001 --format json` 与 `deadcode analyze` 结果逐条 `explain` 分类 | 差异每条归档：盲区 / 漏报 / 误报；误报=0 或修复后为 0 |
+| 真实仓库抽样审查 | 全仓报告 `dead` 类随机抽 20 条人工核对，`uncertain` 抽 10 条 | `dead` 误报 0；存疑类不判删 |
+| 性能实证（ADR 0234） | 同一 scope 跑 3 次取中位数；P3 与 P4 前后对比；`--simd off/auto` 对比 | 分阶段计时表 + 输出一致；`perf:` 提交带基线与实测 |
+| 红绿注入 | 夹具临时新增死方法 → 门禁/诊断红；撤销 → 绿（保留原样输出） | 红→绿可重复 |
+| 静态门禁 | `Verify-DocMetadata.py`、`Verify-TaskNumbering.py`、`Verify-AdrNumbering.py`、`Verify-FeatureFlagCatalog.py`（若新增开关）、`Build-AllDomains.ps1`（动共享层时） | 全部 exit 0；未验证路径逐条写明原因 |
+
+## 8. 清理方式
+
+### 8.1 判死代码的清理（永不直接删除）
+
+1. 确认 `dead`（且不在 `protected`/`uncertain`）→ 同模块成批（≤10 文件/批）执行。
+2. `Move-Item` 到 `.xxx/{原文件名}.{原后缀}.{yyyymmdd}.del`（ADR 0008 / 0192；**禁用** `Remove-Item`/`del`/`rm`，**禁用** `git mv`）。
+3. 修复引用：`<see cref>` 改文字描述、清理 `GlobalUsings.cs` 残留、相关测试同批归档。
+4. 编译 + 相关测试 + 有行为变更的真机验收通过 → `git commit`（`refactor: ...`），由提交记录删除。
+5. 每次清理后同步下调 baseline（只减不增，ADR 0209/0210 棘轮）。
+
+### 8.2 旧检测实现的退役
+
+- 新 CLI 验收通过后，`GraphAnalytics.DetectDeadCodeAsync` / `DeadCodeEntry` / `GraphToolHandlers.DetectDeadCodeAsync` / `GraphDetectDeadCode`（含 DTO、`CodeToolName` 枚举、工具目录登记、测试）按 8.1 归档；`DeadCodeHintAnalyzer` 仅保留提示，不参与判据。
+- `DeadCodeRule` 改造前先归档旧版整文件（`.xxx/DeadCodeRule.cs.{yyyymmdd}.del`）；删除的旧常量/规则同步归档。
+- 归零原则（ADR 0209）：不新增逐点 `#pragma`/`SuppressMessage`/白名单；确需动态根声明 → 写进 `roots.yaml` 的 `assembly` 段（声明式根，不是例外）。
+
+### 8.3 临时产物、配置与收尾
+
+- 所有报告/基准/计时写 `.xxx/logs/deadcode/`；不落仓库根（调用一律显式 `--output`，避免 `audit-report-*.json` 散落 cwd）。
+- `roots.yaml` / baseline 文件：每项带原因；baseline 只降不升；过期或有变更即复审并归档旧版。
+- 收尾检查：`git status --short` 仅含预期文件；`.xxx/` 归档文件存在；旧符号 `grep` 0 命中；全仓编译 0 警告；本文档转 `implemented/` 并同步 `docs/README.md` 计数（`Verify-DocMetadata.py --check-index` 对账通过）。

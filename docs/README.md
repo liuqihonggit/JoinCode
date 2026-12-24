@@ -28,7 +28,7 @@
 |----------|------|----------|
 | [`implemented/`](implemented/) | 当前有效的决策记录（adr 223 / design 2 / refactor 8 / task 218 / fix 15） | **活跃维护**：路径/符号/默认值/链接持续同步 |
 | [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 11 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
-| [`proposed/`](proposed/) | 提议中、待讨论（adr 21 / design 39 / task 152） | **待转化**：讨论后转 implemented 或 rejected |
+| [`proposed/`](proposed/) | 提议中、待讨论（adr 21 / design 39 / task 153） | **待转化**：讨论后转 implemented 或 rejected |
 | `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |
 
 > 上列计数为 2026-12-22 实测值。文档数量随每次 PR 变化，以 `find docs/<状态>/<类型> -name '*.md' | wc -l` 为准；新增文书须同步更新本表与下方目录地图（条例第三十七条「避免陈旧」的直接要求），`Verify-DocMetadata.py --check-index` 会机械对账。

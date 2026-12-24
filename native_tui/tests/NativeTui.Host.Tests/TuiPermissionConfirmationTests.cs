@@ -9,11 +9,11 @@ public sealed class TuiPermissionConfirmationTests {
     /// <summary>最小假引擎（ReplShell 构造依赖 — 对话框交互不触达引擎）。</summary>
     private sealed class IdleEngine : IReplEngine {
         /// <summary>未使用。</summary>
-        public string Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, string? queryId = null) =>
-            string.IsNullOrWhiteSpace(queryId) ? "q-test" : queryId;
+        public QueryId Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, QueryId? queryId = null) =>
+            queryId is { IsEmpty: false } ? queryId : QueryId.From("q-test");
 
         /// <summary>未使用。</summary>
-        public void Interrupt(string? queryId = null) {
+        public void Interrupt(QueryId? queryId = null) {
         }
 
         /// <summary>未使用。</summary>

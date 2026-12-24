@@ -28,6 +28,7 @@ global using JoinCode.Abstractions.Configuration.Llm;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Logging;
 global using NativeTui.Core.Bridge;
+global using QueryId = NativeTui.Core.Bridge.QueryId;
 global using NativeTui.Core.Markdown;
 global using NativeTui.Core.Repl;
 global using NativeTui.Host;

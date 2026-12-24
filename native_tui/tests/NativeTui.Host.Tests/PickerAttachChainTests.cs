@@ -81,12 +81,12 @@ public sealed class PickerAttachChainTests {
     private sealed class RecordingEngine : IReplEngine {
         public List<string> Submitted { get; } = [];
 
-        public string Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, string? queryId = null) {
+        public QueryId Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, QueryId? queryId = null) {
             Submitted.Add(text);
-            return string.IsNullOrWhiteSpace(queryId) ? "q-task158" : queryId;
+            return queryId is { IsEmpty: false } ? queryId : QueryId.From("q-task158");
         }
 
-        public void Interrupt(string? queryId = null) { }
+        public void Interrupt(QueryId? queryId = null) { }
 
         public void SetPermissionMode(string mode) { }
 

@@ -74,7 +74,7 @@ public sealed class BackgroundPerceptionSourceTests {
         var source = new BackgroundPerceptionSource(digest, recommendationsEnabled: true);
         var ledger = new FakeLedger();
         var session = new PerceptionSession([source], backgroundAlreadyInjected: true,
-            perceptionLedger: ledger, sessionId: SessionId.From("session-bg"), queryId: "query-bg",
+            perceptionLedger: ledger, sessionId: SessionId.From("session-bg"), queryId: QueryId.From("query-bg"),
             recommendationProtocolEnabled: true);
 
         var text = session.Consume(await session.CollectAsync());

@@ -538,13 +538,13 @@ public sealed class ModelPickerTests
         public Queue<BridgeEvent> Events { get; } = new();
 
         /// <summary>记录提交。</summary>
-        public string Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, string? queryId = null) {
+        public QueryId Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, QueryId? queryId = null) {
             Submits.Add(text);
-            return string.IsNullOrWhiteSpace(queryId) ? "q-test" : queryId;
+            return queryId is { IsEmpty: false } ? queryId : QueryId.From("q-test");
         }
 
         /// <summary>记录打断。</summary>
-        public void Interrupt(string? queryId = null) => Interrupts++;
+        public void Interrupt(QueryId? queryId = null) => Interrupts++;
 
         /// <summary>记录权限模式。</summary>
         public void SetPermissionMode(string mode) => PermissionModes.Add(mode);

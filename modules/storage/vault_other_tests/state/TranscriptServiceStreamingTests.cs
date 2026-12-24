@@ -70,7 +70,7 @@ public sealed class TranscriptServiceStreamingTests : IDisposable {
     /// <summary>清理不存在的旁路是 no-op（幂等）。</summary>
     [Fact]
     public async Task ClearStreamingAsync_WithoutFile_IsNoOp() {
-        await _service.ClearStreamingAsync(SessionId.From("s-none"), "q-none").ConfigureAwait(true);
+        await _service.ClearStreamingAsync(SessionId.From("s-none"), QueryId.From("q-none")).ConfigureAwait(true);
 
         Assert.False(_fs.FileExists("/test/streaming-transcript/s-none/streaming.q-none.jsonl"));
     }
@@ -80,8 +80,8 @@ public sealed class TranscriptServiceStreamingTests : IDisposable {
     /// <summary>两条并发查询各写各的旁路文件，后写者不覆盖前者。</summary>
     [Fact]
     public async Task AppendStreamingSnapshotAsync_DifferentQueries_WriteSeparateFiles() {
-        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-multi"), "q-a", null, "查询 A 的正文").ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-multi"), "q-b", null, "查询 B 的正文").ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-multi"), QueryId.From("q-a"), null, "查询 A 的正文").ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-multi"), QueryId.From("q-b"), null, "查询 B 的正文").ConfigureAwait(true);
 
         Assert.True(_fs.FileExists("/test/streaming-transcript/s-multi/streaming.q-a.jsonl"));
         Assert.True(_fs.FileExists("/test/streaming-transcript/s-multi/streaming.q-b.jsonl"));
@@ -90,10 +90,10 @@ public sealed class TranscriptServiceStreamingTests : IDisposable {
     /// <summary>一条查询正常收尾清理旁路，不得删掉仍在运行的另一条查询的残稿。</summary>
     [Fact]
     public async Task ClearStreamingAsync_OnlyClearsOwnQuery() {
-        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-iso"), "q-done", null, "已完成的查询").ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-iso"), "q-live", null, "仍在流式的查询").ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-iso"), QueryId.From("q-done"), null, "已完成的查询").ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-iso"), QueryId.From("q-live"), null, "仍在流式的查询").ConfigureAwait(true);
 
-        await _service.ClearStreamingAsync(SessionId.From("s-iso"), "q-done").ConfigureAwait(true);
+        await _service.ClearStreamingAsync(SessionId.From("s-iso"), QueryId.From("q-done")).ConfigureAwait(true);
 
         Assert.False(_fs.FileExists("/test/streaming-transcript/s-iso/streaming.q-done.jsonl"));
         Assert.True(_fs.FileExists("/test/streaming-transcript/s-iso/streaming.q-live.jsonl"),
@@ -104,8 +104,8 @@ public sealed class TranscriptServiceStreamingTests : IDisposable {
     [Fact]
     public async Task LoadTranscriptAsync_AdoptsEachQuerySnapshotSeparately() {
         await _service.AppendEntryAsync(SessionId.From("s-group"), NewEntry("user", "同一个会话的两个问题", SessionId.From("s-group"))).ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-group"), "q-a", null, "A 的残稿").ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-group"), "q-b", null, "B 的残稿").ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-group"), QueryId.From("q-a"), null, "A 的残稿").ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-group"), QueryId.From("q-b"), null, "B 的残稿").ConfigureAwait(true);
 
         var entries = await _service.LoadTranscriptAsync(SessionId.From("s-group")).ConfigureAwait(true);
 
@@ -120,7 +120,7 @@ public sealed class TranscriptServiceStreamingTests : IDisposable {
     [Fact]
     public async Task LoadTranscriptAsync_AdoptionPersistsToMainAndRemovesSidecar() {
         await _service.AppendEntryAsync(SessionId.From("s-once"), NewEntry("user", "问题", SessionId.From("s-once"))).ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-once"), "q-once", null, "被打断的回复").ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-once"), QueryId.From("q-once"), null, "被打断的回复").ConfigureAwait(true);
 
         await _service.LoadTranscriptAsync(SessionId.From("s-once")).ConfigureAwait(true);
 
@@ -134,7 +134,7 @@ public sealed class TranscriptServiceStreamingTests : IDisposable {
     [Fact]
     public async Task LoadTranscriptAsync_Twice_AdoptsOnce() {
         await _service.AppendEntryAsync(SessionId.From("s-idem"), NewEntry("user", "问题", SessionId.From("s-idem"))).ConfigureAwait(true);
-        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-idem"), "q-idem", null, "只该出现一次").ConfigureAwait(true);
+        await _service.AppendStreamingSnapshotAsync(SessionId.From("s-idem"), QueryId.From("q-idem"), null, "只该出现一次").ConfigureAwait(true);
 
         var first = await _service.LoadTranscriptAsync(SessionId.From("s-idem")).ConfigureAwait(true);
         var second = await _service.LoadTranscriptAsync(SessionId.From("s-idem")).ConfigureAwait(true);

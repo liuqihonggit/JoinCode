@@ -133,7 +133,7 @@ public sealed class TranscriptPersistMiddlewareTests {
 
         transcript.Verify(t => t.AppendStreamingSnapshotAsync(
             SessionId.From("20260822-1200-proj-main"),
-            It.IsAny<string?>(),
+            It.IsAny<QueryId?>(),
             It.IsAny<int?>(),
             It.Is<string>(content => content.Length >= 512),
             It.IsAny<CancellationToken>()), Times.AtLeastOnce,
@@ -150,7 +150,7 @@ public sealed class TranscriptPersistMiddlewareTests {
 
         await RunWithAsync(mw, DeltasAsync(new string('y', 600)));
 
-        transcript.Verify(t => t.ClearStreamingAsync(SessionId.From("20260822-1200-proj-main"), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once,
+        transcript.Verify(t => t.ClearStreamingAsync(SessionId.From("20260822-1200-proj-main"), It.IsAny<QueryId?>(), It.IsAny<CancellationToken>()), Times.Once,
             "正常落盘后旁路必须清理");
     }
 
@@ -163,15 +163,15 @@ public sealed class TranscriptPersistMiddlewareTests {
             () => RunWithAsync(mw, ThrowingAsync(new string('z', 600)))).ConfigureAwait(true);
 
         transcript.Verify(t => t.AppendStreamingSnapshotAsync(
-            It.IsAny<SessionId>(), It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce,
+            It.IsAny<SessionId>(), It.IsAny<QueryId?>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce,
             "异常前已生成的内容仍要落旁路");
-        transcript.Verify(t => t.ClearStreamingAsync(It.IsAny<SessionId>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
+        transcript.Verify(t => t.ClearStreamingAsync(It.IsAny<SessionId>(), It.IsAny<QueryId?>(), It.IsAny<CancellationToken>()), Times.Never,
             "中断路径不得清理旁路，否则残稿永久丢失");
     }
 
     /// <summary>以指定事件流驱动中间件（收集下游收到的事件）。</summary>
     private static async Task<List<ChatStreamEvent>> RunWithAsync(
-        TranscriptPersistMiddleware mw, IAsyncEnumerable<ChatStreamEvent> stream, bool dryRun = false, string? queryId = null) {
+        TranscriptPersistMiddleware mw, IAsyncEnumerable<ChatStreamEvent> stream, bool dryRun = false, QueryId? queryId = null) {
         var context = new ChatMiddlewareContext {
             Message = "hi",
             IsDryRun = dryRun,
@@ -218,17 +218,17 @@ public sealed class TranscriptPersistMiddlewareTests {
             .ReturnsAsync(new MessageList(new List<ApiMessage>()))
             .ReturnsAsync(new MessageList(new List<ApiMessage> { new(MessageRole.Assistant, "答复") }));
 
-        await RunWithAsync(mw, DeltasAsync(new string('q', 600)), queryId: "q-trace").ConfigureAwait(true);
+        await RunWithAsync(mw, DeltasAsync(new string('q', 600)), queryId: QueryId.From("q-trace")).ConfigureAwait(true);
 
         transcript.Verify(t => t.AppendStreamingSnapshotAsync(
             SessionId.From("20260822-1200-proj-main"),
-            "q-trace",
+            QueryId.From("q-trace"),
             It.Is<int?>(seq => seq.HasValue),
             It.Is<string>(content => content.Length >= 512),
             It.IsAny<CancellationToken>()), Times.AtLeastOnce,
             "旁路必须带本查询身份，否则并发查询共用一个文件会互删/串台");
         transcript.Verify(t => t.ClearStreamingAsync(
-            SessionId.From("20260822-1200-proj-main"), "q-trace", It.IsAny<CancellationToken>()), Times.Once);
+            SessionId.From("20260822-1200-proj-main"), QueryId.From("q-trace"), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     /// <summary>TASK135 A2 — 落盘条目必须带查询身份与提交序号，读端才能把乱序落盘还原成提问顺序。</summary>
@@ -245,14 +245,14 @@ public sealed class TranscriptPersistMiddlewareTests {
         var context = new ChatMiddlewareContext {
             Message = "hi",
             ToolUseContext = new ToolUseContext(),
-            QueryId = "q-order",
+            QueryId = QueryId.From("q-order"),
             ConversationTurn = 7,
         };
         await foreach (var _ in mw.InvokeAsync(context, EmptyStreamAsync, CancellationToken.None).ConfigureAwait(true)) { }
 
         transcript.Verify(t => t.AppendEntriesAsync(
             SessionId.From("20260822-1200-proj-main"),
-            It.Is<IReadOnlyList<TranscriptEntry>>(entries => entries.All(e => e.QueryId == "q-order" && e.TurnSeq == 7)),
+            It.Is<IReadOnlyList<TranscriptEntry>>(entries => entries.All(e => e.QueryId == QueryId.From("q-order") && e.TurnSeq == 7)),
             It.IsAny<CancellationToken>()), Times.Once,
             "落盘条目没带 TurnSeq 时，并发查询 resume 会上下文倒序");
     }

@@ -24,7 +24,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
     private readonly PerceptionNoticeLedger _ledger = new();
     private readonly IPerceptionLedger? _perceptionLedger;
     private readonly SessionId _sessionId;
-    private readonly string _queryId;
+    private readonly QueryId _queryId;
     private readonly bool _recommendationProtocolEnabled;
     private readonly bool _experimentEnabled;
     private readonly Dictionary<string, DateTimeOffset> _eventRenderedAt = new(StringComparer.Ordinal);
@@ -60,7 +60,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
         Func<string, bool>? markerPresent = null,
         IPerceptionLedger? perceptionLedger = null,
         SessionId? sessionId = null,
-        string? queryId = null,
+        QueryId? queryId = null,
         bool? recommendationProtocolEnabled = null,
         bool? experimentEnabled = null) {
         _sources = sources.ToList();
@@ -68,7 +68,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
         _markerPresent = markerPresent;
         _perceptionLedger = perceptionLedger;
         _sessionId = sessionId is { } sid && !sid.IsEmpty ? sid : SessionId.From("default");
-        _queryId = string.IsNullOrWhiteSpace(queryId) ? Guid.NewGuid().ToString("N")[..12] : queryId;
+        _queryId = queryId is null || queryId.IsEmpty ? QueryId.From(Guid.NewGuid().ToString("N")[..12]) : queryId;
         _recommendationProtocolEnabled = recommendationProtocolEnabled ?? JccFeatureFlags.PerceptionRecommendationsEnabled;
         _experimentEnabled = experimentEnabled ?? JccFeatureFlags.PerceptionExperimentsEnabled;
     }

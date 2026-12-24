@@ -28,8 +28,8 @@ public sealed class ClarifyModeEngine(
     }
 
     /// <summary>提交查询（ADR 0165）— /?? //ask 开头时组合澄清回合，其余原样透传；queryId 全程保留。</summary>
-    public string Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, string? queryId = null) {
-        var effective = string.IsNullOrWhiteSpace(queryId) ? Bridge.QueryIdFactory.New() : queryId;
+    public QueryId Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, QueryId? queryId = null) {
+        var effective = queryId is null || queryId.IsEmpty ? QueryId.New() : queryId;
         var composed = TryComposeClarifyTurn(text);
         if (composed is not null) {
             inner.Submit(composed, images, effective);
@@ -41,7 +41,7 @@ public sealed class ClarifyModeEngine(
     }
 
     /// <summary>打断指定查询。</summary>
-    public void Interrupt(string? queryId = null) => inner.Interrupt(queryId);
+    public void Interrupt(QueryId? queryId = null) => inner.Interrupt(queryId);
 
     /// <summary>请求权限模式切换。</summary>
     public void SetPermissionMode(string mode) => inner.SetPermissionMode(mode);

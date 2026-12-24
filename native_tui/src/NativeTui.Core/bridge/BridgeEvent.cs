@@ -48,7 +48,7 @@ public abstract record BridgeEvent
     /// null 表示旧对端/非查询事件（兼容旧 JSON）。
     /// </summary>
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? QueryId { get; init; }
+    public QueryId? QueryId { get; init; }
 
     /// <summary>
     /// 会话握手（引擎启动后首条事件）— 版本/当前模型/权限模式/bypass 可用性/cwd/供应商/登录态/未登录原因。

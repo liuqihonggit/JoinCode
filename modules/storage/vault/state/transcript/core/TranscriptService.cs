@@ -75,7 +75,7 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     }
 
     /// <inheritdoc />
-    public async Task AppendStreamingSnapshotAsync(SessionId sessionId, string? queryId, int? turnSeq, string content, CancellationToken cancellationToken = default) {
+    public async Task AppendStreamingSnapshotAsync(SessionId sessionId, QueryId? queryId, int? turnSeq, string content, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         if (string.IsNullOrEmpty(content)) return;
 
@@ -90,11 +90,11 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
         }.WithSessionId(sessionId);
         await _writer.AppendEntryAsync(filePath, snapshot, cancellationToken).ConfigureAwait(false);
         _logger?.LogDebug("[STREAM-PERSIST] 会话 {SessionId} 查询 {QueryId} 旁路快照 {Length} 字符",
-            sessionId, queryId ?? "(legacy)", content.Length);
+            sessionId, queryId?.Value ?? "(legacy)", content.Length);
     }
 
     /// <inheritdoc />
-    public Task ClearStreamingAsync(SessionId sessionId, string? queryId, CancellationToken cancellationToken = default) {
+    public Task ClearStreamingAsync(SessionId sessionId, QueryId? queryId, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId.Value);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -103,12 +103,12 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
             if (_fs.FileExists(filePath)) {
                 _fs.DeleteFile(filePath);
                 _logger?.LogDebug("[STREAM-PERSIST] 会话 {SessionId} 查询 {QueryId} 旁路已清理（回合正常落盘）",
-                    sessionId, queryId ?? "(legacy)");
+                    sessionId, queryId?.Value ?? "(legacy)");
             }
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             // 清理失败不影响会话：残留旁路下次 LoadTranscriptAsync 会被收编，最多多一条残稿
             _logger?.LogWarning(ex, "[STREAM-PERSIST] 会话 {SessionId} 查询 {QueryId} 旁路清理失败",
-                sessionId, queryId ?? "(legacy)");
+                sessionId, queryId?.Value ?? "(legacy)");
         }
 
         return Task.CompletedTask;
@@ -461,14 +461,14 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
     /// <param name="sessionId">会话标识。</param>
     /// <param name="queryId">查询标识；null 落到遗留单旁路文件。</param>
     /// <returns>旁路 JSONL 绝对路径。</returns>
-    private string GetStreamingPath(SessionId sessionId, string? queryId) {
+    private string GetStreamingPath(SessionId sessionId, QueryId? queryId) {
         var dir = GetSessionDir(sessionId);
-        if (string.IsNullOrEmpty(queryId)) {
+        if (queryId is null || queryId.IsEmpty) {
             return Path.Combine(dir, StreamingFileName);
         }
 
-        TranscriptFileWriter.ValidateId(queryId, nameof(queryId));
-        return Path.Combine(dir, $"streaming.{queryId}.jsonl");
+        TranscriptFileWriter.ValidateId(queryId.Value, nameof(queryId));
+        return Path.Combine(dir, $"streaming.{queryId.Value}.jsonl");
     }
 
     private string GetTranscriptPath(SessionId sessionId) {

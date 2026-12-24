@@ -20,8 +20,8 @@ public sealed class PromptTransparencyEngine(IReplEngine inner) : IReplEngine, I
     }
 
     /// <summary>提交查询（ADR 0165）— /prompt 另开一屏查看注入内容（本地消费，仍返回 queryId），其余原样透传。</summary>
-    public string Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, string? queryId = null) {
-        var effective = string.IsNullOrWhiteSpace(queryId) ? Bridge.QueryIdFactory.New() : queryId;
+    public QueryId Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, QueryId? queryId = null) {
+        var effective = queryId is null || queryId.IsEmpty ? QueryId.New() : queryId;
         if (text.Trim().Equals("/prompt", StringComparison.OrdinalIgnoreCase)) {
             _shell?.TogglePromptContext();
             return effective;
@@ -32,7 +32,7 @@ public sealed class PromptTransparencyEngine(IReplEngine inner) : IReplEngine, I
     }
 
     /// <summary>打断指定查询。</summary>
-    public void Interrupt(string? queryId = null) => inner.Interrupt(queryId);
+    public void Interrupt(QueryId? queryId = null) => inner.Interrupt(queryId);
 
     /// <summary>请求权限模式切换。</summary>
     public void SetPermissionMode(string mode) => inner.SetPermissionMode(mode);

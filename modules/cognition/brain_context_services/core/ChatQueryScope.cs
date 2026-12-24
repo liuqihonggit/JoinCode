@@ -9,7 +9,7 @@ public sealed class ChatQueryScope : IDisposable {
     private readonly AsyncLocalScope<ChatQueryScope> _scope;
     private bool _disposed;
 
-    private ChatQueryScope(string queryId, int conversationTurn, SessionId? sessionId) {
+    private ChatQueryScope(QueryId queryId, int conversationTurn, SessionId? sessionId) {
         QueryId = queryId;
         ConversationTurn = conversationTurn;
         SessionId = sessionId;
@@ -25,7 +25,7 @@ public sealed class ChatQueryScope : IDisposable {
     public static ChatQueryScope? CurrentOrNull => s_current.Value;
 
     /// <summary>当前查询身份。</summary>
-    public string QueryId { get; }
+    public QueryId QueryId { get; }
 
     /// <summary>本查询专属工具上下文 — 不再由 Singleton ChatService 跨查询共享。</summary>
     public ToolUseContext ToolUseContext { get; }
@@ -39,8 +39,8 @@ public sealed class ChatQueryScope : IDisposable {
     public SessionId? SessionId { get; }
 
     /// <summary>进入查询作用域（queryId 空时生成；conversationTurn 与 sessionId 由调用方提供）。Dispose 恢复外层作用域。</summary>
-    public static ChatQueryScope Enter(string? queryId = null, int conversationTurn = 0, SessionId? sessionId = null) {
-        var effective = string.IsNullOrWhiteSpace(queryId) ? $"q-{Guid.NewGuid():N}" : queryId;
+    public static ChatQueryScope Enter(QueryId? queryId = null, int conversationTurn = 0, SessionId? sessionId = null) {
+        var effective = queryId is null || queryId.IsEmpty ? QueryId.New() : queryId;
         return new ChatQueryScope(effective, conversationTurn, sessionId is null || sessionId.Value.IsEmpty ? null : sessionId);
     }
 

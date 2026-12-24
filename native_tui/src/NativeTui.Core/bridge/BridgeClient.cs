@@ -50,7 +50,7 @@ public sealed class BridgeClient : IDisposable
     }
 
     /// <summary>提交用户输入（开始查询，ADR 0165）。</summary>
-    public string Submit(string text) => Submit(text, images: null, queryId: null);
+    public QueryId Submit(string text) => Submit(text, images: null, queryId: null);
 
     /// <summary>提交用户输入（带图片附件 + queryId — ADR 0165 / TASK066 板块 G G4）：
     /// images 非空时数组随行写出；queryId 显式给出或新生成，写进请求行并同步返回给调用方。</summary>
@@ -58,8 +58,8 @@ public sealed class BridgeClient : IDisposable
     /// <param name="images">图片附件快照（null/空 = 无附件 — 不带 images 字段）。</param>
     /// <param name="queryId">显式查询身份；null/空时生成。</param>
     /// <returns>生效 queryId。</returns>
-    public string Submit(string text, IReadOnlyList<BridgeImageAttachment>? images, string? queryId = null) {
-        var effective = string.IsNullOrWhiteSpace(queryId) ? QueryIdFactory.New() : queryId;
+    public QueryId Submit(string text, IReadOnlyList<BridgeImageAttachment>? images, QueryId? queryId = null) {
+        var effective = queryId is null || queryId.IsEmpty ? QueryId.New() : queryId;
         BridgeProtocol.WriteRequest(_stdin,
             new BridgeRequest.Submit(text, NormalizeImages(images)) { QueryId = effective });
         return effective;
@@ -71,7 +71,7 @@ public sealed class BridgeClient : IDisposable
         images is { Count: > 0 } ? [.. images] : null;
 
     /// <summary>打断指定查询（null = 让引擎按旧语义处理全部在途查询）。</summary>
-    public void Interrupt(string? queryId = null) =>
+    public void Interrupt(QueryId? queryId = null) =>
         BridgeProtocol.WriteRequest(_stdin, new BridgeRequest.Interrupt { QueryId = queryId });
 
     /// <summary>切换权限模式（mode 为协议值 plan/auto/ask/bypass/unattended；生效值以引擎回执事件为准）。</summary>

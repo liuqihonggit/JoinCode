@@ -6,5 +6,5 @@ namespace NativeTui.Core.Bridge;
 public static class QueryIdFactory
 {
     /// <summary>生成新的 queryId（形如 q-&lt;guid&gt;）。</summary>
-    public static string New() => $"q-{Guid.NewGuid():N}";
+    public static QueryId New() => QueryId.New();
 }

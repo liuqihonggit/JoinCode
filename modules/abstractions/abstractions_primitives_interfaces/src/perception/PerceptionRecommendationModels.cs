@@ -116,7 +116,7 @@ public sealed record PerceptionLedgerEntry {
     [JsonPropertyName("sessionId")] public SessionId SessionId { get; init; } = SessionId.Empty;
 
     /// <summary>查询 ID。</summary>
-    [JsonPropertyName("queryId")] public string QueryId { get; init; } = string.Empty;
+    [JsonPropertyName("queryId")] public QueryId QueryId { get; init; } = QueryId.Empty;
 
     /// <summary>条件评估 ID。</summary>
     [JsonPropertyName("evaluationId")] public string EvaluationId { get; init; } = string.Empty;

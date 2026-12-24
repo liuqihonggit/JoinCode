@@ -14,7 +14,7 @@ public sealed class TranscriptQueryOrderTests : IDisposable {
         _service = new TranscriptService(_fs, "/test/transcript-order/");
     }
 
-    private static TranscriptEntry Entry(string role, string content, int? turnSeq, string? queryId = null) =>
+    private static TranscriptEntry Entry(string role, string content, int? turnSeq, QueryId? queryId = null) =>
         new() {
             Role = role,
             Content = content,
@@ -29,13 +29,13 @@ public sealed class TranscriptQueryOrderTests : IDisposable {
     public async Task LoadTranscriptAsync_OrdersByTurnSeq_NotAppendOrder() {
         // 第 2 回合先完成落盘（并发后台查询的常态）
         await _service.AppendEntriesAsync(SessionId.From("s-order"), [
-            Entry("user", "第二个问题", 2, "q-second"),
-            Entry("assistant", "第二个回答", 2, "q-second"),
+            Entry("user", "第二个问题", 2, QueryId.From("q-second")),
+            Entry("assistant", "第二个回答", 2, QueryId.From("q-second")),
         ]).ConfigureAwait(true);
         // 第 1 回合后完成
         await _service.AppendEntriesAsync(SessionId.From("s-order"), [
-            Entry("user", "第一个问题", 1, "q-first"),
-            Entry("assistant", "第一个回答", 1, "q-first"),
+            Entry("user", "第一个问题", 1, QueryId.From("q-first")),
+            Entry("assistant", "第一个回答", 1, QueryId.From("q-first")),
         ]).ConfigureAwait(true);
 
         var entries = await _service.LoadTranscriptAsync(SessionId.From("s-order")).ConfigureAwait(true);

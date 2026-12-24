@@ -53,7 +53,7 @@ public sealed partial class SessionController {
     public System.Text.Json.JsonElement? LastStructuredOutput { get; private set; }
 
     /// <summary>本回合查询身份（ADR 0165 / TASK137）— 宿主据此给对外事件归因；未开始回合时为 null。</summary>
-    public string? LastQueryId { get; private set; }
+    public QueryId? LastQueryId { get; private set; }
 
     /// <summary>聊天服务</summary>
     public IChatService ChatService => _deps.ChatService;

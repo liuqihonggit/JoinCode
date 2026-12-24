@@ -16,7 +16,7 @@ public sealed class ChatContextManagerSessionScopeTests {
         await using var sut = CreateSut(SessionId.From("s-old"));
         sut.SwitchSession(SessionId.From("s-new")); // 模拟 /clear 换代（在途查询出生在 s-old）
 
-        using (ChatQueryScope.Enter("q-1", sessionId: SessionId.From("s-old"))) {
+        using (ChatQueryScope.Enter(QueryId.From("q-1"), sessionId: SessionId.From("s-old"))) {
             await sut.AddUserMessageAsync("在途查询的输入").ConfigureAwait(true);
         }
 
@@ -35,7 +35,7 @@ public sealed class ChatContextManagerSessionScopeTests {
         await using var sut = CreateSut(SessionId.From("s-old"));
         sut.SwitchSession(SessionId.From("s-old"));
 
-        using (ChatQueryScope.Enter("q-1", sessionId: SessionId.From("s-old"))) {
+        using (ChatQueryScope.Enter(QueryId.From("q-1"), sessionId: SessionId.From("s-old"))) {
             await sut.AddUserMessageAsync("清空前提交的问题").ConfigureAwait(true);
 
             sut.SwitchSession(SessionId.From("s-new")); // 回合跑到一半，用户按了 /clear
@@ -62,7 +62,7 @@ public sealed class ChatContextManagerSessionScopeTests {
         sut.SwitchSession(SessionId.From("s-new"));
         await sut.AddUserMessageAsync("新上下文里的问题").ConfigureAwait(true);
 
-        using (ChatQueryScope.Enter("q-1", sessionId: SessionId.From("s-old"))) {
+        using (ChatQueryScope.Enter(QueryId.From("q-1"), sessionId: SessionId.From("s-old"))) {
             var scoped = (await sut.GetMessageListAsync().ConfigureAwait(true)).Select(m => m.Content).ToList();
             scoped.Should().Contain("旧上下文里的问题");
             scoped.Should().NotContain("新上下文里的问题");

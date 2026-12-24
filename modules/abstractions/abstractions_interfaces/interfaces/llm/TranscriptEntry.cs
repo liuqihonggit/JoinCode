@@ -34,7 +34,7 @@ public sealed record TranscriptEntry {
     /// 产生该条目的查询标识（ADR 0165 / TASK135 A2）— 并发后台查询下用于归属与排序。
     /// null = 无查询身份（旧记录/非查询写入）。
     /// </summary>
-    public string? QueryId { get; init; }
+    public QueryId? QueryId { get; init; }
 
     /// <summary>
     /// 会话内提交序号（TASK135 A2）— 提交时分配，读端按它稳定排序。

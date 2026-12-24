@@ -15,7 +15,7 @@ public sealed class CliEventConsumerQueryIdTests {
     public void OnText_InsideQueryScope_StampsQueryId() {
         var consumer = new JoinCode.Adapters.CliEventConsumer(agentMode: true, init: new SdkSessionInitOptions { SessionId = SessionId.From("s-ndjson") });
         string captured;
-        using (Core.Context.ChatQueryScope.Enter("q-ndjson-1")) {
+        using (Core.Context.ChatQueryScope.Enter(QueryId.From("q-ndjson-1"))) {
             captured = CaptureConsole(() => {
                 consumer.OnText("你好");
                 consumer.OnDone(null, null);
@@ -41,7 +41,7 @@ public sealed class CliEventConsumerQueryIdTests {
 
     [Fact]
     public void SdkResultMessage_WithQueryId_WritesSnakeCaseField() {
-        var message = JoinCode.Cli.Output.SdkResultMessage.Create(SessionId.From("s-1")) with { QueryId = "q-result-1" };
+        var message = JoinCode.Cli.Output.SdkResultMessage.Create(SessionId.From("s-1")) with { QueryId = QueryId.From("q-result-1") };
 
         var json = System.Text.Json.JsonSerializer.Serialize(
             message, JoinCode.Cli.Output.CliOutputJsonContext.Default.SdkResultMessage);

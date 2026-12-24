@@ -21,9 +21,9 @@ public sealed class QueryIdentityTests {
             return Task.CompletedTask;
         });
 
-        client.Submit("A", images: null, queryId: "q-a");
+        client.Submit("A", images: null, queryId: QueryId.From("q-a"));
         await WaitAllQueriesAsync(client);
-        client.Submit("B", images: null, queryId: "q-b");
+        client.Submit("B", images: null, queryId: QueryId.From("q-b"));
         await WaitAllQueriesAsync(client);
 
         var ids = client.DrainEvents().OfType<BridgeEvent.AssistantMessage>().Select(m => m.MessageId).ToArray();
@@ -41,7 +41,7 @@ public sealed class QueryIdentityTests {
 
         var queryId = client.Submit("你好");
 
-        Assert.False(string.IsNullOrWhiteSpace(queryId));
+        Assert.False(queryId.IsEmpty);
         await WaitAllQueriesAsync(client);
         var events = client.DrainEvents();
         Assert.NotEmpty(events);
@@ -58,8 +58,8 @@ public sealed class QueryIdentityTests {
         var first = client.Submit("A");
         var second = client.Submit("B");
 
-        Assert.False(string.IsNullOrWhiteSpace(first));
-        Assert.False(string.IsNullOrWhiteSpace(second));
+        Assert.False(first.IsEmpty);
+        Assert.False(second.IsEmpty);
         Assert.NotEqual(first, second);
 
         await WaitAllQueriesAsync(client);

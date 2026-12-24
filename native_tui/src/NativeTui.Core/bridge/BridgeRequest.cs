@@ -26,7 +26,7 @@ public abstract record BridgeRequest
     /// null 表示旧客户端（bridge_serve 兼容降级为单查询语义）。
     /// </summary>
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? QueryId { get; init; }
+    public QueryId? QueryId { get; init; }
 
     /// <summary>提交用户输入，开始回合。</summary>
     /// <param name="Text">提交文本（图片占位 [Image #N] 已由 shell 剥离）。</param>

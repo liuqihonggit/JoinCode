@@ -74,7 +74,7 @@ public interface ITranscriptService {
     /// <param name="turnSeq">会话内提交序号（TASK135 A2）；收编后的残稿按它与主记录一起排序。</param>
     /// <param name="content">当前已生成的累积全文（不是增量）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    Task AppendStreamingSnapshotAsync(SessionId sessionId, string? queryId, int? turnSeq, string content, CancellationToken cancellationToken = default);
+    Task AppendStreamingSnapshotAsync(SessionId sessionId, QueryId? queryId, int? turnSeq, string content, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 清理流式旁路（ADR 0166）— 回合正常落盘后调用；文件不存在时是 no-op。
@@ -84,7 +84,7 @@ public interface ITranscriptService {
     /// <param name="sessionId">会话标识。</param>
     /// <param name="queryId">查询标识（ADR 0165）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    Task ClearStreamingAsync(SessionId sessionId, string? queryId, CancellationToken cancellationToken = default);
+    Task ClearStreamingAsync(SessionId sessionId, QueryId? queryId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 迁移旧扁平格式(.json 直接在 sessions 根目录)到每会话子目录格式 — 幂等,不删旧文件

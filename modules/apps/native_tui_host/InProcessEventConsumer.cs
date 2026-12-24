@@ -30,7 +30,7 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
 
     private readonly ConcurrentQueue<BridgeEvent> _events;
     private readonly Func<long> _wallClock;
-    private readonly string? _queryId;
+    private readonly QueryId? _queryId;
     private readonly MessageIdSequence _messageIds;
     private readonly StringBuilder _fullResponse = new();
     private readonly StringBuilder _thinkingContent = new();
@@ -47,7 +47,7 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
     private bool _commandPlainTextMode;
 
     /// <summary>构造函数 — 自建队列（独立使用场景）；注入墙钟、queryId（ADR 0165）与会话级消息序号。</summary>
-    public InProcessEventConsumer(Func<long>? wallClock = null, string? queryId = null, MessageIdSequence? messageIds = null)
+    public InProcessEventConsumer(Func<long>? wallClock = null, QueryId? queryId = null, MessageIdSequence? messageIds = null)
         : this([], wallClock, queryId, messageIds) {
     }
 
@@ -55,7 +55,7 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
     /// queryId 非空时所有查询事件自动归因（background_task 例外，自带 TaskId）；
     /// messageIds 由宿主共享 — 每查询独立 consumer 时消息序号仍需会话级递增（ADR 0165）。</summary>
     public InProcessEventConsumer(ConcurrentQueue<BridgeEvent> events, Func<long>? wallClock = null,
-        string? queryId = null, MessageIdSequence? messageIds = null) {
+        QueryId? queryId = null, MessageIdSequence? messageIds = null) {
         _events = events;
         _wallClock = wallClock ?? (static () => Environment.TickCount64);
         _queryId = queryId;
@@ -241,7 +241,7 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
 
     /// <summary>写入一条查询事件 — 自动打当前 queryId（ADR 0165）；无界队列入队不阻塞。</summary>
     private void WriteEvent(BridgeEvent bridgeEvent) {
-        if (!string.IsNullOrEmpty(_queryId))
+        if (_queryId is { IsEmpty: false })
             bridgeEvent = bridgeEvent with { QueryId = _queryId };
         _events.Enqueue(bridgeEvent);
     }

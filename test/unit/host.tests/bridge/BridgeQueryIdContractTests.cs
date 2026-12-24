@@ -8,7 +8,7 @@ public sealed class BridgeQueryIdContractTests {
     [Fact]
     public void Serialize_SubmitWithQueryId_CarriesField() {
         var json = JsonSerializer.Serialize(
-            new CliBridge.BridgeRequest.Submit("hello") { QueryId = "q-1" },
+            new CliBridge.BridgeRequest.Submit("hello") { QueryId = QueryId.From("q-1") },
             CliBridge.BridgeJsonContext.Safe.BridgeRequest);
 
         Assert.Contains("\"type\":\"submit\"", json);
@@ -22,7 +22,7 @@ public sealed class BridgeQueryIdContractTests {
             CliBridge.BridgeJsonContext.Safe.BridgeRequest);
 
         var submit = Assert.IsType<CliBridge.BridgeRequest.Submit>(request);
-        Assert.Equal("q-2", submit.QueryId);
+        Assert.Equal(QueryId.From("q-2"), submit.QueryId);
     }
 
     [Fact]
@@ -42,6 +42,6 @@ public sealed class BridgeQueryIdContractTests {
             CliBridge.BridgeJsonContext.Safe.BridgeEvent);
 
         var started = Assert.IsType<CliBridge.BridgeEvent.TurnStarted>(evt);
-        Assert.Equal("q-3", started.QueryId);
+        Assert.Equal(QueryId.From("q-3"), started.QueryId);
     }
 }

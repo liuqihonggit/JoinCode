@@ -110,7 +110,7 @@ internal sealed class PerceptionRuntimeFactory : IPerceptionRuntimeFactory {
         bool MarkerPresent(string marker) => context.ChatHistory.Any(message =>
             message.Content?.Contains(marker, StringComparison.Ordinal) == true);
         var sessionId = request.ResolveSessionId(context) ?? "default";
-        var queryId = Guid.NewGuid().ToString("N")[..12];
+        var queryId = QueryId.From(Guid.NewGuid().ToString("N")[..12]);
         var perceptionLedger = JccFeatureFlags.PerceptionLedgerEnabled
             ? PerceptionLedger.CreateDefault(SessionId.From(sessionId), queryId)
             : null;

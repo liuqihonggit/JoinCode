@@ -73,10 +73,10 @@ public sealed class HistorySeederTests
         public Task MigrateLegacyAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         /// <summary>流式旁路（ADR 0166）— 历史种子不关心，no-op。</summary>
-        public Task AppendStreamingSnapshotAsync(SessionId sessionId, string? queryId, int? turnSeq, string content, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task AppendStreamingSnapshotAsync(SessionId sessionId, JoinCode.Abstractions.Ids.QueryId? queryId, int? turnSeq, string content, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         /// <summary>流式旁路清理（ADR 0166）— 历史种子不关心，no-op。</summary>
-        public Task ClearStreamingAsync(SessionId sessionId, string? queryId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task ClearStreamingAsync(SessionId sessionId, JoinCode.Abstractions.Ids.QueryId? queryId, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     /// <summary>用户输入条目。</summary>
@@ -85,9 +85,9 @@ public sealed class HistorySeederTests
     /// <summary>最小假引擎（历史种子测试不需要回合行为）。</summary>
     private sealed class StubEngine : IReplEngine
     {
-        public string Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, string? queryId = null) =>
-            string.IsNullOrWhiteSpace(queryId) ? "q-test" : queryId;
-        public void Interrupt(string? queryId = null) { }
+        public QueryId Submit(string text, IReadOnlyList<BridgeImageAttachment>? images = null, QueryId? queryId = null) =>
+            queryId is { IsEmpty: false } ? queryId : QueryId.From("q-test");
+        public void Interrupt(QueryId? queryId = null) { }
         public void SetPermissionMode(string mode) { }
         public IReadOnlyList<BridgeEvent> DrainEvents() => [];
         public bool IsAlive => true;

@@ -55,3 +55,5 @@ global using EnginePermissionModeExtensions = JoinCode.Abstractions.Security.Per
 global using SecurityPermissionChecker = JoinCode.Abstractions.Security.Permission.IPermissionChecker;
 // Core diff 行类型别名 — NativeTui.Core.Bridge.DiffLine 与引擎 JoinCode.Cli.DiffLine 同名（各属两侧），投影走别名消除歧义
 global using CoreDiffLine = NativeTui.Core.Bridge.DiffLine;
+// Core 侧 QueryId（零项目依赖协议镜像）与引擎侧同名，宿主统一使用 Core 侧类型
+global using QueryId = NativeTui.Core.Bridge.QueryId;

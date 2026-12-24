@@ -40,7 +40,7 @@ public sealed class CliSession {
     public JoinCode.Abstractions.LLM.Chat.TokenUsage? LastUsage => _controller?.LastUsage;
 
     /// <summary>最近一回合的查询身份（TASK137）— NDJSON 结果消息按它归因。</summary>
-    public string? LastQueryId => _controller?.LastQueryId;
+    public QueryId? LastQueryId => _controller?.LastQueryId;
 
     /// <summary>本回合总成本美元（对齐 ClaudeCode SDK total_cost_usd 语义）</summary>
     public decimal LastCostUsd => _controller?.LastCostUsd ?? 0m;

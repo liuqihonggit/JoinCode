@@ -121,7 +121,7 @@ public sealed partial class TranscriptPersistMiddleware : ServiceEntity, IChatMi
     /// <param name="queryId">本回合查询身份（进入时快照）；null 走遗留单旁路文件。</param>
     /// <param name="turnSeq">会话内提交序号（TASK135 A2 — 收编残稿要回到正确位置）。</param>
     /// <param name="ct">取消令牌。</param>
-    private async Task AppendStreamingSnapshotSafeAsync(string content, SessionId sessionId, string? queryId, int? turnSeq, CancellationToken ct) {
+    private async Task AppendStreamingSnapshotSafeAsync(string content, SessionId sessionId, QueryId? queryId, int? turnSeq, CancellationToken ct) {
         if (_transcriptService is null) return;
         try {
             await _transcriptService.AppendStreamingSnapshotAsync(sessionId, queryId, turnSeq, content, ct).ConfigureAwait(false);
@@ -136,7 +136,7 @@ public sealed partial class TranscriptPersistMiddleware : ServiceEntity, IChatMi
     /// <param name="sessionId">本回合所属会话代次（进入时快照）。</param>
     /// <param name="queryId">本回合查询身份（进入时快照）。</param>
     /// <param name="ct">取消令牌。</param>
-    private async Task ClearStreamingSafeAsync(SessionId sessionId, string? queryId, CancellationToken ct) {
+    private async Task ClearStreamingSafeAsync(SessionId sessionId, QueryId? queryId, CancellationToken ct) {
         if (_transcriptService is null) return;
         try {
             await _transcriptService.ClearStreamingAsync(sessionId, queryId, ct).ConfigureAwait(false);

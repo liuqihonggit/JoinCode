@@ -60,8 +60,8 @@ public sealed class EngineTurnClientTests {
         var release = new TaskCompletionSource();
         var client = new EngineTurnClient((input, c, ct) => release.Task);
 
-        client.Submit("第一回合", images: null, queryId: "q-1");
-        client.Submit("第二回合", images: null, queryId: "q-1");
+        client.Submit("第一回合", images: null, queryId: QueryId.From("q-1"));
+        client.Submit("第二回合", images: null, queryId: QueryId.From("q-1"));
         var beforeRelease = client.DrainEvents();
         release.SetResult();
         var turnEvents = await WaitTurnAndDrainAsync(client);

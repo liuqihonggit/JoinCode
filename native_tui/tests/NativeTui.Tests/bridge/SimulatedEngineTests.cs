@@ -26,7 +26,7 @@ public sealed class SimulatedEngineTests
         var engine = new SimulatedEngine(static () => 0L);
         var queryId = engine.Submit("all");
         var events = engine.DrainEvents();
-        Assert.False(string.IsNullOrWhiteSpace(queryId));
+        Assert.False(queryId.IsEmpty);
         Assert.Equal([new BridgeEvent.TurnStarted { QueryId = queryId }], events);
     }
 

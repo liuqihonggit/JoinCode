@@ -22,9 +22,9 @@ public sealed class TranscriptCrashRecoveryRealFsTests : IDisposable {
     [Fact]
     public async Task SidecarWrittenBeforeCrash_SurvivesRestart_AndIsAdoptedExactlyOnce() {
         var sessionId = SessionId.From("s-t142-crash");
-        const string queryId = "q-t142-crash";
+        var queryId = QueryId.From("q-t142-crash");
         const string partial = "崩溃前已生成并落盘的正文";
-        var sidecar = Path.Combine(_root, sessionId.Value, $"streaming.{queryId}.jsonl");
+        var sidecar = Path.Combine(_root, sessionId.Value, $"streaming.{queryId.Value}.jsonl");
 
         await using var beforeCrash = new TranscriptService(_fs, _root);
         await beforeCrash.AppendEntryAsync(sessionId, new TranscriptEntry {
@@ -51,8 +51,8 @@ public sealed class TranscriptCrashRecoveryRealFsTests : IDisposable {
     public async Task MultipleQuerySidecars_AllSurviveCrash_AndAreAdoptedSeparately() {
         var sessionId = SessionId.From("s-t142-multi");
         await using var beforeCrash = new TranscriptService(_fs, _root);
-        await beforeCrash.AppendStreamingSnapshotAsync(sessionId, "q-a", 1, "A 的残稿").ConfigureAwait(true);
-        await beforeCrash.AppendStreamingSnapshotAsync(sessionId, "q-b", 2, "B 的残稿").ConfigureAwait(true);
+        await beforeCrash.AppendStreamingSnapshotAsync(sessionId, QueryId.From("q-a"), 1, "A 的残稿").ConfigureAwait(true);
+        await beforeCrash.AppendStreamingSnapshotAsync(sessionId, QueryId.From("q-b"), 2, "B 的残稿").ConfigureAwait(true);
 
         await using var afterRestart = new TranscriptService(_fs, _root);
         var adopted = await afterRestart.LoadTranscriptAsync(sessionId).ConfigureAwait(true);

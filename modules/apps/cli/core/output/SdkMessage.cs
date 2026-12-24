@@ -58,7 +58,7 @@ public abstract record SdkMessageBase {
     /// </summary>
     [System.Text.Json.Serialization.JsonPropertyName("query_id")]
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public string? QueryId { get; init; }
+    public QueryId? QueryId { get; init; }
 
     /// <summary>生成新的标准 UUID 字符串</summary>
     protected static string NewUuid() => System.Guid.NewGuid().ToString();

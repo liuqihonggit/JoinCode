@@ -8,7 +8,7 @@ public sealed class BridgeQueryIdContractTests {
     [Fact]
     public void WriteRequest_SubmitWithQueryId_CarriesField() {
         var writer = new StringWriter();
-        BridgeProtocol.WriteRequest(writer, new BridgeRequest.Submit("hello") { QueryId = "q-1" });
+        BridgeProtocol.WriteRequest(writer, new BridgeRequest.Submit("hello") { QueryId = QueryId.From("q-1") });
 
         var line = writer.ToString();
         Assert.Contains("\"type\":\"submit\"", line);
@@ -24,7 +24,7 @@ public sealed class BridgeQueryIdContractTests {
         Assert.Equal(BridgeReadResult.Event, result);
         Assert.Null(diagnostic);
         var started = Assert.IsType<BridgeEvent.TurnStarted>(@event);
-        Assert.Equal("q-2", started.QueryId);
+        Assert.Equal(QueryId.From("q-2"), started.QueryId);
     }
 
     [Fact]

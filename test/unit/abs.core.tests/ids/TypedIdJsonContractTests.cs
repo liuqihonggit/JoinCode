@@ -467,6 +467,49 @@ public sealed class TypedIdJsonContractTests {
         parsed.Should().Be(SandboxId.From("sb-2"));
         SandboxId.From("sb-3").ToString().Should().Be("sb-3");
     }
+
+    internal sealed record QueryRef {
+        public QueryId QueryId { get; init; } = QueryId.Empty;
+        public QueryId? OptionalQueryId { get; init; }
+    }
+
+    [Fact]
+    public void QueryId_Serializes_AsBareString() {
+        var dto = new QueryRef { QueryId = QueryId.From("q-abc"), OptionalQueryId = null };
+        var json = JsonSerializer.Serialize(dto, PaneIdTestJsonContext.Default.QueryRef);
+        json.Should().Be("""{"queryId":"q-abc","optionalQueryId":null}""");
+    }
+
+    [Fact]
+    public void QueryId_Deserializes_FromBareString() {
+        var dto = JsonSerializer.Deserialize("""{"queryId":"q-1","optionalQueryId":"q-2"}""", PaneIdTestJsonContext.Default.QueryRef);
+        dto.Should().NotBeNull();
+        dto.QueryId.Should().Be(QueryId.From("q-1"));
+        dto.OptionalQueryId.Should().Be(QueryId.From("q-2"));
+        var absent = JsonSerializer.Deserialize("""{"queryId":"  ","optionalQueryId":null}""", PaneIdTestJsonContext.Default.QueryRef);
+        absent!.QueryId.Should().Be(QueryId.Empty);
+        absent.OptionalQueryId.Should().BeNull();
+    }
+
+    [Fact]
+    public void QueryId_NonStringJson_Throws() {
+        var nonString = () => JsonSerializer.Deserialize("""{"queryId":123}""", PaneIdTestJsonContext.Default.QueryRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void QueryId_FromParseTryParse_NormalizesBlank() {
+        QueryId.From(null).Should().Be(QueryId.Empty);
+        QueryId.From(" ").Should().Be(QueryId.Empty);
+        QueryId.Parse("q-x").ToString().Should().Be("q-x");
+        var parseBlank = () => QueryId.Parse(" ");
+        parseBlank.Should().Throw<ArgumentException>();
+        QueryId.TryParse(null, out _).Should().BeFalse();
+        QueryId.TryParse(" ", out _).Should().BeFalse();
+        QueryId.TryParse("q-y", out var parsed).Should().BeTrue();
+        parsed.Should().Be(QueryId.From("q-y"));
+        QueryId.New().Value.Should().StartWith("q-");
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -482,4 +525,5 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.ToolUseRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.ToolCallRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.SandboxRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.QueryRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

@@ -73,7 +73,7 @@ public interface IEventConsumer {
     /// <param name="agentType">代理类型（组头同型拼接 + 八色取色键）</param>
     /// <param name="description">任务描述（状态行括号段）</param>
     /// <param name="role">代理角色（executor/researcher/planner 等）；null = 未提供</param>
-    void OnSubagentStarted(string subagentId, string agentType, string description, string? role = null) { }
+    void OnSubagentStarted(AgentId subagentId, string agentType, string description, string? role = null) { }
 
     /// <summary>
     /// 子代理工具活动（DSG041 批1 — Started 与 Finished 间的过程事件；默认空实现）
@@ -82,7 +82,7 @@ public interface IEventConsumer {
     /// <param name="toolName">工具名</param>
     /// <param name="summary">活动摘要（参数/结果/进度文本）</param>
     /// <param name="tokenGain">令牌增量（批2 通道接通后填充真实值；批1 恒 0）</param>
-    void OnSubagentToolUse(string subagentId, string toolName, string summary, int tokenGain) { }
+    void OnSubagentToolUse(AgentId subagentId, string toolName, string summary, int tokenGain) { }
 
     /// <summary>
     /// 子代理完成（DSG041 批1 — 终态定格；默认空实现）
@@ -94,7 +94,7 @@ public interface IEventConsumer {
     /// 0 = 无 usage 数据（FinalizePending 等兜底路径），消费方保持原累计值）</param>
     /// <param name="usage">子代理完整 token 用量（含 prompt/completion/cache_read/cache_creation/reasoning）；
     /// null = 无 usage 数据。NDJSON 消费方可据此显示子代理 token 详情</param>
-    void OnSubagentFinished(string subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) { }
+    void OnSubagentFinished(AgentId subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) { }
 
     /// <summary>
     /// 上下文窗口余量上报（M8-7 — 每回合 Done 后消费侧 footer 告警显示；默认空实现，

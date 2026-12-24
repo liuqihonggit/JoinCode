@@ -255,13 +255,13 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>子代理启动</summary>
-    public void OnSubagentStarted(string subagentId, string agentType, string description, string? role = null) { }
+    public void OnSubagentStarted(AgentId subagentId, string agentType, string description, string? role = null) { }
 
     /// <summary>子代理工具活动</summary>
-    public void OnSubagentToolUse(string subagentId, string toolName, string summary, int tokenGain) { }
+    public void OnSubagentToolUse(AgentId subagentId, string toolName, string summary, int tokenGain) { }
 
     /// <summary>子代理完成</summary>
-    public void OnSubagentFinished(string subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) { }
+    public void OnSubagentFinished(AgentId subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) { }
 
     /// <summary>上下文窗口余量</summary>
     public void OnContextUsage(int promptTokens, int contextWindowTokens, int percentLeft) { }

@@ -48,9 +48,9 @@ public sealed class InProcessEventConsumerTests
     {
         var consumer = new InProcessEventConsumer();
 
-        consumer.OnSubagentStarted("agent-1", "explore", "搜索渲染链");
-        consumer.OnSubagentToolUse("agent-1", "Grep", "命中 3 处", 120);
-        consumer.OnSubagentFinished("agent-1", isError: false, tokenTotal: 350);
+        consumer.OnSubagentStarted(AgentId.From("agent-1"), "explore", "搜索渲染链");
+        consumer.OnSubagentToolUse(AgentId.From("agent-1"), "Grep", "命中 3 处", 120);
+        consumer.OnSubagentFinished(AgentId.From("agent-1"), isError: false, tokenTotal: 350);
 
         var events = consumer.DrainEvents();
         Assert.Equal(3, events.Count);

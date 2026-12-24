@@ -19,9 +19,9 @@ public sealed class BridgeEventConsumerTests {
     public void SubagentCallbacks_EmitSubagentEventLines() {
         var (consumer, @out) = Create();
 
-        consumer.OnSubagentStarted("agent-1", "explore", "搜索渲染链");
-        consumer.OnSubagentToolUse("agent-1", "Grep", "命中 3 处", 120);
-        consumer.OnSubagentFinished("agent-1", isError: false, tokenTotal: 1250);
+        consumer.OnSubagentStarted(AgentId.From("agent-1"), "explore", "搜索渲染链");
+        consumer.OnSubagentToolUse(AgentId.From("agent-1"), "Grep", "命中 3 处", 120);
+        consumer.OnSubagentFinished(AgentId.From("agent-1"), isError: false, tokenTotal: 1250);
 
         Assert.Equal(
             "{\"type\":\"subagent_started\",\"subagentId\":\"agent-1\",\"agentType\":\"explore\",\"description\":\"搜索渲染链\"}\n" +

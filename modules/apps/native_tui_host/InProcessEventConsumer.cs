@@ -169,18 +169,18 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
 
     /// <summary>子代理启动 → SubagentStarted（DSG041 批4 — 显式实现：DIM 默认实现经类类型调用不可见；
     /// ReplBridgeDriver 路由已就绪，分组渲染零改动验收面）。</summary>
-    public void OnSubagentStarted(string subagentId, string agentType, string description, string? role = null) {
-        WriteEvent(new BridgeEvent.SubagentStarted(subagentId, agentType, description));
+    public void OnSubagentStarted(AgentId subagentId, string agentType, string description, string? role = null) {
+        WriteEvent(new BridgeEvent.SubagentStarted(subagentId.Value, agentType, description));
     }
 
     /// <summary>子代理工具活动 → SubagentToolUse（原地更新组条目 + 活动日志环形缓冲）。</summary>
-    public void OnSubagentToolUse(string subagentId, string toolName, string summary, int tokenGain) {
-        WriteEvent(new BridgeEvent.SubagentToolUse(subagentId, toolName, summary, tokenGain));
+    public void OnSubagentToolUse(AgentId subagentId, string toolName, string summary, int tokenGain) {
+        WriteEvent(new BridgeEvent.SubagentToolUse(subagentId.Value, toolName, summary, tokenGain));
     }
 
     /// <summary>子代理完成 → SubagentFinished（条目定格，isError 聚合组头 ● 红；tokenTotal 完成态权威校正）。</summary>
-    public void OnSubagentFinished(string subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) {
-        WriteEvent(new BridgeEvent.SubagentFinished(subagentId, isError, tokenTotal));
+    public void OnSubagentFinished(AgentId subagentId, bool isError, int tokenTotal, TokenUsage? usage = null) {
+        WriteEvent(new BridgeEvent.SubagentFinished(subagentId.Value, isError, tokenTotal));
     }
 
     /// <summary>上下文余量 → ContextUsage（M8-7 TASK064 P1 — 引擎回调三参直传内存事件；

@@ -27,23 +27,23 @@
 
 P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字抄入本文档）：
 
-- `artifacts/bin/JccAuditCli/Debug/net10.0/jcc-audit.exe audit build/sln/JoinCode.slnx --fast --filter JCC7001 --format json --output .xxx/logs/deadcode/baseline-jcc7001.json`
-- 同口径跑 `JCC7002`、`JCC7003`。
+- `artifacts/bin/JccAuditCli/Debug/net10.0/jcc-audit.exe audit build/sln/JoinCode.slnx --fast --filter JCC7001 --analyzer-dir artifacts/bin/AotSafety.Generator/Debug/netstandard2.0 --format json --output .xxx/logs/deadcode/baseline-jcc7001.json`
+- 同口径跑 `JCC7002`、`JCC7003`。（自动搜索找不到 `artifacts` 下的分析器目录，须显式 `--analyzer-dir`。）
 - 记录：各规则条数、耗时、项目数。
 
 | 基线项 | 数字 | 命令/证据路径 |
 |---|---|---|
-| JCC7001 条数 | 待填 | `.xxx/logs/deadcode/baseline-jcc7001.json` |
-| JCC7002 条数 | 待填 | `.xxx/logs/deadcode/baseline-jcc7002.json` |
-| JCC7003 条数 | 待填 | `.xxx/logs/deadcode/baseline-jcc7003.json` |
-| 全仓分析耗时 | 待填 | 同上命令的计时 |
+| JCC7001 条数 | 393（216 项目，111.6s） | `.xxx/logs/deadcode/baseline-jcc7001.json` |
+| JCC7002 条数 | 247（216 项目，107.8s） | `.xxx/logs/deadcode/baseline-jcc7002.json` |
+| JCC7003 条数 | 1（216 项目，93.7s） | `.xxx/logs/deadcode/baseline-jcc7003.json` |
+| 全仓分析耗时 | 111.6s / 107.8s / 93.7s（三次） | 各 baseline `*.stdout.log` 末行 |
 
 ## 3. 关键设计决定（先定，后写代码）
 
 | 决定 | 内容 |
 |---|---|
 | 唯一宿主 | 全部死代码检测集中到 `non_deliverables_tools/jcc_audit_ast_cli`（`jcc-audit.exe`）；不新建 exe、不加 `jcc-tool-*` 轻量依赖墙 |
-| 长期规则落 ADR | P0 先落 1 篇 ADR：全仓死代码审计只由 `jcc-audit` 外部 CLI 承载；分析器只做编译内提示；`jcc-audit` 非 AOT 事实登记（编号开工时按 `Verify-AdrNumbering.py` 取） |
+| 长期规则落 ADR | 已落 [ADR 0250](../../implemented/adr/engineering_ci_test/0250-dead-code-audit-single-host-cli.md)：全仓死代码审计只由 `jcc-audit` 外部 CLI 承载；分析器只做编译内提示；`jcc-audit` 非 AOT 事实登记 |
 | 根清单（唯一来源） | `roots.yaml`：`entry`（Main/宿主/ModuleInitializer）· `contract`（`JccApiVisibility=public` 项目的 public/protected、声明契约）· `assembly`（`resources/composition/services/*.yaml`、`node.yaml`、`[McpTool]`、`[DynamicDependency]`、`JsonContext`）· `test`（仅测试可达单列） |
 | 接口/虚分派 | 按实例化点（`new`/工厂/YAML 装配/DI 注册）做 RTA，不采用“接口所有实现都活”（CHA）；无实例化点的实现是候选死代码或漏注册缺陷 |
 | 三态输出 | `dead`（确定不可达）/ `test-only`（仅测试可达）/ `uncertain`（契约或动态存疑）；每项附 reason + 保护根或到根的路径；`protected` 不入报告 |
@@ -56,9 +56,9 @@ P0 需执行并原样记录（输出写 `.xxx/logs/deadcode/`，命令与数字�
 
 ### P0 文档与基线（不改行为）
 
-- [ ] 新增 1 篇 ADR（见 §3“长期规则落 ADR”），门禁通过。
-- [ ] 跑 §2 三条基线命令，数字与耗时抄入 §2。
-- [ ] 建最小夹具仓库 `.xxx/deadcode-accept/fixtures/`，覆盖 10 类：死 private 方法、互调用死环（A↔B）、接口实现无实例化点、接口实现经 YAML 装配、public 边界成员、仅测试可达、`[DynamicDependency]` 标记、泛型方法调用、显式接口实现、事件处理器。
+- [x] 新增 1 篇 ADR（ADR 0250），门禁通过。
+- [x] 跑 §2 三条基线命令，数字与耗时抄入 §2（393 / 247 / 1，216 项目）。
+- [x] 建最小夹具仓库 `.xxx/deadcode-accept/fixtures/`（`FixtureApp` + `FixtureTests` + `roots.yaml`，覆盖 10 类，`dotnet build` 0 警告 0 错误）。
 - 退出判据：ADR 落盘且相关门禁 exit 0；基线数字有原样证据；夹具可编译。
 
 ### P1 CLI 骨架与契约（jcc-audit 内）

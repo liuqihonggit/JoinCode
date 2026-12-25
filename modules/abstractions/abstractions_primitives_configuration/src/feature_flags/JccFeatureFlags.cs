@@ -179,6 +179,20 @@ public static class JccFeatureFlags {
 
     /// <summary>后台任务接近预算软提示（默认启用；关闭只记预算不注入提示，TASK366）。</summary>
     public static bool ToolTaskBudgetNoticeEnabled => IsEnabled(JccFeatureFlag.ToolTaskBudgetNotice);
+    /// <summary>蜂群编队总开关（默认关闭；关闭时 7 个 swarm_* 工具 fail-closed，DSG080）。</summary>
+    public static bool SwarmFormationEnabled => IsEnabled(JccFeatureFlag.SwarmFormation);
+
+    /// <summary>蜂群影子模式（默认启用；只校验并落 Shadow 记录，不跑蜂不发终态事件，DSG080）。</summary>
+    public static bool SwarmFormationShadowEnabled => IsEnabled(JccFeatureFlag.SwarmFormationShadow);
+
+    /// <summary>蜂群工具与角色隔离守卫（默认启用；关闭回退旧行为，DSG080）。</summary>
+    public static bool SwarmFormationRoleIsolationEnabled => IsEnabled(JccFeatureFlag.SwarmFormationRoleIsolation);
+
+    /// <summary>蜜蜂禁编译守卫（默认启用；关闭回退旧行为，DSG080）。</summary>
+    public static bool SwarmFormationBeeBuildDenyEnabled => IsEnabled(JccFeatureFlag.SwarmFormationBeeBuildDeny);
+
+    /// <summary>蜂群模型透传（默认关闭；开启后 spec/节点 model 生效，DSG080）。</summary>
+    public static bool SwarmFormationModelEnabled => IsEnabled(JccFeatureFlag.SwarmFormationModel);
 
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>

@@ -183,4 +183,18 @@ public enum JccFeatureFlag {
 
     /// <summary>后台任务接近预算软提示（<c>JCC_TOOL_TASK_BUDGET_NOTICE</c>，未设置=启用；挂在 ToolTaskBudget 下，关闭只记预算不注入提示，TASK366）。</summary>
     ToolTaskBudgetNotice,
+    /// <summary>蜂群编队总开关（<c>JCC_SWARM_FORMATION</c>，默认关闭；关闭时 7 个 swarm_* 工具 fail-closed，DSG080）。</summary>
+    SwarmFormation,
+
+    /// <summary>蜂群影子模式（<c>JCC_SWARM_FORMATION_SHADOW</c>，默认启用；只校验并落 Shadow 记录，不跑蜂不发终态事件，DSG080）。</summary>
+    SwarmFormationShadow,
+
+    /// <summary>蜂群工具与角色隔离守卫（<c>JCC_SWARM_FORMATION_ROLE_ISOLATION</c>，默认启用；关闭回退旧行为，DSG080）。</summary>
+    SwarmFormationRoleIsolation,
+
+    /// <summary>蜜蜂禁编译守卫（<c>JCC_SWARM_FORMATION_BEE_BUILD_DENY</c>，默认启用；关闭回退旧行为，DSG080）。</summary>
+    SwarmFormationBeeBuildDeny,
+
+    /// <summary>蜂群模型透传（<c>JCC_SWARM_FORMATION_MODEL</c>，默认关闭；开启后 spec/节点 model 生效，DSG080）。</summary>
+    SwarmFormationModel,
 }

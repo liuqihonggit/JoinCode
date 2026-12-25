@@ -428,3 +428,96 @@ flags:
     fail_safe: true
     group: behavior
     description: "后台任务接近预算软提示（关闭只记预算不注入提示，TASK366）"
+  - key: SwarmFormation
+    env: JCC_SWARM_FORMATION
+    type: bool
+    default: false
+    fail_safe: false
+    group: behavior
+    description: "蜂群编队总开关（默认关闭；开启后主代理可用 7 个 swarm_* 控制工具，关闭时工具 fail-closed，DSG080）"
+  - key: SwarmFormationShadow
+    parent: SwarmFormation
+    env: JCC_SWARM_FORMATION_SHADOW
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "蜂群影子模式（默认开；只校验并落 Shadow 记录返回 shadow=true，不跑蜂不发终态事件，DSG080）"
+  - key: SwarmFormationRoleIsolation
+    parent: SwarmFormation
+    env: JCC_SWARM_FORMATION_ROLE_ISOLATION
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "蜂群工具与角色隔离守卫（关闭回退旧行为；ctl 硬扣除不随开关放开，DSG080）"
+  - key: SwarmFormationBeeBuildDeny
+    parent: SwarmFormation
+    env: JCC_SWARM_FORMATION_BEE_BUILD_DENY
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "蜜蜂禁编译守卫（默认开；关闭回退旧行为且保留编译队列兜底，DSG080）"
+  - key: SwarmFormationModel
+    parent: SwarmFormation
+    env: JCC_SWARM_FORMATION_MODEL
+    type: bool
+    default: false
+    fail_safe: false
+    group: behavior
+    description: "蜂群模型透传（默认关；开启后 AtomicTaskSpec.model / 节点 model 生效，JCC_SUBAGENT_MODEL 优先，DSG080）"
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+<<<<<<< HEAD
+    description: "沙箱执行超时兜底防护总开关（默认启用；关闭回退改造前「超时只告知不兜底」语义，TASK366）"
+  - key: SandboxTimeoutAutoStop
+    parent: SandboxTimeoutGuard
+    env: JCC_SANDBOX_TIMEOUT_AUTO_STOP
+=======
+    description: "蜂群影子模式（默认开；只校验并落 Shadow 记录返回 shadow=true，不跑蜂不发终态事件，DSG080）"
+  - key: SwarmFormationRoleIsolation
+    parent: SwarmFormation
+    env: JCC_SWARM_FORMATION_ROLE_ISOLATION
+>>>>>>> bf6076653 (feat: 登记蜂群编队开关与参数 | 决策: SwarmFormation 默认关闭并配四级子开关，参数由SwarmFormationOptionsCatalog读取)
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+<<<<<<< HEAD
+    description: "沙箱超时后等待 AI 决策的宽限期到期自动终止（关闭则超时后一直等 AI 决策，TASK366）"
+  - key: ToolTaskBudget
+    env: JCC_TOOL_TASK_BUDGET
+=======
+    description: "蜂群工具与角色隔离守卫（关闭回退旧行为；ctl 硬扣除不随开关放开，DSG080）"
+  - key: SwarmFormationBeeBuildDeny
+    parent: SwarmFormation
+    env: JCC_SWARM_FORMATION_BEE_BUILD_DENY
+>>>>>>> bf6076653 (feat: 登记蜂群编队开关与参数 | 决策: SwarmFormation 默认关闭并配四级子开关，参数由SwarmFormationOptionsCatalog读取)
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+<<<<<<< HEAD
+    description: "后台任务运行时长预算总开关（默认启用；关闭后摘要不再带预算提示，TASK366）"
+  - key: ToolTaskBudgetNotice
+    parent: ToolTaskBudget
+    env: JCC_TOOL_TASK_BUDGET_NOTICE
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "后台任务接近预算软提示（关闭只记预算不注入提示，TASK366）"
+=======
+    description: "蜜蜂禁编译守卫（默认开；关闭回退旧行为且保留编译队列兜底，DSG080）"
+  - key: SwarmFormationModel
+    parent: SwarmFormation
+    env: JCC_SWARM_FORMATION_MODEL
+    type: bool
+    default: false
+    fail_safe: false
+    group: behavior
+    description: "蜂群模型透传（默认关；开启后 AtomicTaskSpec.model / 节点 model 生效，JCC_SUBAGENT_MODEL 优先，DSG080）"
+>>>>>>> bf6076653 (feat: 登记蜂群编队开关与参数 | 决策: SwarmFormation 默认关闭并配四级子开关，参数由SwarmFormationOptionsCatalog读取)

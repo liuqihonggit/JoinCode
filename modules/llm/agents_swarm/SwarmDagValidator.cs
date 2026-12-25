@@ -231,7 +231,7 @@ public static class SwarmDagValidator {
 
 /// <summary>蜂群路径边界匹配器 — 支持 glob（<c>**</c>/<c>*</c>/<c>?</c>）与目录前缀语义。</summary>
 public static class SwarmPathMatcher {
-    private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan RegexTimeout = FeatureFlagCatalog.GetTimeSpan("SwarmFormation.RegexTimeoutMs");
 
     /// <summary>归一化路径模式：统一斜杠、去 <c>./</c> 前缀与尾斜杠。</summary>
     public static string Normalize(string pattern) {

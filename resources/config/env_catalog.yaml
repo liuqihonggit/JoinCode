@@ -687,3 +687,15 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "项目记忆索引软提醒 UTF-8 字节上限（默认 25600≈25KB；超过时注入附带精简提醒，不阻断写入）。"
+  - name: JCC_SWARM_FORMATION
+    category: "工具与外围"
+    audience: user
+    description: "蜂群编队总开关（默认关闭；开启后主代理可用 7 个 swarm_* 控制工具，关闭时工具 fail-closed）。"
+  - name: JCC_SWARM_FORMATION_ROLE_ISOLATION
+    category: "工具与外围"
+    audience: user
+    description: "蜂群工具与角色隔离守卫（默认启用；挂在 SwarmFormation 下，关闭回退旧行为）。"
+  - name: JCC_SWARM_FORMATION_BEE_BUILD_DENY
+    category: "工具与外围"
+    audience: user
+    description: "蜜蜂禁编译守卫（默认启用；挂在 SwarmFormation 下，关闭回退旧行为且保留编译队列兜底）。"

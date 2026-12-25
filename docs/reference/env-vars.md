@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **171** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **174** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -151,6 +151,9 @@
 | `JCC_STREAM_IDLE_TIMEOUT_MS` | 模型与供应商 | 用户 | 流式响应空闲超时毫秒数。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
 | `JCC_SUBAGENT_MODEL` | 模型与供应商 | 用户 | 子代理使用的模型覆盖。 | `modules/cognition/prompts/core/SystemPromptProviderOptions.cs`, `modules/llm/agents_spawn/unified/ContextSetupMiddleware.cs` |
 | `JCC_SUBPROCESS_ENV_SCRUB` | 沙箱与安全 | 用户 | 清理子进程环境变量（敏感信息隔离）。 | `modules/cognition/hands_shell/shell/services/SubprocessEnvCleaner.cs` |
+| `JCC_SWARM_FORMATION` | 工具与外围 | 用户 | 蜂群编队总开关（默认关闭；开启后主代理可用 7 个 swarm_* 控制工具，关闭时工具 fail-closed）。 | `modules/cognition/hands_tool_handlers_tests/defense/SwarmBoundaryGuardTests.cs`, `modules/guard/guard_hooks_tests/execution/interception/SwarmBeeBuildGuardTests.cs`, `modules/llm/agents_tests/agents/core/context_setup/SwarmFormationGuardMiddlewareTests.cs` 等 4 处 |
+| `JCC_SWARM_FORMATION_BEE_BUILD_DENY` | 工具与外围 | 用户 | 蜜蜂禁编译守卫（默认启用；挂在 SwarmFormation 下，关闭回退旧行为且保留编译队列兜底）。 | `modules/guard/guard_hooks_tests/execution/interception/SwarmBeeBuildGuardTests.cs` |
+| `JCC_SWARM_FORMATION_ROLE_ISOLATION` | 工具与外围 | 用户 | 蜂群工具与角色隔离守卫（默认启用；挂在 SwarmFormation 下，关闭回退旧行为）。 | `modules/mcp/mcp_tool_dispatch_tests/handlers/SwarmToolHandlersTests.cs` |
 | `JCC_TEAM_ROUND_ROBIN` | 测试与故障注入 | 测试 | 团队轮转调度测试开关。 | `modules/llm/agents_tests/agents/coordinator/agent_tests/MeetingAssemblerTests.cs` |
 | `JCC_TEAM_WATERLINE` | 运行时与会话 | 用户 | 团队并发水位/阈值配置。 | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
 | `JCC_TELEMETRY_ENABLED` | 遥测与诊断 | 用户 | 启用遥测采集。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |

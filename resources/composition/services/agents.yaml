@@ -156,6 +156,8 @@ parts:
   - id: service/IUnifiedSpawnMiddleware
     type: Core.Agents.ContextSetupMiddleware
   - id: service/IUnifiedSpawnMiddleware
+    type: Core.Agents.SwarmFormationGuardMiddleware
+  - id: service/IUnifiedSpawnMiddleware
     type: Core.Agents.DefinitionResolutionMiddleware
   - id: service/IUnifiedSpawnMiddleware
     type: Core.Agents.HookSetupMiddleware

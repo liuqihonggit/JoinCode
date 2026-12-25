@@ -4,6 +4,8 @@
 namespace: JoinCode.Pipelines
 assembly: JoinCode.Pipelines
 parts:
+  - key: command-guard-chain:swarm-bee-build-guard
+    type: Core.Hooks.Execution.Interception.Guards.SwarmBeeBuildGuard
   - key: command-guard-chain:git-commit-guard
     type: Core.Hooks.Execution.Interception.Guards.GitCommitGuard
   - key: command-guard-chain:drive-protection-guard
@@ -50,6 +52,8 @@ parts:
     factory: WriteRejectIdenticalStringsStepNodeFactory
   - key: write-defense-chain:resolve-sandbox
     factory: WriteResolveSandboxStepNodeFactory
+  - key: write-defense-chain:swarm-boundary-guard
+    factory: WriteSwarmBoundaryGuardStepNodeFactory
   - key: write-defense-chain:check-team-mem-secrets
     factory: WriteCheckTeamMemSecretsStepNodeFactory
   - key: write-defense-chain:guard-meta-memory

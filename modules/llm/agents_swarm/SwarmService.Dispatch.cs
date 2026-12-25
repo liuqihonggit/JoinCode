@@ -180,6 +180,15 @@ public sealed partial class SwarmService {
 
     private async Task CompleteNodeAsync(SwarmRecord record, SwarmBeeRecord node, AgentResult result, CancellationToken ct) {
         if (node.AgentId is { } agentId) await FillWorktreeInfoAsync(node, agentId, ct).ConfigureAwait(false);
+        var boundaryError = await AuditWorktreeBoundaryAsync(record, node, ct).ConfigureAwait(false);
+        if (boundaryError is not null) {
+            node.Status = SwarmBeeState.Failed;
+            node.Error = boundaryError;
+            await PublishEventAsync(record, SwarmEventKinds.BeeFailed, node.NodeId,
+                $"节点 {node.NodeId} 写边界审计未通过，拒绝合并：{boundaryError}", ct: ct).ConfigureAwait(false);
+            await TryFinalizeSwarmAsync(record, ct).ConfigureAwait(false);
+            return;
+        }
         var mergeError = await MergeWorktreeIfNeededAsync(node, ct).ConfigureAwait(false);
         if (mergeError is not null) {
             node.Status = SwarmBeeState.Failed;
@@ -213,6 +222,46 @@ public sealed partial class SwarmService {
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogWarning(ex, "[SWARM:BEE] 读取 worktree 会话失败: agent={AgentId}", agentId);
         }
+    }
+
+    /// <summary>
+    /// 节点收口 diff 审计 — 写蜂完成前检查 worktree 内相对 HEAD 的改动与未跟踪文件，
+    /// 任一文件越出节点有效 allowed_paths 或命中 forbidden_paths 即返回 <c>boundary_violation</c> 并拒绝合并。
+    /// 未启用进程服务或无 worktree 时跳过（只读蜂不审计）。
+    /// </summary>
+    private async Task<string?> AuditWorktreeBoundaryAsync(SwarmRecord record, SwarmBeeRecord node, CancellationToken ct) {
+        if (_processService is null || string.IsNullOrWhiteSpace(node.WorktreePath) || !SwarmDagValidator.IsWriteVariant(node.Variant))
+            return null;
+        var worktree = node.WorktreePath;
+        var tracked = await RunGitNameListAsync(worktree, ["-C", worktree, "diff", "--name-only", "HEAD"], ct).ConfigureAwait(false);
+        if (tracked.Error is not null) return tracked.Error;
+        var untracked = await RunGitNameListAsync(worktree, ["-C", worktree, "ls-files", "--others", "--exclude-standard"], ct).ConfigureAwait(false);
+        if (untracked.Error is not null) return untracked.Error;
+
+        var allowed = node.AllowedPaths.Count > 0 ? node.AllowedPaths : record.Spec.Boundaries.AllowedPaths;
+        var forbidden = record.Spec.Boundaries.ForbiddenPaths;
+        var violations = tracked.Files.Concat(untracked.Files)
+            .Select(SwarmPathMatcher.Normalize)
+            .Where(file => file.Length > 0 && !SwarmPathMatcher.IsPathAllowed(file, allowed, forbidden))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return violations.Count == 0 ? null : $"boundary_violation: {string.Join(", ", violations)}";
+    }
+
+    private async Task<(IReadOnlyList<string> Files, string? Error)> RunGitNameListAsync(
+        string worktree, IReadOnlyList<string> arguments, CancellationToken ct) {
+        if (_processService is null) return ([], null);
+        var result = await _processService.ExecuteAsync(new ProcessOptions {
+            FileName = "git",
+            ArgumentList = arguments,
+            WorkingDirectory = worktree,
+            TimeoutMs = 15000
+        }, ct).ConfigureAwait(false);
+        if (!result.Success)
+            return ([], $"boundary_audit_failed: git exit={result.ExitCode} {Truncate(result.StandardError.Trim(), 300)}");
+        var files = result.StandardOutput
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return (files, null);
     }
 
     private async Task<string?> MergeWorktreeIfNeededAsync(SwarmBeeRecord node, CancellationToken ct) {

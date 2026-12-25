@@ -15,7 +15,11 @@ public sealed class SwarmServiceTests {
         private int _seq;
         private int _disposed;
 
-        public Harness(SwarmFormationOptions? options = null) {
+        public Harness(
+            SwarmFormationOptions? options = null,
+            IAgentWorktreeManager? worktreeManager = null,
+            IWorktreeMergeService? mergeService = null,
+            IProcessService? processService = null) {
             Agents.Setup(a => a.SpawnAgentAsync(It.IsAny<AgentSpawnOptions>(), It.IsAny<CancellationToken>()))
                 .Returns((AgentSpawnOptions o, CancellationToken _) => {
                     Spawned.Add(o);
@@ -39,7 +43,7 @@ public sealed class SwarmServiceTests {
                     WakeTexts.Enqueue(text);
                     return Task.FromResult(WakeOutcome.StartedTurn);
                 });
-            Service = new SwarmService(Agents.Object, Fs, Waker.Object, options: options);
+            Service = new SwarmService(Agents.Object, Fs, Waker.Object, worktreeManager, mergeService, processService, options: options);
         }
 
         public SwarmService Service { get; }
@@ -306,5 +310,85 @@ public sealed class SwarmServiceTests {
 
         var second = await h.Service.WaitAsync(TestSession, [submitted.SwarmId], 0);
         Assert.Empty(second.Events);
+    }
+
+    [Fact]
+    public async Task Worktree_OutOfBoundaryDiff_FailsNodeAndSkipsMerge() {
+        var repoRoot = Path.Combine(Path.GetTempPath(), "swarm-repo");
+        var worktree = new Mock<IAgentWorktreeManager>();
+        worktree.SetupGet(w => w.IsWorktreeIsolationEnabled).Returns(true);
+        worktree.Setup(w => w.GetWorktreeSessionAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((AgentId id, CancellationToken _) => new AgentWorktreeSession {
+                AgentId = id,
+                OriginalCwd = repoRoot,
+                GitRootPath = repoRoot,
+                WorktreePath = Path.Combine(repoRoot, "wt", id.Value),
+                BranchName = $"worktree-{id.Value}",
+                CreatedAt = DateTime.UtcNow
+            });
+        var merge = new Mock<IWorktreeMergeService>();
+        var process = new Mock<IProcessService>();
+        process.Setup(p => p.ExecuteAsync(It.IsAny<ProcessOptions>(), It.IsAny<CancellationToken>()))
+            .Returns((ProcessOptions o, CancellationToken _) => Task.FromResult(new ProcessResult {
+                ExitCode = 0,
+                StandardOutput = o.ArgumentList.Contains("ls-files")
+                    ? "docs/leak.md\n"
+                    : "modules/llm/agents_swarm/impl/ok.cs\n",
+                StandardError = string.Empty,
+                ExecutionTime = TimeSpan.Zero
+            }));
+        await using var h = new Harness(worktreeManager: worktree.Object, mergeService: merge.Object, processService: process.Object);
+
+        var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
+        Assert.True(submitted.Accepted, submitted.Message);
+        h.Complete("agent-1", "done");
+
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
+        var record = await h.Service.GetAsync(submitted.SwarmId);
+        Assert.NotNull(record);
+        Assert.Equal(SwarmBeeState.Failed, record.Nodes[0].Status);
+        Assert.Contains("boundary_violation", record.Nodes[0].Error);
+        Assert.Contains("docs/leak.md", record.Nodes[0].Error);
+        merge.Verify(m => m.MergeToTargetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<WorktreeMergeStrategy>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Worktree_MergeConflict_FailsNodeAsMergeConflict() {
+        var repoRoot = Path.Combine(Path.GetTempPath(), "swarm-repo");
+        var worktree = new Mock<IAgentWorktreeManager>();
+        worktree.SetupGet(w => w.IsWorktreeIsolationEnabled).Returns(true);
+        worktree.Setup(w => w.GetWorktreeSessionAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((AgentId id, CancellationToken _) => new AgentWorktreeSession {
+                AgentId = id,
+                OriginalCwd = repoRoot,
+                GitRootPath = repoRoot,
+                WorktreePath = Path.Combine(repoRoot, "wt", id.Value),
+                BranchName = $"worktree-{id.Value}",
+                CreatedAt = DateTime.UtcNow
+            });
+        var merge = new Mock<IWorktreeMergeService>();
+        merge.Setup(m => m.MergeToTargetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<WorktreeMergeStrategy>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new WorktreeMergeResult {
+                SourceWorktreePath = "s",
+                TargetWorktreePath = "t",
+                IsSuccess = false,
+                HadConflicts = true,
+                Error = "conflict",
+                ConflictFiles = ["modules/llm/agents_swarm/impl/ok.cs"]
+            });
+        var process = new Mock<IProcessService>();
+        process.Setup(p => p.ExecuteAsync(It.IsAny<ProcessOptions>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProcessResult { ExitCode = 0, StandardOutput = string.Empty, StandardError = string.Empty, ExecutionTime = TimeSpan.Zero });
+        await using var h = new Harness(worktreeManager: worktree.Object, mergeService: merge.Object, processService: process.Object);
+
+        var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
+        Assert.True(submitted.Accepted, submitted.Message);
+        h.Complete("agent-1", "done");
+
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
+        var record = await h.Service.GetAsync(submitted.SwarmId);
+        Assert.NotNull(record);
+        Assert.Equal(SwarmBeeState.Failed, record.Nodes[0].Status);
+        Assert.Contains("merge_conflict", record.Nodes[0].Error);
     }
 }

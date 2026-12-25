@@ -11,6 +11,7 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
     private readonly IAgentWaker? _waker;
     private readonly IAgentWorktreeManager? _worktreeManager;
     private readonly IWorktreeMergeService? _mergeService;
+    private readonly IProcessService? _processService;
     private readonly IClockService _clock;
     private readonly ILogger<SwarmService>? _logger;
     private readonly SwarmFormationOptions _options;
@@ -32,6 +33,7 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
         IAgentWaker? waker = null,
         IAgentWorktreeManager? worktreeManager = null,
         IWorktreeMergeService? mergeService = null,
+        IProcessService? processService = null,
         SwarmFormationOptions? options = null,
         ILogger<SwarmService>? logger = null,
         IClockService? clock = null) {
@@ -40,6 +42,7 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
         _waker = waker;
         _worktreeManager = worktreeManager;
         _mergeService = mergeService;
+        _processService = processService;
         _options = options ?? SwarmFormationOptionsCatalog.Load();
         _logger = logger;
         _clock = clock ?? SystemClockService.Instance;

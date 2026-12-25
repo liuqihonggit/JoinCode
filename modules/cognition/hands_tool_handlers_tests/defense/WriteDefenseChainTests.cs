@@ -45,23 +45,23 @@ public class WriteDefenseChainTests {
         var service = CreateService();
 
         Assert.Equal(
-            ["reject-unc-path", "reject-platform-path", "resolve-sandbox", "check-team-mem-secrets", "guard-meta-memory", "require-read-before-write", "guard-stale-write", "backup-before-write"],
+            ["reject-unc-path", "reject-platform-path", "resolve-sandbox", "swarm-boundary-guard", "check-team-mem-secrets", "guard-meta-memory", "require-read-before-write", "guard-stale-write", "backup-before-write"],
             service.GetChainStepIds(WriteDefenseOperation.FileWrite));
         Assert.Equal(
             [
                 "reject-unc-path", "reject-platform-path", "reject-notebook-edit", "reject-identical-strings", "resolve-sandbox",
-                "check-team-mem-secrets", "guard-meta-memory", "validate-settings-edit", "validate-keyword-sections-edit",
+                "swarm-boundary-guard", "check-team-mem-secrets", "guard-meta-memory", "validate-settings-edit", "validate-keyword-sections-edit",
                 "validate-doctor-agent-edit", "require-read-before-write", "guard-stale-write", "backup-before-write"
             ],
             service.GetChainStepIds(WriteDefenseOperation.FileEdit));
         Assert.Equal(
-            ["reject-unc-path", "reject-platform-path", "reject-notebook-edit", "resolve-sandbox", "guard-meta-memory", "require-read-before-write", "guard-stale-write", "backup-before-write"],
+            ["reject-unc-path", "reject-platform-path", "reject-notebook-edit", "resolve-sandbox", "swarm-boundary-guard", "guard-meta-memory", "require-read-before-write", "guard-stale-write", "backup-before-write"],
             service.GetChainStepIds(WriteDefenseOperation.FileDeleteLines));
         Assert.Equal(
-            ["reject-unc-path", "reject-platform-path", "reject-notebook-edit", "resolve-sandbox", "check-team-mem-secrets", "guard-meta-memory", "require-read-before-write", "guard-stale-write", "backup-before-write"],
+            ["reject-unc-path", "reject-platform-path", "reject-notebook-edit", "resolve-sandbox", "swarm-boundary-guard", "check-team-mem-secrets", "guard-meta-memory", "require-read-before-write", "guard-stale-write", "backup-before-write"],
             service.GetChainStepIds(WriteDefenseOperation.FileBatchEdit));
         Assert.Equal(
-            ["reject-unc-path", "reject-platform-path", "resolve-sandbox", "guard-meta-memory"],
+            ["reject-unc-path", "reject-platform-path", "resolve-sandbox", "swarm-boundary-guard", "guard-meta-memory"],
             service.GetChainStepIds(WriteDefenseOperation.FileDelete));
         Assert.Equal(
             ["reject-platform-path", "backup-before-write"],

@@ -19,6 +19,7 @@ version: 1
 lists:
   # 命令守卫链 — CommandInterceptionDispatcher 依次询问，先给出结论的赢
   command_guards:
+    - SwarmBeeBuildGuard
     - GitCommitGuard
     - DriveProtectionGuard
     - CmdIndirectCallGuard

@@ -19,6 +19,7 @@ public sealed class WriteDefenseService {
         "reject-notebook-edit",
         "reject-identical-strings",
         "resolve-sandbox",
+        "swarm-boundary-guard",
         "check-team-mem-secrets",
         "guard-meta-memory",
         "validate-settings-edit",
@@ -82,6 +83,7 @@ public sealed class WriteDefenseService {
             ["reject-notebook-edit"] = new("reject-notebook-edit", RejectNotebookEdit),
             ["reject-identical-strings"] = new("reject-identical-strings", RejectIdenticalStrings),
             ["resolve-sandbox"] = new("resolve-sandbox", ResolveSandboxAsync),
+            ["swarm-boundary-guard"] = new("swarm-boundary-guard", GuardSwarmBoundary),
             ["check-team-mem-secrets"] = new("check-team-mem-secrets", CheckTeamMemSecrets),
             ["guard-meta-memory"] = new("guard-meta-memory", GuardMetaMemory),
             ["validate-settings-edit"] = new("validate-settings-edit", ValidateSettingsEditAsync),
@@ -309,6 +311,45 @@ public sealed class WriteDefenseService {
                 ["使用沙箱范围内的路径。"]);
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
+    }
+
+    /// <summary>
+    /// 蜂群写边界守卫 — 当前代理为蜜蜂时，按 worktree/工作区根归一化目标路径，
+    /// 落在 <c>forbidden_paths</c> 或不在 <c>allowed_paths</c> 内即拒绝（DSG080）。
+    /// 非蜜蜂或总开关关闭时直接放行。
+    /// </summary>
+    /// <param name="ctx">写入防御上下文（需已执行 resolve-sandbox）</param>
+    /// <param name="ct">取消令牌</param>
+    /// <returns>拒绝诊断；通过时返回 null</returns>
+    public ValueTask<ToolResult?> GuardSwarmBoundary(WriteDefenseContext ctx, CancellationToken ct) {
+        if (!JccFeatureFlags.SwarmFormationEnabled)
+            return ValueTask.FromResult<ToolResult?>(null);
+        var sub = JoinCode.Abstractions.Interfaces.SubAgentContext.Current;
+        var swarm = sub?.SwarmContext;
+        if (swarm is null)
+            return ValueTask.FromResult<ToolResult?>(null);
+
+        var root = sub?.WorktreePath ?? sub?.CwdOverride ?? _fs.GetCurrentDirectory();
+        var relative = Path.GetRelativePath(Path.GetFullPath(root), Path.GetFullPath(ctx.ResolvedPath)).Replace('\\', '/');
+        var escaped = relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative);
+        var allowed = swarm.Boundaries.AllowedPaths;
+        var forbidden = swarm.Boundaries.ForbiddenPaths;
+        if (!escaped && JoinCode.Abstractions.Models.Goal.SwarmPathMatcher.IsPathAllowed(relative, allowed, forbidden))
+            return ValueTask.FromResult<ToolResult?>(null);
+
+        var diag = ToolDiagnostic.Create(
+            "SwarmBoundaryDenied",
+            $"[BOUNDARY_DENIED] 写入路径越出蜂群节点边界: {relative}（allowed_paths={string.Join(",", allowed)}; forbidden_paths={string.Join(",", forbidden)}）。不要重试或绕过，请把该未完成项与原因写入最终结果，由蜂群汇总 DeferredScopeReport 回抛主代理。",
+            [
+                new DiagnosticDetail("path", relative),
+                new DiagnosticDetail("swarmId", swarm.SwarmId.Value),
+                new DiagnosticDetail("nodeId", swarm.NodeId),
+                new DiagnosticDetail("allowedPaths", string.Join(",", allowed)),
+                new DiagnosticDetail("forbiddenPaths", string.Join(",", forbidden)),
+            ],
+            ["仅修改 allowed_paths 内的文件。", "遇拒绝不要重试或绕过，在最终结果报告未完成项。"]);
+        return ValueTask.FromResult<ToolResult?>(
+            ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build());
     }
 
     /// <summary>

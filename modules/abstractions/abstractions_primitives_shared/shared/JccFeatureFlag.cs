@@ -171,4 +171,16 @@ public enum JccFeatureFlag {
 
     /// <summary>Dream 整合结果落盘到规范元记忆（<c>JCC_MEMORY_WIRING_DREAM_PERSIST</c>，未设置=启用；关闭只记录 DreamTurn 不落盘，TASK360）。</summary>
     MemoryWiringDreamPersist,
+
+    /// <summary>沙箱执行超时兜底防护总开关（<c>JCC_SANDBOX_TIMEOUT_GUARD</c>，未设置=启用；关闭回退改造前「超时只告知不兜底」，TASK366）。</summary>
+    SandboxTimeoutGuard,
+
+    /// <summary>沙箱超时后无人决策自动终止（<c>JCC_SANDBOX_TIMEOUT_AUTO_STOP</c>，未设置=启用；挂在 SandboxTimeoutGuard 下，关闭则超时后一直等 AI 决策，TASK366）。</summary>
+    SandboxTimeoutAutoStop,
+
+    /// <summary>后台任务运行时长预算总开关（<c>JCC_TOOL_TASK_BUDGET</c>，未设置=启用；关闭后摘要不再带预算提示，TASK366）。</summary>
+    ToolTaskBudget,
+
+    /// <summary>后台任务接近预算软提示（<c>JCC_TOOL_TASK_BUDGET_NOTICE</c>，未设置=启用；挂在 ToolTaskBudget 下，关闭只记预算不注入提示，TASK366）。</summary>
+    ToolTaskBudgetNotice,
 }

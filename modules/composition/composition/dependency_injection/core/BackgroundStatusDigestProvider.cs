@@ -23,6 +23,14 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     /// <summary>单条命令/描述的截断长度 — 一行一条，避免长命令撑爆摘要。</summary>
     internal static readonly int MaxCommandChars = FeatureFlagCatalog.GetInt("BackgroundStatusDigestProvider.MaxCommandChars"); // yaml默认 40
 
+    // 预算目录（TASK366）— 按句柄来源分类，活跃时长口径；已用达到 WarnPercent% 由折叠进摘要行内的预算后缀给出软提示。
+    private static readonly TimeSpan DefaultToolBudget = FeatureFlagCatalog.GetTimeSpan("ToolTaskBudget.DefaultMs");
+    private static readonly TimeSpan ShellBudget = FeatureFlagCatalog.GetTimeSpan("ToolTaskBudget.ShellMs");
+    private static readonly TimeSpan ProcessBudget = FeatureFlagCatalog.GetTimeSpan("ToolTaskBudget.ProcessMs");
+    private static readonly TimeSpan AgentBudget = FeatureFlagCatalog.GetTimeSpan("ToolTaskBudget.AgentMs");
+    private static readonly TimeSpan BuildBudget = FeatureFlagCatalog.GetTimeSpan("ToolTaskBudget.BuildMs");
+    private static readonly int BudgetWarnPercent = FeatureFlagCatalog.GetInt("ToolTaskBudget.WarnPercent");
+
     /// <summary>
     /// 同目标多路的决策提示（DSG058 §3.4）— 摘要的用途是让模型**做决策**，不是替它做决策。
     /// <para>
@@ -62,7 +70,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         _logger = logger;
 
         // 启动诊断：投影开关必须有据可查（AGENTS.md §3.2-10）；构造发生在容器装配期，只打一次。
-        Diag.WriteLine($"[BG-PROJECTION] waitTarget={JccFeatureFlags.BackgroundWaitTargetEnabled} notifyCompact={JccFeatureFlags.NotifyCompactionEnabled} singleEntry={JccFeatureFlags.BuildSingleEntryEnabled}");
+        Diag.WriteLine($"[BG-PROJECTION] waitTarget={JccFeatureFlags.BackgroundWaitTargetEnabled} notifyCompact={JccFeatureFlags.NotifyCompactionEnabled} singleEntry={JccFeatureFlags.BuildSingleEntryEnabled} budget={JccFeatureFlags.ToolTaskBudgetEnabled} budgetNotice={JccFeatureFlags.ToolTaskBudgetNoticeEnabled} warnPercent={BudgetWarnPercent}");
     }
 
     /// <inheritdoc />
@@ -133,7 +141,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         builder.AppendLine(IBackgroundStatusDigest.MessageOpenTag);
         builder.AppendLine($"后台还有 {entries.Count} 项在跑（查看：shell_background_list / tool_task_list）");
         foreach (var entry in entries.Take(MaxEntries))
-            builder.AppendLine($"- [{entry.Display}] {TruncatePrefix(entry.RawLabel)}（{entry.TimeLabel} {FormatDuration(entry.Elapsed)}）");
+            builder.AppendLine($"- [{entry.Display}] {TruncatePrefix(entry.RawLabel)}（{entry.TimeLabel} {FormatDuration(entry.Elapsed)}）{BudgetSuffix(entry)}");
         if (entries.Count > MaxEntries)
             builder.AppendLine($"…其余 {entries.Count - MaxEntries} 项省略");
         builder.AppendLine("等待完成选 round_gate=6 等候后台；短期阻塞用 shell_background_output。");
@@ -238,6 +246,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
             entries.Add(new DigestEntry(KeyOrFallback(waitKey, $"shell:{task.TaskId}"), subject, task.TaskId.Value,
                 task.Command, task.TaskId.Value, "活跃", task.ActiveElapsed, ToOffset(task.CreatedAt), seq++) {
                 InspectHint = "shell_background_list / shell_background_output",
+                Budget = ShellBudget,
             });
         }
         return seq;
@@ -251,7 +260,9 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
             entries.Add(new DigestEntry(KeyOrFallback(info.WaitKey, $"process:{info.ProcessId}"),
                 string.IsNullOrWhiteSpace(info.Subject) ? WaitTarget.TruncateTail(info.ToolName) : info.Subject,
                 $"PID {info.ProcessId}", info.ToolName, info.ProcessId.ToString(), "活跃",
-                _toolMap.ActiveElapsed(info), ToOffset(info.StartTime), seq++));
+                _toolMap.ActiveElapsed(info), ToOffset(info.StartTime), seq++) {
+                Budget = ProcessBudget,
+            });
         }
         return seq;
     }
@@ -268,6 +279,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                 BuildSubject(build.Request.Command), build.BuildId.Value, build.Request.Command, build.BuildId.Value,
                 building ? "活跃" : "排队", elapsed, ToOffset(build.StartedAt), seq++) {
                 InspectHint = "build_queue_status / build_output",
+                Budget = BuildBudget,
             });
         }
         return seq;
@@ -284,6 +296,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                 string.IsNullOrWhiteSpace(task.Subject) ? task.ToolName : task.Subject,
                 task.TaskId.Value, task.ToolName, task.TaskId.Value, "活跃", task.Elapsed, ToOffset(task.StartedAt), seq++, retryNote) {
                 InspectHint = "tool_task_list / tool_task_output",
+                Budget = DefaultToolBudget,
             });
         }
         return seq;
@@ -299,6 +312,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                 agent.Id, agent.Description ?? string.Empty, agent.Id, "子代理，已跑",
                 elapsed, ToOffset(agent.StartedAt), seq++) {
                 InspectHint = "agent_list / agent_status",
+                Budget = AgentBudget,
             });
         }
         return seq;
@@ -317,7 +331,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     private static string FormatGroup(List<DigestEntry> group) {
         var shown = group.Count > MaxHandlesPerGroup ? group.Take(MaxHandlesPerGroup).ToList() : group;
         var members = string.Join("｜", shown.Select(e =>
-            $"{e.Display} {e.TimeLabel} {FormatDuration(e.Elapsed)}{StartSuffix(e.StartedAt)}{RetrySuffix(e.RetryNote)}"));
+            $"{e.Display} {e.TimeLabel} {FormatDuration(e.Elapsed)}{StartSuffix(e.StartedAt)}{RetrySuffix(e.RetryNote)}{BudgetSuffix(e)}"));
         var overflow = group.Count - shown.Count;
         var duplicate = group.Count <= 1
             ? string.Empty
@@ -430,6 +444,29 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     private static string RetrySuffix(string? retryNote) =>
         string.IsNullOrWhiteSpace(retryNote) ? string.Empty : $"（{retryNote}）";
 
+    /// <summary>预算软提示（TASK366）— 活跃时长达到预算 WarnPercent% 才出现；开关关闭或无预算时不写。</summary>
+    private static string BudgetSuffix(DigestEntry entry) {
+        if (!JccFeatureFlags.ToolTaskBudgetEnabled || !JccFeatureFlags.ToolTaskBudgetNoticeEnabled)
+            return string.Empty;
+        if (entry.Budget is not { } budget || budget <= TimeSpan.Zero)
+            return string.Empty;
+
+        // 活跃时钟未接入（ActiveElapsed 为零，如 bash 卸载出的后台 shell 任务）时退回起跑墙钟，
+        // 否则预算占比恒为 0%，软提示永远不出现（TASK366 真机二值验收发现）。
+        var elapsed = entry.Elapsed;
+        if (elapsed <= TimeSpan.Zero && entry.StartedAt is { } started) {
+            var wall = DateTimeOffset.UtcNow - started;
+            if (wall > TimeSpan.Zero)
+                elapsed = wall;
+        }
+        var percent = elapsed.TotalMilliseconds / budget.TotalMilliseconds * 100;
+        if (percent < BudgetWarnPercent)
+            return string.Empty;
+        return percent >= 100
+            ? $"（已用 {percent:0}%，超出预算 {FormatDuration(budget)}）"
+            : $"（已用预算 {percent:0}%，预算 {FormatDuration(budget)}）";
+    }
+
     /// <summary>DateTime → DateTimeOffset；Unspecified 按本地时间解释（展示口径，不参与计算）。</summary>
     private static DateTimeOffset? ToOffset(DateTime? value) => value switch {
         null => null,
@@ -475,5 +512,8 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         string? RetryNote = null) {
         /// <summary>主动查看入口（按来源类型填充，供感知句柄提示 AI 用哪个工具查询）。</summary>
         public string InspectHint { get; init; } = string.Empty;
+
+        /// <summary>该来源的运行时长预算（TASK366）；null 表示不参与预算提示。</summary>
+        public TimeSpan? Budget { get; init; }
     }
 }

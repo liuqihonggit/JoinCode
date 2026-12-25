@@ -34,6 +34,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
         _lifecycleActor = new SandboxLifecycleActor(_providers, _fallbackOrder, _logger);
 
         _logger?.LogInformation("[SandboxManager] 可用沙箱类型: {Types}", string.Join(", ", _providers.Keys.Select(k => k.ToValue())));
+        Diag.WriteLine($"[SANDBOX-TIMEOUT-GUARD] master={JccFeatureFlags.SandboxTimeoutGuardEnabled} autoStop={JccFeatureFlags.SandboxTimeoutAutoStopEnabled} graceMs={FeatureFlagCatalog.GetTimeSpan("SandboxTimeoutGuard.AutoStopGraceMs").TotalMilliseconds:0}");
     }
 
     /// <summary>沙箱提供器链在 profile 中的消费点 ID（contract: provider）。</summary>
@@ -368,16 +369,22 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
                 State = SandboxExecutionState.Failed,
                 ExecutionId = executionId,
                 Elapsed = TimeSpan.Zero,
-                ErrorMessage = $"执行 ID '{executionId}' 不存在或已完成"
+                ErrorMessage = $"执行 ID '{executionId}' 不存在或已完成（可能已自然结束、已被终止，或超时后无人决策被自动终止）"
             };
         }
+
+        execution.MarkDecision();
 
         if (action.Equals("stop", StringComparison.OrdinalIgnoreCase)) {
             return StopActiveExecution(executionId, execution);
         }
 
         if (action.Equals("wait", StringComparison.OrdinalIgnoreCase)) {
-            return await WaitActiveExecutionAsync(executionId, execution, ct).ConfigureAwait(false);
+            var waitResult = await WaitActiveExecutionAsync(executionId, execution, ct).ConfigureAwait(false);
+            if (waitResult.State == SandboxExecutionState.TimedOut) {
+                ArmAutoStop(executionId);
+            }
+            return waitResult;
         }
 
         return new AbstractionsSandboxExecutionResult {
@@ -442,6 +449,33 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
                 ConfiguredTimeout = execution.ConfiguredTimeout
             };
         }
+    }
+
+    /// <summary>
+    /// 超时兜底 — 发出 TimedOut 后起算宽限期，到期仍无人决策（wait/stop）则强停在跑执行（TASK366）。
+    /// 每次超时（首次 + 每次 wait 再超时）重新起算；等待期间 AI 一旦决策，旧定时器按决策代次自然作废。
+    /// </summary>
+    private void ArmAutoStop(ExecutionId executionId) {
+        if (!JccFeatureFlags.SandboxTimeoutGuardEnabled || !JccFeatureFlags.SandboxTimeoutAutoStopEnabled) {
+            return;
+        }
+        if (!_activeExecutions.TryGetValue(executionId, out var execution)) {
+            return;
+        }
+
+        var generation = execution.DecisionGeneration;
+        var grace = FeatureFlagCatalog.GetTimeSpan("SandboxTimeoutGuard.AutoStopGraceMs");
+        _ = FireAndForgetTask<Unit>.Run(async ct => {
+            await Task.Delay(grace, ct).ConfigureAwait(false);
+            if (!_activeExecutions.TryGetValue(executionId, out var current)
+                || current.DecisionGeneration != generation) {
+                return;
+            }
+
+            _logger?.LogWarning("[SandboxManager] 超时后 {Grace}ms 内无人决策，自动终止执行 - ExecutionId: {Id}", grace.TotalMilliseconds, executionId);
+            Diag.WriteLine($"[SANDBOX-AUTOSTOP] executionId={executionId} graceMs={grace.TotalMilliseconds:0}");
+            ForceStopExecution(executionId);
+        }, "sandbox-timeout-autostop", ex => _logger?.LogWarning(ex, "[SandboxManager] 超时自动终止任务异常"));
     }
 
     private void ForceStopExecution(ExecutionId executionId) {
@@ -530,4 +564,12 @@ internal sealed class SandboxActiveExecution {
     public required TimeSpan ConfiguredTimeout { get; init; }
     /// <summary>获取原始命令。</summary>
     public required string OriginalCommand { get; init; }
+
+    private int _decisionGeneration;
+
+    /// <summary>记录一次 AI 决策（wait/stop）— 令已排队的超时兜底定时器失效。</summary>
+    public void MarkDecision() => Interlocked.Increment(ref _decisionGeneration);
+
+    /// <summary>读取当前决策代次（0 = 超时后尚未有 AI 决策）。</summary>
+    public int DecisionGeneration => Volatile.Read(ref _decisionGeneration);
 }

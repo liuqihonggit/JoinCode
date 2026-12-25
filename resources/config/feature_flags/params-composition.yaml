@@ -221,3 +221,45 @@ parameters:
     fail_safe: true
     group: composition
     description: "采样温度参数上限"
+  - key: ToolTaskBudget.DefaultMs
+    env: JCC_PARAM_TOOL_TASK_BUDGET_DEFAULT_MS
+    type: long
+    default: 300000
+    fail_safe: true
+    group: composition
+    description: "托管工具任务运行时长预算（默认 5 分钟，活跃时长口径；TASK366）"
+  - key: ToolTaskBudget.ShellMs
+    env: JCC_PARAM_TOOL_TASK_BUDGET_SHELL_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: composition
+    description: "shell 后台任务运行时长预算（默认 10 分钟，活跃时长口径；TASK366）"
+  - key: ToolTaskBudget.ProcessMs
+    env: JCC_PARAM_TOOL_TASK_BUDGET_PROCESS_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: composition
+    description: "运行中进程运行时长预算（默认 10 分钟，活跃时长口径；TASK366）"
+  - key: ToolTaskBudget.AgentMs
+    env: JCC_PARAM_TOOL_TASK_BUDGET_AGENT_MS
+    type: long
+    default: 1800000
+    fail_safe: true
+    group: composition
+    description: "后台子代理运行时长预算（默认 30 分钟，活跃时长口径；TASK366）"
+  - key: ToolTaskBudget.BuildMs
+    env: JCC_PARAM_TOOL_TASK_BUDGET_BUILD_MS
+    type: long
+    default: 600000
+    fail_safe: true
+    group: composition
+    description: "编译队列运行时长预算（默认 10 分钟，活跃时长口径；TASK366）"
+  - key: ToolTaskBudget.WarnPercent
+    env: JCC_PARAM_TOOL_TASK_BUDGET_WARN_PERCENT
+    type: int
+    default: 80
+    fail_safe: true
+    group: composition
+    description: "后台任务已用预算达到该百分比即注入软提示（默认 80；TASK366）"

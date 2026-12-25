@@ -58,7 +58,7 @@ public sealed partial class SandboxManager {
         }
     }
 
-    private SandboxExecuteRequest BuildIpcRequest(string command) {
+    private SandboxExecuteRequest BuildIpcRequest(string command, int timeoutMs) {
         var activeProvider = _lifecycleActor.ActiveProvider;
         var activeSandboxId = _lifecycleActor.ActiveSandboxId;
 
@@ -74,7 +74,7 @@ public sealed partial class SandboxManager {
         return new SandboxExecuteRequest {
             Command = command,
             WorkingDirectory = workingDir,
-            TimeoutMs = 0,
+            TimeoutMs = timeoutMs,
             EnvironmentVariables = envVars.Count > 0 ? envVars : []
         };
     }
@@ -100,40 +100,67 @@ public sealed partial class SandboxManager {
         var configuredTimeout = TimeSpan.FromSeconds(timeoutSeconds);
         var stopwatch = Stopwatch.StartNew();
 
-        var request = BuildIpcRequest(command);
+        var request = BuildIpcRequest(command, (int)configuredTimeout.TotalMilliseconds);
         var ipcTask = ipcClient.ExecuteAsync(request, ct);
 
         try {
             var completedTask = await Task.WhenAny(ipcTask, Task.Delay(configuredTimeout, ct)).ConfigureAwait(false);
 
             if (completedTask == ipcTask) {
-                var response = await ipcTask.ConfigureAwait(false);
-                stopwatch.Stop();
+                try {
+                    var response = await ipcTask.ConfigureAwait(false);
+                    stopwatch.Stop();
 
-                return new AbstractionsSandboxExecutionResult {
-                    State = response.Success ? SandboxExecutionState.Completed : SandboxExecutionState.Failed,
-                    ExecutionId = executionId,
-                    Stdout = response.StandardOutput,
-                    Stderr = response.StandardError,
-                    ExitCode = response.ExitCode,
-                    Elapsed = stopwatch.Elapsed,
-                    ConfiguredTimeout = configuredTimeout
-                };
+                    return new AbstractionsSandboxExecutionResult {
+                        State = response.TimedOut ? SandboxExecutionState.ForceStopped
+                            : response.Success ? SandboxExecutionState.Completed
+                            : SandboxExecutionState.Failed,
+                        ExecutionId = executionId,
+                        Stdout = response.StandardOutput,
+                        Stderr = response.StandardError,
+                        ExitCode = response.ExitCode,
+                        Elapsed = stopwatch.Elapsed,
+                        ConfiguredTimeout = configuredTimeout,
+                        ErrorMessage = response.TimedOut ? "IPC 沙箱执行超时，命令已被卫星进程终止（IPC 模式不支持继续等待）" : null
+                    };
+                } catch (TimeoutException ex) {
+                    // 客户端等待窗口先到期（卫星未响应）→ 与宿主超时同口径处置
+                    _logger?.LogWarning(ex, "[SandboxManager] IPC 请求等待窗口到期 - ExecutionId: {Id}", executionId);
+                }
             }
 
             if (ct.IsCancellationRequested) {
+                stopwatch.Stop();
                 return BuildIpcStopResult(SandboxExecutionState.ForceStopped, executionId, stopwatch, configuredTimeout, "外部取消请求，执行已终止");
             }
 
-            _logger?.LogWarning("[SandboxManager] IPC执行超时 - ExecutionId: {Id}, 超时: {Timeout}s, 命令仍在卫星进程中, 不中断", executionId, timeoutSeconds);
-
-            return BuildIpcStopResult(SandboxExecutionState.TimedOut, executionId, stopwatch, configuredTimeout);
+            stopwatch.Stop();
+            return HandleIpcTimeout(ipcClient, executionId, stopwatch, configuredTimeout, timeoutSeconds);
         } catch (OperationCanceledException) {
+            stopwatch.Stop();
             return BuildIpcStopResult(SandboxExecutionState.ForceStopped, executionId, stopwatch, configuredTimeout, "外部取消请求，执行已终止");
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "[SandboxManager] IPC执行异常，回退到直接执行");
             return await ExecuteDirectlyAsync(command, options, ct).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// IPC 超时处置 — IPC 模式没有宿主侧进程句柄，无法逐条 wait/stop；
+    /// 兜底开关开启时直接终止卫星进程（子树随 JobObject/cgroup 一并终止），否则保持旧语义只告知超时（TASK366）。
+    /// </summary>
+    private AbstractionsSandboxExecutionResult HandleIpcTimeout(
+        SandboxIpcClient ipcClient, ExecutionId executionId, Stopwatch stopwatch, TimeSpan configuredTimeout, int timeoutSeconds) {
+        if (JccFeatureFlags.SandboxTimeoutGuardEnabled && JccFeatureFlags.SandboxTimeoutAutoStopEnabled) {
+            _logger?.LogWarning("[SandboxManager] IPC执行超时 - ExecutionId: {Id}, 超时: {Timeout}s, 终止沙箱卫星进程", executionId, timeoutSeconds);
+            Diag.WriteLine($"[SANDBOX-AUTOSTOP] ipc executionId={executionId} satelliteKill=true");
+            ipcClient.KillSatelliteProcess();
+            return BuildIpcStopResult(SandboxExecutionState.ForceStopped, executionId, stopwatch, configuredTimeout,
+                "IPC 沙箱执行超时，已终止沙箱卫星进程（命令随之终止）；IPC 模式不支持继续等待或续跑");
+        }
+
+        _logger?.LogWarning("[SandboxManager] IPC执行超时 - ExecutionId: {Id}, 超时: {Timeout}s, 命令仍在卫星进程中, 不中断", executionId, timeoutSeconds);
+        return BuildIpcStopResult(SandboxExecutionState.TimedOut, executionId, stopwatch, configuredTimeout);
     }
 
     private async Task<AbstractionsSandboxExecutionResult> ExecuteDirectlyAsync(string command, SandboxExecutionOptions options, CancellationToken ct) {
@@ -178,9 +205,14 @@ public sealed partial class SandboxManager {
             OriginalCommand = command
         });
 
-        return await AwaitDirectProcessAsync(
+        var result = await AwaitDirectProcessAsync(
             process, stdoutBuilder, stderrBuilder, stdoutTask, stderrTask,
             executionId, timeoutSeconds, configuredTimeout, stopwatch, ct).ConfigureAwait(false);
+        if (result.State == SandboxExecutionState.TimedOut) {
+            // 超时后命令继续运行交由 AI 决策（wait/stop）；宽限期到期无人决策由兜底定时器强停（TASK366）。
+            ArmAutoStop(executionId);
+        }
+        return result;
     }
 
     private async Task<AbstractionsSandboxExecutionResult?> TryExecuteInActiveSandboxAsync(

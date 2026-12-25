@@ -89,6 +89,66 @@ public sealed class BackgroundStatusDigestProviderTests {
         digest.Should().Contain("重试中第2次").And.Contain("Bad Gateway");
     }
 
+    /// <summary>TASK366 — 托管任务已用达到预算 80% 时行内带软提示，给 AI 剩余预算信号。</summary>
+    [Fact]
+    public async Task BuildDigestAsync_ShowsBudgetNoticeWhenUsageReachesWarnPercent() {
+        var toolTaskHost = new Mock<IToolTaskHost>();
+        toolTaskHost.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([
+            new ToolTaskSnapshot(TaskId.From("tooltask-b9c1"), "web_search", "search", null, DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.FromSeconds(270), null, null),
+        ]);
+        var provider = new BackgroundStatusDigestProvider(toolTaskHost: toolTaskHost.Object);
+
+        var digest = await provider.BuildDigestAsync();
+
+        digest.Should().NotBeNull();
+        digest.Should().Contain("已用预算 90%").And.Contain("预算 5m00s");
+    }
+
+    /// <summary>TASK366 — 超出预算时软提示改为「超出预算」措辞。</summary>
+    [Fact]
+    public async Task BuildDigestAsync_ShowsOverBudgetNoticeWhenElapsedExceedsBudget() {
+        var toolTaskHost = new Mock<IToolTaskHost>();
+        toolTaskHost.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([
+            new ToolTaskSnapshot(TaskId.From("tooltask-c7d2"), "web_search", "search", null, DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.FromMinutes(6), null, null),
+        ]);
+        var provider = new BackgroundStatusDigestProvider(toolTaskHost: toolTaskHost.Object);
+
+        var digest = await provider.BuildDigestAsync();
+
+        digest.Should().NotBeNull();
+        digest.Should().Contain("超出预算 5m00s");
+    }
+
+    /// <summary>TASK366 — 未到 80% 不注入预算提示（避免每轮常驻噪声）。</summary>
+    [Fact]
+    public async Task BuildDigestAsync_NoBudgetNoticeBelowWarnPercent() {
+        var toolTaskHost = new Mock<IToolTaskHost>();
+        toolTaskHost.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([
+            new ToolTaskSnapshot(TaskId.From("tooltask-d3e4"), "web_search", "search", null, DateTimeOffset.UtcNow, ToolTaskStatus.Running, TimeSpan.FromMinutes(1), null, null),
+        ]);
+        var provider = new BackgroundStatusDigestProvider(toolTaskHost: toolTaskHost.Object);
+
+        var digest = await provider.BuildDigestAsync();
+
+        digest.Should().NotBeNull();
+        digest.Should().NotContain("预算");
+    }
+
+    /// <summary>TASK366 — 活跃时钟为零（未接入活跃时钟）时，预算占比退回起跑墙钟，否则软提示永远不出现。</summary>
+    [Fact]
+    public async Task BuildDigestAsync_ZeroActiveElapsed_FallsBackToWallClockForBudget() {
+        var toolTaskHost = new Mock<IToolTaskHost>();
+        toolTaskHost.Setup(h => h.List(It.IsAny<SessionId?>())).Returns([
+            new ToolTaskSnapshot(TaskId.From("tooltask-e5f6"), "web_search", "search", null, DateTimeOffset.UtcNow.AddMinutes(-6), ToolTaskStatus.Running, TimeSpan.Zero, null, null),
+        ]);
+        var provider = new BackgroundStatusDigestProvider(toolTaskHost: toolTaskHost.Object);
+
+        var digest = await provider.BuildDigestAsync();
+
+        digest.Should().NotBeNull();
+        digest.Should().Contain("超出预算 5m00s");
+    }
+
     [Fact]
     public async Task BuildDigestAsync_CapsEntriesAndFoldsOverflow() {
         var registry = new Mock<ISystemActuatorRegistry>();

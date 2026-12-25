@@ -480,3 +480,10 @@ parameters:
     fail_safe: true
     group: guard
     description: "平台护栏诊断消息中命中片段最大展示字符数"
+  - key: SandboxTimeoutGuard.AutoStopGraceMs
+    env: JCC_PARAM_SANDBOX_TIMEOUT_GUARD_AUTO_STOP_GRACE_MS
+    type: long
+    default: 60000
+    fail_safe: true
+    group: guard
+    description: "沙箱执行超时后等待 AI 决策的宽限期（时长；默认 1 分钟，到期未决策自动终止进程，TASK366）"

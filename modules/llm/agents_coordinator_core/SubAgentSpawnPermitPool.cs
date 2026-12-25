@@ -1,0 +1,34 @@
+namespace Core.Agents.Coordinator;
+
+/// <summary>
+/// 子代理执行许可池 — <see cref="PermitPool"/> 的 DI 单例包装，供 AgentCoordinator 与 AgentServiceImpl
+/// 共享同一并发上限；容量热重载由 <see cref="ISubAgentConcurrencyUpdater"/> 驱动。
+/// </summary>
+public sealed class SubAgentSpawnPermitPool : ServiceEntity, ISubAgentSpawnPermit {
+    private readonly PermitPool _pool;
+
+    /// <summary>按并发选项初始化许可池。</summary>
+    public SubAgentSpawnPermitPool(SubAgentConcurrencyOptions options) {
+        ArgumentNullException.ThrowIfNull(options);
+        _pool = new PermitPool(Math.Max(1, options.MaxConcurrentSpawns));
+    }
+
+    /// <inheritdoc />
+    public int Capacity => _pool.Capacity;
+
+    /// <inheritdoc />
+    public ValueTask<IDisposable> AcquireAsync(CancellationToken cancellationToken = default) =>
+        _pool.AcquireAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public void UpdateConcurrencyOptions(SubAgentConcurrencyOptions options) {
+        ArgumentNullException.ThrowIfNull(options);
+        _pool.Resize(Math.Max(1, options.MaxConcurrentSpawns));
+    }
+
+    /// <inheritdoc />
+    public override void Dispose() {
+        _pool.Dispose();
+        base.Dispose();
+    }
+}

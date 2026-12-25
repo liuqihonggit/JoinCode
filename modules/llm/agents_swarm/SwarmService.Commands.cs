@@ -26,6 +26,8 @@ public sealed partial class SwarmService {
 
     private sealed record NodeCompletedCmd(AgentId AgentId, AgentResult? Result, string? Error) : SwarmCommand;
 
+    private sealed record StallSignalCmd(SubAgentStallSignal Signal) : SwarmCommand;
+
     private Task<object?> HandleCommandAsync(SwarmCommand command) => command switch {
         SubmitCmd c => HandleSubmitAsync(c),
         SubmitBatchCmd c => HandleSubmitBatchAsync(c),
@@ -36,6 +38,7 @@ public sealed partial class SwarmService {
         ControlCmd c => HandleControlAsync(c),
         RehydrateCmd c => HandleRehydrateAsync(c),
         NodeCompletedCmd c => HandleNodeCompletedAsync(c),
+        StallSignalCmd c => HandleStallSignalAsync(c),
         _ => throw new InvalidOperationException($"未知蜂群命令: {command.GetType().Name}")
     };
 }

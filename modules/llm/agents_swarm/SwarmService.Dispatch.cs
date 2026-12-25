@@ -129,8 +129,14 @@ public sealed partial class SwarmService {
         items.Count == 0 ? "无" : string.Join("\n", items.Select(x => $"- {x}"));
 
     private static string BuildPreviousAttempt(SwarmRecord record, SwarmBeeRecord node) {
-        if (string.IsNullOrWhiteSpace(node.ReplacedFrom)) {
+        if (node.ReplacedFrom is null && node.Snapshots.Count == 0) {
             return "无（首次执行）";
+        }
+        if (node.Snapshots.Count > 0) {
+            var summary = BuildSnapshotSummary(node);
+            return string.IsNullOrWhiteSpace(node.ReplacedFrom)
+                ? summary
+                : $"替换自节点 {node.ReplacedFrom}\n{summary}";
         }
         var previous = record.Nodes.FirstOrDefault(n => string.Equals(n.NodeId, node.ReplacedFrom, StringComparison.Ordinal));
         if (previous is null) {
@@ -177,7 +183,7 @@ public sealed partial class SwarmService {
         var record = await GetOrLoadRecordAsync(route.SwarmId, _disposeCts.Token).ConfigureAwait(false);
         var node = record?.Nodes.FirstOrDefault(n => string.Equals(n.NodeId, route.NodeId, StringComparison.Ordinal));
         if (record is null || node is null) return null;
-        if (node.AgentId != c.AgentId || node.Status != SwarmBeeState.Running) return null;
+        if (node.AgentId != c.AgentId || node.Status is not (SwarmBeeState.Running or SwarmBeeState.Stalled)) return null;
         await ApplyNodeCompletionAsync(record, node, c, _disposeCts.Token).ConfigureAwait(false);
         return null;
     }
@@ -198,7 +204,8 @@ public sealed partial class SwarmService {
 
     private async Task FailNodeAsync(SwarmRecord record, SwarmBeeRecord node, string error, CancellationToken ct) {
         node.Status = SwarmBeeState.Failed;
-        node.Error = Truncate(error, 800);
+        node.Error = Truncate(ClassifyBeeError(error), 800);
+        AppendSnapshot(node);
         await PublishEventAsync(record, SwarmEventKinds.BeeFailed, node.NodeId,
             $"节点 {node.NodeId} 失败：{node.Error}", ct: ct).ConfigureAwait(false);
         await TryFinalizeSwarmAsync(record, ct).ConfigureAwait(false);
@@ -210,6 +217,7 @@ public sealed partial class SwarmService {
         if (boundaryError is not null) {
             node.Status = SwarmBeeState.Failed;
             node.Error = boundaryError;
+            AppendSnapshot(node);
             await PublishEventAsync(record, SwarmEventKinds.BeeFailed, node.NodeId,
                 $"节点 {node.NodeId} 写边界审计未通过，拒绝合并：{boundaryError}", ct: ct).ConfigureAwait(false);
             await TryFinalizeSwarmAsync(record, ct).ConfigureAwait(false);
@@ -219,6 +227,7 @@ public sealed partial class SwarmService {
         if (mergeError is not null) {
             node.Status = SwarmBeeState.Failed;
             node.Error = mergeError;
+            AppendSnapshot(node);
             await PublishEventAsync(record, SwarmEventKinds.BeeFailed, node.NodeId,
                 $"节点 {node.NodeId} 合并失败：{mergeError}", ct: ct).ConfigureAwait(false);
             await TryFinalizeSwarmAsync(record, ct).ConfigureAwait(false);
@@ -230,6 +239,7 @@ public sealed partial class SwarmService {
         foreach (var file in node.ChangedFiles) {
             if (!record.ChangedFiles.Contains(file, StringComparer.Ordinal)) record.ChangedFiles.Add(file);
         }
+        AppendSnapshot(node);
         _logger?.LogInformation("[SWARM:BEE] 蜜蜂完成 swarm={SwarmId} node={NodeId} changed={Count}",
             record.SwarmId, node.NodeId, node.ChangedFiles.Count);
         await PublishEventAsync(record, SwarmEventKinds.BeeCompleted, node.NodeId,

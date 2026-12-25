@@ -20,5 +20,7 @@ namespace Core.Agents.Coordinator;
 [JsonSerializable(typeof(BeeNodeSpec))]
 [JsonSerializable(typeof(SwarmBeeRecord))]
 [JsonSerializable(typeof(List<SwarmBeeRecord>))]
+[JsonSerializable(typeof(SwarmBeeSnapshot))]
+[JsonSerializable(typeof(List<SwarmBeeSnapshot>))]
 [JsonSerializable(typeof(string))]
 public sealed partial class SwarmJsonContext : JsonSerializerContext;

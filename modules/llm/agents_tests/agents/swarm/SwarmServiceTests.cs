@@ -19,7 +19,8 @@ public sealed class SwarmServiceTests {
             SwarmFormationOptions? options = null,
             IAgentWorktreeManager? worktreeManager = null,
             IWorktreeMergeService? mergeService = null,
-            IProcessService? processService = null) {
+            IProcessService? processService = null,
+            ISubAgentStallMonitor? stallMonitor = null) {
             Agents.Setup(a => a.SpawnAgentAsync(It.IsAny<AgentSpawnOptions>(), It.IsAny<CancellationToken>()))
                 .Returns((AgentSpawnOptions o, CancellationToken _) => {
                     Spawned.Add(o);
@@ -43,16 +44,16 @@ public sealed class SwarmServiceTests {
                     WakeTexts.Enqueue(text);
                     return Task.FromResult(WakeOutcome.StartedTurn);
                 });
-            Service = new SwarmService(Agents.Object, Fs, Waker.Object, worktreeManager, mergeService, processService, options: options);
+            Service = new SwarmService(Agents.Object, Fs, Waker.Object, worktreeManager, mergeService, processService, options: options, stallMonitor: stallMonitor);
         }
 
         public SwarmService Service { get; }
 
         public string[] AgentIds => Spawned.Select((_, i) => $"agent-{i + 1}").ToArray();
 
-        public void Complete(string agentId, string output = "ok", bool success = true) {
+        public void Complete(string agentId, string output = "ok", bool success = true, string? error = null) {
             Assert.True(Pending.TryGetValue(agentId, out var tcs), $"agent {agentId} 未启动");
-            tcs.TrySetResult(new AgentResult { AgentId = AgentId.From(agentId), Success = success, Output = output, Error = success ? null : "boom" });
+            tcs.TrySetResult(new AgentResult { AgentId = AgentId.From(agentId), Success = success, Output = output, Error = success ? null : error ?? "boom" });
         }
 
         public async ValueTask DisposeAsync() {
@@ -419,5 +420,111 @@ public sealed class SwarmServiceTests {
         Assert.NotNull(record);
         Assert.Equal(SwarmBeeState.Failed, record.Nodes[0].Status);
         Assert.Contains("merge_conflict", record.Nodes[0].Error);
+    }
+
+    [Fact]
+    public async Task StallSignal_EmitsBeeStalledWithoutStopping_ThenCompletionStillAccepted() {
+        var monitor = new FakeStallMonitor();
+        await using var h = new Harness(stallMonitor: monitor);
+        var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
+        Assert.True(submitted.Accepted, submitted.Message);
+        Assert.Single(h.Spawned);
+
+        monitor.Raise(AgentId.From("agent-1"), "NoOutput", DateTimeOffset.UtcNow);
+
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.Nodes[0].Status == SwarmBeeState.Stalled);
+        var stalled = await h.Service.GetAsync(submitted.SwarmId);
+        Assert.NotNull(stalled);
+        Assert.Equal(SwarmLifecycleState.Running, stalled.State);
+        Assert.Contains(stalled.Events, e => e.Kind == SwarmEventKinds.BeeStalled && e.NodeId == "impl");
+        Assert.Empty(h.Stopped);
+        Assert.Contains(h.WakeTexts, t => t.Contains("bee_stalled"));
+
+        h.Complete("agent-1", "恢复完成");
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
+        var done = await h.Service.GetAsync(submitted.SwarmId);
+        Assert.NotNull(done);
+        Assert.Equal(SwarmBeeState.Completed, done.Nodes[0].Status);
+        Assert.Null(done.Nodes[0].Error);
+    }
+
+    [Fact]
+    public async Task SnapshotKeepRounds_TrimsHistoryAcrossReplacements() {
+        await using var h = new Harness(new SwarmFormationOptions { SnapshotKeepRounds = 2 });
+        var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
+        Assert.True(submitted.Accepted, submitted.Message);
+
+        h.Complete("agent-1", "第一次失败", success: false);
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
+        var replace1 = await h.Service.ControlAsync(submitted.SwarmId, new SwarmControlRequest { Action = "replace", NodeIds = ["impl"] });
+        Assert.True(replace1.Success, replace1.Message);
+        await WaitUntilAsync(() => h.Spawned.Count == 2);
+        h.Complete("agent-2", "第二次失败", success: false);
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
+
+        var replace2 = await h.Service.ControlAsync(submitted.SwarmId, new SwarmControlRequest { Action = "replace", NodeIds = ["impl-r2"] });
+        Assert.True(replace2.Success, replace2.Message);
+        await WaitUntilAsync(() => h.Spawned.Count == 3);
+        h.Complete("agent-3", "第三次失败", success: false);
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
+
+        var record = await h.Service.GetAsync(submitted.SwarmId);
+        Assert.NotNull(record);
+        var latest = record.Nodes.Single(n => n.NodeId == "impl-r2-r3");
+        Assert.Equal(2, latest.Snapshots.Count);
+        Assert.All(latest.Snapshots, snapshot => Assert.True(snapshot.Attempt >= 2));
+        Assert.Equal([2, 3], latest.Snapshots.Select(snapshot => snapshot.Attempt).ToArray());
+    }
+
+    [Fact]
+    public async Task FaultCascade_CancelsAllInFlightBeesAndPersistsFault() {
+        await using var h = new Harness();
+        var submitted = await h.Service.SubmitAsync(Spec(Node("a", "code"), Node("b", "code")), TestSession);
+        Assert.True(submitted.Accepted, submitted.Message);
+        Assert.Equal(2, h.Spawned.Count);
+
+        await h.Service.CancelInFlightOnFaultAsync(submitted.SwarmId, new InvalidOperationException("mailbox-fault"));
+
+        Assert.Contains("agent-1", h.Stopped);
+        Assert.Contains("agent-2", h.Stopped);
+        var record = await h.Service.GetAsync(submitted.SwarmId);
+        Assert.NotNull(record);
+        Assert.All(record.Nodes, node => {
+            Assert.Equal(SwarmBeeState.Failed, node.Status);
+            Assert.Contains("swarm_fault", node.Error);
+        });
+        Assert.Equal(SwarmLifecycleState.Unmet, record.State);
+    }
+
+    [Fact]
+    public async Task QuotaFailure_MapsLlmInfraError_AndNoSchedulerTokenGate() {
+        await using var h = new Harness();
+        var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
+        Assert.True(submitted.Accepted, submitted.Message);
+        Assert.Null(h.Spawned[0].TokenBudget);
+
+        h.Complete("agent-1", "partial", success: false, error: "insufficient_quota: balance exhausted");
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
+
+        var record = await h.Service.GetAsync(submitted.SwarmId);
+        Assert.NotNull(record);
+        Assert.StartsWith("llm_infra_error:", record.Nodes[0].Error);
+        Assert.Contains(record.Events, e => e.Kind == SwarmEventKinds.BeeFailed && e.Summary.Contains("llm_infra_error"));
+    }
+
+    private sealed class FakeStallMonitor : ISubAgentStallMonitor {
+        private Action<SubAgentStallSignal>? _handler;
+        public IDisposable SubscribeStalled(Action<SubAgentStallSignal> handler) {
+            _handler = handler;
+            return new Unsubscriber(() => _handler = null);
+        }
+        public void Raise(AgentId agentId, string kind, DateTimeOffset at) =>
+            _handler?.Invoke(new SubAgentStallSignal(agentId, kind, at));
+        private sealed class Unsubscriber(Action dispose) : IDisposable {
+            private int _disposed;
+            public void Dispose() {
+                if (Interlocked.Exchange(ref _disposed, 1) == 0) dispose();
+            }
+        }
     }
 }

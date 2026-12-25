@@ -12,6 +12,8 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
     private readonly IAgentWorktreeManager? _worktreeManager;
     private readonly IWorktreeMergeService? _mergeService;
     private readonly IProcessService? _processService;
+    private readonly ISubAgentStallMonitor? _stallMonitor;
+    private readonly IDisposable? _stallSubscription;
     private readonly IClockService _clock;
     private readonly ILogger<SwarmService>? _logger;
     private readonly SwarmFormationOptions _options;
@@ -36,7 +38,8 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
         IProcessService? processService = null,
         SwarmFormationOptions? options = null,
         ILogger<SwarmService>? logger = null,
-        IClockService? clock = null) {
+        IClockService? clock = null,
+        ISubAgentStallMonitor? stallMonitor = null) {
         _agentService = agentService ?? throw new ArgumentNullException(nameof(agentService));
         _fs = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
         _waker = waker;
@@ -44,6 +47,7 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
         _mergeService = mergeService;
         _processService = processService;
         _options = options ?? SwarmFormationOptionsCatalog.Load();
+        _stallMonitor = stallMonitor;
         _logger = logger;
         _clock = clock ?? SystemClockService.Instance;
         _baseDir = AppDataConstants.Paths.SwarmStateDirectory;
@@ -53,6 +57,7 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
             FullMode = BoundedChannelFullMode.Wait
         });
         _consumerTask = ConsumeAsync();
+        _stallSubscription = _stallMonitor?.SubscribeStalled(OnBeeStalledSignal);
     }
 
     /// <inheritdoc />
@@ -98,6 +103,7 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
     /// <summary>停止邮箱、取消等待任务并释放资源。</summary>
     public async ValueTask DisposeAsync() {
         if (_disposeCts.IsCancellationRequested) return;
+        _stallSubscription?.Dispose();
         await _disposeCts.CancelAsync().ConfigureAwait(false);
         _mailbox.Writer.TryComplete();
         try {
@@ -137,6 +143,7 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
                 command.Reply.TrySetCanceled();
             } catch (Exception ex) {
                 _logger?.LogError(ex, "[SWARM:ERROR] 邮箱命令处理失败: {Command}", command.GetType().Name);
+                await CascadeCancelOnFaultAsync(command, ex).ConfigureAwait(false);
                 command.Reply.TrySetException(ex);
             }
         }

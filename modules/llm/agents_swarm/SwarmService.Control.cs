@@ -62,6 +62,7 @@ public sealed partial class SwarmService {
             node.Status = SwarmBeeState.Interrupted;
             node.Error = "swarm_deleted";
             node.CompletedAt = now;
+            AppendSnapshot(node);
         }
         record.State = SwarmLifecycleState.Deleted;
         record.CompletedAt = now;
@@ -175,6 +176,7 @@ public sealed partial class SwarmService {
             node.Status = SwarmBeeState.Interrupted;
             node.Error = request.Reason ?? "主代理停止";
             node.CompletedAt = now;
+            AppendSnapshot(node);
             affected.Add($"#{IndexOfNode(record, node)}");
             await PublishEventAsync(record, SwarmEventKinds.BeeInterrupted, node.NodeId,
                 $"节点 {node.NodeId} 已停止：{node.Error}", ct: ct).ConfigureAwait(false);
@@ -195,6 +197,7 @@ public sealed partial class SwarmService {
             node.Status = SwarmBeeState.Interrupted;
             node.Error = request.Reason ?? "主代理打断";
             node.CompletedAt = now;
+            AppendSnapshot(node);
             affected.Add($"#{IndexOfNode(record, node)}");
             await PublishEventAsync(record, SwarmEventKinds.BeeInterrupted, node.NodeId,
                 $"节点 {node.NodeId} 被打断（输出已保留）：{node.Error}", ct: ct).ConfigureAwait(false);
@@ -236,6 +239,7 @@ public sealed partial class SwarmService {
             node.Status = SwarmBeeState.Blocked;
             node.Error = request.Reason ?? "主代理屏蔽";
             node.CompletedAt = now;
+            AppendSnapshot(node);
             affected.Add($"#{IndexOfNode(record, node)}");
         }
         if (affected.Count == 0) return SwarmControlResult.Ok("没有可屏蔽的节点。", []);
@@ -276,6 +280,8 @@ public sealed partial class SwarmService {
             var replacement = CreateReplacementRecord(record, old, now);
             old.Status = SwarmBeeState.Replaced;
             old.CompletedAt = now;
+            AppendSnapshot(old);
+            CopySnapshots(old, replacement);
             foreach (var node in record.Nodes.Where(n => n.DependsOn.Contains(old.NodeId, StringComparer.Ordinal))) {
                 node.DependsOn = node.DependsOn.Select(d => string.Equals(d, old.NodeId, StringComparison.Ordinal) ? replacement.NodeId : d).ToList();
             }
@@ -289,6 +295,16 @@ public sealed partial class SwarmService {
         await PersistRecordAsync(record, ct).ConfigureAwait(false);
         await ScheduleReadyNodesAsync(record, ct).ConfigureAwait(false);
         return SwarmControlResult.Ok($"已替换 {affected.Count} 个节点：{string.Join(", ", affected)}", affected);
+    }
+
+    private static void CopySnapshots(SwarmBeeRecord old, SwarmBeeRecord replacement) {
+        replacement.Snapshots = old.Snapshots.Select(snapshot => new SwarmBeeSnapshot {
+            Attempt = snapshot.Attempt,
+            Status = snapshot.Status,
+            Error = snapshot.Error,
+            Output = snapshot.Output,
+            At = snapshot.At
+        }).ToList();
     }
 
     private static SwarmBeeRecord CreateReplacementRecord(SwarmRecord record, SwarmBeeRecord old, DateTime now) {

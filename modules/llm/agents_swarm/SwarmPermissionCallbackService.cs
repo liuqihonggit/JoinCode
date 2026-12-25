@@ -72,8 +72,11 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
     private readonly IMailbox _messageBroker;
     private readonly ILogger<SwarmPermissionCallbackService>? _logger;
     private readonly ISubAgentContextAccessor _subAgentContextAccessor;
+    private readonly IClockService _clock;
+    private readonly TimeSpan _pendingTimeout;
     private volatile ImmutableHamT<RequestId, SwarmPermissionCallback> _pendingCallbacks = ImmutableHamT<RequestId, SwarmPermissionCallback>.Empty;
     private volatile ImmutableHamT<RequestId, SwarmPermissionRequest> _pendingRequests = ImmutableHamT<RequestId, SwarmPermissionRequest>.Empty;
+    private volatile ImmutableHamT<RequestId, DateTimeOffset> _pendingRequestTimes = ImmutableHamT<RequestId, DateTimeOffset>.Empty;
 
     /// <summary>
     /// 初始化 Swarm 权限回调服务
@@ -81,13 +84,17 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
     /// <param name="messageBroker">消息邮箱</param>
     /// <param name="logger">日志记录器</param>
     /// <param name="subAgentContextAccessor">子智能体上下文访问器</param>
+    /// <param name="clock">时钟服务，用于超时清理判定（可选，默认系统时钟）</param>
     public SwarmPermissionCallbackService(
         IMailbox messageBroker,
         ILogger<SwarmPermissionCallbackService>? logger = null,
-        ISubAgentContextAccessor? subAgentContextAccessor = null) {
+        ISubAgentContextAccessor? subAgentContextAccessor = null,
+        IClockService? clock = null) {
         _messageBroker = messageBroker ?? throw new ArgumentNullException(nameof(messageBroker));
         _logger = logger;
         _subAgentContextAccessor = subAgentContextAccessor ?? new SubAgentContextAccessor();
+        _clock = clock ?? SystemClockService.Instance;
+        _pendingTimeout = FeatureFlagCatalog.GetTimeSpan("SwarmWorkerHandler.LeaderResponseTimeoutMs");
     }
 
     /// <summary>
@@ -105,6 +112,7 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
         Dictionary<string, JsonElement> input,
         string description,
         List<PermissionUpdate>? suggestions) {
+        PruneExpiredPending();
         var request = new SwarmPermissionRequest {
             Id = RequestId.New(),
             ToolName = toolName,
@@ -115,6 +123,7 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
         };
 
         SetPendingRequest(request.Id, request);
+        SetPendingRequestTime(request.Id, _clock.GetUtcNow());
 
         _logger?.LogDebug("创建权限请求: RequestId={RequestId}, Tool={ToolName}", request.Id, toolName);
 
@@ -162,6 +171,10 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
     /// </summary>
     /// <param name="callback">权限回调</param>
     public void RegisterPermissionCallback(SwarmPermissionCallback callback) {
+        PruneExpiredPending();
+        if (!_pendingRequestTimes.TryGetValue(callback.RequestId, out _)) {
+            SetPendingRequestTime(callback.RequestId, _clock.GetUtcNow());
+        }
         SetPendingCallback(callback.RequestId, callback);
 
         _logger?.LogDebug("注册权限回调: RequestId={RequestId}", callback.RequestId);
@@ -182,12 +195,14 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
         Dictionary<string, JsonElement>? updatedInput,
         List<PermissionUpdate>? permissionUpdates,
         string? feedback) {
+        PruneExpiredPending();
         if (!TryRemovePendingCallback(requestId, out var callback)) {
             _logger?.LogWarning("未找到权限回调: RequestId={RequestId}", requestId);
             return;
         }
 
         TryRemovePendingRequest(requestId, out _);
+        TryRemovePendingRequestTime(requestId, out _);
 
         _logger?.LogInformation(
             "处理权限响应: RequestId={RequestId}, Allowed={Allowed}",
@@ -206,6 +221,7 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
     /// <param name="requestId">请求唯一标识</param>
     /// <returns>待处理权限请求，不存在则返回 null</returns>
     public SwarmPermissionRequest? GetPendingRequest(RequestId requestId) {
+        PruneExpiredPending();
         return _pendingRequests.GetValueOrDefault(requestId);
     }
 
@@ -247,9 +263,39 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
     }
 
     /// <summary>
-    /// 当前待处理权限请求的数量
+    /// 清理超过 Leader 响应超时的 pending 请求与回调，返回清理条数。
     /// </summary>
-    public int PendingRequestCount => _pendingRequests.Count;
+    public int PruneExpiredPending() {
+        var now = _clock.GetUtcNow();
+        var expired = _pendingRequestTimes
+            .Where(kv => now - kv.Value >= _pendingTimeout)
+            .Select(kv => kv.Key)
+            .ToList();
+        foreach (var requestId in expired) {
+            TryRemovePendingCallback(requestId, out _);
+            TryRemovePendingRequest(requestId, out _);
+            TryRemovePendingRequestTime(requestId, out _);
+            _logger?.LogWarning("权限请求等待超时，已清理 pending 回调: RequestId={RequestId}, Timeout={Timeout}",
+                requestId, _pendingTimeout);
+        }
+        return expired.Count;
+    }
+
+    /// <summary>当前待处理权限请求的数量（访问前惰性清理超时项）。</summary>
+    public int PendingRequestCount {
+        get {
+            PruneExpiredPending();
+            return _pendingRequests.Count;
+        }
+    }
+
+    /// <summary>当前待处理权限回调的数量（访问前惰性清理超时项）。</summary>
+    public int PendingCallbackCount {
+        get {
+            PruneExpiredPending();
+            return _pendingCallbacks.Count;
+        }
+    }
 
     private void SetPendingCallback(RequestId key, SwarmPermissionCallback value) {
         var current = _pendingCallbacks;
@@ -267,6 +313,27 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
             if (Interlocked.CompareExchange(ref _pendingRequests, updated, current) == current) return;
             current = _pendingRequests;
         }
+    }
+
+    private void SetPendingRequestTime(RequestId key, DateTimeOffset value) {
+        var current = _pendingRequestTimes;
+        while (true) {
+            var updated = current.SetItem(key, value);
+            if (Interlocked.CompareExchange(ref _pendingRequestTimes, updated, current) == current) return;
+            current = _pendingRequestTimes;
+        }
+    }
+
+    private bool TryRemovePendingRequestTime(RequestId key, [NotNullWhen(true)] out DateTimeOffset? value) {
+        value = null;
+        var current = _pendingRequestTimes;
+        while (current.TryGetValue(key, out var existing)) {
+            value = existing;
+            var updated = current.Remove(key);
+            if (Interlocked.CompareExchange(ref _pendingRequestTimes, updated, current) == current) return true;
+            current = _pendingRequestTimes;
+        }
+        return false;
     }
 
     private bool TryRemovePendingCallback(RequestId key, [NotNullWhen(true)] out SwarmPermissionCallback? value) {

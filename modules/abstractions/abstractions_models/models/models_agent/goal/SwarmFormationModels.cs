@@ -92,6 +92,20 @@ public enum SwarmBeeState {
     Replaced
 }
 
+/// <summary>蜜蜂快照 — 续跑/替换时保留的有限历史，窗口受 SnapshotKeepRounds 裁剪。</summary>
+public sealed class SwarmBeeSnapshot {
+    /// <summary>尝试序号。</summary>
+    public int Attempt { get; set; }
+    /// <summary>该次尝试收口状态。</summary>
+    public SwarmBeeState Status { get; set; }
+    /// <summary>失败/打断原因。</summary>
+    public string? Error { get; set; }
+    /// <summary>输出摘要。</summary>
+    public string? Output { get; set; }
+    /// <summary>快照时间。</summary>
+    public DateTime At { get; set; }
+}
+
 /// <summary>蜂群节点运行记录。</summary>
 public sealed class SwarmBeeRecord {
     /// <summary>节点 ID（同群唯一）。</summary>
@@ -134,6 +148,8 @@ public sealed class SwarmBeeRecord {
     public DateTime? StartedAt { get; set; }
     /// <summary>完成时间。</summary>
     public DateTime? CompletedAt { get; set; }
+    /// <summary>续跑快照窗口（仅保留最近 SnapshotKeepRounds 条，不终止执行）。</summary>
+    public List<SwarmBeeSnapshot> Snapshots { get; set; } = [];
 }
 
 /// <summary>蜂群回抛报告 — 未达成项、out_of_scope 与边界外项的结构化说明。</summary>

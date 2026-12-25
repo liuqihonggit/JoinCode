@@ -135,6 +135,10 @@ parts:
     type: Core.Agents.Coordinator.SwarmPermissionBridge
   - id: service/ISwarmService
     type: Core.Agents.Coordinator.SwarmService
+  - id: service/ISubAgentSpawnPermit
+    type: Core.Agents.Coordinator.SubAgentSpawnPermitPool
+  - id: service/ISubAgentStallMonitor
+    type: Core.Agents.Coordinator.Liveness.SubAgentStallMonitor
   - id: service/ISwarmPermissionCallbackHandler
     type: Core.Agents.Coordinator.SwarmPermissionCallbackService
   - id: service/ISwarmPermissionCallbacks

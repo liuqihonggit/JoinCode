@@ -120,9 +120,33 @@ public enum SystemToolName {
     [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
     GoalUpdate,
 
+    [EnumValue("swarm_spawn")]
+    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
+    SwarmSpawn,
+
+    [EnumValue("swarm_batch")]
+    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
+    SwarmBatch,
+
+    [EnumValue("swarm_list")]
+    [SecurityClass("readonly", AutoAllowed = true, PlanAllowed = true, AskAllowed = true)]
+    SwarmList,
+
+    [EnumValue("swarm_status")]
+    [SecurityClass("readonly", AutoAllowed = true, PlanAllowed = true, AskAllowed = true)]
+    SwarmStatus,
+
+    [EnumValue("swarm_wait")]
+    [SecurityClass("readonly", AutoAllowed = true, PlanAllowed = true, AskAllowed = true)]
+    SwarmWait,
+
     [EnumValue("swarm_control")]
     [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
     SwarmControl,
+
+    [EnumValue("swarm_delete")]
+    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
+    SwarmDelete,
 
     [EnumValue("resume_timed_out_task")]
     [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]

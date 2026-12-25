@@ -2,7 +2,7 @@ namespace CliNodes.Tests;
 
 /// <summary>
 /// DSG068 权限三档数据契约 —— tool_permissions.yaml 是唯一真相源：
-/// 全覆盖 485 个二级 id、三档两两不交、ctl 必须等于锁定的 45 个控制面工具。
+/// 全覆盖 492 个二级 id、三档两两不交、ctl 必须等于锁定的 52 个控制面工具。
 /// </summary>
 public sealed class ToolPermissionsContractTests {
     private static readonly string[] ExpectedCtl = [
@@ -16,7 +16,8 @@ public sealed class ToolPermissionsContractTests {
         "round_gate", "task_stop", "task_stop_batch", "agent", "agent_send_message",
         "forward_user_input", "agent_stop", "resume_timed_out_task", "continue_long_running_task",
         "stop_long_running_task", "permission_add_rule", "permission_remove_rule",
-        "permission_clear_rules", "remote_trigger"
+        "permission_clear_rules", "remote_trigger",
+        "swarm_spawn", "swarm_batch", "swarm_list", "swarm_status", "swarm_wait", "swarm_control", "swarm_delete"
     ];
 
     [Fact]
@@ -29,7 +30,7 @@ public sealed class ToolPermissionsContractTests {
         var actual = manifest.Allow.Concat(manifest.Ask).Concat(manifest.Ctl).ToList();
         var actualSet = actual.ToHashSet(StringComparer.Ordinal);
 
-        Assert.Equal(485, manifest.Count);
+        Assert.Equal(492, manifest.Count);
         Assert.Equal(expected.Count, actualSet.Count);
         Assert.True(expected.SetEquals(actualSet), "权限清单与二级工具清单不一致（漏登或多余）");
         Assert.Equal(actualSet.Count, actual.Count);
@@ -37,7 +38,7 @@ public sealed class ToolPermissionsContractTests {
 
     [Fact]
     public void Bands_ArePairwiseDisjoint_AndCountsLocked() {
-        // 分布锁死：allow 193 / ask 247 / ctl 45；任一档位数量变化都必须改文档与测试。
+        // 分布锁死：allow 193 / ask 247 / ctl 52；任一档位数量变化都必须改文档与测试。
         var manifest = ToolPermissionsManifest.LoadDefault();
         var allow = manifest.Allow.ToHashSet(StringComparer.Ordinal);
         var ask = manifest.Ask.ToHashSet(StringComparer.Ordinal);
@@ -45,7 +46,7 @@ public sealed class ToolPermissionsContractTests {
 
         Assert.Equal(193, manifest.Allow.Count);
         Assert.Equal(247, manifest.Ask.Count);
-        Assert.Equal(45, manifest.Ctl.Count);
+        Assert.Equal(52, manifest.Ctl.Count);
         Assert.Empty(allow.Intersect(ask));
         Assert.Empty(allow.Intersect(ctl));
         Assert.Empty(ask.Intersect(ctl));
@@ -66,7 +67,7 @@ public sealed class ToolPermissionsContractTests {
 
         var merged = manifest.MergeSubAgentDenied(["Bash", "team_create", "Read"]);
 
-        Assert.Equal(3 + 44, merged.Count); // 已有项保留，team_create 不重复
+        Assert.Equal(3 + 51, merged.Count); // 已有项保留，team_create 不重复
         Assert.Equal(["Bash", "team_create", "Read"], merged.Take(3).ToArray());
         Assert.All(manifest.Ctl, id => Assert.Contains(id, merged));
         Assert.Equal(merged.Count, merged.Distinct(StringComparer.OrdinalIgnoreCase).Count());

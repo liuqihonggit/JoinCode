@@ -17,8 +17,8 @@ public interface ISwarmService {
     /// <summary>查询单个蜂群。</summary>
     Task<SwarmRecord?> GetAsync(SwarmId swarmId, CancellationToken cancellationToken = default);
 
-    /// <summary>有界等待事件或返回 pending（单泵，不挂起会话）。</summary>
-    Task<SwarmWaitResult> WaitAsync(SessionId sessionId, IReadOnlyList<SwarmId>? swarmIds = null, int timeoutMs = 0, CancellationToken cancellationToken = default);
+    /// <summary>有界等待事件或返回 pending（单泵，不挂起会话）；可按蜂群与蜜蜂节点过滤，未命中的事件保留供后续读取。</summary>
+    Task<SwarmWaitResult> WaitAsync(SessionId sessionId, IReadOnlyList<SwarmId>? swarmIds = null, int timeoutMs = 0, CancellationToken cancellationToken = default, string? beeNodeId = null);
 
     /// <summary>标记删除并后台取消、回收 worktree、归档。</summary>
     Task<bool> DeleteAsync(SwarmId swarmId, CancellationToken cancellationToken = default);

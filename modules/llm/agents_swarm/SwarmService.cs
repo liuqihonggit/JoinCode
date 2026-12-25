@@ -21,7 +21,7 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
     private readonly Dictionary<SwarmId, SwarmRecord> _records = [];
     private readonly Dictionary<AgentId, BeeRoute> _routes = [];
     private readonly Dictionary<AgentId, Task> _trackTasks = [];
-    private readonly Dictionary<SwarmId, long> _waitCursors = [];
+    private readonly Dictionary<SwarmId, HashSet<long>> _waitCursors = [];
     private readonly HashSet<SessionId> _loadedSessions = [];
     private readonly string _baseDir;
     private int _serial;
@@ -72,11 +72,11 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
         SendNullableAsync<SwarmRecord>(new GetCmd(swarmId), cancellationToken);
 
     /// <inheritdoc />
-    public async Task<SwarmWaitResult> WaitAsync(SessionId sessionId, IReadOnlyList<SwarmId>? swarmIds = null, int timeoutMs = 0, CancellationToken cancellationToken = default) {
+    public async Task<SwarmWaitResult> WaitAsync(SessionId sessionId, IReadOnlyList<SwarmId>? swarmIds = null, int timeoutMs = 0, CancellationToken cancellationToken = default, string? beeNodeId = null) {
         var boundedMs = Math.Clamp(timeoutMs, 0, 30000);
         var deadline = _clock.GetUtcNow().AddMilliseconds(boundedMs);
         while (true) {
-            var result = await SendAsync<SwarmWaitResult>(new WaitQueryCmd(sessionId, swarmIds), cancellationToken).ConfigureAwait(false);
+            var result = await SendAsync<SwarmWaitResult>(new WaitQueryCmd(sessionId, swarmIds, beeNodeId), cancellationToken).ConfigureAwait(false);
             if (result.Events.Count > 0 || !result.Pending || boundedMs == 0 || _clock.GetUtcNow() >= deadline)
                 return result;
             await Task.Delay(WaitPollDelay, cancellationToken).ConfigureAwait(false);

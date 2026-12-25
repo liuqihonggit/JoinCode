@@ -313,6 +313,29 @@ public sealed class SwarmServiceTests {
     }
 
     [Fact]
+    public async Task Wait_BeeFilter_ReturnsOnlyMatchingEventsAndKeepsOthers() {
+        await using var h = new Harness();
+        var submitted = await h.Service.SubmitAsync(Spec(Node("a"), Node("b")), TestSession);
+
+        h.Complete("agent-1", "done-a");
+        h.Complete("agent-2", "done-b");
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
+
+        var onlyA = await h.Service.WaitAsync(TestSession, [submitted.SwarmId], 0, default, "a");
+        Assert.Single(onlyA.Events);
+        Assert.Equal("a", onlyA.Events[0].NodeId);
+        Assert.Equal(SwarmEventKinds.BeeCompleted, onlyA.Events[0].Kind);
+
+        var onlyB = await h.Service.WaitAsync(TestSession, [submitted.SwarmId], 0, default, "b");
+        Assert.Single(onlyB.Events);
+        Assert.Equal("b", onlyB.Events[0].NodeId);
+
+        var rest = await h.Service.WaitAsync(TestSession, [submitted.SwarmId], 0);
+        Assert.DoesNotContain(rest.Events, e => e.NodeId == "a" || e.NodeId == "b");
+        Assert.Contains(rest.Events, e => e.Kind == SwarmEventKinds.SwarmCompleted);
+    }
+
+    [Fact]
     public async Task Worktree_OutOfBoundaryDiff_FailsNodeAndSkipsMerge() {
         var repoRoot = Path.Combine(Path.GetTempPath(), "swarm-repo");
         var worktree = new Mock<IAgentWorktreeManager>();

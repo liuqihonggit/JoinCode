@@ -28,11 +28,17 @@ public sealed partial class SwarmService {
             .ToList();
         var events = new List<SwarmEvent>();
         foreach (var record in scoped) {
-            var cursor = _waitCursors.TryGetValue(record.SwarmId, out var value) ? value : 0;
-            var fresh = record.Events.Where(e => e.Sequence > cursor).ToList();
+            if (!_waitCursors.TryGetValue(record.SwarmId, out var delivered)) {
+                delivered = [];
+                _waitCursors[record.SwarmId] = delivered;
+            }
+            var fresh = record.Events
+                .Where(e => !delivered.Contains(e.Sequence))
+                .Where(e => string.IsNullOrWhiteSpace(c.BeeNodeId) || string.Equals(e.NodeId, c.BeeNodeId, StringComparison.Ordinal))
+                .ToList();
             if (fresh.Count == 0) continue;
             events.AddRange(fresh);
-            _waitCursors[record.SwarmId] = fresh[^1].Sequence;
+            foreach (var ev in fresh) delivered.Add(ev.Sequence);
         }
         var pending = scoped.Any(r => !r.Shadow && r.State is SwarmLifecycleState.Queued or SwarmLifecycleState.Running or SwarmLifecycleState.Deleting);
         return new SwarmWaitResult { Events = events, Pending = pending };

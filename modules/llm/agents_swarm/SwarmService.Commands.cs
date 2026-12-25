@@ -16,7 +16,7 @@ public sealed partial class SwarmService {
 
     private sealed record GetCmd(SwarmId SwarmId) : SwarmCommand;
 
-    private sealed record WaitQueryCmd(SessionId SessionId, IReadOnlyList<SwarmId>? SwarmIds) : SwarmCommand;
+    private sealed record WaitQueryCmd(SessionId SessionId, IReadOnlyList<SwarmId>? SwarmIds, string? BeeNodeId) : SwarmCommand;
 
     private sealed record DeleteCmd(SwarmId SwarmId) : SwarmCommand;
 

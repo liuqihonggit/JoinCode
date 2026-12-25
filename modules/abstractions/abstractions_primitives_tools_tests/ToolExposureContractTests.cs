@@ -34,20 +34,20 @@ public sealed class ToolExposureContractTests {
     }
 
     [Fact]
-    public void ToolIds_AreGloballyUnique_662() {
+    public void ToolIds_AreGloballyUnique_669() {
         var baseIds = BaseToolRegistry.LoadDefault().All.Select(tool => tool.Id).ToList();
         var cliIds = CliGroupIndex.LoadDefault().Groups.SelectMany(group => group.ToolIds).ToList();
         var all = baseIds.Concat(cliIds).ToList();
 
-        Assert.Equal(662, all.Count);
+        Assert.Equal(669, all.Count);
         Assert.Equal(all.Count, all.Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(4, baseIds.Count);
-        Assert.Equal(485, CliGroupIndex.LoadDefault().Groups.Where(g => g.Tier == ToolTier.Secondary).Sum(g => g.ToolIds.Count));
+        Assert.Equal(492, CliGroupIndex.LoadDefault().Groups.Where(g => g.Tier == ToolTier.Secondary).Sum(g => g.ToolIds.Count));
         Assert.Equal(173, CliGroupIndex.LoadDefault().Groups.Where(g => g.Tier == ToolTier.Plugin).Sum(g => g.ToolIds.Count));
     }
 
     [Fact]
-    public void AllToolIds_AreSnakeCase_662() {
+    public void AllToolIds_AreSnakeCase_669() {
         var baseIds = BaseToolRegistry.LoadDefault().All.Select(tool => tool.Id);
         var cliIds = CliGroupIndex.LoadDefault().Groups.SelectMany(group => group.ToolIds);
         var all = baseIds.Concat(cliIds).ToArray();

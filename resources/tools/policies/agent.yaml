@@ -8,6 +8,18 @@ executables:
   - jcc-tool-agent.exe
 
 tools:
+  enter_plan_mode:
+    effect: allow
+    parameters:
+      description:
+        effect: allow
+  exit_plan_mode:
+    effect: allow
+    parameters:
+      execute_remaining_steps:
+        effect: allow
+      JsonElement:
+        effect: allow
   get_plan_status:
     effect: allow
     parameters: []
@@ -185,6 +197,106 @@ tools:
         effect: allow
       limit:
         effect: allow
+  team_set_speaking_mode:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+      mode:
+        effect: allow
+      moderator_id:
+        effect: allow
+  team_get_speaking_mode:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+  team_advance_round:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+  team_speech_choice:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+      speaker_id:
+        effect: allow
+      choice:
+        effect: allow
+      content:
+        effect: allow
+  team_get_budget:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+  team_budget_check:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+      member_id:
+        effect: allow
+      estimated_cost_usd:
+        effect: allow
+  team_mark_offline:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+      member_id:
+        effect: allow
+      status:
+        effect: allow
+      reason:
+        effect: allow
+  team_top_up:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+      amount_usd:
+        effect: allow
+      member_id:
+        effect: allow
+  team_rejoin_member:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+      member_id:
+        effect: allow
+      add_quota_usd:
+        effect: allow
+  team_set_member_model:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
+      member_id:
+        effect: allow
+      model:
+        effect: allow
+      provider:
+        effect: allow
+      endpoint:
+        effect: allow
+      api_key_env:
+        effect: allow
+      quota_usd:
+        effect: allow
+  meeting_apply:
+    effect: allow
+    parameters:
+      config_path:
+        effect: allow
+  team_run_turn:
+    effect: allow
+    parameters:
+      team_id:
+        effect: allow
   worktree_create:
     effect: allow
     parameters:
@@ -235,6 +347,118 @@ tools:
         effect: allow
       strategy:
         effect: allow
+  cron_create:
+    effect: allow
+    parameters:
+      cron:
+        effect: allow
+      prompt:
+        effect: allow
+      recurring:
+        effect: allow
+      durable:
+        effect: allow
+  cron_list:
+    effect: allow
+    parameters: []
+  cron_delete:
+    effect: allow
+    parameters:
+      task_id:
+        effect: allow
+  cron_validate:
+    effect: allow
+    parameters:
+      cron:
+        effect: allow
+  goal_get:
+    effect: allow
+    parameters: []
+  goal_update:
+    effect: allow
+    parameters:
+      status:
+        effect: allow
+      reason:
+        effect: allow
+  swarm_spawn:
+    effect: allow
+    parameters:
+      batch:
+        effect: allow
+      scope_items:
+        effect: allow
+      JsonElement:
+        effect: allow
+      acceptance_items:
+        effect: allow
+      out_of_scope:
+        effect: allow
+      constraints:
+        effect: allow
+      depends_on:
+        effect: allow
+      model:
+        effect: allow
+      variant:
+        effect: allow
+      nodes:
+        effect: allow
+  swarm_batch:
+    effect: allow
+    parameters:
+      specs:
+        effect: allow
+  swarm_list:
+    effect: allow
+    parameters: []
+  swarm_status:
+    effect: allow
+    parameters:
+      swarm_id:
+        effect: allow
+  swarm_wait:
+    effect: allow
+    parameters:
+      swarm_id:
+        effect: allow
+      bee:
+        effect: allow
+      timeout_ms:
+        effect: allow
+  swarm_control:
+    effect: allow
+    parameters:
+      swarm_id:
+        effect: allow
+      action:
+        effect: allow
+      node_ids:
+        effect: allow
+      all:
+        effect: allow
+      except:
+        effect: allow
+      reason:
+        effect: allow
+  swarm_delete:
+    effect: allow
+    parameters:
+      swarm_id:
+        effect: allow
+  round_gate:
+    effect: allow
+    parameters:
+      choice:
+        effect: allow
+      note:
+        effect: allow
+      evidence:
+        effect: allow
+      subject:
+        effect: allow
+      verdict:
+        effect: allow
   task_output:
     effect: allow
     parameters:
@@ -267,30 +491,6 @@ tools:
       plan_prompt:
         effect: allow
       criteria:
-        effect: allow
-  cron_create:
-    effect: allow
-    parameters:
-      cron:
-        effect: allow
-      prompt:
-        effect: allow
-      recurring:
-        effect: allow
-      durable:
-        effect: allow
-  cron_list:
-    effect: allow
-    parameters: []
-  cron_delete:
-    effect: allow
-    parameters:
-      task_id:
-        effect: allow
-  cron_validate:
-    effect: allow
-    parameters:
-      cron:
         effect: allow
   complete_step:
     effect: ask
@@ -405,139 +605,4 @@ tools:
       status:
         effect: allow
       priority:
-        effect: allow
-  enter_plan_mode:
-    effect: allow
-    parameters:
-      description:
-        effect: allow
-  exit_plan_mode:
-    effect: allow
-    parameters:
-      execute_remaining_steps:
-        effect: allow
-      JsonElement:
-        effect: allow
-  team_set_speaking_mode:
-    effect: allow
-    parameters:
-      team_id:
-        effect: allow
-      mode:
-        effect: allow
-      moderator_id:
-        effect: allow
-  team_get_speaking_mode:
-    effect: allow
-    parameters:
-      team_id:
-        effect: allow
-  team_advance_round:
-    effect: allow
-    parameters:
-      team_id:
-        effect: allow
-  team_speech_choice:
-    effect: allow
-    parameters:
-      team_id:
-        effect: allow
-      speaker_id:
-        effect: allow
-      choice:
-        effect: allow
-      content:
-        effect: allow
-  team_get_budget:
-    effect: allow
-    parameters:
-      team_id:
-        effect: allow
-  team_budget_check:
-    effect: allow
-    parameters:
-      team_id:
-        effect: allow
-      member_id:
-        effect: allow
-      estimated_cost_usd:
-        effect: allow
-  team_mark_offline:
-    effect: allow
-    parameters:
-      team_id:
-        effect: allow
-      member_id:
-        effect: allow
-      status:
-        effect: allow
-      reason:
-        effect: allow
-  team_top_up:
-    effect: allow
-    parameters:
-      team_id:
-        effect: allow
-      amount_usd:
-        effect: allow
-      member_id:
-        effect: allow
-  team_rejoin_member:
-    effect: allow
-    parameters:
-      team_id:
-        effect: allow
-      member_id:
-        effect: allow
-      add_quota_usd:
-        effect: allow
-  team_set_member_model:
-    effect: allow
-    parameters:
-      team_id:
-        effect: allow
-      member_id:
-        effect: allow
-      model:
-        effect: allow
-      provider:
-        effect: allow
-      endpoint:
-        effect: allow
-      api_key_env:
-        effect: allow
-      quota_usd:
-        effect: allow
-  meeting_apply:
-    effect: allow
-    parameters:
-      config_path:
-        effect: allow
-  team_run_turn:
-    effect: allow
-    parameters:
-      team_id:
-        effect: allow
-  goal_get:
-    effect: allow
-    parameters: []
-  goal_update:
-    effect: allow
-    parameters:
-      status:
-        effect: allow
-      reason:
-        effect: allow
-  round_gate:
-    effect: allow
-    parameters:
-      choice:
-        effect: allow
-      note:
-        effect: allow
-      evidence:
-        effect: allow
-      subject:
-        effect: allow
-      verdict:
         effect: allow

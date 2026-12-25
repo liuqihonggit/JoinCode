@@ -99,6 +99,10 @@ env_vars:
     category: "路径与文件"
     audience: user
     description: "能力清单外部目录覆盖。"
+  - name: JCC_CLARIFICATION_PATH_DIAGRAM
+    category: "运行时与会话"
+    audience: user
+    description: "澄清总结附实现路径图（默认启用；挂在 UnifiedClarification 下，关闭只保留统一澄清问答不出图，TASK368）。"
   - name: JCC_CLI_AUDIT_LOG
     category: "测试与故障注入"
     audience: test
@@ -595,6 +599,10 @@ env_vars:
     category: "测试与故障注入"
     audience: test
     description: "可信设备令牌测试用值。"
+  - name: JCC_UNIFIED_CLARIFICATION
+    category: "运行时与会话"
+    audience: user
+    description: "统一澄清模块总开关（默认启用；开启后 /ask 与 /goal 共用同一份澄清契约，关闭回退两侧旧提示词，TASK368）。"
   - name: JCC_TUI_PERMISSION_PROBE
     category: "界面与终端"
     audience: diagnostic

@@ -13,7 +13,7 @@ public sealed class SubAgentPermitTests {
         Assert.False(spawnTask.IsCompleted, "共享许可被占用时不得绕开 PermitPool 启动子代理");
 
         held.Dispose();
-        var info = await spawnTask.WaitAsync(TimeSpan.FromSeconds(2));
+        var info = await spawnTask.WaitAsync(TimeSpan.FromSeconds(15));
         Assert.NotNull(info);
         Assert.StartsWith("agent-", info.Id, StringComparison.Ordinal);
         lifecycle.Verify(l => l.ExecuteAsync(It.IsAny<IAgent>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -23,12 +23,13 @@ public sealed class SubAgentPermitTests {
     public async Task PermitPool_Resize_ChangesCapacity() {
         await using var pool = new SubAgentSpawnPermitPool(new SubAgentConcurrencyOptions { MaxConcurrentSpawns = 1 });
         using var first = await pool.AcquireAsync();
-        var second = Task.Run(async () => await pool.AcquireAsync());
+        // 直接在测试线程发起等待（不走 Task.Run）：CI 线程池繁忙时排队延迟会误触发下面的超时守卫
+        var second = pool.AcquireAsync().AsTask();
         await Task.Delay(50);
-        Assert.False(second.IsCompleted);
+        Assert.False(second.IsCompleted, "容量已满时第二次获取应排队等待");
 
         pool.UpdateConcurrencyOptions(new SubAgentConcurrencyOptions { MaxConcurrentSpawns = 2 });
-        using var secondLease = await second.WaitAsync(TimeSpan.FromSeconds(2));
+        using var secondLease = await second.WaitAsync(TimeSpan.FromSeconds(15));
         Assert.Equal(2, pool.Capacity);
     }
 

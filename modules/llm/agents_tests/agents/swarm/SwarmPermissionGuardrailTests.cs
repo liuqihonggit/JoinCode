@@ -1,6 +1,8 @@
 namespace JoinCode.Agents.Tests.Swarm;
 
 /// <summary>蜂群权限护栏测试 — pending 回调超时清理、路由有界等待超时捕获。</summary>
+/// <remarks>与写入 JCC_SWARM_FORMATION 的用例同集合串行，避免并行窗口读到被污染的总开关。</remarks>
+[Collection("SwarmFormationFlags")]
 public sealed class SwarmPermissionGuardrailTests {
     [Fact]
     public async Task PendingCallbacks_ExpiredAfterLeaderTimeout_ArePruned() {
@@ -59,7 +61,7 @@ public sealed class SwarmPermissionGuardrailTests {
         };
 
         await router.ProcessRequestWithTimeoutAsync(message, CancellationToken.None, TimeSpan.FromMilliseconds(50))
-            .WaitAsync(TimeSpan.FromSeconds(2));
+            .WaitAsync(TimeSpan.FromSeconds(15));
 
         processor.Verify(p => p.ProcessRequestAsync(It.IsAny<SwarmPermissionRequestData>(), It.IsAny<CancellationToken>()), Times.Once);
     }

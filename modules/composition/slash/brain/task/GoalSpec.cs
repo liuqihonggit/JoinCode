@@ -61,16 +61,26 @@ internal static class GoalSpecParser {
 }
 
 /// <summary>
-/// 构造 GoalSpec 收集 prompt — 要求 LLM 向用户逐个询问 6 个字段、复述确认后输出 JSON。
+/// 构造 GoalSpec 收集 prompt — 薄转发到共享澄清模块（TASK368，<see cref="ClarificationTemplate.GoalSpec"/> 模板）：
+/// 要求 LLM 向用户逐个询问 6 个字段、复述确认、出实现路径图并经用户确认后输出 JSON。
 /// </summary>
 internal static class GoalSpecPromptBuilder {
     /// <summary>
-    /// 构造要求 LLM 向用户收集 GoalSpec 的 prompt。
+    /// 构造要求 LLM 向用户收集 GoalSpec 的 prompt（走共享澄清模块，受 <c>UnifiedClarification</c> 开关控制）。
     /// </summary>
     /// <param name="initialHint">用户提供的初始目标提示（可为空）。</param>
     /// <param name="presetConstraints">预填约束列表（可为空）。</param>
     /// <returns>完整的 GoalSpec 收集 prompt。</returns>
-    public static string Build(string? initialHint = null, IReadOnlyList<string>? presetConstraints = null) {
+    public static string Build(string? initialHint = null, IReadOnlyList<string>? presetConstraints = null) =>
+        ClarificationPromptBuilder.Build(ClarificationTemplate.GoalSpec, initialHint, presetConstraints);
+
+    /// <summary>
+    /// 统一澄清模块上线前的旧 GoalSpec 提示词 — 仅 <c>JCC_UNIFIED_CLARIFICATION=0</c> 时回退使用（TASK368 保留，不删除）。
+    /// </summary>
+    /// <param name="initialHint">用户提供的初始目标提示（可为空）。</param>
+    /// <param name="presetConstraints">预填约束列表（可为空）。</param>
+    /// <returns>旧版 GoalSpec 收集 prompt。</returns>
+    internal static string BuildLegacy(string? initialHint = null, IReadOnlyList<string>? presetConstraints = null) {
         var sb = new StringBuilder();
         sb.AppendLine("你需要向用户收集目标规格（GoalSpec），逐个询问以下 6 个字段。");
         sb.AppendLine("每问完一个字段，等待用户回答后再问下一个。");

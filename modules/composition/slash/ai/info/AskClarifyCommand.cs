@@ -3,7 +3,7 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /ask 命令 (别名 /??) — 需求澄清模式
 /// 进入子循环，AI 以产品经理思维用 AskUserQuestion 工具多轮提问，直到需求明确
-/// 提示词硬编码在本命令内，不进入 PromptSection 体系
+/// 提示词由共享澄清模块（<see cref="ClarificationPromptBuilder"/>，TASK368）统一构造，不进入 PromptSection 体系
 /// </summary>
 [ChatCommand(
     Name = ChatCommandNameEnumConstants.AskClarify,
@@ -15,14 +15,9 @@ namespace JoinCode.ChatCommands;
 [ChatCommandArg("description", Type = "string", Description = "需求描述文本,作为澄清循环的初始输入")]
 public sealed class AskClarifyCommand : ChatCommandBase {
     /// <summary>
-    /// 需求已明确的标记 — LLM 输出此标记时退出澄清循环
+    /// 需求已明确的标记 — LLM 输出此标记时退出澄清循环（契约值单一来源：<see cref="ClarificationContract.DoneMarker"/>）
     /// </summary>
-    internal const string ClarifyDoneMarker = "【需求已明确】";
-
-    /// <summary>
-    /// 退出澄清模式的命令
-    /// </summary>
-    private static readonly FrozenSet<string> ExitCommands = FrozenSet.Create("/end", "/done", "/exit", "/quit");
+    internal const string ClarifyDoneMarker = ClarificationContract.DoneMarker;
 
     /// <inheritdoc/>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
@@ -201,12 +196,9 @@ public sealed class AskClarifyCommand : ChatCommandBase {
     }
 
     /// <summary>
-    /// 判断是否为退出命令
+    /// 判断是否为退出命令（契约单一来源：<see cref="ClarificationContract.IsExitCommand"/>）
     /// </summary>
-    internal static bool IsExitCommand(string input) {
-        var trimmed = input.Trim().ToLowerInvariant();
-        return ExitCommands.Contains(trimmed);
-    }
+    internal static bool IsExitCommand(string input) => ClarificationContract.IsExitCommand(input);
 
     /// <summary>
     /// 截断文本用于显示
@@ -218,13 +210,20 @@ public sealed class AskClarifyCommand : ChatCommandBase {
 }
 
 /// <summary>
-/// 需求澄清提示词 — 硬编码在命令内,不进入 PromptSection 体系
+/// 需求澄清提示词 — 共享澄清模块（TASK368）的 /ask 入口，不进入 PromptSection 体系。
+/// 提示词正文由 <see cref="ClarificationPromptBuilder"/> 统一构造（CLI 循环 / headless 单轮 / TUI 澄清模式共用）。
 /// </summary>
 public static class AskClarifyPrompts {
     /// <summary>
-    /// 澄清模式系统提示词 — 作为第一条消息前缀发送给 LLM
+    /// 澄清模式系统提示词 — 作为第一条消息前缀发送给 LLM（每次读取时按开关解析：默认走共享澄清模块，
+    /// <c>JCC_UNIFIED_CLARIFICATION=0</c> 回退 <see cref="LegacySystemPrompt"/>）。
     /// </summary>
-    public static string SystemPrompt = $"""
+    public static string SystemPrompt => ClarificationPromptBuilder.Build(ClarificationTemplate.Ask);
+
+    /// <summary>
+    /// 统一澄清模块上线前的旧提示词 — 仅 <c>JCC_UNIFIED_CLARIFICATION=0</c> 时回退使用（TASK368 保留，不删除）。
+    /// </summary>
+    public static string LegacySystemPrompt => $"""
 【需求澄清模式】
 你是一个通用编程智能体,你需要协助用户提供专业知识,每次回答的时候要附带解释选型的好坏,让用户做选择题而不是问答题.
 如果涉及代码功能设计,按照鱼骨图思路展开,从难点开始分解,每次用 {UserInteractionToolNameEnumConstants.AskUserQuestion} 工具询问用户选择.

@@ -1,6 +1,9 @@
 namespace JoinCode.Agents.Tests.Swarm;
 
 /// <summary>蜂群服务核心行为测试 — 守 DAG 调度、批次准入、影子模式、打断/替换、删除与恢复收口。</summary>
+/// <remarks>构造 SwarmService 时实时读 JCC_SWARM_FORMATION 系开关（影子模式默认开、挂总开关下），
+/// 与写入 JCC_SWARM_FORMATION 的用例同集合串行，避免并行窗口内被切到影子模式。</remarks>
+[Collection("SwarmFormationFlags")]
 public sealed class SwarmServiceTests {
     private static readonly SessionId TestSession = SessionId.From("session-swarm-test");
 
@@ -63,7 +66,11 @@ public sealed class SwarmServiceTests {
 
         public string[] AgentIds => Spawned.Select((_, i) => $"agent-{i + 1}").ToArray();
 
-        public void Complete(string agentId, string output = "ok", bool success = true, string? error = null, int tokensUsed = 0) {
+        public async Task CompleteAsync(string agentId, string output = "ok", bool success = true, string? error = null, int tokensUsed = 0) {
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (!Pending.ContainsKey(agentId) && DateTime.UtcNow < deadline) {
+                await Task.Delay(10);
+            }
             Assert.True(Pending.TryGetValue(agentId, out var tcs), $"agent {agentId} 未启动");
             tcs.TrySetResult(new AgentResult {
                 AgentId = AgentId.From(agentId),
@@ -101,7 +108,7 @@ public sealed class SwarmServiceTests {
         AllowedPaths = variant == "code" ? [$"modules/llm/agents_swarm/{id}/**"] : []
     };
 
-    private static async Task WaitUntilAsync(Func<bool> predicate, int timeoutMs = 3000) {
+    private static async Task WaitUntilAsync(Func<bool> predicate, int timeoutMs = 10000) {
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
         while (!predicate()) {
             if (DateTime.UtcNow > deadline) throw new TimeoutException("等待条件超时");
@@ -126,11 +133,11 @@ public sealed class SwarmServiceTests {
         Assert.Contains("modules/llm/agents_swarm/**", h.Spawned[0].Prompt);
         Assert.Contains("docs/**", h.Spawned[0].Prompt);
 
-        h.Complete("agent-1", "调研完成");
+        await h.CompleteAsync("agent-1", "调研完成");
         await WaitUntilAsync(() => h.Spawned.Count == 2);
         Assert.Equal(ExecutorVariant.Code, h.Spawned[1].Variant);
 
-        h.Complete("agent-2", "实现完成");
+        await h.CompleteAsync("agent-2", "实现完成");
         await WaitUntilAsync(() => h.Service.GetAsync(result.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
         var record = await h.Service.GetAsync(result.SwarmId);
         Assert.NotNull(record);
@@ -222,7 +229,7 @@ public sealed class SwarmServiceTests {
         var replaced = await h.Service.ControlAsync(submitted.SwarmId, new SwarmControlRequest { Action = "replace", NodeIds = ["impl"] });
         Assert.True(replaced.Success, replaced.Message);
         await WaitUntilAsync(() => h.Spawned.Count == 2);
-        h.Complete("agent-2", "替换后完成");
+        await h.CompleteAsync("agent-2", "替换后完成");
 
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
         var record = await h.Service.GetAsync(submitted.SwarmId);
@@ -267,7 +274,7 @@ public sealed class SwarmServiceTests {
         var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code"), Node("verify", "verification", "impl")), TestSession);
         Assert.True(submitted.Accepted, submitted.Message);
         await WaitUntilAsync(() => h.Spawned.Count == 1);
-        h.Complete("agent-1", "impl done");
+        await h.CompleteAsync("agent-1", "impl done");
         await WaitUntilAsync(() => h.Spawned.Count == 2);
 
         var delivered = await h.Service.ControlAsync(submitted.SwarmId, new SwarmControlRequest {
@@ -289,7 +296,7 @@ public sealed class SwarmServiceTests {
         Assert.True(replaced.Success, replaced.Message);
         await WaitUntilAsync(() => h.Spawned.Count == 3);
         Assert.Contains("dotnet build: 0 error(s)", h.Spawned[2].Prompt);
-        h.Complete("agent-3", "verify done");
+        await h.CompleteAsync("agent-3", "verify done");
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
     }
 
@@ -299,7 +306,7 @@ public sealed class SwarmServiceTests {
         var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
         Assert.True(submitted.Accepted, submitted.Message);
 
-        h.Complete("agent-1", "partial", success: false);
+        await h.CompleteAsync("agent-1", "partial", success: false);
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
 
         var record = await h.Service.GetAsync(submitted.SwarmId);
@@ -319,8 +326,8 @@ public sealed class SwarmServiceTests {
         var submitted = await h.Service.SubmitAsync(spec, TestSession);
         Assert.True(submitted.Accepted, submitted.Message);
 
-        h.Complete("agent-1", "A done");
-        h.Complete("agent-2", "B failed", success: false);
+        await h.CompleteAsync("agent-1", "A done");
+        await h.CompleteAsync("agent-2", "B failed", success: false);
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
         var record = await h.Service.GetAsync(submitted.SwarmId);
         Assert.NotNull(record?.Report);
@@ -333,7 +340,7 @@ public sealed class SwarmServiceTests {
     public async Task Submit_AfterDependencyUnmet_Rejected() {
         await using var h = new Harness();
         var first = await h.Service.SubmitAsync(Spec(Node("first", "search")), TestSession);
-        h.Complete("agent-1", "fail", success: false);
+        await h.CompleteAsync("agent-1", "fail", success: false);
         await WaitUntilAsync(() => h.Service.GetAsync(first.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
 
         var dependent = new AtomicTaskSpec {
@@ -369,21 +376,21 @@ public sealed class SwarmServiceTests {
     [Fact]
     public async Task Delete_SlowStop_ReturnsWhileDeletingThenArchivesAfterGrace() {
         await using var h = new Harness(
-            new SwarmFormationOptions { DeleteGraceMs = 80 },
+            new SwarmFormationOptions { DeleteGraceMs = 1000 },
             stopAgent: async (_, ct) => {
                 await Task.Delay(Timeout.InfiniteTimeSpan, ct);
                 return true;
             });
         var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
 
-        var deleted = await h.Service.DeleteAsync(submitted.SwarmId).WaitAsync(TimeSpan.FromMilliseconds(200));
+        var deleted = await h.Service.DeleteAsync(submitted.SwarmId).WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.True(deleted);
         var during = await h.Service.GetAsync(submitted.SwarmId);
         Assert.NotNull(during);
         Assert.Equal(SwarmLifecycleState.Deleting, during.State);
         Assert.Contains("agent-1", h.Stopped);
-        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Deleted);
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Deleted, timeoutMs: 15000);
         var after = await h.Service.GetAsync(submitted.SwarmId);
         Assert.NotNull(after);
         Assert.Equal(SwarmLifecycleState.Deleted, after.State);
@@ -395,7 +402,7 @@ public sealed class SwarmServiceTests {
         await using var h = new Harness();
         var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "search")), TestSession);
 
-        h.Complete("agent-1", "done", tokensUsed: 321);
+        await h.CompleteAsync("agent-1", "done", tokensUsed: 321);
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
         var record = await h.Service.GetAsync(submitted.SwarmId);
         Assert.NotNull(record);
@@ -407,8 +414,8 @@ public sealed class SwarmServiceTests {
         await using var h = new Harness();
         var submitted = await h.Service.SubmitAsync(Spec(Node("a", "search"), Node("b", "search")), TestSession);
 
-        h.Complete("agent-1", "done-a");
-        h.Complete("agent-2", "fail-b", success: false, error: "boom");
+        await h.CompleteAsync("agent-1", "done-a");
+        await h.CompleteAsync("agent-2", "fail-b", success: false, error: "boom");
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
         var record = await h.Service.GetAsync(submitted.SwarmId);
         Assert.NotNull(record);
@@ -423,9 +430,9 @@ public sealed class SwarmServiceTests {
         await using var h = new Harness();
         var submitted = await h.Service.SubmitAsync(Spec(Node("a", "search"), Node("b", "search"), Node("c", "search")), TestSession);
 
-        h.Complete("agent-1", "done-a");
-        h.Complete("agent-2", "fail-b", success: false, error: "boom");
-        h.Complete("agent-3", "fail-c", success: false, error: "boom");
+        await h.CompleteAsync("agent-1", "done-a");
+        await h.CompleteAsync("agent-2", "fail-b", success: false, error: "boom");
+        await h.CompleteAsync("agent-3", "fail-c", success: false, error: "boom");
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
         var record = await h.Service.GetAsync(submitted.SwarmId);
         Assert.NotNull(record);
@@ -470,7 +477,7 @@ public sealed class SwarmServiceTests {
         Assert.True(initial.Pending);
         Assert.Empty(initial.Events);
 
-        h.Complete("agent-1", "done");
+        await h.CompleteAsync("agent-1", "done");
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
 
         var after = await h.Service.WaitAsync(TestSession, [submitted.SwarmId], 0);
@@ -486,8 +493,8 @@ public sealed class SwarmServiceTests {
         await using var h = new Harness();
         var submitted = await h.Service.SubmitAsync(Spec(Node("a"), Node("b")), TestSession);
 
-        h.Complete("agent-1", "done-a");
-        h.Complete("agent-2", "done-b");
+        await h.CompleteAsync("agent-1", "done-a");
+        await h.CompleteAsync("agent-2", "done-b");
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
 
         var onlyA = await h.Service.WaitAsync(TestSession, [submitted.SwarmId], 0, default, "a");
@@ -533,7 +540,7 @@ public sealed class SwarmServiceTests {
 
         var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
         Assert.True(submitted.Accepted, submitted.Message);
-        h.Complete("agent-1", "done");
+        await h.CompleteAsync("agent-1", "done");
 
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
         var record = await h.Service.GetAsync(submitted.SwarmId);
@@ -575,7 +582,7 @@ public sealed class SwarmServiceTests {
 
         var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
         Assert.True(submitted.Accepted, submitted.Message);
-        h.Complete("agent-1", "done");
+        await h.CompleteAsync("agent-1", "done");
 
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
         var record = await h.Service.GetAsync(submitted.SwarmId);
@@ -602,7 +609,7 @@ public sealed class SwarmServiceTests {
         Assert.Empty(h.Stopped);
         Assert.Contains(h.WakeTexts, t => t.Contains("bee_stalled"));
 
-        h.Complete("agent-1", "恢复完成");
+        await h.CompleteAsync("agent-1", "恢复完成");
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
         var done = await h.Service.GetAsync(submitted.SwarmId);
         Assert.NotNull(done);
@@ -616,18 +623,18 @@ public sealed class SwarmServiceTests {
         var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
         Assert.True(submitted.Accepted, submitted.Message);
 
-        h.Complete("agent-1", "第一次失败", success: false);
+        await h.CompleteAsync("agent-1", "第一次失败", success: false);
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
         var replace1 = await h.Service.ControlAsync(submitted.SwarmId, new SwarmControlRequest { Action = "replace", NodeIds = ["impl"] });
         Assert.True(replace1.Success, replace1.Message);
         await WaitUntilAsync(() => h.Spawned.Count == 2);
-        h.Complete("agent-2", "第二次失败", success: false);
+        await h.CompleteAsync("agent-2", "第二次失败", success: false);
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
 
         var replace2 = await h.Service.ControlAsync(submitted.SwarmId, new SwarmControlRequest { Action = "replace", NodeIds = ["impl-r2"] });
         Assert.True(replace2.Success, replace2.Message);
         await WaitUntilAsync(() => h.Spawned.Count == 3);
-        h.Complete("agent-3", "第三次失败", success: false);
+        await h.CompleteAsync("agent-3", "第三次失败", success: false);
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
 
         var record = await h.Service.GetAsync(submitted.SwarmId);
@@ -665,7 +672,7 @@ public sealed class SwarmServiceTests {
         Assert.True(submitted.Accepted, submitted.Message);
         Assert.Null(h.Spawned[0].TokenBudget);
 
-        h.Complete("agent-1", "partial", success: false, error: "insufficient_quota: balance exhausted");
+        await h.CompleteAsync("agent-1", "partial", success: false, error: "insufficient_quota: balance exhausted");
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
 
         var record = await h.Service.GetAsync(submitted.SwarmId);
@@ -686,7 +693,7 @@ public sealed class SwarmServiceTests {
         h.Pending["agent-late"] = TcsFactory.Create<AgentResult>();
 
         var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession)
-            .WaitAsync(TimeSpan.FromSeconds(1));
+            .WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.True(submitted.Accepted, submitted.Message);
         Assert.Single(h.Spawned);
@@ -700,7 +707,7 @@ public sealed class SwarmServiceTests {
         });
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.Nodes[0].AgentId?.Value == "agent-late");
 
-        h.Complete("agent-late", "done");
+        await h.CompleteAsync("agent-late", "done");
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
     }
 

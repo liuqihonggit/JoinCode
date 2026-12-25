@@ -1,6 +1,8 @@
 namespace Core.Agents.Tests.Unit.Agents;
 
 /// <summary>DSG080 B4：蜂群编队下发守卫 — 蜜蜂必须是叶子，非法配置 fail-closed。</summary>
+/// <remarks>用例临时写进程级环境变量 JCC_SWARM_FORMATION；读该开关的蜂群测试同属 SwarmFormationFlags 集合串行执行。</remarks>
+[Collection("SwarmFormationFlags")]
 public sealed class SwarmFormationGuardMiddlewareTests {
     private static MiddlewareDelegate<UnifiedSpawnContext> CountingNext(Action onNext) => (_, _) => {
         onNext();

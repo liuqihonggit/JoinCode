@@ -116,7 +116,8 @@ public class AgentBase : Entity, IAgent {
             SubagentName = Options.SubagentName,
             IsBuiltIn = Options.IsBuiltIn,
             DisplayName = Options.DisplayName,
-            PermissionMode = Options.PermissionMode
+            PermissionMode = Options.PermissionMode,
+            SwarmContext = Options.SwarmContext
         };
     }
     /// <summary>

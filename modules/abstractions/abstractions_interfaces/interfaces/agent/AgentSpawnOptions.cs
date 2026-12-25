@@ -89,6 +89,12 @@ public sealed record AgentSpawnOptions {
     public string? SystemPrompt { get; init; }
 
     /// <summary>
+    /// 蜂群运行上下文 — 仅蜂群蜜蜂节点设置（SwarmId/NodeId/边界/变体）；
+    /// 用于确定性子代理路径注入边界、只读变体隔离与编译守卫判定。
+    /// </summary>
+    public SwarmRuntimeContext? SwarmContext { get; init; }
+
+    /// <summary>
     /// 子代理历史对话快照 — 非空时作为子代理初始上下文注入，用于停止/重启后从既有思考记录继续
     /// </summary>
     public IReadOnlyList<ApiMessageDocument>? ConversationSnapshot { get; init; }

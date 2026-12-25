@@ -62,4 +62,7 @@ public sealed class SubAgentOptions {
     public int? TokenBudget { get; init; }
     /// <summary>获取是否使用全新上下文。</summary>
     public bool FreshContext { get; init; }
+
+    /// <summary>获取蜂群运行上下文 — 仅蜂群蜜蜂节点设置。</summary>
+    public JoinCode.Abstractions.Models.Goal.SwarmRuntimeContext? SwarmContext { get; init; }
 }

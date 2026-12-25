@@ -75,6 +75,7 @@ public sealed partial class ContextSetupMiddleware : ServiceEntity, IUnifiedSpaw
             GraphNodeId = context.SpawnOptions.GraphNodeId,
             TokenBudget = context.SpawnOptions.TokenBudget,
             FreshContext = context.SpawnOptions.FreshContext,
+            SwarmContext = context.SpawnOptions.SwarmContext,
         };
 
         context.ResolvedSubOptions = subOptions;

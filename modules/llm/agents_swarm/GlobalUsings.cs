@@ -1,5 +1,6 @@
 global using Core.Agents;
 global using JoinCode.Abstractions.Attributes;
+global using JoinCode.Abstractions.Configuration.AppData;
 global using JoinCode.Abstractions.Clock;
 global using JoinCode.Abstractions.Entity;
 global using JoinCode.Abstractions.Hooks;
@@ -22,6 +23,7 @@ global using System.Diagnostics.CodeAnalysis;
 global using System.Text.Json;
 global using System.Text.Json.Serialization;
 global using System.Threading;
+global using System.Threading.Channels;
 global using System.Threading.Tasks;
 global using YamlDotNet.RepresentationModel;
 global using JoinCode.Abstractions.Configuration.FeatureFlags;

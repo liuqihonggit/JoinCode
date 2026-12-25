@@ -133,6 +133,8 @@ parts:
     type: Core.Agents.Coordinator.AgentCoordinator
   - id: service/ISwarmPermissionBridge
     type: Core.Agents.Coordinator.SwarmPermissionBridge
+  - id: service/ISwarmService
+    type: Core.Agents.Coordinator.SwarmService
   - id: service/ISwarmPermissionCallbackHandler
     type: Core.Agents.Coordinator.SwarmPermissionCallbackService
   - id: service/ISwarmPermissionCallbacks

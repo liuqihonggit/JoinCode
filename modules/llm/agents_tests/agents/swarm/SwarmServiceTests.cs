@@ -1,0 +1,310 @@
+namespace JoinCode.Agents.Tests.Swarm;
+
+/// <summary>蜂群服务核心行为测试 — 守 DAG 调度、批次准入、影子模式、打断/替换、删除与恢复收口。</summary>
+public sealed class SwarmServiceTests {
+    private static readonly SessionId TestSession = SessionId.From("session-swarm-test");
+
+    private sealed class Harness : IAsyncDisposable {
+        public IO.FileSystem.InMemoryFileSystem Fs { get; } = new();
+        public Mock<IAgentService> Agents { get; } = new();
+        public Mock<IAgentWaker> Waker { get; } = new();
+        public List<AgentSpawnOptions> Spawned { get; } = [];
+        public List<string> Stopped { get; } = [];
+        public System.Collections.Concurrent.ConcurrentQueue<string> WakeTexts { get; } = new();
+        public System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<AgentResult>> Pending { get; } = new();
+        private int _seq;
+        private int _disposed;
+
+        public Harness(SwarmFormationOptions? options = null) {
+            Agents.Setup(a => a.SpawnAgentAsync(It.IsAny<AgentSpawnOptions>(), It.IsAny<CancellationToken>()))
+                .Returns((AgentSpawnOptions o, CancellationToken _) => {
+                    Spawned.Add(o);
+                    var id = $"agent-{Interlocked.Increment(ref _seq)}";
+                    Pending[id] = TcsFactory.Create<AgentResult>();
+                    return Task.FromResult(new JoinCode.Abstractions.Interfaces.AgentInfo { Id = id, Description = o.Description, Role = o.Role, Variant = o.Variant, Status = AgentStatus.Running });
+                });
+            Agents.Setup(a => a.WaitForAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
+                .Returns((AgentId id, CancellationToken _) => Pending.TryGetValue(id.Value, out var tcs)
+                    ? tcs.Task
+                    : Task.FromResult(new AgentResult { AgentId = id, Success = false, Output = string.Empty, Error = "unknown agent" }));
+            Agents.Setup(a => a.StopAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
+                .Returns((AgentId id, CancellationToken _) => {
+                    Stopped.Add(id.Value);
+                    if (Pending.TryGetValue(id.Value, out var tcs))
+                        tcs.TrySetResult(new AgentResult { AgentId = id, Success = false, Output = string.Empty, Error = "stopped" });
+                    return Task.FromResult(true);
+                });
+            Waker.Setup(w => w.WakeAsync(It.IsAny<SessionId>(), It.IsAny<WakeReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Returns((SessionId _, WakeReason _, string text, CancellationToken _) => {
+                    WakeTexts.Enqueue(text);
+                    return Task.FromResult(WakeOutcome.StartedTurn);
+                });
+            Service = new SwarmService(Agents.Object, Fs, Waker.Object, options: options);
+        }
+
+        public SwarmService Service { get; }
+
+        public string[] AgentIds => Spawned.Select((_, i) => $"agent-{i + 1}").ToArray();
+
+        public void Complete(string agentId, string output = "ok", bool success = true) {
+            Assert.True(Pending.TryGetValue(agentId, out var tcs), $"agent {agentId} 未启动");
+            tcs.TrySetResult(new AgentResult { AgentId = AgentId.From(agentId), Success = success, Output = output, Error = success ? null : "boom" });
+        }
+
+        public async ValueTask DisposeAsync() {
+            if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
+            await Service.DisposeAsync();
+            await Fs.DisposeAsync();
+        }
+    }
+
+    private static AtomicTaskSpec Spec(params BeeNodeSpec[] nodes) => new() {
+        Batch = 1,
+        ScopeItems = ["实现蜂群能力"],
+        Boundaries = new SwarmBoundaries {
+            AllowedPaths = ["modules/llm/agents_swarm/**"],
+            ForbiddenPaths = ["docs/**"]
+        },
+        AcceptanceItems = ["编译 0 错误", "核心测试通过"],
+        Nodes = [.. nodes]
+    };
+
+    private static BeeNodeSpec Node(string id, string variant = "code", params string[] dependsOn) => new() {
+        Id = id,
+        Objective = $"objective-{id}",
+        Verification = $"verify-{id}",
+        Variant = variant,
+        DependsOn = [.. dependsOn],
+        AllowedPaths = variant == "code" ? [$"modules/llm/agents_swarm/{id}/**"] : []
+    };
+
+    private static async Task WaitUntilAsync(Func<bool> predicate, int timeoutMs = 3000) {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (!predicate()) {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException("等待条件超时");
+            await Task.Delay(20);
+        }
+    }
+
+    [Fact]
+    public async Task Submit_ChainDag_SpawnsReadyNodeThenDependentAndCompletes() {
+        await using var h = new Harness();
+        var result = await h.Service.SubmitAsync(Spec(Node("research", "search"), Node("impl", "code", "research")), TestSession);
+
+        Assert.True(result.Accepted, result.Message);
+        Assert.Equal(SwarmLifecycleState.Running, result.State);
+        Assert.Single(h.Spawned);
+        Assert.Equal(ExecutorVariant.Search, h.Spawned[0].Variant);
+        Assert.Equal(AgentIsolationMode.None, h.Spawned[0].IsolationMode);
+        Assert.NotNull(h.Spawned[0].SwarmContext);
+        Assert.Contains("swarm_spawn", h.Spawned[0].DeniedTools ?? []);
+
+        h.Complete("agent-1", "调研完成");
+        await WaitUntilAsync(() => h.Spawned.Count == 2);
+        Assert.Equal(ExecutorVariant.Code, h.Spawned[1].Variant);
+
+        h.Complete("agent-2", "实现完成");
+        await WaitUntilAsync(() => h.Service.GetAsync(result.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
+        var record = await h.Service.GetAsync(result.SwarmId);
+        Assert.NotNull(record);
+        Assert.All(record.Nodes, n => Assert.Equal(SwarmBeeState.Completed, n.Status));
+        Assert.Contains(record.Events, e => e.Kind == SwarmEventKinds.SwarmCompleted);
+        Assert.Contains(h.WakeTexts, t => t.Contains("swarm_completed"));
+    }
+
+    [Fact]
+    public async Task Submit_InvalidDag_RejectedFailClosed() {
+        await using var h = new Harness();
+        var spec = Spec(Node("a", "code", "b"), Node("b", "code", "a"));
+
+        var result = await h.Service.SubmitAsync(spec, TestSession);
+
+        Assert.False(result.Accepted);
+        Assert.Contains("dag_invalid", result.Message);
+        Assert.Empty(h.Spawned);
+    }
+
+    [Fact]
+    public async Task SubmitBatch_OverlappingAllowedPaths_RejectsBoth() {
+        await using var h = new Harness();
+        var a = Spec(Node("a", "code"));
+        var b = new AtomicTaskSpec {
+            Batch = 1,
+            ScopeItems = ["实现蜂群能力"],
+            Boundaries = new SwarmBoundaries { AllowedPaths = ["modules/llm/agents_swarm/**"], ForbiddenPaths = ["docs/**"] },
+            AcceptanceItems = ["编译 0 错误", "核心测试通过"],
+            Nodes = [Node("b", "code")]
+        };
+
+        var results = await h.Service.SubmitBatchAsync([a, b], TestSession);
+
+        Assert.Equal(2, results.Count);
+        Assert.All(results, r => {
+            Assert.False(r.Accepted);
+            Assert.Contains("same_batch_path_overlap", r.Message);
+        });
+        Assert.Empty(h.Spawned);
+    }
+
+    [Fact]
+    public async Task Witness_ParallelIndependentWriteBees_RequireDisjointPaths() {
+        await using var h = new Harness();
+        var overlapping = new AtomicTaskSpec {
+            Batch = 1,
+            ScopeItems = ["并行写蜂路径不得相交"],
+            Boundaries = new SwarmBoundaries { AllowedPaths = ["modules/**"], ForbiddenPaths = ["docs/**"] },
+            AcceptanceItems = ["编译 0 错误"],
+            Nodes = [
+                new BeeNodeSpec { Id = "a", Objective = "oa", Verification = "va", Variant = "code", AllowedPaths = ["modules/a/**"] },
+                new BeeNodeSpec { Id = "b", Objective = "ob", Verification = "vb", Variant = "code", AllowedPaths = ["modules/a/x.cs"] }
+            ]
+        };
+
+        var result = await h.Service.SubmitAsync(overlapping, TestSession);
+
+        Assert.False(result.Accepted);
+        Assert.Contains("dag_invalid", result.Message);
+    }
+
+    [Fact]
+    public async Task Shadow_ValidatesAndPersistsWithoutSpawnOrEvents() {
+        await using var h = new Harness(new SwarmFormationOptions { Shadow = true });
+
+        var result = await h.Service.SubmitAsync(Spec(Node("only", "search")), TestSession);
+
+        Assert.True(result.Accepted);
+        Assert.True(result.Shadow);
+        Assert.Empty(h.Spawned);
+        Assert.Empty(h.WakeTexts);
+        var record = await h.Service.GetAsync(result.SwarmId);
+        Assert.NotNull(record);
+        Assert.True(record.Shadow);
+        Assert.Empty(record.Events);
+    }
+
+    [Fact]
+    public async Task Control_InterruptThenReplace_RoutesReplacementAndCompletes() {
+        await using var h = new Harness();
+        var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
+        Assert.True(submitted.Accepted, submitted.Message);
+
+        var interrupted = await h.Service.ControlAsync(submitted.SwarmId, new SwarmControlRequest { Action = "interrupt", All = true, Reason = "方向调整" });
+        Assert.True(interrupted.Success, interrupted.Message);
+        Assert.Contains("agent-1", h.Stopped);
+
+        var replaced = await h.Service.ControlAsync(submitted.SwarmId, new SwarmControlRequest { Action = "replace", NodeIds = ["impl"] });
+        Assert.True(replaced.Success, replaced.Message);
+        await WaitUntilAsync(() => h.Spawned.Count == 2);
+        h.Complete("agent-2", "替换后完成");
+
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
+        var record = await h.Service.GetAsync(submitted.SwarmId);
+        Assert.NotNull(record);
+        Assert.Equal(2, record.Nodes.Count);
+        Assert.Equal(SwarmBeeState.Replaced, record.Nodes[0].Status);
+        Assert.Equal("impl-r2", record.Nodes[1].NodeId);
+        Assert.Equal("impl", record.Nodes[1].ReplacedFrom);
+        Assert.Equal(2, record.Nodes[1].Attempt);
+        Assert.Equal(SwarmBeeState.Completed, record.Nodes[1].Status);
+    }
+
+    [Fact]
+    public async Task FailedBee_EmitsBeeFailedThenSwarmUnmetWithDeferredReport() {
+        await using var h = new Harness();
+        var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
+        Assert.True(submitted.Accepted, submitted.Message);
+
+        h.Complete("agent-1", "partial", success: false);
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
+
+        var record = await h.Service.GetAsync(submitted.SwarmId);
+        Assert.NotNull(record);
+        Assert.Contains(record.Events, e => e.Kind == SwarmEventKinds.BeeFailed);
+        Assert.Contains(record.Events, e => e.Kind == SwarmEventKinds.SwarmUnmet && e.Report is not null);
+        Assert.NotNull(record.Report);
+        Assert.Equal(record.Spec.AcceptanceItems.Count, record.Report.DeferredItems.Count);
+    }
+
+    [Fact]
+    public async Task Submit_AfterDependencyUnmet_Rejected() {
+        await using var h = new Harness();
+        var first = await h.Service.SubmitAsync(Spec(Node("first", "search")), TestSession);
+        h.Complete("agent-1", "fail", success: false);
+        await WaitUntilAsync(() => h.Service.GetAsync(first.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
+
+        var dependent = new AtomicTaskSpec {
+            Batch = 1,
+            ScopeItems = ["后续依赖蜂群"],
+            Boundaries = new SwarmBoundaries { AllowedPaths = ["modules/llm/agents_swarm/**"], ForbiddenPaths = ["docs/**"] },
+            AcceptanceItems = ["编译 0 错误"],
+            DependsOn = [first.SwarmId.Value],
+            Nodes = [Node("next", "search")]
+        };
+        var second = await h.Service.SubmitAsync(dependent, TestSession);
+
+        Assert.False(second.Accepted);
+        Assert.Contains("dependency_unmet", second.Message);
+    }
+
+    [Fact]
+    public async Task Delete_StopsRunningBeeAndMarksDeleted() {
+        await using var h = new Harness();
+        var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
+
+        var deleted = await h.Service.DeleteAsync(submitted.SwarmId);
+
+        Assert.True(deleted);
+        Assert.Contains("agent-1", h.Stopped);
+        var record = await h.Service.GetAsync(submitted.SwarmId);
+        Assert.NotNull(record);
+        Assert.Equal(SwarmLifecycleState.Deleted, record.State);
+        Assert.Contains(record.Events, e => e.Kind == SwarmEventKinds.SwarmDeleted);
+    }
+
+    [Fact]
+    public async Task Rehydrate_RunningOrphans_ClosedAsUnmet() {
+        await using var fs = new IO.FileSystem.InMemoryFileSystem();
+        var agents = new Mock<IAgentService>();
+        agents.Setup(a => a.SpawnAgentAsync(It.IsAny<AgentSpawnOptions>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new JoinCode.Abstractions.Interfaces.AgentInfo { Id = "orphan-agent", Description = "orphan" });
+        agents.Setup(a => a.WaitForAgentAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
+            .Returns(() => TcsFactory.Create<AgentResult>().Task);
+
+        var first = new SwarmService(agents.Object, fs, options: new SwarmFormationOptions());
+        var submitted = await first.SubmitAsync(Spec(Node("impl", "code")), TestSession);
+        Assert.True(submitted.Accepted, submitted.Message);
+        await first.DisposeAsync();
+
+        var second = new SwarmService(agents.Object, fs, options: new SwarmFormationOptions());
+        var count = await second.RehydrateAsync(TestSession);
+        var record = await second.GetAsync(submitted.SwarmId);
+
+        Assert.Equal(1, count);
+        Assert.NotNull(record);
+        Assert.Equal(SwarmLifecycleState.Unmet, record.State);
+        Assert.Equal(SwarmBeeState.Failed, record.Nodes[0].Status);
+        Assert.Contains("orphan_after_restart", record.Nodes[0].Error);
+        Assert.NotNull(record.Report);
+        await second.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Wait_ReturnsEachEventOnceAndReportsPending() {
+        await using var h = new Harness();
+        var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
+
+        var initial = await h.Service.WaitAsync(TestSession, [submitted.SwarmId], 0);
+        Assert.True(initial.Pending);
+        Assert.Empty(initial.Events);
+
+        h.Complete("agent-1", "done");
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
+
+        var after = await h.Service.WaitAsync(TestSession, [submitted.SwarmId], 0);
+        Assert.False(after.Pending);
+        Assert.Contains(after.Events, e => e.Kind == SwarmEventKinds.SwarmCompleted);
+
+        var second = await h.Service.WaitAsync(TestSession, [submitted.SwarmId], 0);
+        Assert.Empty(second.Events);
+    }
+}

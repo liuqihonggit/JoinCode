@@ -1,0 +1,280 @@
+namespace Core.Agents.Coordinator;
+
+public sealed partial class SwarmService {
+    private static readonly FrozenSet<string> BeeDeniedTools = FrozenSet.Create(
+        StringComparer.Ordinal,
+        "agent",
+        "fork",
+        "subagent_control",
+        "plan_agent",
+        "explore_agent",
+        "verification_agent",
+        "general_agent",
+        "guide_agent",
+        "swarm_spawn",
+        "swarm_batch",
+        "swarm_delete",
+        "swarm_list",
+        "swarm_status",
+        "swarm_control",
+        "swarm_wait");
+
+    private async Task ScheduleReadyNodesAsync(SwarmRecord record, CancellationToken ct) {
+        if (record.State != SwarmLifecycleState.Running) return;
+        var byId = record.Nodes
+            .Where(n => n.Status != SwarmBeeState.Replaced)
+            .GroupBy(n => n.NodeId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
+        var ready = record.Nodes
+            .Where(n => n.Status == SwarmBeeState.Pending && n.DependsOn.All(dep =>
+                byId.TryGetValue(dep, out var depNode) && depNode.Status == SwarmBeeState.Completed))
+            .ToList();
+        foreach (var node in ready) {
+            await StartBeeAsync(record, node, ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task StartBeeAsync(SwarmRecord record, SwarmBeeRecord node, CancellationToken ct) {
+        node.Status = SwarmBeeState.Running;
+        node.StartedAt = _clock.GetUtcNow();
+        node.Error = null;
+        try {
+            var runtime = BuildRuntimeContext(record, node);
+            var options = BuildSpawnOptions(record, node, runtime);
+            var info = await _agentService.SpawnAgentAsync(options, ct).ConfigureAwait(false);
+            var agentId = AgentId.From(info.Id);
+            node.AgentId = agentId;
+            _routes[agentId] = new BeeRoute(record.SwarmId, node.NodeId);
+            _trackTasks[agentId] = TrackBeeAsync(agentId);
+            await PersistRecordAsync(record, ct).ConfigureAwait(false);
+            _logger?.LogInformation("[SWARM:BEE] 启动蜜蜂 swarm={SwarmId} node={NodeId} agent={AgentId} variant={Variant}",
+                record.SwarmId, node.NodeId, agentId, node.Variant);
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            node.Status = SwarmBeeState.Failed;
+            node.Error = $"spawn_failed: {ex.Message}";
+            node.CompletedAt = _clock.GetUtcNow();
+            await PublishEventAsync(record, SwarmEventKinds.BeeFailed, node.NodeId,
+                $"节点 {node.NodeId} 启动失败：{ex.Message}", ct: ct).ConfigureAwait(false);
+        }
+    }
+
+    private SwarmRuntimeContext BuildRuntimeContext(SwarmRecord record, SwarmBeeRecord node) {
+        var spec = record.Spec;
+        var allowed = node.AllowedPaths.Count > 0 ? node.AllowedPaths : spec.Boundaries.AllowedPaths;
+        var boundaries = new SwarmBoundaries {
+            AllowedPaths = [.. allowed],
+            ForbiddenPaths = [.. spec.Boundaries.ForbiddenPaths],
+            Project = spec.Boundaries.Project,
+            Docs = spec.Boundaries.Docs
+        };
+        return new SwarmRuntimeContext {
+            SwarmId = record.SwarmId,
+            NodeId = node.NodeId,
+            Batch = record.Batch,
+            Variant = node.Variant,
+            Boundaries = boundaries,
+            Constraints = [.. spec.Constraints, .. node.Constraints],
+            Model = node.Model
+        };
+    }
+
+    private AgentSpawnOptions BuildSpawnOptions(SwarmRecord record, SwarmBeeRecord node, SwarmRuntimeContext runtime) {
+        var variant = ExecutorVariantExtensions.FromValue(node.Variant) ?? ExecutorVariant.Code;
+        var isWrite = SwarmDagValidator.IsWriteVariant(node.Variant);
+        var isolation = isWrite && _worktreeManager?.IsWorktreeIsolationEnabled == true
+            ? AgentIsolationMode.Worktree
+            : AgentIsolationMode.None;
+        var model = _options.AllowModelPassthrough ? node.Model : null;
+        return new AgentSpawnOptions {
+            Description = $"[{record.SwarmId}:{node.NodeId}] {Truncate(node.Objective, 120)}",
+            Prompt = BuildBeePrompt(record, node, runtime),
+            Role = AgentRole.Executor,
+            Variant = variant,
+            RunInBackground = true,
+            IsolationMode = isolation,
+            Model = model,
+            Name = $"{record.SwarmId.Value}:{node.NodeId}",
+            DeniedTools = BeeDeniedTools,
+            PermissionMode = BackgroundExecutionPolicy.ModeValue,
+            FreshContext = true,
+            SwarmContext = runtime
+        };
+    }
+
+    private static string BuildBeePrompt(SwarmRecord record, SwarmBeeRecord node, SwarmRuntimeContext runtime) {
+        var spec = record.Spec;
+        var lines = new List<string> {
+            $"你是蜂群 {record.SwarmId}（批次 B{record.Batch}）的蜜蜂节点 {node.NodeId}，变体 {node.Variant}。你是叶子执行单元，不是调度者。",
+            "禁止调用 agent、fork、subagent_control、plan_agent、explore_agent、verification_agent、general_agent、guide_agent 及任何 swarm_* 工具；禁止派出子代理或新蜂群。",
+            "禁止编译、构建、测试（包括 dotnet build/test/publish 及任何非 .NET 构建命令）；合并后由主代理统一编译。",
+            $"## 节点目标\n{node.Objective}",
+            $"## 验证方式\n{node.Verification}"
+        };
+        if (spec.ScopeItems.Count > 0)
+            lines.Add($"## 蜂群 scope_items\n{string.Join("\n", spec.ScopeItems.Select(x => $"- {x}"))}");
+        if (spec.AcceptanceItems.Count > 0)
+            lines.Add($"## 验收条目\n{string.Join("\n", spec.AcceptanceItems.Select(x => $"- {x}"))}");
+        if (spec.OutOfScope.Count > 0)
+            lines.Add($"## 显式不做项\n{string.Join("\n", spec.OutOfScope.Select(x => $"- {x}"))}");
+        lines.Add($"## 写边界\nallowed_paths: {string.Join(", ", runtime.Boundaries.AllowedPaths)}\nforbidden_paths: {string.Join(", ", runtime.Boundaries.ForbiddenPaths)}");
+        if (!string.IsNullOrWhiteSpace(runtime.Boundaries.Project)) lines.Add($"project: {runtime.Boundaries.Project}");
+        if (!string.IsNullOrWhiteSpace(runtime.Boundaries.Docs)) lines.Add($"docs: {runtime.Boundaries.Docs}");
+        if (runtime.Constraints.Count > 0)
+            lines.Add($"## 附加约束\n{string.Join("\n", runtime.Constraints.Select(x => $"- {x}"))}");
+        lines.Add("若写入被边界守卫拒绝，不要重试或绕过；在最终结果中列出未完成的 scope_item、原因、证据与建议边界调整，由蜂群汇总为 DeferredScopeReport 回抛主代理。");
+        return string.Join("\n\n", lines);
+    }
+
+    private async Task TrackBeeAsync(AgentId agentId) {
+        AgentResult? result = null;
+        string? error = null;
+        try {
+            result = await _agentService.WaitForAgentAsync(agentId, _disposeCts.Token).WaitAsync(_disposeCts.Token).ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+            return;
+        } catch (Exception ex) {
+            error = ex.Message;
+        }
+        var command = new NodeCompletedCmd(agentId, result, error);
+        try {
+            await _mailbox.Writer.WriteAsync(command, _disposeCts.Token).ConfigureAwait(false);
+            await command.Reply.Task.ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "[SWARM:BEE] 回传节点完成失败: agent={AgentId}", agentId);
+        }
+    }
+
+    private async Task<object?> HandleNodeCompletedAsync(NodeCompletedCmd c) {
+        if (!_routes.Remove(c.AgentId, out var route)) return null;
+        _trackTasks.Remove(c.AgentId);
+        var record = await GetOrLoadRecordAsync(route.SwarmId, _disposeCts.Token).ConfigureAwait(false);
+        var node = record?.Nodes.FirstOrDefault(n => string.Equals(n.NodeId, route.NodeId, StringComparison.Ordinal));
+        if (record is null || node is null) return null;
+        if (node.AgentId != c.AgentId || node.Status != SwarmBeeState.Running) return null;
+        await ApplyNodeCompletionAsync(record, node, c, _disposeCts.Token).ConfigureAwait(false);
+        return null;
+    }
+
+    private async Task ApplyNodeCompletionAsync(SwarmRecord record, SwarmBeeRecord node, NodeCompletedCmd completed, CancellationToken ct) {
+        node.CompletedAt = _clock.GetUtcNow();
+        if (completed.Result is null) {
+            await FailNodeAsync(record, node, $"wait_failed: {completed.Error ?? "等待子代理完成异常"}", ct).ConfigureAwait(false);
+            return;
+        }
+        if (!completed.Result.Success) {
+            node.Output = Truncate(completed.Result.Output, 2000);
+            await FailNodeAsync(record, node, completed.Result.Error ?? "子代理执行失败", ct).ConfigureAwait(false);
+            return;
+        }
+        await CompleteNodeAsync(record, node, completed.Result, ct).ConfigureAwait(false);
+    }
+
+    private async Task FailNodeAsync(SwarmRecord record, SwarmBeeRecord node, string error, CancellationToken ct) {
+        node.Status = SwarmBeeState.Failed;
+        node.Error = Truncate(error, 800);
+        await PublishEventAsync(record, SwarmEventKinds.BeeFailed, node.NodeId,
+            $"节点 {node.NodeId} 失败：{node.Error}", ct: ct).ConfigureAwait(false);
+        await TryFinalizeSwarmAsync(record, ct).ConfigureAwait(false);
+    }
+
+    private async Task CompleteNodeAsync(SwarmRecord record, SwarmBeeRecord node, AgentResult result, CancellationToken ct) {
+        if (node.AgentId is { } agentId) await FillWorktreeInfoAsync(node, agentId, ct).ConfigureAwait(false);
+        var mergeError = await MergeWorktreeIfNeededAsync(node, ct).ConfigureAwait(false);
+        if (mergeError is not null) {
+            node.Status = SwarmBeeState.Failed;
+            node.Error = mergeError;
+            await PublishEventAsync(record, SwarmEventKinds.BeeFailed, node.NodeId,
+                $"节点 {node.NodeId} 合并失败：{mergeError}", ct: ct).ConfigureAwait(false);
+            await TryFinalizeSwarmAsync(record, ct).ConfigureAwait(false);
+            return;
+        }
+        node.Status = SwarmBeeState.Completed;
+        node.Output = Truncate(result.Output, 4000);
+        node.Error = null;
+        foreach (var file in node.ChangedFiles) {
+            if (!record.ChangedFiles.Contains(file, StringComparer.Ordinal)) record.ChangedFiles.Add(file);
+        }
+        _logger?.LogInformation("[SWARM:BEE] 蜜蜂完成 swarm={SwarmId} node={NodeId} changed={Count}",
+            record.SwarmId, node.NodeId, node.ChangedFiles.Count);
+        await PublishEventAsync(record, SwarmEventKinds.BeeCompleted, node.NodeId,
+            $"节点 {node.NodeId} 完成：{Truncate(result.Output, 300)}", ct: ct).ConfigureAwait(false);
+        await ScheduleReadyNodesAsync(record, ct).ConfigureAwait(false);
+        await TryFinalizeSwarmAsync(record, ct).ConfigureAwait(false);
+    }
+
+    private async Task FillWorktreeInfoAsync(SwarmBeeRecord node, AgentId agentId, CancellationToken ct) {
+        if (_worktreeManager is null) return;
+        try {
+            var session = await _worktreeManager.GetWorktreeSessionAsync(agentId, ct).ConfigureAwait(false);
+            if (session is null) return;
+            node.WorktreePath ??= session.WorktreePath;
+            node.WorktreeBranch ??= session.BranchName;
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            _logger?.LogWarning(ex, "[SWARM:BEE] 读取 worktree 会话失败: agent={AgentId}", agentId);
+        }
+    }
+
+    private async Task<string?> MergeWorktreeIfNeededAsync(SwarmBeeRecord node, CancellationToken ct) {
+        if (_mergeService is null || node.WorktreePath is null || !SwarmDagValidator.IsWriteVariant(node.Variant)) return null;
+        if (node.AgentId is not { } agentId) return "merge_target_unknown";
+        var session = _worktreeManager is null
+            ? null
+            : await _worktreeManager.GetWorktreeSessionAsync(agentId, ct).ConfigureAwait(false);
+        var target = session?.OriginalCwd ?? session?.GitRootPath;
+        if (string.IsNullOrWhiteSpace(target)) return "merge_target_unknown";
+        var merge = await _mergeService.MergeToTargetAsync(node.WorktreePath, target, WorktreeMergeStrategy.Fail, ct).ConfigureAwait(false);
+        if (!merge.IsSuccess) {
+            var prefix = merge.HadConflicts ? "merge_conflict" : "merge_failed";
+            var conflicts = merge.ConflictFiles.Count > 0 ? $" conflicts={string.Join(",", merge.ConflictFiles)}" : string.Empty;
+            return $"{prefix}: {merge.Error}{conflicts}";
+        }
+        node.ChangedFiles = [.. merge.MergedFiles];
+        return null;
+    }
+
+    private async Task TryFinalizeSwarmAsync(SwarmRecord record, CancellationToken ct) {
+        if (record.State != SwarmLifecycleState.Running) return;
+        var activeNodes = record.Nodes.Where(n => n.Status != SwarmBeeState.Replaced).ToList();
+        if (activeNodes.Count == 0 || activeNodes.Any(n => n.Status is SwarmBeeState.Pending or SwarmBeeState.Running or SwarmBeeState.Stalled)) return;
+        var unresolved = activeNodes
+            .Where(n => n.Status is SwarmBeeState.Failed or SwarmBeeState.Interrupted or SwarmBeeState.Blocked)
+            .ToList();
+        if (unresolved.Count == 0) {
+            record.State = SwarmLifecycleState.Completed;
+            record.CompletedAt = _clock.GetUtcNow();
+            record.Report = null;
+            _logger?.LogInformation("[SWARM:DONE] 蜂群完成: {SwarmId}", record.SwarmId);
+            await PublishEventAsync(record, SwarmEventKinds.SwarmCompleted, null,
+                $"蜂群 {record.SwarmId} 完成：{activeNodes.Count} 个节点全部完成", ct: ct).ConfigureAwait(false);
+            return;
+        }
+        var report = BuildDeferredReport(record, activeNodes, unresolved);
+        record.Report = report;
+        record.State = SwarmLifecycleState.Unmet;
+        record.CompletedAt = _clock.GetUtcNow();
+        var ratio = report.DeferredItems.Count / (double)Math.Max(1, record.Spec.AcceptanceItems.Count);
+        _logger?.LogInformation("[SWARM:DONE] 蜂群未达成: {SwarmId} unresolved={Count} ratio={Ratio:F2}",
+            record.SwarmId, unresolved.Count, ratio);
+        await PublishEventAsync(record, SwarmEventKinds.SwarmUnmet, null,
+            $"蜂群 {record.SwarmId} 未达成：{unresolved.Count} 个节点未解决（{string.Join(",", unresolved.Select(n => $"{n.NodeId}:{n.Status}"))}），DeferredRatio={ratio:F2}",
+            report, ct).ConfigureAwait(false);
+    }
+
+    private static DeferredScopeReport BuildDeferredReport(
+        SwarmRecord record, List<SwarmBeeRecord> activeNodes, List<SwarmBeeRecord> unresolved) {
+        var completed = activeNodes.Where(n => n.Status == SwarmBeeState.Completed).ToList();
+        var allDone = unresolved.Count == 0 && completed.Count == activeNodes.Count;
+        return new DeferredScopeReport {
+            SwarmId = record.SwarmId,
+            ScopeItem = string.Join("; ", record.Spec.ScopeItems),
+            Reason = $"未解决节点：{string.Join("; ", unresolved.Select(n => $"{n.NodeId}({n.Status}: {Truncate(n.Error, 200)})"))}",
+            Evidence = Truncate(string.Join("\n", completed.Select(n => $"{n.NodeId}: {Truncate(n.Output, 300)}")), 1500),
+            SuggestedOwner = "main-agent",
+            BoundarySuggestion = "可在同边界内 replace/restart，或调整 allowed_paths 后重提",
+            CompletedScopeItems = allDone ? [.. record.Spec.ScopeItems] : [],
+            CompletedItems = allDone ? [.. record.Spec.AcceptanceItems] : [],
+            DeferredItems = allDone ? [] : [.. record.Spec.AcceptanceItems]
+        };
+    }
+}

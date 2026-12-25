@@ -501,9 +501,16 @@ parameters:
     fail_safe: true
     group: llm
     description: "蜂群删除宽限毫秒（标记后后台取消与回收 worktree，DSG080）"
+  - key: SwarmFormation.WaitPollMs
+    env: JCC_PARAM_SWARM_FORMATION_WAIT_POLL_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: llm
+    description: "蜂群 swarm_wait 有界等待轮询间隔毫秒（DSG080）"
   - key: SwarmFormation.RegexTimeoutMs
     env: JCC_PARAM_SWARM_FORMATION_REGEX_TIMEOUT_MS
-    type: int
+    type: long
     default: 200
     fail_safe: true
     group: llm

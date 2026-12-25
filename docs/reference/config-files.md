@@ -107,6 +107,7 @@
 | `WorkflowStatesDirectory` | 项目级工作流状态目录: {cwd}/.jcc/workflow-states/ | `Path.Combine(ProjectJccDirectory, "workflow-states")` |
 | `RuntimeTasksDirectory` | 项目级运行时任务目录: {cwd}/.jcc/runtime-tasks/ | `Path.Combine(ProjectJccDirectory, "runtime-tasks")` |
 | `GoalStateDirectory` | 项目级目标状态目录: {cwd}/.jcc/goal-state/ | `Path.Combine(ProjectJccDirectory, "goal-state")` |
+| `SwarmStateDirectory` | 项目级蜂群状态目录: {cwd}/.jcc/swarm-state/ | `Path.Combine(ProjectJccDirectory, "swarm-state")` |
 | `DotEnvDirectory` | 项目级 .env 配置目录: {cwd}/.jcc/.env/ | `Path.Combine(ProjectJccDirectory, ".env")` |
 | `UpdateContentDirectory` | 项目级更新内容目录: {cwd}/.jcc/UpdateContent/ | `Path.Combine(ProjectJccDirectory, "UpdateContent")` |
 | `DumpsDirectory` | 项目级转储目录: {cwd}/.jcc/dumps/ | `Path.Combine(ProjectJccDirectory, "dumps")` |

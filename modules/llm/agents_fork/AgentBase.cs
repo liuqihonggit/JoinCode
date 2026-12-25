@@ -116,7 +116,8 @@ public class AgentBase : Entity, IAgent {
             SubagentName = Options.SubagentName,
             IsBuiltIn = Options.IsBuiltIn,
             DisplayName = Options.DisplayName,
-            PermissionMode = Options.PermissionMode
+            PermissionMode = Options.PermissionMode,
+            SwarmContext = Options.SwarmContext
         };
     }
     /// <summary>
@@ -262,6 +263,7 @@ public class AgentBase : Entity, IAgent {
             IsSuccess = true,
             Output = output,
             ExecutionTimeMs = stopwatch.ElapsedMilliseconds,
+            TokensUsed = Context?.TokenUsage.TotalTokens ?? 0,
             CacheSafeParams = _lastCacheSafeParams
         };
     }
@@ -282,7 +284,8 @@ public class AgentBase : Entity, IAgent {
             AgentId = AgentId.From(UniqueId),
             IsSuccess = false,
             Output = string.Empty,
-            Error = ex.Message
+            Error = ex.Message,
+            TokensUsed = Context?.TokenUsage.TotalTokens ?? 0
         };
     }
 

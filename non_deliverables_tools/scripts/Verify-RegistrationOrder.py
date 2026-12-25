@@ -33,6 +33,7 @@ LISTS: dict[str, tuple[str, tuple[str, ...]]] = {
 # 迁移只改「顺序写在哪」，不改「顺序是什么」；基线不一致即行为漂移。
 BASELINE: dict[str, list[str]] = {
     "command_guards": [
+        "SwarmBeeBuildGuard",  # 900 (DSG080)
         "GitCommitGuard",      # 1000
         "DriveProtectionGuard",  # 900
         "CmdIndirectCallGuard",  # 800

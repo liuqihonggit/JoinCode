@@ -2126,6 +2126,13 @@
     "internal",
     "沙箱超时宽限期参数非法时的安全回退默认值（实际可调值在 params-guard.yaml）"
    ]
+  },
+  "modules/llm/agents_swarm/SwarmService.Store.cs": {
+   "MaxStoredEvents": [
+    "int",
+    "internal",
+    "蜂群事件列表持久化保留上限（每蜂群最近 64 条），内部存储裁剪边界，不作为运行期可调参数"
+   ]
   }
  }
 }

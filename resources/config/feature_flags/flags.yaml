@@ -257,15 +257,7 @@ flags:
     default: true
     fail_safe: true
     group: behavior
-    description: "Goal 执行总开关（关闭拒绝 /goal 与 /goal_swarm 启动）"
-  - key: GoalSwarm
-    parent: GoalLoop
-    env: JCC_GOAL_SWARM
-    type: bool
-    default: true
-    fail_safe: true
-    group: behavior
-    description: "Goal 蜂群 DAG 子开关（Planner 拆分多子目标按依赖执行；关闭拒绝 /goal_swarm 启动）"
+    description: "Goal 执行总开关（关闭拒绝 /goal 启动）"
   - key: MouseInputExtended
     parent: ComputerUseExtended
     env: JCC_MOUSE_INPUT_EXTENDED
@@ -428,3 +420,42 @@ flags:
     fail_safe: true
     group: behavior
     description: "后台任务接近预算软提示（关闭只记预算不注入提示，TASK366）"
+  - key: SwarmFormation
+    env: JCC_SWARM_FORMATION
+    type: bool
+    default: false
+    fail_safe: false
+    group: behavior
+    description: "蜂群编队总开关（默认关闭；开启后主代理可用 7 个 swarm_* 控制工具，关闭时工具 fail-closed，DSG080）"
+  - key: SwarmFormationShadow
+    parent: SwarmFormation
+    env: JCC_SWARM_FORMATION_SHADOW
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "蜂群影子模式（默认开；只校验并落 Shadow 记录返回 shadow=true，不跑蜂不发终态事件，DSG080）"
+  - key: SwarmFormationRoleIsolation
+    parent: SwarmFormation
+    env: JCC_SWARM_FORMATION_ROLE_ISOLATION
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "蜂群工具与角色隔离守卫（关闭回退旧行为；ctl 硬扣除不随开关放开，DSG080）"
+  - key: SwarmFormationBeeBuildDeny
+    parent: SwarmFormation
+    env: JCC_SWARM_FORMATION_BEE_BUILD_DENY
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "蜜蜂禁编译守卫（默认开；关闭回退旧行为且保留编译队列兜底，DSG080）"
+  - key: SwarmFormationModel
+    parent: SwarmFormation
+    env: JCC_SWARM_FORMATION_MODEL
+    type: bool
+    default: false
+    fail_safe: false
+    group: behavior
+    description: "蜂群模型透传（默认关；开启后 AtomicTaskSpec.model / 节点 model 生效，JCC_SUBAGENT_MODEL 优先，DSG080）"

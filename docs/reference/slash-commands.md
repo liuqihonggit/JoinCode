@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码特性 `[ChatCommand]` 共注册 **98** 个命令，其中 `/help` 可见 **84** 个，隐藏 **14** 个（别名与诊断用途）。
+源码特性 `[ChatCommand]` 共注册 **97** 个命令，其中 `/help` 可见 **83** 个，隐藏 **14** 个（别名与诊断用途）。
 
 分类口径与 `/help` 一致。`参数` 列为 `[ChatCommandArg]` 声明；`MCP` 表示该命令同时暴露为 MCP 工具。
 
@@ -163,7 +163,6 @@
 | 命令 | 说明 | 参数 | 别名 | MCP | 隐藏 |
 |---|---|---|---|---|---|
 | `/goal` | 目标自主循环引擎 — 持续执行直到目标达成并由 AI 主动关闭 | subcommand=status\|list\|show\|pause\|resume\|clear\|stop\|off\|cancel, objective, constraint, verify, budget, cron | — | — | — |
-| `/goal_swarm` | 蜂群 DAG 目标编排 — Planner 拆分多子目标并按依赖持续执行 | objective, constraint, verify, budget | — | — | — |
 | `/proactive` | 主动执行模式 | action=on\|off\|pause\|resume\|status | — | — | — |
 | `/tasks` | 列出和管理后台任务 | action=list\|kill\|detail\|create\|update\|complete\|todo | task, bashes | 是 | — |
 

@@ -22,7 +22,8 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     private readonly SecretaryRegistry _secretaryRegistry;
     private readonly MiddlewarePipeline<AgentDisposeContext> _disposePipeline;
     private readonly MiddlewarePipeline<UnifiedSpawnContext> _spawnPipeline;
-    private readonly PermitPool _spawnPermits;
+    private readonly ISubAgentSpawnPermit _spawnPermits;
+    private readonly bool _ownsSpawnPermits;
 
     /// <summary>Agent 任务状态变更事件，参数携带 Agent ID 与新旧状态</summary>
     public event EventHandler<AgentTaskStatusChangedEventArgs>? TaskStatusChanged;
@@ -44,6 +45,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// <param name="subagentStopHookManager">可选子代理停止 Hook 管理器</param>
     /// <param name="concurrencyOptions">可选并发选项，控制 spawn 并发上限</param>
     /// <param name="autoRebaseService">可选自动 rebase 服务，用于 SubagentStop 时同步主干</param>
+    /// <param name="spawnPermit">可选共享执行许可池；缺省时自建并持有</param>
     public AgentCoordinator(
         AgentCoreDependencies core,
         IClockService clock,
@@ -56,7 +58,8 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
         ISubAgentContextAccessor? subAgentContextAccessor = null,
         ISubagentStopHookManager? subagentStopHookManager = null,
         SubAgentConcurrencyOptions? concurrencyOptions = null,
-        IAutoRebaseService? autoRebaseService = null) {
+        IAutoRebaseService? autoRebaseService = null,
+        ISubAgentSpawnPermit? spawnPermit = null) {
         _lifecycleManager = core.LifecycleManager ?? throw new ArgumentNullException(nameof(core.LifecycleManager));
         _worktreeManager = core.WorktreeManager ?? throw new ArgumentNullException(nameof(core.WorktreeManager));
         _messageBroker = core.MessageBroker ?? throw new ArgumentNullException(nameof(core.MessageBroker));
@@ -71,8 +74,9 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
         _reconnectDispatcher = new TeammateReconnectDispatcher(team?.ReconnectService, _logger);
         _secretaryRegistry = new SecretaryRegistry((task, opts, ct) => SpawnSubAgentAsync(task, opts, ct), _logger);
 
-        var spawnLimit = Math.Max(1, (concurrencyOptions ?? new SubAgentConcurrencyOptions()).MaxConcurrentSpawns);
-        _spawnPermits = new PermitPool(spawnLimit);
+        var options = concurrencyOptions ?? new SubAgentConcurrencyOptions();
+        _ownsSpawnPermits = spawnPermit is null;
+        _spawnPermits = spawnPermit ?? new SubAgentSpawnPermitPool(options);
 
         _stateMachine = core.StateMachine;
         _stateMachine.SetStateChangedHandler(OnStateChanged);
@@ -92,7 +96,7 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// </summary>
     public override void Dispose() {
         _stateMachine.SetStateChangedHandler(null);
-        _spawnPermits.Dispose();
+        if (_ownsSpawnPermits && _spawnPermits is IDisposable disposable) disposable.Dispose();
         base.Dispose();
     }
 
@@ -100,9 +104,8 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// 热重载 spawn 并发上限 — 许可池整体换新容量（ADR 0048）
     /// </summary>
     public void UpdateConcurrencyOptions(SubAgentConcurrencyOptions options) {
-        var newLimit = Math.Max(1, options.MaxConcurrentSpawns);
-        _spawnPermits.Resize(newLimit);
-        _logger?.LogInformation("spawn 并发上限已热重载为 {Limit}", newLimit);
+        _spawnPermits.UpdateConcurrencyOptions(options);
+        _logger?.LogInformation("spawn/execute 统一并发上限已热重载为 {Limit}", _spawnPermits.Capacity);
     }
 
 

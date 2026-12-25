@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **57** / 阈值 **6** / 参数 **1192** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **61** / 阈值 **6** / 参数 **1200** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -16,7 +16,7 @@
 | `cognition` | 212 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 38 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 69 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
-| `llm` | 64 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
+| `llm` | 72 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
 | `mcp` | 53 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
 | `native_gui` | 31 | [resources/config/feature_flags/params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml) |
 | `perception` | 17 | [resources/config/feature_flags/params-perception.yaml](../../resources/config/feature_flags/params-perception.yaml) |
@@ -63,8 +63,7 @@
 | `BotPersonality` | true | `JCC_BOT_PERSONALITY` | Bot 首次提示词追加 personality 偏好段（喜欢/不喜欢；关闭忽略 YAML 字段，DSG071） |
 | `ComputerUseExtended` | true | `JCC_COMPUTER_USE_EXTENDED` | Computer Use 扩展动作总开关（scroll/hold_key/clipboard/select_text/mouse_input；关闭回退为不暴露新工具，TASK343） |
 | `CoordinateVerify` | true | `JCC_COORDINATE_VERIFY` | 光标落点回读校验（SetCursorPos→GetCursorPos 比对；关闭跳过校验，TASK343） |
-| `GoalLoop` | true | `JCC_GOAL_LOOP` | Goal 执行总开关（关闭拒绝 /goal 与 /goal_swarm 启动） |
-| `GoalSwarm` | true | `JCC_GOAL_SWARM` | Goal 蜂群 DAG 子开关（Planner 拆分多子目标按依赖执行；关闭拒绝 /goal_swarm 启动） |
+| `GoalLoop` | true | `JCC_GOAL_LOOP` | Goal 执行总开关（关闭拒绝 /goal 启动） |
 | `MouseInputExtended` | true | `JCC_MOUSE_INPUT_EXTENDED` | 鼠标输入增强（点击/拖拽带修饰键、x/y 省略=当前光标、按下/松开在当前光标；关闭拒绝修饰键且坐标必填，TASK345） |
 | `WorktreeAutoReclaim` | true | `JCC_WORKTREE_AUTO_RECLAIM` | 子代理 worktree 自动回收总开关（任务自然结束回收无变更 worktree + 会话启动清扫残留；关闭恢复仅显式 worktree_remove 语义，TASK346） |
 | `WorktreeReclaimOnComplete` | true | `JCC_WORKTREE_RECLAIM_ON_COMPLETE` | 子代理任务自然结束后自动回收 worktree（无未提交变更且无独有提交才删，有变更保留；关闭不回收，TASK346） |
@@ -86,6 +85,11 @@
 | `SandboxTimeoutAutoStop` | true | `JCC_SANDBOX_TIMEOUT_AUTO_STOP` | 沙箱超时后等待 AI 决策的宽限期到期自动终止（关闭则超时后一直等 AI 决策，TASK366） |
 | `ToolTaskBudget` | true | `JCC_TOOL_TASK_BUDGET` | 后台任务运行时长预算总开关（默认启用；关闭后摘要不再带预算提示，TASK366） |
 | `ToolTaskBudgetNotice` | true | `JCC_TOOL_TASK_BUDGET_NOTICE` | 后台任务接近预算软提示（关闭只记预算不注入提示，TASK366） |
+| `SwarmFormation` | false | `JCC_SWARM_FORMATION` | 蜂群编队总开关（默认关闭；开启后主代理可用 7 个 swarm_* 控制工具，关闭时工具 fail-closed，DSG080） |
+| `SwarmFormationShadow` | true | `JCC_SWARM_FORMATION_SHADOW` | 蜂群影子模式（默认开；只校验并落 Shadow 记录返回 shadow=true，不跑蜂不发终态事件，DSG080） |
+| `SwarmFormationRoleIsolation` | true | `JCC_SWARM_FORMATION_ROLE_ISOLATION` | 蜂群工具与角色隔离守卫（关闭回退旧行为；ctl 硬扣除不随开关放开，DSG080） |
+| `SwarmFormationBeeBuildDeny` | true | `JCC_SWARM_FORMATION_BEE_BUILD_DENY` | 蜜蜂禁编译守卫（默认开；关闭回退旧行为且保留编译队列兜底，DSG080） |
+| `SwarmFormationModel` | false | `JCC_SWARM_FORMATION_MODEL` | 蜂群模型透传（默认关；开启后 AtomicTaskSpec.model / 节点 model 生效，JCC_SUBAGENT_MODEL 优先，DSG080） |
 
 ## 安全阈值（thresholds）
 
@@ -913,7 +917,7 @@
 | `SwarmWorkerHandler.LeaderResponseTimeoutMs` | 30000 | `JCC_PARAM_SWARM_WORKER_HANDLER_LEADER_RESPONSE_TIMEOUT_MS` | SwarmWorkerHandler LeaderResponseTimeout（时长；默认 30 秒） |
 | `TokenRefreshScheduler.DurationMs` | 300000 | `JCC_PARAM_TOKEN_REFRESH_SCHEDULER_DURATION_MS` | TokenRefreshScheduler Duration（时长；默认 5 分钟） |
 
-### llm（64）
+### llm（72）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -971,6 +975,14 @@
 | `SubAgentLivenessScanner.DisposeTimeoutMs` | 5000 | `JCC_PARAM_SUB_AGENT_LIVENESS_SCANNER_DISPOSE_TIMEOUT_MS` | SubAgentLivenessScanner DisposeTimeout（时长；默认 5 秒） |
 | `SubAgentOutputEnvelope.MaxSummaryChars` | 100 | `JCC_PARAM_SUB_AGENT_OUTPUT_ENVELOPE_MAX_SUMMARY_CHARS` | 子智能体输出概要最大字符数 |
 | `SubAgentOutputTruncator.CharsPerToken` | 4 | `JCC_PARAM_SUB_AGENT_OUTPUT_TRUNCATOR_CHARS_PER_TOKEN` | CharsPerToken（llm） |
+| `SwarmFormation.CommandChannelCapacity` | 64 | `JCC_PARAM_SWARM_FORMATION_COMMAND_CHANNEL_CAPACITY` | 蜂群命令邮箱容量（DSG080） |
+| `SwarmFormation.DeleteGraceMs` | 30000 | `JCC_PARAM_SWARM_FORMATION_DELETE_GRACE_MS` | 蜂群删除宽限毫秒（标记 Deleting 后后台取消与回收 worktree，超时仍归档，DSG080） |
+| `SwarmFormation.MaxActiveSwarms` | 8 | `JCC_PARAM_SWARM_FORMATION_MAX_ACTIVE_SWARMS` | 蜂群最大活跃群数（与 PermitPool 取小值为准，DSG080） |
+| `SwarmFormation.MaxBeesPerSwarm` | 6 | `JCC_PARAM_SWARM_FORMATION_MAX_BEES_PER_SWARM` | 单蜂群最大蜜蜂节点数（DAG 校验上限，DSG080） |
+| `SwarmFormation.MaxDeferredRatio` | 0.5 | `JCC_PARAM_SWARM_FORMATION_MAX_DEFERRED_RATIO` | 蜂群回抛比例阈值（deferred_items / acceptance_items，超阈值收口 Unmet，DSG080） |
+| `SwarmFormation.RegexTimeoutMs` | 200 | `JCC_PARAM_SWARM_FORMATION_REGEX_TIMEOUT_MS` | 蜂群路径边界 glob 匹配正则超时毫秒（DSG080） |
+| `SwarmFormation.SnapshotKeepRounds` | 4 | `JCC_PARAM_SWARM_FORMATION_SNAPSHOT_KEEP_ROUNDS` | 蜜蜂快照保留轮数（只裁快照体积，不终止执行，DSG080） |
+| `SwarmFormation.WaitPollMs` | 100 | `JCC_PARAM_SWARM_FORMATION_WAIT_POLL_MS` | 蜂群 swarm_wait 有界等待轮询间隔毫秒（DSG080） |
 | `SwarmPermissionMessageRouter.WaitTimeoutMs` | 10000 | `JCC_PARAM_SWARM_PERMISSION_MESSAGE_ROUTER_WAIT_TIMEOUT_MS` | SwarmPermissionMessageRouter WaitTimeout（时长；默认 10 秒） |
 | `TeamManager.AdvanceContextLimit` | 10 | `JCC_PARAM_TEAM_MANAGER_ADVANCE_CONTEXT_LIMIT` | 上下文消息条数上限（避免全量注入）。 |
 | `TeamManager.RevokeTimeLimitMs` | 120000 | `JCC_PARAM_TEAM_MANAGER_REVOKE_TIME_LIMIT_MS` | TeamManager RevokeTimeLimit（时长；默认 2 分钟） |

@@ -261,6 +261,9 @@ public sealed record AppDataPaths(
     /// <summary>项目级目标状态目录: {cwd}/.jcc/goal-state/</summary>
     public string GoalStateDirectory => Path.Combine(ProjectJccDirectory, "goal-state");
 
+    /// <summary>项目级蜂群状态目录: {cwd}/.jcc/swarm-state/</summary>
+    public string SwarmStateDirectory => Path.Combine(ProjectJccDirectory, "swarm-state");
+
     /// <summary>项目级 .env 配置目录: {cwd}/.jcc/.env/</summary>
     public string DotEnvDirectory => Path.Combine(ProjectJccDirectory, ".env");
 

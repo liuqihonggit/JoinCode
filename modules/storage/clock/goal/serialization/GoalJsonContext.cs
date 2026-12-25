@@ -6,7 +6,6 @@ namespace Core.Goal;
 [JsonSerializable(typeof(GoalEvaluationJson))]
 [JsonSerializable(typeof(JoinCode.Abstractions.Models.Goal.GoalState))]
 [JsonSerializable(typeof(JoinCode.Abstractions.Models.Goal.GoalEvaluationResult))]
-[JsonSerializable(typeof(GoalSwarmPlanJson))]
 [JsonSerializable(typeof(ApiMessageDocument))]
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip, PropertyNameCaseInsensitive = true)]
 public partial class GoalJsonContext : JsonSerializerContext;

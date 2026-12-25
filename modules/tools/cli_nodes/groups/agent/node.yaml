@@ -8,7 +8,7 @@ summary: "Enter plan mode for complex tasks requiring exploration and design; Ex
 category: agent
 exe: jcc-tool-agent.exe
 tags: [add, approve, complete, cron, enter, execute, exit, explore]
-tool_count: 71
+tool_count: 78
 local_tool_count: 26
 parameters: []
 tools:
@@ -171,6 +171,27 @@ tools:
   - id: goal_update
     mode: host
     description: "Update the current goal status. The model can mark a goal as achieved or unmet. Only 'achieved' and 'unmet' statuses are allowed via this tool."
+  - id: swarm_spawn
+    mode: host
+    description: "Submit one swarm (non-blocking). You provide the complete 1-6 node DAG in nodes[] (id, objective, verification, depends_on, optional variant/model/allowed_paths); the swarm performs deterministic DAG validation and returns swarm_id immediately. Boundaries must include allowed_paths for write (code) bees. Do not poll or await completion; terminal events arrive asynchronously. Shadow mode only validates and persists without spawning."
+  - id: swarm_batch
+    mode: host
+    description: "Submit multiple swarms as one batch (non-blocking). Each spec has the same shape as swarm_spawn: batch, scope_items, boundaries, acceptance_items, out_of_scope, constraints, depends_on, model, variant, nodes. Swarms in the same batch with overlapping allowed_paths are rejected together. Returns per-swarm accepted/swarm_id/state immediately; terminal events arrive asynchronously."
+  - id: swarm_list
+    mode: host
+    description: "List swarm records for the current session with state, batch, shadow flag and node progress. Read-only; use swarm_status for full node details and swarm_wait to pump events."
+  - id: swarm_status
+    mode: host
+    description: "Get one swarm's status with nodes (status, variant, agent_id, error, changed_files) and deferred report if any. Read-only; never invent swarm_id or node ids."
+  - id: swarm_wait
+    mode: host
+    description: "Pump pending swarm events once with a bounded timeout (max 30000 ms); returns events or pending=true. Optionally filter events by bee (node id). Does not block until completion; do not poll in a loop."
+  - id: swarm_control
+    mode: host
+    description: "Control bees of one swarm (non-blocking mailbox call). Actions: status/stop/restart/block/unblock/interrupt/replace. Select nodes by node_ids, or all=true with optional except=[...]. Use interrupt to fetch partial output of an off-track bee, then replace to spawn a new bee in the same boundary (injecting failure reason and previous snapshot). Read return status first; never invent node ids."
+  - id: swarm_delete
+    mode: host
+    description: "Delete/stop a swarm (non-blocking): marks Deleting, cancels bees in background, reclaims worktrees and archives. Other swarms in the same batch are unaffected."
   - id: round_gate
     mode: host
     description: "Mandatory round gate at turn end. Pick the next step: 1=continue, 2=next TODO, 3=self-accept (needs verdict),"

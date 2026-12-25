@@ -43,7 +43,7 @@ public sealed class EffectiveToolsTests {
         var mcpIds = effective.Mcp.Select(tool => tool.Id).ToHashSet(StringComparer.Ordinal);
 
         Assert.Equal(13, effective.CliGroups.Count);
-        Assert.Equal(658, effective.CliGroups.Sum(group => group.ToolIds.Count));
+        Assert.Equal(664, effective.CliGroups.Sum(group => group.ToolIds.Count));
         Assert.Equal(383, effective.CliGroups.Sum(group => group.IsolatedCount));
         Assert.DoesNotContain(effective.CliGroups.SelectMany(group => group.ToolIds), mcpIds.Contains);
     }
@@ -56,7 +56,7 @@ public sealed class EffectiveToolsTests {
             effective.Mcp.Select(tool => tool.Id).ToArray());
         var agent = Assert.Single(effective.CliGroups, group => group.Id == "agent");
         Assert.DoesNotContain("round_gate", agent.ToolIds);
-        Assert.Equal(70, agent.ToolIds.Count);
+        Assert.Equal(77, agent.ToolIds.Count);
         Assert.Equal(ToolExposure.Mcp, effective.ExposureOf("round_gate"));
     }
 
@@ -68,8 +68,8 @@ public sealed class EffectiveToolsTests {
 
         var effective = ResolveInline(overrides: "{agent: mcp}");
 
-        Assert.Equal(45, hostCount); // agent 组 71 = local 26 + host 45（含 todo 三件套）
-        Assert.Equal(49, effective.Mcp.Count); // 4 个一级 + 45 个 agent host 成员
+        Assert.Equal(52, hostCount); // agent 组 78 = local 26 + host 52（含 todo 三件套）
+        Assert.Equal(56, effective.Mcp.Count); // 4 个一级 + 52 个 agent host 成员
         var agent = Assert.Single(effective.CliGroups, group => group.Id == "agent");
         Assert.Equal(26, agent.ToolIds.Count);
         Assert.All(agent.ToolIds, id => Assert.Equal(ToolExposure.Cli, effective.ExposureOf(id)));
@@ -89,7 +89,7 @@ public sealed class EffectiveToolsTests {
         Assert.Equal(["read", "write", "edit", "bash", "todo_write", "todo_list", "todo_update"],
             effective.Mcp.Select(tool => tool.Id).ToArray());
         var agent = Assert.Single(effective.CliGroups, group => group.Id == "agent");
-        Assert.Equal(68, agent.ToolIds.Count); // agent 组 71 减去升 mcp 的 3 个 todo 工具
+        Assert.Equal(75, agent.ToolIds.Count); // agent 组 78 减去升 mcp 的 3 个 todo 工具
         Assert.DoesNotContain("todo_write", agent.ToolIds);
         Assert.Equal(ToolExposure.Mcp, effective.ExposureOf("todo_write"));
     }
@@ -114,7 +114,7 @@ public sealed class EffectiveToolsTests {
 
         Assert.Equal(["read", "write", "edit", "bash"], off.Mcp.Select(tool => tool.Id).ToArray());
         Assert.Equal(13, off.CliGroups.Count);
-        Assert.Equal(658, off.CliGroups.Sum(group => group.ToolIds.Count));
+        Assert.Equal(664, off.CliGroups.Sum(group => group.ToolIds.Count));
 
         var on = EffectiveTools.Resolve(manifest, "base", overrideEnabled: true);
         Assert.Equal(5, on.Mcp.Count);

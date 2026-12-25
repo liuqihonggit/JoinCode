@@ -98,3 +98,8 @@ state_machines:
     type: TaskStateMachine
     file: modules/storage/scheduling/core/TaskStateMachine.cs
     mechanism: table
+  - id: swarm-state
+    flow: 蜂群生命周期状态
+    type: SwarmStateMachine
+    file: modules/llm/agents_swarm/SwarmStateMachine.cs
+    mechanism: table

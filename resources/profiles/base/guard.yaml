@@ -8,6 +8,8 @@ consumers:
   command-guard-chain:
     contract: guard
     nodes:
+      - id: swarm-bee-build-guard
+        priority: 900
       - id: git-commit-guard
         priority: 800
       - id: drive-protection-guard
@@ -75,6 +77,8 @@ consumers:
         priority: 900
       - id: resolve-sandbox
         priority: 800
+      - id: swarm-boundary-guard
+        priority: 780
       - id: check-team-mem-secrets
         priority: 700
       - id: guard-meta-memory

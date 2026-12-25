@@ -62,6 +62,12 @@ public sealed class SubAgentContext {
     /// <summary>获取或设置权限模式。</summary>
     public string? PermissionMode { get; init; }
 
+    /// <summary>获取或设置蜂群运行上下文 — 非空表示当前代理是蜂群蜜蜂（叶子，无派发权，受边界/禁编译约束）。</summary>
+    public JoinCode.Abstractions.Models.Goal.SwarmRuntimeContext? SwarmContext { get; set; }
+
+    /// <summary>是否为蜂群蜜蜂（只读派生）。</summary>
+    public bool IsSwarmBee => SwarmContext is not null;
+
     /// <summary>获取或设置缓存安全参数。</summary>
     public JoinCode.Abstractions.LLM.Chat.CacheSafeParams? CacheSafeParams { get; set; }
 

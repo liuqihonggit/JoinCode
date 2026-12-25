@@ -11,6 +11,8 @@ consumers:
           pipeline-name: UnifiedSpawn
       - id: definition-resolution-mw
         priority: 100
+      - id: swarm-formation-guard-mw
+        priority: 150
       - id: prompt-building-mw
         priority: 200
       - id: context-setup-mw

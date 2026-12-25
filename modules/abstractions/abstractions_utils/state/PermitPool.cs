@@ -32,8 +32,12 @@ public sealed class PermitPool : IDisposable {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
 
             var channel = Volatile.Read(ref _permits);
-            if (await channel.Reader.ReadAsync(ct).ConfigureAwait(false)) {
-                return new Lease(channel);
+            try {
+                if (await channel.Reader.ReadAsync(ct).ConfigureAwait(false)) {
+                    return new Lease(channel);
+                }
+            } catch (ChannelClosedException) {
+                ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
             }
         }
     }

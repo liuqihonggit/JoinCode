@@ -341,6 +341,12 @@ internal sealed class WriteResolveSandboxStepNodeFactory : WriteDefenseStepNodeF
     public WriteResolveSandboxStepNodeFactory() : base("resolve-sandbox") { }
 }
 
+/// <summary>节点 <c>write-defense-chain:swarm-boundary-guard</c> 的工厂。</summary>
+internal sealed class WriteSwarmBoundaryGuardStepNodeFactory : WriteDefenseStepNodeFactory {
+    /// <summary>绑定 swarm-boundary-guard 步骤。</summary>
+    public WriteSwarmBoundaryGuardStepNodeFactory() : base("swarm-boundary-guard") { }
+}
+
 /// <summary>节点 <c>write-defense-chain:check-team-mem-secrets</c> 的工厂。</summary>
 internal sealed class WriteCheckTeamMemSecretsStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 check-team-mem-secrets 步骤。</summary>

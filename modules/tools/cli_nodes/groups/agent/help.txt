@@ -1,4 +1,4 @@
-jcc-tool-agent — agent 工具分组（71 个工具）
+jcc-tool-agent — agent 工具分组（78 个工具）
 
 用法:
   jcc-tool-agent.exe <工具名> [参数...]
@@ -59,6 +59,13 @@ jcc-tool-agent — agent 工具分组（71 个工具）
   cron_validate                      Validate a cron expression and show its parsed fields
   goal_get                           Get the current goal status including objective, progress, and evaluation results. Returns null if no goal is active.
   goal_update                        Update the current goal status. The model can mark a goal as achieved or unmet. Only 'achieved' and 'unmet' statuses are allowed via this tool.
+  swarm_spawn                        Submit one swarm (non-blocking). You provide the complete 1-6 node DAG in nodes[] (id, objective, verification, depends_on, optional variant/model/allowed_paths); the swarm performs deterministic DAG validation and returns swarm_id immediately. Boundaries must include allowed_paths for write (code) bees. Do not poll or await completion; terminal events arrive asynchronously. Shadow mode only validates and persists without spawning.
+  swarm_batch                        Submit multiple swarms as one batch (non-blocking). Each spec has the same shape as swarm_spawn: batch, scope_items, boundaries, acceptance_items, out_of_scope, constraints, depends_on, model, variant, nodes. Swarms in the same batch with overlapping allowed_paths are rejected together. Returns per-swarm accepted/swarm_id/state immediately; terminal events arrive asynchronously.
+  swarm_list                         List swarm records for the current session with state, batch, shadow flag and node progress. Read-only; use swarm_status for full node details and swarm_wait to pump events.
+  swarm_status                       Get one swarm's status with nodes (status, variant, agent_id, error, changed_files) and deferred report if any. Read-only; never invent swarm_id or node ids.
+  swarm_wait                         Pump pending swarm events once with a bounded timeout (max 30000 ms); returns events or pending=true. Optionally filter events by bee (node id). Does not block until completion; do not poll in a loop.
+  swarm_control                      Control bees of one swarm (non-blocking mailbox call). Actions: status/stop/restart/block/unblock/interrupt/replace. Select nodes by node_ids, or all=true with optional except=[...]. Use interrupt to fetch partial output of an off-track bee, then replace to spawn a new bee in the same boundary (injecting failure reason and previous snapshot). Read return status first; never invent node ids.
+  swarm_delete                       Delete/stop a swarm (non-blocking): marks Deleting, cancels bees in background, reclaims worktrees and archives. Other swarms in the same batch are unaffected.
   round_gate                         Mandatory round gate at turn end. Pick the next step: 1=continue, 2=next TODO, 3=self-accept (needs verdict),
   task_output                        Get output result of a background task
   task_stop                          Stop a running background task by ID
@@ -299,6 +306,43 @@ jcc-tool-agent — agent 工具分组（71 个工具）
   goal_update — Update the current goal status. The model can mark a goal as achieved or unmet. Only 'achieved' and 'unmet' statuses are allowed via this tool.
     --status                     string    必填   New status for the goal. Must be 'achieved' or 'unmet'.
     --reason                     string    必填   Reason for the status change
+
+  swarm_spawn — Submit one swarm (non-blocking). You provide the complete 1-6 node DAG in nodes[] (id, objective, verification, depends_on, optional variant/model/allowed_paths); the swarm performs deterministic DAG validation and returns swarm_id immediately. Boundaries must include allowed_paths for write (code) bees. Do not poll or await completion; terminal events arrive asynchronously. Shadow mode only validates and persists without spawning.
+    --batch                      integer   可选   Batch number; swarms in the same batch must have disjoint allowed_paths  默认=1
+    --scope_items                string    必填   Independently verifiable scope items for this swarm (non-empty)
+    --JsonElement                string    必填   Write boundaries object: {allowed_paths:[...], forbidden_paths:[...], project?, docs?}
+    --acceptance_items           string    必填   Per-item verifiable acceptance items (at least 1)
+    --out_of_scope               string    可选   Explicitly out-of-scope items
+    --constraints                string    可选   Global constraints
+    --depends_on                 string    可选   Previous swarm ids/batch artifacts this swarm depends on
+    --model                      string    可选   Default model for the swarm (optional)
+    --variant                    string    可选   Default executor variant: code/search/explore/verification (default code)
+    --nodes                      array     必填   1-6 bee nodes given by you: [{id, objective, verification, depends_on?, variant?, model?, allowed_paths?, constraints?}]
+
+  swarm_batch — Submit multiple swarms as one batch (non-blocking). Each spec has the same shape as swarm_spawn: batch, scope_items, boundaries, acceptance_items, out_of_scope, constraints, depends_on, model, variant, nodes. Swarms in the same batch with overlapping allowed_paths are rejected together. Returns per-swarm accepted/swarm_id/state immediately; terminal events arrive asynchronously.
+    --specs                      array     必填   Swarms to submit; each item: {batch, scope_items, boundaries, acceptance_items, out_of_scope?, constraints?, depends_on?, model?, variant?, nodes[]}
+
+  swarm_list — List swarm records for the current session with state, batch, shadow flag and node progress. Read-only; use swarm_status for full node details and swarm_wait to pump events.
+    (无参数)
+
+  swarm_status — Get one swarm's status with nodes (status, variant, agent_id, error, changed_files) and deferred report if any. Read-only; never invent swarm_id or node ids.
+    --swarm_id                   string    必填   Swarm id returned by swarm_spawn/swarm_batch
+
+  swarm_wait — Pump pending swarm events once with a bounded timeout (max 30000 ms); returns events or pending=true. Optionally filter events by bee (node id). Does not block until completion; do not poll in a loop.
+    --swarm_id                   string    可选   Swarm id to filter (optional)
+    --bee                        string    可选   Bee node id to filter events (optional)
+    --timeout_ms                 integer   可选   Max wait milliseconds, 0-30000 (default 0)
+
+  swarm_control — Control bees of one swarm (non-blocking mailbox call). Actions: status/stop/restart/block/unblock/interrupt/replace. Select nodes by node_ids, or all=true with optional except=[...]. Use interrupt to fetch partial output of an off-track bee, then replace to spawn a new bee in the same boundary (injecting failure reason and previous snapshot). Read return status first; never invent node ids.
+    --swarm_id                   string    必填   Target swarm id
+    --action                     string    必填   Control action
+    --node_ids                   string    可选   Node ids to act on
+    --all                        boolean   可选   Select all nodes  默认=false
+    --except                     string    可选   Node ids excluded when all=true
+    --reason                     string    可选   Reason for stop/restart/block/interrupt/replace
+
+  swarm_delete — Delete/stop a swarm (non-blocking): marks Deleting, cancels bees in background, reclaims worktrees and archives. Other swarms in the same batch are unaffected.
+    --swarm_id                   string    必填   Swarm id to delete
 
   round_gate — Mandatory round gate at turn end. Pick the next step: 1=continue, 2=next TODO, 3=self-accept (needs verdict),
     --choice                     integer   必填   Next step (0=blocked, 1=continue, 2=next TODO, 3=self-accept, 4=user accept, 5=done, 6=await, 7=replan, 8=rework, 9=degrade, 10=escalate, 11=abandon)

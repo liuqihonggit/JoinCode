@@ -501,11 +501,6 @@ public sealed partial class GoalCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"  Token: {state.TokensUsed}{(state.TokenBudget.HasValue ? $" / {state.TokenBudget.Value}" : "")}");
         TerminalHelper.WriteLine($"  已用时间: {state.Elapsed:hh\\:mm\\:ss}");
 
-        if (state.Mode == GoalMode.Swarm) {
-            TerminalHelper.WriteLine("  模式: 蜂群 DAG");
-            ShowSwarmNodes(state);
-        }
-
         if (state.Constraints.Count > 0) {
             TerminalHelper.WriteLine($"  约束: {string.Join(", ", state.Constraints)}");
         }
@@ -515,15 +510,13 @@ public sealed partial class GoalCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"  评估器: {evalColor}{state.LastEvaluation.Reason}{AnsiStyleEnumConstants.Reset}");
         }
 
-        TerminalHelper.WriteLine($"  下一步: {BuildNextStepHint(state.Status, state.Mode)}");
+        TerminalHelper.WriteLine($"  下一步: {BuildNextStepHint(state.Status)}");
         TerminalHelper.NewLine();
     }
 
     /// <summary>按当前状态给出一条可操作的下一步提示；达成/终态由 AI 关闭目标，用户可直接开启新目标。</summary>
-    private static string BuildNextStepHint(GoalStatus status, GoalMode mode) => status switch {
-        GoalStatus.Pursuing when mode == GoalMode.Swarm => "/goal pause 暂停（同时停止全部子代理）；Esc 两次也可停止蜂群",
+    private static string BuildNextStepHint(GoalStatus status) => status switch {
         GoalStatus.Pursuing => "/goal pause 暂停目标执行",
-        GoalStatus.Paused when mode == GoalMode.Swarm => "/goal resume 恢复未屏蔽子代理；或自然语言让主代理用 swarm_control 重启单个/分组、屏蔽跑偏子代理",
         GoalStatus.Paused => "/goal resume 恢复执行",
         GoalStatus.Achieved => "目标已达成，发送新消息继续对话，或 /goal <新目标> 开启新目标",
         _ => "发送新消息继续对话，或 /goal <新目标> 开启新目标",
@@ -534,47 +527,13 @@ public sealed partial class GoalCommand : ChatCommandBase {
     /// </summary>
     internal static void ShowGoalStarted(GoalState state) {
         TerminalHelper.NewLine();
-        var commandLabel = state.Mode == GoalMode.Swarm ? "/goal_swarm" : "/goal";
-        TerminalHelper.WriteLine($"{TerminalColors.Info}◎ {commandLabel} 已启动{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.WriteLine($"{TerminalColors.Info}◎ /goal 已启动{AnsiStyleEnumConstants.Reset}");
         TerminalHelper.WriteLine($"  目标: {FormatObjectiveForDisplay(state.Objective)}");
         if (!string.IsNullOrWhiteSpace(state.Verification))
             TerminalHelper.WriteLine($"  验证: {FormatObjectiveForDisplay(state.Verification)}");
         TerminalHelper.WriteLine($"  ID: {state.GoalId}");
         TerminalHelper.WriteLine($"  状态: {FormatStatus(state.Status)}");
-        if (state.Mode == GoalMode.Swarm)
-            TerminalHelper.WriteLine("  模式: 蜂群 DAG（拓扑生成中，/goal status 查看进度）");
         TerminalHelper.NewLine();
-    }
-
-    private static void ShowSwarmNodes(GoalState state) {
-        if (state.SwarmNodes.Count == 0) {
-            TerminalHelper.WriteLine("  子目标: 规划中...");
-            return;
-        }
-        var completed = state.SwarmNodes.Count(n => n.Status == GoalNodeStatus.Completed);
-        var blocked = state.SwarmNodes.Count(n => n.IsBlocked);
-        var blockedSuffix = blocked > 0 ? $"，屏蔽 {blocked}" : string.Empty;
-        TerminalHelper.WriteLine($"  子目标: {completed}/{state.SwarmNodes.Count} 已完成{blockedSuffix}（可用 #序号 或 NodeId 控制）");
-        for (var i = 0; i < state.SwarmNodes.Count; i++) {
-            var node = state.SwarmNodes[i];
-            var status = node.Status switch {
-                GoalNodeStatus.Pending => "待执行",
-                GoalNodeStatus.Running => "进行中",
-                GoalNodeStatus.Communicating => "沟通",
-                GoalNodeStatus.Stopped => "停止",
-                GoalNodeStatus.Completed => "已完成",
-                GoalNodeStatus.Failed => "失败",
-                GoalNodeStatus.Skipped => "跳过",
-                _ => node.Status.ToString(),
-            };
-            var blockedFlag = node.IsBlocked ? " [已屏蔽]" : string.Empty;
-            var deps = node.DependsOn.Count > 0 ? $" ← {string.Join(",", node.DependsOn)}" : string.Empty;
-            TerminalHelper.WriteLine($"    #{i + 1} [{status}]{blockedFlag} {node.NodeId} — {node.Title}{deps}（轮 {node.TurnsCompleted}，Token {node.TokensUsed}，快照 {node.ConversationSnapshot.Count} 条）");
-            if (!string.IsNullOrWhiteSpace(node.StopReason))
-                TerminalHelper.WriteLine($"      原因: {node.StopReason}");
-            if (node.Status == GoalNodeStatus.Failed && !string.IsNullOrWhiteSpace(node.Error))
-                TerminalHelper.WriteLine($"      错误: {node.Error}");
-        }
     }
 
     /// <summary>GoalSpec 收集模式启动回执（旧 Registry 路径保留）。</summary>

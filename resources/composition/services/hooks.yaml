@@ -58,6 +58,8 @@ parts:
   - id: service/ICommandGuard
     type: Core.Hooks.Execution.Interception.Guards.GhPrBodyGuard
   - id: service/ICommandGuard
+    type: Core.Hooks.Execution.Interception.Guards.SwarmBeeBuildGuard
+  - id: service/ICommandGuard
     type: Core.Hooks.Execution.Interception.Guards.GhTimeoutGuard
   - id: service/ICommandGuard
     type: Core.Hooks.Execution.Interception.Guards.GitCommitGuard

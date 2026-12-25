@@ -61,6 +61,8 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     private readonly Infrastructure.Pipeline.MiddlewarePipeline<UnifiedSpawnContext> _spawnPipeline;
     private readonly IAgentNameIndex _agentNameIndex;
     private readonly BackgroundTaskActor _backgroundTaskActor;
+    private readonly ISubAgentSpawnPermit _spawnPermit;
+    private readonly bool _ownsSpawnPermit;
 
     /// <summary>子代理到期提示的默认阈值 — 越过只提示主代理决策，执行层不自动终止（ADR 0172）</summary>
     private static readonly TimeSpan DefaultSubAgentExpiryThreshold = FeatureFlagCatalog.GetTimeSpan("AgentServiceImpl.DefaultSubAgentExpiryThresholdMs");
@@ -92,7 +94,8 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         JoinCode.Abstractions.Interfaces.IAgentNotificationQueue? notificationQueue = null,
         ILogger<AgentServiceImpl>? logger = null,
         ISubAgentContextAccessor? subAgentContextAccessor = null,
-        IClockService? clock = null) {
+        IClockService? clock = null,
+        ISubAgentSpawnPermit? spawnPermit = null) {
         _lifecycleManager = lifecycleManager ?? throw new ArgumentNullException(nameof(lifecycleManager));
         _definitionProvider = definitionProvider ?? throw new ArgumentNullException(nameof(definitionProvider));
         _roleRegistry = roleRegistry ?? throw new ArgumentNullException(nameof(roleRegistry));
@@ -103,6 +106,8 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         _logger = logger;
         _subAgentContextAccessor = subAgentContextAccessor ?? new SubAgentContextAccessor();
         _clock = clock ?? SystemClockService.Instance;
+        _ownsSpawnPermit = spawnPermit is null;
+        _spawnPermit = spawnPermit ?? new Coordinator.SubAgentSpawnPermitPool(new SubAgentConcurrencyOptions());
         _backgroundTaskActor = new BackgroundTaskActor(logger, parallel: true);
     }
 
@@ -161,49 +166,56 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
     public async Task<JoinCode.Abstractions.Interfaces.AgentInfo> SpawnAgentAsync(JoinCode.Abstractions.Interfaces.AgentSpawnOptions options, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(options);
 
-        var init = await InitializeSubAgentAsync(options, cancellationToken).ConfigureAwait(false);
-
-        var tcs = TcsFactory.Create<JoinCode.Abstractions.Interfaces.AgentResult>();
-        UpdateRuntimeState(AgentId.From(init.SubAgent.ObjectId.UniqueId), s => s with { CompletionSource = tcs });
-        _runtime.StartTimer.Record(AgentId.From(init.SubAgent.ObjectId.UniqueId), _clock.GetUtcNow());
-        _deps.InputForwardQueue?.Register(AgentId.From(init.SubAgent.ObjectId.UniqueId));
-        if (init.SubAgent is AgentBase agentBase) {
-            if (_deps.InputForwardQueue is not null)
-                agentBase.Ports.InputForwardQueue = _deps.InputForwardQueue;
-            if (_deps.OutputChannelManager is not null)
-                agentBase.Ports.OutputChannelManager = _deps.OutputChannelManager;
-        }
-        RegisterAgentNameIndex(init.SubAgent);
-
-        var runInBackground = options.RunInBackground || (init.Definition?.IsBackground ?? false);
-
-        if (runInBackground) {
-            var backgroundCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            UpdateRuntimeState(AgentId.From(init.SubAgent.ObjectId.UniqueId), s => s with { BackgroundCts = backgroundCts });
-
-            _backgroundTaskActor.Tell(new BackgroundTaskCommand($"RunBackgroundAgent-{AgentId.From(init.SubAgent.ObjectId.UniqueId)}", ct => RunBackgroundAgentAsync(init.SubAgent, tcs, ct)));
-            ScheduleSubAgentExpiryProbe(init.SubAgent);
-
-            _logger?.LogInformation("[AgentServiceImpl] 后台代理 {AgentId} 已启动 (fire-and-forget)", AgentId.From(init.SubAgent.ObjectId.UniqueId));
-
-            return MapToAgentInfo(init.SubAgent);
-        }
-
+        var permit = await _spawnPermit.AcquireAsync(cancellationToken).ConfigureAwait(false);
+        var handedOff = false;
         try {
-            var lifecycleResult = await _lifecycleManager.ExecuteAsync(init.SubAgent, cancellationToken).ConfigureAwait(false);
-            var agentResult = MapToResult(lifecycleResult);
-            tcs.SetResult(agentResult);
-            FireAgentCompleted(init.SubAgent, agentResult);
-            return MapToAgentInfo(init.SubAgent, lifecycleResult);
-        } catch (Exception ex) {
-            GetRuntimeState(AgentId.From(init.SubAgent.ObjectId.UniqueId))?.CompletionSource?.TrySetException(ex);
-            UpdateRuntimeState(AgentId.From(init.SubAgent.ObjectId.UniqueId), s => s with { CompletionSource = null });
-            throw;
-        } finally {
-            // 同步任务结束即回收无变更 worktree（TASK346）
-            if (JccFeatureFlags.WorktreeReclaimOnCompleteEnabled) {
-                await CleanupWorktreeIfNeededAsync(AgentId.From(init.SubAgent.ObjectId.UniqueId), CancellationToken.None).ConfigureAwait(false);
+            var init = await InitializeSubAgentAsync(options, cancellationToken).ConfigureAwait(false);
+
+            var tcs = TcsFactory.Create<JoinCode.Abstractions.Interfaces.AgentResult>();
+            UpdateRuntimeState(AgentId.From(init.SubAgent.ObjectId.UniqueId), s => s with { CompletionSource = tcs });
+            _runtime.StartTimer.Record(AgentId.From(init.SubAgent.ObjectId.UniqueId), _clock.GetUtcNow());
+            _deps.InputForwardQueue?.Register(AgentId.From(init.SubAgent.ObjectId.UniqueId));
+            if (init.SubAgent is AgentBase agentBase) {
+                if (_deps.InputForwardQueue is not null)
+                    agentBase.Ports.InputForwardQueue = _deps.InputForwardQueue;
+                if (_deps.OutputChannelManager is not null)
+                    agentBase.Ports.OutputChannelManager = _deps.OutputChannelManager;
             }
+            RegisterAgentNameIndex(init.SubAgent);
+
+            var runInBackground = options.RunInBackground || (init.Definition?.IsBackground ?? false);
+
+            if (runInBackground) {
+                var backgroundCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                UpdateRuntimeState(AgentId.From(init.SubAgent.ObjectId.UniqueId), s => s with { BackgroundCts = backgroundCts });
+
+                handedOff = true;
+                _backgroundTaskActor.Tell(new BackgroundTaskCommand($"RunBackgroundAgent-{AgentId.From(init.SubAgent.ObjectId.UniqueId)}", ct => RunBackgroundAgentAsync(init.SubAgent, tcs, ct, permit)));
+                ScheduleSubAgentExpiryProbe(init.SubAgent);
+
+                _logger?.LogInformation("[AgentServiceImpl] 后台代理 {AgentId} 已启动 (fire-and-forget)", AgentId.From(init.SubAgent.ObjectId.UniqueId));
+
+                return MapToAgentInfo(init.SubAgent);
+            }
+
+            try {
+                var lifecycleResult = await _lifecycleManager.ExecuteAsync(init.SubAgent, cancellationToken).ConfigureAwait(false);
+                var agentResult = MapToResult(lifecycleResult);
+                tcs.SetResult(agentResult);
+                FireAgentCompleted(init.SubAgent, agentResult);
+                return MapToAgentInfo(init.SubAgent, lifecycleResult);
+            } catch (Exception ex) {
+                GetRuntimeState(AgentId.From(init.SubAgent.ObjectId.UniqueId))?.CompletionSource?.TrySetException(ex);
+                UpdateRuntimeState(AgentId.From(init.SubAgent.ObjectId.UniqueId), s => s with { CompletionSource = null });
+                throw;
+            } finally {
+                // 同步任务结束即回收无变更 worktree（TASK346）
+                if (JccFeatureFlags.WorktreeReclaimOnCompleteEnabled) {
+                    await CleanupWorktreeIfNeededAsync(AgentId.From(init.SubAgent.ObjectId.UniqueId), CancellationToken.None).ConfigureAwait(false);
+                }
+            }
+        } finally {
+            if (!handedOff) permit.Dispose();
         }
     }
 
@@ -217,6 +229,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         AgentSpawnOptions options, [EnumeratorCancellation] CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(options);
 
+        using var permit = await _spawnPermit.AcquireAsync(cancellationToken).ConfigureAwait(false);
         var init = await InitializeSubAgentAsync(options, cancellationToken).ConfigureAwait(false);
         var agentId = AgentId.From(init.SubAgent.ObjectId.UniqueId);
         PrepareStreamingAgent(init, agentId);
@@ -254,7 +267,8 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
                 AgentId = agentId,
                 Success = succeeded,
                 Output = succeeded ? responseBuilder.ToString() : string.Empty,
-                Error = errorMessage
+                Error = errorMessage,
+                TokensUsed = init.SubAgent.Context?.TokenUsage.TotalTokens ?? 0
             };
 
             if (GetRuntimeState(agentId)?.CompletionSource is { } completionTcs) {

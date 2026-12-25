@@ -452,3 +452,59 @@ parameters:
     fail_safe: true
     group: llm
     description: "推理引擎每轮固定 Token 开销估算"
+  - key: SwarmFormation.MaxActiveSwarms
+    env: JCC_PARAM_SWARM_FORMATION_MAX_ACTIVE_SWARMS
+    type: int
+    default: 8
+    fail_safe: true
+    group: llm
+    description: "蜂群最大活跃群数（与 PermitPool 取小值为准，DSG080）"
+  - key: SwarmFormation.MaxBeesPerSwarm
+    env: JCC_PARAM_SWARM_FORMATION_MAX_BEES_PER_SWARM
+    type: int
+    default: 6
+    fail_safe: true
+    group: llm
+    description: "单蜂群最大蜜蜂节点数（DAG 校验上限，DSG080）"
+  - key: SwarmFormation.SnapshotKeepRounds
+    env: JCC_PARAM_SWARM_FORMATION_SNAPSHOT_KEEP_ROUNDS
+    type: int
+    default: 4
+    fail_safe: true
+    group: llm
+    description: "蜜蜂快照保留轮数（只裁快照体积，不终止执行，DSG080）"
+  - key: SwarmFormation.MaxDeferredRatio
+    env: JCC_PARAM_SWARM_FORMATION_MAX_DEFERRED_RATIO
+    type: double
+    default: 0.5
+    fail_safe: true
+    group: llm
+    description: "蜂群回抛比例阈值（deferred_items / acceptance_items，超阈值收口 Unmet，DSG080）"
+  - key: SwarmFormation.CommandChannelCapacity
+    env: JCC_PARAM_SWARM_FORMATION_COMMAND_CHANNEL_CAPACITY
+    type: int
+    default: 64
+    fail_safe: true
+    group: llm
+    description: "蜂群命令邮箱容量（DSG080）"
+  - key: SwarmFormation.DeleteGraceMs
+    env: JCC_PARAM_SWARM_FORMATION_DELETE_GRACE_MS
+    type: int
+    default: 30000
+    fail_safe: true
+    group: llm
+    description: "蜂群删除宽限毫秒（标记 Deleting 后后台取消与回收 worktree，超时仍归档，DSG080）"
+  - key: SwarmFormation.WaitPollMs
+    env: JCC_PARAM_SWARM_FORMATION_WAIT_POLL_MS
+    type: long
+    default: 100
+    fail_safe: true
+    group: llm
+    description: "蜂群 swarm_wait 有界等待轮询间隔毫秒（DSG080）"
+  - key: SwarmFormation.RegexTimeoutMs
+    env: JCC_PARAM_SWARM_FORMATION_REGEX_TIMEOUT_MS
+    type: long
+    default: 200
+    fail_safe: true
+    group: llm
+    description: "蜂群路径边界 glob 匹配正则超时毫秒（DSG080）"

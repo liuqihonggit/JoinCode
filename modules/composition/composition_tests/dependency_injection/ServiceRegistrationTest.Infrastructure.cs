@@ -158,6 +158,18 @@ public sealed partial class ServiceRegistrationTest {
             "services/scheduling.yaml 的 envSwitch 应转发到内存 TaskService（ADR 0184）");
     }
 
+    [Fact]
+    public async Task Manifest_RegistersSwarmGuardrailServices_AndResolvesSpawnPermit() {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(new WorkflowConfig());
+        services.AddJoinCodeCompositionAutoRegisteredServices();
+        await using var sp = services.BuildServiceProvider();
+        var permit = sp.GetRequiredService<ISubAgentSpawnPermit>();
+        permit.Capacity.Should().BeGreaterThan(0, "共享执行许可应经清单注入并存活");
+        services.Should().Contain(d => d.ServiceType == typeof(ISubAgentStallMonitor), "L2 卡死检测适配器应经清单注册");
+    }
+
     /// <summary>
     /// 直接走生成器产出的真实装配入口，验证 YAML 声明与运行期注册的一致性。
     /// </summary>

@@ -5,7 +5,7 @@
 version: 1
 policies:
   - id: cli.agent
-    hash: b450ccecc14e8e08d93254adcf68383c3d4213669f33de6547217bb8976e774e
+    hash: 96905c4f60a18887bc5f9e8090afb522907e14cfa4e35d19f2cba9398464bbb7
     executables:
       - jcc-tool-agent.exe
   - id: cli.code
@@ -42,7 +42,7 @@ policies:
     executables:
       - jcc-tool-shell.exe
   - id: cli.slash
-    hash: d4fa61c4b80fd29c8dc4bf077d1302733a77035251a8b77efdaf5cb1ac460469
+    hash: f9fd6377d6f56cdeb0ea5be1349486fd7d65863a2e8ea83e86db69b2a95745a9
     executables:
       - jcc-tool-slash.exe
       - jcc.exe

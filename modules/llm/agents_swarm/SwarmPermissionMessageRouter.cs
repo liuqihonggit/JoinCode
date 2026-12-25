@@ -113,12 +113,25 @@ public sealed partial class SwarmPermissionMessageRouter : ServiceEntity, ISwarm
                 if (ct.IsCancellationRequested) break;
 
                 if (message.MessageType == SwarmPermissionMessageType.PermissionRequest.ToValue()) {
-                    _ = ProcessRequestAsync(message, ct).WaitAsync(FeatureFlagCatalog.GetTimeSpan("SwarmPermissionMessageRouter.WaitTimeoutMs"), ct).ConfigureAwait(false);
+                    _ = ProcessRequestWithTimeoutAsync(message, ct);
                 }
             }
         } catch (OperationCanceledException) {
         } catch (Exception ex) {
             _logger?.LogError(ex, "Swarm 权限消息路由异常退出: CoordinatorId={CoordinatorId}", coordinatorAgentId);
+        }
+    }
+
+    /// <summary>权限请求处理加有界等待 — 超时/取消/异常全部捕获并记录，不产生未观察任务异常。</summary>
+    internal async Task ProcessRequestWithTimeoutAsync(CoordinatorAgentMessage message, CancellationToken ct, TimeSpan? overrideTimeout = null) {
+        var timeout = overrideTimeout ?? FeatureFlagCatalog.GetTimeSpan("SwarmPermissionMessageRouter.WaitTimeoutMs");
+        try {
+            await ProcessRequestAsync(message, ct).WaitAsync(timeout, ct).ConfigureAwait(false);
+        } catch (TimeoutException) {
+            _logger?.LogWarning("权限请求处理超时，已放弃等待: From={FromId}, Timeout={Timeout}", message.FromAgentId, timeout);
+        } catch (OperationCanceledException) {
+        } catch (Exception ex) {
+            _logger?.LogError(ex, "权限请求处理失败: From={FromId}", message.FromAgentId);
         }
     }
 

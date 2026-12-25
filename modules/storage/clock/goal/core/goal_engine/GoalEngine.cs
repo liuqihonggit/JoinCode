@@ -4,7 +4,7 @@ namespace Core.Goal;
 // IGoalEngine 接口已移至 JoinCode.Abstractions.Interfaces.Scheduling
 
 /// <summary>
-/// 目标引擎 — 驱动目标循环（评估→续行→完成），支持单目标直接轮询与蜂群 DAG 执行
+/// 目标引擎 — 驱动单目标循环（评估→续行→完成）
 /// </summary>
 public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDisposable {
     private readonly GoalEngineDependencies _deps;
@@ -56,7 +56,6 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
     /// <param name="clock">可选时钟服务，缺省使用系统时钟</param>
     /// <param name="serviceProvider">可选服务提供器</param>
     /// <param name="stateStore">可选目标状态持久化存储</param>
-    /// <param name="swarmPlanner">可选蜂群 DAG 规划器</param>
     public GoalEngine(
         IChatClient kernel,
         IGoalEvaluator evaluator,
@@ -67,8 +66,7 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
         IGoalHeartbeat? heartbeat = null,
         IClockService? clock = null,
         IServiceProvider? serviceProvider = null,
-        IGoalStateStore? stateStore = null,
-        IGoalSwarmPlanner? swarmPlanner = null) {
+        IGoalStateStore? stateStore = null) {
         MiddlewarePipeline<GoalLifecycleContext>? lifecyclePipeline = null;
         if (lifecycleMiddlewares is not null && loggerFactory is not null) {
             lifecyclePipeline = new PipelineBuilder<GoalLifecycleContext>()
@@ -82,7 +80,6 @@ public sealed partial class GoalEngine : IGoalEngine, IAgentRunner, IAsyncDispos
         _deps = new GoalEngineDependencies {
             Kernel = kernel,
             Evaluator = evaluator,
-            SwarmPlanner = swarmPlanner ?? new GoalSwarmPlanner(kernel),
             Heartbeat = heartbeat ?? throw new ArgumentNullException(nameof(heartbeat)),
             Logger = logger,
             Clock = clock ?? SystemClockService.Instance,

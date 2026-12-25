@@ -8,6 +8,8 @@ parts:
     factory: UnifiedSpawnCrashSnapshotNodeFactory
   - key: unified-spawn-pipeline:definition-resolution-mw
     type: DefinitionResolutionMiddleware
+  - key: unified-spawn-pipeline:swarm-formation-guard-mw
+    type: SwarmFormationGuardMiddleware
   - key: unified-spawn-pipeline:prompt-building-mw
     type: PromptBuildingMiddleware
   - key: unified-spawn-pipeline:context-setup-mw

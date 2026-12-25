@@ -251,7 +251,7 @@ public sealed partial class AgentServiceImpl {
         return true;
     }
 
-    private async Task RunBackgroundAgentAsync(IAgent subAgent, TaskCompletionSource<JoinCode.Abstractions.Interfaces.AgentResult> tcs, CancellationToken cancellationToken) {
+    private async Task RunBackgroundAgentAsync(IAgent subAgent, TaskCompletionSource<JoinCode.Abstractions.Interfaces.AgentResult> tcs, CancellationToken cancellationToken, IDisposable? permit = null) {
         using var scope = subAgent.Context?.EnterScopeWithCwd(subAgent.Options.WorktreePath);
         try {
             var result = await _lifecycleManager.ExecuteAsync(subAgent, cancellationToken).ConfigureAwait(false);
@@ -265,7 +265,8 @@ public sealed partial class AgentServiceImpl {
                 AgentId = AgentId.From(subAgent.ObjectId.UniqueId),
                 Success = false,
                 Output = string.Empty,
-                Error = "Agent was cancelled"
+                Error = "Agent was cancelled",
+                TokensUsed = subAgent.Context?.TokenUsage.TotalTokens ?? 0
             };
             tcs.SetResult(agentResult);
 
@@ -275,12 +276,14 @@ public sealed partial class AgentServiceImpl {
                 AgentId = AgentId.From(subAgent.ObjectId.UniqueId),
                 Success = false,
                 Output = string.Empty,
-                Error = ex.Message
+                Error = ex.Message,
+                TokensUsed = subAgent.Context?.TokenUsage.TotalTokens ?? 0
             };
             tcs.SetResult(agentResult);
 
             FireAgentCompleted(subAgent, agentResult);
         } finally {
+            permit?.Dispose();
             GetRuntimeState(AgentId.From(subAgent.ObjectId.UniqueId))?.BackgroundCts?.Dispose();
             UpdateRuntimeState(AgentId.From(subAgent.ObjectId.UniqueId), s => s with { BackgroundCts = null });
             // 后台任务结束即回收无变更 worktree（TASK346）
@@ -459,7 +462,8 @@ public sealed partial class AgentServiceImpl {
             AgentId = result.AgentId,
             Success = result.IsSuccess,
             Output = result.Output,
-            Error = result.Error
+            Error = result.Error,
+            TokensUsed = result.TokensUsed
         };
     }
 
@@ -492,6 +496,9 @@ public sealed partial class AgentServiceImpl {
         while (true) {
             var current = _runtime.States;
             if (Interlocked.CompareExchange(ref _runtime.States, ImmutableHamT<AgentId, AgentRuntimeState>.Empty, current) == current) break;
+        }
+        if (_ownsSpawnPermit && _spawnPermit is IAsyncDisposable ownedPermit) {
+            await ownedPermit.DisposeAsync().ConfigureAwait(false);
         }
         await base.DisposeAsync().ConfigureAwait(false);
     }

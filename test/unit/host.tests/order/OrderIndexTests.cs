@@ -9,6 +9,7 @@ namespace Host.Tests.Order;
 public sealed class OrderIndexTests {
     /// <summary>命令守卫链的顺序基线 — 迁移前由 Priority 1000→30 降序决定，执行顺序不得改变。</summary>
     private static readonly string[] ExpectedCommandGuardOrder = [
+        "SwarmBeeBuildGuard",
         "GitCommitGuard",
         "DriveProtectionGuard",
         "CmdIndirectCallGuard",
@@ -37,8 +38,9 @@ public sealed class OrderIndexTests {
 
     [Fact]
     public void Require_KnownName_ReturnsItsPosition() {
-        OrderIndex.Default.Require("command_guards", "GitCommitGuard").Should().Be(0);
-        OrderIndex.Default.Require("command_guards", "VpnRouteGuard").Should().Be(7);
+        OrderIndex.Default.Require("command_guards", "SwarmBeeBuildGuard").Should().Be(0);
+        OrderIndex.Default.Require("command_guards", "GitCommitGuard").Should().Be(1);
+        OrderIndex.Default.Require("command_guards", "VpnRouteGuard").Should().Be(8);
     }
 
     [Fact]

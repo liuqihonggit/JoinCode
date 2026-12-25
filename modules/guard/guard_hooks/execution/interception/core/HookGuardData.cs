@@ -10,13 +10,18 @@ public sealed class HookGuardData {
 
     private const string VpnProcessNamesKey = "vpn_process_names";
     private const string SafeRedirectTargetsKey = "safe_redirect_targets";
+    private const string BeeForbiddenBuildVerbsKey = "bee_forbidden_build_verbs";
 
     private static readonly Lazy<HookGuardData> SharedLazy =
         new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
 
-    private HookGuardData(FrozenSet<string> vpnProcessNames, FrozenSet<string> safeRedirectTargets) {
+    private HookGuardData(
+        FrozenSet<string> vpnProcessNames,
+        FrozenSet<string> safeRedirectTargets,
+        FrozenSet<string> beeForbiddenBuildVerbs) {
         VpnProcessNames = vpnProcessNames;
         SafeRedirectTargets = safeRedirectTargets;
+        BeeForbiddenBuildVerbs = beeForbiddenBuildVerbs;
     }
 
     /// <summary>内嵌默认数据。</summary>
@@ -28,6 +33,9 @@ public sealed class HookGuardData {
     /// <summary>重定向白名单中的标准设备目标（大小写不敏感）。</summary>
     public FrozenSet<string> SafeRedirectTargets { get; }
 
+    /// <summary>蜜蜂禁止的非 .NET 构建/测试动词短语（小写归一，如 <c>npm run build</c>）。</summary>
+    public FrozenSet<string> BeeForbiddenBuildVerbs { get; }
+
     /// <summary>解析 yml（纯内存，便于单测）。</summary>
     /// <param name="yaml">YAML 文本。</param>
     /// <param name="source">来源标识（资源名或文件路径），出现在错误信息里。</param>
@@ -36,7 +44,8 @@ public sealed class HookGuardData {
         var root = SimpleYaml.ParseRoot(yaml, source);
         return new HookGuardData(
             RequireSet(root, VpnProcessNamesKey, source),
-            RequireSet(root, SafeRedirectTargetsKey, source));
+            RequireSet(root, SafeRedirectTargetsKey, source),
+            RequireSet(root, BeeForbiddenBuildVerbsKey, source));
     }
 
     private static FrozenSet<string> RequireSet(YamlMappingNode root, string key, string source) {

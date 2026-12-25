@@ -133,6 +133,12 @@ parts:
     type: Core.Agents.Coordinator.AgentCoordinator
   - id: service/ISwarmPermissionBridge
     type: Core.Agents.Coordinator.SwarmPermissionBridge
+  - id: service/ISwarmService
+    type: Core.Agents.Coordinator.SwarmService
+  - id: service/ISubAgentSpawnPermit
+    type: Core.Agents.Coordinator.SubAgentSpawnPermitPool
+  - id: service/ISubAgentStallMonitor
+    type: Core.Agents.Coordinator.Liveness.SubAgentStallMonitor
   - id: service/ISwarmPermissionCallbackHandler
     type: Core.Agents.Coordinator.SwarmPermissionCallbackService
   - id: service/ISwarmPermissionCallbacks
@@ -153,6 +159,8 @@ parts:
     type: Core.Agents.Coordinator.TeammateReconnectService
   - id: service/IUnifiedSpawnMiddleware
     type: Core.Agents.ContextSetupMiddleware
+  - id: service/IUnifiedSpawnMiddleware
+    type: Core.Agents.SwarmFormationGuardMiddleware
   - id: service/IUnifiedSpawnMiddleware
     type: Core.Agents.DefinitionResolutionMiddleware
   - id: service/IUnifiedSpawnMiddleware

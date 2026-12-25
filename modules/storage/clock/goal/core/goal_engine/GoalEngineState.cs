@@ -6,8 +6,6 @@ internal sealed class GoalEngineDependencies {
     public required IChatClient Kernel { get; init; }
     /// <summary>目标评估器。</summary>
     public required IGoalEvaluator Evaluator { get; init; }
-    /// <summary>蜂群 DAG 规划器。</summary>
-    public required IGoalSwarmPlanner SwarmPlanner { get; init; }
     /// <summary>心跳。</summary>
     public required IGoalHeartbeat Heartbeat { get; init; }
     /// <summary>日志记录器。</summary>
@@ -48,6 +46,4 @@ internal sealed class GoalEngineRunState {
     public int Disposed;
     /// <summary>待注入下一轮的停滞告警文本（Interlocked 读写）。</summary>
     public string? PendingStagnationAlert;
-    /// <summary>蜂群各子代理独立取消源（按 NodeId 索引，主循环/控制工具均可取消单个子代理）。</summary>
-    public ConcurrentDictionary<string, CancellationTokenSource> SwarmNodeCancels { get; } = new(StringComparer.Ordinal);
 }

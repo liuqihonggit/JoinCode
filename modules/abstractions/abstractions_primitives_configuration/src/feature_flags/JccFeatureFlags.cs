@@ -123,11 +123,8 @@ public static class JccFeatureFlags {
     /// <summary>会话启动清扫残留临时 worktree 启用（默认启用；关闭不扫描，TASK346）。</summary>
     public static bool WorktreeReclaimOnStartupEnabled => IsEnabled(JccFeatureFlag.WorktreeReclaimOnStartup);
 
-    /// <summary>Goal 执行总开关启用（默认启用；关闭拒绝 /goal 与 /goal_swarm 启动）。</summary>
+    /// <summary>Goal 执行总开关启用（默认启用；关闭拒绝 /goal 启动）。</summary>
     public static bool GoalLoopEnabled => IsEnabled(JccFeatureFlag.GoalLoop);
-
-    /// <summary>Goal 蜂群 DAG 子开关启用（默认启用；关闭拒绝 /goal_swarm 启动）。</summary>
-    public static bool GoalSwarmEnabled => IsEnabled(JccFeatureFlag.GoalSwarm);
 
     /// <summary>项目常驻元记忆固定字符预算闭环总开关（默认启用；关闭保持既有 memory 段与文件工具语义，TASK361）。</summary>
     public static bool MetaMemoryEnabled => IsEnabled(JccFeatureFlag.MetaMemory);
@@ -179,6 +176,20 @@ public static class JccFeatureFlags {
 
     /// <summary>后台任务接近预算软提示（默认启用；关闭只记预算不注入提示，TASK366）。</summary>
     public static bool ToolTaskBudgetNoticeEnabled => IsEnabled(JccFeatureFlag.ToolTaskBudgetNotice);
+    /// <summary>蜂群编队总开关（默认关闭；关闭时 7 个 swarm_* 工具 fail-closed，DSG080）。</summary>
+    public static bool SwarmFormationEnabled => IsEnabled(JccFeatureFlag.SwarmFormation);
+
+    /// <summary>蜂群影子模式（默认启用；只校验并落 Shadow 记录，不跑蜂不发终态事件，DSG080）。</summary>
+    public static bool SwarmFormationShadowEnabled => IsEnabled(JccFeatureFlag.SwarmFormationShadow);
+
+    /// <summary>蜂群工具与角色隔离守卫（默认启用；关闭回退旧行为，DSG080）。</summary>
+    public static bool SwarmFormationRoleIsolationEnabled => IsEnabled(JccFeatureFlag.SwarmFormationRoleIsolation);
+
+    /// <summary>蜜蜂禁编译守卫（默认启用；关闭回退旧行为，DSG080）。</summary>
+    public static bool SwarmFormationBeeBuildDenyEnabled => IsEnabled(JccFeatureFlag.SwarmFormationBeeBuildDeny);
+
+    /// <summary>蜂群模型透传（默认关闭；开启后 spec/节点 model 生效，DSG080）。</summary>
+    public static bool SwarmFormationModelEnabled => IsEnabled(JccFeatureFlag.SwarmFormationModel);
 
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>

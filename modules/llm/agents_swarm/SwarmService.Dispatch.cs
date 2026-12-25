@@ -19,8 +19,9 @@ public sealed partial class SwarmService {
         "swarm_control",
         "swarm_wait");
 
-    private async Task ScheduleReadyNodesAsync(SwarmRecord record, CancellationToken ct) {
-        if (record.State != SwarmLifecycleState.Running) return;
+    /// <summary>调度所有依赖已完成的 Pending 节点；真正创建子代理在后台执行，不阻塞控制面邮箱。</summary>
+    private Task ScheduleReadyNodesAsync(SwarmRecord record) {
+        if (record.State != SwarmLifecycleState.Running) return Task.CompletedTask;
         var byId = record.Nodes
             .Where(n => n.Status != SwarmBeeState.Replaced)
             .GroupBy(n => n.NodeId, StringComparer.Ordinal)
@@ -29,33 +30,65 @@ public sealed partial class SwarmService {
             .Where(n => n.Status == SwarmBeeState.Pending && n.DependsOn.All(dep =>
                 byId.TryGetValue(dep, out var depNode) && depNode.Status == SwarmBeeState.Completed))
             .ToList();
-        foreach (var node in ready) {
-            await StartBeeAsync(record, node, ct).ConfigureAwait(false);
-        }
+        foreach (var node in ready) StartBee(record, node);
+        return Task.CompletedTask;
     }
 
-    private async Task StartBeeAsync(SwarmRecord record, SwarmBeeRecord node, CancellationToken ct) {
+    private void StartBee(SwarmRecord record, SwarmBeeRecord node) {
         node.Status = SwarmBeeState.Running;
         node.StartedAt = _clock.GetUtcNow();
         node.Error = null;
+        var runtime = BuildRuntimeContext(record, node);
+        var options = BuildSpawnOptions(record, node, runtime);
+        _spawnTasks.Add(SpawnBeeInBackgroundAsync(record.SwarmId, node.NodeId, node.Attempt, options));
+    }
+
+    private async Task SpawnBeeInBackgroundAsync(SwarmId swarmId, string nodeId, int attempt, AgentSpawnOptions options) {
+        string? agentId = null;
+        string? error = null;
         try {
-            var runtime = BuildRuntimeContext(record, node);
-            var options = BuildSpawnOptions(record, node, runtime);
-            var info = await _agentService.SpawnAgentAsync(options, ct).ConfigureAwait(false);
-            var agentId = AgentId.From(info.Id);
-            node.AgentId = agentId;
-            _routes[agentId] = new BeeRoute(record.SwarmId, node.NodeId);
-            _trackTasks[agentId] = TrackBeeAsync(agentId);
-            await PersistRecordAsync(record, ct).ConfigureAwait(false);
-            _logger?.LogInformation("[SWARM:BEE] 启动蜜蜂 swarm={SwarmId} node={NodeId} agent={AgentId} variant={Variant}",
-                record.SwarmId, node.NodeId, agentId, node.Variant);
-        } catch (Exception ex) when (ex is not OperationCanceledException) {
-            node.Status = SwarmBeeState.Failed;
-            node.Error = $"spawn_failed: {ex.Message}";
-            node.CompletedAt = _clock.GetUtcNow();
-            await PublishEventAsync(record, SwarmEventKinds.BeeFailed, node.NodeId,
-                $"节点 {node.NodeId} 启动失败：{ex.Message}", ct: ct).ConfigureAwait(false);
+            var info = await _agentService.SpawnAgentAsync(options, _disposeCts.Token).ConfigureAwait(false);
+            agentId = info.Id;
+        } catch (OperationCanceledException) when (_disposeCts.IsCancellationRequested) {
+            return;
+        } catch (Exception ex) {
+            error = ex.Message;
         }
+        var command = new BeeSpawnedCmd(swarmId, nodeId, attempt, agentId, error);
+        try {
+            await _mailbox.Writer.WriteAsync(command, _disposeCts.Token).ConfigureAwait(false);
+            await command.Reply.Task.ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "[SWARM:BEE] 回传蜜蜂启动结果失败: swarm={SwarmId} node={NodeId}", swarmId, nodeId);
+        }
+    }
+
+    private async Task<object?> HandleBeeSpawnedAsync(BeeSpawnedCmd c) {
+        var ct = _disposeCts.Token;
+        var record = await GetOrLoadRecordAsync(c.SwarmId, ct).ConfigureAwait(false);
+        var node = record?.Nodes.FirstOrDefault(n =>
+            n.Attempt == c.Attempt && string.Equals(n.NodeId, c.NodeId, StringComparison.Ordinal));
+        if (record is null || node is null || node.Status != SwarmBeeState.Running) {
+            if (!string.IsNullOrWhiteSpace(c.AgentId)) {
+                var orphan = AgentId.From(c.AgentId);
+                await TryStopAgentAsync(orphan, ct).ConfigureAwait(false);
+                await CleanupWorktreeAsync(orphan, ct).ConfigureAwait(false);
+            }
+            return null;
+        }
+        if (string.IsNullOrWhiteSpace(c.AgentId)) {
+            await FailNodeAsync(record, node, $"spawn_failed: {c.Error ?? "子代理启动返回空标识"}", ct).ConfigureAwait(false);
+            return null;
+        }
+        var agentId = AgentId.From(c.AgentId);
+        node.AgentId = agentId;
+        _routes[agentId] = new BeeRoute(record.SwarmId, node.NodeId);
+        _trackTasks[agentId] = TrackBeeAsync(agentId);
+        await PersistRecordAsync(record, ct).ConfigureAwait(false);
+        _logger?.LogInformation("[SWARM:BEE] 启动蜜蜂 swarm={SwarmId} node={NodeId} agent={AgentId} variant={Variant}",
+            record.SwarmId, node.NodeId, agentId, node.Variant);
+        return null;
     }
 
     private SwarmRuntimeContext BuildRuntimeContext(SwarmRecord record, SwarmBeeRecord node) {
@@ -244,7 +277,7 @@ public sealed partial class SwarmService {
             record.SwarmId, node.NodeId, node.ChangedFiles.Count);
         await PublishEventAsync(record, SwarmEventKinds.BeeCompleted, node.NodeId,
             $"节点 {node.NodeId} 完成：{Truncate(result.Output, 300)}", ct: ct).ConfigureAwait(false);
-        await ScheduleReadyNodesAsync(record, ct).ConfigureAwait(false);
+        await ScheduleReadyNodesAsync(record).ConfigureAwait(false);
         await TryFinalizeSwarmAsync(record, ct).ConfigureAwait(false);
     }
 
@@ -320,6 +353,7 @@ public sealed partial class SwarmService {
 
     private async Task TryFinalizeSwarmAsync(SwarmRecord record, CancellationToken ct) {
         if (record.State != SwarmLifecycleState.Running) return;
+        MarkUnreachablePendingNodes(record);
         var activeNodes = record.Nodes.Where(n => n.Status != SwarmBeeState.Replaced).ToList();
         if (activeNodes.Count == 0 || activeNodes.Any(n => n.Status is SwarmBeeState.Pending or SwarmBeeState.Running or SwarmBeeState.Stalled)) return;
         var unresolved = activeNodes
@@ -344,6 +378,42 @@ public sealed partial class SwarmService {
         await PublishEventAsync(record, SwarmEventKinds.SwarmUnmet, null,
             $"蜂群 {record.SwarmId} 未达成：{unresolved.Count} 个节点未解决（{string.Join(",", unresolved.Select(n => $"{n.NodeId}:{n.Status}"))}），DeferredRatio={ratio:F2}",
             report, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>将依赖已失败/中断/屏蔽/缺失的 Pending 节点收口为 Blocked，避免整群悬停 Running。</summary>
+    private void MarkUnreachablePendingNodes(SwarmRecord record) {
+        var byId = record.Nodes
+            .Where(n => n.Status != SwarmBeeState.Replaced)
+            .GroupBy(n => n.NodeId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
+        bool changed;
+        do {
+            changed = false;
+            foreach (var node in record.Nodes.Where(n => n.Status == SwarmBeeState.Pending)) {
+                var missing = false;
+                string? blockingNode = null;
+                SwarmBeeState blockingStatus = default;
+                foreach (var dep in node.DependsOn) {
+                    if (!byId.TryGetValue(dep, out var depNode)) {
+                        missing = true;
+                        break;
+                    }
+                    if (depNode.Status is SwarmBeeState.Pending or SwarmBeeState.Running or SwarmBeeState.Stalled or SwarmBeeState.Completed)
+                        continue;
+                    blockingNode = depNode.NodeId;
+                    blockingStatus = depNode.Status;
+                    break;
+                }
+                if (!missing && blockingNode is null) continue;
+                node.Status = SwarmBeeState.Blocked;
+                node.Error = missing
+                    ? "dependency_failed: 依赖节点不存在"
+                    : $"dependency_failed: 依赖节点 {blockingNode} 状态 {blockingStatus}";
+                node.CompletedAt = _clock.GetUtcNow();
+                AppendSnapshot(node);
+                changed = true;
+            }
+        } while (changed);
     }
 
     private static DeferredScopeReport BuildDeferredReport(

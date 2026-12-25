@@ -23,6 +23,7 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
     private readonly Dictionary<SwarmId, SwarmRecord> _records = [];
     private readonly Dictionary<AgentId, BeeRoute> _routes = [];
     private readonly Dictionary<AgentId, Task> _trackTasks = [];
+    private readonly List<Task> _spawnTasks = [];
     private readonly Dictionary<SwarmId, HashSet<long>> _waitCursors = [];
     private readonly HashSet<SessionId> _loadedSessions = [];
     private readonly string _baseDir;
@@ -110,11 +111,13 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
             await _consumerTask.ConfigureAwait(false);
         } catch (OperationCanceledException) {
         }
-        var pending = _trackTasks.Values.Where(t => !t.IsCompleted).ToArray();
+        var pending = _trackTasks.Values.Concat(_spawnTasks).Where(t => !t.IsCompleted).ToArray();
         if (pending.Length > 0) {
             try {
                 await Task.WhenAll(pending).ConfigureAwait(false);
             } catch (OperationCanceledException) {
+            } catch (Exception ex) {
+                _logger?.LogWarning(ex, "[SWARM:DISPOSE] 等待后台任务收尾失败");
             }
         }
         _disposeCts.Dispose();

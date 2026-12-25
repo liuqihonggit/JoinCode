@@ -145,7 +145,7 @@ public sealed partial class SwarmService {
         }
         record.State = SwarmLifecycleState.Running;
         await PersistRecordAsync(record, ct).ConfigureAwait(false);
-        await ScheduleReadyNodesAsync(record, ct).ConfigureAwait(false);
+        await ScheduleReadyNodesAsync(record).ConfigureAwait(false);
         await TryFinalizeSwarmAsync(record, ct).ConfigureAwait(false);
         return new SwarmSubmitResult {
             Accepted = true,

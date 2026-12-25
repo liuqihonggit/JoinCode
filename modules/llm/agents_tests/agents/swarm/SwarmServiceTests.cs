@@ -512,6 +512,58 @@ public sealed class SwarmServiceTests {
         Assert.Contains(record.Events, e => e.Kind == SwarmEventKinds.BeeFailed && e.Summary.Contains("llm_infra_error"));
     }
 
+    [Fact]
+    public async Task Submit_SlowSpawnAgentAsync_ReturnsAcceptedImmediatelyAndRegistersAgentLater() {
+        await using var h = new Harness();
+        var gate = TcsFactory.Create<JoinCode.Abstractions.Interfaces.AgentInfo>();
+        h.Agents.Setup(a => a.SpawnAgentAsync(It.IsAny<AgentSpawnOptions>(), It.IsAny<CancellationToken>()))
+            .Returns((AgentSpawnOptions o, CancellationToken _) => {
+                h.Spawned.Add(o);
+                return gate.Task;
+            });
+        h.Pending["agent-late"] = TcsFactory.Create<AgentResult>();
+
+        var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession)
+            .WaitAsync(TimeSpan.FromSeconds(1));
+
+        Assert.True(submitted.Accepted, submitted.Message);
+        Assert.Single(h.Spawned);
+        var before = await h.Service.GetAsync(submitted.SwarmId);
+        Assert.NotNull(before);
+        Assert.Equal(SwarmBeeState.Running, before.Nodes[0].Status);
+        Assert.Null(before.Nodes[0].AgentId);
+
+        gate.TrySetResult(new JoinCode.Abstractions.Interfaces.AgentInfo {
+            Id = "agent-late", Description = "late", Role = AgentRole.Executor, Variant = ExecutorVariant.Code, Status = AgentStatus.Running
+        });
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.Nodes[0].AgentId?.Value == "agent-late");
+
+        h.Complete("agent-late", "done");
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
+    }
+
+    [Fact]
+    public async Task SpawnFailure_WithDependentNode_MarksDependentBlockedAndFinalizesUnmet() {
+        await using var h = new Harness();
+        h.Agents.Setup(a => a.SpawnAgentAsync(It.IsAny<AgentSpawnOptions>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("spawn boom"));
+
+        var submitted = await h.Service.SubmitAsync(Spec(Node("a", "search"), Node("b", "code", "a")), TestSession);
+        Assert.True(submitted.Accepted, submitted.Message);
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Unmet);
+
+        var record = await h.Service.GetAsync(submitted.SwarmId);
+        Assert.NotNull(record);
+        var first = record.Nodes.Single(n => n.NodeId == "a");
+        var dependent = record.Nodes.Single(n => n.NodeId == "b");
+        Assert.Equal(SwarmBeeState.Failed, first.Status);
+        Assert.Contains("spawn_failed", first.Error);
+        Assert.Equal(SwarmBeeState.Blocked, dependent.Status);
+        Assert.Contains("dependency_failed", dependent.Error);
+        Assert.NotNull(record.Report);
+        Assert.Equal(2, record.Report.DeferredItems.Count);
+    }
+
     private sealed class FakeStallMonitor : ISubAgentStallMonitor {
         private Action<SubAgentStallSignal>? _handler;
         public IDisposable SubscribeStalled(Action<SubAgentStallSignal> handler) {

@@ -225,7 +225,7 @@ public sealed partial class SwarmService {
         record.CompletedAt = null;
         record.Report = null;
         await PersistRecordAsync(record, ct).ConfigureAwait(false);
-        await ScheduleReadyNodesAsync(record, ct).ConfigureAwait(false);
+        await ScheduleReadyNodesAsync(record).ConfigureAwait(false);
         return SwarmControlResult.Ok($"已重启 {affected.Count} 个节点。", affected);
     }
 
@@ -264,7 +264,7 @@ public sealed partial class SwarmService {
         record.CompletedAt = null;
         record.Report = null;
         await PersistRecordAsync(record, ct).ConfigureAwait(false);
-        await ScheduleReadyNodesAsync(record, ct).ConfigureAwait(false);
+        await ScheduleReadyNodesAsync(record).ConfigureAwait(false);
         return SwarmControlResult.Ok($"已解除屏蔽 {affected.Count} 个节点。", affected);
     }
 
@@ -293,7 +293,7 @@ public sealed partial class SwarmService {
         record.CompletedAt = null;
         record.Report = null;
         await PersistRecordAsync(record, ct).ConfigureAwait(false);
-        await ScheduleReadyNodesAsync(record, ct).ConfigureAwait(false);
+        await ScheduleReadyNodesAsync(record).ConfigureAwait(false);
         return SwarmControlResult.Ok($"已替换 {affected.Count} 个节点：{string.Join(", ", affected)}", affected);
     }
 

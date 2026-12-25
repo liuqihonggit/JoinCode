@@ -194,4 +194,10 @@ public enum JccFeatureFlag {
 
     /// <summary>蜂群模型透传（<c>JCC_SWARM_FORMATION_MODEL</c>，默认关闭；开启后 spec/节点 model 生效，DSG080）。</summary>
     SwarmFormationModel,
+
+    /// <summary>统一澄清模块总开关（<c>JCC_UNIFIED_CLARIFICATION</c>，未设置=启用；开启后 /ask 与 /goal 共用同一份澄清契约，关闭回退两侧旧提示词，TASK368）。</summary>
+    UnifiedClarification,
+
+    /// <summary>澄清总结附实现路径图（<c>JCC_CLARIFICATION_PATH_DIAGRAM</c>，未设置=启用；挂在 UnifiedClarification 下，关闭只保留统一澄清问答不出图，TASK368）。</summary>
+    ClarificationPathDiagram,
 }

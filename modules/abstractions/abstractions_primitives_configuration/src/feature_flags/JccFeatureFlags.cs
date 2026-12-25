@@ -197,6 +197,12 @@ public static class JccFeatureFlags {
     /// <summary>蜂群模型透传（默认关闭；开启后 spec/节点 model 生效，DSG080）。</summary>
     public static bool SwarmFormationModelEnabled => IsEnabled(JccFeatureFlag.SwarmFormationModel);
 
+    /// <summary>统一澄清模块总开关（默认启用；关闭回退 /ask 与 /goal 各自的旧提示词，TASK368）。</summary>
+    public static bool UnifiedClarificationEnabled => IsEnabled(JccFeatureFlag.UnifiedClarification);
+
+    /// <summary>澄清总结附实现路径图（默认启用；挂在 UnifiedClarification 下，关闭只保留统一澄清问答不出图，TASK368）。</summary>
+    public static bool ClarificationPathDiagramEnabled => IsEnabled(JccFeatureFlag.ClarificationPathDiagram);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

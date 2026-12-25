@@ -61,9 +61,9 @@ public sealed class GoalDrivenSectionTests {
 
         content.Should().NotBeNull();
         content.Should().Contain("/goal <目标>");
-        content.Should().Contain("/goal_swarm <总目标>");
+        content.Should().NotContain("/goal_swarm");
+        content.Should().Contain("swarm_spawn");
         content.Should().Contain("纯问答");
         content.Should().Contain("不得擅自改路由");
-        content.Should().Contain("子目标 DAG");
     }
 }

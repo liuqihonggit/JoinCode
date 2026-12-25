@@ -123,11 +123,8 @@ public static class JccFeatureFlags {
     /// <summary>会话启动清扫残留临时 worktree 启用（默认启用；关闭不扫描，TASK346）。</summary>
     public static bool WorktreeReclaimOnStartupEnabled => IsEnabled(JccFeatureFlag.WorktreeReclaimOnStartup);
 
-    /// <summary>Goal 执行总开关启用（默认启用；关闭拒绝 /goal 与 /goal_swarm 启动）。</summary>
+    /// <summary>Goal 执行总开关启用（默认启用；关闭拒绝 /goal 启动）。</summary>
     public static bool GoalLoopEnabled => IsEnabled(JccFeatureFlag.GoalLoop);
-
-    /// <summary>Goal 蜂群 DAG 子开关启用（默认启用；关闭拒绝 /goal_swarm 启动）。</summary>
-    public static bool GoalSwarmEnabled => IsEnabled(JccFeatureFlag.GoalSwarm);
 
     /// <summary>项目常驻元记忆固定字符预算闭环总开关（默认启用；关闭保持既有 memory 段与文件工具语义，TASK361）。</summary>
     public static bool MetaMemoryEnabled => IsEnabled(JccFeatureFlag.MetaMemory);

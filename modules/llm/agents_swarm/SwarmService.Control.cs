@@ -276,7 +276,6 @@ public sealed partial class SwarmService {
             var replacement = CreateReplacementRecord(record, old, now);
             old.Status = SwarmBeeState.Replaced;
             old.CompletedAt = now;
-            old.Error = $"replaced_by:{replacement.NodeId}";
             foreach (var node in record.Nodes.Where(n => n.DependsOn.Contains(old.NodeId, StringComparer.Ordinal))) {
                 node.DependsOn = node.DependsOn.Select(d => string.Equals(d, old.NodeId, StringComparison.Ordinal) ? replacement.NodeId : d).ToList();
             }

@@ -91,9 +91,6 @@ parts:
   - id: service/IGoalEvaluator
     type: Core.Goal.GoalEvaluator
     scenarios: [goal]
-  - id: service/IGoalSwarmPlanner
-    type: Core.Goal.GoalSwarmPlanner
-    scenarios: [goal]
   - id: service/IGoalHeartbeat
     type: Core.Goal.GoalHeartbeat
     scenarios: [goal]

@@ -8,6 +8,7 @@ sections:
   - keep_going
   - system
   - goal_driven
+  - formation
   - system_reminders
   - coding_philosophy
   - state_machine_design

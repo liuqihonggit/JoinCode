@@ -16,15 +16,6 @@ public sealed partial class GoalEngine {
             if (state is null)
                 return;
 
-            if (state.Mode == GoalMode.Swarm) {
-                if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.GoalLoop)
-                    || !FeatureFlagCatalog.GetBool(JccFeatureFlag.GoalSwarm)) {
-                    throw new InvalidOperationException("GoalSwarm 开关已关闭");
-                }
-                await RunSwarmLoopAsync(state, ct).ConfigureAwait(false);
-                return;
-            }
-
             if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.GoalLoop))
                 throw new InvalidOperationException("Goal 开关已关闭");
 
@@ -94,31 +85,44 @@ public sealed partial class GoalEngine {
     private async Task<GoalEvaluationResult> EvaluateGoalRoundAsync(GoalState state, string roundOutput, CancellationToken ct) =>
         await EvaluateObjectiveAsync(state.Objective, state.Verification, state.Constraints, roundOutput, ct).ConfigureAwait(false);
 
+    private async Task<GoalEvaluationResult> EvaluateObjectiveAsync(
+        string objective,
+        string? verification,
+        List<string> constraints,
+        string output,
+        CancellationToken ct) {
+        var evaluationObjective = string.IsNullOrWhiteSpace(verification)
+            ? objective
+            : $"{objective}\n\nVerification:\n{verification}";
+
+        return await _deps.Evaluator.EvaluateAsync(
+            evaluationObjective,
+            constraints,
+            output,
+            ct).ConfigureAwait(false)
+            ?? GoalEvaluationResult.NotCompleted("评估器未返回结果");
+    }
+
     private async Task<GoalRoundOutput> ExecuteGoalRoundAsync(
         GoalState state,
         int roundNumber,
         string prompt,
         int? remainingTokenBudget,
-        CancellationToken ct,
-        string? description = null,
-        IReadOnlyList<ApiMessageDocument>? conversationSnapshot = null,
-        NodeId? graphNodeId = null) {
+        CancellationToken ct) {
         var serviceProvider = _deps.ServiceProvider
             ?? throw new InvalidOperationException("[GoalEngine] 缺少 IServiceProvider，无法执行目标回合");
         var agentService = serviceProvider.GetService<IAgentService>()
             ?? throw new InvalidOperationException("[GoalEngine] 缺少 IAgentService，无法执行目标回合");
 
         var options = new AgentSpawnOptions {
-            Description = description ?? $"goal-round-{roundNumber}",
+            Description = $"goal-round-{roundNumber}",
             Prompt = prompt,
             Role = AgentRole.Executor,
             Variant = ExecutorVariant.Code,
             GoalId = state.GoalId,
-            GraphNodeId = graphNodeId,
             TokenBudget = remainingTokenBudget,
             FreshContext = true,
             PermissionMode = PermissionMode.Unattended.ToValue(),
-            ConversationSnapshot = conversationSnapshot,
         };
 
         var chunks = new List<string>();
@@ -237,12 +241,6 @@ public sealed partial class GoalEngine {
         } catch (OperationCanceledException) {
         }
 
-        var state = _run.State;
-        if (state is { Mode: GoalMode.Swarm }) {
-            MarkSwarmNodesStopped(state, "会话已关闭");
-            CancelAllSwarmNodeOperations();
-            await PersistStateAsync(CancellationToken.None).ConfigureAwait(false);
-        }
         _run.EngineCts?.Cancel();
         await _deps.Heartbeat.ResetAsync().ConfigureAwait(false);
 
@@ -379,15 +377,6 @@ public sealed partial class GoalEngine {
                 c.Reply.SetResult(null);
                 break;
 
-            case StopSwarmCmd c:
-                await HandleStopSwarmAsync(c).ConfigureAwait(false);
-                c.Reply.SetResult(null);
-                break;
-
-            case SwarmControlCmd c:
-                c.Reply.SetResult(await HandleSwarmControlAsync(c.Request, c.CancellationToken).ConfigureAwait(false));
-                break;
-
             case ClearCmd c:
                 await ExecuteLifecycleAsync(c.CancellationToken, ClearViaPipelineAsync, ClearDirectAsync).ConfigureAwait(false);
                 c.Reply.SetResult(null);
@@ -412,8 +401,8 @@ public sealed partial class GoalEngine {
 
     private async Task<GoalState> HandleStartCommandAsync(StartCmd c) {
         return _deps.LifecyclePipeline is not null
-            ? await StartViaPipelineAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.Verification, c.Mode, c.CancellationToken).ConfigureAwait(false)
-            : await StartDirectAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.Verification, c.Mode, c.CancellationToken).ConfigureAwait(false);
+            ? await StartViaPipelineAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.Verification, c.CancellationToken).ConfigureAwait(false)
+            : await StartDirectAsync(c.Objective, c.Constraints, c.TokenBudget, c.SystemPrompt, c.Verification, c.CancellationToken).ConfigureAwait(false);
     }
 
     private async Task ExecuteLifecycleAsync(
@@ -451,21 +440,10 @@ public sealed partial class GoalEngine {
         internal int? TokenBudget { get; init; }
         internal string? SystemPrompt { get; init; }
         internal string? Verification { get; init; }
-        internal GoalMode Mode { get; init; } = GoalMode.Single;
         internal CancellationToken CancellationToken { get; init; }
     }
 
     private sealed class PauseCmd : GoalEngineCommand {
-        internal CancellationToken CancellationToken { get; init; }
-    }
-
-    private sealed class StopSwarmCmd : GoalEngineCommand {
-        internal string? Reason { get; init; }
-        internal CancellationToken CancellationToken { get; init; }
-    }
-
-    private sealed class SwarmControlCmd : GoalEngineCommand {
-        internal required SwarmControlRequest Request { get; init; }
         internal CancellationToken CancellationToken { get; init; }
     }
 

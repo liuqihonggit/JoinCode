@@ -43,7 +43,7 @@ public sealed class EffectiveToolsTests {
         var mcpIds = effective.Mcp.Select(tool => tool.Id).ToHashSet(StringComparer.Ordinal);
 
         Assert.Equal(13, effective.CliGroups.Count);
-        Assert.Equal(665, effective.CliGroups.Sum(group => group.ToolIds.Count));
+        Assert.Equal(664, effective.CliGroups.Sum(group => group.ToolIds.Count));
         Assert.Equal(383, effective.CliGroups.Sum(group => group.IsolatedCount));
         Assert.DoesNotContain(effective.CliGroups.SelectMany(group => group.ToolIds), mcpIds.Contains);
     }
@@ -114,7 +114,7 @@ public sealed class EffectiveToolsTests {
 
         Assert.Equal(["read", "write", "edit", "bash"], off.Mcp.Select(tool => tool.Id).ToArray());
         Assert.Equal(13, off.CliGroups.Count);
-        Assert.Equal(665, off.CliGroups.Sum(group => group.ToolIds.Count));
+        Assert.Equal(664, off.CliGroups.Sum(group => group.ToolIds.Count));
 
         var on = EffectiveTools.Resolve(manifest, "base", overrideEnabled: true);
         Assert.Equal(5, on.Mcp.Count);

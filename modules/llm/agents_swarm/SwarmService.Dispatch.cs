@@ -103,26 +103,52 @@ public sealed partial class SwarmService {
 
     private static string BuildBeePrompt(SwarmRecord record, SwarmBeeRecord node, SwarmRuntimeContext runtime) {
         var spec = record.Spec;
+        var boundaries = runtime.Boundaries;
+        return PromptResourceLoader.Default.RenderBlock("continuation", "swarm_node_prompt", new Dictionary<string, string> {
+            ["swarm_id"] = record.SwarmId.Value,
+            ["batch"] = record.Batch.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["node_id"] = node.NodeId,
+            ["variant"] = node.Variant,
+            ["objective"] = node.Objective,
+            ["verification"] = string.IsNullOrWhiteSpace(node.Verification)
+                ? "未单独指定；以节点 Objective 的交付结果和可复现验证证据为准"
+                : node.Verification,
+            ["scope_items"] = FormatItems(spec.ScopeItems),
+            ["acceptance_items"] = FormatItems(spec.AcceptanceItems),
+            ["out_of_scope"] = FormatItems(spec.OutOfScope),
+            ["allowed_paths"] = FormatItems(boundaries.AllowedPaths),
+            ["forbidden_paths"] = FormatItems(boundaries.ForbiddenPaths),
+            ["project"] = string.IsNullOrWhiteSpace(boundaries.Project) ? "未指定" : boundaries.Project,
+            ["docs"] = string.IsNullOrWhiteSpace(boundaries.Docs) ? "未指定（docs 默认只读；除非 Allowed Paths 显式包含文档路径）" : boundaries.Docs,
+            ["constraints"] = FormatItems(runtime.Constraints),
+            ["previous_attempt"] = BuildPreviousAttempt(record, node),
+        });
+    }
+
+    private static string FormatItems(IReadOnlyList<string> items) =>
+        items.Count == 0 ? "无" : string.Join("\n", items.Select(x => $"- {x}"));
+
+    private static string BuildPreviousAttempt(SwarmRecord record, SwarmBeeRecord node) {
+        if (string.IsNullOrWhiteSpace(node.ReplacedFrom)) {
+            return "无（首次执行）";
+        }
+        var previous = record.Nodes.FirstOrDefault(n => string.Equals(n.NodeId, node.ReplacedFrom, StringComparison.Ordinal));
+        if (previous is null) {
+            return $"替换自 {node.ReplacedFrom}（前次节点记录不可用）";
+        }
         var lines = new List<string> {
-            $"你是蜂群 {record.SwarmId}（批次 B{record.Batch}）的蜜蜂节点 {node.NodeId}，变体 {node.Variant}。你是叶子执行单元，不是调度者。",
-            "禁止调用 agent、fork、subagent_control、plan_agent、explore_agent、verification_agent、general_agent、guide_agent 及任何 swarm_* 工具；禁止派出子代理或新蜂群。",
-            "禁止编译、构建、测试（包括 dotnet build/test/publish 及任何非 .NET 构建命令）；合并后由主代理统一编译。",
-            $"## 节点目标\n{node.Objective}",
-            $"## 验证方式\n{node.Verification}"
+            $"替换自节点 {previous.NodeId}（第 {previous.Attempt} 次尝试）"
         };
-        if (spec.ScopeItems.Count > 0)
-            lines.Add($"## 蜂群 scope_items\n{string.Join("\n", spec.ScopeItems.Select(x => $"- {x}"))}");
-        if (spec.AcceptanceItems.Count > 0)
-            lines.Add($"## 验收条目\n{string.Join("\n", spec.AcceptanceItems.Select(x => $"- {x}"))}");
-        if (spec.OutOfScope.Count > 0)
-            lines.Add($"## 显式不做项\n{string.Join("\n", spec.OutOfScope.Select(x => $"- {x}"))}");
-        lines.Add($"## 写边界\nallowed_paths: {string.Join(", ", runtime.Boundaries.AllowedPaths)}\nforbidden_paths: {string.Join(", ", runtime.Boundaries.ForbiddenPaths)}");
-        if (!string.IsNullOrWhiteSpace(runtime.Boundaries.Project)) lines.Add($"project: {runtime.Boundaries.Project}");
-        if (!string.IsNullOrWhiteSpace(runtime.Boundaries.Docs)) lines.Add($"docs: {runtime.Boundaries.Docs}");
-        if (runtime.Constraints.Count > 0)
-            lines.Add($"## 附加约束\n{string.Join("\n", runtime.Constraints.Select(x => $"- {x}"))}");
-        lines.Add("若写入被边界守卫拒绝，不要重试或绕过；在最终结果中列出未完成的 scope_item、原因、证据与建议边界调整，由蜂群汇总为 DeferredScopeReport 回抛主代理。");
-        return string.Join("\n\n", lines);
+        if (!string.IsNullOrWhiteSpace(previous.Error)) {
+            lines.Add($"失败/打断原因: {previous.Error}");
+        }
+        if (!string.IsNullOrWhiteSpace(previous.Output)) {
+            lines.Add($"前次输出摘要:\n{Truncate(previous.Output, 600)}");
+        }
+        if (previous.ChangedFiles.Count > 0) {
+            lines.Add($"前次变更文件: {string.Join(", ", previous.ChangedFiles)}");
+        }
+        return string.Join("\n", lines);
     }
 
     private async Task TrackBeeAsync(AgentId agentId) {

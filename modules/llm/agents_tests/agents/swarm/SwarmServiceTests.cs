@@ -102,6 +102,10 @@ public sealed class SwarmServiceTests {
         Assert.Equal(AgentIsolationMode.None, h.Spawned[0].IsolationMode);
         Assert.NotNull(h.Spawned[0].SwarmContext);
         Assert.Contains("swarm_spawn", h.Spawned[0].DeniedTools ?? []);
+        Assert.Contains("<swarm-node-context>", h.Spawned[0].Prompt);
+        Assert.Contains("没有派发权限", h.Spawned[0].Prompt);
+        Assert.Contains("modules/llm/agents_swarm/**", h.Spawned[0].Prompt);
+        Assert.Contains("docs/**", h.Spawned[0].Prompt);
 
         h.Complete("agent-1", "调研完成");
         await WaitUntilAsync(() => h.Spawned.Count == 2);
@@ -209,6 +213,8 @@ public sealed class SwarmServiceTests {
         Assert.Equal("impl-r2", record.Nodes[1].NodeId);
         Assert.Equal("impl", record.Nodes[1].ReplacedFrom);
         Assert.Equal(2, record.Nodes[1].Attempt);
+        Assert.Contains("方向调整", h.Spawned[1].Prompt);
+        Assert.Contains("替换自节点 impl", h.Spawned[1].Prompt);
         Assert.Equal(SwarmBeeState.Completed, record.Nodes[1].Status);
     }
 

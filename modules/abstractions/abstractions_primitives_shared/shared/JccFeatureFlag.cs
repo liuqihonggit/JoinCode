@@ -127,11 +127,8 @@ public enum JccFeatureFlag {
     /// <summary>会话启动清扫残留临时 worktree（<c>JCC_WORKTREE_RECLAIM_ON_STARTUP</c>，未设置=启用；关闭不扫描，TASK346）。</summary>
     WorktreeReclaimOnStartup,
 
-    /// <summary>Goal 执行总开关（<c>JCC_GOAL_LOOP</c>，未设置=启用；关闭拒绝 /goal 与 /goal_swarm 启动）。</summary>
+    /// <summary>Goal 执行总开关（<c>JCC_GOAL_LOOP</c>，未设置=启用；关闭拒绝 /goal 启动）。</summary>
     GoalLoop,
-
-    /// <summary>Goal 蜂群 DAG 子开关（<c>JCC_GOAL_SWARM</c>，未设置=启用；关闭拒绝 /goal_swarm 启动）。</summary>
-    GoalSwarm,
 
     /// <summary>2K 元记忆固定预算闭环总开关（<c>JCC_META_MEMORY</c>，未设置=启用；关闭保持既有 memory 段与文件工具语义，TASK361）。</summary>
     MetaMemory,

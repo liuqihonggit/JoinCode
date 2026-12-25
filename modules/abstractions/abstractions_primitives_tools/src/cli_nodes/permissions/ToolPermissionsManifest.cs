@@ -3,7 +3,7 @@ namespace JoinCode.Abstractions.Tools;
 /// <summary>
 /// DSG068 二级工具权限三档清单 — 唯一真相源 <c>resources/tools/tool_permissions.yaml</c>。
 /// <para>
-/// 492 个二级工具全部登记为 <c>allow</c>（只读放行）/ <c>ask</c>（变更询问）/ <c>ctl</c>（控制面，
+/// 491 个二级工具全部登记为 <c>allow</c>（只读放行）/ <c>ask</c>（变更询问）/ <c>ctl</c>（控制面，
 /// 仅主代理可用，子代理工具域一律 deny）。三档两两不交、并集等于全部二级工具。
 /// </para>
 /// </summary>

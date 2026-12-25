@@ -2553,11 +2553,6 @@ tools:
     tier: secondary
     mode: host
     summary: "目标自主循环引擎 — 持续执行直到目标达成并由 AI 主动关闭"
-  - id: goal_swarm
-    group: slash
-    tier: secondary
-    mode: host
-    summary: "蜂群 DAG 目标编排 — Planner 拆分多子目标并按依赖持续执行"
   - id: heapdump
     group: slash
     tier: secondary

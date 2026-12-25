@@ -257,15 +257,7 @@ flags:
     default: true
     fail_safe: true
     group: behavior
-    description: "Goal 执行总开关（关闭拒绝 /goal 与 /goal_swarm 启动）"
-  - key: GoalSwarm
-    parent: GoalLoop
-    env: JCC_GOAL_SWARM
-    type: bool
-    default: true
-    fail_safe: true
-    group: behavior
-    description: "Goal 蜂群 DAG 子开关（Planner 拆分多子目标按依赖执行；关闭拒绝 /goal_swarm 启动）"
+    description: "Goal 执行总开关（关闭拒绝 /goal 启动）"
   - key: MouseInputExtended
     parent: ComputerUseExtended
     env: JCC_MOUSE_INPUT_EXTENDED

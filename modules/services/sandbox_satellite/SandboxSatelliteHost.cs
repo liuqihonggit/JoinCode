@@ -169,6 +169,7 @@ public sealed class SandboxSatelliteHost : IAsyncDisposable {
         var completed = process.WaitForExit(timeoutMs);
         if (!completed) {
             process.Kill(entireProcessTree: true);
+            process.WaitForExit();
         }
 
         var stdout = await stdoutTask.ConfigureAwait(false);
@@ -177,8 +178,9 @@ public sealed class SandboxSatelliteHost : IAsyncDisposable {
         var result = new SandboxExecuteResponse {
             StandardOutput = stdout,
             StandardError = stderr,
-            ExitCode = process.ExitCode,
-            Success = completed && process.ExitCode == 0
+            ExitCode = process.HasExited ? process.ExitCode : -1,
+            Success = completed && process.ExitCode == 0,
+            TimedOut = !completed
         };
 
         var resultJson = JsonSerializer.Serialize(result, SandboxIpcJsonContext.Default.SandboxExecuteResponse);

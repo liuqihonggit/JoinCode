@@ -26,7 +26,7 @@
 
 | 状态目录 | 含义 | 维护义务 |
 |----------|------|----------|
-| [`implemented/`](implemented/) | 当前有效的决策记录（adr 225 / design 2 / refactor 8 / task 220 / fix 15） | **活跃维护**：路径/符号/默认值/链接持续同步 |
+| [`implemented/`](implemented/) | 当前有效的决策记录（adr 225 / design 2 / refactor 8 / task 222 / fix 15） | **活跃维护**：路径/符号/默认值/链接持续同步 |
 | [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 11 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
 | [`proposed/`](proposed/) | 提议中、待讨论（adr 22 / design 41 / task 154） | **待转化**：讨论后转 implemented 或 rejected |
 | `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |

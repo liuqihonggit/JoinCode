@@ -148,6 +148,35 @@ public sealed class SandboxIpcClient : IAsyncDisposable {
     }
 
     /// <summary>
+    /// 立即终止当前卫星进程及其整棵子进程树（超时兜底用；不等响应）；
+    /// 下一次 <see cref="StartAsync"/> 会按需重启卫星进程。
+    /// </summary>
+    public void KillSatelliteProcess() {
+        if (_process is null) {
+            return;
+        }
+
+        try {
+            if (!_process.HasExited) {
+                var pid = _process.Id;
+                try {
+                    // 连整棵进程树一起终止：非进程沙箱（如 soft）下卫星未挂 JobObject，
+                    // 只杀卫星会把卫星启动的命令进程留成孤儿（TASK366 真机验收发现）。
+                    using var tree = System.Diagnostics.Process.GetProcessById(pid);
+                    tree.Kill(entireProcessTree: true);
+                } catch (ArgumentException) {
+                    // 取句柄前进程已自然退出 — 回退用已有句柄收尾
+                    if (!_process.HasExited) {
+                        _process.Kill();
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "[SandboxIpcClient] 终止卫星进程失败");
+        }
+    }
+
+    /// <summary>
     /// 向卫星进程发送 shutdown 请求并关闭读写通道与进程
     /// </summary>
     public async Task ShutdownAsync(CancellationToken ct = default) {

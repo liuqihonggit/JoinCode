@@ -168,6 +168,18 @@ public static class JccFeatureFlags {
     /// <summary>Dream 整合结果落盘到规范元记忆（默认启用；关闭只记录 DreamTurn 不落盘，TASK360）。</summary>
     public static bool MemoryWiringDreamPersistEnabled => IsEnabled(JccFeatureFlag.MemoryWiringDreamPersist);
 
+    /// <summary>沙箱执行超时兜底防护总开关（默认启用；关闭回退改造前「超时只告知不兜底」，TASK366）。</summary>
+    public static bool SandboxTimeoutGuardEnabled => IsEnabled(JccFeatureFlag.SandboxTimeoutGuard);
+
+    /// <summary>沙箱超时后无人决策自动终止（默认启用；关闭则超时后一直等 AI 决策，TASK366）。</summary>
+    public static bool SandboxTimeoutAutoStopEnabled => IsEnabled(JccFeatureFlag.SandboxTimeoutAutoStop);
+
+    /// <summary>后台任务运行时长预算总开关（默认启用；关闭后摘要不再带预算提示，TASK366）。</summary>
+    public static bool ToolTaskBudgetEnabled => IsEnabled(JccFeatureFlag.ToolTaskBudget);
+
+    /// <summary>后台任务接近预算软提示（默认启用；关闭只记预算不注入提示，TASK366）。</summary>
+    public static bool ToolTaskBudgetNoticeEnabled => IsEnabled(JccFeatureFlag.ToolTaskBudgetNotice);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

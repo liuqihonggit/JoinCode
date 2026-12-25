@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **168** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **171** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -110,6 +110,7 @@
 | `JCC_PARAM_META_MEMORY_MAX_CHARS` | 工具与外围 | 用户 | 项目常驻元记忆固定字符预算（Unicode 字符，默认 40000；读侧超限截断、写侧超限拒绝）。 | `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs`, `modules/storage/vault_memdir_tests/services/MemoryTopicServiceTests.cs` |
 | `JCC_PARAM_META_MEMORY_SOFT_MAX_BYTES` | 工具与外围 | 用户 | 项目记忆索引软提醒 UTF-8 字节上限（默认 25600≈25KB；超过时注入附带精简提醒，不阻断写入）。 | `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs` |
 | `JCC_PARAM_META_MEMORY_SOFT_MAX_LINES` | 工具与外围 | 用户 | 项目记忆索引软提醒行数（默认 200；超过时注入附带精简提醒，不阻断写入）。 | `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs` |
+| `JCC_PARAM_SANDBOX_TIMEOUT_GUARD_AUTO_STOP_GRACE_MS` | 沙箱与安全 | 用户 | 沙箱执行超时后等待 AI 决策的宽限期（毫秒，默认 60000；负值/超限回退默认值）。 | `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxIpcTimeoutTests.cs`, `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxTimeoutAutoStopTests.cs` |
 | `JCC_PERCEPTION_DAEMON_URL` | 代码索引与感知 | 内部 | 感知独立进程（jccperception）端点覆盖；用于测试或手工启动的 daemon。 | `modules/apps/cli/core/commands/core/PerceptionDaemonCliClient.cs`, `modules/cognition/brain_query/query2/token_budget/perception/core/PerceptionDaemonLauncher.cs` |
 | `JCC_PERMISSION_AUDIT_PATH` | 路径与文件 | 用户 | 权限审计日志输出路径。 | `modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs` |
 | `JCC_PERMISSION_MODE` | 安全与权限 | 用户 | 权限审批模式设置。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/guard/guard_permission/tool_handlers/core/PermissionChecker.cs` |
@@ -137,6 +138,8 @@
 | `JCC_ROUND_GATE_STRICT` | 运行时与会话 | 用户 | 轮次闸门严格模式开关。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
 | `JCC_SANDBOX_ENABLED` | 沙箱与安全 | 用户 | 启用 Shell 工具沙箱。 | `modules/cognition/hands_shell/shell/handlers/tool_handlers/ShellToolBase.cs` |
 | `JCC_SANDBOX_MODE` | 沙箱与安全 | 用户 | 沙箱实现模式选择。 | `modules/guard/guard_sandbox/core/SandboxProviderBase.cs`, `modules/guard/guard_sandbox/core/SandboxProviderFallback.cs` |
+| `JCC_SANDBOX_TIMEOUT_AUTO_STOP` | 沙箱与安全 | 用户 | 沙箱超时后宽限期到期无人决策时自动终止执行（默认启用；挂在 SandboxTimeoutGuard 下）。 | `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxIpcTimeoutTests.cs`, `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxTimeoutAutoStopTests.cs` |
+| `JCC_SANDBOX_TIMEOUT_GUARD` | 沙箱与安全 | 用户 | 沙箱执行超时兜底防护总开关（默认启用；关闭回退超时只告知不兜底语义）。 | `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxIpcTimeoutTests.cs`, `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxTimeoutAutoStopTests.cs` |
 | `JCC_SERVICES_DIR` | 路径与文件 | 用户 | 外部服务零件清单目录 — 同名 YAML 覆盖内嵌版本。 | `modules/composition/composition/dependency_injection/core/ServicePartsLoader.cs` |
 | `JCC_SESSION_KIND` | 桥接与传输 | 内部 | 并发会话类型标识。 | `modules/services/bridge/core/runtime/ConcurrentSession.cs` |
 | `JCC_SETTINGS_FILE_NAME` | 路径与文件 | 用户 | 设置文件名覆盖。 | `modules/tools/cli_nodes/shared/CliNodeLlmConfigResolver.cs` |

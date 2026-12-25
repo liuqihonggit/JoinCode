@@ -23,6 +23,14 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     /// <summary>单条命令/描述的截断长度 — 一行一条，避免长命令撑爆摘要。</summary>
     internal static readonly int MaxCommandChars = FeatureFlagCatalog.GetInt("BackgroundStatusDigestProvider.MaxCommandChars"); // yaml默认 40
 
+    // 预算参数（TASK366 / TASK367）— 统一经 ToolTaskBudgetConfig 校验：非法值回退默认并登记错误提示 AI。
+    private static readonly TimeSpan DefaultToolBudget = ToolTaskBudgetConfig.DefaultToolBudget;
+    private static readonly TimeSpan ShellBudget = ToolTaskBudgetConfig.ShellBudget;
+    private static readonly TimeSpan ProcessBudget = ToolTaskBudgetConfig.ProcessBudget;
+    private static readonly TimeSpan AgentBudget = ToolTaskBudgetConfig.AgentBudget;
+    private static readonly TimeSpan BuildBudget = ToolTaskBudgetConfig.BuildBudget;
+    private static readonly int BudgetWarnPercent = ToolTaskBudgetConfig.WarnPercent;
+
     /// <summary>
     /// 同目标多路的决策提示（DSG058 §3.4）— 摘要的用途是让模型**做决策**，不是替它做决策。
     /// <para>
@@ -39,6 +47,8 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     private readonly IAgentLifecycleManager? _agents;
     private readonly IBuildQueueService? _buildQueue;
     private readonly ILogger<BackgroundStatusDigestProvider>? _logger;
+    private readonly ToolTaskBudgetLedger _budgetLedger;
+    private readonly ConcurrentDictionary<string, ProcessBudgetObservation> _processObservations = new(StringComparer.Ordinal);
 
     /// <summary>构造函数 — 所有来源可选，缺省表示该宿主未装配对应能力。</summary>
     /// <param name="shellRegistry">shell 后台任务注册表（可选）。</param>
@@ -47,36 +57,51 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     /// <param name="agents">子代理生命周期管理器（可选）。</param>
     /// <param name="buildQueue">编译队列（可选 — 编译是第五类在跑的东西，DSG059）。</param>
     /// <param name="logger">日志记录器（可选）。</param>
+    /// <param name="budgetLedger">预算账本（可选 — 缺省纯内存，不触盘；宿主装配传入持久化实例）。</param>
     public BackgroundStatusDigestProvider(
         ISystemActuatorRegistry? shellRegistry = null,
         SessionToolMap? toolMap = null,
         IToolTaskHost? toolTaskHost = null,
         IAgentLifecycleManager? agents = null,
         IBuildQueueService? buildQueue = null,
-        ILogger<BackgroundStatusDigestProvider>? logger = null) {
+        ILogger<BackgroundStatusDigestProvider>? logger = null,
+        ToolTaskBudgetLedger? budgetLedger = null) {
         _shellRegistry = shellRegistry;
         _toolMap = toolMap;
         _toolTaskHost = toolTaskHost;
         _agents = agents;
         _buildQueue = buildQueue;
         _logger = logger;
+        _budgetLedger = budgetLedger ?? ToolTaskBudgetLedger.InMemory(ToolTaskBudgetConfig.OverrunMemory);
 
         // 启动诊断：投影开关必须有据可查（AGENTS.md §3.2-10）；构造发生在容器装配期，只打一次。
-        Diag.WriteLine($"[BG-PROJECTION] waitTarget={JccFeatureFlags.BackgroundWaitTargetEnabled} notifyCompact={JccFeatureFlags.NotifyCompactionEnabled} singleEntry={JccFeatureFlags.BuildSingleEntryEnabled}");
+        Diag.WriteLine($"[BG-PROJECTION] waitTarget={JccFeatureFlags.BackgroundWaitTargetEnabled} notifyCompact={JccFeatureFlags.NotifyCompactionEnabled} singleEntry={JccFeatureFlags.BuildSingleEntryEnabled} budget={JccFeatureFlags.ToolTaskBudgetEnabled} budgetNotice={JccFeatureFlags.ToolTaskBudgetNoticeEnabled} warnPercent={BudgetWarnPercent} ledger={(budgetLedger is null ? "memory" : "injected")}");
     }
 
     /// <inheritdoc />
     public async Task<string?> BuildDigestAsync(CancellationToken cancellationToken = default) {
         try {
+            var configErrors = TimeParameterGuard.GetErrors();
+            if (JccFeatureFlags.ToolTaskBudgetEnabled) {
+                try {
+                    await RecordCompletedAsync(cancellationToken).ConfigureAwait(false);
+                } catch (Exception ex) when (ex is not OperationCanceledException) {
+                    // 记账失败不得拖垮摘要：本轮跳过记账，下一轮再补（同句柄幂等）
+                    _logger?.LogWarning(ex, "[BackgroundStatusDigest] 预算记账失败，本轮忽略");
+                }
+            }
+
             var entries = await CollectEntriesAsync(cancellationToken).ConfigureAwait(false);
-            if (entries.Count == 0)
+            if (entries.Count == 0 && configErrors.Count == 0)
                 return null;
+            if (entries.Count == 0)
+                return BuildConfigErrorDigest(configErrors);
 
             // 开关只关一半等于没开关：关闭 BackgroundWaitTarget 时摘要必须逐条回到旧渲染，
             // 否则 A/B 对比与回滚只有闸门那一半生效。
             return JccFeatureFlags.BackgroundWaitTargetEnabled
-                ? BuildGroupedDigest(entries)
-                : BuildLegacyDigest(entries);
+                ? BuildGroupedDigest(entries, configErrors)
+                : BuildLegacyDigest(entries, configErrors);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             // 摘要只是提醒，构建失败不得影响回合（ADR 0198 失败降级）
             _logger?.LogWarning(ex, "[BackgroundStatusDigest] 摘要构建失败，本轮跳过注入");
@@ -85,7 +110,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     }
 
     /// <summary>按目标分组的现状投影 — 一个目标一行，句柄退到行内（DSG058 默认口径）。</summary>
-    private static string BuildGroupedDigest(List<DigestEntry> entries) {
+    private static string BuildGroupedDigest(List<DigestEntry> entries, IReadOnlyList<string> configErrors) {
         var groups = GroupEntries(entries);
         var shared = groups.Where(g => g.Count > 1).ToList();
         var duplicateExtra = shared.Sum(g => g.Count - 1);
@@ -97,6 +122,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         var builder = new StringBuilder();
         builder.AppendLine(IBackgroundStatusDigest.MessageOpenTag);
         builder.AppendLine(BuildGroupedHeader(entries.Count, shared, duplicateExtra, hasBuild));
+        AppendConfigErrors(builder, configErrors);
         foreach (var group in groups.Take(MaxEntries))
             builder.AppendLine(FormatGroup(group));
         if (groups.Count > MaxEntries)
@@ -128,17 +154,32 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     }
 
     /// <summary>开关关闭时的旧渲染 — 逐条句柄 + 命令前缀，保持与改造前逐字一致（回滚腿）。</summary>
-    private static string BuildLegacyDigest(List<DigestEntry> entries) {
+    private static string BuildLegacyDigest(List<DigestEntry> entries, IReadOnlyList<string> configErrors) {
         var builder = new StringBuilder();
         builder.AppendLine(IBackgroundStatusDigest.MessageOpenTag);
         builder.AppendLine($"后台还有 {entries.Count} 项在跑（查看：shell_background_list / tool_task_list）");
+        AppendConfigErrors(builder, configErrors);
         foreach (var entry in entries.Take(MaxEntries))
-            builder.AppendLine($"- [{entry.Display}] {TruncatePrefix(entry.RawLabel)}（{entry.TimeLabel} {FormatDuration(entry.Elapsed)}）");
+            builder.AppendLine($"- [{entry.Display}] {TruncatePrefix(entry.RawLabel)}（{entry.TimeLabel} {FormatDuration(entry.Elapsed)}）{BudgetSuffix(entry)}");
         if (entries.Count > MaxEntries)
             builder.AppendLine($"…其余 {entries.Count - MaxEntries} 项省略");
         builder.AppendLine("等待完成选 round_gate=6 等候后台；短期阻塞用 shell_background_output。");
         builder.Append("</background-status>");
         return builder.ToString();
+    }
+
+    /// <summary>参数非法回退提示（TASK367）— 即使当前零句柄也要注入，避免错配的参数让防护静默失效。</summary>
+    private static string BuildConfigErrorDigest(IReadOnlyList<string> configErrors) {
+        var builder = new StringBuilder();
+        builder.AppendLine(IBackgroundStatusDigest.MessageOpenTag);
+        AppendConfigErrors(builder, configErrors);
+        builder.Append("</background-status>");
+        return builder.ToString();
+    }
+
+    private static void AppendConfigErrors(StringBuilder builder, IReadOnlyList<string> configErrors) {
+        foreach (var error in configErrors)
+            builder.AppendLine($"⚠ 参数配置错误（已回退默认值，防护仍生效）：{error}");
     }
 
     /// <inheritdoc />
@@ -232,12 +273,16 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         List<DigestEntry> entries, HashSet<string> shellTaskIds, int seq, CancellationToken cancellationToken) {
         if (_shellRegistry is null) return seq;
         var tasks = await _shellRegistry.ListTasksAsync(cancellationToken).ConfigureAwait(false);
+        var (budget, calibratedFrom) = ResolveBudget(ToolTaskBudgetLedger.CategoryShell, ShellBudget);
         foreach (var task in tasks.Where(t => t.Status is TaskExecutionStatus.Pending or TaskExecutionStatus.Running).OrderBy(t => t.CreatedAt)) {
             shellTaskIds.Add(task.TaskId.Value);
             var (subject, waitKey) = WaitTarget.FromCommand(task.Command);
             entries.Add(new DigestEntry(KeyOrFallback(waitKey, $"shell:{task.TaskId}"), subject, task.TaskId.Value,
                 task.Command, task.TaskId.Value, "活跃", task.ActiveElapsed, ToOffset(task.CreatedAt), seq++) {
                 InspectHint = "shell_background_list / shell_background_output",
+                Category = ToolTaskBudgetLedger.CategoryShell,
+                Budget = budget,
+                BudgetCalibratedFrom = calibratedFrom,
             });
         }
         return seq;
@@ -245,19 +290,25 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
 
     private int CollectToolProcessEntries(List<DigestEntry> entries, HashSet<string> shellTaskIds, int seq) {
         if (_toolMap is null) return seq;
+        var (budget, calibratedFrom) = ResolveBudget(ToolTaskBudgetLedger.CategoryProcess, ProcessBudget);
         foreach (var info in _toolMap.GetAll().Values.OrderBy(i => i.StartTime)) {
             if (info.BackgroundTaskId is { IsEmpty: false } taskId && shellTaskIds.Contains(taskId.Value)) continue;
             if (JccFeatureFlags.BuildSingleEntryEnabled && BuildCommandDetector.IsBuildCommand(info.Command)) continue;
             entries.Add(new DigestEntry(KeyOrFallback(info.WaitKey, $"process:{info.ProcessId}"),
                 string.IsNullOrWhiteSpace(info.Subject) ? WaitTarget.TruncateTail(info.ToolName) : info.Subject,
                 $"PID {info.ProcessId}", info.ToolName, info.ProcessId.ToString(), "活跃",
-                _toolMap.ActiveElapsed(info), ToOffset(info.StartTime), seq++));
+                _toolMap.ActiveElapsed(info), ToOffset(info.StartTime), seq++) {
+                Category = ToolTaskBudgetLedger.CategoryProcess,
+                Budget = budget,
+                BudgetCalibratedFrom = calibratedFrom,
+            });
         }
         return seq;
     }
 
     private int CollectBuildQueueEntries(List<DigestEntry> entries, int seq) {
         if (_buildQueue is null) return seq;
+        var (budget, calibratedFrom) = ResolveBudget(ToolTaskBudgetLedger.CategoryBuild, BuildBudget);
         foreach (var build in _buildQueue.GetStatus().RecentBuilds
             .Where(b => b.Status is BuildQueueEntryStatus.Building or BuildQueueEntryStatus.Queued)
             .OrderBy(b => b.Request.SubmittedAt)) {
@@ -268,6 +319,9 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                 BuildSubject(build.Request.Command), build.BuildId.Value, build.Request.Command, build.BuildId.Value,
                 building ? "活跃" : "排队", elapsed, ToOffset(build.StartedAt), seq++) {
                 InspectHint = "build_queue_status / build_output",
+                Category = ToolTaskBudgetLedger.CategoryBuild,
+                Budget = budget,
+                BudgetCalibratedFrom = calibratedFrom,
             });
         }
         return seq;
@@ -275,6 +329,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
 
     private int CollectToolTaskEntries(List<DigestEntry> entries, int seq) {
         if (_toolTaskHost is null) return seq;
+        var (budget, calibratedFrom) = ResolveBudget(ToolTaskBudgetLedger.CategoryToolTask, DefaultToolBudget);
         foreach (var task in _toolTaskHost.List().Where(t => t.Status == ToolTaskStatus.Running).OrderBy(t => t.StartedAt)) {
             // 托管重试信息（DSG066）：行内提示「正在自动重试第 N 次 + 上次瞬态失败」，避免模型误判卡死而取消/重发。
             var retryNote = task.LastRetryError is { Length: > 0 } retryError
@@ -284,6 +339,9 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                 string.IsNullOrWhiteSpace(task.Subject) ? task.ToolName : task.Subject,
                 task.TaskId.Value, task.ToolName, task.TaskId.Value, "活跃", task.Elapsed, ToOffset(task.StartedAt), seq++, retryNote) {
                 InspectHint = "tool_task_list / tool_task_output",
+                Category = ToolTaskBudgetLedger.CategoryToolTask,
+                Budget = budget,
+                BudgetCalibratedFrom = calibratedFrom,
             });
         }
         return seq;
@@ -292,6 +350,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     private async Task<int> CollectAgentEntriesAsync(List<DigestEntry> entries, int seq, CancellationToken cancellationToken) {
         if (_agents is null) return seq;
         var running = await _agents.GetRunningAgentsAsync(cancellationToken).ConfigureAwait(false);
+        var (budget, calibratedFrom) = ResolveBudget(ToolTaskBudgetLedger.CategoryAgent, AgentBudget);
         foreach (var agent in running.OrderBy(a => a.StartedAt ?? DateTime.MinValue)) {
             var elapsed = agent.StartedAt is { } started
                 ? TimeSpan.FromSeconds(Math.Max(0, (DateTime.UtcNow - started).TotalSeconds)) : TimeSpan.Zero;
@@ -299,9 +358,151 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
                 agent.Id, agent.Description ?? string.Empty, agent.Id, "子代理，已跑",
                 elapsed, ToOffset(agent.StartedAt), seq++) {
                 InspectHint = "agent_list / agent_status",
+                Category = ToolTaskBudgetLedger.CategoryAgent,
+                Budget = budget,
+                BudgetCalibratedFrom = calibratedFrom,
             });
         }
         return seq;
+    }
+
+    /// <summary>一类句柄的有效预算 — 上次超预算在有效期内时按上次实际耗时抬高（TASK367）。</summary>
+    private (TimeSpan Budget, TimeSpan? CalibratedFrom) ResolveBudget(string category, TimeSpan configured) {
+        if (!JccFeatureFlags.ToolTaskBudgetEnabled || configured <= TimeSpan.Zero
+            || !_budgetLedger.TryGetLastOverrun(category, out var last))
+            return (configured, null);
+
+        var actual = TimeSpan.FromMilliseconds(last.ActualMs);
+        if (actual <= configured)
+            return (configured, null);
+
+        // 向上取整到整秒：展示口径按秒截断，不取整会让校准后的预算看起来仍"贴着线"。
+        var roundedMs = Math.Ceiling(actual.TotalMilliseconds / 1000d) * 1000d;
+        return (TimeSpan.FromMilliseconds(roundedMs), actual);
+    }
+
+    /// <summary>
+    /// 把已结束任务的实际运行时长记入预算账本（TASK367）— 只读快照，不干预任何任务；
+    /// 只在摘要构建时调用，重复调用按句柄幂等。
+    /// </summary>
+    private async Task RecordCompletedAsync(CancellationToken cancellationToken) {
+        var now = DateTimeOffset.UtcNow;
+        if (_shellRegistry is not null) {
+            var tasks = await _shellRegistry.ListTasksAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var task in tasks) {
+                if (task.Status is TaskExecutionStatus.Pending or TaskExecutionStatus.Running)
+                    continue;
+                var actual = task.ActiveElapsed > TimeSpan.Zero
+                    ? task.ActiveElapsed
+                    : task.CompletedAt is { } completed ? completed - (task.StartedAt ?? task.CreatedAt) : TimeSpan.Zero;
+                if (actual > TimeSpan.Zero)
+                    RecordCompletion(ToolTaskBudgetLedger.CategoryShell, task.TaskId.Value, task.Command, actual, ShellBudget, now);
+            }
+        }
+
+        ReconcileProcessObservations(now);
+
+        if (_buildQueue is not null) {
+            foreach (var build in _buildQueue.GetStatus().RecentBuilds) {
+                if (build.Status is not (BuildQueueEntryStatus.Completed or BuildQueueEntryStatus.Failed or BuildQueueEntryStatus.Cancelled))
+                    continue;
+                if (build.StartedAt is not { } started || build.CompletedAt is not { } completed)
+                    continue;
+                var actual = completed - started;
+                if (actual > TimeSpan.Zero)
+                    RecordCompletion(ToolTaskBudgetLedger.CategoryBuild, build.BuildId.Value, build.Request.Command, actual, BuildBudget, now);
+            }
+        }
+
+        if (_toolTaskHost is not null) {
+            foreach (var task in _toolTaskHost.List()) {
+                if (task.Status == ToolTaskStatus.Running || task.Elapsed <= TimeSpan.Zero)
+                    continue;
+                var subject = string.IsNullOrWhiteSpace(task.Subject) ? task.ToolName : task.Subject;
+                RecordCompletion(ToolTaskBudgetLedger.CategoryToolTask, task.TaskId.Value, subject, task.Elapsed, DefaultToolBudget, now);
+            }
+        }
+
+        if (_agents is not null)
+            await RecordAgentCompletionsAsync(now, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task RecordAgentCompletionsAsync(DateTimeOffset now, CancellationToken cancellationToken) {
+        if (_agents is null)
+            return;
+        var results = await _agents.GetAllResultsAsync(cancellationToken).ConfigureAwait(false);
+        if (results is null)
+            return;
+        foreach (var result in results.Values)
+            RecordAgentCompletion(result, now);
+    }
+
+    private void RecordAgentCompletion(SubAgentResult result, DateTimeOffset now) {
+        if (result.ExecutionTimeMs is not { } ms || ms <= 0)
+            return;
+        var handle = result.AgentId.Value;
+        if (string.IsNullOrWhiteSpace(handle))
+            return;
+        RecordCompletion(ToolTaskBudgetLedger.CategoryAgent, handle, handle, TimeSpan.FromMilliseconds(ms), AgentBudget, now);
+    }
+
+    /// <summary>
+    /// 前台进程表的完成对账 — 进程退出后条目直接从 map 摘除、没有终态快照，
+    /// 只能按"上次观测到的活跃时长"在消失时补记；后台化进程由 shell 注册表终态承载，不在此重复记账。
+    /// </summary>
+    private void ReconcileProcessObservations(DateTimeOffset now) {
+        if (_toolMap is null)
+            return;
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var info in _toolMap.GetAll().Values) {
+            if (info.BackgroundTaskId is { IsEmpty: false })
+                continue;
+            if (JccFeatureFlags.BuildSingleEntryEnabled && BuildCommandDetector.IsBuildCommand(info.Command))
+                continue;
+
+            var key = $"{info.ProcessId}:{info.StartTime.ToUniversalTime().Ticks}";
+            seen.Add(key);
+            var active = _toolMap.ActiveElapsed(info);
+            var subject = string.IsNullOrWhiteSpace(info.Subject) ? info.ToolName : info.Subject;
+            _processObservations.AddOrUpdate(
+                key,
+                new ProcessBudgetObservation(subject, active, info.StartTime),
+                (_, existing) => existing with {
+                    LastActiveElapsed = active > existing.LastActiveElapsed ? active : existing.LastActiveElapsed,
+                });
+        }
+
+        foreach (var pair in _processObservations) {
+            if (seen.Contains(pair.Key))
+                continue;
+            if (!_processObservations.TryRemove(pair.Key, out var gone))
+                continue;
+            var actual = gone.LastActiveElapsed > TimeSpan.Zero
+                ? gone.LastActiveElapsed
+                : now.UtcDateTime - gone.StartedAt;
+            if (actual > TimeSpan.Zero)
+                RecordCompletion(ToolTaskBudgetLedger.CategoryProcess, pair.Key, gone.Subject, actual, ProcessBudget, now);
+        }
+    }
+
+    /// <summary>组装并写入一条预算记录 — 超预算按本次运行"当时"生效的预算判定，写入后供下一次同类任务校准。</summary>
+    private void RecordCompletion(string category, string handle, string? subject, TimeSpan actual, TimeSpan configuredBudget, DateTimeOffset finishedAt) {
+        if (string.IsNullOrWhiteSpace(handle) || actual <= TimeSpan.Zero)
+            return;
+
+        var (effective, _) = ResolveBudget(category, configuredBudget);
+        var record = new ToolTaskBudgetRecord {
+            Category = category,
+            Handle = handle,
+            Subject = string.IsNullOrWhiteSpace(subject) ? string.Empty : WaitTarget.TruncateTail(subject.Trim()),
+            ActualMs = (long)Math.Round(actual.TotalMilliseconds),
+            BudgetMs = (long)Math.Round(effective.TotalMilliseconds),
+            Overrun = actual > effective,
+            FinishedAtMs = finishedAt.ToUnixTimeMilliseconds(),
+        };
+        if (_budgetLedger.Record(record))
+            Diag.WriteLine($"[BUDGET-LEDGER] record category={record.Category} handle={record.Handle} actualMs={record.ActualMs} budgetMs={record.BudgetMs} overrun={record.Overrun}");
     }
 
     /// <summary>按目标键分组 — 组内按发起顺序，组间按最早发起时间；无时间戳的排最后。</summary>
@@ -317,7 +518,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     private static string FormatGroup(List<DigestEntry> group) {
         var shown = group.Count > MaxHandlesPerGroup ? group.Take(MaxHandlesPerGroup).ToList() : group;
         var members = string.Join("｜", shown.Select(e =>
-            $"{e.Display} {e.TimeLabel} {FormatDuration(e.Elapsed)}{StartSuffix(e.StartedAt)}{RetrySuffix(e.RetryNote)}"));
+            $"{e.Display} {e.TimeLabel} {FormatDuration(e.Elapsed)}{StartSuffix(e.StartedAt)}{RetrySuffix(e.RetryNote)}{BudgetSuffix(e)}"));
         var overflow = group.Count - shown.Count;
         var duplicate = group.Count <= 1
             ? string.Empty
@@ -430,6 +631,35 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
     private static string RetrySuffix(string? retryNote) =>
         string.IsNullOrWhiteSpace(retryNote) ? string.Empty : $"（{retryNote}）";
 
+    /// <summary>
+    /// 预算软提示（TASK366 / TASK367）— 活跃时长达到预算 WarnPercent% 才出现；开关关闭或无预算时不写。
+    /// 预算来自上次超时校准时，后缀注明校准依据，让 AI 知道这个数字从哪来。
+    /// </summary>
+    private static string BudgetSuffix(DigestEntry entry) {
+        if (!JccFeatureFlags.ToolTaskBudgetEnabled || !JccFeatureFlags.ToolTaskBudgetNoticeEnabled)
+            return string.Empty;
+        if (entry.Budget is not { } budget || budget <= TimeSpan.Zero)
+            return string.Empty;
+
+        // 活跃时钟未接入（ActiveElapsed 为零，如 bash 卸载出的后台 shell 任务）时退回起跑墙钟，
+        // 否则预算占比恒为 0%，软提示永远不出现（TASK366 真机二值验收发现）。
+        var elapsed = entry.Elapsed;
+        if (elapsed <= TimeSpan.Zero && entry.StartedAt is { } started) {
+            var wall = DateTimeOffset.UtcNow - started;
+            if (wall > TimeSpan.Zero)
+                elapsed = wall;
+        }
+        var percent = elapsed.TotalMilliseconds / budget.TotalMilliseconds * 100;
+        if (percent < BudgetWarnPercent)
+            return string.Empty;
+        var calibration = entry.BudgetCalibratedFrom is { } from
+            ? $"，按上次超时 {FormatDuration(from)} 校准"
+            : string.Empty;
+        return percent >= 100
+            ? $"（已用 {percent:0}%，超出预算 {FormatDuration(budget)}{calibration}）"
+            : $"（已用预算 {percent:0}%，预算 {FormatDuration(budget)}{calibration}）";
+    }
+
     /// <summary>DateTime → DateTimeOffset；Unspecified 按本地时间解释（展示口径，不参与计算）。</summary>
     private static DateTimeOffset? ToOffset(DateTime? value) => value switch {
         null => null,
@@ -475,5 +705,20 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         string? RetryNote = null) {
         /// <summary>主动查看入口（按来源类型填充，供感知句柄提示 AI 用哪个工具查询）。</summary>
         public string InspectHint { get; init; } = string.Empty;
+
+        /// <summary>预算类别（TASK367）；空串表示该条目来源不参与预算记账。</summary>
+        public string Category { get; init; } = string.Empty;
+
+        /// <summary>该来源的运行时长预算（TASK366 / TASK367 校准后）；null 表示不参与预算提示。</summary>
+        public TimeSpan? Budget { get; init; }
+
+        /// <summary>预算按上次超时校准时的上次实际耗时（TASK367）；未校准时为 null。</summary>
+        public TimeSpan? BudgetCalibratedFrom { get; init; }
     }
+
+    /// <summary>前台进程预算观测 — 进程在 map 中消失时用它补记实际运行时长（TASK367）。</summary>
+    /// <param name="Subject">人读主题。</param>
+    /// <param name="LastActiveElapsed">最后一次观测到的活跃时长。</param>
+    /// <param name="StartedAt">进程启动时刻（墙钟兜底）。</param>
+    private sealed record ProcessBudgetObservation(string Subject, TimeSpan LastActiveElapsed, DateTime StartedAt);
 }

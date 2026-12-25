@@ -42,4 +42,6 @@ public sealed partial class SandboxExecuteResponse {
     public required int ExitCode { get; init; }
     /// <summary>获取是否成功。</summary>
     public required bool Success { get; init; }
+    /// <summary>获取是否因超时被卫星进程终止（TASK366）。</summary>
+    public bool TimedOut { get; init; }
 }

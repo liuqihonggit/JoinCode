@@ -47,6 +47,16 @@ public partial class GitHubToolHandlers {
             query = EnsurePerPageForListEndpoint(ParseFieldsToQuery(fields), httpMethod, path);
         }
         var cleanPath = UndoMsysPathConversion(path);
+        if (cleanPath.Contains("{owner}", StringComparison.OrdinalIgnoreCase)
+            || cleanPath.Contains("{repo}", StringComparison.OrdinalIgnoreCase)) {
+            var resolvedRepo = await ResolveOwnerRepoAsync(common?.Repo, working_dir ?? common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+            if (resolvedRepo is null)
+                return Fail("路径包含 {owner}/{repo} 占位符，但无法解析当前仓库。可能原因: ① 未传 --repo owner/repo ② 当前目录不是 git 仓库。提示: 用 --repo owner/repo 指定仓库，或在仓库目录执行");
+            var (placeholderOwner, placeholderRepo) = resolvedRepo.Value;
+            cleanPath = cleanPath
+                .Replace("{owner}", placeholderOwner, StringComparison.OrdinalIgnoreCase)
+                .Replace("{repo}", placeholderRepo, StringComparison.OrdinalIgnoreCase);
+        }
         var result = await _apiClient.SendAsync(httpMethod, cleanPath, resolvedBody, query, paginate == true, cancellationToken).ConfigureAwait(false);
         if (!result.Success) {
             // 纵深防御：GitHub REST 没有 DELETE .../auto-merge 端点（只有 PUT 启用），禁用只能走 GraphQL。

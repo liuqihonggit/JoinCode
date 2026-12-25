@@ -148,6 +148,18 @@ public partial class GitHubToolHandlers {
         if (jobsError is not null) return Fail(jobsError);
         var failedJobs = jobs.Where(j => CiJobSeverityExtensions.FromConclusion(j.Conclusion, j.Status, timeoutIds.Contains(j.Id.Value)).IsAnomaly()).ToList();
         if (failedJobs.Count == 0) return Ok("无失败 job");
+        if (!string.IsNullOrWhiteSpace(job_id)) {
+            var requestedIds = GitHubRunLogFilter.ParseJobIds(job_id);
+            if (requestedIds.Count == 0)
+                return Fail($"job_id 无法解析为数字 ID：{job_id}。提示: --job 接受逗号分隔的 job 数字 ID（从 expand=jobs 或 --log-failed 的失败 job 汇总头获取）");
+            var requestedSet = requestedIds.ToHashSet();
+            var matched = failedJobs.Where(j => requestedSet.Contains(j.Id.Value)).ToList();
+            if (matched.Count == 0) {
+                var available = string.Join("\n", failedJobs.Select(j => $"  - {j.Id.Value} {j.Name}"));
+                return Ok($"指定 job_id={job_id} 不在本 run 的失败 job 中。\n本 run 失败 job({failedJobs.Count} 个,按汇总头全量列出):\n{available}\n提示: 去掉 --job 查看全部失败 job；查看指定 job 步骤用 expand=steps job_id=<job_id>");
+            }
+            failedJobs = matched;
+        }
 
         var sb = BuildFailedJobsSummary(failedJobs, timeoutIds);
         var perJobMaxLines = opts.MaxLinesPerJob ?? Math.Max(maxLines / failedJobs.Count, 50);

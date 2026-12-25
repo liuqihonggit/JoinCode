@@ -126,9 +126,12 @@ internal sealed partial class GitHubRunLogFilterRunner {
         _logger?.LogInformation("[KvDebug] GetOrFetchJobsAsync start: key={Key} cacheNull={KvNull} wantRefresh={Refresh}", cacheKeyStr, _cache.IsAvailable is false, wantRefresh);
 
         if (!wantRefresh && _cache.IsAvailable) {
-            if (await _cache.TryGetJobsAsync(runId, cacheKeyStr, timer, ct).ConfigureAwait(false) is { } cachedJobs) {
+            if (await _cache.TryGetJobsAsync(runId, cacheKeyStr, timer, ct).ConfigureAwait(false) is { } cachedJobs
+                && IsJobListTerminal(cachedJobs)) {
                 return (cachedJobs, null);
             }
+            // 非终态快照是进行中 run 的瞬时视图（后续还会出现新失败 job），丢弃后重拉；
+            // 旧版本曾把它写入 7 天缓存，此判定同时自愈存量脏条目。
         }
         _logger?.LogInformation("[KvDebug] cache MISS: key={Key}", cacheKeyStr);
         timer?.RecordMiss();
@@ -142,7 +145,8 @@ internal sealed partial class GitHubRunLogFilterRunner {
             var jobsResp = JsonSerializer.Deserialize(jobsResult.Body, GitHubApiJsonContext.Safe.RunJobListResponse);
             if (jobsResp?.Jobs is null) return ([], null);
             var jobs = jobsResp.Jobs;
-            if (_cache.IsAvailable) {
+            // 只有全部 job 已终态的 run 才满足「列表不可变」前提；进行中 run 落缓存会固化陈旧失败集合。
+            if (_cache.IsAvailable && IsJobListTerminal(jobs)) {
                 var json = JsonSerializer.Serialize(jobsResp, GitHubApiJsonContext.Safe.RunJobListResponse);
                 var jsonBytes = Encoding.UTF8.GetBytes(json);
                 var tWrite = Stopwatch.GetTimestamp();
@@ -155,6 +159,10 @@ internal sealed partial class GitHubRunLogFilterRunner {
             return ([], null);
         }
     }
+
+    /// <summary>job 列表是否全部进入终态 — 7 天缓存的前提（进行中 run 的 job 列表还会变化）。</summary>
+    private static bool IsJobListTerminal(List<RunJobItemResponse> jobs)
+        => jobs.Count > 0 && jobs.All(j => string.Equals(j.Status, "completed", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>jobs 端点失败文案 — 404 给出缺失原因与排查提示，其余透传原始错误</summary>
     private static string FormatJobsFetchError(string runId, GitHubApiResponse response) {
@@ -185,7 +193,8 @@ internal sealed partial class GitHubRunLogFilterRunner {
             .ToList();
         if (cancelledJobs.Count == 0) return [];
 
-        if (!wantRefresh && _cache.IsAvailable
+        var jobsTerminal = IsJobListTerminal(jobs);
+        if (!wantRefresh && jobsTerminal && _cache.IsAvailable
             && await _cache.TryGetTimeoutJobIdsAsync(runId, ct).ConfigureAwait(false) is { } cachedIds)
             return cachedIds;
 
@@ -212,7 +221,8 @@ internal sealed partial class GitHubRunLogFilterRunner {
         await Task.WhenAll(Enumerable.Range(0, probeWorkerCount).Select(_ => ProbeWorkerAsync())).ConfigureAwait(false);
         var timeoutIds = probeResults.Where(r => r.IsTimeout).Select(r => r.JobId).ToHashSet();
 
-        await _cache.WriteTimeoutJobIdsAsync(runId, timeoutIds, ct).ConfigureAwait(false);
+        if (jobsTerminal)
+            await _cache.WriteTimeoutJobIdsAsync(runId, timeoutIds, ct).ConfigureAwait(false);
         return timeoutIds;
     }
 

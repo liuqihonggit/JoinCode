@@ -185,8 +185,14 @@ public static class JccFeatureFlags {
     /// <summary>蜂群工具与角色隔离守卫（默认启用；关闭回退旧行为，DSG080）。</summary>
     public static bool SwarmFormationRoleIsolationEnabled => IsEnabled(JccFeatureFlag.SwarmFormationRoleIsolation);
 
+    /// <summary>角色隔离子开关自身值（在途蜜蜂编队审计不受总开关关闭影响）。</summary>
+    public static bool SwarmFormationRoleIsolationOwnEnabled => FeatureFlagCatalog.GetBoolOwnValue(JccFeatureFlag.SwarmFormationRoleIsolation);
+
     /// <summary>蜜蜂禁编译守卫（默认启用；关闭回退旧行为，DSG080）。</summary>
     public static bool SwarmFormationBeeBuildDenyEnabled => IsEnabled(JccFeatureFlag.SwarmFormationBeeBuildDeny);
+
+    /// <summary>蜜蜂禁编译子开关自身值（在途蜜蜂禁编译不随总开关关闭失效，fail-safe）。</summary>
+    public static bool SwarmFormationBeeBuildDenyOwnEnabled => FeatureFlagCatalog.GetBoolOwnValue(JccFeatureFlag.SwarmFormationBeeBuildDeny);
 
     /// <summary>蜂群模型透传（默认关闭；开启后 spec/节点 model 生效，DSG080）。</summary>
     public static bool SwarmFormationModelEnabled => IsEnabled(JccFeatureFlag.SwarmFormationModel);

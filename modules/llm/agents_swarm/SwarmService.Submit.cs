@@ -171,6 +171,7 @@ public sealed partial class SwarmService {
             Model = node.Model ?? spec.Model,
             AllowedPaths = [.. node.AllowedPaths],
             Constraints = [.. node.Constraints],
+            AcceptanceItems = [.. node.AcceptanceItems],
             Status = SwarmBeeState.Pending,
             Attempt = 1
         }).ToList()

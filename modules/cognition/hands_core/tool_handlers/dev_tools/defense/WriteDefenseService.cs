@@ -316,14 +316,12 @@ public sealed class WriteDefenseService {
     /// <summary>
     /// 蜂群写边界守卫 — 当前代理为蜜蜂时，按 worktree/工作区根归一化目标路径，
     /// 落在 <c>forbidden_paths</c> 或不在 <c>allowed_paths</c> 内即拒绝（DSG080）。
-    /// 非蜜蜂或总开关关闭时直接放行。
+    /// 非蜜蜂直接放行；已下发蜜蜂始终受边界守卫约束，总开关关闭不撤回在途守卫。
     /// </summary>
     /// <param name="ctx">写入防御上下文（需已执行 resolve-sandbox）</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>拒绝诊断；通过时返回 null</returns>
     public ValueTask<ToolResult?> GuardSwarmBoundary(WriteDefenseContext ctx, CancellationToken ct) {
-        if (!JccFeatureFlags.SwarmFormationEnabled)
-            return ValueTask.FromResult<ToolResult?>(null);
         var sub = JoinCode.Abstractions.Interfaces.SubAgentContext.Current;
         var swarm = sub?.SwarmContext;
         if (swarm is null)

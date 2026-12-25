@@ -426,7 +426,7 @@ flags:
     default: false
     fail_safe: false
     group: behavior
-    description: "蜂群编队总开关（默认关闭；开启后主代理可用 7 个 swarm_* 控制工具，关闭时工具 fail-closed，DSG080）"
+    description: "蜂群编队总开关（默认关闭；开启后主代理可用 7 个 swarm_* 控制工具，关闭时工具 fail-closed；关闭不撤回在途蜜蜂的边界与禁编译守卫，DSG080）"
   - key: SwarmFormationShadow
     parent: SwarmFormation
     env: JCC_SWARM_FORMATION_SHADOW
@@ -442,7 +442,7 @@ flags:
     default: true
     fail_safe: true
     group: behavior
-    description: "蜂群工具与角色隔离守卫（关闭回退旧行为；ctl 硬扣除不随开关放开，DSG080）"
+    description: "蜂群编队角色隔离守卫与 DeniedTools 注入（关闭回退旧行为；ctl 硬扣除不随开关放开，DSG080）"
   - key: SwarmFormationBeeBuildDeny
     parent: SwarmFormation
     env: JCC_SWARM_FORMATION_BEE_BUILD_DENY
@@ -450,7 +450,7 @@ flags:
     default: true
     fail_safe: true
     group: behavior
-    description: "蜜蜂禁编译守卫（默认开；关闭回退旧行为且保留编译队列兜底，DSG080）"
+    description: "蜜蜂禁编译守卫（默认开；关闭回退旧行为且保留编译队列兜底；总开关关闭不撤回在途守卫，DSG080）"
   - key: SwarmFormationModel
     parent: SwarmFormation
     env: JCC_SWARM_FORMATION_MODEL

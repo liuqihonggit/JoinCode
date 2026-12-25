@@ -14,7 +14,7 @@ public static class SwarmFormationOptionsCatalog {
         CommandChannelCapacity = FeatureFlagCatalog.GetInt("SwarmFormation.CommandChannelCapacity"),
         DeleteGraceMs = FeatureFlagCatalog.GetInt("SwarmFormation.DeleteGraceMs"),
         Shadow = JccFeatureFlags.SwarmFormationShadowEnabled,
-        RoleIsolation = JccFeatureFlags.SwarmFormationRoleIsolationEnabled,
+        RoleIsolation = JccFeatureFlags.SwarmFormationRoleIsolationOwnEnabled,
         BeeBuildDeny = JccFeatureFlags.SwarmFormationBeeBuildDenyEnabled,
         AllowModelPassthrough = JccFeatureFlags.SwarmFormationModelEnabled,
     };

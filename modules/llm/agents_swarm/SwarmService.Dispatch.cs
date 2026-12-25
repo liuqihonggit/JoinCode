@@ -127,7 +127,7 @@ public sealed partial class SwarmService {
             IsolationMode = isolation,
             Model = model,
             Name = $"{record.SwarmId.Value}:{node.NodeId}",
-            DeniedTools = BeeDeniedTools,
+            DeniedTools = _options.RoleIsolation ? BeeDeniedTools : null,
             PermissionMode = BackgroundExecutionPolicy.ModeValue,
             FreshContext = true,
             SwarmContext = runtime
@@ -155,7 +155,14 @@ public sealed partial class SwarmService {
             ["docs"] = string.IsNullOrWhiteSpace(boundaries.Docs) ? "未指定（docs 默认只读；除非 Allowed Paths 显式包含文档路径）" : boundaries.Docs,
             ["constraints"] = FormatItems(runtime.Constraints),
             ["previous_attempt"] = BuildPreviousAttempt(record, node),
+            ["verification_deliveries"] = BuildVerificationDeliveries(record),
         });
+    }
+
+    private static string BuildVerificationDeliveries(SwarmRecord record) {
+        if (record.VerificationDeliveries.Count == 0) return "无（主代理尚未回灌编译/测试输出）";
+        var delivery = record.VerificationDeliveries[^1];
+        return $"主代理回灌（success={(delivery.Success ? "true" : "false")}，命令={delivery.Commands ?? "未记录"}，时间={delivery.DeliveredAt:O}）：\n{delivery.Output}";
     }
 
     private static string FormatItems(IReadOnlyList<string> items) =>
@@ -429,27 +436,63 @@ public sealed partial class SwarmService {
         } while (changed);
     }
 
+    private sealed record DeferredMapping(List<string> Items, string Attribution);
+
     private static DeferredScopeReport BuildDeferredReport(
         SwarmRecord record, List<SwarmBeeRecord> activeNodes, List<SwarmBeeRecord> unresolved) {
         var completed = activeNodes.Where(n => n.Status == SwarmBeeState.Completed).ToList();
         var acceptance = record.Spec.AcceptanceItems;
         var scope = record.Spec.ScopeItems;
-        var deferredAcceptance = CountDeferred(acceptance.Count, completed.Count, activeNodes.Count);
-        var deferredScope = CountDeferred(scope.Count, completed.Count, activeNodes.Count);
+        var acceptanceMapping = MapUnmetItems(acceptance, activeNodes, unresolved, completed);
+        var scopeMapping = MapUnmetItems(scope, activeNodes, unresolved, completed);
+        var deferredAcceptance = acceptanceMapping.Items;
+        var deferredScope = scopeMapping.Items;
         return new DeferredScopeReport {
             SwarmId = record.SwarmId,
             ScopeItem = string.Join("; ", scope),
-            Reason = $"未解决节点：{string.Join("; ", unresolved.Select(n => $"{n.NodeId}({n.Status}: {Truncate(n.Error, 200)})"))}",
+            Reason = $"归因={acceptanceMapping.Attribution}/{scopeMapping.Attribution}；未解决节点：{string.Join("; ", unresolved.Select(n => $"{n.NodeId}({n.Status}: {Truncate(n.Error, 200)})"))}",
             Evidence = Truncate(string.Join("\n", completed.Select(n => $"{n.NodeId}: {Truncate(n.Output, 300)}")), 1500),
             SuggestedOwner = "main-agent",
             BoundarySuggestion = "可在同边界内 replace/restart，或调整 allowed_paths 后重提",
-            CompletedScopeItems = scope.Take(scope.Count - deferredScope).ToList(),
-            CompletedItems = acceptance.Take(acceptance.Count - deferredAcceptance).ToList(),
-            DeferredItems = acceptance.Skip(acceptance.Count - deferredAcceptance).ToList()
+            CompletedScopeItems = scope.Where(s => !deferredScope.Contains(s, StringComparer.Ordinal)).ToList(),
+            CompletedItems = acceptance.Where(a => !deferredAcceptance.Contains(a, StringComparer.Ordinal)).ToList(),
+            DeferredItems = deferredAcceptance
         };
     }
 
-    /// <summary>按未完成节点占比计算回抛条数；存在未解决项时至少 1 条，未完成任何节点时整包回抛。</summary>
+    /// <summary>
+    /// 按「节点显式验收映射 → 目标/验证文本关联 → 未完成占比估算」三级归因未达成项；
+    /// 显式映射需覆盖所有未解决节点，避免部分节点漏标导致误报已完成。
+    /// </summary>
+    private static DeferredMapping MapUnmetItems(
+        IReadOnlyList<string> items, List<SwarmBeeRecord> activeNodes, List<SwarmBeeRecord> unresolved, List<SwarmBeeRecord> completed) {
+        if (items.Count == 0 || unresolved.Count == 0) return new DeferredMapping([], "none");
+        if (unresolved.All(n => n.AcceptanceItems.Count > 0)) {
+            var explicitItems = unresolved
+                .SelectMany(n => n.AcceptanceItems)
+                .Where(item => items.Contains(item, StringComparer.Ordinal))
+                .ToHashSet(StringComparer.Ordinal);
+            return new DeferredMapping(items.Where(explicitItems.Contains).ToList(), "node_mapping");
+        }
+        var textMatched = items.Where(item => unresolved.Any(n => MatchesNodeText(item, n))).ToList();
+        if (textMatched.Count > 0) return new DeferredMapping(textMatched, "text_match");
+        var count = CountDeferred(items.Count, completed.Count, activeNodes.Count);
+        return new DeferredMapping(items.Skip(items.Count - count).ToList(), "estimated");
+    }
+
+    private static bool MatchesNodeText(string item, SwarmBeeRecord node) {
+        var haystack = $"{node.Objective} {node.Verification} {string.Join(" ", node.AcceptanceItems)}";
+        if (haystack.Contains(item, StringComparison.OrdinalIgnoreCase)) return true;
+        var tokens = item.Split([' ', '\t', '，', ',', '、', ':', '：', ';', '；', '(', ')', '（', '）'],
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(t => t.Length >= 2)
+            .ToList();
+        if (tokens.Count == 0) return false;
+        var hits = tokens.Count(t => haystack.Contains(t, StringComparison.OrdinalIgnoreCase));
+        return hits >= Math.Max(2, (int)Math.Ceiling(tokens.Count * 0.6));
+    }
+
+    /// <summary>按未完成节点占比估算回抛条数；存在未解决项时至少 1 条，未完成任何节点时整包回抛。</summary>
     private static int CountDeferred(int total, int completed, int active) {
         if (total <= 0 || completed >= active) return 0;
         if (completed <= 0) return total;

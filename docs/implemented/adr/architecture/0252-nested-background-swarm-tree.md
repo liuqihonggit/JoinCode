@@ -35,7 +35,7 @@
 ### 1.5 单蜂级等待、打断回灌与即时替换
 
 - `swarm_wait`（control 工具，单泵有界）：可指定蜂群与蜜蜂，返回事件或 `pending`，对齐 ADR 0221 的 `tool_task_wait`，不无界等待。
-- `swarm_control` 增 `interrupt`：取消指定蜜蜂当前轮 CTS，把已产出的 `Output` 与快照摘要作为 `bee_interrupted` 事件立即回灌主代理；`stop` 仍保留快照待重启，二者语义分开。
+- `swarm_control` 增 `interrupt`：停止前从 `IAgentService.GetAgentActivityHistoryAsync` 抓取已产出的内容流/工具结果写回 `SwarmBeeRecord.Output` 与快照，再把部分输出作为 `bee_interrupted` 事件（及 `swarm_control` 返回值、`swarm_status` 的 `output` 字段）立即回灌主代理；无可提取输出时诚实标注「无可提取部分输出」。`stop` 仍保留快照待重启，二者语义分开。
 - `swarm_control` 增 `replace`：只替换一只蜜蜂（同一边界、注入失败原因与原快照摘要），同群其他蜜蜂不受影响；单蜂 `Failed`/`Interrupted` 不再直接把整群判 `Unmet`，由主代理选择 `replace` 或放弃。
 
 ### 1.6 独立能力 `ISwarmService`，不新建控制面
@@ -60,14 +60,14 @@
 - **不设每蜂轮次上限、任务级超时或调度层预算硬闸**：轮次与时长不等于失败，接近完成的蜜蜂不得被调度器切断；成本配额由外部账号系统处理，配额耗尽表现为 LLM 基础设施错误事件，蜜蜂带快照收口，主代理可稍后重派或补蜂。`SnapshotKeepRounds` 只裁剪续跑快照体积，不终止执行。
 - 卡死防护沿用 [ADR 0106](../data_core_selection/0106-subagent-stall-defense-in-depth.md) 的 L2/L3/L4（`InformationEntropyGuardian` + ADR 0054 死循环干预、`SubAgentIdleDetector` 无输出检测 → 注入催促/`Resume` → 渐进压缩），工具级挂起沿用 L1 `AbsoluteTimeoutMiddleware`；蜂群只把检测结果映射为 `bee_stalled` 事件回灌主代理，由主代理决定 `interrupt`/`replace`/继续，不自动杀。
 
-开关链：`SwarmFormation`（独立总开关，不再挂在 `GoalSwarm` 之下，日常对话与 goal 共用；默认 false，fail_safe=false）→ 子开关 `SwarmFormationShadow`（true，只规划不执行）、`SwarmFormationRoleIsolation`（true）、`SwarmFormationBeeBuildDeny`（true）、`SwarmFormationModel`（false）；旧 `GoalSwarm` 退役为兼容门，仅守旧 `GoalEngine.Swarm` 路径，B6 归档。删除按「标记 `Deleting` → 后台取消蜜蜂 CTS、回收 worktree → 归档 `.xxx/`」执行，不影响同批其他蜂群。蜜蜂模型由 `SwarmNodeState.Model` / `SwarmSpawnRequest.Model` 透传到 `AgentSpawnOptions.Model`，优先级沿用 `ResolveSubagentModel`，同步修订 `coordinator.yml:32` 的模型禁令。
+开关链：`SwarmFormation`（独立总开关，不再挂在 `GoalSwarm` 之下，日常对话与 goal 共用；默认 false，fail_safe=false）→ 子开关 `SwarmFormationShadow`（true，只规划不执行）、`SwarmFormationRoleIsolation`（true，控制编队审计与 `DeniedTools` 注入）、`SwarmFormationBeeBuildDeny`（true，禁编译守卫）、`SwarmFormationModel`（false）；总开关只控制工具面与新建蜂群准入，**关闭不撤回在途蜜蜂的写边界、禁编译与编队守卫**（子开关读自身值，`ctl` 硬扣除恒定）；旧 `GoalSwarm` 退役为兼容门，仅守旧 `GoalEngine.Swarm` 路径，B6 归档。删除按「标记 `Deleting` → 后台取消蜜蜂 CTS、回收 worktree → 归档 `.xxx/`」执行，不影响同批其他蜂群。蜜蜂模型由 `SwarmNodeState.Model` / `SwarmSpawnRequest.Model` 透传到 `AgentSpawnOptions.Model`，优先级沿用 `ResolveSubagentModel`，同步修订 `coordinator.yml:32` 的模型禁令。
 
 ### 1.8 蜜蜂不得编译，编译权归主代理
 
 - 蜂群提示词明写：所有蜜蜂（含研究蜂、验证蜂）**不得执行任何编译/构建/测试命令**；需要构建验证时在结果中写 `<verification_request>`（命令 + 原因），由主代理决定何时编译。
 - 现有 `ShellBuildInterceptMiddleware` + `BuildQueueService` + `CrossProcessBuildLock` 只把编译**串行化**，不足以当拒绝：`BuildCommandDetector.cs:22-24` 只识别 `dotnet build/test/publish/msbuild` 与包装器（`dotnet run` 不在内，非 .NET 构建如 npm/cargo/go/make/tsc 更不在内）；超时返回 `queued` 后蜜蜂可重试造成队列堆积；更根本的是蜜蜂改的是未合并的隔离工作树，编译半成品不具验收意义，串行只把内存峰值延后而不会消除。构建队列保留为**最后防线**与主代理编译通道。
 - 硬边界：新增命令守卫 `SwarmBeeBuildGuard` 挂入 `command-guard-chain`（顺序由 `profiles/*.yaml` 声明），`role=swarm-bee` 命中构建/测试命令即拒绝，回灌 `[SWARM_NO_BUILD]`（含 reason 与 next）；复用 `BuildCommandDetector`，并把非 .NET 构建动词放 YAML `SwarmFormation.BeeForbiddenBuildVerbs`（主代理通用，不写死 dotnet）。
-- 主代理是唯一编译源：一批蜜蜂完成并合并边界后统一编译（走既有构建队列），结果以事件/上下文回灌对应蜂群或验证蜂。**编译/测试失败由主代理自己修**（错误输出已在其手中，定位→改→重编译是串行短回路，转派蜜蜂只会多一轮往返且蜜蜂没有编译证据）；仅当修复本身是边界清晰、可独立验收的原子子任务时才派 `code` 蜂，并在 spec 写明错误摘要与复现命令。
+- 主代理是唯一编译源：一批蜜蜂完成并合并边界后统一编译（走既有构建队列），经 `swarm_control(action=deliver_verification, output, success, commands)` 回灌：运行中验证蜂由 `SendMessageToAgentAsync` 收到 `<verification_delivery>` 消息，输出同时持久化于 `SwarmRecord.VerificationDeliveries` 供后续验证蜂在 `Verification Deliveries` 节点上下文消费，并发 `verification_delivered` 事件。**编译/测试失败由主代理自己修**（错误输出已在其手中，定位→改→重编译是串行短回路，转派蜜蜂只会多一轮往返且蜜蜂没有编译证据）；仅当修复本身是边界清晰、可独立验收的原子子任务时才派 `code` 蜂，并在 spec 写明错误摘要与复现命令。
 - 主代理保留自理权：蜂群只是并行化手段——能并行、边界互不相交、可独立验收才派；串行短回路（修编译/测试错误、单点补丁、改配置、查一次文件）主代理自己做。
 - 开关 `SwarmFormationBeeBuildDeny`（默认 true，fail_safe=true）：仅控守卫与审计，关闭回到旧行为（旧行为仍有构建队列，不放开权限边界）。
 

@@ -1,7 +1,7 @@
 namespace JoinCode.Abstractions.Models.Goal;
 
 /// <summary>
-/// 主代理/前端控制蜂群子代理的请求 — action 支持 status/stop/restart/block/unblock。
+/// 主代理/前端控制蜂群子代理的请求 — action 支持 status/stop/restart/block/unblock/interrupt/replace/deliver_verification。
 /// </summary>
 public sealed record SwarmControlRequest {
     /// <summary>控制动作。</summary>
@@ -12,8 +12,14 @@ public sealed record SwarmControlRequest {
     public bool All { get; init; }
     /// <summary>从选择集合中排除的子代理选择器。</summary>
     public List<string> Except { get; init; } = [];
-    /// <summary>停止/重启/屏蔽原因。</summary>
+    /// <summary>停止/重启/屏蔽/打断原因。</summary>
     public string? Reason { get; init; }
+    /// <summary>deliver_verification 动作：主代理执行编译/测试后的原始输出。</summary>
+    public string? Output { get; init; }
+    /// <summary>deliver_verification 动作：编译/测试是否通过（默认 true）。</summary>
+    public bool Success { get; init; } = true;
+    /// <summary>deliver_verification 动作：主代理实际执行的命令摘要。</summary>
+    public string? Commands { get; init; }
 }
 
 /// <summary>

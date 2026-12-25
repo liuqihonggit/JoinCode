@@ -42,6 +42,26 @@ public sealed class SwarmBeeBuildGuardTests {
     }
 
     [Fact]
+    public void Evaluate_BeeBuildCommand_WhenMasterSwitchOff_StillDeniesInFlightBee() {
+        var previous = Environment.GetEnvironmentVariable("JCC_SWARM_FORMATION");
+        var previousDeny = Environment.GetEnvironmentVariable("JCC_SWARM_FORMATION_BEE_BUILD_DENY");
+        Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION", "0");
+        Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION_BEE_BUILD_DENY", "1");
+        try {
+            var guard = new SwarmBeeBuildGuard();
+            var ctx = new GuardContext(SystemActuatorKind.Bash, "");
+            using var scope = CreateBeeContext().EnterScope();
+            guard.CanHandle("dotnet build src/App.csproj", ctx).Should().BeTrue();
+            guard.Evaluate("dotnet build src/App.csproj", ctx)
+                .Should().BeOfType<CommandDecision.Deny>().Subject.Diagnostic.FormattedMessage
+                .Should().Contain("[SWARM_NO_BUILD]");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION", previous);
+            Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION_BEE_BUILD_DENY", previousDeny);
+        }
+    }
+
+    [Fact]
     public void Evaluate_MainAgentOrPlainCommand_Allows() {
         var previous = Environment.GetEnvironmentVariable("JCC_SWARM_FORMATION");
         Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION", "1");

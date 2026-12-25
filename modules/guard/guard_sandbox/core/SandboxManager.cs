@@ -8,10 +8,11 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
     private const long AutoStopGraceFallbackMs = 60000;
 
     /// <summary>
-    /// 超时后等待 AI 决策的宽限期（TASK366 / TASK367）— 经 <see cref="TimeParameterGuard"/> 校验：
+    /// 读取经 <see cref="TimeParameterGuard"/> 校验的超时宽限期（TASK366 / TASK367）：
     /// 负数/超限回退安全默认值并登记错误提示 AI，避免负值让 <c>Task.Delay</c> 直接抛异常而失去兜底。
+    /// 每次起算时读取，保证运行期参数语义与测试环境变量覆盖一致。
     /// </summary>
-    private static readonly TimeSpan AutoStopGrace = TimeParameterGuard.DurationMs(
+    private static TimeSpan ResolveAutoStopGrace() => TimeParameterGuard.DurationMs(
         "SandboxTimeoutGuard.AutoStopGraceMs",
         FeatureFlagCatalog.GetLong("SandboxTimeoutGuard.AutoStopGraceMs"),
         AutoStopGraceFallbackMs);
@@ -45,10 +46,11 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
         _lifecycleActor = new SandboxLifecycleActor(_providers, _fallbackOrder, _logger);
 
         _logger?.LogInformation("[SandboxManager] 可用沙箱类型: {Types}", string.Join(", ", _providers.Keys.Select(k => k.ToValue())));
+        var grace = ResolveAutoStopGrace();
         var guardErrors = TimeParameterGuard.GetErrors().Where(static e => e.Contains("SandboxTimeoutGuard", StringComparison.Ordinal)).ToArray();
         if (guardErrors.Length > 0)
             Diag.WriteLine($"[SANDBOX-TIMEOUT-GUARD] 参数非法已回退默认值：{string.Join("；", guardErrors)}");
-        Diag.WriteLine($"[SANDBOX-TIMEOUT-GUARD] master={JccFeatureFlags.SandboxTimeoutGuardEnabled} autoStop={JccFeatureFlags.SandboxTimeoutAutoStopEnabled} graceMs={AutoStopGrace.TotalMilliseconds:0}");
+        Diag.WriteLine($"[SANDBOX-TIMEOUT-GUARD] master={JccFeatureFlags.SandboxTimeoutGuardEnabled} autoStop={JccFeatureFlags.SandboxTimeoutAutoStopEnabled} graceMs={grace.TotalMilliseconds:0}");
     }
 
     /// <summary>沙箱提供器链在 profile 中的消费点 ID（contract: provider）。</summary>
@@ -478,7 +480,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
         }
 
         var generation = execution.DecisionGeneration;
-        var grace = AutoStopGrace;
+        var grace = ResolveAutoStopGrace();
         _ = FireAndForgetTask<Unit>.Run(async ct => {
             await Task.Delay(grace, ct).ConfigureAwait(false);
             if (!_activeExecutions.TryGetValue(executionId, out var current)

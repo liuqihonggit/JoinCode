@@ -59,6 +59,26 @@ public sealed class SandboxTimeoutAutoStopTests : IDisposable {
     }
 
     [Fact]
+    public async Task TimedOut_GraceParamChangedAfterTypeInit_TakesEffectOnNextArm() {
+        Environment.SetEnvironmentVariable(GraceEnv, "60000");
+        Environment.SetEnvironmentVariable(MasterEnv, "1");
+        Environment.SetEnvironmentVariable(AutoStopEnv, "1");
+        await using (var warmup = CreateManager()) { }
+
+        Environment.SetEnvironmentVariable(GraceEnv, "300");
+        await using var manager = CreateManager();
+
+        var result = await manager.ExecuteInSandboxAsync(SleepCommand(30), Options(1));
+
+        result.State.Should().Be(SandboxExecutionState.TimedOut);
+        await Task.Delay(1200);
+
+        var after = await manager.ContinueExecutionAsync(result.ExecutionId, "stop");
+        after.State.Should().Be(SandboxExecutionState.Failed, "宽限期参数须在每次起算时读取，不得被类型初始化时的旧值冻结");
+        after.ErrorMessage.Should().Contain("不存在或已完成");
+    }
+
+    [Fact]
     public async Task TimedOut_DecisionMadeInGrace_SurvivesAndCompletes() {
         Environment.SetEnvironmentVariable(GraceEnv, "500");
         Environment.SetEnvironmentVariable(MasterEnv, "1");

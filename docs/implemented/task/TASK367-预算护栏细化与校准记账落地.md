@@ -62,7 +62,7 @@
 - 全仓编译：`pwsh -NoProfile -File non_deliverables_tools\scripts\Build-AllDomains.ps1 -Changed` → `[build] 通过：240 个项目，用时 02:09.63`，日志 `.xxx/logs/build/20261225-225256-full.log`。
 - 单元/集成测试：`Composition.Tests --filter BackgroundStatusDigestProviderTests|ToolTaskBudgetLedgerTests` 42/42（0.9s）；`Guard.Security.Tests --filter SandboxTimeoutAutoStopTests|SandboxIpcTimeoutTests` 6/6（11s）。
 - 静态门禁：`Verify-FeatureFlagCatalog.py`（57 开关 / 6 阈值 / 1192 参数 / 97 TUI 参数）、`Verify-JccaRegulation.py`（11 章 / 43 条、172 生产项目归层、0 新增违规）、`Verify-DocMetadata.py`、`Verify-TaskNumbering.py`、`Verify-PartCatalog.py`（nodes=276 / services=942）、`Sync-CatalogDocs.py --check` 均通过；`Sync-OrgReferenceDocs.py` 已刷新 `docs/reference/params.md`、`modules.md`。
-- 验收发现并修复：假卫星 `RespondingStream` 原先对累积文本取第一条 RequestId，把 execute 的 `1` 回给 shutdown 请求 `2`，导致客户端 Dispose 等满 60s；改为按行处理并只匹配 shutdown 行的 RequestId 后 3 条测试由 2m03s 降至 3s。
+- 验收发现并修复：① 假卫星 `RespondingStream` 原先对累积文本取第一条 RequestId，把 execute 的 `1` 回给 shutdown 请求 `2`，导致客户端 Dispose 等满 60s；改为按行处理并只匹配 shutdown 行的 RequestId 后 3 条测试由 2m03s 降至 3s；② 沙箱宽限期读取从静态缓存改为每次起算 `ResolveAutoStopGrace()`，修复全量测试先触发类型初始化后固定默认 60s、使自动兜底用例退化为 `ForceStopped` 的顺序依赖（`Guard.Security.Tests` 全量 1548 通过 / 2 跳过）。
 - 未验证路径：真卫星自身先于宿主超时返回（两侧竞态），关态分支无法在真机上稳定复现，改由假卫星集成测试确定性覆盖；真实 LLM 端到端未执行（摘要经 MockServer 捕获请求体验证）。
 
 <!-- 🤖 Auto Decision: 预算记账走独立 JSONL 账本并仅由 ToolTaskBudget 总开关控制，Notice 子开关只管显示；超预算校准按上次 ActualMs 向上取整到秒且限有效期，过期回到配置预算；非法时间参数统一回退默认并注入摘要而非抛异常；IPC 关态回退分支用假卫星测试补齐。替代方案：不落盘的内存账本无法跨重启校准；直接抛异常会阻断回合。验证：全仓 240 项目通过，42+6 测试通过，真机 off/on/noticeoff/badparam 四档证据与账本落盘见 .xxx/logs/accept/task367-*。 -->

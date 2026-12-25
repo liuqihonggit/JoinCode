@@ -267,7 +267,8 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
                 AgentId = agentId,
                 Success = succeeded,
                 Output = succeeded ? responseBuilder.ToString() : string.Empty,
-                Error = errorMessage
+                Error = errorMessage,
+                TokensUsed = init.SubAgent.Context?.TokenUsage.TotalTokens ?? 0
             };
 
             if (GetRuntimeState(agentId)?.CompletionSource is { } completionTcs) {

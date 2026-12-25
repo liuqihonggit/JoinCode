@@ -41,7 +41,7 @@ updated: 2026-12-25
 | B4 原子边界、级联、回抛与编译权 | `AtomicTaskSpec`（含 `boundaries`/`depends_on`/`batch`/`nodes`）与 `DeferredScopeReport`；`DeferredRatio = deferred_items / acceptance_items`；边界注入蜂群节点上下文；`SwarmBoundaryGuard` 入 `write-defense-chain` + 节点收口 diff 审计；写蜂 worktree 经 `IWorktreeMergeService` 合回（冲突 `Failed(merge_conflict)`）；蜜蜂提示词（含禁编译与变体职责）；`SwarmBeeBuildGuard` 与主代理统一编译回灌；终态汇总回抛；`Shadow=0` 真执行 | 越界写被拒并回灌 `[BOUNDARY_DENIED]`；越界改动不进合并并结构化回抛无自动派生；整包回抛或 DeferredRatio 超阈值收 `Unmet`；同批 `allowed_paths` 有交集时拒绝下发；后一批依赖前一批且前批 `Unmet` 时不派；蜜蜂 build/test 调用被拒并回灌 `[SWARM_NO_BUILD]`；主代理编译结果回灌验证蜂；并发不超静态上界；合并冲突不半合 |
 | B5 单蜂替换、删除与恢复 | `swarm_control(replace)` 同边界换蜂并注入失败原因/快照；单蜂 `Failed`/`Interrupted` 只发事件不整群 `Unmet`，去掉按层 `Task.WhenAll` 阻塞观察；`swarm_delete`（标记 → 后台取消 CTS、回收 worktree → 归档）；`RehydrateAsync` 按蜂群恢复，孤儿蜜蜂收 `Unmet` | 一只蜜蜂失败后主代理无需等同层其他蜜蜂即可 `replace` 并继续收敛；删除不阻塞回合，同批其他蜂群不受影响；重启可恢复 |
 | B6 日常可用（chat 与 goal 会话共用） | `swarm_*` 工具不依赖 `/goal`，凭 `SwarmFormation` + `ctl` 在普通会话与 goal 会话都可用；事件走 `IAgentWaker` 通用 `WakeReason`（空闲开轮 / 忙时轮内注入）；蜂群规则提示词抽为通用 section 按开关+角色装配；`SwarmDagValidator` 取代 Planner LLM；`/goal swarm` 退役 | 无 `/goal` 的日常会话里 `swarm_batch` 提交 3 蜂群后主代理立即结束回合；goal 循环内主代理亦可触发蜂群且终态回灌本会话；异步收到终态与回抛；开关关→开二值行为差异可复现 |
-| B7 清理与收口 | 归档废弃分支/提示词/测试至 `.xxx/*.del` 并修引用（含 `GoalEngine.Swarm*` 旧文件、`GoalSwarmPlanner` 规划提示词、`/goal swarm` 入口、`GoalSwarm` 开关）；同步 README 计数、转 implemented 后登记 `doc_metadata.yaml` | 逐项验收表 F01–F61 全为「是」；`GoalEngine` 无蜂群引用；构建 0 警告；门禁与二值证据齐备 |
+| B7 清理与收口 | 归档废弃分支/提示词/测试至 `.xxx/*.del` 并修引用（含 `GoalEngine.Swarm*` 旧文件、`GoalSwarmPlanner` 规划提示词、`/goal swarm` 入口、`GoalSwarm` 开关）；同步 README 计数、转 implemented 后登记 `doc_metadata.yaml` | 逐项验收表 F01–F62 全为「是」；`GoalEngine` 无蜂群引用；构建 0 警告；门禁与二值证据齐备 |
 
 ## 3. 开关与参数（B0 登记）
 
@@ -55,7 +55,7 @@ updated: 2026-12-25
 
 旧 `GoalSwarm` 已退役归档；蜂群能力不再依赖 `GoalLoop` 开启。
 
-参数（`params-llm.yaml` / `params-guard.yaml`）：`MaxActiveSwarms=8`、`MaxBeesPerSwarm=6`、`SnapshotKeepRounds=4`、`MaxDeferredRatio=0.5`、`CommandChannelCapacity=64`、`SpawnEagerWaitMs=50`、`DeleteGraceMs=5000`、`BeeForbiddenBuildVerbs`（非 .NET 构建动词 YAML 表，默认含 `npm/pnpm/yarn run build`、`cargo build`、`go build`、`make`、`tsc`、`msbuild.exe`）。不登记轮次上限、任务级超时与调度层预算硬闸（配额由外部账号系统处理）。
+参数（`params-llm.yaml`）：`MaxActiveSwarms=8`、`MaxBeesPerSwarm=6`、`SnapshotKeepRounds=4`、`MaxDeferredRatio=0.5`、`CommandChannelCapacity=64`、`DeleteGraceMs=30000`；非 .NET 构建动词在 `resources/guard/hook_guards.yml` 的 `bee_forbidden_build_verbs`（`HookGuardData.BeeForbiddenBuildVerbs` 消费，默认含 `npm run build`、`cargo build`、`go build`、`make`、`tsc`、`msbuild.exe`）。蜂群创建全异步（不再保留创建期同步等待参数）；删除标记 `Deleting` 后后台取消与回收 worktree，超过 `DeleteGraceMs` 仍归档。不登记轮次上限、任务级超时与调度层预算硬闸（配额由外部账号系统处理）。
 
 ## 4. 四列验收表（逐项功能）
 
@@ -63,7 +63,7 @@ updated: 2026-12-25
 
 | 编号 | 批 | 调整功能（基建实现） | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|---|---|
-| F01 | B0 | 执行许可统一经 `PermitPool` / `SubAgentConcurrencyOptions`（`ISubAgentSpawnPermit` 共享单例） | `AgentCoordinator` / `AgentServiceImpl` | 是 | 是（`SubAgentPermitTests` + 容器解析测试） |
+| F01 | B0 | 执行许可统一经 `PermitPool` / `SubAgentConcurrencyOptions`（`ISubAgentSpawnPermit` 共享单例，容量取 `min(MaxConcurrentSpawns, MaxConcurrentExecutions)`） | `AgentCoordinator` / `AgentServiceImpl` / `SubAgentSpawnPermitPool` | 是 | 是（`SubAgentPermitTests` + 容器解析测试） |
 | F02 | B0 | 接入 ADR 0106 L2 卡死检测并映射 `bee_stalled` 事件（不自动杀蜂） | `SubAgentStallMonitor` / `SwarmService` | 是 | 是（`SwarmServiceTests.StallSignal_*`） |
 | F03 | B0 | L3 干预与 L4 渐进压缩在蜂群节点生效（复用既有 Agent 管道，不杀任务） | Agent 生命周期 / `LoopInterventionMiddleware` | 是 | 是（`SubAgentActivatorTests` / `ProgressiveCompactorTests`） |
 | F04 | B0 | 快照保留窗口裁剪 `SnapshotKeepRounds=4`（只限快照体积，不终止执行） | `SwarmBeeSnapshot` / `SwarmService.Guardrails` | 是 | 是（`SwarmServiceTests.SnapshotKeepRounds_*`） |
@@ -75,7 +75,7 @@ updated: 2026-12-25
 | F10 | B1 | 蜜蜂节点 `Model` 字段可覆盖蜂群默认模型 | `BeeNodeSpec.Model` / `SwarmBeeRecord.Model` | 是 | 是（`SwarmServiceTests.Submit_NodeModelOverride_*`） |
 | F11 | B1 | `Model` 透传 `AgentSpawnOptions.Model`，优先级沿用 `ResolveSubagentModel` | `SwarmService.Dispatch` / `ContextSetupMiddleware` | 是 | 是（`ContextSetupMiddlewareSubagentModelTests` + 模型透传单测） |
 | F12 | B1 | 开关 `SwarmFormationModel` + `coordinator.yml` 模型禁令修订 | `flags.yaml` / `swarm/formation.yml` | 是 | 是（FeatureFlag 门禁 + `Brain.Prompts` 测试） |
-| F13 | B2 | 抽出 `ISwarmService` 契约与按 `SwarmId` 独立持久化；`GoalState` 去蜂群成员 | `modules/llm/agents_swarm` / `GoalState` | 是 | 是（Goal 模块蜂群引用 0 + `Clock.Tests` Goal 204 通过） |
+| F13 | B2 | 抽出 `ISwarmService` 契约与按 `SwarmId` 独立持久化；`GoalState` 去蜂群成员；`SwarmStateMachine` 显式迁移表登记 `state_machines.yaml` | `modules/llm/agents_swarm` / `GoalState` | 是 | 是（Goal 模块蜂群引用 0 + `Clock.Tests` Goal 204 通过 + Verify-JccaRegulation 状态机 19 项通过） |
 | F14 | B2 | 蜂群准入按 `SwarmId` 独立计数，不再受 goal Pursuing 单例拒绝 | `SwarmService.Submit` | 是 | 是（`SwarmServiceTests` 提交/准入用例） |
 | F15 | B2 | 多蜂群状态持久化、按会话恢复与孤儿收口 | `SwarmService.Entries` / `RehydrateAsync` | 是 | 是（`SwarmServiceTests.Rehydrate_*`） |
 | F16 | B5 | 7 个 `swarm_*` 工具登记 `ctl` 三档权限与目录 | `SwarmToolHandlers` / `tool_permissions.yaml` | 是 | 是（ToolSurface / ToolPermissions 门禁与测试） |
@@ -94,11 +94,11 @@ updated: 2026-12-25
 | F29 | B4 | 文件/项目/文档三类边界注入蜜蜂节点上下文 | `SwarmService.BuildRuntimeContext` / `swarm_node_prompt` | 是 | 是（`SwarmServiceTests.Submit_ChainDag_*` 提示词断言） |
 | F30 | B4 | 同批蜂群 `allowed_paths` 相交 fail-closed 拒绝 | `SwarmService.Submit.FindExistingBatchConflict` | 是 | 是（`SubmitBatch_OverlappingAllowedPaths_RejectsBoth`） |
 | F31 | B4 | 级联 `depends_on` / `batch` 校验：前批 `Unmet` 不派后批 | `SwarmService.Submit.ValidateCrossDependencies` | 是 | 是（`Submit_AfterDependencyUnmet_Rejected`） |
-| F32 | B4 | 终态回抛报告经 `IAgentWaker` 回主代理；未解决节点收 `Unmet` | `SwarmService.TryFinalizeSwarmAsync` | 是 | 是（`FailedBee_EmitsBeeFailedThenSwarmUnmet*`） |
+| F32 | B4 | 终态回抛报告经 `IAgentWaker` 回主代理；整包回抛或 `DeferredRatio > MaxDeferredRatio` 收 `Unmet`，阈值内部分完成带报告收 `Completed` | `SwarmService.TryFinalizeSwarmAsync` | 是 | 是（`FailedBee_*` + `PartialFailure_*` 单测） |
 | F33 | B4 | 蜜蜂提示词声明无派发权、边界与不硬改越界 | `resources/prompts/templates/goal/continuation.yml` | 是 | 是（`SwarmServiceTests` 蜜蜂提示词断言） |
 | F34 | B5 | `swarm_control(replace)` 同边界换蜂并注入失败原因与快照摘要 | `SwarmService.Control.ReplaceNodesAsync` / `BuildPreviousAttempt` | 是 | 是（`Control_InterruptThenReplace_*` + 快照窗口测试） |
 | F35 | B5 | 单蜂失败/打断只发该蜂事件，其他节点与替换可继续收敛 | `SwarmService.FailNodeAsync` / `MarkUnreachablePendingNodes` | 是 | 是（失败单测 + `SpawnFailure_WithDependentNode_*`） |
-| F36 | B5 | `swarm_delete` 标记 Deleting、停止在途并归档 | `SwarmService.HandleDeleteAsync` / `DisposeAsync` | 是 | 是（`Delete_StopsRunningBeeAndMarksDeleted`） |
+| F36 | B5 | `swarm_delete` 标记 Deleting 后立即返回，后台取消在途并回收 worktree，超过 `DeleteGraceMs` 仍归档 | `SwarmService.HandleDeleteAsync` / `RunDeleteCleanupAsync` / `DisposeAsync` | 是 | 是（`Delete_StopsRunningBeeAndMarksDeleted` + `Delete_SlowStop_*`） |
 | F37 | B5 | `RehydrateAsync` 按蜂群恢复，孤儿节点收口 `Unmet` | `SwarmService.RehydrateAsync` | 是 | 是（`Rehydrate_RunningOrphans_ClosedAsUnmet`） |
 | F38 | B7 | 旧 Goal 蜂群文件/提示词/测试归档 `.xxx/*.del` 并修引用 | 全仓引用 0 | 是 | 是（检索 GoalSwarm 等符号 0 命中） |
 | F39 | B7 | 文档收口（README 计数、`doc_metadata.yaml`、转 implemented） | `docs/README.md` / `resources/jcca/doc_metadata.yaml` | 是 | 是（Verify-DocMetadata 门禁） |
@@ -123,17 +123,20 @@ updated: 2026-12-25
 | F58 | B4 | `SwarmBoundaryGuard` 入写防线拒越界；收口 diff 审计越界不合并 | `modules/cognition/hands_core/.../WriteDefenseService` / `SwarmService.AuditWorktreeBoundaryAsync` | 是 | 是（`SwarmBoundaryGuardTests` + `Worktree_OutOfBoundaryDiff_*`） |
 | F59 | B4 | 写蜂 worktree 经 `IWorktreeMergeService` 合回；冲突 `merge_conflict` 不半合；`changed_files` 回灌 | `SwarmService.MergeWorktreeIfNeededAsync` | 是 | 是（`Worktree_MergeConflict_*`） |
 | F60 | B3 | `SwarmEvent` `(swarm_id, seq)` 幂等；Shadow 返回 `shadow=true` 不跑蜂不发终态 | `SwarmService` / `SwarmToolHandlers` | 是 | 是（`Wait_ReturnsEachEventOnce*` + `Shadow_*` + 真机 shadow 模式） |
-| F61 | B4 | `DeferredRatio = deferred_items / acceptance_items` 与空验收项拒绝；超阈值收 `Unmet` | `SwarmDagValidator` / `BuildDeferredReport` | 是 | 是（`SwarmDagValidatorTests.Validate_EmptyAcceptanceItems_Fails` + `FailedBee_*`） |
+| F61 | B4 | `DeferredRatio = deferred_items / acceptance_items` 与空验收项拒绝；整包或超阈值收 `Unmet` | `SwarmDagValidator` / `BuildDeferredReport` / `TryFinalizeSwarmAsync` | 是 | 是（`SwarmDagValidatorTests.Validate_EmptyAcceptanceItems_Fails` + `FailedBee_*` + `PartialFailure_*`） |
+| F62 | B3 | 蜜蜂完成回传 `AgentResult.TokensUsed` 并写入节点 `SwarmBeeRecord.TokensUsed` | `AgentBase` / `SubAgentResult` / `AgentResult` / `SwarmService.ApplyNodeCompletionAsync` | 是 | 是（`WaitForAgentAsync_MapsTokensUsedFromSubAgentResult` + `NodeCompletion_CarriesTokensUsedIntoRecord`） |
 
 ## 5. 验收记录（2026-12-25）
 
 - 构建：`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed` 与 `dotnet build modules/apps/cli/JoinCode.csproj` 均 0 警告 0 错误。
-- 自动化：Agents.Tests 蜂群 71 通过；McpToolDispatch Swarm 8 通过；Hands.ToolHandlers Swarm 2 通过；Guard.Hooks Swarm 16 通过；Brain.Prompts 蜂群/Goal 6 通过；Abstractions.Primitives.Tools 39 通过；Composition 212 通过；Clock Goal 204 通过；ContextSetup 子代理模型 13 通过。
+- 自动化：Agents.Tests 蜂群与许可测试 79 通过（含新增 `TokensUsed` 回传、删除宽限后台归档、回抛阈值、`min(MaxConcurrentSpawns, MaxConcurrentExecutions)` 许可容量用例）；McpToolDispatch Swarm 8 通过；Hands.ToolHandlers Swarm 2 通过；Guard.Hooks Swarm 16 通过；Brain.Prompts 蜂群/Goal 6 通过；Abstractions.Primitives.Tools 39 通过；Composition 212 通过；Clock Goal 204 通过；ContextSetup 子代理模型 13 通过。
+- 未接线项复核（2026-12-25）：`TokensUsed` 已由 `AgentBase → SubAgentResult → AgentResult → SwarmBeeRecord` 全链回传；`DeleteGraceMs` 已由 `RunDeleteCleanupAsync` 使用（超时仍归档）；`SpawnEagerWaitMs` 因创建改为全异步已从参数与 YAML 删除；`MaxConcurrentExecutions` 已并入 `SubAgentSpawnPermitPool` 容量 `min(MaxConcurrentSpawns, MaxConcurrentExecutions)`；`MaxDeferredRatio` 已接入终态判定并新增阈值上下两侧单测；`SwarmStateMachine` 已接入并登记 `state_machines.yaml`（19 项状态机门禁通过）。
 - 门禁：ToolSurface / ToolParamNames / ExecutionToolRegistry / ToolExecutionPolicy / ToolGroupNodes / FeatureFlagCatalog / PromptYamlConsistency / RegistrationOrder / PartCatalog / ExplicitOrder / DocMetadata 全部退出码 0。
 - 开关关闭→开启真机二值（MockServer 9911，隔离 `JCC_APP_DATA_FOLDER`，`JCC_DTOT=0`）：
   - 关：`JCC_SWARM_FORMATION=0` 调 `swarm_spawn` 返回 `[SWARM_DISABLED] 蜂群编队总开关 SwarmFormation 未开启，工具 swarm_spawn fail-closed`。
   - 开（Shadow）：`JCC_SWARM_FORMATION=1 JCC_SWARM_FORMATION_SHADOW=1` 返回 `accepted=true state=Queued shadow=true`，明确不启动蜜蜂、不发终态事件。
   - 开（执行）：`JCC_SWARM_FORMATION=1 JCC_SWARM_FORMATION_SHADOW=0` 返回 `accepted=true state=Running shadow=false`，工具未再触发 2s 硬超时；原始输出留存 `.xxx/swarm-e2e/off.txt`、`on-shadow.txt`、`on-exec.txt`。
   - batch 三蜂群：关时 `swarm_batch` 返回 `[SWARM_DISABLED]`；开 Shadow 返回 `accepted_count=3/3`、各 `shadow=true`，原始输出留存 `.xxx/swarm-e2e/batch-off.txt`、`batch-on-shadow.txt`。
+  - 未接线项补齐后复验：`JCC_SWARM_FORMATION=0` 调 `swarm_spawn` 仍返回 `[SWARM_DISABLED]`；`JCC_SWARM_FORMATION=1 JCC_SWARM_FORMATION_SHADOW=1` 返回 `accepted=true state=Queued shadow=true`，原始输出留存 `.xxx/swarm-e2e/final-off.txt`、`final-on-shadow.txt`。
 - 说明：`jcc -p` 单回合结束即退出进程，未在交互会话中等待后台蜜蜂完整终态回灌；完整 DAG 调度、终态回灌、替换与恢复由 `SwarmServiceTests` 覆盖（71 通过）。
 - 剩余复核项：F55 的 goal 会话完整异步回合尚未在交互式真机 UI 观测；F54 已具备 `swarm_batch` 3/3 shadow 提交与开关二值真机输出，完整蜜蜂终态回灌仍由 `SwarmServiceTests` 覆盖；交互会话复核使用同一组 `JCC_SWARM_FORMATION` / `JCC_SWARM_FORMATION_SHADOW` 环境变量。

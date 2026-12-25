@@ -223,6 +223,7 @@ public sealed partial class SwarmService {
 
     private async Task ApplyNodeCompletionAsync(SwarmRecord record, SwarmBeeRecord node, NodeCompletedCmd completed, CancellationToken ct) {
         node.CompletedAt = _clock.GetUtcNow();
+        if (completed.Result is not null) node.TokensUsed = completed.Result.TokensUsed;
         if (completed.Result is null) {
             await FailNodeAsync(record, node, $"wait_failed: {completed.Error ?? "等待子代理完成异常"}", ct).ConfigureAwait(false);
             return;
@@ -360,7 +361,7 @@ public sealed partial class SwarmService {
             .Where(n => n.Status is SwarmBeeState.Failed or SwarmBeeState.Interrupted or SwarmBeeState.Blocked)
             .ToList();
         if (unresolved.Count == 0) {
-            record.State = SwarmLifecycleState.Completed;
+            TransitionState(record, SwarmLifecycleState.Completed);
             record.CompletedAt = _clock.GetUtcNow();
             record.Report = null;
             _logger?.LogInformation("[SWARM:DONE] 蜂群完成: {SwarmId}", record.SwarmId);
@@ -369,14 +370,26 @@ public sealed partial class SwarmService {
             return;
         }
         var report = BuildDeferredReport(record, activeNodes, unresolved);
+        var deferredCount = report.DeferredItems.Count;
+        var acceptanceCount = record.Spec.AcceptanceItems.Count;
+        var ratio = deferredCount / (double)Math.Max(1, acceptanceCount);
+        var completedCount = activeNodes.Count(n => n.Status == SwarmBeeState.Completed);
+        var wholeScopeDeferred = completedCount == 0 || deferredCount >= acceptanceCount;
+        var unmet = wholeScopeDeferred || ratio > _options.MaxDeferredRatio;
         record.Report = report;
-        record.State = SwarmLifecycleState.Unmet;
         record.CompletedAt = _clock.GetUtcNow();
-        var ratio = report.DeferredItems.Count / (double)Math.Max(1, record.Spec.AcceptanceItems.Count);
-        _logger?.LogInformation("[SWARM:DONE] 蜂群未达成: {SwarmId} unresolved={Count} ratio={Ratio:F2}",
-            record.SwarmId, unresolved.Count, ratio);
-        await PublishEventAsync(record, SwarmEventKinds.SwarmUnmet, null,
-            $"蜂群 {record.SwarmId} 未达成：{unresolved.Count} 个节点未解决（{string.Join(",", unresolved.Select(n => $"{n.NodeId}:{n.Status}"))}），DeferredRatio={ratio:F2}",
+        _logger?.LogInformation("[SWARM:DONE] 蜂群终态: {SwarmId} state={State} unresolved={Count} ratio={Ratio:F2} threshold={Threshold:F2}",
+            record.SwarmId, unmet ? SwarmLifecycleState.Unmet : SwarmLifecycleState.Completed, unresolved.Count, ratio, _options.MaxDeferredRatio);
+        if (unmet) {
+            TransitionState(record, SwarmLifecycleState.Unmet);
+            await PublishEventAsync(record, SwarmEventKinds.SwarmUnmet, null,
+                $"蜂群 {record.SwarmId} 未达成：{unresolved.Count} 个节点未解决（{string.Join(",", unresolved.Select(n => $"{n.NodeId}:{n.Status}"))}），DeferredRatio={ratio:F2}",
+                report, ct).ConfigureAwait(false);
+            return;
+        }
+        TransitionState(record, SwarmLifecycleState.Completed);
+        await PublishEventAsync(record, SwarmEventKinds.SwarmCompleted, null,
+            $"蜂群 {record.SwarmId} 部分完成：{completedCount}/{activeNodes.Count} 节点完成，回抛 {deferredCount}/{acceptanceCount} 验收项（DeferredRatio={ratio:F2} ≤ {_options.MaxDeferredRatio:F2}）",
             report, ct).ConfigureAwait(false);
     }
 
@@ -419,17 +432,28 @@ public sealed partial class SwarmService {
     private static DeferredScopeReport BuildDeferredReport(
         SwarmRecord record, List<SwarmBeeRecord> activeNodes, List<SwarmBeeRecord> unresolved) {
         var completed = activeNodes.Where(n => n.Status == SwarmBeeState.Completed).ToList();
-        var allDone = unresolved.Count == 0 && completed.Count == activeNodes.Count;
+        var acceptance = record.Spec.AcceptanceItems;
+        var scope = record.Spec.ScopeItems;
+        var deferredAcceptance = CountDeferred(acceptance.Count, completed.Count, activeNodes.Count);
+        var deferredScope = CountDeferred(scope.Count, completed.Count, activeNodes.Count);
         return new DeferredScopeReport {
             SwarmId = record.SwarmId,
-            ScopeItem = string.Join("; ", record.Spec.ScopeItems),
+            ScopeItem = string.Join("; ", scope),
             Reason = $"未解决节点：{string.Join("; ", unresolved.Select(n => $"{n.NodeId}({n.Status}: {Truncate(n.Error, 200)})"))}",
             Evidence = Truncate(string.Join("\n", completed.Select(n => $"{n.NodeId}: {Truncate(n.Output, 300)}")), 1500),
             SuggestedOwner = "main-agent",
             BoundarySuggestion = "可在同边界内 replace/restart，或调整 allowed_paths 后重提",
-            CompletedScopeItems = allDone ? [.. record.Spec.ScopeItems] : [],
-            CompletedItems = allDone ? [.. record.Spec.AcceptanceItems] : [],
-            DeferredItems = allDone ? [] : [.. record.Spec.AcceptanceItems]
+            CompletedScopeItems = scope.Take(scope.Count - deferredScope).ToList(),
+            CompletedItems = acceptance.Take(acceptance.Count - deferredAcceptance).ToList(),
+            DeferredItems = acceptance.Skip(acceptance.Count - deferredAcceptance).ToList()
         };
+    }
+
+    /// <summary>按未完成节点占比计算回抛条数；存在未解决项时至少 1 条，未完成任何节点时整包回抛。</summary>
+    private static int CountDeferred(int total, int completed, int active) {
+        if (total <= 0 || completed >= active) return 0;
+        if (completed <= 0) return total;
+        var pending = active - completed;
+        return Math.Clamp((int)Math.Ceiling(total * pending / (double)active), 1, total);
     }
 }

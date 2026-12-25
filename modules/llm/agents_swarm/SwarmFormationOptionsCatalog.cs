@@ -12,7 +12,6 @@ public static class SwarmFormationOptionsCatalog {
         SnapshotKeepRounds = FeatureFlagCatalog.GetInt("SwarmFormation.SnapshotKeepRounds"),
         MaxDeferredRatio = FeatureFlagCatalog.GetDouble("SwarmFormation.MaxDeferredRatio"),
         CommandChannelCapacity = FeatureFlagCatalog.GetInt("SwarmFormation.CommandChannelCapacity"),
-        SpawnEagerWaitMs = FeatureFlagCatalog.GetInt("SwarmFormation.SpawnEagerWaitMs"),
         DeleteGraceMs = FeatureFlagCatalog.GetInt("SwarmFormation.DeleteGraceMs"),
         Shadow = JccFeatureFlags.SwarmFormationShadowEnabled,
         RoleIsolation = JccFeatureFlags.SwarmFormationRoleIsolationEnabled,

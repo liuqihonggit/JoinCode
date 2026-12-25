@@ -11,6 +11,8 @@ public sealed class SubAgentResult {
     public string? Error { get; init; }
     /// <summary>获取执行时长（毫秒）。</summary>
     public long? ExecutionTimeMs { get; init; }
+    /// <summary>获取本次执行的 Token 消耗总量。</summary>
+    public int TokensUsed { get; init; }
     /// <summary>获取缓存安全参数。</summary>
     public CacheSafeParams? CacheSafeParams { get; init; }
 

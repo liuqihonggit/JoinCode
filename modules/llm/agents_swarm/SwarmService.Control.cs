@@ -48,27 +48,64 @@ public sealed partial class SwarmService {
         var ct = _disposeCts.Token;
         var record = await GetOrLoadRecordAsync(c.SwarmId, ct).ConfigureAwait(false);
         if (record is null) return false;
-        if (record.State == SwarmLifecycleState.Deleted) return true;
-        record.State = SwarmLifecycleState.Deleting;
-        await PersistRecordAsync(record, ct).ConfigureAwait(false);
+        if (record.State is SwarmLifecycleState.Deleted or SwarmLifecycleState.Deleting) return true;
+        TransitionState(record, SwarmLifecycleState.Deleting);
         var now = _clock.GetUtcNow();
+        var agentIds = new List<AgentId>();
         foreach (var node in record.Nodes.Where(n => n.Status is SwarmBeeState.Running or SwarmBeeState.Pending or SwarmBeeState.Stalled)) {
             if (node.AgentId is { } agentId) {
                 _routes.Remove(agentId);
                 _trackTasks.Remove(agentId);
-                await TryStopAgentAsync(agentId, ct).ConfigureAwait(false);
-                await CleanupWorktreeAsync(agentId, ct).ConfigureAwait(false);
+                agentIds.Add(agentId);
             }
             node.Status = SwarmBeeState.Interrupted;
             node.Error = "swarm_deleted";
             node.CompletedAt = now;
             AppendSnapshot(node);
         }
-        record.State = SwarmLifecycleState.Deleted;
-        record.CompletedAt = now;
-        _waitCursors.Remove(record.SwarmId);
-        await PublishEventAsync(record, SwarmEventKinds.SwarmDeleted, null, $"蜂群 {record.SwarmId} 已删除并归档", ct: ct).ConfigureAwait(false);
+        await PersistRecordAsync(record, ct).ConfigureAwait(false);
+        _deleteTasks.Add(RunDeleteCleanupAsync(record.SwarmId, agentIds));
         return true;
+    }
+
+    private async Task RunDeleteCleanupAsync(SwarmId swarmId, IReadOnlyList<AgentId> agentIds) {
+        using var graceCts = CancellationTokenSource.CreateLinkedTokenSource(_disposeCts.Token);
+        graceCts.CancelAfter(Math.Max(1, _options.DeleteGraceMs));
+        var ct = graceCts.Token;
+        try {
+            await Task.WhenAll(agentIds.Select(async agentId => {
+                await TryStopAgentAsync(agentId, ct).ConfigureAwait(false);
+                await CleanupWorktreeAsync(agentId, ct).ConfigureAwait(false);
+            })).ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+            if (!_disposeCts.IsCancellationRequested) {
+                _logger?.LogWarning("[SWARM:DELETE] 删除宽限 {GraceMs}ms 到期，未完成取消的蜜蜂转后台收尾并继续归档: swarm={SwarmId}",
+                    _options.DeleteGraceMs, swarmId);
+            }
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "[SWARM:DELETE] 后台清理异常，继续归档: swarm={SwarmId}", swarmId);
+        }
+        if (_disposeCts.IsCancellationRequested) return;
+        var command = new DeleteCleanupCompletedCmd(swarmId);
+        try {
+            await _mailbox.Writer.WriteAsync(command, _disposeCts.Token).ConfigureAwait(false);
+            await command.Reply.Task.ConfigureAwait(false);
+        } catch (OperationCanceledException) {
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "[SWARM:DELETE] 回传删除完成失败: swarm={SwarmId}", swarmId);
+        }
+    }
+
+    private async Task<object?> HandleDeleteCleanupCompletedAsync(DeleteCleanupCompletedCmd c) {
+        var ct = _disposeCts.Token;
+        var record = await GetOrLoadRecordAsync(c.SwarmId, ct).ConfigureAwait(false);
+        if (record is null || record.State is SwarmLifecycleState.Deleted) return null;
+        TransitionState(record, SwarmLifecycleState.Deleted);
+        record.CompletedAt = _clock.GetUtcNow();
+        _waitCursors.Remove(record.SwarmId);
+        await PersistRecordAsync(record, ct).ConfigureAwait(false);
+        await PublishEventAsync(record, SwarmEventKinds.SwarmDeleted, null, $"蜂群 {record.SwarmId} 已删除并归档", ct: ct).ConfigureAwait(false);
+        return null;
     }
 
     private async Task<object?> HandleRehydrateAsync(RehydrateCmd c) {
@@ -90,7 +127,7 @@ public sealed partial class SwarmService {
     private async Task CloseOrphanRecordAsync(SwarmRecord record, CancellationToken ct) {
         if (record.Shadow) return;
         if (record.State == SwarmLifecycleState.Deleting) {
-            record.State = SwarmLifecycleState.Deleted;
+            TransitionState(record, SwarmLifecycleState.Deleted);
             record.CompletedAt = _clock.GetUtcNow();
             await PersistRecordAsync(record, ct).ConfigureAwait(false);
             return;
@@ -102,7 +139,7 @@ public sealed partial class SwarmService {
             node.Error = "orphan_after_restart: 进程重启后未恢复，已收口";
             node.CompletedAt = now;
         }
-        record.State = SwarmLifecycleState.Running;
+        TransitionState(record, SwarmLifecycleState.Running);
         await TryFinalizeSwarmAsync(record, ct).ConfigureAwait(false);
     }
 
@@ -182,7 +219,7 @@ public sealed partial class SwarmService {
                 $"节点 {node.NodeId} 已停止：{node.Error}", ct: ct).ConfigureAwait(false);
         }
         if (affected.Count == 0) return SwarmControlResult.Ok("没有需要停止的活动节点。", []);
-        if (record.State is SwarmLifecycleState.Completed or SwarmLifecycleState.Unmet) record.State = SwarmLifecycleState.Running;
+        if (record.State is SwarmLifecycleState.Completed or SwarmLifecycleState.Unmet) TransitionState(record, SwarmLifecycleState.Running);
         await TryFinalizeSwarmAsync(record, ct).ConfigureAwait(false);
         return SwarmControlResult.Ok($"已停止 {affected.Count} 个节点。", affected);
     }
@@ -203,7 +240,7 @@ public sealed partial class SwarmService {
                 $"节点 {node.NodeId} 被打断（输出已保留）：{node.Error}", ct: ct).ConfigureAwait(false);
         }
         if (affected.Count == 0) return SwarmControlResult.Ok("没有可打断的运行节点。", []);
-        if (record.State is SwarmLifecycleState.Completed or SwarmLifecycleState.Unmet) record.State = SwarmLifecycleState.Running;
+        if (record.State is SwarmLifecycleState.Completed or SwarmLifecycleState.Unmet) TransitionState(record, SwarmLifecycleState.Running);
         await TryFinalizeSwarmAsync(record, ct).ConfigureAwait(false);
         return SwarmControlResult.Ok($"已打断 {affected.Count} 个节点，已保留既有输出，可在同边界内 replace 或 restart。", affected);
     }
@@ -221,7 +258,7 @@ public sealed partial class SwarmService {
             affected.Add($"#{IndexOfNode(record, node)}");
         }
         if (affected.Count == 0) return SwarmControlResult.Ok("没有可重启的节点（已完成节点保持不变）。", []);
-        record.State = SwarmLifecycleState.Running;
+        TransitionState(record, SwarmLifecycleState.Running);
         record.CompletedAt = null;
         record.Report = null;
         await PersistRecordAsync(record, ct).ConfigureAwait(false);
@@ -243,7 +280,7 @@ public sealed partial class SwarmService {
             affected.Add($"#{IndexOfNode(record, node)}");
         }
         if (affected.Count == 0) return SwarmControlResult.Ok("没有可屏蔽的节点。", []);
-        if (record.State is SwarmLifecycleState.Completed or SwarmLifecycleState.Unmet) record.State = SwarmLifecycleState.Running;
+        if (record.State is SwarmLifecycleState.Completed or SwarmLifecycleState.Unmet) TransitionState(record, SwarmLifecycleState.Running);
         await PersistRecordAsync(record, ct).ConfigureAwait(false);
         await TryFinalizeSwarmAsync(record, ct).ConfigureAwait(false);
         return SwarmControlResult.Ok($"已屏蔽 {affected.Count} 个节点。", affected);
@@ -260,7 +297,7 @@ public sealed partial class SwarmService {
             affected.Add($"#{IndexOfNode(record, node)}");
         }
         if (affected.Count == 0) return SwarmControlResult.Ok("没有处于屏蔽状态的节点。", []);
-        record.State = SwarmLifecycleState.Running;
+        TransitionState(record, SwarmLifecycleState.Running);
         record.CompletedAt = null;
         record.Report = null;
         await PersistRecordAsync(record, ct).ConfigureAwait(false);
@@ -289,7 +326,7 @@ public sealed partial class SwarmService {
             affected.Add(replacement.NodeId);
         }
         if (affected.Count == 0) return SwarmControlResult.Ok("没有可替换的节点（已完成节点保持不变）。", []);
-        record.State = SwarmLifecycleState.Running;
+        TransitionState(record, SwarmLifecycleState.Running);
         record.CompletedAt = null;
         record.Report = null;
         await PersistRecordAsync(record, ct).ConfigureAwait(false);

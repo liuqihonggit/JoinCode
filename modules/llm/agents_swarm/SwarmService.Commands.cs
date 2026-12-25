@@ -20,6 +20,9 @@ public sealed partial class SwarmService {
 
     private sealed record DeleteCmd(SwarmId SwarmId) : SwarmCommand;
 
+    /// <summary>后台删除清理（取消蜜蜂与回收 worktree）完成后回邮箱归档。</summary>
+    private sealed record DeleteCleanupCompletedCmd(SwarmId SwarmId) : SwarmCommand;
+
     private sealed record ControlCmd(SwarmId SwarmId, SwarmControlRequest Request) : SwarmCommand;
 
     private sealed record RehydrateCmd(SessionId SessionId) : SwarmCommand;
@@ -38,6 +41,7 @@ public sealed partial class SwarmService {
         GetCmd c => HandleGetAsync(c),
         WaitQueryCmd c => HandleWaitQueryAsync(c),
         DeleteCmd c => HandleDeleteAsync(c),
+        DeleteCleanupCompletedCmd c => HandleDeleteCleanupCompletedAsync(c),
         ControlCmd c => HandleControlAsync(c),
         RehydrateCmd c => HandleRehydrateAsync(c),
         NodeCompletedCmd c => HandleNodeCompletedAsync(c),

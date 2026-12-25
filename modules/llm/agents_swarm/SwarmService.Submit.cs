@@ -133,7 +133,6 @@ public sealed partial class SwarmService {
         _records[swarmId] = record;
         if (_options.Shadow) {
             record.Shadow = true;
-            record.State = SwarmLifecycleState.Queued;
             await PersistRecordAsync(record, ct).ConfigureAwait(false);
             return new SwarmSubmitResult {
                 Accepted = true,
@@ -143,7 +142,7 @@ public sealed partial class SwarmService {
                 Message = $"影子模式：蜂群 {swarmId} 校验通过并已落记录，不启动蜜蜂、不发终态事件"
             };
         }
-        record.State = SwarmLifecycleState.Running;
+        TransitionState(record, SwarmLifecycleState.Running);
         await PersistRecordAsync(record, ct).ConfigureAwait(false);
         await ScheduleReadyNodesAsync(record).ConfigureAwait(false);
         await TryFinalizeSwarmAsync(record, ct).ConfigureAwait(false);

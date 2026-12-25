@@ -487,20 +487,13 @@ parameters:
     fail_safe: true
     group: llm
     description: "蜂群命令邮箱容量（DSG080）"
-  - key: SwarmFormation.SpawnEagerWaitMs
-    env: JCC_PARAM_SWARM_FORMATION_SPAWN_EAGER_WAIT_MS
-    type: int
-    default: 500
-    fail_safe: true
-    group: llm
-    description: "蜂群创建期有界同步等待毫秒（超时只回句柄，DSG080）"
   - key: SwarmFormation.DeleteGraceMs
     env: JCC_PARAM_SWARM_FORMATION_DELETE_GRACE_MS
     type: int
     default: 30000
     fail_safe: true
     group: llm
-    description: "蜂群删除宽限毫秒（标记后后台取消与回收 worktree，DSG080）"
+    description: "蜂群删除宽限毫秒（标记 Deleting 后后台取消与回收 worktree，超时仍归档，DSG080）"
   - key: SwarmFormation.WaitPollMs
     env: JCC_PARAM_SWARM_FORMATION_WAIT_POLL_MS
     type: long

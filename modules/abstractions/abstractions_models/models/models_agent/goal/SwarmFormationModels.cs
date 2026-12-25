@@ -274,12 +274,8 @@ public sealed class SwarmFormationOptions {
     public double MaxDeferredRatio { get; init; } = 0.5;
     /// <summary>命令邮箱容量。</summary>
     public int CommandChannelCapacity { get; init; } = 64;
-    /// <summary>创建期有界同步等待毫秒。</summary>
-    public int SpawnEagerWaitMs { get; init; } = 500;
-    /// <summary>删除宽限毫秒。</summary>
+    /// <summary>删除宽限毫秒（超时后继续归档，未完成的取消转后台收尾）。</summary>
     public int DeleteGraceMs { get; init; } = 30000;
-    /// <summary>除 dotnet build/test/publish/msbuild 外的禁用构建动词。</summary>
-    public List<string> BeeForbiddenBuildVerbs { get; init; } = [];
     /// <summary>影子模式（只校验规划，不跑蜂）。</summary>
     public bool Shadow { get; init; }
     /// <summary>蜂群角色隔离总开关（fail_safe=true）。</summary>

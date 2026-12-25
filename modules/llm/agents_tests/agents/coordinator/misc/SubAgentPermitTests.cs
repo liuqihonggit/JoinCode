@@ -32,7 +32,26 @@ public sealed class SubAgentPermitTests {
         Assert.Equal(2, pool.Capacity);
     }
 
-    private static (AgentServiceImpl Service, Mock<IAgentLifecycleManager> Lifecycle, Mock<IAgent> Agent) CreateService(ISubAgentSpawnPermit permit) {
+    [Fact]
+    public async Task PermitPool_UsesSmallerOfSpawnAndExecutionLimits() {
+        await using var pool = new SubAgentSpawnPermitPool(new SubAgentConcurrencyOptions { MaxConcurrentSpawns = 8, MaxConcurrentExecutions = 2 });
+        Assert.Equal(2, pool.Capacity);
+        pool.UpdateConcurrencyOptions(new SubAgentConcurrencyOptions { MaxConcurrentSpawns = 5, MaxConcurrentExecutions = 3 });
+        Assert.Equal(3, pool.Capacity);
+        pool.UpdateConcurrencyOptions(new SubAgentConcurrencyOptions { MaxConcurrentSpawns = 2, MaxConcurrentExecutions = 9 });
+        Assert.Equal(2, pool.Capacity);
+    }
+
+    [Fact]
+    public async Task WaitForAgentAsync_MapsTokensUsedFromSubAgentResult() {
+        await using var pool = new SubAgentSpawnPermitPool(new SubAgentConcurrencyOptions { MaxConcurrentSpawns = 1 });
+        var (service, _, _) = CreateService(pool, tokensUsed: 123);
+        var info = await service.SpawnAgentAsync(new AgentSpawnOptions { Description = "子任务", Prompt = "检查 README" });
+        var result = await service.WaitForAgentAsync(AgentId.From(info.Id));
+        Assert.Equal(123, result.TokensUsed);
+    }
+
+    private static (AgentServiceImpl Service, Mock<IAgentLifecycleManager> Lifecycle, Mock<IAgent> Agent) CreateService(ISubAgentSpawnPermit permit, int tokensUsed = 0) {
         var objectId = new ObjectId(ObjectType.Agent);
         var agent = new Mock<IAgent>();
         agent.SetupGet(a => a.ObjectId).Returns(objectId);
@@ -41,7 +60,7 @@ public sealed class SubAgentPermitTests {
 
         var lifecycle = new Mock<IAgentLifecycleManager>();
         lifecycle.Setup(l => l.ExecuteAsync(It.IsAny<IAgent>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new SubAgentResult { AgentId = AgentId.From(objectId.UniqueId), IsSuccess = true, Output = "ok" });
+            .ReturnsAsync(new SubAgentResult { AgentId = AgentId.From(objectId.UniqueId), IsSuccess = true, Output = "ok", TokensUsed = tokensUsed });
 
         var pipeline = new MiddlewarePipeline<UnifiedSpawnContext>(
             [new StubSpawnMiddleware(agent.Object)], onError: (_, _) => { });

@@ -21,9 +21,11 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
     private readonly CancellationTokenSource _disposeCts = new();
     private readonly Task _consumerTask;
     private readonly Dictionary<SwarmId, SwarmRecord> _records = [];
+    private readonly Dictionary<SwarmId, SwarmStateMachine> _stateMachines = [];
     private readonly Dictionary<AgentId, BeeRoute> _routes = [];
     private readonly Dictionary<AgentId, Task> _trackTasks = [];
     private readonly List<Task> _spawnTasks = [];
+    private readonly List<Task> _deleteTasks = [];
     private readonly Dictionary<SwarmId, HashSet<long>> _waitCursors = [];
     private readonly HashSet<SessionId> _loadedSessions = [];
     private readonly string _baseDir;
@@ -111,7 +113,7 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
             await _consumerTask.ConfigureAwait(false);
         } catch (OperationCanceledException) {
         }
-        var pending = _trackTasks.Values.Concat(_spawnTasks).Where(t => !t.IsCompleted).ToArray();
+        var pending = _trackTasks.Values.Concat(_spawnTasks).Concat(_deleteTasks).Where(t => !t.IsCompleted).ToArray();
         if (pending.Length > 0) {
             try {
                 await Task.WhenAll(pending).ConfigureAwait(false);
@@ -135,6 +137,17 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
         var reply = await command.Reply.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         if (reply is null) return null;
         return reply as T ?? throw new InvalidOperationException($"蜂群邮箱返回了意外的结果类型: {reply.GetType().Name}");
+    }
+
+    /// <summary>经显式状态机校验后更新蜂群生命周期状态（仅邮箱单写者调用）。</summary>
+    private void TransitionState(SwarmRecord record, SwarmLifecycleState target) {
+        if (record.State == target) return;
+        if (!_stateMachines.TryGetValue(record.SwarmId, out var machine)) {
+            machine = new SwarmStateMachine(record.State, _clock);
+            _stateMachines[record.SwarmId] = machine;
+        }
+        machine.TransitionTo(target);
+        record.State = target;
     }
 
     private async Task ConsumeAsync() {

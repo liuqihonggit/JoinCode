@@ -104,9 +104,8 @@ public sealed partial class AgentCoordinator : ServiceEntity, ISubAgentCoordinat
     /// 热重载 spawn 并发上限 — 许可池整体换新容量（ADR 0048）
     /// </summary>
     public void UpdateConcurrencyOptions(SubAgentConcurrencyOptions options) {
-        var newLimit = Math.Max(1, options.MaxConcurrentSpawns);
         _spawnPermits.UpdateConcurrencyOptions(options);
-        _logger?.LogInformation("spawn 并发上限已热重载为 {Limit}", newLimit);
+        _logger?.LogInformation("spawn/execute 统一并发上限已热重载为 {Limit}", _spawnPermits.Capacity);
     }
 
 

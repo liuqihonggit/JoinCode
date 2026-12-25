@@ -265,7 +265,8 @@ public sealed partial class AgentServiceImpl {
                 AgentId = AgentId.From(subAgent.ObjectId.UniqueId),
                 Success = false,
                 Output = string.Empty,
-                Error = "Agent was cancelled"
+                Error = "Agent was cancelled",
+                TokensUsed = subAgent.Context?.TokenUsage.TotalTokens ?? 0
             };
             tcs.SetResult(agentResult);
 
@@ -275,7 +276,8 @@ public sealed partial class AgentServiceImpl {
                 AgentId = AgentId.From(subAgent.ObjectId.UniqueId),
                 Success = false,
                 Output = string.Empty,
-                Error = ex.Message
+                Error = ex.Message,
+                TokensUsed = subAgent.Context?.TokenUsage.TotalTokens ?? 0
             };
             tcs.SetResult(agentResult);
 
@@ -460,7 +462,8 @@ public sealed partial class AgentServiceImpl {
             AgentId = result.AgentId,
             Success = result.IsSuccess,
             Output = result.Output,
-            Error = result.Error
+            Error = result.Error,
+            TokensUsed = result.TokensUsed
         };
     }
 

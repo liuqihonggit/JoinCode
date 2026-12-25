@@ -144,4 +144,17 @@ flowchart TD
 - 静态门禁：`Verify-FeatureFlagCatalog.py`、`Verify-EnvCatalog.py`、`Verify-DocMetadata.py --check-index`、`Verify-TaskNumbering.py`、`Verify-LineEndings.py` 均通过；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已刷新 `docs/reference/env-vars.md`、`params.md`。
 - 未验证路径：TUI 交互态 `/ask` 的 GUI 真机点击（本机虚拟桌面环境报需重启，未接管主桌面）；该入口与 CLI 读同一个 `AskClarifyPrompts.SystemPrompt` 属性，由 `ClarifyModeEngineTests` 7/7 + `native_tui_host` 全仓编译 + 属性同源断言覆盖。
 
+## CI 首轮跟进（PR #1171，2026-12-26）
+
+- 首轮 CI（run 51839580458，base 97fe23f）唯一红项为 `unit-tests / Unit - llm-mcp`：其中 `Agents.Tests.csproj` 首次与重跑共 3 个偶发失败，均与本任务改动无关（本任务只改提示词与开关）：
+  - `SwarmPermissionGuardrailTests.Router_RequestProcessorTimeout_IsCaughtAndLoggedWithoutUnobservedException`：首次尝试外层 `WaitAsync(2s)` 超时（被测内层 50ms 超时的守卫过紧）。
+  - `SwarmServiceTests.Wait_BeeFilter_ReturnsOnlyMatchingEventsAndKeepsOthers`：重跑失败 `agent agent-1 未启动`。根因：`SwarmFormationGuardMiddlewareTests` 在并行集合中临时写进程级 `JCC_SWARM_FORMATION=1`，而 `SwarmService` 构造时经 `SwarmFormationOptionsCatalog.Load()` 实时读开关 → `SwarmFormationShadow`（默认 true、挂总开关下）被打开 → 提交走影子模式不派蜂。
+  - `SubAgentPermitTests.PermitPool_Resize_ChangesCapacity`：`Task.Run` + `WaitAsync(2s)` 超时（线程池繁忙时排队延迟触发超时守卫）。
+- 修复（仅测试代码，不动生产行为）：
+  - 读/写 `JCC_SWARM_FORMATION` 的三个测试类（`SwarmServiceTests`、`SwarmPermissionGuardrailTests`、`SwarmFormationGuardMiddlewareTests`）同属 `[Collection("SwarmFormationFlags")]` 串行；
+  - `Harness.Complete` → `CompleteAsync`：先等蜜蜂注册完成（上限 10s）再交付结果；
+  - `Router_RequestProcessorTimeout` 与 `SubAgentPermitTests` 两处 2s 超时守卫放宽到 15s；`PermitPool_Resize_ChangesCapacity` 去掉 `Task.Run`，直接在测试线程发起 `AcquireAsync().AsTask()`；
+  - `Delete_SlowStop` 宽限 80ms→1000ms（`WaitAsync` 200ms→10s、轮询上限 15s）；`Submit_SlowSpawn` 的 1s 守卫→10s；`WaitUntilAsync` 默认 3s→10s。
+- 验证：`Agents.Tests` 全量 854/854 连续 4 次通过（每次 10–14s）。
+
 <!-- 🤖 Auto Decision: 共享澄清模块落在 modules/composition/slash/ai/clarify/（ClarificationContract/ClarificationTemplate/ClarificationPromptBuilder），/ask 三入口与 /goal 的 GoalSpecPromptBuilder 均接同一构造器；开关分两级 UnifiedClarification→ClarificationPathDiagram，默认开、关态回退旧提示词。TASK347 后 /goal 主链直接启动 GoalEngine、不再经 GoalSpec 收集，本次不把澄清塞回主链（避免回退 TASK347 与用户看不见提问的 TASK249 缺口），仅接 GoalSpec 模板入口并在文中记明；恢复 /goal 前置澄清需另立任务。 -->

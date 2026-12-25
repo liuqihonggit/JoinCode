@@ -564,6 +564,39 @@ public sealed class SwarmServiceTests {
         Assert.Equal(2, record.Report.DeferredItems.Count);
     }
 
+    [Fact]
+public async Task Submit_WhenActiveSwarmsAtLimit_RejectsCapacityExceeded() {
+        await using var h = new Harness(new SwarmFormationOptions { MaxActiveSwarms = 1 });
+        var first = await h.Service.SubmitAsync(Spec(Node("a", "search")), TestSession);
+        var second = await h.Service.SubmitAsync(Spec(Node("b", "search")), TestSession);
+
+        Assert.True(first.Accepted, first.Message);
+        Assert.False(second.Accepted);
+        Assert.Contains("capacity_exceeded", second.Message);
+    }
+
+    [Fact]
+    public async Task Submit_NodeModelOverride_PassesThroughOnlyWhenModelSwitchEnabled() {
+        var node = new BeeNodeSpec {
+            Id = "impl", Objective = "o", Verification = "v", Variant = "search", Model = "model-node"
+        };
+        var baseSpec = Spec(node);
+        var spec = new AtomicTaskSpec {
+            Batch = baseSpec.Batch, ScopeItems = baseSpec.ScopeItems, Boundaries = baseSpec.Boundaries,
+            AcceptanceItems = baseSpec.AcceptanceItems, Nodes = baseSpec.Nodes, Model = "model-default"
+        };
+
+        await using var enabled = new Harness(new SwarmFormationOptions { AllowModelPassthrough = true });
+        var first = await enabled.Service.SubmitAsync(spec, TestSession);
+        Assert.True(first.Accepted, first.Message);
+        Assert.Equal("model-node", enabled.Spawned[0].Model);
+
+        await using var disabled = new Harness(new SwarmFormationOptions { AllowModelPassthrough = false });
+        var second = await disabled.Service.SubmitAsync(spec, TestSession);
+        Assert.True(second.Accepted, second.Message);
+        Assert.Null(disabled.Spawned[0].Model);
+    }
+
     private sealed class FakeStallMonitor : ISubAgentStallMonitor {
         private Action<SubAgentStallSignal>? _handler;
         public IDisposable SubscribeStalled(Action<SubAgentStallSignal> handler) {

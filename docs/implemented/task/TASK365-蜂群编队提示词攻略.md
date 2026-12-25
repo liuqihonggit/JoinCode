@@ -1,12 +1,12 @@
 # TASK365 — 蜂群编队提示词攻略（主代理 / 蜜蜂）
 
 <!-- TASK-STATUS
-status: proposed
-evidence: 无
+status: completed
+evidence: formation section 已装配；GoalDrivenSectionTests 与系统提示词快照通过；SwarmServiceTests 验证蜜蜂提示词含无派发权与边界
 updated: 2026-12-25
 -->
 
-- 状态：proposed（待实施，2026-12-25，与 [TASK364](TASK364-嵌套后台蜂群重构分批计划.md) 配套）
+- 状态：已完成（2026-12-25，与 [TASK364](TASK364-嵌套后台蜂群重构分批计划.md) 配套）
 - 关联：[ADR 0252](../adr/architecture/0252-nested-background-swarm-tree.md) · [TASK364](TASK364-嵌套后台蜂群重构分批计划.md) · [goal_driven.yml](../../../resources/prompts/sections/domain/goal_driven.yml) · [continuation.yml](../../../resources/prompts/templates/goal/continuation.yml)
 
 ## 1. 差异与落点

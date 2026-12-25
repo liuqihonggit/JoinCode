@@ -4,8 +4,8 @@
 > 触发条件：涉及「用户 → 主代理 → 蜂群（蜜蜂集合）」扁平编队、主代理分批全后台创建/删除蜂群、原子任务回抛、蜜蜂无派发权的改造时适用；同进程 .NET 宿主与 ADR 0048 / 0221 前提不成立时不机械套用。
 > 有效期：2027-12-25（到期复审；条件变化即重估）
 
-- 状态：proposed（2026-12-25）
-- 关联：[ADR 0048](../../implemented/adr/security_concurrency/0048-subagent-concurrency-unified-config.md) · [ADR 0172](../../implemented/adr/architecture/0172-execution-ownership-background.md) · [ADR 0221](../../implemented/adr/architecture/0221-all-background-admission-and-bounded-wait-hook.md) · [DSG079](../design/DSG079-嵌套后台蜂群架构多候选与实验设计.md) · [DSG080](../design/DSG080-蜂群统一架构设计.md) · [TASK364](../task/TASK364-嵌套后台蜂群重构分批计划.md) · [TASK365](../task/TASK365-蜂群编队提示词攻略.md)
+- 状态：accepted（2026-12-25）
+- 关联：[ADR 0048](../security_concurrency/0048-subagent-concurrency-unified-config.md) · [ADR 0172](0172-execution-ownership-background.md) · [ADR 0221](0221-all-background-admission-and-bounded-wait-hook.md) · [DSG079](../../design/DSG079-嵌套后台蜂群架构多候选与实验设计.md) · [DSG080](../../design/DSG080-蜂群统一架构设计.md) · [TASK364](../../task/TASK364-嵌套后台蜂群重构分批计划.md) · [TASK365](../../task/TASK365-蜂群编队提示词攻略.md)
 
 ## 1. 决策
 
@@ -58,7 +58,7 @@
 峰值并发静态为 `min(MaxActiveSwarms × MaxBeesPerSwarm, PermitPool)`；容量超限 fail-closed 拒绝新蜂群准入。
 
 - **不设每蜂轮次上限、任务级超时或调度层预算硬闸**：轮次与时长不等于失败，接近完成的蜜蜂不得被调度器切断；成本配额由外部账号系统处理，配额耗尽表现为 LLM 基础设施错误事件，蜜蜂带快照收口，主代理可稍后重派或补蜂。`SnapshotKeepRounds` 只裁剪续跑快照体积，不终止执行。
-- 卡死防护沿用 [ADR 0106](../../implemented/adr/data_core_selection/0106-subagent-stall-defense-in-depth.md) 的 L2/L3/L4（`InformationEntropyGuardian` + ADR 0054 死循环干预、`SubAgentIdleDetector` 无输出检测 → 注入催促/`Resume` → 渐进压缩），工具级挂起沿用 L1 `AbsoluteTimeoutMiddleware`；蜂群只把检测结果映射为 `bee_stalled` 事件回灌主代理，由主代理决定 `interrupt`/`replace`/继续，不自动杀。
+- 卡死防护沿用 [ADR 0106](../data_core_selection/0106-subagent-stall-defense-in-depth.md) 的 L2/L3/L4（`InformationEntropyGuardian` + ADR 0054 死循环干预、`SubAgentIdleDetector` 无输出检测 → 注入催促/`Resume` → 渐进压缩），工具级挂起沿用 L1 `AbsoluteTimeoutMiddleware`；蜂群只把检测结果映射为 `bee_stalled` 事件回灌主代理，由主代理决定 `interrupt`/`replace`/继续，不自动杀。
 
 开关链：`SwarmFormation`（独立总开关，不再挂在 `GoalSwarm` 之下，日常对话与 goal 共用；默认 false，fail_safe=false）→ 子开关 `SwarmFormationShadow`（true，只规划不执行）、`SwarmFormationRoleIsolation`（true）、`SwarmFormationBeeBuildDeny`（true）、`SwarmFormationModel`（false）；旧 `GoalSwarm` 退役为兼容门，仅守旧 `GoalEngine.Swarm` 路径，B6 归档。删除按「标记 `Deleting` → 后台取消蜜蜂 CTS、回收 worktree → 归档 `.xxx/`」执行，不影响同批其他蜂群。蜜蜂模型由 `SwarmNodeState.Model` / `SwarmSpawnRequest.Model` 透传到 `AgentSpawnOptions.Model`，优先级沿用 `ResolveSubagentModel`，同步修订 `coordinator.yml:32` 的模型禁令。
 
@@ -95,4 +95,4 @@
 
 ## 3. 否决的方案
 
-两档扁平是唯一采纳方案；递归树（并发随深度复合增长、对话历史失控）、三角色（子代理没收派发权后与蜜蜂仅差内部编排，而 Planner/调度器已承担）、独立 `SwarmRegistryActor`/`SwarmRunner`/`SwarmBatchPlanner`（重复现有命令通道与 DAG 调度）、纯提示词约束蜜蜂（软约束）、每蜂群独立子进程（跨进程注册表/权限/账本全需重做）、**把蜂群挂在 `GoalEngine`/`GoalState` 上（日常对话无法使用，且能力与目标循环耦合）**均否决。详见 [DSG079](../design/DSG079-嵌套后台蜂群架构多候选与实验设计.md)。
+两档扁平是唯一采纳方案；递归树（并发随深度复合增长、对话历史失控）、三角色（子代理没收派发权后与蜜蜂仅差内部编排，而 Planner/调度器已承担）、独立 `SwarmRegistryActor`/`SwarmRunner`/`SwarmBatchPlanner`（重复现有命令通道与 DAG 调度）、纯提示词约束蜜蜂（软约束）、每蜂群独立子进程（跨进程注册表/权限/账本全需重做）、**把蜂群挂在 `GoalEngine`/`GoalState` 上（日常对话无法使用，且能力与目标循环耦合）**均否决。详见 [DSG079](../../design/DSG079-嵌套后台蜂群架构多候选与实验设计.md)。

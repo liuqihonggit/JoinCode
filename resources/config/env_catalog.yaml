@@ -367,6 +367,10 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "子代理临时 worktree 自动清扫宽限期（毫秒，默认 300000）。"
+  - name: JCC_PARAM_SANDBOX_TIMEOUT_GUARD_AUTO_STOP_GRACE_MS
+    category: "沙箱与安全"
+    audience: user
+    description: "沙箱执行超时后等待 AI 决策的宽限期（毫秒，默认 60000；负值/超限回退默认值）。"
   - name: JCC_PERCEPTION_DAEMON_URL
     category: "代码索引与感知"
     audience: internal
@@ -475,6 +479,14 @@ env_vars:
     category: "沙箱与安全"
     audience: user
     description: "沙箱实现模式选择。"
+  - name: JCC_SANDBOX_TIMEOUT_GUARD
+    category: "沙箱与安全"
+    audience: user
+    description: "沙箱执行超时兜底防护总开关（默认启用；关闭回退超时只告知不兜底语义）。"
+  - name: JCC_SANDBOX_TIMEOUT_AUTO_STOP
+    category: "沙箱与安全"
+    audience: user
+    description: "沙箱超时后宽限期到期无人决策时自动终止执行（默认启用；挂在 SandboxTimeoutGuard 下）。"
   - name: JCC_SERVICES_DIR
     category: "路径与文件"
     audience: user

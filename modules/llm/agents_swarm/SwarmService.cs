@@ -113,6 +113,7 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
             await _consumerTask.ConfigureAwait(false);
         } catch (OperationCanceledException) {
         }
+        PruneCompletedBackgroundTasks();
         var pending = _trackTasks.Values.Concat(_spawnTasks).Concat(_deleteTasks).Where(t => !t.IsCompleted).ToArray();
         if (pending.Length > 0) {
             try {
@@ -150,10 +151,17 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
         record.State = target;
     }
 
+    /// <summary>邮箱单写者收敛已完成的后台 spawn/delete 任务，避免长跑会话列表只增不减。</summary>
+    private void PruneCompletedBackgroundTasks() {
+        _spawnTasks.RemoveAll(t => t.IsCompleted);
+        _deleteTasks.RemoveAll(t => t.IsCompleted);
+    }
+
     private async Task ConsumeAsync() {
         await foreach (var command in _mailbox.Reader.ReadAllAsync().ConfigureAwait(false)) {
             try {
                 var reply = await HandleCommandAsync(command).ConfigureAwait(false);
+                PruneCompletedBackgroundTasks();
                 command.Reply.TrySetResult(reply);
             } catch (OperationCanceledException) when (_disposeCts.IsCancellationRequested) {
                 command.Reply.TrySetCanceled();

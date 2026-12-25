@@ -134,15 +134,18 @@ public sealed class SwarmToolHandlers {
 
     /// <summary>控制蜂群节点（status/stop/restart/block/unblock/interrupt/replace）。</summary>
     [McpTool(SystemToolNameEnumConstants.SwarmControl,
-        "Control bees of one swarm (non-blocking mailbox call). Actions: status/stop/restart/block/unblock/interrupt/replace. Select nodes by node_ids, or all=true with optional except=[...]. Use interrupt to fetch partial output of an off-track bee, then replace to spawn a new bee in the same boundary (injecting failure reason and previous snapshot). Read return status first; never invent node ids.",
+        "Control bees of one swarm (non-blocking mailbox call). Actions: status/stop/restart/block/unblock/interrupt/replace/deliver_verification. Select nodes by node_ids, or all=true with optional except=[...]. Use interrupt to fetch partial output of an off-track bee, then replace to spawn a new bee in the same boundary (injecting failure reason and previous snapshot). Use deliver_verification with output/success/commands to feed main-agent build/test results back to running verification bees (or omit node_ids to target all verification bees). Read return status first; never invent node ids.",
         "goal")]
     public async Task<ToolResult> ControlSwarmAsync(
         [McpToolParameter("Target swarm id", Required = true)] string swarm_id,
-        [McpToolParameter("Control action", Required = true, EnumValues = new[] { "status", "stop", "restart", "block", "unblock", "interrupt", "replace" })] string action,
+        [McpToolParameter("Control action", Required = true, EnumValues = new[] { "status", "stop", "restart", "block", "unblock", "interrupt", "replace", "deliver_verification" })] string action,
         [McpToolParameter("Node ids to act on", Required = false)] string[]? node_ids = null,
         [McpToolParameter("Select all nodes", Required = false)] bool all = false,
         [McpToolParameter("Node ids excluded when all=true", Required = false)] string[]? except = null,
         [McpToolParameter("Reason for stop/restart/block/interrupt/replace", Required = false)] string? reason = null,
+        [McpToolParameter("Main-agent build/test output for deliver_verification", Required = false)] string? output = null,
+        [McpToolParameter("Whether build/test succeeded for deliver_verification", Required = false)] bool success = true,
+        [McpToolParameter("Commands executed by main agent for deliver_verification", Required = false)] string? commands = null,
         CancellationToken cancellationToken = default) {
         if (Guard("swarm_control") is { } denied) return denied;
         if (!SwarmId.TryParse(swarm_id, out var swarmId))
@@ -152,7 +155,10 @@ public sealed class SwarmToolHandlers {
             NodeIds = [.. node_ids ?? []],
             All = all,
             Except = [.. except ?? []],
-            Reason = reason
+            Reason = reason,
+            Output = output,
+            Success = success,
+            Commands = commands
         }, cancellationToken).ConfigureAwait(false);
         var affected = result.AffectedNodeIds.Count > 0 ? $" affected={string.Join(",", result.AffectedNodeIds)}" : string.Empty;
         return result.Success
@@ -202,11 +208,16 @@ public sealed class SwarmToolHandlers {
         text.AppendLine($"swarm_id={record.SwarmId.Value} batch={record.Batch} state={record.State} shadow={Bool(record.Shadow)}");
         text.AppendLine($"scope_items={string.Join("; ", record.Spec.ScopeItems)}");
         text.AppendLine($"acceptance_items={string.Join("; ", record.Spec.AcceptanceItems)}");
-        text.AppendLine($"changed_files={string.Join(",", record.ChangedFiles)}");
+        text.AppendLine($"changed_files={string.Join(",", record.ChangedFiles)} verification_deliveries={record.VerificationDeliveries.Count}");
         foreach (var node in record.Nodes) {
             var error = string.IsNullOrWhiteSpace(node.Error) ? string.Empty : $" error={Truncate(node.Error, 200)}";
             var files = node.ChangedFiles.Count > 0 ? $" files={string.Join(",", node.ChangedFiles)}" : string.Empty;
-            text.AppendLine($"- node={node.NodeId} status={node.Status} variant={node.Variant} attempt={node.Attempt} agent={node.AgentId?.Value ?? "-"}{error}{files}");
+            var output = string.IsNullOrWhiteSpace(node.Output) ? string.Empty : $" output={Truncate(node.Output, 200)}";
+            text.AppendLine($"- node={node.NodeId} status={node.Status} variant={node.Variant} attempt={node.Attempt} agent={node.AgentId?.Value ?? "-"}{error}{files}{output}");
+        }
+        if (record.VerificationDeliveries.Count > 0) {
+            var last = record.VerificationDeliveries[^1];
+            text.AppendLine($"verification_delivery.latest=success={Bool(last.Success)} commands={last.Commands ?? "-"} output={Truncate(last.Output, 200)}");
         }
         if (record.Report is { } report) {
             text.AppendLine($"report.reason={Truncate(report.Reason, 300)}");

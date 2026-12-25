@@ -79,6 +79,28 @@ public class SwarmBoundaryGuardTests {
     }
 
     [Fact]
+    public async Task GuardSwarmBoundary_WhenMasterSwitchOff_StillDeniesInFlightBee() {
+        var previous = Environment.GetEnvironmentVariable("JCC_SWARM_FORMATION");
+        Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION", "0");
+        try {
+            var service = CreateService();
+            var root = Path.Combine(Path.GetTempPath(), "swarm-boundary-test-off");
+            using var scope = CreateBeeContext(root).EnterScope();
+            var result = await service.GuardSwarmBoundary(new WriteDefenseContext {
+                OriginalPath = Path.Combine(root, "README.md"),
+                ResolvedPath = Path.Combine(root, "README.md"),
+                Operation = FileOperationType.Write,
+                OperationLabel = "writing"
+            }, CancellationToken.None);
+            result.Should().NotBeNull();
+            result!.IsError.Should().BeTrue();
+            result.Diagnostic!.FormattedMessage.Should().Contain("[BOUNDARY_DENIED]");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION", previous);
+        }
+    }
+
+    [Fact]
     public async Task GuardSwarmBoundary_SkipsForMainOrNonBee() {
         var previous = Environment.GetEnvironmentVariable("JCC_SWARM_FORMATION");
         Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION", "1");

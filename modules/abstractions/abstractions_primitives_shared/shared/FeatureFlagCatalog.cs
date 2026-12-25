@@ -189,6 +189,32 @@ public static class FeatureFlagCatalog {
         return GetBoolCore(key, new HashSet<string>(StringComparer.Ordinal));
     }
 
+    /// <summary>读取已登记布尔开关自身值（不递归父级开关）— 供在途蜜蜂安全守卫在总开关关闭后仍保持 fail-safe。</summary>
+    /// <param name="flag">枚举开关。</param>
+    /// <returns>自身环境变量或 YAML 默认值。</returns>
+    public static bool GetBoolOwnValue(JccFeatureFlag flag) {
+        var key = flag.ToString();
+        if (!Default.Flags.ContainsKey(key)) {
+            throw new ArgumentOutOfRangeException(nameof(flag), flag,
+                $"未在 resources/config/feature_flags/ 分域目录登记的功能开关 '{key}'");
+        }
+        return GetBoolOwnValue(key);
+    }
+
+    /// <summary>读取布尔开关自身值（不递归父级开关）。</summary>
+    /// <param name="key">开关键名。</param>
+    /// <returns>自身环境变量或 YAML 默认值。</returns>
+    public static bool GetBoolOwnValue(string key) {
+        var definition = RequireDefinition(Default.Flags, key, "flags");
+        var raw = Environment.GetEnvironmentVariable(definition.Env);
+        if (!string.IsNullOrWhiteSpace(raw)) {
+            var normalized = raw.Trim().ToLowerInvariant();
+            if (normalized is "1" or "true" or "yes" or "on") return true;
+            if (normalized is "0" or "false" or "no" or "off") return false;
+        }
+        return bool.TryParse(definition.DefaultValue, out var fallback) && fallback;
+    }
+
     private static bool GetBoolCore(string key, HashSet<string> visiting) {
         var definition = RequireDefinition(Default.Flags, key, "flags");
         if (definition.Parent is { Length: > 0 } parent) {

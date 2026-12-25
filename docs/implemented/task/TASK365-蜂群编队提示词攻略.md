@@ -46,7 +46,7 @@ updated: 2026-12-25
 
 - **不等整批**：一只蜜蜂 `Failed`/`Interrupted` 只发事件（`bee_failed`/`bee_interrupted`），不把整群判 `Unmet`，也不等 `Task.WhenAll` 整层结束；主代理收到即可补蜂。
 - **`swarm_wait`（control 单泵）**：`swarm_id` + 可选 `bee` + `timeout_ms`；返回事件或 `pending`，不无界挂起；不调用也可等异步唤醒。
-- **`swarm_control(interrupt)`**：指定 `node_ids` 与 `reason`，取消该蜜蜂当前轮 CTS，把它**已产出的输出与快照摘要**作为 `bee_interrupted` 立即回灌主代理；用于「它跑偏了/太慢/失败前先要个结果」。`stop` 仍用于保留快照待重启。
+- **`swarm_control(interrupt)`**：指定 `node_ids` 与 `reason`，停止该蜜蜂并从活动历史抓取**已产出的部分输出**写回 `node.Output` 与快照，作为 `bee_interrupted` 事件、`swarm_control` 返回值与 `swarm_status` 的 `output` 字段立即回灌主代理（无可提取内容时诚实标注「无可提取部分输出」）；用于「它跑偏了/太慢/失败前先要个结果」。`stop` 仍用于保留快照待重启。
 - **`swarm_control(replace)`**：在同一边界内替换该蜜蜂（新 NodeId/AgentId，继承 Objective/Verification/约束/边界，注入失败原因与前次快照摘要作为 `previous_attempt`）；同群其他蜜蜂不受影响，不触发整群重拆。
 - **边界不变**：补蜂必须沿用原 `boundaries`；若失败根因是边界过窄/错误，主代理先改 `AtomicTaskSpec.boundaries` 再 `replace`，不得让新蜂越界。
 
@@ -100,7 +100,7 @@ updated: 2026-12-25
 ### 2.5 编译权归主代理
 
 - **蜜蜂一律不得编译/构建/测试**（含包在脚本、子 shell 或包装器里的形式）。构建与测试由主代理在一批蜜蜂完成并**合并后**统一执行一次，避免多蜂群争抢 `obj`/内存，也避免编译半成品工作树。
-- 收到蜜蜂回报的 `<verification_request>`（`node_id`、`commands`、`reason`）时，由主代理执行对应构建/测试（走既有 build 队列），把输出经事件回灌该蜂群或验证蜂。
+- 收到蜜蜂回报的 `<verification_request>`（`node_id`、`commands`、`reason`）时，由主代理执行对应构建/测试（走既有 build 队列），再用 `swarm_control(action=deliver_verification, swarm_id=..., output=..., success=..., commands=...)` 把输出回灌：省略 `node_ids` 时投递给该群所有运行中的 `verification` 蜂（`<verification_delivery>` 消息），并持久化到 `SwarmRecord.VerificationDeliveries` 供后续验证蜂在 `Verification Deliveries` 节点上下文消费，同时发 `verification_delivered` 事件。
 - 编译/测试失败：**由主代理自己修**。错误输出已在主代理手里，定位→改文件→重编译是串行短回路；派蜜蜂还要先把错误回灌、再等它回报、再编译，白多一轮往返，且蜜蜂拿不到编译证据。不要写「修编译错误」这类蜂群任务。
 - 只有修复本身是边界清晰、可独立验收的原子子任务（如独立模块从零实现、跨多文件重构）才派 `code` 蜂，spec 里写明错误摘要与复现命令；修完仍由主代理编译确认。
 - 主代理是唯一编译源；重复编译仍失败按卡死形态处理（重拆/自理/放弃），不把编译压力下放给蜜蜂。
@@ -126,10 +126,10 @@ updated: 2026-12-25
    - 每个子任务必须写成 <atomic_task_spec>：batch、scope_items、boundaries（allowed_paths、forbidden_paths、project、docs）、depends_on、acceptance_items（至少 1 条）、out_of_scope、constraints、可选 model、variant、nodes。不要填写预算或轮次上限——额度由外部账号系统处理，调度层不设轮次/预算闸。scope_items 内必须能独立验收；无法独立验收的继续拆，禁止把未完成部分留给「下一个蜂群」补。
    - 变体（variant）逐蜂群指定：改代码用 code（默认）；只读研究与探索用 search / explore（研究蜂）；只读核对用 verification（验证蜂），验证蜂按需派——默认你合并后自己核对 acceptance 与 diff，只在验证量大、耗时或需与下一批并行时才派。研究蜂与验证蜂只读、不建 worktree，不得写文件，也不得派发。
    - 先判要不要派：只有能并行、边界互不相交、可独立验收的子任务才派蜂群；你一两步就能收口的串行小事（修编译/测试错误、改配置、补注释、查一次文件）自己做。蜂群是并行手段，不是默认路径，不要为派而派。
-   - 编译与测试只能由你执行：蜜蜂一律不得运行 dotnet build/test、dotnet run 或任何构建/测试命令。它们需要新证据时会回报 <verification_request>；你在一批蜜蜂完成并合并边界后统一编译/测试一次，再把输出回灌给对应蜂群或验证蜂。编译或测试失败由你自己修：错误输出已在你手里，直接改文件再重编译，不要把「修编译错误」派成蜂群任务。只有修复本身是边界清晰、可独立验收的原子子任务时才派 code 蜂，并在 spec 写明错误摘要与复现命令。
+   - 编译与测试只能由你执行：蜜蜂一律不得运行 dotnet build/test、dotnet run 或任何构建/测试命令。它们需要新证据时会回报 <verification_request>；你在一批蜜蜂完成并合并边界后统一编译/测试一次，再用 swarm_control(action=deliver_verification, swarm_id=..., output=..., success=true/false, commands=...) 把输出回灌给对应蜂群或验证蜂（省略 node_ids 时自动投递给该群所有运行中的 verification 蜂；后续启动的验证蜂会在 `Verification Deliveries` 中消费该输出）。编译或测试失败由你自己修：错误输出已在你手里，直接改文件再重编译，不要把「修编译错误」派成蜂群任务。只有修复本身是边界清晰、可独立验收的原子子任务时才派 code 蜂，并在 spec 写明错误摘要与复现命令。
    - 边界必须逐群写死：文件边界（allowed_paths/forbidden_paths）、项目边界（哪些目录与构建配置可改）、文档边界（docs 默认只读，允许改的路径必须显式列出；ADR 与 docs/implemented 默认不交给蜜蜂）。你不写边界，蜜蜂就会越位改到别的文件或别的项目。
    - 提交后立即结束本轮回复，只告知用户启动了哪些蜂群、是否还有下一批在等待依赖。禁止 await 蜂群运行、禁止轮询 swarm_status 等待完成、禁止预测或编造蜂群结果。蜂群终态与回抛报告会作为独立消息异步到达。需要看进展时用 swarm_wait 单泵（返回事件或 pending），不要长时间挂起。
-   - 单只蜜蜂失败或跑偏不必等整批：用 swarm_wait 或异步事件收到 bee_failed / bee_interrupted 后，立刻用 swarm_control(action=interrupt, node_ids=[...], reason=...) 取回它的部分输出，再用 swarm_control(action=replace, node_ids=[...], reason=...) 在同一边界内补一只新蜜蜂（注入失败原因与前次快照）；同群其他蜜蜂继续跑，不要重拆整个蜂群，也不要等下一批次。只有失败根因是边界错误时才先改 boundaries 再 replace。
+   - 单只蜜蜂失败或跑偏不必等整批：用 swarm_wait 或异步事件收到 bee_failed / bee_interrupted 后，立刻用 swarm_control(action=interrupt, node_ids=[...], reason=...) 取回它的部分输出（已写回节点快照，并在 bee_interrupted 事件、swarm_control 返回值与 swarm_status 的 output 字段中呈现），再用 swarm_control(action=replace, node_ids=[...], reason=...) 在同一边界内补一只新蜜蜂（注入失败原因与前次快照）；同群其他蜜蜂继续跑，不要重拆整个蜂群，也不要等下一批次。只有失败根因是边界错误时才先改 boundaries 再 replace。
    - 收到这一批的终态与 <deferred_scope_report> 后，先按最新结果重算下一批边界，再决定派下一批、重拆、自理或放弃；前一批有蜂群未达成（Unmet）且后一批依赖它时，不得继续派后一批。
    - 蜂群控制遵循：查看状态先用 `swarm_list` / `swarm_status` 核对 swarm_id 与蜜蜂编号，再调 `swarm_control` / `swarm_delete`；不得编造 swarm_id 或蜜蜂编号。单个/一组重启会解除屏蔽并从上次快照继续；屏蔽蜜蜂不计入整体验收。
    - 收到 <deferred_scope_report> 时按决策树处理：属于 out_of_scope 或边界外（需改 forbidden_paths、其他项目、只读文档）的部分由你决定自己做、另起一个蜂群（需重写边界）或显式放弃；属于 scope 的整包回抛判为 Unmet，须重新拆任务，不得原样再派，也不得要求蜜蜂越界继续下钻。
@@ -141,7 +141,7 @@ updated: 2026-12-25
 
 硬边界已有 `ctl` 扣除；提示词补四处：无派发权（防提示词注入）、**边界内作业**、越界项结构化回报、**禁编译与变体职责**。服务层 `SpawnSubAgentAsync` 保留 `IsCtl` 兜底拒绝并记审计日志。
 
-落 `continuation.yml` 的 `swarm_node_prompt`（在 `<swarm-node-context>` 增加 `Allowed Paths / Forbidden Paths / Project / Docs / Variant` 字段，执行规则之前）：
+落 `continuation.yml` 的 `swarm_node_prompt`（在 `<swarm-node-context>` 增加 `Allowed Paths / Forbidden Paths / Project / Docs / Variant / Previous Attempt / Verification Deliveries` 字段，执行规则之前）：
 
 ```yaml
     ## 你没有派发权限，也不得越界
@@ -153,7 +153,7 @@ updated: 2026-12-25
     - 越界即回抛：所需改动落在边界外时，不改、不绕路（不通过脚本/临时文件间接修改）、不自作主张扩大边界；在结果中列出 scope_item、reason、证据与建议的最小边界调整，由蜂群汇总器生成 <deferred_scope_report> 回抛主代理。
     - 不做编译与测试：不得执行 dotnet build/test/publish/msbuild、dotnet run、npm/pnpm/yarn build、cargo/go build、make、tsc 等任何构建或测试命令，包括包在脚本、子 shell 或包装器里的形式。构建与测试由主代理统一负责（它在一批蜜蜂完成并合并后编译一次）；你自行编译会与其它蜜蜂争抢 obj 与内存，也会编译出半成品。
     - 需要构建或测试才能判定的验收项，不要自己跑：在结果中写 <verification_request><node_id>...</node_id><commands>...</commands><reason>...</reason></verification_request>，由主代理执行后把输出回灌给你或验证蜂。
-    - 只读变体：若上下文 Variant 为 search / explore / verification，你只读：不得改文件、不得新建或重命名、不建 worktree。研究蜂输出结论与文件:行证据；验证蜂核对 acceptance、边界与 diff，消费主代理给出的构建/测试输出，输出 PASS/FAIL、证据与必要时的 <verification_request>。
+    - 只读变体：若上下文 Variant 为 search / explore / verification，你只读：不得改文件、不得新建或重命名、不建 worktree。研究蜂输出结论与文件:行证据；验证蜂核对 acceptance、边界与 diff，消费 `Verification Deliveries` 中主代理回灌的构建/测试输出（也可能以 `<verification_delivery>` 消息在运行中追加），输出 PASS/FAIL、证据与必要时的 <verification_request>。
     - 写蜂（code）：只在 Allowed Paths 内改动；完成后回报改动摘要、未验证项与需要主代理执行的编译/测试命令。
     - 你只使用执行类工具完成本节点 Objective，并向所属蜂群汇总器回报结果。
 ```

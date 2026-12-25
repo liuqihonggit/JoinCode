@@ -85,10 +85,10 @@
 | `SandboxTimeoutAutoStop` | true | `JCC_SANDBOX_TIMEOUT_AUTO_STOP` | 沙箱超时后等待 AI 决策的宽限期到期自动终止（关闭则超时后一直等 AI 决策，TASK366） |
 | `ToolTaskBudget` | true | `JCC_TOOL_TASK_BUDGET` | 后台任务运行时长预算总开关（默认启用；关闭后摘要不再带预算提示，TASK366） |
 | `ToolTaskBudgetNotice` | true | `JCC_TOOL_TASK_BUDGET_NOTICE` | 后台任务接近预算软提示（关闭只记预算不注入提示，TASK366） |
-| `SwarmFormation` | false | `JCC_SWARM_FORMATION` | 蜂群编队总开关（默认关闭；开启后主代理可用 7 个 swarm_* 控制工具，关闭时工具 fail-closed，DSG080） |
+| `SwarmFormation` | false | `JCC_SWARM_FORMATION` | 蜂群编队总开关（默认关闭；开启后主代理可用 7 个 swarm_* 控制工具，关闭时工具 fail-closed；关闭不撤回在途蜜蜂的边界与禁编译守卫，DSG080） |
 | `SwarmFormationShadow` | true | `JCC_SWARM_FORMATION_SHADOW` | 蜂群影子模式（默认开；只校验并落 Shadow 记录返回 shadow=true，不跑蜂不发终态事件，DSG080） |
-| `SwarmFormationRoleIsolation` | true | `JCC_SWARM_FORMATION_ROLE_ISOLATION` | 蜂群工具与角色隔离守卫（关闭回退旧行为；ctl 硬扣除不随开关放开，DSG080） |
-| `SwarmFormationBeeBuildDeny` | true | `JCC_SWARM_FORMATION_BEE_BUILD_DENY` | 蜜蜂禁编译守卫（默认开；关闭回退旧行为且保留编译队列兜底，DSG080） |
+| `SwarmFormationRoleIsolation` | true | `JCC_SWARM_FORMATION_ROLE_ISOLATION` | 蜂群编队角色隔离守卫与 DeniedTools 注入（关闭回退旧行为；ctl 硬扣除不随开关放开，DSG080） |
+| `SwarmFormationBeeBuildDeny` | true | `JCC_SWARM_FORMATION_BEE_BUILD_DENY` | 蜜蜂禁编译守卫（默认开；关闭回退旧行为且保留编译队列兜底；总开关关闭不撤回在途守卫，DSG080） |
 | `SwarmFormationModel` | false | `JCC_SWARM_FORMATION_MODEL` | 蜂群模型透传（默认关；开启后 AtomicTaskSpec.model / 节点 model 生效，JCC_SUBAGENT_MODEL 优先，DSG080） |
 
 ## 安全阈值（thresholds）

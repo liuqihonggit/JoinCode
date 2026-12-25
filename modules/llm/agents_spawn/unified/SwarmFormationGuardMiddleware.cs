@@ -22,15 +22,14 @@ public sealed class SwarmFormationGuardMiddleware : ServiceEntity, IUnifiedSpawn
 
     /// <inheritdoc/>
     public Task InvokeAsync(UnifiedSpawnContext context, MiddlewareDelegate<UnifiedSpawnContext> next, CancellationToken ct) {
-        if (!JoinCode.Abstractions.Configuration.FeatureFlags.JccFeatureFlags.SwarmFormationEnabled)
-            return next(context, ct);
         if (context.IsMainAgent || context.SpawnOptions is not { } options)
             return next(context, ct);
         var swarm = options.SwarmContext;
         if (swarm is null)
             return next(context, ct);
-
-        AuditLeaf(swarm, options);
+        // 已下发蜜蜂的编队审计不受总开关关闭影响；角色隔离子开关控制是否回退旧行为（ctl 硬扣除恒定）。
+        if (JoinCode.Abstractions.Configuration.FeatureFlags.JccFeatureFlags.SwarmFormationRoleIsolationOwnEnabled)
+            AuditLeaf(swarm, options);
         return next(context, ct);
     }
 

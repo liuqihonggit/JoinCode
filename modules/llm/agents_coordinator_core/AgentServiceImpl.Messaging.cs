@@ -374,21 +374,23 @@ public sealed partial class AgentServiceImpl {
                 ? JoinCode.Abstractions.Interfaces.WakeReason.AgentCompleted
                 : JoinCode.Abstractions.Interfaces.WakeReason.AgentFailed;
             var wakeText = notification.ToXml();
-            _backgroundTaskActor.Tell(new BackgroundTaskCommand(
-                $"WakeHost-{AgentId.From(subAgent.ObjectId.UniqueId)}",
-                ct => waker.WakeAsync(wakeSessionId.Value, wakeReason, wakeText, ct)));
+            try {
+                _backgroundTaskActor.Tell(new BackgroundTaskCommand(
+                    $"WakeHost-{AgentId.From(subAgent.ObjectId.UniqueId)}",
+                    ct => waker.WakeAsync(wakeSessionId.Value, wakeReason, wakeText, ct)));
+            } catch (ObjectDisposedException ex) {
+                _logger?.LogDebug(ex, "[AgentServiceImpl] 宿主退出与后台唤醒竞态，跳过投递: {AgentId}", AgentId.From(subAgent.ObjectId.UniqueId));
+            }
         }
     }
 
     private void ScheduleCompletionPersistence(
         IAgent subAgent, JoinCode.Abstractions.Interfaces.AgentResult result, AgentStatus status) {
-        CancellationToken persistToken;
         try {
-            persistToken = _runtime.DisposeCts.IsCancellationRequested ? CancellationToken.None : _runtime.DisposeCts.Token;
-        } catch (ObjectDisposedException) {
-            persistToken = CancellationToken.None;
+            _backgroundTaskActor.Tell(new BackgroundTaskCommand($"PersistCompletion-{AgentId.From(subAgent.ObjectId.UniqueId)}", ct => PersistCompletionAsync(subAgent, result, status, ct)));
+        } catch (ObjectDisposedException ex) {
+            _logger?.LogDebug(ex, "[AgentServiceImpl] 宿主退出与完成落盘竞态，跳过持久化: {AgentId}", AgentId.From(subAgent.ObjectId.UniqueId));
         }
-        _backgroundTaskActor.Tell(new BackgroundTaskCommand($"PersistCompletion-{AgentId.From(subAgent.ObjectId.UniqueId)}", ct => PersistCompletionAsync(subAgent, result, status, ct)));
     }
 
     private async Task PersistCompletionAsync(IAgent subAgent, JoinCode.Abstractions.Interfaces.AgentResult result, AgentStatus status, CancellationToken cancellationToken) {

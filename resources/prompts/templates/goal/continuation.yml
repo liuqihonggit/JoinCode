@@ -30,6 +30,7 @@ params:
   - project
   - docs
   - previous_attempt
+  - verification_deliveries
 content: |
   Continue working toward the active thread goal.
 
@@ -126,6 +127,9 @@ blocks:
 
     Previous Attempt:
     {{previous_attempt}}
+
+    Verification Deliveries (main-agent build/test output):
+    {{verification_deliveries}}
     </swarm-node-context>
 
     ## 你没有派发权限，也不得越界
@@ -137,7 +141,7 @@ blocks:
     - 越界即回抛：所需改动落在边界外时，不改、不绕路（不通过脚本/临时文件间接修改）、不自作主张扩大边界；在结果中列出 scope_item、reason、证据与建议的最小边界调整，由蜂群汇总器生成 <deferred_scope_report> 回抛主代理。
     - 不做编译与测试：不得执行 dotnet build/test/publish/msbuild、dotnet run、npm/pnpm/yarn build、cargo/go build、make、tsc 等任何构建或测试命令，包括包在脚本、子 shell 或包装器里的形式。构建与测试由主代理统一负责（它在一批蜜蜂完成并合并后编译一次）；你自行编译会与其它蜜蜂争抢 obj 与内存，也会编译出半成品。
     - 需要构建或测试才能判定的验收项，不要自己跑：在结果中写 <verification_request><node_id>...</node_id><commands>...</commands><reason>...</reason></verification_request>，由主代理执行后把输出回灌给你或验证蜂。
-    - 只读变体：若上下文 Variant 为 search / explore / verification，你只读：不得改文件、不得新建或重命名、不建 worktree。研究蜂输出结论与文件:行证据；验证蜂核对 acceptance、边界与 diff，消费主代理给出的构建/测试输出，输出 PASS/FAIL、证据与必要时的 <verification_request>。
+    - 只读变体：若上下文 Variant 为 search / explore / verification，你只读：不得改文件、不得新建或重命名、不建 worktree。研究蜂输出结论与文件:行证据；验证蜂核对 acceptance、边界与 diff，消费 `Verification Deliveries` 中主代理回灌的构建/测试输出（也可能以 `<verification_delivery>` 消息在运行中追加），输出 PASS/FAIL、证据与必要时的 <verification_request>。
     - 写蜂（code）：只在 Allowed Paths 内改动；完成后回报改动摘要、未验证项与需要主代理执行的编译/测试命令。
     - 你只使用执行类工具完成本节点 Objective，并向所属蜂群汇总器回报结果。
 

@@ -30,6 +30,8 @@ public sealed class BeeNodeSpec {
     public List<string> AllowedPaths { get; init; } = [];
     /// <summary>节点附加约束。</summary>
     public List<string> Constraints { get; init; } = [];
+    /// <summary>可选节点对应验收条目（用于未达成项按节点真实归因回抛）。</summary>
+    public List<string> AcceptanceItems { get; init; } = [];
 }
 
 /// <summary>原子任务规格 — 一个蜂群对应一个原子子任务。</summary>
@@ -124,6 +126,8 @@ public sealed class SwarmBeeRecord {
     public List<string> AllowedPaths { get; set; } = [];
     /// <summary>节点约束。</summary>
     public List<string> Constraints { get; set; } = [];
+    /// <summary>节点对应验收条目（用于真实归因回抛）。</summary>
+    public List<string> AcceptanceItems { get; set; } = [];
     /// <summary>执行状态。</summary>
     public SwarmBeeState Status { get; set; } = SwarmBeeState.Pending;
     /// <summary>最近一次执行的子代理 ID。</summary>
@@ -190,6 +194,8 @@ public static class SwarmEventKinds {
     public const string BeeStalled = "bee_stalled";
     /// <summary>蜂群已删除。</summary>
     public const string SwarmDeleted = "swarm_deleted";
+    /// <summary>主代理已回灌编译/测试输出。</summary>
+    public const string VerificationDelivered = "verification_delivered";
 }
 
 /// <summary>蜂群事件 — 按 (SwarmId, Sequence) 幂等，经 IAgentWaker 合并摘要投递主代理。</summary>
@@ -260,6 +266,24 @@ public sealed class SwarmRecord {
     public List<string> ChangedFiles { get; set; } = [];
     /// <summary>终态回抛报告。</summary>
     public DeferredScopeReport? Report { get; set; }
+    /// <summary>主代理编译/测试输出回灌记录（按时间顺序，供后续验证蜂消费）。</summary>
+    public List<SwarmVerificationDelivery> VerificationDeliveries { get; set; } = [];
+}
+
+/// <summary>主代理回灌的编译/测试输出 — 闭环蜜蜂 &lt;verification_request&gt;。</summary>
+public sealed class SwarmVerificationDelivery {
+    /// <summary>所属蜂群。</summary>
+    public SwarmId SwarmId { get; init; }
+    /// <summary>目标节点 ID（空表示投给所有运行中的验证蜂）。</summary>
+    public string? NodeId { get; init; }
+    /// <summary>主代理输出的编译/测试文本。</summary>
+    public string Output { get; init; } = string.Empty;
+    /// <summary>编译/测试是否通过。</summary>
+    public bool Success { get; init; }
+    /// <summary>主代理执行的命令摘要。</summary>
+    public string? Commands { get; init; }
+    /// <summary>回灌时间。</summary>
+    public DateTime DeliveredAt { get; init; }
 }
 
 /// <summary>蜂群能力参数 — 由宿主从 YAML 读取后注入，能力层不读 YAML。</summary>

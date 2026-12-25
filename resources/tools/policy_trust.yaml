@@ -5,7 +5,7 @@
 version: 1
 policies:
   - id: cli.agent
-    hash: 96905c4f60a18887bc5f9e8090afb522907e14cfa4e35d19f2cba9398464bbb7
+    hash: 5bc7d0bcda4052ad17ec5e8e2b52deab5f369890339d58c38c08e946d4df8225
     executables:
       - jcc-tool-agent.exe
   - id: cli.code

@@ -14,7 +14,7 @@ public sealed class SwarmBeeBuildGuard : ICommandGuard {
 
     /// <inheritdoc/>
     public bool CanHandle(string command, GuardContext context) {
-        if (!JccFeatureFlags.SwarmFormationEnabled || !JccFeatureFlags.SwarmFormationBeeBuildDenyEnabled)
+        if (!JccFeatureFlags.SwarmFormationBeeBuildDenyOwnEnabled)
             return false;
         if (SubAgentContext.Current?.SwarmContext is null)
             return false;
@@ -23,7 +23,7 @@ public sealed class SwarmBeeBuildGuard : ICommandGuard {
 
     /// <inheritdoc/>
     public CommandDecision Evaluate(string command, GuardContext context) {
-        if (!JccFeatureFlags.SwarmFormationEnabled || !JccFeatureFlags.SwarmFormationBeeBuildDenyEnabled)
+        if (!JccFeatureFlags.SwarmFormationBeeBuildDenyOwnEnabled)
             return new CommandDecision.Allow();
         var swarm = SubAgentContext.Current?.SwarmContext;
         if (swarm is null)

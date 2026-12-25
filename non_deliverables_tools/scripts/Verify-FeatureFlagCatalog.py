@@ -139,10 +139,17 @@ def parse_enum_members(path: pathlib.Path) -> set[str]:
 CONSUMER_RE = re.compile(r'FeatureFlagCatalog\.Get\w+\("([^"]+)"\)')
 
 
-def collect_consumed_keys() -> set[str]:
-    """扫描全量生产源码，收集所有 FeatureFlagCatalog.Get*("key") 的 key 集合。"""
-    keys: set[str] = set()
-    for root in SOURCE_ROOTS:
+_SOURCE_CACHE: dict[pathlib.Path, str] | None = None
+
+
+def source_texts() -> dict[pathlib.Path, str]:
+    """单次扫描并缓存全部 C# 源码文本，供后续各检查复用（避免 6 次重复 rglob 超过 30s 上限）。"""
+    global _SOURCE_CACHE
+    if _SOURCE_CACHE is not None:
+        return _SOURCE_CACHE
+    cache: dict[pathlib.Path, str] = {}
+    roots = [*SOURCE_ROOTS, REPO / "test"]
+    for root in roots:
         if not root.exists():
             continue
         for file in root.rglob("*.cs"):
@@ -150,10 +157,20 @@ def collect_consumed_keys() -> set[str]:
             if any(p in parts for p in ("/obj/", "/bin/", ".g.cs")):
                 continue
             try:
-                text = file.read_text(encoding="utf-8")
+                cache[file] = file.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
                 continue
-            keys.update(CONSUMER_RE.findall(text))
+    _SOURCE_CACHE = cache
+    return cache
+
+
+def collect_consumed_keys() -> set[str]:
+    """扫描全量生产源码，收集所有 FeatureFlagCatalog.Get*("key") 的 key 集合。"""
+    keys: set[str] = set()
+    for file, text in source_texts().items():
+        if not any(file.is_relative_to(root) for root in SOURCE_ROOTS):
+            continue
+        keys.update(CONSUMER_RE.findall(text))
     return keys
 
 
@@ -214,21 +231,20 @@ def verify_flag_contracts(flag_items: list[dict[str, str]]) -> None:
         member: env for member, env in env_members.items() if env in flag_envs
     }
 
-    prod_texts: list[tuple[str, str]] = []
-    for file in iter_prod_sources():
-        try:
-            prod_texts.append((file.relative_to(REPO).as_posix(), file.read_text(encoding="utf-8")))
-        except (OSError, UnicodeDecodeError):
-            continue
+    cached = source_texts()
+    prod_texts: list[tuple[str, str]] = [
+        (file.relative_to(REPO).as_posix(), cached[file])
+        for file in iter_prod_sources() if file in cached
+    ]
 
-    unused_flags: list[str] = []
-    for key in flag_keys:
-        enum_re = re.compile(rf"\bJccFeatureFlag\.{re.escape(key)}\b")
-        prop_re = re.compile(rf"\bJccFeatureFlags\.{re.escape(key)}Enabled\b")
-        catalog_re = re.compile(rf'FeatureFlagCatalog\.(?:GetBool|IsEnabled)\(\s*"{re.escape(key)}"\s*\)')
-        if not any(enum_re.search(text) or prop_re.search(text) or catalog_re.search(text)
-                   for _, text in prod_texts):
-            unused_flags.append(key)
+    consumed_once: set[str] = set()
+    for _, text in prod_texts:
+        consumed_once.update(re.findall(r"\bJccFeatureFlag\.([A-Za-z0-9_]+)\b", text))
+        consumed_once.update(re.findall(r"\bJccFeatureFlags\.([A-Za-z0-9_]+)Enabled\b", text))
+        consumed_once.update(re.findall(
+            r'FeatureFlagCatalog\.(?:GetBool|IsEnabled)\(\s*"(?:JccFeatureFlag\.)?([A-Za-z0-9_]+)"\s*\)',
+            text))
+    unused_flags = [key for key in flag_keys if key not in consumed_once]
     if unused_flags:
         fail(f"flags 存在无生产消费点的孤立开关: {unused_flags}")
 
@@ -372,14 +388,12 @@ def verify_tui_params() -> int:
         declared.add(key)
 
     consumed: set[str] = set()
-    for file in TUI_SOURCE_ROOT.rglob("*.cs"):
-        parts = file.as_posix()
-        if any(p in parts for p in ("/obj/", "/bin/", ".g.cs", "/tests/")):
+    for file, text in source_texts().items():
+        if not file.is_relative_to(TUI_SOURCE_ROOT):
             continue
-        try:
-            consumed.update(TUI_CONSUMER_RE.findall(file.read_text(encoding="utf-8")))
-        except (OSError, UnicodeDecodeError):
+        if any(p in file.as_posix() for p in ("/obj/", "/bin/", ".g.cs", "/tests/")):
             continue
+        consumed.update(TUI_CONSUMER_RE.findall(text))
 
     orphan = sorted(declared - consumed)
     undeclared = sorted(consumed - declared)
@@ -485,29 +499,21 @@ def verify_no_hardcoded_catalog_counts() -> None:
     """
     roots = [REPO / "test", *SOURCE_ROOTS]
     offenders: list[str] = []
-    for root in roots:
-        if not root.exists():
+    for file, text in source_texts().items():
+        if not any(file.is_relative_to(root) for root in roots):
             continue
-        for file in root.rglob("*.cs"):
-            parts = file.as_posix()
-            if any(p in parts for p in ("/obj/", "/bin/", ".g.cs")):
-                continue
-            rel_path = file.relative_to(REPO)
-            if root != REPO / "test" and not any(
-                seg == "tests" or seg.endswith("_tests") or seg.endswith(".Tests") or seg.endswith(".tests")
-                for seg in rel_path.parts
-            ):
-                continue
-            try:
-                text = file.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
-                continue
-            if "FeatureFlagCatalog" not in text:
-                continue
-            stripped = strip_comments_and_strings(text)
-            for match in CATALOG_COUNT_ASSERTION_RE.finditer(stripped):
-                line_no = stripped.count("\n", 0, match.start()) + 1
-                offenders.append(f"{rel_path.as_posix()}:{line_no}")
+        rel_path = file.relative_to(REPO)
+        if not file.is_relative_to(REPO / "test") and not any(
+            seg == "tests" or seg.endswith("_tests") or seg.endswith(".Tests") or seg.endswith(".tests")
+            for seg in rel_path.parts
+        ):
+            continue
+        if "FeatureFlagCatalog" not in text:
+            continue
+        stripped = strip_comments_and_strings(text)
+        for match in CATALOG_COUNT_ASSERTION_RE.finditer(stripped):
+            line_no = stripped.count("\n", 0, match.start()) + 1
+            offenders.append(f"{rel_path.as_posix()}:{line_no}")
     if offenders:
         fail(
             "测试硬编码开关/阈值/参数目录条目总数（新增开关即漂移）；改用 NotBeEmpty + "
@@ -518,25 +524,22 @@ def verify_no_hardcoded_catalog_counts() -> None:
 def verify_time_literals() -> None:
     """禁止在生产代码裸写时长字面量：所有时长须走 FeatureFlagCatalog.GetTimeSpan / TuiParams。"""
     offenders: list[str] = []
-    for root in SOURCE_ROOTS:
-        if not root.exists():
+    for file, text in source_texts().items():
+        if not any(file.is_relative_to(root) for root in SOURCE_ROOTS):
             continue
-        for file in root.rglob("*.cs"):
-            parts = file.as_posix()
-            if any(p in parts for p in ("/obj/", "/bin/", ".g.cs")):
-                continue
-            if any(seg == "tests" or seg.endswith("_tests") or seg.endswith(".Tests")
-                   for seg in file.relative_to(REPO).parts):
-                continue
-            rel = file.relative_to(REPO).as_posix()
-            try:
-                text = file.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
-                continue
-            stripped = strip_comments_and_strings(text)
-            for line_no, line in enumerate(stripped.splitlines(), 1):
-                if TIME_LITERAL_RE.search(line):
-                    offenders.append(f"{rel}:{line_no}")
+        parts = file.as_posix()
+        if any(p in parts for p in ("/obj/", "/bin/", ".g.cs")):
+            continue
+        if any(seg == "tests" or seg.endswith("_tests") or seg.endswith(".Tests")
+               for seg in file.relative_to(REPO).parts):
+            continue
+        if not any(marker in text for marker in ("TimeSpan.From", "Task.Delay", "CancelAfter")):
+            continue
+        rel = file.relative_to(REPO).as_posix()
+        stripped = strip_comments_and_strings(text)
+        for line_no, line in enumerate(stripped.splitlines(), 1):
+            if TIME_LITERAL_RE.search(line):
+                offenders.append(f"{rel}:{line_no}")
     if offenders:
         fail(f"发现未接 YAML 的时长字面量（{len(offenders)} 处，改用 FeatureFlagCatalog.GetTimeSpan / 登记参数）: {offenders[:10]}")
 

@@ -10,6 +10,8 @@ public sealed class SwarmServiceTests {
         public Mock<IAgentWaker> Waker { get; } = new();
         public List<AgentSpawnOptions> Spawned { get; } = [];
         public List<string> Stopped { get; } = [];
+        public List<string> SentMessages { get; } = [];
+        public Dictionary<string, List<AgentActivityEntry>> Activity { get; } = [];
         public System.Collections.Concurrent.ConcurrentQueue<string> WakeTexts { get; } = new();
         public System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<AgentResult>> Pending { get; } = new();
         private int _seq;
@@ -41,6 +43,14 @@ public sealed class SwarmServiceTests {
                         tcs.TrySetResult(new AgentResult { AgentId = id, Success = false, Output = string.Empty, Error = "stopped" });
                     return Task.FromResult(true);
                 });
+            Agents.Setup(a => a.SendMessageToAgentAsync(It.IsAny<AgentId>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Returns((AgentId id, string message, CancellationToken _) => {
+                    SentMessages.Add($"{id.Value}:{message}");
+                    return Task.FromResult(true);
+                });
+            Agents.Setup(a => a.GetAgentActivityHistoryAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
+                .Returns((AgentId id, CancellationToken _) => Task.FromResult<IReadOnlyList<AgentActivityEntry>?>(
+                    Activity.TryGetValue(id.Value, out var entries) ? entries : null));
             Waker.Setup(w => w.WakeAsync(It.IsAny<SessionId>(), It.IsAny<WakeReason>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .Returns((SessionId _, WakeReason _, string text, CancellationToken _) => {
                     WakeTexts.Enqueue(text);
@@ -228,6 +238,62 @@ public sealed class SwarmServiceTests {
     }
 
     [Fact]
+    public async Task Interrupt_CapturesPartialOutput_AndPublishesInEventAndStatus() {
+        await using var h = new Harness();
+        var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
+        Assert.True(submitted.Accepted, submitted.Message);
+        await WaitUntilAsync(() => h.Spawned.Count == 1);
+        h.Activity["agent-1"] = [
+            new AgentActivityEntry { Timestamp = DateTime.UtcNow, Type = AgentActivityType.Content, Text = "已完成接口草案" },
+            new AgentActivityEntry { Timestamp = DateTime.UtcNow.AddSeconds(1), Type = AgentActivityType.Content, Text = "发现边界冲突，需回抛" }
+        ];
+
+        var interrupted = await h.Service.ControlAsync(submitted.SwarmId, new SwarmControlRequest { Action = "interrupt", All = true, Reason = "方向调整" });
+        Assert.True(interrupted.Success, interrupted.Message);
+        Assert.Contains("发现边界冲突，需回抛", interrupted.Message);
+
+        var record = await h.Service.GetAsync(submitted.SwarmId);
+        Assert.NotNull(record);
+        Assert.Equal(SwarmBeeState.Interrupted, record.Nodes[0].Status);
+        Assert.Contains("已完成接口草案", record.Nodes[0].Output);
+        Assert.Contains("回灌部分输出", record.Events.First(e => e.Kind == SwarmEventKinds.BeeInterrupted).Summary);
+        var status = await h.Service.ControlAsync(submitted.SwarmId, new SwarmControlRequest { Action = "status" });
+        Assert.Contains("发现边界冲突", status.Message);
+    }
+
+    [Fact]
+    public async Task DeliverVerification_FeedsRunningVerificationBee_AndInjectsIntoLaterPrompt() {
+        await using var h = new Harness();
+        var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code"), Node("verify", "verification", "impl")), TestSession);
+        Assert.True(submitted.Accepted, submitted.Message);
+        await WaitUntilAsync(() => h.Spawned.Count == 1);
+        h.Complete("agent-1", "impl done");
+        await WaitUntilAsync(() => h.Spawned.Count == 2);
+
+        var delivered = await h.Service.ControlAsync(submitted.SwarmId, new SwarmControlRequest {
+            Action = "deliver_verification",
+            Output = "dotnet build: 0 error(s)",
+            Success = true,
+            Commands = "dotnet build"
+        });
+        Assert.True(delivered.Success, delivered.Message);
+        Assert.Contains("（verify）", delivered.Message);
+        Assert.Contains("agent-2:<verification_delivery>", string.Join("\n", h.SentMessages));
+        Assert.Contains("dotnet build: 0 error(s)", string.Join("\n", h.SentMessages));
+        var record = await h.Service.GetAsync(submitted.SwarmId);
+        Assert.NotNull(record);
+        Assert.Single(record.VerificationDeliveries);
+        Assert.Contains(record.Events, e => e.Kind == SwarmEventKinds.VerificationDelivered);
+
+        var replaced = await h.Service.ControlAsync(submitted.SwarmId, new SwarmControlRequest { Action = "replace", NodeIds = ["verify"] });
+        Assert.True(replaced.Success, replaced.Message);
+        await WaitUntilAsync(() => h.Spawned.Count == 3);
+        Assert.Contains("dotnet build: 0 error(s)", h.Spawned[2].Prompt);
+        h.Complete("agent-3", "verify done");
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
+    }
+
+    [Fact]
     public async Task FailedBee_EmitsBeeFailedThenSwarmUnmetWithDeferredReport() {
         await using var h = new Harness();
         var submitted = await h.Service.SubmitAsync(Spec(Node("impl", "code")), TestSession);
@@ -242,6 +308,25 @@ public sealed class SwarmServiceTests {
         Assert.Contains(record.Events, e => e.Kind == SwarmEventKinds.SwarmUnmet && e.Report is not null);
         Assert.NotNull(record.Report);
         Assert.Equal(record.Spec.AcceptanceItems.Count, record.Report.DeferredItems.Count);
+    }
+
+    [Fact]
+    public async Task FailedBee_WithExplicitAcceptanceItems_DeferredReportMapsRealUnmetItems() {
+        await using var h = new Harness();
+        var spec = Spec(
+            new BeeNodeSpec { Id = "a", Objective = "实现 A", Verification = "验证 A", Variant = "search", AcceptanceItems = ["编译 0 错误"] },
+            new BeeNodeSpec { Id = "b", Objective = "实现 B", Verification = "验证 B", Variant = "search", AcceptanceItems = ["核心测试通过"] });
+        var submitted = await h.Service.SubmitAsync(spec, TestSession);
+        Assert.True(submitted.Accepted, submitted.Message);
+
+        h.Complete("agent-1", "A done");
+        h.Complete("agent-2", "B failed", success: false);
+        await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
+        var record = await h.Service.GetAsync(submitted.SwarmId);
+        Assert.NotNull(record?.Report);
+        Assert.Equal(["核心测试通过"], record.Report.DeferredItems);
+        Assert.Equal(["编译 0 错误"], record.Report.CompletedItems);
+        Assert.Contains("归因=node_mapping", record.Report.Reason);
     }
 
     [Fact]

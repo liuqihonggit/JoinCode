@@ -92,6 +92,29 @@ public sealed class SwarmFormationGuardMiddlewareTests {
     }
 
     [Fact]
+    public async Task InvokeAsync_WhenMasterSwitchOff_StillAuditsInFlightBee() {
+        var previous = Environment.GetEnvironmentVariable("JCC_SWARM_FORMATION");
+        Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION", "0");
+        try {
+            await using var mw = new SwarmFormationGuardMiddleware();
+            var ctx = new UnifiedSpawnContext {
+                Task = "bee",
+                SpawnOptions = new AgentSpawnOptions {
+                    Description = "bee",
+                    Prompt = "do",
+                    Role = AgentRole.Coordinator,
+                    Variant = ExecutorVariant.Code,
+                    SwarmContext = BeeContext()
+                }
+            };
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => mw.InvokeAsync(ctx, CountingNext(() => { }), default));
+            ex.Message.Should().Contain("[SWARM_AUDIT]");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION", previous);
+        }
+    }
+
+    [Fact]
     public async Task InvokeAsync_NonBeeSpawn_Unaffected() {
         var called = false;
         await using var mw = new SwarmFormationGuardMiddleware();

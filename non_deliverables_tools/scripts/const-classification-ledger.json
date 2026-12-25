@@ -2058,6 +2058,74 @@
     "local",
     "方法内局部常量（光标十字标记半径，仅截图标注用）"
    ]
+  },
+  "modules/abstractions/abstractions_primitives_shared/shared/TimeParameterGuard.cs": {
+   "MaxDurationMs": [
+    "long",
+    "internal",
+    "防护边界常量（时间参数上限 30 天；校验规则固定约束，防止越界值破坏计时与延迟）"
+   ],
+   "MaxPercent": [
+    "int",
+    "internal",
+    "百分比合法上限（100，参数校验固定边界）"
+   ],
+   "MinPercent": [
+    "int",
+    "internal",
+    "百分比合法下限（1，参数校验固定边界）"
+   ]
+  },
+  "modules/composition/composition/dependency_injection/core/ToolTaskBudgetConfig.cs": {
+   "AgentFallbackMs": [
+    "long",
+    "internal",
+    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
+   ],
+   "BuildFallbackMs": [
+    "long",
+    "internal",
+    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
+   ],
+   "DefaultFallbackMs": [
+    "long",
+    "internal",
+    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
+   ],
+   "OverrunMemoryFallbackMs": [
+    "long",
+    "internal",
+    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
+   ],
+   "ProcessFallbackMs": [
+    "long",
+    "internal",
+    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
+   ],
+   "ShellFallbackMs": [
+    "long",
+    "internal",
+    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
+   ],
+   "WarnPercentFallback": [
+    "int",
+    "internal",
+    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
+   ]
+  },
+  "modules/composition/composition/dependency_injection/core/ToolTaskBudgetLedger.cs": {
+   "MaxRecords": [
+    "int",
+    "internal",
+    "预算账本文件最多保留历史条数（存储裁剪内部常量，非运行期可调参数）"
+   ]
+  },
+  "modules/guard/guard_sandbox/core/SandboxManager.cs": {
+   "AutoStopGraceFallbackMs": [
+    "long",
+    "internal",
+    "沙箱超时宽限期参数非法时的安全回退默认值（实际可调值在 params-guard.yaml）"
+   ]
   }
  }
 }

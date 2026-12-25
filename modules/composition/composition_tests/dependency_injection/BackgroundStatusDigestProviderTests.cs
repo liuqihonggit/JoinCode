@@ -3,6 +3,7 @@ namespace Core.Tests.DependencyInjection;
 /// <summary>
 /// BackgroundStatusDigestProvider 测试（ADR 0198）— 四类句柄合并、去重、零句柄 null 摘要与闸门 6 探测。
 /// </summary>
+[Collection("tool-task-budget")]
 public sealed class BackgroundStatusDigestProviderTests {
     [Fact]
     public async Task BuildDigestAsync_WithoutAnyHandle_ReturnsNull() {
@@ -455,6 +456,96 @@ public sealed class BackgroundStatusDigestProviderTests {
             .Should().Be("agent_list / agent_status");
         snapshot.Running.Single(h => h.Handle == "5353").InspectHint
             .Should().BeEmpty("进程表没有稳定查询入口，不能指向查不到它的工具");
+    }
+
+    /// <summary>TASK367 — 已结束后台任务的实际运行时长落入预算账本（零运行句柄不注入摘要，但账本仍要记）。</summary>
+    [Fact]
+    public async Task BuildDigestAsync_RecordsCompletedShellTaskIntoBudgetLedger() {
+        var now = DateTime.UtcNow;
+        var registry = new Mock<ISystemActuatorRegistry>();
+        registry.Setup(r => r.ListTasksAsync(It.IsAny<CancellationToken>())).ReturnsAsync([
+            new SystemActuatorBackgroundTaskInfo {
+                TaskId = TaskId.From("local_bash_fin01"),
+                Command = "ping -n 12 127.0.0.1",
+                Status = TaskState.Completed,
+                CreatedAt = now.AddSeconds(-12),
+                StartedAt = now.AddSeconds(-12),
+                CompletedAt = now,
+                ActiveElapsed = TimeSpan.FromSeconds(12),
+            },
+        ]);
+        var ledger = ToolTaskBudgetLedger.InMemory(TimeSpan.FromHours(24));
+        var provider = new BackgroundStatusDigestProvider(shellRegistry: registry.Object, budgetLedger: ledger);
+
+        var digest = await provider.BuildDigestAsync();
+
+        digest.Should().BeNull("零运行句柄且无参数错误时摘要仍不注入");
+        ledger.TryGetRecord(ToolTaskBudgetLedger.CategoryShell, "local_bash_fin01", out var record).Should().BeTrue();
+        record!.ActualMs.Should().Be(12000);
+        record.BudgetMs.Should().Be(600000);
+        record.Overrun.Should().BeFalse("12s 未超出 shell 默认 10 分钟预算");
+    }
+
+    /// <summary>TASK367 — 上次同类超预算后，本次同类运行任务按上次实际耗时校准预算并注明校准依据。</summary>
+    [Fact]
+    public async Task BuildDigestAsync_CalibratesBudgetFromLastOverrun() {
+        var now = DateTime.UtcNow;
+        var line = new List<SystemActuatorBackgroundTaskInfo> {
+            new() {
+                TaskId = TaskId.From("local_bash_over1"),
+                Command = "ping -n 12 127.0.0.1",
+                Status = TaskState.Completed,
+                CreatedAt = now.AddMinutes(-12),
+                StartedAt = now.AddMinutes(-12),
+                CompletedAt = now,
+                ActiveElapsed = TimeSpan.FromMinutes(12),
+            },
+        };
+        var registry = new Mock<ISystemActuatorRegistry>();
+        registry.Setup(r => r.ListTasksAsync(It.IsAny<CancellationToken>())).ReturnsAsync(() => line);
+        var ledger = ToolTaskBudgetLedger.InMemory(TimeSpan.FromHours(24));
+        var provider = new BackgroundStatusDigestProvider(shellRegistry: registry.Object, budgetLedger: ledger);
+
+        (await provider.BuildDigestAsync()).Should().BeNull("首轮只有已结束任务：记账但不注入摘要");
+        ledger.TryGetLastOverrun(ToolTaskBudgetLedger.CategoryShell, out var overrun).Should().BeTrue("12m 超出 shell 默认 10m 预算，必须记为超预算");
+        overrun!.ActualMs.Should().Be(720000);
+        overrun.Overrun.Should().BeTrue();
+
+        line.Clear();
+        line.Add(new SystemActuatorBackgroundTaskInfo {
+            TaskId = TaskId.From("local_bash_run02"),
+            Command = "ping -n 40 127.0.0.1",
+            Status = TaskState.Running,
+            CreatedAt = now.AddMinutes(-11),
+            StartedAt = now.AddMinutes(-11),
+            ActiveElapsed = TimeSpan.FromMinutes(11),
+        });
+
+        var digest = await provider.BuildDigestAsync();
+
+        digest.Should().NotBeNull();
+        digest.Should().Contain("local_bash_run02");
+        digest.Should().Contain("预算 12m00s").And.Contain("按上次超时 12m00s 校准",
+            "上次超预算 12m 后，本次预算按上次实际耗时抬到 12m 并写明依据");
+        digest.Should().NotContain("超出预算 10m00s", "校准后不得再按旧的 10m 预算误报超支");
+    }
+
+    /// <summary>TASK367 — 参数为负/越界时回退默认，即使没有运行句柄也要把错误提示注入给 AI。</summary>
+    [Fact]
+    public async Task BuildDigestAsync_InvalidTimeParameter_InjectsConfigErrorWithoutHandles() {
+        JoinCode.Abstractions.Configuration.FeatureFlags.TimeParameterGuard.ResetErrors();
+        try {
+            JoinCode.Abstractions.Configuration.FeatureFlags.TimeParameterGuard.DurationMs("ToolTaskBudget.ShellMs", -5000, 600000);
+            var provider = new BackgroundStatusDigestProvider();
+
+            var digest = await provider.BuildDigestAsync();
+
+            digest.Should().NotBeNull("零句柄但有参数错误时必须注入提示，避免防护静默失效");
+            digest.Should().Contain("参数配置错误").And.Contain("ToolTaskBudget.ShellMs")
+                .And.Contain("为负值（-5000ms）").And.Contain("回退默认 600000ms");
+        } finally {
+            JoinCode.Abstractions.Configuration.FeatureFlags.TimeParameterGuard.ResetErrors();
+        }
     }
 
     /// <summary>构造一条编译队列条目 — 只填摘要关心的字段。</summary>

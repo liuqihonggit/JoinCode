@@ -34,6 +34,9 @@ parts:
   # 后台现状投影（ADR 0198）— 每轮摘要 + 闸门 6 句柄校验
   - id: service/IBackgroundStatusDigest
     type: Core.DependencyInjection.BackgroundStatusDigestProvider
+  # 后台任务预算账本（TASK367）— 记录每次实际耗时并按上次超时校准预算
+  - id: service/ToolTaskBudgetLedger
+    type: Core.DependencyInjection.ToolTaskBudgetLedger
   # 钩子失败汇聚（ADR 0216）— 只上报失败，不打开高噪声事件流
   - id: service/IHookFailureSink
     type: JoinCode.Abstractions.Hooks.HookFailureSink

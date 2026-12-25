@@ -15,7 +15,7 @@
 | [`async_primitives`](#domain-async_primitives) | 传输实现层 | 2（1 / 1） | — | `abstractions` | [params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml)（71 项） |
 | [`cognition`](#domain-cognition) | 认知核心(提示词+大脑+工具手) | 28（20 / 8） | — | `abstractions`、`generators`、`guard`、`mcp`、`services`、`storage` | [params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（212 项） |
 | [`collections`](#domain-collections) | 纯数据结构功能域 | 2（1 / 1） | — | — | — |
-| [`composition`](#domain-composition) | 应用组合(组合+斜杠+管道) | 5（3 / 2） | — | `abstractions`、`cognition`、`generators`、`guard`、`llm`、`mcp`、`perception`、`persistence`、`plugins`、`services`、`storage` | [params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml)（37 项） |
+| [`composition`](#domain-composition) | 应用组合(组合+斜杠+管道) | 5（3 / 2） | — | `abstractions`、`cognition`、`generators`、`guard`、`llm`、`mcp`、`perception`、`persistence`、`plugins`、`services`、`storage` | [params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml)（38 项） |
 | [`generators`](#domain-generators) | 源码生成器集合 | 21（18 / 3） | — | `abstractions` | — |
 | [`guard`](#domain-guard) | 安全守卫 | 13（9 / 4） | — | `abstractions`、`collections`、`generators`、`plugins` | [params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml)（69 项） |
 | [`llm`](#domain-llm) | LLM引擎+Agent+推理 | 25（21 / 4） | — | `abstractions`、`cognition`、`generators`、`mcp`、`plugins` | [params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml)（64 项） |
@@ -193,7 +193,7 @@
 - **定位**：应用组合(组合+斜杠+管道)
 - **可执行入口**：—
 - **依赖域**：`abstractions`、`cognition`、`generators`、`guard`、`llm`、`mcp`、`perception`、`persistence`、`plugins`、`services`、`storage`
-- **参数目录**：[params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml)（37 项）
+- **参数目录**：[params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml)（38 项）
 - **项目清单**：[`modules/composition/README.md`](../../modules/composition/README.md)
 
 | 工程 | 角色 | 说明 |

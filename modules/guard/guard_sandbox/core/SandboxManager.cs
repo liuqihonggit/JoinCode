@@ -5,6 +5,17 @@
 /// 沙箱管理器 — 管理多个沙箱提供器,提供沙箱进入/退出/切换/降级/执行等生命周期能力
 /// </summary>
 public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDisposable {
+    private const long AutoStopGraceFallbackMs = 60000;
+
+    /// <summary>
+    /// 超时后等待 AI 决策的宽限期（TASK366 / TASK367）— 经 <see cref="TimeParameterGuard"/> 校验：
+    /// 负数/超限回退安全默认值并登记错误提示 AI，避免负值让 <c>Task.Delay</c> 直接抛异常而失去兜底。
+    /// </summary>
+    private static readonly TimeSpan AutoStopGrace = TimeParameterGuard.DurationMs(
+        "SandboxTimeoutGuard.AutoStopGraceMs",
+        FeatureFlagCatalog.GetLong("SandboxTimeoutGuard.AutoStopGraceMs"),
+        AutoStopGraceFallbackMs);
+
     private volatile ImmutableHamT<SandboxType, ISandboxProvider> _providers = ImmutableHamT<SandboxType, ISandboxProvider>.Empty;
     private readonly SandboxLifecycleActor _lifecycleActor;
     private readonly ILogger<SandboxManager>? _logger;
@@ -34,7 +45,10 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
         _lifecycleActor = new SandboxLifecycleActor(_providers, _fallbackOrder, _logger);
 
         _logger?.LogInformation("[SandboxManager] 可用沙箱类型: {Types}", string.Join(", ", _providers.Keys.Select(k => k.ToValue())));
-        Diag.WriteLine($"[SANDBOX-TIMEOUT-GUARD] master={JccFeatureFlags.SandboxTimeoutGuardEnabled} autoStop={JccFeatureFlags.SandboxTimeoutAutoStopEnabled} graceMs={FeatureFlagCatalog.GetTimeSpan("SandboxTimeoutGuard.AutoStopGraceMs").TotalMilliseconds:0}");
+        var guardErrors = TimeParameterGuard.GetErrors().Where(static e => e.Contains("SandboxTimeoutGuard", StringComparison.Ordinal)).ToArray();
+        if (guardErrors.Length > 0)
+            Diag.WriteLine($"[SANDBOX-TIMEOUT-GUARD] 参数非法已回退默认值：{string.Join("；", guardErrors)}");
+        Diag.WriteLine($"[SANDBOX-TIMEOUT-GUARD] master={JccFeatureFlags.SandboxTimeoutGuardEnabled} autoStop={JccFeatureFlags.SandboxTimeoutAutoStopEnabled} graceMs={AutoStopGrace.TotalMilliseconds:0}");
     }
 
     /// <summary>沙箱提供器链在 profile 中的消费点 ID（contract: provider）。</summary>
@@ -464,7 +478,7 @@ public sealed partial class SandboxManager : ServiceEntity, ISandboxManager, IDi
         }
 
         var generation = execution.DecisionGeneration;
-        var grace = FeatureFlagCatalog.GetTimeSpan("SandboxTimeoutGuard.AutoStopGraceMs");
+        var grace = AutoStopGrace;
         _ = FireAndForgetTask<Unit>.Run(async ct => {
             await Task.Delay(grace, ct).ConfigureAwait(false);
             if (!_activeExecutions.TryGetValue(executionId, out var current)

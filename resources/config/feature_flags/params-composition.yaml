@@ -263,3 +263,10 @@ parameters:
     fail_safe: true
     group: composition
     description: "后台任务已用预算达到该百分比即注入软提示（默认 80；TASK366）"
+  - key: ToolTaskBudget.OverrunMemoryMs
+    env: JCC_PARAM_TOOL_TASK_BUDGET_OVERRUN_MEMORY_MS
+    type: long
+    default: 86400000
+    fail_safe: true
+    group: composition
+    description: "上次超预算校准预算的有效期（默认 24 小时；过期不再据上次超时抬高预算，TASK367）"

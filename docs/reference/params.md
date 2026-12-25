@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **57** / 阈值 **6** / 参数 **1191** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **57** / 阈值 **6** / 参数 **1192** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -14,7 +14,7 @@
 | `apps` | 87 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
 | `cognition` | 212 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
-| `composition` | 37 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
+| `composition` | 38 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 69 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 64 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
 | `mcp` | 53 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
@@ -796,7 +796,7 @@
 | `WriteNotifyNode.WaitTimeout1Ms` | 5000 | `JCC_PARAM_WRITE_NOTIFY_NODE_WAIT_TIMEOUT1_MS` | WriteNotifyNode WaitTimeout（时长；默认 5 秒） |
 | `WriteNotifyNode.WaitTimeoutMs` | 10000 | `JCC_PARAM_WRITE_NOTIFY_NODE_WAIT_TIMEOUT_MS` | WriteNotifyNode WaitTimeout（时长；默认 10 秒） |
 
-### composition（37）
+### composition（38）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -831,6 +831,7 @@
 | `ToolTaskBudget.AgentMs` | 1800000 | `JCC_PARAM_TOOL_TASK_BUDGET_AGENT_MS` | 后台子代理运行时长预算（默认 30 分钟，活跃时长口径；TASK366） |
 | `ToolTaskBudget.BuildMs` | 600000 | `JCC_PARAM_TOOL_TASK_BUDGET_BUILD_MS` | 编译队列运行时长预算（默认 10 分钟，活跃时长口径；TASK366） |
 | `ToolTaskBudget.DefaultMs` | 300000 | `JCC_PARAM_TOOL_TASK_BUDGET_DEFAULT_MS` | 托管工具任务运行时长预算（默认 5 分钟，活跃时长口径；TASK366） |
+| `ToolTaskBudget.OverrunMemoryMs` | 86400000 | `JCC_PARAM_TOOL_TASK_BUDGET_OVERRUN_MEMORY_MS` | 上次超预算校准预算的有效期（默认 24 小时；过期不再据上次超时抬高预算，TASK367） |
 | `ToolTaskBudget.ProcessMs` | 600000 | `JCC_PARAM_TOOL_TASK_BUDGET_PROCESS_MS` | 运行中进程运行时长预算（默认 10 分钟，活跃时长口径；TASK366） |
 | `ToolTaskBudget.ShellMs` | 600000 | `JCC_PARAM_TOOL_TASK_BUDGET_SHELL_MS` | shell 后台任务运行时长预算（默认 10 分钟，活跃时长口径；TASK366） |
 | `ToolTaskBudget.WarnPercent` | 80 | `JCC_PARAM_TOOL_TASK_BUDGET_WARN_PERCENT` | 后台任务已用预算达到该百分比即注入软提示（默认 80；TASK366） |

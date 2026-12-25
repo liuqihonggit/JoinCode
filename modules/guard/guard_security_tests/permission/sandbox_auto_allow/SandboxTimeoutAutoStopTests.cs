@@ -3,6 +3,7 @@ namespace Guard.Tests.Security.Sandbox;
 /// <summary>
 /// TASK366：沙箱超时兜底 — 超时后宽限期到期无人决策自动终止；AI 决策（wait/stop）令定时器作废；总开关关闭回退旧语义。
 /// </summary>
+[Collection("sandbox-timeout-guard")]
 public sealed class SandboxTimeoutAutoStopTests : IDisposable {
     private const string GraceEnv = "JCC_PARAM_SANDBOX_TIMEOUT_GUARD_AUTO_STOP_GRACE_MS";
     private const string MasterEnv = "JCC_SANDBOX_TIMEOUT_GUARD";

@@ -5,7 +5,7 @@
 > 本文件由 `non_deliverables_tools/scripts/Sync-CatalogDocs.py` 生成，CI 会校验是否过期。
 
 <!-- BEGIN GENERATED: prompts -->
-共 91 个提示词。
+共 92 个提示词。
 
 | name | kind | category | params | triggers | 文件 |
 |---|---|---|---|---|---|
@@ -37,6 +37,7 @@
 | `external_rules` | section | rules | - | - | [sections/rules/external_rules.yml](sections/rules/external_rules.yml) |
 | `fact_inquiry` | section | system | - | 21 kw | [sections/system/fact_inquiry.yml](sections/system/fact_inquiry.yml) |
 | `feedback` | section | workflow | issues_explainer, feedback_channel, product_name | - | [sections/workflow/feedback.yml](sections/workflow/feedback.yml) |
+| `formation` | section | swarm | - | - | [sections/swarm/formation.yml](sections/swarm/formation.yml) |
 | `git_worktree` | section | domain | - | - | [sections/domain/git_worktree.yml](sections/domain/git_worktree.yml) |
 | `glob_rules` | section | rules | description | - | [sections/rules/glob_rules.yml](sections/rules/glob_rules.yml) |
 | `goal_driven` | section | domain | - | - | [sections/domain/goal_driven.yml](sections/domain/goal_driven.yml) |
@@ -84,7 +85,7 @@
 | `code_analysis` | template | skill | - | - | [templates/skill/code_analysis.yml](templates/skill/code_analysis.yml) |
 | `code_generation` | template | skill | - | - | [templates/skill/code_generation.yml](templates/skill/code_generation.yml) |
 | `compact` | template | memory | file_read_tool, bash_tool, grep_tool, glob_tool, file_edit_tool, file_write_tool, detailed_analysis, custom_instructions, formatted_summary, transcript_path | - | [templates/memory/compact.yml](templates/memory/compact.yml) |
-| `continuation` | template | goal | objective, constraints, budget_lines, evaluator_reason, elapsed_seconds, tokens_used, token_budget, turns_completed, avg_seconds_per_turn, formatted_duration, goal_id, verification, round_number, stagnation_alert, root_objective, node_id, node_title, upstream_results | - | [templates/goal/continuation.yml](templates/goal/continuation.yml) |
+| `continuation` | template | goal | objective, constraints, budget_lines, evaluator_reason, elapsed_seconds, tokens_used, token_budget, turns_completed, avg_seconds_per_turn, formatted_duration, goal_id, verification, round_number, stagnation_alert, swarm_id, batch, node_id, variant, scope_items, acceptance_items, out_of_scope, allowed_paths, forbidden_paths, project, docs, previous_attempt | - | [templates/goal/continuation.yml](templates/goal/continuation.yml) |
 | `dream_consolidation` | template | dream | memory_root, dir_exists_guidance, transcript_dir, entrypoint_name, max_entrypoint_lines, extra, meta_current_memory, meta_current_chars, meta_max_chars, session_count, session_excerpts | - | [templates/dream/dream_consolidation.yml](templates/dream/dream_consolidation.yml) |
 | `extract_memories` | template | memory | opener, auto_only_intro, combined_intro, types_section, what_not_to_save, combined_extra_rule, how_to_save, new_message_count, existing_memories, existing_manifest, file_read_tool, file_edit_tool, file_write_tool, grep_tool, glob_tool, bash_tool, agent_tool, frontmatter_example, meta_current_content, meta_current_chars, meta_max_chars, meta_write_tool, topic_new_message_count, topic_index_path, topic_dir, topic_index_content, topic_index_chars, topic_max_chars, topic_manifest, topic_write_tool, topic_archive_tool | - | [templates/memory/extract_memories.yml](templates/memory/extract_memories.yml) |
 | `magic_docs` | template | memory | doc_path, doc_contents, doc_title, file_edit_tool, custom_instructions_section, custom_instructions | - | [templates/memory/magic_docs.yml](templates/memory/magic_docs.yml) |

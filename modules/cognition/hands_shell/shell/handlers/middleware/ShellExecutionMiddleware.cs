@@ -34,7 +34,9 @@ public sealed partial class ShellExecutionMiddleware : ServiceEntity, IShellMidd
 
     /// <inheritdoc />
     public async Task InvokeAsync(ShellPipelineContext context, MiddlewareDelegate<ShellPipelineContext> next, CancellationToken ct) {
-        var shouldAutoBackground = context.AutoBackground != false
+        // 全前台（ADR 0253）：auto_background 参数一并忽略，不自动转后台。
+        var shouldAutoBackground = !JccExecutionMode.ForegroundTools
+            && context.AutoBackground != false
             && SystemActuatorBackgroundConstants.IsAutoBackgroundAllowed(context.Command);
         var sandboxDecision = ShellSandboxPolicy.Resolve(
             context.Command, context.DangerouslyDisableSandbox, _workflowConfig?.Value, _sandboxManager, context.WorkingDirectory);

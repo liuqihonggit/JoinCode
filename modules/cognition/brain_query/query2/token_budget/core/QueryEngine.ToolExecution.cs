@@ -137,7 +137,9 @@ public sealed partial class QueryEngine {
 
         // 控制面必须保持前台：tool_task_* 是查询/取消后台任务的唯一入口，不能自己再被后台化。
         // 权限需要确认时也走前台，先完成确认；权限已放行的工具继续走后台。
-        if (resolution.Execution is ToolExecutionClass.Control
+        // 全前台方案（ADR 0253）：所有业务工具同步等待真实结果，不创建托管任务、不返回 task_id。
+        if (_allForegroundTools
+            || resolution.Execution is ToolExecutionClass.Control
             || preflight.NeedsConfirmation
             || (!_allBackground && resolution.Execution is ToolExecutionClass.Sync)) {
             if (lifecycle is null)
@@ -238,7 +240,8 @@ public sealed partial class QueryEngine {
     /// </summary>
     private async Task<PermissionPreflight> PrecheckPermissionAsync(
         ToolCallRequest request, ToolExecutionResolution resolution, CancellationToken cancellationToken) {
-        if (!_allBackground || resolution.Execution is ToolExecutionClass.Control || _permissionManager is null)
+        // 全前台（ADR 0253）：不走「后台准入前预检」，直接由网关既有确认管道处理权限。
+        if (!_allBackground || _allForegroundTools || resolution.Execution is ToolExecutionClass.Control || _permissionManager is null)
             return new PermissionPreflight(null, false);
 
         var permission = await _permissionManager.CheckPermissionAsync(

@@ -70,6 +70,15 @@ public static class JccFeatureFlags {
     /// <summary>所有业务工具后台启动启用（默认启用，显式假值才关闭；控制面除外，ADR 0221）。</summary>
     public static bool AllBackgroundEnabled => IsEnabled(JccFeatureFlag.AllBackground);
 
+    /// <summary>全前台执行方案总开关（默认关闭；与 AllBackground 互为 AB 实验臂，ADR 0253）。</summary>
+    public static bool AllForegroundEnabled => IsEnabled(JccFeatureFlag.AllForeground);
+
+    /// <summary>全前台-工具域子开关（挂在 AllForeground 下，默认启用；关闭回退 AllBackground 分流，ADR 0253）。</summary>
+    public static bool AllForegroundToolsEnabled => IsEnabled(JccFeatureFlag.AllForegroundTools);
+
+    /// <summary>全前台-子代理域子开关（挂在 AllForeground 下，默认启用；关闭回退子代理默认后台，ADR 0253）。</summary>
+    public static bool AllForegroundSubagentsEnabled => IsEnabled(JccFeatureFlag.AllForegroundSubagents);
+
     /// <summary>长任务每小时自检泵送启用（默认启用，显式假值才关闭；ADR 0223）。</summary>
     public static bool LongTaskPumpEnabled => IsEnabled(JccFeatureFlag.LongTaskPump);
 

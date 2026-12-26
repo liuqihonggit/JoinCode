@@ -69,7 +69,11 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
         }
 
         // 优先走 teammate 路径（支持 Interrupt 中断 + idle 恢复，对齐 TS 原版 inProcessRunner）
-        if (_teammateExecutor is not null) {
+        // ADR 0253：全前台子代理域开启且 fork 管理器可用时跳过 teammate（其连续模式恒异步），改走 fork 同步路径。
+        var allForeground = JccExecutionMode.ForegroundSubagents;
+        if (_teammateExecutor is not null && !(allForeground && _forkManager is not null)) {
+            if (allForeground)
+                Diag.WriteLine("[ALL-FOREGROUND] WARN 全前台但 IForkSubAgentManager 不可用，teammate 路径保持异步");
             await ExecuteTeammatePathAsync(context, ct).ConfigureAwait(false);
             return;
         }
@@ -143,6 +147,8 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
 
         var sessionId = ResolveSessionId();
         var parentCacheSafeParams = _subAgentContextAccessor.Current?.CacheSafeParams;
+        // ADR 0253：全前台子代理域 → 同步 fork（ForkExecutionMiddleware 同步分支跑完后返回终稿）。
+        var allForeground = JccExecutionMode.ForegroundSubagents;
 
         var forkOptions = new ForkOptions {
             ParentSessionId = sessionId,
@@ -151,7 +157,7 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
             ShareContext = true,
             // 后台 fork 继承父代理工具池，但禁止交互工具 ask/confirm（父表可能含）
             UseExactTools = true,
-            RunInBackground = true,
+            RunInBackground = !allForeground,
             PermissionMode = BackgroundExecutionPolicy.Mode,
             AllowedTools = [],
             DeniedTools = [.. BackgroundExecutionPolicy.DeniedTools],
@@ -172,6 +178,11 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
                 role: AgentRole.Coordinator.ToValue()));
 
         var response = new StringBuilder();
+        if (allForeground) {
+            CompleteForegroundFork(context, result);
+            return;
+        }
+
         response.AppendLine("Fork sub-agent launched");
         response.AppendLine($"ForkID: {result.ForkId}");
         response.AppendLine($"Instructions: {context.Prompt}");
@@ -183,6 +194,18 @@ public sealed partial class AgentForkMiddleware : ServiceEntity, IAgentToolMiddl
         ToolTelemetryHelper.RecordToolCount(_telemetryService, "agent.handler.count", "fork", true);
         context.ForkResult = ToolResultBuilder.Success()
             .WithText(response.ToString())
+            .Build();
+        context.Result = context.ForkResult;
+    }
+
+    /// <summary>ADR 0253：全前台 fork 直接返回终稿；失败态返回错误结果并带原因。</summary>
+    /// <param name="context">Agent 工具上下文。</param>
+    /// <param name="result">同步 fork 结果。</param>
+    private void CompleteForegroundFork(AgentToolContext context, ForkResult result) {
+        var succeeded = result.State is ForkState.Completed or ForkState.Merged;
+        ToolTelemetryHelper.RecordToolCount(_telemetryService, "agent.handler.count", "fork", succeeded);
+        context.ForkResult = (succeeded ? ToolResultBuilder.Success() : ToolResultBuilder.Error())
+            .WithText(result.Result ?? string.Empty)
             .Build();
         context.Result = context.ForkResult;
     }

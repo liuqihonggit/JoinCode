@@ -141,12 +141,16 @@ public sealed class QueryEngineExecutionClassTests {
     private static QueryEngine CreateEngine(
         IQueryService queryService, Mock<IToolRegistry> registry, IServiceProvider provider, bool allBackground = false,
         IToolPermissionManager? permissionManager = null, QueryEngineConfig? config = null,
-        IToolExecutionGateway? toolExecutionGateway = null) {
+        IToolExecutionGateway? toolExecutionGateway = null, bool allForeground = false, bool allForegroundTools = true) {
         var kernel = new Mock<IChatClient>();
         kernel.Setup(k => k.GetChatCompletionService()).Returns(queryService);
-        var flagEnv = JoinCode.Abstractions.Configuration.FeatureFlags.FeatureFlagCatalog.Default
-            .Flags[nameof(JoinCode.Abstractions.Configuration.FeatureFlags.JccFeatureFlag.AllBackground)].Env;
+        var flags = JoinCode.Abstractions.Configuration.FeatureFlags.FeatureFlagCatalog.Default.Flags;
+        var flagEnv = flags[nameof(JoinCode.Abstractions.Configuration.FeatureFlags.JccFeatureFlag.AllBackground)].Env;
         using var env = EnvVarScope.Set(flagEnv, allBackground ? "1" : "0");
+        if (allForeground) {
+            env.Add(flags[nameof(JoinCode.Abstractions.Configuration.FeatureFlags.JccFeatureFlag.AllForeground)].Env, "1")
+               .Add(flags[nameof(JoinCode.Abstractions.Configuration.FeatureFlags.JccFeatureFlag.AllForegroundTools)].Env, allForegroundTools ? "1" : "0");
+        }
         return new QueryEngine(
             kernel.Object,
             registry.Object,
@@ -449,6 +453,45 @@ public sealed class QueryEngineExecutionClassTests {
         Assert.Equal("read ok", result.GetFirstText());
         Assert.Equal(ToolResultState.Completed, result.State);
         Assert.Equal(0, fakeHost.StartCount);
+    }
+
+    /// <summary>全前台（ADR 0253）：backend 登记的工具也走前台同步等待 —— 不启动托管、不返回 task_id；且压过 AllBackground=true。</summary>
+    [Fact]
+    public async Task AllForeground_BackendTool_RunsForegroundWithoutHost() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .ReturnsAsync(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "done inline" }] });
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost), allBackground: true, allForeground: true);
+        var result = await RunSingleToolAsync(engine, "long_backend");
+
+        Assert.Equal(ToolResultState.Completed, result.State);
+        Assert.Equal("done inline", result.GetFirstText());
+        Assert.Null(result.BackgroundTaskId);
+        Assert.Equal(0, fakeHost.StartCount);
+    }
+
+    /// <summary>全前台子开关关闭（ADR 0253 消融臂）：总开关开着也回退 AllBackground 托管分流。</summary>
+    [Fact]
+    public async Task AllForeground_ToolsSwitchOff_KeepsBackgroundOffload() {
+        using var fakeHost = new FakeToolTaskHost();
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.ExecuteToolAsync(
+                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                FakeToolTaskHost.BlockingExecution(ct));
+
+        await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
+            new PolicyProvider(CustomPolicy(), fakeHost), allBackground: true, allForeground: true, allForegroundTools: false);
+        var result = await RunSingleToolAsync(engine, "long_backend");
+
+        Assert.Equal(ToolResultState.Pending, result.State);
+        Assert.NotNull(result.BackgroundTaskId);
+        Assert.Equal(1, fakeHost.StartCount);
+        fakeHost.CancelAll();
     }
 
     [Fact]

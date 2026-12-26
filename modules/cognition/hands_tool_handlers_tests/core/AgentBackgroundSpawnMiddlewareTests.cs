@@ -68,6 +68,24 @@ public sealed class AgentBackgroundSpawnMiddlewareTests {
         spawnOptions.RunInBackground.Should().BeFalse();
     }
 
+    /// <summary>全前台子代理域（ADR 0253）：总开关打开时强制前台，连显式 run_in_background=true 也交后续流式中间件。</summary>
+    [Fact]
+    public async Task AllForeground_ForcesForeground_EvenWhenExplicitBackground() {
+        var envName = JoinCode.Abstractions.Configuration.FeatureFlags.FeatureFlagCatalog.Default
+            .Flags[nameof(JoinCode.Abstractions.Configuration.FeatureFlags.JccFeatureFlag.AllForeground)].Env;
+        using var scope = EnvVarScope.Set(envName, "1");
+        var harness = CreateSut(completed: true);
+        var context = CreateContext(runInBackground: true);
+        var nextInvoked = false;
+
+        await harness.Sut.InvokeAsync(context, (_, _) => { nextInvoked = true; return Task.CompletedTask; }, CancellationToken.None);
+
+        nextInvoked.Should().BeTrue("全前台子代理域应交给后续流式中间件同步执行");
+        harness.Spawns.Should().BeEmpty("全前台下不得再走后台 spawn");
+        var spawnOptions = context.SpawnOptions ?? throw new InvalidOperationException("全前台路径必须把 spawnOptions 交给后续中间件");
+        spawnOptions.RunInBackground.Should().BeFalse();
+    }
+
     /// <summary>默认后台不得顺手收窄工具域 — 只拒绝交互工具，否则 git 等父代理工具会凭空消失</summary>
     [Fact]
     public async Task Default_Background_Should_Not_Narrow_Tool_Set() {

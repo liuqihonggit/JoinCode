@@ -18,6 +18,8 @@ internal sealed class ReplBridgeDeps {
     public IStreamingMarkdownProjector? StreamingProjector { get; init; }
     /// <summary>issue 引用 owner/repo 上下文。</summary>
     public string? IssueOwnerRepo { get; init; }
+    /// <summary>工作区根目录（用于识别 AI 回复中可点击的文件路径）。</summary>
+    public string? WorkspaceRoot { get; init; }
     /// <summary>令牌用量记账器。</summary>
     public TokenUsageTracker? TokenUsageTracker { get; init; }
     /// <summary>终端尺寸源。</summary>

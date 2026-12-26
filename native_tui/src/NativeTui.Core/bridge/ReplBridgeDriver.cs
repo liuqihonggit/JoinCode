@@ -92,7 +92,8 @@ public sealed class ReplBridgeDriver
         string? issueOwnerRepo = null,
         int shellTimeoutSeconds = 120,
         bool allowStreamingText = true,
-        Action<bool>? onAuthSettled = null)
+        Action<bool>? onAuthSettled = null,
+        string? workspaceRoot = null)
     {
         _deps = new ReplBridgeDeps {
             View = view,
@@ -105,6 +106,7 @@ public sealed class ReplBridgeDriver
             IssueOwnerRepo = issueOwnerRepo,
             TokenUsageTracker = tokenUsageTracker,
             SizeSource = sizeSource,
+            WorkspaceRoot = workspaceRoot,
         };
         _state = new ReplBridgeState {
             ShellTimeoutSeconds = shellTimeoutSeconds,
@@ -329,7 +331,7 @@ public sealed class ReplBridgeDriver
             return;
         }
         ReplaceStreamingWithFinal(markdown is not null
-            ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _deps.IssueOwnerRepo), _deps.CodeHighlighter, thinkingDurationMs, thinkingContent, messageId, thinkingRedacted)
+            ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _deps.IssueOwnerRepo), _deps.CodeHighlighter, thinkingDurationMs, thinkingContent, messageId, thinkingRedacted, _deps.WorkspaceRoot)
             : new AssistantMessageItem(text, thinkingDurationMs, thinkingContent, messageId, thinkingRedacted));
     }
 
@@ -711,7 +713,7 @@ public sealed class ReplBridgeDriver
         _state.BufferedSegment.Clear();
         var markdown = ProjectStreamedMarkdown(text);
         IScrollItem item = markdown is not null
-            ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _deps.IssueOwnerRepo), _deps.CodeHighlighter)
+            ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _deps.IssueOwnerRepo), _deps.CodeHighlighter, workspaceRoot: _deps.WorkspaceRoot)
             : new AssistantMessageItem(text);
         AddMessage(item);
         _state.TurnSegments.Add(item);
@@ -732,7 +734,7 @@ public sealed class ReplBridgeDriver
         var text = _state.StreamingItem.Text;
         var markdown = ProjectStreamedMarkdown(text);
         IScrollItem final = markdown is not null
-            ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _deps.IssueOwnerRepo), _deps.CodeHighlighter)
+            ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _deps.IssueOwnerRepo), _deps.CodeHighlighter, workspaceRoot: _deps.WorkspaceRoot)
             : new AssistantMessageItem(text);
         ReplaceStreamingWithFinal(final);
         if (partOfTurnBody) {

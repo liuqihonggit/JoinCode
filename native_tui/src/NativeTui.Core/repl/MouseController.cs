@@ -227,7 +227,7 @@ internal sealed class MouseController(ReplShell host) {
 
     private bool TryDispatchLinkClick(int screenRow, int col)
     {
-        if (host._callbacks.OpenUrl is not { } openUrl || host._screenBuffers.Front is not { } front)
+        if (host._screenBuffers.Front is not { } front)
         {
             return false;
         }
@@ -236,12 +236,30 @@ internal sealed class MouseController(ReplShell host) {
         for (var i = 0; i < links.Count; i++)
         {
             var span = links[i];
-            if (col >= span.StartCol && col < span.EndCol
-                && (span.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-                    || span.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+            if (col < span.StartCol || col >= span.EndCol)
             {
-                openUrl(span.Url);
-                return true;
+                continue;
+            }
+
+            if (span.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                || span.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                if (host._callbacks.OpenUrl is { } openUrl)
+                {
+                    openUrl(span.Url);
+                    return true;
+                }
+            }
+            else if (span.Url.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+            {
+                var target = span.Url["file://".Length..];
+                var hash = target.IndexOf('#');
+                if (hash >= 0) target = target[..hash];
+                if (host._callbacks.OpenFile is { } openFile)
+                {
+                    openFile(target);
+                    return true;
+                }
             }
         }
 

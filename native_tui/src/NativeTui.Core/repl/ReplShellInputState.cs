@@ -41,6 +41,9 @@ internal sealed class ReplCallbacks {
     /// <summary>打开外部链接（点击 AI 回复中的超链接）。</summary>
     public Action<string>? OpenUrl { get; set; }
 
+    /// <summary>在外部编辑器中打开工作区文件（点击 AI 回复中的文件路径）。</summary>
+    public Action<string>? OpenFile { get; set; }
+
     /// <summary>从文件加载图片附件。</summary>
     public Func<string, ImageAttachment?>? LoadImageFromFile { get; set; }
 

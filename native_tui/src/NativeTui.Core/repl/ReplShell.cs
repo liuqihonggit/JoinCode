@@ -594,6 +594,7 @@ public sealed partial class ReplShell
         _hostState.SearchSource = options.SearchSource;
         _callbacks.CopySelection = options.CopySelection;
         _callbacks.OpenUrl = options.OpenUrl;
+        _callbacks.OpenFile = options.OpenFile;
         _callbacks.LoadImageFromFile = options.LoadImageFromFile;
         _callbacks.GitignorePredicate = options.GitignorePredicate;
         _callbacks.ReadClipboardImage = options.ReadClipboardImage;
@@ -615,7 +616,7 @@ public sealed partial class ReplShell
 
     private void InitializeControllers(ReplShellOptions options, bool streamingAllowed)
     {
-        _driver = new ReplBridgeDriver(_collab.View, _collab.Spinner, _banner, BeginPermissionRequest, options.CodeHighlighter, _collab.TokenUsage, _sizeSource, options.StreamingProjector, options.IssueOwnerRepo, options.ShellTimeoutSeconds, allowStreamingText: streamingAllowed, onAuthSettled: options.OnAuthSettled);
+        _driver = new ReplBridgeDriver(_collab.View, _collab.Spinner, _banner, BeginPermissionRequest, options.CodeHighlighter, _collab.TokenUsage, _sizeSource, options.StreamingProjector, options.IssueOwnerRepo, options.ShellTimeoutSeconds, allowStreamingText: streamingAllowed, onAuthSettled: options.OnAuthSettled, workspaceRoot: options.WorkspaceRoot);
         _mouse = new MouseController(this);
         _render = new RenderController(this);
         _inputCtrl = new InputController(this);

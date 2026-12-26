@@ -348,7 +348,7 @@ public static class Program {
         List<(string Text, StartupLineKind Kind)> startupLines, List<ConsoleKeyInfo> earlyKeys) {
         var issueOwnerRepo = await ResolveIssueOwnerRepoAsync().ConfigureAwait(false);
         var highlighter = Environment.GetEnvironmentVariable("JCC_NO_SYNTAX_HIGHLIGHT") is null ? new TextMateCodeHighlighter(dark: true) : null;
-        var shell = new ReplShell(engine: lazyEngine, banner: banner, output: tuiOutput, new ReplShellOptions { Commands = null, Keybindings = keybindingLoad.Profile, InputPump = inputPump, TerminalStatus = terminalStatus, AlternateScreen = new AlternateScreenController(tuiOutput.Write), Clipboard = text => refs.Clipboard?.Invoke(text), CopySelection = text => refs.CopySelection?.Invoke(text), OnStopTask = (kind, taskId) => refs.OnStopTask?.Invoke(kind, taskId), OnAuthSettled = refs.OnAuthSettled, SaveThemeAsync = name => refs.SaveThemeAsync?.Invoke(name) ?? Task.CompletedTask, StatusLineModelProvider = () => refs.StatusLineModelProvider?.Invoke(), GitignorePredicate = path => refs.GitignorePredicate?.Invoke(path) ?? false, LaunchExternalEditor = text => ExternalEditorLauncher.EditAsync(text), SaveExportAsync = text => SaveConversationExportAsync(text), SearchSource = new RipgrepSearcher(), LoadImageFromFile = LoadImageFromFile, ReadClipboardImage = ReadClipboardImage, WheelBaseLines = WheelSpeedTracker.ParseScrollSpeedBase(
+        var shell = new ReplShell(engine: lazyEngine, banner: banner, output: tuiOutput, new ReplShellOptions { Commands = null, Keybindings = keybindingLoad.Profile, InputPump = inputPump, TerminalStatus = terminalStatus, AlternateScreen = new AlternateScreenController(tuiOutput.Write), Clipboard = text => refs.Clipboard?.Invoke(text), CopySelection = text => refs.CopySelection?.Invoke(text), OpenUrl = OpenUrlInBrowser, OnStopTask = (kind, taskId) => refs.OnStopTask?.Invoke(kind, taskId), OnAuthSettled = refs.OnAuthSettled, SaveThemeAsync = name => refs.SaveThemeAsync?.Invoke(name) ?? Task.CompletedTask, StatusLineModelProvider = () => refs.StatusLineModelProvider?.Invoke(), GitignorePredicate = path => refs.GitignorePredicate?.Invoke(path) ?? false, LaunchExternalEditor = text => ExternalEditorLauncher.EditAsync(text), SaveExportAsync = text => SaveConversationExportAsync(text), SearchSource = new RipgrepSearcher(), LoadImageFromFile = LoadImageFromFile, ReadClipboardImage = ReadClipboardImage, WheelBaseLines = WheelSpeedTracker.ParseScrollSpeedBase(
                 Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")), IssueOwnerRepo = issueOwnerRepo, ShellTimeoutSeconds = 120, WorkspaceRoot = Environment.CurrentDirectory, KittyKeyboard = kittyKeyboard, CodeHighlighter = highlighter, StreamingProjector = new StreamingMarkdownProjector() });
         foreach (var (line, kind) in startupLines) {
             shell.AddStartupLine(line, kind);
@@ -426,6 +426,18 @@ public static class Program {
         return new TerminalStatusCoordinator(
             tuiOutput, titleTracker, tabStatusEnabled,
             progressEnabled: TerminalCapabilities.IsProgressReportingAvailable());
+    }
+
+    private static void OpenUrlInBrowser(string url) {
+        if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            && !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) {
+            return;
+        }
+        try {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or PlatformNotSupportedException) {
+            Diag.WriteLine($"[NativeTui.Host] 打开链接失败 ({url}): {ex.Message}");
+        }
     }
 
     private static void ReportEngineStartupFailure(LazyEngine engine, string failure) {

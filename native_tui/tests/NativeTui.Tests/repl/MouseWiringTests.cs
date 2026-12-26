@@ -24,13 +24,14 @@ public sealed class MouseWiringTests
         public readonly FakeReplEngine Engine = new();
         public readonly StringWriter Output = new();
         public readonly List<string> Copies = [];
+        public readonly List<string> OpenedUrls = [];
         public readonly SelectionState Selection = new(static () => 0);
         public ReplShell Shell = null!;
 
         public static Harness Create(bool inline = true, IReadOnlyList<IScrollItem>? seeds = null)
         {
             var harness = new Harness();
-            harness.Shell = new ReplShell(harness.Engine, new BannerItem("1.0.0", "test-model", "按量计费", "/tmp"), harness.Output, new ReplShellOptions { Inline = inline, SizeSource = new FakeTerminalSizeSource(80, 24), SeedMessages = seeds, Selection = harness.Selection, CopySelection = harness.Copies.Add });
+            harness.Shell = new ReplShell(harness.Engine, new BannerItem("1.0.0", "test-model", "按量计费", "/tmp"), harness.Output, new ReplShellOptions { Inline = inline, SizeSource = new FakeTerminalSizeSource(80, 24), SeedMessages = seeds, Selection = harness.Selection, CopySelection = harness.Copies.Add, OpenUrl = harness.OpenedUrls.Add });
             harness.Shell.SeedContent();
             return harness;
         }
@@ -239,6 +240,76 @@ public sealed class MouseWiringTests
 
         Assert.False(harness.Selection.HasSelection);
         Assert.Empty(harness.Copies);
+    }
+
+    /// <summary>回归：点击 Markdown 回复中的超链接触发 OpenUrl，且 JCC_NO_CLICK_EXPAND=1 时关闭。</summary>
+    [Fact]
+    public void ClickLink_InvokesOpenUrl_AndRespectsClickExpandSwitch()
+    {
+        var prev = Environment.GetEnvironmentVariable("JCC_NO_CLICK_EXPAND");
+        try {
+            Environment.SetEnvironmentVariable("JCC_NO_CLICK_EXPAND", null);
+            var doc = new MarkdownDocument([
+                new MarkdownParagraph([new MarkdownSegment("项目文档", MarkdownStyle.Link, "https://github.com/")]),
+            ]);
+            var harness = Harness.Create(seeds: [new MarkdownMessageItem(doc)]);
+            harness.Shell.RenderAndFlush();
+            var (row, col) = LocateWord(harness.Shell.FrontBuffer!, "项目");
+
+            harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.Press, MouseButton.Left, col, row));
+            Assert.Equal(["https://github.com/"], harness.OpenedUrls);
+
+            Environment.SetEnvironmentVariable("JCC_NO_CLICK_EXPAND", "1");
+            harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.Press, MouseButton.Left, col, row));
+            Assert.Single(harness.OpenedUrls);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_NO_CLICK_EXPAND", prev);
+        }
+    }
+
+    /// <summary>回归：点击工具调用行原地展开/收起紧随其后的工具结果块。</summary>
+    [Fact]
+    public void ClickToolCall_TogglesPairedToolResultExpand()
+    {
+        var prev = Environment.GetEnvironmentVariable("JCC_NO_CLICK_EXPAND");
+        try {
+            Environment.SetEnvironmentVariable("JCC_NO_CLICK_EXPAND", null);
+            var call = new ToolCallItem("Read", "notes.txt");
+            var result = new ToolResultItem("summary", null, "line1\nline2\nline3\nline4\nline5", hiddenLines: 2);
+            var harness = Harness.Create(seeds: [call, result]);
+            harness.Shell.RenderAndFlush();
+            var (row, col) = LocateWord(harness.Shell.FrontBuffer!, "Read");
+
+            Assert.False(result.IsExpanded);
+            harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.Press, MouseButton.Left, col, row));
+            Assert.True(result.IsExpanded);
+
+            harness.Shell.RenderAndFlush();
+            harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.Press, MouseButton.Left, col, row));
+            Assert.False(result.IsExpanded);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_NO_CLICK_EXPAND", prev);
+        }
+    }
+
+    /// <summary>回归：点击带思考摘要的助手消息原地展开/收起思考块。</summary>
+    [Fact]
+    public void ClickThinkingSummary_TogglesThinkingExpand()
+    {
+        var prev = Environment.GetEnvironmentVariable("JCC_NO_CLICK_EXPAND");
+        try {
+            Environment.SetEnvironmentVariable("JCC_NO_CLICK_EXPAND", null);
+            var msg = new AssistantMessageItem("最终回答", thinkingDurationMs: 1200, thinkingContent: "内部推理步骤", messageId: 7);
+            var harness = Harness.Create(seeds: [msg]);
+            harness.Shell.RenderAndFlush();
+            var (row, col) = LocateWord(harness.Shell.FrontBuffer!, "思考");
+
+            Assert.False(msg.IsThinkingExpanded);
+            harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.Press, MouseButton.Left, col, row));
+            Assert.True(msg.IsThinkingExpanded);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_NO_CLICK_EXPAND", prev);
+        }
     }
 
     /// <summary>copySelection 未注入降级 — 选区交互仍可用仅不复制（null = 复制能力降级无操作，

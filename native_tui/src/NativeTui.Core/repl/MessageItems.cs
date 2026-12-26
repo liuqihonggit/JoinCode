@@ -70,6 +70,9 @@ public sealed class AssistantMessageItem(string text, int thinkingDurationMs = 0
     /// <summary>消息序号（会话级 — Ctrl+O 定位/transcript 对账）。</summary>
     public int MessageId => messageId;
 
+    /// <summary>命中标识 — 含思考摘要时支持鼠标左键点击原地展开/收起思考块。</summary>
+    public string? HitTestId => HasThinkingSummary ? $"thinking:msg:{messageId}" : null;
+
     /// <summary>思考块展开态（Ctrl+O 切换 — Toggle）。</summary>
     public bool IsThinkingExpanded { get; private set; }
 
@@ -152,6 +155,11 @@ public enum ToolCallStatus
 
 public sealed class ToolCallItem : IScrollItem, ICursorNavigable, IToolCallInfo, ITextMatchable, IAnimatable
 {
+    private static int _toolCallHitIdCounter;
+
+    /// <summary>命中标识 — 点击工具调用行可原地展开/收起紧随其后的工具结果。</summary>
+    public string? HitTestId { get; }
+
     /// <summary>显示工具名（Edit Create/Update 派生后的标题行名称）。</summary>
     private readonly string _displayToolName;
 
@@ -164,6 +172,7 @@ public sealed class ToolCallItem : IScrollItem, ICursorNavigable, IToolCallInfo,
     /// <summary>构造：派生显示名（Edit → Create/Update）+ 参数摘要 + 行拆分（一次性缓存）。</summary>
     public ToolCallItem(string toolName, string args)
     {
+        HitTestId = $"tool-call:{Interlocked.Increment(ref _toolCallHitIdCounter)}";
         ToolName = toolName;
         Args = args;
         _displayToolName = ToolTitleFormatter.DisplayToolName(toolName, args);

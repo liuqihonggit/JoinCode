@@ -31,6 +31,9 @@ public sealed class MarkdownMessageItem(MarkdownDocument document, ICodeHighligh
     /// <summary>消息序号（会话级 — Ctrl+O 定位/transcript 对账）。</summary>
     public int MessageId => messageId;
 
+    /// <summary>命中标识 — 含思考摘要时支持鼠标左键点击原地展开/收起思考块。</summary>
+    public string? HitTestId => HasThinkingSummary ? $"thinking:md:{messageId}" : null;
+
     /// <summary>思考块展开态（Ctrl+O 切换）。</summary>
     public bool IsThinkingExpanded { get; private set; }
 

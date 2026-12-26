@@ -593,6 +593,7 @@ public sealed partial class ReplShell
         _background.OnStopTask = options.OnStopTask;
         _hostState.SearchSource = options.SearchSource;
         _callbacks.CopySelection = options.CopySelection;
+        _callbacks.OpenUrl = options.OpenUrl;
         _callbacks.LoadImageFromFile = options.LoadImageFromFile;
         _callbacks.GitignorePredicate = options.GitignorePredicate;
         _callbacks.ReadClipboardImage = options.ReadClipboardImage;

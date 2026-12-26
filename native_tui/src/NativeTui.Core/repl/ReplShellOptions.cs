@@ -77,6 +77,9 @@ public sealed record ReplShellOptions {
     /// <summary>选中即复制委托。</summary>
     public Action<string>? CopySelection { get; init; }
 
+    /// <summary>在系统浏览器中打开外部链接委托（点击 AI 回复中的超链接时触发）。</summary>
+    public Action<string>? OpenUrl { get; init; }
+
     /// <summary>空闲返回分钟阈值。</summary>
     public int? IdleReturnThresholdMinutes { get; init; }
 

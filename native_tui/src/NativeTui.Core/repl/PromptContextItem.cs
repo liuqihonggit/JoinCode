@@ -63,7 +63,8 @@ public sealed class PromptContextItem(int round, int promptChars, string content
     public void Render(Screen screen, Rect frame, Theme theme)
     {
         var tokenNote = PromptTokens is { } tokens ? $" · 约 {tokens} tokens" : string.Empty;
-        var text = $"{Summary}{tokenNote} · 点击展开";
+        var clickHint = TuiDisplayFlags.ClickExpandEnabled ? " · 点击展开" : string.Empty;
+        var text = $"{Summary}{tokenNote}{clickHint}";
         if (TuiDisplayFlags.MouseTrackingEnabled && IsHovered)
         {
             var hoverStyle = screen.Styles.GetOrAdd(new TextStyle { Underline = true });

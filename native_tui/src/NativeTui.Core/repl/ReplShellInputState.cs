@@ -38,6 +38,9 @@ internal sealed class ReplCallbacks {
     /// <summary>复制选择内容。</summary>
     public Action<string>? CopySelection { get; set; }
 
+    /// <summary>打开外部链接（点击 AI 回复中的超链接）。</summary>
+    public Action<string>? OpenUrl { get; set; }
+
     /// <summary>从文件加载图片附件。</summary>
     public Func<string, ImageAttachment?>? LoadImageFromFile { get; set; }
 

@@ -129,6 +129,12 @@ internal sealed class MouseController(ReplShell host) {
             screenRow = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset);
         }
 
+        // 超链接应用内点击优先于无 HitTestId 项的空命中 — 命中 Screen.Links(screenRow) 的 http/https 链接区间时交由宿主打开浏览器
+        if (TuiDisplayFlags.ClickExpandEnabled && TryDispatchLinkClick(screenRow, evt.Col))
+        {
+            return true;
+        }
+
         var hitId = host._collab.View.HitTests.HitTest(screenRow, evt.Col);
         if (hitId is null)
         {
@@ -155,6 +161,31 @@ internal sealed class MouseController(ReplShell host) {
             return true;
         }
 
+        // 思考块点击展开/收起（含思考摘要的 Markdown/纯文本助手消息）
+        if (TuiDisplayFlags.ClickExpandEnabled && hitId.StartsWith("thinking:", StringComparison.Ordinal))
+        {
+            var item = host._collab.View.Messages.Items.FirstOrDefault(i => i.HitTestId == hitId);
+            if (item is MarkdownMessageItem md) md.ToggleThinking();
+            else if (item is AssistantMessageItem msg) msg.ToggleThinking();
+            return true;
+        }
+
+        // 工具调用标题行点击 — 展开或收起紧随其后的工具结果块
+        if (TuiDisplayFlags.ClickExpandEnabled && hitId.StartsWith("tool-call:", StringComparison.Ordinal))
+        {
+            var items = host._collab.View.Messages.Items;
+            for (var i = 0; i < items.Count - 1; i++)
+            {
+                if (items[i].HitTestId == hitId)
+                {
+                    if (items[i + 1] is ToolResultItem pairedResult) pairedResult.ToggleExpand();
+                    break;
+                }
+            }
+
+            return true;
+        }
+
         // 面板空白命中（溢出行 "+N more" 等）— 吞：面板是 UI 交互区不启动文本选区
         //（对齐基准面板 Box onClick 包裹区域形态 CoordinatorAgentStatus.tsx:72-75）
         if (hitId == BackgroundTaskPanel.PanelHitId)
@@ -168,6 +199,29 @@ internal sealed class MouseController(ReplShell host) {
         {
             host.ShowSelectedBackgroundTask();
             return true;
+        }
+
+        return false;
+    }
+
+    private bool TryDispatchLinkClick(int screenRow, int col)
+    {
+        if (host._callbacks.OpenUrl is not { } openUrl || host._screenBuffers.Front is not { } front)
+        {
+            return false;
+        }
+
+        var links = front.Links(screenRow);
+        for (var i = 0; i < links.Count; i++)
+        {
+            var span = links[i];
+            if (col >= span.StartCol && col < span.EndCol
+                && (span.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                    || span.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+            {
+                openUrl(span.Url);
+                return true;
+            }
         }
 
         return false;

@@ -268,6 +268,8 @@ public sealed class ReplView
 
     private static void ApplyCanvasBackground(Screen screen, Theme theme, Color canvasBg)
     {
+        const double minNormalContrast = 4.5;
+        const double minDimContrast = 3.0;
         for (var r = 0; r < screen.Rows; r++)
         {
             for (var c = 0; c < screen.Cols; c++)
@@ -276,12 +278,19 @@ public sealed class ReplView
                 var existing = screen.Styles.Get(cell.StyleId);
                 var needsBg = existing.Background.Kind == ColorKind.Default;
                 var needsFg = existing.Foreground.Kind == ColorKind.Default;
-                if (needsBg || needsFg)
+                var effectiveBg = needsBg ? canvasBg : existing.Background;
+                var effectiveFg = needsFg ? theme.Text : existing.Foreground;
+                if (cell.Value != default && effectiveFg.Kind == ColorKind.Rgb && effectiveBg.Kind == ColorKind.Rgb)
+                {
+                    var minRatio = existing.Dim ? minDimContrast : minNormalContrast;
+                    effectiveFg = Theme.EnsureContrast(effectiveFg, effectiveBg, minRatio);
+                }
+                if (needsBg || needsFg || effectiveFg != existing.Foreground)
                 {
                     var updated = existing with
                     {
-                        Background = needsBg ? canvasBg : existing.Background,
-                        Foreground = needsFg ? theme.Text : existing.Foreground,
+                        Background = effectiveBg,
+                        Foreground = effectiveFg,
                     };
                     screen[r, c] = cell with { StyleId = screen.Styles.GetOrAdd(updated) };
                 }

@@ -25,4 +25,14 @@ public sealed class ThemeContrastTests
         var fixedFg = Theme.EnsureContrast(blackFg, darkBg, minRatio: 4.5);
         Assert.True(Theme.ContrastRatio(fixedFg, darkBg) >= 4.5);
     }
+
+    [Fact]
+    public void LightTheme_RenderGuardrail_LiftsFaintSubtleTextToReadableContrast()
+    {
+        var canvasBg = Theme.Light.CanvasBackground!.Value;
+        var faintSubtle = Theme.Light.Subtle;
+        Assert.True(Theme.ContrastRatio(faintSubtle, canvasBg) < 3.0);
+        var guarded = Theme.EnsureContrast(faintSubtle, canvasBg, minRatio: 3.0);
+        Assert.True(Theme.ContrastRatio(guarded, canvasBg) >= 3.0);
+    }
 }

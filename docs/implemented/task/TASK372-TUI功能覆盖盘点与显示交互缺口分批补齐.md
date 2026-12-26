@@ -193,3 +193,14 @@
 - `NativeTui.Tests` → `已通过! - 失败: 0，通过: 3509`（新增 4 条：3 条 Driver 路由 + 1 条契约 roundtrip）；`NativeTui.Host.Tests` → `198/198`（新增 1 条 InProcess 映射）；`Host.Tests --filter "BridgeEventConsumer|SessionControllerTests"` → `73/73`（新增 1 条 JSON 行逐字节断言）。
 - 协议两侧字段逐字节对齐：`RateLimit(status,resetsAt,rateLimitType)`、`HookStarted(hookId,hookName,hookEvent)`、`HookProgress(...,stdout,stderr)`、`HookResponse(...,output,stdout,stderr,exitCode,outcome)`，`HookId` 取 `Value` 字符串化。
 - ⚠️ 未真机目视：速率限制与 Hook 事件需要真实限流/已配置 hook 的模型回合，当前未登录环境无法触发；链路正确性由两侧消费者映射测试 + Driver 单测覆盖。
+
+## CI 收口（PR #1176）
+
+首轮 CI 3 红及根因：
+
+| 失败 job | 根因 | 修复 |
+|---|---|---|
+| `Module order (CLI)` / `Module order (CLI + GUI)` | 数值常量分类台账门禁报 4 个未登记常量（前序 TUI 批次新增的布局/无障碍阈值与蜂群空壳守卫） | 台账补登 `MarkdownLayout.minColWidth`（表格列宽收缩保底）与 `ReplView.minDimContrast` / `minNormalContrast`（WCAG 2.1 AA 3:1 / 4.5:1 阈值）为 `internal`；删除 `SwarmGroupItem` 被 `RegisterVisibleHitTargets` 取代的无调用空壳 `RegisterHitTargets` 及其 `screenRowsGuard` 常量；`Verify-ServiceClassification.py --write` 基线抬到 1097（`OnSessionCost` 新接口声明） |
+| `Unit - apps-tools` | `SessionControllerMainAgentPersistenceTests.MainAgentPath_CompleteUsage_RecordsCostWithSessionAndFallbackModel` 红：`RecordUsageForSession` 假定 `ICostTracker.GetSessionStatistics` 必返回非空，未配置统计的 mock/精简实现返回 null → 回合完成 NRE | `RecordUsageForSession` 改为统计非空才调用 `OnSessionCost`；补回归测试 `StreamResponseAsync_MainAgentPath_NullCostStatistics_DoesNotThrowOrEmitSessionCost` |
+
+验证：`NativeTui.Tests` 3509/3509；`NativeTui.Host.Tests` 198/198；`Host.Tests` 全量 1598/1598；Module order 门禁 10 项脚本全部 exit=0（`Verify-ConstClassification.py` 378 项在册）。

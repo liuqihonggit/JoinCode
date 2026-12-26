@@ -15,4 +15,11 @@ public class SessionMemoryPromptTemplateTests {
 
         template.Should().Contain("容易误判");
     }
+
+    [Fact]
+    public void DefaultUpdatePrompt_ForbidsUserTone() {
+        var prompt = SessionMemoryPromptTemplate.GetDefaultUpdatePrompt("/tmp/notes.md", "# 会话标题\n");
+
+        prompt.Should().Contain("不记录用户的语气、情绪、态度或说话方式");
+    }
 }

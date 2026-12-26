@@ -259,7 +259,7 @@ public sealed class ReplView
         var messagesFrame = new Rect(0, 0, screen.Cols, messagesHeight);
         Messages.Render(screen, messagesFrame, theme);
         // TASK066 C2 接线 — 消息区命中标注（渲染结算后 — HitTestId 非 null 项注册平移后 rect）
-        RegisterMessageHitRects();
+        RegisterMessageHitRects(screen.Rows);
     }
 
     private int RenderChrome(Screen screen, Theme theme, bool compact)
@@ -318,11 +318,15 @@ public sealed class ReplView
     /// <see cref="HitTests"/> 声明自身屏幕 rect（注册序 = 绘制序，HitTest 反向遍历后绘制优先 —
     /// 对齐基准后绘制兄弟顶层优先 hit-test.ts:33-39）。0 高项跳过（无 rect 可声明 —
     /// Register 契约 height &gt;= 1 的合法跳过场景）。</summary>
-    private void RegisterMessageHitRects()
+    private void RegisterMessageHitRects(int screenRows)
     {
         foreach (var (item, frame) in Messages.LastRenderedFrames)
         {
-            if (item.HitTestId is { } id && frame.Height >= 1)
+            if (item is SwarmGroupItem swarm)
+            {
+                swarm.RegisterVisibleHitTargets(HitTests, frame, screenRows);
+            }
+            else if (item.HitTestId is { } id && frame.Height >= 1)
             {
                 HitTests.Register(id, frame.Y, frame.X, frame.Width, frame.Height);
             }

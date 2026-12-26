@@ -113,6 +113,11 @@ internal sealed class MouseController(ReplShell host) {
                 case ToolResultItem resultItem:
                     resultItem.IsHovered = hitId is not null && resultItem.HitTestId == hitId;
                     break;
+                case SwarmGroupItem swarmItem:
+                    swarmItem.HoveredHitId = TuiDisplayFlags.ClickExpandEnabled && hitId is not null && hitId.StartsWith(SwarmGroupItem.HeaderHitPrefix, StringComparison.Ordinal)
+                        ? hitId
+                        : null;
+                    break;
             }
         }
         return true;
@@ -168,6 +173,30 @@ internal sealed class MouseController(ReplShell host) {
             if (host._collab.View.Messages.Items.FirstOrDefault(i => i.HitTestId == hitId) is ToolResultItem result)
             {
                 result.ToggleExpand();
+            }
+
+            return true;
+        }
+
+        // 蜂群编队组头与节点点击 — 折叠/展开编队树，或展开/收起单节点详情抽屉
+        if (TuiDisplayFlags.ClickExpandEnabled && hitId.StartsWith(SwarmGroupItem.HeaderHitPrefix, StringComparison.Ordinal))
+        {
+            var swarm = host._collab.View.Messages.Items.OfType<SwarmGroupItem>()
+                .FirstOrDefault(i => string.Equals(i.HeaderHitId, hitId, StringComparison.Ordinal));
+            if (swarm is not null) swarm.IsExpanded = !swarm.IsExpanded;
+            return true;
+        }
+
+        if (TuiDisplayFlags.ClickExpandEnabled && hitId.StartsWith(SwarmGroupItem.NodeHitPrefix, StringComparison.Ordinal))
+        {
+            foreach (var swarm in host._collab.View.Messages.Items.OfType<SwarmGroupItem>())
+            {
+                var prefix = swarm.NodeHitId(string.Empty);
+                if (hitId.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    swarm.ToggleNodeDetail(hitId[prefix.Length..]);
+                    return true;
+                }
             }
 
             return true;

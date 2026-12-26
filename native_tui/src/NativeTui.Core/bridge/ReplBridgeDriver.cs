@@ -269,6 +269,9 @@ public sealed class ReplBridgeDriver
                     promptItem.PromptTokens = (int)inputTokens;
                 }
                 return true;
+            case BridgeEvent.SwarmUpdated(var swarmId, var formation, var nodes, var elapsedMs):
+                ApplySwarmUpdated(swarmId, formation, nodes, elapsedMs);
+                return true;
             case BridgeEvent.PromptInjected(var systemPrompt, var toolInventory, var toolCount):
                 // TASK145 — 每轮一条注入折叠项：内容 = 本轮预处理后真实注入的系统提示词全文
                 _state.PromptRound++;
@@ -307,6 +310,18 @@ public sealed class ReplBridgeDriver
             // 流式预览关闭（conhost）：不建项也不上屏，只攒着到工具边界/回合末再落项
             _state.BufferedSegment.Append(text);
         }
+    }
+
+    private void ApplySwarmUpdated(string swarmId, string formation, IReadOnlyList<SwarmNodeSnapshot> nodes, int elapsedMs)
+    {
+        if (!_state.SwarmGroups.TryGetValue(swarmId, out var group))
+        {
+            group = new SwarmGroupItem(swarmId, formation);
+            _state.SwarmGroups[swarmId] = group;
+            AddMessage(group);
+        }
+
+        group.ApplySnapshot(formation, nodes, elapsedMs);
     }
 
     private void ApplyAssistantMessage(string text, MarkdownDocument? markdown, int messageId, int thinkingDurationMs, string? thinkingContent, bool thinkingRedacted)

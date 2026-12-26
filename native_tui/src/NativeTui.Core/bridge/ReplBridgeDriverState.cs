@@ -30,6 +30,8 @@ internal sealed class ReplBridgeDeps {
 internal sealed class ReplBridgeState {
     /// <summary>活动工具聚合组。</summary>
     public ToolGroupAggregator? ActiveToolGroup { get; set; }
+    /// <summary>蜂群编队卡片表（按 SwarmId 原地 upsert）。</summary>
+    public Dictionary<string, SwarmGroupItem> SwarmGroups { get; } = new(StringComparer.Ordinal);
     /// <summary>活动聚合组渲染项。</summary>
     public CollapsedToolGroupItem? ActiveGroupItem { get; set; }
     /// <summary>小终端塌缩进度项。</summary>

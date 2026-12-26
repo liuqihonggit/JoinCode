@@ -33,6 +33,7 @@ namespace NativeTui.Core.Bridge;
 [JsonDerivedType(typeof(BackgroundTask), "background_task")]
 [JsonDerivedType(typeof(SystemNotice), "system_notice")]
 [JsonDerivedType(typeof(PromptInjected), "prompt_injected")]
+[JsonDerivedType(typeof(SwarmUpdated), "swarm_updated")]
 [JsonDerivedType(typeof(Error), "error")]
 public abstract record BridgeEvent
 {
@@ -207,4 +208,24 @@ public abstract record BridgeEvent
     /// <summary>每轮提示词注入快照（TASK145 — 预处理后本轮真实注入的系统提示词全文 +
     /// 请求 tools 字段的基础工具清单；ReplBridgeDriver 据此建该轮 PromptContextItem，逐轮可见可回看）。</summary>
     public sealed record PromptInjected(string SystemPrompt, string? ToolInventory, int ToolCount) : BridgeEvent;
+
+    /// <summary>蜂群编队快照/增量更新（按 SwarmId 原地 upsert 到 SwarmGroupItem，支持嵌套与 DAG 依赖展示）。</summary>
+    public sealed record SwarmUpdated(
+        string SwarmId,
+        string Formation,
+        IReadOnlyList<SwarmNodeSnapshot> Nodes,
+        int ElapsedMs = 0) : BridgeEvent;
 }
+
+/// <summary>蜂群单节点状态快照（零引擎依赖 DTO，由宿主投影到 TUI）。</summary>
+public sealed record SwarmNodeSnapshot(
+    string NodeId,
+    string Role,
+    string Goal,
+    string State,
+    int Depth = 0,
+    IReadOnlyList<string>? DependsOn = null,
+    int ToolUses = 0,
+    int Tokens = 0,
+    string? LastActivity = null,
+    bool IsError = false);

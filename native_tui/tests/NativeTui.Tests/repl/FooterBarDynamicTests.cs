@@ -73,6 +73,25 @@ public sealed class FooterBarDynamicTests
         Assert.Equal("◐ medium · /effort", RowText.Of(screen, 1, 42, 18));
     }
 
+    /// <summary>常驻区新增两源 — 后台任务运行中计数 + 会话累计费用各占一行（右对齐）；MeasureHeight 联动；
+    /// 费用格式与 /cost 同口径（&lt;$0.5 四位小数 / ≥$0.5 两位小数）。</summary>
+    [Fact]
+    public void BackgroundCountAndSessionCost_StackOnSeparateRows()
+    {
+        using var screen = new Screen(cols: 60, rows: 3);
+        var footer = new FooterBar();
+        var state = new FooterState { BackgroundRunningCount = 2, SessionCostUsd = 0.0123m };
+
+        Assert.Equal(3, footer.MeasureHeight(state));
+        footer.Render(screen, new Rect(0, 0, 60, 3), Theme.Dark, state);
+
+        Assert.Contains("后台任务 2 个运行中", RowText.Of(screen, 1, 0, 60));
+        Assert.Contains("费用 $0.0123", RowText.Of(screen, 2, 0, 60));
+        Assert.Equal("$1.50", FooterState.FormatCost(1.5m));
+        Assert.Equal("$0.50", FooterState.FormatCost(0.5m));
+        Assert.Equal("$0.4999", FooterState.FormatCost(0.4999m));
+    }
+
     [Fact]
     public void Tokens_OkWarning_Row2Dim()
     {

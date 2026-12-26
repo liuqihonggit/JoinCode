@@ -119,4 +119,19 @@ public sealed class BridgeEventExtensionContractTests
         Assert.Equal("a\nb\nc\nd\ne", parsed.RawOutput);
         Assert.Equal(2, parsed.HiddenLines);
     }
+
+    /// <summary>SessionCost 序列化与回读 roundtrip — session_cost 事件 decimal 数值保真（常驻区费用/statusline 数据源）。</summary>
+    [Fact]
+    public void SessionCost_SerializeAndRead_Roundtrip()
+    {
+        var line = BridgeProtocol.SerializeEvent(new BridgeEvent.SessionCost(0.0123m));
+        Assert.Equal("{\"type\":\"session_cost\",\"costUsd\":0.0123}", line);
+
+        var reader = new StringReader(line + "\n");
+        var result = BridgeProtocol.TryReadEvent(reader, out var actual, out var diagnostic);
+
+        Assert.Equal(BridgeReadResult.Event, result);
+        Assert.Null(diagnostic);
+        Assert.Equal(0.0123m, Assert.IsType<BridgeEvent.SessionCost>(actual).CostUsd);
+    }
 }

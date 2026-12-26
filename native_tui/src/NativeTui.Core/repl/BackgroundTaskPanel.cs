@@ -41,6 +41,24 @@ public sealed class BackgroundTaskPanel
     /// <summary>运行中状态（协议值 — 内部判定统一引用，防字面量散落）。</summary>
     public const string RunningState = "running";
 
+    /// <summary>运行中任务条数（常驻区页脚计数数据源 — 每帧读取，遍历无分配）。</summary>
+    public int RunningCount
+    {
+        get
+        {
+            var count = 0;
+            for (var i = 0; i < _tasks.Count; i++)
+            {
+                if (_tasks[i].State == RunningState)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
+
     /// <summary>成功终态（协议值）。</summary>
     public const string CompletedState = "completed";
 

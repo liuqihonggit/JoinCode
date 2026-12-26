@@ -590,7 +590,11 @@ public sealed partial class SessionController {
             var fastMode = _deps.ServiceProvider?.GetService<IFastModeService>();
             modelId = fastMode is { IsFastModeActive: true } ? fastMode.FastModelId : fastMode?.PrimaryModelId;
         }
-        _deps.ServiceProvider?.GetService<ICostTracker>()?.RecordUsage(
+        var costTracker = _deps.ServiceProvider?.GetService<ICostTracker>();
+        if (costTracker is null)
+            return;
+
+        costTracker.RecordUsage(
             modelId ?? string.Empty,
             usage.PromptTokens,
             usage.CompletionTokens,
@@ -598,6 +602,8 @@ public sealed partial class SessionController {
             usage.CacheReadInputTokens,
             _run.LastApiDurationMs,
             sessionId: _sessionId);
+        // 会话累计费用上报 — TUI 常驻区与 statusline {cost} 数据源（成本追踪器唯一真相，含恢复的会话累计）
+        _deps.Consumer.OnSessionCost(costTracker.GetSessionStatistics(_sessionId).TotalCostUsd);
     }
 
     /// <summary>上游模型/网络失败是用户可预期的失败，不写入崩溃快照。</summary>

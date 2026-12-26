@@ -222,6 +222,10 @@ public sealed class ReplBridgeDriver
             case BridgeEvent.ContextUsage(_, _, var percentLeft):
                 ApplyContextUsage(percentLeft);
                 return true;
+            case BridgeEvent.SessionCost(var costUsd):
+                // 会话累计费用（ICostTracker 权威值）→ 常驻区费用行 + statusline {cost} 数据源
+                _deps.View.Footer = _deps.View.Footer with { SessionCostUsd = costUsd };
+                return true;
             default:
                 return false;
         }

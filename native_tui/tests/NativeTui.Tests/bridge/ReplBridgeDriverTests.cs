@@ -24,6 +24,15 @@ public sealed class ReplBridgeDriverTests
         _view.Messages.Add(_spinner);
     }
 
+    /// <summary>会话累计费用 — session_cost 事件路由 Footer.SessionCostUsd（常驻区费用行 + statusline {cost} 源）。</summary>
+    [Fact]
+    public void Apply_SessionCost_UpdatesFooterCost()
+    {
+        _driver.Apply(new BridgeEvent.SessionCost(0.0123m));
+
+        Assert.Equal(0.0123m, _view.Footer.SessionCostUsd);
+    }
+
     [Fact]
     public void Apply_SessionInfo_UpdatesBannerWithEngineData()
     {

@@ -61,7 +61,9 @@ public sealed class FooterBar
         + (IsBlank(state.ContextWarning) ? 0 : 1)
         + (IsBlank(state.Notifications?.Current) ? 0 : 1)
         + (IsBlank(state.Notification) ? 0 : 1)
-        + (IsBlank(state.Tokens?.Warning.Text) ? 0 : 1);
+        + (IsBlank(state.Tokens?.Warning.Text) ? 0 : 1)
+        + (state.BackgroundRunningCount > 0 ? 1 : 0)
+        + (state.SessionCostUsd is null ? 0 : 1);
 
     /// <summary>空/缺省来源不占行（null 或空串一视同仁）。</summary>
     private static bool IsBlank(string? text) => text is not { Length: > 0 };
@@ -96,6 +98,16 @@ public sealed class FooterBar
         {
             // 独立行后 TokenWarning 自身决定色（Low 琥珀 / Ok dim）— 不再受上方来源挤占影响
             rows.Add((tokenWarning, state.Tokens?.Warning.Level == TokenWarningLevel.Low ? theme.Warning : null));
+        }
+
+        if (state.BackgroundRunningCount > 0)
+        {
+            rows.Add(($"后台任务 {state.BackgroundRunningCount} 个运行中", null));
+        }
+
+        if (state.SessionCostUsd is { } costUsd)
+        {
+            rows.Add(($"费用 {FooterState.FormatCost(costUsd)}", null));
         }
 
         return rows;

@@ -36,6 +36,7 @@ namespace NativeTui.Core.Bridge;
 [JsonDerivedType(typeof(SwarmUpdated), "swarm_updated")]
 [JsonDerivedType(typeof(Error), "error")]
 [JsonDerivedType(typeof(StatusChanged), "status")]
+[JsonDerivedType(typeof(SessionCost), "session_cost")]
 public abstract record BridgeEvent
 {
     /// <summary>
@@ -223,6 +224,12 @@ public abstract record BridgeEvent
         string Formation,
         IReadOnlyList<SwarmNodeSnapshot> Nodes,
         int ElapsedMs = 0) : BridgeEvent;
+
+    /// <summary>
+    /// 会话累计费用（引擎 ICostTracker 权威值 — 每回合记账后上报）：Driver 路由
+    /// FooterState.SessionCostUsd（常驻区费用行 + statusline {cost} 数据源）。
+    /// </summary>
+    public sealed record SessionCost(decimal CostUsd) : BridgeEvent;
 }
 
 /// <summary>蜂群单节点状态快照（零引擎依赖 DTO，由宿主投影到 TUI）。</summary>

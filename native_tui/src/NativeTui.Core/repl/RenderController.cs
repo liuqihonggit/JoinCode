@@ -63,6 +63,7 @@ internal sealed class RenderController(ReplShell host) {
                 || host._dialogs.CommandDialog.IsPending
                 || host._dialogs.AskQuestions.IsPending
                 || host._dialogs.ModelPicker.IsPending,
+            BackgroundRunningCount = host._collab.View.BackgroundTasks.RunningCount,
         };
         host._collab.View.ViewportRender = !host._renderState.Inline || host._renderState.InlineBrowse;
     }

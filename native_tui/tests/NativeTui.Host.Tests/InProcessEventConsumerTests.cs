@@ -388,6 +388,18 @@ public sealed class InProcessEventConsumerTests
         Assert.Null(Assert.IsType<BridgeEvent.StatusChanged>(events[1]).Status);
     }
 
+    /// <summary>会话累计费用 — OnSessionCost 直传 SessionCost 内存事件（ICostTracker 权威值；常驻区费用行/statusline 数据源）。</summary>
+    [Fact]
+    public void OnSessionCost_EnqueuesSessionCostEvent()
+    {
+        var consumer = new InProcessEventConsumer();
+
+        consumer.OnSessionCost(0.0123m);
+
+        var cost = Assert.IsType<BridgeEvent.SessionCost>(Assert.Single(consumer.DrainEvents()));
+        Assert.Equal(0.0123m, cost.CostUsd);
+    }
+
     /// <summary>TASK070 C6/DSG046 压缩完成 — OnCompactCompleted 四参直传 CompactCompleted 内存事件
     /// （ReplBridgeDriver 路由 TokenUsageTracker.Reset + 通知上屏；接口同步由引擎侧 IEventConsumer DIM 完成）。</summary>
     [Fact]

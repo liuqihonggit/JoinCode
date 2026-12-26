@@ -78,6 +78,7 @@ public abstract record BridgeRequest
 [JsonDerivedType(typeof(BridgeEvent.SystemNotice), "system_notice")]
 [JsonDerivedType(typeof(BridgeEvent.Error), "error")]
 [JsonDerivedType(typeof(BridgeEvent.StatusChanged), "status")]
+[JsonDerivedType(typeof(BridgeEvent.SessionCost), "session_cost")]
 public abstract record BridgeEvent
 {
     /// <summary>
@@ -276,6 +277,12 @@ public abstract record BridgeEvent
     /// （并入会进上下文历史）。TUI 侧渲染为独立 dim 行，与 native_tui 侧记录逐字段镜像。
     /// </summary>
     public sealed record SystemNotice(string Message) : BridgeEvent;
+
+    /// <summary>
+    /// 会话累计费用（ICostTracker 权威值 — 每回合记账后上报）：TUI 侧常驻区费用行与
+    /// statusline <c>{cost}</c> 的数据源；与 native_tui 侧 BridgeEvent.SessionCost 逐字段镜像。
+    /// </summary>
+    public sealed record SessionCost(decimal CostUsd) : BridgeEvent;
 }
 
 /// <summary>

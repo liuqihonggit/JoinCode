@@ -147,6 +147,11 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
         WriteEvent(new Cli.Bridge.BridgeEvent.StatusChanged(status));
     }
 
+    /// <summary>会话累计费用 → session_cost（ICostTracker 权威值 — 每回合记账后上报；TUI 常驻区/statusline {cost} 数据源）。</summary>
+    public void OnSessionCost(decimal costUsd) {
+        WriteEvent(new Cli.Bridge.BridgeEvent.SessionCost(costUsd));
+    }
+
     /// <summary>自动重试通知 → retry（TASK070 E2/DSG046 — 四参直投影，TUI spinner 行提示；
     /// 显式实现：DIM 默认实现经类类型调用不可见 — DSG041 批3 先例）。</summary>
     public void OnRetry(string reason, int attempt, int maxRetries, int delayMs) {

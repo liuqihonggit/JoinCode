@@ -115,6 +115,20 @@ public sealed class BridgeEventConsumerTests {
             @out.ToString());
     }
 
+    /// <summary>会话累计费用映射 — OnSessionCost → session_cost 事件行（decimal 直出数值, 与 native_tui 侧字段对齐）。</summary>
+    [Fact]
+    public void OnSessionCost_EmitsSessionCostEventLine() {
+        var (consumer, @out) = Create();
+
+        consumer.OnSessionCost(0.0123m);
+        consumer.OnSessionCost(1.5m);
+
+        Assert.Equal(
+            "{\"type\":\"session_cost\",\"costUsd\":0.0123}\n" +
+            "{\"type\":\"session_cost\",\"costUsd\":1.5}\n",
+            @out.ToString());
+    }
+
     [Fact]
     public void OnText_EmitsTokenDelta_AndOnDoneEmitsFullAssistantMessage() {
         var (consumer, @out) = Create();

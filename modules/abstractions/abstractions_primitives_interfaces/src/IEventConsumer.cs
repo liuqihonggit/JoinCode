@@ -276,6 +276,13 @@ public interface IEventConsumer {
     void OnPromptInjected(PromptInjectionSnapshot snapshot) { }
 
     /// <summary>
+    /// 会话累计费用（成本追踪器权威值 — 引擎每回合记账后上报；TUI 常驻区与 statusline
+    /// <c>{cost}</c> 展示数据源）。默认空实现 — 既有实现方零改动。
+    /// </summary>
+    /// <param name="costUsd">当前会话累计费用（美元）</param>
+    void OnSessionCost(decimal costUsd) { }
+
+    /// <summary>
     /// 文件持久化（TASK073 Phase 4 — 对齐基准侧 system/files_persisted 事件；
     /// NDJSON 模式输出 SdkFilesPersistedMessage。默认空实现 — 既有实现方零改动）
     /// </summary>

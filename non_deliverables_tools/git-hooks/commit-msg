@@ -58,9 +58,8 @@ EOF
     for field in 基线 实测 证据; do
         if ! printf '%s\n' "$msg" | grep -qE "\| ${field}: [^[:space:]]"; then
             echo "[FAIL] commit-msg：perf 提交缺少 | ${field}: ..." >&2
-            echo "  为什么：无基线的性能声明会被后续 Agent 当成「无需证据」的范式复制；证据缺失则数据无法复核。" >&2
             perf_guide
-            echo "  豁免：| 无基准: <首次引入/纯删除/环境不可复现的具体原因>" >&2
+            echo "  豁免：| 无基准: <原因>" >&2
             exit 1
         fi
     done
@@ -69,7 +68,6 @@ EOF
     for field in 基线 实测; do
         if ! printf '%s\n' "$msg" | grep -qE "\| ${field}: [^|]*[0-9]"; then
             echo "[FAIL] commit-msg：perf 提交的 | ${field}: 不是数值" >&2
-            echo "  为什么：无法与基线做数值比较的性能声明不构成实证。" >&2
             perf_guide
             exit 1
         fi
@@ -87,7 +85,6 @@ EOF
        awk -v b="$b_num" -v a="$a_num" 'BEGIN { exit !(a > b * 1.2) }'; then
         if ! printf '%s\n' "$msg" | grep -qE '\| 回退: [^[:space:]]'; then
             echo "[FAIL] commit-msg：perf 提交性能回退超 20% 但未解释" >&2
-            echo "  为什么：只报提升不报回退会形成选择性叙事，性能债务隐形累积。" >&2
             echo "  怎么改：git commit -m \"perf: 优化点 | 基线: ${b_num}${b_unit} | 实测: ${a_num}${a_unit} | 证据: ... | 回退: 原因 → 权衡 → 后续计划\"" >&2
             echo "  参考：docs/implemented/adr/engineering_ci_test/0234-empirical-performance-contract.md §D3" >&2
             exit 1
@@ -109,13 +106,11 @@ EOF
 # ---- 检查 1：根因 ----
 if ! printf '%s\n' "$msg" | grep -q '| 根因:'; then
     echo "[FAIL] commit-msg：fix 提交缺少根因" >&2
-    echo "  为什么：只写现象的 fix 提交会被后续 Agent 当成项目范式复制，创可贴补丁蔓延；根因是判断「这次修复能否沿用」的唯一依据。" >&2
     root_cause_guide
     exit 1
 fi
 if ! printf '%s\n' "$msg" | grep -qE '\| 根因: [^[:space:]]'; then
     echo "[FAIL] commit-msg：fix 提交的根因为空" >&2
-    echo "  为什么：空的 | 根因: 等于没写，review 时无法判断修复是否触及根因。" >&2
     root_cause_guide
     exit 1
 fi
@@ -139,11 +134,10 @@ fi
 
 cat <<'EOF' >&2
 [FAIL] commit-msg：fix 提交未关联测试文件
-  为什么：每个修过的 bug 都应留下回归防线；无测试的 fix 会被后续 Agent 复制成「修 bug 不写测试」的范式，同类 bug 会复发。
   怎么改：
-    方案 A（推荐）：补一个回归测试后一起提交，断言从需求或 fixture 取值（ADR 0194 D4）。
-    方案 B（确无逻辑改动）：git commit -m "fix: 现象 | 根因: ... | 无测试: 具体原因"
-    方案 C（纯文档修复）：把类型改为 docs:  docs: 修正文档措辞
+    A（推荐）：补一个回归测试后一起提交（ADR 0194 D4）
+    B（确无逻辑改动）：git commit -m "fix: 现象 | 根因: ... | 无测试: 具体原因"
+    C（纯文档修复）：把类型改为 docs:
   参考：docs/implemented/adr/engineering_ci_test/0194-test-only-key-points-policy.md
 EOF
 exit 1

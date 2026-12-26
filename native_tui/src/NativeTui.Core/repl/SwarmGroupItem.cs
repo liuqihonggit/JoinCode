@@ -155,18 +155,7 @@ public sealed class SwarmGroupItem(string swarmId, string formation) : IScrollIt
     /// <summary>节点行命中标识。</summary>
     public string NodeHitId(string nodeId) => $"{NodeHitPrefix}{SwarmId}:{nodeId}";
 
-    /// <summary>注册组头与各节点的精确命中矩形（由 ReplView 渲染结算后调用）。</summary>
-    public void RegisterHitTargets(HitTestRegistry registry, Rect frame)
-    {
-        var headerRow = frame.Y + 1;
-        if (headerRow >= 0 && headerRow < registry.Count + screenRowsGuard)
-        {
-            // 由 ReplView 统一按屏幕行注册，见 RegisterVisibleHitTargets(screenRows)
-        }
-    }
-
-    private const int screenRowsGuard = 0;
-
+    
     /// <summary>向命中表注册本帧可见的组头与节点行矩形。</summary>
     public void RegisterVisibleHitTargets(HitTestRegistry registry, Rect frame, int screenRows)
     {

@@ -1552,6 +1552,11 @@
     "int",
     "internal",
     "显示布局 / 对话框结构常量（行、缩进、列宽、固定选项数等渲染规格契约）"
+   ],
+   "minColWidth": [
+    "int",
+    "internal",
+    "显示布局阈值 —— 超宽表格列宽收缩时每列保底最小宽度，排版规格契约非运行期可调项"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/BackgroundTaskDetailDialog.cs": {
@@ -1639,6 +1644,18 @@
     "int",
     "internal",
     "参考场景画布尺寸（80x24 演示场景固定值）"
+   ]
+  },
+  "native_tui/src/NativeTui.Core/repl/ReplView.cs": {
+   "minDimContrast": [
+    "double",
+    "internal",
+    "WCAG 2.1 AA 非正文对比度阈值（3:1，弱化/次要文本），无障碍合规基线非运行期可调项"
+   ],
+   "minNormalContrast": [
+    "double",
+    "internal",
+    "WCAG 2.1 AA 正文对比度阈值（4.5:1），无障碍合规基线非运行期可调项"
    ]
   },
   "native_tui/src/NativeTui.Core/repl/StreamingTextItem.cs": {

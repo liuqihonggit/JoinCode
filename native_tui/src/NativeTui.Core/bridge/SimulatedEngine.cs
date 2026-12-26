@@ -583,10 +583,17 @@ public sealed class SimulatedEngine : IReplEngine
 
     /// <summary>回合完成演示用量汇总 — 假数据（确定性常量）：input/output/context/contextLimit 四通道全形态
     /// （对齐真实引擎 OnDone usage 投影事件形态，S4 TokenUsageTracker 消费链路演示；
-    /// context = input + output 语义自洽）。</summary>
-    private void EnqueueDemoTokenUsage() =>
+    /// context = input + output 语义自洽）；随后追加会话累计费用演示（每回合 +$0.0123 — 常驻区费用行真机可见）。</summary>
+    private void EnqueueDemoTokenUsage()
+    {
         Enqueue(new BridgeEvent.TokenUsage(
             InputTokens: 1284, OutputTokens: 356, ContextTokens: 1640, ContextLimitTokens: 131072));
+        _demoSessionCostUsd += 0.0123m;
+        Enqueue(new BridgeEvent.SessionCost(_demoSessionCostUsd));
+    }
+
+    /// <summary>演示会话累计费用（跨回合累加 — 与真实 ICostTracker 会话口径一致）。</summary>
+    private decimal _demoSessionCostUsd;
 
     /// <summary>完成消息文本（按脚本语义区分）。</summary>
     private static string CompletionText(TurnScript script) => script switch

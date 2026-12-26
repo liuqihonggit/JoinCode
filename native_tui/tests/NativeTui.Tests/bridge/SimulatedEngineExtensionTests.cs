@@ -60,6 +60,29 @@ public sealed class SimulatedEngineExtensionTests
         Assert.Equal(131072L, usage.ContextLimitTokens);
     }
 
+    /// <summary>SessionCost 演示 — 每回合完成时在 token_usage 与 turn_completed 之间发一条会话累计费用（跨回合累加）。</summary>
+    [Fact]
+    public void Advance_ToCompletion_EmitsAccumulatedSessionCostBeforeCompleted()
+    {
+        var clock = new VirtualClock();
+        var engine = new SimulatedEngine(() => clock.Now);
+
+        engine.Submit("md");
+        engine.DrainEvents();
+        clock.Advance(5500);
+        var first = engine.DrainEvents().ToList();
+        var costIndex = first.FindIndex(e => e is BridgeEvent.SessionCost);
+        Assert.True(costIndex > first.FindIndex(e => e is BridgeEvent.TokenUsage));
+        Assert.True(costIndex < first.FindIndex(e => e is BridgeEvent.TurnCompleted));
+        Assert.Equal(0.0123m, Assert.IsType<BridgeEvent.SessionCost>(first[costIndex]).CostUsd);
+
+        engine.Submit("md");
+        engine.DrainEvents();
+        clock.Advance(5500);
+        var second = engine.DrainEvents().Single(e => e is BridgeEvent.SessionCost);
+        Assert.Equal(0.0246m, Assert.IsType<BridgeEvent.SessionCost>(second).CostUsd);
+    }
+
     /// <summary>md 脚本 2.5s — 无工具事件（ToolResult 不产出，rawOutput 演示归 diff/all 脚本）。</summary>
     [Fact]
     public void Advance_MdCommand_NoToolResult()

@@ -603,7 +603,10 @@ public sealed partial class SessionController {
             _run.LastApiDurationMs,
             sessionId: _sessionId);
         // 会话累计费用上报 — TUI 常驻区与 statusline {cost} 数据源（成本追踪器唯一真相，含恢复的会话累计）
-        _deps.Consumer.OnSessionCost(costTracker.GetSessionStatistics(_sessionId).TotalCostUsd);
+        // 统计缺失（精简实现/测试 mock 返回 null）时跳过，不因展示数据拖垮回合
+        var statistics = costTracker.GetSessionStatistics(_sessionId);
+        if (statistics is not null)
+            _deps.Consumer.OnSessionCost(statistics.TotalCostUsd);
     }
 
     /// <summary>上游模型/网络失败是用户可预期的失败，不写入崩溃快照。</summary>

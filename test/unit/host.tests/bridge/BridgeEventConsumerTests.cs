@@ -100,6 +100,55 @@ public sealed class BridgeEventConsumerTests {
             @out.ToString());
     }
 
+    /// <summary>引擎阶段状态映射 — OnStatus("compacting") / OnStatus(null) → status 事件行
+    /// （此前落接口空实现，stdio 形态的 TUI 看不到压缩进行中）。</summary>
+    [Fact]
+    public void OnStatus_EmitsStatusEventLine() {
+        var (consumer, @out) = Create();
+
+        consumer.OnStatus("compacting");
+        consumer.OnStatus(null);
+
+        Assert.Equal(
+            "{\"type\":\"status\",\"status\":\"compacting\"}\n" +
+            "{\"type\":\"status\",\"status\":null}\n",
+            @out.ToString());
+    }
+
+    /// <summary>会话累计费用映射 — OnSessionCost → session_cost 事件行（decimal 直出数值, 与 native_tui 侧字段对齐）。</summary>
+    [Fact]
+    public void OnSessionCost_EmitsSessionCostEventLine() {
+        var (consumer, @out) = Create();
+
+        consumer.OnSessionCost(0.0123m);
+        consumer.OnSessionCost(1.5m);
+
+        Assert.Equal(
+            "{\"type\":\"session_cost\",\"costUsd\":0.0123}\n" +
+            "{\"type\":\"session_cost\",\"costUsd\":1.5}\n",
+            @out.ToString());
+    }
+
+    /// <summary>速率限制与 Hook 生命周期映射 — OnRateLimit/OnHookStarted/OnHookProgress/OnHookResponse
+    /// → rate_limit/hook_started/hook_progress/hook_response 事件行（HookId 取 Value 字符串化）。</summary>
+    [Fact]
+    public void RateLimitAndHookCallbacks_EmitEventLines() {
+        var (consumer, @out) = Create();
+        var hookId = HookId.From("hook-1");
+
+        consumer.OnRateLimit("allowed_warning", 1767225600, "five_hour");
+        consumer.OnHookStarted(hookId, "git-guard", "PreToolUse");
+        consumer.OnHookProgress(hookId, "git-guard", "PreToolUse", "checking", null);
+        consumer.OnHookResponse(hookId, "git-guard", "PreToolUse", null, "checking", null, 2, "error");
+
+        Assert.Equal(
+            "{\"type\":\"rate_limit\",\"status\":\"allowed_warning\",\"resetsAt\":1767225600,\"rateLimitType\":\"five_hour\"}\n" +
+            "{\"type\":\"hook_started\",\"hookId\":\"hook-1\",\"hookName\":\"git-guard\",\"hookEvent\":\"PreToolUse\"}\n" +
+            "{\"type\":\"hook_progress\",\"hookId\":\"hook-1\",\"hookName\":\"git-guard\",\"hookEvent\":\"PreToolUse\",\"stdout\":\"checking\",\"stderr\":null}\n" +
+            "{\"type\":\"hook_response\",\"hookId\":\"hook-1\",\"hookName\":\"git-guard\",\"hookEvent\":\"PreToolUse\",\"output\":null,\"stdout\":\"checking\",\"stderr\":null,\"exitCode\":2,\"outcome\":\"error\"}\n",
+            @out.ToString());
+    }
+
     [Fact]
     public void OnText_EmitsTokenDelta_AndOnDoneEmitsFullAssistantMessage() {
         var (consumer, @out) = Create();

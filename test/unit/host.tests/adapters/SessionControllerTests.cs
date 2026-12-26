@@ -726,6 +726,71 @@ public sealed class SessionControllerTests {
             "showTurnDuration=false 应抑制回合耗时显示");
     }
 
+    /// <summary>会话累计费用上报 — 主代理路径回合记账后 OnSessionCost 收到 ICostTracker 的会话累计值
+    /// （TUI 常驻区费用行/statusline {cost} 数据源；上报在 RecordUsage 之后，值含本回合费用）。</summary>
+    [Fact]
+    public async Task StreamResponseAsync_MainAgentPath_EmitsSessionCostAfterRecordingUsage() {
+        var sessionId = SessionId.From("test-session");
+        var queryEngine = new Mock<IQueryEngine>();
+        var chunks = new QueryStreamChunk[] {
+            new() { Type = AgentStreamChunkType.Content, Content = "Hello" },
+            new() { Type = AgentStreamChunkType.Complete, ModelId = "test-model", Usage = new TokenUsage(100, 50) }
+        };
+        queryEngine.Setup(e => e.QueryAsync(It.IsAny<string>(), It.IsAny<MessageList>(), It.IsAny<CancellationToken>()))
+            .Returns((string input, MessageList history, CancellationToken ct) => EmitChunksAsync(chunks, ct));
+        queryEngine.Setup(e => e.QueryAsync(It.IsAny<string>(), It.IsAny<MessageList>(), It.IsAny<QueryOptions?>(), It.IsAny<CancellationToken>()))
+            .Returns((string input, MessageList history, QueryOptions? opts, CancellationToken ct) => EmitChunksAsync(chunks, ct));
+        await using var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine.Object, logger: null);
+
+        var costTracker = new Mock<ICostTracker>();
+        costTracker.Setup(t => t.GetSessionStatistics(sessionId)).Returns(new CostStatistics { TotalCostUsd = 0.0123m });
+        var services = new ServiceCollection();
+        services.AddSingleton(costTracker.Object);
+        await using var sp = services.BuildServiceProvider();
+
+        var consumer = new RecordingEventConsumer();
+        var controller = new SessionController(CreateMockChatService(Array.Empty<ChatStreamEvent>()), consumer, new TurnDiffService(), sessionId, sp, mainAgent: agent);
+
+        var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal([0.0123m], consumer.SessionCosts);
+        costTracker.Verify(t => t.RecordUsage(
+            "test-model", 100, 50, 0, 0, It.IsAny<double>(), sessionId), Times.Once);
+    }
+
+    /// <summary>成本统计缺失容错 — ICostTracker.GetSessionStatistics 返回 null（精简实现/未配置统计的 mock）
+    /// 时回合仍成功，不抛 NRE 也不误报 0 费用；RecordUsage 记账照常发生。</summary>
+    [Fact]
+    public async Task StreamResponseAsync_MainAgentPath_NullCostStatistics_DoesNotThrowOrEmitSessionCost() {
+        var sessionId = SessionId.From("test-session");
+        var queryEngine = new Mock<IQueryEngine>();
+        var chunks = new QueryStreamChunk[] {
+            new() { Type = AgentStreamChunkType.Content, Content = "Hello" },
+            new() { Type = AgentStreamChunkType.Complete, ModelId = "test-model", Usage = new TokenUsage(100, 50) }
+        };
+        queryEngine.Setup(e => e.QueryAsync(It.IsAny<string>(), It.IsAny<MessageList>(), It.IsAny<CancellationToken>()))
+            .Returns((string input, MessageList history, CancellationToken ct) => EmitChunksAsync(chunks, ct));
+        queryEngine.Setup(e => e.QueryAsync(It.IsAny<string>(), It.IsAny<MessageList>(), It.IsAny<QueryOptions?>(), It.IsAny<CancellationToken>()))
+            .Returns((string input, MessageList history, QueryOptions? opts, CancellationToken ct) => EmitChunksAsync(chunks, ct));
+        await using var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine.Object, logger: null);
+
+        var costTracker = new Mock<ICostTracker>(); // GetSessionStatistics 默认返回 null
+        var services = new ServiceCollection();
+        services.AddSingleton(costTracker.Object);
+        await using var sp = services.BuildServiceProvider();
+
+        var consumer = new RecordingEventConsumer();
+        var controller = new SessionController(CreateMockChatService(Array.Empty<ChatStreamEvent>()), consumer, new TurnDiffService(), sessionId, sp, mainAgent: agent);
+
+        var result = await controller.StreamResponseAsync("test", CancellationToken.None).ConfigureAwait(true);
+
+        Assert.True(result.Succeeded);
+        Assert.Empty(consumer.SessionCosts);
+        costTracker.Verify(t => t.RecordUsage(
+            "test-model", 100, 50, 0, 0, It.IsAny<double>(), sessionId), Times.Once);
+    }
+
     private static IQueryEngine CreateMockQueryEngine() {
         var mock = new Mock<IQueryEngine>();
         var chunks = new QueryStreamChunk[]
@@ -1067,6 +1132,12 @@ public sealed class SessionControllerTests {
         public List<(int promptTokens, int contextWindowTokens, int percentLeft)> ContextUsages { get; } = [];
         public List<(int messagesSummarized, long originalTokens, long compressedTokens, bool isAuto)> CompactCompleted { get; } = [];
         public List<(string reason, int attempt, int maxRetries, int delayMs)> Retries { get; } = [];
+
+        /// <summary>会话累计费用回调记录（OnSessionCost — 常驻区费用数据源）。</summary>
+        public List<decimal> SessionCosts { get; } = [];
+
+        /// <summary>显式实现（DIM 默认实现经类类型调用不可见）。</summary>
+        public void OnSessionCost(decimal costUsd) => SessionCosts.Add(costUsd);
 
         /// <summary>TASK130-A5 — 系统旁白（hook systemMessage）回调记录。</summary>
         public List<string> SystemNotices { get; } = [];

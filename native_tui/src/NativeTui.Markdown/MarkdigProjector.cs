@@ -46,6 +46,12 @@ public static class MarkdigProjector
             }
         }
 
+        if (sample.IndexOf("http://", StringComparison.OrdinalIgnoreCase) >= 0
+            || sample.IndexOf("https://", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            return true;
+        }
+
         if (sample.IndexOf("\n\n".AsSpan(), StringComparison.Ordinal) >= 0)
         {
             return true;

@@ -17,6 +17,8 @@ public static class Program
     {
         string? model = null;
         var viewport = false;
+        var autoSwarm = false;
+        var lightTheme = false;
         var rest = new List<string>();
         for (var i = 0; i < args.Length; i++)
         {
@@ -27,6 +29,14 @@ public static class Program
             else if (args[i] == "--viewport")
             {
                 viewport = true;
+            }
+            else if (args[i] == "--swarm")
+            {
+                autoSwarm = true;
+            }
+            else if (args[i] == "--theme" && i + 1 < args.Length)
+            {
+                lightTheme = string.Equals(args[++i], "light", StringComparison.OrdinalIgnoreCase);
             }
             else
             {
@@ -42,7 +52,7 @@ public static class Program
             : rest is ["--mouse-test"] ? MouseTestMode.Run(System.Console.Out)
             : rest is ["--win32-mouse-test"] ? Win32MouseTestMode.Run(System.Console.Out)
             : rest is ["--bridge", string exePath] ? RunBridgeInteractive(exePath, model, viewport)
-            : RunInteractive(model, viewport);
+            : RunInteractive(model, viewport, autoSwarm, lightTheme);
     }
 
     /// <summary>
@@ -58,7 +68,19 @@ public static class Program
 
     /// <summary>交互模式：进 raw mode 跑共享 REPL 外壳（ReplShell + SimulatedEngine 演示命令路由 md/diff/perm/all；inline 模式退出只清尾部动态区，历史留终端 scrollback）。
     /// TASK056：注入演示命令清单启用斜杠补全（输入 / 弹建议列表）+ 历史环默认启用（↑↓ 翻阅提交记录）。</summary>
-    private static int RunInteractive(string? model = null, bool viewport = false)
+    private static void OpenUrlInBrowser(string url)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch
+        {
+            // 演示环境忽略外部浏览器拉起失败
+        }
+    }
+
+    private static int RunInteractive(string? model = null, bool viewport = false, bool autoSwarm = false, bool lightTheme = false)
     {
         if (Console.IsInputRedirected || Console.IsOutputRedirected)
         {
@@ -79,8 +101,29 @@ public static class Program
             "供应商",
             DemoVendorItems,
             _ => { });
-        var shell = new ReplShell(pickerEngine, banner, Console.Out, new ReplShellOptions { Inline = !viewport, SeedMessages = SeedMessages(), Commands = DemoCommands(), CodeHighlighter = new TextMateCodeHighlighter(dark: true) });
+        var shell = new ReplShell(pickerEngine, banner, Console.Out, new ReplShellOptions
+        {
+            Inline = !viewport,
+            SeedMessages = SeedMessages(),
+            Commands = DemoCommands(),
+            ThemeName = lightTheme ? "light" : "dark",
+            CodeHighlighter = new TextMateCodeHighlighter(dark: !lightTheme),
+            OpenUrl = OpenUrlInBrowser,
+        });
         pickerEngine.Attach(shell);
+        if (autoSwarm)
+        {
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(TuiParams.GetInt("Demo.AutoSwarmDelayMs")).ConfigureAwait(false);
+                foreach (var ch in "swarm")
+                {
+                    shell.HandleRawKeyPress(KeyPress.Char(ch.ToString()));
+                }
+
+                shell.HandleRawKeyPress(KeyPress.Named(KeyKind.Return));
+            });
+        }
         shell.Run();
         shell.WriteExit();
         Console.WriteLine("NativeTui.Demo 已退出。");

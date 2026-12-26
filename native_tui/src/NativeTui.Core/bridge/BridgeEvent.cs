@@ -33,7 +33,14 @@ namespace NativeTui.Core.Bridge;
 [JsonDerivedType(typeof(BackgroundTask), "background_task")]
 [JsonDerivedType(typeof(SystemNotice), "system_notice")]
 [JsonDerivedType(typeof(PromptInjected), "prompt_injected")]
+[JsonDerivedType(typeof(SwarmUpdated), "swarm_updated")]
 [JsonDerivedType(typeof(Error), "error")]
+[JsonDerivedType(typeof(StatusChanged), "status")]
+[JsonDerivedType(typeof(SessionCost), "session_cost")]
+[JsonDerivedType(typeof(RateLimit), "rate_limit")]
+[JsonDerivedType(typeof(HookStarted), "hook_started")]
+[JsonDerivedType(typeof(HookProgress), "hook_progress")]
+[JsonDerivedType(typeof(HookResponse), "hook_response")]
 public abstract record BridgeEvent
 {
     /// <summary>
@@ -172,6 +179,13 @@ public abstract record BridgeEvent
     public sealed record Retry(string Reason, int Attempt, int MaxRetries, int DelayMs) : BridgeEvent;
 
     /// <summary>
+    /// 引擎阶段状态（与引擎侧 StatusChanged 逐字段镜像）：Status 为阶段标识（"compacting" = 上下文压缩进行中），
+    /// null 表示阶段结束。Driver 路由 spinner 行提示，非终态。
+    /// </summary>
+    public sealed record StatusChanged(string? Status) : BridgeEvent;
+
+
+    /// <summary>
     /// 子代理启动（M7-7 分组渲染入口）— Driver 惰性建组（回合内首个子代理创建组项落位滚动区），
     /// 同回合内全部子代理归一组（分组语义 = 按 turn，基准按 messageId 批次 — 本项目 bridge 协议无消息边界）。
     /// </summary>
@@ -207,4 +221,57 @@ public abstract record BridgeEvent
     /// <summary>每轮提示词注入快照（TASK145 — 预处理后本轮真实注入的系统提示词全文 +
     /// 请求 tools 字段的基础工具清单；ReplBridgeDriver 据此建该轮 PromptContextItem，逐轮可见可回看）。</summary>
     public sealed record PromptInjected(string SystemPrompt, string? ToolInventory, int ToolCount) : BridgeEvent;
+
+    /// <summary>蜂群编队快照/增量更新（按 SwarmId 原地 upsert 到 SwarmGroupItem，支持嵌套与 DAG 依赖展示）。</summary>
+    public sealed record SwarmUpdated(
+        string SwarmId,
+        string Formation,
+        IReadOnlyList<SwarmNodeSnapshot> Nodes,
+        int ElapsedMs = 0) : BridgeEvent;
+
+    /// <summary>
+    /// 会话累计费用（引擎 ICostTracker 权威值 — 每回合记账后上报）：Driver 路由
+    /// FooterState.SessionCostUsd（常驻区费用行 + statusline {cost} 数据源）。
+    /// </summary>
+    public sealed record SessionCost(decimal CostUsd) : BridgeEvent;
+
+    /// <summary>
+    /// 速率限制快照（引擎 IRateLimitTracker 更新 — status: allowed/allowed_warning/rejected；
+    /// ResetsAt 为 Unix 秒，RateLimitType 为 five_hour/seven_day 等）。Driver 对 allowed 静默，
+    /// 其余走通知槽告警（常驻区右列可见）。
+    /// </summary>
+    public sealed record RateLimit(string Status, long? ResetsAt, string? RateLimitType) : BridgeEvent;
+
+    /// <summary>Hook 开始执行（引擎 IHookOrchestrator HookStartedEvent）— Driver 写 spinner 行运行中提示。</summary>
+    public sealed record HookStarted(string HookId, string HookName, string HookEvent) : BridgeEvent;
+
+    /// <summary>Hook 执行中输出（HookProgressEvent stdout/stderr 片段 — TUI 无独立展示面，消费为保事件链完整）。</summary>
+    public sealed record HookProgress(string HookId, string HookName, string HookEvent, string? Stdout, string? Stderr) : BridgeEvent;
+
+    /// <summary>
+    /// Hook 执行结束（HookResponseEvent）— Driver 清 spinner 行提示；outcome 非 success
+    /// （success/error/cancelled）或非零退出码时通知槽告警。
+    /// </summary>
+    public sealed record HookResponse(
+        string HookId,
+        string HookName,
+        string HookEvent,
+        string? Output,
+        string? Stdout,
+        string? Stderr,
+        int? ExitCode,
+        string Outcome) : BridgeEvent;
 }
+
+/// <summary>蜂群单节点状态快照（零引擎依赖 DTO，由宿主投影到 TUI）。</summary>
+public sealed record SwarmNodeSnapshot(
+    string NodeId,
+    string Role,
+    string Goal,
+    string State,
+    int Depth = 0,
+    IReadOnlyList<string>? DependsOn = null,
+    int ToolUses = 0,
+    int Tokens = 0,
+    string? LastActivity = null,
+    bool IsError = false);

@@ -86,9 +86,11 @@ public sealed class MarkdownHighlightTests
 
         // row1 = margin 后首行：● 占 col0-1，代码从 col2 起
         // stub：col2-4 红(255,0,0)、col5-7 绿(0,255,0)、col8+ 蓝(0,0,255)
-        var red = screen.Styles.GetOrAdd(new TextStyle { Foreground = Color.FromRgb(255, 0, 0) });
-        var green = screen.Styles.GetOrAdd(new TextStyle { Foreground = Color.FromRgb(0, 255, 0) });
-        var blue = screen.Styles.GetOrAdd(new TextStyle { Foreground = Color.FromRgb(0, 0, 255) });
+        // 色段样式 = 跨度高亮前景 + 代码块底色（对比度护栏在刷帧层做，这一层不动前景色）
+        var red = screen.Styles.GetOrAdd(new TextStyle { Foreground = Color.FromRgb(255, 0, 0), Background = Theme.Dark.ExpandedBlockBackground });
+        var green = screen.Styles.GetOrAdd(new TextStyle { Foreground = Color.FromRgb(0, 255, 0), Background = Theme.Dark.ExpandedBlockBackground });
+        var blue = screen.Styles.GetOrAdd(new TextStyle { Foreground = Color.FromRgb(0, 0, 255), Background = Theme.Dark.ExpandedBlockBackground });
+        Assert.Equal(3, new[] { red, green, blue }.Distinct().Count());
         Assert.Equal(red, screen[1, 2].StyleId);
         Assert.Equal(red, screen[1, 4].StyleId);
         Assert.Equal(green, screen[1, 5].StyleId);
@@ -152,7 +154,7 @@ public sealed class MarkdownHighlightTests
         var item = Assert.IsType<MarkdownMessageItem>(view.Messages.Items[^2]);
         using var screen = new Screen(cols: 40, rows: 4);
         item.Render(screen, new Rect(0, 0, 40, 4), Theme.Dark);
-        var red = screen.Styles.GetOrAdd(new TextStyle { Foreground = Color.FromRgb(255, 0, 0) });
+        var red = screen.Styles.GetOrAdd(new TextStyle { Foreground = Color.FromRgb(255, 0, 0), Background = Theme.Dark.ExpandedBlockBackground });
         Assert.Equal(red, screen[1, 2].StyleId);
     }
 }

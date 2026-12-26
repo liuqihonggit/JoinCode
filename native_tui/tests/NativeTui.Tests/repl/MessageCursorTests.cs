@@ -521,14 +521,26 @@ public sealed class MessageCursorTests
         Assert.True(TryFindText(back, "q2", out var q2Row, out _));
         Assert.True(TryFindPointerOnRow(back, q2Row, out var selectedPointerCol));
         var selectedStyle = back.Styles.Get(back[q2Row, selectedPointerCol].StyleId);
-        Assert.Equal(Theme.Dark.Suggestion, selectedStyle.Foreground);
+        // 刷帧层对比度护栏会按该格底色把不达标前景拉开（弱化 ≥3.0、普通 ≥4.5），
+        // 所以断言「suggestion 族」而非写死修正后的 RGB：前景必须是 suggestion 原色或其护栏修正色之一
+        Assert.Contains(selectedStyle.Foreground, GuardedFamily(Theme.Dark.Suggestion, selectedStyle.Background));
+        Assert.DoesNotContain(selectedStyle.Foreground, GuardedFamily(Theme.Dark.Subtle, selectedStyle.Background));
 
         // 非选中 q1 行的 ❯ 前缀 → subtle 前景
         Assert.True(TryFindText(back, "q1", out var q1Row, out _));
         Assert.True(TryFindPointerOnRow(back, q1Row, out var normalPointerCol));
         var normalStyle = back.Styles.Get(back[q1Row, normalPointerCol].StyleId);
-        Assert.Equal(Theme.Dark.Subtle, normalStyle.Foreground);
+        Assert.Contains(normalStyle.Foreground, GuardedFamily(Theme.Dark.Subtle, normalStyle.Background));
+        Assert.NotEqual(selectedStyle.Foreground, normalStyle.Foreground);
     }
+
+    /// <summary>某主题前景色在指定底色下的「合法呈现集合」：原色，以及刷帧层对比度护栏按弱化/普通两档阈值修正后的颜色。</summary>
+    private static Color[] GuardedFamily(Color foreground, Color background) =>
+    [
+        foreground,
+        Theme.EnsureContrast(foreground, background, 3.0),
+        Theme.EnsureContrast(foreground, background, 4.5),
+    ];
 
     /// <summary>在指定行找 ❯ 前缀 cell 的列号。</summary>
     private static bool TryFindPointerOnRow(Screen screen, int row, out int col)

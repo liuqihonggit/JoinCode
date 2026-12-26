@@ -15,6 +15,13 @@ public sealed class BackgroundTaskEventPumpTests {
         /// <summary>与 <see cref="Calls"/> 一一对应的耗时详情（null = 事件没带）</summary>
         public List<string?> Details { get; } = [];
 
+        /// <summary>OnSwarmUpdated 调用（swarmId, formation, 节点数, 最近活动）</summary>
+        public List<(string SwarmId, string Formation, int Nodes, string? LastActivity)> SwarmCalls { get; } = [];
+
+        public void OnSwarmUpdated(string swarmId, string formation, IReadOnlyList<SwarmNodeSummary> nodes, int elapsedMs = 0) {
+            SwarmCalls.Add((swarmId, formation, nodes.Count, nodes.Count > 0 ? nodes[0].LastActivity : null));
+        }
+
         public void OnText(string content) { }
         public void OnThinking(string thinking) { }
         public void OnToolStart(string toolName, ToolCallId? toolCallId, string? arguments) { }
@@ -482,6 +489,86 @@ public sealed class BackgroundTaskEventPumpTests {
         toolHost.Verify(h => h.TryCancel(TaskId.From("tooltask-2")), Times.Never, "已终态的任务没有可取消的东西");
         var call = Assert.Single(consumer.Calls);
         Assert.Equal(("tool", "tooltask-1", "", "cancelled"), call);
+    }
+
+    /// <summary>构造一条含两个节点、一条最近事件的蜂群记录</summary>
+    private static SwarmRecord SwarmRecordOf(string swarmId, SessionId sessionId) =>
+        new() {
+            SwarmId = SwarmId.From(swarmId),
+            SessionId = sessionId,
+            CreatedAt = DateTime.UtcNow.AddMinutes(-1),
+            Nodes = [
+                new SwarmBeeRecord { NodeId = "bee-1", Objective = "调研渲染链", Status = SwarmBeeState.Running },
+                new SwarmBeeRecord { NodeId = "bee-2", Objective = "修复滚动", Status = SwarmBeeState.Pending, DependsOn = ["bee-1"] },
+            ],
+            Events = [new SwarmEvent { SwarmId = SwarmId.From(swarmId), Sequence = 1, NodeId = "bee-1", Summary = "读取 FooterBar" }],
+        };
+
+    private static Mock<ISwarmService> CreateSwarmService(params SwarmRecord[] records) {
+        var mock = new Mock<ISwarmService>();
+        mock.Setup(s => s.ListAsync(It.IsAny<SessionId?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((SessionId? _, CancellationToken _) => (IReadOnlyList<SwarmRecord>)records);
+        return mock;
+    }
+
+    /// <summary>蜂群快照开关二值：关闭时回合结束边界零推送，开启后同一输入推送蜂群树（节点数、最近活动、DAG 深度）。</summary>
+    [Fact]
+    public async Task SwarmSnapshot_FlagOffPushesNothing_FlagOnPushesTree() {
+        var previousFormation = Environment.GetEnvironmentVariable("JCC_SWARM_FORMATION");
+        var previousSnapshot = Environment.GetEnvironmentVariable("JCC_SWARM_FORMATION_TUI_SNAPSHOT");
+        try {
+            Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION", "1");
+
+            var offConsumer = new RecordingConsumer();
+            var offService = CreateSwarmService(SwarmRecordOf("swarm-1", SessionId.From("sess-1")));
+            await using (var offPump = new BackgroundTaskEventPump(forkManager: null, teammateExecutor: null, swarmService: offService.Object)) {
+                offPump.Bind(offConsumer);
+                Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION_TUI_SNAPSHOT", "0");
+                await offPump.PublishSnapshotAsync();
+            }
+
+            var onConsumer = new RecordingConsumer();
+            var onService = CreateSwarmService(SwarmRecordOf("swarm-1", SessionId.From("sess-1")));
+            await using (var onPump = new BackgroundTaskEventPump(forkManager: null, teammateExecutor: null, swarmService: onService.Object)) {
+                onPump.Bind(onConsumer);
+                Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION_TUI_SNAPSHOT", "1");
+                await onPump.PublishSnapshotAsync();
+            }
+
+            Assert.Empty(offConsumer.SwarmCalls);
+            Assert.Single(onService.Invocations, i => i.Method.Name == nameof(ISwarmService.ListAsync));
+            offService.Verify(s => s.ListAsync(It.IsAny<SessionId?>(), It.IsAny<CancellationToken>()), Times.Never);
+            Assert.Equal(("swarm-1", "dag", 2, "读取 FooterBar"), Assert.Single(onConsumer.SwarmCalls));
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION", previousFormation);
+            Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION_TUI_SNAPSHOT", previousSnapshot);
+        }
+    }
+
+    /// <summary>会话换代（/clear）后按提供者的新会话寻址，不按构造时的旧会话</summary>
+    [Fact]
+    public async Task SwarmSnapshot_UsesLiveSessionFromProvider() {
+        var previousFormation = Environment.GetEnvironmentVariable("JCC_SWARM_FORMATION");
+        var previousSnapshot = Environment.GetEnvironmentVariable("JCC_SWARM_FORMATION_TUI_SNAPSHOT");
+        try {
+            Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION", "1");
+            Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION_TUI_SNAPSHOT", "1");
+            var swarmService = CreateSwarmService();
+            var current = SessionId.From("sess-old");
+            await using var pump = new BackgroundTaskEventPump(
+                forkManager: null, teammateExecutor: null, sessionId: SessionId.From("sess-boot"),
+                swarmService: swarmService.Object, sessionProvider: () => current);
+            pump.Bind(new RecordingConsumer());
+
+            current = SessionId.From("sess-new");
+            await pump.PublishSnapshotAsync();
+
+            var session = (SessionId?)Assert.Single(swarmService.Invocations, i => i.Method.Name == nameof(ISwarmService.ListAsync)).Arguments[0];
+            Assert.Equal("sess-new", session?.Value);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION", previousFormation);
+            Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION_TUI_SNAPSHOT", previousSnapshot);
+        }
     }
 
     /// <summary>构造托管任务快照</summary>

@@ -526,6 +526,16 @@ internal sealed class InputController(ReplShell host) {
             case KeybindingAction.TaskBackground: // task:background（Task 上下文默认 ctrl+b）
                 host.ToggleQueryBackground();
                 return true;
+            case KeybindingAction.ChatModelPicker: // chat:modelPicker（默认 meta+p — 等价键入 /model，选择器由引擎装饰器拦截打开）
+                host.SubmitShortcut("/model");
+                return true;
+            case KeybindingAction.ChatFastMode: // chat:fastMode（默认 meta+o — 等价键入 /fast 切换快速模式）
+                host.SubmitShortcut("/fast");
+                return true;
+            case KeybindingAction.AppToggleBrief: // app:toggleBrief（基准 KAIROS 条件键，默认表不绑 — 用户键位表可绑）
+                // 等价键入 /brief 切换简要消息模式（走 SubmitCore 全链 — 登录门/命令目录同源）
+                host.SubmitShortcut("/brief");
+                return true;
             case KeybindingAction.AppExit: // app:exit（默认 ctrl+d — 双击确认窗口逻辑在 HandleExitCtrlD 保留）
                 if (host._inputState.Input.Text.Length == 0)
                 {
@@ -545,8 +555,8 @@ internal sealed class InputController(ReplShell host) {
     /// HandleCtrlKey B4 同形态）：非模态全局键匹配走 <see cref="host._keybindings"/> 查询
     ///（MatchAction，Chat 桶键级回退 Global）命中后经 <see cref="DispatchCtrlAction"/> 分派
     ///（chat:imagePaste win 默认 alt+v — 用户表覆盖/解绑即生效）；未接管键落字面编辑
-    /// switch（b/f/d/y — 编辑域键位表不管辖；meta+p/o/t 表命中但 DispatchCtrlAction 无
-    /// 对应 case 返回 false 落此处 default no-op 零行为变化）。</summary>
+    /// switch（b/f/d/y — 编辑域键位表不管辖；chat:modelPicker / chat:fastMode 表命中后分派为
+    /// 键入对应斜杠命令；其余未接管键落 default no-op）。</summary>
     public void HandleMetaKey(KeyPress key)
     {
         // TASK066 板块 E 收尾 — Meta 组合键表驱动分派（对齐 HandleCtrlKey B4 形态）

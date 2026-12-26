@@ -54,6 +54,8 @@ partial class Program {
             return await NativeTui.Host.Program.RunSelftestTurnAsync().ConfigureAwait(false);
         if (args is ["--selftest-tui-commands"])
             return await NativeTui.Host.Program.RunSelftestCommandsAsync().ConfigureAwait(false);
+        if (args is ["--selftest-tui-background"])
+            return await NativeTui.Host.Program.RunSelftestBackgroundAsync().ConfigureAwait(false);
         if (args is ["--selftest-input"])
             return await NativeTui.Host.Program.RunSelftestInputAsync().ConfigureAwait(false);
         if (args is ["--probe-terminal-input"])

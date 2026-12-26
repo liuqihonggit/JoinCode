@@ -183,6 +183,64 @@ public static class Program {
     private static string Truncate(string text, int max) =>
         text.Length <= max ? text : text[..max] + "…";
 
+    /// <summary>后台任务与蜂群快照链路真机自检（ADR 0080）— 真实 <see cref="EngineSession"/>（真实泵 + 进程内消费者）：
+    /// ① 经 IEventConsumer 接口投递一条后台任务事件，断言 <c>background_task</c> 到达回合事件队列
+    /// （消费者缺显式实现时接口调用静默落入空实现 — 回归即表现为零事件）；
+    /// ② 影子蜂群（不跑蜂、不落盘）同一份记录，开关 <c>SwarmFormationTuiSnapshot</c> 关闭 → 开启各推一轮，
+    /// 原样打印两次事件数与内容，关闭为 0、开启为 1 才通过；
+    /// ③ 经接口投递 OnStatus("compacting") / OnStatus(null)，断言 2 条 <c>status</c> 事件到达（压缩进行中可见的数据源）。</summary>
+    public static async Task<int> RunSelftestBackgroundAsync() {
+        using var logLevelScope = EnvVarScope.Set("JCC_LOG_LEVEL", "Error");
+        using var formationScope = EnvVarScope.Set("JCC_SWARM_FORMATION", "1");
+        TestEnvironmentDetector.ForceNonInteractive = true;
+        await using var session = await EngineSession.CreateAsync().ConfigureAwait(false);
+        _ = session.Client.DrainEvents();
+
+        session.Client.Consumer.OnBackgroundTask("shell", TaskId.From("selftest-shell-1"), "ping -n 30", "running", "已运行 3s");
+        var shellEvents = session.Client.DrainEvents().OfType<BridgeEvent.BackgroundTask>().ToList();
+        Console.WriteLine($"[bg] 接口投递 background_task → 收到 {shellEvents.Count} 条");
+        foreach (var e in shellEvents)
+            Console.WriteLine($"[bg]   kind={e.Kind} id={e.TaskId} desc={e.Description} state={e.State} detail={e.Detail}");
+
+        session.Client.Consumer.OnStatus("compacting");
+        session.Client.Consumer.OnStatus(null);
+        var statusEvents = session.Client.DrainEvents().OfType<BridgeEvent.StatusChanged>().ToList();
+        Console.WriteLine($"[bg] 接口投递 OnStatus(compacting)/(null) → 收到 status {statusEvents.Count} 条: [{string.Join(", ", statusEvents.Select(e => e.Status ?? "null"))}]");
+
+        var swarmService = session.Services.GetService<ISwarmService>();
+        if (swarmService is null) {
+            Console.WriteLine("[bg] FAIL — ISwarmService 未在 TUI 会话容器注册，蜂群快照链路无数据源");
+            return 1;
+        }
+        var submit = await swarmService.SubmitAsync(new AtomicTaskSpec {
+            ScopeItems = ["TUI 蜂群快照链路自检"],
+            Boundaries = new SwarmBoundaries { AllowedPaths = ["non_deliverables_tools/**"] },
+            AcceptanceItems = ["自检事件数符合预期"],
+            Nodes = [new BeeNodeSpec { Id = "bee-1", Objective = "自检占位节点", Verification = "无需验证", Variant = "explore" }],
+        }, session.SessionId).ConfigureAwait(false);
+        Console.WriteLine($"[bg] 影子蜂群提交 accepted={submit.Accepted} shadow={submit.Shadow} state={submit.State} | {submit.Message}");
+        if (!submit.Accepted)
+            return 1;
+
+        var counts = new Dictionary<string, int>();
+        foreach (var flag in new[] { "0", "1" }) {
+            using var snapshotScope = EnvVarScope.Set("JCC_SWARM_FORMATION_TUI_SNAPSHOT", flag);
+            _ = session.Client.DrainEvents();
+            await session.PublishBackgroundSnapshotAsync().ConfigureAwait(false);
+            var swarmEvents = session.Client.DrainEvents().OfType<BridgeEvent.SwarmUpdated>().ToList();
+            counts[flag] = swarmEvents.Count;
+            Console.WriteLine($"[bg] SwarmFormationTuiSnapshot={flag} → swarm_updated {swarmEvents.Count} 条");
+            foreach (var e in swarmEvents)
+                Console.WriteLine($"[bg]   swarm={e.SwarmId} formation={e.Formation} nodes=[{string.Join(", ", e.Nodes.Select(n => $"{n.NodeId}:{n.Role}:{n.State}"))}] elapsedMs={e.ElapsedMs}");
+        }
+
+        var pass = shellEvents.Count == 1 && statusEvents.Count == 2 && counts["0"] == 0 && counts["1"] == 1;
+        Console.WriteLine(pass
+            ? "[bg] BACKGROUND SELFTEST OK — 后台任务事件 1 条；阶段状态 2 条；蜂群快照 关=0 / 开=1"
+            : "[bg] BACKGROUND SELFTEST FAIL — 见上方原样输出");
+        return pass ? 0 : 1;
+    }
+
     /// <summary>真实回合计时探针（ADR 0080 — 诊断 TUI 链路回复延迟）— 提交一个真实回合
     /// （走用户交互同链：EngineTurnClient → SessionController(mainAgent) → QueryEngine），
     /// 逐事件打印相对时间戳（turn_started/首思考/首 token/完成/错误），60s 超时兜底。</summary>
@@ -347,8 +405,9 @@ public static class Program {
         TerminalStatusCoordinator terminalStatus, bool kittyKeyboard, LazyEngine lazyEngine, InteractiveHostRefs refs,
         List<(string Text, StartupLineKind Kind)> startupLines, List<ConsoleKeyInfo> earlyKeys) {
         var issueOwnerRepo = await ResolveIssueOwnerRepoAsync().ConfigureAwait(false);
-        var shell = new ReplShell(engine: lazyEngine, banner: banner, output: tuiOutput, new ReplShellOptions { Commands = null, Keybindings = keybindingLoad.Profile, InputPump = inputPump, TerminalStatus = terminalStatus, AlternateScreen = new AlternateScreenController(tuiOutput.Write), Clipboard = text => refs.Clipboard?.Invoke(text), CopySelection = text => refs.CopySelection?.Invoke(text), OnStopTask = (kind, taskId) => refs.OnStopTask?.Invoke(kind, taskId), OnAuthSettled = refs.OnAuthSettled, SaveThemeAsync = name => refs.SaveThemeAsync?.Invoke(name) ?? Task.CompletedTask, StatusLineModelProvider = () => refs.StatusLineModelProvider?.Invoke(), GitignorePredicate = path => refs.GitignorePredicate?.Invoke(path) ?? false, LaunchExternalEditor = text => ExternalEditorLauncher.EditAsync(text), SaveExportAsync = text => SaveConversationExportAsync(text), SearchSource = new RipgrepSearcher(), LoadImageFromFile = LoadImageFromFile, ReadClipboardImage = ReadClipboardImage, WheelBaseLines = WheelSpeedTracker.ParseScrollSpeedBase(
-                Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")), IssueOwnerRepo = issueOwnerRepo, ShellTimeoutSeconds = 120, WorkspaceRoot = Environment.CurrentDirectory, KittyKeyboard = kittyKeyboard });
+        var highlighter = Environment.GetEnvironmentVariable("JCC_NO_SYNTAX_HIGHLIGHT") is null ? new TextMateCodeHighlighter(dark: true) : null;
+        var shell = new ReplShell(engine: lazyEngine, banner: banner, output: tuiOutput, new ReplShellOptions { Commands = null, Keybindings = keybindingLoad.Profile, InputPump = inputPump, TerminalStatus = terminalStatus, AlternateScreen = new AlternateScreenController(tuiOutput.Write), Clipboard = text => refs.Clipboard?.Invoke(text), CopySelection = text => refs.CopySelection?.Invoke(text), OpenUrl = OpenUrlInBrowser, OpenFile = path => _ = ExternalEditorLauncher.EditAsync(path), OnStopTask = (kind, taskId) => refs.OnStopTask?.Invoke(kind, taskId), OnAuthSettled = refs.OnAuthSettled, SaveThemeAsync = name => refs.SaveThemeAsync?.Invoke(name) ?? Task.CompletedTask, StatusLineModelProvider = () => refs.StatusLineModelProvider?.Invoke(), GitignorePredicate = path => refs.GitignorePredicate?.Invoke(path) ?? false, LaunchExternalEditor = text => ExternalEditorLauncher.EditAsync(text), SaveExportAsync = text => SaveConversationExportAsync(text), SearchSource = new RipgrepSearcher(), LoadImageFromFile = LoadImageFromFile, ReadClipboardImage = ReadClipboardImage, WheelBaseLines = WheelSpeedTracker.ParseScrollSpeedBase(
+                Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")), IssueOwnerRepo = issueOwnerRepo, ShellTimeoutSeconds = 120, WorkspaceRoot = Environment.CurrentDirectory, KittyKeyboard = kittyKeyboard, CodeHighlighter = highlighter, StreamingProjector = new StreamingMarkdownProjector() });
         foreach (var (line, kind) in startupLines) {
             shell.AddStartupLine(line, kind);
         }
@@ -425,6 +484,18 @@ public static class Program {
         return new TerminalStatusCoordinator(
             tuiOutput, titleTracker, tabStatusEnabled,
             progressEnabled: TerminalCapabilities.IsProgressReportingAvailable());
+    }
+
+    private static void OpenUrlInBrowser(string url) {
+        if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            && !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) {
+            return;
+        }
+        try {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or PlatformNotSupportedException) {
+            Diag.WriteLine($"[NativeTui.Host] 打开链接失败 ({url}): {ex.Message}");
+        }
     }
 
     private static void ReportEngineStartupFailure(LazyEngine engine, string failure) {

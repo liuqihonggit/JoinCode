@@ -131,10 +131,45 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
         WriteEvent(new Cli.Bridge.BridgeEvent.BackgroundTask(kind, taskId, description, state, detail));
     }
 
+    /// <summary>蜂群编队快照 → swarm_updated（按 SwarmId 原地 upsert 到 TUI 蜂群树卡片）。</summary>
+    public void OnSwarmUpdated(string swarmId, string formation, IReadOnlyList<SwarmNodeSummary> nodes, int elapsedMs = 0) =>
+        WriteEvent(new Cli.Bridge.BridgeEvent.SwarmUpdated(swarmId, formation, nodes, elapsedMs));
+
     /// <summary>上下文压缩完成 → compact_completed（TASK070 C6/DSG046 — 手动 /compact 与回合末自动压缩共用出口；
     /// TUI 侧 Reset 用量警告 + 通知上屏。显式实现：DIM 默认实现经类类型调用不可见 — DSG041 批3 先例）。</summary>
     public void OnCompactCompleted(int messagesSummarized, long originalTokens, long compressedTokens, bool isAuto) {
         WriteEvent(new Cli.Bridge.BridgeEvent.CompactCompleted(messagesSummarized, originalTokens, compressedTokens, isAuto));
+    }
+
+    /// <summary>引擎阶段状态 → status（"compacting" = 上下文压缩进行中，null = 阶段结束；TUI spinner 行提示；
+    /// 显式实现：DIM 默认实现经类类型调用不可见 — DSG041 批3 先例）。</summary>
+    public void OnStatus(string? status, string? permissionMode = null) {
+        WriteEvent(new Cli.Bridge.BridgeEvent.StatusChanged(status));
+    }
+
+    /// <summary>速率限制快照 → rate_limit（IRateLimitTracker 更新 — 三参直投影）。</summary>
+    public void OnRateLimit(string status, long? resetsAt, string? rateLimitType) {
+        WriteEvent(new Cli.Bridge.BridgeEvent.RateLimit(status, resetsAt, rateLimitType));
+    }
+
+    /// <summary>Hook 开始执行 → hook_started（HookStartedEvent — HookId 取 Value 字符串化）。</summary>
+    public void OnHookStarted(HookId hookId, string hookName, string hookEvent) {
+        WriteEvent(new Cli.Bridge.BridgeEvent.HookStarted(hookId.Value, hookName, hookEvent));
+    }
+
+    /// <summary>Hook 执行中输出 → hook_progress（HookProgressEvent stdout/stderr 片段）。</summary>
+    public void OnHookProgress(HookId hookId, string hookName, string hookEvent, string? stdout, string? stderr) {
+        WriteEvent(new Cli.Bridge.BridgeEvent.HookProgress(hookId.Value, hookName, hookEvent, stdout, stderr));
+    }
+
+    /// <summary>Hook 执行结束 → hook_response（HookResponseEvent — output/stdout/stderr/exitCode/outcome 原样透传）。</summary>
+    public void OnHookResponse(HookId hookId, string hookName, string hookEvent, string? output, string? stdout, string? stderr, int? exitCode, string outcome) {
+        WriteEvent(new Cli.Bridge.BridgeEvent.HookResponse(hookId.Value, hookName, hookEvent, output, stdout, stderr, exitCode, outcome));
+    }
+
+    /// <summary>会话累计费用 → session_cost（ICostTracker 权威值 — 每回合记账后上报；TUI 常驻区/statusline {cost} 数据源）。</summary>
+    public void OnSessionCost(decimal costUsd) {
+        WriteEvent(new Cli.Bridge.BridgeEvent.SessionCost(costUsd));
     }
 
     /// <summary>自动重试通知 → retry（TASK070 E2/DSG046 — 四参直投影，TUI spinner 行提示；

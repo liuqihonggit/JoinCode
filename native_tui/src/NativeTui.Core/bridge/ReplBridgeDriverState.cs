@@ -18,6 +18,8 @@ internal sealed class ReplBridgeDeps {
     public IStreamingMarkdownProjector? StreamingProjector { get; init; }
     /// <summary>issue 引用 owner/repo 上下文。</summary>
     public string? IssueOwnerRepo { get; init; }
+    /// <summary>工作区根目录（用于识别 AI 回复中可点击的文件路径）。</summary>
+    public string? WorkspaceRoot { get; init; }
     /// <summary>令牌用量记账器。</summary>
     public TokenUsageTracker? TokenUsageTracker { get; init; }
     /// <summary>终端尺寸源。</summary>
@@ -28,6 +30,8 @@ internal sealed class ReplBridgeDeps {
 internal sealed class ReplBridgeState {
     /// <summary>活动工具聚合组。</summary>
     public ToolGroupAggregator? ActiveToolGroup { get; set; }
+    /// <summary>蜂群编队卡片表（按 SwarmId 原地 upsert）。</summary>
+    public Dictionary<string, SwarmGroupItem> SwarmGroups { get; } = new(StringComparer.Ordinal);
     /// <summary>活动聚合组渲染项。</summary>
     public CollapsedToolGroupItem? ActiveGroupItem { get; set; }
     /// <summary>小终端塌缩进度项。</summary>

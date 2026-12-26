@@ -173,6 +173,101 @@ public static partial class MessageRenderer
         screen.WriteText(frame.Y, frame.X + 2, text, 0, frame.Right);
     }
 
+    /// <summary>渲染蜂群编队组头行：● 状态色/闪烁 + "蜂群 [formation]" + 运行/完成/失败计数 + 令牌 + 耗时 + 折叠符号。</summary>
+    public static void RenderSwarmHeader(
+        Screen screen, Rect frame, Theme theme, string formation,
+        int running, int done, int failed, int total, int totalTokens, int elapsedMs,
+        bool isActive, bool hasError, bool expanded, long animTimeMs)
+    {
+        var bullet = BulletChar(isActive, hasError, animTimeMs);
+        var bulletStyle = screen.Styles.GetOrAdd(BulletStyle(theme, isActive, hasError));
+        var bold = screen.Styles.GetOrAdd(new TextStyle { Bold = true });
+        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var caret = expanded ? "▾" : "▸";
+        var col = screen.WriteText(frame.Y, frame.X, $"{bullet} {caret} ", bulletStyle, frame.Right);
+        col = screen.WriteText(frame.Y, col, $"蜂群 [{formation}]", bold, frame.Right);
+
+        var parts = new List<string>(5);
+        if (running > 0 && total > 0)
+        {
+            var filled = Math.Clamp((int)Math.Round(6.0 * done / total), 0, 6);
+            var bar = new string('█', filled) + new string('░', 6 - filled);
+            parts.Add($"运行中 {running}/{total} [{bar}]");
+        }
+        if (done > 0)
+        {
+            parts.Add($"✓ {done}");
+        }
+        if (failed > 0) parts.Add($"✗ {failed}");
+        if (totalTokens > 0) parts.Add($"{FormatTokens(totalTokens)} tokens");
+        if (elapsedMs >= 1000) parts.Add($"{elapsedMs / 1000}s");
+        var summary = parts.Count > 0 ? $" · {string.Join(" · ", parts)}" : $" · {total} 节点";
+        screen.WriteText(frame.Y, col, summary, dim, frame.Right);
+    }
+
+    /// <summary>渲染蜂群单节点树形行：树前缀（含嵌套缩进）+ 状态圆点 + 角色(目标) + 活动 + 依赖 + 令牌。</summary>
+    public static void RenderSwarmNodeLine(
+        Screen screen, Rect frame, Theme theme, SwarmNodeSnapshot node,
+        bool isLast, bool isRunning, bool isDone, bool isWaiting, bool isExpanded, long animTimeMs)
+    {
+        var treeStyle = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var indent = new string(' ', Math.Max(0, node.Depth) * 2);
+        var branch = isLast ? "└─ " : "├─ ";
+        var col = screen.WriteText(frame.Y, frame.X, indent + branch, treeStyle, frame.Right);
+
+        var (symbol, symStyle) = isRunning
+            ? (BulletChar(true, false, animTimeMs), new TextStyle { Foreground = theme.Permission, Dim = true })
+            : node.IsError
+                ? (Figures.MessageBullet, new TextStyle { Foreground = theme.Error })
+                : isDone
+                    ? (Figures.MessageBullet, new TextStyle { Foreground = theme.Success })
+                    : isWaiting
+                        ? ("◐", new TextStyle { Foreground = theme.Warning })
+                        : ("○", new TextStyle { Dim = true });
+        col = screen.WriteText(frame.Y, col, $"{symbol} ", screen.Styles.GetOrAdd(symStyle), frame.Right);
+
+        var roleStyle = screen.Styles.GetOrAdd(new TextStyle { Bold = true });
+        col = screen.WriteText(frame.Y, col, node.Role, roleStyle, frame.Right);
+        if (!string.IsNullOrWhiteSpace(node.Goal))
+        {
+            col = screen.WriteText(frame.Y, col, $" ({node.Goal})", 0, frame.Right);
+        }
+
+        var meta = new List<string>(4);
+        if (!string.IsNullOrWhiteSpace(node.LastActivity)) meta.Add(node.LastActivity);
+        if (node.DependsOn is { Count: > 0 } deps) meta.Add($"← [{string.Join(", ", deps)}]");
+        if (node.Tokens > 0) meta.Add($"{FormatTokens(node.Tokens)} tokens");
+        if (isExpanded || node.ToolUses > 0 || node.Tokens > 0 || !string.IsNullOrWhiteSpace(node.LastActivity))
+            meta.Add(isExpanded ? "▾" : "▸");
+        if (meta.Count > 0)
+        {
+            screen.WriteText(frame.Y, col, $" · {string.Join(" · ", meta)}", treeStyle, frame.Right);
+        }
+    }
+
+    /// <summary>渲染蜂群节点展开详情抽屉（2 行缩进：完整目标/依赖 + 最近活动/令牌统计）。</summary>
+    public static void RenderSwarmNodeDetail(Screen screen, Rect frame, Theme theme, SwarmNodeSnapshot node)
+    {
+        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var indent = new string(' ', (Math.Max(0, node.Depth) + 1) * 2 + 2);
+        var deps = node.DependsOn is { Count: > 0 } d ? $" · 依赖: {string.Join(", ", d)}" : string.Empty;
+        var stateText = LocalizeSwarmState(node.State);
+        screen.WriteText(frame.Y, frame.X, $"{indent}目标: {node.Goal} · 状态: {stateText}{deps}", dim, frame.Right);
+        var activity = string.IsNullOrWhiteSpace(node.LastActivity) ? "暂无活动" : node.LastActivity;
+        screen.WriteText(frame.Y + 1, frame.X, $"{indent}活动: {activity} · 工具调用 {node.ToolUses} 次 · {FormatTokens(node.Tokens)} tokens", dim, frame.Right);
+    }
+
+    private static string LocalizeSwarmState(string state) => state.ToLowerInvariant() switch
+    {
+        "running" or "in_progress" => "运行中",
+        "completed" or "done" => "已完成",
+        "waiting_permission" or "waiting" => "等待确认",
+        "pending" or "queued" => "待执行",
+        "failed" or "error" => "失败",
+        "cancelled" or "canceled" => "已取消",
+        _ => state,
+    };
+
     /// <summary>
     /// 渲染子代理状态行（M7-7，基准 AgentProgressLine 首行）：
     /// 树形前缀 "├─ "/"└─ "（组末条目收口）dim + 类型名八色（hideType 时描述提升行首、空描述兜底显示类型）+
@@ -248,14 +343,30 @@ public static partial class MessageRenderer
     /// 代码行高亮覆写（M7-5）— 段文本已写完后按 token 色段覆写前景（保留 rune 与宽度标记，
     /// 只换 StyleId；色段坐标系 = 行段文本，调用方补 startCol 偏移；同色相邻段由 StylePool intern 合并）。
     /// </summary>
-    public static void ApplyCodeHighlight(Screen screen, int row, int startCol, IReadOnlyList<HighlightSpan> spans)
+    public static void ApplyCodeHighlight(Screen screen, int row, int startCol, IReadOnlyList<HighlightSpan> spans, int rightBound = int.MaxValue, Color? background = null)
     {
+        var bound = Math.Min(rightBound, screen.Cols);
+        if (background is { } bg)
+        {
+            var bgStyle = screen.Styles.GetOrAdd(new TextStyle { Background = bg });
+            for (var col = Math.Max(0, startCol); col < bound; col++)
+            {
+                var cell = screen[row, col];
+                screen[row, col] = cell with { StyleId = bgStyle };
+            }
+        }
+
         foreach (var span in spans)
         {
-            var styleId = screen.Styles.GetOrAdd(new TextStyle { Foreground = Color.FromRgb(span.R, span.G, span.B) });
+            var styleId = screen.Styles.GetOrAdd(new TextStyle { Foreground = Color.FromRgb(span.R, span.G, span.B), Background = background ?? default });
             for (var offset = 0; offset < span.Length; offset++)
             {
                 var col = startCol + span.Start + offset;
+                if (col < 0 || col >= bound)
+                {
+                    continue;
+                }
+
                 var cell = screen[row, col];
                 screen[row, col] = cell with { StyleId = styleId };
             }

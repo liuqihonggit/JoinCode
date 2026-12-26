@@ -154,6 +154,105 @@ public sealed record Theme
     /// 明度相近时**色相差只有 27°**、饱和又低，肉眼读不出边界；改为拉开色相（见下条）。</summary>
     public Color ExpandedBlockBackground { get; init; }
 
+    /// <summary>画布底色（亮色主题显式铺浅底，防止黑底终端切 Light 主题时正文黑底黑字不可读；暗色主题 null 沿用终端原生底色）。</summary>
+    public Color? CanvasBackground { get; init; }
+
+    /// <summary>将 RGB 或 xterm 256 色板索引解析为标准 RGB（Standard/Default 返回 false）。</summary>
+    public static bool TryResolveRgb(Color color, out Color rgb)
+    {
+        if (color.Kind == ColorKind.Rgb)
+        {
+            rgb = color;
+            return true;
+        }
+        if (color.Kind == ColorKind.Ansi256)
+        {
+            rgb = color.Index < 16
+                ? Ansi16ToRgb(color.Index)
+                : color.Index < 232
+                    ? IndexedCubeToRgb(color.Index - 16)
+                    : GrayscaleRampToRgb(color.Index - 232);
+            return true;
+        }
+        rgb = default;
+        return false;
+    }
+
+    private static Color Ansi16ToRgb(byte idx) => idx switch
+    {
+        0 => Color.FromRgb(0, 0, 0),
+        1 => Color.FromRgb(128, 0, 0),
+        2 => Color.FromRgb(0, 128, 0),
+        3 => Color.FromRgb(128, 128, 0),
+        4 => Color.FromRgb(0, 0, 128),
+        5 => Color.FromRgb(128, 0, 128),
+        6 => Color.FromRgb(0, 128, 128),
+        7 => Color.FromRgb(192, 192, 192),
+        8 => Color.FromRgb(128, 128, 128),
+        9 => Color.FromRgb(255, 0, 0),
+        10 => Color.FromRgb(0, 255, 0),
+        11 => Color.FromRgb(255, 255, 0),
+        12 => Color.FromRgb(0, 0, 255),
+        13 => Color.FromRgb(255, 0, 255),
+        14 => Color.FromRgb(0, 255, 255),
+        _ => Color.FromRgb(255, 255, 255),
+    };
+
+    private static Color IndexedCubeToRgb(int offset)
+    {
+        ReadOnlySpan<byte> levels = [0, 95, 135, 175, 215, 255];
+        return Color.FromRgb(levels[offset / 36], levels[(offset / 6) % 6], levels[offset % 6]);
+    }
+
+    private static Color GrayscaleRampToRgb(int offset)
+    {
+        var v = (byte)(8 + offset * 10);
+        return Color.FromRgb(v, v, v);
+    }
+
+    /// <summary>WCAG 2.1 相对亮度（0..1；支持 RGB 与 xterm 256 色板，其余返回 0）。</summary>
+    public static double RelativeLuminance(Color color)
+    {
+        if (!TryResolveRgb(color, out var resolved)) return 0.0;
+        static double Linearize(byte channel)
+        {
+            var s = channel / 255.0;
+            return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Linearize(resolved.R) + 0.7152 * Linearize(resolved.G) + 0.0722 * Linearize(resolved.B);
+    }
+
+    /// <summary>WCAG 2.1 对比度比值（1.0..21.0）。</summary>
+    public static double ContrastRatio(Color a, Color b)
+    {
+        var l1 = RelativeLuminance(a);
+        var l2 = RelativeLuminance(b);
+        var lighter = Math.Max(l1, l2);
+        var darker = Math.Min(l1, l2);
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    /// <summary>对比度兜底：若前景色相对底色低于 WCAG 阈值（默认 4.5），自动拉向高对比极值（浅底拉黑、深底拉白）。</summary>
+    public static Color EnsureContrast(Color fg, Color bg, double minRatio = 4.5)
+    {
+        if (!TryResolveRgb(fg, out var fgRgb) || !TryResolveRgb(bg, out var bgRgb)) return fg;
+        if (ContrastRatio(fgRgb, bgRgb) >= minRatio) return fg;
+        var bgLum = RelativeLuminance(bgRgb);
+        var target = bgLum > 0.5 ? Color.FromRgb(24, 24, 24) : Color.FromRgb(245, 245, 245);
+        var fgLum = RelativeLuminance(fgRgb);
+        for (var step = 1; step <= 10; step++)
+        {
+            var t = step / 10.0;
+            var r = (byte)Math.Clamp((int)Math.Round(fgRgb.R + (target.R - fgRgb.R) * t), 0, 255);
+            var g = (byte)Math.Clamp((int)Math.Round(fgRgb.G + (target.G - fgRgb.G) * t), 0, 255);
+            var b = (byte)Math.Clamp((int)Math.Round(fgRgb.B + (target.B - fgRgb.B) * t), 0, 255);
+            var candidate = Color.FromRgb(r, g, b);
+            if (ContrastRatio(candidate, bgRgb) >= minRatio || fgLum == RelativeLuminance(candidate))
+                return candidate;
+        }
+        return target;
+    }
+
     /// <summary>注入上下文底色（每轮系统提示词）— 详情页里与工具输出同用一块底色时，
     /// 两万字的提示词会把整屏染成一片、反而失去区分意义；单列一档**暖紫**（色相约 284°），
     /// 让「注入的上下文」与「工具产出（青绿 170°）」在同一屏上靠**色相**分辨（相差 114°），
@@ -397,6 +496,7 @@ public sealed record Theme
         BashMessageBackgroundColor = Color.FromRgb(250, 245, 250),
         MemoryBackgroundColor = Color.FromRgb(230, 245, 250),
         ExpandedBlockBackground = Color.FromRgb(207, 241, 232),
+        CanvasBackground = Color.FromRgb(250, 250, 250),
         PromptContextBackground = Color.FromRgb(243, 225, 247),
         ClawdBody = Color.FromRgb(215, 119, 87),
         ClawdBackground = Color.FromRgb(0, 0, 0),

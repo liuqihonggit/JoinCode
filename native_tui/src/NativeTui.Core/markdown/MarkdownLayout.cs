@@ -82,7 +82,7 @@ public static class MarkdownLayout
                 AppendRule(prefix, lines);
                 break;
             case MarkdownTable table:
-                AppendTable(table, prefix, lines);
+                AppendTable(table, prefix, width, lines);
                 break;
             default:
                 lines.Add([]);
@@ -221,8 +221,8 @@ public static class MarkdownLayout
         lines.Add(line);
     }
 
-    /// <summary>表格 — 列宽 = max(显示宽, 3)；表头/数据行 "| x | y |"（末格 trimEnd 语义），分隔行 "|---|---|"。</summary>
-    private static void AppendTable(MarkdownTable table, IReadOnlyList<MarkdownSegment> prefix, LayoutLines lines)
+    /// <summary>表格 — 列宽 = max(显示宽, 3)；表头/数据行 "│ x │"（超宽时按比例收缩列宽防右缘裁切）。</summary>
+    private static void AppendTable(MarkdownTable table, IReadOnlyList<MarkdownSegment> prefix, int width, LayoutLines lines)
     {
         var columnCount = table.Headers.Count;
         if (columnCount == 0)
@@ -233,6 +233,8 @@ public static class MarkdownLayout
         var widths = Enumerable.Range(0, columnCount)
             .Select(column => Math.Max(3, CellDisplayWidth(table, column)))
             .ToArray();
+        var available = Math.Max(0, width - SegmentsWidth(prefix));
+        ClampTableWidths(widths, available, columnCount);
         var aligns = table.Aligns ?? [];
 
         // TASK107 — box 边框（对齐基准 MarkdownTable.tsx：top/header/middle/rows/bottom，
@@ -324,7 +326,30 @@ public static class MarkdownLayout
 
     /// <summary>列显示宽 = 表头与所有数据行该列的最大显示宽。</summary>
     private static int CellDisplayWidth(MarkdownTable table, int column) =>
-        Math.Max(SegmentsWidth(table.Headers[column]), table.Rows.Max(row => SegmentsWidth(row[column])));
+        Math.Max(SegmentsWidth(table.Headers[column]), table.Rows.Count > 0 ? table.Rows.Max(row => SegmentsWidth(row[column])) : 0);
+
+    /// <summary>超宽表格按比例收缩列宽（每列保底 3），防止右缘被硬裁切。</summary>
+    private static void ClampTableWidths(int[] widths, int available, int columnCount)
+    {
+        const int minColWidth = 3;
+        var overhead = (3 * columnCount) + 1;
+        var maxContent = available - overhead;
+        if (maxContent < columnCount * minColWidth)
+        {
+            return;
+        }
+
+        var total = widths.Sum();
+        if (total <= maxContent)
+        {
+            return;
+        }
+
+        for (var i = 0; i < widths.Length; i++)
+        {
+            widths[i] = Math.Max(minColWidth, (int)((long)widths[i] * maxContent / total));
+        }
+    }
 
     /// <summary>有序列表分级编号（基准 getListNumber：深度 0/1 数字、2 字母、3 罗马数字）。</summary>
     private static string ListNumber(int number, int depth) => depth switch

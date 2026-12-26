@@ -113,6 +113,9 @@ public sealed class SimulatedEngine : IReplEngine
 
         /// <summary>agents — 并行子代理分组演示（M7-7）：批量启动 + 交错工具活动 + 交错完成（每第 7 个失败）。</summary>
         Subagents,
+
+        /// <summary>swarm — 蜂群编队 DAG 树演示：渐进式节点状态推进 + 依赖标注 + 嵌套缩进。</summary>
+        Swarm,
     }
 
     /// <summary>模拟子代理（agents 脚本并行子回合 — 独立时间线推进，区别于主回合三段状态机）。</summary>
@@ -311,6 +314,7 @@ public sealed class SimulatedEngine : IReplEngine
             "md" => TurnScript.Markdown,
             "diff" => TurnScript.Diff,
             "perm" => TurnScript.Permission,
+            "swarm" => TurnScript.Swarm,
             "all" => TurnScript.Full,
             "theme" => TurnScript.Markdown,
             "model" => TurnScript.Full,
@@ -382,9 +386,62 @@ public sealed class SimulatedEngine : IReplEngine
             return;
         }
 
+        if (_script is TurnScript.Swarm)
+        {
+            AdvanceSwarm(elapsed);
+            return;
+        }
+
         AdvanceThinking(elapsed);
         AdvanceToolUse(elapsed);
         AdvanceResponding(elapsed);
+    }
+
+    /// <summary>swarm 脚本推进：按时间线推送 4 阶段蜂群 DAG 快照并收束回合。</summary>
+    private void AdvanceSwarm(long elapsed)
+    {
+        if (_stage < 1 && elapsed >= 200)
+        {
+            _stage = 1;
+            Enqueue(new BridgeEvent.SwarmUpdated("demo-swarm-1", "dag", [
+                new SwarmNodeSnapshot("n1", "researcher", "调研代码结构", "running", Depth: 0, ToolUses: 1, Tokens: 1800, LastActivity: "Read(SwarmService.cs)"),
+                new SwarmNodeSnapshot("n2", "coder", "实现 TUI 蜂群树", "pending", Depth: 0, DependsOn: ["n1"]),
+                new SwarmNodeSnapshot("n3", "reviewer", "审查边界与样式", "pending", Depth: 0, DependsOn: ["n2"]),
+                new SwarmNodeSnapshot("n4", "tester", "真机录屏验收", "pending", Depth: 1, DependsOn: ["n3"]),
+            ], ElapsedMs: (int)elapsed));
+        }
+        else if (_stage == 1 && elapsed >= 1600)
+        {
+            _stage = 2;
+            Enqueue(new BridgeEvent.SwarmUpdated("demo-swarm-1", "dag", [
+                new SwarmNodeSnapshot("n1", "researcher", "调研代码结构", "completed", Depth: 0, ToolUses: 3, Tokens: 4200, LastActivity: "Done"),
+                new SwarmNodeSnapshot("n2", "coder", "实现 TUI 蜂群树", "running", Depth: 0, DependsOn: ["n1"], ToolUses: 2, Tokens: 5100, LastActivity: "Edit(SwarmGroupItem.cs)"),
+                new SwarmNodeSnapshot("n3", "reviewer", "审查边界与样式", "pending", Depth: 0, DependsOn: ["n2"]),
+                new SwarmNodeSnapshot("n4", "tester", "真机录屏验收", "pending", Depth: 1, DependsOn: ["n3"]),
+            ], ElapsedMs: (int)elapsed));
+        }
+        else if (_stage == 2 && elapsed >= 3200)
+        {
+            _stage = 3;
+            Enqueue(new BridgeEvent.SwarmUpdated("demo-swarm-1", "dag", [
+                new SwarmNodeSnapshot("n1", "researcher", "调研代码结构", "completed", Depth: 0, ToolUses: 3, Tokens: 4200, LastActivity: "Done"),
+                new SwarmNodeSnapshot("n2", "coder", "实现 TUI 蜂群树", "completed", Depth: 0, DependsOn: ["n1"], ToolUses: 5, Tokens: 8400, LastActivity: "Build 0 errors"),
+                new SwarmNodeSnapshot("n3", "reviewer", "审查边界与样式", "waiting_permission", Depth: 0, DependsOn: ["n2"], ToolUses: 1, Tokens: 2100, LastActivity: "等待确认"),
+                new SwarmNodeSnapshot("n4", "tester", "真机录屏验收", "pending", Depth: 1, DependsOn: ["n3"]),
+            ], ElapsedMs: (int)elapsed));
+        }
+        else if (_stage == 3 && elapsed >= 7500)
+        {
+            _stage = 4;
+            Enqueue(new BridgeEvent.SwarmUpdated("demo-swarm-1", "dag", [
+                new SwarmNodeSnapshot("n1", "researcher", "调研代码结构", "completed", Depth: 0, ToolUses: 3, Tokens: 4200, LastActivity: "Done"),
+                new SwarmNodeSnapshot("n2", "coder", "实现 TUI 蜂群树", "completed", Depth: 0, DependsOn: ["n1"], ToolUses: 5, Tokens: 8400, LastActivity: "Build 0 errors"),
+                new SwarmNodeSnapshot("n3", "reviewer", "审查边界与样式", "completed", Depth: 0, DependsOn: ["n2"], ToolUses: 2, Tokens: 3500, LastActivity: "Approved"),
+                new SwarmNodeSnapshot("n4", "tester", "真机录屏验收", "completed", Depth: 1, DependsOn: ["n3"], ToolUses: 2, Tokens: 2900, LastActivity: "GIF verified"),
+            ], ElapsedMs: (int)elapsed));
+            Enqueue(new BridgeEvent.AssistantMessage("蜂群编队 [dag] 全部 4 个节点已完成（总计 19k tokens）。"));
+            Enqueue(new BridgeEvent.TurnCompleted());
+        }
     }
 
     /// <summary>agents 脚本并行子回合推进：批量启动（一拍）→ 交错工具活动（各自时间线）→ 交错完成（每第 7 个失败）→ 全部完成收束回合。</summary>
@@ -526,10 +583,17 @@ public sealed class SimulatedEngine : IReplEngine
 
     /// <summary>回合完成演示用量汇总 — 假数据（确定性常量）：input/output/context/contextLimit 四通道全形态
     /// （对齐真实引擎 OnDone usage 投影事件形态，S4 TokenUsageTracker 消费链路演示；
-    /// context = input + output 语义自洽）。</summary>
-    private void EnqueueDemoTokenUsage() =>
+    /// context = input + output 语义自洽）；随后追加会话累计费用演示（每回合 +$0.0123 — 常驻区费用行真机可见）。</summary>
+    private void EnqueueDemoTokenUsage()
+    {
         Enqueue(new BridgeEvent.TokenUsage(
             InputTokens: 1284, OutputTokens: 356, ContextTokens: 1640, ContextLimitTokens: 131072));
+        _demoSessionCostUsd += 0.0123m;
+        Enqueue(new BridgeEvent.SessionCost(_demoSessionCostUsd));
+    }
+
+    /// <summary>演示会话累计费用（跨回合累加 — 与真实 ICostTracker 会话口径一致）。</summary>
+    private decimal _demoSessionCostUsd;
 
     /// <summary>完成消息文本（按脚本语义区分）。</summary>
     private static string CompletionText(TurnScript script) => script switch

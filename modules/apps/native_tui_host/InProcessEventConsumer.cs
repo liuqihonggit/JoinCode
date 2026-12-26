@@ -190,16 +190,69 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>后台任务状态更新 → BackgroundTask（M8-8 — 四参直传内存事件；(kind,taskId) upsert 常驻面板条目，
-    /// 终态驻留。接口同步由引擎侧 IEventConsumer DIM 完成 — 签名一致自动成为实现，未就位时孤立方法编译即过）。</summary>
+    /// 终态驻留。显式实现：DIM 默认实现经类类型调用不可见，缺显式实现时泵经 IEventConsumer 调用会静默落入接口空实现）。</summary>
     public void OnBackgroundTask(string kind, TaskId taskId, string description, string state, string? detail = null) {
         // 会话级 upsert 事件以自身 TaskId 归因，不打查询 queryId（ADR 0165）
         _events.Enqueue(new BridgeEvent.BackgroundTask(kind, taskId.Value, description, state, detail));
+    }
+
+    /// <summary>蜂群编队快照 → SwarmUpdated（按 SwarmId 原地 upsert 到 SwarmGroupItem，含 DAG 深度与最近活动）。</summary>
+    public void OnSwarmUpdated(string swarmId, string formation, IReadOnlyList<SwarmNodeSummary> nodes, int elapsedMs = 0) {
+        var projected = new List<SwarmNodeSnapshot>(nodes.Count);
+        for (var i = 0; i < nodes.Count; i++) {
+            var n = nodes[i];
+            projected.Add(new SwarmNodeSnapshot(
+                NodeId: n.NodeId,
+                Role: n.Role,
+                Goal: n.Goal,
+                State: n.State,
+                Depth: n.Depth,
+                DependsOn: n.DependsOn,
+                ToolUses: n.ToolUses,
+                Tokens: n.Tokens,
+                LastActivity: n.LastActivity,
+                IsError: n.IsError));
+        }
+
+        _events.Enqueue(new BridgeEvent.SwarmUpdated(swarmId, formation, projected, elapsedMs));
     }
 
     /// <summary>上下文压缩完成 → CompactCompleted（TASK070 C6/DSG046 — 四参直传内存事件；
     /// ReplBridgeDriver 路由 TokenUsageTracker.Reset + 通知上屏。显式实现：DIM 默认实现经类类型调用不可见 — 先例同上）。</summary>
     public void OnCompactCompleted(int messagesSummarized, long originalTokens, long compressedTokens, bool isAuto) {
         WriteEvent(new BridgeEvent.CompactCompleted(messagesSummarized, originalTokens, compressedTokens, isAuto));
+    }
+
+    /// <summary>引擎阶段状态 → StatusChanged（"compacting" = 上下文压缩进行中，null = 阶段结束；
+    /// ReplBridgeDriver 路由 spinner 行提示。显式实现：DIM 默认实现经类类型调用不可见 — 先例同上）。</summary>
+    public void OnStatus(string? status, string? permissionMode = null) {
+        WriteEvent(new BridgeEvent.StatusChanged(status));
+    }
+
+    /// <summary>速率限制快照 → RateLimit（IRateLimitTracker 更新；显式实现：DIM 默认实现经类类型调用不可见）。</summary>
+    public void OnRateLimit(string status, long? resetsAt, string? rateLimitType) {
+        WriteEvent(new BridgeEvent.RateLimit(status, resetsAt, rateLimitType));
+    }
+
+    /// <summary>Hook 开始执行 → HookStarted（IHookOrchestrator HookStartedEvent）。</summary>
+    public void OnHookStarted(HookId hookId, string hookName, string hookEvent) {
+        WriteEvent(new BridgeEvent.HookStarted(hookId.Value, hookName, hookEvent));
+    }
+
+    /// <summary>Hook 执行中输出 → HookProgress（HookProgressEvent stdout/stderr 片段）。</summary>
+    public void OnHookProgress(HookId hookId, string hookName, string hookEvent, string? stdout, string? stderr) {
+        WriteEvent(new BridgeEvent.HookProgress(hookId.Value, hookName, hookEvent, stdout, stderr));
+    }
+
+    /// <summary>Hook 执行结束 → HookResponse（HookResponseEvent — output/stdout/stderr/exitCode/outcome 原样透传）。</summary>
+    public void OnHookResponse(HookId hookId, string hookName, string hookEvent, string? output, string? stdout, string? stderr, int? exitCode, string outcome) {
+        WriteEvent(new BridgeEvent.HookResponse(hookId.Value, hookName, hookEvent, output, stdout, stderr, exitCode, outcome));
+    }
+
+    /// <summary>会话累计费用 → SessionCost（ICostTracker 权威值 — 每回合记账后上报；
+    /// ReplBridgeDriver 路由 FooterState.SessionCostUsd。显式实现：DIM 默认实现经类类型调用不可见 — 先例同上）。</summary>
+    public void OnSessionCost(decimal costUsd) {
+        WriteEvent(new BridgeEvent.SessionCost(costUsd));
     }
 
     /// <summary>自动重试通知 → Retry（TASK070 E2/DSG046 — 四参直传内存事件，ReplBridgeDriver 路由 spinner 行提示；

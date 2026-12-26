@@ -119,4 +119,55 @@ public sealed class BridgeEventExtensionContractTests
         Assert.Equal("a\nb\nc\nd\ne", parsed.RawOutput);
         Assert.Equal(2, parsed.HiddenLines);
     }
+
+    /// <summary>SessionCost 序列化与回读 roundtrip — session_cost 事件 decimal 数值保真（常驻区费用/statusline 数据源）。</summary>
+    [Fact]
+    public void SessionCost_SerializeAndRead_Roundtrip()
+    {
+        var line = BridgeProtocol.SerializeEvent(new BridgeEvent.SessionCost(0.0123m));
+        Assert.Equal("{\"type\":\"session_cost\",\"costUsd\":0.0123}", line);
+
+        var reader = new StringReader(line + "\n");
+        var result = BridgeProtocol.TryReadEvent(reader, out var actual, out var diagnostic);
+
+        Assert.Equal(BridgeReadResult.Event, result);
+        Assert.Null(diagnostic);
+        Assert.Equal(0.0123m, Assert.IsType<BridgeEvent.SessionCost>(actual).CostUsd);
+    }
+
+    /// <summary>速率限制与 Hook 三事件序列化/回读 roundtrip — 字段名与引擎侧逐一对齐（camelCase），
+    /// 含 null 字段照常输出（与引擎默认序列化形态一致）。</summary>
+    [Fact]
+    public void RateLimitAndHookEvents_SerializeAndRead_Roundtrip()
+    {
+        var lines = new[]
+        {
+            BridgeProtocol.SerializeEvent(new BridgeEvent.RateLimit("allowed_warning", 1767225600, "five_hour")),
+            BridgeProtocol.SerializeEvent(new BridgeEvent.HookStarted("hook-1", "git-guard", "PreToolUse")),
+            BridgeProtocol.SerializeEvent(new BridgeEvent.HookProgress("hook-1", "git-guard", "PreToolUse", "checking", null)),
+            BridgeProtocol.SerializeEvent(new BridgeEvent.HookResponse("hook-1", "git-guard", "PreToolUse", null, "checking", null, 2, "error")),
+        };
+        Assert.Equal(
+            "{\"type\":\"rate_limit\",\"status\":\"allowed_warning\",\"resetsAt\":1767225600,\"rateLimitType\":\"five_hour\"}",
+            lines[0]);
+        Assert.Equal(
+            "{\"type\":\"hook_response\",\"hookId\":\"hook-1\",\"hookName\":\"git-guard\",\"hookEvent\":\"PreToolUse\",\"output\":null,\"stdout\":\"checking\",\"stderr\":null,\"exitCode\":2,\"outcome\":\"error\"}",
+            lines[3]);
+
+        var reader = new StringReader(string.Join("\n", lines) + "\n");
+        var first = BridgeProtocol.TryReadEvent(reader, out var e0, out _);
+        var second = BridgeProtocol.TryReadEvent(reader, out var e1, out _);
+        var third = BridgeProtocol.TryReadEvent(reader, out var e2, out _);
+        var fourth = BridgeProtocol.TryReadEvent(reader, out var e3, out _);
+        Assert.Equal((BridgeReadResult.Event, BridgeReadResult.Event, BridgeReadResult.Event, BridgeReadResult.Event),
+            (first, second, third, fourth));
+        var rate = Assert.IsType<BridgeEvent.RateLimit>(e0);
+        Assert.Equal(("allowed_warning", 1767225600L, "five_hour"), (rate.Status, rate.ResetsAt, rate.RateLimitType));
+        var started = Assert.IsType<BridgeEvent.HookStarted>(e1);
+        Assert.Equal(("hook-1", "git-guard", "PreToolUse"), (started.HookId, started.HookName, started.HookEvent));
+        var progress = Assert.IsType<BridgeEvent.HookProgress>(e2);
+        Assert.Equal(("checking", (string?)null), (progress.Stdout, progress.Stderr));
+        var response = Assert.IsType<BridgeEvent.HookResponse>(e3);
+        Assert.Equal(("hook-1", 2, "error"), (response.HookId, response.ExitCode ?? 0, response.Outcome));
+    }
 }

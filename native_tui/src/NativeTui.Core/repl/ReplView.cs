@@ -259,7 +259,63 @@ public sealed class ReplView
         var messagesFrame = new Rect(0, 0, screen.Cols, messagesHeight);
         Messages.Render(screen, messagesFrame, theme);
         // TASK066 C2 接线 — 消息区命中标注（渲染结算后 — HitTestId 非 null 项注册平移后 rect）
-        RegisterMessageHitRects();
+        RegisterMessageHitRects(screen.Rows);
+        ApplyContrastGuardrail(screen, theme);
+    }
+
+    private readonly Dictionary<int, int> _contrastStyleCache = new();
+
+    /// <summary>
+    /// 渲染后置对比度护栏（Dark/Light 双主题共用 + 每帧 StyleId 缓存，O(样式数) 而非 O(单元格数)）：
+    /// 1) 亮色主题补齐画布底色与默认前景色，防止黑底终端切 Light 主题时正文不可读；
+    /// 2) 双主题对所有显式 RGB/Ansi256 前景+底色组合强制 WCAG 对比度（普通 ≥4.5、弱化 ≥3.0）。
+    /// </summary>
+    private void ApplyContrastGuardrail(Screen screen, Theme theme)
+    {
+        const double minNormalContrast = 4.5;
+        const double minDimContrast = 3.0;
+        var canvasBg = theme.CanvasBackground;
+        var styleCache = _contrastStyleCache;
+        styleCache.Clear();
+        for (var r = 0; r < screen.Rows; r++)
+        {
+            for (var c = 0; c < screen.Cols; c++)
+            {
+                var cell = screen[r, c];
+                var styleId = cell.StyleId;
+                if (!styleCache.TryGetValue(styleId, out var mappedId))
+                {
+                    var existing = screen.Styles.Get(styleId);
+                    var needsBg = canvasBg is not null && existing.Background.Kind == ColorKind.Default;
+                    var needsFg = canvasBg is not null && existing.Foreground.Kind == ColorKind.Default;
+                    var effectiveBg = needsBg ? canvasBg!.Value : existing.Background;
+                    var effectiveFg = needsFg ? theme.Text : existing.Foreground;
+                    if (effectiveFg.Kind is ColorKind.Rgb or ColorKind.Ansi256 && effectiveBg.Kind is ColorKind.Rgb or ColorKind.Ansi256)
+                    {
+                        var minRatio = existing.Dim ? minDimContrast : minNormalContrast;
+                        effectiveFg = Theme.EnsureContrast(effectiveFg, effectiveBg, minRatio);
+                    }
+                    if (needsBg || needsFg || effectiveFg != existing.Foreground)
+                    {
+                        var updated = existing with
+                        {
+                            Background = effectiveBg,
+                            Foreground = effectiveFg,
+                        };
+                        mappedId = screen.Styles.GetOrAdd(updated);
+                    }
+                    else
+                    {
+                        mappedId = styleId;
+                    }
+                    styleCache[styleId] = mappedId;
+                }
+                if (mappedId != styleId)
+                {
+                    screen[r, c] = cell with { StyleId = mappedId };
+                }
+            }
+        }
     }
 
     private int RenderChrome(Screen screen, Theme theme, bool compact)
@@ -270,7 +326,10 @@ public sealed class ReplView
         var queueHeight = QueueHeight;
         var backgroundHeight = BackgroundTaskHeight;
         var footerFrame = new Rect(2, screen.Rows - footerHeight, Math.Max(0, screen.Cols - 4), footerHeight);
-        _footer.Render(screen, footerFrame, theme, Footer);
+        var effectiveFooter = !Messages.Sticky && !compact && string.IsNullOrEmpty(Footer.Notification)
+            ? Footer with { Notification = "↑ 已向上滚动 · PgDn 回底" }
+            : Footer;
+        _footer.Render(screen, footerFrame, theme, effectiveFooter);
 
         if (actionsHeight > 0 && MessageActions is { } actions)
         {
@@ -318,11 +377,15 @@ public sealed class ReplView
     /// <see cref="HitTests"/> 声明自身屏幕 rect（注册序 = 绘制序，HitTest 反向遍历后绘制优先 —
     /// 对齐基准后绘制兄弟顶层优先 hit-test.ts:33-39）。0 高项跳过（无 rect 可声明 —
     /// Register 契约 height &gt;= 1 的合法跳过场景）。</summary>
-    private void RegisterMessageHitRects()
+    private void RegisterMessageHitRects(int screenRows)
     {
         foreach (var (item, frame) in Messages.LastRenderedFrames)
         {
-            if (item.HitTestId is { } id && frame.Height >= 1)
+            if (item is SwarmGroupItem swarm)
+            {
+                swarm.RegisterVisibleHitTargets(HitTests, frame, screenRows);
+            }
+            else if (item.HitTestId is { } id && frame.Height >= 1)
             {
                 HitTests.Register(id, frame.Y, frame.X, frame.Width, frame.Height);
             }

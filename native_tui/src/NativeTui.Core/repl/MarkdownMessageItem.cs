@@ -8,7 +8,7 @@ namespace NativeTui.Core.Repl;
 /// 代码行高亮在段写完后按色段覆写前景（M7-5 — 高亮器由宿主注入，null = 降级纯文本）。
 /// TASK062 结构化：存在 CoT 内容或思考时长 &gt; 0 时正文上方 dim 思考摘要行 + Ctrl+O 展开 CoT（同 AssistantMessageItem 语义）。
 /// </summary>
-public sealed class MarkdownMessageItem(MarkdownDocument document, ICodeHighlighter? highlighter = null, int thinkingDurationMs = 0, string? thinkingContent = null, int messageId = 0, bool thinkingRedacted = false) : IScrollItem, ICursorNavigable, ITextMatchable
+public sealed class MarkdownMessageItem(MarkdownDocument document, ICodeHighlighter? highlighter = null, int thinkingDurationMs = 0, string? thinkingContent = null, int messageId = 0, bool thinkingRedacted = false, string? workspaceRoot = null) : IScrollItem, ICursorNavigable, ITextMatchable
 {
     /// <summary>思考内容行数上限守卫（超限折叠截断提示 — CoT 刷屏防护）。</summary>
     private static readonly int MaxThinkingLines = TuiParams.GetInt("MarkdownMessageItem.MaxThinkingLines"); // yaml默认 200
@@ -30,6 +30,9 @@ public sealed class MarkdownMessageItem(MarkdownDocument document, ICodeHighligh
 
     /// <summary>消息序号（会话级 — Ctrl+O 定位/transcript 对账）。</summary>
     public int MessageId => messageId;
+
+    /// <summary>命中标识 — 含思考摘要时支持鼠标左键点击原地展开/收起思考块。</summary>
+    public string? HitTestId => HasThinkingSummary ? $"thinking:md:{messageId}" : null;
 
     /// <summary>思考块展开态（Ctrl+O 切换）。</summary>
     public bool IsThinkingExpanded { get; private set; }
@@ -100,19 +103,55 @@ public sealed class MarkdownMessageItem(MarkdownDocument document, ICodeHighligh
         {
             var lineFrame = frame with { Y = row + index, Height = 1 };
             MessageRenderer.RenderMarkdownLine(screen, lineFrame, theme, BodyIndentCols, layout.Lines[index]);
-            if (layout.Highlights[index] is { Spans.Count: > 0 } highlight)
+            if (layout.Highlights[index] is { } highlight)
             {
-                MessageRenderer.ApplyCodeHighlight(screen, lineFrame.Y, frame.X + BodyIndentCols, highlight.Spans);
+                MessageRenderer.ApplyCodeHighlight(screen, lineFrame.Y, frame.X + BodyIndentCols, highlight.Spans, frame.Right, theme.ExpandedBlockBackground);
             }
 
             // DSG043 P3 — 链接区间平移写入（布局行内容列 → Screen 物理列 + BodyIndent 偏移；
-            // SetLinks 替换式幂等，帧重画安全）
-            if (layout.Links[index] is { Count: > 0 } spans)
+            // 同时识别行内代码中的工作区文件路径，生成 file:// 链接支持点击在外部编辑器打开）
+            var rowLinks = CollectRowLinks(layout.Lines[index], layout.Links[index], frame.X + BodyIndentCols);
+            if (rowLinks.Count > 0)
             {
-                screen.SetLinks(lineFrame.Y,
-                    [.. spans.Select(span => span with { StartCol = span.StartCol + frame.X + BodyIndentCols, EndCol = span.EndCol + frame.X + BodyIndentCols })]);
+                screen.SetLinks(lineFrame.Y, rowLinks);
             }
         }
+    }
+
+    private List<LinkSpan> CollectRowLinks(IReadOnlyList<MarkdownSegment> segments, IReadOnlyList<LinkSpan>? existing, int baseCol)
+    {
+        var result = new List<LinkSpan>();
+        if (existing is { Count: > 0 })
+        {
+            for (var i = 0; i < existing.Count; i++)
+            {
+                var span = existing[i];
+                result.Add(span with { StartCol = span.StartCol + baseCol, EndCol = span.EndCol + baseCol });
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(workspaceRoot))
+        {
+            return result;
+        }
+
+        var col = 0;
+        for (var i = 0; i < segments.Count; i++)
+        {
+            var seg = segments[i];
+            var width = StringWidth.Of(seg.Text);
+            if (seg.Url is null
+                && seg.Style.HasFlag(MarkdownStyle.Code)
+                && WorkspaceFileLinkResolver.TryResolve(workspaceRoot, seg.Text, out var fullPath, out var line))
+            {
+                var uri = line is { } ln ? $"file://{fullPath}#L{ln}" : $"file://{fullPath}";
+                result.Add(new LinkSpan(col + baseCol, col + width + baseCol, uri));
+            }
+
+            col += width;
+        }
+
+        return result;
     }
 
     /// <summary>CoT 展开行数（含超限截断行）。</summary>

@@ -22,7 +22,7 @@ public static class BridgeProtocol
 {
     /// <summary>支持的事件 type 清单（诊断用，与 BridgeEvent 的 [JsonDerivedType] 一一对应）。</summary>
     private const string SupportedEventTypes =
-        "session_info, permission_mode_changed, turn_started, thinking_started, thinking_ended, tool_call, tool_result, token_delta, assistant_message, token_usage, turn_completed, turn_interrupted, system_notice, error";
+        "session_info, auth_status_changed, permission_mode_changed, turn_started, thinking_started, thinking_ended, turn_completed, turn_interrupted, compact_completed, retry, context_usage, tool_call, tool_progress, tool_result, permission_request, subagent_started, subagent_tool_use, subagent_finished, background_task, system_notice, token_delta, assistant_message, token_usage, swarm_updated, prompt_injected, error, status, session_cost, rate_limit, hook_started, hook_progress, hook_response";
 
     /// <summary>支持的请求 type 清单（诊断用，与 BridgeRequest 的 [JsonDerivedType] 一一对应）。</summary>
     private const string SupportedRequestTypes = "submit, interrupt, set_permission_mode, stop_task, quit";

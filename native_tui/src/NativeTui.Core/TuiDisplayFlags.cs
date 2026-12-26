@@ -37,6 +37,10 @@ public static class TuiDisplayFlags
     /// <c>JCC_NO_CLICK_EXPAND</c> 设置时禁用。默认启用。</summary>
     public static bool ClickExpandEnabled => !IsFlagSet("JCC_NO_CLICK_EXPAND");
 
+    /// <summary>spinner 行阶段状态提示（压缩进行中等）启用。
+    /// <c>JCC_NO_STATUS_MESSAGE=1</c> 设置时禁用；事件仍被消费，只是不改 spinner 文案。默认启用。</summary>
+    public static bool StatusMessageEnabled => !IsFlagSet("JCC_NO_STATUS_MESSAGE");
+
     private static bool IsFlagSet(string envVar)
     {
         var value = Environment.GetEnvironmentVariable(envVar);

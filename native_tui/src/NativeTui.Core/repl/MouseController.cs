@@ -4,9 +4,10 @@ namespace NativeTui.Core.Repl;
 internal sealed class MouseController(ReplShell host) {
     /// <summary>鼠标事件路由（TASK066 C5+C6 连线 — HandleKeyPress 顶部拦截后的唯一分派面）：
     /// <list type="bullet">
-    /// <item><b>模态互斥</b>：权限/命令对话框/模型选择器/三对话框（导出/快速打开/全局搜索）/
-    /// 搜索/后台任务选中态/详情/帮助面板挂起期间鼠标事件直接吞掉（模态期间不可交互 — 含滚轮；
-    /// 对齐 HandleKeyPress 模态链序的镜像判定）。</item>
+    /// <item><b>模态互斥</b>：权限/命令对话框/模型选择器/三对话框（导出/快速打开/全局搜索）/会话选择器/
+    /// 搜索/后台任务选中态/详情/帮助面板挂起期间鼠标点击与拖拽直接吞掉（模态期间不可点击交互；
+    /// 对齐 HandleKeyPress 模态链序的镜像判定）。例外：对话框打开期间的滚轮合成 ↑/↓ 经既有模态
+    /// 按键链路由（列表焦点/匹配上下移动 — 不再整段被吞），帮助面板静态无滚动面保持主视图滚动。</item>
     /// <item><b>transcript 特例</b>：激活时滚轮走 transcript 内滚动（对齐基准滚轮经键位系统
     /// 路由 ScrollBox 行滚动），其余鼠标吞掉（全屏模态选区交互不在 C6 范围 — 基准 transcript
     /// 为 ink 屏级选区，w2 选区高亮渲染未接线，先吞后扩展）。</item>
@@ -29,6 +30,15 @@ internal sealed class MouseController(ReplShell host) {
     public void HandleMouseEvent(MouseEvent evt)
     {
         var isWheel = evt.Kind is MouseKind.WheelUp or MouseKind.WheelDown;
+        // 模态对话框滚轮不再整段吞掉：合成 ↑/↓ 经既有模态按键链路由（列表焦点/历史匹配上下移动，
+        // 与直接按方向键语义一致 — 权限/问答/命令确认/选择器/导出/快速打开/全局搜索/会话选择器/
+        // 历史搜索/后台任务选中态通用）；帮助面板除外（静态键位清单无滚动面 — 滚轮照旧滚主视图）。
+        if (isWheel && IsDialogModalOpen())
+        {
+            host.HandleRawKeyPress(KeyPress.Named(evt.Kind == MouseKind.WheelUp ? KeyKind.UpArrow : KeyKind.DownArrow));
+            return;
+        }
+
         if (IsMouseBlocked(isWheel)) return;
         if (host._transcript.IsActive) { HandleTranscriptMouse(evt); return; }
         if (TryHandleHover(evt)) return;
@@ -50,18 +60,27 @@ internal sealed class MouseController(ReplShell host) {
         }
     }
 
-    private bool IsMouseBlocked(bool isWheel)
+    /// <summary>模态对话框集合（滚轮合成 ↑/↓ 的路由范围 — 与 <see cref="IsMouseBlocked"/> 的对话框项
+    /// 同源；帮助面板不在内：其滚轮沿既有「帮助打开时滚轮可滚主视图」行为）。</summary>
+    private bool IsDialogModalOpen()
     {
         return host._hostState.Permission.IsPending
             || host._dialogs.CommandDialog.IsPending
+            || host._dialogs.AskQuestions.IsPending
             || host._dialogs.ModelPicker.IsPending
             || host._dialogs.ExportDialog is not null
             || host._dialogs.QuickOpenDialog is not null
             || host._dialogs.GlobalSearchDialog is not null
+            || host._dialogs.SessionPickerDialog is not null
             || host._hostState.Search is not null
             || host._collab.View.BackgroundTasks.IsSelectionActive
-            || host._dialogs.BackgroundTaskDetailOpen
-            || (host._hostState.HelpOpen && !isWheel);
+            || host._dialogs.BackgroundTaskDetailOpen;
+    }
+
+    private bool IsMouseBlocked(bool isWheel)
+    {
+        return IsDialogModalOpen()
+            || host._hostState.HelpOpen && !isWheel;
     }
 
     private void HandleTranscriptMouse(MouseEvent evt)
@@ -75,6 +94,15 @@ internal sealed class MouseController(ReplShell host) {
         }
         else if (evt.Kind is MouseKind.Press or MouseKind.Drag or MouseKind.Release)
         {
+            if (evt.Kind == MouseKind.Press
+                && evt.Button == MouseButton.Left
+                && !evt.Shift && !evt.Meta && !evt.Ctrl
+                && TuiDisplayFlags.ClickExpandEnabled
+                && TryDispatchLinkClick(evt.Row, evt.Col))
+            {
+                return;
+            }
+
             host._inputState.Selection.HandleMouse(evt, BuildSelectionScreen());
             if (evt.Kind == MouseKind.Release) CopySelectionIfSettled();
         }
@@ -82,9 +110,8 @@ internal sealed class MouseController(ReplShell host) {
 
     private bool TryHandleHover(MouseEvent evt)
     {
-        if (!TuiDisplayFlags.HoverHighlightEnabled
-            || evt.Kind != MouseKind.Move
-            || !host._collab.View.Messages.Items.OfType<PromptContextItem>().Any()) return false;
+        if (!TuiDisplayFlags.HoverHighlightEnabled || evt.Kind != MouseKind.Move) return false;
+        var items = host._collab.View.Messages.Items;
         var screenRow = evt.Row;
         if (host._renderState.Inline && host._collab.ViewportProbe is { } probe)
         {
@@ -92,8 +119,26 @@ internal sealed class MouseController(ReplShell host) {
             screenRow = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset);
         }
         var hitId = host._collab.View.HitTests.HitTest(screenRow, evt.Col);
-        foreach (var promptItem in host._collab.View.Messages.Items.OfType<PromptContextItem>())
-            promptItem.IsHovered = PromptContextItem.IsPromptHit(hitId) && promptItem.HitTestId == hitId;
+        for (var i = 0; i < items.Count; i++)
+        {
+            switch (items[i])
+            {
+                case PromptContextItem promptItem:
+                    promptItem.IsHovered = TuiDisplayFlags.ClickExpandEnabled && PromptContextItem.IsPromptHit(hitId) && promptItem.HitTestId == hitId;
+                    break;
+                case ToolCallItem callItem:
+                    callItem.IsHovered = TuiDisplayFlags.ClickExpandEnabled && hitId is not null && callItem.HitTestId == hitId;
+                    break;
+                case ToolResultItem resultItem:
+                    resultItem.IsHovered = hitId is not null && resultItem.HitTestId == hitId;
+                    break;
+                case SwarmGroupItem swarmItem:
+                    swarmItem.HoveredHitId = TuiDisplayFlags.ClickExpandEnabled && hitId is not null && hitId.StartsWith(SwarmGroupItem.HeaderHitPrefix, StringComparison.Ordinal)
+                        ? hitId
+                        : null;
+                    break;
+            }
+        }
         return true;
     }
 
@@ -129,6 +174,12 @@ internal sealed class MouseController(ReplShell host) {
             screenRow = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset);
         }
 
+        // 超链接应用内点击优先于无 HitTestId 项的空命中 — 命中 Screen.Links(screenRow) 的 http/https 链接区间时交由宿主打开浏览器
+        if (TuiDisplayFlags.ClickExpandEnabled && TryDispatchLinkClick(screenRow, evt.Col))
+        {
+            return true;
+        }
+
         var hitId = host._collab.View.HitTests.HitTest(screenRow, evt.Col);
         if (hitId is null)
         {
@@ -146,12 +197,61 @@ internal sealed class MouseController(ReplShell host) {
             return true;
         }
 
+        // 蜂群编队组头与节点点击 — 折叠/展开编队树，或展开/收起单节点详情抽屉
+        if (TuiDisplayFlags.ClickExpandEnabled && hitId.StartsWith(SwarmGroupItem.HeaderHitPrefix, StringComparison.Ordinal))
+        {
+            var swarm = host._collab.View.Messages.Items.OfType<SwarmGroupItem>()
+                .FirstOrDefault(i => string.Equals(i.HeaderHitId, hitId, StringComparison.Ordinal));
+            if (swarm is not null) swarm.IsExpanded = !swarm.IsExpanded;
+            return true;
+        }
+
+        if (TuiDisplayFlags.ClickExpandEnabled && hitId.StartsWith(SwarmGroupItem.NodeHitPrefix, StringComparison.Ordinal))
+        {
+            foreach (var swarm in host._collab.View.Messages.Items.OfType<SwarmGroupItem>())
+            {
+                var prefix = swarm.NodeHitId(string.Empty);
+                if (hitId.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    swarm.ToggleNodeDetail(hitId[prefix.Length..]);
+                    return true;
+                }
+            }
+
+            return true;
+        }
+
         // 注入提示词折叠项点击 — 打开该轮注入详情页（/prompt 打开最近一轮，同效）
         // 开关 JCC_NO_CLICK_EXPAND — 设置时禁用点击展开（仅保留 /prompt / ctrl+o 键盘入口）
         if (TuiDisplayFlags.ClickExpandEnabled && PromptContextItem.IsPromptHit(hitId))
         {
             host.TogglePromptContext(host._collab.View.Messages.Items.OfType<PromptContextItem>()
                 .FirstOrDefault(i => i.HitTestId == hitId));
+            return true;
+        }
+
+        // 思考块点击展开/收起（含思考摘要的 Markdown/纯文本助手消息）
+        if (TuiDisplayFlags.ClickExpandEnabled && hitId.StartsWith("thinking:", StringComparison.Ordinal))
+        {
+            var item = host._collab.View.Messages.Items.FirstOrDefault(i => i.HitTestId == hitId);
+            if (item is MarkdownMessageItem md) md.ToggleThinking();
+            else if (item is AssistantMessageItem msg) msg.ToggleThinking();
+            return true;
+        }
+
+        // 工具调用标题行点击 — 展开或收起紧随其后的工具结果块
+        if (TuiDisplayFlags.ClickExpandEnabled && hitId.StartsWith("tool-call:", StringComparison.Ordinal))
+        {
+            var items = host._collab.View.Messages.Items;
+            for (var i = 0; i < items.Count - 1; i++)
+            {
+                if (items[i].HitTestId == hitId)
+                {
+                    if (items[i + 1] is ToolResultItem pairedResult) pairedResult.ToggleExpand();
+                    break;
+                }
+            }
+
             return true;
         }
 
@@ -168,6 +268,47 @@ internal sealed class MouseController(ReplShell host) {
         {
             host.ShowSelectedBackgroundTask();
             return true;
+        }
+
+        return false;
+    }
+
+    private bool TryDispatchLinkClick(int screenRow, int col)
+    {
+        if (host._screenBuffers.Front is not { } front)
+        {
+            return false;
+        }
+
+        var links = front.Links(screenRow);
+        for (var i = 0; i < links.Count; i++)
+        {
+            var span = links[i];
+            if (col < span.StartCol || col >= span.EndCol)
+            {
+                continue;
+            }
+
+            if (span.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                || span.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                if (host._callbacks.OpenUrl is { } openUrl)
+                {
+                    openUrl(span.Url);
+                    return true;
+                }
+            }
+            else if (span.Url.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+            {
+                var target = span.Url["file://".Length..];
+                var hash = target.IndexOf('#');
+                if (hash >= 0) target = target[..hash];
+                if (host._callbacks.OpenFile is { } openFile)
+                {
+                    openFile(target);
+                    return true;
+                }
+            }
         }
 
         return false;
@@ -214,7 +355,10 @@ internal sealed class MouseController(ReplShell host) {
                 {
                     continue;
                 }
-                screen[row, col] = cell with { StyleId = inverseStyle };
+
+                var existing = screen.Styles.Get(cell.StyleId);
+                var preservedInverse = screen.Styles.GetOrAdd(existing with { Inverse = true });
+                screen[row, col] = cell with { StyleId = preservedInverse };
             }
         }
     }

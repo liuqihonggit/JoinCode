@@ -70,12 +70,19 @@ public abstract record BridgeRequest
 [JsonDerivedType(typeof(BridgeEvent.SubagentFinished), "subagent_finished")]
 [JsonDerivedType(typeof(BridgeEvent.ContextUsage), "context_usage")]
 [JsonDerivedType(typeof(BridgeEvent.BackgroundTask), "background_task")]
+[JsonDerivedType(typeof(BridgeEvent.SwarmUpdated), "swarm_updated")]
 [JsonDerivedType(typeof(BridgeEvent.TurnCompleted), "turn_completed")]
 [JsonDerivedType(typeof(BridgeEvent.TurnInterrupted), "turn_interrupted")]
 [JsonDerivedType(typeof(BridgeEvent.CompactCompleted), "compact_completed")]
 [JsonDerivedType(typeof(BridgeEvent.Retry), "retry")]
 [JsonDerivedType(typeof(BridgeEvent.SystemNotice), "system_notice")]
 [JsonDerivedType(typeof(BridgeEvent.Error), "error")]
+[JsonDerivedType(typeof(BridgeEvent.StatusChanged), "status")]
+[JsonDerivedType(typeof(BridgeEvent.SessionCost), "session_cost")]
+[JsonDerivedType(typeof(BridgeEvent.RateLimit), "rate_limit")]
+[JsonDerivedType(typeof(BridgeEvent.HookStarted), "hook_started")]
+[JsonDerivedType(typeof(BridgeEvent.HookProgress), "hook_progress")]
+[JsonDerivedType(typeof(BridgeEvent.HookResponse), "hook_response")]
 public abstract record BridgeEvent
 {
     /// <summary>
@@ -219,6 +226,13 @@ public abstract record BridgeEvent
     public sealed record BackgroundTask(string Kind, TaskId TaskId, string Description, string State,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Detail = null) : BridgeEvent;
 
+    /// <summary>蜂群编队快照/增量更新（按 SwarmId 原地 upsert 到 TUI 蜂群树卡片）。</summary>
+    public sealed record SwarmUpdated(
+        string SwarmId,
+        string Formation,
+        IReadOnlyList<SwarmNodeSummary> Nodes,
+        int ElapsedMs = 0) : BridgeEvent;
+
     /// <summary>完整助手消息（追加滚动区）。</summary>
     public sealed record AssistantMessage(string Text) : BridgeEvent;
 
@@ -256,10 +270,43 @@ public abstract record BridgeEvent
     public sealed record Retry(string Reason, int Attempt, int MaxRetries, int DelayMs) : BridgeEvent;
 
     /// <summary>
+    /// 引擎阶段状态（与引擎侧 StatusChanged 逐字段镜像）：Status 为阶段标识（"compacting" = 上下文压缩进行中），
+    /// null 表示阶段结束。Driver 路由 spinner 行提示，非终态。
+    /// </summary>
+    public sealed record StatusChanged(string? Status) : BridgeEvent;
+
+
+    /// <summary>
     /// 系统旁白（TASK130-A5 — hook <c>systemMessage</c> 上屏）：只显示，不并入 assistant_message
     /// （并入会进上下文历史）。TUI 侧渲染为独立 dim 行，与 native_tui 侧记录逐字段镜像。
     /// </summary>
     public sealed record SystemNotice(string Message) : BridgeEvent;
+
+    /// <summary>
+    /// 会话累计费用（ICostTracker 权威值 — 每回合记账后上报）：TUI 侧常驻区费用行与
+    /// statusline <c>{cost}</c> 的数据源；与 native_tui 侧 BridgeEvent.SessionCost 逐字段镜像。
+    /// </summary>
+    public sealed record SessionCost(decimal CostUsd) : BridgeEvent;
+
+    /// <summary>速率限制快照（IRateLimitTracker 更新 — TUI 侧 BridgeEvent.RateLimit 逐字段镜像）。</summary>
+    public sealed record RateLimit(string Status, long? ResetsAt, string? RateLimitType) : BridgeEvent;
+
+    /// <summary>Hook 开始执行（HookStartedEvent — TUI 侧 BridgeEvent.HookStarted 逐字段镜像）。</summary>
+    public sealed record HookStarted(string HookId, string HookName, string HookEvent) : BridgeEvent;
+
+    /// <summary>Hook 执行中输出（HookProgressEvent — TUI 侧 BridgeEvent.HookProgress 逐字段镜像）。</summary>
+    public sealed record HookProgress(string HookId, string HookName, string HookEvent, string? Stdout, string? Stderr) : BridgeEvent;
+
+    /// <summary>Hook 执行结束（HookResponseEvent — TUI 侧 BridgeEvent.HookResponse 逐字段镜像）。</summary>
+    public sealed record HookResponse(
+        string HookId,
+        string HookName,
+        string HookEvent,
+        string? Output,
+        string? Stdout,
+        string? Stderr,
+        int? ExitCode,
+        string Outcome) : BridgeEvent;
 }
 
 /// <summary>

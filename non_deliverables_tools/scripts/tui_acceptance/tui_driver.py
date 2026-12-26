@@ -220,7 +220,7 @@ k32 = ctypes.windll.kernel32
 k32.CreateFileW.restype = wintypes.HANDLE
 k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
 GENERIC_READ, GENERIC_WRITE, OPEN_EXISTING = 0x80000000, 0x40000000, 3
-LEFT_CTRL, SHIFT_PRESSED = 0x0008, 0x0010
+LEFT_ALT, LEFT_CTRL, SHIFT_PRESSED = 0x0002, 0x0008, 0x0010
 
 
 def conin():
@@ -400,6 +400,10 @@ def key(name: str):
         send_keys(0, chr(ord(n[5]) & 0x1F), LEFT_CTRL)
     elif n == "shift+tab":
         send_keys(VK["tab"], "\t", SHIFT_PRESSED)
+    elif n.startswith("alt+") and len(n) == 5:
+        # Alt+字母：conhost 同样不翻译「字母 + LEFT_ALT」合成记录，按真实终端行为直写 ESC + 字符。
+        send_keys(0, "\x1b", LEFT_ALT)
+        send_keys(0, n[4], LEFT_ALT)
     elif n in VK:
         # 每个 VK 必须配对字符码：KEY_EVENT_RECORD.uChar 要求恰好 1 个字符，
         # 给空串会直接 TypeError（backspace 曾因此崩在驱动侧，被误当成产品不吃退格）。

@@ -92,7 +92,8 @@ public sealed class ReplBridgeDriver
         string? issueOwnerRepo = null,
         int shellTimeoutSeconds = 120,
         bool allowStreamingText = true,
-        Action<bool>? onAuthSettled = null)
+        Action<bool>? onAuthSettled = null,
+        string? workspaceRoot = null)
     {
         _deps = new ReplBridgeDeps {
             View = view,
@@ -105,6 +106,7 @@ public sealed class ReplBridgeDriver
             IssueOwnerRepo = issueOwnerRepo,
             TokenUsageTracker = tokenUsageTracker,
             SizeSource = sizeSource,
+            WorkspaceRoot = workspaceRoot,
         };
         _state = new ReplBridgeState {
             ShellTimeoutSeconds = shellTimeoutSeconds,
@@ -144,6 +146,20 @@ public sealed class ReplBridgeDriver
         }
     }
 
+    /// <summary>阶段标识：上下文压缩进行中（引擎 OnStatus("compacting")）。</summary>
+    private const string CompactingStatus = "compacting";
+
+    /// <summary>压缩进行中的 spinner 文案（StatusChanged(null) 到达时据此识别并清除）。</summary>
+    private const string CompactingMessage = "正在压缩上下文…";
+
+    /// <summary>压成单行：按空白字符（空格/换行/制表）切分后以单空格连接，收拢连续空白并去掉首尾空白。</summary>
+    private static string ToSingleLine(string? text) =>
+        string.Join(' ', (text ?? string.Empty).Split([' ', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>按字符数截断，超长尾部加省略号。</summary>
+    private static string TruncateChars(string text, int max) =>
+        text.Length <= max ? text : text[..Math.Max(0, max - 1)] + "…";
+
     private bool TryApplySessionEvent(BridgeEvent bridgeEvent)
     {
         switch (bridgeEvent)
@@ -182,13 +198,45 @@ public sealed class ReplBridgeDriver
             case BridgeEvent.CompactCompleted(var messagesSummarized, var originalTokens, var compressedTokens, var isAuto):
                 ApplyCompactCompleted(messagesSummarized, originalTokens, compressedTokens, isAuto);
                 return true;
-            case BridgeEvent.Retry(_, var attempt, var maxRetries, var delayMs):
+            case BridgeEvent.Retry(var reason, var attempt, var maxRetries, var delayMs):
                 // TASK070 E2/E3/DSG046 — spinner 行重试提示（非 ErrorMessageItem — 重试非终态，
                 // 回合照常继续；EndTurn/BeginTurn 复位 Message，正常完成不残留）。
-                _deps.Spinner.Message = $"Retrying in {Math.Max(1, (int)Math.Ceiling(delayMs / 1000.0))}s ({attempt}/{maxRetries})";
+                // 原因是异常原文（可多行可超长）：压单行并按参数截断，空原因不追加。
+                var retryText = $"Retrying in {Math.Max(1, (int)Math.Ceiling(delayMs / 1000.0))}s ({attempt}/{maxRetries})";
+                var reasonLine = ToSingleLine(reason);
+                if (reasonLine.Length > 0)
+                    retryText += $" · {TruncateChars(reasonLine, TuiParams.GetInt("Spinner.MaxReasonChars"))}";
+                _deps.Spinner.Message = retryText;
+                return true;
+            case BridgeEvent.StatusChanged(var status):
+                // 阶段状态（自动压缩在回合成功后、回合结束前执行 — 此刻 spinner 仍在）：
+                // 只在本提示是当前文案时清空，避免误清并行到达的重试提示。
+                if (!TuiDisplayFlags.StatusMessageEnabled)
+                    return true;
+                if (status == CompactingStatus) {
+                    _deps.Spinner.Message = CompactingMessage;
+                } else if (_deps.Spinner.Message == CompactingMessage) {
+                    _deps.Spinner.Message = string.Empty;
+                }
                 return true;
             case BridgeEvent.ContextUsage(_, _, var percentLeft):
                 ApplyContextUsage(percentLeft);
+                return true;
+            case BridgeEvent.SessionCost(var costUsd):
+                // 会话累计费用（ICostTracker 权威值）→ 常驻区费用行 + statusline {cost} 数据源
+                _deps.View.Footer = _deps.View.Footer with { SessionCostUsd = costUsd };
+                return true;
+            case BridgeEvent.RateLimit(var status, var resetsAt, var rateLimitType):
+                ApplyRateLimit(status, resetsAt, rateLimitType);
+                return true;
+            case BridgeEvent.HookStarted(_, var hookName, var hookEvent):
+                ApplyHookStarted(hookName, hookEvent);
+                return true;
+            case BridgeEvent.HookProgress:
+                // stdout/stderr 片段无独立展示面（spinner 行已表达「Hook 运行中」）— 消费为保事件链完整
+                return true;
+            case BridgeEvent.HookResponse(_, var hookName, var hookEvent, _, _, _, var exitCode, var outcome):
+                ApplyHookResponse(hookName, hookEvent, exitCode, outcome);
                 return true;
             default:
                 return false;
@@ -267,6 +315,9 @@ public sealed class ReplBridgeDriver
                     promptItem.PromptTokens = (int)inputTokens;
                 }
                 return true;
+            case BridgeEvent.SwarmUpdated(var swarmId, var formation, var nodes, var elapsedMs):
+                ApplySwarmUpdated(swarmId, formation, nodes, elapsedMs);
+                return true;
             case BridgeEvent.PromptInjected(var systemPrompt, var toolInventory, var toolCount):
                 // TASK145 — 每轮一条注入折叠项：内容 = 本轮预处理后真实注入的系统提示词全文
                 _state.PromptRound++;
@@ -307,6 +358,18 @@ public sealed class ReplBridgeDriver
         }
     }
 
+    private void ApplySwarmUpdated(string swarmId, string formation, IReadOnlyList<SwarmNodeSnapshot> nodes, int elapsedMs)
+    {
+        if (!_state.SwarmGroups.TryGetValue(swarmId, out var group))
+        {
+            group = new SwarmGroupItem(swarmId, formation);
+            _state.SwarmGroups[swarmId] = group;
+            AddMessage(group);
+        }
+
+        group.ApplySnapshot(formation, nodes, elapsedMs);
+    }
+
     private void ApplyAssistantMessage(string text, MarkdownDocument? markdown, int messageId, int thinkingDurationMs, string? thinkingContent, bool thinkingRedacted)
     {
         CloseActiveToolGroup();
@@ -329,7 +392,7 @@ public sealed class ReplBridgeDriver
             return;
         }
         ReplaceStreamingWithFinal(markdown is not null
-            ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _deps.IssueOwnerRepo), _deps.CodeHighlighter, thinkingDurationMs, thinkingContent, messageId, thinkingRedacted)
+            ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _deps.IssueOwnerRepo), _deps.CodeHighlighter, thinkingDurationMs, thinkingContent, messageId, thinkingRedacted, _deps.WorkspaceRoot)
             : new AssistantMessageItem(text, thinkingDurationMs, thinkingContent, messageId, thinkingRedacted));
     }
 
@@ -543,6 +606,45 @@ public sealed class ReplBridgeDriver
             NotificationPriority.High);
     }
 
+    /// <summary>Hook 运行中 spinner 文案（确定性 — HookResponse 按同式匹配清空，防误清并行重试/压缩提示）。</summary>
+    private static string HookRunningMessage(string hookName, string hookEvent) => $"Hook {hookEvent}: {hookName} 运行中…";
+
+    /// <summary>Hook 开始 — spinner 行显示运行中提示（后续重试/压缩等事件可覆盖；HookResponse 同式匹配清空）。</summary>
+    private void ApplyHookStarted(string hookName, string hookEvent)
+    {
+        _deps.Spinner.Message = HookRunningMessage(hookName, hookEvent);
+    }
+
+    /// <summary>Hook 结束 — 清匹配的运行中提示；outcome 非 success（error/cancelled）时通知槽告警（含退出码）。</summary>
+    private void ApplyHookResponse(string hookName, string hookEvent, int? exitCode, string outcome)
+    {
+        var running = HookRunningMessage(hookName, hookEvent);
+        if (_deps.Spinner.Message == running)
+            _deps.Spinner.Message = string.Empty;
+        if (!string.Equals(outcome, "success", StringComparison.OrdinalIgnoreCase))
+        {
+            var suffix = exitCode is { } code ? $"（exit {code}）" : string.Empty;
+            _deps.View.Footer.Notifications?.Enqueue($"Hook {hookName} 执行未成功: {outcome}{suffix}", NotificationPriority.High);
+        }
+    }
+
+    /// <summary>速率限制 — allowed 静默；allowed_warning/rejected 走通知槽（含限制类型与本地 HH:mm 重置时刻）。</summary>
+    private void ApplyRateLimit(string status, long? resetsAt, string? rateLimitType)
+    {
+        if (string.Equals(status, "allowed", StringComparison.OrdinalIgnoreCase))
+            return;
+        var headline = string.Equals(status, "rejected", StringComparison.OrdinalIgnoreCase)
+            ? "速率限制: 请求被限流"
+            : "速率限制警告: 剩余额度不足";
+        var detail = new List<string>();
+        if (!string.IsNullOrWhiteSpace(rateLimitType))
+            detail.Add(rateLimitType);
+        if (resetsAt is { } unix && unix > 0)
+            detail.Add($"{DateTimeOffset.FromUnixTimeSeconds(unix).LocalDateTime:HH:mm} 重置");
+        var text = headline + (detail.Count > 0 ? $"（{string.Join(" · ", detail)}）" : string.Empty);
+        _deps.View.Footer.Notifications?.Enqueue(text, NotificationPriority.High);
+    }
+
     /// <summary>应用会话握手：banner 换引擎真实数据（模型 null → "当前模型未设置"；供应商 null → 空，banner 退化无前缀）
     /// + footer 初始模式 + bypass 可用性 + 登录门禁态（footer 未登录提示真实化 — TASK060）。</summary>
     private void ApplySessionInfo(string version, string? model, string permissionMode, bool bypassAvailable, string cwd, string? vendor, bool loggedIn, string? loginHint, string? loginShortHint)
@@ -709,12 +811,15 @@ public sealed class ReplBridgeDriver
 
         var text = _state.BufferedSegment.ToString();
         _state.BufferedSegment.Clear();
-        var item = new AssistantMessageItem(text);
+        var markdown = ProjectStreamedMarkdown(text);
+        IScrollItem item = markdown is not null
+            ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _deps.IssueOwnerRepo), _deps.CodeHighlighter, workspaceRoot: _deps.WorkspaceRoot)
+            : new AssistantMessageItem(text);
         AddMessage(item);
         _state.TurnSegments.Add(item);
     }
 
-    /// <summary>EndTurn 兜底 — 残留流式项定格（非空 → partial AssistantMessage）或移除（空 — 无正文零残留）。</summary>
+    /// <summary>EndTurn 兜底 — 残留流式项定格（非空 → MarkdownMessageItem/AssistantMessageItem）或移除（空 — 无正文零残留）。</summary>
     private void FinalizeStreamingItem(bool partOfTurnBody = false)
     {
         if (_state.StreamingItem is null) {
@@ -726,11 +831,31 @@ public sealed class ReplBridgeDriver
             return;
         }
 
-        var final = new AssistantMessageItem(_state.StreamingItem.Text);
+        var text = _state.StreamingItem.Text;
+        var markdown = ProjectStreamedMarkdown(text);
+        IScrollItem final = markdown is not null
+            ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _deps.IssueOwnerRepo), _deps.CodeHighlighter, workspaceRoot: _deps.WorkspaceRoot)
+            : new AssistantMessageItem(text);
         ReplaceStreamingWithFinal(final);
         if (partOfTurnBody) {
             _state.TurnSegments.Add(final);
         }
+    }
+
+    private MarkdownDocument? ProjectStreamedMarkdown(string text) {
+        if (_deps.StreamingProjector is not { } projector) {
+            return null;
+        }
+
+        var projected = projector.Project(text);
+        if (projected.StableBlocks.Count == 0 && projected.TailBlocks is not { Count: > 0 }) {
+            return null;
+        }
+
+        var blocks = projected.TailBlocks is { Count: > 0 } tail
+            ? (IReadOnlyList<MarkdownBlock>)[.. projected.StableBlocks, .. tail]
+            : projected.StableBlocks;
+        return new MarkdownDocument(blocks);
     }
 
     /// <summary>TASK181 — 聚合正文落到已上屏的段上：true = 已消费（聚合消息不再建项）。

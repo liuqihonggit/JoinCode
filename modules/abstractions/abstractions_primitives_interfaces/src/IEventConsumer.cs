@@ -114,6 +114,13 @@ public interface IEventConsumer {
     /// null = 该任务类别没有活跃口径来源（ADR 0177：宁可不说，也不拿墙钟差值糊弄成"已运行 3 小时"）</param>
     void OnBackgroundTask(string kind, TaskId taskId, string description, string state, string? detail = null) { }
 
+    /// <summary>蜂群编队状态快照更新（按 SwarmId 原地 upsert 到 TUI 蜂群树卡片；默认空实现保持兼容）。</summary>
+    /// <param name="swarmId">蜂群唯一标识</param>
+    /// <param name="formation">编队形态名</param>
+    /// <param name="nodes">节点状态快照列表</param>
+    /// <param name="elapsedMs">已耗时（毫秒）</param>
+    void OnSwarmUpdated(string swarmId, string formation, IReadOnlyList<SwarmNodeSummary> nodes, int elapsedMs = 0) { }
+
     /// <summary>
     /// 上下文压缩完成（TASK070 C6/DSG046 — 手动 /compact 与回合末自动压缩共用出口；
     /// TUI 侧据此重置用量警告（TokenUsageTracker.Reset — 压缩后旧快照作废）+ 通知上屏。
@@ -267,6 +274,13 @@ public interface IEventConsumer {
     /// </summary>
     /// <param name="snapshot">本轮注入快照</param>
     void OnPromptInjected(PromptInjectionSnapshot snapshot) { }
+
+    /// <summary>
+    /// 会话累计费用（成本追踪器权威值 — 引擎每回合记账后上报；TUI 常驻区与 statusline
+    /// <c>{cost}</c> 展示数据源）。默认空实现 — 既有实现方零改动。
+    /// </summary>
+    /// <param name="costUsd">当前会话累计费用（美元）</param>
+    void OnSessionCost(decimal costUsd) { }
 
     /// <summary>
     /// 文件持久化（TASK073 Phase 4 — 对齐基准侧 system/files_persisted 事件；

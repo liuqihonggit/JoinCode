@@ -71,6 +71,23 @@ public sealed record FooterState
     public string? VimMode { get; init; }
 
     /// <summary>
+    /// 会话累计费用（美元 — 引擎 session_cost 事件直填，ICostTracker 权威值；null = 未上报不渲染）。
+    /// 常驻区费用行与 statusline {cost} 共用此唯一数据源。
+    /// </summary>
+    public decimal? SessionCostUsd { get; init; }
+
+    /// <summary>
+    /// 后台任务运行中数量（每帧由 RenderController 从 BackgroundTaskPanel.RunningCount 同步；
+    /// 0 = 不渲染 — 常驻区只在有运行中任务时追加计数行，面板本体仍常驻输入区上方）。
+    /// </summary>
+    public int BackgroundRunningCount { get; init; }
+
+    /// <summary>费用显示格式 — 与 /cost 的 CostCommand.FormatCost 同口径：≥$0.5 两位小数，否则四位小数。</summary>
+    public static string FormatCost(decimal costUsd) => costUsd >= 0.5m
+        ? "$" + Math.Round((double)costUsd, 2).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)
+        : "$" + costUsd.ToString("F4", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
     /// 自定义状态行（statusline 键激活 — /statusline format 模板经 StatusLineTemplateRenderer
     /// 渲染后的文本）：Row2 右侧最优先渲染（用户自定义状态行常驻，对齐 TS statusLine 常驻语义；
     /// 上下文告警等瞬态信息退让 — 告警持续态由 ContextWarning 独立槽承接时用户可 /statusline off）。

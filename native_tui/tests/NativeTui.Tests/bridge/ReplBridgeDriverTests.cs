@@ -24,6 +24,70 @@ public sealed class ReplBridgeDriverTests
         _view.Messages.Add(_spinner);
     }
 
+    /// <summary>会话累计费用 — session_cost 事件路由 Footer.SessionCostUsd（常驻区费用行 + statusline {cost} 源）。</summary>
+    [Fact]
+    public void Apply_SessionCost_UpdatesFooterCost()
+    {
+        _driver.Apply(new BridgeEvent.SessionCost(0.0123m));
+
+        Assert.Equal(0.0123m, _view.Footer.SessionCostUsd);
+    }
+
+    /// <summary>速率限制 — allowed 静默不入通知槽；rejected/allowed_warning 入通知槽且带类型与重置时刻。</summary>
+    [Fact]
+    public void Apply_RateLimit_RejectedAndWarning_EnqueueNotification_AllowedSilent()
+    {
+        var notifications = new ReplNotifications();
+        notifications.Tick(0);
+        _view.Footer = _view.Footer with { Notifications = notifications };
+
+        _driver.Apply(new BridgeEvent.RateLimit("allowed", 1_767_225_600, "five_hour"));
+        Assert.Null(notifications.Current);
+
+        _driver.Apply(new BridgeEvent.RateLimit("rejected", 1_767_225_600, "five_hour"));
+        Assert.NotNull(notifications.Current);
+        Assert.Contains("速率限制: 请求被限流", notifications.Current);
+        Assert.Contains("five_hour", notifications.Current);
+        Assert.Contains("重置", notifications.Current);
+    }
+
+    /// <summary>Hook 生命周期 — started 写 spinner 行运行中提示；success 响应清空且不告警。</summary>
+    [Fact]
+    public void Apply_HookStartedThenSuccessResponse_SetsAndClearsSpinner()
+    {
+        var notifications = new ReplNotifications();
+        notifications.Tick(0);
+        _view.Footer = _view.Footer with { Notifications = notifications };
+
+        _driver.Apply(new BridgeEvent.HookStarted("hook-1", "git-guard", "PreToolUse"));
+        Assert.Equal("Hook PreToolUse: git-guard 运行中…", _spinner.Message);
+
+        _driver.Apply(new BridgeEvent.HookProgress("hook-1", "git-guard", "PreToolUse", "checking", null));
+        Assert.Equal("Hook PreToolUse: git-guard 运行中…", _spinner.Message);
+
+        _driver.Apply(new BridgeEvent.HookResponse("hook-1", "git-guard", "PreToolUse", null, null, null, 0, "success"));
+        Assert.Equal(string.Empty, _spinner.Message);
+        Assert.Null(notifications.Current);
+    }
+
+    /// <summary>Hook 失败 — 清 spinner 提示并入通知槽告警（含 outcome 与 exit code）。</summary>
+    [Fact]
+    public void Apply_HookResponseFailure_EnqueuesNotificationWithExitCode()
+    {
+        var notifications = new ReplNotifications();
+        notifications.Tick(0);
+        _view.Footer = _view.Footer with { Notifications = notifications };
+
+        _driver.Apply(new BridgeEvent.HookStarted("hook-2", "lint", "PostToolUse"));
+        _driver.Apply(new BridgeEvent.HookResponse("hook-2", "lint", "PostToolUse", null, "", "boom", 2, "error"));
+
+        Assert.Equal(string.Empty, _spinner.Message);
+        Assert.NotNull(notifications.Current);
+        Assert.Contains("Hook lint 执行未成功", notifications.Current);
+        Assert.Contains("error", notifications.Current);
+        Assert.Contains("exit 2", notifications.Current);
+    }
+
     [Fact]
     public void Apply_SessionInfo_UpdatesBannerWithEngineData()
     {
@@ -287,15 +351,15 @@ public sealed class ReplBridgeDriverTests
         Assert.Equal("上下文已压缩（3 条摘要，10,000 → 200）", _view.Footer.Notifications!.Current);
     }
 
-    /// <summary>重试路由（TASK070 E2/E3/DSG046）— spinner 行显示倒计时式提示（非 ErrorMessageItem）。</summary>
+    /// <summary>重试路由（TASK070 E2/E3/DSG046）— spinner 行显示倒计时式提示 + 失败原因（非 ErrorMessageItem）。</summary>
     [Fact]
-    public void Apply_Retry_ShowsSpinnerRetryingHint()
+    public void Apply_Retry_ShowsSpinnerRetryingHintWithReason()
     {
         _driver.BeginTurn();
 
         _driver.Apply(new BridgeEvent.Retry("连接超时", 1, 3, 1000));
 
-        Assert.Equal("Retrying in 1s (1/3)", _spinner.Message);
+        Assert.Equal("Retrying in 1s (1/3) · 连接超时", _spinner.Message);
     }
 
     /// <summary>重试路由 — delayMs 亚秒向上取整（350ms → 1s，不显示 0s 误导）。</summary>
@@ -306,7 +370,67 @@ public sealed class ReplBridgeDriverTests
 
         _driver.Apply(new BridgeEvent.Retry("限流", 2, 5, 350));
 
-        Assert.Equal("Retrying in 1s (2/5)", _spinner.Message);
+        Assert.Equal("Retrying in 1s (2/5) · 限流", _spinner.Message);
+    }
+
+    /// <summary>重试路由 — 空原因不追加分隔符；多行原因压单行并按 Spinner.MaxReasonChars 截断。</summary>
+    [Fact]
+    public void Apply_Retry_EmptyReasonOmitted_MultilineReasonClipped()
+    {
+        _driver.BeginTurn();
+
+        _driver.Apply(new BridgeEvent.Retry("", 1, 3, 1000));
+        Assert.Equal("Retrying in 1s (1/3)", _spinner.Message);
+
+        var prefix = "Retrying in 1s (2/3) · ";
+        var reason = "HttpRequestException" + Environment.NewLine + "   at System.Net.Http.HttpClient.SendAsync() " + new string('x', 200);
+        _driver.Apply(new BridgeEvent.Retry(reason, 2, 3, 1000));
+        var max = TuiParams.GetInt("Spinner.MaxReasonChars");
+        var expectedReason = "HttpRequestException at System.Net.Http.HttpClient.SendAsync() " + new string('x', 200);
+        Assert.Equal(prefix + expectedReason[..(max - 1)] + "…", _spinner.Message);
+        Assert.Equal(prefix.Length + max, _spinner.Message.Length);
+    }
+
+    /// <summary>阶段状态开关二值 — 关闭时压缩进行中不改 spinner 文案，开启时同一输入显示「正在压缩上下文…」，阶段结束清除。</summary>
+    [Fact]
+    public void Apply_StatusCompacting_FlagOffKeepsVerb_FlagOnShowsAndClears()
+    {
+        var previous = Environment.GetEnvironmentVariable("JCC_NO_STATUS_MESSAGE");
+        try
+        {
+            _driver.BeginTurn();
+            Environment.SetEnvironmentVariable("JCC_NO_STATUS_MESSAGE", "1");
+            _driver.Apply(new BridgeEvent.StatusChanged("compacting"));
+            var offMessage = _spinner.Message;
+            _driver.Apply(new BridgeEvent.StatusChanged(null));
+
+            _driver.BeginTurn();
+            Environment.SetEnvironmentVariable("JCC_NO_STATUS_MESSAGE", null);
+            _driver.Apply(new BridgeEvent.StatusChanged("compacting"));
+            var onMessage = _spinner.Message;
+            _driver.Apply(new BridgeEvent.StatusChanged(null));
+            var clearedMessage = _spinner.Message;
+
+            Assert.Equal(string.Empty, offMessage);
+            Assert.Equal("正在压缩上下文…", onMessage);
+            Assert.Equal(string.Empty, clearedMessage);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("JCC_NO_STATUS_MESSAGE", previous);
+        }
+    }
+
+    /// <summary>阶段结束只清除压缩提示，不误清同时段到达的重试提示。</summary>
+    [Fact]
+    public void Apply_StatusCleared_DoesNotEraseRetryHint()
+    {
+        _driver.BeginTurn();
+        _driver.Apply(new BridgeEvent.Retry("连接超时", 1, 3, 1000));
+
+        _driver.Apply(new BridgeEvent.StatusChanged(null));
+
+        Assert.Equal("Retrying in 1s (1/3) · 连接超时", _spinner.Message);
     }
 
     /// <summary>重试路由 — 回合结束后 spinner Message 复位（EndTurn 清空不残留）。</summary>

@@ -1,0 +1,73 @@
+name: desktop_ui_workflow
+kind: section
+category: rules
+description: 桌面客户端界面工作流短提示（关键词触发：判类型→布局→对齐→圆角→截图→微调→循环验证）
+version: 1
+triggers:
+  keywords:
+    - "桌面客户端"
+    - "桌面端"
+    - "桌面应用"
+    - "客户端界面"
+    - "桌面界面"
+    - "界面布局"
+    - "界面微调"
+    - "界面走查"
+    - "UI走查"
+    - "UI验收"
+    - "界面还原"
+    - "设计稿"
+    - "布局"
+    - "网格布局"
+    - "弹性布局"
+    - "对齐"
+    - "圆角"
+    - "微调"
+    - "间距"
+    - "视觉回归"
+    - "截图对比"
+    - "像素对比"
+    - "flexbox"
+    - "css grid"
+    - "border-radius"
+    - "corner radius"
+    - "visual regression"
+    - "screenshot diff"
+    - "pixelmatch"
+
+content: |-
+  # 桌面客户端 UI 工作流（短提示 · 按需注入）
+
+  完整闭环：判类型 → 布局概念（网格/弹性）→ 对齐 → 圆角 → 截图 → 微调 → 循环验证；缺证据不得报完成。
+
+  ## 1 判类型（不同种类不同方案）
+  - Web 系桌面壳（WebView2 / Electron / Tauri，HTML+CSS）→ CSS Grid / Flexbox；取真值用 DevTools 或页面 getBoundingClientRect / getComputedStyle，别靠目测。
+  - Avalonia / WPF / WinUI（XAML）→ 二维对齐用 Grid（RowDefinitions/ColumnDefinitions），一维堆叠用 StackPanel，自适应换行用 WrapPanel；圆角/间距走样式 token；用 Avalonia DevTools / Live Visual Tree 看实际盒模型。
+  - Win32 / Qt / 自绘 → UIA 树 + 像素测量（detect_ui_elements → layout_audit / measure_radius）。
+  - 只改文案或单处样式 → 跳过布局概念，直接进 5→6→7。
+
+  ## 2 布局概念（先定模型与标尺）
+  - 二维行列 → Grid；一维线性 → Flex / StackPanel。先定间距基数（4 或 8pt 的倍数）与圆角档位（如 0/4/8/12/16），写进 token，禁止 13/15/18 这类拍脑袋值与混用。
+  - 新建界面先出 v0（骨架+占位），方向确认后再填细节。
+
+  ## 3 对齐（用数不用眼）
+  - 同组元素沿边或中线成组对齐（left/centerX/right/top/centerY/bottom），最多锚 2~3 条参考线。
+  - 量：layout_audit(--boxesJson, --gridUnit 8) 报 off-grid 偏差、对齐簇、间距偏差；偏差 > 1px 即修。
+  - 看：ui_grid_overlay(--cell 8) 给截图叠网格，确认元素贴格；间距「近而不等」统一到同一档位。
+
+  ## 4 圆角（先定性再定量）
+  - 同屏圆角档位 ≤ 2 套；子元素圆角不超过父容器，超出会被裁剪；方角 = 0，胶囊 = 高度一半。
+  - 量：measure_radius(box + corner) 得 radiusPx；与代码 token 对照（注意 DPI 缩放：逻辑像素 = 像素 / scale），不一致改代码而不是对图猜。
+
+  ## 5 截图（先留基线）
+  - 改变前：wait_for_idle → screenshot(scope=window, title=...) 保存基线；窗口尺寸/DPI/滚动位置保持一致，动效或光标闪烁就重截。
+  - 定位区域用 desktop_look / desktop_zoom / detect_ui_elements；要给人看用 show_desktop_overlay。
+
+  ## 6 微调（一次只改一类）
+  - 改代码里的布局属性或 token → 重新构建/热重载 → 再截图；每轮只动一类（间距/对齐/圆角/颜色），否则无法归因。
+  - 改完按类自检：间距看 layout_audit，圆角看 measure_radius，位移看 screenshot_diff 变化区域。
+
+  ## 7 循环验证（截图对比闭环）
+  - screenshot_diff(baselineBase64, currentBase64) → diffPixels / mismatchPercent / regions；先修差异最大区域。
+  - 收敛判据：目标区域 diffPixels=0 或 mismatchPercent ≤ 阈值，且非目标区域无新增差异；再跑 UI 相关测试/门禁。
+  - 连续 3 轮无改善就停止并汇报（附基线/当前/差异图三份证据），不得声称已还原。

@@ -8,8 +8,8 @@ summary: "右键点击指定坐标,等待菜单渲染后点击菜单项坐标; �
 category: media
 exe: jcc-tool-media.exe
 tags: [close, desktop, detect, drag, find, focus, get, image]
-tool_count: 63
-local_tool_count: 63
+tool_count: 67
+local_tool_count: 67
 parameters: []
 tools:
   - id: right_click_menu
@@ -165,6 +165,18 @@ tools:
   - id: image_drill_down
     mode: local
     description: "按标签下钻获取细粒度属性。受token预算(默认2000)+层数上限(默认3)双保险约束。用于M2隐喻拓扑的递归展开"
+  - id: screenshot_diff
+    mode: local
+    description: "对比基线截图与当前截图的像素差异：返回 diffPixels / mismatchPercent / 按差异像素降序的变化区域 regions，可选红标差异图 base64。用于桌面 UI 微调后的循环验证（先修差异最大区域再重截对比）。"
+  - id: layout_audit
+    mode: local
+    description: "对元素外接框列表做对齐/间距/网格审计：返回 off-grid 偏差、对齐簇(同边/同中线)、间距未贴格问题与 ok 结论。boxesJson 如 [{\"name\":\"标题\",\"x\":24,\"y\":16,\"width\":200,\"height\":32}]（可用 detect_ui_elements 或代码布局读取的矩形）。"
+  - id: measure_radius
+    mode: local
+    description: "测量截图里某个外接框的圆角半径：自动区分方角(0)/圆角/胶囊，返回 radiusPx（近似 ±1~2px）与置信度。box 来自 detect_ui_elements 或代码布局；corner 选 tl/tr/bl/br。"
+  - id: ui_grid_overlay
+    mode: local
+    description: "在截图上叠加固定步长的对齐网格线（默认 8px 格），返回叠加后图片 base64。用于肉眼确认元素是否贴格/对齐：次线红色、每 majorEvery 格一条蓝色主线。"
   - id: measure_length
     mode: local
     description: "计算图片中两点间的像素距离。LLM可联网检索参考物尺寸换算为真实长度。返回像素距离+角度"

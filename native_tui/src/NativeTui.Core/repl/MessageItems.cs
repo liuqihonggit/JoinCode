@@ -198,12 +198,16 @@ public sealed class ToolCallItem : IScrollItem, ICursorNavigable, IToolCallInfo,
     /// <summary>动画时钟（ReplShell 每 50ms 广播 — 仅 Pending 态 ● 闪烁消费）。</summary>
     public long AnimTimeMs { get; set; }
 
+    /// <summary>鼠标悬停态（hover 命中时在首行叠加下划线提示可点击展开结果）。</summary>
+    public bool IsHovered { get; set; }
+
     /// <summary>内容高度 = margin 1 + 标题行数（单行参数 1 + 多行命令续行数）。</summary>
     public int MeasureHeight(int width) => 1 + _displayLines.Length;
 
     /// <summary>渲染：margin 留空 → 标题行（多行命令按行拆分渲染，续行缩进对齐参数列）；
     /// ● 状态色/闪烁按 <see cref="Status"/> 与 <see cref="AnimTimeMs"/> 施加。</summary>
-    public void Render(Screen screen, Rect frame, Theme theme) =>
+    public void Render(Screen screen, Rect frame, Theme theme)
+    {
         MessageRenderer.RenderToolCall(
             screen,
             frame with { Y = frame.Y + 1, Height = _displayLines.Length },
@@ -213,6 +217,24 @@ public sealed class ToolCallItem : IScrollItem, ICursorNavigable, IToolCallInfo,
             isActive: Status == ToolCallStatus.Pending,
             hasError: Status == ToolCallStatus.Error,
             animTimeMs: AnimTimeMs);
+        if (IsHovered && frame.Y + 1 < screen.Rows)
+        {
+            ApplyRowUnderline(screen, frame.Y + 1, frame.X, frame.Right);
+        }
+    }
+
+    internal static void ApplyRowUnderline(Screen screen, int row, int startCol, int rightBound)
+    {
+        var bound = Math.Min(rightBound, screen.Cols);
+        for (var col = Math.Max(0, startCol); col < bound; col++)
+        {
+            var cell = screen[row, col];
+            if (cell.Width == CellWidth.SpacerTail) continue;
+            var existing = screen.Styles.Get(cell.StyleId);
+            if (existing.Underline) continue;
+            screen[row, col] = cell with { StyleId = screen.Styles.GetOrAdd(existing with { Underline = true }) };
+        }
+    }
 
     /// <summary>工具名 + 参数匹配。</summary>
     public bool ContainsText(string query) =>
@@ -462,6 +484,9 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
             + RenderedPatchRows + (ShowsPatchHint ? 1 : 0)
             + VisibleOutputRowCount + (ShowsOutputHint ? 1 : 0);
 
+    /// <summary>鼠标悬停态（hover 命中时在首行叠加下划线提示可点击展开）。</summary>
+    public bool IsHovered { get; set; }
+
     /// <summary>渲染：margin 留空 → 错误块（error 色多行 + 折叠提示）或 summary ⎿ 行 →
     /// patch 预览块 + 折叠提示 → 输出折叠块 + 折叠提示。</summary>
     public void Render(Screen screen, Rect frame, Theme theme)
@@ -472,10 +497,19 @@ public sealed class ToolResultItem : IScrollItem, ICursorNavigable, ITextMatchab
         row = RenderPatchRows(screen, frame, theme, row);
         if (IsError)
         {
+            if (IsHovered && frame.Y + 1 < screen.Rows)
+            {
+                ToolCallItem.ApplyRowUnderline(screen, frame.Y + 1, frame.X, frame.Right);
+            }
+
             return;
         }
 
         RenderOutputRows(screen, frame, theme, row);
+        if (IsHovered && frame.Y + 1 < screen.Rows)
+        {
+            ToolCallItem.ApplyRowUnderline(screen, frame.Y + 1, frame.X, frame.Right);
+        }
     }
 
     /// <summary>错误块渲染 — 每行 error 色（首行 ⎿ 前缀 dim，续行缩进对齐）+ 超限折叠提示。</summary>

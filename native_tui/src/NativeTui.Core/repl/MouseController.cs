@@ -75,6 +75,15 @@ internal sealed class MouseController(ReplShell host) {
         }
         else if (evt.Kind is MouseKind.Press or MouseKind.Drag or MouseKind.Release)
         {
+            if (evt.Kind == MouseKind.Press
+                && evt.Button == MouseButton.Left
+                && !evt.Shift && !evt.Meta && !evt.Ctrl
+                && TuiDisplayFlags.ClickExpandEnabled
+                && TryDispatchLinkClick(evt.Row, evt.Col))
+            {
+                return;
+            }
+
             host._inputState.Selection.HandleMouse(evt, BuildSelectionScreen());
             if (evt.Kind == MouseKind.Release) CopySelectionIfSettled();
         }
@@ -82,9 +91,8 @@ internal sealed class MouseController(ReplShell host) {
 
     private bool TryHandleHover(MouseEvent evt)
     {
-        if (!TuiDisplayFlags.HoverHighlightEnabled
-            || evt.Kind != MouseKind.Move
-            || !host._collab.View.Messages.Items.OfType<PromptContextItem>().Any()) return false;
+        if (!TuiDisplayFlags.HoverHighlightEnabled || evt.Kind != MouseKind.Move) return false;
+        var items = host._collab.View.Messages.Items;
         var screenRow = evt.Row;
         if (host._renderState.Inline && host._collab.ViewportProbe is { } probe)
         {
@@ -92,8 +100,21 @@ internal sealed class MouseController(ReplShell host) {
             screenRow = TerminalViewportProbe.ScreenRowFromSgr(evt.Row, viewportOffset);
         }
         var hitId = host._collab.View.HitTests.HitTest(screenRow, evt.Col);
-        foreach (var promptItem in host._collab.View.Messages.Items.OfType<PromptContextItem>())
-            promptItem.IsHovered = PromptContextItem.IsPromptHit(hitId) && promptItem.HitTestId == hitId;
+        for (var i = 0; i < items.Count; i++)
+        {
+            switch (items[i])
+            {
+                case PromptContextItem promptItem:
+                    promptItem.IsHovered = TuiDisplayFlags.ClickExpandEnabled && PromptContextItem.IsPromptHit(hitId) && promptItem.HitTestId == hitId;
+                    break;
+                case ToolCallItem callItem:
+                    callItem.IsHovered = TuiDisplayFlags.ClickExpandEnabled && hitId is not null && callItem.HitTestId == hitId;
+                    break;
+                case ToolResultItem resultItem:
+                    resultItem.IsHovered = hitId is not null && resultItem.HitTestId == hitId;
+                    break;
+            }
+        }
         return true;
     }
 
@@ -268,7 +289,10 @@ internal sealed class MouseController(ReplShell host) {
                 {
                     continue;
                 }
-                screen[row, col] = cell with { StyleId = inverseStyle };
+
+                var existing = screen.Styles.Get(cell.StyleId);
+                var preservedInverse = screen.Styles.GetOrAdd(existing with { Inverse = true });
+                screen[row, col] = cell with { StyleId = preservedInverse };
             }
         }
     }

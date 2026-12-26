@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **63** / 阈值 **6** / 参数 **1200** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **64** / 阈值 **6** / 参数 **1200** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -92,6 +92,7 @@
 | `SwarmFormationModel` | false | `JCC_SWARM_FORMATION_MODEL` | 蜂群模型透传（默认关；开启后 AtomicTaskSpec.model / 节点 model 生效，JCC_SUBAGENT_MODEL 优先，DSG080） |
 | `UnifiedClarification` | true | `JCC_UNIFIED_CLARIFICATION` | 统一澄清模块总开关（默认启用；开启后 /ask 与 /goal 共用同一份澄清契约：模糊才触发/第一轮只澄清/兜底检索/实现路径图/确认后完成，关闭回退两侧旧提示词，TASK368） |
 | `ClarificationPathDiagram` | true | `JCC_CLARIFICATION_PATH_DIAGRAM` | 澄清总结附实现路径图（默认启用；挂在 UnifiedClarification 下，开启后要求出 Mermaid 实现路径图 + 验收位置 + 「你怎么测」表并写进项目文档，关闭只保留统一澄清问答不出图，TASK368） |
+| `ClarificationArchitectureAdvice` | true | `JCC_CLARIFICATION_ARCHITECTURE_ADVICE` | 澄清追加调研现状/架构建议/用法倒推验收/回答自明四段（默认启用；挂在 UnifiedClarification 下，开启后要求先查项目现状、给架构候选、从用户用法倒推验收并要求每轮真机二值验收与回答自明，关闭保持 TASK368 契约不变，TASK369） |
 
 ## 安全阈值（thresholds）
 

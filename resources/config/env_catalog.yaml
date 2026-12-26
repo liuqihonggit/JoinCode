@@ -603,6 +603,10 @@ env_vars:
     category: "运行时与会话"
     audience: user
     description: "统一澄清模块总开关（默认启用；开启后 /ask 与 /goal 共用同一份澄清契约，关闭回退两侧旧提示词，TASK368）。"
+  - name: JCC_CLARIFICATION_ARCHITECTURE_ADVICE
+    category: "运行时与会话"
+    audience: user
+    description: "澄清追加调研现状/架构建议/用法倒推验收/回答自明四段（默认启用；挂在 JCC_UNIFIED_CLARIFICATION 下，关闭保持 TASK368 契约不变，TASK369）。"
   - name: JCC_TUI_PERMISSION_PROBE
     category: "界面与终端"
     audience: diagnostic

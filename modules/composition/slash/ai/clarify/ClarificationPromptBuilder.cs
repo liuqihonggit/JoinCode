@@ -1,18 +1,20 @@
 namespace JoinCode.ChatCommands;
 
 /// <summary>
-/// 共享澄清提示词构造器（TASK368）— <c>/ask</c>（<c>/??</c>）与 <c>/goal</c> 的澄清共用同一套契约：
-/// 触发边界、第一轮只澄清、兜底检索、实现路径图（验收位置 + 「你怎么测」）、确认后完成、活文档；
+/// 共享澄清提示词构造器（TASK368 / TASK369）— <c>/ask</c>（<c>/??</c>）与 <c>/goal</c> 的澄清共用同一套契约：
+/// 触发边界、第一轮只澄清、兜底检索、调研现状 + 架构建议 + 从用法倒推验收 + 回答自明、
+/// 实现路径图（验收位置 + 「你怎么测」）、确认后完成、活文档；
 /// 再按输出模板收尾（<see cref="ClarificationTemplate.Ask"/> 需求清单 / <see cref="ClarificationTemplate.GoalSpec"/> 6 字段 JSON）。
 /// <para>
 /// 开关：总开关 <c>UnifiedClarification</c> 关闭回退两侧旧提示词；其子开关 <c>ClarificationPathDiagram</c>
-/// 关闭时保留统一澄清问答，但不要求出实现路径图。
+/// 关闭时保留统一澄清问答，但不要求出实现路径图；<c>ClarificationArchitectureAdvice</c>
+/// 关闭时保持 TASK368 契约，不追加调研/架构/用法验收/自明四段。
 /// </para>
 /// </summary>
 public static class ClarificationPromptBuilder {
     static ClarificationPromptBuilder() {
         // 启动诊断：共享澄清开关必须有据可查（AGENTS.md §3.2-10）；首次构造提示词时（TUI 在宿主启动装配期）只打一次。
-        Diag.WriteLine($"[CLARIFY] unified={JccFeatureFlags.UnifiedClarificationEnabled} pathDiagram={JccFeatureFlags.ClarificationPathDiagramEnabled}");
+        Diag.WriteLine($"[CLARIFY] unified={JccFeatureFlags.UnifiedClarificationEnabled} pathDiagram={JccFeatureFlags.ClarificationPathDiagramEnabled} advice={JccFeatureFlags.ClarificationArchitectureAdviceEnabled}");
     }
 
     /// <summary>构造指定模板的澄清系统提示词。</summary>
@@ -31,13 +33,16 @@ public static class ClarificationPromptBuilder {
         }
 
         var includePathDiagram = JccFeatureFlags.ClarificationPathDiagramEnabled;
+        var includeAdvice = JccFeatureFlags.ClarificationArchitectureAdviceEnabled;
         var sb = new StringBuilder();
         if (template == ClarificationTemplate.GoalSpec) {
             AppendCommon(sb, "【目标澄清模式 · GoalSpec】", "把目标问到可以直接交给自主循环执行，而不是直接开工。");
+            AppendAdvice(sb, includeAdvice);
             AppendCompletion(sb, includePathDiagram);
             AppendGoalSpecTemplate(sb, includePathDiagram, initialHint, presetConstraints);
         } else {
             AppendCommon(sb, "【需求澄清模式】", "帮用户把需求明确到可以直接开发，而不是直接写代码。");
+            AppendAdvice(sb, includeAdvice);
             AppendCompletion(sb, includePathDiagram);
             AppendAskTemplate(sb);
         }
@@ -62,6 +67,27 @@ public static class ClarificationPromptBuilder {
         sb.AppendLine($"2. 每轮最多问 1–3 个选择题，用 {UserInteractionToolNameEnumConstants.AskUserQuestion} 工具提问，提供 2–4 个选项并标出你推荐的那一项。");
         sb.AppendLine("3. 澄清最多两轮；两轮之内必须给出总结（复述 + 实现路径图）请用户确认。");
         sb.AppendLine("4. 用户答不上来时不要反复追问：去查 GitHub 和网络，给出 2–3 条候选路线 + 你的推荐 + 来源链接，让用户选。");
+        sb.AppendLine();
+    }
+
+    /// <summary>公共段 — 调研现状 / 架构建议 / 从用法倒推验收 / 回答自明（子开关关闭时整体省略，保持 TASK368 契约，TASK369）。</summary>
+    private static void AppendAdvice(StringBuilder sb, bool includeAdvice) {
+        if (!includeAdvice) {
+            return;
+        }
+
+        sb.AppendLine("【调研与架构建议】");
+        sb.AppendLine("1. 先查再问：开口问之前先只读查看项目现状（AGENTS.md、docs 约定、目录结构、已有实现；用检索命令取证，不改代码）；查得到的直接写成结论，查不到的才问用户，已查到的事实不要回头再问。");
+        sb.AppendLine("2. 问清目标与不清晰处：目标、范围、交付物、验收标准缺一项或说法含糊，就按【澄清规则】问成选择题（2–4 个选项 + 推荐项）。");
+        sb.AppendLine("3. 给架构建议：至少给出 2 个候选方案，可从常见套路里选——分层洋葱模型（依赖只能朝内）、链式 / 装配式编程（可组合的管线）、YAML 声明式组装零件（配置驱动，增删不改代码）等；每个候选写清它解决哪类问题、要改哪些地方、代价与风险、什么情况下不适用；确实只有一种合理做法时说明其他做法为何行不通再给唯一方案；最后给出推荐与理由，由用户拍板。");
+        sb.AppendLine();
+        sb.AppendLine("【从用法到验收】");
+        sb.AppendLine("1. 从用户怎么用倒推方案：先写用户视角的路径（谁 → 做什么 → 看到什么），再由路径反推实现；说不清用户怎么用的方案不要提。");
+        sb.AppendLine("2. 用户怎么验收：每条使用路径都要写明验收位置（可在阶段之间做中间验收）与测法——原样可敲的命令 / 按钮或菜单名 / 连续动作步骤 + 预期结果。");
+        sb.AppendLine("3. 每轮 AI 自主真机二值验收：带开关的行为变更，每轮实现完由 AI 亲自在真机把开关「关 → 开」各跑一次，同一输入对比两次原样输出（日志 / 截图 / 键鼠回放）并写进验收表；只跑一侧或只贴结论的，不算验收。");
+        sb.AppendLine();
+        sb.AppendLine("【回答自明】");
+        sb.AppendLine("1. 每次回答自明：不写「同上」「之前说过」这类要回看上下文才懂的指代；术语首次出现给一句白话解释；文件写完整路径、命令写成原样可敲的形式；结论紧跟依据（实测输出或文档出处），让用户单看这一条回答就能懂、能复述、能照着验收。");
         sb.AppendLine();
     }
 

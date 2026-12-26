@@ -474,3 +474,11 @@ flags:
     fail_safe: true
     group: behavior
     description: "澄清总结附实现路径图（默认启用；挂在 UnifiedClarification 下，开启后要求出 Mermaid 实现路径图 + 验收位置 + 「你怎么测」表并写进项目文档，关闭只保留统一澄清问答不出图，TASK368）"
+  - key: ClarificationArchitectureAdvice
+    parent: UnifiedClarification
+    env: JCC_CLARIFICATION_ARCHITECTURE_ADVICE
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "澄清追加调研现状/架构建议/用法倒推验收/回答自明四段（默认启用；挂在 UnifiedClarification 下，开启后要求先查项目现状、给架构候选、从用户用法倒推验收并要求每轮真机二值验收与回答自明，关闭保持 TASK368 契约不变，TASK369）"

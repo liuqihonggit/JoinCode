@@ -200,4 +200,7 @@ public enum JccFeatureFlag {
 
     /// <summary>澄清总结附实现路径图（<c>JCC_CLARIFICATION_PATH_DIAGRAM</c>，未设置=启用；挂在 UnifiedClarification 下，关闭只保留统一澄清问答不出图，TASK368）。</summary>
     ClarificationPathDiagram,
+
+    /// <summary>澄清先查现状、给架构建议、从用法倒推验收并要求回答自明（<c>JCC_CLARIFICATION_ARCHITECTURE_ADVICE</c>，未设置=启用；挂在 UnifiedClarification 下，关闭保持 TASK368 的统一澄清契约不变，TASK369）。</summary>
+    ClarificationArchitectureAdvice,
 }

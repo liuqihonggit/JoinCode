@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **176** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **177** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -32,6 +32,7 @@
 | `JCC_BRIEF` | 测试与故障注入 | 测试 | Brief 命令测试用环境变量开关。 | `modules/composition/composition_tests/commands/BriefCommandTest.cs` |
 | `JCC_BROWSER_AUTOMATION` | 工具与外围 | 用户 | 启用浏览器自动化能力装配。 | `modules/composition/composition/dependency_injection/core/ServiceRegistration.CoreServices.cs` |
 | `JCC_CAPABILITIES_DIR` | 路径与文件 | 用户 | 能力清单外部目录覆盖。 | `modules/apps/engine/app/modules/CapabilityManifest.cs` |
+| `JCC_CLARIFICATION_ARCHITECTURE_ADVICE` | 运行时与会话 | 用户 | 澄清追加调研现状/架构建议/用法倒推验收/回答自明四段（默认启用；挂在 JCC_UNIFIED_CLARIFICATION 下，关闭保持 TASK368 契约不变，TASK369）。 | `modules/composition/composition_tests/ai/ClarificationPromptBuilderTests.cs` |
 | `JCC_CLARIFICATION_PATH_DIAGRAM` | 运行时与会话 | 用户 | 澄清总结附实现路径图（默认启用；挂在 UnifiedClarification 下，关闭只保留统一澄清问答不出图，TASK368）。 | `modules/composition/composition_tests/ai/ClarificationPromptBuilderTests.cs` |
 | `JCC_CLI_AUDIT_LOG` | 测试与故障注入 | 测试 | CLI 授权审计日志测试用路径。 | `modules/abstractions/abstractions_primitives_tools_tests/CliAuthorizationBrokerTests.cs` |
 | `JCC_CLI_AUTH_PIPE` | 认证与权限 | 内部 | CLI 宿主授权管道标识。 | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliBaseToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliHostToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolAuthorizationClient.cs` 等 8 处 |

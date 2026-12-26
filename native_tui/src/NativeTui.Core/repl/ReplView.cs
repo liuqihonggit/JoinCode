@@ -260,6 +260,33 @@ public sealed class ReplView
         Messages.Render(screen, messagesFrame, theme);
         // TASK066 C2 接线 — 消息区命中标注（渲染结算后 — HitTestId 非 null 项注册平移后 rect）
         RegisterMessageHitRects(screen.Rows);
+        if (theme.CanvasBackground is { } canvasBg)
+        {
+            ApplyCanvasBackground(screen, theme, canvasBg);
+        }
+    }
+
+    private static void ApplyCanvasBackground(Screen screen, Theme theme, Color canvasBg)
+    {
+        for (var r = 0; r < screen.Rows; r++)
+        {
+            for (var c = 0; c < screen.Cols; c++)
+            {
+                var cell = screen[r, c];
+                var existing = screen.Styles.Get(cell.StyleId);
+                var needsBg = existing.Background.Kind == ColorKind.Default;
+                var needsFg = existing.Foreground.Kind == ColorKind.Default;
+                if (needsBg || needsFg)
+                {
+                    var updated = existing with
+                    {
+                        Background = needsBg ? canvasBg : existing.Background,
+                        Foreground = needsFg ? theme.Text : existing.Foreground,
+                    };
+                    screen[r, c] = cell with { StyleId = screen.Styles.GetOrAdd(updated) };
+                }
+            }
+        }
     }
 
     private int RenderChrome(Screen screen, Theme theme, bool compact)

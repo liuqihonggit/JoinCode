@@ -154,6 +154,53 @@ public sealed record Theme
     /// 明度相近时**色相差只有 27°**、饱和又低，肉眼读不出边界；改为拉开色相（见下条）。</summary>
     public Color ExpandedBlockBackground { get; init; }
 
+    /// <summary>画布底色（亮色主题显式铺浅底，防止黑底终端切 Light 主题时正文黑底黑字不可读；暗色主题 null 沿用终端原生底色）。</summary>
+    public Color? CanvasBackground { get; init; }
+
+    /// <summary>WCAG 2.1 相对亮度（0..1；非 RGB 色返回 0）。</summary>
+    public static double RelativeLuminance(Color color)
+    {
+        if (color.Kind != ColorKind.Rgb) return 0.0;
+        static double Linearize(byte channel)
+        {
+            var s = channel / 255.0;
+            return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Linearize(color.R) + 0.7152 * Linearize(color.G) + 0.0722 * Linearize(color.B);
+    }
+
+    /// <summary>WCAG 2.1 对比度比值（1.0..21.0）。</summary>
+    public static double ContrastRatio(Color a, Color b)
+    {
+        var l1 = RelativeLuminance(a);
+        var l2 = RelativeLuminance(b);
+        var lighter = Math.Max(l1, l2);
+        var darker = Math.Min(l1, l2);
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    /// <summary>对比度兜底：若前景色相对底色低于 WCAG 阈值（默认 4.5），自动拉向高对比极值（浅底拉黑、深底拉白）。</summary>
+    public static Color EnsureContrast(Color fg, Color bg, double minRatio = 4.5)
+    {
+        if (fg.Kind != ColorKind.Rgb || bg.Kind != ColorKind.Rgb) return fg;
+        if (ContrastRatio(fg, bg) >= minRatio) return fg;
+        var bgLum = RelativeLuminance(bg);
+        var target = bgLum > 0.5 ? Color.FromRgb(24, 24, 24) : Color.FromRgb(245, 245, 245);
+        var fgLum = RelativeLuminance(fg);
+        var bgR = bg.R; var bgG = bg.G; var bgB = bg.B;
+        for (var step = 1; step <= 10; step++)
+        {
+            var t = step / 10.0;
+            var r = (byte)Math.Clamp((int)Math.Round(fg.R + (target.R - fg.R) * t), 0, 255);
+            var g = (byte)Math.Clamp((int)Math.Round(fg.G + (target.G - fg.G) * t), 0, 255);
+            var b = (byte)Math.Clamp((int)Math.Round(fg.B + (target.B - fg.B) * t), 0, 255);
+            var candidate = Color.FromRgb(r, g, b);
+            if (ContrastRatio(candidate, Color.FromRgb(bgR, bgG, bgB)) >= minRatio || fgLum == RelativeLuminance(candidate))
+                return candidate;
+        }
+        return target;
+    }
+
     /// <summary>注入上下文底色（每轮系统提示词）— 详情页里与工具输出同用一块底色时，
     /// 两万字的提示词会把整屏染成一片、反而失去区分意义；单列一档**暖紫**（色相约 284°），
     /// 让「注入的上下文」与「工具产出（青绿 170°）」在同一屏上靠**色相**分辨（相差 114°），
@@ -397,6 +444,7 @@ public sealed record Theme
         BashMessageBackgroundColor = Color.FromRgb(250, 245, 250),
         MemoryBackgroundColor = Color.FromRgb(230, 245, 250),
         ExpandedBlockBackground = Color.FromRgb(207, 241, 232),
+        CanvasBackground = Color.FromRgb(250, 250, 250),
         PromptContextBackground = Color.FromRgb(243, 225, 247),
         ClawdBody = Color.FromRgb(215, 119, 87),
         ClawdBackground = Color.FromRgb(0, 0, 0),

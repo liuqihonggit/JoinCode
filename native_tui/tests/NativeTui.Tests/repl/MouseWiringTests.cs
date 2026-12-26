@@ -463,5 +463,42 @@ public sealed class MouseWiringTests
 
         Assert.Equal(fullRows, harness.Shell.BackBuffer!.Rows);
     }
+
+    /// <summary>对话框打开期间滚轮不再被吞 — 合成 ↑/↓ 走既有模态按键链：模型选择器焦点随滚轮移动，
+    /// 主视图滚动区保持不动（模态互斥仍成立）。</summary>
+    [Fact]
+    public void DialogOpen_WheelMovesModelPickerFocus_AndDoesNotScrollMain()
+    {
+        var harness = Harness.Create(inline: false, seeds: TallSeeds(30));
+        harness.Shell.RenderAndFlush();
+        var top = harness.Shell.View.Messages.ScrollTop;
+        harness.Shell.BeginModelPicker([
+            new ModelPickerItem("m0", "模型0", "", IsCurrent: true),
+            new ModelPickerItem("m1", "模型1", "", IsCurrent: false),
+            new ModelPickerItem("m2", "模型2", "", IsCurrent: false),
+        ]);
+        Assert.Equal(0, harness.Shell.ModelPicker.FocusIndex);
+
+        harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.WheelDown, MouseButton.Left, 0, 0));
+        Assert.Equal(1, harness.Shell.ModelPicker.FocusIndex);
+
+        harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.WheelUp, MouseButton.Left, 0, 0));
+        Assert.Equal(0, harness.Shell.ModelPicker.FocusIndex);
+        Assert.Equal(top, harness.Shell.View.Messages.ScrollTop);
+    }
+
+    /// <summary>权限对话框挂起期间滚轮同样走模态链（焦点档位上下移动 — 与方向键一致）。</summary>
+    [Fact]
+    public void PermissionPending_WheelMovesFocusOption()
+    {
+        var harness = Harness.Create(inline: false);
+        harness.Shell.RenderAndFlush();
+        harness.Shell.Permission.Begin(new PermissionRequest("Read", "a.cs 预览"));
+        var before = harness.Shell.Permission.FocusIndex;
+
+        harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.WheelDown, MouseButton.Left, 0, 0));
+
+        Assert.NotEqual(before, harness.Shell.Permission.FocusIndex);
+    }
 }
 

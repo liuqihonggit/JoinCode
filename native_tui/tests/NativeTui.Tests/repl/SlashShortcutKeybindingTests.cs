@@ -22,11 +22,12 @@ public sealed class SlashShortcutKeybindingTests
     }
 
     [Theory]
-    [InlineData(KeybindingAction.ChatModelPicker, "alt+p", "p", "/model")]
-    [InlineData(KeybindingAction.ChatFastMode, "alt+o", "o", "/fast")]
-    public void BoundMetaKey_SubmitsEquivalentSlashCommand(KeybindingAction action, string keys, string letter, string expected)
+    [InlineData(KeybindingContext.Chat, KeybindingAction.ChatModelPicker, "alt+p", "p", "/model")]
+    [InlineData(KeybindingContext.Chat, KeybindingAction.ChatFastMode, "alt+o", "o", "/fast")]
+    [InlineData(KeybindingContext.Chat, KeybindingAction.AppToggleBrief, "alt+b", "b", "/brief")]
+    public void BoundMetaKey_SubmitsEquivalentSlashCommand(KeybindingContext context, KeybindingAction action, string keys, string letter, string expected)
     {
-        var (shell, engine) = CreateShell(KeybindingProfile.Of([(KeybindingContext.Chat, action, KeyChord.Parse(keys))]));
+        var (shell, engine) = CreateShell(KeybindingProfile.Of([(context, action, KeyChord.Parse(keys))]));
 
         shell.HandleRawKeyPress(new KeyPress(KeyKind.Char, letter, Meta: true));
         shell.DrainEngine();

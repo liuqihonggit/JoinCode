@@ -4,9 +4,10 @@ namespace NativeTui.Core.Repl;
 internal sealed class MouseController(ReplShell host) {
     /// <summary>鼠标事件路由（TASK066 C5+C6 连线 — HandleKeyPress 顶部拦截后的唯一分派面）：
     /// <list type="bullet">
-    /// <item><b>模态互斥</b>：权限/命令对话框/模型选择器/三对话框（导出/快速打开/全局搜索）/
-    /// 搜索/后台任务选中态/详情/帮助面板挂起期间鼠标事件直接吞掉（模态期间不可交互 — 含滚轮；
-    /// 对齐 HandleKeyPress 模态链序的镜像判定）。</item>
+    /// <item><b>模态互斥</b>：权限/命令对话框/模型选择器/三对话框（导出/快速打开/全局搜索）/会话选择器/
+    /// 搜索/后台任务选中态/详情/帮助面板挂起期间鼠标点击与拖拽直接吞掉（模态期间不可点击交互；
+    /// 对齐 HandleKeyPress 模态链序的镜像判定）。例外：对话框打开期间的滚轮合成 ↑/↓ 经既有模态
+    /// 按键链路由（列表焦点/匹配上下移动 — 不再整段被吞），帮助面板静态无滚动面保持主视图滚动。</item>
     /// <item><b>transcript 特例</b>：激活时滚轮走 transcript 内滚动（对齐基准滚轮经键位系统
     /// 路由 ScrollBox 行滚动），其余鼠标吞掉（全屏模态选区交互不在 C6 范围 — 基准 transcript
     /// 为 ink 屏级选区，w2 选区高亮渲染未接线，先吞后扩展）。</item>
@@ -29,6 +30,15 @@ internal sealed class MouseController(ReplShell host) {
     public void HandleMouseEvent(MouseEvent evt)
     {
         var isWheel = evt.Kind is MouseKind.WheelUp or MouseKind.WheelDown;
+        // 模态对话框滚轮不再整段吞掉：合成 ↑/↓ 经既有模态按键链路由（列表焦点/历史匹配上下移动，
+        // 与直接按方向键语义一致 — 权限/问答/命令确认/选择器/导出/快速打开/全局搜索/会话选择器/
+        // 历史搜索/后台任务选中态通用）；帮助面板除外（静态键位清单无滚动面 — 滚轮照旧滚主视图）。
+        if (isWheel && IsDialogModalOpen())
+        {
+            host.HandleRawKeyPress(KeyPress.Named(evt.Kind == MouseKind.WheelUp ? KeyKind.UpArrow : KeyKind.DownArrow));
+            return;
+        }
+
         if (IsMouseBlocked(isWheel)) return;
         if (host._transcript.IsActive) { HandleTranscriptMouse(evt); return; }
         if (TryHandleHover(evt)) return;
@@ -50,18 +60,27 @@ internal sealed class MouseController(ReplShell host) {
         }
     }
 
-    private bool IsMouseBlocked(bool isWheel)
+    /// <summary>模态对话框集合（滚轮合成 ↑/↓ 的路由范围 — 与 <see cref="IsMouseBlocked"/> 的对话框项
+    /// 同源；帮助面板不在内：其滚轮沿既有「帮助打开时滚轮可滚主视图」行为）。</summary>
+    private bool IsDialogModalOpen()
     {
         return host._hostState.Permission.IsPending
             || host._dialogs.CommandDialog.IsPending
+            || host._dialogs.AskQuestions.IsPending
             || host._dialogs.ModelPicker.IsPending
             || host._dialogs.ExportDialog is not null
             || host._dialogs.QuickOpenDialog is not null
             || host._dialogs.GlobalSearchDialog is not null
+            || host._dialogs.SessionPickerDialog is not null
             || host._hostState.Search is not null
             || host._collab.View.BackgroundTasks.IsSelectionActive
-            || host._dialogs.BackgroundTaskDetailOpen
-            || (host._hostState.HelpOpen && !isWheel);
+            || host._dialogs.BackgroundTaskDetailOpen;
+    }
+
+    private bool IsMouseBlocked(bool isWheel)
+    {
+        return IsDialogModalOpen()
+            || host._hostState.HelpOpen && !isWheel;
     }
 
     private void HandleTranscriptMouse(MouseEvent evt)

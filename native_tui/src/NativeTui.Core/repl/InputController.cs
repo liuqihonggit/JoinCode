@@ -532,6 +532,10 @@ internal sealed class InputController(ReplShell host) {
             case KeybindingAction.ChatFastMode: // chat:fastMode（默认 meta+o — 等价键入 /fast 切换快速模式）
                 host.SubmitShortcut("/fast");
                 return true;
+            case KeybindingAction.AppToggleBrief: // app:toggleBrief（基准 KAIROS 条件键，默认表不绑 — 用户键位表可绑）
+                // 等价键入 /brief 切换简要消息模式（走 SubmitCore 全链 — 登录门/命令目录同源）
+                host.SubmitShortcut("/brief");
+                return true;
             case KeybindingAction.AppExit: // app:exit（默认 ctrl+d — 双击确认窗口逻辑在 HandleExitCtrlD 保留）
                 if (host._inputState.Input.Text.Length == 0)
                 {

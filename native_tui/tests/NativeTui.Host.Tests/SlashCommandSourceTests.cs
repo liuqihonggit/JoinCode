@@ -62,7 +62,8 @@ public sealed class SlashCommandSourceTests
     }
 
     /// <summary>真实生成目录参数值域（修复验收缺陷：/theme d 无效果）— theme 7 值（含 daltonized/ansi）、
-    /// effort 6 值（含 unset）、config 4 值，全部来自引擎 [ChatCommandArg].Enum 特性（唯一数据源，双源消除）。</summary>
+    /// effort 6 值（含 unset）、config 6 值（DSG070 新增 where/check — 以引擎真值为准），
+    /// 全部来自引擎 [ChatCommandArg].Enum 特性（唯一数据源，双源消除）。</summary>
     [Fact]
     public void Load_GeneratedCatalog_ArgumentValuesFromEngineTruth()
     {
@@ -78,7 +79,7 @@ public sealed class SlashCommandSourceTests
         Assert.Contains("unset", effort.ArgumentValues);
 
         var config = commands.Single(c => c.Name == "config");
-        Assert.Equal(["list", "get", "set", "remove"], config.ArgumentValues);
+        Assert.Equal(["list", "get", "set", "remove", "where", "check"], config.ArgumentValues);
     }
 
     /// <summary>ArgumentHint 透传：特性声明的参数提示进建议项。</summary>

@@ -9,4 +9,12 @@ public class DreamPromptTemplatesTests {
         resource.Category.Should().Be("dream");
         resource.Content.Should().Contain("{{memory_root}}");
     }
+
+    [Fact]
+    public void ConsolidationPrompts_ForbidUserTone() {
+        var loader = JoinCode.Abstractions.Utils.PromptResourceLoader.Default;
+
+        loader.GetBlock("dream_consolidation", "meta_memory_system").Should().Contain("用户的语气/情绪/态度/说话方式");
+        loader.GetBlock("dream_consolidation", "meta_topic_system").Should().Contain("用户的语气/情绪/态度/说话方式");
+    }
 }

@@ -55,6 +55,7 @@ content: |
   - Deleting contradicted facts - if today's investigation disproves an old memory, fix it at the source
   - Pruning derivable content - if code, git history, or project state already shows it, drop it; keep only major conclusions and short hints, no redundancy
   - Making pitfalls conditional - state the current conditions (version, environment, preconditions, data scale); if conditions no longer hold, drop or update the memory
+  - Never persist the user's tone, mood, attitude, or speaking style - those are transient conversation states, not durable conclusions
   - Re-checking performance notes - old conclusions may have missed better methods; keep measurement context and re-verify under current conditions instead of storing unconditional rules
 
   ## Phase 4 - Prune and index
@@ -81,7 +82,7 @@ blocks:
 
     保存规则：
     - 只保留不可从代码、git 历史或项目现状推导的重大结论与简单提示；踩坑/性能结论写清当前条件（版本/环境/前提/数据规模）。
-    - 相对日期转成绝对日期；不保存临时任务细节、单次偶发错误、敏感凭据。
+    - 相对日期转成绝对日期；不保存临时任务细节、单次偶发错误、敏感凭据、用户的语气/情绪/态度/说话方式。
     - 保留现有仍有价值的条目，合并重复项，删除过时或可推导条目。
     - 总 Unicode 字符数必须 <= {{meta_max_chars}} 字符；超限时必须先精简最不重要条目，否则落盘会硬拒绝。
   meta_topic_system: |
@@ -95,7 +96,7 @@ blocks:
 
     保存规则：
     - 只保留不可从代码、git 历史或项目现状推导的重大结论与简单提示；踩坑/性能结论写清当前条件（版本/环境/前提/数据规模）。
-    - 相对日期转成绝对日期；不保存临时任务细节、单次偶发错误、敏感凭据。
+    - 相对日期转成绝对日期；不保存临时任务细节、单次偶发错误、敏感凭据、用户的语气/情绪/态度/说话方式。
     - 按语义主题组织，合并重复项，删除过时或可推导条目。
     - 输出正文的总 Unicode 字符数必须 <= {{meta_max_chars}} 字符；超限时必须先精简最不重要内容，否则落盘会硬拒绝。
   meta_topic_user: |

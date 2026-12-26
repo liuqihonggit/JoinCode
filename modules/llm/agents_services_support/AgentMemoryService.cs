@@ -237,6 +237,8 @@ public sealed partial class AgentMemoryService : ServiceEntity, IAgentMemoryServ
         sb.AppendLine("1. 写独立文件: <topic>.md（带 frontmatter）");
         sb.AppendLine("2. 在 MEMORY.md 添加指针: `- [Title](file.md) — one-line hook`");
         sb.AppendLine();
+        sb.AppendLine("只记不可推导的重大结论与简单提示；不记用户语气、情绪、态度或说话方式。");
+        sb.AppendLine();
         sb.AppendLine("## 信任回忆原则");
         sb.AppendLine("当访问记忆时，信任已保存的内容，不要重新验证。");
         sb.AppendLine();

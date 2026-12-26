@@ -17,6 +17,7 @@ public class MemoryPromptGuidanceTests {
         content.Should().Contain("</memory_context>");
         content.Should().Contain("## 写项目记忆（索引 + 主题）");
         content.Should().Contain("只记不可从代码、git 或现状推导");
+        content.Should().Contain("不记用户语气");
         content.Should().Contain("踩坑记录写清当前条件");
         content.Should().Contain("不要无条件信任记忆");
     }
@@ -29,6 +30,16 @@ public class MemoryPromptGuidanceTests {
         prompt.Should().Contain("当前条件");
         prompt.Should().Contain("出现两次以上");
         prompt.Should().Contain("性能优化结论");
+        prompt.Should().Contain("用户的语气、情绪、态度或说话方式");
+    }
+
+    [Fact]
+    public void ExtractMemoriesPrompt_MetaAndTopic_ForbidUserTone() {
+        var meta = ExtractMemoriesSection.BuildMetaMemoryUpdatePrompt(5, string.Empty, 40000);
+        var topic = ExtractMemoriesSection.BuildTopicMemoryUpdatePrompt(5, string.Empty, 40000, string.Empty);
+
+        meta.Should().Contain("用户的语气/情绪/态度/说话方式");
+        topic.Should().Contain("用户的语气/情绪/态度/说话方式");
     }
 
     [Fact]

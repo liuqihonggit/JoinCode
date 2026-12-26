@@ -19,6 +19,8 @@ public sealed class RememberSkillTests {
             skill.Steps.SelectMany(s => new[] { s.Tool }).Should().NotContain("memory_save");
             skill.Description.Should().Contain("40,000");
             skill.Parameters.Keys.Should().Contain(["slug", "title", "summary", "content"]);
+            step.Prompt.Should().Contain("不记用户语气");
+            skill.Parameters["content"].Description.Should().Contain("不记用户语气");
         } finally {
             Environment.SetEnvironmentVariable("JCC_META_MEMORY_TOPIC_LAYERS", prevTopic);
         }

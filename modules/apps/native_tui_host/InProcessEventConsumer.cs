@@ -189,11 +189,25 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
         WriteEvent(new BridgeEvent.ContextUsage(promptTokens, contextWindowTokens, percentLeft));
     }
 
-    /// <summary>后台任务状态更新 → BackgroundTask（M8-8 — 四参直传内存事件；(kind,taskId) upsert 常驻面板条目，
-    /// 终态驻留。接口同步由引擎侧 IEventConsumer DIM 完成 — 签名一致自动成为实现，未就位时孤立方法编译即过）。</summary>
-    public void OnBackgroundTask(string kind, TaskId taskId, string description, string state, string? detail = null) {
-        // 会话级 upsert 事件以自身 TaskId 归因，不打查询 queryId（ADR 0165）
-        _events.Enqueue(new BridgeEvent.BackgroundTask(kind, taskId.Value, description, state, detail));
+    /// <summary>蜂群编队快照 → SwarmUpdated（按 SwarmId 原地 upsert 到 SwarmGroupItem，含 DAG 深度与最近活动）。</summary>
+    public void OnSwarmUpdated(string swarmId, string formation, IReadOnlyList<SwarmNodeSummary> nodes, int elapsedMs = 0) {
+        var projected = new List<SwarmNodeSnapshot>(nodes.Count);
+        for (var i = 0; i < nodes.Count; i++) {
+            var n = nodes[i];
+            projected.Add(new SwarmNodeSnapshot(
+                NodeId: n.NodeId,
+                Role: n.Role,
+                Goal: n.Goal,
+                State: n.State,
+                Depth: n.Depth,
+                DependsOn: n.DependsOn,
+                ToolUses: n.ToolUses,
+                Tokens: n.Tokens,
+                LastActivity: n.LastActivity,
+                IsError: n.IsError));
+        }
+
+        _events.Enqueue(new BridgeEvent.SwarmUpdated(swarmId, formation, projected, elapsedMs));
     }
 
     /// <summary>上下文压缩完成 → CompactCompleted（TASK070 C6/DSG046 — 四参直传内存事件；

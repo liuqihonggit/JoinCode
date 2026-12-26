@@ -17,6 +17,7 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
     private readonly IInProcessTeammateTaskExecutor? _teammateExecutor;
     private readonly ISystemActuatorRegistry? _shellRegistry;
     private readonly IToolTaskHost? _toolTaskHost;
+    private readonly ISwarmService? _swarmService;
     private readonly ILogger<BackgroundTaskEventPump>? _logger;
     private readonly IAgentWaker? _waker;
     private readonly ISteerInputMailbox? _mailbox;
@@ -33,6 +34,7 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
     /// <param name="sessionId">会话 ID（唤醒按会话寻址；null 时回灌路径整体静默跳过）</param>
     /// <param name="shellRegistry">Shell 后台任务注册表（ADR 0177：前台面板直接列出并掐死后台 shell 任务，可选）</param>
     /// <param name="toolTaskHost">托管工具任务宿主（ADR 0173/0177：托管任务与 shell 进程同样要能看能停，可选）</param>
+    /// <param name="swarmService">蜂群编排服务（可选；注入后经 <see cref="PublishSwarmSnapshotsAsync"/> 推送蜂群树快照到 TUI）</param>
     public BackgroundTaskEventPump(
         IForkSubAgentManager? forkManager,
         IInProcessTeammateTaskExecutor? teammateExecutor,
@@ -41,7 +43,8 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
         ISteerInputMailbox? mailbox = null,
         SessionId? sessionId = null,
         ISystemActuatorRegistry? shellRegistry = null,
-        IToolTaskHost? toolTaskHost = null) {
+        IToolTaskHost? toolTaskHost = null,
+        ISwarmService? swarmService = null) {
         _forkManager = forkManager;
         _teammateExecutor = teammateExecutor;
         _logger = logger;
@@ -50,6 +53,7 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
         _sessionId = sessionId;
         _shellRegistry = shellRegistry;
         _toolTaskHost = toolTaskHost;
+        _swarmService = swarmService;
     }
 
     /// <summary>绑定推送出口（组装层在 consumer 就绪后调用；重绑覆盖 — consumer 全程单实例场景）。</summary>
@@ -68,6 +72,66 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
         if (string.IsNullOrWhiteSpace(message))
             return;
         _consumer?.OnSystemNotice(message);
+    }
+
+    /// <summary>将当前会话的蜂群编队快照批量推送给事件消费方（TUI 蜂群树卡片数据源）。</summary>
+    /// <param name="sessionId">会话 ID（null 时回退构造注入的会话 ID）</param>
+    /// <param name="ct">取消令牌</param>
+    public async Task PublishSwarmSnapshotsAsync(SessionId? sessionId = null, CancellationToken ct = default) {
+        if (_swarmService is null || _consumer is not { } consumer) return;
+        var targetSession = sessionId ?? _sessionId;
+        try {
+            var records = await _swarmService.ListAsync(targetSession, ct).ConfigureAwait(false);
+            foreach (var record in records) {
+                var depthByNode = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (var bee in record.Nodes) {
+                    depthByNode[bee.NodeId] = ComputeSwarmNodeDepth(bee.NodeId, record.Nodes);
+                }
+
+                var lastActivityByNode = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var evt in record.Events) {
+                    if (!string.IsNullOrWhiteSpace(evt.NodeId) && !string.IsNullOrWhiteSpace(evt.Summary)) {
+                        lastActivityByNode[evt.NodeId] = evt.Summary;
+                    }
+                }
+
+                var nodes = new List<SwarmNodeSummary>(record.Nodes.Count);
+                foreach (var bee in record.Nodes) {
+                    lastActivityByNode.TryGetValue(bee.NodeId, out var lastActivity);
+                    nodes.Add(new SwarmNodeSummary(
+                        NodeId: bee.NodeId,
+                        Role: string.IsNullOrWhiteSpace(bee.Variant) ? "bee" : bee.Variant,
+                        Goal: bee.Objective,
+                        State: bee.Status.ToString().ToLowerInvariant(),
+                        Depth: depthByNode.TryGetValue(bee.NodeId, out var d) ? d : 0,
+                        DependsOn: bee.DependsOn.Count > 0 ? [.. bee.DependsOn] : null,
+                        LastActivity: lastActivity,
+                        IsError: bee.Status is SwarmBeeState.Failed or SwarmBeeState.Interrupted));
+                }
+
+                var end = record.CompletedAt ?? DateTime.UtcNow;
+                var elapsedMs = (int)Math.Clamp((end - record.CreatedAt).TotalMilliseconds, 0, int.MaxValue);
+                var formation = record.Spec is { Batch: > 0 } spec ? $"batch-{spec.Batch}" : "dag";
+                consumer.OnSwarmUpdated(record.SwarmId.Value, formation, nodes, elapsedMs);
+            }
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            _logger?.LogDebug(ex, "[BackgroundTaskEventPump] 推送蜂群快照失败");
+        }
+    }
+
+    private static int ComputeSwarmNodeDepth(string nodeId, List<SwarmBeeRecord> bees) {
+        var map = new Dictionary<string, SwarmBeeRecord>(StringComparer.Ordinal);
+        foreach (var b in bees) map[b.NodeId] = b;
+        var depth = 0;
+        var current = nodeId;
+        var visited = new HashSet<string>(StringComparer.Ordinal) { nodeId };
+        while (map.TryGetValue(current, out var bee) && bee.DependsOn.Count > 0) {
+            var parent = bee.DependsOn[0];
+            if (!visited.Add(parent)) break;
+            depth++;
+            current = parent;
+        }
+        return Math.Min(depth, 4);
     }
 
     /// <summary>订阅两完成事件面（幂等 — 重复调用零副作用；无异步等待，订阅即生效）。</summary>

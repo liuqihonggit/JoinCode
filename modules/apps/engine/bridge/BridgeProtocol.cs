@@ -70,6 +70,7 @@ public abstract record BridgeRequest
 [JsonDerivedType(typeof(BridgeEvent.SubagentFinished), "subagent_finished")]
 [JsonDerivedType(typeof(BridgeEvent.ContextUsage), "context_usage")]
 [JsonDerivedType(typeof(BridgeEvent.BackgroundTask), "background_task")]
+[JsonDerivedType(typeof(BridgeEvent.SwarmUpdated), "swarm_updated")]
 [JsonDerivedType(typeof(BridgeEvent.TurnCompleted), "turn_completed")]
 [JsonDerivedType(typeof(BridgeEvent.TurnInterrupted), "turn_interrupted")]
 [JsonDerivedType(typeof(BridgeEvent.CompactCompleted), "compact_completed")]
@@ -218,6 +219,13 @@ public abstract record BridgeEvent
     /// Detail 为已格式化的耗时说明（ADR 0177 — 只有拿到活跃口径的任务类别才带，null 不输出字段）。</summary>
     public sealed record BackgroundTask(string Kind, TaskId TaskId, string Description, string State,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Detail = null) : BridgeEvent;
+
+    /// <summary>蜂群编队快照/增量更新（按 SwarmId 原地 upsert 到 TUI 蜂群树卡片）。</summary>
+    public sealed record SwarmUpdated(
+        string SwarmId,
+        string Formation,
+        IReadOnlyList<SwarmNodeSummary> Nodes,
+        int ElapsedMs = 0) : BridgeEvent;
 
     /// <summary>完整助手消息（追加滚动区）。</summary>
     public sealed record AssistantMessage(string Text) : BridgeEvent;

@@ -119,7 +119,8 @@ internal static class BridgeServeCommand {
             mailbox: services.GetService<ISteerInputMailbox>(),
             sessionId: sessionId,
             shellRegistry: shellRegistry,
-            toolTaskHost: toolTaskHost);
+            toolTaskHost: toolTaskHost,
+            swarmService: services.GetService<ISwarmService>());
     }
 
     /// <summary>

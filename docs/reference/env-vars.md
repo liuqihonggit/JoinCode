@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **177** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **178** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -104,6 +104,7 @@
 | `JCC_NODE_PROFILE` | 运行时与会话 | 用户 | 节点管道 Profile（base/headless/sdk/ci）。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs`, `modules/apps/cli/core/commands/core/CliProfileGate.cs`, `modules/apps/cli/core/services/CliArg.cs` |
 | `JCC_NON_STREAMING_TIMEOUT_MS` | 模型与供应商 | 用户 | 非流式回退请求超时毫秒数。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
 | `JCC_NO_MOUSE_TRACKING` | 界面与终端 | 用户 | 禁用 TUI 鼠标追踪。 | `modules/apps/native_tui_host/Program.cs` |
+| `JCC_NO_SYNTAX_HIGHLIGHT` | — | — | — | `modules/apps/native_tui_host/Program.cs` |
 | `JCC_ONNX_MAX_SEQ_LEN` | 代码索引与感知 | 用户 | ONNX 嵌入模型最大序列长度。 | `modules/composition/slash/guard/config/DoctorCommand.cs` |
 | `JCC_ORGANIZATION_ID` | 认证与权限 | 用户 | 组织 ID（企业/计费认证）。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
 | `JCC_OUTPUT_FORMAT` | 运行时与会话 | 用户 | CLI 输出格式（如 text/json）。 | `modules/apps/cli/core/commands/core/FlatSubCommandRouter.cs`, `modules/tools/gh/GhHelpers.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` 等 4 处 |

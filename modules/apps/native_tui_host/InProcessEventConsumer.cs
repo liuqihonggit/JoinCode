@@ -189,6 +189,13 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
         WriteEvent(new BridgeEvent.ContextUsage(promptTokens, contextWindowTokens, percentLeft));
     }
 
+    /// <summary>后台任务状态更新 → BackgroundTask（M8-8 — 四参直传内存事件；(kind,taskId) upsert 常驻面板条目，
+    /// 终态驻留。显式实现：DIM 默认实现经类类型调用不可见，缺显式实现时泵经 IEventConsumer 调用会静默落入接口空实现）。</summary>
+    public void OnBackgroundTask(string kind, TaskId taskId, string description, string state, string? detail = null) {
+        // 会话级 upsert 事件以自身 TaskId 归因，不打查询 queryId（ADR 0165）
+        _events.Enqueue(new BridgeEvent.BackgroundTask(kind, taskId.Value, description, state, detail));
+    }
+
     /// <summary>蜂群编队快照 → SwarmUpdated（按 SwarmId 原地 upsert 到 SwarmGroupItem，含 DAG 深度与最近活动）。</summary>
     public void OnSwarmUpdated(string swarmId, string formation, IReadOnlyList<SwarmNodeSummary> nodes, int elapsedMs = 0) {
         var projected = new List<SwarmNodeSnapshot>(nodes.Count);

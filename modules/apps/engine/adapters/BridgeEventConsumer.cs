@@ -125,6 +125,12 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
         WriteEvent(new Cli.Bridge.BridgeEvent.ContextUsage(promptTokens, contextWindowTokens, percentLeft));
     }
 
+    /// <summary>后台任务状态更新 → background_task（M8-8 — 事件泵直推；显式实现：DIM 默认实现经类类型调用不可见，
+    /// 缺显式实现时泵经 IEventConsumer 调用会静默落入接口空实现 — DSG041 批3 先例）。</summary>
+    public void OnBackgroundTask(string kind, TaskId taskId, string description, string state, string? detail = null) {
+        WriteEvent(new Cli.Bridge.BridgeEvent.BackgroundTask(kind, taskId, description, state, detail));
+    }
+
     /// <summary>蜂群编队快照 → swarm_updated（按 SwarmId 原地 upsert 到 TUI 蜂群树卡片）。</summary>
     public void OnSwarmUpdated(string swarmId, string formation, IReadOnlyList<SwarmNodeSummary> nodes, int elapsedMs = 0) =>
         WriteEvent(new Cli.Bridge.BridgeEvent.SwarmUpdated(swarmId, formation, nodes, elapsedMs));

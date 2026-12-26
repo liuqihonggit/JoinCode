@@ -1,0 +1,79 @@
+# TASK371 TUI 功能覆盖盘点与显示交互缺口分批补齐
+
+- 状态：进行中（批次 1 已完成，批次 2/3 待做）
+- 日期：2026-12-26
+- 范围：`modules/apps/native_tui_host/`、`modules/apps/engine/adapters/BackgroundTaskEventPump.cs`、`modules/apps/engine/adapters/BridgeEventConsumer.cs`、`modules/apps/cli/core/commands/core/BridgeServeCommand.cs`、`native_tui/src/NativeTui.Core/`、`resources/config/feature_flags/flags.yaml`、`native_tui/resources/tui_params.yml`
+
+## 目标
+
+先盘点 CLI 暴露的全部功能面，再对照 TUI 的显示与交互，找出「引擎有、TUI 看不到 / 摸不到」的缺口，按 显示断链 → 丢弃字段 → 交互空分派 的顺序分批补齐。每批独立编译、测试、真机验收、提交。
+
+## 功能面盘点（数量快照）
+
+| 面 | 数量 | 单一真相 |
+|---|---|---|
+| 入口级子命令 | 21 个节点 + 诊断入口 | `CliSubCommand.cs`、`CliCommandNodes.cs`、`resources/profiles/base/commands.yaml` |
+| 斜杠命令 | 94 个 `[ChatCommand]`（16 分类） | `ChatCommandName.cs`、`SlashCommandCatalog.cs` |
+| AI 工具节点 | 14 组约 680 个（最大为 github 173、agent 78、system 79） | `resources/tools/cli_groups.yaml`、`tool_catalog.yaml` |
+| 全局标志 | 约 50 个（模式/输出/会话/权限/模型/超时/诊断） | `JccCliArg.cs`、`CliArg.cs` |
+| TUI 斜杠命令 | 引擎目录全量注入；本地处理 5 类（`!cmd`、`/theme`、`/export`、`/exit`、`/model` `/vendor` 选择器） | `SlashCommandSource.cs`、`SubmitController.cs` |
+| TUI 按键动作 | 105 个 Action，默认表 116 条绑定 | `KeybindingAction.cs`、`default_keybindings.yml` |
+| 桥接事件 | 引擎→TUI 27 个 type，两侧一一对应，无未知丢弃 | `BridgeEvent.cs`、`modules/apps/engine/bridge/BridgeProtocol.cs` |
+
+## 缺口台账
+
+「已核实」指本人读源码或跑命令确认；「待核实」为盘点线索，动代码前必须先核实。
+
+| # | 缺口 | 核实 | 批次 |
+|---|---|---|---|
+| 1 | `InProcessEventConsumer` 与 `BridgeEventConsumer` 的 `OnBackgroundTask` 被误删，泵的全部推送静默落入接口空实现，后台任务面板零数据；`NativeTui.Host.Tests` 编译失败 | 已核实（`CS1061`） | 1 |
+| 2 | `PublishSwarmSnapshotsAsync` 无调用方，TUI 泵未注入 `ISwarmService` 与会话 ID，`swarm_updated` 实际不发 | 已核实 | 1 |
+| 3 | TUI 泵缺 `IAgentWaker` / `ISteerInputMailbox` / 会话 ID，取消后台任务后不回灌主代理；会话 `/clear` 换代后按旧会话寻址 | 已核实 | 1 |
+| 4 | `Demo.AutoSwarmDelayMs` 裸写时长，`Verify-FeatureFlagCatalog` 红 | 已核实 | 1 |
+| 5 | `Retry.Reason`、`ToolResult.errorCode`、`OnDone.modelId/stopReason` 被丢弃，重试只显示次数不显示原因 | 已核实（进程内消费者） | 2 |
+| 6 | 压缩只有完成事件，`OnStatus("compacting")` 无实现，压缩进行中不可见 | 已核实 | 2 |
+| 7 | `BridgeProtocol` 未知类型诊断的合法清单只列 14 个（实际 27 个） | 已核实 | 2 |
+| 8 | 默认键位表 `meta+p` / `meta+o` / `meta+t` 命中 `ChatModelPicker` / `ChatFastMode` / `ChatThinkingToggle`，`DispatchCtrlAction` 无对应分支，按键无反应 | 已核实 | 3 |
+| 9 | `ctrl+t`（`AppToggleTodos`）、`ctrl+shift+o`（`AppToggleTeammatePreview`）疑似同样空分派 | 待核实 | 3 |
+| 10 | 主视图点击链接未接线（仅转录视图分派）；对话框打开期间鼠标事件被吞 | 待核实 | 3 |
+| 11 | 常驻区不显示费用与后台任务计数（费用仅 `/statusline` 模板与 `/cost`） | 待核实 | 3 |
+| 12 | `AppToggleBrief` / `AppToggleTerminal` / `VoicePushToTalk` 等仅声明未绑定 | 待核实 | 3 |
+| 13 | hook 执行、速率限制、会话状态变化、文件持久化、工具使用摘要有引擎回调但 TUI 未消费 | 待核实 | 3 |
+
+已排除：停止后台任务有 UI 入口（`x` / 后台面板经 `OnStopTask` → `StopBackgroundTask`），非缺口。
+
+## 落地清单（四列验收）
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| 两侧消费者恢复 `OnBackgroundTask` 显式实现 | `BackgroundTaskEventPump` 全部快照与完成事件路径 | ✅ | ✅ 修复前 `NativeTui.Host.Tests` 编译失败（`CS1061`）；修复后 `InProcessEventConsumer*` 43/43、`BridgeEventConsumer*` + `BackgroundTaskEventPump*` 57/57 |
+| 泵新增 `swarmService` 与 `sessionProvider` 注入、`CurrentSessionId`；`PublishSnapshotAsync` 回合结束边界追加蜂群快照 | `EngineSession.CreateBackgroundPump`、`BridgeServeCommand.CreateBackgroundTaskPump` | ✅ | ✅ 全仓编译 240 项目通过 |
+| 子开关 `SwarmFormationTuiSnapshot`（父 `SwarmFormation`，默认开，fail_safe） | `PublishSwarmSnapshotsAsync` | ✅ | ✅ 单测 `SwarmSnapshot_FlagOffPushesNothing_FlagOnPushesTree`、`SwarmSnapshot_UsesLiveSessionFromProvider` |
+| TUI 泵补注入 `IAgentWaker` / `ISteerInputMailbox` / 会话 ID | 取消后台任务回灌主代理、托管任务按当前会话过滤 | ✅ | ⚠️ 回灌路径需真实模型回合，未真机验证 |
+| 真机自检入口 `--selftest-tui-background` | `jcc.exe --selftest-tui-background` | ✅ | ✅ 原样输出见下 |
+| `Demo.AutoSwarmDelayMs` 登记 `tui_params.yml` | `NativeTui.Demo --auto-swarm` | ✅ | ✅ `Verify-FeatureFlagCatalog.py` 通过（65 开关 / 98 TUI 参数） |
+
+## 验证记录
+
+- 修复前复现：`dotnet test native_tui/tests/NativeTui.Host.Tests` → `error CS1061: "InProcessEventConsumer"未包含"OnBackgroundTask"的定义`。
+- 修复后：`InProcessEventConsumer*` → `已通过! 失败: 0，通过: 43`；`host.tests --filter BridgeEventConsumer|BackgroundTaskEventPump` → `已通过! 失败: 0，通过: 59`。
+- `pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1` → `[build] 通过：240 个项目，用时 02:02.74`。
+- 门禁：`Verify-JccaRegulation.py` 通过；`Verify-DocMetadata.py` 通过；`Verify-FeatureFlagCatalog.py` 通过。
+- 真机 `JCC_ALLOW_DIRECT_FALLBACK=1 jcc.exe --selftest-tui-background` → exit=0，原样输出：
+
+```
+[bg] 接口投递 background_task → 收到 1 条
+[bg]   kind=shell id=selftest-shell-1 desc=ping -n 30 state=running detail=已运行 3s
+[bg] 影子蜂群提交 accepted=True shadow=True state=Queued | 影子模式：蜂群 swarm_B0_1_20261226125834 校验通过并已落记录，不启动蜜蜂、不发终态事件
+[bg] SwarmFormationTuiSnapshot=0 → swarm_updated 0 条
+[bg] SwarmFormationTuiSnapshot=1 → swarm_updated 1 条
+[bg]   swarm=swarm_B0_1_20261226125834 formation=dag nodes=[bee-1:explore:pending] elapsedMs=66
+[bg] BACKGROUND SELFTEST OK — 后台任务事件 1 条；蜂群快照 关=0 / 开=1
+```
+
+- 未验证路径：真实 TUI 画面内后台任务面板渲染（需真实模型回合产生后台任务）；取消后台任务后的主代理回灌。
+- 覆盖路径说明：成功路径（事件到达、开关两态）已覆盖；`background_task` 无失败分支（纯转发）；蜂群提交被拒分支自检会原样打印并返回 1。
+
+<!-- 🤖 Auto Decision: 蜂群快照在回合结束边界随 PublishSnapshotAsync 一并推送而非另起定时器 / 增加独立请求类型；原因: 两个宿主已在回合 finally 调用该出口，零新增装配，且蜜蜂完成事件会唤醒新回合从而自然刷新；替代方案: ISwarmService 增加 变更事件 由泵订阅（改动契约层且需处理 Actor 线程到 UI 线程的交接，留待批次 3 按需做）；验证: 全仓编译 240 项目通过，泵单测 59/59，真机自检关=0 开=1。 -->
+
+<!-- 🤖 Auto Decision: 后台任务断链按回归修复处理、不加开关；原因: 恢复的是被误删的既有契约方法，加开关等于给缺陷留后门；替代方案: 新开关包住 OnBackgroundTask（否决）；验证: 测试项目由编译失败转 43/43，真机接口投递收到 1 条。 -->

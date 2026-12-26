@@ -115,7 +115,7 @@ public static class Program
         {
             _ = Task.Run(async () =>
             {
-                await Task.Delay(800).ConfigureAwait(false);
+                await Task.Delay(TuiParams.GetInt("Demo.AutoSwarmDelayMs")).ConfigureAwait(false);
                 foreach (var ch in "swarm")
                 {
                     shell.HandleRawKeyPress(KeyPress.Char(ch.ToString()));

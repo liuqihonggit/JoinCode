@@ -60,6 +60,10 @@ public sealed class EngineSession : IAsyncDisposable {
 
     /// <summary>重发 session_info 事件 — 模型/供应商切换等运行时状态变化后刷新 banner（ReplBridgeDriver.ApplySessionInfo 差分上屏）。
     /// Hub 模式的登录态来自 <see cref="_loggedIn"/>（/config/default 探测 + 登录后刷新），不能用本地空 ApiKey 判定（TASK188）。</summary>
+    /// <summary>立即推送一轮后台任务与蜂群快照（internal — 真机自检用；与回合结束边界同一出口）。</summary>
+    internal Task PublishBackgroundSnapshotAsync() =>
+        _backgroundPump?.PublishSnapshotAsync(CancellationToken.None) ?? Task.CompletedTask;
+
     public void RefreshSessionInfo() => _client.Enqueue(BuildSessionInfoEvent(
         _checker, _fastMode, _engine.Config, _isHubSession ? _loggedIn : null,
         _isHubSession ? _credentialHint : null, _isHubSession ? _credentialShortHint : null));
@@ -182,7 +186,7 @@ public sealed class EngineSession : IAsyncDisposable {
             askBridge.AttachNotificationQueue(engine.Services.GetService<IAgentNotificationQueue>());
             var sessionObjectId = new Session().ObjectId;
             var commandCallbacks = CreateCommandCallbacks(permissionBridge);
-            var backgroundPump = CreateBackgroundPump(engine.Services);
+            var backgroundPump = CreateBackgroundPump(engine.Services, engine);
             if (engine.ChatService is null) throw new InvalidOperationException("TUI 模式需要聊天服务，但 ChatService 为 null");
             var chatService = engine.ChatService;
             var sessionStartHookState = engine.Services.GetService<JoinCode.Abstractions.Interfaces.ISessionStartHookState>()
@@ -229,13 +233,24 @@ public sealed class EngineSession : IAsyncDisposable {
         return commandCallbacks;
     }
 
-    private static BackgroundTaskEventPump? CreateBackgroundPump(IServiceProvider services) {
+    private static BackgroundTaskEventPump? CreateBackgroundPump(IServiceProvider services, EngineSessionFactory.Result engine) {
         var forkManager = services.GetService<IForkSubAgentManager>();
         var teammateExecutor = services.GetService<IInProcessTeammateTaskExecutor>();
         var shellRegistry = services.GetService<ISystemActuatorRegistry>();
         var toolTaskHost = services.GetService<IToolTaskHost>();
-        if (forkManager is null && teammateExecutor is null && shellRegistry is null && toolTaskHost is null) return null;
-        return new BackgroundTaskEventPump(forkManager, teammateExecutor, shellRegistry: shellRegistry, toolTaskHost: toolTaskHost);
+        var swarmService = services.GetService<ISwarmService>();
+        if (forkManager is null && teammateExecutor is null && shellRegistry is null && toolTaskHost is null && swarmService is null) return null;
+        // 会话在 /clear 后换代（ADR 0167）：泵按实时会话寻址，不用启动快照里的会话 ID
+        return new BackgroundTaskEventPump(
+            forkManager,
+            teammateExecutor,
+            waker: services.GetService<IAgentWaker>(),
+            mailbox: services.GetService<ISteerInputMailbox>(),
+            sessionId: engine.SessionId,
+            shellRegistry: shellRegistry,
+            toolTaskHost: toolTaskHost,
+            swarmService: swarmService,
+            sessionProvider: () => services.GetService<IChatContextManager>()?.SessionId ?? engine.SessionId);
     }
 
     private static async Task StartNewConversationAsync(EngineSessionFactory.Result engine, IChatService chatService) {

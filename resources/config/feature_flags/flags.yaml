@@ -482,6 +482,14 @@ flags:
     fail_safe: false
     group: behavior
     description: "蜂群模型透传（默认关；开启后 AtomicTaskSpec.model / 节点 model 生效，JCC_SUBAGENT_MODEL 优先，DSG080）"
+  - key: SwarmFormationTuiSnapshot
+    parent: SwarmFormation
+    env: JCC_SWARM_FORMATION_TUI_SNAPSHOT
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "蜂群快照推送到 TUI 蜂群卡片（默认开；关闭后回合结束边界不推送蜂群树，卡片不出；总开关关闭时无蜂群可推）"
   - key: UnifiedClarification
     env: JCC_UNIFIED_CLARIFICATION
     type: bool

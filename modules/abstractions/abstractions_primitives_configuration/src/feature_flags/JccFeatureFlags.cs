@@ -206,6 +206,9 @@ public static class JccFeatureFlags {
     /// <summary>蜂群模型透传（默认关闭；开启后 spec/节点 model 生效，DSG080）。</summary>
     public static bool SwarmFormationModelEnabled => IsEnabled(JccFeatureFlag.SwarmFormationModel);
 
+    /// <summary>蜂群快照推送到 TUI 蜂群卡片（默认启用；挂在 SwarmFormation 下，关闭后回合结束边界不推送蜂群树）。</summary>
+    public static bool SwarmFormationTuiSnapshotEnabled => IsEnabled(JccFeatureFlag.SwarmFormationTuiSnapshot);
+
     /// <summary>统一澄清模块总开关（默认启用；关闭回退 /ask 与 /goal 各自的旧提示词，TASK368）。</summary>
     public static bool UnifiedClarificationEnabled => IsEnabled(JccFeatureFlag.UnifiedClarification);
 

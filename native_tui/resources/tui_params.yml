@@ -393,3 +393,7 @@ params:
     type: int
     default: 3
     description: "工具输出折叠预览行数上限（Bash 结果形态）"
+  - key: Demo.AutoSwarmDelayMs
+    type: int
+    default: 800
+    description: "Demo --auto-swarm 首帧渲染完成后到自动键入 swarm 的等待毫秒数"

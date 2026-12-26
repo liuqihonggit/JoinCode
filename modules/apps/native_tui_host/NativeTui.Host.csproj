@@ -32,6 +32,8 @@
     <ProjectReference Include="$(RepoRoot)native_tui/src/NativeTui.Core/NativeTui.Core.csproj" />
     <!-- M7-4：Markdown 投影卫星层（Markdig 隔离在此，Core 零依赖不变） -->
     <ProjectReference Include="$(RepoRoot)native_tui/src/NativeTui.Markdown/NativeTui.Markdown.csproj" />
+    <!-- M7-5：代码语法高亮卫星层（TextMateSharp 隔离在此，Core 零依赖不变） -->
+    <ProjectReference Include="$(RepoRoot)native_tui/src/NativeTui.Highlighting/NativeTui.Highlighting.csproj" />
     <!-- ADR 0143：跨 slnx 直引引擎库（照抄 gui 先例），不走 bridge_serve 子进程协议 -->
     <ProjectReference Include="$(RepoRoot)modules/apps/engine/JoinCode.Engine.csproj" />
   </ItemGroup>

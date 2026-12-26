@@ -709,12 +709,15 @@ public sealed class ReplBridgeDriver
 
         var text = _state.BufferedSegment.ToString();
         _state.BufferedSegment.Clear();
-        var item = new AssistantMessageItem(text);
+        var markdown = ProjectStreamedMarkdown(text);
+        IScrollItem item = markdown is not null
+            ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _deps.IssueOwnerRepo), _deps.CodeHighlighter)
+            : new AssistantMessageItem(text);
         AddMessage(item);
         _state.TurnSegments.Add(item);
     }
 
-    /// <summary>EndTurn 兜底 — 残留流式项定格（非空 → partial AssistantMessage）或移除（空 — 无正文零残留）。</summary>
+    /// <summary>EndTurn 兜底 — 残留流式项定格（非空 → MarkdownMessageItem/AssistantMessageItem）或移除（空 — 无正文零残留）。</summary>
     private void FinalizeStreamingItem(bool partOfTurnBody = false)
     {
         if (_state.StreamingItem is null) {
@@ -726,11 +729,31 @@ public sealed class ReplBridgeDriver
             return;
         }
 
-        var final = new AssistantMessageItem(_state.StreamingItem.Text);
+        var text = _state.StreamingItem.Text;
+        var markdown = ProjectStreamedMarkdown(text);
+        IScrollItem final = markdown is not null
+            ? new MarkdownMessageItem(IssueLinkExpander.ExpandDocument(markdown, _deps.IssueOwnerRepo), _deps.CodeHighlighter)
+            : new AssistantMessageItem(text);
         ReplaceStreamingWithFinal(final);
         if (partOfTurnBody) {
             _state.TurnSegments.Add(final);
         }
+    }
+
+    private MarkdownDocument? ProjectStreamedMarkdown(string text) {
+        if (_deps.StreamingProjector is not { } projector) {
+            return null;
+        }
+
+        var projected = projector.Project(text);
+        if (projected.StableBlocks.Count == 0 && projected.TailBlocks is not { Count: > 0 }) {
+            return null;
+        }
+
+        var blocks = projected.TailBlocks is { Count: > 0 } tail
+            ? (IReadOnlyList<MarkdownBlock>)[.. projected.StableBlocks, .. tail]
+            : projected.StableBlocks;
+        return new MarkdownDocument(blocks);
     }
 
     /// <summary>TASK181 — 聚合正文落到已上屏的段上：true = 已消费（聚合消息不再建项）。

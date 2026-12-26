@@ -71,6 +71,29 @@ public sealed class StreamingItemToolBoundaryTests
             < IndexOf(static item => item is AssistantMessageItem { Text: "第二段" }));
     }
 
+    /// <summary>回归：注入流式 Markdown 投影器时，流式落定必须产出 MarkdownMessageItem 而非退化为纯文本。</summary>
+    [Fact]
+    public void FinalizeStreaming_WithStreamingProjector_ProjectsMarkdownMessageItem()
+    {
+        var projector = new StubStreamingProjector();
+        var driver = new ReplBridgeDriver(_view, _spinner, _banner, streamingProjector: projector);
+        driver.Apply(new BridgeEvent.TurnStarted());
+        driver.Apply(new BridgeEvent.TokenDelta(20, "## 标题\n\n- [文档](https://example.com)"));
+        driver.Apply(new BridgeEvent.ToolCall("round_gate", "{}"));
+
+        var mdItem = Assert.Single(_view.Messages.Items.OfType<MarkdownMessageItem>());
+        Assert.NotEmpty(mdItem.Document.Blocks);
+    }
+
+    private sealed class StubStreamingProjector : IStreamingMarkdownProjector
+    {
+        public StreamingMarkdownProjection Project(string accumulated) =>
+            new(
+                [new MarkdownHeading(2, [new MarkdownSegment("标题", MarkdownStyle.None)])],
+                string.Empty,
+                null);
+    }
+
     private int IndexOf(Func<IScrollItem, bool> predicate)
     {
         for (var i = 0; i < _view.Messages.Items.Count; i++)

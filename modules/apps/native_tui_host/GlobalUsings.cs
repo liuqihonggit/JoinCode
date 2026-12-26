@@ -48,6 +48,7 @@ global using NativeTui.Core.Repl.Input;
 global using NativeTui.Core.Repl.Attachments;
 global using NativeTui.Core.Repl.Keybindings;
 global using NativeTui.Core.Terminal;
+global using NativeTui.Highlighting;
 global using NativeTui.Markdown;
 // 引擎侧权限类型别名 — 引擎 JoinCode.Abstractions.Security.PermissionMode 与 Core NativeTui.Core.Repl.PermissionMode
 // 同名（枚举集合一致，各属两侧），不能同时裸导入命名空间，Security 侧统一走别名消除歧义

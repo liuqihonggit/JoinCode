@@ -187,9 +187,17 @@ public static partial class MessageRenderer
         var col = screen.WriteText(frame.Y, frame.X, $"{bullet} {caret} ", bulletStyle, frame.Right);
         col = screen.WriteText(frame.Y, col, $"蜂群 [{formation}]", bold, frame.Right);
 
-        var parts = new List<string>(4);
-        if (running > 0) parts.Add($"运行中 {running}/{total}");
-        if (done > 0) parts.Add($"✓ {done}");
+        var parts = new List<string>(5);
+        if (running > 0 && total > 0)
+        {
+            var filled = Math.Clamp((int)Math.Round(6.0 * done / total), 0, 6);
+            var bar = new string('█', filled) + new string('░', 6 - filled);
+            parts.Add($"运行中 {running}/{total} [{bar}]");
+        }
+        if (done > 0)
+        {
+            parts.Add($"✓ {done}");
+        }
         if (failed > 0) parts.Add($"✗ {failed}");
         if (totalTokens > 0) parts.Add($"{FormatTokens(totalTokens)} tokens");
         if (elapsedMs >= 1000) parts.Add($"{elapsedMs / 1000}s");

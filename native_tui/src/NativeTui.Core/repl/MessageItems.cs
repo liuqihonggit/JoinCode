@@ -220,6 +220,13 @@ public sealed class ToolCallItem : IScrollItem, ICursorNavigable, IToolCallInfo,
         if (IsHovered && frame.Y + 1 < screen.Rows)
         {
             ApplyRowUnderline(screen, frame.Y + 1, frame.X, frame.Right);
+            const string hint = "▸ 点击展开";
+            var hintCol = frame.Right - hint.Length - 1;
+            if (hintCol > frame.X + 24)
+            {
+                var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true, Underline = true });
+                screen.WriteText(frame.Y + 1, hintCol, hint, dim, frame.Right);
+            }
         }
     }
 

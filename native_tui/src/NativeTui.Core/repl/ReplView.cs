@@ -270,7 +270,10 @@ public sealed class ReplView
         var queueHeight = QueueHeight;
         var backgroundHeight = BackgroundTaskHeight;
         var footerFrame = new Rect(2, screen.Rows - footerHeight, Math.Max(0, screen.Cols - 4), footerHeight);
-        _footer.Render(screen, footerFrame, theme, Footer);
+        var effectiveFooter = !Messages.Sticky && !compact && string.IsNullOrEmpty(Footer.Notification)
+            ? Footer with { Notification = "↑ 已向上滚动 · PgDn 回底" }
+            : Footer;
+        _footer.Render(screen, footerFrame, theme, effectiveFooter);
 
         if (actionsHeight > 0 && MessageActions is { } actions)
         {

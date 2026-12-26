@@ -68,6 +68,18 @@ public static class Program
 
     /// <summary>交互模式：进 raw mode 跑共享 REPL 外壳（ReplShell + SimulatedEngine 演示命令路由 md/diff/perm/all；inline 模式退出只清尾部动态区，历史留终端 scrollback）。
     /// TASK056：注入演示命令清单启用斜杠补全（输入 / 弹建议列表）+ 历史环默认启用（↑↓ 翻阅提交记录）。</summary>
+    private static void OpenUrlInBrowser(string url)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch
+        {
+            // 演示环境忽略外部浏览器拉起失败
+        }
+    }
+
     private static int RunInteractive(string? model = null, bool viewport = false, bool autoSwarm = false, bool lightTheme = false)
     {
         if (Console.IsInputRedirected || Console.IsOutputRedirected)
@@ -89,7 +101,15 @@ public static class Program
             "供应商",
             DemoVendorItems,
             _ => { });
-        var shell = new ReplShell(pickerEngine, banner, Console.Out, new ReplShellOptions { Inline = !viewport, SeedMessages = SeedMessages(), Commands = DemoCommands(), ThemeName = lightTheme ? "light" : "dark", CodeHighlighter = new TextMateCodeHighlighter(dark: !lightTheme) });
+        var shell = new ReplShell(pickerEngine, banner, Console.Out, new ReplShellOptions
+        {
+            Inline = !viewport,
+            SeedMessages = SeedMessages(),
+            Commands = DemoCommands(),
+            ThemeName = lightTheme ? "light" : "dark",
+            CodeHighlighter = new TextMateCodeHighlighter(dark: !lightTheme),
+            OpenUrl = OpenUrlInBrowser,
+        });
         pickerEngine.Attach(shell);
         if (autoSwarm)
         {

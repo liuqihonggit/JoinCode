@@ -287,7 +287,7 @@ public sealed class ReplView
                     var needsFg = canvasBg is not null && existing.Foreground.Kind == ColorKind.Default;
                     var effectiveBg = needsBg ? canvasBg!.Value : existing.Background;
                     var effectiveFg = needsFg ? theme.Text : existing.Foreground;
-                    if (cell.Value != default && effectiveFg.Kind == ColorKind.Rgb && effectiveBg.Kind == ColorKind.Rgb)
+                    if (effectiveFg.Kind is ColorKind.Rgb or ColorKind.Ansi256 && effectiveBg.Kind is ColorKind.Rgb or ColorKind.Ansi256)
                     {
                         var minRatio = existing.Dim ? minDimContrast : minNormalContrast;
                         effectiveFg = Theme.EnsureContrast(effectiveFg, effectiveBg, minRatio);

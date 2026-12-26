@@ -157,16 +157,69 @@ public sealed record Theme
     /// <summary>画布底色（亮色主题显式铺浅底，防止黑底终端切 Light 主题时正文黑底黑字不可读；暗色主题 null 沿用终端原生底色）。</summary>
     public Color? CanvasBackground { get; init; }
 
-    /// <summary>WCAG 2.1 相对亮度（0..1；非 RGB 色返回 0）。</summary>
+    /// <summary>将 RGB 或 xterm 256 色板索引解析为标准 RGB（Standard/Default 返回 false）。</summary>
+    public static bool TryResolveRgb(Color color, out Color rgb)
+    {
+        if (color.Kind == ColorKind.Rgb)
+        {
+            rgb = color;
+            return true;
+        }
+        if (color.Kind == ColorKind.Ansi256)
+        {
+            rgb = color.Index < 16
+                ? Ansi16ToRgb(color.Index)
+                : color.Index < 232
+                    ? IndexedCubeToRgb(color.Index - 16)
+                    : GrayscaleRampToRgb(color.Index - 232);
+            return true;
+        }
+        rgb = default;
+        return false;
+    }
+
+    private static Color Ansi16ToRgb(byte idx) => idx switch
+    {
+        0 => Color.FromRgb(0, 0, 0),
+        1 => Color.FromRgb(128, 0, 0),
+        2 => Color.FromRgb(0, 128, 0),
+        3 => Color.FromRgb(128, 128, 0),
+        4 => Color.FromRgb(0, 0, 128),
+        5 => Color.FromRgb(128, 0, 128),
+        6 => Color.FromRgb(0, 128, 128),
+        7 => Color.FromRgb(192, 192, 192),
+        8 => Color.FromRgb(128, 128, 128),
+        9 => Color.FromRgb(255, 0, 0),
+        10 => Color.FromRgb(0, 255, 0),
+        11 => Color.FromRgb(255, 255, 0),
+        12 => Color.FromRgb(0, 0, 255),
+        13 => Color.FromRgb(255, 0, 255),
+        14 => Color.FromRgb(0, 255, 255),
+        _ => Color.FromRgb(255, 255, 255),
+    };
+
+    private static Color IndexedCubeToRgb(int offset)
+    {
+        ReadOnlySpan<byte> levels = [0, 95, 135, 175, 215, 255];
+        return Color.FromRgb(levels[offset / 36], levels[(offset / 6) % 6], levels[offset % 6]);
+    }
+
+    private static Color GrayscaleRampToRgb(int offset)
+    {
+        var v = (byte)(8 + offset * 10);
+        return Color.FromRgb(v, v, v);
+    }
+
+    /// <summary>WCAG 2.1 相对亮度（0..1；支持 RGB 与 xterm 256 色板，其余返回 0）。</summary>
     public static double RelativeLuminance(Color color)
     {
-        if (color.Kind != ColorKind.Rgb) return 0.0;
+        if (!TryResolveRgb(color, out var resolved)) return 0.0;
         static double Linearize(byte channel)
         {
             var s = channel / 255.0;
             return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
         }
-        return 0.2126 * Linearize(color.R) + 0.7152 * Linearize(color.G) + 0.0722 * Linearize(color.B);
+        return 0.2126 * Linearize(resolved.R) + 0.7152 * Linearize(resolved.G) + 0.0722 * Linearize(resolved.B);
     }
 
     /// <summary>WCAG 2.1 对比度比值（1.0..21.0）。</summary>
@@ -182,20 +235,19 @@ public sealed record Theme
     /// <summary>对比度兜底：若前景色相对底色低于 WCAG 阈值（默认 4.5），自动拉向高对比极值（浅底拉黑、深底拉白）。</summary>
     public static Color EnsureContrast(Color fg, Color bg, double minRatio = 4.5)
     {
-        if (fg.Kind != ColorKind.Rgb || bg.Kind != ColorKind.Rgb) return fg;
-        if (ContrastRatio(fg, bg) >= minRatio) return fg;
-        var bgLum = RelativeLuminance(bg);
+        if (!TryResolveRgb(fg, out var fgRgb) || !TryResolveRgb(bg, out var bgRgb)) return fg;
+        if (ContrastRatio(fgRgb, bgRgb) >= minRatio) return fg;
+        var bgLum = RelativeLuminance(bgRgb);
         var target = bgLum > 0.5 ? Color.FromRgb(24, 24, 24) : Color.FromRgb(245, 245, 245);
-        var fgLum = RelativeLuminance(fg);
-        var bgR = bg.R; var bgG = bg.G; var bgB = bg.B;
+        var fgLum = RelativeLuminance(fgRgb);
         for (var step = 1; step <= 10; step++)
         {
             var t = step / 10.0;
-            var r = (byte)Math.Clamp((int)Math.Round(fg.R + (target.R - fg.R) * t), 0, 255);
-            var g = (byte)Math.Clamp((int)Math.Round(fg.G + (target.G - fg.G) * t), 0, 255);
-            var b = (byte)Math.Clamp((int)Math.Round(fg.B + (target.B - fg.B) * t), 0, 255);
+            var r = (byte)Math.Clamp((int)Math.Round(fgRgb.R + (target.R - fgRgb.R) * t), 0, 255);
+            var g = (byte)Math.Clamp((int)Math.Round(fgRgb.G + (target.G - fgRgb.G) * t), 0, 255);
+            var b = (byte)Math.Clamp((int)Math.Round(fgRgb.B + (target.B - fgRgb.B) * t), 0, 255);
             var candidate = Color.FromRgb(r, g, b);
-            if (ContrastRatio(candidate, Color.FromRgb(bgR, bgG, bgB)) >= minRatio || fgLum == RelativeLuminance(candidate))
+            if (ContrastRatio(candidate, bgRgb) >= minRatio || fgLum == RelativeLuminance(candidate))
                 return candidate;
         }
         return target;

@@ -55,4 +55,30 @@ public sealed class ThemeContrastTests
         var renderedStyle = screen.Styles.Get(renderedCell.StyleId);
         Assert.True(Theme.ContrastRatio(renderedStyle.Foreground, renderedStyle.Background) >= 3.0);
     }
+
+    [Fact]
+    public void ReplView_ContrastGuardrail_SpaceCellDoesNotPoisonStyleCache()
+    {
+        var bg = Theme.Dark.ExpandedBlockBackground;
+        var fg = Theme.Dark.Subtle;
+        var view = new ReplView();
+        view.Messages.Add(new AssistantMessageItem("   guarded"));
+        using var screen = new Screen(60, 12);
+        var styleId = screen.Styles.GetOrAdd(new TextStyle { Foreground = fg, Background = bg, Dim = true });
+        screen.WriteText(0, 0, "   guarded", styleId);
+
+        view.Render(screen, Theme.Dark);
+
+        var letterStyle = screen.Styles.Get(screen[0, 3].StyleId);
+        Assert.True(Theme.ContrastRatio(letterStyle.Foreground, letterStyle.Background) >= 3.0);
+    }
+
+    [Fact]
+    public void ContrastRatio_SupportsAnsi256PaletteColors()
+    {
+        var ansiWhite = Color.Ansi256(15);
+        var ansiBlack = Color.Ansi256(0);
+        var ratio = Theme.ContrastRatio(ansiWhite, ansiBlack);
+        Assert.True(ratio >= 15.0, $"Expected high contrast for Ansi256(15) vs Ansi256(0), got {ratio:F2}");
+    }
 }

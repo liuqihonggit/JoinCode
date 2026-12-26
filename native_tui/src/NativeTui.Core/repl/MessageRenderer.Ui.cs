@@ -237,7 +237,8 @@ public static partial class MessageRenderer
         if (!string.IsNullOrWhiteSpace(node.LastActivity)) meta.Add(node.LastActivity);
         if (node.DependsOn is { Count: > 0 } deps) meta.Add($"← [{string.Join(", ", deps)}]");
         if (node.Tokens > 0) meta.Add($"{FormatTokens(node.Tokens)} tokens");
-        if (isExpanded) meta.Add("▾");
+        if (isExpanded || node.ToolUses > 0 || node.Tokens > 0 || !string.IsNullOrWhiteSpace(node.LastActivity))
+            meta.Add(isExpanded ? "▾" : "▸");
         if (meta.Count > 0)
         {
             screen.WriteText(frame.Y, col, $" · {string.Join(" · ", meta)}", treeStyle, frame.Right);

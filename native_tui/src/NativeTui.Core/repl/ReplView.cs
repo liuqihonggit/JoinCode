@@ -260,39 +260,56 @@ public sealed class ReplView
         Messages.Render(screen, messagesFrame, theme);
         // TASK066 C2 接线 — 消息区命中标注（渲染结算后 — HitTestId 非 null 项注册平移后 rect）
         RegisterMessageHitRects(screen.Rows);
-        if (theme.CanvasBackground is { } canvasBg)
-        {
-            ApplyCanvasBackground(screen, theme, canvasBg);
-        }
+        ApplyContrastGuardrail(screen, theme);
     }
 
-    private static void ApplyCanvasBackground(Screen screen, Theme theme, Color canvasBg)
+    /// <summary>
+    /// 渲染后置对比度护栏（Dark/Light 双主题共用 + 每帧 StyleId 缓存，O(样式数) 而非 O(单元格数)）：
+    /// 1) 亮色主题补齐画布底色与默认前景色，防止黑底终端切 Light 主题时正文不可读；
+    /// 2) 双主题对所有显式 RGB 前景+底色组合强制 WCAG 对比度（普通 ≥4.5、弱化 ≥3.0）。
+    /// </summary>
+    private static void ApplyContrastGuardrail(Screen screen, Theme theme)
     {
         const double minNormalContrast = 4.5;
         const double minDimContrast = 3.0;
+        var canvasBg = theme.CanvasBackground;
+        var styleCache = new Dictionary<int, int>();
         for (var r = 0; r < screen.Rows; r++)
         {
             for (var c = 0; c < screen.Cols; c++)
             {
                 var cell = screen[r, c];
-                var existing = screen.Styles.Get(cell.StyleId);
-                var needsBg = existing.Background.Kind == ColorKind.Default;
-                var needsFg = existing.Foreground.Kind == ColorKind.Default;
-                var effectiveBg = needsBg ? canvasBg : existing.Background;
-                var effectiveFg = needsFg ? theme.Text : existing.Foreground;
-                if (cell.Value != default && effectiveFg.Kind == ColorKind.Rgb && effectiveBg.Kind == ColorKind.Rgb)
+                var styleId = cell.StyleId;
+                if (!styleCache.TryGetValue(styleId, out var mappedId))
                 {
-                    var minRatio = existing.Dim ? minDimContrast : minNormalContrast;
-                    effectiveFg = Theme.EnsureContrast(effectiveFg, effectiveBg, minRatio);
-                }
-                if (needsBg || needsFg || effectiveFg != existing.Foreground)
-                {
-                    var updated = existing with
+                    var existing = screen.Styles.Get(styleId);
+                    var needsBg = canvasBg is not null && existing.Background.Kind == ColorKind.Default;
+                    var needsFg = canvasBg is not null && existing.Foreground.Kind == ColorKind.Default;
+                    var effectiveBg = needsBg ? canvasBg!.Value : existing.Background;
+                    var effectiveFg = needsFg ? theme.Text : existing.Foreground;
+                    if (cell.Value != default && effectiveFg.Kind == ColorKind.Rgb && effectiveBg.Kind == ColorKind.Rgb)
                     {
-                        Background = effectiveBg,
-                        Foreground = effectiveFg,
-                    };
-                    screen[r, c] = cell with { StyleId = screen.Styles.GetOrAdd(updated) };
+                        var minRatio = existing.Dim ? minDimContrast : minNormalContrast;
+                        effectiveFg = Theme.EnsureContrast(effectiveFg, effectiveBg, minRatio);
+                    }
+                    if (needsBg || needsFg || effectiveFg != existing.Foreground)
+                    {
+                        var updated = existing with
+                        {
+                            Background = effectiveBg,
+                            Foreground = effectiveFg,
+                        };
+                        mappedId = screen.Styles.GetOrAdd(updated);
+                    }
+                    else
+                    {
+                        mappedId = styleId;
+                    }
+                    styleCache[styleId] = mappedId;
+                }
+                if (mappedId != styleId)
+                {
+                    screen[r, c] = cell with { StyleId = mappedId };
                 }
             }
         }

@@ -35,4 +35,24 @@ public sealed class ThemeContrastTests
         var guarded = Theme.EnsureContrast(faintSubtle, canvasBg, minRatio: 3.0);
         Assert.True(Theme.ContrastRatio(guarded, canvasBg) >= 3.0);
     }
+
+    [Fact]
+    public void ReplView_DarkTheme_GuardrailLiftsLowContrastDimTextOnExpandedBlockBackground()
+    {
+        var lowContrastBg = Theme.Dark.ExpandedBlockBackground;
+        var lowContrastFg = Theme.Dark.Subtle;
+        Assert.True(Theme.ContrastRatio(lowContrastFg, lowContrastBg) < 3.0);
+
+        var view = new ReplView();
+        view.Messages.Add(new AssistantMessageItem("code block line"));
+        using var screen = new Screen(60, 12);
+        var dimStyleId = screen.Styles.GetOrAdd(new TextStyle { Foreground = lowContrastFg, Background = lowContrastBg, Dim = true });
+        screen.WriteText(0, 0, "dim code", dimStyleId);
+
+        view.Render(screen, Theme.Dark);
+
+        var renderedCell = screen[0, 0];
+        var renderedStyle = screen.Styles.Get(renderedCell.StyleId);
+        Assert.True(Theme.ContrastRatio(renderedStyle.Foreground, renderedStyle.Background) >= 3.0);
+    }
 }

@@ -45,6 +45,11 @@ internal static partial class MediaCommands {
             // 测量纯数学
             ["measure_length"] = MeasureLengthAsync,
             ["measure_ratio"] = MeasureRatioAsync,
+            // 布局/像素审计（纯 BCL 像素与几何，桌面 UI 闭环）
+            ["screenshot_diff"] = ScreenshotDiffAsync,
+            ["layout_audit"] = LayoutAuditAsync,
+            ["measure_radius"] = MeasureRadiusAsync,
+            ["ui_grid_overlay"] = UiGridOverlayAsync,
             // 四叉树纯网格计算（无需 SkiaSharp / LLM，尺寸读 PNG IHDR）
             ["quadtree_build"] = QuadtreeBuildAsync,
             ["quadtree_paint"] = QuadtreePaintAsync,

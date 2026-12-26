@@ -101,6 +101,37 @@ public class UserPromptKeywordAnalyzerTests {
     }
 
     [Fact]
+    public void AnalyzeInput_DesktopUiWorkflow_ReturnsDesktopUiWorkflow() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("桌面客户端的布局对齐和圆角微调");
+
+        result.Type.Should().Be(UserPromptKeywordType.DesktopUiWorkflow);
+        result.HasPromptInjection.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AnalyzeInput_DesktopUiWorkflowEnglish_ReturnsDesktopUiWorkflow() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("fix border-radius with visual regression");
+
+        result.Type.Should().Be(UserPromptKeywordType.DesktopUiWorkflow);
+        result.MatchedKeyword.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public void AnalyzeInput_DesktopUiWorkflowColorContrast_ReturnsDesktopUiWorkflow() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("检查这个界面的颜色对比度是否达到 WCAG AA");
+
+        result.Type.Should().Be(UserPromptKeywordType.DesktopUiWorkflow);
+        result.HasPromptInjection.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AnalyzeInput_DesktopUiWorkflowHasPriorityOverStructuredTask() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("调整这个桌面客户端界面的布局间距");
+
+        result.Type.Should().Be(UserPromptKeywordType.DesktopUiWorkflow);
+    }
+
+    [Fact]
     public void AnalyzeInput_IntentGoal_ReturnsIntentGoalWish() {
         var result = UserPromptKeywordAnalyzer.AnalyzeInput("识别意图再定目标");
 

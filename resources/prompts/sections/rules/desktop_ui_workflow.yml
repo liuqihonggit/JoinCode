@@ -1,0 +1,92 @@
+name: desktop_ui_workflow
+kind: section
+category: rules
+description: 桌面客户端界面工作流短提示（关键词触发：判类型→布局→对齐→圆角→颜色对比度与可读性→截图→微调→循环验证）
+version: 1
+triggers:
+  keywords:
+    - "桌面客户端"
+    - "桌面端"
+    - "桌面应用"
+    - "客户端界面"
+    - "桌面界面"
+    - "界面布局"
+    - "界面微调"
+    - "界面走查"
+    - "UI走查"
+    - "UI验收"
+    - "界面还原"
+    - "设计稿"
+    - "布局"
+    - "网格布局"
+    - "弹性布局"
+    - "对齐"
+    - "圆角"
+    - "微调"
+    - "间距"
+    - "视觉回归"
+    - "截图对比"
+    - "像素对比"
+    - "flexbox"
+    - "css grid"
+    - "border-radius"
+    - "corner radius"
+    - "visual regression"
+    - "screenshot diff"
+    - "pixelmatch"
+    - "颜色对比度"
+    - "对比度"
+    - "wcag"
+    - "无障碍"
+    - "配色"
+    - "字号"
+    - "focus-visible"
+    - "color contrast"
+    - "触控目标"
+
+content: |-
+  # 桌面客户端 UI 工作流（短提示 · 按需注入）
+
+  完整闭环：判类型 → 布局概念（网格/弹性）→ 对齐 → 圆角 → 颜色与可读性 → 截图 → 微调 → 循环验证；缺证据不得报完成。
+
+  ## 1 判类型（不同种类不同方案）
+  - Web 系桌面壳（WebView2 / Electron / Tauri，HTML+CSS）→ CSS Grid / Flexbox；取真值用 DevTools 或页面 getBoundingClientRect / getComputedStyle，别靠目测。
+  - Avalonia / WPF / WinUI（XAML）→ 二维对齐用 Grid（RowDefinitions/ColumnDefinitions），一维堆叠用 StackPanel，自适应换行用 WrapPanel；圆角/间距/颜色走样式 token；用 Avalonia DevTools / Live Visual Tree 看实际盒模型。
+  - Win32 / Qt / 自绘 → UIA 树 + 像素测量（detect_ui_elements → layout_audit / measure_radius）；取不到源码色值时才退回截图取色并注明估算。
+  - 只改文案或单处样式 → 跳过布局概念，直接进 6→7→8；纯只读走查不改代码，只出报告。
+
+  ## 2 布局概念（先定模型与标尺）
+  - 二维行列 → Grid；一维线性 → Flex / StackPanel。先定间距基数（4 或 8pt 的倍数）与圆角档位（如 0/4/8/12/16），写进 token，禁止 13/15/18 这类拍脑袋值与混用。
+  - 颜色最后定：中性色打底、品牌色只做强调；用语义 token（背景/前景/边框/危险/成功），组件里禁止散落硬编码色值，改色先改 token。
+  - 新建界面先出 v0（骨架+占位），方向确认后再填细节。
+
+  ## 3 对齐（用数不用眼）
+  - 同组元素沿边或中线成组对齐（left/centerX/right/top/centerY/bottom），最多锚 2~3 条参考线。
+  - 量：layout_audit(--boxesJson, --gridUnit 8) 报 off-grid 偏差、对齐簇、间距偏差；偏差 > 1px 即修。
+  - 看：ui_grid_overlay(--cell 8) 给截图叠网格，确认元素贴格；间距「近而不等」统一到同一档位。
+
+  ## 4 圆角（先定性再定量）
+  - 同屏圆角档位 ≤ 2 套；子元素圆角不超过父容器，超出会被裁剪；同心圆角：子圆角 = 父圆角 − 内边距，不满足就是视觉同心失败；方角 = 0，胶囊 = 高度一半。
+  - 量：measure_radius(box + corner) 得 radiusPx；与代码 token 对照（注意 DPI 缩放：逻辑像素 = 像素 / scale），不一致改代码而不是对图猜。
+
+  ## 5 颜色与可读性（按数不按眼）
+  - 取色只认源码/token 的实际色值（CSS 变量、XAML 画刷、主题文件），禁止凭截图目测；按 WCAG 2.x 公式算对比度：ratio = (L1+0.05)/(L2+0.05)，其中 L = 0.2126R + 0.7152G + 0.0722B；sRGB 通道 c/255 ≤ 0.03928 取 c/255/12.92，否则取 ((c/255+0.055)/1.055)^2.4。必须用脚本/计算器算，禁止心算，把比值与通过/失败写进报告。
+  - AA 底线：正文 ≥ 4.5:1；大字号（≥ 24px，或 ≥ 18.66px 加粗）≥ 3:1；图标/边框/焦点环/选中态等非文本组件 ≥ 3:1；AAA（7:1 / 4.5:1）仅在明确要求时。浅色、深色、高对比主题分别查，禁止只查一个主题。
+  - 半透明、渐变、图片背景按最差合成色算；状态和含义不能只靠颜色区分（要配图标或文案）；focus-visible 焦点环必须可见且 ≥ 3:1。
+  - 字排与触控底线：正文字体 ≤ 2 族、同屏字号 ≤ 6 档、字号 ≥ 12px、正文行高 1.4~1.6、行长 45~75 字符、触控目标 ≥ 44×44px（桌面密排版可按项目 token 定档，但必须统一）。
+  - 缩放与尺寸：100% / 150% / 200% 显示缩放，以及窄 / 初始 / 宽窗口分别看；长文案和本地化不截断、不横向溢出、不出现嵌套滚动死区。
+
+  ## 6 截图（先留基线）
+  - 改变前：wait_for_idle → screenshot(scope=window, title=...) 保存基线；先确认窗口尺寸/DPI/显示缩放/滚动位置一致，动效或光标闪烁就重截；多屏先看显示与 DPI 元数据，优先按窗口或区域截。
+  - 定位区域用 desktop_look / desktop_zoom / detect_ui_elements；要给人看用 show_desktop_overlay。
+
+  ## 7 微调（先审后修，一次只改一类）
+  - 走查先只诊断不改码：按 阻断 > 有害 > 打磨 分级，每条写「位置 / 证据 / 违反的规则 / 修复建议」；再只修阻断与有害项。
+  - 改代码里的布局属性或 token → 重新构建/热重载 → 再截图；每轮只动一类（间距/对齐/圆角/颜色），否则无法归因；优先改 token 或共享组件，不在子元素上打一次性像素补丁。
+  - 改完按类自检：间距看 layout_audit，圆角看 measure_radius，位移看 screenshot_diff 变化区域，颜色按第 5 节重算对比度。
+
+  ## 8 循环验证（截图对比闭环）
+  - screenshot_diff(baselineBase64, currentBase64) → diffPixels / mismatchPercent / regions；先修差异最大区域。
+  - 收敛判据：目标区域 diffPixels = 0，或整屏 mismatchPercent ≤ 2%（像素容差可调）且差异图只剩亚像素/抗锯齿差异；同时非目标区域无新增差异（防回归），再跑 UI 相关测试/门禁。
+  - 连续 3 轮无改善就停止并汇报（附基线/当前/差异图三份证据），不得声称已还原。
+  - 结论只允许写「通过 / 未通过 / 未测（写原因）」；报完成必须附证据（对比数字、截图路径、命令输出），「看起来差不多」不算证据。

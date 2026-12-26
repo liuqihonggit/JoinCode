@@ -566,7 +566,9 @@ def render_group_index(category: str, exe: str, tools: list[dict], local_ids: se
 
 
 REGISTRY_DECL_RE = re.compile(
-    r"new\s+Dictionary<string,\s*.+?>\s*\([^)]*\)\s*\{",
+    # 只认工具注册表（值类型为 CliNodeHandler 的字典字面量）；普通参数拼装字典
+    # （如 MediaCommands 里 new Dictionary<string, string>(o, ...) { ["modifiers"] = ... }）不是实现清单。
+    r"new\s+Dictionary<string,\s*CliNodeHandler>\s*\([^)]*\)\s*\{",
 )
 REGISTRY_ENTRY_RE = re.compile(
     r'\["(?P<id>[A-Za-z_][A-Za-z_0-9]*)"\]\s*=\s*(?P<handler>[A-Za-z_][A-Za-z0-9_.]*)\s*(?=[,}\s])',

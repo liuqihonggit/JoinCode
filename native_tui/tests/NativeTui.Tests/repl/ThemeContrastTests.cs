@@ -76,8 +76,8 @@ public sealed class ThemeContrastTests
     [Fact]
     public void ContrastRatio_SupportsAnsi256PaletteColors()
     {
-        var ansiWhite = Color.Ansi256(15);
-        var ansiBlack = Color.Ansi256(0);
+        var ansiWhite = Color.FromAnsi256(15);
+        var ansiBlack = Color.FromAnsi256(0);
         var ratio = Theme.ContrastRatio(ansiWhite, ansiBlack);
         Assert.True(ratio >= 15.0, $"Expected high contrast for Ansi256(15) vs Ansi256(0), got {ratio:F2}");
     }

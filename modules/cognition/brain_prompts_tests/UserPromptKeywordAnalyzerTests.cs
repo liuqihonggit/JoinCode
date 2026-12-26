@@ -117,6 +117,14 @@ public class UserPromptKeywordAnalyzerTests {
     }
 
     [Fact]
+    public void AnalyzeInput_DesktopUiWorkflowColorContrast_ReturnsDesktopUiWorkflow() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("检查这个界面的颜色对比度是否达到 WCAG AA");
+
+        result.Type.Should().Be(UserPromptKeywordType.DesktopUiWorkflow);
+        result.HasPromptInjection.Should().BeTrue();
+    }
+
+    [Fact]
     public void AnalyzeInput_DesktopUiWorkflowHasPriorityOverStructuredTask() {
         var result = UserPromptKeywordAnalyzer.AnalyzeInput("调整这个桌面客户端界面的布局间距");
 

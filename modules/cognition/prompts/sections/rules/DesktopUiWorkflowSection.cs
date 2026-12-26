@@ -1,7 +1,7 @@
 namespace Core.Prompts.Sections;
 
 /// <summary>
-/// 桌面客户端界面工作流短提示（关键词触发注入）：判类型→布局→对齐→圆角→截图→微调→循环验证。
+/// 桌面客户端界面工作流短提示（关键词触发注入）：判类型→布局→对齐→圆角→颜色与可读性→截图→微调→循环验证。
 /// </summary>
 [PromptSection(Name = "desktop_ui_workflow",
     InjectOn = PromptSectionInject.Keyword)]

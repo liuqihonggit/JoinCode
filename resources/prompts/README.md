@@ -31,7 +31,7 @@
 | `deadlock_audit` | section | domain | - | 15 kw | [sections/domain/deadlock_audit.yml](sections/domain/deadlock_audit.yml) |
 | `default_agent_prompt` | section | agent | - | - | [sections/agent/default_agent_prompt.yml](sections/agent/default_agent_prompt.yml) |
 | `description_rules` | section | rules | description | - | [sections/rules/description_rules.yml](sections/rules/description_rules.yml) |
-| `desktop_ui_workflow` | section | rules | - | 29 kw | [sections/rules/desktop_ui_workflow.yml](sections/rules/desktop_ui_workflow.yml) |
+| `desktop_ui_workflow` | section | rules | - | 38 kw | [sections/rules/desktop_ui_workflow.yml](sections/rules/desktop_ui_workflow.yml) |
 | `discover_skills` | section | domain | - | - | [sections/domain/discover_skills.yml](sections/domain/discover_skills.yml) |
 | `doing_tasks` | section | workflow | - | - | [sections/workflow/doing_tasks.yml](sections/workflow/doing_tasks.yml) |
 | `environment` | section | system | date, cwd, is_git, platform, encoding, tools | - | [sections/system/environment.yml](sections/system/environment.yml) |

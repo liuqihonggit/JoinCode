@@ -141,6 +141,12 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
         WriteEvent(new Cli.Bridge.BridgeEvent.CompactCompleted(messagesSummarized, originalTokens, compressedTokens, isAuto));
     }
 
+    /// <summary>引擎阶段状态 → status（"compacting" = 上下文压缩进行中，null = 阶段结束；TUI spinner 行提示；
+    /// 显式实现：DIM 默认实现经类类型调用不可见 — DSG041 批3 先例）。</summary>
+    public void OnStatus(string? status, string? permissionMode = null) {
+        WriteEvent(new Cli.Bridge.BridgeEvent.StatusChanged(status));
+    }
+
     /// <summary>自动重试通知 → retry（TASK070 E2/DSG046 — 四参直投影，TUI spinner 行提示；
     /// 显式实现：DIM 默认实现经类类型调用不可见 — DSG041 批3 先例）。</summary>
     public void OnRetry(string reason, int attempt, int maxRetries, int delayMs) {

@@ -35,6 +35,7 @@ namespace NativeTui.Core.Bridge;
 [JsonDerivedType(typeof(PromptInjected), "prompt_injected")]
 [JsonDerivedType(typeof(SwarmUpdated), "swarm_updated")]
 [JsonDerivedType(typeof(Error), "error")]
+[JsonDerivedType(typeof(StatusChanged), "status")]
 public abstract record BridgeEvent
 {
     /// <summary>
@@ -171,6 +172,13 @@ public abstract record BridgeEvent
     /// "Retrying in Xs (N/M)" 提示（非 ErrorMessageItem — 重试非终态，回合照常继续）。
     /// </summary>
     public sealed record Retry(string Reason, int Attempt, int MaxRetries, int DelayMs) : BridgeEvent;
+
+    /// <summary>
+    /// 引擎阶段状态（与引擎侧 StatusChanged 逐字段镜像）：Status 为阶段标识（"compacting" = 上下文压缩进行中），
+    /// null 表示阶段结束。Driver 路由 spinner 行提示，非终态。
+    /// </summary>
+    public sealed record StatusChanged(string? Status) : BridgeEvent;
+
 
     /// <summary>
     /// 子代理启动（M7-7 分组渲染入口）— Driver 惰性建组（回合内首个子代理创建组项落位滚动区），

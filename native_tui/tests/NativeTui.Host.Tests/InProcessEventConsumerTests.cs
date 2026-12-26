@@ -372,6 +372,22 @@ public sealed class InProcessEventConsumerTests
         Assert.Equal("running", task.State);
     }
 
+    /// <summary>引擎阶段状态 — OnStatus("compacting") / OnStatus(null) 直传 StatusChanged 内存事件
+    /// （此前落接口空实现，TUI 看不到压缩进行中）。</summary>
+    [Fact]
+    public void OnStatus_EnqueuesStatusChangedEvent()
+    {
+        var consumer = new InProcessEventConsumer();
+
+        consumer.OnStatus("compacting");
+        consumer.OnStatus(null);
+
+        var events = consumer.DrainEvents();
+        Assert.Equal(2, events.Count);
+        Assert.Equal("compacting", Assert.IsType<BridgeEvent.StatusChanged>(events[0]).Status);
+        Assert.Null(Assert.IsType<BridgeEvent.StatusChanged>(events[1]).Status);
+    }
+
     /// <summary>TASK070 C6/DSG046 压缩完成 — OnCompactCompleted 四参直传 CompactCompleted 内存事件
     /// （ReplBridgeDriver 路由 TokenUsageTracker.Reset + 通知上屏；接口同步由引擎侧 IEventConsumer DIM 完成）。</summary>
     [Fact]

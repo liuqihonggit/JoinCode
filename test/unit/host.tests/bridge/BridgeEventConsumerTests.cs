@@ -100,6 +100,21 @@ public sealed class BridgeEventConsumerTests {
             @out.ToString());
     }
 
+    /// <summary>引擎阶段状态映射 — OnStatus("compacting") / OnStatus(null) → status 事件行
+    /// （此前落接口空实现，stdio 形态的 TUI 看不到压缩进行中）。</summary>
+    [Fact]
+    public void OnStatus_EmitsStatusEventLine() {
+        var (consumer, @out) = Create();
+
+        consumer.OnStatus("compacting");
+        consumer.OnStatus(null);
+
+        Assert.Equal(
+            "{\"type\":\"status\",\"status\":\"compacting\"}\n" +
+            "{\"type\":\"status\",\"status\":null}\n",
+            @out.ToString());
+    }
+
     [Fact]
     public void OnText_EmitsTokenDelta_AndOnDoneEmitsFullAssistantMessage() {
         var (consumer, @out) = Create();

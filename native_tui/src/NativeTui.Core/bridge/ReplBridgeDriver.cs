@@ -146,6 +146,20 @@ public sealed class ReplBridgeDriver
         }
     }
 
+    /// <summary>阶段标识：上下文压缩进行中（引擎 OnStatus("compacting")）。</summary>
+    private const string CompactingStatus = "compacting";
+
+    /// <summary>压缩进行中的 spinner 文案（StatusChanged(null) 到达时据此识别并清除）。</summary>
+    private const string CompactingMessage = "正在压缩上下文…";
+
+    /// <summary>压成单行：按空白字符（空格/换行/制表）切分后以单空格连接，收拢连续空白并去掉首尾空白。</summary>
+    private static string ToSingleLine(string? text) =>
+        string.Join(' ', (text ?? string.Empty).Split([' ', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>按字符数截断，超长尾部加省略号。</summary>
+    private static string TruncateChars(string text, int max) =>
+        text.Length <= max ? text : text[..Math.Max(0, max - 1)] + "…";
+
     private bool TryApplySessionEvent(BridgeEvent bridgeEvent)
     {
         switch (bridgeEvent)
@@ -184,10 +198,26 @@ public sealed class ReplBridgeDriver
             case BridgeEvent.CompactCompleted(var messagesSummarized, var originalTokens, var compressedTokens, var isAuto):
                 ApplyCompactCompleted(messagesSummarized, originalTokens, compressedTokens, isAuto);
                 return true;
-            case BridgeEvent.Retry(_, var attempt, var maxRetries, var delayMs):
+            case BridgeEvent.Retry(var reason, var attempt, var maxRetries, var delayMs):
                 // TASK070 E2/E3/DSG046 — spinner 行重试提示（非 ErrorMessageItem — 重试非终态，
                 // 回合照常继续；EndTurn/BeginTurn 复位 Message，正常完成不残留）。
-                _deps.Spinner.Message = $"Retrying in {Math.Max(1, (int)Math.Ceiling(delayMs / 1000.0))}s ({attempt}/{maxRetries})";
+                // 原因是异常原文（可多行可超长）：压单行并按参数截断，空原因不追加。
+                var retryText = $"Retrying in {Math.Max(1, (int)Math.Ceiling(delayMs / 1000.0))}s ({attempt}/{maxRetries})";
+                var reasonLine = ToSingleLine(reason);
+                if (reasonLine.Length > 0)
+                    retryText += $" · {TruncateChars(reasonLine, TuiParams.GetInt("Spinner.MaxReasonChars"))}";
+                _deps.Spinner.Message = retryText;
+                return true;
+            case BridgeEvent.StatusChanged(var status):
+                // 阶段状态（自动压缩在回合成功后、回合结束前执行 — 此刻 spinner 仍在）：
+                // 只在本提示是当前文案时清空，避免误清并行到达的重试提示。
+                if (!TuiDisplayFlags.StatusMessageEnabled)
+                    return true;
+                if (status == CompactingStatus) {
+                    _deps.Spinner.Message = CompactingMessage;
+                } else if (_deps.Spinner.Message == CompactingMessage) {
+                    _deps.Spinner.Message = string.Empty;
+                }
                 return true;
             case BridgeEvent.ContextUsage(_, _, var percentLeft):
                 ApplyContextUsage(percentLeft);

@@ -351,6 +351,10 @@ env_vars:
     category: "界面与终端"
     audience: user
     description: "禁用 TUI 鼠标追踪。"
+  - name: JCC_NO_SYNTAX_HIGHLIGHT
+    category: "界面与终端"
+    audience: user
+    description: "设置后 TUI 关闭代码语法高亮。"
   - name: JCC_ONNX_MAX_SEQ_LEN
     category: "代码索引与感知"
     audience: user

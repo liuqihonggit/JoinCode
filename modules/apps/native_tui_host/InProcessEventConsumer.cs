@@ -223,6 +223,12 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
         WriteEvent(new BridgeEvent.CompactCompleted(messagesSummarized, originalTokens, compressedTokens, isAuto));
     }
 
+    /// <summary>引擎阶段状态 → StatusChanged（"compacting" = 上下文压缩进行中，null = 阶段结束；
+    /// ReplBridgeDriver 路由 spinner 行提示。显式实现：DIM 默认实现经类类型调用不可见 — 先例同上）。</summary>
+    public void OnStatus(string? status, string? permissionMode = null) {
+        WriteEvent(new BridgeEvent.StatusChanged(status));
+    }
+
     /// <summary>自动重试通知 → Retry（TASK070 E2/DSG046 — 四参直传内存事件，ReplBridgeDriver 路由 spinner 行提示；
     /// 显式实现：DIM 默认实现经类类型调用不可见 — 先例同上）。</summary>
     public void OnRetry(string reason, int attempt, int maxRetries, int delayMs) {

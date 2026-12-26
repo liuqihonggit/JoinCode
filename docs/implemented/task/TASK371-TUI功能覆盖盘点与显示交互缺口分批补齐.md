@@ -1,6 +1,6 @@
 # TASK371 TUI 功能覆盖盘点与显示交互缺口分批补齐
 
-- 状态：进行中（批次 1 已完成，批次 2/3 待做）
+- 状态：进行中（批次 1、2 已完成，批次 3 与存量测试转绿待做）
 - 日期：2026-12-26
 - 范围：`modules/apps/native_tui_host/`、`modules/apps/engine/adapters/BackgroundTaskEventPump.cs`、`modules/apps/engine/adapters/BridgeEventConsumer.cs`、`modules/apps/cli/core/commands/core/BridgeServeCommand.cs`、`native_tui/src/NativeTui.Core/`、`resources/config/feature_flags/flags.yaml`、`native_tui/resources/tui_params.yml`
 
@@ -52,6 +52,10 @@
 | TUI 泵补注入 `IAgentWaker` / `ISteerInputMailbox` / 会话 ID | 取消后台任务回灌主代理、托管任务按当前会话过滤 | ✅ | ⚠️ 回灌路径需真实模型回合，未真机验证 |
 | 真机自检入口 `--selftest-tui-background` | `jcc.exe --selftest-tui-background` | ✅ | ✅ 原样输出见下 |
 | `Demo.AutoSwarmDelayMs` 登记 `tui_params.yml` | `NativeTui.Demo --auto-swarm` | ✅ | ✅ `Verify-FeatureFlagCatalog.py` 通过（65 开关 / 98 TUI 参数） |
+| 桥接事件新增 `status`（`StatusChanged.Status`，null = 阶段结束），两侧协议与消费者（进程内 / stdio）实现 `OnStatus` | 自动压缩进行中：`SessionController.RunAutoCompactAsync` 与 `CompactCommand` | ✅ | ✅ `OnStatus_EnqueuesStatusChangedEvent`、`OnStatus_EmitsStatusEventLine`；真机自检收到 2 条 `[compacting, null]` |
+| `ReplBridgeDriver` 把 `status=compacting` 路由为 spinner 文案「正在压缩上下文…」，阶段结束清除；显示开关 `JCC_NO_STATUS_MESSAGE` | spinner 行 | ✅ | ⚠️ 开关二值在单测层完成（`Apply_StatusCompacting_FlagOffKeepsVerb_FlagOnShowsAndClears`）；真机只验证到事件链，未在交互终端里目视 spinner 文案 |
+| 重试提示追加失败原因：`Retry.Reason` 压单行并按 `Spinner.MaxReasonChars`（默认 80）截断，空原因不追加 | spinner 行 | ✅ | ✅ `Apply_Retry_EmptyReasonOmitted_MultilineReasonClipped` 等 4 条；⚠️ 需真实请求失败才能在终端触发，未目视 |
+| `BridgeProtocol.SupportedEventTypes` 由 14 项补全为全部 28 项 | 未知事件类型的诊断提示 | ✅ | ✅ `BridgeProtocolTests` 通过 |
 
 ## 验证记录
 
@@ -72,6 +76,21 @@
 ```
 
 - 未验证路径：真实 TUI 画面内后台任务面板渲染（需真实模型回合产生后台任务）；取消后台任务后的主代理回灌。
+- 批次 2：`NativeTui.Tests --filter ReplBridgeDriverTests|BridgeProtocolTests` → `失败: 0，通过: 101`；`host.tests --filter BridgeEventConsumer` → `失败: 0，通过: 30`；`Verify-EnvCatalog.py` → `环境变量词典通过：178 项`。
+- 批次 2 真机（同一自检新增阶段状态一步）原样输出：
+
+```
+[bg] 接口投递 OnStatus(compacting)/(null) → 收到 status 2 条: [compacting, null]
+```
+
+- 批次 2 未验证路径：自动压缩与自动重试都需真实模型请求触发，spinner 文案未在交互终端目视。
+
+## 存量测试失败（非本任务引入，待处理）
+
+`NativeTui.Tests` 全量 3495 条中 34 条失败，均不在本任务改动文件内：
+
+- 32 条按键/鼠标/Kitty 协议解析器与 `RawStdinPump`：`\x1b[[`、`\x1b[1;`、`\x1b[<0` 等「不完整前缀」用例期望 `TryParseNext` 返回 false，实际返回 true。需先判定解析器与测试哪一侧是期望行为。
+- 2 条渲染：`MarkdownHighlightTests.Render_CodeLineCellsColoredBySpan`（着色数期望 6 实际 3）、`MessageCursorTests.RenderAndFlush_SelectedUserMessage_PointerForegroundSuggestion`（颜色期望 80 实际 162），与对比度护栏自动修正颜色的改动同源，测试期望未同步。
 - 覆盖路径说明：成功路径（事件到达、开关两态）已覆盖；`background_task` 无失败分支（纯转发）；蜂群提交被拒分支自检会原样打印并返回 1。
 
 <!-- 🤖 Auto Decision: 蜂群快照在回合结束边界随 PublishSnapshotAsync 一并推送而非另起定时器 / 增加独立请求类型；原因: 两个宿主已在回合 finally 调用该出口，零新增装配，且蜜蜂完成事件会唤醒新回合从而自然刷新；替代方案: ISwarmService 增加 变更事件 由泵订阅（改动契约层且需处理 Actor 线程到 UI 线程的交接，留待批次 3 按需做）；验证: 全仓编译 240 项目通过，泵单测 59/59，真机自检关=0 开=1。 -->

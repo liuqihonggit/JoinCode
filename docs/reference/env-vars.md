@@ -104,7 +104,7 @@
 | `JCC_NODE_PROFILE` | 运行时与会话 | 用户 | 节点管道 Profile（base/headless/sdk/ci）。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs`, `modules/apps/cli/core/commands/core/CliProfileGate.cs`, `modules/apps/cli/core/services/CliArg.cs` |
 | `JCC_NON_STREAMING_TIMEOUT_MS` | 模型与供应商 | 用户 | 非流式回退请求超时毫秒数。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
 | `JCC_NO_MOUSE_TRACKING` | 界面与终端 | 用户 | 禁用 TUI 鼠标追踪。 | `modules/apps/native_tui_host/Program.cs` |
-| `JCC_NO_SYNTAX_HIGHLIGHT` | — | — | — | `modules/apps/native_tui_host/Program.cs` |
+| `JCC_NO_SYNTAX_HIGHLIGHT` | 界面与终端 | 用户 | 设置后 TUI 关闭代码语法高亮。 | `modules/apps/native_tui_host/Program.cs` |
 | `JCC_ONNX_MAX_SEQ_LEN` | 代码索引与感知 | 用户 | ONNX 嵌入模型最大序列长度。 | `modules/composition/slash/guard/config/DoctorCommand.cs` |
 | `JCC_ORGANIZATION_ID` | 认证与权限 | 用户 | 组织 ID（企业/计费认证）。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
 | `JCC_OUTPUT_FORMAT` | 运行时与会话 | 用户 | CLI 输出格式（如 text/json）。 | `modules/apps/cli/core/commands/core/FlatSubCommandRouter.cs`, `modules/tools/gh/GhHelpers.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` 等 4 处 |

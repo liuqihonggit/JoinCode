@@ -397,3 +397,7 @@ params:
     type: int
     default: 800
     description: "Demo --auto-swarm 首帧渲染完成后到自动键入 swarm 的等待毫秒数"
+  - key: Spinner.MaxReasonChars
+    type: int
+    default: 80
+    description: "重试提示里追加的失败原因最大字符数（异常原文压单行后截断）"

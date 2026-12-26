@@ -77,6 +77,7 @@ public abstract record BridgeRequest
 [JsonDerivedType(typeof(BridgeEvent.Retry), "retry")]
 [JsonDerivedType(typeof(BridgeEvent.SystemNotice), "system_notice")]
 [JsonDerivedType(typeof(BridgeEvent.Error), "error")]
+[JsonDerivedType(typeof(BridgeEvent.StatusChanged), "status")]
 public abstract record BridgeEvent
 {
     /// <summary>
@@ -262,6 +263,13 @@ public abstract record BridgeEvent
     /// TUI spinner 行提示（非 ErrorMessageItem — 重试非终态，回合照常继续）。
     /// </summary>
     public sealed record Retry(string Reason, int Attempt, int MaxRetries, int DelayMs) : BridgeEvent;
+
+    /// <summary>
+    /// 引擎阶段状态（与引擎侧 StatusChanged 逐字段镜像）：Status 为阶段标识（"compacting" = 上下文压缩进行中），
+    /// null 表示阶段结束。Driver 路由 spinner 行提示，非终态。
+    /// </summary>
+    public sealed record StatusChanged(string? Status) : BridgeEvent;
+
 
     /// <summary>
     /// 系统旁白（TASK130-A5 — hook <c>systemMessage</c> 上屏）：只显示，不并入 assistant_message

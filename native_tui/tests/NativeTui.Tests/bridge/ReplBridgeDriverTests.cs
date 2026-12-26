@@ -287,15 +287,15 @@ public sealed class ReplBridgeDriverTests
         Assert.Equal("上下文已压缩（3 条摘要，10,000 → 200）", _view.Footer.Notifications!.Current);
     }
 
-    /// <summary>重试路由（TASK070 E2/E3/DSG046）— spinner 行显示倒计时式提示（非 ErrorMessageItem）。</summary>
+    /// <summary>重试路由（TASK070 E2/E3/DSG046）— spinner 行显示倒计时式提示 + 失败原因（非 ErrorMessageItem）。</summary>
     [Fact]
-    public void Apply_Retry_ShowsSpinnerRetryingHint()
+    public void Apply_Retry_ShowsSpinnerRetryingHintWithReason()
     {
         _driver.BeginTurn();
 
         _driver.Apply(new BridgeEvent.Retry("连接超时", 1, 3, 1000));
 
-        Assert.Equal("Retrying in 1s (1/3)", _spinner.Message);
+        Assert.Equal("Retrying in 1s (1/3) · 连接超时", _spinner.Message);
     }
 
     /// <summary>重试路由 — delayMs 亚秒向上取整（350ms → 1s，不显示 0s 误导）。</summary>
@@ -306,7 +306,67 @@ public sealed class ReplBridgeDriverTests
 
         _driver.Apply(new BridgeEvent.Retry("限流", 2, 5, 350));
 
-        Assert.Equal("Retrying in 1s (2/5)", _spinner.Message);
+        Assert.Equal("Retrying in 1s (2/5) · 限流", _spinner.Message);
+    }
+
+    /// <summary>重试路由 — 空原因不追加分隔符；多行原因压单行并按 Spinner.MaxReasonChars 截断。</summary>
+    [Fact]
+    public void Apply_Retry_EmptyReasonOmitted_MultilineReasonClipped()
+    {
+        _driver.BeginTurn();
+
+        _driver.Apply(new BridgeEvent.Retry("", 1, 3, 1000));
+        Assert.Equal("Retrying in 1s (1/3)", _spinner.Message);
+
+        var prefix = "Retrying in 1s (2/3) · ";
+        var reason = "HttpRequestException" + Environment.NewLine + "   at System.Net.Http.HttpClient.SendAsync() " + new string('x', 200);
+        _driver.Apply(new BridgeEvent.Retry(reason, 2, 3, 1000));
+        var max = TuiParams.GetInt("Spinner.MaxReasonChars");
+        var expectedReason = "HttpRequestException at System.Net.Http.HttpClient.SendAsync() " + new string('x', 200);
+        Assert.Equal(prefix + expectedReason[..(max - 1)] + "…", _spinner.Message);
+        Assert.Equal(prefix.Length + max, _spinner.Message.Length);
+    }
+
+    /// <summary>阶段状态开关二值 — 关闭时压缩进行中不改 spinner 文案，开启时同一输入显示「正在压缩上下文…」，阶段结束清除。</summary>
+    [Fact]
+    public void Apply_StatusCompacting_FlagOffKeepsVerb_FlagOnShowsAndClears()
+    {
+        var previous = Environment.GetEnvironmentVariable("JCC_NO_STATUS_MESSAGE");
+        try
+        {
+            _driver.BeginTurn();
+            Environment.SetEnvironmentVariable("JCC_NO_STATUS_MESSAGE", "1");
+            _driver.Apply(new BridgeEvent.StatusChanged("compacting"));
+            var offMessage = _spinner.Message;
+            _driver.Apply(new BridgeEvent.StatusChanged(null));
+
+            _driver.BeginTurn();
+            Environment.SetEnvironmentVariable("JCC_NO_STATUS_MESSAGE", null);
+            _driver.Apply(new BridgeEvent.StatusChanged("compacting"));
+            var onMessage = _spinner.Message;
+            _driver.Apply(new BridgeEvent.StatusChanged(null));
+            var clearedMessage = _spinner.Message;
+
+            Assert.Equal(string.Empty, offMessage);
+            Assert.Equal("正在压缩上下文…", onMessage);
+            Assert.Equal(string.Empty, clearedMessage);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("JCC_NO_STATUS_MESSAGE", previous);
+        }
+    }
+
+    /// <summary>阶段结束只清除压缩提示，不误清同时段到达的重试提示。</summary>
+    [Fact]
+    public void Apply_StatusCleared_DoesNotEraseRetryHint()
+    {
+        _driver.BeginTurn();
+        _driver.Apply(new BridgeEvent.Retry("连接超时", 1, 3, 1000));
+
+        _driver.Apply(new BridgeEvent.StatusChanged(null));
+
+        Assert.Equal("Retrying in 1s (1/3) · 连接超时", _spinner.Message);
     }
 
     /// <summary>重试路由 — 回合结束后 spinner Message 复位（EndTurn 清空不残留）。</summary>

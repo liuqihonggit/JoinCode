@@ -187,7 +187,8 @@ public static class Program {
     /// ① 经 IEventConsumer 接口投递一条后台任务事件，断言 <c>background_task</c> 到达回合事件队列
     /// （消费者缺显式实现时接口调用静默落入空实现 — 回归即表现为零事件）；
     /// ② 影子蜂群（不跑蜂、不落盘）同一份记录，开关 <c>SwarmFormationTuiSnapshot</c> 关闭 → 开启各推一轮，
-    /// 原样打印两次事件数与内容，关闭为 0、开启为 1 才通过。</summary>
+    /// 原样打印两次事件数与内容，关闭为 0、开启为 1 才通过；
+    /// ③ 经接口投递 OnStatus("compacting") / OnStatus(null)，断言 2 条 <c>status</c> 事件到达（压缩进行中可见的数据源）。</summary>
     public static async Task<int> RunSelftestBackgroundAsync() {
         using var logLevelScope = EnvVarScope.Set("JCC_LOG_LEVEL", "Error");
         using var formationScope = EnvVarScope.Set("JCC_SWARM_FORMATION", "1");
@@ -200,6 +201,11 @@ public static class Program {
         Console.WriteLine($"[bg] 接口投递 background_task → 收到 {shellEvents.Count} 条");
         foreach (var e in shellEvents)
             Console.WriteLine($"[bg]   kind={e.Kind} id={e.TaskId} desc={e.Description} state={e.State} detail={e.Detail}");
+
+        session.Client.Consumer.OnStatus("compacting");
+        session.Client.Consumer.OnStatus(null);
+        var statusEvents = session.Client.DrainEvents().OfType<BridgeEvent.StatusChanged>().ToList();
+        Console.WriteLine($"[bg] 接口投递 OnStatus(compacting)/(null) → 收到 status {statusEvents.Count} 条: [{string.Join(", ", statusEvents.Select(e => e.Status ?? "null"))}]");
 
         var swarmService = session.Services.GetService<ISwarmService>();
         if (swarmService is null) {
@@ -228,9 +234,9 @@ public static class Program {
                 Console.WriteLine($"[bg]   swarm={e.SwarmId} formation={e.Formation} nodes=[{string.Join(", ", e.Nodes.Select(n => $"{n.NodeId}:{n.Role}:{n.State}"))}] elapsedMs={e.ElapsedMs}");
         }
 
-        var pass = shellEvents.Count == 1 && counts["0"] == 0 && counts["1"] == 1;
+        var pass = shellEvents.Count == 1 && statusEvents.Count == 2 && counts["0"] == 0 && counts["1"] == 1;
         Console.WriteLine(pass
-            ? "[bg] BACKGROUND SELFTEST OK — 后台任务事件 1 条；蜂群快照 关=0 / 开=1"
+            ? "[bg] BACKGROUND SELFTEST OK — 后台任务事件 1 条；阶段状态 2 条；蜂群快照 关=0 / 开=1"
             : "[bg] BACKGROUND SELFTEST FAIL — 见上方原样输出");
         return pass ? 0 : 1;
     }

@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **68** / 阈值 **6** / 参数 **1200** / TUI 参数 **98**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **68** / 阈值 **6** / 参数 **1200** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -1444,6 +1444,7 @@
 | `Spinner.GlimmerSlowMs` | int | 200 | 非 requesting shimmer 步长 200ms。 |
 | `Spinner.GlimmerTrail` | int | 20 | cycleLength = messageWidth + 20（一个完整往返周期宽度）。 |
 | `Spinner.GlyphFrameMs` | int | 120 | glyph 帧周期 120ms（SpinnerAnimationRow: floor(time/120)）。 |
+| `Spinner.MaxReasonChars` | int | 80 | 重试提示里追加的失败原因最大字符数（异常原文压单行后截断） |
 | `Spinner.StallFadeMs` | double | 2000 | 停滞渐变时长：2s 内 0→1。 |
 | `Spinner.StallSmoothRate` | double | 0.1 | 停滞平滑每步逼近比例（diff * 0.1）。 |
 | `Spinner.StallSmoothStepMs` | int | 50 | 停滞平滑步长周期（每 50ms 步进一次）。 |

@@ -25,13 +25,14 @@ public sealed class MouseWiringTests
         public readonly StringWriter Output = new();
         public readonly List<string> Copies = [];
         public readonly List<string> OpenedUrls = [];
+        public readonly List<string> OpenedFiles = [];
         public readonly SelectionState Selection = new(static () => 0);
         public ReplShell Shell = null!;
 
         public static Harness Create(bool inline = true, IReadOnlyList<IScrollItem>? seeds = null)
         {
             var harness = new Harness();
-            harness.Shell = new ReplShell(harness.Engine, new BannerItem("1.0.0", "test-model", "按量计费", "/tmp"), harness.Output, new ReplShellOptions { Inline = inline, SizeSource = new FakeTerminalSizeSource(80, 24), SeedMessages = seeds, Selection = harness.Selection, CopySelection = harness.Copies.Add, OpenUrl = harness.OpenedUrls.Add });
+            harness.Shell = new ReplShell(harness.Engine, new BannerItem("1.0.0", "test-model", "按量计费", "/tmp"), harness.Output, new ReplShellOptions { Inline = inline, SizeSource = new FakeTerminalSizeSource(80, 24), SeedMessages = seeds, Selection = harness.Selection, CopySelection = harness.Copies.Add, OpenUrl = harness.OpenedUrls.Add, OpenFile = harness.OpenedFiles.Add });
             harness.Shell.SeedContent();
             return harness;
         }
@@ -309,6 +310,67 @@ public sealed class MouseWiringTests
             Assert.True(msg.IsThinkingExpanded);
         } finally {
             Environment.SetEnvironmentVariable("JCC_NO_CLICK_EXPAND", prev);
+        }
+    }
+
+    /// <summary>回归：Hover 工具调用行叠加下划线，移开后清除；拖选高亮保留单元格原有前景色。</summary>
+    [Fact]
+    public void HoverToolCall_UnderlinesRow_AndSelectionPreservesOriginalForeground()
+    {
+        var prevHover = Environment.GetEnvironmentVariable("JCC_NO_HOVER");
+        var prevClick = Environment.GetEnvironmentVariable("JCC_NO_CLICK_EXPAND");
+        try {
+            Environment.SetEnvironmentVariable("JCC_NO_HOVER", null);
+            Environment.SetEnvironmentVariable("JCC_NO_CLICK_EXPAND", null);
+            var call = new ToolCallItem("Read", "notes.txt") { Status = ToolCallStatus.Success };
+            var result = new ToolResultItem("summary", null, "line1\nline2", hiddenLines: 0);
+            var harness = Harness.Create(seeds: [call, result]);
+            harness.Shell.RenderAndFlush();
+            var (row, col) = LocateWord(harness.Shell.FrontBuffer!, "Read");
+
+            harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.Move, MouseButton.Left, col, row));
+            Assert.True(call.IsHovered);
+            harness.Shell.RenderAndFlush();
+            var cell = harness.Shell.FrontBuffer![row, col];
+            Assert.True(harness.Shell.FrontBuffer!.Styles.Get(cell.StyleId).Underline);
+
+            // 按住 Shift 拖选覆盖带绿色状态圆点的行：反色同时必须保留原有前景色
+            harness.Shell.HandleRawKeyPress(new KeyPress(KeyKind.Mouse, string.Empty, Mouse: new MouseEvent(MouseKind.Press, MouseButton.Left, 0, row, Shift: true, Meta: false, Ctrl: false)));
+            harness.Shell.HandleRawKeyPress(new KeyPress(KeyKind.Mouse, string.Empty, Mouse: new MouseEvent(MouseKind.Drag, MouseButton.Left, 4, row, Shift: true, Meta: false, Ctrl: false)));
+            harness.Shell.HandleRawKeyPress(new KeyPress(KeyKind.Mouse, string.Empty, Mouse: new MouseEvent(MouseKind.Release, MouseButton.Left, 4, row, Shift: true, Meta: false, Ctrl: false)));
+            harness.Shell.RenderAndFlush();
+            var bulletStyle = harness.Shell.FrontBuffer!.Styles.Get(harness.Shell.FrontBuffer![row, 0].StyleId);
+            Assert.True(bulletStyle.Inverse);
+            Assert.Equal(Theme.Dark.Success, bulletStyle.Foreground);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_NO_HOVER", prevHover);
+            Environment.SetEnvironmentVariable("JCC_NO_CLICK_EXPAND", prevClick);
+        }
+    }
+
+    /// <summary>回归：点击 Markdown 行内代码中的工作区文件路径触发 OpenFile。</summary>
+    [Fact]
+    public void ClickInlineCodeFilePath_InvokesOpenFile()
+    {
+        var prev = Environment.GetEnvironmentVariable("JCC_NO_CLICK_EXPAND");
+        var root = Path.Combine(Path.GetTempPath(), "jcc-clickfile-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(root);
+        var file = Path.Combine(root, "README.md");
+        File.WriteAllText(file, "# hi");
+        try {
+            Environment.SetEnvironmentVariable("JCC_NO_CLICK_EXPAND", null);
+            var doc = new MarkdownDocument([
+                new MarkdownParagraph([new MarkdownSegment("README.md", MarkdownStyle.Code)]),
+            ]);
+            var harness = Harness.Create(seeds: [new MarkdownMessageItem(doc, workspaceRoot: root)]);
+            harness.Shell.RenderAndFlush();
+            var (row, col) = LocateWord(harness.Shell.FrontBuffer!, "README");
+
+            harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.Press, MouseButton.Left, col, row));
+            Assert.Equal([file], harness.OpenedFiles);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_NO_CLICK_EXPAND", prev);
+            try { Directory.Delete(root, recursive: true); } catch { }
         }
     }
 

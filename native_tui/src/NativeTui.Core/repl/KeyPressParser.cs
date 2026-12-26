@@ -94,6 +94,13 @@ public static class KeyPressParser
         }
 
         var first = buffer[0];
+        // ESC 单独分派：不完整前缀时 ParseEscape 返回 false，必须原样透传（不消耗）。
+        // 不能落入下方控制字母兜底 — 那会把 ESC 当 Ctrl 字母吞掉并返回 true，
+        // 转义序列跨块到达时剩余部分（如 "[97;5u"）会作为普通字符泄漏进输入框。
+        if (first == '\u001b')
+        {
+            return ParseEscape(ref buffer, out key);
+        }
         if (TryParseControlCase(ref buffer, first, out key)) return true;
         if (first < ' ')
         {

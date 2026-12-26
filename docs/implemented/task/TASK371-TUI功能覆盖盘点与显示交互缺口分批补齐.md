@@ -1,6 +1,6 @@
 # TASK371 TUI 功能覆盖盘点与显示交互缺口分批补齐
 
-- 状态：进行中（批次 1、2 已完成，批次 3 与存量测试转绿待做）
+- 状态：进行中（批次 1、2 与测试基线转绿已完成，批次 3 待做）
 - 日期：2026-12-26
 - 范围：`modules/apps/native_tui_host/`、`modules/apps/engine/adapters/BackgroundTaskEventPump.cs`、`modules/apps/engine/adapters/BridgeEventConsumer.cs`、`modules/apps/cli/core/commands/core/BridgeServeCommand.cs`、`native_tui/src/NativeTui.Core/`、`resources/config/feature_flags/flags.yaml`、`native_tui/resources/tui_params.yml`
 
@@ -85,12 +85,29 @@
 
 - 批次 2 未验证路径：自动压缩与自动重试都需真实模型请求触发，spinner 文案未在交互终端目视。
 
-## 存量测试失败（非本任务引入，待处理）
+## TUI 测试基线转绿
 
-`NativeTui.Tests` 全量 3495 条中 34 条失败，均不在本任务改动文件内：
+接手时 `NativeTui.Tests` 全量 34 条失败，分两类根因，均已处理：
 
-- 32 条按键/鼠标/Kitty 协议解析器与 `RawStdinPump`：`\x1b[[`、`\x1b[1;`、`\x1b[<0` 等「不完整前缀」用例期望 `TryParseNext` 返回 false，实际返回 true。需先判定解析器与测试哪一侧是期望行为。
-- 2 条渲染：`MarkdownHighlightTests.Render_CodeLineCellsColoredBySpan`（着色数期望 6 实际 3）、`MessageCursorTests.RenderAndFlush_SelectedUserMessage_PointerForegroundSuggestion`（颜色期望 80 实际 162），与对比度护栏自动修正颜色的改动同源，测试期望未同步。
+| 根因 | 影响面 | 处理 |
+|---|---|---|
+| `KeyPressParser.TryParseNormal` 把 `TryParseControlCase` 对 ESC 的「不完整前缀」结果（false）落入下方控制字母兜底：ESC 被当 Ctrl 字母吞掉并返回 true，破坏「不完整前缀返回 false 且不消耗」契约 | 转义序列跨块到达时（快速连按、网络延迟、kitty 协议）ESC 被吃，剩余部分（如 `[97;5u`）作为普通字符泄漏进输入框；32 条按键/鼠标/Kitty 解析器与 `RawStdinPump` 测试 | ESC 在进入 `TryParseControlCase` 前单独分派并原样透传结果 |
+| `ApplyCodeHighlight` 给色段样式带上代码块底色、刷帧层对比度护栏按格底色修正前景，测试仍写死修正前的样式/RGB | `MarkdownHighlightTests` 2 条、`MessageCursorTests` 1 条 | 期望改为表达意图：色段 = 前景 + 代码块底色且三色段互不相同；指针前景属于 suggestion 族（原色或护栏修正色）且不属 subtle 族 |
+
+复现证据（修复前，真实解析器对同一输入的输出）：`1B,5B,31,3B -> ok=True kind=Unknown remaining=3`、`1B,5B,5B -> ok=True kind=Unknown remaining=2`、`1B,5B,3C -> ok=True kind=Unknown remaining=2`——四种不完整前缀都只吃掉 ESC 并返回 true。
+
+## 验证记录（续）
+
+- 解析器修复后 `NativeTui.Tests` 全量 → `已通过! - 失败: 0，通过: 3495`（修复前失败 34）。
+- 解析器修复真机对比（真实 `jcc.exe --selftest-input`，同一 9 键原始字节流经 stdin 喂入；`split` = 逐字节写出、每字节间隔 30ms，强制每个转义序列与多字节字符跨读块到达）：
+
+| 输入方式 | 修复前（已提交版本） | 修复后 |
+|---|---|---|
+| 连续字节流 | 未单独采集 | `INPUT SELFTEST OK — stdin 原始流 VT 全链（解码/前缀攒齐/paste 整块/修饰组合）全部通过` |
+| 逐字节切分 | exit=1：`✖ 方向键 ESC[D → LeftArrow：实际 Unknown:`、`✖ 修饰组合 ESC[1;5D → Ctrl+LeftArrow：实际 Char:[`、`✖ 键总数：期望 9 实际 33（多余键：Char:;、Char:5、Char:D、Unknown:、Char:[、Char:2、Char:0、Char:0、Char:~、Char:中、Char:文、Char:粘、Char:贴、Char:内、Char:容…）` | `INPUT SELFTEST OK — stdin 原始流 VT 全链（解码/前缀攒齐/paste 整块/修饰组合）全部通过` |
+
+原样输出：`.xxx/logs/si-split-before.txt`、`.xxx/logs/si-split-after.txt`、`.xxx/logs/si-final-plain.txt`、`.xxx/logs/si-final-split.txt`；喂入脚本 `.xxx/selftest_input_feed.py`。
+- 未验证路径：真实终端（非管道 stdin）下的目视验收；`Win32ConsoleInputPump` 通道（控制台 API 读取，不经 `RawStdinPump`）未覆盖，其解析器与 `RawStdinPump` 共用同一 `KeyPressParser`。
 - 覆盖路径说明：成功路径（事件到达、开关两态）已覆盖；`background_task` 无失败分支（纯转发）；蜂群提交被拒分支自检会原样打印并返回 1。
 
 <!-- 🤖 Auto Decision: 蜂群快照在回合结束边界随 PublishSnapshotAsync 一并推送而非另起定时器 / 增加独立请求类型；原因: 两个宿主已在回合 finally 调用该出口，零新增装配，且蜜蜂完成事件会唤醒新回合从而自然刷新；替代方案: ISwarmService 增加 变更事件 由泵订阅（改动契约层且需处理 Actor 线程到 UI 线程的交接，留待批次 3 按需做）；验证: 全仓编译 240 项目通过，泵单测 59/59，真机自检关=0 开=1。 -->

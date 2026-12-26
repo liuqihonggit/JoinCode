@@ -263,17 +263,20 @@ public sealed class ReplView
         ApplyContrastGuardrail(screen, theme);
     }
 
+    private readonly Dictionary<int, int> _contrastStyleCache = new();
+
     /// <summary>
     /// 渲染后置对比度护栏（Dark/Light 双主题共用 + 每帧 StyleId 缓存，O(样式数) 而非 O(单元格数)）：
     /// 1) 亮色主题补齐画布底色与默认前景色，防止黑底终端切 Light 主题时正文不可读；
-    /// 2) 双主题对所有显式 RGB 前景+底色组合强制 WCAG 对比度（普通 ≥4.5、弱化 ≥3.0）。
+    /// 2) 双主题对所有显式 RGB/Ansi256 前景+底色组合强制 WCAG 对比度（普通 ≥4.5、弱化 ≥3.0）。
     /// </summary>
-    private static void ApplyContrastGuardrail(Screen screen, Theme theme)
+    private void ApplyContrastGuardrail(Screen screen, Theme theme)
     {
         const double minNormalContrast = 4.5;
         const double minDimContrast = 3.0;
         var canvasBg = theme.CanvasBackground;
-        var styleCache = new Dictionary<int, int>();
+        var styleCache = _contrastStyleCache;
+        styleCache.Clear();
         for (var r = 0; r < screen.Rows; r++)
         {
             for (var c = 0; c < screen.Cols; c++)

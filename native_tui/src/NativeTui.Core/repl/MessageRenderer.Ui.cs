@@ -251,10 +251,22 @@ public static partial class MessageRenderer
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         var indent = new string(' ', (Math.Max(0, node.Depth) + 1) * 2 + 2);
         var deps = node.DependsOn is { Count: > 0 } d ? $" · 依赖: {string.Join(", ", d)}" : string.Empty;
-        screen.WriteText(frame.Y, frame.X, $"{indent}目标: {node.Goal} · 状态: {node.State}{deps}", dim, frame.Right);
+        var stateText = LocalizeSwarmState(node.State);
+        screen.WriteText(frame.Y, frame.X, $"{indent}目标: {node.Goal} · 状态: {stateText}{deps}", dim, frame.Right);
         var activity = string.IsNullOrWhiteSpace(node.LastActivity) ? "暂无活动" : node.LastActivity;
         screen.WriteText(frame.Y + 1, frame.X, $"{indent}活动: {activity} · 工具调用 {node.ToolUses} 次 · {FormatTokens(node.Tokens)} tokens", dim, frame.Right);
     }
+
+    private static string LocalizeSwarmState(string state) => state.ToLowerInvariant() switch
+    {
+        "running" or "in_progress" => "运行中",
+        "completed" or "done" => "已完成",
+        "waiting_permission" or "waiting" => "等待确认",
+        "pending" or "queued" => "待执行",
+        "failed" or "error" => "失败",
+        "cancelled" or "canceled" => "已取消",
+        _ => state,
+    };
 
     /// <summary>
     /// 渲染子代理状态行（M7-7，基准 AgentProgressLine 首行）：

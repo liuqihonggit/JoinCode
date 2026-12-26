@@ -1,6 +1,6 @@
 # TASK371 TUI 功能覆盖盘点与显示交互缺口分批补齐
 
-- 状态：进行中（批次 1、2 与测试基线转绿已完成，批次 3 待做）
+- 状态：进行中（批次 1、2、3 与测试基线转绿已完成；台账 9–13 为后续批次）
 - 日期：2026-12-26
 - 范围：`modules/apps/native_tui_host/`、`modules/apps/engine/adapters/BackgroundTaskEventPump.cs`、`modules/apps/engine/adapters/BridgeEventConsumer.cs`、`modules/apps/cli/core/commands/core/BridgeServeCommand.cs`、`native_tui/src/NativeTui.Core/`、`resources/config/feature_flags/flags.yaml`、`native_tui/resources/tui_params.yml`
 
@@ -33,8 +33,8 @@
 | 5 | `Retry.Reason`、`ToolResult.errorCode`、`OnDone.modelId/stopReason` 被丢弃，重试只显示次数不显示原因 | 已核实（进程内消费者） | 2 |
 | 6 | 压缩只有完成事件，`OnStatus("compacting")` 无实现，压缩进行中不可见 | 已核实 | 2 |
 | 7 | `BridgeProtocol` 未知类型诊断的合法清单只列 14 个（实际 27 个） | 已核实 | 2 |
-| 8 | 默认键位表 `meta+p` / `meta+o` / `meta+t` 命中 `ChatModelPicker` / `ChatFastMode` / `ChatThinkingToggle`，`DispatchCtrlAction` 无对应分支，按键无反应 | 已核实 | 3 |
-| 9 | `ctrl+t`（`AppToggleTodos`）、`ctrl+shift+o`（`AppToggleTeammatePreview`）疑似同样空分派 | 待核实 | 3 |
+| 8 | 默认键位表 `meta+p` / `meta+o` 命中 `ChatModelPicker` / `ChatFastMode`，`DispatchCtrlAction` 无对应分支，按键无反应 | 已核实 | 3（已接线） |
+| 9 | `meta+t`（`ChatThinkingToggle`）、`ctrl+t`（`AppToggleTodos`）、`ctrl+shift+o`（`AppToggleTeammatePreview`）有绑定无分派，且无语义对应的命令或面板 | 已核实 | 待定（需先决定语义，见批次 3 判定表） |
 | 10 | 主视图点击链接未接线（仅转录视图分派）；对话框打开期间鼠标事件被吞 | 待核实 | 3 |
 | 11 | 常驻区不显示费用与后台任务计数（费用仅 `/statusline` 模板与 `/cost`） | 待核实 | 3 |
 | 12 | `AppToggleBrief` / `AppToggleTerminal` / `VoicePushToTalk` 等仅声明未绑定 | 待核实 | 3 |
@@ -56,6 +56,8 @@
 | `ReplBridgeDriver` 把 `status=compacting` 路由为 spinner 文案「正在压缩上下文…」，阶段结束清除；显示开关 `JCC_NO_STATUS_MESSAGE` | spinner 行 | ✅ | ⚠️ 开关二值在单测层完成（`Apply_StatusCompacting_FlagOffKeepsVerb_FlagOnShowsAndClears`）；真机只验证到事件链，未在交互终端里目视 spinner 文案 |
 | 重试提示追加失败原因：`Retry.Reason` 压单行并按 `Spinner.MaxReasonChars`（默认 80）截断，空原因不追加 | spinner 行 | ✅ | ✅ `Apply_Retry_EmptyReasonOmitted_MultilineReasonClipped` 等 4 条；⚠️ 需真实请求失败才能在终端触发，未目视 |
 | `BridgeProtocol.SupportedEventTypes` 由 14 项补全为全部 28 项 | 未知事件类型的诊断提示 | ✅ | ✅ `BridgeProtocolTests` 通过 |
+| `ChatModelPicker` / `ChatFastMode` 分派为等价键入 `/model` / `/fast`（`SubmitController.SubmitShortcut` 走 `SubmitCore` 全链） | 默认键位 `meta+p` / `meta+o`（此前表命中但无分派，按键无反应） | ✅ | ✅ 真机 TUI 窗口投递真实按键，修复前后对比见下 |
+| 真机 TUI 驱动器支持 `alt+x`（直写 ESC + 字符，对齐真实终端的 Alt 组合） | `tui_driver.py key alt+p` | ✅ | ✅ 本次验收即其消费点 |
 
 ## 验证记录
 
@@ -108,6 +110,30 @@
 
 原样输出：`.xxx/logs/si-split-before.txt`、`.xxx/logs/si-split-after.txt`、`.xxx/logs/si-final-plain.txt`、`.xxx/logs/si-final-split.txt`；喂入脚本 `.xxx/selftest_input_feed.py`。
 - 未验证路径：真实终端（非管道 stdin）下的目视验收；`Win32ConsoleInputPump` 通道（控制台 API 读取，不经 `RawStdinPump`）未覆盖，其解析器与 `RawStdinPump` 共用同一 `KeyPressParser`。
+
+## 批次 3：键位空分派接线
+
+| 动作 | 默认键 | 判定 | 依据 |
+|---|---|---|---|
+| `ChatModelPicker` | `meta+p` | 已接线 → `/model` | `CommandPickerEngine` 拦截 `/model` 打开选择器 |
+| `ChatFastMode` | `meta+o` | 已接线 → `/fast` | `FastCommand`：「切换快速模式」 |
+| `ChatThinkingToggle` | `meta+t` | 不接 | 没有语义对应的命令（`/thinkback` 是另一功能），不猜 |
+| `AppToggleTodos` | `ctrl+t` | 不接 | TUI 没有待办面板 |
+| `AppToggleTeammatePreview` | `ctrl+shift+o` | 不接 | TUI 没有队友预览面板 |
+| `ChatKillAgents` | `ctrl+x ctrl+k` | 不接 | 未核实引擎侧对应能力 |
+
+验证：
+
+- `NativeTui.Tests` 全量 → `已通过! - 失败: 0，通过: 3498`（新增 `SlashShortcutKeybindingTests` 3 条：绑定即提交等价命令、未绑定不触发）。
+- 真机（`tui_driver.py launch` 独立控制台窗口启动真实 `jcc`，仓库外工作目录；对照：普通字符 `x` 出现在输入框，证明按键送达；修复前 `alt+p` 后输入框无孤立 `p`，证明 ESC+p 被当作 Meta 组合）：
+
+| 按键 | 修复前（批次 3 之前的产物） | 修复后 |
+|---|---|---|
+| `alt+p` | 屏幕不变（仅输入框与页脚） | 对话区 `❯ /model`，下一行 `⎿  命令未执行：未登录 · 更新 DEEPSEEK_API_KEY 后重启 jcchub` |
+| `esc` 后 `alt+o` | 屏幕不变 | 对话区 `❯ /fast`，下一行 `⎿  命令未执行：未登录 · 更新 DEEPSEEK_API_KEY 后重启 jcchub` |
+
+原样屏幕缓冲：`.xxx/logs/tui-b3-before-0.txt`、`tui-b3-before-p.txt`、`tui-b3-before-po.txt`、`tui-b3-after-0.txt`、`tui-b3-after-p.txt`、`tui-b3-after-po.txt`。
+- 覆盖路径：登录门拦截路径已覆盖（当前环境未登录）；登录后 `/model` 打开选择器、`/fast` 实际切换快速模式的路径未验证（需已登录会话）。
 - 覆盖路径说明：成功路径（事件到达、开关两态）已覆盖；`background_task` 无失败分支（纯转发）；蜂群提交被拒分支自检会原样打印并返回 1。
 
 <!-- 🤖 Auto Decision: 蜂群快照在回合结束边界随 PublishSnapshotAsync 一并推送而非另起定时器 / 增加独立请求类型；原因: 两个宿主已在回合 finally 调用该出口，零新增装配，且蜜蜂完成事件会唤醒新回合从而自然刷新；替代方案: ISwarmService 增加 变更事件 由泵订阅（改动契约层且需处理 Actor 线程到 UI 线程的交接，留待批次 3 按需做）；验证: 全仓编译 240 项目通过，泵单测 59/59，真机自检关=0 开=1。 -->

@@ -32,6 +32,10 @@ internal sealed class SubmitController(ReplShell host) {
         host.RestoreStashedInput(stashed);
     }
 
+    /// <summary>键位快捷方式 — 等价于用户键入该斜杠命令并回车：走 <see cref="SubmitCore"/> 全链
+    ///（登录门、忙时排队、命令选择器拦截照常生效），不绕过任何闸门。</summary>
+    public void SubmitShortcut(string command) => SubmitCore(command, command);
+
     public void SubmitCore(string text, string expanded, IReadOnlyDictionary<int, string>? pastedContents = null, bool skipIdleCheck = false, IReadOnlyList<ImageAttachment>? frozenAttachments = null)
     {
         if (!skipIdleCheck && host.ShouldPromptIdleReturn(text)) { host.BeginIdleReturn(text, expanded); return; }

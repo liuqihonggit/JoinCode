@@ -203,6 +203,9 @@ public static class JccFeatureFlags {
     /// <summary>澄清总结附实现路径图（默认启用；挂在 UnifiedClarification 下，关闭只保留统一澄清问答不出图，TASK368）。</summary>
     public static bool ClarificationPathDiagramEnabled => IsEnabled(JccFeatureFlag.ClarificationPathDiagram);
 
+    /// <summary>澄清先查现状、给架构建议、从用法倒推验收并要求回答自明（默认启用；挂在 UnifiedClarification 下，关闭保持 TASK368 契约，TASK369）。</summary>
+    public static bool ClarificationArchitectureAdviceEnabled => IsEnabled(JccFeatureFlag.ClarificationArchitectureAdvice);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

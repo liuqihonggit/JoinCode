@@ -9,6 +9,18 @@ namespace JoinCode.Composition.Tests.Ai;
 public sealed class ClarificationPromptBuilderTests {
     private const string UnifiedEnv = "JCC_UNIFIED_CLARIFICATION";
     private const string DiagramEnv = "JCC_CLARIFICATION_PATH_DIAGRAM";
+    private const string AdviceEnv = "JCC_CLARIFICATION_ARCHITECTURE_ADVICE";
+
+    /// <summary>只切子开关「调研/架构/用法验收/自明」执行并还原（总开关保持默认开）。</summary>
+    private static string WithAdvice(string? advice, Func<string> build) {
+        var previousAdvice = Environment.GetEnvironmentVariable(AdviceEnv);
+        try {
+            Environment.SetEnvironmentVariable(AdviceEnv, advice);
+            return build();
+        } finally {
+            Environment.SetEnvironmentVariable(AdviceEnv, previousAdvice);
+        }
+    }
 
     /// <summary>临时切换开关环境变量执行并还原 — 读取方是 FeatureFlagCatalog（每次实时读 env）。</summary>
     private static string WithFlags(string? unified, string? diagram, Func<string> build) {
@@ -130,6 +142,63 @@ public sealed class ClarificationPromptBuilderTests {
         var prompt = WithFlags(null, null, () => AskClarifyPrompts.SystemPrompt);
 
         prompt.Should().Be(WithFlags(null, null, () => ClarificationPromptBuilder.Build(ClarificationTemplate.Ask)));
+    }
+
+    [Fact]
+    public void Build_Ask_Default_Contains_AdviceSections() {
+        var prompt = WithAdvice(null, () => ClarificationPromptBuilder.Build(ClarificationTemplate.Ask));
+
+        prompt.Should().Contain("【调研与架构建议】");
+        prompt.Should().Contain("【从用法到验收】");
+        prompt.Should().Contain("【回答自明】");
+        prompt.Should().Contain("先查再问");
+        prompt.Should().Contain("分层洋葱模型");
+        prompt.Should().Contain("链式 / 装配式编程");
+        prompt.Should().Contain("YAML 声明式组装零件");
+        prompt.Should().Contain("由用户拍板");
+        prompt.Should().Contain("用户视角的路径");
+        prompt.Should().Contain("每轮 AI 自主真机二值验收");
+        prompt.Should().Contain("关 → 开");
+        prompt.Should().Contain("只跑一侧或只贴结论的，不算验收");
+        prompt.Should().Contain("结论紧跟依据");
+    }
+
+    [Fact]
+    public void Build_GoalSpec_Default_Contains_AdviceSections() {
+        var prompt = WithAdvice(null, () => ClarificationPromptBuilder.Build(ClarificationTemplate.GoalSpec, "降延迟"));
+
+        prompt.Should().Contain("【调研与架构建议】");
+        prompt.Should().Contain("【从用法到验收】");
+        prompt.Should().Contain("【回答自明】");
+        prompt.Should().Contain("每轮 AI 自主真机二值验收");
+    }
+
+    [Fact]
+    public void Build_AdviceOff_Ask_Keeps_Task368Contract_Without_Advice() {
+        var prompt = WithAdvice("0", () => ClarificationPromptBuilder.Build(ClarificationTemplate.Ask));
+
+        prompt.Should().NotContain("【调研与架构建议】", "子开关关闭保持 TASK368 契约");
+        prompt.Should().NotContain("【从用法到验收】");
+        prompt.Should().NotContain("【回答自明】");
+        prompt.Should().Contain("【澄清规则】");
+        prompt.Should().Contain("【实现路径图】");
+        prompt.Should().Contain(ClarificationContract.DoneMarker);
+    }
+
+    [Fact]
+    public void Build_AdviceOff_GoalSpec_Keeps_SixFields_Without_Advice() {
+        var prompt = WithAdvice("0", () => ClarificationPromptBuilder.Build(ClarificationTemplate.GoalSpec));
+
+        prompt.Should().Contain("目标 (Outcome)");
+        prompt.Should().NotContain("【调研与架构建议】");
+        prompt.Should().Contain("输出 JSON");
+    }
+
+    [Fact]
+    public void Build_Advice_Is_Constrained_By_ParentFlag() {
+        var prompt = WithFlags("0", "1", () => WithAdvice("1", () => ClarificationPromptBuilder.Build(ClarificationTemplate.Ask)));
+
+        prompt.Should().Be(AskClarifyPrompts.LegacySystemPrompt, "父开关关闭时新子开关不得生效");
     }
 
     [Fact]

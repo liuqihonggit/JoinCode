@@ -1,8 +1,9 @@
-# TASK371 TUI 功能覆盖盘点与显示交互缺口分批补齐
+# TASK372 TUI 功能覆盖盘点与显示交互缺口分批补齐
 
-- 状态：进行中（批次 1、2、3 与测试基线转绿已完成；台账 9–13 为后续批次）
+- 状态：已完成（批次 1–6 已提交；台账 9 维持「不猜语义不接线」，10–13 已逐一核实并收口）
 - 日期：2026-12-26
-- 范围：`modules/apps/native_tui_host/`、`modules/apps/engine/adapters/BackgroundTaskEventPump.cs`、`modules/apps/engine/adapters/BridgeEventConsumer.cs`、`modules/apps/cli/core/commands/core/BridgeServeCommand.cs`、`native_tui/src/NativeTui.Core/`、`resources/config/feature_flags/flags.yaml`、`native_tui/resources/tui_params.yml`
+- 编号说明：原占用 TASK371，因 w1 的 PR #1175 已先合并 TASK371（全前台执行方案开关与 AB 实验落地）进 main，为避免 main 上出现重号导致 `Verify-TaskNumbering` 红，本台账改为 TASK372（内容不变）。
+- 范围：`modules/apps/native_tui_host/`、`modules/apps/engine/adapters/BackgroundTaskEventPump.cs`、`modules/apps/engine/adapters/BridgeEventConsumer.cs`、`modules/apps/engine/adapters/SessionController.cs`、`modules/apps/engine/bridge/BridgeProtocol.cs`、`modules/abstractions/abstractions_primitives_interfaces/src/IEventConsumer.cs`、`modules/apps/cli/core/commands/core/BridgeServeCommand.cs`、`native_tui/src/NativeTui.Core/`、`native_tui/tests/`、`test/unit/host.tests/`、`resources/config/feature_flags/flags.yaml`、`native_tui/resources/tui_params.yml`
 
 ## 目标
 
@@ -35,12 +36,13 @@
 | 7 | `BridgeProtocol` 未知类型诊断的合法清单只列 14 个（实际 27 个） | 已核实 | 2 |
 | 8 | 默认键位表 `meta+p` / `meta+o` 命中 `ChatModelPicker` / `ChatFastMode`，`DispatchCtrlAction` 无对应分支，按键无反应 | 已核实 | 3（已接线） |
 | 9 | `meta+t`（`ChatThinkingToggle`）、`ctrl+t`（`AppToggleTodos`）、`ctrl+shift+o`（`AppToggleTeammatePreview`）有绑定无分派，且无语义对应的命令或面板 | 已核实 | 待定（需先决定语义，见批次 3 判定表） |
-| 10 | 主视图点击链接未接线（仅转录视图分派）；对话框打开期间鼠标事件被吞 | 待核实 | 3 |
-| 11 | 常驻区不显示费用与后台任务计数（费用仅 `/statusline` 模板与 `/cost`） | 待核实 | 3 |
-| 12 | `AppToggleBrief` / `AppToggleTerminal` / `VoicePushToTalk` 等仅声明未绑定 | 待核实 | 3 |
-| 13 | hook 执行、速率限制、会话状态变化、文件持久化、工具使用摘要有引擎回调但 TUI 未消费 | 待核实 | 3 |
+| 10 | 主视图点击链接未接线（仅转录视图分派）；对话框打开期间鼠标事件被吞 | 已核实（①不成立：主视图点击链接已接线且有测试；②成立，已改为滚轮→↑↓ 路由） | 4（已收口） |
+| 11 | 常驻区不显示费用与后台任务计数（费用仅 `/statusline` 模板与 `/cost`） | 已核实（且 `{cost}` 在 TUI 实际为空串——无数据源；已补 `session_cost` 真源） | 5（已收口） |
+| 12 | `AppToggleBrief` / `AppToggleTerminal` / `VoicePushToTalk` 等仅声明未绑定 | 已核实：默认表不绑（与基准条件键一致）；`AppToggleBrief` 语义=`/brief` 已补分派；另两个无语义对应不接 | 4（已收口） |
+| 13 | hook 执行、速率限制、会话状态变化、文件持久化、工具使用摘要有引擎回调但 TUI 未消费 | 已核实：速率限制与 Hook 三事件已补消费；会话状态/落盘/工具摘要经判定不消费（见批次 6 判定表） | 6（已收口） |
 
 已排除：停止后台任务有 UI 入口（`x` / 后台面板经 `OnStopTask` → `StopBackgroundTask`），非缺口。
+顺带修复：`NativeTui.Host.Tests.SlashCommandSourceTests.Load_GeneratedCatalog_ArgumentValuesFromEngineTruth` 为 main 遗留红测（DSG070 在 `ConfigAction` 新增 `where`/`check` 后断言仍为 4 值），已对齐引擎真值 6 值，见独立 fix 提交。
 
 ## 落地清单（四列验收）
 
@@ -58,6 +60,12 @@
 | `BridgeProtocol.SupportedEventTypes` 由 14 项补全为全部 28 项 | 未知事件类型的诊断提示 | ✅ | ✅ `BridgeProtocolTests` 通过 |
 | `ChatModelPicker` / `ChatFastMode` 分派为等价键入 `/model` / `/fast`（`SubmitController.SubmitShortcut` 走 `SubmitCore` 全链） | 默认键位 `meta+p` / `meta+o`（此前表命中但无分派，按键无反应） | ✅ | ✅ 真机 TUI 窗口投递真实按键，修复前后对比见下 |
 | 真机 TUI 驱动器支持 `alt+x`（直写 ESC + 字符，对齐真实终端的 Alt 组合） | `tui_driver.py key alt+p` | ✅ | ✅ 本次验收即其消费点 |
+| 模态对话框滚轮路由：`MouseController.IsDialogModalOpen` 判定内滚轮合成 `UpArrow`/`DownArrow` 经既有模态按键链（权限/问答/命令确认/模型选择器/导出/快速打开/全局搜索/会话选择器/历史搜索/后台任务选中态，Help 保持主视图滚动） | `MouseController.HandleMouseEvent` | ✅ | ✅ 单测 3 条：模型选择器滚轮移焦点且主视图不滚、权限对话框滚轮移焦点、`PermissionPending_WheelEventsSwallowed` 回归仍绿 |
+| `DispatchCtrlAction` 新增 `AppToggleBrief` → `/brief`（`SubmitShortcut` 全链；用户键位表可绑，默认表仍不绑）；`AppToggleTerminal`/`VoicePushToTalk` 不接 | `KeybindingAction.AppToggleBrief` | ✅ | ✅ `SlashShortcutKeybindingTests` 增 1 theory 分支（alt+b → /brief 上屏提交） |
+| `IEventConsumer` 新增 DIM `OnSessionCost(decimal)` → `SessionController.RecordUsageForSession` 在 `RecordUsage` 后上报 `ICostTracker.GetSessionStatistics(sessionId).TotalCostUsd` | 两侧消费者 `OnSessionCost` 显式实现 → `BridgeEvent.SessionCost`（`session_cost`） | ✅ | ✅ `SessionControllerTests` 新测（Mock `ICostTracker`，验证上报在记账之后）；`InProcessEventConsumerTests`、`BridgeEventConsumerTests`、`BridgeEventExtensionContractTests` 契约锁定 |
+| `ReplBridgeDriver` 路由 `SessionCost` → `FooterState.SessionCostUsd`；`FooterBar` 新增「后台任务 N 个运行中」「费用 $x.xxxx」两行（`FooterState.FormatCost` 与 `/cost` 同口径）；`BackgroundTaskPanel.RunningCount` 每帧由 `RenderController` 同步；`statusline {cost}` 接真源 | 常驻区右列、`/statusline` 模板 | ✅ | ✅ `FooterBarDynamicTests.BackgroundCountAndSessionCost_StackOnSeparateRows`、`ReplBridgeDriverTests.Apply_SessionCost_UpdatesFooterCost`、`SimulatedEngineExtensionTests`（Demo 费用累加） |
+| 桥接事件新增 `rate_limit` / `hook_started` / `hook_progress` / `hook_response`（两侧 DTO 逐字段镜像；`SupportedEventTypes` 28→32 项）；两侧消费者实现 `OnRateLimit`/`OnHookStarted`/`OnHookProgress`/`OnHookResponse` | `SessionController` 既有 Hook/RateLimit 桥接回调 | ✅ | ✅ `RateLimitAndHookCallbacks_EmitEventLines`（JSON 行逐字节）、`RateLimitAndHookCallbacks_EnqueueEvents`、`RateLimitAndHookEvents_SerializeAndRead_Roundtrip` |
+| `ReplBridgeDriver` 路由：`allowed` 静默、`allowed_warning`/`rejected` 入通知槽（含类型与本地 HH:mm 重置）；Hook 开始写 spinner「Hook {event}: {name} 运行中…」，结束清匹配文案，失败/取消入通知槽（含 outcome 与 exit code） | spinner 行、常驻区通知槽 | ✅ | ✅ `Apply_RateLimit_RejectedAndWarning_EnqueueNotification_AllowedSilent`、`Apply_HookStartedThenSuccessResponse_SetsAndClearsSpinner`、`Apply_HookResponseFailure_EnqueuesNotificationWithExitCode` |
 
 ## 验证记录
 
@@ -139,3 +147,49 @@
 <!-- 🤖 Auto Decision: 蜂群快照在回合结束边界随 PublishSnapshotAsync 一并推送而非另起定时器 / 增加独立请求类型；原因: 两个宿主已在回合 finally 调用该出口，零新增装配，且蜜蜂完成事件会唤醒新回合从而自然刷新；替代方案: ISwarmService 增加 变更事件 由泵订阅（改动契约层且需处理 Actor 线程到 UI 线程的交接，留待批次 3 按需做）；验证: 全仓编译 240 项目通过，泵单测 59/59，真机自检关=0 开=1。 -->
 
 <!-- 🤖 Auto Decision: 后台任务断链按回归修复处理、不加开关；原因: 恢复的是被误删的既有契约方法，加开关等于给缺陷留后门；替代方案: 新开关包住 OnBackgroundTask（否决）；验证: 测试项目由编译失败转 43/43，真机接口投递收到 1 条。 -->
+
+## 批次 4：交互遗漏收口（对话框滚轮 + AppToggleBrief）
+
+台账 10 前半核实为「不成立」：`MouseController.HandleMouseEvent` 在 `IsMouseBlocked` 之前先走 `TryDispatchHitTestClick`，其内 `TryDispatchLinkClick` 先于 HitTest（主视图与 inline/视口两态渲染都把链接写入 `FrontBuffer.Links`），既有 `MouseWiringTests.ClickLink_InvokesOpenUrl_AndRespectsClickExpandSwitch` / `ClickInlineCodeFilePath_InvokesOpenFile` 全绿 → 无需改动。后半「对话框打开期间鼠标事件被吞」成立 → 改为对话框内滚轮合成 `UpArrow`/`DownArrow` 经既有模态按键链路由（点击/拖拽仍模态互斥）。
+
+| 项 | 判定 | 依据 |
+|---|---|---|
+| 主视图点击链接 | 已接线（非缺口，台账销账） | `MouseController.TryDispatchHitTestClick` + 既有链接测试 |
+| 对话框内滚轮 | 已接线 | `IsDialogModalOpen` 覆盖权限/问答/命令确认/模型选择器/导出/快速打开/全局搜索/会话选择器/历史搜索/后台任务选中态；帮助面板静态无滚动面保持主视图滚动 |
+| `AppToggleBrief` | 已接线 → `/brief` | `BriefCommand`「切换简要消息模式」语义一致（`SubmitShortcut` 全链） |
+| `AppToggleTerminal` / `VoicePushToTalk` | 不接 | TUI 无终端面板；`/voice` 是开关式语音输入，不等价于按键通话（不猜语义） |
+
+验证：
+
+- `NativeTui.Tests` 全量 → `已通过! - 失败: 0，通过: 3501`（新增 3 条：模型选择器滚轮移焦点且主视图 `ScrollTop` 不变、权限对话框挂起滚轮移动焦点档位、`alt+b` → `/brief`）。
+- 真机：`NativeTui.Demo`（SimulatedEngine）经 `tui_driver.py launch --exe ...` 在真实控制台窗口启动并截图（`.xxx/logs/demo-launch.png`）；本次自动化会话内 `AttachConsole` 返回 err=6，tui_driver 的键鼠注入不可用，滚轮/按键交互未在真机窗口目视，由单测覆盖。登录后选择器/滚轮路径同样依赖已登录会话，未目视。
+
+## 批次 5：常驻区可见性（后台任务计数 + 会话费用）
+
+- 费用真源：`IEventConsumer` 新增 DIM `OnSessionCost(decimal)`（既有实现方零改动）→ `SessionController.RecordUsageForSession` 在 `RecordUsage` 之后读取 `ICostTracker.GetSessionStatistics(_sessionId).TotalCostUsd` 上报（含恢复的会话累计与本回合费用）。
+- 协议：两侧 `BridgeEvent.SessionCost(decimal CostUsd)`（`session_cost`），`SupportedEventTypes` 28 项。
+- 展示：`ReplBridgeDriver` → `FooterState.SessionCostUsd`；`FooterBar` 追加「费用 $x.xxxx」行（`FooterState.FormatCost` 与 `CostCommand.FormatCost` 同口径：≥$0.5 两位小数，否则四位小数）；`statusline {cost}` 由恒空改为真值。
+- 后台任务计数：`BackgroundTaskPanel.RunningCount`（遍历无分配）→ `RenderController` 每帧写 `FooterState.BackgroundRunningCount` → `FooterBar` 追加「后台任务 N 个运行中」行（0 不渲染）。
+- Demo：`SimulatedEngine` 每回合完成在 `token_usage` 后追加 `SessionCost`（每回合 +$0.0123，跨回合累加），Demo 窗口可直接目视费用行。
+
+验证：
+
+- `NativeTui.Tests` → `已通过! - 失败: 0，通过: 3509`；`NativeTui.Host.Tests` → `198/198`；`Host.Tests --filter "BridgeEventConsumer|SessionControllerTests"` → `73/73`。
+- 新增测试：`FooterBarDynamicTests.BackgroundCountAndSessionCost_StackOnSeparateRows`（含 `FormatCost` 边界 0.4999/0.5/1.5）、`ReplBridgeDriverTests.Apply_SessionCost_UpdatesFooterCost`、`BridgeEventExtensionContractTests.SessionCost_SerializeAndRead_Roundtrip`、`InProcessEventConsumerTests.OnSessionCost_EnqueuesSessionCostEvent`、`BridgeEventConsumerTests.OnSessionCost_EmitsSessionCostEventLine`、`SessionControllerTests.StreamResponseAsync_MainAgentPath_EmitsSessionCostAfterRecordingUsage`、`SimulatedEngineExtensionTests.Advance_ToCompletion_EmitsAccumulatedSessionCostBeforeCompleted`。
+- ⚠️ 未目视：Demo 窗口的真实回合费用行渲染（同上，自动化会话内键鼠注入不可用）；`/cost` 与常驻区数值同源（同一 `ICostTracker` 会话累计），但未在真实登录会话中截图对照。
+
+## 批次 6：引擎回调消费（速率限制 + Hook 生命周期）
+
+| 引擎回调 | 判定 | 说明 |
+|---|---|---|
+| `OnRateLimit(status, resetsAt, type)` | 消费 | `rate_limit` 事件；`allowed` 静默，`allowed_warning`/`rejected` 入通知槽（含限制类型与本地 HH:mm 重置时刻） |
+| `OnHookStarted/Progress/Response` | 消费 | `hook_started`/`hook_progress`/`hook_response` 事件；开始写 spinner「Hook {event}: {name} 运行中…」，结束清匹配文案；`outcome != success` 入通知槽（含 outcome 与 exit code）；`hook_progress` 无独立展示面，消费以保事件链完整 |
+| `OnSessionStateChanged` | 不消费 | TUI 回合状态由 `turn_started`/`turn_completed`/`turn_interrupted` 驱动，等价状态机已存在（`IsBusy`），再加一份会双写冲突 |
+| `OnFilesPersisted` | 不消费 | 引擎内部落盘确认，无用户可见价值（当前 TUI 也不展示持久化细节） |
+| `OnToolUseSummary` | 不消费 | 内容为工具名摘要（每回合完成拍发），TUI 已逐条渲染 `tool_call`/`tool_result` 行，上屏只重复 |
+
+验证：
+
+- `NativeTui.Tests` → `已通过! - 失败: 0，通过: 3509`（新增 4 条：3 条 Driver 路由 + 1 条契约 roundtrip）；`NativeTui.Host.Tests` → `198/198`（新增 1 条 InProcess 映射）；`Host.Tests --filter "BridgeEventConsumer|SessionControllerTests"` → `73/73`（新增 1 条 JSON 行逐字节断言）。
+- 协议两侧字段逐字节对齐：`RateLimit(status,resetsAt,rateLimitType)`、`HookStarted(hookId,hookName,hookEvent)`、`HookProgress(...,stdout,stderr)`、`HookResponse(...,output,stdout,stderr,exitCode,outcome)`，`HookId` 取 `Value` 字符串化。
+- ⚠️ 未真机目视：速率限制与 Hook 事件需要真实限流/已配置 hook 的模型回合，当前未登录环境无法触发；链路正确性由两侧消费者映射测试 + Driver 单测覆盖。

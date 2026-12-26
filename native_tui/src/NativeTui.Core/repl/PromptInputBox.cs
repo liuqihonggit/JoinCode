@@ -42,7 +42,18 @@ public sealed class PromptInputBox
         var (cursorVisual, cursorDisplayCol) = LocateVisualCursor(text, visualLines, cursorCol);
         var topLine = FirstVisibleLine(visualLines.Count, Math.Max(1, frame.Height - 2), cursorVisual);
         RenderTextLines(screen, frame, text, visualLines, topLine, promptStyle, promptChar);
-        RenderGhostSuffix(screen, frame, text, visualLines, topLine, ghostSuffix);
+        if (text.Length == 0 && !busy && string.IsNullOrEmpty(ghostSuffix) && frame.Width > PromptWidth + 4)
+        {
+            var placeholder = bashMode
+                ? "输入 Shell 命令，Enter 执行 · Esc 返回"
+                : "输入消息，Enter 发送 · / 命令 · ? 快捷键";
+            var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+            screen.WriteText(frame.Y + 1, frame.X + PromptWidth + 1, placeholder, dim, frame.Right);
+        }
+        else
+        {
+            RenderGhostSuffix(screen, frame, text, visualLines, topLine, ghostSuffix);
+        }
         DrawCursor(screen, frame, visualLines, topLine, cursorVisual, cursorDisplayCol);
     }
 

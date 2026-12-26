@@ -103,9 +103,9 @@ public sealed class MarkdownMessageItem(MarkdownDocument document, ICodeHighligh
         {
             var lineFrame = frame with { Y = row + index, Height = 1 };
             MessageRenderer.RenderMarkdownLine(screen, lineFrame, theme, BodyIndentCols, layout.Lines[index]);
-            if (layout.Highlights[index] is { Spans.Count: > 0 } highlight)
+            if (layout.Highlights[index] is { } highlight)
             {
-                MessageRenderer.ApplyCodeHighlight(screen, lineFrame.Y, frame.X + BodyIndentCols, highlight.Spans);
+                MessageRenderer.ApplyCodeHighlight(screen, lineFrame.Y, frame.X + BodyIndentCols, highlight.Spans, frame.Right, theme.ExpandedBlockBackground);
             }
 
             // DSG043 P3 — 链接区间平移写入（布局行内容列 → Screen 物理列 + BodyIndent 偏移；

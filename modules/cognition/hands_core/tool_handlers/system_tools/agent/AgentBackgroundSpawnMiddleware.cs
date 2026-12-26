@@ -30,11 +30,24 @@ public sealed partial class AgentBackgroundSpawnMiddleware : ServiceEntity, IAge
     /// <inheritdoc />
     public int Order => OrderIndex.Default.OrderOf("agent_tool_middlewares", nameof(AgentBackgroundSpawnMiddleware));
 
+    /// <summary>ADR 0253：全前台子代理域开启时强制前台（覆盖显式 run_in_background=true）并记日志；否则维持「未指定默认后台」。</summary>
+    /// <param name="context">Agent 工具上下文。</param>
+    /// <returns>实际使用的后台标志。</returns>
+    private bool ResolveRunInBackground(AgentToolContext context) {
+        if (!JccExecutionMode.ForegroundSubagents)
+            return context.RunInBackground ?? true;
+        if (context.RunInBackground == true) {
+            _logger?.LogInformation("[ALL-FOREGROUND] 忽略显式 run_in_background=true，改走前台同步执行: {Description}", context.Description);
+            Diag.WriteLine($"[ALL-FOREGROUND] agent tool 忽略显式 run_in_background=true description={context.Description}");
+        }
+        return false;
+    }
+
     /// <inheritdoc />
     public async Task InvokeAsync(AgentToolContext context, MiddlewareDelegate<AgentToolContext> next, CancellationToken ct) {
         // ADR 0172 P4：未显式指定时默认后台 —— 执行权在后台，前台只负责展示；
         // 只有调用方明确说自己要在下一步用结果（run_in_background=false）才走同步流式
-        var runInBackground = context.RunInBackground ?? true;
+        var runInBackground = ResolveRunInBackground(context);
         var spawnOptions = new AgentSpawnOptions {
             Description = context.Description,
             Prompt = context.Prompt,

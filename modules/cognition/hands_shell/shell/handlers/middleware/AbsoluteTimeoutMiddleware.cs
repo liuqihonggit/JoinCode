@@ -64,10 +64,11 @@ public sealed partial class AbsoluteTimeoutMiddleware : ServiceEntity, IShellMid
             var completed = await WaitForActiveBudgetAsync(exec, absoluteTimeout, ct).ConfigureAwait(false);
 
             if (!completed) {
-                if (TryDetach(context)) {
+                // 全前台（ADR 0253）：到期不交权 —— 回退「中断 + 杀进程 + 超时结果」，不返回后台句柄。
+                if (!JccExecutionMode.ForegroundTools && TryDetach(context)) {
                     _logger?.LogInformation("命令到达上限转后台（不杀进程，交主代理决策）: {Seconds}s, {Command}", effectiveSeconds, context.Command);
                 } else {
-                    _logger?.LogWarning("命令到达上限且无法交权，回退中断: {Seconds}s, {Command}", effectiveSeconds, context.Command);
+                    _logger?.LogWarning("命令到达上限且不交权（全前台或无法交权），回退中断: {Seconds}s, {Command}", effectiveSeconds, context.Command);
                     forceCts.Cancel();
                 }
             }

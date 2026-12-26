@@ -17,6 +17,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     private readonly Lazy<MiddlewarePipeline<QueryMiddlewareContext>> _pipeline;
     private readonly Lazy<ToolExecutionPolicy> _executionPolicy;
     private readonly bool _allBackground;
+    private readonly bool _allForegroundTools;
     private readonly TimeSpan _allBackgroundEagerWait;
     private readonly TimeSpan _controlToolBudget;
     private readonly IToolPermissionManager? _permissionManager;
@@ -65,9 +66,12 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             () => NodeManifestLoader.LoadExecutionPolicyWithToolIndexFromResources(),
             LazyThreadSafetyMode.ExecutionAndPublication);
         _allBackground = JccFeatureFlags.AllBackgroundEnabled;
+        _allForegroundTools = JccExecutionMode.ForegroundTools;
         _allBackgroundEagerWait = TimeSpan.FromMilliseconds(Math.Max(0, _config.AllBackgroundEagerWaitMs));
         _controlToolBudget = TimeSpan.FromMilliseconds(Math.Max(100, _config.ControlToolBudgetMs));
-        Diag.WriteLine($"[TOOL-STATE] allBackground={_allBackground} eagerWaitMs={_config.AllBackgroundEagerWaitMs} controlBudgetMs={_config.ControlToolBudgetMs}");
+        Diag.WriteLine($"[TOOL-STATE] allBackground={_allBackground} allForeground={JccExecutionMode.AllForeground} allForegroundTools={_allForegroundTools} allForegroundSubagents={JccExecutionMode.ForegroundSubagents} eagerWaitMs={_config.AllBackgroundEagerWaitMs} controlBudgetMs={_config.ControlToolBudgetMs}");
+        if (JccExecutionMode.AllForeground && _allBackground)
+            Diag.WriteLine("[TOOL-STATE] WARN 全前台与全后台开关同时开启：按 ADR 0253 全前台优先");
     }
 
     /// <summary>

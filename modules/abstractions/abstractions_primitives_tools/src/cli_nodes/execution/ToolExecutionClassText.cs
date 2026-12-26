@@ -60,9 +60,17 @@ public static class ToolExecutionClassText {
     /// <param name="resolution">执行语义解析结果。</param>
     /// <returns>形如 <c>\n执行位：bounded 2m｜…\n重试：…</c>。</returns>
     public static string DescriptionSuffix(ToolExecutionResolution resolution) =>
-        "\n执行位：" + ModelLabel(resolution) + "\n重试：" + RetryLabel(resolution)
+        "\n执行位：" + ModelLabelForCurrentMode(resolution) + "\n重试：" + RetryLabel(resolution)
         + (resolution.Retry == ToolRetryPolicy.Transient ? "\n可控：" + RetryControlHint : string.Empty)
-        + AllBackgroundHint();
+        + ExecutionModeHint();
+
+    /// <summary>按当前执行模式渲染执行位说明：全前台时业务工具不再声称「超时转后台并返回 task_id」（ADR 0253）。</summary>
+    /// <param name="resolution">执行语义解析结果。</param>
+    /// <returns>执行位短句。</returns>
+    private static string ModelLabelForCurrentMode(ToolExecutionResolution resolution) =>
+        JccExecutionMode.ForegroundTools && resolution.Execution is not ToolExecutionClass.Control
+            ? $"本轮全前台｜同步等待并直接返回结果（登记位 {Token(resolution.Execution)} 仅作预期耗时参考，不返回 task_id）"
+            : ModelLabel(resolution);
 
     /// <summary>
     /// 协议控制键速查（DSG066 工具调用协议 v1）— L1/L2/L3 共用同一措辞，避免各工具自说自话。
@@ -95,12 +103,15 @@ public static class ToolExecutionClassText {
     /// <summary>重试次数上限 — 与 <c>ToolTaskRetry.</c> 参数同源（N 动态渲染，避免文案与参数漂移）。</summary>
     private static int RetryMaxAttempts => Math.Max(1, FeatureFlagCatalog.GetInt("ToolTaskRetry.MaxAttempts"));
 
-    /// <summary>全后台模式的启动方式提示 —— 静态执行位只作为等待建议，不改变后台启动事实。</summary>
-    /// <returns>全后台时返回提示；关闭时为空串。</returns>
-    public static string AllBackgroundHint() =>
-        FeatureFlagCatalog.GetBool(JccFeatureFlag.AllBackground)
+    /// <summary>执行方式提示 — 全前台优先（ADR 0253）；全前台关闭时回退全后台提示；都关闭时为空串。</summary>
+    /// <returns>全前台 / 全后台时返回提示；否则为空串。</returns>
+    public static string ExecutionModeHint() {
+        if (JccExecutionMode.ForegroundTools)
+            return "\n启动方式：前台（同步等待并直接返回结果，不返回 task_id）";
+        return FeatureFlagCatalog.GetBool(JccFeatureFlag.AllBackground)
             ? "\n启动方式：后台（先启动；短窗口内完成则直接返回结果，否则返回 task_id；需要结果用 tool_task_wait，不会无限阻塞）"
             : string.Empty;
+    }
 
     /// <summary>把执行语义后缀追加到已有描述，供基础工具和动态 MCP 工具共用。</summary>
     /// <param name="description">原描述，可空。</param>
@@ -118,6 +129,6 @@ public static class ToolExecutionClassText {
         if (string.IsNullOrWhiteSpace(executionLabel))
             return description ?? string.Empty;
         var retryLine = string.IsNullOrWhiteSpace(retryLabel) ? string.Empty : "\n重试：" + retryLabel;
-        return (description ?? string.Empty) + "\n执行位：" + executionLabel + retryLine + AllBackgroundHint();
+        return (description ?? string.Empty) + "\n执行位：" + executionLabel + retryLine + ExecutionModeHint();
     }
 }

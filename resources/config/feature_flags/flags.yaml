@@ -150,6 +150,29 @@ flags:
     fail_safe: true
     group: behavior
     description: 所有业务工具后台启动；控制面 tool_task_* 仍前台；等待用 tool_task_wait
+  - key: AllForeground
+    env: JCC_ALL_FOREGROUND
+    type: bool
+    default: false
+    fail_safe: false
+    group: behavior
+    description: "全前台执行方案总开关（AB 实验臂；开启后模型可见的工具与子代理同步等待并直接返回结果，覆盖 AllBackground，ADR 0253）"
+  - key: AllForegroundTools
+    parent: AllForeground
+    env: JCC_ALL_FOREGROUND_TOOLS
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "全前台-工具域子开关（挂在 AllForeground 下，默认随总开关生效；关闭回退 AllBackground 分流，ADR 0253）"
+  - key: AllForegroundSubagents
+    parent: AllForeground
+    env: JCC_ALL_FOREGROUND_SUBAGENTS
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "全前台-子代理域子开关（挂在 AllForeground 下，默认随总开关生效；关闭回退子代理默认后台，ADR 0253）"
   - key: LongTaskPump
     env: JCC_LONG_TASK_PUMP
     type: bool

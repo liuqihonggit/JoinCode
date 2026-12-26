@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **64** / 阈值 **6** / 参数 **1200** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **67** / 阈值 **6** / 参数 **1200** / TUI 参数 **97**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -49,6 +49,9 @@
 | `DurationConfirm` | true | `JCC_DURATION_CONFIRM` | 时长参数单位防错门卫（ADR 0216，超阈值秒/毫秒二阶段确认；显式 false 才关闭） |
 | `ToolLifecycle` | true | `JCC_TOOL_LIFECYCLE_FSM` | 工具调用生命周期状态机（Declared/前台/托管/终态；关闭回退旧版执行分流） |
 | `AllBackground` | true | `JCC_ALL_BACKGROUND` | 所有业务工具后台启动；控制面 tool_task_* 仍前台；等待用 tool_task_wait |
+| `AllForeground` | false | `JCC_ALL_FOREGROUND` | 全前台执行方案总开关（AB 实验臂；开启后模型可见的工具与子代理同步等待并直接返回结果，覆盖 AllBackground，ADR 0253） |
+| `AllForegroundTools` | true | `JCC_ALL_FOREGROUND_TOOLS` | 全前台-工具域子开关（挂在 AllForeground 下，默认随总开关生效；关闭回退 AllBackground 分流，ADR 0253） |
+| `AllForegroundSubagents` | true | `JCC_ALL_FOREGROUND_SUBAGENTS` | 全前台-子代理域子开关（挂在 AllForeground 下，默认随总开关生效；关闭回退子代理默认后台，ADR 0253） |
 | `LongTaskPump` | true | `JCC_LONG_TASK_PUMP` | 长任务每小时自检泵送；要求诚实汇报、检查主任务偏差、写记忆并回溯历史 |
 | `ToolWatchdog` | true | `JCC_TOOL_WATCHDOG` | 后台任务健康看门狗；超怀疑阈值提示诊断，超升级阈值要求 AI 检查进程/锁/通信/邮箱并决定取消或换工具 |
 | `ToolWatchdogAutoRecovery` | true | `JCC_WATCHDOG_AUTO_RECOVERY` | 看门狗只读任务受限自动恢复（升级态且幂等分类为只读时取消并重启一次；写入/未知类只升级不自动重试） |

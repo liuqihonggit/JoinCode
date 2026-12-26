@@ -32,6 +32,24 @@ public sealed class ShellBackgroundMiddlewareTests {
         cmdContext.Verify(c => c.DisposeAsync(), Times.Once, "注册失败时必须释放上下文，避免进程/输出收集器泄漏");
     }
 
+    /// <summary>全前台（ADR 0253）：run_in_background=true 被忽略，直接走后续前台执行，不注册后台任务。</summary>
+    [Fact]
+    public async Task AllForeground_IgnoresBackgroundFlag_RunsNextWithoutRegistry() {
+        var envName = JoinCode.Abstractions.Configuration.FeatureFlags.FeatureFlagCatalog.Default
+            .Flags[nameof(JoinCode.Abstractions.Configuration.FeatureFlags.JccFeatureFlag.AllForeground)].Env;
+        using var scope = EnvVarScope.Set(envName, "1");
+        var resultTcs = new TaskCompletionSource<SystemActuatorExecutionResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cmdContext = CreateCommandContext(TaskId.From("task-3"), resultTcs.Task);
+        var registry = new Mock<ISystemActuatorRegistry>();
+        await using var sut = new ShellBackgroundMiddleware(registry.Object);
+        var nextCalled = false;
+
+        await sut.InvokeAsync(CreateContext(cmdContext.Object), (_, _) => { nextCalled = true; return Task.CompletedTask; }, CancellationToken.None);
+
+        nextCalled.Should().BeTrue("全前台下 run_in_background 被忽略，应继续走前台执行链");
+        registry.Verify(r => r.RegisterContextAsync(It.IsAny<ISystemActuatorCommandContext>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     private static Mock<ISystemActuatorCommandContext> CreateCommandContext(TaskId taskId, Task<SystemActuatorExecutionResult> resultTask) {
         var cmdContext = new Mock<ISystemActuatorCommandContext>();
         cmdContext.SetupGet(c => c.TaskId).Returns(taskId);

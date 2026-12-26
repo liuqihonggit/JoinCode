@@ -41,7 +41,8 @@ public sealed partial class ShellBackgroundMiddleware : ServiceEntity, IShellMid
 
     /// <inheritdoc />
     public async Task InvokeAsync(ShellPipelineContext context, MiddlewareDelegate<ShellPipelineContext> next, CancellationToken ct) {
-        if (context.Background != true) {
+        // 全前台（ADR 0253）：run_in_background=true 一并忽略，按前台执行返回真实结果。
+        if (context.Background != true || JccExecutionMode.ForegroundTools) {
             await next(context, ct).ConfigureAwait(false);
             return;
         }

@@ -203,4 +203,13 @@ public enum JccFeatureFlag {
 
     /// <summary>澄清先查现状、给架构建议、从用法倒推验收并要求回答自明（<c>JCC_CLARIFICATION_ARCHITECTURE_ADVICE</c>，未设置=启用；挂在 UnifiedClarification 下，关闭保持 TASK368 的统一澄清契约不变，TASK369）。</summary>
     ClarificationArchitectureAdvice,
+
+    /// <summary>全前台执行方案总开关（<c>JCC_ALL_FOREGROUND</c>，默认关闭；与 AllBackground 互为实验臂，开启后模型可见的工具与子代理同步执行并直接返回结果，ADR 0253）。</summary>
+    AllForeground,
+
+    /// <summary>全前台-工具域子开关（<c>JCC_ALL_FOREGROUND_TOOLS</c>，默认启用；挂在 AllForeground 下，关闭回退 AllBackground 分流，ADR 0253）。</summary>
+    AllForegroundTools,
+
+    /// <summary>全前台-子代理域子开关（<c>JCC_ALL_FOREGROUND_SUBAGENTS</c>，默认启用；挂在 AllForeground 下，关闭回退子代理默认后台，ADR 0253）。</summary>
+    AllForegroundSubagents,
 }

@@ -38,7 +38,8 @@ public static class ToolsSection {
         }
 
         items.Add(SectionResources.Block("tools",
-            JccFeatureFlags.AllBackgroundEnabled ? "execution_legend_all_background" : "execution_legend"));
+            JccExecutionMode.ForegroundTools ? "execution_legend_all_foreground"
+            : JccFeatureFlags.AllBackgroundEnabled ? "execution_legend_all_background" : "execution_legend"));
         AddAlwaysRegisteredTools(items, effective.Mcp, policy);
 
         if (mcpIds.Contains("bash")) {

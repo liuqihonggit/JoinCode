@@ -378,6 +378,13 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
                 return;
             }
 
+            // 全前台（ADR 0253）：到期不交权 —— 恢复 ADR 0172 前语义，杀掉进程并让前台拿到失败结果。
+            if (JccExecutionMode.ForegroundTools) {
+                ctx.Kill();
+                ctx._config.Logger?.LogInformation("全前台超时杀进程: 命令: {Command}", ctx._config.Command);
+                return;
+            }
+
             // ADR 0172: 到期只交权，不执刑 —— 进程继续跑，前台立刻拿到句柄，
             // 由主代理决定"继续等 / 追加预算 / 停止"，而不是执行层替它杀掉重跑。
             if (ctx.Detach()) {

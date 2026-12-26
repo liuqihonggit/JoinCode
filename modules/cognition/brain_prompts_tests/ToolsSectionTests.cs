@@ -37,6 +37,20 @@ public sealed class ToolsSectionTests {
         content.Should().Contain("jcc tool call", "进程隔离执行");
     }
 
+    /// <summary>全前台（ADR 0253）：总开关打开时执行图例切到全前台版本，不再出现「万物皆后台」。</summary>
+    [Fact]
+    public void GetContent_AllForeground_SwitchesExecutionLegend() {
+        var envName = JoinCode.Abstractions.Configuration.FeatureFlags.FeatureFlagCatalog.Default
+            .Flags[nameof(JoinCode.Abstractions.Configuration.FeatureFlags.JccFeatureFlag.AllForeground)].Env;
+        using var scope = EnvVarScope.Set(envName, "1");
+
+        var content = ToolsSection.GetContent();
+
+        content.Should().NotBeNull();
+        content.Should().Contain("本次运行采用“全前台”");
+        content.Should().NotContain("本次运行采用“万物皆后台”");
+    }
+
     [Fact]
     public void GetContent_ListsEveryGroupExeWithItsBlurb() {
         var content = ToolsSection.GetContent();

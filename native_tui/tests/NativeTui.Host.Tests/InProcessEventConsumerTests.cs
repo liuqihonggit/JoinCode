@@ -400,6 +400,32 @@ public sealed class InProcessEventConsumerTests
         Assert.Equal(0.0123m, cost.CostUsd);
     }
 
+    /// <summary>速率限制与 Hook 生命周期 — OnRateLimit/OnHookStarted/OnHookProgress/OnHookResponse
+    /// 直传对应内存事件（HookId 取 Value 字符串化；Driver 据此展示限流告警与 Hook 运行中/失败提示）。</summary>
+    [Fact]
+    public void RateLimitAndHookCallbacks_EnqueueEvents()
+    {
+        var consumer = new InProcessEventConsumer();
+        var hookId = HookId.From("hook-1");
+
+        consumer.OnRateLimit("allowed_warning", 1767225600, "five_hour");
+        consumer.OnHookStarted(hookId, "git-guard", "PreToolUse");
+        consumer.OnHookProgress(hookId, "git-guard", "PreToolUse", "checking", null);
+        consumer.OnHookResponse(hookId, "git-guard", "PreToolUse", null, "checking", null, 2, "error");
+
+        var events = consumer.DrainEvents();
+        Assert.Equal(4, events.Count);
+        var rate = Assert.IsType<BridgeEvent.RateLimit>(events[0]);
+        Assert.Equal(("allowed_warning", 1767225600L, "five_hour"), (rate.Status, rate.ResetsAt, rate.RateLimitType));
+        var started = Assert.IsType<BridgeEvent.HookStarted>(events[1]);
+        Assert.Equal(("hook-1", "git-guard", "PreToolUse"), (started.HookId, started.HookName, started.HookEvent));
+        var progress = Assert.IsType<BridgeEvent.HookProgress>(events[2]);
+        Assert.Equal(("checking", (string?)null), (progress.Stdout, progress.Stderr));
+        var response = Assert.IsType<BridgeEvent.HookResponse>(events[3]);
+        Assert.Equal(("hook-1", "git-guard", "PreToolUse", 2, "error"),
+            (response.HookId, response.HookName, response.HookEvent, response.ExitCode, response.Outcome));
+    }
+
     /// <summary>TASK070 C6/DSG046 压缩完成 — OnCompactCompleted 四参直传 CompactCompleted 内存事件
     /// （ReplBridgeDriver 路由 TokenUsageTracker.Reset + 通知上屏；接口同步由引擎侧 IEventConsumer DIM 完成）。</summary>
     [Fact]

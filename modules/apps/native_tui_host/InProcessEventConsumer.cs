@@ -229,6 +229,26 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
         WriteEvent(new BridgeEvent.StatusChanged(status));
     }
 
+    /// <summary>速率限制快照 → RateLimit（IRateLimitTracker 更新；显式实现：DIM 默认实现经类类型调用不可见）。</summary>
+    public void OnRateLimit(string status, long? resetsAt, string? rateLimitType) {
+        WriteEvent(new BridgeEvent.RateLimit(status, resetsAt, rateLimitType));
+    }
+
+    /// <summary>Hook 开始执行 → HookStarted（IHookOrchestrator HookStartedEvent）。</summary>
+    public void OnHookStarted(HookId hookId, string hookName, string hookEvent) {
+        WriteEvent(new BridgeEvent.HookStarted(hookId.Value, hookName, hookEvent));
+    }
+
+    /// <summary>Hook 执行中输出 → HookProgress（HookProgressEvent stdout/stderr 片段）。</summary>
+    public void OnHookProgress(HookId hookId, string hookName, string hookEvent, string? stdout, string? stderr) {
+        WriteEvent(new BridgeEvent.HookProgress(hookId.Value, hookName, hookEvent, stdout, stderr));
+    }
+
+    /// <summary>Hook 执行结束 → HookResponse（HookResponseEvent — output/stdout/stderr/exitCode/outcome 原样透传）。</summary>
+    public void OnHookResponse(HookId hookId, string hookName, string hookEvent, string? output, string? stdout, string? stderr, int? exitCode, string outcome) {
+        WriteEvent(new BridgeEvent.HookResponse(hookId.Value, hookName, hookEvent, output, stdout, stderr, exitCode, outcome));
+    }
+
     /// <summary>会话累计费用 → SessionCost（ICostTracker 权威值 — 每回合记账后上报；
     /// ReplBridgeDriver 路由 FooterState.SessionCostUsd。显式实现：DIM 默认实现经类类型调用不可见 — 先例同上）。</summary>
     public void OnSessionCost(decimal costUsd) {

@@ -79,6 +79,10 @@ public abstract record BridgeRequest
 [JsonDerivedType(typeof(BridgeEvent.Error), "error")]
 [JsonDerivedType(typeof(BridgeEvent.StatusChanged), "status")]
 [JsonDerivedType(typeof(BridgeEvent.SessionCost), "session_cost")]
+[JsonDerivedType(typeof(BridgeEvent.RateLimit), "rate_limit")]
+[JsonDerivedType(typeof(BridgeEvent.HookStarted), "hook_started")]
+[JsonDerivedType(typeof(BridgeEvent.HookProgress), "hook_progress")]
+[JsonDerivedType(typeof(BridgeEvent.HookResponse), "hook_response")]
 public abstract record BridgeEvent
 {
     /// <summary>
@@ -283,6 +287,26 @@ public abstract record BridgeEvent
     /// statusline <c>{cost}</c> 的数据源；与 native_tui 侧 BridgeEvent.SessionCost 逐字段镜像。
     /// </summary>
     public sealed record SessionCost(decimal CostUsd) : BridgeEvent;
+
+    /// <summary>速率限制快照（IRateLimitTracker 更新 — TUI 侧 BridgeEvent.RateLimit 逐字段镜像）。</summary>
+    public sealed record RateLimit(string Status, long? ResetsAt, string? RateLimitType) : BridgeEvent;
+
+    /// <summary>Hook 开始执行（HookStartedEvent — TUI 侧 BridgeEvent.HookStarted 逐字段镜像）。</summary>
+    public sealed record HookStarted(string HookId, string HookName, string HookEvent) : BridgeEvent;
+
+    /// <summary>Hook 执行中输出（HookProgressEvent — TUI 侧 BridgeEvent.HookProgress 逐字段镜像）。</summary>
+    public sealed record HookProgress(string HookId, string HookName, string HookEvent, string? Stdout, string? Stderr) : BridgeEvent;
+
+    /// <summary>Hook 执行结束（HookResponseEvent — TUI 侧 BridgeEvent.HookResponse 逐字段镜像）。</summary>
+    public sealed record HookResponse(
+        string HookId,
+        string HookName,
+        string HookEvent,
+        string? Output,
+        string? Stdout,
+        string? Stderr,
+        int? ExitCode,
+        string Outcome) : BridgeEvent;
 }
 
 /// <summary>

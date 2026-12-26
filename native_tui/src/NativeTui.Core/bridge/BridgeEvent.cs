@@ -37,6 +37,10 @@ namespace NativeTui.Core.Bridge;
 [JsonDerivedType(typeof(Error), "error")]
 [JsonDerivedType(typeof(StatusChanged), "status")]
 [JsonDerivedType(typeof(SessionCost), "session_cost")]
+[JsonDerivedType(typeof(RateLimit), "rate_limit")]
+[JsonDerivedType(typeof(HookStarted), "hook_started")]
+[JsonDerivedType(typeof(HookProgress), "hook_progress")]
+[JsonDerivedType(typeof(HookResponse), "hook_response")]
 public abstract record BridgeEvent
 {
     /// <summary>
@@ -230,6 +234,33 @@ public abstract record BridgeEvent
     /// FooterState.SessionCostUsd（常驻区费用行 + statusline {cost} 数据源）。
     /// </summary>
     public sealed record SessionCost(decimal CostUsd) : BridgeEvent;
+
+    /// <summary>
+    /// 速率限制快照（引擎 IRateLimitTracker 更新 — status: allowed/allowed_warning/rejected；
+    /// ResetsAt 为 Unix 秒，RateLimitType 为 five_hour/seven_day 等）。Driver 对 allowed 静默，
+    /// 其余走通知槽告警（常驻区右列可见）。
+    /// </summary>
+    public sealed record RateLimit(string Status, long? ResetsAt, string? RateLimitType) : BridgeEvent;
+
+    /// <summary>Hook 开始执行（引擎 IHookOrchestrator HookStartedEvent）— Driver 写 spinner 行运行中提示。</summary>
+    public sealed record HookStarted(string HookId, string HookName, string HookEvent) : BridgeEvent;
+
+    /// <summary>Hook 执行中输出（HookProgressEvent stdout/stderr 片段 — TUI 无独立展示面，消费为保事件链完整）。</summary>
+    public sealed record HookProgress(string HookId, string HookName, string HookEvent, string? Stdout, string? Stderr) : BridgeEvent;
+
+    /// <summary>
+    /// Hook 执行结束（HookResponseEvent）— Driver 清 spinner 行提示；outcome 非 success
+    /// （success/error/cancelled）或非零退出码时通知槽告警。
+    /// </summary>
+    public sealed record HookResponse(
+        string HookId,
+        string HookName,
+        string HookEvent,
+        string? Output,
+        string? Stdout,
+        string? Stderr,
+        int? ExitCode,
+        string Outcome) : BridgeEvent;
 }
 
 /// <summary>蜂群单节点状态快照（零引擎依赖 DTO，由宿主投影到 TUI）。</summary>

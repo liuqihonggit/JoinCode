@@ -33,6 +33,61 @@ public sealed class ReplBridgeDriverTests
         Assert.Equal(0.0123m, _view.Footer.SessionCostUsd);
     }
 
+    /// <summary>速率限制 — allowed 静默不入通知槽；rejected/allowed_warning 入通知槽且带类型与重置时刻。</summary>
+    [Fact]
+    public void Apply_RateLimit_RejectedAndWarning_EnqueueNotification_AllowedSilent()
+    {
+        var notifications = new ReplNotifications();
+        notifications.Tick(0);
+        _view.Footer = _view.Footer with { Notifications = notifications };
+
+        _driver.Apply(new BridgeEvent.RateLimit("allowed", 1_767_225_600, "five_hour"));
+        Assert.Null(notifications.Current);
+
+        _driver.Apply(new BridgeEvent.RateLimit("rejected", 1_767_225_600, "five_hour"));
+        Assert.NotNull(notifications.Current);
+        Assert.Contains("速率限制: 请求被限流", notifications.Current);
+        Assert.Contains("five_hour", notifications.Current);
+        Assert.Contains("重置", notifications.Current);
+    }
+
+    /// <summary>Hook 生命周期 — started 写 spinner 行运行中提示；success 响应清空且不告警。</summary>
+    [Fact]
+    public void Apply_HookStartedThenSuccessResponse_SetsAndClearsSpinner()
+    {
+        var notifications = new ReplNotifications();
+        notifications.Tick(0);
+        _view.Footer = _view.Footer with { Notifications = notifications };
+
+        _driver.Apply(new BridgeEvent.HookStarted("hook-1", "git-guard", "PreToolUse"));
+        Assert.Equal("Hook PreToolUse: git-guard 运行中…", _spinner.Message);
+
+        _driver.Apply(new BridgeEvent.HookProgress("hook-1", "git-guard", "PreToolUse", "checking", null));
+        Assert.Equal("Hook PreToolUse: git-guard 运行中…", _spinner.Message);
+
+        _driver.Apply(new BridgeEvent.HookResponse("hook-1", "git-guard", "PreToolUse", null, null, null, 0, "success"));
+        Assert.Equal(string.Empty, _spinner.Message);
+        Assert.Null(notifications.Current);
+    }
+
+    /// <summary>Hook 失败 — 清 spinner 提示并入通知槽告警（含 outcome 与 exit code）。</summary>
+    [Fact]
+    public void Apply_HookResponseFailure_EnqueuesNotificationWithExitCode()
+    {
+        var notifications = new ReplNotifications();
+        notifications.Tick(0);
+        _view.Footer = _view.Footer with { Notifications = notifications };
+
+        _driver.Apply(new BridgeEvent.HookStarted("hook-2", "lint", "PostToolUse"));
+        _driver.Apply(new BridgeEvent.HookResponse("hook-2", "lint", "PostToolUse", null, "", "boom", 2, "error"));
+
+        Assert.Equal(string.Empty, _spinner.Message);
+        Assert.NotNull(notifications.Current);
+        Assert.Contains("Hook lint 执行未成功", notifications.Current);
+        Assert.Contains("error", notifications.Current);
+        Assert.Contains("exit 2", notifications.Current);
+    }
+
     [Fact]
     public void Apply_SessionInfo_UpdatesBannerWithEngineData()
     {

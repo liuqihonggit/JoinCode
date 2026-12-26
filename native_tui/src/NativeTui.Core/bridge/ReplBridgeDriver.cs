@@ -226,6 +226,18 @@ public sealed class ReplBridgeDriver
                 // 会话累计费用（ICostTracker 权威值）→ 常驻区费用行 + statusline {cost} 数据源
                 _deps.View.Footer = _deps.View.Footer with { SessionCostUsd = costUsd };
                 return true;
+            case BridgeEvent.RateLimit(var status, var resetsAt, var rateLimitType):
+                ApplyRateLimit(status, resetsAt, rateLimitType);
+                return true;
+            case BridgeEvent.HookStarted(_, var hookName, var hookEvent):
+                ApplyHookStarted(hookName, hookEvent);
+                return true;
+            case BridgeEvent.HookProgress:
+                // stdout/stderr 片段无独立展示面（spinner 行已表达「Hook 运行中」）— 消费为保事件链完整
+                return true;
+            case BridgeEvent.HookResponse(_, var hookName, var hookEvent, _, _, _, var exitCode, var outcome):
+                ApplyHookResponse(hookName, hookEvent, exitCode, outcome);
+                return true;
             default:
                 return false;
         }
@@ -592,6 +604,45 @@ public sealed class ReplBridgeDriver
         _deps.View.Footer.Notifications?.Enqueue(
             $"上下文已压缩（{messagesSummarized} 条摘要，{originalTokens:N0} → {compressedTokens:N0}）",
             NotificationPriority.High);
+    }
+
+    /// <summary>Hook 运行中 spinner 文案（确定性 — HookResponse 按同式匹配清空，防误清并行重试/压缩提示）。</summary>
+    private static string HookRunningMessage(string hookName, string hookEvent) => $"Hook {hookEvent}: {hookName} 运行中…";
+
+    /// <summary>Hook 开始 — spinner 行显示运行中提示（后续重试/压缩等事件可覆盖；HookResponse 同式匹配清空）。</summary>
+    private void ApplyHookStarted(string hookName, string hookEvent)
+    {
+        _deps.Spinner.Message = HookRunningMessage(hookName, hookEvent);
+    }
+
+    /// <summary>Hook 结束 — 清匹配的运行中提示；outcome 非 success（error/cancelled）时通知槽告警（含退出码）。</summary>
+    private void ApplyHookResponse(string hookName, string hookEvent, int? exitCode, string outcome)
+    {
+        var running = HookRunningMessage(hookName, hookEvent);
+        if (_deps.Spinner.Message == running)
+            _deps.Spinner.Message = string.Empty;
+        if (!string.Equals(outcome, "success", StringComparison.OrdinalIgnoreCase))
+        {
+            var suffix = exitCode is { } code ? $"（exit {code}）" : string.Empty;
+            _deps.View.Footer.Notifications?.Enqueue($"Hook {hookName} 执行未成功: {outcome}{suffix}", NotificationPriority.High);
+        }
+    }
+
+    /// <summary>速率限制 — allowed 静默；allowed_warning/rejected 走通知槽（含限制类型与本地 HH:mm 重置时刻）。</summary>
+    private void ApplyRateLimit(string status, long? resetsAt, string? rateLimitType)
+    {
+        if (string.Equals(status, "allowed", StringComparison.OrdinalIgnoreCase))
+            return;
+        var headline = string.Equals(status, "rejected", StringComparison.OrdinalIgnoreCase)
+            ? "速率限制: 请求被限流"
+            : "速率限制警告: 剩余额度不足";
+        var detail = new List<string>();
+        if (!string.IsNullOrWhiteSpace(rateLimitType))
+            detail.Add(rateLimitType);
+        if (resetsAt is { } unix && unix > 0)
+            detail.Add($"{DateTimeOffset.FromUnixTimeSeconds(unix).LocalDateTime:HH:mm} 重置");
+        var text = headline + (detail.Count > 0 ? $"（{string.Join(" · ", detail)}）" : string.Empty);
+        _deps.View.Footer.Notifications?.Enqueue(text, NotificationPriority.High);
     }
 
     /// <summary>应用会话握手：banner 换引擎真实数据（模型 null → "当前模型未设置"；供应商 null → 空，banner 退化无前缀）

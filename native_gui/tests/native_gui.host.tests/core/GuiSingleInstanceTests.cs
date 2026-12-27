@@ -1,7 +1,7 @@
 namespace JoinCode.Gui.Tests.Hosting;
 
 /// <summary>
-/// 桌面主程序单实例门（TASK374）：重复启动必须唤起已运行实例并退出，首实例释放后才允许新实例接管。
+/// 桌面主程序单实例门（TASK375）：重复启动必须唤起已运行实例并退出，首实例释放后才允许新实例接管。
 /// </summary>
 public sealed class GuiSingleInstanceTests {
     [Fact]

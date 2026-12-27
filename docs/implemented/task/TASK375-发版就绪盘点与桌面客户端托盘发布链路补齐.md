@@ -1,4 +1,4 @@
-# TASK374 发版就绪盘点与桌面客户端托盘/发布链路补齐
+# TASK375 发版就绪盘点与桌面客户端托盘/发布链路补齐
 
 <!-- TASK-STATUS
 status: completed
@@ -69,7 +69,8 @@ modules/apps/cli/core/commands/core/HubLaunchCoordinator.cs  移出（归档）
 .github/workflows/release.yml                                build_gui + 合并下载 + GUI 冒烟 + zip + 上传
 build/publish.ps1                                            Step 2c + 缺件检查
 README.md / docs/manual.md                                   下载即用 + GUI 说明
-docs/README.md                                               计数同步
+docs/README.md                                               计数同步（231 → 232）
+non_deliverables_tools/architecture/baseline.json           重冻结（main #1176 新增跨域引用 472 → 473）
 ```
 
 ## 4. 验收记录（原样输出）
@@ -114,3 +115,5 @@ jcc-gui.exe --dsh-smoke → [dsh-smoke] PASS                          (exit=0)
 <!-- 🤖 Auto Decision: HubLaunchCoordinator 从 CLI 项目迁入 engine 而不是在 GUI 复制一份 / 原因: 查找 jcchub、稳定副本物化、健康探测约 400 行，复制会双源漂移 / 替代方案: GUI 新进程跑 CLI exe 拉 Hub（错误处理另写且多一层进程）；验证: 干净数据目录真机自动拉起 jcchub + engine attached -->
 <!-- 🤖 Auto Decision: AssemblyName 由 NativeGui.Host 改 jcc-gui / 原因: 发布资产与双入口命名一致（jcc / jcc-gui）且 --version 同口径 / 替代方案: 发布时改名拷贝（exe 内部名与日志仍是 NativeGui.Host）；验证: 全仓构建 240 项目、Host.Tests 70/70、Core.Tests 438、AOT publish --version -->
 <!-- 🤖 Auto Decision: Release 另发整套 JoinCode-<version>-win-x64.zip / 原因: AOT 产物仍带 onnxruntime、Skia、tree-sitter 等原生库，单发 exe 在干净机不自包含 / 替代方案: 逐个资产全上传（文件多且漏一个就残）；验证: 本地 AOT publish 目录实查（GUI 137MB exe + 原生库） -->
+<!-- 🤖 Auto Decision: 重冻结 architecture/baseline.json 而不是手改 JSON 或加 allowlist / 原因: main 上 #1176 的 NativeTui.Host → NativeTui.Highlighting 引用合法且已合入，PR 门禁 JCC12002 472→473 变红；按 README 用 -Mode Baseline 重冻结，域对无新增，仅 apiProjects 多 NativeTui.Highlighting 与计数 +1 / 替代方案: 手改 JSON（README 禁止）；allowlist 只作临时例外 / 验证: ArchitectureGate -Mode Validate PASS，快照差异仅 1 条 apiProject 与计数 +1；另将本任务 TASK374→TASK375，避开 main #1178 已占用的 TASK374 编号 -->
+

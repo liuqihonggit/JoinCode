@@ -495,7 +495,7 @@
 
 | 工程 | 角色 | 说明 |
 |---|---|---|
-| [`NativeGui.Host`](../../native_gui/apps/NativeGui.Host/NativeGui.Host.csproj) | 可执行入口 | NativeGui 宿主 — WebView2 + Avalonia 表现层 + JccChatSession 引擎装配（ADR 0145；协议核心在 NativeGui.Core） |
+| [`NativeGui.Host`](../../native_gui/apps/NativeGui.Host/NativeGui.Host.csproj) | 可执行入口 | JoinCode 桌面客户端 — WebView2 + Avalonia 表现层 + JccChatSession 引擎装配（ADR 0145；协议核心在 NativeGui.Core） |
 | [`NativeGui.Core`](../../native_gui/src/NativeGui.Core/NativeGui.Core.csproj) | 库 | NativeGui 协议核心 — DSH web_host 协议层/hosting 契约/persistence/theming 数据面（ADR 0145，纯 net10.0 零 Avalonia/WebView2 依赖） |
 | [`NativeGui.Core.Tests`](../../native_gui/tests/native_gui.core.tests/NativeGui.Core.Tests.csproj) | 测试 | NativeGui 协议核心测试（ADR 0145 B3）：web_host/webview/persistence/hosting 契约 — 纯 net10.0 零 Avalonia，ubuntu CI 可跑 |
 | [`NativeGui.Host.Tests`](../../native_gui/tests/native_gui.host.tests/NativeGui.Host.Tests.csproj) | 测试 | — |

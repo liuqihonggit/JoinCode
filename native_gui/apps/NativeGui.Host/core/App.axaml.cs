@@ -4,6 +4,11 @@ namespace JoinCode.Gui;
 /// Avalonia 应用入口定义。
 /// </summary>
 public sealed partial class App : Application {
+    private GuiTrayController? _tray;
+
+    /// <summary>桌面主程序单实例门（Program 抢锁后挂这里；App 负责监听重复启动的唤起信号）。</summary>
+    internal static GuiSingleInstance? SingleInstance { get; set; }
+
     /// <summary>初始化应用</summary>
     public override void Initialize() {
         App.LogDiag("[App] Initialize begin");
@@ -31,9 +36,18 @@ public sealed partial class App : Application {
                 App.LogDiag("[App] WebUiWindow(smoke) created");
             } else {
                 // DSH 前端整体托管（ADR 0143）— 默认路径：回环 HTTP/WS 宿主 + WebView2
-                desktop.MainWindow = new DshWebUiWindow(ResolveWebViewProfile());
+                var window = new DshWebUiWindow(ResolveWebViewProfile());
+                desktop.MainWindow = window;
+                // 托盘常驻：默认 OnLastWindowClose 会在窗口隐藏到托盘时直接退出，改为显式 Shutdown（托盘菜单「退出」）。
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                _tray = GuiTrayController.Attach(window, desktop);
+                SingleInstance?.Listen(() => Dispatcher.UIThread.Post(() => _tray?.ShowMainWindow()));
                 App.LogDiag("[App] DshWebUiWindow created");
             }
+            desktop.Exit += (_, _) => {
+                _tray?.Dispose();
+                _tray = null;
+            };
         }
 
         base.OnFrameworkInitializationCompleted();

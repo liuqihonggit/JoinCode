@@ -9,6 +9,16 @@ public sealed class UpdateStartupCheckTests {
         DownloadUrl = "http://test/jcc.exe",
         Sha256 = "abc",
         SizeBytes = 10,
+        BundleUrl = "http://test/JoinCode-999.0.0-win-x64.zip",
+        BundleSha256 = "abc",
+        BundleSizeBytes = 10,
+    };
+
+    private static readonly UpdateManifestEntry LegacyEntry = new() {
+        Version = "999.0.0",
+        DownloadUrl = "http://test/jcc.exe",
+        Sha256 = "abc",
+        SizeBytes = 10,
     };
 
     [Fact]
@@ -97,26 +107,53 @@ public sealed class UpdateStartupCheckTests {
     }
 
     [Fact]
-    public async Task RunAsync_UpdateAvailable_AutoUpdateTrue_DownloadsAndApplies() {
+    public async Task RunAsync_UpdateAvailable_AutoUpdateTrue_DownloadsBundleAndWritesPending() {
         var fs = TestFileSystem.Current;
         await ConfigLoader.SaveSettingsJsonAsync(new SettingsJson {
             Update = new UpdateSourceConfig { AutoUpdate = true },
         }, fs);
         var upgrade = new Mock<IUpgradeService>();
         upgrade.Setup(u => u.GetUpdateEntryAsync(It.IsAny<CancellationToken>())).ReturnsAsync(NewerEntry);
-        upgrade.Setup(u => u.DownloadUpdateAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(UpdateResult.Succeeded(downloadedPath: "/test/jcc.exe.new", requiresRestart: false));
-        upgrade.Setup(u => u.ApplyUpdateAsync("/test/jcc.exe.new", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(UpdateResult.Succeeded(requiresRestart: true));
+        upgrade.Setup(u => u.DownloadBundleAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UpdateResult.Succeeded(downloadedPath: "/test/JoinCode-999.0.0-win-x64.zip", requiresRestart: false));
 
+        var pendingPath = "/test/pending-update-auto.json";
         var outcome = await UpdateStartupCheck.RunAsync(fs, upgrade.Object, now: DateTimeOffset.UtcNow,
-            stateFilePath: "/test/update-state-auto.json");
+            stateFilePath: "/test/update-state-auto.json", pendingStateFilePath: pendingPath);
 
         outcome.Checked.Should().BeTrue();
         outcome.UpdateAvailable.Should().BeTrue();
         outcome.AutoUpdated.Should().BeTrue();
-        outcome.Message.Should().Contain("999.0.0");
-        upgrade.Verify(u => u.ApplyUpdateAsync("/test/jcc.exe.new", It.IsAny<CancellationToken>()), Times.Once);
+        outcome.Message.Should().Contain("999.0.0").And.Contain("下次启动");
+        fs.FileExists(pendingPath).Should().BeTrue("自动更新下载整包后必须写入待安装标记，下次启动才能拉起更新器");
+        var pending = await PendingUpdateBootstrap.LoadAsync(fs, pendingPath);
+        pending.Should().NotBeNull();
+        pending!.ZipPath.Should().Be("/test/JoinCode-999.0.0-win-x64.zip");
+        upgrade.Verify(u => u.DownloadBundleAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>?>(), It.IsAny<CancellationToken>()), Times.Once);
+        upgrade.Verify(u => u.DownloadUpdateAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>?>(), It.IsAny<CancellationToken>()), Times.Never);
+        upgrade.Verify(u => u.ApplyUpdateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "整包更新不允许主进程自己替换文件（jcc-gui.exe 会被 jcc.exe 覆盖）");
+    }
+
+    [Fact]
+    public async Task RunAsync_UpdateAvailable_AutoUpdateTrue_LegacyManifestWithoutBundle_NoticesOnly() {
+        var fs = TestFileSystem.Current;
+        await ConfigLoader.SaveSettingsJsonAsync(new SettingsJson {
+            Update = new UpdateSourceConfig { AutoUpdate = true },
+        }, fs);
+        var upgrade = new Mock<IUpgradeService>();
+        upgrade.Setup(u => u.GetUpdateEntryAsync(It.IsAny<CancellationToken>())).ReturnsAsync(LegacyEntry);
+
+        var outcome = await UpdateStartupCheck.RunAsync(fs, upgrade.Object, now: DateTimeOffset.UtcNow,
+            stateFilePath: "/test/update-state-auto-legacy.json", pendingStateFilePath: "/test/pending-update-legacy.json");
+
+        outcome.Checked.Should().BeTrue();
+        outcome.UpdateAvailable.Should().BeTrue();
+        outcome.AutoUpdated.Should().BeFalse();
+        outcome.Message.Should().Contain("999.0.0").And.Contain("/upgrade");
+        upgrade.Verify(u => u.DownloadBundleAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>?>(), It.IsAny<CancellationToken>()), Times.Never,
+            "旧清单没有 bundleUrl 时不能退回单文件替换，只能提示");
+        upgrade.Verify(u => u.ApplyUpdateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

@@ -129,6 +129,61 @@ public sealed class UpdateFlowE2ETests {
         }
     }
 
+    [Fact]
+    public async Task DownloadBundle_RelativeUrlFromManifest_DownloadsAndVerifiesSha() {
+        await using var fs = new IO.FileSystem.PhysicalFileSystem();
+        var bundleContent = "fake bundle zip content for e2e test"u8.ToArray();
+        var sha256 = await ComputeSha256Async(bundleContent);
+        var contentRoot = fs.CombinePath(Path.GetTempPath(), $"update_e2e_{Guid.NewGuid():N}");
+        var server = UpdateServer.Create(fs, port: 0, contentRoot: contentRoot);
+        var releaseDir = fs.CombinePath(contentRoot, "releases", "999.0.0");
+        fs.CreateDirectory(releaseDir);
+        await fs.WriteAllBytesAsync(fs.CombinePath(releaseDir, "JoinCode-999.0.0-win-x64.zip"), bundleContent);
+        var manifestJson = JsonSerializer.Serialize(new UpdateManifest {
+            LatestVersion = "999.0.0",
+            Releases = [
+                new UpdateManifestEntry {
+                    Version = "999.0.0",
+                    DownloadUrl = "releases/999.0.0/jcc.exe",
+                    Sha256 = sha256,
+                    SizeBytes = bundleContent.Length,
+                    BundleUrl = "releases/999.0.0/JoinCode-999.0.0-win-x64.zip",
+                    BundleSha256 = sha256,
+                    BundleSizeBytes = bundleContent.Length,
+                },
+            ],
+        }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+        await fs.WriteAllTextAsync(fs.CombinePath(contentRoot, "manifest.json"), manifestJson);
+
+        try {
+            await server.StartAsync();
+            await Task.Delay(500);
+
+            using var httpClient = new HttpClient();
+            var config = new UpdateSourceConfig { ManifestUrl = $"{server.Url}/manifest.json" };
+            var updateSource = new StaticFileUpdateSource(httpClient, config.GetManifestUrl());
+            await using var service = new UpgradeService(httpClient, fs, updateSource: updateSource, updateSourceConfig: config);
+
+            var entry = await service.GetUpdateEntryAsync();
+            entry.Should().NotBeNull();
+            entry!.BundleUrl.Should().Be("releases/999.0.0/JoinCode-999.0.0-win-x64.zip");
+            entry.BundleSha256.Should().Be(sha256);
+
+            var result = await service.DownloadBundleAsync(entry);
+            result.Success.Should().BeTrue(result.ErrorMessage ?? "no error");
+            result.DownloadedPath.Should().NotBeNull();
+            result.DownloadedPath!.Should().EndWith("JoinCode-999.0.0-win-x64.zip");
+            var downloaded = await fs.ReadAllBytesAsync(result.DownloadedPath!);
+            downloaded.Should().Equal(bundleContent);
+
+            if (result.DownloadedPath is not null && fs.FileExists(result.DownloadedPath))
+                fs.DeleteFile(result.DownloadedPath);
+        } finally {
+            await server.StopAsync();
+            if (fs.DirectoryExists(contentRoot)) fs.DeleteDirectory(contentRoot, true);
+        }
+    }
+
     private static async Task<string> ComputeSha256Async(byte[] data) {
         using var sha256 = SHA256.Create();
         var hash = await sha256.ComputeHashAsync(new MemoryStream(data));

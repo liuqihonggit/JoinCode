@@ -11,6 +11,7 @@
 | [JoinCode.Engine](engine/JoinCode.Engine.csproj) | 应用入口 |
 | [NativeTui.Host](native_tui_host/NativeTui.Host.csproj) | 应用入口 |
 | [Sdk](sdk/Sdk.csproj) |  |
+| [JccUpdate](updater/JccUpdate.csproj) |  |
 <!-- END MODULE PROJECTS -->
 
 ## 用法

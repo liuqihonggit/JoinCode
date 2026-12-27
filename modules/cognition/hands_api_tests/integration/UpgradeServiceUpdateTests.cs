@@ -241,6 +241,24 @@ public sealed class UpgradeServiceUpdateTests {
         result.ErrorMessage.Should().Contain("不存在");
     }
 
+    [Fact]
+    public async Task ApplyUpdateAsync_NonCliHost_RefusesSingleExeReplacement() {
+        await using var service = new UpgradeService(_httpClient, _fs);
+        var dir = _fs.CombinePath(Path.GetTempPath(), $"upgrade_guard_{Guid.NewGuid():N}");
+        _fs.CreateDirectory(dir);
+        var fakeNew = _fs.CombinePath(dir, "jcc.exe.new");
+        await _fs.WriteAllTextAsync(fakeNew, "new exe content");
+        try {
+            var result = await service.ApplyUpdateAsync(fakeNew);
+
+            result.Success.Should().BeFalse("测试宿主不是 jcc.exe：单文件替换必须被拒绝，否则 GUI 宿主会被 jcc.exe 覆盖");
+            result.ErrorMessage.Should().Contain("单文件替换仅支持 jcc.exe");
+            _fs.FileExists(fakeNew).Should().BeTrue("拒绝时不得改动任何文件");
+        } finally {
+            _fs.DeleteDirectory(dir, true);
+        }
+    }
+
     private static async Task<string> ComputeSha256Async(byte[] data) {
         using var sha256 = SHA256.Create();
         var hash = await sha256.ComputeHashAsync(new MemoryStream(data));

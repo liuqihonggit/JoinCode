@@ -24,6 +24,9 @@ public sealed class UpgradeCommandTest {
         SizeBytes = sizeBytes,
         DownloadUrl = "https://example.com/download/jcc.exe",
         Sha256 = "a1b2c3",
+        BundleUrl = "https://example.com/download/JoinCode-2.0.0-win-x64.zip",
+        BundleSha256 = "d4e5f6",
+        BundleSizeBytes = sizeBytes,
     };
 
     [Fact]
@@ -114,7 +117,7 @@ public sealed class UpgradeCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("无可用更新或未配置更新源");
-        upgrade.Verify(u => u.DownloadUpdateAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>>(), It.IsAny<CancellationToken>()), Times.Never);
+        upgrade.Verify(u => u.DownloadBundleAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -122,13 +125,13 @@ public sealed class UpgradeCommandTest {
         var (cmd, upgrade, context) = Arrange(arguments: "download");
         upgrade.Setup(u => u.GetUpdateEntryAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(CreateEntry(sizeBytes: 2 * 1024 * 1024));
-        upgrade.Setup(u => u.DownloadUpdateAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UpdateResult { Success = true, DownloadedPath = "/tmp/jcc-2.0.0.exe" });
+        upgrade.Setup(u => u.DownloadBundleAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UpdateResult { Success = true, DownloadedPath = "/tmp/JoinCode-2.0.0-win-x64.zip" });
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("发现更新: 1.0.0 → 2.0.0 (2.0 MB)");
-        output.Should().Contain("下载完成: /tmp/jcc-2.0.0.exe");
+        output.Should().Contain("下载完成: /tmp/JoinCode-2.0.0-win-x64.zip");
         output.Should().Contain("SHA256 校验通过");
         output.Should().Contain("使用 /upgrade apply 安装更新");
     }
@@ -138,7 +141,7 @@ public sealed class UpgradeCommandTest {
         var (cmd, upgrade, context) = Arrange(arguments: "download");
         upgrade.Setup(u => u.GetUpdateEntryAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(CreateEntry());
-        upgrade.Setup(u => u.DownloadUpdateAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>>(), It.IsAny<CancellationToken>()))
+        upgrade.Setup(u => u.DownloadBundleAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new UpdateResult { Success = false, ErrorMessage = "checksum mismatch" });
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
@@ -147,35 +150,66 @@ public sealed class UpgradeCommandTest {
     }
 
     [Fact]
-    public async Task Execute_ApplySuccess_AnnouncesRestartRequirement() {
+    public async Task Execute_ApplySuccess_LaunchesUpdaterAndRequestsExit() {
         var (cmd, upgrade, context) = Arrange(arguments: "apply");
         upgrade.Setup(u => u.GetUpdateEntryAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(CreateEntry());
-        upgrade.Setup(u => u.DownloadUpdateAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UpdateResult { Success = true, DownloadedPath = "/tmp/jcc-2.0.0.exe" });
-        upgrade.Setup(u => u.ApplyUpdateAsync("/tmp/jcc-2.0.0.exe", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UpdateResult { Success = true, DownloadedPath = "/tmp/jcc-2.0.0.exe" });
+        upgrade.Setup(u => u.DownloadBundleAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UpdateResult { Success = true, DownloadedPath = "/tmp/JoinCode-2.0.0-win-x64.zip" });
+        upgrade.Setup(u => u.StartUpdaterAsync("/tmp/JoinCode-2.0.0-win-x64.zip", It.IsAny<UpdateManifestEntry>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UpdateResult { Success = true, DownloadedPath = "/tmp/JoinCode-2.0.0-win-x64.zip", RequiresRestart = true });
 
-        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
-        output.Should().Contain("下载完成，正在安装...");
-        output.Should().Contain("更新安装成功! 请重启 jcc 生效");
-        upgrade.Verify(u => u.ApplyUpdateAsync("/tmp/jcc-2.0.0.exe", It.IsAny<CancellationToken>()), Times.Once);
+        output.Should().Contain("正在下载完整更新包...");
+        output.Should().Contain("更新器已启动");
+        result.ShouldContinue.Should().BeFalse("拉起更新器后宿主必须退出（Exit）才能让更新器替换文件并重启");
+        upgrade.Verify(u => u.StartUpdaterAsync("/tmp/JoinCode-2.0.0-win-x64.zip", It.IsAny<UpdateManifestEntry>(), It.IsAny<CancellationToken>()), Times.Once);
+        upgrade.Verify(u => u.ApplyUpdateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public async Task Execute_ApplyFailure_ShowsInstallError() {
+    public async Task Execute_ApplyUpdaterStartFailure_StaysRunning() {
         var (cmd, upgrade, context) = Arrange(arguments: "apply");
         upgrade.Setup(u => u.GetUpdateEntryAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(CreateEntry());
-        upgrade.Setup(u => u.DownloadUpdateAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UpdateResult { Success = true, DownloadedPath = "/tmp/jcc-2.0.0.exe" });
-        upgrade.Setup(u => u.ApplyUpdateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UpdateResult { Success = false, ErrorMessage = "permission denied" });
+        upgrade.Setup(u => u.DownloadBundleAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UpdateResult { Success = true, DownloadedPath = "/tmp/JoinCode-2.0.0-win-x64.zip" });
+        upgrade.Setup(u => u.StartUpdaterAsync(It.IsAny<string>(), It.IsAny<UpdateManifestEntry>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UpdateResult { Success = false, ErrorMessage = "jcc-update.exe missing" });
 
-        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
-        output.Should().Contain("安装失败: permission denied");
+        output.Should().Contain("启动更新器失败: jcc-update.exe missing");
+        result.ShouldContinue.Should().BeTrue("更新器没起来时不能退出，否则用户失去宿主");
+    }
+
+    [Fact]
+    public async Task Execute_ApplyDownloadFailure_StaysRunning() {
+        var (cmd, upgrade, context) = Arrange(arguments: "apply");
+        upgrade.Setup(u => u.GetUpdateEntryAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateEntry());
+        upgrade.Setup(u => u.DownloadBundleAsync(It.IsAny<UpdateManifestEntry>(), It.IsAny<IProgress<UpdateDownloadProgress>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UpdateResult { Success = false, ErrorMessage = "network down" });
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("下载失败: network down");
+        result.ShouldContinue.Should().BeTrue();
+        upgrade.Verify(u => u.StartUpdaterAsync(It.IsAny<string>(), It.IsAny<UpdateManifestEntry>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Execute_ApplyLegacyManifestWithoutBundle_GuidesToReleasePage() {
+        var (cmd, upgrade, context) = Arrange(arguments: "apply");
+        upgrade.Setup(u => u.GetUpdateEntryAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UpdateManifestEntry { Version = "2.0.0", DownloadUrl = "jcc.exe", Sha256 = "a", SizeBytes = 1 });
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未提供整包更新信息");
+        result.ShouldContinue.Should().BeTrue();
+        upgrade.Verify(u => u.StartUpdaterAsync(It.IsAny<string>(), It.IsAny<UpdateManifestEntry>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

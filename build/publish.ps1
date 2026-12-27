@@ -16,6 +16,7 @@ $mainProject = "$rootDir\modules\apps\cli\JoinCode.csproj"
 $hubProject = "$rootDir\modules\services\hub\Hub.csproj"
 $perceptionDaemonProject = "$rootDir\modules\services\perception_daemon\PerceptionDaemon.csproj"
 $guiProject = "$rootDir\native_gui\apps\NativeGui.Host\NativeGui.Host.csproj"
+$updaterProject = "$rootDir\modules\apps\updater\JccUpdate.csproj"
 
 if (-not (Test-Path $mainProject)) {
     Write-Host "找不到主项目: $mainProject" -ForegroundColor Red
@@ -117,6 +118,24 @@ if ($Runtime -eq "win-x64") {
     Write-Host "=== Step 2c: skip jcc-gui (Windows x64 only, Runtime=$Runtime) ===" -ForegroundColor Yellow
 }
 
+if ($Runtime.StartsWith("win-")) {
+    Write-Host "=== Step 2d: Publish jcc-update (NativeAOT 自更新器, 与 jcc 同目录) ===" -ForegroundColor Cyan
+    $updaterArgs = @(
+        $updaterProject,
+        "-c", "Release",
+        "-r", $Runtime,
+        "-o", $OutputDir,
+        "--nologo"
+    ) + $commonPublishProps
+    if ($cpuArg) { $updaterArgs += $cpuArg }
+    & dotnet publish @updaterArgs
+
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "FAILED: publish jcc-update" -ForegroundColor Red
+        exit 1
+    }
+}
+
 Write-Host "=== Step 3: Clean debug artifacts ===" -ForegroundColor Cyan
 $removedCount = 0
 Get-ChildItem $OutputDir -Include "*.pdb","*.xml" -Recurse | ForEach-Object {
@@ -174,6 +193,19 @@ if ($Runtime -eq "win-x64") {
         Write-Host "  jcc-gui : $guiExePath ($guiSizeMB MB)" -ForegroundColor Green
     } else {
         Write-Host "  ERROR: jcc-gui not found at $guiExePath — 该包缺少桌面客户端（右下角托盘常驻窗口）" -ForegroundColor Red
+        $allOk = $false
+    }
+}
+
+if ($Runtime.StartsWith("win-")) {
+    $updaterExeName = "jcc-update.exe"
+    $updaterExePath = Join-Path $OutputDir $updaterExeName
+    if (Test-Path $updaterExePath) {
+        $updaterInfo = Get-Item $updaterExePath
+        $updaterSizeMB = [math]::Round($updaterInfo.Length / 1MB, 2)
+        Write-Host "  jcc-update : $updaterExePath ($updaterSizeMB MB)" -ForegroundColor Green
+    } else {
+        Write-Host "  ERROR: jcc-update not found at $updaterExePath — 该包缺少自更新器（/upgrade apply 无法安装整包）" -ForegroundColor Red
         $allOk = $false
     }
 }

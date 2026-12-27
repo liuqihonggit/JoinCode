@@ -9,6 +9,15 @@ public sealed partial class App : Application {
     /// <summary>桌面主程序单实例门（Program 抢锁后挂这里；App 负责监听重复启动的唤起信号）。</summary>
     internal static GuiSingleInstance? SingleInstance { get; set; }
 
+    /// <summary>桌面生命周期（RequestExit 用：/exit、/upgrade apply 拉起更新器后退出主进程）。</summary>
+    private static IClassicDesktopStyleApplicationLifetime? s_desktop;
+
+    /// <summary>请求结束桌面进程（由 UI 线程调用；窗口按 ApplicationShutdown 放行、托盘随 Exit 释放）。</summary>
+    internal static void RequestExit() {
+        App.LogDiag("[App] exit requested");
+        s_desktop?.Shutdown();
+    }
+
     /// <summary>初始化应用</summary>
     public override void Initialize() {
         App.LogDiag("[App] Initialize begin");
@@ -28,6 +37,7 @@ public sealed partial class App : Application {
         };
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) {
+            s_desktop = desktop;
             var args = Environment.GetCommandLineArgs();
             if (args.Contains("--webui-smoke")) {
                 // 自研 WebUI 冒烟（ADR 0138 遗留对照路径，file:// + chrome.webview 桥）
@@ -45,6 +55,7 @@ public sealed partial class App : Application {
                 App.LogDiag("[App] DshWebUiWindow created");
             }
             desktop.Exit += (_, _) => {
+                s_desktop = null;
                 _tray?.Dispose();
                 _tray = null;
             };

@@ -91,6 +91,7 @@ public static class UpdateStartupCheck {
     /// <param name="upgrade">升级服务</param>
     /// <param name="now">当前时间覆盖（测试用；null = 系统 UTC 时间）</param>
     /// <param name="stateFilePath">状态文件路径覆盖（测试用；null = ~/.jcc/update-check.json）</param>
+    /// <param name="pendingStateFilePath">待安装标记路径覆盖（测试用；null = &lt;exeDir&gt;/.update/pending-update.json）</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>检查结果（含面向用户的提示文案）</returns>
     public static async Task<UpdateCheckOutcome> RunAsync(
@@ -98,6 +99,7 @@ public static class UpdateStartupCheck {
         IUpgradeService upgrade,
         DateTimeOffset? now = null,
         string? stateFilePath = null,
+        string? pendingStateFilePath = null,
         CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(fs);
         ArgumentNullException.ThrowIfNull(upgrade);
@@ -111,9 +113,18 @@ public static class UpdateStartupCheck {
         var timestamp = now ?? DateTimeOffset.UtcNow;
         if (!IsDue(state?.LastCheckedAt, timestamp, config.CheckIntervalHours)) return UpdateCheckOutcome.Skipped();
 
-        var outcome = await CheckAndMaybeApplyAsync(upgrade, config, ct).ConfigureAwait(false);
+        var pendingPath = pendingStateFilePath ?? GetDefaultPendingPath(fs);
+        var outcome = await CheckAndMaybeApplyAsync(fs, upgrade, config, pendingPath, ct).ConfigureAwait(false);
         await SaveStateAsync(fs, path, new UpdateCheckState { LastCheckedAt = timestamp }, ct).ConfigureAwait(false);
         return outcome;
+    }
+
+    private static string GetDefaultPendingPath(IFileSystem fs) {
+        var processPath = Environment.ProcessPath;
+        var exeDir = string.IsNullOrEmpty(processPath)
+            ? AppContext.BaseDirectory
+            : Path.GetDirectoryName(processPath) ?? AppContext.BaseDirectory;
+        return PendingUpdateBootstrap.GetPendingPath(fs, exeDir);
     }
 
     /// <summary>
@@ -135,7 +146,7 @@ public static class UpdateStartupCheck {
         fs.CombinePath(AppDataConstants.Paths.JccDirectory, StateFileName);
 
     private static async Task<UpdateCheckOutcome> CheckAndMaybeApplyAsync(
-        IUpgradeService upgrade, UpdateSourceConfig config, CancellationToken ct) {
+        IFileSystem fs, IUpgradeService upgrade, UpdateSourceConfig config, string pendingPath, CancellationToken ct) {
         using var checkCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         checkCts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("UpdateStartupCheck.CheckTimeoutMs"));
 
@@ -146,21 +157,23 @@ public static class UpdateStartupCheck {
             return UpdateCheckOutcome.Skipped();
         }
         if (entry is null) return new UpdateCheckOutcome { Checked = true };
-        if (!config.AutoUpdate) {
+        // 旧清单没有整包信息时不走自动更新：单文件替换只覆盖 jcc.exe，会把 GUI/原生库留在旧版（ADR 0254）
+        var hasBundle = !string.IsNullOrWhiteSpace(entry.BundleUrl) && !string.IsNullOrWhiteSpace(entry.BundleSha256);
+        if (!config.AutoUpdate || !hasBundle) {
             return new UpdateCheckOutcome {
                 Checked = true, UpdateAvailable = true, LatestVersion = entry.Version,
                 Message = $"发现新版本 {entry.Version} — 运行 /upgrade 更新",
             };
         }
-        return await DownloadAndApplyAsync(upgrade, entry, ct).ConfigureAwait(false);
+        return await DownloadBundleForNextStartAsync(fs, upgrade, entry, pendingPath, ct).ConfigureAwait(false);
     }
 
-    private static async Task<UpdateCheckOutcome> DownloadAndApplyAsync(
-        IUpgradeService upgrade, UpdateManifestEntry entry, CancellationToken ct) {
+    private static async Task<UpdateCheckOutcome> DownloadBundleForNextStartAsync(
+        IFileSystem fs, IUpgradeService upgrade, UpdateManifestEntry entry, string pendingPath, CancellationToken ct) {
         using var downloadCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         downloadCts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("UpdateStartupCheck.DownloadTimeoutMs"));
 
-        var downloaded = await upgrade.DownloadUpdateAsync(entry, null, downloadCts.Token).ConfigureAwait(false);
+        var downloaded = await upgrade.DownloadBundleAsync(entry, null, downloadCts.Token).ConfigureAwait(false);
         if (!downloaded.Success || downloaded.DownloadedPath is null) {
             return new UpdateCheckOutcome {
                 Checked = true, UpdateAvailable = true, LatestVersion = entry.Version,
@@ -168,17 +181,22 @@ public static class UpdateStartupCheck {
             };
         }
 
-        var applied = await upgrade.ApplyUpdateAsync(downloaded.DownloadedPath, downloadCts.Token).ConfigureAwait(false);
-        if (!applied.Success) {
+        try {
+            await PendingUpdateBootstrap.SaveAsync(fs, pendingPath, new PendingUpdateState {
+                Version = entry.Version,
+                ZipPath = downloaded.DownloadedPath,
+                Sha256 = entry.BundleSha256 ?? "",
+            }, ct).ConfigureAwait(false);
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
             return new UpdateCheckOutcome {
                 Checked = true, UpdateAvailable = true, LatestVersion = entry.Version,
-                Message = $"新版本 {entry.Version} 下载完成但安装失败: {applied.ErrorMessage}",
+                Message = $"新版本 {entry.Version} 下载完成但写入待安装标记失败: {ex.Message}",
             };
         }
 
         return new UpdateCheckOutcome {
             Checked = true, UpdateAvailable = true, LatestVersion = entry.Version, AutoUpdated = true,
-            Message = $"已自动更新到 v{entry.Version}，重启 jcc 后生效",
+            Message = $"新版本 {entry.Version} 已下载，下次启动将自动完成更新（或运行 /upgrade apply 立即重启更新）",
         };
     }
 

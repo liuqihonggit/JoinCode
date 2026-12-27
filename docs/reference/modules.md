@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 生成，**不要手改**；改数据源后运行 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 重新生成（CI 校验是否过期）。
 
 > 数据源：`modules/*/README.md` 标题（定位）+ 各 `*.csproj` 的 `<Description>` / `<OutputType>` / `<ProjectReference>`（依赖域）+ `resources/config/feature_flags/params-*.yaml`（参数目录）。
-> 共 **18 个域 / 232 个工程**；改 csproj/目录结构后重跑 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py`。
+> 共 **18 个域 / 233 个工程**；改 csproj/目录结构后重跑 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py`。
 > 找代码：先按域定位责任，再按工程表的 `<Description>` 下钻；域内完整项目清单见对应 `README.md`。
 
 ## 域总览
@@ -11,7 +11,7 @@
 | 域 | 定位 | 工程数（生产 / 测试） | 可执行入口 | 依赖域 | 参数目录 |
 |---|---|---|---|---|---|
 | [`abstractions`](#domain-abstractions) | 抽象接口+基础设施+异步原语 | 49（46 / 3） | — | `collections`、`generators`、`llm` | [params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml)（306 项） |
-| [`apps`](#domain-apps) | 应用入口(CLI+GUI+TUI+SDK) | 4（4 / 0） | `JoinCode` | `abstractions`、`cognition`、`composition`、`generators`、`guard`、`llm`、`mcp`、`native_tui`、`perception`、`persistence`、`plugins`、`services`、`storage`、`tools` | [params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml)（87 项） |
+| [`apps`](#domain-apps) | 应用入口(CLI+GUI+TUI+SDK) | 5（5 / 0） | `JoinCode`、`JccUpdate` | `abstractions`、`cognition`、`composition`、`generators`、`guard`、`llm`、`mcp`、`native_tui`、`perception`、`persistence`、`plugins`、`services`、`storage`、`tools` | [params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml)（87 项） |
 | [`async_primitives`](#domain-async_primitives) | 传输实现层 | 2（1 / 1） | — | `abstractions` | [params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml)（71 项） |
 | [`cognition`](#domain-cognition) | 认知核心(提示词+大脑+工具手) | 28（20 / 8） | — | `abstractions`、`generators`、`guard`、`mcp`、`services`、`storage` | [params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（212 项） |
 | [`collections`](#domain-collections) | 纯数据结构功能域 | 2（1 / 1） | — | — | — |
@@ -103,7 +103,7 @@
 ## apps
 
 - **定位**：应用入口(CLI+GUI+TUI+SDK)
-- **可执行入口**：`JoinCode`
+- **可执行入口**：`JoinCode`、`JccUpdate`
 - **依赖域**：`abstractions`、`cognition`、`composition`、`generators`、`guard`、`llm`、`mcp`、`native_tui`、`perception`、`persistence`、`plugins`、`services`、`storage`、`tools`
 - **参数目录**：[params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml)（87 项）
 - **项目清单**：[`modules/apps/README.md`](../../modules/apps/README.md)
@@ -114,6 +114,7 @@
 | [`JoinCode.Engine`](../../apps/engine/JoinCode.Engine.csproj) | 库 | JoinCode 引擎库 — 会话/回合驱动/协议层（ADR 0143：GUI/TUI/CLI 多宿主共享，协议层唯一数据源） |
 | [`NativeTui.Host`](../../apps/native_tui_host/NativeTui.Host.csproj) | 库 | NativeTui 宿主 — 进程内直连 jcc 引擎（ADR 0143 阶段二：IEventConsumer 事件直喂 ReplView，零协议税） |
 | [`Sdk`](../../apps/sdk/Sdk.csproj) | 库 | JoinCode SDK 聚合包 — 一行代码启动通用编程智能体 |
+| [`JccUpdate`](../../apps/updater/JccUpdate.csproj) | 可执行入口 | JoinCode 自更新器 — 等待主程序退出后按整包 zip 校验替换安装目录并重启宿主（ADR 0254） |
 
 <a id="domain-async_primitives"></a>
 

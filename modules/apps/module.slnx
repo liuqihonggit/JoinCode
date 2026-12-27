@@ -3,4 +3,5 @@
   <Project Path="engine/JoinCode.Engine.csproj" />
   <Project Path="native_tui_host/NativeTui.Host.csproj" />
   <Project Path="sdk/Sdk.csproj" />
+  <Project Path="updater/JccUpdate.csproj" />
 </Solution>

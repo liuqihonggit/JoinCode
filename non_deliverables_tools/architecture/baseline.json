@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "generated": "2026-12-27T23:12:02+08:00",
+  "generated": "2026-12-28T04:29:41+08:00",
   "repoRoot": ".",
-  "projectCount": 275,
-  "edgeCount": 1059,
-  "codeEdgeCount": 1059,
-  "prodEdgeCount": 723,
-  "prodCrossEdgeCount": 473,
+  "projectCount": 276,
+  "edgeCount": 1061,
+  "codeEdgeCount": 1061,
+  "prodEdgeCount": 725,
+  "prodCrossEdgeCount": 475,
   "contracts": {
     "expected": 18,
     "valid": 18,
@@ -164,7 +164,7 @@
   },
   "ruleCounts": {
     "JCC12001": 0,
-    "JCC12002": 473,
+    "JCC12002": 475,
     "JCC12003": 0,
     "JCC12004": 0,
     "JCC12005": 0,
@@ -176,7 +176,7 @@
   "ruleCountsByDomain": {
     "JCC12002": {
       "abstractions": 12,
-      "apps": 42,
+      "apps": 44,
       "async_primitives": 3,
       "cognition": 87,
       "composition": 43,
@@ -270,11 +270,11 @@
   "hubBudget": [
     {
       "Project": "modules/abstractions/abstractions/Abstractions.csproj",
-      "InDegree": 91
+      "InDegree": 92
     },
     {
       "Project": "modules/abstractions/infrastructure/Infrastructure.csproj",
-      "InDegree": 54
+      "InDegree": 55
     },
     {
       "Project": "modules/abstractions/hands/Abstractions.Hands.csproj",

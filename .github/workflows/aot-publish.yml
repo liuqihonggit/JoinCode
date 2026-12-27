@@ -123,6 +123,8 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit 1 }
             dotnet publish 'modules/services/perception_daemon/PerceptionDaemon.csproj' @props
             if ($LASTEXITCODE -ne 0) { exit 1 }
+            dotnet publish 'modules/apps/updater/JccUpdate.csproj' @props
+            if ($LASTEXITCODE -ne 0) { exit 1 }
           }
           Get-ChildItem $out -Include '*.pdb', '*.xml' -Recurse | Remove-Item -Force
 
@@ -161,6 +163,9 @@ jobs:
           if ($env:WITH_HUB -eq 'true' -and -not (Test-Path (Join-Path $dir 'jccperception.exe'))) {
             Write-Error "缺少 jccperception.exe"; exit 1
           }
+          if ($env:WITH_HUB -eq 'true' -and -not (Test-Path (Join-Path $dir 'jcc-update.exe'))) {
+            Write-Error "缺少 jcc-update.exe"; exit 1
+          }
           $verOut = & $exe --version 2>&1 | Out-String
           Write-Host $verOut
           if ($LASTEXITCODE -ne 0) { Write-Error "$($env:VERIFY_EXE) --version 退出码 $LASTEXITCODE"; exit 1 }
@@ -175,6 +180,21 @@ jobs:
             Write-Host "[OK] $($env:VERIFY_EXE) --version 与 tag 吻合: 实际=$actual tag=$expected"
           } else {
             Write-Host "[OK] release payload verified (no expected version)"
+          }
+          if ($env:WITH_HUB -eq 'true') {
+            $updaterExe = Join-Path $dir 'jcc-update.exe'
+            $updaterOut = & $updaterExe --version 2>&1 | Out-String
+            Write-Host $updaterOut
+            if ($LASTEXITCODE -ne 0) { Write-Error "jcc-update.exe --version 退出码 $LASTEXITCODE"; exit 1 }
+            if ($env:EXPECTED_VERSION) {
+              $um = [regex]::Match($updaterOut, 'JoinCode v(\d+\.\d+\.\d+(?:\.\d+)?)')
+              if (-not $um.Success) { Write-Error "无法从 jcc-update.exe --version 解析版本号: $updaterOut"; exit 1 }
+              $uActual = $um.Groups[1].Value
+              if ($uActual -ne $env:EXPECTED_VERSION -and $uActual -ne "$($env:EXPECTED_VERSION).0") {
+                Write-Error "版本错位：jcc-update.exe --version=$uActual ≠ tag=$($env:EXPECTED_VERSION)"; exit 1
+              }
+              Write-Host "[OK] jcc-update.exe --version 与 tag 吻合: 实际=$uActual tag=$($env:EXPECTED_VERSION)"
+            }
           }
 
       # G7 (TASK097): AOT/RTR 产物启动验证 — 证明 NativeAOT 下节点继承链、G4 metadata、

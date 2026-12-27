@@ -10,7 +10,7 @@
 |---|---|---|
 | [`Verify-AdrNumbering.py`](../../non_deliverables_tools/scripts/Verify-AdrNumbering.py) | ADR 编号唯一性门禁 — 新 ADR 从 0193 起单一递增，禁止并发 PR 复用同一编号。 | `ci-architecture.yml` |
 | [`Verify-AnalyzerGuidance.py`](../../non_deliverables_tools/scripts/Verify-AnalyzerGuidance.py) | AI 引导式诊断契约审计（ADR 0207）。 | `ci-architecture.yml` |
-| [`Verify-AnalyzerRuleIds.py`](../../non_deliverables_tools/scripts/Verify-AnalyzerRuleIds.py) | 扫描 [AnalyzerRule] 的 Id 唯一性与号段占用。 | —（本地） |
+| [`Verify-AnalyzerRuleIds.py`](../../non_deliverables_tools/scripts/Verify-AnalyzerRuleIds.py) | 扫描 [AnalyzerRule] 的 Id 唯一性与号段占用。 | `ci-architecture.yml` |
 | [`Verify-AtomicFileSingleWriter.py`](../../non_deliverables_tools/scripts/Verify-AtomicFileSingleWriter.py) | 原子文件写入门禁：租约 + 临时文件 + rename 只允许存在于 AtomicFile.cs。 | `ci-unit-tests.yml` |
 | [`Verify-BackgroundPerceptionFlow.py`](../../non_deliverables_tools/scripts/Verify-BackgroundPerceptionFlow.py) | DSG078 §9 万物皆后台感知真机验收（本地 SSE mock + 真实 jcc.exe）。 | —（本地） |
 | [`Verify-BuildCoverage.py`](../../non_deliverables_tools/scripts/Verify-BuildCoverage.py) | 构建覆盖门禁（ADR 0210）。 | `ci-architecture.yml` |
@@ -22,7 +22,7 @@
 | [`Verify-DocMetadata.py`](../../non_deliverables_tools/scripts/Verify-DocMetadata.py) | 文书三要素与时效门禁 — 根因/触发条件/有效期登记对账（JCC-A 条例第三十七、三十三、四十一条）。 | `ci-architecture.yml` |
 | [`Verify-EnvCatalog.py`](../../non_deliverables_tools/scripts/Verify-EnvCatalog.py) | 环境变量语义词典门禁 — ADR 0213 组织层扩展。 | `ci-unit-tests.yml` |
 | [`Verify-ErrorCatalog.py`](../../non_deliverables_tools/scripts/Verify-ErrorCatalog.py) | 运行时错误词典门禁 — ADR 0213 组织层扩展。 | `ci-unit-tests.yml` |
-| [`Verify-ExecutionToolRegistry.py`](../../non_deliverables_tools/scripts/Verify-ExecutionToolRegistry.py) | 执行工具治理注册表门禁 — ADR 0213。 | —（本地） |
+| [`Verify-ExecutionToolRegistry.py`](../../non_deliverables_tools/scripts/Verify-ExecutionToolRegistry.py) | 执行工具治理注册表门禁 — ADR 0213。 | `ci-architecture.yml` |
 | [`Verify-ExplicitOrder.py`](../../non_deliverables_tools/scripts/Verify-ExplicitOrder.py) | 真机校验「显式顺序表」是否生效 — 启动 jcc 比对实际装配顺序与 YAML 声明。 | `ci-unit-tests.yml` |
 | [`Verify-FailFastConsumers.py`](../../non_deliverables_tools/scripts/Verify-FailFastConsumers.py) | TASK100 S10 / §25.7 D6 — 锁住「实例型消费点必须显式开启 failFastOnMissing」。 | `ci-unit-tests.yml` |
 | [`Verify-FastRunnerSubset.py`](../../non_deliverables_tools/scripts/Verify-FastRunnerSubset.py) | 校验 fastrunner 用例集是正式测试集的子集（ADR 0186）。 | `ci-unit-tests.yml` |
@@ -54,8 +54,8 @@
 | [`Verify-SlashCommandPolicies.py`](../../non_deliverables_tools/scripts/Verify-SlashCommandPolicies.py) | 斜杠命令源码与生成物/权限策略对账 — ADR 0168「有参无权/有权无参编译期拦截」。 | `ci-unit-tests.yml` |
 | [`Verify-StyleGate.py`](../../non_deliverables_tools/scripts/Verify-StyleGate.py) | 风格门禁 — 全仓风格统一检查（TASK099 B7）。 | `ci-daily-main-verify.yml` |
 | [`Verify-TaskNumbering.py`](../../non_deliverables_tools/scripts/Verify-TaskNumbering.py) | TASK 编号唯一性门禁 — 防止任务文档重号复发。 | `ci-unit-tests.yml` |
-| [`Verify-ToolExecutionPolicy.py`](../../non_deliverables_tools/scripts/Verify-ToolExecutionPolicy.py) | 执行语义注册表门禁 — 把 node.yaml 的真实工具清单与 tool_execution.yaml 对齐（ADR 0173）。 | —（本地） |
+| [`Verify-ToolExecutionPolicy.py`](../../non_deliverables_tools/scripts/Verify-ToolExecutionPolicy.py) | 执行语义注册表门禁 — 把 node.yaml 的真实工具清单与 tool_execution.yaml 对齐（ADR 0173）。 | `ci-architecture.yml` |
 | [`Verify-ToolGroupNodes.py`](../../non_deliverables_tools/scripts/Verify-ToolGroupNodes.py) | 工具组三方一致性门禁 + profile 工具面对账表。 | `ci-unit-tests.yml` |
 | [`Verify-ToolParamNames.py`](../../non_deliverables_tools/scripts/Verify-ToolParamNames.py) | 真机验证：独立工具 exe 的参数名归一化与宿主路径一致。 | `ci-unit-tests.yml` |
 | [`Verify-ToolSurface.py`](../../non_deliverables_tools/scripts/Verify-ToolSurface.py) | 工具与命令表面四表对账（TASK168 S1）。 | `ci-unit-tests.yml` |
-| [`Verify-WarningSuppression.py`](../../non_deliverables_tools/scripts/Verify-WarningSuppression.py) | 警告抑制审计：三层载体（NoWarn / pragma / SuppressMessage）分类 + 分级建议。 | —（本地） |
+| [`Verify-WarningSuppression.py`](../../non_deliverables_tools/scripts/Verify-WarningSuppression.py) | 警告抑制审计：三层载体（NoWarn / pragma / SuppressMessage）分类 + 分级建议。 | `ci-architecture.yml` |

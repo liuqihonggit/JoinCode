@@ -125,9 +125,26 @@ jobs:
       measure_startup: false
       retention_days: 7
 
+  # 桌面客户端（jcc-gui.exe，系统托盘常驻）：与 jcc 同版本同提交 AOT 构建，发布资产不遗漏 GUI。
+  build_gui:
+    name: Build jcc-gui (reusable AOT)
+    needs: preflight
+    uses: ./.github/workflows/aot-publish.yml
+    with:
+      project_path: native_gui/apps/NativeGui.Host/NativeGui.Host.csproj
+      project_name: jccgui-aot
+      artifact_name: jccgui-aot-release
+      mode: aot
+      version: ${{ needs.preflight.outputs.version }}
+      with_hub: false
+      verify: release
+      verify_exe: jcc-gui.exe
+      measure_startup: false
+      retention_days: 7
+
   publish:
     name: Publish GitHub Release
-    needs: [preflight, build]
+    needs: [preflight, build, build_gui]
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -138,7 +155,23 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: jcc-aot-release
-          path: publish/win-x64
+          path: publish/jcc-aot
+
+      - name: Download built GUI payload
+        uses: actions/download-artifact@v7
+        with:
+          name: jccgui-aot-release
+          path: publish/jccgui-aot
+
+      - name: Merge payloads (jcc + GUI + native libraries)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path 'publish/win-x64' | Out-Null
+          Copy-Item -Path 'publish/jcc-aot/*' -Destination 'publish/win-x64' -Recurse -Force
+          Copy-Item -Path 'publish/jccgui-aot/*' -Destination 'publish/win-x64' -Recurse -Force
+          $count = (Get-ChildItem 'publish/win-x64' -Recurse -File).Count
+          Write-Host "[OK] merged payload files=$count"
 
       - name: Generate manifest.json
         shell: pwsh
@@ -152,6 +185,7 @@ jobs:
           $tag = $env:TAG
           $exe = 'publish/win-x64/jcc.exe'
           if (-not (Test-Path $exe)) { Write-Error "缺少 $exe"; exit 1 }
+          if (-not (Test-Path 'publish/win-x64/jcc-gui.exe')) { Write-Error '缺少 jcc-gui.exe'; exit 1 }
           if (-not (Test-Path 'publish/win-x64/jcchub.exe')) { Write-Error '缺少 jcchub.exe'; exit 1 }
           if (-not (Test-Path 'publish/win-x64/jccperception.exe')) { Write-Error '缺少 jccperception.exe'; exit 1 }
           $sha256 = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -178,6 +212,24 @@ jobs:
           if ($parsed.releases[0].sha256 -ne $sha256) { Write-Error 'manifest sha256 校验失败'; exit 1 }
           Write-Host "sha256=$sha256 sizeBytes=$sizeBytes"
 
+      - name: Verify GUI payload and bundle win-x64 zip
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $gui = 'publish/win-x64/jcc-gui.exe'
+          if (-not (Test-Path $gui)) { Write-Error "缺少 $gui"; exit 1 }
+          $smokeOut = & $gui --dsh-smoke 2>&1 | Out-String
+          Write-Host $smokeOut
+          if ($LASTEXITCODE -ne 0 -or $smokeOut -notmatch '\[dsh-smoke\] PASS') {
+            Write-Error "jcc-gui --dsh-smoke 未通过（exit=$LASTEXITCODE）"; exit 1
+          }
+          $zip = "publish/JoinCode-$($env:VERSION)-win-x64.zip"
+          Compress-Archive -Path 'publish/win-x64/*' -DestinationPath $zip -Force
+          if (-not (Test-Path $zip)) { Write-Error "zip 生成失败: $zip"; exit 1 }
+          Write-Host "[OK] GUI --dsh-smoke PASS; zip=$zip ($([math]::Round((Get-Item $zip).Length / 1MB, 2)) MB)"
+
       - name: Create or update GitHub Release
         shell: pwsh
         env:
@@ -188,7 +240,14 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $tag = $env:TAG
           $version = $env:VERSION
-          $assets = @('publish/win-x64/jcc.exe', 'publish/win-x64/jcchub.exe', 'publish/win-x64/jccperception.exe', 'publish/manifest.json')
+          $assets = @(
+            'publish/win-x64/jcc.exe',
+            'publish/win-x64/jcc-gui.exe',
+            'publish/win-x64/jcchub.exe',
+            'publish/win-x64/jccperception.exe',
+            'publish/manifest.json',
+            "publish/JoinCode-$version-win-x64.zip"
+          )
           $null = gh release view $tag --json tagName 2>$null
           if ($LASTEXITCODE -eq 0) {
             Write-Host "Release $tag 已存在 — 覆盖上传资产"
@@ -197,7 +256,7 @@ jobs:
           } else {
             gh release create $tag @assets `
               --title "JoinCode $version" `
-              --notes "JoinCode $version — NativeAOT win-x64 (jcc.exe + jcchub.exe + jccperception.exe) 与自更新清单 manifest.json。" `
+              --notes "JoinCode $version — NativeAOT win-x64：jcc.exe（TUI/CLI，双击即进全屏 TUI）、jcc-gui.exe（桌面客户端，右下角托盘常驻）、jcchub.exe、jccperception.exe；同包另附 JoinCode-$version-win-x64.zip 与自更新清单 manifest.json。" `
               --target "$env:GITHUB_SHA" `
               --latest
             if ($LASTEXITCODE -ne 0) { exit 1 }

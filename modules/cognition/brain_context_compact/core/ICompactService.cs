@@ -62,6 +62,8 @@ public sealed class CompactRequest {
     public bool IsAutonomousMode { get; init; }
     /// <summary>转录文件路径</summary>
     public string? TranscriptPath { get; init; }
+    /// <summary>会话标识（上下文交接台账归因；缺省走默认会话）。</summary>
+    public SessionId? SessionId { get; init; }
 }
 
 /// <summary>

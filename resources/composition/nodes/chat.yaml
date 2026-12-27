@@ -58,6 +58,8 @@ parts:
     type: ContextCollapseMiddleware
   - key: compact-pipeline:microcompact-mw
     type: MicrocompactMiddleware
+  - key: compact-pipeline:context-handoff-mw
+    type: ContextHandoffMiddleware
   - key: compact-pipeline:session-memory-compact-mw
     type: SessionMemoryCompactMiddleware
   - key: compact-pipeline:reactive-compact-mw

@@ -465,6 +465,9 @@ public class JccChatSessionAssemblyTests {
         public Task CompactHistoryAsync(string summary, CancellationToken cancellationToken = default)
             => Task.CompletedTask;
 
+        public Task SwitchHandoffWindowAsync(string handoffDocument, IReadOnlyList<ApiMessage> preservedMessages, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

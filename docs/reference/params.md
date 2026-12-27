@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **72** / 阈值 **6** / 参数 **1201** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **75** / 阈值 **6** / 参数 **1206** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -13,7 +13,7 @@
 | `abstractions` | 306 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
 | `apps` | 87 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
-| `cognition` | 212 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
+| `cognition` | 217 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 38 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 70 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 72 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
@@ -52,6 +52,9 @@
 | `AllForeground` | false | `JCC_ALL_FOREGROUND` | 全前台执行方案总开关（AB 实验臂；开启后模型可见的工具与子代理同步等待并直接返回结果，覆盖 AllBackground，ADR 0253） |
 | `AllForegroundTools` | true | `JCC_ALL_FOREGROUND_TOOLS` | 全前台-工具域子开关（挂在 AllForeground 下，默认随总开关生效；关闭回退 AllBackground 分流，ADR 0253） |
 | `AllForegroundSubagents` | true | `JCC_ALL_FOREGROUND_SUBAGENTS` | 全前台-子代理域子开关（挂在 AllForeground 下，默认随总开关生效；关闭回退子代理默认后台，ADR 0253） |
+| `ContextHandoff` | false | `JCC_CONTEXT_HANDOFF` | 上下文交接总开关（AB 实验臂；关闭时逐位走现有渐进式压缩，开启后进入交接文档 + 硬切窗口 + 档案检索路径，DSG082） |
+| `ContextHandoffShadow` | true | `JCC_CONTEXT_HANDOFF_SHADOW` | 上下文交接影子模式（挂在 ContextHandoff 下，默认启用；只写交接文档与实验台账，不切窗口不改历史，DSG082） |
+| `ContextHandoffHistorySearch` | true | `JCC_CONTEXT_HANDOFF_HISTORY_SEARCH` | 上下文交接档案检索（挂在 ContextHandoff 下，默认启用；正式模式暴露 recall_history，关闭用于消融档案检索贡献，DSG082） |
 | `LongTaskPump` | true | `JCC_LONG_TASK_PUMP` | 长任务每小时自检泵送；要求诚实汇报、检查主任务偏差、写记忆并回溯历史 |
 | `ToolWatchdog` | true | `JCC_TOOL_WATCHDOG` | 后台任务健康看门狗；超怀疑阈值提示诊断，超升级阈值要求 AI 检查进程/锁/通信/邮箱并决定取消或换工具 |
 | `ToolWatchdogAutoRecovery` | true | `JCC_WATCHDOG_AUTO_RECOVERY` | 看门狗只读任务受限自动恢复（升级态且幂等分类为只读时取消并重启一次；写入/未知类只升级不自动重试） |
@@ -594,7 +597,7 @@
 | `V2ReplBridgeTransport.EventJitterMs` | 500 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_JITTER_MS` | 桥 v2 事件上传抖动范围（毫秒） |
 | `V2ReplBridgeTransport.EventMaxQueueSize` | 10000 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_MAX_QUEUE_SIZE` | 桥 v2 事件上传最大队列深度 |
 
-### cognition（212）
+### cognition（217）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -623,6 +626,11 @@
 | `ContextCollapseOptions.MaxSegmentsToCollapse` | 10 | `JCC_PARAM_CONTEXT_COLLAPSE_OPTIONS_MAX_SEGMENTS_TO_COLLAPSE` | 上下文折叠单次最多折叠段数 |
 | `ContextCollapseOptions.MaxSummaryLength` | 200 | `JCC_PARAM_CONTEXT_COLLAPSE_OPTIONS_MAX_SUMMARY_LENGTH` | 上下文折叠摘要最大字符数 |
 | `ContextCollapseOptions.MinSegmentTokenCount` | 100 | `JCC_PARAM_CONTEXT_COLLAPSE_OPTIONS_MIN_SEGMENT_TOKEN_COUNT` | 上下文折叠可折叠段最小 Token 数 |
+| `ContextHandoff.CheckpointMaxTokens` | 2000 | `JCC_PARAM_CONTEXT_HANDOFF_CHECKPOINT_MAX_TOKENS` | 交接文档 token 上限；超限拒绝切换并回退 Legacy（DSG082） |
+| `ContextHandoff.RecallMaxTokens` | 4000 | `JCC_PARAM_CONTEXT_HANDOFF_RECALL_MAX_TOKENS` | recall_history 返回内容 token 上限（默认 4K，超限截断并记日志，DSG082） |
+| `ContextHandoff.RecentMessagesToKeep` | 6 | `JCC_PARAM_CONTEXT_HANDOFF_RECENT_MESSAGES_TO_KEEP` | 上下文交接新窗口保留的最近完整消息条数（按 tool-call 组对齐，不拆组，DSG082） |
+| `ContextHandoff.TriggerPercent` | 80 | `JCC_PARAM_CONTEXT_HANDOFF_TRIGGER_PERCENT` | 上下文交接触发阈值（占上下文窗口百分比；必须低于现有自动压缩硬阈值，DSG082） |
+| `ContextHandoff.WriteTimeoutMs` | 60000 | `JCC_PARAM_CONTEXT_HANDOFF_WRITE_TIMEOUT_MS` | 写交接文档/存档超时（毫秒）；超时即回退 Legacy，不阻塞回合（DSG082） |
 | `ContextLayer.DefaultIndexLength` | 50 | `JCC_PARAM_CONTEXT_LAYER_DEFAULT_INDEX_LENGTH` | 上下文层默认索引摘要长度（字符） |
 | `ContextLayer.DefaultSummaryLength` | 200 | `JCC_PARAM_CONTEXT_LAYER_DEFAULT_SUMMARY_LENGTH` | 上下文层默认内容摘要长度（字符） |
 | `ContextLayer.IndexTargetRatio` | 10 | `JCC_PARAM_CONTEXT_LAYER_INDEX_TARGET_RATIO` | IndexTargetRatio（cognition） |

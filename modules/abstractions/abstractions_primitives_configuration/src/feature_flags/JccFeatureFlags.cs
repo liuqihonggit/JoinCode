@@ -79,6 +79,15 @@ public static class JccFeatureFlags {
     /// <summary>全前台-子代理域子开关（挂在 AllForeground 下，默认启用；关闭回退子代理默认后台，ADR 0253）。</summary>
     public static bool AllForegroundSubagentsEnabled => IsEnabled(JccFeatureFlag.AllForegroundSubagents);
 
+    /// <summary>上下文交接总开关（默认关闭；关闭时逐位走现有渐进式压缩，DSG082）。</summary>
+    public static bool ContextHandoffEnabled => IsEnabled(JccFeatureFlag.ContextHandoff);
+
+    /// <summary>上下文交接影子模式（挂在 ContextHandoff 下，默认启用；只写交接文档与台账、不切窗口，DSG082）。</summary>
+    public static bool ContextHandoffShadowEnabled => IsEnabled(JccFeatureFlag.ContextHandoffShadow);
+
+    /// <summary>上下文交接档案检索（挂在 ContextHandoff 下，默认启用；关闭时不暴露 recall_history 工具做消融，DSG082）。</summary>
+    public static bool ContextHandoffHistorySearchEnabled => IsEnabled(JccFeatureFlag.ContextHandoffHistorySearch);
+
     /// <summary>长任务每小时自检泵送启用（默认启用，显式假值才关闭；ADR 0223）。</summary>
     public static bool LongTaskPumpEnabled => IsEnabled(JccFeatureFlag.LongTaskPump);
 

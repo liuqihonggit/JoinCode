@@ -5,7 +5,7 @@
 > 唯一数据源：`resources/profiles/base.yaml` + `resources/profiles/base/*.yaml`（ADR 0178 分片）。节点按 `priority` 升序排列，同优先级保持声明顺序；`/profile` 切换会重建 Query / Task / Stream / Preprocess 管道。
 > 派生 Profile（`headless` / `sdk` / `ci`）通过 `inherits` / `excludes` / `overrides` 在其上裁剪，见 `resources/profiles/*.yaml`。
 
-共 **31** 个消费点 / **279** 个节点声明。
+共 **31** 个消费点 / **280** 个节点声明。
 
 | 消费点 | 节点数 | 中间件链（priority） |
 |---|---:|---|
@@ -21,7 +21,7 @@
 | `code-pipeline` | 7 | `crash-snapshot-mw`(50) → `code-timeout-mw`(100) → `code-cache-mw`(200) → `code-security-mw`(300) → `code-llm-mw`(400) → `code-sandbox-mw`(500) → `code-metrics-mw`(600) |
 | `command-dispatch` | 15 | `会话-command`(100) → `模型-command`(200) → `代码-command`(300) → `工具-command`(400) → `配置-command`(500) → `信息-command`(600) → `系统-command`(700) → `认证-command`(800) → `智能体-command`(900) → `任务-command`(1000) → `连接-command`(1100) → `平台-command`(1200) → `社交-command`(1300) → `法律-command`(1400) → `其他-command`(1500) |
 | `command-guard-chain` | 9 | `vpn-route-guard`(100) → `gh-timeout-guard`(200) → `gh-pr-body-guard`(300) → `heredoc-guard`(400) → `robocopy-mirror-guard`(500) → `cmd-indirect-call-guard`(600) → `drive-protection-guard`(700) → `git-commit-guard`(800) → `swarm-bee-build-guard`(900) |
-| `compact-pipeline` | 7 | `crash-snapshot-mw`(50) → `compact-hook-mw`(100) → `compact-telemetry-mw`(200) → `context-collapse-mw`(300) → `microcompact-mw`(400) → `session-memory-compact-mw`(500) → `reactive-compact-mw`(600) |
+| `compact-pipeline` | 8 | `crash-snapshot-mw`(50) → `compact-hook-mw`(100) → `compact-telemetry-mw`(200) → `context-collapse-mw`(300) → `microcompact-mw`(400) → `context-handoff-mw`(450) → `session-memory-compact-mw`(500) → `reactive-compact-mw`(600) |
 | `dream-pipeline` | 7 | `crash-snapshot-mw`(50) → `dream-gate-check-mw`(100) → `dream-session-scan-mw`(200) → `dream-task-register-mw`(300) → `dream-prompt-build-mw`(400) → `dream-llm-consolidate-mw`(500) → `dream-record-turn-mw`(600) |
 | `fork-pipeline` | 5 | `crash-snapshot-mw`(50) → `fork-validation-mw`(100) → `fork-spawn-mw`(200) → `fork-permission-mw`(300) → `fork-execution-mw`(400) |
 | `llm-providers` | 7 | `hub`(100) → `jev`(200) → `openai-responses`(300) → `agnes`(400) → `azure`(500) → `anthropic`(600) → `openai-compatible`(700) |

@@ -96,14 +96,20 @@ public static class McpParts {
     /// <param name="gate">能力门禁；为 <see langword="null"/> 表示宿主未装配能力视图。</param>
     /// <returns>组合后的过滤委托；无需过滤时为 <see langword="null"/>。</returns>
     private static Func<string, bool>? ComposeToolFilter(Func<string, bool>? cliFilter, ToolCapabilityGate? gate) {
+        // DSG082：recall_history 只在 ContextHandoff 正式模式且 ContextHandoffHistorySearch=1 时注册；
+        // 其余模式（A 对照 / C 影子 / D 消融）不暴露该工具，工具面差异记入实验记录。
+        static bool HandoffToolEnabled(string name) =>
+            !string.Equals(name, "recall_history", StringComparison.Ordinal)
+            || JccContextHandoffMode.Mode == ContextHandoffMode.Handoff;
+
         if (gate is null || !gate.HasActiveFilter)
-            return cliFilter;
+            return cliFilter is null ? HandoffToolEnabled : name => cliFilter(name) && HandoffToolEnabled(name);
 
         var activeGate = gate;
         if (cliFilter is null)
-            return activeGate.IsToolEnabled;
+            return name => activeGate.IsToolEnabled(name) && HandoffToolEnabled(name);
 
-        return name => cliFilter(name) && activeGate.IsToolEnabled(name);
+        return name => cliFilter(name) && activeGate.IsToolEnabled(name) && HandoffToolEnabled(name);
     }
 
     /// <summary>

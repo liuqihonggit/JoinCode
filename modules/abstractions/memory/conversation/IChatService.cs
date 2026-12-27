@@ -62,4 +62,15 @@ public interface IChatService : IAsyncDisposable {
     /// 清空现有消息，将摘要作为系统消息注入
     /// </summary>
     Task CompactHistoryAsync(string summary, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 上下文交接切窗（DSG082）— 清空当前窗口，写入静态系统前缀 + 交接文档 + 保留的最近完整消息。
+    /// </summary>
+    /// <param name="handoffDocument">校验通过的交接文档。</param>
+    /// <param name="preservedMessages">保留在新窗口的最近完整消息（含 tool-call 元数据）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    Task SwitchHandoffWindowAsync(
+        string handoffDocument,
+        IReadOnlyList<ApiMessage> preservedMessages,
+        CancellationToken cancellationToken = default);
 }

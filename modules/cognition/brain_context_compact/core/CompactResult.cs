@@ -30,7 +30,9 @@ public enum CompactLevel {
     /// <summary>部分压缩</summary>
     [EnumValue("partialCompact")] PartialCompact,
     /// <summary>响应式压缩</summary>
-    [EnumValue("reactiveCompact")] ReactiveCompact
+    [EnumValue("reactiveCompact")] ReactiveCompact,
+    /// <summary>上下文交接硬切窗口（DSG082）</summary>
+    [EnumValue("contextHandoff")] ContextHandoff
 }
 
 /// <summary>

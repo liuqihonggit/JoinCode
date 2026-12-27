@@ -10,6 +10,8 @@ public enum ChatAdminOperation {
     [EnumValue("clear_history")] ClearHistory,
     /// <summary>压缩对话历史</summary>
     [EnumValue("compact_history")] CompactHistory,
+    /// <summary>上下文交接切窗（DSG082）</summary>
+    [EnumValue("handoff_history")] HandoffHistory,
     /// <summary>撤回最后一轮对话</summary>
     [EnumValue("rewind_last_turn")] RewindLastTurn,
     /// <summary>撤回到指定消息索引</summary>

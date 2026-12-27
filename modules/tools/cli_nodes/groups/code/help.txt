@@ -1,4 +1,4 @@
-jcc-tool-code — code 工具分组（32 个工具）
+jcc-tool-code — code 工具分组（33 个工具）
 
 用法:
   jcc-tool-code.exe <工具名> [参数...]
@@ -35,6 +35,7 @@ jcc-tool-code — code 工具分组（32 个工具）
   lsp_prepare_call_hierarchy         Prepare call hierarchy information
   lsp_incoming_calls                 Find incoming calls (who calls this symbol)
   lsp_outgoing_calls                 Find outgoing calls (symbols called by this symbol)
+  recall_history                     Search or read archived conversation history replaced by a context handoff. Prefer checking archives instead of re-running failed commands.
   recall_list                        List folded conversation archives that can be recalled
   recall_read                        Read full original content of a folded archive by fold_id
   recall_search                      Search folded archives by keyword in summary text
@@ -175,6 +176,11 @@ jcc-tool-code — code 工具分组（32 个工具）
     --file_path                  string    必填   File path
     --line                       integer   必填   Line number (1-based, consistent with editor)
     --character                  integer   必填   Character position (1-based, consistent with editor)
+
+  recall_history — Search or read archived conversation history replaced by a context handoff. Prefer checking archives instead of re-running failed commands.
+    --query                      string    可选   Keyword to search archived messages (omit when using fold_id)
+    --fold_id                    string    可选   Archive id returned by context handoff (omit when using query)
+    --limit                      integer   可选   Maximum number of matching snippets to return  默认=5
 
   recall_list — List folded conversation archives that can be recalled
     (无参数)

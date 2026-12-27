@@ -8,7 +8,7 @@ summary: "Add a cell to a notebook; Delete a cell from a notebook; Edit a notebo
 category: code
 exe: jcc-tool-code.exe
 tags: [analyze, find, generate, lsp, mcp, notebook, optimize, recall]
-tool_count: 32
+tool_count: 33
 local_tool_count: 32
 parameters: []
 tools:
@@ -99,6 +99,9 @@ tools:
   - id: lsp_outgoing_calls
     mode: local
     description: "Find outgoing calls (symbols called by this symbol)"
+  - id: recall_history
+    mode: host
+    description: "Search or read archived conversation history replaced by a context handoff. Prefer checking archives instead of re-running failed commands."
   - id: recall_list
     mode: local
     description: "List folded conversation archives that can be recalled"

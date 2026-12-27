@@ -82,6 +82,8 @@ consumers:
         priority: 300
       - id: microcompact-mw
         priority: 400
+      - id: context-handoff-mw
+        priority: 450
       - id: session-memory-compact-mw
         priority: 500
       - id: reactive-compact-mw

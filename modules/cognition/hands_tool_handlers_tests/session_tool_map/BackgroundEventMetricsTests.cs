@@ -3,6 +3,7 @@ namespace Tools.Handlers.Tests.SessionToolMap;
 /// <summary>
 /// 后台事件观测（ADR 0172 / 0173）：计数必须能区分"选择继续等 / 显式停止 / 硬上限兜底 / 工具托管"
 /// </summary>
+[Collection("BackgroundEventMetrics")]
 public sealed class BackgroundEventMetricsTests {
     [Fact]
     public void Expired_Then_Natural_Exit_Counts_As_Continue() {

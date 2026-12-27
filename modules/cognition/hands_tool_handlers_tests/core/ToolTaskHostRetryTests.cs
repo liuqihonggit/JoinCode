@@ -3,6 +3,7 @@ namespace Hands.ToolHandlers.Tests.Core;
 /// <summary>
 /// DSG066 P1 — <see cref="ToolTaskHost"/> 托管瞬态重试循环：退避重试、次数/预算耗尽、取消即时生效、终态前不完成 Completion。
 /// </summary>
+[Collection("BackgroundEventMetrics")]
 public sealed class ToolTaskHostRetryTests {
     private static ToolResult Text(string value) =>
         new() { Content = [new() { Type = ToolContentType.Text, Text = value }] };

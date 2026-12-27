@@ -2,7 +2,7 @@
 
 <!-- TASK-STATUS
 status: completed
-evidence: 新增 jcc-update.exe（AOT 单文件 5.47MB）；更新器真机 4 模式（success/bad-sha/missing-required/locked 回滚）；GUI/CLI pending 启动替换并重启真机通过；GUI 启动更新旁白入队真机日志；Hands.Api.Tests 427 通过/1 跳过；Composition UpgradeCommand 17；NativeGui.Core 相关 5；Host 70；全仓构建 240 项目 0 错
+evidence: 新增 jcc-update.exe（AOT 单文件 5.47MB）；更新器真机 4 模式（success/bad-sha/missing-required/locked 回滚）；GUI/CLI pending 启动替换并重启真机通过；GUI 启动更新旁白入队真机日志；Hands.Api.Tests 427 通过/1 跳过；Composition UpgradeCommand 17；NativeGui.Core 相关 5；Host 70；全仓构建 240 项目 0 错；PR #1181
 updated: 2026-12-28
 -->
 
@@ -155,7 +155,8 @@ NativeGui.Host.Tests 全量                                     → 已通过! �
 
 ## 5. 发布执行记录
 
-（待 PR 合并后随下一次 GitHub Release 回填：资产清单、manifest bundle 字段实值、真实升级验证）
+- PR #1181 已合并（main `b49fa5ede`，2026-12-28），全部 CI 检查通过。
+- 待下一次 GitHub Release（版本号高于 1.0.0）发布后回填：Release 资产清单中的 `jcc-update.exe`、`manifest.json` 的 `bundleUrl`/`bundleSha256`/`bundleSizeBytes` 实值、以及由真实 Release 清单驱动的升级验证。
 
 <!-- 🤖 Auto Decision: 更新器独立成 modules/apps/updater 进程而不是主进程内替换 / 原因: Windows 运行中 exe 不能覆盖自身且 DLL/子进程文件被占用，只有主进程退出后替换整包才可行；独立 exe 可随 zip 分发 / 替代方案: 版本目录切换（需安装器/启动器改造）/ 验证: 更新器真机 4 模式 + GUI/CLI pending 替换重启 -->
 <!-- 🤖 Auto Decision: 清单新增 bundleUrl/bundleSha256/bundleSizeBytes 并保留旧 downloadUrl/sha256/sizeBytes / 原因: v1.0.0 旧客户端仍会解析 downloadUrl=jcc.exe，改语义会把 zip 当 exe 覆盖 / 替代方案: 换清单文件名（旧客户端拿不到更新） / 验证: UpdateManifestParserTests 6 例通过 -->

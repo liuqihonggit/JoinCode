@@ -1,7 +1,7 @@
 namespace JoinCode.Tests.Guard;
 
 /// <summary>
-/// 自定义供应商档案与连接测试（ADR 0254）核心规则 — 校验/规范化、vendors.yml 与 auth.yml 落盘、
+/// 自定义供应商档案与连接测试（ADR 0255）核心规则 — 校验/规范化、vendors.yml 与 auth.yml 落盘、
 /// 投影进 settings 最低优先级，以及按协议探测模型列表的分类结果。
 /// </summary>
 public class VendorProfileStoreTests {

@@ -356,7 +356,7 @@ public sealed class VendorCommandTest {
         cmd.Description.Should().Contain("供应商");
     }
 
-    // === 自定义供应商（ADR 0254）：与 GUI 共用的共享档案层 + 开关二值回退 ===
+    // === 自定义供应商（ADR 0255）：与 GUI 共用的共享档案层 + 开关二值回退 ===
 
     private static (ChatCommandContext Context, WorkflowConfig Config, Mock<IConfigurationService> ConfigService) ArrangeCustom(
         IFileSystem fs, string arguments, Mock<IProviderDefinitionRegistry>? registry = null) {

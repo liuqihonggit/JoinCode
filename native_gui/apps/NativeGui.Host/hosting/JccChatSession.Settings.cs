@@ -95,15 +95,13 @@ internal sealed partial class JccChatSession {
         var configService = _services.GetService<IConfigurationService>();
         if (configService is not null)
             await configService.SetAsync("model", modelId, cancellationToken);
-
-        await UpdateVendorProfileModelAsync(modelId, cancellationToken);
     }
 
     /// <summary>
     /// 切换当前供应商 — 回写 WorkflowConfig + 持久化 profile 到 settings.json。
     /// <para>装配了共享 <see cref="IProviderSwitchService"/> 时先重载供应商定义再整组切换
     /// （协议/端点/凭据/定义/默认模型一起换，ADR 0170），否则退回只改 Vendor 的降级路径；
-    /// 重载让运行期新增的自定义供应商（vendors.yml）立即可切换（ADR 0254）。</para>
+    /// 重载让运行期新增的自定义供应商（vendors.yml）立即可切换（ADR 0255）。</para>
     /// </summary>
     public async Task SetVendorAsync(string vendor, CancellationToken cancellationToken = default) {
         if (string.IsNullOrWhiteSpace(vendor))
@@ -151,50 +149,17 @@ internal sealed partial class JccChatSession {
     }
 
     /// <summary>
-    /// 更新 settings.json 的 vendor[profile].model — 直接用 JsonNode 操作嵌套键
+    /// 把当前供应商的模型写入 settings.yml 的 vendor.{当前 profile}.model —
+    /// 经 <see cref="IConfigurationService"/> 的嵌套键写入（YAML 感知，ADR 0176），
+    /// 不自行按 JSON 解析 settings.yml。
     /// </summary>
     private async Task UpdateVendorProfileModelAsync(string profileName, string modelId, CancellationToken ct) {
-        var fs = _services.GetService<IFileSystem>() ?? new IO.FileSystem.PhysicalFileSystem();
-        var path = System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            AppDataConstants.AppDataFolder,
-            AppDataConstants.SettingsFileName);
-        if (!fs.FileExists(path)) return;
-        try {
-            await fs.EditFileAsync<bool>(path, async (bytes, cancellationToken) => {
-                var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
-                var node = System.Text.Json.Nodes.JsonNode.Parse(content);
-                if (node is null) return new EditFileTransformResult<bool>(null, false);
-                var vendorNode = node["vendor"];
-                if (vendorNode is null) {
-                    vendorNode = new System.Text.Json.Nodes.JsonObject();
-                    node["vendor"] = vendorNode;
-                }
-                var profileNode = vendorNode[profileName];
-                if (profileNode is null) {
-                    profileNode = new System.Text.Json.Nodes.JsonObject();
-                    vendorNode[profileName] = profileNode;
-                }
-                profileNode["model"] = modelId;
-                var newJson = node.ToJsonString();
-                var newBytes = FileEncodingDetector.EncodeString(newJson, encoding);
-                return new EditFileTransformResult<bool>(newBytes, true);
-            }, ct);
-        } catch (Exception ex) {
-            System.Console.Error.WriteLine($"更新 vendor profile model 失败: {profileName} - {ex.Message}");
+        var configService = _services.GetService<IConfigurationService>();
+        if (configService is null) return;
+        var saved = await configService.SetAsync("model", modelId, ct);
+        if (!saved) {
+            System.Console.Error.WriteLine($"更新 vendor profile model 失败: {profileName} - settings.yml 缺少可解析的 current.profile 或写入失败");
         }
-    }
-
-    /// <summary>
-    /// 更新当前 profile 的 model — 用 _config.CurrentProfile 推导 profile 名
-    /// </summary>
-    private Task UpdateVendorProfileModelAsync(string modelId, CancellationToken ct) {
-        var profile = _config.CurrentProfile;
-        if (string.IsNullOrEmpty(profile))
-            profile = _config.Provider.Vendor;
-        if (string.IsNullOrEmpty(profile))
-            return Task.CompletedTask;
-        return UpdateVendorProfileModelAsync(profile, modelId, ct);
     }
 
     /// <summary>

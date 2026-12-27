@@ -39,7 +39,7 @@ internal sealed partial class DshRpcDispatcher {
             ["credentials/unset"] = _platform.CredentialsUnset,
             ["loginGuide/catalog"] = _platform.LoginGuideCatalog,
             ["loginGuide/openEndpointConfig"] = Sync(_platform.LoginGuideOpenEndpointConfig),
-            // 自定义供应商（ADR 0254）：保存/测试连接/删除/启用，与 TUI /vendor add|test|remove 共用共享层
+            // 自定义供应商（ADR 0255）：保存/测试连接/删除/启用，与 TUI /vendor add|test|remove 共用共享层
             ["vendors/save"] = _vendor.VendorsSave,
             ["vendors/test"] = _vendor.VendorsTest,
             ["vendors/remove"] = _vendor.VendorsRemove,

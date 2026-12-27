@@ -62,7 +62,7 @@ public sealed class ProviderDefinitionRegistry : IProviderDefinitionRegistry {
 
     /// <summary>
     /// 重新加载供应商定义（内置预设 + vendors.yml 自定义供应商 + settings.yml 覆盖）— 运行期新建/修改
-    /// 自定义供应商后由 TUI/GUI 调用，使已存在的注册表实例立即认识新供应商（ADR 0254）。
+    /// 自定义供应商后由 TUI/GUI 调用，使已存在的注册表实例立即认识新供应商（ADR 0255）。
     /// </summary>
     public async Task ReloadAsync() {
         if (_modelConfigLoader is null) return;

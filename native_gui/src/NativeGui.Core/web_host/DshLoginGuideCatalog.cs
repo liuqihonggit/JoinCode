@@ -4,7 +4,7 @@ namespace JoinCode.Gui.WebHost;
 /// GUI 供应商/登录引导目录 — 把共享 <see cref="VendorProfileCatalog"/>（内置预设 + 用户自定义 vendors.yml）
 /// 与当前凭据状态、配置接入点合成前端可渲染视图。
 /// <para>单一真相：网址/内置端点/手改说明/协议/模型/思考深度来自 L1 Guard.Configuration 的共享档案层，
-/// 密钥状态来自共享 auth.yml 与环境变量，当前接入点来自 settings.yml/providers_llm 子文件，与 TUI 同源（ADR 0254）。</para>
+/// 密钥状态来自共享 auth.yml 与环境变量，当前接入点来自 settings.yml/providers_llm 子文件，与 TUI 同源（ADR 0255）。</para>
 /// </summary>
 internal sealed class DshLoginGuideCatalog {
     private readonly IFileSystem _fs;

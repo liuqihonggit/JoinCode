@@ -353,7 +353,7 @@ public sealed class DshReferenceAndCredentialsTests {
         }
     }
 
-    // === 自定义供应商 RPC（ADR 0254）：vendors/save|test|remove|activate 与 TUI 共享档案层 ===
+    // === 自定义供应商 RPC（ADR 0255）：vendors/save|test|remove|activate 与 TUI 共享档案层 ===
 
     private static DshVendorSaveArgs CustomSaveArgs() => new() {
         Vendor = "my-deepseek",

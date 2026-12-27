@@ -144,7 +144,7 @@ public static class SettingsLoader {
             json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.SettingsJson),
             cancellationToken: cancellationToken).ConfigureAwait(false);
         // 自定义供应商定义（vendors.yml）投影为最低优先级的 vendor 预设，settings.yml 内联与
-        // providers_llm 子文件均可覆盖（ADR 0254）；即使 settings.yml 缺失也能单独加载自定义供应商。
+        // providers_llm 子文件均可覆盖（ADR 0255）；即使 settings.yml 缺失也能单独加载自定义供应商。
         settings = await VendorProfileStore.MergeCustomVendorsAsync(fs, baseDir, settings, cancellationToken).ConfigureAwait(false);
         if (settings is null) return null;
         return await MergeAllSubConfigsAsync(fs, settings, baseDir, cancellationToken, null).ConfigureAwait(false);

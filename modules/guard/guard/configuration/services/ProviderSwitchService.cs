@@ -129,7 +129,7 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
 
     /// <summary>
     /// API Key：目标供应商环境变量为空时回退共享 auth.yml 存储值；仍为空则清空并提示，绝不把旧供应商的密钥发到新端点。
-    /// <para>自定义供应商（ADR 0254）与 GUI 登录写入的密钥都在 auth.yml，切换时不回退读取会让「保存成功但切过去 401」。</para>
+    /// <para>自定义供应商（ADR 0255）与 GUI 登录写入的密钥都在 auth.yml，切换时不回退读取会让「保存成功但切过去 401」。</para>
     /// </summary>
     private void ApplyApiKey(ProviderConfig provider, IProviderDefinition definition, List<string> notes) {
         var resolved = definition.ResolveApiKeyFromEnv();

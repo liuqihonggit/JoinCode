@@ -4,7 +4,7 @@ namespace JoinCode.Gui.WebHost;
 /// GUI 供应商/登录引导前端资产 — 以独立脚本注入 DSH index.html，不修改第三方前端构建产物。
 /// <para>按人的操作顺序组织：选供应商 → 点官网注册并创建 API Key → 粘贴 Key 保存 →
 /// 展示默认接入点与「供应商换端点时改哪个文件、哪个键」，并提供一键打开该配置文件。</para>
-/// <para>自定义供应商（ADR 0254）：右侧表单填写名称/协议/接入点/模型/思考深度/API Key，
+/// <para>自定义供应商（ADR 0255）：右侧表单填写名称/协议/接入点/模型/思考深度/API Key，
 /// 支持「测试连接」与保存启用/删除；数据全部来自共享层（与 TUI /vendor 同一实现）。</para>
 /// </summary>
 internal static class DshLoginGuideUi {

@@ -143,7 +143,7 @@ public static class VendorProfileRules {
 
 /// <summary>
 /// 供应商档案存储 — 读写 <c>~/.jcc/vendors.yml</c>（自定义定义，字符串字段 yml）、
-/// 保存 API Key 到共享 <c>auth.yml</c>（DPAPI 加密）并投影到 settings.yml 消费链（ADR 0254）。
+/// 保存 API Key 到共享 <c>auth.yml</c>（DPAPI 加密）并投影到 settings.yml 消费链（ADR 0255）。
 /// </summary>
 public static class VendorProfileStore {
     /// <summary>自定义供应商定义文件名（位于 jcc 用户目录）。</summary>
@@ -314,7 +314,7 @@ public static class VendorProfileStore {
 
     /// <summary>
     /// 把自定义供应商投影进 SettingsJson.Vendor（低优先级：settings.yml 内联与 providers_llm 子文件可覆盖），
-    /// 让 SettingsMapper / ProviderDefinitionRegistry / GUI 模型目录同源消费（ADR 0254）。
+    /// 让 SettingsMapper / ProviderDefinitionRegistry / GUI 模型目录同源消费（ADR 0255）。
     /// </summary>
     /// <param name="fs">文件系统。</param>
     /// <param name="baseDir">jcc 目录。</param>

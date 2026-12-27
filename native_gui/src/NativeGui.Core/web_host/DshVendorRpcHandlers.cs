@@ -1,7 +1,7 @@
 namespace JoinCode.Gui.WebHost;
 
 /// <summary>
-/// 自定义供应商 RPC（ADR 0254）— vendors/save|test|remove|activate。
+/// 自定义供应商 RPC（ADR 0255）— vendors/save|test|remove|activate。
 /// <para>校验、落盘、加密存密钥与连接测试全部委托共享 <see cref="VendorProfileStore"/> 与
 /// <see cref="VendorConnectionTester"/>，与 TUI <c>/vendor add|test|remove</c> 同一实现，
 /// 本类只做参数编排与运行态刷新。</para>

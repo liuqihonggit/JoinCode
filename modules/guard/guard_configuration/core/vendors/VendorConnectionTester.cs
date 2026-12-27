@@ -43,7 +43,7 @@ public sealed record VendorConnectionTestResult {
 }
 
 /// <summary>
-/// 供应商连接测试 — TUI <c>/vendor test</c> 与 GUI「测试连接」按钮共用的单一实现（ADR 0254）。
+/// 供应商连接测试 — TUI <c>/vendor test</c> 与 GUI「测试连接」按钮共用的单一实现（ADR 0255）。
 /// <para>按协议分派鉴权头并请求模型列表端点；对 401/403/404/429、超时、网络错误做面向用户的分类提示。</para>
 /// </summary>
 public sealed class VendorConnectionTester {

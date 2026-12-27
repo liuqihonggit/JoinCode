@@ -2,7 +2,7 @@ namespace JoinCode.ChatCommands;
 
 /// <summary>
 /// /vendor 自定义供应商部分 — add / test / remove（共享实现来自 L1 Guard.Configuration，
-/// 与 GUI 供应商面板同一套校验、存储与连接测试，ADR 0254）。
+/// 与 GUI 供应商面板同一套校验、存储与连接测试，ADR 0255）。
 /// </summary>
 public sealed partial class VendorCommand {
     private static async Task<bool> TryExecuteCustomAsync(ChatCommandContext context, string rawArgs) {

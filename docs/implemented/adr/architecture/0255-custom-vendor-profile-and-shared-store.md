@@ -1,11 +1,11 @@
-# 0254. 自定义供应商档案（vendors.yml）与 TUI/GUI 共享存储
+# 0255. 自定义供应商档案（vendors.yml）与 TUI/GUI 共享存储
 
 > 根因：内置供应商预设（ADR 0197）只覆盖 `vendor_inferences.yml` 中固定的几家，接入自建或小众供应商只能手改 `settings.yml` 的 `vendor` 节点与 `providers_llm` 子文件；GUI 模型页也没有新增供应商入口，且 TUI 的 `/vendor` 原被登录门拦截（未登录时无法先配置自己的供应商）。若 TUI 与 GUI 各自实现校验、落盘与连接测试，两端规则会漂移成两套供应商口径。
-> 触发条件：涉及新增/编辑/删除/测试自定义供应商（协议、接入点、模型、思考深度、API Key）、供应商定义 YAML 的读写与投影、TUI `/vendor` 与 GUI `vendors/*` / `loginGuide/*` 供应商面板、`CustomVendor` 与 `CustomVendorTestConnection` 开关时适用；内置预设清单本身的增删仍按 ADR 0197，登录引导文案与注册网址见 TASK376。
+> 触发条件：涉及新增/编辑/删除/测试自定义供应商（协议、接入点、模型、思考深度、API Key）、供应商定义 YAML 的读写与投影、TUI `/vendor` 与 GUI `vendors/*` / `loginGuide/*` 供应商面板、`CustomVendor` 与 `CustomVendorTestConnection` 开关时适用；内置预设清单本身的增删仍按 ADR 0197，登录引导文案与注册网址见 TASK377。
 > 有效期：2027-12-28（到期复审；条件变化即重估）
 
 - 状态：accepted（2026-12-28）
-- 关联：[ADR 0197](0197-builtin-vendor-presets-with-settings-override.md) · [ADR 0170](0170-runtime-provider-switching.md) · [ADR 0176](../state_machine_serialization/0176-guard-config-yaml-migration.md) · [ADR 0241](0241-jcca-project-style-regulation.md) · [ADR 0243](0243-governance-elasticity-and-binary-verification.md) · [TASK377](../../task/TASK377-自定义供应商档案与连接测试落地.md)
+- 关联：[ADR 0197](0197-builtin-vendor-presets-with-settings-override.md) · [ADR 0170](0170-runtime-provider-switching.md) · [ADR 0176](../state_machine_serialization/0176-guard-config-yaml-migration.md) · [ADR 0241](0241-jcca-project-style-regulation.md) · [ADR 0243](0243-governance-elasticity-and-binary-verification.md) · [TASK377](../../task/TASK377-供应商登录引导与自定义供应商档案连接测试落地.md)
 
 ## 1. 决策
 
@@ -64,7 +64,7 @@
 
 ### D6 验收
 
-- 四列验收表（基建实现 / 消费点 / 已实现 / 已验收）与真机原样输出见 [TASK377](../../task/TASK377-自定义供应商档案与连接测试落地.md)。
+- 四列验收表（基建实现 / 消费点 / 已实现 / 已验收）与真机原样输出见 [TASK377](../../task/TASK377-供应商登录引导与自定义供应商档案连接测试落地.md)。
 - 带开关的行为按 ADR 0243 D2 做「关 → 开」同输入真机对比：TUI 以 ConPTY 驱动器跑真实 `jcc.exe`（隔离 `JCC_APP_DATA_FOLDER`，模拟供应商为本机 HTTP 服务），GUI 以真实 `DshWebHost` 起 HTTP 并 POST 实际路由；子开关 `JCC_CUSTOM_VENDOR_TEST` 单独做二值对比。
 - 门禁：`Verify-FeatureFlagCatalog.py`、`Verify-DocMetadata.py`、`Verify-JccaRegulation.py`。
 
@@ -83,4 +83,4 @@
 
 - 正面：新增一个自定义供应商只需改 `~/.jcc/vendors.yml`（或 TUI/GUI 各一个入口），TUI、GUI 与注册表/模型目录同源；连接测试协议归一，超时可调；两级开关与失败提示可回退。
 - 负面：自定义供应商与预设共享 `VendorProfile`，预设多出的登录引导字段在自定义中为空占位；`vendors.yml` 损坏时整文件读取失败（提示修正 YAML），只对单条非法条目跳过；连接测试发起真实网络请求，默认受 `VendorConnectionTester.TimeoutMs` 限制。
-- 中性：`settings.yml`、`provider_llm/<name>/config.yml` 与 `auth.yml` 的既有格式与优先级不变；内置预设清单与登录引导文案（TASK376）不因本决策改变。
+- 中性：`settings.yml`、`provider_llm/<name>/config.yml` 与 `auth.yml` 的既有格式与优先级不变；内置预设清单与登录引导文案不因本决策改变。

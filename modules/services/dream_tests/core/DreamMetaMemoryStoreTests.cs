@@ -56,7 +56,7 @@ public sealed class DreamMetaMemoryStoreTests {
             var fs = CreateFileSystem();
             var config = new AutoDreamConfig { ProjectDir = fs.GetCurrentDirectory() };
             var path = MetaMemoryContract.ResolvePath(fs.GetCurrentDirectory());
-            var dir = Path.GetDirectoryName(path)!;
+            var dir = Path.GetDirectoryName(path) ?? throw new InvalidOperationException("路径缺少目录部分");
             fs.CreateDirectory(dir);
             fs.WriteAllText(path, "旧内容");
 

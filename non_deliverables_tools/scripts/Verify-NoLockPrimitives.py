@@ -25,6 +25,7 @@ from pathlib import Path
 SKIP_DIRS = {
     ".codeartsdoer",
     ".git",
+    ".jcc",
     ".nuget",
     ".qoder",
     ".vs",

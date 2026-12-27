@@ -4,6 +4,7 @@ namespace Tools.Handlers.Tests.SessionToolMap;
 /// 硬上限二次确认与续期（ADR 0172）：越过硬上限先问一次，宽限期后才兜底终止；续期能救回来
 /// <para>ADR 0177：硬上限与宽限期都按活跃时长，睡眠不产生"刚醒就该杀"。</para>
 /// </summary>
+[Collection("BackgroundEventMetrics")]
 public sealed class SessionToolMapHardLimitTests {
     [Fact]
     public void CheckHardLimits_First_Crossing_Warns_Once_And_Does_Not_Kill() {

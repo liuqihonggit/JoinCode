@@ -116,7 +116,7 @@ def main():
     strict = "--strict" in sys.argv
     rows = []
     for dirpath, _, filenames in os.walk(ROOT):
-        if "obj" in dirpath or "bin" in dirpath:
+        if "obj" in dirpath or "bin" in dirpath or ".jcc" in dirpath:
             continue
         for name in sorted(filenames):
             if not name.endswith(".cs"):

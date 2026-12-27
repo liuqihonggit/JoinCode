@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = ROOT / "resources" / "invariants.yaml"
 VALID_ORACLE = {"reference_model", "algebraic", "metamorphic"}
 VALID_STATUS = {"active", "proposed"}
-SKIP_PARTS = {"obj", "bin", "artifacts", ".git", ".xxx"}
+SKIP_PARTS = {"obj", "bin", "artifacts", ".git", ".xxx", ".jcc"}
 
 
 def load_sources():

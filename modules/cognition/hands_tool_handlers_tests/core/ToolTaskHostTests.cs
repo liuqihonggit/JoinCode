@@ -57,6 +57,7 @@ public sealed class ToolTaskHostTests {
         Assert.Equal(ToolTaskStatus.Completed, snapshot.Status);
         Assert.Equal("github_pr_view", snapshot.ToolName);
         Assert.Equal("github", snapshot.GroupId);
+        Assert.NotNull(snapshot.SessionId);
         Assert.Equal(SessionId.From("session-a"), snapshot.SessionId!.Value);
         Assert.Same(result, snapshot.Result);
     }

@@ -8,7 +8,7 @@ import sys
 import collections
 
 ROOT = 'modules/generators/aot_safety_generator'
-SKIP = ('/obj/', '/bin/')
+SKIP = ('/obj/', '/bin/', '/.jcc/')
 
 
 def read(path):

@@ -49,9 +49,9 @@
   - 证据：真机隔离目录 `vendor vendor=openai` 从「未知供应商 `{"vendor":"openai"}`」变为正常切换；`effort`/`color`/`trust`/`hooks`/`thinkback`/`goal` 单值与多段全对；`GetNormalizedArgs` 对 JSON 复用 `GetSplitArgs` 抽值拼回文本、非 JSON 原样；`SlashCallArgumentTests` 11 条（先红 4 条）+ `Host.Tests` 1336 + `Composition.Tests` 1079 通过。
 - [x] **两字母查询词边界匹配**：`tool find rm` 不再命中 `confirm_action`/`permission_*` 等单词内子串噪音，同时保留 `find pr`/`find request` 既有预期。详见 [TASK096](TASK096-两字母查询词边界匹配.md)。
   - 证据：真机 `find rm` 从 6 个节点降到 1 个（只剩 `file`），`pr`/`request`/`cat` 不变；两字母走词边界（下划线是分词符）、≥3 字母保留子串语义；`CliToolNodeTests` 78 条（新增 2 条先红）+ `Host.Tests` 全量通过。
-- [ ] **JCC-A 条例门禁清理的接线与开关二值验收**：条例门禁与锁门禁已接入 CI；`Verify-StyleGate`、`Verify-NullForgivingBudget` 尚未接入 CI，不得宣称「已全部接线」。
-  - 证据：PR #1146；`Verify-JccaRegulation`（`ci-architecture` 已接线）11 章 43 条全绿；`Verify-NoLockPrimitives`（`ci-unit-tests` 已接线）27 文件 63 处 → 23 文件 55 处；`Verify-StyleGate` 0 命中、`Verify-NullForgivingBudget` 通过，但两者均未接入 CI；本次清理无行为开关，二值验收不适用；真机 `Verify-BackgroundPerceptionFlow` 的 `JCC_BACKGROUND_PERCEPTION` on/off 11 项全过。
-  - 下一步：把 `Verify-StyleGate` 与 `Verify-NullForgivingBudget` 接入 CI；暂不接线则按 JCC-A 第二十九条写明原因与本地执行命令。
+- [x] **JCC-A 条例门禁清理的接线与开关二值验收**：条例门禁与锁门禁接 PR CI；`Verify-StyleGate`、`Verify-NullForgivingBudget` 接每日 CI，PR 快车道零增加。
+  - 证据：PR #1146；`Verify-JccaRegulation`（`ci-architecture` 已接线）11 章 43 条全绿；`Verify-NoLockPrimitives`（`ci-unit-tests` 已接线）；`Verify-StyleGate` 与分析器口径对齐后的 `Verify-NullForgivingBudget` 均已接入 `ci-daily-main-verify.yml` 的每日 `style-gate` job（原因与本地命令见 TASK374）；空值基线只减不增 526 → 227 条；本次清理无行为开关，二值验收不适用；真机 `Verify-BackgroundPerceptionFlow` 的 `JCC_BACKGROUND_PERCEPTION` on/off 11 项全过。
+  - 下一步：无需动作。
 
 ## 用户决策记录
 

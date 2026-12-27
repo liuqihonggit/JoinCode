@@ -288,7 +288,7 @@ public sealed class ReplView
                     var existing = screen.Styles.Get(styleId);
                     var needsBg = canvasBg is not null && existing.Background.Kind == ColorKind.Default;
                     var needsFg = canvasBg is not null && existing.Foreground.Kind == ColorKind.Default;
-                    var effectiveBg = needsBg ? canvasBg!.Value : existing.Background;
+                    var effectiveBg = needsBg && canvasBg is { } bg ? bg : existing.Background;
                     var effectiveFg = needsFg ? theme.Text : existing.Foreground;
                     if (effectiveFg.Kind is ColorKind.Rgb or ColorKind.Ansi256 && effectiveBg.Kind is ColorKind.Rgb or ColorKind.Ansi256)
                     {

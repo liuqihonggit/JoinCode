@@ -29,6 +29,7 @@ public sealed class ThemeContrastTests
     [Fact]
     public void LightTheme_RenderGuardrail_LiftsFaintSubtleTextToReadableContrast()
     {
+        Assert.NotNull(Theme.Light.CanvasBackground);
         var canvasBg = Theme.Light.CanvasBackground!.Value;
         var faintSubtle = Theme.Light.Subtle;
         Assert.True(Theme.ContrastRatio(faintSubtle, canvasBg) < 3.0);

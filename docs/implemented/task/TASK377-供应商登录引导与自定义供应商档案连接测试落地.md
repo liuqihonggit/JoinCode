@@ -26,6 +26,9 @@ TUI 原 `/login` 只问供应商并索取 API Key，用户不知道去哪注册�
 | `ProviderDefinitionRegistry.ReloadAsync` / `ReloadIfSupportedAsync` / `ApplyCustomVendorsAsync`、`ProviderSwitchService` 凭据回退 `auth.yml`、`JccChatSession.SetVendorAsync` 重载 | TUI 保存后即时切换、GUI 激活供应商 | 是 | 是（真机 `/vendor add` 后即列出且 `已切换供应商: hub → my-deepseek`） |
 | GUI `vendors/save\|test\|remove\|activate` RPC、`loginGuide/catalog` 扩展（自定义字段 + `customVendorEnabled` / `testConnectionEnabled`）、`DshLoginGuideUi` 自定义表单与「测试连接 / 保存并启用 / 删除」、`DshCredentialStore.RoutesAsync` 合并自定义 | `DshVendorRpcHandlers`、`DshLoginGuideCatalog`、`DshLoginGuideUi`、`DshCredentialStore` | 是 | 是（真实 `DshWebHost` HTTP 三态对比；真实桌面窗口点击走查；`--dsh-smoke` PASS） |
 | `JccChatSession.UpdateVendorProfileModelAsync` 改为经 `IConfigurationService.SetAsync("model")` 走 YAML 感知嵌套键写入（修复原实现按 JSON 解析 `settings.yml` 失败与写死 `~/.jcc` 忽略隔离目录的问题） | `JccChatSession.SetVendorAsync` / `SetModelAsync`、桌面「保存修改并启用」 | 是 | 是（真实桌面保存并启用后 `settings.yml` 出现 `vendor.my-deepseek.model: deepseek-chat`、`current.profile: my-deepseek`；`NativeGui.Host.Tests` 70 / 70） |
+| `JccChatSession.Settings` 持久化失败显式化：`SetModelAsync` / `SetVendorAsync` / `SetEffortLevelAsync` 遇 `IConfigurationService.SetAsync/RemoveAsync` 返回 `false` 抛 `InvalidOperationException`，不再只打印错误后返回成功；`DshWebHost.HandleRpcAsync` 对未处理异常回 `rpc/exception` 失败信封 | GUI 模型/供应商/思考深度切换 RPC | 是 | 是（`JccChatSessionSettingsPersistenceTests` 4 / 4；`NativeGui.Host.Tests` 74 / 74；`NativeGui.Core.Tests` 448 / 448） |
+| `JccChatSessionSettingsPersistenceTests`（`native_gui.host.tests/hosting`）：隔离 `AppDataConstants.Paths` + 真实 YAML `settings.yml` 种子 + 真实 `ConfigurationService`，调用后用生产 `SettingsLoader` 独立重读，验证 profile/model/effortLevel 落盘、保留其他供应商与字段、缺少 `current.profile` 时抛错 | GUI 会话设置写入 | 是 | 是（4 / 4 通过；覆盖原 `UpdateVendorProfileModelAsync` 按 JSON 解析 YAML / 写死主目录回归） |
+| `Verify-GuiHostConfigIo.py`（Host 层禁止裸 `JsonNode.Parse` / `JsonDocument.Parse` / 反序列化与 `SpecialFolder.UserProfile`，RPC 线协议白名单 `DshSmokeRunner.cs`）+ `ci-architecture.yml` 静态门禁接线 + `pre-commit` 条件生成物校验（暂存区触及代码/开关/工作流时跑 `Verify-EnvCatalog` / `Gen-UserReferenceDocs --check` / `Sync-OrgReferenceDocs --check`） | GUI Host、本地提交、CI | 是 | 是（红绿实测：违规探针 `exit=1` → 移走 `exit=0`；钩子红态拦 `gates.md` 过期并给出修复命令；`gates.md` 已重生成） |
 
 ## 验收证据（2026-12-28，真实入口）
 
@@ -132,6 +135,32 @@ TUI 原 `/login` 只问供应商并索取 API Key，用户不知道去哪注册�
 - `Verify-EnvCatalog.py`：`[OK] 环境变量词典通过：181 项（用户 137 / 诊断 21 / 内部 17 / 测试 6）`
 - `Gen-UserReferenceDocs.py --check`：`[OK] 参考页与源码一致`（`=== 汇总: 97 命令 / 35 CLI 参数 / 181 环境变量 ===`）
 - `Sync-OrgReferenceDocs.py --check`：`[OK] 组织层参考页最新：params.md / errors.md / gates.md / pipelines.md / modules.md`
+- `Verify-GuiHostConfigIo.py`：`[OK] GUI 宿主配置 I/O 门禁通过：Host 生产代码经共享配置服务读写（扫描命中 2 处白名单线协议解析；白名单 1 个文件（DshSmokeRunner.cs））`
+
+### 5) 后续防护：配置落盘契约测试与开发阶段门禁（2026-12-28 追加）
+
+#### 5.1 生成物校验进 pre-commit（本地快速反馈，CI 兜底）
+
+- `pre-commit`（`non_deliverables_tools/git-hooks/pre-commit`）新增第 4 类检查：暂存区文件名命中 `modules/|native_gui/|native_tui/|resources/config/|.github/workflows/` 或 `*.cs|*.csproj|*.props` 时，依次执行 `Verify-EnvCatalog.py`、`Gen-UserReferenceDocs.py --check`、`Sync-OrgReferenceDocs.py --check`（均 `timeout 30`）；docs-only 提交不触发，避免每次提交付全仓扫描。
+- 实测耗时：`Gen-UserReferenceDocs.py --check` 约 5.1s、`Sync-OrgReferenceDocs.py --check` 约 1.6s；已通过 `Install-GitHooks.ps1` 重装到共享 hooks 目录。
+- 红态：暂存一个触发输入变更的探针文件后执行钩子 → `[FAIL] 组织层参考页已过期（运行 Sync-OrgReferenceDocs.py 重新生成）: ['docs/reference/gates.md']` 并输出「为什么 / 怎么改 / 豁免 / 参考」四段引导，钩子 `exit=1`；探针归档到 `.xxx/precommit_probe/` 后恢复。
+- 绿态：重跑 `Sync-OrgReferenceDocs.py` 后暂存本批全部改动执行钩子 → 行尾、豁免、构建覆盖、Host 配置 I/O、环境变量词典、两份生成参考页全部 `[OK]`。
+
+#### 5.2 GUI 配置落盘契约测试（真实 YAML 种子 + 独立重读）
+
+新增 `JccChatSessionSettingsPersistenceTests`（`native_gui/tests/native_gui.host.tests/hosting`）4 例：每例隔离 `AppDataConstants.Paths` 到独立内存根、先用 YAML 种子写 `settings.yml`、注册真实 `ConfigurationService`，调用后会再用生产 `SettingsLoader.LoadAllSourcesAsync` 从文件独立重读断言：
+- `SetModelAsync` 后 `current.profile` 仍为 `openai`、`vendor.openai.model` 更新、`endpoint` 与 `autoFetchModels: false` 原样保留；
+- `SetVendorAsync("anthropic")` 后 `current.profile`、`vendor.anthropic.model` 落盘，`vendor.openai` 保留（原实现因 JSON 解析 YAML 失败只写 profile 不写 model，会挂在这条）；
+- `SetEffortLevelAsync` 写 `high`、`auto` 移除且 profile 保留；
+- `current.profile` 缺失时 `SetModelAsync` 抛 `InvalidOperationException` 而非静默成功。
+- 结果：`dotnet test native_gui/tests/native_gui.host.tests/NativeGui.Host.Tests.csproj` → `已通过! - 失败: 0，通过: 74`；`NativeGui.Core.Tests` → `已通过! - 失败: 0，通过: 448`。
+- 红态实测：临时把 `UpdateVendorProfileModelAsync` 退化为不写 model 后，`SetVendorAsync_ExistingYamlSettings_PersistsProfileAndModelAndPreservesOtherVendors` 失败（`KeyNotFoundException: The given key 'anthropic' was not present in the dictionary.`）；恢复实现后 4 / 4 通过。探针备份留在 `.xxx/persist_test_backup.cs.bak`。
+
+#### 5.3 Host 层配置 I/O 静态门禁（违规即拦）
+
+- 新增 `non_deliverables_tools/scripts/Verify-GuiHostConfigIo.py`，扫描 `native_gui/apps/NativeGui.Host/**/*.cs`（跳过 `bin/obj` 与注释）：禁止 `JsonNode.Parse(` / `JsonDocument.Parse(` / `RelaxedJsonSerializer.Deserialize` / `JsonSerializer.Deserialize`（行内 `ToJson(` 放行）与 `SpecialFolder.UserProfile`；唯一白名单 `DshSmokeRunner.cs`（RPC 线协议 JSON，理由写在脚本 `ALLOWED_FILES`）。已接入 `ci-architecture.yml` 的静态契约门禁步骤与 `pre-commit` 快速环。
+- 红态实测：临时在 Host 放 `JsonNode.Parse(content)` 探针 → `[FAIL] GUI 宿主配置 I/O 门禁：1 处违规 —— Host 层直接解析用户配置或硬编码用户目录`，含「为什么 / 怎么改 / 豁免 / 参考」与违规行 `native_gui/apps/NativeGui.Host/hosting/__GateProbeBad.cs:3`，`exit=1`；移入 `.xxx/gui_host_config_io_probe/` 后 `[OK] GUI 宿主配置 I/O 门禁通过…`，`exit=0`。
+- 组织层参考页已重生成：`docs/reference/gates.md` 门禁数 51 → 52 并新增 `Verify-GuiHostConfigIo.py` 行（`ci-architecture.yml`）。
 
 ## 未验证路径及原因
 

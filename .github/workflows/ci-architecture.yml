@@ -76,9 +76,9 @@ jobs:
         shell: bash
         run: timeout 30 python3 non_deliverables_tools/scripts/Verify-SharedMetricsIsolation.py
 
-      # 四条已全绿的纯静态契约闸门（TASK374 巡检接线）：分析器规则号段唯一、
-      # 执行工具注册表、node.yaml 执行语义一致性、警告抑制审计。合计实测约 1.85s，
-      # 放在 PR 早期防回退；Verify-ExecutionToolRegistry 复用前面安装的 PyYAML。
+      # 五条已全绿的纯静态契约闸门（TASK374 巡检接线 + TASK377 Host 配置 I/O 门禁）：分析器规则号段唯一、
+      # 执行工具注册表、node.yaml 执行语义一致性、警告抑制审计、Host 层不得裸解析用户配置。
+      # 合计实测约 2s，放在 PR 早期防回退；Verify-ExecutionToolRegistry 复用前面安装的 PyYAML。
       - name: Verify static contract gates
         if: ${{ inputs.docs_only != 'true' }}
         shell: bash
@@ -88,6 +88,7 @@ jobs:
           timeout 30 python3 non_deliverables_tools/scripts/Verify-ExecutionToolRegistry.py
           timeout 30 python3 non_deliverables_tools/scripts/Verify-ToolExecutionPolicy.py
           timeout 30 python3 non_deliverables_tools/scripts/Verify-WarningSuppression.py
+          timeout 30 python3 non_deliverables_tools/scripts/Verify-GuiHostConfigIo.py
 
       # 文书三要素与时效门禁（ADR 0241 第三十七/四十一/四十三条）：根因/触发条件/有效期登记对账，
       # 到期未复审即报「待确认」，新增规范文书未登记即拦截；design 语义、基线只减不增、

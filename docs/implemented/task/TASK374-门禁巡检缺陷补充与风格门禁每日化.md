@@ -26,14 +26,21 @@ updated: 2026-12-27
 6. 新增 `core/BackgroundEventMetricsCollection.cs` 定义 xUnit Collection `"BackgroundEventMetrics"`，将本程序集内所有读写全局计数器的 3 个测试类（`ToolTaskHostRetryTests`、`BackgroundEventMetricsTests`、`SessionToolMapHardLimitTests`）归入同一 Collection 串行执行；其余 850+ 用例仍照常并行，零延时成本。
 7. 新增 `Verify-SharedMetricsIsolation.py` 防止隔离回退：按 `.csproj` 分组识别触及进程级静态状态源的顶层测试类，若同一工程内 ≥2 个类触及同一状态源且存在 `Snapshot` 差值断言，则要求全部带同名 `[Collection("...")]`；`SHARED_SOURCES` 可登记后续新增的全局计数器。纯标准库静态扫描实测 0.68s，接入 PR 的 `ci-architecture.yml`（与 StyleGate/空值门禁放每日一轮不同，此项足够快），同步生成 `docs/reference/gates.md`。
 8. 将 4 条已全绿的纯静态契约闸门接入 PR 的 `ci-architecture.yml`（`Verify-AnalyzerRuleIds.py` 133ms、`Verify-ExecutionToolRegistry.py` 171ms、`Verify-ToolExecutionPolicy.py` 156ms、`Verify-WarningSuppression.py` 1.39s，合计约 1.85s）；`Verify-ExecutionToolRegistry.py` 复用该 job 已安装的 PyYAML。门禁索引从 50 增至 51 后，剩余 6 条「本地」门禁全是真机 E2E 或需 `--scope` 参数的专用审计脚本。
+9. 按「PR 快、慢的放每日」重新分层：把 PR 架构门禁中两项重型扫描（`Verify-Invariants.py --strict` 20.1s、`Verify-JccaRegulation.py` 7.1s）从 `ci-architecture.yml` 挪到 `ci-daily-main-verify.yml` 的独立 `heavy-architecture-gates` job，与 `style-gate` 并行；同步修正 `AGENTS.md` 的执法入口接线说明。PR 架构门禁串行耗时由 34.9s 降至约 7.2s（-79%），每日并行墙钟约 33s，静态防线覆盖不减。
 
-### 2.1 为何不接入 PR CI（第二十九条要求的说明）
+### 2.1 PR / 每日门禁分层（第二十九条要求的说明）
 
-StyleGate 本地 Windows 连续三次实测 10802ms / 10842ms / 11861ms；NullForgivingBudget 实测 19.2s；PR 的 `ci-architecture.yml` 现有门禁串行实测 28285ms，两项接入将使其增加约 107%。按项目 `platform-guard-macos` 已有的「挪到每日一轮」先例，放在每日主干验证，兼顾防线自动化与 push 速度。
+门禁均接入 CI（每日 CI 同样满足第二十九条），按耗时分两层：
+
+- **PR 快车道 `ci-architecture.yml`**：仅保留 ≤2.3s 的确定性快速闸门，串行实测约 7.2s。
+- **每日 `ci-daily-main-verify.yml`**：`heavy-architecture-gates`（`Verify-Invariants.py --strict` 20.1s + `Verify-JccaRegulation.py` 7.1s）与 `style-gate`（`Verify-StyleGate.py` 12.5s + `Verify-NullForgivingBudget.py` 20.1s）并行，均为纯 Python 静态扫描；沿用 `platform-guard-macos` 的「挪到每日一轮」先例，避免每次 push 支付约 60s 串行成本。
+- **仅本地运行**：5 条真机 E2E 需真实 `jcc.exe` / `jccperception.exe` 与 SSE mock，尚未验证在 CI runner 可稳定跑通，不盲目接线制造每日红灯；`Verify-DeadCode.py` 需 `--scope`/`--project` 与 `jcc-audit.exe`，属按需审计。
 
 本地执行命令：
 
 ```bash
+timeout 30 python3 non_deliverables_tools/scripts/Verify-Invariants.py --strict
+timeout 30 python3 non_deliverables_tools/scripts/Verify-JccaRegulation.py
 timeout 30 python3 non_deliverables_tools/scripts/Verify-StyleGate.py
 timeout 30 python3 non_deliverables_tools/scripts/Verify-NullForgivingBudget.py
 ```
@@ -49,6 +56,7 @@ timeout 30 python3 non_deliverables_tools/scripts/Verify-NullForgivingBudget.py
 | 共享状态隔离静态防线 | `ci-architecture.yml`（PR 快车道）、`docs/reference/gates.md` | 是 | 正常态 EXIT=0 / 0.68s（扫描 2584 个测试源文件）；注入「缺少 Collection」EXIT=1 精确列出 3 类、注入「Collection 名冲突」EXIT=1 精确标出冲突、恢复后 EXIT=0；`Sync-OrgReferenceDocs.py --check` 通过 |
 | 4 条静态契约闸门接入 PR | `ci-architecture.yml`、`docs/reference/gates.md` | 是 | 4 脚本 EXIT=0，实测 133ms / 171ms / 156ms / 1389ms（合计 1.85s）；工作流 YAML 解析通过；门禁索引中未接 CI 项收敛为 6 条真机/专用脚本；其 PR 远端真跑待下一次触发验证 |
 | 静态门禁每日 CI 化与诚实清单闭环 | `ci-daily-main-verify.yml`、`resources/honesty/checklist.yaml` | 是 | 工作流 YAML 解析通过；两个门禁本地 EXIT=0；`Verify-HonestyChecklist.py` 18 项 done / 0 pending；每日 job 的远端真跑待下一次定时触发验证 |
+| PR / 每日门禁分层 | `ci-architecture.yml`、`ci-daily-main-verify.yml`、`AGENTS.md` | 是 | 搬迁前 PR 架构门禁 15 项串行 34871ms（Invariants 20114ms + JccaRegulation 7072ms 占 78%）；搬迁后 PR 保留 13 项串行 7275ms（约 7.3s，-79%），每日新增 `heavy-architecture-gates` 与 `style-gate` 并行；全部 21 项门禁与两份工作流 YAML 解析通过，门禁索引自动同步为 `ci-daily-main-verify.yml` |
 
 ## 4. 未处理项与后续
 

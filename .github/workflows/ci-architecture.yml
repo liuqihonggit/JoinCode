@@ -62,25 +62,11 @@ jobs:
         shell: bash
         run: timeout 30 python3 non_deliverables_tools/scripts/Verify-AnalyzerGuidance.py --strict
 
-      # 不变量登记册校验（ADR 0235）：active 不变量必须有可执行断言。
-      # runner 默认不带 PyYAML（与 ci-unit-tests.yml 的 Verify-Capabilities 同理），
-      # 该 job 必须自行安装；环境不跨 job 共享，约 2s。
-      - name: Install PyYAML for invariant registry gate
+      # Verify-ExecutionToolRegistry.py 依赖 PyYAML；runner 默认不带，环境不跨 job 共享。
+      - name: Install PyYAML for static contract gates
         if: ${{ inputs.docs_only != 'true' }}
         shell: bash
         run: python3 -m pip install --disable-pip-version-check --quiet pyyaml
-
-      - name: Verify invariant registry
-        if: ${{ inputs.docs_only != 'true' }}
-        shell: bash
-        run: timeout 30 python3 non_deliverables_tools/scripts/Verify-Invariants.py --strict
-
-      # JCC-A 条例门禁（ADR 0241）：条文登记对账 + 落层洋葱模型 + 生产零锁 + 状态机登记。
-      # 纯静态扫描（资源 YAML / csproj 图 / 源码），约 2s，无需编译产物；复用上一步的 PyYAML。
-      - name: Verify JCC-A regulation
-        if: ${{ inputs.docs_only != 'true' }}
-        shell: bash
-        run: timeout 30 python3 non_deliverables_tools/scripts/Verify-JccaRegulation.py
 
       # 共享静态状态隔离门禁（TASK374）：进程级计数器被多个测试类并行读写时，before/after
       # 差值断言会偶发多算 1（Hands.ToolHandlers 曾 10 次 2 次 Expected 10 / Actual 11）。

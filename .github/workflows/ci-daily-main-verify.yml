@@ -164,6 +164,24 @@ jobs:
       docs_only: ${{ needs.detect.outputs.non-docs != 'true' && needs.detect.outputs.architecture-docs != 'true' }}
       contract-changed: ${{ needs.detect.outputs.contract }}
 
+  # 重型架构静态扫描：不变量登记册（实测 20.1s）与 JCC-A 条例门禁（实测 7.1s）合计
+  # 占 PR 架构门禁串行 34.9s 的 78%。按「PR 快、慢的放每日」分层，挪到这里每日一轮 +
+  # workflow_dispatch；第二十九条要求的原因与本地执行命令见 TASK374。与 style-gate 并行。
+  heavy-architecture-gates:
+    needs: detect
+    if: needs.detect.outputs.changed == 'true'
+    name: Heavy architecture gates (daily)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check --quiet pyyaml
+      - name: Verify invariant registry
+        run: timeout 30 python3 non_deliverables_tools/scripts/Verify-Invariants.py --strict
+      - name: Verify JCC-A regulation
+        run: timeout 30 python3 non_deliverables_tools/scripts/Verify-JccaRegulation.py
+
   # 风格门禁（S1~S8，约 11s）与空值门禁（JCC11003，约 19s）均为纯 Python 静态扫描；
   # 按 JCC-A 第二十九条须接入 CI，但每次 PR 追加约 30s 不划算，与 platform-guard-macos
   # 同理放每日一轮 + workflow_dispatch。原因与本地执行命令见 TASK374。

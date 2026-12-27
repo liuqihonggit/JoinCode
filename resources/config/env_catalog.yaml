@@ -163,6 +163,14 @@ env_vars:
     category: "模型与供应商"
     audience: user
     description: "自定义模型选项显示名。"
+  - name: JCC_CUSTOM_VENDOR
+    category: "模型与供应商"
+    audience: user
+    description: "自定义供应商总开关（默认启用；关闭隐藏 TUI/GUI 的自定义供应商入口与命令）。"
+  - name: JCC_CUSTOM_VENDOR_TEST
+    category: "模型与供应商"
+    audience: user
+    description: "自定义供应商连接测试子开关（默认启用；挂在 JCC_CUSTOM_VENDOR 下，关闭后保存可用但不发起探测）。"
   - name: JCC_DEBUGLOG
     category: "遥测与诊断"
     audience: diagnostic
@@ -315,6 +323,10 @@ env_vars:
     category: "界面与终端"
     audience: user
     description: "界面语言（zh/en）。"
+  - name: JCC_LOGIN_GUIDE
+    category: "界面与终端"
+    audience: user
+    description: "人性化登录引导总开关（默认启用；关闭回退原 /login 与无引导面板）。"
   - name: JCC_LOG_LEVEL
     category: "遥测与诊断"
     audience: user

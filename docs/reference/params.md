@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **68** / 阈值 **6** / 参数 **1200** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **72** / 阈值 **6** / 参数 **1201** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -15,7 +15,7 @@
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
 | `cognition` | 212 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 38 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
-| `guard` | 69 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
+| `guard` | 70 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 72 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
 | `mcp` | 53 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
 | `native_gui` | 31 | [resources/config/feature_flags/params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml) |
@@ -97,6 +97,10 @@
 | `UnifiedClarification` | true | `JCC_UNIFIED_CLARIFICATION` | 统一澄清模块总开关（默认启用；开启后 /ask 与 /goal 共用同一份澄清契约：模糊才触发/第一轮只澄清/兜底检索/实现路径图/确认后完成，关闭回退两侧旧提示词，TASK368） |
 | `ClarificationPathDiagram` | true | `JCC_CLARIFICATION_PATH_DIAGRAM` | 澄清总结附实现路径图（默认启用；挂在 UnifiedClarification 下，开启后要求出 Mermaid 实现路径图 + 验收位置 + 「你怎么测」表并写进项目文档，关闭只保留统一澄清问答不出图，TASK368） |
 | `ClarificationArchitectureAdvice` | true | `JCC_CLARIFICATION_ARCHITECTURE_ADVICE` | 澄清追加调研现状/架构建议/用法倒推验收/回答自明四段（默认启用；挂在 UnifiedClarification 下，开启后要求先查项目现状、给架构候选、从用户用法倒推验收并要求每轮真机二值验收与回答自明，关闭保持 TASK368 契约不变，TASK369） |
+| `LoginGuide` | true | `JCC_LOGIN_GUIDE` | 人性化登录引导（默认启用；TUI /login 展示供应商注册网址、默认接入点与手改文件，GUI 注入登录引导面板；关闭回退原登录提示） |
+| `LoginGuideOpenBrowser` | true | `JCC_LOGIN_GUIDE_OPEN_BROWSER` | 登录引导打开供应商注册页（默认启用；挂在 LoginGuide 下，TUI 输入 o 打开浏览器、GUI 展示可点击链接；关闭只展示网址供手动复制） |
+| `CustomVendor` | true | `JCC_CUSTOM_VENDOR` | 自定义供应商总开关（默认启用；开启后 TUI /vendor add\|test\|remove 与 GUI 供应商面板可新增自定义协议/接入点/模型/思考深度/API Key，写入 ~/.jcc/vendors.yml 与 auth.yml；关闭隐藏入口与命令） |
+| `CustomVendorTestConnection` | true | `JCC_CUSTOM_VENDOR_TEST` | 自定义供应商连接测试（默认启用；挂在 CustomVendor 下，开启后 TUI /vendor test 与 GUI「测试连接」按钮实际发起模型列表探测，关闭后只保存配置不发起探测） |
 
 ## 安全阈值（thresholds）
 
@@ -850,7 +854,7 @@
 | `ToolTimeoutNotifier.TimeoutMs` | 180000 | `JCC_PARAM_TOOL_TIMEOUT_NOTIFIER_TIMEOUT_MS` | ToolTimeoutNotifier Timeout（时长；默认 3 分钟） |
 | `WorktreeCommand.StaleTimeoutMs` | 604800000 | `JCC_PARAM_WORKTREE_COMMAND_STALE_TIMEOUT_MS` | WorktreeCommand StaleTimeout（时长；默认 7 天） |
 
-### guard（69）
+### guard（70）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -923,6 +927,7 @@
 | `SubagentStopHookManager.HookTimeoutMs` | 60000 | `JCC_PARAM_SUBAGENT_STOP_HOOK_MANAGER_HOOK_TIMEOUT_MS` | SubagentStopHookManager HookTimeout（时长；默认 1 分钟） |
 | `SwarmWorkerHandler.LeaderResponseTimeoutMs` | 30000 | `JCC_PARAM_SWARM_WORKER_HANDLER_LEADER_RESPONSE_TIMEOUT_MS` | SwarmWorkerHandler LeaderResponseTimeout（时长；默认 30 秒） |
 | `TokenRefreshScheduler.DurationMs` | 300000 | `JCC_PARAM_TOKEN_REFRESH_SCHEDULER_DURATION_MS` | TokenRefreshScheduler Duration（时长；默认 5 分钟） |
+| `VendorConnectionTester.TimeoutMs` | 10000 | `JCC_PARAM_VENDOR_CONNECTION_TESTER_TIMEOUT_MS` | 供应商连接测试单次请求超时（毫秒；超时返回 timeout 分类并提示检查网络或接入点） |
 
 ### llm（72）
 

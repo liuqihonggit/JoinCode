@@ -129,6 +129,9 @@ TUI 原 `/login` 只问供应商并索取 API Key，用户不知道去哪注册�
 - `Verify-JccaRegulation.py --check-onion-dependencies`：`[OK] JCC-A 洋葱依赖: 0 项新增违规；存量基线 0 条（只减不增）`
 - `Verify-JccaRegulation.py --check-locks`：`[OK] JCC-A 生产零锁: 生产代码零显式锁；测试/Mock 存量 23 个文件 55 处（见锁基线，只减不增）`
 - `Verify-JccaRegulation.py --check-state-machines`：`[OK] JCC-A 状态机登记: 19 个关键流程状态机登记核对通过`
+- `Verify-EnvCatalog.py`：`[OK] 环境变量词典通过：181 项（用户 137 / 诊断 21 / 内部 17 / 测试 6）`
+- `Gen-UserReferenceDocs.py --check`：`[OK] 参考页与源码一致`（`=== 汇总: 97 命令 / 35 CLI 参数 / 181 环境变量 ===`）
+- `Sync-OrgReferenceDocs.py --check`：`[OK] 组织层参考页最新：params.md / errors.md / gates.md / pipelines.md / modules.md`
 
 ## 未验证路径及原因
 

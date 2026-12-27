@@ -218,6 +218,18 @@ public static class JccFeatureFlags {
     /// <summary>澄清先查现状、给架构建议、从用法倒推验收并要求回答自明（默认启用；挂在 UnifiedClarification 下，关闭保持 TASK368 契约，TASK369）。</summary>
     public static bool ClarificationArchitectureAdviceEnabled => IsEnabled(JccFeatureFlag.ClarificationArchitectureAdvice);
 
+    /// <summary>人性化登录引导总开关（默认启用；关闭后 TUI /login 与 GUI 均回退原提示）。</summary>
+    public static bool LoginGuideEnabled => IsEnabled(JccFeatureFlag.LoginGuide);
+
+    /// <summary>登录引导打开供应商注册页（默认启用；挂在 LoginGuide 下，关闭后只展示网址不打开浏览器）。</summary>
+    public static bool LoginGuideOpenBrowserEnabled => IsEnabled(JccFeatureFlag.LoginGuideOpenBrowser);
+
+    /// <summary>自定义供应商总开关（默认启用；关闭后 TUI/GUI 自定义供应商入口隐藏）。</summary>
+    public static bool CustomVendorEnabled => IsEnabled(JccFeatureFlag.CustomVendor);
+
+    /// <summary>自定义供应商连接测试（默认启用；挂在 CustomVendor 下，关闭后只保存不探测）。</summary>
+    public static bool CustomVendorTestConnectionEnabled => IsEnabled(JccFeatureFlag.CustomVendorTestConnection);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

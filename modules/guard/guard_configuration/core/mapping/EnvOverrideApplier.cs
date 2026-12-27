@@ -93,10 +93,13 @@ public static class EnvOverrideApplier {
 }
 
 /// <summary>
-/// vendor 推断信息 — 聚合协议类型、API Key 环境变量名与内置端点,按 vendor 名索引
+/// vendor 推断信息 — 聚合协议类型、API Key 环境变量名、内置端点与登录引导信息，按 vendor 名索引
 /// </summary>
 internal readonly record struct VendorInference(
     ProtocolKind Protocol,
     string? ApiKeyEnvVar,
-    string? DefaultEndpoint = null
+    string? DefaultEndpoint = null,
+    string? DisplayName = null,
+    string? SignupUrl = null,
+    string? EndpointHint = null
 );

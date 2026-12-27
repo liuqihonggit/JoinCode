@@ -19,19 +19,26 @@ public sealed class LoginCommandTest {
         private readonly OAuthConfig? _oauthConfig;
         private readonly bool _requiresEndpoint;
 
+        private readonly string _providerName;
+        private readonly string _displayName;
+
         public FakeProviderDefinition(
             bool supportsOAuth = false,
             OAuthConfig? oauthConfig = null,
-            bool requiresEndpoint = false) {
+            bool requiresEndpoint = false,
+            string providerName = "openai",
+            string displayName = "OpenAI") {
             _supportsOAuth = supportsOAuth;
             _oauthConfig = oauthConfig;
             _requiresEndpoint = requiresEndpoint;
+            _providerName = providerName;
+            _displayName = displayName;
         }
 
         public VendorKind Vendor => VendorKind.OpenAi;
         public ProtocolKind Protocol => ProtocolKind.OpenAiCompatible;
-        public string ProviderName => "openai";
-        public string DisplayName => "OpenAI";
+        public string ProviderName => _providerName;
+        public string DisplayName => _displayName;
         public string DefaultModelId => "test-model";
         public string DefaultFastModelId => "test-model";
         public string? DefaultEndpoint => null;
@@ -580,5 +587,75 @@ public sealed class LoginCommandTest {
 
         output.Should().Contain("PKCE 生成器未初始化", "旗标在前的写法也必须识别为 OAuth 登录");
         output.Should().NotContain("不支持的提供商");
+    }
+
+    /// <summary>人性化登录引导：密码框消息内嵌注册网址、默认接入点与手改文件，TUI 对话框内可见。</summary>
+    [Fact]
+    public async Task Execute_LoginGuideEnabled_PasswordPromptIncludesSignupUrlAndEndpointFile() {
+        var definition = new FakeProviderDefinition(providerName: "deepseek", displayName: "DeepSeek");
+        var registry = CreateRegistry(name => name == "deepseek" ? definition : null, "deepseek");
+        var services = CommandTestHarness.CreateServices(
+            fileSystem: TestFileSystem.Current,
+            configureDi: di => di.AddSingleton(registry.Object));
+        string? passwordMessage = null;
+        var context = CommandTestHarness.CreateContext(
+            services, arguments: "deepseek",
+            readPassword: message => { passwordMessage = message; return "sk-key"; });
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(
+            () => new LoginCommand().ExecuteAsync(context));
+
+        passwordMessage.Should().NotBeNull();
+        passwordMessage.Should().Contain("https://platform.deepseek.com/api_keys");
+        passwordMessage.Should().Contain("https://api.deepseek.com");
+        passwordMessage.Should().Contain("vendor.deepseek.endpoint");
+        passwordMessage.Should().Contain("settings.yml");
+        passwordMessage.Should().Contain("输入 o 打开注册页");
+        output.Should().Contain("https://platform.deepseek.com/api_keys");
+    }
+
+    /// <summary>开关关闭二值对照 — 回退旧提示，不展示引导网址与接入点说明。</summary>
+    [Fact]
+    public async Task Execute_LoginGuideDisabled_PasswordPromptOmitsGuide() {
+        var previous = Environment.GetEnvironmentVariable("JCC_LOGIN_GUIDE");
+        Environment.SetEnvironmentVariable("JCC_LOGIN_GUIDE", "false");
+        try {
+            var definition = new FakeProviderDefinition(providerName: "deepseek", displayName: "DeepSeek");
+            var registry = CreateRegistry(_ => definition, "deepseek");
+            var services = CommandTestHarness.CreateServices(
+                fileSystem: TestFileSystem.Current,
+                configureDi: di => di.AddSingleton(registry.Object));
+            string? passwordMessage = null;
+            var context = CommandTestHarness.CreateContext(
+                services, arguments: "deepseek",
+                readPassword: message => { passwordMessage = message; return "sk-key"; });
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(
+                () => new LoginCommand().ExecuteAsync(context));
+
+            passwordMessage.Should().Be("请输入 DeepSeek API Key:");
+            output.Should().NotContain("https://platform.deepseek.com/api_keys");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_LOGIN_GUIDE", previous);
+        }
+    }
+
+    /// <summary>裸 /login 供应商选择列表按供应商给出不同注册网址。</summary>
+    [Fact]
+    public async Task Execute_EmptyArgs_LoginPromptListsDifferentVendorUrls() {
+        var registry = CreateRegistry(_ => null, "openai", "deepseek");
+        var services = CommandTestHarness.CreateServices(
+            fileSystem: TestFileSystem.Current,
+            configureDi: di => di.AddSingleton(registry.Object));
+        string? promptMessage = null;
+        var context = CommandTestHarness.CreateContext(
+            services, arguments: "",
+            prompt: message => { promptMessage = message; return "bogus"; },
+            readPassword: _ => "sk-key");
+
+        await CommandTestHarness.CaptureOutputAsync(() => new LoginCommand().ExecuteAsync(context));
+
+        promptMessage.Should().Contain("https://platform.openai.com/api-keys");
+        promptMessage.Should().Contain("https://platform.deepseek.com/api_keys");
     }
 }

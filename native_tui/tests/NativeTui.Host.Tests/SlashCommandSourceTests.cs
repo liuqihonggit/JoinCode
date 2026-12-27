@@ -101,7 +101,7 @@ public sealed class SlashCommandSourceTests
     {
         var commands = SlashCommandSource.Load(new ServiceCollection().BuildServiceProvider());
 
-        Assert.All(new[] { "help", "version", "session", "resume" },
+        Assert.All(new[] { "help", "version", "session", "resume", "vendor" },
             name => Assert.True(commands.Single(c => c.Name == name).IsAvailableWithoutLogin));
         Assert.False(commands.Single(c => c.Name == "model").IsAvailableWithoutLogin);
     }

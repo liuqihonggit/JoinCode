@@ -30,6 +30,8 @@ internal sealed class DshModelServiceGroup {
     public required DshCredentialStore Credentials { get; init; }
     /// <summary>Discovery 服务实例。</summary>
     public required DshModelDiscoveryService Discovery { get; init; }
+    /// <summary>登录引导目录服务实例。</summary>
+    public required DshLoginGuideCatalog LoginGuide { get; init; }
 }
 
 /// <summary>交互服务组 — 审批/提问/待确认/反馈/目标。</summary>

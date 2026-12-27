@@ -355,4 +355,121 @@ public sealed class VendorCommandTest {
         cmd.ArgumentHint.Should().Be("[list|provider|set provider]");
         cmd.Description.Should().Contain("供应商");
     }
+
+    // === 自定义供应商（ADR 0255）：与 GUI 共用的共享档案层 + 开关二值回退 ===
+
+    private static (ChatCommandContext Context, WorkflowConfig Config, Mock<IConfigurationService> ConfigService) ArrangeCustom(
+        IFileSystem fs, string arguments, Mock<IProviderDefinitionRegistry>? registry = null) {
+        var configService = new Mock<IConfigurationService>();
+        configService.Setup(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var workflow = new WorkflowConfig { Provider = new ProviderConfig { Vendor = "openai", ModelId = "gpt-4o" } };
+        var services = CommandTestHarness.CreateServices(
+            fileSystem: fs,
+            workflowConfig: workflow,
+            configureDi: di => {
+                di.AddSingleton(configService.Object);
+                if (registry is not null) di.AddSingleton(registry.Object);
+            });
+        return (CommandTestHarness.CreateContext(services, arguments: arguments), workflow, configService);
+    }
+
+    private static VendorProfileInput CustomInput(string vendor = "my-deepseek", string apiKey = "sk-test-key") => new() {
+        Vendor = vendor,
+        Protocol = "openai-compatible",
+        Endpoint = "https://api.deepseek.com",
+        Model = "deepseek-chat",
+        Effort = "high",
+        ApiKey = apiKey,
+    };
+
+    /// <summary>开启：/vendor add 落盘 vendors.yml + auth.yml，切到该供应商并把协议/端点/模型/思考深度写进运行配置。</summary>
+    [Fact]
+    public async Task Execute_AddCustomVendor_SavesVendorsYmlAndActivatesProfile() {
+        var fs = new InMemoryFileSystem();
+        var (context, config, configService) = ArrangeCustom(
+            fs, "add my-deepseek openai-compatible https://api.deepseek.com deepseek-chat high sk-test-key");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => new VendorCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("已保存自定义供应商：my-deepseek");
+        output.Should().Contain("当前接入点：https://api.deepseek.com");
+        fs.FileExists(VendorProfileStore.GetVendorsFilePath()).Should().BeTrue();
+        (await fs.ReadAllTextAsync(AppDataConstants.Paths.AuthFilePath)).Should().Contain("my-deepseek");
+        config.Provider!.Vendor.Should().Be("my-deepseek");
+        config.Provider.Protocol.Should().Be("openai-compatible");
+        config.Provider.Endpoint.Should().Be("https://api.deepseek.com");
+        config.Provider.ModelId.Should().Be("deepseek-chat");
+        configService.Verify(c => c.SetAsync(ConfigKeys.EffortLevel, "high", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>总开关关闭：add/test/remove 都不执行，提示开关名且不落盘。</summary>
+    [Fact]
+    public async Task Execute_CustomCommands_WhenSwitchOff_DoNothingAndNameTheSwitch() {
+        var fs = new InMemoryFileSystem();
+        var previous = Environment.GetEnvironmentVariable("JCC_CUSTOM_VENDOR");
+        Environment.SetEnvironmentVariable("JCC_CUSTOM_VENDOR", "false");
+        try {
+            foreach (var arguments in new[] {
+                "add my-deepseek openai-compatible https://api.deepseek.com deepseek-chat",
+                "test my-deepseek",
+                "remove my-deepseek",
+            }) {
+                var (context, config, _) = ArrangeCustom(fs, arguments);
+                var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => new VendorCommand().ExecuteAsync(context));
+                output.Should().Contain("自定义供应商功能已关闭（开关 JCC_CUSTOM_VENDOR=false）");
+                config.Provider!.Vendor.Should().Be("openai", "关闭时任何自定义命令都不得改运行配置");
+            }
+            fs.FileExists(VendorProfileStore.GetVendorsFilePath()).Should().BeFalse();
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_CUSTOM_VENDOR", previous);
+        }
+    }
+
+    /// <summary>子开关关闭：已保存的自定义供应商仍可列出，但 /vendor test 只提示不发起探测。</summary>
+    [Fact]
+    public async Task Execute_TestCustomVendor_WhenTestSwitchOff_ReportsSavedWithoutProbing() {
+        var fs = new InMemoryFileSystem();
+        await VendorProfileStore.SaveCustomAsync(fs, CustomInput());
+        var previous = Environment.GetEnvironmentVariable("JCC_CUSTOM_VENDOR_TEST");
+        Environment.SetEnvironmentVariable("JCC_CUSTOM_VENDOR_TEST", "false");
+        try {
+            var (context, _, _) = ArrangeCustom(fs, "test my-deepseek");
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => new VendorCommand().ExecuteAsync(context));
+            output.Should().Contain("连接测试已关闭（开关 JCC_CUSTOM_VENDOR_TEST=false）");
+            output.Should().NotContain("正在测试 my-deepseek");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_CUSTOM_VENDOR_TEST", previous);
+        }
+    }
+
+    /// <summary>remove：自定义供应商可删除并同步清 auth.yml；内置预设拒绝删除。</summary>
+    [Fact]
+    public async Task Execute_RemoveCustomVendor_DeletesDefinitionAndSecret_PresetIsRejected() {
+        var fs = new InMemoryFileSystem();
+        await VendorProfileStore.SaveCustomAsync(fs, CustomInput());
+
+        var (removeContext, _, _) = ArrangeCustom(fs, "remove my-deepseek");
+        var (_, removeOutput) = await CommandTestHarness.CaptureOutputAsync(() => new VendorCommand().ExecuteAsync(removeContext));
+        removeOutput.Should().Contain("已删除自定义供应商: my-deepseek");
+        (await VendorProfileStore.LoadCustomAsync(fs)).Should().BeEmpty();
+
+        var (presetContext, _, _) = ArrangeCustom(fs, "remove openai");
+        var (_, presetOutput) = await CommandTestHarness.CaptureOutputAsync(() => new VendorCommand().ExecuteAsync(presetContext));
+        presetOutput.Should().Contain("内置预设供应商，不能删除");
+    }
+
+    /// <summary>list 展示合并目录：自定义项带「自定义 · 协议 · 接入点 · 模型 · 思考深度」后缀，预设项仍保留。</summary>
+    [Fact]
+    public async Task Execute_ListCustomVendor_ShowsMergedCatalogWithSuffix() {
+        var fs = new InMemoryFileSystem();
+        await VendorProfileStore.SaveCustomAsync(fs, CustomInput());
+        var registry = new Mock<IProviderDefinitionRegistry>();
+        registry.Setup(r => r.GetRegisteredProviders()).Returns(["openai", "anthropic", "deepseek"]);
+        var (context, _, _) = ArrangeCustom(fs, "list", registry);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => new VendorCommand().ExecuteAsync(context));
+
+        output.Should().Contain("my-deepseek（自定义 · openai-compatible · https://api.deepseek.com · 模型 deepseek-chat · 思考深度 high）");
+    }
 }

@@ -143,6 +143,9 @@ public static class SettingsLoader {
             settingsPath,
             json => RelaxedJsonSerializer.Deserialize(json, ConfigJsonContext.Default.SettingsJson),
             cancellationToken: cancellationToken).ConfigureAwait(false);
+        // 自定义供应商定义（vendors.yml）投影为最低优先级的 vendor 预设，settings.yml 内联与
+        // providers_llm 子文件均可覆盖（ADR 0255）；即使 settings.yml 缺失也能单独加载自定义供应商。
+        settings = await VendorProfileStore.MergeCustomVendorsAsync(fs, baseDir, settings, cancellationToken).ConfigureAwait(false);
         if (settings is null) return null;
         return await MergeAllSubConfigsAsync(fs, settings, baseDir, cancellationToken, null).ConfigureAwait(false);
     }
@@ -194,6 +197,8 @@ public static class SettingsLoader {
 
         var path = GetUserSettingsPath();
         var result = await LoadSettingsFileAsync(fs, path, cancellationToken, logger).ConfigureAwait(false);
+        result = await VendorProfileStore.MergeCustomVendorsAsync(
+            fs, AppDataConstants.Paths.JccDirectory, result, cancellationToken, logger).ConfigureAwait(false);
         if (result is not null)
             return await MergeAllSubConfigsAsync(fs, result, AppDataConstants.Paths.JccDirectory, cancellationToken, logger).ConfigureAwait(false);
         return null;
@@ -206,6 +211,8 @@ public static class SettingsLoader {
     public static async Task<SettingsJson?> LoadUserSettings(IFileSystem fs) {
         var path = GetUserSettingsPath();
         var result = await LoadSettingsFileSync(fs, path).ConfigureAwait(false);
+        result = await VendorProfileStore.MergeCustomVendorsAsync(
+            fs, AppDataConstants.Paths.JccDirectory, result, CancellationToken.None, null).ConfigureAwait(false);
         if (result is not null)
             return await MergeAllSubConfigsAsync(fs, result, AppDataConstants.Paths.JccDirectory, CancellationToken.None, null).ConfigureAwait(false);
         return null;

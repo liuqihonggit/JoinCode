@@ -89,4 +89,42 @@ public class VendorInferencesDataTests {
         var act = () => Core.Configuration.VendorInferencesData.Parse(yaml, "test");
         act.Should().Throw<InvalidOperationException>().WithMessage("*ProtocolKind*");
     }
+
+    /// <summary>登录引导目录与推断表同源：每个内置供应商有显示名、Key 引用名与官方注册网址。</summary>
+    [Fact]
+    public void VendorGuideCatalog_Should_Cover_All_Embedded_Vendors() {
+        var guides = Core.Configuration.VendorGuideCatalog.All;
+        guides.Should().HaveCount(7);
+        guides.Should().OnlyContain(g => !string.IsNullOrWhiteSpace(g.DisplayName)
+            && !string.IsNullOrWhiteSpace(g.ApiKeyEnvVar)
+            && g.SignupUrl != null && g.SignupUrl.StartsWith("https://", StringComparison.Ordinal));
+        Core.Configuration.VendorGuideCatalog.TryGet("DEEPSEEK")!.SignupUrl
+            .Should().Be("https://platform.deepseek.com/api_keys");
+    }
+
+    /// <summary>接入点覆盖说明必须点名具体文件与键，供应商换端点时用户才知道改哪里。</summary>
+    [Fact]
+    public void VendorGuide_DescribeEndpointOverride_Should_Name_File_And_Key() {
+        var guide = Core.Configuration.VendorGuideCatalog.TryGet("deepseek")!;
+        var text = guide.DescribeEndpointOverride();
+        text.Should().Contain("https://api.deepseek.com");
+        text.Should().Contain(guide.SettingsFilePath);
+        text.Should().Contain("vendor.deepseek.endpoint");
+        text.Should().Contain(guide.EndpointConfigFilePath);
+        text.Should().Contain("JCC_ENDPOINT");
+    }
+
+    [Fact]
+    public void Parse_Should_Fail_On_Non_Http_Signup_Url() {
+        const string yaml = """
+            vendor_inferences:
+              openai:
+                protocol: "openai-compatible"
+                api_key_env_var: "OPENAI_API_KEY"
+                signup_url: "javascript:alert(1)"
+            """;
+
+        var act = () => Core.Configuration.VendorInferencesData.Parse(yaml, "test");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*signup_url*");
+    }
 }

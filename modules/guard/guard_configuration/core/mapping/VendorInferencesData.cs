@@ -56,11 +56,36 @@ internal sealed class VendorInferencesData {
                     $"vendor_inferences.{vendorScalar.Value}.api_key_env_var '{envVar}' 不是合法的 ProviderEnvVar 枚举值");
             }
 
-            if (!inferences.TryAdd(vendorScalar.Value, new VendorInference(protocol, envVar, ParseEndpoint(entry, vendorScalar.Value, source)))) {
+            var guide = new VendorInference(
+                protocol,
+                envVar,
+                ParseEndpoint(entry, vendorScalar.Value, source),
+                ParseOptionalText(entry, "display_name") ?? vendorScalar.Value,
+                ParseHttpUrl(entry, "signup_url", vendorScalar.Value, source),
+                ParseOptionalText(entry, "endpoint_hint"));
+
+            if (!inferences.TryAdd(vendorScalar.Value, guide)) {
                 throw SimpleYaml.Fail(source, pair.Key, $"'vendor_inferences' vendor '{vendorScalar.Value}' 重复");
             }
         }
         return new VendorInferencesData(inferences.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>读取可选纯文本字段（空白视为缺省）。</summary>
+    private static string? ParseOptionalText(YamlMappingNode entry, string key) {
+        var value = SimpleYaml.TryGetScalar(entry, key)?.Trim();
+        return string.IsNullOrEmpty(value) ? null : value;
+    }
+
+    /// <summary>读取可选的注册/控制台网址；填了就必须是 http(s) 绝对地址，避免把用户引到错误站点。</summary>
+    private static string? ParseHttpUrl(YamlMappingNode entry, string key, string vendor, string source) {
+        var value = ParseOptionalText(entry, key);
+        if (value is null) return null;
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var parsed)
+            || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps)) {
+            throw SimpleYaml.Fail(source, entry, $"vendor_inferences.{vendor}.{key} '{value}' 不是合法的 http(s) 绝对地址");
+        }
+        return value;
     }
 
     /// <summary>

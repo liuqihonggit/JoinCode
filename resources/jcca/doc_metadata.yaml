@@ -725,3 +725,6 @@ documents:
   - path: docs/implemented/design/DSG081-全前台与全后台AB实验设计.md
     kind: design
     valid_until: "2027-12-26"
+  - path: docs/implemented/adr/architecture/0255-custom-vendor-profile-and-shared-store.md
+    kind: ADR
+    valid_until: "2027-12-28"

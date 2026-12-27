@@ -41,11 +41,25 @@ internal sealed class DshCredentialStore {
         return builder.ToString().TrimEnd('_') + "_API_KEY";
     }
 
-    /// <summary>引用名 → 供应商路由（当前模型目录分组；同一供应商重复出现时取首个）</summary>
-    internal IReadOnlyDictionary<string, string> Routes() {
+    /// <summary>引用名 → 供应商路由（当前模型目录分组 + 用户自定义供应商；同一供应商重复出现时取首个）</summary>
+    internal async Task<IReadOnlyDictionary<string, string>> RoutesAsync(CancellationToken cancellationToken) {
         var routes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var provider in _providers().Where(provider => !string.IsNullOrWhiteSpace(provider)).Distinct(StringComparer.OrdinalIgnoreCase)) {
             routes.TryAdd(DeriveKeyRef(provider), provider);
+        }
+        if (JccFeatureFlags.CustomVendorEnabled) {
+            try {
+                var custom = await VendorProfileStore.LoadCustomAsync(_fs, _paths, cancellationToken).ConfigureAwait(false);
+                foreach (var profile in custom) {
+                    routes.TryAdd(DeriveKeyRef(profile.Vendor), profile.Vendor);
+                    if (!string.IsNullOrWhiteSpace(profile.ApiKeyEnvVar)) {
+                        routes.TryAdd(profile.ApiKeyEnvVar, profile.Vendor);
+                    }
+                }
+            } catch (VendorValidationException ex) {
+                // vendors.yml 损坏时目录页会给出提示；凭据路由退回模型目录分组
+                GuiDiag.Log($"[DSH-CRED] 读取自定义供应商失败，路由退回模型目录分组: {ex.Message}");
+            }
         }
         return routes;
     }
@@ -57,7 +71,7 @@ internal sealed class DshCredentialStore {
     /// <param name="refs">凭据引用名</param>
     /// <param name="cancellationToken">取消令牌</param>
     internal async Task<Dictionary<string, DshCredentialState>> DescribeAsync(IReadOnlyList<string> refs, CancellationToken cancellationToken) {
-        var routes = Routes();
+        var routes = await RoutesAsync(cancellationToken).ConfigureAwait(false);
         var states = new Dictionary<string, DshCredentialState>(StringComparer.Ordinal);
         foreach (var name in refs.Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.Ordinal)) {
             var writable = routes.TryGetValue(name, out var provider);
@@ -86,7 +100,8 @@ internal sealed class DshCredentialStore {
         if (ReadEnvironment(refName) is { Length: > 0 } fromEnvironment) {
             return fromEnvironment;
         }
-        var key = Routes().TryGetValue(refName, out var provider) ? provider : refName;
+        var routes = await RoutesAsync(cancellationToken).ConfigureAwait(false);
+        var key = routes.TryGetValue(refName, out var provider) ? provider : refName;
         var stored = await ConfigLoader.LoadStoredApiKeyAsync(key, _fs, cancellationToken, _paths);
         return string.IsNullOrEmpty(stored) ? null : stored;
     }
@@ -99,7 +114,7 @@ internal sealed class DshCredentialStore {
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>成功标记与失败引导（成功时文案为空）</returns>
     internal async Task<(bool Ok, string Message)> SetAsync(string refName, string value, CancellationToken cancellationToken) {
-        var routes = Routes();
+        var routes = await RoutesAsync(cancellationToken).ConfigureAwait(false);
         if (!routes.TryGetValue(refName, out var provider)) {
             return (false, UnknownRefMessage(refName, routes));
         }
@@ -122,7 +137,7 @@ internal sealed class DshCredentialStore {
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>成功标记与失败引导（成功时文案为空）</returns>
     internal async Task<(bool Ok, string Message)> UnsetAsync(string refName, CancellationToken cancellationToken) {
-        var routes = Routes();
+        var routes = await RoutesAsync(cancellationToken).ConfigureAwait(false);
         if (!routes.TryGetValue(refName, out var provider)) {
             return (false, UnknownRefMessage(refName, routes));
         }

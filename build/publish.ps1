@@ -15,6 +15,7 @@ $rootDir = Split-Path $PSScriptRoot -Parent
 $mainProject = "$rootDir\modules\apps\cli\JoinCode.csproj"
 $hubProject = "$rootDir\modules\services\hub\Hub.csproj"
 $perceptionDaemonProject = "$rootDir\modules\services\perception_daemon\PerceptionDaemon.csproj"
+$guiProject = "$rootDir\native_gui\apps\NativeGui.Host\NativeGui.Host.csproj"
 
 if (-not (Test-Path $mainProject)) {
     Write-Host "找不到主项目: $mainProject" -ForegroundColor Red
@@ -95,6 +96,27 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
+if ($Runtime -eq "win-x64") {
+    Write-Host "=== Step 2c: Publish jcc-gui (NativeAOT, 与 jcc 同目录) ===" -ForegroundColor Cyan
+    # 桌面客户端（系统托盘常驻）：放同目录，发布包内双击 jcc-gui.exe 即弹出桌面窗口。
+    $guiArgs = @(
+        $guiProject,
+        "-c", "Release",
+        "-r", $Runtime,
+        "-o", $OutputDir,
+        "--nologo"
+    ) + $commonPublishProps
+    if ($cpuArg) { $guiArgs += $cpuArg }
+    & dotnet publish @guiArgs
+
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "FAILED: publish jcc-gui" -ForegroundColor Red
+        exit 1
+    }
+} else {
+    Write-Host "=== Step 2c: skip jcc-gui (Windows x64 only, Runtime=$Runtime) ===" -ForegroundColor Yellow
+}
+
 Write-Host "=== Step 3: Clean debug artifacts ===" -ForegroundColor Cyan
 $removedCount = 0
 Get-ChildItem $OutputDir -Include "*.pdb","*.xml" -Recurse | ForEach-Object {
@@ -111,6 +133,8 @@ $hubExeName = if ($Runtime.StartsWith("win-")) { "jcchub.exe" } else { "jcchub" 
 $hubExePath = Join-Path $OutputDir $hubExeName
 $daemonExeName = if ($Runtime.StartsWith("win-")) { "jccperception.exe" } else { "jccperception" }
 $daemonExePath = Join-Path $OutputDir $daemonExeName
+$guiExeName = if ($Runtime.StartsWith("win-")) { "jcc-gui.exe" } else { "jcc-gui" }
+$guiExePath = Join-Path $OutputDir $guiExeName
 
 $allOk = $true
 
@@ -141,6 +165,17 @@ if (Test-Path $daemonExePath) {
 } else {
     Write-Host "  ERROR: jccperception not found at $daemonExePath — 该包缺少实时感知独立进程" -ForegroundColor Red
     $allOk = $false
+}
+
+if ($Runtime -eq "win-x64") {
+    if (Test-Path $guiExePath) {
+        $guiInfo = Get-Item $guiExePath
+        $guiSizeMB = [math]::Round($guiInfo.Length / 1MB, 2)
+        Write-Host "  jcc-gui : $guiExePath ($guiSizeMB MB)" -ForegroundColor Green
+    } else {
+        Write-Host "  ERROR: jcc-gui not found at $guiExePath — 该包缺少桌面客户端（右下角托盘常驻窗口）" -ForegroundColor Red
+        $allOk = $false
+    }
 }
 
 $totalSizeMB = [math]::Round((Get-ChildItem $OutputDir -Recurse | Measure-Object -Property Length -Sum).Sum / 1MB, 2)

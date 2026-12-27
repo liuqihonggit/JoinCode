@@ -4,8 +4,9 @@
         <ProjectType>ui</ProjectType>
   <OutputType>WinExe</OutputType>
     <RootNamespace>JoinCode.Gui</RootNamespace>
-    <AssemblyName>NativeGui.Host</AssemblyName>
-    <Description>NativeGui 宿主 — WebView2 + Avalonia 表现层 + JccChatSession 引擎装配（ADR 0145；协议核心在 NativeGui.Core）</Description>
+    <AssemblyName>jcc-gui</AssemblyName>
+    <ApplicationIcon>Assets\jcc.ico</ApplicationIcon>
+    <Description>JoinCode 桌面客户端 — WebView2 + Avalonia 表现层 + JccChatSession 引擎装配（ADR 0145；协议核心在 NativeGui.Core）</Description>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
@@ -29,6 +30,8 @@
   <ItemGroup>
     <!-- WebUI 静态资源（B2 路线，ADR 0138）：随 exe 分发，file:// 离线加载（自研 UI，webui-smoke 对照用） -->
     <Content Include="webui\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 应用图标（窗口标题栏/任务栏/右下角托盘共用）：嵌入程序集，AOT 单 exe 无附带文件 -->
+    <AvaloniaResource Include="Assets\jcc-256.png" />
   </ItemGroup>
 
   <ItemGroup>

@@ -38,6 +38,11 @@ on:
         required: false
         type: string
         default: 'full'
+      verify_exe:
+        description: 'verify=release 校验的目标 exe 文件名（默认 jcc.exe；GUI 构建传 jcc-gui.exe）'
+        required: false
+        type: string
+        default: 'jcc.exe'
       measure_startup:
         description: '是否跑 Measure-TestStartup.py 启动耗时测量'
         required: false
@@ -144,10 +149,11 @@ jobs:
           PROJECT_NAME: ${{ inputs.project_name }}
           EXPECTED_VERSION: ${{ inputs.version }}
           WITH_HUB: ${{ inputs.with_hub }}
+          VERIFY_EXE: ${{ inputs.verify_exe }}
         run: |
           $ErrorActionPreference = 'Stop'
           $dir = "publish/$env:PROJECT_NAME"
-          $exe = Join-Path $dir "jcc.exe"
+          $exe = Join-Path $dir $env:VERIFY_EXE
           if (-not (Test-Path $exe)) { Write-Error "缺少 $exe"; exit 1 }
           if ($env:WITH_HUB -eq 'true' -and -not (Test-Path (Join-Path $dir 'jcchub.exe'))) {
             Write-Error "缺少 jcchub.exe"; exit 1
@@ -157,16 +163,16 @@ jobs:
           }
           $verOut = & $exe --version 2>&1 | Out-String
           Write-Host $verOut
-          if ($LASTEXITCODE -ne 0) { Write-Error "jcc --version 退出码 $LASTEXITCODE"; exit 1 }
+          if ($LASTEXITCODE -ne 0) { Write-Error "$($env:VERIFY_EXE) --version 退出码 $LASTEXITCODE"; exit 1 }
           if ($env:EXPECTED_VERSION) {
             $m = [regex]::Match($verOut, 'JoinCode v(\d+\.\d+\.\d+(?:\.\d+)?)')
-            if (-not $m.Success) { Write-Error "无法从 jcc --version 解析版本号: $verOut"; exit 1 }
+            if (-not $m.Success) { Write-Error "无法从 $($env:VERIFY_EXE) --version 解析版本号: $verOut"; exit 1 }
             $actual = $m.Groups[1].Value
             $expected = $env:EXPECTED_VERSION
             if ($actual -ne $expected -and $actual -ne "$expected.0") {
-              Write-Error "版本错位：jcc --version=$actual ≠ tag=$expected"; exit 1
+              Write-Error "版本错位：$($env:VERIFY_EXE) --version=$actual ≠ tag=$expected"; exit 1
             }
-            Write-Host "[OK] jcc --version 与 tag 吻合: jcc=$actual tag=$expected"
+            Write-Host "[OK] $($env:VERIFY_EXE) --version 与 tag 吻合: 实际=$actual tag=$expected"
           } else {
             Write-Host "[OK] release payload verified (no expected version)"
           }

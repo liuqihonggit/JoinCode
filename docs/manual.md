@@ -4,14 +4,23 @@
 
 ## 1. 安装（1 分钟）
 
-- 拿到 `jcc.exe`：用 Release / NativeAOT 构建产物（单文件、零运行时依赖），或按 [README 的 Build 段](../README.md#build)自行构建。
-- 把 `jcc.exe` 所在目录加入 `PATH`，验证：
+- 从 GitHub Release 下载 `JoinCode-<版本>-win-x64.zip` 整包（含 `jcc.exe` / `jcc-gui.exe` / `jcchub.exe` / `jccperception.exe` / `manifest.json` 与运行时原生库），解压到任意目录——这些文件要放在一起，别只拷单个 exe；也可以按 [README 的 Build 段](../README.md#build)自行构建。发布页上的单独 exe 与 zip 内是同一份文件，供脚本下载与自更新清单使用。
+- 把解压目录加入 `PATH`（可选，方便在终端直接敲 `jcc`），验证：
 
 ```powershell
 jcc --version
 ```
 
-- 在真实终端里运行（Windows Terminal / PowerShell / bash）。不带参数运行 `jcc` 即进入全屏 TUI。
+- 在真实终端里运行（Windows Terminal / PowerShell / bash）。不带参数运行 `jcc` 即进入全屏 TUI；在文件管理器里直接双击 `jcc.exe` 也会弹出控制台窗口进入同一个 TUI。
+
+### 桌面客户端（GUI，可选）
+
+- 同一个发布包里的 `jcc-gui.exe` 是桌面窗口版（Avalonia + WebView2），双击即可像普通桌面软件一样打开窗口。
+- 启动后右下角系统托盘出现蓝色 `>_` 图标：点窗口的关闭按钮只是**最小化到托盘**，会话不中断；单击托盘图标（或右键 →「显示主窗口」）把窗口拉回来；右键 →「退出 JoinCode」才真正退出。
+- 再次双击 `jcc-gui.exe` 不会开出第二个窗口，而是把正在运行的窗口唤到前台（单实例）。
+- 首次打开若提示 WebView2 初始化失败，按提示安装 Microsoft Edge WebView2 Runtime（Windows 10/11 一般已自带）。
+- 托盘图标若被 Windows 收进「^ 隐藏的图标」里，把它拖到任务栏可见区即可常驻显示。
+- 登录与 TUI 共用 `~/.jcc/auth.yml`：在 TUI 里 `/login` 一次，GUI 与 TUI 都能直接对话。
 
 ## 2. 登录（30 秒，一次性）
 

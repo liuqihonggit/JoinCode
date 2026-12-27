@@ -54,7 +54,7 @@ dependencies and peak performance on launch.
 - **🎯 Multi-agent collaboration** — `/goal` task-graph engine with hot-spot
   detection replacing file locks.
 - **🖥️ Multi-mode UI** — CLI interactive REPL + non-interactive script + TUI
-  full-screen interface.
+  full-screen interface + desktop GUI (WebView2 window, docked in the system tray).
 - **📦 Zero Microsoft AI dependency** — Rejects all AOT-incompatible Microsoft
   AI SDKs; builds LLM adapters from the protocol layer.
 
@@ -66,6 +66,26 @@ dependencies and peak performance on launch.
 
 - **.NET 10 SDK** (10.0.301+)
 - **Windows / Linux / macOS** (NativeAOT cross-platform)
+
+### Install from a GitHub Release (Windows x64, no SDK needed)
+
+Download `JoinCode-<version>-win-x64.zip` from the latest GitHub Release, extract it to any folder,
+and double-click either exe. The zip carries the whole runtime payload (exes + `manifest.json` +
+the native libraries they load — keep all files together; the standalone exes on the Release page
+are the same files for scripted downloads and the self-update manifest):
+
+| File | What it is |
+|------|------------|
+| `jcc.exe` | TUI / CLI — **double-click it** to open the full-screen TUI in a console window (runs with zero runtime dependencies; `jcchub.exe` is started automatically) |
+| `jcc-gui.exe` | Desktop app — opens the JoinCode window (WebView2); an icon stays in the system tray (bottom-right). Closing the window hides it to the tray; left-click the tray icon to bring the window back, right-click → 退出 JoinCode to quit. A second launch re-activates the already running window |
+| `jcchub.exe` | Local multi-agent Hub, auto-started by `jcc` / `jcc-gui` |
+| `jccperception.exe` | Background perception daemon |
+| `manifest.json` | Self-update manifest read by `/upgrade` and the startup update check |
+
+Login is shared by both entries (`~/.jcc/auth.yml`): run `/login` in the TUI once, or use the GUI settings.
+`jcc-gui.exe` needs the Microsoft Edge WebView2 Runtime (bundled with Windows 10/11; the window shows an
+install hint if it is missing). `jcc-gui.exe --version` prints its version, `jcc-gui.exe --dsh-smoke` is a
+window-less self check.
 
 ### Build
 
@@ -93,9 +113,10 @@ to auto-generate `vX.Y.Z` from `VersionPrefix`). Alternatively push a matching `
 
 The workflow (`release.yml`) runs preflight (version gate + tag must be a `main` ancestor) →
 build (calls `.github/workflows/aot-publish.yml`, the same AOT build + verification used by
-`daily-aot-publish`, and `jcc --version` must equal the tag) → publish. NativeAOT `jcc.exe` +
-`jcchub.exe`, `jccperception.exe` and an update `manifest.json` are attached to a GitHub Release; build failures never
-produce a release.
+`daily-aot-publish`; both `jcc --version` and `jcc-gui --version` must equal the tag) → publish.
+NativeAOT `jcc.exe` + `jcc-gui.exe` (desktop client) + `jcchub.exe`, `jccperception.exe`, the
+`JoinCode-<version>-win-x64.zip` bundle and an update `manifest.json` are attached to a GitHub
+Release; build failures never produce a release.
 
 ```powershell
 # after editing version.props:

@@ -1,9 +1,9 @@
 namespace JoinCode;
 
 /// <summary>
-/// Hub 进程启动协调器 — 从 CLI 入口拆出的独立职责：
+/// Hub 进程启动协调器 — 引擎层共享的独立职责（CLI 入口与 GUI 宿主都在启动阶段调用）：
 /// 查找 jcchub.exe、解析稳定启动路径、增量物化副本、清理旧副本、健康探测与拉起。
-/// <para>由 <see cref="Program"/> 在启动阶段调用；进程句柄有意常驻到当前进程退出。</para>
+/// <para>由 CLI Program 与 GUI 会话组装在启动阶段调用；进程句柄有意常驻到当前进程退出。</para>
 /// </summary>
 internal static class HubLaunchCoordinator {
     /// <summary>自动拉起的 jcchub.exe 进程句柄 — 有意常驻，由操作系统在进程退出时回收。</summary>

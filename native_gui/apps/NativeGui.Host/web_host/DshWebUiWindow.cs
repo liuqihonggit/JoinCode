@@ -18,6 +18,10 @@ internal sealed class DshWebUiWindow : Window {
     /// <param name="userDataDir">WebView2 用户数据目录</param>
     internal DshWebUiWindow(string userDataDir) {
         Title = "JoinCode";
+        Icon = GuiAppIcon.Shared;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        MinWidth = 960;
+        MinHeight = 600;
         Width = 1440;
         Height = 900;
         ClientSize = new Size(1440, 900);

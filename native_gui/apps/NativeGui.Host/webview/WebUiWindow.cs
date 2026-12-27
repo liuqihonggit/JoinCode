@@ -31,6 +31,8 @@ internal sealed class WebUiWindow : Window {
     public WebUiWindow(string pageUri, string userDataDir, bool smoke) {
         _smoke = smoke;
         Title = "JoinCode";
+        Icon = GuiAppIcon.Shared;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Width = 1440;
         Height = 900;
         ClientSize = new Size(1440, 900);

@@ -111,6 +111,9 @@ internal sealed partial class JccChatSession : IJccChatSession {
     public static async Task<IJccChatSession> CreateAsync(
         CancellationToken cancellationToken = default) {
         var swTotal = System.Diagnostics.Stopwatch.StartNew();
+        // GUI 是独立桌面入口：干净机器上未跑过 jcc 时 Hub 尚未启动，先像 CLI 入口一样确保 jcchub.exe
+        // 已拉起（同目录 or 开发布局），否则 LoadConfig 直接报「Hub 服务不可达」，引擎挂不上。
+        await HubLaunchCoordinator.EnsureHubServerAsync(new CommandLineOptions(), IO.FileSystem.FileSystemFactory.Create());
         var result = await EngineSessionFactory.CreateGuiSessionAsync(
             [new GuiInteractionModule()], cancellationToken: cancellationToken);
         App.LogDiag($"[JccChatSession] EngineSessionFactory.CreateGuiSessionAsync: {swTotal.ElapsedMilliseconds}ms");

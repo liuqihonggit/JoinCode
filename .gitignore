@@ -22,6 +22,8 @@ boxc/
 
 # 调试图片
 *.png
+# 应用图标（窗口/托盘 WindowIcon 资源，随程序集嵌入；去忽略单文件）
+!native_gui/apps/NativeGui.Host/Assets/jcc-256.png
 
 # WorkBuddy 展示面板索引（present_files 在仓库根生成）
 *.miora

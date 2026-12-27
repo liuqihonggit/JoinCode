@@ -119,6 +119,11 @@ partial class Program {
         earlyAwaitTimer?.Dispose();
         await using var awaitTimer = StartAwaitTimer(options, options.IsStructuredOutputMode, ctx.Logger);
         var fs = IO.FileSystem.FileSystemFactory.Create();
+        // ADR 0254：上次自动更新已下载整包 → 交互启动（非 -p）在拉起 Hub / 显示 TUI 前启动更新器并退出
+        if (!options.IsNonInteractiveMode && await IO.Services.Update.PendingUpdateBootstrap.TryApplyAsync(fs).ConfigureAwait(false)) {
+            Diag.WriteLine("[UPDATE] pending 更新器已拉起，本次启动退出等待替换");
+            return 0;
+        }
         // ADR 0155: AgentHubServer — 多 Agent 中央服务器，随首个 jcc 自动拉起独立进程
         var swHub = PerfTimer.Start("EnsureHubServerAsync");
         await HubLaunchCoordinator.EnsureHubServerAsync(options, fs).ConfigureAwait(false);

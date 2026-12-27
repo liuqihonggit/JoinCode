@@ -41,9 +41,32 @@ public interface IUpgradeService {
     /// <summary>
     /// 应用更新 — 原子替换当前 exe（备份→替换→失败回滚）
     /// Windows 上运行中 exe 可重命名，替换后需重启生效
+    /// <para>仅支持 jcc.exe 单文件历史路径；非 jcc.exe 宿主（如 jcc-gui.exe）会被拒绝，避免把 GUI 宿主覆盖成 CLI</para>
     /// </summary>
     /// <param name="downloadedExePath">已下载的新 exe 路径</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>应用结果（成功时 BackupPath 为旧版本备份路径，RequiresRestart=true）</returns>
     Task<UpdateResult> ApplyUpdateAsync(string downloadedExePath, CancellationToken ct = default);
+
+    /// <summary>
+    /// 下载整包更新（清单 bundleUrl → .update/&lt;zip&gt;）并校验 SHA256
+    /// </summary>
+    /// <param name="entry">清单条目（需含 BundleUrl / BundleSha256）</param>
+    /// <param name="progress">下载进度回调（可选）</param>
+    /// <param name="ct">取消令牌</param>
+    /// <returns>成功时 DownloadedPath 为已校验的整包 zip 路径</returns>
+    Task<UpdateResult> DownloadBundleAsync(
+        UpdateManifestEntry entry,
+        IProgress<UpdateDownloadProgress>? progress = null,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// 启动独立更新器 jcc-update.exe（等待当前进程退出后替换安装目录并重启宿主）
+    /// <para>调用成功后宿主必须尽快退出：/upgrade apply 返回 Exit；下次启动由 pending 引导在启动前拉起</para>
+    /// </summary>
+    /// <param name="entry">清单条目（取 BundleSha256）</param>
+    /// <param name="bundleZipPath">已校验的整包 zip 路径</param>
+    /// <param name="ct">取消令牌</param>
+    /// <returns>成功时 RequiresRestart=true</returns>
+    Task<UpdateResult> StartUpdaterAsync(string bundleZipPath, UpdateManifestEntry entry, CancellationToken ct = default);
 }

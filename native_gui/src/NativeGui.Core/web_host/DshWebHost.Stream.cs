@@ -426,6 +426,8 @@ internal sealed partial class DshWebHost {
                 // 开场项（快照）已发出：先补发持久事件，再放行缓存的瞬态帧
                 await _services.Streams.FlushAsync(open.StreamId);
                 await _services.Streams.ActivateAsync(open.StreamId);
+                // 启动更新旁白在无会话时被暂存：首个会话流就绪后补发（ADR 0254）
+                _ = _services.FlushPendingUpdateNoticeAsync();
             });
     }
 

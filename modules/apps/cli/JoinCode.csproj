@@ -30,6 +30,8 @@
     <ProjectReference Include="$(RepoRoot)modules/services/hub/Hub.csproj" ReferenceOutputAssembly="false" />
     <!-- 感知独立进程 jccperception.exe（ADR 0244）：仅参与构建，不引用其程序集。 -->
     <ProjectReference Include="$(RepoRoot)modules/services/perception_daemon/PerceptionDaemon.csproj" ReferenceOutputAssembly="false" />
+    <!-- 自更新器 jcc-update.exe（ADR 0254）：独立进程，仅参与构建，不引用其程序集。 -->
+    <ProjectReference Include="$(RepoRoot)modules/apps/updater/JccUpdate.csproj" ReferenceOutputAssembly="false" />
     <!-- jcc-gh / jcc-rg 是独立卫星 exe；参与构建，不成为 jcc 的程序集依赖。 -->
     <ProjectReference Include="$(RepoRoot)modules/tools/gh/gh.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="$(RepoRoot)modules/tools/rg/rg.csproj" ReferenceOutputAssembly="false" />

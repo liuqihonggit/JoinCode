@@ -4,7 +4,7 @@
 
 ## 1. 安装（1 分钟）
 
-- 从 GitHub Release 下载 `JoinCode-<版本>-win-x64.zip` 整包（含 `jcc.exe` / `jcc-gui.exe` / `jcchub.exe` / `jccperception.exe` / `manifest.json` 与运行时原生库），解压到任意目录——这些文件要放在一起，别只拷单个 exe；也可以按 [README 的 Build 段](../README.md#build)自行构建。发布页上的单独 exe 与 zip 内是同一份文件，供脚本下载与自更新清单使用。
+- 从 GitHub Release 下载 `JoinCode-<版本>-win-x64.zip` 整包（含 `jcc.exe` / `jcc-gui.exe` / `jcchub.exe` / `jccperception.exe` / `jcc-update.exe` 与运行时原生库），解压到任意目录——这些文件要放在一起，别只拷单个 exe；也可以按 [README 的 Build 段](../README.md#build)自行构建。发布页上的单独 exe 与 zip 内是同一份文件，供脚本下载与自更新清单使用；`manifest.json` 是 Release 页上的单独资产（不在 zip 内）。
 - 把解压目录加入 `PATH`（可选，方便在终端直接敲 `jcc`），验证：
 
 ```powershell
@@ -21,6 +21,13 @@ jcc --version
 - 首次打开若提示 WebView2 初始化失败，按提示安装 Microsoft Edge WebView2 Runtime（Windows 10/11 一般已自带）。
 - 托盘图标若被 Windows 收进「^ 隐藏的图标」里，把它拖到任务栏可见区即可常驻显示。
 - 登录与 TUI 共用 `~/.jcc/auth.yml`：在 TUI 里 `/login` 一次，GUI 与 TUI 都能直接对话。
+
+### 更新（/upgrade）
+
+- 启动时 `jcc` 与 `jcc-gui` 都会在后台查一次最新 Release 的 `manifest.json`（默认 24 小时一次；`update.checkIntervalHours: 0` = 每次启动都查），发现新版本时在会话里提示「发现新版本 X — 运行 /upgrade 更新」。
+- 在 TUI 或 GUI 输入框执行 `/upgrade apply`（或 `/upgrade auto`）：下载并校验整包 `JoinCode-<版本>-win-x64.zip` → 启动 `jcc-update.exe` → 主程序退出 → 更新器等进程退出后整目录替换（含 GUI、Hub、感知进程、原生库与 `webui/`）并自动重启为新版本。`/upgrade download` 只下载校验、不安装；`/upgrade check` / `force` 只查版本。
+- `update.autoUpdate: true` 时启动检查会自动下载整包并记为待安装，**下次启动**时自动完成替换并重启；也可以随时 `/upgrade apply` 立即更新。
+- 失败安全：下载后校验整包 SHA256；更新器替换中途失败会回滚旧文件；旧清单没有整包信息时只提示 `/upgrade`，不再用单文件替换。
 
 ## 2. 登录（30 秒，一次性）
 

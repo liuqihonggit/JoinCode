@@ -105,10 +105,40 @@ internal sealed class DshWebUiWindow : Window {
                 App.LogDiag("[DSH-WEB] engine ready but ITranscriptService unavailable");
             }
             _services.Models.AttachEngine(engine.CurrentVendor, engine.CurrentModelId, engine.VendorModelMap);
+            engine.ExitRequested += OnEngineExitRequested;
             await ApplyStoredPermissionPresetAsync(engine);
             App.LogDiag($"[DSH-WEB] engine model catalog: vendor={engine.CurrentVendor} model={engine.CurrentModelId} groups={engine.VendorModelMap.Count}");
+            StartUpdateCheck();
         } catch (Exception ex) {
             App.LogDiag($"[DSH-WEB] engine attach failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>斜杠命令请求退出（/exit 或 /upgrade apply 拉起更新器后）→ UI 线程关闭应用释放进程。</summary>
+    private void OnEngineExitRequested() {
+        App.LogDiag("[DSH-WEB] exit requested by slash command");
+        Dispatcher.UIThread.Post(() => App.RequestExit());
+    }
+
+    /// <summary>启动后台更新检查（ADR 0254）— GUI 与 CLI/TUI 共用 UpdateStartupCheck，提示经 session/notice 旁白广播。</summary>
+    private void StartUpdateCheck() {
+        try {
+            if (!JccFeatureFlags.UpdateCheckEnabled) return;
+            var task = IO.Services.Update.UpdateStartupCheck.StartBackground(new PhysicalFileSystem());
+            _ = PublishUpdateNoticeAsync(task);
+        } catch (Exception ex) {
+            App.LogDiag($"[DSH-WEB] update check start failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>把更新检查结果作为系统旁白推给已打开会话。</summary>
+    private async Task PublishUpdateNoticeAsync(Task<IO.Services.Update.UpdateCheckOutcome> task) {
+        try {
+            var outcome = await task;
+            if (string.IsNullOrEmpty(outcome.Message)) return;
+            await _services.PublishUpdateNoticeAsync(outcome.Message);
+        } catch (Exception ex) {
+            App.LogDiag($"[DSH-WEB] update notice failed: {ex.Message}");
         }
     }
 

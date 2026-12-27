@@ -70,6 +70,24 @@ public sealed class UpdateManifestEntry {
     /// </summary>
     [JsonPropertyName("minUpgradeFrom")]
     public string? MinUpgradeFrom { get; init; }
+
+    /// <summary>
+    /// 整包 zip 下载 URL（绝对 URL 或相对清单地址）；null = 旧版清单只有单文件 jcc.exe
+    /// </summary>
+    [JsonPropertyName("bundleUrl")]
+    public string? BundleUrl { get; init; }
+
+    /// <summary>
+    /// 整包 zip 的 SHA256 校验和（小写十六进制）；null = 清单未提供整包
+    /// </summary>
+    [JsonPropertyName("bundleSha256")]
+    public string? BundleSha256 { get; init; }
+
+    /// <summary>
+    /// 整包 zip 的字节大小（0 = 清单未提供）
+    /// </summary>
+    [JsonPropertyName("bundleSizeBytes")]
+    public long BundleSizeBytes { get; init; }
 }
 
 /// <summary>

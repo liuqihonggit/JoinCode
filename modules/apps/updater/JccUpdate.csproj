@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <ProjectType>app</ProjectType>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>JoinCode.Updater</RootNamespace>
+    <AssemblyName>jcc-update</AssemblyName>
+    <PackageId>JoinCode.Updater</PackageId>
+    <Description>JoinCode 自更新器 — 等待主程序退出后按整包 zip 校验替换安装目录并重启宿主（ADR 0254）</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/abstractions/Abstractions.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Abstractions" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/infrastructure/Infrastructure.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Infrastructure" Version="$(JccComponentPackageVersion)" />
+  </ItemGroup>
+
+</Project>

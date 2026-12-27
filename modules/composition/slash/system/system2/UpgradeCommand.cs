@@ -1,7 +1,7 @@
 namespace JoinCode.ChatCommands;
 
 /// <summary>
-/// /upgrade 命令 — 对齐 TS upgrade.ts + ADR 0064 自动更新
+/// /upgrade 命令 — 对齐 TS upgrade.ts + ADR 0064 自动更新 / ADR 0254 整包更新器
 /// 支持参数: check(默认) / force / download / apply / auto
 /// </summary>
 [ChatCommand(Name = ChatCommandNameEnumConstants.Upgrade, Description = "检查并执行自升级", Usage = "/upgrade [check|force|download|apply|auto]", Category = ChatCommandCategory.System, ArgumentHint = "[check|force|download|apply|auto]")]
@@ -11,7 +11,7 @@ public sealed class UpgradeCommand : ChatCommandBase {
     /// 执行 /upgrade 命令 — 根据子参数分发检查、强制检查、下载、应用、自动更新操作
     /// </summary>
     /// <param name="context">命令执行上下文，包含参数、服务容器、取消令牌等</param>
-    /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
+    /// <returns>命令执行结果（apply 拉起更新器成功后返回 Exit，由宿主退出交给更新器替换并重启）</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetNormalizedArgs(context).ToLowerInvariant();
         if (ChatCommandBase.IsHelpFlag(args)) {
@@ -35,27 +35,23 @@ public sealed class UpgradeCommand : ChatCommandBase {
         switch (args) {
             case "":
             case "check":
-            await CheckUpdateAsync(upgradeService, currentVersion, context.CancellationToken).ConfigureAwait(false);
-            break;
+                await CheckUpdateAsync(upgradeService, currentVersion, context.CancellationToken).ConfigureAwait(false);
+                return ChatCommandResult.Continue();
             case "force":
-            await ForceCheckAsync(upgradeService, context.CancellationToken).ConfigureAwait(false);
-            break;
+                await ForceCheckAsync(upgradeService, context.CancellationToken).ConfigureAwait(false);
+                return ChatCommandResult.Continue();
             case "download":
-            await DownloadUpdateAsync(upgradeService, currentVersion, context.CancellationToken).ConfigureAwait(false);
-            break;
+                await DownloadUpdateAsync(upgradeService, currentVersion, context.CancellationToken).ConfigureAwait(false);
+                return ChatCommandResult.Continue();
             case "apply":
-            await ApplyUpdateAsync(upgradeService, currentVersion, context.CancellationToken).ConfigureAwait(false);
-            break;
+                return await ApplyUpdateAsync(upgradeService, currentVersion, context.CancellationToken).ConfigureAwait(false);
             case "auto":
-            await AutoUpdateAsync(upgradeService, currentVersion, context.CancellationToken).ConfigureAwait(false);
-            break;
+                return await AutoUpdateAsync(upgradeService, currentVersion, context.CancellationToken).ConfigureAwait(false);
             default:
-            TerminalHelper.WriteLine($"未知参数: {args}");
-            TerminalHelper.WriteLine("用法: /upgrade [check|force|download|apply|auto]");
-            break;
+                TerminalHelper.WriteLine($"未知参数: {args}");
+                TerminalHelper.WriteLine("用法: /upgrade [check|force|download|apply|auto]");
+                return ChatCommandResult.Continue();
         }
-
-        return ChatCommandResult.Continue();
     }
 
     private static async Task CheckUpdateAsync(IUpgradeService service, Version currentVersion, CancellationToken ct) {
@@ -96,11 +92,16 @@ public sealed class UpgradeCommand : ChatCommandBase {
                 TerminalHelper.WriteLine("无可用更新或未配置更新源");
                 return;
             }
+            if (string.IsNullOrWhiteSpace(entry.BundleUrl)) {
+                TerminalHelper.WriteLine("当前更新清单未提供整包更新信息（bundleUrl），无法下载");
+                TerminalHelper.WriteLine($"请手动访问发布页: {JccEndpointsResolver.ReleasesPageUrl}");
+                return;
+            }
 
-            TerminalHelper.WriteLine($"发现更新: {currentVersion} → {entry.Version} ({entry.SizeBytes / 1024 / 1024.0:F1} MB)");
+            TerminalHelper.WriteLine($"发现更新: {currentVersion} → {entry.Version} ({entry.BundleSizeBytes / 1024 / 1024.0:F1} MB)");
             TerminalHelper.WriteLine("正在下载...");
 
-            var result = await service.DownloadUpdateAsync(entry, null, ct).ConfigureAwait(false);
+            var result = await service.DownloadBundleAsync(entry, null, ct).ConfigureAwait(false);
             if (result.Success) {
                 TerminalHelper.WriteLine($"下载完成: {result.DownloadedPath}");
                 TerminalHelper.WriteLine("SHA256 校验通过");
@@ -113,53 +114,59 @@ public sealed class UpgradeCommand : ChatCommandBase {
         }
     }
 
-    private static async Task ApplyUpdateAsync(IUpgradeService service, Version currentVersion, CancellationToken ct) {
-        TerminalHelper.WriteLine("正在获取并下载更新...");
+    private static async Task<ChatCommandResult> ApplyUpdateAsync(IUpgradeService service, Version currentVersion, CancellationToken ct) {
+        TerminalHelper.WriteLine("正在获取并下载整包更新...");
         try {
             var entry = await service.GetUpdateEntryAsync(ct).ConfigureAwait(false);
             if (entry is null) {
                 TerminalHelper.WriteLine("无可用更新或未配置更新源");
-                return;
+                return ChatCommandResult.Continue();
+            }
+            if (string.IsNullOrWhiteSpace(entry.BundleUrl)) {
+                TerminalHelper.WriteLine("当前更新清单未提供整包更新信息（bundleUrl），无法自动更新");
+                TerminalHelper.WriteLine($"请手动访问发布页: {JccEndpointsResolver.ReleasesPageUrl}");
+                return ChatCommandResult.Continue();
             }
 
-            TerminalHelper.WriteLine($"发现更新: {currentVersion} → {entry.Version}");
-            TerminalHelper.WriteLine("正在下载...");
+            TerminalHelper.WriteLine($"发现更新: {currentVersion} → {entry.Version} ({entry.BundleSizeBytes / 1024 / 1024.0:F1} MB)");
+            TerminalHelper.WriteLine("正在下载完整更新包...");
 
-            var downloadResult = await service.DownloadUpdateAsync(entry, null, ct).ConfigureAwait(false);
+            var downloadResult = await service.DownloadBundleAsync(entry, null, ct).ConfigureAwait(false);
             if (!downloadResult.Success) {
                 TerminalHelper.WriteLine($"下载失败: {downloadResult.ErrorMessage}");
-                return;
+                return ChatCommandResult.Continue();
             }
-
             if (downloadResult.DownloadedPath is not { } downloadedPath) {
                 TerminalHelper.WriteLine("下载结果缺少文件路径");
-                return;
+                return ChatCommandResult.Continue();
             }
 
-            TerminalHelper.WriteLine("下载完成，正在安装...");
-            var applyResult = await service.ApplyUpdateAsync(downloadedPath, ct).ConfigureAwait(false);
-            if (applyResult.Success) {
-                TerminalHelper.WriteLine("更新安装成功! 请重启 jcc 生效");
-            } else {
-                TerminalHelper.WriteLine($"安装失败: {applyResult.ErrorMessage}");
+            TerminalHelper.WriteLine("下载完成，正在启动更新器并退出，更新完成后将自动重启...");
+            var startResult = await service.StartUpdaterAsync(downloadedPath, entry, ct).ConfigureAwait(false);
+            if (!startResult.Success) {
+                TerminalHelper.WriteLine($"启动更新器失败: {startResult.ErrorMessage}");
+                return ChatCommandResult.Continue();
             }
+            TerminalHelper.WriteLine("更新器已启动，程序即将退出并在完成替换后自动重启");
+            return ChatCommandResult.Exit();
         } catch (Exception ex) {
             ChatCommandBase.HandleError("应用更新", ex);
+            return ChatCommandResult.Continue();
         }
     }
 
-    private static async Task AutoUpdateAsync(IUpgradeService service, Version currentVersion, CancellationToken ct) {
+    private static async Task<ChatCommandResult> AutoUpdateAsync(IUpgradeService service, Version currentVersion, CancellationToken ct) {
         TerminalHelper.WriteLine("自动更新模式...");
         try {
             var isAvailable = await service.IsUpdateAvailableAsync(ct).ConfigureAwait(false);
             if (!isAvailable) {
                 TerminalHelper.WriteLine("已是最新版本");
-                return;
+                return ChatCommandResult.Continue();
             }
-
-            await ApplyUpdateAsync(service, currentVersion, ct).ConfigureAwait(false);
+            return await ApplyUpdateAsync(service, currentVersion, ct).ConfigureAwait(false);
         } catch (Exception ex) {
             ChatCommandBase.HandleError("自动更新", ex);
+            return ChatCommandResult.Continue();
         }
     }
 

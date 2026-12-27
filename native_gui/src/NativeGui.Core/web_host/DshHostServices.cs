@@ -161,6 +161,51 @@ internal sealed class DshHostServices {
         }
     }
 
+    /// <summary>待投递的启动更新旁白（启动时前端可能尚未打开任何会话，等首个 session/follow 打开即补发）</summary>
+    private string? _pendingUpdateNotice;
+
+    /// <summary>发布更新提示旁白（启动更新检查 / 自动下载完成）— 无打开会话时暂存，首个会话打开时补发。</summary>
+    /// <param name="text">提示文本。</param>
+    /// <returns>发布任务。</returns>
+    internal async Task PublishUpdateNoticeAsync(string text) {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        try {
+            if (Streams.OpenSessionIds().Length == 0) {
+                _pendingUpdateNotice = text;
+                GuiDiag.Log($"[DSH-WEB] update notice queued (no open session): {text}");
+                return;
+            }
+            await PublishNoticeCoreAsync(text).ConfigureAwait(false);
+        } catch (Exception ex) {
+            GuiDiag.Log($"[DSH-WEB] update notice publish failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>把暂存的更新旁白补发给当前打开的会话（session/follow 首个流就绪后调用）。</summary>
+    /// <returns>补发任务。</returns>
+    internal async Task FlushPendingUpdateNoticeAsync() {
+        var text = Interlocked.Exchange(ref _pendingUpdateNotice, null);
+        if (string.IsNullOrWhiteSpace(text)) return;
+        try {
+            if (Streams.OpenSessionIds().Length == 0) {
+                _pendingUpdateNotice = text;
+                return;
+            }
+            await PublishNoticeCoreAsync(text).ConfigureAwait(false);
+        } catch (Exception ex) {
+            GuiDiag.Log($"[DSH-WEB] update notice flush failed: {ex.Message}");
+        }
+    }
+
+    private async Task PublishNoticeCoreAsync(string text) {
+        await Streams.PublishToOpenSessionsAsync("session/notice", new DshSessionNoticeData {
+            Level = "info",
+            Source = "updater",
+            Text = text,
+        }).ConfigureAwait(false);
+        GuiDiag.Log($"[DSH-WEB] update notice published: {text}");
+    }
+
     /// <summary>控制帧序号（会话 → 最后分配值；前端按 seq 单调丢弃过期帧）</summary>
     private readonly ConcurrentDictionary<string, long> _controlSeq = new(StringComparer.Ordinal);
 

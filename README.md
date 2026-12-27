@@ -70,9 +70,9 @@ dependencies and peak performance on launch.
 ### Install from a GitHub Release (Windows x64, no SDK needed)
 
 Download `JoinCode-<version>-win-x64.zip` from the latest GitHub Release, extract it to any folder,
-and double-click either exe. The zip carries the whole runtime payload (exes + `manifest.json` +
-the native libraries they load — keep all files together; the standalone exes on the Release page
-are the same files for scripted downloads and the self-update manifest):
+and double-click either exe. The zip carries the whole runtime payload (exes + the native libraries
+they load — keep all files together); the standalone exes and the update `manifest.json` on the
+Release page are the same files for scripted downloads and the self-update manifest:
 
 | File | What it is |
 |------|------------|
@@ -80,7 +80,8 @@ are the same files for scripted downloads and the self-update manifest):
 | `jcc-gui.exe` | Desktop app — opens the JoinCode window (WebView2); an icon stays in the system tray (bottom-right). Closing the window hides it to the tray; left-click the tray icon to bring the window back, right-click → 退出 JoinCode to quit. A second launch re-activates the already running window |
 | `jcchub.exe` | Local multi-agent Hub, auto-started by `jcc` / `jcc-gui` |
 | `jccperception.exe` | Background perception daemon |
-| `manifest.json` | Self-update manifest read by `/upgrade` and the startup update check |
+| `jcc-update.exe` | Self-updater — spawned by `/upgrade apply` (or by a downloaded pending update on the next start); waits for the host to exit, verifies the zip bundle, replaces the whole install folder and restarts the host |
+| `manifest.json` | Self-update manifest (a separate Release asset) read by `/upgrade` and the startup update check |
 
 Login is shared by both entries (`~/.jcc/auth.yml`): run `/login` in the TUI once, or use the GUI settings.
 `jcc-gui.exe` needs the Microsoft Edge WebView2 Runtime (bundled with Windows 10/11; the window shows an
@@ -123,11 +124,13 @@ Release; build failures never produce a release.
 git tag v1.2.3 && git push origin v1.2.3   # optional manual path; must equal VersionPrefix
 ```
 
-On startup, `jcc` checks `releases/latest/download/manifest.json` in the background once per
-24h by default (`update.checkIntervalHours: 0` = every start). `update.autoUpdate: true`
-downloads and replaces `jcc.exe` automatically (takes effect on next start); otherwise it only
-notices you to run `/upgrade`. `JCC_UPDATE_CHECK=0` or `update.checkOnStartup: false` turns
-the startup check off.
+On startup, `jcc` and `jcc-gui` check `releases/latest/download/manifest.json` in the background
+once per 24h by default (`update.checkIntervalHours: 0` = every start). When a newer version is
+published they only notice you to run `/upgrade`; `/upgrade apply` downloads the verified
+`JoinCode-<version>-win-x64.zip` bundle, starts `jcc-update.exe`, exits the host, and the updater
+replaces the whole install folder and restarts it. With `update.autoUpdate: true` the bundle is
+downloaded in the background and applied on the next start through the same updater.
+`JCC_UPDATE_CHECK=0` or `update.checkOnStartup: false` turns the startup check off.
 
 ### Configure — 3 steps, no file editing
 

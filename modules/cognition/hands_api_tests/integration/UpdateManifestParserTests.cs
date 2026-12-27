@@ -35,6 +35,32 @@ public sealed class UpdateManifestParserTests {
     }
 
     [Fact]
+    public void ParseManifest_BundleFields_ReturnsBundleInfo() {
+        var json = """
+        {
+          "latestVersion": "1.3.0",
+          "channel": "stable",
+          "releases": [
+            {
+              "version": "1.3.0",
+              "downloadUrl": "jcc.exe",
+              "sha256": "abc123",
+              "sizeBytes": 45000000,
+              "bundleUrl": "JoinCode-1.3.0-win-x64.zip",
+              "bundleSha256": "def456",
+              "bundleSizeBytes": 142724681
+            }
+          ]
+        }
+        """;
+        var manifest = StaticFileUpdateSource.ParseManifest(json);
+
+        manifest.Releases[0].BundleUrl.Should().Be("JoinCode-1.3.0-win-x64.zip");
+        manifest.Releases[0].BundleSha256.Should().Be("def456");
+        manifest.Releases[0].BundleSizeBytes.Should().Be(142724681);
+    }
+
+    [Fact]
     public void ParseManifest_MultipleReleases_ReturnsAll() {
         var json = """
         {

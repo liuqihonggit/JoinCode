@@ -20,6 +20,12 @@ internal static class Program {
         }
         App.SingleInstance = singleInstance;
 
+        // ADR 0254：上次自动更新已下载整包 → 在显示窗口前拉起更新器并退出，由更新器替换并重启新版本
+        if (!isProbe && IO.Services.Update.PendingUpdateBootstrap.TryApplyAsync(IO.FileSystem.FileSystemFactory.Create()).GetAwaiter().GetResult()) {  // style-allow: sync-block — GUI 宿主进程入口: Main 同步等待
+            App.LogDiag("[Main] pending update → updater launched, exit for replace");
+            return 0;
+        }
+
         App.LogDiag("[Main] entry");
         var exitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         App.LogDiag("[Main] exit");

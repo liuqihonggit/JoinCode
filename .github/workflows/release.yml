@@ -173,45 +173,6 @@ jobs:
           $count = (Get-ChildItem 'publish/win-x64' -Recurse -File).Count
           Write-Host "[OK] merged payload files=$count"
 
-      - name: Generate manifest.json
-        shell: pwsh
-        env:
-          REPO: ${{ github.repository }}
-          VERSION: ${{ needs.preflight.outputs.version }}
-          TAG: ${{ needs.preflight.outputs.tag }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $version = $env:VERSION
-          $tag = $env:TAG
-          $exe = 'publish/win-x64/jcc.exe'
-          if (-not (Test-Path $exe)) { Write-Error "缺少 $exe"; exit 1 }
-          if (-not (Test-Path 'publish/win-x64/jcc-gui.exe')) { Write-Error '缺少 jcc-gui.exe'; exit 1 }
-          if (-not (Test-Path 'publish/win-x64/jcchub.exe')) { Write-Error '缺少 jcchub.exe'; exit 1 }
-          if (-not (Test-Path 'publish/win-x64/jccperception.exe')) { Write-Error '缺少 jccperception.exe'; exit 1 }
-          $sha256 = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          $sizeBytes = (Get-Item $exe).Length
-          $repo = $env:REPO
-          $release = [ordered]@{
-            version      = $version
-            downloadUrl  = 'jcc.exe'
-            sha256       = $sha256
-            sizeBytes    = $sizeBytes
-            releaseNotes = "JoinCode $version — https://github.com/$repo/releases/tag/$tag"
-            publishedAt  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-          }
-          $manifest = [ordered]@{
-            latestVersion = $version
-            channel       = 'stable'
-            releases      = @($release)
-          }
-          $json = $manifest | ConvertTo-Json -Depth 6
-          Set-Content -Path 'publish/manifest.json' -Value $json -Encoding utf8
-          $parsed = Get-Content 'publish/manifest.json' -Raw | ConvertFrom-Json
-          if ($parsed.latestVersion -ne $version) { Write-Error 'manifest latestVersion 校验失败'; exit 1 }
-          if (@($parsed.releases).Count -ne 1) { Write-Error 'manifest releases 必须是数组且含 1 项'; exit 1 }
-          if ($parsed.releases[0].sha256 -ne $sha256) { Write-Error 'manifest sha256 校验失败'; exit 1 }
-          Write-Host "sha256=$sha256 sizeBytes=$sizeBytes"
-
       - name: Verify GUI payload and bundle win-x64 zip
         shell: pwsh
         env:
@@ -230,6 +191,56 @@ jobs:
           if (-not (Test-Path $zip)) { Write-Error "zip 生成失败: $zip"; exit 1 }
           Write-Host "[OK] GUI --dsh-smoke PASS; zip=$zip ($([math]::Round((Get-Item $zip).Length / 1MB, 2)) MB)"
 
+      - name: Generate manifest.json
+        shell: pwsh
+        env:
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+          TAG: ${{ needs.preflight.outputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:VERSION
+          $tag = $env:TAG
+          $exe = 'publish/win-x64/jcc.exe'
+          if (-not (Test-Path $exe)) { Write-Error "缺少 $exe"; exit 1 }
+          if (-not (Test-Path 'publish/win-x64/jcc-gui.exe')) { Write-Error '缺少 jcc-gui.exe'; exit 1 }
+          if (-not (Test-Path 'publish/win-x64/jcchub.exe')) { Write-Error '缺少 jcchub.exe'; exit 1 }
+          if (-not (Test-Path 'publish/win-x64/jccperception.exe')) { Write-Error '缺少 jccperception.exe'; exit 1 }
+          if (-not (Test-Path 'publish/win-x64/jcc-update.exe')) { Write-Error '缺少 jcc-update.exe'; exit 1 }
+          $zipName = "JoinCode-$version-win-x64.zip"
+          $zip = "publish/$zipName"
+          if (-not (Test-Path $zip)) { Write-Error "缺少 $zip（整包 zip 必须先生成）"; exit 1 }
+          $sha256 = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $sizeBytes = (Get-Item $exe).Length
+          $bundleSha256 = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $bundleSizeBytes = (Get-Item $zip).Length
+          $repo = $env:REPO
+          $release = [ordered]@{
+            version         = $version
+            downloadUrl     = 'jcc.exe'
+            sha256          = $sha256
+            sizeBytes       = $sizeBytes
+            bundleUrl       = $zipName
+            bundleSha256    = $bundleSha256
+            bundleSizeBytes = $bundleSizeBytes
+            releaseNotes    = "JoinCode $version — https://github.com/$repo/releases/tag/$tag"
+            publishedAt     = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+          }
+          $manifest = [ordered]@{
+            latestVersion = $version
+            channel       = 'stable'
+            releases      = @($release)
+          }
+          $json = $manifest | ConvertTo-Json -Depth 6
+          Set-Content -Path 'publish/manifest.json' -Value $json -Encoding utf8
+          $parsed = Get-Content 'publish/manifest.json' -Raw | ConvertFrom-Json
+          if ($parsed.latestVersion -ne $version) { Write-Error 'manifest latestVersion 校验失败'; exit 1 }
+          if (@($parsed.releases).Count -ne 1) { Write-Error 'manifest releases 必须是数组且含 1 项'; exit 1 }
+          if ($parsed.releases[0].sha256 -ne $sha256) { Write-Error 'manifest sha256 校验失败'; exit 1 }
+          if ($parsed.releases[0].bundleSha256 -ne $bundleSha256) { Write-Error 'manifest bundleSha256 校验失败'; exit 1 }
+          if ($parsed.releases[0].bundleUrl -ne $zipName) { Write-Error 'manifest bundleUrl 校验失败'; exit 1 }
+          Write-Host "sha256=$sha256 sizeBytes=$sizeBytes bundleSha256=$bundleSha256 bundleSizeBytes=$bundleSizeBytes"
+
       - name: Create or update GitHub Release
         shell: pwsh
         env:
@@ -245,6 +256,7 @@ jobs:
             'publish/win-x64/jcc-gui.exe',
             'publish/win-x64/jcchub.exe',
             'publish/win-x64/jccperception.exe',
+            'publish/win-x64/jcc-update.exe',
             'publish/manifest.json',
             "publish/JoinCode-$version-win-x64.zip"
           )
@@ -256,7 +268,7 @@ jobs:
           } else {
             gh release create $tag @assets `
               --title "JoinCode $version" `
-              --notes "JoinCode $version — NativeAOT win-x64：jcc.exe（TUI/CLI，双击即进全屏 TUI）、jcc-gui.exe（桌面客户端，右下角托盘常驻）、jcchub.exe、jccperception.exe；同包另附 JoinCode-$version-win-x64.zip 与自更新清单 manifest.json。" `
+              --notes "JoinCode $version — NativeAOT win-x64：jcc.exe（TUI/CLI，双击即进全屏 TUI）、jcc-gui.exe（桌面客户端，右下角托盘常驻）、jcchub.exe、jccperception.exe、jcc-update.exe（自更新器，/upgrade apply 拉起它退出主程序后整包替换并重启）；同包另附 JoinCode-$version-win-x64.zip 与自更新清单 manifest.json（含整包 bundleSha256）。" `
               --target "$env:GITHUB_SHA" `
               --latest
             if ($LASTEXITCODE -ne 0) { exit 1 }

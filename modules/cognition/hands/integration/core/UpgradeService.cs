@@ -15,6 +15,7 @@ public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {
     private readonly IDownloader? _downloader;
     private readonly ILogger<UpgradeService>? _logger;
     private IUpdateSource? _resolvedUpdateSource;
+    private UpdateSourceConfig? _resolvedConfig;
     private bool _updateSourceResolved;
     private Version? _cachedLatest;
 
@@ -59,6 +60,7 @@ public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {
         try {
             var config = _updateSourceConfig
                 ?? await UpdateSourceConfigResolver.ResolveAsync(_fs, ct).ConfigureAwait(false);
+            _resolvedConfig = config;
             created = UpdateSourceFactory.Create(config, _httpClient, _fs, _logger);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogWarning(ex, "UpgradeService: 创建更新源失败，视为未配置更新源");
@@ -259,6 +261,15 @@ public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {
                 ?? Process.GetCurrentProcess().MainModule?.FileName
                 ?? throw new InvalidOperationException("无法确定当前 exe 路径");
 
+            // 单文件替换只对历史 CLI 宿主 jcc.exe 成立；jcc-gui.exe 等其它宿主必须走整包更新器，
+            // 否则会把下载来的 jcc.exe 覆盖到 jcc-gui.exe 上（ADR 0254）。
+            var singleExeName = $"{BrandConstants.CliCommandName}.exe";
+            var currentExeName = Path.GetFileName(currentExePath);
+            if (!string.Equals(currentExeName, singleExeName, StringComparison.OrdinalIgnoreCase)) {
+                return Task.FromResult(UpdateResult.Failed(
+                    $"单文件替换仅支持 {singleExeName}（当前宿主: {currentExeName}）；请使用 /upgrade apply 走整包更新器"));
+            }
+
             var backupPath = currentExePath + ".old";
 
             if (_fs.FileExists(backupPath))
@@ -284,6 +295,100 @@ public sealed partial class UpgradeService : ServiceEntity, IUpgradeService {
             _logger?.LogError(ex, "UpgradeService: 应用更新失败");
             return Task.FromResult(UpdateResult.Failed(ex.Message));
         }
+    }
+
+    /// <inheritdoc/>
+    public async Task<UpdateResult> DownloadBundleAsync(
+        UpdateManifestEntry entry,
+        IProgress<UpdateDownloadProgress>? progress = null,
+        CancellationToken ct = default) {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (string.IsNullOrWhiteSpace(entry.BundleUrl) || string.IsNullOrWhiteSpace(entry.BundleSha256))
+            return UpdateResult.Failed("清单未提供整包更新信息（bundleUrl / bundleSha256）");
+
+        try {
+            // 先解析更新源配置（manifestUrl 用于解析相对 bundleUrl）
+            _ = await GetUpdateSourceAsync(ct).ConfigureAwait(false);
+            var tempDir = GetUpdateTempDirectory();
+            _fs.CreateDirectory(tempDir);
+            var fileName = Path.GetFileName(entry.BundleUrl.Split('?')[0]);
+            if (string.IsNullOrWhiteSpace(fileName)) fileName = $"JoinCode-{entry.Version}-win-x64.zip";
+            var downloadedPath = _fs.CombinePath(tempDir, fileName);
+            var url = ResolveBundleUrl(entry.BundleUrl);
+
+            long totalRead;
+            if (_downloader is not null) {
+                var bundleEntry = new UpdateManifestEntry {
+                    Version = entry.Version,
+                    DownloadUrl = entry.BundleUrl,
+                    Sha256 = entry.BundleSha256,
+                    SizeBytes = entry.BundleSizeBytes,
+                };
+                totalRead = await DownloadWithDownloaderAsync(url, downloadedPath, bundleEntry, progress, ct).ConfigureAwait(false);
+            } else {
+                totalRead = await DownloadUrlToFileAsync(url, downloadedPath, entry, progress, ct).ConfigureAwait(false);
+            }
+
+            var actualHash = await ComputeSha256Async(downloadedPath, ct).ConfigureAwait(false);
+            if (!string.Equals(actualHash, entry.BundleSha256, StringComparison.OrdinalIgnoreCase)) {
+                _fs.DeleteFile(downloadedPath);
+                return UpdateResult.Failed($"整包 SHA256 校验失败: 期望={entry.BundleSha256}, 实际={actualHash}");
+            }
+            _logger?.LogInformation("UpgradeService: 整包下载完成 {Path} ({Bytes} bytes, SHA256={Hash})", downloadedPath, totalRead, actualHash);
+            return UpdateResult.Succeeded(downloadedPath: downloadedPath, requiresRestart: false);
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            _logger?.LogError(ex, "UpgradeService: 下载整包失败");
+            return UpdateResult.Failed(ex.Message);
+        }
+    }
+
+    /// <inheritdoc/>
+    public Task<UpdateResult> StartUpdaterAsync(string bundleZipPath, UpdateManifestEntry entry, CancellationToken ct = default) {
+        ArgumentNullException.ThrowIfNull(entry);
+        try {
+            var processPath = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
+            var exeDir = string.IsNullOrEmpty(processPath) ? null : Path.GetDirectoryName(processPath);
+            if (string.IsNullOrEmpty(exeDir) || string.IsNullOrEmpty(processPath))
+                return Task.FromResult(UpdateResult.Failed("无法确定当前宿主 exe 目录"));
+            var restartExeName = Path.GetFileName(processPath);
+            var launch = SelfUpdateLauncher.Launch(_fs, exeDir, Environment.ProcessId, restartExeName, bundleZipPath, entry.BundleSha256 ?? "");
+            if (!launch.Success) return Task.FromResult(UpdateResult.Failed(launch.ErrorMessage ?? "启动更新器失败"));
+            _logger?.LogInformation("UpgradeService: 更新器已启动 zip={Zip} restart={Restart}", bundleZipPath, restartExeName);
+            return Task.FromResult(UpdateResult.Succeeded(downloadedPath: bundleZipPath, requiresRestart: true));
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) {
+            _logger?.LogError(ex, "UpgradeService: 启动更新器失败");
+            return Task.FromResult(UpdateResult.Failed(ex.Message));
+        }
+    }
+
+    private string ResolveBundleUrl(string bundleUrl) {
+        if (Uri.TryCreate(bundleUrl, UriKind.Absolute, out var absolute)) return absolute.ToString();
+        var manifestUrl = (_resolvedConfig ?? _updateSourceConfig)?.GetManifestUrl() ?? JccEndpointsResolver.UpdateManifestUrl;
+        return new Uri(new Uri(manifestUrl), bundleUrl).ToString();
+    }
+
+    private async Task<long> DownloadUrlToFileAsync(string url, string downloadedPath, UpdateManifestEntry entry, IProgress<UpdateDownloadProgress>? progress, CancellationToken ct) {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Add("User-Agent", BrandConstants.ProductName);
+        using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        await using var input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        await using var output = _fs.Open(downloadedPath, FileMode.Create);
+        var buffer = new byte[81920];
+        long totalRead = 0;
+        int read;
+        while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0) {
+            await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+            totalRead += read;
+            if (progress is not null && entry.BundleSizeBytes > 0) {
+                progress.Report(new UpdateDownloadProgress {
+                    BytesDownloaded = totalRead,
+                    TotalBytes = entry.BundleSizeBytes,
+                    BytesPerSecond = 0,
+                });
+            }
+        }
+        return totalRead;
     }
 
     /// <summary>

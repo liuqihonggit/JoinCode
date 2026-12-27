@@ -401,6 +401,9 @@ documents:
   - path: docs/implemented/adr/endpoint_update/0230-github-api-latency-based-route-ordering.md
     kind: ADR
     valid_until: "2027-12-22"
+  - path: docs/implemented/adr/endpoint_update/0254-bundle-updater-jcc-update.md
+    kind: ADR
+    valid_until: "2027-12-28"
   - path: docs/implemented/adr/engineering_ci_test/0027-treat-warnings-as-errors.md
     kind: ADR
     valid_until: "2027-12-22"

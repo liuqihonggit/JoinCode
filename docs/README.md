@@ -26,7 +26,7 @@
 
 | 状态目录 | 含义 | 维护义务 |
 |----------|------|----------|
-| [`implemented/`](implemented/) | 当前有效的决策记录（adr 227 / design 5 / refactor 8 / task 232 / fix 16） | **活跃维护**：路径/符号/默认值/链接持续同步 |
+| [`implemented/`](implemented/) | 当前有效的决策记录（adr 228 / design 5 / refactor 8 / task 233 / fix 16） | **活跃维护**：路径/符号/默认值/链接持续同步 |
 | [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 11 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
 | [`proposed/`](proposed/) | 提议中、待讨论（adr 21 / design 39 / task 152） | **待转化**：讨论后转 implemented 或 rejected |
 | `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |
@@ -70,7 +70,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 
 ---
 
-## ADR 目录地图（implemented/adr，14 个主题，227 个）
+## ADR 目录地图（implemented/adr，14 个主题，228 个）
 
 > 数量以目录实测为准；新增 ADR 后请同步本表钩子。
 
@@ -81,7 +81,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 | [`component_strategy/`](implemented/adr/component_strategy/) | 28 | 组件封装、源码生成器、DI 装配、工程哲学 | 新增组件/生成器/服务装配/取舍判断 | 0020 封装 · 0023 减法 · 0079 反例 · 0086 选型锁 · 0180 YAML 装配 · 0181 手写 DI 边界 · 0202 声明式组织推广 · 0245 域名安全门闸 · 0246 抓取供应商模板 |
 | [`context_prompt/`](implemented/adr/context_prompt/) | 6 | 上下文压缩、提示词、循环检测、缓存 | 动提示词/上下文窗口/注入 | 0053 分层压缩 · 0054 循环干预 · 0156 窗口预防 · 0169 注入透明化 |
 | [`data_core_selection/`](implemented/adr/data_core_selection/) | 25 | 数据结构、容器、Actor 组件、索引存储 | 选容器/动并发数据结构/索引 | 0085 容器选型 · 0091 Actor 双工 · 0093 资源管理 · 0112 Dispose · 0128 Named Mutex · 0137 就近隔离 |
-| [`endpoint_update/`](implemented/adr/endpoint_update/) | 5 | 对外端点、自动更新、发布 | 动网络地址/更新源/发布 | 0063 统一端点 · 0064 可插拔更新源 · 0226 GitHub Release 与启动更新检查 · 0229 GitHub API 动态路由 · 0230 按实测延迟排序路由 |
+| [`endpoint_update/`](implemented/adr/endpoint_update/) | 6 | 对外端点、自动更新、发布 | 动网络地址/更新源/发布 | 0063 统一端点 · 0064 可插拔更新源 · 0226 GitHub Release 与启动更新检查 · 0229 GitHub API 动态路由 · 0230 按实测延迟排序路由 · 0254 整包自更新器 jcc-update |
 | [`engineering_ci_test/`](implemented/adr/engineering_ci_test/) | 32 | 测试、验收、CI 拓扑、分析器 | 写测试/动 CI/排红/动分析器开关/加规则/调严格度 | 0080 真机验收 · 0134 分层 CI · 0185 纵深防御验收 · 0186 启动预算 · 0187~0191 CI 拓扑 · 0194 只守关键点 · 0205 分析器开关与严格度棘轮 · 0206 Rust 所有权可迁移子集 · 0207 AI 引导式诊断契约 · 0208 抑制治理与编译成本归因 · 0209 豁免归零 · 0210 配置层豁免归零 · 0250 死代码审计宿主 |
 | [`file_io_span/`](implemented/adr/file_io_span/) | 2 | 文件 IO、mmap/Span | 动文件读写底层 | 0071 EditFileAsync · 0072 mmap+PLINQ |
 | [`interaction/`](implemented/adr/interaction/) | 10 | Git/PR 流程、gh 工具、AI 交互纪律、权限确认 | 动 GitHub/合并/push/工具链 | 0003 rebase · 0026 PR 两段式 · 0073 gh REST · 0078 合并同义词 · 0142 权限确认异步 · 0195 工具回退链 |

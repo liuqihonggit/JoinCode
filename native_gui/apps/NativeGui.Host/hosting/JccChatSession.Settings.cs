@@ -94,7 +94,7 @@ internal sealed partial class JccChatSession {
         // 启动读取的唯一模型来源，两者缺一不可。
         var configService = _services.GetService<IConfigurationService>();
         if (configService is not null)
-            await configService.SetAsync("model", modelId, cancellationToken);
+            await PersistSettingOrThrowAsync(configService, "model", modelId, cancellationToken);
     }
 
     /// <summary>
@@ -115,7 +115,7 @@ internal sealed partial class JccChatSession {
         if (switchService is not null && switchService.SwitchTo(vendor).Applied) {
             var persistService = _services.GetService<IConfigurationService>();
             if (persistService is not null) {
-                await persistService.SetAsync("profile", vendor, cancellationToken);
+                await PersistSettingOrThrowAsync(persistService, "profile", vendor, cancellationToken);
             }
             if (!string.IsNullOrEmpty(_config.Provider.ModelId))
                 await UpdateVendorProfileModelAsync(vendor, _config.Provider.ModelId, cancellationToken);
@@ -131,7 +131,7 @@ internal sealed partial class JccChatSession {
 
         var configService = _services.GetService<IConfigurationService>();
         if (configService is not null) {
-            await configService.SetAsync("profile", vendor, cancellationToken);
+            await PersistSettingOrThrowAsync(configService, "profile", vendor, cancellationToken);
         }
 
         if (!string.IsNullOrEmpty(defaultModelId))
@@ -158,7 +158,19 @@ internal sealed partial class JccChatSession {
         if (configService is null) return;
         var saved = await configService.SetAsync("model", modelId, ct);
         if (!saved) {
-            System.Console.Error.WriteLine($"更新 vendor profile model 失败: {profileName} - settings.yml 缺少可解析的 current.profile 或写入失败");
+            throw new System.InvalidOperationException(
+                $"更新供应商 {profileName} 的模型失败：settings.yml 未落盘 {modelId}（缺少可解析的 current.profile 或写入失败）");
+        }
+    }
+
+    /// <summary>
+    /// 写入设置并确认落盘 —— 配置服务返回 false 表示磁盘未写成功，必须让调用失败，
+    /// 不能把「接口返回成功、重启后还是旧值」伪装成成功（TASK377 修复的同一类问题）。
+    /// </summary>
+    private static async Task PersistSettingOrThrowAsync(IConfigurationService configService, string key, string value, CancellationToken ct) {
+        if (!await configService.SetAsync(key, value, ct)) {
+            throw new System.InvalidOperationException(
+                $"保存设置 {key} 失败：settings.yml 未落盘（缺少可解析的 current.profile 或写入失败），请检查后再试");
         }
     }
 
@@ -178,12 +190,14 @@ internal sealed partial class JccChatSession {
         }
 
         var configService = _services.GetService<IConfigurationService>();
-        if (configService is not null) {
-            if (effortLevel is EffortLevel.Auto) {
-                await configService.RemoveAsync(ConfigKeys.EffortLevel, cancellationToken);
-            } else {
-                await configService.SetAsync(ConfigKeys.EffortLevel, effortLevel.ToValue(), cancellationToken);
-            }
+        if (configService is null) return;
+        if (effortLevel is not EffortLevel.Auto) {
+            await PersistSettingOrThrowAsync(configService, ConfigKeys.EffortLevel, effortLevel.ToValue(), cancellationToken);
+            return;
+        }
+        if (!await configService.RemoveAsync(ConfigKeys.EffortLevel, cancellationToken)) {
+            throw new System.InvalidOperationException(
+                "清除思考深度失败：settings.yml 未落盘（缺少可解析的 current.profile 或写入失败），请检查后再试");
         }
     }
 

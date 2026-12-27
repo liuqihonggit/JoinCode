@@ -4,7 +4,7 @@
 
 > 数据源：`non_deliverables_tools/scripts/Verify-*.py` 模块说明 + `.github/workflows/*.yml` 引用。改动相关区域后按本表选跑门禁（本地运行：`python non_deliverables_tools/scripts/<脚本>`）。
 
-共 **51** 个门禁脚本。
+共 **52** 个门禁脚本。
 
 | 门禁脚本 | 目的（取自脚本头说明） | CI 工作流 |
 |---|---|---|
@@ -27,6 +27,7 @@
 | [`Verify-FailFastConsumers.py`](../../non_deliverables_tools/scripts/Verify-FailFastConsumers.py) | TASK100 S10 / §25.7 D6 — 锁住「实例型消费点必须显式开启 failFastOnMissing」。 | `ci-unit-tests.yml` |
 | [`Verify-FastRunnerSubset.py`](../../non_deliverables_tools/scripts/Verify-FastRunnerSubset.py) | 校验 fastrunner 用例集是正式测试集的子集（ADR 0186）。 | `ci-unit-tests.yml` |
 | [`Verify-FeatureFlagCatalog.py`](../../non_deliverables_tools/scripts/Verify-FeatureFlagCatalog.py) | 安全开关与阈值/参数注册表门禁 — ADR 0213。 | `ci-unit-tests.yml` |
+| [`Verify-GuiHostConfigIo.py`](../../non_deliverables_tools/scripts/Verify-GuiHostConfigIo.py) | GUI 宿主配置 I/O 门禁：禁止 Host 层绕过共享配置服务直接解析用户配置或硬编码用户主目录。 | `ci-architecture.yml` |
 | [`Verify-HonestyChecklist.py`](../../non_deliverables_tools/scripts/Verify-HonestyChecklist.py) | 诚实清单一致性门禁 —— resources/honesty/checklist.yaml 与它的可视化文档必须同源。 | `ci-unit-tests.yml` |
 | [`Verify-Invariants.py`](../../non_deliverables_tools/scripts/Verify-Invariants.py) | 不变量登记册可执行性校验（ADR 0235）。 | `ci-daily-main-verify.yml` |
 | [`Verify-JccaRegulation.py`](../../non_deliverables_tools/scripts/Verify-JccaRegulation.py) | JCC-A 条例门禁 — 条文对账 + 落层洋葱 + 生产零锁 + 状态机登记（ADR 0241）。 | `ci-daily-main-verify.yml` |

@@ -382,7 +382,13 @@ internal sealed partial class DshWebHost : IAsyncDisposable {
             return;
         }
         var args = envelope.Payload?.Args;
-        var result = await _dispatcher.HandleAsync(envelope.Method, args ?? default, _lifetime.Token);
+        DshRpcResult result;
+        try {
+            result = await _dispatcher.HandleAsync(envelope.Method, args ?? default, _lifetime.Token);
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            GuiDiag.Log($"[DSH-WEB] rpc {envelope.Method} threw {ex.GetType().Name}: {ex.Message}");
+            result = DshRpcResults.Fail("rpc/exception", $"处理 {envelope.Method} 失败：{ex.Message}");
+        }
         if (!result.Ok) {
             GuiDiag.Log($"[DSH-WEB] rpc {envelope.Method} -> {result.Error?.Code}: {result.Error?.Message}");
         }

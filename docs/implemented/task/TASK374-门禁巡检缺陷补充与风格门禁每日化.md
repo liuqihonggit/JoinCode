@@ -2,7 +2,7 @@
 
 <!-- TASK-STATUS
 status: completed
-evidence: 9 个全树门禁排除 .jcc 后由假红/超时转绿；StyleGate S3 归零；NullForgivingBudget 与分析器 JCC11003 口径对齐并修 59 处真违规，基线 526 -> 227 条；受影响 7 个测试工程 7688 用例编译零警告运行；Hands.ToolHandlers 并行 flaky 定位为 BackgroundEventMetrics 进程级静态计数跨类竞争，归入同一 xUnit Collection 后全量连跑 30/30 全过（修复前 10 次 2 次失败）；HonestyChecklist 18/18 done；DocMetadata / TaskNumbering / TaskDocStatus / StyleGate / NullForgivingBudget 门禁通过
+evidence: 9 个全树门禁排除 .jcc 后由假红/超时转绿；StyleGate S3 归零；NullForgivingBudget 与分析器 JCC11003 口径对齐并修 59 处真违规，基线 526 -> 227 条；受影响 7 个测试工程 7688 用例编译零警告运行；Hands.ToolHandlers 并行 flaky 定位为 BackgroundEventMetrics 进程级静态计数跨类竞争，归入同一 xUnit Collection 后全量连跑 30/30 全过（修复前 10 次 2 次失败），Collection 关/开二值实测平均 3230ms / 3133ms（无延迟增加）；新增 Verify-SharedMetricsIsolation.py 静态防线并接入 PR 架构门禁（0.68s，注入缺失/冲突 Collection 均红、恢复转绿）；HonestyChecklist 18/18 done；全部相关静态门禁通过
 updated: 2026-12-27
 -->
 
@@ -24,6 +24,7 @@ updated: 2026-12-27
 4. 按分析器建议修复 10 个测试文件中的 59 处真违规：前置 `Assert.NotNull` / `Should().NotBeNull()` 守卫，或 `Path.GetDirectoryName(...) ?? throw new InvalidOperationException(...)`；随后仅收缩基线（526 → 227 条，861 处存量，生产代码 0 处）。
 5. 两个静态门禁接入 `.github/workflows/ci-daily-main-verify.yml` 的独立 `style-gate` job（每日 04:00 UTC 与 `workflow_dispatch` 触发），并闭环 `resources/honesty/checklist.yaml` 的 `jcca_gate_wiring` 项。
 6. 新增 `core/BackgroundEventMetricsCollection.cs` 定义 xUnit Collection `"BackgroundEventMetrics"`，将本程序集内所有读写全局计数器的 3 个测试类（`ToolTaskHostRetryTests`、`BackgroundEventMetricsTests`、`SessionToolMapHardLimitTests`）归入同一 Collection 串行执行；其余 850+ 用例仍照常并行，零延时成本。
+7. 新增 `Verify-SharedMetricsIsolation.py` 防止隔离回退：按 `.csproj` 分组识别触及进程级静态状态源的顶层测试类，若同一工程内 ≥2 个类触及同一状态源且存在 `Snapshot` 差值断言，则要求全部带同名 `[Collection("...")]`；`SHARED_SOURCES` 可登记后续新增的全局计数器。纯标准库静态扫描实测 0.68s，接入 PR 的 `ci-architecture.yml`（与 StyleGate/空值门禁放每日一轮不同，此项足够快），同步生成 `docs/reference/gates.md`。
 
 ### 2.1 为何不接入 PR CI（第二十九条要求的说明）
 
@@ -43,7 +44,8 @@ timeout 30 python3 non_deliverables_tools/scripts/Verify-NullForgivingBudget.py
 | 9 个门禁补 `.jcc` 排除 | CI `Architecture Gate`、本地门禁 | 是 | 补充前 `ComponentReferences` EXIT=1、`NoLockPrimitives` 超时（单跑 74s 且假红）、`JccaRegulation` 29.8s；补充后分别 EXIT=0 / 6.5s、EXIT=0 / 19.5s、EXIT=0 / 6.85s；`Invariants` 22s → 17.9s；其余 6 项 EXIT=0 |
 | `ReplView.cs` 消除 S3 违规 | StyleGate、native_tui 宿主 | 是 | `Verify-StyleGate.py` 补充前 S3=1 EXIT=1，补充后 `总计: 0` EXIT=0；`dotnet build native_tui/native_tui.slnx -c Debug` 0 警告 0 错误 |
 | 空值门禁口径对齐 + 59 处真违规修复 + 单调收缩基线 | JCC11003 分析器、CI 每日门禁 | 是 | 口径对齐前 29 项漂移（93 处新增），对齐后收敛 10 文件 59 处真违规；修复后 `Verify-NullForgivingBudget.py` EXIT=0（生产 0 处 / 测试存量 861 处 / 227 文件），耗时 19.2s；7 个受影响测试工程编译零警告，Dream 229、Clock 311、Scheduling 287、Vault.Memdir 514、NativeTui 3509、Abs.Core 1984 全过 |
-| 全局指标测试归入同一 xUnit Collection | `Hands.ToolHandlers.Tests`（3 个测试类） | 是 | 修复前全量连跑 10 次有 2 次 `RetryExhausted_IncrementsExhaustedMetric` 失败（Expected 10 / Actual 11）；修复后 `dotnet build` 0 警告 0 错误，全量 855 用例连跑 30/30 全过；其余 6 个受影响工程各连跑 3 次全过 |
+| 全局指标测试归入同一 xUnit Collection | `Hands.ToolHandlers.Tests`（3 个测试类） | 是 | 修复前全量连跑 10 次有 2 次 `RetryExhausted_IncrementsExhaustedMetric` 失败（Expected 10 / Actual 11）；修复后 `dotnet build` 0 警告 0 错误，全量 855 用例连跑 30/30 全过；其余 6 个受影响工程各连跑 3 次全过；Collection 关/开二值实测全量 10 次平均 3230ms（失败 1/10）→ 3133ms（失败 0/10），无延迟增加 |
+| 共享状态隔离静态防线 | `ci-architecture.yml`（PR 快车道）、`docs/reference/gates.md` | 是 | 正常态 EXIT=0 / 0.68s（扫描 2584 个测试源文件）；注入「缺少 Collection」EXIT=1 精确列出 3 类、注入「Collection 名冲突」EXIT=1 精确标出冲突、恢复后 EXIT=0；`Sync-OrgReferenceDocs.py --check` 通过 |
 | 静态门禁每日 CI 化与诚实清单闭环 | `ci-daily-main-verify.yml`、`resources/honesty/checklist.yaml` | 是 | 工作流 YAML 解析通过；两个门禁本地 EXIT=0；`Verify-HonestyChecklist.py` 18 项 done / 0 pending；每日 job 的远端真跑待下一次定时触发验证 |
 
 ## 4. 未处理项与后续

@@ -2,8 +2,8 @@
 
 <!-- TASK-STATUS
 status: completed
-evidence: 全仓构建 0 错；NativeGui.Host.Tests 70/70（含新增 GuiSingleInstanceTests 2 例）；本地 AOT publish jcc-gui 成功并跑通 --version / --dsh-smoke；真机 6 张对照截图（窗口/托盘/菜单/单实例/隐藏唤起/干净环境自动拉起 Hub）；GUI 退出菜单 rc=0
-updated: 2026-12-27
+evidence: 全仓构建 0 错；NativeGui.Host.Tests 70/70（含新增 GuiSingleInstanceTests 2 例）；本地 AOT publish jcc-gui 成功并跑通 --version / --dsh-smoke；真机 6 张对照截图（窗口/托盘/菜单/单实例/隐藏唤起/干净环境自动拉起 Hub）；GUI 退出菜单 rc=0；GitHub Release v1.0.0 已发布（run 52128929370 success），下载包内 jcc.exe / jcc-gui.exe --version 与 --dsh-smoke PASS
+updated: 2026-12-28
 -->
 
 - 状态：已完成（2026-12-27）
@@ -105,11 +105,25 @@ jcc-gui.exe --dsh-smoke → [dsh-smoke] PASS                          (exit=0)
 
 - 真实干净机 + 真实 API Key 的完整对话（无可用凭据；本轮验证到 engine attach + Hub 自启）。
 - Windows「首次托盘图标是否在可见区」由系统决定（本机截图可见；被收入 `^` 溢出区时用户可拖出，manual 已写明）。
-- `release.yml` 尚未在 GitHub 实际运行（合并后触发，结果见 §5）。
+- `release.yml` 已实际运行，结果见 §5。
 
 ## 5. 发布执行记录
 
-（合并后触发 `Release (GitHub Release + Update Manifest)`，产物与核验结果回填）
+- 合入：PR #1179 squash → main `927408f4e`（2026-12-27 23:17 +08）；w2 与 main 对齐后 `gh workflow run release.yml --ref main`（workflow_dispatch，tag 留空 → v1.0.0）。
+- Workflow run [52128929370](https://github.com/liuqihonggit/JoinCode/actions/runs/52128929370)：conclusion=success（15:17:54Z → 15:34:38Z）。4 个 job 全 success：Preflight（tag=v1.0.0 与 version.props 吻合、tag commit 是 main 祖先）15:18:02Z→15:18:22Z；Build jcc/jcchub/jccperception（jcc-aot）15:18:24Z→15:33:43Z；Build jcc-gui（jccgui-aot）15:18:24Z→15:27:01Z；Publish GitHub Release 15:33:46Z→15:34:37Z（合并两路 payload → manifest.json → `jcc-gui.exe --dsh-smoke` PASS → zip → 创建 Release）。
+- Release：<https://github.com/liuqihonggit/JoinCode/releases/tag/v1.0.0>（name `JoinCode 1.0.0`，draft=false，prerelease=false，published 2026-12-27T15:34:33Z，`releases/latest` 指向 v1.0.0，target `927408f4e`）。
+
+| 资产 | 字节 | sha256（资产 digest） |
+|---|---:|---|
+| `jcc.exe` | 144346624 | `0b81ecbd26352627a033bd919caf14e9f4b8c8281bb90e7ea8f66decadab4b17` |
+| `jcc-gui.exe` | 137830912 | `58c1bec526c1c6ab49e4697e651b0487698259b87880e0f8092e5aa1920ffb14` |
+| `jcchub.exe` | 11481600 | `75142140444185d54280bf587025c44d148be2ac2b686eb86b94db424a590358` |
+| `jccperception.exe` | 6954496 | `c3b4b98225ad693629f3192b6be78683d09ac131630659ecaa89b3de6e6abd96` |
+| `manifest.json` | 422 | `0807714e0bf806fc7d647d5b0f896888cc920f1fc1c9d249cf224b7bc7d480de` |
+| `JoinCode-1.0.0-win-x64.zip` | 142724681 | `dfa1c2bf28561762b284dd43542d12981654a246036780f640826fe1a533a84e` |
+
+- 发布后独立回读（下载正式资产）：zip 实算 sha256 = `dfa1c2bf28561762b284dd43542d12981654a246036780f640826fe1a533a84e`（与 digest 一致）；60 个条目含 4 个 exe、`webui/`、`runtime/` 与 WebView2 / Skia / HarfBuzz / onnxruntime / pdfium / tree-sitter 原生库；解压后 `jcc.exe --version` 与 `jcc-gui.exe --version` 均输出 `JoinCode v1.0.0.0` / `运行时: .NET 10.0.16`（rc=0），`jcc-gui.exe --dsh-smoke` 输出 `[dsh-smoke] PASS`（rc=0）。
+- `manifest.json` 回读：latestVersion=1.0.0、channel=stable、sha256=`0b81ecbd26352627a033bd919caf14e9f4b8c8281bb90e7ea8f66decadab4b17`（= jcc.exe 资产 digest）、sizeBytes=144346624（= jcc.exe 字节数）。
 
 <!-- 🤖 Auto Decision: GUI 单实例用命名事件首建权而不是锁文件/Mutex / 原因: JCC4008 禁 Mutex、JCC9006 禁 FileShare.None，命名事件句柄随进程退出自动销毁无残留 / 替代方案: 文件锁（被分析器禁止）；验证: GuiSingleInstanceTests 2 例 + 二启真机 0.1s 唤起已隐藏窗口 -->
 <!-- 🤖 Auto Decision: HubLaunchCoordinator 从 CLI 项目迁入 engine 而不是在 GUI 复制一份 / 原因: 查找 jcchub、稳定副本物化、健康探测约 400 行，复制会双源漂移 / 替代方案: GUI 新进程跑 CLI exe 拉 Hub（错误处理另写且多一层进程）；验证: 干净数据目录真机自动拉起 jcchub + engine attached -->

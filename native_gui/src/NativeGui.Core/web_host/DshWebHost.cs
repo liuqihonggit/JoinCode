@@ -23,6 +23,7 @@ internal sealed partial class DshWebHost : IAsyncDisposable {
     private const string PresentHostPath = "/api/present.host";
     private const string PresentOpenPath = "/api/present.open";
     private const string PendingUiPath = "/api/pendingConfirmations/ui.js";
+    private const string LoginGuideUiPath = "/api/loginGuide/ui.js";
 
     private static readonly FrozenDictionary<string, string> ContentTypes =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
@@ -114,6 +115,11 @@ internal sealed partial class DshWebHost : IAsyncDisposable {
             // 待确认收件箱脚本（独立注入资产，避免修改第三方 DSH 构建产物）
             if (string.Equals(path, PendingUiPath, StringComparison.Ordinal)) {
                 await ServePendingUiAsync(context);
+                return;
+            }
+            // 登录引导脚本（独立注入资产，避免修改第三方 DSH 构建产物）
+            if (string.Equals(path, LoginGuideUiPath, StringComparison.Ordinal)) {
+                await ServeLoginGuideUiAsync(context);
                 return;
             }
             // deliverables 文档路由（TASK066 C7）：改动摘要/对比/原生打开 + 桌面能力

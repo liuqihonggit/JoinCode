@@ -215,4 +215,16 @@ public enum JccFeatureFlag {
 
     /// <summary>全前台-子代理域子开关（<c>JCC_ALL_FOREGROUND_SUBAGENTS</c>，默认启用；挂在 AllForeground 下，关闭回退子代理默认后台，ADR 0253）。</summary>
     AllForegroundSubagents,
+
+    /// <summary>人性化登录引导总开关（<c>JCC_LOGIN_GUIDE</c>，默认启用；关闭回退原 /login 与 GUI 无引导面板）。</summary>
+    LoginGuide,
+
+    /// <summary>登录引导打开供应商注册页（<c>JCC_LOGIN_GUIDE_OPEN_BROWSER</c>，默认启用；挂在 LoginGuide 下，关闭后只展示网址）。</summary>
+    LoginGuideOpenBrowser,
+
+    /// <summary>自定义供应商总开关（<c>JCC_CUSTOM_VENDOR</c>，默认启用；关闭后隐藏 TUI/GUI 自定义供应商入口）。</summary>
+    CustomVendor,
+
+    /// <summary>自定义供应商连接测试（<c>JCC_CUSTOM_VENDOR_TEST</c>，默认启用；挂在 CustomVendor 下，关闭后不发起探测）。</summary>
+    CustomVendorTestConnection,
 }

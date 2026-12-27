@@ -12,6 +12,29 @@ internal sealed class DshPlatformRpcHandlers {
         _services = services;
     }
 
+    /// <summary>
+    /// loginGuide/catalog：人性化登录引导目录 — 供应商注册网址、默认接入点、
+    /// 手改配置文件路径以及当前凭据状态（与 TUI /login 共用内置预设）。
+    /// </summary>
+    public async Task<DshRpcResult> LoginGuideCatalog(JsonElement args, CancellationToken cancellationToken) {
+        if (!JccFeatureFlags.LoginGuideEnabled) {
+            return DshRpcResults.Fail("loginGuide/disabled", "登录引导已关闭（JCC_LOGIN_GUIDE=false）");
+        }
+        var view = await _services.LoginGuide.DescribeAsync(cancellationToken).ConfigureAwait(false);
+        return DshRpcResults.Ok(JsonSerializer.SerializeToElement(view, DshJsonContext.Default.DshLoginGuideView));
+    }
+
+    /// <summary>loginGuide/openEndpointConfig：打开主配置文件供用户手改接入点（路径固定，不接收前端路径）。</summary>
+    public DshRpcResult LoginGuideOpenEndpointConfig(JsonElement args) {
+        if (!JccFeatureFlags.LoginGuideEnabled) {
+            return DshRpcResults.Fail("loginGuide/disabled", "登录引导已关闭（JCC_LOGIN_GUIDE=false）");
+        }
+        var (ok, message) = _services.LoginGuide.OpenSettingsFile();
+        return ok
+            ? DshRpcResults.Ok(JsonSerializer.SerializeToElement(message, DshJsonContext.Default.String))
+            : DshRpcResults.Fail("loginGuide/rejected", message);
+    }
+
     /// <summary>llm/listProviders：模型目录分组投影（与 session/modelCatalog 同源，TASK058 B2）</summary>
     public DshRpcResult LlmListProviders(JsonElement args) => DshRpcResults.Ok(
         JsonSerializer.SerializeToElement(

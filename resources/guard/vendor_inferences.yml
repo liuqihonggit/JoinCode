@@ -1,32 +1,52 @@
-# vendor 推断配置 — guard 运行时只读；改这里不需要改代码。
-# 由 resources/guard/vendor_inferences.yml 提供，加载器：VendorInferencesData
-# vendor_inferences: vendor（VendorKind 枚举值）→ 协议（ProtocolKind 枚举值）+ API Key 环境变量名 + 内置端点
+# vendor 推断与登录引导配置 — guard 运行时只读；改这里不需要改代码。
+# 由 resources/guard/vendor_inferences.yml 提供，加载器：VendorInferencesData / VendorGuideCatalog
+# vendor_inferences: vendor（VendorKind 枚举值）→ 显示名 + 协议 + API Key 环境变量名 + 内置端点 + 注册/控制台网址
 # default_endpoint 可选：留空 = 必须用户自己配 JCC_ENDPOINT / vendor.<name>.endpoint，禁止凭猜测填写
-# 出现在本表的 vendor 会被注册为内置供应商（ADR 0197），settings.yml 的 vendor 节点按名覆盖
+# signup_url 可选：注册账号并创建 API Key 的官方网址（登录引导展示，新增前须核实）
+# endpoint_hint 可选：无内置端点或多站点时，关于接入点填写的补充指引
+# 出现在本表的 vendor 会被注册为内置供应商（ADR 0197），settings.yml 的 vendor 节点按字段覆盖
 version: 1
 vendor_inferences:
   openai:
+    display_name: "OpenAI"
     protocol: "openai-compatible"
     api_key_env_var: "OPENAI_API_KEY"
     default_endpoint: "https://api.openai.com/v1"
+    signup_url: "https://platform.openai.com/api-keys"
   anthropic:
+    display_name: "Anthropic Claude"
     protocol: "anthropic"
     api_key_env_var: "ANTHROPIC_API_KEY"
     default_endpoint: "https://api.anthropic.com"
+    signup_url: "https://platform.claude.com/keys/api-keys"
   azure:
+    display_name: "Azure OpenAI"
     protocol: "azure"
     api_key_env_var: "AZURE_OPENAI_API_KEY"
+    signup_url: "https://portal.azure.com/"
+    endpoint_hint: "在 Azure Portal 创建 Azure OpenAI 资源后，用 AZURE_OPENAI_ENDPOINT 或 vendor.azure.endpoint 填资源终结点"
   deepseek:
+    display_name: "DeepSeek"
     protocol: "openai-compatible"
     api_key_env_var: "DEEPSEEK_API_KEY"
     default_endpoint: "https://api.deepseek.com"
+    signup_url: "https://platform.deepseek.com/api_keys"
   agnes:
+    display_name: "Agnes AI"
     protocol: "openai-compatible"
     api_key_env_var: "AGNES_API_KEY"
+    signup_url: "https://platform.agnes-ai.com/"
+    endpoint_hint: "国际站接入点 https://apihub.agnes-ai.com/v1，中国站 https://api.agnes-ai.cn/v1；两站 Key 不通用，按注册站点选择"
   sensenova:
+    display_name: "商汤日日新 SenseNova"
     protocol: "openai-compatible"
     api_key_env_var: "SENSENOVA_API_KEY"
+    signup_url: "https://platform.sensenova.cn/"
+    endpoint_hint: "Token Plan 接入点 https://token.sensenova.cn/v1（以控制台实际地址为准）"
   zhipu:
+    display_name: "智谱 BigModel"
     protocol: "openai-compatible"
     api_key_env_var: "ZHIPUAI_API_KEY"
     default_endpoint: "https://open.bigmodel.cn/api/paas/v4"
+    signup_url: "https://bigmodel.cn/usercenter/proj-mgmt/apikeys"
+    endpoint_hint: "GLM 编码套餐需使用专属端点 https://open.bigmodel.cn/api/coding/paas/v4"

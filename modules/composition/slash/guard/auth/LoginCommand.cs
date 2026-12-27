@@ -43,11 +43,15 @@ public sealed class LoginCommand : ChatCommandBase {
         }
 
         TerminalHelper.WriteLine($"=== 登录到 {definition.DisplayName} ===\n");
+        var guide = JccFeatureFlags.LoginGuideEnabled ? VendorGuideCatalog.TryGet(providerName) : null;
+        if (guide is not null) {
+            PrintLoginGuide(definition, guide);
+        }
         var eventConsumer = context.GetCommandServices().EventConsumer;
         eventConsumer?.OnAuthStatus(isAuthenticating: true);
         var loginSuccess = useOAuth && definition.SupportsOAuth
             ? await LoginWithOAuthAsync(context, definition).ConfigureAwait(false)
-            : await LoginWithApiKeyAsync(context, definition).ConfigureAwait(false);
+            : await LoginWithApiKeyAsync(context, definition, guide).ConfigureAwait(false);
 
         if (loginSuccess) {
             eventConsumer?.OnAuthStatus(isAuthenticating: false);
@@ -127,7 +131,26 @@ public sealed class LoginCommand : ChatCommandBase {
         }
         TerminalHelper.WriteLine($"{errorColor}{prefix}{AnsiStyleEnumConstants.Reset}");
         TerminalHelper.WriteLine($"支持的提供商: {string.Join(", ", providers)}");
+        if (JccFeatureFlags.LoginGuideEnabled) {
+            foreach (var provider in providers) {
+                var line = FormatProviderChoice(provider);
+                if (!string.IsNullOrEmpty(line)) TerminalHelper.WriteLine($"  {line}");
+            }
+        }
         TerminalHelper.WriteLine(hint);
+    }
+
+    /// <summary>带引导信息的供应商一行：显示名、内置接入点、注册/创建 Key 网址（单一真相来自 VendorGuideCatalog）。</summary>
+    private static string FormatProviderChoice(string provider) {
+        var guide = VendorGuideCatalog.TryGet(provider);
+        var name = guide?.DisplayName ?? provider;
+        var endpoint = guide?.DefaultEndpoint is { } url
+            ? $"默认接入点 {url}"
+            : "无内置接入点（需自备）";
+        var signup = guide?.SignupUrl is { } signupUrl
+            ? $" · 注册/创建 Key: {signupUrl}"
+            : string.Empty;
+        return $"{provider} · {name} · {endpoint}{signup}";
     }
 
     /// <summary>
@@ -192,13 +215,18 @@ public sealed class LoginCommand : ChatCommandBase {
         // 列表直接并入 Prompt 消息：TUI 命令输出在命令返回前不会上屏，
         // 先 WriteLine 再 Prompt 会让用户只看到“请输入序号 1-7”却在选择时看不到选项（真机走查）。
         // 同时兼容 CLI 的 WriteRaw(msg)（内嵌换行正常显示）与 TUI 多行 CommandDialogItem。
-        var promptLines = new List<string> { "请选择要登录的供应商（内置端点 = 只需 API Key）:" };
+        var promptLines = new List<string> { "请选择要登录的供应商（按序号或名称；直接回车默认当前供应商）:" };
         for (var i = 0; i < providers.Length; i++) {
-            var definition = registry.TryGet(providers[i]);
-            var hint = definition?.RequiresInteractiveEndpoint == true
-                ? "（需自备 Endpoint）"
-                : definition?.DefaultEndpoint is not null ? "（内置端点）" : string.Empty;
-            promptLines.Add($"  {i + 1}. {providers[i]}{hint}");
+            var provider = providers[i];
+            if (JccFeatureFlags.LoginGuideEnabled) {
+                promptLines.Add($"  {i + 1}. {FormatProviderChoice(provider)}");
+            } else {
+                var definition = registry.TryGet(provider);
+                var hint = definition?.RequiresInteractiveEndpoint == true
+                    ? "（需自备 Endpoint）"
+                    : definition?.DefaultEndpoint is not null ? "（内置端点）" : string.Empty;
+                promptLines.Add($"  {i + 1}. {provider}{hint}");
+            }
         }
 
         promptLines.Add($"请输入供应商序号或名称（1-{providers.Length}，如 {providers[0]}；直接回车默认 {defaultProvider}）:");
@@ -222,10 +250,12 @@ public sealed class LoginCommand : ChatCommandBase {
         return registry?.TryGet(providerName);
     }
 
-    private async Task<bool> LoginWithApiKeyAsync(ChatCommandContext context, IProviderDefinition definition) {
+    private async Task<bool> LoginWithApiKeyAsync(ChatCommandContext context, IProviderDefinition definition, VendorGuide? guide) {
         var fs = context.GetCommandServices().FileSystem;
         var hasInputChannel = context.ReadPassword is not null;
-        var apiKey = context.ReadPassword?.Invoke($"请输入 {definition.DisplayName} API Key:");
+        var prompt = guide is not null ? BuildLoginPrompt(definition, guide) : $"请输入 {definition.DisplayName} API Key:";
+        var signupUrl = JccFeatureFlags.LoginGuideOpenBrowserEnabled ? guide?.SignupUrl : null;
+        var apiKey = ReadApiKey(context, prompt, signupUrl);
 
         // 无输入通道（脚本/管道）：给凭据文件位置与格式，避免停在「不能为空」无从下手。
         // 判定只看回调是否存在 —— TUI 恒置 ForceNonInteractive=true（命令侧禁止自读 stdin），
@@ -262,8 +292,73 @@ public sealed class LoginCommand : ChatCommandBase {
         await SaveAuthAsync(definition.ProviderName, credentials, fs).ConfigureAwait(false);
 
         TerminalHelper.WriteLine($"{TerminalColors.Success}{definition.DisplayName} 登录成功！{AnsiStyleEnumConstants.Reset}");
+        if (guide is not null) {
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}  接入点：{guide.DefaultEndpoint ?? "未设置内置接入点（请在配置文件填写）"}；若供应商更换端点，改 {guide.SettingsFilePath} 的 {guide.EndpointConfigKey}（或 {guide.EndpointEnvVar}）{AnsiStyleEnumConstants.Reset}");
+        }
         ApplyLoginToActiveSession(context, definition, apiKey);
         return true;
+    }
+
+    /// <summary>
+    /// 读取 API Key；引导开启时允许输入 o 打开注册页再重问。
+    /// <para>TUI 命令输出在命令返回前不上屏，注册网址与接入点说明必须一并放进密码框消息里，
+    /// 用户在输入时才能看见（否则只看到「请输入 API Key」，又得去翻文档）。</para>
+    /// </summary>
+    private static string? ReadApiKey(ChatCommandContext context, string prompt, string? signupUrl) {
+        var apiKey = context.ReadPassword?.Invoke(prompt);
+        if (signupUrl is null || apiKey is null) return apiKey;
+
+        var attempts = 0;
+        while (apiKey.Trim().Equals("o", StringComparison.OrdinalIgnoreCase)) {
+            if (attempts >= 3) {
+                TerminalHelper.WriteLine($"请先在浏览器完成注册并创建 Key，然后重新运行 /login");
+                return null;
+            }
+            attempts++;
+            TryOpenSignupUrl(signupUrl);
+            apiKey = context.ReadPassword?.Invoke(prompt);
+            if (apiKey is null) return null;
+        }
+        return apiKey;
+    }
+
+    /// <summary>登录引导正文（写进命令输出，供 CLI/管道与会话回看）。</summary>
+    private static void PrintLoginGuide(IProviderDefinition definition, VendorGuide guide) {
+        TerminalHelper.WriteLine($"第 1 步：注册账号并创建 API Key → {guide.SignupUrl ?? "请使用供应商官方控制台"}");
+        TerminalHelper.WriteLine(guide.DescribeEndpointOverride());
+        if (JccFeatureFlags.LoginGuideOpenBrowserEnabled && guide.SignupUrl is not null) {
+            TerminalHelper.WriteLine("第 2 步：在密码框输入 o 可在浏览器打开注册页，或直接粘贴 API Key（Esc 取消）");
+        }
+    }
+
+    /// <summary>密码框消息 — 内嵌注册网址、默认接入点与手改文件，TUI 对话框可见。</summary>
+    private static string BuildLoginPrompt(IProviderDefinition definition, VendorGuide guide) {
+        var lines = new List<string> {
+            $"登录 {guide.DisplayName}（{definition.ProviderName}）",
+            guide.SignupUrl is not null
+                ? $"  1) 注册/创建 API Key：{guide.SignupUrl}"
+                : "  1) 请到供应商官方控制台注册并创建 API Key",
+            $"  2) {guide.DescribeEndpointOverride().Replace("\n", "\n     ")}",
+        };
+        if (JccFeatureFlags.LoginGuideOpenBrowserEnabled && guide.SignupUrl is not null) {
+            lines.Add("  输入 o 打开注册页，或直接粘贴 API Key（Esc 取消）：");
+        } else {
+            lines.Add("  请粘贴 API Key（Esc 取消）：");
+        }
+        return string.Join('\n', lines);
+    }
+
+    /// <summary>用系统默认浏览器打开已核实的供应商注册页；失败只回退为手动复制网址，不阻断登录。</summary>
+    private static void TryOpenSignupUrl(string url) {
+        try {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo {
+                FileName = url,
+                UseShellExecute = true,
+            });
+            TerminalHelper.WriteLine($"已尝试在浏览器打开 {url}；注册并创建 Key 后回到这里粘贴。");
+        } catch (Exception) {
+            TerminalHelper.WriteLine($"无法自动打开浏览器，请手动复制网址访问：{url}");
+        }
     }
 
     /// <summary>

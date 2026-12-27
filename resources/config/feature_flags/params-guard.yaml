@@ -487,3 +487,10 @@ parameters:
     fail_safe: true
     group: guard
     description: "沙箱执行超时后等待 AI 决策的宽限期（时长；默认 1 分钟，到期未决策自动终止进程，TASK366）"
+  - key: VendorConnectionTester.TimeoutMs
+    env: JCC_PARAM_VENDOR_CONNECTION_TESTER_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: guard
+    description: "供应商连接测试单次请求超时（毫秒；超时返回 timeout 分类并提示检查网络或接入点）"

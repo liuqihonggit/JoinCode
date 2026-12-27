@@ -100,11 +100,30 @@ internal sealed partial class JccChatSession {
     }
 
     /// <summary>
-    /// 切换当前供应商 — 回写 WorkflowConfig + 持久化 profile 到 settings.json
+    /// 切换当前供应商 — 回写 WorkflowConfig + 持久化 profile 到 settings.json。
+    /// <para>装配了共享 <see cref="IProviderSwitchService"/> 时先重载供应商定义再整组切换
+    /// （协议/端点/凭据/定义/默认模型一起换，ADR 0170），否则退回只改 Vendor 的降级路径；
+    /// 重载让运行期新增的自定义供应商（vendors.yml）立即可切换（ADR 0254）。</para>
     /// </summary>
     public async Task SetVendorAsync(string vendor, CancellationToken cancellationToken = default) {
         if (string.IsNullOrWhiteSpace(vendor))
             throw new System.ArgumentException("供应商名称不能为空", nameof(vendor));
+
+        var registry = _services.GetService<IProviderDefinitionRegistry>();
+        if (registry is not null) {
+            await Core.Configuration.Providers.ProviderDefinitionRegistry.ReloadIfSupportedAsync(registry);
+        }
+        var switchService = _services.GetService<IProviderSwitchService>();
+        if (switchService is not null && switchService.SwitchTo(vendor).Applied) {
+            var persistService = _services.GetService<IConfigurationService>();
+            if (persistService is not null) {
+                await persistService.SetAsync("profile", vendor, cancellationToken);
+            }
+            if (!string.IsNullOrEmpty(_config.Provider.ModelId))
+                await UpdateVendorProfileModelAsync(vendor, _config.Provider.ModelId, cancellationToken);
+            RefreshVendorModelMap();
+            return;
+        }
 
         _config.Provider.Vendor = vendor;
 

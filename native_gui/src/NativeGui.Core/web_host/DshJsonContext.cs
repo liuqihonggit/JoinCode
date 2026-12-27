@@ -296,6 +296,14 @@
 [JsonSerializable(typeof(DshPluginRegistriesView))]
 [JsonSerializable(typeof(DshPluginVersionExemptions))]
 [JsonSerializable(typeof(DshCordisPanelActionResult))]
+[JsonSerializable(typeof(DshLoginGuideView))]
+[JsonSerializable(typeof(DshLoginGuideVendor))]
+[JsonSerializable(typeof(DshVendorSaveArgs))]
+[JsonSerializable(typeof(DshVendorTestArgs))]
+[JsonSerializable(typeof(DshVendorRemoveArgs))]
+[JsonSerializable(typeof(DshVendorActivateArgs))]
+[JsonSerializable(typeof(VendorConnectionTestResult))]
+[JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(object))]
 internal sealed partial class DshJsonContext : JsonSerializerContext {
     /// <summary>按运行时类型查表；未声明的类型会显式失败并指名，而不是把 null 传下去。</summary>

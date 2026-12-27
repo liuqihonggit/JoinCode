@@ -8,6 +8,9 @@ namespace Core.Configuration.Providers;
 /// </summary>
 public sealed class ProviderDefinitionRegistry : IProviderDefinitionRegistry {
     private volatile FrozenDictionary<string, IProviderDefinition> _definitions = new Dictionary<string, IProviderDefinition>(0, StringComparer.OrdinalIgnoreCase).ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+    private IModelConfigLoader? _modelConfigLoader;
+    private IFileSystem? _fs;
+    private ILogger? _logger;
 
     /// <summary>
     /// 私有构造 — 仅字段赋值（_definitions 已有初始化器），IO/初始化由静态工厂完成
@@ -44,20 +47,81 @@ public sealed class ProviderDefinitionRegistry : IProviderDefinitionRegistry {
     /// <para>Hub 模式下客户端不装配供应商（ADR 0155 的启动开销考量），但 /login /vendor 仍需协议、
     /// API Key 环境变量名与预设端点这些元数据；凭据落在 auth.yml，Hub 按请求读同一份文件。</para>
     /// </summary>
-    public static ProviderDefinitionRegistry CreateBuiltInOnly(IModelConfigLoader modelConfigLoader, ILogger? logger = null) {
+    public static ProviderDefinitionRegistry CreateBuiltInOnly(IModelConfigLoader modelConfigLoader, ILogger? logger = null, IFileSystem? fs = null) {
         var dict = new Dictionary<string, IProviderDefinition>(StringComparer.OrdinalIgnoreCase);
         ApplyBuiltInPresets(dict, modelConfigLoader, logger);
+        ApplyCustomVendors(dict, modelConfigLoader, fs ?? new IO.FileSystem.PhysicalFileSystem(), logger);
 
         var registry = new ProviderDefinitionRegistry();
+        registry._modelConfigLoader = modelConfigLoader;
+        registry._fs = fs;
+        registry._logger = logger;
         registry._definitions = dict.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
         return registry;
     }
 
-    private async Task InitializeAsync(IModelConfigLoader modelConfigLoader, IFileSystem? fs, ILogger? logger) {
+    /// <summary>
+    /// 重新加载供应商定义（内置预设 + vendors.yml 自定义供应商 + settings.yml 覆盖）— 运行期新建/修改
+    /// 自定义供应商后由 TUI/GUI 调用，使已存在的注册表实例立即认识新供应商（ADR 0254）。
+    /// </summary>
+    public async Task ReloadAsync() {
+        if (_modelConfigLoader is null) return;
         var dict = new Dictionary<string, IProviderDefinition>(StringComparer.OrdinalIgnoreCase);
-        ApplyBuiltInPresets(dict, modelConfigLoader, logger);
-        await ApplyVendorFromSettingsAsync(dict, modelConfigLoader, fs, logger).ConfigureAwait(false);
+        ApplyBuiltInPresets(dict, _modelConfigLoader, _logger);
+        await ApplyCustomVendorsAsync(dict, _modelConfigLoader, _fs, _logger).ConfigureAwait(false);
+        await ApplyVendorFromSettingsAsync(dict, _modelConfigLoader, _fs, _logger).ConfigureAwait(false);
         _definitions = dict.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>按接口重载供应商定义 — 仅可重载的实现（真实注册表）执行，测试替身等空实现为无操作。</summary>
+    /// <param name="registry">供应商定义注册表接口。</param>
+    public static async Task ReloadIfSupportedAsync(IProviderDefinitionRegistry? registry) {
+        if (registry is ProviderDefinitionRegistry concrete) await concrete.ReloadAsync().ConfigureAwait(false);
+    }
+
+    private async Task InitializeAsync(IModelConfigLoader modelConfigLoader, IFileSystem? fs, ILogger? logger) {
+        _modelConfigLoader = modelConfigLoader;
+        _fs = fs;
+        _logger = logger;
+        await ReloadAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>加载 vendors.yml 中的自定义供应商定义 — 与内置预设同一构造口径。</summary>
+    private static async Task ApplyCustomVendorsAsync(
+        Dictionary<string, IProviderDefinition> dict, IModelConfigLoader modelConfigLoader, IFileSystem? fs, ILogger? logger) {
+        var fileSystem = fs ?? new IO.FileSystem.PhysicalFileSystem();
+        try {
+            var custom = await VendorProfileStore.LoadCustomFromDirectoryAsync(
+                fileSystem, AppDataConstants.Paths.JccDirectory).ConfigureAwait(false);
+            foreach (var profile in custom) {
+                var protocol = ProtocolKindExtensions.FromValue(profile.Protocol) ?? ProtocolKind.OpenAiCompatible;
+                dict[profile.Vendor] = CreateDefinition(
+                    modelConfigLoader, protocol, profile.Vendor, profile.ApiKeyEnvVar, null,
+                    string.IsNullOrWhiteSpace(profile.Endpoint) ? null : profile.Endpoint);
+            }
+            if (custom.Count > 0) {
+                logger?.LogDebug("PDR custom vendors registered: {Vendors}", string.Join(", ", custom.Select(profile => profile.Vendor)));
+            }
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            logger?.LogWarning(ex, "ProviderDefinitionRegistry: 自定义供应商 vendors.yml 解析失败，本次仅使用内置预设");
+        }
+    }
+
+    /// <summary>同步加载自定义供应商（CreateBuiltInOnly / CreateEmpty 等同步工厂用）。</summary>
+    private static void ApplyCustomVendors(
+        Dictionary<string, IProviderDefinition> dict, IModelConfigLoader modelConfigLoader, IFileSystem fs, ILogger? logger) {
+        try {
+            var custom = VendorProfileStore.LoadCustomFromDirectoryAsync(fs, AppDataConstants.Paths.JccDirectory)
+                .GetAwaiter().GetResult();  // style-allow: sync-block — 同步工厂契约: CreateBuiltInOnly 由同步装配路径调用
+            foreach (var profile in custom) {
+                var protocol = ProtocolKindExtensions.FromValue(profile.Protocol) ?? ProtocolKind.OpenAiCompatible;
+                dict[profile.Vendor] = CreateDefinition(
+                    modelConfigLoader, protocol, profile.Vendor, profile.ApiKeyEnvVar, null,
+                    string.IsNullOrWhiteSpace(profile.Endpoint) ? null : profile.Endpoint);
+            }
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            logger?.LogWarning(ex, "ProviderDefinitionRegistry: 自定义供应商 vendors.yml 解析失败，本次仅使用内置预设");
+        }
     }
 
     /// <summary>

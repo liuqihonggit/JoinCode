@@ -17,6 +17,7 @@ internal sealed class DshHostServices {
     /// <param name="appDataPaths">应用数据路径（api key 落盘位置；默认取进程配置，测试注入隔离路径）</param>
     internal DshHostServices(IFileSystem fileSystem, string? workspaceFilePath = null, string? journalDirectory = null, string? homeDirectory = null, AppDataPaths? appDataPaths = null) {
         var paths = appDataPaths ?? AppDataPaths.Default;
+        Paths = paths;
         FileSystem = fileSystem;
         var workspaces = new DshWorkspaceStore(fileSystem, workspaceFilePath);
         var settings = new DshSettingsStore(fileSystem, paths.DshSettingsFilePath);
@@ -31,6 +32,7 @@ internal sealed class DshHostServices {
             ApplyToEngine = (provider, value, ct) => Engine is { } engine ? engine.SetCredentialAsync(provider, value, ct) : Task.CompletedTask,
         };
         var discovery = new DshModelDiscoveryService(credentials);
+        var loginGuide = new DshLoginGuideCatalog(fileSystem, paths, credentials);
         var streams = new DshSessionStreamHub(journal);
         var changes = new DshWorkspaceChangesStore();
         var approvals = new DshApprovalBroker {
@@ -51,7 +53,7 @@ internal sealed class DshHostServices {
             Workspaces = workspaces, Settings = settings, Journal = journal, Sessions = sessions,
             Changes = changes, WorkspaceFiles = workspaceFiles, Attachments = attachments, FileReferences = fileReferences,
         };
-        _models = new DshModelServiceGroup { Models = models, Providers = providers, Credentials = credentials, Discovery = discovery };
+        _models = new DshModelServiceGroup { Models = models, Providers = providers, Credentials = credentials, Discovery = discovery, LoginGuide = loginGuide };
         _interaction = new DshInteractionServiceGroup {
             Approvals = approvals, Questions = questions, PendingConfirmations = pendingConfirmations, Feedback = feedback, Goals = goals,
         };
@@ -72,6 +74,9 @@ internal sealed class DshHostServices {
     /// <summary>宿主共享文件系统抽象（工作区路径存在性校验等）</summary>
     internal IFileSystem FileSystem { get; }
 
+    /// <summary>应用数据路径（settings.yml / vendors.yml / auth.yml 所在地；测试注入隔离路径）</summary>
+    internal AppDataPaths Paths { get; }
+
     internal DshWorkspaceStore Workspaces => _workspace.Workspaces;
     internal DshSettingsStore Settings => _workspace.Settings;
     internal DshSessionJournal Journal => _workspace.Journal;
@@ -84,6 +89,7 @@ internal sealed class DshHostServices {
     internal DshProviderSettingsStore Providers => _models.Providers;
     internal DshCredentialStore Credentials => _models.Credentials;
     internal DshModelDiscoveryService Discovery => _models.Discovery;
+    internal DshLoginGuideCatalog LoginGuide => _models.LoginGuide;
     internal DshApprovalBroker Approvals => _interaction.Approvals;
     internal DshUserQuestionBroker Questions => _interaction.Questions;
     internal DshPendingConfirmationBroker PendingConfirmations => _interaction.PendingConfirmations;

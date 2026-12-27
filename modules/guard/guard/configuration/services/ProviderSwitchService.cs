@@ -18,6 +18,7 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
     private readonly IEffortLevelSetting? _effortLevel;
     private readonly IProtocolEnablement? _protocolEnablement;
     private readonly IProviderEndpointSource? _endpointSource;
+    private readonly IFileSystem? _fs;
 
     /// <summary>
     /// 初始化供应商切换服务。
@@ -28,19 +29,22 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
     /// <param name="effortLevel">努力级别通道（新模型不支持 max 时降为 high）；未装配时跳过降级。</param>
     /// <param name="protocolEnablement">协议启用判定（未在 profile 声明时提前拒绝）；未装配时不做前置检查。</param>
     /// <param name="endpointSource">用户配置的端点来源（目标供应商在 settings.json 里配的端点）；未装配时只用定义默认值。</param>
+    /// <param name="fs">文件系统（切换时回退读取 auth.yml 中的存储凭据，保证保存密钥后切过去立即生效）；未装配时只用环境变量。</param>
     public ProviderSwitchService(
         WorkflowConfig? config = null,
         IProviderDefinitionRegistry? registry = null,
         IFastModeService? fastMode = null,
         IEffortLevelSetting? effortLevel = null,
         IProtocolEnablement? protocolEnablement = null,
-        IProviderEndpointSource? endpointSource = null) {
+        IProviderEndpointSource? endpointSource = null,
+        IFileSystem? fs = null) {
         _config = config;
         _registry = registry;
         _fastMode = fastMode;
         _effortLevel = effortLevel;
         _protocolEnablement = protocolEnablement;
         _endpointSource = endpointSource;
+        _fs = fs;
     }
 
     /// <inheritdoc />
@@ -123,9 +127,15 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
         provider.Endpoint = definition.DefaultEndpoint;
     }
 
-    /// <summary>API Key：目标供应商环境变量为空时清空并提示，绝不把旧供应商的密钥发到新端点。</summary>
-    private static void ApplyApiKey(ProviderConfig provider, IProviderDefinition definition, List<string> notes) {
+    /// <summary>
+    /// API Key：目标供应商环境变量为空时回退共享 auth.yml 存储值；仍为空则清空并提示，绝不把旧供应商的密钥发到新端点。
+    /// <para>自定义供应商（ADR 0254）与 GUI 登录写入的密钥都在 auth.yml，切换时不回退读取会让「保存成功但切过去 401」。</para>
+    /// </summary>
+    private void ApplyApiKey(ProviderConfig provider, IProviderDefinition definition, List<string> notes) {
         var resolved = definition.ResolveApiKeyFromEnv();
+        if (string.IsNullOrEmpty(resolved) && _fs is not null) {
+            resolved = ConfigLoader.LoadStoredApiKeyAsync(definition.ProviderName, _fs).GetAwaiter().GetResult();  // style-allow: sync-block — SwitchTo 同步契约：auth.yml 读取用于切换时补齐存储凭据
+        }
         if (!string.IsNullOrEmpty(resolved)) {
             provider.ApiKey = resolved;
             return;
@@ -136,7 +146,7 @@ public sealed class ProviderSwitchService : ServiceEntity, IProviderSwitchServic
         // 写回已经发生（调用方随后会打印「已切换」）：不能再叫用户「先配置再切换」——顺序反了
         notes.Add(string.IsNullOrEmpty(envVar)
             ? $"未找到供应商 {definition.ProviderName} 的 API Key：已切换，但下一轮请求会因认证失败报错 — 请配置凭据后重试，或切回有凭据的供应商。"
-            : $"未找到供应商 {definition.ProviderName} 的 API Key（环境变量 {envVar} 为空）：已切换，但下一轮请求会因认证失败报错 — 请配置该环境变量后重试，或切回有凭据的供应商。");
+            : $"未找到供应商 {definition.ProviderName} 的 API Key（环境变量 {envVar} 或 auth.yml 均无）：已切换，但下一轮请求会因认证失败报错 — 请配置该环境变量或运行 /login 后重试，或切回有凭据的供应商。");
     }
 
     /// <summary>主模型：目标定义的默认模型；缺失时保留当前值（精简启动/目录缺失的降级）。</summary>

@@ -48,20 +48,36 @@ public sealed partial class SessionController {
         if (!compact.ShouldAutoCompact(usage.PromptTokens, contextWindowTokens))
             return;
 
-        LastAutoCompactTask = RunAutoCompactAsync(usage.PromptTokens);
+        LastAutoCompactTask = RunAutoCompactAsync(usage.PromptTokens, contextWindowTokens);
     }
 
     /// <summary>
     /// 后台执行自动压缩 — 摘要生成（CompactPromptTemplate 结构化 9 段式，与 CompactCommand 手动路径同链）
     /// → CompactHistoryAsync 历史压实 → OnCompactCompleted(isAuto:true) 事件上屏；失败仅记日志（回合已成功，不回滚）。
     /// </summary>
-    private async Task RunAutoCompactAsync(int promptTokens) {
+    private async Task RunAutoCompactAsync(int promptTokens, int contextWindowTokens) {
         try {
             _deps.Consumer.OnStatus("compacting");
             var history = await _deps.ChatService.GetMessageListAsync(CancellationToken.None).ConfigureAwait(false);
             if (history.Count == 0) {
                 _deps.Consumer.OnStatus(null);
                 return;
+            }
+
+            // DSG082：上下文交接实验臂触发点（总开关关闭时逐位走原渐进式压缩）。
+            var handoff = _deps.ServiceProvider?.GetService<IContextHandoffService>();
+            if (handoff is not null && JccContextHandoffMode.Mode != ContextHandoffMode.Legacy) {
+                var outcome = await handoff.ExecuteAsync(new ContextHandoffRequest {
+                    SessionId = _sessionId,
+                    TriggerTokens = promptTokens,
+                    ContextWindowTokens = contextWindowTokens,
+                    Trigger = CompactTrigger.Auto,
+                }, CancellationToken.None).ConfigureAwait(false);
+                if (outcome.WindowSwitched) {
+                    _deps.Consumer.OnCompactCompleted(outcome.MessagesRemoved, promptTokens, outcome.PostCompactTokens, isAuto: true);
+                    _deps.Consumer.OnStatus(null);
+                    return;
+                }
             }
 
             var compactPrompt = Core.Prompts.Templates.Memory.CompactPromptTemplate.GetCompactPrompt(customInstructions: null);

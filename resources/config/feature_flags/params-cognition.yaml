@@ -599,6 +599,34 @@ parameters:
     fail_safe: true
     group: cognition
     description: "图片/文档类内容块的固定token估算值 — 对齐 TS 端逻辑"
+  - key: ContextHandoff.TriggerPercent
+    env: JCC_PARAM_CONTEXT_HANDOFF_TRIGGER_PERCENT
+    type: int
+    default: 80
+    fail_safe: true
+    group: cognition
+    description: "上下文交接触发阈值（占上下文窗口百分比；必须低于现有自动压缩硬阈值，DSG082）"
+  - key: ContextHandoff.RecentMessagesToKeep
+    env: JCC_PARAM_CONTEXT_HANDOFF_RECENT_MESSAGES_TO_KEEP
+    type: int
+    default: 6
+    fail_safe: true
+    group: cognition
+    description: "上下文交接新窗口保留的最近完整消息条数（按 tool-call 组对齐，不拆组，DSG082）"
+  - key: ContextHandoff.CheckpointMaxTokens
+    env: JCC_PARAM_CONTEXT_HANDOFF_CHECKPOINT_MAX_TOKENS
+    type: int
+    default: 2000
+    fail_safe: true
+    group: cognition
+    description: "交接文档 token 上限；超限拒绝切换并回退 Legacy（DSG082）"
+  - key: ContextHandoff.WriteTimeoutMs
+    env: JCC_PARAM_CONTEXT_HANDOFF_WRITE_TIMEOUT_MS
+    type: int
+    default: 60000
+    fail_safe: true
+    group: cognition
+    description: "写交接文档/存档超时（毫秒）；超时即回退 Legacy，不阻塞回合（DSG082）"
   - key: ToolTaskToolHandlers.DefaultWaitMilliseconds
     env: JCC_PARAM_TOOL_TASK_TOOL_HANDLERS_DEFAULT_WAIT_MILLISECONDS
     type: int

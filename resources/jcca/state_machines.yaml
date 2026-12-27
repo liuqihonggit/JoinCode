@@ -103,3 +103,8 @@ state_machines:
     type: SwarmStateMachine
     file: modules/llm/agents_swarm/SwarmStateMachine.cs
     mechanism: table
+  - id: context-handoff
+    flow: 上下文交接与硬切窗口
+    type: ContextHandoffStateMachine
+    file: modules/cognition/brain_context_compact/core/ContextHandoffStateMachine.cs
+    mechanism: table

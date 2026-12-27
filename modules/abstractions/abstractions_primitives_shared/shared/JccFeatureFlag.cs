@@ -227,4 +227,13 @@ public enum JccFeatureFlag {
 
     /// <summary>自定义供应商连接测试（<c>JCC_CUSTOM_VENDOR_TEST</c>，默认启用；挂在 CustomVendor 下，关闭后不发起探测）。</summary>
     CustomVendorTestConnection,
+
+    /// <summary>上下文交接总开关（<c>JCC_CONTEXT_HANDOFF</c>，默认关闭；关闭时逐位走现有渐进式压缩，DSG082）。</summary>
+    ContextHandoff,
+
+    /// <summary>上下文交接影子模式（<c>JCC_CONTEXT_HANDOFF_SHADOW</c>，默认启用；挂在 ContextHandoff 下，只写交接文档与台账、不切窗口，DSG082）。</summary>
+    ContextHandoffShadow,
+
+    /// <summary>上下文交接档案检索（<c>JCC_CONTEXT_HANDOFF_HISTORY_SEARCH</c>，默认启用；挂在 ContextHandoff 下，关闭时不暴露 recall_history 工具做消融，DSG082）。</summary>
+    ContextHandoffHistorySearch,
 }

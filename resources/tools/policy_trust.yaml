@@ -30,7 +30,7 @@ policies:
     executables:
       - jcc-tool-mcp.exe
   - id: cli.media
-    hash: 22dc1403fa1bc5f458f752691b64c311c87c04c22a68a9c9aa407ba68bb9ce79
+    hash: dea8ced5b2586896d62ca3ea730c6527bb05b5c069419f2f1108a5e0f4d7ac4f
     executables:
       - jcc-tool-media.exe
   - id: cli.search

@@ -13,4 +13,8 @@ namespace JoinCode.Vision.Serialization;
 [JsonSerializable(typeof(List<ImageAttribute>))]
 [JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(List<QuadtreeDesktopRect>))]
+[JsonSerializable(typeof(List<LayoutBox>))]
+[JsonSerializable(typeof(ScreenshotDiffResult))]
+[JsonSerializable(typeof(LayoutAuditResult))]
+[JsonSerializable(typeof(RadiusMeasureResult))]
 public sealed partial class VisionJsonContext : JsonSerializerContext;

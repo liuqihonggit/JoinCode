@@ -1,4 +1,4 @@
-jcc-tool-media — media 工具分组（63 个工具）
+jcc-tool-media — media 工具分组（67 个工具）
 
 用法:
   jcc-tool-media.exe <工具名> [参数...]
@@ -57,6 +57,10 @@ jcc-tool-media — media 工具分组（63 个工具）
   vcr_status                         查询 VCR HTTP API 录制/回放服务的当前状态（模式: Off/Record/Playback + cassette 目录）
   image_describe                     分析图片返回顶层描述+标签列表。每个标签含suggested_attributes供下钻决策。用于M2隐喻拓扑的入口节点
   image_drill_down                   按标签下钻获取细粒度属性。受token预算(默认2000)+层数上限(默认3)双保险约束。用于M2隐喻拓扑的递归展开
+  screenshot_diff                    对比基线截图与当前截图的像素差异：返回 diffPixels / mismatchPercent / 按差异像素降序的变化区域 regions，可选红标差异图 base64。用于桌面 UI 微调后的循环验证（先修差异最大区域再重截对比）。
+  layout_audit                       对元素外接框列表做对齐/间距/网格审计：返回 off-grid 偏差、对齐簇(同边/同中线)、间距未贴格问题与 ok 结论。boxesJson 如 [{"name":"标题","x":24,"y":16,"width":200,"height":32}]（可用 detect_ui_elements 或代码布局读取的矩形）。
+  measure_radius                     测量截图里某个外接框的圆角半径：自动区分方角(0)/圆角/胶囊，返回 radiusPx（近似 ±1~2px）与置信度。box 来自 detect_ui_elements 或代码布局；corner 选 tl/tr/bl/br。
+  ui_grid_overlay                    在截图上叠加固定步长的对齐网格线（默认 8px 格），返回叠加后图片 base64。用于肉眼确认元素是否贴格/对齐：次线红色、每 majorEvery 格一条蓝色主线。
   measure_length                     计算图片中两点间的像素距离。LLM可联网检索参考物尺寸换算为真实长度。返回像素距离+角度
   measure_depth                      分析图片指定区域的颜色梯度估算深度。颜色方差大=近，小=远。返回颜色统计+深度估计
   measure_ratio                      计算区域的长宽比(width/height)。用于M4非等比测量，如屏幕比例、纸张比例等
@@ -306,6 +310,36 @@ jcc-tool-media — media 工具分组（63 个工具）
     --maxDepth                   integer   可选   最大下钻深度，默认3  默认=3
     --tokenBudget                integer   可选   token 预算上限，默认2000  默认=2000
 
+  screenshot_diff — 对比基线截图与当前截图的像素差异：返回 diffPixels / mismatchPercent / 按差异像素降序的变化区域 regions，可选红标差异图 base64。用于桌面 UI 微调后的循环验证（先修差异最大区域再重截对比）。
+    --baselineBase64             string    必填   基线截图 base64（PNG）
+    --currentBase64              string    必填   当前截图 base64（PNG）
+    --threshold                  integer   可选   单通道差值阈值 0-255（任一通道差 > 阈值记为差异像素），默认 12  默认=12
+    --maxRegions                 integer   可选   返回的变化区域上限（按差异像素降序），默认 8  默认=8
+    --includeDiffImage           boolean   可选   是否返回红标差异图 base64，默认 false  默认=false
+
+  layout_audit — 对元素外接框列表做对齐/间距/网格审计：返回 off-grid 偏差、对齐簇(同边/同中线)、间距未贴格问题与 ok 结论。boxesJson 如 [{"name":"标题","x":24,"y":16,"width":200,"height":32}]（可用 detect_ui_elements 或代码布局读取的矩形）。
+    --boxesJson                  string    必填   元素外接框 JSON 数组：[{"name":"标题","x":0,"y":0,"width":100,"height":32},...]
+    --gridUnit                   integer   可选   设计网格基数（像素），4=4pt 网格 / 8=8pt 网格，默认 8  默认=8
+    --tolerance                  integer   可选   对齐与网格判定容差（像素），默认 1  默认=1
+    --gapTolerance               integer   可选   间距贴格判定容差（像素），默认 1  默认=1
+    --maxGaps                    integer   可选   间距异常输出上限，默认 30  默认=30
+
+  measure_radius — 测量截图里某个外接框的圆角半径：自动区分方角(0)/圆角/胶囊，返回 radiusPx（近似 ±1~2px）与置信度。box 来自 detect_ui_elements 或代码布局；corner 选 tl/tr/bl/br。
+    --imageBase64                string    必填   截图 base64（PNG）
+    --x                          integer   必填   外接框左上角 X（像素）
+    --y                          integer   必填   外接框左上角 Y（像素）
+    --width                      integer   必填   外接框宽度（像素）
+    --height                     integer   必填   外接框高度（像素）
+    --corner                     string    可选   测量的角：tl/tr/bl/br，默认 tl  默认=tl
+    --tolerance                  integer   可选   颜色差阈值 0-255，默认 24  默认=24
+
+  ui_grid_overlay — 在截图上叠加固定步长的对齐网格线（默认 8px 格），返回叠加后图片 base64。用于肉眼确认元素是否贴格/对齐：次线红色、每 majorEvery 格一条蓝色主线。
+    --imageBase64                string    必填   原图 base64（PNG）
+    --cell                       integer   可选   网格步长（像素），建议 4 或 8，默认 8  默认=8
+    --originX                    integer   可选   网格原点 X（图片坐标），默认 0
+    --originY                    integer   可选   网格原点 Y（图片坐标），默认 0
+    --majorEvery                 integer   可选   每 N 格画一条蓝色主线（0=不画主线），默认 8  默认=8
+    --alpha                      integer   可选   次线透明度 0-255（主线=alpha+80，上限 255），默认 110  默认=110
   measure_length — 计算图片中两点间的像素距离。LLM可联网检索参考物尺寸换算为真实长度。返回像素距离+角度
     --x1                         integer   必填   起点X坐标（像素）
     --y1                         integer   必填   起点Y坐标（像素）

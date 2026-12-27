@@ -2157,6 +2157,40 @@
     "internal",
     "蜂群事件列表持久化保留上限（每蜂群最近 64 条），内部存储裁剪边界，不作为运行期可调参数"
    ]
+  },
+  "modules/perception/vision/tool_handlers/LayoutAuditToolHandlers.cs": {
+   "DiffCellSize": [
+    "int",
+    "internal",
+    "screenshot_diff 变化区域连通聚类的格边长（16px），算法内部步长，不进运行期参数"
+   ],
+   "MaxAlignClusters": [
+    "int",
+    "internal",
+    "layout_audit 对齐簇输出上限（24），防止输出过大，非运行期可调项"
+   ],
+   "MaxBoxes": [
+    "int",
+    "internal",
+    "layout_audit 输入盒子数量上限（200），入参校验保护上限，非运行期可调项"
+   ]
+  },
+  "modules/tools/cli_nodes/groups/media/private/LayoutCommands.cs": {
+   "LayoutDiffCellSize": [
+    "int",
+    "internal",
+    "screenshot_diff 变化区域连通聚类的格边长（16px），与宿主实现同语义的算法内部步长，独立节点无参数目录可接"
+   ],
+   "LayoutMaxAlignClusters": [
+    "int",
+    "internal",
+    "layout_audit 对齐簇输出上限（24），防止输出过大，独立节点无参数目录可接"
+   ],
+   "LayoutMaxBoxes": [
+    "int",
+    "internal",
+    "layout_audit 输入盒子数量上限（200），入参校验保护上限，独立节点无参数目录可接"
+   ]
   }
  }
 }

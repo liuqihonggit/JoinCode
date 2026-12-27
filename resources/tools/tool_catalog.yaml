@@ -159,7 +159,7 @@ tools:
     group: agent
     tier: secondary
     mode: host
-    summary: "Control bees of one swarm (non-blocking mailbox call). Actions: status/stop/restart/block/unblock/interrupt/replace/deliver_verification. Select nodes by node_ids, or all=true with optional except=[...]. Use interrupt to fetch partial output of an off-track bee, then replace to spawn a new bee in the same boundary (injecting failure reason and previous snapshot). Use deliver_verification with output/success/commands to feed main-agent build/test results back to running verification bees (or omit node_ids to target all verification bees). Read return status first; never invent node ids."
+    summary: "Control bees of one swarm (non-blocking mailbox call). Actions: status/stop/restart/block/unblock/interrupt/replace. Select nodes by node_ids, or all=true with optional except=[...]. Use interrupt to fetch partial output of an off-track bee, then replace to spawn a new bee in the same boundary (injecting failure reason and previous snapshot). Read return status first; never invent node ids."
   - id: swarm_delete
     group: agent
     tier: secondary
@@ -1760,6 +1760,11 @@ tools:
     tier: secondary
     mode: local
     summary: "按PID或名称结束进程"
+  - id: layout_audit
+    group: media
+    tier: secondary
+    mode: local
+    summary: "对元素外接框列表做对齐/间距/网格审计：返回 off-grid 偏差、对齐簇(同边/同中线)、间距未贴格问题与 ok 结论。boxesJson 如 [{\"name\":\"标题\",\"x\":24,\"y\":16,\"width\":200,\"height\":32}]（可用 detect_ui_elements 或代码布局读取的矩形）。"
   - id: learn_from_observation
     group: media
     tier: secondary
@@ -1795,6 +1800,11 @@ tools:
     tier: secondary
     mode: local
     summary: "计算图片中两点间的像素距离。LLM可联网检索参考物尺寸换算为真实长度。返回像素距离+角度"
+  - id: measure_radius
+    group: media
+    tier: secondary
+    mode: local
+    summary: "测量截图里某个外接框的圆角半径：自动区分方角(0)/圆角/胶囊，返回 radiusPx（近似 ±1~2px）与置信度。box 来自 detect_ui_elements 或代码布局；corner 选 tl/tr/bl/br。"
   - id: measure_ratio
     group: media
     tier: secondary
@@ -1885,6 +1895,11 @@ tools:
     tier: secondary
     mode: local
     summary: "截取屏幕/窗口/区域，返回 base64 PNG"
+  - id: screenshot_diff
+    group: media
+    tier: secondary
+    mode: local
+    summary: "对比基线截图与当前截图的像素差异：返回 diffPixels / mismatchPercent / 按差异像素降序的变化区域 regions，可选红标差异图 base64。用于桌面 UI 微调后的循环验证（先修差异最大区域再重截对比）。"
   - id: scroll
     group: media
     tier: secondary
@@ -1940,6 +1955,11 @@ tools:
     tier: secondary
     mode: local
     summary: "输入文本（支持 Unicode 中文）"
+  - id: ui_grid_overlay
+    group: media
+    tier: secondary
+    mode: local
+    summary: "在截图上叠加固定步长的对齐网格线（默认 8px 格），返回叠加后图片 base64。用于肉眼确认元素是否贴格/对齐：次线红色、每 majorEvery 格一条蓝色主线。"
   - id: undo_last_action
     group: media
     tier: secondary

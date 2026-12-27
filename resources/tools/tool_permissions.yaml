@@ -1,4 +1,4 @@
-# DSG068 二级工具权限三档 — 唯一真相源（491 个二级 id，全覆盖、两两不交）
+# DSG068 二级工具权限三档 — 唯一真相源（495 个二级 id，全覆盖、两两不交）
 # 档位语义：allow 只读放行 / ask 变更询问（生成器落成 policies/<组>.yaml 的 effect: ask）/
 #           ctl 控制面（仅主代理可用，子代理工具域一律 deny）。
 # 生成物 policies/*.yaml 与子代理 deny 集均从本文件派生；改档位只改这里。
@@ -198,6 +198,10 @@ secondary:
     - web_fetch
     - web_to_markdown
     - web_search
+    - screenshot_diff
+    - layout_audit
+    - measure_radius
+    - ui_grid_overlay
   ask:
     - add_plan_step
     - approve_plan_step

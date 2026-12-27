@@ -535,3 +535,61 @@ tools:
         effect: allow
       threshold:
         effect: allow
+  screenshot_diff:
+    effect: allow
+    parameters:
+      baselineBase64:
+        effect: allow
+      currentBase64:
+        effect: allow
+      threshold:
+        effect: allow
+      maxRegions:
+        effect: allow
+      includeDiffImage:
+        effect: allow
+  layout_audit:
+    effect: allow
+    parameters:
+      boxesJson:
+        effect: allow
+      gridUnit:
+        effect: allow
+      tolerance:
+        effect: allow
+      gapTolerance:
+        effect: allow
+      maxGaps:
+        effect: allow
+  measure_radius:
+    effect: allow
+    parameters:
+      imageBase64:
+        effect: allow
+      x:
+        effect: allow
+      y:
+        effect: allow
+      width:
+        effect: allow
+      height:
+        effect: allow
+      corner:
+        effect: allow
+      tolerance:
+        effect: allow
+  ui_grid_overlay:
+    effect: allow
+    parameters:
+      imageBase64:
+        effect: allow
+      cell:
+        effect: allow
+      originX:
+        effect: allow
+      originY:
+        effect: allow
+      majorEvery:
+        effect: allow
+      alpha:
+        effect: allow

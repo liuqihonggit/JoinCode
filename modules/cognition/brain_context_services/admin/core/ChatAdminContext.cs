@@ -22,6 +22,16 @@ public sealed class ChatAdminContext {
     public string? Summary { get; init; }
 
     /// <summary>
+    /// 交接文档 — HandoffHistory 操作使用（DSG082）
+    /// </summary>
+    public string? HandoffDocument { get; init; }
+
+    /// <summary>
+    /// 保留的最近完整消息 — HandoffHistory 操作使用（DSG082）
+    /// </summary>
+    public IReadOnlyList<ApiMessage> PreservedMessages { get; init; } = [];
+
+    /// <summary>
     /// 消息索引 — RewindToMessageIndex 操作使用
     /// </summary>
     public int? MessageIndex { get; init; }

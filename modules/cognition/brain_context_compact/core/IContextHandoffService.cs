@@ -4,6 +4,9 @@ namespace Core.Context.Compact;
 /// 上下文交接服务 — 会话活动路径与压缩管道共用的交接入口（DSG082）。
 /// </summary>
 public interface IContextHandoffService {
+    /// <summary>构造期快照的实验臂模式（一臂一进程，进程内不变）。</summary>
+    ContextHandoffMode Mode { get; }
+
     /// <summary>
     /// 执行一次交接事件（影子记录或正式切窗）；失败/拒绝时返回回退 Legacy 的结果。
     /// </summary>
@@ -11,6 +14,50 @@ public interface IContextHandoffService {
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>交接结果。</returns>
     Task<ContextHandoffOutcome> ExecuteAsync(ContextHandoffRequest request, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// 交接窗口切换器 — 构造 replacement history：交接文档 + 最近 N 条完整消息（按 tool-call 组对齐，不拆组）。
+/// </summary>
+public interface IContextHandoffWindowSwitcher {
+    /// <summary>
+    /// 依据当前历史与交接文档生成切窗计划。
+    /// </summary>
+    /// <param name="history">当前模型可见完整消息（含系统消息；系统消息不进入保留集）。</param>
+    /// <param name="handoffDocument">校验通过的交接文档。</param>
+    /// <returns>切窗计划（被替换消息、保留消息与新窗口 token 估算）。</returns>
+    ContextHandoffWindowPlan BuildPlan(IReadOnlyList<ApiMessage> history, string handoffDocument);
+}
+
+/// <summary>
+/// 交接档案索引器 — 切换前把被替换消息存档并提供档案检索注册判定。
+/// </summary>
+public interface IContextHandoffArchiveIndexer {
+    /// <summary>
+    /// 存档被替换消息；失败返回 null（调用方不得切窗）。
+    /// </summary>
+    /// <param name="sessionId">会话标识（台账归因用）。</param>
+    /// <param name="archivedMessages">被替换的消息列表。</param>
+    /// <param name="handoffDocument">交接文档（作为档案摘要）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>档案标识；失败返回 null。</returns>
+    Task<string?> ArchiveAsync(
+        SessionId sessionId,
+        IReadOnlyList<ApiMessage> archivedMessages,
+        string handoffDocument,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// 切窗计划 — 被替换消息进入档案，保留消息与新交接文档组成新窗口。
+/// </summary>
+public sealed class ContextHandoffWindowPlan {
+    /// <summary>被替换（存档）的消息列表。</summary>
+    public IReadOnlyList<ApiMessage> ArchivedMessages { get; init; } = [];
+    /// <summary>保留在新窗口的最近完整消息（tool-call 组完整）。</summary>
+    public IReadOnlyList<ApiMessage> PreservedMessages { get; init; } = [];
+    /// <summary>新窗口 token 估算（交接文档 + 保留消息）。</summary>
+    public int PostCompactTokens { get; init; }
 }
 
 /// <summary>
@@ -80,6 +127,8 @@ public sealed class ContextHandoffOutcome {
     public int FieldsComplete { get; init; }
     /// <summary>失败/回退原因。</summary>
     public string? FallbackReason { get; init; }
+    /// <summary>校验通过的交接文档原文（切窗成功时供 CompactResult.Summary 复用）。</summary>
+    public string? CheckpointDocument { get; init; }
     /// <summary>切窗后模型可见消息数（未切窗为 0）。</summary>
     public int PostCompactTokens { get; init; }
     /// <summary>移出当前窗口的消息数（进入档案）。</summary>

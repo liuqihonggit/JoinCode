@@ -17,12 +17,12 @@ groups:
   - id: code
     tier: secondary
     exe: jcc-tool-code
-    tools: 32
+    tools: 33
     local: 32
     delegate: 0
     blurb: "notebook 单元格读写/移动/执行、AI 代码工作流"
-    tool_ids: ["notebook_add_cell", "notebook_delete_cell", "notebook_edit_cell", "notebook_move_cell", "notebook_change_cell_type", "notebook_clear_outputs", "notebook_get_cell", "notebook_edit", "notebook_create", "notebook_read", "mcp_ai_workflow_workflow_generate_code", "mcp_ai_workflow_workflow_analyze_code", "analyze_csharp_code", "find_bugs", "optimize_code", "security_audit", "generate_csharp_code", "generate_unit_test", "generate_api_controller", "lsp_goto_definition", "lsp_find_references", "lsp_hover", "lsp_completion", "lsp_document_symbols", "lsp_workspace_symbol", "lsp_goto_implementation", "lsp_prepare_call_hierarchy", "lsp_incoming_calls", "lsp_outgoing_calls", "recall_list", "recall_read", "recall_search"]
-    host_tool_ids: []
+    tool_ids: ["notebook_add_cell", "notebook_delete_cell", "notebook_edit_cell", "notebook_move_cell", "notebook_change_cell_type", "notebook_clear_outputs", "notebook_get_cell", "notebook_edit", "notebook_create", "notebook_read", "mcp_ai_workflow_workflow_generate_code", "mcp_ai_workflow_workflow_analyze_code", "analyze_csharp_code", "find_bugs", "optimize_code", "security_audit", "generate_csharp_code", "generate_unit_test", "generate_api_controller", "lsp_goto_definition", "lsp_find_references", "lsp_hover", "lsp_completion", "lsp_document_symbols", "lsp_workspace_symbol", "lsp_goto_implementation", "lsp_prepare_call_hierarchy", "lsp_incoming_calls", "lsp_outgoing_calls", "recall_history", "recall_list", "recall_read", "recall_search"]
+    host_tool_ids: ["recall_history"]
   - id: file
     tier: secondary
     exe: jcc-tool-file

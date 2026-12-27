@@ -28,6 +28,8 @@ parts:
   - id: service/IChatAdminOperationHandler
     type: Core.Context.GetMessageListHandler
   - id: service/IChatAdminOperationHandler
+    type: Core.Context.HandoffHistoryHandler
+  - id: service/IChatAdminOperationHandler
     type: Core.Context.InitializeHandler
   - id: service/IChatAdminOperationHandler
     type: Core.Context.LoadSessionMessagesHandler
@@ -96,6 +98,8 @@ parts:
   - id: service/ICompactMiddleware
     type: Core.Context.Compact.ContextCollapseMiddleware
   - id: service/ICompactMiddleware
+    type: Core.Context.Compact.ContextHandoffMiddleware
+  - id: service/ICompactMiddleware
     type: Core.Context.Compact.MicrocompactMiddleware
   - id: service/ICompactMiddleware
     type: Core.Context.Compact.ReactiveCompactMiddleware
@@ -103,10 +107,14 @@ parts:
     type: Core.Context.Compact.SessionMemoryCompactMiddleware
   - id: service/ICompactService
     type: Core.Context.Compact.AutoCompactService
+  - id: service/IContextHandoffArchiveIndexer
+    type: Core.Context.Compact.ContextHandoffArchiveIndexer
   - id: service/IContextHandoffCheckpointWriter
     type: Core.Context.Compact.ContextHandoffCheckpointWriter
   - id: service/IContextHandoffService
     type: Core.Context.Compact.ContextHandoffService
+  - id: service/IContextHandoffWindowSwitcher
+    type: Core.Context.Compact.ContextHandoffWindowSwitcher
   - id: service/ICompressionStrategy
     type: Core.Context.Compression.CodeContentCompressor
     lifetime: transient

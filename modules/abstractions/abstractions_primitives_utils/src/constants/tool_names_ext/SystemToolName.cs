@@ -177,6 +177,14 @@ public enum SystemToolName {
     RecallSearch,
 
     /// <summary>
+    /// 上下文交接档案检索（DSG082）— 仅在 ContextHandoff 正式模式且 ContextHandoffHistorySearch=1 时注册；
+    /// 按关键词或 fold_id 读取被硬切窗口移出的旧消息，默认 4K token 上限。
+    /// </summary>
+    [EnumValue("recall_history")]
+    [SecurityClass("readonly", AutoAllowed = true, PlanAllowed = true, AskAllowed = true)]
+    RecallHistory,
+
+    /// <summary>
     /// 轮次闸门 — 收尾前必须调用并选择下一步（0 阻塞 / 1 直接继续 / 2 TODO 继续 / 3 自验 / 4 用户验收 /
     /// 5 完成 / 6 等候后台 / 7 重新规划 / 8 回退修正 / 9 降级交付 / 10 求助升级）。
     /// 只注入工作流提示词，不写文件、不等待用户，无人值守可用。

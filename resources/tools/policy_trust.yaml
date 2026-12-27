@@ -9,7 +9,7 @@ policies:
     executables:
       - jcc-tool-agent.exe
   - id: cli.code
-    hash: 1732d21b614a6e03f19824aa4a500edaef72845630f70d2977aefdb8305b5960
+    hash: 90aab2941f3f30f5294f3996cd79c33f541b5ce56f83eeaf4b894c247f42c021
     executables:
       - jcc-tool-code.exe
   - id: cli.file

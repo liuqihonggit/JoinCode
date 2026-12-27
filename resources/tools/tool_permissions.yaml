@@ -50,6 +50,7 @@ secondary:
     - recall_list
     - recall_read
     - recall_search
+    - recall_history
     - directory_list
     - file_snip_lines
     - file_snip_preview

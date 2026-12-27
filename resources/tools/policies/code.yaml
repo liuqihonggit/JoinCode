@@ -94,19 +94,6 @@ tools:
         effect: allow
       show_content:
         effect: allow
-  recall_list:
-    effect: allow
-    parameters: []
-  recall_read:
-    effect: allow
-    parameters:
-      fold_id:
-        effect: allow
-  recall_search:
-    effect: allow
-    parameters:
-      keyword:
-        effect: allow
   analyze_csharp_code:
     effect: allow
     parameters:
@@ -249,6 +236,28 @@ tools:
       line:
         effect: allow
       character:
+        effect: allow
+  recall_history:
+    effect: allow
+    parameters:
+      query:
+        effect: allow
+      fold_id:
+        effect: allow
+      limit:
+        effect: allow
+  recall_list:
+    effect: allow
+    parameters: []
+  recall_read:
+    effect: allow
+    parameters:
+      fold_id:
+        effect: allow
+  recall_search:
+    effect: allow
+    parameters:
+      keyword:
         effect: allow
   mcp_ai_workflow_workflow_generate_code:
     effect: ask

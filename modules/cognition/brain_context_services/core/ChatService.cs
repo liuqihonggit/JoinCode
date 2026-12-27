@@ -322,6 +322,26 @@ public partial class ChatService : IChatService {
     }
 
     /// <summary>
+    /// 上下文交接切窗（DSG082）— 清空当前窗口并写入静态前缀 + 交接文档 + 保留的最近完整消息
+    /// </summary>
+    public async Task SwitchHandoffWindowAsync(
+        string handoffDocument,
+        IReadOnlyList<ApiMessage> preservedMessages,
+        CancellationToken cancellationToken = default) {
+        await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+        var context = new ChatAdminContext {
+            Operation = ChatAdminOperation.HandoffHistory,
+            ContextManager = _contextManager,
+            HandoffDocument = handoffDocument,
+            PreservedMessages = preservedMessages,
+            ToolUseContext = ChatQueryScope.CurrentOrNull?.ToolUseContext ?? new ToolUseContext(),
+        };
+        await _adminPipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false);
+        if (context.Error is not null)
+            throw new WorkflowException("[BRN009] 上下文交接切窗失败", context.Error);
+    }
+
+    /// <summary>
     /// 添加系统提醒，由 SystemReminderManager 管理生命周期
     /// </summary>
     public async Task AddSystemReminderAsync(string id, string content, int priority = 0, CancellationToken cancellationToken = default) {

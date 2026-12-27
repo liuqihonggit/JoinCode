@@ -555,6 +555,11 @@ tools:
     tier: secondary
     mode: local
     summary: "Analyze and optimize C# code performance and readability"
+  - id: recall_history
+    group: code
+    tier: secondary
+    mode: host
+    summary: "Search or read archived conversation history replaced by a context handoff. Prefer checking archives instead of re-running failed commands."
   - id: recall_list
     group: code
     tier: secondary

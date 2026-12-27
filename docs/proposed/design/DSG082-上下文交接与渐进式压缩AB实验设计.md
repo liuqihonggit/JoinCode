@@ -228,8 +228,8 @@ CrashSnapshot → CompactHook → CompactTelemetry → ContextCollapse
 | `ContextHandoff` / `ContextHandoffShadow` / `ContextHandoffHistorySearch` 三级开关与 `flags.yaml` 登记 | `AutoCompactService`、启动诊断、`/context` | 是 | 是（真机二值诊断 + `Verify-FeatureFlagCatalog.py`） |
 | `ContextHandoff.TriggerPercent` 等四个参数与 `params-cognition.yaml` 登记 | `ContextHandoffOptions` | 是 | 是（阈值单测 + 启动诊断 `triggerPercent=80`） |
 | `ContextHandoffCheckpointWriter`（8 字段模板 + 校验） | `ContextHandoffMiddleware` / `IContextHandoffService` | 是 | 是（影子真机 8/8 字段、tokens=98） |
-| `ContextHandoffWindowSwitcher`（replacement history） | `compact-pipeline` 节点 | 待实现 | 待 B 臂真机 |
-| `ContextHandoffArchiveIndexer` + `recall_history` | 工具清单 / 提示词 | 待实现 | 待 B 臂真机 |
+| `ContextHandoffWindowSwitcher`（replacement history） | `compact-pipeline` 节点 | 是 | 是（B 臂真机 `window_switched` + 第二回合请求含交接文档，单测 tool-call 组不拆） |
+| `ContextHandoffArchiveIndexer` + `recall_history` | 工具清单 / 提示词 | 是 | 是（B 臂真机工具清单含 `recall_history`、调用读回旧消息；单测 3 例） |
 | `[CTX-HANDOFF]` 启动诊断与 JSONL 台账 | 实验分组 | 是 | 是（关→开原样输出 + C 臂台账 JSONL） |
 
 > 未实施前「已实现 / 已验收」必须保持「待实现 / 待验收」，不得用单测替代真机验收（ADR 0241 第二十五条）。

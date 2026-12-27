@@ -627,6 +627,13 @@ parameters:
     fail_safe: true
     group: cognition
     description: "写交接文档/存档超时（毫秒）；超时即回退 Legacy，不阻塞回合（DSG082）"
+  - key: ContextHandoff.RecallMaxTokens
+    env: JCC_PARAM_CONTEXT_HANDOFF_RECALL_MAX_TOKENS
+    type: int
+    default: 4000
+    fail_safe: true
+    group: cognition
+    description: "recall_history 返回内容 token 上限（默认 4K，超限截断并记日志，DSG082）"
   - key: ToolTaskToolHandlers.DefaultWaitMilliseconds
     env: JCC_PARAM_TOOL_TASK_TOOL_HANDLERS_DEFAULT_WAIT_MILLISECONDS
     type: int

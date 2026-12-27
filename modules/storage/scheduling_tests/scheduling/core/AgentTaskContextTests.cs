@@ -160,6 +160,7 @@ public class AgentTaskContextTests {
         subContext.TaskName.Should().Be("子任务");
         subContext.Description.Should().Be("子任务描述");
         subContext.WorkScope.Should().Be("子工作范围");
+        subContext.ParentTaskId.Should().NotBeNull();
         subContext.ParentTaskId!.Value.Value.Should().Be("parent-001");
         subContext.Priority.Should().Be(3);
     }
@@ -633,6 +634,7 @@ public class AgentTaskContextTests {
         context.TaskName.Should().Be("任务名称");
         context.Description.Should().Be("任务描述");
         context.Priority.Should().Be(5);
+        context.ParentTaskId.Should().NotBeNull();
         context.ParentTaskId!.Value.Value.Should().Be("parent-001");
     }
 

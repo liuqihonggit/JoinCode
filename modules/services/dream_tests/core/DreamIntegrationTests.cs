@@ -238,6 +238,7 @@ public sealed class DreamIntegrationTests {
         var result = await feature.ExecuteAsync(new DreamRequest()).ConfigureAwait(true);
 
         // Assert
+        Assert.NotNull(result.TaskId);
         var task = await taskRegistry.GetTaskStateAsync(result.TaskId!.Value).ConfigureAwait(true);
         Assert.NotNull(task);
         Assert.True(task.EndTime.HasValue);

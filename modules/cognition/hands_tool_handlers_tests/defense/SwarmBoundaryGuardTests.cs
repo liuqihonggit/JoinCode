@@ -62,6 +62,7 @@ public class SwarmBoundaryGuardTests {
             }, CancellationToken.None);
             forbidden.Should().NotBeNull();
             forbidden!.IsError.Should().BeTrue();
+            forbidden.Diagnostic.Should().NotBeNull();
             forbidden.Diagnostic!.FormattedMessage.Should().Contain("[BOUNDARY_DENIED]");
 
             var outside = await service.GuardSwarmBoundary(new WriteDefenseContext {
@@ -72,6 +73,7 @@ public class SwarmBoundaryGuardTests {
             }, CancellationToken.None);
             outside.Should().NotBeNull();
             outside!.IsError.Should().BeTrue();
+            outside.Diagnostic.Should().NotBeNull();
             outside.Diagnostic!.FormattedMessage.Should().Contain("[BOUNDARY_DENIED]");
         } finally {
             Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION", previous);
@@ -94,6 +96,7 @@ public class SwarmBoundaryGuardTests {
             }, CancellationToken.None);
             result.Should().NotBeNull();
             result!.IsError.Should().BeTrue();
+            result.Diagnostic.Should().NotBeNull();
             result.Diagnostic!.FormattedMessage.Should().Contain("[BOUNDARY_DENIED]");
         } finally {
             Environment.SetEnvironmentVariable("JCC_SWARM_FORMATION", previous);

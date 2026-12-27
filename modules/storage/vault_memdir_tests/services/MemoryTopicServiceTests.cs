@@ -82,7 +82,7 @@ public sealed class MemoryTopicServiceTests {
     [Fact]
     public async Task WriteTopicAsync_WithLegacyFlatFile_MigratesLegacyCoreBeforeNewTopic() {
         var legacyPath = MetaMemoryContract.ResolvePath(_fs.GetCurrentDirectory());
-        var legacyDir = Path.GetDirectoryName(legacyPath)!;
+        var legacyDir = Path.GetDirectoryName(legacyPath) ?? throw new InvalidOperationException("路径缺少目录部分");
         _fs.CreateDirectory(legacyDir);
         await _fs.WriteAllTextAsync(legacyPath, "旧扁平结论");
 

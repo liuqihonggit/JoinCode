@@ -426,6 +426,7 @@ public sealed class MouseWiringTests
     {
         var harness = Harness.Create(inline: true, seeds: TallSeeds(30));
         harness.Shell.RenderAndFlush();
+        Assert.NotNull(harness.Shell.BackBuffer);
         var fullRows = harness.Shell.BackBuffer!.Rows;
         Assert.True(fullRows > 24, $"前置：inline 帧高 = 内容高（实际 {fullRows}）");
 
@@ -433,12 +434,14 @@ public sealed class MouseWiringTests
         harness.Shell.RenderAndFlush(); // 帧高切换帧：maxScroll 在此结算，pending 位移在 Render 后施加
         harness.Shell.RenderAndFlush(); // 呈现滚动结果
 
+        Assert.NotNull(harness.Shell.BackBuffer);
         Assert.Equal(23, harness.Shell.BackBuffer!.Rows);
         Assert.True(harness.Shell.View.Messages.ScrollTop > 0, "浏览态消息区应已上滚");
 
         harness.Shell.HandleKey(new ConsoleKeyInfo('a', ConsoleKey.A, false, false, false));
         harness.Shell.RenderAndFlush();
 
+        Assert.NotNull(harness.Shell.BackBuffer);
         Assert.Equal(fullRows, harness.Shell.BackBuffer!.Rows);
     }
 
@@ -448,11 +451,13 @@ public sealed class MouseWiringTests
     {
         var harness = Harness.Create(inline: true, seeds: TallSeeds(30));
         harness.Shell.RenderAndFlush();
+        Assert.NotNull(harness.Shell.BackBuffer);
         var fullRows = harness.Shell.BackBuffer!.Rows;
 
         harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.WheelUp, MouseButton.Left, 0, 0));
         harness.Shell.RenderAndFlush();
         harness.Shell.RenderAndFlush();
+        Assert.NotNull(harness.Shell.BackBuffer);
         Assert.Equal(23, harness.Shell.BackBuffer!.Rows);
 
         for (var i = 0; i < 5; i++)
@@ -461,6 +466,7 @@ public sealed class MouseWiringTests
             harness.Shell.RenderAndFlush();
         }
 
+        Assert.NotNull(harness.Shell.BackBuffer);
         Assert.Equal(fullRows, harness.Shell.BackBuffer!.Rows);
     }
 

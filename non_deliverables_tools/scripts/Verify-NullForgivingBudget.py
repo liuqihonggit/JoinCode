@@ -199,6 +199,52 @@ def strip_noise(text: str) -> str:
 
 
 FORGIVING = re.compile(r"(?:\b(?:null|default)\s*!|[A-Za-z0-9_\)\]\>]!)(?=[ \t]*[\.\),;?\]])")
+NULLISH_ARG = re.compile(r"\b(?:null|default)\s*!")
+ASSERT_MARKERS = (
+    ".NotBeNull()", ".NotBeNull(", ".NotBeNullOrEmpty()", ".NotBeNullOrWhiteSpace()",
+    "Assert.NotNull(", "Assert.IsType<", "Assert.IsAssignableFrom<", "Assert.Single(",
+)
+FIELD_DECL = re.compile(r"^\s*(?:private|protected|public|internal)\b.*=\s*null!\s*;", re.M)
+OPERAND_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s*$")
+
+
+def is_analyzer_allowed(clean: str, line_offsets: list[int], idx: int,
+                        line_start: int, line_text: str, match: re.Match) -> bool:
+    """与 JCC11003 分析器同口径，识别它自动放行的三种模式，避免门禁假阳性。"""
+    offset = match.start() - line_start
+    token = match.group(0)
+    # 模式① / ③: null!/default! 实参、赋值右值、强转操作数，或字段延迟初始化。
+    if NULLISH_ARG.search(token):
+        before = line_text[:offset].rstrip()
+        if not before and idx > 0:
+            before = clean[line_offsets[idx - 1]:line_start].rstrip()
+        if before.endswith(("(", ",", "[", "=>", "return")):
+            return True
+        if before.endswith("="):
+            return bool(FIELD_DECL.search(line_text))
+        return False
+    # 模式②: 前 5 行内有同一表达式的非空断言，或 out var + 布尔断言。
+    prefix = line_text[max(0, offset - 80):offset]
+    expr = OPERAND_RE.search(prefix)
+    if expr is None:
+        return False
+    operand = expr.group(1)
+    lo = max(0, idx - 5)
+    prev_lines = clean[line_offsets[lo]:line_start].rstrip().splitlines()
+    saw_out = saw_bool = False
+    for stmt in reversed(prev_lines):
+        compact = stmt.replace(" ", "")
+        if (operand + "=") in compact:
+            return False
+        if operand in stmt and any(marker in stmt for marker in ASSERT_MARKERS):
+            return True
+        if ("outvar" + operand) in compact:
+            saw_out = True
+        if ".BeTrue(" in stmt or "Assert.True(" in stmt:
+            saw_bool = True
+        if saw_out and saw_bool:
+            return True
+    return False
 
 
 def collect() -> dict[str, list[int]]:
@@ -215,9 +261,27 @@ def collect() -> dict[str, list[int]]:
             continue
         text = raw.decode("utf-8-sig", errors="replace")
         clean = strip_noise(text)
+        line_offsets = [0]
+        for idx, ch in enumerate(clean):
+            if ch == "\n":
+                line_offsets.append(idx + 1)
         lines = []
         for match in FORGIVING.finditer(clean):
-            lines.append(clean.count("\n", 0, match.start()) + 1)
+            start = match.start()
+            # 二分定位所在行
+            lo, hi = 0, len(line_offsets) - 1
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if line_offsets[mid] <= start:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            line_start = line_offsets[lo]
+            line_end = clean.find("\n", start)
+            line_text = clean[line_start:len(clean) if line_end < 0 else line_end]
+            if is_analyzer_allowed(clean, line_offsets, lo, line_start, line_text, match):
+                continue
+            lines.append(lo + 1)
         if lines:
             counts[rel] = lines
     return counts
@@ -253,6 +317,14 @@ def main() -> int:
 
     counts = collect()
     if args.write_baseline:
+        old_baseline = read_baseline()
+        increases = [(r, old_baseline[r], len(v)) for r, v in counts.items()
+                     if r not in old_baseline or len(v) > old_baseline[r]]
+        if increases:
+            print("拒绝写入：以下条目相对基线增加（违反只减不增，须先修代码）")
+            for rel, old, new in sorted(increases):
+                print("  - %s %d -> %d" % (rel, old, new))
+            return 1
         write_baseline(counts)
         prod = [r for r in counts if not is_test_path(r)]
         print("基线已写入 %s（测试文件 %d 个，生产违例 %d 个）"

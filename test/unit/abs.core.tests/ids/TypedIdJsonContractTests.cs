@@ -368,6 +368,7 @@ public sealed class TypedIdJsonContractTests {
         dto.ToolUseId.Should().Be(ToolUseId.From("toolu_1"));
         dto.OptionalToolUseId.Should().Be(ToolUseId.From("toolu_2"));
         var empty = JsonSerializer.Deserialize("""{"toolUseId":""}""", PaneIdTestJsonContext.Default.ToolUseRef);
+        empty.Should().NotBeNull();
         empty!.ToolUseId.Should().Be(ToolUseId.Empty);
         empty.OptionalToolUseId.Should().BeNull();
     }
@@ -408,6 +409,7 @@ public sealed class TypedIdJsonContractTests {
         dto.ToolCallId.Should().Be(ToolCallId.From("call_1"));
         dto.OptionalToolCallId.Should().Be(ToolCallId.From("call_2"));
         var empty = JsonSerializer.Deserialize("""{"toolCallId":""}""", PaneIdTestJsonContext.Default.ToolCallRef);
+        empty.Should().NotBeNull();
         empty!.ToolCallId.Should().Be(ToolCallId.Empty);
         empty.OptionalToolCallId.Should().BeNull();
     }
@@ -446,6 +448,7 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.SandboxId.Should().Be(SandboxId.From("sb-1"));
         var empty = JsonSerializer.Deserialize("""{"sandboxId":null}""", PaneIdTestJsonContext.Default.SandboxRef);
+        empty.Should().NotBeNull();
         empty!.SandboxId.Should().BeNull();
     }
 
@@ -487,6 +490,7 @@ public sealed class TypedIdJsonContractTests {
         dto.QueryId.Should().Be(QueryId.From("q-1"));
         dto.OptionalQueryId.Should().Be(QueryId.From("q-2"));
         var absent = JsonSerializer.Deserialize("""{"queryId":"  ","optionalQueryId":null}""", PaneIdTestJsonContext.Default.QueryRef);
+        absent.Should().NotBeNull();
         absent!.QueryId.Should().Be(QueryId.Empty);
         absent.OptionalQueryId.Should().BeNull();
     }
@@ -530,6 +534,7 @@ public sealed class TypedIdJsonContractTests {
         dto.RequestId.Should().Be(RequestId.From("req-1"));
         dto.OptionalRequestId.Should().Be(RequestId.From("req-2"));
         var blank = JsonSerializer.Deserialize("""{"requestId":"  ","optionalRequestId":null}""", PaneIdTestJsonContext.Default.RequestRef);
+        blank.Should().NotBeNull();
         blank!.RequestId.Should().Be(RequestId.Empty);
         blank.OptionalRequestId.Should().BeNull();
     }
@@ -572,6 +577,7 @@ public sealed class TypedIdJsonContractTests {
         dto.ClientId.Should().Be(ClientId.From("client-1"));
         dto.OptionalClientId.Should().Be(ClientId.From("client-2"));
         var blank = JsonSerializer.Deserialize("""{"clientId":"  ","optionalClientId":null}""", PaneIdTestJsonContext.Default.ClientRef);
+        blank.Should().NotBeNull();
         blank!.ClientId.Should().Be(ClientId.Empty);
         blank.OptionalClientId.Should().BeNull();
     }
@@ -615,6 +621,7 @@ public sealed class TypedIdJsonContractTests {
         dto.BuildId.Should().Be(BuildId.From("b-0001"));
         dto.OptionalBuildId.Should().Be(BuildId.From("b-0002"));
         var empty = JsonSerializer.Deserialize("""{"buildId":"","optionalBuildId":null}""", PaneIdTestJsonContext.Default.BuildRef);
+        empty.Should().NotBeNull();
         empty!.BuildId.Should().Be(BuildId.Empty);
         empty.OptionalBuildId.Should().BeNull();
     }
@@ -658,6 +665,7 @@ public sealed class TypedIdJsonContractTests {
         dto.WorkflowId.Should().Be(WorkflowId.From("wf-001"));
         dto.OptionalWorkflowId.Should().Be(WorkflowId.From("wf-002"));
         var empty = JsonSerializer.Deserialize("""{"workflowId":"","optionalWorkflowId":null}""", PaneIdTestJsonContext.Default.WorkflowRef);
+        empty.Should().NotBeNull();
         empty!.WorkflowId.Should().Be(WorkflowId.Empty);
         empty.OptionalWorkflowId.Should().BeNull();
     }
@@ -701,6 +709,7 @@ public sealed class TypedIdJsonContractTests {
         dto.SpanId.Should().Be(SpanId.From("span-1"));
         dto.OptionalSpanId.Should().Be(SpanId.From("span-2"));
         var empty = JsonSerializer.Deserialize("""{"spanId":"","optionalSpanId":null}""", PaneIdTestJsonContext.Default.SpanRef);
+        empty.Should().NotBeNull();
         empty!.SpanId.Should().Be(SpanId.Empty);
         empty.OptionalSpanId.Should().BeNull();
     }
@@ -744,6 +753,7 @@ public sealed class TypedIdJsonContractTests {
         dto.EnvironmentId.Should().Be(EnvironmentId.From("env-1"));
         dto.OptionalEnvironmentId.Should().Be(EnvironmentId.From("env-2"));
         var empty = JsonSerializer.Deserialize("""{"environmentId":"","optionalEnvironmentId":null}""", PaneIdTestJsonContext.Default.EnvironmentRef);
+        empty.Should().NotBeNull();
         empty!.EnvironmentId.Should().Be(EnvironmentId.Empty);
         empty.OptionalEnvironmentId.Should().BeNull();
     }
@@ -787,6 +797,7 @@ public sealed class TypedIdJsonContractTests {
         dto.SceneId.Should().Be(SceneId.From("sc_1"));
         dto.OptionalSceneId.Should().Be(SceneId.From("sc_2"));
         var empty = JsonSerializer.Deserialize("""{"sceneId":"","optionalSceneId":null}""", PaneIdTestJsonContext.Default.SceneRef);
+        empty.Should().NotBeNull();
         empty!.SceneId.Should().Be(SceneId.Empty);
         empty.OptionalSceneId.Should().BeNull();
     }
@@ -830,6 +841,7 @@ public sealed class TypedIdJsonContractTests {
         dto.MessageId.Should().Be(MessageId.From("m1"));
         dto.OptionalMessageId.Should().Be(MessageId.From("m2"));
         var empty = JsonSerializer.Deserialize("""{"messageId":"","optionalMessageId":null}""", PaneIdTestJsonContext.Default.MessageRef);
+        empty.Should().NotBeNull();
         empty!.MessageId.Should().Be(MessageId.Empty);
         empty.OptionalMessageId.Should().BeNull();
     }
@@ -871,6 +883,7 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.ChunkId.Should().Be(ChunkId.From("chunk_hash_001"));
         var blank = JsonSerializer.Deserialize("""{"chunkId":" "}""", PaneIdTestJsonContext.Default.ChunkRef);
+        blank.Should().NotBeNull();
         blank!.ChunkId.Should().Be(ChunkId.Empty);
     }
 
@@ -911,6 +924,7 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.HookId.Should().Be(HookId.From("function-hook-abc"));
         var blank = JsonSerializer.Deserialize("""{"hookId":" "}""", PaneIdTestJsonContext.Default.HookRef);
+        blank.Should().NotBeNull();
         blank!.HookId.Should().Be(HookId.Empty);
     }
 
@@ -952,6 +966,7 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.TraceId.Should().Be(TraceId.From("trace_001"));
         var blank = JsonSerializer.Deserialize("""{"traceId":" "}""", PaneIdTestJsonContext.Default.TraceRef);
+        blank.Should().NotBeNull();
         blank!.TraceId.Should().Be(TraceId.Empty);
     }
 
@@ -993,6 +1008,7 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.WorkId.Should().Be(WorkId.From("work_abc"));
         var blank = JsonSerializer.Deserialize("""{"workId":" "}""", PaneIdTestJsonContext.Default.WorkRef);
+        blank.Should().NotBeNull();
         blank!.WorkId.Should().Be(WorkId.Empty);
     }
 
@@ -1034,8 +1050,10 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.NodeId.Should().Be(NodeId.From("nodeId_abc"));
         var empty = JsonSerializer.Deserialize("""{"nodeId":""}""", PaneIdTestJsonContext.Default.NodeRef);
+        empty.Should().NotBeNull();
         empty!.NodeId.Should().Be(NodeId.Empty);
         var nullJson = JsonSerializer.Deserialize("""{"nodeId":null}""", PaneIdTestJsonContext.Default.NodeRef);
+        nullJson.Should().NotBeNull();
         nullJson!.NodeId.Should().Be(NodeId.Empty);
     }
 
@@ -1076,8 +1094,10 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.ActorId.Should().Be(ActorId.From("actorId_abc"));
         var empty = JsonSerializer.Deserialize("""{"actorId":""}""", PaneIdTestJsonContext.Default.ActorRef);
+        empty.Should().NotBeNull();
         empty!.ActorId.Should().Be(ActorId.Empty);
         var nullJson = JsonSerializer.Deserialize("""{"actorId":null}""", PaneIdTestJsonContext.Default.ActorRef);
+        nullJson.Should().NotBeNull();
         nullJson!.ActorId.Should().Be(ActorId.Empty);
     }
 
@@ -1118,8 +1138,10 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.WorkerId.Should().Be(WorkerId.From("workerId_abc"));
         var empty = JsonSerializer.Deserialize("""{"workerId":""}""", PaneIdTestJsonContext.Default.WorkerRef);
+        empty.Should().NotBeNull();
         empty!.WorkerId.Should().Be(WorkerId.Empty);
         var nullJson = JsonSerializer.Deserialize("""{"workerId":null}""", PaneIdTestJsonContext.Default.WorkerRef);
+        nullJson.Should().NotBeNull();
         nullJson!.WorkerId.Should().Be(WorkerId.Empty);
     }
 
@@ -1160,8 +1182,10 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.TargetId.Should().Be(TargetId.From("targetId_abc"));
         var empty = JsonSerializer.Deserialize("""{"targetId":""}""", PaneIdTestJsonContext.Default.TargetRef);
+        empty.Should().NotBeNull();
         empty!.TargetId.Should().Be(TargetId.Empty);
         var nullJson = JsonSerializer.Deserialize("""{"targetId":null}""", PaneIdTestJsonContext.Default.TargetRef);
+        nullJson.Should().NotBeNull();
         nullJson!.TargetId.Should().Be(TargetId.Empty);
     }
 
@@ -1202,8 +1226,10 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.StepId.Should().Be(StepId.From("stepId_abc"));
         var empty = JsonSerializer.Deserialize("""{"stepId":""}""", PaneIdTestJsonContext.Default.StepRef);
+        empty.Should().NotBeNull();
         empty!.StepId.Should().Be(StepId.Empty);
         var nullJson = JsonSerializer.Deserialize("""{"stepId":null}""", PaneIdTestJsonContext.Default.StepRef);
+        nullJson.Should().NotBeNull();
         nullJson!.StepId.Should().Be(StepId.Empty);
     }
 
@@ -1244,8 +1270,10 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.AttachmentId.Should().Be(AttachmentId.From("attachmentId_abc"));
         var empty = JsonSerializer.Deserialize("""{"attachmentId":""}""", PaneIdTestJsonContext.Default.AttachmentRef);
+        empty.Should().NotBeNull();
         empty!.AttachmentId.Should().Be(AttachmentId.Empty);
         var nullJson = JsonSerializer.Deserialize("""{"attachmentId":null}""", PaneIdTestJsonContext.Default.AttachmentRef);
+        nullJson.Should().NotBeNull();
         nullJson!.AttachmentId.Should().Be(AttachmentId.Empty);
     }
 
@@ -1286,8 +1314,10 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.WorkspaceId.Should().Be(WorkspaceId.From("workspaceId_abc"));
         var empty = JsonSerializer.Deserialize("""{"workspaceId":""}""", PaneIdTestJsonContext.Default.WorkspaceRef);
+        empty.Should().NotBeNull();
         empty!.WorkspaceId.Should().Be(WorkspaceId.Empty);
         var nullJson = JsonSerializer.Deserialize("""{"workspaceId":null}""", PaneIdTestJsonContext.Default.WorkspaceRef);
+        nullJson.Should().NotBeNull();
         nullJson!.WorkspaceId.Should().Be(WorkspaceId.Empty);
     }
 
@@ -1328,8 +1358,10 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.DeviceId.Should().Be(DeviceId.From("deviceId_abc"));
         var empty = JsonSerializer.Deserialize("""{"deviceId":""}""", PaneIdTestJsonContext.Default.DeviceRef);
+        empty.Should().NotBeNull();
         empty!.DeviceId.Should().Be(DeviceId.Empty);
         var nullJson = JsonSerializer.Deserialize("""{"deviceId":null}""", PaneIdTestJsonContext.Default.DeviceRef);
+        nullJson.Should().NotBeNull();
         nullJson!.DeviceId.Should().Be(DeviceId.Empty);
     }
 
@@ -1370,8 +1402,10 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.SecretId.Should().Be(SecretId.From("secretId_abc"));
         var empty = JsonSerializer.Deserialize("""{"secretId":""}""", PaneIdTestJsonContext.Default.SecretRef);
+        empty.Should().NotBeNull();
         empty!.SecretId.Should().Be(SecretId.Empty);
         var nullJson = JsonSerializer.Deserialize("""{"secretId":null}""", PaneIdTestJsonContext.Default.SecretRef);
+        nullJson.Should().NotBeNull();
         nullJson!.SecretId.Should().Be(SecretId.Empty);
     }
 
@@ -1412,8 +1446,10 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.PluginId.Should().Be(PluginId.From("pluginId_abc"));
         var empty = JsonSerializer.Deserialize("""{"pluginId":""}""", PaneIdTestJsonContext.Default.PluginRef);
+        empty.Should().NotBeNull();
         empty!.PluginId.Should().Be(PluginId.Empty);
         var nullJson = JsonSerializer.Deserialize("""{"pluginId":null}""", PaneIdTestJsonContext.Default.PluginRef);
+        nullJson.Should().NotBeNull();
         nullJson!.PluginId.Should().Be(PluginId.Empty);
     }
 
@@ -1454,8 +1490,10 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.MemoryId.Should().Be(MemoryId.From("memoryId_abc"));
         var empty = JsonSerializer.Deserialize("""{"memoryId":""}""", PaneIdTestJsonContext.Default.MemoryRef);
+        empty.Should().NotBeNull();
         empty!.MemoryId.Should().Be(MemoryId.Empty);
         var nullJson = JsonSerializer.Deserialize("""{"memoryId":null}""", PaneIdTestJsonContext.Default.MemoryRef);
+        nullJson.Should().NotBeNull();
         nullJson!.MemoryId.Should().Be(MemoryId.Empty);
     }
 
@@ -1496,8 +1534,10 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.TodoId.Should().Be(TodoId.From("todoId_abc"));
         var empty = JsonSerializer.Deserialize("""{"todoId":""}""", PaneIdTestJsonContext.Default.TodoRef);
+        empty.Should().NotBeNull();
         empty!.TodoId.Should().Be(TodoId.Empty);
         var nullJson = JsonSerializer.Deserialize("""{"todoId":null}""", PaneIdTestJsonContext.Default.TodoRef);
+        nullJson.Should().NotBeNull();
         nullJson!.TodoId.Should().Be(TodoId.Empty);
     }
 
@@ -1538,8 +1578,10 @@ public sealed class TypedIdJsonContractTests {
         dto.Should().NotBeNull();
         dto.ProcessId.Should().Be(ProcessId.From("processId_abc"));
         var empty = JsonSerializer.Deserialize("""{"processId":""}""", PaneIdTestJsonContext.Default.ProcessRef);
+        empty.Should().NotBeNull();
         empty!.ProcessId.Should().Be(ProcessId.Empty);
         var nullJson = JsonSerializer.Deserialize("""{"processId":null}""", PaneIdTestJsonContext.Default.ProcessRef);
+        nullJson.Should().NotBeNull();
         nullJson!.ProcessId.Should().Be(ProcessId.Empty);
     }
 

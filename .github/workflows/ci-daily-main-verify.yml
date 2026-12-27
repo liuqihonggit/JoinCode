@@ -164,6 +164,20 @@ jobs:
       docs_only: ${{ needs.detect.outputs.non-docs != 'true' && needs.detect.outputs.architecture-docs != 'true' }}
       contract-changed: ${{ needs.detect.outputs.contract }}
 
+  # 风格门禁（S1~S8）纯 Python 标准库静态扫描，本地实测约 11s；按 JCC-A 第二十九条
+  # 须接入 CI，但每次 PR 追加 11s 不划算，与 platform-guard-macos 同理放每日一轮
+  # + workflow_dispatch。原因与本地执行命令见 TASK374。
+  style-gate:
+    needs: detect
+    if: needs.detect.outputs.changed == 'true'
+    name: Style gate (daily)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify style gate
+        run: timeout 30 python3 non_deliverables_tools/scripts/Verify-StyleGate.py
+
   unit-tests:
     needs: [detect, build]
     if: needs.detect.outputs.changed == 'true'

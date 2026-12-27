@@ -164,9 +164,9 @@ jobs:
       docs_only: ${{ needs.detect.outputs.non-docs != 'true' && needs.detect.outputs.architecture-docs != 'true' }}
       contract-changed: ${{ needs.detect.outputs.contract }}
 
-  # 风格门禁（S1~S8）纯 Python 标准库静态扫描，本地实测约 11s；按 JCC-A 第二十九条
-  # 须接入 CI，但每次 PR 追加 11s 不划算，与 platform-guard-macos 同理放每日一轮
-  # + workflow_dispatch。原因与本地执行命令见 TASK374。
+  # 风格门禁（S1~S8，约 11s）与空值门禁（JCC11003，约 19s）均为纯 Python 静态扫描；
+  # 按 JCC-A 第二十九条须接入 CI，但每次 PR 追加约 30s 不划算，与 platform-guard-macos
+  # 同理放每日一轮 + workflow_dispatch。原因与本地执行命令见 TASK374。
   style-gate:
     needs: detect
     if: needs.detect.outputs.changed == 'true'
@@ -177,6 +177,8 @@ jobs:
       - uses: actions/checkout@v5
       - name: Verify style gate
         run: timeout 30 python3 non_deliverables_tools/scripts/Verify-StyleGate.py
+      - name: Verify null-forgiving budget
+        run: timeout 30 python3 non_deliverables_tools/scripts/Verify-NullForgivingBudget.py
 
   unit-tests:
     needs: [detect, build]

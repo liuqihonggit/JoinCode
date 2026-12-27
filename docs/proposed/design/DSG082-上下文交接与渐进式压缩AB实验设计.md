@@ -230,7 +230,9 @@ CrashSnapshot → CompactHook → CompactTelemetry → ContextCollapse
 | `ContextHandoffCheckpointWriter`（8 字段模板 + 校验） | `ContextHandoffMiddleware` / `IContextHandoffService` | 是 | 是（影子真机 8/8 字段、tokens=98） |
 | `ContextHandoffWindowSwitcher`（replacement history） | `compact-pipeline` 节点 | 是 | 是（B 臂真机 `window_switched` + 第二回合请求含交接文档，单测 tool-call 组不拆） |
 | `ContextHandoffArchiveIndexer` + `recall_history` | 工具清单 / 提示词 | 是 | 是（B 臂真机工具清单含 `recall_history`、调用读回旧消息；单测 3 例） |
-| `[CTX-HANDOFF]` 启动诊断与 JSONL 台账 | 实验分组 | 是 | 是（关→开原样输出 + C 臂台账 JSONL） |
+| `[CTX-HANDOFF]` 启动诊断与 JSONL 台账 | 实验分组 | 是 | 是（关→开原样输出 + B/C/D 臂台账 JSONL） |
+| `ContextHandoffMode.HandoffNoArchive`（D 臂）与 `recall_history` 工具面过滤 | 工具注册面 / 消融归因 | 是 | 是（D 臂真机 421 工具不含 `recall_history`、`ActiveNoArchive`、台账 `arm=D`） |
+| 指标汇总与 §6.3 判据（`Summarize-ContextHandoffExperiment.py`） | 实验分析 | 是 | 是（B/D 真机台账 + 4×30 合成任务自测；真实 30 任务实验待模型凭据） |
 
 > 未实施前「已实现 / 已验收」必须保持「待实现 / 待验收」，不得用单测替代真机验收（ADR 0241 第二十五条）。
 

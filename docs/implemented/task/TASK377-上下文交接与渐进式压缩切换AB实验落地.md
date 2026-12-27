@@ -2,11 +2,11 @@
 
 <!-- TASK-STATUS
 status: in_progress
-evidence: P1+P2：全仓构建 240 项目 0 错；ContextHandoff 16/16、RecallHistory 3/3；真机二值关→开（C 影子）与 B 臂 window_switched + recall_history 读回旧消息；门禁与参考页同步通过
+evidence: P1+P2 完成并提交；构建 240 项目 0 错、ContextHandoff 16/16、RecallHistory 3/3；真机二值关→开（C 影子）、B 臂 window_switched + recall_history 读回、D 臂 ActiveNoArchive 且工具面少 recall_history；指标汇总脚本自测通过；P3 30 任务实验因本机 API 401 阻塞
 updated: 2026-12-28
 -->
 
-- 状态：实施中（P1、P2 已完成并提交，P3 待继续）
+- 状态：实施中（P1、P2 已完成并提交；P3 的 D 臂真机与指标采集脚本已完成，30 任务配对实验待可用模型凭据）
 - 关联：[DSG082](../../proposed/design/DSG082-上下文交接与渐进式压缩AB实验设计.md) · [ADR 0053](../adr/context_prompt/0053-context-compaction-layered-mechanism.md) · [ADR 0156](../adr/context_prompt/0156-context-window-proactive-prevention.md) · [ADR 0180](../adr/component_strategy/0180-service-manifest-yaml-single-truth.md) · [ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md) · [ADR 0243](../adr/architecture/0243-governance-elasticity-and-binary-verification.md) · [ADR 0253](../adr/architecture/0253-all-foreground-execution-mode-switches.md)
 
 ## 1. 范围与批次
@@ -15,7 +15,7 @@ updated: 2026-12-28
 |---|---|---|---|
 | P1 开关 + 影子 | 三开关、四参数、`JccContextHandoffMode`、`[CTX-HANDOFF]` 启动诊断、`ContextHandoffCheckpointWriter`（8 字段 + token 校验）、影子台账 JSONL 与 `handoff.md`、`ShouldAutoCompact` 阈值分叉、`SessionController` 影子接线 | 编译 0 警告；关→开各一次；关态无 handoff 台账、开态 C 臂 `shadow_recorded` 且继续 Legacy 压缩 | 已完成（2026-12-28） |
 | P2 硬切 + 档案 | `ContextHandoffWindowSwitcher`、`ContextHandoffArchiveIndexer`、`recall_history` 工具、`ContextHandoffMiddleware` 与 `compact-pipeline` 节点 | B 臂出现 `WindowSwitched`；旧消息可从档案读回；tool-call 组不被拆 | 已完成（2026-12-28） |
-| P3 消融 + 放量 | D 臂、指标采集、30 任务配对实验 | 按 DSG082 §6.3 判据出结论 | 待实施 |
+| P3 消融 + 放量 | D 臂、指标采集、30 任务配对实验 | 按 DSG082 §6.3 判据出结论 | 部分完成（D 臂真机、`Summarize-ContextHandoffExperiment.py` 已交付；30 任务实验因 `DEEPSEEK_API_KEY` 401 阻塞） |
 
 ## 2. P1 实现落点
 
@@ -145,6 +145,33 @@ init tools: 422 个，含 recall_history
 ```
 [fold-20261227212707-f7fa6f6f] User: 第一轮口令… 请回复 ok
 ```
+
+## 3.2 P3 已交付部分（D 臂与指标采集）
+
+**D 臂真机探针**（`JCC_CONTEXT_HANDOFF=1`、`SHADOW=0`、`HISTORY_SEARCH=0`；证据 `.xxx/ctx-handoff-p1/final-p3-d/`）：
+
+```
+[CTX-HANDOFF] enabled=True shadow=False history=False triggerPercent=80
+[CTX-HANDOFF] window_switched handoffId=1e476849e551 archiveId=fold-20261227213127-e0797aa3 removed=1 preserved=1 postTokens=90 state=ActiveNoArchive
+init tools: 421 个，不含 recall_history（B 臂为 422 个，差 1 个只读工具）
+```
+
+台账原样（`.xxx/ctx-handoff-p1/final-p3-d/D/ledger.jsonl`）：
+
+```
+{"runId":"20261227213127-61676","arm":"D","sessionId":"20261227-2131-ctx-handoff-p2-1798407081-no-branch-parent-2","mode":"handoff_no_archive","triggerTokens":340000,"checkpointTokens":88,"checkpointFieldsComplete":8,"archiveId":"fold-20261227213127-e0797aa3","switchResult":"window_switched","fallbackReason":"","elapsedMs":252,"timestamp":"2026-12-27T21:31:27.9506226+00:00"}
+```
+
+D 臂探针检查全过：`window_switched_diag / d_ledger / recall_tool_absent / turn2_has_handoff_doc / turn2_no_alpha / no_compact_request` 均为 `true`；第二回合含交接文档、不含被移出的第一轮口令，未出现 Legacy compact 请求。
+
+**指标采集脚本**：`non_deliverables_tools/scripts/Summarize-ContextHandoffExperiment.py` 读取台账 JSONL 与任务记录 JSONL（每任务每臂一行，含 `arm/taskId/passed/repeatedToolCalls/totalTokens/wallClockSec/recallCalls/recallHits/checkpointFieldsComplete`），输出 §6.2 指标汇总并按 §6.3 判据给结论；样本不足、C 臂完整率 < 90%、B 臂回退率 > 5% 或缺台账时明确输出「数据不足/暂缓/保留双轨」，不伪造采纳结论。已用 B/D 真机台账与 4×30 合成任务数据自测：
+
+```
+| B | 30 | 83.3% | 2.0 | 105000 | 320.0 | 60/30 |
+结论：采纳 Handoff（满足 §6.3 判据，仍需人工复核实验暴露记录）
+```
+
+（上述合成行仅用于验证判据计算逻辑，不是实验结果；真实 30 任务实验未执行。）
 
 ## 4. 未验证路径及原因
 

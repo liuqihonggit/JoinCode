@@ -74,7 +74,7 @@ public sealed class ContextHandoffTests {
 
     [Fact]
     public async Task CheckpointWriter_MissingField_FailsValidation() {
-        var document = ValidDocument.Replace("## 8. 下一步\n实现窗口切换与档案检索。", string.Empty, StringComparison.Ordinal);
+        var document = ValidDocument.ReplaceLineEndings("\n").Replace("## 8. 下一步\n实现窗口切换与档案检索。", string.Empty, StringComparison.Ordinal);
         var chat = new Mock<IChatService>();
         chat.Setup(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(document);

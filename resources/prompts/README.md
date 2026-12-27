@@ -5,7 +5,7 @@
 > 本文件由 `non_deliverables_tools/scripts/Sync-CatalogDocs.py` 生成，CI 会校验是否过期。
 
 <!-- BEGIN GENERATED: prompts -->
-共 93 个提示词。
+共 94 个提示词。
 
 | name | kind | category | params | triggers | 文件 |
 |---|---|---|---|---|---|
@@ -86,6 +86,7 @@
 | `code_analysis` | template | skill | - | - | [templates/skill/code_analysis.yml](templates/skill/code_analysis.yml) |
 | `code_generation` | template | skill | - | - | [templates/skill/code_generation.yml](templates/skill/code_generation.yml) |
 | `compact` | template | memory | file_read_tool, bash_tool, grep_tool, glob_tool, file_edit_tool, file_write_tool, detailed_analysis, custom_instructions, formatted_summary, transcript_path | - | [templates/memory/compact.yml](templates/memory/compact.yml) |
+| `context_handoff` | template | memory | - | - | [templates/memory/context_handoff.yml](templates/memory/context_handoff.yml) |
 | `continuation` | template | goal | objective, constraints, budget_lines, evaluator_reason, elapsed_seconds, tokens_used, token_budget, turns_completed, avg_seconds_per_turn, formatted_duration, goal_id, verification, round_number, stagnation_alert, swarm_id, batch, node_id, variant, scope_items, acceptance_items, out_of_scope, allowed_paths, forbidden_paths, project, docs, previous_attempt, verification_deliveries | - | [templates/goal/continuation.yml](templates/goal/continuation.yml) |
 | `dream_consolidation` | template | dream | memory_root, dir_exists_guidance, transcript_dir, entrypoint_name, max_entrypoint_lines, extra, meta_current_memory, meta_current_chars, meta_max_chars, session_count, session_excerpts | - | [templates/dream/dream_consolidation.yml](templates/dream/dream_consolidation.yml) |
 | `extract_memories` | template | memory | opener, auto_only_intro, combined_intro, types_section, what_not_to_save, combined_extra_rule, how_to_save, new_message_count, existing_memories, existing_manifest, file_read_tool, file_edit_tool, file_write_tool, grep_tool, glob_tool, bash_tool, agent_tool, frontmatter_example, meta_current_content, meta_current_chars, meta_max_chars, meta_write_tool, topic_new_message_count, topic_index_path, topic_dir, topic_index_content, topic_index_chars, topic_max_chars, topic_manifest, topic_write_tool, topic_archive_tool | - | [templates/memory/extract_memories.yml](templates/memory/extract_memories.yml) |

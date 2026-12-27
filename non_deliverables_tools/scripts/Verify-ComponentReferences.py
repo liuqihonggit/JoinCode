@@ -32,7 +32,7 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 MANIFEST = REPO_ROOT / "build" / "component-packages.json"
 ENTRY_REF_BASELINE = REPO_ROOT / "non_deliverables_tools" / "baselines" / "test-to-app-entry-refs.txt"
-SKIP_DIR_PARTS = ("/.xxx/", "/artifacts/", "/bin/", "/obj/", "/.nuget/", "/.git/")
+SKIP_DIR_PARTS = ("/.xxx/", "/.jcc/", "/artifacts/", "/bin/", "/obj/", "/.nuget/", "/.git/")
 
 
 def load_components() -> dict[str, str]:

@@ -19,7 +19,7 @@ import re
 import collections
 import sys
 
-SKIP = ('/obj/', '/bin/', '/.xxx/', '/artifacts/', '/.nuget/')
+SKIP = ('/obj/', '/bin/', '/.xxx/', '/.jcc/', '/artifacts/', '/.nuget/')
 
 # 非 JCC 前缀的分级
 PREFIX_CLASSIFY = {

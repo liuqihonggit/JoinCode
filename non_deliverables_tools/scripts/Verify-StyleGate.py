@@ -29,7 +29,7 @@ import sys
 
 BS = chr(92)
 PROD_ROOTS = ('modules/', 'native_tui/', 'native_gui/')
-SKIP_ROOTS = ('non_deliverables_tools/', 'docs/', 'artifacts/', '.xxx/')
+SKIP_ROOTS = ('non_deliverables_tools/', 'docs/', 'artifacts/', '.xxx/', '.jcc/')
 
 
 def is_test_path(path):

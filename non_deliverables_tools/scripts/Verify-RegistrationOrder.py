@@ -90,7 +90,7 @@ def parse_orders() -> dict[str, list[str]]:
     return lists
 
 
-SKIP_DIRECTORIES = frozenset({".git", ".xxx", ".nuget", "artifacts", "bin", "obj", "node_modules", "test", "tests"})
+SKIP_DIRECTORIES = frozenset({".git", ".jcc", ".xxx", ".nuget", "artifacts", "bin", "obj", "node_modules", "test", "tests"})
 
 
 def is_production_directory(name: str) -> bool:

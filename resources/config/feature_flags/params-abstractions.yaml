@@ -291,6 +291,27 @@ parameters:
     fail_safe: true
     group: abstractions
     description: "同一缺陷最多返工次数 — 超过强制转 7 重新规划（怀疑方案本身有问题）。"
+  - key: ReviewWorkflowSession.MaxReviewRounds
+    env: JCC_PARAM_REVIEW_WORKFLOW_SESSION_MAX_REVIEW_ROUNDS
+    type: int
+    default: 3
+    fail_safe: true
+    group: abstractions
+    description: "审核失败轮上限 — 达到强制转 7 重新规划（ReviewConvergence 开启时生效，TASK382）。"
+  - key: ReviewWorkflowSession.MaxChurn
+    env: JCC_PARAM_REVIEW_WORKFLOW_SESSION_MAX_CHURN
+    type: int
+    default: 1
+    fail_safe: true
+    group: abstractions
+    description: "审核 churn 上限 — 同一返工项下一轮又出现新类达到该值强制转 7 重新规划（TASK382）。"
+  - key: ReviewWorkflowSession.CleanRoundsToConverge
+    env: JCC_PARAM_REVIEW_WORKFLOW_SESSION_CLEAN_ROUNDS_TO_CONVERGE
+    type: int
+    default: 2
+    fail_safe: true
+    group: abstractions
+    description: "审核收敛所需连续 clean round 数（默认 2，TASK382）。"
   - key: ConsoleSuppressionGate.RingCap
     env: JCC_PARAM_CONSOLE_SUPPRESSION_GATE_RING_CAP
     type: int

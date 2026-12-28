@@ -40,12 +40,17 @@ public class RoundGateToolHandlers {
     /// <param name="evidence">本轮可验证证据摘要（命令输出/文件/测试结果）；为空会累计空转（可选）。</param>
     /// <param name="subject">缺陷/子项标识，用于同一缺陷返工计数（可选）。</param>
     /// <param name="verdict">choice=3 的自验结论：pass 通过 / fail 不通过（选择 3 时必填）。</param>
+    /// <param name="defectClass">缺陷类列表，如 <c>boundary:blocker,doc-typo:nit</c>（JCC_REVIEW_CONVERGENCE 开启时 8 返工必填）。</param>
+    /// <param name="findingOrigin">发现来源：introduced（默认）/ pre_existing（存量留档，不阻塞通过）。</param>
+    /// <param name="defectSeverity">缺省严重度：blocker / major（缺省）/ nit。</param>
+    /// <param name="sources">发现来源金鱼节点 id（逗号分隔，如 correctness,contract 或 goldfish）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>对应选项的工作流提示词；非法选项/非法结论返回带允许值与正确写法的报错。</returns>
     [McpTool(SystemToolNameEnumConstants.RoundGate,
         "Mandatory round gate at turn end. Pick the next step: 1=continue, 2=next TODO, 3=self-accept (needs verdict), " +
         "4=user accept, 5=done (needs a passed 3), 6=await background, 7=replan, 8=rework, 9=degrade, 10=escalate, " +
         "11=abandon (needs note + a recorded fail), 0=blocked. " +
+        "When JCC_REVIEW_CONVERGENCE is on: 3/8/5 also accept defect_class, finding_origin, defect_severity, sources; 8 requires defect_class. " +
         "Only 4/5/6/9/10/11/0 can end the turn. The chosen option's prompt is injected into the result (no other option is preloaded).",
         MessageRoleEnumConstants.System)]
     public async Task<ToolResult> RoundGateAsync(
@@ -54,54 +59,63 @@ public class RoundGateToolHandlers {
         [McpToolParameter("Verifiable evidence for this round (optional; empty counts as idle)", Required = false)] string? evidence = null,
         [McpToolParameter("Defect/subject id for rework counting (optional)", Required = false)] string? subject = null,
         [McpToolParameter("Verdict for choice=3: pass|fail (required when choice=3)", Required = false)] string? verdict = null,
+        [McpToolParameter("Defect classes like boundary:blocker,doc-typo:nit (required for choice=8 when JCC_REVIEW_CONVERGENCE is on; optional for choice=3/5)", Required = false)] string? defectClass = null,
+        [McpToolParameter("Finding origin: introduced (default) or pre_existing (optional)", Required = false)] string? findingOrigin = null,
+        [McpToolParameter("Default severity for defect_class entries: blocker|major|nit (default major)", Required = false)] string? defectSeverity = null,
+        [McpToolParameter("Source goldfish node ids (comma-separated, e.g. correctness,contract or goldfish; optional)", Required = false)] string? sources = null,
         CancellationToken cancellationToken = default) {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!RoundGatePolicy.TryFromNumber(choice, out var parsed)) {
-            return ToolResultBuilder.Error()
-                .WithText(RoundGatePrompts.BuildInvalidChoiceMessage(choice))
-                .Build();
-        }
+        var checkedArgs = await ValidateInvocationAsync(choice, note, evidence, verdict, defectClass, findingOrigin, defectSeverity, cancellationToken).ConfigureAwait(false);
+        if (checkedArgs.Error is not null)
+            return checkedArgs.Error;
 
-        if (!RoundGatePolicy.TryParseVerdict(verdict, out var parsedVerdict)) {
-            return ToolResultBuilder.Error()
-                .WithText(RoundGatePrompts.BuildInvalidVerdictMessage(verdict))
-                .Build();
-        }
-
-        if (parsed == RoundGateChoice.SelfAccept && parsedVerdict == RoundGateVerdict.None) {
-            return ToolResultBuilder.Error()
-                .WithText(RoundGatePrompts.BuildInvalidVerdictMessage(null))
-                .Build();
-        }
-
-        if (parsed == RoundGateChoice.Abandon && string.IsNullOrWhiteSpace(note)) {
-            return ToolResultBuilder.Error()
-                .WithText(RoundGatePrompts.BuildAbandonNoteRequiredMessage())
-                .Build();
-        }
-
-        // ADR 0198 / DSG058 — 闸门 6 必须有真实后台句柄：
-        // 无句柄的空等会变成无人叫醒的悬空轮；点名了句柄则必须真实在跑（写错 id 同样等不到信号）。
-        var (awaitError, awaitCheck) = parsed == RoundGateChoice.AwaitBackground && _backgroundDigest is not null
-            ? await ValidateAwaitAsync(evidence, note, cancellationToken).ConfigureAwait(false)
-            : (null, null);
-        if (awaitError is not null)
-            return awaitError;
-
+        var parsed = checkedArgs.Choice;
         var text = RoundGatePrompts.ForChoice(parsed);
         if (parsed == RoundGateChoice.NextTodo)
             text = await AppendReadyTodosAsync(text, cancellationToken).ConfigureAwait(false);
-
-        // 三问护栏按需注入 — 只有本轮没提交证据时才提醒，避免每次调用都常驻一段说明
         if (string.IsNullOrWhiteSpace(evidence))
             text = $"{text}\n\n{RoundGatePrompts.EvidenceGuardrail}";
+        if (JccFeatureFlags.ReviewConvergenceEnabled && parsed is RoundGateChoice.SelfAccept or RoundGateChoice.Rework or RoundGateChoice.Done)
+            text = $"{text}\n\n{RoundGatePrompts.ReviewConvergenceAddendum}";
 
-        text = AppendInvocationEcho(text, note, evidence, subject, parsedVerdict, awaitCheck?.Matched);
-
-        _logger?.LogInformation("[RoundGate] choice={Choice} verdict={Verdict} subject={Subject} evidence={HasEvidence}",
-            choice, parsedVerdict.ToValue(), subject ?? "-", string.IsNullOrWhiteSpace(evidence) ? "no" : "yes");
+        text = AppendInvocationEcho(text, note, evidence, subject, checkedArgs.Verdict, checkedArgs.AwaitCheck?.Matched,
+            defectClass, findingOrigin, defectSeverity, sources);
+        _logger?.LogInformation("[RoundGate] choice={Choice} verdict={Verdict} subject={Subject} defect_class={DefectClass} origin={Origin} severity={Severity} sources={Sources} evidence={HasEvidence}",
+            choice, checkedArgs.Verdict.ToValue(), subject ?? "-", defectClass ?? "-", findingOrigin ?? "-", defectSeverity ?? "-", sources ?? "-",
+            string.IsNullOrWhiteSpace(evidence) ? "no" : "yes");
         return ToolResultBuilder.Success().WithText(text).Build();
+    }
+
+    private readonly record struct ValidatedInvocation(
+        ToolResult? Error, RoundGateChoice Choice, RoundGateVerdict Verdict, AwaitHandleCheck? AwaitCheck);
+
+    private async Task<ValidatedInvocation> ValidateInvocationAsync(
+        int choice, string? note, string? evidence, string? verdict, string? defectClass, string? findingOrigin,
+        string? defectSeverity, CancellationToken cancellationToken) {
+        if (!RoundGatePolicy.TryFromNumber(choice, out var parsed))
+            return new(ToolResultBuilder.Error().WithText(RoundGatePrompts.BuildInvalidChoiceMessage(choice)).Build(), default, RoundGateVerdict.None, null);
+        if (!RoundGatePolicy.TryParseVerdict(verdict, out var parsedVerdict))
+            return new(ToolResultBuilder.Error().WithText(RoundGatePrompts.BuildInvalidVerdictMessage(verdict)).Build(), default, RoundGateVerdict.None, null);
+        if (parsed == RoundGateChoice.SelfAccept && parsedVerdict == RoundGateVerdict.None)
+            return new(ToolResultBuilder.Error().WithText(RoundGatePrompts.BuildInvalidVerdictMessage(null)).Build(), default, RoundGateVerdict.None, null);
+        if (parsed == RoundGateChoice.Abandon && string.IsNullOrWhiteSpace(note))
+            return new(ToolResultBuilder.Error().WithText(RoundGatePrompts.BuildAbandonNoteRequiredMessage()).Build(), default, RoundGateVerdict.None, null);
+
+        if (JccFeatureFlags.ReviewConvergenceEnabled) {
+            if (parsed == RoundGateChoice.Rework && string.IsNullOrWhiteSpace(defectClass))
+                return new(ToolResultBuilder.Error().WithText(RoundGatePrompts.BuildMissingDefectClassMessage()).Build(), default, RoundGateVerdict.None, null);
+            if (!ReviewFindingLedger.TryParseOrigin(findingOrigin, out _))
+                return new(ToolResultBuilder.Error().WithText(RoundGatePrompts.BuildInvalidOriginMessage(findingOrigin)).Build(), default, RoundGateVerdict.None, null);
+            if (!ReviewFindingLedger.TryParseSeverity(defectSeverity, out _))
+                return new(ToolResultBuilder.Error().WithText(RoundGatePrompts.BuildInvalidSeverityMessage(defectSeverity)).Build(), default, RoundGateVerdict.None, null);
+        }
+
+        // ADR 0198 / DSG058 — 闸门 6 必须有真实后台句柄
+        if (parsed != RoundGateChoice.AwaitBackground || _backgroundDigest is null)
+            return new(null, parsed, parsedVerdict, null);
+        var (awaitError, awaitCheck) = await ValidateAwaitAsync(evidence, note, cancellationToken).ConfigureAwait(false);
+        return new(awaitError, parsed, parsedVerdict, awaitError is null ? awaitCheck : null);
     }
 
     /// <summary>
@@ -135,7 +149,8 @@ public class RoundGateToolHandlers {
 
     private static string AppendInvocationEcho(
         string text, string? note, string? evidence, string? subject, RoundGateVerdict verdict,
-        IReadOnlyList<RunningHandle>? awaiting = null) {
+        IReadOnlyList<RunningHandle>? awaiting = null, string? defectClass = null,
+        string? findingOrigin = null, string? defectSeverity = null, string? sources = null) {
         var lines = new List<string>();
         if (!string.IsNullOrWhiteSpace(note))
             lines.Add($"（你的下一步说明：{note}）");
@@ -145,6 +160,14 @@ public class RoundGateToolHandlers {
             lines.Add($"（缺陷标识：{subject}）");
         if (verdict != RoundGateVerdict.None)
             lines.Add($"（自验结论：{verdict.ToValue()}）");
+        if (!string.IsNullOrWhiteSpace(defectClass))
+            lines.Add($"（缺陷类：{defectClass}）");
+        if (!string.IsNullOrWhiteSpace(findingOrigin))
+            lines.Add($"（发现来源：{findingOrigin}）");
+        if (!string.IsNullOrWhiteSpace(defectSeverity))
+            lines.Add($"（缺省严重度：{defectSeverity}）");
+        if (!string.IsNullOrWhiteSpace(sources))
+            lines.Add($"（来源金鱼：{sources}）");
         if (awaiting is { Count: > 0 })
             lines.Add($"（本轮挂起：{FormatAwaiting(awaiting)}）");
 

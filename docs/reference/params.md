@@ -4,13 +4,13 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **83** / 阈值 **6** / 参数 **1207** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **85** / 阈值 **6** / 参数 **1210** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
 | 域 | 参数数 | 分域文件 |
 |---|---:|---|
-| `abstractions` | 306 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
+| `abstractions` | 309 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
 | `apps` | 87 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
 | `cognition` | 217 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
@@ -112,6 +112,8 @@
 | `ProjectFootprintAttributionGuard` | true | `JCC_PROJECT_FOOTPRINT_ATTRIBUTION_GUARD` | commit/PR AI 署名守卫（默认启用；挂在 ProjectFootprintGuard 下，开启后 git_commit 与 /commit 拒绝 AI 署名并提示重写，gh_pr_create/gh_pr_edit 剥离标题与正文署名行，ADR 0258） |
 | `ProjectFootprintWorktreeHooks` | true | `JCC_PROJECT_FOOTPRINT_WORKTREE_HOOKS` | worktree hooksPath 收敛（默认启用；挂在 ProjectFootprintGuard 下，开启后 WorktreeConfigMiddleware 不再执行 git config core.hooksPath 改写用户仓库共享配置，ADR 0258） |
 | `ProjectFootprintCommitConstraintHiding` | true | `JCC_PROJECT_FOOTPRINT_COMMIT_CONSTRAINT_HIDING` | git_commit 约束回显拦截（默认启用；挂在 ProjectFootprintGuard 下，开启后拒绝把元指令/规则约束写进 commit 消息，FIX021） |
+| `ReviewConvergence` | true | `JCC_REVIEW_CONVERGENCE` | 审核闭环收敛总开关（默认开启；开启后审核发现账本/按类计数/去重/存量分流/增量复审提示/失败轮与返工熔断/严重度与连续 clean round 生效；关闭回退旧单发审查与旧闸门行为，ADR 0261，TASK382） |
+| `ReviewConvergenceWorkflow` | true | `JCC_REVIEW_CONVERGENCE_WORKFLOW` | 审核闭环收敛-单入口工作流子开关（默认开启；挂在 ReviewConvergence 下，开启后 /review 启动审核鱼群工作流 + review_workflow 提示段 + 关键词注入 + 主机阶段门禁；关闭时总开下只做护栏、/review 旧单发，ADR 0261，TASK382） |
 
 ## 安全阈值（thresholds）
 
@@ -126,7 +128,7 @@
 
 ## 可调参数（parameters）
 
-### abstractions（306）
+### abstractions（309）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -304,6 +306,9 @@
 | `ResilientHttpExecutor.DurationMs` | 30000 | `JCC_PARAM_RESILIENT_HTTP_EXECUTOR_DURATION_MS` | ResilientHttpExecutor Duration（时长；默认 30 秒） |
 | `RetryConfig.BaseDelayMs` | 1000 | `JCC_PARAM_RETRY_CONFIG_BASE_DELAY_MS` | RetryConfig BaseDelay（时长；默认 1 秒） |
 | `RetryConfig.MaxDelayMs` | 30000 | `JCC_PARAM_RETRY_CONFIG_MAX_DELAY_MS` | RetryConfig MaxDelay（时长；默认 30 秒） |
+| `ReviewWorkflowSession.CleanRoundsToConverge` | 2 | `JCC_PARAM_REVIEW_WORKFLOW_SESSION_CLEAN_ROUNDS_TO_CONVERGE` | 审核收敛所需连续 clean round 数（默认 2，TASK382）。 |
+| `ReviewWorkflowSession.MaxChurn` | 1 | `JCC_PARAM_REVIEW_WORKFLOW_SESSION_MAX_CHURN` | 审核 churn 上限 — 同一返工项下一轮又出现新类达到该值强制转 7 重新规划（TASK382）。 |
+| `ReviewWorkflowSession.MaxReviewRounds` | 3 | `JCC_PARAM_REVIEW_WORKFLOW_SESSION_MAX_REVIEW_ROUNDS` | 审核失败轮上限 — 达到强制转 7 重新规划（ReviewConvergence 开启时生效，TASK382）。 |
 | `RgCore.BinaryDetectionBufferSize` | 8192 | `JCC_PARAM_RG_CORE_BINARY_DETECTION_BUFFER_SIZE` | BinaryDetectionBufferSize（abstractions） |
 | `RoundGatePolicy.DefaultMaxStopRejections` | 6 | `JCC_PARAM_ROUND_GATE_POLICY_DEFAULT_MAX_STOP_REJECTIONS` | 默认收尾拦截上限 — 防止模型死不调用闸门时无限燃烧 token。 |
 | `RoundGatePolicy.MaxChoiceNumber` | 11 | `JCC_PARAM_ROUND_GATE_POLICY_MAX_CHOICE_NUMBER` | 评审门禁可选编号上限 |

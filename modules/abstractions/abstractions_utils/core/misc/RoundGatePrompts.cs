@@ -182,7 +182,68 @@ public static class RoundGatePrompts {
         if (step.Fuse is { } fuse)
             lines.Add($"⛔ 熔断生效：{fuse.Reason} —— 强制转 {RoundGatePolicy.Describe(fuse.ForcedChoice)}，不得自行绕过。");
 
+        if (step.Review is { } review) {
+            lines.Add($"【审核收敛】失败轮 {review.ReviewRounds}/{ReviewWorkflowSession.MaxReviewRounds}｜连续 clean {review.CleanRounds}/{ReviewWorkflowSession.CleanRoundsToConverge}｜churn {review.ChurnCount}/{ReviewWorkflowSession.MaxChurn}｜重复 {review.FindingRepeats}｜存量 {review.PreExistingCount}｜nit {review.NitCount}");
+            if (review.WorkflowStatus is { Length: > 0 } workflowStatus)
+                lines.Add(review.WorkflowStatus);
+            if (review.LedgerSummary.Length > 0)
+                lines.Add($"账本：{review.LedgerSummary}");
+            if (review.PassRejectReason is { Length: > 0 } rejectReason)
+                lines.Add($"⛔ {rejectReason}");
+        }
+
         return string.Join("\n", lines);
+    }
+
+    /// <summary>
+    /// 审核收敛护栏的调用补充说明 — 仅在 JCC_REVIEW_CONVERGENCE 开启时追加到 choice=3/8/5 的工具结果。
+    /// </summary>
+    public const string ReviewConvergenceAddendum = """
+        【审核收敛参数】审核类调用（3 自验 / 8 返工 / 5 完成）额外约定：
+        - defect_class: 缺陷类列表，形如 "boundary:blocker,doc-typo:nit"（逗号分隔；省略 severity 用 defect_severity，缺省 major）；
+          同轮按类一次修完全类实例，不逐条来回。
+        - finding_origin: introduced（默认，本轮改动引入）| pre_existing（首轮前就存在的存量，单列留档、不阻塞本轮通过）。
+        - defect_severity: blocker | major（默认）| nit。
+        - sources: 发现来源金鱼节点 id（逗号分隔：3 条档如 "correctness,contract"，1 条档 "goldfish"），供账本记录 Sources。
+        - 8 返工必须填 defect_class；3 verdict=fail 必须列清本轮的 defect_class；pass 前须有本轮已完成的审核鱼群且无未关闭 blocker/major。
+        - 5 完成前须连续 2 个 clean round（Converged）；审核失败轮达到 3 或 churn 达到 1 强制转 7 重新规划（或 10 求助）。
+        """;
+
+    /// <summary>
+    /// 构建"8 返工缺少 defect_class"的诱导式报错（JCC_REVIEW_CONVERGENCE 开启时必填）。
+    /// </summary>
+    /// <returns>报错文本。</returns>
+    public static string BuildMissingDefectClassMessage() => $"""
+        {RoundGatePolicy.ToolName} 参数错误: choice=8 回退/修正缺少 defect_class。
+        原因: 返工必须按「类」归并计数（同一类一次修完所有实例）；只写自由文本 subject 无法防换名绕过。
+        必填格式: defect_class="类:severity,类:severity"（severity 可省，缺省用 defect_severity 或 major）。
+        正确写法: {RoundGatePolicy.ToolName}(choice=8, defect_class="boundary:blocker,doc-typo:nit", subject="边界处理", evidence="…")。
+        """;
+
+    /// <summary>
+    /// 构建非法 finding_origin 的报错。
+    /// </summary>
+    /// <param name="raw">收到的非法值。</param>
+    /// <returns>报错文本。</returns>
+    public static string BuildInvalidOriginMessage(string? raw) {
+        var shown = string.IsNullOrWhiteSpace(raw) ? "未提供" : raw;
+        return $"""
+            {RoundGatePolicy.ToolName} 参数错误: finding_origin={shown} 不合法。
+            允许值: introduced（默认，本轮改动引入）/ pre_existing（存量问题，单列留档不阻塞通过）。
+            """;
+    }
+
+    /// <summary>
+    /// 构建非法 defect_severity 的报错。
+    /// </summary>
+    /// <param name="raw">收到的非法值。</param>
+    /// <returns>报错文本。</returns>
+    public static string BuildInvalidSeverityMessage(string? raw) {
+        var shown = string.IsNullOrWhiteSpace(raw) ? "未提供" : raw;
+        return $"""
+            {RoundGatePolicy.ToolName} 参数错误: defect_severity={shown} 不合法。
+            允许值: blocker（阻断）/ major（默认）/ nit（提示，不阻塞 clean round）。
+            """;
     }
 
     /// <summary>

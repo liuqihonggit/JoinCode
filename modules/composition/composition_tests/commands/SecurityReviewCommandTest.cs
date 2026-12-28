@@ -64,7 +64,7 @@ public sealed class SecurityReviewCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("未知参数: bogus。用法: /security-review");
+        output.Should().Contain("未知参数: bogus。用法: /security-review [--fish 3|1]");
         runner.Verify(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
         chat.Verify(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -154,7 +154,7 @@ public sealed class SecurityReviewCommandTest {
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new SecurityReviewCommand();
         cmd.Name.Should().Be("security-review");
-        cmd.Usage.Should().Be("/security-review");
+        cmd.Usage.Should().Be("/security-review [--fish 3|1]");
         cmd.ExposeToMcp.Should().BeTrue();
     }
 }

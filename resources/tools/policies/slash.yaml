@@ -147,9 +147,13 @@ tools:
     parameters:
       pr_number:
         effect: allow
+      fish:
+        effect: allow
   "/security-review":
     effect: ask
-    parameters: []
+    parameters:
+      fish:
+        effect: allow
   "/worktree":
     effect: ask
     parameters:

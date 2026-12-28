@@ -268,11 +268,13 @@ public static class VendorProfileStore {
             EndpointHint = oldEntry?.EndpointHint,
         };
         file.Vendors[vendor] = entry;
+        var profile = ToProfile(vendor, entry);
         await WriteVendorsFileAsync(fs, path, file, cancellationToken).ConfigureAwait(false);
+        await VerifyPersistedProfileAsync(fs, paths, profile, cancellationToken).ConfigureAwait(false);
         if (apiKey.Length > 0) {
-            await ConfigLoader.SaveApiKeyToJccAsync(vendor, apiKey, fs, cancellationToken, logger, paths).ConfigureAwait(false);
+            await SaveApiKeyOrExplainAsync(vendor, apiKey, fs, cancellationToken, logger, paths).ConfigureAwait(false);
         }
-        return ToProfile(vendor, entry);
+        return profile;
     }
 
     /// <summary>移除自定义供应商定义与 auth.yml 中的对应凭据；内置预设不可移除。</summary>
@@ -293,6 +295,7 @@ public static class VendorProfileStore {
         if (!exists || !file.Vendors.Remove(name)) return false;
 
         await WriteVendorsFileAsync(fs, path, file, cancellationToken).ConfigureAwait(false);
+        await VerifyRemovedAsync(fs, paths, name, cancellationToken).ConfigureAwait(false);
         await ConfigLoader.RemoveApiKeyFromJccAsync(name, fs, cancellationToken, paths).ConfigureAwait(false);
         return true;
     }
@@ -403,5 +406,59 @@ public static class VendorProfileStore {
     private static async Task WriteVendorsFileAsync(IFileSystem fs, string path, VendorsFile file, CancellationToken cancellationToken) {
         var json = RelaxedJsonSerializer.SerializeIndented(file, ConfigIndentedJsonContext.Default);
         await ConfigFileFormat.WriteAsync(fs, path, json, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 写后重读自证 — 用生产读路径 <see cref="LoadCustomFromDirectoryAsync"/> 读回刚写的档案，
+    /// 确保「保存成功」等于「下次启动读得回来」（写序列化与读反序列化不对称时当场失败，而不是静默丢档案）。
+    /// </summary>
+    private static async Task VerifyPersistedProfileAsync(
+        IFileSystem fs, AppDataPaths? paths, VendorProfile expected, CancellationToken cancellationToken) {
+        var jccDir = (paths ?? AppDataConstants.Paths).JccDirectory;
+        var persisted = (await LoadCustomFromDirectoryAsync(fs, jccDir, cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault(profile => string.Equals(profile.Vendor, expected.Vendor, StringComparison.OrdinalIgnoreCase));
+        if (persisted is null) {
+            throw new VendorValidationException(
+                $"保存供应商 {expected.Vendor} 后回读 {GetVendorsFilePath(paths)} 找不到该条目：磁盘内容与读回格式不一致，请检查文件是否被其他程序占用或损坏。");
+        }
+        var mismatch = FirstMismatch(expected, persisted);
+        if (mismatch is not null) {
+            throw new VendorValidationException(
+                $"保存供应商 {expected.Vendor} 后回读 {GetVendorsFilePath(paths)} 的 {mismatch} 与写入值不一致：写入未真正生效，请检查磁盘是否可写后重试。");
+        }
+    }
+
+    private static string? FirstMismatch(VendorProfile expected, VendorProfile actual) {
+        if (!string.Equals(expected.DisplayName, actual.DisplayName, StringComparison.Ordinal)) return "display_name";
+        if (!string.Equals(expected.Protocol, actual.Protocol, StringComparison.Ordinal)) return "protocol";
+        if (!string.Equals(expected.ApiKeyEnvVar, actual.ApiKeyEnvVar, StringComparison.Ordinal)) return "api_key_env_var";
+        if (!string.Equals(expected.Endpoint, actual.Endpoint, StringComparison.Ordinal)) return "endpoint";
+        if (!string.Equals(expected.Model, actual.Model, StringComparison.Ordinal)) return "model";
+        if (!string.Equals(expected.Effort, actual.Effort, StringComparison.Ordinal)) return "effort";
+        if (!string.Equals(expected.ModelsEndpoint, actual.ModelsEndpoint, StringComparison.Ordinal)) return "models_endpoint";
+        return null;
+    }
+
+    /// <summary>删除后重读自证 — 回读自定义清单确认该供应商已消失，避免「提示已删、重启还在」。</summary>
+    private static async Task VerifyRemovedAsync(
+        IFileSystem fs, AppDataPaths? paths, string vendor, CancellationToken cancellationToken) {
+        var jccDir = (paths ?? AppDataConstants.Paths).JccDirectory;
+        var stillThere = (await LoadCustomFromDirectoryAsync(fs, jccDir, cancellationToken).ConfigureAwait(false))
+            .Any(profile => string.Equals(profile.Vendor, vendor, StringComparison.OrdinalIgnoreCase));
+        if (stillThere) {
+            throw new VendorValidationException(
+                $"删除供应商 {vendor} 后回读 {GetVendorsFilePath(paths)} 仍存在该条目：删除未真正生效，请检查文件是否被其他程序占用后重试。");
+        }
+    }
+
+    /// <summary>密钥写入失败时补上「档案已保存」的上下文，避免只看到 auth.yml 报错而以为整次保存没发生。</summary>
+    private static async Task SaveApiKeyOrExplainAsync(
+        string vendor, string apiKey, IFileSystem fs, CancellationToken cancellationToken, ILogger? logger, AppDataPaths? paths) {
+        try {
+            await ConfigLoader.SaveApiKeyToJccAsync(vendor, apiKey, fs, cancellationToken, logger, paths).ConfigureAwait(false);
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            throw new VendorValidationException(
+                $"供应商 {vendor} 的定义已写入 vendors.yml，但 API Key 写入 auth.yml 后回读不一致：{ex.Message}", ex);
+        }
     }
 }

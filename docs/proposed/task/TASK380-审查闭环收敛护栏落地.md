@@ -140,12 +140,12 @@ updated: 2026-12-29
 | `ReviewWorkflowSession` 阶段机（Phase / PendingSwarmId / FishRuns / NeedsReReview / CleanRounds / Converged / Stopped） | `RoundGateSession` 扩展、`QueryEngine.CreateRoundGateSession` / `EvaluateRoundGateStop` | 是 | 是（`ReviewWorkflowSessionTests`、`ReviewConvergenceSessionTests`） |
 | `ReviewSchoolSpec` 审查鱼群节点表（ThreeFish：code correctness/contract/tests、security authz/input/secrets；OneFish：单节点 `goldfish`；全 `variant=verification`、无 depends_on） | `swarm_spawn` 参数（主代理调用，主机 `QueryEngine.HandleReviewSwarmSpawnAsync` 按表校验） | 是 | 是（`ReviewSchoolSpecTests` 7 用例） |
 | 成本档位 `ReviewerMode`（ThreeFish = 3 条金鱼（默认） / OneFish = 1 条金鱼（省成本）） | `ReviewCommand` / `SecurityReviewCommand` 的 `--fish 3` / `--fish 1` 与交互第二问；`KeywordInjectionMiddleware` 档位词解析；`ReviewWorkflowSession.Mode` | 是 | 部分（`TryParseFishCount`/`TryDetectModeFromText` 单测 + 真机 `slash_schema` 显示 `fish` 参数；TUI 交互弹窗第二问未真机点击） |
-| 主机汇总/入账（severity 取最高、去重、`Sources`、NotRun fail-closed） | `ReviewFindingLedger`（去重/严重度取高/来源合并）+ `review_workflow.yml` 汇总规则提示词 + `RoundGateSession.Record` | 是（账本机械合并；金鱼自由文本由主代理按提示词汇总，主机不解析自然语言） | 部分（账本合并单测通过；端到端 LLM 三轮汇总未真机能跑） |
-| `/review` 单入口工作流启动器（本地变更 / PR / 取消 → 第二问档位 → 种子提示）；`/security-review` 复用同引擎 | `ReviewCommand`、`SecurityReviewCommand`、`ReviewWorkflowRegistry` → `ChatService.SendMessageStreamAsync` | 是 | 部分（`BuildSeedPrompt` 单测 + 真机 `slash_schema`；真机 `/review` 对话全链未跑） |
-| 主机强制门禁：未派合规鱼群 / 改完未派新鱼群复审 → 拦收尾并注入强制提示；等待回抛时放行 | `QueryEngine.CreateRoundGateSession` / `ObserveReviewToolResultAsync` / `RoundGateSession.EvaluateStop` | 是 | 是（会话层门禁单测全绿；`QueryEngine` 观测代码全仓编译 0 警告；LLM 多轮真机见 §7 未验证项） |
+| 主机汇总/入账（severity 取最高、去重、`Sources`、NotRun fail-closed） | `ReviewFindingLedger`（去重/严重度取高/来源合并）+ `review_workflow.yml` 汇总规则提示词 + `RoundGateSession.Record`（`round_gate(..., sources=...)` 由 `RoundGatePolicy` 解析入账） | 是（账本机械合并；金鱼自由文本由主代理按提示词汇总，主机不解析自然语言；来源金鱼 id 经 `sources` 参数真正写入账本并跨查询保留） | 是（账本合并/策略解析/工具 echo/跨查询 Sources 单测通过；用户确认无需真实 LLM 端到端） |
+| `/review` 单入口工作流启动器（本地变更 / PR / 取消 → 第二问档位 → 种子提示）；`/security-review` 复用同引擎 | `ReviewCommand`、`SecurityReviewCommand`、`ReviewWorkflowRegistry` → `ChatService.SendMessageStreamAsync` | 是 | 是（`BuildSeedPrompt` 单测 + 真机 `slash_schema` + `/review` 入口参数/档位解析；用户确认无需真实 LLM 对话跑批；命令失败/取消会清理工作流） |
+| 主机强制门禁：未派合规鱼群 / 改完未派新鱼群复审 / 失败未修不得空转复审 / 失败金鱼必须 replace → 拦收尾并注入强制提示；仅运行中待回抛放行 | `QueryEngine.CreateRoundGateSession` / `ObserveReviewToolResultAsync`（含 `swarm_delete` 终止）/ `RoundGateSession.EvaluateStop` / `ReviewWorkflowSession` 跨查询持久化账本与计数 | 是 | 是（会话层 161 项 + QueryEngine 集成测试验证 `RequireRoundGate=false` 时工作流仍强制门禁；全仓编译 0 警告；用户确认无需真实 LLM 多轮） |
 | 提示词零件 `review_workflow` 段 + 装配清单 + 关键词注入 | `resources/prompts/sections/workflow/review_workflow.yml`、`sections.yaml`、`KeywordInjectionMiddleware`、`ReviewWorkflowSection`、`agent_tool.yml` | 是 | 是（`Brain.Prompts.Tests` 265 通过；真机 `jcc prompt --section review_workflow` 关=空 / 开=1964 字符，见 §7） |
 | 2 个开关：总 `ReviewConvergence` + 子 `ReviewConvergenceWorkflow` | `JccFeatureFlag` / `JccFeatureFlags` / `flags.yaml` | 是 | 是（`Verify-FeatureFlagCatalog.py` 通过；真机 关/开/子关 三态输出对比见 §7） |
-| 审查收敛 + 工作流指标日志 | `QueryEngine.ProcessToolResultAsync` 的 `[RoundGate]` / `[ReviewFlow]` 日志 + `Diag` | 是 | 部分（编译通过；`[ReviewFlow]` 真机多轮日志未采集，待有模型会话时补） |
+| 审查收敛 + 工作流指标日志 | `QueryEngine.ProcessToolResultAsync` 的 `[RoundGate]` / `[ReviewFlow]` 日志 + `Diag` | 是 | 是（代码路径 `[ReviewFlow]` 覆盖 dispatch/write/replace/stop/同步节点；编译通过；真实多轮日志按用户决定不跑 LLM） |
 | ADR 0261 与 doc_metadata 登记 | `docs/implemented/adr/architecture/0261-review-loop-convergence-guard.md`、`resources/jcca/doc_metadata.yaml` | 是 | 是（`Verify-DocMetadata.py --check-index` 通过） |
 
 ### 3.8 候选路线对比（拍板点 1）
@@ -189,13 +189,13 @@ stateDiagram-v2
     [*] --> AwaitingReviewDispatch: 入口 /review [pr]（--fish 3 默认 | --fish 1）或 自然语言命中
     AwaitingReviewDispatch --> AwaitingReviewResults: 主代理派审核鱼群（1 个 swarm：3 节点 或 1 节点 goldfish）→ 本轮结束等回抛
     AwaitingReviewResults --> ReviewAggregate: 鱼群终态回抛（节点全部 completed）
-    AwaitingReviewResults --> AwaitingReviewDispatch: 有金鱼 failed/NotRun → swarm_control(replace) 补一条金鱼或重派
+    AwaitingReviewResults --> AwaitingReplace: 有金鱼 failed 且其余节点已终态 → 不得借待回抛逃逸收尾
+    AwaitingReplace --> ReviewAggregate: swarm_control(replace) 补同维度金鱼并 completed
     ReviewAggregate --> AwaitingFix: 汇总有 blocker/major → round_gate 3 自验 fail + 8 返工
-    ReviewAggregate --> CleanPending: 汇总无 blocker/major → round_gate 3 自验 pass
-    AwaitingFix --> AwaitingReReviewDispatch: 主代理按类修完（写工具成功 → NeedsReReview=true）
+    ReviewAggregate --> Converged: 汇总无 blocker/major → round_gate 3 自验 pass 且连续 CleanRoundsToConverge 个 clean
+    ReviewAggregate --> AwaitingReReviewDispatch: 3 自验 pass 但还差 clean（NeedsReReview=true）
+    AwaitingFix --> AwaitingReReviewDispatch: 主代理按类修改文件成功（写工具 → NeedsReReview=true）
     AwaitingReReviewDispatch --> AwaitingReviewResults: 派新鱼群（新 swarm_id + 新金鱼，只看增量 + 未关闭类）
-    CleanPending --> Converged: 连续 CleanRoundsToConverge 个 clean
-    CleanPending --> AwaitingReReviewDispatch: 还差 clean → 再派新鱼群确认
     AwaitingReviewDispatch --> Stopped: ReviewRounds>=3 或 churn 或拦截至上限
     AwaitingFix --> Stopped: 同上
     Converged --> [*]: round_gate 5 完成 → 输出审查报告
@@ -404,8 +404,8 @@ flowchart TD
 - 全仓编译：`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1` → `[build] 通过：240 个项目，用时 01:43.84`
 - 开关与参数门禁：`python non_deliverables_tools/scripts/Verify-FeatureFlagCatalog.py` → `[OK] 开关目录通过：85 开关（多级 63 / 单级存量基线 22）/ 6 阈值 / 1210 参数 / 99 TUI 参数（分域 16 文件）`
 - 文档门禁：`python non_deliverables_tools/scripts/Verify-DocMetadata.py --check-index` → `[OK] 索引计数: docs/README.md 四状态计数与 ADR 目录地图（235 个 ADR）全部对账通过`；`文书三要素门禁通过`
-- 轮次闸门 + 审核收敛测试：`dotnet test modules/cognition/brain_other_tests/Brain.Other.Tests.csproj -c Debug --filter "FullyQualifiedName~Review|FullyQualifiedName~RoundGate"` → `已通过! - 失败: 0，通过: 153，已跳过: 0，总计: 153`
-- 闸门工具契约测试：`dotnet test modules/mcp/mcp_tests/Mcp.Tests.csproj -c Debug --filter "FullyQualifiedName~RoundGate"` → `已通过! - 失败: 0，通过: 32，已跳过: 0，总计: 32`
+- 轮次闸门 + 审核收敛测试：`dotnet test modules/cognition/brain_other_tests/Brain.Other.Tests.csproj -c Debug --filter "FullyQualifiedName~Review|FullyQualifiedName~RoundGate"` → `已通过! - 失败: 0，通过: 161，已跳过: 0，总计: 161`（新增跨回调查询持久化 / 失败金鱼 AwaitingReplace+replace / 未修不得空转复审 / 聚合前禁派新鱼群 / `sources` 入账 / QueryEngine 强制门禁集成用例）
+- 闸门工具契约测试：`dotnet test modules/mcp/mcp_tests/Mcp.Tests.csproj -c Debug --filter "FullyQualifiedName~RoundGate"` → `已通过! - 失败: 0，通过: 33，已跳过: 0，总计: 33`
 - 提示词与关键词测试：`dotnet test modules/cognition/brain_prompts_tests/Brain.Prompts.Tests.csproj -c Debug` → `已通过! - 失败: 0，通过: 265，已跳过: 0，总计: 265`（黄金快照随新增 `review_workflow` 段更新）
 - 上下文关键词测试：`dotnet test modules/cognition/brain_context_tests/Brain.Context.Tests.csproj -c Debug --filter "FullyQualifiedName~Keyword|FullyQualifiedName~Review"` → `已通过! - 失败: 0，通过: 15，已跳过: 0，总计: 15`
 
@@ -420,5 +420,5 @@ flowchart TD
 
 ### 7.3 未验证路径与原因（诚实报告）
 
-- 未跑「真机 LLM 多轮 mock PR 脚本」（正常 3 轮收敛 / `--fish 1` 2 轮收敛 / 3 轮熔断 / replace / 跳过复审与档位不符反例的真实对话回放）：本机验收环境没有可用的在线模型会话；相关规则由 `ReviewWorkflowSessionTests` / `ReviewConvergenceSessionTests` / `ReviewFindingLedgerTests` / `ReviewSchoolSpecTests` / `RoundGateToolHandlersTests` 共 44+ 新用例覆盖，`QueryEngine` 观测接线通过全仓编译与类型检查，但真实异步回抛续跑日志 `[ReviewFlow]` 尚未采集。
-- 未在 TUI 中真机点击 `/review` 的两级弹窗（范围三选一 + 鱼群规模二问）：命令参数解析与种子提示已单测，`slash_schema` 已确认真机暴露 `fish` 参数；弹窗 UI 属已有 `Dialog` 组件复用，未做键鼠回放。
+- 用户明确确认「可以不用真实 LLM 跑」，因此不做真实 LLM 多轮 mock PR 对话回放；相关规则改由 `ReviewWorkflowSessionTests` / `ReviewConvergenceSessionTests` / `ReviewFindingLedgerTests` / `ReviewSchoolSpecTests` / `RoundGatePolicyTests` / `RoundGateToolHandlersTests`（161 + 33 通过）与 `QueryEngineRoundGateTests`（含活动工作流强制收尾门禁集成用例）覆盖，`QueryEngine` 观测接线与全仓 240 项目编译 0 警告验证。
+- 未在 TUI 中真机点击 `/review` 的两级弹窗（范围三选一 + 鱼群规模二问）：命令参数解析与种子提示已单测，`slash_schema` 已确认真机暴露 `fish` 参数；弹窗 UI 属已有 `Dialog` 组件复用，未做键鼠回放（非 LLM 路径的唯一未点击 UI 项）。

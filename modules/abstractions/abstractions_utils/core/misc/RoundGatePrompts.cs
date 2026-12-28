@@ -204,6 +204,7 @@ public static class RoundGatePrompts {
           同轮按类一次修完全类实例，不逐条来回。
         - finding_origin: introduced（默认，本轮改动引入）| pre_existing（首轮前就存在的存量，单列留档、不阻塞本轮通过）。
         - defect_severity: blocker | major（默认）| nit。
+        - sources: 发现来源金鱼节点 id（逗号分隔：3 条档如 "correctness,contract"，1 条档 "goldfish"），供账本记录 Sources。
         - 8 返工必须填 defect_class；3 verdict=fail 必须列清本轮的 defect_class；pass 前须有本轮已完成的审核鱼群且无未关闭 blocker/major。
         - 5 完成前须连续 2 个 clean round（Converged）；审核失败轮达到 3 或 churn 达到 1 强制转 7 重新规划（或 10 求助）。
         """;

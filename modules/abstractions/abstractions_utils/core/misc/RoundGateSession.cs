@@ -36,13 +36,13 @@ public sealed class RoundGateSession {
 
     private readonly Dictionary<string, int> _defectReworks = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _defectClassReworks = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ReviewFindingLedger _ledger = new();
+    private readonly ReviewFindingLedger _ledger;
     private readonly bool _reviewConvergenceEnabled;
     private readonly ReviewWorkflowSession? _workflow;
-    private int _reviewAttempts;
-    private int _reviewRounds;
-    private int _cleanRounds;
-    private int _churnCount;
+    private int _localReviewAttempts;
+    private int _localReviewRounds;
+    private int _localCleanRounds;
+    private int _localChurnCount;
     private string? _lastReworkSubject;
     private HashSet<string> _lastReworkedClasses = new(StringComparer.OrdinalIgnoreCase);
     private string? _passRejectReason;
@@ -57,6 +57,7 @@ public sealed class RoundGateSession {
         StrictMode = strictMode;
         _reviewConvergenceEnabled = reviewConvergenceEnabled;
         _workflow = reviewConvergenceEnabled && workflow is not null && JccFeatureFlags.ReviewConvergenceWorkflowEnabled ? workflow : null;
+        _ledger = _workflow?.Ledger ?? new ReviewFindingLedger();
     }
 
     /// <summary>是否严格模式。</summary>
@@ -68,14 +69,14 @@ public sealed class RoundGateSession {
     /// <summary>审核发现账本（收敛护栏开启时持续入账；关闭时为空账本）。</summary>
     public ReviewFindingLedger Ledger => _ledger;
 
-    /// <summary>已计入的失败审核轮数（关闭审核收敛时恒 0）。</summary>
-    public int ReviewRounds => _reviewRounds;
+    /// <summary>已计入的失败审核轮数（关闭审核收敛时恒 0；挂工作流时随工作流跨查询持久化）。</summary>
+    public int ReviewRounds => _workflow?.ReviewRounds ?? _localReviewRounds;
 
-    /// <summary>连续 clean round 数。</summary>
-    public int CleanRounds => _cleanRounds;
+    /// <summary>连续 clean round 数（挂工作流时随工作流跨查询持久化）。</summary>
+    public int CleanRounds => _workflow?.CleanRounds ?? _localCleanRounds;
 
-    /// <summary>churn 次数。</summary>
-    public int ChurnCount => _churnCount;
+    /// <summary>churn 次数（挂工作流时随工作流跨查询持久化）。</summary>
+    public int ChurnCount => _workflow?.ChurnCount ?? _localChurnCount;
 
     /// <summary>审核工作流（未启用/未启动时为 null）。</summary>
     public ReviewWorkflowSession? Workflow => _workflow;
@@ -132,14 +133,14 @@ public sealed class RoundGateSession {
     /// </summary>
     /// <returns>推荐结果。</returns>
     public RoundGateRecommendation Recommend() {
-        if (_reviewConvergenceEnabled && _reviewRounds >= ReviewWorkflowSession.MaxReviewRounds)
+        if (_reviewConvergenceEnabled && ReviewRounds >= ReviewWorkflowSession.MaxReviewRounds)
             return Recommend(RoundGateChoice.Replan,
-                $"审核已失败 {_reviewRounds} 轮（上限 {ReviewWorkflowSession.MaxReviewRounds}）——必须以 7 重新规划",
+                $"审核已失败 {ReviewRounds} 轮（上限 {ReviewWorkflowSession.MaxReviewRounds}）——必须以 7 重新规划",
                 RoundGateChoice.Escalate, RoundGateChoice.Rework);
 
-        if (_reviewConvergenceEnabled && _churnCount >= ReviewWorkflowSession.MaxChurn)
+        if (_reviewConvergenceEnabled && ChurnCount >= ReviewWorkflowSession.MaxChurn)
             return Recommend(RoundGateChoice.Replan,
-                $"审核 churn 已达 {_churnCount}（上限 {ReviewWorkflowSession.MaxChurn}）——重新规划方案",
+                $"审核 churn 已达 {ChurnCount}（上限 {ReviewWorkflowSession.MaxChurn}）——重新规划方案",
                 RoundGateChoice.Escalate, RoundGateChoice.Rework);
 
         if (IdleStreak >= MaxIdleStreak)
@@ -225,9 +226,9 @@ public sealed class RoundGateSession {
     }
 
     private RoundGateReviewSnapshot BuildReviewSnapshot() => new() {
-        ReviewRounds = _reviewRounds,
-        CleanRounds = _cleanRounds,
-        ChurnCount = _churnCount,
+        ReviewRounds = ReviewRounds,
+        CleanRounds = CleanRounds,
+        ChurnCount = ChurnCount,
         FindingRepeats = _ledger.FindingRepeats,
         PreExistingCount = _ledger.PreExistingCount,
         NitCount = _ledger.NitCount,
@@ -248,9 +249,13 @@ public sealed class RoundGateSession {
         if (!required)
             return RoundGateStopVerdict.Allow;
 
-        // 审核鱼群异步回抛：PendingSwarmId 非空时允许结束本轮等待唤醒（formation.yml 禁止 await/poll）
-        if (_workflow is { PendingSwarmId: not null })
+        // 审核鱼群异步回抛：仅「运行中等待回抛」允许结束本轮（formation.yml 禁止 await/poll）；
+        // 有金鱼失败进入 AwaitingReplace 时不得借 PendingSwarmId 逃逸收尾，必须 replace 补齐。
+        if (_workflow is { Phase: ReviewWorkflowPhase.AwaitingReviewResults, PendingSwarmId: not null })
             return RoundGateStopVerdict.Allow;
+        if (_workflow is { IsStopped: false, Phase: ReviewWorkflowPhase.AwaitingReplace } replacing
+            && replacing.TryGetStopBlock(out var replaceBlock))
+            return RoundGateStopVerdict.Block(replaceBlock);
 
         if (LastChoice is not { } recorded) {
             if (_workflow is { IsStopped: false } awaitingWorkflow && awaitingWorkflow.TryGetStopBlock(out var awaitingBlock))
@@ -274,8 +279,9 @@ public sealed class RoundGateSession {
         if (Fuse is { } fuse && recorded != fuse.ForcedChoice)
             return RoundGateStopVerdict.Block($"熔断生效：{fuse.Reason}；必须改选 {RoundGatePolicy.Describe(fuse.ForcedChoice)}。");
 
-        if (recorded == RoundGateChoice.AwaitBackground && _workflow is { IsStopped: false, PendingSwarmId: null } noPending) {
-            if (noPending.TryGetStopBlock(out var awaitBlock))
+        if (recorded == RoundGateChoice.AwaitBackground && _workflow is { IsStopped: false } currentWorkflow
+            && (currentWorkflow.Phase != ReviewWorkflowPhase.AwaitingReviewResults || currentWorkflow.PendingSwarmId is null)) {
+            if (currentWorkflow.TryGetStopBlock(out var awaitBlock))
                 return RoundGateStopVerdict.Block($"6 等候后台被拒：当前没有待回抛的审核鱼群。{awaitBlock}");
         }
 
@@ -335,7 +341,7 @@ public sealed class RoundGateSession {
                 // 4 只是"把 ○ 清单移交用户"，不等于用户已通过；驳回计数留给 4 之后紧跟的 8
                 UserAcceptanceHandedOff = true;
                 if (_reviewConvergenceEnabled)
-                    _ledger.SettleOpen(_reviewAttempts);
+                    _ledger.SettleOpen(CurrentAttempt);
                 break;
 
             case RoundGateChoice.Rework:
@@ -356,8 +362,10 @@ public sealed class RoundGateSession {
                 SelfAcceptFailStreak = 0;
                 UserAcceptanceHandedOff = false;
                 if (_reviewConvergenceEnabled) {
-                    _reviewRounds = 0;
-                    _workflow?.Stop();
+                    if (_workflow is not null)
+                        _workflow.Stop();
+                    else
+                        _localReviewRounds = 0;
                 }
                 break;
 
@@ -373,7 +381,7 @@ public sealed class RoundGateSession {
         if (choice is not (RoundGateChoice.Degrade or RoundGateChoice.Escalate or RoundGateChoice.Abandon or RoundGateChoice.BlockedReport))
             return;
         if (choice == RoundGateChoice.Degrade)
-            _ledger.SettleOpen(_reviewAttempts);
+            _ledger.SettleOpen(CurrentAttempt);
         _workflow?.Stop();
     }
 
@@ -395,20 +403,30 @@ public sealed class RoundGateSession {
         var effectiveEntries = entries;
         if (effectiveEntries.Count == 0)
             effectiveEntries = new List<ReviewDefectEntry> { new("未分类", FindingSeverity.Major) };
-        _reviewAttempts++;
-        var failResult = _ledger.RecordFail(effectiveEntries, origin, invocation.Evidence, _reviewAttempts);
-        if (previous == RoundGateChoice.Rework
-            && string.Equals(NormalizeSubject(invocation.Subject), NormalizeSubject(_lastReworkSubject), StringComparison.OrdinalIgnoreCase)
+        var attempt = NextReviewAttempt();
+        var failResult = _ledger.RecordFail(effectiveEntries, origin, invocation.Evidence, attempt, ParseSources(invocation.Sources));
+        var lastReworkSubject = _workflow?.LastReworkSubject ?? _lastReworkSubject;
+        var lastReworkedClasses = _workflow?.LastReworkedClasses ?? (IReadOnlySet<string>)_lastReworkedClasses;
+        var hasReworkMark = lastReworkSubject is not null || lastReworkedClasses.Count > 0;
+        var afterRework = _workflow is not null || previous == RoundGateChoice.Rework;
+        var subjectMatches = string.IsNullOrWhiteSpace(invocation.Subject)
+            || string.Equals(NormalizeSubject(invocation.Subject), NormalizeSubject(lastReworkSubject), StringComparison.OrdinalIgnoreCase);
+        if (afterRework && hasReworkMark && subjectMatches
             && failResult.HasIntroducedBlocking
-            && failResult.MatchedClasses.Any(c => !_lastReworkedClasses.Contains(c))) {
-            _churnCount++;
-            _workflow?.NotifyChurn();
+            && failResult.MatchedClasses.Any(c => !lastReworkedClasses.Contains(c))) {
+            if (_workflow is not null)
+                _workflow.NotifyChurn();
+            else
+                _localChurnCount++;
         }
+        _workflow?.ClearReworkMark();
         _lastReworkSubject = null;
         _lastReworkedClasses.Clear();
         if (failResult.HasIntroducedBlocking) {
-            _reviewRounds++;
-            _workflow?.NotifyReviewFail();
+            if (_workflow is not null)
+                _workflow.NotifyReviewFail();
+            else
+                _localReviewRounds++;
         }
         SelfAcceptPassed = false;
         SelfAcceptFailStreak++;
@@ -417,19 +435,17 @@ public sealed class RoundGateSession {
 
     private void ApplyReviewSelfAcceptPass(
         RoundGateInvocation invocation, IReadOnlyList<ReviewDefectEntry> entries, FindingOrigin origin) {
-        _reviewAttempts++;
+        var attempt = NextReviewAttempt();
         string? reject = null;
         if (entries.Count > 0) {
-            var passEntries = _ledger.RecordFail(entries, origin, invocation.Evidence, _reviewAttempts);
+            var passEntries = _ledger.RecordFail(entries, origin, invocation.Evidence, attempt, ParseSources(invocation.Sources));
             if (passEntries.HasIntroducedBlocking)
                 reject = $"3 自验 pass 被拒：本轮同时列出了未关闭的 blocker/major；pass 只能不带阻塞项或只列 nit/存量。";
         }
         if (reject is null && _workflow is { } workflow) {
-            var decision = workflow.EvaluateSelfAcceptPass(_ledger);
+            var decision = workflow.EvaluateSelfAcceptPass();
             if (!decision.Allowed)
                 reject = decision.Reason;
-            else
-                _cleanRounds = workflow.CleanRounds;
         }
         if (reject is not null) {
             SelfAcceptPassed = false;
@@ -438,12 +454,12 @@ public sealed class RoundGateSession {
             return;
         }
 
-        _ledger.MarkPassed(_reviewAttempts);
+        _ledger.MarkPassed(CurrentAttempt);
         SelfAcceptPassed = true;
         SelfAcceptFailStreak = 0;
         UserRejectStreak = 0;
         if (_workflow is null)
-            _cleanRounds++;
+            _localCleanRounds++;
     }
 
     private void ApplyReviewRework(RoundGateInvocation invocation) {
@@ -453,11 +469,17 @@ public sealed class RoundGateSession {
             classes.Add(invocation.Subject.Trim());
         if (classes.Count == 0)
             classes.Add("未分类");
+        var attempt = _workflow?.ReviewAttempts ?? _localReviewAttempts;
+        if (attempt == 0)
+            attempt = NextReviewAttempt();
         _lastReworkSubject = string.IsNullOrWhiteSpace(invocation.Subject) ? classes[0] : invocation.Subject;
         _lastReworkedClasses = new HashSet<string>(classes, StringComparer.OrdinalIgnoreCase);
-        _ledger.RecordRework(classes, _reviewAttempts);
-        foreach (var className in classes) {
-            _defectClassReworks[className] = (_defectClassReworks.TryGetValue(className, out var count) ? count : 0) + 1;
+        _ledger.RecordRework(classes, attempt);
+        if (_workflow is not null) {
+            _workflow.RecordRework(invocation.Subject, classes);
+        } else {
+            foreach (var className in classes)
+                _defectClassReworks[className] = (_defectClassReworks.TryGetValue(className, out var count) ? count : 0) + 1;
         }
         _workflow?.NotifyRework();
     }
@@ -483,17 +505,19 @@ public sealed class RoundGateSession {
                 $"重规划已 {ReplanCount} 次（上限 {MaxReplans}）— 方案层面需要外部输入");
 
         if (_reviewConvergenceEnabled) {
-            if (_reviewRounds >= ReviewWorkflowSession.MaxReviewRounds)
+            if (ReviewRounds >= ReviewWorkflowSession.MaxReviewRounds)
                 return FuseTo(RoundGateChoice.Replan,
-                    $"审核失败轮已达 {_reviewRounds}（上限 {ReviewWorkflowSession.MaxReviewRounds}）— 强制重新规划");
+                    $"审核失败轮已达 {ReviewRounds}（上限 {ReviewWorkflowSession.MaxReviewRounds}）— 强制重新规划");
 
-            if (_churnCount >= ReviewWorkflowSession.MaxChurn)
+            if (ChurnCount >= ReviewWorkflowSession.MaxChurn)
                 return FuseTo(RoundGateChoice.Replan,
-                    $"审核 churn 已达 {_churnCount}（上限 {ReviewWorkflowSession.MaxChurn}）— 同一返工项又出现新类，强制重新规划");
+                    $"审核 churn 已达 {ChurnCount}（上限 {ReviewWorkflowSession.MaxChurn}）— 同一返工项又出现新类，强制重新规划");
 
-            var maxClassReworks = 0;
-            foreach (var count in _defectClassReworks.Values)
-                maxClassReworks = Math.Max(maxClassReworks, count);
+            var maxClassReworks = _workflow?.MaxClassReworkCount() ?? 0;
+            if (_workflow is null) {
+                foreach (var count in _defectClassReworks.Values)
+                    maxClassReworks = Math.Max(maxClassReworks, count);
+            }
             if (maxClassReworks > MaxDefectReworks)
                 return FuseTo(RoundGateChoice.Replan,
                     $"同类缺陷已返工 {maxClassReworks} 次（上限 {MaxDefectReworks}）— 怀疑方案本身有问题");
@@ -530,6 +554,17 @@ public sealed class RoundGateSession {
         Reason = reason,
         Alternatives = [firstAlternative, secondAlternative],
     };
+
+    private int CurrentAttempt => _workflow?.ReviewAttempts ?? _localReviewAttempts;
+
+    private int NextReviewAttempt() => _workflow?.NextReviewAttempt() ?? ++_localReviewAttempts;
+
+    private static string[]? ParseSources(string? raw) {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+        var sources = raw.Split([',', '，'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return sources.Length == 0 ? null : sources;
+    }
 
     private static string NormalizeSubject(string? subject) =>
         string.IsNullOrWhiteSpace(subject) ? DefaultSubject : subject.Trim();

@@ -23,13 +23,14 @@ public sealed class ReviewConvergenceSessionTests {
     private static RoundGateInvocation Invoke(
         RoundGateChoice choice, RoundGateVerdict verdict = RoundGateVerdict.None,
         string? defectClass = null, string? evidence = null, string? subject = null,
-        FindingOrigin? origin = null) => new() {
+        FindingOrigin? origin = null, string? sources = null) => new() {
         Choice = choice,
         Verdict = verdict,
         DefectClass = defectClass,
         Evidence = evidence ?? "本轮有可验证证据",
         Subject = subject,
         FindingOrigin = origin,
+        Sources = sources,
     };
 
     [Fact]
@@ -45,9 +46,11 @@ public sealed class ReviewConvergenceSessionTests {
         session.EvaluateStop(required: true).Allowed.Should().BeFalse();
 
         session.Record(Invoke(RoundGateChoice.Rework, defectClass: "boundary:blocker", subject: "边界处理"));
+        workflow.ValidateAndAcceptDispatch("swarm-skip-fix", CodeThreeNodes(), false).Accepted.Should().BeFalse("失败后未写文件不得空转复审");
         session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Pass));
         session.SelfAcceptPassed.Should().BeFalse("没派新鱼群复审不得 pass");
 
+        workflow.ObserveWrite().Should().BeTrue();
         CompleteRound(workflow, "swarm-2");
         session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Pass));
         session.SelfAcceptPassed.Should().BeTrue();
@@ -78,6 +81,7 @@ public sealed class ReviewConvergenceSessionTests {
         CompleteRound(workflow, "swarm-1");
         session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker"));
         session.Record(Invoke(RoundGateChoice.Rework, defectClass: "boundary:blocker", subject: "边界"));
+        workflow.ObserveWrite();
         CompleteRound(workflow, "swarm-2");
 
         var churnStep = session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker,cache-leak:major", subject: "边界"));
@@ -124,11 +128,81 @@ public sealed class ReviewConvergenceSessionTests {
         session.Record(Invoke(RoundGateChoice.Rework, defectClass: "boundary:blocker", subject: "边界"));
 
         session.SelfAcceptFailStreak.Should().Be(1);
+        workflow.ObserveWrite();
         CompleteRound(workflow, "swarm-2");
         session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Pass));
         session.SelfAcceptPassed.Should().BeTrue();
         workflow.CleanRounds.Should().Be(1);
         session.Record(Invoke(RoundGateChoice.Done));
         session.EvaluateStop(required: true).Allowed.Should().BeFalse("连续 clean 未到 2 不得完成");
+    }
+
+    [Fact]
+    public void ThreeFailRounds_SpreadAcrossCallbackQueries_StillFusesToReplan() {
+        var workflow = new ReviewWorkflowSession(ReviewStandard.Code, ReviewerMode.ThreeFish);
+
+        CompleteRound(workflow, "swarm-q1");
+        var first = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
+        first.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker")).Review!.ReviewRounds.Should().Be(1);
+
+        workflow.ObserveWrite();
+        CompleteRound(workflow, "swarm-q2");
+        var second = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
+        second.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker")).Review!.ReviewRounds.Should().Be(2);
+
+        workflow.ObserveWrite();
+        CompleteRound(workflow, "swarm-q3");
+        var third = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
+        var step = third.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker"));
+
+        step.Review!.ReviewRounds.Should().Be(3, "回调唤醒新查询后账本与失败轮必须跨查询保留");
+        step.Fuse.Should().NotBeNull();
+        step.Fuse!.ForcedChoice.Should().Be(RoundGateChoice.Replan);
+        third.Ledger.Count.Should().Be(1, "跨查询共享同一份审核发现账本");
+        third.Ledger.Findings.Single().FirstRound.Should().Be(1);
+    }
+
+    [Fact]
+    public void Churn_AcrossCallbackQueries_WithOmittedSubject_StillFuses() {
+        var workflow = new ReviewWorkflowSession(ReviewStandard.Code, ReviewerMode.ThreeFish);
+        CompleteRound(workflow, "swarm-c1");
+        var first = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
+        first.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker", subject: "边界处理"));
+        first.Record(Invoke(RoundGateChoice.Rework, defectClass: "boundary:blocker", subject: "边界处理"));
+        workflow.ObserveWrite();
+
+        CompleteRound(workflow, "swarm-c2");
+        var second = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
+        var churnStep = second.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker,cache-leak:major"));
+
+        churnStep.Review!.ChurnCount.Should().Be(1, "未重复填 subject 也不应漏判 churn");
+        churnStep.Fuse.Should().NotBeNull();
+        churnStep.Fuse!.ForcedChoice.Should().Be(RoundGateChoice.Replan);
+    }
+
+    [Fact]
+    public void SameClassReworkOverLimit_AcrossCallbackQueries_FusesToReplan() {
+        var workflow = new ReviewWorkflowSession(ReviewStandard.Code, ReviewerMode.ThreeFish);
+        var first = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
+        first.Record(Invoke(RoundGateChoice.Rework, defectClass: "boundary:blocker", subject: "边界")).Fuse.Should().BeNull();
+        var second = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
+        second.Record(Invoke(RoundGateChoice.Rework, defectClass: "boundary:blocker", subject: "边界")).Fuse.Should().BeNull();
+        var third = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
+        var step = third.Record(Invoke(RoundGateChoice.Rework, defectClass: "boundary:blocker", subject: "边界"));
+
+        workflow.MaxClassReworkCount().Should().Be(3);
+        step.Fuse.Should().NotBeNull();
+        step.Fuse!.ForcedChoice.Should().Be(RoundGateChoice.Replan);
+    }
+
+    [Fact]
+    public void RoundGateSources_AreRecordedOnLedgerFinding() {
+        var workflow = new ReviewWorkflowSession(ReviewStandard.Code, ReviewerMode.ThreeFish);
+        var session = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
+        CompleteRound(workflow, "swarm-src");
+
+        session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker", sources: "correctness, contract"));
+
+        session.Ledger.Findings.Single().Sources.Should().Equal("correctness", "contract");
     }
 }

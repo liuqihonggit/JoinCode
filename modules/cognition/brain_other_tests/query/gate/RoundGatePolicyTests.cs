@@ -129,6 +129,21 @@ public sealed class RoundGatePolicyTests {
     }
 
     [Fact]
+    public void TryReadInvocation_ReadsDefectClassOriginSeverityAndSources() {
+        using var document = JsonDocument.Parse(
+            """{"choice":3,"verdict":"fail","defect_class":"boundary:blocker","finding_origin":"pre_existing","defect_severity":"nit","sources":"correctness,contract"}""");
+        var arguments = new Dictionary<string, JsonElement>();
+        foreach (var property in document.RootElement.EnumerateObject())
+            arguments[property.Name] = property.Value.Clone();
+
+        RoundGatePolicy.TryReadInvocation("ROUND_GATE", arguments, rawArguments: null, out var invocation).Should().BeTrue();
+        invocation.DefectClass.Should().Be("boundary:blocker");
+        invocation.FindingOrigin.Should().Be(FindingOrigin.PreExisting);
+        invocation.DefectSeverity.Should().Be(FindingSeverity.Nit);
+        invocation.Sources.Should().Be("correctness,contract");
+    }
+
+    [Fact]
     public void TryReadChoice_FallsBackToRawArgumentsWhenParsedDictionaryMissing() {
         RoundGatePolicy.TryReadChoice("round_gate", null, """{"choice":"user_accept"}""", out var choice).Should().BeTrue();
         choice.Should().Be(RoundGateChoice.UserAccept);

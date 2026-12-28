@@ -479,8 +479,8 @@ Subagent对于并行化独立查询或保护主上下文窗口免受过多结果
 1. 只读读取目标 diff（`gh pr view/diff <n>` 或 `git diff` / `git diff --cached`），不改文件。
 2. 调用一次 `swarm_spawn` 提交 1 个审核鱼群：`nodes` 严格按当前档位（3 条或 1 条），每个节点 `variant: "verification"`、无 `depends_on`（并行）、无 `allowed_paths`、`constraints` 写明只读；鱼群级 `boundaries.allowed_paths` 留空。每个金鱼只看审查包（diff + 需求/验收条目），不带主代理对话历史。
 3. 提交被接受后立即结束本轮等回抛；禁止 `swarm_wait` 轮询 / await / 重复提交。回抛前主机允许收尾。
-4. 回抛后先汇总：按「类 + 文件:行」去重、严重度取最高（blocker / major / nit）、来源合并到 `Sources`（3 条档记金鱼 id，1 条档记 `goldfish`）；`correctness` / `goldfish` 先写「我的理解：目标 + 改动摘要（≤5 行）」再列 findings。无任何阻塞时 verdict=pass。
-5. 立即调用 `round_gate(choice=3, verdict=fail|pass, defect_class="类:severity,类:severity", evidence="…")` 入账；有 blocker / major → 先 `round_gate(choice=3, verdict=fail, defect_class=…)` 再 `round_gate(choice=8, defect_class=…, subject=…)` 按类返工（同一类一次修完所有实例，不逐条来回）。
+4. 回抛后先汇总：按「类 + 文件:行」去重、严重度取最高（blocker / major / nit）、来源合并到 `Sources`（3 条档记金鱼 id，1 条档记 `goldfish`），调用 round_gate 时一并传 `sources="correctness,contract"` / `sources="goldfish"`；`correctness` / `goldfish` 先写「我的理解：目标 + 改动摘要（≤5 行）」再列 findings。无任何阻塞时 verdict=pass。
+5. 立即调用 `round_gate(choice=3, verdict=fail|pass, defect_class="类:severity,类:severity", sources="correctness,contract", evidence="…")` 入账；有 blocker / major → 先 `round_gate(choice=3, verdict=fail, defect_class=…, sources=…)` 再 `round_gate(choice=8, defect_class=…, subject=…)` 按类返工（同一类一次修完所有实例，不逐条来回）。
 6. 修改文件后必须重新派审：使用**新 swarm_id + 新金鱼**（不复用上一轮），审查包只给新增 diff + 未关闭类 + 上轮已修类。
 7. 连续 2 个 clean round（无未关闭 blocker / major、本轮代码未再改、本轮鱼群全部 completed）才收敛；收敛前 `3 verdict=pass` 会被拒。失败轮达到 3、churn 达到 1 或同类返工超过 2 次，主机强制熔断转 `7 重新规划`（或 `10 求助`）。
 
@@ -1486,8 +1486,8 @@ JoinCode 版本: 1.2.3
 1. 只读读取目标 diff（`gh pr view/diff <n>` 或 `git diff` / `git diff --cached`），不改文件。
 2. 调用一次 `swarm_spawn` 提交 1 个审核鱼群：`nodes` 严格按当前档位（3 条或 1 条），每个节点 `variant: "verification"`、无 `depends_on`（并行）、无 `allowed_paths`、`constraints` 写明只读；鱼群级 `boundaries.allowed_paths` 留空。每个金鱼只看审查包（diff + 需求/验收条目），不带主代理对话历史。
 3. 提交被接受后立即结束本轮等回抛；禁止 `swarm_wait` 轮询 / await / 重复提交。回抛前主机允许收尾。
-4. 回抛后先汇总：按「类 + 文件:行」去重、严重度取最高（blocker / major / nit）、来源合并到 `Sources`（3 条档记金鱼 id，1 条档记 `goldfish`）；`correctness` / `goldfish` 先写「我的理解：目标 + 改动摘要（≤5 行）」再列 findings。无任何阻塞时 verdict=pass。
-5. 立即调用 `round_gate(choice=3, verdict=fail|pass, defect_class="类:severity,类:severity", evidence="…")` 入账；有 blocker / major → 先 `round_gate(choice=3, verdict=fail, defect_class=…)` 再 `round_gate(choice=8, defect_class=…, subject=…)` 按类返工（同一类一次修完所有实例，不逐条来回）。
+4. 回抛后先汇总：按「类 + 文件:行」去重、严重度取最高（blocker / major / nit）、来源合并到 `Sources`（3 条档记金鱼 id，1 条档记 `goldfish`），调用 round_gate 时一并传 `sources="correctness,contract"` / `sources="goldfish"`；`correctness` / `goldfish` 先写「我的理解：目标 + 改动摘要（≤5 行）」再列 findings。无任何阻塞时 verdict=pass。
+5. 立即调用 `round_gate(choice=3, verdict=fail|pass, defect_class="类:severity,类:severity", sources="correctness,contract", evidence="…")` 入账；有 blocker / major → 先 `round_gate(choice=3, verdict=fail, defect_class=…, sources=…)` 再 `round_gate(choice=8, defect_class=…, subject=…)` 按类返工（同一类一次修完所有实例，不逐条来回）。
 6. 修改文件后必须重新派审：使用**新 swarm_id + 新金鱼**（不复用上一轮），审查包只给新增 diff + 未关闭类 + 上轮已修类。
 7. 连续 2 个 clean round（无未关闭 blocker / major、本轮代码未再改、本轮鱼群全部 completed）才收敛；收敛前 `3 verdict=pass` 会被拒。失败轮达到 3、churn 达到 1 或同类返工超过 2 次，主机强制熔断转 `7 重新规划`（或 `10 求助`）。
 
@@ -1968,8 +1968,8 @@ AB实验→AB二值开关→真机开验收→真机关验收→提供消融证�
 1. 只读读取目标 diff（`gh pr view/diff <n>` 或 `git diff` / `git diff --cached`），不改文件。
 2. 调用一次 `swarm_spawn` 提交 1 个审核鱼群：`nodes` 严格按当前档位（3 条或 1 条），每个节点 `variant: "verification"`、无 `depends_on`（并行）、无 `allowed_paths`、`constraints` 写明只读；鱼群级 `boundaries.allowed_paths` 留空。每个金鱼只看审查包（diff + 需求/验收条目），不带主代理对话历史。
 3. 提交被接受后立即结束本轮等回抛；禁止 `swarm_wait` 轮询 / await / 重复提交。回抛前主机允许收尾。
-4. 回抛后先汇总：按「类 + 文件:行」去重、严重度取最高（blocker / major / nit）、来源合并到 `Sources`（3 条档记金鱼 id，1 条档记 `goldfish`）；`correctness` / `goldfish` 先写「我的理解：目标 + 改动摘要（≤5 行）」再列 findings。无任何阻塞时 verdict=pass。
-5. 立即调用 `round_gate(choice=3, verdict=fail|pass, defect_class="类:severity,类:severity", evidence="…")` 入账；有 blocker / major → 先 `round_gate(choice=3, verdict=fail, defect_class=…)` 再 `round_gate(choice=8, defect_class=…, subject=…)` 按类返工（同一类一次修完所有实例，不逐条来回）。
+4. 回抛后先汇总：按「类 + 文件:行」去重、严重度取最高（blocker / major / nit）、来源合并到 `Sources`（3 条档记金鱼 id，1 条档记 `goldfish`），调用 round_gate 时一并传 `sources="correctness,contract"` / `sources="goldfish"`；`correctness` / `goldfish` 先写「我的理解：目标 + 改动摘要（≤5 行）」再列 findings。无任何阻塞时 verdict=pass。
+5. 立即调用 `round_gate(choice=3, verdict=fail|pass, defect_class="类:severity,类:severity", sources="correctness,contract", evidence="…")` 入账；有 blocker / major → 先 `round_gate(choice=3, verdict=fail, defect_class=…, sources=…)` 再 `round_gate(choice=8, defect_class=…, subject=…)` 按类返工（同一类一次修完所有实例，不逐条来回）。
 6. 修改文件后必须重新派审：使用**新 swarm_id + 新金鱼**（不复用上一轮），审查包只给新增 diff + 未关闭类 + 上轮已修类。
 7. 连续 2 个 clean round（无未关闭 blocker / major、本轮代码未再改、本轮鱼群全部 completed）才收敛；收敛前 `3 verdict=pass` 会被拒。失败轮达到 3、churn 达到 1 或同类返工超过 2 次，主机强制熔断转 `7 重新规划`（或 `10 求助`）。
 

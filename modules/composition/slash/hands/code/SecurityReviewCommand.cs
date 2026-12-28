@@ -6,7 +6,7 @@ namespace JoinCode.ChatCommands;
 [ChatCommand(Name = ChatCommandNameEnumConstants.SecurityReview, Description = "对当前分支变更进行安全审查", Usage = "/security-review [--fish 3|1]", Category = ChatCommandCategory.Code, ExposeToMcp = true)]
 [ChatCommandArg("fish", Type = "string", Description = "鱼群规模档位：3（默认，三条金鱼）/ 1（一条金鱼省成本）")]
 public sealed class SecurityReviewCommand : ChatCommandBase {
-        /// <summary>
+    /// <summary>
     /// 异步执行 /security-review 命令，对当前分支变更进行安全审查
     /// </summary>
     /// <param name="context">命令执行上下文</param>
@@ -42,6 +42,7 @@ public sealed class SecurityReviewCommand : ChatCommandBase {
         }
 
         var mode = explicitMode ?? ReviewerMode.ThreeFish;
+        WriteFishEnvironmentNotice();
         var prompt = ReviewWorkflowRegistry.IsWorkflowEnabled
             ? BuildWorkflowPrompt(context, mode, gitStatus, gitDiffNames, gitLog, gitDiff)
             : BuildSecurityReviewPrompt(gitStatus, gitDiffNames, gitLog, gitDiff);
@@ -49,6 +50,14 @@ public sealed class SecurityReviewCommand : ChatCommandBase {
 
         Diag.WriteLifecycle("[DIAG-SEC-REVIEW] ExecuteAsync returning Continue");
         return ChatCommandResult.Continue();
+    }
+
+    private static void WriteFishEnvironmentNotice() {
+        if (!ReviewWorkflowRegistry.IsWorkflowEnabled)
+            return;
+        if (JccFeatureFlags.SwarmFormationEnabled && !JccFeatureFlags.SwarmFormationShadowEnabled)
+            return;
+        TerminalHelper.WriteLine($"{TerminalColors.Warning}提示：鱼群环境未启用（SwarmFormation 关闭或处于 shadow），本轮将降级为单条金鱼（agent verification），不并行跑鱼群。{AnsiStyleEnumConstants.Reset}");
     }
 
     private static async Task<(string GitStatus, string GitDiffNames, string GitLog, string GitDiff)> CollectGitContextAsync(ChatCommandContext context, IFileSystem fs, IGitCommandRunner gitRunner) {
@@ -84,12 +93,14 @@ public sealed class SecurityReviewCommand : ChatCommandBase {
             var result = await context.GetCommandServices().ChatService.SendMessageAsync(prompt, context.CancellationToken).ConfigureAwait(false);
             Diag.WriteLifecycle($"[DIAG-SEC-REVIEW] SendMessageAsync end, resultLen={result.Length}");
             if (ChatCommandBase.IsEmptyResponseFallback(result)) {
+                ReviewWorkflowRegistry.Clear(context.SessionId);
                 // 与 /insights 对齐：通用兜底不是审查结论，必须告诉用户是模型/网络不可用。
                 TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成安全审查（模型或网络不可用）；请用 /status 检查模型与凭据后重试{AnsiStyleEnumConstants.Reset}");
             } else {
                 TerminalHelper.WriteLine(result);
             }
         } catch (Exception ex) {
+            ReviewWorkflowRegistry.Clear(context.SessionId);
             Diag.WriteLifecycle($"[DIAG-SEC-REVIEW] SendMessageAsync EXCEPTION: {ex.GetType().Name}: {ex.Message}");
             ChatCommandBase.HandleError("安全审查", ex);
         }

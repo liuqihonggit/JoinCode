@@ -43,13 +43,14 @@ public class RoundGateToolHandlers {
     /// <param name="defectClass">缺陷类列表，如 <c>boundary:blocker,doc-typo:nit</c>（JCC_REVIEW_CONVERGENCE 开启时 8 返工必填）。</param>
     /// <param name="findingOrigin">发现来源：introduced（默认）/ pre_existing（存量留档，不阻塞通过）。</param>
     /// <param name="defectSeverity">缺省严重度：blocker / major（缺省）/ nit。</param>
+    /// <param name="sources">发现来源金鱼节点 id（逗号分隔，如 correctness,contract 或 goldfish）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>对应选项的工作流提示词；非法选项/非法结论返回带允许值与正确写法的报错。</returns>
     [McpTool(SystemToolNameEnumConstants.RoundGate,
         "Mandatory round gate at turn end. Pick the next step: 1=continue, 2=next TODO, 3=self-accept (needs verdict), " +
         "4=user accept, 5=done (needs a passed 3), 6=await background, 7=replan, 8=rework, 9=degrade, 10=escalate, " +
         "11=abandon (needs note + a recorded fail), 0=blocked. " +
-        "When JCC_REVIEW_CONVERGENCE is on: 3/8/5 also accept defect_class, finding_origin, defect_severity; 8 requires defect_class. " +
+        "When JCC_REVIEW_CONVERGENCE is on: 3/8/5 also accept defect_class, finding_origin, defect_severity, sources; 8 requires defect_class. " +
         "Only 4/5/6/9/10/11/0 can end the turn. The chosen option's prompt is injected into the result (no other option is preloaded).",
         MessageRoleEnumConstants.System)]
     public async Task<ToolResult> RoundGateAsync(
@@ -61,6 +62,7 @@ public class RoundGateToolHandlers {
         [McpToolParameter("Defect classes like boundary:blocker,doc-typo:nit (required for choice=8 when JCC_REVIEW_CONVERGENCE is on; optional for choice=3/5)", Required = false)] string? defectClass = null,
         [McpToolParameter("Finding origin: introduced (default) or pre_existing (optional)", Required = false)] string? findingOrigin = null,
         [McpToolParameter("Default severity for defect_class entries: blocker|major|nit (default major)", Required = false)] string? defectSeverity = null,
+        [McpToolParameter("Source goldfish node ids (comma-separated, e.g. correctness,contract or goldfish; optional)", Required = false)] string? sources = null,
         CancellationToken cancellationToken = default) {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -78,9 +80,9 @@ public class RoundGateToolHandlers {
             text = $"{text}\n\n{RoundGatePrompts.ReviewConvergenceAddendum}";
 
         text = AppendInvocationEcho(text, note, evidence, subject, checkedArgs.Verdict, checkedArgs.AwaitCheck?.Matched,
-            defectClass, findingOrigin, defectSeverity);
-        _logger?.LogInformation("[RoundGate] choice={Choice} verdict={Verdict} subject={Subject} defect_class={DefectClass} origin={Origin} severity={Severity} evidence={HasEvidence}",
-            choice, checkedArgs.Verdict.ToValue(), subject ?? "-", defectClass ?? "-", findingOrigin ?? "-", defectSeverity ?? "-",
+            defectClass, findingOrigin, defectSeverity, sources);
+        _logger?.LogInformation("[RoundGate] choice={Choice} verdict={Verdict} subject={Subject} defect_class={DefectClass} origin={Origin} severity={Severity} sources={Sources} evidence={HasEvidence}",
+            choice, checkedArgs.Verdict.ToValue(), subject ?? "-", defectClass ?? "-", findingOrigin ?? "-", defectSeverity ?? "-", sources ?? "-",
             string.IsNullOrWhiteSpace(evidence) ? "no" : "yes");
         return ToolResultBuilder.Success().WithText(text).Build();
     }
@@ -148,7 +150,7 @@ public class RoundGateToolHandlers {
     private static string AppendInvocationEcho(
         string text, string? note, string? evidence, string? subject, RoundGateVerdict verdict,
         IReadOnlyList<RunningHandle>? awaiting = null, string? defectClass = null,
-        string? findingOrigin = null, string? defectSeverity = null) {
+        string? findingOrigin = null, string? defectSeverity = null, string? sources = null) {
         var lines = new List<string>();
         if (!string.IsNullOrWhiteSpace(note))
             lines.Add($"（你的下一步说明：{note}）");
@@ -164,6 +166,8 @@ public class RoundGateToolHandlers {
             lines.Add($"（发现来源：{findingOrigin}）");
         if (!string.IsNullOrWhiteSpace(defectSeverity))
             lines.Add($"（缺省严重度：{defectSeverity}）");
+        if (!string.IsNullOrWhiteSpace(sources))
+            lines.Add($"（来源金鱼：{sources}）");
         if (awaiting is { Count: > 0 })
             lines.Add($"（本轮挂起：{FormatAwaiting(awaiting)}）");
 

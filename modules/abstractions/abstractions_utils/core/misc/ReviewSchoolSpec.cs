@@ -221,7 +221,7 @@ public static class ReviewSchoolSpec {
             [审核工作流] 请按 review_workflow 流程审核：{scopeDescription}。
             审核标准：{standardLabel}；鱼群规模：{DisplayMode(mode)}（{ModeToken(mode)}，一轮内固定）。
             立即动作：读取目标 diff（只读）→ 调用 swarm_spawn 提交 1 个审核鱼群，nodes 必须恰好为 {nodes}，全部 variant="verification"、无 depends_on、无 allowed_paths → 提交后结束本轮等回抛（禁止 await/poll，禁止用单发 agent 或同上下文自审顶替）。
-            回抛后：汇总并入账 round_gate(choice=3, verdict=..., defect_class=...)；有 blocker/major 按类修 → 新 swarm_id + 新金鱼复审；连续 {ReviewWorkflowSession.CleanRoundsToConverge} 个 clean round 才可选 5 完成；失败轮达到 {ReviewWorkflowSession.MaxReviewRounds} 或 churn 达到 {ReviewWorkflowSession.MaxChurn} 必须转 7 重新规划。
+            回抛后：汇总并入账 round_gate(choice=3, verdict=..., defect_class=..., sources=...)；有 blocker/major 按类修 → 新 swarm_id + 新金鱼复审；连续 {ReviewWorkflowSession.CleanRoundsToConverge} 个 clean round 才可选 5 完成；失败轮达到 {ReviewWorkflowSession.MaxReviewRounds} 或 churn 达到 {ReviewWorkflowSession.MaxChurn} 必须转 7 重新规划。
             """;
     }
 }

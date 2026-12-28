@@ -126,6 +126,28 @@ public sealed class QueryEngineRoundGateTests {
     }
 
     [Fact]
+    public async Task ActiveReviewWorkflow_ForcesGateEvenWhenOptionFalse_AndBlocksUnstartedReview() {
+        using var env = EnvVarScope.Set(JccEnvVar.RoundGateMaxReject.ToValue(), "2");
+        var sessionId = SessionId.From("review-wf-engine-test");
+        ReviewWorkflowRegistry.Clear(sessionId);
+        ReviewWorkflowRegistry.Start(sessionId, ReviewStandard.Code, ReviewerMode.ThreeFish);
+        try {
+            var (engine, queryService, _) = CreateEngine();
+            var history = new MessageList();
+            queryService.Enqueue(Text("审完了，直接收尾"));
+            queryService.Enqueue(Text("补派审核鱼群后再收尾"));
+
+            var chunks = await RunAsync(engine, history, new QueryOptions { RequireRoundGate = false, SessionId = sessionId }).ConfigureAwait(true);
+
+            chunks.Should().Contain(c => c.Type == AgentStreamChunkType.Complete);
+            history.Should().Contain(m => m.Content != null && m.Content.Contains("还没派审核鱼群"),
+                "工作流激活时即使 RequireRoundGate=false 也必须由主机强制收尾门禁制动");
+        } finally {
+            ReviewWorkflowRegistry.Clear(sessionId);
+        }
+    }
+
+    [Fact]
     public async Task GateDisabled_StopsImmediately() {
         var (engine, queryService, registry) = CreateEngine();
         var history = new MessageList();

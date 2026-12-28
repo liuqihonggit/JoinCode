@@ -373,7 +373,8 @@ public static class RoundGatePolicy {
                 ReadString(arguments, "verdict"),
                 ReadString(arguments, "defect_class"),
                 ReadString(arguments, "finding_origin"),
-                ReadString(arguments, "defect_severity"));
+                ReadString(arguments, "defect_severity"),
+                ReadString(arguments, "sources"));
             return true;
         }
 
@@ -409,7 +410,8 @@ public static class RoundGatePolicy {
                 GetStringProperty(root, "verdict"),
                 GetStringProperty(root, "defect_class"),
                 GetStringProperty(root, "finding_origin"),
-                GetStringProperty(root, "defect_severity"));
+                GetStringProperty(root, "defect_severity"),
+                GetStringProperty(root, "sources"));
             return true;
         } catch (JsonException) {
             return false;
@@ -418,7 +420,7 @@ public static class RoundGatePolicy {
 
     private static RoundGateInvocation BuildInvocation(
         RoundGateChoice choice, string? note, string? evidence, string? subject, string? verdictRaw,
-        string? defectClass, string? findingOrigin, string? defectSeverity) {
+        string? defectClass, string? findingOrigin, string? defectSeverity, string? sources) {
         TryParseVerdict(verdictRaw, out var verdict);
         FindingOrigin? parsedOrigin = null;
         if (!string.IsNullOrWhiteSpace(findingOrigin) && ReviewFindingLedger.TryParseOrigin(findingOrigin, out var origin))
@@ -435,6 +437,7 @@ public static class RoundGatePolicy {
             DefectClass = string.IsNullOrWhiteSpace(defectClass) ? null : defectClass.Trim(),
             FindingOrigin = parsedOrigin,
             DefectSeverity = parsedSeverity,
+            Sources = string.IsNullOrWhiteSpace(sources) ? null : sources.Trim(),
         };
     }
 
@@ -501,4 +504,7 @@ public sealed record RoundGateInvocation {
 
     /// <summary>缺失省 severity 时的默认严重度（blocker / major / nit，默认 major）。</summary>
     public FindingSeverity? DefectSeverity { get; init; }
+
+    /// <summary>发现来源金鱼节点 id 列表（逗号分隔，如 <c>correctness,contract</c> 或 <c>goldfish</c>）。</summary>
+    public string? Sources { get; init; }
 }

@@ -50,12 +50,14 @@ public sealed class ReviewCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
+            WriteFishEnvironmentNotice();
             var interactivePrompt = BuildPromptForContext(scope, mode.Value, context);
             await RunReviewAsync(context, interactivePrompt).ConfigureAwait(false);
             return ChatCommandResult.Continue();
         }
 
         var resolvedMode = explicitMode ?? ReviewerMode.ThreeFish;
+        WriteFishEnvironmentNotice();
         var reviewPrompt = BuildPromptForContext(scopeArg, resolvedMode, context);
         await RunReviewAsync(context, reviewPrompt).ConfigureAwait(false);
         return ChatCommandResult.Continue();
@@ -121,6 +123,14 @@ public sealed class ReviewCommand : ChatCommandBase {
         return ReviewSchoolSpec.BuildSeedPrompt(ReviewStandard.Code, mode, DescribeScope(scopeArg));
     }
 
+    private static void WriteFishEnvironmentNotice() {
+        if (!ReviewWorkflowRegistry.IsWorkflowEnabled)
+            return;
+        if (JccFeatureFlags.SwarmFormationEnabled && !JccFeatureFlags.SwarmFormationShadowEnabled)
+            return;
+        TerminalHelper.WriteLine($"{TerminalColors.Warning}提示：鱼群环境未启用（SwarmFormation 关闭或处于 shadow），本轮将降级为单条金鱼（agent verification），不并行跑鱼群。{AnsiStyleEnumConstants.Reset}");
+    }
+
     private static string DescribeScope(string scopeArg) {
         if (int.TryParse(scopeArg, out var prNumber) && prNumber > 0)
             return $"PR #{prNumber}（先只读运行 gh pr view {prNumber} 与 gh pr diff {prNumber} 获取上下文与 diff）";
@@ -132,6 +142,7 @@ public sealed class ReviewCommand : ChatCommandBase {
     private static async Task RunReviewAsync(ChatCommandContext context, string prompt) {
         try {
             if (context.TryGetCommandServices()?.ChatService is null) {
+                ReviewWorkflowRegistry.Clear(context.SessionId);
                 TerminalHelper.WriteLine("ChatService 不可用，无法执行审查。");
                 return;
             }
@@ -150,13 +161,16 @@ public sealed class ReviewCommand : ChatCommandBase {
 
             var result = builder.ToString();
             if (ChatCommandBase.IsEmptyResponseFallback(result)) {
+                ReviewWorkflowRegistry.Clear(context.SessionId);
                 TerminalHelper.WriteLine($"{TerminalColors.Warning}未生成审查结论（模型或网络不可用）；请用 /status 检查模型与凭据后重试{AnsiStyleEnumConstants.Reset}");
             } else {
                 TerminalHelper.WriteLine(result);
             }
         } catch (OperationCanceledException) {
+            ReviewWorkflowRegistry.Clear(context.SessionId);
             TerminalHelper.WriteLine("审查已取消。");
         } catch (Exception ex) {
+            ReviewWorkflowRegistry.Clear(context.SessionId);
             ChatCommandBase.HandleError("审查", ex);
         }
     }

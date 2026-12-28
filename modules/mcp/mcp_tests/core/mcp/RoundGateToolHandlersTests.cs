@@ -134,6 +134,14 @@ public sealed class RoundGateToolHandlersTests {
     }
 
     [Fact]
+    public async Task RoundGateAsync_WithSources_EchoesGoldfishSources() {
+        var result = await _handler.RoundGateAsync(3, verdict: "fail", defectClass: "boundary:blocker", sources: "correctness,contract").ConfigureAwait(true);
+
+        result.IsError.Should().BeFalse();
+        result.GetFirstText().Should().Contain("来源金鱼：correctness,contract");
+    }
+
+    [Fact]
     public async Task RoundGateAsync_WithoutEvidence_InjectsIdleGuardrail() {
         var result = await _handler.RoundGateAsync(1).ConfigureAwait(true);
 

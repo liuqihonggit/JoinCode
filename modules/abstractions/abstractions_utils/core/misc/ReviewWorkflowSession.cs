@@ -26,6 +26,9 @@ public enum ReviewWorkflowPhase {
     /// <summary>审核鱼群已提交，等待异步回抛。</summary>
     AwaitingReviewResults,
 
+    /// <summary>有金鱼节点失败/中断，等待 swarm_control(replace) 补同维度新金鱼。</summary>
+    AwaitingReplace,
+
     /// <summary>审核鱼群全部节点完成，等待主代理汇总并写 round_gate。</summary>
     ReviewAggregate,
 
@@ -34,9 +37,6 @@ public enum ReviewWorkflowPhase {
 
     /// <summary>代码已改或还需 clean 确认，必须派新审核鱼群。</summary>
     AwaitingReReviewDispatch,
-
-    /// <summary>已有 clean round 但未达到连续 2 次，等待再确认。</summary>
-    CleanPending,
 
     /// <summary>连续 2 个 clean round，工作流收敛。</summary>
     Converged,
@@ -135,6 +135,8 @@ public sealed class ReviewWorkflowSession {
 
     private readonly Dictionary<string, ReviewSwarmNodeStatus> _fishRuns = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _usedSwarmIds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _defectClassReworks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _lastReworkedClasses = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// 创建审核工作流会话。
@@ -152,6 +154,21 @@ public sealed class ReviewWorkflowSession {
 
     /// <summary>鱼群规模档位（一轮内固定）。</summary>
     public ReviewerMode Mode { get; }
+
+    /// <summary>跨轮审核发现账本（随工作流跨查询持久化）。</summary>
+    public ReviewFindingLedger Ledger { get; } = new();
+
+    /// <summary>审核入账序号（跨查询累计，避免回调新起查询后轮次归零）。</summary>
+    public int ReviewAttempts { get; private set; }
+
+    /// <summary>上一次按类返工的 subject（用于下一轮 churn 判定，跨查询保留）。</summary>
+    public string? LastReworkSubject { get; private set; }
+
+    /// <summary>上一次按类返工覆盖的类集合（churn 判定：下一轮冒出集合外的新类）。</summary>
+    public IReadOnlySet<string> LastReworkedClasses => _lastReworkedClasses;
+
+    /// <summary>各类累计返工次数（跨查询累计，超过 MaxDefectReworks 熔断）。</summary>
+    public IReadOnlyDictionary<string, int> DefectClassReworks => _defectClassReworks;
 
     /// <summary>当前阶段。</summary>
     public ReviewWorkflowPhase Phase { get; private set; }
@@ -227,6 +244,15 @@ public sealed class ReviewWorkflowSession {
         if (string.IsNullOrWhiteSpace(swarmId))
             return Reject("提交结果缺少 swarm_id，无法确认审核鱼群已受理");
 
+        if (IsStopped)
+            return Reject("审核工作流已终止，不能继续派新审核鱼群；需要再审请重新 /review");
+        if (IsConverged)
+            return Reject("审核工作流已收敛，不能继续派新审核鱼群；需要再审请重新 /review");
+        if (Phase == ReviewWorkflowPhase.ReviewAggregate)
+            return Reject("上一轮审核鱼群已回抛但尚未汇总入账：先 round_gate(choice=3, verdict=..., defect_class=..., sources=...) 完成本轮记录，再派新鱼群");
+        if (Phase == ReviewWorkflowPhase.AwaitingFix)
+            return Reject("审核有阻塞问题尚未修复：先按类修改文件（写工具成功）再派新审核鱼群复审，禁止对未改动代码空转复审");
+
         if (!ReviewSchoolSpec.ValidateSubmission(Standard, Mode, nodes, hasBoundaryWritePaths, out var reason))
             return Reject(reason ?? $"提交的节点集合不符合当前档位 {ModeDisplay} 要求");
 
@@ -299,6 +325,19 @@ public sealed class ReviewWorkflowSession {
             return true;
         }
 
+        var allTerminal = requiredIds.All(id => _fishRuns.TryGetValue(id, out var s)
+            && s is ReviewSwarmNodeStatus.Completed or ReviewSwarmNodeStatus.Failed);
+        if (allTerminal && PendingSwarmId is not null) {
+            LastReviewerRun = ReviewerRunState.NotRun;
+            if (Phase != ReviewWorkflowPhase.AwaitingReplace) {
+                Phase = ReviewWorkflowPhase.AwaitingReplace;
+                var failed = requiredIds.Where(id => _fishRuns[id] == ReviewSwarmNodeStatus.Failed).ToList();
+                LastStatusNote = $"审核鱼群 {swarmId} 有金鱼失败/未完成：{string.Join("/", failed)}；用 swarm_control(action=replace) 补同维度新金鱼，补齐 completed 前不得计 clean";
+                return true;
+            }
+            return false;
+        }
+
         if (changed) {
             var parts = requiredIds.Select(id => $"{id}={_fishRuns[id].ToString().ToLowerInvariant()}");
             LastStatusNote = $"审核鱼群 {swarmId} 运行中：{string.Join("，", parts)}";
@@ -311,7 +350,7 @@ public sealed class ReviewWorkflowSession {
     /// </summary>
     /// <returns>是否接受该降级完成。</returns>
     public bool ObserveSingleFallback() {
-        if (IsStopped || PendingSwarmId is not null)
+        if (IsStopped || IsConverged || PendingSwarmId is not null || Phase is ReviewWorkflowPhase.ReviewAggregate or ReviewWorkflowPhase.AwaitingFix)
             return false;
 
         _fishRuns.Clear();
@@ -332,11 +371,10 @@ public sealed class ReviewWorkflowSession {
 
         var changed = !NeedsReReview;
         NeedsReReview = true;
-        if (Phase is ReviewWorkflowPhase.ReviewAggregate or ReviewWorkflowPhase.CleanPending or ReviewWorkflowPhase.Converged or ReviewWorkflowPhase.AwaitingReReviewDispatch) {
-            if (Phase != ReviewWorkflowPhase.AwaitingReReviewDispatch) {
-                Phase = ReviewWorkflowPhase.AwaitingReReviewDispatch;
-                changed = true;
-            }
+        if (Phase != ReviewWorkflowPhase.AwaitingReviewResults && Phase != ReviewWorkflowPhase.AwaitingReplace
+            && Phase != ReviewWorkflowPhase.AwaitingReReviewDispatch) {
+            Phase = ReviewWorkflowPhase.AwaitingReReviewDispatch;
+            changed = true;
         }
         if (changed) {
             LastReviewerRun = LastReviewerRun == ReviewerRunState.InProgress ? ReviewerRunState.InProgress : ReviewerRunState.NotRun;
@@ -352,7 +390,7 @@ public sealed class ReviewWorkflowSession {
 
         ReviewRounds++;
         NeedsReReview = true;
-        if (Phase is ReviewWorkflowPhase.ReviewAggregate or ReviewWorkflowPhase.CleanPending or ReviewWorkflowPhase.Converged or ReviewWorkflowPhase.AwaitingReReviewDispatch or ReviewWorkflowPhase.AwaitingReviewResults)
+        if (Phase is ReviewWorkflowPhase.ReviewAggregate or ReviewWorkflowPhase.Converged or ReviewWorkflowPhase.AwaitingReReviewDispatch or ReviewWorkflowPhase.AwaitingReviewResults)
             Phase = ReviewWorkflowPhase.AwaitingFix;
         LastStatusNote = $"审核失败轮 +1（{ReviewRounds}/{MaxReviewRounds}）：按类修复后必须派新审核鱼群复审";
     }
@@ -378,17 +416,19 @@ public sealed class ReviewWorkflowSession {
     /// <summary>
     /// 裁决 3 自验 verdict=pass 是否允许。
     /// </summary>
-    /// <param name="ledger">审核发现账本（检查未关闭 blocker/major）。</param>
     /// <returns>裁决结果。</returns>
-    public ReviewPassDecision EvaluateSelfAcceptPass(ReviewFindingLedger ledger) {
+    public ReviewPassDecision EvaluateSelfAcceptPass() {
         if (IsStopped)
             return ReviewPassDecision.Allow;
 
         if (LastReviewerRun is not (ReviewerRunState.Completed or ReviewerRunState.SingleFallbackCompleted))
             return ReviewPassDecision.Reject($"3 自验 pass 被拒：审核鱼群尚未完成（当前阶段：{Phase}，最近审核运行：{LastReviewerRun}）。先按 review_workflow 提交/等待审核鱼群。");
 
-        if (NeedsReReview)
+        if (NeedsReReview) {
+            if (Phase == ReviewWorkflowPhase.ReviewAggregate)
+                Phase = ReviewWorkflowPhase.AwaitingReReviewDispatch;
             return ReviewPassDecision.Reject("3 自验 pass 被拒：代码已修改或还需确认 clean，必须派新审核鱼群复审（新 swarm_id + 新金鱼，不复用上一轮）。");
+        }
 
         if (Phase == ReviewWorkflowPhase.Converged)
             return ReviewPassDecision.Allow;
@@ -412,7 +452,7 @@ public sealed class ReviewWorkflowSession {
     /// <returns>true 表示必须拦截收尾。</returns>
     public bool TryGetStopBlock(out string reason) {
         reason = string.Empty;
-        if (IsStopped || IsConverged || PendingSwarmId is not null)
+        if (IsStopped || IsConverged || (Phase == ReviewWorkflowPhase.AwaitingReviewResults && PendingSwarmId is not null))
             return false;
 
         var required = string.Join("/", ReviewSchoolSpec.RequiredNodeIds(Standard, Mode));
@@ -423,12 +463,12 @@ public sealed class ReviewWorkflowSession {
                 $"必须派新审核鱼群复审（档位：{ModeDisplay}；新 swarm_id + 新金鱼，不复用上一轮；{ModeToken}：{required}），只给新增 diff + 未关闭类 + 上轮已修类。",
             ReviewWorkflowPhase.AwaitingReviewResults =>
                 $"审核鱼群运行中，等待回抛（档位：{ModeDisplay}）；不得自行收尾。",
+            ReviewWorkflowPhase.AwaitingReplace =>
+                $"审核鱼群有金鱼失败/未完成（档位：{ModeDisplay}）：用 swarm_control(action=replace) 补同维度新金鱼，补齐 completed 前不得汇总或计 clean；上一次状态：{LastStatusNote ?? "-"}",
             ReviewWorkflowPhase.ReviewAggregate =>
                 $"审核鱼群已回抛（档位：{ModeDisplay}）：先汇总入账并调用 round_gate(choice=3, verdict=..., defect_class=...)；有 blocker/major 选 8 返工，无则 verdict=pass。",
             ReviewWorkflowPhase.AwaitingFix =>
                 $"审核有 blocker/major：按类修复后必须派新审核鱼群复审（档位：{ModeDisplay}；新 swarm_id + 新金鱼）再 3 自验 pass。",
-            ReviewWorkflowPhase.CleanPending =>
-                $"还需再派新审核鱼群确认 clean（档位：{ModeDisplay}；连续 {CleanRoundsToConverge} 个 clean 才收敛）。",
             _ => string.Empty,
         };
         return reason.Length > 0;
@@ -441,6 +481,37 @@ public sealed class ReviewWorkflowSession {
         LastStatusNote = "审核工作流已终止（Stopped）";
     }
 
+    /// <summary>分配下一个审核入账序号（跨查询累计）。</summary>
+    /// <returns>新的审核序号。</returns>
+    public int NextReviewAttempt() => ++ReviewAttempts;
+
+    /// <summary>记录一次按类返工（跨查询保留 churn 判定上下文与类返工次数）。</summary>
+    /// <param name="subject">返工项 subject（可为空，空时取首个类）。</param>
+    /// <param name="classes">本次返工覆盖的类集合。</param>
+    public void RecordRework(string? subject, IReadOnlyList<string> classes) {
+        LastReworkSubject = string.IsNullOrWhiteSpace(subject) ? classes[0] : subject;
+        _lastReworkedClasses.Clear();
+        foreach (var className in classes)
+            _lastReworkedClasses.Add(className);
+        foreach (var className in classes)
+            _defectClassReworks[className] = (_defectClassReworks.TryGetValue(className, out var count) ? count : 0) + 1;
+    }
+
+    /// <summary>取当前最大类返工次数（用于超限熔断判定）。</summary>
+    /// <returns>单个类累计返工次数的最大值。</returns>
+    public int MaxClassReworkCount() {
+        var max = 0;
+        foreach (var count in _defectClassReworks.Values)
+            max = Math.Max(max, count);
+        return max;
+    }
+
+    /// <summary>消费上一次返工标记（下一轮 fail 判定 churn 后清除，避免跨多轮重复命中）。</summary>
+    public void ClearReworkMark() {
+        LastReworkSubject = null;
+        _lastReworkedClasses.Clear();
+    }
+
     /// <summary>生成单行工作流状态（日志与提示词用）。</summary>
     /// <returns>状态文本。</returns>
     public string BuildStatusLine() =>
@@ -450,19 +521,15 @@ public sealed class ReviewWorkflowSession {
 
     private static string? ResolveRequiredNodeId(ReviewSwarmNodeSnapshot node, IReadOnlyList<string> requiredIds) {
         foreach (var required in requiredIds) {
-            if (string.Equals(node.NodeId, required, StringComparison.OrdinalIgnoreCase))
+            if (MatchesRequired(node.NodeId, required) || (!string.IsNullOrWhiteSpace(node.ReplacedFrom) && MatchesRequired(node.ReplacedFrom, required)))
                 return required;
-            if (node.NodeId.StartsWith(required + "-", StringComparison.OrdinalIgnoreCase))
-                return required;
-        }
-        if (!string.IsNullOrWhiteSpace(node.ReplacedFrom)) {
-            foreach (var required in requiredIds) {
-                if (string.Equals(node.ReplacedFrom, required, StringComparison.OrdinalIgnoreCase))
-                    return required;
-            }
         }
         return null;
     }
+
+    private static bool MatchesRequired(string candidate, string required) =>
+        string.Equals(candidate, required, StringComparison.OrdinalIgnoreCase)
+        || candidate.StartsWith(required + "-", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>
@@ -487,7 +554,13 @@ public static class ReviewWorkflowRegistry {
     public static ReviewWorkflowSession? Get(SessionId? sessionId) {
         if (!JccFeatureFlags.ReviewConvergenceEnabled || !JccFeatureFlags.ReviewConvergenceWorkflowEnabled)
             return null;
-        return Sessions.TryGetValue(NormalizeKey(sessionId), out var session) ? session : null;
+        if (!Sessions.TryGetValue(NormalizeKey(sessionId), out var session))
+            return null;
+        if (session.IsStopped || session.IsConverged) {
+            Sessions.TryRemove(NormalizeKey(sessionId), out _);
+            return null;
+        }
+        return session;
     }
 
     /// <summary>启动（覆盖）会话的审核工作流。</summary>

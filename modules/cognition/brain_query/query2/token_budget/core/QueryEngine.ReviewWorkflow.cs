@@ -37,6 +37,8 @@ public sealed partial class QueryEngine {
         var toolName = toolCall.ToolName;
         if (toolName == SystemToolNameEnumConstants.SwarmSpawn)
             return await HandleReviewSwarmSpawnAsync(toolCall, toolResult, workflow).ConfigureAwait(false);
+        if (toolName == SystemToolNameEnumConstants.SwarmDelete)
+            return HandleReviewSwarmDelete(toolCall, toolResult, workflow);
         if (toolName == "agent") {
             HandleSingleFallback(toolCall, workflow);
             return toolResult;
@@ -78,6 +80,17 @@ public sealed partial class QueryEngine {
         var note = $"【审核工作流】已接受审核鱼群 {swarmId}（{workflow.ModeDisplay}，第 {workflow.DispatchCount} 次派审）：" +
             "提交后结束本轮等回抛，禁止 await/poll；回抛后汇总入账 round_gate(choice=3)。";
         return AppendReviewNote(toolResult, note);
+    }
+
+    private ToolResult HandleReviewSwarmDelete(ToolCallRequest toolCall, ToolResult toolResult, ReviewWorkflowSession workflow) {
+        if (workflow.PendingSwarmId is not { } pending
+            || !TryReadString(toolCall.Arguments, "swarm_id", out var deletedId)
+            || !string.Equals(deletedId, pending, StringComparison.Ordinal)
+            || !toolResult.GetTextContent().Contains("deleted=true", StringComparison.OrdinalIgnoreCase))
+            return toolResult;
+        workflow.Stop();
+        _logger?.LogInformation("[ReviewFlow] mode={Mode} phase=Stopped reason=swarm-deleted swarm={SwarmId}", workflow.ModeToken, pending);
+        return AppendReviewNote(toolResult, $"【审核工作流】审核鱼群 {pending} 已删除，工作流终止（Stopped）；不再派新鱼群。");
     }
 
     private void HandleSingleFallback(ToolCallRequest toolCall, ReviewWorkflowSession workflow) {

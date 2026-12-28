@@ -69,7 +69,7 @@ public sealed class ReviewWorkflowSessionTests {
     }
 
     [Fact]
-    public void ObserveSwarmNodes_NotAllCompleted_StaysWaitingAndBlocksStop() {
+    public void ObserveSwarmNodes_PartialFailure_StaysWaitingForRemainingCallback() {
         var workflow = Started();
         workflow.ValidateAndAcceptDispatch("swarm-1", CodeThreeNodes(), false).Accepted.Should().BeTrue();
 
@@ -163,13 +163,58 @@ public sealed class ReviewWorkflowSessionTests {
         fallbackWorkflow.Phase.Should().Be(ReviewWorkflowPhase.ReviewAggregate);
     }
 
+    [Fact]
+    public void FailedFish_AllTerminal_EntersAwaitingReplace_BlocksStopAndPass_ThenReplaceCompletes() {
+        var workflow = Started();
+        var session = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
+        workflow.ValidateAndAcceptDispatch("swarm-1", CodeThreeNodes(), false).Accepted.Should().BeTrue();
+        var failed = new List<ReviewSwarmNodeSnapshot> {
+            new("correctness", null, 0, ReviewSwarmNodeStatus.Completed),
+            new("contract", null, 0, ReviewSwarmNodeStatus.Completed),
+            new("tests-1", null, 1, ReviewSwarmNodeStatus.Failed),
+        };
+
+        workflow.ObserveSwarmNodes("swarm-1", failed).Should().BeTrue();
+        workflow.Phase.Should().Be(ReviewWorkflowPhase.AwaitingReplace);
+        workflow.LastReviewerRun.Should().Be(ReviewerRunState.NotRun);
+        workflow.TryGetStopBlock(out var block).Should().BeTrue();
+        block.Should().Contain("swarm_control(action=replace)");
+        session.EvaluateStop(required: true).Allowed.Should().BeFalse("金鱼失败不得借 PendingSwarmId 收尾等待");
+        session.EvaluateStop(required: true).Reason.Should().Contain("replace");
+
+        session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Pass)).Review!.PassRejectReason.Should().NotBeNull();
+        session.SelfAcceptPassed.Should().BeFalse();
+
+        var afterReplace = failed.Append(new ReviewSwarmNodeSnapshot("worker-tests-r2", "tests-1", 2, ReviewSwarmNodeStatus.Completed)).ToList();
+        workflow.ObserveSwarmNodes("swarm-1", afterReplace).Should().BeTrue();
+        workflow.Phase.Should().Be(ReviewWorkflowPhase.ReviewAggregate);
+        workflow.LastReviewerRun.Should().Be(ReviewerRunState.Completed);
+        workflow.PendingSwarmId.Should().BeNull();
+    }
+
+    [Fact]
+    public void DispatchBeforeAggregatingCompletedRound_IsRejected() {
+        var workflow = Started();
+        CompleteThreeFishRound(workflow, "swarm-1");
+        workflow.Phase.Should().Be(ReviewWorkflowPhase.ReviewAggregate);
+
+        var early = workflow.ValidateAndAcceptDispatch("swarm-2", CodeThreeNodes(), false);
+
+        early.Accepted.Should().BeFalse();
+        early.Reason.Should().Contain("round_gate");
+        var session = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
+        session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Pass));
+        workflow.ValidateAndAcceptDispatch("swarm-2", CodeThreeNodes(), false).Accepted.Should().BeTrue();
+    }
+
     private static RoundGateInvocation Invoke(
         RoundGateChoice choice, RoundGateVerdict verdict = RoundGateVerdict.None,
-        string? defectClass = null, string? evidence = null, string? subject = null) => new() {
+        string? defectClass = null, string? evidence = null, string? subject = null, string? sources = null) => new() {
         Choice = choice,
         Verdict = verdict,
         DefectClass = defectClass,
         Evidence = evidence ?? "本轮有可验证证据",
         Subject = subject,
+        Sources = sources,
     };
 }

@@ -623,6 +623,14 @@ env_vars:
     category: "运行时与会话"
     audience: user
     description: "澄清追加调研现状/架构建议/用法倒推验收/回答自明四段（默认启用；挂在 JCC_UNIFIED_CLARIFICATION 下，关闭保持 TASK368 契约不变，TASK369）。"
+  - name: JCC_UNIFIED_CONFIG_CENTER
+    category: "界面与终端"
+    audience: user
+    description: "通用用户配置中心总开关（默认启用；开启后 TUI /config guide 与 GUI config/* 共用 L1 目录读写 settings.yml 公开键，关闭隐藏入口，ADR 0262）。"
+  - name: JCC_UNIFIED_CONFIG_CENTER_OPEN_DOCUMENT
+    category: "界面与终端"
+    audience: user
+    description: "通用用户配置中心打开配置文件子开关（默认启用；挂在 JCC_UNIFIED_CONFIG_CENTER 下，关闭后只展示 settings.yml 路径不调系统默认程序，ADR 0262）。"
   - name: JCC_TUI_PERMISSION_PROBE
     category: "界面与终端"
     audience: diagnostic

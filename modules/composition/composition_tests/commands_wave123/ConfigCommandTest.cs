@@ -9,7 +9,8 @@ namespace Composition.Tests.Commands;
 public sealed class ConfigCommandTest {
     private static (ConfigCommand Command, Mock<IConfigurationService> Config, ChatCommandContext Context) Arrange(
         string arguments = "",
-        Dictionary<string, string>? allConfig = null) {
+        Dictionary<string, string>? allConfig = null,
+        Func<string, string?>? prompt = null) {
         var config = new Mock<IConfigurationService>();
         config.Setup(c => c.GetAllAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(allConfig ?? []);
@@ -19,9 +20,18 @@ public sealed class ConfigCommandTest {
             .ReturnsAsync(true);
         var services = CommandTestHarness.CreateServices(
             configureDi: di => di.AddSingleton(config.Object));
-        var context = CommandTestHarness.CreateContext(services, arguments: arguments);
+        var context = CommandTestHarness.CreateContext(services, arguments: arguments, prompt: prompt);
         return (new ConfigCommand(), config, context);
     }
+
+    private static Func<string, string?> QueueAnswers(params string[] answers) {
+        var index = 0;
+        return _ => index < answers.Length ? answers[index++] : null;
+    }
+
+    private static int PublicIndex(string key) =>
+        ConfigKeyRegistry.PublicKeys.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(pair => pair.Key).ToList().IndexOf(key) + 1;
 
     [Fact]
     public async Task Execute_GetExistingKey_ShowsKeyValue() {
@@ -411,5 +421,91 @@ public sealed class ConfigCommandTest {
         cmd.Name.Should().Be("config");
         cmd.Usage.Should().StartWith("/config");
         cmd.Aliases.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Execute_GuideDisabled_ShowsSwitchHintAndDoesNotPrompt() {
+        var previous = Environment.GetEnvironmentVariable("JCC_UNIFIED_CONFIG_CENTER");
+        Environment.SetEnvironmentVariable("JCC_UNIFIED_CONFIG_CENTER", "false");
+        try {
+            var prompted = false;
+            var (cmd, config, context) = Arrange(arguments: "guide", prompt: _ => { prompted = true; return "1"; });
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("JCC_UNIFIED_CONFIG_CENTER=false");
+            prompted.Should().BeFalse();
+            config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_UNIFIED_CONFIG_CENTER", previous);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_Guide_ParentOffChildOn_StillDisabled() {
+        var previousParent = Environment.GetEnvironmentVariable("JCC_UNIFIED_CONFIG_CENTER");
+        var previousChild = Environment.GetEnvironmentVariable("JCC_UNIFIED_CONFIG_CENTER_OPEN_DOCUMENT");
+        Environment.SetEnvironmentVariable("JCC_UNIFIED_CONFIG_CENTER", "false");
+        Environment.SetEnvironmentVariable("JCC_UNIFIED_CONFIG_CENTER_OPEN_DOCUMENT", "true");
+        try {
+            var prompted = false;
+            var (cmd, _, context) = Arrange(arguments: "guide", prompt: _ => { prompted = true; return "1"; });
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("JCC_UNIFIED_CONFIG_CENTER=false");
+            prompted.Should().BeFalse();
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_UNIFIED_CONFIG_CENTER", previousParent);
+            Environment.SetEnvironmentVariable("JCC_UNIFIED_CONFIG_CENTER_OPEN_DOCUMENT", previousChild);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_GuideNonInteractive_ShowsFallback() {
+        var (cmd, _, context) = Arrange(arguments: "guide");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("非交互入口");
+        output.Should().Contain("/config list");
+    }
+
+    [Fact]
+    public async Task Execute_GuideInteractive_OptionIndexSetsCanonicalValue() {
+        var (cmd, config, context) = Arrange(
+            arguments: "guide",
+            prompt: QueueAnswers(PublicIndex("theme").ToString(), "2"));
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("通用配置引导");
+        output.Should().Contain("已设置: theme = light");
+        output.Should().Contain("手改位置:");
+        config.Verify(c => c.SetAsync("theme", "light", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Execute_GuideInteractive_RemoveRestoresDefault() {
+        var (cmd, config, context) = Arrange(
+            arguments: "guide",
+            prompt: QueueAnswers(PublicIndex("theme").ToString(), "-"));
+        config.Setup(c => c.GetAsync("theme", It.IsAny<CancellationToken>())).ReturnsAsync("dark");
+        config.Setup(c => c.RemoveAsync("theme", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("已恢复默认: theme");
+        config.Verify(c => c.RemoveAsync("theme", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Execute_GuideInvalidChoice_RejectsWithoutWriting() {
+        var (cmd, config, context) = Arrange(arguments: "guide", prompt: QueueAnswers("999"));
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("无效序号");
+        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

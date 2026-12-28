@@ -266,4 +266,10 @@ public enum JccFeatureFlag {
 
     /// <summary>审核闭环收敛-单入口工作流子开关（<c>JCC_REVIEW_CONVERGENCE_WORKFLOW</c>，默认启用；挂在 ReviewConvergence 下，关闭只做护栏、/review 旧单发，ADR 0261，TASK382）。</summary>
     ReviewConvergenceWorkflow,
+
+    /// <summary>通用用户配置中心总开关（<c>JCC_UNIFIED_CONFIG_CENTER</c>，默认启用；关闭后 TUI/GUI 隐藏共享配置引导入口，ADR 0262）。</summary>
+    UnifiedConfigCenter,
+
+    /// <summary>通用用户配置中心打开配置文件子开关（<c>JCC_UNIFIED_CONFIG_CENTER_OPEN_DOCUMENT</c>，默认启用；挂在 UnifiedConfigCenter 下，关闭后只展示 settings.yml 路径不调系统默认程序，ADR 0262）。</summary>
+    UnifiedConfigCenterOpenDocument,
 }

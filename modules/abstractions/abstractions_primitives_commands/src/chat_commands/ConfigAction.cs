@@ -2,9 +2,10 @@ namespace JoinCode.Abstractions.ChatCommands;
 
 /// <summary>
 /// /config 命令子操作集合。
-/// 适用范围: /config [get|set|list|remove|where|check]
+/// 适用范围: /config [get|set|list|remove|where|check|guide]
 /// get/set 为 Config 专属(读取/写入配置项),list/remove 复用 CRUD 语义但纳入此枚举统一管理特性参数。
 /// where 为 DSG070 新增：回答「某个键在哪个文件的哪个字段」；check 做配置健康自检。
+/// guide 为 ADR 0261 新增：多步交互逐项配置。
 ///
 /// 使用示例:
 /// - FromValue("get")    → ConfigAction.Get
@@ -29,4 +30,7 @@ public enum ConfigAction {
 
     /// <summary>配置健康自检（可读性 / 类型 / 选项 / 冲突旧源）</summary>
     [EnumValue("check")] Check,
+
+    /// <summary>多步交互逐项配置</summary>
+    [EnumValue("guide")] Guide,
 }

@@ -41,7 +41,8 @@ internal sealed partial class DshWebHost {
         byte[] content;
         if (string.Equals(relative, "index.html", StringComparison.OrdinalIgnoreCase)) {
             var html = InjectPendingConfirmationUi(await File.ReadAllTextAsync(file, Encoding.UTF8));
-            content = JccFeatureFlags.LoginGuideEnabled ? InjectLoginGuideUi(html) : html;
+            if (JccFeatureFlags.LoginGuideEnabled) html = InjectLoginGuideUi(html);
+            content = JccFeatureFlags.UnifiedConfigCenterEnabled ? InjectConfigCenterUi(html) : html;
         } else {
             content = await File.ReadAllBytesAsync(file);
         }
@@ -82,6 +83,20 @@ internal sealed partial class DshWebHost {
         return Encoding.UTF8.GetBytes(injected);
     }
 
+    /// <summary>在 DSH index.html 的 <c>&lt;/body&gt;</c> 前注入配置中心脚本；已含标记时原样返回（幂等）。</summary>
+    internal static byte[] InjectConfigCenterUi(byte[] html) {
+        var text = Encoding.UTF8.GetString(html);
+        if (text.Contains(DshConfigCenterUi.InjectionMarker, StringComparison.Ordinal)) {
+            return html;
+        }
+        var tag = DshConfigCenterUi.ScriptTag;
+        var closeBody = text.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
+        var injected = closeBody >= 0
+            ? string.Concat(text.AsSpan(0, closeBody), tag, text.AsSpan(closeBody))
+            : string.Concat(text, tag);
+        return Encoding.UTF8.GetBytes(injected);
+    }
+
     /// <summary>待确认收件箱脚本（只读静态资产；非 GET 返回 405，避免被误用为 RPC 路径）。</summary>
     private async Task ServePendingUiAsync(HttpListenerContext context) {
         await ServeInjectedScriptAsync(context, DshPendingConfirmationUi.Script);
@@ -94,6 +109,15 @@ internal sealed partial class DshWebHost {
             return;
         }
         await ServeInjectedScriptAsync(context, DshLoginGuideUi.Script);
+    }
+
+    /// <summary>配置中心脚本（只读静态资产；总开关关闭时 404，非 GET 返回 405）。</summary>
+    private async Task ServeConfigUiAsync(HttpListenerContext context) {
+        if (!JccFeatureFlags.UnifiedConfigCenterEnabled) {
+            TryClose(context.Response, 404);
+            return;
+        }
+        await ServeInjectedScriptAsync(context, DshConfigCenterUi.Script);
     }
 
     /// <summary>注入型只读脚本的公共服务逻辑（GET 200 / 非 GET 405）。</summary>

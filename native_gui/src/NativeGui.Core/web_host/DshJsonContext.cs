@@ -303,6 +303,9 @@
 [JsonSerializable(typeof(DshVendorRemoveArgs))]
 [JsonSerializable(typeof(DshVendorActivateArgs))]
 [JsonSerializable(typeof(VendorConnectionTestResult))]
+[JsonSerializable(typeof(DshConfigEntry))]
+[JsonSerializable(typeof(DshConfigCatalogView))]
+[JsonSerializable(typeof(DshConfigKeyArgs))]
 [JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(object))]
 internal sealed partial class DshJsonContext : JsonSerializerContext {

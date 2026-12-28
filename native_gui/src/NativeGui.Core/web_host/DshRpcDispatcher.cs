@@ -23,6 +23,7 @@ internal sealed partial class DshRpcDispatcher {
     private readonly DshCommandRpcHandlers _command;
     private readonly DshPlatformRpcHandlers _platform;
     private readonly DshVendorRpcHandlers _vendor;
+    private readonly DshConfigRpcHandlers _config;
 
     /// <summary>会话列表一次返回的最大条数（前端空 cursor 即从头拉取）</summary>
     private static readonly int SessionListLimit = DshSessionStore.MaxSessions; // 复用 NativeGui.DshSessionStore.MaxSessions（YAML 参数）
@@ -42,6 +43,7 @@ internal sealed partial class DshRpcDispatcher {
         _command = new DshCommandRpcHandlers(services);
         _platform = new DshPlatformRpcHandlers(services);
         _vendor = new DshVendorRpcHandlers(services);
+        _config = new DshConfigRpcHandlers(services);
         _directory = new DshDirectoryRpcHandlers(services);
         _feedback = new DshFeedbackRpcHandlers(services);
         _workspace = new DshWorkspaceRpcHandlers(services);

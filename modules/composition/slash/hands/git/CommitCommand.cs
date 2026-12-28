@@ -69,6 +69,13 @@ public sealed class CommitCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
+        // AI 署名守卫（ADR 0258）— 与 git_commit 中间件共用 CommitAttributionGuard
+        if (JccFeatureFlags.ProjectFootprintAttributionGuardEnabled && CommitAttributionGuard.ContainsAiAttribution(message)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}提交被拦截：commit 消息包含 AI 署名标记。{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine(CommitAttributionGuard.BuildDenyReason());
+            return ChatCommandResult.Continue();
+        }
+
         if (!(context.Confirm?.Invoke("确认提交这些变更？") ?? false)) {
             TerminalHelper.WriteLine("取消提交");
             return ChatCommandResult.Continue();

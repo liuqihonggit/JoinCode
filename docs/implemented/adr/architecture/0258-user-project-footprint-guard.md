@@ -22,6 +22,7 @@
 
 - 统一检查器 `CommitAttributionGuard` 识别 AI 署名行：`Co-Authored-By:` 后含 Claude/Anthropic/Doubao/OpenAI/Codex/Copilot/Gemini/Cursor/Aider/Windsurf、`Claude-Session:`、`Generated with/ by Claude (Code)`、`🤖 Generated with`。
 - `git_commit` 工具中间件与 `/commit` 命中即拒绝并提示重写；`gh_pr_create` / `gh_pr_edit` 在发送前从标题与正文剥离命中行。工具自身不生成任何署名或 footer。
+- `git_commit` 中间件在 `resources/composition/services/mcp.yaml` 注册服务，并在数据驱动工具执行管道的 `resources/composition/nodes/web.yaml` 与 `resources/profiles/base/web.yaml` 登记节点（缺任一登记中间件不生效）。
 
 ### D4 开关分级与默认值
 

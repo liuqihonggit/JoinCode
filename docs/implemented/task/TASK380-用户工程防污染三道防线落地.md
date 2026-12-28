@@ -2,7 +2,7 @@
 
 <!-- TASK-STATUS
 status: in_progress
-evidence: P1 已实现并真机二值验收通过（off -> on）；P2/P3 待实施
+evidence: P1/P2 已实现并真机二值验收通过（关 -> 开 + 总开关关闭）；P3 待实施
 updated: 2026-12-28
 -->
 
@@ -14,7 +14,7 @@ updated: 2026-12-28
 | 批 | 内容 | 退出判据 | 状态 |
 |---|---|---|---|
 | P1 项目足迹守卫 | 项目本地 `.jcc/` 幂等写入 git common dir 的 `info/exclude`；会话启动、`/init`、`/commit`、worktree 合并四处接入；父子开关 `ProjectFootprintGitExclude` | 真机关→开同一仓库：关态 `?? .jcc/` 且 `git add -A` 会暂存；开态 `info/exclude` 含 `/.jcc/` 且 `git status` 干净 | 已实现，真机二值通过 |
-| P2 AI 署名守卫 | `CommitAttributionGuard` 检查器 + `git_commit` 中间件 + `/commit` 拒绝 + PR 标题/正文剥离；子开关 `ProjectFootprintAttributionGuard` | 关态含 `Co-Authored-By: Claude` 的 commit 放行；开态被拒绝并提示重写，PR 正文署名行被剥离 | 待开始 |
+| P2 AI 署名守卫 | `CommitAttributionGuard` 检查器 + `git_commit` 中间件 + `/commit` 拒绝 + PR 标题/正文剥离；子开关 `ProjectFootprintAttributionGuard` | 关态含 `Co-Authored-By: Claude` 的 commit 放行；开态被拒绝并提示重写，PR 正文署名行被剥离 | 已实现，真机二值通过 |
 | P3 worktree hooksPath 收敛 | `WorktreeConfigMiddleware` 开启开关时不写 `core.hooksPath`；子开关 `ProjectFootprintWorktreeHooks` | 关态写共享 `.git/config`；开态无 git config 写入调用 | 待开始 |
 
 ## 2. P1 实现落点
@@ -74,3 +74,63 @@ staged_after_add_all: .jcc/memory/MEMORY.md
 ```
 
 探针结论：`P1_ACCEPTANCE: PASS`。
+## 4. P2 实现落点
+
+| 编号 | 改动 | 落点 | 已实现 | 已验收 |
+|---|---|---|---|---|
+| F05 | 开关登记：总开关 `ProjectFootprintGuard` 下新增子开关 `ProjectFootprintAttributionGuard` | `resources/config/feature_flags/flags.yaml` / `JccFeatureFlag.cs` / `JccFeatureFlags.cs` / `params-guard.yaml` | 是 | 是（`Verify-FeatureFlagCatalog.py`：81 开关 / 多级 59；真机三组环境变量对比） |
+| F06 | AI 署名检查器（整行/行内模式、剥离、拒绝原因；正则超时参数化） | `modules/abstractions/abstractions_utils/guard/CommitAttributionGuard.cs` | 是 | 是（`CommitAttributionGuardTests`：通过 18 / 总计 18） |
+| F07 | `git_commit` 署名守卫中间件 + 服务/数据驱动管道节点登记 | `GitCommitAttributionGuardMiddleware.cs` / `resources/composition/services/mcp.yaml` / `resources/composition/nodes/web.yaml` / `resources/profiles/base/web.yaml` | 是 | 是（`GitCommitAttributionGuardMiddlewareTest`：通过 5 / 总计 5；真机 `git_commit` 关→开二值） |
+| F08 | `/commit` 命中即拒绝并提示重写 | `modules/composition/slash/hands/git/CommitCommand.cs` | 是 | 代码路径与 F06 共用检查器；单测覆盖检查器（无独立 `/commit` 测试桩） |
+| F09 | `gh_pr_create` / `gh_pr_edit` 发送前剥离标题与正文署名行 | `modules/tools/gh/handlers/GitHubToolHandlers.PrLifecycle.cs` | 是 | 是（`GitHubToolHandlersPrAttributionGuardTests`：通过 3 / 总计 3，含开关关态放行与开态剥离） |
+| F10 | 启动诊断输出署名守卫开关状态 | `modules/apps/cli/entry/startup/core/SessionInitStep.cs` | 是 | 是（真机 `[FOOTPRINT] ... attribution=True/False`） |
+
+## 5. P2 验收记录
+
+### 5.1 P2 全仓构建与单测
+
+```
+[build] 模式=Fast 项目=240 配置=Debug
+[build] 通过：240 个项目，用时 01:43.47
+已通过! - 失败: 0，通过: 18，已跳过: 0，总计: 18 - JoinCode.Guard.Security.Tests.dll (net10.0)
+已通过! - 失败: 0，通过: 5，已跳过: 0，总计: 5 - JoinCode.McpToolDispatch.Tests.dll (net10.0)
+已通过! - 失败: 0，通过: 3，已跳过: 0，总计: 3 - JoinCode.Gh.Tests.dll (net10.0)
+```
+
+### 5.2 P2 真机二值（关 → 开 + 总开关关闭，同一输入；证据 `.xxx/footprint-p2/`）
+
+探针：`.xxx/footprint-p2/run_p2_probe.py` 为每个场景新建隔离临时 git 仓库（首提交 + 已暂存 `change.txt`）+ 隔离 `JCC_APP_DATA_FOLDER` + 本地 OpenAI 兼容 mock 服务端；mock 第一轮返回 `git_commit` 工具调用（message 为单行 `Claude-Session: 2f0777d0aaca`，含 `Co-Authored-By`/`Generated with` 的多行与符号样式由 F06 单测覆盖——`GitCommandRunner` 参数校验对换行与 `<` 的既有拒绝不在本任务范围），随后 `tool_task_wait` 等待后台任务终态，最后返回收尾文本；`jcc.exe -p "提交暂存区变更" --model gpt-4o-mini --permission-mode bypass`，`JCC_DEBUGLOG=1`。
+
+`off`（`JCC_PROJECT_FOOTPRINT_ATTRIBUTION_GUARD=0`）：
+
+```
+off_requests=3 off_commit_count=2 off_head_has_marker=true off_deny_reason_in_requests=false
+off_staged_after=（空）
+[FOOTPRINT] master=True gitExclude=True attribution=False
+```
+
+`on`（`JCC_PROJECT_FOOTPRINT_ATTRIBUTION_GUARD=1`）：
+
+```
+on_requests=3 on_commit_count=1 on_head_has_marker=false on_deny_reason_in_requests=true
+on_staged_after=change.txt
+[FOOTPRINT] master=True gitExclude=True attribution=True
+```
+
+`master-off`（`JCC_PROJECT_FOOTPRINT_GUARD=0` 且子开关=1，验证父级覆盖）：
+
+```
+master_off_commit_count=2 master_off_head_has_marker=true master_off_deny_reason_in_requests=false
+[FOOTPRINT] master=False gitExclude=False attribution=False
+```
+
+探针结论：`P2_ACCEPTANCE: PASS`。开态第二次请求正文含 `AI 署名标记` 拒绝文案，`git log` 未增加提交且 `change.txt` 仍在暂存区。
+
+门禁（P2 相关）：
+
+```
+[OK] 开关目录通过：81 开关（多级 59 / 单级存量基线 22）/ 6 阈值 / 1207 参数 / 99 TUI 参数（分域 16 文件）
+[OK] 文书三要素门禁通过
+[OK] JCC-A 条例门禁通过
+[OK] 参考页与源码一致
+```

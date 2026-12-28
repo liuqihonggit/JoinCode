@@ -79,6 +79,8 @@ parts:
   - id: service/IToolExecutionMiddleware
     type: McpToolRegistry.GitCommitConstraintHidingMiddleware
   - id: service/IToolExecutionMiddleware
+    type: McpToolRegistry.GitCommitAttributionGuardMiddleware
+  - id: service/IToolExecutionMiddleware
     type: McpToolRegistry.OnErrorToolInjectionMiddleware
   - id: service/IToolExecutionMiddleware
     type: McpToolRegistry.PermissionCheckMiddleware

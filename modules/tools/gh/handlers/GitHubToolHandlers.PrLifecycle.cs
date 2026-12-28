@@ -263,6 +263,11 @@ public partial class GitHubToolHandlers {
             if (string.IsNullOrWhiteSpace(actualBody)) actualBody = fillBody;
             if (fillVerbose == true) fillInfo = $"\n[fill-first] 使用 base..head 第一条 commit: title={fillTitle}, body 长度={fillBody?.Length ?? 0}";
         }
+        // AI 署名守卫（ADR 0258）：PR 标题与正文不携带 AI 工具署名行
+        if (JccFeatureFlags.ProjectFootprintAttributionGuardEnabled) {
+            actualTitle = CommitAttributionGuard.StripAiAttributionLines(actualTitle);
+            actualBody = CommitAttributionGuard.StripAiAttributionLines(actualBody);
+        }
         return (actualTitle, actualBody, fillInfo);
     }
 
@@ -452,6 +457,11 @@ public partial class GitHubToolHandlers {
             if (!string.IsNullOrWhiteSpace(body_file)) {
                 if (!_fs.FileExists(body_file)) return Fail($"body_file 不存在: {body_file}");
                 effectiveBody = await _fs.ReadAllTextAsync(body_file, cancellationToken).ConfigureAwait(false);
+            }
+            // AI 署名守卫（ADR 0258）：PR 编辑的标题与正文不携带 AI 工具署名行
+            if (JccFeatureFlags.ProjectFootprintAttributionGuardEnabled) {
+                title = CommitAttributionGuard.StripAiAttributionLines(title);
+                effectiveBody = CommitAttributionGuard.StripAiAttributionLines(effectiveBody);
             }
             if (title is not null || effectiveBody is not null || @base is not null) {
                 var prBody = JsonSerializer.Serialize(new PrEditRequest { Title = title, Body = effectiveBody, Base = @base }, GitHubApiJsonContext.Safe.PrEditRequest);

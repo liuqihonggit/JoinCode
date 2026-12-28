@@ -136,6 +136,8 @@ consumers:
         priority: 700
       - id: feature-flag-mw
         priority: 800
+      - id: git-commit-attribution-guard-mw
+        priority: 810
       - id: on-error-tool-injection-mw
         priority: 850
       - id: tool-health-scoring-mw

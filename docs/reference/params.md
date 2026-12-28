@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **80** / 阈值 **6** / 参数 **1206** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **81** / 阈值 **6** / 参数 **1207** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -15,7 +15,7 @@
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
 | `cognition` | 217 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 38 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
-| `guard` | 70 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
+| `guard` | 71 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 72 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
 | `mcp` | 53 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
 | `native_gui` | 31 | [resources/config/feature_flags/params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml) |
@@ -109,6 +109,7 @@
 | `PromptWorkflowInvertedContent` | true | `JCC_PROMPT_WORKFLOW_INVERTED_CONTENT` | 提示词工作流倒置-文案子开关（挂在 PromptWorkflowInverted 下，默认启用；开启输出 acceptance_first 新段，关闭是纯顺序臂，ADR 0257） |
 | `ProjectFootprintGuard` | true | `JCC_PROJECT_FOOTPRINT_GUARD` | 用户工程防污染总开关（默认启用；挂在子开关 ProjectFootprintGitExclude 等之上，关闭后防御全部回退旧行为，ADR 0258） |
 | `ProjectFootprintGitExclude` | true | `JCC_PROJECT_FOOTPRINT_GIT_EXCLUDE` | 项目足迹本地排除（默认启用；挂在 ProjectFootprintGuard 下，开启后把项目本地 .jcc/ 幂等写入 git common dir 的 info/exclude，不改 .gitignore 与 git 配置，ADR 0258） |
+| `ProjectFootprintAttributionGuard` | true | `JCC_PROJECT_FOOTPRINT_ATTRIBUTION_GUARD` | commit/PR AI 署名守卫（默认启用；挂在 ProjectFootprintGuard 下，开启后 git_commit 与 /commit 拒绝 AI 署名并提示重写，gh_pr_create/gh_pr_edit 剥离标题与正文署名行，ADR 0258） |
 
 ## 安全阈值（thresholds）
 
@@ -867,13 +868,14 @@
 | `ToolTimeoutNotifier.TimeoutMs` | 180000 | `JCC_PARAM_TOOL_TIMEOUT_NOTIFIER_TIMEOUT_MS` | ToolTimeoutNotifier Timeout（时长；默认 3 分钟） |
 | `WorktreeCommand.StaleTimeoutMs` | 604800000 | `JCC_PARAM_WORKTREE_COMMAND_STALE_TIMEOUT_MS` | WorktreeCommand StaleTimeout（时长；默认 7 天） |
 
-### guard（70）
+### guard（71）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
 | `AsyncHookRegistry.TimeoutMs` | 15000 | `JCC_PARAM_ASYNC_HOOK_REGISTRY_TIMEOUT_MS` | AsyncHookRegistry Timeout（时长；默认 15 秒） |
 | `ClusterPlanApprovalHookManager.DefaultTimeoutMs` | 60000 | `JCC_PARAM_CLUSTER_PLAN_APPROVAL_HOOK_MANAGER_DEFAULT_TIMEOUT_MS` | ClusterPlanApprovalHookManager DefaultTimeout（时长；默认 1 分钟） |
 | `CommandDangerClassifier.MaxIndirectDepth` | 4 | `JCC_PARAM_COMMAND_DANGER_CLASSIFIER_MAX_INDIRECT_DEPTH` | 危险命令分类的间接命令展开最大深度 |
+| `CommitAttributionGuard.RegexTimeoutMs` | 500 | `JCC_PARAM_COMMIT_ATTRIBUTION_GUARD_REGEX_TIMEOUT_MS` | CommitAttributionGuard 正则匹配超时（时长；默认 500 毫秒） |
 | `CommitConstraintEchoChecker.Duration1Ms` | 500 | `JCC_PARAM_COMMIT_CONSTRAINT_ECHO_CHECKER_DURATION1_MS` | CommitConstraintEchoChecker Duration（时长；默认 500 毫秒） |
 | `CommitConstraintEchoChecker.Duration2Ms` | 500 | `JCC_PARAM_COMMIT_CONSTRAINT_ECHO_CHECKER_DURATION2_MS` | CommitConstraintEchoChecker Duration（时长；默认 500 毫秒） |
 | `CommitConstraintEchoChecker.DurationMs` | 500 | `JCC_PARAM_COMMIT_CONSTRAINT_ECHO_CHECKER_DURATION_MS` | CommitConstraintEchoChecker Duration（时长；默认 500 毫秒） |

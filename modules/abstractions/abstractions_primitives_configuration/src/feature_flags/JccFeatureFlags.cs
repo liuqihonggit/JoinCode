@@ -254,6 +254,9 @@ public static class JccFeatureFlags {
     /// <summary>项目足迹本地排除（默认启用；挂在 ProjectFootprintGuard 下，开启后把 .jcc/ 写入 git 本地 info/exclude，ADR 0258）。</summary>
     public static bool ProjectFootprintGitExcludeEnabled => IsEnabled(JccFeatureFlag.ProjectFootprintGitExclude);
 
+    /// <summary>commit/PR AI 署名守卫（默认启用；挂在 ProjectFootprintGuard 下，开启后拒绝/剥离 AI 署名行，ADR 0258）。</summary>
+    public static bool ProjectFootprintAttributionGuardEnabled => IsEnabled(JccFeatureFlag.ProjectFootprintAttributionGuard);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

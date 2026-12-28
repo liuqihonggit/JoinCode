@@ -73,7 +73,7 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
 
     /// <summary>项目足迹守卫 — CLI 启动时确保项目本地 .jcc/ 被 git 本地 info/exclude 排除，并输出开关诊断（ADR 0258）。</summary>
     private static async Task EnsureProjectGitExcludeAtStartupAsync(IHost host, CancellationToken ct) {
-        Diag.WriteLine($"[FOOTPRINT] master={JccFeatureFlags.ProjectFootprintGuardEnabled} gitExclude={JccFeatureFlags.ProjectFootprintGitExcludeEnabled}");
+        Diag.WriteLine($"[FOOTPRINT] master={JccFeatureFlags.ProjectFootprintGuardEnabled} gitExclude={JccFeatureFlags.ProjectFootprintGitExcludeEnabled} attribution={JccFeatureFlags.ProjectFootprintAttributionGuardEnabled}");
         if (!JccFeatureFlags.ProjectFootprintGitExcludeEnabled) return;
         var footprintFs = host.Services.GetService<IFileSystem>();
         if (footprintFs is null) return;

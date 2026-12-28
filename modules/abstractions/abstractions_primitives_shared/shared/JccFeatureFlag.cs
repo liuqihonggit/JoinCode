@@ -251,4 +251,7 @@ public enum JccFeatureFlag {
 
     /// <summary>项目足迹本地排除（<c>JCC_PROJECT_FOOTPRINT_GIT_EXCLUDE</c>，默认启用；挂在 ProjectFootprintGuard 下，开启后把 .jcc/ 写入 git 本地 info/exclude，ADR 0258）。</summary>
     ProjectFootprintGitExclude,
+
+    /// <summary>commit/PR AI 署名守卫（<c>JCC_PROJECT_FOOTPRINT_ATTRIBUTION_GUARD</c>，默认启用；挂在 ProjectFootprintGuard 下，开启后拒绝/剥离 AI 署名行，ADR 0258）。</summary>
+    ProjectFootprintAttributionGuard,
 }

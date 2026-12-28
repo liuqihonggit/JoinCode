@@ -165,6 +165,13 @@ parameters:
     fail_safe: true
     group: guard
     description: "CommitConstraintEchoChecker Duration（时长；默认 500 毫秒）"
+  - key: CommitAttributionGuard.RegexTimeoutMs
+    env: JCC_PARAM_COMMIT_ATTRIBUTION_GUARD_REGEX_TIMEOUT_MS
+    type: long
+    default: 500
+    fail_safe: true
+    group: guard
+    description: "CommitAttributionGuard 正则匹配超时（时长；默认 500 毫秒）"
   - key: LlmAutoModeClassifier.CacheTtlMs
     env: JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_CACHE_TTL_MS
     type: long

@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **78** / 阈值 **6** / 参数 **1206** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **80** / 阈值 **6** / 参数 **1206** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -107,6 +107,8 @@
 | `PromptWorkflowInverted` | false | `JCC_PROMPT_WORKFLOW_INVERTED` | 提示词工作流倒置总开关（AB 实验臂；开启后按 assembly_plans.yaml 重排静态段并输出 acceptance_first，关闭时默认提示词逐字节不变，ADR 0257） |
 | `PromptWorkflowInvertedOrder` | true | `JCC_PROMPT_WORKFLOW_INVERTED_ORDER` | 提示词工作流倒置-顺序子开关（挂在 PromptWorkflowInverted 下，默认启用；开启仅重排静态段，关闭回退 sections.yaml 默认顺序，ADR 0257） |
 | `PromptWorkflowInvertedContent` | true | `JCC_PROMPT_WORKFLOW_INVERTED_CONTENT` | 提示词工作流倒置-文案子开关（挂在 PromptWorkflowInverted 下，默认启用；开启输出 acceptance_first 新段，关闭是纯顺序臂，ADR 0257） |
+| `ProjectFootprintGuard` | true | `JCC_PROJECT_FOOTPRINT_GUARD` | 用户工程防污染总开关（默认启用；挂在子开关 ProjectFootprintGitExclude 等之上，关闭后防御全部回退旧行为，ADR 0258） |
+| `ProjectFootprintGitExclude` | true | `JCC_PROJECT_FOOTPRINT_GIT_EXCLUDE` | 项目足迹本地排除（默认启用；挂在 ProjectFootprintGuard 下，开启后把项目本地 .jcc/ 幂等写入 git common dir 的 info/exclude，不改 .gitignore 与 git 配置，ADR 0258） |
 
 ## 安全阈值（thresholds）
 

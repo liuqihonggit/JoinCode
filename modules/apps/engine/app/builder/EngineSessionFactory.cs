@@ -116,6 +116,9 @@ public sealed class EngineSessionFactory {
         // 未设置时是一次静态字段判空，零分配、零对象构造。
         await Infrastructure.Time.ClockSeam.SelfCheckAsync().ConfigureAwait(false);
 
+        // 项目足迹守卫（ADR 0258）：项目本地 .jcc/ 只写进 git 本地 info/exclude，避免 /commit 的 add -A 把工具状态带进用户提交
+        await EnsureProjectGitExcludeAsync(fs, cancellationToken).ConfigureAwait(false);
+
         var sw0 = PerfTimer.Start("EnsureConfigFiles");
         await EngineConfigInitializer.EnsureConfigFilesExistAsync(fs).ConfigureAwait(false);
         sw0?.Stop();
@@ -166,6 +169,13 @@ public sealed class EngineSessionFactory {
             SessionId = engineSessionId,
             Host = new AsyncHostWrapper(host),
         };
+    }
+
+    /// <summary>项目足迹守卫 — 会话创建时确保项目本地 .jcc/ 已被 git 本地 info/exclude 排除（ADR 0258）。</summary>
+    private static async Task EnsureProjectGitExcludeAsync(IFileSystem fs, CancellationToken cancellationToken) {
+        if (!JccFeatureFlags.ProjectFootprintGitExcludeEnabled) return;
+        var footprintChanged = await ProjectGitExcludeGuard.EnsureExcludedAsync(fs, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (footprintChanged) Diag.WriteLine("[FOOTPRINT] 已将项目 .jcc/ 写入 git 本地 info/exclude");
     }
 
     /// <summary>

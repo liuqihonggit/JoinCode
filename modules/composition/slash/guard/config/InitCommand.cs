@@ -44,6 +44,14 @@ public sealed class InitCommand(IModelConfigLoader? modelConfigLoader = null) : 
             return ChatCommandResult.Continue();
         }
 
+        if (JccFeatureFlags.ProjectFootprintGitExcludeEnabled) {
+            var footprintChanged = await ProjectGitExcludeGuard.EnsureExcludedAsync(
+                context.GetCommandServices().FileSystem, cancellationToken: context.CancellationToken).ConfigureAwait(false);
+            if (footprintChanged) {
+                TerminalHelper.WriteLine($"{TerminalColors.Muted}已将 {AppDataConstants.Paths.ProjectConfigFolderName}/ 加入 git 本地排除（info/exclude）{AnsiStyleEnumConstants.Reset}");
+            }
+        }
+
         if (isQuick) {
             await QuickInitAsync(context).ConfigureAwait(false);
         } else {

@@ -95,6 +95,10 @@ public sealed class CommitCommand : ChatCommandBase {
     private static async Task CommitAndReportAsync(
         ChatCommandContext context, IFileSystem fs, IGitCommandRunner gitRunner, string message) {
         // 对齐 TS: Git Safety Protocol — 不使用 --no-verify、不使用 --amend
+        // 项目足迹守卫（ADR 0258）：add -A 前确保项目本地 .jcc/ 已被 git 本地 info/exclude 排除
+        if (JccFeatureFlags.ProjectFootprintGitExcludeEnabled) {
+            _ = await ProjectGitExcludeGuard.EnsureExcludedAsync(fs, cancellationToken: context.CancellationToken).ConfigureAwait(false);
+        }
         _ = await RunGitCommandAsync("add -A", context.CancellationToken, fs, gitRunner).ConfigureAwait(false);
         var escapedMessage = message.Replace("\"", "\\\"");
         var commitResult = await RunGitCommandAsync($"commit -m \"{escapedMessage}\"", context.CancellationToken, fs, gitRunner).ConfigureAwait(false);

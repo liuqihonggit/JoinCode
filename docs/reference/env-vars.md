@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **185** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **187** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -183,6 +183,8 @@
 | `JCC_TUI_PERMISSION_PROBE` | 界面与终端 | 诊断 | 权限确认对话框真机诊断探针（仅交互 TUI，不调 LLM）。 | `modules/apps/native_tui_host/TuiPermissionProbe.cs` |
 | `JCC_TUI_TAB_STATUS` | 界面与终端 | 用户 | TUI 标签页状态显示开关。 | `modules/apps/native_tui_host/Program.cs` |
 | `JCC_UNIFIED_CLARIFICATION` | 运行时与会话 | 用户 | 统一澄清模块总开关（默认启用；开启后 /ask 与 /goal 共用同一份澄清契约，关闭回退两侧旧提示词，TASK368）。 | `modules/composition/composition_tests/ai/ClarificationPromptBuilderTests.cs` |
+| `JCC_UNIFIED_CONFIG_CENTER` | 界面与终端 | 用户 | 通用用户配置中心总开关（默认启用；开启后 TUI /config guide 与 GUI config/* 共用 L1 目录读写 settings.yml 公开键，关闭隐藏入口，ADR 0262）。 | `modules/composition/composition_tests/commands_wave123/ConfigCommandTest.cs` |
+| `JCC_UNIFIED_CONFIG_CENTER_OPEN_DOCUMENT` | 界面与终端 | 用户 | 通用用户配置中心打开配置文件子开关（默认启用；挂在 JCC_UNIFIED_CONFIG_CENTER 下，关闭后只展示 settings.yml 路径不调系统默认程序，ADR 0262）。 | `modules/composition/composition_tests/commands_wave123/ConfigCommandTest.cs` |
 | `JCC_UPDATE_CHANNEL` | 更新与分发 | 用户 | 更新通道（如 stable/beta）。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs`, `modules/guard/guard_configuration/core/mapping/UpdateSourceConfigResolver.cs` |
 | `JCC_UPDATE_MANIFEST_URL` | 更新与分发 | 用户 | 更新清单地址覆盖。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs`, `modules/guard/guard_configuration/core/mapping/UpdateSourceConfigResolver.cs` |
 | `JCC_UPDATE_SOURCE_TYPE` | 更新与分发 | 用户 | 更新来源类型选择。 | `modules/guard/guard_configuration/core/mapping/UpdateSourceConfigResolver.cs` |

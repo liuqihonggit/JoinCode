@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **85** / 阈值 **6** / 参数 **1210** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **87** / 阈值 **6** / 参数 **1210** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -114,6 +114,8 @@
 | `ProjectFootprintCommitConstraintHiding` | true | `JCC_PROJECT_FOOTPRINT_COMMIT_CONSTRAINT_HIDING` | git_commit 约束回显拦截（默认启用；挂在 ProjectFootprintGuard 下，开启后拒绝把元指令/规则约束写进 commit 消息，FIX021） |
 | `ReviewConvergence` | true | `JCC_REVIEW_CONVERGENCE` | 审核闭环收敛总开关（默认开启；开启后审核发现账本/按类计数/去重/存量分流/增量复审提示/失败轮与返工熔断/严重度与连续 clean round 生效；关闭回退旧单发审查与旧闸门行为，ADR 0261，TASK382） |
 | `ReviewConvergenceWorkflow` | true | `JCC_REVIEW_CONVERGENCE_WORKFLOW` | 审核闭环收敛-单入口工作流子开关（默认开启；挂在 ReviewConvergence 下，开启后 /review 启动审核鱼群工作流 + review_workflow 提示段 + 关键词注入 + 主机阶段门禁；关闭时总开下只做护栏、/review 旧单发，ADR 0261，TASK382） |
+| `UnifiedConfigCenter` | true | `JCC_UNIFIED_CONFIG_CENTER` | 通用用户配置中心总开关（默认启用；开启后 TUI /config guide 多步交互与 GUI config/* RPC 及注入面板共用 L1 共享目录读写 settings.yml 公开键；关闭回退原 /config 用法并隐藏 GUI 入口，ADR 0262） |
+| `UnifiedConfigCenterOpenDocument` | true | `JCC_UNIFIED_CONFIG_CENTER_OPEN_DOCUMENT` | 通用用户配置中心打开配置文件子开关（默认启用；挂在 UnifiedConfigCenter 下，开启后 GUI 面板显示「打开 settings.yml」且 config/openDocument 调系统默认程序，关闭只展示文件路径，ADR 0262） |
 
 ## 安全阈值（thresholds）
 

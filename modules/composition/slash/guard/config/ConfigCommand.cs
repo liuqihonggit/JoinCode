@@ -4,8 +4,8 @@ namespace JoinCode.ChatCommands;
 /// /config 命令 — 管理配置设置
 /// 支持获取、设置、列出、移除配置项,提供已知配置项的元数据描述
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Config, Description = "管理配置设置", Usage = "/config [list|get|set|remove|where|check] [key] [value]", Category = ChatCommandCategory.Config, ArgumentHint = "[list|get|set|remove|where|check]", Examples = ["/config", "/config get profile", "/config set fastMode true", "/config where theme", "/config check"], IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "配置操作: list=查看当前配置与已知项(默认), get=读取单个键, set=写入键值, remove=移除单个键恢复默认, where=查看某个键存在哪个文件的哪个字段, check=配置健康自检(旧源/类型/选项/凭据)", Enum = [ConfigActionEnumConstants.List, ConfigActionEnumConstants.Get, ConfigActionEnumConstants.Set, ConfigActionEnumConstants.Remove, ConfigActionEnumConstants.Where, ConfigActionEnumConstants.Check])]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Config, Description = "管理配置设置", Usage = "/config [list|get|set|remove|where|check|guide] [key] [value]", Category = ChatCommandCategory.Config, ArgumentHint = "[list|get|set|remove|where|check|guide]", Examples = ["/config", "/config guide", "/config get profile", "/config set fastMode true", "/config where theme", "/config check"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "配置操作: list=查看当前配置与已知项(默认), guide=多步交互逐项配置, get=读取单个键, set=写入键值, remove=移除单个键恢复默认, where=查看某个键存在哪个文件的哪个字段, check=配置健康自检(旧源/类型/选项/凭据)", Enum = [ConfigActionEnumConstants.List, ConfigActionEnumConstants.Get, ConfigActionEnumConstants.Set, ConfigActionEnumConstants.Remove, ConfigActionEnumConstants.Where, ConfigActionEnumConstants.Check, "guide"])]
 [ChatCommandArg("key", Type = "string", Description = "配置键名（get/set/remove 时需要）")]
 [ChatCommandArg("value", Type = "string", Description = "配置值（set 时需要；含空格时直接写在后面）")]
 public sealed class ConfigCommand : ChatCommandBase {
@@ -34,6 +34,10 @@ public sealed class ConfigCommand : ChatCommandBase {
             break;
             case "check":
             await CheckConfigAsync(context).ConfigureAwait(false);
+            break;
+            case "guide":
+            case "wizard":
+            await GuideConfigAsync(context).ConfigureAwait(false);
             break;
             case "set":
             await SetConfigAsync(context, args).ConfigureAwait(false);
@@ -278,6 +282,100 @@ public sealed class ConfigCommand : ChatCommandBase {
         if (key != ConfigKeys.OutputStyle) return;
         if (ExtensionPointRegistry.Get("output-styles") is not { } point) return;
         TerminalHelper.WriteLine($"  自定义输出风格：按 {ExtensionPointRegistry.DisplayPath(point)} 的形态新建 Markdown 文件（文件名即风格名，需写 frontmatter name/description）");
+    }
+
+    /// <summary>
+    /// /config guide —— 共享 L1 <see cref="UserConfigCatalog"/> 驱动的多步交互配置（ADR 0262）。
+    /// 逐项展示键说明、可选值、当前值与真实手改位置；写入经共享服务落盘并回读自证。
+    /// </summary>
+    private static async Task GuideConfigAsync(ChatCommandContext context) {
+        if (!JccFeatureFlags.UnifiedConfigCenterEnabled) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}通用配置引导已关闭（开关 JCC_UNIFIED_CONFIG_CENTER=false）；请使用 /config list、/config get、/config set。{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+        if (context.Prompt is null) {
+            TerminalHelper.WriteLine("当前为非交互入口，无法使用 /config guide；请使用 /config list 或 /config set <key> <value>");
+            return;
+        }
+
+        var catalog = new UserConfigCatalog(ResolveConfigService(context), AppDataConstants.Paths);
+        var entries = await catalog.DescribeAsync(context.CancellationToken).ConfigureAwait(false);
+        PrintGuideList(entries);
+        if (TryPickEntry(context, entries) is not { } selected) return;
+        PrintEntryDetail(selected);
+        await ApplyGuideChoiceAsync(context, catalog, selected).ConfigureAwait(false);
+    }
+
+    /// <summary>打印公开键清单与真实配置文件路径。</summary>
+    private static void PrintGuideList(IReadOnlyList<UserConfigEntry> entries) {
+        TerminalHelper.WriteLine("通用配置引导（逐项配置，回车取消）");
+        for (var i = 0; i < entries.Count; i++) {
+            var item = entries[i];
+            var current = item.CurrentValue is null ? "(未设置)" : item.CurrentValue;
+            TerminalHelper.WriteLine($"  {i + 1}. {item.Key} = {current}  — {item.Description}");
+        }
+        TerminalHelper.WriteLine($"  配置文件: {AppDataConstants.Paths.SettingsFilePath}（也可直接编辑）");
+    }
+
+    /// <summary>由用户输入序号选出一项；空输入或非法序号返回 null。</summary>
+    private static UserConfigEntry? TryPickEntry(ChatCommandContext context, IReadOnlyList<UserConfigEntry> entries) {
+        var prompt = context.Prompt;
+        var choiceRaw = prompt?.Invoke("选择要修改的配置项序号（回车取消）")?.Trim();
+        if (string.IsNullOrEmpty(choiceRaw)) {
+            TerminalHelper.WriteLine("已取消，未修改配置");
+            return null;
+        }
+        if (!int.TryParse(choiceRaw, out var index) || index < 1 || index > entries.Count) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}无效序号: {choiceRaw}（可选 1-{entries.Count}）{AnsiStyleEnumConstants.Reset}");
+            return null;
+        }
+        return entries[index - 1];
+    }
+
+    /// <summary>打印单键说明、可选值、手改位置。</summary>
+    private static void PrintEntryDetail(UserConfigEntry selected) {
+        TerminalHelper.WriteLine();
+        TerminalHelper.WriteLine($"  {selected.Key}: {selected.Description}");
+        TerminalHelper.WriteLine($"  当前值: {selected.CurrentValue ?? "(未设置)"}");
+        TerminalHelper.WriteLine($"  文件: {selected.FilePath}");
+        TerminalHelper.WriteLine($"  字段: {selected.FieldPath}");
+        if (selected.Options.Count > 0) {
+            TerminalHelper.WriteLine($"  可选值: {string.Join(" / ", selected.Options)}");
+            for (var i = 0; i < selected.Options.Count; i++) {
+                TerminalHelper.WriteLine($"    {i + 1}. {selected.Options[i]}");
+            }
+        }
+    }
+
+    /// <summary>按用户输入调共享目录写入或恢复默认，并回显结果与手改位置。</summary>
+    private static async Task ApplyGuideChoiceAsync(ChatCommandContext context, UserConfigCatalog catalog, UserConfigEntry selected) {
+        var options = selected.Options;
+        var prompt = context.Prompt;
+        var valueRaw = prompt?.Invoke(
+            options.Count > 0
+                ? "输入选项序号、直接输入值，或输入 - 恢复默认（回车取消）"
+                : "输入新值，或输入 - 恢复默认（回车取消）")?.Trim();
+        if (string.IsNullOrEmpty(valueRaw)) {
+            TerminalHelper.WriteLine("已取消，未修改配置");
+            return;
+        }
+        UserConfigResult result;
+        if (valueRaw == "-") {
+            result = await catalog.RemoveAsync(selected.Key, context.CancellationToken).ConfigureAwait(false);
+        } else {
+            var input = valueRaw;
+            if (options.Count > 0 && int.TryParse(valueRaw, out var optionIndex) && optionIndex >= 1 && optionIndex <= options.Count) {
+                input = options[optionIndex - 1];
+            }
+            result = await catalog.SetAsync(selected.Key, input, context.CancellationToken).ConfigureAwait(false);
+        }
+        TerminalHelper.WriteLine(result.Ok
+            ? $"{TerminalColors.Success}{result.Message}{AnsiStyleEnumConstants.Reset}"
+            : $"{TerminalColors.Error}{result.Message}{AnsiStyleEnumConstants.Reset}");
+        if (result.Ok) {
+            TerminalHelper.WriteLine($"  手改位置: {selected.FilePath} 的 {selected.FieldPath}");
+            TerminalHelper.WriteLine("  继续运行 /config guide 配置下一项");
+        }
     }
 
     private static async Task RemoveConfigAsync(ChatCommandContext context, string[] args) {

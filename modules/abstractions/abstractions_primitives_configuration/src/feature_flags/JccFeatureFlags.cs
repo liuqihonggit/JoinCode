@@ -269,6 +269,12 @@ public static class JccFeatureFlags {
     /// <summary>审核闭环收敛-单入口工作流子开关（默认启用；挂在 ReviewConvergence 下，关闭只做护栏、/review 旧单发，ADR 0261，TASK382）。</summary>
     public static bool ReviewConvergenceWorkflowEnabled => IsEnabled(JccFeatureFlag.ReviewConvergenceWorkflow);
 
+    /// <summary>通用用户配置中心总开关（默认启用；关闭后 TUI/GUI 隐藏共享配置引导入口，ADR 0262）。</summary>
+    public static bool UnifiedConfigCenterEnabled => IsEnabled(JccFeatureFlag.UnifiedConfigCenter);
+
+    /// <summary>通用用户配置中心打开配置文件子开关（默认启用；挂在 UnifiedConfigCenter 下，关闭后只展示路径不打开文件，ADR 0262）。</summary>
+    public static bool UnifiedConfigCenterOpenDocumentEnabled => IsEnabled(JccFeatureFlag.UnifiedConfigCenterOpenDocument);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

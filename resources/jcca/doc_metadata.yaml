@@ -749,3 +749,6 @@ documents:
   - path: docs/implemented/adr/architecture/0261-review-loop-convergence-guard.md
     kind: ADR
     valid_until: "2027-12-29"
+  - path: docs/implemented/adr/architecture/0262-unified-user-config-center-shared-catalog.md
+    kind: ADR
+    valid_until: "2027-12-29"

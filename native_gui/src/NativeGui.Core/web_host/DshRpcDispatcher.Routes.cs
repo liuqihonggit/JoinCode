@@ -34,6 +34,11 @@ internal sealed partial class DshRpcDispatcher {
             ["settings/update"] = _settings.SettingsUpdate,
             // 通用设置页「打开配置文件」：先落盘再交系统默认程序，失败时把文件路径写进引导
             ["settings/openSettingsDocument"] = Sync(_ => _services.Settings.OpenDocument()),
+            // 通用用户配置中心（ADR 0262）：直接读写 settings.yml 公开键，与 TUI /config guide 同源
+            ["config/catalog"] = _config.CatalogAsync,
+            ["config/set"] = _config.SetAsync,
+            ["config/remove"] = _config.RemoveAsync,
+            ["config/openDocument"] = Sync(_config.OpenDocument),
             ["credentials/describe"] = _platform.CredentialsDescribe,
             ["credentials/set"] = _platform.CredentialsSet,
             ["credentials/unset"] = _platform.CredentialsUnset,

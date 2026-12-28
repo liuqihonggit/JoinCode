@@ -217,8 +217,9 @@ internal sealed class AgentModePromptNodeFactory : global::JoinCode.Abstractions
     /// <param name="services">装配期服务提供者。</param>
     /// <returns>节点实例。</returns>
     public object Create(IServiceProvider services) {
-        var sections = PromptSectionRegistration.GetAgentModeSections().ToArray();
-        return new PromptSectionCategoryNode(NodeId.From("agent-mode-prompt"), PromptSectionGroup.AgentMode, sections);
+        var sections = global::Core.Prompts.PromptAssemblyPlanner
+            .Apply(PromptSectionRegistration.GetAgentModeSections().ToArray());
+        return new PromptSectionCategoryNode(NodeId.From("agent-mode-prompt"), PromptSectionGroup.AgentMode, sections.ToArray());
     }
 }
 
@@ -228,8 +229,9 @@ internal sealed class CoordinatorModePromptNodeFactory : global::JoinCode.Abstra
     /// <param name="services">装配期服务提供者。</param>
     /// <returns>节点实例。</returns>
     public object Create(IServiceProvider services) {
-        var sections = PromptSectionRegistration.GetCoordinatorModeSections().ToArray();
-        return new PromptSectionCategoryNode(NodeId.From("coordinator-mode-prompt"), PromptSectionGroup.CoordinatorMode, sections);
+        var sections = global::Core.Prompts.PromptAssemblyPlanner
+            .Apply(PromptSectionRegistration.GetCoordinatorModeSections().ToArray());
+        return new PromptSectionCategoryNode(NodeId.From("coordinator-mode-prompt"), PromptSectionGroup.CoordinatorMode, sections.ToArray());
     }
 }
 

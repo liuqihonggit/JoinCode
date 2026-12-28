@@ -88,6 +88,15 @@ public static class JccFeatureFlags {
     /// <summary>上下文交接档案检索（挂在 ContextHandoff 下，默认启用；关闭时不暴露 recall_history 工具做消融，DSG082）。</summary>
     public static bool ContextHandoffHistorySearchEnabled => IsEnabled(JccFeatureFlag.ContextHandoffHistorySearch);
 
+    /// <summary>提示词工作流倒置总开关（默认关闭；关闭时默认提示词逐字节不变，ADR 0257）。</summary>
+    public static bool PromptWorkflowInvertedEnabled => IsEnabled(JccFeatureFlag.PromptWorkflowInverted);
+
+    /// <summary>提示词工作流倒置-顺序子开关（挂在 PromptWorkflowInverted 下，默认启用；按装配清单重排静态段，ADR 0257）。</summary>
+    public static bool PromptWorkflowInvertedOrderEnabled => IsEnabled(JccFeatureFlag.PromptWorkflowInvertedOrder);
+
+    /// <summary>提示词工作流倒置-文案子开关（挂在 PromptWorkflowInverted 下，默认启用；输出 acceptance_first 新段，ADR 0257）。</summary>
+    public static bool PromptWorkflowInvertedContentEnabled => IsEnabled(JccFeatureFlag.PromptWorkflowInvertedContent);
+
     /// <summary>长任务每小时自检泵送启用（默认启用，显式假值才关闭；ADR 0223）。</summary>
     public static bool LongTaskPumpEnabled => IsEnabled(JccFeatureFlag.LongTaskPump);
 

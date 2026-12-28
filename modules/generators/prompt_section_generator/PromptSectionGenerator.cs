@@ -448,6 +448,11 @@ public sealed class PromptSectionGenerator : IIncrementalGenerator {
         sb.AppendLine("/// </summary>");
         sb.AppendLine("public static partial class PromptSectionRegistration");
         sb.AppendLine("{");
+        sb.AppendLine("    /// <summary>全部已登记段落名（按 sections.yaml 声明顺序）。</summary>");
+        sb.AppendLine("    public static IReadOnlyList<string> AllSectionNames { get; } = new string[] {");
+        sb.AppendLine("        " + string.Join(", ", orderedSections.Select(s => $"\"{s.SectionName}\"")));
+        sb.AppendLine("    };");
+        sb.AppendLine();
 
         if (alwaysSections.Count > 0)
             AppendModeSectionBlock(sb, "GetAlwaysSections",

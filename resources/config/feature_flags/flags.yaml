@@ -566,3 +566,26 @@ flags:
     fail_safe: true
     group: behavior
     description: "自定义供应商连接测试（默认启用；挂在 CustomVendor 下，开启后 TUI /vendor test 与 GUI「测试连接」按钮实际发起模型列表探测，关闭后只保存配置不发起探测）"
+  - key: PromptWorkflowInverted
+    env: JCC_PROMPT_WORKFLOW_INVERTED
+    type: bool
+    default: false
+    fail_safe: false
+    group: behavior
+    description: "提示词工作流倒置总开关（AB 实验臂；开启后按 assembly_plans.yaml 重排静态段并输出 acceptance_first，关闭时默认提示词逐字节不变，ADR 0257）"
+  - key: PromptWorkflowInvertedOrder
+    parent: PromptWorkflowInverted
+    env: JCC_PROMPT_WORKFLOW_INVERTED_ORDER
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "提示词工作流倒置-顺序子开关（挂在 PromptWorkflowInverted 下，默认启用；开启仅重排静态段，关闭回退 sections.yaml 默认顺序，ADR 0257）"
+  - key: PromptWorkflowInvertedContent
+    parent: PromptWorkflowInverted
+    env: JCC_PROMPT_WORKFLOW_INVERTED_CONTENT
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "提示词工作流倒置-文案子开关（挂在 PromptWorkflowInverted 下，默认启用；开启输出 acceptance_first 新段，关闭是纯顺序臂，ADR 0257）"

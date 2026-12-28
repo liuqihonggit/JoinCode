@@ -1,0 +1,8 @@
+# 提示词装配清单 — 提示词 = 零件，plan = 有序零件清单（ADR 0257）。
+# 只允许列出静态段（CacheBreak=false）；动态段永不被清单移动，统一留在动态后缀。
+# 未列出的静态段按 sections.yaml / 生成的注册顺序补在清单之后，便于增量维护。
+# 新增/调整提示词顺序只改这里，不改代码；plan 在启动时加载并 fail-closed 校验。
+schema_version: 1
+plans:
+  default: ""
+  acceptance_first: "intro, cyber_risk, system, goal_driven, system_reminders, acceptance_first, verification, communicating, tone, output_efficiency, proactive, actions, project_rules, external_rules, coding_philosophy, hooks, context_compression, doing_tasks"

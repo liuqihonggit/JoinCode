@@ -10,6 +10,7 @@ sections:
   - goal_driven
   - formation
   - system_reminders
+  - acceptance_first
   - coding_philosophy
   - state_machine_design
   - governance_portability

@@ -376,6 +376,13 @@ public partial class ConfigLoader {
             var outputJson = RelaxedJsonSerializer.SerializeCompact(authData, ConfigJsonContext.Default);
             await ConfigFileFormat.WriteAsync(fs, authPath, outputJson, cancellationToken).ConfigureAwait(false);
         }
+
+        // 写后重读自证：写入成功不等于下次启动读得回（加密/编码/YAML 往返任一处不对称都会伪装成成功）
+        var persisted = await LoadStoredApiKeyAsync(provider, fs, cancellationToken, paths).ConfigureAwait(false);
+        if (!string.Equals(persisted, apiKey, StringComparison.Ordinal)) {
+            throw new InvalidOperationException(
+                $"保存 API Key 后回读 {authPath} 的 {provider} 与写入值不一致：密钥未真正落盘，请检查文件是否可写/被占用后重试。");
+        }
     }
 
     /// <summary>
@@ -408,7 +415,15 @@ public partial class ConfigLoader {
             var newBytes = FileEncodingDetector.EncodeString(ConfigFileFormat.FromJson(authPath, outputJson), encoding);
             return Task.FromResult(new EditFileTransformResult<bool>(newBytes, true));
         }, cancellationToken).ConfigureAwait(false);
-        return removed;
+        if (!removed) return false;
+
+        // 删除后重读自证：避免「提示已移除、重启还有」
+        var persisted = await LoadStoredApiKeyAsync(provider, fs, cancellationToken, paths).ConfigureAwait(false);
+        if (!string.IsNullOrEmpty(persisted)) {
+            throw new InvalidOperationException(
+                $"移除 API Key 后回读 {authPath} 仍存在 {provider}：删除未真正生效，请检查文件是否被其他程序占用后重试。");
+        }
+        return true;
     }
 
     /// <summary>

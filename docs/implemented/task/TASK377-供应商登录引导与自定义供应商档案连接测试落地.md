@@ -29,6 +29,7 @@ TUI 原 `/login` 只问供应商并索取 API Key，用户不知道去哪注册�
 | `JccChatSession.Settings` 持久化失败显式化：`SetModelAsync` / `SetVendorAsync` / `SetEffortLevelAsync` 遇 `IConfigurationService.SetAsync/RemoveAsync` 返回 `false` 抛 `InvalidOperationException`，不再只打印错误后返回成功；`DshWebHost.HandleRpcAsync` 对未处理异常回 `rpc/exception` 失败信封 | GUI 模型/供应商/思考深度切换 RPC | 是 | 是（`JccChatSessionSettingsPersistenceTests` 4 / 4；`NativeGui.Host.Tests` 74 / 74；`NativeGui.Core.Tests` 448 / 448） |
 | `JccChatSessionSettingsPersistenceTests`（`native_gui.host.tests/hosting`）：隔离 `AppDataConstants.Paths` + 真实 YAML `settings.yml` 种子 + 真实 `ConfigurationService`，调用后用生产 `SettingsLoader` 独立重读，验证 profile/model/effortLevel 落盘、保留其他供应商与字段、缺少 `current.profile` 时抛错 | GUI 会话设置写入 | 是 | 是（4 / 4 通过；覆盖原 `UpdateVendorProfileModelAsync` 按 JSON 解析 YAML / 写死主目录回归） |
 | `Verify-GuiHostConfigIo.py`（Host 层禁止裸 `JsonNode.Parse` / `JsonDocument.Parse` / 反序列化与 `SpecialFolder.UserProfile`，RPC 线协议白名单 `DshSmokeRunner.cs`）+ `ci-architecture.yml` 静态门禁接线 + `pre-commit` 条件生成物校验（暂存区触及代码/开关/工作流时跑 `Verify-EnvCatalog` / `Gen-UserReferenceDocs --check` / `Sync-OrgReferenceDocs --check`） | GUI Host、本地提交、CI | 是 | 是（红绿实测：违规探针 `exit=1` → 移走 `exit=0`；钩子红态拦 `gates.md` 过期并给出修复命令；`gates.md` 已重生成） |
+| 共享写入口写后重读自证（ADR 0256）：`VendorProfileStore.SaveCustomAsync/RemoveCustomAsync`、`ConfigLoader.SaveApiKeyToJccAsync/RemoveApiKeyFromJccAsync`、`ConfigurationService.RemoveAsync` 写盘后用生产读路径重读比对；`Verify-GuiHostConfigIo.py` 增禁 Host 写 API 直写用户配置文件（`SettingsFilePath/AuthFilePath/GetVendorsFilePath` 或 `settings/auth/vendors` 文件名同语句窗口） | TUI `/vendor add\|remove`、GUI `vendors/save\|remove`、`credentials/set\|unset`、`/login` 与设置写入 | 是 | 是（红绿实测见 §6：篡改写盘 → 保存抛错并指出文件+字段/键；门禁探针 `exit=1` → 移走 `exit=0`；真实 `DshWebHost` `vendors/save`→`remove` 全程 `ok:true`；Guard 1567 / Host 74 / Core 448 / TUI 198） |
 
 ## 验收证据（2026-12-28，真实入口）
 
@@ -161,6 +162,32 @@ TUI 原 `/login` 只问供应商并索取 API Key，用户不知道去哪注册�
 - 新增 `non_deliverables_tools/scripts/Verify-GuiHostConfigIo.py`，扫描 `native_gui/apps/NativeGui.Host/**/*.cs`（跳过 `bin/obj` 与注释）：禁止 `JsonNode.Parse(` / `JsonDocument.Parse(` / `RelaxedJsonSerializer.Deserialize` / `JsonSerializer.Deserialize`（行内 `ToJson(` 放行）与 `SpecialFolder.UserProfile`；唯一白名单 `DshSmokeRunner.cs`（RPC 线协议 JSON，理由写在脚本 `ALLOWED_FILES`）。已接入 `ci-architecture.yml` 的静态契约门禁步骤与 `pre-commit` 快速环。
 - 红态实测：临时在 Host 放 `JsonNode.Parse(content)` 探针 → `[FAIL] GUI 宿主配置 I/O 门禁：1 处违规 —— Host 层直接解析用户配置或硬编码用户目录`，含「为什么 / 怎么改 / 豁免 / 参考」与违规行 `native_gui/apps/NativeGui.Host/hosting/__GateProbeBad.cs:3`，`exit=1`；移入 `.xxx/gui_host_config_io_probe/` 后 `[OK] GUI 宿主配置 I/O 门禁通过…`，`exit=0`。
 - 组织层参考页已重生成：`docs/reference/gates.md` 门禁数 51 → 52 并新增 `Verify-GuiHostConfigIo.py` 行（`ci-architecture.yml`）。
+
+### 6) 配置写入口写后重读自证（2026-12-28 追加，ADR 0256）
+
+#### 6.1 实现
+
+- `VendorProfileStore.SaveCustomAsync` 写 `vendors.yml` 后经 `LoadCustomFromDirectoryAsync` 重读，比对 `display_name/protocol/api_key_env_var/endpoint/model/effort/models_endpoint` 7 字段；`RemoveCustomAsync` 写后重读确认该供应商已不在清单。`SaveApiKeyOrExplainAsync` 在 `auth.yml` 写失败时说明「定义已写入 vendors.yml，但 API Key 回读不一致」。
+- `ConfigLoader.SaveApiKeyToJccAsync` 写后经 `LoadStoredApiKeyAsync`（DPAPI 解密）回读比对明文；`RemoveApiKeyFromJccAsync` 删除后回读必须为空。
+- `ConfigurationService.RemoveAsync` 补与 `SetAsync` 同口径的落盘回读：删除后 `LoadSettingFromSettingsJsonAsync` 仍读到值返回 `false`，且缓存改为回读确认后才移除。
+- `Verify-GuiHostConfigIo.py` 第二类规则：Host 生产代码的写 API（`WriteAllText(Async)` / `WriteAllBytes(Async)` / `AppendAllText(Async)` / `EditFileAsync` / `File.WriteAll*|Create|Open|Replace`）与 `SettingsFilePath` / `AuthFilePath` / `GetVendorsFilePath` / `settings|auth|vendors` 的 `yml|json` 出现在同一语句窗口（±120 字符，覆盖跨行调用）即违规。
+
+#### 6.2 红绿实测
+
+- `vendors.yml` 写后读回（红）：临时在 `SaveCustomAsync` 把写入条目的 `Model` 改成 `corrupted-by-red-probe`，`dotnet test modules/guard/guard_config_tests/Guard.Config.Tests.csproj --filter "FullyQualifiedName~VendorProfileStoreTests"` → 失败 2 / 7：`Core.Configuration.VendorValidationException : 保存供应商 my-deepseek 后回读 C:\Users\54076\AppData\Local\Temp\jcc_vendor_store_test\.jcc\vendors.yml 的 model 与写入值不一致：写入未真正生效，请检查磁盘是否可写后重试。` 恢复后 7 / 7 通过。
+- `auth.yml` 写后读回（红）：临时把密文改为 `ApiKeyProtector.Encrypt(apiKey + "-red-probe")` → 失败 2 / 7：`Core.Configuration.VendorValidationException : 供应商 my-deepseek 的定义已写入 vendors.yml，但 API Key 写入 auth.yml 后回读不一致：保存 API Key 后回读 ...\auth.yml 的 my-deepseek 与写入值不一致：密钥未真正落盘，请检查文件是否可写/被占用后重试。` 恢复后通过。
+- 门禁（红）：在 `native_gui/apps/NativeGui.Host/hosting/__GateProbeBadWrite.cs` 写 `=> fs.WriteAllTextAsync(paths.AuthFilePath, "{}", ct)` → `timeout 30 python non_deliverables_tools/scripts/Verify-GuiHostConfigIo.py` 输出 `[FAIL] GUI 宿主配置 I/O 门禁：0 处解析/主目录违规、1 处直写用户配置违规` + 违规行 `native_gui/apps/NativeGui.Host/hosting/__GateProbeBadWrite.cs:5: WriteAllText -> WriteAllTextAsync(paths.AuthFilePath, "{}", ct);`，`exit=1`；探针移入 `.xxx/gui_host_config_io_probe/` 后 `[OK] GUI 宿主配置 I/O 门禁通过：Host 生产代码经共享配置服务读写（扫描命中 2 处白名单线协议解析；白名单 1 个文件（DshSmokeRunner.cs））`，`exit=0`。
+
+#### 6.3 回归与真机
+
+- `dotnet build modules/apps/cli/JoinCode.csproj` → `已成功生成。 0 个警告 0 个错误`；`dotnet build native_gui/apps/NativeGui.Host/NativeGui.Host.csproj` → `已成功生成。 0 个警告 0 个错误`。
+- Guard.Config.Tests 全量 `已通过! - 失败: 0，通过: 1567`；NativeGui.Host.Tests `已通过! - 失败: 0，通过: 74`；NativeGui.Core.Tests `已通过! - 失败: 0，通过: 448`；Composition.Tests `--filter "FullyQualifiedName~VendorCommandTest"` `已通过! - 失败: 0，通过: 26`；NativeTui.Host.Tests `已通过! - 失败: 0，通过: 198`（带构建首跑出现 1 例未知用例失败未复现，其后连续 4 次 `198 / 198`）。
+- 真实 `DshWebHost`（`GuiProbe`，`PhysicalFileSystem` + 隔离 appdata `.xxx/vendor_probe/appdata_writeback` + 本机 mock 供应商 `127.0.0.1:18765`）：
+  - `POST api/vendors/save` → `ok:true`，`已保存自定义供应商 My DeepSeek（my-deepseek）：...\vendors.yml`（真实 DPAPI 写 `auth.yml` 后解密回读一致才返回成功）；
+  - `loginGuide/catalog` → 8 项，`my-deepseek` 为 `isCustom:true, editable:true, configured:true, credentialSource:"stored", writable:true`；
+  - `POST api/vendors/test` → `ok:true`，`{success:true, status:"ok", httpStatus:200, models:["deepseek-chat","deepseek-reasoner"], testUrl:"http://127.0.0.1:18765/v1/models"}`；
+  - `POST api/vendors/remove` → `ok:true`，`已删除自定义供应商 my-deepseek（同时移除 auth.yml 对应 API Key）`；`remove openai` → `vendors/rejected`；收尾 `vendors.yml` 为 `version: 1 / vendors: {}`、`auth.yml` 为 `{}`。
+- 门禁：`Verify-DocMetadata.py --check-index` → `[OK] 索引计数: docs/README.md 四状态计数与 ADR 目录地图（230 个 ADR）全部对账通过`、`文书三要素门禁通过`；`Verify-AdrNumbering.py` → `[OK] ADR 编号门禁通过：251 个 ADR`；`Verify-TaskNumbering.py` → `[OK] 任务编号门禁通过：371 份任务文档`；`Verify-JccaRegulation.py` 四项均通过（层模型 173 项目 / 洋葱 0 新增 / 生产零锁 / 状态机 20）；`Verify-EnvCatalog.py` `181 项`；`Verify-FeatureFlagCatalog.py` `75 开关（多级 53 / 单级存量基线 22）/ 6 阈值 / 1206 参数`；`Gen-UserReferenceDocs.py --check` `参考页与源码一致`；`Sync-OrgReferenceDocs.py --check` `组织层参考页最新`；`Verify-LineEndings.py` `索引中的文本文件全部为 LF`。
 
 ## 未验证路径及原因
 

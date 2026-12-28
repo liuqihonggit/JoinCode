@@ -196,13 +196,6 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
         var cacheKey = CacheKey(key, source);
         var oldValue = _configurations.TryGetValue(cacheKey, out var existing) ? existing : existingValue;
 
-        while (true) {
-            var current = _configurations;
-            if (!current.ContainsKey(cacheKey)) break;
-            var updated = current.Remove(cacheKey);
-            if (Interlocked.CompareExchange(ref _configurations, updated, current) == current) break;
-        }
-
         try {
             _configChangeNotifier?.MarkInternalWrite(AppDataConstants.Paths.SettingsFilePath);
             await ConfigLoader.SaveSettingToSettingsJsonAsync(key, null, _fs, cancellationToken, _logger).ConfigureAwait(false);
@@ -210,6 +203,25 @@ public sealed partial class ConfigurationService : ServiceEntity, IConfiguration
             _logger?.LogWarning(ex, "从 {Source} 删除设置失败: {Key}", source.ToValue(), key);
             // 与 SetAsync 同一诚实口径：没写进磁盘就不能回报成功
             return false;
+        }
+
+        // 落盘后回读核对 —— 与 SetAsync 同一口径：删除路径也必须证明键已从磁盘消失，
+        // 否则「回报删除成功、重启后旧值还在」与写入失败无法区分
+        try {
+            if (await ConfigLoader.LoadSettingFromSettingsJsonAsync(key, _fs, cancellationToken, _logger).ConfigureAwait(false) is not null) {
+                _logger?.LogDebug("删除设置后回读仍存在: {Key}", key);
+                return false;
+            }
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "删除设置后回读失败: {Key}", key);
+            return false;
+        }
+
+        while (true) {
+            var current = _configurations;
+            if (!current.ContainsKey(cacheKey)) break;
+            var updated = current.Remove(cacheKey);
+            if (Interlocked.CompareExchange(ref _configurations, updated, current) == current) break;
         }
 
         // 触发变更通知

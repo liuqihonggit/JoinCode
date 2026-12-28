@@ -107,8 +107,8 @@ public sealed class CommitCommand : ChatCommandBase {
             _ = await ProjectGitExcludeGuard.EnsureExcludedAsync(fs, cancellationToken: context.CancellationToken).ConfigureAwait(false);
         }
         _ = await RunGitCommandAsync("add -A", context.CancellationToken, fs, gitRunner).ConfigureAwait(false);
-        var escapedMessage = message.Replace("\"", "\\\"");
-        var commitResult = await RunGitCommandAsync($"commit -m \"{escapedMessage}\"", context.CancellationToken, fs, gitRunner).ConfigureAwait(false);
+        var commitResult = await RunGitCommandArgvAsync(
+            [GitSubCommand.Commit.ToValue(), "-m", message], context.CancellationToken, fs, gitRunner).ConfigureAwait(false);
         if (commitResult.Contains("error") || commitResult.Contains("fatal")) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}提交失败: {commitResult}{AnsiStyleEnumConstants.Reset}");
             return;
@@ -232,6 +232,18 @@ public sealed class CommitCommand : ChatCommandBase {
             return $"更新 {fileList.Count} 个文件";
         } catch {
             return "更新代码";
+        }
+    }
+
+    private static async Task<string> RunGitCommandArgvAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken, IFileSystem fs, IGitCommandRunner gitRunner) {
+        try {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("CommitCommand.CancelAfterMs"));
+            var result = await gitRunner.ExecuteArgvAsync(arguments, fs.GetCurrentDirectory(), cts.Token).ConfigureAwait(false);
+            return string.IsNullOrEmpty(result.Output) ? result.Error : result.Output;
+        } catch (Exception ex) {
+            ChatCommandBase.HandleError("执行Git命令", ex);
+            return string.Empty;
         }
     }
 

@@ -27,7 +27,7 @@ internal static class Program {
     }
 
     private static Task<int> RunAsync(
-        string toolId, Func<ArgBag, string> builder,
+        string toolId, Func<ArgBag, IReadOnlyList<string>> builder,
         IReadOnlyDictionary<string, string> options, CancellationToken ct) {
         var bag = new ArgBag(options);
         var gitArgs = builder(bag);

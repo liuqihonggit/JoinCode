@@ -21,6 +21,8 @@ public sealed class CommitCommandTests {
         var mock = new Mock<IGitCommandRunner>();
         mock.Setup(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = statusOutput, ExitCode = 0 });
+        mock.Setup(r => r.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GitCommandResult { Success = true, Output = "done", ExitCode = 0 });
         return mock;
     }
 
@@ -177,6 +179,7 @@ public sealed class CommitCommandTests {
     [Fact]
     public async Task Execute_JsonMessage_UsesNormalizedMessageInCommitCommand() {
         var commands = new List<string>();
+        var argvCommands = new List<IReadOnlyList<string>>();
         var gitRunner = new Mock<IGitCommandRunner>();
         gitRunner
             .Setup(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
@@ -188,6 +191,12 @@ public sealed class CommitCommandTests {
                     ExitCode = 0,
                 };
             });
+        gitRunner
+            .Setup(r => r.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<string> args, string? _, CancellationToken _) => {
+                argvCommands.Add(args);
+                return new GitCommandResult { Success = true, Output = "done", ExitCode = 0 };
+            });
         var services = CommandTestHarness.CreateServices(
             configureDi: di => di.AddSingleton(gitRunner.Object));
         var context = CommandTestHarness.CreateContext(
@@ -198,8 +207,41 @@ public sealed class CommitCommandTests {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("提交成功");
-        commands.Should().Contain("commit -m \"fix: json message\"",
+        argvCommands.Should().ContainSingle("提交必须走 argv 参数列表（ADR 0259）");
+        argvCommands[0].Should().Equal(new[] { "commit", "-m", "fix: json message" },
             "slash_call 传入的 JSON 参数必须解包成提交消息，不能把 JSON 原文提交上去");
+    }
+
+    [Fact]
+    public async Task Execute_MultilineMessageWithAttributionChars_PassesExactArgv() {
+        var argvCommands = new List<IReadOnlyList<string>>();
+        var gitRunner = new Mock<IGitCommandRunner>();
+        gitRunner
+            .Setup(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string command, string? _, CancellationToken _) => new GitCommandResult {
+                Success = true,
+                Output = command.StartsWith("status", StringComparison.Ordinal) ? "M  a.cs" : "done",
+                ExitCode = 0,
+            });
+        gitRunner
+            .Setup(r => r.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<string> args, string? _, CancellationToken _) => {
+                argvCommands.Add(args);
+                return new GitCommandResult { Success = true, Output = "done", ExitCode = 0 };
+            });
+        var services = CommandTestHarness.CreateServices(
+            configureDi: di => di.AddSingleton(gitRunner.Object));
+        var message = "fix: 多行提交\n\n含引号 \"q\" 与尖括号 <tag>";
+        var context = CommandTestHarness.CreateContext(
+            services, arguments: "{\"message\":\"fix: 多行提交\\n\\n含引号 \\\"q\\\" 与尖括号 <tag>\"}",
+            sessionId: SessionId.Empty, confirm: _ => true);
+
+        var (result, _) = await CommandTestHarness.CaptureOutputAsync(
+            () => new CommitCommand().ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        argvCommands.Should().ContainSingle();
+        argvCommands[0].Should().Equal(new[] { "commit", "-m", message });
     }
 }
 

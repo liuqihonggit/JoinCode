@@ -254,11 +254,32 @@ public sealed class GitToolHandlersTests {
         result.IsError.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task GitToolHandlers_GitCommit_MultilineSpecialChars_PassesArgvList() {
+        // 多行提交信息含 Co-Authored-By 的尖括号与引号，必须通过 ArgumentList 原样传递（ADR 0259）
+        var stub = new StubGitCommandRunner();
+        var handler = new GitToolHandlers(new IO.FileSystem.PhysicalFileSystem(), stub);
+        var message = "feat: 多行提交\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n含引号 \"double\" 与尖括号 <tag>";
+
+        var result = await handler.GitCommitAsync(message, cancellationToken: CancellationToken.None).ConfigureAwait(true);
+
+        result.IsError.Should().BeFalse();
+        stub.ExecutedArgv.Should().ContainSingle("提交信息必须走 argv 参数列表，不走命令行字符串拼接");
+        stub.ExecutedArgv[0].Should().Equal("commit", "-m", message);
+        stub.ExecutedCommands.Should().BeEmpty();
+    }
+
     private sealed class StubGitCommandRunner : IGitCommandRunner {
         public List<string> ExecutedCommands { get; } = [];
+        public List<IReadOnlyList<string>> ExecutedArgv { get; } = [];
 
         public Task<GitCommandResult> ExecuteAsync(string arguments, string? workingDirectory = null, CancellationToken ct = default) {
             ExecutedCommands.Add(arguments);
+            return Task.FromResult(new GitCommandResult { Success = true, Output = string.Empty, Error = string.Empty, ExitCode = 0 });
+        }
+
+        public Task<GitCommandResult> ExecuteArgvAsync(IReadOnlyList<string> arguments, string? workingDirectory = null, CancellationToken ct = default) {
+            ExecutedArgv.Add(arguments);
             return Task.FromResult(new GitCommandResult { Success = true, Output = string.Empty, Error = string.Empty, ExitCode = 0 });
         }
 

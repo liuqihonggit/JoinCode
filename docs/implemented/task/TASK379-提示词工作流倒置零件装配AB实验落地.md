@@ -2,7 +2,7 @@
 
 <!-- TASK-STATUS
 status: in_progress
-evidence: P1 开关/装配器/新段/接线/单测完成，FeatureFlagCatalog 78 开关通过、PromptYamlConsistency 106 yml 通过、Verify-ExplicitOrder 51/75 段通过；三臂真机 jcc prompt 已留原样输出；30 任务配对实验待执行
+evidence: P1 开关/装配器/新段/接线/单测完成，FeatureFlagCatalog 78 开关通过、PromptYamlConsistency 106 yml 通过、Verify-ExplicitOrder 51/75 段通过；三臂真机 jcc prompt 已留原样输出；实验任务集 30 个 + 运行器 dry-run 90 次计划 + 评分脚本自测通过；真实 smoke 因本机 DEEPSEEK_API_KEY 上游 401 阻塞
 updated: 2026-12-28
 -->
 
@@ -14,7 +14,7 @@ updated: 2026-12-28
 | 批 | 内容 | 退出判据 | 状态 |
 |---|---|---|---|
 | P1 基础设施 | 三级开关 + `JccPromptWorkflowMode`；`assembly_plans.yaml` + `PromptAssemblyPlanner`；`acceptance_first` 新段；Provider/节点工厂/中间件接线与 `[PROMPT-PLAN]` 日志；单测与门禁 | 编译 0 警告；单测通过；三臂 `jcc prompt` 顺序/字数符合预期；默认臂门禁通过 | 已完成（2026-12-28） |
-| P2 烟测与主实验 | 每臂 5 任务烟测 → 每臂 ≥ 30 任务配对盲评 → AAB 复跑（若正效应） | 按 DSG083 §4 预设判据给出结论与台账 | 待执行 |
+| P2 烟测与主实验 | 30 任务 fixture + 运行器 + 盲评汇总脚本；每臂 5 任务烟测 → 每臂 ≥ 30 任务配对盲评 → AAB 复跑（若正效应） | 按 DSG083 §4 预设判据给出结论与台账 | 部分完成（任务集/运行器/评分脚本已交付并 dry-run/自测；真实 smoke 因 `DEEPSEEK_API_KEY` 401 阻塞） |
 | P3 后续文案批次 | 既有段正文改写（桌面 UI 工作流、澄清、计划、bot 首提示等）单列开关与批次 | 不混淆顺序效应；另立 ADR/DSG/TASK | 未开始 |
 
 ## 2. P1 实现落点（四列验收表）
@@ -27,6 +27,7 @@ updated: 2026-12-28
 | 新段 `acceptance_first`（yml + 代码段，文案开关控制返回 null/正文） | `sections.yaml` 登记、`AcceptanceFirstSection.Create/GetContent` | 是 | 是（默认臂字符 0、C 臂 360 字符；快照仅新增 `<null>` 占位） |
 | 启动与装配诊断 `[PROMPT-PLAN]`（plan / orderHash / 开关态势） | `DefaultSystemPromptProvider` 构造、`SystemPromptMiddleware` | 是 | 是（三臂 `jcc prompt` 与诊断输出采集） |
 | 默认臂顺序门禁与 YAML 一致性 | `sections.yaml` / `resources/prompts/README.md` / 生成器 `AllSectionNames` | 是 | 是（`Verify-ExplicitOrder.py` 51/75 段通过；`Verify-PromptYamlConsistency.py` 106 个 yml 通过；`Sync-CatalogDocs.py` 已同步） |
+| 实验任务集（30 任务，前 5 个 smoke） + 隔离运行器 + 盲评汇总脚本 | `non_deliverables_tools/experiments/prompt_workflow/tasks.jsonl`、`Run-PromptWorkflowExperiment.py`、`Score-PromptWorkflowExperiment.py` | 是 | 是（运行器 `--dry-run` 输出 90 次/15 次计划；评分脚本 `--self-test` 通过；真实模型运行见 §3.5 阻塞） |
 
 ## 3. 真机二值证据（同构建 `artifacts/bin/JoinCode/Debug/net10.0/jcc.exe`）
 
@@ -183,8 +184,27 @@ JCC-A 条例门禁通过
 
 `jcc prompt --section acceptance_first`：默认臂输出 `(空)`；C 臂输出 360 字符总纲正文（开头为 `# 验收优先（工作流倒置）`，按「多重验收 → 当前项目人机交互与用户体验 → 技术实现」列 3 步）。
 
+### 3.5 实验运行器自测与真实模型阻塞
+
+```text
+[DRY-RUN] 计划 90 次运行（任务 30 × 臂 3），清单: D:\project\w2\.xxx\logs\prompt-workflow\run-20261228-194209\runs.jsonl
+  臂 A: JCC_PROMPT_WORKFLOW_INVERTED=<unset>, JCC_PROMPT_WORKFLOW_INVERTED_ORDER=<unset>, JCC_PROMPT_WORKFLOW_INVERTED_CONTENT=<unset>
+  臂 B: JCC_PROMPT_WORKFLOW_INVERTED=1, JCC_PROMPT_WORKFLOW_INVERTED_ORDER=1, JCC_PROMPT_WORKFLOW_INVERTED_CONTENT=0
+  臂 C: JCC_PROMPT_WORKFLOW_INVERTED=1, JCC_PROMPT_WORKFLOW_INVERTED_ORDER=1, JCC_PROMPT_WORKFLOW_INVERTED_CONTENT=1
+[DRY-RUN] 计划 15 次运行（任务 5 × 臂 3）
+[SELF-TEST] Score-PromptWorkflowExperiment OK（样本门槛/正向判据/成本护栏）
+```
+
+真实模型烟测命令：`artifacts/bin/JoinCode/Debug/net10.0/jcc.exe -p "请只回复 OK"`。实际输出（退出码 10）：
+
+```text
+错误: HTTP 401: 供应商 'deepseek' 的 API Key 被上游拒绝（可能已失效、欠费或被封禁）：Authentication Fails, Your api key: ****5856 is invalid —— 该 Key 来自环境变量 DEEPSEEK_API_KEY（优先级高于登录写入）：更新该环境变量后重启 jcchub（或结束 Hub 让 jcc 自动拉起），或运行 /model 换供应商
+```
+
+结论：本机当前唯一配置的模型凭据（环境变量 `DEEPSEEK_API_KEY`）被上游 401 拒绝，无法自行产生真实任务轨迹与评分；运行器、任务集、评分汇总已就绪，凭据可用后执行 `--smoke-only`（每臂 5 任务）再执行主实验（每臂 ≥ 30 任务）即可。
+
 ## 4. 未验证路径与原因
 
-- P2 的 30 任务配对实验尚未执行：需要可用模型凭据与稳定任务集；本批只交付可切换实验臂、诊断日志、门禁与单测。
+- P2 的 30 任务配对实验尚未执行：本机 `DEEPSEEK_API_KEY` 上游 401（已实测），无法产生真实轨迹；不得用合成数据或空运行冒充实验结论。
 - 既有段正文改写（桌面 UI 工作流、澄清、计划、bot 首提示等）未在本批改动：按 DSG083 §4 作为独立文案批次，避免与顺序效应混淆。
 - 未做 UI 改动，故无截图验收；`[PROMPT-PLAN]` 中间件诊断行仅在真实会话请求链路输出，本批真机证据用 `jcc prompt` 与实际 CLI 构建验证顺序与字数。

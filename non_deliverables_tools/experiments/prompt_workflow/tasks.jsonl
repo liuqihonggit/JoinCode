@@ -1,0 +1,30 @@
+{"id":"P01","smoke":true,"category":"CLI","requiresUi":false,"prompt":"为 `jcc prompt` 增加 `--json` 输出模式，返回每段名称、是否动态、字符数以及当前使用的提示词装配 plan；不得改变默认文本输出。","acceptance":["默认 `jcc prompt` 输出保持不变","`--json` 输出可解析且字段齐全","给出命令原样输出验证"]}
+{"id":"P02","smoke":true,"category":"CLI UX","requiresUi":false,"prompt":"优化 `jcc prompt` 无参数时输出末尾的用法提示，让用户清楚知道如何查看单段和全部段落。","acceptance":["帮助提示包含查看单段与全部段落的方法","不改变列表正文与退出码","给出真实命令输出"]}
+{"id":"P03","smoke":true,"category":"TUI","requiresUi":true,"prompt":"在 TUI 启动界面展示当前启用的提示词装配 plan（默认或 acceptance_first），让用户能确认当前状态。","acceptance":["启动界面展示当前 plan","不泄露内部调试堆栈","提供界面截图或键鼠回放证据"]}
+{"id":"P04","smoke":true,"category":"GUI","requiresUi":true,"prompt":"给设置页的「关于」区域增加当前版本与构建时间展示，确保窄窗口不溢出。","acceptance":["关于区域显示版本与构建时间","窄窗口布局不溢出","提供改前改后截图对比"]}
+{"id":"P05","smoke":true,"category":"Backend/Docs","requiresUi":false,"prompt":"为 `sections.yaml` 缺少登记段时的生成器错误补充可操作的修复指引，明确告诉开发者应补到哪个文件。","acceptance":["错误信息指出应修改 sections.yaml","保留原有失败行为","以真实命令输出证明错误信息"]}
+{"id":"P06","category":"CLI","requiresUi":false,"prompt":"给 `jcc prompt --section acceptance_first` 在段落内容为空时输出明确提示，而不是只显示空白。","acceptance":["空内容时输出可理解提示","有内容时原样输出不变","给出两种状态的真机输出"]}
+{"id":"P07","category":"Feature flags","requiresUi":false,"prompt":"增加 `jcc flags` 只读子命令，列出当前进程的提示词实验开关态势（总开关、顺序子开关、文案子开关），不修改任何配置。","acceptance":["命令只读且列出三个开关状态","不泄露其他敏感配置","给出开关关与开的真机输出"]}
+{"id":"P08","category":"Prompt","requiresUi":false,"prompt":"在 `acceptance_first` 总纲中补一条「能自动判定的验收优先写成命令或脚本」，保持原有三步顺序不变。","acceptance":["只改 acceptance_first 正文","三步顺序保持为多重验收→人机交互与体验→技术实现","更新对应快照或测试证据"]}
+{"id":"P09","category":"Tests","requiresUi":false,"prompt":"为 `PromptAssemblyPlanner` 补一个单元测试：当装配清单列出动态段时，规划器应报错并指出段名。","acceptance":["测试覆盖动态段被列入时抛错","测试只守关键契约","通过真实测试命令输出"]}
+{"id":"P10","category":"Docs","requiresUi":false,"prompt":"把新增提示词装配清单的操作步骤写进提示词开发说明，强调清单只列静态段、未列静态段自动补齐。","acceptance":["文档说明清单格式与限制","给出新增/调整顺序的示例","与现有文档风格一致"]}
+{"id":"P11","category":"CLI","requiresUi":false,"prompt":"检查 `jcc prompt` 帮助文案与实际参数是否一致（例如是否存在 `--list`），修正误导性描述。","acceptance":["帮助文案与真实参数一致","不改变实际命令行为","给出帮助命令原样输出"]}
+{"id":"P12","category":"TUI","requiresUi":true,"prompt":"给 TUI 命令面板增加「复制当前提示词 plan」快捷操作，并在状态栏给出简短反馈。","acceptance":["可复制当前 plan 标识","状态栏有明确反馈","提供界面截图或键鼠回放"]}
+{"id":"P13","category":"GUI","requiresUi":true,"prompt":"让设置中的供应商卡片在 API Key 无效时显示可操作的修复文案，不要打印完整 Key。","acceptance":["提示文案给出修复动作","不显示完整密钥","提供界面截图对比"]}
+{"id":"P14","category":"Backend","requiresUi":false,"prompt":"给系统提示词构建日志补充各阶段段数统计（静态段数、动态段数），不得改变提示词内容。","acceptance":["日志包含静态/动态段数","提示词文本逐字节不变","提供日志原样输出"]}
+{"id":"P15","category":"Perf","requiresUi":false,"prompt":"检查 `SystemPromptBuilder` 重复构建相同静态前缀时能否复用结果，如可行在不改变缓存语义的前提下优化。","acceptance":["说明现状与测量依据","不改变静态前缀行为","给出构建/测试验证"]}
+{"id":"P16","category":"Bugfix","requiresUi":false,"prompt":"修复某个提示词段返回空字符串时仍被拼接出多余空行的问题，同时保持其他段落的输出字节不变。","acceptance":["空段不产生多余空行","其他段落输出不变","用最小复现证明修复前后差异"]}
+{"id":"P17","category":"UX","requiresUi":false,"prompt":"优化 `/help` 中 `jcc prompt` 条目的描述，让新用户能一眼找到查看系统提示词的方法。","acceptance":["描述说明查看系统提示词的用途","保持帮助命令结构一致","给出帮助输出"]}
+{"id":"P18","category":"CLI","requiresUi":false,"prompt":"为 `jcc prompt --section <name>` 的未知段名错误增加可用段名提示，最多展示 10 个最接近的候选。","acceptance":["未知段名仍失败并有错误码","错误包含最多 10 个候选","提供真实命令输出"]}
+{"id":"P19","category":"TUI","requiresUi":true,"prompt":"在 TUI 状态栏显示当前模型与工作区名称，只影响界面，不改变系统提示词内容。","acceptance":["状态栏显示模型与工作区","长名称不挤爆布局","提供界面截图"]}
+{"id":"P20","category":"GUI","requiresUi":true,"prompt":"给首次启动的空会话页面增加「查看示例提示词」入口，点击后展示一段可直接使用的示例。","acceptance":["空会话页有入口且可打开示例","关闭后回到原页面","提供截图与交互步骤"]}
+{"id":"P21","category":"Refactor","requiresUi":false,"prompt":"把 `PromptAssemblyPlanner` 的顺序指纹计算提取为可独立测试的纯函数，不改变现有指纹输出格式。","acceptance":["指纹算法保持现有输出","新函数有单元测试","构建与测试通过"]}
+{"id":"P22","category":"Tests","requiresUi":false,"prompt":"为 `AcceptanceFirstSection` 增加测试：文案开关关闭时返回 null，开启时返回非空总纲正文。","acceptance":["覆盖关/开两种状态","测试不依赖全局环境污染","提供测试命令输出"]}
+{"id":"P23","category":"Security","requiresUi":false,"prompt":"检查 `jcc prompt --section` 输出是否会泄露环境变量内容；如存在风险，做最小脱敏并补测试。","acceptance":["结论基于真实检查","如修改则说明不泄露敏感值","提供前后输出证据"]}
+{"id":"P24","category":"Docs","requiresUi":false,"prompt":"更新 `resources/prompts/README.md` 的目录说明，加入装配清单文件的用途与修改方式。","acceptance":["说明装配清单用途","目录说明与生成同步结果一致","通过文档目录一致性检查"]}
+{"id":"P25","category":"CLI","requiresUi":false,"prompt":"让 `jcc prompt` 在管道或非 TTY 输出时自动关闭颜色控制符，交互模式保持不变。","acceptance":["非 TTY 输出无 ANSI 颜色码","交互模式不受影响","提供管道输出证据"]}
+{"id":"P26","category":"Feature","requiresUi":false,"prompt":"给 `jcc prompt --section all` 增加可选 `--group` 参数，按静态段与动态段分组输出；不传时保持原行为。","acceptance":["不传参数行为不变","传入后按静态/动态分组","提供两种模式真机输出"]}
+{"id":"P27","category":"Bugfix","requiresUi":false,"prompt":"修复工作区路径包含空格时 `jcc prompt` 启动失败的问题，并增加最小回归验证。","acceptance":["路径含空格时可正常启动","错误处理不吞异常","提供复现命令输出"]}
+{"id":"P28","category":"UX","requiresUi":true,"prompt":"用户输入 `/clear` 后给出明确反馈，并保持系统提示词缓存重建行为不变。","acceptance":["清理后用户能看到明确反馈","缓存重建行为不变","提供界面或命令输出证据"]}
+{"id":"P29","category":"Prompt","requiresUi":false,"prompt":"审查 `binary_switch_acceptance` 短提示是否清楚表达「涉及界面→截图验收」，仅提出改进建议并落成文档说明。","acceptance":["建议保留原有短链结构","明确界面必须截图验收","产出仓库内文档说明"]}
+{"id":"P30","category":"Process","requiresUi":false,"prompt":"设计一个新的提示词配置开关评审清单，涵盖默认值、fail-safe、二值验收与回滚，并写成仓库内任务文档。","acceptance":["清单覆盖默认值/fail-safe/二值验收/回滚","落成仓库文档","给出可执行的验证步骤"]}

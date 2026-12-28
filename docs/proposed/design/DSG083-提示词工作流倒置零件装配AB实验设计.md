@@ -88,6 +88,7 @@ flowchart TD
 | 接线 | `DefaultSystemPromptProvider.GetSections`、`Agent/CoordinatorModePromptNodeFactory`、`SystemPromptMiddleware` `[PROMPT-PLAN]` |
 | 开关 | `flags.yaml`、`JccFeatureFlag`、`JccFeatureFlags`、`JccPromptWorkflowMode` |
 | 真机证据 | `jcc prompt` 三臂对照、`Verify-ExplicitOrder.py`、`Verify-FeatureFlagCatalog.py` |
+| 实验任务与运行 | `non_deliverables_tools/experiments/prompt_workflow/tasks.jsonl`（30 任务，前 5 个 smoke）；`Run-PromptWorkflowExperiment.py`（隔离 clone + 臂环境变量 + 原始轨迹）；`Score-PromptWorkflowExperiment.py`（盲评汇总与预设判据） |
 
 ## 6. 风险
 

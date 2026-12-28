@@ -19,8 +19,8 @@ public sealed class ConfigCommand : ChatCommandBase {
         var args = ChatCommandBase.GetSplitArgs(context);
         if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
             TerminalHelper.WriteLine($"用法: {Usage}");
-            TerminalHelper.WriteLine("子命令: list（默认）, get <key>, set <key> <value>, remove <key>, where <key>, check");
-            TerminalHelper.WriteLine("示例: /config get profile  |  /config set fastMode true  |  /config where theme  |  /config check");
+            TerminalHelper.WriteLine("子命令: list（默认）, get <key>, set <key> <value>, remove <key>, where <key>, check, guide");
+            TerminalHelper.WriteLine("示例: /config guide  |  /config get profile  |  /config set fastMode true  |  /config where theme  |  /config check");
             return ChatCommandResult.Continue();
         }
         var action = args.Length > 0 ? args[0].ToLowerInvariant() : "list";

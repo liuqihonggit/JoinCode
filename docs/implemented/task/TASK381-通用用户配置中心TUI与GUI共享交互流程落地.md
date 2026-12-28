@@ -22,12 +22,23 @@
 
 ### 1. 编译与单测（真实输出）
 
-- `dotnet build modules/guard/guard_configuration/Guard.Configuration.csproj --no-restore -v quiet` → `0 个警告 / 0 个错误`
+- `dotnet build modules/apps/cli/JoinCode.csproj --no-restore -v quiet` → `0 个警告 / 0 个错误`
 - `dotnet build native_gui/apps/NativeGui.Host/NativeGui.Host.csproj --no-restore -v quiet` → `0 个警告 / 0 个错误`
-- `dotnet test modules/guard/guard_config_tests/Guard.Config.Tests.csproj --filter UserConfigCatalogTests` → `已通过! - 失败: 0，通过: 5`
-- `dotnet test modules/composition/composition_tests/Composition.Tests.csproj --filter FullyQualifiedName~ConfigCommandTest` → `已通过! - 失败: 0，通过: 56，已跳过: 0，总计: 56`
-- `dotnet test native_gui/tests/native_gui.core.tests/NativeGui.Core.Tests.csproj --filter FullyQualifiedName~DshConfigCenterTests` → `已通过! - 失败: 0，通过: 6，已跳过: 0，总计: 6`
-- `jcc-gui.exe --dsh-smoke` → `[dsh-smoke] PASS`，`injection=True`
+- `dotnet build modules/guard/guard_configuration/Guard.Configuration.csproj --no-restore -v quiet` → `0 个警告 / 0 个错误`
+- 过滤单测：`UserConfigCatalogTests` 5/5、`ConfigCommandTest` 56/56、`DshConfigCenterTests` 6/6、`jcc-gui.exe --dsh-smoke` → `[dsh-smoke] PASS`（`injection=True`）。
+- 全量测试套件（真实输出）：
+
+| 测试工程 | 结果 |
+| --- | --- |
+| `modules/guard/guard_config_tests/Guard.Config.Tests.csproj` | `失败: 0，通过: 1572，已跳过: 0，总计: 1572` |
+| `native_gui/tests/native_gui.core.tests/NativeGui.Core.Tests.csproj` | `失败: 0，通过: 454，已跳过: 0，总计: 454` |
+| `native_gui/tests/native_gui.host.tests/NativeGui.Host.Tests.csproj` | `失败: 0，通过: 74，已跳过: 0，总计: 74` |
+| `native_tui/tests/NativeTui.Host.Tests/NativeTui.Host.Tests.csproj` | `失败: 0，通过: 198，已跳过: 0，总计: 198` |
+| `native_tui/tests/NativeTui.Tests/NativeTui.Tests.csproj` | `失败: 0，通过: 3509，已跳过: 0，总计: 3509` |
+| `modules/composition/composition_tests/Composition.Tests.csproj` | `失败: 1，通过: 1806，已跳过: 0，总计: 1807`（唯一失败见下） |
+
+- 全量测试补齐的两处断言：`HelpFlagCommandTests` 的 `/config` 期望用法更新为含 `guide`（并同步 `/config --help` 的子命令与示例文案）；`SlashCommandSourceTests` 的 TUI 生成目录期望值补 `guide`（7 值）。两处修复后相关用例全部通过。
+- 唯一失败 `StatusCommandTest.Execute_HubProtocol_ShouldReportHubManagedNotMissing` 属**既有环境依赖**，与本次改动无关：该用例经 `HubCredentialProbe` 请求本机 `http://localhost:3457/config/default`，本机正在运行的 `jcchub` 返回 `loggedIn=False` 且 `credentialHint=凭据已被上游拒绝：deepseek（环境变量 DEEPSEEK_API_KEY）…`，覆盖了脚本期望的「由本机 Hub 管理」。本次提交未改动 Status/Hub 相关文件。
 
 ### 2. TUI 真机二值验收（ConPTY，120×40）
 

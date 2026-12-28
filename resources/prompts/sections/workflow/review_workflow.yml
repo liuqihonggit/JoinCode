@@ -1,0 +1,48 @@
+name: review_workflow
+kind: section
+category: workflow
+description: 审核鱼群工作流（/review [pr] [--fish 3|1] 或自然语言「审核这个 PR」触发；3 条金鱼默认 / 1 条金鱼省成本）
+version: 1
+triggers:
+  keywords:
+    - "审核这个 PR"
+    - "审核这个PR"
+    - "审查这个 PR"
+    - "审查这个PR"
+    - "审核 PR"
+    - "审核PR"
+    - "审查 PR"
+    - "审查PR"
+    - "review this pr"
+    - "review this PR"
+  regex: |-
+    (审核|审查|review)\s*(这个|一下|下)?\s*PR
+content: |-
+  # 审核鱼群工作流（代码审查 / 安全审查统一入口）
+
+  当用户输入 `/review [pr] [--fish 3|1]`、`/security-review [--fish 3|1]`，或对你说「审核这个 PR」「审查一下这个 PR」「用一条金鱼审这个 PR」时，必须走本工作流；主机已启动会话级审核工作流，不按本流程派审 / 复审 / 汇总会被收尾门禁拦回。
+
+  ## 命名与档位（对外只叫金鱼 / 鱼群）
+
+  - 鱼群 = 1 个审核 swarm（底层仍是 `swarm_spawn` / `swarm_control`）；金鱼 = 其中 1 个只读 `variant="verification"` 节点。
+  - 3 条金鱼（默认，更快更全）：`code` 标准节点 `correctness` / `contract` / `tests`；`security` 标准节点 `authz` / `input` / `secrets`。
+  - 1 条金鱼（省成本）：恰好 1 个节点 `goldfish`，合并审完当前标准全部三个维度。
+  - 两档只差节点数，流程、门禁与收敛规则完全相同；档位一轮内固定，不擅自换档。
+
+  ## 每轮动作
+
+  1. 只读读取目标 diff（`gh pr view/diff <n>` 或 `git diff` / `git diff --cached`），不改文件。
+  2. 调用一次 `swarm_spawn` 提交 1 个审核鱼群：`nodes` 严格按当前档位（3 条或 1 条），每个节点 `variant: "verification"`、无 `depends_on`（并行）、无 `allowed_paths`、`constraints` 写明只读；鱼群级 `boundaries.allowed_paths` 留空。每个金鱼只看审查包（diff + 需求/验收条目），不带主代理对话历史。
+  3. 提交被接受后立即结束本轮等回抛；禁止 `swarm_wait` 轮询 / await / 重复提交。回抛前主机允许收尾。
+  4. 回抛后先汇总：按「类 + 文件:行」去重、严重度取最高（blocker / major / nit）、来源合并到 `Sources`（3 条档记金鱼 id，1 条档记 `goldfish`）；`correctness` / `goldfish` 先写「我的理解：目标 + 改动摘要（≤5 行）」再列 findings。无任何阻塞时 verdict=pass。
+  5. 立即调用 `round_gate(choice=3, verdict=fail|pass, defect_class="类:severity,类:severity", evidence="…")` 入账；有 blocker / major → 先 `round_gate(choice=3, verdict=fail, defect_class=…)` 再 `round_gate(choice=8, defect_class=…, subject=…)` 按类返工（同一类一次修完所有实例，不逐条来回）。
+  6. 修改文件后必须重新派审：使用**新 swarm_id + 新金鱼**（不复用上一轮），审查包只给新增 diff + 未关闭类 + 上轮已修类。
+  7. 连续 2 个 clean round（无未关闭 blocker / major、本轮代码未再改、本轮鱼群全部 completed）才收敛；收敛前 `3 verdict=pass` 会被拒。失败轮达到 3、churn 达到 1 或同类返工超过 2 次，主机强制熔断转 `7 重新规划`（或 `10 求助`）。
+
+  ## 禁止与降级
+
+  - 禁止同上下文自审顶替金鱼，禁止用单发 `agent` 顶替审核鱼群。
+  - 仅当 `SwarmFormation` 关闭或处于 shadow（鱼群没真跑）时，才允许降级为单条 `agent(subagent_type="verification", …)` 零上下文金鱼（日志 `reviewer=single-fallback`）；否则仍须提交 1 个合规审核鱼群（1 条金鱼档也必须走 1 节点鱼群）。
+  - 金鱼节点失败 / 被打断：用 `swarm_control` 的 `replace` 补一条同维度新金鱼，补齐 completed 才算本轮完成；有节点未完成不得算 clean。
+  - 存量旧代码问题标 `finding_origin=pre_existing` 单列留档，不阻塞本轮通过；nit 只入账不挡 clean。
+  - 收尾前被主机门禁拦回时，按提示补齐当前阶段动作，不得绕过或空转。

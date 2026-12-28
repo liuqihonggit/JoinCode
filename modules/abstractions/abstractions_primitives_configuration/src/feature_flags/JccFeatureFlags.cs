@@ -263,6 +263,12 @@ public static class JccFeatureFlags {
     /// <summary>git_commit 约束回显拦截（默认启用；挂在 ProjectFootprintGuard 下，开启后拒绝把元指令/规则约束写进 commit 消息，FIX021）。</summary>
     public static bool ProjectFootprintCommitConstraintHidingEnabled => IsEnabled(JccFeatureFlag.ProjectFootprintCommitConstraintHiding);
 
+    /// <summary>审核闭环收敛总开关（默认启用；关闭回退旧单发审查与旧闸门行为，ADR 0261，TASK380）。</summary>
+    public static bool ReviewConvergenceEnabled => IsEnabled(JccFeatureFlag.ReviewConvergence);
+
+    /// <summary>审核闭环收敛-单入口工作流子开关（默认启用；挂在 ReviewConvergence 下，关闭只做护栏、/review 旧单发，ADR 0261，TASK380）。</summary>
+    public static bool ReviewConvergenceWorkflowEnabled => IsEnabled(JccFeatureFlag.ReviewConvergenceWorkflow);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

@@ -232,9 +232,9 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         IPerceptionRuntime? perception) {
         var acc = new CoreLoopAccumulator();
         // TASK102/TASK132 轮次闸门：状态机单源（计数器 + 推荐 + 熔断 + 完成终验）与已拦截收尾次数
-        var roundGateSession = new RoundGateSession(RoundGatePolicy.ReadStrictMode());
-        var requireRoundGate = context.Options is { RequireRoundGate: true }
-            && context.Options.IsToolAllowed(RoundGatePolicy.ToolName);
+        var roundGateSession = CreateRoundGateSession(context, out var requireRoundGate);
+        if (roundGateSession.Workflow is { PendingSwarmId: not null } pendingReviewWorkflow)
+            await SyncReviewWorkflowAsync(pendingReviewWorkflow, cancellationToken).ConfigureAwait(false);
         // TASK103 循环检测归一 — 唯一循环实现内建检测，ChatService/mainAgent 路径同时生效
         var loopDetection = context.Options?.LoopDetectionStrategy;
 
@@ -380,6 +380,8 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         loopState.Transit(QueryLoopOperation.ResponseWithoutToolCalls);
         // 无工具调用本身就是主机观察到的直接行为；必须早于收尾前必达复查（FlushForEnd 会驱动状态机 finalize）。
         perception?.ObserveDirectResponse();
+        if (roundGateSession.Workflow is { PendingSwarmId: not null } pendingReviewWorkflow)
+            await SyncReviewWorkflowAsync(pendingReviewWorkflow, cancellationToken).ConfigureAwait(false);
         if (TryApplyRoundGateStop(context, loopState, roundGateSession, requireRoundGate, ref acc.RoundGateRejections))
             return NoToolOutcome.Continue;
         // 收尾前最后一次必达复查 — 感知事件不得静默丢失（ADR 0217）
@@ -547,7 +549,9 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         QueryMiddlewareContext context, CancellationToken cancellationToken, QueryLoopStateMachine loopState,
         ToolCallRequest toolCall, ToolResult toolResult, int callNumber, string? assistantContent,
         CoreLoopAccumulator acc, RoundGateSession roundGateSession) {
-        // TASK102/TASK132 轮次闸门：记录选择 → 更新状态机 → 把推荐与熔断提示并入工具结果
+        // TASK102/TASK132 轮次闸门：记录选择 → 更新状态机 → 把推荐与熔断提示并入工具结果；先观测审核工作流（派审/写/回抛）
+        if (!toolResult.IsError && roundGateSession.Workflow is not null)
+            toolResult = await ObserveReviewToolResultAsync(context, toolCall, toolResult, roundGateSession, cancellationToken).ConfigureAwait(false);
         if (!toolResult.IsError && RoundGatePolicy.TryReadInvocation(toolCall.ToolName, toolCall.Arguments, toolCall.RawArguments, out var gateInvocation)) {
             var gateStep = roundGateSession.Record(gateInvocation);
             toolResult = AppendRoundGateAdvisory(toolResult, gateStep);

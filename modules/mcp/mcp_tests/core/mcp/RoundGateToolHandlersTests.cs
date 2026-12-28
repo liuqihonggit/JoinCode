@@ -14,7 +14,6 @@ public sealed class RoundGateToolHandlersTests {
     [InlineData(5, "完成")]
     [InlineData(6, "等候后台")]
     [InlineData(7, "重新规划")]
-    [InlineData(8, "回退")]
     [InlineData(9, "降级交付")]
     [InlineData(10, "求助")]
     public async Task RoundGateAsync_ValidChoice_ReturnsMatchingInjection(int choice, string expectedMarker) {
@@ -22,6 +21,30 @@ public sealed class RoundGateToolHandlersTests {
 
         result.IsError.Should().BeFalse();
         result.GetFirstText().Should().Contain(expectedMarker);
+    }
+
+    [Fact]
+    public async Task RoundGateAsync_Rework_RequiresDefectClassWhenConvergenceOn() {
+        var missing = await _handler.RoundGateAsync(8).ConfigureAwait(true);
+        missing.IsError.Should().BeTrue("审核收敛开启时 8 返工必须给 defect_class");
+        missing.GetFirstText().Should().Contain("defect_class");
+
+        var ok = await _handler.RoundGateAsync(8, subject: "边界处理", defectClass: "boundary:blocker,doc-typo:nit").ConfigureAwait(true);
+        ok.IsError.Should().BeFalse();
+        ok.GetFirstText().Should().Contain("回退");
+        ok.GetFirstText().Should().Contain("审核收敛参数");
+        ok.GetFirstText().Should().Contain("boundary:blocker,doc-typo:nit");
+    }
+
+    [Fact]
+    public async Task RoundGateAsync_InvalidOriginOrSeverity_ReturnsGuidingError() {
+        var badOrigin = await _handler.RoundGateAsync(3, verdict: "fail", defectClass: "boundary:blocker", findingOrigin: "ancient").ConfigureAwait(true);
+        badOrigin.IsError.Should().BeTrue();
+        badOrigin.GetFirstText().Should().Contain("finding_origin");
+
+        var badSeverity = await _handler.RoundGateAsync(3, verdict: "fail", defectClass: "boundary:blocker", defectSeverity: "catastrophic").ConfigureAwait(true);
+        badSeverity.IsError.Should().BeTrue();
+        badSeverity.GetFirstText().Should().Contain("defect_severity");
     }
 
     [Fact]

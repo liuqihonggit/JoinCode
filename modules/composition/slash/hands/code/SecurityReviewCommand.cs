@@ -3,7 +3,8 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /security-review 命令 — 对当前分支变更进行安全审查
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.SecurityReview, Description = "对当前分支变更进行安全审查", Usage = "/security-review", Category = ChatCommandCategory.Code, ExposeToMcp = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.SecurityReview, Description = "对当前分支变更进行安全审查", Usage = "/security-review [--fish 3|1]", Category = ChatCommandCategory.Code, ExposeToMcp = true)]
+[ChatCommandArg("fish", Type = "string", Description = "鱼群规模档位：3（默认，三条金鱼）/ 1（一条金鱼省成本）")]
 public sealed class SecurityReviewCommand : ChatCommandBase {
         /// <summary>
     /// 异步执行 /security-review 命令，对当前分支变更进行安全审查
@@ -14,11 +15,11 @@ public sealed class SecurityReviewCommand : ChatCommandBase {
         var args = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
         if (ChatCommandBase.IsHelpFlag(args)) {
             TerminalHelper.WriteLine($"用法: {Usage}");
-            TerminalHelper.WriteLine("对当前分支未提交与已暂存变更执行安全审查");
+            TerminalHelper.WriteLine("对当前分支未提交与已暂存变更执行安全审查；--fish 3（默认）/ --fish 1 选择金鱼条数");
             return ChatCommandResult.Continue();
         }
-        if (!string.IsNullOrEmpty(args)) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+        if (!TryParseFishArguments(args, out var explicitMode, out var argError)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}{argError}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
 
@@ -40,7 +41,10 @@ public sealed class SecurityReviewCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
-        var prompt = BuildSecurityReviewPrompt(gitStatus, gitDiffNames, gitLog, gitDiff);
+        var mode = explicitMode ?? ReviewerMode.ThreeFish;
+        var prompt = ReviewWorkflowRegistry.IsWorkflowEnabled
+            ? BuildWorkflowPrompt(context, mode, gitStatus, gitDiffNames, gitLog, gitDiff)
+            : BuildSecurityReviewPrompt(gitStatus, gitDiffNames, gitLog, gitDiff);
         await SendReviewPromptAsync(context, prompt).ConfigureAwait(false);
 
         Diag.WriteLifecycle("[DIAG-SEC-REVIEW] ExecuteAsync returning Continue");
@@ -89,6 +93,50 @@ public sealed class SecurityReviewCommand : ChatCommandBase {
             Diag.WriteLifecycle($"[DIAG-SEC-REVIEW] SendMessageAsync EXCEPTION: {ex.GetType().Name}: {ex.Message}");
             ChatCommandBase.HandleError("安全审查", ex);
         }
+    }
+
+    private static bool TryParseFishArguments(string args, out ReviewerMode? explicitMode, out string? error) {
+        explicitMode = null;
+        error = null;
+        if (string.IsNullOrWhiteSpace(args))
+            return true;
+        var tokens = args.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        for (var i = 0; i < tokens.Length; i++) {
+            if (tokens[i] == "--fish") {
+                if (i + 1 >= tokens.Length) {
+                    error = "--fish 缺少取值（需为 3 或 1）";
+                    return false;
+                }
+                i++;
+                if (!ReviewSchoolSpec.TryParseFishCount(tokens[i], out var parsed)) {
+                    error = $"无效的 --fish 取值: {tokens[i]}（仅支持 3 或 1）";
+                    return false;
+                }
+                explicitMode = parsed;
+                continue;
+            }
+            if (tokens[i].StartsWith("--fish=", StringComparison.Ordinal)) {
+                var value = tokens[i]["--fish=".Length..];
+                if (!ReviewSchoolSpec.TryParseFishCount(value, out var parsedEq)) {
+                    error = $"无效的 --fish 取值: {value}（仅支持 3 或 1）";
+                    return false;
+                }
+                explicitMode = parsedEq;
+                continue;
+            }
+            error = $"未知参数: {tokens[i]}";
+            return false;
+        }
+        return true;
+    }
+
+    private static string BuildWorkflowPrompt(
+        ChatCommandContext context, ReviewerMode mode, string gitStatus, string diffNames, string gitLog, string gitDiff) {
+        ReviewWorkflowRegistry.Start(context.SessionId, ReviewStandard.Security, mode);
+        var seed = ReviewSchoolSpec.BuildSeedPrompt(ReviewStandard.Security, mode, "当前分支变更（git status / diff 见下）");
+        return seed + "\n\n## 审查材料（只读）\n\nGIT STATUS:\n" + gitStatus +
+            "\n\nFILES MODIFIED:\n" + diffNames + "\n\nRECENT COMMITS:\n" + gitLog +
+            "\n\nDIFF CONTENT:\n" + TruncateDiff(gitDiff, 30000);
     }
 
     private static string BuildSecurityReviewPrompt(

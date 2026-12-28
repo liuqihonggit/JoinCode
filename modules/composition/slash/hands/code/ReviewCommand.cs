@@ -1,10 +1,11 @@
 namespace JoinCode.ChatCommands;
 
 /// <summary>
-/// /review 命令 — 审查 Pull Request 或代码变更
+/// /review 命令 — 审查 Pull Request 或代码变更；审核工作流开启时作为唯一入口启动审核鱼群工作流。
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Review, Description = "审查 Pull Request 或代码变更", Usage = "/review [pr-number]", Category = ChatCommandCategory.Code, ArgumentHint = "[pr-number]", ExposeToMcp = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Review, Description = "审查 Pull Request 或代码变更", Usage = "/review [pr-number] [--fish 3|1]", Category = ChatCommandCategory.Code, ArgumentHint = "[pr-number] [--fish 3|1]", ExposeToMcp = true)]
 [ChatCommandArg("pr_number", Type = "string", Description = "Pull Request 编号（可选，默认当前分支）")]
+[ChatCommandArg("fish", Type = "string", Description = "鱼群规模档位：3（默认，三条金鱼）/ 1（一条金鱼省成本）")]
 public sealed class ReviewCommand : ChatCommandBase {
     /// <summary>
     /// 异步执行 /review 命令
@@ -15,18 +16,22 @@ public sealed class ReviewCommand : ChatCommandBase {
         var args = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
         if (ChatCommandBase.IsHelpFlag(args)) {
             TerminalHelper.WriteLine($"用法: {Usage}");
-            TerminalHelper.WriteLine("示例: /review 123  |  /review（当前分支）");
+            TerminalHelper.WriteLine("示例: /review 123  |  /review（当前分支） |  /review 123 --fish 1（1 条金鱼省成本）");
+            return ChatCommandResult.Continue();
+        }
+
+        if (!TryParseArguments(args, out var scopeArg, out var explicitMode, out var argError)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}{argError}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
 
         // 非数字参数不能退化成「无 PR 号」模板 —— 否则拼错会直接发起一轮 LLM 审查
-        if (!string.IsNullOrEmpty(args) && (!int.TryParse(args, out var prNumber) || prNumber <= 0)) {
-            TerminalHelper.WriteLine($"{TerminalColors.Error}无效 PR 编号: {args}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+        if (!string.IsNullOrEmpty(scopeArg) && scopeArg != "list" && (!int.TryParse(scopeArg, out var prNumber) || prNumber <= 0)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}无效 PR 编号: {scopeArg}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
 
-        // 无参数时：交互式选择审查方式
-        // 对齐 TS: UltrareviewOverageDialog — 审查选项选择
+        // 无参数时：交互式选择审查方式；工作流开启时追加第二问选择成本档位（几成金鱼）
         if (string.IsNullOrEmpty(args) && !Core.Utils.TestEnvironmentDetector.IsNonInteractive && context.TryGetCommandServices()?.ChatService is not null) {
             var dialog = new Dialog("代码审查", "选择审查方式:", ["审查本地变更", "审查 Pull Request", "取消"]);
             var result = await dialog.ShowAsync(context.CancellationToken).ConfigureAwait(false);
@@ -36,14 +41,92 @@ public sealed class ReviewCommand : ChatCommandBase {
                 return ChatCommandResult.Continue();
             }
 
-            var prompt = result.SelectedIndex == 0 ? BuildPrompt(string.Empty) : BuildPrompt("list");
-            await RunReviewAsync(context, prompt).ConfigureAwait(false);
+            var scope = result.SelectedIndex == 0 ? string.Empty : "list";
+            var mode = ReviewWorkflowRegistry.IsWorkflowEnabled
+                ? await AskFishModeAsync(context).ConfigureAwait(false)
+                : ReviewerMode.ThreeFish;
+            if (mode is null) {
+                TerminalHelper.WriteLine("已取消");
+                return ChatCommandResult.Continue();
+            }
+
+            var interactivePrompt = BuildPromptForContext(scope, mode.Value, context);
+            await RunReviewAsync(context, interactivePrompt).ConfigureAwait(false);
             return ChatCommandResult.Continue();
         }
 
-        var reviewPrompt = BuildPrompt(args);
+        var resolvedMode = explicitMode ?? ReviewerMode.ThreeFish;
+        var reviewPrompt = BuildPromptForContext(scopeArg, resolvedMode, context);
         await RunReviewAsync(context, reviewPrompt).ConfigureAwait(false);
         return ChatCommandResult.Continue();
+    }
+
+    private static async Task<ReviewerMode?> AskFishModeAsync(ChatCommandContext context) {
+        var dialog = new Dialog("鱼群规模", "选择成本档位:", ["🐟🐟🐟 3 条金鱼（默认，更快更全）", "🐟 1 条金鱼（省成本，单线程审完）"]);
+        var result = await dialog.ShowAsync(context.CancellationToken).ConfigureAwait(false);
+        if (result.Cancelled)
+            return null;
+        return result.SelectedIndex == 1 ? ReviewerMode.OneFish : ReviewerMode.ThreeFish;
+    }
+
+    private static bool TryParseArguments(string rawArgs, out string scopeArg, out ReviewerMode? explicitMode, out string? error) {
+        scopeArg = string.Empty;
+        explicitMode = null;
+        error = null;
+        if (string.IsNullOrWhiteSpace(rawArgs))
+            return true;
+
+        var tokens = rawArgs.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var positionals = new List<string>();
+        for (var i = 0; i < tokens.Length; i++) {
+            var token = tokens[i];
+            if (token == "--fish") {
+                if (i + 1 >= tokens.Length) {
+                    error = "--fish 缺少取值（需为 3 或 1）";
+                    return false;
+                }
+                i++;
+                if (!ReviewSchoolSpec.TryParseFishCount(tokens[i], out var parsed)) {
+                    error = $"无效的 --fish 取值: {tokens[i]}（仅支持 3 或 1）";
+                    return false;
+                }
+                explicitMode = parsed;
+                continue;
+            }
+            if (token.StartsWith("--fish=", StringComparison.Ordinal)) {
+                var value = token["--fish=".Length..];
+                if (!ReviewSchoolSpec.TryParseFishCount(value, out var parsedEq)) {
+                    error = $"无效的 --fish 取值: {value}（仅支持 3 或 1）";
+                    return false;
+                }
+                explicitMode = parsedEq;
+                continue;
+            }
+            positionals.Add(token);
+        }
+        if (positionals.Count > 1) {
+            error = $"未知参数: {string.Join(" ", positionals)}";
+            return false;
+        }
+        if (positionals.Count == 1)
+            scopeArg = positionals[0];
+        return true;
+    }
+
+    private static string BuildPromptForContext(string scopeArg, ReviewerMode mode, ChatCommandContext context) {
+        if (!ReviewWorkflowRegistry.IsWorkflowEnabled)
+            return BuildPrompt(scopeArg);
+
+        ReviewWorkflowRegistry.Start(context.SessionId, ReviewStandard.Code, mode);
+        return ReviewSchoolSpec.BuildSeedPrompt(ReviewStandard.Code, mode, DescribeScope(scopeArg));
+    }
+
+    private static string DescribeScope(string scopeArg) {
+        if (int.TryParse(scopeArg, out var prNumber) && prNumber > 0)
+            return $"PR #{prNumber}（先只读运行 gh pr view {prNumber} 与 gh pr diff {prNumber} 获取上下文与 diff）";
+        if (scopeArg == "list")
+            return "Pull Request（先只读运行 gh pr list 列出开放 PR，再获取目标 PR 的 gh pr view/diff）";
+        return "当前分支本地变更（只读运行 git diff 与 git diff --cached 获取改动）";
     }
 
     private static async Task RunReviewAsync(ChatCommandContext context, string prompt) {
@@ -79,8 +162,7 @@ public sealed class ReviewCommand : ChatCommandBase {
     }
 
     /// <summary>
-    /// 构建 prompt — 对齐 TS review.ts getPromptForCommand
-    /// TS 端是纯 prompt 类型，统一模板通过 args 动态插入 PR 号
+    /// 构建 prompt — 对齐 TS review.ts getPromptForCommand（审核工作流关闭时保持旧行为逐字不变）
     /// </summary>
     private static string BuildPrompt(string args) {
         if (!string.IsNullOrEmpty(args) && int.TryParse(args, out _)) {

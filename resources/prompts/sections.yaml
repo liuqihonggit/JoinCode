@@ -24,6 +24,7 @@ sections:
   - external_rules
   - doing_tasks
   - round_gate
+  - review_workflow
   - actions
   - tools
   - agent_tool

@@ -59,6 +59,7 @@ public sealed partial class KeywordInjectionMiddleware : ServiceEntity, IAnalyze
 
             _logger?.LogDebug("[UserPromptInjection] 检测到关键词 '{Keyword}'，类型: {Type}",
                 keywordResult.MatchedKeyword, keywordResult.Type);
+            StartReviewWorkflowIfMatched(keywordResult.Type, userInput);
 
             // 章节正文与 SuggestedPrompt 指向同一份 GetContent() 文本：只注入一次，
             // 否则每次关键词命中都在系统提醒里塞两份相同全文（白耗 token、稀释关键指令）。
@@ -79,6 +80,15 @@ public sealed partial class KeywordInjectionMiddleware : ServiceEntity, IAnalyze
         }
 
         await next(context, ct).ConfigureAwait(false);
+    }
+
+    private static void StartReviewWorkflowIfMatched(UserPromptKeywordType type, string userInput) {
+        if (type != UserPromptKeywordType.ReviewWorkflow || !ReviewWorkflowRegistry.IsWorkflowEnabled)
+            return;
+        var mode = ReviewSchoolSpec.TryDetectModeFromText(userInput, out var detected) ? detected : ReviewerMode.ThreeFish;
+        var sessionId = ChatQueryScope.CurrentOrNull?.SessionId;
+        ReviewWorkflowRegistry.Start(sessionId, ReviewStandard.Code, mode);
+        Diag.WriteLine($"[ReviewFlow] keyword-start mode={ReviewSchoolSpec.ModeToken(mode)} session={ReviewWorkflowRegistry.NormalizeKey(sessionId)}");
     }
 
     /// <summary>

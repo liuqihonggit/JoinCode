@@ -746,3 +746,6 @@ documents:
   - path: docs/implemented/adr/architecture/0260-tool-execution-middleware-wiring-gate.md
     kind: ADR
     valid_until: "2027-12-28"
+  - path: docs/implemented/adr/architecture/0261-review-loop-convergence-guard.md
+    kind: ADR
+    valid_until: "2027-12-29"

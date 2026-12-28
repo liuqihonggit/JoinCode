@@ -102,6 +102,10 @@ public sealed partial class WorktreeMergeService : ServiceEntity, IWorktreeMerge
             }
         }
 
+        // 项目足迹守卫（ADR 0258）：worktree 里 add -A 前确保 .jcc/ 已被 git 本地 info/exclude 排除
+        if (JccFeatureFlags.ProjectFootprintGitExcludeEnabled) {
+            _ = await ProjectGitExcludeGuard.EnsureExcludedAsync(_fileSystem, sourceWorktreePath, cancellationToken).ConfigureAwait(false);
+        }
         var addResult = await ExecuteGitAsync(sourceWorktreePath, "add -A", cancellationToken).ConfigureAwait(false);
         if (!addResult.Success) {
             return WorktreeMergeResult.Failed(sourceWorktreePath, targetWorktreePath, $"git add failed: {addResult.Error}");

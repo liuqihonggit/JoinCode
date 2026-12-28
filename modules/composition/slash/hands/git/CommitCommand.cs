@@ -69,6 +69,13 @@ public sealed class CommitCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
+        // AI 署名守卫（ADR 0258）— 与 git_commit 中间件共用 CommitAttributionGuard
+        if (JccFeatureFlags.ProjectFootprintAttributionGuardEnabled && CommitAttributionGuard.ContainsAiAttribution(message)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}提交被拦截：commit 消息包含 AI 署名标记。{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine(CommitAttributionGuard.BuildDenyReason());
+            return ChatCommandResult.Continue();
+        }
+
         if (!(context.Confirm?.Invoke("确认提交这些变更？") ?? false)) {
             TerminalHelper.WriteLine("取消提交");
             return ChatCommandResult.Continue();
@@ -95,9 +102,13 @@ public sealed class CommitCommand : ChatCommandBase {
     private static async Task CommitAndReportAsync(
         ChatCommandContext context, IFileSystem fs, IGitCommandRunner gitRunner, string message) {
         // 对齐 TS: Git Safety Protocol — 不使用 --no-verify、不使用 --amend
+        // 项目足迹守卫（ADR 0258）：add -A 前确保项目本地 .jcc/ 已被 git 本地 info/exclude 排除
+        if (JccFeatureFlags.ProjectFootprintGitExcludeEnabled) {
+            _ = await ProjectGitExcludeGuard.EnsureExcludedAsync(fs, cancellationToken: context.CancellationToken).ConfigureAwait(false);
+        }
         _ = await RunGitCommandAsync("add -A", context.CancellationToken, fs, gitRunner).ConfigureAwait(false);
-        var escapedMessage = message.Replace("\"", "\\\"");
-        var commitResult = await RunGitCommandAsync($"commit -m \"{escapedMessage}\"", context.CancellationToken, fs, gitRunner).ConfigureAwait(false);
+        var commitResult = await RunGitCommandArgvAsync(
+            [GitSubCommand.Commit.ToValue(), "-m", message], context.CancellationToken, fs, gitRunner).ConfigureAwait(false);
         if (commitResult.Contains("error") || commitResult.Contains("fatal")) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}提交失败: {commitResult}{AnsiStyleEnumConstants.Reset}");
             return;
@@ -221,6 +232,18 @@ public sealed class CommitCommand : ChatCommandBase {
             return $"更新 {fileList.Count} 个文件";
         } catch {
             return "更新代码";
+        }
+    }
+
+    private static async Task<string> RunGitCommandArgvAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken, IFileSystem fs, IGitCommandRunner gitRunner) {
+        try {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("CommitCommand.CancelAfterMs"));
+            var result = await gitRunner.ExecuteArgvAsync(arguments, fs.GetCurrentDirectory(), cts.Token).ConfigureAwait(false);
+            return string.IsNullOrEmpty(result.Output) ? result.Error : result.Output;
+        } catch (Exception ex) {
+            ChatCommandBase.HandleError("执行Git命令", ex);
+            return string.Empty;
         }
     }
 

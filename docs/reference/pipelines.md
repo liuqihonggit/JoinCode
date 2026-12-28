@@ -5,7 +5,7 @@
 > 唯一数据源：`resources/profiles/base.yaml` + `resources/profiles/base/*.yaml`（ADR 0178 分片）。节点按 `priority` 升序排列，同优先级保持声明顺序；`/profile` 切换会重建 Query / Task / Stream / Preprocess 管道。
 > 派生 Profile（`headless` / `sdk` / `ci`）通过 `inherits` / `excludes` / `overrides` 在其上裁剪，见 `resources/profiles/*.yaml`。
 
-共 **31** 个消费点 / **280** 个节点声明。
+共 **31** 个消费点 / **282** 个节点声明。
 
 | 消费点 | 节点数 | 中间件链（priority） |
 |---|---:|---|
@@ -34,7 +34,7 @@
 | `settings-pipeline` | 7 | `crash-snapshot-mw`(50) → `settings-reload-mw`(100) → `effort-level-mw`(200) → `hook-refresh-mw`(300) → `permission-cache-mw`(400) → `tool-score-settings-mw`(500) → `subagent-concurrency-mw`(600) |
 | `shell-pipeline` | 14 | `crash-snapshot-mw`(50) → `shell-timeout-keyword-mw`(100) → `absolute-timeout-mw`(200) → `shell-validate-mw`(300) → `shell-intercept-mw`(400) → `shell-path-gate-mw`(500) → `shell-classify-mw`(600) → `shell-sed-intercept-mw`(700) → `shell-background-mw`(800) → `shell-build-intercept-mw`(900) → `shell-download-hint-mw`(1000) → `shell-execute-mw`(1100) → `shell-output-mw`(1200) → `shell-perturbation-audit-mw`(1300) |
 | `skill-pipeline` | 6 | `crash-snapshot-mw`(50) → `skill-timeout-mw`(100) → `skill-metrics-mw`(200) → `skill-validation-mw`(300) → `skill-telemetry-mw`(400) → `skill-execution-mw`(500) |
-| `tool-execution-pipeline` | 16 | `crash-snapshot-mw`(0) → `argument-repair-mw`(100) → `duration-confirm-mw`(150) → `required-params-mw`(200) → `schema-validation-mw`(300) → `agent-restriction-mw`(400) → `permission-check-mw`(500) → `pre-tool-use-hook-mw`(600) → `remote-policy-mw`(700) → `feature-flag-mw`(800) → `on-error-tool-injection-mw`(850) → `tool-health-scoring-mw`(860) → `tool-fix-hook-mw`(870) → `tool-aesthetic-mw`(880) → `post-tool-use-hook-mw`(890) → `tool-execution-mw`(900) |
+| `tool-execution-pipeline` | 18 | `crash-snapshot-mw`(0) → `argument-repair-mw`(100) → `duration-confirm-mw`(150) → `required-params-mw`(200) → `schema-validation-mw`(300) → `agent-restriction-mw`(400) → `permission-check-mw`(500) → `pre-tool-use-hook-mw`(600) → `remote-policy-mw`(700) → `feature-flag-mw`(800) → `git-commit-attribution-guard-mw`(810) → `git-commit-constraint-hiding-mw`(815) → `on-error-tool-injection-mw`(850) → `tool-health-scoring-mw`(860) → `tool-fix-hook-mw`(870) → `tool-aesthetic-mw`(880) → `post-tool-use-hook-mw`(890) → `tool-execution-mw`(900) |
 | `tool-fix-chain` | 3 | `gh-timeout-fix-hook`(100) → `json-fix-hook`(200) → `gh-pr-body-fix-hook`(300) |
 | `tool-groups` | 13 | `agent`(100) → `code`(200) → `file`(300) → `git`(400) → `github`(500) → `mcp`(600) → `media`(700) → `search`(800) → `shell`(900) → `slash`(1000) → `system`(1100) → `tools`(1200) → `web`(1300) |
 | `unified-spawn-pipeline` | 15 | `crash-snapshot-mw`(50) → `definition-resolution-mw`(100) → `swarm-formation-guard-mw`(150) → `prompt-building-mw`(200) → `context-setup-mw`(300) → `lifecycle-spawn-mw`(400) → `worktree-spawn-mw`(500) → `record-context-mw`(600) → `register-message-mw`(700) → `hook-setup-mw`(800) → `mcp-setup-mw`(900) → `permission-routing-mw`(1000) → `teammate-pane-mw`(1100) → `metadata-mw`(1200) → `transcript-mw`(1300) |

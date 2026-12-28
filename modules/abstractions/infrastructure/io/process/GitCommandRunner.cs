@@ -24,27 +24,59 @@ public sealed partial class GitCommandRunner : ServiceEntity, IGitCommandRunner 
     /// <param name="workingDirectory">可选工作目录</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>git 命令执行结果</returns>
-    public async Task<GitCommandResult> ExecuteAsync(
+    public Task<GitCommandResult> ExecuteAsync(
         string arguments,
         string? workingDirectory = null,
         CancellationToken ct = default) {
+        var options = new ProcessOptions {
+            FileName = "git",
+            Arguments = arguments,
+            WorkingDirectory = workingDirectory,
+            EnvironmentVariables = CreateGitEnvironment(),
+            // 一次性 git 命令禁止继承父 stdin：bridge/TUI 模式下父 stdin 是永不 EOF 的输入管道，
+            // git 拿到可读 stdin 句柄后会阻塞等数据（实测首个子进程卡 31~60s，直到父进程收到下一条用户输入），
+            // 空字符串 = RedirectStandardInput + 立即关闭 → 子进程 stdin 得到 EOF。见 FIX005。
+            StandardInput = string.Empty,
+            TimeoutMs = arguments.StartsWith("clone", StringComparison.OrdinalIgnoreCase) ? 600_000 : 300_000
+        };
+        return ExecuteOptionsAsync(options, arguments, ct);
+    }
+
+    /// <summary>
+    /// 以参数列表（argv）方式执行 git 命令 — 参数经 ProcessStartInfo.ArgumentList 逐个传给 git，
+    /// 不发生命令行字符串拼接或 shell 解析；SkipArgumentValidation 在此安全（UseShellExecute=false），
+    /// 允许提交信息包含换行、尖括号、引号等合法数据字符（ADR 0259）。
+    /// </summary>
+    /// <param name="arguments">git 子命令及参数列表</param>
+    /// <param name="workingDirectory">工作目录（null=当前目录）</param>
+    /// <param name="ct">取消令牌</param>
+    /// <returns>git 命令执行结果</returns>
+    public Task<GitCommandResult> ExecuteArgvAsync(
+        IReadOnlyList<string> arguments,
+        string? workingDirectory = null,
+        CancellationToken ct = default) {
+        if (arguments is null || arguments.Count == 0)
+            throw new ArgumentException("git 参数列表不能为空", nameof(arguments));
+        var display = string.Join(' ', arguments);
+        var options = new ProcessOptions {
+            FileName = "git",
+            ArgumentList = arguments,
+            WorkingDirectory = workingDirectory,
+            EnvironmentVariables = CreateGitEnvironment(),
+            StandardInput = string.Empty,
+            SkipArgumentValidation = true,
+            TimeoutMs = string.Equals(arguments[0], "clone", StringComparison.OrdinalIgnoreCase) ? 600_000 : 300_000
+        };
+        return ExecuteOptionsAsync(options, display, ct);
+    }
+
+    private async Task<GitCommandResult> ExecuteOptionsAsync(ProcessOptions options, string displayArguments, CancellationToken ct) {
         try {
-            _logger?.LogDebug("ExecuteAsync start: git {Arguments}, cwd={WorkingDir}, ct.CanCancel={CanCancel}", arguments, workingDirectory, ct.CanBeCanceled);
-            var options = new ProcessOptions {
-                FileName = "git",
-                Arguments = arguments,
-                WorkingDirectory = workingDirectory,
-                EnvironmentVariables = CreateGitEnvironment(),
-                // 一次性 git 命令禁止继承父 stdin：bridge/TUI 模式下父 stdin 是永不 EOF 的输入管道，
-                // git 拿到可读 stdin 句柄后会阻塞等数据（实测首个子进程卡 31~60s，直到父进程收到下一条用户输入），
-                // 空字符串 = RedirectStandardInput + 立即关闭 → 子进程 stdin 得到 EOF。见 FIX005。
-                StandardInput = string.Empty,
-                TimeoutMs = arguments.StartsWith("clone", StringComparison.OrdinalIgnoreCase) ? 600_000 : 300_000
-            };
+            _logger?.LogDebug("ExecuteAsync start: git {Arguments}, cwd={WorkingDir}, ct.CanCancel={CanCancel}", displayArguments, options.WorkingDirectory, ct.CanBeCanceled);
 
             var result = await _processService.ExecuteAsync(options, ct).ConfigureAwait(false);
 
-            _logger?.LogDebug("ExecuteAsync end: git {Arguments}, exitCode={ExitCode}, stdoutLen={StdoutLen}, time={TimeMs}ms", arguments, result.ExitCode, result.StandardOutput.Length, result.ExecutionTime.TotalMilliseconds);
+            _logger?.LogDebug("ExecuteAsync end: git {Arguments}, exitCode={ExitCode}, stdoutLen={StdoutLen}, time={TimeMs}ms", displayArguments, result.ExitCode, result.StandardOutput.Length, result.ExecutionTime.TotalMilliseconds);
 
             return new GitCommandResult {
                 Success = result.Success,
@@ -54,10 +86,10 @@ public sealed partial class GitCommandRunner : ServiceEntity, IGitCommandRunner 
                 ExecutionTime = result.ExecutionTime
             };
         } catch (OperationCanceledException ex) {
-            _logger?.LogDebug("ExecuteAsync CANCELED: git {Arguments}, {ExceptionType}", arguments, ex.GetType().Name);
+            _logger?.LogDebug("ExecuteAsync CANCELED: git {Arguments}, {ExceptionType}", displayArguments, ex.GetType().Name);
             throw;
         } catch (Exception ex) {
-            _logger?.LogError(ex, "执行 Git 命令失败: git {Arguments}", arguments);
+            _logger?.LogError(ex, "执行 Git 命令失败: git {Arguments}", displayArguments);
             return new GitCommandResult {
                 Success = false,
                 Error = ex.Message,

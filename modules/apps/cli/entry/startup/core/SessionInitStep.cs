@@ -21,6 +21,8 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         postSamplingManager?.EnsureAutoRegistered();
         Diag.WriteLine($"[MEMORY-WIRING] master={JccFeatureFlags.MemoryWiringEnabled} rememberSkill={JccFeatureFlags.MemoryWiringRememberSkillEnabled} postSampling={JccFeatureFlags.MemoryWiringPostSamplingEnabled} extractMeta={JccFeatureFlags.MemoryWiringExtractMetaEnabled} memoryCommand={JccFeatureFlags.MemoryWiringMemoryCommandEnabled} dreamPersist={JccFeatureFlags.MemoryWiringDreamPersistEnabled} postSamplingCallbacks={postSamplingManager?.RegisteredCount ?? 0}");
 
+        await EnsureProjectGitExcludeAtStartupAsync(host, ct).ConfigureAwait(false);
+
         var housekeeping = await RunHousekeepingAsync(host, ct).ConfigureAwait(false);
 
         var ctxMgr = host.Services.GetRequiredService<IChatContextManager>();
@@ -67,6 +69,16 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         context.SessionId = engineSessionId;
         context.Session = await CreateSessionAsync(host, context, services, engineSessionId, ct).ConfigureAwait(false);
         await next(context, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>项目足迹守卫 — CLI 启动时确保项目本地 .jcc/ 被 git 本地 info/exclude 排除，并输出开关诊断（ADR 0258）。</summary>
+    private static async Task EnsureProjectGitExcludeAtStartupAsync(IHost host, CancellationToken ct) {
+        Diag.WriteLine($"[FOOTPRINT] master={JccFeatureFlags.ProjectFootprintGuardEnabled} gitExclude={JccFeatureFlags.ProjectFootprintGitExcludeEnabled} attribution={JccFeatureFlags.ProjectFootprintAttributionGuardEnabled} worktreeHooks={JccFeatureFlags.ProjectFootprintWorktreeHooksEnabled} constraintHiding={JccFeatureFlags.ProjectFootprintCommitConstraintHidingEnabled}");
+        if (!JccFeatureFlags.ProjectFootprintGitExcludeEnabled) return;
+        var footprintFs = host.Services.GetService<IFileSystem>();
+        if (footprintFs is null) return;
+        var footprintChanged = await ProjectGitExcludeGuard.EnsureExcludedAsync(footprintFs, cancellationToken: ct).ConfigureAwait(false);
+        if (footprintChanged) Diag.WriteLine("[FOOTPRINT] 已将项目 .jcc/ 写入 git 本地 info/exclude");
     }
 
     private static async Task<IHousekeepingService?> RunHousekeepingAsync(IHost host, CancellationToken ct) {

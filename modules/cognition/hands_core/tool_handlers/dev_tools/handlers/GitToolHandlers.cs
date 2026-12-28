@@ -152,13 +152,12 @@ public partial class GitToolHandlers {
             if (securityResult != null)
                 return securityResult;
 
-            var escapedMessage = message.Replace("\"", "\\\"");
-            var parts = new List<string> { GitSubCommand.Commit.ToValue(), "-m", $"\"{escapedMessage}\"" };
+            var arguments = new List<string> { GitSubCommand.Commit.ToValue(), "-m", message };
             if (allow_empty == true) {
-                parts.Add("--allow-empty");
+                arguments.Add("--allow-empty");
             }
 
-            var result = await ExecuteGitCommandAsync(GitSubCommand.Commit, string.Join(' ', parts), working_dir, cancellationToken).ConfigureAwait(false);
+            var result = await ExecuteGitArgvAsync(GitSubCommand.Commit, arguments, working_dir, cancellationToken).ConfigureAwait(false);
 
             if (!result.Success) {
                 var diag = BuildGitCommitFailedDiagnostic(result.Error);
@@ -538,6 +537,25 @@ public partial class GitToolHandlers {
 
         if (!result.Success) {
             _logger?.LogError("执行 Git 命令失败: git {Arguments}, Error: {Error}", arguments, result.Error);
+        }
+
+        return new GitCommandResult {
+            Success = result.Success,
+            Output = result.Output.Trim(),
+            Error = result.Error.Trim(),
+            ExitCode = result.ExitCode
+        };
+    }
+
+    private async Task<GitCommandResult> ExecuteGitArgvAsync(GitSubCommand subCommand, IReadOnlyList<string> arguments, string? workingDirectory, CancellationToken cancellationToken) {
+        var cwd = !string.IsNullOrWhiteSpace(workingDirectory) ? workingDirectory : (_currentWorkingDirectory ?? _fs.GetCurrentDirectory());
+        var display = string.Join(' ', arguments);
+
+        var result = await _gitRunner.ExecuteArgvAsync(arguments, cwd, cancellationToken).ConfigureAwait(false);
+        RecordGitMetrics(subCommand.ToValue(), result.Success);
+
+        if (!result.Success) {
+            _logger?.LogError("执行 Git 命令失败: git {Arguments}, Error: {Error}", display, result.Error);
         }
 
         return new GitCommandResult {

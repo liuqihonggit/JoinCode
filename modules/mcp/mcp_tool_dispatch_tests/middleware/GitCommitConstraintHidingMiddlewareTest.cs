@@ -9,6 +9,7 @@ namespace McpToolRegistry.Tests;
 /// 只验证 Deny 结果（Result 非空 + IsError + Denied）以避免 flaky。
 /// </para>
 /// </summary>
+[Collection("ProjectFootprintGuardEnv")]
 public class GitCommitConstraintHidingMiddlewareTest {
     #region IsConstraintEchoCommit 纯函数
 
@@ -202,6 +203,61 @@ public class GitCommitConstraintHidingMiddlewareTest {
         context.Result!.IsError.Should().BeTrue();
         context.PermissionDecision.Should().Be(PermissionDecision.Denied);
         context.Result.GetFirstText().Should().Contain("\"type\":\"permission_denied\"");
+    }
+
+    [Fact]
+    public async Task InvokeAsync_SubFlagOff_AllowsConstraintEchoMessage() {
+        var previous = Environment.GetEnvironmentVariable("JCC_PROJECT_FOOTPRINT_COMMIT_CONSTRAINT_HIDING");
+        try {
+            Environment.SetEnvironmentVariable("JCC_PROJECT_FOOTPRINT_COMMIT_CONSTRAINT_HIDING", "0");
+            await using var middleware = new GitCommitConstraintHidingMiddleware();
+            var context = new ToolExecutionContext {
+                ToolName = "git_commit",
+                Arguments = new Dictionary<string, JsonElement> {
+                    ["message"] = JsonSerializer.SerializeToElement("feat: xxx (不含分支名)")
+                }
+            };
+            var nextCalled = false;
+
+            await middleware.InvokeAsync(context, (_, _) => {
+                nextCalled = true;
+                return Task.CompletedTask;
+            }, CancellationToken.None);
+
+            nextCalled.Should().BeTrue("子开关关闭应放行旧行为");
+            context.Result.Should().BeNull();
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_PROJECT_FOOTPRINT_COMMIT_CONSTRAINT_HIDING", previous);
+        }
+    }
+
+    [Fact]
+    public async Task InvokeAsync_MasterOff_OverridesSubFlagOn() {
+        var previousMaster = Environment.GetEnvironmentVariable("JCC_PROJECT_FOOTPRINT_GUARD");
+        var previousSub = Environment.GetEnvironmentVariable("JCC_PROJECT_FOOTPRINT_COMMIT_CONSTRAINT_HIDING");
+        try {
+            Environment.SetEnvironmentVariable("JCC_PROJECT_FOOTPRINT_GUARD", "0");
+            Environment.SetEnvironmentVariable("JCC_PROJECT_FOOTPRINT_COMMIT_CONSTRAINT_HIDING", "1");
+            await using var middleware = new GitCommitConstraintHidingMiddleware();
+            var context = new ToolExecutionContext {
+                ToolName = "git_commit",
+                Arguments = new Dictionary<string, JsonElement> {
+                    ["message"] = JsonSerializer.SerializeToElement("feat: xxx (不含分支名)")
+                }
+            };
+            var nextCalled = false;
+
+            await middleware.InvokeAsync(context, (_, _) => {
+                nextCalled = true;
+                return Task.CompletedTask;
+            }, CancellationToken.None);
+
+            nextCalled.Should().BeTrue("总开关关闭时子开关应回退旧行为");
+            context.Result.Should().BeNull();
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_PROJECT_FOOTPRINT_GUARD", previousMaster);
+            Environment.SetEnvironmentVariable("JCC_PROJECT_FOOTPRINT_COMMIT_CONSTRAINT_HIDING", previousSub);
+        }
     }
 
     #endregion

@@ -237,7 +237,7 @@ public enum JccFeatureFlag {
     /// <summary>上下文交接档案检索（<c>JCC_CONTEXT_HANDOFF_HISTORY_SEARCH</c>，默认启用；挂在 ContextHandoff 下，关闭时不暴露 recall_history 工具做消融，DSG082）。</summary>
     ContextHandoffHistorySearch,
 
-    /// <summary>提示词工作流倒置总开关（<c>JCC_PROMPT_WORKFLOW_INVERTED</c>，默认关闭；关闭时按 sections.yaml 默认顺序与原文案输出，ADR 0257）。</summary>
+/// <summary>提示词工作流倒置总开关（<c>JCC_PROMPT_WORKFLOW_INVERTED</c>，默认关闭；关闭时按 sections.yaml 默认顺序与原文案输出，ADR 0257）。</summary>
     PromptWorkflowInverted,
 
     /// <summary>提示词工作流倒置-顺序子开关（<c>JCC_PROMPT_WORKFLOW_INVERTED_ORDER</c>，默认启用；挂在 PromptWorkflowInverted 下，开启后按 acceptance_first 装配清单重排静态段，ADR 0257）。</summary>
@@ -245,4 +245,19 @@ public enum JccFeatureFlag {
 
     /// <summary>提示词工作流倒置-文案子开关（<c>JCC_PROMPT_WORKFLOW_INVERTED_CONTENT</c>，默认启用；挂在 PromptWorkflowInverted 下，开启后输出 acceptance_first 新段，关闭只保留纯顺序对比，ADR 0257）。</summary>
     PromptWorkflowInvertedContent,
+
+    /// <summary>用户工程防污染总开关（<c>JCC_PROJECT_FOOTPRINT_GUARD</c>，默认启用；关闭后四项防污染子开关全部回退旧行为，ADR 0258）。</summary>
+    ProjectFootprintGuard,
+
+    /// <summary>项目足迹本地排除（<c>JCC_PROJECT_FOOTPRINT_GIT_EXCLUDE</c>，默认启用；挂在 ProjectFootprintGuard 下，开启后把 .jcc/ 写入 git 本地 info/exclude，ADR 0258）。</summary>
+    ProjectFootprintGitExclude,
+
+    /// <summary>commit/PR AI 署名守卫（<c>JCC_PROJECT_FOOTPRINT_ATTRIBUTION_GUARD</c>，默认启用；挂在 ProjectFootprintGuard 下，开启后拒绝/剥离 AI 署名行，ADR 0258）。</summary>
+    ProjectFootprintAttributionGuard,
+
+    /// <summary>worktree hooksPath 收敛（<c>JCC_PROJECT_FOOTPRINT_WORKTREE_HOOKS</c>，默认启用；挂在 ProjectFootprintGuard 下，开启后不再向用户仓库共享 git 配置写入 core.hooksPath，ADR 0258）。</summary>
+    ProjectFootprintWorktreeHooks,
+
+    /// <summary>git_commit 约束回显拦截（<c>JCC_PROJECT_FOOTPRINT_COMMIT_CONSTRAINT_HIDING</c>，默认启用；挂在 ProjectFootprintGuard 下，开启后拒绝把元指令/规则约束写进 commit 消息，FIX021）。</summary>
+    ProjectFootprintCommitConstraintHiding,
 }

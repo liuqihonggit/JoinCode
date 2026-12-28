@@ -207,6 +207,9 @@ internal sealed class FakeGitRunner : IGitCommandRunner
         return Task.FromResult(new GitCommandResult { Success = true, Output = string.Empty, ExitCode = 0 });
     }
 
+    public Task<GitCommandResult> ExecuteArgvAsync(IReadOnlyList<string> arguments, string? workingDirectory = null, CancellationToken ct = default) =>
+        ExecuteAsync(string.Join(' ', arguments), workingDirectory, ct);
+
     public Task<MergeConflictResult> DetectMergeConflictAsync(string branch1, string branch2, string? workingDirectory = null, CancellationToken ct = default)
         => Task.FromResult(new MergeConflictResult { HasConflict = false });
 

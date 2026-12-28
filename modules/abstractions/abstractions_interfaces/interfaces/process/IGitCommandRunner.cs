@@ -69,6 +69,22 @@ public interface IGitCommandRunner {
         CancellationToken ct = default);
 
     /// <summary>
+    /// 以参数列表（argv）方式执行 git 命令 — 每个元素原样成为一个 argv，不经过命令行字符串拼接与 shell 解析。
+    /// <para>
+    /// 数据参数（提交信息、路径等）必须走本方法：<c>UseShellExecute=false</c> + <c>ArgumentList</c> 时
+    /// 换行、引号、尖括号等只是普通字符，不会被 shell 元字符校验误伤，也不会发生引号转义损坏。
+    /// 选项位必须由代码固定，不可信值只能放在值位或 <c>--</c> 之后。
+    /// </para>
+    /// </summary>
+    /// <param name="arguments">git 子命令及参数列表（如 ["commit", "-m", message]）</param>
+    /// <param name="workingDirectory">工作目录（null=当前目录）</param>
+    /// <param name="ct">取消令牌</param>
+    Task<GitCommandResult> ExecuteArgvAsync(
+        IReadOnlyList<string> arguments,
+        string? workingDirectory = null,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// 只读检测两个分支合并是否冲突 — 基于 git merge-tree --write-tree（不污染工作区、不修改索引）
     /// </summary>
     /// <param name="branch1">第一个分支（ours）</param>

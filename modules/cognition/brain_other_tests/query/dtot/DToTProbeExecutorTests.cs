@@ -21,6 +21,9 @@ public sealed class DToTProbeExecutorTests {
             return Task.FromResult(_handler(arguments));
         }
 
+        public Task<GitCommandResult> ExecuteArgvAsync(IReadOnlyList<string> arguments, string? workingDirectory = null, CancellationToken ct = default) =>
+            ExecuteAsync(string.Join(' ', arguments), workingDirectory, ct);
+
         public Task<MergeConflictResult> DetectMergeConflictAsync(string branch1, string branch2, string? workingDirectory = null, CancellationToken ct = default) =>
             throw new NotSupportedException();
 

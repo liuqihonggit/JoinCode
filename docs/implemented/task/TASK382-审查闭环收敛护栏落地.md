@@ -1,12 +1,12 @@
-# TASK382 — 审查闭环收敛护栏落地（提案）
+# TASK382 — 审查闭环收敛护栏落地
 
 <!-- TASK-STATUS
-status: in_progress
-evidence: (本地 P1–P6 已实现并通过真机提示段二值验收，待提交 PR)
+status: completed
+evidence: P1–P6 已实现并入主分支（合并提交 39e474c5f）；全仓编译 240 项目 0 错，审核/闸门/提示词/命令测试通过；真机 prompt 段二值验收关→开留存 .xxx/logs/review-verify
 updated: 2026-12-29
 -->
 
-> 状态：in_progress（P1–P6 本地实现完成，待提交 PR 后转 implemented）
+> 状态：completed（P1–P6 已实现并合并入主分支）
 > 日期：2026-12-29
 > 关联：[ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md)（项目条例）、[ADR 0164](../adr/architecture/0164-round-gate-state-machine.md)（轮次闸门）、[ADR 0054](../adr/context_prompt/0054-llm-output-loop-detection-intervention.md)（输出循环检测）、[ADR 0243](../adr/architecture/0243-governance-elasticity-and-binary-verification.md)（二值验收）
 > 外部依据：① Anthropic《How the Claude Code team does code review》（claude.dev，2026-10-15）—— 一个 CLI PR 一夜 50+ 轮 review+fix、59% 的反复标记是第一轮审查前就存在的老代码；四条收敛规则与前后指标。② Google《Elephant-Goldfish Model》（EGM）开源插件（2026-10-22，Apache-2.0）—— 大象（带上下文的起草者）/ 金鱼（零上下文只读复审子代理）分离；review-loop 的 settled / fixed、clean round、cap 5、churn 判定。③ 用户要求（2026-12-28）：EGM 命令太多，开发者只应有**一个入口**——对主代理说「审核这个 PR」或只敲 `/review`，其余步骤由主代理按一个工作流自动跑完；并能过模块装配让主代理**必然调用**关键工具。④ 用户补充（2026-12-28）：审核端改为**一个审核鱼群**——每条金鱼并行审不同维度，主代理汇总；并明确要**多轮验收**；再补充：**成本档位由用户手动选**——3 条金鱼（默认，快而全）还是 1 条金鱼（省成本）。

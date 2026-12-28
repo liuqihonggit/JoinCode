@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（81 项）
+# flags：布尔安全开关（82 项）
 schema_version: 1
 
 flags:
@@ -612,3 +612,11 @@ flags:
     fail_safe: true
     group: behavior
     description: "commit/PR AI 署名守卫（默认启用；挂在 ProjectFootprintGuard 下，开启后 git_commit 与 /commit 拒绝 AI 署名并提示重写，gh_pr_create/gh_pr_edit 剥离标题与正文署名行，ADR 0258）"
+  - key: ProjectFootprintWorktreeHooks
+    parent: ProjectFootprintGuard
+    env: JCC_PROJECT_FOOTPRINT_WORKTREE_HOOKS
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "worktree hooksPath 收敛（默认启用；挂在 ProjectFootprintGuard 下，开启后 WorktreeConfigMiddleware 不再执行 git config core.hooksPath 改写用户仓库共享配置，ADR 0258）"

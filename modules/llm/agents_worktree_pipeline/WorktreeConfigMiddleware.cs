@@ -181,6 +181,10 @@ public sealed partial class WorktreeConfigMiddleware : ServiceEntity, IWorktreeC
     }
 
     private async Task ConfigureWorktreeHooksPathAsync(string gitRoot, string worktreePath, CancellationToken ct) {
+        if (JccFeatureFlags.ProjectFootprintWorktreeHooksEnabled) {
+            _logger?.LogDebug("项目足迹守卫已启用，跳过改写共享 git 配置 core.hooksPath");
+            return;
+        }
         try {
             string? hooksPath = null;
 

@@ -254,4 +254,7 @@ public enum JccFeatureFlag {
 
     /// <summary>commit/PR AI 署名守卫（<c>JCC_PROJECT_FOOTPRINT_ATTRIBUTION_GUARD</c>，默认启用；挂在 ProjectFootprintGuard 下，开启后拒绝/剥离 AI 署名行，ADR 0258）。</summary>
     ProjectFootprintAttributionGuard,
+
+    /// <summary>worktree hooksPath 收敛（<c>JCC_PROJECT_FOOTPRINT_WORKTREE_HOOKS</c>，默认启用；挂在 ProjectFootprintGuard 下，开启后不再向用户仓库共享 git 配置写入 core.hooksPath，ADR 0258）。</summary>
+    ProjectFootprintWorktreeHooks,
 }

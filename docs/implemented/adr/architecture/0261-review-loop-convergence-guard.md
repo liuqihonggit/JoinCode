@@ -7,7 +7,7 @@
 - 状态：accepted（2026-12-29）
 - 日期：2026-12-29
 - 决策者：项目负责人
-- 关联：[ADR 0241](0241-jcca-project-style-regulation.md)（第十三条开关分级、第十九条纵深防御、第四十三条要求分层）、[ADR 0164](0164-round-gate-state-machine.md)（轮次闸门状态机）、[ADR 0243](0243-governance-elasticity-and-binary-verification.md)（二值验收）、[TASK380](../../../proposed/task/TASK380-审查闭环收敛护栏落地.md)
+- 关联：[ADR 0241](0241-jcca-project-style-regulation.md)（第十三条开关分级、第十九条纵深防御、第四十三条要求分层）、[ADR 0164](0164-round-gate-state-machine.md)（轮次闸门状态机）、[ADR 0243](0243-governance-elasticity-and-binary-verification.md)（二值验收）、[TASK382](../../../proposed/task/TASK382-审查闭环收敛护栏落地.md)
 
 ## 决策
 
@@ -31,5 +31,5 @@
 ## 验证
 
 - 单元测试：`ReviewFindingLedgerTests` / `ReviewSchoolSpecTests` / `ReviewWorkflowSessionTests` / `ReviewConvergenceSessionTests` / `RoundGateSessionTests` / `RoundGatePolicyTests` / `RoundGateToolHandlersTests` / `QueryEngineRoundGateTests`，覆盖按类计数、存量分流、nit 不挡 clean、Settled 不重开、churn 与失败轮熔断跨查询保持、8 缺 `defect_class` 报错、3 pass 需已完成鱼群与连续 clean、`5 完成` 需 Converged、节点集合校验与 shadow 拒绝、失败金鱼 AwaitingReplace 与 replace 映射、未修不得空转复审、`sources` 入账、工作流激活时强制收尾门禁。
-- 真机二值验收（ADR 0243）：同一输入在 `JCC_REVIEW_CONVERGENCE=off` 与 `on` 下各跑一次并留存原样输出与差异，记录于 TASK380 四列验收表。
+- 真机二值验收（ADR 0243）：同一输入在 `JCC_REVIEW_CONVERGENCE=off` 与 `on` 下各跑一次并留存原样输出与差异，记录于 TASK382 四列验收表。
 - 静态门禁：`Verify-FeatureFlagCatalog.py`、`Verify-JccaRegulation.py`、`Verify-DocMetadata.py` 与 `Build-AllDomains.ps1` 全通过。

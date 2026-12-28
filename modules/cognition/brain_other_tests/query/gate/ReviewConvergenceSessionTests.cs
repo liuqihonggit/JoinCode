@@ -1,7 +1,7 @@
 namespace Core.Tests.Query.Gate;
 
 /// <summary>
-/// TASK380 / ADR 0261 审核收敛护栏测试 — 失败轮/返工/新类 churn/存量与 nit 分流/熔断不随返工清零。
+/// TASK382 / ADR 0261 审核收敛护栏测试 — 失败轮/返工/新类 churn/存量与 nit 分流/熔断不随返工清零。
 /// </summary>
 public sealed class ReviewConvergenceSessionTests {
     private static List<ReviewSwarmNodeCandidate> CodeThreeNodes() => [

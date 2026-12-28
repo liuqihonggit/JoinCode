@@ -1,7 +1,7 @@
 namespace Core.Tests.Query.Gate;
 
 /// <summary>
-/// TASK380 / ADR 0261 审核鱼群工作流状态机测试 — 派审校验、节点聚合、replace 映射、收敛与阶段门禁。
+/// TASK382 / ADR 0261 审核鱼群工作流状态机测试 — 派审校验、节点聚合、replace 映射、收敛与阶段门禁。
 /// </summary>
 public sealed class ReviewWorkflowSessionTests {
     private static List<ReviewSwarmNodeCandidate> CodeThreeNodes() => [

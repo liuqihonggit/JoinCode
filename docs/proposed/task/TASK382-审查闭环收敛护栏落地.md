@@ -1,4 +1,4 @@
-# TASK380 — 审查闭环收敛护栏落地（提案）
+# TASK382 — 审查闭环收敛护栏落地（提案）
 
 <!-- TASK-STATUS
 status: in_progress
@@ -158,7 +158,7 @@ updated: 2026-12-29
 
 ### 3.9 Google EGM（大象金鱼）融合取舍
 
-| EGM 可取之处 | 本期是否融进 TASK380 | 怎么融 / 为什么不融 |
+| EGM 可取之处 | 本期是否融进 TASK382 | 怎么融 / 为什么不融 |
 |---|---|---|
 | 严重度分流（Blocker / Major / Nit；Nit 不挡 clean） | ✅ 本期（P1–P2） | `defect_severity`（缺省 major）；只有 blocker / major 推进 `ReviewRounds`、触发返工；nit 只入账 |
 | Settled / Fixed 语义 + 稳定 finding id | ✅ 本期（P1） | 账本状态 `Open / Fixed / Settled`；Settled 不重开、Fixed 复现重开并记 repeat；id = 归一化类名 + 首轮 |

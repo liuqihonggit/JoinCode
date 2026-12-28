@@ -1,7 +1,7 @@
 namespace Core.Tests.Query.Gate;
 
 /// <summary>
-/// TASK380 / ADR 0261 审核鱼群规格测试 — 档位节点集合、只读校验、参数与自然语言档位识别。
+/// TASK382 / ADR 0261 审核鱼群规格测试 — 档位节点集合、只读校验、参数与自然语言档位识别。
 /// </summary>
 public sealed class ReviewSchoolSpecTests {
     private static List<ReviewSwarmNodeCandidate> CodeThreeNodes() => [

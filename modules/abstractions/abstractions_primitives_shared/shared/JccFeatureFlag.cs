@@ -261,9 +261,9 @@ public enum JccFeatureFlag {
     /// <summary>git_commit 约束回显拦截（<c>JCC_PROJECT_FOOTPRINT_COMMIT_CONSTRAINT_HIDING</c>，默认启用；挂在 ProjectFootprintGuard 下，开启后拒绝把元指令/规则约束写进 commit 消息，FIX021）。</summary>
     ProjectFootprintCommitConstraintHiding,
 
-    /// <summary>审核闭环收敛总开关（<c>JCC_REVIEW_CONVERGENCE</c>，默认启用；关闭回退旧单发审查与旧闸门行为，ADR 0261，TASK380）。</summary>
+    /// <summary>审核闭环收敛总开关（<c>JCC_REVIEW_CONVERGENCE</c>，默认启用；关闭回退旧单发审查与旧闸门行为，ADR 0261，TASK382）。</summary>
     ReviewConvergence,
 
-    /// <summary>审核闭环收敛-单入口工作流子开关（<c>JCC_REVIEW_CONVERGENCE_WORKFLOW</c>，默认启用；挂在 ReviewConvergence 下，关闭只做护栏、/review 旧单发，ADR 0261，TASK380）。</summary>
+    /// <summary>审核闭环收敛-单入口工作流子开关（<c>JCC_REVIEW_CONVERGENCE_WORKFLOW</c>，默认启用；挂在 ReviewConvergence 下，关闭只做护栏、/review 旧单发，ADR 0261，TASK382）。</summary>
     ReviewConvergenceWorkflow,
 }

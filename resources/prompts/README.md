@@ -5,7 +5,7 @@
 > 本文件由 `non_deliverables_tools/scripts/Sync-CatalogDocs.py` 生成，CI 会校验是否过期。
 
 <!-- BEGIN GENERATED: prompts -->
-共 95 个提示词。
+共 96 个提示词。
 
 | name | kind | category | params | triggers | 文件 |
 |---|---|---|---|---|---|
@@ -63,6 +63,7 @@
 | `project_rules` | section | rules | app_data_folder, rules_folder, project_rules_file, project_rules | - | [sections/rules/project_rules.yml](sections/rules/project_rules.yml) |
 | `repl_mode` | section | workflow | file_read, file_write, file_edit, glob, grep, bash, agent | - | [sections/workflow/repl_mode.yml](sections/workflow/repl_mode.yml) |
 | `replacement_methodology` | section | rules | - | 9 kw | [sections/rules/replacement_methodology.yml](sections/rules/replacement_methodology.yml) |
+| `review_workflow` | section | workflow | - | 10 kw + regex | [sections/workflow/review_workflow.yml](sections/workflow/review_workflow.yml) |
 | `round_gate` | section | workflow | invocation | - | [sections/workflow/round_gate.yml](sections/workflow/round_gate.yml) |
 | `scratchpad` | section | memory | path | - | [sections/memory/scratchpad.yml](sections/memory/scratchpad.yml) |
 | `session_guidance` | section | rules | ask_user, agent, subagent_usage_guidance, skill | - | [sections/rules/session_guidance.yml](sections/rules/session_guidance.yml) |

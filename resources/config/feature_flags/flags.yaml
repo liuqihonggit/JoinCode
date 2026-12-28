@@ -634,7 +634,7 @@ flags:
     default: true
     fail_safe: true
     group: behavior
-    description: "审核闭环收敛总开关（默认开启；开启后审核发现账本/按类计数/去重/存量分流/增量复审提示/失败轮与返工熔断/严重度与连续 clean round 生效；关闭回退旧单发审查与旧闸门行为，ADR 0261，TASK380）"
+    description: "审核闭环收敛总开关（默认开启；开启后审核发现账本/按类计数/去重/存量分流/增量复审提示/失败轮与返工熔断/严重度与连续 clean round 生效；关闭回退旧单发审查与旧闸门行为，ADR 0261，TASK382）"
   - key: ReviewConvergenceWorkflow
     parent: ReviewConvergence
     env: JCC_REVIEW_CONVERGENCE_WORKFLOW
@@ -642,4 +642,4 @@ flags:
     default: true
     fail_safe: true
     group: behavior
-    description: "审核闭环收敛-单入口工作流子开关（默认开启；挂在 ReviewConvergence 下，开启后 /review 启动审核鱼群工作流 + review_workflow 提示段 + 关键词注入 + 主机阶段门禁；关闭时总开下只做护栏、/review 旧单发，ADR 0261，TASK380）"
+    description: "审核闭环收敛-单入口工作流子开关（默认开启；挂在 ReviewConvergence 下，开启后 /review 启动审核鱼群工作流 + review_workflow 提示段 + 关键词注入 + 主机阶段门禁；关闭时总开下只做护栏、/review 旧单发，ADR 0261，TASK382）"

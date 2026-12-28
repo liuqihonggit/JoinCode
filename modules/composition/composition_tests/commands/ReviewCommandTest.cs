@@ -37,7 +37,7 @@ public sealed class ReviewCommandTest {
     }
 
     [Fact]
-    public async Task Execute_EmptyArgs_NonInteractive_UsesPrListPrompt() {
+    public async Task Execute_EmptyArgs_NonInteractive_UsesReviewWorkflowLocalDiffPrompt() {
         var (cmd, chat, context) = Arrange(arguments: "");
 
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
@@ -46,8 +46,8 @@ public sealed class ReviewCommandTest {
         result.IsHandled.Should().BeTrue();
         output.Should().Contain("正在审查...");
         chat.Verify(c => c.SendMessageStreamAsync(
-            It.Is<string>(p => p.Contains("gh pr list")), It.IsAny<CancellationToken>()), Times.Once,
-            "无 PR 号模板应指示 LLM 先 gh pr list 列出 PR");
+            It.Is<string>(p => p.Contains("review_workflow") && p.Contains("git diff")), It.IsAny<CancellationToken>()), Times.Once,
+            "无参数非交互默认审查当前分支本地变更，交由审核工作流种子提示引导鱼群");
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public sealed class ReviewCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("无效 PR 编号: bogus。用法: /review [pr-number]");
+        output.Should().Contain("无效 PR 编号: bogus。用法: /review [pr-number] [--fish 3|1]");
         output.Should().NotContain("正在审查...", "参数非法时不能退化成无 PR 号审查");
         chat.Verify(c => c.SendMessageStreamAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -135,7 +135,7 @@ public sealed class ReviewCommandTest {
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new ReviewCommand();
         cmd.Name.Should().Be("review");
-        cmd.Usage.Should().Be("/review [pr-number]");
+        cmd.Usage.Should().Be("/review [pr-number] [--fish 3|1]");
         cmd.ExposeToMcp.Should().BeTrue();
     }
 }

@@ -1,7 +1,7 @@
 namespace Core.Tests.Query.Gate;
 
 /// <summary>
-/// TASK380 / ADR 0261 审核发现账本测试 — 按类归并、存量分流、nit 不阻塞、Fixed 重报、Settled 不重开。
+/// TASK382 / ADR 0261 审核发现账本测试 — 按类归并、存量分流、nit 不阻塞、Fixed 重报、Settled 不重开。
 /// </summary>
 public sealed class ReviewFindingLedgerTests {
     [Fact]

@@ -251,12 +251,13 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     (无结构化参数)
 
   /review — 审查 Pull Request 或代码变更
-    用法: /review [pr-number]
+    用法: /review [pr-number] [--fish 3|1]
     --pr_number                string    可选   Pull Request 编号（可选，默认当前分支）
+    --fish                     string    可选   鱼群规模档位：3（默认，三条金鱼）/ 1（一条金鱼省成本）
 
   /security-review — 对当前分支变更进行安全审查
-    用法: /security-review
-    (无结构化参数)
+    用法: /security-review [--fish 3|1]
+    --fish                     string    可选   鱼群规模档位：3（默认，三条金鱼）/ 1（一条金鱼省成本）
 
   /worktree — 管理智能体 Git Worktree
     用法: /worktree [list|create|status|remove|cleanup] [options]

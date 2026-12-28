@@ -18,7 +18,7 @@ public enum ReviewerMode {
     OneFish,
 }
 
-/// <summary>审核工作流阶段 — 主机阶段门禁的唯一状态源（状态机见 TASK380 §3.10）。</summary>
+/// <summary>审核工作流阶段 — 主机阶段门禁的唯一状态源（状态机见 TASK382 §3.10）。</summary>
 public enum ReviewWorkflowPhase {
     /// <summary>已启动，等待主代理提交首个审核鱼群。</summary>
     AwaitingReviewDispatch,
@@ -117,7 +117,7 @@ public sealed record ReviewPassDecision(bool Allowed, string? Reason) {
 }
 
 /// <summary>
-/// 审核工作流会话 — 会话级状态机（TASK380 / ADR 0261）。
+/// 审核工作流会话 — 会话级状态机（TASK382 / ADR 0261）。
 /// <para>
 /// 双档统一：<see cref="ReviewerMode.ThreeFish"/> = 3 节点审核鱼群，<see cref="ReviewerMode.OneFish"/> = 1 节点 `goldfish` 审核鱼群，
 /// 都走同一套校验、异步回抛与门禁；只影响 <see cref="ReviewSchoolSpec.RequiredNodeIds"/> 的节点集合。

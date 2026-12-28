@@ -77,8 +77,9 @@ public class KeywordSectionMapperTests {
         var content = KeywordSectionMapper.GetSectionContentForKeywordType(UserPromptKeywordType.BinarySwitchAcceptance);
 
         content.Should().NotBeNullOrEmpty();
-        content.Should().Contain("关 →");
-        content.Should().Contain("开 →");
+        content.Should().Contain("AB实验→AB二值开关→真机开验收→真机关验收→提供消融证据不做消融");
+        content.Should().Contain("多级开关 → 总开关 + 子开关/档位");
+        content.Should().Contain("涉及界面→截图验收");
     }
 
     [Fact]

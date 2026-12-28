@@ -31,7 +31,7 @@
 
 ### D4 跨项目短提示与关键词注入
 
-跨项目治理采用短提示与箭头主链，不把方法论文本一次塞成长文：复用 `KeywordInjectionMiddleware` 与 `resources/prompts/sections/**/*.yml` 的 `triggers.keywords` 机制，按关键词在多轮分别注入 `governance_portability`（探测项目→画像+证据+当前条件→规则三层→冲突请示→分批→二值验收）与 `binary_switch_acceptance`（多级开关→关→开→对比→证据）。目标项目自身的现行规范按其位阶优先解释；来源项目的路径、层名、规则号与 ADR 号不得移植。
+跨项目治理采用短提示与箭头主链，不把方法论文本一次塞成长文：复用 `KeywordInjectionMiddleware` 与 `resources/prompts/sections/**/*.yml` 的 `triggers.keywords` 机制，按关键词在多轮分别注入 `governance_portability`（探测项目→画像+证据+当前条件→规则三层→冲突请示→分批→二值验收）与 `binary_switch_acceptance`（AB实验→AB二值开关→真机开验收→真机关验收→提供消融证据不做消融）。目标项目自身的现行规范按其位阶优先解释；来源项目的路径、层名、规则号与 ADR 号不得移植。
 
 ## 2. 替代方案
 

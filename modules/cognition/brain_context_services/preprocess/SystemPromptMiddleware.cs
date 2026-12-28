@@ -32,6 +32,9 @@ public sealed partial class SystemPromptMiddleware : ServiceEntity, IPreparePrep
             // 提示词整组段落静默消失（系统提示词悄悄变短）。宁可启动失败。
             failFastOnMissing: true).ConfigureAwait(false);
         var allSections = categoryNodes.SelectMany(n => n.Sections).ToList();
+        var planId = PromptAssemblyPlanner.CurrentPlanId;
+        var orderHash = PromptAssemblyPlanner.ComputeOrderFingerprint(allSections);
+        Diag.WriteLine($"[PROMPT-PLAN] plan={planId} orderHash={orderHash} sections={allSections.Count}");
 
         // 工具组清单是唯一随 profile 变、又只影响 tools 段落的输入：段落是 static class，
         // 拿不到 DI，所以经 AsyncLocal 作用域传进去。这里也正是一处「知道当前 profile」的地方。

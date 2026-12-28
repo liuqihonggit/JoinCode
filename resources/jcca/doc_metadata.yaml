@@ -731,3 +731,9 @@ documents:
   - path: docs/implemented/adr/architecture/0256-config-write-readback-self-proof.md
     kind: ADR
     valid_until: "2027-12-28"
+  - path: docs/implemented/adr/architecture/0257-prompt-assembly-plans-workflow-inversion-ab.md
+    kind: ADR
+    valid_until: "2027-12-28"
+  - path: docs/proposed/design/DSG083-提示词工作流倒置零件装配AB实验设计.md
+    kind: design
+    valid_until: "2027-12-28"

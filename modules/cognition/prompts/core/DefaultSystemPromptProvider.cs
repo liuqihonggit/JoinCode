@@ -52,25 +52,33 @@ public sealed partial class DefaultSystemPromptProvider : ServiceEntity, ISystem
             Clock = options.Clock ?? clock ?? SystemClockService.Instance,
             Logger = logger,
         };
+        Diag.WriteLine($"[PROMPT-PLAN] plan={PromptAssemblyPlanner.CurrentPlanId}"
+            + $" master={(JccPromptWorkflowMode.Inverted ? "on" : "off")}"
+            + $" order={(JccPromptWorkflowMode.InvertedOrder ? "on" : "off")}"
+            + $" content={(JccPromptWorkflowMode.InvertedContent ? "on" : "off")}");
     }
 
     /// <summary>
-    /// 获取所有系统提示词部分，按运行模式组合返回。
+    /// 获取所有系统提示词部分，按运行模式与当前装配清单组合返回。
     /// </summary>
     /// <returns>系统提示词部分的可枚举序列。</returns>
     public IEnumerable<SystemPromptSection> GetSections() {
+        var sections = new List<SystemPromptSection>();
         foreach (var section in PromptSectionRegistration.GetAlwaysSections())
-            yield return BindSnapshot(section);
+            sections.Add(BindSnapshot(section));
 
         if (_options.IsAgentMode) {
             foreach (var section in PromptSectionRegistration.GetAgentModeSections())
-                yield return BindSnapshot(section);
+                sections.Add(BindSnapshot(section));
         }
 
         if (_options.IsCoordinatorMode) {
             foreach (var section in PromptSectionRegistration.GetCoordinatorModeSections())
-                yield return BindSnapshot(section);
+                sections.Add(BindSnapshot(section));
         }
+
+        foreach (var section in PromptAssemblyPlanner.Apply(sections))
+            yield return section;
     }
 
     /// <summary>

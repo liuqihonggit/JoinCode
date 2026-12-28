@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **75** / 阈值 **6** / 参数 **1206** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **78** / 阈值 **6** / 参数 **1206** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -104,6 +104,9 @@
 | `LoginGuideOpenBrowser` | true | `JCC_LOGIN_GUIDE_OPEN_BROWSER` | 登录引导打开供应商注册页（默认启用；挂在 LoginGuide 下，TUI 输入 o 打开浏览器、GUI 展示可点击链接；关闭只展示网址供手动复制） |
 | `CustomVendor` | true | `JCC_CUSTOM_VENDOR` | 自定义供应商总开关（默认启用；开启后 TUI /vendor add\|test\|remove 与 GUI 供应商面板可新增自定义协议/接入点/模型/思考深度/API Key，写入 ~/.jcc/vendors.yml 与 auth.yml；关闭隐藏入口与命令） |
 | `CustomVendorTestConnection` | true | `JCC_CUSTOM_VENDOR_TEST` | 自定义供应商连接测试（默认启用；挂在 CustomVendor 下，开启后 TUI /vendor test 与 GUI「测试连接」按钮实际发起模型列表探测，关闭后只保存配置不发起探测） |
+| `PromptWorkflowInverted` | false | `JCC_PROMPT_WORKFLOW_INVERTED` | 提示词工作流倒置总开关（AB 实验臂；开启后按 assembly_plans.yaml 重排静态段并输出 acceptance_first，关闭时默认提示词逐字节不变，ADR 0257） |
+| `PromptWorkflowInvertedOrder` | true | `JCC_PROMPT_WORKFLOW_INVERTED_ORDER` | 提示词工作流倒置-顺序子开关（挂在 PromptWorkflowInverted 下，默认启用；开启仅重排静态段，关闭回退 sections.yaml 默认顺序，ADR 0257） |
+| `PromptWorkflowInvertedContent` | true | `JCC_PROMPT_WORKFLOW_INVERTED_CONTENT` | 提示词工作流倒置-文案子开关（挂在 PromptWorkflowInverted 下，默认启用；开启输出 acceptance_first 新段，关闭是纯顺序臂，ADR 0257） |
 
 ## 安全阈值（thresholds）
 

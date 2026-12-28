@@ -179,7 +179,7 @@ updated: 2026-12-28
 显式顺序表与真机装配一致，特性里无 Order 数字。
 文书三要素门禁通过
 JCC-A 条例门禁通过
-通过: 18 失败: 0（PromptAssemblyPlannerTests / SystemPromptSectionSnapshotTests / KeywordSectionMapperTests 联合过滤运行；其中 Planner 5/5，含默认臂 null 占位段构建前缀不变用例）
+通过: 265 失败: 0（整个 Brain.Prompts.Tests：含 PromptAssemblyPlannerTests 6/6，覆盖动态段入清单报错、默认臂 null 占位前缀不变、真实 always 段动态后缀保序；快照与关键词映射同步通过）
 ```
 
 `jcc prompt --section acceptance_first`：默认臂输出 `(空)`；C 臂输出 360 字符总纲正文（开头为 `# 验收优先（工作流倒置）`，按「多重验收 → 当前项目人机交互与用户体验 → 技术实现」列 3 步）。

@@ -54,6 +54,20 @@ public class PromptAssemblyPlannerTests {
     }
 
     [Fact]
+    public void ApplyOrder_DynamicPartInPlan_ThrowsWithPartName() {
+        var sections = new[] {
+            SystemPromptSection.Cached("intro", () => "intro"),
+            SystemPromptSection.Dynamic("memory", () => "mem"),
+        };
+
+        var act = () => PromptAssemblyPlanner.ApplyOrder(
+            sections, PromptAssemblyPlanner.AcceptanceFirstPlanId, ["intro", "memory"]);
+
+        act.Should().Throw<InvalidOperationException>()
+            .WithMessage("*[PROMPT-PLAN]*memory*CacheBreak=true*");
+    }
+
+    [Fact]
     public async Task DefaultArm_NullAcceptanceFirstParagraph_DoesNotChangeBuiltPrefix() {
         await using var baseline = new SystemPromptBuilder();
         baseline.AddSection(SystemPromptSection.Cached("intro", () => "Intro"));

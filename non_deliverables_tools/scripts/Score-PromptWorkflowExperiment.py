@@ -93,25 +93,29 @@ def paired_delta(rows: list[dict], arm_x: str, arm_y: str, key: str = "passed") 
 
 
 def summarize(rows: list[dict], min_per_arm: int) -> list[str]:
-    lines = ["## 各臂指标", "", "| 臂 | n | 一次交付通过率 | 首动前验收方式 | 证据完整率 | 漏验率 | 静态闸门首跑通过率 | 平均 token | 平均回合 | 平均耗时(s) |",
-             "|---|---|---|---|---|---|---|---|---|---|"]
+    lines = ["## 各臂指标", "", "| 臂 | n | 一次交付通过率 | 首动前验收方式 | 证据完整率 | 漏验率 | 界面截图率 | 人类交互步骤率 | 静态闸门首跑通过率 | 平均 token | 平均回合 | 平均耗时(s) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for arm in ARMS:
         items = arm_rows(rows, arm)
         n = len(items)
         if n == 0:
-            lines.append(f"| {arm} | 0 | - | - | - | - | - | - | - | - |")
+            lines.append(f"| {arm} | 0 | - | - | - | - | - | - | - | - | - | - |")
             continue
         passed = pct(sum(1 for r in items if r.get("passed") is True), n)
         plan_first = metric_rate(items, "acceptancePlanFirst")
         evidence = metric_rate(items, "evidenceComplete")
         missed = metric_rate(items, "missedVerification")
+        ui_items = [r for r in items if r.get("screenshotRequired") is True]
+        screenshot = pct(sum(1 for r in ui_items if r.get("screenshotProvided") is True), len(ui_items)) if ui_items else None
+        human_steps = pct(sum(1 for r in items if (r.get("humanInteractionSteps") or 0) > 0), n)
         gate = metric_rate(items, "staticGateFirstPass")
         tokens = mean_field(items, "totalTokens")
         turns = mean_field(items, "turns")
         wall = mean_field(items, "wallClockSec")
         lines.append(
             f"| {arm} | {n} | {fmt_pct(passed)} | {fmt_pct(plan_first)} | {fmt_pct(evidence)} | "
-            f"{fmt_pct(missed)} | {fmt_pct(gate)} | {fmt_int(tokens)} | {fmt_int(turns)} | {fmt_int(wall)} |"
+            f"{fmt_pct(missed)} | {fmt_pct(screenshot)} | {fmt_pct(human_steps)} | {fmt_pct(gate)} | "
+            f"{fmt_int(tokens)} | {fmt_int(turns)} | {fmt_int(wall)} |"
         )
 
     lines += ["", "## 配对差异（仅共享 taskId）", ""]

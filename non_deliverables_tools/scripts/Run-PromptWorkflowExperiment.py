@@ -170,6 +170,8 @@ def run_task(
     transcript = run_dir / "transcript.txt"
     transcript.write_text(output or "", encoding="utf-8")
     match = PLAN_RE.search(output or "")
+    expected_plan = "default" if arm == "A" else "acceptance_first"
+    actual_plan = match.group(1) if match else ""
     row = {
         "runId": run_id,
         "arm": arm,
@@ -180,8 +182,9 @@ def run_task(
         "elapsedSec": elapsed,
         "exitCode": exit_code,
         "timedOut": timed_out,
-        "plan": match.group(1) if match else "",
+        "plan": actual_plan,
         "orderHash": match.group(2) if match else "",
+        "planMatchedArm": actual_plan == expected_plan if match else None,
         "transcript": str(transcript.relative_to(out_dir)),
     }
     if not keep_workspaces:
@@ -287,7 +290,9 @@ def main() -> int:
     print(f"[RUN] 完成 {len(rows)} 次运行，清单: {manifest_path}")
     timed_out = sum(1 for r in rows if r.get("timedOut"))
     errors = sum(1 for r in rows if r.get("status") == "error" or (r.get("exitCode") not in (0, None)))
-    print(f"[RUN] 超时 {timed_out}，非零退出/错误 {errors}；原始轨迹见 {out_dir / 'runs'}")
+    mismatched = sum(1 for r in rows if r.get("planMatchedArm") is False)
+    missing_plan = sum(1 for r in rows if r.get("planMatchedArm") is None and r.get("status") != "error")
+    print(f"[RUN] 超时 {timed_out}，非零退出/错误 {errors}，plan 与臂不符 {mismatched}，未见 [PROMPT-PLAN] {missing_plan}；原始轨迹见 {out_dir / 'runs'}")
     return 0
 
 

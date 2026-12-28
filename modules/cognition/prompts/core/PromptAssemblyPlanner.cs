@@ -44,9 +44,12 @@ public static partial class PromptAssemblyPlanner {
     }
 
     internal static IReadOnlyList<SystemPromptSection> ApplyForPlan(
-        IEnumerable<SystemPromptSection> sections, string planId) {
+        IEnumerable<SystemPromptSection> sections, string planId) =>
+        ApplyOrder(sections, planId, GetPlanOrder(planId));
+
+    internal static IReadOnlyList<SystemPromptSection> ApplyOrder(
+        IEnumerable<SystemPromptSection> sections, string planId, IReadOnlyList<string> order) {
         var materialized = sections as IReadOnlyList<SystemPromptSection> ?? sections.ToList();
-        var order = GetPlanOrder(planId);
         if (order.Count == 0) {
             return materialized;
         }

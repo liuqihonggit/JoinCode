@@ -98,15 +98,17 @@ public class VendorInferencesDataTests {
         guides.Should().OnlyContain(g => !string.IsNullOrWhiteSpace(g.DisplayName)
             && !string.IsNullOrWhiteSpace(g.ApiKeyEnvVar)
             && g.SignupUrl != null && g.SignupUrl.StartsWith("https://", StringComparison.Ordinal));
-        Core.Configuration.VendorGuideCatalog.TryGet("DEEPSEEK")!.SignupUrl
-            .Should().Be("https://platform.deepseek.com/api_keys");
+        var deepseek = Core.Configuration.VendorGuideCatalog.TryGet("DEEPSEEK");
+        deepseek.Should().NotBeNull();
+        deepseek!.SignupUrl.Should().Be("https://platform.deepseek.com/api_keys");
     }
 
     /// <summary>接入点覆盖说明必须点名具体文件与键，供应商换端点时用户才知道改哪里。</summary>
     [Fact]
     public void VendorGuide_DescribeEndpointOverride_Should_Name_File_And_Key() {
-        var guide = Core.Configuration.VendorGuideCatalog.TryGet("deepseek")!;
-        var text = guide.DescribeEndpointOverride();
+        var guide = Core.Configuration.VendorGuideCatalog.TryGet("deepseek");
+        guide.Should().NotBeNull();
+        var text = guide!.DescribeEndpointOverride();
         text.Should().Contain("https://api.deepseek.com");
         text.Should().Contain(guide.SettingsFilePath);
         text.Should().Contain("vendor.deepseek.endpoint");

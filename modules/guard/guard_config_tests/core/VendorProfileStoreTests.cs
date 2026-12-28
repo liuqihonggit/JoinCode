@@ -96,6 +96,7 @@ public class VendorProfileStoreTests {
         var merged = await VendorProfileStore.MergeCustomVendorsAsync(
             fs, Paths.JccDirectory, new SettingsJson(), ct);
 
+        merged.Should().NotBeNull();
         var projected = merged!.Vendor["my-deepseek"];
         projected.Protocol.Should().Be("openai-compatible");
         projected.Endpoint.Should().Be("https://api.deepseek.com");
@@ -107,6 +108,7 @@ public class VendorProfileStoreTests {
             new SettingsJson { Vendor = new Dictionary<string, ProfileSettings> {
                 ["my-deepseek"] = new() { Endpoint = "https://mirror.example.com/v1" },
             } }, ct);
+        overridden.Should().NotBeNull();
         overridden!.Vendor["my-deepseek"].Endpoint.Should().Be("https://mirror.example.com/v1");
         overridden.Vendor["my-deepseek"].Model.Should().Be("deepseek-chat", "未覆盖字段保留 vendors.yml 档案");
     }
@@ -164,6 +166,7 @@ public class VendorProfileStoreTests {
         }, ct);
         ok.Success.Should().BeTrue(ok.Message);
         ok.TestUrl.Should().Be("https://api.anthropic.com/v1/models");
+        anthropic.LastRequest.Should().NotBeNull();
         anthropic.LastRequest!.Headers.TryGetValues("x-api-key", out var keys).Should().BeTrue();
         keys!.Should().Contain("sk-ant");
 

@@ -34,6 +34,7 @@ vendor:
         raw.Should().Contain("current:");
 
         var reloaded = await SettingsLoader.LoadAllSourcesAsync(fs, projectDir: "/gui_persist_no_project");
+        reloaded.Current.Should().NotBeNull();
         reloaded.Current!.Profile.Should().Be("openai");
         reloaded.Vendor["openai"].Model.Should().Be("gpt-4o-mini");
         reloaded.Vendor["openai"].Endpoint.Should().Be("https://api.openai.com/v1");
@@ -50,6 +51,7 @@ vendor:
         await session.SetVendorAsync("anthropic");
 
         var reloaded = await SettingsLoader.LoadAllSourcesAsync(fs, projectDir: "/gui_persist_no_project");
+        reloaded.Current.Should().NotBeNull();
         reloaded.Current!.Profile.Should().Be("anthropic");
         reloaded.Vendor.Should().ContainKey("anthropic");
         reloaded.Vendor["anthropic"].Model.Should().Be(AnthropicDefaultModel);
@@ -67,11 +69,13 @@ vendor:
         await session.SetEffortLevelAsync(EffortLevel.High);
 
         var afterHigh = await SettingsLoader.LoadAllSourcesAsync(fs, projectDir: "/gui_persist_no_project");
+        afterHigh.Current.Should().NotBeNull();
         afterHigh.Current!.EffortLevel.Should().Be("high");
         afterHigh.Current.Profile.Should().Be("openai");
 
         await session.SetEffortLevelAsync(EffortLevel.Auto);
         var afterAuto = await SettingsLoader.LoadAllSourcesAsync(fs, projectDir: "/gui_persist_no_project");
+        afterAuto.Current.Should().NotBeNull();
         afterAuto.Current!.EffortLevel.Should().BeNull();
         afterAuto.Current.Profile.Should().Be("openai");
     }

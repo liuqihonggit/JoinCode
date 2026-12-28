@@ -396,6 +396,7 @@ public sealed class VendorCommandTest {
         output.Should().Contain("当前接入点：https://api.deepseek.com");
         fs.FileExists(VendorProfileStore.GetVendorsFilePath()).Should().BeTrue();
         (await fs.ReadAllTextAsync(AppDataConstants.Paths.AuthFilePath)).Should().Contain("my-deepseek");
+        config.Provider.Should().NotBeNull();
         config.Provider!.Vendor.Should().Be("my-deepseek");
         config.Provider.Protocol.Should().Be("openai-compatible");
         config.Provider.Endpoint.Should().Be("https://api.deepseek.com");
@@ -418,6 +419,7 @@ public sealed class VendorCommandTest {
                 var (context, config, _) = ArrangeCustom(fs, arguments);
                 var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => new VendorCommand().ExecuteAsync(context));
                 output.Should().Contain("自定义供应商功能已关闭（开关 JCC_CUSTOM_VENDOR=false）");
+                config.Provider.Should().NotBeNull();
                 config.Provider!.Vendor.Should().Be("openai", "关闭时任何自定义命令都不得改运行配置");
             }
             fs.FileExists(VendorProfileStore.GetVendorsFilePath()).Should().BeFalse();

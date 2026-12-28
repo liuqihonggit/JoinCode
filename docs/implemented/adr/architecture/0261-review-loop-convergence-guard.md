@@ -7,7 +7,7 @@
 - 状态：accepted（2026-12-29）
 - 日期：2026-12-29
 - 决策者：项目负责人
-- 关联：[ADR 0241](0241-jcca-project-style-regulation.md)（第十三条开关分级、第十九条纵深防御、第四十三条要求分层）、[ADR 0164](0164-round-gate-state-machine.md)（轮次闸门状态机）、[ADR 0243](0243-governance-elasticity-and-binary-verification.md)（二值验收）、[TASK382](../../../proposed/task/TASK382-审查闭环收敛护栏落地.md)
+- 关联：[ADR 0241](0241-jcca-project-style-regulation.md)（第十三条开关分级、第十九条纵深防御、第四十三条要求分层）、[ADR 0164](0164-round-gate-state-machine.md)（轮次闸门状态机）、[ADR 0243](0243-governance-elasticity-and-binary-verification.md)（二值验收）、[TASK382](../../task/TASK382-审查闭环收敛护栏落地.md)
 
 ## 决策
 

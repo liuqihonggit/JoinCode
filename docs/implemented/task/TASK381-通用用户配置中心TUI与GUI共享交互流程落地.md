@@ -37,7 +37,7 @@
 | `native_tui/tests/NativeTui.Tests/NativeTui.Tests.csproj` | `失败: 0，通过: 3509，已跳过: 0，总计: 3509` |
 | `modules/composition/composition_tests/Composition.Tests.csproj` | `失败: 1，通过: 1806，已跳过: 0，总计: 1807`（唯一失败见下） |
 
-- 全量测试补齐的两处断言：`HelpFlagCommandTests` 的 `/config` 期望用法更新为含 `guide`（并同步 `/config --help` 的子命令与示例文案）；`SlashCommandSourceTests` 的 TUI 生成目录期望值补 `guide`（7 值）。两处修复后相关用例全部通过。
+- 全量测试补齐的两处断言与一处生成物：`HelpFlagCommandTests` 的 `/config` 期望用法更新为含 `guide`（并同步 `/config --help` 的子命令与示例文案）；`SlashCommandSourceTests` 的 TUI 生成目录期望值补 `guide`（7 值）；`ConfigAction` 枚举补 `Guide` 并用 `ConfigActionEnumConstants.Guide` 声明，重新生成 `modules/tools/cli_nodes/groups/slash/help.txt` 与 `docs/reference/slash-commands.md`（`Verify-SlashCommandPolicies.py` 通过：97 命令 / 101 参数）。
 - 唯一失败 `StatusCommandTest.Execute_HubProtocol_ShouldReportHubManagedNotMissing` 属**既有环境依赖**，与本次改动无关：该用例经 `HubCredentialProbe` 请求本机 `http://localhost:3457/config/default`，本机正在运行的 `jcchub` 返回 `loggedIn=False` 且 `credentialHint=凭据已被上游拒绝：deepseek（环境变量 DEEPSEEK_API_KEY）…`，覆盖了脚本期望的「由本机 Hub 管理」。本次提交未改动 Status/Hub 相关文件。
 
 ### 2. TUI 真机二值验收（ConPTY，120×40）

@@ -318,7 +318,8 @@ public sealed class DshReferenceAndCredentialsTests {
         var setResult = await dispatcher.HandleAsync("credentials/set", setArgs);
         setResult.Ok.Should().BeTrue(setResult.Error?.Message);
         var result = await dispatcher.HandleAsync("loginGuide/catalog", default);
-        var catalog = JsonSerializer.Deserialize(result.Value.GetValueOrDefault(), DshJsonContext.Default.DshLoginGuideView)!;
+        var catalog = JsonSerializer.Deserialize(result.Value.GetValueOrDefault(), DshJsonContext.Default.DshLoginGuideView)
+            ?? throw new InvalidOperationException("登录引导目录反序列化失败");
 
         var deepseek = catalog.Vendors.Single(v => v.Vendor == "deepseek");
         deepseek.Configured.Should().BeTrue();

@@ -107,7 +107,7 @@ public sealed class ContextHandoffWindowTests {
         var chat = CreateChatWithDoc();
         var archive = new Mock<IContextArchiveService>();
         archive.Setup(a => a.SaveFoldArchiveAsync(It.IsAny<SessionId>(), It.IsAny<IReadOnlyList<ApiMessage>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string)null!);
+            .ReturnsAsync(() => null!);
         var fs = CreateFileSystem();
         var options = TestOptions(recentMessages: 2);
         await using var switcher = CreateSwitcher(options);

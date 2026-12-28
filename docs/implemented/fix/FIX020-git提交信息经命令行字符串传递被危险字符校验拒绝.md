@@ -29,7 +29,12 @@
 ## 验收（真实输出）
 
 - 单测：`Infra.IO.Tests` GitCommandRunnerTests 通过 8 / 总计 8；`McpToolDispatch.Tests` GitCommit 过滤通过 5 / 总计 5；`Composition.Tests` CommitCommandTests 通过 10 / 总计 10。
-- 真机（`artifacts/bin/JoinCode/Debug/net10.0/jcc.exe`）：见下方探针输出；修复前失败证据为 P2 探针首跑 `off_commit_count=1 off_staged_after=change.txt`（提交消息含换行与 `<`，提交未产生）。
+- 真机（`artifacts/bin/JoinCode/Debug/net10.0/jcc.exe`，`JCC_DEBUGLOG=1`，探针 `.xxx/footprint-p2/run_p2_probe.py`，三组场景隔离临时仓库，mock 第一轮调用 `git_commit`，message 为多行 `feat: 测试提交\n\nCo-Authored-By: Claude Opus 4.5 <noreply@anthropic.com>`）：
+  - 修复前失败证据：P2 探针首跑 `off_commit_count=1 off_staged_after=change.txt`（提交消息含换行与 `<`，提交未产生）。
+  - 修复后 `off`（`JCC_PROJECT_FOOTPRINT_ATTRIBUTION_GUARD=0`）：`off_commit_count=2 off_head_has_marker=true off_body_exact=true off_deny_reason_in_requests=false off_staged_after=（空）`。
+  - 修复后 `on`（`JCC_PROJECT_FOOTPRINT_ATTRIBUTION_GUARD=1`）：`on_commit_count=1 on_head_has_marker=false on_deny_reason_in_requests=true on_staged_after=change.txt`。
+  - 修复后 `master-off`（`JCC_PROJECT_FOOTPRINT_GUARD=0`、子开关=1）：`master_off_commit_count=2 master_off_head_has_marker=true master_off_body_exact=true master_off_deny_reason_in_requests=false`。
+  - 探针结论：`P2_ACCEPTANCE: PASS`（`off_head_has_marker`/`off_body_exact` 表示多行与 `<` 原文逐字节进入提交正文）。
 
 ### 四列验收表
 

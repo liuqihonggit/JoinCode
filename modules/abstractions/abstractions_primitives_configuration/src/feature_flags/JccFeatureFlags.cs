@@ -248,7 +248,7 @@ public static class JccFeatureFlags {
     /// <summary>自定义供应商连接测试（默认启用；挂在 CustomVendor 下，关闭后只保存不探测）。</summary>
     public static bool CustomVendorTestConnectionEnabled => IsEnabled(JccFeatureFlag.CustomVendorTestConnection);
 
-    /// <summary>用户工程防污染总开关（默认启用；关闭后三个子开关全部回退旧行为，ADR 0258）。</summary>
+    /// <summary>用户工程防污染总开关（默认启用；关闭后四个子开关全部回退旧行为，ADR 0258）。</summary>
     public static bool ProjectFootprintGuardEnabled => IsEnabled(JccFeatureFlag.ProjectFootprintGuard);
 
     /// <summary>项目足迹本地排除（默认启用；挂在 ProjectFootprintGuard 下，开启后把 .jcc/ 写入 git 本地 info/exclude，ADR 0258）。</summary>
@@ -259,6 +259,9 @@ public static class JccFeatureFlags {
 
     /// <summary>worktree hooksPath 收敛（默认启用；挂在 ProjectFootprintGuard 下，开启后不再改写用户仓库共享 git 配置，ADR 0258）。</summary>
     public static bool ProjectFootprintWorktreeHooksEnabled => IsEnabled(JccFeatureFlag.ProjectFootprintWorktreeHooks);
+
+    /// <summary>git_commit 约束回显拦截（默认启用；挂在 ProjectFootprintGuard 下，开启后拒绝把元指令/规则约束写进 commit 消息，FIX021）。</summary>
+    public static bool ProjectFootprintCommitConstraintHidingEnabled => IsEnabled(JccFeatureFlag.ProjectFootprintCommitConstraintHiding);
 
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>

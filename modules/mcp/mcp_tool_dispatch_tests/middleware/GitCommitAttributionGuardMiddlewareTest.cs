@@ -3,6 +3,7 @@ namespace McpToolRegistry.Tests;
 /// <summary>
 /// GitCommitAttributionGuardMiddleware 单元测试 — 验证 git_commit 的 AI 署名守卫与父开关覆盖。
 /// </summary>
+[Collection("ProjectFootprintGuardEnv")]
 public class GitCommitAttributionGuardMiddlewareTest {
     private static ToolExecutionContext CommitContext(string message) => new() {
         ToolName = "git_commit",

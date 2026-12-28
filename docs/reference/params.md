@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **82** / 阈值 **6** / 参数 **1207** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **83** / 阈值 **6** / 参数 **1207** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -111,6 +111,7 @@
 | `ProjectFootprintGitExclude` | true | `JCC_PROJECT_FOOTPRINT_GIT_EXCLUDE` | 项目足迹本地排除（默认启用；挂在 ProjectFootprintGuard 下，开启后把项目本地 .jcc/ 幂等写入 git common dir 的 info/exclude，不改 .gitignore 与 git 配置，ADR 0258） |
 | `ProjectFootprintAttributionGuard` | true | `JCC_PROJECT_FOOTPRINT_ATTRIBUTION_GUARD` | commit/PR AI 署名守卫（默认启用；挂在 ProjectFootprintGuard 下，开启后 git_commit 与 /commit 拒绝 AI 署名并提示重写，gh_pr_create/gh_pr_edit 剥离标题与正文署名行，ADR 0258） |
 | `ProjectFootprintWorktreeHooks` | true | `JCC_PROJECT_FOOTPRINT_WORKTREE_HOOKS` | worktree hooksPath 收敛（默认启用；挂在 ProjectFootprintGuard 下，开启后 WorktreeConfigMiddleware 不再执行 git config core.hooksPath 改写用户仓库共享配置，ADR 0258） |
+| `ProjectFootprintCommitConstraintHiding` | true | `JCC_PROJECT_FOOTPRINT_COMMIT_CONSTRAINT_HIDING` | git_commit 约束回显拦截（默认启用；挂在 ProjectFootprintGuard 下，开启后拒绝把元指令/规则约束写进 commit 消息，FIX021） |
 
 ## 安全阈值（thresholds）
 

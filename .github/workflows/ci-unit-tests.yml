@@ -350,6 +350,12 @@ jobs:
         if: ${{ inputs.docs_only != 'true' }}
         shell: pwsh
         run: python non_deliverables_tools/scripts/Verify-PartCatalog.py
+      # ADR 0260：IToolExecutionMiddleware 的 service 登记 ↔ nodes 绑定 ↔ profile 装配必须一一对应，
+      # 漏登记会在运行期静默少装中间件，不报任何错误。
+      - name: Verify tool execution middleware wiring
+        if: ${{ inputs.docs_only != 'true' }}
+        shell: pwsh
+        run: python non_deliverables_tools/scripts/Verify-ToolExecutionMiddlewareWiring.py
       # P2d（TASK167 §7.4）：服务分类覆盖率只增不减。清单只写 id、不带行为改动，
       # 所以运行期没有任何信号能反映「分类推进了多少」—— 少了这道闸，
       # 一次「顺手整理格式」删掉几条登记会让覆盖率悄悄回退，而启动一切正常。

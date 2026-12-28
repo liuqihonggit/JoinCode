@@ -138,6 +138,8 @@ consumers:
         priority: 800
       - id: git-commit-attribution-guard-mw
         priority: 810
+      - id: git-commit-constraint-hiding-mw
+        priority: 815
       - id: on-error-tool-injection-mw
         priority: 850
       - id: tool-health-scoring-mw

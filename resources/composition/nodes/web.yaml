@@ -104,6 +104,8 @@ parts:
     type: McpToolRegistry.FeatureFlagMiddleware
   - key: tool-execution-pipeline:git-commit-attribution-guard-mw
     type: McpToolRegistry.GitCommitAttributionGuardMiddleware
+  - key: tool-execution-pipeline:git-commit-constraint-hiding-mw
+    type: McpToolRegistry.GitCommitConstraintHidingMiddleware
   - key: tool-execution-pipeline:on-error-tool-injection-mw
     type: McpToolRegistry.OnErrorToolInjectionMiddleware
   - key: tool-execution-pipeline:tool-health-scoring-mw

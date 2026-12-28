@@ -4,7 +4,7 @@
 
 > 数据源：`non_deliverables_tools/scripts/Verify-*.py` 模块说明 + `.github/workflows/*.yml` 引用。改动相关区域后按本表选跑门禁（本地运行：`python non_deliverables_tools/scripts/<脚本>`）。
 
-共 **52** 个门禁脚本。
+共 **53** 个门禁脚本。
 
 | 门禁脚本 | 目的（取自脚本头说明） | CI 工作流 |
 |---|---|---|
@@ -55,6 +55,7 @@
 | [`Verify-SlashCommandPolicies.py`](../../non_deliverables_tools/scripts/Verify-SlashCommandPolicies.py) | 斜杠命令源码与生成物/权限策略对账 — ADR 0168「有参无权/有权无参编译期拦截」。 | `ci-unit-tests.yml` |
 | [`Verify-StyleGate.py`](../../non_deliverables_tools/scripts/Verify-StyleGate.py) | 风格门禁 — 全仓风格统一检查（TASK099 B7）。 | `ci-daily-main-verify.yml` |
 | [`Verify-TaskNumbering.py`](../../non_deliverables_tools/scripts/Verify-TaskNumbering.py) | TASK 编号唯一性门禁 — 防止任务文档重号复发。 | `ci-unit-tests.yml` |
+| [`Verify-ToolExecutionMiddlewareWiring.py`](../../non_deliverables_tools/scripts/Verify-ToolExecutionMiddlewareWiring.py) | 校验数据驱动工具执行管道中间件接线完整 — 「service 登记 ↔ nodes 绑定 ↔ profile 装配」。 | `ci-unit-tests.yml` |
 | [`Verify-ToolExecutionPolicy.py`](../../non_deliverables_tools/scripts/Verify-ToolExecutionPolicy.py) | 执行语义注册表门禁 — 把 node.yaml 的真实工具清单与 tool_execution.yaml 对齐（ADR 0173）。 | `ci-architecture.yml` |
 | [`Verify-ToolGroupNodes.py`](../../non_deliverables_tools/scripts/Verify-ToolGroupNodes.py) | 工具组三方一致性门禁 + profile 工具面对账表。 | `ci-unit-tests.yml` |
 | [`Verify-ToolParamNames.py`](../../non_deliverables_tools/scripts/Verify-ToolParamNames.py) | 真机验证：独立工具 exe 的参数名归一化与宿主路径一致。 | `ci-unit-tests.yml` |

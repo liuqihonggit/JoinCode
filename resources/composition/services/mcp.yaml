@@ -97,8 +97,6 @@ parts:
   - id: service/IToolExecutionMiddleware
     type: McpToolRegistry.ToolAestheticMiddleware
   - id: service/IToolExecutionMiddleware
-    type: McpToolRegistry.ToolExecutionLoggingMiddleware
-  - id: service/IToolExecutionMiddleware
     type: McpToolRegistry.ToolExecutionMiddleware
   - id: service/IToolExecutionMiddleware
     type: McpToolRegistry.ToolFixHookMiddleware

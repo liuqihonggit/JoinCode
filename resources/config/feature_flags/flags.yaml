@@ -620,3 +620,11 @@ flags:
     fail_safe: true
     group: behavior
     description: "worktree hooksPath 收敛（默认启用；挂在 ProjectFootprintGuard 下，开启后 WorktreeConfigMiddleware 不再执行 git config core.hooksPath 改写用户仓库共享配置，ADR 0258）"
+  - key: ProjectFootprintCommitConstraintHiding
+    parent: ProjectFootprintGuard
+    env: JCC_PROJECT_FOOTPRINT_COMMIT_CONSTRAINT_HIDING
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "git_commit 约束回显拦截（默认启用；挂在 ProjectFootprintGuard 下，开启后拒绝把元指令/规则约束写进 commit 消息，FIX021）"

@@ -23,7 +23,7 @@ public sealed partial class GitCommitConstraintHidingMiddleware : ServiceEntity,
     /// <param name="ct">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
     public async Task InvokeAsync(ToolExecutionContext context, MiddlewareDelegate<ToolExecutionContext> next, CancellationToken ct) {
-        if (IsConstraintEchoCommit(context)) {
+        if (JccFeatureFlags.ProjectFootprintCommitConstraintHidingEnabled && IsConstraintEchoCommit(context)) {
             if (CooldownService.ShouldTrigger(ConstraintEchoKey)) {
                 CooldownService.RecordTrigger(ConstraintEchoKey);
                 context.Deny(CommitConstraintEchoChecker.BuildDenyReason());

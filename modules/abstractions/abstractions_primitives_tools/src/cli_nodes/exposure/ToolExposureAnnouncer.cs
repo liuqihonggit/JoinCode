@@ -70,29 +70,44 @@ public static class ToolExposureAnnouncer {
 
         var defaultSeconds = defaultWindowSeconds ?? FeatureFlagCatalog.GetInt("ToolExposure.GateWindowSeconds");
         var groups = s_groupOfTool.Value;
-        List<ToolExposureAnnouncement>? result = null;
+        var result = new List<ToolExposureAnnouncement>();
         foreach (var spec in manifest.Tools.Values) {
             if (spec.Delivery != ToolExposureDelivery.HistoryAppend)
                 continue;
-            if (!ToolExposureGateEvaluator.Evaluate(spec, signal, gateOnError, gateTimeWindow, defaultSeconds))
-                continue;
-
-            var windowSeconds = ToolExposureGateEvaluator.ResolveWindowSeconds(spec, defaultSeconds);
-            var windowActive = (spec.Gate & ToolExposureGate.WithinTimeWindow) != 0 && gateTimeWindow;
-            var anchor = ToolExposureGateEvaluator.ResolveAnchor(spec.Gate, signal);
-            result ??= [];
-            result.Add(new ToolExposureAnnouncement(
-                spec.Id,
-                groups.GetValueOrDefault(spec.Id, string.Empty),
-                spec.Summary ?? string.Empty,
-                spec.Params ?? string.Empty,
-                spec.Gate,
-                windowSeconds,
-                windowActive,
-                anchor,
-                windowActive ? anchor.AddSeconds(windowSeconds) : null));
+            var item = BuildIfOpen(spec, signal, gateOnError, gateTimeWindow, defaultSeconds,
+                groups.GetValueOrDefault(spec.Id, string.Empty));
+            if (item is not null) result.Add(item);
         }
-        return (IReadOnlyList<ToolExposureAnnouncement>?)result ?? [];
+        foreach (var spec in manifest.DynamicTools) {
+            var item = BuildIfOpen(spec, signal, gateOnError, gateTimeWindow, defaultSeconds, groupId: string.Empty);
+            if (item is not null) result.Add(item);
+        }
+        return result;
+    }
+
+    private static ToolExposureAnnouncement? BuildIfOpen(
+        ToolExposureSpec spec,
+        ToolExposureSignal signal,
+        bool gateOnError,
+        bool gateTimeWindow,
+        int defaultSeconds,
+        string groupId) {
+        if (!ToolExposureGateEvaluator.Evaluate(spec, signal, gateOnError, gateTimeWindow, defaultSeconds))
+            return null;
+
+        var windowSeconds = ToolExposureGateEvaluator.ResolveWindowSeconds(spec, defaultSeconds);
+        var windowActive = (spec.Gate & ToolExposureGate.WithinTimeWindow) != 0 && gateTimeWindow;
+        var anchor = ToolExposureGateEvaluator.ResolveAnchor(spec.Gate, signal);
+        return new ToolExposureAnnouncement(
+            spec.Id,
+            groupId,
+            spec.Summary ?? string.Empty,
+            spec.Params ?? string.Empty,
+            spec.Gate,
+            windowSeconds,
+            windowActive,
+            anchor,
+            windowActive ? anchor.AddSeconds(windowSeconds) : null);
     }
 
     /// <summary>公告去重令牌 — 同一工具同一触发锚点只公告一次（聊天记录里已含该令牌则跳过）。</summary>

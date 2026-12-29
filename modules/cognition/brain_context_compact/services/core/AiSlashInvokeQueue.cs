@@ -23,30 +23,49 @@ internal sealed class AiSlashLedgerEntry {
 }
 
 /// <summary>AI 主动斜杠命令台账 NativeAOT JSON 上下文（DSG084）。</summary>
+/// <summary>跨进程待执行请求（DSG084 / ADR 0266）：子进程 <c>jcc tool call slash_call</c> 写入，活会话回合末读取。</summary>
+internal sealed class AiSlashPendingEntry {
+    /// <summary>会话标识。</summary>
+    public string SessionId { get; set; } = string.Empty;
+    /// <summary>规范化命令名。</summary>
+    public string Command { get; set; } = string.Empty;
+    /// <summary>命令参数原文。</summary>
+    public string Arguments { get; set; } = string.Empty;
+    /// <summary>入队时的实验臂标识。</summary>
+    public string Arm { get; set; } = string.Empty;
+    /// <summary>入队时间（UTC ISO-8601）。</summary>
+    public string Timestamp { get; set; } = string.Empty;
+}
+
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(AiSlashLedgerEntry))]
+[JsonSerializable(typeof(AiSlashPendingEntry))]
 internal sealed partial class AiSlashLedgerJsonContext : JsonSerializerContext;
 
 /// <summary>
 /// AI 主动斜杠命令队列（DSG084）— 按会话隔离的 FIFO 待执行队列 + JSONL 台账
 /// <c>{cwd}/.xxx/logs/ai-slash/ledger.jsonl</c>；写台账失败只告警不阻断。
+/// 待执行项落盘到 <c>{cwd}/.xxx/logs/ai-slash/pending/&lt;session&gt;/</c>，使子进程
+/// <c>jcc tool call slash_call</c> 也能把请求投递给活会话，回合末由 <see cref="Drain"/> 消费。
 /// </summary>
 public sealed partial class AiSlashInvokeQueue : ServiceEntity, IAiSlashInvokeQueue {
     private readonly IFileSystem _fileSystem;
     private readonly ILogger<AiSlashInvokeQueue>? _logger;
-    private readonly ConcurrentDictionary<string, ConcurrentQueue<AiSlashInvokeRequest>> _pending = new(StringComparer.Ordinal);
     private readonly string _ledgerDirectory;
     private readonly string _runId;
+    private static long s_pendingSequence;
 
     /// <summary>初始化 AI 主动斜杠队列服务。</summary>
     /// <param name="fileSystem">文件系统抽象。</param>
     /// <param name="logger">可选日志记录器。</param>
-    public AiSlashInvokeQueue(IFileSystem fileSystem, ILogger<AiSlashInvokeQueue>? logger = null) {
+    /// <param name="rootDirectory">队列根目录（缺省为进程当前目录；子进程 CLI 传宿主注入的工作根）。</param>
+    public AiSlashInvokeQueue(IFileSystem fileSystem, ILogger<AiSlashInvokeQueue>? logger = null, string? rootDirectory = null) {
         _fileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
         _logger = logger;
-        _ledgerDirectory = Path.Combine(_fileSystem.GetCurrentDirectory(), ".xxx", "logs", "ai-slash");
+        var root = string.IsNullOrWhiteSpace(rootDirectory) ? _fileSystem.GetCurrentDirectory() : rootDirectory;
+        _ledgerDirectory = Path.Combine(root, ".xxx", "logs", "ai-slash");
         _runId = $"{DateTime.UtcNow:yyyyMMddHHmmss}-{Environment.ProcessId}";
     }
 
@@ -97,8 +116,7 @@ public sealed partial class AiSlashInvokeQueue : ServiceEntity, IAiSlashInvokeQu
             Arm = arm,
             Timestamp = DateTimeOffset.UtcNow,
         };
-        var queue = _pending.GetOrAdd(sessionId.Value, static _ => new ConcurrentQueue<AiSlashInvokeRequest>());
-        queue.Enqueue(request);
+        await WritePendingAsync(sessionId, request, cancellationToken).ConfigureAwait(false);
         await WriteLedgerAsync(sessionId, normalized, args, machine.CurrentState, string.Empty, 0, arm, cancellationToken).ConfigureAwait(false);
         Diag.WriteLine($"[AI-SLASH] enqueue command={normalized} state={machine.CurrentState} shadow=False arm={arm} session={sessionId.Value}");
         return new AiSlashEnqueueResult {
@@ -111,13 +129,67 @@ public sealed partial class AiSlashInvokeQueue : ServiceEntity, IAiSlashInvokeQu
 
     /// <inheritdoc />
     public IReadOnlyList<AiSlashInvokeRequest> Drain(SessionId sessionId) {
-        if (!_pending.TryGetValue(sessionId.Value, out var queue)) return [];
-        var drained = new List<AiSlashInvokeRequest>();
-        while (queue.TryDequeue(out var item)) drained.Add(item);
-        if (queue.IsEmpty) _pending.TryRemove(sessionId.Value, out _);
+        var directory = PendingDirectory(sessionId);
+        if (!_fileSystem.DirectoryExists(directory)) return [];
+        string[] files;
+        try {
+            files = _fileSystem.GetFiles(directory, "*.json", SearchOption.TopDirectoryOnly);
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "[AI-SLASH] 读取待执行目录失败（不阻断）");
+            return [];
+        }
+        Array.Sort(files, StringComparer.Ordinal);
+        var drained = new List<AiSlashInvokeRequest>(files.Length);
+        foreach (var file in files) {
+            try {
+                var json = _fileSystem.ReadAllText(file).AsTask().GetAwaiter().GetResult();
+                var entry = JsonSerializer.Deserialize(json, AiSlashLedgerJsonContext.Default.AiSlashPendingEntry);
+                if (entry is not null && string.Equals(entry.SessionId, sessionId.Value, StringComparison.Ordinal)) {
+                    drained.Add(new AiSlashInvokeRequest {
+                        SessionId = sessionId,
+                        Command = entry.Command,
+                        Arguments = entry.Arguments,
+                        Arm = entry.Arm,
+                        Timestamp = DateTimeOffset.TryParse(entry.Timestamp, System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.RoundtripKind, out var parsed) ? parsed : DateTimeOffset.UtcNow,
+                    });
+                }
+                _fileSystem.DeleteFile(file);
+            } catch (Exception ex) {
+                _logger?.LogWarning(ex, "[AI-SLASH] 读取待执行项失败（跳过）: {File}", Path.GetFileName(file));
+            }
+        }
         if (drained.Count > 0)
             Diag.WriteLine($"[AI-SLASH] drain count={drained.Count} session={sessionId.Value}");
         return drained;
+    }
+
+    private string PendingDirectory(SessionId sessionId) {
+        var safe = new StringBuilder(sessionId.Value.Length);
+        foreach (var ch in sessionId.Value)
+            safe.Append(char.IsLetterOrDigit(ch) || ch is '-' or '_' ? ch : '_');
+        return Path.Combine(_ledgerDirectory, "pending", safe.ToString());
+    }
+
+    private async Task WritePendingAsync(SessionId sessionId, AiSlashInvokeRequest request, CancellationToken cancellationToken) {
+        try {
+            var directory = PendingDirectory(sessionId);
+            _fileSystem.CreateDirectory(directory);
+            var seq = Interlocked.Increment(ref s_pendingSequence);
+            var fileName = $"{request.Timestamp.UtcDateTime.Ticks:D19}-{seq:D10}-{Guid.NewGuid():N}.json";
+            var entry = new AiSlashPendingEntry {
+                SessionId = sessionId.Value,
+                Command = request.Command,
+                Arguments = request.Arguments,
+                Arm = request.Arm,
+                Timestamp = request.Timestamp.ToString("O"),
+            };
+            var json = JsonSerializer.Serialize(entry, AiSlashLedgerJsonContext.Default.AiSlashPendingEntry);
+            await _fileSystem.WriteAllTextAsync(Path.Combine(directory, fileName), json, cancellationToken).ConfigureAwait(false);
+        } catch (Exception ex) {
+            _logger?.LogWarning(ex, "[AI-SLASH] 待执行项落盘失败（不阻断）");
+            Diag.WriteLine($"[AI-SLASH] pending_write_failed: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     /// <inheritdoc />

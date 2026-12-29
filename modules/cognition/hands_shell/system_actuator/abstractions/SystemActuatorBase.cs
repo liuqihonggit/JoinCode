@@ -156,14 +156,31 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
         var deniedTools = scope is { IsSubAgent: true }
             ? JoinCode.Abstractions.Tools.ToolPermissionsManifest.LoadDefault().MergeSubAgentDenied(scope.DeniedTools)
             : scope?.DeniedTools ?? [];
+        var sessionId = scope?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From("main");
         var authorization = CliAuthorizationBrokerRuntime.EnsureEnvironment(
             scope?.AgentId ?? AgentId.From("main"),
-            scope?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From("main"),
+            sessionId,
             scope?.AllowedTools ?? [],
             deniedTools,
             scope?.PermissionMode);
         foreach (var pair in authorization)
             env[pair.Key] = pair.Value;
+        env[CliAuthorizationEnvironment.SessionVariable] = sessionId.Value;
+        env[CliAuthorizationEnvironment.WorkspaceRootVariable] = Environment.CurrentDirectory;
+        AppendAiContextMapEnvironment(env);
+    }
+
+    /// <summary>
+    /// 把宿主当前生效的 AI 斜杠/上下文地图开关投影给子进程 CLI（含 /compaction 用户配置派生的模式），
+    /// 避免 CLI 子进程因未加载会话配置而误判“总开关未开启”。
+    /// </summary>
+    private static void AppendAiContextMapEnvironment(Dictionary<string, string> env) {
+        env["JCC_AI_SLASH_INVOKE"] = JccAiContextMapMode.AiSlashEnabled ? "1" : "0";
+        env["JCC_AI_SLASH_INVOKE_SHADOW"] = JccAiContextMapMode.AiSlashShadow ? "1" : "0";
+        env["JCC_AI_SLASH_INVOKE_COMPACT"] = JccAiContextMapMode.AiSlashCompactAllowed ? "1" : "0";
+        env["JCC_CONTEXT_MAP_FOLD"] = JccAiContextMapMode.MapFoldEnabled ? "1" : "0";
+        env["JCC_CONTEXT_MAP_FOLD_SHADOW"] = JccAiContextMapMode.MapFoldShadow ? "1" : "0";
+        env["JCC_CONTEXT_MAP_RETRIEVAL"] = JccAiContextMapMode.Retrieval ? "1" : "0";
     }
 
     #endregion

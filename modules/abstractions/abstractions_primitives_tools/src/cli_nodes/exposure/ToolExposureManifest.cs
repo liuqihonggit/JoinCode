@@ -230,7 +230,7 @@ public sealed class ToolExposureManifest {
         return result;
     }
 
-    /// <summary>动态工具（宿主内核按门控注入的入口，不在 base/node.yaml 中）：id → 说明。</summary>
+    /// <summary>动态工具（宿主内核入口，不在 base/node.yaml 中）：只走聊天记录追加公告 + <c>jcc tool call &lt;id&gt;</c>，绝不进 tools 字段。</summary>
     private static IReadOnlyList<ToolExposureSpec> ParseDynamicTools(
         YamlMappingNode root,
         string source,
@@ -250,18 +250,21 @@ public sealed class ToolExposureManifest {
                 throw new InvalidOperationException($"工具暴露策略 '{source}' dynamic_tools.{id} 与静态工具 id 冲突");
             if (valueNode is not YamlMappingNode specMap)
                 throw new InvalidOperationException($"工具暴露策略 '{source}' dynamic_tools.{id} 必须是 mapping");
-            EnsureExactKeys(specMap, source, $"dynamic_tools.{id}", ["channel", "gate", "summary", "window_seconds"],
+            EnsureExactKeys(specMap, source, $"dynamic_tools.{id}", ["channel", "gate", "summary", "params", "window_seconds"],
                 optional: ["window_seconds"]);
 
             var channel = ParseExposure(RequireScalar(specMap, "channel", source, $"dynamic_tools.{id}"), source, $"dynamic_tools.{id}.channel");
-            if (channel != ToolExposure.Mcp)
-                throw new InvalidOperationException($"工具暴露策略 '{source}' dynamic_tools.{id}.channel 只能是 mcp（动态工具不在 CLI 组目录中）");
+            if (channel != ToolExposure.Cli)
+                throw new InvalidOperationException($"工具暴露策略 '{source}' dynamic_tools.{id}.channel 只能是 cli（动态工具永不进 tools 字段，只通过 jcc tool call 调用）");
             var gate = ParseGate(RequireSequence(specMap, "gate", source, $"dynamic_tools.{id}"), source, $"dynamic_tools.{id}.gate");
+            if (gate == ToolExposureGate.Always)
+                throw new InvalidOperationException($"工具暴露策略 '{source}' dynamic_tools.{id} 不能是 always（动态工具只走聊天记录追加公告，必须声明条件门控）");
             var windowSeconds = ParseWindowSeconds(specMap, source, $"dynamic_tools.{id}", gate);
             var summary = RequireScalar(specMap, "summary", source, $"dynamic_tools.{id}");
+            var toolParams = RequireScalar(specMap, "params", source, $"dynamic_tools.{id}");
             if (!seen.Add(id))
                 throw new InvalidOperationException($"工具暴露策略 '{source}' dynamic_tools 重复键 '{id}'");
-            result.Add(new ToolExposureSpec(id, channel, gate, windowSeconds, summary));
+            result.Add(new ToolExposureSpec(id, channel, gate, windowSeconds, summary, toolParams));
         }
         return result;
     }

@@ -18,7 +18,7 @@ public sealed record EffectiveCliGroup(string Id, string Exe, string Blurb, IRea
 
 /// <summary>工具暴露解析选项（ADR 0266）— 测试/探针可注入信号与总开关；null 字段取进程开关与实时信号。</summary>
 public sealed record ToolExposureResolveOptions {
-    /// <summary>门控运行期信号（只用于 <c>dynamic_tools</c> 求值）；null 时用 <see cref="ToolExposureRuntime.Capture"/> 抓取实时信号。</summary>
+    /// <summary>门控运行期信号（仅保留给调用方传参/测试；静态工具面不再受信号影响，动态工具只经聊天记录公告）。</summary>
     public ToolExposureSignal? Signal { get; init; }
 
     /// <summary>门控总开关；null 时读 <see cref="JccFeatureFlag.ToolExposureGate"/>。</summary>
@@ -30,14 +30,13 @@ public sealed record ToolExposureResolveOptions {
 /// 动态工具 + profile 差异）+ <c>base.yaml</c> + <c>cli_groups.yaml</c> 合成为四个消费方共用的
 /// <see cref="Mcp"/> / <see cref="CliGroups"/> / <see cref="McpServe"/> / <see cref="InvocationHint"/>。消费方不得自行推导。
 /// <para>
-/// 前缀稳定不变量：静态工具面只收 <c>gate: [always]</c> 的工具；门控工具（<c>gate != always</c>）
-/// 恒不进 <see cref="Mcp"/> 也不进 <see cref="CliGroups"/>，与运行期信号无关 — 它们由
-/// <see cref="ToolExposureAnnouncer"/> 在门控打开时追加进聊天记录，故 tools 字段与系统提示词逐请求稳定。
+/// 前缀稳定不变量：静态工具面只收 <c>gate: [always]</c> 的工具；门控工具（<c>gate != always</c>）与
+/// <c>dynamic_tools</c> 恒不进 <see cref="Mcp"/> 也不进 <see cref="CliGroups"/>，与运行期信号无关 —
+/// 它们由 <see cref="ToolExposureAnnouncer"/> 在门控打开时追加进聊天记录，由 <c>jcc tool call &lt;id&gt;</c> 调用，
+/// 故 tools 字段与系统提示词逐请求稳定。
 /// </para>
 /// </summary>
 public sealed class EffectiveTools {
-    private static readonly int s_defaultGateWindowSeconds = FeatureFlagCatalog.GetInt("ToolExposure.GateWindowSeconds");
-
     private readonly IReadOnlyList<EffectiveTool> _mcp;
     private readonly IReadOnlyList<EffectiveCliGroup> _cliGroups;
     private readonly IReadOnlyDictionary<string, ToolExposure> _exposureByTool;
@@ -128,7 +127,6 @@ public sealed class EffectiveTools {
 
         var useOverrides = overrideEnabled ?? FeatureFlagCatalog.GetBool(JccFeatureFlag.ToolExposureOverride);
         var useGates = options?.GateEnabled ?? FeatureFlagCatalog.GetBool(JccFeatureFlag.ToolExposureGate);
-        var signal = options?.Signal ?? ToolExposureRuntime.Capture();
         var index = CliGroupIndex.LoadDefault();
         var baseRegistry = BaseToolRegistry.LoadDefault();
 
@@ -182,19 +180,8 @@ public sealed class EffectiveTools {
             }
         }
 
-        // 4) 动态工具（ADR 0266）：内核原生函数（slash_call / recall_map）没有 CLI 组，
-        //    仍按门控进 tools 字段；门控总开关关闭走 DSG068/DSG084 遗留硬编码分支，保证回退逐字节一致。
-        if (useGates) {
-            foreach (var dynamicTool in manifest.DynamicTools) {
-                if (!ToolExposureGateEvaluator.Evaluate(dynamicTool, signal,
-                        gateOnError: true, gateTimeWindow: true, s_defaultGateWindowSeconds))
-                    continue;
-                mcp.Add(new EffectiveTool(dynamicTool.Id, dynamicTool.Id, dynamicTool.Summary ?? string.Empty,
-                    ToolTier.Secondary, dynamicTool.Channel));
-            }
-        } else {
-            AddLegacyDynamicTools(mcp);
-        }
+        // 4) dynamic_tools 绝不进入 tools 字段（无论门控/总开关/信号）：只由 ToolExposureAnnouncer 追加聊天记录，
+        //    模型用 bash 调 jcc tool call <id>；因此静态面在三种开关组合下都保持逐字节稳定。
 
         // 5) CliGroups：profile 已启用组 ∩ first_prompt.cli_groups；升级/门控隐藏后空组不出现；隔离数不变。
         var promptAllowedGroups = useOverrides && !profile.CliGroupsAll
@@ -234,21 +221,7 @@ public sealed class EffectiveTools {
         return manifest.Tiers[tier].Exposure;
     }
 
-    /// <summary>DSG068/DSG084 遗留动态入口（仅门控总开关关闭时生效）— 回退路径与 ADR 0266 之前逐字节一致。</summary>
-    private static void AddLegacyDynamicTools(List<EffectiveTool> mcp) {
-        if (JccAiContextMapMode.AiSlashEnabled) {
-            mcp.Add(new EffectiveTool("slash_call", "slash_call",
-                "Queue an allow-listed slash command (only compact) for in-process execution at turn end; pass raw arguments.",
-                ToolTier.Secondary, ToolExposure.Mcp));
-        }
-        if (JccAiContextMapMode.Retrieval && JccContextMapRuntime.PointerInjected) {
-            mcp.Add(new EffectiveTool("recall_map", "recall_map",
-                "Read the session context map by map_id (root summary, child ids, or original message fragments) to recover archived details",
-                ToolTier.Secondary, ToolExposure.Mcp));
-        }
-    }
-
-    /// <summary>进入首轮模型 tools 字段的工具（默认恰 4 个一级工具，按 base.yaml 顺序；门控工具不在此列）。</summary>
+    /// <summary>进入首轮模型 tools 字段的工具（默认恰 4 个一级工具，按 base.yaml 顺序；门控工具与动态工具永不在列）。</summary>
     public IReadOnlyList<EffectiveTool> Mcp => _mcp;
 
     /// <summary>仍在 CLI 通道的组（只含常驻 cli 工具；空组不出现）。</summary>

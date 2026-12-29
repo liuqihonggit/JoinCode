@@ -133,6 +133,10 @@ commands:
     level: safe
     description: "文本搜索 — 只读"
   # === Safe（白灯 / 自动通过）— 常见开发工具命令 ==="
+  - name: jcc
+    risk: none
+    level: safe
+    description: "JCC CLI — 子命令（tool call / mcp_call）经 broker 工具域授权与宿主策略校验"
   - name: dotnet
     risk: none
     level: safe

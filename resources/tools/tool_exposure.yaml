@@ -759,13 +759,15 @@ tools:
 # ③ 动态工具（宿主内核原生函数，不在 base.yaml / node.yaml 中，无 CLI 组可走 → 按门控进 tools 字段）
 dynamic_tools:
   slash_call:
-    channel: mcp
+    channel: cli
     gate: [on_ai_slash_enabled]
-    summary: "Queue an allow-listed slash command (only compact) for in-process execution at turn end; pass raw arguments."
+    summary: "把白名单内的斜杠命令（目前仅 compact）排入当前会话，回合结束后由活会话执行"
+    params: "--command string 必填 斜杠命令名（如 compact，可带前导斜杠）；--arguments string 可选 命令参数原文"
   recall_map:
-    channel: mcp
+    channel: cli
     gate: [on_context_map_pointer]
-    summary: "Read the session context map by map_id (root summary, child ids, or original message fragments) to recover archived details"
+    summary: "按 map_id 读取当前会话的上下文地图（根摘要、子节点或归档原文片段）；省略 map_id 列出当前根与上次会话入口"
+    params: "--map_id string 可选 节点 id（map-...）；--read boolean 可选 true 时读回该节点归档原文；--query string 可选 关键词检索；--limit integer 可选 最大命中条数（默认 5）"
 
 # ④ 每份 profile（bot）的差异：首轮 CLI 列表 + 升级项
 profiles:

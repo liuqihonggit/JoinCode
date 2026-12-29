@@ -195,7 +195,12 @@ public sealed class ToolExposureContractTests {
         Assert.Equal(["slash_call", "recall_map"], manifest.DynamicTools.Select(tool => tool.Id).ToArray());
         Assert.Equal(ToolExposureGate.OnAiSlashEnabled, manifest.DynamicTools[0].Gate);
         Assert.Equal(ToolExposureGate.OnContextMapPointer, manifest.DynamicTools[1].Gate);
-        Assert.All(manifest.DynamicTools, tool => Assert.False(string.IsNullOrWhiteSpace(tool.Summary)));
+        Assert.All(manifest.DynamicTools, tool => {
+            Assert.Equal(ToolExposure.Cli, tool.Channel);
+            Assert.Equal(ToolExposureDelivery.HistoryAppend, tool.Delivery);
+            Assert.False(string.IsNullOrWhiteSpace(tool.Summary));
+            Assert.False(string.IsNullOrWhiteSpace(tool.Params));
+        });
 
         var read = manifest.Tools["read"];
         Assert.Equal(ToolExposure.Mcp, read.Channel);
@@ -262,8 +267,14 @@ public sealed class ToolExposureContractTests {
         // 未知工具 id
         AssertRejected(manifestText, "  read: { channel: mcp, gate: [always] }",
             "  read: { channel: mcp, gate: [always] }\n  no_such_tool: { channel: cli, gate: [always] }");
-        // 动态工具只能走 mcp 通道
-        AssertRejected(manifestText, "  slash_call:\n    channel: mcp", "  slash_call:\n    channel: cli");
+        // 动态工具只能走 cli 通道（永不进 tools 字段）
+        AssertRejected(manifestText, "  slash_call:\n    channel: cli", "  slash_call:\n    channel: mcp");
+        // 动态工具必须写 params（公告内联参数表）
+        AssertRejected(manifestText,
+            "    params: \"--command string 必填 斜杠命令名（如 compact，可带前导斜杠）；--arguments string 可选 命令参数原文\"\n",
+            "");
+        // 动态工具必须是条件门控，不能 always
+        AssertRejected(manifestText, "    gate: [on_ai_slash_enabled]", "    gate: [always]");
         // 旧 schema_version 必须被拒绝
         AssertRejected(manifestText, "schema_version: 3", "schema_version: 2");
         AssertRejected(manifestText, "schema_version: 3", "schema_version: 1");

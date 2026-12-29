@@ -224,6 +224,8 @@ def make_handler(state: MockState):
                 "has_beta": BETA in users,
                 "has_pointer": pointer_root is not None,
                 "pointer_root": pointer_root,
+                "announcement_slash": "jcc tool call slash_call" in users,
+                "announcement_recall": "jcc tool call recall_map" in users,
                 "has_compact_summary": "上下文压缩摘要" in full,
                 "has_handoff_doc": "上下文交接文档" in full,
                 "has_tool_msg": has_tool_msg,
@@ -260,8 +262,10 @@ def make_handler(state: MockState):
                 if state.arm in ("map-on", "map-ai", "mode-map") and STAGE == "p3" and child_match and not state.recall_read_issued:
                     with state.lock:
                         state.recall_read_issued = True
-                    tool_call = ("call_recall_read", TOOL_MARKER_RECALL,
-                                 {"map_id": child_match.group(0), "read": True})
+                    tool_call = ("call_recall_read", "bash", {
+                        "command": f'"{JCC.as_posix()}" tool call recall_map --map_id {child_match.group(0)} --read true',
+                        "description": "recall_map CLI read",
+                    })
                     text = ""
                 else:
                     text = "工具结果已确认"
@@ -273,18 +277,25 @@ def make_handler(state: MockState):
                 is_second = BETA in users
                 ai_arms = state.arm in ("ai-shadow", "ai-on", "map-ai", "mode-map")
                 map_auto_arms = state.arm in ("map-off", "map-shadow", "map-on", "map-ablation", MODE_HANDOFF_ARM)
-                if ai_arms and is_first:
+                if ai_arms and is_first and "jcc tool call slash_call" in users:
                     with state.lock:
                         issue = not state.slash_issued
                         if issue:
                             state.slash_issued = True
                     if issue:
-                        tool_call = ("call_slash_1", TOOL_MARKER_SLASH, {"command": "compact"})
+                        tool_call = ("call_slash_1", "bash", {
+                            "command": f'"{JCC.as_posix()}" tool call slash_call --command compact',
+                            "description": "slash_call CLI enqueue",
+                        })
                         text = ""
-                elif state.arm in ("map-on", "map-ai", "mode-map") and STAGE == "p3" and is_second and pointer_root and not state.recall_root_issued:
+                elif (state.arm in ("map-on", "map-ai", "mode-map") and STAGE == "p3" and is_second
+                      and pointer_root and "jcc tool call recall_map" in users and not state.recall_root_issued):
                     with state.lock:
                         state.recall_root_issued = True
-                    tool_call = ("call_recall_root", TOOL_MARKER_RECALL, {"map_id": pointer_root})
+                    tool_call = ("call_recall_root", "bash", {
+                        "command": f'"{JCC.as_posix()}" tool call recall_map --map_id {pointer_root}',
+                        "description": "recall_map CLI root",
+                    })
                     text = ""
                 if map_auto_arms and is_first and not ai_arms:
                     prompt_tokens = 170000
@@ -402,7 +413,8 @@ def run_arm(arm: str) -> dict:
         "JCC_ALLOW_DIRECT_FALLBACK": "1", "JCC_VENDOR": "openai", "JCC_ENDPOINT": f"http://127.0.0.1:{port}",
         "JCC_APP_DATA_FOLDER": str(appdata), "JCC_SKIP_MODEL_FETCH": "1", "JCC_SKIP_CODE_INDEX": "1",
         "JCC_DEBUGLOG": "1", "JCC_ROUND_GATE": "off", "JCC_DTOT": "0", "OPENAI_API_KEY": "sk-dsg084-probe",
-        "JCC_MAX_CONTEXT_TOKENS": "200000", "JCC_ALL_FOREGROUND": "1",
+        "JCC_MAX_CONTEXT_TOKENS": "200000", "JCC_ALL_FOREGROUND": "1", "JCC_PERMISSION_MODE": "bypass",
+        "PATH": str(JCC.parent) + os.pathsep + env.get("PATH", ""),
     })
     env.update(ARM_FLAGS[arm])
 
@@ -536,16 +548,15 @@ def run_arm(arm: str) -> dict:
         checks["no_ctx_map_ledger"] = not any(".xxx/logs/context-map" in f for f in files)
     elif arm == "ai-shadow":
         tools = first_turn["tools"] if first_turn else []
-        checks["slash_call_visible"] = "slash_call" in tools
-        checks["only_one_extra_tool"] = len(tools) == 5
+        checks["first_tools_are_four_base"] = sorted(tools) == ["bash", "edit", "read", "write"]
+        checks["slash_call_announced_in_history"] = any(r.get("announcement_slash") for r in reqs)
         checks["tool_result_shadow"] = "ShadowRecorded" in tool_results or "shadow_recorded" in tool_results
-        checks["diag_shadow_recorded"] = any("state=ShadowRecorded" in d for d in diag)
         checks["no_compact_request"] = kinds.get("compact", 0) == 0
         checks["ledger_shadow_recorded"] = "shadowrecorded" in ledger_text
     elif arm == "ai-on":
         tools = first_turn["tools"] if first_turn else []
-        checks["slash_call_visible"] = "slash_call" in tools
-        checks["only_one_extra_tool"] = len(tools) == 5
+        checks["first_tools_are_four_base"] = sorted(tools) == ["bash", "edit", "read", "write"]
+        checks["slash_call_announced_in_history"] = any(r.get("announcement_slash") for r in reqs)
         checks["tool_result_queued"] = "Queued" in tool_results or "queued" in tool_results
         checks["compact_executed_in_process"] = kinds.get("compact", 0) >= 1
         checks["second_turn_has_compact_summary"] = any(r.get("has_beta") and r.get("has_compact_summary") for r in reqs)
@@ -604,30 +615,34 @@ def run_arm(arm: str) -> dict:
         checks["second_turn_has_handoff_doc"] = any(r.get("has_beta") and r.get("has_handoff_doc") for r in reqs)
         checks["second_turn_alpha_removed"] = any(r.get("has_beta") and not r.get("has_alpha") for r in reqs)
         if arm in ("map-ai", "map-on", "map-ablation", MODE_MAP_ARM):
-            checks["slash_call_visible"] = "slash_call" in tools
-            checks["only_one_extra_tool"] = len(tools) == 5
+            checks["first_tools_are_four_base"] = sorted(tools) == ["bash", "edit", "read", "write"]
+            if arm != "map-ablation":
+                checks["slash_call_announced_in_history"] = any(r.get("announcement_slash") for r in reqs)
         else:
             checks["first_tools_are_four_base"] = sorted(tools) == ["bash", "edit", "read", "write"]
         if arm == "map-ablation":
             checks["no_pointer_diag"] = any("pointer=False" in d for d in diag)
             checks["no_pointer_in_window"] = not any(r.get("has_beta") and r.get("has_pointer") for r in reqs)
-            checks["no_recall_map_tool"] = not any("recall_map" in (r.get("tools") or []) for r in reqs)
+            checks["no_recall_map_announcement"] = not any(r.get("announcement_recall") for r in reqs)
         else:
             checks["pointer_in_window"] = any(r.get("has_beta") and r.get("has_pointer") for r in reqs)
             checks["pointer_diag"] = any("pointer=True" in d for d in diag)
         if arm in ("map-on", "map-ai", MODE_MAP_ARM):
             checks["map_chunks_ge_2"] = kinds.get("map_chunk", 0) >= 2
             if STAGE == "p3":
-                checks["recall_map_discovered_after_pointer"] = any("recall_map" in (r.get("tools") or []) and r.get("has_pointer") for r in reqs)
+                checks["recall_map_announced_after_pointer"] = any(
+                    r.get("has_pointer") and r.get("announcement_recall") for r in reqs)
                 checks["recall_map_read_back_alpha"] = any(r.get("tool_contains_alpha") for r in reqs)
         if arm == "map-ablation":
             checks["state_active_no_map"] = any("state=ActiveNoMap" in d for d in diag)
         else:
             checks["state_active_with_map"] = any("state=ActiveWithMap" in d for d in diag)
 
-    slash_reqs = [r for r in reqs if "slash_call" in (r.get("tools") or [])]
-    if slash_reqs:
-        checks["slash_call_schema_within_budget"] = all(r.get("slash_call_schema_chars", 0) <= 600 for r in slash_reqs)
+    checks["dynamic_tools_never_in_tools_field"] = not any(
+        token in (r.get("tools") or []) for r in reqs for token in (TOOL_MARKER_SLASH, TOOL_MARKER_RECALL))
+    checks["tools_field_stable_four_base"] = all(
+        sorted(r.get("tools") or []) == ["bash", "edit", "read", "write"]
+        for r in reqs if r.get("tools"))
 
     summary = {
         "arm": arm,

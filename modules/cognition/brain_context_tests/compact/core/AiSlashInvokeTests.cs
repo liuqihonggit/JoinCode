@@ -71,6 +71,26 @@ public sealed class AiSlashInvokeTests {
     }
 
     [Fact]
+    public async Task Enqueue_FromChildQueueInstance_IsDrainedByLiveSessionQueue() {
+        var flags = FeatureFlagCatalog.Default.Flags;
+        using var env = EnvVarScope.Set(flags["AiSlashInvoke"].Env, "1")
+            .Add(flags["AiSlashInvokeShadow"].Env, "0")
+            .Add(flags["AiSlashInvokeCompact"].Env, "1");
+        var fs = CreateFileSystem();
+        await using var liveSessionQueue = new AiSlashInvokeQueue(fs);
+        await using var childProcessQueue = new AiSlashInvokeQueue(fs);
+
+        var queued = await childProcessQueue.EnqueueAsync(SessionId.From("s-child"), "compact", "子进程投递");
+
+        queued.Queued.Should().BeTrue();
+        var drained = liveSessionQueue.Drain(SessionId.From("s-child"));
+        drained.Should().ContainSingle();
+        drained[0].Command.Should().Be("compact");
+        drained[0].Arguments.Should().Be("子进程投递");
+        liveSessionQueue.Drain(SessionId.From("s-child")).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Enqueue_NonAllowlisted_IsRejected() {
         var flags = FeatureFlagCatalog.Default.Flags;
         using var env = EnvVarScope.Set(flags["AiSlashInvoke"].Env, "1")

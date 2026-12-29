@@ -97,19 +97,49 @@ public sealed class EffectiveToolsTests {
     }
 
     [Fact]
-    public void Resolve_DynamicTools_FollowGatesFromManifest() {
+    public void Resolve_DynamicTools_NeverEnterMcpField() {
         var manifest = ToolExposureManifest.LoadDefault();
+        var cases = new[] {
+            new ToolExposureResolveOptions { Signal = Signal() },
+            new ToolExposureResolveOptions { Signal = Signal(aiSlashEnabled: true) },
+            new ToolExposureResolveOptions { Signal = Signal(pointerInjected: true, pointerInjectedAt: s_t0) },
+            new ToolExposureResolveOptions { Signal = Signal(aiSlashEnabled: true, pointerInjected: true, pointerInjectedAt: s_t0) },
+            new ToolExposureResolveOptions { Signal = Signal(aiSlashEnabled: true, pointerInjected: true), GateEnabled = false }
+        };
 
-        var off = EffectiveTools.Resolve(manifest, "base", options: new ToolExposureResolveOptions { Signal = Signal() });
-        var slash = EffectiveTools.Resolve(manifest, "base", options: new ToolExposureResolveOptions {
-            Signal = Signal(aiSlashEnabled: true) });
-        var recall = EffectiveTools.Resolve(manifest, "base", options: new ToolExposureResolveOptions {
-            Signal = Signal(pointerInjected: true, pointerInjectedAt: s_t0) });
+        foreach (var options in cases) {
+            var effective = EffectiveTools.Resolve(manifest, "base", options: options);
+            Assert.Equal(["read", "write", "edit", "bash"], effective.Mcp.Select(tool => tool.Id).ToArray());
+            Assert.DoesNotContain("slash_call", effective.Mcp.Select(tool => tool.Id));
+            Assert.DoesNotContain("recall_map", effective.Mcp.Select(tool => tool.Id));
+        }
+    }
 
-        Assert.DoesNotContain("slash_call", off.Mcp.Select(tool => tool.Id));
-        Assert.DoesNotContain("recall_map", off.Mcp.Select(tool => tool.Id));
-        Assert.Contains("slash_call", slash.Mcp.Select(tool => tool.Id));
-        Assert.Contains("recall_map", recall.Mcp.Select(tool => tool.Id));
+    [Fact]
+    public void Announcer_Poll_DynamicTools_OnlyViaHistoryAnnouncement() {
+        var manifest = ToolExposureManifest.LoadDefault();
+        var slash = ToolExposureAnnouncer.Poll(manifest, Signal(aiSlashEnabled: true),
+            gateEnabled: true, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600);
+        var recall = ToolExposureAnnouncer.Poll(manifest, Signal(pointerInjected: true, pointerInjectedAt: s_t0),
+            gateEnabled: true, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600);
+        var off = ToolExposureAnnouncer.Poll(manifest, Signal(),
+            gateEnabled: true, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600);
+
+        var slashItem = Assert.Single(slash);
+        Assert.Equal("slash_call", slashItem.ToolId);
+        Assert.Equal(string.Empty, slashItem.GroupId);
+        Assert.Contains("--command string 必填", slashItem.Params, StringComparison.Ordinal);
+        var recallItem = Assert.Single(recall);
+        Assert.Equal("recall_map", recallItem.ToolId);
+        Assert.Contains("--map_id string 可选", recallItem.Params, StringComparison.Ordinal);
+        Assert.Empty(off);
+
+        var rendered = ToolExposureAnnouncer.Render(slash);
+        Assert.Contains("jcc tool call slash_call --<参数> <值>", rendered, StringComparison.Ordinal);
+        Assert.Contains("  参数: --command string 必填", rendered, StringComparison.Ordinal);
+        Assert.Contains("AI 斜杠入口开启", rendered, StringComparison.Ordinal);
+        Assert.Empty(ToolExposureAnnouncer.Poll(manifest, Signal(aiSlashEnabled: true),
+            gateEnabled: false, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600));
     }
 
     [Fact]

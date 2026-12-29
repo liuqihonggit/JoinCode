@@ -112,10 +112,17 @@ def check_wiring(problems: list[str]) -> None:
 
     effective = read("modules/abstractions/abstractions_primitives_tools/src/cli_nodes/exposure/EffectiveTools.cs")
     for token in ["slash_call", "recall_map"]:
-        if token not in effective:
-            problems.append(f"EffectiveTools 未接线动态暴露: {token}")
+        if token in effective:
+            problems.append(f"EffectiveTools 禁止把动态工具装进 tools 字段: {token}")
     if "GetAllCommands" in effective:
         problems.append("EffectiveTools 不得遍历全部斜杠命令（防首轮工具面膨胀）")
+    announcer = read("modules/abstractions/abstractions_primitives_tools/src/cli_nodes/exposure/ToolExposureAnnouncer.cs")
+    if "DynamicTools" not in announcer:
+        problems.append("ToolExposureAnnouncer 未输出动态工具公告（应只通过聊天记录暴露）")
+    cli_cmd = read("modules/apps/cli/core/commands/core/DynamicToolCliCommand.cs")
+    for token in ["slash_call", "recall_map", "EnqueueAsync"]:
+        if token not in cli_cmd:
+            problems.append(f"DynamicToolCliCommand 缺动态入口直达能力: {token}")
 
     session = read("modules/apps/engine/adapters/SessionController.Processing.cs")
     if "DrainPendingAiSlash" not in session:

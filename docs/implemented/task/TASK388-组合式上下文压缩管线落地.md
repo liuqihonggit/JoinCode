@@ -1,4 +1,4 @@
-# TASK387 — 组合式上下文压缩管线落地
+# TASK388 — 组合式上下文压缩管线落地
 
 > 根因：三种压缩策略互斥整包实现，请求级微压缩与持久化折叠无法组合、无法共用回退与保护机制。
 > 触发条件：落地 DSG085 的组合式压缩零件、预设组装、分层防御与结构化 AI 提案时适用。
@@ -6,7 +6,7 @@
 
 <!-- TASK-STATUS
 status: completed
-evidence: P0–P3 实现并分段提交（269b2c5b4 / c1df7cb51 / ea7d87537 / f94ccd0ae）；Brain.Context.Tests 1101/1101、Composition 压缩相关 32/32；快速构建 0 警告 0 错误；11 臂探针全绿；静态门禁通过；文档迁 implemented
+evidence: P0–P3 实现并分段提交（dd79c532a / a5661382d / 4c4ecfb4e / e6eb18e8e）；Brain.Context.Tests 1101/1101、Composition 压缩相关 32/32；快速构建 0 警告 0 错误；11 臂探针全绿；静态门禁通过；文档迁 implemented
 updated: 2026-12-30
 -->
 
@@ -17,10 +17,10 @@ updated: 2026-12-30
 
 | 批 | 内容 | 退出判据 | 状态 |
 |---|---|---|---|
-| P0 零件化 | 公共模型、请求/持久化管线引擎、三个算子、计划目录、提案解析/策略；不动生产行为 | 零件单测 23/23；既有测试不回归 | 已完成（`269b2c5b4`） |
-| P1 组装接线 | 请求管线接入 `ChatContextManager`；规范历史入口；`ComposableCompactionService` 接入自动/手动压缩；`/compaction status` 展示链；`Verify-AiSlashMapWiring.py` 同步新接线 | 组合单测 + 既有 `/compaction` 测试 + `mode-claude`/`mode-map`/`mode-handoff` 探针通过；生产日志出现 `[COMPACT-PLAN]` | 已完成（`c1df7cb51`） |
-| P2 纵深防御 | 保护钉恢复、请求不变量、持久化快照回滚、切窗凭据校验、`Changed` 以真实内容差异为准、Trace/失败原因 | 防御反事实单测全绿（零件 26/26） | 已完成（`ea7d87537`） |
-| P3 AI 提案 | `/compact` JSON 提案解析接入、`instructions` 信封兼容；策略建议不越权；诊断 `[COMPACT-PLAN]` | 提案单测与手动压缩集成测试通过（零件 27/27；组合压缩相关 32/32） | 已完成（`f94ccd0ae`） |
+| P0 零件化 | 公共模型、请求/持久化管线引擎、三个算子、计划目录、提案解析/策略；不动生产行为 | 零件单测 23/23；既有测试不回归 | 已完成（`dd79c532a`） |
+| P1 组装接线 | 请求管线接入 `ChatContextManager`；规范历史入口；`ComposableCompactionService` 接入自动/手动压缩；`/compaction status` 展示链；`Verify-AiSlashMapWiring.py` 同步新接线 | 组合单测 + 既有 `/compaction` 测试 + `mode-claude`/`mode-map`/`mode-handoff` 探针通过；生产日志出现 `[COMPACT-PLAN]` | 已完成（`a5661382d`） |
+| P2 纵深防御 | 保护钉恢复、请求不变量、持久化快照回滚、切窗凭据校验、`Changed` 以真实内容差异为准、Trace/失败原因 | 防御反事实单测全绿（零件 26/26） | 已完成（`4c4ecfb4e`） |
+| P3 AI 提案 | `/compact` JSON 提案解析接入、`instructions` 信封兼容；策略建议不越权；诊断 `[COMPACT-PLAN]` | 提案单测与手动压缩集成测试通过（零件 27/27；组合压缩相关 32/32） | 已完成（`e6eb18e8e`） |
 | P4 验收回填 | 快速构建、静态门禁、11 臂探针、文档迁 implemented 与证据回填 | 所有验收命令通过并回填 §3 | 已完成（本条文档提交） |
 
 ## 2. 四列验收表
@@ -38,7 +38,7 @@ updated: 2026-12-30
 
 ## 3. 验收证据
 
-- 提交：P0 `269b2c5b4`、P1 `c1df7cb51`、P2 `ea7d87537`、P3 `f94ccd0ae`、P4 本文档与门禁基线同步提交。
+- 提交：P0 `dd79c532a`、P1 `a5661382d`、P2 `4c4ecfb4e`、P3 `e6eb18e8e`、P4 文档与门禁基线同步提交（rebase 到 `main` 后按新编号 `TASK388` 重命名并重新验收）。
 - 单测：
   - `dotnet test modules\cognition\brain_context_tests\Brain.Context.Tests.csproj -c Debug --no-build`：1101/1101 通过（含组合压缩零件 27/27、`CompactionModeTests` 11/11）。
   - `dotnet test modules\composition\composition_tests\Composition.Tests.csproj -c Debug --no-build --filter "FullyQualifiedName~Compaction|FullyQualifiedName~CompactCommand"`：32/32 通过（含 `CompactCommandComposableTests` 5/5、`CompactionCommandTests` 14/14）。

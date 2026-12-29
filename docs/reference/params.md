@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **97** / 阈值 **6** / 参数 **1215** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **99** / 阈值 **6** / 参数 **1215** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -126,6 +126,8 @@
 | `SkillCatalogSuggestions` | true | `JCC_SKILL_CATALOG_SUGGESTIONS` | 技能名相近建议子开关（默认启用；挂在 SkillCatalog 下，开启后 /skills info 未知名与 skill 工具未知技能给出「你是不是要找/想用」建议，关闭时只报错不给建议，TASK383） |
 | `SkillTagDiscovery` | true | `JCC_SKILL_TAG_DISCOVERY` | 技能标签发现子开关（默认启用；挂在 SkillCatalog 下，开启后 /skills 搜索键并入标签并提供 --tags 词表、--tag 筛选与按标签查找提示，关闭时回退 TASK383 行为，ADR 0263） |
 | `SkillListingPaging` | true | `JCC_SKILL_LISTING_PAGING` | 技能列表分页与搜索子开关（默认启用；挂在 SkillCatalog 下，开启后 /skills、选择器、--tags 与 skill_list 支持分页/搜索/截断显示与疑似重复标签提示，关闭回退 TASK384 全量输出行为，ADR 0264） |
+| `ToolCatalogUnified` | true | `JCC_TOOL_CATALOG_UNIFIED` | 工具目录统一入口总开关（默认启用；开启后基础工具 read/write/edit/bash 与 CLI 节点共用 jcc tool call/find/help，未知工具/错分组报错首行错误后给相近建议与正确写法；关闭回退旧行为，ADR 0265） |
+| `ToolCatalogSuggestions` | true | `JCC_TOOL_CATALOG_SUGGESTIONS` | 工具目录相近名建议子开关（默认启用；挂在 ToolCatalogUnified 下，开启后未知工具/错分组给出「你是不是想用」相近建议，关闭只报错不给建议，ADR 0265） |
 
 ## 安全阈值（thresholds）
 

@@ -114,4 +114,19 @@ public static class CompactionInvariants {
         failureReason = null;
         return true;
     }
+
+    /// <summary>比较请求消息的角色与内容是否逐条一致（用于判定是否真实发生变换）。</summary>
+    /// <param name="before">变换前消息。</param>
+    /// <param name="after">变换后消息。</param>
+    /// <returns>完全一致返回 true。</returns>
+    public static bool SameRequestContents(IReadOnlyList<ApiMessage> before, IReadOnlyList<ApiMessage> after) {
+        if (before.Count != after.Count) return false;
+        for (var i = 0; i < before.Count; i++) {
+            if (before[i].Role != after[i].Role
+                || !string.Equals(before[i].Content, after[i].Content, StringComparison.Ordinal)) {
+                return false;
+            }
+        }
+        return true;
+    }
 }

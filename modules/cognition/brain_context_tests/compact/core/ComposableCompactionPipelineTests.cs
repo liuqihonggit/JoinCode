@@ -100,6 +100,62 @@ public sealed class ComposableCompactionPipelineTests {
     }
 
     [Fact]
+    public void RequestPipeline_StageClaimsAppliedButContentUnchanged_ReportsChangedFalse() {
+        var noop = CreateRequestStage("noop", order: 100, CompactionStageKind.Microcompact, (_, _) =>
+            new CompactionRequestStageResult { Applied = true, TokensBefore = 10, TokensAfter = 10 });
+        var pipeline = new RequestCompactionPipeline("truth", [noop.Object]);
+        var context = new CompactionRequestContext(SessionId.From("s-truth"), [new ApiMessage(MessageRole.User, "same")]);
+
+        var result = pipeline.Execute(context);
+
+        result.Succeeded.Should().BeTrue();
+        result.Changed.Should().BeFalse("Changed 以真实内容差异为准，不信任算子自报 Applied");
+        result.Messages[0].Content.Should().Be("same");
+    }
+
+    [Fact]
+    public async Task PersistedPipeline_StageException_RollsBackStateAndKeepsFailureReason() {
+        var keep = CreatePersistedStage("keep", order: 100, CompactionStageKind.LegacySummary, ctx => {
+            ctx.State.RootMapId = "kept-root";
+            return Task.FromResult(new PersistedCompactionStageResult(CompactionStageStatus.Applied));
+        });
+        var boom = CreatePersistedStage("boom", order: 200, CompactionStageKind.LegacySummary, ctx => {
+            ctx.State.HandoffDocument = "partial-write";
+            throw new InvalidOperationException("persist_boom");
+        });
+        var pipeline = new PersistedCompactionPipeline("exception", [keep.Object, boom.Object]);
+        var context = new PersistedCompactionContext(SessionId.From("s-persist-ex"), [new ApiMessage(MessageRole.User, "h")]);
+
+        var result = await pipeline.ExecuteAsync(context).ConfigureAwait(true);
+
+        result.Succeeded.Should().BeFalse();
+        result.FailureReason.Should().Contain("persist_boom").And.Contain("InvalidOperationException");
+        result.State.RootMapId.Should().Be("kept-root");
+        result.State.HandoffDocument.Should().BeNull("异常步骤状态必须回滚");
+        result.Trace.Last().Status.Should().Be(CompactionStageStatus.Failed);
+    }
+
+    [Fact]
+    public async Task ComposableService_MismatchedProposalStrategy_KeepsActivePlanAndRecordsWarning() {
+        var mapFold = new Mock<IContextMapFoldService>();
+        mapFold.SetupGet(service => service.Mode).Returns(ContextMapFoldMode.MapFold);
+        mapFold.Setup(service => service.ExecuteAsync(It.IsAny<ContextMapFoldRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContextMapFoldOutcome { WindowSwitched = true, RootMapId = "map-root-1" });
+        await using var sut = new ComposableCompactionService(mapFold.Object, null);
+
+        var result = await sut.ExecuteAsync(new ComposableCompactionRequest {
+            Strategy = CompactionStrategy.MapReduce,
+            SessionId = SessionId.From("s-warn"),
+            Messages = [new ApiMessage(MessageRole.User, "history")],
+            Proposal = new CompactionProposal { StrategyHint = CompactionStrategyHint.Handoff },
+        }).ConfigureAwait(true);
+
+        result.PlanId.Should().Be("map-reduce");
+        result.Warnings.Should().ContainSingle().Which.Should().Contain("已忽略");
+        result.State.WindowSwitched.Should().BeTrue();
+    }
+
+    [Fact]
     public void RequestPipeline_SkippedStage_LeavesMessagesUnchanged() {
         var skipped = CreateRequestStage("skip", order: 100, CompactionStageKind.Microcompact, (_, _) => {
             throw new InvalidOperationException("should not execute");

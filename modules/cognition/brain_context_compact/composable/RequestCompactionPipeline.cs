@@ -121,7 +121,7 @@ public sealed class RequestCompactionPipeline {
         return new CompactionRequestResult {
             Messages = run.Working,
             Succeeded = true,
-            Changed = run.AppliedKinds.Count > 0,
+            Changed = !CompactionInvariants.SameRequestContents(run.Initial, run.Working),
             Trace = run.Trace,
         };
     }

@@ -83,7 +83,7 @@ public sealed class CompactionModeTests : IDisposable {
     }
 
     [Fact]
-    public async Task ChatContextManager_ClaudeCode_AppliesMicrocompactToRequestButMapReduceSeesOriginal() {
+    public async Task ChatContextManager_AllStrategies_StackRequestMicrocompactWhileCanonicalHistoryKeepsOriginal() {
         var microcompact = new MicrocompactService(JoinCode.Abstractions.Clock.SystemClockService.Instance);
         await using var sut = new ChatContextManager(
             _stateService.Object,
@@ -96,18 +96,25 @@ public sealed class CompactionModeTests : IDisposable {
             await sut.AddToolResultMessageAsync($"result-{i}", ToolResultMetadata(id)).ConfigureAwait(true);
         }
 
-        var claudeCodeHistory = await sut.GetMessageListAsync().ConfigureAwait(true);
-        var toolResults = claudeCodeHistory.Where(m => m.Role == MessageRole.Tool).ToList();
-        toolResults.Should().HaveCount(6);
-        toolResults[0].Content.Should().Be(ContentReplacementConstants.ToolResultClearedMessage,
-            "默认 Claude Code 策略每轮请求只保留最近 5 个工具结果");
-        toolResults.Skip(1).Should().OnlyContain(m => m.Content != ContentReplacementConstants.ToolResultClearedMessage);
+        foreach (var strategy in new[] {
+            JoinCode.Abstractions.Configuration.FeatureFlags.CompactionStrategy.ClaudeCode,
+            JoinCode.Abstractions.Configuration.FeatureFlags.CompactionStrategy.MapReduce,
+            JoinCode.Abstractions.Configuration.FeatureFlags.CompactionStrategy.Handoff,
+        }) {
+            JoinCode.Abstractions.Configuration.FeatureFlags.JccCompactionRuntime.SetStrategy(strategy);
+            var requestHistory = await sut.GetMessageListAsync().ConfigureAwait(true);
+            var requestToolResults = requestHistory.Where(m => m.Role == MessageRole.Tool).ToList();
+            requestToolResults.Should().HaveCount(6);
+            requestToolResults[0].Content.Should().Be(
+                ContentReplacementConstants.ToolResultClearedMessage,
+                $"{strategy} 策略的请求视图统一叠加微压缩（保留最近 5 个工具结果）");
+            requestToolResults.Skip(1).Should().OnlyContain(m => m.Content != ContentReplacementConstants.ToolResultClearedMessage);
 
-        JoinCode.Abstractions.Configuration.FeatureFlags.JccCompactionRuntime.SetStrategy(
-            JoinCode.Abstractions.Configuration.FeatureFlags.CompactionStrategy.MapReduce);
-        var mapReduceHistory = await sut.GetMessageListAsync().ConfigureAwait(true);
-        mapReduceHistory.Where(m => m.Role == MessageRole.Tool).Select(m => m.Content)
-            .Should().Contain("result-0", "MapReduce 策略不叠加请求级微压缩");
+            var canonicalHistory = await sut.GetCanonicalMessageListAsync().ConfigureAwait(true);
+            var canonicalToolResults = canonicalHistory.Where(m => m.Role == MessageRole.Tool).Select(m => m.Content).ToList();
+            canonicalToolResults.Should().Equal(Enumerable.Range(0, 6).Select(i => $"result-{i}"),
+                $"{strategy} 策略的规范历史必须保留原始工具结果，供持久化折叠读取");
+        }
     }
 
     private static Dictionary<string, JsonElement> AssistantToolCallMetadata(ToolCallId id) {

@@ -121,6 +121,8 @@ parts:
     type: Core.Context.Compact.AiSlashInvokeQueue
   - id: service/IContextMapFoldService
     type: Core.Context.Compact.ContextMapFoldService
+  - id: service/IComposableCompactionService
+    type: Core.Context.Compact.ComposableCompactionService
   - id: service/IContextMapIndexStore
     type: Core.Context.Compact.FileContextMapIndexStore
   - id: service/ICompressionStrategy

@@ -81,6 +81,75 @@ public sealed partial class SessionController {
     }
 
     /// <summary>
+    /// DSG085 — 组合式持久化压缩：按生效策略解析预设链并执行持久化算子；未切窗/主机兜底返回 false 交由旧链路继续。
+    /// </summary>
+    private async Task<bool> TryRunComposableCompactAsync(int promptTokens, int contextWindowTokens) {
+        var services = _deps.ServiceProvider;
+        var orchestrator = services?.GetService<IComposableCompactionService>();
+        if (services is null || orchestrator is null) return false;
+        var strategy = JccCompactionMode.EffectiveStrategy;
+        if (strategy == CompactionStrategy.ClaudeCode) return false;
+        var contextManager = services.GetService<IChatContextManager>();
+        if (contextManager is null) return false;
+        var fullHistory = await GetCanonicalHistoryAsync(contextManager).ConfigureAwait(false);
+        if (fullHistory.Count == 0) return false;
+        var result = await orchestrator.ExecuteAsync(new ComposableCompactionRequest {
+            Strategy = strategy,
+            SessionId = _sessionId,
+            Messages = fullHistory,
+            Trigger = CompactTrigger.Auto,
+            TriggerTokens = promptTokens,
+            ContextWindowTokens = contextWindowTokens,
+        }, CancellationToken.None).ConfigureAwait(false);
+        if (!result.State.WindowSwitched) return false;
+        _deps.Consumer.OnCompactCompleted(result.State.MessagesRemoved, promptTokens, result.State.PostCompactTokens, isAuto: true);
+        _deps.Consumer.OnStatus(null);
+        services.GetService<ILogger<SessionController>>()?.LogInformation(
+            "[SessionController] 组合式持久化压缩完成: plan={Plan} 移出 {Removed} 条，保留 {Preserved} 条，{Original} → {Post} tokens，rootMapId={RootMapId} handoffId={HandoffId}",
+            result.PlanId, result.State.MessagesRemoved, result.State.MessagesPreserved, promptTokens,
+            result.State.PostCompactTokens, result.State.RootMapId, result.State.HandoffId);
+        return true;
+    }
+
+    /// <summary>旧 DI（未注册组合式服务）保留 DSG084/DSG082 路由，兼容既有测试与局部宿主。</summary>
+    private async Task<bool> TryRunLegacyPersistedAsync(int promptTokens, int contextWindowTokens) {
+        if (_deps.ServiceProvider?.GetService<IComposableCompactionService>() is not null) return false;
+        if (await TryRunMapFoldCompactAsync(promptTokens, contextWindowTokens).ConfigureAwait(false)) return true;
+        return await TryRunLegacyHandoffAsync(promptTokens, contextWindowTokens).ConfigureAwait(false);
+    }
+
+    private async Task<bool> TryRunLegacyHandoffAsync(int promptTokens, int contextWindowTokens) {
+        var handoff = _deps.ServiceProvider?.GetService<IContextHandoffService>();
+        if (handoff is null || JccContextHandoffMode.Mode == ContextHandoffMode.Legacy) return false;
+        var contextManager = _deps.ServiceProvider?.GetService<IChatContextManager>();
+        IReadOnlyList<ApiMessage> fullHistory = contextManager is not null
+            ? await contextManager.GetMessageListAsync(CancellationToken.None).ConfigureAwait(false)
+            : [];
+        var outcome = await handoff.ExecuteAsync(new ContextHandoffRequest {
+            SessionId = _sessionId,
+            TriggerTokens = promptTokens,
+            ContextWindowTokens = contextWindowTokens,
+            Trigger = CompactTrigger.Auto,
+            Messages = fullHistory,
+        }, CancellationToken.None).ConfigureAwait(false);
+        if (!outcome.WindowSwitched) return false;
+        _deps.Consumer.OnCompactCompleted(outcome.MessagesRemoved, promptTokens, outcome.PostCompactTokens, isAuto: true);
+        _deps.Consumer.OnStatus(null);
+        _deps.ServiceProvider?.GetService<ILogger<SessionController>>()?.LogInformation(
+            "[SessionController] 上下文交接切窗完成: 移出 {Removed} 条，保留 {Preserved} 条，{Original} → {Post} tokens，档案 {ArchiveId}",
+            outcome.MessagesRemoved, outcome.MessagesPreserved, promptTokens, outcome.PostCompactTokens, outcome.ArchiveId);
+        return true;
+    }
+
+    /// <summary>读取规范历史快照；旧实现/mock 不返回时回落模型视图，保持测试与兼容。</summary>
+    private static async Task<IReadOnlyList<ApiMessage>> GetCanonicalHistoryAsync(IChatContextManager contextManager) {
+        var canonical = await contextManager.GetCanonicalMessageListAsync(CancellationToken.None).ConfigureAwait(false);
+        if (canonical is { Count: > 0 }) return canonical;
+        var assembled = await contextManager.GetMessageListAsync(CancellationToken.None).ConfigureAwait(false);
+        return assembled ?? [];
+    }
+
+    /// <summary>
     /// DSG084 — 回合结束后消费模型通过通用入口排队的 AI 斜杠命令（活会话 in-process 执行）。
     /// 工具调用栈内只入队不执行，避免清空历史拆散 tool-call/result 配对；失败只落台账不影响已成功回合。
     /// </summary>
@@ -127,32 +196,9 @@ public sealed partial class SessionController {
                 return;
             }
 
-            // DSG084：MapReduce 上下文折叠优先于旧交接/单发摘要；影子或失败回退继续走既有链路。
-            if (await TryRunMapFoldCompactAsync(promptTokens, contextWindowTokens).ConfigureAwait(false)) return;
-
-            // DSG082：上下文交接实验臂触发点（总开关关闭时逐位走原渐进式压缩）。
-            var handoff = _deps.ServiceProvider?.GetService<IContextHandoffService>();
-            if (handoff is not null && JccContextHandoffMode.Mode != ContextHandoffMode.Legacy) {
-                var contextManager = _deps.ServiceProvider?.GetService<IChatContextManager>();
-                IReadOnlyList<ApiMessage> fullHistory = contextManager is not null
-                    ? await contextManager.GetMessageListAsync(CancellationToken.None).ConfigureAwait(false)
-                    : [];
-                var outcome = await handoff.ExecuteAsync(new ContextHandoffRequest {
-                    SessionId = _sessionId,
-                    TriggerTokens = promptTokens,
-                    ContextWindowTokens = contextWindowTokens,
-                    Trigger = CompactTrigger.Auto,
-                    Messages = fullHistory,
-                }, CancellationToken.None).ConfigureAwait(false);
-                if (outcome.WindowSwitched) {
-                    _deps.Consumer.OnCompactCompleted(outcome.MessagesRemoved, promptTokens, outcome.PostCompactTokens, isAuto: true);
-                    _deps.Consumer.OnStatus(null);
-                    _deps.ServiceProvider?.GetService<ILogger<SessionController>>()?.LogInformation(
-                        "[SessionController] 上下文交接切窗完成: 移出 {Removed} 条，保留 {Preserved} 条，{Original} → {Post} tokens，档案 {ArchiveId}",
-                        outcome.MessagesRemoved, outcome.MessagesPreserved, promptTokens, outcome.PostCompactTokens, outcome.ArchiveId);
-                    return;
-                }
-            }
+            // DSG085：组合式持久化管线优先（MapReduce/Handoff 共用预设算子链）；主机兜底/影子/失败继续旧链路。
+            if (await TryRunComposableCompactAsync(promptTokens, contextWindowTokens).ConfigureAwait(false)) return;
+            if (await TryRunLegacyPersistedAsync(promptTokens, contextWindowTokens).ConfigureAwait(false)) return;
 
             var compactPrompt = Core.Prompts.Templates.Memory.CompactPromptTemplate.GetCompactPrompt(customInstructions: null);
             var rawSummary = await _deps.ChatService.SendMessageAsync(compactPrompt, CancellationToken.None).ConfigureAwait(false);

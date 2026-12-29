@@ -52,10 +52,8 @@ public sealed class CompactCommand : ChatCommandBase {
         // 对齐基准侧 commands/compact/compact.ts:153 — 压缩开始时触发 system/status 事件
         eventConsumer?.OnStatus("compacting");
         try {
-            var mapFoldResult = await TryMapFoldAsync(context, messageCount, originalTokens, renderSummary: true).ConfigureAwait(false);
-            if (mapFoldResult is not null) return mapFoldResult;
-            var handoffResult = await TryHandoffAsync(context, messageCount, originalTokens, renderSummary: true).ConfigureAwait(false);
-            if (handoffResult is not null) return handoffResult;
+            var persistedResult = await TryPersistedCompactionAsync(context, messageCount, originalTokens, renderSummary: true).ConfigureAwait(false);
+            if (persistedResult is not null) return persistedResult;
             for (var attempt = 0; attempt < maxPtRetries; attempt++) {
                 try {
                     var result = await TryCompactAndReportAsync(history, context, customInstructions, messageCount, originalTokens, renderSummary: true).ConfigureAwait(false);
@@ -84,7 +82,67 @@ public sealed class CompactCommand : ChatCommandBase {
     }
 
     /// <summary>
-    /// DSG084 — 手动 /compact 与 AI 排队的 /compact 共用 MapReduce 折叠入口；
+    /// DSG085 — 优先走组合式压缩编排服务（预设持久化算子链）；旧 DI 未注册编排服务时保留 MapReduce/Handoff 直连回退。
+    /// </summary>
+    private static async Task<ChatCommandResult?> TryPersistedCompactionAsync(
+        ChatCommandContext context,
+        int messageCount,
+        int originalTokens,
+        bool renderSummary) {
+        var composable = context.Services?.GetService(typeof(IComposableCompactionService)) as IComposableCompactionService;
+        if (composable is not null) {
+            return await TryComposableAsync(context, composable, messageCount, originalTokens, renderSummary).ConfigureAwait(false);
+        }
+        var mapFoldResult = await TryMapFoldAsync(context, messageCount, originalTokens, renderSummary).ConfigureAwait(false);
+        if (mapFoldResult is not null) return mapFoldResult;
+        return await TryHandoffAsync(context, messageCount, originalTokens, renderSummary).ConfigureAwait(false);
+    }
+
+    /// <summary>执行组合式持久化管线；未切窗（宿主兜底/影子/失败）返回 null 继续单发摘要。</summary>
+    private static async Task<ChatCommandResult?> TryComposableAsync(
+        ChatCommandContext context,
+        IComposableCompactionService composable,
+        int messageCount,
+        int originalTokens,
+        bool renderSummary) {
+        var contextManager = context.Services?.GetService(typeof(IChatContextManager)) as IChatContextManager;
+        if (contextManager is null) return null;
+        try {
+            var fullHistory = await GetCanonicalHistoryAsync(contextManager, context.CancellationToken).ConfigureAwait(false);
+            var result = await composable.ExecuteAsync(new ComposableCompactionRequest {
+                Strategy = JccCompactionMode.EffectiveStrategy,
+                SessionId = context.SessionId,
+                Messages = fullHistory,
+                Trigger = CompactTrigger.Manual,
+                TriggerTokens = originalTokens,
+                ContextWindowTokens = 0,
+            }, context.CancellationToken).ConfigureAwait(false);
+            if (!result.State.WindowSwitched) return null;
+            var data = new CompactSummaryData {
+                MessagesSummarized = result.State.MessagesRemoved > 0 ? result.State.MessagesRemoved : messageCount,
+                Direction = CompactDirection.UpTo,
+                OriginalTokens = originalTokens,
+                CompressedTokens = result.State.PostCompactTokens,
+            };
+            if (renderSummary) TerminalHelper.WriteLine(new CompactSummaryRenderer().Render(data));
+            return ChatCommandResult.ContinueWith(data);
+        } catch (Exception ex) {
+            HandleError("组合式压缩", ex);
+            return null;
+        }
+    }
+
+    private static async Task<IReadOnlyList<ApiMessage>> GetCanonicalHistoryAsync(
+        IChatContextManager contextManager,
+        CancellationToken cancellationToken) {
+        var canonical = await contextManager.GetCanonicalMessageListAsync(cancellationToken).ConfigureAwait(false);
+        if (canonical is { Count: > 0 }) return canonical;
+        var assembled = await contextManager.GetMessageListAsync(cancellationToken).ConfigureAwait(false);
+        return assembled ?? [];
+    }
+
+    /// <summary>
+    /// DSG084 — 旧 DI 回退：手动 /compact 与 AI 排队的 /compact 共用 MapReduce 折叠入口；
     /// 未开启或失败回退时返回 null，调用方继续原单次摘要链路。
     /// </summary>
     private static async Task<ChatCommandResult?> TryMapFoldAsync(

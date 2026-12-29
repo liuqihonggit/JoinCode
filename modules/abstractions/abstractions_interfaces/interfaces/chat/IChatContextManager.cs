@@ -73,9 +73,12 @@ public interface IChatContextManager {
     /// <param name="systemPrompt">系统提示词。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     Task UpdateSystemPromptAsync(string systemPrompt, CancellationToken cancellationToken = default);
-    /// <summary>获取消息列表。</summary>
+    /// <summary>获取消息列表（模型请求视图：系统提示词 + 经请求级压缩管线处理后的对话）。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     Task<MessageList> GetMessageListAsync(CancellationToken cancellationToken = default);
+    /// <summary>获取规范历史快照（系统提示词 + 未做请求级微压缩的原始对话，DSG085）。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    Task<MessageList> GetCanonicalMessageListAsync(CancellationToken cancellationToken = default);
     /// <summary>保存上下文。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     Task SaveContextAsync(CancellationToken cancellationToken = default);

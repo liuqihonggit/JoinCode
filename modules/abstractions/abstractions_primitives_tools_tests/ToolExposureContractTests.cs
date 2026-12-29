@@ -181,8 +181,79 @@ public sealed class ToolExposureContractTests {
         }
     }
 
+    [Fact]
+    public void Exposure_ToolTableCoversAllToolsAndDynamicTools() {
+        var manifest = ToolExposureManifest.LoadDefault();
+        var index = CliGroupIndex.LoadDefault();
+        var allIds = BaseToolRegistry.LoadDefault().All.Select(tool => tool.Id)
+            .Concat(index.Groups.SelectMany(group => group.ToolIds))
+            .OrderBy(id => id, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(674, manifest.Tools.Count);
+        Assert.Equal(allIds, manifest.Tools.Keys.OrderBy(id => id, StringComparer.Ordinal).ToArray());
+        Assert.Equal(["slash_call", "recall_map"], manifest.DynamicTools.Select(tool => tool.Id).ToArray());
+        Assert.Equal(ToolExposureGate.OnAiSlashEnabled, manifest.DynamicTools[0].Gate);
+        Assert.Equal(ToolExposureGate.OnContextMapPointer, manifest.DynamicTools[1].Gate);
+        Assert.All(manifest.DynamicTools, tool => Assert.False(string.IsNullOrWhiteSpace(tool.Summary)));
+
+        var read = manifest.Tools["read"];
+        Assert.Equal(ToolExposure.Mcp, read.Channel);
+        Assert.Equal(ToolExposureGate.Always, read.Gate);
+        var diagnose = manifest.Tools["diagnose_error"];
+        Assert.Equal(ToolExposure.Mcp, diagnose.Channel);
+        Assert.Equal(ToolExposureGate.OnError | ToolExposureGate.WithinTimeWindow, diagnose.Gate);
+        Assert.Null(diagnose.WindowSeconds); // 缺省走参数 ToolExposure.GateWindowSeconds
+        Assert.All(manifest.Tools.Values, spec => Assert.NotEqual(ToolExposureGate.None, spec.Gate));
+    }
+
+    [Fact]
+    public void Exposure_ToolTableValidation_RejectsMalformedEntries() {
+        var manifestText = ReadText(Path.Combine(RepoRoot(), "resources", "tools", "tool_exposure.yaml"))
+            .ReplaceLineEndings("\n");
+
+        // always 不可与 on_error 组合
+        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
+            ReplaceOrThrow(manifestText,
+                "diagnose_error: { channel: mcp, gate: [on_error, within_time_window] }",
+                "diagnose_error: { channel: mcp, gate: [always, on_error] }"), "<inline>"));
+        // 未声明 within_time_window 不得写 window_seconds
+        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
+            ReplaceOrThrow(manifestText,
+                "read: { channel: mcp, gate: [always] }",
+                "read: { channel: mcp, gate: [always], window_seconds: 10 }"), "<inline>"));
+        // window_seconds 必须正整数
+        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
+            ReplaceOrThrow(manifestText,
+                "diagnose_error: { channel: mcp, gate: [on_error, within_time_window] }",
+                "diagnose_error: { channel: mcp, gate: [on_error, within_time_window], window_seconds: 0 }"), "<inline>"));
+        // 常驻 mcp 仍只允许 mode: host；门控 mcp 例外
+        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
+            ReplaceOrThrow(manifestText,
+                "get_plan_status: { channel: cli, gate: [always] }",
+                "get_plan_status: { channel: mcp, gate: [always] }"), "<inline>"));
+        // 逐工具表缺一个工具 = 覆盖不完整
+        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
+            ReplaceOrThrow(manifestText, "  read: { channel: mcp, gate: [always] }\n", ""), "<inline>"));
+        // 未知工具 id
+        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
+            ReplaceOrThrow(manifestText, "  read: { channel: mcp, gate: [always] }",
+                "  read: { channel: mcp, gate: [always] }\n  no_such_tool: { channel: cli, gate: [always] }"), "<inline>"));
+        // 动态工具只能走 mcp 通道
+        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
+            ReplaceOrThrow(manifestText, "  slash_call:\n    channel: mcp", "  slash_call:\n    channel: cli"), "<inline>"));
+        // 旧 schema_version 必须被拒绝
+        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
+            ReplaceOrThrow(manifestText, "schema_version: 2", "schema_version: 1"), "<inline>"));
+    }
+
+    private static string ReplaceOrThrow(string text, string oldValue, string newValue) {
+        Assert.Contains(oldValue, text, StringComparison.Ordinal);
+        return text.Replace(oldValue, newValue, StringComparison.Ordinal);
+    }
+
     private static string MinimalManifest(string overrides) => """
-        schema_version: 1
+        schema_version: 2
         tiers:
           primary:
             exposure: mcp

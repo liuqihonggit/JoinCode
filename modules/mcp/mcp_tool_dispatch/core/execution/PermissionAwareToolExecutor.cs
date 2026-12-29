@@ -390,6 +390,8 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
         Dictionary<string, JsonElement> arguments,
         string? errorMessage = null) {
         var isError = result?.IsError ?? true;
+        // ADR 0266：统一执行出口登记错误信号，供 tool_exposure.yaml 的 on_error 门控判定暴露面。
+        ToolExposureRuntime.RecordToolResult(toolName, isError);
         var resolvedErrorMessage = errorMessage ?? result?.Content?.FirstOrDefault(c => c.Type == ToolContentType.Text)?.Text;
         if (isError) {
             // 所有返回给 AI 的工具/MCP 错误结果都在统一出口落一条错误遥测，避免只写日志或只上屏、无法用于修 bug

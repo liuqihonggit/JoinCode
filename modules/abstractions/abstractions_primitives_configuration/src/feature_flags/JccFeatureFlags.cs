@@ -141,6 +141,15 @@ public static class JccFeatureFlags {
     /// <summary>工具暴露 override 与首轮 CLI 列表生效（默认启用；关闭按 tiers 默认值回退到恒 4，DSG068 D7）。</summary>
     public static bool ToolExposureOverrideEnabled => IsEnabled(JccFeatureFlag.ToolExposureOverride);
 
+    /// <summary>工具暴露逐工具门控总开关（默认启用；关闭回退 DSG068 静态暴露与 DSG084 遗留动态入口，ADR 0266）。</summary>
+    public static bool ToolExposureGateEnabled => IsEnabled(JccFeatureFlag.ToolExposureGate);
+
+    /// <summary>工具暴露门控-报错条件子开关（挂在 ToolExposureGate 下；关闭时 on_error 条件恒不满足，ADR 0266）。</summary>
+    public static bool ToolExposureGateOnErrorEnabled => IsEnabled(JccFeatureFlag.ToolExposureGateOnError);
+
+    /// <summary>工具暴露门控-时间窗口条件子开关（挂在 ToolExposureGate 下；关闭时忽略窗口限制，ADR 0266）。</summary>
+    public static bool ToolExposureGateTimeWindowEnabled => IsEnabled(JccFeatureFlag.ToolExposureGateTimeWindow);
+
     /// <summary>工具执行结构化 trace 启用（默认启用；关闭不写新记录，DSG071）。</summary>
     public static bool ToolTraceEnabled => IsEnabled(JccFeatureFlag.ToolTrace);
 

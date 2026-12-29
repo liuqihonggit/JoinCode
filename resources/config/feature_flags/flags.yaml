@@ -307,6 +307,29 @@ flags:
     fail_safe: true
     group: behavior
     description: 工具暴露 override 与首轮 CLI 组列表生效（DSG068 D7：关闭后无视 tool_exposure.yaml 的 overrides 与 first_prompt.cli_groups，按 tiers 默认值回退到首轮恒 4 个一级工具）
+  - key: ToolExposureGate
+    env: JCC_TOOL_EXPOSURE_GATE
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "工具暴露逐工具门控总开关（默认启用；开启后按 tool_exposure.yaml 的 tools/dynamic_tools 逐工具通道与门控解析暴露面，支持 on_error / within_time_window 等可组合门控；关闭回退 DSG068 静态暴露与 DSG084 遗留动态入口，ADR 0266）"
+  - key: ToolExposureGateOnError
+    env: JCC_TOOL_EXPOSURE_GATE_ON_ERROR
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: ToolExposureGate
+    description: "工具暴露门控-报错条件子开关（默认启用；挂在 ToolExposureGate 下，开启后 on_error 工具仅在最近一次工具调用失败后暴露、下一次成功调用收回；关闭时 on_error 条件恒不满足、相关工具不暴露，ADR 0266）"
+  - key: ToolExposureGateTimeWindow
+    env: JCC_TOOL_EXPOSURE_GATE_TIME_WINDOW
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: ToolExposureGate
+    description: "工具暴露门控-时间窗口条件子开关（默认启用；挂在 ToolExposureGate 下，开启后 within_time_window 工具只在触发后的窗口内可调用、超时自动收回；关闭时忽略窗口限制、仅受其余触发条件约束，ADR 0266）"
   - key: ToolTrace
     env: JCC_TOOL_TRACE
     type: bool

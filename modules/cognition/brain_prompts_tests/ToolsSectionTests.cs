@@ -63,8 +63,10 @@ public sealed class ToolsSectionTests {
             content.Should().Contain(group.Exe, $"分组 {group.Id} 的 exe 未出现在提示词里");
             content.Should().Contain(group.Blurb, $"分组 {group.Id} 的定位说明未出现在提示词里");
         }
-        content.Should().Contain($"分装在 {index.GroupCount} 个独立 exe 里（共 {index.ToolCount} 个工具",
-            "总量与分组数必须与索引一致，不能写成写死的 540+");
+        // ADR 0266：提示词反映的是生效 CLI 面（门控隐藏/升 mcp 后的工具不计数），不是索引静态工具数。
+        var visibleToolCount = EffectiveTools.ResolveCurrent().CliGroups.Sum(group => group.ToolIds.Count);
+        content.Should().Contain($"分装在 {index.GroupCount} 个独立 exe 里（共 {visibleToolCount} 个工具",
+            "总量与分组数必须与生效 CLI 面一致，不能写成写死的 540+");
     }
 
     [Fact]

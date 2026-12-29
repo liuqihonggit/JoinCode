@@ -767,6 +767,3 @@ documents:
   - path: docs/proposed/design/DSG085-组合式上下文压缩管线与分层防御设计.md
     kind: design
     valid_until: "2027-12-30"
-  - path: docs/proposed/task/TASK387-组合式上下文压缩管线落地.md
-    kind: task
-    valid_until: "2027-12-30"

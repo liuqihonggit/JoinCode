@@ -143,11 +143,18 @@ def check_wiring(problems: list[str]) -> None:
         if token not in compaction_cmd:
             problems.append(f"CompactionCommand.cs 缺用户配置接线: {token}")
     context_manager = read("modules/cognition/brain_context_services/context/ChatContextManager.cs")
-    if "JccCompactionMode.IsClaudeCode" not in context_manager:
-        problems.append("ChatContextManager 未接默认 Claude Code 请求级微压缩")
+    for token in ["CompactionPlanCatalog.BuildRequestPipeline", "CompactionRequestContext", "GetCanonicalMessageListAsync"]:
+        if token not in context_manager:
+            problems.append(f"ChatContextManager 未接组合式请求级压缩管线: {token}")
     compact_cmd = read("modules/composition/slash/brain/session/CompactCommand.cs")
+    for token in ["IComposableCompactionService", "GetCanonicalMessageListAsync"]:
+        if token not in compact_cmd:
+            problems.append(f"CompactCommand.cs 未接组合式持久化压缩: {token}")
     if "IContextHandoffService" not in compact_cmd:
-        problems.append("CompactCommand.cs 未接 IContextHandoffService（手动/AI 压缩在 handoff 模式下会绕过切窗）")
+        problems.append("CompactCommand.cs 缺少旧 DI 的 IContextHandoffService 回退")
+    service_catalog = read("resources/composition/services/context.yaml")
+    if "IComposableCompactionService" not in service_catalog:
+        problems.append("resources/composition/services/context.yaml 未登记 IComposableCompactionService")
 
     tool_spec_store = read("modules/cognition/brain_context_services/context/ToolSpecStore.cs")
     if "recall_map" not in tool_spec_store:

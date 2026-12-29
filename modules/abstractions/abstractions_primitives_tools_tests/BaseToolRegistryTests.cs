@@ -46,7 +46,8 @@ public sealed class BaseToolRegistryTests {
         Assert.Contains("file_path", read.Schema.Required);
         Assert.DoesNotContain("offset", read.Schema.Required);
         Assert.Equal("string", read.Schema.Properties["file_path"].Type);
-        Assert.Equal("0", read.Schema.Properties["offset"].Default);
+        // offset 与运行时校验（1-based，ValidateRange(offset, 1, ...)）一致：默认值写成 0 会让照抄默认值的模型必然报错。
+        Assert.Equal("1", read.Schema.Properties["offset"].Default);
     }
 
     [Fact]

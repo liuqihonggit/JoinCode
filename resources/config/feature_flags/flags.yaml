@@ -735,3 +735,18 @@ flags:
     group: behavior
     parent: SkillCatalog
     description: "技能列表分页与搜索子开关（默认启用；挂在 SkillCatalog 下，开启后 /skills、选择器、--tags 与 skill_list 支持分页/搜索/截断显示与疑似重复标签提示，关闭回退 TASK384 全量输出行为，ADR 0264）"
+  - key: ToolCatalogUnified
+    env: JCC_TOOL_CATALOG_UNIFIED
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "工具目录统一入口总开关（默认启用；开启后基础工具 read/write/edit/bash 与 CLI 节点共用 jcc tool call/find/help，未知工具/错分组报错首行错误后给相近建议与正确写法；关闭回退旧行为，ADR 0265）"
+  - key: ToolCatalogSuggestions
+    env: JCC_TOOL_CATALOG_SUGGESTIONS
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: ToolCatalogUnified
+    description: "工具目录相近名建议子开关（默认启用；挂在 ToolCatalogUnified 下，开启后未知工具/错分组给出「你是不是想用」相近建议，关闭只报错不给建议，ADR 0265）"

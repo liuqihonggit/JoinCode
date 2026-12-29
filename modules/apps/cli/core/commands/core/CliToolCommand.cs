@@ -42,6 +42,10 @@ internal static class CliToolCommand {
         var scope = await CliHostToolAuthorization.GetScopeAsync(ct).ConfigureAwait(false);
         var nodes = CliToolScopeFilter.Apply(enabled, scope);
         Console.Out.WriteLine($"CLI 工具节点目录: {dir}");
+        if (JccFeatureFlags.ToolCatalogUnifiedEnabled) {
+            var baseTools = BaseToolRegistry.LoadDefault();
+            Console.Out.WriteLine($"基础工具（首轮 tools 字段直接暴露，无需分组，直接 jcc tool call <工具名>）: {string.Join(" / ", baseTools.All.Select(static tool => tool.Id))}；参数: jcc tool help <工具名>");
+        }
         if (all.Count == 0) {
             Console.Out.WriteLine("  (未发现 node.yaml — 用 --dir 指定工具目录，或设置 JCC_CLI_TOOLS_DIR)");
         } else if (enabled.Count == 0) {
@@ -70,17 +74,72 @@ internal static class CliToolCommand {
         var scope = await CliHostToolAuthorization.GetScopeAsync(ct).ConfigureAwait(false);
         var nodes = CliToolScopeFilter.Apply(enabled, scope);
         var matches = CliToolSearch.Find(nodes, query);
+        var baseHits = JccFeatureFlags.ToolCatalogUnifiedEnabled
+            ? BaseToolSurface.Find(BaseToolRegistry.LoadDefault(), query)
+            : Array.Empty<CliToolDescriptor>();
         Console.Out.WriteLine($"查询: {query}  |  目录: {dir}");
-        Console.Out.WriteLine(CliToolSearch.RenderResults(matches, query));
-        if (matches.Count == 0) {
-            var suggestions = LlmJsonHelper.SuggestToolNames(query, nodes.Select(static node => node.Id));
-            if (suggestions.Count > 0)
-                Console.Out.WriteLine($"  是否想用节点: {string.Join(", ", suggestions)}?（用 jcc tool help <ID> 查看）");
+        if (baseHits.Count > 0) {
+            Console.Out.WriteLine(BaseToolSurface.RenderFindHits(baseHits));
+            if (matches.Count > 0) Console.Out.WriteLine();
         }
+        if (matches.Count == 0 && baseHits.Count > 0) {
+            Console.Out.WriteLine("CLI 工具节点无匹配 —— 上面列出的基础工具可直接 jcc tool call <工具名> --参数 值 调用。");
+        } else {
+            Console.Out.WriteLine(CliToolSearch.RenderResults(matches, query));
+        }
+        if (matches.Count == 0 && baseHits.Count == 0) WriteFindSuggestions(nodes, query);
         // 搜不到时最容易误判成「工具不存在」—— 被 profile / 工具域裁掉的组必须先说清楚。
         if (scope is not null) WriteScopeTrimSummary();
         WriteProfileTrimSummary(disabled);
         return 0;
+    }
+
+    /// <summary><c>jcc tool find</c> 0 命中时的相近建议 — 统一开关开给统一结构建议，关回退旧节点建议。</summary>
+    private static void WriteFindSuggestions(IReadOnlyList<CliToolDescriptor> nodes, string query) {
+        if (!JccFeatureFlags.ToolCatalogUnifiedEnabled) {
+            var legacy = LlmJsonHelper.SuggestToolNames(query, nodes.Select(static node => node.Id));
+            if (legacy.Count > 0)
+                Console.Out.WriteLine($"  是否想用节点: {string.Join(", ", legacy)}?（用 jcc tool help <ID> 查看）");
+            return;
+        }
+        if (!JccFeatureFlags.ToolCatalogSuggestionsEnabled) return;
+        var suggestions = BaseToolSurface.Suggest(BaseToolRegistry.LoadDefault(), nodes, query);
+        if (suggestions.Count > 0)
+            Console.Out.WriteLine($"  你是不是想用: {string.Join(" / ", suggestions)}");
+    }
+
+    /// <summary><c>jcc tool help &lt;基础工具名&gt;</c> 直接渲染帮助（统一开关开）；返回 false 交给后续未知节点分支。</summary>
+    private static bool TryWriteBaseToolHelp(string id) {
+        if (!JccFeatureFlags.ToolCatalogUnifiedEnabled) return false;
+        var baseTool = BaseToolSurface.Resolve(BaseToolRegistry.LoadDefault(), id);
+        if (baseTool is null) return false;
+        Console.Out.WriteLine(CliToolHelp.Render(baseTool));
+        return true;
+    }
+
+    /// <summary>
+    /// <c>jcc tool call &lt;基础工具名&gt;</c> 的统一入口分支 — 命中基础工具则进程内执行并返回退出码，
+    /// 未命中返回 null 交给分组节点解析。
+    /// <para><c>--help</c>/<c>-h</c> 先给帮助：基础工具没有名为 help 的参数，丢进参数校验只会报未知参数。</para>
+    /// </summary>
+    private static async Task<int?> TryRunBaseToolAsync(string[] args, CallArguments call, CancellationToken ct) {
+        var baseTool = BaseToolSurface.Resolve(BaseToolRegistry.LoadDefault(), CliArgNormalizer.NormalizeNodeName(call.Names[0]));
+        if (baseTool is null) return null;
+        if (HasOption(args, "--help") || HasOption(args, "-h")) {
+            Console.Out.WriteLine(CliToolHelp.Render(baseTool));
+            return 0;
+        }
+        return await RunHostToolInProcessAsync(baseTool.Id, call, ct, baseTool).ConfigureAwait(false);
+    }
+
+    /// <summary><c>&lt;分组&gt; &lt;基础工具名&gt;</c> 的定向纠错 — 首行错误、次行可照抄写法，避免泛泛「组内没有工具」。</summary>
+    private static bool TryWriteBaseToolWrongGroup(CliToolDescriptor node, string toolName) {
+        if (!JccFeatureFlags.ToolCatalogUnifiedEnabled || node.FindTool(toolName) is not null) return false;
+        var baseTool = BaseToolSurface.Resolve(BaseToolRegistry.LoadDefault(), toolName);
+        if (baseTool is null) return false;
+        Console.Error.WriteLine($"分组 '{node.Id}' 内没有工具 '{toolName}'：'{baseTool.Id}' 是基础工具（首轮 tools 字段直接暴露，不属于任何分组）。");
+        Console.Error.WriteLine($"正确写法: {BaseToolSurface.ExampleInvocation(baseTool)}");
+        return true;
     }
 
     private static int RunBase() {
@@ -88,6 +147,8 @@ internal static class CliToolCommand {
         Console.Out.WriteLine($"首轮 tools 字段工具（tool_exposure.yaml + base.yaml，profile={CliProfileGate.ProfileName}，共 {effective.Mcp.Count} 个）:");
         foreach (var tool in effective.Mcp)
             Console.Out.WriteLine($"  {tool.Id,-18} {tool.Name,-16} [{tool.Tier}/{tool.Exposure}] {tool.Summary}");
+        if (JccFeatureFlags.ToolCatalogUnifiedEnabled)
+            Console.Out.WriteLine("命令调用: jcc tool call <id> [--参数 值]（无需分组）；参数详情: jcc tool help <id>");
         return 0;
     }
 
@@ -109,14 +170,21 @@ internal static class CliToolCommand {
                 return WriteGroupDisabled(id);
             // base.yaml 里的基础工具不是 CLI 工具节点：照实说，并给真正能查参数的入口，
             // 否则用户从 `jcc tool base` 抄一个名字过来只会看到「未找到节点」。
+            if (TryWriteBaseToolHelp(id)) return 0;
             if (BaseToolRegistry.LoadDefault().All.Any(tool => string.Equals(tool.Id, id, StringComparison.OrdinalIgnoreCase))) {
                 Console.Error.WriteLine($"'{id}' 是基础工具（base.yaml），不是 CLI 工具节点。");
-                Console.Error.WriteLine($"查看参数: jcc tool call {id} --help（或 jcc mcp_schema {id} --format text）");
+                Console.Error.WriteLine($"查看参数: jcc mcp_schema {id} --format text");
                 return 1;
             }
-            var close = LlmJsonHelper.SuggestToolNames(id, enabled.Select(candidate => candidate.Id));
+            IReadOnlyList<string> close;
+            if (!JccFeatureFlags.ToolCatalogUnifiedEnabled)
+                close = LlmJsonHelper.SuggestToolNames(id, enabled.Select(candidate => candidate.Id));
+            else if (JccFeatureFlags.ToolCatalogSuggestionsEnabled)
+                close = BaseToolSurface.Suggest(BaseToolRegistry.LoadDefault(), enabled, id);
+            else
+                close = Array.Empty<string>();
             var head = close.Count > 0
-                ? $"未找到节点 '{id}'。是否想用: {string.Join(", ", close)}？"
+                ? $"未找到节点 '{id}'。你是不是想用: {string.Join(" / ", close)}？"
                 : $"未找到节点 '{id}'。";
             Console.Error.WriteLine(head);
             Console.Error.WriteLine("正确写法: 先用 jcc tool find <关键词> 找到节点 ID，再 jcc tool help <ID>。");
@@ -198,6 +266,13 @@ internal static class CliToolCommand {
         if (TryDenyLauncherOption(CliLauncherPolicyCatalog.ToolCall, CliLauncherPolicyCatalog.Timeout, true, out var timeoutDenied))
             return timeoutDenied;
 
+        // 基础工具（base.yaml：read/write/edit/bash）与 CLI 节点共用入口：给工具名即可直接走宿主进程内执行，
+        // 不再「首轮 tools 里有、jcc tool call 却报未找到工具」。
+        if (JccFeatureFlags.ToolCatalogUnifiedEnabled && call.ExplicitExe is null && call.Names.Count == 1) {
+            var baseExit = await TryRunBaseToolAsync(args, call, ct).ConfigureAwait(false);
+            if (baseExit is not null) return baseExit.Value;
+        }
+
         var nodes = NodeManifestLoader.LoadNodesFromDirectory(call.ToolsDir ?? ResolveToolsDir(args));
         var target = TryResolveTarget(call, nodes, out var failureExitCode);
         if (target is null) return failureExitCode;
@@ -253,15 +328,21 @@ internal static class CliToolCommand {
     /// <para>参数以字典直传，不走 argv 往返：工具参数名不会被元命令选项（--json/--model 等）
     /// 抢走，值也不会因 shell 转义而变形。</para>
     /// </summary>
-    private static async Task<int> RunHostToolInProcessAsync(string toolId, CallArguments call, CancellationToken ct) {
+    private static async Task<int> RunHostToolInProcessAsync(
+        string toolId, CallArguments call, CancellationToken ct, CliToolDescriptor? baseTool = null) {
         var arguments = ExtractToolArguments(call.PassThrough);
+        // 基础工具的缺参/错参提示指向统一入口（正确写法 + jcc tool help），而不是通用的 mcp_schema。
+        var missingHint = baseTool is null ? null : BaseToolSurface.UsageHint(baseTool);
+        var lookupCommand = baseTool is null ? null : BaseToolSurface.HelpCommand(baseTool);
         if (call.TimeoutSeconds <= 0)
-            return await McpCliCommand.ExecuteCallWithArgumentsAsync(toolId, arguments, json: true, ct).ConfigureAwait(false);
+            return await McpCliCommand.ExecuteCallWithArgumentsAsync(
+                toolId, arguments, json: true, ct, missingHint, lookupCommand).ConfigureAwait(false);
 
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(call.TimeoutSeconds));
         try {
-            return await McpCliCommand.ExecuteCallWithArgumentsAsync(toolId, arguments, json: true, timeoutCts.Token).ConfigureAwait(false);
+            return await McpCliCommand.ExecuteCallWithArgumentsAsync(
+                toolId, arguments, json: true, timeoutCts.Token, missingHint, lookupCommand).ConfigureAwait(false);
         } catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !ct.IsCancellationRequested) {
             Console.Error.WriteLine($"工具 '{toolId}' 执行超时（--timeout {call.TimeoutSeconds} 秒）。");
             return 124;
@@ -391,7 +472,13 @@ internal static class CliToolCommand {
         out int failureExitCode) {
         failureExitCode = 0;
         var node = FindNode(nodes, groupName);
-        if (node is not null) return TryBindTool(node, toolName, out failureExitCode);
+        if (node is not null) {
+            if (TryWriteBaseToolWrongGroup(node, toolName)) {
+                failureExitCode = 2;
+                return null;
+            }
+            return TryBindTool(node, toolName, out failureExitCode);
+        }
 
         // 允许「工具名 分组」颠倒写法：两者都试，避免 LLM 记错顺序就失败。
         var swappedNode = FindNode(nodes, toolName);
@@ -446,14 +533,23 @@ internal static class CliToolCommand {
         if (entry is not null) return new CallTarget(node.Id, entry.Id);
         // 无子工具清单时（未生成 node.yaml 的旧目录）不做拦截，交给 exe 自己判断。
         if (!node.HasToolEntries) return new CallTarget(node.Id, toolName);
-        var close = node.Tools
-            .Where(candidate => candidate.Id.Contains(toolName, StringComparison.OrdinalIgnoreCase))
-            .Select(candidate => candidate.Id)
-            .Take(8)
-            .ToArray();
         Console.Error.WriteLine($"分组 '{node.Id}' 内没有工具 '{toolName}'。");
+        if (JccFeatureFlags.ToolCatalogUnifiedEnabled && JccFeatureFlags.ToolCatalogSuggestionsEnabled) {
+            var suggestions = LlmJsonHelper.SuggestToolNames(toolName, node.Tools.Select(static candidate => candidate.Id))
+                .Take(3)
+                .ToArray();
+            if (suggestions.Length > 0)
+                Console.Error.WriteLine($"你是不是想用: {string.Join(" / ", suggestions)}（本组内；jcc tool call {node.Id} <工具名>）");
+        }
         Console.Error.WriteLine($"该分组共 {node.Tools.Length} 个工具（其中 {node.LocalToolCount} 个以独立进程运行）。");
-        if (close.Length > 0) Console.Error.WriteLine($"相近工具: {string.Join(", ", close)}");
+        if (!JccFeatureFlags.ToolCatalogUnifiedEnabled) {
+            var close = node.Tools
+                .Where(candidate => candidate.Id.Contains(toolName, StringComparison.OrdinalIgnoreCase))
+                .Select(candidate => candidate.Id)
+                .Take(8)
+                .ToArray();
+            if (close.Length > 0) Console.Error.WriteLine($"相近工具: {string.Join(", ", close)}");
+        }
         Console.Error.WriteLine($"正确写法: jcc tool help {node.Id} 查看全部工具，或 jcc tool find <关键词> 搜索。");
         failureExitCode = 2;
         return null;
@@ -465,8 +561,18 @@ internal static class CliToolCommand {
     private static int WriteUnknownTool(string toolName, IReadOnlyList<CliToolDescriptor> nodes) {
         var groups = string.Join(", ", nodes.Select(node => node.Id).OrderBy(id => id, StringComparer.Ordinal));
         Console.Error.WriteLine($"未找到工具 '{toolName}'。");
+        if (JccFeatureFlags.ToolCatalogUnifiedEnabled && JccFeatureFlags.ToolCatalogSuggestionsEnabled) {
+            var suggestions = BaseToolSurface.Suggest(BaseToolRegistry.LoadDefault(), nodes, toolName);
+            if (suggestions.Count > 0)
+                Console.Error.WriteLine($"你是不是想用: {string.Join(" / ", suggestions)}");
+        }
         Console.Error.WriteLine($"当前工具目录的可用分组: {groups}");
-        Console.Error.WriteLine("正确写法: jcc tool find <关键词> 先搜索，再 jcc tool call <分组> <工具名> [--参数 值]。");
+        if (JccFeatureFlags.ToolCatalogUnifiedEnabled) {
+            var baseIds = string.Join(" / ", BaseToolRegistry.LoadDefault().All.Select(static tool => tool.Id));
+            Console.Error.WriteLine($"正确写法: 基础工具直接 jcc tool call <工具名> [--参数 值]（{baseIds}）；分组工具 jcc tool call <分组> <工具名> [--参数 值]，或 jcc tool find <关键词> 先搜索。");
+        } else {
+            Console.Error.WriteLine("正确写法: jcc tool find <关键词> 先搜索，再 jcc tool call <分组> <工具名> [--参数 值]。");
+        }
         return 2;
     }
 
@@ -489,9 +595,13 @@ internal static class CliToolCommand {
     private static int WriteCallUsage() {
         Console.Error.WriteLine("缺少分组或工具名。");
         Console.Error.WriteLine("正确写法: jcc tool call [<分组>] <工具名> [--参数 值 ...] [--timeout <秒>]");
-        Console.Error.WriteLine("示例: jcc tool call file_read --file_path D:/tmp/a.txt");
-        Console.Error.WriteLine("示例: jcc tool call file file_read --file_path D:/tmp/a.txt");
-        Console.Error.WriteLine("可用分组见: jcc tool tree");
+        if (JccFeatureFlags.ToolCatalogUnifiedEnabled) {
+            Console.Error.WriteLine("示例: jcc tool call read --file_path D:/tmp/a.txt --limit 20");
+            Console.Error.WriteLine("示例: jcc tool call bash --command \"echo hi\"");
+        }
+        Console.Error.WriteLine("示例: jcc tool call file_snip_preview --file_path D:/tmp/a.txt");
+        Console.Error.WriteLine("示例: jcc tool call file file_snip_preview --file_path D:/tmp/a.txt");
+        Console.Error.WriteLine("可用分组见: jcc tool tree；基础工具见: jcc tool base");
         return 2;
     }
 
@@ -639,6 +749,10 @@ internal static class CliToolCommand {
         Console.Out.WriteLine("                                    [--timeout <秒>] 超时保护，默认 180，0 表示不设");
         Console.Out.WriteLine("                                    [--dir <path>] 指定工具目录（不进工具参数）");
         Console.Out.WriteLine("  jcc tool base                             列出基础工具（来源 base.yaml，数量随配置变化）");
+        if (JccFeatureFlags.ToolCatalogUnifiedEnabled) {
+            Console.Out.WriteLine("  jcc tool call <基础工具名> [--参数 值]      直接调用 read/write/edit/bash（无需分组，进程内执行）");
+            Console.Out.WriteLine("  jcc tool help <基础工具名>                 查看基础工具参数与示例");
+        }
         Console.Out.WriteLine();
         Console.Out.WriteLine($"工具目录优先级: --dir > 环境变量 {ToolsDirEnvVar} > <exe目录>/tools");
         Console.Out.WriteLine($"exe 定位优先级: --exe > {ExeDirEnvVar} > {ToolsDirEnvVar}/<组> > <exe目录>/tools/<组> > 仓库 artifacts/bin");

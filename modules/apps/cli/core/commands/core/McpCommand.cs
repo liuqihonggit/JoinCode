@@ -30,10 +30,13 @@ public sealed class McpCliCommand {
     /// <param name="arguments">工具参数（原始字符串值，按类型推断）。</param>
     /// <param name="json">是否输出 JSON。</param>
     /// <param name="ct">取消令牌。</param>
+    /// <param name="missingHint">缺参提示覆盖（统一入口调用基础工具时指向「正确写法 + jcc tool help」）。</param>
+    /// <param name="lookupCommand">未知参数提示尾部的参数详情命令（统一入口指向 jcc tool help）。</param>
     internal static async Task<int> ExecuteCallWithArgumentsAsync(
-        string toolName, IReadOnlyDictionary<string, string> arguments, bool json, CancellationToken ct = default) {
+        string toolName, IReadOnlyDictionary<string, string> arguments, bool json, CancellationToken ct = default,
+        string? missingHint = null, string? lookupCommand = null) {
         var argDict = await BuildArgumentDictionaryAsync(arguments).ConfigureAwait(false);
-        return await ExecuteAgainstRegistryAsync(toolName, argDict, json, null, null, ct).ConfigureAwait(false);
+        return await ExecuteAgainstRegistryAsync(toolName, argDict, json, null, null, ct, missingHint, lookupCommand).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -43,7 +46,8 @@ public sealed class McpCliCommand {
     /// </summary>
     private static async Task<int> ExecuteAgainstRegistryAsync(
         string toolName, Dictionary<string, JsonElement> argDict, bool json,
-        string? vendor, string? model, CancellationToken ct) {
+        string? vendor, string? model, CancellationToken ct,
+        string? missingHint = null, string? lookupCommand = null) {
         // agent shell 里执行 jcc mcp_call / jcc tool call host 工具时，新进程会丢 AsyncLocal；
         // broker 会话凭据是唯一能证明「这次调用属于哪个工具域」的载体，必须先判定再执行。
         var authorization = await CliHostToolAuthorization.AuthorizeAsync(toolName, ct).ConfigureAwait(false);
@@ -63,7 +67,8 @@ public sealed class McpCliCommand {
                     : $"未找到工具: {toolName}（用 jcc mcp_list 查看已注册工具）";
                 return OutputError(msg, json);
             }
-            var (schemaError, effectiveArgs) = await ValidateArgumentsAsync(registry, toolName, argDict, ct).ConfigureAwait(false);
+            var (schemaError, effectiveArgs) = await ValidateArgumentsAsync(
+                registry, toolName, argDict, ct, missingHint, lookupCommand).ConfigureAwait(false);
             if (schemaError is not null) return OutputError(schemaError, json);
             EnsureShellCapabilityInitialized(services, toolName);
             var result = await registry.ExecuteToolAsync(toolName, effectiveArgs, ct).ConfigureAwait(false);
@@ -95,14 +100,15 @@ public sealed class McpCliCommand {
     /// <para>取不到参数表时放行（不因 schema 缺失而拦住调用，工具自己会报缺参）。</para>
     /// </summary>
     private static async Task<(string? Error, Dictionary<string, JsonElement> EffectiveArguments)> ValidateArgumentsAsync(
-        IMcpToolRegistry registry, string toolName, Dictionary<string, JsonElement> argDict, CancellationToken ct) {
+        IMcpToolRegistry registry, string toolName, Dictionary<string, JsonElement> argDict, CancellationToken ct,
+        string? missingHint = null, string? lookupCommand = null) {
         var info = await registry.GetToolInfoAsync(toolName, ct).ConfigureAwait(false);
         if (info?.InputSchema is null) return (null, argDict);
 
         // 参数别名（如 path → file_path）在校验阶段修复后，执行也必须使用同一份结果；
         // 否则会出现「校验通过、工具仍报 Missing required parameter」的假通过。
         var effectiveArgs = McpToolArgumentBinder.RepairAgainstSchema(argDict, info.InputSchema, toolName);
-        return (McpToolArgumentBinder.ValidateAgainstSchema(effectiveArgs, info.InputSchema, toolName), effectiveArgs);
+        return (McpToolArgumentBinder.ValidateAgainstSchema(effectiveArgs, info.InputSchema, toolName, missingHint, lookupCommand), effectiveArgs);
     }
 
     /// <summary>把原始字符串参数转成 JsonElement 字典（按值形态推断类型）。</summary>

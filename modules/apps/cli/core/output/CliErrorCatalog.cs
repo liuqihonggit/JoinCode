@@ -170,10 +170,13 @@ public static class CliErrorCatalog {
             retryable: false);
 
     /// <summary>工具缺少必填参数</summary>
-    public static CliStructuredError ArgMissingToolParameter(string toolName, string paramNames) =>
+    /// <param name="toolName">工具名。</param>
+    /// <param name="paramNames">缺失的必填参数名（逗号分隔）。</param>
+    /// <param name="hint">提示覆盖（统一入口调用基础工具时给「正确写法 + 参数详情」）；null 用默认 mcp_schema 提示。</param>
+    public static CliStructuredError ArgMissingToolParameter(string toolName, string paramNames, string? hint = null) =>
         new("ARG_MISSING_TOOL_PARAMETER",
             $"工具 '{toolName}' 缺少必填参数: {paramNames}",
-            $"用 jcc mcp_schema {toolName} 查看参数表",
+            hint ?? $"用 jcc mcp_schema {toolName} 查看参数表",
             retryable: false);
 
     // ── 工具类 (TOOL_) ──

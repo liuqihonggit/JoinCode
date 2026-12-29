@@ -305,6 +305,12 @@ public static class JccFeatureFlags {
     /// <summary>技能列表分页与搜索子开关（挂在 <c>SkillCatalog</c> 下；关闭回退全量输出）。</summary>
     public static bool SkillListingPagingEnabled => IsEnabled(JccFeatureFlag.SkillListingPaging);
 
+    /// <summary>工具目录基础工具统一入口总开关（默认启用；关闭回退旧行为：基础工具无法经 jcc tool call/find/help 发现调用，ADR 0265）。</summary>
+    public static bool ToolCatalogUnifiedEnabled => IsEnabled(JccFeatureFlag.ToolCatalogUnified);
+
+    /// <summary>工具目录相近名建议子开关（挂在 <c>ToolCatalogUnified</c> 下；关闭时未知工具/错分组只报错不给相近建议，ADR 0265）。</summary>
+    public static bool ToolCatalogSuggestionsEnabled => IsEnabled(JccFeatureFlag.ToolCatalogSuggestions);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

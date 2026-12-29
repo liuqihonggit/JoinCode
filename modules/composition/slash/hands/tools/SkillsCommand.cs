@@ -10,6 +10,7 @@ namespace JoinCode.ChatCommands;
 [ChatCommandArg("skill-name", Type = "string", Description = "技能名称,仅在 action=info 时使用")]
 public sealed class SkillsCommand : IChatCommand {
     private const string ListUsage = "/skills [list|info <skill-name>|--tags] [--tag <标签>] [--search <关键字>] [--page <页码>] [--page-size <条数>]";
+    private const string ListSubCommandUsage = "/skills list [--tag <标签>] [--search <关键字>] [--page <页码>] [--page-size <条数>]";
     private const string TagsUsage = "/skills --tags [--search <关键字>] [--page <页码>] [--page-size <条数>]";
 
     /// <summary>命令名称</summary>
@@ -38,6 +39,10 @@ public sealed class SkillsCommand : IChatCommand {
         var args = ChatCommandBase.GetSplitArgs(context);
         if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
             WriteUsage();
+            return ChatCommandResult.Continue();
+        }
+
+        if (TryWriteSubCommandHelp(args)) {
             return ChatCommandResult.Continue();
         }
 
@@ -77,6 +82,35 @@ public sealed class SkillsCommand : IChatCommand {
             TerminalHelper.WriteLine("搜索关键字可跟多个词（空格分隔，AND），如 /skills --search Word excel");
             TerminalHelper.WriteLine("交互模式: 输入序号选择，n 下一页 / p 上一页，直接输入关键字过滤全部技能");
         }
+    }
+
+    private static bool TryWriteSubCommandHelp(string[] args) {
+        if (args.Length < 2 || !ChatCommandBase.IsHelpFlag(args[1])) return false;
+        if (args[0].Equals("list", StringComparison.OrdinalIgnoreCase)) {
+            WriteListSubCommandUsage();
+            return true;
+        }
+        if (args[0].Equals("--tags", StringComparison.OrdinalIgnoreCase)) {
+            WriteTagsSubCommandUsage();
+            return true;
+        }
+        return false;
+    }
+
+    private static void WriteListSubCommandUsage() {
+        TerminalHelper.WriteLine($"用法: {ListSubCommandUsage}");
+        if (JccFeatureFlags.SkillTagDiscoveryEnabled) {
+            TerminalHelper.WriteLine("选项: --tag <标签>（可重复，同时具备多个标签）；/skills --tags 查看可用标签");
+        }
+        if (JccFeatureFlags.SkillListingPagingEnabled) {
+            TerminalHelper.WriteLine($"选项: --search <关键字>（空格分词 AND）、--page <页码>、--page-size <条数>（1-{JoinCode.Abstractions.Models.Skill.SkillPager.MaxPageSize}，默认 {JoinCode.Abstractions.Models.Skill.SkillPager.DefaultPageSize}）");
+            TerminalHelper.WriteLine("示例: /skills list --tag office --search docx --page 2");
+        }
+    }
+
+    private static void WriteTagsSubCommandUsage() {
+        TerminalHelper.WriteLine($"用法: {TagsUsage}");
+        TerminalHelper.WriteLine("列出受控标签词表；词表每页与每标签展示数量均有上限，疑似重复标签在词表之前提示");
     }
 
     private static async Task<bool> TryExecuteListingOrTagsAsync(ChatCommandContext context, string[] args) {

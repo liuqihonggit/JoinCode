@@ -755,3 +755,6 @@ documents:
   - path: docs/implemented/adr/architecture/0263-skill-tag-vocabulary-and-discovery-guidance.md
     kind: ADR
     valid_until: "2027-12-29"
+  - path: docs/implemented/adr/architecture/0264-skill-catalog-paging-search-and-vocabulary-guidance.md
+    kind: ADR
+    valid_until: "2027-12-29"

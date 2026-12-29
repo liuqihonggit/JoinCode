@@ -100,30 +100,35 @@ internal static class McpToolArgumentBinder {
     /// <param name="args">待校验的参数表。</param>
     /// <param name="schema">工具参数表（唯一数据源）。</param>
     /// <param name="toolName">工具名（用于错误提示）。</param>
+    /// <param name="missingHint">缺参提示覆盖（统一入口调用基础工具时指向「正确写法 + jcc tool help」）；null 用默认 mcp_schema 提示。</param>
+    /// <param name="lookupCommand">未知参数提示尾部的参数详情命令；null 用 jcc mcp_schema。</param>
     /// <returns>错误描述；通过返回 null。</returns>
     internal static string? ValidateAgainstSchema(
-        Dictionary<string, JsonElement> args, ToolSchema schema, string toolName) {
+        Dictionary<string, JsonElement> args, ToolSchema schema, string toolName,
+        string? missingHint = null, string? lookupCommand = null) {
         var effective = LlmJsonHelper.RepairArguments(toolName, args, schema).RepairedArguments;
         foreach (var key in effective.Keys) {
             if (schema.Properties.ContainsKey(key)) continue;
             var error = Cli.Output.CliErrorCatalog.ArgUnknownToolParameter(
-                toolName, key, BuildUnknownParameterHint(toolName, key, schema));
+                toolName, key, BuildUnknownParameterHint(toolName, key, schema, lookupCommand));
             return $"{error.Message}。{error.Hint}";
         }
         var missing = schema.Required.Where(name => !effective.ContainsKey(name)).ToArray();
         if (missing.Length == 0) return null;
-        var missingError = Cli.Output.CliErrorCatalog.ArgMissingToolParameter(toolName, string.Join(", ", missing));
+        var missingError = Cli.Output.CliErrorCatalog.ArgMissingToolParameter(
+            toolName, string.Join(", ", missing), missingHint);
         return $"{missingError.Message}。{missingError.Hint}";
     }
 
     /// <summary>未知参数的修复提示 — 列出真实参数名 + 最相近的一个 + 查看入口。</summary>
-    private static string BuildUnknownParameterHint(string toolName, string key, ToolSchema schema) {
+    private static string BuildUnknownParameterHint(
+        string toolName, string key, ToolSchema schema, string? lookupCommand) {
         var available = schema.Properties.Keys.ToArray();
         var suggestions = LlmJsonHelper.SuggestToolNames(key, available);
         var listed = available.Length == 0 ? "(无)" : "--" + string.Join(", --", available);
         var hint = $"工具 '{toolName}' 的可用参数: {listed}";
         // 只点出最相近的那一个：把全部参数再列一遍没有信息量，反而盖住重点
         if (suggestions.Count > 0) hint += $"; 是不是想写 --{suggestions[0]}?";
-        return hint + $"。用 jcc mcp_schema {toolName} 查看完整参数表";
+        return hint + $"。用 {lookupCommand ?? $"jcc mcp_schema {toolName}"} 查看完整参数表";
     }
 }

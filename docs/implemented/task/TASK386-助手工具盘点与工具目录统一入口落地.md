@@ -2,8 +2,8 @@
 
 <!-- TASK-STATUS
 status: completed
-evidence: 工具目录统一入口（read/write/edit/bash 可经 jcc tool call/find/help 发现调用）+ 报错先浮顶（未知工具/错分组/未知节点给首行错误、次行相近建议、第三行正确写法）；base.yaml 示例与 read.offset 1 起对齐运行时；两级开关 ToolCatalogUnified/ToolCatalogSuggestions 关→开真机二值验收；全量构建 0 警告 0 错误；CliNodes.Tests 246 通过 / ToolsCommand 12 通过 / Host.Tests.Cli 276 通过；Verify-FeatureFlagCatalog/EnvCatalog/DocMetadata/JccaRegulation 通过
-updated: 2026-12-29
+evidence: 工具目录统一入口（read/write/edit/bash 可经 jcc tool call/find/help 发现调用，含 --help/-h 直接出帮助）+ 报错先浮顶（未知工具/错分组/未知节点给首行错误、次行相近建议、第三行正确写法；基础工具缺参/错参提示给正确写法与 jcc tool help）+ base.yaml 示例与 read.offset 1 起对齐运行时 + 两级开关 ToolCatalogUnified/ToolCatalogSuggestions 关→开真机二值验收 + 分组 exe 路径重建后真机通过；全量构建 0 警告 0 错误；CliNodes.Tests 247 通过 / ToolsCommand 12 通过 / Host.Tests.Cli 276 通过；Verify-FeatureFlagCatalog/EnvCatalog/DocMetadata/JccaRegulation 通过
+updated: 2026-12-30
 -->
 
 > 状态：completed
@@ -43,7 +43,8 @@ updated: 2026-12-29
 - **工具友好**：
   - 一个入口：基础工具与 CLI 节点共用 `jcc tool call/find/help/tree/base`；`jcc tool call <基础工具名> --参数 值` 直接进程内执行（无需分组）。
   - 靠前的发现：`jcc tool find` 把基础工具命中块**置顶**（id、摘要、可照抄调用示例、`jcc tool help <名>`），随后才是节点结果。
-  - 可照抄：`jcc tool help <基础工具名>` 直接给入口说明 + 用法 + 参数 + 默认值 + 示例；base.yaml 的示例改成真实可执行写法；`read.offset` 默认值改 1（与运行时校验一致，照抄默认值不再必然报错）。
+  - 可照抄：`jcc tool help <基础工具名>` 直接给入口说明 + 用法 + 参数 + 默认值 + 示例；`jcc tool call <基础工具名> --help` / `-h` 同样直接给这份帮助（不再被参数校验当成未知参数 `help`）；base.yaml 的示例改成真实可执行写法；`read.offset` 默认值改 1（与运行时校验一致，照抄默认值不再必然报错）。
+  - 缺参/错参提示同样走统一入口：`jcc tool call read` → `工具 'read' 缺少必填参数: file_path。正确写法: jcc tool call read --file_path <file_path>；参数详情: jcc tool help read`；未知参数在可用参数清单与相近参数之后同样指向 `jcc tool help read`（不再让调用方去猜 `jcc mcp_schema`）。
   - 不给无出路的话：`jcc tool tree`/`base` 首尾都写明基础工具清单与调用方式；`/tools` 注册表不可用/为空时附可执行下一步。
 - **报错先浮顶**（首行问题 → 次行相近建议 → 第三行正确写法）：
   - 未知工具：`未找到工具 'reed'。` → `你是不是想用: read（基础工具，直接 jcc tool call read） / ...` → 分组清单与正确写法。
@@ -56,9 +57,10 @@ updated: 2026-12-29
 
 | 落点 | 改动 |
 |---|---|
-| `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/BaseToolSurface.cs`（新） | 基础工具统一入口纯逻辑：`Find`（空白分词 AND 匹配 id/name/summary）、`Resolve`（大小写不敏感）、`Invocation`/`ExampleInvocation`（必填参数占位）、`RenderFindHits`（置顶命中块）、`Suggest`（相近名 + 调用方式标注） |
+| `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/BaseToolSurface.cs`（新） | 基础工具统一入口纯逻辑：`Find`（空白分词 AND 匹配 id/name/summary）、`Resolve`（大小写不敏感）、`Invocation`/`ExampleInvocation`（必填参数占位）、`HelpCommand`/`UsageHint`（缺参/错参提示指向 `jcc tool help`）、`RenderFindHits`（置顶命中块）、`Suggest`（相近名 + 调用方式标注） |
 | `.../cli_nodes/CliToolHelp.cs` | 基础工具分支：入口说明（首轮 tools 直接暴露 + 命令行示例）、用法改为 `jcc tool call <名> <必填> [--可选 <x>]` |
-| `modules/apps/cli/core/commands/core/CliToolCommand.cs` | `call` 识别基础工具走宿主进程内执行；`find` 置顶基础工具命中块 + 0 命中建议；`help` 直接渲染基础工具帮助；`tree`/`base`/用法提示基础工具调用方式；未知工具/错分组的报错首行错误 + 相近建议 + 正确写法 |
+| `modules/apps/cli/core/commands/core/CliToolCommand.cs` | `call` 识别基础工具走宿主进程内执行（`--help`/`-h` 先给帮助）；`find` 置顶基础工具命中块 + 0 命中建议；`help` 直接渲染基础工具帮助；`tree`/`base`/用法提示基础工具调用方式；未知工具/错分组的报错首行错误 + 相近建议 + 正确写法 |
+| `McpCommand.cs` / `McpToolArgumentBinder.cs` / `CliErrorCatalog.cs` | 参数校验支持调用方覆盖提示：统一入口调用基础工具时，缺参提示给「正确写法 + `jcc tool help <名>`」，未知参数尾部指向 `jcc tool help <名>`；非统一入口（`mcp_call` 等）保持 `jcc mcp_schema` 原提示 |
 | `resources/tools/base.yaml` | 示例改为统一入口 `jcc tool call read/write/edit/bash ...`；`read.offset` 描述与默认值改为 1 起 |
 | `modules/composition/slash/hands/tools/ToolsCommand.cs` | `/tools` 注册表不可用/为空时追加可执行下一步（`jcc tool tree` / `jcc tool find`） |
 | `JccFeatureFlag.cs` / `JccFeatureFlags.cs` / `flags.yaml` / `env_catalog.yaml` | 两级开关（见 §4） |
@@ -77,7 +79,8 @@ updated: 2026-12-29
 |---|---|---|---|
 | `BaseToolSurface` 搜索/示例/建议/命中块 | `CliToolCommand.RunFindAsync` / `WriteUnknownTool` / `WriteFindSuggestions` / `TryWriteBaseToolWrongGroup` | ✅ | ✅ 真机 `tool find read` 置顶基础工具块；`tool call reed` 首行错误 + `你是不是想用: read（基础工具…）` |
 | `CliToolCommand` 基础工具直调（宿主进程内） | `RunCallAsync` → `RunHostToolInProcessAsync` | ✅ | ✅ 真机 `tool call read/write/edit/bash` 全部返回 `{"ok":true,...}`（见 §6.1） |
-| `CliToolHelp` 基础工具分支 | `RunHelpAsync` / `BaseToolSurface.RenderHelpHits` 提示 | ✅ | ✅ 真机 `tool help read` / `tool help bash` 显示入口、用法、参数默认值与示例 |
+| `CliToolHelp` 基础工具分支 | `RunHelpAsync` / `TryRunBaseToolAsync`（`--help`/`-h`） | ✅ | ✅ 真机 `tool help read` / `tool help bash` / `tool call read --help` 显示入口、用法、参数默认值与示例 |
+| 缺参/错参提示统一入口 | `BaseToolSurface.UsageHint`/`HelpCommand` → `RunHostToolInProcessAsync` → `McpCliCommand.ExecuteCallWithArgumentsAsync` → `McpToolArgumentBinder.ValidateAgainstSchema` | ✅ | ✅ 真机 `tool call read`、`tool call write`、`tool call read --fil_path x` 的原样输出见 §6.1 |
 | 错分组定向纠错 | `ResolveByGroupAndTool` → `TryWriteBaseToolWrongGroup` | ✅ | ✅ 真机 `tool call file read --file_path x` 首行错误、次行正确写法 |
 | 相近名建议（统一规则） | `WriteUnknownTool` / `WriteFindSuggestions` / `TryBindTool` / `RunHelpAsync` | ✅ | ✅ 真机 `tool call file file_snip_pre` 给出 `file_snip_preview`；`tool help slas` 给出 `slash` |
 | base.yaml 示例与 offset 一致化 | `BaseToolRegistry` / `BaseToolSurface.ExampleInvocation` | ✅ | ✅ 单测 `BaseToolRegistryTests` 断言 offset 默认值 `"1"`；真机 `tool help read` 显示「从 1 开始」与默认 1 |
@@ -141,6 +144,41 @@ $ jcc tool find read
 ```
 
 ```text
+$ jcc tool call read --help
+FileRead — 读取指定路径的文件内容，可按行偏移与行数限制截取
+
+节点 ID: read
+分类: file
+入口: 首轮 tools 字段直接暴露（无需发现）；命令行: jcc tool call read --file_path <file_path>
+
+用法:
+  jcc tool call read --file_path <file_path> [--offset <offset>] [--limit <limit>]
+...（与 jcc tool help read 同一份渲染）
+```
+
+```text
+$ jcc tool call read
+{"ok":false,"error":{"code":"TOOL_ERROR","message":"工具 'read' 缺少必填参数: file_path。正确写法: jcc tool call read --file_path <file_path>；参数详情: jcc tool help read","retryable":false},"schema_version":"1"}
+
+$ jcc tool call write
+{"ok":false,"error":{"code":"TOOL_ERROR","message":"工具 'write' 缺少必填参数: file_path, content。正确写法: jcc tool call write --file_path <file_path> --content <content>；参数详情: jcc tool help write","retryable":false},"schema_version":"1"}
+
+$ jcc tool call read --fil_path x
+{"ok":false,"error":{"code":"TOOL_ERROR","message":"工具 'read' 没有参数 'fil_path'。工具 'read' 的可用参数: --file_path, --offset, --limit, --pages; 是不是想写 --file_path?。用 jcc tool help read 查看完整参数表","retryable":false},"schema_version":"1"}
+```
+
+```text
+$ jcc tool call file file_snip_preview --file_path D:/project/w1/global.json
+文件: D:/project/w1/global.json
+大小: 87 字节
+行数: 6
+{ "sdk": { "version": "10.0.301", "rollForward": "latestFeature" } }
+
+$ jcc tool call file_snip_preview --file_path D:/project/w1/global.json
+（同上 —— 省略分组名的裸工具名同样直达分组流程，Policy.Trust 校验通过）
+```
+
+```text
 $ jcc tool call reed
 未找到工具 'reed'。
 你是不是想用: read（基础工具，直接 jcc tool call read） / repl（jcc tool call shell repl）
@@ -185,6 +223,8 @@ $ jcc tool base（末行）
 |---|---|---|
 | `jcc tool call read --file_path D:/project/w1/README.md --limit 2` | `未找到工具 'read'。` + 可用分组 + 旧正确写法 | `{"ok":true,"data":"<file_content ...>"}` |
 | `jcc tool find read` | 仅 `命中 7 个节点`（无基础工具块） | 置顶 `基础工具命中 1 个` + 调用示例 |
+| `jcc tool call read --help` | `未找到工具 'read'。` + 可用分组 + 旧正确写法 | 渲染 read 帮助（入口/用法/参数/默认值/示例） |
+| `jcc tool call read`（缺参） | `未找到工具 'read'。`（无缺参提示） | `工具 'read' 缺少必填参数: file_path。正确写法: jcc tool call read --file_path <file_path>；参数详情: jcc tool help read` |
 | `jcc tool help read` | `'read' 是基础工具（base.yaml），不是 CLI 工具节点。` + 去看 mcp_schema | 渲染完整 read 帮助（入口/用法/参数/示例） |
 | `jcc tool call file read --file_path x` | `分组 'file' 内没有工具 'read'。` + 组规模 + 泛泛正确写法 | 首行定向说明是基础工具 + 次行可照抄写法 |
 | `jcc tool call reed` | `未找到工具 'reed'。`（无建议） | `未找到工具 'reed'。` + `你是不是想用: read（基础工具…）` |
@@ -205,7 +245,7 @@ dotnet build build/sln/JoinCode.slnx -c Debug --no-restore -v quiet
 → 已成功生成。0 个警告 0 个错误
 
 dotnet test modules/abstractions/abstractions_primitives_tools_tests/Abstractions.Primitives.Tools.Tests.csproj --no-build
-→ 已通过! - 失败: 0，通过: 246，已跳过: 0，总计: 246（含 BaseToolSurfaceTests、BaseToolRegistryTests 契约、ToolCatalogFeatureFlagTests）
+→ 已通过! - 失败: 0，通过: 247，已跳过: 0，总计: 247（含 BaseToolSurfaceTests、BaseToolRegistryTests 契约、ToolCatalogFeatureFlagTests）
 
 dotnet test modules/composition/composition_tests/Composition.Tests.csproj --no-build --filter "FullyQualifiedName~ToolsCommand"
 → 已通过! - 失败: 0，通过: 12，已跳过: 0，总计: 12
@@ -213,7 +253,7 @@ dotnet test modules/composition/composition_tests/Composition.Tests.csproj --no-
 dotnet test test/unit/host.tests/Host.Tests.csproj --no-build --filter "FullyQualifiedName~Host.Tests.Cli"
 → 已通过! - 失败: 0，通过: 276，已跳过: 0，总计: 276
 
-Verify-FeatureFlagCatalog.py → [OK] 开关目录通过：93 开关（多级 71 / 单级存量基线 22）/ 6 阈值 / 1210 参数 / 99 TUI 参数
+Verify-FeatureFlagCatalog.py → [OK] 开关目录通过：99 开关（多级 77 / 单级存量基线 22）/ 6 阈值 / 1215 参数 / 99 TUI 参数
 Verify-EnvCatalog.py → [OK] 环境变量词典通过：193 项（用户 149 / 诊断 21 / 内部 17 / 测试 6）
 Verify-DocMetadata.py → 文书三要素/时效/覆盖/索引计数全部通过
 Verify-JccaRegulation.py → JCC-A 条例门禁通过
@@ -222,12 +262,14 @@ Verify-AdrNumbering.py → ADR 编号门禁通过
 
 ## 8. 未验证路径及原因
 
-- 真机 `jcc tool call search glob` 等分组 exe 路径：`artifacts/bin/jcc_tool_*/` 下分组 exe 为 12-18 旧构建，内嵌策略哈希与本轮重新生成的 `policy_trust.yaml` 不一致，触发 `[CLI-AUTH] denied | layer: Policy.Trust`（与本轮改动无关的既有构建陈旧状态；本轮验收不依赖分组 exe 路径，基础工具走宿主进程内执行已验证）。
 - 交互式 TUI `/tools` 空态引导：当前为非交互自动化环境，仅单测覆盖文案；真机终端渲染复用既有 `TerminalHelper` 路径。
+- 分组 exe 路径（`jcc tool call file file_snip_preview` / `jcc tool call file_snip_preview`）已在本轮重新编译 `jcc_tool_file` 分组 exe 后真机验证通过（见 §6.1）：此前 `Policy.Trust` 拒绝的根因是本地 `artifacts/bin/jcc_tool_*/` 为 12-18 旧构建、内嵌策略哈希陈旧，重建分组 exe 即恢复（`resources/tools/policy_trust.yaml` 与当前 `resources/tools/policies/*.yaml` 一致，无需改动仓库文件）。其余分组 exe 未逐一重建验证，本轮未改动其源码或策略。
 
 ## 9. 设计取舍
 
 - 基础工具不复制进 `file`/`shell` 分组 node.yaml：它们由宿主内核实现、首轮 tools 直接暴露；复制一份必然出现两套行为漂移，且会多起进程。统一入口在 `CliToolCommand` 侧做定向路由与纠错。
 - 搜索/建议/示例规则放 `BaseToolSurface` 纯逻辑而不是散在 CLI 入口：单测可直接覆盖，`find`/`call`/`help` 共用一份规则，避免「搜到的写法与报错建议不一致」。
 - 报错统一为「首行错误 → 次行建议 → 第三行正确写法」：模型和脚本第一行就能判定失败原因，第二行即可自助恢复；关态保留旧文案，便于二值验收对照。
+- 缺参提示覆盖沿用参数校验结果的同一 JSON 契约（`TOOL_ERROR` 单行 message），只把尾部从 `jcc mcp_schema` 换成「正确写法 + `jcc tool help`」：不改校验层职责、不新增错误码，`mcp_call` 等非统一入口路径保持原提示不变。
+- `--help`/`-h` 在 `RunCallAsync` 命中基础工具后立刻返回帮助，不下沉到参数校验：基础工具没有 `help` 参数，让参数校验报「未知参数 help」等于让用户自己再查一次用法。
 - `base.yaml` 是首轮工具 schema 的单一来源，示例和默认值等同对外契约：`offset` 默认值跟随运行时校验改 1，并更新既有契约测试断言，避免「照抄默认值必然报错」。

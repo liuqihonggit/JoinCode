@@ -14,12 +14,13 @@
 | 入口 | 行为 |
 |---|---|
 | `jcc tool call <基础工具名> [--参数 值]` | 直接进程内执行宿主的同名工具（read/write/edit/bash），无需分组；`--exe` 显式指定时仍走显式 exe |
+| `jcc tool call <基础工具名> --help` / `-h` | 直接输出与 `jcc tool help <基础工具名>` 相同的帮助（入口说明 + 用法 + 参数 + 默认值 + 示例），不把 `--help` 当未知参数交给参数校验 |
 | `jcc tool call <分组> <基础工具名>` | 首行说明「分组 X 内没有工具 Y：Y 是基础工具（首轮 tools 字段直接暴露，不属于任何分组）」，次行给出可照抄的正确写法 |
 | `jcc tool find <关键词>` | 基础工具命中块置顶输出（id、摘要、可照抄调用示例、`jcc tool help <名>`），随后才是 CLI 节点结果；只有基础工具命中时明确说明「CLI 节点无匹配」而非报「未找到」 |
 | `jcc tool help <基础工具名>` | 直接渲染与节点帮助同形的帮助（入口说明 + 用法 + 参数 + 示例），不再只回一句「它不是 CLI 节点，去看 mcp_schema」 |
 | `jcc tool tree` / `jcc tool base` | 首行/尾行标出基础工具清单与 `jcc tool call <工具名>` 调用方式，与 CLI 节点共用同一个目录心智模型 |
 
-规则落在 `BaseToolSurface` 纯逻辑（搜索命中、调用示例、命中块渲染、相近名建议）与 `CliToolHelp`（基础工具分支），CLI 入口只做编排，禁止在 `CliToolCommand` 内另写一套匹配/建议规则。
+规则落在 `BaseToolSurface` 纯逻辑（搜索命中、调用示例、命中块渲染、相近名建议、缺参/错参提示语 `UsageHint`/`HelpCommand`）与 `CliToolHelp`（基础工具分支），CLI 入口只做编排，禁止在 `CliToolCommand` 内另写一套匹配/建议/提示规则。
 
 ### D2 报错先浮顶：首行错误 → 次行相近建议 → 第三行正确写法
 
@@ -29,7 +30,7 @@
 | 组内未知工具 `jcc tool call file snip` | ① `分组 'file' 内没有工具 'snip'。` ② `你是不是想用: ...（本组内；jcc tool call file <工具名>）` ③ 该组工具数与 `jcc tool help file` |
 | 未知节点 `jcc tool help docxx` | ① `未找到节点 'docxx'。你是不是想用: ...` ② 正确写法（`jcc tool find` → `jcc tool help`） |
 | `jcc tool find` 0 命中 | 结果区后追加 `你是不是想用: ...`（候选同时覆盖基础工具与 CLI 节点/组内工具） |
-| 缺参/参数非法（工具侧既有契约） | 首行 `{code, message}` 中 message 先写「工具 X 缺少必填参数: Y。用 jcc mcp_schema X 查看参数表」 |
+| 缺参/参数非法（工具侧既有契约） | 单行 JSON `message` 先写「工具 X 缺少必填参数: Y」，紧跟 `正确写法: jcc tool call X --必填 <必填>；参数详情: jcc tool help X`；未知参数先列可用参数与最相近参数，再以 `用 jcc tool help X 查看完整参数表` 结尾（非统一入口路径如 `mcp_call` 保持 `jcc mcp_schema` 原提示） |
 
 相近名评分复用 `CliNodeRunner.Suggest`（包含关系优先、编辑距离 ≤2），与分组 exe 内「未知工具」提示同一套规则；基础工具命中时标注其调用方式，避免建议了名字却仍不会调。
 

@@ -117,6 +117,21 @@ internal static class CliToolCommand {
         return true;
     }
 
+    /// <summary>
+    /// <c>jcc tool call &lt;基础工具名&gt;</c> 的统一入口分支 — 命中基础工具则进程内执行并返回退出码，
+    /// 未命中返回 null 交给分组节点解析。
+    /// <para><c>--help</c>/<c>-h</c> 先给帮助：基础工具没有名为 help 的参数，丢进参数校验只会报未知参数。</para>
+    /// </summary>
+    private static async Task<int?> TryRunBaseToolAsync(string[] args, CallArguments call, CancellationToken ct) {
+        var baseTool = BaseToolSurface.Resolve(BaseToolRegistry.LoadDefault(), CliArgNormalizer.NormalizeNodeName(call.Names[0]));
+        if (baseTool is null) return null;
+        if (HasOption(args, "--help") || HasOption(args, "-h")) {
+            Console.Out.WriteLine(CliToolHelp.Render(baseTool));
+            return 0;
+        }
+        return await RunHostToolInProcessAsync(baseTool.Id, call, ct, baseTool).ConfigureAwait(false);
+    }
+
     /// <summary><c>&lt;分组&gt; &lt;基础工具名&gt;</c> 的定向纠错 — 首行错误、次行可照抄写法，避免泛泛「组内没有工具」。</summary>
     private static bool TryWriteBaseToolWrongGroup(CliToolDescriptor node, string toolName) {
         if (!JccFeatureFlags.ToolCatalogUnifiedEnabled || node.FindTool(toolName) is not null) return false;
@@ -158,7 +173,7 @@ internal static class CliToolCommand {
             if (TryWriteBaseToolHelp(id)) return 0;
             if (BaseToolRegistry.LoadDefault().All.Any(tool => string.Equals(tool.Id, id, StringComparison.OrdinalIgnoreCase))) {
                 Console.Error.WriteLine($"'{id}' 是基础工具（base.yaml），不是 CLI 工具节点。");
-                Console.Error.WriteLine($"查看参数: jcc tool call {id} --help（或 jcc mcp_schema {id} --format text）");
+                Console.Error.WriteLine($"查看参数: jcc mcp_schema {id} --format text");
                 return 1;
             }
             IReadOnlyList<string> close;
@@ -254,9 +269,8 @@ internal static class CliToolCommand {
         // 基础工具（base.yaml：read/write/edit/bash）与 CLI 节点共用入口：给工具名即可直接走宿主进程内执行，
         // 不再「首轮 tools 里有、jcc tool call 却报未找到工具」。
         if (JccFeatureFlags.ToolCatalogUnifiedEnabled && call.ExplicitExe is null && call.Names.Count == 1) {
-            var baseTool = BaseToolSurface.Resolve(BaseToolRegistry.LoadDefault(), CliArgNormalizer.NormalizeNodeName(call.Names[0]));
-            if (baseTool is not null)
-                return await RunHostToolInProcessAsync(baseTool.Id, call, ct).ConfigureAwait(false);
+            var baseExit = await TryRunBaseToolAsync(args, call, ct).ConfigureAwait(false);
+            if (baseExit is not null) return baseExit.Value;
         }
 
         var nodes = NodeManifestLoader.LoadNodesFromDirectory(call.ToolsDir ?? ResolveToolsDir(args));
@@ -314,15 +328,21 @@ internal static class CliToolCommand {
     /// <para>参数以字典直传，不走 argv 往返：工具参数名不会被元命令选项（--json/--model 等）
     /// 抢走，值也不会因 shell 转义而变形。</para>
     /// </summary>
-    private static async Task<int> RunHostToolInProcessAsync(string toolId, CallArguments call, CancellationToken ct) {
+    private static async Task<int> RunHostToolInProcessAsync(
+        string toolId, CallArguments call, CancellationToken ct, CliToolDescriptor? baseTool = null) {
         var arguments = ExtractToolArguments(call.PassThrough);
+        // 基础工具的缺参/错参提示指向统一入口（正确写法 + jcc tool help），而不是通用的 mcp_schema。
+        var missingHint = baseTool is null ? null : BaseToolSurface.UsageHint(baseTool);
+        var lookupCommand = baseTool is null ? null : BaseToolSurface.HelpCommand(baseTool);
         if (call.TimeoutSeconds <= 0)
-            return await McpCliCommand.ExecuteCallWithArgumentsAsync(toolId, arguments, json: true, ct).ConfigureAwait(false);
+            return await McpCliCommand.ExecuteCallWithArgumentsAsync(
+                toolId, arguments, json: true, ct, missingHint, lookupCommand).ConfigureAwait(false);
 
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(call.TimeoutSeconds));
         try {
-            return await McpCliCommand.ExecuteCallWithArgumentsAsync(toolId, arguments, json: true, timeoutCts.Token).ConfigureAwait(false);
+            return await McpCliCommand.ExecuteCallWithArgumentsAsync(
+                toolId, arguments, json: true, timeoutCts.Token, missingHint, lookupCommand).ConfigureAwait(false);
         } catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !ct.IsCancellationRequested) {
             Console.Error.WriteLine($"工具 '{toolId}' 执行超时（--timeout {call.TimeoutSeconds} 秒）。");
             return 124;

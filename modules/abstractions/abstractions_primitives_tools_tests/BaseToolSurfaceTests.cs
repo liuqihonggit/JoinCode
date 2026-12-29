@@ -92,4 +92,15 @@ public sealed class BaseToolSurfaceTests {
         Assert.Contains("jcc tool call read --file_path <file_path> [--offset <offset>]", help);
         Assert.Contains("--offset", help);
     }
+
+    [Fact]
+    public void UsageHint_GivesCopyableCallThenHelpCommand() {
+        var registry = BaseToolRegistry.LoadDefault();
+
+        var read = BaseToolSurface.Resolve(registry, "read")!;
+
+        Assert.Equal("jcc tool help read", BaseToolSurface.HelpCommand(read));
+        Assert.Equal("正确写法: jcc tool call read --file_path <file_path>；参数详情: jcc tool help read",
+            BaseToolSurface.UsageHint(read));
+    }
 }

@@ -41,6 +41,13 @@ public static class BaseToolSurface {
         return required.Length == 0 ? Invocation(tool) : $"{Invocation(tool)} {string.Join(" ", required)}";
     }
 
+    /// <summary>参数详情入口 — 缺参/错参报错里的「去哪看参数表」指向 jcc tool help，而不是 mcp_schema。</summary>
+    public static string HelpCommand(CliToolDescriptor tool) => $"jcc tool help {tool.Id}";
+
+    /// <summary>缺参报错的提示语 — 先给可照抄写法，再给参数详情入口（报错先浮顶）。</summary>
+    public static string UsageHint(CliToolDescriptor tool) =>
+        $"正确写法: {ExampleInvocation(tool)}；参数详情: {HelpCommand(tool)}";
+
     /// <summary>渲染 <c>jcc tool find</c> 的基础工具命中块（报错先浮顶：块首行即入口与调用方式）。</summary>
     public static string RenderFindHits(IReadOnlyList<CliToolDescriptor> hits) {
         if (hits.Count == 0) return string.Empty;

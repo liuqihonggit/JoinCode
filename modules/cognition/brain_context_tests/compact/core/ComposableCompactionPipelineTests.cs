@@ -264,8 +264,10 @@ public sealed class ComposableCompactionPipelineTests {
     [Fact]
     public async Task ComposableService_MapReduce_AppliesAndRecordsWindowCredential() {
         var mapFold = new Mock<IContextMapFoldService>();
+        var captured = new List<ContextMapFoldRequest>();
         mapFold.SetupGet(service => service.Mode).Returns(ContextMapFoldMode.MapFold);
         mapFold.Setup(service => service.ExecuteAsync(It.IsAny<ContextMapFoldRequest>(), It.IsAny<CancellationToken>()))
+            .Callback((ContextMapFoldRequest request, CancellationToken _) => captured.Add(request))
             .ReturnsAsync(new ContextMapFoldOutcome {
                 WindowSwitched = true,
                 RootMapId = "map-root-abc",
@@ -280,6 +282,7 @@ public sealed class ComposableCompactionPipelineTests {
             Strategy = CompactionStrategy.MapReduce,
             SessionId = SessionId.From("s-map"),
             Messages = [new ApiMessage(MessageRole.User, "history")],
+            Proposal = new CompactionProposal { Goal = "保留接口", Preserve = ["PIN-9"] },
         }).ConfigureAwait(true);
 
         result.Succeeded.Should().BeTrue();
@@ -289,13 +292,19 @@ public sealed class ComposableCompactionPipelineTests {
         result.State.RootMapId.Should().Be("map-root-abc");
         result.Trace.Should().ContainSingle().Which.StageId.Should().Be("chunk-map-reduce");
         result.Trace[0].Status.Should().Be(CompactionStageStatus.Applied);
+        captured.Should().ContainSingle();
+        var mapProposal = captured[0].Proposal ?? CompactionProposal.Empty;
+        mapProposal.Goal.Should().Be("保留接口");
+        mapProposal.Preserve.Should().Equal("PIN-9");
     }
 
     [Fact]
     public async Task ComposableService_Handoff_MapsOutcomeToUnifiedState() {
         var handoff = new Mock<IContextHandoffService>();
+        var captured = new List<ContextHandoffRequest>();
         handoff.SetupGet(service => service.Mode).Returns(ContextHandoffMode.Handoff);
         handoff.Setup(service => service.ExecuteAsync(It.IsAny<ContextHandoffRequest>(), It.IsAny<CancellationToken>()))
+            .Callback((ContextHandoffRequest request, CancellationToken _) => captured.Add(request))
             .ReturnsAsync(new ContextHandoffOutcome {
                 State = ContextHandoffState.ActiveWithArchive,
                 WindowSwitched = true,
@@ -311,6 +320,7 @@ public sealed class ComposableCompactionPipelineTests {
             Strategy = CompactionStrategy.Handoff,
             SessionId = SessionId.From("s-handoff"),
             Messages = [new ApiMessage(MessageRole.User, "history")],
+            Proposal = new CompactionProposal { Goal = "保留接口", Focus = ["认证"] },
         }).ConfigureAwait(true);
 
         result.Succeeded.Should().BeTrue();
@@ -318,6 +328,10 @@ public sealed class ComposableCompactionPipelineTests {
         result.State.HandoffId.Should().Be("handoff-123");
         result.State.HandoffDocument.Should().Be("doc");
         result.PlanId.Should().Be("handoff");
+        captured.Should().ContainSingle();
+        var handoffProposal = captured[0].Proposal ?? CompactionProposal.Empty;
+        handoffProposal.Goal.Should().Be("保留接口");
+        handoffProposal.Focus.Should().Equal("认证");
     }
 
     [Fact]
@@ -427,6 +441,20 @@ public sealed class ComposableCompactionPipelineTests {
 
         parsed.IsStructured.Should().BeTrue();
         parsed.Error.Should().Contain(expectedErrorPart);
+    }
+
+    [Fact]
+    public void ProposalPolicy_BuildPromptGuidance_IncludesGoalFocusPreserveAndTarget() {
+        var guidance = CompactionProposalPolicy.BuildPromptGuidance(new CompactionProposal {
+            Goal = "保留接口契约",
+            Focus = ["认证"],
+            Preserve = ["PIN-9"],
+            TargetTokens = 4000,
+        });
+
+        guidance.Should().Contain("压缩目标: 保留接口契约").And.Contain("重点关注: 认证")
+            .And.Contain("必须保留以下内容").And.Contain("PIN-9").And.Contain("目标 token 上限: 4000");
+        CompactionProposalPolicy.BuildPromptGuidance(CompactionProposal.Empty).Should().BeEmpty();
     }
 
     [Fact]

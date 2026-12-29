@@ -156,6 +156,28 @@ public sealed class ContextHandoffTests {
         ledger.Should().Contain("\"switchResult\":\"shadow_failed\"");
     }
 
+    [Fact]
+    public async Task CheckpointWriter_WithProposal_AppendsGuidanceToPrompt() {
+        string? capturedPrompt = null;
+        var chat = new Mock<IChatService>();
+        chat.Setup(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback((string prompt, CancellationToken _) => capturedPrompt = prompt)
+            .ReturnsAsync(ValidDocument);
+        await using var sut = CreateWriter(chat.Object);
+        var request = new ContextHandoffRequest {
+            SessionId = SessionId.From("test-session"),
+            TriggerTokens = 160_000,
+            ContextWindowTokens = 200_000,
+            Proposal = new CompactionProposal { Goal = "保留接口契约", Focus = ["认证"], Preserve = ["PIN-9"] },
+        };
+
+        var result = await sut.WriteAsync(request);
+
+        result.Success.Should().BeTrue();
+        capturedPrompt.Should().NotBeNull();
+        capturedPrompt.Should().Contain("保留接口契约").And.Contain("认证").And.Contain("PIN-9");
+    }
+
     private static EnvVarScope SetHandoffEnv(string enabled, string shadow, string history) {
         var flags = FeatureFlagCatalog.Default.Flags;
         return EnvVarScope.Set(flags["ContextHandoff"].Env, enabled)

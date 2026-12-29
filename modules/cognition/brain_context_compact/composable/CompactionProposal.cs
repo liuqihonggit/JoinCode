@@ -282,6 +282,19 @@ public static class CompactionProposalPolicy {
         return new CompactionStrategyResolution(activeStrategy, warning);
     }
 
+    /// <summary>把提案拼成摘要/折叠提示词附加指引；空提案返回空串。</summary>
+    /// <param name="proposal">压缩提案。</param>
+    /// <returns>指引文本；空提案为空串。</returns>
+    public static string BuildPromptGuidance(CompactionProposal? proposal) {
+        if (proposal is null || proposal.IsEmpty) return string.Empty;
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(proposal.Goal)) parts.Add($"压缩目标: {proposal.Goal}");
+        if (proposal.Focus.Count > 0) parts.Add("重点关注: " + string.Join("；", proposal.Focus));
+        if (proposal.Preserve.Count > 0) parts.Add("必须保留以下内容（原文或可定位引用）: " + string.Join("；", proposal.Preserve));
+        if (proposal.TargetTokens is { } target) parts.Add($"目标 token 上限: {target}");
+        return parts.Count == 0 ? string.Empty : "【压缩提案指引】\n" + string.Join("\n", parts);
+    }
+
     private static string StrategyName(CompactionStrategy strategy) => strategy switch {
         CompactionStrategy.MapReduce => "map-reduce",
         CompactionStrategy.Handoff => "handoff",

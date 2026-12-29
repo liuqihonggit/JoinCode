@@ -20,10 +20,14 @@ public sealed partial class FileContextMapIndexStore : ServiceEntity, IContextMa
     /// <summary>初始化文件系统 map 索引存储。</summary>
     /// <param name="fileSystem">文件系统抽象。</param>
     /// <param name="logger">可选日志记录器。</param>
-    public FileContextMapIndexStore(IFileSystem fileSystem, ILogger<FileContextMapIndexStore>? logger = null) {
+    /// <param name="baseDirectory">可选索引根目录（默认 <c>{AppData}/notebook</c>；测试可显式传入以避免修改全局 AppData）。</param>
+    public FileContextMapIndexStore(
+        IFileSystem fileSystem,
+        ILogger<FileContextMapIndexStore>? logger = null,
+        string? baseDirectory = null) {
         _fileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
         _logger = logger;
-        _baseDir = Path.Combine(AppDataConstants.AppDataFolder, "notebook");
+        _baseDir = baseDirectory ?? Path.Combine(AppDataConstants.AppDataFolder, "notebook");
     }
 
     /// <inheritdoc />

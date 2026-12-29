@@ -162,6 +162,7 @@ public sealed class ChunkMapReduceStage : IPersistedCompactionStage {
             ContextWindowTokens = context.ContextWindowTokens,
             Trigger = context.Trigger,
             Messages = context.Messages,
+            Proposal = context.Proposal,
         }, cancellationToken).ConfigureAwait(false);
 
         context.State.RootMapId = outcome.RootMapId;
@@ -210,6 +211,7 @@ public sealed class HandoffStage : IPersistedCompactionStage {
             ContextWindowTokens = context.ContextWindowTokens,
             Trigger = context.Trigger,
             Messages = context.Messages,
+            Proposal = context.Proposal,
         }, cancellationToken).ConfigureAwait(false);
 
         context.State.HandoffId = outcome.HandoffId;

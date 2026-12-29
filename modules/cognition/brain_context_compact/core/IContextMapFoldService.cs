@@ -12,6 +12,8 @@ public sealed class ContextMapFoldRequest {
     public CompactTrigger Trigger { get; init; }
     /// <summary>当前完整历史（含 System 前缀；服务内按压缩规则取非 System 消息）。</summary>
     public IReadOnlyList<ApiMessage> Messages { get; init; } = [];
+    /// <summary>可选结构化压缩提案（DSG085；目标/重点/保护锚点拼入 map/reduce 提示词）。</summary>
+    public CompactionProposal? Proposal { get; init; }
 }
 
 /// <summary>MapReduce 上下文折叠结果（DSG084）。</summary>

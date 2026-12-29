@@ -29,8 +29,11 @@ internal sealed class ToolSpecStore : IToolSpecStore {
         _deferredTools.Clear();
         foreach (var spec in toolSpecs) {
             var isMcp = spec.Name.Contains('.');
-            if (isMcp) {
-                _deferredTools.Add(new DeferredToolInfo(spec.Name, spec.Description, spec.InputSchemaJson, isMcp: true, spec.Category, spec.GroupName));
+            // DSG084：recall_map 为显式延迟工具（默认不可见，仅压缩指针出现后经 ToolReferenceExtractor 发现并按需展开）。
+            var isExplicitDeferred = string.Equals(spec.Name, "recall_map", StringComparison.Ordinal)
+                && JccAiContextMapMode.Retrieval;
+            if (isMcp || isExplicitDeferred) {
+                _deferredTools.Add(new DeferredToolInfo(spec.Name, spec.Description, spec.InputSchemaJson, isMcp, spec.Category, spec.GroupName));
             }
         }
     }

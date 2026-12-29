@@ -303,9 +303,12 @@ public sealed partial class SessionController {
         LastResponse = streamState.FullResponse.ToString();
         // 等待思考内容持久化完成，避免 fire-and-forget 丢失
         await StoreThinkingIfAnyAsync(streamState.ThinkingContent, streamState.LastModelId, turnSessionId, cancellationToken).ConfigureAwait(false);
+        // DSG084 — 模型经通用入口排队的 AI 斜杠命令在回合终态后、历史稳定时由活会话执行；
+        // 本回合已执行过排队命令时跳过一次阈值自动压缩，避免重复压缩。
+        var pendingSlashExecuted = await DrainPendingAiSlashAsync(turnSessionId, cancellationToken).ConfigureAwait(false);
         // TASK070 C4/DSG046 — 回合终态自动压缩判定（对齐 TS autoCompact.ts:241-351 回合末触发）：
         // Done 权威 usage + ICompactService.ShouldAutoCompact 阈值命中时，压缩异步执行不阻塞 idle 返回。
-        TryTriggerAutoCompact(_run.LastDoneUsage);
+        if (!pendingSlashExecuted) TryTriggerAutoCompact(_run.LastDoneUsage);
         if (TryBuildEmptyTurnResult(timedOut, apiTimeoutMs, requestTimestamp, streamState) is { } emptyResult) {
             return emptyResult;
         }

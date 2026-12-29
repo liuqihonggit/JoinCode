@@ -1,0 +1,5 @@
+# DSG084 AI 主动斜杠命令白名单（fail-closed：未列出 = 拒绝）
+# 消费方: AiSlashAllowlist / AiSlashInvokeQueue
+version: 1
+commands:
+  - compact

@@ -2463,6 +2463,12 @@ tools:
     mode: host
     summary: "压缩对话上下文以节省 Token，可选自定义摘要指令"
     aliases: ["comp"]
+  - id: compaction
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "查看或切换上下文压缩策略（默认 claude-code：多轮微压缩+摘要）与模型主动压缩"
+    aliases: ["compact-mode"]
   - id: config
     group: slash
     tier: secondary

@@ -12,6 +12,8 @@ public enum ChatAdminOperation {
     [EnumValue("compact_history")] CompactHistory,
     /// <summary>上下文交接切窗（DSG082）</summary>
     [EnumValue("handoff_history")] HandoffHistory,
+    /// <summary>上下文地图切窗（DSG084）</summary>
+    [EnumValue("map_fold_history")] MapFoldHistory,
     /// <summary>撤回最后一轮对话</summary>
     [EnumValue("rewind_last_turn")] RewindLastTurn,
     /// <summary>撤回到指定消息索引</summary>

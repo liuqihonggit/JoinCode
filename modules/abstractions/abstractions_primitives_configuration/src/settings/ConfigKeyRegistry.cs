@@ -179,6 +179,19 @@ public static class ConfigKeyRegistry {
                 Description = "每回合按当前输入自动检索相关记忆并注入动态系统消息（确定性打分，不调用模型）",
                 Advanced = true,
         };
+        settings[ConfigKeys.CompactionMode] = new() {
+                Key = ConfigKeys.CompactionMode,
+                Type = "string",
+                Description = "上下文压缩策略（claude-code=多轮微压缩+摘要，默认；map-reduce=分块摘要+按需检索；handoff=摘要+硬切窗口；推荐用 /compaction mode 配置）",
+                Options = ["claude-code", "map-reduce", "handoff"],
+                Advanced = true,
+        };
+        settings[ConfigKeys.CompactionModelProactive] = new() {
+                Key = ConfigKeys.CompactionModelProactive,
+                Type = "boolean",
+                Description = "允许模型主动触发压缩（与压缩策略正交；推荐用 /compaction model on|off 配置）",
+                Advanced = true,
+        };
         // 已移除：preferredNotifChannel / terminalProgressBarEnabled / todoFeatureEnabled / teammateMode
         // —— 全仓非测试零消费方，登记为可配置只会让用户配了没反应（DSG070）。
 
@@ -417,6 +430,10 @@ public static class ConfigKeys {
     public const string DebugLog = "debuglog";
     /// <summary>自动压缩上下文。</summary>
     public const string AutoCompactEnabled = "autoCompactEnabled";
+    /// <summary>用户压缩策略（claude-code / map-reduce / handoff）。</summary>
+    public const string CompactionMode = "compactionMode";
+    /// <summary>允许模型主动触发压缩（与策略正交）。</summary>
+    public const string CompactionModelProactive = "compactionModelProactive";
     /// <summary>文件检查点。</summary>
     public const string FileCheckpointingEnabled = "fileCheckpointingEnabled";
     /// <summary>显示轮次耗时。</summary>

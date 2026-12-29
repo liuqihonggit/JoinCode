@@ -71,7 +71,8 @@ public sealed partial class ContextArchiveService : ServiceEntity, JoinCode.Abst
         }
 
         var entries = new List<JoinCode.Abstractions.LLM.Chat.ContextArchiveEntry>();
-        foreach (var filepath in _fs.GetFiles(dir, "*.json", SearchOption.TopDirectoryOnly)) {
+        // DSG084：会话目录同时保存 index.json 与 map-*.json，旧 recall 列表/搜索只扫描 fold-*.json 兼容档案。
+        foreach (var filepath in _fs.GetFiles(dir, "fold-*.json", SearchOption.TopDirectoryOnly)) {
             try {
                 var json = await _fs.ReadAllText(filepath).ConfigureAwait(false);
                 var archive = JsonSerializer.Deserialize(json, FoldArchiveJsonContext.Default.FoldArchiveJson);
@@ -120,7 +121,8 @@ public sealed partial class ContextArchiveService : ServiceEntity, JoinCode.Abst
         }
 
         var entries = new List<JoinCode.Abstractions.LLM.Chat.ContextArchiveEntry>();
-        foreach (var filepath in _fs.GetFiles(dir, "*.json", SearchOption.TopDirectoryOnly)) {
+        // DSG084：跳过 index.json / map-*.json，保持旧 recall_search 只检索兼容 fold 档案。
+        foreach (var filepath in _fs.GetFiles(dir, "fold-*.json", SearchOption.TopDirectoryOnly)) {
             try {
                 var json = await _fs.ReadAllText(filepath).ConfigureAwait(false);
                 var archive = JsonSerializer.Deserialize(json, FoldArchiveJsonContext.Default.FoldArchiveJson);

@@ -98,9 +98,16 @@ public static class McpParts {
     private static Func<string, bool>? ComposeToolFilter(Func<string, bool>? cliFilter, ToolCapabilityGate? gate) {
         // DSG082：recall_history 只在 ContextHandoff 正式模式且 ContextHandoffHistorySearch=1 时注册；
         // 其余模式（A 对照 / C 影子 / D 消融）不暴露该工具，工具面差异记入实验记录。
-        static bool HandoffToolEnabled(string name) =>
-            !string.Equals(name, "recall_history", StringComparison.Ordinal)
-            || JccContextHandoffMode.Mode == ContextHandoffMode.Handoff;
+        // DSG084：slash_call 只随 AiSlashInvoke 开关注册；recall_map 只随 ContextMapRetrieval 注册（工具面默认不可见由 EffectiveTools 再按运行期指针状态控制）。
+        static bool HandoffToolEnabled(string name) {
+            if (string.Equals(name, "recall_history", StringComparison.Ordinal))
+                return JccContextHandoffMode.Mode == ContextHandoffMode.Handoff;
+            if (string.Equals(name, "slash_call", StringComparison.Ordinal))
+                return JccAiContextMapMode.AiSlashEnabled;
+            if (string.Equals(name, "recall_map", StringComparison.Ordinal))
+                return JccAiContextMapMode.Retrieval;
+            return true;
+        }
 
         if (gate is null || !gate.HasActiveFilter)
             return cliFilter is null ? HandoffToolEnabled : name => cliFilter(name) && HandoffToolEnabled(name);

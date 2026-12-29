@@ -19,6 +19,7 @@
     <EmbeddedResource Include="$(RepoRoot)resources/tools/execution_tools.yaml" LogicalName="JoinCode.CliNodes.execution_tools.yaml" />
     <EmbeddedResource Include="$(RepoRoot)resources/tools/tool_permissions.yaml" LogicalName="JoinCode.CliNodes.tool_permissions.yaml" />
     <EmbeddedResource Include="$(RepoRoot)resources/tools/tool_exposure.yaml" LogicalName="JoinCode.CliNodes.tool_exposure.yaml" />
+    <EmbeddedResource Include="$(RepoRoot)resources/config/ai_slash_allowlist.yaml" LogicalName="JoinCode.CliNodes.ai_slash_allowlist.yaml" />
   </ItemGroup>
 
   <ItemGroup>

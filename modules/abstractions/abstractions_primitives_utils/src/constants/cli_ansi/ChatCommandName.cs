@@ -9,6 +9,7 @@ public enum ChatCommandName {
     [EnumValue("exit")] Exit,
     [EnumValue("clear")] Clear,
     [EnumValue("compact")] Compact,
+    [EnumValue("compaction")] Compaction,
     [EnumValue("rewind")] Rewind,
     [EnumValue("fork")] Fork,
     [EnumValue("session")] Session,

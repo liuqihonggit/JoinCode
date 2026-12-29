@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码特性 `[ChatCommand]` 共注册 **97** 个命令，其中 `/help` 可见 **83** 个，隐藏 **14** 个（别名与诊断用途）。
+源码特性 `[ChatCommand]` 共注册 **98** 个命令，其中 `/help` 可见 **84** 个，隐藏 **14** 个（别名与诊断用途）。
 
 分类口径与 `/help` 一致。`参数` 列为 `[ChatCommandArg]` 声明；`MCP` 表示该命令同时暴露为 MCP 工具。
 
@@ -58,6 +58,7 @@
 
 | 命令 | 说明 | 参数 | 别名 | MCP | 隐藏 |
 |---|---|---|---|---|---|
+| `/compaction` | 查看或切换上下文压缩策略（默认 claude-code：多轮微压缩+摘要）与模型主动压缩 | action=status\|mode\|model, value | compact-mode | — | — |
 | `/config` | 管理配置设置 | action=list\|get\|set\|remove\|where\|check\|guide, key, value | — | — | — |
 | `/doctor` | 诊断环境配置和依赖 | — | dr | — | — |
 | `/env` | 显示环境变量 | filter | — | — | — |

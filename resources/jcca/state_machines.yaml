@@ -108,3 +108,13 @@ state_machines:
     type: ContextHandoffStateMachine
     file: modules/cognition/brain_context_compact/core/ContextHandoffStateMachine.cs
     mechanism: table
+  - id: ai-slash-invoke
+    flow: AI 主动斜杠命令入队与回合末执行
+    type: AiSlashInvokeStateMachine
+    file: modules/cognition/brain_context_compact/core/AiSlashInvokeStateMachine.cs
+    mechanism: table
+  - id: context-map-fold
+    flow: MapReduce 上下文折叠与切窗
+    type: ContextMapFoldStateMachine
+    file: modules/cognition/brain_context_compact/core/ContextMapFoldStateMachine.cs
+    mechanism: table

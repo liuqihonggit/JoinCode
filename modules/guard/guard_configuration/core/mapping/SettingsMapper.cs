@@ -37,6 +37,10 @@ public sealed partial class SettingsMapper : ServiceEntity {
         config = config with { ShowTurnDuration = settings?.Current?.ShowTurnDuration ?? true };
         config = config with { PermissionExplainerEnabled = settings?.Current?.PermissionExplainerEnabled ?? true };
         config = config with { AutoCompactEnabled = settings?.Current?.AutoCompactEnabled ?? true };
+        config = config with {
+            CompactionMode = JoinCode.Abstractions.Configuration.FeatureFlags.JccCompactionRuntime.NormalizeStrategyValue(settings?.Current?.CompactionMode),
+            CompactionModelProactive = settings?.Current?.CompactionModelProactive ?? false,
+        };
         config = config with { FileCheckpointingEnabled = settings?.Current?.FileCheckpointingEnabled ?? true };
         config = config with { ShellExecution = config.ShellExecution with { IsAntiCharLossConfirm = settings?.Current?.IsAntiCharLossConfirm ?? false } };
         config = ApplyToolScoreSettings(config, settings);

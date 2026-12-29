@@ -634,6 +634,41 @@ parameters:
     fail_safe: true
     group: cognition
     description: "recall_history 返回内容 token 上限（默认 4K，超限截断并记日志，DSG082）"
+  - key: ContextMapFold.ChunkTokenBudget
+    env: JCC_PARAM_CONTEXT_MAP_FOLD_CHUNK_TOKEN_BUDGET
+    type: int
+    default: 12000
+    fail_safe: true
+    group: cognition
+    description: "单块 map 的 token 预算（按 tool-call 组对齐不拆组，DSG084）"
+  - key: ContextMapFold.MapSummaryMaxTokens
+    env: JCC_PARAM_CONTEXT_MAP_FOLD_MAP_SUMMARY_MAX_TOKENS
+    type: int
+    default: 800
+    fail_safe: true
+    group: cognition
+    description: "单块 map 输出 token 上限（超限/格式错拒绝该块并回退 Legacy，DSG084）"
+  - key: ContextMapFold.ReduceMaxTokens
+    env: JCC_PARAM_CONTEXT_MAP_FOLD_REDUCE_MAX_TOKENS
+    type: int
+    default: 2000
+    fail_safe: true
+    group: cognition
+    description: "顶层交接文档/根 map token 上限（超限拒绝切窗，DSG084）"
+  - key: ContextMapFold.WriteTimeoutMs
+    env: JCC_PARAM_CONTEXT_MAP_FOLD_WRITE_TIMEOUT_MS
+    type: int
+    default: 60000
+    fail_safe: true
+    group: cognition
+    description: "生成/存档/切换硬超时（毫秒；超时回退 Legacy 不阻塞回合，DSG084）"
+  - key: ContextMapRetrieval.MaxTokens
+    env: JCC_PARAM_CONTEXT_MAP_RETRIEVAL_MAX_TOKENS
+    type: int
+    default: 4000
+    fail_safe: true
+    group: cognition
+    description: "单次 recall_map 返回内容 token 上限（超限截断并记日志，DSG084）"
   - key: ToolTaskToolHandlers.DefaultWaitMilliseconds
     env: JCC_PARAM_TOOL_TASK_TOOL_HANDLERS_DEFAULT_WAIT_MILLISECONDS
     type: int

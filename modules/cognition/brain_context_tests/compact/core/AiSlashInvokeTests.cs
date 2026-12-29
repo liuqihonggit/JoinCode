@@ -91,6 +91,24 @@ public sealed class AiSlashInvokeTests {
     }
 
     [Fact]
+    public async Task PendingSpool_PublishesAtomically_AndCleansStaleFiles() {
+        var flags = FeatureFlagCatalog.Default.Flags;
+        using var env = EnvVarScope.Set(flags["AiSlashInvoke"].Env, "1")
+            .Add(flags["AiSlashInvokeShadow"].Env, "0")
+            .Add(flags["AiSlashInvokeCompact"].Env, "1");
+        var fs = CreateFileSystem();
+        await using var sut = new AiSlashInvokeQueue(fs);
+
+        await sut.EnqueueAsync(SessionId.From("s-orphan"), "compact", null);
+        var directory = "/test/project/.xxx/logs/ai-slash/pending/s-orphan";
+        fs.GetFiles(directory, "*.json", SearchOption.TopDirectoryOnly).Should().ContainSingle();
+        fs.GetFiles(directory, "*.tmp", SearchOption.TopDirectoryOnly).Should().BeEmpty();
+        sut.CleanupStalePending(DateTime.UtcNow).Should().Be(0);
+        sut.CleanupStalePending(DateTime.UtcNow.Add(AiSlashInvokeQueue.StalePendingAge).AddSeconds(1)).Should().Be(1);
+        sut.Drain(SessionId.From("s-orphan")).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Enqueue_NonAllowlisted_IsRejected() {
         var flags = FeatureFlagCatalog.Default.Flags;
         using var env = EnvVarScope.Set(flags["AiSlashInvoke"].Env, "1")

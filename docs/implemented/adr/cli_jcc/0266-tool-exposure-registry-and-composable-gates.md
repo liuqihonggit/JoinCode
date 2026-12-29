@@ -95,11 +95,11 @@ ToolTier（层级：primary / secondary / plugin）
 - **CLI 直达执行器**：`DynamicToolCliCommand`（`apps/cli`）——`jcc tool call <id>` / `jcc tool help <id>` 在分组查找前命中 `dynamic_tools`；先 `CliHostToolAuthorization.AuthorizeAsync` 用统一 broker 工具域授权；从 `JCC_SESSION_ID` 绑定当前 agent 会话（缺失报错提示需在 agent shell 内调用）；`--help` 输出 YAML 登记的 `summary`/`params` 与 `jcc tool call <id> --<参数> <值>` 句式；结果用统一 `CliOutputEnvelope<string>` JSON 信封。
 - **会话桥（零新常驻进程）**：
   1. `SessionController.RunMainAgentTurnAsync` 每回合把 `turnSessionId` 写入 `mainAgent.Context.SessionId`，使 `SubAgentContext.Current`、broker scope 与 shell 子进程同源；
-  2. `SystemActuatorBase.AppendCliAuthorizationEnvironment` 注入 `JCC_SESSION_ID` 与 `JCC_AGENT_CWD`（宿主启动工作目录）；
-  3. `slash_call`：`AiSlashInvokeQueue` 待执行项落盘到 `{root}/.xxx/logs/ai-slash/pending/<session>/<ticks>-<seq>-<guid>.json`，`EnqueueAsync` 写文件、`Drain(sessionId)`（活会话回合末）按序消费并清理；子进程 `jcc tool call slash_call` 用同一文件系统实现写盘，因此跨进程投递给活会话，无需共享内存或新 IPC；
+  2. `SystemActuatorBase.AppendCliAuthorizationEnvironment` 注入 `JCC_SESSION_ID`、`JCC_AGENT_CWD`（`SubAgentContext.GetEffectiveCwd` 有效会话工作目录，而非进程当前目录），并把宿主当前生效的 AI 斜杠/上下文地图开关（含 `/compaction` 用户配置派生值）按 `JccFeatureFlag` 枚举取环境变量名投影给子进程，避免 CLI 子进程未加载会话配置而误判总开关关闭；
+  3. `slash_call`：`AiSlashInvokeQueue` 待执行项先写 `.json.tmp` 再原子重命名为 `{root}/.xxx/logs/ai-slash/pending/<session>/<ticks>-<seq>-<guid>.json`，避免活会话读到半截文件；`Drain(sessionId)`（活会话回合末）按序消费并清理，且入队与 Drain 都会清扫超过 `AiSlashPending.TtlMs`（默认 24 小时）TTL 的孤儿会话待执行项/残留临时文件；子进程 `jcc tool call slash_call` 用同一文件系统实现写盘，因此跨进程投递给活会话，无需共享内存或新 IPC；
   4. `recall_map`：抽出 `RecallMapReader`（`mcp_tool_handlers`），宿主 handler 与 CLI 共用同一读取/格式化逻辑；CLI 用 `FileContextMapIndexStore(PhysicalFileSystem)` 按 `JCC_SESSION_ID` 直接读盘，token 上限同 `ContextMapRetrieval.MaxTokens`。
 - **权限**：`resources/guard/danger_commands.yml` 登记 `jcc` 为 safe（与 python/node 等开发工具一致），bash 危险命令分类不再因未知命令拦截；真正权限仍由 broker `CliHostToolAuthorization` 与宿主策略裁决。
-- **兼容/边界**：`dynamic_tools` YAML 通道由 `mcp` 改为 `cli`、`params` 必填、`gate` 禁止 `always`；旧运行期动态注入路径全部移除。`recall_map` 读盘依赖会话索引文件（`AppDataConstants` 同源）；`slash_call` 依赖活会话在回合末 `Drain`（进程退出后待执行项仍留盘，可由同一 `JCC_AGENT_CWD` 的后续活会话读走/清理）。
+- **兼容/边界**：`dynamic_tools` YAML 通道由 `mcp` 改为 `cli`、`params` 必填、`gate` 禁止 `always`；旧运行期动态注入路径全部移除。`recall_map` 读盘依赖会话索引文件（`AppDataConstants` 同源）；`slash_call` 依赖活会话在回合末 `Drain`（进程退出后待执行项仍留盘，可由同一 `JCC_AGENT_CWD` 的后续活会话读走；无人续用的孤儿文件由 24 小时 TTL 在后续入队或 Drain 时清扫）。
 
 ### D6 与既有机制的关系
 

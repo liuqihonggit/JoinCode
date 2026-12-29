@@ -180,7 +180,7 @@ def check_wiring(problems: list[str]) -> None:
     # 首轮基础工具仍只有 4 个，不把 97 个命令塞进 base.yaml
     base_text = read("resources/tools/base.yaml")
     if "slash_call" in base_text or "recall_map" in base_text:
-        problems.append("base.yaml 不得直接加入 slash_call/recall_map（应走开关门控动态暴露）")
+        problems.append("base.yaml 不得直接加入 slash_call/recall_map（动态工具只走聊天记录公告 + jcc tool call）")
 
     ctx_services = read("resources/composition/services/context.yaml")
     for typ in ["Core.Context.Compact.AiSlashInvokeQueue", "Core.Context.Compact.ContextMapFoldService",

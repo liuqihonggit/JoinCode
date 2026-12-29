@@ -24,6 +24,9 @@ public class DangerCommandDataTests {
         DangerCommandData.Default.Commands["rm"].Level.Should().Be(CommandDangerLevel.Execution);
         DangerCommandData.Default.Commands["ls"].Level.Should().Be(CommandDangerLevel.Safe);
         DangerCommandData.Default.Commands["robocopy"].Level.Should().Be(CommandDangerLevel.Execution);
+        DangerCommandData.Default.Commands.Should().ContainKey("jcc");
+        DangerCommandData.Default.Commands["jcc"].Level.Should().Be(CommandDangerLevel.Safe);
+        DangerCommandData.Default.Commands["jcc"].RiskType.Should().Be(CommandRisk.None);
     }
 
     [Fact]

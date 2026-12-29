@@ -150,7 +150,7 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
     /// <summary>
     /// 注入当前 agent 的 CLI 授权 broker 会话 — AsyncLocal 不能跨进程，令牌是唯一可验证载体。
     /// </summary>
-    private static void AppendCliAuthorizationEnvironment(Dictionary<string, string> env) {
+    private void AppendCliAuthorizationEnvironment(Dictionary<string, string> env) {
         var scope = SubAgentContext.Current;
         // DSG068：子代理的 CLI broker 会话必须显式拒绝 46 个 ctl 工具；主代理（scope 为空或非子代理）不扣。
         var deniedTools = scope is { IsSubAgent: true }
@@ -166,21 +166,26 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
         foreach (var pair in authorization)
             env[pair.Key] = pair.Value;
         env[CliAuthorizationEnvironment.SessionVariable] = sessionId.Value;
-        env[CliAuthorizationEnvironment.WorkspaceRootVariable] = Environment.CurrentDirectory;
+        env[CliAuthorizationEnvironment.WorkspaceRootVariable] = SubAgentContext.GetEffectiveCwd(_fs.GetCurrentDirectory());
         AppendAiContextMapEnvironment(env);
     }
 
     /// <summary>
     /// 把宿主当前生效的 AI 斜杠/上下文地图开关投影给子进程 CLI（含 /compaction 用户配置派生的模式），
-    /// 避免 CLI 子进程因未加载会话配置而误判“总开关未开启”。
+    /// 避免 CLI 子进程因未加载会话配置而误判“总开关未开启”。环境变量名从开关目录按枚举取，不写字面量。
     /// </summary>
     private static void AppendAiContextMapEnvironment(Dictionary<string, string> env) {
-        env["JCC_AI_SLASH_INVOKE"] = JccAiContextMapMode.AiSlashEnabled ? "1" : "0";
-        env["JCC_AI_SLASH_INVOKE_SHADOW"] = JccAiContextMapMode.AiSlashShadow ? "1" : "0";
-        env["JCC_AI_SLASH_INVOKE_COMPACT"] = JccAiContextMapMode.AiSlashCompactAllowed ? "1" : "0";
-        env["JCC_CONTEXT_MAP_FOLD"] = JccAiContextMapMode.MapFoldEnabled ? "1" : "0";
-        env["JCC_CONTEXT_MAP_FOLD_SHADOW"] = JccAiContextMapMode.MapFoldShadow ? "1" : "0";
-        env["JCC_CONTEXT_MAP_RETRIEVAL"] = JccAiContextMapMode.Retrieval ? "1" : "0";
+        SetProjectedFlag(env, JccFeatureFlag.AiSlashInvoke, JccAiContextMapMode.AiSlashEnabled);
+        SetProjectedFlag(env, JccFeatureFlag.AiSlashInvokeShadow, JccAiContextMapMode.AiSlashShadow);
+        SetProjectedFlag(env, JccFeatureFlag.AiSlashInvokeCompact, JccAiContextMapMode.AiSlashCompactAllowed);
+        SetProjectedFlag(env, JccFeatureFlag.ContextMapFold, JccAiContextMapMode.MapFoldEnabled);
+        SetProjectedFlag(env, JccFeatureFlag.ContextMapFoldShadow, JccAiContextMapMode.MapFoldShadow);
+        SetProjectedFlag(env, JccFeatureFlag.ContextMapRetrieval, JccAiContextMapMode.Retrieval);
+    }
+
+    private static void SetProjectedFlag(Dictionary<string, string> env, JccFeatureFlag flag, bool enabled) {
+        var definition = FeatureFlagCatalog.Default.Flags[flag.ToString()];
+        env[definition.Env] = enabled ? "1" : "0";
     }
 
     #endregion

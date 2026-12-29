@@ -24,6 +24,21 @@ public sealed class ShellCliAuthorizationEnvironmentTests {
             env.Should().ContainKey(CliAuthorizationEnvironment.TokenVariable);
             env[CliAuthorizationEnvironment.PipeVariable].Should().NotBeNullOrWhiteSpace();
             env[CliAuthorizationEnvironment.TokenVariable].Should().NotBeNullOrWhiteSpace();
+            env[CliAuthorizationEnvironment.SessionVariable].Should().Be("session-agent-shell");
+            env[CliAuthorizationEnvironment.WorkspaceRootVariable].Should().NotBeNullOrWhiteSpace();
+        }
+    }
+
+    [Fact]
+    public async Task GetEnvironmentOverrides_UsesEffectiveSessionCwdForWorkspaceRoot() {
+        var context = CreateContext(AgentId.From("agent-cwd"), ["read"]);
+        context.CwdOverride = "/test/effective-session-cwd";
+        await using var actuator = new CmdSystemActuator(new PhysicalFileSystem());
+
+        using (context.EnterScope()) {
+            var env = await actuator.GetEnvironmentOverridesAsync("echo hi");
+
+            env[CliAuthorizationEnvironment.WorkspaceRootVariable].Should().Be("/test/effective-session-cwd");
         }
     }
 

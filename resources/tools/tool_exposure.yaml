@@ -756,7 +756,7 @@ tools:
   web_to_markdown: { channel: cli, gate: [always] }
   web_search: { channel: cli, gate: [always] }
 
-# ③ 动态工具（宿主内核原生函数，不在 base.yaml / node.yaml 中，无 CLI 组可走 → 按门控进 tools 字段）
+# ③ 动态工具（宿主内核入口，不在 base.yaml / node.yaml 中，也无 CLI 组；永不进 tools 字段：门控打开时只追加聊天记录公告，模型用 jcc tool call <id> 调用）
 dynamic_tools:
   slash_call:
     channel: cli

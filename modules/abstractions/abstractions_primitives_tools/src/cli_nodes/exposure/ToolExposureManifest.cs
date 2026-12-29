@@ -45,12 +45,13 @@ public sealed record ProfileToolExposure(
     IReadOnlyDictionary<string, ToolExposure> Overrides);
 
 /// <summary>
-/// 工具暴露登记表 — 唯一真相源 <c>resources/tools/tool_exposure.yaml</c>（DSG068 → ADR 0266 schema v2）。
+/// 工具暴露登记表 — 唯一真相源 <c>resources/tools/tool_exposure.yaml</c>（DSG068 → ADR 0266 schema v3）。
 /// <para>
 /// 解析即校验（§3.1 fail-fast）：层级规则完整、<c>tools</c> / <c>dynamic_tools</c> 逐工具说明可解析
 /// （覆盖完整性、通道在 allowed 内、门控可组合且约束自洽）、override 可解析且值在 allowed 内、
-/// mcp 升级目标必须是二级 host 成员（门控 mcp 例外：门控打开才短暂进入模型工具面）、
-/// cli_groups 必须是 cli_groups.yaml 已声明的组、mcp_serve 只能是 all/model；未知键与错误类型一律报错。
+/// 常驻 mcp 升级目标必须是二级 host 成员、门控工具（<c>gate != always</c>）必须是 cli 通道且带 summary
+/// （静态面只放常驻工具，门控工具由聊天记录追加公告送达）、cli_groups 必须是 cli_groups.yaml 已声明的组、
+/// mcp_serve 只能是 all/model；未知键与错误类型一律报错。
 /// </para>
 /// </summary>
 public sealed class ToolExposureManifest {
@@ -109,8 +110,8 @@ public sealed class ToolExposureManifest {
         EnsureExactKeys(root, source, "根节点",
             ["schema_version", "tiers", "tools", "dynamic_tools", "profiles", "mcp_serve"],
             optional: ["tools", "dynamic_tools"]);
-        if (!TryGetScalar(root, "schema_version", out var schema) || schema != "2")
-            throw new InvalidOperationException($"工具暴露策略 '{source}' 必须声明 schema_version: 2");
+        if (!TryGetScalar(root, "schema_version", out var schema) || schema != "3")
+            throw new InvalidOperationException($"工具暴露策略 '{source}' 必须声明 schema_version: 3");
 
         var index = CliGroupIndex.LoadDefault();
         var baseRegistry = BaseToolRegistry.LoadDefault();
@@ -121,7 +122,7 @@ public sealed class ToolExposureManifest {
             ? ParseTools(root, source, toolInfo, tiers)
             : s_emptyTools;
         var dynamicTools = ParseDynamicTools(root, source, toolInfo);
-        var profiles = ParseProfiles(root, source, groupById, toolInfo, tiers);
+        var profiles = ParseProfiles(root, source, groupById, toolInfo, tiers, tools);
         var mcpServe = ParseMcpServe(root, source);
         return new ToolExposureManifest(source, tiers, tools, dynamicTools, profiles, mcpServe);
     }
@@ -170,20 +171,40 @@ public sealed class ToolExposureManifest {
                 throw new InvalidOperationException($"工具暴露策略 '{source}' tools 含未知工具 id '{id}'");
             if (valueNode is not YamlMappingNode map)
                 throw new InvalidOperationException($"工具暴露策略 '{source}' tools.{id} 必须是 mapping");
-            EnsureExactKeys(map, source, $"tools.{id}", ["channel", "gate", "window_seconds"], optional: ["window_seconds"]);
+            EnsureExactKeys(map, source, $"tools.{id}", ["channel", "gate", "window_seconds", "summary"],
+                optional: ["window_seconds", "summary"]);
 
             var channel = ParseExposure(RequireScalar(map, "channel", source, $"tools.{id}"), source, $"tools.{id}.channel");
             var gate = ParseGate(RequireSequence(map, "gate", source, $"tools.{id}"), source, $"tools.{id}.gate");
             var windowSeconds = ParseWindowSeconds(map, source, $"tools.{id}", gate);
+            var hasSummary = map.Children.TryGetValue(new YamlScalarNode("summary"), out var summaryNode);
+            string? summary = null;
+            if (hasSummary) {
+                if (summaryNode is not YamlScalarNode { Value: not null } summaryScalar || string.IsNullOrWhiteSpace(summaryScalar.Value))
+                    throw new InvalidOperationException($"工具暴露策略 '{source}' tools.{id}.summary 必须是非空字符串");
+                summary = summaryScalar.Value.Trim();
+            }
 
             var rule = tiers[info.Tier];
             if (!rule.Allowed.Contains(channel))
                 throw new InvalidOperationException(
                     $"工具暴露策略 '{source}' tools.{id}.channel={ToYaml(channel)} 不在 tier={ToYaml(info.Tier)}.allowed 内");
-            if (channel == ToolExposure.Mcp && info.Tier == ToolTier.Secondary && !info.IsHost && gate == ToolExposureGate.Always)
-                throw new InvalidOperationException(
-                    $"工具暴露策略 '{source}' tools.{id} 不能常驻升 mcp：二级只有 mode: host 的成员可常驻；门控工具（gate 非 always）可按需升 mcp");
-            if (!result.TryAdd(id, new ToolExposureSpec(id, channel, gate, windowSeconds)))
+            if (gate == ToolExposureGate.Always) {
+                if (summary is not null)
+                    throw new InvalidOperationException(
+                        $"工具暴露策略 '{source}' tools.{id} 为常驻工具，不得写 summary（summary 只用于门控工具的追加公告）");
+                if (channel == ToolExposure.Mcp && info.Tier == ToolTier.Secondary && !info.IsHost)
+                    throw new InvalidOperationException(
+                        $"工具暴露策略 '{source}' tools.{id} 不能常驻升 mcp：二级只有 mode: host 的成员可常驻");
+            } else {
+                if (channel != ToolExposure.Cli)
+                    throw new InvalidOperationException(
+                        $"工具暴露策略 '{source}' tools.{id} 是门控工具（gate != always），channel 只能是 cli：静态 tool 面不收门控工具，条件暴露走聊天记录追加公告（jcc tool call 调用）");
+                if (summary is null)
+                    throw new InvalidOperationException(
+                        $"工具暴露策略 '{source}' tools.{id} 是门控工具，必须写 summary（追加公告的一句话说明）");
+            }
+            if (!result.TryAdd(id, new ToolExposureSpec(id, channel, gate, windowSeconds, summary)))
                 throw new InvalidOperationException($"工具暴露策略 '{source}' tools 重复键 '{id}'");
         }
 
@@ -237,7 +258,8 @@ public sealed class ToolExposureManifest {
         string source,
         IReadOnlyDictionary<string, CliGroupEntry> groupById,
         IReadOnlyDictionary<string, ToolTierInfo> toolInfo,
-        IReadOnlyDictionary<ToolTier, ToolTierRule> tiers) {
+        IReadOnlyDictionary<ToolTier, ToolTierRule> tiers,
+        IReadOnlyDictionary<string, ToolExposureSpec> tools) {
         var profilesNode = RequireMapping(root, "profiles", source, "根节点");
         if (profilesNode.Children.Count == 0)
             throw new InvalidOperationException($"工具暴露策略 '{source}' profiles 不能为空");
@@ -254,7 +276,7 @@ public sealed class ToolExposureManifest {
             var (cliGroupsAll, cliGroups) = ParseCliGroups(firstPrompt, source, $"profiles.{profileName}.first_prompt", groupById);
 
             var overridesNode = RequireMapping(profileMap, "overrides", source, $"profiles.{profileName}");
-            var overrides = ParseOverrides(overridesNode, source, $"profiles.{profileName}.overrides", groupById, toolInfo, tiers);
+            var overrides = ParseOverrides(overridesNode, source, $"profiles.{profileName}.overrides", groupById, toolInfo, tiers, tools);
 
             if (!result.TryAdd(profileName, new ProfileToolExposure(cliGroupsAll, cliGroups, overrides)))
                 throw new InvalidOperationException($"工具暴露策略 '{source}' profiles 存在重复 profile '{profileName}'");
@@ -298,13 +320,17 @@ public sealed class ToolExposureManifest {
         string context,
         IReadOnlyDictionary<string, CliGroupEntry> groupById,
         IReadOnlyDictionary<string, ToolTierInfo> toolInfo,
-        IReadOnlyDictionary<ToolTier, ToolTierRule> tiers) {
+        IReadOnlyDictionary<ToolTier, ToolTierRule> tiers,
+        IReadOnlyDictionary<string, ToolExposureSpec> tools) {
         var result = new Dictionary<string, ToolExposure>(StringComparer.Ordinal);
         foreach (var (keyNode, valueNode) in overridesNode.Children) {
             var key = RequireKeyScalar(keyNode, source, context);
             if (valueNode is not YamlScalarNode valueScalar)
                 throw new InvalidOperationException($"工具暴露策略 '{source}' {context}.{key} 必须是 mcp 或 cli");
             var exposure = ParseExposure(valueScalar.Value ?? "", source, $"{context}.{key}");
+            if (tools.TryGetValue(key, out var spec) && spec.Delivery == ToolExposureDelivery.HistoryAppend)
+                throw new InvalidOperationException(
+                    $"工具暴露策略 '{source}' {context}.{key} 是门控工具，静态面不收（走聊天记录追加公告），不可被 override");
 
             ToolTier tier;
             bool isHost;

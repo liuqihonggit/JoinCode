@@ -8,7 +8,7 @@ namespace JoinCode.Abstractions.Tools;
 /// <param name="Exposure">生效暴露通道。</param>
 public sealed record EffectiveTool(string Id, string Name, string Summary, ToolTier Tier, ToolExposure Exposure);
 
-/// <summary>生效 CLI 组 — 首轮提示词要展示的 exe 目录项（只含仍走 cli 的工具）。</summary>
+/// <summary>生效 CLI 组 — 首轮提示词要展示的 exe 目录项（只含仍走 cli 的常驻工具）。</summary>
 /// <param name="Id">组 id。</param>
 /// <param name="Exe">可执行文件名（不含 .exe）。</param>
 /// <param name="Blurb">一句话用途。</param>
@@ -16,26 +16,24 @@ public sealed record EffectiveTool(string Id, string Name, string Summary, ToolT
 /// <param name="IsolatedCount">不经宿主的工具数 = local + delegate（升级只发生在 host，隔离数不变）。</param>
 public sealed record EffectiveCliGroup(string Id, string Exe, string Blurb, IReadOnlyList<string> ToolIds, int IsolatedCount);
 
-/// <summary>工具暴露解析选项（ADR 0266）— 测试/探针可注入运行期信号与门控开关；null 字段取进程开关与实时信号。</summary>
+/// <summary>工具暴露解析选项（ADR 0266）— 测试/探针可注入信号与总开关；null 字段取进程开关与实时信号。</summary>
 public sealed record ToolExposureResolveOptions {
-    /// <summary>门控运行期信号；null 时用 <see cref="ToolExposureRuntime.Capture"/> 抓取实时信号。</summary>
+    /// <summary>门控运行期信号（只用于 <c>dynamic_tools</c> 求值）；null 时用 <see cref="ToolExposureRuntime.Capture"/> 抓取实时信号。</summary>
     public ToolExposureSignal? Signal { get; init; }
 
-    /// <summary>逐工具门控总开关；null 时读 <see cref="JccFeatureFlag.ToolExposureGate"/>。</summary>
+    /// <summary>门控总开关；null 时读 <see cref="JccFeatureFlag.ToolExposureGate"/>。</summary>
     public bool? GateEnabled { get; init; }
-
-    /// <summary>报错条件子开关；null 时读 <see cref="JccFeatureFlag.ToolExposureGateOnError"/>。</summary>
-    public bool? GateOnError { get; init; }
-
-    /// <summary>时间窗口条件子开关；null 时读 <see cref="JccFeatureFlag.ToolExposureGateTimeWindow"/>。</summary>
-    public bool? GateTimeWindow { get; init; }
 }
 
 /// <summary>
 /// DSG068 → ADR 0266 唯一运行时解析器：把 <c>tool_exposure.yaml</c>（层级规则 + 逐工具通道与门控 +
-/// 动态工具 + profile 差异）+ <c>base.yaml</c> + <c>cli_groups.yaml</c> + 运行期门控信号
-/// 合成为四个消费方共用的 <see cref="Mcp"/> / <see cref="CliGroups"/> / <see cref="McpServe"/> /
-/// <see cref="InvocationHint"/>。消费方不得自行推导。
+/// 动态工具 + profile 差异）+ <c>base.yaml</c> + <c>cli_groups.yaml</c> 合成为四个消费方共用的
+/// <see cref="Mcp"/> / <see cref="CliGroups"/> / <see cref="McpServe"/> / <see cref="InvocationHint"/>。消费方不得自行推导。
+/// <para>
+/// 前缀稳定不变量：静态工具面只收 <c>gate: [always]</c> 的工具；门控工具（<c>gate != always</c>）
+/// 恒不进 <see cref="Mcp"/> 也不进 <see cref="CliGroups"/>，与运行期信号无关 — 它们由
+/// <see cref="ToolExposureAnnouncer"/> 在门控打开时追加进聊天记录，故 tools 字段与系统提示词逐请求稳定。
+/// </para>
 /// </summary>
 public sealed class EffectiveTools {
     private static readonly int s_defaultGateWindowSeconds = FeatureFlagCatalog.GetInt("ToolExposure.GateWindowSeconds");
@@ -114,7 +112,7 @@ public sealed class EffectiveTools {
     /// 是否启用 overrides 与 first_prompt.cli_groups；null 时读开关
     /// <c>JCC_TOOL_EXPOSURE_OVERRIDE</c>（DSG068 D7）。
     /// </param>
-    /// <param name="options">门控信号与开关注入（ADR 0266）；null 时读进程开关与实时信号。</param>
+    /// <param name="options">门控总开关与动态工具信号注入（ADR 0266）；null 时读进程开关与实时信号。</param>
     /// <returns>生效工具视图。</returns>
     public static EffectiveTools Resolve(
         ToolExposureManifest manifest,
@@ -130,8 +128,6 @@ public sealed class EffectiveTools {
 
         var useOverrides = overrideEnabled ?? FeatureFlagCatalog.GetBool(JccFeatureFlag.ToolExposureOverride);
         var useGates = options?.GateEnabled ?? FeatureFlagCatalog.GetBool(JccFeatureFlag.ToolExposureGate);
-        var gateOnError = options?.GateOnError ?? FeatureFlagCatalog.GetBool(JccFeatureFlag.ToolExposureGateOnError);
-        var gateTimeWindow = options?.GateTimeWindow ?? FeatureFlagCatalog.GetBool(JccFeatureFlag.ToolExposureGateTimeWindow);
         var signal = options?.Signal ?? ToolExposureRuntime.Capture();
         var index = CliGroupIndex.LoadDefault();
         var baseRegistry = BaseToolRegistry.LoadDefault();
@@ -140,20 +136,21 @@ public sealed class EffectiveTools {
             ? null
             : enabledGroups.ToHashSet(StringComparer.Ordinal);
 
-        // 1) 每个工具先取通道：门控开且有逐工具表 → 表内 channel（门控未开则整条隐藏）；否则 tier 默认。
+        // 1) 每个工具先取通道：门控开且有逐工具表 → 表内 channel（gate != always 恒隐藏，与信号无关；
+        //    条件暴露走 ToolExposureAnnouncer 的聊天记录追加公告）；否则 tier 默认。
         var exposureByTool = new Dictionary<string, ToolExposure>(StringComparer.Ordinal);
         var groupOfTool = new Dictionary<string, string>(StringComparer.Ordinal);
         var hiddenByGate = new HashSet<string>(StringComparer.Ordinal);
         foreach (var tool in baseRegistry.All)
-            exposureByTool[tool.Id] = ResolveChannel(tool.Id, ToolTier.Primary, manifest, useGates, signal, gateOnError, gateTimeWindow, hiddenByGate);
+            exposureByTool[tool.Id] = ResolveChannel(tool.Id, ToolTier.Primary, manifest, useGates, hiddenByGate);
         foreach (var group in index.Groups) {
             foreach (var id in group.ToolIds) {
-                exposureByTool[id] = ResolveChannel(id, group.Tier, manifest, useGates, signal, gateOnError, gateTimeWindow, hiddenByGate);
+                exposureByTool[id] = ResolveChannel(id, group.Tier, manifest, useGates, hiddenByGate);
                 groupOfTool[id] = group.Id;
             }
         }
 
-        // 2) 再叠加 profile overrides（组级只升 host 成员）。
+        // 2) 再叠加 profile overrides（组级只升 host 成员；门控工具已在解析期禁止 override）。
         if (useOverrides) {
             var groupById = index.Groups.ToDictionary(group => group.Id, StringComparer.Ordinal);
             foreach (var (key, value) in profile.Overrides) {
@@ -172,7 +169,7 @@ public sealed class EffectiveTools {
             }
         }
 
-        // 3) Mcp：一级按 base.yaml 顺序在前，其余按 cli_groups 组序 + node 工具序；门控隐藏的整条不出现。
+        // 3) Mcp：一级按 base.yaml 顺序在前，其余按 cli_groups 组序 + node 工具序；门控工具整条不出现。
         var mcp = new List<EffectiveTool>();
         foreach (var tool in baseRegistry.All) {
             if (!hiddenByGate.Contains(tool.Id) && exposureByTool[tool.Id] == ToolExposure.Mcp)
@@ -185,11 +182,12 @@ public sealed class EffectiveTools {
             }
         }
 
-        // 4) 动态工具（ADR 0266）：manifest.DynamicTools 按门控评估（slash_call / recall_map 由此 YAML 化）；
-        //    门控总开关关闭走 DSG068/DSG084 遗留硬编码分支，保证回退逐字节一致。
+        // 4) 动态工具（ADR 0266）：内核原生函数（slash_call / recall_map）没有 CLI 组，
+        //    仍按门控进 tools 字段；门控总开关关闭走 DSG068/DSG084 遗留硬编码分支，保证回退逐字节一致。
         if (useGates) {
             foreach (var dynamicTool in manifest.DynamicTools) {
-                if (!EvaluateGate(dynamicTool, signal, gateOnError, gateTimeWindow, s_defaultGateWindowSeconds))
+                if (!ToolExposureGateEvaluator.Evaluate(dynamicTool, signal,
+                        gateOnError: true, gateTimeWindow: true, s_defaultGateWindowSeconds))
                     continue;
                 mcp.Add(new EffectiveTool(dynamicTool.Id, dynamicTool.Id, dynamicTool.Summary ?? string.Empty,
                     ToolTier.Secondary, dynamicTool.Channel));
@@ -221,84 +219,20 @@ public sealed class EffectiveTools {
             manifest.McpServe);
     }
 
-    /// <summary>解析单个工具的通道，并在门控未开时记入隐藏集合（ADR 0266）。</summary>
+    /// <summary>解析单个工具的通道；门控工具（<c>gate != always</c>）恒记入隐藏集合 — 静态面只留常驻工具。</summary>
     private static ToolExposure ResolveChannel(
         string toolId,
         ToolTier tier,
         ToolExposureManifest manifest,
         bool useGates,
-        ToolExposureSignal signal,
-        bool gateOnError,
-        bool gateTimeWindow,
         HashSet<string> hiddenByGate) {
         if (useGates && manifest.Tools.TryGetValue(toolId, out var spec)) {
-            if (!EvaluateGate(spec, signal, gateOnError, gateTimeWindow, s_defaultGateWindowSeconds)) {
+            if (spec.Delivery == ToolExposureDelivery.HistoryAppend)
                 hiddenByGate.Add(toolId);
-            }
             return spec.Channel;
         }
         return manifest.Tiers[tier].Exposure;
     }
-
-    /// <summary>
-    /// 判定单个工具的暴露门控是否打开（ADR 0266）— 组合门控解释为「同时满足」。
-    /// <list type="bullet">
-    /// <item><c>OnError</c>：子开关关闭或错误信号未置位（或无失败时刻）→ 关闭。</item>
-    /// <item><c>OnContextMapPointer</c> / <c>OnAiSlashEnabled</c>：对应运行期条件不满足 → 关闭。</item>
-    /// <item><c>WithinTimeWindow</c>：子开关打开时，窗口起点取触发门控的事件时刻（多个取最新；无触发门控取进程起点），
-    /// 超过 <see cref="ToolExposureSpec.WindowSeconds"/>（缺省 <paramref name="defaultWindowSeconds"/>）→ 关闭。</item>
-    /// </list>
-    /// </summary>
-    /// <param name="spec">工具暴露说明。</param>
-    /// <param name="signal">运行期信号快照。</param>
-    /// <param name="gateOnError">报错条件子开关是否打开。</param>
-    /// <param name="gateTimeWindow">时间窗口条件子开关是否打开。</param>
-    /// <param name="defaultWindowSeconds">未声明 window_seconds 时的默认窗口秒数。</param>
-    /// <returns>门控打开返回 true。</returns>
-    internal static bool EvaluateGate(
-        ToolExposureSpec spec,
-        ToolExposureSignal signal,
-        bool gateOnError,
-        bool gateTimeWindow,
-        int defaultWindowSeconds) {
-        var gate = spec.Gate;
-        if (gate == ToolExposureGate.Always)
-            return true;
-
-        if ((gate & ToolExposureGate.OnError) != 0) {
-            if (!gateOnError || !signal.ErrorActive || signal.LastErrorAt is null)
-                return false;
-        }
-        if ((gate & ToolExposureGate.OnContextMapPointer) != 0 && !signal.PointerInjected)
-            return false;
-        if ((gate & ToolExposureGate.OnAiSlashEnabled) != 0 && !signal.AiSlashEnabled)
-            return false;
-
-        if (gateTimeWindow && (gate & ToolExposureGate.WithinTimeWindow) != 0) {
-            var anchor = ResolveGateAnchor(gate, signal);
-            if (anchor is null)
-                return false;
-            var windowSeconds = spec.WindowSeconds ?? defaultWindowSeconds;
-            if (signal.Now - anchor.Value > TimeSpan.FromSeconds(windowSeconds))
-                return false;
-        }
-        return true;
-    }
-
-    /// <summary>窗口起点 — 取门控内各触发条件事件时刻的最新值；无触发条件时取进程起点。</summary>
-    private static DateTimeOffset? ResolveGateAnchor(ToolExposureGate gate, ToolExposureSignal signal) {
-        DateTimeOffset? anchor = null;
-        if ((gate & ToolExposureGate.OnError) != 0)
-            anchor = Latest(anchor, signal.LastErrorAt);
-        if ((gate & ToolExposureGate.OnContextMapPointer) != 0)
-            anchor = Latest(anchor, signal.PointerInjectedAt ?? signal.Epoch);
-        if ((gate & ToolExposureGate.OnAiSlashEnabled) != 0)
-            anchor = Latest(anchor, signal.Epoch);
-        return anchor ?? signal.Epoch;
-    }
-
-    private static DateTimeOffset? Latest(DateTimeOffset? current, DateTimeOffset? candidate) =>
-        candidate is null ? current : current is null || candidate > current ? candidate : current;
 
     /// <summary>DSG068/DSG084 遗留动态入口（仅门控总开关关闭时生效）— 回退路径与 ADR 0266 之前逐字节一致。</summary>
     private static void AddLegacyDynamicTools(List<EffectiveTool> mcp) {
@@ -314,10 +248,10 @@ public sealed class EffectiveTools {
         }
     }
 
-    /// <summary>进入首轮模型 tools 字段的工具（默认恰 4 个一级工具，按 base.yaml 顺序）。</summary>
+    /// <summary>进入首轮模型 tools 字段的工具（默认恰 4 个一级工具，按 base.yaml 顺序；门控工具不在此列）。</summary>
     public IReadOnlyList<EffectiveTool> Mcp => _mcp;
 
-    /// <summary>仍在 CLI 通道的组（只含 cli 工具；空组不出现）。</summary>
+    /// <summary>仍在 CLI 通道的组（只含常驻 cli 工具；空组不出现）。</summary>
     public IReadOnlyList<EffectiveCliGroup> CliGroups => _cliGroups;
 
     /// <summary>jcc 作为 MCP 服务端时 tools/list 的口径（与模型 tools 字段解耦）。</summary>

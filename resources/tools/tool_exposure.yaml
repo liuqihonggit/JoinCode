@@ -1,18 +1,24 @@
-# jcc 工具暴露登记表 — 唯一真相源（DSG068 → ADR 0266）
+# jcc 工具暴露登记表 — 唯一真相源（DSG068 → ADR 0266 schema v3）
 # 消费方: EffectiveTools → provider tools 字段 / ToolsSection / JccMcpServer tools/list / 控制提示词通道
+#         ToolExposureAnnouncer → QueryEngine 聊天记录追加公告（门控工具）
 # 纪律: 代码不硬编码工具名、组名、「谁能升 mcp」「何时暴露」；改这里 + 跑 ToolExposureContractTests 即可。
 #
-# 三层枚举（ADR 0266）:
-#   ToolTier         层级: primary / secondary / plugin
-#   ToolExposure     通道（怎么调）: mcp = 原生 tools 字段 | cli = jcc tool call 按需发现
-#   ToolExposureGate 门控（何时可调，可组合 [Flags]，解释为「同时满足」）:
+# 四层枚举（ADR 0266）:
+#   ToolTier             层级: primary / secondary / plugin
+#   ToolExposure         通道（怎么调）: mcp = 原生 tools 字段 | cli = jcc tool call 按需调用
+#   ToolExposureGate     门控（何时可调，可组合 [Flags]，解释为「同时满足」）:
 #     always                  常驻（不可与其他门控组合）
-#     on_error                报错后才暴露给 AI 调用：最近一次工具调用失败时出现，下一次成功调用收回
-#     within_time_window      仅在一定时间窗口内可调用（需窗口秒数；缺省用参数 ToolExposure.GateWindowSeconds=600）
+#     on_error                报错后才暴露给 AI 调用：最近一次工具调用失败时触发，成功调用清除错误信号
+#     within_time_window      仅在一定时间窗口内可调用（窗口秒数缺省用参数 ToolExposure.GateWindowSeconds=600）
 #     on_context_map_pointer  上下文地图检索开启且已注入 map 指针后（recall_map）
 #     on_ai_slash_enabled     AI 主动斜杠入口开启时（slash_call）
 #   组合示例: gate: [on_error, within_time_window] = 报错后才暴露，且只在触发后的时间窗口内可调用
-schema_version: 2
+#   ToolExposureDelivery 送达方式（由门控派生，不写进 YAML）:
+#     always              → 静态工具面（tools 字段 / 首轮 CLI 目录），逐会话稳定、不随信号变化
+#     gate != always      → 聊天记录追加公告（append-only）：门控打开时 QueryEngine 追加一条 <tool-exposure> 消息，
+#                           工具必须 channel: cli + 写 summary；模型用 bash 执行 jcc tool call <组> <id> 调用。
+#                           不变量：tools 字段与系统提示词永不因门控变化 → 前缀缓存逐请求稳定。
+schema_version: 3
 
 # ① 层级规则：默认通道 + 允许取值范围
 tiers:
@@ -21,13 +27,13 @@ tiers:
     allowed: [mcp]         # 固定，不可覆盖
   secondary:
     exposure: cli          # 二级：jcc 内建 CLI 工具（含控制类）
-    allowed: [cli, mcp]    # 允许按 profile override 升 mcp（常驻仅 mode: host；门控工具可按需升 mcp）
+    allowed: [cli, mcp]    # 允许按 profile override 升 mcp（仅 mode: host 成员可升；门控工具必须 cli）
   plugin:
     exposure: cli          # 三级：独立插件 exe（delegate）
     allowed: [cli]         # 插件 exe 不在宿主内核里 → 不允许升 mcp
 
 # ② 逐工具暴露说明：674 个工具（4 一级 + 670 CLI）逐一登记，一个不漏（ToolExposureContractTests 锁覆盖）
-#    格式: <id>: { channel: mcp|cli, gate: [<门控>...], window_seconds: <可选正整数> }
+#    格式: <id>: { channel: mcp|cli, gate: [<门控>...], window_seconds: <可选正整数>, summary: "<门控工具必填>" }
 tools:
   # ── primary · 基础工具（base.yaml，4 个）──
   read: { channel: mcp, gate: [always] }
@@ -699,11 +705,12 @@ tools:
   memory_meta_write: { channel: cli, gate: [always] }
   memory_topic_write: { channel: cli, gate: [always] }
   memory_topic_archive: { channel: cli, gate: [always] }
-  # 报错门控：仅工具执行失败后暴露为原生工具，默认窗口 600 秒（ToolExposure.GateWindowSeconds）内可调用
-  diagnose_error: { channel: mcp, gate: [on_error, within_time_window] }
-  fix_shell_error: { channel: mcp, gate: [on_error, within_time_window] }
-  fix_file_error: { channel: mcp, gate: [on_error, within_time_window] }
-  fix_merge_conflict: { channel: mcp, gate: [on_error, within_time_window] }
+  # 报错门控（追加公告送达）：静态面不可见；报错后在默认 600 秒窗口内由聊天记录追加 <tool-exposure> 公告，
+  # 模型用 bash 执行 jcc tool call system <id> 调用。summary 必填（公告正文一句话说明）。
+  diagnose_error: { channel: cli, gate: [on_error, within_time_window], summary: "分析工具执行失败的错误信息，提供诊断和修复建议" }
+  fix_shell_error: { channel: cli, gate: [on_error, within_time_window], summary: "分析 Shell 命令执行失败原因，提供替代命令建议" }
+  fix_file_error: { channel: cli, gate: [on_error, within_time_window], summary: "分析文件操作失败原因，提供修复路径建议" }
+  fix_merge_conflict: { channel: cli, gate: [on_error, within_time_window], summary: "分析 worktree 合并失败原因，检测遗留冲突标记和分支冲突，提供修复建议" }
 
   # ── secondary · tools（18 个）──
   test_tool: { channel: cli, gate: [always] }
@@ -732,7 +739,7 @@ tools:
   web_to_markdown: { channel: cli, gate: [always] }
   web_search: { channel: cli, gate: [always] }
 
-# ③ 动态工具（宿主内核按门控注入，不在 base.yaml / node.yaml 中）
+# ③ 动态工具（宿主内核原生函数，不在 base.yaml / node.yaml 中，无 CLI 组可走 → 按门控进 tools 字段）
 dynamic_tools:
   slash_call:
     channel: mcp

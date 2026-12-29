@@ -200,11 +200,21 @@ public sealed class ToolExposureContractTests {
         var read = manifest.Tools["read"];
         Assert.Equal(ToolExposure.Mcp, read.Channel);
         Assert.Equal(ToolExposureGate.Always, read.Gate);
+        Assert.Null(read.Summary);
+        Assert.Equal(ToolExposureDelivery.StaticSurface, read.Delivery);
         var diagnose = manifest.Tools["diagnose_error"];
-        Assert.Equal(ToolExposure.Mcp, diagnose.Channel);
+        Assert.Equal(ToolExposure.Cli, diagnose.Channel); // 门控工具必须 cli：静态面不收，走聊天记录追加公告
         Assert.Equal(ToolExposureGate.OnError | ToolExposureGate.WithinTimeWindow, diagnose.Gate);
         Assert.Null(diagnose.WindowSeconds); // 缺省走参数 ToolExposure.GateWindowSeconds
+        Assert.False(string.IsNullOrWhiteSpace(diagnose.Summary));
+        Assert.Equal(ToolExposureDelivery.HistoryAppend, diagnose.Delivery);
         Assert.All(manifest.Tools.Values, spec => Assert.NotEqual(ToolExposureGate.None, spec.Gate));
+        // 门控工具静态面不可见：只出现在 tools 表，不出现在任何 CLI 组解析结果里
+        var effective = EffectiveTools.Resolve("base");
+        var system = Assert.Single(effective.CliGroups, group => group.Id == "system");
+        Assert.Equal(75, system.ToolIds.Count);
+        Assert.All(manifest.Tools.Values.Where(spec => spec.Delivery == ToolExposureDelivery.HistoryAppend),
+            spec => Assert.DoesNotContain(spec.Id, system.ToolIds));
     }
 
     [Fact]
@@ -215,8 +225,8 @@ public sealed class ToolExposureContractTests {
         // always 不可与 on_error 组合
         Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
             ReplaceOrThrow(manifestText,
-                "diagnose_error: { channel: mcp, gate: [on_error, within_time_window] }",
-                "diagnose_error: { channel: mcp, gate: [always, on_error] }"), "<inline>"));
+                "diagnose_error: { channel: cli, gate: [on_error, within_time_window]",
+                "diagnose_error: { channel: cli, gate: [always, on_error]"), "<inline>"));
         // 未声明 within_time_window 不得写 window_seconds
         Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
             ReplaceOrThrow(manifestText,
@@ -225,13 +235,31 @@ public sealed class ToolExposureContractTests {
         // window_seconds 必须正整数
         Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
             ReplaceOrThrow(manifestText,
-                "diagnose_error: { channel: mcp, gate: [on_error, within_time_window] }",
-                "diagnose_error: { channel: mcp, gate: [on_error, within_time_window], window_seconds: 0 }"), "<inline>"));
-        // 常驻 mcp 仍只允许 mode: host；门控 mcp 例外
+                "diagnose_error: { channel: cli, gate: [on_error, within_time_window]",
+                "diagnose_error: { channel: cli, gate: [on_error, within_time_window], window_seconds: 0"), "<inline>"));
+        // 门控工具必须 cli（静态面不收门控工具）
+        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
+            ReplaceOrThrow(manifestText,
+                "diagnose_error: { channel: cli, gate: [on_error, within_time_window]",
+                "diagnose_error: { channel: mcp, gate: [on_error, within_time_window]"), "<inline>"));
+        // 门控工具必须写 summary（追加公告正文）
+        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
+            ReplaceOrThrow(manifestText,
+                "  diagnose_error: { channel: cli, gate: [on_error, within_time_window], summary: \"分析工具执行失败的错误信息，提供诊断和修复建议\" }\n",
+                "  diagnose_error: { channel: cli, gate: [on_error, within_time_window] }\n"), "<inline>"));
+        // 常驻工具不得写 summary
+        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
+            ReplaceOrThrow(manifestText,
+                "read: { channel: mcp, gate: [always] }",
+                "read: { channel: mcp, gate: [always], summary: \"常驻工具不写\" }"), "<inline>"));
+        // 常驻 mcp 仍只允许 mode: host
         Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
             ReplaceOrThrow(manifestText,
                 "get_plan_status: { channel: cli, gate: [always] }",
                 "get_plan_status: { channel: mcp, gate: [always] }"), "<inline>"));
+        // 门控工具不可被 profile override（静态面不收）
+        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
+            ReplaceOrThrow(manifestText, "overrides: {}", "overrides: {diagnose_error: cli}"), "<inline>"));
         // 逐工具表缺一个工具 = 覆盖不完整
         Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
             ReplaceOrThrow(manifestText, "  read: { channel: mcp, gate: [always] }\n", ""), "<inline>"));
@@ -244,7 +272,9 @@ public sealed class ToolExposureContractTests {
             ReplaceOrThrow(manifestText, "  slash_call:\n    channel: mcp", "  slash_call:\n    channel: cli"), "<inline>"));
         // 旧 schema_version 必须被拒绝
         Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
-            ReplaceOrThrow(manifestText, "schema_version: 2", "schema_version: 1"), "<inline>"));
+            ReplaceOrThrow(manifestText, "schema_version: 3", "schema_version: 2"), "<inline>"));
+        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
+            ReplaceOrThrow(manifestText, "schema_version: 3", "schema_version: 1"), "<inline>"));
     }
 
     private static string ReplaceOrThrow(string text, string oldValue, string newValue) {
@@ -253,7 +283,7 @@ public sealed class ToolExposureContractTests {
     }
 
     private static string MinimalManifest(string overrides) => """
-        schema_version: 2
+        schema_version: 3
         tiers:
           primary:
             exposure: mcp

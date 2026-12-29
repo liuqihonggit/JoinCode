@@ -330,6 +330,8 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         }
         // 感知阶段 — 有界收集后台/远程/钩子/系统事件；失败降级，不阻塞循环。
         await InjectPerceptionAsync(perception, context, cancellationToken).ConfigureAwait(false);
+        // 工具暴露追加公告 — 门控工具（gate != always）只在聊天记录里送达，不改 tools 字段/系统提示词。
+        InjectToolExposureAnnouncements(context);
         loopState.Transit(QueryLoopOperation.PerceptionCompleted);
         context.HasEmittedStreamContent = false;
         return false;
@@ -654,6 +656,45 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         } catch (Exception ex) {
             Diag.WriteLine($"[PERCEPTION] 注入失败已跳过: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// 工具暴露追加公告 — 门控工具（gate != always）由聊天记录送达（ADR 0266）：不改 tools 字段、
+    /// 不改系统提示词；门控打开且该触发锚点尚未公告过时，向聊天记录追加一条 user 消息
+    /// （append-only，随历史持久化；已公告的锚点靠 <c>jcc-tool-exposure</c> 令牌去重）。
+    /// </summary>
+    /// <param name="context">查询上下文。</param>
+    private static void InjectToolExposureAnnouncements(QueryMiddlewareContext context) {
+        if (!JccFeatureFlags.ToolExposureGateEnabled)
+            return;
+        try {
+            var open = ToolExposureAnnouncer.Poll(ToolExposureRuntime.Capture());
+            if (open.Count == 0)
+                return;
+            var fresh = new List<ToolExposureAnnouncement>(open.Count);
+            foreach (var announcement in open) {
+                if (!HistoryContainsMarker(context.ChatHistory, ToolExposureAnnouncer.MarkerToken(announcement)))
+                    fresh.Add(announcement);
+            }
+            if (fresh.Count == 0)
+                return;
+            context.ChatHistory.AddUserMessage(ToolExposureAnnouncer.Render(fresh));
+            Diag.WriteLine($"[TOOL-EXPOSURE] announce count={fresh.Count} tools={string.Join(",", fresh.Select(static item => item.ToolId))}");
+        } catch (Exception ex) {
+            Diag.WriteLine($"[TOOL-EXPOSURE] 公告追加失败已跳过: {ex.Message}");
+        }
+    }
+
+    /// <summary>聊天记录里是否已含某条公告令牌 — 同一触发锚点只公告一次（续写追加，不重复刷屏）。</summary>
+    /// <param name="history">聊天记录。</param>
+    /// <param name="marker">公告令牌。</param>
+    /// <returns>已含返回 true。</returns>
+    private static bool HistoryContainsMarker(MessageList history, string marker) {
+        foreach (var message in history) {
+            if (message.Content is { } content && content.Contains(marker, StringComparison.Ordinal))
+                return true;
+        }
+        return false;
     }
 
     /// <summary>

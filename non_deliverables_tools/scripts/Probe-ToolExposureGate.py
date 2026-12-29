@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ADR 0266 真机探针 — 工具暴露逐工具门控（on_error / within_time_window）二值验证。
+"""ADR 0266 真机探针 — 工具暴露可组合门控（on_error / within_time_window）追加式公告二值验证。
 
 用法（在仓库根执行，先构建 jcc.exe）：
   python non_deliverables_tools/scripts/Probe-ToolExposureGate.py --arm gate-off
@@ -10,8 +10,11 @@
 
 每个臂使用隔离 appdata / 工作目录 + 本地 mock OpenAI 兼容服务端：
   第 1 回合让模型调用 read 读不存在的文件 → 触发一次工具失败；
-  第 2 回合立刻再请求（窗口内）→ 观察报错工具是否进入 tools；
-  window-* 臂在第 3 回合前等待超过窗口秒数（JCC_PARAM_TOOL_EXPOSURE_GATE_WINDOW_SECONDS=5）→ 观察是否收回。
+  第 2 回合立刻再请求（窗口内）→ 观察聊天记录里是否追加了 <tool-exposure> 公告；
+  window-* 臂在第 3 回合前等待超过窗口秒数（JCC_PARAM_TOOL_EXPOSURE_GATE_WINDOW_SECONDS=5）。
+
+核心断言（追加模式 / 前缀稳定）：所有臂、所有请求的 tools 字段恒为 4 个基础工具；
+报错工具绝不进 tools 字段，只以 user 消息追加进聊天记录（append-only，下一回合仍在历史里）。
 证据落到 .xxx/tool-exposure-gate/<arm>/（requests.json / run.log / summary.json）。
 """
 from __future__ import annotations
@@ -36,6 +39,7 @@ WORK_ROOT = Path(tempfile.gettempdir()) / "qwenwork"
 MODEL = "gpt-4o-mini"
 BASE_TOOLS = ["read", "write", "edit", "bash"]
 GATED_TOOLS = ["diagnose_error", "fix_shell_error", "fix_file_error", "fix_merge_conflict"]
+EXPOSURE_OPEN_TAG = "<tool-exposure>"
 WINDOW_SECONDS = 5
 SYSTEM_COUNT_RE = re.compile(r"system（jcc-tool-system，(\d+) 个）")
 
@@ -138,6 +142,13 @@ def make_handler(state: MockState, missing_path: str):
             system_text = "\n".join(message_text(m.get("content")) for m in msgs if m.get("role") == "system")
             match = SYSTEM_COUNT_RE.search(system_text)
             has_tool_msg = any(m.get("role") == "tool" for m in msgs)
+            exposure_messages = [
+                {"role": m.get("role"), "text": message_text(m.get("content"))}
+                for m in msgs
+                if EXPOSURE_OPEN_TAG in message_text(m.get("content"))
+            ]
+            if not isinstance(exposure_messages, list):
+                exposure_messages = []
             with state.lock:
                 phase = state.phase
                 issue_error = not state.error_issued and not has_tool_msg
@@ -146,10 +157,13 @@ def make_handler(state: MockState, missing_path: str):
             state.add({
                 "phase": phase,
                 "tools": tool_names,
-                "has_gated": any(name in GATED_TOOLS for name in tool_names),
+                "has_gated_in_tools": any(name in GATED_TOOLS for name in tool_names),
                 "system_group_count": int(match.group(1)) if match else None,
                 "has_tool_msg": has_tool_msg,
                 "roles": [m.get("role") for m in msgs],
+                "exposure_count": len(exposure_messages),
+                "exposure_texts": [item["text"] for item in exposure_messages],
+                "exposure_roles": [item["role"] for item in exposure_messages],
             })
 
             if issue_error:
@@ -189,29 +203,68 @@ def write_settings(appdata: Path, port: int) -> None:
     (appdata / "settings.json").write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def has_all_gated(text: str) -> bool:
+    return all(name in text for name in GATED_TOOLS)
+
+
 def evaluate(arm: str, reqs: list[dict]) -> dict[str, bool]:
     first = reqs[0] if reqs else {}
     first_tools = sorted(first.get("tools") or [])
-    any_gated = any(r["has_gated"] for r in reqs)
-    within_turn1 = any(r["phase"] == "turn1" and r["has_tool_msg"] and r["has_gated"] for r in reqs)
-    turn3 = [r for r in reqs if r["phase"] == "turn3"]
-    turn3_has_gated = any(r["has_gated"] for r in turn3)
-    checks: dict[str, bool] = {"first_request_is_four_base": first_tools == sorted(BASE_TOOLS)}
+    all_tools_are_base = all(sorted(r.get("tools") or []) == sorted(BASE_TOOLS) for r in reqs)
+    any_exposure = any(r.get("exposure_count", 0) > 0 for r in reqs)
+    turn1_followup = [r for r in reqs if r.get("phase") == "turn1" and r.get("has_tool_msg")]
+    turn1_announced = any(
+        r.get("exposure_count", 0) > 0 and any(has_all_gated(t) for t in r.get("exposure_texts", []))
+        for r in turn1_followup
+    )
+    turn2 = [r for r in reqs if r.get("phase") == "turn2"]
+    turn2_persisted = any(
+        r.get("exposure_count", 0) >= 1 and any(has_all_gated(t) for t in r.get("exposure_texts", []))
+        for r in turn2
+    )
+    turn3 = [r for r in reqs if r.get("phase") == "turn3"]
+
+    checks: dict[str, bool] = {
+        "first_request_is_four_base": first_tools == sorted(BASE_TOOLS),
+        "tools_field_never_changes": all_tools_are_base,
+        "gated_tools_never_in_tools_field": all(not r.get("has_gated_in_tools") for r in reqs),
+    }
     if arm == "gate-off":
         checks["cli_dir_lists_all_79"] = first.get("system_group_count") == 79
-        checks["error_tools_never_exposed"] = not any_gated
+        checks["never_announced"] = not any_exposure
     elif arm == "gate-on":
         checks["cli_dir_hides_gated_75"] = first.get("system_group_count") == 75
-        checks["error_tools_exposed_after_error"] = any_gated
+        checks["announced_after_error_in_history"] = turn1_announced
+        checks["announcement_is_user_message"] = all(
+            role == "user"
+            for r in reqs
+            for role, text in zip(r.get("exposure_roles", []), r.get("exposure_texts", []))
+            if EXPOSURE_OPEN_TAG in text
+        ) if any_exposure else False
+        checks["announcement_persisted_next_turn"] = turn2_persisted
     elif arm == "onerror-off":
         checks["cli_dir_hides_gated_75"] = first.get("system_group_count") == 75
-        checks["error_tools_never_exposed"] = not any_gated
+        checks["never_announced"] = not any_exposure
     elif arm == "window-on":
-        checks["error_tools_exposed_within_window"] = within_turn1
-        checks["error_tools_hidden_after_window"] = len(turn3) > 0 and not turn3_has_gated
+        checks["announcement_states_expiry"] = any(
+            "有效期至" in text
+            for r in reqs
+            for text in r.get("exposure_texts", [])
+        )
+        checks["announced_within_window"] = turn1_announced
+        checks["no_new_announcement_after_expiry"] = len(turn3) > 0 and all(
+            r.get("exposure_count", 0) == 1 for r in turn3
+        )
     elif arm == "window-off":
-        checks["error_tools_exposed_within_window"] = within_turn1
-        checks["error_tools_still_exposed_after_window"] = len(turn3) > 0 and turn3_has_gated
+        checks["announcement_says_no_validity"] = any(
+            "不设有效期" in text
+            for r in reqs
+            for text in r.get("exposure_texts", [])
+        )
+        checks["announced_within_window"] = turn1_announced
+        checks["single_announcement_per_trigger"] = len(turn3) > 0 and all(
+            r.get("exposure_count", 0) == 1 for r in turn3
+        )
     return checks
 
 
@@ -313,12 +366,12 @@ def run_arm(arm: str) -> dict:
     (evidence / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({k: summary[k] for k in ("arm", "passed", "checks", "request_count")}, ensure_ascii=False))
     for req in reqs:
-        print(f"  phase={req['phase']} tools={req['tools']} system_group_count={req['system_group_count']}")
+        print(f"  phase={req['phase']} tools={req['tools']} system_group_count={req['system_group_count']} exposure_count={req['exposure_count']}")
     return summary
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="ADR 0266 工具暴露门控真机探针")
+    parser = argparse.ArgumentParser(description="ADR 0266 工具暴露门控追加公告真机探针")
     parser.add_argument("--arm", required=True, choices=sorted(ARM_FLAGS))
     args = parser.parse_args()
     if not JCC.is_file():

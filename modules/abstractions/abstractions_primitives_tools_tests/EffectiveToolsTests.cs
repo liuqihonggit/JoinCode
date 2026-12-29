@@ -3,7 +3,7 @@ namespace CliNodes.Tests;
 /// <summary>DSG068 运行时语义 — EffectiveTools 是四个消费方唯一的暴露计算入口。</summary>
 public sealed class EffectiveToolsTests {
     private static string Yaml(string overrides = "{}", string cliGroups = "all", string mcpServe = "all") => $"""
-        schema_version: 2
+        schema_version: 3
         tiers:
           primary:
             exposure: mcp
@@ -60,11 +60,11 @@ public sealed class EffectiveToolsTests {
     }
 
     [Fact]
-    public void Resolve_DefaultBase_GatedErrorToolsHiddenWithoutError() {
+    public void Resolve_DefaultBase_StaticSurfaceHidesGatedErrorTools() {
         var effective = EffectiveTools.Resolve("base");
         var system = Assert.Single(effective.CliGroups, group => group.Id == "system");
 
-        Assert.Equal(75, system.ToolIds.Count); // 79 - 4 个报错门控工具
+        Assert.Equal(75, system.ToolIds.Count); // 79 - 4 个报错门控工具：静态面只放 always 工具
         Assert.DoesNotContain("diagnose_error", system.ToolIds);
         Assert.DoesNotContain("fix_shell_error", system.ToolIds);
         Assert.DoesNotContain("fix_file_error", system.ToolIds);
@@ -72,50 +72,17 @@ public sealed class EffectiveToolsTests {
     }
 
     [Fact]
-    public void Resolve_ErrorSignal_ExposesErrorToolsWithinWindow() {
+    public void Resolve_ErrorSignal_DoesNotMutateStaticSurface() {
         var signal = Signal(errorActive: true, lastErrorAt: s_t0, now: s_t0.AddSeconds(10));
 
         var effective = EffectiveTools.Resolve(ToolExposureManifest.LoadDefault(), "base",
             options: new ToolExposureResolveOptions { Signal = signal });
 
-        var ids = effective.Mcp.Select(tool => tool.Id).ToArray();
-        Assert.Contains("diagnose_error", ids);
-        Assert.Contains("fix_shell_error", ids);
-        Assert.Contains("fix_file_error", ids);
-        Assert.Contains("fix_merge_conflict", ids);
+        // 门控工具绝不进 tools 字段/CLI 目录（条件暴露走聊天记录追加公告，前缀保持稳定）
+        Assert.Equal(["read", "write", "edit", "bash"], effective.Mcp.Select(tool => tool.Id).ToArray());
         var system = Assert.Single(effective.CliGroups, group => group.Id == "system");
-        Assert.DoesNotContain("diagnose_error", system.ToolIds); // 门控 mcp 不在 CLI 目录
-    }
-
-    [Fact]
-    public void Resolve_ErrorSignal_ExpiresAfterDefaultWindow() {
-        var manifest = ToolExposureManifest.LoadDefault();
-
-        var boundary = EffectiveTools.Resolve(manifest, "base", options: new ToolExposureResolveOptions {
-            Signal = Signal(errorActive: true, lastErrorAt: s_t0, now: s_t0.AddSeconds(600)) });
-        var expired = EffectiveTools.Resolve(manifest, "base", options: new ToolExposureResolveOptions {
-            Signal = Signal(errorActive: true, lastErrorAt: s_t0, now: s_t0.AddSeconds(601)) });
-
-        Assert.Contains("diagnose_error", boundary.Mcp.Select(tool => tool.Id));
-        Assert.Equal(4, expired.Mcp.Count);
-        Assert.DoesNotContain("diagnose_error", expired.Mcp.Select(tool => tool.Id));
-    }
-
-    [Fact]
-    public void Resolve_GateOnErrorSwitchOff_HidesErrorToolsEvenWhenErrorActive() {
-        var effective = EffectiveTools.Resolve(ToolExposureManifest.LoadDefault(), "base", options: new ToolExposureResolveOptions {
-            Signal = Signal(errorActive: true, lastErrorAt: s_t0), GateOnError = false });
-
-        Assert.Equal(4, effective.Mcp.Count);
+        Assert.Equal(75, system.ToolIds.Count);
         Assert.Equal(666, effective.CliGroups.Sum(group => group.ToolIds.Count));
-    }
-
-    [Fact]
-    public void Resolve_GateTimeWindowSwitchOff_IgnoresWindowExpiry() {
-        var effective = EffectiveTools.Resolve(ToolExposureManifest.LoadDefault(), "base", options: new ToolExposureResolveOptions {
-            Signal = Signal(errorActive: true, lastErrorAt: s_t0, now: s_t0.AddSeconds(601)), GateTimeWindow = false });
-
-        Assert.Contains("diagnose_error", effective.Mcp.Select(tool => tool.Id));
     }
 
     [Fact]
@@ -146,24 +113,94 @@ public sealed class EffectiveToolsTests {
     }
 
     [Fact]
+    public void Announcer_Poll_OnErrorWithinWindow_AnnouncesFourErrorTools() {
+        var signal = Signal(errorActive: true, lastErrorAt: s_t0, now: s_t0.AddSeconds(10));
+
+        var open = ToolExposureAnnouncer.Poll(ToolExposureManifest.LoadDefault(), signal,
+            gateEnabled: true, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600);
+
+        Assert.Equal(["diagnose_error", "fix_shell_error", "fix_file_error", "fix_merge_conflict"],
+            open.Select(item => item.ToolId).ToArray());
+        var diagnose = open[0];
+        Assert.Equal("system", diagnose.GroupId);
+        Assert.False(string.IsNullOrWhiteSpace(diagnose.Summary));
+        Assert.True(diagnose.WindowActive);
+        Assert.Equal(s_t0.AddSeconds(600), diagnose.ExpiresAt);
+        Assert.Equal(s_t0, diagnose.Anchor);
+    }
+
+    [Fact]
+    public void Announcer_Poll_WindowExpiryAndSubSwitches() {
+        var manifest = ToolExposureManifest.LoadDefault();
+        var expired = Signal(errorActive: true, lastErrorAt: s_t0, now: s_t0.AddSeconds(601));
+        var noError = Signal(now: s_t0.AddSeconds(1));
+
+        Assert.Empty(ToolExposureAnnouncer.Poll(manifest, expired));
+
+        // 时间窗口子开关关闭：忽略到期，且不再计价有效期
+        var noWindow = ToolExposureAnnouncer.Poll(manifest, expired,
+            gateEnabled: true, gateOnError: true, gateTimeWindow: false);
+        Assert.Equal(4, noWindow.Count);
+        Assert.All(noWindow, item => {
+            Assert.False(item.WindowActive);
+            Assert.Null(item.ExpiresAt);
+        });
+
+        // 报错子开关关闭 / 总开关关闭 / 无错误信号：一律不公告
+        Assert.Empty(ToolExposureAnnouncer.Poll(manifest, expired,
+            gateEnabled: true, gateOnError: false, gateTimeWindow: true));
+        Assert.Empty(ToolExposureAnnouncer.Poll(manifest, expired,
+            gateEnabled: false, gateOnError: true, gateTimeWindow: true));
+        Assert.Empty(ToolExposureAnnouncer.Poll(manifest, noError));
+    }
+
+    [Fact]
+    public void Announcer_Render_ContainsCliCommandValidityAndMarker() {
+        var signal = Signal(errorActive: true, lastErrorAt: s_t0, now: s_t0.AddSeconds(10));
+        var open = ToolExposureAnnouncer.Poll(ToolExposureManifest.LoadDefault(), signal,
+            gateEnabled: true, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600);
+
+        var text = ToolExposureAnnouncer.Render(open);
+
+        Assert.StartsWith(ToolExposureAnnouncer.OpenTag, text, StringComparison.Ordinal);
+        Assert.EndsWith(ToolExposureAnnouncer.CloseTag, text, StringComparison.Ordinal);
+        Assert.Contains("jcc tool call system diagnose_error", text, StringComparison.Ordinal);
+        Assert.Contains("有效期至 2026-12-30T12:10:00Z", text, StringComparison.Ordinal);
+        Assert.All(open, item => Assert.Contains(ToolExposureAnnouncer.MarkerToken(item), text, StringComparison.Ordinal));
+
+        var noWindow = ToolExposureAnnouncer.Poll(ToolExposureManifest.LoadDefault(), signal,
+            gateEnabled: true, gateOnError: true, gateTimeWindow: false);
+        Assert.Contains("不设有效期", ToolExposureAnnouncer.Render(noWindow), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Announcer_MarkerToken_DiffersPerAnchor() {
+        var first = ToolExposureAnnouncer.MarkerToken("diagnose_error", s_t0);
+        var second = ToolExposureAnnouncer.MarkerToken("diagnose_error", s_t0.AddSeconds(1));
+
+        Assert.NotEqual(first, second);
+        Assert.Contains("diagnose_error", first, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void EvaluateGate_ComposableFlags_AreAndSemantics() {
         var spec = new ToolExposureSpec("x", ToolExposure.Mcp, ToolExposureGate.OnError | ToolExposureGate.WithinTimeWindow, WindowSeconds: 5);
         var open = Signal(errorActive: true, lastErrorAt: s_t0, now: s_t0.AddSeconds(5));
         var expired = Signal(errorActive: true, lastErrorAt: s_t0, now: s_t0.AddSeconds(6));
         var noError = Signal(errorActive: false, now: s_t0.AddSeconds(1));
 
-        Assert.True(EffectiveTools.EvaluateGate(spec, open, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600));
-        Assert.False(EffectiveTools.EvaluateGate(spec, expired, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600));
-        Assert.False(EffectiveTools.EvaluateGate(spec, noError, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600));
-        Assert.True(EffectiveTools.EvaluateGate(spec, expired, gateOnError: true, gateTimeWindow: false, defaultWindowSeconds: 600));
+        Assert.True(ToolExposureGateEvaluator.Evaluate(spec, open, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600));
+        Assert.False(ToolExposureGateEvaluator.Evaluate(spec, expired, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600));
+        Assert.False(ToolExposureGateEvaluator.Evaluate(spec, noError, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600));
+        Assert.True(ToolExposureGateEvaluator.Evaluate(spec, expired, gateOnError: true, gateTimeWindow: false, defaultWindowSeconds: 600));
     }
 
     [Fact]
     public void EvaluateGate_WithinTimeWindowAlone_AnchorsAtEpoch() {
         var spec = new ToolExposureSpec("x", ToolExposure.Mcp, ToolExposureGate.WithinTimeWindow);
 
-        Assert.True(EffectiveTools.EvaluateGate(spec, Signal(now: s_t0.AddSeconds(60)), true, true, 60));
-        Assert.False(EffectiveTools.EvaluateGate(spec, Signal(now: s_t0.AddSeconds(61)), true, true, 60));
+        Assert.True(ToolExposureGateEvaluator.Evaluate(spec, Signal(now: s_t0.AddSeconds(60)), true, true, 60));
+        Assert.False(ToolExposureGateEvaluator.Evaluate(spec, Signal(now: s_t0.AddSeconds(61)), true, true, 60));
     }
 
     [Fact]
@@ -171,11 +208,11 @@ public sealed class EffectiveToolsTests {
         var spec = new ToolExposureSpec("x", ToolExposure.Mcp,
             ToolExposureGate.OnContextMapPointer | ToolExposureGate.WithinTimeWindow, WindowSeconds: 30);
 
-        Assert.True(EffectiveTools.EvaluateGate(spec,
+        Assert.True(ToolExposureGateEvaluator.Evaluate(spec,
             Signal(pointerInjected: true, pointerInjectedAt: s_t0, now: s_t0.AddSeconds(30)), true, true, 600));
-        Assert.False(EffectiveTools.EvaluateGate(spec,
+        Assert.False(ToolExposureGateEvaluator.Evaluate(spec,
             Signal(pointerInjected: true, pointerInjectedAt: s_t0, now: s_t0.AddSeconds(31)), true, true, 600));
-        Assert.False(EffectiveTools.EvaluateGate(spec,
+        Assert.False(ToolExposureGateEvaluator.Evaluate(spec,
             Signal(pointerInjected: false, now: s_t0.AddSeconds(1)), true, true, 600));
     }
 

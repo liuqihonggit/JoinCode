@@ -5,7 +5,7 @@
 > 有效期：2027-12-29（到期复审；基础工具集合或调用入口变更即重估）
 
 - 状态：accepted（2026-12-29）
-- 关联：[ADR 0157](0157-tool-exposure-data-driven-node-cli.md)（工具暴露数据驱动 + 节点 CLI） · [ADR 0201](../architecture/0201-real-user-experience-priority-and-evidence.md)（真实用户体验 / 统一结构） · [ADR 0241](../architecture/0241-jcca-project-style-regulation.md)（多级开关与二值验收） · [TASK386](../../task/TASK386-助手工具盘点与工具目录统一入口落地.md)
+- 关联：[ADR 0157](0157-tool-exposure-data-driven-node-cli.md)（工具暴露数据驱动 + 节点 CLI） · [ADR 0201](../architecture/0201-real-user-experience-priority-and-evidence.md)（真实用户体验 / 统一结构） · [ADR 0241](../architecture/0241-jcca-project-style-regulation.md)（多级开关与二值验收） · [TASK387](../../task/TASK387-助手工具盘点与工具目录统一入口落地.md)
 
 ## 1. 决策
 
@@ -47,7 +47,7 @@
 | `ToolCatalogUnified` | `JCC_TOOL_CATALOG_UNIFIED` | — | `true` | `true` | 开：D1 统一入口 + D2 统一报错结构生效；关：回退旧行为（基础工具不可经 tool call/find/help 发现调用，示例外的引导文案保持旧版） |
 | `ToolCatalogSuggestions` | `JCC_TOOL_CATALOG_SUGGESTIONS` | `ToolCatalogUnified` | `true` | `true` | 开：未知工具/错分组/未知节点/find 0 命中给出「你是不是想用」相近建议；关：只报错与正确写法，不给建议（统一入口仍生效） |
 
-带开关的行为变更按 ADR 0243 D2 做「关 → 开」同输入真机二值验收并把原样输出写入 TASK386；子开关单独做二值对照。
+带开关的行为变更按 ADR 0243 D2 做「关 → 开」同输入真机二值验收并把原样输出写入 TASK387；子开关单独做二值对照。
 
 ## 2. 替代方案
 

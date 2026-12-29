@@ -1,4 +1,4 @@
-# TASK386 — 助手工具盘点与工具目录统一入口落地
+# TASK387 — 助手工具盘点与工具目录统一入口落地
 
 <!-- TASK-STATUS
 status: completed

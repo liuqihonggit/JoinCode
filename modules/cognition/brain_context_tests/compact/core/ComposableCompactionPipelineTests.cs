@@ -400,6 +400,21 @@ public sealed class ComposableCompactionPipelineTests {
         broken.IsStructured.Should().BeFalse();
         broken.Error.Should().BeNull();
         broken.CustomInstructions.Should().Be("{not-json");
+
+        var envelope = CompactionProposalParser.Parse("{\"instructions\":\"聚焦接口契约\"}");
+        envelope.Error.Should().BeNull();
+        envelope.IsStructured.Should().BeFalse();
+        envelope.CustomInstructions.Should().Be("聚焦接口契约");
+    }
+
+    [Fact]
+    public void ProposalParser_NestedStructuredEnvelope_IsUnwrapped() {
+        var parsed = CompactionProposalParser.Parse("{\"instructions\":\"{\\\"goal\\\":\\\"嵌套目标\\\",\\\"preserve\\\":[\\\"PIN-9\\\"]}\"}");
+
+        parsed.Error.Should().BeNull();
+        parsed.IsStructured.Should().BeTrue();
+        parsed.Proposal.Goal.Should().Be("嵌套目标");
+        parsed.Proposal.Preserve.Should().Equal("PIN-9");
     }
 
     [Theory]

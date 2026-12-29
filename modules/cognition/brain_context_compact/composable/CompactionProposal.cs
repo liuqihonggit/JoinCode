@@ -62,31 +62,33 @@ public static class CompactionProposalParser {
     /// <returns>解析结果；结构化字段非法时 Error 非 null。</returns>
     public static CompactionInstructionParseResult Parse(string? rawInstruction) {
         var raw = (rawInstruction ?? string.Empty).Trim();
-        if (raw.Length == 0) {
-            return new CompactionInstructionParseResult();
+        if (raw.Length == 0) return new CompactionInstructionParseResult();
+        for (var depth = 0; depth < 3; depth++) {
+            if (!raw.StartsWith('{')) return Plain(raw);
+            var unwrapped = TryUnwrapEnvelopeText(raw);
+            if (unwrapped is null) break;
+            raw = unwrapped.Trim();
+            if (raw.Length == 0) return new CompactionInstructionParseResult();
         }
-        if (!raw.StartsWith('{')) {
-            return new CompactionInstructionParseResult {
-                Proposal = new CompactionProposal { Goal = raw },
-                CustomInstructions = raw,
-            };
-        }
+        return ParseJsonCandidate(raw);
+    }
 
+    private static CompactionInstructionParseResult Plain(string raw) => new() {
+        Proposal = new CompactionProposal { Goal = raw },
+        CustomInstructions = raw,
+    };
+
+    private static CompactionInstructionParseResult ParseJsonCandidate(string raw) {
+        if (!raw.StartsWith('{')) return Plain(raw);
         JsonDocument document;
         try {
             document = JsonDocument.Parse(raw);
         } catch (JsonException) {
             // 看起来像 JSON 但语法不完整时按既有纯文本摘要指令处理，不破坏用户输入。
-            return new CompactionInstructionParseResult {
-                Proposal = new CompactionProposal { Goal = raw },
-                CustomInstructions = raw,
-            };
+            return Plain(raw);
         }
-
         using (document) {
-            if (document.RootElement.ValueKind != JsonValueKind.Object) {
-                return Invalid("结构化提案必须是 JSON 对象");
-            }
+            if (document.RootElement.ValueKind != JsonValueKind.Object) return Invalid("结构化提案必须是 JSON 对象");
             var error = ReadProposal(document.RootElement, out var proposal);
             if (error is not null) return Invalid(error);
             return new CompactionInstructionParseResult {
@@ -94,6 +96,20 @@ public static class CompactionProposalParser {
                 Proposal = proposal,
                 CustomInstructions = BuildCustomInstructions(proposal),
             };
+        }
+    }
+
+    private static string? TryUnwrapEnvelopeText(string raw) {
+        try {
+            using var document = JsonDocument.Parse(raw);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Count() != 1
+                || !root.TryGetProperty("instructions", out var value) || value.ValueKind != JsonValueKind.String)
+                return null;
+            var inner = value.GetString();
+            return string.IsNullOrWhiteSpace(inner) ? null : inner;
+        } catch (JsonException) {
+            return null;
         }
     }
 

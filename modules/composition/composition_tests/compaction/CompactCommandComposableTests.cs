@@ -43,12 +43,64 @@ public sealed class CompactCommandComposableTests : IDisposable {
         composable.Verify(c => c.ExecuteAsync(It.IsAny<ComposableCompactionRequest>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Fact]
+    public async Task Execute_StructuredProposal_PassesProposalToComposableService() {
+        JccCompactionRuntime.SetStrategy(CompactionStrategy.MapReduce);
+        var (command, context, _, composable, captured) = Arrange(
+            switched: true,
+            arguments: "{\"goal\":\"保留接口契约\",\"focus\":[\"认证\"],\"preserve\":[\"PIN-9\"],\"strategy\":\"map-reduce\",\"targetTokens\":4000}");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => command.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("上下文已压缩");
+        captured.Should().ContainSingle();
+        captured[0].Proposal.Goal.Should().Be("保留接口契约");
+        captured[0].Proposal.Focus.Should().Equal("认证");
+        captured[0].Proposal.Preserve.Should().Equal("PIN-9");
+        captured[0].Proposal.StrategyHint.Should().Be(CompactionStrategyHint.MapReduce);
+        captured[0].Proposal.TargetTokens.Should().Be(4000);
+        composable.Verify(c => c.ExecuteAsync(It.IsAny<ComposableCompactionRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Execute_StructuredProposalNotSwitched_UsesBuiltInstructionsForLegacySummary() {
+        JccCompactionRuntime.SetStrategy(CompactionStrategy.MapReduce);
+        var (command, context, chat, _, _) = Arrange(
+            switched: false,
+            arguments: "{\"goal\":\"保留接口契约\",\"preserve\":[\"PIN-9\"]}");
+        string? summaryPrompt = null;
+        chat.Setup(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback((string prompt, CancellationToken _) => summaryPrompt = prompt)
+            .ReturnsAsync("<summary>legacy fallback</summary>");
+
+        var (result, _) = await CommandTestHarness.CaptureOutputAsync(() => command.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        summaryPrompt.Should().NotBeNull();
+        summaryPrompt.Should().Contain("保留接口契约").And.Contain("必须保留: PIN-9");
+    }
+
+    [Fact]
+    public async Task Execute_InvalidStructuredProposal_RejectsWithoutCallingCompaction() {
+        JccCompactionRuntime.SetStrategy(CompactionStrategy.MapReduce);
+        var (command, context, chat, composable, _) = Arrange(switched: true, arguments: "{\"strategy\":\"bogus\"}");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => command.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("压缩提案参数无效").And.Contain("strategy");
+        output.Should().NotContain("正在压缩上下文...");
+        composable.Verify(c => c.ExecuteAsync(It.IsAny<ComposableCompactionRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+        chat.Verify(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     private static (
         CompactCommand Command,
         ChatCommandContext Context,
         Mock<IChatService> Chat,
         Mock<IComposableCompactionService> Composable,
-        List<ComposableCompactionRequest> Captured) Arrange(bool switched) {
+        List<ComposableCompactionRequest> Captured) Arrange(bool switched, string arguments = "") {
         var chat = new Mock<IChatService>();
         chat.Setup(c => c.GetMessageListAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([
@@ -96,7 +148,7 @@ public sealed class CompactCommandComposableTests : IDisposable {
             ServiceProvider = services.BuildServiceProvider(),
         };
         var context = new ChatCommandContext {
-            Arguments = "",
+            Arguments = arguments,
             SessionId = SessionId.From("test-session"),
             CancellationToken = CancellationToken.None,
             Services = new CommandServiceProvider(commandServices),

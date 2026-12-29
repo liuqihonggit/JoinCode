@@ -302,4 +302,10 @@ public enum JccFeatureFlag {
 
     /// <summary>上下文地图按需检索（<c>JCC_CONTEXT_MAP_RETRIEVAL</c>，默认启用；挂在 ContextMapFold 下，正式臂注入指针并允许 recall_map 按需发现，DSG084）。</summary>
     ContextMapRetrieval,
+
+    /// <summary>工具目录基础工具统一入口总开关（<c>JCC_TOOL_CATALOG_UNIFIED</c>，默认启用；开启后 read/write/edit/bash 可通过 jcc tool call/find/help 统一发现与调用，关闭回退旧行为，ADR 0265）。</summary>
+    ToolCatalogUnified,
+
+    /// <summary>工具目录相近名建议子开关（<c>JCC_TOOL_CATALOG_SUGGESTIONS</c>，默认启用；挂在 ToolCatalogUnified 下，关闭时未知工具/错分组只报错不给相近建议，ADR 0265）。</summary>
+    ToolCatalogSuggestions,
 }

@@ -36,12 +36,14 @@ public sealed class ToolsCommand : ChatCommandBase {
         var services = context.GetCommandServices();
         if (services.ToolRegistry is null) {
             TerminalHelper.WriteLine("工具注册表不可用。");
+            TerminalHelper.WriteLine("正确写法: 在 jcc 会话内运行 /tools；离线查看可发现的工具目录: jcc tool tree（或 jcc tool find <关键词>）。");
             return ChatCommandResult.Continue();
         }
 
         var tools = await services.ToolRegistry.GetAllToolInfosAsync(context.CancellationToken).ConfigureAwait(false);
         if (tools.Count == 0) {
             TerminalHelper.WriteLine("没有注册的工具。");
+            TerminalHelper.WriteLine("正确写法: 确认当前会话已加载工具后重试；离线查看可发现的工具目录: jcc tool tree。");
             return ChatCommandResult.Continue();
         }
 

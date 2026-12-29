@@ -26,6 +26,8 @@ public static class CliToolHelp {
         sb.AppendLine();
         sb.AppendLine($"节点 ID: {descriptor.Id}");
         sb.AppendLine($"分类: {descriptor.Category}");
+        if (descriptor.IsBaseTool)
+            sb.AppendLine($"入口: 首轮 tools 字段直接暴露（无需发现）；命令行: {BaseToolSurface.ExampleInvocation(descriptor)}");
         if (descriptor.Exe is not null)
             sb.AppendLine($"可执行文件: {descriptor.Exe}");
         if (descriptor.HasToolEntries)
@@ -58,6 +60,18 @@ public static class CliToolHelp {
     private static void AppendUsage(StringBuilder sb, CliToolDescriptor descriptor) {
         sb.AppendLine();
         sb.AppendLine("用法:");
+        if (descriptor.IsBaseTool) {
+            // 基础工具不走分组 exe，统一入口是 jcc tool call <工具名>（无需分组）。
+            var baseParts = new List<string> { BaseToolSurface.Invocation(descriptor) };
+            baseParts.AddRange(descriptor.Parameters
+                .Where(parameter => parameter.Required)
+                .Select(parameter => $"--{parameter.Name} <{parameter.Name}>"));
+            baseParts.AddRange(descriptor.Parameters
+                .Where(parameter => !parameter.Required)
+                .Select(parameter => $"[--{parameter.Name} <{parameter.Name}>]"));
+            sb.AppendLine($"  {string.Join(" ", baseParts)}");
+            return;
+        }
         var parts = new List<string> { descriptor.Exe ?? descriptor.Id };
         parts.AddRange(descriptor.Parameters
             .Where(parameter => parameter.Required)

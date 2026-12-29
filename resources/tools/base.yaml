@@ -27,8 +27,8 @@ tools:
     summary: 读取指定路径的文件内容，可按行偏移与行数限制截取
     category: file
     examples:
-      - jcc tool call file read --file_path /abs/path/to/File.cs
-      - jcc tool call file read --file_path /abs/path/to/File.cs --offset 120 --limit 40
+      - jcc tool call read --file_path /abs/path/to/File.cs
+      - jcc tool call read --file_path /abs/path/to/File.cs --offset 120 --limit 40
     parameters:
       - name: file_path
         type: string
@@ -36,9 +36,9 @@ tools:
         required: true
       - name: offset
         type: integer
-        description: 起始行号（从 0 开始），省略则从头读取
+        description: 起始行号（从 1 开始），省略则从头读取
         required: false
-        default: "0"
+        default: "1"
         aliases: -o,--offset
       - name: limit
         type: integer
@@ -51,7 +51,7 @@ tools:
     summary: 创建或整体覆写指定路径的文件内容
     category: file
     examples:
-      - jcc tool call file write --file_path /abs/path/to/File.cs --content "..."
+      - jcc tool call write --file_path /abs/path/to/File.cs --content "..."
     parameters:
       - name: file_path
         type: string
@@ -68,7 +68,7 @@ tools:
     summary: 在文件中按精确文本查找替换，用于局部修改而非整体覆写
     category: file
     examples:
-      - jcc tool call file edit --file_path /abs/path/to/File.cs --old_string "旧片段" --new_string "新片段"
+      - jcc tool call edit --file_path /abs/path/to/File.cs --old_string "旧片段" --new_string "新片段"
     parameters:
       - name: file_path
         type: string
@@ -93,9 +93,9 @@ tools:
     summary: 在 shell 中执行命令，用于系统操作与探索 CLI 工具目录树
     category: shell
     examples:
-      - jcc tool call shell bash --command "ls tools/search/"
-      - jcc tool call shell bash --command "jcc-rg -h"
-      - jcc tool call shell bash --command "jcc tool find pr check"
+      - jcc tool call bash --command "ls tools/search/"
+      - jcc tool call bash --command "jcc-rg -h"
+      - jcc tool call bash --command "jcc tool find pr check"
     parameters:
       - name: command
         type: string

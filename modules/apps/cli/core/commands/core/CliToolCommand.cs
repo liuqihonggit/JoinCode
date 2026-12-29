@@ -693,8 +693,16 @@ internal static class CliToolCommand {
         Console.Error.WriteLine("正确写法: 缩短命令范围后重试，或用 --timeout <秒> 显式放宽；确实需要长跑请后台执行。");
     }
 
-    /// <summary>按优先级定位分组 exe：显式目录 > 平铺目录 > 工具目录树 > 发布布局 > 仓库开发布局。</summary>
+    /// <summary>按优先级定位分组 exe：开机预检路径解析开启时走跨平台 <see cref="CliGroupLocator"/>（含 PATH 兜底与非 .exe 平台命名），否则回退旧版 Windows-only 查找。</summary>
     private static string? ResolveGroupExe(string group) {
+        if (FeatureFlagCatalog.GetBool(JccFeatureFlag.CliPreflight)
+            && FeatureFlagCatalog.GetBool(JccFeatureFlag.CliPreflightExeResolution))
+            return CliGroupLocator.Locate(group, $"jcc-tool-{group}");
+        return ResolveGroupExeLegacy(group);
+    }
+
+    /// <summary>旧版查找（Windows-only，<c>jcc-tool-&lt;组&gt;.exe</c>）：显式目录 > 平铺目录 > 工具目录树 > 发布布局 > 仓库开发布局。</summary>
+    private static string? ResolveGroupExeLegacy(string group) {
         var exeName = $"jcc-tool-{group}.exe";
 
         var flatDir = Environment.GetEnvironmentVariable(ExeDirEnvVar);

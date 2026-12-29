@@ -330,6 +330,29 @@ flags:
     group: behavior
     parent: ToolExposureGate
     description: "工具暴露门控-时间窗口条件子开关（默认启用；挂在 ToolExposureGate 下，开启后 within_time_window 工具只在触发后的窗口内可调用、超时自动收回；关闭时忽略窗口限制、仅受其余触发条件约束，ADR 0266）"
+  - key: CliPreflight
+    env: JCC_CLI_PREFLIGHT
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "开机预检总开关（默认启用；启动时探测一次各 CLI 组可执行文件是否在当前机器可用并缓存为会话级清单，供首轮提示词目录与 jcc tool call 命令解析共用；关闭回退静态目录与旧版 Windows-only .exe 解析）"
+  - key: CliPreflightPromptCatalog
+    env: JCC_CLI_PREFLIGHT_PROMPT_CATALOG
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: CliPreflight
+    description: "开机预检-提示词目录子开关（挂 CliPreflight 下；开启后首轮提示词按预检结果隐藏缺失可执行文件的组并展示当前平台真实可执行名（Windows 带 .exe，macOS/Linux 无后缀）；关闭时提示词仍按 cli_groups.yaml 静态全列）"
+  - key: CliPreflightExeResolution
+    env: JCC_CLI_PREFLIGHT_EXE_RESOLUTION
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: CliPreflight
+    description: "开机预检-命令路径解析子开关（挂 CliPreflight 下；开启后 jcc tool call 分组 exe 定位走跨平台 CliGroupLocator（含 PATH 兜底与非 .exe 平台命名）；关闭时回退旧版 Windows-only jcc-tool-<组>.exe 解析）"
   - key: ToolTrace
     env: JCC_TOOL_TRACE
     type: bool

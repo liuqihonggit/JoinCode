@@ -4,6 +4,7 @@ namespace JoinCode.Abstractions.Tools;
 /// <param name="ToolId">工具 id。</param>
 /// <param name="GroupId">所属 CLI 组 id（渲染 <c>jcc tool call &lt;组&gt; &lt;id&gt;</c> 用；空串表示无组）。</param>
 /// <param name="Summary">一句话用途（来自 <c>tool_exposure.yaml</c> 的 <c>summary</c>）。</param>
+/// <param name="Params">参数表（来自 <c>tool_exposure.yaml</c> 的 <c>params</c>，追加公告内联展示）。</param>
 /// <param name="Gate">生效门控组合。</param>
 /// <param name="WindowSeconds">生效窗口秒数。</param>
 /// <param name="WindowActive">是否按时间窗口计价（含 <see cref="ToolExposureGate.WithinTimeWindow"/> 且时间窗口子开关打开）。</param>
@@ -13,6 +14,7 @@ public sealed record ToolExposureAnnouncement(
     string ToolId,
     string GroupId,
     string Summary,
+    string Params,
     ToolExposureGate Gate,
     int WindowSeconds,
     bool WindowActive,
@@ -83,6 +85,7 @@ public static class ToolExposureAnnouncer {
                 spec.Id,
                 groups.GetValueOrDefault(spec.Id, string.Empty),
                 spec.Summary ?? string.Empty,
+                spec.Params ?? string.Empty,
                 spec.Gate,
                 windowSeconds,
                 windowActive,
@@ -124,6 +127,8 @@ public static class ToolExposureAnnouncer {
             var command = string.IsNullOrEmpty(item.GroupId)
                 ? $"jcc tool call {item.ToolId}"
                 : $"jcc tool call {item.GroupId} {item.ToolId}";
+            if (!string.IsNullOrWhiteSpace(item.Params))
+                sb.Append("  参数: ").AppendLine(item.Params);
             sb.Append("  调用: ").Append(command).Append(" --<参数> <值>").AppendLine();
             sb.Append("  触发: ").Append(DescribeGate(item.Gate)).Append("；").AppendLine(DescribeValidity(item));
             sb.Append("  <!-- ").Append(MarkerToken(item)).AppendLine(" -->");

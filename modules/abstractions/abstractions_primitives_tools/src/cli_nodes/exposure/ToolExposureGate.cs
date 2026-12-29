@@ -52,12 +52,14 @@ public enum ToolExposureDelivery {
 /// <param name="Gate">暴露门控（何时可被 AI 调用，可组合）。</param>
 /// <param name="WindowSeconds">时间窗口秒数；null 时用参数 <c>ToolExposure.GateWindowSeconds</c>。</param>
 /// <param name="Summary">一句话说明；门控工具必填（追加公告正文用），常驻工具与动态工具可为协议摘要。</param>
+/// <param name="Params">参数表（门控工具必填，如 <c>--filePath string 必填 失败的路径；--exitCode integer 可选 退出码</c>）：追加公告直接内联「怎么传参」，模型不必先多跑一次 --help。</param>
 public sealed record ToolExposureSpec(
     string Id,
     ToolExposure Channel,
     ToolExposureGate Gate,
     int? WindowSeconds = null,
-    string? Summary = null) {
+    string? Summary = null,
+    string? Params = null) {
     /// <summary>送达方式（由门控派生）：常驻 → 静态工具面；门控 → 聊天记录追加公告。</summary>
     public ToolExposureDelivery Delivery => Gate == ToolExposureGate.Always
         ? ToolExposureDelivery.StaticSurface

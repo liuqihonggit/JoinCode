@@ -6,7 +6,7 @@
 
 <!-- TASK-STATUS
 status: completed
-evidence: tool_exposure.yaml v3（674 逐工具 + 2 动态工具，门控工具 cli+summary）；ToolExposureGate/ToolExposureGateEvaluator/ToolExposureRuntime/ToolExposureAnnouncer/ToolExposureManifest/EffectiveTools + QueryEngine 公告追加；CliNodes 测试 261/261；Brain.Prompts.Tests 272/272；全仓 Fast 构建 240 项目通过；五臂真机探针（gate-off/gate-on/onerror-off/window-on/window-off）全绿且 tools 字段全程恒为 4 基础工具；AI 斜杠与上下文地图 legacy/ai-on/map-on 回归探针 7/9/17 全绿；静态门禁通过
+evidence: tool_exposure.yaml v3（674 逐工具 + 2 动态工具，门控工具 cli+summary+params）；ToolExposureGate/ToolExposureGateEvaluator/ToolExposureRuntime/ToolExposureAnnouncer/ToolExposureManifest/EffectiveTools + QueryEngine 公告追加；CliGroupLocator/CliPreflightCatalog + ToolsSection 预检裁剪 + CliToolCommand 跨平台定位 + SessionInitStep 预检日志；3 个 CliPreflight 开关；CliNodes 测试 268/268；Brain.Prompts.Tests 273/273；全仓 Fast 构建 240 项目通过；五臂公告探针（gate-off/gate-on/onerror-off/window-on/window-off，含参数内联断言）全绿且 tools 字段全程恒为 4 基础工具；四臂预检探针（off/on/prompt-off/resolution-off）全绿；AI 斜杠与上下文地图 legacy/ai-on/map-on 回归探针 7/9/17 全绿；静态门禁通过
 updated: 2026-12-30
 -->
 
@@ -17,10 +17,12 @@ updated: 2026-12-30
 
 | 批 | 内容 | 退出判据 | 状态 |
 |---|---|---|---|
-| P1 登记表 | `tool_exposure.yaml` schema v3：`tools` 逐一登记 674 个工具（4 一级 mcp + 670 CLI cli；4 个错误修复工具 `channel: cli` + `gate: [on_error, within_time_window]` + `summary`），`dynamic_tools` 承接 `slash_call` / `recall_map` | 契约测试锁 674 覆盖 + 2 动态工具 + 10 类非法写法拒绝 | 已完成 |
+| P1 登记表 | `tool_exposure.yaml` schema v3：`tools` 逐一登记 674 个工具（4 一级 mcp + 670 CLI cli；4 个错误修复工具 `channel: cli` + `gate: [on_error, within_time_window]` + `summary` + `params`），`dynamic_tools` 承接 `slash_call` / `recall_map` | 契约测试锁 674 覆盖 + 2 动态工具 + 非法写法拒绝（含 params 必填、常驻禁写 params） | 已完成 |
 | P2 分层与可组合枚举 | `ToolExposureGate` `[Flags]`（`always` / `on_error` / `within_time_window` / `on_context_map_pointer` / `on_ai_slash_enabled`）+ `ToolExposureDelivery`（静态工具面 / 聊天记录追加公告）；`ToolExposureSpec`；`ToolExposureGateEvaluator`；`ToolExposureRuntime` + `ToolExposureSignal`；`JccContextMapRuntime.PointerInjectedAt` | 门控 AND 语义、窗口锚点、默认窗口参数、错误信号置位/清除单测 | 已完成 |
 | P3 解析与追加公告 | `ToolExposureManifest` 解析/校验（门控工具必须 cli + summary、不可 override）；`EffectiveTools.Resolve` 静态面只放 `always` 工具（隐藏与信号无关），`dynamic_tools` 仍按门控进 tools 字段、总开关关回退遗留分支；`ToolExposureAnnouncer` + `QueryEngine.InjectToolExposureAnnouncements` 在门控打开时向聊天记录追加 `<tool-exposure>` user 消息（锚点令牌去重、随历史持久化） | 单元测试 261/261；全仓 Fast 构建 240 项目通过 | 已完成 |
 | P4 开关与真机二值验收 | 3 开关（总 + 两子）+ 参数 `ToolExposure.GateWindowSeconds`；探针 `Probe-ToolExposureGate.py` 五臂；AI 斜杠/上下文地图回归探针 | 五臂全绿（tools 恒 4 基础工具 + 公告追加/不追加/有效期对照）+ 回归 legacy/ai-on/map-on 通过 + 静态门禁通过 | 已完成 |
+| P5 公告参数表内联 | `ToolExposureSpec.Params` / `ToolExposureAnnouncement.Params` / `ToolExposureManifest` 校验门控工具 `params` 必填、常驻禁写；4 个报错工具参数表（与分组 `help.txt` 对齐）；`ToolExposureAnnouncer.Render` 增 `参数:` 行 | 契约/单元测试锁校验与渲染；`gate-on`/`window-on`/`window-off` 真机探针含 `参数:` 断言通过 | 已完成 |
+| P6 开机预检与跨平台 CLI 清单 | `CliGroupLocator`（平台可执行名 + 五级查找 + Unix 可执行位）；`CliPreflightCatalog`（会话级 `Lazy` 快照、Available/HostOnly/Missing、无结论回退）；`ToolsSection` 按预检裁剪并展示平台可执行名；`CliToolCommand.ResolveGroupExe` 走定位器（子开关关闭回退旧版）；`SessionInitStep` 启动预热日志；3 个 `CliPreflight*` 开关 | CliNodes 预检测试全绿；`Probe-CliPreflight.py` 四臂（off/on/prompt-off/resolution-off）全绿；提示词测试含开关对照通过 | 已完成 |
 
 ## 2. 四列验收表
 
@@ -32,23 +34,31 @@ updated: 2026-12-30
 | 静态工具面常量 + 聊天记录追加公告 | provider tools 字段、`ToolsSection`、`JccMcpServer`、`InvocationHint`、`QueryEngine.PrepareTurnAsync` | 是 | 是（`gate-off` 真机探针 CLI 目录 79 / 无公告；`gate-on` CLI 目录 75 / 报错后追加 `<tool-exposure>` user 消息且 tools 恒 4；`window-on` 公告含「有效期至」且过期后不再新增；`window-off` 公告含「不设有效期」） |
 | 3 开关 + 默认窗口参数 | `flags.yaml` / `params-tools.yaml` / `JccFeatureFlag` / `JccFeatureFlags` | 是 | 是（`Verify-FeatureFlagCatalog.py` 通过；五臂真机探针二值对照） |
 | 动态工具 YAML 化 | `slash_call` / `recall_map` 门控 | 是 | 是（`Probe-AiContextMapFlow.py` `legacy` 7/7、`ai-on` 9/9、`map-on` 17/17 全绿） |
+| 门控公告参数表内联 | `ToolExposureSpec.Params`、`ToolExposureAnnouncement.Params`、`ToolExposureAnnouncer.Render` | 是 | 是（`ToolExposureContractTests` 校验门控 params 必填/常驻禁写/非空；`EffectiveToolsTests` 渲染含 `参数: --errorMessage string 必填…`；`gate-on` / `window-on` / `window-off` 真机探针 `announcement_inlines_params=true`） |
+| 开机预检目录与跨平台定位 | `CliGroupLocator`、`CliPreflightCatalog`、`ToolsSection`、`CliToolCommand.ResolveGroupExe`、`SessionInitStep.LogCliPreflight` | 是 | 是（`CliPreflightTests` 五级查找优先序/平台可执行名/HostOnly/Missing/无结论/重载；`ToolsSectionTests` 平台名与子开关对照；`Probe-CliPreflight.py` 四臂全绿） |
+| 3 个 `CliPreflight*` 开关 | `flags.yaml` / `JccFeatureFlag` / `JccFeatureFlags` | 是 | 是（`Verify-FeatureFlagCatalog.py` 105 开关通过；`Probe-CliPreflight.py` 日志与提示词二值对照） |
 
 ## 3. 验收证据
 
-- 单元测试：`dotnet test modules\abstractions\abstractions_primitives_tools_tests\Abstractions.Primitives.Tools.Tests.csproj -c Debug` → `已通过! - 失败: 0，通过: 261，已跳过: 0，总计: 261`。
-- 单测回归：`dotnet test modules\cognition\brain_prompts_tests\Brain.Prompts.Tests.csproj -c Debug` → `已通过! - 失败: 0，通过: 272，已跳过: 0，总计: 272`。
-- 全仓构建：`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1` → `[build] 通过：240 个项目，用时 01:49.75`（Fast，Debug）。
+- 单元测试：`dotnet test modules\abstractions\abstractions_primitives_tools_tests\Abstractions.Primitives.Tools.Tests.csproj -c Debug` → `已通过! - 失败: 0，通过: 268，已跳过: 0，总计: 268`（新增 `CliPreflightTests` 7 条 + 公告/契约用例）。
+- 单测回归：`dotnet test modules\cognition\brain_prompts_tests\Brain.Prompts.Tests.csproj -c Debug` → `已通过! - 失败: 0，通过: 273，已跳过: 0，总计: 273`（新增预检提示词目录子开关对照用例）。
+- 全仓构建：`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1` → `[build] 通过：240 个项目，用时 01:49.89`（Fast，Debug）。
 - 真机二值探针（同一 `jcc.exe`，`Probe-ToolExposureGate.py` 五臂，证据 `.xxx/tool-exposure-gate/<arm>/summary.json`）：
   - `gate-off`（`JCC_TOOL_EXPOSURE_GATE=0`）：request_count=3，system_group_count=79，三请求 tools 恒为 `['edit','write','read','bash']`，`never_announced=true`。
-  - `gate-on`（`JCC_TOOL_EXPOSURE_GATE=1`）：request_count=3，system_group_count=75；三请求 tools 恒为 4 个基础工具；turn1 报错后下一请求聊天记录追加 1 条 `<tool-exposure>` user 消息（含 `jcc tool call system diagnose_error` 等 4 个工具 + 有效期至 UTC 时刻 + 令牌），turn2 该公告仍在历史（`announcement_persisted_next_turn=true`）。
+  - `gate-on`（`JCC_TOOL_EXPOSURE_GATE=1`）：request_count=3，system_group_count=75；三请求 tools 恒为 4 个基础工具；turn1 报错后下一请求聊天记录追加 1 条 `<tool-exposure>` user 消息（含 `jcc tool call system diagnose_error` 等 4 个工具 + 内联 `参数: --errorMessage string 必填 失败的错误信息；--failedToolName string 必填 失败的工具名称；--workingDirectory string 可选 工作目录路径` 等参数表 + 有效期至 UTC 时刻 + 令牌，`announcement_inlines_params=true`），turn2 该公告仍在历史（`announcement_persisted_next_turn=true`）。
   - `onerror-off`（`JCC_TOOL_EXPOSURE_GATE_ON_ERROR=0`，总开关开）：system_group_count=75，三请求 tools 恒 4，`never_announced=true`。
-  - `window-on`（`JCC_TOOL_EXPOSURE_GATE_TIME_WINDOW=1`，窗口 5s）：报错后窗口内追加公告（含「有效期至」）；睡眠 6.5s 后 turn3 不再新增公告（exposure_count 保持 1），tools 恒 4。
-  - `window-off`（`JCC_TOOL_EXPOSURE_GATE_TIME_WINDOW=0`，窗口 5s）：报错后追加公告（含「不设有效期」）；同一触发锚点只公告一次（turn3 exposure_count=1），tools 恒 4。
+  - `window-on`（`JCC_TOOL_EXPOSURE_GATE_TIME_WINDOW=1`，窗口 5s）：报错后窗口内追加公告（含「有效期至」与 `参数:` 行，`announcement_inlines_params=true`）；睡眠 6.5s 后 turn3 不再新增公告（exposure_count 保持 1），tools 恒 4。
+  - `window-off`（`JCC_TOOL_EXPOSURE_GATE_TIME_WINDOW=0`，窗口 5s）：报错后追加公告（含「不设有效期」与 `参数:` 行）；同一触发锚点只公告一次（turn3 exposure_count=1），tools 恒 4。
+- 开机预检真机二值探针（`Probe-CliPreflight.py` 四臂，证据 `.xxx/cli-preflight/<arm>/summary.json`）：
+  - `off`（`JCC_CLI_PREFLIGHT=0`）：日志 `[CLI-PREFLIGHT] enabled=false`；提示词 `system（jcc-tool-system，75 个）` 走旧版静态基名。
+  - `on`（`JCC_CLI_PREFLIGHT=1`）：日志 `enabled=true prompt=True exeResolution=True … available=13 missing=0 conclusive=True exe=jcc-tool-system.exe`；提示词 `system（jcc-tool-system.exe，75 个）` 展示当前平台可执行名。
+  - `prompt-off`（`JCC_CLI_PREFLIGHT_PROMPT_CATALOG=0`）：日志 `prompt=False`；提示词回退 `system（jcc-tool-system，75 个）`。
+  - `resolution-off`（`JCC_CLI_PREFLIGHT_EXE_RESOLUTION=0`）：日志 `exeResolution=False`；命令解析回退旧版查找（跨平台定位器单测另行覆盖五级顺序与平台命名）。
 - 回归探针（`Probe-AiContextMapFlow.py`）：`legacy` 7/7、`ai-on` 9/9、`map-on` 17/17 全部 `pass=True`。
 - 静态门禁：`Verify-FeatureFlagCatalog.py`、`Verify-AiSlashMapWiring.py`、`Verify-DocMetadata.py`、`Verify-AdrNumbering.py`、`Verify-TaskNumbering.py`、`Verify-JccaRegulation.py`、`Verify-ToolSurface.py`、`Verify-ToolExecutionPolicy.py`、`Verify-ToolGroupNodes.py` 全部通过（见交付汇报）。
-- 未验证路径及原因：无（总开关、报错子开关、时间窗口子开关均有真机「关 → 开」二值对照）。
+- 未验证路径及原因：无（门控总开关/两子开关 + 预检总开关/两子开关均有真机「关 → 开」同输入对照；`CliPreflightExeResolution` 在 Windows 上旧版与定位器结果同为 `.exe`，其跨平台差异由 `CliPreflightTests.LocateCore_*` 零磁盘单测覆盖）。
 
 ## 4. 文件清单
 
-- 新增：`ToolExposureGate.cs`（含 `ToolExposureDelivery`）、`ToolExposureGateEvaluator.cs`、`ToolExposureAnnouncer.cs`、`ToolExposureRuntime.cs`、`docs/implemented/adr/cli_jcc/0266-tool-exposure-registry-and-composable-gates.md`、`non_deliverables_tools/scripts/Probe-ToolExposureGate.py`
-- 修改：`resources/tools/tool_exposure.yaml`（v3）、`ToolExposureManifest.cs`、`EffectiveTools.cs`、`QueryEngine.cs`（追加公告注入）、`JccAiContextMapMode.cs`、`PermissionAwareToolExecutor.cs`、`flags.yaml`、`params-tools.yaml`、`JccFeatureFlag.cs`、`JccFeatureFlags.cs`、`ToolExposureContractTests.cs`、`EffectiveToolsTests.cs`、`resources/jcca/doc_metadata.yaml`、`docs/README.md`
+- 新增：`ToolExposureGate.cs`（含 `ToolExposureDelivery`/`ToolExposureSpec.Params`）、`ToolExposureGateEvaluator.cs`、`ToolExposureAnnouncer.cs`、`CliGroupLocator.cs`、`CliPreflightCatalog.cs`、`docs/implemented/adr/cli_jcc/0266-tool-exposure-registry-and-composable-gates.md`、`non_deliverables_tools/scripts/Probe-ToolExposureGate.py`、`non_deliverables_tools/scripts/Probe-CliPreflight.py`
+- 修改：`resources/tools/tool_exposure.yaml`（v3）、`ToolExposureManifest.cs`、`EffectiveTools.cs`、`QueryEngine.cs`（追加公告注入）、`JccAiContextMapMode.cs`、`PermissionAwareToolExecutor.cs`、`flags.yaml`、`params-tools.yaml`、`JccFeatureFlag.cs`、`JccFeatureFlags.cs`、`ToolsSection.cs`、`resources/prompts/sections/tools/tools.yml`、`CliToolCommand.cs`、`SessionInitStep.cs`、`ToolExposureContractTests.cs`、`EffectiveToolsTests.cs`、`ToolsSectionTests.cs`、`CliPreflightTests.cs`、`resources/jcca/doc_metadata.yaml`、`docs/README.md`

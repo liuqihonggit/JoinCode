@@ -171,8 +171,8 @@ public sealed class ToolExposureManifest {
                 throw new InvalidOperationException($"工具暴露策略 '{source}' tools 含未知工具 id '{id}'");
             if (valueNode is not YamlMappingNode map)
                 throw new InvalidOperationException($"工具暴露策略 '{source}' tools.{id} 必须是 mapping");
-            EnsureExactKeys(map, source, $"tools.{id}", ["channel", "gate", "window_seconds", "summary"],
-                optional: ["window_seconds", "summary"]);
+            EnsureExactKeys(map, source, $"tools.{id}", ["channel", "gate", "window_seconds", "summary", "params"],
+                optional: ["window_seconds", "summary", "params"]);
 
             var channel = ParseExposure(RequireScalar(map, "channel", source, $"tools.{id}"), source, $"tools.{id}.channel");
             var gate = ParseGate(RequireSequence(map, "gate", source, $"tools.{id}"), source, $"tools.{id}.gate");
@@ -184,6 +184,13 @@ public sealed class ToolExposureManifest {
                     throw new InvalidOperationException($"工具暴露策略 '{source}' tools.{id}.summary 必须是非空字符串");
                 summary = summaryScalar.Value.Trim();
             }
+            var hasParams = map.Children.TryGetValue(new YamlScalarNode("params"), out var paramsNode);
+            string? toolParams = null;
+            if (hasParams) {
+                if (paramsNode is not YamlScalarNode { Value: not null } paramsScalar || string.IsNullOrWhiteSpace(paramsScalar.Value))
+                    throw new InvalidOperationException($"工具暴露策略 '{source}' tools.{id}.params 必须是非空字符串");
+                toolParams = paramsScalar.Value.Trim();
+            }
 
             var rule = tiers[info.Tier];
             if (!rule.Allowed.Contains(channel))
@@ -193,6 +200,9 @@ public sealed class ToolExposureManifest {
                 if (summary is not null)
                     throw new InvalidOperationException(
                         $"工具暴露策略 '{source}' tools.{id} 为常驻工具，不得写 summary（summary 只用于门控工具的追加公告）");
+                if (toolParams is not null)
+                    throw new InvalidOperationException(
+                        $"工具暴露策略 '{source}' tools.{id} 为常驻工具，不得写 params（params 只用于门控工具的追加公告）");
                 if (channel == ToolExposure.Mcp && info.Tier == ToolTier.Secondary && !info.IsHost)
                     throw new InvalidOperationException(
                         $"工具暴露策略 '{source}' tools.{id} 不能常驻升 mcp：二级只有 mode: host 的成员可常驻");
@@ -203,8 +213,11 @@ public sealed class ToolExposureManifest {
                 if (summary is null)
                     throw new InvalidOperationException(
                         $"工具暴露策略 '{source}' tools.{id} 是门控工具，必须写 summary（追加公告的一句话说明）");
+                if (toolParams is null)
+                    throw new InvalidOperationException(
+                        $"工具暴露策略 '{source}' tools.{id} 是门控工具，必须写 params（追加公告内联的参数表，如 --name string 必填 说明）");
             }
-            if (!result.TryAdd(id, new ToolExposureSpec(id, channel, gate, windowSeconds, summary)))
+            if (!result.TryAdd(id, new ToolExposureSpec(id, channel, gate, windowSeconds, summary, toolParams)))
                 throw new InvalidOperationException($"工具暴露策略 '{source}' tools 重复键 '{id}'");
         }
 

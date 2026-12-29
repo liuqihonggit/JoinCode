@@ -41,7 +41,8 @@ BASE_TOOLS = ["read", "write", "edit", "bash"]
 GATED_TOOLS = ["diagnose_error", "fix_shell_error", "fix_file_error", "fix_merge_conflict"]
 EXPOSURE_OPEN_TAG = "<tool-exposure>"
 WINDOW_SECONDS = 5
-SYSTEM_COUNT_RE = re.compile(r"system（jcc-tool-system，(\d+) 个）")
+# 开机预检会把平台可执行名写进提示词（Windows 带 .exe，macOS/Linux 无后缀），正则两者都接。
+SYSTEM_COUNT_RE = re.compile(r"system（jcc-tool-system(?:\.exe)?，(\d+) 个）")
 
 ARM_FLAGS: dict[str, dict[str, str]] = {
     "gate-off": {"JCC_TOOL_EXPOSURE_GATE": "0"},
@@ -242,6 +243,12 @@ def evaluate(arm: str, reqs: list[dict]) -> dict[str, bool]:
             if EXPOSURE_OPEN_TAG in text
         ) if any_exposure else False
         checks["announcement_persisted_next_turn"] = turn2_persisted
+        checks["announcement_inlines_params"] = any(
+            "参数: --errorMessage string 必填 失败的错误信息" in text
+            and "--workingDirectory string 可选 工作目录路径" in text
+            for r in reqs
+            for text in r.get("exposure_texts", [])
+        )
     elif arm == "onerror-off":
         checks["cli_dir_hides_gated_75"] = first.get("system_group_count") == 75
         checks["never_announced"] = not any_exposure
@@ -255,6 +262,11 @@ def evaluate(arm: str, reqs: list[dict]) -> dict[str, bool]:
         checks["no_new_announcement_after_expiry"] = len(turn3) > 0 and all(
             r.get("exposure_count", 0) == 1 for r in turn3
         )
+        checks["announcement_inlines_params"] = any(
+            "参数: --errorMessage string 必填 失败的错误信息" in text
+            for r in reqs
+            for text in r.get("exposure_texts", [])
+        )
     elif arm == "window-off":
         checks["announcement_says_no_validity"] = any(
             "不设有效期" in text
@@ -264,6 +276,11 @@ def evaluate(arm: str, reqs: list[dict]) -> dict[str, bool]:
         checks["announced_within_window"] = turn1_announced
         checks["single_announcement_per_trigger"] = len(turn3) > 0 and all(
             r.get("exposure_count", 0) == 1 for r in turn3
+        )
+        checks["announcement_inlines_params"] = any(
+            "参数: --errorMessage string 必填 失败的错误信息" in text
+            for r in reqs
+            for text in r.get("exposure_texts", [])
         )
     return checks
 

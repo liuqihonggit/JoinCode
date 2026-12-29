@@ -150,6 +150,15 @@ public static class JccFeatureFlags {
     /// <summary>工具暴露门控-时间窗口条件子开关（挂在 ToolExposureGate 下；关闭时忽略窗口限制，ADR 0266）。</summary>
     public static bool ToolExposureGateTimeWindowEnabled => IsEnabled(JccFeatureFlag.ToolExposureGateTimeWindow);
 
+    /// <summary>开机预检总开关（默认启用；关闭回退静态提示词目录与旧版 exe 解析）。</summary>
+    public static bool CliPreflightEnabled => IsEnabled(JccFeatureFlag.CliPreflight);
+
+    /// <summary>开机预检-提示词目录子开关（挂在 CliPreflight 下；关闭时提示词静态全列 cli_groups）。</summary>
+    public static bool CliPreflightPromptCatalogEnabled => IsEnabled(JccFeatureFlag.CliPreflightPromptCatalog);
+
+    /// <summary>开机预检-命令路径解析子开关（挂在 CliPreflight 下；关闭时 jcc tool call 回退旧版 Windows-only 解析）。</summary>
+    public static bool CliPreflightExeResolutionEnabled => IsEnabled(JccFeatureFlag.CliPreflightExeResolution);
+
     /// <summary>工具执行结构化 trace 启用（默认启用；关闭不写新记录，DSG071）。</summary>
     public static bool ToolTraceEnabled => IsEnabled(JccFeatureFlag.ToolTrace);
 

@@ -207,6 +207,7 @@ public sealed class ToolExposureContractTests {
         Assert.Equal(ToolExposureGate.OnError | ToolExposureGate.WithinTimeWindow, diagnose.Gate);
         Assert.Null(diagnose.WindowSeconds); // 缺省走参数 ToolExposure.GateWindowSeconds
         Assert.False(string.IsNullOrWhiteSpace(diagnose.Summary));
+        Assert.Contains("--errorMessage string 必填 失败的错误信息", diagnose.Params, StringComparison.Ordinal);
         Assert.Equal(ToolExposureDelivery.HistoryAppend, diagnose.Delivery);
         Assert.All(manifest.Tools.Values, spec => Assert.NotEqual(ToolExposureGate.None, spec.Gate));
         // 门控工具静态面不可见：只出现在 tools 表，不出现在任何 CLI 组解析结果里
@@ -222,59 +223,55 @@ public sealed class ToolExposureContractTests {
         var manifestText = ReadText(Path.Combine(RepoRoot(), "resources", "tools", "tool_exposure.yaml"))
             .ReplaceLineEndings("\n");
 
+        const string diagnoseHead = "  diagnose_error:\n    channel: cli\n    gate: [on_error, within_time_window]";
+        const string diagnoseBody = diagnoseHead
+            + "\n    summary: \"分析工具执行失败的错误信息，提供诊断和修复建议\""
+            + "\n    params: \"--errorMessage string 必填 失败的错误信息；--failedToolName string 必填 失败的工具名称；--workingDirectory string 可选 工作目录路径\"\n";
+        Assert.Contains(diagnoseBody.ReplaceLineEndings("\n"), manifestText, StringComparison.Ordinal);
+
         // always 不可与 on_error 组合
-        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
-            ReplaceOrThrow(manifestText,
-                "diagnose_error: { channel: cli, gate: [on_error, within_time_window]",
-                "diagnose_error: { channel: cli, gate: [always, on_error]"), "<inline>"));
+        AssertRejected(manifestText, diagnoseHead, "  diagnose_error:\n    channel: cli\n    gate: [always, on_error]");
         // 未声明 within_time_window 不得写 window_seconds
-        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
-            ReplaceOrThrow(manifestText,
-                "read: { channel: mcp, gate: [always] }",
-                "read: { channel: mcp, gate: [always], window_seconds: 10 }"), "<inline>"));
+        AssertRejected(manifestText, "read: { channel: mcp, gate: [always] }",
+            "read: { channel: mcp, gate: [always], window_seconds: 10 }");
         // window_seconds 必须正整数
-        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
-            ReplaceOrThrow(manifestText,
-                "diagnose_error: { channel: cli, gate: [on_error, within_time_window]",
-                "diagnose_error: { channel: cli, gate: [on_error, within_time_window], window_seconds: 0"), "<inline>"));
+        AssertRejected(manifestText, diagnoseHead, diagnoseHead + "\n    window_seconds: 0");
         // 门控工具必须 cli（静态面不收门控工具）
-        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
-            ReplaceOrThrow(manifestText,
-                "diagnose_error: { channel: cli, gate: [on_error, within_time_window]",
-                "diagnose_error: { channel: mcp, gate: [on_error, within_time_window]"), "<inline>"));
+        AssertRejected(manifestText, diagnoseHead, "  diagnose_error:\n    channel: mcp\n    gate: [on_error, within_time_window]");
         // 门控工具必须写 summary（追加公告正文）
-        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
-            ReplaceOrThrow(manifestText,
-                "  diagnose_error: { channel: cli, gate: [on_error, within_time_window], summary: \"分析工具执行失败的错误信息，提供诊断和修复建议\" }\n",
-                "  diagnose_error: { channel: cli, gate: [on_error, within_time_window] }\n"), "<inline>"));
-        // 常驻工具不得写 summary
-        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
-            ReplaceOrThrow(manifestText,
-                "read: { channel: mcp, gate: [always] }",
-                "read: { channel: mcp, gate: [always], summary: \"常驻工具不写\" }"), "<inline>"));
+        AssertRejected(manifestText, diagnoseBody,
+            "  diagnose_error:\n    channel: cli\n    gate: [on_error, within_time_window]\n    params: \"--errorMessage string 必填 失败的错误信息\"\n");
+        // 门控工具必须写 params（追加公告内联参数表）
+        AssertRejected(manifestText, diagnoseBody,
+            "  diagnose_error:\n    channel: cli\n    gate: [on_error, within_time_window]\n    summary: \"分析工具执行失败的错误信息，提供诊断和修复建议\"\n");
+        // params 必须非空
+        AssertRejected(manifestText, diagnoseBody,
+            "  diagnose_error:\n    channel: cli\n    gate: [on_error, within_time_window]\n    summary: \"分析工具执行失败的错误信息，提供诊断和修复建议\"\n    params: \" \"\n");
+        // 常驻工具不得写 summary / params
+        AssertRejected(manifestText, "read: { channel: mcp, gate: [always] }",
+            "read: { channel: mcp, gate: [always], summary: \"常驻工具不写\" }");
+        AssertRejected(manifestText, "read: { channel: mcp, gate: [always] }",
+            "read: { channel: mcp, gate: [always], params: \"--x string 必填 说明\" }");
         // 常驻 mcp 仍只允许 mode: host
-        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
-            ReplaceOrThrow(manifestText,
-                "get_plan_status: { channel: cli, gate: [always] }",
-                "get_plan_status: { channel: mcp, gate: [always] }"), "<inline>"));
+        AssertRejected(manifestText, "get_plan_status: { channel: cli, gate: [always] }",
+            "get_plan_status: { channel: mcp, gate: [always] }");
         // 门控工具不可被 profile override（静态面不收）
-        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
-            ReplaceOrThrow(manifestText, "overrides: {}", "overrides: {diagnose_error: cli}"), "<inline>"));
+        AssertRejected(manifestText, "overrides: {}", "overrides: {diagnose_error: cli}");
         // 逐工具表缺一个工具 = 覆盖不完整
-        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
-            ReplaceOrThrow(manifestText, "  read: { channel: mcp, gate: [always] }\n", ""), "<inline>"));
+        AssertRejected(manifestText, "  read: { channel: mcp, gate: [always] }\n", "");
         // 未知工具 id
-        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
-            ReplaceOrThrow(manifestText, "  read: { channel: mcp, gate: [always] }",
-                "  read: { channel: mcp, gate: [always] }\n  no_such_tool: { channel: cli, gate: [always] }"), "<inline>"));
+        AssertRejected(manifestText, "  read: { channel: mcp, gate: [always] }",
+            "  read: { channel: mcp, gate: [always] }\n  no_such_tool: { channel: cli, gate: [always] }");
         // 动态工具只能走 mcp 通道
-        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
-            ReplaceOrThrow(manifestText, "  slash_call:\n    channel: mcp", "  slash_call:\n    channel: cli"), "<inline>"));
+        AssertRejected(manifestText, "  slash_call:\n    channel: mcp", "  slash_call:\n    channel: cli");
         // 旧 schema_version 必须被拒绝
-        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
-            ReplaceOrThrow(manifestText, "schema_version: 3", "schema_version: 2"), "<inline>"));
-        Assert.Throws<InvalidOperationException>(() => ToolExposureManifest.Parse(
-            ReplaceOrThrow(manifestText, "schema_version: 3", "schema_version: 1"), "<inline>"));
+        AssertRejected(manifestText, "schema_version: 3", "schema_version: 2");
+        AssertRejected(manifestText, "schema_version: 3", "schema_version: 1");
+    }
+
+    private static void AssertRejected(string text, string oldValue, string newValue) {
+        Assert.Throws<InvalidOperationException>(() =>
+            ToolExposureManifest.Parse(ReplaceOrThrow(text, oldValue, newValue), "<inline>"));
     }
 
     private static string ReplaceOrThrow(string text, string oldValue, string newValue) {

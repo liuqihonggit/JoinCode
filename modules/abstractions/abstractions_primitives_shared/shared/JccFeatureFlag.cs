@@ -109,6 +109,15 @@ public enum JccFeatureFlag {
     /// <summary>工具暴露门控-时间窗口条件子开关（<c>JCC_TOOL_EXPOSURE_GATE_TIME_WINDOW</c>，未设置=启用；挂在 <c>ToolExposureGate</c> 下，ADR 0266）。</summary>
     ToolExposureGateTimeWindow,
 
+    /// <summary>开机预检总开关（<c>JCC_CLI_PREFLIGHT</c>，未设置=启用；启动时探测一次 CLI 组可用性并缓存为会话级清单）。</summary>
+    CliPreflight,
+
+    /// <summary>开机预检-提示词目录子开关（<c>JCC_CLI_PREFLIGHT_PROMPT_CATALOG</c>，未设置=启用；挂在 <c>CliPreflight</c> 下）。</summary>
+    CliPreflightPromptCatalog,
+
+    /// <summary>开机预检-命令路径解析子开关（<c>JCC_CLI_PREFLIGHT_EXE_RESOLUTION</c>，未设置=启用；挂在 <c>CliPreflight</c> 下）。</summary>
+    CliPreflightExeResolution,
+
     /// <summary>工具执行结构化 trace（<c>JCC_TOOL_TRACE</c>，未设置=启用；DSG071）。</summary>
     ToolTrace,
 

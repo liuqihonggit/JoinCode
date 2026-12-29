@@ -17,6 +17,7 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         Diag.WriteLine($"[GH-ROUTING] dynamic={JccFeatureFlags.GitHubApiDynamicRoutingEnabled} latency={JccFeatureFlags.GitHubApiLatencyRoutingEnabled}");
         Diag.WriteLine($"[META-MEMORY] master={JccFeatureFlags.MetaMemoryEnabled} inject={JccFeatureFlags.MetaMemoryInjectEnabled} writeTool={JccFeatureFlags.MetaMemoryWriteToolEnabled} guard={JccFeatureFlags.MetaMemoryWriteGuardEnabled} maxChars={MetaMemoryContract.GetMaxChars()}");
         Diag.WriteLine($"[MEMORY-FRESHNESS] master={JccFeatureFlags.MemoryFreshnessEnabled} promptNotice={JccFeatureFlags.MemoryFreshnessPromptNoticeEnabled} minAgeDays={FeatureFlagCatalog.GetInt("MemoryFreshness.MinAgeDays")}");
+        LogCliPreflight();
         var postSamplingManager = host.Services.GetService<Core.Hooks.Lifecycle.PostSamplingCallbackManager>();
         postSamplingManager?.EnsureAutoRegistered();
         Diag.WriteLine($"[MEMORY-WIRING] master={JccFeatureFlags.MemoryWiringEnabled} rememberSkill={JccFeatureFlags.MemoryWiringRememberSkillEnabled} postSampling={JccFeatureFlags.MemoryWiringPostSamplingEnabled} extractMeta={JccFeatureFlags.MemoryWiringExtractMetaEnabled} memoryCommand={JccFeatureFlags.MemoryWiringMemoryCommandEnabled} dreamPersist={JccFeatureFlags.MemoryWiringDreamPersistEnabled} postSamplingCallbacks={postSamplingManager?.RegisteredCount ?? 0}");
@@ -206,4 +207,19 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
     /// </summary>
     private static bool IsInExcludedDirectory(string path)
         => ExcludedDirectoryCatalog.IsInExcludedDirectory(path);
+
+    /// <summary>开机预检：总开关打开时提前探测一次 CLI 组 exe 并打印摘要；关闭时只留一行状态。</summary>
+    private static void LogCliPreflight() {
+        if (!JccFeatureFlags.CliPreflightEnabled) {
+            Diag.WriteLine("[CLI-PREFLIGHT] enabled=false");
+            return;
+        }
+        var snapshot = CliPreflightCatalog.Current;
+        var available = snapshot.Groups.Count(group => group.Availability == CliGroupAvailability.Available);
+        var hostOnly = snapshot.Groups.Count(group => group.Availability == CliGroupAvailability.HostOnly);
+        var missing = snapshot.Groups.Count(group => group.Availability == CliGroupAvailability.Missing);
+        Diag.WriteLine($"[CLI-PREFLIGHT] enabled=true prompt={JccFeatureFlags.CliPreflightPromptCatalogEnabled} exeResolution={JccFeatureFlags.CliPreflightExeResolutionEnabled} groups={snapshot.Groups.Count} available={available} hostOnly={hostOnly} missing={missing} conclusive={snapshot.IsConclusive} exe={CliGroupLocator.ExecutableName("jcc-tool-system")}");
+        foreach (var probe in snapshot.Groups.Where(group => group.Availability == CliGroupAvailability.Missing))
+            Diag.WriteLine($"[CLI-PREFLIGHT] missing group={probe.GroupId} exe={probe.ExecutableName}");
+    }
 }

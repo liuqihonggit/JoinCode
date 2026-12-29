@@ -1,7 +1,7 @@
 # 0266. 工具暴露唯一登记表、可组合门控枚举与聊天记录追加公告（on_error / within_time_window …）
 
 > 根因：工具暴露信息散在 `tool_exposure.yaml`（层级规则 + profile 差异）、`base.yaml` / 各组 `node.yaml`（层级事实）与 `EffectiveTools.cs` 的硬编码条件（`slash_call` 按 `JccAiContextMapMode.AiSlashEnabled`、`recall_map` 按 `Retrieval && PointerInjected`）。没有「逐个工具」的暴露说明：谁可被 AI 调用、走 mcp 还是 cli、何时才暴露，只能从层级默认值反推；「报错后才暴露」「仅在一定时间内可调用」这类时机性暴露无处声明。若把时机性工具动态塞进或撤出协议 `tools` 字段，会改变请求前缀（tools 字段是 provider 前缀缓存的最前段），每次门控翻转都打断前缀缓存。
-> 触发条件：涉及 `resources/tools/tool_exposure.yaml`（schema/字段/校验）、`EffectiveTools` / `ToolExposureManifest` / `ToolExposureGate` / `ToolExposureGateEvaluator` / `ToolExposureRuntime` / `ToolExposureAnnouncer`、`QueryEngine` 的公告追加、`PermissionAwareToolExecutor` 的错误信号写入、`JccContextMapRuntime` 指针注入时刻、新增工具或改工具通道/门控时适用。
+> 触发条件：涉及 `resources/tools/tool_exposure.yaml`（schema/字段/校验）、`EffectiveTools` / `ToolExposureManifest` / `ToolExposureGate` / `ToolExposureGateEvaluator` / `ToolExposureRuntime` / `ToolExposureAnnouncer`、`QueryEngine` 的公告追加、`PermissionAwareToolExecutor` 的错误信号写入、`JccContextMapRuntime` 指针注入时刻、`CliGroupLocator` / `CliPreflightCatalog` / `ToolsSection` / `CliToolCommand` 的 CLI 目录与可执行文件定位、新增工具或改工具通道/门控时适用。
 > 有效期：2027-12-30（到期复审；新增门控种类、暴露通道或送达方式变更即重估）
 
 - 状态：accepted（2026-12-30）
@@ -14,14 +14,14 @@
 | 节 | 语义 | 规模 |
 |---|---|---|
 | `tiers` | 层级默认通道与允许取值（`primary: mcp` 固定；`secondary: cli`，`allowed: [cli, mcp]`；`plugin: cli`，`allowed: [cli]`） | 3 |
-| `tools` | **逐工具暴露说明**：`<id>: { channel: mcp\|cli, gate: [<门控>...], window_seconds?: N, summary?: "..." }`，与 `base.yaml` + `cli_groups.yaml` 的工具集合**完全等集**（缺一个、多一个、重复、未知 id 一律解析即抛） | 674（4 一级 + 670 CLI） |
+| `tools` | **逐工具暴露说明**：`<id>: { channel: mcp\|cli, gate: [<门控>...], window_seconds?: N, summary?: "...", params?: "..." }`，与 `base.yaml` + `cli_groups.yaml` 的工具集合**完全等集**（缺一个、多一个、重复、未知 id 一律解析即抛） | 674（4 一级 + 670 CLI） |
 | `dynamic_tools` | 不在 base/node.yaml 中的宿主内核动态入口：`<id>: { channel: mcp, gate: [...], summary: "..." }`；摘要只此一处，代码不再硬编码工具名与协议摘要 | 2（`slash_call`、`recall_map`） |
 | `profiles` | 每份 profile 的差异：首轮 CLI 组列表 + 升级项（不变，语义同 DSG068；**门控工具禁止被 override**） | 4 |
 | `mcp_serve` | jcc 作为 MCP 服务端对外 `tools/list` 的口径（`all` / `model`，不变） | 1 |
 
 - 通道合法性：`channel` 必须在对应 `tier.allowed` 内；常驻 mcp 仍只允许 `mode: host` 成员（DSG068 D5 不变）；**门控工具（`gate != always`）必须是 `channel: cli`** — 静态工具面不收门控工具，条件暴露唯一的送达方式是聊天记录追加公告，模型用 `jcc tool call <组> <id>` 调用。
 - 门控合法性：至少一个门控；`always` 不可与其他门控组合；`window_seconds` 必须正整数、且只在含 `within_time_window` 时允许（可省略，走参数 `ToolExposure.GateWindowSeconds`）。
-- 摘要合法性：门控工具**必须写 `summary`**（追加公告正文的一句话说明）；常驻工具不得写 `summary`。
+- 摘要与参数合法性：门控工具**必须写 `summary`**（追加公告一句话用途）与 `params`（追加公告内联参数表，格式 `--名 类型 必填/可选 说明`，多项用 `；` 分隔，与分组 `help.txt` 参数段一致）；常驻工具不得写 `summary` 或 `params`。
 - 维护纪律：新增工具必须同时在 `tools` 登记暴露说明（契约测试锁覆盖，漂移即红）；改通道/门控只改这张表。执行位、权限、策略仍由 `tool_execution.yaml` / `tool_permissions.yaml` / `policies/*.yaml` 各自唯一登记，不在这张表里重复。
 
 ### D2 暴露方式 = 四层枚举，`ToolExposureGate` 是 `[Flags]` 可组合门控，`ToolExposureDelivery` 由门控派生
@@ -60,7 +60,7 @@ ToolTier（层级：primary / secondary / plugin）
   3. `Mcp`：一级 → 其余按 cli 组序 + node 工具序；隐藏工具不出现。
   4. 动态工具：门控开 → 逐条按 `dynamic_tools` 门控评估后追加（内核原生函数无 CLI 组，只能进 tools 字段；`slash_call` 门控只跟进程级开关、`recall_map` 只在首次指针注入时翻转一次）；门控总开关关 → 走 `AddLegacyDynamicTools` 遗留分支（回退逐字节一致）。
   5. `CliGroups`：启用组 ∩ `first_prompt.cli_groups`，隐藏或已升 mcp 的工具移除，空组不出现，隔离数不变。
-- `ToolExposureAnnouncer`（`Abstractions.Primitives.Tools`）：`Poll(signal)` 求值门控 → 对 `Delivery = HistoryAppend` 且当前打开的工具产出 `ToolExposureAnnouncement`（ToolId / GroupId / Summary / Gate / WindowSeconds / WindowActive / Anchor / ExpiresAt）；`Render` 生成公告正文（含 `jcc tool call <组> <id> --<参数> <值>` 句式、触发原因、有效期 UTC 时刻、去重令牌 `<!-- jcc-tool-exposure:<toolId>:<anchorTicks> -->`）。
+- `ToolExposureAnnouncer`（`Abstractions.Primitives.Tools`）：`Poll(signal)` 求值门控 → 对 `Delivery = HistoryAppend` 且当前打开的工具产出 `ToolExposureAnnouncement`（ToolId / GroupId / Summary / Params / Gate / WindowSeconds / WindowActive / Anchor / ExpiresAt）；`Render` 生成公告正文（含 `参数: <参数表>` 内联行、`jcc tool call <组> <id> --<参数> <值>` 调用句式、触发原因、有效期 UTC 时刻、去重令牌 `<!-- jcc-tool-exposure:<toolId>:<anchorTicks> -->`）。
 - `QueryEngine.PrepareTurnAsync` 在感知注入后调用 `InjectToolExposureAnnouncements`：总开关开 → `Poll(ToolExposureRuntime.Capture())` → 按令牌在 `ChatHistory` 里去重（同一触发器锚点只公告一次；新失败刷新 `LastErrorAt` 即新锚点、允许再公告）→ `ChatHistory.AddUserMessage(Render(fresh))`。该消息以普通 user 消息随历史持久化（`ChatMessagePersister` 只剥离感知临时投影，`<tool-exposure>` 不在剥离之列）→ 后续请求是「旧前缀 + 追加」，前缀缓存不被破坏；门控关闭/窗口过期只是不再追加，不撤回已追加历史（公告内已写明有效期）。
 
 ### D5 开关与回退（JCC-A 条例第十三条多级）
@@ -70,10 +70,23 @@ ToolTier（层级：primary / secondary / plugin）
 | `ToolExposureGate` | `JCC_TOOL_EXPOSURE_GATE` | —（总开关，带两子开关） | `true` | `true` | 开：静态面只放 `always` 工具（门控工具静态隐藏），门控打开时向聊天记录追加公告；关：回退 DSG068 静态暴露（4 个报错工具回到 CLI 目录）+ DSG084 遗留动态入口，不追加任何公告 |
 | `ToolExposureGateOnError` | `JCC_TOOL_EXPOSURE_GATE_ON_ERROR` | `ToolExposureGate` | `true` | `true` | 开：`on_error` 条件正常判定；关：`on_error` 条件恒不满足（相关工具永不公告，静态面同样不放回） |
 | `ToolExposureGateTimeWindow` | `JCC_TOOL_EXPOSURE_GATE_TIME_WINDOW` | `ToolExposureGate` | `true` | `true` | 开：`within_time_window` 到期后评定为关闭（不再公告，公告写明有效期至）；关：忽略窗口过期且不设有效期（公告写「时间窗口子开关关闭：不设有效期」） |
+| `CliPreflight` | `JCC_CLI_PREFLIGHT` | —（总开关，带两子开关） | `true` | `true` | 开：启动时探测一次 CLI 组可执行文件并缓存为进程级清单；关：跳过探测与预热日志，提示词回退静态目录、命令解析回退旧版 Windows-only 查找 |
+| `CliPreflightPromptCatalog` | `JCC_CLI_PREFLIGHT_PROMPT_CATALOG` | `CliPreflight` | `true` | `true` | 开：首轮提示词按预检快照隐藏缺失组并展示当前平台可执行名（Windows 带 `.exe`，macOS/Linux 无后缀）；关：提示词仍按 `cli_groups.yaml` 静态全列（基名不带后缀） |
+| `CliPreflightExeResolution` | `JCC_CLI_PREFLIGHT_EXE_RESOLUTION` | `CliPreflight` | `true` | `true` | 开：`jcc tool call` 分组 exe 定位走 `CliGroupLocator`（跨平台命名、发布/仓库/PATH 全顺序）；关：回退旧版 Windows-only `jcc-tool-<组>.exe` 查找 |
 
 参数 `ToolExposure.GateWindowSeconds`（env `JCC_PARAM_TOOL_EXPOSURE_GATE_WINDOW_SECONDS`，默认 `600`，fail_safe）— `within_time_window` 工具未显式声明 `window_seconds` 时的默认窗口秒数。
 
-带开关的行为变更按 ADR 0243 D2 做「关 → 开」同输入真机二值验收，证据见 TASK389（探针 `Probe-ToolExposureGate.py` 五臂：`gate-off` / `gate-on` / `onerror-off` / `window-on` / `window-off`）。
+带开关的行为变更按 ADR 0243 D2 做「关 → 开」同输入真机二值验收，证据见 TASK389（探针 `Probe-ToolExposureGate.py` 五臂：`gate-off` / `gate-on` / `onerror-off` / `window-on` / `window-off`；探针 `Probe-CliPreflight.py` 四臂：`off` / `on` / `prompt-off` / `resolution-off`）。
+
+### D7 开机预检与跨平台 CLI 清单（提示词动态捕获 + 命令解析同源）
+
+- 问题：首轮提示词目录直接来自编译期内嵌 `cli_groups.yaml`，不知道当前机器到底有没有对应可执行文件；且解析写死 Windows 的 `jcc-tool-<组>.exe`，macOS/Linux 用无后缀可执行名 + 可执行位，路径来源（平铺目录 / 工具目录树 / 发布目录 / 仓库产物 / PATH）各不相同。
+- `CliGroupLocator`（`Abstractions.Primitives.Tools`，公开纯函数）：`ExecutableName(exeBase)` 按平台给名（Windows 带 `.exe`，macOS/Linux 无后缀）；`Locate(groupId, exeBase)` 按固定顺序查找：`JCC_TOOL_EXE_DIR/<exe>` → `JCC_CLI_TOOLS_DIR/<组>/<exe>` → `<jcc目录>/tools/<组>/<exe>` → 仓库开发布局 `artifacts/bin/jcc_tool_<组>/{Debug,Release}/<tfm>/<exe>` → PATH；macOS/Linux 要求文件带任一可执行位。`LocateCore` 接受注入的「文件存在判定 / 目录枚举」纯函数供单测零磁盘验证。
+- `CliPreflightCatalog`（`Abstractions.Primitives.Tools`）：启动时（`SessionInitStep` 的 `LogCliPreflight`）调用 `Warmup()` 探测一次，进程级 `Lazy<CliPreflightSnapshot>` 缓存（无锁，`ExecutionAndPublication`）；每组的 `CliGroupProbe` 记 `GroupId / ExeBase / ExecutableName / Availability(Available|HostOnly|Missing) / ResolvedPath`；`IsolatedCount == 0` 的纯 host 组记 `HostOnly`（无需独立 exe）。快照逐轮不变 → 首轮提示词与 `tools` 字段在会话内稳定，不破坏前缀缓存。
+- `ToolsSection` 消费（`CliPreflight && CliPreflightPromptCatalog`）：快照有结论（至少一组非 `Missing`）时，只列 `IsUsable` 的组，并把行内可执行名换成 `ExecutableName`（当前平台真实名字）；全部组缺失视为预检无结论（裸测试宿主没带工具产物），回退静态全列不隐藏能力目录；配置有组但全被预检隐藏时输出 `preflight_empty` 文案，不与 `restricted_empty` / `profile_empty` 混淆。
+- `CliToolCommand.ResolveGroupExe` 消费（`CliPreflight && CliPreflightExeResolution`）：走 `CliGroupLocator.Locate`（含 PATH 兜底与平台命名）；子开关关闭时回退旧版 Windows-only `jcc-tool-<组>.exe` 查找（`ResolveGroupExeLegacy`）。
+- 开关在 D5 表：总开关 `CliPreflight` + 子开关 `CliPreflightPromptCatalog`（提示词目录）/ `CliPreflightExeResolution`（命令解析），均默认 `true`、fail_safe `true`。
+- 边界：`dynamic_tools`（`slash_call` / `recall_map`）不是 CLI 组工具，不参与 CLI 预检；它们迁出 `tools` 字段的会话桥/数据区重构不在本条范围。
 
 ### D6 与既有机制的关系
 
@@ -95,6 +108,6 @@ ToolTier（层级：primary / secondary / plugin）
 
 ## 3. 后果
 
-- 正面：所有工具的暴露方式（能否被 AI 调、走 mcp 还是 cli、何时可调、怎么送达）在一张 YAML 里逐条可读；新增时机性暴露只加门控枚举值 + YAML 一行，不动 `EffectiveTools` 流程；`slash_call` / `recall_map` 的条件不再硬编码；`diagnose_error` 等 4 个错误修复工具报错后以公告形式进聊天记录、窗口内可调用；**tools 字段与系统提示词逐请求稳定，门控翻转只追加消息、不破坏前缀缓存**。
+- 正面：所有工具的暴露方式（能否被 AI 调、走 mcp 还是 cli、何时可调、怎么送达、怎么传参）在一张 YAML 里逐条可读；新增时机性暴露只加门控枚举值 + YAML 一行，不动 `EffectiveTools` 流程；`slash_call` / `recall_map` 的条件不再硬编码；`diagnose_error` 等 4 个错误修复工具报错后以公告形式进聊天记录（内联参数表与调用句式）、窗口内可调用；**tools 字段与系统提示词逐请求稳定，门控翻转只追加消息、不破坏前缀缓存**；开机预检让首轮提示词只列当前机器真实可用的 CLI 并展示当前平台真实可执行名，`jcc tool call` 与提示词共用同一定位器。
 - 负面：`tool_exposure.yaml` 体积约 780 行（674 条逐工具登记），新增工具必须同步登记（由契约测试强制）；公告窗口过期后历史里的旧公告不会消失（append-only 的固有性质，靠公告内的有效期说明约束语义）；`EffectiveTools` 增加 `dynamic_tools` 的信号参数与开关读取；`QueryEngine` 每轮多一次门控求值（无 IO 纯计算）。
-- 中性：总开关关闭时行为与改动前逐字节一致（首轮 4 个基础工具、CLI 670、遗留动态入口条件不变）；`ToolExposureGateOnError=false` 时 4 个报错工具永不公告（CLI 目录 75 条口径），`ToolExposureGateTimeWindow=false` 时窗口不回收且公告不写有效期。
+- 中性：总开关关闭时行为与改动前逐字节一致（首轮 4 个基础工具、CLI 670、遗留动态入口条件不变）；`ToolExposureGateOnError=false` 时 4 个报错工具永不公告（CLI 目录 75 条口径），`ToolExposureGateTimeWindow=false` 时窗口不回收且公告不写有效期；`CliPreflight` 关闭时提示词与命令解析回到静态目录与旧版查找。

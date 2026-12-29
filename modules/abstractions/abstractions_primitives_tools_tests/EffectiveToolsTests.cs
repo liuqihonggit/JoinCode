@@ -124,6 +124,8 @@ public sealed class EffectiveToolsTests {
         var diagnose = open[0];
         Assert.Equal("system", diagnose.GroupId);
         Assert.False(string.IsNullOrWhiteSpace(diagnose.Summary));
+        Assert.Contains("--errorMessage string 必填", diagnose.Params, StringComparison.Ordinal);
+        Assert.Contains("--failedToolName string 必填", diagnose.Params, StringComparison.Ordinal);
         Assert.True(diagnose.WindowActive);
         Assert.Equal(s_t0.AddSeconds(600), diagnose.ExpiresAt);
         Assert.Equal(s_t0, diagnose.Anchor);
@@ -165,6 +167,8 @@ public sealed class EffectiveToolsTests {
         Assert.StartsWith(ToolExposureAnnouncer.OpenTag, text, StringComparison.Ordinal);
         Assert.EndsWith(ToolExposureAnnouncer.CloseTag, text, StringComparison.Ordinal);
         Assert.Contains("jcc tool call system diagnose_error", text, StringComparison.Ordinal);
+        Assert.Contains("  参数: --errorMessage string 必填 失败的错误信息", text, StringComparison.Ordinal);
+        Assert.Contains("--workingDirectory string 可选 工作目录路径", text, StringComparison.Ordinal);
         Assert.Contains("有效期至 2026-12-30T12:10:00Z", text, StringComparison.Ordinal);
         Assert.All(open, item => Assert.Contains(ToolExposureAnnouncer.MarkerToken(item), text, StringComparison.Ordinal));
 

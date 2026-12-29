@@ -19,7 +19,7 @@
 | `/skills` 交互选择器 | 20 | 200 | 输入 `n`/`>` 下一页、`p`/`<` 上一页；输入关键字过滤全量后回第 1 页；序号按当前页 |
 | `/skills --tags` 标签词表 | 20 | 200 | `--page`、`--page-size`、`--search <关键字>` |
 | `skill_list` MCP 工具 | 50 | 200 | 参数 `page`、`page_size`、`search`、`tag`（逗号分隔 AND） |
-| CLI `tools skill_list` | 20 | 200 | 参数 `--page`、`--page-size`、`--search`、`--tag` |
+| CLI `tools skill_list` | 20 | 200 | 参数 `--page`、`--page_size`、`--search`、`--tag` |
 | `ToolListingService` 系统提醒技能清单 | 由上下文预算截断（既有预算机制） | — | 只注入增量；标签词表摘要另限最多 20 个标签 |
 
 分页只切分「可显示集合」：先在全量数据上完成筛选与搜索，再分页；页码越界、每页条数非法不得静默回退到第 1 页或截断为合法值，必须首行报错并给出合法范围与下一步命令（报错先浮顶）。

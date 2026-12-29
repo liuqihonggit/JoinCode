@@ -763,3 +763,7 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "技能标签发现子开关（默认启用；挂在 JCC_SKILL_CATALOG 下，开启后 /skills 支持 --tags 词表、--tag 筛选与按标签查找提示，关闭时回退 TASK383 行为，ADR 0263）。"
+  - name: JCC_SKILL_LISTING_PAGING
+    category: "工具与外围"
+    audience: user
+    description: "技能列表分页与搜索子开关（默认启用；挂在 JCC_SKILL_CATALOG 下，开启后 /skills、选择器、--tags 与 skill_list 支持分页/搜索/截断显示与疑似重复标签提示，关闭回退 TASK384 全量输出行为，ADR 0264）。"

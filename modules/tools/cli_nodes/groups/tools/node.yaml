@@ -56,7 +56,7 @@ tools:
     description: "Execute a specified skill with name and parameters"
   - id: skill_list
     mode: local
-    description: "List all available skills"
+    description: "List available skills with paging and optional search/tag filter"
   - id: tool_score
     mode: host
     description: "查看工具的评分状态（独立评分+超图评分+有效评分+黑名单/降权）"

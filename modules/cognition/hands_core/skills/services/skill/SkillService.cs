@@ -224,8 +224,9 @@ public sealed partial class SkillService : ServiceEntity, ISkillService, IDispos
             if (JccFeatureFlags.SkillCatalogEnabled) {
                 LoadBundledSkills();
                 LoadExternalSkillsSync();
+            } else {
+                await LoadExternalSkillsAsync(ctx.CancellationToken).ConfigureAwait(false);
             }
-            await LoadExternalSkillsAsync(ctx.CancellationToken).ConfigureAwait(false);
             _lastReloadTime = DateTime.UtcNow;
             ctx.Logger?.LogInformation(L.T(StringKey.SkillServiceReloadAll));
             return true;

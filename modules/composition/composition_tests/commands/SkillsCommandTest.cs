@@ -73,8 +73,9 @@ public sealed class SkillsCommandTest {
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
-        output.Should().Contain("用法: /skills [list|info <skill-name>|--tag <标签>|--tags]");
+        output.Should().Contain("用法: /skills [list|info <skill-name>|--tags] [--tag <标签>] [--search <关键字>] [--page <页码>] [--page-size <条数>]");
         output.Should().Contain("按标签: --tag <标签> 筛选");
+        output.Should().Contain("分页与搜索: 默认每页 20 条");
         output.Should().NotContain("当前无自定义技能");
     }
 
@@ -150,7 +151,7 @@ public sealed class SkillsCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知操作: bogus");
-        output.Should().Contain("/skills [list|info <skill-name>|--tag <标签>|--tags]");
+        output.Should().Contain("/skills [list|info <skill-name>|--tags] [--tag <标签>] [--search <关键字>]");
         output.Should().NotContain("可用技能");
     }
 
@@ -509,7 +510,245 @@ public sealed class SkillsCommandTest {
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new SkillsCommand();
         cmd.Name.Should().Be("skills");
-        cmd.Usage.Should().Be("/skills [list|info <skill-name>|--tag <标签>|--tags]");
+        cmd.Usage.Should().Be("/skills [list|info <skill-name>|--tags] [--tag <标签>] [--search <关键字>] [--page <页码>] [--page-size <条数>]");
         cmd.Aliases.Should().Contain("skill");
+    }
+
+    private static List<SkillDefinition> CreateNumberedSkills(int count, IReadOnlyList<string>? tags = null)
+        => [.. Enumerable.Range(1, count).Select(i => CreateSkillDefinition($"skill-{i:00}", description: $"技能 {i}", tags: tags))];
+
+    [Fact]
+    public async Task Execute_List_DefaultPageSize_PaginatesWithNextHint() {
+        var (cmd, context) = ArrangeWithSkillService("", CreateNumberedSkills(25));
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("第 1/2 页（共 25 条，每页 20 条）");
+        output.Should().Contain("下一页: /skills --page 2");
+        output.Should().Contain("/skill-01");
+        output.Should().Contain("/skill-20");
+        output.Should().NotContain("/skill-21");
+        output.Split("    /skill-", StringSplitOptions.None).Length.Should().Be(21, "首页只渲染 20 条，不刷屏");
+    }
+
+    [Fact]
+    public async Task Execute_List_Page2_ShowsRemainingAndPreviousHint() {
+        var (cmd, context) = ArrangeWithSkillService("--page 2", CreateNumberedSkills(25));
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("第 2/2 页（共 25 条，每页 20 条）");
+        output.Should().Contain("上一页: /skills --page 1");
+        output.Should().Contain("/skill-21");
+        output.Should().Contain("/skill-25");
+        output.Should().NotContain("/skill-01");
+    }
+
+    [Fact]
+    public async Task Execute_List_PageOutOfRange_ReportsErrorFirstWithoutListing() {
+        var (cmd, context) = ArrangeWithSkillService("--page 9", CreateNumberedSkills(25));
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("页码超出范围: 9");
+        output.Should().Contain("共 2 页");
+        output.Should().Contain("有效页码: 1-2");
+        output.Should().NotContain("=== 可用技能 ===");
+    }
+
+    [Fact]
+    public async Task Execute_List_CustomPageSize_SlicesCorrectly() {
+        var (cmd, context) = ArrangeWithSkillService("--page-size 10 --page 2", CreateNumberedSkills(25));
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("第 2/3 页（共 25 条，每页 10 条）");
+        output.Should().Contain("/skill-11");
+        output.Should().Contain("/skill-20");
+        output.Should().NotContain("/skill-10");
+        output.Should().NotContain("/skill-21");
+    }
+
+    [Theory]
+    [InlineData("--page-size 0", "每页条数必须是 1-200 的整数: 0")]
+    [InlineData("--page-size 999", "每页条数必须是 1-200 的整数: 999")]
+    [InlineData("--page abc", "页码必须是正整数: abc")]
+    [InlineData("--page 0", "页码必须是正整数: 0")]
+    public async Task Execute_InvalidPagingArgs_ReportsErrorWithoutListing(string arguments, string expectedError) {
+        var (cmd, context) = ArrangeWithSkillService(arguments, CreateNumberedSkills(3));
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain(expectedError);
+        output.Should().NotContain("=== 可用技能 ===");
+    }
+
+    [Fact]
+    public async Task Execute_Search_MatchesNameDescriptionAndTagsWithAndSemantics() {
+        var skills = new List<SkillDefinition> {
+            CreateSkillDefinition("docx", description: "Word 文档", tags: ["office", "docx", "excel"]),
+            CreateSkillDefinition("xlsx", description: "Excel 表格", tags: ["office", "xlsx", "excel"]),
+            CreateSkillDefinition("pdf", description: "PDF 文档", tags: ["office", "pdf"]),
+        };
+        var (cmd, context) = ArrangeWithSkillService("--search Word excel", skills);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("=== 搜索「Word excel」 (1) ===");
+        output.Should().Contain("/docx");
+        output.Should().NotContain("/xlsx");
+        output.Should().NotContain("/pdf");
+    }
+
+    [Fact]
+    public async Task Execute_Search_ByTag_MatchesSkillTags() {
+        var skills = new List<SkillDefinition> {
+            CreateSkillDefinition("docx", description: "Word 文档", tags: ["office", "docx"]),
+            CreateSkillDefinition("pdf", description: "PDF 文档", tags: ["office", "pdf"]),
+        };
+        var (cmd, context) = ArrangeWithSkillService("--search docx", skills);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("=== 搜索「docx」 (1) ===");
+        output.Should().Contain("/docx");
+        output.Should().NotContain("/pdf");
+    }
+
+    [Fact]
+    public async Task Execute_Search_NoMatch_ReportsFirstWithSuggestion() {
+        var (cmd, context) = ArrangeWithSkillService("--search docxx", [CreateSkillDefinition("docx")]);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("没有找到匹配「docxx」的技能");
+        output.Should().Contain("你是不是要找: /docx");
+        output.Should().Contain("使用 /skills 查看全部可用技能");
+    }
+
+    [Fact]
+    public async Task Execute_TagAndSearch_CombineAndPaginate() {
+        var skills = new List<SkillDefinition> {
+            CreateSkillDefinition("docx", description: "Word 文档", tags: ["office", "excel"]),
+            CreateSkillDefinition("xlsx", description: "Excel 表格", tags: ["office", "excel"]),
+            CreateSkillDefinition("pdf", description: "PDF 文档", tags: ["office", "pdf"]),
+        };
+        var (cmd, context) = ArrangeWithSkillService("--tag office --search excel", skills);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("=== 按标签筛选: office + 搜索「excel」 (2) ===");
+        output.Should().Contain("/docx");
+        output.Should().Contain("/xlsx");
+        output.Should().NotContain("/pdf");
+    }
+
+    [Fact]
+    public async Task Execute_Tag_FilteredResultPaginationPreservesTagInNextCommand() {
+        var skills = CreateNumberedSkills(25, ["bulk"]);
+        var (cmd, context) = ArrangeWithSkillService("--tag bulk", skills);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("=== 按标签筛选: bulk (25) ===");
+        output.Should().Contain("下一页: /skills --tag bulk --page 2");
+        output.Should().NotContain("/skill-21");
+    }
+
+    [Fact]
+    public async Task Execute_Tags_TruncatesLongSkillNameList() {
+        var skills = CreateNumberedSkills(6, ["office"]);
+        var (cmd, context) = ArrangeWithSkillService("--tags", skills);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("office (6)：skill-01、skill-02、skill-03、skill-04、skill-05… 等 6 个");
+        output.Should().NotContain("skill-06");
+    }
+
+    [Fact]
+    public async Task Execute_Tags_PaginatesAndSearchFilters() {
+        var skills = Enumerable.Range(1, 25)
+            .Select(i => CreateSkillDefinition($"skill-{i:00}", tags: [$"tag-{i:00}"]))
+            .ToList();
+        var (cmd, context) = ArrangeWithSkillService("--tags --page 2", skills);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("第 2/2 页（共 25 个标签，每页 20 条）");
+        output.Should().Contain("tag-25 (1)");
+        output.Should().NotContain("tag-01 (1)");
+
+        var (searchCmd, searchContext) = ArrangeWithSkillService("--tags --search tag-2", skills);
+        var (_, searchOutput) = await CommandTestHarness.CaptureOutputAsync(() => searchCmd.ExecuteAsync(searchContext));
+        searchOutput.Should().Contain("tag-20 (1)");
+        searchOutput.Should().Contain("tag-25 (1)");
+        searchOutput.Should().NotContain("tag-01 (1)");
+    }
+
+    [Fact]
+    public async Task Execute_Tags_SimilarTagsShownBeforeVocabularyWithMergeSuggestion() {
+        var skills = new List<SkillDefinition> {
+            CreateSkillDefinition("docx", tags: ["office", "docx"]),
+            CreateSkillDefinition("xlsx", tags: ["office"]),
+            CreateSkillDefinition("writer", tags: ["offic"]),
+            CreateSkillDefinition("web", tags: ["web-dev", "webdev"]),
+        };
+        var (cmd, context) = ArrangeWithSkillService("--tags", skills);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("疑似重复标签（建议合并，保留使用次数多者）");
+        output.Should().Contain("offic (1) → office：拼写相近（编辑距离 1）");
+        output.Should().Contain("webdev (1) → web-dev：写法差异（分隔符/单复数）");
+        output.IndexOf("疑似重复标签", StringComparison.Ordinal)
+            .Should().BeLessThan(output.IndexOf("=== 技能标签 ===", StringComparison.Ordinal), "报错先浮顶：重复提示先于词表输出");
+    }
+
+    [Fact]
+    public async Task Execute_ListingPagingSwitchOff_FallsBackToFullOutput() {
+        var previous = Environment.GetEnvironmentVariable("JCC_SKILL_LISTING_PAGING");
+        Environment.SetEnvironmentVariable("JCC_SKILL_LISTING_PAGING", "false");
+        try {
+            var (cmd, context) = ArrangeWithSkillService("", CreateNumberedSkills(25));
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("/skill-25", "关态全量输出，不分页");
+            output.Should().NotContain("第 1/2 页");
+
+            var (pageCmd, pageContext) = ArrangeWithSkillService("--page 2", CreateNumberedSkills(25));
+            var (_, pageOutput) = await CommandTestHarness.CaptureOutputAsync(() => pageCmd.ExecuteAsync(pageContext));
+            pageOutput.Should().Contain("未知操作: --page");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SKILL_LISTING_PAGING", previous);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_Tags_SimilarTagWarningOmitted_WhenPagingSwitchOff() {
+        var previous = Environment.GetEnvironmentVariable("JCC_SKILL_LISTING_PAGING");
+        Environment.SetEnvironmentVariable("JCC_SKILL_LISTING_PAGING", "false");
+        try {
+            var skills = new List<SkillDefinition> {
+                CreateSkillDefinition("typo1", tags: ["offic"]),
+                CreateSkillDefinition("alpha-1", tags: ["office"]),
+                CreateSkillDefinition("alpha-2", tags: ["office"]),
+                CreateSkillDefinition("alpha-3", tags: ["office"]),
+                CreateSkillDefinition("alpha-4", tags: ["office"]),
+                CreateSkillDefinition("alpha-5", tags: ["office"]),
+                CreateSkillDefinition("zeta", tags: ["office"]),
+            };
+            var (cmd, context) = ArrangeWithSkillService("--tags", skills);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("=== 技能标签 ===");
+            output.Should().NotContain("疑似重复标签");
+            output.Should().Contain("zeta", "分页开关关闭时标签词表回退全量列名，不截断");
+            output.Should().NotContain("等 6 个");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SKILL_LISTING_PAGING", previous);
+        }
     }
 }

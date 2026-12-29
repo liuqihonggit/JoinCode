@@ -2786,7 +2786,7 @@ tools:
     group: slash
     tier: secondary
     mode: host
-    summary: "查看可用技能（自定义命令）"
+    summary: "查看可用技能（内置 / 用户技能与自定义命令）"
   - id: stats
     group: slash
     tier: secondary
@@ -3321,7 +3321,7 @@ tools:
     group: tools
     tier: secondary
     mode: local
-    summary: "List all available skills"
+    summary: "List available skills with paging and optional search/tag filter"
   - id: skill_recommend
     group: tools
     tier: secondary

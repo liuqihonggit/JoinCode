@@ -211,4 +211,97 @@ public sealed class SkillCatalogTests : IDisposable {
         text.Should().Contain("xlsx");
         SkillTagVocabulary.BuildSearchText("自定义命令", null, null).Should().Be("自定义命令");
     }
+
+    [Fact]
+    public void SkillPager_Slice_ComputesPagesAndBounds() {
+        var items = Enumerable.Range(1, 45).ToList();
+
+        var first = SkillPager.Slice(items, 1, 20);
+        first.Items.Should().HaveCount(20);
+        first.TotalPages.Should().Be(3);
+        first.HasNext.Should().BeTrue();
+        first.HasPrevious.Should().BeFalse();
+
+        var last = SkillPager.Slice(items, 3, 20);
+        last.Items.Should().Equal(41, 42, 43, 44, 45);
+        last.HasNext.Should().BeFalse();
+        last.HasPrevious.Should().BeTrue();
+
+        var outOfRange = SkillPager.Slice(items, 9, 20);
+        outOfRange.Items.Should().BeEmpty();
+        outOfRange.TotalPages.Should().Be(3);
+        outOfRange.HasNext.Should().BeFalse();
+
+        SkillPager.IsValidPageSize(1).Should().BeTrue();
+        SkillPager.IsValidPageSize(SkillPager.MaxPageSize).Should().BeTrue();
+        SkillPager.IsValidPageSize(0).Should().BeFalse();
+        SkillPager.IsValidPageSize(SkillPager.MaxPageSize + 1).Should().BeFalse();
+    }
+
+    [Fact]
+    public void SkillTagVocabulary_FormatSkillNames_TruncatesBeyondMax() {
+        SkillTagVocabulary.FormatSkillNames(["a", "b", "c"], maxNames: 5).Should().Be("a、b、c");
+        SkillTagVocabulary.FormatSkillNames(["s1", "s2", "s3", "s4", "s5", "s6"], maxNames: 5)
+            .Should().Be("s1、s2、s3、s4、s5… 等 6 个");
+    }
+
+    [Fact]
+    public void SkillTagVocabulary_MatchesSearch_RequiresAllTokensCaseInsensitive() {
+        var text = "xlsx Excel 表格 office xlsx";
+        SkillTagVocabulary.MatchesSearch(text, "excel").Should().BeTrue();
+        SkillTagVocabulary.MatchesSearch(text, "Excel office").Should().BeTrue("多词按空白切分后 AND");
+        SkillTagVocabulary.MatchesSearch(text, "excel pdf").Should().BeFalse();
+        SkillTagVocabulary.MatchesSearch(text, "  ").Should().BeTrue();
+    }
+
+    [Fact]
+    public void SkillTagVocabulary_FindMergeSuggestions_DetectsTypoAndWritingVariants() {
+        var vocabulary = new[] {
+            new SkillTagCount { Tag = "office", Count = 4, SkillNames = ["a", "b", "c", "d"] },
+            new SkillTagCount { Tag = "offic", Count = 1, SkillNames = ["e"] },
+            new SkillTagCount { Tag = "web-dev", Count = 1, SkillNames = ["f"] },
+            new SkillTagCount { Tag = "webdev", Count = 1, SkillNames = ["g"] },
+            new SkillTagCount { Tag = "docs", Count = 1, SkillNames = ["h"] },
+            new SkillTagCount { Tag = "doc", Count = 2, SkillNames = ["i", "j"] },
+            new SkillTagCount { Tag = "xlsx", Count = 3, SkillNames = ["k", "l", "m"] },
+            new SkillTagCount { Tag = "xls", Count = 1, SkillNames = ["n"] },
+        };
+
+        var suggestions = SkillTagVocabulary.FindMergeSuggestions(vocabulary);
+
+        suggestions.Should().Contain(s => s.PreferredTag == "office" && s.RedundantTag == "offic" && s.Reason.Contains("拼写相近", StringComparison.Ordinal));
+        suggestions.Should().Contain(s => s.PreferredTag == "web-dev" && s.RedundantTag == "webdev" && s.Reason.Contains("写法差异", StringComparison.Ordinal));
+        suggestions.Should().Contain(s => s.PreferredTag == "doc" && s.RedundantTag == "docs" && s.Reason.Contains("写法差异", StringComparison.Ordinal));
+        suggestions.Should().NotContain(s => s.PreferredTag.Contains("xlsx", StringComparison.Ordinal) || s.RedundantTag.Contains("xlsx", StringComparison.Ordinal),
+            "不同标签（xlsx 与 xls）不应被误判为重复");
+        suggestions.Should().OnlyContain(s => s.RedundantTag != s.PreferredTag);
+        var preferredCounts = suggestions.Select(s => vocabulary.First(v => v.Tag == s.PreferredTag).Count).ToList();
+        preferredCounts.Should().BeInDescendingOrder();
+    }
+
+    [Fact]
+    public void SkillTagVocabulary_BuildGuidanceLines_IncludesCompactVocabularyAndWritingRule() {
+        var skills = new[] {
+            CreateTaggedSkill("docx", "office", "docx"),
+            CreateTaggedSkill("xlsx", "office", "xlsx"),
+        };
+
+        var lines = SkillTagVocabulary.BuildGuidanceLines(skills);
+
+        lines.Should().HaveCount(2);
+        lines[0].Should().Contain("office(2)").And.Contain("docx(1)");
+        lines[1].Should().Be(SkillTagVocabulary.TagWritingGuidance);
+        SkillTagVocabulary.BuildGuidanceLines(Array.Empty<SkillDefinition>()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SkillTagVocabulary_BuildSkillSearchText_IncludesNameDescriptionAndTags() {
+        var skill = CreateTaggedSkill("xlsx", "office", "Excel");
+        skill = skill with { Description = "创建 Excel 表格" };
+
+        var text = SkillTagVocabulary.BuildSkillSearchText(skill);
+
+        text.Should().Contain("xlsx").And.Contain("创建 Excel 表格").And.Contain("excel");
+        SkillTagVocabulary.MatchesSearch(text, "excel xlsx").Should().BeTrue();
+    }
 }

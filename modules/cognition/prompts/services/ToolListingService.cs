@@ -38,6 +38,9 @@ public sealed partial class ToolListingService : ServiceEntity {
     /// </summary>
     private HashSet<string> _sentSkillNames = [];
 
+    /// <summary>上次注入的词表签名（标签+计数）；变化时才重新附带引导，避免每轮刷屏</summary>
+    private string? _lastTagVocabularySignature;
+
     /// <summary>
     /// 注入 Agent 列表（增量） — 对齐 TS getAgentListingDeltaAttachment
     /// 计算当前 Agent 列表与已宣布列表的差量，只发送新增/移除的项
@@ -144,6 +147,7 @@ public sealed partial class ToolListingService : ServiceEntity {
         }
 
         sb.Append(formattedList);
+        AppendTagGuidance(sb, visibleSkills);
 
         // 标记已发送的技能
         foreach (var skill in newSkills) {
@@ -158,11 +162,33 @@ public sealed partial class ToolListingService : ServiceEntity {
     }
 
     /// <summary>
+    /// 在技能清单后附带受控词表摘要与写入指令（ADR 0264 D6）—
+    /// 不依赖模型主动调用 skill-creator，直接新建/修改 SKILL.md 时也能看到最小约束；
+    /// 受 SkillCatalog/SkillTagDiscovery 开关控制，词表未变化时不重复注入。
+    /// </summary>
+    private void AppendTagGuidance(System.Text.StringBuilder sb, IReadOnlyList<SkillDefinition> skills) {
+        if (!JccFeatureFlags.SkillCatalogEnabled || !JccFeatureFlags.SkillTagDiscoveryEnabled) return;
+
+        var vocabulary = SkillTagVocabulary.Build(skills);
+        if (vocabulary.Count == 0) return;
+
+        var signature = string.Join('|', vocabulary.Select(v => $"{v.Tag}:{v.Count}"));
+        if (string.Equals(signature, _lastTagVocabularySignature, StringComparison.Ordinal)) return;
+        _lastTagVocabularySignature = signature;
+
+        sb.AppendLine();
+        foreach (var line in SkillTagVocabulary.BuildGuidanceLines(vocabulary)) {
+            sb.AppendLine(line);
+        }
+    }
+
+    /// <summary>
     /// 重置追踪状态（新会话时调用）
     /// </summary>
     public void Reset() {
         _announcedAgentTypes = [];
         _sentSkillNames = [];
+        _lastTagVocabularySignature = null;
     }
 
 }

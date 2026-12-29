@@ -30,6 +30,8 @@ parts:
   - id: service/IChatAdminOperationHandler
     type: Core.Context.HandoffHistoryHandler
   - id: service/IChatAdminOperationHandler
+    type: Core.Context.MapFoldHistoryHandler
+  - id: service/IChatAdminOperationHandler
     type: Core.Context.InitializeHandler
   - id: service/IChatAdminOperationHandler
     type: Core.Context.LoadSessionMessagesHandler
@@ -117,6 +119,10 @@ parts:
     type: Core.Context.Compact.ContextHandoffWindowSwitcher
   - id: service/IAiSlashInvokeQueue
     type: Core.Context.Compact.AiSlashInvokeQueue
+  - id: service/IContextMapFoldService
+    type: Core.Context.Compact.ContextMapFoldService
+  - id: service/IContextMapIndexStore
+    type: Core.Context.Compact.FileContextMapIndexStore
   - id: service/ICompressionStrategy
     type: Core.Context.Compression.CodeContentCompressor
     lifetime: transient

@@ -342,6 +342,28 @@ public partial class ChatService : IChatService {
     }
 
     /// <summary>
+    /// 上下文地图切窗（DSG084）— 清空当前窗口并写入静态前缀 + 交接文档 + 可选 map 指针 + 保留的最近完整消息
+    /// </summary>
+    public async Task SwitchMapFoldWindowAsync(
+        string handoffDocument,
+        string? mapPointer,
+        IReadOnlyList<ApiMessage> preservedMessages,
+        CancellationToken cancellationToken = default) {
+        await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+        var context = new ChatAdminContext {
+            Operation = ChatAdminOperation.MapFoldHistory,
+            ContextManager = _contextManager,
+            HandoffDocument = handoffDocument,
+            MapPointer = mapPointer,
+            PreservedMessages = preservedMessages,
+            ToolUseContext = ChatQueryScope.CurrentOrNull?.ToolUseContext ?? new ToolUseContext(),
+        };
+        await _adminPipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false);
+        if (context.Error is not null)
+            throw new WorkflowException("[BRN010] 上下文地图切窗失败", context.Error);
+    }
+
+    /// <summary>
     /// 添加系统提醒，由 SystemReminderManager 管理生命周期
     /// </summary>
     public async Task AddSystemReminderAsync(string id, string content, int priority = 0, CancellationToken cancellationToken = default) {

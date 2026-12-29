@@ -73,4 +73,24 @@ public interface IChatService : IAsyncDisposable {
         string handoffDocument,
         IReadOnlyList<ApiMessage> preservedMessages,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 上下文地图切窗（DSG084）— 清空当前窗口，写入交接文档、可选 map 指针与保留消息。
+    /// 默认实现复用 <see cref="SwitchHandoffWindowAsync"/> 并把指针附在交接文档末尾，
+    /// 生产实现（ChatService）走独立 MapFoldHistory 操作以分条写入指针消息。
+    /// </summary>
+    /// <param name="handoffDocument">Reduce 生成的 8 字段交接文档。</param>
+    /// <param name="mapPointer">可选 map 指针（消融臂为空）。</param>
+    /// <param name="preservedMessages">保留的最近完整消息。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>切换任务。</returns>
+    Task SwitchMapFoldWindowAsync(
+        string handoffDocument,
+        string? mapPointer,
+        IReadOnlyList<ApiMessage> preservedMessages,
+        CancellationToken cancellationToken = default) =>
+        SwitchHandoffWindowAsync(
+            string.IsNullOrWhiteSpace(mapPointer) ? handoffDocument : handoffDocument + "\n\n" + mapPointer,
+            preservedMessages,
+            cancellationToken);
 }

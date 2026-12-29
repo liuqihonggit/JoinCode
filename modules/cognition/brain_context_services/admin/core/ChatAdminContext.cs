@@ -22,9 +22,14 @@ public sealed class ChatAdminContext {
     public string? Summary { get; init; }
 
     /// <summary>
-    /// 交接文档 — HandoffHistory 操作使用（DSG082）
+    /// 交接文档 — HandoffHistory/MapFoldHistory 操作使用（DSG082/DSG084）
     /// </summary>
     public string? HandoffDocument { get; init; }
+
+    /// <summary>
+    /// 上下文地图指针 — MapFoldHistory 操作使用（DSG084；消融臂为空）
+    /// </summary>
+    public string? MapPointer { get; init; }
 
     /// <summary>
     /// 保留的最近完整消息 — HandoffHistory 操作使用（DSG082）

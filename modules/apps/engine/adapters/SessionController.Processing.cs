@@ -52,6 +52,35 @@ public sealed partial class SessionController {
     }
 
     /// <summary>
+    /// DSG084 — 自动压缩优先尝试 MapReduce 折叠；未开启/影子/失败返回 false 交由原链路继续。
+    /// </summary>
+    private async Task<bool> TryRunMapFoldCompactAsync(int promptTokens, int contextWindowTokens) {
+        if (!JccAiContextMapMode.MapFoldEnabled) return false;
+        var services = _deps.ServiceProvider;
+        if (services is null) return false;
+        var mapFold = services.GetService<IContextMapFoldService>();
+        if (mapFold is null) return false;
+        var contextManager = services.GetService<IChatContextManager>();
+        IReadOnlyList<ApiMessage> mapHistory = contextManager is not null
+            ? await contextManager.GetMessageListAsync(CancellationToken.None).ConfigureAwait(false)
+            : [];
+        var outcome = await mapFold.ExecuteAsync(new ContextMapFoldRequest {
+            SessionId = _sessionId,
+            TriggerTokens = promptTokens,
+            ContextWindowTokens = contextWindowTokens,
+            Trigger = CompactTrigger.Auto,
+            Messages = mapHistory,
+        }, CancellationToken.None).ConfigureAwait(false);
+        if (!outcome.WindowSwitched) return false;
+        _deps.Consumer.OnCompactCompleted(outcome.MessagesRemoved, promptTokens, outcome.PostCompactTokens, isAuto: true);
+        _deps.Consumer.OnStatus(null);
+        services.GetService<ILogger<SessionController>>()?.LogInformation(
+            "[SessionController] MapReduce 上下文折叠切窗完成: chunks={Chunks} 移出 {Removed} 条，保留 {Preserved} 条，{Original} → {Post} tokens，rootMapId={RootMapId}",
+            outcome.ChunkCount, outcome.MessagesRemoved, outcome.MessagesPreserved, promptTokens, outcome.PostCompactTokens, outcome.RootMapId);
+        return true;
+    }
+
+    /// <summary>
     /// DSG084 — 回合结束后消费模型通过通用入口排队的 AI 斜杠命令（活会话 in-process 执行）。
     /// 工具调用栈内只入队不执行，避免清空历史拆散 tool-call/result 配对；失败只落台账不影响已成功回合。
     /// </summary>
@@ -97,6 +126,9 @@ public sealed partial class SessionController {
                 _deps.Consumer.OnStatus(null);
                 return;
             }
+
+            // DSG084：MapReduce 上下文折叠优先于旧交接/单发摘要；影子或失败回退继续走既有链路。
+            if (await TryRunMapFoldCompactAsync(promptTokens, contextWindowTokens).ConfigureAwait(false)) return;
 
             // DSG082：上下文交接实验臂触发点（总开关关闭时逐位走原渐进式压缩）。
             var handoff = _deps.ServiceProvider?.GetService<IContextHandoffService>();

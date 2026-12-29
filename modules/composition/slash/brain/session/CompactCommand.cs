@@ -52,6 +52,8 @@ public sealed class CompactCommand : ChatCommandBase {
         // 对齐基准侧 commands/compact/compact.ts:153 — 压缩开始时触发 system/status 事件
         eventConsumer?.OnStatus("compacting");
         try {
+            var mapFoldResult = await TryMapFoldAsync(context, messageCount, originalTokens, renderSummary: true).ConfigureAwait(false);
+            if (mapFoldResult is not null) return mapFoldResult;
             for (var attempt = 0; attempt < maxPtRetries; attempt++) {
                 try {
                     var result = await TryCompactAndReportAsync(history, context, customInstructions, messageCount, originalTokens, renderSummary: true).ConfigureAwait(false);
@@ -76,6 +78,41 @@ public sealed class CompactCommand : ChatCommandBase {
         } finally {
             // 对齐基准侧 commands/compact/compact.ts:226 — 压缩结束时清除 status
             eventConsumer?.OnStatus(null);
+        }
+    }
+
+    /// <summary>
+    /// DSG084 — 手动 /compact 与 AI 排队的 /compact 共用 MapReduce 折叠入口；
+    /// 未开启或失败回退时返回 null，调用方继续原单次摘要链路。
+    /// </summary>
+    private static async Task<ChatCommandResult?> TryMapFoldAsync(
+        ChatCommandContext context, int messageCount, int originalTokens, bool renderSummary) {
+        var mapService = context.Services?.GetService(typeof(IContextMapFoldService)) as IContextMapFoldService;
+        if (mapService is null || mapService.Mode == ContextMapFoldMode.Legacy) return null;
+        var contextManager = context.Services?.GetService(typeof(IChatContextManager)) as IChatContextManager;
+        if (contextManager is null) return null;
+        try {
+            var fullHistory = await contextManager.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);
+            var outcome = await mapService.ExecuteAsync(new ContextMapFoldRequest {
+                SessionId = context.SessionId,
+                TriggerTokens = originalTokens,
+                ContextWindowTokens = 0,
+                Trigger = CompactTrigger.Manual,
+                Messages = fullHistory,
+            }, context.CancellationToken).ConfigureAwait(false);
+            if (!outcome.WindowSwitched) return null;
+
+            var data = new CompactSummaryData {
+                MessagesSummarized = outcome.MessagesRemoved > 0 ? outcome.MessagesRemoved : messageCount,
+                Direction = CompactDirection.UpTo,
+                OriginalTokens = originalTokens,
+                CompressedTokens = outcome.PostCompactTokens,
+            };
+            if (renderSummary) TerminalHelper.WriteLine(new CompactSummaryRenderer().Render(data));
+            return ChatCommandResult.ContinueWith(data);
+        } catch (Exception ex) {
+            HandleError("map 压缩", ex);
+            return null;
         }
     }
 

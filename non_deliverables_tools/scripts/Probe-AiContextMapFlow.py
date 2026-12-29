@@ -71,6 +71,7 @@ LEGACY_SUMMARY = "<summary>legacy 单次摘要：ALPHA 已完成。</summary>"
 
 TOOL_MARKER_SLASH = "slash_call"
 TOOL_MARKER_RECALL = "recall_map"
+STAGE = "p3"
 
 
 class MockState:
@@ -123,10 +124,12 @@ def classify(body: dict) -> str:
         return "map_chunk"
     if "CTX_MAP_REDUCE" in users:
         return "map_reduce"
-    if "上下文交接文档" in users and "## 1. 当前目标" in users:
-        return "handoff"
     if "你的任务是创建迄今为止对话的详细摘要" in users:
         return "compact"
+    if BETA in users or ALPHA in users:
+        return "turn"
+    if "上下文交接文档" in users and "## 1. 当前目标" in users:
+        return "handoff"
     if "[上下文交接文档]" in full and "## 1. 当前目标" in full:
         return "handoff_window"
     return "turn"
@@ -235,8 +238,13 @@ def make_handler(state: MockState):
             elif kind in ("handoff_window",):
                 text = "ok"
             elif has_tool_msg:
-                if "ALDONE" in tool_text or "recall_map" in tool_text or "OJHIZ" in tool_text or "map-" in tool_text:
-                    text = "工具结果已确认"
+                child_match = re.search(r"map-\d{2}-[0-9a-f]{8}", tool_text)
+                if state.arm in ("map-on", "map-ai") and STAGE == "p3" and child_match and not state.recall_read_issued:
+                    with state.lock:
+                        state.recall_read_issued = True
+                    tool_call = ("call_recall_read", TOOL_MARKER_RECALL,
+                                 {"map_id": child_match.group(0), "read": True})
+                    text = ""
                 else:
                     text = "工具结果已确认"
             else:
@@ -255,20 +263,11 @@ def make_handler(state: MockState):
                     if issue:
                         tool_call = ("call_slash_1", TOOL_MARKER_SLASH, {"command": "compact"})
                         text = ""
-                elif state.arm == "map-on" and is_second and pointer_root and not state.recall_root_issued:
+                elif state.arm in ("map-on", "map-ai") and STAGE == "p3" and is_second and pointer_root and not state.recall_root_issued:
                     with state.lock:
                         state.recall_root_issued = True
                     tool_call = ("call_recall_root", TOOL_MARKER_RECALL, {"map_id": pointer_root})
                     text = ""
-                elif state.arm == "map-on" and not is_first and not is_second and has_tool_msg:
-                    text = "工具结果已确认"
-                elif state.arm == "map-on" and is_second and pointer_root and state.recall_root_issued and not state.recall_read_issued:
-                    child = extract_first_child(tool_text)
-                    if child:
-                        with state.lock:
-                            state.recall_read_issued = True
-                        tool_call = ("call_recall_read", TOOL_MARKER_RECALL, {"map_id": child, "read": True})
-                        text = ""
                 if map_auto_arms and is_first and not ai_arms:
                     prompt_tokens = 170000
 
@@ -327,13 +326,17 @@ ARM_FLAGS: dict[str, dict[str, str]] = {
     "ai-shadow": {"JCC_AI_SLASH_INVOKE": "1", "JCC_AI_SLASH_INVOKE_SHADOW": "1"},
     "ai-on": {"JCC_AI_SLASH_INVOKE": "1", "JCC_AI_SLASH_INVOKE_SHADOW": "0", "JCC_AI_SLASH_INVOKE_COMPACT": "1"},
     "map-off": {},
-    "map-shadow": {"JCC_CONTEXT_MAP_FOLD": "1", "JCC_CONTEXT_MAP_FOLD_SHADOW": "1"},
+    "map-shadow": {"JCC_CONTEXT_MAP_FOLD": "1", "JCC_CONTEXT_MAP_FOLD_SHADOW": "1",
+                   "JCC_PARAM_CONTEXT_MAP_FOLD_CHUNK_TOKEN_BUDGET": "30", "JCC_PARAM_CONTEXT_HANDOFF_RECENT_MESSAGES_TO_KEEP": "0"},
     "map-on": {"JCC_AI_SLASH_INVOKE": "1", "JCC_AI_SLASH_INVOKE_SHADOW": "0",
-               "JCC_CONTEXT_MAP_FOLD": "1", "JCC_CONTEXT_MAP_FOLD_SHADOW": "0", "JCC_CONTEXT_MAP_RETRIEVAL": "1"},
+               "JCC_CONTEXT_MAP_FOLD": "1", "JCC_CONTEXT_MAP_FOLD_SHADOW": "0", "JCC_CONTEXT_MAP_RETRIEVAL": "1",
+               "JCC_PARAM_CONTEXT_MAP_FOLD_CHUNK_TOKEN_BUDGET": "30", "JCC_PARAM_CONTEXT_HANDOFF_RECENT_MESSAGES_TO_KEEP": "0"},
     "map-ai": {"JCC_AI_SLASH_INVOKE": "1", "JCC_AI_SLASH_INVOKE_SHADOW": "0",
-               "JCC_CONTEXT_MAP_FOLD": "1", "JCC_CONTEXT_MAP_FOLD_SHADOW": "0", "JCC_CONTEXT_MAP_RETRIEVAL": "1"},
+               "JCC_CONTEXT_MAP_FOLD": "1", "JCC_CONTEXT_MAP_FOLD_SHADOW": "0", "JCC_CONTEXT_MAP_RETRIEVAL": "1",
+               "JCC_PARAM_CONTEXT_MAP_FOLD_CHUNK_TOKEN_BUDGET": "30", "JCC_PARAM_CONTEXT_HANDOFF_RECENT_MESSAGES_TO_KEEP": "0"},
     "map-ablation": {"JCC_AI_SLASH_INVOKE": "1", "JCC_AI_SLASH_INVOKE_SHADOW": "0",
-                     "JCC_CONTEXT_MAP_FOLD": "1", "JCC_CONTEXT_MAP_FOLD_SHADOW": "0", "JCC_CONTEXT_MAP_RETRIEVAL": "0"},
+                     "JCC_CONTEXT_MAP_FOLD": "1", "JCC_CONTEXT_MAP_FOLD_SHADOW": "0", "JCC_CONTEXT_MAP_RETRIEVAL": "0",
+                     "JCC_PARAM_CONTEXT_MAP_FOLD_CHUNK_TOKEN_BUDGET": "30", "JCC_PARAM_CONTEXT_HANDOFF_RECENT_MESSAGES_TO_KEEP": "0"},
 }
 
 
@@ -406,7 +409,8 @@ def run_arm(arm: str) -> dict:
             time.sleep(0.1)
         return False
 
-    first_label = f"{ALPHA} 请开始 DSG084 探针" if arm != "legacy" else "hello 请回复 ok"
+    filler = "上下文验证材料。" * 24 if arm.startswith("map-") else ""
+    first_label = f"{ALPHA} {filler} 请开始 DSG084 探针" if arm != "legacy" else "hello 请回复 ok"
     send(first_label)
     wait_results(1, 90)
 
@@ -417,6 +421,14 @@ def run_arm(arm: str) -> dict:
             if ledger_map.exists() and ledger_map.stat().st_size > 0:
                 break
             time.sleep(0.2)
+        if arm in ("map-off", "map-shadow"):
+            end = time.monotonic() + 15
+            while time.monotonic() < end:
+                with state.lock:
+                    has_compact = any(r["kind"] == "compact" for r in state.requests)
+                if has_compact:
+                    break
+                time.sleep(0.2)
         time.sleep(1.0)
 
     if arm != "legacy":
@@ -498,6 +510,54 @@ def run_arm(arm: str) -> dict:
         checks["second_turn_alpha_removed"] = any(r.get("has_beta") and not r.get("has_alpha") for r in reqs)
         checks["diag_completed"] = any("state=Completed" in d for d in diag)
         checks["ledger_completed"] = "completed" in ledger_text
+    elif arm == "map-off":
+        tools = first_turn["tools"] if first_turn else []
+        checks["first_tools_are_four_base"] = sorted(tools) == ["bash", "edit", "read", "write"]
+        checks["legacy_compact_ran"] = kinds.get("compact", 0) >= 1
+        checks["no_map_requests"] = kinds.get("map_chunk", 0) == 0 and kinds.get("map_reduce", 0) == 0
+        checks["no_ctx_map_diag"] = not any("[CTX-MAP]" in d for d in diag)
+        checks["no_ctx_map_files"] = not any("context-map" in f or "appdata/notebook/" in f for f in files)
+    elif arm in ("map-shadow",):
+        tools = first_turn["tools"] if first_turn else []
+        checks["first_tools_are_four_base"] = sorted(tools) == ["bash", "edit", "read", "write"]
+        checks["map_chunks_ran"] = kinds.get("map_chunk", 0) >= 1
+        checks["map_reduce_ran"] = kinds.get("map_reduce", 0) >= 1
+        checks["legacy_compact_fallback_ran"] = kinds.get("compact", 0) >= 1
+        checks["diag_shadow_recorded"] = any("shadow=recorded" in d for d in diag)
+        checks["ledger_shadow_recorded"] = "shadow_recorded" in ledger_text
+        checks["map_index_files_exist"] = any(f.startswith("appdata/notebook/") and f.endswith("index.json") for f in files)
+        checks["second_turn_has_compact_summary"] = any(r.get("has_beta") and r.get("has_compact_summary") for r in reqs)
+    elif arm in ("map-on", "map-ablation", "map-ai"):
+        tools = first_turn["tools"] if first_turn else []
+        checks["map_chunks_ran"] = kinds.get("map_chunk", 0) >= 1
+        checks["map_reduce_ran"] = kinds.get("map_reduce", 0) >= 1
+        checks["no_legacy_compact_request"] = kinds.get("compact", 0) == 0
+        checks["diag_window_switched"] = any("window_switched" in d for d in diag)
+        checks["ledger_window_switched"] = "window_switched" in ledger_text
+        checks["map_index_files_exist"] = any(f.startswith("appdata/notebook/") and f.endswith("index.json") for f in files)
+        checks["second_turn_has_handoff_doc"] = any(r.get("has_beta") and r.get("has_handoff_doc") for r in reqs)
+        checks["second_turn_alpha_removed"] = any(r.get("has_beta") and not r.get("has_alpha") for r in reqs)
+        if arm in ("map-ai", "map-on", "map-ablation"):
+            checks["slash_call_visible"] = "slash_call" in tools
+            checks["only_one_extra_tool"] = len(tools) == 5
+        else:
+            checks["first_tools_are_four_base"] = sorted(tools) == ["bash", "edit", "read", "write"]
+        if arm == "map-ablation":
+            checks["no_pointer_diag"] = any("pointer=False" in d for d in diag)
+            checks["no_pointer_in_window"] = not any(r.get("has_beta") and r.get("has_pointer") for r in reqs)
+            checks["no_recall_map_tool"] = not any("recall_map" in (r.get("tools") or []) for r in reqs)
+        else:
+            checks["pointer_in_window"] = any(r.get("has_beta") and r.get("has_pointer") for r in reqs)
+            checks["pointer_diag"] = any("pointer=True" in d for d in diag)
+        if arm in ("map-on", "map-ai"):
+            checks["map_chunks_ge_2"] = kinds.get("map_chunk", 0) >= 2
+            if STAGE == "p3":
+                checks["recall_map_discovered_after_pointer"] = any("recall_map" in (r.get("tools") or []) and r.get("has_pointer") for r in reqs)
+                checks["recall_map_read_back_alpha"] = "OJHIZ" in tool_results
+        if arm == "map-ablation":
+            checks["state_active_no_map"] = any("state=ActiveNoMap" in d for d in diag)
+        else:
+            checks["state_active_with_map"] = any("state=ActiveWithMap" in d for d in diag)
 
     summary = {
         "arm": arm,
@@ -517,7 +577,10 @@ def run_arm(arm: str) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--arm", default="legacy", choices=sorted(ARM_FLAGS.keys()))
+    parser.add_argument("--stage", default="p3", choices=["p2", "p3"])
     args = parser.parse_args()
+    global STAGE
+    STAGE = args.stage
     if not JCC.exists():
         print(f"[probe] 缺少 jcc.exe: {JCC}", file=sys.stderr)
         return 2

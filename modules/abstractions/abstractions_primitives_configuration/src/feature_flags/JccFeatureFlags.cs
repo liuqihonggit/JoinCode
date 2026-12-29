@@ -88,6 +88,24 @@ public static class JccFeatureFlags {
     /// <summary>上下文交接档案检索（挂在 ContextHandoff 下，默认启用；关闭时不暴露 recall_history 工具做消融，DSG082）。</summary>
     public static bool ContextHandoffHistorySearchEnabled => IsEnabled(JccFeatureFlag.ContextHandoffHistorySearch);
 
+    /// <summary>AI 主动斜杠命令总开关（默认关闭；开启后模型可见通用入口 slash_call，DSG084）。</summary>
+    public static bool AiSlashInvokeEnabled => IsEnabled(JccFeatureFlag.AiSlashInvoke);
+
+    /// <summary>AI 主动斜杠命令影子模式（挂在 AiSlashInvoke 下，默认启用；只落调用意图台账不执行，DSG084）。</summary>
+    public static bool AiSlashInvokeShadowEnabled => IsEnabled(JccFeatureFlag.AiSlashInvokeShadow);
+
+    /// <summary>AI 主动斜杠命令压缩白名单（挂在 AiSlashInvoke 下，默认启用；关闭时拒绝 compact，DSG084）。</summary>
+    public static bool AiSlashInvokeCompactEnabled => IsEnabled(JccFeatureFlag.AiSlashInvokeCompact);
+
+    /// <summary>MapReduce 上下文折叠总开关（默认关闭；开启后压缩走分块 map → reduce → map 索引，DSG084）。</summary>
+    public static bool ContextMapFoldEnabled => IsEnabled(JccFeatureFlag.ContextMapFold);
+
+    /// <summary>MapReduce 上下文折叠影子模式（挂在 ContextMapFold 下，默认启用；只写索引与台账不切窗口，DSG084）。</summary>
+    public static bool ContextMapFoldShadowEnabled => IsEnabled(JccFeatureFlag.ContextMapFoldShadow);
+
+    /// <summary>上下文地图按需检索（挂在 ContextMapFold 下，默认启用；正式臂注入指针并允许 recall_map 按需发现，DSG084）。</summary>
+    public static bool ContextMapRetrievalEnabled => IsEnabled(JccFeatureFlag.ContextMapRetrieval);
+
     /// <summary>提示词工作流倒置总开关（默认关闭；关闭时默认提示词逐字节不变，ADR 0257）。</summary>
     public static bool PromptWorkflowInvertedEnabled => IsEnabled(JccFeatureFlag.PromptWorkflowInverted);
 

@@ -160,6 +160,19 @@ public sealed class EffectiveTools {
             }
         }
 
+        // DSG084：条件暴露 1 个通用斜杠入口（不是 97 个命令）；检索工具默认不可见，
+        // 仅当本进程成功注入 map 指针后才进入模型工具面。
+        if (JccAiContextMapMode.AiSlashEnabled) {
+            mcp.Add(new EffectiveTool("slash_call", "slash_call",
+                "Queue an allow-listed slash command (currently only compact) for in-process execution at turn end in the current session",
+                ToolTier.Secondary, ToolExposure.Mcp));
+        }
+        if (JccAiContextMapMode.Retrieval && JccContextMapRuntime.PointerInjected) {
+            mcp.Add(new EffectiveTool("recall_map", "recall_map",
+                "Read the session context map by map_id (root summary, child ids, or original message fragments) to recover archived details",
+                ToolTier.Secondary, ToolExposure.Mcp));
+        }
+
         // 3) CliGroups：profile 已启用组 ∩ first_prompt.cli_groups；升级后空组不出现；隔离数不变。
         var promptAllowedGroups = useOverrides && !profile.CliGroupsAll
             ? profile.CliGroups.ToHashSet(StringComparer.Ordinal)

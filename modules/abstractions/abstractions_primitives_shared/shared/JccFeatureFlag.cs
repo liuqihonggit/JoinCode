@@ -284,4 +284,22 @@ public enum JccFeatureFlag {
 
     /// <summary>技能列表分页与搜索子开关（<c>JCC_SKILL_LISTING_PAGING</c>，默认启用；挂在 SkillCatalog 下，关闭回退 TASK384 全量输出行为，ADR 0264）。</summary>
     SkillListingPaging,
+
+    /// <summary>AI 主动斜杠命令总开关（<c>JCC_AI_SLASH_INVOKE</c>，默认关闭；开启后模型可见通用入口 slash_call，DSG084）。</summary>
+    AiSlashInvoke,
+
+    /// <summary>AI 主动斜杠命令影子模式（<c>JCC_AI_SLASH_INVOKE_SHADOW</c>，默认启用；挂在 AiSlashInvoke 下，只落调用意图台账不执行，DSG084）。</summary>
+    AiSlashInvokeShadow,
+
+    /// <summary>AI 主动斜杠命令压缩白名单（<c>JCC_AI_SLASH_INVOKE_COMPACT</c>，默认启用；挂在 AiSlashInvoke 下，关闭时拒绝 compact，DSG084）。</summary>
+    AiSlashInvokeCompact,
+
+    /// <summary>MapReduce 上下文折叠总开关（<c>JCC_CONTEXT_MAP_FOLD</c>，默认关闭；开启后压缩走分块 map → reduce → map 索引，DSG084）。</summary>
+    ContextMapFold,
+
+    /// <summary>MapReduce 上下文折叠影子模式（<c>JCC_CONTEXT_MAP_FOLD_SHADOW</c>，默认启用；挂在 ContextMapFold 下，只写索引与台账不切窗口，DSG084）。</summary>
+    ContextMapFoldShadow,
+
+    /// <summary>上下文地图按需检索（<c>JCC_CONTEXT_MAP_RETRIEVAL</c>，默认启用；挂在 ContextMapFold 下，正式臂注入指针并允许 recall_map 按需发现，DSG084）。</summary>
+    ContextMapRetrieval,
 }

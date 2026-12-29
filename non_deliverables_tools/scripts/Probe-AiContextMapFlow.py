@@ -111,16 +111,21 @@ def last_user_text(body: dict) -> str:
     return ""
 
 
+def all_user_text(body: dict) -> str:
+    return "\n".join(message_text(m.get("content")) for m in body.get("messages") or []
+                     if isinstance(m, dict) and m.get("role") == "user")
+
+
 def classify(body: dict) -> str:
-    last_user = last_user_text(body)
+    users = all_user_text(body)
     full = all_text(body)
-    if "CTX_MAP_CHUNK" in last_user:
+    if "CTX_MAP_CHUNK" in users:
         return "map_chunk"
-    if "CTX_MAP_REDUCE" in last_user:
+    if "CTX_MAP_REDUCE" in users:
         return "map_reduce"
-    if "上下文交接文档" in last_user and "## 1. 当前目标" in last_user:
+    if "上下文交接文档" in users and "## 1. 当前目标" in users:
         return "handoff"
-    if "你的任务是创建迄今为止对话的详细摘要" in last_user:
+    if "你的任务是创建迄今为止对话的详细摘要" in users:
         return "compact"
     if "[上下文交接文档]" in full and "## 1. 当前目标" in full:
         return "handoff_window"
@@ -195,6 +200,7 @@ def make_handler(state: MockState):
             tools = body.get("tools") or []
             tool_names = [t.get("function", {}).get("name") for t in tools if isinstance(t, dict)]
             last_user = last_user_text(body)
+            users = all_user_text(body)
             full = all_text(body)
             has_tool_msg = any(m.get("role") == "tool" for m in msgs)
             tool_text = "\n".join(message_text(m.get("content")) for m in msgs if m.get("role") == "tool")
@@ -203,8 +209,8 @@ def make_handler(state: MockState):
                 "kind": kind,
                 "tools": tool_names,
                 "tools_chars": sum(len(json.dumps(t, ensure_ascii=False)) for t in tools),
-                "has_alpha": ALPHA in full,
-                "has_beta": BETA in last_user,
+                "has_alpha": ALPHA in users,
+                "has_beta": BETA in users,
                 "has_pointer": pointer_root is not None,
                 "pointer_root": pointer_root,
                 "has_compact_summary": "上下文压缩摘要" in full,
@@ -237,8 +243,8 @@ def make_handler(state: MockState):
                 with state.lock:
                     state.turn_count += 1
                     turn_no = state.turn_count
-                is_first = ALPHA in last_user
-                is_second = BETA in last_user
+                is_first = ALPHA in users
+                is_second = BETA in users
                 ai_arms = state.arm in ("ai-shadow", "ai-on", "map-ai")
                 map_auto_arms = state.arm in ("map-off", "map-shadow", "map-on", "map-ablation")
                 if ai_arms and is_first:
@@ -458,6 +464,12 @@ def run_arm(arm: str) -> dict:
     for r in reqs:
         kinds[r["kind"]] = kinds.get(r["kind"], 0) + 1
 
+    ledger_text = ""
+    for rel in files:
+        if ".xxx/logs/ai-slash/ledger.jsonl" in rel or ".xxx/logs/context-map/ledger.jsonl" in rel:
+            candidate = (appdata / ".." / rel) if not rel.startswith("appdata/") else None
+            ledger_text += (workdir / rel).read_text(encoding="utf-8", errors="replace") if (workdir / rel).exists() else ""
+    tool_results = "\n".join(r["tool_text_preview"] for r in reqs if r.get("has_tool_msg"))
     checks: dict[str, bool] = {}
     if arm == "legacy":
         tools = first_turn["tools"] if first_turn else []
@@ -468,6 +480,24 @@ def run_arm(arm: str) -> dict:
         checks["no_ctx_map_diag"] = not any("[CTX-MAP]" in d for d in diag)
         checks["no_ai_slash_ledger"] = not any(".xxx/logs/ai-slash" in f for f in files)
         checks["no_ctx_map_ledger"] = not any(".xxx/logs/context-map" in f for f in files)
+    elif arm == "ai-shadow":
+        tools = first_turn["tools"] if first_turn else []
+        checks["slash_call_visible"] = "slash_call" in tools
+        checks["only_one_extra_tool"] = len(tools) == 5
+        checks["tool_result_shadow"] = "ShadowRecorded" in tool_results or "shadow_recorded" in tool_results
+        checks["diag_shadow_recorded"] = any("state=ShadowRecorded" in d for d in diag)
+        checks["no_compact_request"] = kinds.get("compact", 0) == 0
+        checks["ledger_shadow_recorded"] = "shadowrecorded" in ledger_text
+    elif arm == "ai-on":
+        tools = first_turn["tools"] if first_turn else []
+        checks["slash_call_visible"] = "slash_call" in tools
+        checks["only_one_extra_tool"] = len(tools) == 5
+        checks["tool_result_queued"] = "Queued" in tool_results or "queued" in tool_results
+        checks["compact_executed_in_process"] = kinds.get("compact", 0) >= 1
+        checks["second_turn_has_compact_summary"] = any(r.get("has_beta") and r.get("has_compact_summary") for r in reqs)
+        checks["second_turn_alpha_removed"] = any(r.get("has_beta") and not r.get("has_alpha") for r in reqs)
+        checks["diag_completed"] = any("state=Completed" in d for d in diag)
+        checks["ledger_completed"] = "completed" in ledger_text
 
     summary = {
         "arm": arm,

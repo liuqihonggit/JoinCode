@@ -20,6 +20,7 @@ global using JoinCode.Abstractions.Utils;
 global using JoinCode.Abstractions.Utils.Diagnostics;
 global using Microsoft.Extensions.Logging;
 global using Microsoft.Extensions.Options;
+global using System.Collections.Concurrent;
 global using System.Collections.Frozen;
 global using System.Diagnostics.CodeAnalysis;
 global using System.IO;

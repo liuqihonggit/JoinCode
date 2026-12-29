@@ -185,6 +185,22 @@ public enum SystemToolName {
     RecallHistory,
 
     /// <summary>
+    /// AI 主动斜杠命令通用入口（DSG084）— 仅在 AiSlashInvoke 开启时注册；
+    /// 白名单命令入队到回合末由活会话 SlashCommandRunner 执行；首个白名单命令为 compact。
+    /// </summary>
+    [EnumValue("slash_call")]
+    [SecurityClass("safe-write", AutoAllowed = true, PlanAllowed = false, AskAllowed = true)]
+    AiSlashCall,
+
+    /// <summary>
+    /// 上下文地图按需检索（DSG084）— 默认不可见；压缩窗口注入 map 指针后才进入模型工具面，
+    /// 按 map_id 下钻摘要/子节点并可按 id 读原文片段（默认 4K token 上限）。
+    /// </summary>
+    [EnumValue("recall_map")]
+    [SecurityClass("readonly", AutoAllowed = true, PlanAllowed = true, AskAllowed = true)]
+    RecallMap,
+
+    /// <summary>
     /// 轮次闸门 — 收尾前必须调用并选择下一步（0 阻塞 / 1 直接继续 / 2 TODO 继续 / 3 自验 / 4 用户验收 /
     /// 5 完成 / 6 等候后台 / 7 重新规划 / 8 回退修正 / 9 降级交付 / 10 求助升级）。
     /// 只注入工作流提示词，不写文件、不等待用户，无人值守可用。

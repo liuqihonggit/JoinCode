@@ -758,3 +758,6 @@ documents:
   - path: docs/implemented/adr/architecture/0264-skill-catalog-paging-search-and-vocabulary-guidance.md
     kind: ADR
     valid_until: "2027-12-29"
+  - path: docs/proposed/design/DSG084-AI主动斜杠命令与MapReduce上下文折叠设计.md
+    kind: design
+    valid_until: "2027-12-29"

@@ -31,7 +31,7 @@ public partial class AiSlashToolHandlers {
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>入队结果文本。</returns>
     [McpTool(SystemToolNameEnumConstants.AiSlashCall,
-        "Queue an allow-listed slash command (currently only compact) for in-process execution at turn end in the current session; arguments are raw command arguments.",
+        "Queue an allow-listed slash command (only compact) for in-process execution at turn end; pass raw arguments.",
         "context")]
     public async Task<ToolResult> AiSlashCallAsync(
         [McpToolParameter("Allow-listed slash command name (e.g. compact, without leading slash)", Required = true)] string command,

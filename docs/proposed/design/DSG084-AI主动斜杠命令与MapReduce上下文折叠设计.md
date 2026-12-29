@@ -320,15 +320,15 @@ flowchart TD
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|
-| 6 个多级开关 + 5 个参数 + `JccAiContextMapMode` + 启动诊断两行 | 编排器、工具可见性、`SessionController`、`CompactCommand` | 待实现 | 待验收 |
-| `slash_call` 通用工具 + 白名单 YAML + schema 校验 | 首轮的条件工具面、`SlashCommandRunner` | 待实现 | 待验收 |
-| `IPendingSlashRequestQueue` + `AiSlashInvokeStateMachine` + 回合末消费 | `SessionController`、回合事件 | 待实现 | 待验收 |
-| `SessionChunkPartitioner` + `ContextMapSummarizer` + `ContextMapReducer` | `ContextCompactionCoordinator` | 待实现 | 待验收 |
-| `FileContextMapIndexStore`（`{sessionId}/index.json` + 节点 + 全局会话索引） | 编排器、`recall_map` | 待实现 | 待验收 |
-| `MapFoldHistoryHandler` 指针注入 + `ToolReferences:["recall_map"]` | 替换历史、`ToolReferenceExtractor` | 待实现 | 待验收 |
-| `recall_map` 工具 + 显式延迟清单 + 按需发现 | `ToolSpecStore` / `FilterDeferredTools` / 指针 | 待实现 | 待验收 |
-| `Verify-AiSlashMapWiring.py` + `Probe-AiContextMapFlow.py` + 指标脚本 | CI、每阶段验收 | 待实现 | 待验收 |
-| 状态机登记（`AiSlashInvokeStateMachine` / `ContextMapFoldStateMachine`） | `state_machines.yaml` | 待实现 | 待验收 |
+| 6 个多级开关 + 5 个参数 + `JccAiContextMapMode` + 启动诊断两行 | 编排器、工具可见性、`SessionController`、`CompactCommand` | 是（P1） | 是（`Verify-FeatureFlagCatalog.py`：93 开关 / 1215 参数；探针诊断 `[AI-SLASH]`/`[CTX-MAP]`，见 `.xxx/ai-ctx-map/<arm>/summary.json`） |
+| `slash_call` 通用工具 + 白名单 YAML + schema 校验 | 首轮的条件工具面、`SlashCommandRunner` | 是（P1） | 是（`AiSlashInvokeTests` 6/6；`ai-shadow`/`ai-on` 真机探针通过；slash schema 598 字符 ≤600，`requests.json` 可核） |
+| `IPendingSlashRequestQueue` + `AiSlashInvokeStateMachine` + 回合末消费 | `SessionController`、回合事件 | 是（P1） | 是（`ai-on` 探针 9 项：Queued→Completed、下一回合含摘要且旧口令移除、无配对错误） |
+| `SessionChunkPartitioner` + `ContextMapSummarizer` + `ContextMapReducer` | `ContextCompactionCoordinator` | 是（P2） | 是（`ContextMapFoldTests` 6/6；`map-shadow`/`map-on`/`map-ai` 探针通过，chunks=2） |
+| `FileContextMapIndexStore`（`{sessionId}/index.json` + 节点 + 全局会话索引） | 编排器、`recall_map` | 是（P2） | 是（`map-on`/`map-ai`：`map_index_files_exist`、ledger `window_switched` 且 `rootMapId` 非空） |
+| `MapFoldHistoryHandler` 指针注入 + `ToolReferences:["recall_map"]` | 替换历史、`ToolReferenceExtractor` | 是（P2） | 是（`pointer_in_window`/`pointer_diag` 真；`ToolReferenceExtractorTests` 6/6） |
+| `recall_map` 工具 + 显式延迟清单 + 按需发现 | `ToolSpecStore` / `FilterDeferredTools` / 指针 | 是（P3） | 是（`RecallMapToolHandlersTests` 4/4；`map-on`/`map-ai` 17 项：压缩前无 `recall_map`、指针后发现并读回原文；`map-ablation` 15 项通过） |
+| `Verify-AiSlashMapWiring.py` + `Probe-AiContextMapFlow.py` + 指标脚本 | CI、每阶段验收 | 是（P0–P4） | 是（接线门禁 `[OK]` 并入 `ci-architecture.yml`；8 臂探针全绿；`Summarize-AiContextMapExperiment.py --selftest` 18 项通过；真实四臂 30 任务实验因模型凭据 401 阻塞，未出采纳结论） |
+| 状态机登记（`AiSlashInvokeStateMachine` / `ContextMapFoldStateMachine`） | `state_machines.yaml` | 是（P1/P2） | 是（`Verify-JccaRegulation.py`：22 个关键流程状态机登记核对通过） |
 
 > 未实施前「已实现 / 已验收」必须保持「待实现 / 待验收」，不得用单测或合成数据替代真机验收（ADR 0241 第二十五条）。
 

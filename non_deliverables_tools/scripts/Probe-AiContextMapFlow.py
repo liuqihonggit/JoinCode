@@ -202,6 +202,9 @@ def make_handler(state: MockState):
             msgs = [m for m in body.get("messages") or [] if isinstance(m, dict)]
             tools = body.get("tools") or []
             tool_names = [t.get("function", {}).get("name") for t in tools if isinstance(t, dict)]
+            slash_schema_chars = next(
+                (len(json.dumps(t, ensure_ascii=False)) for t in tools
+                 if isinstance(t, dict) and t.get("function", {}).get("name") == "slash_call"), 0)
             last_user = last_user_text(body)
             users = all_user_text(body)
             full = all_text(body)
@@ -212,6 +215,7 @@ def make_handler(state: MockState):
                 "kind": kind,
                 "tools": tool_names,
                 "tools_chars": sum(len(json.dumps(t, ensure_ascii=False)) for t in tools),
+                "slash_call_schema_chars": slash_schema_chars,
                 "has_alpha": ALPHA in users,
                 "has_beta": BETA in users,
                 "has_pointer": pointer_root is not None,
@@ -559,6 +563,10 @@ def run_arm(arm: str) -> dict:
             checks["state_active_no_map"] = any("state=ActiveNoMap" in d for d in diag)
         else:
             checks["state_active_with_map"] = any("state=ActiveWithMap" in d for d in diag)
+
+    slash_reqs = [r for r in reqs if "slash_call" in (r.get("tools") or [])]
+    if slash_reqs:
+        checks["slash_call_schema_within_budget"] = all(r.get("slash_call_schema_chars", 0) <= 600 for r in slash_reqs)
 
     summary = {
         "arm": arm,

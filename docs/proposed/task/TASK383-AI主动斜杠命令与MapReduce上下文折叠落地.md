@@ -1,0 +1,63 @@
+# TASK383 — AI 主动斜杠命令与 MapReduce 上下文折叠落地
+
+<!-- TASK-STATUS
+status: in_progress
+evidence: P0–P3 已实现并分段提交（7ecd1179d / 79750c036 / 3cd50cb42 / 054c262b3）；构建 0 错 0 警告；18 项上下文/斜杠单测与 4 项 recall_map 单测通过；8 个真机探针臂全绿（map-on/map-ai 17 项检查，slash schema 598 字符 ≤600）；P4 指标脚本与 18 项合成自测通过并接 CI；四臂 30 任务真实实验因本机模型凭据 401 阻塞
+updated: 2026-12-29
+-->
+
+- 状态：实施中（P0–P3 已实现并验收；P4 指标脚本已交付并自测，四臂 30 任务真实实验待可用模型凭据）
+- 关联：[DSG084](../../proposed/design/DSG084-AI主动斜杠命令与MapReduce上下文折叠设计.md) · [DSG082](../../proposed/design/DSG082-上下文交接与渐进式压缩AB实验设计.md) · [ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md) · [ADR 0243](../adr/architecture/0243-governance-elasticity-and-binary-verification.md) · [ADR 0253](../adr/architecture/0253-all-foreground-execution-mode-switches.md)
+
+## 1. 范围与批次
+
+| 批 | 内容 | 退出判据 | 状态 |
+|---|---|---|---|
+| P0 契约/门禁/探针 | DSG084、`Verify-AiSlashMapWiring.py`、`Probe-AiContextMapFlow.py`、验收矩阵 | 门禁先红后绿；Legacy 基线探针通过；文档门禁通过 | 已完成（`7ecd1179d`） |
+| P1 活会话斜杠入口 | 6 开关、白名单、`slash_call`、状态机、挂起队列、回合末消费、台账 | 单测 6/6；off/影子/正式/拒绝真机探针 | 已完成（`79750c036`） |
+| P2 MapReduce 与会话索引 | 切块器、map/reduce、`FileContextMapIndexStore`、统一编排、自动/手动/AI 入口、指针注入 | 单测 6/6；off/影子/正式/消融真机探针 | 已完成（`3cd50cb42`） |
+| P3 默认不可见检索 | `recall_map`、显式延迟、指针发现、上次会话入口、token 上限、slash schema 预算 | 单测 4/4；指针前无 `recall_map`、指针后下钻读回原文；消融/隔离开关 | 已完成（`054c262b3` 及 P4 前 schema 预算收紧） |
+| P4 全链 AB 实验 | `Summarize-AiContextMapExperiment.py`（台账 + 任务记录 + §7.3 判据 + 合成自测）；CI 接线 | 脚本自测通过；每臂 5 烟测 + ≥30 长任务配对出采纳/保留双轨结论 | 部分完成（脚本/自测/CI 已交付；真实 30 任务实验因模型凭据 401 阻塞） |
+
+## 2. 四列验收表
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| 6 个多级开关 + 5 个参数 + `JccAiContextMapMode` + 启动诊断两行 | 编排器、工具可见性、`SessionController`、`CompactCommand` | 是 | 是（`Verify-FeatureFlagCatalog.py`：93 开关 / 1215 参数；探针诊断 `[AI-SLASH]`/`[CTX-MAP]`；`.xxx/ai-ctx-map/map-on/summary.json`） |
+| `slash_call` 通用工具 + 白名单 YAML + schema 校验 | 首轮条件工具面、`SlashCommandRunner` | 是 | 是（`AiSlashInvokeTests` 6/6；`ai-shadow`/`ai-on` 探针通过；slash schema 598 字符 ≤600，见 `requests.json`） |
+| `IAiSlashInvokeQueue` + `AiSlashInvokeStateMachine` + 回合末消费 | `SessionController.Processing.cs`、回合事件 | 是 | 是（`ai-on` 探针 9 项：Queued→Completed、下一回合含摘要且旧口令移除、无配对错误） |
+| `SessionChunkPartitioner` + `ContextMapFoldService`（map/reduce）+ `ContextMapFoldStateMachine` | `ChatService`、`SessionController`、`CompactCommand` 三入口 | 是 | 是（`ContextMapFoldTests` 6/6；`map-shadow`/`map-on`/`map-ai` 探针通过，chunks=2） |
+| `FileContextMapIndexStore`（`{sessionId}/index.json` + 节点 + 全局会话索引） | 编排器、`recall_map` | 是 | 是（`map_index_files_exist` + 台账 `window_switched` + `rootMapId` 非空；`map-on`/`map-ai` summary） |
+| `MapFoldHistoryHandler` 指针注入 + `ToolReferences:["recall_map"]` | 替换历史、`ToolReferenceExtractor` | 是 | 是（`pointer_in_window`/`pointer_diag` 真；`ToolReferenceExtractorTests` 6/6） |
+| `recall_map` 工具 + 显式延迟清单 + 按需发现 | `ToolSpecStore` / `EffectiveTools` / 指针 | 是 | 是（`RecallMapToolHandlersTests` 4/4；`map-on`/`map-ai` 17 项全过：压缩前无 `recall_map`，指针后发现并读回原文；`map-ablation` 15 项全过） |
+| `Verify-AiSlashMapWiring.py` + `Probe-AiContextMapFlow.py` + 指标脚本 | CI、每阶段验收 | 是 | 是（接线门禁 `[OK]` 并接入 `.github/workflows/ci-architecture.yml`；8 臂探针全绿；指标脚本 `--selftest` 18 项通过） |
+| 状态机登记（`AiSlashInvokeStateMachine` / `ContextMapFoldStateMachine`） | `resources/jcca/state_machines.yaml` | 是 | 是（`Verify-JccaRegulation.py`：22 个状态机登记通过） |
+
+## 3. 真机二值证据（同一 `artifacts/bin/JoinCode/Debug/net10.0/jcc.exe`）
+
+- 探针命令：`python non_deliverables_tools/scripts/Probe-AiContextMapFlow.py --arm <arm>`（默认 `--stage p3`）。
+- 8 臂结果（证据 `.xxx/ai-ctx-map/<arm>/summary.json` 与 `requests.json`）：`legacy` 7 项、`ai-shadow` 7 项、`ai-on` 9 项、`map-off` 5 项、`map-shadow` 8 项、`map-on` 17 项、`map-ai` 17 项、`map-ablation` 15 项，全部 `pass=true`。
+- `map-off`：Legacy 单发 compact、无 `[CTX-MAP]`、无 map 索引/台账。
+- `map-shadow`：chunks=2 + reduce、写索引与台账 `shadow_recorded`、不切窗且下一回合仍走 Legacy 摘要。
+- `map-on`：chunks≥2、交接文档 + `[context-map: root=…]` 指针、旧口令不再在窗口、`recall_map` 压缩前不可见/指针后注入并下钻读回原始口令、无 Legacy compact 请求、索引/台账/Diag 齐全。
+- `map-ablation`（D 臂）：切窗但 `pointer=False`、无指针、无 `recall_map`、`ActiveNoMap`。
+- `map-ai`：AI `slash_call compact` → 回合末执行 → MapReduce 切窗 + 检索，三入口共享同一台账结构。
+- `slash_call` schema 598 字符（≤600 预算），首轮仅新增 1 个工具；97 个斜杠命令零逐条进入首轮 tools。
+- 反事实/静态门禁：`python non_deliverables_tools/scripts/Verify-AiSlashMapWiring.py` 输出 `[OK]`；`Verify-SlashCommandPolicies.py` 97 命令/103 参数通过；`Verify-ToolSurface.py`、`Verify-FeatureFlagCatalog.py`、`Verify-JccaRegulation.py`、`Verify-DocMetadata.py` 通过。
+
+## 4. P4 指标脚本与阻塞
+
+**命令与结果**：
+
+```
+python non_deliverables_tools/scripts/Summarize-AiContextMapExperiment.py --selftest
+[OK] Summarize-AiContextMapExperiment selftest: 18 项断言通过（好数据/样本不足/缺字段/H1-H4/归因/回退与索引红线/异常数据不误判）
+```
+
+- 脚本读取 slash/map ledger 与任务记录 JSONL，按 DSG084 §7.3 计算 H1–H4、C vs D 检索归因、回退率 >5% 与索引/指针失败率 >1% 红线；样本不足、缺字段或异常合成数据均输出「数据不足/保留双轨」，不误判采纳。已接入 `.github/workflows/ci-architecture.yml` 的静态门禁步骤（`Verify-AiSlashMapWiring.py`）。
+- **真实四臂实验未执行**：本机模型凭据上游 401（TASK378/379 已记录 `DEEPSEEK_API_KEY` 401），无法完成每臂 5 任务烟测与 ≥30 长任务配对；按 DSG084 §7.3 不得用合成数据替代真实实验结论，因此当前保持「保留双轨/未出结论」，待可用模型凭据后按脚本输入格式采集四臂 `tasks.jsonl` 并重跑汇总。
+
+## 5. 未验证路径及原因
+
+- 四臂 A/B/C/D 每臂 ≥30 个长任务（≥8 轮或 ≥120K token）真实配对实验：缺可用模型凭据，未执行；未生成采纳 ADR。
+- 其他：`Guard.Security.Tests.PermissionDecisionMatrixTests.Parse_DefaultYamlMutated_UnknownActionOrMissingRowThrows` 为存量无关失败，不在本任务改动范围。

@@ -164,7 +164,7 @@ public sealed class EffectiveTools {
         // 仅当本进程成功注入 map 指针后才进入模型工具面。
         if (JccAiContextMapMode.AiSlashEnabled) {
             mcp.Add(new EffectiveTool("slash_call", "slash_call",
-                "Queue an allow-listed slash command (currently only compact) for in-process execution at turn end in the current session",
+                "Queue an allow-listed slash command (only compact) for in-process execution at turn end; pass raw arguments.",
                 ToolTier.Secondary, ToolExposure.Mcp));
         }
         if (JccAiContextMapMode.Retrieval && JccContextMapRuntime.PointerInjected) {

@@ -278,4 +278,7 @@ public enum JccFeatureFlag {
 
     /// <summary>技能名相近建议子开关（<c>JCC_SKILL_CATALOG_SUGGESTIONS</c>，默认启用；挂在 SkillCatalog 下，关闭时未知技能只报错不给建议，TASK383）。</summary>
     SkillCatalogSuggestions,
+
+    /// <summary>技能标签发现子开关（<c>JCC_SKILL_TAG_DISCOVERY</c>，默认启用；挂在 SkillCatalog 下，关闭时 /skills 不识别 --tags/--tag、搜索键不含标签，ADR 0263）。</summary>
+    SkillTagDiscovery,
 }

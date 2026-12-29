@@ -571,8 +571,8 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     --name                     string    可选   插件名称（install 时为可执行文件路径）
 
   /skills — 查看可用技能（内置 / 用户技能与自定义命令）
-    用法: /skills [list|info <skill-name>]
-    --action                   string    可选   操作：list(列出技能) 或 info(查看技能详情)  取值: list/info
+    用法: /skills [list|info <skill-name>|--tag <标签>|--tags]
+    --action                   string    可选   操作：list(列出技能) 或 info(查看技能详情)；--tag <标签> 按标签筛选（可重复表示同时具备），--tags 查看标签词表  取值: list/info
     --skill-name               string    可选   技能名称,仅在 action=info 时使用
 
   /tools — 显示可用工具列表（/tools <关键词> 过滤）

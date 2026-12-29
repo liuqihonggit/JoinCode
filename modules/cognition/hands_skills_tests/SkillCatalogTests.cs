@@ -123,4 +123,92 @@ public sealed class SkillCatalogTests : IDisposable {
         SkillNameSuggester.Suggest("/doc", ["docs", "docx", "pdf"], max: 3)
             .Should().Contain(["docs", "docx"]).And.NotContain("pdf");
     }
+
+    [Fact]
+    public async Task SkillCreator_BodyGuidesTagVocabularyFirst() {
+        await using var service = CreateService();
+        var skill = (await service.GetAvailableSkillsAsync()).FirstOrDefault(s => s.Name == "skill-creator");
+
+        skill.Should().NotBeNull("内置技能 skill-creator 应可加载");
+        if (skill is null) return;
+        var body = skill.Steps[0].Prompt;
+        body.Should().Contain("/skills --tags", "写入引导必须让模型先读标签词表");
+        body.Should().Contain("/skills --tag", "写入引导必须让模型保存后自检标签筛选");
+        body.Should().Contain("不要造同义词");
+    }
+
+    [Fact]
+    public void MarkdownParser_Tags_AreNormalizedDeduplicatedAndLowercase() {
+        const string content = """
+            ---
+            name: demo
+            description: 演示
+            tags: Office, DOCX, office,  word  docx
+            ---
+            正文
+            """;
+
+        var parsed = SkillMarkdownParser.Parse(content, Path.Combine(TempRoot, "demo", "SKILL.md"), "demo");
+
+        parsed.Errors.Should().BeEmpty();
+        var skill = parsed.Skill;
+        skill.Should().NotBeNull();
+        if (skill is null) return;
+        skill.Tags.Should().Equal("office", "docx", "word");
+    }
+
+    private static SkillDefinition CreateTaggedSkill(string name, params string[] tags) => new() {
+        Name = name,
+        Description = $"{name} 描述",
+        Steps = [],
+        Tags = tags,
+    };
+
+    [Fact]
+    public void SkillTagVocabulary_Build_OrdersByCountThenTagAndListsSkillNames() {
+        var skills = new[] {
+            CreateTaggedSkill("docx", "Office", "DOCX", "word"),
+            CreateTaggedSkill("xlsx", "office", "xlsx"),
+            CreateTaggedSkill("pdf", "office", "pdf"),
+        };
+
+        var vocabulary = SkillTagVocabulary.Build(skills);
+
+        vocabulary[0].Tag.Should().Be("office");
+        vocabulary[0].Count.Should().Be(3);
+        vocabulary[0].SkillNames.Should().Equal("docx", "pdf", "xlsx");
+        vocabulary.Select(v => v.Tag).Should().Equal("office", "docx", "pdf", "word", "xlsx");
+    }
+
+    [Fact]
+    public void SkillTagVocabulary_Filter_RequiresAllTagsAndIgnoresCase() {
+        var skills = new[] {
+            CreateTaggedSkill("docx", "office", "docx"),
+            CreateTaggedSkill("pdf", "office", "pdf"),
+            CreateTaggedSkill("clean", "meta"),
+        };
+
+        SkillTagVocabulary.Filter(skills, ["OFFICE", "pdf"]).Select(s => s.Name).Should().Equal("pdf");
+        SkillTagVocabulary.Filter(skills, ["office"]).Select(s => s.Name).Should().Equal("docx", "pdf");
+        SkillTagVocabulary.Filter(skills, []).Should().HaveCount(3);
+        SkillTagVocabulary.Filter(skills, ["office", "meta"]).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SkillTagVocabulary_Suggest_ReturnsClosestTag() {
+        SkillTagVocabulary.Suggest("offce", ["office", "docx", "pdf"], max: 3)
+            .Should().Contain("office").And.NotContain("pdf");
+        SkillTagVocabulary.Suggest("zzzzzz", ["office", "docx"], max: 3).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SkillTagVocabulary_BuildSearchText_IncludesBadgeDescriptionAndTags() {
+        var text = SkillTagVocabulary.BuildSearchText("内置", "创建 Excel 表格", ["office", "XLSX", "excel"]);
+
+        text.Should().Contain("内置");
+        text.Should().Contain("Excel");
+        text.Should().Contain("excel");
+        text.Should().Contain("xlsx");
+        SkillTagVocabulary.BuildSearchText("自定义命令", null, null).Should().Be("自定义命令");
+    }
 }

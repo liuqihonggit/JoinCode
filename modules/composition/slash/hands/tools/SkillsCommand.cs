@@ -4,8 +4,8 @@ namespace JoinCode.ChatCommands;
 /// /skills 命令 — 查看可用技能（内置技能 + 用户技能 + 自定义命令），支持列表浏览与详情查看。
 /// <para>报错先浮顶：无效技能文件的加载错误先于技能列表输出，避免技能静默消失；未知技能名给出相近建议。</para>
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Skills, Description = "查看可用技能（内置 / 用户技能与自定义命令）", Usage = "/skills [list|info <skill-name>]", Category = ChatCommandCategory.Tools, IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "操作：list(列出技能) 或 info(查看技能详情)", Enum = new[] { "list", "info" })]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Skills, Description = "查看可用技能（内置 / 用户技能与自定义命令）", Usage = "/skills [list|info <skill-name>|--tag <标签>|--tags]", Category = ChatCommandCategory.Tools, IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "操作：list(列出技能) 或 info(查看技能详情)；--tag <标签> 按标签筛选（可重复表示同时具备），--tags 查看标签词表", Enum = new[] { "list", "info" })]
 [ChatCommandArg("skill-name", Type = "string", Description = "技能名称,仅在 action=info 时使用")]
 public sealed class SkillsCommand : IChatCommand {
     /// <summary>命令名称</summary>
@@ -13,11 +13,11 @@ public sealed class SkillsCommand : IChatCommand {
     /// <summary>命令描述</summary>
     public string Description => "查看可用技能（内置 / 用户技能与自定义命令）";
     /// <summary>命令用法</summary>
-    public string Usage => "/skills [list|info <skill-name>]";
+    public string Usage => "/skills [list|info <skill-name>|--tag <标签>|--tags]";
     /// <summary>命令别名</summary>
     public string[] Aliases => new[] { "skill" };
     /// <summary>参数提示</summary>
-    public string ArgumentHint => "[list|info <skill-name>]";
+    public string ArgumentHint => "[list|info <skill-name>|--tag <标签>|--tags]";
     /// <summary>是否隐藏命令</summary>
     public bool IsHidden => false;
 
@@ -64,6 +64,10 @@ public sealed class SkillsCommand : IChatCommand {
             return ChatCommandResult.Continue();
         }
 
+        if (args.Length > 0 && JccFeatureFlags.SkillTagDiscoveryEnabled && await TryHandleTagCommandAsync(context, args).ConfigureAwait(false)) {
+            return ChatCommandResult.Continue();
+        }
+
         // 拼错的子命令不能静默回退成列表：/skills infoo 会看起来执行成功，实际什么也没说明
         if (args.Length > 0) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知操作: {args[0]}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
@@ -77,6 +81,9 @@ public sealed class SkillsCommand : IChatCommand {
     private void WriteUsage() {
         TerminalHelper.WriteLine($"用法: {Usage}");
         TerminalHelper.WriteLine("可用操作: list, info <skill-name>");
+        if (JccFeatureFlags.SkillCatalogEnabled && JccFeatureFlags.SkillTagDiscoveryEnabled) {
+            TerminalHelper.WriteLine("按标签: --tag <标签> 筛选（可重复表示同时具备）、--tags 查看标签词表");
+        }
     }
 
     /// <summary>
@@ -99,7 +106,7 @@ public sealed class SkillsCommand : IChatCommand {
                 "可用技能",
                 [.. entries],
                 e => "/" + e.Name,
-                e => e.Badge + (string.IsNullOrEmpty(e.Description) ? string.Empty : " · " + e.Description),
+                e => e.SearchText(),
                 enableSearch: true);
 
             var result = await selector.ShowAsync(context.CancellationToken).ConfigureAwait(false);
@@ -144,6 +151,9 @@ public sealed class SkillsCommand : IChatCommand {
         TerminalHelper.WriteLine("    项目级: .jcc/commands/<skill-name>.md");
         TerminalHelper.WriteLine("    用户级: ~/.jcc/commands/<skill-name>.md");
         TerminalHelper.WriteLine("    兼容: .claude/commands、.codex/commands、.trae/commands 同样会被加载");
+        if (JccFeatureFlags.SkillCatalogEnabled) {
+            TerminalHelper.WriteLine("  查看写法: /skills info skill-creator");
+        }
     }
 
     private static void WriteGroup(string title, List<SkillEntry> entries, Func<SkillEntry, bool> predicate) {
@@ -169,7 +179,7 @@ public sealed class SkillsCommand : IChatCommand {
         }
         TerminalHelper.WriteLine($"来源: {entry.SourceLabel()}");
         if (entry.Definition is { } skill) {
-            if (skill.Tags.Count > 0) TerminalHelper.WriteLine($"标签: {string.Join(", ", skill.Tags)}");
+            WriteSkillTags(skill);
             if (skill.AllowedTools.Count > 0) TerminalHelper.WriteLine($"允许工具: {string.Join(", ", skill.AllowedTools)}");
             TerminalHelper.WriteLine($"调用: /{entry.Name} 或让模型通过 skill 工具调用");
         }
@@ -216,6 +226,143 @@ public sealed class SkillsCommand : IChatCommand {
         if (suggestions.Count == 0) return;
 
         TerminalHelper.WriteLine($"{TerminalColors.Muted}你是不是要找: {string.Join("、", suggestions.Select(s => "/" + s))}{AnsiStyleEnumConstants.Reset}");
+    }
+
+    /// <summary>开态下处理 --tags / --tag；本方法负责时返回 true，否则返回 false 交回原有分支。</summary>
+    private static async Task<bool> TryHandleTagCommandAsync(ChatCommandContext context, string[] args) {
+        if (args[0].Equals("--tags", StringComparison.OrdinalIgnoreCase)) {
+            if (args.Length > 1) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args[1]}。用法: /skills --tags{AnsiStyleEnumConstants.Reset}");
+                return true;
+            }
+            await ListTagsAsync(context).ConfigureAwait(false);
+            return true;
+        }
+
+        if (!args[0].Equals("--tag", StringComparison.OrdinalIgnoreCase)) {
+            return false;
+        }
+
+        if (!TryParseTagArgs(args, out var tags, out var error)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}{error}{AnsiStyleEnumConstants.Reset}");
+            return true;
+        }
+        await ListByTagAsync(context, tags).ConfigureAwait(false);
+        return true;
+    }
+
+    private static bool TryParseTagArgs(string[] args, out List<string> tags, out string error) {
+        tags = [];
+        error = string.Empty;
+        for (var i = 0; i < args.Length; i += 2) {
+            if (!args[i].Equals("--tag", StringComparison.OrdinalIgnoreCase)) {
+                error = $"未知参数: {args[i]}。用法: /skills --tag <标签>";
+                return false;
+            }
+            if (i + 1 >= args.Length) {
+                error = "缺少标签名。用法: /skills --tag <标签>";
+                return false;
+            }
+            var normalized = JoinCode.Abstractions.Models.Skill.SkillTagVocabulary.Normalize(ChatCommandBase.Unquote(args[i + 1]));
+            if (normalized is null) {
+                error = "标签名不能为空。用法: /skills --tag <标签>";
+                return false;
+            }
+            tags.Add(normalized);
+        }
+        return true;
+    }
+
+    private static async Task ListTagsAsync(ChatCommandContext context) {
+        var (entries, issues) = await CollectSkillsAsync(context).ConfigureAwait(false);
+        WriteLoadIssues(issues);
+
+        var definitions = entries.Select(e => e.Definition).OfType<JoinCode.Abstractions.Models.Skill.SkillDefinition>();
+        var vocabulary = JoinCode.Abstractions.Models.Skill.SkillTagVocabulary.Build(definitions);
+        if (vocabulary.Count == 0) {
+            TerminalHelper.WriteLine("当前没有技能声明标签");
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}在 SKILL.md 的 frontmatter 写 tags: 标签1, 标签2；写法参考 /skills info skill-creator{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
+        TerminalHelper.WriteLine("=== 技能标签 ===\n");
+        foreach (var item in vocabulary) {
+            TerminalHelper.WriteLine($"  {item.Tag} ({item.Count})：{string.Join("、", item.SkillNames)}");
+        }
+        TerminalHelper.NewLine();
+        TerminalHelper.WriteLine("使用 /skills --tag <标签> 按标签筛选");
+    }
+
+    private static async Task ListByTagAsync(ChatCommandContext context, List<string> requestedTags) {
+        var (entries, issues) = await CollectSkillsAsync(context).ConfigureAwait(false);
+        WriteLoadIssues(issues);
+
+        var skills = entries.Select(e => e.Definition).OfType<JoinCode.Abstractions.Models.Skill.SkillDefinition>().ToList();
+        var vocabularyTags = JoinCode.Abstractions.Models.Skill.SkillTagVocabulary.Build(skills).Select(v => v.Tag).ToList();
+        var missing = requestedTags.Where(tag => !vocabularyTags.Contains(tag, StringComparer.Ordinal)).ToList();
+        if (missing.Count > 0) {
+            WriteUnknownTags(missing, vocabularyTags);
+            return;
+        }
+
+        var matched = JoinCode.Abstractions.Models.Skill.SkillTagVocabulary.Filter(skills, requestedTags)
+            .Select(s => s.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var filtered = entries.Where(e => e.Definition is not null && matched.Contains(e.Definition.Name)).ToList();
+        if (filtered.Count == 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}没有技能同时带标签: {string.Join("、", requestedTags)}{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /skills --tags 查看全部标签{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
+        await ShowFilteredEntriesAsync(context, filtered, string.Join(" + ", requestedTags)).ConfigureAwait(false);
+    }
+
+    private static void WriteUnknownTags(IReadOnlyList<string> missing, IReadOnlyList<string> vocabularyTags) {
+        foreach (var tag in missing) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知标签: {tag}{AnsiStyleEnumConstants.Reset}");
+            if (!JccFeatureFlags.SkillCatalogSuggestionsEnabled) continue;
+            var suggestions = JoinCode.Abstractions.Models.Skill.SkillTagVocabulary.Suggest(tag, vocabularyTags, max: 3);
+            if (suggestions.Count > 0) {
+                TerminalHelper.WriteLine($"{TerminalColors.Muted}你是不是要找: {string.Join("、", suggestions)}{AnsiStyleEnumConstants.Reset}");
+            }
+        }
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /skills --tags 查看全部标签{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private static async Task ShowFilteredEntriesAsync(ChatCommandContext context, List<SkillEntry> filtered, string label) {
+        if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
+            var selector = new Selector<SkillEntry>(
+                $"按标签筛选: {label}",
+                [.. filtered],
+                e => "/" + e.Name,
+                e => e.Badge + (string.IsNullOrEmpty(e.Description) ? string.Empty : " · " + e.Description),
+                enableSearch: true);
+            var result = await selector.ShowAsync(context.CancellationToken).ConfigureAwait(false);
+            if (result.Cancelled || result.Selected is null) {
+                TerminalHelper.WriteLine("已取消");
+                return;
+            }
+            WriteSkillDetail(result.Selected);
+            return;
+        }
+
+        TerminalHelper.WriteLine($"=== 按标签筛选: {label} ({filtered.Count}) ===\n");
+        foreach (var entry in filtered) {
+            var desc = string.IsNullOrEmpty(entry.Description) ? string.Empty : $" - {entry.Description}";
+            TerminalHelper.WriteLine($"    /{entry.Name}{desc}");
+        }
+        TerminalHelper.NewLine();
+        TerminalHelper.WriteLine("使用 /skills info <skill-name> 查看详细信息");
+    }
+
+    private static void WriteSkillTags(JoinCode.Abstractions.Models.Skill.SkillDefinition skill) {
+        var tags = JoinCode.Abstractions.Models.Skill.SkillTagVocabulary.NormalizeTags(skill.Tags);
+        if (tags.Count == 0) return;
+        TerminalHelper.WriteLine($"标签: {string.Join(", ", tags)}");
+        if (JccFeatureFlags.SkillTagDiscoveryEnabled) {
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}按标签查找: /skills --tag {tags[0]}{AnsiStyleEnumConstants.Reset}");
+        }
     }
 
     private static async Task<(List<SkillEntry> Entries, List<JoinCode.Abstractions.Models.Skill.SkillLoadIssue> Issues)> CollectSkillsAsync(ChatCommandContext context) {
@@ -281,6 +428,12 @@ public sealed class SkillsCommand : IChatCommand {
             var prompt = Definition?.Steps.Count > 0 ? Definition.Steps[0].Prompt : null;
             if (!string.IsNullOrEmpty(prompt)) return prompt;
             return Custom?.Content ?? Description;
+        }
+
+        /// <summary>搜索文本 — 徽章 + 描述 + 标签（标签发现开关开启时）；供选择器关键字过滤。</summary>
+        public string SearchText() {
+            var tags = JccFeatureFlags.SkillTagDiscoveryEnabled ? Definition?.Tags : null;
+            return JoinCode.Abstractions.Models.Skill.SkillTagVocabulary.BuildSearchText(Badge, Description, tags);
         }
     }
 

@@ -82,7 +82,7 @@ internal static class SkillMarkdownParser {
             Steps = [
                 new SkillStep { Id = "execute", Type = SkillStepType.Prompt, Prompt = body, Description = description }
             ],
-            Tags = ParseList(frontmatter, "tags"),
+            Tags = ParseTags(frontmatter),
             AllowedTools = ParseList(frontmatter, "allowed_tools", "allowed-tools"),
             Model = GetOptional(frontmatter, "model"),
             Effort = GetOptional(frontmatter, "effort"),
@@ -105,6 +105,14 @@ internal static class SkillMarkdownParser {
     private static bool ParseBool(Dictionary<string, string> frontmatter, string key, string alias)
         => (frontmatter.TryGetValue(key, out var value) || frontmatter.TryGetValue(alias, out value))
            && bool.TryParse(value, out var parsed) && parsed;
+
+    private static IReadOnlyList<string> ParseTags(Dictionary<string, string> frontmatter) {
+        if (!frontmatter.TryGetValue("tags", out var value) || string.IsNullOrWhiteSpace(value)) {
+            return Array.Empty<string>();
+        }
+        var raw = value.Split([',', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return SkillTagVocabulary.NormalizeTags(raw);
+    }
 
     private static IReadOnlyList<string> ParseList(Dictionary<string, string> frontmatter, params string[] keys) {
         foreach (var key in keys) {

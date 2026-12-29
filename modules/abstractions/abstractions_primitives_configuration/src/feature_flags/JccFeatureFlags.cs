@@ -281,6 +281,9 @@ public static class JccFeatureFlags {
     /// <summary>技能名相近建议子开关（挂在 <c>SkillCatalog</c> 下；关闭时未知技能只报错不给建议）。</summary>
     public static bool SkillCatalogSuggestionsEnabled => IsEnabled(JccFeatureFlag.SkillCatalogSuggestions);
 
+    /// <summary>技能标签发现子开关（挂在 <c>SkillCatalog</c> 下；关闭时 /skills 不识别 --tags/--tag、搜索键不含标签）。</summary>
+    public static bool SkillTagDiscoveryEnabled => IsEnabled(JccFeatureFlag.SkillTagDiscovery);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

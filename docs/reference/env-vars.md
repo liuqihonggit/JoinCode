@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **189** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **190** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -156,6 +156,7 @@
 | `JCC_SHELL_PREFIX` | 工具与外围 | 用户 | Shell 命令前缀覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/BashSystemActuator.cs` |
 | `JCC_SKILL_CATALOG` | 工具与外围 | 用户 | 技能目录统一化总开关（默认启用；关闭回退旧 /skills 行为、不加载内置技能文件与用户技能目录，TASK383）。 | `modules/composition/composition_tests/commands/SkillsCommandTest.cs` |
 | `JCC_SKILL_CATALOG_SUGGESTIONS` | 工具与外围 | 用户 | 技能名相近建议子开关（默认启用；挂在 JCC_SKILL_CATALOG 下，关闭时未知技能只报错不给建议，TASK383）。 | `modules/composition/composition_tests/commands/SkillsCommandTest.cs` |
+| `JCC_SKILL_TAG_DISCOVERY` | 工具与外围 | 用户 | 技能标签发现子开关（默认启用；挂在 JCC_SKILL_CATALOG 下，开启后 /skills 支持 --tags 词表、--tag 筛选与按标签查找提示，关闭时回退 TASK383 行为，ADR 0263）。 | `modules/composition/composition_tests/commands/SkillsCommandTest.cs` |
 | `JCC_SKIP_CODE_INDEX` | 代码索引与感知 | 用户 | 启动时跳过代码索引构建。 | `modules/apps/cli/entry/startup/core/SessionInitStep.cs` |
 | `JCC_SKIP_MODEL_FETCH` | 模型与供应商 | 用户 | 跳过启动时模型列表拉取（1/true/yes）。 | `modules/apps/engine/app/builder/EngineSessionFactory.cs` |
 | `JCC_SNAPSHOT_UPDATE` | 测试与故障注入 | 测试 | 重建系统提示词黄金快照（测试专用）。 | `modules/cognition/brain_prompts_tests/SystemPromptSectionSnapshotTests.cs` |

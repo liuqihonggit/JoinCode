@@ -29,12 +29,14 @@ public sealed class SkillsCommandTest {
         string name,
         string description = "内置技能",
         string? sourcePath = null,
-        string prompt = "技能步骤提示") => new() {
+        string prompt = "技能步骤提示",
+        IReadOnlyList<string>? tags = null) => new() {
         Name = name,
         Description = description,
         SourcePath = sourcePath ?? $"builtin:{name}",
         SourceFormat = SkillSourceFormat.Markdown,
         Steps = [new SkillStep { Id = "step1", Type = SkillStepType.Prompt, Prompt = prompt }],
+        Tags = tags ?? Array.Empty<string>(),
     };
 
     private static (SkillsCommand Command, ChatCommandContext Context) ArrangeWithSkillService(
@@ -71,7 +73,8 @@ public sealed class SkillsCommandTest {
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
-        output.Should().Contain("用法: /skills [list|info <skill-name>]");
+        output.Should().Contain("用法: /skills [list|info <skill-name>|--tag <标签>|--tags]");
+        output.Should().Contain("按标签: --tag <标签> 筛选");
         output.Should().NotContain("当前无自定义技能");
     }
 
@@ -147,7 +150,7 @@ public sealed class SkillsCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知操作: bogus");
-        output.Should().Contain("/skills [list|info <skill-name>]");
+        output.Should().Contain("/skills [list|info <skill-name>|--tag <标签>|--tags]");
         output.Should().NotContain("可用技能");
     }
 
@@ -357,10 +360,156 @@ public sealed class SkillsCommandTest {
     }
 
     [Fact]
+    public async Task Execute_Tags_ListsVocabularyWithCounts() {
+        var skills = new List<SkillDefinition> {
+            CreateSkillDefinition("docx", description: "Word 文档", tags: ["office", "docx", "excel"]),
+            CreateSkillDefinition("xlsx", description: "Excel 表格", tags: ["office", "xlsx", "excel"]),
+            CreateSkillDefinition("pdf", description: "PDF 文档", tags: ["office", "pdf"]),
+        };
+        var (cmd, context) = ArrangeWithSkillService("--tags", skills);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("=== 技能标签 ===");
+        output.Should().Contain("office (3)：docx、pdf、xlsx");
+        output.Should().Contain("excel (2)：docx、xlsx");
+        output.Should().Contain("使用 /skills --tag <标签> 按标签筛选");
+    }
+
+    [Fact]
+    public async Task Execute_Tag_FiltersSkillsAndShowsCount() {
+        var skills = new List<SkillDefinition> {
+            CreateSkillDefinition("docx", description: "Word 文档", tags: ["office", "docx"]),
+            CreateSkillDefinition("xlsx", description: "Excel 表格", tags: ["office", "xlsx"]),
+            CreateSkillDefinition("pdf", description: "PDF 文档", tags: ["pdf"]),
+        };
+        var (cmd, context) = ArrangeWithSkillService("--tag office", skills);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("=== 按标签筛选: office (2) ===");
+        output.Should().Contain("/docx - Word 文档");
+        output.Should().Contain("/xlsx - Excel 表格");
+        output.Should().NotContain("/pdf");
+    }
+
+    [Fact]
+    public async Task Execute_Tag_MultipleTags_RequireAll() {
+        var skills = new List<SkillDefinition> {
+            CreateSkillDefinition("docx", tags: ["office", "docx"]),
+            CreateSkillDefinition("pdf", tags: ["office", "pdf"]),
+        };
+        var (cmd, context) = ArrangeWithSkillService("--tag office --tag pdf", skills);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("=== 按标签筛选: office + pdf (1) ===");
+        output.Should().Contain("/pdf");
+        output.Should().NotContain("/docx");
+    }
+
+    [Fact]
+    public async Task Execute_Tag_UnknownTag_ReportsErrorAboveSuggestions() {
+        var skills = new List<SkillDefinition> {
+            CreateSkillDefinition("docx", tags: ["office", "docx"]),
+            CreateSkillDefinition("html", tags: ["office", "html"]),
+        };
+        var (cmd, context) = ArrangeWithSkillService("--tag offic", skills);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知标签: offic");
+        output.Should().Contain("你是不是要找: office");
+        output.Should().Contain("使用 /skills --tags 查看全部标签");
+        output.Should().NotContain("按标签筛选:");
+        output.IndexOf("未知标签: offic", StringComparison.Ordinal)
+            .Should().BeLessThan(output.IndexOf("你是不是要找", StringComparison.Ordinal), "报错先浮顶：错误行先于建议");
+    }
+
+    [Fact]
+    public async Task Execute_Tag_MissingValue_ShowsUsageError() {
+        var (cmd, context) = ArrangeWithSkillService("--tag", [CreateSkillDefinition("docx")]);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("缺少标签名。用法: /skills --tag <标签>");
+    }
+
+    [Fact]
+    public async Task Execute_Tag_NoIntersection_ShowsNoMatchHint() {
+        var skills = new List<SkillDefinition> {
+            CreateSkillDefinition("docx", tags: ["docx"]),
+            CreateSkillDefinition("pdf", tags: ["pdf"]),
+        };
+        var (cmd, context) = ArrangeWithSkillService("--tag docx --tag pdf", skills);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("没有技能同时带标签: docx、pdf");
+        output.Should().Contain("使用 /skills --tags 查看全部标签");
+    }
+
+    [Fact]
+    public async Task Execute_Info_ShowsTagLookupHint() {
+        var skills = new List<SkillDefinition> {
+            CreateSkillDefinition("docx", tags: ["office", "docx", "word"]),
+        };
+        var (cmd, context) = ArrangeWithSkillService("info docx", skills);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("标签: office, docx, word");
+        output.Should().Contain("按标签查找: /skills --tag office");
+    }
+
+    [Fact]
+    public async Task Execute_TagOption_SwitchOff_FallsBackToUnknownAction() {
+        var previous = Environment.GetEnvironmentVariable("JCC_SKILL_TAG_DISCOVERY");
+        Environment.SetEnvironmentVariable("JCC_SKILL_TAG_DISCOVERY", "false");
+        try {
+            var skills = new List<SkillDefinition> { CreateSkillDefinition("docx", tags: ["office"]) };
+            var (cmd, context) = ArrangeWithSkillService("--tag office", skills);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("未知操作: --tag");
+            output.Should().NotContain("按标签筛选");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SKILL_TAG_DISCOVERY", previous);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_Info_TagLookupHint_SwitchOff_IsOmitted() {
+        var previous = Environment.GetEnvironmentVariable("JCC_SKILL_TAG_DISCOVERY");
+        Environment.SetEnvironmentVariable("JCC_SKILL_TAG_DISCOVERY", "false");
+        try {
+            var skills = new List<SkillDefinition> { CreateSkillDefinition("docx", tags: ["office"]) };
+            var (cmd, context) = ArrangeWithSkillService("info docx", skills);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("标签: office");
+            output.Should().NotContain("按标签查找");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SKILL_TAG_DISCOVERY", previous);
+        }
+    }
+
+    [Fact]
+    public void SkillTagSearchKey_MatchesSelectorFilterByTag() {
+        var searchText = SkillTagVocabulary.BuildSearchText("内置", "创建 Excel 表格", ["office", "xlsx", "excel"]);
+        var entries = new[] { (Item: "xlsx", Search: searchText) };
+
+        JoinCode.Cli.SelectorFilter.Apply(entries, e => e.Search, "excel")
+            .Should().ContainSingle(e => e.Item == "xlsx");
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new SkillsCommand();
         cmd.Name.Should().Be("skills");
-        cmd.Usage.Should().Be("/skills [list|info <skill-name>]");
+        cmd.Usage.Should().Be("/skills [list|info <skill-name>|--tag <标签>|--tags]");
         cmd.Aliases.Should().Contain("skill");
     }
 }

@@ -764,6 +764,9 @@ documents:
   - path: docs/implemented/adr/cli_jcc/0265-tool-catalog-unified-entry-and-error-first.md
     kind: ADR
     valid_until: "2027-12-29"
+  - path: docs/implemented/adr/cli_jcc/0266-tool-exposure-registry-and-composable-gates.md
+    kind: ADR
+    valid_until: "2027-12-30"
   - path: docs/implemented/design/DSG085-组合式上下文压缩管线与分层防御设计.md
     kind: design
     valid_until: "2027-12-30"

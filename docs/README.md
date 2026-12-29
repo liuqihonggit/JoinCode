@@ -26,7 +26,7 @@
 
 | 状态目录 | 含义 | 维护义务 |
 |----------|------|----------|
-| [`implemented/`](implemented/) | 当前有效的决策记录（adr 239 / design 6 / refactor 8 / task 244 / fix 18） | **活跃维护**：路径/符号/默认值/链接持续同步 |
+| [`implemented/`](implemented/) | 当前有效的决策记录（adr 240 / design 6 / refactor 8 / task 245 / fix 18） | **活跃维护**：路径/符号/默认值/链接持续同步 |
 | [`archived/`](archived/) | 已实施但不再活跃（adr 13 / design 11 / fix 4 / plan 3 / refactor 1 / task 3） | **冻结只读**：只作历史背景，不因后续变化更新 |
 | [`proposed/`](proposed/) | 提议中、待讨论（adr 21 / design 42 / task 153） | **待转化**：讨论后转 implemented 或 rejected |
 | `rejected/` | 被否决的方案 | 仅保留能防止重蹈覆辙的 |
@@ -70,14 +70,14 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 
 ---
 
-## ADR 目录地图（implemented/adr，14 个主题，239 个）
+## ADR 目录地图（implemented/adr，14 个主题，240 个）
 
 > 数量以目录实测为准；新增 ADR 后请同步本表钩子。
 
 | 目录 | 数量 | 主题 | 何时读 | 代表 ADR |
 |------|------|------|--------|----------|
 | [`architecture/`](implemented/adr/architecture/) | 72 | 总体架构、设计理念、宿主、TUI/GUI、Agent Hub、轮次闸门、项目风格总条例、跨项目移植、规则位阶与弹性、感知独立进程、执行方案开关、供应商档案、配置写入自证、提示词装配清单、用户工程防污染、git 数据参数 argv、中间件接线门禁、审查闭环收敛、通用用户配置中心、技能标签词表与检索引导、技能目录分页搜索与词表引导 | 动宿主/进程模型/前后端协议/组织与验证理念/规则可移植性/冲突解释/感知实时服务/执行方案切换/供应商定义/配置写入/提示词装配顺序/防污染防御/技能标签与检索引导/技能分页搜索 | 0008 归档不删除 · 0137 就近隔离 · 0143 DSH 前端托管 · 0149 默认 TUI 宿主 · 0155 AgentHub · 0164 轮次闸门 · 0193 文档治理 · 0197 内置供应商预设 · 0198 后台现状投影 · 0199 设计理念 · 0201 真实用户体验 · 0217 ReAct 感知状态 · 0241 JCC-A 条例 · 0242 跨项目移植 · 0243 位阶与二值验收 · 0244 感知独立进程 · 0247 元记忆固定预算 · 0248 记忆布线统一 · 0249 记忆索引与主题分层 · 0251 记忆时效统一提示 · 0252 两层扁平后台蜂群编队架构 · 0253 全前台与全后台执行方案三级开关 · 0255 自定义供应商档案与共享存储 · 0256 配置写后重读自证 · 0257 提示词零件装配清单与工作流倒置开关 · 0258 用户工程防污染 · 0259 git 数据参数 argv · 0260 中间件接线门禁 · 0261 审查闭环收敛 · 0262 通用用户配置中心 · 0263 技能标签词表与检索引导 · 0264 技能目录分页搜索与词表引导 |
-| [`cli_jcc/`](implemented/adr/cli_jcc/) | 6 | jcc CLI 参数、搜索、工具暴露、统一入口、NDJSON 输出 | 动命令行入口/参数解析/输出格式 | 0069 参数重构 · 0070 rg 引擎 · 0155 NDJSON 对齐 · 0157 工具节点 CLI · 0265 工具目录统一入口与报错先浮顶 |
+| [`cli_jcc/`](implemented/adr/cli_jcc/) | 7 | jcc CLI 参数、搜索、工具暴露、统一入口、NDJSON 输出 | 动命令行入口/参数解析/输出格式 | 0069 参数重构 · 0070 rg 引擎 · 0155 NDJSON 对齐 · 0157 工具节点 CLI · 0265 工具目录统一入口 · 0266 工具暴露登记表与可组合门控 |
 | [`component_strategy/`](implemented/adr/component_strategy/) | 28 | 组件封装、源码生成器、DI 装配、工程哲学 | 新增组件/生成器/服务装配/取舍判断 | 0020 封装 · 0023 减法 · 0079 反例 · 0086 选型锁 · 0180 YAML 装配 · 0181 手写 DI 边界 · 0202 声明式组织推广 · 0245 域名安全门闸 · 0246 抓取供应商模板 |
 | [`context_prompt/`](implemented/adr/context_prompt/) | 6 | 上下文压缩、提示词、循环检测、缓存 | 动提示词/上下文窗口/注入 | 0053 分层压缩 · 0054 循环干预 · 0156 窗口预防 · 0169 注入透明化 |
 | [`data_core_selection/`](implemented/adr/data_core_selection/) | 25 | 数据结构、容器、Actor 组件、索引存储 | 选容器/动并发数据结构/索引 | 0085 容器选型 · 0091 Actor 双工 · 0093 资源管理 · 0112 Dispose · 0128 Named Mutex · 0137 就近隔离 |
@@ -101,7 +101,7 @@ proposed ──讨论通过──→ implemented ──不再活跃──→ arc
 | 写 JSON 序列化 / DTO | state_machine_serialization/0042、0133 |
 | 新增/修改服务装配、配置模型 | component_strategy/0179、0180、0181、0182、0183、0184；state_machine_serialization/0176 |
 | 写用户配置（settings/auth/vendors）或新增配置写入动作 | state_machine_serialization/0176；architecture/0255、0256 |
-| 新增工具 / MCP 工具 | component_strategy/0014、0135；platform_transport/0035；cli_jcc/0157 |
+| 新增工具 / MCP 工具 | component_strategy/0014、0135；platform_transport/0035；cli_jcc/0157、0266 |
 | 动锁 / 并发 / 线程池 | security_concurrency/0052、0060、0128、0155；data_core_selection/0118 |
 | 动 Actor / 持久化 / 文件监控 | persistence_actor/0067、0068、0074、0101；data_core_selection/0091 |
 | 动 GUI / TUI / 渲染 | architecture/0138、0141、0143、0145、0149；platform_transport/0032 |

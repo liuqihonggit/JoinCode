@@ -19,6 +19,10 @@ env_vars:
     category: "运行时与会话"
     audience: user
     description: "单次运行的绝对超时秒数。"
+  - name: JCC_AGENT_CWD
+    category: "运行时与会话"
+    audience: internal
+    description: "Shell 工具注入子进程的有效会话工作目录，供动态 CLI 定位会话级 spool。"
   - name: JCC_AGENT_ROLE
     category: "运行时与会话"
     audience: internal
@@ -511,6 +515,10 @@ env_vars:
     category: "路径与文件"
     audience: user
     description: "外部服务零件清单目录 — 同名 YAML 覆盖内嵌版本。"
+  - name: JCC_SESSION_ID
+    category: "运行时与会话"
+    audience: internal
+    description: "Shell 工具注入子进程的当前会话标识，供动态 CLI 投递到对应会话队列。"
   - name: JCC_SESSION_KIND
     category: "桥接与传输"
     audience: internal

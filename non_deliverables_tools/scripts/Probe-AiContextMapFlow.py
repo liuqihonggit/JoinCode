@@ -10,6 +10,9 @@
   python non_deliverables_tools/scripts/Probe-AiContextMapFlow.py --arm map-on
   python non_deliverables_tools/scripts/Probe-AiContextMapFlow.py --arm map-ai
   python non_deliverables_tools/scripts/Probe-AiContextMapFlow.py --arm map-ablation
+  python non_deliverables_tools/scripts/Probe-AiContextMapFlow.py --arm mode-claude
+  python non_deliverables_tools/scripts/Probe-AiContextMapFlow.py --arm mode-map
+  python non_deliverables_tools/scripts/Probe-AiContextMapFlow.py --arm mode-handoff
 
 每个臂使用隔离 appdata 与工作目录 + 本地 mock OpenAI 兼容服务端，证据落到
 .xxx/ai-ctx-map/<arm>/（requests.json / run.log / summary.json / ledger / 索引文件）。

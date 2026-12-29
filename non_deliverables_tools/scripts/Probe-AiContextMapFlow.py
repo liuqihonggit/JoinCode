@@ -219,6 +219,7 @@ def make_handler(state: MockState):
                 "has_compact_summary": "上下文压缩摘要" in full,
                 "has_handoff_doc": "上下文交接文档" in full,
                 "has_tool_msg": has_tool_msg,
+                "tool_contains_alpha": ALPHA in tool_text,
                 "tool_text_preview": tool_text[:500],
                 "roles": [m.get("role") for m in msgs],
             }
@@ -553,7 +554,7 @@ def run_arm(arm: str) -> dict:
             checks["map_chunks_ge_2"] = kinds.get("map_chunk", 0) >= 2
             if STAGE == "p3":
                 checks["recall_map_discovered_after_pointer"] = any("recall_map" in (r.get("tools") or []) and r.get("has_pointer") for r in reqs)
-                checks["recall_map_read_back_alpha"] = "OJHIZ" in tool_results
+                checks["recall_map_read_back_alpha"] = any(r.get("tool_contains_alpha") for r in reqs)
         if arm == "map-ablation":
             checks["state_active_no_map"] = any("state=ActiveNoMap" in d for d in diag)
         else:

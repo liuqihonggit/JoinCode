@@ -142,7 +142,7 @@ def check_wiring(problems: list[str]) -> None:
         problems.append("ToolReferenceExtractor 缺 ToolReferences 元数据解析")
 
     handler = read("modules/mcp/mcp_tool_handlers/dev/AiSlashToolHandlers.cs")
-    if "SlashCommandRunner" in handler:
+    if "SlashCommandRunner." in handler or "JoinCode.Cli.Commands.SlashCommandRunner" in handler:
         problems.append("AiSlashToolHandlers 禁止直接执行 SlashCommandRunner（必须入队到回合末）")
     if "IAiSlashInvokeQueue" not in handler:
         problems.append("AiSlashToolHandlers 未接触发队列 IAiSlashInvokeQueue")

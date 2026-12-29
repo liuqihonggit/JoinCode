@@ -20,7 +20,7 @@
 | `JCC_API_BASE_URL` | 模型与供应商 | 用户 | LLM API 基础地址覆盖。 | `modules/composition/slash/transport/BridgeMainCommand.cs` |
 | `JCC_API_TIMEOUT_MS` | 模型与供应商 | 用户 | 单次 LLM API 请求超时毫秒数。 | `modules/apps/engine/adapters/SessionController.Processing.cs` |
 | `JCC_API_VERSION` | 模型与供应商 | 用户 | LLM API 版本号。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
-| `JCC_APP_DATA_FOLDER` | 路径与文件 | 用户 | JCC 应用数据根目录覆盖（默认 ~/.jcc）。 | `modules/services/bridge/core/runtime/ConcurrentSession.cs`, `modules/services/bridge/core/services/BridgePointer.cs`, `modules/tools/cli_nodes/shared/CliNodeLlmConfigResolver.cs` |
+| `JCC_APP_DATA_FOLDER` | 路径与文件 | 用户 | JCC 应用数据根目录覆盖（默认 ~/.jcc）。 | `modules/services/bridge/core/runtime/ConcurrentSession.cs`, `modules/services/bridge/core/services/BridgePointer.cs`, `modules/tools/cli_nodes/groups/tools/private/ToolSkillCommands.cs` 等 4 处 |
 | `JCC_ASSISTANT_MODE` | 运行时与会话 | 用户 | 助手模式（默认/规划等交互模式）。 | `modules/apps/engine/services/user_experience/AssistantModeService.cs`, `modules/composition/composition_tests/commands/AssistantCommandTest.cs` |
 | `JCC_AUTO_MODE_GATE_ENABLED` | 安全与权限 | 用户 | 自动模式下启用规划审批门禁。 | `modules/cognition/brain_planning/planning/planning2/PlanModeManager.Steps.cs` |
 | `JCC_BACKGROUND_DRAIN_MS` | 运行时与会话 | 用户 | 非交互模式退出前等待后台任务排空的毫秒数。 | `modules/apps/cli/entry/runners/NonInteractiveModeRunner.cs` |

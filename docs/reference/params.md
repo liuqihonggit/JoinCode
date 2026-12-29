@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **87** / 阈值 **6** / 参数 **1210** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **91** / 阈值 **6** / 参数 **1210** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -116,6 +116,10 @@
 | `ReviewConvergenceWorkflow` | true | `JCC_REVIEW_CONVERGENCE_WORKFLOW` | 审核闭环收敛-单入口工作流子开关（默认开启；挂在 ReviewConvergence 下，开启后 /review 启动审核鱼群工作流 + review_workflow 提示段 + 关键词注入 + 主机阶段门禁；关闭时总开下只做护栏、/review 旧单发，ADR 0261，TASK382） |
 | `UnifiedConfigCenter` | true | `JCC_UNIFIED_CONFIG_CENTER` | 通用用户配置中心总开关（默认启用；开启后 TUI /config guide 多步交互与 GUI config/* RPC 及注入面板共用 L1 共享目录读写 settings.yml 公开键；关闭回退原 /config 用法并隐藏 GUI 入口，ADR 0262） |
 | `UnifiedConfigCenterOpenDocument` | true | `JCC_UNIFIED_CONFIG_CENTER_OPEN_DOCUMENT` | 通用用户配置中心打开配置文件子开关（默认启用；挂在 UnifiedConfigCenter 下，开启后 GUI 面板显示「打开 settings.yml」且 config/openDocument 调系统默认程序，关闭只展示文件路径，ADR 0262） |
+| `SkillCatalog` | true | `JCC_SKILL_CATALOG` | 技能目录统一化总开关（默认启用；开启后加载内置 SKILL.md 技能与用户技能目录、/skills 统一列出内置/用户/自定义技能并把无效技能文件报错置顶、调用未知技能给出相近建议；关闭回退旧 /skills 行为，TASK383） |
+| `SkillCatalogSuggestions` | true | `JCC_SKILL_CATALOG_SUGGESTIONS` | 技能名相近建议子开关（默认启用；挂在 SkillCatalog 下，开启后 /skills info 未知名与 skill 工具未知技能给出「你是不是要找/想用」建议，关闭时只报错不给建议，TASK383） |
+| `SkillTagDiscovery` | true | `JCC_SKILL_TAG_DISCOVERY` | 技能标签发现子开关（默认启用；挂在 SkillCatalog 下，开启后 /skills 搜索键并入标签并提供 --tags 词表、--tag 筛选与按标签查找提示，关闭时回退 TASK383 行为，ADR 0263） |
+| `SkillListingPaging` | true | `JCC_SKILL_LISTING_PAGING` | 技能列表分页与搜索子开关（默认启用；挂在 SkillCatalog 下，开启后 /skills、选择器、--tags 与 skill_list 支持分页/搜索/截断显示与疑似重复标签提示，关闭回退 TASK384 全量输出行为，ADR 0264） |
 
 ## 安全阈值（thresholds）
 

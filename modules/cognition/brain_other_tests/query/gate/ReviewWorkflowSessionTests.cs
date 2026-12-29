@@ -182,7 +182,9 @@ public sealed class ReviewWorkflowSessionTests {
         session.EvaluateStop(required: true).Allowed.Should().BeFalse("金鱼失败不得借 PendingSwarmId 收尾等待");
         session.EvaluateStop(required: true).Reason.Should().Contain("replace");
 
-        session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Pass)).Review!.PassRejectReason.Should().NotBeNull();
+        var passStep = session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Pass));
+        passStep.Review.Should().NotBeNull();
+        passStep.Review!.PassRejectReason.Should().NotBeNull();
         session.SelfAcceptPassed.Should().BeFalse();
 
         var afterReplace = failed.Append(new ReviewSwarmNodeSnapshot("worker-tests-r2", "tests-1", 2, ReviewSwarmNodeStatus.Completed)).ToList();

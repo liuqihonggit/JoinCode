@@ -101,7 +101,9 @@ public sealed class DshConfigCenterTests : IDisposable {
             var empty = EmptyArgs;
 
             var catalog = await dispatcher.HandleAsync("config/catalog", empty, CancellationToken.None);
-            var view = JsonSerializer.Deserialize(catalog.Value.GetValueOrDefault(), DshJsonContext.Default.DshConfigCatalogView)!;
+            catalog.Ok.Should().BeTrue(catalog.Error?.Message);
+            var view = JsonSerializer.Deserialize(catalog.Value.GetValueOrDefault(), DshJsonContext.Default.DshConfigCatalogView)
+                ?? throw new InvalidOperationException("缺少 catalog 视图");
             view.OpenDocumentEnabled.Should().BeFalse();
 
             var open = await dispatcher.HandleAsync("config/openDocument", empty, CancellationToken.None);

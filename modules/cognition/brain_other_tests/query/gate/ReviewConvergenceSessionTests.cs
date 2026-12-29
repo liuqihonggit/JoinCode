@@ -40,6 +40,7 @@ public sealed class ReviewConvergenceSessionTests {
         CompleteRound(workflow, "swarm-1");
 
         var failStep = session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker"));
+        failStep.Review.Should().NotBeNull();
         failStep.Review!.ReviewRounds.Should().Be(1);
         workflow.Phase.Should().Be(ReviewWorkflowPhase.AwaitingFix);
         session.Ledger.HasOpenBlocking.Should().BeTrue();
@@ -63,11 +64,16 @@ public sealed class ReviewConvergenceSessionTests {
         var workflow = new ReviewWorkflowSession(ReviewStandard.Code, ReviewerMode.ThreeFish);
         var session = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
         CompleteRound(workflow, "swarm-1");
-        session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker")).Review!.ReviewRounds.Should().Be(1);
-        session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker")).Review!.ReviewRounds.Should().Be(2);
+        var firstFail = session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker"));
+        firstFail.Review.Should().NotBeNull();
+        firstFail.Review!.ReviewRounds.Should().Be(1);
+        var secondFail = session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker"));
+        secondFail.Review.Should().NotBeNull();
+        secondFail.Review!.ReviewRounds.Should().Be(2);
 
         var third = session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker"));
 
+        third.Review.Should().NotBeNull();
         third.Review!.ReviewRounds.Should().Be(3);
         third.Fuse.Should().NotBeNull();
         third.Fuse!.ForcedChoice.Should().Be(RoundGateChoice.Replan, "失败轮到上限必须强制重新规划");
@@ -86,6 +92,7 @@ public sealed class ReviewConvergenceSessionTests {
 
         var churnStep = session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker,cache-leak:major", subject: "边界"));
 
+        churnStep.Review.Should().NotBeNull();
         churnStep.Review!.ChurnCount.Should().Be(1);
         churnStep.Fuse.Should().NotBeNull();
         churnStep.Fuse!.ForcedChoice.Should().Be(RoundGateChoice.Replan);
@@ -99,6 +106,7 @@ public sealed class ReviewConvergenceSessionTests {
 
         var failStep = session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "legacy:blocker", origin: FindingOrigin.PreExisting));
 
+        failStep.Review.Should().NotBeNull();
         failStep.Review!.ReviewRounds.Should().Be(0);
         session.ReviewRounds.Should().Be(0);
         workflow.ReviewRounds.Should().Be(0);
@@ -114,6 +122,7 @@ public sealed class ReviewConvergenceSessionTests {
 
         var failStep = session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "naming:nit"));
 
+        failStep.Review.Should().NotBeNull();
         failStep.Review!.ReviewRounds.Should().Be(0);
         session.Ledger.NitCount.Should().Be(1);
         session.Ledger.HasOpenBlocking.Should().BeFalse();
@@ -143,18 +152,23 @@ public sealed class ReviewConvergenceSessionTests {
 
         CompleteRound(workflow, "swarm-q1");
         var first = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
-        first.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker")).Review!.ReviewRounds.Should().Be(1);
+        var firstStep = first.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker"));
+        firstStep.Review.Should().NotBeNull();
+        firstStep.Review!.ReviewRounds.Should().Be(1);
 
         workflow.ObserveWrite();
         CompleteRound(workflow, "swarm-q2");
         var second = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
-        second.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker")).Review!.ReviewRounds.Should().Be(2);
+        var secondStep = second.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker"));
+        secondStep.Review.Should().NotBeNull();
+        secondStep.Review!.ReviewRounds.Should().Be(2);
 
         workflow.ObserveWrite();
         CompleteRound(workflow, "swarm-q3");
         var third = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
         var step = third.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker"));
 
+        step.Review.Should().NotBeNull();
         step.Review!.ReviewRounds.Should().Be(3, "回调唤醒新查询后账本与失败轮必须跨查询保留");
         step.Fuse.Should().NotBeNull();
         step.Fuse!.ForcedChoice.Should().Be(RoundGateChoice.Replan);
@@ -175,6 +189,7 @@ public sealed class ReviewConvergenceSessionTests {
         var second = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
         var churnStep = second.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Fail, "boundary:blocker,cache-leak:major"));
 
+        churnStep.Review.Should().NotBeNull();
         churnStep.Review!.ChurnCount.Should().Be(1, "未重复填 subject 也不应漏判 churn");
         churnStep.Fuse.Should().NotBeNull();
         churnStep.Fuse!.ForcedChoice.Should().Be(RoundGateChoice.Replan);

@@ -49,6 +49,8 @@ public sealed class ToolsCommandTest {
         result.ShouldContinue.Should().BeTrue();
         result.IsHandled.Should().BeTrue();
         output.Should().Contain("工具注册表不可用。");
+        output.Should().Contain("jcc tool tree", "空态要给可执行下一步，不能只报错");
+        output.Should().Contain("离线查看可发现的工具目录");
         registry.Verify(r => r.GetAllToolInfosAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -60,6 +62,8 @@ public sealed class ToolsCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("没有注册的工具。");
+        output.Should().Contain("jcc tool tree", "空态要给可执行下一步，不能只报错");
+        output.Should().Contain("正确写法:");
         registry.Verify(r => r.GetAllToolInfosAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 

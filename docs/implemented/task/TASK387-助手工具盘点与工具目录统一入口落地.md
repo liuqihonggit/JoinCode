@@ -2,7 +2,7 @@
 
 <!-- TASK-STATUS
 status: completed
-evidence: 工具目录统一入口（read/write/edit/bash 可经 jcc tool call/find/help 发现调用，含 --help/-h 直接出帮助）+ 报错先浮顶（未知工具/错分组/未知节点给首行错误、次行相近建议、第三行正确写法；基础工具缺参/错参提示给正确写法与 jcc tool help）+ base.yaml 示例与 read.offset 1 起对齐运行时 + 两级开关 ToolCatalogUnified/ToolCatalogSuggestions 关→开真机二值验收 + 分组 exe 路径重建后真机通过；全量构建 0 警告 0 错误；CliNodes.Tests 247 通过 / ToolsCommand 12 通过 / Host.Tests.Cli 276 通过；Verify-FeatureFlagCatalog/EnvCatalog/DocMetadata/JccaRegulation 通过
+evidence: 工具目录统一入口（read/write/edit/bash 可经 jcc tool call/find/help 发现调用，含 --help/-h 直接出帮助）+ 报错先浮顶（未知工具/错分组/未知节点给首行错误、次行相近建议、第三行正确写法；基础工具缺参/错参提示给正确写法与 jcc tool help）+ base.yaml 示例与 read.offset 1 起对齐运行时 + 两级开关 ToolCatalogUnified/ToolCatalogSuggestions 关→开真机二值验收 + 分组 exe 路径重建后真机通过 + 13 分组 exe 全部重建逐组真机通过（§6.4）+ `jcc slash_call /tools {}` 空态引导真机输出与单测断言；全量构建 0 警告 0 错误；CliNodes.Tests 247 通过 / ToolsCommand 12 通过 / Host.Tests.Cli 276 通过；Verify-FeatureFlagCatalog/EnvCatalog/DocMetadata/JccaRegulation 通过
 updated: 2026-12-30
 -->
 
@@ -85,7 +85,7 @@ updated: 2026-12-30
 | 相近名建议（统一规则） | `WriteUnknownTool` / `WriteFindSuggestions` / `TryBindTool` / `RunHelpAsync` | ✅ | ✅ 真机 `tool call file file_snip_pre` 给出 `file_snip_preview`；`tool help slas` 给出 `slash` |
 | base.yaml 示例与 offset 一致化 | `BaseToolRegistry` / `BaseToolSurface.ExampleInvocation` | ✅ | ✅ 单测 `BaseToolRegistryTests` 断言 offset 默认值 `"1"`；真机 `tool help read` 显示「从 1 开始」与默认 1 |
 | 两级开关与关态回退 | `JccFeatureFlags.ToolCatalogUnifiedEnabled` / `ToolCatalogSuggestionsEnabled` | ✅ | ✅ 真机 §6.2 总开关关→开、§6.3 子开关关→开二值对比 |
-| `/tools` 空态引导 | `ToolsCommand.ExecuteAsync` | ✅ | ✅ 单测 `ToolsCommandTest` 通过（含新增引导行不破坏既有断言） |
+| `/tools` 空态引导 | `ToolsCommand.ExecuteAsync` | ✅ | ✅ 真机 `jcc slash_call /tools {}` 输出 `没有注册的工具。` + `正确写法: 确认当前会话已加载工具后重试；离线查看可发现的工具目录: jcc tool tree。`（§6.4）；`ToolsCommandTest` 两处空态均断言 `jcc tool tree` 引导（12 通过） |
 
 ## 6. 真机验收记录（2026-12-29，`artifacts/bin/JoinCode/Debug/net10.0/jcc.exe`）
 
@@ -238,6 +238,36 @@ $ jcc tool base（末行）
 | `jcc tool help slas` | `未找到节点 'slas'。` + 正确写法 | `未找到节点 'slas'。你是不是想用: slash（分组…）？` |
 | `jcc tool call file file_snip_pre` | 首行错误 + 组规模 + 正确写法（无相近建议） | 首行错误后 `你是不是想用: file_snip_preview（本组内…）` |
 
+### 6.4 二次补验（2026-12-30）—— 13 分组 exe 逐组 + `/tools` 空态
+
+前置：重建全部 13 个分组工程（`dotnet build modules/tools/cli_nodes/groups/<组>/jcc_tool_<组>.csproj -c Debug --no-restore`），`artifacts/bin/jcc_tool_*/` 时间戳刷新至 00:38–00:39，内嵌策略与当前 `resources/tools/policy_trust.yaml` 同源。
+
+| 分组 | 真机调用 | 原样结果（节选） |
+|---|---|---|
+| agent | `jcc tool call agent get_plan_status` | `计划状态` / `计划ID:` / `描述:` |
+| code | `jcc tool call code notebook_get_cell` | 到达组 exe：`工具 'notebook_get_cell' 缺少必填参数 --file_path`（策略放行） |
+| git | `jcc tool call git git_status` | `## w1...origin/w1` |
+| github | `jcc tool call github gh_auth_status` | `已登录: liuqihonggit` / `Token 状态: 有效` |
+| mcp | `jcc tool call mcp auth_get_status` | `无认证配置` |
+| media | `jcc tool call media desktop_scene_status` | 到达组 exe：缺少必填参数 `--sceneId`（策略放行） |
+| search | `jcc tool call search glob --pattern "*.csproj" --path modules/tools/cli_nodes/groups` | 列出 `modules/tools/cli_nodes/groups/*/jcc_tool_*.csproj` |
+| shell | `jcc tool call shell powershell_version` | PowerShell 版本表 |
+| slash | `jcc tool call slash version` | `[CLI-AUTH] denied | layer: Policy.Ask`（既有 ask 策略，非 `Policy.Trust` 哈希不匹配） |
+| system | `jcc tool call system config_list` | `{"ok":true,"data":"Available settings: ..."}` |
+| tools | `jcc tool call tools skill_list` | 到达组 exe：`工具 \`skill_list\` 无法满足本地执行前提`（策略放行） |
+| web | `jcc tool call web web_fetch` | 到达组 exe：缺少必填参数 `--url`（策略放行） |
+
+`/tools` 空态引导（同一命令处理器真机执行）：
+
+```text
+$ jcc slash_call /tools '{}'
+没有注册的工具。
+正确写法: 确认当前会话已加载工具后重试；离线查看可发现的工具目录: jcc tool tree。
+exit=0
+```
+
+单测补齐：`ToolsCommandTest` 两处空态用例新增断言（输出含 `jcc tool tree` 与 `正确写法:`），过滤运行 12 通过。
+
 ## 7. 自动化验证
 
 ```text
@@ -262,8 +292,8 @@ Verify-AdrNumbering.py → ADR 编号门禁通过
 
 ## 8. 未验证路径及原因
 
-- 交互式 TUI `/tools` 空态引导：当前为非交互自动化环境，仅单测覆盖文案；真机终端渲染复用既有 `TerminalHelper` 路径。
-- 分组 exe 路径（`jcc tool call file file_snip_preview` / `jcc tool call file_snip_preview`）已在本轮重新编译 `jcc_tool_file` 分组 exe 后真机验证通过（见 §6.1）：此前 `Policy.Trust` 拒绝的根因是本地 `artifacts/bin/jcc_tool_*/` 为 12-18 旧构建、内嵌策略哈希陈旧，重建分组 exe 即恢复（`resources/tools/policy_trust.yaml` 与当前 `resources/tools/policies/*.yaml` 一致，无需改动仓库文件）。其余分组 exe 未逐一重建验证，本轮未改动其源码或策略。
+- 交互式 TUI 终端内 `/tools` 的实时渲染：本机通过 `jcc slash_call /tools {}` 直调同一命令处理器，验证了空态文案与退出路径（§6.4）；终端渲染复用既有 `TerminalHelper` 路径，未在真实 TTY 中肉眼观察排版。
+- 分组 exe 13 组已于 2026-12-30 全部重建（`artifacts/bin/jcc_tool_*/` 时间戳 00:38–00:39）并逐组真机验证，无 `Policy.Trust` 拒绝（§6.4）；其中 `slash` 组 `/version` 等工具按既有策略 `effect: ask` 被判 `Policy.Ask` 拒绝（策略要求交互确认，非哈希不匹配），需交互确认的工具未在非交互宿主下逐一确认。
 
 ## 9. 设计取舍
 

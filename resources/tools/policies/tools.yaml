@@ -126,7 +126,15 @@ tools:
         effect: allow
   skill_list:
     effect: allow
-    parameters: []
+    parameters:
+      search:
+        effect: allow
+      tag:
+        effect: allow
+      page:
+        effect: allow
+      page_size:
+        effect: allow
   tool_score:
     effect: ask
     parameters:

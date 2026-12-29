@@ -76,6 +76,8 @@ public sealed class JccChatSessionSkillsTests {
 
         public bool UnregisterSkill(string skillName) => false;
 
+        public IReadOnlyList<SkillLoadIssue> GetLoadIssues() => [];
+
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

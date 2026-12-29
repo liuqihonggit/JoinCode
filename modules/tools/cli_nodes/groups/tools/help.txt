@@ -20,7 +20,7 @@ jcc-tool-tools — tools 工具分组（18 个工具）
   discover_skills                    Discover relevant skills based on user input or context
   skill                              Execute a specified skill. Pass skill name (e.g., commit, review-pr, pdf) and optional arguments
   skill_execute                      Execute a specified skill with name and parameters
-  skill_list                         List all available skills
+  skill_list                         List available skills with paging and optional search/tag filter
   tool_score                         查看工具的评分状态（独立评分+超图评分+有效评分+黑名单/降权）
   tool_hypergraph                    查看工具链超图结构（所有超边+成员评分+链路顺序）
   tool_score_reset                   重置工具评分（清除健康记录，恢复初始状态）
@@ -93,8 +93,11 @@ jcc-tool-tools — tools 工具分组（18 个工具）
     --skill_name                 string    必填   Skill name
     --JsonElement                string    可选   Skill parameters (JSON object), optional
 
-  skill_list — List all available skills
-    (无参数)
+  skill_list — List available skills with paging and optional search/tag filter
+    --search                     string    可选   Search keyword matched against name, description and tags, optional
+    --tag                        string    可选   Tag filter (exact match, comma-separated for AND), optional
+    --page                       integer   可选   Page number (1-based), optional, default 1
+    --page_size                  integer   可选   Page size (1-200), optional; default 50 (MCP tool) / 20 (CLI tool)
 
   tool_score — 查看工具的评分状态（独立评分+超图评分+有效评分+黑名单/降权）
     --toolName                   string    可选   工具名称（留空则显示所有工具）

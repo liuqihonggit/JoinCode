@@ -225,29 +225,68 @@ internal static partial class ToolsCommands {
         return Task.FromResult(0);
     }
 
-    // ==================== skill_list（扫描文件技能） ====================
+    // ==================== skill_list（扫描文件技能；默认分页/搜索/标签筛选） ====================
 
     private static Task<int> SkillListAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
-        var skills = new List<(string name, string desc, string tag)>();
-        var skillsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".jcc", "skills");
-        if (Directory.Exists(skillsDir)) {
-            foreach (var f in Directory.EnumerateFiles(skillsDir, "SKILL.md", SearchOption.AllDirectories)) {
-                var text = File.ReadAllText(f);
-                var name = Path.GetFileName(Path.GetDirectoryName(f)) ?? Path.GetFileNameWithoutExtension(f);
-                var desc = ExtractFrontmatter(text, "description");
-                var tag = ExtractFrontmatter(text, "tags");
-                skills.Add((name, desc, tag));
-            }
-            foreach (var f in Directory.EnumerateFiles(skillsDir, "*.json", SearchOption.AllDirectories)) {
-                try {
-                    using var d = System.Text.Json.JsonDocument.Parse(File.ReadAllText(f));
-                    var n = d.RootElement.TryGetProperty("name", out var nv) ? nv.GetString() : Path.GetFileNameWithoutExtension(f);
-                    var desc = d.RootElement.TryGetProperty("description", out var dv) ? dv.GetString() : "";
-                    var tag = d.RootElement.TryGetProperty("tags", out var tv) ? tv.ToString() : "";
-                    skills.Add((n ?? "", desc ?? "", tag ?? ""));
-                } catch (System.Text.Json.JsonException) { /* 跳过非法 JSON */ }
-            }
+        var skills = ScanExternalSkills();
+        if (!FeatureFlagCatalog.GetBool(JccFeatureFlag.SkillListingPaging)) {
+            Console.Out.Write(RenderLegacySkillList(skills));
+            return Task.FromResult(0);
         }
+
+        var page = ParsePositiveOption(o, "page", "1", "--page", "jcc tool call tools skill_list --page 1");
+        var pageSizeRaw = Get(o, "page_size", "20");
+        if (!int.TryParse(pageSizeRaw, out var pageSize) || pageSize is < 1 or > 200) {
+            throw Fail("skill_list", $"每页条数必须是 1-200 的整数: {pageSizeRaw}", $"--page_size {pageSizeRaw}", "jcc tool call tools skill_list --page_size 20");
+        }
+
+        var wantedTags = SplitSkillTags(Get(o, "tag", ""));
+        var vocabulary = skills.SelectMany(s => SplitSkillTags(s.tag)).Distinct(StringComparer.Ordinal).OrderBy(t => t, StringComparer.Ordinal).ToList();
+        var missing = wantedTags.Where(t => !vocabulary.Contains(t, StringComparer.Ordinal)).ToList();
+        if (missing.Count > 0) {
+            throw Fail("skill_list", $"未知标签: {string.Join("、", missing)}。可用标签: {string.Join("、", vocabulary.Take(30))}", $"--tag {string.Join(" ", wantedTags)}", "改用已知标签，或省略 --tag 查看全部");
+        }
+
+        var search = Get(o, "search", "");
+        var matched = skills.Where(s => MatchesAllTags(s.tag, wantedTags) && MatchesSkillSearch(s, search)).ToList();
+        if (matched.Count == 0) {
+            throw Fail("skill_list", "没有找到匹配的技能", "筛选参数", "去掉 --search / --tag 后重试");
+        }
+
+        var totalPages = (int)Math.Ceiling(matched.Count / (double)pageSize);
+        if (page > totalPages) {
+            throw Fail("skill_list", $"页码超出范围: {page}（共 {totalPages} 页，共 {matched.Count} 个技能）", $"--page {page}", $"jcc tool call tools skill_list --page 1..{totalPages}");
+        }
+
+        Console.Out.Write(RenderPagedSkillList(matched, page, pageSize, totalPages));
+        return Task.FromResult(0);
+    }
+
+    private static List<(string name, string desc, string tag)> ScanExternalSkills() {
+        var skills = new List<(string name, string desc, string tag)>();
+        var skillsDir = Path.Combine(ResolveJccDirectory(), "skills");
+        if (!Directory.Exists(skillsDir)) return skills;
+
+        foreach (var f in Directory.EnumerateFiles(skillsDir, "SKILL.md", SearchOption.AllDirectories)) {
+            var text = File.ReadAllText(f);
+            var name = Path.GetFileName(Path.GetDirectoryName(f)) ?? Path.GetFileNameWithoutExtension(f);
+            var desc = ExtractFrontmatter(text, "description");
+            var tag = ExtractFrontmatter(text, "tags");
+            skills.Add((name, desc, tag));
+        }
+        foreach (var f in Directory.EnumerateFiles(skillsDir, "*.json", SearchOption.AllDirectories)) {
+            try {
+                using var d = System.Text.Json.JsonDocument.Parse(File.ReadAllText(f));
+                var n = d.RootElement.TryGetProperty("name", out var nv) ? nv.GetString() : Path.GetFileNameWithoutExtension(f);
+                var desc = d.RootElement.TryGetProperty("description", out var dv) ? dv.GetString() : "";
+                var tag = d.RootElement.TryGetProperty("tags", out var tv) ? tv.ToString() : "";
+                skills.Add((n ?? "", desc ?? "", tag ?? ""));
+            } catch (System.Text.Json.JsonException) { /* 跳过非法 JSON */ }
+        }
+        return skills;
+    }
+
+    private static string RenderLegacySkillList(List<(string name, string desc, string tag)> skills) {
         var sb = new StringBuilder();
         sb.AppendLine($"Available skills ({skills.Count}):");
         foreach (var group in skills.GroupBy(s => string.IsNullOrEmpty(s.tag) ? "general" : s.tag).OrderBy(g => g.Key)) {
@@ -255,8 +294,55 @@ internal static partial class ToolsCommands {
             foreach (var s in group) sb.AppendLine($"  {s.name} - {s.desc}");
         }
         if (skills.Count == 0) sb.AppendLine("  (未发现外部技能文件；内置技能与 MCP 远程技能由宿主 jcc 提供)");
-        Console.Out.Write(sb.ToString());
-        return Task.FromResult(0);
+        return sb.ToString();
+    }
+
+    private static string RenderPagedSkillList(List<(string name, string desc, string tag)> skills, int page, int pageSize, int totalPages) {
+        var sb = new StringBuilder();
+        sb.AppendLine($"Available skills ({skills.Count}) · 第 {page}/{totalPages} 页（每页 {pageSize} 条）:");
+        var pageItems = skills.Skip((page - 1) * pageSize).Take(pageSize);
+        foreach (var s in pageItems) {
+            var tagSuffix = string.IsNullOrWhiteSpace(s.tag) ? string.Empty : $" [tags: {string.Join(", ", SplitSkillTags(s.tag))}]";
+            sb.AppendLine($"  {s.name} - {s.desc}{tagSuffix}");
+        }
+        if (page < totalPages) sb.AppendLine($"下一页: 传 --page {page + 1} --page_size {pageSize}");
+        if (page > 1) sb.AppendLine($"上一页: 传 --page {page - 1} --page_size {pageSize}");
+        sb.AppendLine("筛选: --search <关键字>（名称/描述/标签，按空白分词 AND）或 --tag <标签>（可逗号分隔，AND）");
+        return sb.ToString();
+    }
+
+    private static string ResolveJccDirectory() {
+        var configured = Environment.GetEnvironmentVariable("JCC_APP_DATA_FOLDER");
+        if (string.IsNullOrEmpty(configured)) return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".jcc");
+        return Path.IsPathRooted(configured)
+            ? configured
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), configured);
+    }
+
+    private static int ParsePositiveOption(IReadOnlyDictionary<string, string> o, string key, string fallback, string flag, string fix) {
+        var raw = Get(o, key, fallback);
+        if (int.TryParse(raw, out var value) && value >= 1) return value;
+        throw Fail("skill_list", $"页码必须是正整数: {raw}", $"{flag} {raw}", fix);
+    }
+
+    private static string[] SplitSkillTags(string raw) {
+        if (string.IsNullOrWhiteSpace(raw)) return [];
+        return [.. raw.Split(new[] { ',', ';', ' ', '\t', '[', ']', '"' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => t.ToLowerInvariant())
+            .Distinct(StringComparer.Ordinal)];
+    }
+
+    private static bool MatchesAllTags(string rawTags, string[] wantedTags) {
+        if (wantedTags.Length == 0) return true;
+        var owned = SplitSkillTags(rawTags);
+        return wantedTags.All(t => owned.Contains(t, StringComparer.Ordinal));
+    }
+
+    private static bool MatchesSkillSearch((string name, string desc, string tag) skill, string keyword) {
+        if (string.IsNullOrWhiteSpace(keyword)) return true;
+        var haystack = $"{skill.name} {skill.desc} {skill.tag}";
+        var tokens = keyword.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return tokens.All(token => haystack.Contains(token, StringComparison.OrdinalIgnoreCase));
     }
 
     private static string ExtractFrontmatter(string text, string key) {

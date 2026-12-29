@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **187** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **191** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -20,7 +20,7 @@
 | `JCC_API_BASE_URL` | 模型与供应商 | 用户 | LLM API 基础地址覆盖。 | `modules/composition/slash/transport/BridgeMainCommand.cs` |
 | `JCC_API_TIMEOUT_MS` | 模型与供应商 | 用户 | 单次 LLM API 请求超时毫秒数。 | `modules/apps/engine/adapters/SessionController.Processing.cs` |
 | `JCC_API_VERSION` | 模型与供应商 | 用户 | LLM API 版本号。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
-| `JCC_APP_DATA_FOLDER` | 路径与文件 | 用户 | JCC 应用数据根目录覆盖（默认 ~/.jcc）。 | `modules/services/bridge/core/runtime/ConcurrentSession.cs`, `modules/services/bridge/core/services/BridgePointer.cs`, `modules/tools/cli_nodes/shared/CliNodeLlmConfigResolver.cs` |
+| `JCC_APP_DATA_FOLDER` | 路径与文件 | 用户 | JCC 应用数据根目录覆盖（默认 ~/.jcc）。 | `modules/services/bridge/core/runtime/ConcurrentSession.cs`, `modules/services/bridge/core/services/BridgePointer.cs`, `modules/tools/cli_nodes/groups/tools/private/ToolSkillCommands.cs` 等 4 处 |
 | `JCC_ASSISTANT_MODE` | 运行时与会话 | 用户 | 助手模式（默认/规划等交互模式）。 | `modules/apps/engine/services/user_experience/AssistantModeService.cs`, `modules/composition/composition_tests/commands/AssistantCommandTest.cs` |
 | `JCC_AUTO_MODE_GATE_ENABLED` | 安全与权限 | 用户 | 自动模式下启用规划审批门禁。 | `modules/cognition/brain_planning/planning/planning2/PlanModeManager.Steps.cs` |
 | `JCC_BACKGROUND_DRAIN_MS` | 运行时与会话 | 用户 | 非交互模式退出前等待后台任务排空的毫秒数。 | `modules/apps/cli/entry/runners/NonInteractiveModeRunner.cs` |
@@ -154,6 +154,10 @@
 | `JCC_SESSION_KIND` | 桥接与传输 | 内部 | 并发会话类型标识。 | `modules/services/bridge/core/runtime/ConcurrentSession.cs` |
 | `JCC_SETTINGS_FILE_NAME` | 路径与文件 | 用户 | 设置文件名覆盖。 | `modules/tools/cli_nodes/shared/CliNodeLlmConfigResolver.cs` |
 | `JCC_SHELL_PREFIX` | 工具与外围 | 用户 | Shell 命令前缀覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/BashSystemActuator.cs` |
+| `JCC_SKILL_CATALOG` | 工具与外围 | 用户 | 技能目录统一化总开关（默认启用；关闭回退旧 /skills 行为、不加载内置技能文件与用户技能目录，TASK383）。 | `modules/composition/composition_tests/commands/SkillsCommandTest.cs` |
+| `JCC_SKILL_CATALOG_SUGGESTIONS` | 工具与外围 | 用户 | 技能名相近建议子开关（默认启用；挂在 JCC_SKILL_CATALOG 下，关闭时未知技能只报错不给建议，TASK383）。 | `modules/composition/composition_tests/commands/SkillsCommandTest.cs` |
+| `JCC_SKILL_LISTING_PAGING` | 工具与外围 | 用户 | 技能列表分页与搜索子开关（默认启用；挂在 JCC_SKILL_CATALOG 下，开启后 /skills、选择器、--tags 与 skill_list 支持分页/搜索/截断显示与疑似重复标签提示，关闭回退 TASK384 全量输出行为，ADR 0264）。 | `modules/cognition/brain_prompts_tests/SkillListingGuidanceTests.cs`, `modules/composition/composition_tests/commands/SkillsCommandTest.cs` |
+| `JCC_SKILL_TAG_DISCOVERY` | 工具与外围 | 用户 | 技能标签发现子开关（默认启用；挂在 JCC_SKILL_CATALOG 下，开启后 /skills 支持 --tags 词表、--tag 筛选与按标签查找提示，关闭时回退 TASK383 行为，ADR 0263）。 | `modules/cognition/brain_prompts_tests/SkillListingGuidanceTests.cs`, `modules/composition/composition_tests/commands/SkillsCommandTest.cs` |
 | `JCC_SKIP_CODE_INDEX` | 代码索引与感知 | 用户 | 启动时跳过代码索引构建。 | `modules/apps/cli/entry/startup/core/SessionInitStep.cs` |
 | `JCC_SKIP_MODEL_FETCH` | 模型与供应商 | 用户 | 跳过启动时模型列表拉取（1/true/yes）。 | `modules/apps/engine/app/builder/EngineSessionFactory.cs` |
 | `JCC_SNAPSHOT_UPDATE` | 测试与故障注入 | 测试 | 重建系统提示词黄金快照（测试专用）。 | `modules/cognition/brain_prompts_tests/SystemPromptSectionSnapshotTests.cs` |

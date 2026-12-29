@@ -751,3 +751,19 @@ env_vars:
     category: "用户工程防污染"
     audience: user
     description: "git_commit 约束回显拦截（默认启用；挂在 JCC_PROJECT_FOOTPRINT_GUARD 下，开启后拒绝把元指令/规则约束写进 commit 消息，FIX021）。"
+  - name: JCC_SKILL_CATALOG
+    category: "工具与外围"
+    audience: user
+    description: "技能目录统一化总开关（默认启用；关闭回退旧 /skills 行为、不加载内置技能文件与用户技能目录，TASK383）。"
+  - name: JCC_SKILL_CATALOG_SUGGESTIONS
+    category: "工具与外围"
+    audience: user
+    description: "技能名相近建议子开关（默认启用；挂在 JCC_SKILL_CATALOG 下，关闭时未知技能只报错不给建议，TASK383）。"
+  - name: JCC_SKILL_TAG_DISCOVERY
+    category: "工具与外围"
+    audience: user
+    description: "技能标签发现子开关（默认启用；挂在 JCC_SKILL_CATALOG 下，开启后 /skills 支持 --tags 词表、--tag 筛选与按标签查找提示，关闭时回退 TASK383 行为，ADR 0263）。"
+  - name: JCC_SKILL_LISTING_PAGING
+    category: "工具与外围"
+    audience: user
+    description: "技能列表分页与搜索子开关（默认启用；挂在 JCC_SKILL_CATALOG 下，开启后 /skills、选择器、--tags 与 skill_list 支持分页/搜索/截断显示与疑似重复标签提示，关闭回退 TASK384 全量输出行为，ADR 0264）。"

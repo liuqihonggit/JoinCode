@@ -269,7 +269,7 @@ tools:
     description: "切换精简模式"
   - id: skills
     mode: host
-    description: "查看可用技能（自定义命令）"
+    description: "查看可用技能（内置 / 用户技能与自定义命令）"
   - id: stats
     mode: host
     description: "查看会话统计"

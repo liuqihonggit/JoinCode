@@ -46,7 +46,7 @@ public class SkillToolHandlers {
         var skillName = skill.TrimStart('/');
 
         if (!SkillService.SkillExists(skillName)) {
-            return ToolResultBuilder.Error().WithText(L.T(StringKey.SkillNotFound, skillName)).Build();
+            return ToolResultBuilder.Error().WithText(await BuildSkillNotFoundMessageAsync(skillName, cancellationToken).ConfigureAwait(false)).Build();
         }
 
         // 获取技能定义 — 在执行前检查执行模式
@@ -164,7 +164,7 @@ public class SkillToolHandlers {
         }
 
         if (!SkillService.SkillExists(skill_name)) {
-            return ToolResultBuilder.Error().WithText(L.T(StringKey.SkillNotFound, skill_name)).Build();
+            return ToolResultBuilder.Error().WithText(await BuildSkillNotFoundMessageAsync(skill_name, cancellationToken).ConfigureAwait(false)).Build();
         }
 
         var ctx = new ExecutionContext(cancellationToken);
@@ -173,41 +173,172 @@ public class SkillToolHandlers {
     }
 
     /// <summary>
-    /// 列出所有可用技能
+    /// 列出所有可用技能（默认分页与筛选；分页开关关闭时回退全量输出）
     /// </summary>
-    [McpTool(SkillToolNameEnumConstants.SkillList, "List all available skills", "skill")]
+    [McpTool(SkillToolNameEnumConstants.SkillList, "List available skills with paging and optional search/tag filter", "skill")]
     public async Task<ToolResult> SkillListAsync(
+        [McpToolParameter("Search keyword matched against name, description and tags, optional", Required = false)] string? search = null,
+        [McpToolParameter("Tag filter (exact match, comma-separated for AND), optional", Required = false)] string? tag = null,
+        [McpToolParameter("Page number (1-based), optional, default 1", Required = false)] int? page = null,
+        [McpToolParameter("Page size (1-200), optional; default 50 (MCP tool) / 20 (CLI tool)", Required = false)] int? page_size = null,
         CancellationToken cancellationToken = default) {
         var skills = await SkillService.GetAvailableSkillsAsync(cancellationToken).ConfigureAwait(false);
+        if (!JccFeatureFlags.SkillListingPagingEnabled) {
+            return ToolResultBuilder.Success().WithText(BuildLegacySkillListText(skills)).Build();
+        }
+        return BuildPagedSkillListResult(skills, search, tag, page, page_size);
+    }
 
+    private static string BuildLegacySkillListText(IReadOnlyList<SkillDefinition> skills) {
         var response = new StringBuilder(512);
         response.AppendLine(L.T(StringKey.AvailableSkills, skills.Count));
-
-        if (skills.Count > 0) {
-            // 按标签分组（使用第一个标签作为分类）
-            var groupedSkills = skills
-                .GroupBy(s => s.Tags.FirstOrDefault() ?? L.T(StringKey.Uncategorized))
-                .OrderBy(g => g.Key);
-
-            foreach (var group in groupedSkills) {
-                response.AppendLine();
-                response.AppendLine($"[{group.Key}]");
-
-                foreach (var skill in group.OrderBy(s => s.Name)) {
-                    response.AppendLine($"  {skill.Name} - {skill.Description}");
-
-                    if (skill.Parameters.Count > 0) {
-                        var paramDesc = string.Join(", ", skill.Parameters.Select(p =>
-                            $"{p.Key}{(p.Value.Required ? "*" : "")}"));
-                        response.AppendLine($"    {L.T(StringKey.LabelParameters, paramDesc)}");
-                    }
-                }
-            }
-        } else {
+        if (skills.Count == 0) {
             response.AppendLine(L.T(StringKey.NoAvailableSkills));
+            return response.ToString();
         }
 
-        return ToolResultBuilder.Success().WithText(response.ToString()).Build();
+        // 按标签分组（使用第一个标签作为分类）
+        var groupedSkills = skills
+            .GroupBy(s => s.Tags.FirstOrDefault() ?? L.T(StringKey.Uncategorized))
+            .OrderBy(g => g.Key);
+        foreach (var group in groupedSkills) {
+            response.AppendLine();
+            response.AppendLine($"[{group.Key}]");
+            foreach (var skill in group.OrderBy(s => s.Name)) {
+                response.AppendLine($"  {skill.Name} - {skill.Description}");
+                AppendSkillParameters(response, skill);
+            }
+        }
+        return response.ToString();
+    }
+
+    private static ToolResult BuildPagedSkillListResult(IReadOnlyList<SkillDefinition> skills, string? search, string? tag, int? page, int? pageSize) {
+        var requestedPage = page ?? 1;
+        if (requestedPage < 1) {
+            return ErrorText($"页码必须是正整数: {requestedPage}。合法范围 page >= 1");
+        }
+        var resolvedPageSize = pageSize ?? SkillPager.ToolDefaultPageSize;
+        if (!SkillPager.IsValidPageSize(resolvedPageSize)) {
+            return ErrorText($"每页条数必须是 1-{SkillPager.MaxPageSize} 的整数: {resolvedPageSize}。用法: page_size 取 1-{SkillPager.MaxPageSize}");
+        }
+        var wantedTags = ParseTagTokens(tag);
+        if (!TryApplyTagFilter(skills, wantedTags, out var tagged, out var tagError)) {
+            return ErrorText(tagError);
+        }
+        var matched = tagged;
+        if (!string.IsNullOrWhiteSpace(search)) {
+            matched = [.. matched.Where(s => SkillTagVocabulary.MatchesSearch(SkillTagVocabulary.BuildSkillSearchText(s), search))];
+        }
+        if (matched.Count == 0) {
+            return BuildNoSkillMatchResult(search, wantedTags);
+        }
+        var ordered = OrderSkillsForListing(matched);
+        var pageResult = SkillPager.Slice(ordered, requestedPage, resolvedPageSize);
+        if (requestedPage > pageResult.TotalPages) {
+            return ErrorText($"页码超出范围: {requestedPage}（共 {pageResult.TotalPages} 页，共 {pageResult.TotalCount} 个技能，每页 {resolvedPageSize} 条）。可请求 page=1..{pageResult.TotalPages}");
+        }
+        return ToolResultBuilder.Success().WithText(BuildPagedSkillListText(skills, pageResult, search, wantedTags)).Build();
+    }
+
+    private static ToolResult ErrorText(string message) => ToolResultBuilder.Error().WithText(message).Build();
+
+    private static IReadOnlyList<string> ParseTagTokens(string? tag) {
+        if (string.IsNullOrWhiteSpace(tag)) return Array.Empty<string>();
+        return SkillTagVocabulary.NormalizeTags(tag.Split(',', ';', ' ', '\t'));
+    }
+
+    private static bool TryApplyTagFilter(IReadOnlyList<SkillDefinition> skills, IReadOnlyList<string> wantedTags, out IReadOnlyList<SkillDefinition> filtered, out string error) {
+        filtered = skills;
+        error = string.Empty;
+        if (wantedTags.Count == 0) return true;
+
+        var vocabulary = SkillTagVocabulary.Build(skills).Select(v => v.Tag).ToList();
+        var missing = wantedTags.Where(t => !vocabulary.Contains(t, StringComparer.Ordinal)).ToList();
+        if (missing.Count == 0) {
+            filtered = SkillTagVocabulary.Filter(skills, wantedTags);
+            return true;
+        }
+        error = BuildUnknownTagsMessage(missing, vocabulary);
+        return false;
+    }
+
+    private static string BuildUnknownTagsMessage(IReadOnlyList<string> missing, IReadOnlyList<string> vocabulary) {
+        var sb = new StringBuilder($"未知标签: {string.Join("、", missing)}");
+        if (JccFeatureFlags.SkillCatalogSuggestionsEnabled) {
+            foreach (var item in missing) {
+                var suggestions = SkillTagVocabulary.Suggest(item, vocabulary, max: 3);
+                if (suggestions.Count > 0) {
+                    sb.Append('\n').Append($"你是不是要找: {string.Join("、", suggestions)}");
+                }
+            }
+        }
+        sb.Append('\n').Append($"可用标签: {string.Join("、", vocabulary.Take(30))}{(vocabulary.Count > 30 ? "…" : string.Empty)}");
+        sb.Append('\n').Append("去掉 tag 参数可列出全部技能。");
+        return sb.ToString();
+    }
+
+    private static ToolResult BuildNoSkillMatchResult(string? search, IReadOnlyList<string> wantedTags) {
+        var parts = new List<string>();
+        if (wantedTags.Count > 0) parts.Add($"标签 {string.Join(" + ", wantedTags)}");
+        if (!string.IsNullOrWhiteSpace(search)) parts.Add($"搜索「{search}」");
+        var sb = new StringBuilder($"没有找到匹配的技能: {string.Join("，", parts)}");
+        sb.Append('\n').Append("可去掉筛选条件重试；标签词表可运行 /skills --tags 查看。");
+        return ErrorText(sb.ToString());
+    }
+
+    private static string GroupLabel(SkillDefinition skill)
+        => skill.Tags.Count > 0 ? skill.Tags[0] : L.T(StringKey.Uncategorized);
+
+    private static List<SkillDefinition> OrderSkillsForListing(IReadOnlyList<SkillDefinition> skills) => [.. skills
+        .OrderBy(GroupLabel, StringComparer.OrdinalIgnoreCase)
+        .ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase)];
+
+    private static string BuildPagedSkillListText(IReadOnlyList<SkillDefinition> allSkills, SkillPage<SkillDefinition> page, string? search, IReadOnlyList<string> wantedTags) {
+        var sb = new StringBuilder(512);
+        sb.AppendLine(L.T(StringKey.AvailableSkills, page.TotalCount));
+        sb.AppendLine($"第 {page.Page}/{page.TotalPages} 页（每页 {page.PageSize} 条）");
+        if (!string.IsNullOrWhiteSpace(search)) sb.AppendLine($"搜索: {search}");
+        if (wantedTags.Count > 0) sb.AppendLine($"标签: {string.Join(" + ", wantedTags)}");
+        AppendSkillGroups(sb, page.Items);
+        AppendPagingFooter(sb, page);
+        if (JccFeatureFlags.SkillCatalogEnabled && JccFeatureFlags.SkillTagDiscoveryEnabled) {
+            foreach (var line in SkillTagVocabulary.BuildGuidanceLines(allSkills)) {
+                sb.AppendLine(line);
+            }
+        }
+        return sb.ToString();
+    }
+
+    private static void AppendSkillGroups(StringBuilder sb, IReadOnlyList<SkillDefinition> pageItems) {
+        string? currentGroup = null;
+        foreach (var skill in pageItems) {
+            var group = GroupLabel(skill);
+            if (!string.Equals(currentGroup, group, StringComparison.Ordinal)) {
+                sb.AppendLine();
+                sb.AppendLine($"[{group}]");
+                currentGroup = group;
+            }
+            sb.AppendLine($"  {skill.Name} - {skill.Description}");
+            if (skill.Tags.Count > 0) sb.AppendLine($"    {L.T(StringKey.LabelTags, string.Join(", ", skill.Tags))}");
+            AppendSkillParameters(sb, skill);
+        }
+    }
+
+    private static void AppendSkillParameters(StringBuilder sb, SkillDefinition skill) {
+        if (skill.Parameters.Count == 0) return;
+        var paramDesc = string.Join(", ", skill.Parameters.Select(p => $"{p.Key}{(p.Value.Required ? "*" : "")}"));
+        sb.AppendLine($"    {L.T(StringKey.LabelParameters, paramDesc)}");
+    }
+
+    private static void AppendPagingFooter(StringBuilder sb, SkillPage<SkillDefinition> page) {
+        if (page.HasNext) {
+            sb.AppendLine();
+            sb.AppendLine($"下一页: 调用 skill_list 时传 page={page.Page + 1}，page_size={page.PageSize}（共 {page.TotalPages} 页）");
+        }
+        if (page.HasPrevious) {
+            sb.AppendLine($"上一页: 调用 skill_list 时传 page={page.Page - 1}，page_size={page.PageSize}");
+        }
+        sb.AppendLine("筛选: 可传 search（匹配名称/描述/标签）或 tag（逗号分隔为 AND），再按 page 翻页。");
     }
 
     /// <summary>
@@ -403,5 +534,28 @@ public class SkillToolHandlers {
         }
 
         return ValidationResult.Valid();
+    }
+
+    /// <summary>
+    /// 未知技能报错 — 报错先浮顶：首行是错误本身，下一行给相近技能建议与总入口提示，
+    /// 避免模型只看到「技能不存在」后盲目重试或改用命令行。
+    /// </summary>
+    private async Task<string> BuildSkillNotFoundMessageAsync(string skillName, CancellationToken cancellationToken) {
+        var message = new StringBuilder(L.T(StringKey.SkillNotFound, skillName));
+        try {
+            var skills = await SkillService.GetAvailableSkillsAsync(cancellationToken).ConfigureAwait(false);
+            var suggestions = JccFeatureFlags.SkillCatalogSuggestionsEnabled
+                ? JoinCode.Abstractions.Models.Skill.SkillNameSuggester.Suggest(skillName, skills.Select(s => s.Name), max: 3)
+                : Array.Empty<string>();
+            if (suggestions.Count > 0) {
+                message.Append('\n').Append("你是不是想用: ").Append(string.Join("、", suggestions.Select(n => "/" + n)));
+            }
+            if (skills.Count > 0) {
+                message.Append('\n').Append($"可用技能共 {skills.Count} 个，运行 /skills 查看全部。");
+            }
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            _logger?.LogDebug(ex, "[Skill] 构造未知技能建议失败: {SkillName}", skillName);
+        }
+        return message.ToString();
     }
 }

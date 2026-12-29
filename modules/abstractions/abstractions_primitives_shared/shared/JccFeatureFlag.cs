@@ -272,4 +272,16 @@ public enum JccFeatureFlag {
 
     /// <summary>通用用户配置中心打开配置文件子开关（<c>JCC_UNIFIED_CONFIG_CENTER_OPEN_DOCUMENT</c>，默认启用；挂在 UnifiedConfigCenter 下，关闭后只展示 settings.yml 路径不调系统默认程序，ADR 0262）。</summary>
     UnifiedConfigCenterOpenDocument,
+
+    /// <summary>技能目录统一化总开关（<c>JCC_SKILL_CATALOG</c>，默认启用；关闭回退旧 /skills 行为、不加载内置技能文件与用户技能目录，TASK383）。</summary>
+    SkillCatalog,
+
+    /// <summary>技能名相近建议子开关（<c>JCC_SKILL_CATALOG_SUGGESTIONS</c>，默认启用；挂在 SkillCatalog 下，关闭时未知技能只报错不给建议，TASK383）。</summary>
+    SkillCatalogSuggestions,
+
+    /// <summary>技能标签发现子开关（<c>JCC_SKILL_TAG_DISCOVERY</c>，默认启用；挂在 SkillCatalog 下，关闭时 /skills 不识别 --tags/--tag、搜索键不含标签，ADR 0263）。</summary>
+    SkillTagDiscovery,
+
+    /// <summary>技能列表分页与搜索子开关（<c>JCC_SKILL_LISTING_PAGING</c>，默认启用；挂在 SkillCatalog 下，关闭回退 TASK384 全量输出行为，ADR 0264）。</summary>
+    SkillListingPaging,
 }

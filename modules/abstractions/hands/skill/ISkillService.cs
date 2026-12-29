@@ -43,4 +43,9 @@ public interface ISkillService : IAsyncDisposable {
     /// 注销技能
     /// </summary>
     bool UnregisterSkill(string skillName);
+
+    /// <summary>
+    /// 获取技能文件加载失败记录 — /skills 据此把无效技能原因置顶展示（报错先浮顶）。
+    /// </summary>
+    IReadOnlyList<JoinCode.Abstractions.Models.Skill.SkillLoadIssue> GetLoadIssues();
 }

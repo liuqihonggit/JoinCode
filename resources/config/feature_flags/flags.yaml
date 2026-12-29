@@ -658,3 +658,34 @@ flags:
     fail_safe: true
     group: behavior
     description: "通用用户配置中心打开配置文件子开关（默认启用；挂在 UnifiedConfigCenter 下，开启后 GUI 面板显示「打开 settings.yml」且 config/openDocument 调系统默认程序，关闭只展示文件路径，ADR 0262）"
+  - key: SkillCatalog
+    env: JCC_SKILL_CATALOG
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "技能目录统一化总开关（默认启用；开启后加载内置 SKILL.md 技能与用户技能目录、/skills 统一列出内置/用户/自定义技能并把无效技能文件报错置顶、调用未知技能给出相近建议；关闭回退旧 /skills 行为，TASK383）"
+  - key: SkillCatalogSuggestions
+    env: JCC_SKILL_CATALOG_SUGGESTIONS
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: SkillCatalog
+    description: "技能名相近建议子开关（默认启用；挂在 SkillCatalog 下，开启后 /skills info 未知名与 skill 工具未知技能给出「你是不是要找/想用」建议，关闭时只报错不给建议，TASK383）"
+  - key: SkillTagDiscovery
+    env: JCC_SKILL_TAG_DISCOVERY
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: SkillCatalog
+    description: "技能标签发现子开关（默认启用；挂在 SkillCatalog 下，开启后 /skills 搜索键并入标签并提供 --tags 词表、--tag 筛选与按标签查找提示，关闭时回退 TASK383 行为，ADR 0263）"
+  - key: SkillListingPaging
+    env: JCC_SKILL_LISTING_PAGING
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: SkillCatalog
+    description: "技能列表分页与搜索子开关（默认启用；挂在 SkillCatalog 下，开启后 /skills、选择器、--tags 与 skill_list 支持分页/搜索/截断显示与疑似重复标签提示，关闭回退 TASK384 全量输出行为，ADR 0264）"

@@ -44,7 +44,7 @@ public sealed class SkillServiceAlignmentTests : IDisposable {
         await using var service = CreateService();
         var skills = await service.GetAvailableSkillsAsync();
 
-        skills.Should().HaveCount(11);
+        skills.Should().HaveCount(18, "11 个 C# 内置技能 + 7 个嵌入 SKILL.md 技能");
         skills.Select(s => s.Name).Should().Contain(
             new[] { "verify", "debug", "batch", "stuck", "hunter", "loop", "remember", "simplify", "skillify", "update-config", "keybindings" });
     }

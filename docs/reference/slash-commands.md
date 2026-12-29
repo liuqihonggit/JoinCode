@@ -175,7 +175,7 @@
 | `/install-github-app` | 设置 JoinCode GitHub Actions 工作流 | — | — | — | — |
 | `/mcp` | 管理 MCP 服务器 | action=list\|status\|add\|enable\|disable\|reconnect\|remove, args | — | — | — |
 | `/plugin` | 管理插件 | action=list\|install\|enable\|disable\|uninstall, name | plugins, marketplace | — | — |
-| `/skills` | 查看可用技能（自定义命令） | action=list\|info, skill-name | — | — | — |
+| `/skills` | 查看可用技能（内置 / 用户技能与自定义命令） | action=list\|info, skill-name | — | — | — |
 | `/tools` | 显示可用工具列表（/tools <关键词> 过滤） | — | — | 是 | — |
 
 ---

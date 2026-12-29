@@ -51,7 +51,7 @@ policies:
     executables:
       - jcc-tool-system.exe
   - id: cli.tools
-    hash: 6b7ce5bd7900353d40fef2504a1c4f32fa9bd7ed1ca455a47b4f1225240874df
+    hash: 209c2066dbd7f18e7a0d6c7f7693525d4ea7b345616c424c6b9af33b17a9f803
     executables:
       - jcc-tool-tools.exe
   - id: cli.web

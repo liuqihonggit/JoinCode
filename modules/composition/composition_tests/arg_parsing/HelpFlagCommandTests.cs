@@ -113,7 +113,7 @@ public sealed class HelpFlagCommandTests {
     [InlineData("ask", "用法: /ask [需求描述]")]
     [InlineData("switch", "用法: /switch [agentName|all]")]
     [InlineData("agents", "用法: /agents [list|info <name>|resume-all]")]
-    [InlineData("skills", "用法: /skills [list|info <skill-name>]")]
+    [InlineData("skills", "用法: /skills [list|info <skill-name>|--tags] [--tag <标签>] [--search <关键字>] [--page <页码>] [--page-size <条数>]")]
     [InlineData("tasks", "用法: /tasks [list|kill|detail|create|update|complete|todo]")]
     [InlineData("stats", "用法: /stats [--today|--total|--7d|--30d|--all|--session]")]
     [InlineData("session", "用法: /session [list|resume|delete] [id]")]

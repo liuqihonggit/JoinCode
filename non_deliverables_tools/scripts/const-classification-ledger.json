@@ -22,6 +22,23 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
+  "modules/abstractions/abstractions_models/models/models_code/skill/SkillPager.cs": {
+   "DefaultPageSize": [
+    "int",
+    "internal",
+    "内部实现常量（ADR 0264 全出口统一分页的默认条数与上限；L0 模型层不读配置，帮助/工具 schema 需编译期一致）"
+   ],
+   "MaxPageSize": [
+    "int",
+    "internal",
+    "内部实现常量（ADR 0264 全出口统一分页的默认条数与上限；L0 模型层不读配置，帮助/工具 schema 需编译期一致）"
+   ],
+   "ToolDefaultPageSize": [
+    "int",
+    "internal",
+    "内部实现常量（ADR 0264 全出口统一分页的默认条数与上限；L0 模型层不读配置，帮助/工具 schema 需编译期一致）"
+   ]
+  },
   "modules/abstractions/abstractions_models/models/models_system/shell/ShellModels.cs": {
    "PreviewSizeBytes": [
     "int",

@@ -1,12 +1,13 @@
 namespace McpToolDispatch;
 
 /// <summary>
-/// 上下文地图按需检索工具（DSG084）— 默认不可见；压缩切窗注入 map 指针后才进入模型工具面。
+/// 上下文地图按需检索工具（DSG084 / ADR 0266）— 不进 tools 字段；压缩切窗注入 map 指针后
+/// 由聊天记录追加公告送达，模型用 <c>jcc tool call recall_map</c> 调用。
 /// 支持 map_id 下钻摘要/子节点、按 id 读原文片段与关键词检索，返回受 ContextMapRetrieval.MaxTokens 限制。
 /// </summary>
 [McpToolDispatch(ToolCategory.Notebook, Optional = true)]
 public partial class RecallMapToolHandlers {
-    private readonly IContextMapIndexStore _store;
+    private readonly RecallMapReader _reader;
     private readonly IChatContextManager? _contextManager;
     private readonly ILogger<RecallMapToolHandlers>? _logger;
 
@@ -18,7 +19,7 @@ public partial class RecallMapToolHandlers {
         IContextMapIndexStore store,
         IChatContextManager? contextManager = null,
         ILogger<RecallMapToolHandlers>? logger = null) {
-        _store = store ?? throw new ArgumentNullException(nameof(store));
+        _reader = new RecallMapReader(store ?? throw new ArgumentNullException(nameof(store)));
         _contextManager = contextManager;
         _logger = logger;
     }
@@ -47,15 +48,7 @@ public partial class RecallMapToolHandlers {
             }
             var sessionId = _contextManager?.SessionId ?? SessionId.From("default");
             var maxChars = Math.Max(1, FeatureFlagCatalog.GetInt("ContextMapRetrieval.MaxTokens")) * 4;
-            var normalizedId = NormalizeMapId(map_id);
-            string text;
-            if (!string.IsNullOrWhiteSpace(query) && normalizedId.Length == 0) {
-                text = await SearchAsync(sessionId, query.Trim(), limit, cancellationToken).ConfigureAwait(false);
-            } else if (normalizedId.Length > 0) {
-                text = await ReadNodeAsync(sessionId, normalizedId, read, query, limit, cancellationToken).ConfigureAwait(false);
-            } else {
-                text = await ListRootsAsync(sessionId, cancellationToken).ConfigureAwait(false);
-            }
+            var text = await _reader.ReadAsync(sessionId, map_id, read, query, limit, cancellationToken).ConfigureAwait(false);
             if (text.Length > maxChars) {
                 text = text[..maxChars] + "\n…（recall_map 已按 token 上限截断）";
                 _logger?.LogWarning("[CTX-MAP] recall_map truncated at {MaxChars} chars", maxChars);
@@ -67,98 +60,5 @@ public partial class RecallMapToolHandlers {
             _logger?.LogError(ex, "recall_map failed");
             return ToolResultBuilder.Error().WithText($"recall_map failed: {ex.Message}").Build();
         }
-    }
-
-    private async Task<string> ListRootsAsync(SessionId sessionId, CancellationToken cancellationToken) {
-        var sb = new StringBuilder();
-        var current = await _store.GetSessionIndexAsync(sessionId, cancellationToken).ConfigureAwait(false);
-        if (current is null) {
-            sb.AppendLine("Current session has no context map yet.");
-        } else {
-            sb.AppendLine($"Current session: {sessionId.Value}");
-            sb.AppendLine($"  root={current.RootMapId} archived={current.ArchivedCount} nodes={current.Nodes.Count}");
-            sb.AppendLine($"  hint: recall_map(map_id=\"{current.RootMapId}\")");
-        }
-        var sessions = await _store.ListSessionsAsync(cancellationToken).ConfigureAwait(false);
-        var previous = sessions.FirstOrDefault(s => !string.Equals(s.SessionId, sessionId.Value, StringComparison.Ordinal));
-        if (previous is null) {
-            sb.AppendLine("Last session: none");
-        } else {
-            sb.AppendLine($"Last session: {previous.SessionId} lastActive={previous.LastActiveAt}");
-            sb.AppendLine($"  root={previous.RootMapId} hint: recall_map(map_id=\"{previous.RootMapId}\")");
-        }
-        return sb.ToString().TrimEnd();
-    }
-
-    private async Task<string> SearchAsync(SessionId sessionId, string query, int limit, CancellationToken cancellationToken) {
-        var hits = await _store.SearchAsync(sessionId, query, Math.Clamp(limit, 1, 50), cancellationToken).ConfigureAwait(false);
-        if (hits.Count == 0) return $"No map nodes matched '{query}' in session {sessionId.Value}.";
-        var sb = new StringBuilder();
-        sb.AppendLine($"Found {hits.Count} map node(s) matching '{query}':");
-        foreach (var hit in hits) {
-            sb.AppendLine($"  [{hit.NodeId}] range={hit.RangeStart}-{hit.RangeEnd} summary={hit.SummaryPreview}");
-            sb.AppendLine($"    next: recall_map(map_id=\"{hit.NodeId}\") or recall_map(map_id=\"{hit.NodeId}\", read=true)");
-        }
-        return sb.ToString().TrimEnd();
-    }
-
-    private async Task<string> ReadNodeAsync(
-        SessionId sessionId, string nodeId, bool read, string? query, int limit, CancellationToken cancellationToken) {
-        var node = await _store.GetNodeAsync(sessionId, nodeId, cancellationToken).ConfigureAwait(false);
-        if (node is null) {
-            return $"Map node '{nodeId}' not found in session {sessionId.Value}. Call recall_map() to list the current root.";
-        }
-        var sb = new StringBuilder();
-        sb.AppendLine($"[{node.NodeId}] kind={node.Kind} range={node.RangeStart}-{node.RangeEnd} tokens={node.TokenCount}");
-        if (read) {
-            AppendRawMessages(sb, node, query, Math.Clamp(limit, 1, 50));
-            return sb.ToString().TrimEnd();
-        }
-        AppendSummary(sb, node);
-        if (node.ChildIds.Count > 0) {
-            sb.AppendLine($"Children: {string.Join(", ", node.ChildIds)}");
-            sb.AppendLine($"next: recall_map(map_id=\"{node.ChildIds[0]}\") to drill down, or read=true to read original fragments");
-        }
-        return sb.ToString().TrimEnd();
-    }
-
-    private static void AppendSummary(StringBuilder sb, ContextMapNode node) {
-        AppendSection(sb, "【摘要】", node.Summary.Brief);
-        AppendSection(sb, "【关键事实】", node.Summary.KeyFacts);
-        AppendSection(sb, "【文件与命令】", node.Summary.FilesAndCommands);
-        AppendSection(sb, "【错误与修复】", node.Summary.ErrorsAndFixes);
-        AppendSection(sb, "【未决问题】", node.Summary.OpenQuestions);
-    }
-
-    private static void AppendSection(StringBuilder sb, string title, string? text) {
-        if (string.IsNullOrWhiteSpace(text)) return;
-        sb.AppendLine(title);
-        sb.AppendLine(text.Trim());
-    }
-
-    private static void AppendRawMessages(StringBuilder sb, ContextMapNode node, string? query, int limit) {
-        if (node.Messages.Count == 0) {
-            sb.AppendLine("(no original messages stored on this node)");
-            return;
-        }
-        var needle = query?.Trim();
-        var hits = 0;
-        foreach (var message in node.Messages) {
-            if (hits >= limit) break;
-            if (needle is { Length: > 0 } && !message.Content.Contains(needle, StringComparison.OrdinalIgnoreCase)) continue;
-            var tool = string.IsNullOrWhiteSpace(message.ToolName) ? string.Empty : $" tool={message.ToolName}";
-            sb.AppendLine($"[{message.Role}{tool}] {message.Content}");
-            hits++;
-        }
-        if (hits == 0) sb.AppendLine($"(no messages matched '{query}')");
-    }
-
-    private static string NormalizeMapId(string? raw) {
-        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
-        var text = raw.Trim();
-        if (text.StartsWith("map[", StringComparison.OrdinalIgnoreCase) && text.EndsWith(']')) {
-            text = text[4..^1].Trim();
-        }
-        return text;
     }
 }

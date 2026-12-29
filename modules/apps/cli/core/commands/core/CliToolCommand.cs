@@ -132,6 +132,18 @@ internal static class CliToolCommand {
         return await RunHostToolInProcessAsync(baseTool.Id, call, ct, baseTool).ConfigureAwait(false);
     }
 
+    /// <summary>动态入口（<c>tool_exposure.yaml dynamic_tools</c>）分支 — 命中则进程内执行，未命中返回 null。</summary>
+    private static async Task<int?> TryRunDynamicToolAsync(string[] args, CallArguments call, CancellationToken ct) {
+        if (!JccFeatureFlags.ToolCatalogUnifiedEnabled || call.ExplicitExe is not null || call.Names.Count != 1) return null;
+        var dynamicTool = DynamicToolCliCommand.TryResolve(call.Names[0]);
+        if (dynamicTool is null) return null;
+        if (HasOption(args, "--help") || HasOption(args, "-h")) {
+            Console.Out.WriteLine(DynamicToolCliCommand.RenderHelp(dynamicTool));
+            return 0;
+        }
+        return await DynamicToolCliCommand.RunAsync(dynamicTool, ExtractToolArguments(call.PassThrough), ct).ConfigureAwait(false);
+    }
+
     /// <summary><c>&lt;分组&gt; &lt;基础工具名&gt;</c> 的定向纠错 — 首行错误、次行可照抄写法，避免泛泛「组内没有工具」。</summary>
     private static bool TryWriteBaseToolWrongGroup(CliToolDescriptor node, string toolName) {
         if (!JccFeatureFlags.ToolCatalogUnifiedEnabled || node.FindTool(toolName) is not null) return false;
@@ -147,8 +159,13 @@ internal static class CliToolCommand {
         Console.Out.WriteLine($"首轮 tools 字段工具（tool_exposure.yaml + base.yaml，profile={CliProfileGate.ProfileName}，共 {effective.Mcp.Count} 个）:");
         foreach (var tool in effective.Mcp)
             Console.Out.WriteLine($"  {tool.Id,-18} {tool.Name,-16} [{tool.Tier}/{tool.Exposure}] {tool.Summary}");
-        if (JccFeatureFlags.ToolCatalogUnifiedEnabled)
+        if (JccFeatureFlags.ToolCatalogUnifiedEnabled) {
             Console.Out.WriteLine("命令调用: jcc tool call <id> [--参数 值]（无需分组）；参数详情: jcc tool help <id>");
+            var dynamicTools = ToolExposureManifest.LoadDefault().DynamicTools;
+            if (dynamicTools.Count > 0) {
+                Console.Out.WriteLine($"动态入口（不进 tools 字段，公告后用 jcc tool call <id> 调用）: {string.Join(" / ", dynamicTools.Select(tool => tool.Id))}");
+            }
+        }
         return 0;
     }
 
@@ -171,6 +188,11 @@ internal static class CliToolCommand {
             // base.yaml 里的基础工具不是 CLI 工具节点：照实说，并给真正能查参数的入口，
             // 否则用户从 `jcc tool base` 抄一个名字过来只会看到「未找到节点」。
             if (TryWriteBaseToolHelp(id)) return 0;
+            var dynamicTool = DynamicToolCliCommand.TryResolve(id);
+            if (dynamicTool is not null) {
+                Console.Out.WriteLine(DynamicToolCliCommand.RenderHelp(dynamicTool));
+                return 0;
+            }
             if (BaseToolRegistry.LoadDefault().All.Any(tool => string.Equals(tool.Id, id, StringComparison.OrdinalIgnoreCase))) {
                 Console.Error.WriteLine($"'{id}' 是基础工具（base.yaml），不是 CLI 工具节点。");
                 Console.Error.WriteLine($"查看参数: jcc mcp_schema {id} --format text");
@@ -272,6 +294,8 @@ internal static class CliToolCommand {
             var baseExit = await TryRunBaseToolAsync(args, call, ct).ConfigureAwait(false);
             if (baseExit is not null) return baseExit.Value;
         }
+        var dynamicExit = await TryRunDynamicToolAsync(args, call, ct).ConfigureAwait(false);
+        if (dynamicExit is not null) return dynamicExit.Value;
 
         var nodes = NodeManifestLoader.LoadNodesFromDirectory(call.ToolsDir ?? ResolveToolsDir(args));
         var target = TryResolveTarget(call, nodes, out var failureExitCode);
@@ -693,8 +717,16 @@ internal static class CliToolCommand {
         Console.Error.WriteLine("正确写法: 缩短命令范围后重试，或用 --timeout <秒> 显式放宽；确实需要长跑请后台执行。");
     }
 
-    /// <summary>按优先级定位分组 exe：显式目录 > 平铺目录 > 工具目录树 > 发布布局 > 仓库开发布局。</summary>
+    /// <summary>按优先级定位分组 exe：开机预检路径解析开启时走跨平台 <see cref="CliGroupLocator"/>（含 PATH 兜底与非 .exe 平台命名），否则回退旧版 Windows-only 查找。</summary>
     private static string? ResolveGroupExe(string group) {
+        if (FeatureFlagCatalog.GetBool(JccFeatureFlag.CliPreflight)
+            && FeatureFlagCatalog.GetBool(JccFeatureFlag.CliPreflightExeResolution))
+            return CliGroupLocator.Locate(group, $"jcc-tool-{group}");
+        return ResolveGroupExeLegacy(group);
+    }
+
+    /// <summary>旧版查找（Windows-only，<c>jcc-tool-&lt;组&gt;.exe</c>）：显式目录 > 平铺目录 > 工具目录树 > 发布布局 > 仓库开发布局。</summary>
+    private static string? ResolveGroupExeLegacy(string group) {
         var exeName = $"jcc-tool-{group}.exe";
 
         var flatDir = Environment.GetEnvironmentVariable(ExeDirEnvVar);

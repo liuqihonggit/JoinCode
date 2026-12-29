@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **193** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **195** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -12,6 +12,7 @@
 | `CLAUDE_CODE_SCROLL_SPEED` | 界面与终端 | 用户 | 兼容 Claude Code：终端滚动速度倍率。 | `modules/apps/native_tui_host/Program.cs` |
 | `CLAUDE_CODE_UNATTENDED_RETRY` | 运行时与会话 | 用户 | 兼容 Claude Code：无人值守模式的重试开关。 | `modules/llm/core/dependency_injection/ServiceRegistration.cs` |
 | `JCC_ABSOLUTE_TIMEOUT_SECONDS` | 运行时与会话 | 用户 | 单次运行的绝对超时秒数。 | `modules/composition/composition/dependency_injection/core/CoreParts.cs` |
+| `JCC_AGENT_CWD` | 运行时与会话 | 内部 | Shell 工具注入子进程的有效会话工作目录，供动态 CLI 定位会话级 spool。 | `modules/apps/cli/core/commands/core/DynamicToolCliCommand.cs` |
 | `JCC_AGENT_ROLE` | 运行时与会话 | 内部 | 当前会话的代理角色标识（主代理/子代理等）。 | `modules/apps/engine/adapters/SessionController.Processing.cs`, `modules/cognition/brain_context_services/chat/core/TranscriptPersistMiddleware.cs` |
 | `JCC_ALLOW_DIRECT_FALLBACK` | 运行时与会话 | 内部 | 允许引擎在装配失败时走直接回退路径。 | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs` |
 | `JCC_ALLOW_NESTED_LAUNCH` | 运行时与会话 | 内部 | 允许在已有 JCC 进程内再次启动（嵌套启动）。 | `modules/apps/cli/core/commands/core/Program.cs` |
@@ -37,7 +38,7 @@
 | `JCC_CLI_AUDIT_LOG` | 测试与故障注入 | 测试 | CLI 授权审计日志测试用路径。 | `modules/abstractions/abstractions_primitives_tools_tests/CliAuthorizationBrokerTests.cs` |
 | `JCC_CLI_AUTH_PIPE` | 认证与权限 | 内部 | CLI 宿主授权管道标识。 | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliBaseToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliHostToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolAuthorizationClient.cs` 等 8 处 |
 | `JCC_CLI_AUTH_TOKEN` | 认证与权限 | 内部 | CLI 宿主授权令牌（敏感，勿记录）。 | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliBaseToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliHostToolAuthorization.cs`, `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolAuthorizationClient.cs` 等 5 处 |
-| `JCC_CLI_TOOLS_DIR` | 路径与文件 | 用户 | CLI 工具可执行文件目录。 | `modules/apps/cli/core/commands/core/CliToolCommand.cs` |
+| `JCC_CLI_TOOLS_DIR` | 路径与文件 | 用户 | CLI 工具可执行文件目录。 | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliGroupLocator.cs`, `modules/apps/cli/core/commands/core/CliToolCommand.cs` |
 | `JCC_CLOCK_MODE` | 运行时与会话 | 诊断 | 时钟服务模式（真实/可替换时钟）。 | `modules/abstractions/infrastructure/time/ClockServiceFactory.cs` |
 | `JCC_CLUSTER_MAX_CONCURRENCY` | 运行时与会话 | 用户 | 集群/子任务最大并发数。 | `modules/abstractions/abstractions_primitives_models/src/models_agent/agent/cluster/ClusterExecutionOptions.cs` |
 | `JCC_CLUSTER_TIMEOUT_SECONDS` | 运行时与会话 | 用户 | 集群执行超时秒数。 | `modules/abstractions/abstractions_primitives_models/src/models_agent/agent/cluster/ClusterExecutionOptions.cs` |
@@ -151,6 +152,7 @@
 | `JCC_SANDBOX_TIMEOUT_AUTO_STOP` | 沙箱与安全 | 用户 | 沙箱超时后宽限期到期无人决策时自动终止执行（默认启用；挂在 SandboxTimeoutGuard 下）。 | `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxIpcTimeoutTests.cs`, `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxTimeoutAutoStopTests.cs` |
 | `JCC_SANDBOX_TIMEOUT_GUARD` | 沙箱与安全 | 用户 | 沙箱执行超时兜底防护总开关（默认启用；关闭回退超时只告知不兜底语义）。 | `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxIpcTimeoutTests.cs`, `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxTimeoutAutoStopTests.cs` |
 | `JCC_SERVICES_DIR` | 路径与文件 | 用户 | 外部服务零件清单目录 — 同名 YAML 覆盖内嵌版本。 | `modules/composition/composition/dependency_injection/core/ServicePartsLoader.cs` |
+| `JCC_SESSION_ID` | 运行时与会话 | 内部 | Shell 工具注入子进程的当前会话标识，供动态 CLI 投递到对应会话队列。 | `modules/apps/cli/core/commands/core/DynamicToolCliCommand.cs` |
 | `JCC_SESSION_KIND` | 桥接与传输 | 内部 | 并发会话类型标识。 | `modules/services/bridge/core/runtime/ConcurrentSession.cs` |
 | `JCC_SETTINGS_FILE_NAME` | 路径与文件 | 用户 | 设置文件名覆盖。 | `modules/tools/cli_nodes/shared/CliNodeLlmConfigResolver.cs` |
 | `JCC_SHELL_PREFIX` | 工具与外围 | 用户 | Shell 命令前缀覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/BashSystemActuator.cs` |
@@ -176,7 +178,7 @@
 | `JCC_TELEMETRY_TRACING` | 遥测与诊断 | 用户 | 启用链路追踪（tracing）。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
 | `JCC_TOOL_CATALOG_SUGGESTIONS` | 工具与外围 | 用户 | 工具目录相近名建议子开关（默认启用；挂在 JCC_TOOL_CATALOG_UNIFIED 下，开启后未知工具/错分组给出「你是不是想用」相近建议，关闭只报错不给建议，ADR 0265）。 | `modules/abstractions/abstractions_primitives_tools_tests/ToolCatalogFeatureFlagTests.cs` |
 | `JCC_TOOL_CATALOG_UNIFIED` | 工具与外围 | 用户 | 工具目录统一入口总开关（默认启用；开启后基础工具 read/write/edit/bash 与 CLI 节点共用 jcc tool call/find/help，未知工具/错分组报错首行错误后给相近建议与正确写法；关闭回退旧行为，ADR 0265）。 | `modules/abstractions/abstractions_primitives_tools_tests/ToolCatalogFeatureFlagTests.cs` |
-| `JCC_TOOL_EXE_DIR` | 路径与文件 | 用户 | 独立工具可执行文件目录。 | `modules/apps/cli/core/commands/core/CliToolCommand.cs` |
+| `JCC_TOOL_EXE_DIR` | 路径与文件 | 用户 | 独立工具可执行文件目录。 | `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliGroupLocator.cs`, `modules/apps/cli/core/commands/core/CliToolCommand.cs` |
 | `JCC_TOOL_SELFTEST` | 工具与外围 | 诊断 | 工具自检模式开关。 | `modules/composition/composition/dependency_injection/infrastructure/McpParts.cs` |
 | `JCC_TRANSPORT_CB_COOLDOWN_MS` | 桥接与传输 | 用户 | 传输熔断冷却毫秒数。 | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
 | `JCC_TRANSPORT_CB_THRESHOLD` | 桥接与传输 | 用户 | 传输熔断触发阈值。 | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |

@@ -8,7 +8,7 @@ namespace JoinCode.Abstractions.Tools;
 /// <param name="Exposure">生效暴露通道。</param>
 public sealed record EffectiveTool(string Id, string Name, string Summary, ToolTier Tier, ToolExposure Exposure);
 
-/// <summary>生效 CLI 组 — 首轮提示词要展示的 exe 目录项（只含仍走 cli 的工具）。</summary>
+/// <summary>生效 CLI 组 — 首轮提示词要展示的 exe 目录项（只含仍走 cli 的常驻工具）。</summary>
 /// <param name="Id">组 id。</param>
 /// <param name="Exe">可执行文件名（不含 .exe）。</param>
 /// <param name="Blurb">一句话用途。</param>
@@ -16,10 +16,25 @@ public sealed record EffectiveTool(string Id, string Name, string Summary, ToolT
 /// <param name="IsolatedCount">不经宿主的工具数 = local + delegate（升级只发生在 host，隔离数不变）。</param>
 public sealed record EffectiveCliGroup(string Id, string Exe, string Blurb, IReadOnlyList<string> ToolIds, int IsolatedCount);
 
+/// <summary>工具暴露解析选项（ADR 0266）— 测试/探针可注入信号与总开关；null 字段取进程开关与实时信号。</summary>
+public sealed record ToolExposureResolveOptions {
+    /// <summary>门控运行期信号（仅保留给调用方传参/测试；静态工具面不再受信号影响，动态工具只经聊天记录公告）。</summary>
+    public ToolExposureSignal? Signal { get; init; }
+
+    /// <summary>门控总开关；null 时读 <see cref="JccFeatureFlag.ToolExposureGate"/>。</summary>
+    public bool? GateEnabled { get; init; }
+}
+
 /// <summary>
-/// DSG068 唯一运行时解析器：把 <c>tool_exposure.yaml</c> + <c>base.yaml</c> + <c>cli_groups.yaml</c>
-/// 合成为四个消费方共用的 <see cref="Mcp"/> / <see cref="CliGroups"/> / <see cref="McpServe"/> /
-/// <see cref="InvocationHint"/>。消费方不得自行推导。
+/// DSG068 → ADR 0266 唯一运行时解析器：把 <c>tool_exposure.yaml</c>（层级规则 + 逐工具通道与门控 +
+/// 动态工具 + profile 差异）+ <c>base.yaml</c> + <c>cli_groups.yaml</c> 合成为四个消费方共用的
+/// <see cref="Mcp"/> / <see cref="CliGroups"/> / <see cref="McpServe"/> / <see cref="InvocationHint"/>。消费方不得自行推导。
+/// <para>
+/// 前缀稳定不变量：静态工具面只收 <c>gate: [always]</c> 的工具；门控工具（<c>gate != always</c>）与
+/// <c>dynamic_tools</c> 恒不进 <see cref="Mcp"/> 也不进 <see cref="CliGroups"/>，与运行期信号无关 —
+/// 它们由 <see cref="ToolExposureAnnouncer"/> 在门控打开时追加进聊天记录，由 <c>jcc tool call &lt;id&gt;</c> 调用，
+/// 故 tools 字段与系统提示词逐请求稳定。
+/// </para>
 /// </summary>
 public sealed class EffectiveTools {
     private readonly IReadOnlyList<EffectiveTool> _mcp;
@@ -96,12 +111,14 @@ public sealed class EffectiveTools {
     /// 是否启用 overrides 与 first_prompt.cli_groups；null 时读开关
     /// <c>JCC_TOOL_EXPOSURE_OVERRIDE</c>（DSG068 D7）。
     /// </param>
+    /// <param name="options">门控总开关与动态工具信号注入（ADR 0266）；null 时读进程开关与实时信号。</param>
     /// <returns>生效工具视图。</returns>
     public static EffectiveTools Resolve(
         ToolExposureManifest manifest,
         string profileName,
         IReadOnlyList<string>? enabledGroups = null,
-        bool? overrideEnabled = null) {
+        bool? overrideEnabled = null,
+        ToolExposureResolveOptions? options = null) {
         ArgumentNullException.ThrowIfNull(manifest);
         if (string.IsNullOrWhiteSpace(profileName))
             throw new ArgumentException("profileName 不能为空", nameof(profileName));
@@ -109,6 +126,7 @@ public sealed class EffectiveTools {
             throw new InvalidOperationException($"tool_exposure.yaml 未登记 profile '{profileName}'");
 
         var useOverrides = overrideEnabled ?? FeatureFlagCatalog.GetBool(JccFeatureFlag.ToolExposureOverride);
+        var useGates = options?.GateEnabled ?? FeatureFlagCatalog.GetBool(JccFeatureFlag.ToolExposureGate);
         var index = CliGroupIndex.LoadDefault();
         var baseRegistry = BaseToolRegistry.LoadDefault();
 
@@ -116,19 +134,21 @@ public sealed class EffectiveTools {
             ? null
             : enabledGroups.ToHashSet(StringComparer.Ordinal);
 
-        // 1) 每个工具先取 tier 默认曝光，再叠加 profile overrides（组级只升 host 成员）。
+        // 1) 每个工具先取通道：门控开且有逐工具表 → 表内 channel（gate != always 恒隐藏，与信号无关；
+        //    条件暴露走 ToolExposureAnnouncer 的聊天记录追加公告）；否则 tier 默认。
         var exposureByTool = new Dictionary<string, ToolExposure>(StringComparer.Ordinal);
         var groupOfTool = new Dictionary<string, string>(StringComparer.Ordinal);
+        var hiddenByGate = new HashSet<string>(StringComparer.Ordinal);
         foreach (var tool in baseRegistry.All)
-            exposureByTool[tool.Id] = manifest.Tiers[ToolTier.Primary].Exposure;
+            exposureByTool[tool.Id] = ResolveChannel(tool.Id, ToolTier.Primary, manifest, useGates, hiddenByGate);
         foreach (var group in index.Groups) {
-            var tierExposure = manifest.Tiers[group.Tier].Exposure;
             foreach (var id in group.ToolIds) {
-                exposureByTool[id] = tierExposure;
+                exposureByTool[id] = ResolveChannel(id, group.Tier, manifest, useGates, hiddenByGate);
                 groupOfTool[id] = group.Id;
             }
         }
 
+        // 2) 再叠加 profile overrides（组级只升 host 成员；门控工具已在解析期禁止 override）。
         if (useOverrides) {
             var groupById = index.Groups.ToDictionary(group => group.Id, StringComparer.Ordinal);
             foreach (var (key, value) in profile.Overrides) {
@@ -147,33 +167,23 @@ public sealed class EffectiveTools {
             }
         }
 
-        // 2) Mcp：一级按 base.yaml 顺序在前，其余按 cli_groups 组序 + node 工具序。
+        // 3) Mcp：一级按 base.yaml 顺序在前，其余按 cli_groups 组序 + node 工具序；门控工具整条不出现。
         var mcp = new List<EffectiveTool>();
         foreach (var tool in baseRegistry.All) {
-            if (exposureByTool[tool.Id] == ToolExposure.Mcp)
+            if (!hiddenByGate.Contains(tool.Id) && exposureByTool[tool.Id] == ToolExposure.Mcp)
                 mcp.Add(new EffectiveTool(tool.Id, tool.Name, tool.Summary, ToolTier.Primary, ToolExposure.Mcp));
         }
         foreach (var group in index.Groups) {
             foreach (var id in group.ToolIds) {
-                if (exposureByTool[id] == ToolExposure.Mcp)
+                if (!hiddenByGate.Contains(id) && exposureByTool[id] == ToolExposure.Mcp)
                     mcp.Add(new EffectiveTool(id, id, group.Blurb, group.Tier, ToolExposure.Mcp));
             }
         }
 
-        // DSG084：条件暴露 1 个通用斜杠入口（不是 97 个命令）；检索工具默认不可见，
-        // 仅当本进程成功注入 map 指针后才进入模型工具面。
-        if (JccAiContextMapMode.AiSlashEnabled) {
-            mcp.Add(new EffectiveTool("slash_call", "slash_call",
-                "Queue an allow-listed slash command (only compact) for in-process execution at turn end; pass raw arguments.",
-                ToolTier.Secondary, ToolExposure.Mcp));
-        }
-        if (JccAiContextMapMode.Retrieval && JccContextMapRuntime.PointerInjected) {
-            mcp.Add(new EffectiveTool("recall_map", "recall_map",
-                "Read the session context map by map_id (root summary, child ids, or original message fragments) to recover archived details",
-                ToolTier.Secondary, ToolExposure.Mcp));
-        }
+        // 4) dynamic_tools 绝不进入 tools 字段（无论门控/总开关/信号）：只由 ToolExposureAnnouncer 追加聊天记录，
+        //    模型用 bash 调 jcc tool call <id>；因此静态面在三种开关组合下都保持逐字节稳定。
 
-        // 3) CliGroups：profile 已启用组 ∩ first_prompt.cli_groups；升级后空组不出现；隔离数不变。
+        // 5) CliGroups：profile 已启用组 ∩ first_prompt.cli_groups；升级/门控隐藏后空组不出现；隔离数不变。
         var promptAllowedGroups = useOverrides && !profile.CliGroupsAll
             ? profile.CliGroups.ToHashSet(StringComparer.Ordinal)
             : null;
@@ -181,7 +191,9 @@ public sealed class EffectiveTools {
         foreach (var group in index.Groups) {
             if (enabledSet is not null && !enabledSet.Contains(group.Id)) continue;
             if (promptAllowedGroups is not null && !promptAllowedGroups.Contains(group.Id)) continue;
-            var toolIds = group.ToolIds.Where(id => exposureByTool[id] == ToolExposure.Cli).ToArray();
+            var toolIds = group.ToolIds
+                .Where(id => !hiddenByGate.Contains(id) && exposureByTool[id] == ToolExposure.Cli)
+                .ToArray();
             if (toolIds.Length == 0) continue;
             cliGroups.Add(new EffectiveCliGroup(group.Id, group.Exe, group.Blurb, toolIds, group.LocalCount + group.DelegateCount));
         }
@@ -194,10 +206,25 @@ public sealed class EffectiveTools {
             manifest.McpServe);
     }
 
-    /// <summary>进入首轮模型 tools 字段的工具（默认恰 4 个一级工具，按 base.yaml 顺序）。</summary>
+    /// <summary>解析单个工具的通道；门控工具（<c>gate != always</c>）恒记入隐藏集合 — 静态面只留常驻工具。</summary>
+    private static ToolExposure ResolveChannel(
+        string toolId,
+        ToolTier tier,
+        ToolExposureManifest manifest,
+        bool useGates,
+        HashSet<string> hiddenByGate) {
+        if (useGates && manifest.Tools.TryGetValue(toolId, out var spec)) {
+            if (spec.Delivery == ToolExposureDelivery.HistoryAppend)
+                hiddenByGate.Add(toolId);
+            return spec.Channel;
+        }
+        return manifest.Tiers[tier].Exposure;
+    }
+
+    /// <summary>进入首轮模型 tools 字段的工具（默认恰 4 个一级工具，按 base.yaml 顺序；门控工具与动态工具永不在列）。</summary>
     public IReadOnlyList<EffectiveTool> Mcp => _mcp;
 
-    /// <summary>仍在 CLI 通道的组（只含 cli 工具；空组不出现）。</summary>
+    /// <summary>仍在 CLI 通道的组（只含常驻 cli 工具；空组不出现）。</summary>
     public IReadOnlyList<EffectiveCliGroup> CliGroups => _cliGroups;
 
     /// <summary>jcc 作为 MCP 服务端时 tools/list 的口径（与模型 tools 字段解耦）。</summary>

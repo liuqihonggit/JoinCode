@@ -100,6 +100,24 @@ public enum JccFeatureFlag {
     /// <summary>工具暴露 override 与首轮 CLI 列表生效（<c>JCC_TOOL_EXPOSURE_OVERRIDE</c>，未设置=启用；DSG068 D7 回退开关）。</summary>
     ToolExposureOverride,
 
+    /// <summary>工具暴露逐工具门控总开关（<c>JCC_TOOL_EXPOSURE_GATE</c>，未设置=启用；关闭回退 DSG068 静态暴露与 DSG084 遗留动态入口，ADR 0266）。</summary>
+    ToolExposureGate,
+
+    /// <summary>工具暴露门控-报错条件子开关（<c>JCC_TOOL_EXPOSURE_GATE_ON_ERROR</c>，未设置=启用；挂在 <c>ToolExposureGate</c> 下，ADR 0266）。</summary>
+    ToolExposureGateOnError,
+
+    /// <summary>工具暴露门控-时间窗口条件子开关（<c>JCC_TOOL_EXPOSURE_GATE_TIME_WINDOW</c>，未设置=启用；挂在 <c>ToolExposureGate</c> 下，ADR 0266）。</summary>
+    ToolExposureGateTimeWindow,
+
+    /// <summary>开机预检总开关（<c>JCC_CLI_PREFLIGHT</c>，未设置=启用；启动时探测一次 CLI 组可用性并缓存为会话级清单）。</summary>
+    CliPreflight,
+
+    /// <summary>开机预检-提示词目录子开关（<c>JCC_CLI_PREFLIGHT_PROMPT_CATALOG</c>，未设置=启用；挂在 <c>CliPreflight</c> 下）。</summary>
+    CliPreflightPromptCatalog,
+
+    /// <summary>开机预检-命令路径解析子开关（<c>JCC_CLI_PREFLIGHT_EXE_RESOLUTION</c>，未设置=启用；挂在 <c>CliPreflight</c> 下）。</summary>
+    CliPreflightExeResolution,
+
     /// <summary>工具执行结构化 trace（<c>JCC_TOOL_TRACE</c>，未设置=启用；DSG071）。</summary>
     ToolTrace,
 

@@ -110,14 +110,18 @@ public static class ToolsSection {
         var restricted = matcher.HasRestriction;
 
         // effective.CliGroups 已按 profile 启用组 ∩ first_prompt.cli_groups ∩ 未升 mcp 过滤完毕。
-        var groups = effective.CliGroups
+        var candidateGroups = effective.CliGroups
             .Where(group => matcher.CountVisible(group.ToolIds) > 0)
             .OrderBy(group => group.Id, StringComparer.Ordinal)
             .ToArray();
 
+        // 开机预检（默认开启）：只列当前机器真实可用的组，并展示当前平台的可执行名（Windows 带 .exe，macOS/Linux 无后缀）。
+        // 快照进程内算一次、逐轮不变，所以提示词内容在会话内稳定；预检无结论（全缺失 = 宿主没带产物）时回退静态全列。
+        var preflight = ActivePreflight();
+        var groups = FilterByPreflight(candidateGroups, preflight);
         if (groups.Length == 0) {
-            // 「全被裁」与「索引缺失」是两件事：前者是配置/授权意愿，后者是打包问题，提示词里不能混成一句。
-            items.Add(SectionResources.Block("tools", restricted ? "restricted_empty" : "profile_empty"));
+            // 「全被预检隐藏」「配置/授权裁剪」「索引缺失」是三件事，提示词里不能混成一句。
+            items.Add(SectionResources.Block("tools", EmptyCatalogBlock(preflight, candidateGroups.Length, restricted)));
             return;
         }
 
@@ -127,7 +131,7 @@ public static class ToolsSection {
                 ("group_count", groups.Length.ToString(CultureInfo.InvariantCulture)),
                 ("visible_count", visibleCount.ToString(CultureInfo.InvariantCulture)));
             var restrictedLines = groups
-                .Select(group => $"   - {group.Id}（{group.Exe}，可见 {VisibleCount(group)} 个）{ExecutionSummary(group, policy, matcher)}{group.Blurb}");
+                .Select(group => $"   - {group.Id}（{ExeLabel(group)}，可见 {VisibleCount(group)} 个）{ExecutionSummary(group, policy, matcher)}{group.Blurb}");
             items.Add(restrictedHeader + Environment.NewLine + string.Join(Environment.NewLine, restrictedLines));
             return;
         }
@@ -139,11 +143,14 @@ public static class ToolsSection {
             ("tool_count", toolCount.ToString(CultureInfo.InvariantCulture)),
             ("isolated_count", isolatedCount.ToString(CultureInfo.InvariantCulture)));
         var lines = groups
-            .Select(group => $"   - {group.Id}（{group.Exe}，{group.ToolIds.Count} 个）{ExecutionSummary(group, policy)}{group.Blurb}");
+            .Select(group => $"   - {group.Id}（{ExeLabel(group)}，{group.ToolIds.Count} 个）{ExecutionSummary(group, policy)}{group.Blurb}");
 
         items.Add(header + Environment.NewLine + string.Join(Environment.NewLine, lines));
 
         int VisibleCount(EffectiveCliGroup group) => matcher.CountVisible(group.ToolIds);
+        string ExeLabel(EffectiveCliGroup group) => preflight?.Find(group.Id) is { IsUsable: true } probe
+            ? probe.ExecutableName
+            : group.Exe;
     }
 
     /// <summary>
@@ -177,6 +184,25 @@ public static class ToolsSection {
             ? $"〔{ToolExecutionClassText.Token(present[0].Class)}〕"
             : "〔" + string.Join(" / ", present.Select(item => $"{ToolExecutionClassText.Token(item.Class)} {item.Count}")) + "〕";
     }
+
+    /// <summary>预检结果仅在总开关与提示词目录子开关都开、且快照有结论时生效；否则回退静态目录。</summary>
+    private static CliPreflightSnapshot? ActivePreflight() {
+        var snapshot = FeatureFlagCatalog.GetBool(JccFeatureFlag.CliPreflight)
+            && FeatureFlagCatalog.GetBool(JccFeatureFlag.CliPreflightPromptCatalog)
+                ? CliPreflightCatalog.Current
+                : null;
+        return snapshot is { IsConclusive: true } ? snapshot : null;
+    }
+
+    private static EffectiveCliGroup[] FilterByPreflight(EffectiveCliGroup[] candidates, CliPreflightSnapshot? preflight) =>
+        preflight is null
+            ? candidates
+            : candidates.Where(group => preflight.Find(group.Id) is not { Availability: CliGroupAvailability.Missing }).ToArray();
+
+    private static string EmptyCatalogBlock(CliPreflightSnapshot? preflight, int candidateCount, bool restricted) =>
+        preflight is not null && candidateCount > 0
+            ? "preflight_empty"
+            : restricted ? "restricted_empty" : "profile_empty";
 
     /// <summary>
     /// 创建工具使用 Section 实例（内容缓存）。

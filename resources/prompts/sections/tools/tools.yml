@@ -41,6 +41,8 @@ blocks:
     当前 agent 的工具域内没有独立 CLI 工具组 —— 只用首轮 tools 清单里的工具；越域调用会被集中鉴权拒绝。
   profile_empty: |-
     当前 profile 未启用任何独立工具组 —— 只用首轮 tools 清单里的工具，不要假设其它命令存在。
+  preflight_empty: |-
+    开机预检未在当前机器发现可用的 CLI 可执行文件（启动日志 [CLI-PREFLIGHT] 有缺失清单）—— 只用首轮 tools 清单里的工具，不要假设其它命令存在；需要排查时运行 `jcc tool tree`。
   restricted_header: |-
     其余能力按当前 agent 工具域裁剪后，分装在 {{group_count}} 个独立 exe 里（对当前 agent 可见 {{visible_count}} 个工具）。未列出的组或工具对当前 agent 不可执行 —— 先按定位挑组，再用 `<exe> -h` 按需读，不要预先整段读：
   normal_header: |-

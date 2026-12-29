@@ -1,21 +1,775 @@
-# jcc 工具暴露策略 — 唯一真相源（DSG068）
+# jcc 工具暴露登记表 — 唯一真相源（DSG068 → ADR 0266 schema v3）
 # 消费方: EffectiveTools → provider tools 字段 / ToolsSection / JccMcpServer tools/list / 控制提示词通道
-# 纪律: 代码不硬编码工具名、组名、「谁能升 mcp」；改这里 + 跑 ToolExposureContractTests 即可。
-schema_version: 1
+#         ToolExposureAnnouncer → QueryEngine 聊天记录追加公告（门控工具）
+# 纪律: 代码不硬编码工具名、组名、「谁能升 mcp」「何时暴露」；改这里 + 跑 ToolExposureContractTests 即可。
+#
+# 四层枚举（ADR 0266）:
+#   ToolTier             层级: primary / secondary / plugin
+#   ToolExposure         通道（怎么调）: mcp = 原生 tools 字段 | cli = jcc tool call 按需调用
+#   ToolExposureGate     门控（何时可调，可组合 [Flags]，解释为「同时满足」）:
+#     always                  常驻（不可与其他门控组合）
+#     on_error                报错后才暴露给 AI 调用：最近一次工具调用失败时触发，成功调用清除错误信号
+#     within_time_window      仅在一定时间窗口内可调用（窗口秒数缺省用参数 ToolExposure.GateWindowSeconds=600）
+#     on_context_map_pointer  上下文地图检索开启且已注入 map 指针后（recall_map）
+#     on_ai_slash_enabled     AI 主动斜杠入口开启时（slash_call）
+#   组合示例: gate: [on_error, within_time_window] = 报错后才暴露，且只在触发后的时间窗口内可调用
+#   ToolExposureDelivery 送达方式（由门控派生，不写进 YAML）:
+#     always              → 静态工具面（tools 字段 / 首轮 CLI 目录），逐会话稳定、不随信号变化
+#     gate != always      → 聊天记录追加公告（append-only）：门控打开时 QueryEngine 追加一条 <tool-exposure> 消息，
+#                           工具必须 channel: cli + 写 summary 与 params；模型用 bash 执行 jcc tool call <组> <id> 调用。
+#                           不变量：tools 字段与系统提示词永不因门控变化 → 前缀缓存逐请求稳定。
+schema_version: 3
 
-# ① 层级规则：默认暴露方式 + 允许取值范围
+# ① 层级规则：默认通道 + 允许取值范围
 tiers:
   primary:
     exposure: mcp          # 一级：首轮 tools 字段（原生）
     allowed: [mcp]         # 固定，不可覆盖
   secondary:
     exposure: cli          # 二级：jcc 内建 CLI 工具（含控制类）
-    allowed: [cli, mcp]    # 允许按 profile override 升 mcp（仅 mode: host 的成员）
+    allowed: [cli, mcp]    # 允许按 profile override 升 mcp（仅 mode: host 成员可升；门控工具必须 cli）
   plugin:
     exposure: cli          # 三级：独立插件 exe（delegate）
     allowed: [cli]         # 插件 exe 不在宿主内核里 → 不允许升 mcp
 
-# ② 每份 profile（bot）的差异：首轮 CLI 列表 + 升级项
+# ② 逐工具暴露说明：674 个工具（4 一级 + 670 CLI）逐一登记，一个不漏（ToolExposureContractTests 锁覆盖）
+#    格式: <id>: { channel: mcp|cli, gate: [<门控>...], window_seconds: <可选正整数>, summary: "<门控工具必填>", params: "<门控工具必填>" }
+#    门控工具必须写 summary（用途一句话）与 params（参数表：--名 类型 必填/可选 说明，公告内联「怎么传参」）；常驻工具不得写这两项。
+tools:
+  # ── primary · 基础工具（base.yaml，4 个）──
+  read: { channel: mcp, gate: [always] }
+  write: { channel: mcp, gate: [always] }
+  edit: { channel: mcp, gate: [always] }
+  bash: { channel: mcp, gate: [always] }
+
+  # ── secondary · agent（78 个）──
+  enter_plan_mode: { channel: cli, gate: [always] }
+  exit_plan_mode: { channel: cli, gate: [always] }
+  get_plan_status: { channel: cli, gate: [always] }
+  add_plan_step: { channel: cli, gate: [always] }
+  approve_plan_step: { channel: cli, gate: [always] }
+  reject_plan_step: { channel: cli, gate: [always] }
+  execute_plan_steps: { channel: cli, gate: [always] }
+  modify_plan_step: { channel: cli, gate: [always] }
+  remove_plan_step: { channel: cli, gate: [always] }
+  get_plan_history: { channel: cli, gate: [always] }
+  subagent_control: { channel: cli, gate: [always] }
+  plan_agent: { channel: cli, gate: [always] }
+  explore_agent: { channel: cli, gate: [always] }
+  verification_agent: { channel: cli, gate: [always] }
+  general_agent: { channel: cli, gate: [always] }
+  guide_agent: { channel: cli, gate: [always] }
+  list_agents: { channel: cli, gate: [always] }
+  team_create: { channel: cli, gate: [always] }
+  team_delete: { channel: cli, gate: [always] }
+  team_get: { channel: cli, gate: [always] }
+  team_list: { channel: cli, gate: [always] }
+  team_add_member: { channel: cli, gate: [always] }
+  team_remove_member: { channel: cli, gate: [always] }
+  team_send_message: { channel: cli, gate: [always] }
+  team_send_direct_message: { channel: cli, gate: [always] }
+  team_broadcast: { channel: cli, gate: [always] }
+  team_get_messages: { channel: cli, gate: [always] }
+  team_set_speaking_mode: { channel: cli, gate: [always] }
+  team_get_speaking_mode: { channel: cli, gate: [always] }
+  team_advance_round: { channel: cli, gate: [always] }
+  team_speech_choice: { channel: cli, gate: [always] }
+  team_get_budget: { channel: cli, gate: [always] }
+  team_budget_check: { channel: cli, gate: [always] }
+  team_mark_offline: { channel: cli, gate: [always] }
+  team_top_up: { channel: cli, gate: [always] }
+  team_rejoin_member: { channel: cli, gate: [always] }
+  team_set_member_model: { channel: cli, gate: [always] }
+  meeting_apply: { channel: cli, gate: [always] }
+  team_run_turn: { channel: cli, gate: [always] }
+  worktree_create: { channel: cli, gate: [always] }
+  worktree_remove: { channel: cli, gate: [always] }
+  worktree_list: { channel: cli, gate: [always] }
+  worktree_status: { channel: cli, gate: [always] }
+  worktree_cleanup: { channel: cli, gate: [always] }
+  worktree_find_git: { channel: cli, gate: [always] }
+  worktree_list_all: { channel: cli, gate: [always] }
+  worktree_merge: { channel: cli, gate: [always] }
+  cron_create: { channel: cli, gate: [always] }
+  cron_list: { channel: cli, gate: [always] }
+  cron_delete: { channel: cli, gate: [always] }
+  cron_validate: { channel: cli, gate: [always] }
+  goal_get: { channel: cli, gate: [always] }
+  goal_update: { channel: cli, gate: [always] }
+  swarm_spawn: { channel: cli, gate: [always] }
+  swarm_batch: { channel: cli, gate: [always] }
+  swarm_list: { channel: cli, gate: [always] }
+  swarm_status: { channel: cli, gate: [always] }
+  swarm_wait: { channel: cli, gate: [always] }
+  swarm_control: { channel: cli, gate: [always] }
+  swarm_delete: { channel: cli, gate: [always] }
+  round_gate: { channel: cli, gate: [always] }
+  task_output: { channel: cli, gate: [always] }
+  task_stop: { channel: cli, gate: [always] }
+  task_stop_batch: { channel: cli, gate: [always] }
+  task_list_running: { channel: cli, gate: [always] }
+  verify_plan_execution: { channel: cli, gate: [always] }
+  complete_step: { channel: cli, gate: [always] }
+  task_create: { channel: cli, gate: [always] }
+  task_list: { channel: cli, gate: [always] }
+  task_update: { channel: cli, gate: [always] }
+  task_get: { channel: cli, gate: [always] }
+  task_set_dependency: { channel: cli, gate: [always] }
+  task_remove_dependency: { channel: cli, gate: [always] }
+  task_get_dependencies: { channel: cli, gate: [always] }
+  task_can_execute: { channel: cli, gate: [always] }
+  todo_write: { channel: cli, gate: [always] }
+  todo_list: { channel: cli, gate: [always] }
+  todo_update: { channel: cli, gate: [always] }
+
+  # ── secondary · code（33 个）──
+  notebook_add_cell: { channel: cli, gate: [always] }
+  notebook_delete_cell: { channel: cli, gate: [always] }
+  notebook_edit_cell: { channel: cli, gate: [always] }
+  notebook_move_cell: { channel: cli, gate: [always] }
+  notebook_change_cell_type: { channel: cli, gate: [always] }
+  notebook_clear_outputs: { channel: cli, gate: [always] }
+  notebook_get_cell: { channel: cli, gate: [always] }
+  notebook_edit: { channel: cli, gate: [always] }
+  notebook_create: { channel: cli, gate: [always] }
+  notebook_read: { channel: cli, gate: [always] }
+  mcp_ai_workflow_workflow_generate_code: { channel: cli, gate: [always] }
+  mcp_ai_workflow_workflow_analyze_code: { channel: cli, gate: [always] }
+  analyze_csharp_code: { channel: cli, gate: [always] }
+  find_bugs: { channel: cli, gate: [always] }
+  optimize_code: { channel: cli, gate: [always] }
+  security_audit: { channel: cli, gate: [always] }
+  generate_csharp_code: { channel: cli, gate: [always] }
+  generate_unit_test: { channel: cli, gate: [always] }
+  generate_api_controller: { channel: cli, gate: [always] }
+  lsp_goto_definition: { channel: cli, gate: [always] }
+  lsp_find_references: { channel: cli, gate: [always] }
+  lsp_hover: { channel: cli, gate: [always] }
+  lsp_completion: { channel: cli, gate: [always] }
+  lsp_document_symbols: { channel: cli, gate: [always] }
+  lsp_workspace_symbol: { channel: cli, gate: [always] }
+  lsp_goto_implementation: { channel: cli, gate: [always] }
+  lsp_prepare_call_hierarchy: { channel: cli, gate: [always] }
+  lsp_incoming_calls: { channel: cli, gate: [always] }
+  lsp_outgoing_calls: { channel: cli, gate: [always] }
+  recall_history: { channel: cli, gate: [always] }
+  recall_list: { channel: cli, gate: [always] }
+  recall_read: { channel: cli, gate: [always] }
+  recall_search: { channel: cli, gate: [always] }
+
+  # ── secondary · file（11 个）──
+  file_delete: { channel: cli, gate: [always] }
+  delete_path: { channel: cli, gate: [always] }
+  file_edit_regex: { channel: cli, gate: [always] }
+  file_insert_lines: { channel: cli, gate: [always] }
+  file_delete_lines: { channel: cli, gate: [always] }
+  file_batch_edit: { channel: cli, gate: [always] }
+  directory_list: { channel: cli, gate: [always] }
+  apply_patch: { channel: cli, gate: [always] }
+  file_snip_lines: { channel: cli, gate: [always] }
+  file_snip_preview: { channel: cli, gate: [always] }
+  send_user_file: { channel: cli, gate: [always] }
+
+  # ── secondary · git（10 个）──
+  git_status: { channel: cli, gate: [always] }
+  git_add: { channel: cli, gate: [always] }
+  git_commit: { channel: cli, gate: [always] }
+  git_push: { channel: cli, gate: [always] }
+  git_pull: { channel: cli, gate: [always] }
+  git_log: { channel: cli, gate: [always] }
+  git_diff: { channel: cli, gate: [always] }
+  git_branch: { channel: cli, gate: [always] }
+  git_clone: { channel: cli, gate: [always] }
+  git_submodule_update: { channel: cli, gate: [always] }
+
+  # ── plugin · github（173 个）──
+  subscribe_pr: { channel: cli, gate: [always] }
+  gh_api: { channel: cli, gate: [always] }
+  gh_auth_status: { channel: cli, gate: [always] }
+  gh_auth_login: { channel: cli, gate: [always] }
+  gh_auth_token: { channel: cli, gate: [always] }
+  gh_auth_refresh: { channel: cli, gate: [always] }
+  gh_auth_logout: { channel: cli, gate: [always] }
+  gh_auth_setup_git: { channel: cli, gate: [always] }
+  gh_config_list: { channel: cli, gate: [always] }
+  gh_config_get: { channel: cli, gate: [always] }
+  gh_config_set: { channel: cli, gate: [always] }
+  gh_branch_sync_protection: { channel: cli, gate: [always] }
+  gh_branch_audit_protection: { channel: cli, gate: [always] }
+  gh_branch_list: { channel: cli, gate: [always] }
+  gh_branch_view: { channel: cli, gate: [always] }
+  gh_branch_create: { channel: cli, gate: [always] }
+  gh_branch_delete: { channel: cli, gate: [always] }
+  gh_branch_rename: { channel: cli, gate: [always] }
+  gh_gist_list: { channel: cli, gate: [always] }
+  gh_gist_view: { channel: cli, gate: [always] }
+  gh_gist_create: { channel: cli, gate: [always] }
+  gh_gist_delete: { channel: cli, gate: [always] }
+  gh_gist_edit: { channel: cli, gate: [always] }
+  gh_gist_rename: { channel: cli, gate: [always] }
+  gh_gist_clone: { channel: cli, gate: [always] }
+  gh_issue_list: { channel: cli, gate: [always] }
+  gh_issue_view: { channel: cli, gate: [always] }
+  gh_issue_create: { channel: cli, gate: [always] }
+  gh_issue_close: { channel: cli, gate: [always] }
+  gh_issue_comment: { channel: cli, gate: [always] }
+  gh_issue_reopen: { channel: cli, gate: [always] }
+  gh_issue_edit: { channel: cli, gate: [always] }
+  gh_issue_delete: { channel: cli, gate: [always] }
+  gh_issue_lock: { channel: cli, gate: [always] }
+  gh_issue_unlock: { channel: cli, gate: [always] }
+  gh_issue_status: { channel: cli, gate: [always] }
+  gh_issue_develop: { channel: cli, gate: [always] }
+  gh_issue_pin: { channel: cli, gate: [always] }
+  gh_issue_unpin: { channel: cli, gate: [always] }
+  gh_issue_transfer: { channel: cli, gate: [always] }
+  gh_label_list: { channel: cli, gate: [always] }
+  gh_label_view: { channel: cli, gate: [always] }
+  gh_label_create: { channel: cli, gate: [always] }
+  gh_label_delete: { channel: cli, gate: [always] }
+  gh_label_edit: { channel: cli, gate: [always] }
+  gh_label_clone: { channel: cli, gate: [always] }
+  gh_milestone_list: { channel: cli, gate: [always] }
+  gh_milestone_view: { channel: cli, gate: [always] }
+  gh_notification_list: { channel: cli, gate: [always] }
+  gh_team_list: { channel: cli, gate: [always] }
+  gh_collaborator_list: { channel: cli, gate: [always] }
+  gh_org_list: { channel: cli, gate: [always] }
+  gh_org_view: { channel: cli, gate: [always] }
+  gh_ssh_key_list: { channel: cli, gate: [always] }
+  gh_ssh_key_add: { channel: cli, gate: [always] }
+  gh_ssh_key_delete: { channel: cli, gate: [always] }
+  gh_ssh_key_view: { channel: cli, gate: [always] }
+  gh_gpg_key_list: { channel: cli, gate: [always] }
+  gh_gpg_key_add: { channel: cli, gate: [always] }
+  gh_gpg_key_delete: { channel: cli, gate: [always] }
+  gh_gpg_key_view: { channel: cli, gate: [always] }
+  gh_browse: { channel: cli, gate: [always] }
+  gh_cache_list: { channel: cli, gate: [always] }
+  gh_cache_delete: { channel: cli, gate: [always] }
+  gh_cache_clear_log: { channel: cli, gate: [always] }
+  gh_ruleset_list: { channel: cli, gate: [always] }
+  gh_ruleset_view: { channel: cli, gate: [always] }
+  gh_ruleset_check: { channel: cli, gate: [always] }
+  gh_status: { channel: cli, gate: [always] }
+  gh_codespace_list: { channel: cli, gate: [always] }
+  gh_codespace_create: { channel: cli, gate: [always] }
+  gh_codespace_delete: { channel: cli, gate: [always] }
+  gh_codespace_code: { channel: cli, gate: [always] }
+  gh_codespace_ssh: { channel: cli, gate: [always] }
+  gh_discussion_list: { channel: cli, gate: [always] }
+  gh_discussion_view: { channel: cli, gate: [always] }
+  gh_discussion_create: { channel: cli, gate: [always] }
+  gh_discussion_edit: { channel: cli, gate: [always] }
+  gh_discussion_comment: { channel: cli, gate: [always] }
+  gh_project_list: { channel: cli, gate: [always] }
+  gh_project_view: { channel: cli, gate: [always] }
+  gh_project_create: { channel: cli, gate: [always] }
+  gh_project_delete: { channel: cli, gate: [always] }
+  gh_project_edit: { channel: cli, gate: [always] }
+  gh_project_close: { channel: cli, gate: [always] }
+  gh_alias_list: { channel: cli, gate: [always] }
+  gh_alias_set: { channel: cli, gate: [always] }
+  gh_alias_delete: { channel: cli, gate: [always] }
+  gh_extension_list: { channel: cli, gate: [always] }
+  gh_extension_install: { channel: cli, gate: [always] }
+  gh_extension_upgrade: { channel: cli, gate: [always] }
+  gh_extension_remove: { channel: cli, gate: [always] }
+  gh_licenses: { channel: cli, gate: [always] }
+  gh_pr_view: { channel: cli, gate: [always] }
+  gh_pr_list: { channel: cli, gate: [always] }
+  gh_pr_diff: { channel: cli, gate: [always] }
+  gh_pr_checks: { channel: cli, gate: [always] }
+  gh_pr_merge: { channel: cli, gate: [always] }
+  gh_pr_checkout: { channel: cli, gate: [always] }
+  gh_pr_close: { channel: cli, gate: [always] }
+  gh_pr_reopen: { channel: cli, gate: [always] }
+  gh_pr_create: { channel: cli, gate: [always] }
+  gh_pr_comment: { channel: cli, gate: [always] }
+  gh_pr_edit: { channel: cli, gate: [always] }
+  gh_pr_review: { channel: cli, gate: [always] }
+  gh_pr_lock: { channel: cli, gate: [always] }
+  gh_pr_unlock: { channel: cli, gate: [always] }
+  gh_pr_status: { channel: cli, gate: [always] }
+  gh_pr_ready: { channel: cli, gate: [always] }
+  gh_pr_revert: { channel: cli, gate: [always] }
+  gh_pr_update_branch: { channel: cli, gate: [always] }
+  gh_pr_wait: { channel: cli, gate: [always] }
+  gh_release_list: { channel: cli, gate: [always] }
+  gh_release_view: { channel: cli, gate: [always] }
+  gh_release_create: { channel: cli, gate: [always] }
+  gh_release_download: { channel: cli, gate: [always] }
+  gh_release_upload: { channel: cli, gate: [always] }
+  gh_release_delete: { channel: cli, gate: [always] }
+  gh_release_delete_asset: { channel: cli, gate: [always] }
+  gh_release_edit: { channel: cli, gate: [always] }
+  gh_release_verify: { channel: cli, gate: [always] }
+  gh_release_verify_asset: { channel: cli, gate: [always] }
+  gh_repo_view: { channel: cli, gate: [always] }
+  gh_repo_clone: { channel: cli, gate: [always] }
+  gh_repo_create: { channel: cli, gate: [always] }
+  gh_repo_fork: { channel: cli, gate: [always] }
+  gh_repo_list: { channel: cli, gate: [always] }
+  gh_repo_edit: { channel: cli, gate: [always] }
+  gh_repo_delete: { channel: cli, gate: [always] }
+  gh_repo_archive: { channel: cli, gate: [always] }
+  gh_repo_unarchive: { channel: cli, gate: [always] }
+  gh_repo_rename: { channel: cli, gate: [always] }
+  gh_repo_sync: { channel: cli, gate: [always] }
+  gh_repo_set_default: { channel: cli, gate: [always] }
+  gh_repo_set_default_branch: { channel: cli, gate: [always] }
+  gh_repo_autolink_list: { channel: cli, gate: [always] }
+  gh_repo_autolink_view: { channel: cli, gate: [always] }
+  gh_repo_autolink_create: { channel: cli, gate: [always] }
+  gh_repo_autolink_delete: { channel: cli, gate: [always] }
+  gh_repo_deploy_key_list: { channel: cli, gate: [always] }
+  gh_repo_deploy_key_add: { channel: cli, gate: [always] }
+  gh_repo_deploy_key_delete: { channel: cli, gate: [always] }
+  gh_repo_gitignore_list: { channel: cli, gate: [always] }
+  gh_repo_gitignore_view: { channel: cli, gate: [always] }
+  gh_repo_license_list: { channel: cli, gate: [always] }
+  gh_repo_license_view: { channel: cli, gate: [always] }
+  gh_run_list: { channel: cli, gate: [always] }
+  gh_run_download: { channel: cli, gate: [always] }
+  gh_run_delete: { channel: cli, gate: [always] }
+  gh_run_watch: { channel: cli, gate: [always] }
+  gh_ci_alerts: { channel: cli, gate: [always] }
+  gh_run_view: { channel: cli, gate: [always] }
+  gh_run_rerun: { channel: cli, gate: [always] }
+  gh_run_cancel: { channel: cli, gate: [always] }
+  gh_run_wait: { channel: cli, gate: [always] }
+  gh_search_repos: { channel: cli, gate: [always] }
+  gh_search_issues: { channel: cli, gate: [always] }
+  gh_search_prs: { channel: cli, gate: [always] }
+  gh_search_code: { channel: cli, gate: [always] }
+  gh_search_commits: { channel: cli, gate: [always] }
+  gh_search_users: { channel: cli, gate: [always] }
+  gh_secret_list: { channel: cli, gate: [always] }
+  gh_secret_set: { channel: cli, gate: [always] }
+  gh_secret_delete: { channel: cli, gate: [always] }
+  gh_variable_list: { channel: cli, gate: [always] }
+  gh_variable_get: { channel: cli, gate: [always] }
+  gh_variable_set: { channel: cli, gate: [always] }
+  gh_variable_delete: { channel: cli, gate: [always] }
+  gh_workflow_list: { channel: cli, gate: [always] }
+  gh_workflow_view: { channel: cli, gate: [always] }
+  gh_workflow_run: { channel: cli, gate: [always] }
+  gh_workflow_enable: { channel: cli, gate: [always] }
+  gh_workflow_disable: { channel: cli, gate: [always] }
+
+  # ── secondary · mcp（25 个）──
+  auth_get_status: { channel: cli, gate: [always] }
+  auth_refresh: { channel: cli, gate: [always] }
+  auth_logout: { channel: cli, gate: [always] }
+  mcp_auth_apikey: { channel: cli, gate: [always] }
+  mcp_auth_bearer: { channel: cli, gate: [always] }
+  mcp_auth_basic: { channel: cli, gate: [always] }
+  mcp_auth_oauth2: { channel: cli, gate: [always] }
+  mcp_auth_refresh: { channel: cli, gate: [always] }
+  mcp_auth_status: { channel: cli, gate: [always] }
+  mcp_auth_remove: { channel: cli, gate: [always] }
+  mcp_connect: { channel: cli, gate: [always] }
+  mcp_disconnect: { channel: cli, gate: [always] }
+  mcp_disable_server: { channel: cli, gate: [always] }
+  mcp_enable_server: { channel: cli, gate: [always] }
+  mcp_list_tools: { channel: cli, gate: [always] }
+  mcp_call_tool: { channel: cli, gate: [always] }
+  list_mcp_resources: { channel: cli, gate: [always] }
+  read_mcp_resource: { channel: cli, gate: [always] }
+  mcp_list_prompts: { channel: cli, gate: [always] }
+  mcp_remote_list_resources: { channel: cli, gate: [always] }
+  mcp_remote_read_resource: { channel: cli, gate: [always] }
+  mcp_remote_list_prompts: { channel: cli, gate: [always] }
+  mcp_get_prompt: { channel: cli, gate: [always] }
+  mcp_list_clients: { channel: cli, gate: [always] }
+  monitor: { channel: cli, gate: [always] }
+
+  # ── secondary · media（67 个）──
+  right_click_menu: { channel: cli, gate: [always] }
+  drag_with_hover: { channel: cli, gate: [always] }
+  multi_click: { channel: cli, gate: [always] }
+  mouse_click: { channel: cli, gate: [always] }
+  triple_click: { channel: cli, gate: [always] }
+  mouse_move: { channel: cli, gate: [always] }
+  mouse_drag: { channel: cli, gate: [always] }
+  key_press: { channel: cli, gate: [always] }
+  type_text: { channel: cli, gate: [always] }
+  scroll: { channel: cli, gate: [always] }
+  hold_key: { channel: cli, gate: [always] }
+  show_desktop_overlay: { channel: cli, gate: [always] }
+  show_desktop_pulse: { channel: cli, gate: [always] }
+  look_at_cursor: { channel: cli, gate: [always] }
+  desktop_click: { channel: cli, gate: [always] }
+  desktop_detect: { channel: cli, gate: [always] }
+  desktop_look: { channel: cli, gate: [always] }
+  desktop_scene_menu: { channel: cli, gate: [always] }
+  desktop_scene_status: { channel: cli, gate: [always] }
+  desktop_zoom: { channel: cli, gate: [always] }
+  get_environment_state: { channel: cli, gate: [always] }
+  wait_for_idle: { channel: cli, gate: [always] }
+  undo_last_action: { channel: cli, gate: [always] }
+  get_operation_history: { channel: cli, gate: [always] }
+  start_recording: { channel: cli, gate: [always] }
+  stop_recording: { channel: cli, gate: [always] }
+  play_macro: { channel: cli, gate: [always] }
+  list_macros: { channel: cli, gate: [always] }
+  start_observation: { channel: cli, gate: [always] }
+  learn_from_observation: { channel: cli, gate: [always] }
+  optimize_steps: { channel: cli, gate: [always] }
+  reproduce_from_logic: { channel: cli, gate: [always] }
+  list_processes: { channel: cli, gate: [always] }
+  kill_process: { channel: cli, gate: [always] }
+  start_process: { channel: cli, gate: [always] }
+  detect_ui_elements: { channel: cli, gate: [always] }
+  find_element: { channel: cli, gate: [always] }
+  list_windows: { channel: cli, gate: [always] }
+  focus_window: { channel: cli, gate: [always] }
+  move_window: { channel: cli, gate: [always] }
+  close_window: { channel: cli, gate: [always] }
+  screenshot: { channel: cli, gate: [always] }
+  voice_start_recording: { channel: cli, gate: [always] }
+  voice_stop_recording: { channel: cli, gate: [always] }
+  voice_transcribe: { channel: cli, gate: [always] }
+  voice_status: { channel: cli, gate: [always] }
+  vcr_record: { channel: cli, gate: [always] }
+  vcr_playback: { channel: cli, gate: [always] }
+  vcr_status: { channel: cli, gate: [always] }
+  image_describe: { channel: cli, gate: [always] }
+  image_drill_down: { channel: cli, gate: [always] }
+  screenshot_diff: { channel: cli, gate: [always] }
+  layout_audit: { channel: cli, gate: [always] }
+  measure_radius: { channel: cli, gate: [always] }
+  ui_grid_overlay: { channel: cli, gate: [always] }
+  measure_length: { channel: cli, gate: [always] }
+  measure_depth: { channel: cli, gate: [always] }
+  measure_ratio: { channel: cli, gate: [always] }
+  quadtree_to_screen_rects: { channel: cli, gate: [always] }
+  quadtree_build: { channel: cli, gate: [always] }
+  quadtree_zoom: { channel: cli, gate: [always] }
+  quadtree_paint: { channel: cli, gate: [always] }
+  quadtree_render: { channel: cli, gate: [always] }
+  quadtree_neighbor: { channel: cli, gate: [always] }
+  screen_indicate: { channel: cli, gate: [always] }
+  temporal_aggregate: { channel: cli, gate: [always] }
+  temporal_stable_contour: { channel: cli, gate: [always] }
+
+  # ── secondary · search（46 个）──
+  glob: { channel: cli, gate: [always] }
+  grep: { channel: cli, gate: [always] }
+  search_code: { channel: cli, gate: [always] }
+  search_text: { channel: cli, gate: [always] }
+  search_files: { channel: cli, gate: [always] }
+  search_codebase: { channel: cli, gate: [always] }
+  code_search: { channel: cli, gate: [always] }
+  symbol_search: { channel: cli, gate: [always] }
+  search_project_deps: { channel: cli, gate: [always] }
+  search_project_dependents: { channel: cli, gate: [always] }
+  search_project_nugets: { channel: cli, gate: [always] }
+  search_nuget_projects: { channel: cli, gate: [always] }
+  search_all_projects: { channel: cli, gate: [always] }
+  search_document: { channel: cli, gate: [always] }
+  search_explore: { channel: cli, gate: [always] }
+  search_semantic: { channel: cli, gate: [always] }
+  search_definition: { channel: cli, gate: [always] }
+  search_references: { channel: cli, gate: [always] }
+  search_callers: { channel: cli, gate: [always] }
+  search_callees: { channel: cli, gate: [always] }
+  search_call_chain: { channel: cli, gate: [always] }
+  search_impact_scope: { channel: cli, gate: [always] }
+  search_inheritors: { channel: cli, gate: [always] }
+  search_dependencies: { channel: cli, gate: [always] }
+  search_affected_files: { channel: cli, gate: [always] }
+  search_affected_projects: { channel: cli, gate: [always] }
+  create_index: { channel: cli, gate: [always] }
+  update_index: { channel: cli, gate: [always] }
+  search_stats: { channel: cli, gate: [always] }
+  search_symbol: { channel: cli, gate: [always] }
+  search_comprehensive: { channel: cli, gate: [always] }
+  graph_detect_communities: { channel: cli, gate: [always] }
+  graph_get_hub_nodes: { channel: cli, gate: [always] }
+  search_subgraph: { channel: cli, gate: [always] }
+  graph_analyze_change_impact: { channel: cli, gate: [always] }
+  graph_save: { channel: cli, gate: [always] }
+  graph_load: { channel: cli, gate: [always] }
+  graph_export_dot: { channel: cli, gate: [always] }
+  graph_export_html: { channel: cli, gate: [always] }
+  graph_export_wiki: { channel: cli, gate: [always] }
+  search_graph: { channel: cli, gate: [always] }
+  search_path: { channel: cli, gate: [always] }
+  search_explain: { channel: cli, gate: [always] }
+  graph_register: { channel: cli, gate: [always] }
+  graph_unregister: { channel: cli, gate: [always] }
+  graph_repos: { channel: cli, gate: [always] }
+
+  # ── secondary · shell（27 个）──
+  execute_csharp_code: { channel: cli, gate: [always] }
+  evaluate_expression: { channel: cli, gate: [always] }
+  test_code_snippet: { channel: cli, gate: [always] }
+  build_output: { channel: cli, gate: [always] }
+  build_queue_status: { channel: cli, gate: [always] }
+  build_cancel: { channel: cli, gate: [always] }
+  powershell: { channel: cli, gate: [always] }
+  powershell_script: { channel: cli, gate: [always] }
+  powershell_version: { channel: cli, gate: [always] }
+  powershell_execution_policy: { channel: cli, gate: [always] }
+  powershell_set_execution_policy: { channel: cli, gate: [always] }
+  shell_background_get: { channel: cli, gate: [always] }
+  shell_background_list: { channel: cli, gate: [always] }
+  shell_background_output: { channel: cli, gate: [always] }
+  shell_background_cancel: { channel: cli, gate: [always] }
+  shell_background_extend: { channel: cli, gate: [always] }
+  shell_background_kill_all: { channel: cli, gate: [always] }
+  mcp_ai_workflow_workflow_execute: { channel: cli, gate: [always] }
+  mcp_ai_workflow_plan_create_and_execute: { channel: cli, gate: [always] }
+  sandbox_enter: { channel: cli, gate: [always] }
+  sandbox_exit: { channel: cli, gate: [always] }
+  sandbox_switch: { channel: cli, gate: [always] }
+  sandbox_status: { channel: cli, gate: [always] }
+  sandbox_exec: { channel: cli, gate: [always] }
+  sandbox_exec_continue: { channel: cli, gate: [always] }
+  repl: { channel: cli, gate: [always] }
+  terminal_capture: { channel: cli, gate: [always] }
+
+  # ── secondary · slash（98 个）──
+  add_dir: { channel: cli, gate: [always] }
+  advisor: { channel: cli, gate: [always] }
+  agents: { channel: cli, gate: [always] }
+  analyze: { channel: cli, gate: [always] }
+  ask: { channel: cli, gate: [always] }
+  assistant: { channel: cli, gate: [always] }
+  bridge: { channel: cli, gate: [always] }
+  bridge_kick: { channel: cli, gate: [always] }
+  brief: { channel: cli, gate: [always] }
+  btw: { channel: cli, gate: [always] }
+  buddy: { channel: cli, gate: [always] }
+  chrome: { channel: cli, gate: [always] }
+  clear: { channel: cli, gate: [always] }
+  code_index: { channel: cli, gate: [always] }
+  commit: { channel: cli, gate: [always] }
+  compact: { channel: cli, gate: [always] }
+  compaction: { channel: cli, gate: [always] }
+  config: { channel: cli, gate: [always] }
+  context: { channel: cli, gate: [always] }
+  copy: { channel: cli, gate: [always] }
+  cost: { channel: cli, gate: [always] }
+  debuglog: { channel: cli, gate: [always] }
+  desktop: { channel: cli, gate: [always] }
+  diag: { channel: cli, gate: [always] }
+  diff: { channel: cli, gate: [always] }
+  doctor: { channel: cli, gate: [always] }
+  effort: { channel: cli, gate: [always] }
+  env: { channel: cli, gate: [always] }
+  execute: { channel: cli, gate: [always] }
+  exit: { channel: cli, gate: [always] }
+  export: { channel: cli, gate: [always] }
+  extra_usage: { channel: cli, gate: [always] }
+  falv: { channel: cli, gate: [always] }
+  fast: { channel: cli, gate: [always] }
+  feedback: { channel: cli, gate: [always] }
+  files: { channel: cli, gate: [always] }
+  fork: { channel: cli, gate: [always] }
+  generate: { channel: cli, gate: [always] }
+  goal: { channel: cli, gate: [always] }
+  heapdump: { channel: cli, gate: [always] }
+  help: { channel: cli, gate: [always] }
+  history: { channel: cli, gate: [always] }
+  hooks: { channel: cli, gate: [always] }
+  ide: { channel: cli, gate: [always] }
+  init: { channel: cli, gate: [always] }
+  insights: { channel: cli, gate: [always] }
+  install: { channel: cli, gate: [always] }
+  install_github_app: { channel: cli, gate: [always] }
+  login: { channel: cli, gate: [always] }
+  logout: { channel: cli, gate: [always] }
+  mcp: { channel: cli, gate: [always] }
+  memory: { channel: cli, gate: [always] }
+  mobile: { channel: cli, gate: [always] }
+  model: { channel: cli, gate: [always] }
+  oauth_refresh: { channel: cli, gate: [always] }
+  peers: { channel: cli, gate: [always] }
+  permissions: { channel: cli, gate: [always] }
+  plan: { channel: cli, gate: [always] }
+  plugin: { channel: cli, gate: [always] }
+  privacy_settings: { channel: cli, gate: [always] }
+  proactive: { channel: cli, gate: [always] }
+  profile: { channel: cli, gate: [always] }
+  rate_limit_options: { channel: cli, gate: [always] }
+  release_notes: { channel: cli, gate: [always] }
+  rename: { channel: cli, gate: [always] }
+  reset_config: { channel: cli, gate: [always] }
+  resume: { channel: cli, gate: [always] }
+  review: { channel: cli, gate: [always] }
+  rewind: { channel: cli, gate: [always] }
+  room: { channel: cli, gate: [always] }
+  sampling: { channel: cli, gate: [always] }
+  sandbox_toggle: { channel: cli, gate: [always] }
+  security_review: { channel: cli, gate: [always] }
+  session: { channel: cli, gate: [always] }
+  share: { channel: cli, gate: [always] }
+  simple: { channel: cli, gate: [always] }
+  skills: { channel: cli, gate: [always] }
+  stats: { channel: cli, gate: [always] }
+  status: { channel: cli, gate: [always] }
+  statusline: { channel: cli, gate: [always] }
+  stickers: { channel: cli, gate: [always] }
+  summary: { channel: cli, gate: [always] }
+  switch: { channel: cli, gate: [always] }
+  tag: { channel: cli, gate: [always] }
+  tasks: { channel: cli, gate: [always] }
+  theme: { channel: cli, gate: [always] }
+  thinkback: { channel: cli, gate: [always] }
+  tools: { channel: cli, gate: [always] }
+  trust: { channel: cli, gate: [always] }
+  ultraplan: { channel: cli, gate: [always] }
+  upgrade: { channel: cli, gate: [always] }
+  usage: { channel: cli, gate: [always] }
+  vendor: { channel: cli, gate: [always] }
+  version: { channel: cli, gate: [always] }
+  vim: { channel: cli, gate: [always] }
+  voice: { channel: cli, gate: [always] }
+  workflows: { channel: cli, gate: [always] }
+  worktree: { channel: cli, gate: [always] }
+
+  # ── secondary · system（79 个）──
+  config_get: { channel: cli, gate: [always] }
+  config_set: { channel: cli, gate: [always] }
+  config_list: { channel: cli, gate: [always] }
+  agent: { channel: cli, gate: [always] }
+  agent_send_message: { channel: cli, gate: [always] }
+  forward_user_input: { channel: cli, gate: [always] }
+  agent_list: { channel: cli, gate: [always] }
+  agent_status: { channel: cli, gate: [always] }
+  agent_stop: { channel: cli, gate: [always] }
+  agent_running: { channel: cli, gate: [always] }
+  agent_get_messages: { channel: cli, gate: [always] }
+  resume_timed_out_task: { channel: cli, gate: [always] }
+  continue_long_running_task: { channel: cli, gate: [always] }
+  stop_long_running_task: { channel: cli, gate: [always] }
+  tool_task_output: { channel: cli, gate: [always] }
+  tool_task_wait: { channel: cli, gate: [always] }
+  tool_task_cancel: { channel: cli, gate: [always] }
+  tool_task_list: { channel: cli, gate: [always] }
+  permission_add_rule: { channel: cli, gate: [always] }
+  permission_remove_rule: { channel: cli, gate: [always] }
+  permission_list_rules: { channel: cli, gate: [always] }
+  permission_check_tool: { channel: cli, gate: [always] }
+  permission_check_path: { channel: cli, gate: [always] }
+  permission_get_agent_rule: { channel: cli, gate: [always] }
+  permission_clear_rules: { channel: cli, gate: [always] }
+  policy_check: { channel: cli, gate: [always] }
+  policy_list: { channel: cli, gate: [always] }
+  model_search: { channel: cli, gate: [always] }
+  tool_search: { channel: cli, gate: [always] }
+  mcp_ai_workflow_workflow_chat: { channel: cli, gate: [always] }
+  mcp_ai_workflow_workflow_clear_history: { channel: cli, gate: [always] }
+  mcp_ai_workflow_workflow_get_history: { channel: cli, gate: [always] }
+  agent_system_stats: { channel: cli, gate: [always] }
+  agent_list_stats: { channel: cli, gate: [always] }
+  agent_stats: { channel: cli, gate: [always] }
+  agent_history: { channel: cli, gate: [always] }
+  agent_running_stats: { channel: cli, gate: [always] }
+  agent_execution_detail: { channel: cli, gate: [always] }
+  agent_clear_history: { channel: cli, gate: [always] }
+  push_notification: { channel: cli, gate: [always] }
+  remote_trigger: { channel: cli, gate: [always] }
+  shake_window: { channel: cli, gate: [always] }
+  flash_taskbar: { channel: cli, gate: [always] }
+  get_process_info: { channel: cli, gate: [always] }
+  analytics_report: { channel: cli, gate: [always] }
+  analytics_tools: { channel: cli, gate: [always] }
+  analytics_events: { channel: cli, gate: [always] }
+  analytics_export: { channel: cli, gate: [always] }
+  analytics_clear: { channel: cli, gate: [always] }
+  brief_mode: { channel: cli, gate: [always] }
+  brief_status: { channel: cli, gate: [always] }
+  send_user_message: { channel: cli, gate: [always] }
+  ctx_inspect: { channel: cli, gate: [always] }
+  snip: { channel: cli, gate: [always] }
+  sleep: { channel: cli, gate: [always] }
+  sleep_until: { channel: cli, gate: [always] }
+  list_peers: { channel: cli, gate: [always] }
+  ask_user_question: { channel: cli, gate: [always] }
+  confirm_action: { channel: cli, gate: [always] }
+  memory_daily_log_append: { channel: cli, gate: [always] }
+  memory_daily_log_get: { channel: cli, gate: [always] }
+  memory_search_history: { channel: cli, gate: [always] }
+  memory_team_sync: { channel: cli, gate: [always] }
+  memory_team_status: { channel: cli, gate: [always] }
+  memory_scan: { channel: cli, gate: [always] }
+  memory_age: { channel: cli, gate: [always] }
+  memory_cleanup: { channel: cli, gate: [always] }
+  memory_health: { channel: cli, gate: [always] }
+  memory_add_team_path: { channel: cli, gate: [always] }
+  memory_list_team_paths: { channel: cli, gate: [always] }
+  memory_remove_team_path: { channel: cli, gate: [always] }
+  memory_scan_team: { channel: cli, gate: [always] }
+  memory_meta_write: { channel: cli, gate: [always] }
+  memory_topic_write: { channel: cli, gate: [always] }
+  memory_topic_archive: { channel: cli, gate: [always] }
+  # 报错门控（追加公告送达）：静态面不可见；报错后在默认 600 秒窗口内由聊天记录追加 <tool-exposure> 公告，
+  # 模型用 bash 执行 jcc tool call system <id> 调用。summary 必填（公告正文一句话说明）。
+  diagnose_error:
+    channel: cli
+    gate: [on_error, within_time_window]
+    summary: "分析工具执行失败的错误信息，提供诊断和修复建议"
+    params: "--errorMessage string 必填 失败的错误信息；--failedToolName string 必填 失败的工具名称；--workingDirectory string 可选 工作目录路径"
+  fix_shell_error:
+    channel: cli
+    gate: [on_error, within_time_window]
+    summary: "分析 Shell 命令执行失败原因，提供替代命令建议"
+    params: "--failedCommand string 必填 失败的命令；--errorOutput string 必填 错误输出；--exitCode integer 可选 退出码"
+  fix_file_error:
+    channel: cli
+    gate: [on_error, within_time_window]
+    summary: "分析文件操作失败原因，提供修复路径建议"
+    params: "--filePath string 必填 失败的文件路径；--errorMessage string 必填 错误信息"
+  fix_merge_conflict:
+    channel: cli
+    gate: [on_error, within_time_window]
+    summary: "分析 worktree 合并失败原因，检测遗留冲突标记和分支冲突，提供修复建议"
+    params: "--source_worktree_path string 必填 源 worktree 路径；--target_worktree_path string 必填 目标 worktree 路径；--error_message string 必填 错误信息"
+
+  # ── secondary · tools（18 个）──
+  test_tool: { channel: cli, gate: [always] }
+  skill_simplify: { channel: cli, gate: [always] }
+  skill_verify: { channel: cli, gate: [always] }
+  skill_debug: { channel: cli, gate: [always] }
+  skill_batch: { channel: cli, gate: [always] }
+  skill_stuck: { channel: cli, gate: [always] }
+  tool_create: { channel: cli, gate: [always] }
+  tool_list_templates: { channel: cli, gate: [always] }
+  tool_show_template: { channel: cli, gate: [always] }
+  skill_search: { channel: cli, gate: [always] }
+  skill_recommend: { channel: cli, gate: [always] }
+  discover_skills: { channel: cli, gate: [always] }
+  skill: { channel: cli, gate: [always] }
+  skill_execute: { channel: cli, gate: [always] }
+  skill_list: { channel: cli, gate: [always] }
+  tool_score: { channel: cli, gate: [always] }
+  tool_hypergraph: { channel: cli, gate: [always] }
+  tool_score_reset: { channel: cli, gate: [always] }
+
+  # ── secondary · web（5 个）──
+  download_file: { channel: cli, gate: [always] }
+  web_browser: { channel: cli, gate: [always] }
+  web_fetch: { channel: cli, gate: [always] }
+  web_to_markdown: { channel: cli, gate: [always] }
+  web_search: { channel: cli, gate: [always] }
+
+# ③ 动态工具（宿主内核入口，不在 base.yaml / node.yaml 中，也无 CLI 组；永不进 tools 字段：门控打开时只追加聊天记录公告，模型用 jcc tool call <id> 调用）
+dynamic_tools:
+  slash_call:
+    channel: cli
+    gate: [on_ai_slash_enabled]
+    summary: "把白名单内的斜杠命令（目前仅 compact）排入当前会话，回合结束后由活会话执行"
+    params: "--command string 必填 斜杠命令名（如 compact，可带前导斜杠）；--arguments string 可选 命令参数原文"
+  recall_map:
+    channel: cli
+    gate: [on_context_map_pointer]
+    summary: "按 map_id 读取当前会话的上下文地图（根摘要、子节点或归档原文片段）；省略 map_id 列出当前根与上次会话入口"
+    params: "--map_id string 可选 节点 id（map-...）；--read boolean 可选 true 时读回该节点归档原文；--query string 可选 关键词检索；--limit integer 可选 最大命中条数（默认 5）"
+
+# ④ 每份 profile（bot）的差异：首轮 CLI 列表 + 升级项
 profiles:
   base:
     first_prompt:
@@ -36,6 +790,6 @@ profiles:
       cli_groups: all
     overrides: {}
 
-# ③ jcc 作为 MCP 服务端（mcp_serve）对外 tools/list 的口径 — 与模型 tools 字段解耦
+# ⑤ jcc 作为 MCP 服务端（mcp_serve）对外 tools/list 的口径 — 与模型 tools 字段解耦
 mcp_serve:
   exposure: all            # all = 保持现状（注册表全部工具，外部客户端不受影响）| model = 与模型同集合（4 + overrides）

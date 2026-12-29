@@ -360,6 +360,7 @@ public sealed partial class SessionController {
 
         var auditLogger = _deps.ServiceProvider?.GetService<ILogger<SessionController>>();
         auditLogger?.LogInformation("[Audit] User: {Message}", input.Length > 200 ? string.Concat(input.AsSpan(0, 200), "...") : input);
+        if (mainAgent.Context is not null) mainAgent.Context.SessionId = turnSessionId;
         await ExecuteMainAgentStreamAsync(mainAgent, input, timeoutToken, state).ConfigureAwait(false);
         auditLogger?.LogInformation("[Audit] Assistant: {Chars} chars, Model={Model}", state.FullResponse.Length, state.LastModelId);
         await PostProcessMainAgentAsync(preprocess.PreprocessResult, state.FullResponse.ToString(), startCount, state.LastModelId, turnSessionId, cancellationToken).ConfigureAwait(false);

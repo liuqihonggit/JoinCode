@@ -58,13 +58,43 @@ public sealed class ToolsSectionTests {
 
         // 提示词的价值都在这一段：模型首轮看不到这些工具，只有看到「有个 exe 叫这个名字、
         // 它是管什么的」才会想到去 `<exe> -h`。任何一个组漏写，那个组就等于对模型不存在。
+        // 开机预检开启且有结论时，缺失可执行文件的组会被隐藏（本机没构建产物就不该提示模型去调）。
+        var snapshot = JoinCode.Abstractions.Configuration.FeatureFlags.JccFeatureFlags.CliPreflightEnabled
+            && JoinCode.Abstractions.Configuration.FeatureFlags.JccFeatureFlags.CliPreflightPromptCatalogEnabled
+            && CliPreflightCatalog.Current.IsConclusive
+                ? CliPreflightCatalog.Current
+                : null;
+        var expected = index.Groups
+            .Where(group => snapshot?.Find(group.Id) is not { Availability: CliGroupAvailability.Missing })
+            .ToArray();
+
         content.Should().NotBeNull();
-        foreach (var group in index.Groups) {
+        foreach (var group in expected) {
             content.Should().Contain(group.Exe, $"分组 {group.Id} 的 exe 未出现在提示词里");
             content.Should().Contain(group.Blurb, $"分组 {group.Id} 的定位说明未出现在提示词里");
         }
-        content.Should().Contain($"分装在 {index.GroupCount} 个独立 exe 里（共 {index.ToolCount} 个工具",
-            "总量与分组数必须与索引一致，不能写成写死的 540+");
+        // ADR 0266：提示词反映的是生效 CLI 面（门控隐藏/升 mcp 后的工具不计数），不是索引静态工具数。
+        var visibleToolCount = EffectiveTools.ResolveCurrent().CliGroups.Sum(group => group.ToolIds.Count);
+        content.Should().Contain($"分装在 {expected.Length} 个独立 exe 里（共 {visibleToolCount} 个工具",
+            "总量与分组数必须与生效 CLI 面一致，不能写成写死的 540+");
+    }
+
+    /// <summary>开机预检-提示词目录子开关：开 → 展示当前平台可执行名（Windows .exe / Unix 无后缀）；关 → 回退静态基名。</summary>
+    [Fact]
+    public void GetContent_PreflightPromptCatalogSwitch_ControlsPlatformExecutableName() {
+        var snapshot = CliPreflightCatalog.Current;
+        if (!snapshot.IsConclusive) return; // 裸宿主无工具产物：预检无结论，回退静态目录属预期
+
+        var onContent = ToolsSection.GetContent();
+        onContent.Should().Contain(CliGroupLocator.ExecutableName("jcc-tool-file"));
+
+        var envName = JoinCode.Abstractions.Configuration.FeatureFlags.FeatureFlagCatalog.Default
+            .Flags[nameof(JoinCode.Abstractions.Configuration.FeatureFlags.JccFeatureFlag.CliPreflightPromptCatalog)].Env;
+        using var scope = EnvVarScope.Set(envName, "0");
+        var offContent = ToolsSection.GetContent();
+        offContent.Should().Contain("jcc-tool-file", "关闭子开关后仍按 cli_groups.yaml 静态列目录");
+        if (OperatingSystem.IsWindows())
+            offContent.Should().Contain("（jcc-tool-file，", "关闭后不使用平台后缀名");
     }
 
     [Fact]

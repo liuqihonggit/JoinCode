@@ -3,7 +3,7 @@ namespace CliNodes.Tests;
 /// <summary>DSG068 运行时语义 — EffectiveTools 是四个消费方唯一的暴露计算入口。</summary>
 public sealed class EffectiveToolsTests {
     private static string Yaml(string overrides = "{}", string cliGroups = "all", string mcpServe = "all") => $"""
-        schema_version: 1
+        schema_version: 3
         tiers:
           primary:
             exposure: mcp
@@ -28,6 +28,17 @@ public sealed class EffectiveToolsTests {
         return EffectiveTools.Resolve(manifest, "base", overrideEnabled: true);
     }
 
+    private static readonly DateTimeOffset s_t0 = new(2026, 12, 30, 12, 0, 0, TimeSpan.Zero);
+
+    private static ToolExposureSignal Signal(
+        bool errorActive = false,
+        DateTimeOffset? lastErrorAt = null,
+        bool pointerInjected = false,
+        DateTimeOffset? pointerInjectedAt = null,
+        bool aiSlashEnabled = false,
+        DateTimeOffset? now = null) =>
+        new(now ?? s_t0, s_t0, errorActive, lastErrorAt, pointerInjected, pointerInjectedAt, aiSlashEnabled);
+
     [Fact]
     public void Resolve_DefaultBase_McpIsExactlyFour() {
         var effective = EffectiveTools.Resolve("base");
@@ -43,9 +54,219 @@ public sealed class EffectiveToolsTests {
         var mcpIds = effective.Mcp.Select(tool => tool.Id).ToHashSet(StringComparer.Ordinal);
 
         Assert.Equal(13, effective.CliGroups.Count);
-        Assert.Equal(670, effective.CliGroups.Sum(group => group.ToolIds.Count));
+        Assert.Equal(666, effective.CliGroups.Sum(group => group.ToolIds.Count)); // 670 - 4 个报错门控工具（无错误信号时隐藏）
         Assert.Equal(387, effective.CliGroups.Sum(group => group.IsolatedCount));
         Assert.DoesNotContain(effective.CliGroups.SelectMany(group => group.ToolIds), mcpIds.Contains);
+    }
+
+    [Fact]
+    public void Resolve_DefaultBase_StaticSurfaceHidesGatedErrorTools() {
+        var effective = EffectiveTools.Resolve("base");
+        var system = Assert.Single(effective.CliGroups, group => group.Id == "system");
+
+        Assert.Equal(75, system.ToolIds.Count); // 79 - 4 个报错门控工具：静态面只放 always 工具
+        Assert.DoesNotContain("diagnose_error", system.ToolIds);
+        Assert.DoesNotContain("fix_shell_error", system.ToolIds);
+        Assert.DoesNotContain("fix_file_error", system.ToolIds);
+        Assert.DoesNotContain("fix_merge_conflict", system.ToolIds);
+    }
+
+    [Fact]
+    public void Resolve_ErrorSignal_DoesNotMutateStaticSurface() {
+        var signal = Signal(errorActive: true, lastErrorAt: s_t0, now: s_t0.AddSeconds(10));
+
+        var effective = EffectiveTools.Resolve(ToolExposureManifest.LoadDefault(), "base",
+            options: new ToolExposureResolveOptions { Signal = signal });
+
+        // 门控工具绝不进 tools 字段/CLI 目录（条件暴露走聊天记录追加公告，前缀保持稳定）
+        Assert.Equal(["read", "write", "edit", "bash"], effective.Mcp.Select(tool => tool.Id).ToArray());
+        var system = Assert.Single(effective.CliGroups, group => group.Id == "system");
+        Assert.Equal(75, system.ToolIds.Count);
+        Assert.Equal(666, effective.CliGroups.Sum(group => group.ToolIds.Count));
+    }
+
+    [Fact]
+    public void Resolve_GateTotalSwitchOff_FallsBackToLegacyStaticExposure() {
+        var effective = EffectiveTools.Resolve(ToolExposureManifest.LoadDefault(), "base", options: new ToolExposureResolveOptions {
+            Signal = Signal(errorActive: true, lastErrorAt: s_t0), GateEnabled = false });
+
+        Assert.Equal(["read", "write", "edit", "bash"], effective.Mcp.Select(tool => tool.Id).ToArray());
+        Assert.Equal(670, effective.CliGroups.Sum(group => group.ToolIds.Count)); // 遗留静态暴露：含 4 个报错工具
+        var system = Assert.Single(effective.CliGroups, group => group.Id == "system");
+        Assert.Contains("diagnose_error", system.ToolIds);
+    }
+
+    [Fact]
+    public void Resolve_DynamicTools_NeverEnterMcpField() {
+        var manifest = ToolExposureManifest.LoadDefault();
+        var cases = new[] {
+            new ToolExposureResolveOptions { Signal = Signal() },
+            new ToolExposureResolveOptions { Signal = Signal(aiSlashEnabled: true) },
+            new ToolExposureResolveOptions { Signal = Signal(pointerInjected: true, pointerInjectedAt: s_t0) },
+            new ToolExposureResolveOptions { Signal = Signal(aiSlashEnabled: true, pointerInjected: true, pointerInjectedAt: s_t0) },
+            new ToolExposureResolveOptions { Signal = Signal(aiSlashEnabled: true, pointerInjected: true), GateEnabled = false }
+        };
+
+        foreach (var options in cases) {
+            var effective = EffectiveTools.Resolve(manifest, "base", options: options);
+            Assert.Equal(["read", "write", "edit", "bash"], effective.Mcp.Select(tool => tool.Id).ToArray());
+            Assert.DoesNotContain("slash_call", effective.Mcp.Select(tool => tool.Id));
+            Assert.DoesNotContain("recall_map", effective.Mcp.Select(tool => tool.Id));
+        }
+    }
+
+    [Fact]
+    public void Announcer_Poll_DynamicTools_OnlyViaHistoryAnnouncement() {
+        var manifest = ToolExposureManifest.LoadDefault();
+        var slash = ToolExposureAnnouncer.Poll(manifest, Signal(aiSlashEnabled: true),
+            gateEnabled: true, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600);
+        var recall = ToolExposureAnnouncer.Poll(manifest, Signal(pointerInjected: true, pointerInjectedAt: s_t0),
+            gateEnabled: true, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600);
+        var off = ToolExposureAnnouncer.Poll(manifest, Signal(),
+            gateEnabled: true, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600);
+
+        var slashItem = Assert.Single(slash);
+        Assert.Equal("slash_call", slashItem.ToolId);
+        Assert.Equal(string.Empty, slashItem.GroupId);
+        Assert.Contains("--command string 必填", slashItem.Params, StringComparison.Ordinal);
+        var recallItem = Assert.Single(recall);
+        Assert.Equal("recall_map", recallItem.ToolId);
+        Assert.Contains("--map_id string 可选", recallItem.Params, StringComparison.Ordinal);
+        Assert.Empty(off);
+
+        var rendered = ToolExposureAnnouncer.Render(slash);
+        Assert.Contains("jcc tool call slash_call --<参数> <值>", rendered, StringComparison.Ordinal);
+        Assert.Contains("  参数: --command string 必填", rendered, StringComparison.Ordinal);
+        Assert.Contains("AI 斜杠入口开启", rendered, StringComparison.Ordinal);
+        Assert.Empty(ToolExposureAnnouncer.Poll(manifest, Signal(aiSlashEnabled: true),
+            gateEnabled: false, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600));
+    }
+
+    [Fact]
+    public void Announcer_Poll_OnErrorWithinWindow_AnnouncesFourErrorTools() {
+        var signal = Signal(errorActive: true, lastErrorAt: s_t0, now: s_t0.AddSeconds(10));
+
+        var open = ToolExposureAnnouncer.Poll(ToolExposureManifest.LoadDefault(), signal,
+            gateEnabled: true, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600);
+
+        Assert.Equal(["diagnose_error", "fix_shell_error", "fix_file_error", "fix_merge_conflict"],
+            open.Select(item => item.ToolId).ToArray());
+        var diagnose = open[0];
+        Assert.Equal("system", diagnose.GroupId);
+        Assert.False(string.IsNullOrWhiteSpace(diagnose.Summary));
+        Assert.Contains("--errorMessage string 必填", diagnose.Params, StringComparison.Ordinal);
+        Assert.Contains("--failedToolName string 必填", diagnose.Params, StringComparison.Ordinal);
+        Assert.True(diagnose.WindowActive);
+        Assert.Equal(s_t0.AddSeconds(600), diagnose.ExpiresAt);
+        Assert.Equal(s_t0, diagnose.Anchor);
+    }
+
+    [Fact]
+    public void Announcer_Poll_WindowExpiryAndSubSwitches() {
+        var manifest = ToolExposureManifest.LoadDefault();
+        var expired = Signal(errorActive: true, lastErrorAt: s_t0, now: s_t0.AddSeconds(601));
+        var noError = Signal(now: s_t0.AddSeconds(1));
+
+        Assert.Empty(ToolExposureAnnouncer.Poll(manifest, expired));
+
+        // 时间窗口子开关关闭：忽略到期，且不再计价有效期
+        var noWindow = ToolExposureAnnouncer.Poll(manifest, expired,
+            gateEnabled: true, gateOnError: true, gateTimeWindow: false);
+        Assert.Equal(4, noWindow.Count);
+        Assert.All(noWindow, item => {
+            Assert.False(item.WindowActive);
+            Assert.Null(item.ExpiresAt);
+        });
+
+        // 报错子开关关闭 / 总开关关闭 / 无错误信号：一律不公告
+        Assert.Empty(ToolExposureAnnouncer.Poll(manifest, expired,
+            gateEnabled: true, gateOnError: false, gateTimeWindow: true));
+        Assert.Empty(ToolExposureAnnouncer.Poll(manifest, expired,
+            gateEnabled: false, gateOnError: true, gateTimeWindow: true));
+        Assert.Empty(ToolExposureAnnouncer.Poll(manifest, noError));
+    }
+
+    [Fact]
+    public void Announcer_Render_ContainsCliCommandValidityAndMarker() {
+        var signal = Signal(errorActive: true, lastErrorAt: s_t0, now: s_t0.AddSeconds(10));
+        var open = ToolExposureAnnouncer.Poll(ToolExposureManifest.LoadDefault(), signal,
+            gateEnabled: true, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600);
+
+        var text = ToolExposureAnnouncer.Render(open);
+
+        Assert.StartsWith(ToolExposureAnnouncer.OpenTag, text, StringComparison.Ordinal);
+        Assert.EndsWith(ToolExposureAnnouncer.CloseTag, text, StringComparison.Ordinal);
+        Assert.Contains("jcc tool call system diagnose_error", text, StringComparison.Ordinal);
+        Assert.Contains("  参数: --errorMessage string 必填 失败的错误信息", text, StringComparison.Ordinal);
+        Assert.Contains("--workingDirectory string 可选 工作目录路径", text, StringComparison.Ordinal);
+        Assert.Contains("有效期至 2026-12-30T12:10:00Z", text, StringComparison.Ordinal);
+        Assert.All(open, item => Assert.Contains(ToolExposureAnnouncer.MarkerToken(item), text, StringComparison.Ordinal));
+
+        var noWindow = ToolExposureAnnouncer.Poll(ToolExposureManifest.LoadDefault(), signal,
+            gateEnabled: true, gateOnError: true, gateTimeWindow: false);
+        Assert.Contains("不设有效期", ToolExposureAnnouncer.Render(noWindow), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Announcer_MarkerToken_DiffersPerAnchor() {
+        var first = ToolExposureAnnouncer.MarkerToken("diagnose_error", s_t0);
+        var second = ToolExposureAnnouncer.MarkerToken("diagnose_error", s_t0.AddSeconds(1));
+
+        Assert.NotEqual(first, second);
+        Assert.Contains("diagnose_error", first, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EvaluateGate_ComposableFlags_AreAndSemantics() {
+        var spec = new ToolExposureSpec("x", ToolExposure.Mcp, ToolExposureGate.OnError | ToolExposureGate.WithinTimeWindow, WindowSeconds: 5);
+        var open = Signal(errorActive: true, lastErrorAt: s_t0, now: s_t0.AddSeconds(5));
+        var expired = Signal(errorActive: true, lastErrorAt: s_t0, now: s_t0.AddSeconds(6));
+        var noError = Signal(errorActive: false, now: s_t0.AddSeconds(1));
+
+        Assert.True(ToolExposureGateEvaluator.Evaluate(spec, open, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600));
+        Assert.False(ToolExposureGateEvaluator.Evaluate(spec, expired, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600));
+        Assert.False(ToolExposureGateEvaluator.Evaluate(spec, noError, gateOnError: true, gateTimeWindow: true, defaultWindowSeconds: 600));
+        Assert.True(ToolExposureGateEvaluator.Evaluate(spec, expired, gateOnError: true, gateTimeWindow: false, defaultWindowSeconds: 600));
+    }
+
+    [Fact]
+    public void EvaluateGate_WithinTimeWindowAlone_AnchorsAtEpoch() {
+        var spec = new ToolExposureSpec("x", ToolExposure.Mcp, ToolExposureGate.WithinTimeWindow);
+
+        Assert.True(ToolExposureGateEvaluator.Evaluate(spec, Signal(now: s_t0.AddSeconds(60)), true, true, 60));
+        Assert.False(ToolExposureGateEvaluator.Evaluate(spec, Signal(now: s_t0.AddSeconds(61)), true, true, 60));
+    }
+
+    [Fact]
+    public void EvaluateGate_PointerAndWindow_AnchorIsPointerInjectedAt() {
+        var spec = new ToolExposureSpec("x", ToolExposure.Mcp,
+            ToolExposureGate.OnContextMapPointer | ToolExposureGate.WithinTimeWindow, WindowSeconds: 30);
+
+        Assert.True(ToolExposureGateEvaluator.Evaluate(spec,
+            Signal(pointerInjected: true, pointerInjectedAt: s_t0, now: s_t0.AddSeconds(30)), true, true, 600));
+        Assert.False(ToolExposureGateEvaluator.Evaluate(spec,
+            Signal(pointerInjected: true, pointerInjectedAt: s_t0, now: s_t0.AddSeconds(31)), true, true, 600));
+        Assert.False(ToolExposureGateEvaluator.Evaluate(spec,
+            Signal(pointerInjected: false, now: s_t0.AddSeconds(1)), true, true, 600));
+    }
+
+    [Fact]
+    public void ToolExposureRuntime_RecordAndReset_DrivesCapture() {
+        try {
+            ToolExposureRuntime.Reset();
+            Assert.False(ToolExposureRuntime.Capture().ErrorActive);
+
+            ToolExposureRuntime.RecordToolResult("read", isError: true);
+            var signal = ToolExposureRuntime.Capture();
+            Assert.True(signal.ErrorActive);
+            Assert.Equal("read", ToolExposureRuntime.LastErrorToolId);
+            Assert.NotNull(signal.LastErrorAt);
+
+            ToolExposureRuntime.RecordToolResult("read", isError: false);
+            Assert.False(ToolExposureRuntime.Capture().ErrorActive);
+        } finally {
+            ToolExposureRuntime.Reset();
+        }
     }
 
     [Fact]

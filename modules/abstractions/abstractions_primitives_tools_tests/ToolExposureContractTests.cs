@@ -181,8 +181,117 @@ public sealed class ToolExposureContractTests {
         }
     }
 
+    [Fact]
+    public void Exposure_ToolTableCoversAllToolsAndDynamicTools() {
+        var manifest = ToolExposureManifest.LoadDefault();
+        var index = CliGroupIndex.LoadDefault();
+        var allIds = BaseToolRegistry.LoadDefault().All.Select(tool => tool.Id)
+            .Concat(index.Groups.SelectMany(group => group.ToolIds))
+            .OrderBy(id => id, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(674, manifest.Tools.Count);
+        Assert.Equal(allIds, manifest.Tools.Keys.OrderBy(id => id, StringComparer.Ordinal).ToArray());
+        Assert.Equal(["slash_call", "recall_map"], manifest.DynamicTools.Select(tool => tool.Id).ToArray());
+        Assert.Equal(ToolExposureGate.OnAiSlashEnabled, manifest.DynamicTools[0].Gate);
+        Assert.Equal(ToolExposureGate.OnContextMapPointer, manifest.DynamicTools[1].Gate);
+        Assert.All(manifest.DynamicTools, tool => {
+            Assert.Equal(ToolExposure.Cli, tool.Channel);
+            Assert.Equal(ToolExposureDelivery.HistoryAppend, tool.Delivery);
+            Assert.False(string.IsNullOrWhiteSpace(tool.Summary));
+            Assert.False(string.IsNullOrWhiteSpace(tool.Params));
+        });
+
+        var read = manifest.Tools["read"];
+        Assert.Equal(ToolExposure.Mcp, read.Channel);
+        Assert.Equal(ToolExposureGate.Always, read.Gate);
+        Assert.Null(read.Summary);
+        Assert.Equal(ToolExposureDelivery.StaticSurface, read.Delivery);
+        var diagnose = manifest.Tools["diagnose_error"];
+        Assert.Equal(ToolExposure.Cli, diagnose.Channel); // 门控工具必须 cli：静态面不收，走聊天记录追加公告
+        Assert.Equal(ToolExposureGate.OnError | ToolExposureGate.WithinTimeWindow, diagnose.Gate);
+        Assert.Null(diagnose.WindowSeconds); // 缺省走参数 ToolExposure.GateWindowSeconds
+        Assert.False(string.IsNullOrWhiteSpace(diagnose.Summary));
+        Assert.Contains("--errorMessage string 必填 失败的错误信息", diagnose.Params, StringComparison.Ordinal);
+        Assert.Equal(ToolExposureDelivery.HistoryAppend, diagnose.Delivery);
+        Assert.All(manifest.Tools.Values, spec => Assert.NotEqual(ToolExposureGate.None, spec.Gate));
+        // 门控工具静态面不可见：只出现在 tools 表，不出现在任何 CLI 组解析结果里
+        var effective = EffectiveTools.Resolve("base");
+        var system = Assert.Single(effective.CliGroups, group => group.Id == "system");
+        Assert.Equal(75, system.ToolIds.Count);
+        Assert.All(manifest.Tools.Values.Where(spec => spec.Delivery == ToolExposureDelivery.HistoryAppend),
+            spec => Assert.DoesNotContain(spec.Id, system.ToolIds));
+    }
+
+    [Fact]
+    public void Exposure_ToolTableValidation_RejectsMalformedEntries() {
+        var manifestText = ReadText(Path.Combine(RepoRoot(), "resources", "tools", "tool_exposure.yaml"))
+            .ReplaceLineEndings("\n");
+
+        const string diagnoseHead = "  diagnose_error:\n    channel: cli\n    gate: [on_error, within_time_window]";
+        const string diagnoseBody = diagnoseHead
+            + "\n    summary: \"分析工具执行失败的错误信息，提供诊断和修复建议\""
+            + "\n    params: \"--errorMessage string 必填 失败的错误信息；--failedToolName string 必填 失败的工具名称；--workingDirectory string 可选 工作目录路径\"\n";
+        Assert.Contains(diagnoseBody.ReplaceLineEndings("\n"), manifestText, StringComparison.Ordinal);
+
+        // always 不可与 on_error 组合
+        AssertRejected(manifestText, diagnoseHead, "  diagnose_error:\n    channel: cli\n    gate: [always, on_error]");
+        // 未声明 within_time_window 不得写 window_seconds
+        AssertRejected(manifestText, "read: { channel: mcp, gate: [always] }",
+            "read: { channel: mcp, gate: [always], window_seconds: 10 }");
+        // window_seconds 必须正整数
+        AssertRejected(manifestText, diagnoseHead, diagnoseHead + "\n    window_seconds: 0");
+        // 门控工具必须 cli（静态面不收门控工具）
+        AssertRejected(manifestText, diagnoseHead, "  diagnose_error:\n    channel: mcp\n    gate: [on_error, within_time_window]");
+        // 门控工具必须写 summary（追加公告正文）
+        AssertRejected(manifestText, diagnoseBody,
+            "  diagnose_error:\n    channel: cli\n    gate: [on_error, within_time_window]\n    params: \"--errorMessage string 必填 失败的错误信息\"\n");
+        // 门控工具必须写 params（追加公告内联参数表）
+        AssertRejected(manifestText, diagnoseBody,
+            "  diagnose_error:\n    channel: cli\n    gate: [on_error, within_time_window]\n    summary: \"分析工具执行失败的错误信息，提供诊断和修复建议\"\n");
+        // params 必须非空
+        AssertRejected(manifestText, diagnoseBody,
+            "  diagnose_error:\n    channel: cli\n    gate: [on_error, within_time_window]\n    summary: \"分析工具执行失败的错误信息，提供诊断和修复建议\"\n    params: \" \"\n");
+        // 常驻工具不得写 summary / params
+        AssertRejected(manifestText, "read: { channel: mcp, gate: [always] }",
+            "read: { channel: mcp, gate: [always], summary: \"常驻工具不写\" }");
+        AssertRejected(manifestText, "read: { channel: mcp, gate: [always] }",
+            "read: { channel: mcp, gate: [always], params: \"--x string 必填 说明\" }");
+        // 常驻 mcp 仍只允许 mode: host
+        AssertRejected(manifestText, "get_plan_status: { channel: cli, gate: [always] }",
+            "get_plan_status: { channel: mcp, gate: [always] }");
+        // 门控工具不可被 profile override（静态面不收）
+        AssertRejected(manifestText, "overrides: {}", "overrides: {diagnose_error: cli}");
+        // 逐工具表缺一个工具 = 覆盖不完整
+        AssertRejected(manifestText, "  read: { channel: mcp, gate: [always] }\n", "");
+        // 未知工具 id
+        AssertRejected(manifestText, "  read: { channel: mcp, gate: [always] }",
+            "  read: { channel: mcp, gate: [always] }\n  no_such_tool: { channel: cli, gate: [always] }");
+        // 动态工具只能走 cli 通道（永不进 tools 字段）
+        AssertRejected(manifestText, "  slash_call:\n    channel: cli", "  slash_call:\n    channel: mcp");
+        // 动态工具必须写 params（公告内联参数表）
+        AssertRejected(manifestText,
+            "    params: \"--command string 必填 斜杠命令名（如 compact，可带前导斜杠）；--arguments string 可选 命令参数原文\"\n",
+            "");
+        // 动态工具必须是条件门控，不能 always
+        AssertRejected(manifestText, "    gate: [on_ai_slash_enabled]", "    gate: [always]");
+        // 旧 schema_version 必须被拒绝
+        AssertRejected(manifestText, "schema_version: 3", "schema_version: 2");
+        AssertRejected(manifestText, "schema_version: 3", "schema_version: 1");
+    }
+
+    private static void AssertRejected(string text, string oldValue, string newValue) {
+        Assert.Throws<InvalidOperationException>(() =>
+            ToolExposureManifest.Parse(ReplaceOrThrow(text, oldValue, newValue), "<inline>"));
+    }
+
+    private static string ReplaceOrThrow(string text, string oldValue, string newValue) {
+        Assert.Contains(oldValue, text, StringComparison.Ordinal);
+        return text.Replace(oldValue, newValue, StringComparison.Ordinal);
+    }
+
     private static string MinimalManifest(string overrides) => """
-        schema_version: 1
+        schema_version: 3
         tiers:
           primary:
             exposure: mcp

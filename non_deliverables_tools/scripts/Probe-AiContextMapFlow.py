@@ -83,6 +83,7 @@ class MockState:
         self.recall_root_issued = False
         self.recall_read_issued = False
         self.turn_count = 0
+        self.micro_files: list[str] = []
 
     def add(self, record: dict) -> None:
         with self.lock:
@@ -124,12 +125,12 @@ def classify(body: dict) -> str:
         return "map_chunk"
     if "CTX_MAP_REDUCE" in users:
         return "map_reduce"
+    if "你的任务是生成一份「上下文交接文档」" in users:
+        return "handoff"
     if "你的任务是创建迄今为止对话的详细摘要" in users:
         return "compact"
     if BETA in users or ALPHA in users:
         return "turn"
-    if "上下文交接文档" in users and "## 1. 当前目标" in users:
-        return "handoff"
     if "[上下文交接文档]" in full and "## 1. 当前目标" in full:
         return "handoff_window"
     return "turn"
@@ -224,6 +225,9 @@ def make_handler(state: MockState):
                 "has_handoff_doc": "上下文交接文档" in full,
                 "has_tool_msg": has_tool_msg,
                 "tool_contains_alpha": ALPHA in tool_text,
+                "tool_contains_cleared": "[Old tool result content cleared]" in tool_text,
+                "micro_has_old": "MICRO-TOKEN-0" in tool_text,
+                "micro_has_recent": all(f"MICRO-TOKEN-{i}" in tool_text for i in range(1, 6)),
                 "tool_text_preview": tool_text[:500],
                 "roles": [m.get("role") for m in msgs],
             }
@@ -232,7 +236,13 @@ def make_handler(state: MockState):
             tool_call: tuple[str, str, dict] | None = None
             text = "ok"
             prompt_tokens = 100
-            if kind == "map_chunk":
+            if state.arm == MODE_CLAUDE_ARM and ALPHA in users:
+                tool_msg_count = sum(1 for m in msgs if m.get("role") == "tool")
+                if tool_msg_count < len(state.micro_files):
+                    tool_call = (f"call_micro_{tool_msg_count}", "read",
+                                 {"file_path": state.micro_files[tool_msg_count]})
+                    text = ""
+            elif kind == "map_chunk":
                 text = MAP_CHUNK_SUMMARY
             elif kind == "map_reduce":
                 text = HANDOFF_DOC
@@ -244,7 +254,7 @@ def make_handler(state: MockState):
                 text = "ok"
             elif has_tool_msg:
                 child_match = re.search(r"map-\d{2}-[0-9a-f]{8}", tool_text)
-                if state.arm in ("map-on", "map-ai") and STAGE == "p3" and child_match and not state.recall_read_issued:
+                if state.arm in ("map-on", "map-ai", "mode-map") and STAGE == "p3" and child_match and not state.recall_read_issued:
                     with state.lock:
                         state.recall_read_issued = True
                     tool_call = ("call_recall_read", TOOL_MARKER_RECALL,
@@ -258,8 +268,8 @@ def make_handler(state: MockState):
                     turn_no = state.turn_count
                 is_first = ALPHA in users
                 is_second = BETA in users
-                ai_arms = state.arm in ("ai-shadow", "ai-on", "map-ai")
-                map_auto_arms = state.arm in ("map-off", "map-shadow", "map-on", "map-ablation")
+                ai_arms = state.arm in ("ai-shadow", "ai-on", "map-ai", "mode-map")
+                map_auto_arms = state.arm in ("map-off", "map-shadow", "map-on", "map-ablation", MODE_HANDOFF_ARM)
                 if ai_arms and is_first:
                     with state.lock:
                         issue = not state.slash_issued
@@ -268,7 +278,7 @@ def make_handler(state: MockState):
                     if issue:
                         tool_call = ("call_slash_1", TOOL_MARKER_SLASH, {"command": "compact"})
                         text = ""
-                elif state.arm in ("map-on", "map-ai") and STAGE == "p3" and is_second and pointer_root and not state.recall_root_issued:
+                elif state.arm in ("map-on", "map-ai", "mode-map") and STAGE == "p3" and is_second and pointer_root and not state.recall_root_issued:
                     with state.lock:
                         state.recall_root_issued = True
                     tool_call = ("call_recall_root", TOOL_MARKER_RECALL, {"map_id": pointer_root})
@@ -342,15 +352,30 @@ ARM_FLAGS: dict[str, dict[str, str]] = {
     "map-ablation": {"JCC_AI_SLASH_INVOKE": "1", "JCC_AI_SLASH_INVOKE_SHADOW": "0",
                      "JCC_CONTEXT_MAP_FOLD": "1", "JCC_CONTEXT_MAP_FOLD_SHADOW": "0", "JCC_CONTEXT_MAP_RETRIEVAL": "0",
                      "JCC_PARAM_CONTEXT_MAP_FOLD_CHUNK_TOKEN_BUDGET": "30", "JCC_PARAM_CONTEXT_HANDOFF_RECENT_MESSAGES_TO_KEEP": "0"},
+    # 用户配置入口（/compaction）真实配置，不设任何 JCC_AI_SLASH / JCC_CONTEXT_MAP / JCC_CONTEXT_HANDOFF 环境变量。
+    "mode-map": {"JCC_PARAM_CONTEXT_MAP_FOLD_CHUNK_TOKEN_BUDGET": "30",
+                 "JCC_PARAM_CONTEXT_HANDOFF_RECENT_MESSAGES_TO_KEEP": "0"},
+    "mode-handoff": {"JCC_PARAM_CONTEXT_HANDOFF_RECENT_MESSAGES_TO_KEEP": "0"},
+    # 默认压缩策略（不写 compactionMode，验证默认即 claude-code：6 次 read 后旧工具结果被微压缩清理）
+    "mode-claude": {},
+}
+MODE_MAP_ARM = "mode-map"
+MODE_HANDOFF_ARM = "mode-handoff"
+MODE_CLAUDE_ARM = "mode-claude"
+USER_SETTING_ARMS: dict[str, dict[str, object]] = {
+    "mode-map": {"compactionMode": "map-reduce", "compactionModelProactive": True},
+    "mode-handoff": {"compactionMode": "handoff"},
 }
 
 
-def write_settings(appdata: Path, port: int) -> None:
+def write_settings(appdata: Path, port: int, arm: str = "") -> None:
+    current: dict[str, object] = {"profile": "openai"}
+    current.update(USER_SETTING_ARMS.get(arm, {}))
     settings = {
         "vendor": {"openai": {"provider": "openai", "protocol": "openai-compatible", "model": MODEL,
-                              "endpoint": f"http://127.0.0.1:{port}", "apiKeyEnvVar": "OPENAI_API_KEY",
-                              "models": [], "modelsEndpoint": "models"}},
-        "current": {"profile": "openai"}, "autoFetchModels": False, "autoDreamEnabled": False, "autoMemoryEnabled": False,
+                             "endpoint": f"http://127.0.0.1:{port}", "apiKeyEnvVar": "OPENAI_API_KEY",
+                             "models": [], "modelsEndpoint": "models"}},
+        "current": current, "autoFetchModels": False, "autoDreamEnabled": False, "autoMemoryEnabled": False,
     }
     appdata.mkdir(parents=True, exist_ok=True)
     (appdata / "settings.json").write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -364,7 +389,7 @@ def run_arm(arm: str) -> dict:
     appdata = workdir / "appdata"
     state = MockState(arm)
     port = pick_free_port()
-    write_settings(appdata, port)
+    write_settings(appdata, port, arm)
     server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(state))
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
@@ -414,13 +439,22 @@ def run_arm(arm: str) -> dict:
             time.sleep(0.1)
         return False
 
-    filler = "上下文验证材料。" * 24 if arm.startswith("map-") else ""
+    is_map_arm = arm.startswith("map-") or arm == MODE_MAP_ARM
+    is_handoff_arm = arm == MODE_HANDOFF_ARM
+    if arm == MODE_CLAUDE_ARM:
+        state.micro_files = []
+        for i in range(6):
+            path = workdir / f"micro-{i}.txt"
+            path.write_text(f"MICRO-TOKEN-{i} microcompact verification payload", encoding="utf-8")
+            state.micro_files.append(str(path))
+    filler = "上下文验证材料。" * 24 if (is_map_arm or is_handoff_arm) else ""
     first_label = f"{ALPHA} {filler} 请开始 DSG084 探针" if arm != "legacy" else "hello 请回复 ok"
     send(first_label)
     wait_results(1, 90)
 
-    if arm.startswith("map-"):
-        ledger_map = workdir / ".xxx" / "logs" / "context-map" / "ledger.jsonl"
+    if is_map_arm or is_handoff_arm:
+        ledger_rel = ("context-handoff" if is_handoff_arm else "context-map") + "/ledger.jsonl"
+        ledger_map = workdir / ".xxx" / "logs" / ledger_rel
         end = time.monotonic() + 30
         while time.monotonic() < end:
             if ledger_map.exists() and ledger_map.stat().st_size > 0:
@@ -483,8 +517,8 @@ def run_arm(arm: str) -> dict:
 
     ledger_text = ""
     for rel in files:
-        if ".xxx/logs/ai-slash/ledger.jsonl" in rel or ".xxx/logs/context-map/ledger.jsonl" in rel:
-            candidate = (appdata / ".." / rel) if not rel.startswith("appdata/") else None
+        if (".xxx/logs/ai-slash/ledger.jsonl" in rel or ".xxx/logs/context-map/ledger.jsonl" in rel
+                or ".xxx/logs/context-handoff/ledger.jsonl" in rel):
             ledger_text += (workdir / rel).read_text(encoding="utf-8", errors="replace") if (workdir / rel).exists() else ""
     tool_results = "\n".join(r["tool_text_preview"] for r in reqs if r.get("has_tool_msg"))
     checks: dict[str, bool] = {}
@@ -532,7 +566,31 @@ def run_arm(arm: str) -> dict:
         checks["ledger_shadow_recorded"] = "shadow_recorded" in ledger_text
         checks["map_index_files_exist"] = any(f.startswith("appdata/notebook/") and f.endswith("index.json") for f in files)
         checks["second_turn_has_compact_summary"] = any(r.get("has_beta") and r.get("has_compact_summary") for r in reqs)
-    elif arm in ("map-on", "map-ablation", "map-ai"):
+    elif arm == MODE_CLAUDE_ARM:
+        tools = first_turn["tools"] if first_turn else []
+        checks["first_tools_are_four_base"] = sorted(tools) == ["bash", "edit", "read", "write"]
+        checks["micro_compaction_cleared_old_tool"] = any(
+            r.get("tool_contains_cleared") and not r.get("micro_has_old") and r.get("micro_has_recent")
+            for r in reqs)
+        checks["micro_compaction_kept_five_recent"] = any(r.get("micro_has_recent") for r in reqs)
+        checks["no_compaction_requests"] = (kinds.get("compact", 0) == 0 and kinds.get("map_chunk", 0) == 0
+                                            and kinds.get("map_reduce", 0) == 0 and kinds.get("handoff", 0) == 0)
+        checks["no_slash_call"] = "slash_call" not in tools
+        checks["no_recall_map"] = "recall_map" not in tools
+    elif arm == MODE_HANDOFF_ARM:
+        tools = first_turn["tools"] if first_turn else []
+        checks["handoff_request_ran"] = kinds.get("handoff", 0) >= 1
+        checks["no_map_requests"] = kinds.get("map_chunk", 0) == 0 and kinds.get("map_reduce", 0) == 0
+        checks["no_legacy_compact_request"] = kinds.get("compact", 0) == 0
+        checks["diag_window_switched"] = any("window_switched" in d for d in diag)
+        checks["ledger_window_switched"] = "window_switched" in ledger_text
+        checks["second_turn_has_handoff_doc"] = any(r.get("has_beta") and r.get("has_handoff_doc") for r in reqs)
+        checks["second_turn_alpha_removed"] = any(r.get("has_beta") and not r.get("has_alpha") for r in reqs)
+        checks["no_slash_call"] = "slash_call" not in tools
+        checks["no_recall_map"] = not any("recall_map" in (r.get("tools") or []) for r in reqs)
+        checks["no_map_ledger"] = not any(".xxx/logs/context-map" in f for f in files)
+        checks["state_active_with_archive"] = any("state=ActiveWithArchive" in d for d in diag)
+    elif arm in ("map-on", "map-ablation", "map-ai", MODE_MAP_ARM):
         tools = first_turn["tools"] if first_turn else []
         checks["map_chunks_ran"] = kinds.get("map_chunk", 0) >= 1
         checks["map_reduce_ran"] = kinds.get("map_reduce", 0) >= 1
@@ -542,7 +600,7 @@ def run_arm(arm: str) -> dict:
         checks["map_index_files_exist"] = any(f.startswith("appdata/notebook/") and f.endswith("index.json") for f in files)
         checks["second_turn_has_handoff_doc"] = any(r.get("has_beta") and r.get("has_handoff_doc") for r in reqs)
         checks["second_turn_alpha_removed"] = any(r.get("has_beta") and not r.get("has_alpha") for r in reqs)
-        if arm in ("map-ai", "map-on", "map-ablation"):
+        if arm in ("map-ai", "map-on", "map-ablation", MODE_MAP_ARM):
             checks["slash_call_visible"] = "slash_call" in tools
             checks["only_one_extra_tool"] = len(tools) == 5
         else:
@@ -554,7 +612,7 @@ def run_arm(arm: str) -> dict:
         else:
             checks["pointer_in_window"] = any(r.get("has_beta") and r.get("has_pointer") for r in reqs)
             checks["pointer_diag"] = any("pointer=True" in d for d in diag)
-        if arm in ("map-on", "map-ai"):
+        if arm in ("map-on", "map-ai", MODE_MAP_ARM):
             checks["map_chunks_ge_2"] = kinds.get("map_chunk", 0) >= 2
             if STAGE == "p3":
                 checks["recall_map_discovered_after_pointer"] = any("recall_map" in (r.get("tools") or []) and r.get("has_pointer") for r in reqs)

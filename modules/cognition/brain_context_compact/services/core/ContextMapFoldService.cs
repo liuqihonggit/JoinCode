@@ -15,12 +15,11 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
     private readonly ContextMapFoldOptions _options;
     private readonly SessionChunkPartitioner _partitioner;
     private readonly IContextHandoffWindowSwitcher _windowSwitcher;
-    private readonly ContextMapFoldMode _mode;
     private readonly ContextMapLedger _ledger;
     private readonly ILogger<ContextMapFoldService>? _logger;
 
     /// <inheritdoc />
-    public ContextMapFoldMode Mode => _mode;
+    public ContextMapFoldMode Mode => JccAiContextMapMode.MapFoldMode;
 
     /// <summary>初始化 MapReduce 上下文折叠服务。</summary>
     /// <param name="microcompactService">token 估算服务。</param>
@@ -48,7 +47,6 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
         _options = options ?? ContextMapFoldOptions.FromCatalog();
         _windowSwitcher = windowSwitcher ?? new ContextHandoffWindowSwitcher(microcompactService);
         _partitioner = new SessionChunkPartitioner(microcompactService);
-        _mode = JccAiContextMapMode.MapFoldMode;
         _ledger = new ContextMapLedger(fileSystem);
         _logger = logger;
     }
@@ -59,17 +57,18 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
         CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(request);
         var machine = new ContextMapFoldStateMachine();
-        if (_mode == ContextMapFoldMode.Legacy) {
+        var mode = Mode;
+        if (mode == ContextMapFoldMode.Legacy) {
             machine.TryTransitionTo(ContextMapFoldState.LegacyCompacted);
             return new ContextMapFoldOutcome { FallbackReason = "legacy" };
         }
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var run = new FoldRun("map-root-" + Guid.NewGuid().ToString("N")[..8], _mode.ToString());
+        var run = new FoldRun("map-root-" + Guid.NewGuid().ToString("N")[..8], mode.ToString());
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(Math.Max(1, _options.WriteTimeoutMs));
         try {
-            return await ExecuteCoreAsync(request, machine, run, sw, timeoutCts.Token, cancellationToken).ConfigureAwait(false);
+            return await ExecuteCoreAsync(request, machine, run, sw, mode, timeoutCts.Token, cancellationToken).ConfigureAwait(false);
         } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
             return await FallbackAsync(machine, request, "write_timeout", run, sw).ConfigureAwait(false);
         } catch (Exception ex) {
@@ -83,6 +82,7 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
         ContextMapFoldStateMachine machine,
         FoldRun run,
         System.Diagnostics.Stopwatch sw,
+        ContextMapFoldMode mode,
         CancellationToken timeoutToken,
         CancellationToken cancellationToken) {
         if (request.Messages.Count == 0)
@@ -106,9 +106,9 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
         var rootNode = BuildRootNode(request, run.RootId, reduceDocument, reduceTokens, plan.ArchivedMessages.Count, nodes);
         await _indexStore.SaveSessionIndexAsync(request.SessionId, rootNode, nodes, timeoutToken).ConfigureAwait(false);
         await _ledger.SaveDocumentAsync(request.SessionId, reduceDocument, CancellationToken.None).ConfigureAwait(false);
-        if (_mode == ContextMapFoldMode.Shadow)
+        if (mode == ContextMapFoldMode.Shadow)
             return await CompleteShadowAsync(request, machine, run, sw, nodes.Count).ConfigureAwait(false);
-        return await CompleteSwitchAsync(request, plan, machine, run, sw, reduceDocument, nodes.Count, timeoutToken, cancellationToken).ConfigureAwait(false);
+        return await CompleteSwitchAsync(request, plan, machine, run, sw, mode, reduceDocument, nodes.Count, timeoutToken, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<ContextMapFoldOutcome> CompleteShadowAsync(
@@ -136,16 +136,17 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
         ContextMapFoldStateMachine machine,
         FoldRun run,
         System.Diagnostics.Stopwatch sw,
+        ContextMapFoldMode mode,
         string reduceDocument,
         int chunkCount,
         CancellationToken timeoutToken,
         CancellationToken cancellationToken) {
-        var pointer = _mode == ContextMapFoldMode.MapFold
+        var pointer = mode == ContextMapFoldMode.MapFold
             ? $"[context-map: root={run.RootId} — use recall_map(map_id=\"{run.RootId}\") to drill down; archivedMessages={plan.ArchivedMessages.Count}]"
             : null;
         await _chatService.SwitchMapFoldWindowAsync(reduceDocument, pointer, plan.PreservedMessages, timeoutToken).ConfigureAwait(false);
         machine.TryTransitionTo(ContextMapFoldState.Switched);
-        var finalState = _mode == ContextMapFoldMode.MapFold
+        var finalState = mode == ContextMapFoldMode.MapFold
             ? ContextMapFoldState.ActiveWithMap
             : ContextMapFoldState.ActiveNoMap;
         machine.TryTransitionTo(finalState);

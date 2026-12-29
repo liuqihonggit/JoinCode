@@ -54,6 +54,8 @@ public sealed class CompactCommand : ChatCommandBase {
         try {
             var mapFoldResult = await TryMapFoldAsync(context, messageCount, originalTokens, renderSummary: true).ConfigureAwait(false);
             if (mapFoldResult is not null) return mapFoldResult;
+            var handoffResult = await TryHandoffAsync(context, messageCount, originalTokens, renderSummary: true).ConfigureAwait(false);
+            if (handoffResult is not null) return handoffResult;
             for (var attempt = 0; attempt < maxPtRetries; attempt++) {
                 try {
                     var result = await TryCompactAndReportAsync(history, context, customInstructions, messageCount, originalTokens, renderSummary: true).ConfigureAwait(false);
@@ -112,6 +114,40 @@ public sealed class CompactCommand : ChatCommandBase {
             return ChatCommandResult.ContinueWith(data);
         } catch (Exception ex) {
             HandleError("map 压缩", ex);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 手动 /compact 与 AI 排队的 /compact 共用 Handoff 入口（摘要 + 硬切窗口）；未开启/失败返回 null 继续单次摘要。
+    /// </summary>
+    private static async Task<ChatCommandResult?> TryHandoffAsync(
+        ChatCommandContext context, int messageCount, int originalTokens, bool renderSummary) {
+        var handoff = context.Services?.GetService(typeof(IContextHandoffService)) as IContextHandoffService;
+        if (handoff is null || handoff.Mode == ContextHandoffMode.Legacy) return null;
+        var contextManager = context.Services?.GetService(typeof(IChatContextManager)) as IChatContextManager;
+        if (contextManager is null) return null;
+        try {
+            var fullHistory = await contextManager.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);
+            var outcome = await handoff.ExecuteAsync(new ContextHandoffRequest {
+                SessionId = context.SessionId,
+                TriggerTokens = originalTokens,
+                ContextWindowTokens = 0,
+                Trigger = CompactTrigger.Manual,
+                Messages = fullHistory,
+            }, context.CancellationToken).ConfigureAwait(false);
+            if (!outcome.WindowSwitched) return null;
+
+            var data = new CompactSummaryData {
+                MessagesSummarized = outcome.MessagesRemoved > 0 ? outcome.MessagesRemoved : messageCount,
+                Direction = CompactDirection.UpTo,
+                OriginalTokens = originalTokens,
+                CompressedTokens = outcome.PostCompactTokens,
+            };
+            if (renderSummary) TerminalHelper.WriteLine(new CompactSummaryRenderer().Render(data));
+            return ChatCommandResult.ContinueWith(data);
+        } catch (Exception ex) {
+            HandleError("handoff 压缩", ex);
             return null;
         }
     }

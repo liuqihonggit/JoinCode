@@ -2,7 +2,7 @@
 
 <!-- TASK-STATUS
 status: in_progress
-evidence: P0–P3 已实现并分段提交（7ecd1179d / 79750c036 / 3cd50cb42 / 054c262b3）；构建 0 错 0 警告；18 项上下文/斜杠单测与 4 项 recall_map 单测通过；8 个真机探针臂全绿（map-on/map-ai 17 项检查，slash schema 598 字符 ≤600）；P4 指标脚本与 18 项合成自测通过并接 CI；四臂 30 任务真实实验因本机模型凭据 401 阻塞
+evidence: P0–P3 已实现并分段提交（7ecd1179d / 79750c036 / 3cd50cb42 / 054c262b3）；新增 /compaction 用户压缩模式入口（默认 claude-code；mode 三策略 + model on/off 持久化）；真机命令输出与 settings.yml 写回验证通过；9 个探针臂全绿（含 mode-map 用户配置臂）；P4 指标脚本与 18 项合成自测通过并接 CI；四臂 30 任务真实实验因本机模型凭据 401 阻塞
 updated: 2026-12-29
 -->
 
@@ -44,6 +44,13 @@ updated: 2026-12-29
 - `map-ai`：AI `slash_call compact` → 回合末执行 → MapReduce 切窗 + 检索，三入口共享同一台账结构。
 - `slash_call` schema 598 字符（≤600 预算），首轮仅新增 1 个工具；97 个斜杠命令零逐条进入首轮 tools。
 - 反事实/静态门禁：`python non_deliverables_tools/scripts/Verify-AiSlashMapWiring.py` 输出 `[OK]`；`Verify-SlashCommandPolicies.py` 97 命令/103 参数通过；`Verify-ToolSurface.py`、`Verify-FeatureFlagCatalog.py`、`Verify-JccaRegulation.py`、`Verify-DocMetadata.py` 通过。
+
+## 3.1 用户压缩模式入口（/compaction，默认 Claude Code）
+
+- 日常配置入口由环境变量实验开关收敛为 `/compaction [status|mode <claude-code|map-reduce|handoff>|model <on|off>]`（别名 `/compact-mode`），持久化 `current.compactionMode` 与 `current.compactionModelProactive`。
+- 策略三选一：`claude-code`（默认：ChatContextManager 每轮请求前微压缩旧工具结果保留最近 5 个 + 阈值单次结构化摘要）、`map-reduce`（DSG084 分块摘要 + map 索引 + recall_map）、`handoff`（DSG082 摘要 + 硬切窗口 + 档案检索）；`model on|off` 是正交触发器，开启后模型看到 `slash_call` 可主动触发 `/compact`，手动/AI 压缩按当前策略路由（CompactCommand 已接 MapFold + Handoff）。
+- 环境变量实验开关（`ContextMapFold` / `ContextHandoff` / `AiSlashInvoke`）仍作为 DSG082/DSG084 探针与 AB 覆盖优先于用户配置；无环境覆盖时走用户配置，默认 `claude-code`。
+- 验证：`CompactionCommandTests` 14/14、`CompactionModeTests` 11/11（含请求级微压缩开关验证）、`CompactCommandCompactionModeTests` 1/1；真机 stream-json 会话发送 `/compaction` 输出默认 `claude-code` / 模型主动压缩关闭，发送 `mode map-reduce` + `model on` 后 `settings.yml` 写回 `compactionMode: map-reduce`、`compactionModelProactive: true`；新增 `mode-map` 探针臂不设任何 `JCC_AI_SLASH`/`JCC_CONTEXT_MAP` 环境变量，17 项检查通过（AI 主动 compact → MapReduce 切窗 → 指针 → recall_map 读回原文）。
 
 ## 4. P4 指标脚本与阻塞
 

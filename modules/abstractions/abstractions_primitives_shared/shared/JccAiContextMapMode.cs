@@ -20,31 +20,46 @@ public enum ContextMapFoldMode {
 /// 消费点只问本类，不各自组合环境变量。</para>
 /// </summary>
 public static class JccAiContextMapMode {
-    /// <summary>AI 主动斜杠总开关是否开启。</summary>
-    public static bool AiSlashEnabled => FeatureFlagCatalog.GetBool(JccFeatureFlag.AiSlashInvoke);
+    /// <summary>环境变量 AI 主动斜杠实验开关（DSG084 探针使用；不读用户配置）。</summary>
+    public static bool EnvAiSlashEnabled => FeatureFlagCatalog.GetBool(JccFeatureFlag.AiSlashInvoke);
 
-    /// <summary>AI 主动斜杠影子模式（总开关开且子开关开时为 true）。</summary>
-    public static bool AiSlashShadow => AiSlashEnabled && FeatureFlagCatalog.GetBool(JccFeatureFlag.AiSlashInvokeShadow);
+    /// <summary>AI 主动斜杠总开关是否开启（环境实验开关或用户 /compaction model on）。</summary>
+    public static bool AiSlashEnabled => EnvAiSlashEnabled || JccCompactionRuntime.ModelProactive;
 
-    /// <summary>是否允许 AI 通过通用入口触发 compact（总开关与白名单子开关同时开）。</summary>
+    /// <summary>AI 主动斜杠影子模式（仅环境实验臂生效；用户开启模型主动压缩时直接正式执行）。</summary>
+    public static bool AiSlashShadow =>
+        EnvAiSlashEnabled && FeatureFlagCatalog.GetBool(JccFeatureFlag.AiSlashInvokeShadow);
+
+    /// <summary>是否允许 AI 通过通用入口触发 compact（总开关开且白名单允许）。</summary>
     public static bool AiSlashCompactAllowed =>
-        AiSlashEnabled && FeatureFlagCatalog.GetBool(JccFeatureFlag.AiSlashInvokeCompact);
+        AiSlashEnabled
+        && (JccCompactionRuntime.ModelProactive || FeatureFlagCatalog.GetBool(JccFeatureFlag.AiSlashInvokeCompact));
 
-    /// <summary>MapReduce 折叠总开关是否开启。</summary>
-    public static bool MapFoldEnabled => FeatureFlagCatalog.GetBool(JccFeatureFlag.ContextMapFold);
+    /// <summary>环境变量 MapReduce 折叠实验开关（DSG084 探针使用；不读用户配置）。</summary>
+    public static bool EnvMapFoldEnabled => FeatureFlagCatalog.GetBool(JccFeatureFlag.ContextMapFold);
 
-    /// <summary>MapReduce 影子模式（总开关开且子开关开时为 true）。</summary>
-    public static bool MapFoldShadow => MapFoldEnabled && FeatureFlagCatalog.GetBool(JccFeatureFlag.ContextMapFoldShadow);
+    /// <summary>MapReduce 折叠总开关是否开启（环境实验开关或用户 /compaction mode map-reduce）。</summary>
+    public static bool MapFoldEnabled => EnvMapFoldEnabled || JccCompactionRuntime.Strategy == CompactionStrategy.MapReduce;
 
-    /// <summary>上下文地图按需检索是否启用（总开关与子开关同时开）。</summary>
-    public static bool Retrieval => MapFoldEnabled && FeatureFlagCatalog.GetBool(JccFeatureFlag.ContextMapRetrieval);
+    /// <summary>MapReduce 影子模式（仅环境实验臂；用户选择 map-reduce 时正式切窗）。</summary>
+    public static bool MapFoldShadow =>
+        EnvMapFoldEnabled && FeatureFlagCatalog.GetBool(JccFeatureFlag.ContextMapFoldShadow);
 
-    /// <summary>当前 MapReduce 模式（总开关关闭恒为 Legacy）。</summary>
+    /// <summary>上下文地图按需检索是否启用（环境实验臂按子开关；用户 map-reduce 模式默认开启）。</summary>
+    public static bool Retrieval => EnvMapFoldEnabled
+        ? FeatureFlagCatalog.GetBool(JccFeatureFlag.ContextMapRetrieval)
+        : JccCompactionRuntime.Strategy == CompactionStrategy.MapReduce;
+
+    /// <summary>当前 MapReduce 模式（环境实验臂优先；用户 map-reduce 为正式 C 臂；否则 Legacy）。</summary>
     public static ContextMapFoldMode MapFoldMode {
         get {
-            if (!MapFoldEnabled) return ContextMapFoldMode.Legacy;
-            if (MapFoldShadow) return ContextMapFoldMode.Shadow;
-            return Retrieval ? ContextMapFoldMode.MapFold : ContextMapFoldMode.MapFoldNoRetrieval;
+            if (EnvMapFoldEnabled) {
+                if (MapFoldShadow) return ContextMapFoldMode.Shadow;
+                return Retrieval ? ContextMapFoldMode.MapFold : ContextMapFoldMode.MapFoldNoRetrieval;
+            }
+            return JccCompactionRuntime.Strategy == CompactionStrategy.MapReduce
+                ? ContextMapFoldMode.MapFold
+                : ContextMapFoldMode.Legacy;
         }
     }
 }

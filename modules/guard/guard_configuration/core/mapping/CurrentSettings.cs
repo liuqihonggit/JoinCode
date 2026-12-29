@@ -54,6 +54,20 @@ public sealed partial class CurrentSettings {
     public bool? AutoCompactEnabled { get; init; }
 
     /// <summary>
+    /// 用户压缩策略 — claude-code（默认）/ map-reduce / handoff；由 /compaction mode 写入。
+    /// </summary>
+    [JsonPropertyName("compactionMode")]
+    [SettingsProperty(SettingsMergeStrategy.Override)]
+    public string? CompactionMode { get; init; }
+
+    /// <summary>
+    /// 允许模型主动触发压缩 — 由 /compaction model on|off 写入（与策略正交）。
+    /// </summary>
+    [JsonPropertyName("compactionModelProactive")]
+    [SettingsProperty(SettingsMergeStrategy.Override)]
+    public bool? CompactionModelProactive { get; init; }
+
+    /// <summary>
     /// 文件检查点 — 对齐 ConfigKeys.FileCheckpointingEnabled
     /// </summary>
     [JsonPropertyName("fileCheckpointingEnabled")]

@@ -10,7 +10,6 @@ public sealed partial class AutoCompactService : ServiceEntity, ICompactService 
     private readonly MiddlewarePipeline<CompactContext> _compactPipeline;
     private readonly CompactThresholds _thresholds;
     private readonly IMicrocompactService _microcompactService;
-    private readonly ContextHandoffMode _handoffMode;
     private readonly int _handoffTriggerPercent;
     private int _consecutiveFailures;
     private bool _softCompactNoticed;
@@ -31,7 +30,6 @@ public sealed partial class AutoCompactService : ServiceEntity, ICompactService 
         _thresholds = thresholds?.Value ?? CompactThresholds.Default;
         _microcompactService = microcompactService;
         _autoCompactEnabled = workflowConfig?.AutoCompactEnabled ?? true;
-        _handoffMode = JccContextHandoffMode.Mode;
         _handoffTriggerPercent = ContextHandoffOptions.FromCatalog().TriggerPercent;
     }
 
@@ -164,7 +162,8 @@ public sealed partial class AutoCompactService : ServiceEntity, ICompactService 
             return false;
         }
 
-        if (_handoffMode != ContextHandoffMode.Legacy) {
+        // 硬切窗口策略（handoff / map-reduce）统一按 TriggerPercent 触发；默认 Claude Code 保持原硬阈值。
+        if (JccAiContextMapMode.MapFoldEnabled || JccContextHandoffMode.Mode != ContextHandoffMode.Legacy) {
             var percent = Math.Clamp(_handoffTriggerPercent, 1, 100);
             var handoffThreshold = (int)(contextWindowTokens * (long)percent / 100);
             return currentTokenCount >= handoffThreshold;

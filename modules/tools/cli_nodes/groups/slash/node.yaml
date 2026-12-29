@@ -2,11 +2,11 @@
 id: slash
 tier: secondary
 name: jcc-tool-slash
-summary: "斜杠命令节点 — 97 个命令，15 个分类；配置顾问模型; 查看和管理代理; 长期助手模式"
+summary: "斜杠命令节点 — 98 个命令，15 个分类；配置顾问模型; 查看和管理代理; 长期助手模式"
 category: slash
 exe: jcc-tool-slash.exe
 tags: [Agent, Auth, Bridge, Code, Config, Info, Law, Model]
-tool_count: 97
+tool_count: 98
 local_tool_count: 4
 parameters: []
 tools:
@@ -66,6 +66,10 @@ tools:
     mode: host
     description: "压缩对话上下文以节省 Token，可选自定义摘要指令"
     aliases: [comp]
+  - id: compaction
+    mode: host
+    description: "查看或切换上下文压缩策略（默认 claude-code：多轮微压缩+摘要）与模型主动压缩"
+    aliases: [compact-mode]
   - id: config
     mode: host
     description: "管理配置设置"

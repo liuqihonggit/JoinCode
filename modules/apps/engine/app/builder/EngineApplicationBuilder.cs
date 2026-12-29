@@ -274,6 +274,7 @@ public sealed class EngineApplicationBuilder {
         var config = await loader.LoadConfigAsync(fs, flagSettingsSource: options.Settings).ConfigureAwait(false);
 
         config = await new Core.Configuration.SettingsMapper(registry).ApplyEnvOverridesAsync(config).ConfigureAwait(false);
+        ApplyCompactionRuntime(config);
 
         if (options.IsPipeMode)
             config = config with { PipeEndpoint = new PipeTransportConfig { PipeName = options.PipeName ?? throw new InvalidOperationException("PipeName required in pipe mode") } };
@@ -335,10 +336,22 @@ public sealed class EngineApplicationBuilder {
             MemoryAutoRecallEnabled = settings.Current?.MemoryAutoRecallEnabled ?? true,
             AutoCompactEnabled = settings.Current?.AutoCompactEnabled ?? true,
             FileCheckpointingEnabled = settings.Current?.FileCheckpointingEnabled ?? true,
+            CompactionMode = JoinCode.Abstractions.Configuration.FeatureFlags.JccCompactionRuntime.NormalizeStrategyValue(settings.Current?.CompactionMode),
+            CompactionModelProactive = settings.Current?.CompactionModelProactive ?? false,
         };
         Core.Configuration.SettingsMapper.InjectEnvFromSettings(settings);
+        ApplyCompactionRuntime(config);
         if (settings.Current?.DebugLog == true) Diag.EnableDebugLog();
         return config;
+    }
+
+    /// <summary>把启动配置里的用户压缩策略写入运行期单例（/compaction 与压缩路由共用）。</summary>
+    private static void ApplyCompactionRuntime(WorkflowConfig config) {
+        var normalized = JoinCode.Abstractions.Configuration.FeatureFlags.JccCompactionRuntime.NormalizeStrategyValue(config.CompactionMode);
+        if (JoinCode.Abstractions.Configuration.FeatureFlags.JccCompactionRuntime.TryParseStrategy(normalized, out var strategy)) {
+            JoinCode.Abstractions.Configuration.FeatureFlags.JccCompactionRuntime.SetStrategy(strategy);
+        }
+        JoinCode.Abstractions.Configuration.FeatureFlags.JccCompactionRuntime.SetModelProactive(config.CompactionModelProactive);
     }
 
     private static async Task<HubConfigDefaultResponse?> TryFetchHubConfigDefaultAsync() {
@@ -612,6 +625,8 @@ public sealed class EngineApplicationBuilder {
                 MemoryAutoRecallEnabled = existingSettings?.Current?.MemoryAutoRecallEnabled ?? true,
                 AutoCompactEnabled = existingSettings?.Current?.AutoCompactEnabled ?? true,
                 FileCheckpointingEnabled = existingSettings?.Current?.FileCheckpointingEnabled ?? true,
+                CompactionMode = existingSettings?.Current?.CompactionMode,
+                CompactionModelProactive = existingSettings?.Current?.CompactionModelProactive,
                 DebugLog = existingSettings?.Current?.DebugLog ?? false,
             },
             AutoFetchModels = existingSettings?.AutoFetchModels ?? true,

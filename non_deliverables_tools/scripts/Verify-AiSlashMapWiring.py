@@ -133,6 +133,22 @@ def check_wiring(problems: list[str]) -> None:
     if "recall_map" not in history:
         problems.append("MapFoldHistoryHandler 指针未包含 recall_map 引用")
 
+    # 用户压缩模式入口：/compaction 配置策略与模型主动压缩，默认 Claude Code；请求级微压缩与手动 handoff 必须接线。
+    compaction_mode = read("modules/abstractions/abstractions_primitives_shared/shared/JccCompactionMode.cs")
+    for token in ["enum CompactionStrategy", "ClaudeCode", "MapReduce", "Handoff", "JccCompactionMode"]:
+        if token not in compaction_mode:
+            problems.append(f"JccCompactionMode.cs 缺用户压缩模式解析符号: {token}")
+    compaction_cmd = read("modules/composition/slash/brain/session/CompactionCommand.cs")
+    for token in ["CompactionCommand", "ConfigKeys.CompactionMode", "ConfigKeys.CompactionModelProactive", "JccCompactionRuntime"]:
+        if token not in compaction_cmd:
+            problems.append(f"CompactionCommand.cs 缺用户配置接线: {token}")
+    context_manager = read("modules/cognition/brain_context_services/context/ChatContextManager.cs")
+    if "JccCompactionMode.IsClaudeCode" not in context_manager:
+        problems.append("ChatContextManager 未接默认 Claude Code 请求级微压缩")
+    compact_cmd = read("modules/composition/slash/brain/session/CompactCommand.cs")
+    if "IContextHandoffService" not in compact_cmd:
+        problems.append("CompactCommand.cs 未接 IContextHandoffService（手动/AI 压缩在 handoff 模式下会绕过切窗）")
+
     tool_spec_store = read("modules/cognition/brain_context_services/context/ToolSpecStore.cs")
     if "recall_map" not in tool_spec_store:
         problems.append("ToolSpecStore 未把 recall_map 登记为显式延迟工具")
@@ -181,7 +197,7 @@ def main() -> int:
         for item in problems:
             print(f"  - {item}")
         return 1
-    print("[OK] AI 斜杠与上下文地图接线一致：6 开关 / 5 参数 / 2 状态机 / 工具门控 / 活会话队列 / map 索引与指针 / 默认不可见检索")
+    print("[OK] AI 斜杠与上下文地图接线一致：6 开关 / 5 参数 / 2 状态机 / 工具门控 / 活会话队列 / map 索引与指针 / 默认不可见检索 / 用户压缩模式入口")
     return 0
 
 

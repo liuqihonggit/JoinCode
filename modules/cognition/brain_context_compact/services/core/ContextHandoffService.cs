@@ -11,12 +11,11 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
     private readonly IChatService? _chatService;
     private readonly ContextHandoffLedger _ledger;
     private readonly ContextHandoffOptions _options;
-    private readonly ContextHandoffMode _mode;
     private readonly string _runId;
     private readonly ILogger<ContextHandoffService>? _logger;
 
     /// <inheritdoc />
-    ContextHandoffMode IContextHandoffService.Mode => _mode;
+    ContextHandoffMode IContextHandoffService.Mode => JccContextHandoffMode.Mode;
 
     /// <summary>
     /// 初始化 <see cref="ContextHandoffService"/> 实例。
@@ -42,7 +41,6 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
         _windowSwitcher = windowSwitcher;
         _archiveIndexer = archiveIndexer;
         _chatService = chatService;
-        _mode = JccContextHandoffMode.Mode;
         _runId = $"{DateTime.UtcNow:yyyyMMddHHmmss}-{Environment.ProcessId}";
         _ledger = new ContextHandoffLedger(fileSystem);
         _logger = logger;
@@ -58,7 +56,8 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var handoffId = Guid.NewGuid().ToString("N")[..12];
 
-        if (_mode == ContextHandoffMode.Legacy) {
+        var mode = JccContextHandoffMode.Mode;
+        if (mode == ContextHandoffMode.Legacy) {
             return new ContextHandoffOutcome {
                 State = ContextHandoffState.Legacy,
                 FallbackToLegacy = true,
@@ -66,7 +65,7 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
             };
         }
 
-        if (_mode == ContextHandoffMode.Shadow) {
+        if (mode == ContextHandoffMode.Shadow) {
             return await ExecuteShadowAsync(request, stateMachine, handoffId, sw, cancellationToken).ConfigureAwait(false);
         }
 
@@ -188,7 +187,7 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
         ContextHandoffWindowPlan plan,
         CancellationToken cancellationToken) {
         stateMachine.TryTransitionTo(ContextHandoffState.WindowSwitched);
-        var finalState = _mode == ContextHandoffMode.Handoff
+        var finalState = JccContextHandoffMode.Mode == ContextHandoffMode.Handoff
             ? ContextHandoffState.ActiveWithArchive
             : ContextHandoffState.ActiveNoArchive;
         stateMachine.TryTransitionTo(finalState);
@@ -257,9 +256,9 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
         CancellationToken cancellationToken) =>
         _ledger.AppendAsync(new ContextHandoffLedgerEntry {
             RunId = _runId,
-            Arm = ArmOf(_mode),
+            Arm = ArmOf(JccContextHandoffMode.Mode),
             SessionId = request.SessionId.Value,
-            Mode = ModeWire(_mode),
+            Mode = ModeWire(JccContextHandoffMode.Mode),
             TriggerTokens = request.TriggerTokens,
             CheckpointTokens = checkpointTokens,
             CheckpointFieldsComplete = fieldsComplete,

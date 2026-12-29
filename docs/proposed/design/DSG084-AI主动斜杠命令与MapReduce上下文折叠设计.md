@@ -111,7 +111,8 @@ flowchart TD
 | C 正式（Handoff+Map） | 1 | 0 | 1 | 0 | 1 | 可 AI 触发压缩；MapReduce 切窗 + 指针 + `recall_map` 按需发现 |
 | D 消融（无检索） | 1 | 0 | 1 | 0 | 0 | 同 C 但不注入指针、不暴露 `recall_map`（归因检索贡献） |
 
-- 唯一判定入口：新增 `JccAiContextMapMode`（同 `JccContextHandoffMode` 位置/命名风格），暴露 `AiSlashEnabled/Shadow/CompactAllowed/MapFoldEnabled/MapFoldShadow/Retrieval` 与模式枚举；消费点只问它，禁止各自拼 env。
+- **用户日常入口**：`/compaction` 斜杠命令（默认 `claude-code`：每轮微压缩旧工具结果 + 阈值单次摘要）；`/compaction mode claude-code|map-reduce|handoff` 切换策略，`/compaction model on|off` 开关模型主动压缩（与策略正交），持久化到 `current.compactionMode` / `current.compactionModelProactive`。下表环境变量仅作 AB/探针覆盖，优先于用户设置。
+- 唯一判定入口：新增 `JccAiContextMapMode`（同 `JccContextHandoffMode` 位置/命名风格），暴露 `AiSlashEnabled/Shadow/CompactAllowed/MapFoldEnabled/MapFoldShadow/Retrieval` 与模式枚举；用户策略统一经 `JccCompactionRuntime` / `JccCompactionMode` 解析；消费点只问它们，禁止各自拼 env。
 - 开关为进程级环境变量，构造期快照，**一臂一进程**。
 - 启动诊断打印两行（供二值验收原样留存）：
   - `[AI-SLASH] enabled=… shadow=… compact=… allowlist=…`
@@ -329,6 +330,7 @@ flowchart TD
 | `recall_map` 工具 + 显式延迟清单 + 按需发现 | `ToolSpecStore` / `FilterDeferredTools` / 指针 | 是（P3） | 是（`RecallMapToolHandlersTests` 4/4；`map-on`/`map-ai` 17 项：压缩前无 `recall_map`、指针后发现并读回原文；`map-ablation` 15 项通过） |
 | `Verify-AiSlashMapWiring.py` + `Probe-AiContextMapFlow.py` + 指标脚本 | CI、每阶段验收 | 是（P0–P4） | 是（接线门禁 `[OK]` 并入 `ci-architecture.yml`；8 臂探针全绿；`Summarize-AiContextMapExperiment.py --selftest` 18 项通过；真实四臂 30 任务实验因模型凭据 401 阻塞，未出采纳结论） |
 | 状态机登记（`AiSlashInvokeStateMachine` / `ContextMapFoldStateMachine`） | `state_machines.yaml` | 是（P1/P2） | 是（`Verify-JccaRegulation.py`：22 个关键流程状态机登记核对通过） |
+| `/compaction` 用户压缩模式入口：默认 `claude-code`，`mode claude-code|map-reduce|handoff` + `model on|off` 持久化 | `CompactionCommand` / `JccCompactionRuntime` / `ChatContextManager`（请求级微压缩）/ `AutoCompactService` / `CompactCommand` | 是 | 是（命令单测 14/14；策略与微压缩单测 11/11；真机 `/compaction` 会话输出默认 `claude-code` 并写回 `settings.yml`；`mode-map` 探针 17 项通过） |
 
 > 未实施前「已实现 / 已验收」必须保持「待实现 / 待验收」，不得用单测或合成数据替代真机验收（ADR 0241 第二十五条）。
 

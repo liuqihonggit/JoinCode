@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **91** / 阈值 **6** / 参数 **1210** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **97** / 阈值 **6** / 参数 **1215** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -13,7 +13,7 @@
 | `abstractions` | 309 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
 | `apps` | 87 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
-| `cognition` | 217 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
+| `cognition` | 222 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 38 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 71 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 72 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
@@ -55,6 +55,12 @@
 | `ContextHandoff` | false | `JCC_CONTEXT_HANDOFF` | 上下文交接总开关（AB 实验臂；关闭时逐位走现有渐进式压缩，开启后进入交接文档 + 硬切窗口 + 档案检索路径，DSG082） |
 | `ContextHandoffShadow` | true | `JCC_CONTEXT_HANDOFF_SHADOW` | 上下文交接影子模式（挂在 ContextHandoff 下，默认启用；只写交接文档与实验台账，不切窗口不改历史，DSG082） |
 | `ContextHandoffHistorySearch` | true | `JCC_CONTEXT_HANDOFF_HISTORY_SEARCH` | 上下文交接档案检索（挂在 ContextHandoff 下，默认启用；正式模式暴露 recall_history，关闭用于消融档案检索贡献，DSG082） |
+| `AiSlashInvoke` | false | `JCC_AI_SLASH_INVOKE` | AI 主动斜杠命令总开关（默认关闭；开启后模型可见通用入口 slash_call，活会话回合末执行白名单命令，DSG084） |
+| `AiSlashInvokeShadow` | true | `JCC_AI_SLASH_INVOKE_SHADOW` | AI 主动斜杠命令影子模式（挂在 AiSlashInvoke 下，默认启用；只落调用意图台账不执行命令，DSG084） |
+| `AiSlashInvokeCompact` | true | `JCC_AI_SLASH_INVOKE_COMPACT` | AI 主动斜杠命令压缩白名单（挂在 AiSlashInvoke 下，默认启用；关闭时白名单内也拒绝 compact，DSG084） |
+| `ContextMapFold` | false | `JCC_CONTEXT_MAP_FOLD` | MapReduce 上下文折叠总开关（默认关闭；开启后压缩走分块 map → reduce → map 索引，DSG084） |
+| `ContextMapFoldShadow` | true | `JCC_CONTEXT_MAP_FOLD_SHADOW` | MapReduce 上下文折叠影子模式（挂在 ContextMapFold 下，默认启用；只写索引与台账，不切窗口不改历史，DSG084） |
+| `ContextMapRetrieval` | true | `JCC_CONTEXT_MAP_RETRIEVAL` | 上下文地图按需检索（挂在 ContextMapFold 下，默认启用；正式臂注入 map 指针并允许 recall_map 按需发现，关闭用于消融，DSG084） |
 | `LongTaskPump` | true | `JCC_LONG_TASK_PUMP` | 长任务每小时自检泵送；要求诚实汇报、检查主任务偏差、写记忆并回溯历史 |
 | `ToolWatchdog` | true | `JCC_TOOL_WATCHDOG` | 后台任务健康看门狗；超怀疑阈值提示诊断，超升级阈值要求 AI 检查进程/锁/通信/邮箱并决定取消或换工具 |
 | `ToolWatchdogAutoRecovery` | true | `JCC_WATCHDOG_AUTO_RECOVERY` | 看门狗只读任务受限自动恢复（升级态且幂等分类为只读时取消并重启一次；写入/未知类只升级不自动重试） |
@@ -616,7 +622,7 @@
 | `V2ReplBridgeTransport.EventJitterMs` | 500 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_JITTER_MS` | 桥 v2 事件上传抖动范围（毫秒） |
 | `V2ReplBridgeTransport.EventMaxQueueSize` | 10000 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_MAX_QUEUE_SIZE` | 桥 v2 事件上传最大队列深度 |
 
-### cognition（217）
+### cognition（222）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -654,6 +660,11 @@
 | `ContextLayer.DefaultSummaryLength` | 200 | `JCC_PARAM_CONTEXT_LAYER_DEFAULT_SUMMARY_LENGTH` | 上下文层默认内容摘要长度（字符） |
 | `ContextLayer.IndexTargetRatio` | 10 | `JCC_PARAM_CONTEXT_LAYER_INDEX_TARGET_RATIO` | IndexTargetRatio（cognition） |
 | `ContextLayer.SummaryTargetRatio` | 4 | `JCC_PARAM_CONTEXT_LAYER_SUMMARY_TARGET_RATIO` | SummaryTargetRatio（cognition） |
+| `ContextMapFold.ChunkTokenBudget` | 12000 | `JCC_PARAM_CONTEXT_MAP_FOLD_CHUNK_TOKEN_BUDGET` | 单块 map 的 token 预算（按 tool-call 组对齐不拆组，DSG084） |
+| `ContextMapFold.MapSummaryMaxTokens` | 800 | `JCC_PARAM_CONTEXT_MAP_FOLD_MAP_SUMMARY_MAX_TOKENS` | 单块 map 输出 token 上限（超限/格式错拒绝该块并回退 Legacy，DSG084） |
+| `ContextMapFold.ReduceMaxTokens` | 2000 | `JCC_PARAM_CONTEXT_MAP_FOLD_REDUCE_MAX_TOKENS` | 顶层交接文档/根 map token 上限（超限拒绝切窗，DSG084） |
+| `ContextMapFold.WriteTimeoutMs` | 60000 | `JCC_PARAM_CONTEXT_MAP_FOLD_WRITE_TIMEOUT_MS` | 生成/存档/切换硬超时（毫秒；超时回退 Legacy 不阻塞回合，DSG084） |
+| `ContextMapRetrieval.MaxTokens` | 4000 | `JCC_PARAM_CONTEXT_MAP_RETRIEVAL_MAX_TOKENS` | 单次 recall_map 返回内容 token 上限（超限截断并记日志，DSG084） |
 | `CrossProcessBuildLock.PollIntervalMs` | 100 | `JCC_PARAM_CROSS_PROCESS_BUILD_LOCK_POLL_INTERVAL_MS` | CrossProcessBuildLock PollInterval（时长；默认 100 毫秒） |
 | `DToTProbes.GitLogLimit` | 300 | `JCC_PARAM_DTO_TPROBES_GIT_LOG_LIMIT` | GitLogLimit（cognition） |
 | `DToTProbes.MaxCodeFiles` | 6000 | `JCC_PARAM_DTO_TPROBES_MAX_CODE_FILES` | MaxCodeFiles（cognition） |

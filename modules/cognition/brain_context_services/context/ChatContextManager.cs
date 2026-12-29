@@ -31,6 +31,8 @@ public sealed record ChatContextOptions {
     public IClockService? Clock { get; init; }
     /// <summary>供应商 BaseUrl（用于解析缓存 TTL）</summary>
     public string? ProviderBaseUrl { get; init; }
+    /// <summary>Claude Code 策略的每轮微压缩服务（可选；null 时不做请求级微压缩）。</summary>
+    public IMicrocompactService? MicrocompactService { get; init; }
 }
 
 /// <summary>
@@ -56,6 +58,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     private readonly IContextFoldService _foldService;
     private readonly IRewindService _rewindService;
     private readonly IContextPersistenceService _persistenceService;
+    private readonly IMicrocompactService? _microcompactService;
 
     /// <summary>
     /// 初始化聊天上下文管理器，注入状态服务和可选依赖聚合
@@ -74,6 +77,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
         _contextWindowResolver = options?.ContextWindowResolver ?? new DefaultContextWindowResolver();
         var metaStore = options?.MetaStore;
         var sessionStats = options?.SessionStats;
+        _microcompactService = options?.MicrocompactService;
         // T10：无显式会话时用进程主 ID（五段式真 ID），禁止 "default" 字面量落盘
         _sessionId = options?.SessionId ?? SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
         _telemetryService = options?.TelemetryService;
@@ -410,8 +414,18 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
         var systemMessages = _promptStore.GetOrCreateCachedSystemMessages();
         messages.AddRange(systemMessages);
 
-        foreach (var msg in _sessionStore.ToMessages(sessionId)) {
-            messages.Add(msg);
+        var dialogue = _sessionStore.ToMessages(sessionId);
+        // Claude Code 策略（默认）：每轮请求前对旧工具结果做纯规则微压缩（保留最近 5 个），
+        // 不删除消息、不改写落盘历史；MapReduce/Handoff 策略走各自的摘要/切窗链路，不叠加微压缩。
+        if (_microcompactService is not null && JccCompactionMode.IsClaudeCode) {
+            if (_microcompactService.TryGetTimeBasedCompact(dialogue, out var timeBased)) {
+                messages.AddRange(timeBased.Messages);
+            } else {
+                var micro = _microcompactService.CompactMessages(dialogue);
+                messages.AddRange(micro.WasCompacted ? micro.Messages : dialogue);
+            }
+        } else {
+            messages.AddRange(dialogue);
         }
 
         return messages;

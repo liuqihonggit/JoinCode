@@ -22,21 +22,30 @@ public enum ContextHandoffMode {
 /// 不各自组合三个环境变量；需要一臂一进程不变量的消费点在构造期读取本类形成快照。</para>
 /// </summary>
 public static class JccContextHandoffMode {
-    /// <summary>上下文交接总开关是否开启。</summary>
-    public static bool Enabled => FeatureFlagCatalog.GetBool(JccFeatureFlag.ContextHandoff);
+    /// <summary>环境变量上下文交接实验开关（DSG082 探针使用；不读用户配置）。</summary>
+    public static bool EnvEnabled => FeatureFlagCatalog.GetBool(JccFeatureFlag.ContextHandoff);
 
-    /// <summary>影子模式是否生效（受总开关约束）。</summary>
-    public static bool Shadow => FeatureFlagCatalog.GetBool(JccFeatureFlag.ContextHandoffShadow);
+    /// <summary>上下文交接总开关是否开启（环境实验开关或用户 /compaction mode handoff）。</summary>
+    public static bool Enabled => EnvEnabled || JccCompactionRuntime.Strategy == CompactionStrategy.Handoff;
 
-    /// <summary>档案检索是否启用（受总开关约束）。</summary>
-    public static bool HistorySearch => FeatureFlagCatalog.GetBool(JccFeatureFlag.ContextHandoffHistorySearch);
+    /// <summary>影子模式是否生效（仅环境实验臂；用户选择 handoff 时正式切窗）。</summary>
+    public static bool Shadow => EnvEnabled && FeatureFlagCatalog.GetBool(JccFeatureFlag.ContextHandoffShadow);
 
-    /// <summary>当前实验臂模式（总开关关闭恒为 <see cref="ContextHandoffMode.Legacy"/>）。</summary>
+    /// <summary>档案检索是否启用（环境实验臂按子开关；用户 handoff 模式默认启用）。</summary>
+    public static bool HistorySearch => EnvEnabled
+        ? FeatureFlagCatalog.GetBool(JccFeatureFlag.ContextHandoffHistorySearch)
+        : JccCompactionRuntime.Strategy == CompactionStrategy.Handoff;
+
+    /// <summary>当前有效模式（环境实验臂优先；用户 handoff 为正式 Handoff；否则 Legacy）。</summary>
     public static ContextHandoffMode Mode {
         get {
-            if (!Enabled) return ContextHandoffMode.Legacy;
-            if (Shadow) return ContextHandoffMode.Shadow;
-            return HistorySearch ? ContextHandoffMode.Handoff : ContextHandoffMode.HandoffNoArchive;
+            if (EnvEnabled) {
+                if (Shadow) return ContextHandoffMode.Shadow;
+                return HistorySearch ? ContextHandoffMode.Handoff : ContextHandoffMode.HandoffNoArchive;
+            }
+            return JccCompactionRuntime.Strategy == CompactionStrategy.Handoff
+                ? ContextHandoffMode.Handoff
+                : ContextHandoffMode.Legacy;
         }
     }
 }

@@ -17,7 +17,10 @@ public static class BrainParts {
         var notebookService = services.GetService<JoinCode.Abstractions.LLM.Chat.IContextArchiveService>();
         var foldLogger = services.GetService<ILogger<ContextFoldExecutor>>();
         var executor = new ContextFoldExecutor(summarizer, notebookService, foldLogger);
-        return new ChatContextOptions { FoldExecutor = executor };
+        return new ChatContextOptions {
+            FoldExecutor = executor,
+            MicrocompactService = services.GetService<Core.Context.Compact.IMicrocompactService>(),
+        };
     }
 
     /// <summary>

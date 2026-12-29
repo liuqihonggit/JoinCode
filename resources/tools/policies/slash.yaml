@@ -334,6 +334,13 @@ tools:
     parameters:
       instructions:
         effect: allow
+  "/compaction":
+    effect: ask
+    parameters:
+      action:
+        effect: allow
+      value:
+        effect: allow
   "/exit":
     effect: ask
     parameters: []

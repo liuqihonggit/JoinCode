@@ -1,0 +1,126 @@
+namespace Core.Tests.Skills;
+
+/// <summary>
+/// 技能目录测试 — 嵌入 SKILL.md 技能加载、无效技能文件错误上报（报错先浮顶的数据来源）、
+/// SKILL.md 解析器诊断信息、技能名相近建议。
+/// </summary>
+public sealed class SkillCatalogTests : IDisposable {
+    private static readonly string[] BundledNames = ["docx", "xlsx", "pptx", "pdf", "html", "office-routing", "skill-creator"];
+    private static readonly string TempRoot = Path.Combine(Path.GetTempPath(), "jcc-skill-tests");
+    private readonly Mock<IFileOperationService> _files = new();
+    private readonly Mock<IQueryEngine> _queryEngine = new();
+    private readonly Mock<IToolExecutionGateway> _toolGateway = new();
+    private bool _disposed;
+
+    public SkillCatalogTests() {
+        _files.Setup(x => x.DirectoryExists(It.IsAny<string>())).Returns(true);
+        _files.Setup(x => x.GetFiles(It.IsAny<string>(), "*.json", SearchOption.AllDirectories))
+            .Returns(Array.Empty<string>());
+        _files.Setup(x => x.GetFiles(It.IsAny<string>(), "SKILL.md", SearchOption.AllDirectories))
+            .Returns(Array.Empty<string>());
+        _files.Setup(x => x.GetLastWriteTimeUtcAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(DateTime.UtcNow);
+    }
+
+    private SkillService CreateService() {
+        var options = new SkillOptions { SkillsDirectory = Path.Combine(TempRoot, "skills"), CacheExpiration = TimeSpan.FromMinutes(5) };
+        var middlewares = new IMiddleware<Core.Skills.SkillContext>[] {
+            new Core.Skills.SkillValidationMiddleware(),
+            new Core.Skills.SkillTelemetryMiddleware(),
+            new Core.Skills.SkillExecutionMiddleware(_queryEngine.Object, _toolGateway.Object, new VariableResolver()),
+            new MetricsMiddleware<Core.Skills.SkillContext>(),
+        };
+        return new SkillService(options, _files.Object, new MiddlewarePipeline<Core.Skills.SkillContext>(middlewares));
+    }
+
+    public void Dispose() {
+        if (_disposed) return;
+        _disposed = true;
+    }
+
+    [Fact]
+    public async Task BundledSkills_ShouldLoadWithDescriptionTagsAndSteps() {
+        await using var service = CreateService();
+        var skills = await service.GetAvailableSkillsAsync();
+
+        foreach (var name in BundledNames) {
+            var skill = skills.FirstOrDefault(s => s.Name == name);
+            skill.Should().NotBeNull($"内置技能 '{name}' 应从嵌入资源加载");
+            if (skill is null) continue;
+            skill.Description.Should().NotBeNullOrWhiteSpace();
+            skill.Tags.Should().NotBeEmpty();
+            skill.Steps.Should().NotBeEmpty();
+            skill.SourcePath.Should().StartWith("builtin:");
+        }
+        service.GetLoadIssues().Should().BeEmpty("内置技能资源应全部有效");
+    }
+
+    [Fact]
+    public async Task InvalidSkillFile_ShouldBeReportedInLoadIssues() {
+        var badPath = Path.Combine(TempRoot, "broken", "SKILL.md");
+        var goodPath = Path.Combine(TempRoot, "good", "SKILL.md");
+        _files.Setup(x => x.GetFiles(It.IsAny<string>(), "SKILL.md", SearchOption.AllDirectories))
+            .Returns([badPath, goodPath]);
+        _files.Setup(x => x.ReadFileAsync(badPath, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(FileReadResult.SuccessResult(badPath, "---\nname: broken\n---\n正文", 3, 1, 3));
+        _files.Setup(x => x.ReadFileAsync(goodPath, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(FileReadResult.SuccessResult(goodPath, "---\nname: good\ndescription: 可用技能\n---\n按步骤执行", 4, 1, 4));
+
+        await using var service = CreateService();
+
+        service.SkillExists("good").Should().BeTrue("有效技能文件应正常加载");
+        var issues = service.GetLoadIssues();
+        issues.Should().ContainSingle(i => i.FilePath == badPath);
+        issues[0].Errors.Should().Contain(e => e.Contains("description", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void MarkdownParser_MissingFrontmatter_ReportsActionableError() {
+        var path = Path.Combine(TempRoot, "x", "SKILL.md");
+        var parsed = SkillMarkdownParser.Parse("# 标题\n正文", path, "x");
+
+        parsed.Skill.Should().BeNull();
+        parsed.Errors.Should().Contain(e => e.Contains("缺少 frontmatter", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void MarkdownParser_ValidContent_ParsesFields() {
+        const string content = """
+            ---
+            name: demo
+            description: 演示用技能
+            tags: alpha, beta
+            allowed_tools: read, write
+            model: gpt-x
+            disable_model_invocation: true
+            ---
+            第一步：读取输入。
+            """;
+        var path = Path.Combine(TempRoot, "demo", "SKILL.md");
+
+        var parsed = SkillMarkdownParser.Parse(content, path, "demo");
+
+        parsed.Errors.Should().BeEmpty();
+        var skill = parsed.Skill;
+        skill.Should().NotBeNull();
+        if (skill is null) return;
+        skill.Name.Should().Be("demo");
+        skill.Description.Should().Be("演示用技能");
+        skill.Tags.Should().Equal("alpha", "beta");
+        skill.AllowedTools.Should().Equal("read", "write");
+        skill.Model.Should().Be("gpt-x");
+        skill.DisableModelInvocation.Should().BeTrue();
+        skill.SourcePath.Should().Be(path);
+        skill.Steps.Should().ContainSingle().Which.Prompt.Should().Contain("第一步");
+    }
+
+    [Fact]
+    public void SkillNameSuggester_ReturnsClosestNamesOnly() {
+        SkillNameSuggester.Suggest("docxx", ["docx", "html"], max: 3)
+            .Should().Contain("docx").And.NotContain("html");
+        SkillNameSuggester.Suggest("zzzzzz", ["docx", "html"], max: 3)
+            .Should().BeEmpty();
+        SkillNameSuggester.Suggest("/doc", ["docs", "docx", "pdf"], max: 3)
+            .Should().Contain(["docs", "docx"]).And.NotContain("pdf");
+    }
+}

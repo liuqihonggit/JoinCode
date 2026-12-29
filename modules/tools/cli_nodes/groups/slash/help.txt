@@ -131,7 +131,7 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
   /install-github-app             设置 JoinCode GitHub Actions 工作流
   /mcp                            管理 MCP 服务器
   /plugin                         管理插件
-  /skills                         查看可用技能（自定义命令）
+  /skills                         查看可用技能（内置 / 用户技能与自定义命令）
   /tools                          显示可用工具列表（/tools <关键词> 过滤）
 
 单个命令的参数说明:
@@ -570,7 +570,7 @@ jcc-tool-slash — 斜杠命令节点（97 个命令）
     --action                   string    可选   插件操作: list=查看插件与启用状态(默认), install=安装外部插件, enable=启用插件, disable=禁用插件, uninstall=卸载已加载插件  取值: list/install/enable/disable/uninstall
     --name                     string    可选   插件名称（install 时为可执行文件路径）
 
-  /skills — 查看可用技能（自定义命令）
+  /skills — 查看可用技能（内置 / 用户技能与自定义命令）
     用法: /skills [list|info <skill-name>]
     --action                   string    可选   操作：list(列出技能) 或 info(查看技能详情)  取值: list/info
     --skill-name               string    可选   技能名称,仅在 action=info 时使用

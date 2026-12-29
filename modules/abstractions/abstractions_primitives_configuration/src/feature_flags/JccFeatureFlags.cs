@@ -275,6 +275,12 @@ public static class JccFeatureFlags {
     /// <summary>通用用户配置中心打开配置文件子开关（默认启用；挂在 UnifiedConfigCenter 下，关闭后只展示路径不打开文件，ADR 0262）。</summary>
     public static bool UnifiedConfigCenterOpenDocumentEnabled => IsEnabled(JccFeatureFlag.UnifiedConfigCenterOpenDocument);
 
+    /// <summary>技能目录统一化总开关（默认启用；关闭回退旧 /skills 行为、不加载内置技能文件与用户技能目录，TASK383）。</summary>
+    public static bool SkillCatalogEnabled => IsEnabled(JccFeatureFlag.SkillCatalog);
+
+    /// <summary>技能名相近建议子开关（挂在 <c>SkillCatalog</c> 下；关闭时未知技能只报错不给建议）。</summary>
+    public static bool SkillCatalogSuggestionsEnabled => IsEnabled(JccFeatureFlag.SkillCatalogSuggestions);
+
 
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3

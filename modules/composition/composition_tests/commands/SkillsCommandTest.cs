@@ -4,8 +4,9 @@
 namespace Composition.Tests.Commands;
 
 /// <summary>
-/// /skills 命令单元测试 — 覆盖空参列表(空技能引导创建/多技能按来源分组渲染)/
-/// info 详情(按全名/短名匹配)/info 未知名/info 缺参用法/注册表缺失降级
+/// /skills 命令单元测试 — 覆盖空参列表(空技能引导创建/内置与用户技能及自定义命令分组渲染)/
+/// info 详情(按全名/短名匹配)/info 未知名(相近建议)/info 缺参用法/注册表缺失降级/
+/// 技能文件加载失败置顶(报错先浮顶)
 /// <para>ChatCommandRegistry 真实例 + CustomChatCommand 包装 CustomCommand 经 harness 注入;
 /// 测试环境非交互走纯文本列表回退分支</para>
 /// </summary>
@@ -23,6 +24,34 @@ public sealed class SkillsCommandTest {
         SourcePath = sourcePath,
         Namespace = ns,
     };
+
+    private static SkillDefinition CreateSkillDefinition(
+        string name,
+        string description = "内置技能",
+        string? sourcePath = null,
+        string prompt = "技能步骤提示") => new() {
+        Name = name,
+        Description = description,
+        SourcePath = sourcePath ?? $"builtin:{name}",
+        SourceFormat = SkillSourceFormat.Markdown,
+        Steps = [new SkillStep { Id = "step1", Type = SkillStepType.Prompt, Prompt = prompt }],
+    };
+
+    private static (SkillsCommand Command, ChatCommandContext Context) ArrangeWithSkillService(
+        string arguments,
+        IReadOnlyList<SkillDefinition> skills,
+        IReadOnlyList<SkillLoadIssue>? issues = null) {
+        var skillService = new Mock<ISkillService>();
+        skillService.Setup(s => s.GetAvailableSkillsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(skills);
+        skillService.Setup(s => s.GetLoadIssues())
+            .Returns(issues ?? Array.Empty<SkillLoadIssue>());
+
+        var services = CommandTestHarness.CreateServices(
+            configureDi: di => di.AddSingleton(skillService.Object));
+        var context = CommandTestHarness.CreateContext(services, arguments: arguments);
+        return (new SkillsCommand(), context);
+    }
 
     private static (SkillsCommand Command, ChatCommandContext Context) Arrange(
         string arguments = "",
@@ -64,7 +93,7 @@ public sealed class SkillsCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         result.IsHandled.Should().BeTrue();
-        output.Should().Contain("当前无自定义技能");
+        output.Should().Contain("当前无可用技能");
         output.Should().Contain("项目级: .jcc/commands/<skill-name>.md");
         output.Should().Contain("用户级: ~/.jcc/commands/<skill-name>.md");
         output.Should().Contain("兼容: .claude/commands、.codex/commands、.trae/commands 同样会被加载");
@@ -216,7 +245,115 @@ public sealed class SkillsCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => new SkillsCommand().ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("当前无自定义技能", "注册表缺失视为无技能,输出创建引导");
+        output.Should().Contain("当前无可用技能", "注册表缺失视为无技能,输出创建引导");
+    }
+
+    [Fact]
+    public async Task Execute_WithSkillService_ListsBuiltInAndUserSkillsGrouped() {
+        var skills = new List<SkillDefinition> {
+            CreateSkillDefinition("docx", description: "Word 文档技能"),
+            CreateSkillDefinition("my-skill", description: "我的技能", sourcePath: @"C:\Users\me\.jcc\skills\my-skill\SKILL.md"),
+        };
+        var (cmd, context) = ArrangeWithSkillService("", skills);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("=== 可用技能 ===");
+        output.Should().Contain("[内置技能] (1)");
+        output.Should().Contain("/docx - Word 文档技能");
+        output.Should().Contain("[用户技能] (1)");
+        output.Should().Contain("/my-skill - 我的技能");
+        output.Should().Contain(@"C:\Users\me\.jcc\skills\my-skill\SKILL.md", "用户技能应展示来源路径");
+        output.Should().Contain("使用 /skills info <skill-name> 查看详细信息");
+    }
+
+    [Fact]
+    public async Task Execute_WithLoadIssues_ShowsIssuesAboveSkillList() {
+        var skills = new List<SkillDefinition> { CreateSkillDefinition("docx") };
+        var issues = new List<SkillLoadIssue> {
+            new() {
+                FilePath = @"C:\Users\me\.jcc\skills\broken\SKILL.md",
+                Errors = ["frontmatter 缺少 description（模型据此判断何时使用该技能）"],
+            },
+        };
+        var (cmd, context) = ArrangeWithSkillService("", skills, issues);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("1 个技能文件无法加载");
+        output.Should().Contain(@"✗ C:\Users\me\.jcc\skills\broken\SKILL.md");
+        output.Should().Contain("frontmatter 缺少 description（模型据此判断何时使用该技能）");
+        output.IndexOf("1 个技能文件无法加载", StringComparison.Ordinal)
+            .Should().BeLessThan(output.IndexOf("=== 可用技能 ===", StringComparison.Ordinal),
+                "报错先浮顶：错误信息必须先于技能列表输出");
+    }
+
+    [Fact]
+    public async Task Execute_Info_UnknownSkill_SuggestsClosestName() {
+        var skills = new List<SkillDefinition> {
+            CreateSkillDefinition("docx"),
+            CreateSkillDefinition("html"),
+        };
+        var (cmd, context) = ArrangeWithSkillService("info docxx", skills);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知技能: docxx");
+        output.Should().Contain("你是不是要找: /docx");
+        output.Should().NotContain("/html", "相近建议只给真正相近的名称");
+        output.IndexOf("未知技能: docxx", StringComparison.Ordinal)
+            .Should().BeLessThan(output.IndexOf("你是不是要找", StringComparison.Ordinal),
+                "报错先浮顶：错误首行在前，建议在后");
+    }
+
+    [Fact]
+    public async Task Execute_Info_UnknownSkill_NoSuggestionWhenNothingSimilar() {
+        var skills = new List<SkillDefinition> { CreateSkillDefinition("docx") };
+        var (cmd, context) = ArrangeWithSkillService("info zzzzzzz", skills);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("未知技能: zzzzzzz");
+        output.Should().NotContain("你是不是要找");
+        output.Should().Contain("使用 /skills 查看全部可用技能");
+    }
+
+    [Fact]
+    public async Task Execute_SwitchOff_FallsBackToLegacyListing() {
+        var previousParent = Environment.GetEnvironmentVariable("JCC_SKILL_CATALOG");
+        var previousChild = Environment.GetEnvironmentVariable("JCC_SKILL_CATALOG_SUGGESTIONS");
+        Environment.SetEnvironmentVariable("JCC_SKILL_CATALOG", "false");
+        Environment.SetEnvironmentVariable("JCC_SKILL_CATALOG_SUGGESTIONS", "true");
+        try {
+            var (cmd, context) = ArrangeWithSkillService("", [CreateSkillDefinition("docx")]);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("当前无可用技能", "关态回退旧 /skills：只列自定义命令，内置技能不可见");
+            output.Should().NotContain("/docx");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SKILL_CATALOG", previousParent);
+            Environment.SetEnvironmentVariable("JCC_SKILL_CATALOG_SUGGESTIONS", previousChild);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_Info_UnknownSkill_NoSuggestion_WhenSuggestionsSwitchOff() {
+        var previous = Environment.GetEnvironmentVariable("JCC_SKILL_CATALOG_SUGGESTIONS");
+        Environment.SetEnvironmentVariable("JCC_SKILL_CATALOG_SUGGESTIONS", "false");
+        try {
+            var (cmd, context) = ArrangeWithSkillService("info docxx", [CreateSkillDefinition("docx")]);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("未知技能: docxx");
+            output.Should().NotContain("你是不是要找");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SKILL_CATALOG_SUGGESTIONS", previous);
+        }
     }
 
     [Fact]

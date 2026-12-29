@@ -60,6 +60,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="$(RepoRoot)resources/guard/write_defense.yml" LogicalName="JoinCode.Hands.Core.write_defense.yml" />
+    <EmbeddedResource Include="$(RepoRoot)resources/skills/**/SKILL.md" LogicalName="JoinCode.Skills.Bundled.%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

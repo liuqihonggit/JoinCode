@@ -1,16 +1,17 @@
 namespace JoinCode.ChatCommands;
 
 /// <summary>
-/// /skills 命令 — 查看可用技能（自定义命令），支持列表浏览和详情查看
+/// /skills 命令 — 查看可用技能（内置技能 + 用户技能 + 自定义命令），支持列表浏览与详情查看。
+/// <para>报错先浮顶：无效技能文件的加载错误先于技能列表输出，避免技能静默消失；未知技能名给出相近建议。</para>
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Skills, Description = "查看可用技能（自定义命令）", Usage = "/skills [list|info <skill-name>]", Category = ChatCommandCategory.Tools, IsAvailableWithoutLogin = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Skills, Description = "查看可用技能（内置 / 用户技能与自定义命令）", Usage = "/skills [list|info <skill-name>]", Category = ChatCommandCategory.Tools, IsAvailableWithoutLogin = true)]
 [ChatCommandArg("action", Type = "string", Description = "操作：list(列出技能) 或 info(查看技能详情)", Enum = new[] { "list", "info" })]
 [ChatCommandArg("skill-name", Type = "string", Description = "技能名称,仅在 action=info 时使用")]
 public sealed class SkillsCommand : IChatCommand {
     /// <summary>命令名称</summary>
     public string Name => ChatCommandNameEnumConstants.Skills;
     /// <summary>命令描述</summary>
-    public string Description => "查看可用技能（自定义命令）";
+    public string Description => "查看可用技能（内置 / 用户技能与自定义命令）";
     /// <summary>命令用法</summary>
     public string Usage => "/skills [list|info <skill-name>]";
     /// <summary>命令别名</summary>
@@ -26,10 +27,13 @@ public sealed class SkillsCommand : IChatCommand {
     /// <param name="context">命令执行上下文</param>
     /// <returns>命令执行结果</returns>
     public async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
+        if (!JccFeatureFlags.SkillCatalogEnabled) {
+            return await ExecuteLegacyAsync(context).ConfigureAwait(false);
+        }
+
         var args = ChatCommandBase.GetSplitArgs(context);
         if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
-            TerminalHelper.WriteLine($"用法: {Usage}");
-            TerminalHelper.WriteLine("可用操作: list, info <skill-name>");
+            WriteUsage();
             return ChatCommandResult.Continue();
         }
 
@@ -42,7 +46,7 @@ public sealed class SkillsCommand : IChatCommand {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args[2]}。用法: /skills info <skill-name>{AnsiStyleEnumConstants.Reset}");
                 return ChatCommandResult.Continue();
             }
-            ShowSkillInfo(context, args);
+            await ShowSkillInfoAsync(context, args).ConfigureAwait(false);
             return ChatCommandResult.Continue();
         }
 
@@ -70,24 +74,267 @@ public sealed class SkillsCommand : IChatCommand {
         return ChatCommandResult.Continue();
     }
 
+    private void WriteUsage() {
+        TerminalHelper.WriteLine($"用法: {Usage}");
+        TerminalHelper.WriteLine("可用操作: list, info <skill-name>");
+    }
+
     /// <summary>
-    /// 列出技能（交互式选择器）
-    /// 对齐 TS: SkillsMenu — 上下键选择技能+Enter查看详情+Esc取消
+    /// 列出技能（交互式选择器；非交互回退纯文本）。
+    /// <para>顺序固定为：无效技能报错（置顶）→ 技能列表（内置 / 用户 / 自定义命令）。</para>
     /// </summary>
     private static async Task ListSkillsAsync(ChatCommandContext context) {
-        var customCommands = GetCustomCommands(context);
+        var (entries, issues) = await CollectSkillsAsync(context).ConfigureAwait(false);
 
-        if (customCommands.Count == 0) {
-            TerminalHelper.WriteLine("  当前无自定义技能");
-            TerminalHelper.NewLine();
-            TerminalHelper.WriteLine("  创建技能:");
-            TerminalHelper.WriteLine("    项目级: .jcc/commands/<skill-name>.md");
-            TerminalHelper.WriteLine("    用户级: ~/.jcc/commands/<skill-name>.md");
-            TerminalHelper.WriteLine("    兼容: .claude/commands、.codex/commands、.trae/commands 同样会被加载");
+        WriteLoadIssues(issues);
+
+        if (entries.Count == 0) {
+            WriteEmptyGuide();
             return;
         }
 
         // 交互模式：使用 Selector 组件
+        if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
+            var selector = new Selector<SkillEntry>(
+                "可用技能",
+                [.. entries],
+                e => "/" + e.Name,
+                e => e.Badge + (string.IsNullOrEmpty(e.Description) ? string.Empty : " · " + e.Description),
+                enableSearch: true);
+
+            var result = await selector.ShowAsync(context.CancellationToken).ConfigureAwait(false);
+
+            if (result.Cancelled || result.Selected is null) {
+                TerminalHelper.WriteLine("已取消");
+                return;
+            }
+
+            WriteSkillDetail(result.Selected);
+            return;
+        }
+
+        // 非交互模式回退：纯文本列表
+        TerminalHelper.WriteLine("=== 可用技能 ===\n");
+
+        WriteGroup("内置技能", entries, s => s.Badge == "内置");
+        WriteGroup("用户技能", entries, s => s.Badge == "用户");
+        WriteGroup("自定义命令", entries, s => s.Badge == "自定义命令");
+
+        TerminalHelper.WriteLine("使用 /skills info <skill-name> 查看详细信息");
+    }
+
+    private static void WriteLoadIssues(IReadOnlyList<JoinCode.Abstractions.Models.Skill.SkillLoadIssue> issues) {
+        if (issues.Count == 0) return;
+
+        TerminalHelper.WriteLine($"{TerminalColors.Error}⚠ {issues.Count} 个技能文件无法加载（已跳过；修复后重新运行 /skills）:{AnsiStyleEnumConstants.Reset}");
+        foreach (var issue in issues) {
+            TerminalHelper.WriteLine($"  ✗ {issue.FilePath}");
+            foreach (var error in issue.Errors) {
+                TerminalHelper.WriteLine($"      - {error}");
+            }
+        }
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}  修复提示: 参考 /skills info skill-creator 的 frontmatter 要求{AnsiStyleEnumConstants.Reset}");
+        TerminalHelper.NewLine();
+    }
+
+    private static void WriteEmptyGuide() {
+        TerminalHelper.WriteLine("  当前无可用技能");
+        TerminalHelper.NewLine();
+        TerminalHelper.WriteLine("  创建技能:");
+        TerminalHelper.WriteLine("    项目级: .jcc/commands/<skill-name>.md");
+        TerminalHelper.WriteLine("    用户级: ~/.jcc/commands/<skill-name>.md");
+        TerminalHelper.WriteLine("    兼容: .claude/commands、.codex/commands、.trae/commands 同样会被加载");
+    }
+
+    private static void WriteGroup(string title, List<SkillEntry> entries, Func<SkillEntry, bool> predicate) {
+        var group = entries.Where(predicate).ToList();
+        if (group.Count == 0) return;
+
+        TerminalHelper.WriteLine($"  [{title}] ({group.Count})");
+        foreach (var entry in group) {
+            var desc = string.IsNullOrEmpty(entry.Description) ? string.Empty : $" - {entry.Description}";
+            TerminalHelper.WriteLine($"    /{entry.Name}{desc}");
+            if (entry.Badge == "用户" && !string.IsNullOrEmpty(entry.SourcePath)) {
+                TerminalHelper.WriteLine($"{TerminalColors.Muted}        {entry.SourcePath}{AnsiStyleEnumConstants.Reset}");
+            }
+        }
+        TerminalHelper.NewLine();
+    }
+
+    /// <summary>显示技能详情（从选择器选择后调用）</summary>
+    private static void WriteSkillDetail(SkillEntry entry) {
+        TerminalHelper.WriteLine($"名称: {entry.Name}");
+        if (!string.IsNullOrEmpty(entry.Description)) {
+            TerminalHelper.WriteLine($"描述: {entry.Description}");
+        }
+        TerminalHelper.WriteLine($"来源: {entry.SourceLabel()}");
+        if (entry.Definition is { } skill) {
+            if (skill.Tags.Count > 0) TerminalHelper.WriteLine($"标签: {string.Join(", ", skill.Tags)}");
+            if (skill.AllowedTools.Count > 0) TerminalHelper.WriteLine($"允许工具: {string.Join(", ", skill.AllowedTools)}");
+            TerminalHelper.WriteLine($"调用: /{entry.Name} 或让模型通过 skill 工具调用");
+        }
+        if (entry.Custom is { } custom) {
+            TerminalHelper.WriteLine($"禁用模型调用: {(custom.DisableModelInvocation ? "是" : "否")}");
+        }
+        TerminalHelper.NewLine();
+        TerminalHelper.WriteLine("内容预览:");
+        var preview = entry.PreviewContent();
+        var shown = preview.Length > 200 ? preview.SafeTruncate(200) : preview;
+        TerminalHelper.WriteLine($"  {shown}");
+    }
+
+    private static async Task ShowSkillInfoAsync(ChatCommandContext context, string[] args) {
+        if (args.Length < 2) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /skills info <skill-name>{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /skills 查看全部可用技能{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
+        var skillName = ChatCommandBase.Unquote(args[1]);
+        var (entries, issues) = await CollectSkillsAsync(context).ConfigureAwait(false);
+
+        WriteLoadIssues(issues);
+
+        var match = entries.FirstOrDefault(e =>
+            e.Name.Equals(skillName, StringComparison.OrdinalIgnoreCase) ||
+            e.ShortName().Equals(skillName, StringComparison.OrdinalIgnoreCase));
+
+        if (match is null) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知技能: {skillName}{AnsiStyleEnumConstants.Reset}");
+            WriteSuggestions(skillName, entries);
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /skills 查看全部可用技能{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
+        WriteSkillDetail(match);
+    }
+
+    private static void WriteSuggestions(string skillName, List<SkillEntry> entries) {
+        if (!JccFeatureFlags.SkillCatalogSuggestionsEnabled) return;
+
+        var suggestions = JoinCode.Abstractions.Models.Skill.SkillNameSuggester.Suggest(skillName, entries.Select(e => e.Name), max: 3);
+        if (suggestions.Count == 0) return;
+
+        TerminalHelper.WriteLine($"{TerminalColors.Muted}你是不是要找: {string.Join("、", suggestions.Select(s => "/" + s))}{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private static async Task<(List<SkillEntry> Entries, List<JoinCode.Abstractions.Models.Skill.SkillLoadIssue> Issues)> CollectSkillsAsync(ChatCommandContext context) {
+        var entries = new List<SkillEntry>();
+        var issues = new List<JoinCode.Abstractions.Models.Skill.SkillLoadIssue>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var skillService = context.TryGetCommandServices()?.ServiceProvider?.GetService(typeof(ISkillService)) as ISkillService;
+        if (skillService is not null) {
+            issues.AddRange(skillService.GetLoadIssues());
+            var skills = await skillService.GetAvailableSkillsAsync(context.CancellationToken).ConfigureAwait(false);
+            foreach (var skill in skills.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)) {
+                if (!seen.Add(skill.Name)) continue;
+                var isBuiltIn = string.IsNullOrEmpty(skill.SourcePath) || skill.SourcePath.StartsWith("builtin:", StringComparison.Ordinal);
+                entries.Add(new SkillEntry(skill.Name, skill.Description, isBuiltIn ? "内置" : "用户", skill.SourcePath, skill, null));
+            }
+        }
+
+        foreach (var command in GetCustomCommands(context)) {
+            if (!seen.Add(command.FullName)) continue;
+            entries.Add(new SkillEntry(command.FullName, command.Description, "自定义命令", command.SourcePath, null, command));
+        }
+
+        return (entries, issues);
+    }
+
+    private static List<CustomCommand> GetCustomCommands(ChatCommandContext context) {
+        var commands = new List<CustomCommand>();
+        var registry = context.TryGetCommandServices()?.CommandRegistry;
+        if (registry is null) return commands;
+
+        foreach (var (_, cmd) in registry.GetAllCommands()) {
+            if (cmd is CustomChatCommand customCmd) {
+                commands.Add(customCmd.Command);
+            }
+        }
+
+        return commands;
+    }
+
+    private sealed record SkillEntry(
+        string Name,
+        string Description,
+        string Badge,
+        string? SourcePath,
+        JoinCode.Abstractions.Models.Skill.SkillDefinition? Definition,
+        CustomCommand? Custom) {
+        /// <summary>短名 — 命名空间前缀（如 ops:deploy）的最后一段。</summary>
+        public string ShortName() {
+            var colon = Name.LastIndexOf(':');
+            return colon >= 0 ? Name[(colon + 1)..] : Name;
+        }
+
+        /// <summary>来源展示文案 — 内置技能 / 用户技能(路径) / 自定义命令。</summary>
+        public string SourceLabel() {
+            if (Badge == "内置") return "内置技能";
+            if (!string.IsNullOrEmpty(SourcePath)) return $"{Badge}技能 ({SourcePath})";
+            return Badge;
+        }
+
+        /// <summary>内容预览 — 技能取第一个步骤的提示词，自定义命令取命令正文。</summary>
+        public string PreviewContent() {
+            var prompt = Definition?.Steps.Count > 0 ? Definition.Steps[0].Prompt : null;
+            if (!string.IsNullOrEmpty(prompt)) return prompt;
+            return Custom?.Content ?? Description;
+        }
+    }
+
+    /// <summary>开关关闭时的旧行为 — 仅列出自定义命令（保留做关态二值验收对照）。</summary>
+    private async Task<ChatCommandResult> ExecuteLegacyAsync(ChatCommandContext context) {
+        var args = ChatCommandBase.GetSplitArgs(context);
+        if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
+            WriteUsage();
+            return ChatCommandResult.Continue();
+        }
+
+        if (args.Length > 0 && args[0].Equals("info", StringComparison.OrdinalIgnoreCase)) {
+            if (args.Length == 2 && ChatCommandBase.IsHelpFlag(args[1])) {
+                TerminalHelper.WriteLine("用法: /skills info <skill-name>");
+                return ChatCommandResult.Continue();
+            }
+            if (args.Length > 2) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args[2]}。用法: /skills info <skill-name>{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
+            LegacyShowSkillInfo(context, args);
+            return ChatCommandResult.Continue();
+        }
+
+        if (args.Length > 0 && args[0].Equals("list", StringComparison.OrdinalIgnoreCase)) {
+            if (args.Length == 2 && ChatCommandBase.IsHelpFlag(args[1])) {
+                TerminalHelper.WriteLine("用法: /skills list");
+                return ChatCommandResult.Continue();
+            }
+            if (args.Length > 1) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args[1]}。用法: /skills list{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
+            await LegacyListAsync(context).ConfigureAwait(false);
+            return ChatCommandResult.Continue();
+        }
+
+        if (args.Length > 0) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知操作: {args[0]}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
+        await LegacyListAsync(context).ConfigureAwait(false);
+        return ChatCommandResult.Continue();
+    }
+
+    private static async Task LegacyListAsync(ChatCommandContext context) {
+        var customCommands = GetCustomCommands(context);
+
+        if (customCommands.Count == 0) {
+            WriteEmptyGuide();
+            return;
+        }
+
         if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
             var selector = new Selector<CustomCommand>(
                 "可用技能",
@@ -103,16 +350,13 @@ public sealed class SkillsCommand : IChatCommand {
                 return;
             }
 
-            // 选择后显示详情
-            ShowSkillDetail(result.Selected);
+            LegacyShowDetail(result.Selected);
             return;
         }
 
-        // 非交互模式回退：纯文本列表
         TerminalHelper.WriteLine("=== 可用技能 ===\n");
 
         var grouped = GroupBySource(customCommands);
-
         foreach (var (source, commands) in grouped) {
             TerminalHelper.WriteLine($"  [{source}]");
             foreach (var cmd in commands) {
@@ -125,10 +369,7 @@ public sealed class SkillsCommand : IChatCommand {
         TerminalHelper.WriteLine("使用 /skills info <skill-name> 查看详细信息");
     }
 
-    /// <summary>
-    /// 显示技能详情（从选择器选择后调用）
-    /// </summary>
-    private static void ShowSkillDetail(CustomCommand match) {
+    private static void LegacyShowDetail(CustomCommand match) {
         TerminalHelper.WriteLine($"名称: {match.FullName}");
         if (!string.IsNullOrEmpty(match.Description))
             TerminalHelper.WriteLine($"描述: {match.Description}");
@@ -140,7 +381,7 @@ public sealed class SkillsCommand : IChatCommand {
         TerminalHelper.WriteLine($"  {preview}");
     }
 
-    private static void ShowSkillInfo(ChatCommandContext context, string[] args) {
+    private static void LegacyShowSkillInfo(ChatCommandContext context, string[] args) {
         if (args.Length < 2) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /skills info <skill-name>{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /skills 查看全部可用技能{AnsiStyleEnumConstants.Reset}");
@@ -148,8 +389,7 @@ public sealed class SkillsCommand : IChatCommand {
         }
 
         var skillName = ChatCommandBase.Unquote(args[1]);
-        var customCommands = GetCustomCommands(context);
-        var match = customCommands.Find(c =>
+        var match = GetCustomCommands(context).Find(c =>
             c.FullName.Equals(skillName, StringComparison.OrdinalIgnoreCase) ||
             c.Name.Equals(skillName, StringComparison.OrdinalIgnoreCase));
 
@@ -159,30 +399,7 @@ public sealed class SkillsCommand : IChatCommand {
             return;
         }
 
-        TerminalHelper.WriteLine($"名称: {match.FullName}");
-        if (!string.IsNullOrEmpty(match.Description)) {
-            TerminalHelper.WriteLine($"描述: {match.Description}");
-        }
-        TerminalHelper.WriteLine($"来源: {match.SourcePath}");
-        TerminalHelper.WriteLine($"禁用模型调用: {(match.DisableModelInvocation ? "是" : "否")}");
-        TerminalHelper.NewLine();
-        TerminalHelper.WriteLine("内容预览:");
-        var preview = match.Content.Length > 200 ? match.Content.SafeTruncate(200) : match.Content;
-        TerminalHelper.WriteLine($"  {preview}");
-    }
-
-    private static List<CustomCommand> GetCustomCommands(ChatCommandContext context) {
-        var commands = new List<CustomCommand>();
-        var registry = context.GetCommandServices().CommandRegistry;
-        if (registry is null) return commands;
-
-        foreach (var (_, cmd) in registry.GetAllCommands()) {
-            if (cmd is CustomChatCommand customCmd) {
-                commands.Add(customCmd.Command);
-            }
-        }
-
-        return commands;
+        LegacyShowDetail(match);
     }
 
     private static List<(string Source, List<CustomCommand> Commands)> GroupBySource(List<CustomCommand> commands) {

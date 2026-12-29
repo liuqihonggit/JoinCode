@@ -46,7 +46,7 @@ public class SkillToolHandlers {
         var skillName = skill.TrimStart('/');
 
         if (!SkillService.SkillExists(skillName)) {
-            return ToolResultBuilder.Error().WithText(L.T(StringKey.SkillNotFound, skillName)).Build();
+            return ToolResultBuilder.Error().WithText(await BuildSkillNotFoundMessageAsync(skillName, cancellationToken).ConfigureAwait(false)).Build();
         }
 
         // 获取技能定义 — 在执行前检查执行模式
@@ -164,7 +164,7 @@ public class SkillToolHandlers {
         }
 
         if (!SkillService.SkillExists(skill_name)) {
-            return ToolResultBuilder.Error().WithText(L.T(StringKey.SkillNotFound, skill_name)).Build();
+            return ToolResultBuilder.Error().WithText(await BuildSkillNotFoundMessageAsync(skill_name, cancellationToken).ConfigureAwait(false)).Build();
         }
 
         var ctx = new ExecutionContext(cancellationToken);
@@ -403,5 +403,28 @@ public class SkillToolHandlers {
         }
 
         return ValidationResult.Valid();
+    }
+
+    /// <summary>
+    /// 未知技能报错 — 报错先浮顶：首行是错误本身，下一行给相近技能建议与总入口提示，
+    /// 避免模型只看到「技能不存在」后盲目重试或改用命令行。
+    /// </summary>
+    private async Task<string> BuildSkillNotFoundMessageAsync(string skillName, CancellationToken cancellationToken) {
+        var message = new StringBuilder(L.T(StringKey.SkillNotFound, skillName));
+        try {
+            var skills = await SkillService.GetAvailableSkillsAsync(cancellationToken).ConfigureAwait(false);
+            var suggestions = JccFeatureFlags.SkillCatalogSuggestionsEnabled
+                ? JoinCode.Abstractions.Models.Skill.SkillNameSuggester.Suggest(skillName, skills.Select(s => s.Name), max: 3)
+                : Array.Empty<string>();
+            if (suggestions.Count > 0) {
+                message.Append('\n').Append("你是不是想用: ").Append(string.Join("、", suggestions.Select(n => "/" + n)));
+            }
+            if (skills.Count > 0) {
+                message.Append('\n').Append($"可用技能共 {skills.Count} 个，运行 /skills 查看全部。");
+            }
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            _logger?.LogDebug(ex, "[Skill] 构造未知技能建议失败: {SkillName}", skillName);
+        }
+        return message.ToString();
     }
 }

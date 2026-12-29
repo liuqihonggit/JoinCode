@@ -46,6 +46,7 @@ public sealed partial class SkillService : ServiceEntity, ISkillService, IDispos
     private readonly MiddlewarePipeline<SkillContext> _pipeline;
     private readonly SkillServiceActor _actor;
     private readonly ConcurrentDictionary<string, SkillDefinition> _skills;
+    private readonly ConcurrentDictionary<string, SkillLoadIssue> _loadIssues = new(StringComparer.OrdinalIgnoreCase);
     private readonly Core.Skills.Discovery.ISkillDiscoveryService? _discoveryService;
     private readonly ILogger<SkillService>? _logger;
     private DateTime _lastReloadTime = DateTime.MinValue;
@@ -79,6 +80,10 @@ public sealed partial class SkillService : ServiceEntity, ISkillService, IDispos
 
         Diag.WriteLine("[SKILL-CTOR] 2 LoadBuiltInSkills");
         LoadBuiltInSkills();
+        if (JccFeatureFlags.SkillCatalogEnabled) {
+            LoadBundledSkills();
+            LoadExternalSkillsSync();
+        }
         _actor = new SkillServiceActor(this, _logger);
         Diag.WriteLine("[SKILL-CTOR] 3 done");
     }
@@ -214,7 +219,12 @@ public sealed partial class SkillService : ServiceEntity, ISkillService, IDispos
             }
 
             _skills.Clear();
+            _loadIssues.Clear();
             LoadBuiltInSkills();
+            if (JccFeatureFlags.SkillCatalogEnabled) {
+                LoadBundledSkills();
+                LoadExternalSkillsSync();
+            }
             await LoadExternalSkillsAsync(ctx.CancellationToken).ConfigureAwait(false);
             _lastReloadTime = DateTime.UtcNow;
             ctx.Logger?.LogInformation(L.T(StringKey.SkillServiceReloadAll));
@@ -243,6 +253,10 @@ public sealed partial class SkillService : ServiceEntity, ISkillService, IDispos
         ArgumentException.ThrowIfNullOrEmpty(skillName);
         return _skills.TryRemove(skillName, out _);
     }
+
+    /// <summary>获取技能文件加载失败记录 — /skills 据此把无效技能原因置顶展示（报错先浮顶）。</summary>
+    public IReadOnlyList<SkillLoadIssue> GetLoadIssues()
+        => _loadIssues.Values.OrderBy(i => i.FilePath, StringComparer.OrdinalIgnoreCase).ToList();
 
     #region 私有方法
 
@@ -283,6 +297,93 @@ public sealed partial class SkillService : ServiceEntity, ISkillService, IDispos
         RegisterSkill(BuiltIn.SkillifySkill.CreateDefinition());
         RegisterSkill(BuiltIn.UpdateConfigSkill.CreateDefinition());
         RegisterSkill(BuiltIn.KeybindingsSkill.CreateDefinition());
+    }
+
+    /// <summary>加载随程序嵌入的 SKILL.md 技能资源（resources/skills/*/SKILL.md）。</summary>
+    private void LoadBundledSkills() {
+        var issues = new List<SkillLoadIssue>();
+        foreach (var skill in BundledSkillCatalog.LoadAll(issues)) {
+            _skills[skill.Name] = skill;
+        }
+        foreach (var issue in issues) {
+            _loadIssues[issue.FilePath] = issue;
+            _logger?.LogWarning("[Skill] 内置技能资源无效: {Path}: {Errors}", issue.FilePath, string.Join("; ", issue.Errors));
+        }
+    }
+
+    /// <summary>
+    /// 同步加载用户技能目录（~/.jcc/skills 下的 *.json 与 */SKILL.md）。
+    /// <para>构造期调用，保证 SkillExists 同步语义；无效文件记录到 _loadIssues 而非静默丢弃。</para>
+    /// </summary>
+    private void LoadExternalSkillsSync() {
+        try {
+            if (!_files.DirectoryExists(_options.SkillsDirectory)) return;
+
+            foreach (var jsonPath in _files.GetFiles(_options.SkillsDirectory, "*.json", SearchOption.AllDirectories)) {
+                ReadExternalSkill(jsonPath, cancellationToken: CancellationToken.None);
+            }
+            foreach (var mdPath in _files.GetFiles(_options.SkillsDirectory, "SKILL.md", SearchOption.AllDirectories)) {
+                ReadExternalSkill(mdPath, cancellationToken: CancellationToken.None);
+            }
+        } catch (Exception ex) {
+            // 技能目录读取失败不应阻止启动，但要能被 /skills 看到
+            _loadIssues[_options.SkillsDirectory] = new SkillLoadIssue {
+                FilePath = _options.SkillsDirectory,
+                Errors = ["读取用户技能目录失败: " + ex.Message]
+            };
+            _logger?.LogWarning(ex, "SkillService.LoadExternalSkillsSync 失败");
+        }
+    }
+
+    /// <summary>读取单个用户技能文件 — 成功注册并移除旧问题，失败记录问题（报错先浮顶）。</summary>
+    private void ReadExternalSkill(string filePath, CancellationToken cancellationToken) {
+        try {
+            var content = _files.ReadFileAsync(filePath, cancellationToken: cancellationToken).GetAwaiter().GetResult();  // style-allow: sync-block — 构造期一次读取用户技能目录, 保证 SkillExists 同步语义
+            if (!content.Success) {
+                _loadIssues[filePath] = new SkillLoadIssue {
+                    FilePath = filePath,
+                    Errors = ["无法读取文件: " + (content.ErrorMessage ?? "未知错误")]
+                };
+                return;
+            }
+
+            if (filePath.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) {
+                RegisterJsonSkill(filePath, content.Content);
+                return;
+            }
+
+            var fallbackName = Path.GetFileName(Path.GetDirectoryName(filePath));
+            var parsed = SkillMarkdownParser.Parse(content.Content, filePath, fallbackName);
+            if (parsed.Skill is null) {
+                _loadIssues[filePath] = new SkillLoadIssue { FilePath = filePath, Errors = parsed.Errors };
+                _logger?.LogWarning("[Skill] 技能文件无效: {Path}: {Errors}", filePath, string.Join("; ", parsed.Errors));
+                return;
+            }
+
+            var lastModified = _files.GetLastWriteTimeUtcAsync(filePath, cancellationToken).GetAwaiter().GetResult();  // style-allow: sync-block — 构造期一次读取用户技能目录, 保证 SkillExists 同步语义
+            _skills[parsed.Skill.Name] = parsed.Skill with { LastModified = lastModified };
+            _loadIssues.TryRemove(filePath, out _);
+        } catch (Exception ex) {
+            _loadIssues[filePath] = new SkillLoadIssue {
+                FilePath = filePath,
+                Errors = ["解析技能失败: " + ex.Message]
+            };
+            _logger?.LogWarning(ex, "[Skill] 读取技能文件失败: {Path}", filePath);
+        }
+    }
+
+    private void RegisterJsonSkill(string filePath, string content) {
+        try {
+            var skill = RelaxedJsonSerializer.Deserialize(content, SkillsJsonContext.Default.SkillDefinition);
+            if (skill is null) {
+                _loadIssues[filePath] = new SkillLoadIssue { FilePath = filePath, Errors = ["JSON 内容为空或不是有效技能定义"] };
+                return;
+            }
+            _skills[skill.Name] = skill with { SourcePath = filePath, SourceFormat = SkillSourceFormat.Json };
+            _loadIssues.TryRemove(filePath, out _);
+        } catch (JsonException ex) {
+            _loadIssues[filePath] = new SkillLoadIssue { FilePath = filePath, Errors = ["JSON 解析失败: " + ex.Message] };
+        }
     }
 
     private async Task LoadExternalSkillsAsync(CancellationToken cancellationToken) {
@@ -360,68 +461,33 @@ public sealed partial class SkillService : ServiceEntity, ISkillService, IDispos
         try {
             var result = await _files.ReadFileAsync(filePath, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (!result.Success) {
+                _loadIssues[filePath] = new SkillLoadIssue {
+                    FilePath = filePath,
+                    Errors = ["无法读取文件: " + (result.ErrorMessage ?? "未知错误")]
+                };
                 return null;
             }
 
-            var content = result.Content;
-            var frontmatter = ParseFrontmatter(content);
+            var fallbackName = Path.GetFileName(Path.GetDirectoryName(filePath));
+            var parsed = SkillMarkdownParser.Parse(result.Content, filePath, fallbackName);
+            if (parsed.Skill is null) {
+                _loadIssues[filePath] = new SkillLoadIssue { FilePath = filePath, Errors = parsed.Errors };
+                return null;
+            }
 
-            var skillName = frontmatter.TryGetValue("name", out var name) ? name : System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(filePath)) ?? "unknown";
-            var description = frontmatter.TryGetValue("description", out var desc) ? desc : string.Empty;
-
-            var skill = new SkillDefinition {
-                Name = skillName,
-                Description = description,
-                Parameters = new Dictionary<string, SkillParameter>(),
-                Steps = new List<SkillStep>
-                {
-                    new() { Id = "execute", Type = SkillStepType.Prompt, Prompt = content, Description = description }
-                },
-                Context = frontmatter.TryGetValue("context", out var ctx) && SkillExecutionModeExtensions.FromValue(ctx) is { } contextMode
-                    ? contextMode : SkillExecutionMode.Inline,
-                Isolation = frontmatter.TryGetValue("isolation", out var iso) && AgentIsolationModeExtensions.FromValue(iso) is { } isolationMode
-                    ? isolationMode : AgentIsolationMode.None,
-                AllowedTools = frontmatter.TryGetValue("allowed_tools", out var tools) ? ParseListField(tools) : Array.Empty<string>(),
-                Model = frontmatter.TryGetValue("model", out var model) ? model : null,
-                Effort = frontmatter.TryGetValue("effort", out var effort) ? effort : null,
-                DisableModelInvocation = frontmatter.TryGetValue("disable_model_invocation", out var disable) && bool.TryParse(disable, out var disableVal) && disableVal,
-                Agent = frontmatter.TryGetValue("agent", out var agent) ? agent : null,
-                SourcePath = filePath,
-                SourceFormat = SkillSourceFormat.Markdown,
+            var skill = parsed.Skill with {
                 LastModified = await _files.GetLastWriteTimeUtcAsync(filePath, cancellationToken).ConfigureAwait(false)
             };
-
             _skills[skill.Name] = skill;
+            _loadIssues.TryRemove(filePath, out _);
             return skill;
-        } catch {
+        } catch (Exception ex) {
+            _loadIssues[filePath] = new SkillLoadIssue {
+                FilePath = filePath,
+                Errors = ["解析技能失败: " + ex.Message]
+            };
             return null;
         }
-    }
-
-    private static Dictionary<string, string> ParseFrontmatter(string content) {
-        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-        if (!content.StartsWith("---")) return result;
-
-        var endIndex = content.IndexOf("---", 3, StringComparison.Ordinal);
-        if (endIndex < 0) return result;
-
-        var frontmatterBlock = content[3..endIndex].Trim();
-        foreach (var line in frontmatterBlock.Split('\n', StringSplitOptions.RemoveEmptyEntries)) {
-            var colonIndex = line.IndexOf(':');
-            if (colonIndex < 0) continue;
-
-            var key = line[..colonIndex].Trim();
-            var value = line[(colonIndex + 1)..].Trim().Trim('"', '\'');
-            result[key] = value;
-        }
-
-        return result;
-    }
-
-    private static IReadOnlyList<string> ParseListField(string value) {
-        if (string.IsNullOrWhiteSpace(value)) return Array.Empty<string>();
-        return value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
     #endregion

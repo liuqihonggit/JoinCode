@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **99** / 阈值 **6** / 参数 **1215** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **105** / 阈值 **6** / 参数 **1217** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -13,7 +13,7 @@
 | `abstractions` | 309 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
 | `apps` | 87 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
-| `cognition` | 222 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
+| `cognition` | 223 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 38 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 71 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 72 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
@@ -23,7 +23,7 @@
 | `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
 | `services` | 94 | [resources/config/feature_flags/params-services.yaml](../../resources/config/feature_flags/params-services.yaml) |
 | `storage` | 52 | [resources/config/feature_flags/params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml) |
-| `tools` | 89 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
+| `tools` | 90 | [resources/config/feature_flags/params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml) |
 
 ## 安全开关（flags）
 
@@ -70,6 +70,12 @@
 | `ToolTransientRetry` | true | `JCC_TOOL_TRANSIENT_RETRY` | 工具瞬态失败托管重试（DSG066：仅显式声明 retry transient 的只读长跑工具；结构化瞬态码 EF005/EF006 由托管层按预算自动重试，任务保持 Running；关闭退回瞬态即终态） |
 | `GhCiFailureLogs` | true | `JCC_GH_CI_FAILURE_LOGS` | CI 失败时自动并行落盘失败 job 完整日志并提示 AI 读取（DSG066 P8：gh_run_wait / gh_run_watch / gh_pr_wait；关闭退回只给内联摘录） |
 | `ToolExposureOverride` | true | `JCC_TOOL_EXPOSURE_OVERRIDE` | 工具暴露 override 与首轮 CLI 组列表生效（DSG068 D7：关闭后无视 tool_exposure.yaml 的 overrides 与 first_prompt.cli_groups，按 tiers 默认值回退到首轮恒 4 个一级工具） |
+| `ToolExposureGate` | true | `JCC_TOOL_EXPOSURE_GATE` | 工具暴露逐工具门控总开关（默认启用；开启后按 tool_exposure.yaml 的 tools/dynamic_tools 逐工具通道与门控解析暴露面，支持 on_error / within_time_window 等可组合门控；关闭回退 DSG068 静态暴露与 DSG084 遗留动态入口，ADR 0266） |
+| `ToolExposureGateOnError` | true | `JCC_TOOL_EXPOSURE_GATE_ON_ERROR` | 工具暴露门控-报错条件子开关（默认启用；挂在 ToolExposureGate 下，开启后 on_error 工具仅在最近一次工具调用失败后暴露、下一次成功调用收回；关闭时 on_error 条件恒不满足、相关工具不暴露，ADR 0266） |
+| `ToolExposureGateTimeWindow` | true | `JCC_TOOL_EXPOSURE_GATE_TIME_WINDOW` | 工具暴露门控-时间窗口条件子开关（默认启用；挂在 ToolExposureGate 下，开启后 within_time_window 工具只在触发后的窗口内可调用、超时自动收回；关闭时忽略窗口限制、仅受其余触发条件约束，ADR 0266） |
+| `CliPreflight` | true | `JCC_CLI_PREFLIGHT` | 开机预检总开关（默认启用；启动时探测一次各 CLI 组可执行文件是否在当前机器可用并缓存为会话级清单，供首轮提示词目录与 jcc tool call 命令解析共用；关闭回退静态目录与旧版 Windows-only .exe 解析） |
+| `CliPreflightPromptCatalog` | true | `JCC_CLI_PREFLIGHT_PROMPT_CATALOG` | 开机预检-提示词目录子开关（挂 CliPreflight 下；开启后首轮提示词按预检结果隐藏缺失可执行文件的组并展示当前平台真实可执行名（Windows 带 .exe，macOS/Linux 无后缀）；关闭时提示词仍按 cli_groups.yaml 静态全列） |
+| `CliPreflightExeResolution` | true | `JCC_CLI_PREFLIGHT_EXE_RESOLUTION` | 开机预检-命令路径解析子开关（挂 CliPreflight 下；开启后 jcc tool call 分组 exe 定位走跨平台 CliGroupLocator（含 PATH 兜底与非 .exe 平台命名）；关闭时回退旧版 Windows-only jcc-tool-<组>.exe 解析） |
 | `ToolTrace` | true | `JCC_TOOL_TRACE` | 工具执行结构化 trace（JSONL + jcc trace 摘要，默认脱敏截断；关闭不写新记录，DSG071） |
 | `EnvironmentInbox` | true | `JCC_ENVIRONMENT_INBOX` | 环境事件惰性收件箱（记录 git HEAD/分支等变化，jcc inbox 按需读摘要；关闭不记录，DSG071） |
 | `BotPersonality` | true | `JCC_BOT_PERSONALITY` | Bot 首次提示词追加 personality 偏好段（喜欢/不喜欢；关闭忽略 YAML 字段，DSG071） |
@@ -624,12 +630,13 @@
 | `V2ReplBridgeTransport.EventJitterMs` | 500 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_JITTER_MS` | 桥 v2 事件上传抖动范围（毫秒） |
 | `V2ReplBridgeTransport.EventMaxQueueSize` | 10000 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_MAX_QUEUE_SIZE` | 桥 v2 事件上传最大队列深度 |
 
-### cognition（222）
+### cognition（223）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
 | `AbsoluteTimeoutMiddleware.MaxSliceMs` | 30000 | `JCC_PARAM_ABSOLUTE_TIMEOUT_MIDDLEWARE_MAX_SLICE_MS` | AbsoluteTimeoutMiddleware MaxSlice（时长；默认 30 秒） |
 | `AgentBackgroundSpawnMiddleware.SyncWaitBudgetMs` | 60000 | `JCC_PARAM_AGENT_BACKGROUND_SPAWN_MIDDLEWARE_SYNC_WAIT_BUDGET_MS` | AgentBackgroundSpawnMiddleware SyncWaitBudget（时长；默认 1 分钟） |
+| `AiSlashPending.TtlMs` | 86400000 | `JCC_PARAM_AI_SLASH_PENDING_TTL_MS` | AI 斜杠待执行项最长保留时长（毫秒，默认 24 小时）— 超时孤儿文件由后续入队或回合末 Drain 清扫（ADR 0266） |
 | `AnthropicSearchProvider.DefaultPriority` | 500 | `JCC_PARAM_ANTHROPIC_SEARCH_PROVIDER_DEFAULT_PRIORITY` | AnthropicSearchProvider 默认搜索优先级 |
 | `ApiClient.Timeout1Ms` | 30000 | `JCC_PARAM_API_CLIENT_TIMEOUT1_MS` | ApiClient Timeout（时长；默认 30 秒） |
 | `ApiClient.TimeoutMs` | 30000 | `JCC_PARAM_API_CLIENT_TIMEOUT_MS` | ApiClient Timeout（时长；默认 30 秒） |
@@ -1333,7 +1340,7 @@
 | `TranscriptFileWriter.MaxPastedContentLength` | 1024 | `JCC_PARAM_TRANSCRIPT_FILE_WRITER_MAX_PASTED_CONTENT_LENGTH` | 转录文件中粘贴内容内联的最大长度 |
 | `WorkflowTaskExecutor.BackoffBaseMs` | 200 | `JCC_PARAM_WORKFLOW_TASK_EXECUTOR_BACKOFF_BASE_MS` | 任务重试退避基础间隔（毫秒，按尝试次数线性放大） |
 
-### tools（89）
+### tools（90）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1406,6 +1413,7 @@
 | `SystemCommands.MaxSleepSeconds` | 1800 | `JCC_PARAM_SYSTEM_COMMANDS_MAX_SLEEP_SECONDS` | sleep 单次等待时长上限（秒） |
 | `SystemConfigCommands.HttpTimeoutMs` | 30000 | `JCC_PARAM_SYSTEM_CONFIG_COMMANDS_HTTP_TIMEOUT_MS` | system 工具触发请求 HTTP 超时（毫秒，默认 30 秒） |
 | `SystemConfigCommands.ProcessTimeoutMs` | 120000 | `JCC_PARAM_SYSTEM_CONFIG_COMMANDS_PROCESS_TIMEOUT_MS` | system 工具子进程执行超时（毫秒，默认 2 分钟） |
+| `ToolExposure.GateWindowSeconds` | 600 | `JCC_PARAM_TOOL_EXPOSURE_GATE_WINDOW_SECONDS` | 工具暴露门控默认时间窗口秒数（within_time_window 工具未显式声明 window_seconds 时使用；超时自动收回，ADR 0266） |
 | `ToolSkillCommands.ProcessTimeoutMs` | 120000 | `JCC_PARAM_TOOL_SKILL_COMMANDS_PROCESS_TIMEOUT_MS` | 工具/技能子进程执行超时（毫秒，默认 2 分钟） |
 | `ToolTaskRetry.BaseDelayMs` | 2000 | `JCC_PARAM_TOOL_TASK_RETRY_BASE_DELAY_MS` | 托管层瞬态重试首次退避（毫秒；指数退避起点，DSG066） |
 | `ToolTaskRetry.LedgerMaxEntries` | 256 | `JCC_PARAM_TOOL_TASK_RETRY_LEDGER_MAX_ENTRIES` | 失败台账最大条目数（超出先清过期再淘汰最旧，DSG066 P7） |

@@ -31,8 +31,11 @@ import re
 import sys
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[2]
 GROUPS_YAML = ROOT / "resources/tools/cli_groups.yaml"
+EXPOSURE_YAML = ROOT / "resources/tools/tool_exposure.yaml"
 DECLARATION = ROOT / "modules/abstractions/composition/node/profile/ToolGroupDeclaration.cs"
 BASE_YAML = ROOT / "resources/profiles/base.yaml"
 PROFILES_DIR = ROOT / "resources/profiles"
@@ -69,6 +72,28 @@ def load_group_tool_counts() -> dict[str, int]:
         if group_id and exe_match and tools_match:
             counts[group_id] = int(tools_match.group(1))
     return counts
+
+
+def load_group_tool_ids() -> dict[str, list[str]]:
+    """组 ID → 静态工具 id 列表（cli_groups.yaml 生成物）。"""
+    data = yaml.safe_load(GROUPS_YAML.read_text(encoding="utf-8"))
+    groups = data.get("groups", []) if isinstance(data, dict) else []
+    return {
+        str(group["id"]): [str(tool_id) for tool_id in group.get("tool_ids", [])]
+        for group in groups
+        if isinstance(group, dict) and "id" in group
+    }
+
+
+def load_gate_hidden_tool_ids() -> set[str]:
+    """ADR 0266：gate != always 的工具静态隐藏（只走公告），不计入首轮提示词工具数。"""
+    data = yaml.safe_load(EXPOSURE_YAML.read_text(encoding="utf-8"))
+    tools = data.get("tools", {}) if isinstance(data, dict) else {}
+    return {
+        str(tool_id)
+        for tool_id, spec in tools.items()
+        if isinstance(spec, dict) and spec.get("gate") != ["always"]
+    }
 
 
 def load_declaration_ids() -> list[str]:
@@ -340,6 +365,7 @@ def check_live(
     exe: Path,
     groups: list[str],
     counts: dict[str, int],
+    visible_counts: dict[str, int],
     profiles: dict[str, dict[str, object]],
     consumers: dict[str, list[str]],
 ) -> bool:
@@ -348,11 +374,15 @@ def check_live(
     为什么值得单独一层：`tool tree` 走 CliProfileGate，提示词走 PromptToolGroupScope，
     两者取信于不同的 profile 来源。S7 实测过一次「tool tree 8 组、prompt 列出 13 组」——
     静态门禁全绿也发现不了，因为错的是「谁在读 profile」，不是「配置写了什么」。
+
+    ADR 0266：`gate != always` 的工具静态隐藏（只走聊天记录公告），所以 `tool tree` 报静态全量，
+    首轮提示词报扣除门控隐藏后的静态可见数；两者必须分别与静态解析一致。
     """
     ok = True
     for name in sorted(profiles):
         expected = enabled_groups(profiles, name, groups, consumers)
         expected_tools = sum(counts.get(group, 0) for group in expected)
+        expected_prompt_tools = sum(visible_counts.get(group, 0) for group in expected)
 
         tree_out = _run(exe, ["--profile", name, "tool", "tree"])
         tree_match = re.search(r"共\s*(\d+)\s*组\s*/\s*(\d+)\s*个工具", tree_out)
@@ -379,10 +409,10 @@ def check_live(
             problems.append("提示词里找不到「分装在 N 个独立 exe 里（共 M 个工具」这句")
         else:
             prompt_groups, prompt_tools = int(prompt_header.group(1)), int(prompt_header.group(2))
-            if prompt_groups != len(expected) or prompt_tools != expected_tools:
+            if prompt_groups != len(expected) or prompt_tools != expected_prompt_tools:
                 problems.append(
-                    f"提示词头部报 {prompt_groups} 组 / {prompt_tools} 工具，解析结果 "
-                    f"{len(expected)} 组 / {expected_tools} 工具"
+                    f"提示词头部报 {prompt_groups} 组 / {prompt_tools} 工具，扣除门控隐藏后应为 "
+                    f"{len(expected)} 组 / {expected_prompt_tools} 工具（静态全量 {expected_tools}）"
                 )
 
         if problems:
@@ -390,7 +420,7 @@ def check_live(
                 print(f"  [FAIL] {name}: {problem}")
             ok = False
         else:
-            print(f"  [OK] {name}: {len(expected)} 组 / {expected_tools} 工具（静态解析 = tool tree = 提示词）")
+            print(f"  [OK] {name}: {len(expected)} 组 / 静态 {expected_tools} 工具 / 提示词可见 {expected_prompt_tools} 工具")
     return ok
 
 
@@ -451,6 +481,14 @@ def main() -> int:
     ok = check_unscoped_group_excludes(profiles, yaml_groups) and ok
     ok = check_scoped_excludes(profiles, consumers) and ok
 
+    if "--live=" in " ".join(sys.argv):
+        hidden_ids = load_gate_hidden_tool_ids()
+        visible_counts = {
+            group_id: sum(1 for tool_id in tool_ids if tool_id not in hidden_ids)
+            for group_id, tool_ids in load_group_tool_ids().items()
+        }
+        ok = ok and bool(visible_counts)
+
     live_arg = next((arg for arg in sys.argv if arg.startswith("--live=")), None)
     if live_arg is not None:
         raw = Path(live_arg.split("=", 1)[1])
@@ -463,8 +501,8 @@ def main() -> int:
             print(f"  [FAIL] --live 指定的 jcc 不存在: {raw}")
             ok = False
         else:
-            print("═══ 真机交叉核对（静态解析 = tool tree = 提示词）═══")
-            ok = check_live(exe, yaml_groups, load_group_tool_counts(), profiles, consumers) and ok
+            print("═══ 真机交叉核对（静态解析 = tool tree = 提示词可见面）═══")
+            ok = check_live(exe, yaml_groups, load_group_tool_counts(), visible_counts, profiles, consumers) and ok
 
     if ok:
         print(f"结果: [OK] 三处清单一致（{len(yaml_groups)} 组），排除写法均无跨消费点耦合")

@@ -8,7 +8,7 @@ updated: 2026-12-29
 
 > 状态：completed
 > 日期：2026-12-29
-> 关联：[ADR 0201](../adr/architecture/0201-real-user-experience.md)（真实用户体验 / P1 统一错误结构）、[ADR 0156](../adr/architecture/0156-unified-tool-error-json.md)（工具错误统一 JSON）、[ADR 0180](../adr/architecture/0180-yaml-composition.md)（YAML 装配）、[ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md)（多级开关 + 二值验收）
+> 关联：[ADR 0201](../adr/architecture/0201-real-user-experience-priority-and-evidence.md)（真实用户体验 / P1 统一错误结构）、[ADR 0156](../adr/architecture/0156-unified-tool-error-json.md)（工具错误统一 JSON）、[ADR 0180](../adr/architecture/0180-yaml-composition.md)（YAML 装配）、[ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md)（多级开关 + 二值验收）
 
 **这份路径从哪到哪：** 从「jcc 只有 11 个 C# 硬编码技能、用户技能目录实际不加载、`/skills` 只列自定义命令、未知技能只有一句『技能不存在』」走到「**内置 7 个可交付技能（文档/表格/演示/PDF/网页/技能创作/办公路由）随程序嵌入 → `/skills` 一个入口列出内置 + 用户 + 自定义 → 无效技能文件不再静默消失，错误原因在最上方先说 → 拼错技能名给相近建议 → `skill` 工具报错同样首行错误 + 建议**」。
 

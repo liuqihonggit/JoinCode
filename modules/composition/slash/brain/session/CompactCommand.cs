@@ -26,12 +26,20 @@ public sealed class CompactCommand : ChatCommandBase {
     /// <returns>表示异步操作的任务，承载命令执行结果。</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         // 对齐 TS: customInstructions = args.trim()
-        var customInstructions = ChatCommandBase.Unquote(GetNormalizedArgs(context));
-        if (ChatCommandBase.IsHelpFlag(customInstructions)) {
+        var normalizedArgs = ChatCommandBase.Unquote(GetNormalizedArgs(context));
+        if (ChatCommandBase.IsHelpFlag(normalizedArgs) || ChatCommandBase.IsHelpFlag(ChatCommandBase.Unquote(context.Arguments.Trim()))) {
             TerminalHelper.WriteLine($"用法: {Usage}");
             TerminalHelper.WriteLine("压缩对话上下文；可选自定义摘要指令，例如 /compact 聚焦代码变更要点");
+            TerminalHelper.WriteLine("也可传 JSON 压缩提案：{\"goal\":\"...\",\"focus\":[\"...\"],\"preserve\":[\"...\"],\"strategy\":\"auto\"}");
             return ChatCommandResult.Continue();
         }
+        var parsedInstruction = CompactionProposalParser.Parse(context.Arguments);
+        if (parsedInstruction.Error is not null) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}压缩提案参数无效: {parsedInstruction.Error}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+        var proposal = parsedInstruction.Proposal;
+        var customInstructions = parsedInstruction.IsStructured ? parsedInstruction.CustomInstructions : normalizedArgs;
         var eventConsumer = context.GetCommandServices().EventConsumer;
 
         var history = await context.GetCommandServices().ChatService.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);
@@ -52,39 +60,112 @@ public sealed class CompactCommand : ChatCommandBase {
         // 对齐基准侧 commands/compact/compact.ts:153 — 压缩开始时触发 system/status 事件
         eventConsumer?.OnStatus("compacting");
         try {
-            var mapFoldResult = await TryMapFoldAsync(context, messageCount, originalTokens, renderSummary: true).ConfigureAwait(false);
-            if (mapFoldResult is not null) return mapFoldResult;
-            var handoffResult = await TryHandoffAsync(context, messageCount, originalTokens, renderSummary: true).ConfigureAwait(false);
-            if (handoffResult is not null) return handoffResult;
-            for (var attempt = 0; attempt < maxPtRetries; attempt++) {
-                try {
-                    var result = await TryCompactAndReportAsync(history, context, customInstructions, messageCount, originalTokens, renderSummary: true).ConfigureAwait(false);
-                    return result ?? ChatCommandResult.Continue();
-                } catch (Exception ex) when (IsPromptTooLongError(ex.Message)) {
-                    // 对齐 TS: truncateHeadForPTLRetry — 无管理器可回滚或重试耗尽(attempt=maxPtRetries-1)时,
-                    // break 走下方"最终失败"降级路径(兜底再试 + HandleError 收敛),禁止第 3 次 PTL 异常冒泡传播 REPL
-                    if (contextManager is null || attempt >= maxPtRetries - 1) break;
-
-                    // 对齐 TS: PTL 重试 — 回滚最近一轮消息后重试
-                    var rewindResult = await contextManager.RewindLastTurnAsync(context.CancellationToken).ConfigureAwait(false);
-                    if (rewindResult.RemovedCount == 0) break;
-                    TerminalHelper.WriteLine($"上下文过长，自动精简后重试... ({attempt + 1}/{maxPtRetries})");
-                    // 回滚后必须重取消息：沿用旧快照会让重试仍按原历史判断空/算指标，回执的压缩数也对不上
-                    history = await context.GetCommandServices().ChatService.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);
-                    (messageCount, originalTokens) = CalculateOriginalMetrics(history);
-                }
-            }
-
-            // 最终失败
-            return await TryFinalCompactAsync(history, context, customInstructions, messageCount, originalTokens).ConfigureAwait(false);
+            var persistedResult = await TryPersistedCompactionAsync(context, proposal, messageCount, originalTokens, renderSummary: true).ConfigureAwait(false);
+            if (persistedResult is not null) return persistedResult;
+            return await RunLegacySummaryAsync(
+                history, context, contextManager, customInstructions, messageCount, originalTokens, maxPtRetries).ConfigureAwait(false);
         } finally {
             // 对齐基准侧 commands/compact/compact.ts:226 — 压缩结束时清除 status
             eventConsumer?.OnStatus(null);
         }
     }
 
+    /// <summary>单发摘要主链：PTL 自动回滚重试，重试耗尽后走最终兜底。</summary>
+    private async Task<ChatCommandResult> RunLegacySummaryAsync(
+        IReadOnlyList<ApiMessageRecord> history,
+        ChatCommandContext context,
+        IChatContextManager? contextManager,
+        string customInstructions,
+        int messageCount,
+        int originalTokens,
+        int maxPtRetries) {
+        for (var attempt = 0; attempt < maxPtRetries; attempt++) {
+            try {
+                var result = await TryCompactAndReportAsync(
+                    history, context, customInstructions, messageCount, originalTokens, renderSummary: true).ConfigureAwait(false);
+                return result ?? ChatCommandResult.Continue();
+            } catch (Exception ex) when (IsPromptTooLongError(ex.Message)) {
+                // 对齐 TS: truncateHeadForPTLRetry — 无管理器可回滚或重试耗尽时进入最终失败。
+                if (contextManager is null || attempt >= maxPtRetries - 1) break;
+                var rewindResult = await contextManager.RewindLastTurnAsync(context.CancellationToken).ConfigureAwait(false);
+                if (rewindResult.RemovedCount == 0) break;
+                TerminalHelper.WriteLine($"上下文过长，自动精简后重试... ({attempt + 1}/{maxPtRetries})");
+                // 回滚后必须重取消息：沿用旧快照会让重试仍按原历史判断空/算指标，回执的压缩数也对不上
+                history = await context.GetCommandServices().ChatService.GetMessageListAsync(context.CancellationToken).ConfigureAwait(false);
+                (messageCount, originalTokens) = CalculateOriginalMetrics(history);
+            }
+        }
+        return await TryFinalCompactAsync(history, context, customInstructions, messageCount, originalTokens).ConfigureAwait(false);
+    }
+
     /// <summary>
-    /// DSG084 — 手动 /compact 与 AI 排队的 /compact 共用 MapReduce 折叠入口；
+    /// DSG085 — 优先走组合式压缩编排服务（预设持久化算子链）；旧 DI 未注册编排服务时保留 MapReduce/Handoff 直连回退。
+    /// </summary>
+    private static async Task<ChatCommandResult?> TryPersistedCompactionAsync(
+        ChatCommandContext context,
+        CompactionProposal proposal,
+        int messageCount,
+        int originalTokens,
+        bool renderSummary) {
+        var composable = context.Services?.GetService(typeof(IComposableCompactionService)) as IComposableCompactionService;
+        if (composable is not null) {
+            return await TryComposableAsync(context, composable, proposal, messageCount, originalTokens, renderSummary).ConfigureAwait(false);
+        }
+        var mapFoldResult = await TryMapFoldAsync(context, messageCount, originalTokens, renderSummary).ConfigureAwait(false);
+        if (mapFoldResult is not null) return mapFoldResult;
+        return await TryHandoffAsync(context, messageCount, originalTokens, renderSummary).ConfigureAwait(false);
+    }
+
+    /// <summary>执行组合式持久化管线；未切窗（宿主兜底/影子/失败）返回 null 继续单发摘要。</summary>
+    private static async Task<ChatCommandResult?> TryComposableAsync(
+        ChatCommandContext context,
+        IComposableCompactionService composable,
+        CompactionProposal proposal,
+        int messageCount,
+        int originalTokens,
+        bool renderSummary) {
+        var contextManager = context.Services?.GetService(typeof(IChatContextManager)) as IChatContextManager;
+        if (contextManager is null) return null;
+        try {
+            var fullHistory = await GetCanonicalHistoryAsync(contextManager, context.CancellationToken).ConfigureAwait(false);
+            var result = await composable.ExecuteAsync(new ComposableCompactionRequest {
+                Strategy = JccCompactionMode.EffectiveStrategy,
+                SessionId = context.SessionId,
+                Messages = fullHistory,
+                Trigger = CompactTrigger.Manual,
+                TriggerTokens = originalTokens,
+                ContextWindowTokens = 0,
+                Proposal = proposal,
+            }, context.CancellationToken).ConfigureAwait(false);
+            foreach (var warning in result.Warnings) {
+                TerminalHelper.WriteLine($"{TerminalColors.Warning}{warning}{AnsiStyleEnumConstants.Reset}");
+            }
+            if (!result.State.WindowSwitched) return null;
+            var data = new CompactSummaryData {
+                MessagesSummarized = result.State.MessagesRemoved > 0 ? result.State.MessagesRemoved : messageCount,
+                Direction = CompactDirection.UpTo,
+                OriginalTokens = originalTokens,
+                CompressedTokens = result.State.PostCompactTokens,
+            };
+            if (renderSummary) TerminalHelper.WriteLine(new CompactSummaryRenderer().Render(data));
+            return ChatCommandResult.ContinueWith(data);
+        } catch (Exception ex) {
+            HandleError("组合式压缩", ex);
+            return null;
+        }
+    }
+
+    private static async Task<IReadOnlyList<ApiMessage>> GetCanonicalHistoryAsync(
+        IChatContextManager contextManager,
+        CancellationToken cancellationToken) {
+        var canonical = await contextManager.GetCanonicalMessageListAsync(cancellationToken).ConfigureAwait(false);
+        if (canonical is { Count: > 0 }) return canonical;
+        var assembled = await contextManager.GetMessageListAsync(cancellationToken).ConfigureAwait(false);
+        return assembled ?? [];
+    }
+
+    /// <summary>
+    /// DSG084 — 旧 DI 回退：手动 /compact 与 AI 排队的 /compact 共用 MapReduce 折叠入口；
     /// 未开启或失败回退时返回 null，调用方继续原单次摘要链路。
     /// </summary>
     private static async Task<ChatCommandResult?> TryMapFoldAsync(

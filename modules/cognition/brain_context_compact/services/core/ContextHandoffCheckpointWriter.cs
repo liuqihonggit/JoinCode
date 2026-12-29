@@ -37,7 +37,10 @@ public sealed partial class ContextHandoffCheckpointWriter : ServiceEntity, ICon
         try {
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeoutCts.CancelAfter(Math.Max(1, _options.WriteTimeoutMs));
-            raw = await _chatService.SendMessageAsync(ContextHandoffPromptTemplate.GetHandoffPrompt(), timeoutCts.Token).ConfigureAwait(false);
+            var prompt = ContextHandoffPromptTemplate.GetHandoffPrompt();
+            var guidance = CompactionProposalPolicy.BuildPromptGuidance(request.Proposal);
+            if (guidance.Length > 0) prompt = $"{prompt}\n\n{guidance}";
+            raw = await _chatService.SendMessageAsync(prompt, timeoutCts.Token).ConfigureAwait(false);
         } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
             return Fail("write_timeout", null, 0, 0);
         } catch (Exception ex) {

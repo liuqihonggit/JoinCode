@@ -43,8 +43,12 @@ public sealed class BaseToolSurfaceTests {
     public void ExampleInvocation_SpellsRequiredParameters() {
         var registry = BaseToolRegistry.LoadDefault();
 
-        var read = BaseToolSurface.ExampleInvocation(BaseToolSurface.Resolve(registry, "read")!);
-        var bash = BaseToolSurface.ExampleInvocation(BaseToolSurface.Resolve(registry, "bash")!);
+        var readEntry = BaseToolSurface.Resolve(registry, "read");
+        var bashEntry = BaseToolSurface.Resolve(registry, "bash");
+        ArgumentNullException.ThrowIfNull(readEntry);
+        ArgumentNullException.ThrowIfNull(bashEntry);
+        var read = BaseToolSurface.ExampleInvocation(readEntry);
+        var bash = BaseToolSurface.ExampleInvocation(bashEntry);
 
         Assert.Equal("jcc tool call read --file_path <file_path>", read);
         Assert.Equal("jcc tool call bash --command <command>", bash);
@@ -85,7 +89,9 @@ public sealed class BaseToolSurfaceTests {
     public void Help_RendersBaseToolWithUnifiedInvocationInsteadOfNodeHint() {
         var registry = BaseToolRegistry.LoadDefault();
 
-        var help = CliToolHelp.Render(BaseToolSurface.Resolve(registry, "read")!);
+        var readEntry = BaseToolSurface.Resolve(registry, "read");
+        ArgumentNullException.ThrowIfNull(readEntry);
+        var help = CliToolHelp.Render(readEntry);
 
         Assert.Contains("入口: 首轮 tools 字段直接暴露", help);
         Assert.Contains("用法:", help);
@@ -97,7 +103,8 @@ public sealed class BaseToolSurfaceTests {
     public void UsageHint_GivesCopyableCallThenHelpCommand() {
         var registry = BaseToolRegistry.LoadDefault();
 
-        var read = BaseToolSurface.Resolve(registry, "read")!;
+        var read = BaseToolSurface.Resolve(registry, "read");
+        ArgumentNullException.ThrowIfNull(read);
 
         Assert.Equal("jcc tool help read", BaseToolSurface.HelpCommand(read));
         Assert.Equal("正确写法: jcc tool call read --file_path <file_path>；参数详情: jcc tool help read",

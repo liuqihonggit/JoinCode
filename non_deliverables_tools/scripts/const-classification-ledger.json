@@ -2208,6 +2208,28 @@
     "internal",
     "layout_audit 输入盒子数量上限（200），入参校验保护上限，独立节点无参数目录可接"
    ]
+  },
+  "modules/cognition/brain_context_compact/composable/CompactionProposal.cs": {
+   "MaxItemLength": [
+    "int",
+    "internal",
+    "压缩提案协议防滥用上限（单条 512 字符），安全边界不可运行期放宽"
+   ],
+   "MaxItemsPerField": [
+    "int",
+    "internal",
+    "压缩提案协议防滥用上限（每字段最多 32 项），安全边界不可运行期放宽"
+   ],
+   "MaxTargetTokens": [
+    "int",
+    "internal",
+    "压缩提案 targetTokens 协议上界（10_000_000），解析校验常量"
+   ],
+   "MinTargetTokens": [
+    "int",
+    "internal",
+    "压缩提案 targetTokens 协议下界（256），解析校验常量"
+   ]
   }
  }
 }

@@ -99,7 +99,7 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
         var (nodes, summaries, mapError) = await BuildMapNodesAsync(request, chunks, run.RootId, timeoutToken).ConfigureAwait(false);
         if (mapError is not null || nodes is null || summaries is null)
             return await FallbackAsync(machine, request, mapError ?? "map_failed", run, sw).ConfigureAwait(false);
-        var (reduceDocument, reduceTokens, reduceError) = await ReduceAndValidateAsync(summaries, timeoutToken).ConfigureAwait(false);
+        var (reduceDocument, reduceTokens, reduceError) = await ReduceAndValidateAsync(request, summaries, timeoutToken).ConfigureAwait(false);
         if (reduceError is not null)
             return await FallbackAsync(machine, request, reduceError, run, sw).ConfigureAwait(false);
 
@@ -178,7 +178,7 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
         var nodes = new List<ContextMapNode>(chunks.Count);
         var summaries = new List<ChunkSummary>(chunks.Count);
         foreach (var chunk in chunks) {
-            var raw = await SummarizeChunkAsync(chunk, cancellationToken).ConfigureAwait(false);
+            var raw = await SummarizeChunkAsync(request, chunk, cancellationToken).ConfigureAwait(false);
             var summary = ParseSummary(raw);
             if (string.IsNullOrWhiteSpace(summary.Brief) || string.IsNullOrWhiteSpace(summary.KeyFacts))
                 return (null, null, $"map_invalid:{chunk.Index}");
@@ -204,9 +204,10 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
     }
 
     private async Task<(string Document, int Tokens, string? Error)> ReduceAndValidateAsync(
+        ContextMapFoldRequest request,
         IReadOnlyList<ChunkSummary> summaries,
         CancellationToken cancellationToken) {
-        var document = await ReduceAsync(summaries, cancellationToken).ConfigureAwait(false);
+        var document = await ReduceAsync(request, summaries, cancellationToken).ConfigureAwait(false);
         var tokens = _microcompactService.EstimateMessageTokens([new ApiMessage(MessageRole.User, document)]);
         if (tokens > _options.ReduceMaxTokens)
             return (document, tokens, $"reduce_too_large:{tokens}");
@@ -285,14 +286,15 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
         await _ledger.AppendAsync(entry, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<string> SummarizeChunkAsync(ContextMessageChunk chunk, CancellationToken cancellationToken) {
+    private async Task<string> SummarizeChunkAsync(ContextMapFoldRequest request, ContextMessageChunk chunk, CancellationToken cancellationToken) {
         var transcript = BuildTranscript(chunk.Messages);
-        return await CallLlmAsync(MapSystemPrompt,
-            $"{ChunkPromptMarker}\n请为以下会话块（索引 {chunk.StartMessageIndex}-{chunk.EndMessageIndex}，tokens={chunk.TokenCount}）生成结构化摘要，保留具体口令、文件路径、错误码、命令与结论：\n<chunk>\n{transcript}\n</chunk>",
-            cancellationToken).ConfigureAwait(false);
+        var prompt = $"{ChunkPromptMarker}\n请为以下会话块（索引 {chunk.StartMessageIndex}-{chunk.EndMessageIndex}，tokens={chunk.TokenCount}）生成结构化摘要，保留具体口令、文件路径、错误码、命令与结论：\n<chunk>\n{transcript}\n</chunk>";
+        var guidance = CompactionProposalPolicy.BuildPromptGuidance(request.Proposal);
+        if (guidance.Length > 0) prompt += "\n" + guidance;
+        return await CallLlmAsync(MapSystemPrompt, prompt, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<string> ReduceAsync(IReadOnlyList<ChunkSummary> summaries, CancellationToken cancellationToken) {
+    private async Task<string> ReduceAsync(ContextMapFoldRequest request, IReadOnlyList<ChunkSummary> summaries, CancellationToken cancellationToken) {
         var sb = new StringBuilder();
         foreach (var item in summaries) {
             sb.Append('[').Append(item.NodeId).Append("] 范围 ").Append(item.Chunk.StartMessageIndex)
@@ -300,9 +302,10 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
             sb.AppendLine(item.Raw);
             sb.AppendLine();
         }
-        return await CallLlmAsync(ReduceSystemPrompt,
-            $"{ReducePromptMarker}\n以下是会话各块的 map 摘要（带 map id 与消息范围）：\n{sb}\n请归并输出 8 字段交接文档：\n{ReduceFormatHint}",
-            cancellationToken).ConfigureAwait(false);
+        var prompt = $"{ReducePromptMarker}\n以下是会话各块的 map 摘要（带 map id 与消息范围）：\n{sb}\n请归并输出 8 字段交接文档：\n{ReduceFormatHint}";
+        var guidance = CompactionProposalPolicy.BuildPromptGuidance(request.Proposal);
+        if (guidance.Length > 0) prompt += "\n" + guidance;
+        return await CallLlmAsync(ReduceSystemPrompt, prompt, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<string> CallLlmAsync(string systemPrompt, string userPrompt, CancellationToken cancellationToken) {

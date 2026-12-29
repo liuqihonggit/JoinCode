@@ -107,6 +107,12 @@ public sealed record GetMessageListCmd(TaskCompletionSource<MessageList> Reply, 
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
 
+/// <summary>获取规范历史快照（未经请求级压缩）— 对应 GetCanonicalMessageListAsync</summary>
+public sealed record GetCanonicalMessageListCmd(TaskCompletionSource<MessageList> Reply, SessionId SessionId) : ChatContextCommand {
+    /// <inheritdoc />
+    public override void SetReplyException(Exception ex) => Reply.SetException(ex);
+}
+
 /// <summary>保存上下文 — 对应 SaveContextAsync</summary>
 public sealed record SaveContextCmd(TaskCompletionSource Reply, SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />

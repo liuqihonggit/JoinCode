@@ -163,46 +163,71 @@ public sealed class ContextMapFoldTests {
 
     [Fact]
     public async Task FileIndexStore_IsSessionScoped_AndSupportsSearchAndGlobalSessions() {
-        var originalAppData = AppDataConstants.AppDataFolder;
-        AppDataConstants.AppDataFolder = "/appdata";
-        try {
-            var fs = CreateFileSystem();
-            await using var store = new FileContextMapIndexStore(fs);
-            var root = new ContextMapNode { NodeId = "map-root-a", SessionId = "sess-a", Kind = "root", RangeEnd = 2, ChildIds = ["map-00-a"], Summary = new ContextMapSummary { Brief = "root a" } };
-            var child = new ContextMapNode { NodeId = "map-00-a", SessionId = "sess-a", ParentId = "map-root-a", Kind = "map", Messages = [new ContextMapMessageRecord { Role = "user", Content = "SECRET-XX001" }], Summary = new ContextMapSummary { Brief = "chunk", KeyFacts = "XX001" } };
+        var fs = CreateFileSystem();
+        await using var store = new FileContextMapIndexStore(fs, baseDirectory: "/appdata/notebook");
+        var root = new ContextMapNode { NodeId = "map-root-a", SessionId = "sess-a", Kind = "root", RangeEnd = 2, ChildIds = ["map-00-a"], Summary = new ContextMapSummary { Brief = "root a" } };
+        var child = new ContextMapNode { NodeId = "map-00-a", SessionId = "sess-a", ParentId = "map-root-a", Kind = "map", Messages = [new ContextMapMessageRecord { Role = "user", Content = "SECRET-XX001" }], Summary = new ContextMapSummary { Brief = "chunk", KeyFacts = "XX001" } };
 
-            await store.SaveSessionIndexAsync(SessionId.From("sess-a"), root, [child]);
-            await Task.Delay(5);
-            await store.SaveSessionIndexAsync(SessionId.From("sess-b"),
-                new ContextMapNode { NodeId = "map-root-b", SessionId = "sess-b", Kind = "root", Summary = new ContextMapSummary { Brief = "root b" } }, []);
+        await store.SaveSessionIndexAsync(SessionId.From("sess-a"), root, [child]);
+        await Task.Delay(5);
+        await store.SaveSessionIndexAsync(SessionId.From("sess-b"),
+            new ContextMapNode { NodeId = "map-root-b", SessionId = "sess-b", Kind = "root", Summary = new ContextMapSummary { Brief = "root b" } }, []);
 
-            var indexA = await store.GetSessionIndexAsync(SessionId.From("sess-a"));
-            indexA.Should().NotBeNull();
-            ArgumentNullException.ThrowIfNull(indexA);
-            indexA.RootMapId.Should().Be("map-root-a");
-            indexA.Nodes.Should().Contain(n => n.NodeId == "map-00-a");
-            var node = await store.GetNodeAsync(SessionId.From("sess-a"), "map-00-a");
-            node.Should().NotBeNull();
-            ArgumentNullException.ThrowIfNull(node);
-            node.Messages.Should().ContainSingle(m => m.Content.Contains("SECRET-XX001", StringComparison.Ordinal));
-            (await store.SearchAsync(SessionId.From("sess-a"), "XX001", 5)).Should().ContainSingle(e => e.NodeId == "map-00-a");
-            (await store.SearchAsync(SessionId.From("sess-a"), "root b", 5)).Should().BeEmpty();
-            var sessions = await store.ListSessionsAsync();
-            sessions.Select(s => s.SessionId).Should().Equal("sess-b", "sess-a");
-        } finally {
-            AppDataConstants.AppDataFolder = originalAppData;
-        }
+        var indexA = await store.GetSessionIndexAsync(SessionId.From("sess-a"));
+        indexA.Should().NotBeNull();
+        ArgumentNullException.ThrowIfNull(indexA);
+        indexA.RootMapId.Should().Be("map-root-a");
+        indexA.Nodes.Should().Contain(n => n.NodeId == "map-00-a");
+        var node = await store.GetNodeAsync(SessionId.From("sess-a"), "map-00-a");
+        node.Should().NotBeNull();
+        ArgumentNullException.ThrowIfNull(node);
+        node.Messages.Should().ContainSingle(m => m.Content.Contains("SECRET-XX001", StringComparison.Ordinal));
+        (await store.SearchAsync(SessionId.From("sess-a"), "XX001", 5)).Should().ContainSingle(e => e.NodeId == "map-00-a");
+        (await store.SearchAsync(SessionId.From("sess-a"), "root b", 5)).Should().BeEmpty();
+        var sessions = await store.ListSessionsAsync();
+        sessions.Select(s => s.SessionId).Should().Equal("sess-b", "sess-a");
+    }
+
+    [Fact]
+    public async Task Execute_WithProposal_AppendsGuidanceToMapAndReducePrompts() {
+        var flags = FeatureFlagCatalog.Default.Flags;
+        using var env = EnvVarScope.Set(flags["ContextMapFold"].Env, "1")
+            .Add(flags["ContextMapFoldShadow"].Env, "0")
+            .Add(flags["ContextMapRetrieval"].Env, "1");
+        var chat = new Mock<IChatService>();
+        chat.Setup(c => c.SwitchMapFoldWindowAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<IReadOnlyList<ApiMessage>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        var store = new Mock<IContextMapIndexStore>();
+        store.Setup(s => s.SaveSessionIndexAsync(It.IsAny<SessionId>(), It.IsAny<ContextMapNode>(), It.IsAny<IReadOnlyList<ContextMapNode>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        var prompts = new List<string>();
+        await using var sut = CreateService(chat.Object, store.Object, CreateFileSystem(), onPrompt: prompts.Add);
+        var proposal = new CompactionProposal {
+            Goal = "保留接口契约",
+            Focus = ["认证"],
+            Preserve = ["PIN-9"],
+        };
+
+        var outcome = await sut.ExecuteAsync(CreateRequest(SessionId.From("session-guidance"), proposal));
+
+        outcome.WindowSwitched.Should().BeTrue();
+        prompts.Should().NotBeEmpty().And.OnlyContain(prompt =>
+            prompt.Contains("保留接口契约", StringComparison.Ordinal)
+            && prompt.Contains("认证", StringComparison.Ordinal)
+            && prompt.Contains("PIN-9", StringComparison.Ordinal));
     }
 
     private static ContextMapFoldService CreateService(
         IChatService chat,
         IContextMapIndexStore store,
         Testing.Common.Services.InMemoryFileSystem fs,
-        string reduceDocument = ValidHandoff) {
+        string reduceDocument = ValidHandoff,
+        Action<string>? onPrompt = null) {
         var query = new Mock<IQueryService>();
         query.Setup(q => q.GetApiMessageContentsAsync(It.IsAny<MessageList>(), It.IsAny<ChatOptions?>(), It.IsAny<IChatClient?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((MessageList history, ChatOptions? _, IChatClient? _, CancellationToken _) => {
                 var prompt = history.LastOrDefault(m => m.Role == MessageRole.User)?.Content ?? string.Empty;
+                onPrompt?.Invoke(prompt);
                 if (prompt.Contains("CTX_MAP_CHUNK", StringComparison.Ordinal))
                     return [new ApiMessage(MessageRole.Assistant, MapSummary)];
                 if (prompt.Contains("CTX_MAP_REDUCE", StringComparison.Ordinal))
@@ -234,11 +259,12 @@ public sealed class ContextMapFoldTests {
             switcher);
     }
 
-    private static ContextMapFoldRequest CreateRequest(SessionId sessionId) => new() {
+    private static ContextMapFoldRequest CreateRequest(SessionId sessionId, CompactionProposal? proposal = null) => new() {
         SessionId = sessionId,
         TriggerTokens = 170_000,
         ContextWindowTokens = 200_000,
         Trigger = CompactTrigger.Auto,
+        Proposal = proposal,
         Messages = [
             new ApiMessage(MessageRole.User, "ALPHA " + new string('a', 200)),
             new ApiMessage(MessageRole.Assistant, "assistant " + new string('b', 200)),

@@ -273,6 +273,15 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     }
 
     /// <summary>
+    /// 获取规范历史快照（系统提示词 + 未经请求级微压缩的原始对话），供持久化压缩与手动压缩读取。
+    /// </summary>
+    public async Task<MessageList> GetCanonicalMessageListAsync(CancellationToken cancellationToken = default) {
+        var reply = TcsFactory.Create<MessageList>();
+        _actor.Tell(new GetCanonicalMessageListCmd(reply, ResolveSessionId()));
+        return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// 将当前聊天上下文持久化保存，包括系统提示词、对话历史和会话统计
     /// </summary>
     public async Task SaveContextAsync(CancellationToken cancellationToken = default) {
@@ -408,26 +417,24 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
         await _actor.DisposeAsync().ConfigureAwait(false);
     }
 
-    private List<ApiMessage> AssembleMessages(SessionId? sessionId) {
+    private List<ApiMessage> AssembleMessages(SessionId? sessionId) => AssembleMessages(sessionId, applyRequestPipeline: true);
+
+    private List<ApiMessage> AssembleCanonicalMessages(SessionId? sessionId) => AssembleMessages(sessionId, applyRequestPipeline: false);
+
+    private List<ApiMessage> AssembleMessages(SessionId? sessionId, bool applyRequestPipeline) {
         var messages = new List<ApiMessage>();
-
-        var systemMessages = _promptStore.GetOrCreateCachedSystemMessages();
-        messages.AddRange(systemMessages);
-
+        messages.AddRange(_promptStore.GetOrCreateCachedSystemMessages());
         var dialogue = _sessionStore.ToMessages(sessionId);
-        // Claude Code 策略（默认）：每轮请求前对旧工具结果做纯规则微压缩（保留最近 5 个），
-        // 不删除消息、不改写落盘历史；MapReduce/Handoff 策略走各自的摘要/切窗链路，不叠加微压缩。
-        if (_microcompactService is not null && JccCompactionMode.IsClaudeCode) {
-            if (_microcompactService.TryGetTimeBasedCompact(dialogue, out var timeBased)) {
-                messages.AddRange(timeBased.Messages);
-            } else {
-                var micro = _microcompactService.CompactMessages(dialogue);
-                messages.AddRange(micro.WasCompacted ? micro.Messages : dialogue);
-            }
-        } else {
+        if (!applyRequestPipeline || _microcompactService is null) {
             messages.AddRange(dialogue);
+            return messages;
         }
 
+        // DSG085：请求级压缩走预设计划的请求算子链（所有策略统一装配，只改本次请求视图）。
+        var strategy = JccCompactionMode.EffectiveStrategy;
+        var pipeline = CompactionPlanCatalog.BuildRequestPipeline(strategy, _microcompactService);
+        var result = pipeline.Execute(new CompactionRequestContext(sessionId ?? ResolveSessionId(), dialogue));
+        messages.AddRange(result.Succeeded ? result.Messages : dialogue);
         return messages;
     }
 
@@ -576,6 +583,9 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
                     return true;
                 case GetMessageListCmd(var reply, var sessionId):
                     reply.SetResult(MessageList.FromList(_owner.AssembleMessages(sessionId)));
+                    return true;
+                case GetCanonicalMessageListCmd(var reply, var sessionId):
+                    reply.SetResult(MessageList.FromList(_owner.AssembleCanonicalMessages(sessionId)));
                     return true;
                 case UpdateToolSpecsCmd(var toolSpecs, var reply):
                     _owner._toolSpecStore.UpdateSpecs(toolSpecs);

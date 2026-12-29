@@ -69,6 +69,7 @@ public sealed class CompactionCommand : ChatCommandBase {
         var effective = EffectiveValue();
         var overrideNote = EnvOverrideNote();
         TerminalHelper.WriteLine($"压缩策略: {configured}（用户配置；当前生效: {effective}{overrideNote}）");
+        TerminalHelper.WriteLine($"当前管线: {CompactionPlanCatalog.ForStrategy(JccCompactionMode.EffectiveStrategy).ChainText}");
         TerminalHelper.WriteLine($"模型主动压缩: {(JccCompactionRuntime.ModelProactive ? "开启" : "关闭")}（/compaction model on|off）");
         TerminalHelper.WriteLine("可选策略: claude-code（默认，多轮微压缩+摘要）| map-reduce（分块摘要+按需检索）| handoff（摘要+硬切窗口）");
         TerminalHelper.WriteLine("切换: /compaction mode <claude-code|map-reduce|handoff>");

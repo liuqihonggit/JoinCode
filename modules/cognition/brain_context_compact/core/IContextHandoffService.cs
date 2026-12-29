@@ -87,6 +87,8 @@ public sealed class ContextHandoffRequest {
     public CompactTrigger Trigger { get; init; } = CompactTrigger.Auto;
     /// <summary>当前可见对话消息（不含系统提示词），供存档与最近消息保留使用。</summary>
     public IReadOnlyList<ApiMessage> Messages { get; init; } = [];
+    /// <summary>可选结构化压缩提案（DSG085；目标/重点/保护锚点拼入交接文档提示词）。</summary>
+    public CompactionProposal? Proposal { get; init; }
 }
 
 /// <summary>

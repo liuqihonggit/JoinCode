@@ -72,7 +72,7 @@ internal static class CliToolPolicyResourceReader {
                 && !string.Equals(policy.PolicyId, expectedPolicyId, StringComparison.Ordinal)) {
                 continue;
             }
-            var loaded = new LoadedCliToolPolicy(policy, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
+            var loaded = new LoadedCliToolPolicy(policy, Sha256Hex.FromBytes(bytes));
             firstPolicy ??= loaded;
             if (string.IsNullOrWhiteSpace(expectedExecutableName)
                 || policy.Executables.Any(candidate =>

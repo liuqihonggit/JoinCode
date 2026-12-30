@@ -8,7 +8,7 @@ namespace JoinCode.Abstractions.Tools;
 internal sealed class CliToolPolicyTrustCatalog {
     private const string ResourceName = "JoinCode.CliNodes.policy_trust.yaml";
 
-    private sealed record TrustEntry(string Hash, string[] Executables);
+    private sealed record TrustEntry(Sha256Hex Hash, string[] Executables);
 
     private readonly FrozenDictionary<string, TrustEntry> _entries;
 
@@ -19,14 +19,14 @@ internal sealed class CliToolPolicyTrustCatalog {
 
     /// <summary>校验策略身份；通过返回 null，否则返回拒绝原因。</summary>
     /// <param name="policyId">策略 ID。</param>
-    /// <param name="sha256Hex">目标镜像内嵌策略的 SHA-256 十六进制。</param>
+    /// <param name="sha256Hex">目标镜像内嵌策略的 SHA-256 摘要。</param>
     /// <param name="executableName">执行镜像文件名。</param>
     /// <returns>拒绝原因为 null 表示可信。</returns>
-    public string? Verify(string policyId, string sha256Hex, string executableName) {
+    public string? Verify(string policyId, Sha256Hex sha256Hex, string executableName) {
         if (!_entries.TryGetValue(policyId, out var entry)) {
             return $"策略 '{policyId}' 不在信任目录中（可能是伪造 exe，或策略生成后忘记刷新 policy_trust.yaml）";
         }
-        if (!string.Equals(entry.Hash, sha256Hex, StringComparison.OrdinalIgnoreCase)) {
+        if (entry.Hash != sha256Hex) {
             return $"策略 '{policyId}' 内容哈希不匹配：目录 {entry.Hash}，实际 {sha256Hex}";
         }
         if (!entry.Executables.Contains(executableName, StringComparer.OrdinalIgnoreCase)) {
@@ -71,7 +71,7 @@ internal sealed class CliToolPolicyTrustCatalog {
             if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(hash)) {
                 throw new InvalidOperationException("信任目录条目缺少 id 或 hash");
             }
-            if (hash.Length != 64 || !hash.All(Uri.IsHexDigit)) {
+            if (!Sha256Hex.TryParse(hash, out var parsedHash)) {
                 throw new InvalidOperationException($"信任目录 '{id}' 的 hash 不是 64 位十六进制: '{hash}'");
             }
             if (map.Children.TryGetValue(new YamlScalarNode("executables"), out var exeNode)
@@ -82,7 +82,7 @@ internal sealed class CliToolPolicyTrustCatalog {
                     .OfType<string>()
                     .Where(value => !string.IsNullOrWhiteSpace(value))
                     .ToArray();
-                entries[id] = new TrustEntry(hash, executables);
+                entries[id] = new TrustEntry(parsedHash, executables);
             } else {
                 throw new InvalidOperationException($"信任目录 '{id}' 缺少 executables 序列");
             }

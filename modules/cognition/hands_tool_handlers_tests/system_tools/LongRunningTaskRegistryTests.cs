@@ -64,7 +64,7 @@ public class LongRunningTaskRegistryTests {
         SetupExecute(actuator, _ => Task.FromResult(Success()));
         var registry = new LongRunningTaskRegistry(Registry(actuator), logger: null, maxRetries: 2);
 
-        var result = await registry.StartTaskAsync(Command, "Bash", null, 1);
+        var result = await registry.StartTaskAsync(Command, "Bash", null, Duration.FromMinutes(1));
 
         result.State.Should().Be(LongRunningTaskState.Completed);
         result.Stdout.Should().Be("ok");
@@ -83,11 +83,11 @@ public class LongRunningTaskRegistryTests {
         });
         var registry = new LongRunningTaskRegistry(Registry(actuator), logger: null, maxRetries: 2);
 
-        var timedOut = await registry.StartTaskAsync(Command, "Bash", null, 1);
+        var timedOut = await registry.StartTaskAsync(Command, "Bash", null, Duration.FromMinutes(1));
         timedOut.State.Should().Be(LongRunningTaskState.TimedOut);
         registry.GetTask(timedOut.TaskId).Should().NotBeNull("超时任务保留在注册表中等待 continue/stop");
 
-        var continued = await registry.ContinueTaskAsync(timedOut.TaskId, 2);
+        var continued = await registry.ContinueTaskAsync(timedOut.TaskId, Duration.FromMinutes(2));
 
         continued.State.Should().Be(LongRunningTaskState.Completed);
         continued.RetryCount.Should().Be(1);
@@ -105,11 +105,11 @@ public class LongRunningTaskRegistryTests {
         });
         var registry = new LongRunningTaskRegistry(Registry(actuator), logger: null, maxRetries: 2);
 
-        var startTask = registry.StartTaskAsync(Command, "Bash", null, 1);
+        var startTask = registry.StartTaskAsync(Command, "Bash", null, Duration.FromMinutes(1));
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var taskId = "task-1";
 
-        var rejected = await registry.ContinueTaskAsync(TaskId.From(taskId), 1);
+        var rejected = await registry.ContinueTaskAsync(TaskId.From(taskId), Duration.FromMinutes(1));
 
         rejected.State.Should().Be(LongRunningTaskState.InvalidState);
         rejected.Stderr.Should().Contain("仅超时任务可以继续");
@@ -125,12 +125,12 @@ public class LongRunningTaskRegistryTests {
         SetupExecute(actuator, _ => Task.FromException<SystemActuatorExecutionResult>(new TimeoutException()));
         var registry = new LongRunningTaskRegistry(Registry(actuator), logger: null, maxRetries: 1);
 
-        var timedOut = await registry.StartTaskAsync(Command, "Bash", null, 1);
-        var firstContinue = await registry.ContinueTaskAsync(timedOut.TaskId, 1);
+        var timedOut = await registry.StartTaskAsync(Command, "Bash", null, Duration.FromMinutes(1));
+        var firstContinue = await registry.ContinueTaskAsync(timedOut.TaskId, Duration.FromMinutes(1));
         firstContinue.State.Should().Be(LongRunningTaskState.TimedOut);
         firstContinue.RetryCount.Should().Be(1);
 
-        var exceeded = await registry.ContinueTaskAsync(timedOut.TaskId, 1);
+        var exceeded = await registry.ContinueTaskAsync(timedOut.TaskId, Duration.FromMinutes(1));
 
         exceeded.State.Should().Be(LongRunningTaskState.MaxRetriesExceeded);
         exceeded.RetryCount.Should().Be(1);
@@ -142,7 +142,7 @@ public class LongRunningTaskRegistryTests {
         var actuator = Actuator();
         SetupExecute(actuator, _ => Task.FromException<SystemActuatorExecutionResult>(new TimeoutException()));
         var registry = new LongRunningTaskRegistry(Registry(actuator), logger: null, maxRetries: 2);
-        var timedOut = await registry.StartTaskAsync(Command, "Bash", null, 1);
+        var timedOut = await registry.StartTaskAsync(Command, "Bash", null, Duration.FromMinutes(1));
 
         var stopped = registry.StopTaskWithResult(timedOut.TaskId);
 
@@ -162,7 +162,7 @@ public class LongRunningTaskRegistryTests {
         });
         var registry = new LongRunningTaskRegistry(Registry(actuator), logger: null, maxRetries: 2);
 
-        var startTask = registry.StartTaskAsync(Command, "Bash", null, 1);
+        var startTask = registry.StartTaskAsync(Command, "Bash", null, Duration.FromMinutes(1));
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var stopped = registry.StopTaskWithResult(TaskId.From("task-1"));
         stopped.State.Should().Be(LongRunningTaskState.Stopped);
@@ -179,7 +179,7 @@ public class LongRunningTaskRegistryTests {
         SetupExecute(actuator, _ => Task.FromException<SystemActuatorExecutionResult>(new OperationCanceledException()));
         var registry = new LongRunningTaskRegistry(Registry(actuator), logger: null, maxRetries: 2);
 
-        await FluentActions.Awaiting(() => registry.StartTaskAsync(Command, "Bash", null, 1))
+        await FluentActions.Awaiting(() => registry.StartTaskAsync(Command, "Bash", null, Duration.FromMinutes(1)))
             .Should().ThrowAsync<OperationCanceledException>();
 
         registry.GetTask(TaskId.From("task-1")).Should().BeNull("取消异常不得留下僵尸任务");

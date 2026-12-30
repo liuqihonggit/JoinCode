@@ -135,7 +135,7 @@ internal sealed class CliAuthorizationBroker : IAsyncDisposable {
     private sealed record Evaluation(
         CliAuthorizationDecision Decision,
         CliToolPolicyManifest? Policy = null,
-        string? PolicySha256Hex = null);
+        Sha256Hex? PolicySha256Hex = null);
 
     /// <summary>一次性 grant 的绑定内容 — 兑换时必须逐项相等，任一项不符即拒绝。</summary>
     private sealed record GrantRecord {
@@ -144,7 +144,7 @@ internal sealed class CliAuthorizationBroker : IAsyncDisposable {
         public required string ToolId { get; init; }
         public required string ExecutableName { get; init; }
         public required string ArgumentDigest { get; init; }
-        public string? PolicySha256Hex { get; init; }
+        public Sha256Hex? PolicySha256Hex { get; init; }
         public required DateTimeOffset ExpiresAt { get; init; }
     }
 
@@ -254,8 +254,8 @@ internal sealed class CliAuthorizationBroker : IAsyncDisposable {
                 "Grant.Mismatch",
                 "grant 绑定的参数与本次调用不一致；授权后不得改参，重新发起授权。"));
         }
-        if (grant.PolicySha256Hex is not null) {
-            string actualHash;
+        if (grant.PolicySha256Hex is { } expectedPolicyHash) {
+            Sha256Hex actualHash;
             try {
                 var cacheKey = request.PolicyImagePath + "|" + request.ExecutableName;
                 var loaded = _policyCache.TryGetValue(cacheKey, out var cached)
@@ -268,7 +268,7 @@ internal sealed class CliAuthorizationBroker : IAsyncDisposable {
                     "Grant.Policy",
                     $"兑换时无法复核策略哈希：{ex.Message}；重新编译工具组后再执行。"));
             }
-            if (!FixedTimeEquals(grant.PolicySha256Hex, actualHash)) {
+            if (!FixedTimeEquals(expectedPolicyHash.Value, actualHash.Value)) {
                 return new Evaluation(CliAuthorizationDecision.Deny(
                     "Grant.Policy",
                     "策略内容在授权与执行之间发生变化；grant 已作废，重新发起授权。"));

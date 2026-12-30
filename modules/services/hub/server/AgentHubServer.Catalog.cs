@@ -15,7 +15,12 @@ public sealed partial class AgentHubServer {
 
         foreach (var name in providerNames) {
             var entry = currentCatalog[name];
-            if (string.IsNullOrEmpty(entry.Endpoint)) continue;
+            if (!HttpUrl.TryParse(entry.Endpoint, out var endpoint)) {
+                // ProviderEntry.Endpoint 仍是配置 DTO 边界上的裸串（见 §4.3）；非法/缺失地址不在此抛异常，
+                // 跳过该供应商的模型列表拉取并记录告警，避免破坏其余供应商的主路径。
+                _logger?.LogWarning("[AgentHubServer] 供应商 {Name} 的 endpoint 非法，跳过模型列表拉取: {Endpoint}", name, entry.Endpoint);
+                continue;
+            }
 
             var resolvedKey = ResolveApiKeyForEntry(entry);
             if (resolvedKey.IsEmpty) {
@@ -25,7 +30,7 @@ public sealed partial class AgentHubServer {
                 continue;
             }
 
-            tasks.Add(FetchModelsForProviderAsync(name, entry.Endpoint, entry.Protocol, resolvedKey.Key));
+            tasks.Add(FetchModelsForProviderAsync(name, endpoint, entry.Protocol, resolvedKey.Key));
         }
 
         if (tasks.Count == 0) {
@@ -93,11 +98,11 @@ public sealed partial class AgentHubServer {
 
     /// <summary>拉取单个供应商的模型列表。</summary>
     private async Task<(string Name, IReadOnlyList<ModelEntry>? Models)> FetchModelsForProviderAsync(
-        string name, string endpoint, string protocol, string apiKey) {
+        string name, HttpUrl endpoint, string protocol, string apiKey) {
         try {
             // Anthropic 的模型列表在 /v1/models（官方端点不带 /v1），其余供应商按 OpenAI 兼容口径 /models。
             var isAnthropic = string.Equals(protocol, ProtocolKindEnumConstants.Anthropic, StringComparison.OrdinalIgnoreCase);
-            var url = $"{endpoint.TrimEnd('/')}/{(isAnthropic ? "v1/" : string.Empty)}models";
+            var url = $"{endpoint.ToString().TrimEnd('/')}/{(isAnthropic ? "v1/" : string.Empty)}models";
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
 
             if (isAnthropic) {
@@ -157,7 +162,9 @@ public sealed partial class AgentHubServer {
         foreach (var name in currentCatalog.GetProviderNames()) {
             var entry = currentCatalog[name];
 
-            var networkOk = await CheckEndpointConnectivityAsync(entry.Endpoint).ConfigureAwait(false);
+            var networkOk = HttpUrl.TryParse(entry.Endpoint, out var endpoint)
+                ? await CheckEndpointConnectivityAsync(endpoint).ConfigureAwait(false)
+                : false;
             var resolvedKey = ResolveApiKeyForEntry(entry);
             var keyStatus = resolvedKey.IsEmpty
                 ? "未配置"
@@ -176,10 +183,10 @@ public sealed partial class AgentHubServer {
     }
 
     /// <summary>检查端点连通性 — 2秒超时。</summary>
-    private static async Task<bool> CheckEndpointConnectivityAsync(string endpoint) {
+    private static async Task<bool> CheckEndpointConnectivityAsync(HttpUrl endpoint) {
         try {
             using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("AgentHubServer.Timeout1Ms") };
-            await client.GetAsync(endpoint).ConfigureAwait(false);
+            await client.GetAsync(endpoint.Value).ConfigureAwait(false);
             return true;
         } catch {
             return false;

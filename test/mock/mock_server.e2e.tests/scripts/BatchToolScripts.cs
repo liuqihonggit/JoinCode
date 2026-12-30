@@ -173,39 +173,47 @@ public static class BatchAgentToolScripts {
 }
 
 /// <summary>
-/// 搜索工具批量 E2E 测试脚本
+/// 搜索工具 E2E 覆盖 — ADR 0267 后 search_code/search_text/search_files/search_codebase/code_search/symbol_search
+/// 属 search 组（jcc-tool-search）的 process 放置工具，不再注册进宿主注册表：
+/// 宿主侧可验证的契约是 find_tools 给出 process 放置与 bash 调用语法、exec 拒绝调用并指向分组 exe。
 /// </summary>
 public static class BatchSearchToolScripts {
     public static ConversationScript SearchToolsBatch => new() {
-        Name = "搜索工具批量测试",
+        Name = "搜索工具放置与调用指引",
+        // 本脚本逐轮校验 find_tools/exec 的内联返回文本；默认 AllBackground 下 >50ms 会转后台 Pending 覆盖输出，显式走 AllForeground 臂（ADR 0253）。
+        ExtraEnvVars = new Dictionary<string, string> { ["JCC_ALL_FOREGROUND"] = "1" },
         Turns =
         [
             new ConversationTurn
             {
-                UserInput = "帮我搜索代码",
+                UserInput = "帮我确认搜索代码工具的调用方式",
                 AiResponse = new MockResponseScript
                 {
                     Type = MockResponseType.WithToolCalls,
                     TextResponse = "",
                     ToolCalls =
                     [
-                        new() { ToolName = "search_code", Arguments = new { query = "class" } },
-                        new() { ToolName = "search_text", Arguments = new { pattern = "TODO" } },
-                        new() { ToolName = "search_files", Arguments = new { pattern = "*.cs" } },
-                        new() { ToolName = "search_codebase", Arguments = new { query = "ChatService" } },
-                        new() { ToolName = "code_search", Arguments = new { query = "interface" } },
-                        new() { ToolName = "symbol_search", Arguments = new { symbol = "Main" } },
+                        new() { ToolName = "find_tools", Arguments = new { query = "search_code", kind = "process", limit = 5 } },
+                        new() { ToolName = "find_tools", Arguments = new { query = "search_text", kind = "process", limit = 5 } },
+                        new() { ToolName = "find_tools", Arguments = new { query = "search_files", kind = "process", limit = 5 } },
+                        new() { ToolName = "find_tools", Arguments = new { query = "search_codebase", kind = "process", limit = 5 } },
+                        new() { ToolName = "find_tools", Arguments = new { query = "code_search", kind = "process", limit = 5 } },
+                        new() { ToolName = "find_tools", Arguments = new { query = "symbol_search", kind = "process", limit = 5 } },
+                        new() { ToolName = "exec", Arguments = new { tool = "search_code", args = "{}" } },
                     ],
-                    FollowUpText = "搜索已完成。"
+                    FollowUpText = "搜索工具调用方式已确认。"
                 },
                 Asserts =
                 [
-                    new() { Type = AssertType.ToolCallSucceeded, Expected = "search_code", Description = "search_code应执行成功" },
-                    new() { Type = AssertType.ToolCallSucceeded, Expected = "search_text", Description = "search_text应执行成功" },
-                    new() { Type = AssertType.ToolCallSucceeded, Expected = "search_files", Description = "search_files应执行成功" },
-                    new() { Type = AssertType.ToolCallSucceeded, Expected = "search_codebase", Description = "SearchCodebase应执行成功" },
-                    new() { Type = AssertType.ToolCallSucceeded, Expected = "code_search", Description = "code_search应执行成功" },
-                    new() { Type = AssertType.ToolCallSucceeded, Expected = "symbol_search", Description = "symbol_search应执行成功" },
+                    new() { Type = AssertType.ToolCallSucceeded, Expected = "find_tools", Description = "find_tools应执行成功" },
+                    new() { Type = AssertType.ToolCallFailed, Expected = "exec", Description = "exec应拒绝process放置的search_code" },
+                    new() { Type = AssertType.ContainsText, Expected = "placement=process", Description = "应说明search_code为process放置" },
+                    new() { Type = AssertType.ContainsText, Expected = "jcc-tool-search search_code ", Description = "search_code应指引jcc-tool-search" },
+                    new() { Type = AssertType.ContainsText, Expected = "jcc-tool-search search_text ", Description = "search_text应指引jcc-tool-search" },
+                    new() { Type = AssertType.ContainsText, Expected = "jcc-tool-search search_files ", Description = "search_files应指引jcc-tool-search" },
+                    new() { Type = AssertType.ContainsText, Expected = "jcc-tool-search search_codebase ", Description = "search_codebase应指引jcc-tool-search" },
+                    new() { Type = AssertType.ContainsText, Expected = "jcc-tool-search code_search ", Description = "code_search应指引jcc-tool-search" },
+                    new() { Type = AssertType.ContainsText, Expected = "jcc-tool-search symbol_search ", Description = "symbol_search应指引jcc-tool-search" },
                     new() { Type = AssertType.HasAssistantResponse, Expected = "", Description = "应有回复" },
                 ]
             }

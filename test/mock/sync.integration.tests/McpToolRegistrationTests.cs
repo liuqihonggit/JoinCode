@@ -41,10 +41,21 @@ public class McpToolRegistrationTests {
         var toolRegistry = serviceProvider.GetRequiredService<IMcpToolRegistry>();
         var allTools = await toolRegistry.GetAllToolsAsync().ConfigureAwait(true);
 
-        var requiredTools = new[] { FileToolNameEnumConstants.FileRead, ShellToolNameEnumConstants.Bash, SearchToolNameEnumConstants.Glob, "config_get" };
+        // ADR 0267：宿主注册表只含静态基础工具（read/write/edit/bash/exec/find_tools 等）与 in_process/mcp 工具；
+        // 搜索组 glob 等 process 工具已迁至独立分组 exe，不得再出现在宿主注册表。
+        var requiredTools = new[] {
+            FileToolNameEnumConstants.FileRead,
+            FileToolNameEnumConstants.FileWrite,
+            FileToolNameEnumConstants.FileEdit,
+            ShellToolNameEnumConstants.Bash,
+            "exec",
+            "find_tools",
+            "config_get",
+        };
         var missingTools = requiredTools.Where(t => !allTools.ContainsKey(t)).ToList();
 
         Assert.Empty(missingTools);
+        Assert.DoesNotContain(SearchToolNameEnumConstants.Glob, allTools.Keys);
     }
 
     private static IServiceProvider BuildServiceProvider() {

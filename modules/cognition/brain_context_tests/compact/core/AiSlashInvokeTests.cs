@@ -25,7 +25,7 @@ public sealed class AiSlashInvokeTests {
 
         result.Accepted.Should().BeFalse();
         result.State.Should().Be("Rejected");
-        sut.Drain(SessionId.From("s1")).Should().BeEmpty();
+        (await sut.DrainAsync(SessionId.From("s1"))).Should().BeEmpty();
         fs.ReadAllText("/test/project/.xxx/logs/ai-slash/ledger.jsonl").Should().Contain("\"state\":\"rejected\"");
     }
 
@@ -42,7 +42,7 @@ public sealed class AiSlashInvokeTests {
         result.Accepted.Should().BeTrue();
         result.Shadowed.Should().BeTrue();
         result.State.Should().Be("ShadowRecorded");
-        sut.Drain(SessionId.From("s1")).Should().BeEmpty();
+        (await sut.DrainAsync(SessionId.From("s1"))).Should().BeEmpty();
         fs.ReadAllText("/test/project/.xxx/logs/ai-slash/ledger.jsonl").Should().Contain("\"state\":\"shadowrecorded\"");
     }
 
@@ -61,13 +61,13 @@ public sealed class AiSlashInvokeTests {
 
         first.Queued.Should().BeTrue();
         second.Queued.Should().BeTrue();
-        var drained = sut.Drain(SessionId.From("s1"));
+        var drained = await sut.DrainAsync(SessionId.From("s1"));
         drained.Should().HaveCount(2);
         drained[0].Command.Should().Be("compact");
         drained[0].Arguments.Should().Be("聚焦变更");
         drained[1].Arguments.Should().BeEmpty();
-        sut.Drain(SessionId.From("s1")).Should().BeEmpty();
-        sut.Drain(SessionId.From("s2")).Should().ContainSingle();
+        (await sut.DrainAsync(SessionId.From("s1"))).Should().BeEmpty();
+        (await sut.DrainAsync(SessionId.From("s2"))).Should().ContainSingle();
     }
 
     [Fact]
@@ -83,11 +83,11 @@ public sealed class AiSlashInvokeTests {
         var queued = await childProcessQueue.EnqueueAsync(SessionId.From("s-child"), "compact", "子进程投递");
 
         queued.Queued.Should().BeTrue();
-        var drained = liveSessionQueue.Drain(SessionId.From("s-child"));
+        var drained = await liveSessionQueue.DrainAsync(SessionId.From("s-child"));
         drained.Should().ContainSingle();
         drained[0].Command.Should().Be("compact");
         drained[0].Arguments.Should().Be("子进程投递");
-        liveSessionQueue.Drain(SessionId.From("s-child")).Should().BeEmpty();
+        (await liveSessionQueue.DrainAsync(SessionId.From("s-child"))).Should().BeEmpty();
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class AiSlashInvokeTests {
         fs.GetFiles(directory, "*.tmp", SearchOption.TopDirectoryOnly).Should().BeEmpty();
         sut.CleanupStalePending(DateTime.UtcNow).Should().Be(0);
         sut.CleanupStalePending(DateTime.UtcNow.Add(AiSlashInvokeQueue.StalePendingAge).AddSeconds(1)).Should().Be(1);
-        sut.Drain(SessionId.From("s-orphan")).Should().BeEmpty();
+        (await sut.DrainAsync(SessionId.From("s-orphan"))).Should().BeEmpty();
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class AiSlashInvokeTests {
 
         result.Accepted.Should().BeFalse();
         result.State.Should().Be("Rejected");
-        sut.Drain(SessionId.From("s1")).Should().BeEmpty();
+        (await sut.DrainAsync(SessionId.From("s1"))).Should().BeEmpty();
     }
 
     [Fact]

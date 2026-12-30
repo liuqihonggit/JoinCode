@@ -1,8 +1,9 @@
 namespace Integration.Tests.McpTools;
 
 /// <summary>
-/// git_/worktree 工具巡检覆盖（TASK072 E 项，清单 :146）— 注入 StubGitCommandRunner，
-/// 让 14 个原本被跳过的 git 工具真走 handler 核心逻辑，验证不崩溃且命令真被构造（非参数验证失败路径）。
+/// git_/worktree 工具巡检覆盖（TASK072 E 项）— ADR 0267 后 git_* 属 git 组（jcc-tool-git）、
+/// worktree_* 属 agent 组（jcc-tool-agent）的 process 放置工具，不再注册进宿主注册表；
+/// 宿主 exec 必须按放置规则拒绝并给出分组 exe 指引（回归锁 #1201）。
 /// </summary>
 public sealed class GitToolCoverageTests {
     /// <summary>文档要求覆盖的 14 个 git_/worktree 工具（与工具名常量对齐）。</summary>
@@ -15,35 +16,43 @@ public sealed class GitToolCoverageTests {
     [Fact]
     public async Task AllGitTools_ExecuteThroughHandler_WithStubRunner() {
         await using var host = new IsolatedTestHost(
-            withTestPipelines: true, injectStubGitRunner: true, disposeProvider: false);
+            withTestPipelines: true, disposeProvider: false);
         await host.InitializeMcpAsync().ConfigureAwait(true);
         var gateway = host.GetRequiredService<IToolExecutionGateway>();
+        // exec 未登记为自动放行，隔离宿主默认会弹确认 — 切 Bypass 让放置拒绝链路可直达
+        await host.GetRequiredService<IToolPermissionManager>().SetPermissionModeAsync(PermissionMode.Bypass).ConfigureAwait(true);
         var allTools = await host.GetRequiredService<IMcpToolRegistry>().GetAllToolInfosAsync().ConfigureAwait(true);
         var registered = allTools.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
 
-        var crashOrDeadlock = new List<string>();
-        var executed = new List<string>();
-
+        var failures = new List<string>();
         foreach (var toolName in GitTools) {
-            if (!registered.Contains(toolName)) continue; // 未注册的工具不算覆盖目标
-            var tool = allTools.First(t => t.Name == toolName);
-            var args = ArgumentGenerator.GenerateDefaultArguments(tool, host.TempDir);
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            try {
-                var result = await gateway.ExecuteAsync(toolName, args, cts.Token).ConfigureAwait(true);
-                result.Should().NotBeNull($"{toolName} 不应返回 null");
-                // 关键断言：不崩溃/不死锁（工具可因参数语义返回 IsError，但 handler 核心路径被真执行）
-                executed.Add(toolName);
-            } catch (Exception ex) when (ex is not OperationCanceledException) {
-                crashOrDeadlock.Add($"{toolName}: {ex.GetType().Name}: {ex.Message}");
+            if (registered.Contains(toolName)) {
+                failures.Add($"{toolName}: 属 process 放置，不应再注册进宿主注册表");
+                continue;
             }
+            var args = new Dictionary<string, JsonElement> {
+                ["tool"] = JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(toolName)).RootElement.Clone(),
+                ["args"] = JsonDocument.Parse("\"{}\"").RootElement.Clone(),
+            };
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var result = await gateway.ExecuteAsync("exec", args, cts.Token).ConfigureAwait(true);
+            var text = result.Content.FirstOrDefault()?.Text ?? "";
+            if (!result.IsError) {
+                failures.Add($"{toolName}: exec 应拒绝 process 工具，实际未报错: {text}");
+                continue;
+            }
+            if (toolName is "git_reset" or "git_clean") {
+                // 这两个历史名不在 tool_exposure.yaml 清单中：按未找到工具拒绝
+                if (!text.Contains("未找到工具", StringComparison.Ordinal))
+                    failures.Add($"{toolName}: 预期未找到工具提示，实际: {text}");
+                continue;
+            }
+            var expectedExe = toolName.StartsWith("git_", StringComparison.Ordinal) ? "jcc-tool-git" : "jcc-tool-agent";
+            if (!text.Contains("placement=process", StringComparison.Ordinal) || !text.Contains(expectedExe, StringComparison.Ordinal))
+                failures.Add($"{toolName}: 预期 placement=process 并指引 {expectedExe}，实际: {text}");
         }
 
-        crashOrDeadlock.Should().BeEmpty("git_/worktree 工具不得崩溃或死锁");
-        executed.Should().NotBeEmpty("至少应真执行一个 git 工具，证明跳过表已解除");
-        var stub = host.GitRunnerStub;
-        if (stub is null) throw new InvalidOperationException("injectStubGitRunner=true 时 GitRunnerStub 必须已注入");
-        stub.ExecutedCommands.Should().NotBeEmpty("StubGitCommandRunner 应收到真实 git 命令");
+        failures.Should().BeEmpty("git_/worktree 工具应全部迁出宿主注册表，且被 exec 按放置规则拒绝并指引分组 exe");
     }
 
     [Fact]

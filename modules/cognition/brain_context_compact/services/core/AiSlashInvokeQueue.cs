@@ -50,7 +50,7 @@ internal sealed partial class AiSlashLedgerJsonContext : JsonSerializerContext;
 /// AI 主动斜杠命令队列（DSG084）— 按会话隔离的 FIFO 待执行队列 + JSONL 台账
 /// <c>{cwd}/.xxx/logs/ai-slash/ledger.jsonl</c>；写台账失败只告警不阻断。
 /// 待执行项落盘到 <c>{cwd}/.xxx/logs/ai-slash/pending/&lt;session&gt;/</c>，使子进程
-/// <c>jcc tool call slash_call</c> 也能把请求投递给活会话，回合末由 <see cref="Drain"/> 消费。
+/// <c>jcc tool call slash_call</c> 也能把请求投递给活会话，回合末由 <see cref="DrainAsync"/> 消费。
 /// </summary>
 public sealed partial class AiSlashInvokeQueue : ServiceEntity, IAiSlashInvokeQueue {
     /// <summary>待执行项最长保留期限 — 超过即视为孤儿会话遗留，由后续入队或回合末 Drain 清扫（参数 <c>AiSlashPending.TtlMs</c>）。</summary>
@@ -134,7 +134,7 @@ public sealed partial class AiSlashInvokeQueue : ServiceEntity, IAiSlashInvokeQu
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<AiSlashInvokeRequest> Drain(SessionId sessionId) {
+    public async Task<IReadOnlyList<AiSlashInvokeRequest>> DrainAsync(SessionId sessionId, CancellationToken cancellationToken = default) {
         CleanupStalePending(DateTime.UtcNow);
         var directory = PendingDirectory(sessionId);
         if (!_fileSystem.DirectoryExists(directory)) return [];
@@ -149,7 +149,7 @@ public sealed partial class AiSlashInvokeQueue : ServiceEntity, IAiSlashInvokeQu
         var drained = new List<AiSlashInvokeRequest>(files.Length);
         foreach (var file in files) {
             try {
-                var json = _fileSystem.ReadAllText(file).AsTask().GetAwaiter().GetResult();
+                var json = await _fileSystem.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false);
                 var entry = JsonSerializer.Deserialize(json, AiSlashLedgerJsonContext.Default.AiSlashPendingEntry);
                 if (entry is not null && string.Equals(entry.SessionId, sessionId.Value, StringComparison.Ordinal)) {
                     drained.Add(new AiSlashInvokeRequest {

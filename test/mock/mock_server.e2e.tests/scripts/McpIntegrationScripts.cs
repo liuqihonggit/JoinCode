@@ -13,6 +13,10 @@ public static class McpIntegrationScripts {
     public static ConversationScript McpConnectAndCallEcho => new() {
         Name = "MCP连接并调用echo工具",
         RequiresMcpMockServer = true,
+        // 多轮脚本假设工具结果在轮内回传：默认 AllBackground 下 mcp_call_tool 跨 50ms 捕获窗会返回
+        // Pending（task_id）并在完成唤醒时多触发一次模型请求，打乱 MockServer 轮次映射；本脚本只验证
+        // MCP 正向链路，不验证调度，故显式走 AllForeground 臂（ADR 0253）让工具结果同步内联。
+        ExtraEnvVars = new Dictionary<string, string> { ["JCC_ALL_FOREGROUND"] = "1" },
         Turns =
         [
             new ConversationTurn

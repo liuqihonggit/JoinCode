@@ -270,7 +270,8 @@ public sealed class McpToolSmokeTests {
     }
 
     /// <summary>
-    /// write→list 行为验证 — 写入文件后列目录，断言列表含写入文件名。
+    /// write→list 放置校验 — directory_list 已按 ADR 0267 迁为 process 放置（file 组 → jcc-tool-file），
+    /// 不再注册进宿主注册表；宿主 exec 应按放置规则拒绝并指引 bash 调用 file 组 exe。
     /// </summary>
     [Fact]
     public async Task Write_List_Behavior_Verification() {
@@ -285,16 +286,19 @@ public sealed class McpToolSmokeTests {
         var writeResult = await ctx.Gateway.ExecuteAsync("write", writeArgs, CancellationToken.None).ConfigureAwait(true);
         writeResult.IsError.Should().BeFalse($"write 应成功: {writeResult.Content.FirstOrDefault()?.Text}");
 
-        // directory_list 列当前目录(用 IFileSystem.GetCurrentDirectory,路径一致)
-        var listArgs = new Dictionary<string, JsonElement> {
-            ["directory_path"] = JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(ctx.WorkingDir)).RootElement.Clone(),
-        };
-        var listResult = await ctx.Gateway.ExecuteAsync("directory_list", listArgs, CancellationToken.None).ConfigureAwait(true);
-        listResult.IsError.Should().BeFalse($"directory_list 应成功: {listResult.Content.FirstOrDefault()?.Text}");
+        // exec 未登记为自动放行，隔离宿主默认会弹确认 — 切 Bypass 让放置拒绝链路可直达
+        await ctx.Host.GetRequiredService<IToolPermissionManager>().SetPermissionModeAsync(PermissionMode.Bypass).ConfigureAwait(true);
 
-        // 断言列表含写入文件名
-        var listText = listResult.Content.FirstOrDefault()?.Text ?? "";
-        listText.Should().Contain(fileName, "directory_list 应包含刚写入的文件名（行为验证）");
+        // directory_list 不在宿主注册表：exec 应拒绝并给出 file 组 exe 指引
+        var execArgs = new Dictionary<string, JsonElement> {
+            ["tool"] = JsonDocument.Parse("\"directory_list\"").RootElement.Clone(),
+            ["args"] = JsonDocument.Parse("\"{}\"").RootElement.Clone(),
+        };
+        var execResult = await ctx.Gateway.ExecuteAsync("exec", execArgs, CancellationToken.None).ConfigureAwait(true);
+        execResult.IsError.Should().BeTrue("directory_list 属 process 放置，宿主 exec 应拒绝");
+        var execText = execResult.Content.FirstOrDefault()?.Text ?? "";
+        execText.Should().Contain("placement=process", "应说明 process 放置不可由 exec 调度");
+        execText.Should().Contain("jcc-tool-file", "应指引改用 file 分组 exe");
     }
 
     /// <summary>
@@ -337,31 +341,58 @@ public sealed class McpToolSmokeTests {
     }
 
     /// <summary>
-    /// write→delete 行为验证 — file_delete 被 AGENTS.md 安全规则阻止(禁止删除,要移动到归档目录)。验证安全规则生效。
+    /// write→delete_path 预览→read 行为验证 — file_delete 已按 ADR 0267 迁为 process 放置（file 组 → jcc-tool-file），
+    /// 宿主内结构化删除走 delete_path：dry_run 只回显事实并引导默认软删到 .jcc/trash，且不改动文件。
     /// </summary>
     [Fact]
     public async Task Write_Delete_Read_Behavior_Verification() {
         await using var ctx = await BuildAndRegisterAllToolsAsync().ConfigureAwait(true);
         var fileName = $"patrol-delete-test-{Guid.NewGuid():N}.txt";
-        var fileNameJson = System.Text.Json.JsonSerializer.Serialize(fileName);
+        // 落在隔离临时目录（不在 artifacts/bin 下，避免被识别为编译产物走物理删除分支）；
+        // InMemoryFileSystem 的 FileExists 不做相对路径归一化（write 经 FileSystemPathNormalizer 存的是绝对路径），
+        // 因此 delete_path 预览统一传绝对路径，与 write 落盘位置一致。
+        var filePath = ctx.TempDir.Replace('\\', '/') + "/" + fileName;
+        var filePathJson = System.Text.Json.JsonSerializer.Serialize(filePath);
+
+        // write 未登记为自动放行（工作目录外写需确认），exec 亦然 — 切 Bypass 让链路可直达
+        await ctx.Host.GetRequiredService<IToolPermissionManager>().SetPermissionModeAsync(PermissionMode.Bypass).ConfigureAwait(true);
 
         // write 写入文件
         var writeArgs = new Dictionary<string, JsonElement> {
-            ["file_path"] = JsonDocument.Parse(fileNameJson).RootElement.Clone(),
+            ["file_path"] = JsonDocument.Parse(filePathJson).RootElement.Clone(),
             ["content"] = JsonDocument.Parse("\"patrol delete test\"").RootElement.Clone(),
         };
         var writeResult = await ctx.Gateway.ExecuteAsync("write", writeArgs, CancellationToken.None).ConfigureAwait(true);
         writeResult.IsError.Should().BeFalse($"write 应成功: {writeResult.Content.FirstOrDefault()?.Text}");
 
-        // file_delete 应被安全规则阻止(AGENTS.md 禁止删除,要移动到归档目录)
-        var deleteArgs = new Dictionary<string, JsonElement> {
-            ["file_path"] = JsonDocument.Parse(fileNameJson).RootElement.Clone(),
+        // file_delete 不再注册进宿主（process 放置）：exec 应拒绝并指引 file 组 exe
+        var execDeleteArgs = new Dictionary<string, JsonElement> {
+            ["tool"] = JsonDocument.Parse("\"file_delete\"").RootElement.Clone(),
+            ["args"] = JsonDocument.Parse("\"{}\"").RootElement.Clone(),
         };
-        var deleteResult = await ctx.Gateway.ExecuteAsync("file_delete", deleteArgs, CancellationToken.None).ConfigureAwait(true);
-        deleteResult.IsError.Should().BeTrue("file_delete 应被安全规则阻止(AGENTS.md 禁止删除)");
+        var execDeleteResult = await ctx.Gateway.ExecuteAsync("exec", execDeleteArgs, CancellationToken.None).ConfigureAwait(true);
+        execDeleteResult.IsError.Should().BeTrue("file_delete 属 process 放置，宿主 exec 应拒绝");
+        (execDeleteResult.Content.FirstOrDefault()?.Text ?? "").Should().Contain("jcc-tool-file", "应指引改用 file 分组 exe");
+
+        // delete_path dry_run：只预览事实，引导默认软删到 .jcc/trash
+        var deleteArgs = new Dictionary<string, JsonElement> {
+            ["path"] = JsonDocument.Parse(filePathJson).RootElement.Clone(),
+            ["dry_run"] = JsonDocument.Parse("true").RootElement.Clone(),
+        };
+        var deleteResult = await ctx.Gateway.ExecuteAsync("delete_path", deleteArgs, CancellationToken.None).ConfigureAwait(true);
+        deleteResult.IsError.Should().BeFalse($"delete_path dry_run 应成功: {deleteResult.Content.FirstOrDefault()?.Text}");
         var deleteText = deleteResult.Content.FirstOrDefault()?.Text ?? "";
-        deleteText.Should().Contain("delete_path", "错误提示应引导改用结构化删除");
+        deleteText.Should().Contain("删除预览", "dry_run 应回显预览而非执行删除");
         deleteText.Should().Contain(".jcc/trash", "应明确默认软删除去向");
+        deleteText.Should().Contain(fileName, "预览应回显目标文件");
+
+        // read 读回 — dry_run 未改动文件
+        var readArgs = new Dictionary<string, JsonElement> {
+            ["file_path"] = JsonDocument.Parse(filePathJson).RootElement.Clone(),
+        };
+        var readResult = await ctx.Gateway.ExecuteAsync("read", readArgs, CancellationToken.None).ConfigureAwait(true);
+        readResult.IsError.Should().BeFalse($"read 应成功: {readResult.Content.FirstOrDefault()?.Text}");
+        (readResult.Content.FirstOrDefault()?.Text ?? "").Should().Contain("patrol delete test", "dry_run 后文件应原样保留");
     }
 
     /// <summary>

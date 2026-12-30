@@ -7,7 +7,7 @@ namespace Downloader.Tests;
 [Collection(ProxyEnvCollection.Name)]
 public sealed class DownloadSessionStateTransitionTests {
     private const string Url = "https://example.com/file.bin";
-    private const string FilePath = "/tmp/file.bin";
+    private const string TargetFile = "/tmp/file.bin";
 
     // === Pause: Downloading → Paused ===
 
@@ -18,7 +18,7 @@ public sealed class DownloadSessionStateTransitionTests {
         await using var fs = new InMemoryFileSystem();
         await using var downloader = new RangeDownloader(new TestHttpClientProvider(new HttpClient(handler)), fs);
 
-        await using var session = downloader.StartDownload(Url, FilePath, new DownloadOptions { MaxThreads = 1 });
+        await using var session = downloader.StartDownload(Url, TargetFile, new DownloadOptions { MaxThreads = 1 });
         await WaitDownloadingAndPauseAsync(session, getStarted);
 
         session.State.Should().Be(DownloadState.Paused);
@@ -34,7 +34,7 @@ public sealed class DownloadSessionStateTransitionTests {
         await using var fs = new InMemoryFileSystem();
         await using var downloader = new RangeDownloader(new TestHttpClientProvider(new HttpClient(handler)), fs);
 
-        await using var session = downloader.StartDownload(Url, FilePath, new DownloadOptions { MaxThreads = 1 });
+        await using var session = downloader.StartDownload(Url, TargetFile, new DownloadOptions { MaxThreads = 1 });
         await WaitDownloadingAndPauseAsync(session, getStarted);
         session.State.Should().Be(DownloadState.Paused);
 
@@ -43,7 +43,7 @@ public sealed class DownloadSessionStateTransitionTests {
 
         result.Success.Should().BeTrue();
         result.FinalState.Should().Be(DownloadState.Completed);
-        (await fs.ReadAllBytes(FilePath)).Should().Equal(data);
+        (await fs.ReadAllBytes(TargetFile)).Should().Equal(data);
     }
 
     // === 资源变更:ETag 不匹配 → 重新下载 ===
@@ -66,7 +66,7 @@ public sealed class DownloadSessionStateTransitionTests {
         await using var fs = new InMemoryFileSystem();
         await using var downloader = new RangeDownloader(new TestHttpClientProvider(new HttpClient(handler)), fs);
 
-        await using var session = downloader.StartDownload(Url, FilePath, new DownloadOptions { MaxThreads = 1 });
+        await using var session = downloader.StartDownload(Url, TargetFile, new DownloadOptions { MaxThreads = 1 });
         await WaitDownloadingAndPauseAsync(session, getStarted);
 
         etag = "\"etag2\"";
@@ -76,7 +76,7 @@ public sealed class DownloadSessionStateTransitionTests {
 
         result.Success.Should().BeTrue();
         result.FinalState.Should().Be(DownloadState.Completed);
-        (await fs.ReadAllBytes(FilePath)).Should().Equal(data);
+        (await fs.ReadAllBytes(TargetFile)).Should().Equal(data);
     }
 
     // === 大文件多线程并发 ===
@@ -86,12 +86,12 @@ public sealed class DownloadSessionStateTransitionTests {
         var data = Enumerable.Range(0, 256 * 1024).Select(i => (byte)(i % 256)).ToArray();
         var (downloader, fs) = CreateDownloaderWithData(data);
 
-        await using var session = downloader.StartDownload(Url, FilePath, new DownloadOptions { MaxThreads = 8 });
+        await using var session = downloader.StartDownload(Url, TargetFile, new DownloadOptions { MaxThreads = 8 });
         var result = await session.WaitForCompletionAsync();
 
         result.Success.Should().BeTrue();
         result.TotalBytes.Should().Be(256 * 1024);
-        (await fs.ReadAllBytes(FilePath)).Should().Equal(data);
+        (await fs.ReadAllBytes(TargetFile)).Should().Equal(data);
     }
 
     // === Pause 后元数据已保存 ===
@@ -117,15 +117,15 @@ public sealed class DownloadSessionStateTransitionTests {
         await using var fs = new InMemoryFileSystem();
         await using var downloader = new RangeDownloader(new TestHttpClientProvider(new HttpClient(handler)), fs);
 
-        await using var session = downloader.StartDownload(Url, FilePath, new DownloadOptions { MaxThreads = 1 });
+        await using var session = downloader.StartDownload(Url, TargetFile, new DownloadOptions { MaxThreads = 1 });
         try {
             await WaitDownloadingAndPauseAsync(session, getStarted);
         } catch (TimeoutException) {
             return false;
         }
 
-        var metaPath = MetadataStore.GetMetadataPath(FilePath);
-        fs.FileExists(metaPath).Should().BeTrue("Pause 后应持久化 .meta.json 供 Resume 恢复");
+        var metaPath = MetadataStore.GetMetadataPath(FilePath.From(TargetFile));
+        fs.FileExists(metaPath.Value).Should().BeTrue("Pause 后应持久化 .meta.json 供 Resume 恢复");
         return true;
     }
 

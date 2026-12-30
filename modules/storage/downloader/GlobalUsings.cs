@@ -11,6 +11,7 @@ global using JoinCode.Abstractions.Http;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Network;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using Microsoft.Extensions.Logging;
 global using Structura.Collections;
 global using System.Collections.Immutable;

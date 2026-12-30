@@ -15,17 +15,18 @@ internal sealed class MetadataStore {
     }
 
     /// <summary>元数据文件路径 = filePath + .meta.json</summary>
-    internal static string GetMetadataPath(string filePath) => filePath + ".meta.json";
+    internal static FilePath GetMetadataPath(FilePath filePath) =>
+        FilePath.From(filePath.Value + ".meta.json");
 
     /// <summary>
     /// 尝试加载元数据(文件不存在返回 null,损坏 JSON 返回 null)
     /// </summary>
-    internal async ValueTask<DownloadMetadata?> TryLoad(string filePath) {
+    internal async ValueTask<DownloadMetadata?> TryLoad(FilePath filePath) {
         var metaPath = GetMetadataPath(filePath);
-        if (!_fs.FileExists(metaPath)) return null;
+        if (!_fs.FileExists(metaPath.Value)) return null;
 
         try {
-            var json = await _fs.ReadAllText(metaPath).ConfigureAwait(false);
+            var json = await _fs.ReadAllText(metaPath.Value).ConfigureAwait(false);
             return RelaxedJsonSerializer.Deserialize(json, DownloaderJsonContext.Default.DownloadMetadata);
         } catch (JsonException) {
             return null;
@@ -35,22 +36,22 @@ internal sealed class MetadataStore {
     /// <summary>
     /// 保存元数据(覆盖写入,自动更新 UpdatedAt 和 CreatedAt)
     /// </summary>
-    internal async ValueTask Save(string filePath, DownloadMetadata metadata) {
+    internal async ValueTask Save(FilePath filePath, DownloadMetadata metadata) {
         var metaPath = GetMetadataPath(filePath);
         metadata.UpdatedAt = DateTimeOffset.UtcNow;
         if (metadata.CreatedAt == default)
             metadata.CreatedAt = metadata.UpdatedAt;
 
         var json = JsonSerializer.Serialize(metadata, DownloaderJsonContext.Default.DownloadMetadata);
-        await _fs.WriteAllText(metaPath, json).ConfigureAwait(false);
+        await _fs.WriteAllText(metaPath.Value, json).ConfigureAwait(false);
     }
 
     /// <summary>
     /// 删除元数据文件(不存在则无操作)
     /// </summary>
-    internal void Delete(string filePath) {
+    internal void Delete(FilePath filePath) {
         var metaPath = GetMetadataPath(filePath);
-        if (_fs.FileExists(metaPath)) _fs.DeleteFile(metaPath);
+        if (_fs.FileExists(metaPath.Value)) _fs.DeleteFile(metaPath.Value);
     }
 
     /// <summary>

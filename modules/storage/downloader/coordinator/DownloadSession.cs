@@ -76,7 +76,7 @@ internal sealed class DownloadSession : IDownloadSession {
         }
 
         if (_chunks.Count > 0)
-            await _metadataStore.Save(_filePath, BuildMetadata()).ConfigureAwait(false);
+            await _metadataStore.Save(FilePath.From(_filePath), BuildMetadata()).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -317,7 +317,7 @@ internal sealed class DownloadSession : IDownloadSession {
         _effectiveThreads = Math.Max(1, threads);
 
         if (_options.Resume) {
-            var existing = await _metadataStore.TryLoad(_filePath).ConfigureAwait(false);
+            var existing = await _metadataStore.TryLoad(FilePath.From(_filePath)).ConfigureAwait(false);
             if (existing is not null && MetadataStore.Matches(existing, _url, probe.ETag, probe.LastModified)) {
                 _chunks = existing.Chunks;
                 return true;
@@ -376,7 +376,7 @@ internal sealed class DownloadSession : IDownloadSession {
         };
 
     private void CleanupTempFiles() {
-        _metadataStore.Delete(_filePath);
+        _metadataStore.Delete(FilePath.From(_filePath));
         if (_chunks.Count == 0) return;
         foreach (var chunk in _chunks) {
             var partPath = GetPartPath(chunk.Index);

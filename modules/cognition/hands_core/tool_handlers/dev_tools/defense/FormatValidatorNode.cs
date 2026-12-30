@@ -37,7 +37,8 @@ public sealed class FormatValidatorNode {
     /// <returns>null 表示校验通过，错误消息表示校验失败</returns>
     public async ValueTask<string?> ValidateSettingsEditAsync(
         string filePath, string oldString, string newString, bool replaceAll, CancellationToken ct) {
-        if (!SettingsEditValidator.IsJccSettingsPath(filePath) || !_fs.FileExists(filePath))
+        var settingsPath = FilePath.From(filePath);
+        if (!SettingsEditValidator.IsJccSettingsPath(settingsPath) || !_fs.FileExists(filePath))
             return null;
 
         var detectedEncoding = await FileEncodingDetector.DetectFromFileAsync(filePath, _fs, ct).ConfigureAwait(false);
@@ -48,7 +49,7 @@ public sealed class FormatValidatorNode {
             ? originalContent.Replace(oldString, newString)
             : ReplaceFirst(originalContent, oldString, newString);
 
-        return SettingsEditValidator.ValidateEdit(filePath, originalContent, updatedContent);
+        return SettingsEditValidator.ValidateEdit(settingsPath, originalContent, updatedContent);
     }
 
     /// <summary>

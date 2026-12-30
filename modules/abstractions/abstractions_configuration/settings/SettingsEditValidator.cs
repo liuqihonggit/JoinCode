@@ -10,11 +10,11 @@ public static class SettingsEditValidator {
     /// 对齐 TS: isClaudeSettingsPath — 识别 .jcc/settings.yml(.yaml) 与 settings.local.yml(.yaml)，
     /// 迁移窗口内旧 .json 也继续识别。
     /// </summary>
-    public static bool IsJccSettingsPath(string filePath) {
-        if (string.IsNullOrWhiteSpace(filePath))
+    public static bool IsJccSettingsPath(FilePath filePath) {
+        if (filePath.IsEmpty)
             return false;
 
-        var normalized = filePath.Replace('/', '\\');
+        var normalized = filePath.Value.Replace('/', '\\');
         foreach (var extension in (string[])[".yml", ".yaml", ".json"]) {
             if (normalized.EndsWith($"\\.jcc\\settings{extension}", StringComparison.OrdinalIgnoreCase)
                 || normalized.EndsWith($"\\.jcc\\settings.local{extension}", StringComparison.OrdinalIgnoreCase)) {
@@ -33,7 +33,7 @@ public static class SettingsEditValidator {
     /// <param name="originalContent">编辑前的文件内容</param>
     /// <param name="updatedContent">编辑后的文件内容（由调用方模拟编辑得到）</param>
     /// <returns>null 表示允许编辑；非 null 表示拒绝编辑的错误消息</returns>
-    public static string? ValidateEdit(string filePath, string originalContent, string updatedContent) {
+    public static string? ValidateEdit(FilePath filePath, string originalContent, string updatedContent) {
         if (!IsJccSettingsPath(filePath))
             return null;
 
@@ -55,9 +55,9 @@ public static class SettingsEditValidator {
     }
 
     /// <summary>按扩展名把磁盘文本转成 JSON；YAML 语法错误返回 null（由调用方按「无法校验」处理）。</summary>
-    private static string? TryConvertToJson(string filePath, string content) {
+    private static string? TryConvertToJson(FilePath filePath, string content) {
         try {
-            return ConfigTextFormat.ToJson(filePath, content);
+            return ConfigTextFormat.ToJson(filePath.Value, content);
         } catch (InvalidOperationException) {
             return null;
         }

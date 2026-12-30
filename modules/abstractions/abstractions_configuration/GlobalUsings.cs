@@ -11,6 +11,7 @@ global using JoinCode.Abstractions.Security;
 global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Transport;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using System.Collections.Concurrent;
 global using System.Collections.Frozen;
 global using System.Collections.Immutable;

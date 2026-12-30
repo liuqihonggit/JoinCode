@@ -134,7 +134,7 @@ public sealed class SettingsEditValidatorTests {
     [InlineData("/home/u/repo/.jcc/settings.json")]
     [InlineData("/home/u/repo/.jcc/settings.local.json")]
     public void IsJccSettingsPath_ValidPaths_ReturnsTrue(string path) {
-        SettingsEditValidator.IsJccSettingsPath(path).Should().BeTrue();
+        SettingsEditValidator.IsJccSettingsPath(FilePath.From(path)).Should().BeTrue();
     }
 
     [Theory]
@@ -142,7 +142,7 @@ public sealed class SettingsEditValidatorTests {
     [InlineData("C:\\repo\\.jcc\\other.json")]
     [InlineData("")]
     public void IsJccSettingsPath_InvalidPaths_ReturnsFalse(string path) {
-        SettingsEditValidator.IsJccSettingsPath(path).Should().BeFalse();
+        SettingsEditValidator.IsJccSettingsPath(FilePath.From(path)).Should().BeFalse();
     }
 
     // ── ValidateEdit: 编辑校验 ──
@@ -150,20 +150,20 @@ public sealed class SettingsEditValidatorTests {
     [Fact]
     public void ValidateEdit_NonSettingsPath_ReturnsNull() {
         // 非 settings 路径 → 不校验,返回 null(允许)
-        var r = SettingsEditValidator.ValidateEdit("C:\\repo\\other.json", """{"a":1}""", "broken");
+        var r = SettingsEditValidator.ValidateEdit(FilePath.From("C:\\repo\\other.json"), """{"a":1}""", "broken");
         r.Should().BeNull();
     }
 
     [Fact]
     public void ValidateEdit_ValidToValid_ReturnsNull() {
-        var path = "C:\\repo\\.jcc\\settings.json";
+        var path = FilePath.From("C:\\repo\\.jcc\\settings.json");
         var r = SettingsEditValidator.ValidateEdit(path, """{"model":"a"}""", """{"model":"b"}""");
         r.Should().BeNull();
     }
 
     [Fact]
     public void ValidateEdit_ValidToInvalid_ReturnsError() {
-        var path = "C:\\repo\\.jcc\\settings.json";
+        var path = FilePath.From("C:\\repo\\.jcc\\settings.json");
         var r = SettingsEditValidator.ValidateEdit(path, """{"model":"a"}""", "broken json");
         r.Should().NotBeNull();
         r.Should().Contain("验证失败");
@@ -172,7 +172,7 @@ public sealed class SettingsEditValidatorTests {
     [Fact]
     public void ValidateEdit_InvalidToValid_ReturnsNull() {
         // 鼓励修复: 编辑前无效 → 允许编辑
-        var path = "C:\\repo\\.jcc\\settings.json";
+        var path = FilePath.From("C:\\repo\\.jcc\\settings.json");
         var r = SettingsEditValidator.ValidateEdit(path, "broken", """{"model":"a"}""");
         r.Should().BeNull();
     }

@@ -20,6 +20,12 @@ public interface IPendingConfirmationQueue {
     /// <summary>只读快照（按登记时间升序），供前台批量展示；不移除票据。</summary>
     IReadOnlyList<PendingConfirmationItem> Snapshot();
 
+    /// <summary>按票据 ID 查待确认事项（单次字典命中，不复制快照）；不存在或已过期返回 false。</summary>
+    /// <param name="id">票据 ID。</param>
+    /// <param name="item">命中的票据；不存在时为 null。</param>
+    /// <returns>存在返回 true。</returns>
+    bool TryGet(string id, [NotNullWhen(true)] out PendingConfirmationItem? item);
+
     /// <summary>
     /// 结算一条待确认事项；票据不存在返回 false。
     /// <para><see cref="PendingConfirmationDecision.Defer"/> 只完成等待并保留票据供前台展示；

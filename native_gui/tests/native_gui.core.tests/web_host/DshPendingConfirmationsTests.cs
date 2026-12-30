@@ -14,6 +14,11 @@ public sealed class DshPendingConfirmationsTests {
 
         public IReadOnlyList<PendingConfirmationItem> Snapshot() => items;
 
+        public bool TryGet(string id, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out PendingConfirmationItem? item) {
+            item = items.FirstOrDefault(candidate => string.Equals(candidate.Id, id, StringComparison.Ordinal));
+            return item is not null;
+        }
+
         public bool TryResolve(string id, PendingConfirmationDecision decision) => throw new NotSupportedException();
     }
 

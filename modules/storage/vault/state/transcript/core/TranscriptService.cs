@@ -139,6 +139,10 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
 
         var adopted = new List<TranscriptEntry>(entries.Count + sidecars.Length);
         adopted.AddRange(entries);
+        // 判重只跟主文件已有内容比（多份旁路彼此独立，不能因为 A 是 B 的前缀就吞掉 B）；
+        // entries 在循环内不变，最后一条 assistant 记录只找一次，不随旁路数重复扫描。
+        var lastAssistant = entries.LastOrDefault(
+            e => string.Equals(e.Role, "assistant", StringComparison.OrdinalIgnoreCase));
 
         foreach (var streamingPath in sidecars) {
             var partial = await LoadLastSnapshotSafeAsync(streamingPath, cancellationToken).ConfigureAwait(false);
@@ -147,9 +151,6 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
                 continue;
             }
 
-            // 判重只跟主文件已有内容比（多份旁路彼此独立，不能因为 A 是 B 的前缀就吞掉 B）
-            var lastAssistant = entries.LastOrDefault(
-                e => string.Equals(e.Role, "assistant", StringComparison.OrdinalIgnoreCase));
             if (lastAssistant is not null && lastAssistant.Content.Contains(partial.Content, StringComparison.Ordinal)) {
                 // 完整回复已落盘，旁路只是收尾失败 —— 消费掉，避免每次加载重复比对
                 await DeleteSidecarSafeAsync(streamingPath, sessionId).ConfigureAwait(false);

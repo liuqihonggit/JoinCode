@@ -343,6 +343,12 @@ internal static class DshSmokeRunner {
         public IReadOnlyList<PendingConfirmationItem> Snapshot() => [.. _items.Select(pair => pair.Item)];
 
         /// <inheritdoc />
+        public bool TryGet(string id, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out PendingConfirmationItem? item) {
+            item = _items.Find(pair => string.Equals(pair.Item.Id, id, StringComparison.Ordinal)).Item;
+            return item is not null;
+        }
+
+        /// <inheritdoc />
         public bool TryResolve(string id, PendingConfirmationDecision decision) {
             var index = _items.FindIndex(pair => pair.Item.Id == id);
             if (index < 0) {

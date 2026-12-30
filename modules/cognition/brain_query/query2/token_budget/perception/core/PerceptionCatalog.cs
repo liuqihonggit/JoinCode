@@ -35,6 +35,10 @@ internal sealed class PerceptionCatalog {
     private static readonly Lazy<PerceptionCatalog> SharedLazy =
         new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
 
+    private readonly IReadOnlyDictionary<string, PerceptionOptionDescriptor> _optionById;
+    private readonly IReadOnlyDictionary<string, PerceptionRuleDescriptor> _ruleById;
+    private readonly IReadOnlyDictionary<string, PerceptionExperimentDescriptor> _enabledExperimentByRule;
+
     /// <summary>默认目录（内嵌资源加载一次后复用）。</summary>
     public static PerceptionCatalog Default => SharedLazy.Value;
 
@@ -59,26 +63,32 @@ internal sealed class PerceptionCatalog {
         Options = options;
         Rules = rules;
         Experiments = experiments;
+        _optionById = options.ToFrozenDictionary(option => option.Id, StringComparer.Ordinal);
+        _ruleById = rules.ToFrozenDictionary(rule => rule.Id, StringComparer.Ordinal);
+        _enabledExperimentByRule = experiments
+            .Where(experiment => experiment.Enabled)
+            .GroupBy(experiment => experiment.RuleId, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal)
+            .ToFrozenDictionary(StringComparer.Ordinal);
     }
 
     /// <summary>按规则 ID 取启用中的实验；未登记返回 null。</summary>
     public PerceptionExperimentDescriptor? FindExperimentForRule(string ruleId) =>
-        Experiments.FirstOrDefault(experiment =>
-            experiment.Enabled && string.Equals(experiment.RuleId, ruleId, StringComparison.Ordinal));
+        _enabledExperimentByRule.TryGetValue(ruleId, out var experiment) ? experiment : null;
 
     /// <summary>按规则 ID 取声明；未登记直接抛错（不静默回退）。</summary>
     public PerceptionRuleDescriptor GetRule(string ruleId) =>
-        Rules.FirstOrDefault(rule => string.Equals(rule.Id, ruleId, StringComparison.Ordinal))
-        ?? throw new InvalidOperationException($"[PERCEPTION-CATALOG] 规则未登记: {ruleId}");
+        _ruleById.TryGetValue(ruleId, out var rule)
+            ? rule
+            : throw new InvalidOperationException($"[PERCEPTION-CATALOG] 规则未登记: {ruleId}");
 
     /// <summary>把规则声明投影为带目录选项的推荐（唯一映射路径）。</summary>
     public PerceptionRecommendation BuildRecommendation(
         string ruleId, RecommendationId recommendationId, string body,
         ExperimentId? experimentId = null, string? experimentVariant = null) {
         var rule = GetRule(ruleId);
-        var optionMap = Options.ToDictionary(option => option.Id, StringComparer.Ordinal);
         var options = rule.Options
-            .Select(id => optionMap.TryGetValue(id, out var option)
+            .Select(id => _optionById.TryGetValue(id, out var option)
                 ? new PerceptionOption(OptionId.From(option.Id), option.Label, option.Description, option.Risk)
                 : throw new InvalidOperationException($"[PERCEPTION-CATALOG] 规则 {rule.Id} 引用了未登记选项 {id}"))
             .ToArray();

@@ -54,6 +54,44 @@ public sealed record CliAuthorizationDecision {
 /// <para>工具域 → 策略工具 → 参数集合 → 工具/参数 effect，顺序固定；所有拒绝都带层名与修复方向。</para>
 /// </summary>
 public static class CliToolPolicyEvaluator {
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CliToolPolicyManifest, PolicyIndex> s_indexes = new();
+
+    /// <summary>策略派生索引 — 每次 Evaluate 重建工具 id 数组、按 id 找条目、逐参数扫名称的纯浪费，一次建好。</summary>
+    private sealed class PolicyIndex {
+        public required HashSet<string> Executables { get; init; }
+
+        public required string[] ToolIds { get; init; }
+
+        public required FrozenDictionary<string, ToolPolicyEntry> ByToolId { get; init; }
+    }
+
+    private sealed class ToolPolicyEntry {
+        public required CliToolPolicy Tool { get; init; }
+
+        public required FrozenSet<string> ParameterNames { get; init; }
+    }
+
+    private static PolicyIndex GetIndex(CliToolPolicyManifest policy) =>
+        s_indexes.GetValue(policy, static manifest => {
+            var tools = manifest.Tools
+                .GroupBy(tool => tool.ToolId, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First())
+                .ToArray();
+            return new PolicyIndex {
+                Executables = new HashSet<string>(manifest.Executables, StringComparer.OrdinalIgnoreCase),
+                ToolIds = tools.Select(tool => tool.ToolId).ToArray(),
+                ByToolId = tools.ToFrozenDictionary(
+                    tool => tool.ToolId,
+                    tool => new ToolPolicyEntry {
+                        Tool = tool,
+                        ParameterNames = tool.Parameters
+                            .Select(parameter => parameter.Name)
+                            .ToFrozenSet(StringComparer.Ordinal)
+                    },
+                    StringComparer.OrdinalIgnoreCase)
+            };
+        });
+
     /// <summary>执行硬策略判定。</summary>
     /// <param name="policy">目标 exe 内嵌策略。</param>
     /// <param name="scope">调用方 agent/session 作用域。</param>
@@ -73,23 +111,21 @@ public static class CliToolPolicyEvaluator {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(arguments);
 
-        if (!policy.Executables.Any(name =>
-                string.Equals(name, executableName, StringComparison.OrdinalIgnoreCase))) {
+        var index = GetIndex(policy);
+        if (!index.Executables.Contains(executableName)) {
             return CliAuthorizationDecision.Deny(
                 "Policy.Executable",
                 $"策略 '{policy.PolicyId}' 不适用于可执行文件 '{executableName}'；检查是否启动了错误的工具 exe。");
         }
 
-        var toolIds = policy.Tools.Select(tool => tool.ToolId).ToArray();
-        var canonical = ToolAliasTable.Resolve(groupId, toolIds, requestedTool);
-        if (canonical is null) {
+        var canonical = ToolAliasTable.Resolve(groupId, index.ToolIds, requestedTool);
+        if (canonical is null || !index.ByToolId.TryGetValue(canonical, out var entry)) {
             return CliAuthorizationDecision.Deny(
                 "Policy.Tool",
                 $"工具 '{requestedTool}' 不在策略 '{policy.PolicyId}' 的工具清单中；先用 <exe> -h 查看可用工具。");
         }
 
-        var tool = policy.Tools.First(item =>
-            string.Equals(item.ToolId, canonical, StringComparison.OrdinalIgnoreCase));
+        var tool = entry.Tool;
         var aliases = ToolAliasTable.AliasesOf(groupId, tool.ToolId).ToArray();
 
         var deniedHit = scope.DeniedTools.FirstOrDefault(name => MatchesAnyAlias(name, aliases, groupId, tool.ToolId));
@@ -107,7 +143,7 @@ public static class CliToolPolicyEvaluator {
         }
 
         foreach (var parameterName in arguments.Keys) {
-            if (!tool.Parameters.Any(parameter => string.Equals(parameter.Name, parameterName, StringComparison.Ordinal))) {
+            if (!entry.ParameterNames.Contains(parameterName)) {
                 return CliAuthorizationDecision.Deny(
                     "Policy.Parameter",
                     $"参数 '{parameterName}' 未登记在工具 '{tool.ToolId}' 的权限策略中；调用方只能传 <exe> <tool> -h 列出的参数。");

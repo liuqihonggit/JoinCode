@@ -76,6 +76,7 @@ global using JoinCode.Abstractions.Security.Scanning;
 global using JoinCode.Abstractions.Security.Shell;
 global using JoinCode.Abstractions.Services;
 global using JoinCode.Abstractions.Tools;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Abstractions.Utils;
 global using JoinCode.Abstractions.Utils.Diagnostics;
 global using JoinCode.Abstractions.Utils.Text;

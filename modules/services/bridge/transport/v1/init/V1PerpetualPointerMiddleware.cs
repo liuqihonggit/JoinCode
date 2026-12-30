@@ -19,7 +19,7 @@ internal sealed partial class V1PerpetualPointerMiddleware : ServiceEntity, IMid
     public async Task InvokeAsync(V1BridgeInitContext ctx, MiddlewareDelegate<V1BridgeInitContext> next, CancellationToken ct) {
         if (ctx.Parameters.Perpetual) {
             var pointerService = new BridgePointerService(ctx.FileSystem, ctx.Logger);
-            var rawPrior = await pointerService.ReadAsync(ctx.Parameters.Dir, ct).ConfigureAwait(false);
+            var rawPrior = await pointerService.ReadAsync(ctx.Parameters.Dir.Value, ct).ConfigureAwait(false);
             if (rawPrior?.Pointer.Source == BridgePointerSource.Repl.ToValue()) {
                 ctx.PriorPointer = rawPrior.Pointer;
                 ctx.Logger?.LogInformation("Bridge v1: Perpetual 模式发现已有指针: env={EnvId} session={SessionId}",

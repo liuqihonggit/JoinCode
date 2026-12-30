@@ -84,7 +84,7 @@ internal sealed class V1BridgeHandle : IReplBridgeHandle {
                     if (_reconnectTask is not null) return;
 
                     var pointerService = new BridgePointerService(_fs, _logger);
-                    await pointerService.WriteAsync(_coreContext.Parameters.Dir, new BridgePointer {
+                    await pointerService.WriteAsync(_coreContext.Parameters.Dir.Value, new BridgePointer {
                         SessionId = SessionId,
                         EnvironmentId = EnvironmentId,
                         Source = BridgePointerSource.Repl.ToValue(),
@@ -303,7 +303,7 @@ internal sealed class V1BridgeHandle : IReplBridgeHandle {
         // 刷新指针 mtime — 对齐 TS 端: 防止超过 BRIDGE_POINTER_TTL_MS (4h) 后变陈旧
         try {
             var pointerService = new BridgePointerService(_fs, _logger);
-            await pointerService.WriteAsync(_coreContext.Parameters.Dir, new BridgePointer {
+            await pointerService.WriteAsync(_coreContext.Parameters.Dir.Value, new BridgePointer {
                 SessionId = SessionId,
                 EnvironmentId = EnvironmentId,
                 Source = BridgePointerSource.Repl.ToValue(),
@@ -352,7 +352,7 @@ internal sealed class V1BridgeHandle : IReplBridgeHandle {
         // 清除崩溃恢复指针 — 对齐 TS 端: clearBridgePointer(dir)
         try {
             var pointerService = new BridgePointerService(_fs, _logger);
-            await pointerService.ClearAsync(_coreContext.Parameters.Dir, ct).ConfigureAwait(false);
+            await pointerService.ClearAsync(_coreContext.Parameters.Dir.Value, ct).ConfigureAwait(false);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "Bridge v1: 清除崩溃恢复指针失败");
         }

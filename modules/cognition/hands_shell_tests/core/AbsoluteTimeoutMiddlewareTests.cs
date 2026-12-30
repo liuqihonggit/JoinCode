@@ -126,7 +126,7 @@ public class ToolTimeoutPolicyTests {
     public void None_HasNoAbsoluteTimeout() {
         var policy = ToolTimeoutPolicy.None;
 
-        policy.AbsoluteTimeoutSeconds.Should().BeNull();
+        policy.AbsoluteTimeout.Should().BeNull();
         policy.SupportsResume.Should().BeFalse();
         policy.KillOnTimeout.Should().BeFalse();
     }
@@ -135,7 +135,7 @@ public class ToolTimeoutPolicyTests {
     public void AbsoluteThreeMinutes_HasCorrectValues() {
         var policy = ToolTimeoutPolicy.AbsoluteThreeMinutes;
 
-        policy.AbsoluteTimeoutSeconds.Should().Be(180);
+        policy.AbsoluteTimeout!.Value.TotalSeconds.Should().Be(180);
         policy.SupportsResume.Should().BeTrue();
         policy.KillOnTimeout.Should().BeTrue();
     }

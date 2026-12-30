@@ -11,6 +11,7 @@ global using Infrastructure.Network.Downloader.StateMachine;
 global using JoinCode.Abstractions.Http;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Network;
+global using JoinCode.Abstractions.Values;
 global using System.Net;
 global using System.Net.Http.Headers;
 global using Xunit;

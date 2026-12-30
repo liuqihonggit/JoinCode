@@ -21,9 +21,9 @@ internal static class PowerShellDeletionGuard {
     /// <param name="command">PowerShell 命令文本。</param>
     /// <param name="shellPath">实际执行器路径（仅用于消息）。</param>
     /// <returns>拒绝消息；非删除命令返回 null。</returns>
-    internal static string? Validate(string command, string shellPath) {
-        if (string.IsNullOrWhiteSpace(command)) return null;
-        var tokens = Tokenize(command);
+    internal static string? Validate(CommandLine command, string shellPath) {
+        if (command.IsEmpty) return null;
+        var tokens = Tokenize(command.Value);
         if (ContainsEncodedCommand(tokens)) {
             return "⛔ PowerShell -EncodedCommand 被阻断：编码脚本无法静态核验是否包含删除指令。"
                 + "请改用 delete_path（结构化删除），或执行可读的 .ps1 脚本。";
@@ -37,8 +37,9 @@ internal static class PowerShellDeletionGuard {
     }
 
     /// <summary>从 <c>-File</c> 参数中读取脚本路径；非脚本执行返回 null。</summary>
-    internal static string? FindScriptPath(string command) {
-        var tokens = Tokenize(command);
+    internal static string? FindScriptPath(CommandLine command) {
+        if (command.IsEmpty) return null;
+        var tokens = Tokenize(command.Value);
         var rules = Rules;
         for (var i = 0; i < tokens.Count - 1; i++) {
             if (rules.FileScriptFlags.Contains(tokens[i].Trim('"', '\''))) return tokens[i + 1];

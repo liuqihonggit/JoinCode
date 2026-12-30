@@ -36,13 +36,14 @@ public sealed partial class AbsoluteTimeoutMiddleware : ServiceEntity, IShellMid
     public async Task InvokeAsync(ShellPipelineContext context, MiddlewareDelegate<ShellPipelineContext> next, CancellationToken ct) {
         var policy = context.TimeoutPolicy;
 
-        if (policy.AbsoluteTimeoutSeconds is not { } policySeconds || policySeconds <= 0) {
+        if (policy.AbsoluteTimeout is not { } policyTimeout || policyTimeout.IsZero) {
             await next(context, ct).ConfigureAwait(false);
             return;
         }
 
+        // 配置 DTO ShellExecutionConfig 仍保留秒数 int；基准时长取配置，配置为 0 时回落策略时长
         var configSeconds = _config.AbsoluteTimeoutSeconds;
-        var baseSeconds = configSeconds > 0 ? configSeconds : policySeconds;
+        var baseSeconds = configSeconds > 0 ? configSeconds : (int)policyTimeout.TotalSeconds;
 
         // 尊重 OverrideTimeout（由 ShellTimeoutKeywordMiddleware 等设置）— 若大于基准上限则采用
         // 支持脚本内含 sleep/Start-Sleep 等等待关键字时自动延长超时，规避默认超时终止
@@ -130,7 +131,7 @@ public sealed partial class AbsoluteTimeoutMiddleware : ServiceEntity, IShellMid
         if (_sessionToolMap is null) return;
         // ADR 0171: 按当前执行作用域限定，避免把另一个会话里的同名命令一起杀掉
         var scope = SubAgentContext.Current;
-        var killed = _sessionToolMap.KillByCommand(command, scope?.SessionId, scope?.AgentId);
+        var killed = _sessionToolMap.KillByCommand(CommandLine.From(command), scope?.SessionId, scope?.AgentId);
         if (killed > 0)
             _logger?.LogWarning("超时后通过 SessionToolMap 杀死进程: {Command} (killed={Killed})", command, killed);
     }

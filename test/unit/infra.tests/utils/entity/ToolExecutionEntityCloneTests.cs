@@ -371,7 +371,7 @@ public sealed class ToolExecutionEntityCloneTests {
         var context = new CloneContext(targetSession);
         await using var cloned = (WebFetchEntity)source.Clone(context);
 
-        cloned.Url.Should().Be("https://example.com/api");
+        cloned.Url.ToString().Should().Be("https://example.com/api");
         cloned.HttpStatusCode.Should().Be(200);
         cloned.ContentLength.Should().Be(1024);
         cloned.ToolName.Should().Be("web_fetch");
@@ -379,6 +379,13 @@ public sealed class ToolExecutionEntityCloneTests {
         cloned.SessionId.Should().Be(targetSession);
         cloned.GetType().Should().Be(typeof(WebFetchEntity));
 
+    }
+
+    [Fact]
+    public async Task WebFetchEntity_InvalidUrl_NormalizesToEmptyWithoutThrowing() {
+        await using var entity = new WebFetchEntity(url: "file:///local/file");
+
+        entity.Url.IsEmpty.Should().BeTrue();
     }
 
     [Fact]

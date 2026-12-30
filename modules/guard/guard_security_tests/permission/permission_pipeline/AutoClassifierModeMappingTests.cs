@@ -154,7 +154,7 @@ public sealed class AutoClassifierModeMappingTests {
         await middleware.InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
 
         llm.LastMaxCallsPerTask.Should().Be(3);
-        llm.LastTimeoutMs.Should().Be(2500);
+        llm.LastTimeout.Should().Be(Duration.FromMilliseconds(2500));
     }
 
     private sealed class FixedRuleClassifier(SecurityClassification classification, SecurityAction action) : IAutoModeClassifier {
@@ -172,7 +172,7 @@ public sealed class AutoClassifierModeMappingTests {
         public bool LastShadow { get; private set; }
         public PermissionMode? LastCacheMode { get; private set; }
         public int? LastMaxCallsPerTask { get; private set; }
-        public int? LastTimeoutMs { get; private set; }
+        public Duration? LastTimeout { get; private set; }
 
         public Task<ClassificationResult> ClassifyAsync(ClassificationRequest request, CancellationToken ct = default)
             => ClassifyAsync(request, shadow: false, ct);
@@ -182,7 +182,7 @@ public sealed class AutoClassifierModeMappingTests {
             LastShadow = shadow;
             LastCacheMode = request.CacheMode;
             LastMaxCallsPerTask = request.JudgeMaxCallsPerTask;
-            LastTimeoutMs = request.JudgeTimeoutMs;
+            LastTimeout = request.JudgeTimeout;
             return Task.FromResult(new ClassificationResult {
                 Classification = classification,
                 Confidence = 0.9,

@@ -68,6 +68,7 @@ global using JoinCode.Abstractions.Utils.Diagnostics;
 global using JoinCode.Abstractions.Utils.Path;
 global using JoinCode.Abstractions.Utils.Text;
 global using JoinCode.Abstractions.Utils.Web;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.BclBridge;
 global using Microsoft.Extensions.Caching.Memory;
 global using Microsoft.Extensions.DependencyInjection;

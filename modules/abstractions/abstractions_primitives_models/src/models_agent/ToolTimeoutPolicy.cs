@@ -4,8 +4,8 @@ namespace JoinCode.Abstractions.Tools;
 /// 工具超时策略 — 由工具处理组基类定义，源码生成器读取继承链注入到 IToolHandler.TimeoutPolicy
 /// </summary>
 public sealed record ToolTimeoutPolicy {
-    /// <summary>绝对超时秒数，null=无限制</summary>
-    public int? AbsoluteTimeoutSeconds { get; init; }
+    /// <summary>绝对超时时长，null=无限制</summary>
+    public Duration? AbsoluteTimeout { get; init; }
 
     /// <summary>是否支持续期（resume/continue/stop 工具可用）</summary>
     public bool SupportsResume { get; init; }
@@ -18,7 +18,7 @@ public sealed record ToolTimeoutPolicy {
 
     /// <summary>3分钟绝对超时 + kill + 可续期 — 一次性命令使用</summary>
     public static readonly ToolTimeoutPolicy AbsoluteThreeMinutes = new() {
-        AbsoluteTimeoutSeconds = 180,
+        AbsoluteTimeout = Duration.FromMinutes(3),
         SupportsResume = true,
         KillOnTimeout = true,
     };

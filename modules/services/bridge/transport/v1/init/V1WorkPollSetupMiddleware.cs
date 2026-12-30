@@ -133,7 +133,7 @@ internal sealed partial class V1WorkPollSetupMiddleware : ServiceEntity, IMiddle
         // 刷新指针 mtime — best-effort
         try {
             var pointerService = new BridgePointerService(fs, logger);
-            _ = pointerService.WriteAsync(parameters.Dir, new BridgePointer {
+            _ = pointerService.WriteAsync(parameters.Dir.Value, new BridgePointer {
                 SessionId = sessionId,
                 EnvironmentId = environmentId,
                 Source = BridgePointerSource.Repl.ToValue(),

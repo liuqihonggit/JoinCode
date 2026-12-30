@@ -200,7 +200,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     /// <param name="command">原始命令</param>
     /// <param name="sessionId">限定会话；null 表示不限</param>
     /// <param name="agentId">限定代理；null 表示不限</param>
-    public int KillByCommand(string command, SessionId? sessionId = null, AgentId? agentId = null) {
+    public int KillByCommand(CommandLine command, SessionId? sessionId = null, AgentId? agentId = null) {
         var toolName = BuildToolName(command);
         var killed = 0;
         foreach (var info in _tools.Values.Where(t => string.Equals(t.ToolName, toolName, StringComparison.Ordinal)
@@ -262,8 +262,10 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     }
 
     /// <summary>构造工具注册名 — 统一命名格式，供注册方和查找方共用</summary>
-    public static string BuildToolName(string command) =>
-        $"bash:{command[..Math.Min(50, command.Length)]}";
+    public static string BuildToolName(CommandLine command) {
+        var text = command.Value;
+        return $"bash:{text[..Math.Min(50, text.Length)]}";
+    }
 
     /// <summary>
     /// 回填后台任务句柄 — 命令转后台后调用，使"到期待决"事件能带上可直接兑换的终止句柄（ADR 0172）

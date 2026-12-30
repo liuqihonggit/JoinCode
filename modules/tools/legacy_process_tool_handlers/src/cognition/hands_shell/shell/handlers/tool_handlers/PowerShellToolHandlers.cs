@@ -100,7 +100,7 @@ public class PowerShellToolHandlers : ShellToolBase {
 
     private async Task<ToolResult?> ValidatePowerShellExecutionAsync(
         string command, string workDir, string shellPath, CancellationToken cancellationToken) {
-        var deletionRejection = PowerShellDeletionGuard.Validate(command, shellPath);
+        var deletionRejection = PowerShellDeletionGuard.Validate(CommandLine.From(command), shellPath);
         if (deletionRejection is not null) {
             var deletionDiag = ToolDiagnostic.Create("PowerShellDeletionBlocked", deletionRejection,
                 [new DiagnosticDetail("command", command)],
@@ -495,7 +495,7 @@ public class PowerShellToolHandlers : ShellToolBase {
     /// <summary>扫描 <c>powershell -File</c> 指向的脚本内容；无法读取或命中删除指令时拒绝执行。</summary>
     private async Task<ToolResult?> ScanPowerShellFileScriptAsync(
         string command, string workDir, CancellationToken cancellationToken) {
-        var scriptPath = PowerShellDeletionGuard.FindScriptPath(command);
+        var scriptPath = PowerShellDeletionGuard.FindScriptPath(CommandLine.From(command));
         if (scriptPath is null) return null;
 
         var resolvedPath = ResolvePowerShellScriptPath(scriptPath, workDir);

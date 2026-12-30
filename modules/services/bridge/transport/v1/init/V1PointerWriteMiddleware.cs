@@ -17,7 +17,7 @@ internal sealed partial class V1PointerWriteMiddleware : ServiceEntity, IMiddlew
     /// <param name="ct">取消令牌</param>
     public async Task InvokeAsync(V1BridgeInitContext ctx, MiddlewareDelegate<V1BridgeInitContext> next, CancellationToken ct) {
         var pointerService = new BridgePointerService(ctx.FileSystem, ctx.Logger);
-        await pointerService.WriteAsync(ctx.Parameters.Dir, new BridgePointer {
+        await pointerService.WriteAsync(ctx.Parameters.Dir.Value, new BridgePointer {
             SessionId = ctx.SessionId ?? throw new InvalidOperationException("SessionId not set."),
             EnvironmentId = ctx.EnvironmentId ?? throw new InvalidOperationException("EnvironmentId not set."),
             Source = BridgePointerSource.Repl.ToValue(),

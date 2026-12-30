@@ -38,11 +38,12 @@ public sealed partial class ShellExecutionMiddleware : ServiceEntity, IShellMidd
         var shouldAutoBackground = !JccExecutionMode.ForegroundTools
             && context.AutoBackground != false
             && SystemActuatorBackgroundConstants.IsAutoBackgroundAllowed(context.Command);
+        var commandLine = CommandLine.From(context.Command);
         var sandboxDecision = ShellSandboxPolicy.Resolve(
-            context.Command, context.DangerouslyDisableSandbox, _workflowConfig?.Value, _sandboxManager, context.WorkingDirectory);
+            commandLine, context.DangerouslyDisableSandbox, _workflowConfig?.Value, _sandboxManager, context.WorkingDirectory);
         if (sandboxDecision.BlockedReason is { Length: > 0 } blockedReason) {
             _logger?.LogWarning("沙箱策略阻断执行: {Reason}", blockedReason);
-            context.Result = ShellSandboxPolicy.BuildBlockedResult(sandboxDecision, context.Command);
+            context.Result = ShellSandboxPolicy.BuildBlockedResult(sandboxDecision, commandLine);
             return;
         }
         if (sandboxDecision.WrapWarning is { Length: > 0 } warning) {
@@ -50,7 +51,7 @@ public sealed partial class ShellExecutionMiddleware : ServiceEntity, IShellMidd
         }
 
         var cmdContext = await context.Provider.StartWithBackgroundSupportAsync(
-            sandboxDecision.Command,
+            sandboxDecision.Command.Value,
             context.OverrideTimeout ?? context.Timeout,
             context.WorkingDirectory,
             shouldAutoBackground: shouldAutoBackground,

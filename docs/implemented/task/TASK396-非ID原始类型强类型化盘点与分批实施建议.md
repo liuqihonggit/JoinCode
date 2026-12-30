@@ -590,6 +590,10 @@ public readonly record struct FilePath : IComparable<FilePath> {
 | B1 路径 第一批：`UpdaterOptions` 路径字段 → `FilePath`/`DirectoryPath`、`TaskDirectoryOptions` 任务目录 → `DirectoryPath`（§12） | `UpdateInstaller`、`FileBasedTaskService`、`FileBasedTaskServiceTests` | 是 | 是（`FileBasedTaskService` 相关 15/15；全仓 241 工程 0 警告 0 错误；基线 路径 3450→3445 已回写） |
 | B1 URL/端点 第一批：新增 `HttpUrl`/`EndpointUrl`；`HubTransportConfig.Endpoint`、`SseTransportConfig.EventsEndpoint`/`MessagesEndpoint` → `HttpUrl`（§13） | `HubQueryService`、`HubProviderNode`、`SseAgentTransport` | 是 | 是（契约单测 31/31；全仓 241 工程 0 警告 0 错误；基线 URL/端点 1000→997 已回写） |
 | B1 哈希 第一批：策略信任链 `LoadedCliToolPolicy`/`CliToolPolicyTrustCatalog`/`CliToolPolicyResourceReader`/`CliAuthorizationBroker` 的 SHA-256 字符串 → `Sha256Hex`（§14） | `CliToolPolicyTrustTests`、`CliBaseToolAuthorization`（间接）、`CliAuthorizationBroker` 授权与 grant 兑换 | 是 | 是（策略信任与 broker 相关单测 33/33；`Verify-PrimitiveCatalog.py` 通过；基线 哈希/摘要 150→146、文件数 80→78 已回写） |
+| B1 命令 第一批（蜂群 w1）：新增 `CommandLine` 值对象 + 解析桥，6 个消费点迁移（§15） | `SystemActuatorLaunchTarget`、`SystemActuatorCommandContextState`、`PowerShellDeletionGuard`、`ShellSandboxPolicy`、`SystemActuatorBase`、`SessionToolMap` | 是 | 是（`TypedValueJsonContractTests` 36/36；shell 域 554/554；`SessionToolMapTests` 26/26；基线 命令/可执行 901→888 已回写） |
+| B1 路径 第二批（蜂群 w2）：`SettingsEditValidator`/`BridgeCoreParams`/`PluginFileWatcher`/`MetadataStore`/`ExternalPluginHost` → `FilePath`/`DirectoryPath`（§12） | 5 个消费点及 bridge、downloader、plugin 相关测试同步 | 是 | 是（`Abs.Core.Tests` 2241/2241、`Bridge.Tests` 639/639、`Downloader.Tests` 115/115、`Guard.Config.Tests` 1572/1572；基线 路径 3445→3429 已回写） |
+| B1 URL/端点 第二批（蜂群 w3）：`WebFetchEntity`/`HttpHook`/`AgentHubServer.Catalog` 边界 `TryParse` 降级（§13） | `ToolExecutionEntityCloneTests`、Guard.Hooks、Hub、McpToolDispatch 测试同步 | 是 | 是（`Guard.Hooks.Tests` 713/713、`McpToolDispatch.Tests` 572/572、`Hub.Tests` 66/66；基线 URL/端点 997→993 已回写） |
+| B1 时间/时长 第三批（蜂群 w4）：权限判定分类器超时与 `ToolTimeoutPolicy.AbsoluteTimeout` → `Duration`（§11） | `AutoClassifierMiddleware`、`AutoModeClassifier`、`LlmAutoModeClassifier`、`AbsoluteTimeoutMiddleware` 及测试 | 是 | 是（`hands_shell_tests` 554/554；权限判定分类/映射 60 通过；基线 时间/时长 1281→1275 已回写） |
 
 > 盘点阶段不改生产代码；B0 已在本任务内落地（见 §10），B1 起按类分批迁移（见 §11），其余按 §7 实施。
 
@@ -636,9 +640,18 @@ public readonly record struct FilePath : IComparable<FilePath> {
 
 **基线**：`时间/时长` 1286 → 1281（-5；文件数 613 不变），总声明 12996 → 12991。
 
-**同类剩余落点（后续批次逐点判定）**：`BridgeConfig`、`CacheAndToolExecutionSettings`、`SshSessionConfig`、`BridgeApiOptions`、`PermissionConfig`（配置/JSON 边界耦合，改类型前先确认反序列化格式，§4.1：配置 DTO 保留 int，映射层转 `Duration`）；`AbsoluteTimeoutMiddleware`（内部 `int seconds` 与 `TimeoutPolicy.AbsoluteTimeoutSeconds`/`ShellExecutionConfig.AbsoluteTimeoutSeconds` 配置秒数耦合，随配置模型批次一并处理）。
+**第三批（蜂群并行：权限判定超时 + 工具超时策略）**
 
-**退出判据核对**：`LongRunningTaskRegistryTests` 与超时续期相关单测 8/8 通过；`hands_tool_handlers_tests` 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（基线已回写）；提交走 pre-commit 全套门禁通过。
+| 消费点 | 迁移 | 影响面 |
+|---|---|---|
+| `AutoClassifierMiddleware.cs` / `AutoModeClassifier.cs` / `LlmAutoModeClassifier.cs` | `ClassificationRequest.JudgeTimeout` → `Duration`；映射层 `Duration.FromMilliseconds(context.Config.LlmJudgeTimeoutMs)`；分类器默认值、上下限与 `ResolveTimeout` 改 `Duration` | 权限判定单次超时内部请求与分类器全链路；`PermissionConfig.LlmJudgeTimeoutMs` 保持 int 由边界转换 |
+| `ToolTimeoutPolicy.cs` / `AbsoluteTimeoutMiddleware.cs` | `ToolTimeoutPolicy.AbsoluteTimeoutSeconds` → `AbsoluteTimeout (Duration?)`（另有 `AbsoluteThreeMinutes` 预设）；中间件改用 `Duration` | 读取绝对超时的中间件与对应测试同步；`ShellExecutionConfig.AbsoluteTimeoutSeconds`、`ShellPipelineContext.OverrideTimeout` 及中间件私有秒数 helper 仍为 int（与配置/上下文耦合） |
+
+**基线**：`时间/时长` 1281 → 1275（-6；文件数 613 → 611）；合并后总声明 12950 处（四路并行合入后回写）。
+
+**同类剩余落点（后续批次逐点判定）**：`BridgeConfig`、`CacheAndToolExecutionSettings`、`SshSessionConfig`、`BridgeApiOptions` 均为 YAML/JSON 线格式 DTO 且下游链路深（bridge 编排器/监控/执行多组测试、settings.json 绑定、SSH 直消费、`BridgeJsonContext` 序列化），按「配置 DTO 保留 int、映射层转 `Duration`」保留 int 待后续整批推进；`PermissionConfig.LlmJudgeTimeoutMs` 仅在内部边界转 `Duration`。
+
+**退出判据核对**：`hands_shell_tests` 全量 554/554 通过；`Guard.Security` 判定分类/映射相关 60 通过；`TypedValueJsonContractTests` 36/36；合并后全仓 `Build-AllDomains.ps1` 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（基线已回写）。
 
 ---
 
@@ -653,9 +666,21 @@ public readonly record struct FilePath : IComparable<FilePath> {
 
 **基线**：`路径` 3450 → 3445（-5；文件数 1049 → 1048），其余 20 类不变，总声明 13008 → 13003。
 
-**同类剩余落点（后续批次逐点判定）**：`SettingsEditValidator`、`BridgeCoreParams.Dir`、`AgentWorktreeSession`、`IGitCommandRunner`（4 重载）、`SystemActuatorCommandContextState.WorkingDirectory`（归命令单元）、`ExternalPluginHost.ExePath`、`PluginFileWatcher.PluginsDirectory`、`MetadataStore`。
+**第二批（蜂群并行：5 个路径消费点）**
 
-**退出判据核对**：`Scheduling.Tests` 中 `FileBasedTaskService` 相关 15/15 通过；全仓 `Build-AllDomains.ps1` 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（基线已回写）。
+| 消费点 | 迁移 | 影响面 |
+|---|---|---|
+| `SettingsEditValidator.cs`（+ `FormatValidatorNode.cs`） | 入参 `string filePath` → `FilePath` | `SettingsEditValidatorTests` 两处同步 |
+| `BridgeCoreParams.cs` | `Dir` → `DirectoryPath` | 7 个 V1/V2 bridge 中间件/回调同步；`BridgeEnvironmentRegistration.Dir` 线格式保留 string |
+| `PluginFileWatcher.cs` | `PluginsDirectory` → `DirectoryPath` | 仅内部引用；`LoadPluginFromYaml(yamlPath)` 入参仍为 string |
+| `MetadataStore.cs` | 元数据路径 `string` → `FilePath` | `DownloadSession.cs`、`MetadataStoreTests`、`RangeDownloaderTests`、`DownloadSessionStateTransitionTests` 同步；`IDownloader.StartDownload` 接口入参保留 string 由宿主包装 |
+| `ExternalPluginHost.cs` | `ExePath` → `FilePath` | `PluginManager.cs` 及对应 `GlobalUsings.cs` 同步；`IPluginManager` 加载入口保留 string |
+
+**基线**：`路径` 3445 → 3429（-16；文件数 1048 → 1041）。
+
+**同类剩余落点**：`AgentWorktreeSession`、`IGitCommandRunner`、`SystemActuatorCommandContextState.WorkingDirectory` 未动；`IPluginManager.LoadExternalPluginAsync/LoadExternalCmd`、`PluginHotReloader`、`BridgePointerService.WriteAsync/ReadAsync/ClearAsync(dir)`、`IDownloader.StartDownload` 与 `DownloadSession._filePath`、`PluginFileWatcher.LoadPluginFromYaml(yamlPath)` 等跨域接口/DTO 入参仍为 string（宿主内部已包装）。
+
+**退出判据核对**：`Abs.Core.Tests` 2241/2241、`Infra.Services.Tests` 445/445、`Bridge.Tests` 639/639、`Downloader.Tests` 115/115、`Guard.Config.Tests` 1572/1572、Composition 插件过滤 33/33 通过（插件 E2E 的 5 个 SkipException 为基线既有环境性跳过）；合并后全仓 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过。
 
 ---
 
@@ -679,9 +704,19 @@ public readonly record struct FilePath : IComparable<FilePath> {
 
 **基线**：`URL/端点` 1000 → 997（-3；文件数 321 → 319），其余 20 类不变，总声明 13003 → 13000；两个新增值对象文件自身不贡献原始类型声明。
 
-**同类剩余落点（后续批次逐点判定）**：`WebFetchEntity.Url`（实体构造允许非法/缺失输入，需先定 `TryParse` 降级策略）、`HttpHook.Url`、`HubConfigDefaultDto.Endpoint`/`OAuthOptions`/`McpOAuthOptions`/`UpdateSourceConfig.ManifestUrl`（配置绑定/JSON DTO 且可能为本地路径，按 §4.3 保留 string 由映射层转）、`AgentHubServer.Catalog.FetchModelsForProviderAsync(endpoint, protocol, apiKey)`、`SseAgentTransport.AuthToken`（归凭据类）。
+**第二批（蜂群并行：3 个 URL/端点消费点与降级策略）**
 
-**退出判据核对**：契约单测 31/31（`TypedValueJsonContractTests`，其中 `HttpUrl`/`EndpointUrl` 新增 8 条）；全仓 `Build-AllDomains.ps1` 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（值对象模板 6 个；基线已回写）。
+| 消费点 | 迁移 | 影响面 |
+|---|---|---|
+| `WebFetchEntity.cs` | `string? Url` → `HttpUrl`（非法/缺失/非 http(s) 输入归一化为 `HttpUrl.Empty`） | 工具入参仍收 `string?`，避免实体构造抛异常；`ToolExecutionEntityCloneTests` 新增非法 URL 用例 |
+| `HttpHook.cs` | `required string Url` → `required HttpUrl` | 种子配置反序列化非法 URL 抛 `JsonException`，沿用既有加载路径 try/catch 记 `LastLoadError` 并告警跳过；`HttpHookExecutor.cs` 与 Guard.Hooks 测试同步（新增合法回环/非法跳过两条用例） |
+| `AgentHubServer.Catalog.cs` | `FetchModelsForProviderAsync(endpoint, ...)` 边界 `HttpUrl.TryParse` | 非法地址 `LogWarning` 跳过拉取、连通性探测视为不可达；`protocol`/`apiKey` 属其他类别未动 |
+
+**基线**：`URL/端点` 997 → 993（-4；文件数 319 → 316）。
+
+**同类剩余落点**：`ProviderEntry.Endpoint` 共享注册表模型仍为 string（约 40+ 处耦合），`AgentHubServer.Requests.cs` 聊天转发路径仍读裸 `entry.Endpoint`；配置 DTO（`HubConfigDefaultDto.Endpoint`、`OAuthOptions`、`McpOAuthOptions`、`UpdateSourceConfig.ManifestUrl`、`ProfileSettings.Endpoint`）按 §4.3 保留 string，映射层转换未在本批；`SseAgentTransport.AuthToken` 归凭据类。
+
+**退出判据核对**：`Guard.Hooks.Tests` 713/713（含 2 新增）、`McpToolDispatch.Tests` 572/572、`Hub.Tests` 66/66、`Infra.Utils.Tests` 新用例通过（`DebugLogBufferTest` 为既有 flaky，重跑 40/40 通过）；合并后全仓 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过。
 
 ---
 
@@ -708,35 +743,67 @@ public readonly record struct FilePath : IComparable<FilePath> {
 
 ---
 
-## 15. 实施进度清单
+## 15. B1 落地：命令
+
+**新增类型**（`values/CommandLine.cs`，`primitive_catalog.yaml` kind=command）
+
+| 项 | 说明 |
+|---|---|
+| `CommandLine` | `readonly record struct`：`Empty`/`IsEmpty`/`Value`/`From`/`Parse`/`TryParse`/`CompareTo`，`MaxChars = 65536`，裸字符串 `CommandLineJsonConverter`（非法 token/超长抛 `JsonException`），无隐式转换，JSON 往返保持原命令文本 |
+| 解析桥 | `modules/abstractions/guard/security/shell/core/ShellCommandLineExtensions.cs` 提供 `ToShellCommand()` 复用 `ShellCommand.Parse`（shared 不反向引用 Guard，扩展方法落 Guard 侧） |
+
+**第一批（蜂群并行：6 个消费点）**
+
+| 消费点 | 迁移 | 影响面 |
+|---|---|---|
+| `SystemActuatorLaunchTarget.cs` | `Command` → `CommandLine` | `SystemActuatorBase` 入口 `CommandLine.From` 包装后传入启动目标；`SystemActuatorCommandContext` / `SystemActuatorConfig.Command` 同步 |
+| `SystemActuatorCommandContextState.cs` | `Command` → `CommandLine`（`WorkingDirectory` 仍归路径类未动） | 上下文状态构造与中间件读取同步 |
+| `PowerShellDeletionGuard.cs` | `Validate(string command, ...)` / `FindScriptPath` → `CommandLine` | `PowerShellDeletionGuardTests` 同步 |
+| `ShellSandboxPolicy.cs` | `Resolve/ResolveDisableSandbox/BuildBlockedResult` 入参与 `ShellSandboxDecision.Command` → `CommandLine` | `ShellSandboxPolicyTest` 同步 |
+| `SystemActuatorBase.cs` | `FindExecutable` 等入口包装 `CommandLine` | 衔接 `ISystemActuator` 公共契约的现有 string 边界 |
+| `SessionToolMap.cs` | `BuildToolName`/`KillByCommand` 入参 → `CommandLine` | `SessionToolMapTests` 26/26 同步；`ShellExecutionMiddleware`、`ShellBackgroundMiddleware`、`AbsoluteTimeoutMiddleware`、`PowerShellToolHandlers` 同步 |
+
+**测试与登记**：`TypedValueJsonContractTests` 新增 5 条 `CommandLine` 契约单测（总数 36/36）；`resources/jcca/primitive_catalog.yaml` 登记 `CommandLine`（值对象模板 7 个通过）。
+
+**基线**：`命令/可执行` 901 → 888（-13；文件数 346 → 343）。
+
+**同类剩余落点**：`ISystemActuator` 公共契约（`ExecuteAsync`/`BuildExecCommandAsync`/`GetSpawnArgs`/`GetEnvironmentOverridesAsync`/`StartWithBackgroundSupportAsync`）、`ISystemActuatorCommandContext.Command`、`ToolLifecycleInfo.Command` 仍为 string（跨域接口 + composition 多个消费点），本批在入口/出口用 `CommandLine.From`/`.Value` 衔接。
+
+**退出判据核对**：`TypedValueJsonContractTests` 36/36；`PowerShellDeletionGuardTests + ShellSandboxPolicyTest` 32/32；`SessionToolMapTests` 26/26；Shell 中间件/超时相关 30/30；Composition 后台状态相关 32/32；`Build-AllDomains.ps1` 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（值对象模板 7 个，基线已回写）。
+
+---
+
+## 16. 实施进度清单
 
 > 勾选 = 已落地并验证；未勾选 = 尚未落地。逐批施工时同步本清单。
 
-### 15.1 基建与门禁
+### 16.1 基建与门禁
 
 - [x] `values/` 值对象目录与模板（`readonly record struct` + 私有构造 + 静态工厂 + 同文件 `*JsonConverter` + 无 `implicit`）
 - [x] 基础值对象：`FilePath`、`DirectoryPath`、`Duration`、`Sha256Hex`
 - [x] URL 值对象：`HttpUrl`、`EndpointUrl`
+- [x] 命令值对象：`CommandLine`
 - [x] `PathNormalizer` 下沉到 `abstractions_primitives_shared`（消除 utils→shared 依赖环）
-- [x] JSON 契约单测 `TypedValueJsonContractTests`（31/31）
-- [x] 登记表 `resources/jcca/primitive_catalog.yaml`（6 个值对象，与 `values/*.cs` 双向对账）
+- [x] JSON 契约单测 `TypedValueJsonContractTests`（36/36）
+- [x] 登记表 `resources/jcca/primitive_catalog.yaml`（7 个值对象，与 `values/*.cs` 双向对账）
 - [x] 原始类型基线 `primitive-baseline.txt` 与门禁 `Verify-PrimitiveCatalog.py`（模板 + 登记表 + 基线只减不增），已接 `ci-architecture.yml` 与 `docs/reference/gates.md`
 - [x] 每批全仓 `Build-AllDomains.ps1` 0 警告 0 错误 + 基线回写 + 本文落地记录
 
-### 15.2 B1 P0 六类
+### 16.2 B1 P0 六类
 
 - [x] 时间/时长：`Duration` 类型
-- [ ] 时间/时长：消费点全量迁移（已迁 3/9：`TransportFallbackConfig`、`PerceptionDaemonOptions`、`LongRunningTaskRegistry`；未迁 6：`BridgeConfig`、`CacheAndToolExecutionSettings`、`SshSessionConfig`、`BridgeApiOptions`、`PermissionConfig`、`AbsoluteTimeoutMiddleware`）
+- [ ] 时间/时长：消费点全量迁移（已迁 5/9：`TransportFallbackConfig`、`PerceptionDaemonOptions`、`LongRunningTaskRegistry`、`PermissionConfig` 内部边界、`AbsoluteTimeoutMiddleware` 超时策略；未迁 4：`BridgeConfig`、`CacheAndToolExecutionSettings`、`SshSessionConfig`、`BridgeApiOptions`，均因配置/JSON DTO 保留 int 待整批映射层推进）
 - [x] 路径：`FilePath` / `DirectoryPath` 类型
-- [ ] 路径：消费点全量迁移（已迁 2/10：`UpdaterOptions`、`TaskDirectoryOptions`；未迁 8：`SettingsEditValidator`、`BridgeCoreParams`、`AgentWorktreeSession`、`IGitCommandRunner`、`SystemActuatorCommandContextState`、`ExternalPluginHost`、`PluginFileWatcher`、`MetadataStore`）
+- [ ] 路径：消费点全量迁移（已迁 7/10：`UpdaterOptions`、`TaskDirectoryOptions`、`SettingsEditValidator`、`BridgeCoreParams`、`ExternalPluginHost`、`PluginFileWatcher`、`MetadataStore`；未迁 3：`AgentWorktreeSession`、`IGitCommandRunner`、`SystemActuatorCommandContextState.WorkingDirectory`）
 - [x] URL/端点：`HttpUrl` / `EndpointUrl` 类型
-- [ ] URL/端点：消费点全量迁移（已迁 2/9：`HubTransportConfig.Endpoint`、`SseTransportConfig` 两端点；未迁 8：`WebFetchEntity`、`HttpHook`、`HubConfigDefaultDto`、`OAuthOptions`、`McpOAuthOptions`、`UpdateSourceConfig`、`AgentHubServer.Catalog`、`SseAgentTransport.AuthToken`）
-- [ ] 命令：`CommandLine` 类型未建；消费点 0/6（`SystemActuatorLaunchTarget`、`SystemActuatorCommandContextState`、`PowerShellDeletionGuard`、`ShellSandboxPolicy`、`SystemActuatorBase`、`SessionToolMap`）
+- [ ] URL/端点：消费点全量迁移（已迁 5/9：`HubTransportConfig.Endpoint`、`SseTransportConfig` 两端点、`WebFetchEntity`、`HttpHook`、`AgentHubServer.Catalog`；未迁 4 个配置 DTO：`HubConfigDefaultDto`、`OAuthOptions`、`McpOAuthOptions`、`UpdateSourceConfig`；`SseAgentTransport.AuthToken` 归凭据类）
+- [x] 命令：`CommandLine` 类型已建
+- [x] 命令：首批消费点 6/6（`SystemActuatorLaunchTarget`、`SystemActuatorCommandContextState`、`PowerShellDeletionGuard`、`ShellSandboxPolicy`、`SystemActuatorBase`、`SessionToolMap`）；`ISystemActuator` 公共契约跨域入口/出口仍以 `CommandLine.From`/`.Value` 衔接
 - [ ] 版本：`SemanticVersion` / `ProtocolVersion` 类型未建；消费点 0/9（`BridgeConnectionNegotiator`、`UpdateManifest`、`BridgeMessage`、`BridgeServerMessage`、`BaseToolManifest`、`SkillDefinition` 等）
 - [x] 哈希：`Sha256Hex` 类型
 - [ ] 哈希：消费点 1/9（已迁 `CliToolPolicyTrustCatalog` 策略信任链 4 文件；未迁 `UpdateManifest`、`ChunkInfo`、`SyncFileEntry` 等 JSON DTO 落点，`ArgvHash` 6 位类型未建）
 
-### 15.3 B2 P1 七类
+### 16.3 B2 P1 七类
 
 - [ ] 凭据 `SecretString`
 - [ ] 字节大小 `ByteSize`
@@ -746,7 +813,7 @@ public readonly record struct FilePath : IComparable<FilePath> {
 - [ ] 行号/范围 `LineNumber` / `LineOffset` / `LineRange`
 - [ ] MIME/扩展名 `MimeType` / `FileExtension`
 
-### 15.4 B3 P2 六类
+### 16.4 B3 P2 六类
 
 - [ ] 百分比/比率 `Percent` / `Ratio` / `Confidence`
 - [ ] Token 计数 `TokenCount`
@@ -755,10 +822,10 @@ public readonly record struct FilePath : IComparable<FilePath> {
 - [ ] 状态枚举专项（独立立 TASK）
 - [ ] JSON DTO 专项（独立立 TASK）
 
-### 15.5 验收与发布
+### 16.5 验收与发布
 
 - [x] 每批全仓编译 0 警告 0 错误
-- [x] 原始类型存量基线随批次回写（13018 → 12991）
+- [x] 原始类型存量基线随批次回写（13018 → 12950）
 - [ ] 每类代表命令真机验收（迁移前后输出一致对比）
 - [ ] 分析器规则（JCC4xxx：禁止新增 string path/url/version/hash 跨接口参数与 int timeoutMs）
 - [ ] `Verify-PrimitiveCatalog.py` 前移到 pre-commit

@@ -76,7 +76,7 @@ public sealed class BridgeGateCoreDispatchMiddleware : IBridgeInitGateMiddleware
     private static BridgeCoreParams BuildCoreParams(
         BridgeInitGateContext ctx, string baseUrl, string orgUUID, string title, HttpClient httpClient) =>
         new() {
-            Dir = Environment.CurrentDirectory,
+            Dir = DirectoryPath.From(Environment.CurrentDirectory),
             MachineName = Environment.MachineName,
             Branch = "main",
             Title = title,

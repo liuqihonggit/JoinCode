@@ -26,7 +26,7 @@ internal sealed partial class V1EnvRegistrationMiddleware : ServiceEntity, IMidd
         var bridgeConfig = new BridgeEnvironmentRegistration {
             BridgeId = BridgeId.From(Guid.NewGuid().ToString("N")),
             MachineName = ctx.Parameters.MachineName,
-            Dir = ctx.Parameters.Dir,
+            Dir = ctx.Parameters.Dir.Value,
             Branch = ctx.Parameters.Branch,
             GitRepoUrl = ctx.Parameters.GitRepoUrl,
             WorkerType = ctx.Parameters.WorkerType,

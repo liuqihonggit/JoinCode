@@ -7,7 +7,7 @@ namespace Downloader.Tests;
 public sealed class MetadataStoreTests {
     private readonly InMemoryFileSystem _fs = new();
     private readonly MetadataStore _store;
-    private const string FilePath = "/tmp/download.bin";
+    private const string TargetFile = "/tmp/download.bin";
 
     public MetadataStoreTests() {
         _store = new MetadataStore(_fs);
@@ -24,8 +24,8 @@ public sealed class MetadataStoreTests {
             new() { Index = 1, Start = 512, End = 1023, Downloaded = 100, Completed = false }
         ];
 
-        await _store.Save(FilePath, metadata);
-        var loaded = await _store.TryLoad(FilePath);
+        await _store.Save(FilePath.From(TargetFile), metadata);
+        var loaded = await _store.TryLoad(FilePath.From(TargetFile));
 
         loaded.Should().NotBeNull();
         loaded!.Url.Should().Be("https://example.com/file.zip");
@@ -40,7 +40,7 @@ public sealed class MetadataStoreTests {
 
     [Fact]
     public async Task TryLoad_NotExists_ReturnsNull() {
-        var result = await _store.TryLoad(FilePath);
+        var result = await _store.TryLoad(FilePath.From(TargetFile));
         result.Should().BeNull();
     }
 
@@ -48,10 +48,10 @@ public sealed class MetadataStoreTests {
 
     [Fact]
     public async Task TryLoad_CorruptJson_ReturnsNull() {
-        var metaPath = MetadataStore.GetMetadataPath(FilePath);
-        await _fs.WriteAllText(metaPath, "{ this is not valid json }}}");
+        var metaPath = MetadataStore.GetMetadataPath(FilePath.From(TargetFile));
+        await _fs.WriteAllText(metaPath.Value, "{ this is not valid json }}}");
 
-        var result = await _store.TryLoad(FilePath);
+        var result = await _store.TryLoad(FilePath.From(TargetFile));
         result.Should().BeNull();
     }
 
@@ -59,18 +59,18 @@ public sealed class MetadataStoreTests {
 
     [Fact]
     public async Task Delete_ExistingFile_RemovesIt() {
-        await _store.Save(FilePath, BuildMetadata("https://example.com", 100));
-        var metaPath = MetadataStore.GetMetadataPath(FilePath);
-        _fs.FileExists(metaPath).Should().BeTrue();
+        await _store.Save(FilePath.From(TargetFile), BuildMetadata("https://example.com", 100));
+        var metaPath = MetadataStore.GetMetadataPath(FilePath.From(TargetFile));
+        _fs.FileExists(metaPath.Value).Should().BeTrue();
 
-        _store.Delete(FilePath);
+        _store.Delete(FilePath.From(TargetFile));
 
-        _fs.FileExists(metaPath).Should().BeFalse();
+        _fs.FileExists(metaPath.Value).Should().BeFalse();
     }
 
     [Fact]
     public void Delete_NonExisting_DoesNotThrow() {
-        var act = () => _store.Delete(FilePath);
+        var act = () => _store.Delete(FilePath.From(TargetFile));
         act.Should().NotThrow();
     }
 

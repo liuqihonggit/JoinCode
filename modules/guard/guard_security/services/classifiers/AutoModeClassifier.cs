@@ -24,8 +24,8 @@ public sealed partial class ClassificationRequest {
     internal PermissionMode? CacheMode { get; init; }
     /// <summary>单个代理任务允许的最大 AI 判定调用数；null 使用分类器默认值。</summary>
     internal int? JudgeMaxCallsPerTask { get; init; }
-    /// <summary>单次 AI 判定超时毫秒数；null 使用分类器默认值。</summary>
-    internal int? JudgeTimeoutMs { get; init; }
+    /// <summary>单次 AI 判定超时；null 使用分类器默认值。</summary>
+    internal Duration? JudgeTimeout { get; init; }
 }
 
 /// <summary>

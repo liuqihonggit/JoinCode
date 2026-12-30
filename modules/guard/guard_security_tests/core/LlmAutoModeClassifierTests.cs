@@ -649,7 +649,7 @@ public sealed class LlmAutoModeClassifierTests {
         await using var fs = new InMemoryFileSystem();
         await using var classifier = new LlmAutoModeClassifier(new StubClassifier(rule), judge.Object, fs, "/audit/permission_judge.jsonl");
 
-        var result = await classifier.ClassifyAsync(CreateBudgetRequest("slow-probe", timeoutMs: 100));
+        var result = await classifier.ClassifyAsync(CreateBudgetRequest("slow-probe", timeout: Duration.FromMilliseconds(100)));
 
         result.Should().BeSameAs(rule);
         var record = ReadAuditRecord((await fs.ReadAllTextAsync("/audit/permission_judge.jsonl")).Trim());
@@ -667,11 +667,11 @@ public sealed class LlmAutoModeClassifierTests {
     };
 
     /// <summary>建立带调用预算与超时的判定请求。</summary>
-    private static ClassificationRequest CreateBudgetRequest(string command, int maxCalls = 10, int? timeoutMs = null) => new() {
+    private static ClassificationRequest CreateBudgetRequest(string command, int maxCalls = 10, Duration? timeout = null) => new() {
         ToolName = ShellToolNameEnumConstants.Bash,
         OperationType = OperationType.Execute,
         JudgeMaxCallsPerTask = maxCalls,
-        JudgeTimeoutMs = timeoutMs,
+        JudgeTimeout = timeout,
         Parameters = new Dictionary<string, JsonElement> {
             ["command"] = JsonSerializer.SerializeToElement(command, HooksJsonContext.Default.String),
         },
@@ -683,12 +683,12 @@ public sealed class LlmAutoModeClassifierTests {
         string description = "probe",
         string toolName = ShellToolNameEnumConstants.Bash,
         int? maxCalls = null,
-        int? timeoutMs = null) => new() {
+        Duration? timeout = null) => new() {
         ToolName = toolName,
         OperationType = OperationType.Execute,
         CacheMode = mode,
         JudgeMaxCallsPerTask = maxCalls,
-        JudgeTimeoutMs = timeoutMs,
+        JudgeTimeout = timeout,
         Parameters = new Dictionary<string, JsonElement> {
             ["command"] = JsonSerializer.SerializeToElement("probe", HooksJsonContext.Default.String),
             ["description"] = JsonSerializer.SerializeToElement(description, HooksJsonContext.Default.String),

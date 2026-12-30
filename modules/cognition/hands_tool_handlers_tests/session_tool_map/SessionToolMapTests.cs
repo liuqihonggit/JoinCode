@@ -194,10 +194,10 @@ public sealed class SessionToolMapTests {
 
     [Fact]
     public void BuildToolName_Should_Prefix_With_Bash_And_Truncate_To_50() {
-        SessionToolMap.BuildToolName("ls").Should().Be("bash:ls");
-        SessionToolMap.BuildToolName("dotnet build").Should().Be("bash:dotnet build");
+        SessionToolMap.BuildToolName(CommandLine.From("ls")).Should().Be("bash:ls");
+        SessionToolMap.BuildToolName(CommandLine.From("dotnet build")).Should().Be("bash:dotnet build");
 
-        var longCmd = new string('a', 60);
+        var longCmd = CommandLine.From(new string('a', 60));
         var name = SessionToolMap.BuildToolName(longCmd);
         name.Should().Be($"bash:{new string('a', 50)}");
         name.Length.Should().Be(55);
@@ -206,16 +206,16 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void KillByCommand_Should_Return_Zero_When_Not_Registered() {
         var map = new SessionToolMap();
-        map.KillByCommand("nonexistent-command").Should().Be(0);
+        map.KillByCommand(CommandLine.From("nonexistent-command")).Should().Be(0);
     }
 
     [Fact]
     public void KillByCommand_Should_Return_Zero_When_Process_Already_Exited() {
         var map = new SessionToolMap();
-        map.Register(CreateInfo(SessionToolMap.BuildToolName("test-cmd"), 999999));
+        map.Register(CreateInfo(SessionToolMap.BuildToolName(CommandLine.From("test-cmd")), 999999));
 
-        map.KillByCommand("test-cmd").Should().Be(0);
-        map.Get(SessionToolMap.BuildToolName("test-cmd")).Should().BeNull();
+        map.KillByCommand(CommandLine.From("test-cmd")).Should().Be(0);
+        map.Get(SessionToolMap.BuildToolName(CommandLine.From("test-cmd"))).Should().BeNull();
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public sealed class SessionToolMapTests {
         map.Register(mine);
         map.Register(other);
 
-        map.KillByCommand("npm test", sessionId: SessionId.From("s-1"));
+        map.KillByCommand(CommandLine.From("npm test"), sessionId: SessionId.From("s-1"));
 
         map.Get("k-mine").Should().BeNull("本次超时的那个实例必须被摘掉");
         map.Get("k-other").Should().NotBeNull("另一会话的同名命令不得被误杀");

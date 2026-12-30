@@ -430,7 +430,7 @@ public partial class PluginManager : ActorBase<PluginManagerCommand, PluginManag
 
             var process = StartExternalProcess(exePath, pluginName);
 
-            var host = new ExternalPluginHost(pluginName, process, exePath, _deps.Logger);
+            var host = new ExternalPluginHost(pluginName, process, FilePath.From(exePath), _deps.Logger);
 
             if (!_state.Plugins.TryAdd(pluginName, host)) {
                 await host.DisposeAsync().ConfigureAwait(false);

@@ -25,6 +25,7 @@ global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using JoinCode.Abstractions.Configuration.Llm;
 global using JoinCode.Abstractions.Constants;
 global using JoinCode.Abstractions.Ids;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Abstractions.Scenarios;
 global using JoinCode.Hands.Scenarios;
 global using JoinCode.Abstractions.Configuration.Providers;

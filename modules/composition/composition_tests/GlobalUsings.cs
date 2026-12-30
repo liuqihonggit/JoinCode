@@ -81,6 +81,7 @@ global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Transport;
 global using JoinCode.Abstractions.Utils;
 global using JoinCode.Abstractions.Utils.Diagnostics;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.ChatCommands;
 global using JoinCode.Composition.ContextFold;
 global using JoinCode.Composition.NodeRegistry.Consumers;

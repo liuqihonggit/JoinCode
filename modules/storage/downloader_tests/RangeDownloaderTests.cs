@@ -7,7 +7,7 @@ namespace Downloader.Tests;
 [Collection(ProxyEnvCollection.Name)]
 public sealed class RangeDownloaderTests {
     private const string Url = "https://example.com/file.bin";
-    private const string FilePath = "/tmp/file.bin";
+    private const string TargetFile = "/tmp/file.bin";
 
     // === 单线程完整下载 ===
 
@@ -16,14 +16,14 @@ public sealed class RangeDownloaderTests {
         var data = Enumerable.Range(0, 1024).Select(i => (byte)i).ToArray();
         var (downloader, fs) = CreateDownloader(data);
 
-        await using var session = downloader.StartDownload(Url, FilePath, new DownloadOptions { MaxThreads = 1 });
+        await using var session = downloader.StartDownload(Url, TargetFile, new DownloadOptions { MaxThreads = 1 });
         var result = await session.WaitForCompletionAsync();
 
         result.Success.Should().BeTrue();
         result.FinalState.Should().Be(DownloadState.Completed);
         result.TotalBytes.Should().Be(1024);
-        fs.FileExists(FilePath).Should().BeTrue();
-        (await fs.ReadAllBytes(FilePath)).Should().Equal(data);
+        fs.FileExists(TargetFile).Should().BeTrue();
+        (await fs.ReadAllBytes(TargetFile)).Should().Equal(data);
     }
 
     // === 多线程 PLINQ 并发下载 ===
@@ -33,13 +33,13 @@ public sealed class RangeDownloaderTests {
         var data = Enumerable.Range(0, 4096).Select(i => (byte)(i % 256)).ToArray();
         var (downloader, fs) = CreateDownloader(data);
 
-        await using var session = downloader.StartDownload(Url, FilePath, new DownloadOptions { MaxThreads = 4 });
+        await using var session = downloader.StartDownload(Url, TargetFile, new DownloadOptions { MaxThreads = 4 });
         var result = await session.WaitForCompletionAsync();
 
         result.Success.Should().BeTrue();
         result.FinalState.Should().Be(DownloadState.Completed);
-        fs.FileExists(FilePath).Should().BeTrue();
-        (await fs.ReadAllBytes(FilePath)).Should().Equal(data);
+        fs.FileExists(TargetFile).Should().BeTrue();
+        (await fs.ReadAllBytes(TargetFile)).Should().Equal(data);
     }
 
     // === Cancel(用延迟 handler 确保下载进行中) ===
@@ -61,7 +61,7 @@ public sealed class RangeDownloaderTests {
         await using var fs = new InMemoryFileSystem();
         await using var downloader = new RangeDownloader(new TestHttpClientProvider(new HttpClient(handler)), fs);
 
-        await using var session = downloader.StartDownload(Url, FilePath, new DownloadOptions { MaxThreads = 1 });
+        await using var session = downloader.StartDownload(Url, TargetFile, new DownloadOptions { MaxThreads = 1 });
         await Task.Delay(50);
         await session.CancelAsync();
 
@@ -75,11 +75,11 @@ public sealed class RangeDownloaderTests {
         var data = new byte[512];
         var (downloader, _) = CreateDownloader(data);
 
-        await using var session = downloader.StartDownload(Url, FilePath);
+        await using var session = downloader.StartDownload(Url, TargetFile);
         var result = await session.WaitForCompletionAsync();
 
         result.Should().NotBeNull();
-        result.FilePath.Should().Be(FilePath);
+        result.FilePath.Should().Be(TargetFile);
     }
 
     // === 临时文件清理 ===
@@ -89,12 +89,12 @@ public sealed class RangeDownloaderTests {
         var data = new byte[2048];
         var (downloader, fs) = CreateDownloader(data);
 
-        await using var session = downloader.StartDownload(Url, FilePath, new DownloadOptions { MaxThreads = 2 });
+        await using var session = downloader.StartDownload(Url, TargetFile, new DownloadOptions { MaxThreads = 2 });
         await session.WaitForCompletionAsync();
 
-        fs.FileExists($"{FilePath}.part0").Should().BeFalse();
-        fs.FileExists($"{FilePath}.part1").Should().BeFalse();
-        fs.FileExists(MetadataStore.GetMetadataPath(FilePath)).Should().BeFalse();
+        fs.FileExists($"{TargetFile}.part0").Should().BeFalse();
+        fs.FileExists($"{TargetFile}.part1").Should().BeFalse();
+        fs.FileExists(MetadataStore.GetMetadataPath(FilePath.From(TargetFile)).Value).Should().BeFalse();
     }
 
     // === 辅助 ===

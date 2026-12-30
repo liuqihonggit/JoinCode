@@ -7,7 +7,7 @@ namespace Core.Bridge;
 /// </summary>
 public sealed class BridgeCoreParams {
     /// <summary>工作目录 — 对齐 TS 端 dir</summary>
-    public required string Dir { get; init; }
+    public required DirectoryPath Dir { get; init; }
 
     /// <summary>机器名 — 对齐 TS 端 machineName</summary>
     public required string MachineName { get; init; }

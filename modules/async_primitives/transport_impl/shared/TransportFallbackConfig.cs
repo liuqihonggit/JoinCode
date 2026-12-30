@@ -4,14 +4,14 @@
 /// 传输回退配置 — 控制传输层故障转移、健康检查和熔断器的参数
 /// </summary>
 public sealed class TransportFallbackConfig {
-    /// <summary>连接超时时间（毫秒），默认 5000</summary>
-    public int ConnectTimeoutMs { get; init; } = 5000;
+    /// <summary>连接超时时间，默认 5 秒</summary>
+    public Duration ConnectTimeout { get; init; } = Duration.FromMilliseconds(5000);
 
-    /// <summary>健康检查超时时间（毫秒），默认 2000</summary>
-    public int HealthCheckTimeoutMs { get; init; } = 2000;
+    /// <summary>健康检查超时时间，默认 2 秒</summary>
+    public Duration HealthCheckTimeout { get; init; } = Duration.FromMilliseconds(2000);
 
-    /// <summary>链式回退总超时时间（毫秒），默认 30000</summary>
-    public int ChainTimeoutMs { get; init; } = 30000;
+    /// <summary>链式回退总超时时间，默认 30 秒</summary>
+    public Duration ChainTimeout { get; init; } = Duration.FromMilliseconds(30000);
 
     /// <summary>是否启用传输回退，默认 true</summary>
     public bool Enabled { get; init; } = true;
@@ -25,8 +25,8 @@ public sealed class TransportFallbackConfig {
     /// <summary>熔断器失败阈值（连续失败次数），默认 3</summary>
     public int CircuitBreakerFailureThreshold { get; init; } = 3;
 
-    /// <summary>熔断器冷却时间（毫秒），默认 30000</summary>
-    public int CircuitBreakerCoolDownMs { get; init; } = 30000;
+    /// <summary>熔断器冷却时间，默认 30 秒</summary>
+    public Duration CircuitBreakerCoolDown { get; init; } = Duration.FromMilliseconds(30000);
 
     /// <summary>
     /// 从环境变量创建配置实例
@@ -46,10 +46,10 @@ public sealed class TransportFallbackConfig {
             Enabled = envDisable != "0",
             CircuitBreakerEnabled = envCircuitDisable != "0",
             HealthCheckEnabled = envHealthCheck != "0",
-            ConnectTimeoutMs = ParseInt(envTimeout, 5000),
-            ChainTimeoutMs = ParseInt(envChainTimeout, 30000),
+            ConnectTimeout = Duration.FromMilliseconds(ParseInt(envTimeout, 5000)),
+            ChainTimeout = Duration.FromMilliseconds(ParseInt(envChainTimeout, 30000)),
             CircuitBreakerFailureThreshold = ParseInt(envCbThreshold, 3),
-            CircuitBreakerCoolDownMs = ParseInt(envCbCooldown, 30000),
+            CircuitBreakerCoolDown = Duration.FromMilliseconds(ParseInt(envCbCooldown, 30000)),
         };
     }
 

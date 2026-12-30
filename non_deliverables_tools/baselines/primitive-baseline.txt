@@ -3,7 +3,7 @@
 # 更新: python non_deliverables_tools/scripts/Verify-PrimitiveCatalog.py --write-baseline
 
 路径|3450|1049
-时间/时长|1296|615
+时间/时长|1286|613
 状态/阶段|1224|569
 工具名|1037|407
 URL/端点|1000|321

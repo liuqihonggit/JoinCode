@@ -585,8 +585,9 @@ public readonly record struct FilePath : IComparable<FilePath> {
 | 候选分档与类型设计（§3-§6） | 后续 B0-B3 实施 | 是（建议稿） | 是（与扫描数据交叉核对；四组分域复核 120 个落点） |
 | 分批计划与门禁建议（§7） | 后续任务排期 | 是（建议稿） | 不适用（代码实施不在本任务范围） |
 | B0 值对象基建：`values/` 四个值对象 + 契约单测 + 登记表 + `Verify-PrimitiveCatalog.py` + `primitive-baseline.txt` + CI 接线（§10） | 值对象消费点由 B1–B3 迁移；`resources/jcca/primitive_catalog.yaml` 与 `ci-architecture.yml` 已接线 | 是 | 是（契约单测 23/23；全仓 241 工程 0 警告 0 错误；门禁 21 类基线对账通过） |
+| B1 时间/时长 第一批：`TransportFallbackConfig` + `PerceptionDaemonOptions` 的超时/间隔 int 字段 → `Duration`（§11） | `McpTransportFallbackChain`、`TransportFallbackTelemetry`、`PerceptionDaemonHost`、`TransportFallbackConfigTests` | 是 | 是（`TransportFallbackConfigTests` 4/4；全仓 241 工程 0 警告 0 错误；基线 时间/时长 1296→1286 已回写） |
 
-> 盘点阶段不改生产代码；B0 已在本任务内落地（见 §10），B1–B3 按 §7 分批实施。
+> 盘点阶段不改生产代码；B0 已在本任务内落地（见 §10），B1 起按类分批迁移（见 §11），其余按 §7 实施。
 
 ---
 
@@ -599,7 +600,7 @@ public readonly record struct FilePath : IComparable<FilePath> {
 | JSON 契约单测 | `test/unit/abs.core.tests/values/TypedValueJsonContractTests.cs` | 23 条：构造/边界/JSON 往返/相等比较/null 归一化/非法格式抛 `JsonException` |
 | 值对象登记表 | `resources/jcca/primitive_catalog.yaml` | 值对象唯一登记处；与 `values/*.cs` 双向对账、类型名唯一 |
 | 门禁脚本 | `non_deliverables_tools/scripts/Verify-PrimitiveCatalog.py` | 模板校验 + 登记表对账 + 原始类型存量基线只减不增；已接 `ci-architecture.yml` 静态契约组 |
-| 存量基线 | `non_deliverables_tools/baselines/primitive-baseline.txt` | 21 类 / 13018 处（当前 HEAD 口径；`--write-baseline` 更新） |
+| 存量基线 | `non_deliverables_tools/baselines/primitive-baseline.txt` | 21 类 / 13008 处（随迁移批次递减；`--write-baseline` 更新） |
 
 **落地决策**
 - `PathNormalizer` 从 `abstractions_primitives_utils/src/core/path/` 下沉到 `abstractions_primitives_shared/shared/PathNormalizer.cs`（命名空间不变 `JoinCode.Abstractions.Utils`，原文件归档 `.xxx/PathNormalizer.cs.20261231.del`）。依赖方向固定为 utils→shared，`FilePath`/`DirectoryPath` 复用同一实现。
@@ -608,6 +609,23 @@ public readonly record struct FilePath : IComparable<FilePath> {
 - `FilePath`/`DirectoryPath`/`Sha256Hex` 的 `null` 反序列化为空值（`Empty`/空摘要）；`Duration` 的 `null` 反序列化为 `Zero`。
 
 **退出判据核对**：契约单测 23/23 通过；全仓 `Build-AllDomains.ps1` 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py`、`Verify-JccaRegulation.py` 通过。
+
+---
+
+## 11. B1 落地：时间/时长
+
+**第一批（2 个配置模型消费点）**
+
+| 消费点 | 迁移 | 影响面 |
+|---|---|---|
+| `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` | `ConnectTimeoutMs`/`HealthCheckTimeoutMs`/`ChainTimeoutMs`/`CircuitBreakerCoolDownMs` 四个 `int` → `Duration`（属性名去 `Ms` 后缀：`ConnectTimeout`/`HealthCheckTimeout`/`ChainTimeout`/`CircuitBreakerCoolDown`） | `McpTransportFallbackChain` 改用 `.Value`/`.TotalMilliseconds`；`TransportFallbackTelemetry` 输出保持 ms；`TransportFallbackConfigTests` 改断言 `Duration` |
+| `modules/services/perception_daemon/PerceptionDaemonOptions.cs` | `TickMs`/`IdleTimeoutMs`/`DefaultIntervalMs`/`MinIntervalMs`/`MaxIntervalMs`/`DefaultTtlMs`/`MinTtlMs`/`MaxTtlMs` 八个 `int` → `Duration`（去 `Ms` 后缀：`Tick`/`IdleTimeout`/`DefaultInterval`/`MinInterval`/`MaxInterval`/`DefaultTtl`/`MinTtl`/`MaxTtl`） | `PerceptionDaemonHost` 的 tick 延迟、空闲退出判定与区间/ TTL 夹取改用 `.Value`/`.TotalMilliseconds`；CLI 参数名（`--tick-ms` 等）与 `FeatureFlagCatalog` 键保持不变 |
+
+**基线**：`时间/时长` 1296 → 1286（-10；文件数 615 → 613），其余 20 类不变，总声明 13018 → 13008。
+
+**同类剩余落点（后续批次逐点判定）**：`BridgeConfig`、`CacheAndToolExecutionSettings`、`SshSessionConfig`、`BridgeApiOptions`、`PermissionConfig`、`AbsoluteTimeoutMiddleware`、`LongRunningTaskRegistry`。前 5 个与配置/JSON 边界耦合，改类型前先确认反序列化格式（§4.1：配置 DTO 保留 int，映射层转 `Duration`）；后 2 个为内部参数（`int seconds`/`int timeoutMinutes` → `Duration`）。
+
+**退出判据核对**：`TransportFallbackConfigTests` 4/4 通过；全仓 `Build-AllDomains.ps1` 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（基线已回写）。
 
 ---
 

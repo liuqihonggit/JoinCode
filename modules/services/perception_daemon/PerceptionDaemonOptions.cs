@@ -11,29 +11,29 @@ internal sealed record PerceptionDaemonOptions {
     /// <summary>状态文件路径。</summary>
     public required string StateFilePath { get; init; }
 
-    /// <summary>评估循环 tick 毫秒。</summary>
-    public required int TickMs { get; init; }
+    /// <summary>评估循环 tick 间隔。</summary>
+    public required Duration Tick { get; init; }
 
-    /// <summary>空闲退出毫秒（0 表示不退出）。</summary>
-    public required int IdleTimeoutMs { get; init; }
+    /// <summary>空闲退出时长（零值表示不退出）。</summary>
+    public required Duration IdleTimeout { get; init; }
 
-    /// <summary>watch 默认间隔毫秒。</summary>
-    public required int DefaultIntervalMs { get; init; }
+    /// <summary>watch 默认间隔。</summary>
+    public required Duration DefaultInterval { get; init; }
 
-    /// <summary>watch 最小间隔毫秒。</summary>
-    public required int MinIntervalMs { get; init; }
+    /// <summary>watch 最小间隔。</summary>
+    public required Duration MinInterval { get; init; }
 
-    /// <summary>watch 最大间隔毫秒。</summary>
-    public required int MaxIntervalMs { get; init; }
+    /// <summary>watch 最大间隔。</summary>
+    public required Duration MaxInterval { get; init; }
 
-    /// <summary>watch 默认 TTL 毫秒。</summary>
-    public required int DefaultTtlMs { get; init; }
+    /// <summary>watch 默认 TTL。</summary>
+    public required Duration DefaultTtl { get; init; }
 
-    /// <summary>watch 最小 TTL 毫秒。</summary>
-    public required int MinTtlMs { get; init; }
+    /// <summary>watch 最小 TTL。</summary>
+    public required Duration MinTtl { get; init; }
 
-    /// <summary>watch 最大 TTL 毫秒。</summary>
-    public required int MaxTtlMs { get; init; }
+    /// <summary>watch 最大 TTL。</summary>
+    public required Duration MaxTtl { get; init; }
 
     /// <summary>watch 数量上限。</summary>
     public required int MaxWatches { get; init; }
@@ -85,14 +85,14 @@ internal sealed record PerceptionDaemonOptions {
             Port = port,
             AppDataHash = appDataHash,
             StateFilePath = Path.Combine(appData, "perception", "daemon", "state.json"),
-            TickMs = Math.Max(20, tickMs),
-            IdleTimeoutMs = Math.Max(0, idleMs),
-            DefaultIntervalMs = Math.Max(50, defaultIntervalMs),
-            MinIntervalMs = Math.Max(50, minIntervalMs),
-            MaxIntervalMs = Math.Max(minIntervalMs, maxIntervalMs),
-            DefaultTtlMs = Math.Max(100, defaultTtlMs),
-            MinTtlMs = Math.Max(100, minTtlMs),
-            MaxTtlMs = Math.Max(minTtlMs, maxTtlMs),
+            Tick = Duration.FromMilliseconds(Math.Max(20, tickMs)),
+            IdleTimeout = Duration.FromMilliseconds(Math.Max(0, idleMs)),
+            DefaultInterval = Duration.FromMilliseconds(Math.Max(50, defaultIntervalMs)),
+            MinInterval = Duration.FromMilliseconds(Math.Max(50, minIntervalMs)),
+            MaxInterval = Duration.FromMilliseconds(Math.Max(minIntervalMs, maxIntervalMs)),
+            DefaultTtl = Duration.FromMilliseconds(Math.Max(100, defaultTtlMs)),
+            MinTtl = Duration.FromMilliseconds(Math.Max(100, minTtlMs)),
+            MaxTtl = Duration.FromMilliseconds(Math.Max(minTtlMs, maxTtlMs)),
             MaxWatches = Math.Max(1, maxWatches),
             MaxContentBytes = Math.Max(1024, maxContentBytes),
         };

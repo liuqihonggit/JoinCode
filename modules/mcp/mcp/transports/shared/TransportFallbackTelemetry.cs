@@ -80,8 +80,8 @@ public sealed class TransportFallbackTelemetry {
         sb.AppendLine($"  Enabled: {report.Config.Enabled}");
         sb.AppendLine($"  HealthCheck: {report.Config.HealthCheckEnabled}");
         sb.AppendLine($"  CircuitBreaker: {report.Config.CircuitBreakerEnabled}");
-        sb.AppendLine($"  ConnectTimeout: {report.Config.ConnectTimeoutMs}ms");
-        sb.AppendLine($"  ChainTimeout: {report.Config.ChainTimeoutMs}ms");
+        sb.AppendLine($"  ConnectTimeout: {report.Config.ConnectTimeout.TotalMilliseconds}ms");
+        sb.AppendLine($"  ChainTimeout: {report.Config.ChainTimeout.TotalMilliseconds}ms");
 
         return sb.ToString();
     }

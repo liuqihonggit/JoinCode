@@ -16,7 +16,6 @@ internal sealed class PerceptionDaemonHost {
     private const int MaxSubjectChars = 160;
     private const int MaxSessionChars = 128;
     private const int MaxEventChars = 240;
-    private const int MinTickMs = 20;
 
     private readonly PerceptionDaemonOptions _options;
     private readonly IFileSystem _fs;
@@ -109,7 +108,7 @@ internal sealed class PerceptionDaemonHost {
     /// <summary>运行 Actor 邮箱循环直到取消或空闲退出。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     internal async Task RunAsync(CancellationToken cancellationToken) {
-        var tickDelay = TimeSpan.FromMilliseconds(Math.Max(MinTickMs, _options.TickMs));
+        var tickDelay = _options.Tick.Value;
         while (!cancellationToken.IsCancellationRequested) {
             while (_mailbox.Reader.TryRead(out var work)) work();
             Tick(DateTimeOffset.UtcNow);
@@ -324,8 +323,8 @@ internal sealed class PerceptionDaemonHost {
     }
 
     private bool ShouldExitIdle(DateTimeOffset now) {
-        if (_options.IdleTimeoutMs <= 0 || _watches.Count > 0) return false;
-        var idleTicks = TimeSpan.FromMilliseconds(_options.IdleTimeoutMs).Ticks;
+        if (_options.IdleTimeout.IsZero || _watches.Count > 0) return false;
+        var idleTicks = _options.IdleTimeout.Value.Ticks;
         return now.UtcTicks - Volatile.Read(ref _lastActivityTicks) >= idleTicks;
     }
 
@@ -340,13 +339,13 @@ internal sealed class PerceptionDaemonHost {
     }
 
     private int ClampInterval(int requested) {
-        var value = requested <= 0 ? _options.DefaultIntervalMs : requested;
-        return Math.Clamp(value, _options.MinIntervalMs, _options.MaxIntervalMs);
+        var value = requested <= 0 ? (int)_options.DefaultInterval.TotalMilliseconds : requested;
+        return Math.Clamp(value, (int)_options.MinInterval.TotalMilliseconds, (int)_options.MaxInterval.TotalMilliseconds);
     }
 
     private int ClampTtl(int requested) {
-        var value = requested <= 0 ? _options.DefaultTtlMs : requested;
-        return Math.Clamp(value, _options.MinTtlMs, _options.MaxTtlMs);
+        var value = requested <= 0 ? (int)_options.DefaultTtl.TotalMilliseconds : requested;
+        return Math.Clamp(value, (int)_options.MinTtl.TotalMilliseconds, (int)_options.MaxTtl.TotalMilliseconds);
     }
 
     private static bool IsVisible(PerceptionDaemonWatchView view, SessionId? sessionId) {

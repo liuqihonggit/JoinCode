@@ -13,3 +13,4 @@ global using JoinCode.Abstractions.Configuration.AppData;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Utils;
 global using JoinCode.Abstractions.Ids;
+global using JoinCode.Abstractions.Values;

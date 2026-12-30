@@ -7,11 +7,11 @@ public sealed class TransportFallbackConfigTests {
         config.Enabled.Should().BeTrue();
         config.HealthCheckEnabled.Should().BeTrue();
         config.CircuitBreakerEnabled.Should().BeTrue();
-        config.ConnectTimeoutMs.Should().Be(5000);
-        config.ChainTimeoutMs.Should().Be(30000);
-        config.HealthCheckTimeoutMs.Should().Be(2000);
+        config.ConnectTimeout.Should().Be(Duration.FromMilliseconds(5000));
+        config.ChainTimeout.Should().Be(Duration.FromMilliseconds(30000));
+        config.HealthCheckTimeout.Should().Be(Duration.FromMilliseconds(2000));
         config.CircuitBreakerFailureThreshold.Should().Be(3);
-        config.CircuitBreakerCoolDownMs.Should().Be(30000);
+        config.CircuitBreakerCoolDown.Should().Be(Duration.FromMilliseconds(30000));
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public sealed class TransportFallbackConfigTests {
         try {
             Environment.SetEnvironmentVariable("JCC_TRANSPORT_CONNECT_TIMEOUT_MS", "10000");
             var config = TransportFallbackConfig.FromEnvironment();
-            config.ConnectTimeoutMs.Should().Be(10000);
+            config.ConnectTimeout.Should().Be(Duration.FromMilliseconds(10000));
         } finally {
             Environment.SetEnvironmentVariable("JCC_TRANSPORT_CONNECT_TIMEOUT_MS", prev);
         }
@@ -44,7 +44,7 @@ public sealed class TransportFallbackConfigTests {
         try {
             Environment.SetEnvironmentVariable("JCC_TRANSPORT_CONNECT_TIMEOUT_MS", "invalid");
             var config = TransportFallbackConfig.FromEnvironment();
-            config.ConnectTimeoutMs.Should().Be(5000);
+            config.ConnectTimeout.Should().Be(Duration.FromMilliseconds(5000));
         } finally {
             Environment.SetEnvironmentVariable("JCC_TRANSPORT_CONNECT_TIMEOUT_MS", prev);
         }

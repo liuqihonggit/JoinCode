@@ -82,6 +82,13 @@
     "确认码/取消码 hex 长度（协议码格式，与 ArgvHashNode.HashLength 一致），协议固定值非运行时可调项"
    ]
   },
+  "modules/abstractions/abstractions_primitives_shared/values/Sha256Hex.cs": {
+   "Length": [
+    "int",
+    "internal",
+    "SHA-256 十六进制摘要固定长度（64 位 hex 协议格式固定值，构造校验与 JSON 契约共用，非运行时可调项）"
+   ]
+  },
   "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliArgNormalizer.cs": {
    "MaxRestorableLength": [
     "int",
@@ -2021,11 +2028,6 @@
     "int",
     "internal",
     "内部实现常量（事件摘要文本裁剪长度）"
-   ],
-   "MinTickMs": [
-    "int",
-    "internal",
-    "内部保护常量（评估循环最小 tick，防止忙等）"
    ]
   },
   "modules/services/perception_daemon/PerceptionWatchProbe.cs": {

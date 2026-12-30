@@ -5,10 +5,10 @@ namespace JoinCode.Transport;
 /// </summary>
 public sealed partial class SseTransportConfig {
     /// <summary>SSE 事件流端点（GET 请求，接收服务端推送）</summary>
-    public required string EventsEndpoint { get; init; }
+    public required HttpUrl EventsEndpoint { get; init; }
 
     /// <summary>消息发送端点（POST 请求，发送消息到对端）</summary>
-    public required string MessagesEndpoint { get; init; }
+    public required HttpUrl MessagesEndpoint { get; init; }
 
     /// <summary>认证 Token（可选）</summary>
     public string? AuthToken { get; init; }
@@ -109,7 +109,7 @@ public sealed partial class SseAgentTransport : IAgentTransport {
         if (State != TransportState.Connected)
             throw new InvalidOperationException($"[SSE004] 传输未连接，当前状态: {State}");
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, _config.MessagesEndpoint);
+        using var request = new HttpRequestMessage(HttpMethod.Post, _config.MessagesEndpoint.Value);
         request.Content = new StringContent(message, Encoding.UTF8, "application/json");
         if (_config.AuthToken is not null) {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _config.AuthToken);
@@ -202,7 +202,7 @@ public sealed partial class SseAgentTransport : IAgentTransport {
     private async Task SseListenLoopAsync(CancellationToken ct) {
         while (!ct.IsCancellationRequested && _reconnectAttempts < _config.MaxReconnectAttempts) {
             try {
-                using var request = new HttpRequestMessage(HttpMethod.Get, _config.EventsEndpoint);
+                using var request = new HttpRequestMessage(HttpMethod.Get, _config.EventsEndpoint.Value);
                 request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
                 if (_config.AuthToken is not null) {
                     request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _config.AuthToken);

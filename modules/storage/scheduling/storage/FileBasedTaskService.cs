@@ -52,9 +52,9 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
 
     private void RunInitialize(TaskCompletionSource completion) {
         try {
-            if (!_fileOperationService.DirectoryExists(_options.TaskDirectoryPath)) {
-                _fileOperationService.CreateDirectory(_options.TaskDirectoryPath);
-                _logger?.LogInformation(L.T(StringKey.CreateTaskDirLog), _options.TaskDirectoryPath);
+            if (!_fileOperationService.DirectoryExists(_options.TaskDirectoryPath.Value)) {
+                _fileOperationService.CreateDirectory(_options.TaskDirectoryPath.Value);
+                _logger?.LogInformation(L.T(StringKey.CreateTaskDirLog), _options.TaskDirectoryPath.Value);
             }
 
             _initialized = true;
@@ -92,7 +92,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
             };
 
             var metadata = FileTaskMetadata.FromTaskItem(task);
-            var filePath = _options.GetTaskFilePath(taskId);
+            var filePath = _options.GetTaskFilePath(taskId).Value;
 
             await _taskFileWriter.WriteAtomicAsync(filePath, metadata, cancellationToken).ConfigureAwait(false);
 
@@ -122,7 +122,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
 
         try {
-            var allTasks = await _taskFileReader.ReadAllAsync(_options.TaskDirectoryPath, cancellationToken).ConfigureAwait(false);
+            var allTasks = await _taskFileReader.ReadAllAsync(_options.TaskDirectoryPath.Value, cancellationToken).ConfigureAwait(false);
 
             var filtered = allTasks
                 .Select(t => t.ToTaskItem())
@@ -161,7 +161,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
     public async Task<TaskItem?> GetTaskAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
 
-        var filePath = _options.GetTaskFilePath(taskId);
+        var filePath = _options.GetTaskFilePath(taskId).Value;
         var metadata = await _taskFileReader.ReadAsync(filePath, cancellationToken).ConfigureAwait(false);
 
         return metadata?.ToTaskItem();
@@ -173,7 +173,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
         CancellationToken cancellationToken = default) {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
 
-        var filePath = _options.GetTaskFilePath(request.TaskId);
+        var filePath = _options.GetTaskFilePath(request.TaskId).Value;
 
         // 先检查任务是否存在
         var existing = await _taskFileReader.ReadAsync(filePath, cancellationToken).ConfigureAwait(false);
@@ -228,7 +228,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
         CancellationToken cancellationToken = default) {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
 
-        var filePath = _options.GetTaskFilePath(taskId);
+        var filePath = _options.GetTaskFilePath(taskId).Value;
         var metadata = await _taskFileReader.ReadAsync(filePath, cancellationToken).ConfigureAwait(false);
 
         if (metadata == null) {
@@ -254,7 +254,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
         CancellationToken cancellationToken = default) {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
 
-        var filePath = _options.GetTaskFilePath(taskId);
+        var filePath = _options.GetTaskFilePath(taskId).Value;
 
         var existing = await _taskFileReader.ReadAsync(filePath, cancellationToken).ConfigureAwait(false);
         if (existing == null) {
@@ -297,7 +297,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
         CancellationToken cancellationToken = default) {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
 
-        var filePath = _options.GetTaskFilePath(taskId);
+        var filePath = _options.GetTaskFilePath(taskId).Value;
 
         var existing = await _taskFileReader.ReadAsync(filePath, cancellationToken).ConfigureAwait(false);
         if (existing == null) {
@@ -390,7 +390,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
 
         // 找到最高ID
-        var allTasks = await _taskFileReader.ReadAllAsync(_options.TaskDirectoryPath, cancellationToken).ConfigureAwait(false);
+        var allTasks = await _taskFileReader.ReadAllAsync(_options.TaskDirectoryPath.Value, cancellationToken).ConfigureAwait(false);
         var maxId = allTasks
             .Select(t => ParseTaskId(TaskId.From(t.Id)))
             .DefaultIfEmpty(0)
@@ -401,7 +401,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
 
         // 删除所有任务文件
         var taskFiles = _fileOperationService.GetFiles(
-            _options.TaskDirectoryPath,
+            _options.TaskDirectoryPath.Value,
             $"{TaskDirectoryOptions.TaskFilePrefix}*{TaskDirectoryOptions.TaskFileExtension}",
             SearchOption.TopDirectoryOnly);
 
@@ -423,7 +423,7 @@ public sealed partial class FileBasedTaskService : ServiceEntity, ITaskService, 
     public async Task<bool> DeleteTaskAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
 
-        var filePath = _options.GetTaskFilePath(taskId);
+        var filePath = _options.GetTaskFilePath(taskId).Value;
 
         if (!_fileOperationService.FileExists(filePath)) {
             return false;

@@ -3,6 +3,8 @@ namespace JoinCode.Abstractions.Utils;
 /// <summary>
 /// 路径归一化工具 — 统一处理路径分隔符(\ /)、尾分隔符、叶子名提取
 /// 替代散落各处的私有 NormalizePath 方法,确保全项目路径处理一致
+/// <para>落于 contractual 层（abstractions_primitives_shared），供 <c>values/FilePath</c> 等 L0 值对象复用；
+/// 原在 abstractions_primitives_utils（该工程引用本工程，方向为 utils→shared，不能反向引用）。</para>
 /// </summary>
 public static class PathNormalizer {
     /// <summary>

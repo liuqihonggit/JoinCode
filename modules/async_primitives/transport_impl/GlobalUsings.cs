@@ -30,3 +30,4 @@ global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 global using JoinCode.Abstractions.Utils.Diagnostics;
 global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using JoinCode.Abstractions.Ids;
+global using JoinCode.Abstractions.Values;

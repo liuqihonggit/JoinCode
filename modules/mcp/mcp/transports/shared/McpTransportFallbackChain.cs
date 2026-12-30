@@ -62,7 +62,7 @@ public sealed class McpTransportFallbackChain : IMcpTransport {
             _circuitBreakers[i] = new UnifiedCircuitBreaker(
                 $"mcp-transport-{i}",
                 _config.CircuitBreakerFailureThreshold,
-                TimeSpan.FromMilliseconds(_config.CircuitBreakerCoolDownMs));
+                _config.CircuitBreakerCoolDown.Value);
         }
 
         _metrics = new TransportFallbackMetrics(_transports.Length);
@@ -87,7 +87,7 @@ public sealed class McpTransportFallbackChain : IMcpTransport {
         }
 
         using var chainCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        chainCts.CancelAfter(_config.ChainTimeoutMs);
+        chainCts.CancelAfter(_config.ChainTimeout.Value);
 
         var chainStart = DateTimeOffset.UtcNow;
 
@@ -96,7 +96,7 @@ public sealed class McpTransportFallbackChain : IMcpTransport {
 
             if (_config.CircuitBreakerEnabled && !_circuitBreakers[i].TryProbe()) {
                 _logger?.LogWarning("[TransportFallback] Transport {Type} circuit breaker open, skipping (failures={Failures}, cooldown={CooldownMs}ms)",
-                    _transports[i].GetType().Name, _circuitBreakers[i].ConsecutiveFailures, _config.CircuitBreakerCoolDownMs);
+                    _transports[i].GetType().Name, _circuitBreakers[i].ConsecutiveFailures, _config.CircuitBreakerCoolDown.TotalMilliseconds);
                 continue;
             }
 
@@ -108,7 +108,7 @@ public sealed class McpTransportFallbackChain : IMcpTransport {
 
         var openCount = CountCircuitOpen();
         throw new InvalidOperationException(
-            $"All transports failed (attempted={_transports.Length}, circuitOpen={openCount}, chainTimeout={_config.ChainTimeoutMs}ms)");
+            $"All transports failed (attempted={_transports.Length}, circuitOpen={openCount}, chainTimeout={_config.ChainTimeout.TotalMilliseconds}ms)");
     }
 
     private async Task<bool> IsTransportHealthyAsync(int i, CancellationToken chainToken) {
@@ -116,7 +116,7 @@ public sealed class McpTransportFallbackChain : IMcpTransport {
             return true;
 
         using var hcCts = CancellationTokenSource.CreateLinkedTokenSource(chainToken);
-        hcCts.CancelAfter(_config.HealthCheckTimeoutMs);
+        hcCts.CancelAfter(_config.HealthCheckTimeout.Value);
 
         TransportHealthResult health;
         try {
@@ -125,7 +125,7 @@ public sealed class McpTransportFallbackChain : IMcpTransport {
             health = TransportHealthResult.Unavailable(
                 _healthChecks[i].TransportType,
                 TransportUnavailabilityCategory.NetworkUnreachable,
-                "Health check timed out", TimeSpan.FromMilliseconds(_config.HealthCheckTimeoutMs));
+                "Health check timed out", _config.HealthCheckTimeout.Value);
         }
 
         if (health.IsAvailable) return true;
@@ -139,7 +139,7 @@ public sealed class McpTransportFallbackChain : IMcpTransport {
 
     private async Task<bool> TryStartTransportAsync(int i, CancellationToken chainToken, CancellationToken ct, DateTimeOffset chainStart) {
         using var transportCts = CancellationTokenSource.CreateLinkedTokenSource(chainToken);
-        transportCts.CancelAfter(_config.ConnectTimeoutMs);
+        transportCts.CancelAfter(_config.ConnectTimeout.Value);
 
         try {
             await _transports[i].StartAsync(transportCts.Token).ConfigureAwait(false);
@@ -155,7 +155,7 @@ public sealed class McpTransportFallbackChain : IMcpTransport {
             return true;
         } catch (OperationCanceledException) when (transportCts.Token.IsCancellationRequested && !ct.IsCancellationRequested) {
             _logger?.LogWarning("[TransportFallback] Transport {Type} connect timeout ({TimeoutMs}ms), trying next",
-                _transports[i].GetType().Name, _config.ConnectTimeoutMs);
+                _transports[i].GetType().Name, _config.ConnectTimeout.TotalMilliseconds);
             _circuitBreakers[i].RecordFailure();
             _metrics.RecordFailure(i);
         } catch (Exception ex) when (i < _transports.Length - 1 && !ct.IsCancellationRequested) {

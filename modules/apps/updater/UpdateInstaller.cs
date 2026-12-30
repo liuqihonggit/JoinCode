@@ -16,14 +16,15 @@ internal static class UpdateInstaller {
     /// <returns>0 成功；1 失败。</returns>
     internal static async Task<int> RunAsync(IFileSystem fs, UpdaterOptions options, CancellationToken ct = default) {
         var log = new UpdateLog();
-        var targetDir = fs.GetFullPath(options.TargetDirectory);
+        var targetDir = fs.GetFullPath(options.TargetDirectory.Value);
         var updateDir = fs.CombinePath(targetDir, ".update");
-        var logPath = options.LogPath ?? fs.CombinePath(updateDir, "update.log");
+        var zipPath = options.ZipPath.Value;
+        var logPath = options.LogPath.IsEmpty ? fs.CombinePath(updateDir, "update.log") : options.LogPath.Value;
         try {
             log.Info($"start pid={Environment.ProcessId} waitPid={options.WaitPid} target={targetDir}");
-            if (!fs.FileExists(options.ZipPath))
-                throw new InvalidOperationException($"更新包不存在: {options.ZipPath}");
-            var actualSha = ComputeSha256(fs, options.ZipPath);
+            if (!fs.FileExists(zipPath))
+                throw new InvalidOperationException($"更新包不存在: {zipPath}");
+            var actualSha = ComputeSha256(fs, zipPath);
             if (!string.Equals(actualSha, options.ExpectedSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"更新包 SHA256 不匹配: 期望={options.ExpectedSha256} 实际={actualSha}");
             log.Info($"zip sha256 ok: {actualSha}");
@@ -38,10 +39,10 @@ internal static class UpdateInstaller {
             var backupDir = fs.CombinePath(updateDir, "backup");
             ResetDirectory(fs, stagingDir);
             ResetDirectory(fs, backupDir);
-            ExtractAndValidate(fs, options.ZipPath, stagingDir, log);
+            ExtractAndValidate(fs, zipPath, stagingDir, log);
             ApplyStagedFiles(fs, stagingDir, targetDir, backupDir, log);
             log.Info("files replaced");
-            CleanupAfterSuccess(fs, stagingDir, backupDir, options.ZipPath, updateDir, log);
+            CleanupAfterSuccess(fs, stagingDir, backupDir, zipPath, updateDir, log);
             return StartRestartedHost(fs, targetDir, options.RestartExeName, log);
         } catch (OperationCanceledException) {
             log.Error("取消：更新未完成");

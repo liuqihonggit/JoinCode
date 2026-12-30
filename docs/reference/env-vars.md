@@ -83,7 +83,7 @@
 | `JCC_GITHUB_API_FALLBACK_URLS` | 工具与外围 | 用户 | GitHub API 备用地址列表（逗号分隔）。 | `modules/tools/github_client/GitHubApiClient.Routing.cs` |
 | `JCC_GITHUB_API_URL` | 工具与外围 | 用户 | GitHub API 请求地址覆盖。 | `modules/tools/github_client/GitHubApiClient.cs` |
 | `JCC_GITHUB_HOST` | 工具与外围 | 用户 | GitHub 主机名覆盖（企业实例）。 | `modules/tools/github_client/GitHubApiClient.Transfers.cs` |
-| `JCC_GITHUB_TOKEN` | 工具与外围 | 用户 | GitHub 访问令牌（敏感，勿记录）。 | `modules/cognition/hands_core/tool_handlers/dev_tools/handlers/GitToolHandlers.cs`, `modules/tools/github_client/GitHubApiClient.Auth.cs` |
+| `JCC_GITHUB_TOKEN` | 工具与外围 | 用户 | GitHub 访问令牌（敏感，勿记录）。 | `modules/tools/github_client/GitHubApiClient.Auth.cs`, `modules/tools/legacy_process_tool_handlers/src/cognition/hands_core/tool_handlers/dev_tools/handlers/GitToolHandlers.cs` |
 | `JCC_GITHUB_UPLOADS_URL` | 工具与外围 | 用户 | GitHub 上传接口地址覆盖。 | `modules/tools/github_client/GitHubApiClient.Transfers.cs` |
 | `JCC_GITLAB_API_BASE` | 工具与外围 | 用户 | GitLab API 基础地址覆盖。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
 | `JCC_GIT_BASH_PATH` | 工具与外围 | 用户 | Git Bash 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/BashSystemActuator.cs` |

@@ -41,7 +41,7 @@ internal sealed class ProcessTimers {
 /// <summary>进程执行配置 — 命令、工作目录、超时、日志、文件系统与工具映射。</summary>
 internal sealed class SystemActuatorConfig {
     /// <summary>命令字符串。</summary>
-    public required string Command { get; init; }
+    public required CommandLine Command { get; init; }
     /// <summary>工作目录。</summary>
     public required string WorkingDirectory { get; init; }
     /// <summary>超时毫秒（null/≤0 不超时）。</summary>

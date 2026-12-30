@@ -130,7 +130,7 @@ public sealed partial class AbsoluteTimeoutMiddleware : ServiceEntity, IShellMid
         if (_sessionToolMap is null) return;
         // ADR 0171: 按当前执行作用域限定，避免把另一个会话里的同名命令一起杀掉
         var scope = SubAgentContext.Current;
-        var killed = _sessionToolMap.KillByCommand(command, scope?.SessionId, scope?.AgentId);
+        var killed = _sessionToolMap.KillByCommand(CommandLine.From(command), scope?.SessionId, scope?.AgentId);
         if (killed > 0)
             _logger?.LogWarning("超时后通过 SessionToolMap 杀死进程: {Command} (killed={Killed})", command, killed);
     }

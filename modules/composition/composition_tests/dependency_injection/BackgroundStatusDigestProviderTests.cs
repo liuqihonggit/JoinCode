@@ -581,7 +581,7 @@ public sealed class BackgroundStatusDigestProviderTests {
     /// 构造一条"按命令注册"的进程条目 — 与生产注册路径同形：等待对象在注册时从命令提取一次。
     /// </summary>
     private static ToolLifecycleInfo LifecycleForCommand(string command, int pid) {
-        var toolName = SessionToolMap.BuildToolName(command);
+        var toolName = SessionToolMap.BuildToolName(CommandLine.From(command));
         var (subject, waitKey) = WaitTarget.FromCommand(command);
         return new ToolLifecycleInfo(
             ToolName: toolName,

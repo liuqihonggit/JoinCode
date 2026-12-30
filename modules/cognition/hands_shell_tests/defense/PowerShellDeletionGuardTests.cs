@@ -10,7 +10,7 @@ public class PowerShellDeletionGuardTests {
     [InlineData("rm ./work/a.txt", "powershell.exe")]
     [InlineData("ri ./work/a.txt", "pwsh.exe")]
     public void DeletionCommand_ShouldAlwaysBeBlocked(string command, string shellPath) {
-        var rejection = Tools.Handlers.PowerShellDeletionGuard.Validate(command, shellPath);
+        var rejection = Tools.Handlers.PowerShellDeletionGuard.Validate(CommandLine.From(command), shellPath);
 
         rejection.Should().NotBeNull();
         rejection.Should().Contain("PowerShell 删除被阻断");
@@ -21,7 +21,7 @@ public class PowerShellDeletionGuardTests {
     [InlineData("Get-ChildItem ./work", "pwsh.exe")]
     [InlineData("Write-Output ok", "pwsh.exe")]
     public void NonDeletionCommand_ShouldPass(string command, string shellPath) {
-        Tools.Handlers.PowerShellDeletionGuard.Validate(command, shellPath).Should().BeNull();
+        Tools.Handlers.PowerShellDeletionGuard.Validate(CommandLine.From(command), shellPath).Should().BeNull();
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class PowerShellDeletionGuardTests {
     [Fact]
     public void EncodedCommand_ShouldBeBlocked() {
         var rejection = Tools.Handlers.PowerShellDeletionGuard.Validate(
-            "powershell -EncodedCommand ZQBiAA==", "pwsh.exe");
+            CommandLine.From("powershell -EncodedCommand ZQBiAA=="), "pwsh.exe");
 
         rejection.Should().NotBeNull();
         rejection.Should().Contain("-EncodedCommand");
@@ -53,7 +53,7 @@ public class PowerShellDeletionGuardTests {
     [Fact]
     public void FindScriptPath_ShouldReturnFileArgument() {
         Tools.Handlers.PowerShellDeletionGuard.FindScriptPath(
-                "powershell -File \"./clean.ps1\" -NoProfile")
+                CommandLine.From("powershell -File \"./clean.ps1\" -NoProfile"))
             .Should().Be("./clean.ps1");
     }
 

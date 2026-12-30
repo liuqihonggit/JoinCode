@@ -199,7 +199,8 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
         string? workingDirectory = null,
         bool disableSandbox = false,
         CancellationToken cancellationToken = default) {
-        if (string.IsNullOrWhiteSpace(command))
+        var commandLine = CommandLine.From(command);
+        if (commandLine.IsEmpty)
             return SystemActuatorExecutionResult.FailureResult("Command cannot be empty");
 
         var cwd = ResolveWorkingDirectory(workingDirectory, disableSandbox);
@@ -222,7 +223,7 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
 
             await using var context = await SystemActuatorCommandContext.StartAsync(
                 new SystemActuatorStartRequest(
-                    new SystemActuatorLaunchTarget(command, cwd, _fs, this),
+                    new SystemActuatorLaunchTarget(commandLine, cwd, _fs, this),
                     new SystemActuatorExecControl(timeout, ShouldAutoBackground: false, UseSandbox: useSandbox, SandboxTmpDir: sandboxTmpDir),
                     new SystemActuatorRuntimeDeps(_logger, ToolMap, CurrentAgentId ?? SubAgentContext.Current?.AgentId, ToolMap?.Clock))).ConfigureAwait(false);
 
@@ -247,7 +248,8 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
         bool shouldAutoBackground = true,
         bool disableSandbox = false,
         CancellationToken cancellationToken = default) {
-        if (string.IsNullOrWhiteSpace(command))
+        var commandLine = CommandLine.From(command);
+        if (commandLine.IsEmpty)
             throw new ArgumentException("Command cannot be empty", nameof(command));
 
         var cwd = ResolveWorkingDirectory(workingDirectory, disableSandbox);
@@ -270,7 +272,7 @@ public abstract class SystemActuatorBase : ToolExecutionEntity, ISystemActuator 
 
         var context = await SystemActuatorCommandContext.StartAsync(
             new SystemActuatorStartRequest(
-                new SystemActuatorLaunchTarget(command, cwd, _fs, this),
+                new SystemActuatorLaunchTarget(commandLine, cwd, _fs, this),
                 new SystemActuatorExecControl(timeout, ShouldAutoBackground: shouldAutoBackground, UseSandbox: useSandbox, SandboxTmpDir: sandboxTmpDir),
                 new SystemActuatorRuntimeDeps(_logger, ToolMap, CurrentAgentId ?? SubAgentContext.Current?.AgentId, ToolMap?.Clock))).ConfigureAwait(false);
 

@@ -29,7 +29,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// </summary>
     public Task<SystemActuatorExecutionResult> ExitTask => _completion.Exit.Task;
     /// <summary>原始命令字符串</summary>
-    public string Command => _config.Command;
+    public string Command => _config.Command.Value;
     /// <summary>输出溢出文件路径 — 输出过大时溢出到磁盘的文件路径，未溢出时为 null</summary>
     public string? OutputFilePath => _outputCollector.SpillFilePath;
     /// <summary>是否允许自动后台化 — 超时或 Assistant 阻塞预算耗尽时自动转后台</summary>
@@ -50,7 +50,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
 
     private SystemActuatorCommandContext(
         Process process,
-        string command,
+        CommandLine command,
         string workingDirectory,
         int? timeoutMs,
         bool shouldAutoBackground,
@@ -114,8 +114,8 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
             SandboxTmpDir = sandboxTmpDir,
         };
 
-        var execResult = await actuator.BuildExecCommandAsync(command, options).ConfigureAwait(false);
-        var envOverrides = await actuator.GetEnvironmentOverridesAsync(command).ConfigureAwait(false);
+        var execResult = await actuator.BuildExecCommandAsync(command.Value, options).ConfigureAwait(false);
+        var envOverrides = await actuator.GetEnvironmentOverridesAsync(command.Value).ConfigureAwait(false);
 
         var spawnArgs = actuator.GetSpawnArgs(execResult.CommandString);
 
@@ -163,7 +163,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     }
 
     private static string? RegisterToolLifecycle(
-        Process process, string command, string workingDirectory, SessionToolMap? toolMap, AgentId? agentId) {
+        Process process, CommandLine command, string workingDirectory, SessionToolMap? toolMap, AgentId? agentId) {
         if (toolMap is null) {
             return null;
         }
@@ -173,7 +173,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         var instanceKey = $"{toolName}#{process.Id}";
         // DSG058：等待对象只在注册时提取一次 —— 摘要分组、闸门回执、完成通知共用同一份身份。
         // 提取失败返回 null 键，该条目在摘要里单独成行（宁可多一行，也不把两个目标错误合并）。
-        var (waitSubject, waitKey) = WaitTarget.FromCommand(command, workingDirectory);
+        var (waitSubject, waitKey) = WaitTarget.FromCommand(command.Value, workingDirectory);
         toolMap.Register(new ToolLifecycleInfo(
             ToolName: toolName,
             ProcessId: process.Id,
@@ -184,10 +184,10 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
             AgentId: agentId) {
             SessionId = attributionSessionId,
             InstanceId = instanceKey,
-            CommandSignature = Tools.Shell.ToolDurationHistory.Signature(command, workingDirectory),
+            CommandSignature = Tools.Shell.ToolDurationHistory.Signature(command.Value, workingDirectory),
             Subject = waitSubject,
             WaitKey = waitKey,
-            Command = command,
+            Command = command.Value,
         });
 
         return instanceKey;

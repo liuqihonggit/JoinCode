@@ -52,15 +52,16 @@ public sealed partial class ShellBackgroundMiddleware : ServiceEntity, IShellMid
         }
 
         // 对齐 TS spawnShellTask: 先启动进程，再立即转后台
+        var commandLine = CommandLine.From(context.Command);
         var sandboxDecision = ShellSandboxPolicy.Resolve(
-            context.Command, context.DangerouslyDisableSandbox, _workflowConfig?.Value, _sandboxManager, context.WorkingDirectory);
+            commandLine, context.DangerouslyDisableSandbox, _workflowConfig?.Value, _sandboxManager, context.WorkingDirectory);
         if (sandboxDecision.BlockedReason is { Length: > 0 }) {
-            context.Result = ShellSandboxPolicy.BuildBlockedResult(sandboxDecision, context.Command);
+            context.Result = ShellSandboxPolicy.BuildBlockedResult(sandboxDecision, commandLine);
             context.BackgroundResult = context.Result;
             return;
         }
         var cmdContext = await context.Provider.StartWithBackgroundSupportAsync(
-            sandboxDecision.Command,
+            sandboxDecision.Command.Value,
             context.Timeout,
             context.WorkingDirectory,
             shouldAutoBackground: false,

@@ -8,7 +8,7 @@ namespace Tools.Shell;
 /// <param name="Command">实际执行命令（可能已包进 bwrap）。</param>
 /// <param name="WrapWarning">包装降级说明（无则 null）。</param>
 /// <param name="BlockedReason">策略阻断原因（非 null 表示禁止执行，不得调用执行器）。</param>
-internal readonly record struct ShellSandboxDecision(bool DisableSandbox, string Command, string? WrapWarning, string? BlockedReason = null);
+internal readonly record struct ShellSandboxDecision(bool DisableSandbox, CommandLine Command, string? WrapWarning, string? BlockedReason = null);
 
 /// <summary>
 /// Shell 沙箱策略适配 — 把 <see cref="SandboxGate"/> 的纯判定接到 Shell 执行链路。
@@ -31,7 +31,7 @@ internal static class ShellSandboxPolicy {
     /// <param name="platform">平台标识（null = 当前平台；测试可指定以覆盖跨平台真值）。</param>
     /// <returns>决议。</returns>
     public static ShellSandboxDecision Resolve(
-        string command,
+        CommandLine command,
         bool? dangerouslyDisableSandbox,
         WorkflowConfig? config,
         ISandboxManager? sandboxManager,
@@ -49,7 +49,7 @@ internal static class ShellSandboxPolicy {
             PlatformSupported: SandboxGate.IsPlatformSupported(currentPlatform, sandbox.EnabledPlatforms),
             ProviderAvailable: sandboxManager.HasRealIsolationProvider());
 
-        var decision = SandboxGate.Evaluate(command, sandbox, availability, dangerously);
+        var decision = SandboxGate.Evaluate(command.Value, sandbox, availability, dangerously);
         Diag.WriteLine($"[SANDBOX] {decision.Describe()} disable={dangerously} session={sandboxManager?.IsInSandbox == true} cmd={command}");
 
         if (!decision.UseSandbox) {
@@ -80,7 +80,7 @@ internal static class ShellSandboxPolicy {
             Diag.WriteLine($"[SANDBOX] wrap warning: {warning}");
         }
 
-        return new ShellSandboxDecision(false, wrapped.Command, wrapped.Warning);
+        return new ShellSandboxDecision(false, CommandLine.From(wrapped.Command), wrapped.Warning);
     }
 
     /// <summary>
@@ -93,7 +93,7 @@ internal static class ShellSandboxPolicy {
     /// <param name="platform">平台标识（null = 当前平台；测试可指定以覆盖跨平台真值）。</param>
     /// <returns>true = 绕过沙箱；false = 走沙箱路径（是否真隔离仍由会话沙箱状态决定）。</returns>
     public static bool ResolveDisableSandbox(
-        string command,
+        CommandLine command,
         bool? dangerouslyDisableSandbox,
         WorkflowConfig? config,
         ISandboxManager? sandboxManager,
@@ -101,12 +101,12 @@ internal static class ShellSandboxPolicy {
         => Resolve(command, dangerouslyDisableSandbox, config, sandboxManager, platform: platform).DisableSandbox;
 
     /// <summary>把 fail-closed 阻断决议转换为工具错误结果（调用方不得继续启动进程）。</summary>
-    internal static ToolResult BuildBlockedResult(ShellSandboxDecision decision, string command) {
+    internal static ToolResult BuildBlockedResult(ShellSandboxDecision decision, CommandLine command) {
         var reason = decision.BlockedReason ?? "沙箱策略拒绝执行命令";
         var diagnostic = ToolDiagnostic.Create(
             "SandboxUnavailable",
             reason,
-            [new DiagnosticDetail("Command", command)],
+            [new DiagnosticDetail("Command", command.Value)],
             ["安装/启用可用的沙箱提供器", "或显式设置 sandbox.allowUnsandboxedCommands=true 后重试"]);
         return ToolResultBuilder.Error()
             .WithText($"命令被拒绝: {reason}")
@@ -115,7 +115,7 @@ internal static class ShellSandboxPolicy {
     }
 
     /// <summary>把 settings 的 filesystem/network 清单翻译为 provider 包装请求。</summary>
-    private static SandboxWrapRequest BuildWrapRequest(string command, SandboxConfig sandbox, string? workingDirectory) {
+    private static SandboxWrapRequest BuildWrapRequest(CommandLine command, SandboxConfig sandbox, string? workingDirectory) {
         var cwd = string.IsNullOrWhiteSpace(workingDirectory)
             ? Environment.CurrentDirectory
             : Path.GetFullPath(workingDirectory);
@@ -123,7 +123,7 @@ internal static class ShellSandboxPolicy {
         var network = sandbox.Network;
 
         return new SandboxWrapRequest {
-            Command = command,
+            Command = command.Value,
             WorkingDirectory = cwd,
             AllowWritePaths = [.. filesystem.AllowWrite],
             DenyWritePaths = [.. filesystem.DenyWrite],

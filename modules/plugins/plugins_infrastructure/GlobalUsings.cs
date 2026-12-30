@@ -11,6 +11,7 @@ global using JoinCode.Abstractions.Models;
 global using JoinCode.Abstractions.Models.Skill;
 global using JoinCode.Abstractions.Models.Telemetry;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Abstractions.Utils.Diagnostics;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Logging;

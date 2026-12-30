@@ -13,7 +13,7 @@ public sealed class PluginFileWatcher : IAsyncDisposable {
     private IFileSystemWatcher? _watcher;
     private readonly List<IDisposable> _watcherSubscriptions = [];
     private volatile bool _isWatching;
-    private readonly string _pluginsDir;
+    private readonly DirectoryPath _pluginsDir;
 
     /// <summary>
     /// 构造插件文件监控服务
@@ -28,16 +28,16 @@ public sealed class PluginFileWatcher : IAsyncDisposable {
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _fs = fs ?? throw new ArgumentNullException(nameof(fs));
         _logger = logger;
-        _pluginsDir = Path.Combine(
+        _pluginsDir = DirectoryPath.From(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            ".jcc", "plugins");
+            ".jcc", "plugins"));
     }
 
     /// <summary>是否正在监控</summary>
     public bool IsWatching => _isWatching;
 
     /// <summary>插件目录路径</summary>
-    public string PluginsDirectory => _pluginsDir;
+    public DirectoryPath PluginsDirectory => _pluginsDir;
 
     /// <summary>
     /// 启动监控 — 创建约定文件夹（如不存在），启动 FileSystemWatcher
@@ -48,12 +48,12 @@ public sealed class PluginFileWatcher : IAsyncDisposable {
             return;
         }
 
-        if (!_fs.DirectoryExists(_pluginsDir)) {
-            _fs.CreateDirectory(_pluginsDir);
-            _logger?.LogInformation("[PluginFileWatcher] 创建插件约定文件夹: {Dir}", _pluginsDir);
+        if (!_fs.DirectoryExists(_pluginsDir.Value)) {
+            _fs.CreateDirectory(_pluginsDir.Value);
+            _logger?.LogInformation("[PluginFileWatcher] 创建插件约定文件夹: {Dir}", _pluginsDir.Value);
         }
 
-        _watcher = _fs.Watch(_pluginsDir);
+        _watcher = _fs.Watch(_pluginsDir.Value);
         _watcher.IncludeSubdirectories = true;
         _watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size;
         _watcher.Filter = "plugin.yaml";
@@ -66,7 +66,7 @@ public sealed class PluginFileWatcher : IAsyncDisposable {
         ScanExistingPlugins();
 
         _isWatching = true;
-        _logger?.LogInformation("[PluginFile7FileWatcher] 开始监控插件目录: {Dir}", _pluginsDir);
+        _logger?.LogInformation("[PluginFile7FileWatcher] 开始监控插件目录: {Dir}", _pluginsDir.Value);
     }
 
     /// <summary>
@@ -92,11 +92,11 @@ public sealed class PluginFileWatcher : IAsyncDisposable {
     /// 扫描已有插件 — 启动时加载约定文件夹中已存在的 plugin.yaml
     /// </summary>
     internal void ScanExistingPlugins() {
-        if (!_fs.DirectoryExists(_pluginsDir)) {
+        if (!_fs.DirectoryExists(_pluginsDir.Value)) {
             return;
         }
 
-        var yamlFiles = _fs.GetFiles(_pluginsDir, "plugin.yaml", SearchOption.AllDirectories);
+        var yamlFiles = _fs.GetFiles(_pluginsDir.Value, "plugin.yaml", SearchOption.AllDirectories);
         foreach (var yamlPath in yamlFiles) {
             LoadPluginFromYaml(yamlPath);
         }

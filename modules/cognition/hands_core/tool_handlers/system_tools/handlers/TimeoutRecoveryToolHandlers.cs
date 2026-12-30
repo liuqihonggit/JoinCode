@@ -37,7 +37,7 @@ public class TimeoutRecoveryToolHandlers {
 
             _logger?.LogInformation("恢复超时任务: tool={Tool}, timeout={Min}min, command={Cmd}", original_tool, timeoutMin, original_command);
 
-            var result = await _taskRegistry.StartTaskAsync(original_command, original_tool, working_directory, timeoutMin, ct).ConfigureAwait(false);
+            var result = await _taskRegistry.StartTaskAsync(original_command, original_tool, working_directory, Duration.FromMinutes(timeoutMin), ct).ConfigureAwait(false);
 
             return BuildResult(result, original_command);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
@@ -59,7 +59,7 @@ public class TimeoutRecoveryToolHandlers {
 
             _logger?.LogInformation("继续长期任务: taskId={Id}, additional={Min}min", task_id, additionalMin);
 
-            var result = await _taskRegistry.ContinueTaskAsync(TaskId.From(task_id), additionalMin, ct).ConfigureAwait(false);
+            var result = await _taskRegistry.ContinueTaskAsync(TaskId.From(task_id), Duration.FromMinutes(additionalMin), ct).ConfigureAwait(false);
 
             var task = _taskRegistry.GetTask(TaskId.From(task_id));
             return BuildResult(result, task?.Command ?? "(unknown)");

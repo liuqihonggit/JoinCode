@@ -36,14 +36,14 @@ public sealed class LongRunningTaskRegistry {
         string command,
         string originalTool,
         string? workingDirectory,
-        int timeoutMinutes,
+        Duration timeout,
         CancellationToken ct = default) {
         var taskId = TaskId.From($"task-{Interlocked.Increment(ref _nextId)}");
-        var timeoutMs = timeoutMinutes * 60 * 1000;
-        var task = new LongRunningTask(taskId, command, originalTool, workingDirectory, timeoutMinutes);
+        var timeoutMs = (int)timeout.TotalMilliseconds;
+        var task = new LongRunningTask(taskId, command, originalTool, workingDirectory, timeout);
         _tasks[taskId] = task;
 
-        return await ExecuteAttemptAsync(task, timeoutMinutes, timeoutMs, retryCount: 0, isContinue: false, ct).ConfigureAwait(false);
+        return await ExecuteAttemptAsync(task, timeout, timeoutMs, retryCount: 0, isContinue: false, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -51,7 +51,7 @@ public sealed class LongRunningTaskRegistry {
     /// </summary>
     public async Task<LongRunningTaskResult> ContinueTaskAsync(
         TaskId taskId,
-        int additionalMinutes,
+        Duration additional,
         CancellationToken ct = default) {
         if (!_tasks.TryGetValue(taskId, out var task)) {
             return NotFoundResult(taskId, $"任务 {taskId} 不存在或已完成");
@@ -77,8 +77,8 @@ public sealed class LongRunningTaskRegistry {
             };
         }
 
-        var timeoutMs = additionalMinutes * 60 * 1000;
-        return await ExecuteAttemptAsync(task, additionalMinutes, timeoutMs, retryCount, isContinue: true, ct).ConfigureAwait(false);
+        var timeoutMs = (int)additional.TotalMilliseconds;
+        return await ExecuteAttemptAsync(task, additional, timeoutMs, retryCount, isContinue: true, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -123,7 +123,7 @@ public sealed class LongRunningTaskRegistry {
     /// </summary>
     private async Task<LongRunningTaskResult> ExecuteAttemptAsync(
         LongRunningTask task,
-        int timeoutMinutes,
+        Duration timeout,
         int timeoutMs,
         int retryCount,
         bool isContinue,
@@ -140,7 +140,7 @@ public sealed class LongRunningTaskRegistry {
             return CompleteAttempt(task, result, stopwatch.Elapsed, retryCount);
         } catch (TimeoutException) {
             stopwatch.Stop();
-            return HandleTimeout(task, timeoutMinutes, stopwatch.Elapsed, retryCount, isContinue);
+            return HandleTimeout(task, timeout, stopwatch.Elapsed, retryCount, isContinue);
         } catch (OperationCanceledException) {
             stopwatch.Stop();
             HandleCanceled(task, stopwatch.Elapsed);
@@ -178,7 +178,7 @@ public sealed class LongRunningTaskRegistry {
 
     private LongRunningTaskResult HandleTimeout(
         LongRunningTask task,
-        int timeoutMinutes,
+        Duration timeout,
         TimeSpan elapsed,
         int retryCount,
         bool isContinue) {
@@ -189,6 +189,7 @@ public sealed class LongRunningTaskRegistry {
             return StoppedByConcurrencyResult(task, elapsed, retryCount);
         }
 
+        var timeoutMinutes = timeout.Value.TotalMinutes;
         if (isContinue) {
             _logger?.LogWarning("续期任务再次超时 ({Minutes}min, retry {Retry}): {Command}", timeoutMinutes, retryCount, task.Command);
         } else {
@@ -407,8 +408,8 @@ internal sealed class LongRunningTask {
     public string OriginalTool { get; }
     /// <summary>获取工作目录（可为 null）。</summary>
     public string? WorkingDirectory { get; }
-    /// <summary>获取超时分钟数。</summary>
-    public int TimeoutMinutes { get; }
+    /// <summary>获取超时时长。</summary>
+    public Duration Timeout { get; }
     /// <summary>获取续期次数。</summary>
     public int RetryCount => Volatile.Read(ref _snapshot).RetryCount;
     /// <summary>获取当前状态。</summary>
@@ -424,13 +425,13 @@ internal sealed class LongRunningTask {
     /// <param name="command">命令文本。</param>
     /// <param name="originalTool">原始工具名称。</param>
     /// <param name="workingDirectory">工作目录（可为 null）。</param>
-    /// <param name="timeoutMinutes">超时分钟数。</param>
-    public LongRunningTask(TaskId taskId, string command, string originalTool, string? workingDirectory, int timeoutMinutes) {
+    /// <param name="timeout">超时时长。</param>
+    public LongRunningTask(TaskId taskId, string command, string originalTool, string? workingDirectory, Duration timeout) {
         TaskId = taskId;
         Command = command;
         OriginalTool = originalTool;
         WorkingDirectory = workingDirectory;
-        TimeoutMinutes = timeoutMinutes;
+        Timeout = timeout;
     }
 
     /// <summary>尝试执行状态迁移；非法迁移返回 false 且状态不变（不可变快照 + CAS）。</summary>

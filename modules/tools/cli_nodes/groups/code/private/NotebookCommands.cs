@@ -372,7 +372,7 @@ internal static class NotebookCommands {
     }
 
     private static int RequireCellIndex(JsonArray cells, CellId? cellId, string mode) {
-        if (cellId is null || string.IsNullOrWhiteSpace(cellId.Value))
+        if (cellId is null || string.IsNullOrWhiteSpace(cellId.Value.Value))
             throw new ArgumentException($"{mode} 模式必须提供 --cell_id。用 notebook_read 查看单元 id。");
         return IndexOfCell(cells, cellId ?? CellId.Empty);
     }

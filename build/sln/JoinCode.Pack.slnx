@@ -52,6 +52,7 @@
     <Project Path="../../modules/tools/onnx_embedding/OnnxEmbeddingExe.csproj" />
     <Project Path="../../modules/tools/rg/rg.csproj" />
     <Project Path="../../modules/tools/gh/gh.csproj" />
+    <Project Path="../../modules/tools/tool_core/file/ToolCore.File.csproj" />
   </Folder>
   <Folder Name="/infrastructure/">
     <Project Path="../../modules/abstractions/infrastructure/Infrastructure.csproj" />

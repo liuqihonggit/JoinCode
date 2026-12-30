@@ -4,7 +4,7 @@
 
 > 数据源：`non_deliverables_tools/scripts/Verify-*.py` 模块说明 + `.github/workflows/*.yml` 引用。改动相关区域后按本表选跑门禁（本地运行：`python non_deliverables_tools/scripts/<脚本>`）。
 
-共 **54** 个门禁脚本。
+共 **58** 个门禁脚本。
 
 | 门禁脚本 | 目的（取自脚本头说明） | CI 工作流 |
 |---|---|---|
@@ -30,6 +30,8 @@
 | [`Verify-FeatureFlagCatalog.py`](../../non_deliverables_tools/scripts/Verify-FeatureFlagCatalog.py) | 安全开关与阈值/参数注册表门禁 — ADR 0213。 | `ci-unit-tests.yml` |
 | [`Verify-GuiHostConfigIo.py`](../../non_deliverables_tools/scripts/Verify-GuiHostConfigIo.py) | GUI 宿主配置 I/O 门禁：Host 层不得绕过共享配置入口读写用户配置文件。 | `ci-architecture.yml` |
 | [`Verify-HonestyChecklist.py`](../../non_deliverables_tools/scripts/Verify-HonestyChecklist.py) | 诚实清单一致性门禁 —— resources/honesty/checklist.yaml 与它的可视化文档必须同源。 | `ci-unit-tests.yml` |
+| [`Verify-HostProcessIsolation.py`](../../non_deliverables_tools/scripts/Verify-HostProcessIsolation.py) | 宿主 ↔ 分组进程隔离门禁 — 宿主不引用 process 实现，分组 exe 不反向依赖宿主（ADR 0267 / TASK392 P3）。 | `ci-architecture.yml` |
+| [`Verify-ImmutablePrefix.py`](../../non_deliverables_tools/scripts/Verify-ImmutablePrefix.py) | 不可变前缀门禁 — 禁止运行期改写协议 tools 数组与系统提示前缀（ADR 0267 / TASK391）。 | `ci-architecture.yml` |
 | [`Verify-Invariants.py`](../../non_deliverables_tools/scripts/Verify-Invariants.py) | 不变量登记册可执行性校验（ADR 0235）。 | `ci-daily-main-verify.yml` |
 | [`Verify-JccaRegulation.py`](../../non_deliverables_tools/scripts/Verify-JccaRegulation.py) | JCC-A 条例门禁 — 条文对账 + 落层洋葱 + 生产零锁 + 状态机登记（ADR 0241）。 | `ci-daily-main-verify.yml` |
 | [`Verify-LineEndings.py`](../../non_deliverables_tools/scripts/Verify-LineEndings.py) | 仓库行尾门禁 — 索引中的文本文件必须存 LF。 | `ci-unit-tests.yml` |
@@ -56,9 +58,11 @@
 | [`Verify-SlashCommandPolicies.py`](../../non_deliverables_tools/scripts/Verify-SlashCommandPolicies.py) | 斜杠命令源码与生成物/权限策略对账 — ADR 0168「有参无权/有权无参编译期拦截」。 | `ci-unit-tests.yml` |
 | [`Verify-StyleGate.py`](../../non_deliverables_tools/scripts/Verify-StyleGate.py) | 风格门禁 — 全仓风格统一检查（TASK099 B7）。 | `ci-daily-main-verify.yml` |
 | [`Verify-TaskNumbering.py`](../../non_deliverables_tools/scripts/Verify-TaskNumbering.py) | TASK 编号唯一性门禁 — 防止任务文档重号复发。 | `ci-unit-tests.yml` |
+| [`Verify-ToolCoreBoundary.py`](../../non_deliverables_tools/scripts/Verify-ToolCoreBoundary.py) | ToolCore 纯核边界门禁 — 纯核零 DI/IO/会话，宿主与分组 exe 共用单一实现（TASK392）。 | `ci-architecture.yml` |
 | [`Verify-ToolExecutionMiddlewareWiring.py`](../../non_deliverables_tools/scripts/Verify-ToolExecutionMiddlewareWiring.py) | 校验数据驱动工具执行管道中间件接线完整 — 「service 登记 ↔ nodes 绑定 ↔ profile 装配」。 | `ci-unit-tests.yml` |
 | [`Verify-ToolExecutionPolicy.py`](../../non_deliverables_tools/scripts/Verify-ToolExecutionPolicy.py) | 执行语义注册表门禁 — 把 node.yaml 的真实工具清单与 tool_execution.yaml 对齐（ADR 0173）。 | `ci-architecture.yml` |
 | [`Verify-ToolGroupNodes.py`](../../non_deliverables_tools/scripts/Verify-ToolGroupNodes.py) | 工具组三方一致性门禁 + profile 工具面对账表。 | `ci-unit-tests.yml` |
 | [`Verify-ToolParamNames.py`](../../non_deliverables_tools/scripts/Verify-ToolParamNames.py) | 真机验证：独立工具 exe 的参数名归一化与宿主路径一致。 | `ci-unit-tests.yml` |
+| [`Verify-ToolSingleSource.py`](../../non_deliverables_tools/scripts/Verify-ToolSingleSource.py) | 工具单一真相源派生一致性门禁 — tool_exposure.yaml 为唯一登记，其余清单必须精确派生（ADR 0267 / TASK393）。 | `ci-architecture.yml` |
 | [`Verify-ToolSurface.py`](../../non_deliverables_tools/scripts/Verify-ToolSurface.py) | 工具与命令表面四表对账（TASK168 S1）。 | `ci-unit-tests.yml` |
 | [`Verify-WarningSuppression.py`](../../non_deliverables_tools/scripts/Verify-WarningSuppression.py) | 警告抑制审计：三层载体（NoWarn / pragma / SuppressMessage）分类 + 分级建议。 | `ci-architecture.yml` |

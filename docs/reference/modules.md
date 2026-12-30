@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 生成，**不要手改**；改数据源后运行 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 重新生成（CI 校验是否过期）。
 
 > 数据源：`modules/*/README.md` 标题（定位）+ 各 `*.csproj` 的 `<Description>` / `<OutputType>` / `<ProjectReference>`（依赖域）+ `resources/config/feature_flags/params-*.yaml`（参数目录）。
-> 共 **18 个域 / 234 个工程**；改 csproj/目录结构后重跑 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py`。
+> 共 **18 个域 / 235 个工程**；改 csproj/目录结构后重跑 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py`。
 > 找代码：先按域定位责任，再按工程表的 `<Description>` 下钻；域内完整项目清单见对应 `README.md`。
 
 ## 域总览
@@ -25,7 +25,7 @@
 | [`plugins`](#domain-plugins) | 插件系统 | 3（2 / 1） | — | `abstractions`、`generators` | [params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml)（9 项） |
 | [`services`](#domain-services) | 服务层(桥接+浏览器+梦境+更新+沙箱) | 13（8 / 5） | `Hub`、`PerceptionDaemon`、`SandboxSatellite` | `abstractions`、`async_primitives`、`generators`、`guard`、`llm`、`plugins`、`storage` | [params-services.yaml](../../resources/config/feature_flags/params-services.yaml)（94 项） |
 | [`storage`](#domain-storage) | 存储+调度+下载 | 10（5 / 5） | — | `abstractions`、`composition`、`generators`、`guard`、`llm`、`mcp`、`persistence`、`tools` | [params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml)（52 项） |
-| [`tools`](#domain-tools) | 辅助/非交付工具 | 27（22 / 5） | `CtorScanner`、`gh`、`OnnxEmbeddingVerify`、`rg`、`SimdVectorVerify` | `abstractions`、`cognition`、`generators`、`guard`、`mcp`、`perception`、`persistence`、`storage` | [params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml)（90 项） |
+| [`tools`](#domain-tools) | 辅助/非交付工具 | 28（23 / 5） | `CtorScanner`、`gh`、`OnnxEmbeddingVerify`、`rg`、`SimdVectorVerify` | `abstractions`、`cognition`、`generators`、`guard`、`mcp`、`perception`、`persistence`、`storage` | [params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml)（90 项） |
 | [`native_tui`](#domain-native_tui) | 原生终端界面（TUI） | 10（5 / 5） | — | — | — |
 | [`native_gui`](#domain-native_gui) | 原生桌面界面（GUI） | 4（2 / 2） | `NativeGui.Host` | `abstractions`、`apps`、`composition`、`generators`、`guard`、`storage` | [params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml)（31 项） |
 
@@ -449,7 +449,7 @@
 | [`jcc_tool_system`](../../tools/cli_nodes/groups/system/jcc_tool_system.csproj) | 库 | system 工具分组独立 CLI.exe — -h 复用现有 MCP 特性说明 |
 | [`jcc_tool_tools`](../../tools/cli_nodes/groups/tools/jcc_tool_tools.csproj) | 库 | tools 工具分组独立 CLI.exe — -h 复用现有 MCP 特性说明 |
 | [`jcc_tool_web`](../../tools/cli_nodes/groups/web/jcc_tool_web.csproj) | 库 | web 工具分组独立 CLI.exe — -h 复用现有 MCP 特性说明 |
-| [`jcc_tool_sample`](../../tools/cli_nodes/sample/jcc_tool_sample.csproj) | 示例/探针 | CLI 节点最小样板 — 用于 ADR 0157 v2 依赖墙与 AOT 成本实测 |
+| [`jcc_tool_sample`](../../tools/cli_nodes/sample/jcc_tool_sample.csproj) | 示例/探针 | 独立工具分组最小样板 — ADR 0267 现行 CliNodeRunner / help.txt / 集中授权链路 |
 | [`CtorScanner`](../../tools/ctor_scanner/CtorScanner.csproj) | 可执行入口 | — |
 | [`gh`](../../tools/gh/gh.csproj) | 可执行入口 | — |
 | [`Gh.FastRunner`](../../tools/gh_fastrunner/Gh.FastRunner.csproj) | 测试运行器 | — |
@@ -463,6 +463,7 @@
 | [`rg`](../../tools/rg/rg.csproj) | 可执行入口 | — |
 | [`Rg.Tests`](../../tools/rg_tests/Rg.Tests.csproj) | 测试 | JoinCode Rg 独立工具单元测试 |
 | [`SimdVectorVerify`](../../tools/simd_vector_verify/SimdVectorVerify.csproj) | 可执行入口 | — |
+| [`ToolCore.File`](../../tools/tool_core/file/ToolCore.File.csproj) | 库 | file 工具纯核 — 零 DI、零 IO、零会话的文本变换算法，宿主 FileEditLogic 与 jcc-tool-file 共享 |
 
 <a id="domain-native_tui"></a>
 

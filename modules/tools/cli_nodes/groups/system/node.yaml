@@ -6,6 +6,8 @@ tier: secondary
 name: jcc-tool-system
 summary: "Get a configuration setting value; Set a configuration setting value; List all configurable settings"
 category: system
+placements: [in_process, process]
+state_scopes: [session, workspace]
 exe: jcc-tool-system.exe
 tags: [agent, analytics, ask, brief, config, confirm, continue, ctx]
 tool_count: 79
@@ -14,238 +16,396 @@ parameters: []
 tools:
   - id: config_get
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get a configuration setting value"
   - id: config_set
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Set a configuration setting value"
   - id: config_list
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List all configurable settings"
   - id: agent
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Create and launch a sub-agent to handle a task"
   - id: agent_send_message
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Send a message to another agent"
   - id: forward_user_input
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Forward user input to a running sub-agent"
   - id: agent_list
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List available agent types"
   - id: agent_status
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get agent status"
   - id: agent_stop
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Stop a running agent"
   - id: agent_running
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List all running agents"
   - id: agent_get_messages
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get pending messages for an agent"
   - id: diagnose_error
     mode: local
+    placement: process
+    state_scope: workspace
     description: "分析工具执行失败的错误信息，提供诊断和修复建议"
   - id: fix_shell_error
     mode: local
+    placement: process
+    state_scope: workspace
     description: "分析 Shell 命令执行失败原因，提供替代命令建议"
   - id: fix_file_error
     mode: local
+    placement: process
+    state_scope: workspace
     description: "分析文件操作失败原因，提供修复路径建议"
   - id: fix_merge_conflict
     mode: local
+    placement: process
+    state_scope: workspace
     description: "分析 worktree 合并失败原因，检测遗留冲突标记和分支冲突，提供修复建议"
   - id: resume_timed_out_task
     mode: host
+    placement: in_process
+    state_scope: session
     description: "恢复因超时被终止的命令，以更长超时重新执行"
   - id: continue_long_running_task
     mode: host
+    placement: in_process
+    state_scope: session
     description: "继续等待长时间运行的任务，以指定超时再次执行"
   - id: stop_long_running_task
     mode: host
+    placement: in_process
+    state_scope: session
     description: "终止长时间运行的任务"
   - id: tool_task_output
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Read the current result of a background tool task; does not wait by default"
   - id: tool_task_wait
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Wait briefly for a background tool task and return progress; bounded, never hangs"
   - id: tool_task_cancel
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Cancel a running background tool task"
   - id: tool_task_list
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List background tool tasks and their status"
   - id: permission_add_rule
     mode: local
+    placement: process
+    state_scope: workspace
     description: "添加代理权限规则"
   - id: permission_remove_rule
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Remove a permission rule for an agent"
   - id: permission_list_rules
     mode: local
+    placement: process
+    state_scope: workspace
     description: "列出所有权限规则"
   - id: permission_check_tool
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Check an agent's permission for a tool"
   - id: permission_check_path
     mode: local
+    placement: process
+    state_scope: workspace
     description: "检查代理对路径的权限"
   - id: permission_get_agent_rule
     mode: local
+    placement: process
+    state_scope: workspace
     description: "获取指定代理的权限规则"
   - id: permission_clear_rules
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Clear all permission rules"
   - id: policy_check
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Check if an action complies with policy rules"
   - id: policy_list
     mode: local
+    placement: process
+    state_scope: workspace
     description: "List all active policy rules"
   - id: model_search
     mode: local
+    placement: process
+    state_scope: workspace
     description: "按功能→型号渐进式查找模型表，用于模态不匹配时寻找支持目标功能的模型"
   - id: tool_search
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Search available tools by keyword or exact selection"
   - id: mcp_ai_workflow_workflow_chat
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Chat with AI for communication and Q&A"
   - id: mcp_ai_workflow_workflow_clear_history
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Clear chat history"
   - id: mcp_ai_workflow_workflow_get_history
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get chat history records"
   - id: agent_system_stats
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get overall agent execution statistics"
   - id: agent_list_stats
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List statistics for all agents"
   - id: agent_stats
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get detailed statistics for a specific agent"
   - id: agent_history
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get execution history for an agent"
   - id: agent_running_stats
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get currently running agent executions"
   - id: agent_execution_detail
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get detailed information about a specific execution"
   - id: agent_clear_history
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Clear agent execution history"
   - id: push_notification
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Send push notification to user"
   - id: remote_trigger
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Manage remote triggers (list/get/create/update/run)"
   - id: shake_window
     mode: local
+    placement: process
+    state_scope: workspace
     description: "震动当前进程窗口以提醒用户"
   - id: flash_taskbar
     mode: local
+    placement: process
+    state_scope: workspace
     description: "闪烁任务栏图标以提醒用户"
   - id: get_process_info
     mode: local
+    placement: process
+    state_scope: workspace
     description: "获取当前进程信息(电脑名+PID)"
   - id: analytics_report
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get system usage statistics report"
   - id: analytics_tools
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get tool usage statistics details"
   - id: analytics_events
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get analytics event history"
   - id: analytics_export
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Export analytics data as JSON"
   - id: analytics_clear
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Clear analytics history data"
   - id: brief_mode
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Enable or disable brief mode (compact output)"
   - id: brief_status
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Get current brief mode status"
   - id: send_user_message
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Send a message to the user, supports markdown and file attachments"
   - id: ctx_inspect
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Inspect current context window usage"
   - id: snip
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Snip old messages from conversation history to free context window space"
   - id: sleep
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Sleep/delay for a specified duration"
   - id: sleep_until
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Wait until a specific time point"
   - id: list_peers
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List connected peer sessions"
   - id: ask_user_question
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Ask the user multiple choice questions to gather information, clarify ambiguity, or make decisions"
   - id: confirm_action
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Ask the user to confirm an action with yes/no"
   - id: memory_daily_log_append
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Append an entry to the assistant daily log"
   - id: memory_daily_log_get
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get today's assistant daily log"
   - id: memory_search_history
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Search past conversation memories"
   - id: memory_team_sync
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Sync team memories"
   - id: memory_team_status
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get team sync status"
   - id: memory_scan
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Scan memories to find relevant ones"
   - id: memory_age
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get memory age and access statistics"
   - id: memory_cleanup
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Clean up old memories (archive or delete)"
   - id: memory_health
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get memory health report"
   - id: memory_add_team_path
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Add a team shared memory path"
   - id: memory_list_team_paths
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List team memory paths"
   - id: memory_remove_team_path
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Remove a team memory path"
   - id: memory_scan_team
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Scan team shared memories"
   - id: memory_meta_write
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Replace the fixed-budget (40000 chars) flat meta memory; fails when over budget (only when topic layers disabled)"
   - id: memory_topic_write
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Write or update a project memory topic and rebuild the MEMORY.md index; fails when index exceeds budget"
   - id: memory_topic_archive
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Archive a project memory topic into .jcc/memory/archive and remove its index line"

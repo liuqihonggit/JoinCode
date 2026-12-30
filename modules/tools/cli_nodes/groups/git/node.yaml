@@ -6,6 +6,8 @@ tier: secondary
 name: jcc-tool-git
 summary: "Check Git repository status; Add files to staging area; Commit staged changes"
 category: git
+placements: [process]
+state_scopes: [workspace]
 exe: jcc-tool-git.exe
 tags: [git]
 tool_count: 10
@@ -14,31 +16,51 @@ parameters: []
 tools:
   - id: git_status
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Check Git repository status"
   - id: git_add
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Add files to staging area"
   - id: git_commit
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Commit staged changes"
   - id: git_push
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Push to remote repository"
   - id: git_pull
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Pull from remote repository"
   - id: git_log
     mode: local
+    placement: process
+    state_scope: workspace
     description: "View commit history"
   - id: git_diff
     mode: local
+    placement: process
+    state_scope: workspace
     description: "View file differences"
   - id: git_branch
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Create or switch branch"
   - id: git_clone
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Clone remote repository"
   - id: git_submodule_update
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Init and update submodules in parallel"

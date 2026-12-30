@@ -37,7 +37,7 @@ JCC = REPO / "artifacts" / "bin" / "JoinCode" / "Debug" / "net10.0" / "jcc.exe"
 EVIDENCE_ROOT = REPO / ".xxx" / "tool-exposure-gate"
 WORK_ROOT = Path(tempfile.gettempdir()) / "qwenwork"
 MODEL = "gpt-4o-mini"
-BASE_TOOLS = ["read", "write", "edit", "bash"]
+BASE_TOOLS = ["read", "write", "edit", "bash", "exec", "todo", "compact_context", "swarm", "find_tools"]
 GATED_TOOLS = ["diagnose_error", "fix_shell_error", "fix_file_error", "fix_merge_conflict"]
 EXPOSURE_OPEN_TAG = "<tool-exposure>"
 WINDOW_SECONDS = 5
@@ -226,7 +226,7 @@ def evaluate(arm: str, reqs: list[dict]) -> dict[str, bool]:
     turn3 = [r for r in reqs if r.get("phase") == "turn3"]
 
     checks: dict[str, bool] = {
-        "first_request_is_four_base": first_tools == sorted(BASE_TOOLS),
+        "first_request_is_static_base": first_tools == sorted(BASE_TOOLS),
         "tools_field_never_changes": all_tools_are_base,
         "gated_tools_never_in_tools_field": all(not r.get("has_gated_in_tools") for r in reqs),
     }

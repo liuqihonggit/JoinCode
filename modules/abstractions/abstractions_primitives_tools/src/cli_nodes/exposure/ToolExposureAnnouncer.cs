@@ -135,16 +135,13 @@ public static class ToolExposureAnnouncer {
 
         var sb = new StringBuilder(768);
         sb.AppendLine(OpenTag);
-        sb.AppendLine("以下条件工具当前可用：它们不在原生 tools 字段中，请用 bash 执行 jcc tool call 调用（参数不确定时在末尾加 --help）。");
+        sb.AppendLine("以下条件工具当前可用：它们不在原生 tools 字段中，请用静态基础工具 exec 在宿主进程内调用（--args 为 JSON 对象；参数不确定时用 find_tools 查询）。");
         foreach (var item in announcements) {
             var groupPart = string.IsNullOrEmpty(item.GroupId) ? string.Empty : $"（{item.GroupId} 组）";
             sb.Append("- ").Append(item.ToolId).Append(groupPart).Append('：').AppendLine(item.Summary);
-            var command = string.IsNullOrEmpty(item.GroupId)
-                ? $"jcc tool call {item.ToolId}"
-                : $"jcc tool call {item.GroupId} {item.ToolId}";
             if (!string.IsNullOrWhiteSpace(item.Params))
                 sb.Append("  参数: ").AppendLine(item.Params);
-            sb.Append("  调用: ").Append(command).Append(" --<参数> <值>").AppendLine();
+            sb.Append("  调用: exec --tool ").Append(item.ToolId).Append(" --args '{...}'").AppendLine();
             sb.Append("  触发: ").Append(DescribeGate(item.Gate)).Append("；").AppendLine(DescribeValidity(item));
             sb.Append("  <!-- ").Append(MarkerToken(item)).AppendLine(" -->");
         }

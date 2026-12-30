@@ -17,10 +17,11 @@ public sealed class ToolExposureContractTests {
     private static string ReadText(string path) => s_fs.ReadAllText(path).AsTask().GetAwaiter().GetResult();
 
     [Fact]
-    public void Base_HasExactlyFourPrimaryTools() {
+    public void Base_HasExactlyNinePrimaryTools() {
         var registry = BaseToolRegistry.LoadDefault();
 
-        Assert.Equal(["read", "write", "edit", "bash"], registry.All.Select(tool => tool.Id).ToArray());
+        Assert.Equal(["read", "write", "edit", "bash", "exec", "todo", "compact_context", "swarm", "find_tools"],
+            registry.All.Select(tool => tool.Id).ToArray());
         Assert.Equal("primary", NodeManifestLoader.LoadBaseFromResources().Tier);
     }
 
@@ -34,14 +35,14 @@ public sealed class ToolExposureContractTests {
     }
 
     [Fact]
-    public void ToolIds_AreGloballyUnique_674() {
+    public void ToolIds_AreGloballyUnique_679() {
         var baseIds = BaseToolRegistry.LoadDefault().All.Select(tool => tool.Id).ToList();
         var cliIds = CliGroupIndex.LoadDefault().Groups.SelectMany(group => group.ToolIds).ToList();
         var all = baseIds.Concat(cliIds).ToList();
 
-        Assert.Equal(674, all.Count);
+        Assert.Equal(679, all.Count);
         Assert.Equal(all.Count, all.Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(4, baseIds.Count);
+        Assert.Equal(9, baseIds.Count);
         Assert.Equal(497, CliGroupIndex.LoadDefault().Groups.Where(g => g.Tier == ToolTier.Secondary).Sum(g => g.ToolIds.Count));
         Assert.Equal(173, CliGroupIndex.LoadDefault().Groups.Where(g => g.Tier == ToolTier.Plugin).Sum(g => g.ToolIds.Count));
     }
@@ -164,11 +165,15 @@ public sealed class ToolExposureContractTests {
         var index = CliGroupIndex.LoadDefault();
         var groupsRoot = Path.Combine(RepoRoot(), "modules", "tools", "cli_nodes", "groups");
         foreach (var group in index.Groups) {
-            var yaml = ReadText(Path.Combine(groupsRoot, group.Id, "node.yaml"));
+            var yaml = ReadText(Path.Combine(groupsRoot, group.Id, "node.yaml")).ReplaceLineEndings("\n");
             var tiers = System.Text.RegularExpressions.Regex.Match(yaml, @"^tier:\s*(\S+)", System.Text.RegularExpressions.RegexOptions.Multiline).Groups[1].Value;
-            var pairs = System.Text.RegularExpressions.Regex.Matches(yaml, @"^  - id:\s*(.+?)\n    mode:\s*(\S+)\s*$", System.Text.RegularExpressions.RegexOptions.Multiline)
+            var pairs = System.Text.RegularExpressions.Regex.Matches(yaml, @"^  - id:\s*(.+?)\n    mode:\s*(\S+)", System.Text.RegularExpressions.RegexOptions.Multiline)
                 .Select(m => (Id: m.Groups[1].Value.Trim().Trim('"'), Mode: m.Groups[2].Value.Trim()))
                 .ToArray();
+            Assert.Contains("placements:", yaml, StringComparison.Ordinal);
+            Assert.Contains("state_scopes:", yaml, StringComparison.Ordinal);
+            Assert.Equal(pairs.Length, System.Text.RegularExpressions.Regex.Matches(yaml, @"^    placement:\s*(in_process|process)\s*$", System.Text.RegularExpressions.RegexOptions.Multiline).Count);
+            Assert.Equal(pairs.Length, System.Text.RegularExpressions.Regex.Matches(yaml, @"^    state_scope:\s*(session|workspace)\s*$", System.Text.RegularExpressions.RegexOptions.Multiline).Count);
             var toolIds = pairs.Select(p => p.Id).ToArray();
             var hostIds = pairs.Where(p => p.Mode == "host").Select(p => p.Id).ToArray();
 
@@ -190,14 +195,17 @@ public sealed class ToolExposureContractTests {
             .OrderBy(id => id, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(674, manifest.Tools.Count);
+        Assert.Equal(679, manifest.Tools.Count);
         Assert.Equal(allIds, manifest.Tools.Keys.OrderBy(id => id, StringComparer.Ordinal).ToArray());
         Assert.Equal(["slash_call", "recall_map"], manifest.DynamicTools.Select(tool => tool.Id).ToArray());
         Assert.Equal(ToolExposureGate.OnAiSlashEnabled, manifest.DynamicTools[0].Gate);
         Assert.Equal(ToolExposureGate.OnContextMapPointer, manifest.DynamicTools[1].Gate);
+        Assert.Equal(15, manifest.Groups.Count);
         Assert.All(manifest.DynamicTools, tool => {
             Assert.Equal(ToolExposure.Cli, tool.Channel);
             Assert.Equal(ToolExposureDelivery.HistoryAppend, tool.Delivery);
+            Assert.Equal(ToolPlacement.InProcess, tool.Placement);
+            Assert.Equal(ToolStateScope.Session, tool.StateScope);
             Assert.False(string.IsNullOrWhiteSpace(tool.Summary));
             Assert.False(string.IsNullOrWhiteSpace(tool.Params));
         });
@@ -205,10 +213,15 @@ public sealed class ToolExposureContractTests {
         var read = manifest.Tools["read"];
         Assert.Equal(ToolExposure.Mcp, read.Channel);
         Assert.Equal(ToolExposureGate.Always, read.Gate);
+        Assert.Equal(ToolPlacement.InProcess, read.Placement);
+        Assert.Equal(ToolStateScope.Session, read.StateScope);
+        Assert.Equal(ToolPlacement.Process, manifest.Tools["bash"].Placement);
         Assert.Null(read.Summary);
         Assert.Equal(ToolExposureDelivery.StaticSurface, read.Delivery);
         var diagnose = manifest.Tools["diagnose_error"];
         Assert.Equal(ToolExposure.Cli, diagnose.Channel); // 门控工具必须 cli：静态面不收，走聊天记录追加公告
+        Assert.Equal(ToolPlacement.InProcess, diagnose.Placement);
+        Assert.Equal(ToolStateScope.Session, diagnose.StateScope);
         Assert.Equal(ToolExposureGate.OnError | ToolExposureGate.WithinTimeWindow, diagnose.Gate);
         Assert.Null(diagnose.WindowSeconds); // 缺省走参数 ToolExposure.GateWindowSeconds
         Assert.False(string.IsNullOrWhiteSpace(diagnose.Summary));
@@ -228,45 +241,62 @@ public sealed class ToolExposureContractTests {
         var manifestText = ReadText(Path.Combine(RepoRoot(), "resources", "tools", "tool_exposure.yaml"))
             .ReplaceLineEndings("\n");
 
-        const string diagnoseHead = "  diagnose_error:\n    channel: cli\n    gate: [on_error, within_time_window]";
+        const string readLine = "  read: { channel: mcp, gate: [always], placement: in_process, state_scope: session }";
+        const string diagnoseHead = "  diagnose_error:\n    channel: cli\n    gate: [on_error, within_time_window]\n    placement: in_process\n    state_scope: session";
         const string diagnoseBody = diagnoseHead
             + "\n    summary: \"分析工具执行失败的错误信息，提供诊断和修复建议\""
             + "\n    params: \"--errorMessage string 必填 失败的错误信息；--failedToolName string 必填 失败的工具名称；--workingDirectory string 可选 工作目录路径\"\n";
         Assert.Contains(diagnoseBody.ReplaceLineEndings("\n"), manifestText, StringComparison.Ordinal);
 
         // always 不可与 on_error 组合
-        AssertRejected(manifestText, diagnoseHead, "  diagnose_error:\n    channel: cli\n    gate: [always, on_error]");
+        AssertRejected(manifestText, diagnoseHead, "  diagnose_error:\n    channel: cli\n    gate: [always, on_error]\n    placement: in_process\n    state_scope: session");
         // 未声明 within_time_window 不得写 window_seconds
-        AssertRejected(manifestText, "read: { channel: mcp, gate: [always] }",
-            "read: { channel: mcp, gate: [always], window_seconds: 10 }");
+        AssertRejected(manifestText, readLine,
+            "  read: { channel: mcp, gate: [always], placement: in_process, state_scope: session, window_seconds: 10 }");
         // window_seconds 必须正整数
         AssertRejected(manifestText, diagnoseHead, diagnoseHead + "\n    window_seconds: 0");
         // 门控工具必须 cli（静态面不收门控工具）
-        AssertRejected(manifestText, diagnoseHead, "  diagnose_error:\n    channel: mcp\n    gate: [on_error, within_time_window]");
+        AssertRejected(manifestText, diagnoseHead, "  diagnose_error:\n    channel: mcp\n    gate: [on_error, within_time_window]\n    placement: in_process\n    state_scope: session");
         // 门控工具必须写 summary（追加公告正文）
         AssertRejected(manifestText, diagnoseBody,
-            "  diagnose_error:\n    channel: cli\n    gate: [on_error, within_time_window]\n    params: \"--errorMessage string 必填 失败的错误信息\"\n");
+            diagnoseHead + "\n    params: \"--errorMessage string 必填 失败的错误信息\"\n");
         // 门控工具必须写 params（追加公告内联参数表）
         AssertRejected(manifestText, diagnoseBody,
-            "  diagnose_error:\n    channel: cli\n    gate: [on_error, within_time_window]\n    summary: \"分析工具执行失败的错误信息，提供诊断和修复建议\"\n");
+            diagnoseHead + "\n    summary: \"分析工具执行失败的错误信息，提供诊断和修复建议\"\n");
         // params 必须非空
         AssertRejected(manifestText, diagnoseBody,
-            "  diagnose_error:\n    channel: cli\n    gate: [on_error, within_time_window]\n    summary: \"分析工具执行失败的错误信息，提供诊断和修复建议\"\n    params: \" \"\n");
+            diagnoseHead + "\n    summary: \"分析工具执行失败的错误信息，提供诊断和修复建议\"\n    params: \" \"\n");
         // 常驻工具不得写 summary / params
-        AssertRejected(manifestText, "read: { channel: mcp, gate: [always] }",
-            "read: { channel: mcp, gate: [always], summary: \"常驻工具不写\" }");
-        AssertRejected(manifestText, "read: { channel: mcp, gate: [always] }",
-            "read: { channel: mcp, gate: [always], params: \"--x string 必填 说明\" }");
-        // 常驻 mcp 仍只允许 mode: host
-        AssertRejected(manifestText, "get_plan_status: { channel: cli, gate: [always] }",
-            "get_plan_status: { channel: mcp, gate: [always] }");
+        AssertRejected(manifestText, readLine,
+            "  read: { channel: mcp, gate: [always], placement: in_process, state_scope: session, summary: \"常驻工具不写\" }");
+        AssertRejected(manifestText, readLine,
+            "  read: { channel: mcp, gate: [always], placement: in_process, state_scope: session, params: \"--x string 必填 说明\" }");
+    }
+
+    [Fact]
+    public void Exposure_PlacementAndGroups_AreEnforced() {
+        var manifestText = ReadText(Path.Combine(RepoRoot(), "resources", "tools", "tool_exposure.yaml"))
+            .ReplaceLineEndings("\n");
+        const string readLine = "  read: { channel: mcp, gate: [always], placement: in_process, state_scope: session }";
+        // 常驻 mcp 只允许 in_process；local/delegate 工具不能升 mcp
+        AssertRejected(manifestText, "get_plan_status: { channel: cli, gate: [always], placement: process, state_scope: workspace }",
+            "get_plan_status: { channel: mcp, gate: [always], placement: process, state_scope: workspace }");
+        // ADR 0267 放置与实现/状态边界必须一致：process 不得带 session；in_process 不得带 workspace；缺 placement 必拒
+        AssertRejected(manifestText, "git_status: { channel: cli, gate: [always], placement: process, state_scope: workspace }",
+            "git_status: { channel: cli, gate: [always], placement: process, state_scope: session }");
+        AssertRejected(manifestText, readLine,
+            "  read: { channel: mcp, gate: [always], placement: in_process, state_scope: workspace }");
+        AssertRejected(manifestText, readLine,
+            "  read: { channel: mcp, gate: [always] }");
+        AssertRejected(manifestText, "git_status: { channel: cli, gate: [always], placement: process, state_scope: workspace }",
+            "git_status: { channel: cli, gate: [always], placement: in_process, state_scope: session }");
         // 门控工具不可被 profile override（静态面不收）
         AssertRejected(manifestText, "overrides: {}", "overrides: {diagnose_error: cli}");
         // 逐工具表缺一个工具 = 覆盖不完整
-        AssertRejected(manifestText, "  read: { channel: mcp, gate: [always] }\n", "");
+        AssertRejected(manifestText, readLine + "\n", "");
         // 未知工具 id
-        AssertRejected(manifestText, "  read: { channel: mcp, gate: [always] }",
-            "  read: { channel: mcp, gate: [always] }\n  no_such_tool: { channel: cli, gate: [always] }");
+        AssertRejected(manifestText, readLine,
+            readLine + "\n  no_such_tool: { channel: cli, gate: [always], placement: process, state_scope: workspace }");
         // 动态工具只能走 cli 通道（永不进 tools 字段）
         AssertRejected(manifestText, "  slash_call:\n    channel: cli", "  slash_call:\n    channel: mcp");
         // 动态工具必须写 params（公告内联参数表）
@@ -275,9 +305,13 @@ public sealed class ToolExposureContractTests {
             "");
         // 动态工具必须是条件门控，不能 always
         AssertRejected(manifestText, "    gate: [on_ai_slash_enabled]", "    gate: [always]");
+        // 分组放置声明缺失或不一致必须被拒绝
+        AssertRejected(manifestText, "  primary:\n    placements: [in_process, process]\n    state_scopes: [session, workspace]\n", "");
+        AssertRejected(manifestText, "  primary:\n    placements: [in_process, process]\n    state_scopes: [session, workspace]",
+            "  primary:\n    placements: [in_process]\n    state_scopes: [session, workspace]");
         // 旧 schema_version 必须被拒绝
-        AssertRejected(manifestText, "schema_version: 3", "schema_version: 2");
-        AssertRejected(manifestText, "schema_version: 3", "schema_version: 1");
+        AssertRejected(manifestText, "schema_version: 4", "schema_version: 3");
+        AssertRejected(manifestText, "schema_version: 4", "schema_version: 2");
     }
 
     private static void AssertRejected(string text, string oldValue, string newValue) {
@@ -290,24 +324,11 @@ public sealed class ToolExposureContractTests {
         return text.Replace(oldValue, newValue, StringComparison.Ordinal);
     }
 
-    private static string MinimalManifest(string overrides) => """
-        schema_version: 3
-        tiers:
-          primary:
-            exposure: mcp
-            allowed: [mcp]
-          secondary:
-            exposure: cli
-            allowed: [cli, mcp]
-          plugin:
-            exposure: cli
-            allowed: [cli]
-        profiles:
-          base:
-            first_prompt:
-              cli_groups: all
-            overrides: {__OVERRIDES__}
-        mcp_serve:
-          exposure: all
-        """.Replace("__OVERRIDES__", overrides);
+    private static string MinimalManifest(string overrides) {
+        var text = ReadText(Path.Combine(RepoRoot(), "resources", "tools", "tool_exposure.yaml")).ReplaceLineEndings("\n");
+        const string anchor = "overrides: {}";
+        var index = text.IndexOf(anchor, StringComparison.Ordinal);
+        if (index < 0) throw new InvalidOperationException("tool_exposure.yaml 缺少 base overrides 占位");
+        return text[..index] + $"overrides: {{{overrides}}}" + text[(index + anchor.Length)..];
+    }
 }

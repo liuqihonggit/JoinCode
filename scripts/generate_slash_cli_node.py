@@ -335,6 +335,8 @@ def render_node_yaml(commands: list[dict], local_ids: set[str] | None = None) ->
         f"name: jcc-tool-slash\n"
         f"summary: \"斜杠命令节点 — {len(commands)} 个命令，{len(categories)} 个分类；{summaries}\"\n"
         f"category: slash\n"
+        f"placements: [in_process, process]\n"
+        f"state_scopes: [session, workspace]\n"
         f"exe: jcc-tool-slash.exe\n"
         f"tags: [{', '.join(categories[:8])}]\n"
         f"tool_count: {len(commands)}\n"
@@ -360,8 +362,11 @@ def render_node_yaml(commands: list[dict], local_ids: set[str] | None = None) ->
         for alias in c["aliases"]:
             if alias != canonical and alias not in aliases:
                 aliases.append(alias)
+        mode = "local" if c["name"] in local_ids else "host"
         row = f"  - id: {yaml_id(canonical)}\n"
-        row += f"    mode: {'local' if c['name'] in local_ids else 'host'}\n"
+        row += f"    mode: {mode}\n"
+        row += f"    placement: {'process' if mode == 'local' else 'in_process'}\n"
+        row += f"    state_scope: {'workspace' if mode == 'local' else 'session'}\n"
         row += f"    description: {json.dumps(c['description'], ensure_ascii=False)}\n"
         if aliases:
             row += f"    aliases: [{', '.join(yaml_id(a) for a in aliases)}]\n"

@@ -536,15 +536,37 @@ def render_group_index(category: str, exe: str, tools: list[dict], local_ids: se
     tags = ", ".join(sorted({t["id"].split("_")[0] for t in tools})[:8])
     # DSG068：tier 是组的静态元数据 — 委托独立插件 exe（delegates）的组为 plugin，其余为 secondary。
     tier = "plugin" if delegate else "secondary"
+    def mode_of(tool_id: str) -> str:
+        if tool_id in local_ids:
+            return "local"
+        return "delegate" if delegate else "host"
+
+    def placement_of(tool_id: str) -> str:
+        return "in_process" if mode_of(tool_id) == "host" else "process"
+
+    def scope_of(tool_id: str) -> str:
+        return "session" if mode_of(tool_id) == "host" else "workspace"
+
+    placements: list[str] = []
+    state_scopes: list[str] = []
+    for tool in tools:
+        placement = placement_of(tool["id"])
+        scope = scope_of(tool["id"])
+        if placement not in placements:
+            placements.append(placement)
+        if scope not in state_scopes:
+            state_scopes.append(scope)
     header = (
         f"# 由 migrate_mcp_tools_to_cli_nodes.py 从现有 [McpTool] 特性按分组生成\n"
         f"# 子工具的 mode 由各组 private/*.cs 的实际注册表反推：local=本 exe 内实现，\n"
-        f"# delegate=委托另一个独立 exe（不经宿主），host=转发宿主执行。\n"
+        f"# delegate=委托另一个独立 exe（不经宿主），host=宿主进程内执行（placement: in_process，不转发分组 exe）。\n"
         f"id: {category}\n"
         f"tier: {tier}\n"
         f"name: jcc-tool-{category}\n"
         f"summary: \"{summaries}\"\n"
         f"category: {category}\n"
+        f"placements: [{', '.join(placements)}]\n"
+        f"state_scopes: [{', '.join(state_scopes)}]\n"
         f"exe: {exe}\n"
         f"tags: [{tags}]\n"
         f"tool_count: {len(tools)}\n"
@@ -552,13 +574,10 @@ def render_group_index(category: str, exe: str, tools: list[dict], local_ids: se
         f"parameters: []\n"
         f"tools:\n"
     )
-    def mode_of(tool_id: str) -> str:
-        if tool_id in local_ids:
-            return "local"
-        return "delegate" if delegate else "host"
-
     lines = [
         f"  - id: {t['id']}\n    mode: {mode_of(t['id'])}\n"
+        f"    placement: {placement_of(t['id'])}\n"
+        f"    state_scope: {scope_of(t['id'])}\n"
         f"    description: {json.dumps(t['summary'], ensure_ascii=False)}\n"
         for t in tools
     ]
@@ -724,6 +743,15 @@ def render_prompt_index(out_root: Path) -> tuple[str, list[str], list[str]]:
         tier = tier_match.group(1) if tier_match else "secondary"
         tools_pairs = re.findall(r"^  - id:\s*(.+?)\n    mode:\s*(\S+)\s*$", text, re.M)
         host_tool_ids = [item.strip().strip('"').strip("'") for item, mode in tools_pairs if mode == "host"]
+        group_placements: list[str] = []
+        group_scopes: list[str] = []
+        for item in tool_ids:
+            placement = "in_process" if item in host_tool_ids else "process"
+            scope = "session" if item in host_tool_ids else "workspace"
+            if placement not in group_placements:
+                group_placements.append(placement)
+            if scope not in group_scopes:
+                group_scopes.append(scope)
         tool_id_list = ", ".join('"' + item.replace(chr(92), chr(92) * 2).replace(chr(34), chr(92) + chr(34)) + '"'
                                 for item in tool_ids)
         host_id_list = ", ".join('"' + item.replace(chr(92), chr(92) * 2).replace(chr(34), chr(92) + chr(34)) + '"'
@@ -732,6 +760,8 @@ def render_prompt_index(out_root: Path) -> tuple[str, list[str], list[str]]:
             f"  - id: {gid}",
             f"    tier: {tier}",
             f"    exe: {exe.removesuffix('.exe')}",
+            f"    placements: [{', '.join(group_placements)}]",
+            f"    state_scopes: [{', '.join(group_scopes)}]",
             f"    tools: {scalar('tool_count') or 0}",
             f"    local: {len(re.findall(r'^    mode: local$', text, re.M))}",
             f"    delegate: {len(re.findall(r'^    mode: delegate$', text, re.M))}",

@@ -6,6 +6,8 @@ tier: secondary
 name: jcc-tool-agent
 summary: "Enter plan mode for complex tasks requiring exploration and design; Exit plan mode and present plan for approval; Get current plan status"
 category: agent
+placements: [in_process, process]
+state_scopes: [session, workspace]
 exe: jcc-tool-agent.exe
 tags: [add, approve, complete, cron, enter, execute, exit, explore]
 tool_count: 78
@@ -14,235 +16,391 @@ parameters: []
 tools:
   - id: enter_plan_mode
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Enter plan mode for complex tasks requiring exploration and design"
   - id: exit_plan_mode
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Exit plan mode and present plan for approval"
   - id: get_plan_status
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Get current plan status"
   - id: add_plan_step
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Add a plan step"
   - id: approve_plan_step
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Approve a plan step"
   - id: reject_plan_step
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Reject a plan step"
   - id: execute_plan_steps
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Execute approved plan steps"
   - id: modify_plan_step
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Modify a plan step"
   - id: remove_plan_step
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Remove a plan step"
   - id: get_plan_history
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get plan history"
   - id: subagent_control
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Control sub-agents: list/pause/resume/stop/pause_all/resume_all/stop_all/clean/resume_from_transcript/resume_all_from_transcript"
   - id: plan_agent
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Use Plan Agent to create task execution plan"
   - id: explore_agent
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Use Explore Agent to analyze codebase structure"
   - id: verification_agent
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Use Verification Agent to check code correctness"
   - id: general_agent
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Use General Agent to handle various tasks"
   - id: guide_agent
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Use"
   - id: list_agents
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List all available built-in agents"
   - id: team_create
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Create a new team"
   - id: team_delete
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Delete a team"
   - id: team_get
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get team information"
   - id: team_list
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List all teams"
   - id: team_add_member
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Add team member"
   - id: team_remove_member
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Remove team member"
   - id: team_send_message
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Send team message"
   - id: team_send_direct_message
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Send direct message to specified agent"
   - id: team_broadcast
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Broadcast message to team members"
   - id: team_get_messages
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get team message history"
   - id: team_set_speaking_mode
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Set room speaking mode (free_chat/round_robin)"
   - id: team_get_speaking_mode
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get room speaking mode"
   - id: team_advance_round
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Advance fair round-robin and get speaker context"
   - id: team_speech_choice
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Submit speech choice: speak/silent/yield"
   - id: team_get_budget
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get meeting budget brief with member quota and presence"
   - id: team_budget_check
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Preflight budget check for a member speech"
   - id: team_mark_offline
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Mark a member offline with reason"
   - id: team_top_up
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Top up the meeting pool (omit member_id) or one member's quota (member_id). Does not change who is online"
   - id: team_rejoin_member
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Bring a frozen/offline member back into the room (clears offline record and error count); optionally add quota at the same time"
   - id: team_set_member_model
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Update one member's model profile (model/provider/endpoint/api_key_env/quota) without recreating the team"
   - id: meeting_apply
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Bootstrap a meeting from meeting.json (members, models, budget, speaking mode)"
   - id: team_run_turn
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Run one meeting turn: pick speaker, call that member's own model, settle cost by real tokens, post the speech"
   - id: worktree_create
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Create a Git Worktree isolated environment for an agent"
   - id: worktree_remove
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Remove an agent's Git Worktree"
   - id: worktree_list
     mode: local
+    placement: process
+    state_scope: workspace
     description: "List all active Worktree sessions"
   - id: worktree_status
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Get detailed status of an agent's Worktree"
   - id: worktree_cleanup
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Clean up stale Worktree sessions"
   - id: worktree_find_git
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Find the Git repository root directory for a given path"
   - id: worktree_list_all
     mode: local
+    placement: process
+    state_scope: workspace
     description: "List all Worktrees in a Git repository"
   - id: worktree_merge
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Merge a source Worktree changes into a target Worktree"
   - id: cron_create
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Create a scheduled task that runs at specified intervals using cron syntax"
   - id: cron_list
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List all scheduled tasks"
   - id: cron_delete
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Delete a scheduled task by ID"
   - id: cron_validate
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Validate a cron expression and show its parsed fields"
   - id: goal_get
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get the current goal status including objective, progress, and evaluation results. Returns null if no goal is active."
   - id: goal_update
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Update the current goal status. The model can mark a goal as achieved or unmet. Only 'achieved' and 'unmet' statuses are allowed via this tool."
   - id: swarm_spawn
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Submit one swarm (non-blocking). You provide the complete 1-6 node DAG in nodes[] (id, objective, verification, depends_on, optional variant/model/allowed_paths); the swarm performs deterministic DAG validation and returns swarm_id immediately. Boundaries must include allowed_paths for write (code) bees. Do not poll or await completion; terminal events arrive asynchronously. Shadow mode only validates and persists without spawning."
   - id: swarm_batch
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Submit multiple swarms as one batch (non-blocking). Each spec has the same shape as swarm_spawn: batch, scope_items, boundaries, acceptance_items, out_of_scope, constraints, depends_on, model, variant, nodes. Swarms in the same batch with overlapping allowed_paths are rejected together. Returns per-swarm accepted/swarm_id/state immediately; terminal events arrive asynchronously."
   - id: swarm_list
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List swarm records for the current session with state, batch, shadow flag and node progress. Read-only; use swarm_status for full node details and swarm_wait to pump events."
   - id: swarm_status
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get one swarm's status with nodes (status, variant, agent_id, error, changed_files) and deferred report if any. Read-only; never invent swarm_id or node ids."
   - id: swarm_wait
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Pump pending swarm events once with a bounded timeout (max 30000 ms); returns events or pending=true. Optionally filter events by bee (node id). Does not block until completion; do not poll in a loop."
   - id: swarm_control
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Control bees of one swarm (non-blocking mailbox call). Actions: status/stop/restart/block/unblock/interrupt/replace. Select nodes by node_ids, or all=true with optional except=[...]. Use interrupt to fetch partial output of an off-track bee, then replace to spawn a new bee in the same boundary (injecting failure reason and previous snapshot). Read return status first; never invent node ids."
   - id: swarm_delete
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Delete/stop a swarm (non-blocking): marks Deleting, cancels bees in background, reclaims worktrees and archives. Other swarms in the same batch are unaffected."
   - id: round_gate
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Mandatory round gate at turn end. Pick the next step: 1=continue, 2=next TODO, 3=self-accept (needs verdict),"
   - id: task_output
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Get output result of a background task"
   - id: task_stop
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Stop a running background task by ID"
   - id: task_stop_batch
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Stop multiple running tasks"
   - id: task_list_running
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List all running tasks"
   - id: verify_plan_execution
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Verify plan execution results against expectations"
   - id: complete_step
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Record the evidence-backed completion of ONE step of an approved plan. Call it as you finish each step instead of silently moving on: it signs the step off with PROOF it is done — the verification you ran (command + result), the diff/files you changed, or a manual check. A completion with no evidence is REJECTED, so don't claim a step is done until you can show why. The host advances the task list for you when you sign off — it marks this step completed and moves the next to in_progress, so you don't need a separate TodoWrite to mark completions."
   - id: task_create
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Create a new task"
   - id: task_list
     mode: local
+    placement: process
+    state_scope: workspace
     description: "List tasks with optional filters"
   - id: task_update
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Update task information"
   - id: task_get
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Get task details"
   - id: task_set_dependency
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Set a task dependency"
   - id: task_remove_dependency
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Remove a task dependency"
   - id: task_get_dependencies
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Get task dependency list"
   - id: task_can_execute
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Check if a task can execute (dependencies satisfied)"
   - id: todo_write
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Update the todo list for the current session. To be used proactively and often to track progress and pending tasks. Make sure that at least one task is in_progress at all times. Always provide both content (imperative) and activeForm (present continuous) for each task. Supports dependsOn (list of todo IDs this task depends on) and ownedFiles (list of file paths this task owns) for DAG-based task planning."
   - id: todo_list
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List todo items with optional filtering"
   - id: todo_update
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Update a single todo item"

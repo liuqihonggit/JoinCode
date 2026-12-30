@@ -33,29 +33,11 @@ public sealed class CliNodeDefinition {
     /// <summary>本 exe 真实注册的本地工具 ID，供 <c>--list-local</c> 自报。</summary>
     public required Func<IEnumerable<string>> LocalToolIds { get; init; }
 
-    /// <summary>转发宿主时读取宿主 exe 路径的环境变量名。</summary>
-    public string HostEnvironmentVariable { get; init; } = "JCC_HOST_EXE";
-
-    /// <summary>转发宿主时的默认 exe 名。</summary>
-    public string HostExecutable { get; init; } = "jcc";
-
-    /// <summary>
-    /// 转发宿主时使用的子命令 — 工具组走 <c>mcp_call</c>，斜杠命令组走 <c>slash_call</c>。
-    /// </summary>
-    public string HostVerb { get; init; } = "mcp_call";
-
     /// <summary>
     /// 工具名归一化：斜杠命令要处理 Git Bash 把 <c>/agents</c> 展开成 Windows 路径的情况，
     /// 工具组则保持原名。默认不做变换。
     /// </summary>
     public Func<string, string> NameNormalizer { get; init; } = static name => name;
-
-    /// <summary>
-    /// 转发宿主时工具名的归一化 — 与 <see cref="NameNormalizer"/> 分开：
-    /// 前者改的是传给宿主的命令名（如斜杠命令 /agents → agents），后者改的是调用方给的输入名。
-    /// 默认不变；斜杠组设为去掉前导 '/'。
-    /// </summary>
-    public Func<string, string> HostNameNormalizer { get; init; } = static name => name;
 
     /// <summary>
     /// 工具由另一个独立 exe 执行时的目标名（如 <c>jcc-gh</c>）；为空表示转发宿主。
@@ -287,34 +269,11 @@ public static class CliNodeRunner {
             return await DelegateAsync(definition, toolId, options, ct).ConfigureAwait(false);
         }
 
-        var host = Environment.GetEnvironmentVariable(definition.HostEnvironmentVariable);
-        if (string.IsNullOrWhiteSpace(host)) host = definition.HostExecutable;
-
-        var payload = JsonSerializer.Serialize(options, CliNodeJsonContext.Default.DictionaryStringString);
-        var psi = new ProcessStartInfo(host) {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        psi.ArgumentList.Add(definition.HostVerb);
-        psi.ArgumentList.Add(definition.HostNameNormalizer(toolId));
-        psi.ArgumentList.Add(payload);
-
-        try {
-            using var process = Process.Start(psi) ?? throw new InvalidOperationException("无法启动宿主进程");
-            var stdout = process.StandardOutput.ReadToEndAsync(ct);
-            var stderr = process.StandardError.ReadToEndAsync(ct);
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
-            Write(await stdout.ConfigureAwait(false));
-            WriteError(await stderr.ConfigureAwait(false), newline: false);
-            return process.ExitCode;
-        } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) {
-            WriteError($"工具 '{toolId}' 无本地实现且需宿主 jcc 才能执行（转发层拦截）：{ex.Message}");
-            WriteError($"原因：{definition.HostReason}");
-            WriteError($"修复方式：设置 {definition.HostEnvironmentVariable} 指向 jcc.exe，或把 jcc 加入 PATH；也可用 -h 只查看说明。");
-            return ExitHostUnavailable;
-        }
+        // ADR 0267：宿主状态工具不得由分组 exe 启动新的 jcc 进程转发执行 —— 分组 exe 只跑本 exe 的 local/delegate 工具。
+        WriteError($"工具 '{toolId}' 不在分组 exe '{definition.Title}' 的本地实现中（host 工具归宿主进程内执行）。");
+        WriteError($"原因：{definition.HostReason}");
+        WriteError($"修复方式：宿主会话内直接调用 exec --tool {toolId} --args '{{...}}'；命令行用 jcc tool call exec --tool {toolId} --args '{{...}}'；也可用 -h 只查看说明。");
+        return ExitHostUnavailable;
     }
 
     /// <summary>
@@ -488,7 +447,7 @@ public static class CliNodeRunner {
             ? "local（本 exe 内零依赖实现）"
             : definition.DelegateExecutable is not null
                 ? DelegateModeLabel(definition)
-                : $"host（转发宿主 jcc {definition.HostVerb}）";
+                : "in_process（宿主进程内执行，由宿主 exec 工具调度；分组 exe 不转发宿主）";
         Write($"{definition.Title} / {toolId} — 参数说明（复用现有 [McpToolParameter] 特性）\n");
         Write($"执行方式: {mode}\n");
         var resolution = ToolExecutionPolicyDefaults.Current.ResolveByToolId(toolId);

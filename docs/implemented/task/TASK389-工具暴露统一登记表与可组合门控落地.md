@@ -1,5 +1,7 @@
 # TASK389 — 工具暴露统一登记表与可组合门控落地（聊天记录追加公告送达）
 
+> 后续修订：本任务落地的通道/公告调用句式与动态工具跨进程 CLI 路径已被 [ADR 0267](../adr/cli_jcc/0267-tool-placement-host-exec-and-static-base-tools.md) 取代；保留本文件作为历史验收记录，新实现按 ADR 0267 执行。
+>
 > 根因：工具能否被 AI 调用、走 mcp 还是 cli、何时才暴露，散在层级默认值与 `EffectiveTools.cs` 硬编码条件里，没有逐工具的 YAML 暴露说明；「报错后才暴露」「仅在一定时间内调用」无处声明，且动态改 `tools` 字段会打断前缀缓存。
 > 触发条件：落地 ADR 0266（`tool_exposure.yaml` schema v3 逐工具登记 + `ToolExposureGate` 可组合门控 + 运行期信号 + `ToolExposureAnnouncer` 聊天记录追加公告）时适用。
 > 有效期：2027-12-30（到期复审；条件变化即重估）

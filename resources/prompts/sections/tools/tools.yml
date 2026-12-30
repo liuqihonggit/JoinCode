@@ -34,9 +34,9 @@ blocks:
   execution_legend_all_foreground: |-
     本次运行采用“全前台”：所有工具调用都会同步等待并直接返回真实结果，不会返回 task_id，也不存在需要等待或取消的后台任务（无需调用 tool_task_*）。工具后面的〔control / sync / bounded 预算 / backend〕只是登记表中的静态执行位，本轮一律按前台同步执行，只作为预期耗时参考。带〔重试〕的工具在遇到网络抖动 / 5xx / 限流等瞬态失败时由托管层自动重试（最多 3 次，任务保持运行，无需重发）；没有〔重试〕的工具不自动重试。工具调用协议 v1（所有工具通用）：参数里以 _ 开头的都是控制键，由协议层校验并剥离、不会传给工具——`_retry`（`"none"` 关闭本次自动重试 | `"auto"` 默认跟随工具声明）、`_retry_max_attempts`（1~10 调整本次尝试次数上限，1 等价不重试）；非法取值会直接返回 SV002/SV003/SV004 协议错误而不执行工具。要查某个具体工具的执行位与预算，用 `<exe> <工具名> -h`。
   bash_directive: |-
-    bash 是本轮唯一的通用执行入口：既用于系统命令，也用于探索和调用其余全部 CLI 工具节点。这不是退而求其次，而是设计上的唯一通道 —— 该用就用。
+    bash 是外执入口：用于系统命令与独立进程分组 exe（jcc-tool-<组> <工具>）。依赖会话状态的宿主工具（TODO、蜂群、压缩、门控工具、外部 MCP）一律用静态基础工具 exec 在宿主进程内调用，禁止用 bash 启动新的 jcc 进程代替。
   index_missing: |-
-    分组索引未随包发布 —— 用 `jcc tool tree` 现场发现，不要假设某个命令存在。
+    分组索引未随包发布 —— 先用基础工具 find_tools 现场发现，不要假设某个命令存在。
   restricted_empty: |-
     当前 agent 的工具域内没有独立 CLI 工具组 —— 只用首轮 tools 清单里的工具；越域调用会被集中鉴权拒绝。
   profile_empty: |-
@@ -46,11 +46,11 @@ blocks:
   restricted_header: |-
     其余能力按当前 agent 工具域裁剪后，分装在 {{group_count}} 个独立 exe 里（对当前 agent 可见 {{visible_count}} 个工具）。未列出的组或工具对当前 agent 不可执行 —— 先按定位挑组，再用 `<exe> -h` 按需读，不要预先整段读：
   normal_header: |-
-    其余能力不在首轮 tools 清单里，而是分装在 {{group_count}} 个独立 exe 里（共 {{tool_count}} 个工具，其中 {{isolated_count}} 个不经过宿主直接执行）。每个 exe 的 `-h` 就是它的说明书 —— 先按定位挑组，再按需读，不要预先整段读：
+    其余能力不在首轮 tools 清单里，而是分装在 {{group_count}} 个独立 exe 里（共 {{tool_count}} 个工具，其中 {{isolated_count}} 个不经过宿主直接执行；宿主内工具与外部 MCP 工具由 exec 调度）。独立 exe 的 `-h` 就是它的说明书 —— 先按定位挑组，再按需读，不要预先整段读：
   usage_rules: |-
-    用法四条：① `<exe> -h` 看该组工具清单（大组只给索引）② `<exe> -h <关键词>` 在组内检索 ③ `<exe> <工具> -h` 看单个工具的参数表 ④ `jcc tool call <组> <工具> --参数 值` 执行（组名可省略，给工具名会自动反查所属分组）。
+    用法五条：① 先调用基础工具 `find_tools --query <关键词>` 查找工具，它会返回放置（in_process/process/mcp）与准确调用语法 ② 独立进程工具用 `bash -lc "jcc-tool-<组> <工具> --参数 值"`（或 `jcc tool call <组> <工具> --参数 值`，宿主会按放置分流）③ 宿主内工具与外部 MCP 工具用 `exec --tool <id> --args '{...}'`；门控工具（报错才出现）同样只通过 exec 调用 ④ 独立 exe 用 `<exe> -h` / `<exe> -h <关键词>` / `<exe> <工具> -h` 阅读参数表 ⑤ 聊天记录公告里的工具不在 tools 字段中，按公告给出的 exec 句式调用。
   find_hint: |-
-    记不清归哪个组时：`jcc tool tree` 看全部分组，`jcc tool find <关键词>` 按关键词搜，命中会给出分组与工具名。
+    记不清归哪个组或会不会跨进程时：用基础工具 `find_tools`（可带 --kind in_process/process/mcp/gated）；命令行排查可 `jcc tool tree` / `jcc tool find <关键词>`。
   explore_once: |-
     探索一次就记住：同一任务内不要反复 tree/find 同一个关键词，查到就往下做；探索结果用完即弃，不要复述进回答。
   coverage_note: |-

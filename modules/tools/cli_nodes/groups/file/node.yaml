@@ -6,6 +6,8 @@ tier: secondary
 name: jcc-tool-file
 summary: "删除单文件（默认软删到 .jcc/trash；编译产物直接删除）; 结构化删除文件/目录：先枚举并回显容量；普通数据默认软删到 .jcc/trash，编译产物直接删除; Edit file using regex pattern to replace matched text"
 category: file
+placements: [process, in_process]
+state_scopes: [workspace, session]
 exe: jcc-tool-file.exe
 tags: [apply, delete, directory, file, send]
 tool_count: 11
@@ -14,34 +16,56 @@ parameters: []
 tools:
   - id: file_delete
     mode: local
+    placement: process
+    state_scope: workspace
     description: "删除单文件（默认软删到 .jcc/trash；编译产物直接删除）"
   - id: delete_path
     mode: host
+    placement: in_process
+    state_scope: session
     description: "结构化删除文件/目录：先枚举并回显容量；普通数据默认软删到 .jcc/trash，编译产物直接删除"
   - id: file_edit_regex
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Edit file using regex pattern to replace matched text"
   - id: file_insert_lines
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Insert new content after a specified line in the file"
   - id: file_delete_lines
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Delete a range of lines from the file"
   - id: file_batch_edit
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Batch edit multiple files with the same search-and-replace"
   - id: directory_list
     mode: local
+    placement: process
+    state_scope: workspace
     description: "List directory contents including files and subdirectories"
   - id: apply_patch
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Apply a unified diff patch to one or more files"
   - id: file_snip_lines
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Read a range of lines from the file (snip read)"
   - id: file_snip_preview
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Get file preview info (size, line count, first N lines)"
   - id: send_user_file
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Send file for user to view or download"

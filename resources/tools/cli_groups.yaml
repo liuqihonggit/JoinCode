@@ -8,6 +8,8 @@ groups:
   - id: agent
     tier: secondary
     exe: jcc-tool-agent
+    placements: [in_process, process]
+    state_scopes: [session, workspace]
     tools: 78
     local: 26
     delegate: 0
@@ -17,6 +19,8 @@ groups:
   - id: code
     tier: secondary
     exe: jcc-tool-code
+    placements: [process, in_process]
+    state_scopes: [workspace, session]
     tools: 33
     local: 32
     delegate: 0
@@ -26,6 +30,8 @@ groups:
   - id: file
     tier: secondary
     exe: jcc-tool-file
+    placements: [process, in_process]
+    state_scopes: [workspace, session]
     tools: 11
     local: 10
     delegate: 0
@@ -35,6 +41,8 @@ groups:
   - id: git
     tier: secondary
     exe: jcc-tool-git
+    placements: [process]
+    state_scopes: [workspace]
     tools: 10
     local: 10
     delegate: 0
@@ -44,6 +52,8 @@ groups:
   - id: github
     tier: plugin
     exe: jcc-tool-github
+    placements: [process]
+    state_scopes: [workspace]
     tools: 173
     local: 0
     delegate: 173
@@ -53,6 +63,8 @@ groups:
   - id: mcp
     tier: secondary
     exe: jcc-tool-mcp
+    placements: [process, in_process]
+    state_scopes: [workspace, session]
     tools: 25
     local: 7
     delegate: 0
@@ -62,6 +74,8 @@ groups:
   - id: media
     tier: secondary
     exe: jcc-tool-media
+    placements: [process]
+    state_scopes: [workspace]
     tools: 67
     local: 67
     delegate: 0
@@ -71,6 +85,8 @@ groups:
   - id: search
     tier: secondary
     exe: jcc-tool-search
+    placements: [process, in_process]
+    state_scopes: [workspace, session]
     tools: 46
     local: 14
     delegate: 0
@@ -80,6 +96,8 @@ groups:
   - id: shell
     tier: secondary
     exe: jcc-tool-shell
+    placements: [process, in_process]
+    state_scopes: [workspace, session]
     tools: 27
     local: 10
     delegate: 0
@@ -89,6 +107,8 @@ groups:
   - id: slash
     tier: secondary
     exe: jcc-tool-slash
+    placements: [in_process, process]
+    state_scopes: [session, workspace]
     tools: 98
     local: 4
     delegate: 0
@@ -98,6 +118,8 @@ groups:
   - id: system
     tier: secondary
     exe: jcc-tool-system
+    placements: [in_process, process]
+    state_scopes: [session, workspace]
     tools: 79
     local: 22
     delegate: 0
@@ -107,6 +129,8 @@ groups:
   - id: tools
     tier: secondary
     exe: jcc-tool-tools
+    placements: [process, in_process]
+    state_scopes: [workspace, session]
     tools: 18
     local: 9
     delegate: 0
@@ -116,6 +140,8 @@ groups:
   - id: web
     tier: secondary
     exe: jcc-tool-web
+    placements: [process, in_process]
+    state_scopes: [workspace, session]
     tools: 5
     local: 3
     delegate: 0

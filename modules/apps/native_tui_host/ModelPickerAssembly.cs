@@ -97,11 +97,13 @@ internal static class ModelPickerAssembly
     /// 模型清单排序纯函数（测试友好），忽略大小写匹配（模型 ID 大小写不敏感惯例）。</summary>
     internal static IEnumerable<ModelEntry> SortByHistory(ModelEntry[] models, List<string> history)
     {
-        var historySet = history.ToDictionary(m => m, StringComparer.OrdinalIgnoreCase);
+        var historySet = new HashSet<string>(history, StringComparer.OrdinalIgnoreCase);
+        var modelById = new Dictionary<string, ModelEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var model in models) modelById.TryAdd(model.Id, model);
         var inHistory = history
-            .Select(h => models.FirstOrDefault(m => string.Equals(m.Id, h, StringComparison.OrdinalIgnoreCase)))
+            .Select(h => modelById.TryGetValue(h, out var model) ? model : null)
             .OfType<ModelEntry>();
-        var notInHistory = models.Where(m => !historySet.ContainsKey(m.Id));
+        var notInHistory = models.Where(m => !historySet.Contains(m.Id));
         return inHistory.Concat(notInHistory);
     }
 

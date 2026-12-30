@@ -195,7 +195,7 @@ public sealed class MeetingTurnRunner {
 
     private async Task<SpeakerSetup> ResolveSpeakerSetupAsync(TeamId teamId, AgentId speakerId, CancellationToken cancellationToken) {
         var team = await _teamManager.GetTeamAsync(teamId, cancellationToken).ConfigureAwait(false);
-        var member = team?.MemberDetails.FirstOrDefault(m => m.AgentId == speakerId);
+        var member = team?.FindMember(speakerId);
         if (member is null) {
             return new SpeakerSetup { Error = Fail(speakerId, $"被点名者 {speakerId} 不在团队 {teamId} 的成员表中。请核对 meeting.json 的成员 id。") };
         }

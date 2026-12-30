@@ -97,6 +97,18 @@ public sealed partial class PendingConfirmationQueue : ServiceEntity, JoinCode.A
     }
 
     /// <inheritdoc/>
+    public bool TryGet(string id, [NotNullWhen(true)] out JoinCode.Abstractions.Interfaces.PendingConfirmationItem? item) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        PurgeExpired();
+        if (_pending.TryGetValue(id, out var entry)) {
+            item = entry.Item;
+            return true;
+        }
+        item = null;
+        return false;
+    }
+
+    /// <inheritdoc/>
     public bool TryResolve(string id, JoinCode.Abstractions.Interfaces.PendingConfirmationDecision decision) {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
 

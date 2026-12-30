@@ -61,6 +61,9 @@ public sealed class ToolExposureManifest {
         new Dictionary<string, ToolExposureSpec>(StringComparer.Ordinal);
     private static readonly IReadOnlyList<ToolExposureSpec> s_emptyDynamicTools = [];
 
+    /// <summary>生效工具视图缓存：清单不可变，同一 (profile, 启用组, 开关) 的解析结果只算一次。</summary>
+    private readonly ConcurrentDictionary<string, EffectiveTools> _effectiveCache = new(StringComparer.Ordinal);
+
     private ToolExposureManifest(
         string source,
         IReadOnlyDictionary<ToolTier, ToolTierRule> tiers,
@@ -140,6 +143,30 @@ public sealed class ToolExposureManifest {
         using var reader = new StreamReader(stream);
         return Parse(reader.ReadToEnd(), ResourceName);
     }
+
+    /// <summary>按 (profile, 启用组, overrides 开关, gate 开关) 缓存生效工具视图（key 对启用组做去重排序，set 语义）。</summary>
+    internal EffectiveTools ResolveEffective(string profileName, IReadOnlyList<string>? enabledGroups, bool useOverrides, bool useGates) {
+        var key = BuildEffectiveCacheKey(profileName, enabledGroups, useOverrides, useGates);
+        return _effectiveCache.GetOrAdd(
+            key,
+            static (_, state) => EffectiveTools.ResolveCore(
+                state.Manifest, state.ProfileName, state.EnabledGroups, state.UseOverrides, state.UseGates),
+            new EffectiveResolveState(this, profileName, enabledGroups, useOverrides, useGates));
+    }
+
+    private static string BuildEffectiveCacheKey(string profileName, IReadOnlyList<string>? enabledGroups, bool useOverrides, bool useGates) {
+        var groups = enabledGroups is null
+            ? "*"
+            : string.Join(",", enabledGroups.Distinct(StringComparer.Ordinal).OrderBy(static id => id, StringComparer.Ordinal));
+        return string.Concat(profileName, "|", groups, "|", useOverrides ? "1" : "0", "|", useGates ? "1" : "0");
+    }
+
+    private readonly record struct EffectiveResolveState(
+        ToolExposureManifest Manifest,
+        string ProfileName,
+        IReadOnlyList<string>? EnabledGroups,
+        bool UseOverrides,
+        bool UseGates);
 
     private static IReadOnlyDictionary<ToolTier, ToolTierRule> ParseTiers(YamlMappingNode root, string source) {
         var tiersNode = RequireMapping(root, "tiers", source, "根节点");

@@ -835,6 +835,11 @@ public sealed class QueryEngineExecutionClassTests {
 
         public IReadOnlyList<ToolTaskSnapshot> List(SessionId? sessionId = null, AgentId? agentId = null) => [];
 
+        public bool TryFindRunningByWaitKey(SessionId? sessionId, string matchKey, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ToolTaskSnapshot? task) {
+            task = null;
+            return false;
+        }
+
         public bool TryCancel(TaskId taskId) => false;
 
         public ToolTaskHandle? TryRestart(TaskId taskId) => null;
@@ -920,6 +925,13 @@ public sealed class QueryEngineExecutionClassTests {
         public IReadOnlyList<ToolTaskSnapshot> List(SessionId? sessionId = null, AgentId? agentId = null) =>
             _snapshots.Where(snapshot => sessionId is null || snapshot.SessionId == sessionId)
                 .Where(snapshot => agentId is null || snapshot.OwnerAgentId == agentId).ToArray();
+
+        public bool TryFindRunningByWaitKey(SessionId? sessionId, string matchKey, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ToolTaskSnapshot? task) {
+            task = _snapshots.FirstOrDefault(snapshot => snapshot.Status == ToolTaskStatus.Running
+                && string.Equals(snapshot.WaitKey, matchKey, StringComparison.Ordinal)
+                && (sessionId is null || snapshot.SessionId == sessionId));
+            return task is not null;
+        }
 
         public bool TryCancel(TaskId taskId) {
             _cancelled.Add(taskId.Value);

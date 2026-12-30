@@ -255,9 +255,8 @@ public sealed partial class LspService : ServiceEntity, ILspService {
             }
             _logger?.LogInformation("Workspace symbol search: server='{Name}' (auto-detected from file), workspace='{Root}'", server.Name, workspacePath);
         } else {
-            server = allServers.Values.FirstOrDefault(s => s.State == LspServerState.Running)
-                  ?? allServers.Values.FirstOrDefault();
-            if (server == null) {
+            if (!TryFindServer(static s => s.State == LspServerState.Running, out server) &&
+                !TryFindServer(static _ => true, out server)) {
                 return [];
             }
             workspaceRoot = await GitWorkspaceResolver.FindWorkspaceRootAsync(workspacePath, _fs, cancellationToken).ConfigureAwait(false);
@@ -338,8 +337,7 @@ public sealed partial class LspService : ServiceEntity, ILspService {
 
         var paramObj = new LspCallHierarchyItemParam { Item = item };
 
-        var server = _lspManager.GetAllServers().Values.FirstOrDefault(s => s.IsHealthy);
-        if (server == null) return [];
+        if (!TryFindServer(static s => s.IsHealthy, out var server)) return [];
 
         var result = await server.SendRequestAsync(LspMethod.CallHierarchyIncomingCalls.ToValue(), paramObj, cancellationToken).ConfigureAwait(false);
 
@@ -362,8 +360,7 @@ public sealed partial class LspService : ServiceEntity, ILspService {
 
         var paramObj = new LspCallHierarchyItemParam { Item = item };
 
-        var server = _lspManager.GetAllServers().Values.FirstOrDefault(s => s.IsHealthy);
-        if (server == null) return [];
+        if (!TryFindServer(static s => s.IsHealthy, out var server)) return [];
 
         var result = await server.SendRequestAsync(LspMethod.CallHierarchyOutgoingCalls.ToValue(), paramObj, cancellationToken).ConfigureAwait(false);
 
@@ -464,6 +461,12 @@ public sealed partial class LspService : ServiceEntity, ILspService {
         }
 
         return [];
+    }
+
+    private bool TryFindServer(Func<ILspServerInstance, bool> predicate, [NotNullWhen(true)] out ILspServerInstance? server) {
+        if (_lspManager is LspManager concrete) return concrete.TryFindServer(predicate, out server);
+        server = _lspManager.GetAllServers().Values.FirstOrDefault(predicate);
+        return server is not null;
     }
 
     private void RecordLspMetrics(string operation)

@@ -43,7 +43,7 @@ public sealed partial class PipeQueryService : IQueryService {
         var responseStream = SendStreamingRequestAsync(request, cancellationToken);
 
         // 累积工具调用信息（流式响应中 tool_calls 可能跨多个 chunk，多个 tool_calls 按 index 分槽）
-        var toolCallAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
+        var toolCallAccumulator = new ToolCallAccumulator();
 
         await foreach (var chunk in responseStream) {
             if (chunk.Choices.Count == 0) continue;
@@ -61,7 +61,7 @@ public sealed partial class PipeQueryService : IQueryService {
             // finish_reason = tool_calls 时，输出完整的工具调用信息
             if (choice.FinishReason == OpenAIFinishReasonEnumConstants.ToolCalls && toolCallAccumulator.Count > 0) {
                 var entries = toolCallAccumulator
-                    .OrderBy(kv => kv.Key)
+                    .OrderedEntries()
                     .Select(kv => new ToolCallEntry { Id = kv.Value.Id, Name = kv.Value.Name, Arguments = kv.Value.Arguments.ToString() })
                     .ToList();
                 yield return new StreamEvent(role, content, chunk.Model,
@@ -86,7 +86,7 @@ public sealed partial class PipeQueryService : IQueryService {
 
         if (toolCallAccumulator.Count > 0) {
             var flushEntries = toolCallAccumulator
-                .OrderBy(kv => kv.Key)
+                .OrderedEntries()
                 .Select(kv => new ToolCallEntry { Id = kv.Value.Id, Name = kv.Value.Name, Arguments = kv.Value.Arguments.ToString() })
                 .ToList();
             yield return new StreamEvent(MessageRole.Assistant, null, null,

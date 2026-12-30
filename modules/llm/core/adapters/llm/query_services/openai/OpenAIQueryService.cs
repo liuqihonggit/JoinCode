@@ -43,25 +43,8 @@ public class OpenAIQueryService : QueryServiceBase {
     }
 
     /// <summary>处理流式 tool_call delta — 累积到 toolCallAccumulator，支持 Index 缺失/Id 匹配/Name 更新</summary>
-    internal static void ProcessToolCallDelta(OpenAIToolCall tc, Dictionary<int, (string Id, string Name, StringBuilder Arguments)> toolCallAccumulator) {
-        var idx = tc.Index ?? 0;
-
-        if (!string.IsNullOrEmpty(tc.Id)) {
-            var existingByIdx = toolCallAccumulator.FirstOrDefault(kv => kv.Value.Id == tc.Id);
-            if (existingByIdx.Key != default || (toolCallAccumulator.Count > 0 && toolCallAccumulator.ContainsKey(idx) && toolCallAccumulator[idx].Id == tc.Id))
-                idx = existingByIdx.Key;
-        }
-
-        if (!string.IsNullOrEmpty(tc.Id) || !toolCallAccumulator.ContainsKey(idx)) {
-            var effectiveId = string.IsNullOrEmpty(tc.Id) ? $"call_{Guid.NewGuid():N}"[..20] : tc.Id;
-            toolCallAccumulator[idx] = (effectiveId, tc.Function?.Name ?? "", new StringBuilder());
-        } else if (!string.IsNullOrEmpty(tc.Function?.Name) && toolCallAccumulator.TryGetValue(idx, out var existingName)) {
-            toolCallAccumulator[idx] = (existingName.Id, tc.Function.Name, existingName.Arguments);
-        }
-
-        if (tc.Function?.Arguments != null && toolCallAccumulator.TryGetValue(idx, out var existing)) {
-            existing.Arguments.Append(tc.Function.Arguments);
-        }
+    internal static void ProcessToolCallDelta(OpenAIToolCall tc, ToolCallAccumulator toolCallAccumulator) {
+        toolCallAccumulator.AddDelta(tc);
     }
 
     /// <summary>流式：构建 OpenAI 请求 → 发送流式 → 累积工具调用 → yield StreamEvent</summary>
@@ -178,16 +161,16 @@ public class OpenAIQueryService : QueryServiceBase {
         }
     }
 
-    private static JsonElement BuildAllToolCallsElement(Dictionary<int, (string Id, string Name, StringBuilder Arguments)> accumulator) {
+    private static JsonElement BuildAllToolCallsElement(ToolCallAccumulator accumulator) {
         var entries = accumulator
-            .OrderBy(kv => kv.Key)
+            .OrderedEntries()
             .Select(kv => new ToolCallEntry { Id = kv.Value.Id, Name = kv.Value.Name, Arguments = kv.Value.Arguments.ToString() })
             .ToList();
         return ToolCallEntry.ToToolCallsJson(entries);
     }
 
     private sealed class OpenAIStreamState {
-        internal Dictionary<int, (string Id, string Name, StringBuilder Arguments)> ToolCallAccumulator { get; } = new();
+        internal ToolCallAccumulator ToolCallAccumulator { get; } = new();
         internal StringBuilder DescRequestAccumulator { get; } = new();
         internal string LastFinishReason { get; set; } = OpenAIFinishReasonEnumConstants.Stop;
         internal bool IsFirstChunk { get; set; } = true;
@@ -571,5 +554,51 @@ public class OpenAIQueryService : QueryServiceBase {
         if (headers == null) return;
         foreach (var kvp in headers)
             meta[$"ratelimit_{kvp.Key}"] = JsonElementHelper.FromString(kvp.Value);
+    }
+}
+
+/// <summary>
+/// 流式 tool_call 累加器 — 按 index 分槽存参数片段，并维护 tool_call id → index 映射，
+/// 使 Id 匹配为 O(1)（并行多工具调用时不再每个 delta 扫全部槽）。
+/// </summary>
+internal sealed class ToolCallAccumulator {
+    private readonly Dictionary<int, (string Id, string Name, StringBuilder Arguments)> _slots = new();
+    private readonly Dictionary<string, int> _slotById = new(StringComparer.Ordinal);
+
+    /// <summary>当前已累积的工具调用槽数。</summary>
+    public int Count => _slots.Count;
+
+    /// <summary>按 index 升序返回各槽内容。</summary>
+    public IEnumerable<KeyValuePair<int, (string Id, string Name, StringBuilder Arguments)>> OrderedEntries() =>
+        _slots.OrderBy(kv => kv.Key);
+
+    /// <summary>清空所有槽与 Id 映射。</summary>
+    public void Clear() {
+        _slots.Clear();
+        _slotById.Clear();
+    }
+
+    /// <summary>处理单个 tool_call delta — 支持 Index 缺失、按 Id 回归已有槽、Name 更新与参数拼接。</summary>
+    public void AddDelta(OpenAIToolCall tc) {
+        var idx = tc.Index ?? 0;
+
+        if (!string.IsNullOrEmpty(tc.Id) && _slotById.TryGetValue(tc.Id, out var knownIdx)) {
+            idx = knownIdx;
+        }
+
+        if (!string.IsNullOrEmpty(tc.Id) || !_slots.ContainsKey(idx)) {
+            var effectiveId = string.IsNullOrEmpty(tc.Id) ? $"call_{Guid.NewGuid():N}"[..20] : tc.Id;
+            if (_slots.TryGetValue(idx, out var replaced) && !string.Equals(replaced.Id, effectiveId, StringComparison.Ordinal)) {
+                _slotById.Remove(replaced.Id);
+            }
+            _slots[idx] = (effectiveId, tc.Function?.Name ?? "", new StringBuilder());
+            _slotById[effectiveId] = idx;
+        } else if (!string.IsNullOrEmpty(tc.Function?.Name) && _slots.TryGetValue(idx, out var existingName)) {
+            _slots[idx] = (existingName.Id, tc.Function.Name, existingName.Arguments);
+        }
+
+        if (tc.Function?.Arguments != null && _slots.TryGetValue(idx, out var existing)) {
+            existing.Arguments.Append(tc.Function.Arguments);
+        }
     }
 }

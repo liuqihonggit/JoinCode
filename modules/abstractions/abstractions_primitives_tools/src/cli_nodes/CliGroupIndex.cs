@@ -47,6 +47,8 @@ public sealed record CliGroupEntry {
 /// 禁止在提示词里手写组名清单：加一个组而提示词不知道，模型就永远发现不了它。</para>
 /// </summary>
 public sealed class CliGroupIndex {
+    private static readonly Lazy<CliGroupIndex> s_default = new(LoadDefaultCore);
+
     private CliGroupIndex(IReadOnlyList<CliGroupEntry> groups) {
         var duplicate = groups.GroupBy(group => group.Id, StringComparer.OrdinalIgnoreCase)
             .FirstOrDefault(group => group.Count() > 1);
@@ -68,8 +70,10 @@ public sealed class CliGroupIndex {
     /// <summary>不经过宿主的工具数（local + delegate）。</summary>
     public int IsolatedToolCount => Groups.Sum(group => group.IsolatedCount);
 
-    /// <summary>从内嵌资源加载。</summary>
-    public static CliGroupIndex LoadDefault() {
+    /// <summary>从内嵌资源加载（进程内只解析一次：内嵌资源不可变，重复解析是每请求的纯浪费）。</summary>
+    public static CliGroupIndex LoadDefault() => s_default.Value;
+
+    private static CliGroupIndex LoadDefaultCore() {
         var assembly = typeof(CliGroupIndex).Assembly;
         const string resourceName = "JoinCode.CliNodes.cli_groups.yaml";
         using var stream = assembly.GetManifestResourceStream(resourceName)

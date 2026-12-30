@@ -46,7 +46,7 @@ public sealed partial class HubQueryService : IQueryService {
         var request = CreateChatRequest(chatHistory, executionSettings, stream: true);
         var responseStream = SendStreamingRequestAsync(request, cancellationToken);
 
-        var toolCallAccumulator = new Dictionary<int, (string Id, string Name, StringBuilder Arguments)>();
+        var toolCallAccumulator = new ToolCallAccumulator();
 
         await foreach (var chunk in responseStream) {
             if (chunk.Choices.Count == 0) continue;
@@ -62,7 +62,7 @@ public sealed partial class HubQueryService : IQueryService {
 
             if (choice.FinishReason == OpenAIFinishReasonEnumConstants.ToolCalls && toolCallAccumulator.Count > 0) {
                 var entries = toolCallAccumulator
-                    .OrderBy(kv => kv.Key)
+                    .OrderedEntries()
                     .Select(kv => new ToolCallEntry { Id = kv.Value.Id, Name = kv.Value.Name, Arguments = kv.Value.Arguments.ToString() })
                     .ToList();
                 yield return new StreamEvent(role, content, chunk.Model,
@@ -87,7 +87,7 @@ public sealed partial class HubQueryService : IQueryService {
 
         if (toolCallAccumulator.Count > 0) {
             var flushEntries = toolCallAccumulator
-                .OrderBy(kv => kv.Key)
+                .OrderedEntries()
                 .Select(kv => new ToolCallEntry { Id = kv.Value.Id, Name = kv.Value.Name, Arguments = kv.Value.Arguments.ToString() })
                 .ToList();
             yield return new StreamEvent(MessageRole.Assistant, null, null,

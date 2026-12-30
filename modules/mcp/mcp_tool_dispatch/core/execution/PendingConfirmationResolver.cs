@@ -29,8 +29,7 @@ public sealed partial class PendingConfirmationResolver : ServiceEntity, IPendin
             return false;
         }
 
-        var item = _queue.Snapshot().FirstOrDefault(candidate => string.Equals(candidate.Id, id, StringComparison.Ordinal));
-        if (item is null || !_queue.TryResolve(id, decision)) {
+        if (!_queue.TryGet(id, out var item) || !_queue.TryResolve(id, decision)) {
             return false;
         }
 

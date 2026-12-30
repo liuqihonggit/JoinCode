@@ -197,10 +197,11 @@ public sealed class ModelConfigLoader : IModelConfigLoader {
             if (string.IsNullOrEmpty(providerName) && models.Count > 0)
                 throw new InvalidOperationException("模型配置非法: 供应商标识不能为空（模型唯一标记格式为 provider/modelId）。");
 
-            var defaultModelId = ResolveDefaultModelId(rawConfig.DefaultModelId, models,
-                models.FirstOrDefault(static m => m.Capabilities?.FastMode == true) ?? models.FirstOrDefault());
-            var defaultFastModelId = ResolveDefaultModelId(rawConfig.DefaultFastModelId, models,
-                models.FirstOrDefault(static m => m.Capabilities?.FastMode == true) ?? models.FirstOrDefault());
+            var modelsById = new Dictionary<string, ModelItemConfig>(StringComparer.OrdinalIgnoreCase);
+            foreach (var model in models) modelsById.TryAdd(model.Id, model);
+            var fastDefault = models.FirstOrDefault(static m => m.Capabilities?.FastMode == true) ?? models.FirstOrDefault();
+            var defaultModelId = ResolveDefaultModelId(rawConfig.DefaultModelId, modelsById, fastDefault);
+            var defaultFastModelId = ResolveDefaultModelId(rawConfig.DefaultFastModelId, modelsById, fastDefault);
             normalized[providerName] = rawConfig with {
                 DefaultModelId = defaultModelId,
                 DefaultFastModelId = defaultFastModelId,
@@ -228,10 +229,10 @@ public sealed class ModelConfigLoader : IModelConfigLoader {
         return result;
     }
 
-    private static string ResolveDefaultModelId(string? configured, List<ModelItemConfig> models, ModelItemConfig? fallback) {
+    private static string ResolveDefaultModelId(string? configured, Dictionary<string, ModelItemConfig> modelsById, ModelItemConfig? fallback) {
         if (string.IsNullOrWhiteSpace(configured)) return fallback?.Id ?? string.Empty;
         var trimmed = configured.Trim();
-        var match = models.FirstOrDefault(m => m.Id.Equals(trimmed, StringComparison.OrdinalIgnoreCase));
+        var match = modelsById.GetValueOrDefault(trimmed);
         return match?.Id ?? trimmed;
     }
 

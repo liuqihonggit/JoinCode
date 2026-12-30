@@ -149,7 +149,8 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
     /// <returns>以工具名称为键的工具处理器只读字典。</returns>
     public Task<IReadOnlyDictionary<string, IToolHandler>> GetAllToolsAsync(CancellationToken cancellationToken = default) {
 
-        return Task.FromResult<IReadOnlyDictionary<string, IToolHandler>>(_tools.ToFrozenDictionary());
+        // 直接返回并发字典只读视图，避免每次列表查询全量拷贝；枚举期间并发写是线程安全的
+        return Task.FromResult<IReadOnlyDictionary<string, IToolHandler>>(_tools);
 
     }
 
@@ -172,7 +173,8 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
     /// <returns>属于指定种类的工具处理器只读字典，若无则返回空字典。</returns>
     public Task<IReadOnlyDictionary<string, IToolHandler>> GetToolsByKindAsync(ToolKind kind, CancellationToken cancellationToken = default) {
 
-        return Task.FromResult<IReadOnlyDictionary<string, IToolHandler>>(_kindIndex.GetValueOrDefault(kind)?.ToFrozenDictionary() ?? FrozenDictionary<string, IToolHandler>.Empty);
+        var bucket = _kindIndex.GetValueOrDefault(kind);
+        return Task.FromResult<IReadOnlyDictionary<string, IToolHandler>>(bucket is not null ? bucket : FrozenDictionary<string, IToolHandler>.Empty);
 
     }
 
@@ -185,7 +187,8 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
     public Task<IReadOnlyDictionary<string, IToolHandler>> GetToolsByGroupAsync(string groupName, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrEmpty(groupName);
 
-        return Task.FromResult<IReadOnlyDictionary<string, IToolHandler>>(_groupIndex.GetValueOrDefault(groupName)?.ToFrozenDictionary() ?? FrozenDictionary<string, IToolHandler>.Empty);
+        var bucket = _groupIndex.GetValueOrDefault(groupName);
+        return Task.FromResult<IReadOnlyDictionary<string, IToolHandler>>(bucket is not null ? bucket : FrozenDictionary<string, IToolHandler>.Empty);
 
     }
 

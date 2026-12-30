@@ -286,6 +286,15 @@ public sealed class ToolTaskToolHandlersTests {
 
         public IReadOnlyList<ToolTaskSnapshot> List(SessionId? sessionId = null, AgentId? agentId = null) => [snapshot];
 
+        public bool TryFindRunningByWaitKey(SessionId? sessionId, string matchKey, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ToolTaskSnapshot? task) {
+            task = snapshot.Status == ToolTaskStatus.Running
+                && string.Equals(snapshot.WaitKey, matchKey, StringComparison.Ordinal)
+                && (sessionId is null || snapshot.SessionId == sessionId)
+                ? snapshot
+                : null;
+            return task is not null;
+        }
+
         public bool TryCancel(TaskId taskId) => false;
 
         public ToolTaskHandle? TryRestart(TaskId taskId) => null;

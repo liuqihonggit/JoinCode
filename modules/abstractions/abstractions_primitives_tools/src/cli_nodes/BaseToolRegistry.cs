@@ -8,7 +8,10 @@ public sealed record BaseToolDefinition(string Name, string Description, ToolSch
 /// 来源为 resources/tools/base.yaml 内嵌资源，取代 [McpToolDispatch] 特性 + 源码生成器。
 /// </summary>
 public sealed class BaseToolRegistry {
+    private static readonly Lazy<BaseToolRegistry> s_default = new(LoadDefaultCore);
+
     private readonly FrozenDictionary<string, CliToolDescriptor> _byId;
+    private readonly FrozenDictionary<string, CliToolDescriptor> _byIdIgnoreCase;
 
     /// <summary>全部基础工具（保持 YAML 中的声明顺序）。</summary>
     public IReadOnlyList<CliToolDescriptor> All { get; }
@@ -25,14 +28,22 @@ public sealed class BaseToolRegistry {
 
         All = manifest.Tools;
         _byId = manifest.Tools.ToFrozenDictionary(tool => tool.Id, StringComparer.Ordinal);
+        _byIdIgnoreCase = manifest.Tools.ToFrozenDictionary(tool => tool.Id, StringComparer.OrdinalIgnoreCase);
     }
 
     public static BaseToolRegistry FromManifest(BaseToolManifest manifest) => new(manifest);
 
-    public static BaseToolRegistry LoadDefault() =>
+    /// <summary>内嵌资源加载（进程内只解析一次；对象不可变，可安全共享）。</summary>
+    public static BaseToolRegistry LoadDefault() => s_default.Value;
+
+    private static BaseToolRegistry LoadDefaultCore() =>
         FromManifest(NodeManifestLoader.LoadBaseFromResources());
 
     public CliToolDescriptor? Get(string id) => _byId.TryGetValue(id, out var descriptor) ? descriptor : null;
+
+    /// <summary>按 id 大小写不敏感查找（CLI 入口名称归一化后的宽松匹配口径，与 <see cref="Get"/> 的严格口径区分）。</summary>
+    public CliToolDescriptor? GetIgnoreCase(string id) =>
+        _byIdIgnoreCase.TryGetValue(id, out var descriptor) ? descriptor : null;
 
     /// <summary>转换为可直送供应商 tools 字段的定义列表。</summary>
     /// <param name="policy">执行语义注册表；null 时用进程级共享实例（ADR 0220）。</param>

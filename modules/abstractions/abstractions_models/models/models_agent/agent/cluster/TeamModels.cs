@@ -97,6 +97,21 @@ public sealed record TeamInfo {
     /// 最后活动时间
     /// </summary>
     public DateTime LastActivityAt { get; init; } = DateTime.UtcNow;
+
+    private static readonly ConditionalWeakTable<TeamInfo, Dictionary<AgentId, TeamMemberInfo>> s_memberIndexes = new();
+
+    /// <summary>按成员 AgentId 查成员详情（O(1)）；不是团队成员返回 null。索引按团队实例缓存一次，消费方不再各自扫描 MemberDetails。</summary>
+    /// <param name="agentId">成员 AgentId。</param>
+    /// <returns>成员详情；未登记返回 <see langword="null"/>。</returns>
+    public TeamMemberInfo? FindMember(AgentId agentId) {
+        var index = s_memberIndexes.GetValue(this, static team => {
+            var map = new Dictionary<AgentId, TeamMemberInfo>(team.MemberDetails.Count);
+            foreach (var member in team.MemberDetails)
+                map.TryAdd(member.AgentId, member);
+            return map;
+        });
+        return index.TryGetValue(agentId, out var found) ? found : null;
+    }
 }
 
 /// <summary>

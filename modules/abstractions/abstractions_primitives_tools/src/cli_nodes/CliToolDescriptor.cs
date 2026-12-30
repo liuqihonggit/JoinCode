@@ -51,15 +51,44 @@ public sealed record CliToolDescriptor {
     /// <param name="toolId">工具 ID 或任意等价写法（大小写不敏感）。</param>
     /// <returns>命中条目；未声明或名称有歧义时返回 <see langword="null"/>。</returns>
     public CliToolEntry? FindTool(string toolId) {
+        if (string.IsNullOrEmpty(toolId)) return null;
+        var index = s_lookupIndexes.GetValue(this, static descriptor => ToolLookupIndex.Build(descriptor));
+
         // 条目自带的 ID / aliases 优先 —— 斜杠组的 aliases 与 ID 完全等价，不参与前缀推导
-        var direct = Tools.FirstOrDefault(entry => entry.Matches(toolId));
-        if (direct is not null) return direct;
+        if (index.DirectByKey.TryGetValue(NormalizeLookupKey(toolId), out var direct)) return direct;
 
         // 再走全名/短名/同义词互认，规则与分组 exe 侧共用 ToolAliasTable（唯一数据源）
-        var resolved = ToolAliasTable.Resolve(Id, Tools.Select(entry => entry.Id).ToArray(), toolId);
-        return resolved is null
-            ? null
-            : Tools.FirstOrDefault(entry => string.Equals(entry.Id, resolved, StringComparison.OrdinalIgnoreCase));
+        var resolved = ToolAliasTable.Resolve(Id, index.Ids, toolId);
+        return resolved is not null && index.ById.TryGetValue(resolved, out var entry) ? entry : null;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CliToolDescriptor, ToolLookupIndex> s_lookupIndexes = new();
+
+    private static string NormalizeLookupKey(string name) => name.TrimStart('/');
+
+    /// <summary>子工具查找索引 — 按描述符实例缓存一次（描述符不可变；首命中优先，与逐条 FirstOrDefault 同义）。</summary>
+    private sealed class ToolLookupIndex {
+        public required string[] Ids { get; init; }
+
+        public required Dictionary<string, CliToolEntry> DirectByKey { get; init; }
+
+        public required Dictionary<string, CliToolEntry> ById { get; init; }
+
+        public static ToolLookupIndex Build(CliToolDescriptor descriptor) {
+            var direct = new Dictionary<string, CliToolEntry>(StringComparer.OrdinalIgnoreCase);
+            var byId = new Dictionary<string, CliToolEntry>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in descriptor.Tools) {
+                byId.TryAdd(entry.Id, entry);
+                direct.TryAdd(NormalizeLookupKey(entry.Id), entry);
+                foreach (var alias in entry.Aliases)
+                    direct.TryAdd(NormalizeLookupKey(alias), entry);
+            }
+            return new ToolLookupIndex {
+                Ids = descriptor.Tools.Select(entry => entry.Id).ToArray(),
+                DirectByKey = direct,
+                ById = byId
+            };
+        }
     }
 
     /// <summary>是否为进入协议原生 tools 字段的基础工具。</summary>

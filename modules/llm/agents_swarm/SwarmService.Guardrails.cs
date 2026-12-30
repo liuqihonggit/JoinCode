@@ -26,8 +26,8 @@ public sealed partial class SwarmService {
         var ct = _disposeCts.Token;
         if (!_routes.TryGetValue(c.Signal.AgentId, out var route)) return null;
         var record = await GetOrLoadRecordAsync(route.SwarmId, ct).ConfigureAwait(false);
-        var node = record?.Nodes.FirstOrDefault(n =>
-            string.Equals(n.NodeId.Value, route.NodeId, StringComparison.Ordinal) && n.AgentId == c.Signal.AgentId);
+        var node = record is null ? null : FindNode(record, route.NodeId);
+        if (node is not null && node.AgentId != c.Signal.AgentId) node = null;
         if (record is null || node is null || node.Status != SwarmBeeState.Running) return null;
         node.Status = SwarmBeeState.Stalled;
         node.Error = $"stalled:{c.Signal.Kind}";

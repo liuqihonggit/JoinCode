@@ -26,7 +26,7 @@ public static class BaseToolSurface {
     public static CliToolDescriptor? Resolve(BaseToolRegistry registry, string? name) {
         ArgumentNullException.ThrowIfNull(registry);
         if (string.IsNullOrWhiteSpace(name)) return null;
-        return registry.All.FirstOrDefault(tool => string.Equals(tool.Id, name, StringComparison.OrdinalIgnoreCase));
+        return registry.GetIgnoreCase(name);
     }
 
     /// <summary>基础工具的可照抄调用前缀 — 工具名即命令名，无需分组。</summary>
@@ -79,29 +79,31 @@ public static class BaseToolSurface {
         if (string.IsNullOrWhiteSpace(input) || max <= 0) return Array.Empty<string>();
 
         var candidates = new List<string>();
-        candidates.AddRange(registry.All.Select(tool => tool.Id));
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var tool in registry.All) AddCandidate(candidates, seen, tool.Id);
+        var nodeById = new Dictionary<string, CliToolDescriptor>(StringComparer.OrdinalIgnoreCase);
         foreach (var node in nodes) {
-            AddCandidate(candidates, node.Id);
+            nodeById.TryAdd(node.Id, node);
+            AddCandidate(candidates, seen, node.Id);
             foreach (var entry in node.Tools)
-                AddCandidate(candidates, entry.Id);
+                AddCandidate(candidates, seen, entry.Id);
         }
         return CliNodeRunner.Suggest(input, candidates)
             .Take(max)
-            .Select(name => Describe(name, registry, nodes))
+            .Select(name => Describe(name, registry, nodes, nodeById))
             .ToArray();
     }
 
-    private static void AddCandidate(List<string> candidates, string name) {
-        if (!candidates.Contains(name, StringComparer.OrdinalIgnoreCase))
+    private static void AddCandidate(List<string> candidates, HashSet<string> seen, string name) {
+        if (seen.Add(name))
             candidates.Add(name);
     }
 
-    private static string Describe(string name, BaseToolRegistry registry, IReadOnlyList<CliToolDescriptor> nodes) {
+    private static string Describe(string name, BaseToolRegistry registry, IReadOnlyList<CliToolDescriptor> nodes, Dictionary<string, CliToolDescriptor> nodeById) {
         var baseTool = Resolve(registry, name);
         if (baseTool is not null)
             return $"{baseTool.Id}（基础工具，直接 {Invocation(baseTool)}）";
-        var group = nodes.FirstOrDefault(node => string.Equals(node.Id, name, StringComparison.OrdinalIgnoreCase));
-        if (group is not null)
+        if (nodeById.TryGetValue(name, out var group))
             return $"{group.Id}（分组，jcc tool help {group.Id} 查看组内工具）";
         var owner = nodes.FirstOrDefault(node => node.FindTool(name) is not null);
         return owner is null ? name : $"{name}（jcc tool call {owner.Id} {name}）";

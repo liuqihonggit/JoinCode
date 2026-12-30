@@ -220,10 +220,7 @@ public sealed partial class QueryEngine {
         var (_, waitKey) = WaitTarget.FromToolCall(request.ToolName, request.Arguments);
         if (string.IsNullOrWhiteSpace(waitKey))
             return null;
-        var running = host.List(options?.SessionId)
-            .FirstOrDefault(task => task.Status == ToolTaskStatus.Running
-                && string.Equals(task.WaitKey, waitKey, StringComparison.Ordinal));
-        if (running is null)
+        if (!host.TryFindRunningByWaitKey(options?.SessionId, waitKey, out var running))
             return null;
         Diag.WriteLine($"[TOOL-STATE] 同 WaitKey 重复发起已拦截: tool={request.ToolName} waitKey={waitKey} existing={running.TaskId}");
         lifecycle?.Admit(ToolCallOperation.AdmitOffloaded);

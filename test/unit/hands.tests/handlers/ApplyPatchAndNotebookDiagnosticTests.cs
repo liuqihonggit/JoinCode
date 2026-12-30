@@ -3,7 +3,7 @@ namespace Tools.Handlers.Tests;
 public sealed class ApplyPatchDiagnosticTests {
     [Fact]
     public void BuildContextMismatchMessage_ContainsExpectedAndActual() {
-        var hunk = new ApplyPatchLogic.PatchHunk {
+        var hunk = new JoinCode.ToolCore.File.PatchCore.PatchHunk {
             FilePath = "test.cs",
             StartLine = 5,
         };
@@ -12,7 +12,7 @@ public sealed class ApplyPatchDiagnosticTests {
         hunk.Lines.Add("+line5_new");
 
         var fileLines = new List<string> { "line1", "line2", "line3", "line4", "line5_DIFFERENT", "line6" };
-        var msg = ApplyPatchLogic.BuildContextMismatchMessage("test.cs", hunk, fileLines, adjustedStart: 3);
+        var msg = JoinCode.ToolCore.File.PatchCore.BuildContextMismatchMessage("test.cs", hunk, fileLines, adjustedStart: 3);
 
         msg.Should().Contain("context mismatch");
         msg.Should().Contain("[诊断]");
@@ -24,7 +24,7 @@ public sealed class ApplyPatchDiagnosticTests {
 
     [Fact]
     public void BuildContextMismatchMessage_MatchingLine_NoDiffMarker() {
-        var hunk = new ApplyPatchLogic.PatchHunk {
+        var hunk = new JoinCode.ToolCore.File.PatchCore.PatchHunk {
             FilePath = "test.cs",
             StartLine = 1,
         };
@@ -32,7 +32,7 @@ public sealed class ApplyPatchDiagnosticTests {
         hunk.Lines.Add("- mismatched_old");
 
         var fileLines = new List<string> { "matching_line", "mismatched_actual" };
-        var msg = ApplyPatchLogic.BuildContextMismatchMessage("test.cs", hunk, fileLines, adjustedStart: 0);
+        var msg = JoinCode.ToolCore.File.PatchCore.BuildContextMismatchMessage("test.cs", hunk, fileLines, adjustedStart: 0);
 
         msg.Should().Contain("context mismatch");
     }

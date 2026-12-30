@@ -4,8 +4,9 @@
 判定：
   1. modules/tools/tool_core/**/*.csproj 不引用 PackageReference；ProjectReference 只允许指向其它 ToolCore.*
   2. modules/tools/tool_core/**/*.cs 不含宿主/IO/会话依赖
-  3. file 组两个消费点（Hands.Core / jcc-tool-file）均引用 ToolCore.File.csproj，
-     且不再自持 SplitLines / ReplaceFirst / CountOccurrences 私有算法
+  3. file 组消费点（Hands.Core / jcc-tool-file）均引用 ToolCore.File.csproj，
+     且不再自持 SplitLines / ReplaceFirst / CountOccurrences / ParsePatch 等私有算法，
+     统一调用 FileTextCore / PatchCore
 
 用法：
   python non_deliverables_tools/scripts/Verify-ToolCoreBoundary.py
@@ -41,11 +42,25 @@ CONSUMERS = [
 CONSUMER_CODE = [
     ROOT / "modules/cognition/hands_core/tool_handlers/core/logic/FileEditLogic.cs",
     ROOT / "modules/tools/cli_nodes/groups/file/private/FileCommands.cs",
+    ROOT / "modules/cognition/hands_core/tool_handlers/core/logic/ApplyPatchLogic.cs",
+    ROOT / "modules/cognition/hands_core/tool_handlers/dev_tools/handlers/FileToolHandlers.Patch.cs",
+    ROOT / "modules/tools/cli_nodes/groups/file/private/FilePatchCommands.cs",
 ]
 LOCAL_ALGORITHMS = [
     r"private static .*\bSplitLines\(",
     r"private static .*\bReplaceFirst\(",
     r"private static .*\bCountOccurrences\(",
+    r"private static .*\bParsePatch\(",
+    r"private static .*\bVerifyContext\(",
+    r"private static .*\bApplyHunk\(",
+    r"private static .*\bBuildContextMismatchMessage\(",
+    r"private static .*\bExtractPatchTargetPaths\(",
+    r"private static .*\bResolvePath\(",
+]
+PATCH_CONSUMERS = [
+    ROOT / "modules/cognition/hands_core/tool_handlers/core/logic/ApplyPatchLogic.cs",
+    ROOT / "modules/cognition/hands_core/tool_handlers/dev_tools/handlers/FileToolHandlers.Patch.cs",
+    ROOT / "modules/tools/cli_nodes/groups/file/private/FilePatchCommands.cs",
 ]
 
 
@@ -76,6 +91,11 @@ def check() -> int:
         for pattern in LOCAL_ALGORITHMS:
             if re.search(pattern, text):
                 problems.append(f"{cs.relative_to(ROOT)}: 仍自持重复算法 {pattern}")
+
+    for cs in PATCH_CONSUMERS:
+        text = cs.read_text(encoding="utf-8")
+        if "PatchCore." not in text:
+            problems.append(f"{cs.relative_to(ROOT)}: 未消费 PatchCore 单一算法源")
 
     if problems:
         print("[FAIL] ToolCore 纯核边界门禁未通过")

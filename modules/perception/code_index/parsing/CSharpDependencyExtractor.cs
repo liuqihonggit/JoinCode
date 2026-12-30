@@ -143,7 +143,7 @@ public sealed class CSharpDependencyExtractor {
 
     /// <summary>单次遍历 symbols 同时产出类型 FQN 映射与文件 FQN（避免为找首个命名空间再扫一遍）。</summary>
     internal static (Dictionary<string, string> TypeFqnMap, string FileFqn) BuildFileSymbolIndex(
-        string filePath, IReadOnlyList<SymbolInfo> symbols) {
+        string sourceFile, IReadOnlyList<SymbolInfo> symbols) {
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
         SymbolInfo? namespaceSymbol = null;
         foreach (var symbol in symbols) {
@@ -152,7 +152,7 @@ public sealed class CSharpDependencyExtractor {
                 if (!map.ContainsKey(symbol.Name)) map[symbol.Name] = symbol.FullyQualifiedName;
             }
         }
-        var fileName = Path.GetFileName(filePath);
+        var fileName = Path.GetFileName(sourceFile);
         var fileFqn = namespaceSymbol is not null ? $"<{namespaceSymbol.Name}>.{fileName}" : $"<global>.{fileName}";
         return (map, fileFqn);
     }

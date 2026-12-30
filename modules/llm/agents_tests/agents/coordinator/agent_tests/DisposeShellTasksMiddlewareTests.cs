@@ -49,7 +49,7 @@ public sealed class DisposeShellTasksMiddlewareTests {
         public ToolTaskSnapshot? TryGet(TaskId taskId) => null;
         public Task<ToolResult>? TryGetCompletion(TaskId taskId) => null;
         public IReadOnlyList<ToolTaskSnapshot> List(SessionId? sessionId = null, AgentId? agentId = null) => [];
-        public bool TryFindRunningByWaitKey(SessionId? sessionId, string waitKey, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ToolTaskSnapshot? task) {
+        public bool TryFindRunningByWaitKey(SessionId? sessionId, string matchKey, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ToolTaskSnapshot? task) {
             task = null;
             return false;
         }

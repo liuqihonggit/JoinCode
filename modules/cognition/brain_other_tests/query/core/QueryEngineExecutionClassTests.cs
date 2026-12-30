@@ -835,7 +835,7 @@ public sealed class QueryEngineExecutionClassTests {
 
         public IReadOnlyList<ToolTaskSnapshot> List(SessionId? sessionId = null, AgentId? agentId = null) => [];
 
-        public bool TryFindRunningByWaitKey(SessionId? sessionId, string waitKey, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ToolTaskSnapshot? task) {
+        public bool TryFindRunningByWaitKey(SessionId? sessionId, string matchKey, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ToolTaskSnapshot? task) {
             task = null;
             return false;
         }
@@ -926,9 +926,9 @@ public sealed class QueryEngineExecutionClassTests {
             _snapshots.Where(snapshot => sessionId is null || snapshot.SessionId == sessionId)
                 .Where(snapshot => agentId is null || snapshot.OwnerAgentId == agentId).ToArray();
 
-        public bool TryFindRunningByWaitKey(SessionId? sessionId, string waitKey, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ToolTaskSnapshot? task) {
+        public bool TryFindRunningByWaitKey(SessionId? sessionId, string matchKey, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ToolTaskSnapshot? task) {
             task = _snapshots.FirstOrDefault(snapshot => snapshot.Status == ToolTaskStatus.Running
-                && string.Equals(snapshot.WaitKey, waitKey, StringComparison.Ordinal)
+                && string.Equals(snapshot.WaitKey, matchKey, StringComparison.Ordinal)
                 && (sessionId is null || snapshot.SessionId == sessionId));
             return task is not null;
         }

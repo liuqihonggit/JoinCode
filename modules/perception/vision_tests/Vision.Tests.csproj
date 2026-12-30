@@ -15,4 +15,9 @@
     <ProjectReference Include="$(RepoRoot)test/unit/testing.common/Testing.Common.csproj" />
   </ItemGroup>
 
+
+  <ItemGroup>
+    <ProjectReference Include="$(RepoRoot)modules/tools/legacy_process_tool_handlers/JoinCode.LegacyProcessToolHandlers.csproj" />
+  </ItemGroup>
+
 </Project>

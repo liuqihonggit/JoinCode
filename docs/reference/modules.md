@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 生成，**不要手改**；改数据源后运行 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 重新生成（CI 校验是否过期）。
 
 > 数据源：`modules/*/README.md` 标题（定位）+ 各 `*.csproj` 的 `<Description>` / `<OutputType>` / `<ProjectReference>`（依赖域）+ `resources/config/feature_flags/params-*.yaml`（参数目录）。
-> 共 **18 个域 / 233 个工程**；改 csproj/目录结构后重跑 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py`。
+> 共 **18 个域 / 234 个工程**；改 csproj/目录结构后重跑 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py`。
 > 找代码：先按域定位责任，再按工程表的 `<Description>` 下钻；域内完整项目清单见对应 `README.md`。
 
 ## 域总览
@@ -13,19 +13,19 @@
 | [`abstractions`](#domain-abstractions) | 抽象接口+基础设施+异步原语 | 49（46 / 3） | — | `collections`、`generators`、`llm` | [params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml)（309 项） |
 | [`apps`](#domain-apps) | 应用入口(CLI+GUI+TUI+SDK) | 5（5 / 0） | `JoinCode`、`JccUpdate` | `abstractions`、`cognition`、`composition`、`generators`、`guard`、`llm`、`mcp`、`native_tui`、`perception`、`persistence`、`plugins`、`services`、`storage`、`tools` | [params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml)（87 项） |
 | [`async_primitives`](#domain-async_primitives) | 传输实现层 | 2（1 / 1） | — | `abstractions` | [params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml)（71 项） |
-| [`cognition`](#domain-cognition) | 认知核心(提示词+大脑+工具手) | 28（20 / 8） | — | `abstractions`、`generators`、`guard`、`mcp`、`services`、`storage` | [params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（223 项） |
+| [`cognition`](#domain-cognition) | 认知核心(提示词+大脑+工具手) | 28（20 / 8） | — | `abstractions`、`generators`、`guard`、`mcp`、`services`、`storage`、`tools` | [params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（223 项） |
 | [`collections`](#domain-collections) | 纯数据结构功能域 | 2（1 / 1） | — | — | — |
 | [`composition`](#domain-composition) | 应用组合(组合+斜杠+管道) | 5（3 / 2） | — | `abstractions`、`cognition`、`generators`、`guard`、`llm`、`mcp`、`perception`、`persistence`、`plugins`、`services`、`storage` | [params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml)（38 项） |
 | [`generators`](#domain-generators) | 源码生成器集合 | 21（18 / 3） | — | `abstractions` | — |
-| [`guard`](#domain-guard) | 安全守卫 | 13（9 / 4） | — | `abstractions`、`collections`、`generators`、`plugins` | [params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml)（71 项） |
+| [`guard`](#domain-guard) | 安全守卫 | 13（9 / 4） | — | `abstractions`、`collections`、`generators`、`plugins`、`tools` | [params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml)（71 项） |
 | [`llm`](#domain-llm) | LLM引擎+Agent+推理 | 25（21 / 4） | — | `abstractions`、`cognition`、`generators`、`mcp`、`plugins` | [params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml)（72 项） |
-| [`mcp`](#domain-mcp) | MCP协议+工具分发 | 7（5 / 2） | — | `abstractions`、`async_primitives`、`cognition`、`generators`、`guard`、`llm`、`persistence`、`plugins`、`storage` | [params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml)（53 项） |
+| [`mcp`](#domain-mcp) | MCP协议+工具分发 | 7（5 / 2） | — | `abstractions`、`async_primitives`、`cognition`、`generators`、`guard`、`llm`、`persistence`、`plugins`、`storage`、`tools` | [params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml)（53 项） |
 | [`perception`](#domain-perception) | 感知+索引 | 8（3 / 5） | — | `abstractions`、`collections`、`generators`、`persistence`、`plugins`、`storage`、`tools` | [params-perception.yaml](../../resources/config/feature_flags/params-perception.yaml)（17 项） |
 | [`persistence`](#domain-persistence) | LSM树持久化 | 2（2 / 0） | — | `abstractions` | — |
 | [`plugins`](#domain-plugins) | 插件系统 | 3（2 / 1） | — | `abstractions`、`generators` | [params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml)（9 项） |
 | [`services`](#domain-services) | 服务层(桥接+浏览器+梦境+更新+沙箱) | 13（8 / 5） | `Hub`、`PerceptionDaemon`、`SandboxSatellite` | `abstractions`、`async_primitives`、`generators`、`guard`、`llm`、`plugins`、`storage` | [params-services.yaml](../../resources/config/feature_flags/params-services.yaml)（94 项） |
-| [`storage`](#domain-storage) | 存储+调度+下载 | 10（5 / 5） | — | `abstractions`、`composition`、`generators`、`guard`、`llm`、`mcp`、`persistence` | [params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml)（52 项） |
-| [`tools`](#domain-tools) | 辅助/非交付工具 | 26（21 / 5） | `CtorScanner`、`gh`、`OnnxEmbeddingVerify`、`rg`、`SimdVectorVerify` | `abstractions`、`generators`、`persistence`、`storage` | [params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml)（90 项） |
+| [`storage`](#domain-storage) | 存储+调度+下载 | 10（5 / 5） | — | `abstractions`、`composition`、`generators`、`guard`、`llm`、`mcp`、`persistence`、`tools` | [params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml)（52 项） |
+| [`tools`](#domain-tools) | 辅助/非交付工具 | 27（22 / 5） | `CtorScanner`、`gh`、`OnnxEmbeddingVerify`、`rg`、`SimdVectorVerify` | `abstractions`、`cognition`、`generators`、`guard`、`mcp`、`perception`、`persistence`、`storage` | [params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml)（90 项） |
 | [`native_tui`](#domain-native_tui) | 原生终端界面（TUI） | 10（5 / 5） | — | — | — |
 | [`native_gui`](#domain-native_gui) | 原生桌面界面（GUI） | 4（2 / 2） | `NativeGui.Host` | `abstractions`、`apps`、`composition`、`generators`、`guard`、`storage` | [params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml)（31 项） |
 
@@ -137,7 +137,7 @@
 
 - **定位**：认知核心(提示词+大脑+工具手)
 - **可执行入口**：—
-- **依赖域**：`abstractions`、`generators`、`guard`、`mcp`、`services`、`storage`
+- **依赖域**：`abstractions`、`generators`、`guard`、`mcp`、`services`、`storage`、`tools`
 - **参数目录**：[params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（223 项）
 - **项目清单**：[`modules/cognition/README.md`](../../modules/cognition/README.md)
 
@@ -245,7 +245,7 @@
 
 - **定位**：安全守卫
 - **可执行入口**：—
-- **依赖域**：`abstractions`、`collections`、`generators`、`plugins`
+- **依赖域**：`abstractions`、`collections`、`generators`、`plugins`、`tools`
 - **参数目录**：[params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml)（71 项）
 - **项目清单**：[`modules/guard/README.md`](../../modules/guard/README.md)
 
@@ -309,7 +309,7 @@
 
 - **定位**：MCP协议+工具分发
 - **可执行入口**：—
-- **依赖域**：`abstractions`、`async_primitives`、`cognition`、`generators`、`guard`、`llm`、`persistence`、`plugins`、`storage`
+- **依赖域**：`abstractions`、`async_primitives`、`cognition`、`generators`、`guard`、`llm`、`persistence`、`plugins`、`storage`、`tools`
 - **参数目录**：[params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml)（53 项）
 - **项目清单**：[`modules/mcp/README.md`](../../modules/mcp/README.md)
 
@@ -407,7 +407,7 @@
 
 - **定位**：存储+调度+下载
 - **可执行入口**：—
-- **依赖域**：`abstractions`、`composition`、`generators`、`guard`、`llm`、`mcp`、`persistence`
+- **依赖域**：`abstractions`、`composition`、`generators`、`guard`、`llm`、`mcp`、`persistence`、`tools`
 - **参数目录**：[params-storage.yaml](../../resources/config/feature_flags/params-storage.yaml)（52 项）
 - **项目清单**：[`modules/storage/README.md`](../../modules/storage/README.md)
 
@@ -430,7 +430,7 @@
 
 - **定位**：辅助/非交付工具
 - **可执行入口**：`CtorScanner`、`gh`、`OnnxEmbeddingVerify`、`rg`、`SimdVectorVerify`
-- **依赖域**：`abstractions`、`generators`、`persistence`、`storage`
+- **依赖域**：`abstractions`、`cognition`、`generators`、`guard`、`mcp`、`perception`、`persistence`、`storage`
 - **参数目录**：[params-tools.yaml](../../resources/config/feature_flags/params-tools.yaml)（90 项）
 - **项目清单**：[`modules/tools/README.md`](../../modules/tools/README.md)
 
@@ -456,6 +456,7 @@
 | [`Gh.Tests`](../../tools/gh_tests/Gh.Tests.csproj) | 测试 | JoinCode Gh 独立工具单元测试 |
 | [`GitHubClient`](../../tools/github_client/GitHubClient.csproj) | 库 | — |
 | [`GitHubClient.Tests`](../../tools/github_client_tests/GitHubClient.Tests.csproj) | 测试 | JoinCode GitHub REST 客户端单元测试 |
+| [`JoinCode.LegacyProcessToolHandlers`](../../tools/legacy_process_tool_handlers/JoinCode.LegacyProcessToolHandlers.csproj) | 库 | 已剥离的 process 放置工具旧宿主实现 — 仅供历史行为测试引用，不进入 jcc 编译闭包 |
 | [`OnnxEmbeddingExe`](../../tools/onnx_embedding/OnnxEmbeddingExe.csproj) | 库 | ONNX 嵌入类库 — 量化模型推理，AOT 兼容 |
 | [`OnnxEmbedding.Tests`](../../tools/onnx_embedding_tests/OnnxEmbedding.Tests.csproj) | 测试 | OnnxEmbedding 组件单元测试 — 扁平化向量数值正确性验证 |
 | [`OnnxEmbeddingVerify`](../../tools/onnx_embedding_verify/OnnxEmbeddingVerify.csproj) | 可执行入口 | — |

@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode.LegacyProcessToolHandlers</JccAllowInternalsVisibleTo>
+  </PropertyGroup>
+
+
+  <PropertyGroup>
         <ProjectType>library</ProjectType>
     <RootNamespace>JoinCode.Guard.Permission</RootNamespace>
     <AssemblyName>JoinCode.Guard.Permission</AssemblyName>
@@ -52,6 +57,10 @@
     <InternalsVisibleTo Include="JoinCode.Guard.Config.Tests" />
     <InternalsVisibleTo Include="JoinCode.Guard.Security.Tests" />
     <InternalsVisibleTo Include="JoinCode.Guard.Hooks.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="JoinCode.LegacyProcessToolHandlers" />
   </ItemGroup>
 
 </Project>

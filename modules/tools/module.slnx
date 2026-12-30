@@ -25,5 +25,6 @@
   <Project Path="cli_nodes/groups/tools/jcc_tool_tools.csproj" />
   <Project Path="cli_nodes/groups/web/jcc_tool_web.csproj" />
   <Project Path="cli_nodes/sample/jcc_tool_sample.csproj" />
+  <Project Path="legacy_process_tool_handlers/JoinCode.LegacyProcessToolHandlers.csproj" />
   <!-- REMOVED: scripts/scripts.csproj (no .csproj found) -->
 </Solution>

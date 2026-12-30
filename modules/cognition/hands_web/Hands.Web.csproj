@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode.LegacyProcessToolHandlers</JccAllowInternalsVisibleTo>
+  </PropertyGroup>
+
+
+  <PropertyGroup>
         <ProjectType>library</ProjectType>
   <RootNamespace>JoinCode.Hands.Web</RootNamespace>
     <AssemblyName>JoinCode.Hands.Web</AssemblyName>
@@ -63,6 +68,10 @@
   <ItemGroup>
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/storage/downloader/Downloader.csproj" />
 <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Downloader" Version="$(JccComponentPackageVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="JoinCode.LegacyProcessToolHandlers" />
   </ItemGroup>
 
 </Project>

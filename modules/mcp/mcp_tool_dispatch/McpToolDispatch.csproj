@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode.LegacyProcessToolHandlers</JccAllowInternalsVisibleTo>
+  </PropertyGroup>
+
+
+  <PropertyGroup>
         <ProjectType>library</ProjectType>
   <RootNamespace>JoinCode.McpToolDispatch</RootNamespace>
     <AssemblyName>JoinCode.McpToolDispatch</AssemblyName>
@@ -66,6 +71,10 @@
   <ItemGroup>
     <EmbeddedResource Include="$(RepoRoot)resources/mcp/tool_patrol.yml" LogicalName="JoinCode.McpToolDispatch.tool_patrol.yml" />
     <EmbeddedResource Include="$(RepoRoot)resources/mcp/semantic_stopwords.yml" LogicalName="JoinCode.McpToolDispatch.semantic_stopwords.yml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="JoinCode.LegacyProcessToolHandlers" />
   </ItemGroup>
 
 </Project>

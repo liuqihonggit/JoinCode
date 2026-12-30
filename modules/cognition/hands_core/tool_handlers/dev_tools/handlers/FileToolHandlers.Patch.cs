@@ -20,7 +20,7 @@ public partial class FileToolHandlers {
         }
 
         // ── 统一写入防御链 — dry_run 不写盘跳过防御，非 dry_run 对每个目标文件跑防御 ──
-        if (!dry_run && ExtractPatchTargetPaths(patch) is { Count: > 0 } targetPaths) {
+        if (!dry_run && PatchCore.ExtractPatchTargetPaths(patch) is { Count: > 0 } targetPaths) {
             // 对每个目标文件并行跑防御链，任一拒绝即整体拒绝
             var defenses = await Task.WhenAll(
                 targetPaths.Select(async path => {
@@ -64,21 +64,4 @@ public partial class FileToolHandlers {
         return ToolResultBuilder.Success().WithText(summary + detailText).Build();
     }
 
-    /// <summary>
-    /// 从 unified diff patch 中提取目标文件路径（+++ b/path 行，去掉 b/ 前缀）。
-    /// 对齐 ApplyPatchLogic.ParsePatch 的路径提取逻辑（L121-128）。
-    /// 用于在应用 patch 前对每个目标文件跑写入防御链。
-    /// </summary>
-    private static List<string> ExtractPatchTargetPaths(string patch) {
-        var paths = new List<string>();
-        foreach (var line in patch.AsSpan().EnumerateLines()) {
-            if (!line.StartsWith("+++".AsSpan())) continue;
-            if (line.Length < 4) continue;
-            var path = line.Slice(4);
-            if (path.StartsWith("b/".AsSpan()))
-                path = path.Slice(2);
-            paths.Add(path.Trim().ToString());
-        }
-        return paths;
-    }
 }

@@ -26,8 +26,6 @@ public sealed partial class ChatOptionsFactory : ServiceEntity, IChatOptionsFact
     /// </summary>
     public ChatOptions Create() {
         var chatParams = LlmParameters.Chat;
-        var discoveredTools = _contextManager.GetDiscoveredTools();
-        var deferredTools = _contextManager.GetDeferredTools();
 
         var effortLevel = _executionSettingsProvider?.EffortLevel;
         var fastMode = _executionSettingsProvider?.FastMode ?? false;
@@ -45,8 +43,6 @@ public sealed partial class ChatOptionsFactory : ServiceEntity, IChatOptionsFact
             FrequencyPenalty = chatParams.FrequencyPenalty,
             PresencePenalty = chatParams.PresencePenalty,
             ToolChoice = ToolChoice.AutoInvoke,
-            DiscoveredTools = discoveredTools,
-            DeferredTools = deferredTools.Any() ? deferredTools.ToList() : [],
             EffortLevel = effortLevel,
             ThinkingEnabled = _executionSettingsProvider?.ThinkingEnabled ?? false,
             FastMode = fastMode,

@@ -81,6 +81,9 @@ overrides:
   - project: modules/tools/legacy_process_tool_handlers/JoinCode.LegacyProcessToolHandlers.csproj
     layer: L4
     reason: 历史 process 工具宿主实现的测试专用归档程序集，仅供行为测试引用，不进入 jcc 编译闭包；需引用多层旧实现，按最外层归档登记
+  - project: modules/tools/tool_core/file/ToolCore.File.csproj
+    layer: L1
+    reason: file 工具纯文本变换核，零 DI、零 IO、零会话；宿主 FileEditLogic 与 jcc-tool-file 共同依赖的领域核心算法
 
 # 存量洋葱违规基线（只减不增）；格式: from_csproj|to_csproj|from_layer|to_layer
 baseline: non_deliverables_tools/jcca/onion-baseline.txt

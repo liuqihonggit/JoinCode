@@ -47,8 +47,8 @@ public sealed class ToolsSectionTests {
         var content = ToolsSection.GetContent();
 
         content.Should().NotBeNull();
-        content.Should().Contain("本次运行采用“全前台”");
-        content.Should().NotContain("本次运行采用“万物皆后台”");
+        content.Should().Contain("全前台：");
+        content.Should().NotContain("万物皆后台：");
     }
 
     [Fact]

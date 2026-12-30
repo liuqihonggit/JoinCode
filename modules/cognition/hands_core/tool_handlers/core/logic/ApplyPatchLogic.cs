@@ -2,6 +2,7 @@ namespace Tools.Handlers;
 
 /// <summary>
 /// ApplyPatch 应用逻辑,解析 unified diff 补丁并按 hunk 上下文逐文件应用修改。
+/// <para>补丁解析/校验/应用/诊断算法由 <see cref="PatchCore"/> 单一提供，本类只负责 IFileSystem 读写、编码探测与结果汇总。</para>
 /// </summary>
 public sealed partial class ApplyPatchLogic : ServiceEntity {
 
@@ -29,7 +30,7 @@ public sealed partial class ApplyPatchLogic : ServiceEntity {
         CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(patch);
 
-        var hunks = ParsePatch(patch);
+        var hunks = PatchCore.ParsePatch(patch);
         if (hunks.Count == 0)
             return ApplyPatchResult.FailureResult("No valid hunks found in patch");
 
@@ -41,7 +42,7 @@ public sealed partial class ApplyPatchLogic : ServiceEntity {
         var fileHunks = hunks.GroupBy(h => h.FilePath);
 
         foreach (var group in fileHunks) {
-            var filePath = ResolvePath(group.Key, workingDirectory);
+            var filePath = PatchCore.ResolvePath(group.Key, workingDirectory);
 
             if (!_fs.FileExists(filePath)) {
                 details.Add($"FAIL {filePath}: file not found");
@@ -76,20 +77,20 @@ public sealed partial class ApplyPatchLogic : ServiceEntity {
     }
 
     private EditFileTransformResult<PatchHunkOutcome> TransformFile(
-        byte[] bytes, string filePath, IEnumerable<PatchHunk> hunks, bool dryRun, List<string> details) {
+        byte[] bytes, string filePath, IEnumerable<PatchCore.PatchHunk> hunks, bool dryRun, List<string> details) {
         var (originalContent, encoding) = FileEncodingDetector.DecodeBytes(bytes);
-        var modifiedLines = new List<string>(SplitLines(originalContent));
+        var modifiedLines = PatchCore.SplitLinesForRoundTrip(originalContent);
         var offset = 0;
         var total = hunks.Count();
 
         foreach (var hunk in hunks.OrderBy(h => h.StartLine)) {
             var adjustedStart = hunk.StartLine - 1 + offset;
-            if (!VerifyContext(modifiedLines, adjustedStart, hunk)) {
-                details.Add(BuildContextMismatchMessage(filePath, hunk, modifiedLines, adjustedStart));
+            if (!PatchCore.VerifyContext(modifiedLines, adjustedStart, hunk)) {
+                details.Add(PatchCore.BuildContextMismatchMessage(filePath, hunk, modifiedLines, adjustedStart));
                 return new EditFileTransformResult<PatchHunkOutcome>(null, new PatchHunkOutcome(true, total));
             }
 
-            var (newLines, linesRemoved, linesAdded) = ApplyHunk(modifiedLines, adjustedStart, hunk);
+            var (newLines, linesRemoved, linesAdded) = PatchCore.ApplyHunk(modifiedLines, adjustedStart, hunk);
             modifiedLines = newLines;
             offset += linesAdded - linesRemoved;
         }
@@ -106,162 +107,6 @@ public sealed partial class ApplyPatchLogic : ServiceEntity {
         failures > 0
             ? ApplyPatchResult.PartialResult(filesModified, failures, details, dryRun, modifiedPaths)
             : ApplyPatchResult.SuccessResult(filesModified, details, dryRun, modifiedPaths);
-
-    internal static List<PatchHunk> ParsePatch(string patch) {
-        var hunks = new List<PatchHunk>();
-        var patchSpan = patch.AsSpan();
-        var ranges = LineSpanIndexer.BuildLineRanges(patchSpan);
-        string? currentFile = null;
-        PatchHunk? currentHunk = null;
-
-        foreach (var (start, length) in ranges) {
-            var lineSpan = patchSpan.Slice(start, length).TrimEnd('\r');
-
-            if (lineSpan.StartsWith("--- "))
-                continue;
-
-            if (lineSpan.StartsWith("+++ ")) {
-                var pathSpan = lineSpan[4..];
-                if (pathSpan.StartsWith("b/"))
-                    pathSpan = pathSpan[2..];
-                currentFile = new string(pathSpan.Trim());
-                continue;
-            }
-
-            if (lineSpan.StartsWith("diff --git") || lineSpan.StartsWith("index "))
-                continue;
-
-            var line = new string(lineSpan);
-            var hunkMatch = HunkHeaderRegex().Match(line);
-            if (hunkMatch.Success && currentFile is not null) {
-                currentHunk = new PatchHunk {
-                    FilePath = currentFile,
-                    StartLine = int.Parse(hunkMatch.Groups[1].ValueSpan, CultureInfo.InvariantCulture),
-                };
-                hunks.Add(currentHunk);
-                continue;
-            }
-
-            if (currentHunk is not null &&
-                (line.StartsWith('+') || line.StartsWith('-') || line.StartsWith(' '))) {
-                currentHunk.Lines.Add(line);
-            }
-        }
-
-        return hunks;
-    }
-
-    private static bool VerifyContext(List<string> fileLines, int startIndex, PatchHunk hunk) {
-        var fileIdx = startIndex;
-        foreach (var line in hunk.Lines) {
-            if (line.StartsWith(' ') || line.StartsWith('-')) {
-                if (fileIdx >= fileLines.Count) return false;
-                var expected = line[1..];
-                if (fileLines[fileIdx] != expected) return false;
-                fileIdx++;
-            }
-        }
-        return true;
-    }
-
-    /// <summary>
-    /// 构建 context mismatch 的诊断消息 — 展示期望行 vs 实际文件行的差异。
-    /// 仅在匹配失败路径调用，不影响正常 patch 性能。
-    /// </summary>
-    internal static string BuildContextMismatchMessage(
-        string filePath, PatchHunk hunk, List<string> fileLines, int adjustedStart) {
-        var sb = new StringBuilder(256);
-        sb.Append($"FAIL {filePath}:{hunk.StartLine}: context mismatch");
-        sb.Append("\n[诊断] 期望的 context 行 vs 文件实际内容:");
-
-        var fileIdx = adjustedStart;
-        var maxDiffLines = 0;
-        foreach (var line in hunk.Lines) {
-            if (!line.StartsWith(' ') && !line.StartsWith('-')) continue;
-            var expected = line[1..];
-            var actual = fileIdx >= 0 && fileIdx < fileLines.Count ? fileLines[fileIdx] : "<EOF>";
-            var marker = expected == actual ? " " : "!";
-            sb.Append($"\n  {marker} 期望: {TruncateLine(expected)}");
-            if (expected != actual) {
-                sb.Append($"\n    实际: {TruncateLine(actual)}");
-                maxDiffLines++;
-                if (maxDiffLines >= 5) {
-                    sb.Append("\n  ... (后续差异行省略)");
-                    break;
-                }
-            }
-            fileIdx++;
-        }
-
-        return sb.ToString();
-    }
-
-    private static string TruncateLine(string line, int maxLength = 120) {
-        return line.Length <= maxLength ? line : string.Concat(line.AsSpan(0, maxLength), "...[truncated]");
-    }
-
-    private static (List<string> Result, int Removed, int Added) ApplyHunk(
-        List<string> lines, int startIndex, PatchHunk hunk) {
-        var result = new List<string>(lines[..startIndex]);
-        var removed = 0;
-        var added = 0;
-        var sourceIdx = startIndex;
-
-        foreach (var line in hunk.Lines) {
-            if (line.StartsWith(' ')) {
-                result.Add(lines[sourceIdx]);
-                sourceIdx++;
-            } else if (line.StartsWith('-')) {
-                sourceIdx++;
-                removed++;
-            } else if (line.StartsWith('+')) {
-                result.Add(line[1..]);
-                added++;
-            }
-        }
-
-        result.AddRange(lines[sourceIdx..]);
-        return (result, removed, added);
-    }
-
-    private static string ResolvePath(string path, string? workingDirectory) {
-        if (string.IsNullOrEmpty(path))
-            return path;
-
-        if (Path.IsPathRooted(path))
-            return path;
-
-        if (string.IsNullOrEmpty(workingDirectory))
-            return path;
-
-        var separator = workingDirectory.EndsWith('/') || workingDirectory.EndsWith('\\') ? "" : "/";
-        return workingDirectory + separator + path;
-    }
-
-    private static string[] SplitLines(string content) {
-        if (string.IsNullOrEmpty(content))
-            return [];
-
-        // 行尾归一化: 去掉 \r 支持 CRLF/LF 混合行尾, 与 ParsePatch 的 TrimEnd('\r') 对齐
-        var lines = content.Split('\n');
-        for (var i = 0; i < lines.Length; i++) {
-            if (lines[i].EndsWith('\r'))
-                lines[i] = lines[i][..^1];
-        }
-        return lines;
-    }
-
-    [GeneratedRegex(@"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")]
-    private static partial Regex HunkHeaderRegex();
-
-    internal sealed class PatchHunk {
-        /// <summary>获取补丁目标文件路径。</summary>
-        public required string FilePath { get; init; }
-        /// <summary>获取补丁起始行号。</summary>
-        public required int StartLine { get; init; }
-        /// <summary>获取补丁行内容列表。</summary>
-        public List<string> Lines { get; } = [];
-    }
 }
 
 /// <summary>

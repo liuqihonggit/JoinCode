@@ -34,7 +34,8 @@ public partial class CtxInspectToolHandlers {
         try {
             var maxTokens = _contextManager.GetContextMaxTokens();
             var history = await _contextManager.GetMessageListAsync(cancellationToken).ConfigureAwait(false);
-            var deferredTools = _contextManager.GetDeferredTools();
+            // 协议 tools 恒为 9 个静态基础工具（ADR 0267），无运行期延迟工具列表。
+            var deferredTools = Enumerable.Empty<DeferredToolInfo>();
 
             var response = new System.Text.StringBuilder();
             response.AppendLine(L.T(StringKey.CtxInspectTitle));

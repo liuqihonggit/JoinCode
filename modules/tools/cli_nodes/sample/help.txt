@@ -1,0 +1,14 @@
+jcc-tool-sample — sample 工具分组（1 个工具）
+
+用法:
+  jcc-tool-sample.exe <工具名> [参数...]
+  jcc-tool-sample.exe -h
+  jcc-tool-sample.exe <工具名> -h
+
+工具列表（说明复用自 [McpTool] 特性）:
+  sample_echo                        Echo the given text
+
+单个工具的参数说明:
+
+  sample_echo — Echo the given text
+    --text                       string    可选   Text to echo

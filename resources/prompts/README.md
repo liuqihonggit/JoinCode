@@ -5,7 +5,7 @@
 > 本文件由 `non_deliverables_tools/scripts/Sync-CatalogDocs.py` 生成，CI 会校验是否过期。
 
 <!-- BEGIN GENERATED: prompts -->
-共 96 个提示词。
+共 95 个提示词。
 
 | name | kind | category | params | triggers | 文件 |
 |---|---|---|---|---|---|
@@ -49,7 +49,6 @@
 | `intro` | section | domain | - | - | [sections/domain/intro.yml](sections/domain/intro.yml) |
 | `keep_going` | section | system | - | 1 kw + regex | [sections/system/keep_going.yml](sections/system/keep_going.yml) |
 | `language` | section | system | language | - | [sections/system/language.yml](sections/system/language.yml) |
-| `mcp_server` | section | tools | server | - | [sections/tools/mcp_server.yml](sections/tools/mcp_server.yml) |
 | `memory` | section | memory | memory_content, content, path, max_chars, used_chars, over_budget, truncated_notice, write_tool, archive_tool, topic_dir, lines, bytes, soft_lines, soft_bytes, soft_exceeded, notice | - | [sections/memory/memory.yml](sections/memory/memory.yml) |
 | `meta_instruction_hiding` | section | rules | - | - | [sections/rules/meta_instruction_hiding.yml](sections/rules/meta_instruction_hiding.yml) |
 | `model_info` | section | system | model_name, model_id, cutoff | - | [sections/system/model_info.yml](sections/system/model_info.yml) |

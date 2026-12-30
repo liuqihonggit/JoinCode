@@ -12,7 +12,7 @@ public static partial class ServiceRegistration {
     public static IServiceCollection AddMcpServices(this IServiceCollection services) {
         services.AddMemoryCache();
 
-        // LocalToolRegistry, RemoteClientManager, ToolCacheManager, McpToolSyncBridge,
+        // LocalToolRegistry, RemoteClientManager, ToolCacheManager,
         // PermissionAwareToolExecutor, IMcpToolRegistry (ToolRegistryAdapter),
         // IElicitationHandler (InteractiveElicitationHandler) — 由清单声明驱动注册
         // 登记工具绑定工厂：每个 handler 一个方法组，纯登记（ldftn），不实例化、不 JIT，
@@ -40,25 +40,4 @@ public static partial class ServiceRegistration {
         return services;
     }
 
-    /// <summary>
-    /// 连接 MCP 工具同步桥：订阅 <see cref="RemoteClientManager"/> 的 ToolsListChanged/ResourcesListChanged/PromptsListChanged 事件，
-    /// 转发到 <see cref="McpToolSyncBridge"/> 同步到 ChatContextManager。
-    /// </summary>
-    /// <param name="serviceProvider">已构建的 DI 服务提供者。</param>
-    public static void WireMcpToolSyncBridge(this IServiceProvider serviceProvider) {
-        var remoteClientManager = serviceProvider.GetRequiredService<RemoteClientManager>();
-        var bridge = serviceProvider.GetRequiredService<McpToolSyncBridge>();
-
-        s_wiringSubscriptions.Add(remoteClientManager.SubscribeToolsListChanged(async (_, _) => {
-            await bridge.OnToolsListChangedAsync().ConfigureAwait(false);
-        }));
-
-        s_wiringSubscriptions.Add(remoteClientManager.SubscribeResourcesListChanged(async (_, args) => {
-            await bridge.OnResourcesListChangedAsync(args.ClientId, args.SyncResult).ConfigureAwait(false);
-        }));
-
-        s_wiringSubscriptions.Add(remoteClientManager.SubscribePromptsListChanged(async (_, args) => {
-            await bridge.OnPromptsListChangedAsync(args.ClientId, args.SyncResult).ConfigureAwait(false);
-        }));
-    }
 }

@@ -41,15 +41,13 @@ public sealed class QueryExecutionOverridesTests {
     [Fact]
     public async Task ExecutionOverrides_FlowIntoChatOptions() {
         var (engine, service) = CreateEngine();
-        DeferredToolInfo[] deferred = [new("mcp_a", "延迟工具")];
         var overrides = new ChatOptions {
             Temperature = 0.11f,
             MaxTokens = 1234,
             TopP = 0.5f,
             ToolChoice = ToolChoice.AutoInvoke,
             PromptCacheKey = "cache-key",
-            ThinkingEnabled = true,
-            DeferredTools = deferred
+            ThinkingEnabled = true
         };
 
         await RunAsync(engine, new QueryOptions { ExecutionOverrides = overrides }).ConfigureAwait(true);
@@ -61,7 +59,6 @@ public sealed class QueryExecutionOverridesTests {
         settings.TopP.Should().Be(0.5f);
         settings.PromptCacheKey.Should().Be("cache-key");
         settings.ThinkingEnabled.Should().BeTrue();
-        settings.DeferredTools.Should().BeSameAs(deferred);
     }
 
     [Fact]
@@ -70,8 +67,7 @@ public sealed class QueryExecutionOverridesTests {
         var overrides = new ChatOptions {
             Temperature = 0.3f,
             ToolChoice = ToolChoice.AutoInvoke,
-            PromptCacheKey = "cache-key",
-            DeferredTools = [new DeferredToolInfo("mcp_b")]
+            PromptCacheKey = "cache-key"
         };
 
         await RunAsync(engine, new QueryOptions {
@@ -83,7 +79,6 @@ public sealed class QueryExecutionOverridesTests {
             throw new InvalidOperationException("查询引擎未收到执行设置");
         settings.Temperature.Should().Be(0.3f);
         settings.PromptCacheKey.Should().Be("cache-key");
-        settings.DeferredTools.Should().ContainSingle(t => t.Name == "mcp_b");
         settings.FastMode.Should().BeTrue();
         settings.FastModelId.Should().Be("gpt-x");
         settings.ExtensionData["model"].GetString().Should().Be("gpt-x");

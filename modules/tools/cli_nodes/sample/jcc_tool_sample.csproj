@@ -5,10 +5,11 @@
   <PropertyGroup>
     <AssemblyName>jcc-tool-sample</AssemblyName>
     <RootNamespace>JoinCode.CliNode.Sample</RootNamespace>
-    <Description>CLI 节点最小样板 — 用于 ADR 0157 v2 依赖墙与 AOT 成本实测</Description>
+    <Description>独立工具分组最小样板 — ADR 0267 现行 CliNodeRunner / help.txt / 集中授权链路</Description>
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="help.txt" LogicalName="JoinCode.CliNodes.Groups.sample.help.txt" />
     <EmbeddedResource Include="node.yaml" LogicalName="JoinCode.CliNodes.Nodes.sample.yaml" />
   </ItemGroup>
 

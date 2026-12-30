@@ -8,8 +8,6 @@ public class CtxInspectToolHandlersTests {
         _contextManager.Setup(x => x.GetContextMaxTokens()).Returns(128000);
         _contextManager.Setup(x => x.GetMessageListAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new MessageList());
-        _contextManager.Setup(x => x.GetDeferredTools())
-            .Returns(new List<DeferredToolInfo>().AsReadOnly());
 
         _handler = new CtxInspectToolHandlers(_contextManager.Object, NullLogger<CtxInspectToolHandlers>.Instance);
     }

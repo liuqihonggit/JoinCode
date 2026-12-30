@@ -34,6 +34,7 @@
 | [Rg.Tests](rg_tests/Rg.Tests.csproj) | 测试 |
 | [rg](rg/rg.csproj) |  |
 | [SimdVectorVerify](simd_vector_verify/SimdVectorVerify.csproj) |  |
+| [ToolCore.File](tool_core/file/ToolCore.File.csproj) | file 工具纯文本变换核，宿主与 jcc-tool-file 共享 |
 <!-- END MODULE PROJECTS -->
 
 ## 用法

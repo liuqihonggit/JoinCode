@@ -77,6 +77,15 @@ public sealed record AddSystemMessageCmd(string Content, TaskCompletionSource Re
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
 
+/// <summary>追加运行期通知（去重后 append-only）— 对应 AppendRuntimeNoticeAsync</summary>
+public sealed record AppendRuntimeNoticeCmd(
+    string Content,
+    TaskCompletionSource Reply,
+    SessionId SessionId) : ChatContextCommand {
+    /// <inheritdoc />
+    public override void SetReplyException(Exception ex) => Reply.SetException(ex);
+}
+
 /// <summary>添加动态系统消息 — 对应 AddDynamicSystemMessageAsync</summary>
 public sealed record AddDynamicSystemMessageCmd(string Content, TaskCompletionSource Reply) : ChatContextCommand {
     /// <inheritdoc />
@@ -148,14 +157,6 @@ public sealed record RewindToStartCmd(TaskCompletionSource<RewindResult> Reply, 
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
 
-/// <summary>更新工具规格 — 对应 UpdateToolSpecsAsync</summary>
-public sealed record UpdateToolSpecsCmd(
-    IReadOnlyList<ToolSpec> ToolSpecs,
-    TaskCompletionSource Reply) : ChatContextCommand {
-    /// <inheritdoc />
-    public override void SetReplyException(Exception ex) => Reply.SetException(ex);
-}
-
 /// <summary>记录提示词前缀状态快照 — 对应 RecordPromptStateAsync</summary>
 public sealed record RecordPromptStateCmd(
     AgentId? AgentId,
@@ -172,12 +173,6 @@ public sealed record CheckCacheBreakCmd(
     AgentId? AgentId,
     TaskCompletionSource<CacheBreakResult> Reply,
     SessionId SessionId) : ChatContextCommand {
-    /// <inheritdoc />
-    public override void SetReplyException(Exception ex) => Reply.SetException(ex);
-}
-
-/// <summary>从历史同步已发现工具 — 对应 SyncDiscoveredToolsFromHistoryAsync</summary>
-public sealed record SyncDiscoveredToolsFromHistoryCmd(TaskCompletionSource Reply) : ChatContextCommand {
     /// <inheritdoc />
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }

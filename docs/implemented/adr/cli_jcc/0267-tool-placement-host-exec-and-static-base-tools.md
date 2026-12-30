@@ -25,7 +25,7 @@
 | `state_scope` | `ToolStateScope` | `session` / `workspace` / `external` | 状态边界；`session` 不得声明为 `process`，`external` 只能声明为 `mcp` |
 
 - 逐工具登记：`resources/tools/tool_exposure.yaml` schema v4 的 `tools` 表每一项必须显式声明 `placement` 与 `state_scope`；`dynamic_tools` 同为 `in_process + session`。解析即校验，缺项、未知值或与分组 exe/宿主实现不一致一律抛错。
-- 分组登记：同一 YAML 的 `groups` 节必须覆盖全部分组（`primary`、13 个 CLI 组与宿主内部 `diagnostics` 组），逐组声明允许的 `placements` 与 `state_scopes` 集合；该集合必须与组内全部工具实际取值**精确相等**（不能漏标，不能把纯本进程组标成跨进程）。混合组必须同时列出 `in_process` 与 `process`，使「哪部分不能跨进程」一眼可查。
+- 分组登记：同一 YAML 的 `groups` 节必须覆盖全部分组（`primary`、13 个 CLI 组与宿主内部 `dynamic` 组），逐组声明允许的 `placements` 与 `state_scopes` 集合；该集合必须与组内全部工具实际取值**精确相等**（不能漏标，不能把纯本进程组标成跨进程）。混合组必须同时列出 `in_process` 与 `process`，使「哪部分不能跨进程」一眼可查。
 - 合法性：常驻 `tools` 字段工具只能是 `in_process + session` 或 `mcp + external`；`process` 工具 `state_scope` 只能是 `workspace`；门控（`gate != always`）工具必须是 `in_process + session`；`process` 组必须有 `executable` 且禁止 `state_scope: session`；`in_process` 组不得声明可执行文件。
 
 ## 3. 静态基础工具面（首轮 `tools` 字段固定 9 个）

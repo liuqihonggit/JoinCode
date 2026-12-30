@@ -33,7 +33,7 @@ public class MemoryRecallMiddlewareTests {
         var list = new List<string>();
         captured = list;
         var mock = new Mock<IChatContextManager>();
-        mock.Setup(m => m.AddDynamicSystemMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        mock.Setup(m => m.AppendRuntimeNoticeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Callback<string, CancellationToken>((text, _) => list.Add(text))
             .Returns(Task.CompletedTask);
         return mock;
@@ -106,7 +106,7 @@ public class MemoryRecallMiddlewareTests {
 
         await sut.InvokeAsync(Ctx("请帮我看看这个模块的分层设计"), NoopNext, CancellationToken.None).ConfigureAwait(true);
 
-        captured.Should().ContainSingle("一次召回只写一条动态系统消息");
+        captured.Should().ContainSingle("一次召回只写一条 append-only 运行期通知");
         captured[0].Should().Contain("组合根不允许被下层引用");
         captured[0].Should().Contain("系统自动检索", "必须标明来源，避免模型当成用户输入");
     }

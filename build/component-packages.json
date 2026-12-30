@@ -124,6 +124,7 @@
     "modules/storage/downloader/Downloader.csproj": "JoinCode.Downloader",
     "modules/storage/scheduling/Scheduling.csproj": "JoinCode.Scheduling",
     "modules/storage/vault/Vault.csproj": "JoinCode.Vault",
-    "modules/tools/onnx_embedding/OnnxEmbeddingExe.csproj": "JoinCode.OnnxEmbeddingExe"
+    "modules/tools/onnx_embedding/OnnxEmbeddingExe.csproj": "JoinCode.OnnxEmbeddingExe",
+    "modules/tools/tool_core/file/ToolCore.File.csproj": "JoinCode.ToolCore.File"
   }
 }

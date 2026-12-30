@@ -55,9 +55,7 @@ public sealed partial class FileEditLogic : ServiceEntity {
                     return new EditFileTransformResult<FileEditResult>(null, FileEditResult.FailureResult(filePath, pattern, replacement, L.T(StringKey.FileEditPatternNotFound)));
 
                 var count = replaceAll ? regex.Matches(originalContent).Count : 1;
-                var updatedContent = replaceAll
-                    ? regex.Replace(originalContent, replacement)
-                    : regex.Replace(originalContent, replacement, 1);
+                var updatedContent = FileTextCore.RegexReplace(originalContent, pattern, replacement, replaceAll, RegexOptions.Multiline);
 
                 var newBytes = FileEncodingDetector.EncodeString(updatedContent, encoding);
                 return new EditFileTransformResult<FileEditResult>(newBytes, FileEditResult.SuccessResult(filePath, pattern, replacement, originalContent, updatedContent, count));
@@ -94,20 +92,13 @@ public sealed partial class FileEditLogic : ServiceEntity {
         try {
             return await _fs.EditFileAsync<FileLineEditResult>(filePath, async (bytes, ct) => {
                 var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
-                var allLines = SplitLines(content);
+                var allLines = FileTextCore.SplitLines(content);
 
-                if (afterLine < 0 || afterLine > allLines.Count)
-                    return new EditFileTransformResult<FileLineEditResult>(null, FileLineEditResult.FailureResult(filePath, afterLine, afterLine, L.T(StringKey.FileEditLineOutOfRange, afterLine, allLines.Count)));
+                if (afterLine < 0 || afterLine > allLines.Length)
+                    return new EditFileTransformResult<FileLineEditResult>(null, FileLineEditResult.FailureResult(filePath, afterLine, afterLine, L.T(StringKey.FileEditLineOutOfRange, afterLine, allLines.Length)));
 
                 var newLines = newContent.Split('\n');
-                var resultLines = new List<string>();
-                for (var i = 0; i < allLines.Count; i++) {
-                    resultLines.Add(allLines[i]);
-                    if (i == afterLine)
-                        resultLines.AddRange(newLines);
-                }
-                if (afterLine == allLines.Count)
-                    resultLines.AddRange(newLines);
+                var resultLines = FileTextCore.InsertLinesAt(allLines, afterLine + 1, newContent);
 
                 var updatedFileContent = string.Join("\n", resultLines);
                 var newBytes = FileEncodingDetector.EncodeString(updatedFileContent, encoding);
@@ -148,20 +139,15 @@ public sealed partial class FileEditLogic : ServiceEntity {
         try {
             return await _fs.EditFileAsync<FileLineEditResult>(filePath, async (bytes, ct) => {
                 var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
-                var allLines = SplitLines(content);
+                var allLines = FileTextCore.SplitLines(content);
 
-                if (startLine < 1 || startLine > allLines.Count)
-                    return new EditFileTransformResult<FileLineEditResult>(null, FileLineEditResult.FailureResult(filePath, startLine, endLine, L.T(StringKey.FileEditStartLineOutOfRange, startLine, allLines.Count)));
+                if (startLine < 1 || startLine > allLines.Length)
+                    return new EditFileTransformResult<FileLineEditResult>(null, FileLineEditResult.FailureResult(filePath, startLine, endLine, L.T(StringKey.FileEditStartLineOutOfRange, startLine, allLines.Length)));
 
-                var actualEndLine = Math.Min(endLine, allLines.Count);
+                var actualEndLine = Math.Min(endLine, allLines.Length);
                 var originalContent = string.Join("\n", allLines.Skip(startLine - 1).Take(actualEndLine - startLine + 1));
 
-                var resultLines = new List<string>();
-                for (var i = 0; i < allLines.Count; i++) {
-                    var lineNumber = i + 1;
-                    if (lineNumber < startLine || lineNumber > actualEndLine)
-                        resultLines.Add(allLines[i]);
-                }
+                var resultLines = FileTextCore.DeleteLines(allLines, startLine, endLine);
 
                 var updatedFileContent = string.Join("\n", resultLines);
                 var newBytes = FileEncodingDetector.EncodeString(updatedFileContent, encoding);
@@ -215,18 +201,10 @@ public sealed partial class FileEditLogic : ServiceEntity {
                     string updatedContent;
                     int replaceCount;
 
-                    if (replaceAll) {
-                        updatedContent = originalContent.Replace(oldString, newString);
-                        replaceCount = CountOccurrences(originalContent, oldString);
-                    } else {
-                        var index = originalContent.IndexOf(oldString, StringComparison.Ordinal);
-                        var sb = new StringBuilder(originalContent.Length + newString.Length - oldString.Length);
-                        sb.Append(originalContent, 0, index);
-                        sb.Append(newString);
-                        sb.Append(originalContent, index + oldString.Length, originalContent.Length - index - oldString.Length);
-                        updatedContent = sb.ToString();
-                        replaceCount = 1;
-                    }
+                    updatedContent = FileTextCore.Replace(originalContent, oldString, newString, replaceAll);
+                    replaceCount = replaceAll
+                        ? FileTextCore.CountOccurrences(originalContent, oldString)
+                        : 1;
 
                     var newBytes = FileEncodingDetector.EncodeString(updatedContent, encoding);
                     return new EditFileTransformResult<FileEditResult>(newBytes, FileEditResult.SuccessResult(filePath, oldString, newString, originalContent, updatedContent, replaceCount));
@@ -241,34 +219,5 @@ public sealed partial class FileEditLogic : ServiceEntity {
         return results;
     }
 
-    private static int CountOccurrences(string text, string substring) {
-        if (string.IsNullOrEmpty(substring) || string.IsNullOrEmpty(text))
-            return 0;
 
-        var count = 0;
-        var index = 0;
-        while ((index = text.IndexOf(substring, index, StringComparison.Ordinal)) != -1) {
-            count++;
-            index += substring.Length;
-        }
-
-        return count;
-    }
-
-    /// <summary>
-    /// 按行分割字符串 — 对齐 File.ReadAllLines 语义：去除行终止符，忽略末尾空行。
-    /// </summary>
-    private static List<string> SplitLines(string content) {
-        if (string.IsNullOrEmpty(content))
-            return [];
-        var lines = content.Split('\n');
-        var result = new List<string>(lines.Length);
-        for (var i = 0; i < lines.Length; i++) {
-            var line = lines[i].TrimEnd('\r');
-            if (i == lines.Length - 1 && line.Length == 0)
-                continue;
-            result.Add(line);
-        }
-        return result;
-    }
 }

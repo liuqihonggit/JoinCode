@@ -163,9 +163,9 @@ def check_wiring(problems: list[str]) -> None:
     if "IComposableCompactionService" not in service_catalog:
         problems.append("resources/composition/services/context.yaml 未登记 IComposableCompactionService")
 
-    tool_spec_store = read("modules/cognition/brain_context_services/context/ToolSpecStore.cs")
-    if "recall_map" not in tool_spec_store:
-        problems.append("ToolSpecStore 未把 recall_map 登记为显式延迟工具")
+    exposure_yaml = read("resources/tools/tool_exposure.yaml")
+    if "recall_map:" not in exposure_yaml:
+        problems.append("tool_exposure.yaml 未登记 recall_map 动态工具门控（ADR 0266/0267 走聊天公告 + exec）")
 
     extractor = read("modules/cognition/brain_context_core/services/ToolReferenceExtractor.cs")
     if "ToolReferences" not in extractor:

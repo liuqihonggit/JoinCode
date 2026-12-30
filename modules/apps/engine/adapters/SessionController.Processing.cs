@@ -159,7 +159,7 @@ public sealed partial class SessionController {
         if (services is null) return false;
         var queue = services.GetService<IAiSlashInvokeQueue>();
         if (queue is null || !JccAiContextMapMode.AiSlashEnabled) return false;
-        var pending = queue.Drain(sessionId);
+        var pending = await queue.DrainAsync(sessionId, cancellationToken).ConfigureAwait(false);
         if (pending.Count == 0) return false;
 
         var executed = false;

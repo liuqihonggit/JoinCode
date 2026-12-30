@@ -7,8 +7,6 @@ namespace Brain.Tests.Context;
 public sealed class ChatOptionsFactoryTests {
     private static ChatOptionsFactory CreateFactory(IExecutionSettingsProvider? provider = null) {
         var contextManager = new Mock<IChatContextManager>();
-        contextManager.Setup(c => c.GetDiscoveredTools()).Returns(new DiscoveredToolSet());
-        contextManager.Setup(c => c.GetDeferredTools()).Returns(Array.Empty<DeferredToolInfo>());
         return new ChatOptionsFactory(contextManager.Object, provider);
     }
 

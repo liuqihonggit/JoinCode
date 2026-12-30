@@ -48,6 +48,7 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     private SessionId _sessionId;
     private readonly IClockService _clock;
     private DateTime _sessionStartedAtUtc;
+    private string _lastRuntimeNoticeHash = string.Empty;
     private int _callSeq;
     private int _disposed;
 
@@ -235,6 +236,17 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     }
 
     /// <summary>
+    /// 追加运行期通知到对话历史（append-only，不改写系统前缀）。
+    /// </summary>
+    public async Task AppendRuntimeNoticeAsync(string content, CancellationToken cancellationToken = default) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(content);
+
+        var reply = TcsFactory.Create();
+        _actor.Tell(new AppendRuntimeNoticeCmd(content, reply, ResolveSessionId()));
+        await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// 清空所有动态系统消息
     /// </summary>
     public async Task ClearDynamicSystemMessagesAsync(CancellationToken cancellationToken = default) {
@@ -355,17 +367,6 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     }
 
     /// <summary>
-    /// 更新当前工具规格列表（用于缓存失效检测）。MCP 工具同步时调用。
-    /// </summary>
-    public async Task UpdateToolSpecsAsync(IReadOnlyList<ToolSpec> toolSpecs, CancellationToken cancellationToken = default) {
-        ArgumentNullException.ThrowIfNull(toolSpecs);
-
-        var reply = TcsFactory.Create();
-        _actor.Tell(new UpdateToolSpecsCmd(toolSpecs, reply));
-        await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>
     /// 记录当前提示词前缀状态快照，用于后续缓存失效检测
     /// </summary>
     public async Task<PromptStateSnapshot> RecordPromptStateAsync(AgentId? agentId = null, CancellationToken cancellationToken = default) {
@@ -384,29 +385,6 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
         var reply = TcsFactory.Create<CacheBreakResult>();
         _actor.Tell(new CheckCacheBreakCmd(snapshot, usage, agentId, reply, ResolveSessionId()));
         return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// 获取已发现的工具集合
-    /// </summary>
-    public DiscoveredToolSet GetDiscoveredTools() {
-        return _toolSpecStore.DiscoveredTools;
-    }
-
-    /// <summary>
-    /// 获取延迟加载的工具信息列表（主要是 MCP 工具）
-    /// </summary>
-    public IEnumerable<DeferredToolInfo> GetDeferredTools() {
-        return _toolSpecStore.DeferredTools;
-    }
-
-    /// <summary>
-    /// 从对话历史中提取已发现的工具名称并同步到已发现工具集合
-    /// </summary>
-    public async Task SyncDiscoveredToolsFromHistoryAsync(CancellationToken cancellationToken = default) {
-        var reply = TcsFactory.Create();
-        _actor.Tell(new SyncDiscoveredToolsFromHistoryCmd(reply));
-        await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -525,6 +503,14 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
                     _owner.AddUserMessageInternal(content, originKind, sessionId);
                     reply.SetResult();
                     return true;
+                case AppendRuntimeNoticeCmd(var content, var reply, var sessionId):
+                    var hash = ContentHash.Compute(content);
+                    if (!string.Equals(hash, _owner._lastRuntimeNoticeHash, StringComparison.Ordinal)) {
+                        _owner._lastRuntimeNoticeHash = hash;
+                        _owner.AddUserMessageInternal($"<runtime-notice>\n{content}\n</runtime-notice>", MessageOriginKind.TaskNotification, sessionId);
+                    }
+                    reply.SetResult();
+                    return true;
                 case AddCompactSummaryCmd(var content, var reply, var sessionId):
                     _owner.AddCompactSummaryInternal(content, sessionId);
                     reply.SetResult();
@@ -587,12 +573,6 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
                 case GetCanonicalMessageListCmd(var reply, var sessionId):
                     reply.SetResult(MessageList.FromList(_owner.AssembleCanonicalMessages(sessionId)));
                     return true;
-                case UpdateToolSpecsCmd(var toolSpecs, var reply):
-                    _owner._toolSpecStore.UpdateSpecs(toolSpecs);
-                    _logger.LogDebug("工具规格已更新，当前 {Count} 个工具，{DeferredCount} 个延迟工具",
-                        _owner._toolSpecStore.CurrentSpecs.Count, _owner._toolSpecStore.DeferredTools.Count);
-                    reply.SetResult();
-                    return true;
                 default: return false;
             }
         }
@@ -611,10 +591,6 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
                     return true;
                 case CheckCacheBreakCmd(var snapshot, var usage, var agentId, var reply, var sessionId):
                     reply.SetResult(await _owner.CheckCacheBreakInternalAsync(snapshot, usage, agentId, sessionId, ct).ConfigureAwait(false));
-                    return true;
-                case SyncDiscoveredToolsFromHistoryCmd(var reply):
-                    await _owner._toolSpecStore.SyncDiscoveredToolsFromHistoryAsync(_owner.AssembleMessages(null)).ConfigureAwait(false);
-                    reply.SetResult();
                     return true;
                 default: return false;
             }

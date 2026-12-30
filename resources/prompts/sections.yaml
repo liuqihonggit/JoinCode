@@ -69,7 +69,6 @@ sections:
   - git_worktree
   - additional_workdirs
   - session_guidance
-  - mcp_server
   - memory
   - glob_rules
   - description_rules

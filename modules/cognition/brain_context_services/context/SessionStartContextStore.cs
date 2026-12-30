@@ -3,11 +3,9 @@ namespace Core.Context;
 /// <summary>
 /// 会话启动 Hook 注入的上下文缓存（TASK130-A6）。
 /// <para>
-/// 为什么需要这个 store：SessionStart hook 在 <c>chatinit-pipeline</c> 里只执行一次，而
-/// <c>SystemPromptMiddleware</c> 每回合开头都会 <c>ClearDynamicSystemMessagesAsync</c> 再重建提示词，
-/// 所以「init 时写一条动态系统消息」会在首轮就被清掉。写会话日志（<c>AddSystemMessageAsync</c>）
-/// 也不行 —— 恢复会话时 <c>ContextPersistenceService.LoadAsync</c> 会把 system 消息当静态提示词处理。
-/// 故把文本暂存于此，由 <see cref="SessionStartContextMiddleware"/> 每回合补写。
+/// 为什么需要这个 store：SessionStart hook 在 <c>chatinit-pipeline</c> 里只执行一次，
+/// 而运行期通知必须 append-only 进历史（不改写系统前缀），故把文本暂存于此，
+/// 由 <see cref="SessionStartContextMiddleware"/> 在预处理阶段经 <c>AppendRuntimeNoticeAsync</c> 追加。
 /// </para>
 /// </summary>
 public interface ISessionStartContextStore {

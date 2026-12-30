@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <ProjectType>library</ProjectType>
+    <AssemblyName>JoinCode.ToolCore.File</AssemblyName>
+    <RootNamespace>JoinCode.ToolCore.File</RootNamespace>
+    <Description>file 工具纯核 — 零 DI、零 IO、零会话的文本变换算法，宿主 FileEditLogic 与 jcc-tool-file 共享</Description>
+    <ExcludeJccAnalyzers>true</ExcludeJccAnalyzers>
+    <ExcludeStructura>true</ExcludeStructura>
+    <JccApiVisibility>public</JccApiVisibility>
+  </PropertyGroup>
+
+</Project>

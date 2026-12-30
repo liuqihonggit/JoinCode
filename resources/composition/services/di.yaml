@@ -15,8 +15,6 @@ parts:
     type: Core.DependencyInjection.ProfileProtocolEnablement
   - id: service/IStore
     type: Core.DependencyInjection.AppStateStore
-  - id: service/McpToolSyncBridge
-    type: Core.DependencyInjection.McpToolSyncBridge
   - id: service/PluginFileWatcherHostedService
     type: Core.DependencyInjection.PluginFileWatcherHostedService
   - id: service/SandboxPromptPolicySync

@@ -47,8 +47,9 @@ public interface IAiSlashInvokeQueue {
 
     /// <summary>取出并清空指定会话的待执行请求（回合末调用，保持 FIFO）。</summary>
     /// <param name="sessionId">会话标识。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>待执行请求列表。</returns>
-    IReadOnlyList<AiSlashInvokeRequest> Drain(SessionId sessionId);
+    Task<IReadOnlyList<AiSlashInvokeRequest>> DrainAsync(SessionId sessionId, CancellationToken cancellationToken = default);
 
     /// <summary>登记一次排队请求的执行结果（台账与诊断标签）。</summary>
     /// <param name="sessionId">会话标识。</param>

@@ -1,15 +1,19 @@
+# 独立工具分组最小样板 — 对应 ADR 0267 现行 schema
 id: sample
+tier: secondary
 name: jcc-tool-sample
-summary: CLI 节点最小样板，用于验证零引擎依赖与 -h 自描述链路
+summary: "独立工具分组最小样板，演示 CliNodeRunner + help.txt + 集中授权链路"
 category: sample
+placements: [process]
+state_scopes: [workspace]
 exe: jcc-tool-sample.exe
 tags: [sample, template, probe]
-examples:
-  - jcc-tool-sample -h
-  - jcc-tool-sample hello world
-parameters:
-  - name: words
-    type: array
-    description: 任意文本参数，节点会回显参数个数与总长度
-    required: false
-    aliases: 位置参数
+tool_count: 1
+local_tool_count: 1
+parameters: []
+tools:
+  - id: sample_echo
+    mode: local
+    placement: process
+    state_scope: workspace
+    description: "Echo the given text"

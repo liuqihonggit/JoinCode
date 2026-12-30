@@ -55,30 +55,17 @@ public sealed class McpInitModule : IAppModule {
 
         var skipChat = options?.Skip.ChatServices ?? false;
 
-        // 事件挂载后台化 — RemoteClientManager/McpToolSyncBridge/WirePluginSkillBridge 的 DI 解析
-        // 深层依赖链（ISkillService → QueryService 等）首次解析 ~300ms，但事件处理器只在
-        // MCP 客户端连接/插件加载后才触发（均后台异步），延迟挂载不影响功能正确性
+        // 事件挂载后台化 — 工具列表变更只刷新 kernel.Plugins，不改写请求前缀（ADR 0267 / TASK391）。
+        // MCP 资源与提示变更走 find_tools 与聊天公告，不改系统段或 tools 数组。
         if (!skipChat) {
             _ = FireAndForgetTask<Unit>.Run(async ct => {
                 try {
                     var remoteClientManager = services.GetRequiredService<RemoteClientManager>();
-                    var syncBridge = services.GetRequiredService<McpToolSyncBridge>();
-// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
-// style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
 #pragma warning disable JCC9313 // 事件装配层：MCP 后台初始化模块与进程同生命周期，事件源随宿主释放  // style-allow: pragma — 事件/资源装配层生命周期由宿主统一释放（既有 JCC9305/JCC9313 契约）
                     remoteClientManager.ToolsListChanged += async (_, _) => {
                         try {
-                            await syncBridge.OnToolsListChangedAsync().ConfigureAwait(false);
                             await RefreshKernelPluginsAsync(services, logger).ConfigureAwait(false);
                         } catch (Exception ex) { logger?.LogError(ex, "[MCP] OnToolsListChanged handler failed"); }
-                    };
-
-                    remoteClientManager.ResourcesListChanged += async (_, args) => {
-                        try { await syncBridge.OnResourcesListChangedAsync(args.ClientId, args.SyncResult).ConfigureAwait(false); } catch (Exception ex) { logger?.LogError(ex, "[MCP] OnResourcesListChanged handler failed"); }
-                    };
-
-                    remoteClientManager.PromptsListChanged += async (_, args) => {
-                        try { await syncBridge.OnPromptsListChangedAsync(args.ClientId, args.SyncResult).ConfigureAwait(false); } catch (Exception ex) { logger?.LogError(ex, "[MCP] OnPromptsListChanged handler failed"); }
                     };
 #pragma warning restore JCC9313
 
@@ -225,13 +212,6 @@ public sealed class McpInitModule : IAppModule {
     /// </summary>
     private static async Task OnPluginsReadyAsync(IServiceProvider services, ILogger? logger, CancellationToken ct, bool skipChat) {
         await RegisterSyntheticOutputToolAsync(services, logger, ct).ConfigureAwait(false);
-
-        try {
-            var toolsBridge = services.GetRequiredService<Core.DependencyInjection.McpToolSyncBridge>();
-            await toolsBridge.OnToolsListChangedAsync(ct).ConfigureAwait(false);
-        } catch (Exception ex) {
-            HandleRefreshError(ex, logger);
-        }
 
         if (!skipChat)
             await RefreshKernelPluginsAsync(services, logger).ConfigureAwait(false);

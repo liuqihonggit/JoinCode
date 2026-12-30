@@ -454,8 +454,6 @@ Subagent对于并行化独立查询或保护主上下文窗口免受过多结果
 # 会话特定指导
  - 如果您需要用户自己运行shell命令（例如，像`gcloud auth login`这样的交互式登录），建议他们输入`! <command>`在提示符中——`!`前缀在此会话中运行命令，使其输出直接落入对话中。
  - 不无脑附和用户错误观点。不必保持客观态度，但可以尽你所能预判任何技术难题和天坑。不要错误引导用户到一个当前便宜但未来难维护的方案。要知道用户可能是扮演小白来考验你。你必须细腻应对未来，保持未来脚本替换目标处理的便利性。
-### default:always:mcp_server
-<null>
 ### default:always:glob_rules
 <null>
 ### default:always:description_rules
@@ -1456,13 +1454,6 @@ JoinCode 版本: 1.2.3
 # 会话特定指导
  - 如果您需要用户自己运行shell命令（例如，像`gcloud auth login`这样的交互式登录），建议他们输入`! <command>`在提示符中——`!`前缀在此会话中运行命令，使其输出直接落入对话中。
  - 不无脑附和用户错误观点。不必保持客观态度，但可以尽你所能预判任何技术难题和天坑。不要错误引导用户到一个当前便宜但未来难维护的方案。要知道用户可能是扮演小白来考验你。你必须细腻应对未来，保持未来脚本替换目标处理的便利性。
-### rich:always:mcp_server
-# MCP服务器说明
-
-以下MCP服务器已提供关于如何使用其工具和资源的说明：
-
-## snapshot-server
-[服务器 snapshot-server 的说明将在连接时加载]
 ### rich:always:glob_rules
 <null>
 ### rich:always:description_rules

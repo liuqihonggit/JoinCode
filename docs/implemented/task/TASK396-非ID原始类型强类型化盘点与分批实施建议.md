@@ -674,6 +674,64 @@ public readonly record struct FilePath : IComparable<FilePath> {
 
 ---
 
+## 14. 实施进度清单
+
+> 勾选 = 已落地并验证；未勾选 = 尚未落地。逐批施工时同步本清单。
+
+### 14.1 基建与门禁
+
+- [x] `values/` 值对象目录与模板（`readonly record struct` + 私有构造 + 静态工厂 + 同文件 `*JsonConverter` + 无 `implicit`）
+- [x] 基础值对象：`FilePath`、`DirectoryPath`、`Duration`、`Sha256Hex`
+- [x] URL 值对象：`HttpUrl`、`EndpointUrl`
+- [x] `PathNormalizer` 下沉到 `abstractions_primitives_shared`（消除 utils→shared 依赖环）
+- [x] JSON 契约单测 `TypedValueJsonContractTests`（31/31）
+- [x] 登记表 `resources/jcca/primitive_catalog.yaml`（6 个值对象，与 `values/*.cs` 双向对账）
+- [x] 原始类型基线 `primitive-baseline.txt` 与门禁 `Verify-PrimitiveCatalog.py`（模板 + 登记表 + 基线只减不增），已接 `ci-architecture.yml` 与 `docs/reference/gates.md`
+- [x] 每批全仓 `Build-AllDomains.ps1` 0 警告 0 错误 + 基线回写 + 本文落地记录
+
+### 14.2 B1 P0 六类
+
+- [x] 时间/时长：`Duration` 类型
+- [ ] 时间/时长：消费点全量迁移（已迁 2/9：`TransportFallbackConfig`、`PerceptionDaemonOptions`；未迁 7：`BridgeConfig`、`CacheAndToolExecutionSettings`、`SshSessionConfig`、`BridgeApiOptions`、`PermissionConfig`、`AbsoluteTimeoutMiddleware`、`LongRunningTaskRegistry`）
+- [x] 路径：`FilePath` / `DirectoryPath` 类型
+- [ ] 路径：消费点全量迁移（已迁 2/10：`UpdaterOptions`、`TaskDirectoryOptions`；未迁 8：`SettingsEditValidator`、`BridgeCoreParams`、`AgentWorktreeSession`、`IGitCommandRunner`、`SystemActuatorCommandContextState`、`ExternalPluginHost`、`PluginFileWatcher`、`MetadataStore`）
+- [x] URL/端点：`HttpUrl` / `EndpointUrl` 类型
+- [ ] URL/端点：消费点全量迁移（已迁 2/9：`HubTransportConfig.Endpoint`、`SseTransportConfig` 两端点；未迁 8：`WebFetchEntity`、`HttpHook`、`HubConfigDefaultDto`、`OAuthOptions`、`McpOAuthOptions`、`UpdateSourceConfig`、`AgentHubServer.Catalog`、`SseAgentTransport.AuthToken`）
+- [ ] 命令：`CommandLine` 类型未建；消费点 0/6（`SystemActuatorLaunchTarget`、`SystemActuatorCommandContextState`、`PowerShellDeletionGuard`、`ShellSandboxPolicy`、`SystemActuatorBase`、`SessionToolMap`）
+- [ ] 版本：`SemanticVersion` / `ProtocolVersion` 类型未建；消费点 0/9（`BridgeConnectionNegotiator`、`UpdateManifest`、`BridgeMessage`、`BridgeServerMessage`、`BaseToolManifest`、`SkillDefinition` 等）
+- [x] 哈希：`Sha256Hex` 类型
+- [ ] 哈希：消费点 0/9（`CliToolPolicyTrustCatalog`、`UpdateManifest`、`ChunkInfo`、`SyncFileEntry` 等；`ArgvHash` 6 位类型未建）
+
+### 14.3 B2 P1 七类
+
+- [ ] 凭据 `SecretString`
+- [ ] 字节大小 `ByteSize`
+- [ ] 端口 `PortNumber`
+- [ ] Git `GitBranchName` / `CommitSha`
+- [ ] 工具名 `ToolName`
+- [ ] 行号/范围 `LineNumber` / `LineOffset` / `LineRange`
+- [ ] MIME/扩展名 `MimeType` / `FileExtension`
+
+### 14.4 B3 P2 六类
+
+- [ ] 百分比/比率 `Percent` / `Ratio` / `Confidence`
+- [ ] Token 计数 `TokenCount`
+- [ ] 配置键 `ConfigKey`
+- [ ] 环境变量名 `EnvVarName`
+- [ ] 状态枚举专项（独立立 TASK）
+- [ ] JSON DTO 专项（独立立 TASK）
+
+### 14.5 验收与发布
+
+- [x] 每批全仓编译 0 警告 0 错误
+- [x] 原始类型存量基线随批次回写（13018 → 13000）
+- [ ] 每类代表命令真机验收（迁移前后输出一致对比）
+- [ ] 分析器规则（JCC4xxx：禁止新增 string path/url/version/hash 跨接口参数与 int timeoutMs）
+- [ ] `Verify-PrimitiveCatalog.py` 前移到 pre-commit
+- [ ] B2/B3 全部完成并收尾验收
+
+---
+
 ## 附录 A：扫描数据明细
 
 ### A.1 语义分类（`primitive_scan_v2.json`）

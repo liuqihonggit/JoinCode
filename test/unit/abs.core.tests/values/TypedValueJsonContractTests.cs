@@ -35,6 +35,11 @@ public sealed partial class TypedValueJsonContractTests {
         public EndpointUrl? OptionalUrl { get; init; }
     }
 
+    internal sealed record CommandLineRef {
+        public CommandLine Command { get; init; }
+        public CommandLine? OptionalCommand { get; init; }
+    }
+
     private const string AbcSha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
     // ---------- FilePath ----------
@@ -330,6 +335,66 @@ public sealed partial class TypedValueJsonContractTests {
         var badToken = () => JsonSerializer.Deserialize("""{"url":true}""", ValueTestJsonContext.Default.EndpointUrlRef);
         badToken.Should().Throw<JsonException>();
     }
+
+    // ---------- CommandLine ----------
+
+    [Fact]
+    public void CommandLine_From_NullBlankIsEmpty_And_PreservesRawText() {
+        CommandLine.From(null).Should().Be(CommandLine.Empty);
+        CommandLine.From("   ").Should().Be(CommandLine.Empty);
+        CommandLine.From(null).IsEmpty.Should().BeTrue();
+        default(CommandLine).IsEmpty.Should().BeTrue();
+        default(CommandLine).ToString().Should().BeEmpty();
+        CommandLine.From("  rm -rf ./build  ").Value.Should().Be("  rm -rf ./build  ");
+        CommandLine.From("echo a && echo b").Value.Should().Be("echo a && echo b");
+    }
+
+    [Fact]
+    public void CommandLine_Parse_RejectsBlankAndOverLength() {
+        var blank = () => CommandLine.Parse("   ");
+        blank.Should().Throw<ArgumentException>();
+        var nullArg = () => CommandLine.Parse(null!);
+        nullArg.Should().Throw<ArgumentNullException>();
+        CommandLine.Parse("  echo hi  ").Value.Should().Be("  echo hi  ");
+        var max = new string('x', CommandLine.MaxChars);
+        CommandLine.Parse(max).Value.Should().HaveLength(CommandLine.MaxChars);
+        var tooLong = () => CommandLine.Parse(new string('x', CommandLine.MaxChars + 1));
+        tooLong.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void CommandLine_TryParse_And_EmptySemantics() {
+        CommandLine.TryParse(null, out var empty).Should().BeFalse();
+        empty.Should().Be(CommandLine.Empty);
+        CommandLine.TryParse("  ", out _).Should().BeFalse();
+        CommandLine.TryParse(new string('x', CommandLine.MaxChars + 1), out var over).Should().BeFalse();
+        over.Should().Be(CommandLine.Empty);
+        CommandLine.TryParse("ls -la", out var ok).Should().BeTrue();
+        ok.Should().Be(CommandLine.Parse("ls -la"));
+        ok.IsEmpty.Should().BeFalse();
+        CommandLine.From("ls").CompareTo(CommandLine.From("pwd")).Should().Be(string.CompareOrdinal("ls", "pwd"));
+    }
+
+    [Fact]
+    public void CommandLine_Serializes_AsBareString_And_RoundTrips() {
+        var json = JsonSerializer.Serialize(new CommandLineRef { Command = CommandLine.From("dotnet build") }, ValueTestJsonContext.Default.CommandLineRef);
+        json.Should().Be("""{"command":"dotnet build","optionalCommand":null}""");
+        var dto = JsonSerializer.Deserialize("""{"command":"echo hi","optionalCommand":"pwd"}""", ValueTestJsonContext.Default.CommandLineRef);
+        dto.Should().NotBeNull();
+        dto.Command.Should().Be(CommandLine.From("echo hi"));
+        dto.OptionalCommand.Should().Be(CommandLine.From("pwd"));
+        var nulled = JsonSerializer.Deserialize("""{"command":null,"optionalCommand":null}""", ValueTestJsonContext.Default.CommandLineRef);
+        nulled!.Command.IsEmpty.Should().BeTrue();
+        nulled.OptionalCommand.Should().BeNull();
+    }
+
+    [Fact]
+    public void CommandLine_InvalidJson_ThrowsJsonException() {
+        var blank = () => JsonSerializer.Deserialize("""{"command":"   "}""", ValueTestJsonContext.Default.CommandLineRef);
+        blank.Should().Throw<JsonException>();
+        var badToken = () => JsonSerializer.Deserialize("""{"command":123}""", ValueTestJsonContext.Default.CommandLineRef);
+        badToken.Should().Throw<JsonException>();
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -339,4 +404,5 @@ public sealed partial class TypedValueJsonContractTests {
 [JsonSerializable(typeof(TypedValueJsonContractTests.Sha256HexRef))]
 [JsonSerializable(typeof(TypedValueJsonContractTests.HttpUrlRef))]
 [JsonSerializable(typeof(TypedValueJsonContractTests.EndpointUrlRef))]
+[JsonSerializable(typeof(TypedValueJsonContractTests.CommandLineRef))]
 internal partial class ValueTestJsonContext : JsonSerializerContext;

@@ -21,3 +21,6 @@ values:
   - name: EndpointUrl
     kind: url
     file: modules/abstractions/abstractions_primitives_shared/values/EndpointUrl.cs
+  - name: CommandLine
+    kind: command
+    file: modules/abstractions/abstractions_primitives_shared/values/CommandLine.cs

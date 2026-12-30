@@ -25,6 +25,16 @@ public sealed partial class TypedValueJsonContractTests {
         public Sha256Hex? OptionalHash { get; init; }
     }
 
+    internal sealed record HttpUrlRef {
+        public HttpUrl Url { get; init; }
+        public HttpUrl? OptionalUrl { get; init; }
+    }
+
+    internal sealed record EndpointUrlRef {
+        public EndpointUrl Url { get; init; }
+        public EndpointUrl? OptionalUrl { get; init; }
+    }
+
     private const string AbcSha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
     // ---------- FilePath ----------
@@ -229,6 +239,97 @@ public sealed partial class TypedValueJsonContractTests {
         var badToken = () => JsonSerializer.Deserialize("""{"hash":123}""", ValueTestJsonContext.Default.Sha256HexRef);
         badToken.Should().Throw<JsonException>();
     }
+
+    // ---------- HttpUrl ----------
+
+    [Fact]
+    public void HttpUrl_Parse_AcceptsHttpAndHttps_PreservingOriginalText() {
+        HttpUrl.Parse("https://api.example.com/v1/chat").ToString().Should().Be("https://api.example.com/v1/chat");
+        HttpUrl.Parse("  http://localhost:3457  ").ToString().Should().Be("http://localhost:3457");
+        HttpUrl.Parse("http://localhost:3457").Scheme.Should().Be("http");
+        HttpUrl.Parse("https://api.example.com").Value.Host.Should().Be("api.example.com");
+    }
+
+    [Fact]
+    public void HttpUrl_Parse_RejectsNonHttpOrRelative() {
+        foreach (var bad in new[] { "", "   ", "not-a-url", "/relative/path", "ftp://example.com/x", "ws://example.com/socket", "file:///etc/passwd", "http://" }) {
+            var act = () => HttpUrl.Parse(bad);
+            act.Should().Throw<ArgumentException>();
+        }
+    }
+
+    [Fact]
+    public void HttpUrl_TryParse_And_EmptySemantics() {
+        HttpUrl.TryParse(null, out var empty).Should().BeFalse();
+        empty.Should().Be(HttpUrl.Empty);
+        empty.IsEmpty.Should().BeTrue();
+        default(HttpUrl).IsEmpty.Should().BeTrue();
+        empty.ToString().Should().BeEmpty();
+        empty.Scheme.Should().BeEmpty();
+        var valueAccess = () => empty.Value;
+        valueAccess.Should().Throw<InvalidOperationException>();
+        HttpUrl.TryParse("https://example.com/a", out var ok).Should().BeTrue();
+        ok.Should().Be(HttpUrl.Parse("https://example.com/a"));
+        ok.IsEmpty.Should().BeFalse();
+    }
+
+    [Fact]
+    public void HttpUrl_FromUri_ValidatesScheme() {
+        HttpUrl.From(new Uri("https://example.com/x")).Value.Host.Should().Be("example.com");
+        var act = () => HttpUrl.From(new Uri("ws://example.com/x"));
+        act.Should().Throw<ArgumentException>();
+        var nullAct = () => HttpUrl.From(null!);
+        nullAct.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void HttpUrl_SerializesAsBareString_AndRoundTrips() {
+        var json = JsonSerializer.Serialize(new HttpUrlRef { Url = HttpUrl.Parse("https://example.com/a?x=1") }, ValueTestJsonContext.Default.HttpUrlRef);
+        json.Should().Be("""{"url":"https://example.com/a?x=1","optionalUrl":null}""");
+        var dto = JsonSerializer.Deserialize("""{"url":"https://example.com/a?x=1","optionalUrl":"http://localhost:3457"}""", ValueTestJsonContext.Default.HttpUrlRef);
+        dto!.Url.Should().Be(HttpUrl.Parse("https://example.com/a?x=1"));
+        dto.OptionalUrl.Should().Be(HttpUrl.Parse("http://localhost:3457"));
+        var nulled = JsonSerializer.Deserialize("""{"url":null,"optionalUrl":null}""", ValueTestJsonContext.Default.HttpUrlRef);
+        nulled!.Url.IsEmpty.Should().BeTrue();
+        nulled.OptionalUrl.Should().BeNull();
+    }
+
+    [Fact]
+    public void HttpUrl_InvalidJson_ThrowsJsonException() {
+        var badFormat = () => JsonSerializer.Deserialize("""{"url":"ftp://example.com"}""", ValueTestJsonContext.Default.HttpUrlRef);
+        badFormat.Should().Throw<JsonException>();
+        var badToken = () => JsonSerializer.Deserialize("""{"url":123}""", ValueTestJsonContext.Default.HttpUrlRef);
+        badToken.Should().Throw<JsonException>();
+    }
+
+    // ---------- EndpointUrl ----------
+
+    [Fact]
+    public void EndpointUrl_AcceptsWebSocket_ButHttpUrlDoesNot() {
+        EndpointUrl.Parse("wss://gateway.example.com/events").Scheme.Should().Be("wss");
+        EndpointUrl.Parse("ws://127.0.0.1:8080/mcp").Scheme.Should().Be("ws");
+        EndpointUrl.Parse("https://gateway.example.com").Scheme.Should().Be("https");
+        EndpointUrl.TryParse("ftp://example.com", out var failed).Should().BeFalse();
+        failed.Should().Be(EndpointUrl.Empty);
+        HttpUrl.TryParse("wss://gateway.example.com/events", out _).Should().BeFalse();
+        typeof(EndpointUrl).Should().NotBe(typeof(HttpUrl));
+    }
+
+    [Fact]
+    public void EndpointUrl_SerializesAsBareString_AndRejectsInvalid() {
+        var url = EndpointUrl.Parse("ws://127.0.0.1:8080/mcp");
+        var json = JsonSerializer.Serialize(new EndpointUrlRef { Url = url }, ValueTestJsonContext.Default.EndpointUrlRef);
+        json.Should().Be("""{"url":"ws://127.0.0.1:8080/mcp","optionalUrl":null}""");
+        var dto = JsonSerializer.Deserialize("""{"url":"wss://gateway.example.com/events","optionalUrl":null}""", ValueTestJsonContext.Default.EndpointUrlRef);
+        dto!.Url.Should().Be(EndpointUrl.Parse("wss://gateway.example.com/events"));
+        dto.OptionalUrl.Should().BeNull();
+        var nulled = JsonSerializer.Deserialize("""{"url":null}""", ValueTestJsonContext.Default.EndpointUrlRef);
+        nulled!.Url.IsEmpty.Should().BeTrue();
+        var badFormat = () => JsonSerializer.Deserialize("""{"url":"/relative"}""", ValueTestJsonContext.Default.EndpointUrlRef);
+        badFormat.Should().Throw<JsonException>();
+        var badToken = () => JsonSerializer.Deserialize("""{"url":true}""", ValueTestJsonContext.Default.EndpointUrlRef);
+        badToken.Should().Throw<JsonException>();
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -236,4 +337,6 @@ public sealed partial class TypedValueJsonContractTests {
 [JsonSerializable(typeof(TypedValueJsonContractTests.DirectoryPathRef))]
 [JsonSerializable(typeof(TypedValueJsonContractTests.DurationRef))]
 [JsonSerializable(typeof(TypedValueJsonContractTests.Sha256HexRef))]
+[JsonSerializable(typeof(TypedValueJsonContractTests.HttpUrlRef))]
+[JsonSerializable(typeof(TypedValueJsonContractTests.EndpointUrlRef))]
 internal partial class ValueTestJsonContext : JsonSerializerContext;

@@ -104,7 +104,7 @@ public sealed partial class HubQueryService : IQueryService {
         var handler = SocketsHttpHandlerFactory.CreateWithDnsRefresh();
         var client = new HttpClient(handler) {
             Timeout = TimeSpan.FromMilliseconds(config.RequestTimeoutMs),
-            BaseAddress = new Uri(config.Endpoint)
+            BaseAddress = config.Endpoint.Value
         };
 
         client.DefaultRequestHeaders.Add("Accept", "application/json");
@@ -217,7 +217,7 @@ public sealed partial class HubQueryService : IQueryService {
 /// <summary>Hub 传输配置 — AgentHubServer 连接参数。</summary>
 public sealed class HubTransportConfig {
     /// <summary>AgentHubServer 的 HTTP endpoint 地址。</summary>
-    public string Endpoint { get; init; } = "http://localhost:3457";
+    public HttpUrl Endpoint { get; init; } = HttpUrl.Parse("http://localhost:3457");
 
     /// <summary>当前 Agent 标识符。</summary>
     public AgentId AgentId { get; init; } = AgentId.Empty;

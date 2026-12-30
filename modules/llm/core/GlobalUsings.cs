@@ -37,6 +37,7 @@ global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Transport;
 global using JoinCode.Abstractions.Utils;
 global using JoinCode.Abstractions.Utils.Diagnostics;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Transport;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Logging;

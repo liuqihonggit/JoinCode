@@ -15,3 +15,9 @@ values:
   - name: Sha256Hex
     kind: hash
     file: modules/abstractions/abstractions_primitives_shared/values/Sha256Hex.cs
+  - name: HttpUrl
+    kind: url
+    file: modules/abstractions/abstractions_primitives_shared/values/HttpUrl.cs
+  - name: EndpointUrl
+    kind: url
+    file: modules/abstractions/abstractions_primitives_shared/values/EndpointUrl.cs

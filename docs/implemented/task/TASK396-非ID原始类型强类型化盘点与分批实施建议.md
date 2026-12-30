@@ -587,6 +587,7 @@ public readonly record struct FilePath : IComparable<FilePath> {
 | B0 值对象基建：`values/` 四个值对象 + 契约单测 + 登记表 + `Verify-PrimitiveCatalog.py` + `primitive-baseline.txt` + CI 接线（§10） | 值对象消费点由 B1–B3 迁移；`resources/jcca/primitive_catalog.yaml` 与 `ci-architecture.yml` 已接线 | 是 | 是（契约单测 23/23；全仓 241 工程 0 警告 0 错误；门禁 21 类基线对账通过） |
 | B1 时间/时长 第一批：`TransportFallbackConfig` + `PerceptionDaemonOptions` 的超时/间隔 int 字段 → `Duration`（§11） | `McpTransportFallbackChain`、`TransportFallbackTelemetry`、`PerceptionDaemonHost`、`TransportFallbackConfigTests` | 是 | 是（`TransportFallbackConfigTests` 4/4；全仓 241 工程 0 警告 0 错误；基线 时间/时长 1296→1286 已回写） |
 | B1 路径 第一批：`UpdaterOptions` 路径字段 → `FilePath`/`DirectoryPath`、`TaskDirectoryOptions` 任务目录 → `DirectoryPath`（§12） | `UpdateInstaller`、`FileBasedTaskService`、`FileBasedTaskServiceTests` | 是 | 是（`FileBasedTaskService` 相关 15/15；全仓 241 工程 0 警告 0 错误；基线 路径 3450→3445 已回写） |
+| B1 URL/端点 第一批：新增 `HttpUrl`/`EndpointUrl`；`HubTransportConfig.Endpoint`、`SseTransportConfig.EventsEndpoint`/`MessagesEndpoint` → `HttpUrl`（§13） | `HubQueryService`、`HubProviderNode`、`SseAgentTransport` | 是 | 是（契约单测 31/31；全仓 241 工程 0 警告 0 错误；基线 URL/端点 1000→997 已回写） |
 
 > 盘点阶段不改生产代码；B0 已在本任务内落地（见 §10），B1 起按类分批迁移（见 §11），其余按 §7 实施。
 
@@ -644,6 +645,32 @@ public readonly record struct FilePath : IComparable<FilePath> {
 **同类剩余落点（后续批次逐点判定）**：`SettingsEditValidator`、`BridgeCoreParams.Dir`、`AgentWorktreeSession`、`IGitCommandRunner`（4 重载）、`SystemActuatorCommandContextState.WorkingDirectory`（归命令单元）、`ExternalPluginHost.ExePath`、`PluginFileWatcher.PluginsDirectory`、`MetadataStore`。
 
 **退出判据核对**：`Scheduling.Tests` 中 `FileBasedTaskService` 相关 15/15 通过；全仓 `Build-AllDomains.ps1` 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（基线已回写）。
+
+---
+
+## 13. B1 落地：URL/端点
+
+**新增类型**（`values/`，`primitive_catalog.yaml` kind=url）
+
+| 类型 | 语义 | 校验与形态 |
+|---|---|---|
+| `HttpUrl` | HTTP(S) 绝对地址 | 仅 `http`/`https`、绝对地址、主机非空；`Parse`/`TryParse`/`From(Uri)`；`Empty`/`IsEmpty`/`Scheme`；`ToString()` 返回输入原文（去首尾空白）；JSON 裸字符串，非法格式抛 `JsonException` |
+| `EndpointUrl` | 连接端点（含 WebSocket） | 同 `HttpUrl`，协议白名单 `http`/`https`/`ws`/`wss`；与 `HttpUrl` 不互通 |
+
+共用校验 `UrlValueRules` 落 `HttpUrl.cs`（internal，不单独成文件，避免被值对象模板扫描当成值对象）。
+
+**第一批（2 个消费点）**
+
+| 消费点 | 迁移 | 影响面 |
+|---|---|---|
+| `modules/llm/core/adapters/chat/services/HubQueryService.cs` `HubTransportConfig.Endpoint` | `string` → `HttpUrl`（默认 `HttpUrl.Parse("http://localhost:3457")`） | `CreateHubHttpClient` 直接取 `.Value`（去掉 `new Uri(...)`）；日志/异常文案沿用 `ToString()`；`HubProviderNode` 用 `HttpUrl.TryParse(DefaultEndpoint)` 优先、失败回退默认地址 |
+| `modules/async_primitives/transport_impl/sse/SseAgentTransport.cs` `SseTransportConfig.EventsEndpoint`/`MessagesEndpoint` | `required string` → `required HttpUrl` | `HttpRequestMessage` 构造取 `.Value`；`AuthToken` 仍为 string（归凭据类） |
+
+**基线**：`URL/端点` 1000 → 997（-3；文件数 321 → 319），其余 20 类不变，总声明 13003 → 13000；两个新增值对象文件自身不贡献原始类型声明。
+
+**同类剩余落点（后续批次逐点判定）**：`WebFetchEntity.Url`（实体构造允许非法/缺失输入，需先定 `TryParse` 降级策略）、`HttpHook.Url`、`HubConfigDefaultDto.Endpoint`/`OAuthOptions`/`McpOAuthOptions`/`UpdateSourceConfig.ManifestUrl`（配置绑定/JSON DTO 且可能为本地路径，按 §4.3 保留 string 由映射层转）、`AgentHubServer.Catalog.FetchModelsForProviderAsync(endpoint, protocol, apiKey)`、`SseAgentTransport.AuthToken`（归凭据类）。
+
+**退出判据核对**：契约单测 31/31（`TypedValueJsonContractTests`，其中 `HttpUrl`/`EndpointUrl` 新增 8 条）；全仓 `Build-AllDomains.ps1` 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（值对象模板 6 个；基线已回写）。
 
 ---
 

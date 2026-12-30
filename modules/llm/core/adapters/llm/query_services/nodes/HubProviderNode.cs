@@ -15,7 +15,9 @@ public sealed class HubProviderNode : IProtocolQueryServiceNode {
 
         return new HubQueryService(
             new HubTransportConfig {
-                Endpoint = config.Definition?.DefaultEndpoint ?? "http://localhost:3457",
+                Endpoint = HttpUrl.TryParse(config.Definition?.DefaultEndpoint, out var endpoint)
+                    ? endpoint
+                    : HttpUrl.Parse("http://localhost:3457"),
                 ModelId = config.ModelId,
                 AgentId = config.AgentId
             },

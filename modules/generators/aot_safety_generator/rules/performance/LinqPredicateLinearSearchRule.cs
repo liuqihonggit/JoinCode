@@ -19,8 +19,6 @@ public sealed class LinqPredicateLinearSearchRule : AnalyzerRuleBase<LinqPredica
         "Single", "SingleOrDefault", "Any", "All",
     };
 
-    private const int SameReceiverThreshold = 3;
-
     public override void Register(CompilationStartAnalysisContext context, ProjectContext projectContext) {
         context.RegisterSyntaxNodeAction(AnalyzeMethod, SyntaxKind.MethodDeclaration);
     }
@@ -66,7 +64,7 @@ public sealed class LinqPredicateLinearSearchRule : AnalyzerRuleBase<LinqPredica
 
         foreach (var pair in pendingByReceiver) {
             var hits = pair.Value;
-            if (hits.Count < SameReceiverThreshold) continue;
+            if (hits.Count < 3) continue;
             var first = hits[0];
             var methodName = ((MemberAccessExpressionSyntax)first.Expression).Name.Identifier.ValueText;
             Report(ctx, first, methodName, pair.Key);

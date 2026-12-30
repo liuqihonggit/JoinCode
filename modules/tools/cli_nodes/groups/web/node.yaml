@@ -6,6 +6,8 @@ tier: secondary
 name: jcc-tool-web
 summary: "下载文件到指定路径(支持多线程并发+断点续传); Open a URL in the browser or perform browser actions; Fetch web content from a URL and process with AI model"
 category: web
+placements: [process, in_process]
+state_scopes: [workspace, session]
 exe: jcc-tool-web.exe
 tags: [download, web]
 tool_count: 5
@@ -14,16 +16,26 @@ parameters: []
 tools:
   - id: download_file
     mode: local
+    placement: process
+    state_scope: workspace
     description: "下载文件到指定路径(支持多线程并发+断点续传)"
   - id: web_browser
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Open a URL in the browser or perform browser actions"
   - id: web_fetch
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Fetch web content from a URL and process with AI model"
   - id: web_to_markdown
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Fetch a URL and convert its HTML content to Markdown format"
   - id: web_search
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Search the web for up-to-date information"

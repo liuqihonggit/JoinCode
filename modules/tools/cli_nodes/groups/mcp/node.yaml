@@ -6,6 +6,8 @@ tier: secondary
 name: jcc-tool-mcp
 summary: "Get authentication status for a config or all configs; Refresh authentication token; Logout and revoke authentication session"
 category: mcp
+placements: [process, in_process]
+state_scopes: [workspace, session]
 exe: jcc-tool-mcp.exe
 tags: [auth, list, mcp, monitor, read]
 tool_count: 25
@@ -14,76 +16,126 @@ parameters: []
 tools:
   - id: auth_get_status
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Get authentication status for a config or all configs"
   - id: auth_refresh
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Refresh authentication token"
   - id: auth_logout
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Logout and revoke authentication session"
   - id: mcp_auth_apikey
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Configure API key authentication for MCP server"
   - id: mcp_auth_bearer
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Configure Bearer Token authentication for MCP server"
   - id: mcp_auth_basic
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Configure Basic authentication for MCP server"
   - id: mcp_auth_oauth2
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Configure OAuth2 authentication for MCP server"
   - id: mcp_auth_refresh
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Refresh MCP authentication token"
   - id: mcp_auth_status
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Get MCP authentication status"
   - id: mcp_auth_remove
     mode: local
+    placement: process
+    state_scope: workspace
     description: "Delete MCP authentication config"
   - id: mcp_connect
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Connect to MCP server"
   - id: mcp_disconnect
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Disconnect from MCP server"
   - id: mcp_disable_server
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Disable an MCP server (persisted to disk)"
   - id: mcp_enable_server
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Enable an MCP server (persisted to disk)"
   - id: mcp_list_tools
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List tools on MCP server"
   - id: mcp_call_tool
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Call a tool on MCP server"
   - id: list_mcp_resources
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List resources on MCP server"
   - id: read_mcp_resource
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Read a resource from MCP server"
   - id: mcp_list_prompts
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List prompt templates on MCP server"
   - id: mcp_remote_list_resources
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List all available MCP remote resources"
   - id: mcp_remote_read_resource
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Read the content of an MCP remote resource by URI"
   - id: mcp_remote_list_prompts
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List all available MCP remote prompt templates"
   - id: mcp_get_prompt
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Get an MCP prompt template by name"
   - id: mcp_list_clients
     mode: host
+    placement: in_process
+    state_scope: session
     description: "List all connected MCP remote clients"
   - id: monitor
     mode: host
+    placement: in_process
+    state_scope: session
     description: "Monitor MCP server status and tool calls"

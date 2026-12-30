@@ -10,16 +10,41 @@ tools:
     tier: primary
     mode: base
     summary: "在 shell 中执行命令，用于系统操作与探索 CLI 工具目录树"
+  - id: compact_context
+    group: primary
+    tier: primary
+    mode: base
+    summary: "主动请求压缩当前会话上下文（入队，回合末执行；不在工具调用栈内清空历史）"
   - id: edit
     group: primary
     tier: primary
     mode: base
     summary: "在文件中按精确文本查找替换，用于局部修改而非整体覆写"
+  - id: exec
+    group: primary
+    tier: primary
+    mode: base
+    summary: "宿主内执行器：只调度 in_process 工具与宿主代理的外部 MCP 工具，不创建新进程，不接独立进程分组工具"
+  - id: find_tools
+    group: primary
+    tier: primary
+    mode: base
+    summary: "按关键词查找可用工具，返回放置（本进程/独立进程/外部 MCP）、状态边界与调用语法"
   - id: read
     group: primary
     tier: primary
     mode: base
     summary: "读取指定路径的文件内容，可按行偏移与行数限制截取"
+  - id: swarm
+    group: primary
+    tier: primary
+    mode: base
+    summary: "蜂群编排：提交/列出/查询/等待蜂群，直接操作宿主 ISwarmService"
+  - id: todo
+    group: primary
+    tier: primary
+    mode: base
+    summary: "读写当前会话 TODO 表，围绕任务推进（宿主进程内状态）"
   - id: write
     group: primary
     tier: primary

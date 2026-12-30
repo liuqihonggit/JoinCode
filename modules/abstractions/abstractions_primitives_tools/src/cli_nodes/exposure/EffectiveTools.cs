@@ -41,6 +41,7 @@ public sealed class EffectiveTools {
     private readonly IReadOnlyList<EffectiveCliGroup> _cliGroups;
     private readonly IReadOnlyDictionary<string, ToolExposure> _exposureByTool;
     private readonly IReadOnlyDictionary<string, string> _groupOfTool;
+    private readonly IReadOnlyDictionary<string, ToolPlacement> _placementByTool;
     private readonly McpServeExposure _mcpServe;
 
     private EffectiveTools(
@@ -48,11 +49,13 @@ public sealed class EffectiveTools {
         IReadOnlyList<EffectiveCliGroup> cliGroups,
         IReadOnlyDictionary<string, ToolExposure> exposureByTool,
         IReadOnlyDictionary<string, string> groupOfTool,
+        IReadOnlyDictionary<string, ToolPlacement> placementByTool,
         McpServeExposure mcpServe) {
         _mcp = mcp;
         _cliGroups = cliGroups;
         _exposureByTool = exposureByTool;
         _groupOfTool = groupOfTool;
+        _placementByTool = placementByTool;
         _mcpServe = mcpServe;
     }
 
@@ -198,11 +201,17 @@ public sealed class EffectiveTools {
             cliGroups.Add(new EffectiveCliGroup(group.Id, group.Exe, group.Blurb, toolIds, group.LocalCount + group.DelegateCount));
         }
 
+        var placementByTool = new Dictionary<string, ToolPlacement>(StringComparer.Ordinal);
+        foreach (var (id, spec) in manifest.Tools)
+            placementByTool[id] = spec.Placement;
+        foreach (var spec in manifest.DynamicTools)
+            placementByTool[spec.Id] = spec.Placement;
         return new EffectiveTools(
             mcp,
             cliGroups,
             exposureByTool,
             groupOfTool,
+            placementByTool,
             manifest.McpServe);
     }
 
@@ -240,8 +249,8 @@ public sealed class EffectiveTools {
     }
 
     /// <summary>
-    /// 按当前暴露通道生成统一的调用句式（DSG068 D8）：mcp → 原生调用；cli → 用 bash 执行
-    /// <c>jcc tool call &lt;组&gt; &lt;id&gt;</c>。控制提示词不得再手写工具名句式。
+    /// 按当前暴露通道与进程放置生成统一的调用句式（ADR 0267）：mcp → 原生调用；process → 用 bash 执行
+    /// <c>jcc tool call &lt;组&gt; &lt;id&gt;</c>；in_process → 调静态基础工具 <c>exec</c>。控制提示词不得再手写工具名句式。
     /// </summary>
     /// <param name="toolId">工具 id。</param>
     /// <returns>调用提示。</returns>
@@ -249,6 +258,8 @@ public sealed class EffectiveTools {
         var exposure = ExposureOf(toolId);
         if (exposure == ToolExposure.Mcp)
             return $"直接调用原生工具 {toolId}";
+        if (_placementByTool.TryGetValue(toolId, out var placement) && placement != ToolPlacement.Process)
+            return $"调用 exec --tool {toolId} --args '{{...}}'";
         if (!_groupOfTool.TryGetValue(toolId, out var groupId))
             throw new InvalidOperationException($"工具 '{toolId}' 不属于任何 CLI 组，无法生成 CLI 调用提示");
         return $"用 bash 执行 `jcc tool call {groupId} {toolId}`";

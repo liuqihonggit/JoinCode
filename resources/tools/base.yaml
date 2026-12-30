@@ -1,13 +1,14 @@
 # JoinCode 一级工具注册表（tier: primary）— 首轮请求 tools 字段的唯一来源（DSG068）
 #
-# 设计约束（ADR 0157 v2）:
-#   * 只有本清单中的工具进入 AI 供应商协议原生的 tools 数组（完整 schema）
-#   * 其余工具一律为独立 CLI.exe，通过各自的 node.yaml + -h 按需阅读
-#   * 基础工具不得声明 exe 字段；Exe 为 null 即宿主内实现
+# 设计约束（ADR 0267）:
+#   * 只有本清单中的 9 个静态基础工具进入 AI 供应商协议原生的 tools 数组（完整 schema）
+#   * 依赖会话状态的宿主工具（含报错门控、TODO、蜂群、压缩、外部 MCP）经静态 exec 在宿主进程内调度
+#   * 不依赖宿主状态的工具归独立 CLI.exe（placement: process），通过各自的 node.yaml + -h 按需阅读
+#   * 基础工具不得声明 exe 字段；Exe 为 null；bash 只作为外执入口，不承载宿主状态工具
 #   * 参数描述是单一数据源，禁止再写一份到 C# 特性或提示词里
 #
-# 本文件只放 tier: primary 的 4 个一级工具；二级/三级工具（含 plan/goal/round_gate）
-# 一律在各自 CLI 组的 node.yaml 中登记，经 tool_exposure.yaml 决定是否升 mcp。
+# 本文件只放 tier: primary 的 9 个一级工具；二级/三级工具（含 plan/goal/round_gate）
+# 一律在各自 CLI 组的 node.yaml 中登记，经 tool_exposure.yaml（schema v4，含 placement/state_scope）决定暴露与放置。
 #
 # 2026-11-16 修正：原第 3 项 code_execution 在 546 个内核工具里**并不存在**（凭空命名），
 # 接上主链路后 LLM 会拿到一个永远「工具不存在」的槽位。编译/构建本就由 bash 覆盖，
@@ -112,3 +113,151 @@ tools:
         required: false
         default: "120"
         aliases: -t,--timeout
+
+  - id: exec
+    name: exec
+    summary: 宿主内执行器：只调度 in_process 工具与宿主代理的外部 MCP 工具，不创建新进程，不接独立进程分组工具
+    category: host
+    examples:
+      - jcc tool call exec --tool todo --args '{"action":"list"}'
+      - jcc tool call exec --tool mcp.github.search_issues --args '{"query":"is:open"}'
+    parameters:
+      - name: tool
+        type: string
+        description: 宿主内工具 id 或 mcp.<server>.<tool>
+        required: true
+      - name: args
+        type: string
+        description: JSON 对象字符串，默认 {}
+        required: false
+        default: "{}"
+
+  - id: todo
+    name: todo
+    summary: 读写当前会话 TODO 表，围绕任务推进（宿主进程内状态）
+    category: host
+    examples:
+      - jcc tool call todo --action list
+      - jcc tool call todo --action write --todos '[{"content":"实现重构","status":"in_progress","activeForm":"Implementing refactor"}]'
+    parameters:
+      - name: action
+        type: string
+        description: write 或 list；省略时提供 todos 即 write，否则 list
+        required: false
+        default: "list"
+      - name: todos
+        type: array
+        description: TODO 项列表（write 时使用）
+        required: false
+      - name: status
+        type: string
+        description: list 时按状态过滤 pending/in_progress/completed
+        required: false
+      - name: priority
+        type: string
+        description: list 时按优先级过滤 low/medium/high
+        required: false
+      - name: include_completed
+        type: boolean
+        description: list 时是否包含已完成项
+        required: false
+        default: "false"
+
+  - id: compact_context
+    name: compact_context
+    summary: 主动请求压缩当前会话上下文（入队，回合末执行；不在工具调用栈内清空历史）
+    category: host
+    examples:
+      - jcc tool call compact_context --instructions "聚焦未完成的工具重构"
+    parameters:
+      - name: instructions
+        type: string
+        description: 可选压缩摘要指令
+        required: false
+
+  - id: swarm
+    name: swarm
+    summary: 蜂群编排：提交/列出/查询/等待蜂群，直接操作宿主 ISwarmService
+    category: host
+    examples:
+      - jcc tool call swarm --action list
+      - jcc tool call swarm --action status --swarm_id swarm-...
+    parameters:
+      - name: action
+        type: string
+        description: spawn / list / status / wait，默认 spawn
+        required: false
+        default: "spawn"
+      - name: swarm_id
+        type: string
+        description: status/wait 时的蜂群 id
+        required: false
+      - name: batch
+        type: integer
+        description: spawn 时的批号
+        required: false
+        default: "1"
+      - name: scope_items
+        type: array
+        description: spawn 时的范围项列表
+        required: false
+      - name: boundaries
+        type: object
+        description: spawn 时的写入边界对象
+        required: false
+      - name: acceptance_items
+        type: array
+        description: spawn 时的验收项列表
+        required: false
+      - name: out_of_scope
+        type: array
+        description: spawn 时不做的范围项列表
+        required: false
+      - name: constraints
+        type: array
+        description: spawn 时约束列表
+        required: false
+      - name: depends_on
+        type: array
+        description: spawn 时依赖的蜂群 id 列表
+        required: false
+      - name: model
+        type: string
+        description: spawn 时默认模型
+        required: false
+      - name: variant
+        type: string
+        description: spawn 时默认执行变体 code/search/explore/verification
+        required: false
+      - name: nodes
+        type: array
+        description: spawn 时的蜂群节点 DAG
+        required: false
+      - name: timeout_ms
+        type: integer
+        description: wait 时的最大等待毫秒数（0-30000）
+        required: false
+        default: "0"
+
+  - id: find_tools
+    name: find_tools
+    summary: 按关键词查找可用工具，返回放置（本进程/独立进程/外部 MCP）、状态边界与调用语法
+    category: host
+    examples:
+      - jcc tool call find_tools --query git
+      - jcc tool call find_tools --query 报错 --kind gated
+    parameters:
+      - name: query
+        type: string
+        description: 关键词；空串列出全部（受 limit 限制）
+        required: true
+      - name: kind
+        type: string
+        description: 过滤类型 all/in_process/process/mcp/gated，默认 all
+        required: false
+        default: "all"
+      - name: limit
+        type: integer
+        description: 最多返回条数
+        required: false
+        default: "20"

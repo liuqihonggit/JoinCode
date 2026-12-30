@@ -152,7 +152,7 @@
 | `JCC_SANDBOX_TIMEOUT_AUTO_STOP` | 沙箱与安全 | 用户 | 沙箱超时后宽限期到期无人决策时自动终止执行（默认启用；挂在 SandboxTimeoutGuard 下）。 | `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxIpcTimeoutTests.cs`, `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxTimeoutAutoStopTests.cs` |
 | `JCC_SANDBOX_TIMEOUT_GUARD` | 沙箱与安全 | 用户 | 沙箱执行超时兜底防护总开关（默认启用；关闭回退超时只告知不兜底语义）。 | `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxIpcTimeoutTests.cs`, `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxTimeoutAutoStopTests.cs` |
 | `JCC_SERVICES_DIR` | 路径与文件 | 用户 | 外部服务零件清单目录 — 同名 YAML 覆盖内嵌版本。 | `modules/composition/composition/dependency_injection/core/ServicePartsLoader.cs` |
-| `JCC_SESSION_ID` | 运行时与会话 | 内部 | Shell 工具注入子进程的当前会话标识，供动态 CLI 投递到对应会话队列。 | `modules/apps/cli/core/commands/core/DynamicToolCliCommand.cs` |
+| `JCC_SESSION_ID` | 运行时与会话 | 内部 | Shell 工具注入子进程的当前会话标识，供动态 CLI 投递到对应会话队列。 | `modules/apps/cli/core/commands/core/CliToolCommand.cs`, `modules/apps/cli/core/commands/core/DynamicToolCliCommand.cs` |
 | `JCC_SESSION_KIND` | 桥接与传输 | 内部 | 并发会话类型标识。 | `modules/services/bridge/core/runtime/ConcurrentSession.cs` |
 | `JCC_SETTINGS_FILE_NAME` | 路径与文件 | 用户 | 设置文件名覆盖。 | `modules/tools/cli_nodes/shared/CliNodeLlmConfigResolver.cs` |
 | `JCC_SHELL_PREFIX` | 工具与外围 | 用户 | Shell 命令前缀覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/BashSystemActuator.cs` |

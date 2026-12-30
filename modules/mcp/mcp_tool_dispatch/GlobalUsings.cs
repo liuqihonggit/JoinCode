@@ -26,6 +26,7 @@ global using JoinCode.Abstractions.Models.ErrorRecovery;
 global using JoinCode.Abstractions.Models.Goal;
 global using JoinCode.Abstractions.Models.Runtime;
 global using JoinCode.Abstractions.Models.Telemetry;
+global using JoinCode.Abstractions.Models.Todo;
 global using JoinCode.Abstractions.Pipeline;
 global using JoinCode.Abstractions.Security;
 global using JoinCode.Abstractions.Security.Scanning;

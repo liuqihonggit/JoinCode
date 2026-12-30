@@ -770,3 +770,6 @@ documents:
   - path: docs/implemented/design/DSG085-组合式上下文压缩管线与分层防御设计.md
     kind: design
     valid_until: "2027-12-30"
+  - path: docs/implemented/adr/cli_jcc/0267-tool-placement-host-exec-and-static-base-tools.md
+    kind: ADR
+    valid_until: "2027-12-30"

@@ -1,15 +1,15 @@
 namespace CliNodes.Tests;
 
 /// <summary>
-/// 统一工具目录契约 — 锁定 674 条工具的数量、canonical 名称、分组与说明，
+/// 统一工具目录契约 — 锁定 679 条工具（9 个基础 + 670 个 CLI）的数量、canonical 名称、分组与说明，
 /// 防止 tool_search / mcp_search / jcc tool find 出现少工具、丢描述或分组漂移。
 /// </summary>
 public sealed class ToolCatalogTests {
     [Fact]
-    public void LoadDefault_Has674UniqueSnakeCaseTools() {
+    public void LoadDefault_Has679UniqueSnakeCaseTools() {
         var catalog = ToolCatalog.LoadDefault();
 
-        Assert.Equal(674, catalog.Count);
+        Assert.Equal(679, catalog.Count);
         Assert.Equal(catalog.Count, catalog.All.Select(entry => entry.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(catalog.All, entry => {
             Assert.Matches("^[a-z][a-z0-9_]*$", entry.Id);
@@ -24,7 +24,7 @@ public sealed class ToolCatalogTests {
         var groups = CliGroupIndex.LoadDefault();
 
         var expected = groups.Groups.ToDictionary(group => group.Id, group => group.ToolCount, StringComparer.OrdinalIgnoreCase);
-        expected["primary"] = 4;
+        expected["primary"] = 9;
         var actual = catalog.All.GroupBy(entry => entry.Group, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
 
@@ -33,11 +33,11 @@ public sealed class ToolCatalogTests {
     }
 
     [Fact]
-    public void LoadDefault_PrimaryToolsAreExactlyTheFourBaseTools() {
+    public void LoadDefault_PrimaryToolsAreExactlyTheNineBaseTools() {
         var catalog = ToolCatalog.LoadDefault();
         var primary = catalog.All.Where(entry => entry.Group == "primary").ToArray();
 
-        Assert.Equal(["bash", "edit", "read", "write"], primary.Select(entry => entry.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray());
+        Assert.Equal(["bash", "compact_context", "edit", "exec", "find_tools", "read", "swarm", "todo", "write"], primary.Select(entry => entry.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray());
         Assert.All(primary, entry => {
             Assert.Equal(ToolTier.Primary, entry.Tier);
             Assert.Equal("base", entry.Mode);

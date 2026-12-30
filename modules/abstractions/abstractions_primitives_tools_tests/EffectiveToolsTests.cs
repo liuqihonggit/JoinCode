@@ -2,26 +2,24 @@ namespace CliNodes.Tests;
 
 /// <summary>DSG068 运行时语义 — EffectiveTools 是四个消费方唯一的暴露计算入口。</summary>
 public sealed class EffectiveToolsTests {
-    private static string Yaml(string overrides = "{}", string cliGroups = "all", string mcpServe = "all") => $"""
-        schema_version: 3
-        tiers:
-          primary:
-            exposure: mcp
-            allowed: [mcp]
-          secondary:
-            exposure: cli
-            allowed: [cli, mcp]
-          plugin:
-            exposure: cli
-            allowed: [cli]
-        profiles:
-          base:
-            first_prompt:
-              cli_groups: {cliGroups}
-            overrides: {overrides}
-        mcp_serve:
-          exposure: {mcpServe}
-        """;
+    private static readonly JoinCode.Abstractions.Interfaces.IFileSystem s_fs = new PhysicalFileSystem();
+    private static string Yaml(string overrides = "{}", string cliGroups = "all", string mcpServe = "all") {
+        var dir = AppContext.BaseDirectory;
+        while (!string.IsNullOrEmpty(dir) && !s_fs.FileExists(Path.Combine(dir, "resources", "tools", "tool_exposure.yaml")))
+            dir = Path.GetDirectoryName(dir) ?? "";
+        var path = Path.Combine(dir, "resources", "tools", "tool_exposure.yaml");
+        var text = s_fs.ReadAllText(path).AsTask().GetAwaiter().GetResult().ReplaceLineEndings("\n");
+        text = ReplaceFirst(text, "      cli_groups: all", $"      cli_groups: {cliGroups}");
+        text = ReplaceFirst(text, "    overrides: {}", $"    overrides: {overrides}");
+        text = ReplaceFirst(text, "  exposure: all", $"  exposure: {mcpServe}");
+        return text;
+    }
+
+    private static string ReplaceFirst(string text, string oldValue, string newValue) {
+        var index = text.IndexOf(oldValue, StringComparison.Ordinal);
+        if (index < 0) throw new InvalidOperationException("YAML 缺少片段: " + oldValue);
+        return text[..index] + newValue + text[(index + oldValue.Length)..];
+    }
 
     private static EffectiveTools ResolveInline(string overrides = "{}", string cliGroups = "all", string mcpServe = "all") {
         var manifest = ToolExposureManifest.Parse(Yaml(overrides, cliGroups, mcpServe), "<inline>");
@@ -43,7 +41,7 @@ public sealed class EffectiveToolsTests {
     public void Resolve_DefaultBase_McpIsExactlyFour() {
         var effective = EffectiveTools.Resolve("base");
 
-        Assert.Equal(["read", "write", "edit", "bash"], effective.Mcp.Select(tool => tool.Id).ToArray());
+        Assert.Equal(["read", "write", "edit", "bash", "exec", "todo", "compact_context", "swarm", "find_tools"], effective.Mcp.Select(tool => tool.Id).ToArray());
         Assert.All(effective.Mcp, tool => Assert.Equal(ToolTier.Primary, tool.Tier));
         Assert.All(effective.Mcp, tool => Assert.Equal(ToolExposure.Mcp, tool.Exposure));
     }
@@ -79,7 +77,7 @@ public sealed class EffectiveToolsTests {
             options: new ToolExposureResolveOptions { Signal = signal });
 
         // 门控工具绝不进 tools 字段/CLI 目录（条件暴露走聊天记录追加公告，前缀保持稳定）
-        Assert.Equal(["read", "write", "edit", "bash"], effective.Mcp.Select(tool => tool.Id).ToArray());
+        Assert.Equal(["read", "write", "edit", "bash", "exec", "todo", "compact_context", "swarm", "find_tools"], effective.Mcp.Select(tool => tool.Id).ToArray());
         var system = Assert.Single(effective.CliGroups, group => group.Id == "system");
         Assert.Equal(75, system.ToolIds.Count);
         Assert.Equal(666, effective.CliGroups.Sum(group => group.ToolIds.Count));
@@ -90,7 +88,7 @@ public sealed class EffectiveToolsTests {
         var effective = EffectiveTools.Resolve(ToolExposureManifest.LoadDefault(), "base", options: new ToolExposureResolveOptions {
             Signal = Signal(errorActive: true, lastErrorAt: s_t0), GateEnabled = false });
 
-        Assert.Equal(["read", "write", "edit", "bash"], effective.Mcp.Select(tool => tool.Id).ToArray());
+        Assert.Equal(["read", "write", "edit", "bash", "exec", "todo", "compact_context", "swarm", "find_tools"], effective.Mcp.Select(tool => tool.Id).ToArray());
         Assert.Equal(670, effective.CliGroups.Sum(group => group.ToolIds.Count)); // 遗留静态暴露：含 4 个报错工具
         var system = Assert.Single(effective.CliGroups, group => group.Id == "system");
         Assert.Contains("diagnose_error", system.ToolIds);
@@ -109,7 +107,7 @@ public sealed class EffectiveToolsTests {
 
         foreach (var options in cases) {
             var effective = EffectiveTools.Resolve(manifest, "base", options: options);
-            Assert.Equal(["read", "write", "edit", "bash"], effective.Mcp.Select(tool => tool.Id).ToArray());
+            Assert.Equal(["read", "write", "edit", "bash", "exec", "todo", "compact_context", "swarm", "find_tools"], effective.Mcp.Select(tool => tool.Id).ToArray());
             Assert.DoesNotContain("slash_call", effective.Mcp.Select(tool => tool.Id));
             Assert.DoesNotContain("recall_map", effective.Mcp.Select(tool => tool.Id));
         }
@@ -135,7 +133,7 @@ public sealed class EffectiveToolsTests {
         Assert.Empty(off);
 
         var rendered = ToolExposureAnnouncer.Render(slash);
-        Assert.Contains("jcc tool call slash_call --<参数> <值>", rendered, StringComparison.Ordinal);
+        Assert.Contains("exec --tool slash_call --args '{...}'", rendered, StringComparison.Ordinal);
         Assert.Contains("  参数: --command string 必填", rendered, StringComparison.Ordinal);
         Assert.Contains("AI 斜杠入口开启", rendered, StringComparison.Ordinal);
         Assert.Empty(ToolExposureAnnouncer.Poll(manifest, Signal(aiSlashEnabled: true),
@@ -196,7 +194,7 @@ public sealed class EffectiveToolsTests {
 
         Assert.StartsWith(ToolExposureAnnouncer.OpenTag, text, StringComparison.Ordinal);
         Assert.EndsWith(ToolExposureAnnouncer.CloseTag, text, StringComparison.Ordinal);
-        Assert.Contains("jcc tool call system diagnose_error", text, StringComparison.Ordinal);
+        Assert.Contains("exec --tool diagnose_error --args '{...}'", text, StringComparison.Ordinal);
         Assert.Contains("  参数: --errorMessage string 必填 失败的错误信息", text, StringComparison.Ordinal);
         Assert.Contains("--workingDirectory string 可选 工作目录路径", text, StringComparison.Ordinal);
         Assert.Contains("有效期至 2026-12-30T12:10:00Z", text, StringComparison.Ordinal);
@@ -273,7 +271,7 @@ public sealed class EffectiveToolsTests {
     public void Resolve_OverrideTool_PromotesToMcp() {
         var effective = ResolveInline(overrides: "{round_gate: mcp}");
 
-        Assert.Equal(["read", "write", "edit", "bash", "round_gate"],
+        Assert.Equal(["read", "write", "edit", "bash", "exec", "todo", "compact_context", "swarm", "find_tools", "round_gate"],
             effective.Mcp.Select(tool => tool.Id).ToArray());
         var agent = Assert.Single(effective.CliGroups, group => group.Id == "agent");
         Assert.DoesNotContain("round_gate", agent.ToolIds);
@@ -290,7 +288,7 @@ public sealed class EffectiveToolsTests {
         var effective = ResolveInline(overrides: "{agent: mcp}");
 
         Assert.Equal(52, hostCount); // agent 组 78 = local 26 + host 52（含 todo 三件套）
-        Assert.Equal(56, effective.Mcp.Count); // 4 个一级 + 52 个 agent host 成员
+        Assert.Equal(61, effective.Mcp.Count); // 9 个一级 + 52 个 agent host 成员
         var agent = Assert.Single(effective.CliGroups, group => group.Id == "agent");
         Assert.Equal(26, agent.ToolIds.Count);
         Assert.All(agent.ToolIds, id => Assert.Equal(ToolExposure.Cli, effective.ExposureOf(id)));
@@ -307,7 +305,7 @@ public sealed class EffectiveToolsTests {
     public void Resolve_OverrideTodoTools_ToMcp_IsAllowedAfterHostMigration() {
         var effective = ResolveInline(overrides: "{todo_write: mcp, todo_list: mcp, todo_update: mcp}");
 
-        Assert.Equal(["read", "write", "edit", "bash", "todo_write", "todo_list", "todo_update"],
+        Assert.Equal(["read", "write", "edit", "bash", "exec", "todo", "compact_context", "swarm", "find_tools", "todo_write", "todo_list", "todo_update"],
             effective.Mcp.Select(tool => tool.Id).ToArray());
         var agent = Assert.Single(effective.CliGroups, group => group.Id == "agent");
         Assert.Equal(75, agent.ToolIds.Count); // agent 组 78 减去升 mcp 的 3 个 todo 工具
@@ -333,12 +331,12 @@ public sealed class EffectiveToolsTests {
 
         var off = EffectiveTools.Resolve(manifest, "base", overrideEnabled: false);
 
-        Assert.Equal(["read", "write", "edit", "bash"], off.Mcp.Select(tool => tool.Id).ToArray());
+        Assert.Equal(["read", "write", "edit", "bash", "exec", "todo", "compact_context", "swarm", "find_tools"], off.Mcp.Select(tool => tool.Id).ToArray());
         Assert.Equal(13, off.CliGroups.Count);
-        Assert.Equal(670, off.CliGroups.Sum(group => group.ToolIds.Count));
+        Assert.Equal(666, off.CliGroups.Sum(group => group.ToolIds.Count)); // 开关只忽略 overrides/cli_groups；门控仍按默认开关隐藏 4 个报错工具
 
         var on = EffectiveTools.Resolve(manifest, "base", overrideEnabled: true);
-        Assert.Equal(5, on.Mcp.Count);
+        Assert.Equal(10, on.Mcp.Count);
         Assert.Equal(["agent", "git"], on.CliGroups.Select(group => group.Id).ToArray());
     }
 
@@ -367,7 +365,8 @@ public sealed class EffectiveToolsTests {
     [Fact]
     public void InvocationHint_MatchesExposure() {
         var cli = EffectiveTools.Resolve("base");
-        Assert.Contains("jcc tool call agent round_gate", cli.InvocationHint("round_gate"));
+        Assert.Contains("exec --tool round_gate --args '{...}'", cli.InvocationHint("round_gate"));
+        Assert.Contains("jcc tool call git git_status", cli.InvocationHint("git_status"));
 
         var mcp = ResolveInline(overrides: "{round_gate: mcp}");
         var hint = mcp.InvocationHint("round_gate");

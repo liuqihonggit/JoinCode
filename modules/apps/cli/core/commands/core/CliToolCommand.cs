@@ -306,17 +306,16 @@ internal static class CliToolCommand {
         if (!CliToolGate.IsEnabled(target.Group))
             return WriteGroupDisabled(target.Group);
 
-        // 用户口径（2026-11-16）：工具能不能独立跑是 exe 的事；「Agent 自己的功能」（配置、记忆、
-        // 权限、会话等依赖宿主状态的 host 工具）就该留在 jcc 内。原先给这类工具也先起一个分组 exe、
-        // 再由它起 jcc mcp_call，白白多两层进程；mode: host 时直接在当前 jcc 进程执行同一条 mcp_call 路径。
-        // local / delegate 不变 —— 它们本来就是「独立 exe 就是工具」。
-        // 例外：斜杠命令组的 host 工具走宿主 slash_call 而非 mcp_call（它们不是 MCP 工具），
-        // 不能走进程内 mcp_call 快路径，必须让分组 exe 用 HostVerb=slash_call 转发。
         var groupNode = nodes.FirstOrDefault(node => string.Equals(node.Id, target.Group, StringComparison.OrdinalIgnoreCase));
         var isSlashGroup = groupNode?.Exe?.Contains("slash", StringComparison.OrdinalIgnoreCase) == true
             || target.Group.Equals("slash", StringComparison.OrdinalIgnoreCase);
-        if (call.ExplicitExe is null && !isSlashGroup && groupNode?.FindTool(target.Tool)?.Mode == CliExecutionMode.Host)
-            return await RunHostToolInProcessAsync(target.Tool, call, ct).ConfigureAwait(false);
+        // ADR 0267：所有 mode: host 工具都在当前 jcc 进程执行，不再让分组 exe 转回宿主。
+        // 斜杠命令组走宿主斜杠队列（不是 MCP 注册表工具），其余 host 工具走 mcp_call 同一进程内路径。
+        if (call.ExplicitExe is null && groupNode?.FindTool(target.Tool)?.Mode == CliExecutionMode.Host) {
+            return isSlashGroup
+                ? await RunSlashToolInProcessAsync(target.Tool, call, ct).ConfigureAwait(false)
+                : await RunHostToolInProcessAsync(target.Tool, call, ct).ConfigureAwait(false);
+        }
 
         var exe = call.ExplicitExe ?? ResolveGroupExe(target.Group);
         if (string.IsNullOrWhiteSpace(exe) || !File.Exists(exe)) return WriteExeMissing(target.Group, exe);
@@ -344,6 +343,34 @@ internal static class CliToolCommand {
             allowedTools: [],
             deniedTools: [],
             permissionMode: null);
+    }
+
+    /// <summary>
+    /// 在宿主进程内执行斜杠命令组工具 — 入队到宿主斜杠队列（回合末执行），不启动分组 exe 转发。
+    /// </summary>
+    private static Task<int> RunSlashToolInProcessAsync(string toolId, CallArguments call, CancellationToken ct) {
+        var arguments = ExtractToolArguments(call.PassThrough);
+        var rawArguments = arguments.TryGetValue("arguments", out var explicitArgs)
+            ? explicitArgs
+            : string.Join(' ', arguments.Select(pair => $"--{pair.Key} {pair.Value}"));
+        var command = toolId.TrimStart('/');
+        return McpCliCommand.WithHostAsync(async services => {
+            var queue = services.GetService<JoinCode.Abstractions.Interfaces.IAiSlashInvokeQueue>();
+            if (queue is null) {
+                Console.Error.WriteLine("宿主斜杠队列不可用，无法在当前进程内执行斜杠命令（fail-closed）。");
+                return 1;
+            }
+            var current = SubAgentContext.Current;
+            var sessionRaw = current?.SessionId?.Value;
+            if (string.IsNullOrWhiteSpace(sessionRaw))
+                sessionRaw = Environment.GetEnvironmentVariable(CliAuthorizationEnvironment.SessionVariable);
+            if (string.IsNullOrWhiteSpace(sessionRaw))
+                sessionRaw = global::Core.Utils.SessionIdFactory.DefaultSessionId;
+            var sessionId = global::JoinCode.Abstractions.Ids.SessionId.From(sessionRaw);
+            var result = await queue.EnqueueAsync(sessionId, command, rawArguments, ct).ConfigureAwait(false);
+            Console.Out.WriteLine($"{result.State}: {result.Message} session={sessionId.Value}");
+            return result.Accepted ? 0 : 1;
+        }, ct: ct);
     }
 
     /// <summary>

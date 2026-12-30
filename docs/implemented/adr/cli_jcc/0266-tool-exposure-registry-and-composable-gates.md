@@ -5,6 +5,7 @@
 > 有效期：2027-12-30（到期复审；新增门控种类、暴露通道或送达方式变更即重估）
 
 - 状态：accepted（2026-12-30）
+- 后续修订：通道/送达（D2）、公告调用句式（D4）与动态工具跨进程 CLI 直达（D8）已被 [ADR 0267](0267-tool-placement-host-exec-and-static-base-tools.md) 取代；宿主状态工具改为本进程执行，`exec` 为宿主统一调度入口，基础工具面扩展为 9 个。本 ADR 的逐工具登记、可组合门控枚举、运行期信号与开关分级继续有效。
 - 关联：[ADR 0157](0157-tool-exposure-data-driven-node-cli.md)（工具暴露数据驱动 + 节点 CLI） · [ADR 0265](0265-tool-catalog-unified-entry-and-error-first.md)（工具目录统一入口） · [ADR 0241](../architecture/0241-jcca-project-style-regulation.md)（多级开关与二值验收） · [DSG068](../../../proposed/design/DSG068-jcc工具三级暴露与MCP-CLI同构设计.md) · [DSG084](../../../proposed/design/DSG084-AI主动斜杠命令与MapReduce上下文折叠设计.md) · [TASK389](../../task/TASK389-工具暴露统一登记表与可组合门控落地.md)
 
 ## 1. 决策

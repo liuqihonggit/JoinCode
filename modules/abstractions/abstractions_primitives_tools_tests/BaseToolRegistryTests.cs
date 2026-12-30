@@ -6,13 +6,13 @@ namespace CliNodes.Tests;
 /// </summary>
 public sealed class BaseToolRegistryTests {
     [Fact]
-    public void LoadDefault_FromEmbeddedResource_RegistersOnlyFourPrimaryTools() {
+    public void LoadDefault_FromEmbeddedResource_RegistersOnlyNinePrimaryTools() {
         var registry = BaseToolRegistry.LoadDefault();
 
         // DSG068：首轮 tools 字段固定只有 4 个一级工具（read/write/edit/bash）；
         // 内部工具（plan/goal/round_gate 等）全部下沉到二级 CLI 组，由 tool_exposure.yaml 决定是否升 mcp。
-        Assert.Equal(4, registry.Count);
-        Assert.Equal(new[] { "read", "write", "edit", "bash" },
+        Assert.Equal(9, registry.Count);
+        Assert.Equal(new[] { "read", "write", "edit", "bash", "exec", "todo", "compact_context", "swarm", "find_tools" },
             registry.All.Select(tool => tool.Id).ToArray());
     }
 
@@ -38,7 +38,7 @@ public sealed class BaseToolRegistryTests {
 
         var definitions = registry.ToToolDefinitions();
 
-        Assert.Equal(4, definitions.Count);
+        Assert.Equal(9, definitions.Count);
         var read = Assert.Single(definitions, d => d.Name == "FileRead");
         // 描述 = 摘要 + 执行位标签（ADR 0220）：摘要讲"做什么"，标签讲"会不会等"。
         Assert.StartsWith("读取指定路径的文件内容，可按行偏移与行数限制截取", read.Description, StringComparison.Ordinal);

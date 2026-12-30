@@ -151,8 +151,10 @@ public sealed class McpCliCommand {
     /// <para>这类调用接受多花约 1 秒全量注册（实测 368 个工具 3.1s vs 单个 2.2s）。</para>
     /// </summary>
     // skill_execute 会在技能内部调度其他工具（如 remember → memory_meta_write），必须保留全量注册表。
+    // ADR 0267：exec 要调度任意 in_process/mcp 工具，find_tools 要检索完整目录（含 MCP 叠加层），必须保留全量注册表。
     private static bool RequiresWholeRegistry(string toolName)
-        => toolName is "tool_search" or "tool_score" or "tool_hypergraph" or "tool_list_templates" or "skill_execute";
+        => toolName is "tool_search" or "tool_score" or "tool_hypergraph" or "tool_list_templates" or "skill_execute"
+            or "exec" or "find_tools";
 
     /// <summary>
     /// mcp_list 的注册表边界说明 — gh_* 工具由独立 jcc-gh.exe 提供, 不在 MCP 注册表。

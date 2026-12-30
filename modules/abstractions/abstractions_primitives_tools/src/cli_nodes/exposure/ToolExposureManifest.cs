@@ -67,12 +67,14 @@ public sealed class ToolExposureManifest {
         IReadOnlyDictionary<string, ToolExposureSpec> tools,
         IReadOnlyList<ToolExposureSpec> dynamicTools,
         IReadOnlyDictionary<string, ProfileToolExposure> profiles,
+        IReadOnlyDictionary<string, ToolGroupPlacement> groups,
         McpServeExposure mcpServeExposure) {
         Source = source;
         Tiers = tiers;
         Tools = tools;
         DynamicTools = dynamicTools;
         Profiles = profiles;
+        Groups = groups;
         McpServe = mcpServeExposure;
     }
 
@@ -91,6 +93,9 @@ public sealed class ToolExposureManifest {
     /// <summary>各 profile 的暴露差异（按 YAML 声明顺序）。</summary>
     public IReadOnlyDictionary<string, ProfileToolExposure> Profiles { get; }
 
+    /// <summary>分组放置声明（ADR 0267）：primary 与全部 CLI 组，逐组成员的 placement / state_scope 精确集合。</summary>
+    public IReadOnlyDictionary<string, ToolGroupPlacement> Groups { get; }
+
     /// <summary>jcc 作为 MCP 服务端时的 tools/list 口径。</summary>
     public McpServeExposure McpServe { get; }
 
@@ -108,10 +113,10 @@ public sealed class ToolExposureManifest {
 
         var root = LoadRootMapping(yaml, source);
         EnsureExactKeys(root, source, "根节点",
-            ["schema_version", "tiers", "tools", "dynamic_tools", "profiles", "mcp_serve"],
+            ["schema_version", "tiers", "tools", "dynamic_tools", "profiles", "groups", "mcp_serve"],
             optional: ["tools", "dynamic_tools"]);
-        if (!TryGetScalar(root, "schema_version", out var schema) || schema != "3")
-            throw new InvalidOperationException($"工具暴露策略 '{source}' 必须声明 schema_version: 3");
+        if (!TryGetScalar(root, "schema_version", out var schema) || schema != "4")
+            throw new InvalidOperationException($"工具暴露策略 '{source}' 必须声明 schema_version: 4");
 
         var index = CliGroupIndex.LoadDefault();
         var baseRegistry = BaseToolRegistry.LoadDefault();
@@ -123,8 +128,9 @@ public sealed class ToolExposureManifest {
             : s_emptyTools;
         var dynamicTools = ParseDynamicTools(root, source, toolInfo);
         var profiles = ParseProfiles(root, source, groupById, toolInfo, tiers, tools);
+        var groups = ParseGroups(root, source, index, baseRegistry, tools, dynamicTools);
         var mcpServe = ParseMcpServe(root, source);
-        return new ToolExposureManifest(source, tiers, tools, dynamicTools, profiles, mcpServe);
+        return new ToolExposureManifest(source, tiers, tools, dynamicTools, profiles, groups, mcpServe);
     }
 
     private static ToolExposureManifest LoadDefaultCore() {
@@ -171,11 +177,14 @@ public sealed class ToolExposureManifest {
                 throw new InvalidOperationException($"工具暴露策略 '{source}' tools 含未知工具 id '{id}'");
             if (valueNode is not YamlMappingNode map)
                 throw new InvalidOperationException($"工具暴露策略 '{source}' tools.{id} 必须是 mapping");
-            EnsureExactKeys(map, source, $"tools.{id}", ["channel", "gate", "window_seconds", "summary", "params"],
+            EnsureExactKeys(map, source, $"tools.{id}", ["channel", "gate", "placement", "state_scope", "window_seconds", "summary", "params"],
                 optional: ["window_seconds", "summary", "params"]);
 
             var channel = ParseExposure(RequireScalar(map, "channel", source, $"tools.{id}"), source, $"tools.{id}.channel");
             var gate = ParseGate(RequireSequence(map, "gate", source, $"tools.{id}"), source, $"tools.{id}.gate");
+            var placement = ParsePlacement(RequireScalar(map, "placement", source, $"tools.{id}"), source, $"tools.{id}.placement");
+            var stateScope = ParseStateScope(RequireScalar(map, "state_scope", source, $"tools.{id}"), source, $"tools.{id}.state_scope");
+            ValidatePlacement(id, placement, stateScope, info, gate, source);
             var windowSeconds = ParseWindowSeconds(map, source, $"tools.{id}", gate);
             var hasSummary = map.Children.TryGetValue(new YamlScalarNode("summary"), out var summaryNode);
             string? summary = null;
@@ -217,7 +226,8 @@ public sealed class ToolExposureManifest {
                     throw new InvalidOperationException(
                         $"工具暴露策略 '{source}' tools.{id} 是门控工具，必须写 params（追加公告内联的参数表，如 --name string 必填 说明）");
             }
-            if (!result.TryAdd(id, new ToolExposureSpec(id, channel, gate, windowSeconds, summary, toolParams)))
+            if (!result.TryAdd(id, new ToolExposureSpec(id, channel, gate, windowSeconds, summary, toolParams,
+                    placement, stateScope, info.GroupId)))
                 throw new InvalidOperationException($"工具暴露策略 '{source}' tools 重复键 '{id}'");
         }
 
@@ -250,21 +260,26 @@ public sealed class ToolExposureManifest {
                 throw new InvalidOperationException($"工具暴露策略 '{source}' dynamic_tools.{id} 与静态工具 id 冲突");
             if (valueNode is not YamlMappingNode specMap)
                 throw new InvalidOperationException($"工具暴露策略 '{source}' dynamic_tools.{id} 必须是 mapping");
-            EnsureExactKeys(specMap, source, $"dynamic_tools.{id}", ["channel", "gate", "summary", "params", "window_seconds"],
+            EnsureExactKeys(specMap, source, $"dynamic_tools.{id}", ["channel", "gate", "placement", "state_scope", "summary", "params", "window_seconds"],
                 optional: ["window_seconds"]);
 
             var channel = ParseExposure(RequireScalar(specMap, "channel", source, $"dynamic_tools.{id}"), source, $"dynamic_tools.{id}.channel");
             if (channel != ToolExposure.Cli)
-                throw new InvalidOperationException($"工具暴露策略 '{source}' dynamic_tools.{id}.channel 只能是 cli（动态工具永不进 tools 字段，只通过 jcc tool call 调用）");
+                throw new InvalidOperationException($"工具暴露策略 '{source}' dynamic_tools.{id}.channel 只能是 cli（动态工具永不进 tools 字段，只通过 exec 调用）");
             var gate = ParseGate(RequireSequence(specMap, "gate", source, $"dynamic_tools.{id}"), source, $"dynamic_tools.{id}.gate");
             if (gate == ToolExposureGate.Always)
                 throw new InvalidOperationException($"工具暴露策略 '{source}' dynamic_tools.{id} 不能是 always（动态工具只走聊天记录追加公告，必须声明条件门控）");
+            var placement = ParsePlacement(RequireScalar(specMap, "placement", source, $"dynamic_tools.{id}"), source, $"dynamic_tools.{id}.placement");
+            var stateScope = ParseStateScope(RequireScalar(specMap, "state_scope", source, $"dynamic_tools.{id}"), source, $"dynamic_tools.{id}.state_scope");
+            if (placement != ToolPlacement.InProcess || stateScope != ToolStateScope.Session)
+                throw new InvalidOperationException($"工具暴露策略 '{source}' dynamic_tools.{id} 必须是 in_process + session（宿主会话状态工具不得跨进程）");
             var windowSeconds = ParseWindowSeconds(specMap, source, $"dynamic_tools.{id}", gate);
             var summary = RequireScalar(specMap, "summary", source, $"dynamic_tools.{id}");
             var toolParams = RequireScalar(specMap, "params", source, $"dynamic_tools.{id}");
             if (!seen.Add(id))
                 throw new InvalidOperationException($"工具暴露策略 '{source}' dynamic_tools 重复键 '{id}'");
-            result.Add(new ToolExposureSpec(id, channel, gate, windowSeconds, summary, toolParams));
+            result.Add(new ToolExposureSpec(id, channel, gate, windowSeconds, summary, toolParams,
+                placement, stateScope, "dynamic"));
         }
         return result;
     }
@@ -427,22 +442,151 @@ public sealed class ToolExposureManifest {
         return seconds;
     }
 
-    private sealed record ToolTierInfo(ToolTier Tier, bool IsHost);
+    private static IReadOnlyDictionary<string, ToolGroupPlacement> ParseGroups(
+        YamlMappingNode root,
+        string source,
+        CliGroupIndex index,
+        BaseToolRegistry baseRegistry,
+        IReadOnlyDictionary<string, ToolExposureSpec> tools,
+        IReadOnlyList<ToolExposureSpec> dynamicTools) {
+        var groupsNode = RequireMapping(root, "groups", source, "根节点");
+        var members = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) {
+            ["primary"] = baseRegistry.All.Select(tool => tool.Id).ToArray(),
+            ["dynamic"] = dynamicTools.Select(tool => tool.Id).ToArray()
+        };
+        foreach (var group in index.Groups)
+            members[group.Id] = group.ToolIds;
+        var specsById = tools.Values.Concat(dynamicTools).ToDictionary(spec => spec.Id, StringComparer.Ordinal);
+        var result = new Dictionary<string, ToolGroupPlacement>(StringComparer.Ordinal);
+        foreach (var (keyNode, valueNode) in groupsNode.Children) {
+            var id = RequireKeyScalar(keyNode, source, "groups");
+            if (!members.TryGetValue(id, out var memberIds))
+                throw new InvalidOperationException($"工具暴露策略 '{source}' groups 含未知分组 '{id}'");
+            if (valueNode is not YamlMappingNode map)
+                throw new InvalidOperationException($"工具暴露策略 '{source}' groups.{id} 必须是 mapping");
+            EnsureExactKeys(map, source, $"groups.{id}", ["placements", "state_scopes"]);
+            var placements = ParsePlacementSequence(RequireSequence(map, "placements", source, $"groups.{id}"), source, $"groups.{id}.placements");
+            var scopes = ParseStateScopeSequence(RequireSequence(map, "state_scopes", source, $"groups.{id}"), source, $"groups.{id}.state_scopes");
+            var actualPlacements = memberIds.Select(member => specsById[member].Placement).Distinct().ToList();
+            var actualScopes = memberIds.Select(member => specsById[member].StateScope).Distinct().ToList();
+            if (!placements.ToHashSet().SetEquals(actualPlacements) || placements.Count != actualPlacements.Count)
+                throw new InvalidOperationException(
+                    $"工具暴露策略 '{source}' groups.{id}.placements 与组内工具实际放置不一致（声明: {string.Join(",", placements)}；实际: {string.Join(",", actualPlacements)}）");
+            if (!scopes.ToHashSet().SetEquals(actualScopes) || scopes.Count != actualScopes.Count)
+                throw new InvalidOperationException(
+                    $"工具暴露策略 '{source}' groups.{id}.state_scopes 与组内工具实际状态边界不一致（声明: {string.Join(",", scopes)}；实际: {string.Join(",", actualScopes)}）");
+            if (!result.TryAdd(id, new ToolGroupPlacement(id, placements, scopes)))
+                throw new InvalidOperationException($"工具暴露策略 '{source}' groups 重复键 '{id}'");
+        }
+        var missingGroups = members.Keys.Where(id => !result.ContainsKey(id)).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        if (missingGroups.Length > 0)
+            throw new InvalidOperationException($"工具暴露策略 '{source}' groups 缺少分组声明: {string.Join(",", missingGroups)}");
+        return result;
+    }
+
+    private static void ValidatePlacement(
+        string id,
+        ToolPlacement placement,
+        ToolStateScope stateScope,
+        ToolTierInfo info,
+        ToolExposureGate gate,
+        string source) {
+        if (placement == ToolPlacement.Process && stateScope != ToolStateScope.Workspace)
+            throw new InvalidOperationException($"工具暴露策略 '{source}' tools.{id} 为 process，state_scope 只能是 workspace（宿主会话状态不得跨进程）");
+        if (placement == ToolPlacement.Mcp && stateScope != ToolStateScope.External)
+            throw new InvalidOperationException($"工具暴露策略 '{source}' tools.{id} 为 mcp，state_scope 只能是 external");
+        if (placement == ToolPlacement.InProcess && stateScope == ToolStateScope.External)
+            throw new InvalidOperationException($"工具暴露策略 '{source}' tools.{id} 为 in_process，state_scope 不能是 external");
+        // ADR 0267：门控（报错才出现）工具一律归宿主进程内执行，不受原分组 exe 的 local/delegate 实现标记影响（宿主 ErrorRecoveryToolHandlers 负责执行与复核门控）。
+        if (gate != ToolExposureGate.Always) {
+            if (placement != ToolPlacement.InProcess || stateScope != ToolStateScope.Session)
+                throw new InvalidOperationException($"工具暴露策略 '{source}' tools.{id} 是门控工具，必须是 in_process + session（宿主执行入口复核门控）");
+            return;
+        }
+        var expectedPlacement = id == "bash"
+            ? ToolPlacement.Process
+            : info.Tier == ToolTier.Primary || info.IsHost ? ToolPlacement.InProcess : ToolPlacement.Process;
+        if (placement != expectedPlacement)
+            throw new InvalidOperationException(
+                $"工具暴露策略 '{source}' tools.{id}.placement={ToYaml(placement)} 与实现不一致（实际应为 {ToYaml(expectedPlacement)}：primary/host 只能 in_process，local/delegate 只能 process）");
+        var expectedScope = placement == ToolPlacement.InProcess ? ToolStateScope.Session : ToolStateScope.Workspace;
+        if (stateScope != expectedScope)
+            throw new InvalidOperationException(
+                $"工具暴露策略 '{source}' tools.{id}.state_scope={ToYaml(stateScope)} 与 placement={ToYaml(placement)} 不一致（应为 {ToYaml(expectedScope)}）");
+    }
+
+    private static IReadOnlyList<ToolPlacement> ParsePlacementSequence(YamlSequenceNode sequence, string source, string context) {
+        if (sequence.Children.Count == 0)
+            throw new InvalidOperationException($"工具暴露策略 '{source}' {context} 不能为空");
+        var list = new List<ToolPlacement>(sequence.Children.Count);
+        foreach (var item in sequence.Children) {
+            if (item is not YamlScalarNode scalar || string.IsNullOrWhiteSpace(scalar.Value))
+                throw new InvalidOperationException($"工具暴露策略 '{source}' {context} 含空值或非标量条目");
+            var placement = ParsePlacement(scalar.Value.Trim(), source, context);
+            if (list.Contains(placement))
+                throw new InvalidOperationException($"工具暴露策略 '{source}' {context} 重复取值 {scalar.Value.Trim()}");
+            list.Add(placement);
+        }
+        return list;
+    }
+
+    private static IReadOnlyList<ToolStateScope> ParseStateScopeSequence(YamlSequenceNode sequence, string source, string context) {
+        if (sequence.Children.Count == 0)
+            throw new InvalidOperationException($"工具暴露策略 '{source}' {context} 不能为空");
+        var list = new List<ToolStateScope>(sequence.Children.Count);
+        foreach (var item in sequence.Children) {
+            if (item is not YamlScalarNode scalar || string.IsNullOrWhiteSpace(scalar.Value))
+                throw new InvalidOperationException($"工具暴露策略 '{source}' {context} 含空值或非标量条目");
+            var scope = ParseStateScope(scalar.Value.Trim(), source, context);
+            if (list.Contains(scope))
+                throw new InvalidOperationException($"工具暴露策略 '{source}' {context} 重复取值 {scalar.Value.Trim()}");
+            list.Add(scope);
+        }
+        return list;
+    }
+
+    private static ToolPlacement ParsePlacement(string raw, string source, string context) => raw switch {
+        "in_process" => ToolPlacement.InProcess,
+        "process" => ToolPlacement.Process,
+        "mcp" => ToolPlacement.Mcp,
+        _ => throw new InvalidOperationException($"工具暴露策略 '{source}' {context} 只能是 in_process / process / mcp，实际为 '{raw}'")
+    };
+
+    private static ToolStateScope ParseStateScope(string raw, string source, string context) => raw switch {
+        "session" => ToolStateScope.Session,
+        "workspace" => ToolStateScope.Workspace,
+        "external" => ToolStateScope.External,
+        _ => throw new InvalidOperationException($"工具暴露策略 '{source}' {context} 只能是 session / workspace / external，实际为 '{raw}'")
+    };
+
+    private sealed record ToolTierInfo(ToolTier Tier, bool IsHost, string GroupId);
 
     private static IReadOnlyDictionary<string, ToolTierInfo> BuildToolInfo(CliGroupIndex index, BaseToolRegistry baseRegistry) {
         var result = new Dictionary<string, ToolTierInfo>(StringComparer.Ordinal);
         foreach (var tool in baseRegistry.All)
-            result[tool.Id] = new ToolTierInfo(ToolTier.Primary, false);
+            result[tool.Id] = new ToolTierInfo(ToolTier.Primary, false, "primary");
         foreach (var group in index.Groups) {
             var hostIds = group.HostToolIds.ToHashSet(StringComparer.Ordinal);
             var tier = group.Tier;
             foreach (var id in group.ToolIds) {
-                if (!result.TryAdd(id, new ToolTierInfo(tier, hostIds.Contains(id))))
+                if (!result.TryAdd(id, new ToolTierInfo(tier, hostIds.Contains(id), group.Id)))
                     throw new InvalidOperationException($"工具 id '{id}' 在多个组重复出现，无法解析暴露策略");
             }
         }
         return result;
     }
+
+    private static string ToYaml(ToolPlacement placement) => placement switch {
+        ToolPlacement.InProcess => "in_process",
+        ToolPlacement.Process => "process",
+        _ => "mcp"
+    };
+
+    private static string ToYaml(ToolStateScope scope) => scope switch {
+        ToolStateScope.Session => "session",
+        ToolStateScope.Workspace => "workspace",
+        _ => "external"
+    };
 
     private static ToolExposure ParseExposure(string raw, string source, string context) => raw switch {
         "mcp" => ToolExposure.Mcp,

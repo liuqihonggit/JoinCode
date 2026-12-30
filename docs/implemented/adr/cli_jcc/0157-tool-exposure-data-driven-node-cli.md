@@ -5,6 +5,7 @@
 > 有效期：2027-12-22（到期复审；条件变化即重估）
 
 - 状态：**accepted**（2026-11-17 验收通过；v3 修订 — 采用「按分组一个 exe + 特性原封不动 + 复用现有说明做 -h」）
+- 后续修订：基础工具已扩为 9 个静态面（`read`/`write`/`edit`/`bash`/`exec`/`todo`/`compact_context`/`swarm`/`find_tools`）；分组 exe 不再转发宿主（host 工具在宿主进程内经 `exec` 执行），逐工具放置与门控登记以 **ADR 0267** 与 **ADR 0266** 为准；本文中关于 4 个基础工具、`jcc → exe → jcc` 转发链与 `JCC_HOST_EXE` 的描述已被取代。
 - 验收依据：PR #682 全仓编译 + 全量测试通过；`Verify-ToolNodes.ps1` 13 组对账零偏差（local 217 / delegate 173 / host 250 = 640，`-Sample` 8 次真跑全通过）；CI 常驻两个 job（`Tool Nodes - declarations` / `Tool Nodes - reality`）守「声明 vs 现实」不漂移。
 - 与原文的偏差：步骤 9「归档 `McpToolDispatch` 生成器」**已作废**——host 250 经逐组验伪为闭合边界，转发路径不退役，生成器是持久组件（见 TASK082 第十七轮）。
 - 日期：2026-11-15

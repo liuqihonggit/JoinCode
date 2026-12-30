@@ -97,7 +97,7 @@ public class HookCommandTests {
     public void HttpHook_ShouldHaveCorrectType() {
         // Arrange
         var hook = new HttpHook {
-            Url = "https://example.com/hook"
+            Url = HttpUrl.Parse("https://example.com/hook")
         };
 
         // Assert

@@ -70,7 +70,7 @@ public sealed partial class HttpHookExecutor : HookExecutorBase<HttpHook> {
         var client = _httpClientFactory.CreateClient("HookHttpClient");
 
         // 构建请求
-        using var request = new HttpRequestMessage(HttpMethod.Post, hook.Url);
+        using var request = new HttpRequestMessage(HttpMethod.Post, hook.Url.Value);
 
         // TASK071-D5 — 移除 X-Hook-* 头（对齐基准 execHttpHook.ts，基准无这些头）
 
@@ -93,7 +93,7 @@ public sealed partial class HttpHookExecutor : HookExecutorBase<HttpHook> {
         var responseBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
         // 解析响应
-        return ParseHttpResponse(response, responseBody, hook.Url);
+        return ParseHttpResponse(response, responseBody, hook.Url.ToString());
     }
 
     private HookResult ParseHttpResponse(HttpResponseMessage response, string body, string url) {

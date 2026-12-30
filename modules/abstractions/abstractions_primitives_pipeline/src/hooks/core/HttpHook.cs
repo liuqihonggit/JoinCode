@@ -7,9 +7,9 @@ public sealed record HttpHook : HookCommand {
     public override string Type => HookTypeEnumConstants.Http;
 
     /// <summary>
-    /// POST URL
+    /// POST URL（http/https 绝对地址）
     /// </summary>
-    public required string Url { get; init; }
+    public required HttpUrl Url { get; init; }
 
     /// <summary>
     /// 额外请求头
@@ -22,7 +22,7 @@ public sealed record HttpHook : HookCommand {
     public IReadOnlyList<string>? AllowedEnvVars { get; init; }
 
     public override string GetDisplayText() {
-        return StatusMessage ?? Url;
+        return StatusMessage ?? Url.ToString();
     }
 
     public override bool IsEqualTo(HookCommand other) {

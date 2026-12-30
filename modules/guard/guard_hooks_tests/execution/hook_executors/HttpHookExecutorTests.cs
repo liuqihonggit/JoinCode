@@ -43,7 +43,7 @@ public sealed class HttpHookExecutorTests {
             Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json")
         });
         var executor = new HttpHookExecutor(factory, NullLogger<HttpHookExecutor>.Instance);
-        var hook = new HttpHook { Url = "http://127.0.0.1:9/hook" };
+        var hook = new HttpHook { Url = HttpUrl.Parse("http://127.0.0.1:9/hook") };
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
             Payload = new Dictionary<string, JsonElement>()

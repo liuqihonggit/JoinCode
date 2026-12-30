@@ -410,6 +410,49 @@ public sealed class JsonFileHookConfigurationProviderTest {
         hooks.Should().HaveCount(2);
     }
 
+    [Fact]
+    public async Task LoadHooksAsync_HttpHook_解析Url为强类型() {
+        var fs = new InMemoryFileSystem();
+        var filePath = "/test/settings.json";
+        await fs.WriteAllTextAsync(filePath, """
+        {
+          "hooks": {
+            "preToolUse": [
+              { "hooks": [ { "type": "http", "url": "https://example.com/hook" } ] }
+            ]
+          }
+        }
+        """);
+
+        var provider = new JsonFileHookConfigurationProvider(filePath, HookSource.UserSettings, fs);
+        var hooks = await provider.LoadHooksAsync();
+
+        hooks.Should().ContainSingle();
+        var http = hooks[0].Command.Should().BeOfType<HttpHook>().Subject;
+        http.Url.ToString().Should().Be("https://example.com/hook");
+    }
+
+    [Fact]
+    public async Task LoadHooksAsync_HttpHook非法Url_记录错误并跳过不抛异常() {
+        var fs = new InMemoryFileSystem();
+        var filePath = "/test/settings.json";
+        await fs.WriteAllTextAsync(filePath, """
+        {
+          "hooks": {
+            "preToolUse": [
+              { "hooks": [ { "type": "http", "url": "file:///local/file" } ] }
+            ]
+          }
+        }
+        """);
+
+        var provider = new JsonFileHookConfigurationProvider(filePath, HookSource.UserSettings, fs);
+        var hooks = await provider.LoadHooksAsync();
+
+        hooks.Should().BeEmpty();
+        provider.LastLoadError.Should().NotBeNullOrEmpty();
+    }
+
     // ── settings.yml 是用户默认格式：hooks 读写都必须经过 YAML↔JSON 桥 ──
 
     [Fact]

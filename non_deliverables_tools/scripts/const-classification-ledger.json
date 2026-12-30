@@ -89,6 +89,13 @@
     "SHA-256 十六进制摘要固定长度（64 位 hex 协议格式固定值，构造校验与 JSON 契约共用，非运行时可调项）"
    ]
   },
+  "modules/abstractions/abstractions_primitives_shared/values/CommandLine.cs": {
+   "MaxChars": [
+    "int",
+    "internal",
+    "命令文本防御性长度上限（64K 字符，构造校验与 JSON 契约共用，非运行时可调项）"
+   ]
+  },
   "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliArgNormalizer.cs": {
    "MaxRestorableLength": [
     "int",

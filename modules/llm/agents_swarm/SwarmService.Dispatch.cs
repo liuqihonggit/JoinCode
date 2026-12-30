@@ -67,9 +67,8 @@ public sealed partial class SwarmService {
     private async Task<object?> HandleBeeSpawnedAsync(BeeSpawnedCmd c) {
         var ct = _disposeCts.Token;
         var record = await GetOrLoadRecordAsync(c.SwarmId, ct).ConfigureAwait(false);
-        var node = record?.Nodes.FirstOrDefault(n =>
-            n.Attempt == c.Attempt && string.Equals(n.NodeId.Value, c.NodeId.Value, StringComparison.Ordinal));
-        if (record is null || node is null || node.Status != SwarmBeeState.Running) {
+        var node = record is null ? null : FindNode(record, c.NodeId.Value);
+        if (record is null || node is null || node.Attempt != c.Attempt || node.Status != SwarmBeeState.Running) {
             if (c.AgentId is { } orphan && !orphan.IsEmpty) {
                 await TryStopAgentAsync(orphan, ct).ConfigureAwait(false);
                 await CleanupWorktreeAsync(orphan, ct).ConfigureAwait(false);
@@ -133,7 +132,7 @@ public sealed partial class SwarmService {
         };
     }
 
-    private static string BuildBeePrompt(SwarmRecord record, SwarmBeeRecord node, SwarmRuntimeContext runtime) {
+    private string BuildBeePrompt(SwarmRecord record, SwarmBeeRecord node, SwarmRuntimeContext runtime) {
         var spec = record.Spec;
         var boundaries = runtime.Boundaries;
         return PromptResourceLoader.Default.RenderBlock("continuation", "swarm_node_prompt", new Dictionary<string, string> {
@@ -167,7 +166,7 @@ public sealed partial class SwarmService {
     private static string FormatItems(IReadOnlyList<string> items) =>
         items.Count == 0 ? "无" : string.Join("\n", items.Select(x => $"- {x}"));
 
-    private static string BuildPreviousAttempt(SwarmRecord record, SwarmBeeRecord node) {
+    private string BuildPreviousAttempt(SwarmRecord record, SwarmBeeRecord node) {
         if (node.ReplacedFrom is null && node.Snapshots.Count == 0) {
             return "无（首次执行）";
         }
@@ -177,7 +176,7 @@ public sealed partial class SwarmService {
                 ? summary
                 : $"替换自节点 {node.ReplacedFrom}\n{summary}";
         }
-        var previous = record.Nodes.FirstOrDefault(n => string.Equals(n.NodeId.Value, node.ReplacedFrom, StringComparison.Ordinal));
+        var previous = node.ReplacedFrom is null ? null : FindNode(record, node.ReplacedFrom);
         if (previous is null) {
             return $"替换自 {node.ReplacedFrom}（前次节点记录不可用）";
         }
@@ -220,7 +219,7 @@ public sealed partial class SwarmService {
         if (!_routes.Remove(c.AgentId, out var route)) return null;
         _trackTasks.Remove(c.AgentId);
         var record = await GetOrLoadRecordAsync(route.SwarmId, _disposeCts.Token).ConfigureAwait(false);
-        var node = record?.Nodes.FirstOrDefault(n => string.Equals(n.NodeId.Value, route.NodeId, StringComparison.Ordinal));
+        var node = record is null ? null : FindNode(record, route.NodeId);
         if (record is null || node is null) return null;
         if (node.AgentId != c.AgentId || node.Status is not (SwarmBeeState.Running or SwarmBeeState.Stalled)) return null;
         await ApplyNodeCompletionAsync(record, node, c, _disposeCts.Token).ConfigureAwait(false);

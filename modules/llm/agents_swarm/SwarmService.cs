@@ -28,6 +28,7 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
     private readonly List<Task> _deleteTasks = [];
     private readonly Dictionary<SwarmId, HashSet<long>> _waitCursors = [];
     private readonly HashSet<SessionId> _loadedSessions = [];
+    private readonly Dictionary<SwarmId, (SwarmRecord Record, int NodeCount, Dictionary<string, SwarmBeeRecord> ById)> _nodeIndex = [];
     private readonly string _baseDir;
     private int _serial;
 
@@ -149,6 +150,19 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
         }
         machine.TransitionTo(target);
         record.State = target;
+    }
+
+    /// <summary>按 NodeId 查节点（O(1)）；索引每蜂群缓存一次，节点集合增长（替换追加新节点）时惰性重建。</summary>
+    private SwarmBeeRecord? FindNode(SwarmRecord record, string nodeId) {
+        if (!_nodeIndex.TryGetValue(record.SwarmId, out var entry)
+            || !ReferenceEquals(entry.Record, record)
+            || entry.NodeCount != record.Nodes.Count) {
+            var byId = new Dictionary<string, SwarmBeeRecord>(record.Nodes.Count, StringComparer.Ordinal);
+            foreach (var n in record.Nodes) byId[n.NodeId.Value] = n;
+            _nodeIndex[record.SwarmId] = (record, record.Nodes.Count, byId);
+            return byId.GetValueOrDefault(nodeId);
+        }
+        return entry.ById.TryGetValue(nodeId, out var node) ? node : null;
     }
 
     /// <summary>邮箱单写者收敛已完成的后台 spawn/delete 任务，避免长跑会话列表只增不减。</summary>

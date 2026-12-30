@@ -89,7 +89,7 @@ public static class MeetingControl {
         }
 
         var trimmedId = memberId.Value;
-        var member = team.MemberDetails.FirstOrDefault(m => m.AgentId == memberId);
+        var member = team.FindMember(memberId.Value);
         if (member?.Model is not { } modelRef) {
             return Fail($"成员 {trimmedId} 不存在或未挂模型（只有装配过的会议成员才有模型画像）");
         }
@@ -143,7 +143,7 @@ public static class MeetingControl {
             return Fail($"团队 {teamId} 不存在（/room ls 可查）");
         }
 
-        var member = team.MemberDetails.FirstOrDefault(m => m.AgentId == memberId);
+        var member = team.FindMember(memberId);
         if (member is null) {
             return Fail($"代理 {trimmedId} 不是团队 {teamId} 的成员（/room who 可查成员表）");
         }
@@ -259,7 +259,7 @@ public static class MeetingControl {
             return Fail($"团队 {teamId} 不存在（/room ls 可查）");
         }
 
-        var member = team.MemberDetails.FirstOrDefault(m => m.AgentId == memberId);
+        var member = team.FindMember(memberId);
         if (member is null) {
             return Fail($"代理 {trimmedId} 不是团队 {teamId} 的成员");
         }

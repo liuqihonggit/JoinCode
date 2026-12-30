@@ -465,7 +465,7 @@ public class TeamToolHandlers {
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
         var team = await _teamManager.GetTeamAsync(TeamId.From(team_id), cancellationToken).ConfigureAwait(false);
-        var member = team?.MemberDetails.FirstOrDefault(m => m.AgentId.Value == member_id);
+        var member = team?.FindMember(AgentId.From(member_id));
         var quota = member?.Model?.QuotaUsd;
         var budget = await _teamManager.GetBudgetAsync(TeamId.From(team_id), cancellationToken).ConfigureAwait(false);
         var decision = BudgetLedger.Check(budget, AgentId.From(member_id), quota, cost);
@@ -632,7 +632,7 @@ public class TeamToolHandlers {
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
         }
 
-        var member = team.MemberDetails.FirstOrDefault(m => string.Equals(m.AgentId.Value, member_id, StringComparison.Ordinal));
+        var member = team.FindMember(AgentId.From(member_id));
         if (member is null) {
             var diag = BuildOperationFailedDiagnostic("team_set_member_model", $"代理 {member_id} 不是团队 {team_id} 的成员");
             return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();

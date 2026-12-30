@@ -4,6 +4,7 @@ namespace JoinCode.Pipelines;
 /// 测试用管道注册 — 全量注册已实现的中间件管道，但刻意排除生产加装的状态性保护：
 /// 1) Chat 管道排除 4 个 CLI 专属中间件（ChatTiming/ChatErrorHandling/AuditLog/TokenBudget）
 /// 2) 全部管道排除速率限制 / 超时 / 熔断等 Fixed*Guard（避免 Token 预算阻塞与限流抖动导致的测试偶发失败）
+/// 3) 关闭 Worktree 隔离（每轮对话结束的采样后回调会 fork 子代理，隔离开启会在测试工作目录所在仓库里真实执行 git worktree add，遗留 worktree-* 分支）
 /// 语义与生产 AddDataDrivenPipelines 对齐（洋葱顺序），供测试工程统一调用，消除两套 AddTestPipelines 漂移。
 /// </summary>
 public static class TestPipelineRegistration {
@@ -11,6 +12,7 @@ public static class TestPipelineRegistration {
     /// 注册测试用全部管道 — 与生产 AddDataDrivenPipelines 等价但排除状态性修饰中间件
     /// </summary>
     public static IServiceCollection AddTestPipelines(this IServiceCollection services) {
+        DisableWorktreeIsolation(services);
         RegisterCoreServices(services);
         RegisterStreamPipelines(services);
         RegisterTaskPreprocessPipelines(services);
@@ -20,6 +22,23 @@ public static class TestPipelineRegistration {
         RegisterWebAndShellPipelines(services);
         RegisterRemainingPipelines(services);
         return services;
+    }
+
+    /// <summary>
+    /// 将已注册的 WorkflowConfig 替换为关闭 Worktree 隔离的副本 — 测试宿主在 cwd 位于真实仓库时，
+    /// 采样后回调 fork 的子代理不得触碰宿主 git worktree 与分支。
+    /// </summary>
+    private static void DisableWorktreeIsolation(IServiceCollection services) {
+        for (var i = services.Count - 1; i >= 0; i--) {
+            if (services[i].ServiceType != typeof(JoinCode.Abstractions.Configuration.WorkflowConfig)) continue;
+            if (services[i].ImplementationInstance is JoinCode.Abstractions.Configuration.WorkflowConfig config) {
+                services[i] = ServiceDescriptor.Singleton(
+                    typeof(JoinCode.Abstractions.Configuration.WorkflowConfig),
+                    config with { EnableWorktreeIsolation = false });
+            }
+
+            return;
+        }
     }
 
     private static void RegisterCoreServices(IServiceCollection services) {

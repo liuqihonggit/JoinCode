@@ -9,9 +9,10 @@
 #   3. 构建覆盖：任何 csproj 不属于任何 .slnx 且未在白名单登记即拒绝。
 #      没有这一条，被删掉豁免的工程可能从不被编译，「0 警告」就是假绿。
 #   2、3 是纯静态扫描，合计约 1s。
-#   4. 生成物一致：暂存区触及生成输入时，校验环境变量词典与 docs/reference 的
-#      生成参考页是否与源码同步（ADR 0176/0213）。不看暂存区会导致「开关加完忘了
-#      重生成参考页」直到 CI architecture/gate 才红；全量跑只在相关输入变更时触发。
+#   4. 生成物一致：暂存区触及生成输入时，校验环境变量词典、docs/reference 生成参考页
+#      及 resources/prompts、resources/dtot 目录清单是否与源同步（ADR 0176/0213）。
+#      不看暂存区会导致「开关加完忘了重生成参考页」「归档 yml 忘了重生成目录清单」直到
+#      CI architecture/gate 才红；全量跑只在相关输入变更时触发。
 
 PYTHON=python
 command -v "$PYTHON" >/dev/null 2>&1 || PYTHON=python3
@@ -49,18 +50,21 @@ done
 # 生成物一致：暂存区触及代码、开关/参数/词典、工作流或构建文件时校验；
 # docs-only 提交不付这份 ~7 秒的全仓扫描。
 STAGED=$(git -C "$ROOT" diff --cached --name-only --diff-filter=ACMR 2>/dev/null)
-if printf '%s\n' "$STAGED" | grep -Eq '^(modules/|native_gui/|native_tui/|resources/config/|\.github/workflows/)|\.(cs|csproj|props)$'; then
+if printf '%s\n' "$STAGED" | grep -Eq '^(modules/|native_gui/|native_tui/|resources/config/|resources/prompts/|resources/dtot/|\.github/workflows/)|\.(cs|csproj|props)$'; then
     generated_failed=0
     run_gate Verify-EnvCatalog.py || generated_failed=1
     run_gate Gen-UserReferenceDocs.py --check || generated_failed=1
     run_gate Sync-OrgReferenceDocs.py --check || generated_failed=1
+    run_gate Sync-CatalogDocs.py --check || generated_failed=1
     if [ "$generated_failed" -ne 0 ]; then
-        echo "[pre-commit] 生成物门禁失败 —— 参考页/环境变量词典与源码不同步。" >&2
+        echo "[pre-commit] 生成物门禁失败 —— 参考页/环境变量词典/提示词与dtot目录清单与源码不同步。" >&2
         echo "  为什么：docs/reference 的 env-vars/slash-commands/cli-flags/params/modules/gates 由源码与配置生成；" >&2
-        echo "          新增开关或环境变量读取点不补词典/不重生成，CI architecture/gate 必红，用户文档也会指向旧行为。" >&2
+        echo "          resources/prompts/README.md 与 resources/dtot/README.md 由 yml 清单生成；" >&2
+        echo "          新增开关或环境变量读取点不补词典/不重生成，归档 yml 不更新清单，CI 必红。" >&2
         echo "  怎么改：按上方提示补 resources/config/env_catalog.yaml，然后执行：" >&2
         echo "          python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py && python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py" >&2
-        echo "          git add docs/reference resources/config/env_catalog.yaml" >&2
+        echo "          python non_deliverables_tools/scripts/Sync-CatalogDocs.py" >&2
+        echo "          git add docs/reference resources/config/env_catalog.yaml resources/prompts/README.md resources/dtot/README.md" >&2
         echo "  豁免：无豁免 —— 生成物必须与源同步；不要用 --no-verify 绕过（CI 会拦）。" >&2
         echo "  参考：docs/implemented/adr/state_machine_serialization/0176-guard-config-yaml-migration.md · docs/reference/gates.md" >&2
         exit 1

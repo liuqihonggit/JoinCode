@@ -9,7 +9,7 @@ public sealed class CliToolPolicyTrustTests {
         var hash = HashEmbeddedPolicy("CliNodes.Tests.allpolicies.file.policy.yaml");
 
         Assert.Null(CliToolPolicyTrustCatalog.Default.Verify("cli.file", hash, "jcc-tool-file.exe"));
-        Assert.NotNull(CliToolPolicyTrustCatalog.Default.Verify("cli.file", new string('0', 64), "jcc-tool-file.exe"));
+        Assert.NotNull(CliToolPolicyTrustCatalog.Default.Verify("cli.file", Sha256Hex.Parse(new string('0', 64)), "jcc-tool-file.exe"));
         Assert.NotNull(CliToolPolicyTrustCatalog.Default.Verify("cli.unknown", hash, "jcc-tool-file.exe"));
         Assert.NotNull(CliToolPolicyTrustCatalog.Default.Verify("cli.file", hash, "evil.exe"));
     }
@@ -92,11 +92,11 @@ public sealed class CliToolPolicyTrustTests {
         Assert.Equal("Policy.Parameter", denied.Layer);
     }
 
-    private static string HashEmbeddedPolicy(string resourceName) {
+    private static Sha256Hex HashEmbeddedPolicy(string resourceName) {
         using var stream = typeof(CliToolPolicyTrustTests).Assembly.GetManifestResourceStream(resourceName)
             ?? throw new InvalidOperationException($"测试资源不存在: {resourceName}");
         using var buffer = new MemoryStream();
         stream.CopyTo(buffer);
-        return Convert.ToHexString(SHA256.HashData(buffer.ToArray())).ToLowerInvariant();
+        return Sha256Hex.FromBytes(buffer.ToArray());
     }
 }

@@ -56,6 +56,23 @@ Top 30（decls=声明数，files=含声明的文件数，uses=标识符引用数
 
 数值型（`long` / `int`）另见约 120 处声明（如 `jobId` 31 处、`runId` 20 处、`processId` 26 处，均在 gh API、MCP 请求注册、进程管理等边界）；UUID 型多为 `Guid.NewGuid().ToString()` 生成后以字符串形态保存的 ID（`RequestId`、`MessageId`、`EventId`、`BridgeId` 等）。
 
+## 剩余盘点（2026-12-30）
+
+已落地 39 个强类型 ID（`ids/*Id.cs`）。按同一扫描口径（`\bstring\??\s+(@?[A-Za-z_][A-Za-z0-9_]*Id)\b`，`modules/**/*.cs`，排除 `obj`/`bin`）复核当前代码：
+
+- 剩余 **264 种 / 1323 处声明 / 584 个文件**。
+- 分布：50+ 处 5 种；10–49 处 18 种；5–9 处 34 种；2–4 处 74 种；1 处 133 种。
+- Top 10：`modelId` 160、`toolId` 88、`runId` 82、`consumerId` 60、`nodeId` 56、`groupId` 48、`ruleId` 44、`analyzerId` 26、`jobId` 25、`languageId` 18。
+
+| 档 | 规模 | 说明 | 处置 |
+|---|---:|---|---|
+| 名称型 | ≈600 处 | `modelId` / `toolId` / `consumerId` / `groupId` / `ruleId` / `analyzerId` / `languageId` / `partId` / `policyId` / `userId` / `eventId` / `*ModelId` 等为配置名、常量名或与日志类型冲突（约定第 8 条） | 保留 string，不建类型 |
+| 已强类型 ID 残留 | ≈240 处 | `runId` / `nodeId` / `jobId` / `senderId` / `repoId` / `planId` / `agentId` / `swarmId` / `sessionId` 等多为 gh 私有代码、DTO/协议边界、局部变量；少数真实漏网（`AotHandlerRegistryBuilder.AddHandler`、`SwarmDagValidator` 的 `nodeId`） | 逐处判定：边界保留 string，核心路径补收敛 |
+| 未建类型候选 | ≈300–350 处 | `planId` / `senderId` / `projectId` / `claimId` / `experimentId` / `cellId` / `foldId` / `edgeId` / `sourceId` / `monitorId` / `archiveId` / `elicitationId` / `parentId` / `childId` 等，多为 ≤4 处声明的小批量 | 按批新建类型并迁移 |
+| 长尾（仅 1 处声明） | 133 种 | 局部变量或私有参数居多 | 先判语义，再定建类型或保留 |
+
+工作量约为已完成部分的 1/3–1/2，约 3–5 个批次（每批 1–2 个类型族，均需全仓编译 + 受影响测试 + 每类型 4 条 `TypedIdJsonContractTests`）。
+
 ## 约定（强类型 ID 样式）
 
 1. **数值型**（long/int）→ `readonly record struct XxxId { long Value }`，构造校验正数；既有 `modules/tools/gh/api/*Id.cs` 为准。

@@ -25,6 +25,8 @@ public sealed class RoleCone {
     public int FoldDepthThreshold { get; init; } = 5;
 
     private readonly List<string> _activeFragmentIds = [];
+    private readonly HashSet<string> _activeSet = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _expandedSet = new(StringComparer.Ordinal);
     /// <summary>
     /// 当前激活的片段ID列表（有序，按载入顺序）
     /// </summary>
@@ -43,6 +45,8 @@ public sealed class RoleCone {
         fragment.LoadOrder = _allFragments.Count + 1;
         _allFragments[fragment.FragmentId.Value] = fragment;
         _activeFragmentIds.Add(fragment.FragmentId.Value);
+        _activeSet.Add(fragment.FragmentId.Value);
+        if (fragment.IsExpanded) _expandedSet.Add(fragment.FragmentId.Value);
 
         if (_activeFragmentIds.Count > MaxVisibleFragments) {
             FoldOldestFragment();
@@ -60,8 +64,10 @@ public sealed class RoleCone {
 
         oldest.FoldedSummary = FormFoldedSummary(oldest);
         oldest.IsExpanded = false;
+        _expandedSet.Remove(oldestId);
 
         _activeFragmentIds.RemoveAt(0);
+        _activeSet.Remove(oldestId);
     }
 
     /// <summary>
@@ -80,7 +86,8 @@ public sealed class RoleCone {
             string.IsNullOrEmpty(found.ExpandCondition) ||
             found.ExpandCondition.Contains(triggerCondition, StringComparison.OrdinalIgnoreCase)) {
             found.IsExpanded = true;
-            if (!_activeFragmentIds.Contains(fragmentId.Value)) {
+            _expandedSet.Add(fragmentId.Value);
+            if (_activeSet.Add(fragmentId.Value)) {
                 _activeFragmentIds.Add(fragmentId.Value);
             }
             fragment = found;
@@ -94,10 +101,11 @@ public sealed class RoleCone {
     /// 获取当前视锥的LLM友好输入（只含可见片段）
     /// </summary>
     public string GetConeContext() {
-        var visible = _allFragments
-            .Where(kv => kv.Value.IsExpanded || _activeFragmentIds.Contains(kv.Key))
-            .OrderBy(kv => kv.Value.LoadOrder)
-            .Select(kv => kv.Value);
+        var candidates = new List<ObservationFragment>();
+        foreach (var id in _expandedSet.Concat(_activeSet).Distinct(StringComparer.Ordinal)) {
+            if (_allFragments.TryGetValue(id, out var fragment)) candidates.Add(fragment);
+        }
+        var visible = candidates.OrderBy(fragment => fragment.LoadOrder);
 
         return string.Join("\n---\n", visible.Select(f =>
             $"ID:{f.FragmentId}\n" +
@@ -122,8 +130,14 @@ public sealed class RoleCone {
     }
 
     /// <summary>清空激活片段列表（仅测试用）。</summary>
-    internal void ClearActiveFragmentIdsForTest() => _activeFragmentIds.Clear();
+    internal void ClearActiveFragmentIdsForTest() {
+        _activeFragmentIds.Clear();
+        _activeSet.Clear();
+    }
 
     /// <summary>添加激活片段ID（仅测试用）。</summary>
-    internal void AddActiveFragmentIdForTest(string id) => _activeFragmentIds.Add(id);
+    internal void AddActiveFragmentIdForTest(string id) {
+        _activeFragmentIds.Add(id);
+        _activeSet.Add(id);
+    }
 }

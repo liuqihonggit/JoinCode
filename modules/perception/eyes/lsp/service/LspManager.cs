@@ -386,6 +386,20 @@ public sealed partial class LspManager : ServiceEntity, ILspManager {
         return _registry.Snapshot();
     }
 
+    /// <summary>直接遍历注册表查找首个满足条件的服务器（不复制字典快照）。</summary>
+    /// <param name="predicate">筛选条件。</param>
+    /// <param name="server">命中的服务器；无命中为 null。</param>
+    /// <returns>命中返回 true。</returns>
+    public bool TryFindServer(Func<ILspServerInstance, bool> predicate, [NotNullWhen(true)] out ILspServerInstance? server) {
+        foreach (var candidate in _registry.Servers) {
+            if (!predicate(candidate)) continue;
+            server = candidate;
+            return true;
+        }
+        server = null;
+        return false;
+    }
+
     /// <summary>
     /// 异步释放资源 — 关闭所有 LSP 服务器并清空注册表
     /// </summary>

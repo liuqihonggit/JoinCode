@@ -514,8 +514,10 @@ public sealed partial class PlanModeManager {
                 CurrentSessionState().StrippedRuleCount = 0;
             }
 
-            // 退出 PlanMode
-            var currentPlan = _plans.Values.FirstOrDefault(p => p.IsInPlanMode);
+            // 退出 PlanMode — 优先按 CurrentPlanId 直查，避免每次扫全部 plan
+            var currentPlan = CurrentPlanId is { } planId && _plans.TryGetValue(planId.Value, out var candidate) && candidate.IsInPlanMode
+                ? candidate
+                : _plans.Values.FirstOrDefault(p => p.IsInPlanMode);
             if (currentPlan is not null) {
                 currentPlan.IsInPlanMode = false;
                 currentPlan.LastUpdatedAt = _clock.GetUtcNow();

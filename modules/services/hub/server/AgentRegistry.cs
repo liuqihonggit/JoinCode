@@ -4,6 +4,7 @@ namespace Core.Hub.Server;
 public sealed partial class AgentRegistry {
     private readonly ConcurrentDictionary<AgentId, AgentInfo> _agents = new();
     private readonly ConcurrentDictionary<AgentId, Channel<AgentMessageRequest>> _mailboxes = new();
+    private readonly ConcurrentDictionary<string, ConcurrentDictionary<AgentId, byte>> _agentsByCapability = new(StringComparer.Ordinal);
     private readonly ILogger? _logger;
     private readonly TimeSpan _heartbeatTimeout = FeatureFlagCatalog.GetTimeSpan("AgentRegistry._heartbeatTimeoutMs");
     private readonly TimeSpan _scanInterval = FeatureFlagCatalog.GetTimeSpan("AgentRegistry._scanIntervalMs");
@@ -33,7 +34,9 @@ public sealed partial class AgentRegistry {
             Capabilities = capabilities ?? [],
             PendingMessages = 0
         };
+        if (_agents.TryGetValue(agentId, out var previous)) RemoveCapabilityIndex(agentId, previous.Capabilities);
         _agents[agentId] = info;
+        AddCapabilityIndex(agentId, info.Capabilities);
         // style-allow: unbounded — 每 Agent 独立邮箱,投递方是 HTTP 请求线程,发送方不能等待消费
         _mailboxes[agentId] = Channel.CreateUnbounded<AgentMessageRequest>();
         _logger?.LogInformation("[AgentRegistry] Agent 注册: {AgentId} (capabilities={Caps})",
@@ -43,7 +46,7 @@ public sealed partial class AgentRegistry {
     /// <summary>注销 Agent。</summary>
     /// <param name="agentId">Agent 标识符。</param>
     public void Unregister(AgentId agentId) {
-        _agents.TryRemove(agentId, out _);
+        if (_agents.TryRemove(agentId, out var removed)) RemoveCapabilityIndex(agentId, removed.Capabilities);
         if (_mailboxes.TryRemove(agentId, out var channel)) {
             channel.Writer.TryComplete();
         }
@@ -95,19 +98,37 @@ public sealed partial class AgentRegistry {
     /// <param name="ct">取消令牌。</param>
     /// <returns>投递成功返回目标 AgentId，无匹配 Agent 返回 null。</returns>
     public async Task<string?> RouteByCapabilityAsync(string capability, AgentMessageRequest message, CancellationToken ct) {
-        var candidates = _agents.Values
-            .Where(a => a.Capabilities.Contains(capability))
-            .OrderBy(a => a.PendingMessages)
-            .ToList();
+        AgentInfo? target = null;
+        if (_agentsByCapability.TryGetValue(capability, out var bucket)) {
+            foreach (var agentId in bucket.Keys) {
+                if (!_agents.TryGetValue(agentId, out var candidate)) continue;
+                if (!candidate.Capabilities.Exists(c => string.Equals(c, capability, StringComparison.Ordinal))) continue;
+                if (target is null || candidate.PendingMessages < target.PendingMessages) target = candidate;
+            }
+        }
 
-        if (candidates.Count == 0) {
+        if (target is null) {
             _logger?.LogWarning("[AgentRegistry] 无具有能力 '{Capability}' 的 Agent", capability);
             return null;
         }
 
-        var target = candidates[0];
         var delivered = await DeliverMessageAsync(target.AgentId, message, ct).ConfigureAwait(false);
         return delivered ? target.AgentId.Value : null;
+    }
+
+    private void AddCapabilityIndex(AgentId agentId, List<string> capabilities) {
+        foreach (var capability in capabilities) {
+            if (string.IsNullOrEmpty(capability)) continue;
+            var bucket = _agentsByCapability.GetOrAdd(capability, static _ => new ConcurrentDictionary<AgentId, byte>());
+            bucket[agentId] = 0;
+        }
+    }
+
+    private void RemoveCapabilityIndex(AgentId agentId, List<string> capabilities) {
+        foreach (var capability in capabilities) {
+            if (string.IsNullOrEmpty(capability)) continue;
+            if (_agentsByCapability.TryGetValue(capability, out var bucket)) bucket.TryRemove(agentId, out _);
+        }
     }
 
     /// <summary>异步接收指定 Agent 的消息流。</summary>
@@ -159,6 +180,7 @@ public sealed partial class AgentRegistry {
         }
         _agents.Clear();
         _mailboxes.Clear();
+        _agentsByCapability.Clear();
         await Task.CompletedTask.ConfigureAwait(false);
     }
 }

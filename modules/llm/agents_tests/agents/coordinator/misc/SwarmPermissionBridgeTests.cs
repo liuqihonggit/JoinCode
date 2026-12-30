@@ -31,7 +31,7 @@ public class SwarmPermissionBridgeTests : IAsyncLifetime {
 
         var request = new PermissionSyncRequest {
             AgentId = AgentId.From("agent-1"),
-            CoordinatorId = "coordinator-1",
+            CoordinatorId = AgentId.From("coordinator-1"),
             Mode = PermissionMode.Auto,
             AllowedTools = new List<string> { "tool-1", "tool-2" },
             DeniedTools = new List<string> { "tool-3" }
@@ -62,7 +62,7 @@ public class SwarmPermissionBridgeTests : IAsyncLifetime {
 
         var request = new PermissionSyncRequest {
             AgentId = AgentId.From("agent-2"),
-            CoordinatorId = "coordinator-1",
+            CoordinatorId = AgentId.From("coordinator-1"),
             Mode = PermissionMode.Ask,
             AllowedTools = new List<string> { "read_tool" }
         };
@@ -142,7 +142,7 @@ public class SwarmPermissionBridgeTests : IAsyncLifetime {
 
         var request = new PermissionSyncRequest {
             AgentId = AgentId.From("agent-5"),
-            CoordinatorId = "coordinator-1",
+            CoordinatorId = AgentId.From("coordinator-1"),
             Mode = PermissionMode.Auto
         };
 

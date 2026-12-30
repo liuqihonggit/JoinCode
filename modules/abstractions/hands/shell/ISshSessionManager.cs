@@ -70,7 +70,7 @@ public interface ISshSession : IAsyncDisposable {
 
 public interface ISshForwardedPort : IAsyncDisposable {
     /// <summary>获取转发标识。</summary>
-    string ForwardId { get; }
+    ForwardId ForwardId { get; }
 
     /// <summary>获取转发类型。</summary>
     SshForwardType ForwardType { get; }

@@ -26,7 +26,7 @@ public sealed partial class ToolPortingScheduler {
         RegisterSecondWaveTasks(task01Id, task04Id);
     }
 
-    private (string Task01Id, string Task04Id) RegisterFirstWaveTasks() {
+    private (TaskId Task01Id, TaskId Task04Id) RegisterFirstWaveTasks() {
         var task01 = _scheduler.RegisterTask("Task-01-Agent-Core", L.T(StringKey.Task01Desc), requiredAgents: 2, priority: TodoPriority.Critical, dependencies: null);
         _scheduler.RegisterTask("Task-03-MCP-Interop", L.T(StringKey.Task03Desc), requiredAgents: 2, priority: TodoPriority.High, dependencies: null);
         var task04 = _scheduler.RegisterTask("Task-04-Task-Lifecycle", L.T(StringKey.Task04Desc), requiredAgents: 1, priority: TodoPriority.High, dependencies: null);
@@ -36,13 +36,13 @@ public sealed partial class ToolPortingScheduler {
         _scheduler.RegisterTask("Task-09-LSP-Support", L.T(StringKey.Task09Desc), requiredAgents: 2, priority: TodoPriority.High, dependencies: null);
         _scheduler.RegisterTask("Task-10-Config-Cron", L.T(StringKey.Task10Desc), requiredAgents: 1, priority: TodoPriority.Medium, dependencies: null);
         _scheduler.RegisterTask("Task-11-File-Operations", L.T(StringKey.Task11Desc), requiredAgents: 1, priority: TodoPriority.Low, dependencies: null);
-        return (task01.Id, task04.Id);
+        return (TaskId.From(task01.Id), TaskId.From(task04.Id));
     }
 
-    private void RegisterSecondWaveTasks(string task01Id, string task04Id) {
-        _scheduler.RegisterTask("Task-02-User-Interaction", L.T(StringKey.Task02Desc), requiredAgents: 2, priority: TodoPriority.High, dependencies: new List<TaskId> { TaskId.From(task01Id) });
-        _scheduler.RegisterTask("Task-06-Todo-Search", L.T(StringKey.Task06Desc), requiredAgents: 1, priority: TodoPriority.Medium, dependencies: new List<TaskId> { TaskId.From(task04Id) });
-        _scheduler.RegisterTask("Task-12-Skill-Messaging", L.T(StringKey.Task12Desc), requiredAgents: 2, priority: TodoPriority.High, dependencies: new List<TaskId> { TaskId.From(task01Id) });
+    private void RegisterSecondWaveTasks(TaskId task01Id, TaskId task04Id) {
+        _scheduler.RegisterTask("Task-02-User-Interaction", L.T(StringKey.Task02Desc), requiredAgents: 2, priority: TodoPriority.High, dependencies: new List<TaskId> { task01Id });
+        _scheduler.RegisterTask("Task-06-Todo-Search", L.T(StringKey.Task06Desc), requiredAgents: 1, priority: TodoPriority.Medium, dependencies: new List<TaskId> { task04Id });
+        _scheduler.RegisterTask("Task-12-Skill-Messaging", L.T(StringKey.Task12Desc), requiredAgents: 2, priority: TodoPriority.High, dependencies: new List<TaskId> { task01Id });
     }
 
     /// <summary>
@@ -77,7 +77,7 @@ public sealed partial class ToolPortingScheduler {
             var dependentTasks = _scheduler.GetDependentTasks(taskId);
             foreach (var dependentTask in dependentTasks) {
                 if (_scheduler.AreDependenciesMet(TaskId.From(dependentTask.Id)) && dependentTask.Status == ScheduledTaskStatus.Pending) {
-                    OnDependencyMet?.Invoke(this, new DependencyMetEventArgs(dependentTask, taskId.Value));
+                    OnDependencyMet?.Invoke(this, new DependencyMetEventArgs(dependentTask, taskId));
                 }
             }
         }
@@ -175,14 +175,14 @@ public sealed partial class DependencyMetEventArgs : EventArgs {
     /// <summary>
     /// 刚完成的依赖任务 ID — 此任务完成解除了对 Task 的阻塞
     /// </summary>
-    public string CompletedDependencyId { get; }
+    public TaskId CompletedDependencyId { get; }
 
     /// <summary>
     /// 初始化依赖满足事件参数
     /// </summary>
     /// <param name="task">现在可启动的任务</param>
     /// <param name="completedDependencyId">刚完成的依赖任务 ID</param>
-    public DependencyMetEventArgs(ScheduledTask task, string completedDependencyId) {
+    public DependencyMetEventArgs(ScheduledTask task, TaskId completedDependencyId) {
         Task = task;
         CompletedDependencyId = completedDependencyId;
     }

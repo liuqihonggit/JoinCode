@@ -15,7 +15,7 @@ public interface IBinaryContentStorage {
     Task<BinaryPersistResult> PersistAsync(
         byte[] bytes,
         string? mimeType,
-        string persistId,
+        PersistId persistId,
         CancellationToken cancellationToken = default);
 
     /// <summary>生成持久化 ID。</summary>

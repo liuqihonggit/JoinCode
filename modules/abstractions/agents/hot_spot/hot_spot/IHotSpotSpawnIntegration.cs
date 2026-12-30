@@ -12,7 +12,7 @@ public interface IHotSpotSpawnIntegration {
     /// ContractChangeBroadcastListener: 队长改热文件自动广播+塞队列
     /// </summary>
     /// <param name="captainId">队长（mainAgent）的 AgentId，用于区分队长和 Worker</param>
-    void EnsureListenersRegistered(string captainId);
+    void EnsureListenersRegistered(AgentId captainId);
 
     /// <summary>
     /// 获取或创建 Worker 的契约变更通知队列

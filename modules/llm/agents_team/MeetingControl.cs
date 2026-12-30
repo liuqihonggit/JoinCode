@@ -149,7 +149,7 @@ public static class MeetingControl {
         }
 
         var (quotaLine, quotaFailure) = await ApplyRejoinQuotaAsync(
-            teamManager, teamId, trimmedId, member, addQuota, cancellationToken).ConfigureAwait(false);
+            teamManager, teamId, memberId, member, addQuota, cancellationToken).ConfigureAwait(false);
         if (quotaFailure is not null) return quotaFailure;
 
         var budget = await teamManager.GetBudgetAsync(teamId, cancellationToken).ConfigureAwait(false);
@@ -160,7 +160,7 @@ public static class MeetingControl {
             return Fail(budgetResult.ErrorMessage ?? "清除离线条目失败");
         }
 
-        var activeResult = await teamManager.SetMemberActiveAsync(teamId, AgentId.From(trimmedId), true, cancellationToken).ConfigureAwait(false);
+        var activeResult = await teamManager.SetMemberActiveAsync(teamId, memberId, true, cancellationToken).ConfigureAwait(false);
         if (!activeResult.Success) {
             return Fail(activeResult.ErrorMessage ?? "重新激活成员失败");
         }
@@ -174,14 +174,14 @@ public static class MeetingControl {
 
         return new MeetingActionResult {
             Success = true,
-            Lines = BuildRejoinLines(trimmedId, quotaLine, offlineRecord, missed, member.IsActive),
+            Lines = BuildRejoinLines(memberId, quotaLine, offlineRecord, missed, member.IsActive),
         };
     }
 
     private static async Task<(string QuotaLine, MeetingActionResult? Failure)> ApplyRejoinQuotaAsync(
         ITeamManager teamManager,
         TeamId teamId,
-        string trimmedId,
+        AgentId trimmedId,
         TeamMemberInfo member,
         decimal addQuota,
         CancellationToken cancellationToken) {
@@ -194,7 +194,7 @@ public static class MeetingControl {
         var oldQuota = modelRef.QuotaUsd;
         var newQuota = (oldQuota ?? 0m) + addQuota;
         var modelResult = await teamManager
-            .SetMemberModelAsync(teamId, AgentId.From(trimmedId), modelRef with { QuotaUsd = newQuota }, cancellationToken)
+            .SetMemberModelAsync(teamId, trimmedId, modelRef with { QuotaUsd = newQuota }, cancellationToken)
             .ConfigureAwait(false);
         if (!modelResult.Success) {
             return (string.Empty, Fail(modelResult.ErrorMessage ?? "加额度失败"));
@@ -207,7 +207,7 @@ public static class MeetingControl {
     }
 
     private static List<string> BuildRejoinLines(
-        string trimmedId,
+        AgentId trimmedId,
         string quotaLine,
         MemberOfflineRecord? offlineRecord,
         int missed,
@@ -265,7 +265,7 @@ public static class MeetingControl {
         }
 
         var current = member.Model;
-        var validationFailure = ValidateModelPatch(trimmedId, current, patch, isProtocolEnabled);
+        var validationFailure = ValidateModelPatch(memberId, current, patch, isProtocolEnabled);
         if (validationFailure is not null) return validationFailure;
 
         var nextProvider = !string.IsNullOrWhiteSpace(patch.Provider) ? patch.Provider?.Trim() : current?.Provider;
@@ -282,7 +282,7 @@ public static class MeetingControl {
             QuotaUsd = patch.PatchQuota ? patch.QuotaUsd : current?.QuotaUsd,
         };
 
-        var result = await teamManager.SetMemberModelAsync(teamId, AgentId.From(trimmedId), nextRef, cancellationToken).ConfigureAwait(false);
+        var result = await teamManager.SetMemberModelAsync(teamId, memberId, nextRef, cancellationToken).ConfigureAwait(false);
         if (!result.Success) {
             return Fail(result.ErrorMessage ?? "更新成员模型失败");
         }
@@ -297,7 +297,7 @@ public static class MeetingControl {
     }
 
     private static MeetingActionResult? ValidateModelPatch(
-        string trimmedId, ModelRef? current, MemberModelPatch patch, Func<string, bool>? isProtocolEnabled) {
+        AgentId trimmedId, ModelRef? current, MemberModelPatch patch, Func<string, bool>? isProtocolEnabled) {
         if (current is null && (string.IsNullOrWhiteSpace(patch.ModelId) || string.IsNullOrWhiteSpace(patch.Provider))) {
             return Fail(
                 $"成员 {trimmedId} 尚未挂模型，本次必须同时给模型与协议",

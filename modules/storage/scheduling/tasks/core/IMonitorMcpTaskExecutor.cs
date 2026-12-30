@@ -10,14 +10,14 @@ public interface IMonitorMcpTaskExecutor {
     /// <param name="config">监控配置,包含服务器名、轮询间隔、事件过滤等。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>监控会话唯一标识。</returns>
-    Task<string> StartMonitoringAsync(McpMonitorConfig config, CancellationToken ct = default);
+    Task<MonitorId> StartMonitoringAsync(McpMonitorConfig config, CancellationToken ct = default);
 
     /// <summary>
     /// 异步停止指定监控会话。
     /// </summary>
     /// <param name="monitorId">监控会话唯一标识。</param>
     /// <param name="ct">取消令牌。</param>
-    Task StopMonitoringAsync(string monitorId, CancellationToken ct = default);
+    Task StopMonitoringAsync(MonitorId monitorId, CancellationToken ct = default);
 
     /// <summary>
     /// 异步获取所有活跃监控会话的状态列表。

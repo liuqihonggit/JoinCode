@@ -4,7 +4,7 @@ namespace Core.Bridge;
 public sealed class SecretRotateResultData {
     /// <summary>新密钥 ID</summary>
     [JsonPropertyName("newSecretId")]
-    public required string NewSecretId { get; init; }
+    public required SecretId NewSecretId { get; init; }
 
     /// <summary>密钥名称</summary>
     [JsonPropertyName("name")]

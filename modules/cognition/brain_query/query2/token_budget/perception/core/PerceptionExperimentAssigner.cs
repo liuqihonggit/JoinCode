@@ -30,16 +30,16 @@ internal static class PerceptionExperimentAssigner {
             : OrderOptions(recommendation, experiment, variant);
         return recommendation with {
             Options = ordered,
-            ExperimentId = experiment.Id,
+            ExperimentId = ExperimentId.From(experiment.Id),
             ExperimentVariant = variant.Id,
         };
     }
 
     private static IReadOnlyList<PerceptionOption> OrderOptions(
         PerceptionRecommendation recommendation, PerceptionExperimentDescriptor experiment, PerceptionExperimentVariant variant) {
-        var optionMap = recommendation.Options.ToDictionary(static option => option.OptionId, StringComparer.Ordinal);
+        var optionMap = recommendation.Options.ToDictionary(static option => option.OptionId);
         return variant.OptionOrder.Select(optionId =>
-            optionMap.TryGetValue(optionId, out var option)
+            optionMap.TryGetValue(OptionId.From(optionId), out var option)
                 ? option
                 : throw new InvalidOperationException(
                     $"[PERCEPTION-EXPERIMENT] 实验 {experiment.Id} 变体 {variant.Id} 引用了推荐中不存在的选项: {optionId}")).ToArray();

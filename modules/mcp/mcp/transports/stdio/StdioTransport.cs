@@ -37,7 +37,7 @@ public sealed partial class StdioTransport : TransportBase, IMcpTransport {
 
         // 订阅基类事件，桥接到 MCP 事件（token 由 TransportBase.DisposeAsync 统一释放）
         TrackSubscription(base.SubscribeErrorOccurred((_, e) =>
-            ErrorOccurred?.Invoke(this, new McpTransportErrorEventArgs { Exception = e.Exception, ConnectionId = "stdio" })));
+            ErrorOccurred?.Invoke(this, new McpTransportErrorEventArgs { Exception = e.Exception, ConnectionId = ConnectionId.From("stdio") })));
     }
 
     /// <inheritdoc/>
@@ -100,12 +100,12 @@ public sealed partial class StdioTransport : TransportBase, IMcpTransport {
                         try {
                             MessageReceived?.Invoke(this, new McpMessageReceivedEventArgs {
                                 Message = message,
-                                ConnectionId = "stdio"
+                                ConnectionId = ConnectionId.From("stdio")
                             });
                         } catch (Exception ex) {
                             ErrorOccurred?.Invoke(this, new McpTransportErrorEventArgs {
                                 Exception = ex,
-                                ConnectionId = "stdio"
+                                ConnectionId = ConnectionId.From("stdio")
                             });
                         }
                     }, "stdio-message-received");
@@ -115,7 +115,7 @@ public sealed partial class StdioTransport : TransportBase, IMcpTransport {
         } catch (Exception ex) {
             ErrorOccurred?.Invoke(this, new McpTransportErrorEventArgs {
                 Exception = ex,
-                ConnectionId = "stdio"
+                ConnectionId = ConnectionId.From("stdio")
             });
         }
     }

@@ -75,5 +75,5 @@ public sealed class ElicitationCompleteEventArgs : EventArgs {
     /// <summary>获取客户端标识（即 MCP 服务器名称）。</summary>
     public required ClientId ClientId { get; init; }
     /// <summary>获取引导标识。</summary>
-    public required string ElicitationId { get; init; }
+    public required ElicitationId ElicitationId { get; init; }
 }

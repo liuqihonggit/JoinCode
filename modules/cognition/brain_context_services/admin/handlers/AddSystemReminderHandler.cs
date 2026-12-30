@@ -27,7 +27,7 @@ public sealed partial class AddSystemReminderHandler : ServiceEntity, IChatAdmin
     /// <returns>表示异步操作的任务</returns>
     public async Task ExecuteAsync(ChatAdminContext context, CancellationToken ct) {
         await _promptManager.AddReminderAsync(
-            context.ReminderId ?? throw new InvalidOperationException("ReminderId is required."),
+            context.ReminderId?.Value ?? throw new InvalidOperationException("ReminderId is required."),
             context.ReminderContent ?? throw new InvalidOperationException("ReminderContent is required."),
             context.ReminderPriority ?? 0, ct).ConfigureAwait(false);
     }

@@ -6,7 +6,7 @@ public sealed class ConeOrchestratorEdgeCaseTests {
         var orchestrator = new ConeOrchestrator();
         orchestrator.RegisterRole(AgentRole.Defender, 5);
 
-        var ok = orchestrator.TryTransferFragment(AgentRole.Prosecutor, AgentRole.Defender, "f1", out var result);
+        var ok = orchestrator.TryTransferFragment(AgentRole.Prosecutor, AgentRole.Defender, FragmentId.From("f1"), out var result);
 
         Assert.False(ok);
         Assert.Null(result);
@@ -19,7 +19,7 @@ public sealed class ConeOrchestratorEdgeCaseTests {
         var cone = orchestrator.GetRole(AgentRole.Prosecutor)!;
         cone.AddFragment(CreateFragment("f1", AgentRole.Prosecutor));
 
-        var ok = orchestrator.TryTransferFragment(AgentRole.Prosecutor, AgentRole.Defender, "f1", out var result);
+        var ok = orchestrator.TryTransferFragment(AgentRole.Prosecutor, AgentRole.Defender, FragmentId.From("f1"), out var result);
 
         Assert.False(ok);
         Assert.Null(result);
@@ -31,7 +31,7 @@ public sealed class ConeOrchestratorEdgeCaseTests {
         orchestrator.RegisterRole(AgentRole.Prosecutor, 5);
         orchestrator.RegisterRole(AgentRole.Defender, 5);
 
-        var ok = orchestrator.TryTransferFragment(AgentRole.Prosecutor, AgentRole.Defender, "missing", out var result);
+        var ok = orchestrator.TryTransferFragment(AgentRole.Prosecutor, AgentRole.Defender, FragmentId.From("missing"), out var result);
 
         Assert.False(ok);
         Assert.Null(result);
@@ -44,8 +44,8 @@ public sealed class ConeOrchestratorEdgeCaseTests {
         orchestrator.RegisterRole(AgentRole.Defender, 5);
         var cone = orchestrator.GetRole(AgentRole.Prosecutor)!;
         cone.AddFragment(new ObservationFragment {
-            FragmentId = "f1",
-            SourceItemId = "item1",
+            FragmentId = FragmentId.From("f1"),
+            SourceItemId = SourceItemId.From("item1"),
             RoleChain = AgentRole.Prosecutor,
             RawText = "test",
             Fingerprint = new CognitiveFingerprint {
@@ -58,7 +58,7 @@ public sealed class ConeOrchestratorEdgeCaseTests {
             ExpandCondition = "cross_role_review",
         });
 
-        var ok = orchestrator.TryTransferFragment(AgentRole.Prosecutor, AgentRole.Defender, "f1", out var result);
+        var ok = orchestrator.TryTransferFragment(AgentRole.Prosecutor, AgentRole.Defender, FragmentId.From("f1"), out var result);
 
         Assert.True(ok);
         var actual = result ?? throw new InvalidOperationException("跨角色传递应成功");
@@ -135,14 +135,14 @@ public sealed class ConeOrchestratorEdgeCaseTests {
 
         var fragment = orchestrator.CreateFragmentFromEvidence(AgentRole.Prosecutor, evidence);
 
-        Assert.Equal(evidence.Id, fragment.SourceItemId);
+        Assert.Equal(evidence.Id, fragment.SourceItemId.Value);
         Assert.Equal(1.0, fragment.Fingerprint.Confidence, precision: 2);
     }
 
     private static ObservationFragment CreateFragment(string id, AgentRole role) {
         return new ObservationFragment {
-            FragmentId = id,
-            SourceItemId = id,
+            FragmentId = FragmentId.From(id),
+            SourceItemId = SourceItemId.From(id),
             RoleChain = role,
             RawText = "test",
             Fingerprint = new CognitiveFingerprint {

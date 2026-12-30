@@ -93,7 +93,7 @@ internal sealed class BridgeRunOrchestrator {
         _owner._deps.BridgeLogger?.UpdateSessionCount(0, config.MaxSessions, config.SpawnMode);
         if (initialSessionId is not null) {
             var compatId = _owner.GetCompatId(initialSessionId.Value);
-            _owner._deps.BridgeLogger?.SetAttached(SessionId.From(compatId));
+            _owner._deps.BridgeLogger?.SetAttached(SessionId.From(compatId.Value));
         }
         if (config.GitRepoUrl is not null || config.Branch is not null) {
             var repoName = BridgeMain.ExtractRepoName(config.GitRepoUrl, _owner._deps.WorkingDirectory);
@@ -349,7 +349,7 @@ internal sealed class BridgeRunOrchestrator {
         _owner._deps.BridgeLogger?.UpdateSessionCount(0, config.MaxSessions, config.SpawnMode);
         if (initialSessionId is not null) {
             var compatId = _owner.GetCompatId(initialSessionId.Value);
-            _owner._deps.BridgeLogger?.SetAttached(SessionId.From(compatId));
+            _owner._deps.BridgeLogger?.SetAttached(SessionId.From(compatId.Value));
         }
         if (config.GitRepoUrl is not null || config.Branch is not null) {
             var repoName = BridgeMain.ExtractRepoName(config.GitRepoUrl, _owner._deps.WorkingDirectory);
@@ -426,7 +426,7 @@ internal sealed class BridgeRunOrchestrator {
         SpawnMode = opts.SpawnMode,
         DebugLog = false,
         Sandbox = opts.Sandbox,
-        BridgeId = Guid.NewGuid().ToString(),
+        BridgeId = BridgeId.From(Guid.NewGuid().ToString()),
         WorkerType = "bridge",
         ApiBaseUrl = baseUrl,
         SessionIngressUrl = ingressUrl,

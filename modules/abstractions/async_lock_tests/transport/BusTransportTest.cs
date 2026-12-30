@@ -41,7 +41,7 @@ public class BusTransportTest {
         await using var transport = new BusTransport(pipeName: uniquePipe);
         await transport.StartAsync();
         transport.Role.Should().Be(ProcessRole.Host);
-        transport.HostProcessId.Should().Be(transport.ProcessId.Value);
+        transport.HostProcessId.Should().Be(transport.ProcessId);
     }
 
     /// <summary>验证启动前已连接进程列表为空</summary>
@@ -80,10 +80,10 @@ public class BusTransportTest {
         await transport.StartAsync();
 
         var data = new ReadOnlyMemory<byte>(Encoding.UTF8.GetBytes("self-send"));
-        await transport.SendAsync(transport.ProcessId.Value, data);
+        await transport.SendAsync(transport.ProcessId, data);
 
         var frame = await transport.ReceiveAsync().FirstAsync();
-        frame.SourceProcessId.Should().Be(transport.ProcessId.Value);
+        frame.SourceProcessId.Should().Be(transport.ProcessId);
         Encoding.UTF8.GetString(frame.Data.Span).Should().Be("self-send");
     }
 

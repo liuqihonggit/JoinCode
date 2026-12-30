@@ -589,7 +589,7 @@ public sealed class GraphAnalyticsTests : IDisposable {
 
         var dag = GraphAnalytics.BuildCallDag(snap);
 
-        Assert.True(dag.TryGetEdge("Ns.A", "Ns.B", out var edge));
+        Assert.True(dag.TryGetEdge(DagNodeId.From("Ns.A"), DagNodeId.From("Ns.B"), out var edge));
         Assert.Equal("Direct", edge.Label);
     }
 
@@ -642,7 +642,7 @@ public sealed class GraphAnalyticsTests : IDisposable {
 
         var dag = GraphAnalytics.BuildDependencyDag(snap);
 
-        Assert.True(dag.TryGetEdge("Ns.A", "Ns.B", out var edge));
+        Assert.True(dag.TryGetEdge(DagNodeId.From("Ns.A"), DagNodeId.From("Ns.B"), out var edge));
         Assert.Equal("Inherits", edge.Label);
     }
 

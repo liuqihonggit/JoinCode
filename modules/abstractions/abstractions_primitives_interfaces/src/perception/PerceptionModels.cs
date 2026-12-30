@@ -48,7 +48,7 @@ public enum PerceptionEventSeverity {
 /// </summary>
 public sealed record PerceptionHandle {
     /// <summary>可直接复制进工具的句柄（task id / PID / agent id）。</summary>
-    public required string HandleId { get; init; }
+    public required HandleId HandleId { get; init; }
 
     /// <summary>来源类别。</summary>
     public required PerceptionSourceKind Kind { get; init; }

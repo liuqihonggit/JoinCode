@@ -63,7 +63,7 @@ public partial class RemoteTriggerToolHandlers {
                     .Build();
             }
 
-            var result = await _triggerService.ExecuteAsync(triggerAction.Value, trigger_id, body, cancellationToken).ConfigureAwait(false);
+            var result = await _triggerService.ExecuteAsync(triggerAction.Value, TriggerId.From(trigger_id), body, cancellationToken).ConfigureAwait(false);
 
             var response = new System.Text.StringBuilder();
             response.AppendLine(L.T(StringKey.RemoteTriggerHeader, action));

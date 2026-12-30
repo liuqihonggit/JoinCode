@@ -34,11 +34,11 @@ public sealed partial class BinaryContentStorage : ServiceEntity, IBinaryContent
     public async Task<BinaryPersistResult> PersistAsync(
         byte[] bytes,
         string? mimeType,
-        string persistId,
+        PersistId persistId,
         CancellationToken cancellationToken = default) {
         var ext = MimeTypeExtensionMapper.GetExtension(mimeType);
         var directory = GetToolResultsDirectory();
-        var fileName = $"{persistId}.{ext}";
+        var fileName = $"{persistId.Value}.{ext}";
         var filePath = Path.Combine(directory, fileName);
 
         try {

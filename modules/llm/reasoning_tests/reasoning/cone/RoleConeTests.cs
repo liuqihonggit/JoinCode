@@ -33,7 +33,7 @@ public sealed class RoleConeTests {
         cone.AddFragment(CreateFragment("f2", AgentRole.Prosecutor));
         cone.AddFragment(CreateFragment("f3", AgentRole.Prosecutor));
 
-        var ok = cone.TryExpandFragment("f1", "cross_role_review", out var expanded);
+        var ok = cone.TryExpandFragment(FragmentId.From("f1"), "cross_role_review", out var expanded);
 
         Assert.True(ok);
         var actual = expanded ?? throw new InvalidOperationException("片段应展开成功");
@@ -47,7 +47,7 @@ public sealed class RoleConeTests {
         var f1 = CreateFragment("f1", AgentRole.Prosecutor, expandCondition: "specific_trigger");
         cone.AddFragment(f1);
 
-        var ok = cone.TryExpandFragment("f1", "wrong_trigger", out var result);
+        var ok = cone.TryExpandFragment(FragmentId.From("f1"), "wrong_trigger", out var result);
 
         Assert.False(ok);
         Assert.Null(result);
@@ -60,7 +60,7 @@ public sealed class RoleConeTests {
         cone.AddFragment(f1);
         f1.IsExpanded = false;
 
-        var ok = cone.TryExpandFragment("f1", "*", out var result);
+        var ok = cone.TryExpandFragment(FragmentId.From("f1"), "*", out var result);
 
         Assert.True(ok);
         var actual = result ?? throw new InvalidOperationException("通配条件应展开片段");
@@ -92,8 +92,8 @@ public sealed class RoleConeTests {
     private static ObservationFragment CreateFragment(
         string id, AgentRole role, string conclusion = "test", string expandCondition = "cross_role_review") {
         return new ObservationFragment {
-            FragmentId = id,
-            SourceItemId = id,
+            FragmentId = FragmentId.From(id),
+            SourceItemId = SourceItemId.From(id),
             RoleChain = role,
             RawText = $"raw text for {id}",
             Fingerprint = new CognitiveFingerprint {

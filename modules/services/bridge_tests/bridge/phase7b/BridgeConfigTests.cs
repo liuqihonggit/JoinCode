@@ -13,7 +13,7 @@ public sealed class BridgeConfigTests {
         Assert.False(config.Sandbox);
         Assert.Equal("bridge", config.WorkerType);
         Assert.Equal(30, config.SessionTimeoutMinutes);
-        Assert.NotEmpty(config.BridgeId);
+        Assert.NotEmpty(config.BridgeId.Value);
     }
 
     [Fact]

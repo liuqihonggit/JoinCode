@@ -199,7 +199,7 @@ public class TeamManagerTests : IAsyncLifetime {
         var teamId = createResult.Data!.TeamId;
 
         // Act
-        var result = await _teamManager.SendMessageAsync(teamId, "sender1", "Hello Team!").ConfigureAwait(true);
+        var result = await _teamManager.SendMessageAsync(teamId, AgentId.From("sender1"), "Hello Team!").ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -207,7 +207,7 @@ public class TeamManagerTests : IAsyncLifetime {
         var messages = await _teamManager.GetTeamMessagesAsync(teamId).ConfigureAwait(true);
         messages.Should().HaveCount(1);
         messages.First().Content.Should().Be("Hello Team!");
-        messages.First().SenderId.Should().Be("sender1");
+        messages.First().SenderId.Should().Be(AgentId.From("sender1"));
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public class TeamManagerTests : IAsyncLifetime {
         var teamId = createResult.Data!.TeamId;
 
         // Act
-        var result = await _teamManager.SendMessageAsync(teamId, "non-member", "Hello!").ConfigureAwait(true);
+        var result = await _teamManager.SendMessageAsync(teamId, AgentId.From("non-member"), "Hello!").ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -231,7 +231,7 @@ public class TeamManagerTests : IAsyncLifetime {
         var teamId = createResult.Data!.TeamId;
 
         // Act
-        var result = await _teamManager.SendMessageToAgentAsync(AgentId.From("agent2"), "agent1", "Private message").ConfigureAwait(true);
+        var result = await _teamManager.SendMessageToAgentAsync(AgentId.From("agent2"), AgentId.From("agent1"), "Private message").ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -249,7 +249,7 @@ public class TeamManagerTests : IAsyncLifetime {
         var teamId = createResult.Data!.TeamId;
 
         // Act
-        var result = await _teamManager.BroadcastMessageAsync(teamId, "sender1", "Broadcast message").ConfigureAwait(true);
+        var result = await _teamManager.BroadcastMessageAsync(teamId, AgentId.From("sender1"), "Broadcast message").ConfigureAwait(true);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -265,11 +265,11 @@ public class TeamManagerTests : IAsyncLifetime {
         var createResult = await _teamManager.CreateTeamAsync("Test Team", initialMembers: new List<string> { "agent1" }).ConfigureAwait(true);
         var teamId = createResult.Data!.TeamId;
 
-        await _teamManager.SendMessageAsync(teamId, "agent1", "Message 1").ConfigureAwait(true);
+        await _teamManager.SendMessageAsync(teamId, AgentId.From("agent1"), "Message 1").ConfigureAwait(true);
         SpinWait.SpinUntil(() => true, TimeSpan.FromMilliseconds(15)); // 确保时间戳不同
-        await _teamManager.SendMessageAsync(teamId, "agent1", "Message 2").ConfigureAwait(true);
+        await _teamManager.SendMessageAsync(teamId, AgentId.From("agent1"), "Message 2").ConfigureAwait(true);
         SpinWait.SpinUntil(() => true, TimeSpan.FromMilliseconds(15));
-        await _teamManager.SendMessageAsync(teamId, "agent1", "Message 3").ConfigureAwait(true);
+        await _teamManager.SendMessageAsync(teamId, AgentId.From("agent1"), "Message 3").ConfigureAwait(true);
 
         // Act
         var messages = await _teamManager.GetTeamMessagesAsync(teamId, limit: 2).ConfigureAwait(true);
@@ -304,7 +304,7 @@ public class TeamManagerTests : IAsyncLifetime {
         SpinWait.SpinUntil(() => true, TimeSpan.FromMilliseconds(60)); // 等待一段时间确保时间戳不同
 
         // Act
-        await _teamManager.SendMessageAsync(teamId, "agent1", "Test message").ConfigureAwait(true);
+        await _teamManager.SendMessageAsync(teamId, AgentId.From("agent1"), "Test message").ConfigureAwait(true);
 
         // Assert
         var team = await _teamManager.GetTeamAsync(teamId).ConfigureAwait(true);
@@ -319,14 +319,14 @@ public class TeamManagerTests : IAsyncLifetime {
         var teamId = createResult.Data!.TeamId;
 
         // Act
-        await _teamManager.SendMessageAsync(teamId, "agent1", "Test content", "custom-type").ConfigureAwait(true);
+        await _teamManager.SendMessageAsync(teamId, AgentId.From("agent1"), "Test content", "custom-type").ConfigureAwait(true);
         var messages = await _teamManager.GetTeamMessagesAsync(teamId).ConfigureAwait(true);
 
         // Assert
         var message = messages.First();
         message.MessageId.IsEmpty.Should().BeFalse();
         message.TeamId.Should().Be(teamId);
-        message.SenderId.Should().Be("agent1");
+        message.SenderId.Should().Be(AgentId.From("agent1"));
         message.Content.Should().Be("Test content");
         message.MessageType.Should().Be("custom-type");
         message.Timestamp.Should().BeBefore(DateTime.UtcNow.AddSeconds(1));
@@ -345,9 +345,9 @@ public class TeamManagerTests : IAsyncLifetime {
         await _teamManager.AddTeamMemberAsync(teamId, AgentId.From("dev2")).ConfigureAwait(true);
 
         // 发送消息
-        await _teamManager.SendMessageAsync(teamId, "lead", "Welcome to the team!").ConfigureAwait(true);
-        await _teamManager.SendMessageAsync(teamId, "dev1", "Thanks!").ConfigureAwait(true);
-        await _teamManager.BroadcastMessageAsync(teamId, "lead", "Meeting at 3pm").ConfigureAwait(true);
+        await _teamManager.SendMessageAsync(teamId, AgentId.From("lead"), "Welcome to the team!").ConfigureAwait(true);
+        await _teamManager.SendMessageAsync(teamId, AgentId.From("dev1"), "Thanks!").ConfigureAwait(true);
+        await _teamManager.BroadcastMessageAsync(teamId, AgentId.From("lead"), "Meeting at 3pm").ConfigureAwait(true);
 
         // 获取团队信息
         var team = await _teamManager.GetTeamAsync(teamId).ConfigureAwait(true);

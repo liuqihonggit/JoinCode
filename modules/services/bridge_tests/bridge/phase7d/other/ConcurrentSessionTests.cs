@@ -66,13 +66,13 @@ public sealed class ConcurrentSessionTests {
         var sut = CreateSut();
         await sut.RegisterAsync(SessionId.From("session-1")).ConfigureAwait(true);
 
-        await sut.UpdateBridgeSessionIdAsync("session_compat_123").ConfigureAwait(true);
+        await sut.UpdateBridgeSessionIdAsync(BridgeSessionId.From("session_compat_123")).ConfigureAwait(true);
 
         var path = sut.GetPidFilePath();
         var json = await _fs.ReadAllTextAsync(path).ConfigureAwait(true);
         var record = JsonSerializer.Deserialize(json, BridgeJsonContext.Default.ConcurrentSessionRecord);
         Assert.NotNull(record);
-        Assert.Equal("session_compat_123", record.BridgeSessionId);
+        Assert.Equal(BridgeSessionId.From("session_compat_123"), record.BridgeSessionId);
         Assert.NotNull(record.UpdatedAt);
     }
 
@@ -80,7 +80,7 @@ public sealed class ConcurrentSessionTests {
     public async Task UpdateBridgeSessionIdAsync_WithNull_ShouldClearValue() {
         var sut = CreateSut();
         await sut.RegisterAsync(SessionId.From("session-1")).ConfigureAwait(true);
-        await sut.UpdateBridgeSessionIdAsync("session_compat_123").ConfigureAwait(true);
+        await sut.UpdateBridgeSessionIdAsync(BridgeSessionId.From("session_compat_123")).ConfigureAwait(true);
 
         await sut.UpdateBridgeSessionIdAsync(null).ConfigureAwait(true);
 
@@ -125,7 +125,7 @@ public sealed class ConcurrentSessionTests {
         var sut = CreateSut();
 
         // PID 文件不存在，不应抛异常
-        await sut.UpdateBridgeSessionIdAsync("test").ConfigureAwait(true);
+        await sut.UpdateBridgeSessionIdAsync(BridgeSessionId.From("test")).ConfigureAwait(true);
     }
 
     [Fact]

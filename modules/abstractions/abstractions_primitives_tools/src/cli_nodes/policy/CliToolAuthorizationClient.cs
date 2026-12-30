@@ -21,7 +21,7 @@ internal static class CliToolAuthorizationClient {
             cancellationToken, scopeOnly).ConfigureAwait(false);
         if (!decision.Allowed || !redeemGrant || decision.GrantId is null) return decision;
         var redeemed = await RedeemGrantAsync(
-            session, decision.GrantId, groupId, toolId, policyImagePath, executableName,
+            session, decision.GrantId.Value, groupId, toolId, policyImagePath, executableName,
             arguments, cancellationToken, scopeOnly).ConfigureAwait(false);
         // 兑换成功不改变放行层（Host.Allow/Policy.Allow 仍是对外语义），只清掉 grant。
         return redeemed.Allowed ? decision with { GrantId = null } : redeemed;
@@ -30,7 +30,7 @@ internal static class CliToolAuthorizationClient {
     /// <summary>兑换一次 grant；单次有效，重放或绑定不符一律拒绝。</summary>
     public static async Task<CliAuthorizationDecision> RedeemGrantAsync(
         CliAuthorizationSession session,
-        string grantId,
+        GrantId grantId,
         string groupId,
         string toolId,
         string policyImagePath,

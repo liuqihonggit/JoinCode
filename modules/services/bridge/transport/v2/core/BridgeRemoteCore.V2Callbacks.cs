@@ -154,7 +154,7 @@ public static partial class BridgeRemoteCore {
             return false;
         }
         reconnectState.EnvironmentId = regResponse.EnvironmentId;
-        reconnectState.EnvironmentSecret = regResponse.BridgeId;
+        reconnectState.EnvironmentSecret = regResponse.BridgeId.Value;
 
         if (IsReconnectAborted(state, ct, logger, "Bridge v1: Reconnect aborted after env registration, cleaning up")) {
             try { await apiClient.DeregisterEnvironmentAsync(reconnectState.EnvironmentId, ct).ConfigureAwait(false); } catch (Exception ex2) { logger?.LogWarning(ex2, "[BridgeRemoteCore] 中止期间注销环境失败"); }
@@ -217,7 +217,7 @@ public static partial class BridgeRemoteCore {
         BridgeCoreParams parameters, EnvironmentId environmentId, BridgeApiClient apiClient, ILogger? logger, CancellationToken ct) {
         // 传递 reuseEnvironmentId 让服务器尝试复活同一环境
         var bridgeConfig = new BridgeEnvironmentRegistration {
-            BridgeId = Guid.NewGuid().ToString("N"),
+            BridgeId = BridgeId.From(Guid.NewGuid().ToString("N")),
             MachineName = parameters.MachineName,
             Dir = parameters.Dir,
             Branch = parameters.Branch,
@@ -338,7 +338,7 @@ public static partial class BridgeRemoteCore {
 
         // reconnect 创建新会话后更新 PID 文件中的 bridgeSessionId
         var compatId = SessionIdCompat.ToCompatSessionId(newSessionId.Value);
-        parameters.ConcurrentSessionService?.UpdateBridgeSessionIdAsync(compatId, ct).ConfigureAwait(false);
+        parameters.ConcurrentSessionService?.UpdateBridgeSessionIdAsync(BridgeSessionId.From(compatId), ct).ConfigureAwait(false);
         context.Logger?.LogInformation("Bridge v1: 新会话已创建: {SessionId}", newSessionId);
     }
 }

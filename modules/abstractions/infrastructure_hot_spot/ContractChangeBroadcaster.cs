@@ -19,8 +19,8 @@ public sealed class ContractChangeBroadcaster : IContractChangeBroadcaster {
     }
 
     /// <inheritdoc/>
-    public async Task<int> BroadcastContractChangeAsync(string captainId, string filePath, IReadOnlyList<string> dependentWorkers, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(captainId);
+    public async Task<int> BroadcastContractChangeAsync(AgentId captainId, string filePath, IReadOnlyList<string> dependentWorkers, CancellationToken cancellationToken = default) {
+        if (captainId.IsEmpty) throw new ArgumentException("captainId 不能为 null 或空", nameof(captainId));
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         ArgumentNullException.ThrowIfNull(dependentWorkers);
 
@@ -34,10 +34,10 @@ public sealed class ContractChangeBroadcaster : IContractChangeBroadcaster {
         foreach (var workerId in dependentWorkers.Distinct(StringComparer.OrdinalIgnoreCase)) {
             cancellationToken.ThrowIfCancellationRequested();
             var msg = new CoordinatorMessage {
-                FromAgentId = AgentId.From(captainId),
+                FromAgentId = captainId,
                 ToAgentId = AgentId.From(workerId),
                 MessageType = TeammateMessageTypeEnumConstants.ContractChanged,
-                Content = FormattableString.Invariant($"队长 {captainId} push 热文件 {filePath} 契约变更，请停止契约修改，系统将在你完成后自动 rebase 同步主干"),
+                Content = FormattableString.Invariant($"队长 {captainId.Value} push 热文件 {filePath} 契约变更，请停止契约修改，系统将在你完成后自动 rebase 同步主干"),
                 StructuredType = TeammateMessageType.ContractChanged
             };
             if (await _mailbox.SendAsync(AgentId.From(workerId), msg, cancellationToken).ConfigureAwait(false))

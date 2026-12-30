@@ -19,6 +19,6 @@ internal static class DaemonPerceptionProvider {
         var endpoint = await PerceptionDaemonLauncher.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
         var sessionId = request.ResolveSessionId(request.QueryContext) ?? "default";
         Diag.WriteLine($"[PERCEPTION] daemon wired endpoint={endpoint.BaseUrl ?? "none"} available={endpoint.Available} detail={endpoint.Detail} session={sessionId}");
-        return [new DaemonPerceptionSource(endpoint.BaseUrl, endpoint.Available, sessionId)];
+        return [new DaemonPerceptionSource(endpoint.BaseUrl, endpoint.Available, SessionId.From(sessionId))];
     }
 }

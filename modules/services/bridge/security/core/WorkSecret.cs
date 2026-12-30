@@ -51,7 +51,7 @@ public sealed partial class WorkSecretEntry {
     /// <summary>轮换后的新密钥 ID</summary>
     [JsonPropertyName("rotatedToSecretId")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? RotatedToSecretId { get; set; }
+    public SecretId? RotatedToSecretId { get; set; }
 
     /// <summary>
     /// 生命周期状态 — 归纳 IsRevoked/IsRotated 的计算属性
@@ -191,7 +191,7 @@ public sealed partial class WorkSecretStore : ServiceEntity, IWorkSecretStore, I
 
         // 标记旧密钥为已轮换
         oldEntry.IsRotated = true;
-        oldEntry.RotatedToSecretId = newSecretId;
+        oldEntry.RotatedToSecretId = SecretId.From(newSecretId);
 
         _logger?.LogInformation("[WorkSecret] 轮换密钥: {OldId} -> {NewId}", secretId, newSecretId);
         return new ValueTask<WorkSecretEntry>(newEntry);

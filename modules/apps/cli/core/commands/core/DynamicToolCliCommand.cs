@@ -82,7 +82,7 @@ internal static class DynamicToolCliCommand {
         try {
             var store = new FileContextMapIndexStore(new PhysicalFileSystem());
             var reader = new RecallMapReader(store);
-            var text = await reader.ReadAsync(sessionId, mapId, read, query, limit, ct).ConfigureAwait(false);
+            var text = await reader.ReadAsync(sessionId, global::JoinCode.Abstractions.Ids.MapId.From(mapId), read, query, limit, ct).ConfigureAwait(false);
             var maxChars = Math.Max(1, FeatureFlagCatalog.GetInt("ContextMapRetrieval.MaxTokens")) * 4;
             if (text.Length > maxChars) text = text[..maxChars] + "\n…（recall_map 已按 token 上限截断）";
             return WriteSuccess(text);

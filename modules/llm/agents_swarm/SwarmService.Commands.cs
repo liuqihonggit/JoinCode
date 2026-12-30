@@ -16,7 +16,7 @@ public sealed partial class SwarmService {
 
     private sealed record GetCmd(SwarmId SwarmId) : SwarmCommand;
 
-    private sealed record WaitQueryCmd(SessionId SessionId, IReadOnlyList<SwarmId>? SwarmIds, string? BeeNodeId) : SwarmCommand;
+    private sealed record WaitQueryCmd(SessionId SessionId, IReadOnlyList<SwarmId>? SwarmIds, BeeNodeId? BeeNodeId) : SwarmCommand;
 
     private sealed record DeleteCmd(SwarmId SwarmId) : SwarmCommand;
 
@@ -30,7 +30,7 @@ public sealed partial class SwarmService {
     private sealed record NodeCompletedCmd(AgentId AgentId, AgentResult? Result, string? Error) : SwarmCommand;
 
     /// <summary>后台启动蜜蜂完成后回邮箱登记/清理（不阻塞控制面提交）。</summary>
-    private sealed record BeeSpawnedCmd(SwarmId SwarmId, string NodeId, int Attempt, string? AgentId, string? Error) : SwarmCommand;
+    private sealed record BeeSpawnedCmd(SwarmId SwarmId, BeeNodeId NodeId, int Attempt, AgentId? AgentId, string? Error) : SwarmCommand;
 
     private sealed record StallSignalCmd(SubAgentStallSignal Signal) : SwarmCommand;
 

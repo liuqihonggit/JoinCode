@@ -120,7 +120,7 @@ public sealed class EnvironmentRoundZeroTests {
 
         facts.Should().ContainSingle(f => f.Name == "powershell" && !f.Present && !f.RecommendedForProject,
             "项目未命中 PowerShell 标记时不盲目推荐");
-        var background = facts.Select(f => f with { InstallTaskId = "tooltask-abc" }).ToList();
+        var background = facts.Select(f => f with { InstallTaskId = TaskId.From("tooltask-abc") }).ToList();
         var card = Infrastructure.Diagnostics.EnvironmentRoundZeroFormatter.Format(background);
         card.Should().Contain("node(package.json)=未安装(后台安装中 tooltask-abc)");
         card.Should().NotContain("powershell");

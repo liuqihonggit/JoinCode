@@ -828,11 +828,11 @@ public abstract class ActorBase<TCommand, TOut> : IActor<TCommand>, IActorTell<T
     /// <para><b>⚠️ AsyncLocal 局限</b>:等待图依赖 AsyncLocal 上下文流动,跨裸线程/Task.Run 调用会丢失上下文,</para>
     /// <para>等待图断裂无法检测跨线程循环 Ask 死锁。Ask 调用链必须在同一异步流上下文内调用。</para>
     /// </summary>
-    private AskWaitGraphTracker.WaitGraphScope? EnterWaitGraph(string? callerId) {
-        return _runtime.WaitGraphTracker.EnterScope(callerId, Id);
+    private AskWaitGraphTracker.WaitGraphScope? EnterWaitGraph(ActorId? callerId) {
+        return _runtime.WaitGraphTracker.EnterScope(callerId, ActorId.From(Id));
     }
 
-    private string? TryGetCallerActorId() => AsyncFlowIdentity.CurrentActorId?.Value;
+    private ActorId? TryGetCallerActorId() => AsyncFlowIdentity.CurrentActorId;
 
     /// <summary>
     /// PoisonPill 触发停止 — 取消 Consumer + 完成通道,fire-and-forget 触发 DisposeAsync 做完整清理(Akka 对齐)。

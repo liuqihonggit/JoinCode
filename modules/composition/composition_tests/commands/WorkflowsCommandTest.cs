@@ -161,7 +161,7 @@ public sealed class WorkflowsCommandTest {
     public async Task Execute_Run_LoadedWorkflow_ExecutesAndRendersResult() {
         var definition = new WorkflowDefinition {
             WorkflowId = WorkflowId.From("deploy-wf"),
-            Steps = [new WorkflowStep { StepId = "step-1", Name = "构建" }],
+            Steps = [new WorkflowStep { StepId = StepId.From("step-1"), Name = "构建" }],
         };
         var plugin = new Mock<IWorkflowPlugin>();
         plugin.Setup(p => p.Name).Returns("deploy-wf");
@@ -229,8 +229,8 @@ public sealed class WorkflowsCommandTest {
             CompletedSteps = 1,
             TotalSteps = 4,
             StepStatuses = new Dictionary<string, StepStatus> {
-                ["step-1"] = new() { StepId = "step-1", State = StepState.Completed, Duration = TimeSpan.FromMilliseconds(50) },
-                ["step-2"] = new() { StepId = "step-2", State = StepState.Running, Error = null },
+                ["step-1"] = new() { StepId = StepId.From("step-1"), State = StepState.Completed, Duration = TimeSpan.FromMilliseconds(50) },
+                ["step-2"] = new() { StepId = StepId.From("step-2"), State = StepState.Running, Error = null },
             },
         };
         var executor = CreateExecutor(status: status);

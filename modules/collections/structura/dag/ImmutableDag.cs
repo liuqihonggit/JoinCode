@@ -37,9 +37,9 @@ public sealed class ImmutableDag<T> {
     public int Version => Volatile.Read(ref _state).Version;
 
     /// <summary>按端点 O(1) 查找边(无锁快照)</summary>
-    public bool TryGetEdge(string fromId, string toId, [MaybeNullWhen(false)] out DagEdge edge) {
+    public bool TryGetEdge(DagNodeId fromId, DagNodeId toId, [MaybeNullWhen(false)] out DagEdge edge) {
         var state = Volatile.Read(ref _state);
-        if (state.EdgesByEndpoints.TryGetValue((fromId, toId), out var edgeId))
+        if (state.EdgesByEndpoints.TryGetValue((fromId.Value, toId.Value), out var edgeId))
             return state.Edges.TryGetValue(edgeId, out edge);
         edge = null;
         return false;
@@ -66,11 +66,11 @@ public sealed class ImmutableDag<T> {
     public ImmutableDag<T> AddEdge(DagEdge edge) {
         while (true) {
             var current = Volatile.Read(ref _state);
-            if (!current.Nodes.ContainsKey(edge.FromId))
-                throw new InvalidOperationException($"Source node not found: {edge.FromId}");
-            if (!current.Nodes.ContainsKey(edge.ToId))
-                throw new InvalidOperationException($"Target node not found: {edge.ToId}");
-            if (CanReach(current, edge.ToId, edge.FromId))
+            if (!current.Nodes.ContainsKey(edge.FromId.Value))
+                throw new InvalidOperationException($"Source node not found: {edge.FromId.Value}");
+            if (!current.Nodes.ContainsKey(edge.ToId.Value))
+                throw new InvalidOperationException($"Target node not found: {edge.ToId.Value}");
+            if (CanReach(current, edge.ToId.Value, edge.FromId.Value))
                 throw new InvalidOperationException("Cycle detected");
             var newState = AddEdgeToState(current, edge);
             if (Interlocked.CompareExchange(ref _state, newState, current) == current)
@@ -82,10 +82,10 @@ public sealed class ImmutableDag<T> {
     public ImmutableDag<T> TryAddEdge(DagEdge edge) {
         while (true) {
             var current = Volatile.Read(ref _state);
-            if (!current.Nodes.ContainsKey(edge.FromId))
-                throw new InvalidOperationException($"Source node not found: {edge.FromId}");
-            if (!current.Nodes.ContainsKey(edge.ToId))
-                throw new InvalidOperationException($"Target node not found: {edge.ToId}");
+            if (!current.Nodes.ContainsKey(edge.FromId.Value))
+                throw new InvalidOperationException($"Source node not found: {edge.FromId.Value}");
+            if (!current.Nodes.ContainsKey(edge.ToId.Value))
+                throw new InvalidOperationException($"Target node not found: {edge.ToId.Value}");
             var newState = AddEdgeToState(current, edge);
             if (Interlocked.CompareExchange(ref _state, newState, current) == current)
                 return this;
@@ -93,23 +93,23 @@ public sealed class ImmutableDag<T> {
     }
 
     /// <summary>移除节点及其关联边(链式,CAS 无锁)。不存在抛 InvalidOperationException</summary>
-    public ImmutableDag<T> RemoveNode(string nodeId) {
+    public ImmutableDag<T> RemoveNode(DagNodeId nodeId) {
         while (true) {
             var current = Volatile.Read(ref _state);
-            if (!current.Nodes.TryGetValue(nodeId, out var node))
+            if (!current.Nodes.TryGetValue(nodeId.Value, out var node))
                 throw new InvalidOperationException($"Node not found: {nodeId}");
-            var newState = RemoveNodeFromState(current, nodeId, node);
+            var newState = RemoveNodeFromState(current, nodeId.Value, node);
             if (Interlocked.CompareExchange(ref _state, newState, current) == current)
                 return this;
         }
     }
 
     /// <summary>移除边,保留节点(链式,CAS 无锁)。不存在抛 InvalidOperationException</summary>
-    public ImmutableDag<T> RemoveEdge(string edgeId) {
+    public ImmutableDag<T> RemoveEdge(DagEdgeId edgeId) {
         while (true) {
             var current = Volatile.Read(ref _state);
-            if (!current.Edges.TryGetValue(edgeId, out var edge))
-                throw new InvalidOperationException($"Edge not found: {edgeId}");
+            if (!current.Edges.TryGetValue(edgeId.Value, out var edge))
+                throw new InvalidOperationException($"Edge not found: {edgeId.Value}");
             var newState = RemoveEdgeFromState(current, edgeId, edge);
             if (Interlocked.CompareExchange(ref _state, newState, current) == current)
                 return this;
@@ -117,21 +117,21 @@ public sealed class ImmutableDag<T> {
     }
 
     /// <summary>判断添加 from→to 边是否会产生环(无锁快照)</summary>
-    public bool WouldCreateCycle(string fromId, string toId) {
+    public bool WouldCreateCycle(DagNodeId fromId, DagNodeId toId) {
         if (fromId == toId) return true;
         var state = Volatile.Read(ref _state);
-        return CanReach(state, toId, fromId);
+        return CanReach(state, toId.Value, fromId.Value);
     }
 
     /// <summary>静态工具:判断在给定邻接表中添加 from→to 是否会产生环</summary>
-    public static bool WouldCreateCycle(IReadOnlyDictionary<string, IReadOnlyList<string>> adjacency, string fromId, string toId) {
+    public static bool WouldCreateCycle(IReadOnlyDictionary<string, IReadOnlyList<string>> adjacency, DagNodeId fromId, DagNodeId toId) {
         if (fromId == toId) return true;
         var visited = new HashSet<string>(StringComparer.Ordinal);
         var queue = new Queue<string>();
-        queue.Enqueue(toId);
+        queue.Enqueue(toId.Value);
         while (queue.Count > 0) {
             var current = queue.Dequeue();
-            if (current == fromId) return true;
+            if (current == fromId.Value) return true;
             if (!visited.Add(current)) continue;
             if (adjacency.TryGetValue(current, out var targets)) {
                 foreach (var target in targets)
@@ -168,23 +168,23 @@ public sealed class ImmutableDag<T> {
     }
 
     /// <summary>获取节点的所有上游节点(依赖,无锁快照)</summary>
-    public IEnumerable<ImmutableDagNode<T>> GetAncestors(string nodeId)
+    public IEnumerable<ImmutableDagNode<T>> GetAncestors(DagNodeId nodeId)
         => BfsCollect(Volatile.Read(ref _state), nodeId, true);
 
     /// <summary>获取节点的所有下游节点(受影响者,无锁快照)</summary>
-    public IEnumerable<ImmutableDagNode<T>> GetDescendants(string nodeId)
+    public IEnumerable<ImmutableDagNode<T>> GetDescendants(DagNodeId nodeId)
         => BfsCollect(Volatile.Read(ref _state), nodeId, false);
 
     /// <summary>增量重算 — 从指定节点沿拓扑序获取受影响子图(无锁快照)</summary>
-    public IEnumerable<ImmutableDagNode<T>> GetAffectedSubgraph(string changedNodeId) {
+    public IEnumerable<ImmutableDagNode<T>> GetAffectedSubgraph(DagNodeId changedNodeId) {
         var state = Volatile.Read(ref _state);
         var descendants = BfsCollect(state, changedNodeId, false).Select(d => d.Id).ToHashSet(StringComparer.Ordinal);
-        descendants.Add(changedNodeId);
+        descendants.Add(changedNodeId.Value);
         var subgraphNodes = descendants.Select(id => state.Nodes[id]).ToList();
         var inDegree = subgraphNodes.ToDictionary(n => n.Id, _ => 0, StringComparer.Ordinal);
         foreach (var node in subgraphNodes) {
             foreach (var edgeId in node.InEdgeIds) {
-                if (state.Edges.TryGetValue(edgeId, out var edge) && descendants.Contains(edge.FromId))
+                if (state.Edges.TryGetValue(edgeId, out var edge) && descendants.Contains(edge.FromId.Value))
                     inDegree[node.Id]++;
             }
         }
@@ -233,37 +233,37 @@ public sealed class ImmutableDag<T> {
     }
 
     /// <summary>异步移除节点(CAS 无锁,直接包同步)</summary>
-    public Task RemoveNodeAsync(string nodeId, CancellationToken ct = default) {
+    public Task RemoveNodeAsync(DagNodeId nodeId, CancellationToken ct = default) {
         ct.ThrowIfCancellationRequested();
         RemoveNode(nodeId);
         return Task.CompletedTask;
     }
 
     /// <summary>异步移除边(CAS 无锁,直接包同步)</summary>
-    public Task RemoveEdgeAsync(string edgeId, CancellationToken ct = default) {
+    public Task RemoveEdgeAsync(DagEdgeId edgeId, CancellationToken ct = default) {
         ct.ThrowIfCancellationRequested();
         RemoveEdge(edgeId);
         return Task.CompletedTask;
     }
 
     /// <summary>异步判断是否会产生环(CAS 无锁,直接包同步)</summary>
-    public Task<bool> WouldCreateCycleAsync(string fromId, string toId, CancellationToken ct = default) {
+    public Task<bool> WouldCreateCycleAsync(DagNodeId fromId, DagNodeId toId, CancellationToken ct = default) {
         ct.ThrowIfCancellationRequested();
         return Task.FromResult(WouldCreateCycle(fromId, toId));
     }
 
     private static DagState AddEdgeToState(DagState state, DagEdge edge) {
-        var fromNode = state.Nodes[edge.FromId];
-        var toNode = state.Nodes[edge.ToId];
+        var fromNode = state.Nodes[edge.FromId.Value];
+        var toNode = state.Nodes[edge.ToId.Value];
         var newFromNode = fromNode with { OutEdgeIds = fromNode.OutEdgeIds.Add(edge.Id) };
         var newToNode = toNode with { InEdgeIds = toNode.InEdgeIds.Add(edge.Id) };
-        var newNodes = state.Nodes.SetItem(edge.FromId, newFromNode).SetItem(edge.ToId, newToNode);
+        var newNodes = state.Nodes.SetItem(edge.FromId.Value, newFromNode).SetItem(edge.ToId.Value, newToNode);
         var newEdges = state.Edges.SetItem(edge.Id, edge);
-        var newEdgeIndex = state.EdgesByEndpoints.SetItem((edge.FromId, edge.ToId), edge.Id);
-        var fromAdj = state.Adjacency.TryGetValue(edge.FromId, out var adj) ? adj : ImmutableHamTSet<string>.Empty;
-        var newAdj = state.Adjacency.SetItem(edge.FromId, fromAdj.Add(edge.ToId));
-        var toRevAdj = state.ReverseAdjacency.TryGetValue(edge.ToId, out var revAdj) ? revAdj : ImmutableHamTSet<string>.Empty;
-        var newRevAdj = state.ReverseAdjacency.SetItem(edge.ToId, toRevAdj.Add(edge.FromId));
+        var newEdgeIndex = state.EdgesByEndpoints.SetItem((edge.FromId.Value, edge.ToId.Value), edge.Id);
+        var fromAdj = state.Adjacency.TryGetValue(edge.FromId.Value, out var adj) ? adj : ImmutableHamTSet<string>.Empty;
+        var newAdj = state.Adjacency.SetItem(edge.FromId.Value, fromAdj.Add(edge.ToId.Value));
+        var toRevAdj = state.ReverseAdjacency.TryGetValue(edge.ToId.Value, out var revAdj) ? revAdj : ImmutableHamTSet<string>.Empty;
+        var newRevAdj = state.ReverseAdjacency.SetItem(edge.ToId.Value, toRevAdj.Add(edge.FromId.Value));
         return state with {
             Nodes = newNodes,
             Edges = newEdges,
@@ -282,7 +282,7 @@ public sealed class ImmutableDag<T> {
         var newRevAdj = state.ReverseAdjacency;
 
         foreach (var edgeId in node.InEdgeIds.Concat(node.OutEdgeIds)) {
-            RemoveOneIncidentEdge(ref newEdges, ref newEdgeIndex, ref newNodes, ref newAdj, ref newRevAdj, edgeId);
+            RemoveOneIncidentEdge(ref newEdges, ref newEdgeIndex, ref newNodes, ref newAdj, ref newRevAdj, DagEdgeId.From(edgeId));
         }
 
         newNodes = newNodes.Remove(nodeId);
@@ -315,34 +315,34 @@ public sealed class ImmutableDag<T> {
         ref ImmutableHamT<string, ImmutableDagNode<T>> nodes,
         ref ImmutableHamT<string, ImmutableHamTSet<string>> adj,
         ref ImmutableHamT<string, ImmutableHamTSet<string>> revAdj,
-        string edgeId) {
-        if (!edges.TryGetValue(edgeId, out var edge)) return;
-        edges = edges.Remove(edgeId);
-        edgeIndex = edgeIndex.Remove((edge.FromId, edge.ToId));
-        if (nodes.TryGetValue(edge.FromId, out var fromNode))
-            nodes = nodes.SetItem(edge.FromId, fromNode with { OutEdgeIds = fromNode.OutEdgeIds.Remove(edgeId) });
-        if (nodes.TryGetValue(edge.ToId, out var toNode))
-            nodes = nodes.SetItem(edge.ToId, toNode with { InEdgeIds = toNode.InEdgeIds.Remove(edgeId) });
-        if (adj.TryGetValue(edge.FromId, out var adjSet))
-            adj = adj.SetItem(edge.FromId, adjSet.Remove(edge.ToId));
-        if (revAdj.TryGetValue(edge.ToId, out var revAdjSet))
-            revAdj = revAdj.SetItem(edge.ToId, revAdjSet.Remove(edge.FromId));
+        DagEdgeId edgeId) {
+        if (!edges.TryGetValue(edgeId.Value, out var edge)) return;
+        edges = edges.Remove(edgeId.Value);
+        edgeIndex = edgeIndex.Remove((edge.FromId.Value, edge.ToId.Value));
+        if (nodes.TryGetValue(edge.FromId.Value, out var fromNode))
+            nodes = nodes.SetItem(edge.FromId.Value, fromNode with { OutEdgeIds = fromNode.OutEdgeIds.Remove(edgeId.Value) });
+        if (nodes.TryGetValue(edge.ToId.Value, out var toNode))
+            nodes = nodes.SetItem(edge.ToId.Value, toNode with { InEdgeIds = toNode.InEdgeIds.Remove(edgeId.Value) });
+        if (adj.TryGetValue(edge.FromId.Value, out var adjSet))
+            adj = adj.SetItem(edge.FromId.Value, adjSet.Remove(edge.ToId.Value));
+        if (revAdj.TryGetValue(edge.ToId.Value, out var revAdjSet))
+            revAdj = revAdj.SetItem(edge.ToId.Value, revAdjSet.Remove(edge.FromId.Value));
     }
 
-    private static DagState RemoveEdgeFromState(DagState state, string edgeId, DagEdge edge) {
-        var fromNode = state.Nodes[edge.FromId];
-        var toNode = state.Nodes[edge.ToId];
+    private static DagState RemoveEdgeFromState(DagState state, DagEdgeId edgeId, DagEdge edge) {
+        var fromNode = state.Nodes[edge.FromId.Value];
+        var toNode = state.Nodes[edge.ToId.Value];
         var newNodes = state.Nodes
-            .SetItem(edge.FromId, fromNode with { OutEdgeIds = fromNode.OutEdgeIds.Remove(edgeId) })
-            .SetItem(edge.ToId, toNode with { InEdgeIds = toNode.InEdgeIds.Remove(edgeId) });
-        var newEdges = state.Edges.Remove(edgeId);
-        var newEdgeIndex = state.EdgesByEndpoints.Remove((edge.FromId, edge.ToId));
+            .SetItem(edge.FromId.Value, fromNode with { OutEdgeIds = fromNode.OutEdgeIds.Remove(edgeId.Value) })
+            .SetItem(edge.ToId.Value, toNode with { InEdgeIds = toNode.InEdgeIds.Remove(edgeId.Value) });
+        var newEdges = state.Edges.Remove(edgeId.Value);
+        var newEdgeIndex = state.EdgesByEndpoints.Remove((edge.FromId.Value, edge.ToId.Value));
         var newAdj = state.Adjacency;
-        if (newAdj.TryGetValue(edge.FromId, out var adj))
-            newAdj = newAdj.SetItem(edge.FromId, adj.Remove(edge.ToId));
+        if (newAdj.TryGetValue(edge.FromId.Value, out var adj))
+            newAdj = newAdj.SetItem(edge.FromId.Value, adj.Remove(edge.ToId.Value));
         var newRevAdj = state.ReverseAdjacency;
-        if (newRevAdj.TryGetValue(edge.ToId, out var revAdj))
-            newRevAdj = newRevAdj.SetItem(edge.ToId, revAdj.Remove(edge.FromId));
+        if (newRevAdj.TryGetValue(edge.ToId.Value, out var revAdj))
+            newRevAdj = newRevAdj.SetItem(edge.ToId.Value, revAdj.Remove(edge.FromId.Value));
         return state with {
             Nodes = newNodes,
             Edges = newEdges,
@@ -372,7 +372,7 @@ public sealed class ImmutableDag<T> {
     private static IReadOnlyList<IReadOnlyList<ImmutableDagNode<T>>> TopologicalSortCore(DagState state) {
         var inDegree = state.Nodes.Keys.ToDictionary(id => id, _ => 0, StringComparer.Ordinal);
         foreach (var edge in state.Edges.Values)
-            inDegree[edge.ToId]++;
+            inDegree[edge.ToId.Value]++;
         var currentLevel = inDegree.Where(kvp => kvp.Value == 0).Select(kvp => kvp.Key).ToList();
         var result = new List<IReadOnlyList<ImmutableDagNode<T>>>();
         while (currentLevel.Count > 0) {
@@ -428,11 +428,11 @@ public sealed class ImmutableDag<T> {
         if (cycleStart >= 0) cycles.Add(path.Skip(cycleStart).ToList());
     }
 
-    private static IEnumerable<ImmutableDagNode<T>> BfsCollect(DagState state, string startId, bool reverse) {
+    private static IEnumerable<ImmutableDagNode<T>> BfsCollect(DagState state, DagNodeId startId, bool reverse) {
         var adjacency = reverse ? state.ReverseAdjacency : state.Adjacency;
         var result = new HashSet<string>(StringComparer.Ordinal);
         var queue = new Queue<string>();
-        if (adjacency.TryGetValue(startId, out var neighbors)) {
+        if (adjacency.TryGetValue(startId.Value, out var neighbors)) {
             foreach (var n in neighbors) queue.Enqueue(n);
         }
         while (queue.Count > 0) {

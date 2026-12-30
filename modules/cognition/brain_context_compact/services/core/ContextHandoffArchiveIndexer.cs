@@ -20,7 +20,7 @@ public sealed partial class ContextHandoffArchiveIndexer : ServiceEntity, IConte
     }
 
     /// <inheritdoc />
-    public async Task<string?> ArchiveAsync(
+    public async Task<ArchiveId?> ArchiveAsync(
         SessionId sessionId,
         IReadOnlyList<ApiMessage> archivedMessages,
         string handoffDocument,
@@ -33,8 +33,9 @@ public sealed partial class ContextHandoffArchiveIndexer : ServiceEntity, IConte
 
         try {
             // 与现有 RecallToolHandlers / ContextFoldExecutor 一致，统一落 default 档案桶，recall_history 可直接检索。
-            return await _archiveService.SaveFoldArchiveAsync(
+            var foldId = await _archiveService.SaveFoldArchiveAsync(
                 global::JoinCode.Abstractions.Ids.SessionId.From("default"), archivedMessages, handoffDocument, cancellationToken).ConfigureAwait(false);
+            return ArchiveId.From(foldId.Value);
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {

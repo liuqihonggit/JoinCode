@@ -191,8 +191,8 @@ public sealed class QueryEngineExecutionClassTests {
         Assert.Equal(ToolResultState.Pending, result.State);
         Assert.False(result.IsError);
         Assert.NotNull(result.BackgroundTaskId);
-        var taskId = Assert.IsType<string>(fakeHost.LastTaskId);
-        Assert.Contains(taskId, result.GetFirstText(), StringComparison.Ordinal);
+        var taskId = Assert.IsType<TaskId>(fakeHost.LastTaskId);
+        Assert.Contains(taskId.Value, result.GetFirstText(), StringComparison.Ordinal);
         Assert.False(fakeHost.LastCancelled, "backend 分流不能顺手取消执行体");
         Assert.NotNull(fakeHost.LastOptions);
         Assert.Equal(AgentId.From("main"), fakeHost.LastOptions.OwnerAgentId);
@@ -355,8 +355,8 @@ public sealed class QueryEngineExecutionClassTests {
 
         // 到点之后任务还在托管中继续，最终能拿到结果 —— 这正是"编译 4 分钟不该被 3 分钟预算杀掉"。
         gate.SetResult(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "built" }] });
-        var taskId = Assert.IsType<string>(fakeHost.LastTaskId);
-        var completion = fakeHost.TryGetCompletion(TaskId.From(taskId));
+        var taskId = Assert.IsType<TaskId>(fakeHost.LastTaskId);
+        var completion = fakeHost.TryGetCompletion(taskId);
         Assert.NotNull(completion);
         var final = await completion.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal("built", final.GetFirstText());
@@ -878,8 +878,8 @@ public sealed class QueryEngineExecutionClassTests {
 
         public int StartCount { get; private set; }
         public ToolTaskStartOptions? LastOptions { get; private set; }
-        public string? LastTaskId { get; private set; }
-        public bool LastCancelled => LastTaskId is not null && _cancelled.Contains(LastTaskId);
+        public TaskId? LastTaskId { get; private set; }
+        public bool LastCancelled => LastTaskId is { IsEmpty: false } && _cancelled.Contains(LastTaskId.Value.Value);
 
         public static Task<ToolResult> BlockingExecution(CancellationToken cancellationToken) =>
             Task.Delay(Timeout.Infinite, cancellationToken).ContinueWith(
@@ -889,7 +889,7 @@ public sealed class QueryEngineExecutionClassTests {
             StartCount++;
             LastOptions = options;
             var taskId = $"tooltask-fake{++_seq}";
-            LastTaskId = taskId;
+            LastTaskId = TaskId.From(taskId);
             var completion = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
             _completions[taskId] = completion;
             _snapshots.Add(new ToolTaskSnapshot(

@@ -60,7 +60,7 @@ public sealed record AutoRebaseRequest {
     public string UpstreamBranch { get; init; } = "origin/main";
 
     /// <summary>队长 Agent ID（用于邮箱通知收件人，null 则不通知）</summary>
-    public string? CaptainId { get; init; }
+    public AgentId? CaptainId { get; init; }
 }
 
 /// <summary>

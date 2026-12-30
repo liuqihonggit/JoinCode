@@ -383,7 +383,7 @@ internal static class NotebookDiagnostics {
     /// cell 未找到时的诊断消息 — 列出可用的 cell ID 和合法格式提示。
     /// 仅在失败路径调用，不影响正常操作性能。
     /// </summary>
-    internal static string BuildCellNotFoundMessage(NotebookDocument notebook, string cellId) {
+    internal static string BuildCellNotFoundMessage(NotebookDocument notebook, CellId cellId) {
         var sb = new StringBuilder(256);
         sb.Append($"Cell with ID \"{cellId}\" not found in notebook.");
         sb.Append($"\n[诊断] notebook 共 {notebook.Cells.Count} 个 cell，可用 ID:");

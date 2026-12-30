@@ -83,7 +83,7 @@ public sealed class ContextMapFoldTests {
         var outcome = await sut.ExecuteAsync(CreateRequest(SessionId.From("session-alpha")));
 
         outcome.WindowSwitched.Should().BeTrue();
-        outcome.RootMapId.Should().StartWith("map-root-");
+        outcome.RootMapId.Value.Should().StartWith("map-root-");
         outcome.ChunkCount.Should().BeGreaterThanOrEqualTo(2);
         capturedPointer.Should().Contain("[context-map: root=");
         capturedPointer.Should().Contain("recall_map");
@@ -94,7 +94,7 @@ public sealed class ContextMapFoldTests {
         savedNodes.Should().HaveCount(outcome.ChunkCount);
         savedRoot.ChildIds.Should().HaveCount(outcome.ChunkCount);
         savedNodes.SelectMany(n => n.Messages).Should().Contain(m => m.Content.Contains("ALPHA", StringComparison.Ordinal));
-        savedNodes.All(n => n.SessionId == "session-alpha").Should().BeTrue();
+        savedNodes.All(n => n.SessionId.Value == "session-alpha").Should().BeTrue();
         fs.ReadAllText("/test/project/.xxx/logs/context-map/ledger.jsonl").Should().Contain("\"state\":\"window_switched\"");
     }
 
@@ -165,27 +165,27 @@ public sealed class ContextMapFoldTests {
     public async Task FileIndexStore_IsSessionScoped_AndSupportsSearchAndGlobalSessions() {
         var fs = CreateFileSystem();
         await using var store = new FileContextMapIndexStore(fs, baseDirectory: "/appdata/notebook");
-        var root = new ContextMapNode { NodeId = "map-root-a", SessionId = "sess-a", Kind = "root", RangeEnd = 2, ChildIds = ["map-00-a"], Summary = new ContextMapSummary { Brief = "root a" } };
-        var child = new ContextMapNode { NodeId = "map-00-a", SessionId = "sess-a", ParentId = "map-root-a", Kind = "map", Messages = [new ContextMapMessageRecord { Role = "user", Content = "SECRET-XX001" }], Summary = new ContextMapSummary { Brief = "chunk", KeyFacts = "XX001" } };
+        var root = new ContextMapNode { NodeId = ContextNodeId.From("map-root-a"), SessionId = SessionId.From("sess-a"), Kind = "root", RangeEnd = 2, ChildIds = [ContextNodeId.From("map-00-a")], Summary = new ContextMapSummary { Brief = "root a" } };
+        var child = new ContextMapNode { NodeId = ContextNodeId.From("map-00-a"), SessionId = SessionId.From("sess-a"), ParentId = ContextNodeId.From("map-root-a"), Kind = "map", Messages = [new ContextMapMessageRecord { Role = "user", Content = "SECRET-XX001" }], Summary = new ContextMapSummary { Brief = "chunk", KeyFacts = "XX001" } };
 
         await store.SaveSessionIndexAsync(SessionId.From("sess-a"), root, [child]);
         await Task.Delay(5);
         await store.SaveSessionIndexAsync(SessionId.From("sess-b"),
-            new ContextMapNode { NodeId = "map-root-b", SessionId = "sess-b", Kind = "root", Summary = new ContextMapSummary { Brief = "root b" } }, []);
+            new ContextMapNode { NodeId = ContextNodeId.From("map-root-b"), SessionId = SessionId.From("sess-b"), Kind = "root", Summary = new ContextMapSummary { Brief = "root b" } }, []);
 
         var indexA = await store.GetSessionIndexAsync(SessionId.From("sess-a"));
         indexA.Should().NotBeNull();
         ArgumentNullException.ThrowIfNull(indexA);
-        indexA.RootMapId.Should().Be("map-root-a");
-        indexA.Nodes.Should().Contain(n => n.NodeId == "map-00-a");
-        var node = await store.GetNodeAsync(SessionId.From("sess-a"), "map-00-a");
+        indexA.RootMapId.Value.Should().Be("map-root-a");
+        indexA.Nodes.Should().Contain(n => n.NodeId.Value == "map-00-a");
+        var node = await store.GetNodeAsync(SessionId.From("sess-a"), ContextNodeId.From("map-00-a"));
         node.Should().NotBeNull();
         ArgumentNullException.ThrowIfNull(node);
         node.Messages.Should().ContainSingle(m => m.Content.Contains("SECRET-XX001", StringComparison.Ordinal));
-        (await store.SearchAsync(SessionId.From("sess-a"), "XX001", 5)).Should().ContainSingle(e => e.NodeId == "map-00-a");
+        (await store.SearchAsync(SessionId.From("sess-a"), "XX001", 5)).Should().ContainSingle(e => e.NodeId.Value == "map-00-a");
         (await store.SearchAsync(SessionId.From("sess-a"), "root b", 5)).Should().BeEmpty();
         var sessions = await store.ListSessionsAsync();
-        sessions.Select(s => s.SessionId).Should().Equal("sess-b", "sess-a");
+        sessions.Select(s => s.SessionId.Value).Should().Equal("sess-b", "sess-a");
     }
 
     [Fact]

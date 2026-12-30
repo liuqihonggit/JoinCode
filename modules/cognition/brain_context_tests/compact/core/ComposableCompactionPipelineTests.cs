@@ -42,7 +42,7 @@ public sealed class ComposableCompactionPipelineTests {
             return new CompactionRequestStageResult { Applied = true, TokensBefore = 12, TokensAfter = 10 };
         });
         // 故意逆序传入，管线仍按 Descriptor.Order 排序执行。
-        var pipeline = new RequestCompactionPipeline("custom", [second.Object, first.Object]);
+        var pipeline = new RequestCompactionPipeline(PlanId.From("custom"), [second.Object, first.Object]);
         var context = new CompactionRequestContext(
             SessionId.From("s-pipeline"),
             [new ApiMessage(MessageRole.User, "hello")]);
@@ -53,7 +53,7 @@ public sealed class ComposableCompactionPipelineTests {
         result.Changed.Should().BeTrue();
         calls.Should().Equal("a", "b");
         result.Messages[0].Content.Should().Be("hello-a-b");
-        result.Trace.Select(entry => entry.StageId).Should().Equal("stage-a", "stage-b");
+        result.Trace.Select(entry => entry.StageId.Value).Should().Equal("stage-a", "stage-b");
         result.Trace.Should().OnlyContain(entry => entry.Status == CompactionStageStatus.Applied);
     }
 
@@ -65,7 +65,7 @@ public sealed class ComposableCompactionPipelineTests {
         });
         var second = CreateRequestStage("boom", order: 200, CompactionStageKind.LegacySummary, (_, _) =>
             throw new InvalidOperationException("boom"));
-        var pipeline = new RequestCompactionPipeline("rollback", [first.Object, second.Object]);
+        var pipeline = new RequestCompactionPipeline(PlanId.From("rollback"), [first.Object, second.Object]);
         var context = new CompactionRequestContext(
             SessionId.From("s-rollback"),
             [new ApiMessage(MessageRole.User, "original")]);
@@ -86,7 +86,7 @@ public sealed class ComposableCompactionPipelineTests {
             ctx.WorkingMessages = ctx.WorkingMessages.Skip(1).ToList();
             return new CompactionRequestStageResult { Applied = true };
         });
-        var pipeline = new RequestCompactionPipeline("shape", [structural.Object]);
+        var pipeline = new RequestCompactionPipeline(PlanId.From("shape"), [structural.Object]);
         var context = new CompactionRequestContext(
             SessionId.From("s-shape"),
             [new ApiMessage(MessageRole.User, "one"), new ApiMessage(MessageRole.Assistant, "two")]);
@@ -103,7 +103,7 @@ public sealed class ComposableCompactionPipelineTests {
     public void RequestPipeline_StageClaimsAppliedButContentUnchanged_ReportsChangedFalse() {
         var noop = CreateRequestStage("noop", order: 100, CompactionStageKind.Microcompact, (_, _) =>
             new CompactionRequestStageResult { Applied = true, TokensBefore = 10, TokensAfter = 10 });
-        var pipeline = new RequestCompactionPipeline("truth", [noop.Object]);
+        var pipeline = new RequestCompactionPipeline(PlanId.From("truth"), [noop.Object]);
         var context = new CompactionRequestContext(SessionId.From("s-truth"), [new ApiMessage(MessageRole.User, "same")]);
 
         var result = pipeline.Execute(context);
@@ -116,21 +116,21 @@ public sealed class ComposableCompactionPipelineTests {
     [Fact]
     public async Task PersistedPipeline_StageException_RollsBackStateAndKeepsFailureReason() {
         var keep = CreatePersistedStage("keep", order: 100, CompactionStageKind.LegacySummary, ctx => {
-            ctx.State.RootMapId = "kept-root";
+            ctx.State.RootMapId = RootMapId.From("kept-root");
             return Task.FromResult(new PersistedCompactionStageResult(CompactionStageStatus.Applied));
         });
         var boom = CreatePersistedStage("boom", order: 200, CompactionStageKind.LegacySummary, ctx => {
             ctx.State.HandoffDocument = "partial-write";
             throw new InvalidOperationException("persist_boom");
         });
-        var pipeline = new PersistedCompactionPipeline("exception", [keep.Object, boom.Object]);
+        var pipeline = new PersistedCompactionPipeline(PlanId.From("exception"), [keep.Object, boom.Object]);
         var context = new PersistedCompactionContext(SessionId.From("s-persist-ex"), [new ApiMessage(MessageRole.User, "h")]);
 
         var result = await pipeline.ExecuteAsync(context).ConfigureAwait(true);
 
         result.Succeeded.Should().BeFalse();
         result.FailureReason.Should().Contain("persist_boom").And.Contain("InvalidOperationException");
-        result.State.RootMapId.Should().Be("kept-root");
+        result.State.RootMapId.Should().Be(RootMapId.From("kept-root"));
         result.State.HandoffDocument.Should().BeNull("异常步骤状态必须回滚");
         result.Trace.Last().Status.Should().Be(CompactionStageStatus.Failed);
     }
@@ -140,7 +140,7 @@ public sealed class ComposableCompactionPipelineTests {
         var mapFold = new Mock<IContextMapFoldService>();
         mapFold.SetupGet(service => service.Mode).Returns(ContextMapFoldMode.MapFold);
         mapFold.Setup(service => service.ExecuteAsync(It.IsAny<ContextMapFoldRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ContextMapFoldOutcome { WindowSwitched = true, RootMapId = "map-root-1" });
+            .ReturnsAsync(new ContextMapFoldOutcome { WindowSwitched = true, RootMapId = RootMapId.From("map-root-1") });
         await using var sut = new ComposableCompactionService(mapFold.Object, null);
 
         var result = await sut.ExecuteAsync(new ComposableCompactionRequest {
@@ -150,7 +150,7 @@ public sealed class ComposableCompactionPipelineTests {
             Proposal = new CompactionProposal { StrategyHint = CompactionStrategyHint.Handoff },
         }).ConfigureAwait(true);
 
-        result.PlanId.Should().Be("map-reduce");
+        result.PlanId.Should().Be(PlanId.From("map-reduce"));
         result.Warnings.Should().ContainSingle().Which.Should().Contain("已忽略");
         result.State.WindowSwitched.Should().BeTrue();
     }
@@ -161,7 +161,7 @@ public sealed class ComposableCompactionPipelineTests {
             throw new InvalidOperationException("should not execute");
         });
         skipped.Setup(stage => stage.ShouldExecute(It.IsAny<CompactionRequestContext>())).Returns(false);
-        var pipeline = new RequestCompactionPipeline("skip", [skipped.Object]);
+        var pipeline = new RequestCompactionPipeline(PlanId.From("skip"), [skipped.Object]);
         var context = new CompactionRequestContext(
             SessionId.From("s-skip"),
             [new ApiMessage(MessageRole.User, "same")]);
@@ -177,14 +177,14 @@ public sealed class ComposableCompactionPipelineTests {
     [Fact]
     public async Task PersistedPipeline_CustomComposition_RollsBackFailedStepState() {
         var keep = CreatePersistedStage("keep", order: 100, CompactionStageKind.LegacySummary, ctx => {
-            ctx.State.RootMapId = "kept-root";
+            ctx.State.RootMapId = RootMapId.From("kept-root");
             return Task.FromResult(new PersistedCompactionStageResult(CompactionStageStatus.Applied, "kept"));
         });
         var fail = CreatePersistedStage("fail", order: 200, CompactionStageKind.LegacySummary, ctx => {
             ctx.State.HandoffDocument = "should-be-rolled-back";
             return Task.FromResult(new PersistedCompactionStageResult(CompactionStageStatus.Failed, "second_failed"));
         });
-        var pipeline = new PersistedCompactionPipeline("custom-persisted", [fail.Object, keep.Object]);
+        var pipeline = new PersistedCompactionPipeline(PlanId.From("custom-persisted"), [fail.Object, keep.Object]);
         var context = new PersistedCompactionContext(
             SessionId.From("s-persist"),
             [new ApiMessage(MessageRole.User, "history")]);
@@ -194,9 +194,9 @@ public sealed class ComposableCompactionPipelineTests {
         result.Succeeded.Should().BeFalse();
         result.Changed.Should().BeTrue("前一步已生效");
         result.FailureReason.Should().Be("second_failed");
-        result.State.RootMapId.Should().Be("kept-root");
+        result.State.RootMapId.Should().Be(RootMapId.From("kept-root"));
         result.State.HandoffDocument.Should().BeNull("失败步骤的修改必须回滚");
-        result.Trace.Select(entry => entry.StageId).Should().Equal("keep", "fail");
+        result.Trace.Select(entry => entry.StageId.Value).Should().Equal("keep", "fail");
         result.Trace.Last().Status.Should().Be(CompactionStageStatus.Failed);
     }
 
@@ -211,7 +211,7 @@ public sealed class ComposableCompactionPipelineTests {
                 return Task.FromResult(new PersistedCompactionStageResult(CompactionStageStatus.Applied));
             },
             maySwitchWindow: true);
-        var pipeline = new PersistedCompactionPipeline("credential", [stage.Object]);
+        var pipeline = new PersistedCompactionPipeline(PlanId.From("credential"), [stage.Object]);
         var context = new PersistedCompactionContext(
             SessionId.From("s-cred"), [new ApiMessage(MessageRole.User, "history")]);
 
@@ -270,7 +270,7 @@ public sealed class ComposableCompactionPipelineTests {
             .Callback((ContextMapFoldRequest request, CancellationToken _) => captured.Add(request))
             .ReturnsAsync(new ContextMapFoldOutcome {
                 WindowSwitched = true,
-                RootMapId = "map-root-abc",
+                RootMapId = RootMapId.From("map-root-abc"),
                 ChunkCount = 2,
                 MessagesRemoved = 4,
                 MessagesPreserved = 1,
@@ -287,10 +287,10 @@ public sealed class ComposableCompactionPipelineTests {
 
         result.Succeeded.Should().BeTrue();
         result.Changed.Should().BeTrue();
-        result.PlanId.Should().Be("map-reduce");
+        result.PlanId.Should().Be(PlanId.From("map-reduce"));
         result.State.WindowSwitched.Should().BeTrue();
-        result.State.RootMapId.Should().Be("map-root-abc");
-        result.Trace.Should().ContainSingle().Which.StageId.Should().Be("chunk-map-reduce");
+        result.State.RootMapId.Should().Be(RootMapId.From("map-root-abc"));
+        result.Trace.Should().ContainSingle().Which.StageId.Value.Should().Be("chunk-map-reduce");
         result.Trace[0].Status.Should().Be(CompactionStageStatus.Applied);
         captured.Should().ContainSingle();
         var mapProposal = captured[0].Proposal ?? CompactionProposal.Empty;
@@ -308,7 +308,7 @@ public sealed class ComposableCompactionPipelineTests {
             .ReturnsAsync(new ContextHandoffOutcome {
                 State = ContextHandoffState.ActiveWithArchive,
                 WindowSwitched = true,
-                HandoffId = "handoff-123",
+                HandoffId = HandoffId.From("handoff-123"),
                 CheckpointDocument = "doc",
                 MessagesRemoved = 3,
                 MessagesPreserved = 1,
@@ -325,9 +325,9 @@ public sealed class ComposableCompactionPipelineTests {
 
         result.Succeeded.Should().BeTrue();
         result.State.WindowSwitched.Should().BeTrue();
-        result.State.HandoffId.Should().Be("handoff-123");
+        result.State.HandoffId.Should().Be(HandoffId.From("handoff-123"));
         result.State.HandoffDocument.Should().Be("doc");
-        result.PlanId.Should().Be("handoff");
+        result.PlanId.Should().Be(PlanId.From("handoff"));
         captured.Should().ContainSingle();
         var handoffProposal = captured[0].Proposal ?? CompactionProposal.Empty;
         handoffProposal.Goal.Should().Be("保留接口");
@@ -341,7 +341,7 @@ public sealed class ComposableCompactionPipelineTests {
         mapFold.Setup(service => service.ExecuteAsync(It.IsAny<ContextMapFoldRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ContextMapFoldOutcome {
                 ShadowRecorded = true,
-                RootMapId = "map-root-shadow",
+                RootMapId = RootMapId.From("map-root-shadow"),
                 ChunkCount = 2,
                 FallbackReason = "shadow",
             });
@@ -357,7 +357,7 @@ public sealed class ComposableCompactionPipelineTests {
         result.Changed.Should().BeFalse();
         result.State.WindowSwitched.Should().BeFalse();
         result.State.ShadowRecorded.Should().BeTrue();
-        result.State.RootMapId.Should().Be("map-root-shadow");
+        result.State.RootMapId.Should().Be(RootMapId.From("map-root-shadow"));
         result.Trace[0].Status.Should().Be(CompactionStageStatus.Skipped);
         result.Trace[0].Detail.Should().Be("shadow_recorded");
     }

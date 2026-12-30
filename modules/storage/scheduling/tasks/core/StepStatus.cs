@@ -5,7 +5,7 @@ namespace Core.Scheduling.Tasks;
 /// </summary>
 public sealed partial class StepStatus {
     /// <summary>步骤唯一标识。</summary>
-    public required string StepId { get; init; }
+    public required StepId StepId { get; init; }
     /// <summary>步骤当前状态。</summary>
     public required StepState State { get; init; }
     /// <summary>步骤执行结果,以 JSON 元素表示。</summary>

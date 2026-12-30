@@ -356,7 +356,7 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
         var evidence = await _evidence.CollectAsync(snapshot, cancellationToken).ConfigureAwait(false);
         var ticket = notes.TicketId is null
             ? string.Empty
-            : $"，升级票据 {notes.TicketId} 状态 {notes.TicketState}" +
+            : $"，升级票据 {notes.TicketId.Value} 状态 {notes.TicketState}" +
               (notes.ConfirmedAction is null ? string.Empty : $"（已确认 {notes.ConfirmedAction}）");
         var recovery = notes.RecoveryNote is null ? string.Empty : $"，{notes.RecoveryNote}";
         var policy = state is ToolTaskHealthState.Escalated
@@ -368,7 +368,7 @@ public sealed class ToolTaskWatchdogMonitor : IToolTaskWatchdogMonitor {
 
     /// <summary>一次任务的升级上下文 — 开票据时的快照，供文本与通知带出票据/确认/恢复信息。</summary>
     private sealed record EscalationNotes(
-        string? TicketId, ToolTaskEscalationState TicketState, string? ConfirmedAction,
+        TicketId? TicketId, ToolTaskEscalationState TicketState, string? ConfirmedAction,
         ToolTaskRecoveryAction Action, string? RecoveryNote);
 
     /// <summary>通知链耗尽后保留的未送达记录 — 供步首投影兜底为 MustNotify 事件。</summary>

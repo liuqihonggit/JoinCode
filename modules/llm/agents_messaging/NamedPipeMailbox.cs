@@ -63,7 +63,7 @@ public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMess
             && targetPid != _transport.ProcessId) {
             await SendRemoteAsync(targetPid, message, ct).ConfigureAwait(false);
         } else if (_transport.Role == ProcessRole.Slave) {
-            await SendRemoteAsync(ProcessId.From(_transport.HostProcessId), message, ct).ConfigureAwait(false);
+            await SendRemoteAsync(_transport.HostProcessId, message, ct).ConfigureAwait(false);
         }
     }
 
@@ -120,7 +120,7 @@ public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMess
         if (message is null) return ValueTask.CompletedTask;
 
         var targetAgentId = message.ToAgentId;
-        TryAddAgentProcess(targetAgentId, ProcessId.From(frame.SourceProcessId));
+        TryAddAgentProcess(targetAgentId, frame.SourceProcessId);
         DeliverToAgent(targetAgentId, message);
 
         return ValueTask.CompletedTask;
@@ -158,7 +158,7 @@ public sealed partial class NamedPipeMailbox : StreamMailboxBase<CoordinatorMess
         try {
             var data = JsonSerializer.Serialize(message, MailboxJsonContext.Default.CoordinatorMessage);
             var bytes = Encoding.UTF8.GetBytes(data);
-            await _transport.SendAsync(targetPid.Value, bytes, ct).ConfigureAwait(false);
+            await _transport.SendAsync(targetPid, bytes, ct).ConfigureAwait(false);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogWarning(ex, "NamedPipeMailbox: remote send to {Target} failed", targetPid);
         }

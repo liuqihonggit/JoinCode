@@ -13,7 +13,7 @@ public sealed record CompressionReportOptions(
 
 public sealed record CompressionReport {
     /// <summary>获取报告标识。</summary>
-    public required string ReportId { get; init; }
+    public required ReportId ReportId { get; init; }
 
     /// <summary>获取原始 token 数。</summary>
     public required int OriginalTokenCount { get; init; }
@@ -66,7 +66,7 @@ public sealed record CompressionReport {
             : 0;
 
         return new CompressionReport {
-            ReportId = Guid.NewGuid().ToString("N"),
+            ReportId = ReportId.From(Guid.NewGuid().ToString("N")),
             OriginalTokenCount = options.OriginalTokenCount,
             CompressedTokenCount = options.CompressedTokenCount,
             CompressionRatio = ratio,
@@ -88,7 +88,7 @@ public sealed record CompressionReport {
         string errorMessage,
         CompressionRequest? request = null) {
         return new CompressionReport {
-            ReportId = Guid.NewGuid().ToString("N"),
+            ReportId = ReportId.From(Guid.NewGuid().ToString("N")),
             OriginalTokenCount = originalTokenCount,
             CompressedTokenCount = originalTokenCount,
             CompressionRatio = 1.0,

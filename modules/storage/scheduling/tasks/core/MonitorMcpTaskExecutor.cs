@@ -9,7 +9,7 @@ public sealed partial class MonitorMcpTaskExecutor : IMonitorMcpTaskExecutor, IA
     private readonly ILogger<MonitorMcpTaskExecutor>? _logger;
     private readonly ITelemetryService? _telemetryService;
     private readonly IClockService _clock;
-    private readonly ConcurrentDictionary<string, MonitorSession> _sessions = new();
+    private readonly ConcurrentDictionary<MonitorId, MonitorSession> _sessions = new();
     private int _monitorIdCounter;
     private int _disposed;
 
@@ -33,23 +33,23 @@ public sealed partial class MonitorMcpTaskExecutor : IMonitorMcpTaskExecutor, IA
     }
 
     /// <inheritdoc/>
-    public async Task<string> StartMonitoringAsync(McpMonitorConfig config, CancellationToken ct = default) {
+    public async Task<MonitorId> StartMonitoringAsync(McpMonitorConfig config, CancellationToken ct = default) {
         ArgumentNullException.ThrowIfNull(config);
 
-        var monitorId = $"monitor-{Interlocked.Increment(ref _monitorIdCounter):D4}";
+        var monitorId = MonitorId.From($"monitor-{Interlocked.Increment(ref _monitorIdCounter):D4}");
         var session = new MonitorSession(monitorId, config);
 
         _sessions[monitorId] = session;
 
 
-        _ = FireAndForgetTask<Unit>.Run(async ct => await RunMonitorLoopAsync(session, ct).ConfigureAwait(false), $"mcp-monitor-{monitorId}");
+        _ = FireAndForgetTask<Unit>.Run(async ct => await RunMonitorLoopAsync(session, ct).ConfigureAwait(false), $"mcp-monitor-{monitorId.Value}");
 
         RecordMonitorMetrics("start", config.ServerName, true);
         return monitorId;
     }
 
     /// <inheritdoc/>
-    public async Task StopMonitoringAsync(string monitorId, CancellationToken ct = default) {
+    public async Task StopMonitoringAsync(MonitorId monitorId, CancellationToken ct = default) {
 
         if (_sessions.TryRemove(monitorId, out var session)) {
             await session.DisposeAsync().ConfigureAwait(false);

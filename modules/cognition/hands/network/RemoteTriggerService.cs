@@ -22,7 +22,7 @@ public sealed partial class RemoteTriggerService : ServiceEntity, IRemoteTrigger
     /// <param name="body">请求体 JSON，创建与更新动作时使用。</param>
     /// <param name="ct">可取消令牌。</param>
     /// <returns>包含状态码与响应体的触发器结果。</returns>
-    public async Task<TriggerResult> ExecuteAsync(TriggerAction action, string? triggerId = null, string? body = null, CancellationToken ct = default) {
+    public async Task<TriggerResult> ExecuteAsync(TriggerAction action, TriggerId? triggerId = null, string? body = null, CancellationToken ct = default) {
         var baseUrl = await GetApiBaseUrlAsync(ct).ConfigureAwait(false);
         if (string.IsNullOrEmpty(baseUrl)) {
             return new TriggerResult { Status = 401, Json = """{"error":"未配置 JCC API 端点，请设置 JCC_ENDPOINT 环境变量"}""" };
@@ -58,13 +58,13 @@ public sealed partial class RemoteTriggerService : ServiceEntity, IRemoteTrigger
         }
     }
 
-    private static (HttpMethod Method, string Url) BuildRequest(TriggerAction action, string baseUrl, string? triggerId) {
+    private static (HttpMethod Method, string Url) BuildRequest(TriggerAction action, string baseUrl, TriggerId? triggerId) {
         return action switch {
             TriggerAction.List => (HttpMethod.Get, $"{baseUrl}/v1/code/triggers"),
-            TriggerAction.Get => (HttpMethod.Get, $"{baseUrl}/v1/code/triggers/{triggerId}"),
+            TriggerAction.Get => (HttpMethod.Get, $"{baseUrl}/v1/code/triggers/{triggerId.GetValueOrDefault().Value}"),
             TriggerAction.Create => (HttpMethod.Post, $"{baseUrl}/v1/code/triggers"),
-            TriggerAction.Update => (HttpMethod.Post, $"{baseUrl}/v1/code/triggers/{triggerId}"),
-            TriggerAction.Run => (HttpMethod.Post, $"{baseUrl}/v1/code/triggers/{triggerId}/run"),
+            TriggerAction.Update => (HttpMethod.Post, $"{baseUrl}/v1/code/triggers/{triggerId.GetValueOrDefault().Value}"),
+            TriggerAction.Run => (HttpMethod.Post, $"{baseUrl}/v1/code/triggers/{triggerId.GetValueOrDefault().Value}/run"),
             _ => throw new ArgumentOutOfRangeException(nameof(action))
         };
     }

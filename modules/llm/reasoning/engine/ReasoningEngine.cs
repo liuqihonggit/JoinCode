@@ -138,7 +138,7 @@ public sealed class ReasoningEngine : IReasoningEngine {
     /// </summary>
     /// <param name="evidence">证据记录</param>
     /// <param name="claimId">目标假定节点标识</param>
-    public void AddEvidence(EvidenceRecord evidence, string claimId) {
+    public void AddEvidence(EvidenceRecord evidence, ClaimId claimId) {
         if (!CanAddEvidence(claimId)) return;
 
         var node = new DagNode<ReasoningPayload> { Id = evidence.Id, Payload = BuildEvidencePayload(evidence) };
@@ -161,22 +161,22 @@ public sealed class ReasoningEngine : IReasoningEngine {
         _bayesianUpdater.UpdateFromEvidence(evidence);
     }
 
-    private bool CanAddEvidence(string claimId) {
+    private bool CanAddEvidence(ClaimId claimId) {
         if (_options.IsNodeLimitReached(_dag.Nodes.Count)) {
             _logger.LogWarning("已达到节点数上限 ({MaxNodes})，无法添加更多证据", _options.MaxNodes);
             return false;
         }
 
-        if (!_dag.Nodes.ContainsKey(claimId)) {
-            _logger.LogWarning("目标假定不存在: {ClaimId}", claimId);
+        if (!_dag.Nodes.ContainsKey(claimId.Value)) {
+            _logger.LogWarning("目标假定不存在: {ClaimId}", claimId.Value);
             return false;
         }
 
         var existingEvidenceCount = _dag.Edges.Values
-            .Count(e => e.ToId == claimId && (e.Label == "SUPPORTS" || e.Label == "REFUTES"));
+            .Count(e => e.ToId == DagNodeId.From(claimId.Value) && (e.Label == "SUPPORTS" || e.Label == "REFUTES"));
         if (_options.IsEvidenceLimitReached(existingEvidenceCount)) {
             _logger.LogWarning("假定 {ClaimId} 已达到证据数上限 ({MaxEvidence})，无法添加更多证据",
-                claimId, _options.MaxEvidencePerClaim);
+                claimId.Value, _options.MaxEvidencePerClaim);
             return false;
         }
 
@@ -196,11 +196,11 @@ public sealed class ReasoningEngine : IReasoningEngine {
         Weight = evidence.Weight,
     };
 
-    private bool TryAddEvidenceEdge(EvidenceRecord evidence, string claimId) {
+    private bool TryAddEvidenceEdge(EvidenceRecord evidence, ClaimId claimId) {
         var edgeLabel = evidence.SubmittedBy == AgentRole.Defender ? "REFUTES" : "SUPPORTS";
         var edge = new DagEdge {
-            FromId = evidence.Id,
-            ToId = claimId,
+            FromId = DagNodeId.From(evidence.Id),
+            ToId = DagNodeId.From(claimId.Value),
             Label = edgeLabel,
             Weight = evidence.Weight * (int)evidence.TrustLevel / 100.0,
         };
@@ -208,7 +208,7 @@ public sealed class ReasoningEngine : IReasoningEngine {
         var edgeResult = _dag.AddEdge(edge);
         if (!edgeResult.Success) {
             _logger.LogWarning("添加证据边失败: {Error} (可能产生环)", edgeResult.ErrorMessage);
-            _dag.RemoveNode(evidence.Id);
+            _dag.RemoveNode(DagNodeId.From(evidence.Id));
             return false;
         }
 
@@ -220,7 +220,7 @@ public sealed class ReasoningEngine : IReasoningEngine {
     /// </summary>
     /// <param name="evidence">反证证据记录</param>
     /// <param name="claimId">目标假定节点标识</param>
-    public void AddCounterEvidence(EvidenceRecord evidence, string claimId) {
+    public void AddCounterEvidence(EvidenceRecord evidence, ClaimId claimId) {
         AddEvidence(evidence, claimId);
     }
 
@@ -282,7 +282,7 @@ public sealed class ReasoningEngine : IReasoningEngine {
         }
         var latestFragments = fromCone.ActiveFragmentIds.Take(3).ToList();
         foreach (var fragId in latestFragments) {
-            _coneOrchestrator.TryTransferFragment(fromRole, toRole, fragId, out _);
+            _coneOrchestrator.TryTransferFragment(fromRole, toRole, FragmentId.From(fragId), out _);
         }
     }
 
@@ -354,16 +354,16 @@ public sealed class ReasoningEngine : IReasoningEngine {
     /// <summary>
     /// 证据失效传播 — 降级指定节点，沿 DAG 反向传播到下游
     /// </summary>
-    public void PropagateEvidenceFailure(string evidenceId) {
-        if (!_dag.Nodes.TryGetValue(evidenceId, out var node)) return;
+    public void PropagateEvidenceFailure(EvidenceId evidenceId) {
+        if (!_dag.Nodes.TryGetValue(evidenceId.Value, out var node)) return;
 
         node.Payload.TrustLevel = TrustLevel.Unreliable;
         node.Payload.State = DataState.Rejected;
         node.Version++;
 
-        var affected = _dag.GetAffectedSubgraph(evidenceId);
+        var affected = _dag.GetAffectedSubgraph(DagNodeId.From(evidenceId.Value));
         foreach (var affectedNode in affected) {
-            if (affectedNode.Id == evidenceId) continue;
+            if (affectedNode.Id == evidenceId.Value) continue;
             if (affectedNode.Payload.Type == ReasoningNodeType.Verdict) {
                 affectedNode.Payload.State = DataState.PendingEvidence;
                 affectedNode.Payload.Confidence = _options.DowngradedConfidence;
@@ -379,7 +379,7 @@ public sealed class ReasoningEngine : IReasoningEngine {
     /// 增量重算 — 只重算受影响的子图
     /// </summary>
     public IReadOnlyList<ReasoningPayload> IncrementalRecompute(NodeId changedNodeId) {
-        var affected = _dag.GetAffectedSubgraph(changedNodeId.Value);
+        var affected = _dag.GetAffectedSubgraph(DagNodeId.From(changedNodeId.Value));
         return affected.Select(n => n.Payload).ToList();
     }
 
@@ -393,7 +393,7 @@ public sealed class ReasoningEngine : IReasoningEngine {
     /// <summary>
     /// 展开指定角色的指定片段
     /// </summary>
-    public ObservationFragment? ExpandFragment(AgentRole role, string fragmentId, string triggerCondition) {
+    public ObservationFragment? ExpandFragment(AgentRole role, FragmentId fragmentId, string triggerCondition) {
         var cone = _coneOrchestrator.GetRole(role);
         return cone is not null && cone.TryExpandFragment(fragmentId, triggerCondition, out var fragment) ? fragment : null;
     }
@@ -413,13 +413,13 @@ public sealed class ReasoningEngine : IReasoningEngine {
 
         foreach (var evidence in action.Evidence) {
             foreach (var claimId in action.AffectedClaimIds) {
-                AddEvidence(evidence, claimId);
+                AddEvidence(evidence, ClaimId.From(claimId));
             }
         }
 
         foreach (var counter in action.CounterEvidence) {
             foreach (var claimId in action.AffectedClaimIds) {
-                AddCounterEvidence(counter, claimId);
+                AddCounterEvidence(counter, ClaimId.From(claimId));
             }
         }
 
@@ -430,7 +430,7 @@ public sealed class ReasoningEngine : IReasoningEngine {
 
     internal void ApplyVerdicts(IReadOnlyList<Verdict> verdicts) {
         foreach (var verdict in verdicts) {
-            if (!_dag.Nodes.TryGetValue(verdict.ClaimId, out var claimNode)) continue;
+            if (!_dag.Nodes.TryGetValue(verdict.ClaimId.Value, out var claimNode)) continue;
 
             var verdictPayload = new ReasoningPayload {
                 Id = Guid.NewGuid().ToString("N"),
@@ -445,8 +445,8 @@ public sealed class ReasoningEngine : IReasoningEngine {
             _dag.AddNode(verdictNode);
 
             var edge = new DagEdge {
-                FromId = verdict.ClaimId,
-                ToId = verdictPayload.Id,
+                FromId = DagNodeId.From(verdict.ClaimId.Value),
+                ToId = DagNodeId.From(verdictPayload.Id),
                 Label = "DECIDES",
                 Weight = _options.VerdictEdgeWeight,
             };
@@ -540,7 +540,7 @@ public sealed class ReasoningEngine : IReasoningEngine {
     public void Reset() {
         var nodeIds = _dag.Nodes.Keys.ToList();
         foreach (var id in nodeIds) {
-            _dag.RemoveNode(id);
+            _dag.RemoveNode(DagNodeId.From(id));
         }
 
         _budget.Reset(_options.MaxAdversarialRounds, _options.MaxTokens);

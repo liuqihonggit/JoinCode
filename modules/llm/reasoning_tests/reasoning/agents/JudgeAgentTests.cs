@@ -54,7 +54,7 @@ public sealed class JudgeAgentTests {
         var action = await agent.ReasonAsync(context, CancellationToken.None);
 
         Assert.Single(action.Verdicts);
-        Assert.Equal(item.Id, action.Verdicts[0].ClaimId);
+        Assert.Equal(item.Id, action.Verdicts[0].ClaimId.Value);
         Assert.Equal(VerdictDecision.Accept, action.Verdicts[0].Decision);
     }
 
@@ -118,7 +118,7 @@ public sealed class JudgeAgentTests {
         var action = await agent.ReasonAsync(context, CancellationToken.None);
 
         Assert.Single(action.Verdicts);
-        Assert.Equal(item.Id, action.Verdicts[0].ClaimId);
+        Assert.Equal(item.Id, action.Verdicts[0].ClaimId.Value);
         Assert.Equal(VerdictDecision.Accept, action.Verdicts[0].Decision);
         Assert.Equal("证据充分", action.Verdicts[0].Reason);
         Assert.Equal(90, action.Verdicts[0].Confidence);
@@ -168,7 +168,7 @@ public sealed class JudgeAgentTests {
         var action = await agent.ReasonAsync(context, CancellationToken.None);
 
         Assert.Single(action.Verdicts);
-        Assert.Equal(string.Empty, action.Verdicts[0].ClaimId);
+        Assert.Equal(string.Empty, action.Verdicts[0].ClaimId.Value);
         Assert.Equal(VerdictDecision.Pending, action.Verdicts[0].Decision);
         Assert.Equal(string.Empty, action.Verdicts[0].Reason);
         Assert.Equal(50, action.Verdicts[0].Confidence);
@@ -213,8 +213,8 @@ public sealed class JudgeAgentTests {
                 },
             });
             dag.AddEdge(new DagEdge {
-                FromId = ev.Id,
-                ToId = items[0].Id,
+                FromId = DagNodeId.From(ev.Id),
+                ToId = DagNodeId.From(items[0].Id),
                 Label = "SUPPORTS",
                 Weight = ev.Weight,
             });
@@ -232,8 +232,8 @@ public sealed class JudgeAgentTests {
                 },
             });
             dag.AddEdge(new DagEdge {
-                FromId = ev.Id,
-                ToId = items[0].Id,
+                FromId = DagNodeId.From(ev.Id),
+                ToId = DagNodeId.From(items[0].Id),
                 Label = "REFUTES",
                 Weight = ev.Weight,
             });
@@ -274,7 +274,7 @@ public sealed class JudgeAgentTests {
         var verdicts = agent.ParseVerdictsFromLlmResponse(json, pending);
 
         Assert.Single(verdicts);
-        Assert.Equal("c1", verdicts[0].ClaimId);
+        Assert.Equal("c1", verdicts[0].ClaimId.Value);
         Assert.Equal(VerdictDecision.Accept, verdicts[0].Decision);
         Assert.Equal("证据充分", verdicts[0].Reason);
         Assert.Equal(90, verdicts[0].Confidence);
@@ -289,7 +289,7 @@ public sealed class JudgeAgentTests {
         var verdicts = agent.ParseVerdictsFromLlmResponse(json, pending);
 
         Assert.Single(verdicts);
-        Assert.Equal(string.Empty, verdicts[0].ClaimId);
+        Assert.Equal(string.Empty, verdicts[0].ClaimId.Value);
         Assert.Equal(VerdictDecision.Pending, verdicts[0].Decision);
         Assert.Equal(string.Empty, verdicts[0].Reason);
         Assert.Equal(50, verdicts[0].Confidence);
@@ -326,9 +326,9 @@ public sealed class JudgeAgentTests {
         var verdicts = agent.ParseVerdictsFromLlmResponse(json, pending);
 
         Assert.Equal(2, verdicts.Count);
-        Assert.Equal("c1", verdicts[0].ClaimId);
+        Assert.Equal("c1", verdicts[0].ClaimId.Value);
         Assert.Equal(VerdictDecision.Accept, verdicts[0].Decision);
-        Assert.Equal("c2", verdicts[1].ClaimId);
+        Assert.Equal("c2", verdicts[1].ClaimId.Value);
         Assert.Equal(VerdictDecision.Reject, verdicts[1].Decision);
     }
 
@@ -361,7 +361,7 @@ public sealed class JudgeAgentTests {
 
         Assert.NotNull(verdict);
         Assert.Equal(VerdictDecision.Accept, verdict!.Decision);
-        Assert.Equal("c1", verdict.ClaimId);
+        Assert.Equal("c1", verdict.ClaimId.Value);
     }
 
     [Fact]

@@ -111,7 +111,7 @@ public sealed partial class AgentToolHandlers {
                 .Build();
         }
 
-        var currentAgentId = _subAgentContextAccessor.Current?.AgentId.Value ?? "unknown";
+        var currentAgentId = _subAgentContextAccessor.Current?.AgentId ?? AgentId.From("unknown");
         var sentCount = 0;
 
         foreach (var team in teams) {

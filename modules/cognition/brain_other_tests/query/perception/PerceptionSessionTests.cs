@@ -21,7 +21,7 @@ public sealed class PerceptionSessionTests {
         var source = new StubPerceptionSource {
             Result = new PerceptionSourceResult {
                 Handles = [new PerceptionHandle {
-                    HandleId = "tooltask-1a2b3c4d",
+                    HandleId = HandleId.From("tooltask-1a2b3c4d"),
                     Kind = PerceptionSourceKind.Background,
                     Subject = "等 CI PR#738",
                     ElapsedText = "12m34s",
@@ -43,7 +43,7 @@ public sealed class PerceptionSessionTests {
         var source = new StubPerceptionSource {
             Result = new PerceptionSourceResult {
                 Handles = [new PerceptionHandle {
-                    HandleId = "PID 4242",
+                    HandleId = HandleId.From("PID 4242"),
                     Kind = PerceptionSourceKind.Background,
                     Subject = "dotnet build",
                     ElapsedText = "30s",

@@ -8,14 +8,14 @@ internal sealed class DaemonPerceptionSource : IPerceptionSource {
     private static readonly HttpClient s_http = new() { Timeout = Timeout.InfiniteTimeSpan };
     private readonly string? _baseUrl;
     private readonly bool _available;
-    private readonly string _sessionId;
+    private readonly SessionId _sessionId;
     private long _cursor;
 
     /// <summary>构造。</summary>
     /// <param name="baseUrl">daemon 基地址（不可用时为 null）。</param>
     /// <param name="available">daemon 是否可用。</param>
     /// <param name="sessionId">会话 ID。</param>
-    public DaemonPerceptionSource(string? baseUrl, bool available, string sessionId) {
+    public DaemonPerceptionSource(string? baseUrl, bool available, SessionId sessionId) {
         _baseUrl = baseUrl;
         _available = available;
         _sessionId = sessionId;
@@ -37,10 +37,10 @@ internal sealed class DaemonPerceptionSource : IPerceptionSource {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(timeout);
         try {
-            var url = $"{_baseUrl}{PerceptionDaemonRoutes.Snapshot}?session_id={Uri.EscapeDataString(_sessionId)}&since={_cursor}";
+            var url = $"{_baseUrl}{PerceptionDaemonRoutes.Snapshot}?session_id={Uri.EscapeDataString(_sessionId.Value)}&since={_cursor}";
             using var response = await s_http.GetAsync(url, timeoutCts.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) {
-                Diag.WriteLine($"[PERCEPTION-DAEMON] snapshot HTTP {(int)response.StatusCode} session={_sessionId}");
+                Diag.WriteLine($"[PERCEPTION-DAEMON] snapshot HTTP {(int)response.StatusCode} session={_sessionId.Value}");
                 return PerceptionSourceResult.UnavailableResult;
             }
 
@@ -58,7 +58,7 @@ internal sealed class DaemonPerceptionSource : IPerceptionSource {
                 Evaluations = snapshot.Evaluations.Select(ToEvaluation).ToList(),
             };
         } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
-            Diag.WriteLine($"[PERCEPTION-DAEMON] snapshot timeout ({timeout.TotalMilliseconds}ms) session={_sessionId}");
+            Diag.WriteLine($"[PERCEPTION-DAEMON] snapshot timeout ({timeout.TotalMilliseconds}ms) session={_sessionId.Value}");
             return PerceptionSourceResult.UnavailableResult;
         } catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException) {
             Diag.WriteLine($"[PERCEPTION-DAEMON] snapshot failed: {ex.GetType().Name}: {ex.Message}");

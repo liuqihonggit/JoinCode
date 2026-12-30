@@ -104,7 +104,7 @@ public static class SwarmDagValidator {
     private static void ValidateDependencies(
         List<BeeNodeSpec> nodes, Dictionary<string, BeeNodeSpec> byId, SwarmDagValidationResult result) {
         var edges = nodes
-            .SelectMany(n => n.DependsOn.Select(dep => (NodeId: n.Id, Dependency: dep)))
+            .SelectMany(n => n.DependsOn.Select(dep => (NodeId: BeeNodeId.From(n.Id), Dependency: BeeNodeId.From(dep))))
             .ToList();
         foreach (var (nodeId, dep) in edges)
             ValidateDependencyEdge(nodeId, dep, byId, result);
@@ -117,16 +117,16 @@ public static class SwarmDagValidator {
     }
 
     private static void ValidateDependencyEdge(
-        string nodeId, string dep, Dictionary<string, BeeNodeSpec> byId, SwarmDagValidationResult result) {
-        if (string.IsNullOrWhiteSpace(dep)) {
+        BeeNodeId nodeId, BeeNodeId dep, Dictionary<string, BeeNodeSpec> byId, SwarmDagValidationResult result) {
+        if (dep.IsEmpty) {
             result.Errors.Add(new("empty_dependency", $"节点 '{nodeId}' 含空 depends_on"));
             return;
         }
-        if (string.Equals(dep, nodeId, StringComparison.Ordinal)) {
+        if (dep == nodeId) {
             result.Errors.Add(new("self_dependency", $"节点 '{nodeId}' 不能依赖自身"));
             return;
         }
-        if (!byId.ContainsKey(dep))
+        if (!byId.ContainsKey(dep.Value))
             result.Errors.Add(new("missing_dependency", $"节点 '{nodeId}' 依赖不存在的节点 '{dep}'"));
     }
 
@@ -207,13 +207,13 @@ public static class SwarmDagValidator {
 
     /// <summary>两节点是否在同一依赖链上（任一方可达另一方）。</summary>
     private static bool AreConnected(BeeNodeSpec a, BeeNodeSpec b, Dictionary<string, BeeNodeSpec> byId) =>
-        Reaches(a, b.Id, byId) || Reaches(b, a.Id, byId);
+        Reaches(a, BeeNodeId.From(b.Id), byId) || Reaches(b, BeeNodeId.From(a.Id), byId);
 
-    private static bool Reaches(BeeNodeSpec from, string targetId, Dictionary<string, BeeNodeSpec> byId) {
+    private static bool Reaches(BeeNodeSpec from, BeeNodeId targetId, Dictionary<string, BeeNodeSpec> byId) {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var frontier = new HashSet<string>(from.DependsOn, StringComparer.Ordinal);
         while (frontier.Count > 0) {
-            if (frontier.Contains(targetId))
+            if (frontier.Contains(targetId.Value))
                 return true;
             seen.UnionWith(frontier);
             frontier = frontier

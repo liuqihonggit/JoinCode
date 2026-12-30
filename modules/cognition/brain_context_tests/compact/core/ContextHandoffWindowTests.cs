@@ -52,7 +52,7 @@ public sealed class ContextHandoffWindowTests {
             .Returns(Task.CompletedTask);
         var archive = new Mock<IContextArchiveService>();
         archive.Setup(a => a.SaveFoldArchiveAsync(It.IsAny<SessionId>(), It.IsAny<IReadOnlyList<ApiMessage>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync("fold-p2-001");
+            .ReturnsAsync(FoldId.From("fold-p2-001"));
         var fs = CreateFileSystem();
         var options = TestOptions(recentMessages: 2);
         await using var switcher = CreateSwitcher(options);
@@ -65,7 +65,7 @@ public sealed class ContextHandoffWindowTests {
         outcome.WindowSwitched.Should().BeTrue();
         outcome.FallbackToLegacy.Should().BeFalse();
         outcome.State.Should().Be(ContextHandoffState.ActiveWithArchive);
-        outcome.ArchiveId.Should().Be("fold-p2-001");
+        outcome.ArchiveId.Should().Be(ArchiveId.From("fold-p2-001"));
         outcome.MessagesRemoved.Should().Be(3);
         outcome.MessagesPreserved.Should().Be(4);
         outcome.CheckpointDocument.Should().Be(ValidDocument);
@@ -107,7 +107,7 @@ public sealed class ContextHandoffWindowTests {
         var chat = CreateChatWithDoc();
         var archive = new Mock<IContextArchiveService>();
         archive.Setup(a => a.SaveFoldArchiveAsync(It.IsAny<SessionId>(), It.IsAny<IReadOnlyList<ApiMessage>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => null!);
+            .ReturnsAsync(FoldId.Empty);
         var fs = CreateFileSystem();
         var options = TestOptions(recentMessages: 2);
         await using var switcher = CreateSwitcher(options);
@@ -135,8 +135,8 @@ public sealed class ContextHandoffWindowTests {
             .ReturnsAsync(new ContextHandoffOutcome {
                 State = ContextHandoffState.ActiveWithArchive,
                 WindowSwitched = true,
-                HandoffId = "h-001",
-                ArchiveId = "fold-p2-001",
+                HandoffId = HandoffId.From("h-001"),
+                ArchiveId = ArchiveId.From("fold-p2-001"),
                 CheckpointTokens = 42,
                 CheckpointDocument = ValidDocument,
                 PostCompactTokens = 120,
@@ -197,7 +197,7 @@ public sealed class ContextHandoffWindowTests {
     private static Mock<IContextArchiveService> CreateArchive(string foldId) {
         var archive = new Mock<IContextArchiveService>();
         archive.Setup(a => a.SaveFoldArchiveAsync(It.IsAny<SessionId>(), It.IsAny<IReadOnlyList<ApiMessage>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(foldId);
+            .ReturnsAsync(FoldId.From(foldId));
         return archive;
     }
 

@@ -43,9 +43,9 @@ public sealed partial class FileContextMapIndexStore : ServiceEntity, IContextMa
 
         // 先写全部节点，再写索引，避免索引指向不存在的节点。
         foreach (var node in nodes.Append(root)) {
-            if (!IsSafeNodeId(node.NodeId))
-                throw new InvalidOperationException($"非法 map 节点 id: {node.NodeId}");
-            var nodePath = Path.Combine(dir, node.NodeId + ".json");
+            if (!IsSafeNodeId(node.NodeId.Value))
+                throw new InvalidOperationException($"非法 map 节点 id: {node.NodeId.Value}");
+            var nodePath = Path.Combine(dir, node.NodeId.Value + ".json");
             var nodeJson = JsonSerializer.Serialize(node, ContextMapStoreJsonContext.Default.ContextMapNode);
             await _fileSystem.WriteAllTextAsync(nodePath, nodeJson, cancellationToken).ConfigureAwait(false);
         }
@@ -53,10 +53,10 @@ public sealed partial class FileContextMapIndexStore : ServiceEntity, IContextMa
         var now = DateTimeOffset.UtcNow.ToString("O");
         var existing = await GetSessionIndexAsync(sessionId, cancellationToken).ConfigureAwait(false);
         var index = new ContextMapSessionIndex {
-            SessionId = sessionId.Value,
+            SessionId = sessionId,
             CreatedAt = existing?.CreatedAt ?? now,
             UpdatedAt = now,
-            RootMapId = root.NodeId,
+            RootMapId = RootMapId.From(root.NodeId.Value),
             ArchivedCount = root.RangeEnd,
             Nodes = BuildEntries(root, nodes),
         };
@@ -65,13 +65,13 @@ public sealed partial class FileContextMapIndexStore : ServiceEntity, IContextMa
         await _fileSystem.WriteAllTextAsync(indexPath, json, cancellationToken).ConfigureAwait(false);
 
         await UpsertGlobalSessionAsync(new ContextMapSessionEntry {
-            SessionId = sessionId.Value,
+            SessionId = sessionId,
             Title = sessionId.Value,
             LastActiveAt = now,
-            RootMapId = root.NodeId,
+            RootMapId = RootMapId.From(root.NodeId.Value),
         }, cancellationToken).ConfigureAwait(false);
         _logger?.LogInformation("[CTX-MAP] index saved session={SessionId} root={RootMapId} nodes={Nodes}",
-            sessionId.Value, root.NodeId, nodes.Count);
+            sessionId.Value, root.NodeId.Value, nodes.Count);
     }
 
     /// <inheritdoc />
@@ -88,15 +88,15 @@ public sealed partial class FileContextMapIndexStore : ServiceEntity, IContextMa
     }
 
     /// <inheritdoc />
-    public async Task<ContextMapNode?> GetNodeAsync(SessionId sessionId, string nodeId, CancellationToken cancellationToken = default) {
-        if (!IsSafeNodeId(nodeId)) return null;
+    public async Task<ContextMapNode?> GetNodeAsync(SessionId sessionId, ContextNodeId nodeId, CancellationToken cancellationToken = default) {
+        if (!IsSafeNodeId(nodeId.Value)) return null;
         try {
-            var path = Path.Combine(SessionDirectory(sessionId), nodeId + ".json");
+            var path = Path.Combine(SessionDirectory(sessionId), nodeId.Value + ".json");
             if (!_fileSystem.FileExists(path)) return null;
             var json = await _fileSystem.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
             return JsonSerializer.Deserialize(json, ContextMapStoreJsonContext.Default.ContextMapNode);
         } catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException) {
-            _logger?.LogWarning(ex, "[CTX-MAP] 读取 map 节点失败 session={SessionId} node={NodeId}", sessionId.Value, nodeId);
+            _logger?.LogWarning(ex, "[CTX-MAP] 读取 map 节点失败 session={SessionId} node={NodeId}", sessionId.Value, nodeId.Value);
             return null;
         }
     }
@@ -130,7 +130,7 @@ public sealed partial class FileContextMapIndexStore : ServiceEntity, IContextMa
 
     private async Task UpsertGlobalSessionAsync(ContextMapSessionEntry entry, CancellationToken cancellationToken) {
         var index = await ReadGlobalIndexAsync(cancellationToken).ConfigureAwait(false);
-        index.Sessions.RemoveAll(s => string.Equals(s.SessionId, entry.SessionId, StringComparison.Ordinal));
+        index.Sessions.RemoveAll(s => string.Equals(s.SessionId.Value, entry.SessionId.Value, StringComparison.Ordinal));
         index.Sessions.Add(entry);
         index.Sessions = index.Sessions.OrderByDescending(static s => s.LastActiveAt, StringComparer.Ordinal).ToList();
         _fileSystem.CreateDirectory(_baseDir);

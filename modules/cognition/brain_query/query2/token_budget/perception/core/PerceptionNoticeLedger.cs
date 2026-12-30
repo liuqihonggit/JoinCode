@@ -16,7 +16,7 @@ internal sealed class PerceptionNoticeLedger {
         public bool Warned { get; set; }
     }
 
-    private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
+    private readonly Dictionary<HandleId, Entry> _entries = new();
 
     /// <summary>
     /// 判断一个运行中句柄本轮是否需要提示。
@@ -68,7 +68,7 @@ internal sealed class PerceptionNoticeLedger {
     /// </summary>
     /// <param name="handles">当前运行中句柄。</param>
     public void RetainOnly(IEnumerable<PerceptionHandle> handles) {
-        var alive = new HashSet<string>(handles.Select(handle => handle.HandleId), StringComparer.Ordinal);
+        var alive = new HashSet<HandleId>(handles.Select(handle => handle.HandleId));
         foreach (var key in _entries.Keys.Where(key => !alive.Contains(key)).ToList()) {
             _entries.Remove(key);
         }

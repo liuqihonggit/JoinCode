@@ -109,7 +109,7 @@ public class BridgeConfig {
     public bool Sandbox { get; set; }
 
     /// <summary>Bridge 实例 UUID — 对齐 TS 端 bridgeId</summary>
-    public string BridgeId { get; set; } = Guid.NewGuid().ToString();
+    public BridgeId BridgeId { get; set; } = BridgeId.From(Guid.NewGuid().ToString());
 
     /// <summary>Worker 类型元数据 — 对齐 TS 端 workerType</summary>
     public string WorkerType { get; set; } = ChatCommandName.Bridge.ToValue();

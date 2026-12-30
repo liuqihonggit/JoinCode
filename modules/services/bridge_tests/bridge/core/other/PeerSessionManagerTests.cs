@@ -16,8 +16,8 @@ public sealed class PeerSessionManagerTests : IAsyncDisposable {
     public async Task CreatePeerSessionAsync_ShouldCreateSession_WithConnectingStatus() {
         // Arrange
         await using var sut = CreateSut();
-        var localPeerId = "peer-local-001";
-        var remotePeerId = "peer-remote-001";
+        var localPeerId = PeerId.From("peer-local-001");
+        var remotePeerId = PeerId.From("peer-remote-001");
 
         // Act
         var session = await sut.CreatePeerSessionAsync(localPeerId, remotePeerId).ConfigureAwait(true);
@@ -35,7 +35,7 @@ public sealed class PeerSessionManagerTests : IAsyncDisposable {
     public async Task MarkConnectedAsync_ShouldUpdateStatus_ToConnected() {
         // Arrange
         await using var sut = CreateSut();
-        var session = await sut.CreatePeerSessionAsync("local-002", "remote-002").ConfigureAwait(true);
+        var session = await sut.CreatePeerSessionAsync(PeerId.From("local-002"), PeerId.From("remote-002")).ConfigureAwait(true);
 
         // Act
         await sut.MarkConnectedAsync(session.SessionId).ConfigureAwait(true);
@@ -50,7 +50,7 @@ public sealed class PeerSessionManagerTests : IAsyncDisposable {
     public async Task ClosePeerSessionAsync_ShouldUpdateStatus_ToDisconnected() {
         // Arrange
         await using var sut = CreateSut();
-        var session = await sut.CreatePeerSessionAsync("local-003", "remote-003").ConfigureAwait(true);
+        var session = await sut.CreatePeerSessionAsync(PeerId.From("local-003"), PeerId.From("remote-003")).ConfigureAwait(true);
         await sut.MarkConnectedAsync(session.SessionId).ConfigureAwait(true);
 
         // Act
@@ -66,7 +66,7 @@ public sealed class PeerSessionManagerTests : IAsyncDisposable {
     public async Task GetPeerSession_ShouldReturnSession_WhenExists() {
         // Arrange
         await using var sut = CreateSut();
-        var session = await sut.CreatePeerSessionAsync("local-004", "remote-004").ConfigureAwait(true);
+        var session = await sut.CreatePeerSessionAsync(PeerId.From("local-004"), PeerId.From("remote-004")).ConfigureAwait(true);
 
         // Act
         var result = sut.GetPeerSession(session.SessionId);
@@ -92,8 +92,8 @@ public sealed class PeerSessionManagerTests : IAsyncDisposable {
     public async Task GetActivePeerSessions_ShouldReturnOnlyConnectedSessions() {
         // Arrange
         await using var sut = CreateSut();
-        var session1 = await sut.CreatePeerSessionAsync("local-005a", "remote-005a").ConfigureAwait(true);
-        var session2 = await sut.CreatePeerSessionAsync("local-005b", "remote-005b").ConfigureAwait(true);
+        var session1 = await sut.CreatePeerSessionAsync(PeerId.From("local-005a"), PeerId.From("remote-005a")).ConfigureAwait(true);
+        var session2 = await sut.CreatePeerSessionAsync(PeerId.From("local-005b"), PeerId.From("remote-005b")).ConfigureAwait(true);
 
         // 只将 session1 标记为 Connected
         await sut.MarkConnectedAsync(session1.SessionId).ConfigureAwait(true);
@@ -110,7 +110,7 @@ public sealed class PeerSessionManagerTests : IAsyncDisposable {
     public async Task PeerSessionConnected_ShouldFire_WhenMarkedConnected() {
         // Arrange
         await using var sut = CreateSut();
-        var session = await sut.CreatePeerSessionAsync("local-006", "remote-006").ConfigureAwait(true);
+        var session = await sut.CreatePeerSessionAsync(PeerId.From("local-006"), PeerId.From("remote-006")).ConfigureAwait(true);
 
         PeerSessionEventArgs? capturedArgs = null;
         sut.PeerSessionConnected += (_, args) => capturedArgs = args;
@@ -128,7 +128,7 @@ public sealed class PeerSessionManagerTests : IAsyncDisposable {
     public async Task PeerSessionDisconnected_ShouldFire_WhenClosed() {
         // Arrange
         await using var sut = CreateSut();
-        var session = await sut.CreatePeerSessionAsync("local-007", "remote-007").ConfigureAwait(true);
+        var session = await sut.CreatePeerSessionAsync(PeerId.From("local-007"), PeerId.From("remote-007")).ConfigureAwait(true);
         await sut.MarkConnectedAsync(session.SessionId).ConfigureAwait(true);
 
         PeerSessionEventArgs? capturedArgs = null;
@@ -147,7 +147,7 @@ public sealed class PeerSessionManagerTests : IAsyncDisposable {
     public async Task MarkConnectedAsync_OnAlreadyConnected_ShouldBeIdempotent_NoDuplicateEvent() {
         // Arrange
         await using var sut = CreateSut();
-        var session = await sut.CreatePeerSessionAsync("local-008", "remote-008").ConfigureAwait(true);
+        var session = await sut.CreatePeerSessionAsync(PeerId.From("local-008"), PeerId.From("remote-008")).ConfigureAwait(true);
         await sut.MarkConnectedAsync(session.SessionId).ConfigureAwait(true);
 
         var eventCount = 0;
@@ -169,11 +169,11 @@ public sealed class PeerSessionRouterTests {
         var router = new PeerSessionRouter();
 
         // Act
-        router.RegisterRoute("peer-001", "ws://localhost:8080/peer-001");
+        router.RegisterRoute(PeerId.From("peer-001"), "ws://localhost:8080/peer-001");
 
         // Assert
-        router.HasRoute("peer-001").Should().BeTrue();
-        router.GetRoute("peer-001").Should().Be("ws://localhost:8080/peer-001");
+        router.HasRoute(PeerId.From("peer-001")).Should().BeTrue();
+        router.GetRoute(PeerId.From("peer-001")).Should().Be("ws://localhost:8080/peer-001");
         router.RouteCount.Should().Be(1);
     }
 
@@ -181,14 +181,14 @@ public sealed class PeerSessionRouterTests {
     public void UnregisterRoute_ShouldRemoveRoute() {
         // Arrange
         var router = new PeerSessionRouter();
-        router.RegisterRoute("peer-002", "ws://localhost:8080/peer-002");
+        router.RegisterRoute(PeerId.From("peer-002"), "ws://localhost:8080/peer-002");
 
         // Act
-        router.UnregisterRoute("peer-002");
+        router.UnregisterRoute(PeerId.From("peer-002"));
 
         // Assert
-        router.HasRoute("peer-002").Should().BeFalse();
-        router.GetRoute("peer-002").Should().BeNull();
+        router.HasRoute(PeerId.From("peer-002")).Should().BeFalse();
+        router.GetRoute(PeerId.From("peer-002")).Should().BeNull();
         router.RouteCount.Should().Be(0);
     }
 
@@ -198,7 +198,7 @@ public sealed class PeerSessionRouterTests {
         var router = new PeerSessionRouter();
 
         // Act
-        var route = router.GetRoute("non-existent");
+        var route = router.GetRoute(PeerId.From("non-existent"));
 
         // Assert
         route.Should().BeNull();
@@ -208,23 +208,23 @@ public sealed class PeerSessionRouterTests {
     public void GetAllPeerIds_ShouldReturnAllRegisteredPeerIds() {
         // Arrange
         var router = new PeerSessionRouter();
-        router.RegisterRoute("peer-003a", "ws://localhost:8080/a");
-        router.RegisterRoute("peer-003b", "ws://localhost:8080/b");
+        router.RegisterRoute(PeerId.From("peer-003a"), "ws://localhost:8080/a");
+        router.RegisterRoute(PeerId.From("peer-003b"), "ws://localhost:8080/b");
 
         // Act
         var peerIds = router.GetAllPeerIds();
 
         // Assert
         peerIds.Should().HaveCount(2);
-        peerIds.Should().Contain(["peer-003a", "peer-003b"]);
+        peerIds.Should().Contain([PeerId.From("peer-003a"), PeerId.From("peer-003b")]);
     }
 
     [Fact]
     public void Clear_ShouldRemoveAllRoutes() {
         // Arrange
         var router = new PeerSessionRouter();
-        router.RegisterRoute("peer-004a", "ws://localhost:8080/a");
-        router.RegisterRoute("peer-004b", "ws://localhost:8080/b");
+        router.RegisterRoute(PeerId.From("peer-004a"), "ws://localhost:8080/a");
+        router.RegisterRoute(PeerId.From("peer-004b"), "ws://localhost:8080/b");
 
         // Act
         router.Clear();
@@ -237,13 +237,13 @@ public sealed class PeerSessionRouterTests {
     public void RegisterRoute_ShouldUpdateExistingRoute() {
         // Arrange
         var router = new PeerSessionRouter();
-        router.RegisterRoute("peer-005", "ws://localhost:8080/old");
+        router.RegisterRoute(PeerId.From("peer-005"), "ws://localhost:8080/old");
 
         // Act
-        router.RegisterRoute("peer-005", "ws://localhost:8080/new");
+        router.RegisterRoute(PeerId.From("peer-005"), "ws://localhost:8080/new");
 
         // Assert
-        router.GetRoute("peer-005").Should().Be("ws://localhost:8080/new");
+        router.GetRoute(PeerId.From("peer-005")).Should().Be("ws://localhost:8080/new");
         router.RouteCount.Should().Be(1);
     }
 }

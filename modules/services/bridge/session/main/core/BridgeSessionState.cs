@@ -21,7 +21,7 @@ internal sealed record BridgeSessionState {
     public string? WorktreePath { get; init; }
 
     /// <summary>兼容 ID（可选）</summary>
-    public string? CompatId { get; init; }
+    public CompatId? CompatId { get; init; }
 
     /// <summary>是否已超时</summary>
     public bool IsTimedOut { get; init; }

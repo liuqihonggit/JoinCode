@@ -24,7 +24,7 @@ public sealed partial class ContextArchiveService : ServiceEntity, JoinCode.Abst
     }
 
     /// <inheritdoc />
-    public async Task<string> SaveFoldArchiveAsync(
+    public async Task<FoldId> SaveFoldArchiveAsync(
         SessionId sessionId,
         IReadOnlyList<JoinCode.Abstractions.LLM.Chat.ApiMessage> foldableMessages,
         string summary,
@@ -36,7 +36,7 @@ public sealed partial class ContextArchiveService : ServiceEntity, JoinCode.Abst
         var filepath = Path.Combine(dir, foldId + ".json");
 
         var archive = new FoldArchiveJson {
-            FoldId = foldId,
+            FoldId = FoldId.From(foldId),
             Timestamp = DateTimeOffset.UtcNow,
             MessageCount = foldableMessages.Count,
             Summary = summary,
@@ -58,7 +58,7 @@ public sealed partial class ContextArchiveService : ServiceEntity, JoinCode.Abst
 
         _logger?.LogDebug("Saved fold archive {FoldId} with {Count} messages to {Filepath}", foldId, foldableMessages.Count, filepath);
 
-        return foldId;
+        return FoldId.From(foldId);
     }
 
     /// <inheritdoc />
@@ -95,9 +95,9 @@ public sealed partial class ContextArchiveService : ServiceEntity, JoinCode.Abst
     /// <inheritdoc />
     public async Task<string?> ReadArchiveAsync(
         SessionId sessionId,
-        string foldId,
+        FoldId foldId,
         CancellationToken cancellationToken = default) {
-        var filepath = Path.Combine(_baseDir, sessionId.Value, foldId + ".json");
+        var filepath = Path.Combine(_baseDir, sessionId.Value, foldId.Value + ".json");
         if (!_fs.FileExists(filepath)) {
             return null;
         }
@@ -152,7 +152,7 @@ public sealed partial class ContextArchiveService : ServiceEntity, JoinCode.Abst
 /// <summary>折叠存档 JSON DTO</summary>
 internal sealed class FoldArchiveJson {
     /// <summary>获取或设置存档唯一标识。</summary>
-    public string FoldId { get; set; } = string.Empty;
+    public FoldId FoldId { get; set; }
     /// <summary>获取或设置存档时间。</summary>
     public DateTimeOffset Timestamp { get; set; }
     /// <summary>获取或设置被折叠的消息数。</summary>

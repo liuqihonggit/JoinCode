@@ -153,7 +153,7 @@ public sealed class DagNodeSummarizerTests {
         compressor.Setup(x => x.CanCompress(It.IsAny<string>(), ContentType.Text)).Returns(true);
         compressor.Setup(x => x.CompressAsync(It.IsAny<string>(), ContentType.Text, It.IsAny<CompressionOptions>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CompressionResult {
-                ContentId = "c1",
+                ContentId = ContentId.From("c1"),
                 CompressedContent = "压缩摘要",
                 OriginalLength = 500,
                 CompressedLength = 50,
@@ -195,7 +195,7 @@ public sealed class DagNodeSummarizerTests {
         compressor.Setup(x => x.CanCompress(It.IsAny<string>(), ContentType.Text)).Returns(true);
         compressor.Setup(x => x.CompressAsync(It.IsAny<string>(), ContentType.Text, It.IsAny<CompressionOptions>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CompressionResult {
-                ContentId = "c1",
+                ContentId = ContentId.From("c1"),
                 CompressedContent = "压缩不够",
                 OriginalLength = 500,
                 CompressedLength = 450,
@@ -219,7 +219,7 @@ public sealed class DagNodeSummarizerTests {
         compressor.Setup(x => x.CanCompress(It.IsAny<string>(), ContentType.Text)).Returns(true);
         compressor.Setup(x => x.CompressAsync(It.IsAny<string>(), ContentType.Text, It.IsAny<CompressionOptions>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CompressionResult {
-                ContentId = "c1",
+                ContentId = ContentId.From("c1"),
                 CompressedContent = string.Empty,
                 OriginalLength = 500,
                 CompressedLength = 500,

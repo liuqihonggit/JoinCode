@@ -9,7 +9,7 @@ public sealed class SystemNoticeFactoryTests {
         foreach (var kind in Enum.GetValues<SystemNoticeKind>()) {
             var msg = SystemNoticeFactory.Create(kind, TeamId, ActorId);
 
-            msg.SenderId.Should().Be("system");
+            msg.SenderId.Should().Be(AgentId.From("system"));
             msg.MessageType.Should().Be("system_notice");
             msg.TeamId.Should().Be(TeamId);
             msg.MessageId.IsEmpty.Should().BeFalse();

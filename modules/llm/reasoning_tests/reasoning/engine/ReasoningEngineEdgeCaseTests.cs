@@ -37,7 +37,7 @@ public sealed class ReasoningEngineEdgeCaseTests {
             SubmittedBy = AgentRole.Prosecutor,
         };
 
-        engine.AddEvidence(evidence, "missing-claim");
+        engine.AddEvidence(evidence, ClaimId.From("missing-claim"));
 
         Assert.Empty(engine.GetAllEvidence());
     }
@@ -56,7 +56,7 @@ public sealed class ReasoningEngineEdgeCaseTests {
             SubmittedBy = AgentRole.Prosecutor,
         };
 
-        engine.AddEvidence(evidence, item.Id);
+        engine.AddEvidence(evidence, ClaimId.From(item.Id));
 
         Assert.Empty(engine.GetAllEvidence());
     }
@@ -65,7 +65,7 @@ public sealed class ReasoningEngineEdgeCaseTests {
     public async Task PropagateEvidenceFailure_WhenEvidenceNotFound_ReturnsWithoutError() {
         var engine = CreateEngine();
 
-        engine.PropagateEvidenceFailure("missing");
+        engine.PropagateEvidenceFailure(EvidenceId.From("missing"));
 
         Assert.True(true);
     }
@@ -82,9 +82,9 @@ public sealed class ReasoningEngineEdgeCaseTests {
             TrustLevel = TrustLevel.DirectEvidence,
             SubmittedBy = AgentRole.Prosecutor,
         };
-        engine.AddEvidence(evidence, item.Id);
+        engine.AddEvidence(evidence, ClaimId.From(item.Id));
 
-        engine.PropagateEvidenceFailure(evidence.Id);
+        engine.PropagateEvidenceFailure(EvidenceId.From(evidence.Id));
 
         var node = engine.Dag.Nodes[evidence.Id];
         Assert.Equal(TrustLevel.Unreliable, node.Payload.TrustLevel);
@@ -98,7 +98,7 @@ public sealed class ReasoningEngineEdgeCaseTests {
         await engine.AddAssumptionsAsync([item], CancellationToken.None);
 
         var verdict = new Verdict {
-            ClaimId = item.Id,
+            ClaimId = ClaimId.From(item.Id),
             Decision = VerdictDecision.Accept,
             Reason = "证据充分",
             Confidence = 90,
@@ -119,7 +119,7 @@ public sealed class ReasoningEngineEdgeCaseTests {
         await engine.AddAssumptionsAsync([item], CancellationToken.None);
 
         var verdict = new Verdict {
-            ClaimId = item.Id,
+            ClaimId = ClaimId.From(item.Id),
             Decision = VerdictDecision.Reject,
             Reason = "证据不足",
             Confidence = 10,
@@ -139,7 +139,7 @@ public sealed class ReasoningEngineEdgeCaseTests {
         await engine.AddAssumptionsAsync([item], CancellationToken.None);
 
         var verdict = new Verdict {
-            ClaimId = item.Id,
+            ClaimId = ClaimId.From(item.Id),
             Decision = VerdictDecision.Pending,
             Reason = "需要补充",
             Confidence = 50,
@@ -158,7 +158,7 @@ public sealed class ReasoningEngineEdgeCaseTests {
         await engine.AddAssumptionsAsync([item], CancellationToken.None);
 
         var verdict = new Verdict {
-            ClaimId = item.Id,
+            ClaimId = ClaimId.From(item.Id),
             Decision = VerdictDecision.PartiallyAccept,
             Reason = "部分接受",
             Confidence = 70,
@@ -178,7 +178,7 @@ public sealed class ReasoningEngineEdgeCaseTests {
         await engine.AddAssumptionsAsync([item], CancellationToken.None);
 
         var verdict = new Verdict {
-            ClaimId = "missing",
+            ClaimId = ClaimId.From("missing"),
             Decision = VerdictDecision.Accept,
             Reason = "证据充分",
             Confidence = 90,
@@ -226,7 +226,7 @@ public sealed class ReasoningEngineEdgeCaseTests {
             TrustLevel = TrustLevel.Moderate,
             SubmittedBy = AgentRole.Prosecutor,
         };
-        engine.AddEvidence(evidence, item.Id);
+        engine.AddEvidence(evidence, ClaimId.From(item.Id));
 
         var summary = engine.GetSummary();
         Assert.Equal(1, summary.TotalEvidence);

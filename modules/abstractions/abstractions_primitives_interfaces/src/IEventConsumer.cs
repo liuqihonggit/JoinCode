@@ -119,7 +119,7 @@ public interface IEventConsumer {
     /// <param name="formation">编队形态名</param>
     /// <param name="nodes">节点状态快照列表</param>
     /// <param name="elapsedMs">已耗时（毫秒）</param>
-    void OnSwarmUpdated(string swarmId, string formation, IReadOnlyList<SwarmNodeSummary> nodes, int elapsedMs = 0) { }
+    void OnSwarmUpdated(SwarmId swarmId, string formation, IReadOnlyList<SwarmNodeSummary> nodes, int elapsedMs = 0) { }
 
     /// <summary>
     /// 上下文压缩完成（TASK070 C6/DSG046 — 手动 /compact 与回合末自动压缩共用出口；
@@ -296,7 +296,7 @@ public interface IEventConsumer {
     /// </summary>
     /// <param name="mcpServerName">MCP 服务器名称</param>
     /// <param name="elicitationId">引导标识</param>
-    void OnElicitationComplete(string mcpServerName, string elicitationId) { }
+    void OnElicitationComplete(string mcpServerName, ElicitationId elicitationId) { }
 
     /// <summary>
     /// 提示建议（TASK073 Phase 4 — 对齐基准侧 prompt_suggestion 事件；

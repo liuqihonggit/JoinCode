@@ -23,7 +23,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         var chatRoom = await _teamManager.GetChatRoomInfoAsync(teamId);
 
         chatRoom.Should().NotBeNull();
-        chatRoom!.ChatRoomId.Should().Be(teamId.Value);
+        chatRoom!.ChatRoomId.Should().Be(teamId);
         chatRoom.RoomName.Should().Be("测试群");
     }
 
@@ -44,7 +44,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         var createResult = await _teamManager.CreateTeamAsync("测试群", initialMembers: new List<string> { "sender", "receiver" });
         var teamId = createResult.Data!.TeamId;
 
-        await _teamManager.BroadcastMessageAsync(teamId, "sender", "第一条消息");
+        await _teamManager.BroadcastMessageAsync(teamId, AgentId.From("sender"), "第一条消息");
         var messagesAfterFirst = await _teamManager.GetTeamMessagesAsync(teamId);
         messagesAfterFirst.Should().HaveCount(1);
 
@@ -68,11 +68,11 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         var createResult = await _teamManager.CreateTeamAsync("测试群", initialMembers: new List<string> { "sender", "receiver" });
         var teamId = createResult.Data!.TeamId;
 
-        await _teamManager.BroadcastMessageAsync(teamId, "sender", "待撤回消息");
+        await _teamManager.BroadcastMessageAsync(teamId, AgentId.From("sender"), "待撤回消息");
         var messages = await _teamManager.GetTeamMessagesAsync(teamId);
         var messageId = messages[0].MessageId;
 
-        var revokeResult = await _teamManager.RevokeMessageAsync(teamId, messageId, "sender", "发错了");
+        var revokeResult = await _teamManager.RevokeMessageAsync(teamId, messageId, AgentId.From("sender"), "发错了");
 
         revokeResult.Success.Should().BeTrue();
         var messagesAfterRevoke = await _teamManager.GetTeamMessagesAsync(teamId);
@@ -87,11 +87,11 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         var createResult = await _teamManager.CreateTeamAsync("测试群", initialMembers: new List<string> { "sender", "receiver" });
         var teamId = createResult.Data!.TeamId;
 
-        await _teamManager.BroadcastMessageAsync(teamId, "sender", "消息");
+        await _teamManager.BroadcastMessageAsync(teamId, AgentId.From("sender"), "消息");
         var messages = await _teamManager.GetTeamMessagesAsync(teamId);
         var messageId = messages[0].MessageId;
 
-        var revokeResult = await _teamManager.RevokeMessageAsync(teamId, messageId, "receiver");
+        var revokeResult = await _teamManager.RevokeMessageAsync(teamId, messageId, AgentId.From("receiver"));
 
         revokeResult.Success.Should().BeFalse();
         revokeResult.ErrorMessage.Should().Contain("无权限");
@@ -102,7 +102,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         var createResult = await _teamManager.CreateTeamAsync("测试群", initialMembers: new List<string> { "sender" });
         var teamId = createResult.Data!.TeamId;
 
-        var revokeResult = await _teamManager.RevokeMessageAsync(teamId, MessageId.From("nonexistent_msg_id"), "sender");
+        var revokeResult = await _teamManager.RevokeMessageAsync(teamId, MessageId.From("nonexistent_msg_id"), AgentId.From("sender"));
 
         revokeResult.Success.Should().BeFalse();
         revokeResult.ErrorMessage.Should().Contain("不存在");
@@ -113,11 +113,11 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         var createResult = await _teamManager.CreateTeamAsync("测试群", initialMembers: new List<string> { "sender", "receiver" });
         var teamId = createResult.Data!.TeamId;
 
-        await _teamManager.BroadcastMessageAsync(teamId, "sender", "消息");
+        await _teamManager.BroadcastMessageAsync(teamId, AgentId.From("sender"), "消息");
         var messages = await _teamManager.GetTeamMessagesAsync(teamId);
         var messageId = messages[0].MessageId;
 
-        await _teamManager.RevokeMessageAsync(teamId, messageId, "sender");
+        await _teamManager.RevokeMessageAsync(teamId, messageId, AgentId.From("sender"));
 
         var messagesAfterRevoke = await _teamManager.GetTeamMessagesAsync(teamId);
         messagesAfterRevoke.Should().Contain(m =>
@@ -132,7 +132,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
 
         notice.Visibility.Should().Be(MessageVisibility.AdminOnly);
         notice.Content.Should().Be("agent1 被禁言");
-        notice.SenderId.Should().Be("system");
+        notice.SenderId.Should().Be(AgentId.From("system"));
         notice.MessageType.Should().Be("system_notice");
     }
 
@@ -187,7 +187,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         var privateMsg = new TeamMessage {
             MessageId = MessageId.New(),
             TeamId = teamId,
-            SenderId = "sender",
+            SenderId = AgentId.From("sender"),
             Content = "私信",
             MessageType = "direct",
             Visibility = MessageVisibility.Private,
@@ -209,7 +209,7 @@ public class TeamManagerChatRoomTests : IAsyncLifetime {
         var hiddenMsg = new TeamMessage {
             MessageId = MessageId.New(),
             TeamId = teamId,
-            SenderId = "sender",
+            SenderId = AgentId.From("sender"),
             Content = "已撤回",
             MessageType = "text",
             Visibility = MessageVisibility.Hidden,

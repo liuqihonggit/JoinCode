@@ -6,7 +6,7 @@ namespace Structura.Tests;
 /// </summary>
 public class DagTests {
     private static DagNode<string> Node(string id) => new() { Id = id, Payload = id };
-    private static DagEdge Edge(string from, string to) => new() { FromId = from, ToId = to };
+    private static DagEdge Edge(string from, string to) => new() { FromId = DagNodeId.From(from), ToId = DagNodeId.From(to) };
     private static ImmutableDagNode<string> INode(string id) => new() { Id = id, Payload = id };
 
     private static Dag<string> BuildDag(string[] nodes, (string from, string to)[] edges) {
@@ -123,22 +123,22 @@ public class DagTests {
     [Fact]
     public void TryGetEdge_Found() {
         var dag = BuildDag(new[] { "a", "b" }, new[] { ("a", "b") });
-        dag.TryGetEdge("a", "b", out var edge).Should().BeTrue();
-        edge!.FromId.Should().Be("a");
-        edge.ToId.Should().Be("b");
+        dag.TryGetEdge(DagNodeId.From("a"), DagNodeId.From("b"), out var edge).Should().BeTrue();
+        edge!.FromId.Value.Should().Be("a");
+        edge.ToId.Value.Should().Be("b");
     }
 
     [Fact]
     public void TryGetEdge_NotFound() {
         var dag = BuildDag(new[] { "a", "b" }, new[] { ("a", "b") });
-        dag.TryGetEdge("b", "a", out _).Should().BeFalse();
-        dag.TryGetEdge("x", "y", out _).Should().BeFalse();
+        dag.TryGetEdge(DagNodeId.From("b"), DagNodeId.From("a"), out _).Should().BeFalse();
+        dag.TryGetEdge(DagNodeId.From("x"), DagNodeId.From("y"), out _).Should().BeFalse();
     }
 
     [Fact]
     public void RemoveNode_RemovesAssociatedEdges() {
         var dag = BuildDag(new[] { "a", "b", "c" }, new[] { ("a", "b"), ("b", "c") });
-        var result = dag.RemoveNode("b");
+        var result = dag.RemoveNode(DagNodeId.From("b"));
         result.Success.Should().BeTrue();
         dag.Nodes.Count.Should().Be(2);
         dag.Edges.Count.Should().Be(0);
@@ -148,7 +148,7 @@ public class DagTests {
     [Fact]
     public void RemoveNode_NotFound_ReturnsFail() {
         var dag = new Dag<string>();
-        var result = dag.RemoveNode("x");
+        var result = dag.RemoveNode(DagNodeId.From("x"));
         result.Success.Should().BeFalse();
         result.ErrorMessage.Should().Contain("not found");
     }
@@ -157,7 +157,7 @@ public class DagTests {
     public void RemoveEdge_PreservesNodes() {
         var dag = BuildDag(new[] { "a", "b" }, new[] { ("a", "b") });
         var edgeId = dag.Edges.Values.First().Id;
-        var result = dag.RemoveEdge(edgeId);
+        var result = dag.RemoveEdge(DagEdgeId.From(edgeId));
         result.Success.Should().BeTrue();
         dag.Nodes.Count.Should().Be(2);
         dag.Edges.Count.Should().Be(0);
@@ -166,7 +166,7 @@ public class DagTests {
     [Fact]
     public void RemoveEdge_NotFound_ReturnsFail() {
         var dag = new Dag<string>();
-        var result = dag.RemoveEdge("nonexistent");
+        var result = dag.RemoveEdge(DagEdgeId.From("nonexistent"));
         result.Success.Should().BeFalse();
     }
 
@@ -394,43 +394,43 @@ public class DagTests {
     public void WouldCreateCycle_SelfLoop() {
         var dag = new Dag<string>();
         dag.AddNode(Node("a"));
-        dag.WouldCreateCycle("a", "a").Should().BeTrue();
+        dag.WouldCreateCycle(DagNodeId.From("a"), DagNodeId.From("a")).Should().BeTrue();
     }
 
     [Fact]
     public void WouldCreateCycle_DirectBackEdge() {
         var dag = BuildDag(new[] { "a", "b" }, new[] { ("a", "b") });
-        dag.WouldCreateCycle("b", "a").Should().BeTrue();
+        dag.WouldCreateCycle(DagNodeId.From("b"), DagNodeId.From("a")).Should().BeTrue();
     }
 
     [Fact]
     public void WouldCreateCycle_TransitiveBackEdge() {
         // a→b→c, 加 c→a 会成环
         var dag = BuildDag(new[] { "a", "b", "c" }, new[] { ("a", "b"), ("b", "c") });
-        dag.WouldCreateCycle("c", "a").Should().BeTrue();
+        dag.WouldCreateCycle(DagNodeId.From("c"), DagNodeId.From("a")).Should().BeTrue();
     }
 
     [Fact]
     public void WouldCreateCycle_NoCycle() {
         var dag = BuildDag(new[] { "a", "b", "c" }, new[] { ("a", "b") });
-        dag.WouldCreateCycle("b", "c").Should().BeFalse();
-        dag.WouldCreateCycle("a", "c").Should().BeFalse();
+        dag.WouldCreateCycle(DagNodeId.From("b"), DagNodeId.From("c")).Should().BeFalse();
+        dag.WouldCreateCycle(DagNodeId.From("a"), DagNodeId.From("c")).Should().BeFalse();
     }
 
     [Fact]
     public void WouldCreateCycle_LongChainReachability() {
         // a→b→c→d→e, 加 e→a 会成环, 加 e→b 也会成环
         var dag = BuildDag(new[] { "a", "b", "c", "d", "e" }, new[] { ("a", "b"), ("b", "c"), ("c", "d"), ("d", "e") });
-        dag.WouldCreateCycle("e", "a").Should().BeTrue();
-        dag.WouldCreateCycle("e", "b").Should().BeTrue();
-        dag.WouldCreateCycle("e", "c").Should().BeTrue();
-        dag.WouldCreateCycle("a", "e").Should().BeFalse();
+        dag.WouldCreateCycle(DagNodeId.From("e"), DagNodeId.From("a")).Should().BeTrue();
+        dag.WouldCreateCycle(DagNodeId.From("e"), DagNodeId.From("b")).Should().BeTrue();
+        dag.WouldCreateCycle(DagNodeId.From("e"), DagNodeId.From("c")).Should().BeTrue();
+        dag.WouldCreateCycle(DagNodeId.From("a"), DagNodeId.From("e")).Should().BeFalse();
     }
 
     [Fact]
     public void WouldCreateCycle_Static_SelfLoop() {
         var adjacency = new Dictionary<string, IReadOnlyList<string>> { ["a"] = Array.Empty<string>() };
-        Dag<string>.WouldCreateCycle(adjacency, "a", "a").Should().BeTrue();
+        Dag<string>.WouldCreateCycle(adjacency, DagNodeId.From("a"), DagNodeId.From("a")).Should().BeTrue();
     }
 
     [Fact]
@@ -440,7 +440,7 @@ public class DagTests {
             ["b"] = new[] { "c" },
             ["c"] = Array.Empty<string>()
         };
-        Dag<string>.WouldCreateCycle(adjacency, "c", "a").Should().BeTrue();
+        Dag<string>.WouldCreateCycle(adjacency, DagNodeId.From("c"), DagNodeId.From("a")).Should().BeTrue();
     }
 
     [Fact]
@@ -450,7 +450,7 @@ public class DagTests {
             ["b"] = new[] { "c" },
             ["c"] = Array.Empty<string>()
         };
-        Dag<string>.WouldCreateCycle(adjacency, "a", "c").Should().BeFalse();
+        Dag<string>.WouldCreateCycle(adjacency, DagNodeId.From("a"), DagNodeId.From("c")).Should().BeFalse();
     }
 
     [Fact]
@@ -462,9 +462,9 @@ public class DagTests {
             ["d"] = new[] { "e" },
             ["e"] = Array.Empty<string>()
         };
-        Dag<string>.WouldCreateCycle(adjacency, "e", "a").Should().BeTrue();
-        Dag<string>.WouldCreateCycle(adjacency, "e", "c").Should().BeTrue();
-        Dag<string>.WouldCreateCycle(adjacency, "a", "e").Should().BeFalse();
+        Dag<string>.WouldCreateCycle(adjacency, DagNodeId.From("e"), DagNodeId.From("a")).Should().BeTrue();
+        Dag<string>.WouldCreateCycle(adjacency, DagNodeId.From("e"), DagNodeId.From("c")).Should().BeTrue();
+        Dag<string>.WouldCreateCycle(adjacency, DagNodeId.From("a"), DagNodeId.From("e")).Should().BeFalse();
     }
 
     // ===== GetAffectedSubgraph =====
@@ -472,7 +472,7 @@ public class DagTests {
     [Fact]
     public void GetAffectedSubgraph_Chain() {
         var dag = BuildDag(new[] { "a", "b", "c" }, new[] { ("a", "b"), ("b", "c") });
-        var affected = dag.GetAffectedSubgraph("a").Select(n => n.Id).ToList();
+        var affected = dag.GetAffectedSubgraph(DagNodeId.From("a")).Select(n => n.Id).ToList();
         affected.Should().ContainInOrder("a", "b", "c");
     }
 
@@ -480,7 +480,7 @@ public class DagTests {
     public void GetAffectedSubgraph_Diamond() {
         // a→b, a→c, b→d, c→d
         var dag = BuildDag(new[] { "a", "b", "c", "d" }, new[] { ("a", "b"), ("a", "c"), ("b", "d"), ("c", "d") });
-        var affected = dag.GetAffectedSubgraph("a").Select(n => n.Id).ToList();
+        var affected = dag.GetAffectedSubgraph(DagNodeId.From("a")).Select(n => n.Id).ToList();
         affected.Should().HaveCount(4);
         var idx = affected.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i);
         idx["a"].Should().BeLessThan(idx["b"]);
@@ -492,14 +492,14 @@ public class DagTests {
     [Fact]
     public void GetAffectedSubgraph_LeafNode_ReturnsSelf() {
         var dag = BuildDag(new[] { "a", "b", "c" }, new[] { ("a", "b"), ("b", "c") });
-        var affected = dag.GetAffectedSubgraph("c").Select(n => n.Id).ToList();
+        var affected = dag.GetAffectedSubgraph(DagNodeId.From("c")).Select(n => n.Id).ToList();
         affected.Should().BeEquivalentTo(new[] { "c" });
     }
 
     [Fact]
     public void GetAffectedSubgraph_MiddleNode() {
         var dag = BuildDag(new[] { "a", "b", "c" }, new[] { ("a", "b"), ("b", "c") });
-        var affected = dag.GetAffectedSubgraph("b").Select(n => n.Id).ToList();
+        var affected = dag.GetAffectedSubgraph(DagNodeId.From("b")).Select(n => n.Id).ToList();
         affected.Should().ContainInOrder("b", "c");
         affected.Should().NotContain("a");
     }
@@ -509,31 +509,31 @@ public class DagTests {
     [Fact]
     public void GetAncestors_Chain() {
         var dag = BuildDag(new[] { "a", "b", "c" }, new[] { ("a", "b"), ("b", "c") });
-        dag.GetAncestors("c").Select(n => n.Id).Should().BeEquivalentTo(new[] { "a", "b" });
-        dag.GetAncestors("b").Select(n => n.Id).Should().BeEquivalentTo(new[] { "a" });
-        dag.GetAncestors("a").Should().BeEmpty();
+        dag.GetAncestors(DagNodeId.From("c")).Select(n => n.Id).Should().BeEquivalentTo(new[] { "a", "b" });
+        dag.GetAncestors(DagNodeId.From("b")).Select(n => n.Id).Should().BeEquivalentTo(new[] { "a" });
+        dag.GetAncestors(DagNodeId.From("a")).Should().BeEmpty();
     }
 
     [Fact]
     public void GetAncestors_Diamond() {
         var dag = BuildDag(new[] { "a", "b", "c", "d" }, new[] { ("a", "b"), ("a", "c"), ("b", "d"), ("c", "d") });
-        dag.GetAncestors("d").Select(n => n.Id).Should().BeEquivalentTo(new[] { "a", "b", "c" });
-        dag.GetAncestors("b").Select(n => n.Id).Should().BeEquivalentTo(new[] { "a" });
+        dag.GetAncestors(DagNodeId.From("d")).Select(n => n.Id).Should().BeEquivalentTo(new[] { "a", "b", "c" });
+        dag.GetAncestors(DagNodeId.From("b")).Select(n => n.Id).Should().BeEquivalentTo(new[] { "a" });
     }
 
     [Fact]
     public void GetDescendants_Chain() {
         var dag = BuildDag(new[] { "a", "b", "c" }, new[] { ("a", "b"), ("b", "c") });
-        dag.GetDescendants("a").Select(n => n.Id).Should().BeEquivalentTo(new[] { "b", "c" });
-        dag.GetDescendants("b").Select(n => n.Id).Should().BeEquivalentTo(new[] { "c" });
-        dag.GetDescendants("c").Should().BeEmpty();
+        dag.GetDescendants(DagNodeId.From("a")).Select(n => n.Id).Should().BeEquivalentTo(new[] { "b", "c" });
+        dag.GetDescendants(DagNodeId.From("b")).Select(n => n.Id).Should().BeEquivalentTo(new[] { "c" });
+        dag.GetDescendants(DagNodeId.From("c")).Should().BeEmpty();
     }
 
     [Fact]
     public void GetDescendants_Diamond() {
         var dag = BuildDag(new[] { "a", "b", "c", "d" }, new[] { ("a", "b"), ("a", "c"), ("b", "d"), ("c", "d") });
-        dag.GetDescendants("a").Select(n => n.Id).Should().BeEquivalentTo(new[] { "b", "c", "d" });
-        dag.GetDescendants("b").Select(n => n.Id).Should().BeEquivalentTo(new[] { "d" });
+        dag.GetDescendants(DagNodeId.From("a")).Select(n => n.Id).Should().BeEquivalentTo(new[] { "b", "c", "d" });
+        dag.GetDescendants(DagNodeId.From("b")).Select(n => n.Id).Should().BeEquivalentTo(new[] { "d" });
     }
 
     // ===== 对拍 ImmutableDag =====
@@ -604,8 +604,8 @@ public class DagTests {
         var edges = new[] { ("a", "b"), ("a", "c"), ("b", "d"), ("c", "d") };
         var dag = BuildDag(nodes, edges);
         var imm = BuildImmutableDag(nodes, edges);
-        dag.GetAncestors("d").Select(n => n.Id).Should().BeEquivalentTo(imm.GetAncestors("d").Select(n => n.Id));
-        dag.GetAncestors("b").Select(n => n.Id).Should().BeEquivalentTo(imm.GetAncestors("b").Select(n => n.Id));
+        dag.GetAncestors(DagNodeId.From("d")).Select(n => n.Id).Should().BeEquivalentTo(imm.GetAncestors(DagNodeId.From("d")).Select(n => n.Id));
+        dag.GetAncestors(DagNodeId.From("b")).Select(n => n.Id).Should().BeEquivalentTo(imm.GetAncestors(DagNodeId.From("b")).Select(n => n.Id));
     }
 
     [Fact]
@@ -614,8 +614,8 @@ public class DagTests {
         var edges = new[] { ("a", "b"), ("a", "c"), ("b", "d"), ("c", "d") };
         var dag = BuildDag(nodes, edges);
         var imm = BuildImmutableDag(nodes, edges);
-        dag.GetDescendants("a").Select(n => n.Id).Should().BeEquivalentTo(imm.GetDescendants("a").Select(n => n.Id));
-        dag.GetDescendants("b").Select(n => n.Id).Should().BeEquivalentTo(imm.GetDescendants("b").Select(n => n.Id));
+        dag.GetDescendants(DagNodeId.From("a")).Select(n => n.Id).Should().BeEquivalentTo(imm.GetDescendants(DagNodeId.From("a")).Select(n => n.Id));
+        dag.GetDescendants(DagNodeId.From("b")).Select(n => n.Id).Should().BeEquivalentTo(imm.GetDescendants(DagNodeId.From("b")).Select(n => n.Id));
     }
 
     [Fact]
@@ -624,7 +624,7 @@ public class DagTests {
         var edges = new[] { ("a", "b"), ("a", "c"), ("b", "d"), ("c", "d") };
         var dag = BuildDag(nodes, edges);
         var imm = BuildImmutableDag(nodes, edges);
-        dag.GetAffectedSubgraph("a").Select(n => n.Id).Should().BeEquivalentTo(imm.GetAffectedSubgraph("a").Select(n => n.Id));
+        dag.GetAffectedSubgraph(DagNodeId.From("a")).Select(n => n.Id).Should().BeEquivalentTo(imm.GetAffectedSubgraph(DagNodeId.From("a")).Select(n => n.Id));
     }
 
     // ===== 守卫补全:null/空输入抛异常(确定性测试,不依赖时序/IO) =====
@@ -665,53 +665,19 @@ public class DagTests {
 
     [Fact]
     [Trait("Category", "Deterministic")]
-    public void AddEdge_NullFromId_ThrowsArgumentException() {
-        var dag = new Dag<string>();
-        var edge = new DagEdge { FromId = null!, ToId = "b" };
-        var act = () => dag.AddEdge(edge);
-        act.Should().Throw<ArgumentException>().WithMessage("*FromId*");
-    }
-
-    [Fact]
-    [Trait("Category", "Deterministic")]
     public void AddEdge_EmptyFromId_ThrowsArgumentException() {
         var dag = new Dag<string>();
-        var edge = new DagEdge { FromId = "", ToId = "b" };
+        var edge = new DagEdge { FromId = DagNodeId.From(""), ToId = DagNodeId.From("b") };
         var act = () => dag.AddEdge(edge);
         act.Should().Throw<ArgumentException>().WithMessage("*FromId*");
-    }
-
-    [Fact]
-    [Trait("Category", "Deterministic")]
-    public void AddEdge_NullToId_ThrowsArgumentException() {
-        var dag = new Dag<string>();
-        var edge = new DagEdge { FromId = "a", ToId = null! };
-        var act = () => dag.AddEdge(edge);
-        act.Should().Throw<ArgumentException>().WithMessage("*ToId*");
     }
 
     [Fact]
     [Trait("Category", "Deterministic")]
     public void AddEdge_EmptyToId_ThrowsArgumentException() {
         var dag = new Dag<string>();
-        var edge = new DagEdge { FromId = "a", ToId = "" };
+        var edge = new DagEdge { FromId = DagNodeId.From("a"), ToId = DagNodeId.From("") };
         var act = () => dag.AddEdge(edge);
         act.Should().Throw<ArgumentException>().WithMessage("*ToId*");
-    }
-
-    [Fact]
-    [Trait("Category", "Deterministic")]
-    public void WouldCreateCycle_NullFromId_ThrowsArgumentNullException() {
-        var dag = new Dag<string>();
-        var act = () => dag.WouldCreateCycle(null!, "b");
-        act.Should().Throw<ArgumentNullException>();
-    }
-
-    [Fact]
-    [Trait("Category", "Deterministic")]
-    public void WouldCreateCycle_NullToId_ThrowsArgumentNullException() {
-        var dag = new Dag<string>();
-        var act = () => dag.WouldCreateCycle("a", null!);
-        act.Should().Throw<ArgumentNullException>();
     }
 }

@@ -6,7 +6,7 @@ namespace Structura.Tests;
 /// </summary>
 public class ConcurrentDagTests {
     private static DagNode<string> Node(string id) => new() { Id = id, Payload = id };
-    private static DagEdge Edge(string from, string to) => new() { FromId = from, ToId = to };
+    private static DagEdge Edge(string from, string to) => new() { FromId = DagNodeId.From(from), ToId = DagNodeId.From(to) };
 
     private static ConcurrentDag<string> Build(params (string from, string to)[] edges) {
         var dag = new ConcurrentDag<string>();
@@ -62,7 +62,7 @@ public class ConcurrentDagTests {
     [Fact]
     public void RemoveNode_Sync_Works() {
         using var dag = Build(("a", "b"), ("b", "c"));
-        var result = dag.RemoveNode("b");
+        var result = dag.RemoveNode(DagNodeId.From("b"));
         result.Success.Should().BeTrue();
         dag.Nodes.Count.Should().Be(2);
         dag.Edges.Count.Should().Be(0);
@@ -72,7 +72,7 @@ public class ConcurrentDagTests {
     public void RemoveEdge_Sync_Works() {
         using var dag = Build(("a", "b"));
         var edgeId = dag.Edges.Values.First().Id;
-        var result = dag.RemoveEdge(edgeId);
+        var result = dag.RemoveEdge(DagEdgeId.From(edgeId));
         result.Success.Should().BeTrue();
         dag.Edges.Count.Should().Be(0);
     }
@@ -117,34 +117,34 @@ public class ConcurrentDagTests {
     [Fact]
     public void GetAncestors_Sync_Works() {
         using var dag = Build(("a", "b"), ("b", "c"));
-        dag.GetAncestors("c").Select(n => n.Id).Should().BeEquivalentTo(new[] { "a", "b" });
+        dag.GetAncestors(DagNodeId.From("c")).Select(n => n.Id).Should().BeEquivalentTo(new[] { "a", "b" });
     }
 
     [Fact]
     public void GetDescendants_Sync_Works() {
         using var dag = Build(("a", "b"), ("b", "c"));
-        dag.GetDescendants("a").Select(n => n.Id).Should().BeEquivalentTo(new[] { "b", "c" });
+        dag.GetDescendants(DagNodeId.From("a")).Select(n => n.Id).Should().BeEquivalentTo(new[] { "b", "c" });
     }
 
     [Fact]
     public void GetAffectedSubgraph_Sync_Works() {
         using var dag = Build(("a", "b"), ("b", "c"));
-        dag.GetAffectedSubgraph("a").Select(n => n.Id).Should().ContainInOrder("a", "b", "c");
+        dag.GetAffectedSubgraph(DagNodeId.From("a")).Select(n => n.Id).Should().ContainInOrder("a", "b", "c");
     }
 
     [Fact]
     public void WouldCreateCycle_Sync_Works() {
         using var dag = Build(("a", "b"));
-        dag.WouldCreateCycle("b", "a").Should().BeTrue();
-        dag.WouldCreateCycle("a", "b").Should().BeFalse();
+        dag.WouldCreateCycle(DagNodeId.From("b"), DagNodeId.From("a")).Should().BeTrue();
+        dag.WouldCreateCycle(DagNodeId.From("a"), DagNodeId.From("b")).Should().BeFalse();
     }
 
     [Fact]
     public void TryGetEdge_Works() {
         using var dag = Build(("a", "b"));
-        dag.TryGetEdge("a", "b", out var edge).Should().BeTrue();
-        edge!.FromId.Should().Be("a");
-        dag.TryGetEdge("b", "a", out _).Should().BeFalse();
+        dag.TryGetEdge(DagNodeId.From("a"), DagNodeId.From("b"), out var edge).Should().BeTrue();
+        edge!.FromId.Value.Should().Be("a");
+        dag.TryGetEdge(DagNodeId.From("b"), DagNodeId.From("a"), out _).Should().BeFalse();
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public class ConcurrentDagTests {
     [Fact]
     public async Task RemoveNodeAsync_MatchesSync() {
         using var dag = Build(("a", "b"), ("b", "c"));
-        var result = await dag.RemoveNodeAsync("b", CancellationToken.None);
+        var result = await dag.RemoveNodeAsync(DagNodeId.From("b"), CancellationToken.None);
         result.Success.Should().BeTrue();
         dag.Nodes.Count.Should().Be(2);
     }
@@ -215,7 +215,7 @@ public class ConcurrentDagTests {
     public async Task RemoveEdgeAsync_MatchesSync() {
         using var dag = Build(("a", "b"));
         var edgeId = dag.Edges.Values.First().Id;
-        var result = await dag.RemoveEdgeAsync(edgeId, CancellationToken.None);
+        var result = await dag.RemoveEdgeAsync(DagEdgeId.From(edgeId), CancellationToken.None);
         result.Success.Should().BeTrue();
         dag.Edges.Count.Should().Be(0);
     }
@@ -223,8 +223,8 @@ public class ConcurrentDagTests {
     [Fact]
     public async Task WouldCreateCycleAsync_MatchesSync() {
         using var dag = Build(("a", "b"));
-        (await dag.WouldCreateCycleAsync("b", "a", CancellationToken.None)).Should().BeTrue();
-        (await dag.WouldCreateCycleAsync("a", "b", CancellationToken.None)).Should().BeFalse();
+        (await dag.WouldCreateCycleAsync(DagNodeId.From("b"), DagNodeId.From("a"), CancellationToken.None)).Should().BeTrue();
+        (await dag.WouldCreateCycleAsync(DagNodeId.From("a"), DagNodeId.From("b"), CancellationToken.None)).Should().BeFalse();
     }
 
     [Fact]

@@ -12,7 +12,7 @@ public sealed class FileWriteIntentReportChainTests
         var detector = new HotFileDetector();
         var tracker = new HotSpotTracker(collector, detector);
         var registry = new FileWriteListenerRegistry();
-        var listener = new IntentReportFileWriteListener(collector, detector, captainId);
+        var listener = new IntentReportFileWriteListener(collector, detector, AgentId.From(captainId));
         registry.Register(listener);
         return (collector, tracker, registry, listener);
     }

@@ -30,7 +30,7 @@ public sealed record EnvironmentFact {
     public string? InstallCommand { get; init; }
 
     /// <summary>已启动后台自动安装时的工具任务句柄（全后台架构 tooltask id）。</summary>
-    public string? InstallTaskId { get; init; }
+    public TaskId? InstallTaskId { get; init; }
 
     /// <summary>是否属于当前项目的推荐依赖（命中项目标记）或通用推荐工具（如 python）。</summary>
     public bool RecommendedForProject { get; init; }
@@ -201,7 +201,7 @@ public static class EnvironmentRoundZeroFormatter {
         if (fact.Present || !fact.RecommendedForProject) return;
         var reason = string.IsNullOrWhiteSpace(fact.RecommendationReason) ? string.Empty : $"({fact.RecommendationReason})";
         var extra = string.Empty;
-        if (!string.IsNullOrWhiteSpace(fact.InstallTaskId)) extra = $"(后台安装中 {fact.InstallTaskId})";
+        if (fact.InstallTaskId is { IsEmpty: false }) extra = $"(后台安装中 {fact.InstallTaskId.Value})";
         else if (!string.IsNullOrWhiteSpace(fact.InstallCommand)) extra = $"[安装: {fact.InstallCommand}]";
         parts.Add($"{fact.Name}{reason}=未安装{extra}");
         missingTools.Add(fact.Name);

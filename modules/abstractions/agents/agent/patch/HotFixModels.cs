@@ -51,7 +51,7 @@ public sealed record HotFixResult {
     public required bool Success { get; init; }
 
     /// <summary>病人 ID — 标识修复的目标病人</summary>
-    public string PatientId { get; init; } = string.Empty;
+    public PatientId PatientId { get; init; } = PatientId.Empty;
 
     /// <summary>修复动作</summary>
     public required HotFixAction Action { get; init; }
@@ -74,10 +74,10 @@ public sealed record HotFixResult {
 /// </summary>
 public sealed record DoctorReport {
     /// <summary>报告 ID</summary>
-    public string ReportId { get; init; } = Guid.NewGuid().ToString("N")[..8];
+    public ReportId ReportId { get; init; } = ReportId.From(Guid.NewGuid().ToString("N")[..8]);
 
     /// <summary>病人信息字典（PatientId → PatientInfo）</summary>
-    public IReadOnlyDictionary<string, PatientInfo> Patients { get; init; } = new Dictionary<string, PatientInfo>();
+    public IReadOnlyDictionary<PatientId, PatientInfo> Patients { get; init; } = new Dictionary<PatientId, PatientInfo>();
 
     /// <summary>病人信息（单病人兼容，取第一个）</summary>
     public PatientInfo? Patient => Patients.Values.FirstOrDefault();

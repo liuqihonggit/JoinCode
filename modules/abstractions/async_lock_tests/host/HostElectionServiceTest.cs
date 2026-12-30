@@ -20,7 +20,7 @@ public class HostElectionServiceTest {
 
         result.Role.Should().Be(ProcessRole.Host);
         result.IsNewlyElected.Should().BeTrue();
-        result.HostProcessId.Should().Be(service.ProcessId.Value);
+        result.HostProcessId.Should().Be(service.ProcessId);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public class HostElectionServiceTest {
 
         var snapshot = new HostContextSnapshot {
             Timestamp = DateTimeOffset.UtcNow,
-            HostProcessId = "12345",
+            HostProcessId = ProcessId.From("12345"),
             RoutingTable = new Dictionary<string, string> { ["agent-1"] = "12345" },
             PendingMessages = new Dictionary<string, IReadOnlyList<ReadOnlyMemory<byte>>>(),
             BuildQueue = new BuildQueueState {
@@ -90,7 +90,7 @@ public class HostElectionServiceTest {
         service.UpdateSnapshot(snapshot);
         await TestWaitHelper.WaitUntilAsync(() => service.LastSnapshot is not null, TimeSpan.FromMilliseconds(500));
         service.LastSnapshot.Should().NotBeNull();
-        service.LastSnapshot!.HostProcessId.Should().Be("12345");
+        service.LastSnapshot!.HostProcessId.Should().Be(ProcessId.From("12345"));
     }
 
     [Fact]

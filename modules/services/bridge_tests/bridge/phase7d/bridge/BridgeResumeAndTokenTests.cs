@@ -92,7 +92,7 @@ public sealed partial class BridgeMainTests {
     [Fact]
     public void TokenRefresh_V2Session_CallsReconnectSession() {
         EnvironmentId? reconnectedEnvId = null;
-        string? reconnectedSessionId = null;
+        SessionId? reconnectedSessionId = null;
         var deps = new BridgeMainDeps {
             ApiClient = BridgeTestHelperMethods.CreateMockApiClient(),
             Spawner = BridgeTestHelperMethods.CreateMockSpawner(),

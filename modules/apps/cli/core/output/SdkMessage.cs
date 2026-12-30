@@ -644,9 +644,9 @@ public sealed record SdkElicitationCompleteMessage : SdkMessageBase {
     public string McpServerName { get; init; } = string.Empty;
     /// <summary>引导标识</summary>
     [System.Text.Json.Serialization.JsonPropertyName("elicitation_id")]
-    public string ElicitationId { get; init; } = string.Empty;
+    public ElicitationId ElicitationId { get; init; } = ElicitationId.Empty;
     /// <summary>创建带默认 Uuid 的引导完成消息实例</summary>
-    public static SdkElicitationCompleteMessage Create(SessionId? sessionId, string mcpServerName, string elicitationId) => new() { Uuid = NewUuid(), SessionId = sessionId, McpServerName = mcpServerName, ElicitationId = elicitationId };
+    public static SdkElicitationCompleteMessage Create(SessionId? sessionId, string mcpServerName, ElicitationId elicitationId) => new() { Uuid = NewUuid(), SessionId = sessionId, McpServerName = mcpServerName, ElicitationId = elicitationId };
 }
 
 /// <summary>提示建议消息 — 对齐基准侧 prompt_suggestion 事件</summary>

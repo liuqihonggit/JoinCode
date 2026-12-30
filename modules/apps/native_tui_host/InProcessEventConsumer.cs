@@ -197,12 +197,12 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>蜂群编队快照 → SwarmUpdated（按 SwarmId 原地 upsert 到 SwarmGroupItem，含 DAG 深度与最近活动）。</summary>
-    public void OnSwarmUpdated(string swarmId, string formation, IReadOnlyList<SwarmNodeSummary> nodes, int elapsedMs = 0) {
+    public void OnSwarmUpdated(SwarmId swarmId, string formation, IReadOnlyList<SwarmNodeSummary> nodes, int elapsedMs = 0) {
         var projected = new List<SwarmNodeSnapshot>(nodes.Count);
         for (var i = 0; i < nodes.Count; i++) {
             var n = nodes[i];
             projected.Add(new SwarmNodeSnapshot(
-                NodeId: n.NodeId,
+                NodeId: n.NodeId.Value,
                 Role: n.Role,
                 Goal: n.Goal,
                 State: n.State,
@@ -214,7 +214,7 @@ public sealed class InProcessEventConsumer : IResettableEventConsumer {
                 IsError: n.IsError));
         }
 
-        _events.Enqueue(new BridgeEvent.SwarmUpdated(swarmId, formation, projected, elapsedMs));
+        _events.Enqueue(new BridgeEvent.SwarmUpdated(swarmId.Value, formation, projected, elapsedMs));
     }
 
     /// <summary>上下文压缩完成 → CompactCompleted（TASK070 C6/DSG046 — 四参直传内存事件；

@@ -55,7 +55,7 @@ public sealed record CompactionStageDescriptor {
 /// <summary>单个算子的执行追踪条目。</summary>
 public sealed record CompactionStageTraceEntry {
     /// <summary>算子标识。</summary>
-    public required string StageId { get; init; }
+    public required StageId StageId { get; init; }
     /// <summary>执行状态。</summary>
     public required CompactionStageStatus Status { get; init; }
     /// <summary>执行前估算 token（未知为 0）。</summary>

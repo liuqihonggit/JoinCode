@@ -359,13 +359,13 @@ public class ActorBaseTest {
     [Fact]
     public void CreateBackpressureHandler_ZeroDelay_PreservesAsyncFlowIdentity() {
         AsyncFlowIdentity.SetActorId(ActorId.From("test-actor"));
-        string? seenActorId = null;
+        ActorId? seenActorId = null;
         var handler = ActorBase<string, string>.CreateBackpressureHandler(() => {
-            seenActorId = AsyncFlowIdentity.CurrentActorId?.Value;
+            seenActorId = AsyncFlowIdentity.CurrentActorId;
         });
         AsyncFlowIdentity.ClearActorId();
         handler(new BackpressureSignal(0, "src", TargetId.From("tgt"), WatermarkLevel.High, TimeSpan.Zero, 0));
-        seenActorId.Should().Be("test-actor");
+        seenActorId.Should().Be(ActorId.From("test-actor"));
         AsyncFlowIdentity.Clear();
     }
 
@@ -373,14 +373,14 @@ public class ActorBaseTest {
     [Fact]
     public async Task CreateBackpressureHandler_WithDelay_PreservesAsyncFlowIdentity() {
         AsyncFlowIdentity.SetActorId(ActorId.From("test-actor"));
-        var tcs = new TaskCompletionSource<string?>();
+        var tcs = new TaskCompletionSource<ActorId?>();
         var handler = ActorBase<string, string>.CreateBackpressureHandler(() => {
-            tcs.SetResult(AsyncFlowIdentity.CurrentActorId?.Value);
+            tcs.SetResult(AsyncFlowIdentity.CurrentActorId);
         });
         AsyncFlowIdentity.ClearActorId();
         handler(new BackpressureSignal(0, "src", TargetId.From("tgt"), WatermarkLevel.High, TimeSpan.FromMilliseconds(10), 0));
         var seenActorId = await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        seenActorId.Should().Be("test-actor");
+        seenActorId.Should().Be(ActorId.From("test-actor"));
         AsyncFlowIdentity.Clear();
     }
 

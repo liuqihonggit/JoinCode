@@ -23,14 +23,14 @@ public sealed class PerceptionExperimentTests {
         var experiment = GetExperiment();
         var treatment = experiment.Variants.First(item => item.Id == PerceptionExperimentVariants.Treatment);
         var recommendation = PerceptionCatalog.Default.BuildRecommendation(
-            PerceptionRuleIds.GitWorktreeOverlap, "rec-conflict-test", "body");
+            PerceptionRuleIds.GitWorktreeOverlap, RecommendationId.From("rec-conflict-test"), "body");
 
         var applied = PerceptionExperimentAssigner.Apply(recommendation, experiment, treatment);
 
-        applied.ExperimentId.Should().Be(PerceptionExperimentIds.ConflictOptionOrder);
+        applied.ExperimentId.Should().Be(ExperimentId.From(PerceptionExperimentIds.ConflictOptionOrder));
         applied.ExperimentVariant.Should().Be(PerceptionExperimentVariants.Treatment);
-        applied.Options[0].OptionId.Should().Be(PerceptionOptionIds.ContinueGuarded);
-        applied.Options.Select(item => item.OptionId).Should().BeEquivalentTo(recommendation.Options.Select(item => item.OptionId));
+        applied.Options[0].OptionId.Should().Be(OptionId.From(PerceptionOptionIds.ContinueGuarded));
+        applied.Options.Select(item => item.OptionId.Value).Should().BeEquivalentTo(recommendation.Options.Select(item => item.OptionId.Value));
     }
 
     [Fact]
@@ -57,15 +57,15 @@ public sealed class PerceptionExperimentTests {
         var entries = PerceptionLedger.ReadAll("/ledger", fs);
         entries.Should().Contain(e => e.Type == "assignment" && e.Variant == PerceptionExperimentVariants.Treatment);
         entries.Should().Contain(e => e.Type == "exposure" && e.Status == "exposed");
-        entries.Should().Contain(e => e.Type == "decision" && e.Status == "chosen" && e.OptionId == "continue_guarded"
-            && e.ExperimentId == PerceptionExperimentIds.ConflictOptionOrder && e.Variant == PerceptionExperimentVariants.Treatment);
-        entries.Should().Contain(e => e.Type == "execution" && e.Status == "succeeded" && e.OptionId == "continue_guarded");
+        entries.Should().Contain(e => e.Type == "decision" && e.Status == "chosen" && e.OptionId.Value == "continue_guarded"
+            && e.ExperimentId.Value == PerceptionExperimentIds.ConflictOptionOrder && e.Variant == PerceptionExperimentVariants.Treatment);
+        entries.Should().Contain(e => e.Type == "execution" && e.Status == "succeeded" && e.OptionId.Value == "continue_guarded");
 
-        var json = PerceptionExperimentReport.BuildJson("/ledger", PerceptionExperimentIds.ConflictOptionOrder, fs);
+        var json = PerceptionExperimentReport.BuildJson("/ledger", ExperimentId.From(PerceptionExperimentIds.ConflictOptionOrder), fs);
         json.Should().Contain("\"experimentId\":\"conflict_option_order\"");
         json.Should().Contain("\"variant\":\"B\"");
         json.Should().Contain("\"chosen\":1");
-        var textReport = PerceptionExperimentReport.BuildText("/ledger", PerceptionExperimentIds.ConflictOptionOrder, fs);
+        var textReport = PerceptionExperimentReport.BuildText("/ledger", ExperimentId.From(PerceptionExperimentIds.ConflictOptionOrder), fs);
         textReport.Should().Contain("变体 B");
         textReport.Should().Contain("选择=1");
     }
@@ -79,7 +79,7 @@ public sealed class PerceptionExperimentTests {
         public PerceptionSourceKind Kind => PerceptionSourceKind.System;
         public Task<PerceptionSourceResult> CollectAsync(CancellationToken cancellationToken = default) {
             var recommendation = PerceptionCatalog.Default.BuildRecommendation(
-                PerceptionRuleIds.GitWorktreeOverlap, "rec-conflict-test", "Git 工作区与其他分支重叠");
+                PerceptionRuleIds.GitWorktreeOverlap, RecommendationId.From("rec-conflict-test"), "Git 工作区与其他分支重叠");
             return Task.FromResult(new PerceptionSourceResult {
                 Events = [new PerceptionEvent {
                     EventId = "env-bootstrap:test",

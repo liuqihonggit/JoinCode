@@ -121,7 +121,7 @@ public sealed class HostContextSyncService : IAsyncDisposable {
     internal static string SerializeSnapshot(HostContextSnapshot snapshot) {
         var dto = new HostContextSnapshotDto {
             Timestamp = snapshot.Timestamp.ToString("O"),
-            HostPid = snapshot.HostProcessId,
+            HostPid = snapshot.HostProcessId.Value,
             Routing = snapshot.RoutingTable.ToDictionary(),
             BuildQueue = new HostContextBuildQueueDto {
                 Pending = snapshot.BuildQueue.PendingCount,
@@ -142,7 +142,7 @@ public sealed class HostContextSyncService : IAsyncDisposable {
 
             return new HostContextSnapshot {
                 Timestamp = DateTimeOffset.TryParse(dto.Timestamp, out var ts) ? ts : DateTimeOffset.UtcNow,
-                HostProcessId = dto.HostPid,
+                HostProcessId = ProcessId.From(dto.HostPid),
                 RoutingTable = dto.Routing ?? new Dictionary<string, string>(),
                 PendingMessages = new Dictionary<string, IReadOnlyList<ReadOnlyMemory<byte>>>(),
                 BuildQueue = new BuildQueueState {
@@ -154,7 +154,7 @@ public sealed class HostContextSyncService : IAsyncDisposable {
         } catch {
             return new HostContextSnapshot {
                 Timestamp = DateTimeOffset.UtcNow,
-                HostProcessId = "unknown",
+                HostProcessId = ProcessId.From("unknown"),
                 RoutingTable = new Dictionary<string, string>(),
                 PendingMessages = new Dictionary<string, IReadOnlyList<ReadOnlyMemory<byte>>>(),
                 BuildQueue = new BuildQueueState {

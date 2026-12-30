@@ -74,7 +74,7 @@ public sealed class ReasoningEngineStubAgentTests {
             var cone = engine.ConeOrchestrator.GetRole(role);
             Assert.NotNull(cone);
             Assert.True(cone.AllFragments.Count > 0, $"{role} 视锥应注册片段");
-            Assert.Contains(cone.AllFragments.Values, f => f.SourceItemId == item.Id);
+            Assert.Contains(cone.AllFragments.Values, f => f.SourceItemId.Value == item.Id);
         }
     }
 
@@ -91,7 +91,7 @@ public sealed class ReasoningEngineStubAgentTests {
             SubmittedBy = AgentRole.Prosecutor,
             SourceUrl = "https://example.com/doc",
         };
-        engine.AddEvidence(evidence, item.Id);
+        engine.AddEvidence(evidence, ClaimId.From(item.Id));
 
         var handler = new StubHttpHandler(HttpStatusCode.NotFound);
         var verifier = new EvidenceUrlVerifier(NullLogger<EvidenceUrlVerifier>.Instance, new HttpClient(handler));
@@ -116,7 +116,7 @@ public sealed class ReasoningEngineStubAgentTests {
             SubmittedBy = AgentRole.Prosecutor,
             SourceUrl = "https://example.com/doc",
         };
-        engine.AddEvidence(evidence, item.Id);
+        engine.AddEvidence(evidence, ClaimId.From(item.Id));
 
         var handler = new StubHttpHandler(HttpStatusCode.OK);
         var verifier = new EvidenceUrlVerifier(NullLogger<EvidenceUrlVerifier>.Instance, new HttpClient(handler));
@@ -141,7 +141,7 @@ public sealed class ReasoningEngineStubAgentTests {
             SubmittedBy = AgentRole.Prosecutor,
             SourceUrl = "https://example.com/doc",
         };
-        engine.AddEvidence(evidence, item.Id);
+        engine.AddEvidence(evidence, ClaimId.From(item.Id));
 
         await engine.VerifyAllEvidenceLinksAsync();
 

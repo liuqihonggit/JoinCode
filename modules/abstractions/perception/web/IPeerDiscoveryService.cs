@@ -13,5 +13,5 @@ public interface IPeerDiscoveryService {
     /// <summary>获取已连接的节点列表的快照拷贝。</summary>
     PeerInfo[] GetConnectedPeers();
     event EventHandler<PeerInfo>? PeerConnected;
-    event EventHandler<string>? PeerDisconnected;
+    event EventHandler<PeerId>? PeerDisconnected;
 }

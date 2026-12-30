@@ -33,7 +33,7 @@ public sealed record CliAuthorizationDecision {
     /// broker 为本次允许签发的一次性 grant — 客户端的默认路径会立即兑换，
     /// 兑换后置空；仅测试/诊断显式跳过兑换时可见。
     /// </summary>
-    public string? GrantId { get; init; }
+    public GrantId? GrantId { get; init; }
 
     /// <summary>构造允许结果。</summary>
     /// <param name="layer">允许层。</param>

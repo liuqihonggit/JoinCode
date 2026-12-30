@@ -15,8 +15,8 @@ public sealed class PerceptionRecommendationTests {
         text.Should().Contain("推荐ID: rec-conflict-test");
         text.Should().Contain("inspect_diff");
         text.Should().Contain("PERCEPTION_DECISION:");
-        ledger.Entries.Should().Contain(e => e.Type == "evaluation" && e.RecommendationId == RecId && e.Status == "met");
-        ledger.Entries.Should().Contain(e => e.Type == "delivered" && e.RecommendationId == RecId && e.Delivered);
+        ledger.Entries.Should().Contain(e => e.Type == "evaluation" && e.RecommendationId.Value == RecId && e.Status == "met");
+        ledger.Entries.Should().Contain(e => e.Type == "delivered" && e.RecommendationId.Value == RecId && e.Delivered);
     }
 
     [Fact]
@@ -31,8 +31,8 @@ public sealed class PerceptionRecommendationTests {
         session.FlushForEnd();
         await session.CollectAsync();
 
-        ledger.Entries.Should().Contain(e => e.Type == "decision" && e.Status == "chosen" && e.OptionId == "inspect_diff");
-        ledger.Entries.Should().Contain(e => e.Type == "execution" && e.Status == "succeeded" && e.OptionId == "inspect_diff" && e.Detail.Contains("git diff"));
+        ledger.Entries.Should().Contain(e => e.Type == "decision" && e.Status == "chosen" && e.OptionId.Value == "inspect_diff");
+        ledger.Entries.Should().Contain(e => e.Type == "execution" && e.Status == "succeeded" && e.OptionId.Value == "inspect_diff" && e.Detail.Contains("git diff"));
     }
 
     [Fact]
@@ -95,16 +95,16 @@ public sealed class PerceptionRecommendationTests {
             Type = PerceptionLedgerWire.EventType(PerceptionLedgerEventType.Decision),
             SessionId = SessionId.From("session-1"),
             QueryId = QueryId.From("query-1"),
-            RecommendationId = RecId,
+            RecommendationId = RecommendationId.From(RecId),
             RuleId = "git_worktree_overlap",
             Status = "chosen",
-            OptionId = "inspect_diff",
+            OptionId = OptionId.From("inspect_diff"),
         });
 
         var entries = PerceptionLedger.ReadAll(root, fs);
         entries.Should().ContainSingle();
         entries[0].Type.Should().Be("decision");
-        entries[0].OptionId.Should().Be("inspect_diff");
+        entries[0].OptionId.Value.Should().Be("inspect_diff");
         entries[0].Timestamp.Should().NotBeNullOrWhiteSpace();
     }
 
@@ -132,16 +132,16 @@ public sealed class PerceptionRecommendationTests {
                     Severity = PerceptionEventSeverity.MustNotify,
                     Text = "Git 工作区与其他分支重叠",
                     Recommendation = new PerceptionRecommendation {
-                        RecommendationId = RecId,
+                        RecommendationId = RecommendationId.From(RecId),
                         RuleId = "git_worktree_overlap",
                         RuleVersion = "1",
                         Title = "Git 工作区冲突",
                         Body = "当前分支与其他分支存在重叠文件",
                         Options = [
-                            new PerceptionOption("inspect_diff", "查看差异"),
-                            new PerceptionOption("stash_local", "暂存本地修改", "中风险", PerceptionOptionRisk.Mutating),
+                            new PerceptionOption(OptionId.From("inspect_diff"), "查看差异"),
+                            new PerceptionOption(OptionId.From("stash_local"), "暂存本地修改", "中风险", PerceptionOptionRisk.Mutating),
                         ],
-                        DefaultOptionId = "inspect_diff",
+                        DefaultOptionId = OptionId.From("inspect_diff"),
                         AllowIgnore = true,
                         RequireDecision = true,
                     },

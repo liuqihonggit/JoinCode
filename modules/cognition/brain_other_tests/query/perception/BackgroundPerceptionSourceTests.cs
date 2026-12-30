@@ -26,7 +26,7 @@ public sealed class BackgroundPerceptionSourceTests {
         evt.Recommendation.Should().NotBeNull();
         var rec = evt.Recommendation ?? throw new InvalidOperationException("推荐事件必须携带结构化推荐");
         rec.RuleId.Should().Be(PerceptionRuleIds.BackgroundTasksActive);
-        rec.Options.Select(o => o.OptionId).Should().BeEquivalentTo([
+        rec.Options.Select(o => o.OptionId.Value).Should().BeEquivalentTo([
             PerceptionOptionIds.BackgroundInspect, PerceptionOptionIds.BackgroundWait, PerceptionOptionIds.BackgroundContinue]);
         evt.Text.Should().Contain("2 项");
         rec.Body.Should().Contain("主动查看入口").And.Contain("shell_background_list");
@@ -90,9 +90,9 @@ public sealed class BackgroundPerceptionSourceTests {
         ledger.Entries.Should().Contain(e => e.Type == "evaluation" && e.RuleId == PerceptionRuleIds.BackgroundTaskLost
             && e.Status == "met" && e.SubjectKey == "PID 4242");
         ledger.Entries.Should().Contain(e => e.Type == "decision" && e.Status == "chosen"
-            && e.OptionId == PerceptionOptionIds.BackgroundInspect);
+            && e.OptionId.Value == PerceptionOptionIds.BackgroundInspect);
         ledger.Entries.Should().Contain(e => e.Type == "execution" && e.Status == "succeeded"
-            && e.OptionId == PerceptionOptionIds.BackgroundInspect && e.Detail.Contains("shell_background_list"));
+            && e.OptionId.Value == PerceptionOptionIds.BackgroundInspect && e.Detail.Contains("shell_background_list"));
     }
 
     [Fact]

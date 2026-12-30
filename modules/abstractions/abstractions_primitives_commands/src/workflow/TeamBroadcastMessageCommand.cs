@@ -9,7 +9,7 @@ public sealed record TeamBroadcastMessageCommand(
     TeamId TeamId,
     [Required(ErrorMessage = "sender_id 不能为空")]
     [StringLength(50, ErrorMessage = "发送者ID过长")]
-    string SenderId,
+    AgentId SenderId,
     [Required(ErrorMessage = "content 不能为空")]
     [StringLength(2000, ErrorMessage = "消息内容过长")]
     string Content,

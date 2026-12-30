@@ -38,7 +38,7 @@ public static class DiCycleDetector {
         foreach (var reg in registrations) {
             EnsureNode(dag, reg.ServiceType);
             EnsureNode(dag, reg.ImplementationType);
-            dag.TryAddEdge(new DagEdge { FromId = reg.ServiceType, ToId = reg.ImplementationType, Label = "REGISTER" });
+            dag.TryAddEdge(new DagEdge { FromId = Structura.Dag.DagNodeId.From(reg.ServiceType), ToId = Structura.Dag.DagNodeId.From(reg.ImplementationType), Label = "REGISTER" });
         }
 
         foreach (var dep in constructorDeps) {
@@ -47,7 +47,7 @@ public static class DiCycleDetector {
 
             EnsureNode(dag, dep.ClassName);
             EnsureNode(dag, dep.DependencyType);
-            dag.TryAddEdge(new DagEdge { FromId = dep.ClassName, ToId = dep.DependencyType, Label = "INJECT" });
+            dag.TryAddEdge(new DagEdge { FromId = Structura.Dag.DagNodeId.From(dep.ClassName), ToId = Structura.Dag.DagNodeId.From(dep.DependencyType), Label = "INJECT" });
         }
 
         return dag;
@@ -67,15 +67,15 @@ public static class DiCycleDetector {
     private static void ApplyEdgeReplacements(Dag<string> dag, Dictionary<string, string> serviceToImplMapping) {
         var edgeReplacements = new List<(string EdgeId, string NewTo)>();
         foreach (var edge in dag.Edges.Values) {
-            if (serviceToImplMapping.TryGetValue(edge.ToId, out var impl) && impl != edge.ToId) {
+            if (serviceToImplMapping.TryGetValue(edge.ToId.Value, out var impl) && impl != edge.ToId.Value) {
                 edgeReplacements.Add((edge.Id, impl));
             }
         }
         foreach (var (edgeId, newTo) in edgeReplacements) {
             var oldEdge = dag.Edges[edgeId];
-            dag.RemoveEdge(edgeId);
+            dag.RemoveEdge(Structura.Dag.DagEdgeId.From(edgeId));
             EnsureNode(dag, newTo);
-            dag.TryAddEdge(new DagEdge { FromId = oldEdge.FromId, ToId = newTo, Label = oldEdge.Label });
+            dag.TryAddEdge(new DagEdge { FromId = oldEdge.FromId, ToId = Structura.Dag.DagNodeId.From(newTo), Label = oldEdge.Label });
         }
     }
 

@@ -139,7 +139,7 @@ public sealed class WorkSecretStoreTests : IDisposable {
         var oldAfterRotation = await sut.GetAsync(oldEntry.SecretId).ConfigureAwait(true);
         oldAfterRotation.Should().NotBeNull();
         oldAfterRotation!.IsRotated.Should().BeTrue();
-        oldAfterRotation.RotatedToSecretId.Should().Be(newEntry.SecretId.Value);
+        oldAfterRotation.RotatedToSecretId.Should().Be(newEntry.SecretId);
 
         // 新密钥应可验证
         var isValid = await sut.ValidateAsync(newEntry.SecretId, "new-secret-value").ConfigureAwait(true);

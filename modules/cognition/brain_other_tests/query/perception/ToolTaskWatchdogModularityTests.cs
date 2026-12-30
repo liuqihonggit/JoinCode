@@ -156,7 +156,7 @@ public sealed class ToolTaskWatchdogModularityTests {
         evt.Text.Should().Contain("custom=probe");
         var notice = sink.Seen.Should().ContainSingle().Subject;
         notice.Level.Should().Be(ToolTaskWatchdogNoticeLevel.Escalated);
-        notice.TicketId.Should().Be("escalation:tooltask-slow");
+        notice.TicketId.Should().Be(TicketId.From("escalation:tooltask-slow"));
         notice.Action.Should().Be(ToolTaskRecoveryAction.Cancel);
     }
 
@@ -226,7 +226,7 @@ public sealed class ToolTaskWatchdogModularityTests {
     }
 
     private static ToolTaskWatchdogNotice Notice(ToolTaskWatchdogNoticeLevel level) =>
-        new(Snapshot(TimeSpan.FromMinutes(1)), level, "text", level is ToolTaskWatchdogNoticeLevel.Escalated ? "ticket" : null,
+        new(Snapshot(TimeSpan.FromMinutes(1)), level, "text", level is ToolTaskWatchdogNoticeLevel.Escalated ? TicketId.From("ticket") : (TicketId?)null,
             ToolTaskRecoveryAction.Inspect);
 
     private static ToolTaskWatchdogOptions Options() => new(Suspect, Escalate, ScanInterval);

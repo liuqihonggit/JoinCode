@@ -229,8 +229,8 @@ public sealed class GraphAnalytics : ServiceEntity, IGraphAnalytics {
 
         foreach (var edge in snap.CallEdges) {
             dag.TryAddEdge(new DagEdge {
-                FromId = edge.CallerSymbol,
-                ToId = edge.CalleeSymbol,
+                FromId = DagNodeId.From(edge.CallerSymbol),
+                ToId = DagNodeId.From(edge.CalleeSymbol),
                 Label = edge.CallKind.ToString(),
             });
         }
@@ -255,8 +255,8 @@ public sealed class GraphAnalytics : ServiceEntity, IGraphAnalytics {
 
         foreach (var edge in snap.DepEdges) {
             dag.TryAddEdge(new DagEdge {
-                FromId = edge.SourceSymbol,
-                ToId = edge.TargetSymbol,
+                FromId = DagNodeId.From(edge.SourceSymbol),
+                ToId = DagNodeId.From(edge.TargetSymbol),
                 Label = edge.DependencyKind.ToString(),
             });
         }

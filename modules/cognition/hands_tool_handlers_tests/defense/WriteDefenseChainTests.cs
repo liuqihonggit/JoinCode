@@ -119,7 +119,7 @@ public class WriteDefenseChainTests {
         var outcome = await defense.ExecuteAsync(CancellationToken.None);
 
         Assert.NotNull(outcome.Rejection);
-        Assert.Equal("second", outcome.RejectedStepId);
+        Assert.Equal("second", outcome.RejectedStepId?.Value);
         Assert.Equal(["first", "second"], outcome.StepTrail);
         Assert.Equal(["first", "second"], executed);
         var rejectedResult = outcome.Rejection ?? throw new InvalidOperationException("expected rejection");

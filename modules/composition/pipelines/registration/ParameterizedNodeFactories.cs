@@ -304,7 +304,7 @@ internal abstract class WriteDefenseStepNodeFactory : global::JoinCode.Abstracti
 
     /// <summary>绑定一个写入防御步骤 id。</summary>
     /// <param name="stepId">步骤 id（与 <c>write-defense-chain</c> 节点 id 同名）。</param>
-    protected WriteDefenseStepNodeFactory(string stepId) => _stepId = NodeId.From(stepId);
+    protected WriteDefenseStepNodeFactory(NodeId stepId) => _stepId = stepId;
 
     /// <summary>装配该步骤节点。</summary>
     /// <param name="services">装配期服务提供者。</param>
@@ -316,85 +316,85 @@ internal abstract class WriteDefenseStepNodeFactory : global::JoinCode.Abstracti
 /// <summary>节点 <c>write-defense-chain:reject-unc-path</c> 的工厂。</summary>
 internal sealed class WriteRejectUncPathStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 reject-unc-path 步骤。</summary>
-    public WriteRejectUncPathStepNodeFactory() : base("reject-unc-path") { }
+    public WriteRejectUncPathStepNodeFactory() : base(NodeId.From("reject-unc-path")) { }
 }
 
 /// <summary>节点 <c>write-defense-chain:reject-platform-path</c> 的工厂。</summary>
 internal sealed class WriteRejectPlatformPathStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 reject-platform-path 步骤。</summary>
-    public WriteRejectPlatformPathStepNodeFactory() : base("reject-platform-path") { }
+    public WriteRejectPlatformPathStepNodeFactory() : base(NodeId.From("reject-platform-path")) { }
 }
 
 /// <summary>节点 <c>write-defense-chain:reject-notebook-edit</c> 的工厂。</summary>
 internal sealed class WriteRejectNotebookEditStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 reject-notebook-edit 步骤。</summary>
-    public WriteRejectNotebookEditStepNodeFactory() : base("reject-notebook-edit") { }
+    public WriteRejectNotebookEditStepNodeFactory() : base(NodeId.From("reject-notebook-edit")) { }
 }
 
 /// <summary>节点 <c>write-defense-chain:reject-identical-strings</c> 的工厂。</summary>
 internal sealed class WriteRejectIdenticalStringsStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 reject-identical-strings 步骤。</summary>
-    public WriteRejectIdenticalStringsStepNodeFactory() : base("reject-identical-strings") { }
+    public WriteRejectIdenticalStringsStepNodeFactory() : base(NodeId.From("reject-identical-strings")) { }
 }
 
 /// <summary>节点 <c>write-defense-chain:resolve-sandbox</c> 的工厂。</summary>
 internal sealed class WriteResolveSandboxStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 resolve-sandbox 步骤。</summary>
-    public WriteResolveSandboxStepNodeFactory() : base("resolve-sandbox") { }
+    public WriteResolveSandboxStepNodeFactory() : base(NodeId.From("resolve-sandbox")) { }
 }
 
 /// <summary>节点 <c>write-defense-chain:swarm-boundary-guard</c> 的工厂。</summary>
 internal sealed class WriteSwarmBoundaryGuardStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 swarm-boundary-guard 步骤。</summary>
-    public WriteSwarmBoundaryGuardStepNodeFactory() : base("swarm-boundary-guard") { }
+    public WriteSwarmBoundaryGuardStepNodeFactory() : base(NodeId.From("swarm-boundary-guard")) { }
 }
 
 /// <summary>节点 <c>write-defense-chain:check-team-mem-secrets</c> 的工厂。</summary>
 internal sealed class WriteCheckTeamMemSecretsStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 check-team-mem-secrets 步骤。</summary>
-    public WriteCheckTeamMemSecretsStepNodeFactory() : base("check-team-mem-secrets") { }
+    public WriteCheckTeamMemSecretsStepNodeFactory() : base(NodeId.From("check-team-mem-secrets")) { }
 }
 
 /// <summary>节点 <c>write-defense-chain:guard-meta-memory</c> 的工厂。</summary>
 internal sealed class WriteGuardMetaMemoryStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 guard-meta-memory 步骤。</summary>
-    public WriteGuardMetaMemoryStepNodeFactory() : base("guard-meta-memory") { }
+    public WriteGuardMetaMemoryStepNodeFactory() : base(NodeId.From("guard-meta-memory")) { }
 }
 
 /// <summary>节点 <c>write-defense-chain:validate-settings-edit</c> 的工厂。</summary>
 internal sealed class WriteValidateSettingsEditStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 validate-settings-edit 步骤。</summary>
-    public WriteValidateSettingsEditStepNodeFactory() : base("validate-settings-edit") { }
+    public WriteValidateSettingsEditStepNodeFactory() : base(NodeId.From("validate-settings-edit")) { }
 }
 
 /// <summary>节点 <c>write-defense-chain:validate-keyword-sections-edit</c> 的工厂。</summary>
 internal sealed class WriteValidateKeywordSectionsEditStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 validate-keyword-sections-edit 步骤。</summary>
-    public WriteValidateKeywordSectionsEditStepNodeFactory() : base("validate-keyword-sections-edit") { }
+    public WriteValidateKeywordSectionsEditStepNodeFactory() : base(NodeId.From("validate-keyword-sections-edit")) { }
 }
 
 /// <summary>节点 <c>write-defense-chain:validate-doctor-agent-edit</c> 的工厂。</summary>
 internal sealed class WriteValidateDoctorAgentEditStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 validate-doctor-agent-edit 步骤。</summary>
-    public WriteValidateDoctorAgentEditStepNodeFactory() : base("validate-doctor-agent-edit") { }
+    public WriteValidateDoctorAgentEditStepNodeFactory() : base(NodeId.From("validate-doctor-agent-edit")) { }
 }
 
 /// <summary>节点 <c>write-defense-chain:require-read-before-write</c> 的工厂。</summary>
 internal sealed class WriteRequireReadBeforeWriteStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 require-read-before-write 步骤。</summary>
-    public WriteRequireReadBeforeWriteStepNodeFactory() : base("require-read-before-write") { }
+    public WriteRequireReadBeforeWriteStepNodeFactory() : base(NodeId.From("require-read-before-write")) { }
 }
 
 /// <summary>节点 <c>write-defense-chain:guard-stale-write</c> 的工厂。</summary>
 internal sealed class WriteGuardStaleWriteStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 guard-stale-write 步骤。</summary>
-    public WriteGuardStaleWriteStepNodeFactory() : base("guard-stale-write") { }
+    public WriteGuardStaleWriteStepNodeFactory() : base(NodeId.From("guard-stale-write")) { }
 }
 
 /// <summary>节点 <c>write-defense-chain:backup-before-write</c> 的工厂。</summary>
 internal sealed class WriteBackupBeforeWriteStepNodeFactory : WriteDefenseStepNodeFactory {
     /// <summary>绑定 backup-before-write 步骤。</summary>
-    public WriteBackupBeforeWriteStepNodeFactory() : base("backup-before-write") { }
+    public WriteBackupBeforeWriteStepNodeFactory() : base(NodeId.From("backup-before-write")) { }
 }
 
 /// <summary>

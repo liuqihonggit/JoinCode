@@ -31,7 +31,7 @@ public class WorkflowTaskExecutorTests {
             {
                 new()
                 {
-                    StepId = "step-1",
+                    StepId = StepId.From("step-1"),
                     Name = "First step",
                     StepType = WorkflowStepType.ToolCall,
                     ToolName = "test_tool"
@@ -61,7 +61,7 @@ public class WorkflowTaskExecutorTests {
             {
                 new()
                 {
-                    StepId = "step-1",
+                    StepId = StepId.From("step-1"),
                     Name = "Missing tool",
                     StepType = WorkflowStepType.ToolCall,
                     ToolName = null,
@@ -92,7 +92,7 @@ public class WorkflowTaskExecutorTests {
             {
                 new()
                 {
-                    StepId = "step-1",
+                    StepId = StepId.From("step-1"),
                     Name = "Step",
                     StepType = WorkflowStepType.ToolCall,
                     ToolName = "test_tool"
@@ -145,7 +145,7 @@ public class WorkflowTaskExecutorTests {
             {
                 new()
                 {
-                    StepId = "step-1",
+                    StepId = StepId.From("step-1"),
                     Name = "Agent step",
                     Description = "Run agent",
                     StepType = WorkflowStepType.AgentTask
@@ -173,7 +173,7 @@ public class WorkflowTaskExecutorTests {
             {
                 new()
                 {
-                    StepId = "step-1",
+                    StepId = StepId.From("step-1"),
                     Name = "Conditional",
                     StepType = WorkflowStepType.Conditional,
                     Parameters = new Dictionary<string, JsonElement>
@@ -218,7 +218,7 @@ public class WorkflowTaskExecutorTests {
             {
                 new()
                 {
-                    StepId = "step-1",
+                    StepId = StepId.From("step-1"),
                     Name = "Tool call via gateway",
                     StepType = WorkflowStepType.ToolCall,
                     ToolName = expectedToolName
@@ -265,7 +265,7 @@ public class WorkflowTaskExecutorTests {
             {
                 new()
                 {
-                    StepId = "step-1",
+                    StepId = StepId.From("step-1"),
                     Name = "Fail",
                     StepType = WorkflowStepType.ToolCall,
                     ToolName = "fail_tool",
@@ -281,7 +281,7 @@ public class WorkflowTaskExecutorTests {
         result.ErrorMessage.Should().Be("API failed");
         var serialized = System.Text.Json.JsonSerializer.Serialize(
             new StepStatus {
-                StepId = "step-1",
+                StepId = StepId.From("step-1"),
                 State = StepState.Failed,
                 Result = JsonElementHelper.FromString(string.Empty),
                 Error = "API failed",
@@ -305,7 +305,7 @@ public class WorkflowTaskExecutorTests {
             {
                 new()
                 {
-                    StepId = "step-1",
+                    StepId = StepId.From("step-1"),
                     Name = "Fail",
                     StepType = WorkflowStepType.ToolCall,
                     ToolName = "fail_tool",
@@ -321,7 +321,7 @@ public class WorkflowTaskExecutorTests {
         result.ErrorMessage.Should().Be("boom");
         var serialized = System.Text.Json.JsonSerializer.Serialize(
             new StepStatus {
-                StepId = "step-1",
+                StepId = StepId.From("step-1"),
                 State = StepState.Failed,
                 Result = JsonElementHelper.FromString(string.Empty),
                 Error = "boom",
@@ -348,7 +348,7 @@ public class WorkflowTaskExecutorTests {
             {
                 new()
                 {
-                    StepId = "step-1",
+                    StepId = StepId.From("step-1"),
                     Name = "Retry",
                     StepType = WorkflowStepType.ToolCall,
                     ToolName = "retry_tool",

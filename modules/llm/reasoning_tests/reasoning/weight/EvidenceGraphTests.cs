@@ -21,7 +21,7 @@ public sealed class EvidenceGraphTests {
         var graph = new EvidenceGraph();
         graph.AddNode(CreateEvidence("ev1"));
         graph.AddNode(CreateEvidence("ev2"));
-        graph.AddEdge("ev1", TargetId.From("ev2"), 0.8, "SUPPORTS");
+        graph.AddEdge(EvidenceId.From("ev1"), TargetId.From("ev2"), 0.8, "SUPPORTS");
 
         Assert.Single(graph.GetAllEdges());
     }
@@ -31,7 +31,7 @@ public sealed class EvidenceGraphTests {
         var graph = new EvidenceGraph();
         graph.AddNode(CreateEvidence("ev1"));
         graph.AddNode(CreateEvidence("ev2"));
-        graph.AddEdge("ev1", TargetId.From("ev2"), 0.8);
+        graph.AddEdge(EvidenceId.From("ev1"), TargetId.From("ev2"), 0.8);
 
         var before = graph.GetAllNodes()["ev1"].CurrentWeight;
         graph.ApplyMessagePassing(3);
@@ -46,8 +46,8 @@ public sealed class EvidenceGraphTests {
         graph.AddNode(CreateEvidence("ev1"));
         graph.AddNode(CreateEvidence("ev2"));
         graph.AddNode(CreateEvidence("ev3"));
-        graph.AddEdge("ev1", TargetId.From("ev2"), 0.8);
-        graph.AddEdge("ev2", TargetId.From("ev3"), 0.7);
+        graph.AddEdge(EvidenceId.From("ev1"), TargetId.From("ev2"), 0.8);
+        graph.AddEdge(EvidenceId.From("ev2"), TargetId.From("ev3"), 0.7);
 
         graph.ApplyMessagePassing(3);
         var score = graph.GetNodeTrustScore(NodeId.From("ev2"));
@@ -60,9 +60,9 @@ public sealed class EvidenceGraphTests {
         var graph = new EvidenceGraph();
         graph.AddNode(CreateEvidence("ev1"));
         graph.AddNode(CreateEvidence("ev2"));
-        graph.AddEdge("ev1", TargetId.From("ev2"), 0.8);
+        graph.AddEdge(EvidenceId.From("ev1"), TargetId.From("ev2"), 0.8);
 
-        var strength = graph.GetEdgeStrength("ev1", "ev2");
+        var strength = graph.GetEdgeStrength(DagNodeId.From("ev1"), DagNodeId.From("ev2"));
 
         Assert.Equal(0.8, strength);
     }
@@ -73,9 +73,9 @@ public sealed class EvidenceGraphTests {
         var graph = new EvidenceGraph();
         graph.AddNode(CreateEvidence("ev1"));
         graph.AddNode(CreateEvidence("ev2"));
-        graph.AddEdge("ev1", TargetId.From("ev2"), 0.6);
+        graph.AddEdge(EvidenceId.From("ev1"), TargetId.From("ev2"), 0.6);
 
-        var strength = graph.GetEdgeStrength("ev2", "ev1");
+        var strength = graph.GetEdgeStrength(DagNodeId.From("ev2"), DagNodeId.From("ev1"));
 
         Assert.Equal(0.6, strength);
     }
@@ -86,7 +86,7 @@ public sealed class EvidenceGraphTests {
         graph.AddNode(CreateEvidence("ev1"));
         graph.AddNode(CreateEvidence("ev2"));
 
-        var strength = graph.GetEdgeStrength("ev1", "ev2");
+        var strength = graph.GetEdgeStrength(DagNodeId.From("ev1"), DagNodeId.From("ev2"));
 
         Assert.Equal(1.0, strength);
     }
@@ -118,8 +118,8 @@ public sealed class EvidenceGraphTests {
         graph.AddNode(CreateEvidence("ev1"));
         graph.AddNode(CreateEvidence("ev2"));
         graph.AddNode(CreateEvidence("ev3"));
-        graph.AddEdge("ev1", TargetId.From("ev2"), 0.8);
-        graph.AddEdge("ev2", TargetId.From("ev3"), 0.7);
+        graph.AddEdge(EvidenceId.From("ev1"), TargetId.From("ev2"), 0.8);
+        graph.AddEdge(EvidenceId.From("ev2"), TargetId.From("ev3"), 0.7);
 
         var centrality = graph.CalculateGraphCentrality(NodeId.From("ev2"));
 
@@ -142,8 +142,8 @@ public sealed class EvidenceGraphTests {
         graph.AddNode(CreateEvidence("ev1"));
         graph.AddNode(CreateEvidence("ev2"));
         graph.AddNode(CreateEvidence("ev3"));
-        graph.AddEdge("ev1", TargetId.From("ev2"), 0.8);
-        graph.AddEdge("ev1", TargetId.From("ev3"), 0.7);
+        graph.AddEdge(EvidenceId.From("ev1"), TargetId.From("ev2"), 0.8);
+        graph.AddEdge(EvidenceId.From("ev1"), TargetId.From("ev3"), 0.7);
         // 设置邻居当前权重
         graph.GetAllNodes()["ev2"].CurrentWeight = 0.4;
         graph.GetAllNodes()["ev3"].CurrentWeight = 0.6;

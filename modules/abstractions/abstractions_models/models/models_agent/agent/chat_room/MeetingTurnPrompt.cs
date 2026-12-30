@@ -5,7 +5,7 @@ namespace JoinCode.Abstractions.Models.Agent;
 /// </summary>
 public sealed record MeetingPromptLine {
     /// <summary>发送者 AgentId。</summary>
-    public required string SenderId { get; init; }
+    public required AgentId SenderId { get; init; }
 
     /// <summary>发言正文。</summary>
     public required string Content { get; init; }

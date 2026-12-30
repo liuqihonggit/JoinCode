@@ -275,7 +275,7 @@ public sealed class EnvironmentPerceptionSource : IPerceptionSource, IEndFlushPe
     private static PerceptionRecommendation BuildConflictRecommendation(string signature, string body) =>
         PerceptionCatalog.Default.BuildRecommendation(
             PerceptionRuleIds.GitWorktreeOverlap,
-            $"rec-conflict-{ShortHash(signature)}",
+            RecommendationId.From($"rec-conflict-{ShortHash(signature)}"),
             body);
 
     private void EnqueueToPolicy(RuntimeEventRule rule, EnvironmentDeliveryItem item, DateTimeOffset now) {

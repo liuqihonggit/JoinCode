@@ -17,7 +17,7 @@ public interface ITransportTopology : IAsyncDisposable {
     ProcessId ProcessId { get; }
 
     /// <summary>主机进程标识；从机模式下为主机 PID，主机模式下为自身 PID。</summary>
-    string HostProcessId { get; }
+    ProcessId HostProcessId { get; }
 
     /// <summary>传输层是否已启动。</summary>
     bool IsRunning { get; }
@@ -37,7 +37,7 @@ public interface ITransportTopology : IAsyncDisposable {
     /// <param name="targetProcessId">目标进程标识</param>
     /// <param name="data">负载数据</param>
     /// <param name="ct">取消令牌</param>
-    ValueTask SendAsync(string targetProcessId, ReadOnlyMemory<byte> data, CancellationToken ct = default);
+    ValueTask SendAsync(ProcessId targetProcessId, ReadOnlyMemory<byte> data, CancellationToken ct = default);
 
     /// <summary>
     /// 跨进程广播数据到所有已连接进程。

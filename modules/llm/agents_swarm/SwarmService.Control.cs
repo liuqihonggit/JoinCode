@@ -34,7 +34,7 @@ public sealed partial class SwarmService {
             }
             var fresh = record.Events
                 .Where(e => !delivered.Contains(e.Sequence))
-                .Where(e => string.IsNullOrWhiteSpace(c.BeeNodeId) || string.Equals(e.NodeId, c.BeeNodeId, StringComparison.Ordinal))
+                .Where(e => c.BeeNodeId is not { IsEmpty: false } || string.Equals(e.NodeId?.Value, c.BeeNodeId.Value.Value, StringComparison.Ordinal))
                 .ToList();
             if (fresh.Count == 0) continue;
             events.AddRange(fresh);
@@ -193,7 +193,7 @@ public sealed partial class SwarmService {
 
     private static bool MatchesSelector(SwarmRecord record, SwarmBeeRecord node, string selector) {
         var text = selector.Trim();
-        if (string.Equals(text, node.NodeId, StringComparison.Ordinal)) return true;
+        if (string.Equals(text, node.NodeId.Value, StringComparison.Ordinal)) return true;
         var trimmed = text.StartsWith('#') ? text[1..] : text;
         return int.TryParse(trimmed, out var index) && IndexOfNode(record, node) == index;
     }
@@ -326,11 +326,11 @@ public sealed partial class SwarmService {
             old.CompletedAt = now;
             AppendSnapshot(old);
             CopySnapshots(old, replacement);
-            foreach (var node in record.Nodes.Where(n => n.DependsOn.Contains(old.NodeId, StringComparer.Ordinal))) {
-                node.DependsOn = node.DependsOn.Select(d => string.Equals(d, old.NodeId, StringComparison.Ordinal) ? replacement.NodeId : d).ToList();
+            foreach (var node in record.Nodes.Where(n => n.DependsOn.Contains(old.NodeId.Value, StringComparer.Ordinal))) {
+                node.DependsOn = node.DependsOn.Select(d => string.Equals(d, old.NodeId.Value, StringComparison.Ordinal) ? replacement.NodeId.Value : d).ToList();
             }
             record.Nodes.Add(replacement);
-            affected.Add(replacement.NodeId);
+            affected.Add(replacement.NodeId.Value);
         }
         if (affected.Count == 0) return SwarmControlResult.Ok("没有可替换的节点（已完成节点保持不变）。", []);
         TransitionState(record, SwarmLifecycleState.Running);
@@ -354,12 +354,12 @@ public sealed partial class SwarmService {
     private static SwarmBeeRecord CreateReplacementRecord(SwarmRecord record, SwarmBeeRecord old, DateTime now) {
         var attempt = old.Attempt + 1;
         var newId = $"{old.NodeId}-r{attempt}";
-        while (record.Nodes.Any(n => string.Equals(n.NodeId, newId, StringComparison.Ordinal))) {
+        while (record.Nodes.Any(n => string.Equals(n.NodeId.Value, newId, StringComparison.Ordinal))) {
             attempt++;
             newId = $"{old.NodeId}-r{attempt}";
         }
         return new SwarmBeeRecord {
-            NodeId = newId,
+            NodeId = BeeNodeId.From(newId),
             Objective = old.Objective,
             Verification = old.Verification,
             DependsOn = [.. old.DependsOn],
@@ -370,7 +370,7 @@ public sealed partial class SwarmService {
             AcceptanceItems = [.. old.AcceptanceItems],
             Status = SwarmBeeState.Pending,
             Attempt = attempt,
-            ReplacedFrom = old.NodeId
+            ReplacedFrom = old.NodeId.Value
         };
     }
 
@@ -424,7 +424,7 @@ public sealed partial class SwarmService {
             return SwarmControlResult.Fail($"蜂群 {record.SwarmId} 处于 {record.State}，不能回灌验证输出。");
         var delivery = new SwarmVerificationDelivery {
             SwarmId = record.SwarmId,
-            NodeId = NullIfBlank(request.NodeIds.Count == 1 ? request.NodeIds[0] : null),
+            NodeId = request.NodeIds.Count == 1 && !string.IsNullOrWhiteSpace(request.NodeIds[0]) ? BeeNodeId.From(request.NodeIds[0]) : null,
             Output = Truncate(output, 4000),
             Success = request.Success,
             Commands = NullIfBlank(request.Commands),
@@ -446,10 +446,10 @@ public sealed partial class SwarmService {
             if (node.AgentId is not { } agentId) continue;
             try {
                 var ok = await _agentService.SendMessageToAgentAsync(agentId, message, ct).ConfigureAwait(false);
-                if (ok) delivered.Add(node.NodeId); else failed.Add(node.NodeId);
+                if (ok) delivered.Add(node.NodeId.Value); else failed.Add(node.NodeId.Value);
             } catch (Exception ex) when (ex is not OperationCanceledException) {
                 _logger?.LogWarning(ex, "[SWARM:VERIFY] 回灌验证输出失败: swarm={SwarmId} node={NodeId}", record.SwarmId, node.NodeId);
-                failed.Add(node.NodeId);
+                failed.Add(node.NodeId.Value);
             }
         }
         await PersistRecordAsync(record, ct).ConfigureAwait(false);

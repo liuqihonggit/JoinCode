@@ -49,7 +49,7 @@ public sealed class DToTStateStoreTests {
 
     [Fact]
     public void StateId_SanitizesSessionId() {
-        DToTStateStore.BuildStateId(SessionId.From("20260101-1200-proj-branch/parent-1")).Should().NotContain("/");
-        DToTStateStore.BuildStateId(SessionId.From("a:b")).Should().Be("dtot_a_b");
+        DToTStateStore.BuildStateId(SessionId.From("20260101-1200-proj-branch/parent-1")).Value.Should().NotContain("/");
+        DToTStateStore.BuildStateId(SessionId.From("a:b")).Value.Should().Be("dtot_a_b");
     }
 }

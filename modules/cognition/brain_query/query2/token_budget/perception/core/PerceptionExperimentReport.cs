@@ -23,7 +23,7 @@ internal sealed class PerceptionVariantReportData {
 /// <summary>实验报表数据（内部 DTO）。</summary>
 internal sealed class PerceptionExperimentReportData {
     /// <summary>实验 ID。</summary>
-    public string ExperimentId { get; init; } = string.Empty;
+    public ExperimentId ExperimentId { get; init; } = ExperimentId.Empty;
     /// <summary>去重会话总数。</summary>
     public int TotalSessions { get; init; }
     /// <summary>该实验台账记录总数。</summary>
@@ -49,7 +49,7 @@ public static class PerceptionExperimentReport {
     /// <param name="experimentId">实验 ID。</param>
     /// <param name="fileSystem">文件系统抽象。</param>
     /// <returns>JSON 文本。</returns>
-    public static string BuildJson(string ledgerDirectory, string experimentId, IFileSystem fileSystem) {
+    public static string BuildJson(string ledgerDirectory, ExperimentId experimentId, IFileSystem fileSystem) {
         var data = Build(ledgerDirectory, experimentId, fileSystem);
         return RelaxedJsonSerializer.Serialize(data, PerceptionExperimentReportJsonContext.Default);
     }
@@ -59,7 +59,7 @@ public static class PerceptionExperimentReport {
     /// <param name="experimentId">实验 ID。</param>
     /// <param name="fileSystem">文件系统抽象。</param>
     /// <returns>文本报表。</returns>
-    public static string BuildText(string ledgerDirectory, string experimentId, IFileSystem fileSystem) {
+    public static string BuildText(string ledgerDirectory, ExperimentId experimentId, IFileSystem fileSystem) {
         var data = Build(ledgerDirectory, experimentId, fileSystem);
         var lines = new List<string> {
             $"实验 {data.ExperimentId}：会话 {data.TotalSessions}，台账 {data.TotalEntries}",
@@ -73,9 +73,9 @@ public static class PerceptionExperimentReport {
         return string.Join(Environment.NewLine, lines);
     }
 
-    private static PerceptionExperimentReportData Build(string ledgerDirectory, string experimentId, IFileSystem fileSystem) {
+    private static PerceptionExperimentReportData Build(string ledgerDirectory, ExperimentId experimentId, IFileSystem fileSystem) {
         var entries = PerceptionLedger.ReadAll(ledgerDirectory, fileSystem)
-            .Where(entry => string.Equals(entry.ExperimentId, experimentId, StringComparison.Ordinal))
+            .Where(entry => entry.ExperimentId == experimentId)
             .ToList();
         var sessionVariants = ResolveSessionVariants(entries);
         var variants = new Dictionary<string, PerceptionVariantReportData>(StringComparer.Ordinal);
@@ -120,8 +120,8 @@ public static class PerceptionExperimentReport {
             else if (string.Equals(entry.Status, "suppressed", StringComparison.Ordinal)) report.Suppressed++;
         } else if (string.Equals(entry.Type, PerceptionLedgerWire.EventType(PerceptionLedgerEventType.Decision), StringComparison.Ordinal)) {
             Increment(report.Decisions, entry.Status);
-            if (string.Equals(entry.Status, "chosen", StringComparison.Ordinal) && !string.IsNullOrEmpty(entry.OptionId))
-                Increment(report.OptionChoices, entry.OptionId);
+            if (string.Equals(entry.Status, "chosen", StringComparison.Ordinal) && !entry.OptionId.IsEmpty)
+                Increment(report.OptionChoices, entry.OptionId.Value);
         } else if (string.Equals(entry.Type, PerceptionLedgerWire.EventType(PerceptionLedgerEventType.Execution), StringComparison.Ordinal)) {
             Increment(report.Executions, entry.Status);
         }

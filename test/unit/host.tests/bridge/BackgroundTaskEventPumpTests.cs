@@ -18,8 +18,8 @@ public sealed class BackgroundTaskEventPumpTests {
         /// <summary>OnSwarmUpdated 调用（swarmId, formation, 节点数, 最近活动）</summary>
         public List<(string SwarmId, string Formation, int Nodes, string? LastActivity)> SwarmCalls { get; } = [];
 
-        public void OnSwarmUpdated(string swarmId, string formation, IReadOnlyList<SwarmNodeSummary> nodes, int elapsedMs = 0) {
-            SwarmCalls.Add((swarmId, formation, nodes.Count, nodes.Count > 0 ? nodes[0].LastActivity : null));
+        public void OnSwarmUpdated(SwarmId swarmId, string formation, IReadOnlyList<SwarmNodeSummary> nodes, int elapsedMs = 0) {
+            SwarmCalls.Add((swarmId.Value, formation, nodes.Count, nodes.Count > 0 ? nodes[0].LastActivity : null));
         }
 
         public void OnText(string content) { }
@@ -498,10 +498,10 @@ public sealed class BackgroundTaskEventPumpTests {
             SessionId = sessionId,
             CreatedAt = DateTime.UtcNow.AddMinutes(-1),
             Nodes = [
-                new SwarmBeeRecord { NodeId = "bee-1", Objective = "调研渲染链", Status = SwarmBeeState.Running },
-                new SwarmBeeRecord { NodeId = "bee-2", Objective = "修复滚动", Status = SwarmBeeState.Pending, DependsOn = ["bee-1"] },
+                new SwarmBeeRecord { NodeId = BeeNodeId.From("bee-1"), Objective = "调研渲染链", Status = SwarmBeeState.Running },
+                new SwarmBeeRecord { NodeId = BeeNodeId.From("bee-2"), Objective = "修复滚动", Status = SwarmBeeState.Pending, DependsOn = ["bee-1"] },
             ],
-            Events = [new SwarmEvent { SwarmId = SwarmId.From(swarmId), Sequence = 1, NodeId = "bee-1", Summary = "读取 FooterBar" }],
+            Events = [new SwarmEvent { SwarmId = SwarmId.From(swarmId), Sequence = 1, NodeId = BeeNodeId.From("bee-1"), Summary = "读取 FooterBar" }],
         };
 
     private static Mock<ISwarmService> CreateSwarmService(params SwarmRecord[] records) {

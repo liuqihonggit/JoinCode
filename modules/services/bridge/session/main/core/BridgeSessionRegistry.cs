@@ -25,8 +25,8 @@ internal sealed class BridgeSessionRegistry {
     public bool HasWorktree(SessionId sessionId) => _sessions.TryGetValue(sessionId, out var s) && s.WorktreePath is not null;
 
     /// <summary>获取兼容 ID — 对齐 TS 端 sessionCompatIds.get(sessionId) ?? sessionId</summary>
-    public string GetCompatId(SessionId sessionId)
-        => _sessions.TryGetValue(sessionId, out var s) && s.CompatId is not null ? s.CompatId : sessionId.Value;
+    public CompatId GetCompatId(SessionId sessionId)
+        => _sessions.TryGetValue(sessionId, out var s) && s.CompatId is not null ? s.CompatId.GetValueOrDefault() : CompatId.From(sessionId.Value);
 
     /// <summary>获取会话句柄</summary>
     public BridgeSubprocessHandle? GetHandle(SessionId sessionId)
@@ -78,10 +78,10 @@ internal sealed class BridgeSessionRegistry {
 
     /// <summary>获取所有兼容 ID 映射（sessionId → compatId）</summary>
 
-    public IEnumerable<KeyValuePair<SessionId, string>> GetAllCompatIds()
+    public IEnumerable<KeyValuePair<SessionId, CompatId>> GetAllCompatIds()
         => _sessions
             .Where(kvp => kvp.Value.CompatId is not null)
-            .Select(kvp => new KeyValuePair<SessionId, string>(kvp.Key, kvp.Value.CompatId ?? string.Empty));
+            .Select(kvp => new KeyValuePair<SessionId, CompatId>(kvp.Key, kvp.Value.CompatId.GetValueOrDefault()));
 
     /// <summary>获取最近注册的会话（按注册时间最新）</summary>
     public KeyValuePair<SessionId, BridgeSubprocessHandle?>? GetLastSession() {
@@ -152,7 +152,7 @@ internal sealed class BridgeSessionRegistry {
     public void Remove(SessionId sessionId) => _sessions.TryRemove(sessionId, out _);
 
     /// <summary>获取兼容 ID（内部，供 CleanupSession 跨 tracker 协作）</summary>
-    internal bool TryGetCompatId(SessionId sessionId, out string? compatId) {
+    internal bool TryGetCompatId(SessionId sessionId, out CompatId? compatId) {
         compatId = _sessions.TryGetValue(sessionId, out var s) ? s.CompatId : null;
         return compatId is not null;
     }

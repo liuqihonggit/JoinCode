@@ -46,7 +46,7 @@ public class HostContextSyncServiceSerializeSnapshotTests {
         int pending = 0,
         int running = 0) => new() {
         Timestamp = ts ?? new DateTimeOffset(2026, 9, 30, 12, 0, 0, TimeSpan.Zero),
-        HostProcessId = hostPid,
+        HostProcessId = ProcessId.From(hostPid),
         RoutingTable = routing ?? new Dictionary<string, string>(),
         PendingMessages = new Dictionary<string, IReadOnlyList<ReadOnlyMemory<byte>>>(),
         BuildQueue = new BuildQueueState {
@@ -106,7 +106,7 @@ public class HostContextSyncServiceDeserializeSnapshotTests {
         var ts = new DateTimeOffset(2026, 9, 30, 12, 0, 0, TimeSpan.Zero);
         var snap = new HostContextSnapshot {
             Timestamp = ts,
-            HostProcessId = "host-999",
+            HostProcessId = ProcessId.From("host-999"),
             RoutingTable = new Dictionary<string, string>(),
             PendingMessages = new Dictionary<string, IReadOnlyList<ReadOnlyMemory<byte>>>(),
             BuildQueue = new BuildQueueState {
@@ -118,7 +118,7 @@ public class HostContextSyncServiceDeserializeSnapshotTests {
         var json = HostContextSyncService.SerializeSnapshot(snap);
         var restored = HostContextSyncService.DeserializeSnapshot(json);
         restored.Should().NotBeNull();
-        restored!.HostProcessId.Should().Be("host-999");
+        restored!.HostProcessId.Should().Be(ProcessId.From("host-999"));
         restored.Timestamp.Should().Be(ts);
     }
 
@@ -127,21 +127,21 @@ public class HostContextSyncServiceDeserializeSnapshotTests {
         var json = """{"unknown":"data"}""";
         var restored = HostContextSyncService.DeserializeSnapshot(json);
         restored.Should().NotBeNull();
-        restored!.HostProcessId.Should().Be("unknown");
+        restored!.HostProcessId.Should().Be(ProcessId.From("unknown"));
     }
 
     [Fact]
     public void malformed_json_returns_fallback_snapshot() {
         var restored = HostContextSyncService.DeserializeSnapshot("not json at all");
         restored.Should().NotBeNull();
-        restored!.HostProcessId.Should().Be("unknown");
+        restored!.HostProcessId.Should().Be(ProcessId.From("unknown"));
     }
 
     [Fact]
     public void round_trip_preserves_hostpid() {
         var snap = new HostContextSnapshot {
             Timestamp = DateTimeOffset.UtcNow,
-            HostProcessId = "round-trip-host",
+            HostProcessId = ProcessId.From("round-trip-host"),
             RoutingTable = new Dictionary<string, string> { ["a"] = "b" },
             PendingMessages = new Dictionary<string, IReadOnlyList<ReadOnlyMemory<byte>>>(),
             BuildQueue = new BuildQueueState {
@@ -153,6 +153,6 @@ public class HostContextSyncServiceDeserializeSnapshotTests {
         var json = HostContextSyncService.SerializeSnapshot(snap);
         var restored = HostContextSyncService.DeserializeSnapshot(json);
         restored.Should().NotBeNull();
-        restored!.HostProcessId.Should().Be("round-trip-host");
+        restored!.HostProcessId.Should().Be(ProcessId.From("round-trip-host"));
     }
 }

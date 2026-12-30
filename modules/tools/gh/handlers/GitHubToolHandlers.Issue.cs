@@ -311,7 +311,7 @@ public partial class GitHubToolHandlers {
                     foreach (var childNum in ParseCsvToList(add_sub_issue)) {
                         var childNodeId = await GetIssueNodeIdAsync(client, owner, repoName, ParseNumberFromRef(childNum), cancellationToken).ConfigureAwait(false);
                         if (string.IsNullOrEmpty(childNodeId)) return Fail($"无法获取子 Issue {childNum} 的 node_id");
-                        var (ok, err) = await AddSubIssueGraphQLAsync(client, nodeId, childNodeId, cancellationToken).ConfigureAwait(false);
+                        var (ok, err) = await AddSubIssueGraphQLAsync(client, NodeId.From(nodeId), NodeId.From(childNodeId), cancellationToken).ConfigureAwait(false);
                         if (!ok) return Fail(err);
                     }
                 }
@@ -319,21 +319,21 @@ public partial class GitHubToolHandlers {
                     foreach (var childNum in ParseCsvToList(remove_sub_issue)) {
                         var childNodeId = await GetIssueNodeIdAsync(client, owner, repoName, ParseNumberFromRef(childNum), cancellationToken).ConfigureAwait(false);
                         if (string.IsNullOrEmpty(childNodeId)) return Fail($"无法获取子 Issue {childNum} 的 node_id");
-                        var (ok, err) = await RemoveSubIssueGraphQLAsync(client, nodeId, childNodeId, cancellationToken).ConfigureAwait(false);
+                        var (ok, err) = await RemoveSubIssueGraphQLAsync(client, NodeId.From(nodeId), NodeId.From(childNodeId), cancellationToken).ConfigureAwait(false);
                         if (!ok) return Fail(err);
                     }
                 }
                 if (!string.IsNullOrWhiteSpace(parent)) {
                     var parentNodeId = await GetIssueNodeIdAsync(client, owner, repoName, ParseNumberFromRef(parent), cancellationToken).ConfigureAwait(false);
                     if (string.IsNullOrEmpty(parentNodeId)) return Fail($"无法获取父 Issue {parent} 的 node_id");
-                    var (ok, err) = await AddSubIssueGraphQLAsync(client, parentNodeId, nodeId, cancellationToken).ConfigureAwait(false);
+                    var (ok, err) = await AddSubIssueGraphQLAsync(client, NodeId.From(parentNodeId), NodeId.From(nodeId), cancellationToken).ConfigureAwait(false);
                     if (!ok) return Fail(err);
                 }
                 if (remove_parent == true) {
                     var (parentId, parentErr) = await GetIssueParentIdAsync(client, owner, repoName, number, cancellationToken).ConfigureAwait(false);
                     if (parentErr is not null) return Fail(parentErr);
                     if (string.IsNullOrEmpty(parentId)) return Fail($"Issue {number} 没有父 issue。如需设置父 issue，使用 --parent <number>");
-                    var (ok, err) = await RemoveSubIssueGraphQLAsync(client, parentId, nodeId, cancellationToken).ConfigureAwait(false);
+                    var (ok, err) = await RemoveSubIssueGraphQLAsync(client, NodeId.From(parentId), NodeId.From(nodeId), cancellationToken).ConfigureAwait(false);
                     if (!ok) return Fail(err);
                 }
                 if (!string.IsNullOrWhiteSpace(add_blocked_by)) {

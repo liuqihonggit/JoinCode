@@ -5,7 +5,7 @@ namespace Core.Scheduling.Tasks;
 /// </summary>
 public sealed partial class McpMonitorStatus {
     /// <summary>监控会话唯一标识。</summary>
-    public required string MonitorId { get; init; }
+    public required MonitorId MonitorId { get; init; }
     /// <summary>监控的 MCP 服务器名称。</summary>
     public required string ServerName { get; init; }
     /// <summary>监控会话当前状态。</summary>

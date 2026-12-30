@@ -24,7 +24,7 @@ internal sealed partial class V1EnvRegistrationMiddleware : ServiceEntity, IMidd
         });
 
         var bridgeConfig = new BridgeEnvironmentRegistration {
-            BridgeId = Guid.NewGuid().ToString("N"),
+            BridgeId = BridgeId.From(Guid.NewGuid().ToString("N")),
             MachineName = ctx.Parameters.MachineName,
             Dir = ctx.Parameters.Dir,
             Branch = ctx.Parameters.Branch,
@@ -43,7 +43,7 @@ internal sealed partial class V1EnvRegistrationMiddleware : ServiceEntity, IMidd
 
         ctx.ApiClient = apiClient;
         ctx.EnvironmentId = regResponse.EnvironmentId;
-        ctx.EnvironmentSecret = regResponse.BridgeId;
+        ctx.EnvironmentSecret = regResponse.BridgeId.Value;
         ctx.SessionIngressUrl = regResponse.SessionIngressUrl ?? ctx.Parameters.SessionIngressUrl;
 
         ctx.Logger?.LogInformation("Bridge v1: 环境已注册: {EnvId}", ctx.EnvironmentId);

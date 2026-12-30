@@ -62,7 +62,7 @@ public sealed partial class PlanModeManager : IPlanModeManager, IAsyncDisposable
         /// <summary>获取或设置退出计划模式后是否需要发送一次性通知</summary>
         public bool NeedsPlanModeExitAttachment { get; set; }
         /// <summary>获取或设置当前计划标识</summary>
-        public string? CurrentPlanId { get; set; }
+        public PlanId? CurrentPlanId { get; set; }
     }
 
     /// <summary>
@@ -97,12 +97,12 @@ public sealed partial class PlanModeManager : IPlanModeManager, IAsyncDisposable
     /// <summary>
     /// 当前是否处于计划模式
     /// </summary>
-    public bool IsInPlanMode => CurrentPlanId != null && _plans.TryGetValue(CurrentPlanId, out var plan) && plan.IsInPlanMode;
+    public bool IsInPlanMode => CurrentPlanId != null && _plans.TryGetValue(CurrentPlanId.GetValueOrDefault().Value, out var plan) && plan.IsInPlanMode;
 
     /// <summary>
     /// 当前计划ID
     /// </summary>
-    public string? CurrentPlanId {
+    public PlanId? CurrentPlanId {
         get => CurrentSessionState().CurrentPlanId;
         private set => CurrentSessionState().CurrentPlanId = value;
     }

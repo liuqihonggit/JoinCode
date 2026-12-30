@@ -93,12 +93,12 @@ internal sealed class DToTStateMachine {
     /// <returns>运行结果（终态 + 快照）。</returns>
     public async Task<DToTRunResult> RunAsync(
         SessionId sessionId,
-        string stateId,
+        DToTStateId stateId,
         string userInput,
         DToTStateSnapshot? resumeSnapshot,
         CancellationToken ct) {
         ArgumentException.ThrowIfNullOrEmpty(sessionId.Value, nameof(sessionId));
-        ArgumentException.ThrowIfNullOrEmpty(stateId);
+        ArgumentException.ThrowIfNullOrEmpty(stateId.Value, nameof(stateId));
         ArgumentNullException.ThrowIfNull(userInput);
         ct.ThrowIfCancellationRequested();
         var trimmedInput = userInput.Trim();
@@ -136,7 +136,7 @@ internal sealed class DToTStateMachine {
         return CreateFailOpenResult(sessionId, stateId, NodeId.From(lastNodeId), state);
     }
 
-    private DToTRunResult? TryBuildDirectionChoiceResult(SessionId sessionId, string stateId, string trimmedInput, DToTStateSnapshot? resumeSnapshot) {
+    private DToTRunResult? TryBuildDirectionChoiceResult(SessionId sessionId, DToTStateId stateId, string trimmedInput, DToTStateSnapshot? resumeSnapshot) {
         if (resumeSnapshot is null || DToTTaskSignalDetector.IsTask(trimmedInput, _keywords) || !DToTDirectionChoice.IsDirectionChoice(trimmedInput, _keywords)) return null;
         Diag.WriteLine("[DTOT-DIRECTION] 方向确认输入（非任务补充）→ 保留上下文直接放行");
         return new DToTRunResult(DToTTerminal.Pass, null, null, new DToTStateSnapshot(
@@ -172,10 +172,10 @@ internal sealed class DToTStateMachine {
             MaxTurnsAtS3 = _graph.Budget.MaxTurnsAtS3, ClarifyQuestions = _clarifyQuestions,
         }, ct).ConfigureAwait(false);
 
-    private DToTRunResult CreateFailOpenResult(SessionId sessionId, string stateId, NodeId nodeId, DToTRunState state) =>
+    private DToTRunResult CreateFailOpenResult(SessionId sessionId, DToTStateId stateId, NodeId nodeId, DToTRunState state) =>
         new(DToTTerminal.FailOpen, null, null, CreateSnapshot(sessionId, stateId, nodeId, state));
 
-    private DToTStateSnapshot CreateSnapshot(SessionId sessionId, string stateId, NodeId nodeId, DToTRunState state) => new(
+    private DToTStateSnapshot CreateSnapshot(SessionId sessionId, DToTStateId stateId, NodeId nodeId, DToTRunState state) => new(
         sessionId, stateId, nodeId,
         new Dictionary<string, FactValue>(state.Facts, StringComparer.Ordinal),
         new List<EvidenceRecord>(state.Evidence),

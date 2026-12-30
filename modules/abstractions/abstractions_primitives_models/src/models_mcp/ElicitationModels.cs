@@ -22,7 +22,7 @@ public sealed record ElicitRequestParams {
     /// <summary>获取或设置 elicitation 标识。</summary>
     [JsonPropertyName("elicitationId")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? ElicitationId { get; init; }
+    public ElicitationId? ElicitationId { get; init; }
 }
 
 public sealed record ElicitSchema {
@@ -97,7 +97,7 @@ public sealed record ElicitResult {
 public sealed record ElicitationCompleteNotificationParams {
     /// <summary>获取或设置 elicitation 标识。</summary>
     [JsonPropertyName("elicitationId")]
-    public string ElicitationId { get; init; } = string.Empty;
+    public ElicitationId ElicitationId { get; init; } = ElicitationId.Empty;
 }
 
 public enum ElicitAction {

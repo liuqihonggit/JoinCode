@@ -58,7 +58,7 @@ public sealed class BusTransport : ITransportTopology {
     public ProcessId ProcessId => _processId;
 
     /// <inheritdoc/>
-    public string HostProcessId => _role?.HostProcessId ?? ProcessId.Value;
+    public ProcessId HostProcessId => _role?.HostProcessId ?? ProcessId;
 
     /// <inheritdoc/>
     public bool IsRunning => Volatile.Read(ref _disposed) == 0 && _role is not null;
@@ -79,20 +79,20 @@ public sealed class BusTransport : ITransportTopology {
     }
 
     /// <inheritdoc/>
-    public async ValueTask SendAsync(string targetProcessId, ReadOnlyMemory<byte> data, CancellationToken ct = default) {
+    public async ValueTask SendAsync(ProcessId targetProcessId, ReadOnlyMemory<byte> data, CancellationToken ct = default) {
         ThrowIfDisposed();
         if (_role is null) throw new InvalidOperationException("Transport not started");
 
-        var envelope = BinaryProtocol.Encode(MessageType.Data, ProcessId.Value, targetProcessId, data);
+        var envelope = BinaryProtocol.Encode(MessageType.Data, ProcessId.Value, targetProcessId.Value, data);
 
         if (_role.Role == ProcessRole.Host) {
-            if (targetProcessId == ProcessId.Value) {
-                _receiveChannel.Writer.TryWrite(new TransportFrame(ProcessId.Value, data));
+            if (targetProcessId == ProcessId) {
+                _receiveChannel.Writer.TryWrite(new TransportFrame(ProcessId, data));
                 return;
             }
 
             foreach (var kvp in Volatile.Read(ref _clientConnections)) {
-                if (kvp.Key != targetProcessId) continue;
+                if (kvp.Key != targetProcessId.Value) continue;
                 await kvp.Value.WriteAsync(envelope, ct).ConfigureAwait(false);
                 break;
             }
@@ -153,7 +153,7 @@ public sealed class BusTransport : ITransportTopology {
         var handshake = BinaryProtocol.Encode(
             MessageType.Control,
             ProcessId.Value,
-            role.HostProcessId,
+            role.HostProcessId.Value,
             Encoding.UTF8.GetBytes($"BUS_SLAVE:{ProcessId}"));
         await _slaveClient.WriteAsync(handshake, ct).ConfigureAwait(false);
 
@@ -198,7 +198,7 @@ public sealed class BusTransport : ITransportTopology {
             await foreach (var msg in conn.ReadMessagesAsync(ct).ConfigureAwait(false)) {
                 TransportDiagnostics.Log("BUS", () => $"host recv msg: type={msg.Type}, source={msg.SourcePid}, len={msg.Payload.Length}");
                 if (msg.Type is MessageType.Data or MessageType.Broadcast) {
-                    _receiveChannel.Writer.TryWrite(new TransportFrame(msg.SourcePid, msg.Payload));
+                    _receiveChannel.Writer.TryWrite(new TransportFrame(ProcessId.From(msg.SourcePid), msg.Payload));
 
                     foreach (var kvp in Volatile.Read(ref _clientConnections)) {
                         if (kvp.Key == msg.SourcePid) continue;
@@ -224,7 +224,7 @@ public sealed class BusTransport : ITransportTopology {
             await foreach (var msg in BinaryProtocol.ReadStreamAsync(_slaveClient, ct).ConfigureAwait(false)) {
                 TransportDiagnostics.Log("BUS", () => $"slave recv msg: type={msg.Type}, source={msg.SourcePid}, len={msg.Payload.Length}");
                 if (msg.Type is MessageType.Data or MessageType.Broadcast) {
-                    _receiveChannel.Writer.TryWrite(new TransportFrame(msg.SourcePid, msg.Payload));
+                    _receiveChannel.Writer.TryWrite(new TransportFrame(ProcessId.From(msg.SourcePid), msg.Payload));
                 }
             }
         } catch (OperationCanceledException) { } catch (Exception ex) {

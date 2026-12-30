@@ -71,7 +71,7 @@ public partial class RecallToolHandlers {
                 return ToolResultBuilder.Error().WithText("fold_id is required").Build();
             }
 
-            var content = await _notebookService.ReadArchiveAsync(SessionId.From("default"), fold_id, cancellationToken).ConfigureAwait(false);
+            var content = await _notebookService.ReadArchiveAsync(SessionId.From("default"), FoldId.From(fold_id), cancellationToken).ConfigureAwait(false);
 
             if (content is null) {
                 return ToolResultBuilder.Error().WithText($"Archive '{fold_id}' not found. Use recall_list to see available archives.").Build();

@@ -72,7 +72,7 @@ public sealed class ReasoningContext {
     private static HashSet<string> GetVisibleSourceIds(RoleCone cone) {
         return cone.ActiveFragmentIds
             .Where(id => cone.AllFragments.ContainsKey(id))
-            .Select(id => cone.AllFragments[id].SourceItemId)
+            .Select(id => cone.AllFragments[id].SourceItemId.Value)
             .ToHashSet();
     }
 }

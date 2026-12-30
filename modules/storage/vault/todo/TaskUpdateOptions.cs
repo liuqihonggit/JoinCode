@@ -6,7 +6,7 @@ namespace Services.Todo.ToolHandlers;
 public sealed record TaskUpdateOptions {
     /// <summary>任务 ID。</summary>
     [McpToolParameter("Task ID")]
-    public required string TaskId { get; init; }
+    public required TaskId TaskId { get; init; }
 
     /// <summary>新标题(可选)。</summary>
     [McpToolParameter("New title (optional)", Required = false)]

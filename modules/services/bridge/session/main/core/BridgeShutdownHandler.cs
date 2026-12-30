@@ -104,7 +104,7 @@ internal sealed class BridgeShutdownHandler {
                 _owner.Services.Logger?.LogInformation("BridgeMain: archiving {Count} session(s)", sessionsToArchive.Count);
                 foreach (var kvp in sessionsToArchive) {
                     try {
-                        await _owner._deps.ArchiveSession(kvp.Value, CancellationToken.None).ConfigureAwait(false);
+                        await _owner._deps.ArchiveSession(kvp.Value.Value, CancellationToken.None).ConfigureAwait(false);
                     } catch (Exception ex) {
                         _owner.Services.Logger?.LogDebug(ex, "BridgeMain: archive failed for {SessionId} (non-fatal)", kvp.Value);
                     }

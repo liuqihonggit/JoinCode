@@ -35,5 +35,5 @@ internal sealed record CliAuthorizationRequest {
     public bool Redeem { get; init; }
 
     /// <summary>待兑换的 grant 标识（仅 <see cref="Redeem"/> 为 true 时携带）。</summary>
-    public string? GrantId { get; init; }
+    public GrantId? GrantId { get; init; }
 }

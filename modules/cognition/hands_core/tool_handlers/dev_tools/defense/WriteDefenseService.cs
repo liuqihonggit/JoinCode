@@ -341,7 +341,7 @@ public sealed class WriteDefenseService {
             [
                 new DiagnosticDetail("path", relative),
                 new DiagnosticDetail("swarmId", swarm.SwarmId.Value),
-                new DiagnosticDetail("nodeId", swarm.NodeId),
+                new DiagnosticDetail("nodeId", swarm.NodeId.Value),
                 new DiagnosticDetail("allowedPaths", string.Join(",", allowed)),
                 new DiagnosticDetail("forbiddenPaths", string.Join(",", forbidden)),
             ],

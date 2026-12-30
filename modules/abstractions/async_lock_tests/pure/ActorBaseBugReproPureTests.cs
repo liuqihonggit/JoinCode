@@ -23,13 +23,13 @@ public class ActorBaseBugReproPureTests {
         var graph1 = new Dag<string>();
         graph1.AddNode(new DagNode<string> { Id = aId, Payload = aId });
         graph1.AddNode(new DagNode<string> { Id = bId, Payload = bId });
-        graph1.AddEdge(new DagEdge { FromId = aId, ToId = bId });
-        graph1.WouldCreateCycle(bId, aId).Should().BeTrue("A→B→A 环在独立图1中被检出(Bug1 修复:调用链本地图不互相覆盖)");
+        graph1.AddEdge(new DagEdge { FromId = DagNodeId.From(aId), ToId = DagNodeId.From(bId) });
+        graph1.WouldCreateCycle(DagNodeId.From(bId), DagNodeId.From(aId)).Should().BeTrue("A→B→A 环在独立图1中被检出(Bug1 修复:调用链本地图不互相覆盖)");
 
         var graph2 = new Dag<string>();
         graph2.AddNode(new DagNode<string> { Id = aId, Payload = aId });
         graph2.AddNode(new DagNode<string> { Id = cId, Payload = cId });
-        graph2.WouldCreateCycle(aId, cId).Should().BeFalse("A→C 无环在独立图2中不误判");
+        graph2.WouldCreateCycle(DagNodeId.From(aId), DagNodeId.From(cId)).Should().BeFalse("A→C 无环在独立图2中不误判");
     }
 
     /// <summary>

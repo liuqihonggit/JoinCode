@@ -105,7 +105,7 @@ public record CompressionResult {
     /// <summary>
     /// 原始内容ID
     /// </summary>
-    public required string ContentId { get; init; }
+    public required ContentId ContentId { get; init; }
 
     /// <summary>
     /// 压缩后的内容

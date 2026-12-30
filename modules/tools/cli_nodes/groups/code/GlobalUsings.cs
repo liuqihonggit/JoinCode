@@ -10,3 +10,4 @@ global using System.Text;
 global using System.Threading.Channels;
 global using JoinCode.CliNode.Llm;
 global using JoinCode.Abstractions.Configuration.FeatureFlags;
+global using JoinCode.Abstractions.Ids;

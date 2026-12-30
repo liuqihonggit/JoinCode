@@ -52,13 +52,13 @@ public sealed class JudgeAgent : ReasoningAgent {
     private void CollectWeightedVerdicts(ReasoningContext context, List<DataItem> pending, IEnumerable<EvidenceRecord> visibleEvidence, ReasoningOptions opts, AgentAction action) {
         foreach (var item in pending) {
             var supportingEdgeIds = context.Dag.Edges.Values
-                .Where(e => e.ToId == item.Id && e.Label == "SUPPORTS")
-                .Select(e => e.FromId)
+                .Where(e => e.ToId.Value == item.Id && e.Label == "SUPPORTS")
+                .Select(e => e.FromId.Value)
                 .ToHashSet();
 
             var refutingEdgeIds = context.Dag.Edges.Values
-                .Where(e => e.ToId == item.Id && e.Label == "REFUTES")
-                .Select(e => e.FromId)
+                .Where(e => e.ToId.Value == item.Id && e.Label == "REFUTES")
+                .Select(e => e.FromId.Value)
                 .ToHashSet();
 
             var prosEvidence = visibleEvidence
@@ -120,7 +120,7 @@ public sealed class JudgeAgent : ReasoningAgent {
 
         if (prosWeight >= opts.AcceptThreshold && prosWeight > defWeight * opts.AcceptMultiplier) {
             return new Verdict {
-                ClaimId = item.Id,
+                ClaimId = ClaimId.From(item.Id),
                 Decision = VerdictDecision.Accept,
                 Reason = $"控方证据充分 (加权:{prosWeight:F2} vs {defWeight:F2}, 拓扑:{result.TopologyImpact:F2}, 信念一致性:{result.BeliefConsistency:F2})",
                 Confidence = Math.Min(100, 70 + (int)(result.FinalConfidence * 30)),
@@ -129,7 +129,7 @@ public sealed class JudgeAgent : ReasoningAgent {
 
         if (defWeight > prosWeight * opts.RejectMultiplier) {
             return new Verdict {
-                ClaimId = item.Id,
+                ClaimId = ClaimId.From(item.Id),
                 Decision = VerdictDecision.Reject,
                 Reason = $"辩方证据更有力 (加权:{defWeight:F2} vs {prosWeight:F2})",
                 Confidence = Math.Min(100, 60 + (int)(result.FinalConfidence * 30)),
@@ -138,7 +138,7 @@ public sealed class JudgeAgent : ReasoningAgent {
 
         if (prosWeight > 0 && defWeight > 0 && Math.Abs(prosWeight - defWeight) < opts.PendingWeightDelta) {
             return new Verdict {
-                ClaimId = item.Id,
+                ClaimId = ClaimId.From(item.Id),
                 Decision = VerdictDecision.Pending,
                 Reason = $"控辩双方证据相当 (加权:{prosWeight:F2} vs {defWeight:F2})，需要补充证据",
                 Confidence = 50,
@@ -147,7 +147,7 @@ public sealed class JudgeAgent : ReasoningAgent {
 
         if (prosWeight > 0 && defWeight > 0 && prosWeight > defWeight && prosWeight < defWeight * opts.AcceptMultiplier) {
             return new Verdict {
-                ClaimId = item.Id,
+                ClaimId = ClaimId.From(item.Id),
                 Decision = VerdictDecision.PartiallyAccept,
                 Reason = $"控方证据占优但不足以完全确认 (加权:{prosWeight:F2} vs {defWeight:F2})",
                 Confidence = Math.Min(100, 50 + (int)(result.FinalConfidence * 20)),
@@ -172,7 +172,7 @@ public sealed class JudgeAgent : ReasoningAgent {
                     : null;
 
                 verdicts.Add(new Verdict {
-                    ClaimId = claim?.Id ?? string.Empty,
+                    ClaimId = ClaimId.From(claim?.Id ?? string.Empty),
                     Decision = ParseDecision(item.Decision),
                     Reason = item.Reason ?? string.Empty,
                     Confidence = item.Confidence ?? 50,

@@ -11,9 +11,9 @@ public class TransportFramePureFunctionsTest {
     [Fact]
     public void Constructor_PropertiesCorrect() {
         var data = Encoding.UTF8.GetBytes("hello");
-        var frame = new TransportFrame("pid-1", data);
+        var frame = new TransportFrame(ProcessId.From("pid-1"), data);
 
-        frame.SourceProcessId.Should().Be("pid-1");
+        frame.SourceProcessId.Should().Be(ProcessId.From("pid-1"));
         frame.Data.Span.ToArray().Should().Equal(data);
     }
 
@@ -21,8 +21,8 @@ public class TransportFramePureFunctionsTest {
     [Fact]
     public void SameArgs_AreEqual() {
         var data = Encoding.UTF8.GetBytes("msg");
-        var f1 = new TransportFrame("pid", data);
-        var f2 = new TransportFrame("pid", data);
+        var f1 = new TransportFrame(ProcessId.From("pid"), data);
+        var f2 = new TransportFrame(ProcessId.From("pid"), data);
 
         f1.Should().Be(f2);
         (f1 == f2).Should().BeTrue();
@@ -32,8 +32,8 @@ public class TransportFramePureFunctionsTest {
     [Fact]
     public void DifferentPid_NotEqual() {
         var data = Encoding.UTF8.GetBytes("msg");
-        var f1 = new TransportFrame("pid-1", data);
-        var f2 = new TransportFrame("pid-2", data);
+        var f1 = new TransportFrame(ProcessId.From("pid-1"), data);
+        var f2 = new TransportFrame(ProcessId.From("pid-2"), data);
 
         f1.Should().NotBe(f2);
     }
@@ -43,7 +43,7 @@ public class TransportFramePureFunctionsTest {
     public void Utf8RoundTrip_PreservesContent() {
         const string original = "np-e2e-msg-测试-🎯";
         var data = Encoding.UTF8.GetBytes(original);
-        var frame = new TransportFrame("pid", data);
+        var frame = new TransportFrame(ProcessId.From("pid"), data);
 
         var decoded = Encoding.UTF8.GetString(frame.Data.Span);
         decoded.Should().Be(original);
@@ -52,7 +52,7 @@ public class TransportFramePureFunctionsTest {
     /// <summary>空 Data — 边界,不抛异常</summary>
     [Fact]
     public void EmptyData_NoThrow() {
-        var frame = new TransportFrame("pid", ReadOnlyMemory<byte>.Empty);
+        var frame = new TransportFrame(ProcessId.From("pid"), ReadOnlyMemory<byte>.Empty);
 
         frame.Data.Length.Should().Be(0);
         Encoding.UTF8.GetString(frame.Data.Span).Should().BeEmpty();
@@ -61,9 +61,9 @@ public class TransportFramePureFunctionsTest {
     /// <summary>空 SourceProcessId — 边界,不抛异常</summary>
     [Fact]
     public void EmptySourceProcessId_NoThrow() {
-        var frame = new TransportFrame("", Encoding.UTF8.GetBytes("msg"));
+        var frame = new TransportFrame(ProcessId.Empty, Encoding.UTF8.GetBytes("msg"));
 
-        frame.SourceProcessId.Should().BeEmpty();
+        frame.SourceProcessId.Should().Be(ProcessId.Empty);
     }
 
     /// <summary>大 Data — 边界,1MB 数据正确传输</summary>
@@ -71,7 +71,7 @@ public class TransportFramePureFunctionsTest {
     public void LargeData_PreservesContent() {
         var data = new byte[1024 * 1024];
         new Random(42).NextBytes(data);
-        var frame = new TransportFrame("pid", data);
+        var frame = new TransportFrame(ProcessId.From("pid"), data);
 
         frame.Data.Length.Should().Be(1024 * 1024);
         frame.Data.Span.ToArray().Should().Equal(data);

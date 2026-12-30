@@ -16,7 +16,7 @@ public class ImmutableDagRemoveOneIncidentEdgeTests {
                     ImmutableHamT<string, ImmutableHamTSet<string>> adj,
                     ImmutableHamT<string, ImmutableHamTSet<string>> revAdj)
         BuildGraphWithEdgeAB() {
-        var edge = new DagEdge { FromId = "a", ToId = "b", Id = "e1" };
+        var edge = new DagEdge { FromId = DagNodeId.From("a"), ToId = DagNodeId.From("b"), Id = "e1" };
         var edges = EmptyEdges().SetItem("e1", edge);
         var edgeIndex = EmptyEdgeIndex().SetItem(("a", "b"), "e1");
         var nodeA = new ImmutableDagNode<string> { Id = "a", Payload = "a", OutEdgeIds = ImmutableHamTSet<string>.Empty.Add("e1") };
@@ -30,42 +30,42 @@ public class ImmutableDagRemoveOneIncidentEdgeTests {
     [Fact]
     public void RemoveOneIncidentEdge_RemovesEdgeFromEdges() {
         var (edges, edgeIndex, nodes, adj, revAdj) = BuildGraphWithEdgeAB();
-        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, "e1");
+        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, DagEdgeId.From("e1"));
         edges.ContainsKey("e1").Should().BeFalse();
     }
 
     [Fact]
     public void RemoveOneIncidentEdge_RemovesEdgeFromEdgeIndex() {
         var (edges, edgeIndex, nodes, adj, revAdj) = BuildGraphWithEdgeAB();
-        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, "e1");
+        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, DagEdgeId.From("e1"));
         edgeIndex.ContainsKey(("a", "b")).Should().BeFalse();
     }
 
     [Fact]
     public void RemoveOneIncidentEdge_RemovesFromSourceOutEdges() {
         var (edges, edgeIndex, nodes, adj, revAdj) = BuildGraphWithEdgeAB();
-        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, "e1");
+        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, DagEdgeId.From("e1"));
         nodes["a"].OutEdgeIds.Contains("e1").Should().BeFalse();
     }
 
     [Fact]
     public void RemoveOneIncidentEdge_RemovesFromTargetInEdges() {
         var (edges, edgeIndex, nodes, adj, revAdj) = BuildGraphWithEdgeAB();
-        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, "e1");
+        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, DagEdgeId.From("e1"));
         nodes["b"].InEdgeIds.Contains("e1").Should().BeFalse();
     }
 
     [Fact]
     public void RemoveOneIncidentEdge_RemovesFromAdjacency() {
         var (edges, edgeIndex, nodes, adj, revAdj) = BuildGraphWithEdgeAB();
-        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, "e1");
+        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, DagEdgeId.From("e1"));
         adj["a"].Contains("b").Should().BeFalse();
     }
 
     [Fact]
     public void RemoveOneIncidentEdge_RemovesFromReverseAdjacency() {
         var (edges, edgeIndex, nodes, adj, revAdj) = BuildGraphWithEdgeAB();
-        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, "e1");
+        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, DagEdgeId.From("e1"));
         revAdj["b"].Contains("a").Should().BeFalse();
     }
 
@@ -73,14 +73,14 @@ public class ImmutableDagRemoveOneIncidentEdgeTests {
     public void RemoveOneIncidentEdge_NonExistentEdge_NoChange() {
         var (edges, edgeIndex, nodes, adj, revAdj) = BuildGraphWithEdgeAB();
         var edgesBefore = edges;
-        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, "nonexistent");
+        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, DagEdgeId.From("nonexistent"));
         edges.Should().BeSameAs(edgesBefore);
     }
 
     [Fact]
     public void RemoveOneIncidentEdge_PreservesNodePayload() {
         var (edges, edgeIndex, nodes, adj, revAdj) = BuildGraphWithEdgeAB();
-        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, "e1");
+        ImmutableDag<string>.RemoveOneIncidentEdge(ref edges, ref edgeIndex, ref nodes, ref adj, ref revAdj, DagEdgeId.From("e1"));
         nodes["a"].Payload.Should().Be("a");
         nodes["b"].Payload.Should().Be("b");
     }

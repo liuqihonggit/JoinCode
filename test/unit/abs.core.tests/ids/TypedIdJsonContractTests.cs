@@ -3,7 +3,7 @@ namespace Abs.Tests.Ids;
 /// <summary>
 /// 强类型 ID 的 JSON 线上契约 — 必须与历史裸字符串字段兼容（AOT 源码生成上下文）。
 /// </summary>
-public sealed class TypedIdJsonContractTests {
+public sealed partial class TypedIdJsonContractTests {
     internal sealed record PaneRef {
         public PaneId PaneId { get; init; }
         public PaneId? OptionalPaneId { get; init; }
@@ -1645,4 +1645,47 @@ public sealed class TypedIdJsonContractTests {
 [JsonSerializable(typeof(TypedIdJsonContractTests.MemoryRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.TodoRef))]
 [JsonSerializable(typeof(TypedIdJsonContractTests.ProcessRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.DagNodeRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.DagEdgeRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ClaimRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.EvidenceRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.FragmentRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.SourceItemRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ExperimentRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.RecommendationRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.OptionRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.EvaluationRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.WatchRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.HandleRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.CellRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.FoldRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.DToTStateRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.BridgeRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.BridgeSessionRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.CompatRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ForwardRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.PeerRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.MonitorRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.TicketRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ConnectionRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.TriggerRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.GrantRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ProjectRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ContentRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ExploreRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.MapRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.PatientRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.PersistRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ReminderRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ReportRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.SegmentRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.StageRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.BeeNodeRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ElicitationRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.RootMapRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ArchiveRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.HandoffRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.CompactRunRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.PlanRef))]
+[JsonSerializable(typeof(TypedIdJsonContractTests.ContextNodeRef))]
 internal partial class PaneIdTestJsonContext : JsonSerializerContext;

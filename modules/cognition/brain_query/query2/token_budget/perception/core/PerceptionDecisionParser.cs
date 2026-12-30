@@ -8,7 +8,7 @@ namespace Core.Query.Perception;
 /// <param name="WellFormed">字段是否齐全且格式合法。</param>
 /// <param name="Error">格式错误原因码。</param>
 internal sealed record ParsedPerceptionDecision(
-    string RecommendationId,
+    RecommendationId RecommendationId,
     string Choice,
     string Note,
     string RawLine,
@@ -49,7 +49,7 @@ internal static class PerceptionDecisionParser {
             var wellFormed = hasRec && hasChoice;
             var error = wellFormed ? string.Empty : !hasRec ? "missing-rec" : "missing-choice";
             result.Add(new ParsedPerceptionDecision(
-                rec,
+                RecommendationId.From(rec),
                 choice,
                 note?.Trim() ?? string.Empty,
                 rawLineClip,

@@ -13,7 +13,7 @@ internal sealed partial class MonitorSession : IAsyncDisposable {
     private int _disposed;
 
     /// <summary>获取监控标识</summary>
-    public string MonitorId { get; }
+    public MonitorId MonitorId { get; }
     /// <summary>获取监控配置</summary>
     public McpMonitorConfig Config { get; }
     /// <summary>获取当前状态</summary>
@@ -34,7 +34,7 @@ internal sealed partial class MonitorSession : IAsyncDisposable {
     /// </summary>
     /// <param name="monitorId">监控标识</param>
     /// <param name="config">监控配置</param>
-    public MonitorSession(string monitorId, McpMonitorConfig config) {
+    public MonitorSession(MonitorId monitorId, McpMonitorConfig config) {
         MonitorId = monitorId;
         Config = config;
         _fsm = new Fsm<MonitorState, MonitorSessionEvent>(_fsmSortedKeys, _fsmRules, MonitorState.Starting);

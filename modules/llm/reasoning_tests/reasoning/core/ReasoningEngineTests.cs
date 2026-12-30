@@ -67,7 +67,7 @@ public sealed class ReasoningEngineTests {
             TrustLevel = TrustLevel.Moderate,
             SubmittedBy = AgentRole.Prosecutor,
         };
-        engine.AddEvidence(evidence, item.Id);
+        engine.AddEvidence(evidence, ClaimId.From(item.Id));
 
         var allEvidence = engine.GetAllEvidence();
         Assert.Single(allEvidence);
@@ -101,9 +101,9 @@ public sealed class ReasoningEngineTests {
             TrustLevel = TrustLevel.DirectEvidence,
             SubmittedBy = AgentRole.Prosecutor,
         };
-        engine.AddEvidence(evidence, item.Id);
+        engine.AddEvidence(evidence, ClaimId.From(item.Id));
 
-        engine.PropagateEvidenceFailure(evidence.Id);
+        engine.PropagateEvidenceFailure(EvidenceId.From(evidence.Id));
 
         var updatedEvidence = engine.GetAllEvidence().First();
         Assert.Equal(TrustLevel.Unreliable, updatedEvidence.TrustLevel);
@@ -133,7 +133,7 @@ public sealed class ReasoningEngineTests {
             TrustLevel = TrustLevel.Moderate,
             SubmittedBy = AgentRole.Prosecutor,
         };
-        engine.AddEvidence(evidence, item.Id);
+        engine.AddEvidence(evidence, ClaimId.From(item.Id));
 
         Assert.False(engine.Dag.HasCycle());
     }
@@ -165,7 +165,7 @@ public sealed class ReasoningEngineTests {
             TrustLevel = TrustLevel.Moderate,
             SubmittedBy = AgentRole.Prosecutor,
         };
-        engine.AddEvidence(ev1, item.Id);
+        engine.AddEvidence(ev1, ClaimId.From(item.Id));
 
         var ev2 = new EvidenceRecord {
             Content = "证据2",
@@ -173,7 +173,7 @@ public sealed class ReasoningEngineTests {
             TrustLevel = TrustLevel.Moderate,
             SubmittedBy = AgentRole.Prosecutor,
         };
-        engine.AddEvidence(ev2, item.Id);
+        engine.AddEvidence(ev2, ClaimId.From(item.Id));
 
         var allEvidence = engine.GetAllEvidence();
         Assert.Single(allEvidence);
@@ -285,7 +285,7 @@ public sealed class ReasoningEngineTests {
             TrustLevel = TrustLevel.Moderate,
             SubmittedBy = AgentRole.Prosecutor,
         };
-        engine.AddEvidence(ev1, item.Id);
+        engine.AddEvidence(ev1, ClaimId.From(item.Id));
 
         var ev2 = new EvidenceRecord {
             Content = "证据2",
@@ -293,7 +293,7 @@ public sealed class ReasoningEngineTests {
             TrustLevel = TrustLevel.Moderate,
             SubmittedBy = AgentRole.Prosecutor,
         };
-        engine.AddEvidence(ev2, item.Id);
+        engine.AddEvidence(ev2, ClaimId.From(item.Id));
 
         var allEvidence = engine.GetAllEvidence();
         Assert.Single(allEvidence);
@@ -572,7 +572,7 @@ public sealed class ReasoningEngineTests {
             TrustLevel = TrustLevel.Moderate,
             SubmittedBy = AgentRole.Prosecutor,
         };
-        engine.AddEvidence(evidence, item.Id);
+        engine.AddEvidence(evidence, ClaimId.From(item.Id));
 
         var counterEvidence = new EvidenceRecord {
             Content = "反驳1",
@@ -580,7 +580,7 @@ public sealed class ReasoningEngineTests {
             TrustLevel = TrustLevel.Moderate,
             SubmittedBy = AgentRole.Defender,
         };
-        engine.AddCounterEvidence(counterEvidence, item.Id);
+        engine.AddCounterEvidence(counterEvidence, ClaimId.From(item.Id));
     }
 
     [Fact]
@@ -650,13 +650,13 @@ public sealed class ReasoningEngineTests {
     [Fact]
     public void ApplyVerdicts_Accept_ShouldSetFactStateAndAddVerdictNode() {
         var engine = CreateEngine();
-        var claimId = "claim1";
+        ClaimId claimId = ClaimId.From("claim1");
         AddClaimNode(engine, claimId, "假定");
         var verdict = new Verdict { ClaimId = claimId, Decision = VerdictDecision.Accept, Confidence = 85 };
 
         engine.ApplyVerdicts([verdict]);
 
-        var claimNode = engine.Dag.Nodes[claimId];
+        var claimNode = engine.Dag.Nodes[claimId.Value];
         Assert.Equal(DataState.Fact, claimNode.Payload.State);
         Assert.Equal(85, claimNode.Payload.Confidence);
         Assert.Equal("法官裁决", claimNode.Payload.VerifiedBy);
@@ -668,13 +668,13 @@ public sealed class ReasoningEngineTests {
     [Fact]
     public void ApplyVerdicts_Reject_ShouldSetRejectedStateWithDefaultConfidence() {
         var engine = CreateEngine();
-        var claimId = "claim1";
+        ClaimId claimId = ClaimId.From("claim1");
         AddClaimNode(engine, claimId, "假定");
         var verdict = new Verdict { ClaimId = claimId, Decision = VerdictDecision.Reject, Confidence = 30 };
 
         engine.ApplyVerdicts([verdict]);
 
-        var claimNode = engine.Dag.Nodes[claimId];
+        var claimNode = engine.Dag.Nodes[claimId.Value];
         Assert.Equal(DataState.Rejected, claimNode.Payload.State);
         Assert.Equal(10, claimNode.Payload.Confidence); // RejectedConfidence 默认 10
         Assert.Null(claimNode.Payload.VerifiedBy);
@@ -684,13 +684,13 @@ public sealed class ReasoningEngineTests {
     [Fact]
     public void ApplyVerdicts_Pending_ShouldSetPendingEvidenceState() {
         var engine = CreateEngine();
-        var claimId = "claim1";
+        ClaimId claimId = ClaimId.From("claim1");
         AddClaimNode(engine, claimId, "假定");
         var verdict = new Verdict { ClaimId = claimId, Decision = VerdictDecision.Pending, Confidence = 50 };
 
         engine.ApplyVerdicts([verdict]);
 
-        var claimNode = engine.Dag.Nodes[claimId];
+        var claimNode = engine.Dag.Nodes[claimId.Value];
         Assert.Equal(DataState.PendingEvidence, claimNode.Payload.State);
         // Pending 不修改 Confidence/VerifiedBy/VerifiedAt
         Assert.Equal(50, claimNode.Payload.Confidence);
@@ -700,13 +700,13 @@ public sealed class ReasoningEngineTests {
     [Fact]
     public void ApplyVerdicts_PartiallyAccept_ShouldSetVerifiedStateAndConfidence() {
         var engine = CreateEngine();
-        var claimId = "claim1";
+        ClaimId claimId = ClaimId.From("claim1");
         AddClaimNode(engine, claimId, "假定");
         var verdict = new Verdict { ClaimId = claimId, Decision = VerdictDecision.PartiallyAccept, Confidence = 70 };
 
         engine.ApplyVerdicts([verdict]);
 
-        var claimNode = engine.Dag.Nodes[claimId];
+        var claimNode = engine.Dag.Nodes[claimId.Value];
         Assert.Equal(DataState.Verified, claimNode.Payload.State);
         Assert.Equal(70, claimNode.Payload.Confidence);
         Assert.Equal("法官部分接受", claimNode.Payload.VerifiedBy);
@@ -716,7 +716,7 @@ public sealed class ReasoningEngineTests {
     [Fact]
     public void ApplyVerdicts_UnknownClaimId_ShouldSkipWithoutThrowing() {
         var engine = CreateEngine();
-        var verdict = new Verdict { ClaimId = "nonexistent", Decision = VerdictDecision.Accept, Confidence = 90 };
+        var verdict = new Verdict { ClaimId = ClaimId.From("nonexistent"), Decision = VerdictDecision.Accept, Confidence = 90 };
 
         engine.ApplyVerdicts([verdict]);
 
@@ -727,11 +727,11 @@ public sealed class ReasoningEngineTests {
     [Fact]
     public void ApplyVerdicts_MultipleVerdicts_ShouldApplyAll() {
         var engine = CreateEngine();
-        AddClaimNode(engine, "c1", "假定1");
-        AddClaimNode(engine, "c2", "假定2");
+        AddClaimNode(engine, ClaimId.From("c1"), "假定1");
+        AddClaimNode(engine, ClaimId.From("c2"), "假定2");
         var verdicts = new List<Verdict> {
-            new() { ClaimId = "c1", Decision = VerdictDecision.Accept, Confidence = 80 },
-            new() { ClaimId = "c2", Decision = VerdictDecision.Reject, Confidence = 20 },
+            new() { ClaimId = ClaimId.From("c1"), Decision = VerdictDecision.Accept, Confidence = 80 },
+            new() { ClaimId = ClaimId.From("c2"), Decision = VerdictDecision.Reject, Confidence = 20 },
         };
 
         engine.ApplyVerdicts(verdicts);
@@ -756,11 +756,11 @@ public sealed class ReasoningEngineTests {
     [Fact]
     public void ApplyAgentAction_WithEvidence_ShouldAddEvidenceToDag() {
         var engine = CreateEngine();
-        var claimId = "claim1";
+        ClaimId claimId = ClaimId.From("claim1");
         AddClaimNode(engine, claimId, "假定");
         var action = new AgentAction {
             AgentRole = AgentRole.Prosecutor,
-            AffectedClaimIds = { claimId },
+            AffectedClaimIds = { claimId.Value },
             Evidence = { new EvidenceRecord { Content = "证据", Category = EvidenceCategory.Documentary, TrustLevel = TrustLevel.Moderate, SubmittedBy = AgentRole.Prosecutor } },
         };
 
@@ -775,11 +775,11 @@ public sealed class ReasoningEngineTests {
     [Fact]
     public void ApplyAgentAction_WithCounterEvidence_ShouldAddRefutesEdge() {
         var engine = CreateEngine();
-        var claimId = "claim1";
+        ClaimId claimId = ClaimId.From("claim1");
         AddClaimNode(engine, claimId, "假定");
         var action = new AgentAction {
             AgentRole = AgentRole.Defender,
-            AffectedClaimIds = { claimId },
+            AffectedClaimIds = { claimId.Value },
             CounterEvidence = { new EvidenceRecord { Content = "反证", Category = EvidenceCategory.Documentary, TrustLevel = TrustLevel.Moderate, SubmittedBy = AgentRole.Defender } },
         };
 
@@ -814,11 +814,11 @@ public sealed class ReasoningEngineTests {
         Assert.True(budget.TokensUsed >= 500);
     }
 
-    private static void AddClaimNode(ReasoningEngine engine, string claimId, string content) {
+    private static void AddClaimNode(ReasoningEngine engine, ClaimId claimId, string content) {
         engine.Dag.AddNode(new DagNode<ReasoningPayload> {
-            Id = claimId,
+            Id = claimId.Value,
             Payload = new ReasoningPayload {
-                Id = claimId,
+                Id = claimId.Value,
                 Type = ReasoningNodeType.Assumption,
                 Content = content,
                 State = DataState.Assumption,

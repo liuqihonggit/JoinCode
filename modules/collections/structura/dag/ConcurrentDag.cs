@@ -20,7 +20,7 @@ public sealed class ConcurrentDag<T> : IDisposable {
     /// <summary>
     /// 按端点 (fromId, toId) O(1) 查找边(无锁读取快照)，替代 Edges.Values 线性扫描
     /// </summary>
-    public bool TryGetEdge(string fromId, string toId, [MaybeNullWhen(false)] out DagEdge edge)
+    public bool TryGetEdge(DagNodeId fromId, DagNodeId toId, [MaybeNullWhen(false)] out DagEdge edge)
         => Volatile.Read(ref _current).TryGetEdge(fromId, toId, out edge);
 
     /// <summary>
@@ -58,18 +58,18 @@ public sealed class ConcurrentDag<T> : IDisposable {
     /// <summary>移除节点及其关联边</summary>
     /// <param name="nodeId">要移除的节点 ID</param>
     /// <returns>操作结果</returns>
-    public DagResult RemoveNode(string nodeId) => Mutate(dag => dag.RemoveNode(nodeId));
+    public DagResult RemoveNode(DagNodeId nodeId) => Mutate(dag => dag.RemoveNode(nodeId));
 
     /// <summary>移除边(保留节点)</summary>
     /// <param name="edgeId">要移除的边 ID</param>
     /// <returns>操作结果</returns>
-    public DagResult RemoveEdge(string edgeId) => Mutate(dag => dag.RemoveEdge(edgeId));
+    public DagResult RemoveEdge(DagEdgeId edgeId) => Mutate(dag => dag.RemoveEdge(edgeId));
 
     /// <summary>判断添加 from→to 边是否会产生环</summary>
     /// <param name="fromId">源节点 ID</param>
     /// <param name="toId">目标节点 ID</param>
     /// <returns>会产生环返回 true</returns>
-    public bool WouldCreateCycle(string fromId, string toId) => Query(dag => dag.WouldCreateCycle(fromId, toId));
+    public bool WouldCreateCycle(DagNodeId fromId, DagNodeId toId) => Query(dag => dag.WouldCreateCycle(fromId, toId));
 
     /// <summary>异步添加节点</summary>
     /// <param name="node">要添加的节点</param>
@@ -102,7 +102,7 @@ public sealed class ConcurrentDag<T> : IDisposable {
     /// <param name="nodeId">要移除的节点 ID</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>操作结果</returns>
-    public Task<DagResult> RemoveNodeAsync(string nodeId, CancellationToken ct = default) {
+    public Task<DagResult> RemoveNodeAsync(DagNodeId nodeId, CancellationToken ct = default) {
         ct.ThrowIfCancellationRequested();
         return Task.FromResult(RemoveNode(nodeId));
     }
@@ -111,7 +111,7 @@ public sealed class ConcurrentDag<T> : IDisposable {
     /// <param name="edgeId">要移除的边 ID</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>操作结果</returns>
-    public Task<DagResult> RemoveEdgeAsync(string edgeId, CancellationToken ct = default) {
+    public Task<DagResult> RemoveEdgeAsync(DagEdgeId edgeId, CancellationToken ct = default) {
         ct.ThrowIfCancellationRequested();
         return Task.FromResult(RemoveEdge(edgeId));
     }
@@ -121,7 +121,7 @@ public sealed class ConcurrentDag<T> : IDisposable {
     /// <param name="toId">目标节点 ID</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>会产生环返回 true</returns>
-    public Task<bool> WouldCreateCycleAsync(string fromId, string toId, CancellationToken ct = default) {
+    public Task<bool> WouldCreateCycleAsync(DagNodeId fromId, DagNodeId toId, CancellationToken ct = default) {
         ct.ThrowIfCancellationRequested();
         return Task.FromResult(WouldCreateCycle(fromId, toId));
     }
@@ -145,22 +145,22 @@ public sealed class ConcurrentDag<T> : IDisposable {
     /// <summary>获取节点的所有上游节点(依赖)</summary>
     /// <param name="nodeId">起始节点 ID</param>
     /// <returns>上游节点集合</returns>
-    public IEnumerable<DagNode<T>> GetAncestors(string nodeId) => Query(dag => dag.GetAncestors(nodeId).ToList());
+    public IEnumerable<DagNode<T>> GetAncestors(DagNodeId nodeId) => Query(dag => dag.GetAncestors(nodeId).ToList());
 
     /// <summary>获取节点的所有下游节点(受影响者)</summary>
     /// <param name="nodeId">起始节点 ID</param>
     /// <returns>下游节点集合</returns>
-    public IEnumerable<DagNode<T>> GetDescendants(string nodeId) => Query(dag => dag.GetDescendants(nodeId).ToList());
+    public IEnumerable<DagNode<T>> GetDescendants(DagNodeId nodeId) => Query(dag => dag.GetDescendants(nodeId).ToList());
 
     /// <summary>增量重算 — 从指定节点开始沿拓扑序获取受影响子图</summary>
     /// <param name="changedNodeId">发生变更的节点 ID</param>
     /// <returns>受影响子图的拓扑序节点序列</returns>
-    public IEnumerable<DagNode<T>> GetAffectedSubgraph(string changedNodeId) => Query(dag => dag.GetAffectedSubgraph(changedNodeId).ToList());
+    public IEnumerable<DagNode<T>> GetAffectedSubgraph(DagNodeId changedNodeId) => Query(dag => dag.GetAffectedSubgraph(changedNodeId).ToList());
 
     /// <summary>清空所有节点和边</summary>
     public void Clear() => Mutate(dag => {
         foreach (var nodeId in dag.Nodes.Keys.ToList())
-            dag.RemoveNode(nodeId);
+            dag.RemoveNode(DagNodeId.From(nodeId));
         return DagResult.Ok();
     });
 

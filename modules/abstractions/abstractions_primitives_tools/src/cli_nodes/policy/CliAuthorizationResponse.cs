@@ -18,5 +18,5 @@ internal sealed record CliAuthorizationResponse {
     public string[]? DeniedTools { get; init; }
 
     /// <summary>放行时签发的一次性 grant（执行前必须兑换；重放 fail-closed）。</summary>
-    public string? GrantId { get; init; }
+    public GrantId? GrantId { get; init; }
 }

@@ -81,8 +81,9 @@ public sealed class RequestCompactionPipeline {
     /// <summary>构造请求级管线。</summary>
     /// <param name="planId">计划标识。</param>
     /// <param name="stages">请求算子集合（按 Descriptor.Order 排序执行）。</param>
-    public RequestCompactionPipeline(string planId, IEnumerable<IRequestCompactionStage> stages) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(planId);
+    public RequestCompactionPipeline(PlanId planId, IEnumerable<IRequestCompactionStage> stages) {
+        if (planId.IsEmpty)
+            throw new ArgumentException("计划标识不能为空", nameof(planId));
         ArgumentNullException.ThrowIfNull(stages);
         PlanId = planId;
         var ordered = stages.OrderBy(stage => stage.Descriptor.Order).ToList();
@@ -97,7 +98,7 @@ public sealed class RequestCompactionPipeline {
     }
 
     /// <summary>计划标识。</summary>
-    public string PlanId { get; }
+    public PlanId PlanId { get; }
 
     /// <summary>执行请求算子链。</summary>
     /// <param name="context">请求压缩上下文。</param>
@@ -130,7 +131,7 @@ public sealed class RequestCompactionPipeline {
         context.WorkingMessages = run.Working;
         if (!stage.ShouldExecute(context)) {
             run.Trace.Add(new CompactionStageTraceEntry {
-                StageId = stage.Descriptor.Id,
+                StageId = StageId.From(stage.Descriptor.Id),
                 Status = CompactionStageStatus.Skipped,
             });
             return null;
@@ -148,7 +149,7 @@ public sealed class RequestCompactionPipeline {
             }
             run.Working = next.ToList();
             run.Trace.Add(new CompactionStageTraceEntry {
-                StageId = stage.Descriptor.Id,
+                StageId = StageId.From(stage.Descriptor.Id),
                 Status = result.Applied ? CompactionStageStatus.Applied : CompactionStageStatus.Skipped,
                 TokensBefore = result.TokensBefore,
                 TokensAfter = result.TokensAfter,
@@ -161,7 +162,7 @@ public sealed class RequestCompactionPipeline {
         } catch (Exception ex) {
             var reason = $"{stage.Descriptor.Id}: {ex.GetType().Name}: {ex.Message}";
             run.Trace.Add(new CompactionStageTraceEntry {
-                StageId = stage.Descriptor.Id,
+                StageId = StageId.From(stage.Descriptor.Id),
                 Status = CompactionStageStatus.Failed,
                 Detail = reason,
             });
@@ -173,7 +174,7 @@ public sealed class RequestCompactionPipeline {
         IRequestCompactionStage stage,
         CompactionRequestStageResult result,
         string? detail) => new() {
-            StageId = stage.Descriptor.Id,
+            StageId = StageId.From(stage.Descriptor.Id),
             Status = CompactionStageStatus.Failed,
             TokensBefore = result.TokensBefore,
             TokensAfter = result.TokensAfter,

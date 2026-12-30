@@ -42,8 +42,8 @@ public sealed class DefenderAgent : ReasoningAgent {
             action.AffectedClaimIds.Add(item.Id);
 
             var supportingEdgeIds = context.Dag.Edges.Values
-                .Where(e => e.ToId == item.Id && e.Label == "SUPPORTS")
-                .Select(e => e.FromId)
+                .Where(e => e.ToId.Value == item.Id && e.Label == "SUPPORTS")
+                .Select(e => e.FromId.Value)
                 .ToHashSet();
 
             var supportingEvidence = visibleEvidence

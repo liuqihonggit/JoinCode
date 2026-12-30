@@ -11,7 +11,7 @@ public sealed record HostElectionResult {
     public required ProcessId ProcessId { get; init; }
 
     /// <summary>主机进程标识（主机模式下为自身，从机模式下为探测到的主机）。</summary>
-    public required string HostProcessId { get; init; }
+    public required ProcessId HostProcessId { get; init; }
 
     /// <summary>是否为新当选主机（从机转主机）。</summary>
     public bool IsNewlyElected { get; init; }
@@ -200,7 +200,7 @@ public sealed class HostElectionService : ActorBase<IHostElectionCommand, Unit> 
             return new HostElectionResult {
                 Role = ProcessRole.Host,
                 ProcessId = pid,
-                HostProcessId = pid.Value,
+                HostProcessId = pid,
                 IsNewlyElected = true
             };
         }
@@ -212,7 +212,7 @@ public sealed class HostElectionService : ActorBase<IHostElectionCommand, Unit> 
             return new HostElectionResult {
                 Role = ProcessRole.Host,
                 ProcessId = pid,
-                HostProcessId = pid.Value,
+                HostProcessId = pid,
                 IsNewlyElected = true
             };
         }
@@ -221,7 +221,7 @@ public sealed class HostElectionService : ActorBase<IHostElectionCommand, Unit> 
         return new HostElectionResult {
             Role = ProcessRole.Slave,
             ProcessId = pid,
-            HostProcessId = existingHostPid,
+            HostProcessId = ProcessId.From(existingHostPid),
             IsNewlyElected = false
         };
     }

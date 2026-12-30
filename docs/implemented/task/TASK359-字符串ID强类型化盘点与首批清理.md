@@ -516,8 +516,22 @@ W5 收口（主代理）：`TypedIdJsonContractTests` 补 4 条/类型、全仓�
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|
-| W1 十一单元（§3 表） | `wave-units.json` 对应文件 | 待实现 | 待验收 |
-| W2 上下文压缩族（`RootMapId`/`ArchiveId`/`HandoffId`/`CompactRunId`/`PlanId`） | brain_context_compact / abstractions interfaces | 待实现 | 待验收 |
-| W3 既有类型收敛（`AgentId`/`SessionId`/`SwarmId`/`TaskId`/`ActorId`/`ProcessId` 等） | 68 文件 | 待实现 | 待验收 |
-| W4 混合 kind 逐处判定（17 kinds / 240 处） | `triage.tsv` M 档 | 待实现 | 待验收 |
-| W5 收口（JSON 契约 + 全仓编译 + 测试 + 门禁 + 提交） | `TypedIdJsonContractTests` 等 | 待实现 | 待验收 |
+| W1 十一单元（§3 表，37 类型；DagNodeId/DagEdgeId 落 `Structura.Dag`，其余落 `ids/`） | 各单元清单文件 | 是 | 全仓 241 项目编译通过；`TypedIdJsonContractTests` 324 项通过 |
+| W2 上下文压缩族（`RootMapId`/`ArchiveId`/`HandoffId`/`CompactRunId`/`PlanId`） | brain_context_compact / abstractions interfaces | 是 | 同上；Brain.Context.Tests 1103 项通过 |
+| W3 既有类型收敛（`AgentId`/`SessionId`/`SwarmId`/`TaskId`/`ActorId`/`ProcessId` 等） | 68 文件 | 是 | 同上；AsyncLock.Tests 545、Agents.Tests 856、Bridge.Tests 639 项通过 |
+| W4 混合 kind 逐处判定（17 kinds / 240 处；5 单元 GH/ABS/CORE/OTHER/BRAIN，新建 `ContextNodeId`） | `triage.tsv` M 档 | 是 | 全仓编译通过；Structura 397、Reasoning 385、Scheduling 287、Brain.Other 853、Composition 1836、Mcp 456、McpToolDispatch 572 等 16 个项目全绿 |
+| W5 收口（JSON 契约 + 全仓编译 + 测试 + 门禁 + 提交） | `TypedIdJsonContractTests`（主文件 + Wave1/2/3 分卷）、各 `GlobalUsings.cs` | 是 | 全仓 241 项目 0 错；5 项文档/样式门禁通过；`ArchitectureGate -Mode Validate` 仅剩存量未授权跨域（本次零 csproj 改动） |
+
+### 6. W4 逐处判定结论与裁决（2026-12-31）
+
+**判定口径**：每处按「① 语义一致的既有类型直接复用 → ② 新建 → ③ 保留 string（写出理由）」处置。5 单元改代码文件与保留项明细记录在各单元回报（主代理归档于任务对话），`triage.tsv` 的 M 档结论如下。
+
+- **新建 1 个**：`ContextNodeId`（`ids/ContextNodeId.cs`）——上下文地图折叠索引树节点标识（root/chunk 及父/子引用），消费于 `IContextMapIndexStore`、`FileContextMapIndexStore`、`ContextMapFoldService`；契约测试见 `TypedIdJsonContractTests.Wave3Ids.cs`。
+- **复用既有类型**：`nodeId` → DAG 公共 API 用 `DagNodeId`、蜂群用 `BeeNodeId`、GitHub GraphQL 节点用 `NodeId`、上下文地图节点用 `ContextNodeId`、recall 地图用 `MapId`；`changerId` → `WorkerId`；`chatRoomId` → `TeamId`（ADR 0109）；`planId` → `PlanId`（压缩管线与 plan 模式）；`rootId` → `RootMapId`；`runId`（压缩台账）→ `CompactRunId`；`parentId`/`childId`（GitHub 子 issue）→ `NodeId`；`stepId`（工作流步骤）→ `StepId`；`projectId`（memdir）→ `ProjectId`；`sourceId`（证据图边）→ `EvidenceId`。
+- **保留 string（有据）**：GitHub API DTO/KV 缓存键/可选 `job_id` 过滤串与 YAML job 名；源码生成器 emit 文本与 `.NET Attribute` 构造参数（struct 不能作 ctor 参数/const）；MCP 入参边界；wire/协议记录字段；`IAotHandlerRegistry`/`ICodeIndexerRegistry` 等跨层接口契约（单端强类型会断编译）；背压通道参与者与监督树子 Actor 句柄（与同侧 string 字典键同型）；复合键 `InstanceId`（`toolName#pid`）；装配计划名（YAML 目录键）。
+- **架构裁决**：`DagNodeId`/`DagEdgeId` 置于 `modules/collections/structura/dag/`（`namespace Structura.Dag`）而非 `ids/`——`collections->abstractions` 跨域依赖不在架构 baseline 授权集合，新增需走基线/ADR 流程；该两型仅被 Structura 域内公共 API 与消费方 `global using Structura.Dag;` 使用。
+- **未在本任务强类型化（登记）**：`DagNode<T>.Id`、`WorkflowRunState.StepStatuses` 字典键、`SwarmBeeRecord.DependsOn`/`WorkflowStep.DependsOn` 列表、GitHub handler 层宽容解析 `runId`（与 gh `RunId` long 结构语义不同）、`ICodeIndexerRegistry.repoId`（MCP 入参 + 注册表键）。
+
+<!-- 🤖 Auto Decision: DagNodeId/DagEdgeId 落 Structura.Dag 而非 ids/ | 原因: collections 域零跨域 ProjectReference，架构门禁 baseline 不含 collections->abstractions | 替代: 新增授权域对或立 ADR（未做，需用户裁决） | 验证: 全仓 241 项目编译通过，ArchitectureGate 无新增 csproj 边 -->
+<!-- 🤖 Auto Decision: W4 新建 ContextNodeId 而非复用 MapId/NodeId | 原因: 折叠索引树节点（root/chunk 及父/子引用）与 MapId（recall_map 边界）、NodeId（通用图/装配节点）层位不同 | 替代: 合并到 MapId（改动面限 3 文件 + 3 测试） | 验证: TypedIdJsonContractTests 324 项通过、Brain.Context.Tests 1103 项通过 -->
+<!-- 🤖 Auto Decision: W4 其余 M 档以复用既有类型为主、保留 string 为辅 | 原因: 同名 kind 语义分裂（DAG/蜂群/地图/AOT/GitHub 节点各不相同），且生成器 emit 文本、Attribute 参数、跨层接口契约与 wire DTO 不适合强类型 | 替代: 按 kind 一刀切新建 17 个类型（会撞名且断下游） | 验证: 全仓编译 0 错，16 个受影响测试项目全绿 -->

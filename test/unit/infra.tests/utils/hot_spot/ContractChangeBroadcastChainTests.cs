@@ -16,8 +16,8 @@ public sealed class ContractChangeBroadcastChainTests
         var router = new ContractChangeNotificationRouter();
         var registry = new FileWriteListenerRegistry();
 
-        var intentListener = new IntentReportFileWriteListener(collector, detector, captainId);
-        var broadcastListener = new ContractChangeBroadcastListener(broadcaster, detector, tracker, router, captainId);
+        var intentListener = new IntentReportFileWriteListener(collector, detector, AgentId.From(captainId));
+        var broadcastListener = new ContractChangeBroadcastListener(broadcaster, detector, tracker, router, AgentId.From(captainId));
         registry.Register(intentListener);
         registry.Register(broadcastListener);
         return (registry, router, collector);

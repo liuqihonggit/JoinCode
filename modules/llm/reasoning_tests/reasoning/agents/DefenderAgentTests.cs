@@ -249,8 +249,8 @@ public sealed class DefenderAgentTests {
                 },
             });
             dag.AddEdge(new DagEdge {
-                FromId = ev.Id,
-                ToId = items[0].Id,
+                FromId = DagNodeId.From(ev.Id),
+                ToId = DagNodeId.From(items[0].Id),
                 Label = "SUPPORTS",
                 Weight = ev.Weight,
             });

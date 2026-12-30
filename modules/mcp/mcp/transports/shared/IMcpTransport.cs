@@ -40,7 +40,7 @@ public class McpMessageReceivedEventArgs : EventArgs {
     /// <summary>收到的 JSON-RPC 消息</summary>
     public required JsonRpcMessage Message { get; init; }
     /// <summary>连接标识,可为 null</summary>
-    public string? ConnectionId { get; init; }
+    public ConnectionId? ConnectionId { get; init; }
 }
 
 /// <summary>
@@ -50,5 +50,5 @@ public class McpTransportErrorEventArgs : EventArgs {
     /// <summary>传输异常</summary>
     public required Exception Exception { get; init; }
     /// <summary>连接标识,可为 null</summary>
-    public string? ConnectionId { get; init; }
+    public ConnectionId? ConnectionId { get; init; }
 }

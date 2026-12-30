@@ -57,7 +57,7 @@ public sealed class NamedPipeTransport : ITransportTopology {
     public ProcessId ProcessId => _processId;
 
     /// <inheritdoc/>
-    public string HostProcessId => _role?.HostProcessId ?? ProcessId.Value;
+    public ProcessId HostProcessId => _role?.HostProcessId ?? ProcessId;
 
     /// <inheritdoc/>
     public bool IsRunning => Volatile.Read(ref _disposed) == 0 && _role is not null;
@@ -75,18 +75,18 @@ public sealed class NamedPipeTransport : ITransportTopology {
     }
 
     /// <inheritdoc/>
-    public async ValueTask SendAsync(string targetProcessId, ReadOnlyMemory<byte> data, CancellationToken ct = default) {
+    public async ValueTask SendAsync(ProcessId targetProcessId, ReadOnlyMemory<byte> data, CancellationToken ct = default) {
         ThrowIfDisposed();
         if (_role is null) throw new InvalidOperationException("Transport not started");
 
         var envelope = BinaryProtocol.Encode(
             MessageType.Data,
             ProcessId.Value,
-            targetProcessId,
+            targetProcessId.Value,
             data);
 
         if (_role.Role == ProcessRole.Host) {
-            if (Volatile.Read(ref _connections).TryGetValue(targetProcessId, out var conn)) {
+            if (Volatile.Read(ref _connections).TryGetValue(targetProcessId.Value, out var conn)) {
                 await conn.WriteAsync(envelope, ct).ConfigureAwait(false);
             }
         } else {
@@ -155,7 +155,7 @@ public sealed class NamedPipeTransport : ITransportTopology {
         var handshake = BinaryProtocol.Encode(
             MessageType.Control,
             ProcessId.Value,
-            role.HostProcessId,
+            role.HostProcessId.Value,
             Encoding.UTF8.GetBytes($"SLAVE:{ProcessId}"));
         await _slaveClient.WriteAsync(handshake, ct).ConfigureAwait(false);
 
@@ -212,7 +212,7 @@ public sealed class NamedPipeTransport : ITransportTopology {
                         }
                     }
                 } else if (msg.Type == MessageType.Data) {
-                    _receiveChannel.Writer.TryWrite(new TransportFrame(msg.SourcePid, msg.Payload));
+                    _receiveChannel.Writer.TryWrite(new TransportFrame(ProcessId.From(msg.SourcePid), msg.Payload));
                 }
             }
         } catch (OperationCanceledException) { TransportDiagnostics.Log("NP", () => $"HandleHostConnection cancelled, slave={slavePid}"); } catch (Exception ex) {
@@ -232,7 +232,7 @@ public sealed class NamedPipeTransport : ITransportTopology {
             await foreach (var msg in BinaryProtocol.ReadStreamAsync(_slaveClient, ct).ConfigureAwait(false)) {
                 TransportDiagnostics.Log("NP", () => $"slave recv msg: type={msg.Type}, source={msg.SourcePid}, len={msg.Payload.Length}");
                 if (msg.Type is MessageType.Data or MessageType.Broadcast) {
-                    _receiveChannel.Writer.TryWrite(new TransportFrame(msg.SourcePid, msg.Payload));
+                    _receiveChannel.Writer.TryWrite(new TransportFrame(ProcessId.From(msg.SourcePid), msg.Payload));
                 } else if (msg.Type == MessageType.Snapshot) {
                     var json = Encoding.UTF8.GetString(msg.Payload.Span);
                     _logger?.LogDebug("NamedPipeTransport: received snapshot ({Len} bytes)", msg.Payload.Length);

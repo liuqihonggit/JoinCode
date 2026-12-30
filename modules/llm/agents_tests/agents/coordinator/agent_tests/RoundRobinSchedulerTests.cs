@@ -10,7 +10,7 @@ public sealed class RoundRobinSchedulerTests {
     private static TeamMessage Msg(string id) => new() {
         MessageId = MessageId.From(id),
         TeamId = TeamId.From("team_test"),
-        SenderId = "sender",
+        SenderId = AgentId.From("sender"),
         Content = id,
     };
 

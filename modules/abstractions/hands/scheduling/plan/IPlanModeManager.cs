@@ -13,7 +13,7 @@ public interface IPlanModeManager {
     /// <summary>
     /// 当前计划ID
     /// </summary>
-    string? CurrentPlanId { get; }
+    PlanId? CurrentPlanId { get; }
 
     /// <summary>
     /// 对齐 TS hasExitedPlanModeInSession: 本次会话是否退出过plan模式

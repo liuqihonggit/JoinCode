@@ -18,7 +18,7 @@ public enum PerceptionOptionRisk {
 /// <param name="Description">补充说明。</param>
 /// <param name="Risk">风险级别。</param>
 public sealed record PerceptionOption(
-    string OptionId,
+    OptionId OptionId,
     string Label,
     string Description = "",
     PerceptionOptionRisk Risk = PerceptionOptionRisk.ReadOnly);
@@ -26,7 +26,7 @@ public sealed record PerceptionOption(
 /// <summary>结构化感知推荐（DSG078）— 带稳定标记、证据摘要与若干选项；AI 可选择、拒绝或忽略。</summary>
 public sealed record PerceptionRecommendation {
     /// <summary>推荐稳定标记（注入与决策回填关联键）。</summary>
-    public required string RecommendationId { get; init; }
+    public required RecommendationId RecommendationId { get; init; }
 
     /// <summary>规则唯一标记（来源目录 key）。</summary>
     public required string RuleId { get; init; }
@@ -44,7 +44,7 @@ public sealed record PerceptionRecommendation {
     public IReadOnlyList<PerceptionOption> Options { get; init; } = [];
 
     /// <summary>默认选项标记（仅建议，不自动执行）。</summary>
-    public string? DefaultOptionId { get; init; }
+    public OptionId? DefaultOptionId { get; init; }
 
     /// <summary>是否允许忽略该推荐。</summary>
     public bool AllowIgnore { get; init; } = true;
@@ -53,7 +53,7 @@ public sealed record PerceptionRecommendation {
     public bool RequireDecision { get; init; }
 
     /// <summary>关联实验 ID（未接入实验时为空）。</summary>
-    public string? ExperimentId { get; init; }
+    public ExperimentId? ExperimentId { get; init; }
 
     /// <summary>实验分组变体（未接入实验时为空）。</summary>
     public string? ExperimentVariant { get; init; }
@@ -119,10 +119,10 @@ public sealed record PerceptionLedgerEntry {
     [JsonPropertyName("queryId")] public QueryId QueryId { get; init; } = QueryId.Empty;
 
     /// <summary>条件评估 ID。</summary>
-    [JsonPropertyName("evaluationId")] public string EvaluationId { get; init; } = string.Empty;
+    [JsonPropertyName("evaluationId")] public EvaluationId EvaluationId { get; init; } = EvaluationId.Empty;
 
     /// <summary>推荐 ID。</summary>
-    [JsonPropertyName("recommendationId")] public string RecommendationId { get; init; } = string.Empty;
+    [JsonPropertyName("recommendationId")] public RecommendationId RecommendationId { get; init; }
 
     /// <summary>规则 ID。</summary>
     [JsonPropertyName("ruleId")] public string RuleId { get; init; } = string.Empty;
@@ -146,13 +146,13 @@ public sealed record PerceptionLedgerEntry {
     [JsonPropertyName("delivered")] public bool Delivered { get; init; }
 
     /// <summary>AI 选择的选项 ID。</summary>
-    [JsonPropertyName("optionId")] public string OptionId { get; init; } = string.Empty;
+    [JsonPropertyName("optionId")] public OptionId OptionId { get; init; } = OptionId.Empty;
 
     /// <summary>原始选择文本（截断脱敏，用于非法决策取证）。</summary>
     [JsonPropertyName("rawChoice")] public string RawChoice { get; init; } = string.Empty;
 
     /// <summary>实验 ID。</summary>
-    [JsonPropertyName("experimentId")] public string ExperimentId { get; init; } = string.Empty;
+    [JsonPropertyName("experimentId")] public ExperimentId ExperimentId { get; init; } = ExperimentId.Empty;
 
     /// <summary>实验分组。</summary>
     [JsonPropertyName("variant")] public string Variant { get; init; } = string.Empty;

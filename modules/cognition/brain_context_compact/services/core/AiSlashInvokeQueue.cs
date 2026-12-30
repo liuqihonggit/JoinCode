@@ -3,11 +3,11 @@ namespace Core.Context.Compact;
 /// <summary>AI 主动斜杠命令台账 DTO（DSG084）。</summary>
 internal sealed class AiSlashLedgerEntry {
     /// <summary>本次进程运行标识。</summary>
-    public string RunId { get; set; } = string.Empty;
+    public CompactRunId RunId { get; set; } = CompactRunId.Empty;
     /// <summary>模式臂标识。</summary>
     public string Arm { get; set; } = string.Empty;
     /// <summary>会话标识。</summary>
-    public string SessionId { get; set; } = string.Empty;
+    public SessionId SessionId { get; set; } = SessionId.Empty;
     /// <summary>规范化命令名。</summary>
     public string Command { get; set; } = string.Empty;
     /// <summary>命令参数原文。</summary>
@@ -28,7 +28,7 @@ internal sealed partial class AiSlashLedgerJsonContext : JsonSerializerContext;
 /// <summary>跨进程待执行请求（DSG084 / ADR 0266）：子进程 <c>jcc tool call slash_call</c> 写入，活会话回合末读取。</summary>
 internal sealed class AiSlashPendingEntry {
     /// <summary>会话标识。</summary>
-    public string SessionId { get; set; } = string.Empty;
+    public SessionId SessionId { get; set; } = SessionId.Empty;
     /// <summary>规范化命令名。</summary>
     public string Command { get; set; } = string.Empty;
     /// <summary>命令参数原文。</summary>
@@ -59,7 +59,7 @@ public sealed partial class AiSlashInvokeQueue : ServiceEntity, IAiSlashInvokeQu
     private readonly IFileSystem _fileSystem;
     private readonly ILogger<AiSlashInvokeQueue>? _logger;
     private readonly string _ledgerDirectory;
-    private readonly string _runId;
+    private readonly CompactRunId _runId;
     private static long s_pendingSequence;
 
     /// <summary>初始化 AI 主动斜杠队列服务。</summary>
@@ -71,7 +71,7 @@ public sealed partial class AiSlashInvokeQueue : ServiceEntity, IAiSlashInvokeQu
         _logger = logger;
         var root = string.IsNullOrWhiteSpace(rootDirectory) ? _fileSystem.GetCurrentDirectory() : rootDirectory;
         _ledgerDirectory = Path.Combine(root, ".xxx", "logs", "ai-slash");
-        _runId = $"{DateTime.UtcNow:yyyyMMddHHmmss}-{Environment.ProcessId}";
+        _runId = CompactRunId.From($"{DateTime.UtcNow:yyyyMMddHHmmss}-{Environment.ProcessId}");
     }
 
     /// <inheritdoc />
@@ -151,7 +151,7 @@ public sealed partial class AiSlashInvokeQueue : ServiceEntity, IAiSlashInvokeQu
             try {
                 var json = await _fileSystem.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false);
                 var entry = JsonSerializer.Deserialize(json, AiSlashLedgerJsonContext.Default.AiSlashPendingEntry);
-                if (entry is not null && string.Equals(entry.SessionId, sessionId.Value, StringComparison.Ordinal)) {
+                if (entry is not null && string.Equals(entry.SessionId.Value, sessionId.Value, StringComparison.Ordinal)) {
                     drained.Add(new AiSlashInvokeRequest {
                         SessionId = sessionId,
                         Command = entry.Command,
@@ -228,7 +228,7 @@ public sealed partial class AiSlashInvokeQueue : ServiceEntity, IAiSlashInvokeQu
             var seq = Interlocked.Increment(ref s_pendingSequence);
             var fileName = $"{request.Timestamp.UtcDateTime.Ticks:D19}-{seq:D10}-{Guid.NewGuid():N}.json";
             var entry = new AiSlashPendingEntry {
-                SessionId = sessionId.Value,
+                SessionId = sessionId,
                 Command = request.Command,
                 Arguments = request.Arguments,
                 Arm = request.Arm,
@@ -286,7 +286,7 @@ public sealed partial class AiSlashInvokeQueue : ServiceEntity, IAiSlashInvokeQu
             var entry = new AiSlashLedgerEntry {
                 RunId = _runId,
                 Arm = arm,
-                SessionId = sessionId.Value,
+                SessionId = sessionId,
                 Command = command,
                 Arguments = arguments,
                 State = state.ToString().ToLowerInvariant(),

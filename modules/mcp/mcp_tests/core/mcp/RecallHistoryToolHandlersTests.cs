@@ -14,10 +14,10 @@ public sealed class RecallHistoryToolHandlersTests {
         archive.Setup(a => a.ListArchivesAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([
                 new JoinCode.Abstractions.LLM.Chat.ContextArchiveEntry {
-                    FoldId = "fold-1", SummaryPreview = "handoff", Timestamp = DateTimeOffset.UtcNow, MessageCount = 2,
+                    FoldId = FoldId.From("fold-1"), SummaryPreview = "handoff", Timestamp = DateTimeOffset.UtcNow, MessageCount = 2,
                 },
             ]);
-        archive.Setup(a => a.ReadArchiveAsync(It.IsAny<SessionId>(), "fold-1", It.IsAny<CancellationToken>()))
+        archive.Setup(a => a.ReadArchiveAsync(It.IsAny<SessionId>(), FoldId.From("fold-1"), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ArchiveJson);
         var handler = new McpToolDispatch.RecallHistoryToolHandlers(archive.Object);
 

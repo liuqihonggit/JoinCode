@@ -569,7 +569,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
         _runtime.StartTimer.Record(AgentId.From(subAgent.ObjectId.UniqueId), _clock.GetUtcNow());
 
         if (options.RunInBackground)
-            return StartResumedAgentBackground(subAgent, tcs, cancellationToken, options.AgentId.Value);
+            return StartResumedAgentBackground(subAgent, tcs, cancellationToken, options.AgentId);
 
         var result = await _lifecycleManager.ExecuteAsync(subAgent, cancellationToken).ConfigureAwait(false);
         var agentResult = MapToResult(result);
@@ -601,7 +601,7 @@ public sealed partial class AgentServiceImpl : ServiceEntity, JoinCode.Abstracti
 
     private JoinCode.Abstractions.Interfaces.AgentInfo StartResumedAgentBackground(
         IAgent subAgent, TaskCompletionSource<JoinCode.Abstractions.Interfaces.AgentResult> tcs,
-        CancellationToken cancellationToken, string originalAgentId) {
+        CancellationToken cancellationToken, AgentId originalAgentId) {
         var backgroundCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         UpdateRuntimeState(AgentId.From(subAgent.ObjectId.UniqueId), s => s with { BackgroundCts = backgroundCts });
         _backgroundTaskActor.Tell(new BackgroundTaskCommand($"ResumeBackgroundAgent-{AgentId.From(subAgent.ObjectId.UniqueId)}", ct => RunBackgroundAgentAsync(subAgent, tcs, ct)));

@@ -371,7 +371,7 @@ public partial class ChatService : IChatService {
         var context = new ChatAdminContext {
             Operation = ChatAdminOperation.AddSystemReminder,
             ContextManager = _contextManager,
-            ReminderId = id,
+            ReminderId = ReminderId.From(id),
             ReminderContent = content,
             ReminderPriority = priority,
         };
@@ -386,7 +386,7 @@ public partial class ChatService : IChatService {
         var context = new ChatAdminContext {
             Operation = ChatAdminOperation.RemoveSystemReminder,
             ContextManager = _contextManager,
-            ReminderId = id,
+            ReminderId = ReminderId.From(id),
         };
         await _adminPipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false);
     }

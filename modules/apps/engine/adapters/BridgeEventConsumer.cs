@@ -132,8 +132,8 @@ public sealed class BridgeEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>蜂群编队快照 → swarm_updated（按 SwarmId 原地 upsert 到 TUI 蜂群树卡片）。</summary>
-    public void OnSwarmUpdated(string swarmId, string formation, IReadOnlyList<SwarmNodeSummary> nodes, int elapsedMs = 0) =>
-        WriteEvent(new Cli.Bridge.BridgeEvent.SwarmUpdated(swarmId, formation, nodes, elapsedMs));
+    public void OnSwarmUpdated(SwarmId swarmId, string formation, IReadOnlyList<SwarmNodeSummary> nodes, int elapsedMs = 0) =>
+        WriteEvent(new Cli.Bridge.BridgeEvent.SwarmUpdated(swarmId.Value, formation, nodes, elapsedMs));
 
     /// <summary>上下文压缩完成 → compact_completed（TASK070 C6/DSG046 — 手动 /compact 与回合末自动压缩共用出口；
     /// TUI 侧 Reset 用量警告 + 通知上屏。显式实现：DIM 默认实现经类类型调用不可见 — DSG041 批3 先例）。</summary>

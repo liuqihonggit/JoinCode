@@ -103,7 +103,7 @@ public sealed class PerceptionDaemonContractTests {
 
     [Fact]
     public async Task DaemonSource_WithoutAvailableEndpoint_IsExplicitlyUnavailable() {
-        var source = new DaemonPerceptionSource(null, available: false, sessionId: "s1");
+        var source = new DaemonPerceptionSource(null, available: false, sessionId: SessionId.From("s1"));
         source.Name.Should().Be(PerceptionProviderIds.Daemon);
         var result = await source.CollectAsync(CancellationToken.None);
         result.Unavailable.Should().BeTrue("daemon 不可达必须显式降级而不是假装无任务");

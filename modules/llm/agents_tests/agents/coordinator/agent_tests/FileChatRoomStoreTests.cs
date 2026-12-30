@@ -26,7 +26,7 @@ public sealed class FileChatRoomStoreTests : IDisposable {
             state = state.TryAddMessage(new TeamMessage {
                 MessageId = MessageId.From($"msg_{i:D4}"),
                 TeamId = id,
-                SenderId = "sender",
+                SenderId = AgentId.From("sender"),
                 Content = $"消息 {i}",
                 MessageType = "text",
                 Timestamp = DateTime.UtcNow.AddSeconds(i),

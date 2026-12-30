@@ -36,7 +36,7 @@ public sealed class SwarmBeeBuildGuard : ICommandGuard {
             $"[SWARM_NO_BUILD] 蜜蜂不得编译/构建/测试：node={swarm.NodeId} command={Truncate(command, 160)} reason={reason}；next=停止该命令，把需要编译/验证的改动与命令写入最终结果，由主代理合并后统一编译并回灌。",
             [
                 new DiagnosticDetail("swarmId", swarm.SwarmId.Value),
-                new DiagnosticDetail("nodeId", swarm.NodeId),
+                new DiagnosticDetail("nodeId", swarm.NodeId.Value),
                 new DiagnosticDetail("command", command),
                 new DiagnosticDetail("matched", normalized),
             ],

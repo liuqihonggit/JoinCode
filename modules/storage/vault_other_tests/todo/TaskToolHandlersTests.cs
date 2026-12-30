@@ -21,7 +21,7 @@ public sealed class TaskToolHandlersTests {
     [Fact]
     public async Task TaskUpdateAsync_EmptyTaskId_ReturnsEmptyTaskIdDiagnostic() {
         var sut = CreateSut();
-        var options = new TaskUpdateOptions { TaskId = "  " };
+        var options = new TaskUpdateOptions { TaskId = TaskId.From("  ") };
 
         var result = await sut.TaskUpdateAsync(options).ConfigureAwait(true);
 
@@ -111,7 +111,7 @@ public sealed class TaskToolHandlersTests {
     [Fact]
     public async Task TaskUpdateAsync_ServiceFailure_ReturnsServiceFailureDiagnostic() {
         var sut = CreateSut();
-        var options = new TaskUpdateOptions { TaskId = "task-id" };
+        var options = new TaskUpdateOptions { TaskId = TaskId.From("task-id") };
         _taskServiceMock.Setup(s => s.UpdateTaskAsync(It.IsAny<UpdateTaskRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(OperationResult<TaskItem?>.Fail("not found"));
 

@@ -94,7 +94,7 @@ public sealed class MeetingTurnPromptTests {
             TeamId = TeamId.From("team_1"),
             MeetingName = "架构评审会",
             BriefLines = ["会议预算：总池 200.00 USD，剩余 199.99 USD"],
-            RecentMessages = [new MeetingPromptLine { SenderId = "bob", Content = "我建议先做真实链路" }],
+            RecentMessages = [new MeetingPromptLine { SenderId = AgentId.From("bob"), Content = "我建议先做真实链路" }],
         });
 
         prompt.Should().Contain("alice");
@@ -128,7 +128,7 @@ public sealed class MeetingTurnPromptTests {
             Round = 1,
             Waterline = 1,
             WaterlineThreshold = 3,
-            RecentMessages = [new MeetingPromptLine { SenderId = "bob", Content = longText }],
+            RecentMessages = [new MeetingPromptLine { SenderId = AgentId.From("bob"), Content = longText }],
         });
 
         prompt.Should().Contain("已截断");

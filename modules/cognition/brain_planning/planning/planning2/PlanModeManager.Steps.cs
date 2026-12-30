@@ -14,7 +14,7 @@ public sealed partial class PlanModeManager {
         // 跨进程持久化: 从文件恢复活跃 plan 状态
         await LoadActivePlanStateFromFileAsync(cancellationToken).ConfigureAwait(false);
 
-        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId, out var plan)) {
+        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId.GetValueOrDefault().Value, out var plan)) {
             return new PlanOperationResult(false, null, "当前不在计划模式中");
         }
 
@@ -45,7 +45,7 @@ public sealed partial class PlanModeManager {
         // 跨进程持久化: 从文件恢复活跃 plan 状态
         await LoadActivePlanStateFromFileAsync(cancellationToken).ConfigureAwait(false);
 
-        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId, out var plan)) {
+        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId.GetValueOrDefault().Value, out var plan)) {
             return new PlanOperationResult(false, null, "当前不在计划模式中");
         }
 
@@ -78,7 +78,7 @@ public sealed partial class PlanModeManager {
         // 跨进程持久化: 从文件恢复活跃 plan 状态
         await LoadActivePlanStateFromFileAsync(cancellationToken).ConfigureAwait(false);
 
-        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId, out var plan)) {
+        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId.GetValueOrDefault().Value, out var plan)) {
             return new PlanOperationResult(false, null, "当前不在计划模式中");
         }
 
@@ -108,7 +108,7 @@ public sealed partial class PlanModeManager {
         // 跨进程持久化: 从文件恢复活跃 plan 状态
         await LoadActivePlanStateFromFileAsync(cancellationToken).ConfigureAwait(false);
 
-        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId, out var plan)) {
+        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId.GetValueOrDefault().Value, out var plan)) {
             return new PlanOperationResult(false, null, "当前不在计划模式中");
         }
 
@@ -186,7 +186,7 @@ public sealed partial class PlanModeManager {
         // 跨进程持久化: 从文件恢复活跃 plan 状态
         await LoadActivePlanStateFromFileAsync(cancellationToken).ConfigureAwait(false);
 
-        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId, out var plan)) {
+        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId.GetValueOrDefault().Value, out var plan)) {
             return new PlanOperationResult(false, null, "当前不在计划模式中");
         }
 
@@ -232,7 +232,7 @@ public sealed partial class PlanModeManager {
         // 跨进程持久化: 从文件恢复活跃 plan 状态
         await LoadActivePlanStateFromFileAsync(cancellationToken).ConfigureAwait(false);
 
-        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId, out var plan)) {
+        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId.GetValueOrDefault().Value, out var plan)) {
             return new PlanOperationResult(false, null, "当前不在计划模式中");
         }
 
@@ -274,7 +274,7 @@ public sealed partial class PlanModeManager {
         // 跨进程持久化: 从文件恢复活跃 plan 状态
         await LoadActivePlanStateFromFileAsync(cancellationToken).ConfigureAwait(false);
 
-        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId, out var plan)) {
+        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId.GetValueOrDefault().Value, out var plan)) {
             return new PlanOperationResult(false, null, "当前不在计划模式中");
         }
 
@@ -311,7 +311,7 @@ public sealed partial class PlanModeManager {
         CancellationToken cancellationToken = default) {
         await LoadActivePlanStateFromFileAsync(cancellationToken).ConfigureAwait(false);
 
-        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId, out var plan))
+        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId.GetValueOrDefault().Value, out var plan))
             return new PlanOperationResult(false, null, "当前不在计划模式中");
 
         if (stepIndex < 0 || stepIndex >= plan.Steps.Count)
@@ -334,7 +334,7 @@ public sealed partial class PlanModeManager {
         CancellationToken cancellationToken = default) {
         await LoadActivePlanStateFromFileAsync(cancellationToken).ConfigureAwait(false);
 
-        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId, out var plan))
+        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId.GetValueOrDefault().Value, out var plan))
             return new PlanAutoReorderResult(false, message: "当前不在计划模式中");
 
         var failedSteps = plan.Steps
@@ -450,7 +450,7 @@ public sealed partial class PlanModeManager {
         if (state?.Plan is not null && state.CurrentPlanId is not null) {
             while (true) {
                 var current = _plans;
-                var updated = current.SetItem(state.CurrentPlanId, state.Plan);
+                var updated = current.SetItem(state.CurrentPlanId.Value.Value, state.Plan);
                 if (Interlocked.CompareExchange(ref _plans, updated, current) == current) break;
             }
             var sessionState = CurrentSessionState();
@@ -465,9 +465,9 @@ public sealed partial class PlanModeManager {
     /// </summary>
     private async Task SaveActivePlanStateToFileAsync(CancellationToken cancellationToken) {
         var planId = CurrentPlanId;
-        if (planId is null || !_plans.TryGetValue(planId, out var plan)) return;
+        if (planId is null || !_plans.TryGetValue(planId.Value.Value, out var plan)) return;
 
-        await _fileStore.SaveActivePlanStateAsync(planId, CurrentSessionState().CurrentSessionSlug, plan, cancellationToken).ConfigureAwait(false);
+        await _fileStore.SaveActivePlanStateAsync(planId.Value, CurrentSessionState().CurrentSessionSlug, plan, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -26,7 +26,7 @@ public sealed record ToolTaskWatchdogNotice(
     ToolTaskSnapshot Snapshot,
     ToolTaskWatchdogNoticeLevel Level,
     string Text,
-    string? TicketId,
+    TicketId? TicketId,
     ToolTaskRecoveryAction Action);
 
 /// <summary>看门狗通知投递槽 — 按显式优先级组成回退链。</summary>
@@ -243,10 +243,12 @@ public sealed class MailboxNoticeSink : IToolTaskWatchdogNoticeSink {
                 NoticeKind.Warning,
                 notice.Snapshot.TaskId.Value);
         } else {
-            var ticketId = notice.TicketId ?? $"escalation:{notice.Snapshot.TaskId}";
+            var ticketId = notice.TicketId;
+            if (!ticketId.HasValue || ticketId.Value.IsEmpty)
+                ticketId = TicketId.From($"escalation:{notice.Snapshot.TaskId}");
             _mailbox.EnqueueNotice(
                 SubAgentContext.Current?.AgentId,
-                $"<watchdog task_id=\"{notice.Snapshot.TaskId}\" ticket=\"{ticketId}\" action=\"{notice.Action}\" " +
+                $"<watchdog task_id=\"{notice.Snapshot.TaskId}\" ticket=\"{ticketId.Value}\" action=\"{notice.Action}\" " +
                 $"allowed=\"cancel,wait,retry,switch_tool\">{System.Security.SecurityElement.Escape(notice.Text)}</watchdog>",
                 $"watchdog:{notice.Snapshot.TaskId}",
                 NoticeKind.HardLimit,

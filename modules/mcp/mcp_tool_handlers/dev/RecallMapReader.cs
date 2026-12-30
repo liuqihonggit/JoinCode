@@ -23,16 +23,16 @@ public sealed class RecallMapReader {
     /// <returns>检索结果文本。</returns>
     public async Task<string> ReadAsync(
         SessionId sessionId,
-        string? mapId,
+        MapId? mapId,
         bool read,
         string? query,
         int limit,
         CancellationToken cancellationToken) {
-        var normalizedId = NormalizeMapId(mapId);
+        var normalizedId = NormalizeMapId(mapId?.Value);
         if (!string.IsNullOrWhiteSpace(query) && normalizedId.Length == 0)
             return await SearchAsync(sessionId, query.Trim(), limit, cancellationToken).ConfigureAwait(false);
         if (normalizedId.Length > 0)
-            return await ReadNodeAsync(sessionId, normalizedId, read, query, limit, cancellationToken).ConfigureAwait(false);
+            return await ReadNodeAsync(sessionId, MapId.From(normalizedId), read, query, limit, cancellationToken).ConfigureAwait(false);
         return await ListRootsAsync(sessionId, cancellationToken).ConfigureAwait(false);
     }
 
@@ -47,7 +47,7 @@ public sealed class RecallMapReader {
             sb.AppendLine($"  hint: recall_map(map_id=\"{current.RootMapId}\")");
         }
         var sessions = await _store.ListSessionsAsync(cancellationToken).ConfigureAwait(false);
-        var previous = sessions.FirstOrDefault(s => !string.Equals(s.SessionId, sessionId.Value, StringComparison.Ordinal));
+        var previous = sessions.FirstOrDefault(s => !string.Equals(s.SessionId.Value, sessionId.Value, StringComparison.Ordinal));
         if (previous is null) {
             sb.AppendLine("Last session: none");
         } else {
@@ -70,8 +70,8 @@ public sealed class RecallMapReader {
     }
 
     private async Task<string> ReadNodeAsync(
-        SessionId sessionId, string nodeId, bool read, string? query, int limit, CancellationToken cancellationToken) {
-        var node = await _store.GetNodeAsync(sessionId, nodeId, cancellationToken).ConfigureAwait(false);
+        SessionId sessionId, MapId nodeId, bool read, string? query, int limit, CancellationToken cancellationToken) {
+        var node = await _store.GetNodeAsync(sessionId, ContextNodeId.From(nodeId.Value), cancellationToken).ConfigureAwait(false);
         if (node is null) {
             return $"Map node '{nodeId}' not found in session {sessionId.Value}. Call recall_map() to list the current root.";
         }

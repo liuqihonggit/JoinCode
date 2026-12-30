@@ -418,3 +418,120 @@ Top 30（decls=声明数，files=含声明的文件数，uses=标识符引用数
 <!-- 🤖 Auto Decision: 桥接/协议边界保持 string 并在边界显式 `.Value`（`BridgeEvent` 与 NativeTui 镜像不引用主仓 IDs 程序集；`InProcessEventConsumer` 写 NativeTui 内存事件时 `.Value`；`TeamMessage`/`DeferredMail`/`SubTaskIds`/`WorkflowStep.StepId` 保留 string），与第二十五批结论一致；替代方案为给 NativeTui 镜像引入 IDs 依赖会扩大改动面并破坏镜像独立性故不取；验证：`NativeTui.Host.Tests` 194/195（既有失败）、`Integration.Tests` 524/525、`Host.Tests` 1591/1591。 -->
 <!-- 🤖 Auto Decision: 行尾沿用各文件原有 BOM/行尾（不批量改 CRLF↔LF），与 `.editorconfig`/存量惯例一致，避免 448 文件无关行尾 diff；替代方案为统一转 LF 会引入整文件 diff 噪声且与既有文件惯例不一致故不取；验证：`Verify-LineEndings.py` 通过、`git diff --check` exit 0。 -->
 <!-- 🤖 Auto Decision: 修复测试侧两处 Moq 残留（`ForkSubAgentManagerActorTests` 的 `SpawnSubAgentAsync` 回调第 4 参 `string?` → `SessionId?`；`ContractChangeBroadcasterTests` 的 `ToAgentId` 断言改 `.Value` / `FromAgentId`、`ToAgentId` 断言改 `AgentId.From(...)`）——接口强类型化后 Moq `It.IsAny<SessionId?>()` 与 `string?` 参数类型不匹配会让 Setup 失效、返回 null 并把后台 fork 推成 `ForkState.Failed` 的假失败；替代方案为给强类型加隐式 string 转换会削弱约束故不取；验证：`ForkSubAgentManagerActorTests` 18/18、`ContractChangeBroadcasterTests` 6/6 后全量 `Agents.Tests` 781/781、`Infra.Utils.Tests` 602/602。 -->
+
+## 剩余任务分档与蜂群作业方案（2026-12-31）
+
+复核扫描（脚本 `.xxx/id-scan/scan.py`，同口径 `\bstring\??\s+(@?[A-Za-z_][A-Za-z0-9_]*Id)\b`，`modules/**/*.cs` 排除 obj/bin）：**264 种 / 1323 处声明 / 584 文件**，与 2026-12-30 盘点一致。逐处清单 `.xxx/id-scan/string-id-occurrences.tsv`，kind 级判定 `.xxx/id-scan/triage.tsv`（264 种全量覆盖），波次单元 `.xxx/id-scan/wave-units.json`。
+
+### 1. kind 级分档（264 种全量）
+
+| 档 | 判定 | kinds | decls | 是否改代码 |
+|---|---|---:|---:|---|
+| F 假阳性 | 匹配到的是返回 string 的方法名（`GenerateTaskId()` / `GetDefaultModelId()` 等），不是 ID 声明 | 47 | 64 | 否（扫描口径扣除） |
+| N 名称型 | `modelId` 160、`toolId` 88、`consumerId` 60、`groupId` 48、`ruleId` 44、`analyzerId` 26、`languageId` 18、`partId` 16、`policyId` 13、各种 `*ModelId` 等：配置名/常量名，约定第 8 条 | 84 | 649 | 否，保留 string |
+| B 协议边界 | gh REST/GraphQL 字段、Bridge 协议、MCP 入参、Responses `call_id`、容器/组织等外部标识 | 20 | 40 | 否（边界 `.Value`/`From` 由所在单元判定） |
+| C 既有类型收敛 | 复用既有强类型：`AgentId` 46、`SessionId` 15、`ProcessId` 13、`SwarmId` 11、`TaskId` 9、`ActorId` 8、`SceneId` 5、`TodoId` 5、`HookId` 3、`MessageId` 3、`StepId` 2、`SecretId` 2、`QueryId`/`ExecutionId`/`GoalId`/`RequestId`/`TargetId`/`PeerId` 各 1 | 46 | 128 | 是 |
+| D 新建类型 | 跨方法/跨文件传递的实体标识，42 个候选新类型（见 §2） | 50 | 202 | 是 |
+| M 同名异义 | 同名 kind 在不同文件语义不同：`nodeId` 56、`runId` 82、`jobId` 25、`repoId` 15、`planId` 13、`sourceId` 7、`projectId` 7、`parentId` 6、`childId` 6、`ownerId` 5、`rootId` 4、`changerId` 4、`instanceId` 3、`stepId` 3、`canonicalToolId` 2、`chatroomId` 1、`_ownerId` 1 | 17 | 240 | 逐处判定，预计约一半改 |
+
+需要改代码的合计约 128 + 202 + ~120 = 450 处 / 约 150–200 文件；其余 700+ 处为「保留 string」判定，不改代码，只在 `triage.tsv` 留档。
+
+### 2. 新建类型候选（42 个，D 档）
+
+| 类型 | decls | 来源 kinds | 领域 |
+|---|---:|---|---|
+| `DagNodeId` | 32 | fromId 14、toId 14、changedNodeId 3、startId 1 | collections/structura DAG |
+| `DagEdgeId` | 8 | edgeId | collections/structura DAG |
+| `PeerId` | 9 | peerId 5、localPeerId 2、remotePeerId 2 | Bridge / PeerDiscovery |
+| `ClaimId` | 8 | claimId | llm/reasoning |
+| `CompatId` | 8 | compatId | services/bridge |
+| `ExperimentId` | 8 | experimentId | 感知 |
+| `RecommendationId` | 8 | recommendationId 5、recId 2、_activeExecutionRecommendationId 1 | 感知 |
+| `CellId` | 7 | cellId | Notebook |
+| `ElicitationId` | 7 | elicitationId | MCP elicitation |
+| `FoldId` | 7 | foldId | 上下文折叠存档（NotebookService.SaveFoldArchive） |
+| `ArchiveId` | 6 | archiveId | 上下文归档 |
+| `EvidenceId` | 6 | evidenceId | llm/reasoning |
+| `HandoffId` | 6 | handoffId | 上下文交接 |
+| `MonitorId` | 6 | monitorId | 调度 MCP monitor |
+| `DToTStateId` | 6 | stateId | brain_query/dtot |
+| `PlanId` | 5 | currentPlanId（另吸收 planId 的计划域部分） | brain_planning |
+| `FragmentId` | 5 | fragmentId | llm/reasoning |
+| `RootMapId` | 5 | rootMapId | 上下文地图 |
+| `OptionId` | 5 | optionId 4、defaultOptionId 1 | 感知 |
+| `BridgeId` | 4 | bridgeId | services/bridge |
+| `GrantId` | 4 | grantId | CLI 授权 |
+| `PatientId` | 4 | patientId | 诊断 |
+| `PersistId` | 4 | persistId | 二进制内容存储 |
+| `BeeNodeId` | 3 | beeNodeId | llm/agents_swarm |
+| `TicketId` | 3 | ticketId | 工具任务升级 |
+| `TriggerId` | 3 | triggerId | 远程触发器 |
+| `WatchId` | 3 | watchId | perception daemon |
+| `CompactRunId` | 2 | _runId | 上下文压缩 |
+| `BridgeSessionId` | 2 | bridgeSessionId | Bridge |
+| `ConnectionId` | 2 | connectionId | MCP 传输 |
+| `ExploreId` | 2 | exploreId | brain context |
+| `ForwardId` | 2 | forwardId | SSH 转发 |
+| `HandleId` | 2 | handleId | perception daemon |
+| `ReportId` | 2 | reportId | 诊断/压缩报告 |
+| `ProjectId`、`ContentId`、`EvaluationId`、`MapId`、`ReminderId`、`SegmentId`、`SourceItemId`、`StageId` | 各 1 | 同名 kind | 各所属域 |
+
+### 3. 波次与蜂群单元（文件互斥，已脚本校验）
+
+W1 独立域 11 单元并行（58 kinds / 200 decls / 98 文件并集，波内共享文件 0）：
+
+| 单元 | 目标类型 | decls | 文件 |
+|---|---|---:|---:|
+| U1-DAG | `DagNodeId`、`DagEdgeId`（不含 EvidenceGraph.cs） | 38 | 4 |
+| U2-推理图 | `ClaimId`、`EvidenceId`、`FragmentId`、`SourceItemId` + EvidenceGraph.cs 的 fromId/toId | 22 | 9 |
+| U3-感知 | `ExperimentId`、`RecommendationId`、`OptionId`、`EvaluationId`、`WatchId`、`HandleId` | 27 | 10 |
+| U4-折叠/Notebook | `CellId`、`FoldId` | 14 | 8 |
+| U5-DToT | `DToTStateId` | 6 | 3 |
+| U6-async_lock | `ProcessId` 收敛（host/target/peer/requesting/source ProcessId）、`ActorId` 收敛（caller/target/self/seen/callerId） | 21 | 12 |
+| U7-Bridge | `BridgeId`、`CompatId`、`BridgeSessionId`、`PeerId`、`ForwardId` | 26 | 15 |
+| U8-调度/MCP | `MonitorId`、`TicketId`、`ConnectionId`、`TriggerId` | 14 | 11 |
+| U9-CLI 授权 | `GrantId`（含 canonicalToolId 参数位） | 4 | 4 |
+| U10-杂项小类型 | `PersistId`、`PatientId`、`ReportId`、`MapId`、`ReminderId`、`ProjectId`、`ExploreId`、`SegmentId`、`StageId`、`ContentId` | 18 | 14 |
+| U11-蜂群与 Elicitation | `BeeNodeId`、`ElicitationId` | 10 | 8 |
+
+W2 上下文压缩族（1 单元，文件集中）：`RootMapId`、`ArchiveId`、`HandoffId`、`CompactRunId`、`PlanId`（5 kinds / 24 decls / 13 文件），并吸收 W4 里 `nodeId`（上下文地图）/`planId`（压缩管线）/`parentId`/`rootId` 的上下文域部分。
+
+W3 既有类型收敛（35 kinds / 106 decls / 68 文件）：按既有类型拆组并行的子单元（`AgentId` 含 `senderId`/`captainId`/`coordinatorId`/`revokerId`/`trimmedId`/`originalAgentId`；`SessionId`；`SwarmId`；`TaskId`；`ActorId`/`ProcessId`；其余单点收敛）。
+
+W4 混合 kind 逐处判定（17 kinds / 240 decls / 91 文件并集）：先出判定（每处的目标：保留 / 收敛 / 新建），再按判定改代码；新增类型回填到 `triage.tsv` 与本节。
+
+W5 收口（主代理）：`TypedIdJsonContractTests` 补 4 条/类型、全仓编译、受影响测试、门禁脚本、四列验收表回填、提交。
+
+### 4. 蜂群作业规程（硬性）
+
+1. 蜂群（子代理）**不运行** `dotnet build/test`、门禁脚本、`jcc`，**不执行** `git commit/push`；只读代码与编辑文件（AGENTS.md §3.1-4 并行期间禁止提交）。
+2. 主代理是唯一编译者：每波交付后跑 `pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1 -Changed -IncludeUntracked -NoAnalyzers`（增量）→ 失败按文件归因回传对应子代理修复（单单元最多 3 轮）→ 全绿后跑全量 `Build-AllDomains.ps1`。
+3. 共享文件主代理独占：`test/unit/abs.core.tests/ids/TypedIdJsonContractTests.cs`、各项目 `GlobalUsings.cs`、本任务文档；子代理在回报里列出「需补 `global using JoinCode.Abstractions.Ids;` 的项目」和「需加 JSON 契约的类型」。
+4. 每个子代理只领一个单元（一组目标类型 + `wave-units.json` 里的文件清单）；波内文件集合互斥（`waves.py` 校验 W1 冲突 0）。
+5. 新建类型模板对齐既有 39 个：`readonly record struct` + `Empty`/`IsEmpty`/`From`/`Parse`/`TryParse`/`Value`/`ToString` + `IComparable<T>` + `XxxIdJsonConverter`（JSON 裸字符串，null 反序列化为空标识，非字符串抛 `JsonException`）；已有同名类型（含 gh 数值型 `RunId`/`PrId`/`RepoId` 等）一律复用不新建。
+6. 子代理交付：新增 `ids/XxxId.cs`、迁移调用点（边界处 `From`/`.Value`）、回报（改动文件、残留 `string xxxId` 清单、需补 using 项目、需补 JSON 契约类型）。
+7. 每波收口：主代理补 JSON 契约 → `TypedIdJsonContractTests` + 受影响测试项目全绿 → 门禁（`Verify-StyleGate.py`/`Verify-DocMetadata.py --check-index`/`Verify-TaskNumbering.py`/`Verify-LineEndings.py`/`Verify-JccaRegulation.py`）→ 回填本表 → 一次 commit。
+
+### 5. 剩余波次四列验收表
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| W1 十一单元（§3 表，37 类型；DagNodeId/DagEdgeId 落 `Structura.Dag`，其余落 `ids/`） | 各单元清单文件 | 是 | 全仓 241 项目编译通过；`TypedIdJsonContractTests` 324 项通过 |
+| W2 上下文压缩族（`RootMapId`/`ArchiveId`/`HandoffId`/`CompactRunId`/`PlanId`） | brain_context_compact / abstractions interfaces | 是 | 同上；Brain.Context.Tests 1103 项通过 |
+| W3 既有类型收敛（`AgentId`/`SessionId`/`SwarmId`/`TaskId`/`ActorId`/`ProcessId` 等） | 68 文件 | 是 | 同上；AsyncLock.Tests 545、Agents.Tests 856、Bridge.Tests 639 项通过 |
+| W4 混合 kind 逐处判定（17 kinds / 240 处；5 单元 GH/ABS/CORE/OTHER/BRAIN，新建 `ContextNodeId`） | `triage.tsv` M 档 | 是 | 全仓编译通过；Structura 397、Reasoning 385、Scheduling 287、Brain.Other 853、Composition 1836、Mcp 456、McpToolDispatch 572 等 16 个项目全绿 |
+| W5 收口（JSON 契约 + 全仓编译 + 测试 + 门禁 + 提交） | `TypedIdJsonContractTests`（主文件 + Wave1/2/3 分卷）、各 `GlobalUsings.cs` | 是 | 全仓 241 项目 0 错；5 项文档/样式门禁通过；`ArchitectureGate -Mode Validate` 仅剩存量未授权跨域（本次零 csproj 改动） |
+
+### 6. W4 逐处判定结论与裁决（2026-12-31）
+
+**判定口径**：每处按「① 语义一致的既有类型直接复用 → ② 新建 → ③ 保留 string（写出理由）」处置。5 单元改代码文件与保留项明细记录在各单元回报（主代理归档于任务对话），`triage.tsv` 的 M 档结论如下。
+
+- **新建 1 个**：`ContextNodeId`（`ids/ContextNodeId.cs`）——上下文地图折叠索引树节点标识（root/chunk 及父/子引用），消费于 `IContextMapIndexStore`、`FileContextMapIndexStore`、`ContextMapFoldService`；契约测试见 `TypedIdJsonContractTests.Wave3Ids.cs`。
+- **复用既有类型**：`nodeId` → DAG 公共 API 用 `DagNodeId`、蜂群用 `BeeNodeId`、GitHub GraphQL 节点用 `NodeId`、上下文地图节点用 `ContextNodeId`、recall 地图用 `MapId`；`changerId` → `WorkerId`；`chatRoomId` → `TeamId`（ADR 0109）；`planId` → `PlanId`（压缩管线与 plan 模式）；`rootId` → `RootMapId`；`runId`（压缩台账）→ `CompactRunId`；`parentId`/`childId`（GitHub 子 issue）→ `NodeId`；`stepId`（工作流步骤）→ `StepId`；`projectId`（memdir）→ `ProjectId`；`sourceId`（证据图边）→ `EvidenceId`。
+- **保留 string（有据）**：GitHub API DTO/KV 缓存键/可选 `job_id` 过滤串与 YAML job 名；源码生成器 emit 文本与 `.NET Attribute` 构造参数（struct 不能作 ctor 参数/const）；MCP 入参边界；wire/协议记录字段；`IAotHandlerRegistry`/`ICodeIndexerRegistry` 等跨层接口契约（单端强类型会断编译）；背压通道参与者与监督树子 Actor 句柄（与同侧 string 字典键同型）；复合键 `InstanceId`（`toolName#pid`）；装配计划名（YAML 目录键）。
+- **架构裁决**：`DagNodeId`/`DagEdgeId` 置于 `modules/collections/structura/dag/`（`namespace Structura.Dag`）而非 `ids/`——`collections->abstractions` 跨域依赖不在架构 baseline 授权集合，新增需走基线/ADR 流程；该两型仅被 Structura 域内公共 API 与消费方 `global using Structura.Dag;` 使用。
+- **未在本任务强类型化（登记）**：`DagNode<T>.Id`、`WorkflowRunState.StepStatuses` 字典键、`SwarmBeeRecord.DependsOn`/`WorkflowStep.DependsOn` 列表、GitHub handler 层宽容解析 `runId`（与 gh `RunId` long 结构语义不同）、`ICodeIndexerRegistry.repoId`（MCP 入参 + 注册表键）。
+
+<!-- 🤖 Auto Decision: DagNodeId/DagEdgeId 落 Structura.Dag 而非 ids/ | 原因: collections 域零跨域 ProjectReference，架构门禁 baseline 不含 collections->abstractions | 替代: 新增授权域对或立 ADR（未做，需用户裁决） | 验证: 全仓 241 项目编译通过，ArchitectureGate 无新增 csproj 边 -->
+<!-- 🤖 Auto Decision: W4 新建 ContextNodeId 而非复用 MapId/NodeId | 原因: 折叠索引树节点（root/chunk 及父/子引用）与 MapId（recall_map 边界）、NodeId（通用图/装配节点）层位不同 | 替代: 合并到 MapId（改动面限 3 文件 + 3 测试） | 验证: TypedIdJsonContractTests 324 项通过、Brain.Context.Tests 1103 项通过 -->
+<!-- 🤖 Auto Decision: W4 其余 M 档以复用既有类型为主、保留 string 为辅 | 原因: 同名 kind 语义分裂（DAG/蜂群/地图/AOT/GitHub 节点各不相同），且生成器 emit 文本、Attribute 参数、跨层接口契约与 wire DTO 不适合强类型 | 替代: 按 kind 一刀切新建 17 个类型（会撞名且断下游） | 验证: 全仓编译 0 错，16 个受影响测试项目全绿 -->

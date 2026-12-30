@@ -55,7 +55,7 @@ public class TransportE2ETest {
         received.Should().NotBeNull($"attempt={attempt}: slave 应收到消息");
         if (received is null) return;
         Encoding.UTF8.GetString(received.Data.Span).Should().Be("e2e-bus-message");
-        received.SourceProcessId.Should().Be(hostPid);
+        received.SourceProcessId.Should().Be(ProcessId.From(hostPid));
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public class TransportE2ETest {
 
         transport1.Role.Should().Be(ProcessRole.Host, "先启动的应为主机");
         transport2.Role.Should().Be(ProcessRole.Slave, "后启动的应为从机");
-        transport2.HostProcessId.Should().Be(lowPid, "从机应知道主机 PID");
+        transport2.HostProcessId.Should().Be(ProcessId.From(lowPid), "从机应知道主机 PID");
     }
 
     [Fact]
@@ -102,13 +102,13 @@ public class TransportE2ETest {
             connected.Should().BeTrue($"attempt={attempt}: 应能连接到 peer2");
 
             var data = new ReadOnlyMemory<byte>(Encoding.UTF8.GetBytes("mesh-p2p-msg"));
-            await peer1.SendAsync(pid2, data);
+            await peer1.SendAsync(ProcessId.From(pid2), data);
 
             var received = await ReceiveWithTimeoutAsync(peer2.ReceiveAsync(), TimeSpan.FromSeconds(5));
             received.Should().NotBeNull($"attempt={attempt}: peer2 应收到消息");
             if (received is null) return;
             Encoding.UTF8.GetString(received.Data.Span).Should().Be("mesh-p2p-msg");
-            received.SourceProcessId.Should().Be(pid1);
+            received.SourceProcessId.Should().Be(ProcessId.From(pid1));
         } finally {
             TransportDiagnostics.Enabled = false;
         }
@@ -138,8 +138,8 @@ public class TransportE2ETest {
         var msg1 = new ReadOnlyMemory<byte>(Encoding.UTF8.GetBytes("1->2"));
         var msg2 = new ReadOnlyMemory<byte>(Encoding.UTF8.GetBytes("2->1"));
 
-        await peer1.SendAsync(pid2, msg1);
-        await peer2.SendAsync(pid1, msg2);
+        await peer1.SendAsync(ProcessId.From(pid2), msg1);
+        await peer2.SendAsync(ProcessId.From(pid1), msg2);
 
         var recv2 = await ReceiveWithTimeoutAsync(peer2.ReceiveAsync(), TimeSpan.FromSeconds(5));
         var recv1 = await ReceiveWithTimeoutAsync(peer1.ReceiveAsync(), TimeSpan.FromSeconds(5));
@@ -189,7 +189,7 @@ public class TransportE2ETest {
         received.Should().NotBeNull($"attempt={attempt}: slave 应收到消息");
         if (received is null) return;
         Encoding.UTF8.GetString(received.Data.Span).Should().Be("np-e2e-msg");
-        received.SourceProcessId.Should().Be(hostPid);
+        received.SourceProcessId.Should().Be(ProcessId.From(hostPid));
     }
 
     [Fact]

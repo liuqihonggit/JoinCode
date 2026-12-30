@@ -30,7 +30,7 @@ public sealed class FalvCommandTest {
         engine.Setup(e => e.RunAdversarialProcessAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         engine.Setup(e => e.ContinueAsync(It.IsAny<BudgetRefillMode?>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
-        engine.Setup(e => e.ExpandFragment(It.IsAny<AgentRole>(), It.IsAny<string>(), It.IsAny<string>()))
+        engine.Setup(e => e.ExpandFragment(It.IsAny<AgentRole>(), It.IsAny<FragmentId>(), It.IsAny<string>()))
             .Returns((ObservationFragment?)null);
         engine.Setup(e => e.DetectConeConflict(It.IsAny<AgentRole>(), It.IsAny<AgentRole>()))
             .Returns(new ConeConflictResult {
@@ -385,7 +385,7 @@ public sealed class FalvCommandTest {
         output.Should().Contain("[Prosecutor] 活跃片段:");
         output.Should().Contain("[Defender] 活跃片段:");
         output.Should().Contain("[Judge] 活跃片段:", "视锥应遍历全部三权角色");
-        engine.Verify(e => e.ExpandFragment(It.IsAny<AgentRole>(), "", "*"), Times.AtLeast(3),
+        engine.Verify(e => e.ExpandFragment(It.IsAny<AgentRole>(), FragmentId.From(string.Empty), "*"), Times.AtLeast(3),
             "视锥渲染应对每个角色展开片段");
     }
 

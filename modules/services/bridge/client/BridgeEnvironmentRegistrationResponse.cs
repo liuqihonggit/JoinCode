@@ -10,7 +10,7 @@ public sealed partial class BridgeEnvironmentRegistrationResponse {
 
     /// <summary>Bridge ID</summary>
     [JsonPropertyName("bridge_id")]
-    public required string BridgeId { get; init; }
+    public required BridgeId BridgeId { get; init; }
 
     /// <summary>会话入口 URL</summary>
     [JsonPropertyName("session_ingress_url")]

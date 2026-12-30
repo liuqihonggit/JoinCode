@@ -70,7 +70,7 @@ public sealed partial class SwarmService {
     }
 
     private async Task PublishEventAsync(
-        SwarmRecord record, string kind, string? nodeId, string summary, DeferredScopeReport? report = null, CancellationToken ct = default) {
+        SwarmRecord record, string kind, BeeNodeId? nodeId, string summary, DeferredScopeReport? report = null, CancellationToken ct = default) {
         if (record.Shadow) return;
         record.Sequence += 1;
         var evt = new SwarmEvent {
@@ -112,9 +112,9 @@ public sealed partial class SwarmService {
         var swarmId = System.Security.SecurityElement.Escape(evt.SwarmId.Value) ?? string.Empty;
         var kind = System.Security.SecurityElement.Escape(evt.Kind) ?? string.Empty;
         var summary = System.Security.SecurityElement.Escape(evt.Summary) ?? string.Empty;
-        var nodeAttr = string.IsNullOrEmpty(evt.NodeId)
+        var nodeAttr = evt.NodeId is not { IsEmpty: false }
             ? string.Empty
-            : $" node_id=\"{System.Security.SecurityElement.Escape(evt.NodeId)}\"";
+            : $" node_id=\"{System.Security.SecurityElement.Escape(evt.NodeId.Value.Value)}\"";
         var batchAttr = evt.Batch.HasValue ? $" batch=\"{evt.Batch.Value}\"" : string.Empty;
         return $"<swarm_event swarm_id=\"{swarmId}\" seq=\"{evt.Sequence}\" kind=\"{kind}\"{batchAttr}{nodeAttr}>\n{summary}\n</swarm_event>";
     }

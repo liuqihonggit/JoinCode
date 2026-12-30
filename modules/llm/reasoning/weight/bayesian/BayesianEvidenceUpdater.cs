@@ -14,11 +14,11 @@ public sealed class BayesianEvidenceUpdater {
     /// <summary>
     /// 贝叶斯更新证据可信度
     /// </summary>
-    public Posterior UpdateBelief(string evidenceId, double likelihoodMean, double likelihoodVariance) {
-        var prior = _beliefs.GetValueOrDefault(evidenceId, new Posterior { Mean = 0.5, Variance = 0.25 });
+    public Posterior UpdateBelief(EvidenceId evidenceId, double likelihoodMean, double likelihoodVariance) {
+        var prior = _beliefs.GetValueOrDefault(evidenceId.Value, new Posterior { Mean = 0.5, Variance = 0.25 });
 
         var posterior = UpdateGaussian(prior, likelihoodMean, likelihoodVariance);
-        _beliefs[evidenceId] = posterior;
+        _beliefs[evidenceId.Value] = posterior;
 
         return posterior;
     }
@@ -33,22 +33,22 @@ public sealed class BayesianEvidenceUpdater {
         var likelihoodMean = weight.Total;
         var likelihoodVariance = 0.1;
 
-        return UpdateBelief(evidence.Id, likelihoodMean, likelihoodVariance);
+        return UpdateBelief(EvidenceId.From(evidence.Id), likelihoodMean, likelihoodVariance);
     }
 
     /// <summary>
     /// 传播信念到关联证据
     /// </summary>
-    public void PropagateBelief(string evidenceId, double relationStrength, IReadOnlyList<string> relatedIds) {
-        if (!_beliefs.TryGetValue(evidenceId, out var posterior)) return;
+    public void PropagateBelief(EvidenceId evidenceId, double relationStrength, IReadOnlyList<EvidenceId> relatedIds) {
+        if (!_beliefs.TryGetValue(evidenceId.Value, out var posterior)) return;
 
         foreach (var relatedId in relatedIds) {
-            if (!_beliefs.TryGetValue(relatedId, out var relatedPosterior)) continue;
+            if (!_beliefs.TryGetValue(relatedId.Value, out var relatedPosterior)) continue;
 
             var propagatedMean = posterior.Mean * relationStrength +
                                 relatedPosterior.Mean * (1.0 - relationStrength);
 
-            _beliefs[relatedId] = new Posterior {
+            _beliefs[relatedId.Value] = new Posterior {
                 Mean = propagatedMean,
                 Variance = relatedPosterior.Variance * (1.0 - relationStrength * 0.1),
             };
@@ -58,8 +58,8 @@ public sealed class BayesianEvidenceUpdater {
     /// <summary>
     /// 获取指定证据的信念
     /// </summary>
-    public Posterior? GetBelief(string evidenceId) {
-        return _beliefs.GetValueOrDefault(evidenceId);
+    public Posterior? GetBelief(EvidenceId evidenceId) {
+        return _beliefs.GetValueOrDefault(evidenceId.Value);
     }
 
     /// <summary>

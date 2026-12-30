@@ -236,7 +236,7 @@ public sealed class SwarmServiceTests {
         Assert.NotNull(record);
         Assert.Equal(2, record.Nodes.Count);
         Assert.Equal(SwarmBeeState.Replaced, record.Nodes[0].Status);
-        Assert.Equal("impl-r2", record.Nodes[1].NodeId);
+        Assert.Equal("impl-r2", record.Nodes[1].NodeId.Value);
         Assert.Equal("impl", record.Nodes[1].ReplacedFrom);
         Assert.Equal(2, record.Nodes[1].Attempt);
         Assert.Contains("方向调整", h.Spawned[1].Prompt);
@@ -497,17 +497,17 @@ public sealed class SwarmServiceTests {
         await h.CompleteAsync("agent-2", "done-b");
         await WaitUntilAsync(() => h.Service.GetAsync(submitted.SwarmId).GetAwaiter().GetResult()?.State == SwarmLifecycleState.Completed);
 
-        var onlyA = await h.Service.WaitAsync(TestSession, [submitted.SwarmId], 0, default, "a");
+        var onlyA = await h.Service.WaitAsync(TestSession, [submitted.SwarmId], 0, default, BeeNodeId.From("a"));
         Assert.Single(onlyA.Events);
-        Assert.Equal("a", onlyA.Events[0].NodeId);
+        Assert.Equal("a", onlyA.Events[0].NodeId?.Value);
         Assert.Equal(SwarmEventKinds.BeeCompleted, onlyA.Events[0].Kind);
 
-        var onlyB = await h.Service.WaitAsync(TestSession, [submitted.SwarmId], 0, default, "b");
+        var onlyB = await h.Service.WaitAsync(TestSession, [submitted.SwarmId], 0, default, BeeNodeId.From("b"));
         Assert.Single(onlyB.Events);
-        Assert.Equal("b", onlyB.Events[0].NodeId);
+        Assert.Equal("b", onlyB.Events[0].NodeId?.Value);
 
         var rest = await h.Service.WaitAsync(TestSession, [submitted.SwarmId], 0);
-        Assert.DoesNotContain(rest.Events, e => e.NodeId == "a" || e.NodeId == "b");
+        Assert.DoesNotContain(rest.Events, e => e.NodeId?.Value == "a" || e.NodeId?.Value == "b");
         Assert.Contains(rest.Events, e => e.Kind == SwarmEventKinds.SwarmCompleted);
     }
 
@@ -605,7 +605,7 @@ public sealed class SwarmServiceTests {
         var stalled = await h.Service.GetAsync(submitted.SwarmId);
         Assert.NotNull(stalled);
         Assert.Equal(SwarmLifecycleState.Running, stalled.State);
-        Assert.Contains(stalled.Events, e => e.Kind == SwarmEventKinds.BeeStalled && e.NodeId == "impl");
+        Assert.Contains(stalled.Events, e => e.Kind == SwarmEventKinds.BeeStalled && e.NodeId?.Value == "impl");
         Assert.Empty(h.Stopped);
         Assert.Contains(h.WakeTexts, t => t.Contains("bee_stalled"));
 
@@ -639,7 +639,7 @@ public sealed class SwarmServiceTests {
 
         var record = await h.Service.GetAsync(submitted.SwarmId);
         Assert.NotNull(record);
-        var latest = record.Nodes.Single(n => n.NodeId == "impl-r2-r3");
+        var latest = record.Nodes.Single(n => n.NodeId.Value == "impl-r2-r3");
         Assert.Equal(2, latest.Snapshots.Count);
         Assert.All(latest.Snapshots, snapshot => Assert.True(snapshot.Attempt >= 2));
         Assert.Equal([2, 3], latest.Snapshots.Select(snapshot => snapshot.Attempt).ToArray());
@@ -723,8 +723,8 @@ public sealed class SwarmServiceTests {
 
         var record = await h.Service.GetAsync(submitted.SwarmId);
         Assert.NotNull(record);
-        var first = record.Nodes.Single(n => n.NodeId == "a");
-        var dependent = record.Nodes.Single(n => n.NodeId == "b");
+        var first = record.Nodes.Single(n => n.NodeId.Value == "a");
+        var dependent = record.Nodes.Single(n => n.NodeId.Value == "b");
         Assert.Equal(SwarmBeeState.Failed, first.Status);
         Assert.Contains("spawn_failed", first.Error);
         Assert.Equal(SwarmBeeState.Blocked, dependent.Status);

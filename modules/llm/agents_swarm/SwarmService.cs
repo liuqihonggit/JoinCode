@@ -80,7 +80,7 @@ public sealed partial class SwarmService : ISwarmService, IAsyncDisposable {
         SendNullableAsync<SwarmRecord>(new GetCmd(swarmId), cancellationToken);
 
     /// <inheritdoc />
-    public async Task<SwarmWaitResult> WaitAsync(SessionId sessionId, IReadOnlyList<SwarmId>? swarmIds = null, int timeoutMs = 0, CancellationToken cancellationToken = default, string? beeNodeId = null) {
+    public async Task<SwarmWaitResult> WaitAsync(SessionId sessionId, IReadOnlyList<SwarmId>? swarmIds = null, int timeoutMs = 0, CancellationToken cancellationToken = default, BeeNodeId? beeNodeId = null) {
         var boundedMs = Math.Clamp(timeoutMs, 0, 30000);
         var deadline = _clock.GetUtcNow().AddMilliseconds(boundedMs);
         while (true) {

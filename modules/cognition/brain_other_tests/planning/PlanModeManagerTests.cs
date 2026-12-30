@@ -683,7 +683,7 @@ public class PlanModeManagerTests {
 
     [Fact]
     public void BuildApprovalAwaitingResult_ShouldSetAwaitingFlagAndRequestId() {
-        var plan = new PlanState { PlanId = "plan-1" };
+        var plan = new PlanState { PlanId = PlanId.From("plan-1") };
         var result = PlanModeManager.BuildApprovalAwaitingResult(plan, RequestId.From("req-456"));
         result.Success.Should().BeTrue();
         result.AwaitingLeaderApproval.Should().BeTrue();
@@ -693,7 +693,7 @@ public class PlanModeManagerTests {
 
     [Fact]
     public void BuildApprovalAwaitingResult_ShouldContainAwaitingMessage() {
-        var plan = new PlanState { PlanId = "plan-1" };
+        var plan = new PlanState { PlanId = PlanId.From("plan-1") };
         var result = PlanModeManager.BuildApprovalAwaitingResult(plan, RequestId.From("req-789"));
         result.ErrorMessage.Should().Contain("Awaiting approval");
     }

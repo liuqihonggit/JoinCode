@@ -7,7 +7,7 @@ public sealed record PlanState {
     /// <summary>
     /// 计划ID
     /// </summary>
-    public required string PlanId { get; init; }
+    public required PlanId PlanId { get; init; }
 
     /// <summary>
     /// 计划描述

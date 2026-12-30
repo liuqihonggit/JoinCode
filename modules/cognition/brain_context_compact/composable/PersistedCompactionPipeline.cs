@@ -63,9 +63,9 @@ public sealed class PersistedCompactionState {
     /// <summary>是否仅记录影子索引/台账（未切窗）。</summary>
     public bool ShadowRecorded { get; set; }
     /// <summary>MapReduce 根节点标识。</summary>
-    public string? RootMapId { get; set; }
+    public RootMapId? RootMapId { get; set; }
     /// <summary>Handoff 事件标识。</summary>
-    public string? HandoffId { get; set; }
+    public HandoffId? HandoffId { get; set; }
     /// <summary>交接文档原文（供结果复用与展示）。</summary>
     public string? HandoffDocument { get; set; }
     /// <summary>Map 分块数。</summary>
@@ -103,7 +103,7 @@ public sealed record PersistedCompactionStageResult(CompactionStageStatus Status
 /// <summary>持久化管线执行结果。</summary>
 public sealed class PersistedCompactionResult {
     /// <summary>计划标识。</summary>
-    public required string PlanId { get; init; }
+    public required PlanId PlanId { get; init; }
     /// <summary>管线是否成功完成（含全部跳过）。</summary>
     public required bool Succeeded { get; init; }
     /// <summary>是否有持久化算子实际生效。</summary>
@@ -125,8 +125,9 @@ public sealed class PersistedCompactionPipeline {
     /// <summary>构造持久化管线。</summary>
     /// <param name="planId">计划标识。</param>
     /// <param name="stages">持久化算子集合（按 Descriptor.Order 排序执行）。</param>
-    public PersistedCompactionPipeline(string planId, IEnumerable<IPersistedCompactionStage> stages) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(planId);
+    public PersistedCompactionPipeline(PlanId planId, IEnumerable<IPersistedCompactionStage> stages) {
+        if (planId.IsEmpty)
+            throw new ArgumentException("计划标识不能为空", nameof(planId));
         ArgumentNullException.ThrowIfNull(stages);
         PlanId = planId;
         var ordered = stages.OrderBy(stage => stage.Descriptor.Order).ToList();
@@ -141,7 +142,7 @@ public sealed class PersistedCompactionPipeline {
     }
 
     /// <summary>计划标识。</summary>
-    public string PlanId { get; }
+    public PlanId PlanId { get; }
 
     /// <summary>执行持久化算子链。</summary>
     /// <param name="context">持久化压缩上下文。</param>
@@ -180,7 +181,7 @@ public sealed class PersistedCompactionPipeline {
         CancellationToken cancellationToken) {
         if (!stage.ShouldExecute(context)) {
             run.Trace.Add(new CompactionStageTraceEntry {
-                StageId = stage.Descriptor.Id,
+                StageId = StageId.From(stage.Descriptor.Id),
                 Status = CompactionStageStatus.Skipped,
                 Detail = "precondition_not_met",
             });
@@ -210,7 +211,7 @@ public sealed class PersistedCompactionPipeline {
             run.Changed = true;
         }
         run.Trace.Add(new CompactionStageTraceEntry {
-            StageId = stage.Descriptor.Id,
+            StageId = StageId.From(stage.Descriptor.Id),
             Status = result.Status,
             Detail = result.Detail,
         });
@@ -225,7 +226,7 @@ public sealed class PersistedCompactionPipeline {
         string? reason) {
         context.State = snapshot;
         run.Trace.Add(new CompactionStageTraceEntry {
-            StageId = stage.Descriptor.Id,
+            StageId = StageId.From(stage.Descriptor.Id),
             Status = CompactionStageStatus.Failed,
             Detail = reason,
         });
@@ -247,12 +248,12 @@ public sealed class PersistedCompactionPipeline {
             failureReason = $"{stage.Descriptor.Id} 标记生效但未切换窗口";
             return false;
         }
-        if (stage.Descriptor.Kind == CompactionStageKind.ChunkMapReduce && string.IsNullOrWhiteSpace(state.RootMapId)) {
+        if (stage.Descriptor.Kind == CompactionStageKind.ChunkMapReduce && (state.RootMapId ?? default).IsEmpty) {
             failureReason = "chunk-map-reduce 切窗缺少 rootMapId";
             return false;
         }
         if (stage.Descriptor.Kind == CompactionStageKind.Handoff
-            && string.IsNullOrWhiteSpace(state.HandoffId)
+            && (state.HandoffId ?? default).IsEmpty
             && string.IsNullOrWhiteSpace(state.HandoffDocument)) {
             failureReason = "handoff 切窗缺少 handoffId 与交接文档";
             return false;

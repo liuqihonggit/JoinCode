@@ -59,7 +59,7 @@ public sealed partial class ContextCompressor : ServiceEntity, IContextCompresso
             stopwatch.Stop();
 
             return new CompressionResult {
-                ContentId = Guid.NewGuid().ToString("N"),
+                ContentId = ContentId.From(Guid.NewGuid().ToString("N")),
                 CompressedContent = compressedContent,
                 OriginalLength = content.Length,
                 CompressedLength = compressedContent.Length,
@@ -152,7 +152,7 @@ public sealed partial class ContextCompressor : ServiceEntity, IContextCompresso
         ContentType contentType,
         long processingTimeMs) {
         return new CompressionResult {
-            ContentId = Guid.NewGuid().ToString("N"),
+            ContentId = ContentId.From(Guid.NewGuid().ToString("N")),
             CompressedContent = content,
             OriginalLength = content.Length,
             CompressedLength = content.Length,
@@ -172,7 +172,7 @@ public sealed partial class ContextCompressor : ServiceEntity, IContextCompresso
         string errorMessage,
         long processingTimeMs) {
         return new CompressionResult {
-            ContentId = Guid.NewGuid().ToString("N"),
+            ContentId = ContentId.From(Guid.NewGuid().ToString("N")),
             CompressedContent = content,
             OriginalLength = content.Length,
             CompressedLength = content.Length,

@@ -52,7 +52,7 @@ public static class CompactionPlanCatalog {
         CompactionStrategy strategy,
         IMicrocompactService? microcompactService) {
         var plan = ForStrategy(strategy);
-        return new RequestCompactionPipeline(plan.Id, BuildRequestStages(strategy, microcompactService));
+        return new RequestCompactionPipeline(PlanId.From(plan.Id), BuildRequestStages(strategy, microcompactService));
     }
 
     /// <summary>按预设计划组装持久化算子（跳过宿主兜底阶段与不可用依赖）。</summary>
@@ -86,7 +86,7 @@ public static class CompactionPlanCatalog {
         IContextHandoffService? handoffService) {
         var plan = ForStrategy(strategy);
         return new PersistedCompactionPipeline(
-            plan.Id,
+            PlanId.From(plan.Id),
             BuildPersistedStages(strategy, mapFoldService, handoffService));
     }
 }
@@ -155,7 +155,7 @@ public sealed class ComposableCompactionService : ServiceEntity, IComposableComp
             var empty = new PersistedCompactionState();
             Diag.WriteLine($"[COMPACT-PLAN] plan={plan.Id} trigger={request.Trigger} switched=False succeeded=True reason=host-fallback stages=none");
             return new PersistedCompactionResult {
-                PlanId = plan.Id,
+                PlanId = PlanId.From(plan.Id),
                 Succeeded = true,
                 Changed = false,
                 State = empty,
@@ -164,7 +164,7 @@ public sealed class ComposableCompactionService : ServiceEntity, IComposableComp
             };
         }
 
-        var pipeline = new PersistedCompactionPipeline(plan.Id, stages);
+        var pipeline = new PersistedCompactionPipeline(PlanId.From(plan.Id), stages);
         var context = new PersistedCompactionContext(
             request.SessionId,
             request.Messages,
@@ -182,7 +182,7 @@ public sealed class ComposableCompactionService : ServiceEntity, IComposableComp
         if (!result.Succeeded) {
             _logger?.LogWarning(
                 "[COMPACT-PLAN] 持久化压缩失败回退 Legacy: plan={PlanId} reason={Reason}",
-                plan.Id,
+                PlanId.From(plan.Id),
                 result.FailureReason);
         }
         return new PersistedCompactionResult {

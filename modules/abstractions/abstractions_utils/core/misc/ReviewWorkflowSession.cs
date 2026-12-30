@@ -101,7 +101,7 @@ public sealed record FishRunRecord(string NodeId, ReviewSwarmNodeStatus State);
 /// <param name="Accepted">是否被接受为本轮合规审核鱼群。</param>
 /// <param name="Reason">拒绝原因（accepted=false 时非空）。</param>
 /// <param name="SwarmId">鱼群 id（accepted=true 时非空）。</param>
-public sealed record ReviewDispatchResult(bool Accepted, string? Reason, string? SwarmId);
+public sealed record ReviewDispatchResult(bool Accepted, string? Reason, SwarmId? SwarmId);
 
 /// <summary>3 自验 pass 的裁决结果。</summary>
 /// <param name="Allowed">是否允许通过。</param>
@@ -134,7 +134,7 @@ public sealed class ReviewWorkflowSession {
     public static readonly int CleanRoundsToConverge = FeatureFlagCatalog.GetInt("ReviewWorkflowSession.CleanRoundsToConverge"); // yaml默认 2
 
     private readonly Dictionary<string, ReviewSwarmNodeStatus> _fishRuns = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _usedSwarmIds = new(StringComparer.Ordinal);
+    private readonly HashSet<SwarmId> _usedSwarmIds = new();
     private readonly Dictionary<string, int> _defectClassReworks = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _lastReworkedClasses = new(StringComparer.OrdinalIgnoreCase);
 
@@ -174,10 +174,10 @@ public sealed class ReviewWorkflowSession {
     public ReviewWorkflowPhase Phase { get; private set; }
 
     /// <summary>待回抛的审核鱼群 id（非 null 时允许结束本轮等待异步回抛）。</summary>
-    public string? PendingSwarmId { get; private set; }
+    public SwarmId? PendingSwarmId { get; private set; }
 
     /// <summary>最近一次提交的鱼群 id。</summary>
-    public string? LastSwarmId { get; private set; }
+    public SwarmId? LastSwarmId { get; private set; }
 
     /// <summary>已提交的审核鱼群次数。</summary>
     public int DispatchCount { get; private set; }
@@ -238,10 +238,10 @@ public sealed class ReviewWorkflowSession {
     /// <param name="hasBoundaryWritePaths">鱼群级 boundaries 是否声明了 allowed_paths（有则非只读）。</param>
     /// <returns>校验结果。</returns>
     public ReviewDispatchResult ValidateAndAcceptDispatch(
-        string swarmId,
+        SwarmId swarmId,
         IReadOnlyList<ReviewSwarmNodeCandidate> nodes,
         bool hasBoundaryWritePaths) {
-        if (string.IsNullOrWhiteSpace(swarmId))
+        if (swarmId.IsEmpty)
             return Reject("提交结果缺少 swarm_id，无法确认审核鱼群已受理");
 
         if (IsStopped)
@@ -257,10 +257,10 @@ public sealed class ReviewWorkflowSession {
             return Reject(reason ?? $"提交的节点集合不符合当前档位 {ModeDisplay} 要求");
 
         if (PendingSwarmId is not null)
-            return Reject($"已有审核鱼群 {PendingSwarmId} 在运行/等待回抛，不得重复提交；等回抛并完成本轮汇总后再派新鱼群");
+            return Reject($"已有审核鱼群 {PendingSwarmId.Value} 在运行/等待回抛，不得重复提交；等回抛并完成本轮汇总后再派新鱼群");
 
         if (_usedSwarmIds.Contains(swarmId))
-            return Reject($"鱼群 {swarmId} 已用于之前的审核轮，复审必须使用新 swarm_id + 新金鱼（不复用上一轮）");
+            return Reject($"鱼群 {swarmId.Value} 已用于之前的审核轮，复审必须使用新 swarm_id + 新金鱼（不复用上一轮）");
 
         _usedSwarmIds.Add(swarmId);
         PendingSwarmId = swarmId;
@@ -273,7 +273,7 @@ public sealed class ReviewWorkflowSession {
         _fishRuns.Clear();
         foreach (var required in ReviewSchoolSpec.RequiredNodeIds(Standard, Mode))
             _fishRuns[required] = ReviewSwarmNodeStatus.Pending;
-        LastStatusNote = $"已提交审核鱼群 {swarmId}（{ModeDisplay}，第 {DispatchCount} 次派审）";
+        LastStatusNote = $"已提交审核鱼群 {swarmId.Value}（{ModeDisplay}，第 {DispatchCount} 次派审）";
         return new ReviewDispatchResult(true, null, swarmId);
     }
 
@@ -291,8 +291,8 @@ public sealed class ReviewWorkflowSession {
     /// <param name="swarmId">回抛/查询的鱼群 id（必须匹配 <see cref="PendingSwarmId"/>）。</param>
     /// <param name="nodes">鱼群全部节点快照。</param>
     /// <returns>状态发生变化返回 true。</returns>
-    public bool ObserveSwarmNodes(string swarmId, IReadOnlyList<ReviewSwarmNodeSnapshot> nodes) {
-        if (!string.Equals(swarmId, PendingSwarmId, StringComparison.Ordinal) || nodes.Count == 0)
+    public bool ObserveSwarmNodes(SwarmId swarmId, IReadOnlyList<ReviewSwarmNodeSnapshot> nodes) {
+        if (!EqualityComparer<SwarmId?>.Default.Equals(swarmId, PendingSwarmId) || nodes.Count == 0)
             return false;
 
         var requiredIds = ReviewSchoolSpec.RequiredNodeIds(Standard, Mode);
@@ -321,7 +321,7 @@ public sealed class ReviewWorkflowSession {
             PendingSwarmId = null;
             LastReviewerRun = ReviewerRunState.Completed;
             Phase = ReviewWorkflowPhase.ReviewAggregate;
-            LastStatusNote = $"审核鱼群 {swarmId} 全部节点 completed（{ModeDisplay}）";
+            LastStatusNote = $"审核鱼群 {swarmId.Value} 全部节点 completed（{ModeDisplay}）";
             return true;
         }
 
@@ -332,7 +332,7 @@ public sealed class ReviewWorkflowSession {
             if (Phase != ReviewWorkflowPhase.AwaitingReplace) {
                 Phase = ReviewWorkflowPhase.AwaitingReplace;
                 var failed = requiredIds.Where(id => _fishRuns[id] == ReviewSwarmNodeStatus.Failed).ToList();
-                LastStatusNote = $"审核鱼群 {swarmId} 有金鱼失败/未完成：{string.Join("/", failed)}；用 swarm_control(action=replace) 补同维度新金鱼，补齐 completed 前不得计 clean";
+                LastStatusNote = $"审核鱼群 {swarmId.Value} 有金鱼失败/未完成：{string.Join("/", failed)}；用 swarm_control(action=replace) 补同维度新金鱼，补齐 completed 前不得计 clean";
                 return true;
             }
             return false;
@@ -340,7 +340,7 @@ public sealed class ReviewWorkflowSession {
 
         if (changed) {
             var parts = requiredIds.Select(id => $"{id}={_fishRuns[id].ToString().ToLowerInvariant()}");
-            LastStatusNote = $"审核鱼群 {swarmId} 运行中：{string.Join("，", parts)}";
+            LastStatusNote = $"审核鱼群 {swarmId.Value} 运行中：{string.Join("，", parts)}";
         }
         return changed;
     }
@@ -517,7 +517,7 @@ public sealed class ReviewWorkflowSession {
     public string BuildStatusLine() =>
         $"档位={ModeDisplay}｜阶段={Phase}｜失败轮={ReviewRounds}/{MaxReviewRounds}｜连续clean={CleanRounds}/{CleanRoundsToConverge}" +
         $"｜churn={ChurnCount}/{MaxChurn}｜待复审={(NeedsReReview ? "是" : "否")}｜最近审核={LastReviewerRun}" +
-        $"｜待回抛鱼群={(PendingSwarmId ?? "无")}";
+        $"｜待回抛鱼群={(PendingSwarmId?.Value ?? "无")}";
 
     private static string? ResolveRequiredNodeId(ReviewSwarmNodeSnapshot node, IReadOnlyList<string> requiredIds) {
         foreach (var required in requiredIds) {

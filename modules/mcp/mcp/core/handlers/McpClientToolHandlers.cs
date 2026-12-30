@@ -681,7 +681,7 @@ public partial class McpClientToolHandlers : ServiceEntity {
 
             if (_deps.OutputStorage is not null) {
                 var persistId = McpBinaryHelper.GeneratePersistId(serverName);
-                var result = await _deps.OutputStorage.PersistBinaryContent(bytes, mimeType, persistId).ConfigureAwait(false);
+                var result = await _deps.OutputStorage.PersistBinaryContent(bytes, mimeType, PersistId.From(persistId)).ConfigureAwait(false);
                 if (result is not null) {
                     return McpBinaryHelper.GetBinaryBlobSavedMessage(result.Filepath, mimeType, result.Size, sourceDescription);
                 }

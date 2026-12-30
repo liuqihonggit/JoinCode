@@ -17,8 +17,8 @@ public sealed class ReviewWorkflowSessionTests {
         new(ReviewStandard.Code, mode);
 
     private static void CompleteThreeFishRound(ReviewWorkflowSession workflow, string swarmId) {
-        workflow.ValidateAndAcceptDispatch(swarmId, CodeThreeNodes(), false).Accepted.Should().BeTrue();
-        workflow.ObserveSwarmNodes(swarmId, Completed("correctness", "contract", "tests")).Should().BeTrue();
+        workflow.ValidateAndAcceptDispatch(SwarmId.From(swarmId), CodeThreeNodes(), false).Accepted.Should().BeTrue();
+        workflow.ObserveSwarmNodes(SwarmId.From(swarmId), Completed("correctness", "contract", "tests")).Should().BeTrue();
     }
 
     [Fact]
@@ -28,13 +28,13 @@ public sealed class ReviewWorkflowSessionTests {
         workflow.TryGetStopBlock(out var initialBlock).Should().BeTrue();
         initialBlock.Should().Contain("swarm_spawn");
 
-        var wrong = workflow.ValidateAndAcceptDispatch("swarm-bad", [new("goldfish", "verification", false, false)], false);
+        var wrong = workflow.ValidateAndAcceptDispatch(SwarmId.From("swarm-bad"), [new("goldfish", "verification", false, false)], false);
         wrong.Accepted.Should().BeFalse();
         workflow.PendingSwarmId.Should().BeNull();
 
-        var ok = workflow.ValidateAndAcceptDispatch("swarm-1", CodeThreeNodes(), false);
+        var ok = workflow.ValidateAndAcceptDispatch(SwarmId.From("swarm-1"), CodeThreeNodes(), false);
         ok.Accepted.Should().BeTrue();
-        workflow.PendingSwarmId.Should().Be("swarm-1");
+        workflow.PendingSwarmId.Should().Be(SwarmId.From("swarm-1"));
         workflow.Phase.Should().Be(ReviewWorkflowPhase.AwaitingReviewResults);
         workflow.TryGetStopBlock(out _).Should().BeFalse("等待回抛期间允许结束本轮");
     }
@@ -42,18 +42,18 @@ public sealed class ReviewWorkflowSessionTests {
     [Fact]
     public void Dispatch_RejectsDuplicateSwarmId_AndSecondPendingSwarm() {
         var workflow = Started();
-        workflow.ValidateAndAcceptDispatch("swarm-1", CodeThreeNodes(), false).Accepted.Should().BeTrue();
-        workflow.ValidateAndAcceptDispatch("swarm-2", CodeThreeNodes(), false).Accepted.Should().BeFalse("已有待回抛鱼群不得重复提交");
+        workflow.ValidateAndAcceptDispatch(SwarmId.From("swarm-1"), CodeThreeNodes(), false).Accepted.Should().BeTrue();
+        workflow.ValidateAndAcceptDispatch(SwarmId.From("swarm-2"), CodeThreeNodes(), false).Accepted.Should().BeFalse("已有待回抛鱼群不得重复提交");
 
-        workflow.ObserveSwarmNodes("swarm-1", Completed("correctness", "contract", "tests")).Should().BeTrue();
+        workflow.ObserveSwarmNodes(SwarmId.From("swarm-1"), Completed("correctness", "contract", "tests")).Should().BeTrue();
         workflow.Phase.Should().Be(ReviewWorkflowPhase.ReviewAggregate);
-        workflow.ValidateAndAcceptDispatch("swarm-1", CodeThreeNodes(), false).Accepted.Should().BeFalse("复审必须使用新 swarm_id");
+        workflow.ValidateAndAcceptDispatch(SwarmId.From("swarm-1"), CodeThreeNodes(), false).Accepted.Should().BeFalse("复审必须使用新 swarm_id");
     }
 
     [Fact]
     public void ObserveSwarmNodes_ReplacedNode_MapsToOriginalRequiredIdByAttempt() {
         var workflow = Started();
-        workflow.ValidateAndAcceptDispatch("swarm-1", CodeThreeNodes(), false).Accepted.Should().BeTrue();
+        workflow.ValidateAndAcceptDispatch(SwarmId.From("swarm-1"), CodeThreeNodes(), false).Accepted.Should().BeTrue();
 
         var snapshots = new List<ReviewSwarmNodeSnapshot> {
             new("correctness", null, 0, ReviewSwarmNodeStatus.Failed),
@@ -61,7 +61,7 @@ public sealed class ReviewWorkflowSessionTests {
             new("contract", null, 0, ReviewSwarmNodeStatus.Completed),
             new("tests", null, 0, ReviewSwarmNodeStatus.Completed),
         };
-        workflow.ObserveSwarmNodes("swarm-1", snapshots).Should().BeTrue();
+        workflow.ObserveSwarmNodes(SwarmId.From("swarm-1"), snapshots).Should().BeTrue();
 
         workflow.Phase.Should().Be(ReviewWorkflowPhase.ReviewAggregate);
         workflow.LastReviewerRun.Should().Be(ReviewerRunState.Completed);
@@ -71,16 +71,16 @@ public sealed class ReviewWorkflowSessionTests {
     [Fact]
     public void ObserveSwarmNodes_PartialFailure_StaysWaitingForRemainingCallback() {
         var workflow = Started();
-        workflow.ValidateAndAcceptDispatch("swarm-1", CodeThreeNodes(), false).Accepted.Should().BeTrue();
+        workflow.ValidateAndAcceptDispatch(SwarmId.From("swarm-1"), CodeThreeNodes(), false).Accepted.Should().BeTrue();
 
         var partial = new List<ReviewSwarmNodeSnapshot> {
             new("correctness", null, 0, ReviewSwarmNodeStatus.Completed),
             new("contract", null, 0, ReviewSwarmNodeStatus.Running),
             new("tests", null, 0, ReviewSwarmNodeStatus.Failed),
         };
-        workflow.ObserveSwarmNodes("swarm-1", partial).Should().BeTrue();
+        workflow.ObserveSwarmNodes(SwarmId.From("swarm-1"), partial).Should().BeTrue();
 
-        workflow.PendingSwarmId.Should().Be("swarm-1");
+        workflow.PendingSwarmId.Should().Be(SwarmId.From("swarm-1"));
         workflow.Phase.Should().Be(ReviewWorkflowPhase.AwaitingReviewResults);
         workflow.CurrentFishRuns.Should().Contain(r => r.NodeId == "tests" && r.State == ReviewSwarmNodeStatus.Failed);
     }
@@ -114,14 +114,14 @@ public sealed class ReviewWorkflowSessionTests {
         var session = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
         var goldfish = new List<ReviewSwarmNodeCandidate> { new("goldfish", "verification", false, false) };
 
-        workflow.ValidateAndAcceptDispatch("swarm-1fish-a", goldfish, false).Accepted.Should().BeTrue();
-        workflow.ObserveSwarmNodes("swarm-1fish-a", Completed("goldfish")).Should().BeTrue();
+        workflow.ValidateAndAcceptDispatch(SwarmId.From("swarm-1fish-a"), goldfish, false).Accepted.Should().BeTrue();
+        workflow.ObserveSwarmNodes(SwarmId.From("swarm-1fish-a"), Completed("goldfish")).Should().BeTrue();
         session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Pass));
         session.SelfAcceptPassed.Should().BeTrue();
         workflow.CleanRounds.Should().Be(1);
 
-        workflow.ValidateAndAcceptDispatch("swarm-1fish-b", goldfish, false).Accepted.Should().BeTrue();
-        workflow.ObserveSwarmNodes("swarm-1fish-b", Completed("goldfish")).Should().BeTrue();
+        workflow.ValidateAndAcceptDispatch(SwarmId.From("swarm-1fish-b"), goldfish, false).Accepted.Should().BeTrue();
+        workflow.ObserveSwarmNodes(SwarmId.From("swarm-1fish-b"), Completed("goldfish")).Should().BeTrue();
         session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Pass));
         session.SelfAcceptPassed.Should().BeTrue();
         workflow.IsConverged.Should().BeTrue();
@@ -154,7 +154,7 @@ public sealed class ReviewWorkflowSessionTests {
     [Fact]
     public void SingleFallback_IsRecognizedOnlyWhenNoPendingSwarm() {
         var workflow = Started();
-        workflow.ValidateAndAcceptDispatch("swarm-1", CodeThreeNodes(), false).Accepted.Should().BeTrue();
+        workflow.ValidateAndAcceptDispatch(SwarmId.From("swarm-1"), CodeThreeNodes(), false).Accepted.Should().BeTrue();
         workflow.ObserveSingleFallback().Should().BeFalse("待回抛鱼群期间不得走单条降级");
 
         var fallbackWorkflow = Started();
@@ -167,14 +167,14 @@ public sealed class ReviewWorkflowSessionTests {
     public void FailedFish_AllTerminal_EntersAwaitingReplace_BlocksStopAndPass_ThenReplaceCompletes() {
         var workflow = Started();
         var session = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
-        workflow.ValidateAndAcceptDispatch("swarm-1", CodeThreeNodes(), false).Accepted.Should().BeTrue();
+        workflow.ValidateAndAcceptDispatch(SwarmId.From("swarm-1"), CodeThreeNodes(), false).Accepted.Should().BeTrue();
         var failed = new List<ReviewSwarmNodeSnapshot> {
             new("correctness", null, 0, ReviewSwarmNodeStatus.Completed),
             new("contract", null, 0, ReviewSwarmNodeStatus.Completed),
             new("tests-1", null, 1, ReviewSwarmNodeStatus.Failed),
         };
 
-        workflow.ObserveSwarmNodes("swarm-1", failed).Should().BeTrue();
+        workflow.ObserveSwarmNodes(SwarmId.From("swarm-1"), failed).Should().BeTrue();
         workflow.Phase.Should().Be(ReviewWorkflowPhase.AwaitingReplace);
         workflow.LastReviewerRun.Should().Be(ReviewerRunState.NotRun);
         workflow.TryGetStopBlock(out var block).Should().BeTrue();
@@ -188,7 +188,7 @@ public sealed class ReviewWorkflowSessionTests {
         session.SelfAcceptPassed.Should().BeFalse();
 
         var afterReplace = failed.Append(new ReviewSwarmNodeSnapshot("worker-tests-r2", "tests-1", 2, ReviewSwarmNodeStatus.Completed)).ToList();
-        workflow.ObserveSwarmNodes("swarm-1", afterReplace).Should().BeTrue();
+        workflow.ObserveSwarmNodes(SwarmId.From("swarm-1"), afterReplace).Should().BeTrue();
         workflow.Phase.Should().Be(ReviewWorkflowPhase.ReviewAggregate);
         workflow.LastReviewerRun.Should().Be(ReviewerRunState.Completed);
         workflow.PendingSwarmId.Should().BeNull();
@@ -200,13 +200,13 @@ public sealed class ReviewWorkflowSessionTests {
         CompleteThreeFishRound(workflow, "swarm-1");
         workflow.Phase.Should().Be(ReviewWorkflowPhase.ReviewAggregate);
 
-        var early = workflow.ValidateAndAcceptDispatch("swarm-2", CodeThreeNodes(), false);
+        var early = workflow.ValidateAndAcceptDispatch(SwarmId.From("swarm-2"), CodeThreeNodes(), false);
 
         early.Accepted.Should().BeFalse();
         early.Reason.Should().Contain("round_gate");
         var session = new RoundGateSession(strictMode: false, reviewConvergenceEnabled: true, workflow: workflow);
         session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Pass));
-        workflow.ValidateAndAcceptDispatch("swarm-2", CodeThreeNodes(), false).Accepted.Should().BeTrue();
+        workflow.ValidateAndAcceptDispatch(SwarmId.From("swarm-2"), CodeThreeNodes(), false).Accepted.Should().BeTrue();
     }
 
     private static RoundGateInvocation Invoke(

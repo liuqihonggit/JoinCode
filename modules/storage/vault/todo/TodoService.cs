@@ -47,7 +47,7 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
             if (todoInput.Status.Equals("deleted", StringComparison.OrdinalIgnoreCase)) {
                 if (existingTodo == null) continue;
 
-                _todoDag.RemoveNode(todoId);
+                _todoDag.RemoveNode(DagNodeId.From(todoId));
                 deletedCount++;
 
                 if (_taskRuntime != null) {
@@ -57,13 +57,13 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
                 continue;
             }
 
-            var todo = BuildTodoItem(todoId, todoInput, todoPriority, existingTodo, _clock.GetUtcNow(), _clock.GetUtcNow());
+            var todo = BuildTodoItem(TodoId.From(todoId), todoInput, todoPriority, existingTodo, _clock.GetUtcNow(), _clock.GetUtcNow());
 
             if (existingTodo == null) {
-                if (AddTodoItem(todoId, todo, todoInput, todoPriority, pendingTasks, cancellationToken)) createdCount++;
+                if (AddTodoItem(TodoId.From(todoId), todo, todoInput, todoPriority, pendingTasks, cancellationToken)) createdCount++;
                 else deletedCount++;
             } else {
-                UpdateTodoItem(todoId, todo, todoInput, todoPriority, pendingTasks, cancellationToken);
+                UpdateTodoItem(TodoId.From(todoId), todo, todoInput, todoPriority, pendingTasks, cancellationToken);
                 updatedCount++;
             }
         }
@@ -81,10 +81,10 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
     }
 
     /// <summary>新增待办并创建运行期任务；返回 false 表示依赖成环被撤销（计入 deleted）。</summary>
-    private bool AddTodoItem(string todoId, TodoItem todo, TodoItemInput todoInput, string todoPriority, List<Task> pendingTasks, CancellationToken cancellationToken) {
-        var addResult = _todoDag.AddNode(new DagNode<TodoItem> { Id = todoId, Payload = todo });
+    private bool AddTodoItem(TodoId todoId, TodoItem todo, TodoItemInput todoInput, string todoPriority, List<Task> pendingTasks, CancellationToken cancellationToken) {
+        var addResult = _todoDag.AddNode(new DagNode<TodoItem> { Id = todoId.Value, Payload = todo });
         if (addResult.Success && todo.DependsOn is { Count: > 0 } && HasCycleDependency(todoId, todo.DependsOn)) {
-            _todoDag.RemoveNode(todoId);
+            _todoDag.RemoveNode(DagNodeId.From(todoId.Value));
             return false;
         }
 
@@ -101,15 +101,15 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
     }
 
     /// <summary>更新已存在的待办并重建依赖边。</summary>
-    private void UpdateTodoItem(string todoId, TodoItem todo, TodoItemInput todoInput, string todoPriority, List<Task> pendingTasks, CancellationToken cancellationToken) {
-        _todoDag.RemoveNode(todoId);
-        _todoDag.AddNode(new DagNode<TodoItem> { Id = todoId, Payload = todo });
+    private void UpdateTodoItem(TodoId todoId, TodoItem todo, TodoItemInput todoInput, string todoPriority, List<Task> pendingTasks, CancellationToken cancellationToken) {
+        _todoDag.RemoveNode(DagNodeId.From(todoId.Value));
+        _todoDag.AddNode(new DagNode<TodoItem> { Id = todoId.Value, Payload = todo });
         if (todo.DependsOn is { Count: > 0 }) {
             AddDependencyEdges(todoId, todo.DependsOn);
         }
 
         if (_taskRuntime != null) {
-            pendingTasks.Add(_taskRuntime.UpdateTaskAsync(TaskId.From(todoId), new RuntimeTaskUpdate {
+            pendingTasks.Add(_taskRuntime.UpdateTaskAsync(TaskId.From(todoId.Value), new RuntimeTaskUpdate {
                 Description = todoInput.Content,
                 Status = MapStatus(todoInput.Status),
                 Priority = MapPriority(todoPriority)
@@ -156,12 +156,12 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
             UpdatedAt = _clock.GetUtcNow()
         };
 
-        _todoDag.RemoveNode(todoIdValue);
+        _todoDag.RemoveNode(DagNodeId.From(todoIdValue));
         _todoDag.AddNode(new DagNode<TodoItem> { Id = todoIdValue, Payload = updatedTodo });
         if (updatedTodo.DependsOn is { Count: > 0 }) {
             foreach (var depId in updatedTodo.DependsOn) {
                 if (_todoDag.Nodes.ContainsKey(depId)) {
-                    _todoDag.AddEdge(new DagEdge { FromId = depId, ToId = todoIdValue, Label = "depends-on" });
+                    _todoDag.AddEdge(new DagEdge { FromId = DagNodeId.From(depId), ToId = DagNodeId.From(todoIdValue), Label = "depends-on" });
                 }
             }
         }
@@ -250,7 +250,7 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
                 if (todo.DependsOn is { Count: > 0 }) {
                     foreach (var depId in todo.DependsOn) {
                         if (_todoDag.Nodes.ContainsKey(depId)) {
-                            _todoDag.AddEdge(new DagEdge { FromId = depId, ToId = todo.Id, Label = "depends-on" });
+                            _todoDag.AddEdge(new DagEdge { FromId = DagNodeId.From(depId), ToId = DagNodeId.From(todo.Id), Label = "depends-on" });
                         }
                     }
                 }
@@ -291,7 +291,7 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
     /// 从输入构建 TodoItem — 纯计算,集中字段映射与时间戳解析
     /// </summary>
     internal static TodoItem BuildTodoItem(
-        string todoId,
+        TodoId todoId,
         TodoItemInput input,
         string todoPriority,
         TodoItem? existingTodo,
@@ -300,7 +300,7 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
         var effectiveCreatedAt = existingTodo?.CreatedAt ?? createdAt;
         var effectiveUpdatedAt = updatedAt < effectiveCreatedAt ? effectiveCreatedAt : updatedAt;
         return new TodoItem(
-            todoId,
+            todoId.Value,
             input.Content,
             input.Status,
             todoPriority,
@@ -320,10 +320,10 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
     /// <summary>
     /// 检查添加依赖边是否产生环（提取以扁平化嵌套）
     /// </summary>
-    private bool HasCycleDependency(string todoId, IReadOnlyList<string> dependsOn) {
+    private bool HasCycleDependency(TodoId todoId, IReadOnlyList<string> dependsOn) {
         foreach (var depId in dependsOn) {
             if (!_todoDag.Nodes.ContainsKey(depId)) continue;
-            var edgeResult = _todoDag.AddEdge(new DagEdge { FromId = depId, ToId = todoId, Label = "depends-on" });
+            var edgeResult = _todoDag.AddEdge(new DagEdge { FromId = DagNodeId.From(depId), ToId = DagNodeId.From(todoId.Value), Label = "depends-on" });
             if (edgeResult.CyclePath.Count > 0) return true;
         }
         return false;
@@ -332,10 +332,10 @@ public sealed partial class TodoService : ServiceEntity, ITodoService, IDisposab
     /// <summary>
     /// 添加依赖边（提取以扁平化嵌套）
     /// </summary>
-    private void AddDependencyEdges(string todoId, IReadOnlyList<string> dependsOn) {
+    private void AddDependencyEdges(TodoId todoId, IReadOnlyList<string> dependsOn) {
         foreach (var depId in dependsOn) {
             if (!_todoDag.Nodes.ContainsKey(depId)) continue;
-            _todoDag.AddEdge(new DagEdge { FromId = depId, ToId = todoId, Label = "depends-on" });
+            _todoDag.AddEdge(new DagEdge { FromId = DagNodeId.From(depId), ToId = DagNodeId.From(todoId.Value), Label = "depends-on" });
         }
     }
 

@@ -92,25 +92,25 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
             foreach (var record in records) {
                 var depthByNode = new Dictionary<string, int>(StringComparer.Ordinal);
                 foreach (var bee in record.Nodes) {
-                    depthByNode[bee.NodeId] = ComputeSwarmNodeDepth(bee.NodeId, record.Nodes);
+                    depthByNode[bee.NodeId.Value] = ComputeSwarmNodeDepth(bee.NodeId, record.Nodes);
                 }
 
                 var lastActivityByNode = new Dictionary<string, string>(StringComparer.Ordinal);
                 foreach (var evt in record.Events) {
-                    if (!string.IsNullOrWhiteSpace(evt.NodeId) && !string.IsNullOrWhiteSpace(evt.Summary)) {
-                        lastActivityByNode[evt.NodeId] = evt.Summary;
+                    if (evt.NodeId is { IsEmpty: false } && !string.IsNullOrWhiteSpace(evt.Summary)) {
+                        lastActivityByNode[evt.NodeId.GetValueOrDefault().Value] = evt.Summary;
                     }
                 }
 
                 var nodes = new List<SwarmNodeSummary>(record.Nodes.Count);
                 foreach (var bee in record.Nodes) {
-                    lastActivityByNode.TryGetValue(bee.NodeId, out var lastActivity);
+                    lastActivityByNode.TryGetValue(bee.NodeId.Value, out var lastActivity);
                     nodes.Add(new SwarmNodeSummary(
                         NodeId: bee.NodeId,
                         Role: string.IsNullOrWhiteSpace(bee.Variant) ? "bee" : bee.Variant,
                         Goal: bee.Objective,
                         State: bee.Status.ToString().ToLowerInvariant(),
-                        Depth: depthByNode.TryGetValue(bee.NodeId, out var d) ? d : 0,
+                        Depth: depthByNode.TryGetValue(bee.NodeId.Value, out var d) ? d : 0,
                         DependsOn: bee.DependsOn.Count > 0 ? [.. bee.DependsOn] : null,
                         LastActivity: lastActivity,
                         IsError: bee.Status is SwarmBeeState.Failed or SwarmBeeState.Interrupted));
@@ -119,19 +119,19 @@ public sealed class BackgroundTaskEventPump : IAsyncDisposable {
                 var end = record.CompletedAt ?? DateTime.UtcNow;
                 var elapsedMs = (int)Math.Clamp((end - record.CreatedAt).TotalMilliseconds, 0, int.MaxValue);
                 var formation = record.Spec is { Batch: > 0 } spec ? $"batch-{spec.Batch}" : "dag";
-                consumer.OnSwarmUpdated(record.SwarmId.Value, formation, nodes, elapsedMs);
+                consumer.OnSwarmUpdated(record.SwarmId, formation, nodes, elapsedMs);
             }
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogDebug(ex, "[BackgroundTaskEventPump] 推送蜂群快照失败");
         }
     }
 
-    private static int ComputeSwarmNodeDepth(string nodeId, List<SwarmBeeRecord> bees) {
+    private static int ComputeSwarmNodeDepth(BeeNodeId nodeId, List<SwarmBeeRecord> bees) {
         var map = new Dictionary<string, SwarmBeeRecord>(StringComparer.Ordinal);
-        foreach (var b in bees) map[b.NodeId] = b;
+        foreach (var b in bees) map[b.NodeId.Value] = b;
         var depth = 0;
-        var current = nodeId;
-        var visited = new HashSet<string>(StringComparer.Ordinal) { nodeId };
+        var current = nodeId.Value;
+        var visited = new HashSet<string>(StringComparer.Ordinal) { nodeId.Value };
         while (map.TryGetValue(current, out var bee) && bee.DependsOn.Count > 0) {
             var parent = bee.DependsOn[0];
             if (!visited.Add(parent)) break;

@@ -13,7 +13,7 @@ public sealed partial class HotSpotSpawnIntegration : IHotSpotSpawnIntegration {
     private readonly ILogger<HotSpotSpawnIntegration>? _logger;
 
     private volatile bool _listenersRegistered;
-    private string? _registeredCaptainId;
+    private AgentId? _registeredCaptainId;
     private readonly AsyncGate _registerGate = new();
 
     /// <summary>
@@ -46,7 +46,7 @@ public sealed partial class HotSpotSpawnIntegration : IHotSpotSpawnIntegration {
     /// <summary>
     /// 确保 listener 已注册（幂等）— 同一 captainId 只注册一次，captainId 变化时重新注册
     /// </summary>
-    public void EnsureListenersRegistered(string captainId) {
+    public void EnsureListenersRegistered(AgentId captainId) {
         if (_listenersRegistered && _registeredCaptainId == captainId) return;
 
         using var scope = _registerGate.Acquire();
@@ -59,7 +59,7 @@ public sealed partial class HotSpotSpawnIntegration : IHotSpotSpawnIntegration {
 
         _listenersRegistered = true;
         _registeredCaptainId = captainId;
-        _logger?.LogInformation("[HotSpotIntegration] Listener 已注册, captainId={CaptainId}", captainId);
+        _logger?.LogInformation("[HotSpotIntegration] Listener 已注册, captainId={CaptainId}", captainId.Value);
     }
 
     /// <summary>

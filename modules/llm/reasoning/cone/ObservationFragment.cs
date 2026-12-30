@@ -7,12 +7,12 @@ public sealed class ObservationFragment {
     /// <summary>
     /// 片段唯一标识
     /// </summary>
-    public string FragmentId { get; init; } = Guid.NewGuid().ToString("N")[..8];
+    public FragmentId FragmentId { get; init; } = FragmentId.From(Guid.NewGuid().ToString("N")[..8]);
 
     /// <summary>
     /// 关联的 DAG 源数据项 ID（DataItem.Id 或 EvidenceRecord.Id）
     /// </summary>
-    public required string SourceItemId { get; init; }
+    public required SourceItemId SourceItemId { get; init; }
 
     /// <summary>
     /// 所属角色链

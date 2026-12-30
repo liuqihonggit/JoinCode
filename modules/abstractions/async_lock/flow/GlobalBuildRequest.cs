@@ -12,7 +12,7 @@ public sealed record GlobalBuildRequest {
     public required IReadOnlyList<string> Arguments { get; init; }
 
     /// <summary>请求进程标识。</summary>
-    public required string RequestingProcessId { get; init; }
+    public required ProcessId RequestingProcessId { get; init; }
 
     /// <summary>请求时间戳。</summary>
     public DateTimeOffset RequestedAt { get; init; } = DateTimeOffset.UtcNow;

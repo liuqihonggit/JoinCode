@@ -313,7 +313,7 @@ public sealed class BridgeIntegrationTests {
         };
 
         // 创建对等会话
-        var session = await peerSessionManager.CreatePeerSessionAsync("local-peer", "remote-peer").ConfigureAwait(true);
+        var session = await peerSessionManager.CreatePeerSessionAsync(PeerId.From("local-peer"), PeerId.From("remote-peer")).ConfigureAwait(true);
         await peerSessionManager.MarkConnectedAsync(session.SessionId).ConfigureAwait(true);
 
         // Act - 发送消息到对等节点
@@ -333,7 +333,7 @@ public sealed class BridgeIntegrationTests {
         peerSessionManager.PeerSessionConnected += (_, e) => connectedSession = e.Session;
 
         // Act
-        var session = await peerSessionManager.CreatePeerSessionAsync("local", "remote").ConfigureAwait(true);
+        var session = await peerSessionManager.CreatePeerSessionAsync(PeerId.From("local"), PeerId.From("remote")).ConfigureAwait(true);
         await peerSessionManager.MarkConnectedAsync(session.SessionId).ConfigureAwait(true);
 
         // Assert

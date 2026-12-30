@@ -50,8 +50,8 @@ public class MonitorMcpTaskExecutorTests : IAsyncDisposable {
 
         var monitorId = await _executor.StartMonitoringAsync(config, cts.Token).ConfigureAwait(true);
 
-        monitorId.Should().NotBeNullOrEmpty();
-        monitorId.Should().StartWith("monitor-");
+        monitorId.Value.Should().NotBeNullOrEmpty();
+        monitorId.Value.Should().StartWith("monitor-");
     }
 
     [Fact]

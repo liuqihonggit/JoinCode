@@ -46,7 +46,7 @@ public sealed class PlanEntity : Entity {
 
     /// <summary>转换为 PlanState 数据模型。</summary>
     public PlanState ToPlanState() => new() {
-        PlanId = UniqueId,
+        PlanId = PlanId.From(UniqueId),
         Description = Description,
         Status = Status,
         Steps = Steps,

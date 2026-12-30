@@ -11,7 +11,7 @@ public class AskWaitGraphTrackerTest {
         var al = new AsyncLocal<ImmutableDag<string>?>();
         var tracker = new AskWaitGraphTracker(al);
 
-        using var scope = tracker.EnterScope(null, "B");
+        using var scope = tracker.EnterScope(null, ActorId.From("B"));
 
         scope.Should().BeNull("callerId 为 null 表示无调用方上下文,无需加边");
     }
@@ -22,7 +22,7 @@ public class AskWaitGraphTrackerTest {
         var al = new AsyncLocal<ImmutableDag<string>?>();
         var tracker = new AskWaitGraphTracker(al);
 
-        using var scope = tracker.EnterScope("A", "A");
+        using var scope = tracker.EnterScope(ActorId.From("A"), ActorId.From("A"));
 
         scope.Should().BeNull("callerId 等于自身,自环不加边");
     }
@@ -34,13 +34,13 @@ public class AskWaitGraphTrackerTest {
         var tracker = new AskWaitGraphTracker(al);
         al.Value.Should().BeNull("初始无图");
 
-        using var scope = tracker.EnterScope("A", "B");
+        using var scope = tracker.EnterScope(ActorId.From("A"), ActorId.From("B"));
 
         scope.Should().NotBeNull("A→B 加边成功,返回作用域");
         al.Value.Should().NotBeNull("EnterScope 设置新图副本");
         al.Value!.Nodes.ContainsKey("A").Should().BeTrue();
         al.Value.Nodes.ContainsKey("B").Should().BeTrue();
-        al.Value.Edges.Values.Should().ContainSingle(e => e.FromId == "A" && e.ToId == "B");
+        al.Value.Edges.Values.Should().ContainSingle(e => e.FromId.Value == "A" && e.ToId.Value == "B");
 
         scope!.Dispose();
         al.Value.Should().BeNull("Dispose 恢复父图(null)");
@@ -52,13 +52,13 @@ public class AskWaitGraphTrackerTest {
         var al = new AsyncLocal<ImmutableDag<string>?>();
         var tracker = new AskWaitGraphTracker(al);
 
-        using var scope1 = tracker.EnterScope("A", "B");
+        using var scope1 = tracker.EnterScope(ActorId.From("A"), ActorId.From("B"));
         scope1.Should().NotBeNull();
 
-        Action act = () => tracker.EnterScope("B", "A");
+        Action act = () => tracker.EnterScope(ActorId.From("B"), ActorId.From("A"));
 
         act.Should().Throw<ActorCyclicAskException>("A→B 已存在,加 B→A 形成环 → 循环 Ask 死锁")
-            .Which.CallerActorId.Should().Be("B");
+            .Which.CallerActorId.Should().Be(ActorId.From("B"));
         scope1!.Dispose();
     }
 
@@ -67,11 +67,11 @@ public class AskWaitGraphTrackerTest {
     public void CycleDetected_ExceptionContainsTargetId() {
         var al = new AsyncLocal<ImmutableDag<string>?>();
         var tracker = new AskWaitGraphTracker(al);
-        using var scope1 = tracker.EnterScope("X", "Y");
+        using var scope1 = tracker.EnterScope(ActorId.From("X"), ActorId.From("Y"));
 
-        var ex = Assert.Throws<ActorCyclicAskException>(() => tracker.EnterScope("Y", "X"));
-        ex.TargetActorId.Should().Be("X");
-        ex.CallerActorId.Should().Be("Y");
+        var ex = Assert.Throws<ActorCyclicAskException>(() => tracker.EnterScope(ActorId.From("Y"), ActorId.From("X")));
+        ex.TargetActorId.Should().Be(ActorId.From("X"));
+        ex.CallerActorId.Should().Be(ActorId.From("Y"));
         scope1!.Dispose();
     }
 
@@ -81,8 +81,8 @@ public class AskWaitGraphTrackerTest {
         var al = new AsyncLocal<ImmutableDag<string>?>();
         var tracker = new AskWaitGraphTracker(al);
 
-        using var scope1 = tracker.EnterScope("A", "B");
-        using var scope2 = tracker.EnterScope("C", "D");
+        using var scope1 = tracker.EnterScope(ActorId.From("A"), ActorId.From("B"));
+        using var scope2 = tracker.EnterScope(ActorId.From("C"), ActorId.From("D"));
 
         scope2.Should().NotBeNull("C→D 与 A→B 无环,加边成功");
         al.Value!.Edges.Values.Should().HaveCount(2, "图含 A→B 和 C→D 两条边");
@@ -96,11 +96,11 @@ public class AskWaitGraphTrackerTest {
         var al = new AsyncLocal<ImmutableDag<string>?>();
         var tracker = new AskWaitGraphTracker(al);
 
-        using var scope1 = tracker.EnterScope("A", "B");
+        using var scope1 = tracker.EnterScope(ActorId.From("A"), ActorId.From("B"));
         var graphAfterScope1 = al.Value;
         graphAfterScope1.Should().NotBeNull();
 
-        using var scope2 = tracker.EnterScope("C", "D");
+        using var scope2 = tracker.EnterScope(ActorId.From("C"), ActorId.From("D"));
         al.Value.Should().NotBeSameAs(graphAfterScope1, "内层创建新副本,与外层图不同实例");
         al.Value!.Edges.Values.Should().HaveCount(2);
 
@@ -119,12 +119,12 @@ public class AskWaitGraphTrackerTest {
         var tracker1 = new AskWaitGraphTracker(al1);
         var tracker2 = new AskWaitGraphTracker(al2);
 
-        using var scope1 = tracker1.EnterScope("A", "B");
+        using var scope1 = tracker1.EnterScope(ActorId.From("A"), ActorId.From("B"));
         al2.Value.Should().BeNull("tracker1 操作 al1,不影响 al2");
 
-        using var scope2 = tracker2.EnterScope("C", "D");
-        al1.Value!.Edges.Values.Should().ContainSingle(e => e.FromId == "A");
-        al2.Value!.Edges.Values.Should().ContainSingle(e => e.FromId == "C");
+        using var scope2 = tracker2.EnterScope(ActorId.From("C"), ActorId.From("D"));
+        al1.Value!.Edges.Values.Should().ContainSingle(e => e.FromId.Value == "A");
+        al2.Value!.Edges.Values.Should().ContainSingle(e => e.FromId.Value == "C");
 
         scope2!.Dispose();
         scope1!.Dispose();
@@ -136,8 +136,8 @@ public class AskWaitGraphTrackerTest {
         var al = new AsyncLocal<ImmutableDag<string>?>();
         var tracker = new AskWaitGraphTracker(al);
 
-        using var s1 = tracker.EnterScope("A", "B");
-        using var s2 = tracker.EnterScope("B", "C");
+        using var s1 = tracker.EnterScope(ActorId.From("A"), ActorId.From("B"));
+        using var s2 = tracker.EnterScope(ActorId.From("B"), ActorId.From("C"));
 
         s1.Should().NotBeNull();
         s2.Should().NotBeNull("A→B→C 是链非环,加边成功");
@@ -152,10 +152,10 @@ public class AskWaitGraphTrackerTest {
         var al = new AsyncLocal<ImmutableDag<string>?>();
         var tracker = new AskWaitGraphTracker(al);
 
-        using var s1 = tracker.EnterScope("A", "B");
-        using var s2 = tracker.EnterScope("B", "C");
+        using var s1 = tracker.EnterScope(ActorId.From("A"), ActorId.From("B"));
+        using var s2 = tracker.EnterScope(ActorId.From("B"), ActorId.From("C"));
 
-        Action act = () => tracker.EnterScope("C", "A");
+        Action act = () => tracker.EnterScope(ActorId.From("C"), ActorId.From("A"));
         act.Should().Throw<ActorCyclicAskException>("A→B→C→A 形成间接环");
 
         s2!.Dispose();

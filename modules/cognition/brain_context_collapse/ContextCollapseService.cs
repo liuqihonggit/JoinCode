@@ -107,7 +107,7 @@ public sealed partial class ContextCollapseService : ServiceEntity, IContextColl
             collapsedContent = ReplaceSegment(collapsedContent, segment.Content, summary);
             var preservedRefs = options.PreserveKeyReferences ? segment.KeyReferences : Array.Empty<string>();
             collapsedSegmentInfos.Add(new CollapsedSegmentInfo {
-                SegmentId = segment.Id,
+                SegmentId = SegmentId.From(segment.Id),
                 Type = segment.Type,
                 OriginalTokenCount = segment.TokenCount,
                 SummaryTokenCount = summaryTokenCount,

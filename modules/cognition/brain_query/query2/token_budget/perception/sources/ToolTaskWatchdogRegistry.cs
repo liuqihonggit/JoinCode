@@ -11,7 +11,7 @@ internal sealed class ToolTaskWatchdogRegistry {
     private readonly ConcurrentDictionary<TaskId, SessionId?> _taskSessions = new();
 
     /// <summary>票据号格式 — 与工具面/真机探针约定一致。</summary>
-    public static string TicketIdFor(TaskId taskId) => $"escalation:{taskId}";
+    public static TicketId TicketIdFor(TaskId taskId) => TicketId.From($"escalation:{taskId}");
 
     /// <summary>取或建任务健康态状态机。</summary>
     public ToolTaskHealthStateMachine GetOrAddHealth(TaskId taskId) =>

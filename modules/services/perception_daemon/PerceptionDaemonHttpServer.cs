@@ -108,7 +108,7 @@ internal sealed class PerceptionDaemonHttpServer : IAsyncDisposable {
         const string deletePrefix = "/v1/watch/";
         if (string.Equals(method, "DELETE", StringComparison.OrdinalIgnoreCase) && path.StartsWith(deletePrefix, StringComparison.Ordinal)) {
             var watchId = Uri.UnescapeDataString(path[deletePrefix.Length..]).Trim('/');
-            var removed = await _host.InvokeAsync(() => _host.RemoveWatch(watchId), cancellationToken).ConfigureAwait(false);
+            var removed = await _host.InvokeAsync(() => _host.RemoveWatch(WatchId.From(watchId)), cancellationToken).ConfigureAwait(false);
             await WriteJsonAsync(context, removed.Removed ? 200 : 404, removed, cancellationToken).ConfigureAwait(false);
             return;
         }

@@ -143,6 +143,6 @@ public class GlobalBuildQueueTest {
         RequestId = id,
         ProjectPath = "test.csproj",
         Arguments = Array.Empty<string>(),
-        RequestingProcessId = Environment.ProcessId.ToString()
+        RequestingProcessId = ProcessId.From(Environment.ProcessId.ToString())
     };
 }

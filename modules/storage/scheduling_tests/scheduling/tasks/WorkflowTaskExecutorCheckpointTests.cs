@@ -41,9 +41,9 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
             ExecutionMode = WorkflowExecutionMode.Dag,
             Steps = new List<WorkflowStep>
             {
-                new() { StepId = "step-a", Name = "A", StepType = WorkflowStepType.ToolCall, ToolName = "tool_a" },
-                new() { StepId = "step-b", Name = "B", StepType = WorkflowStepType.ToolCall, ToolName = "tool_b" },
-                new() { StepId = "step-c", Name = "C", StepType = WorkflowStepType.ToolCall, ToolName = "tool_c", DependsOn = new List<string> { "step-a", "step-b" } }
+                new() { StepId = StepId.From("step-a"), Name = "A", StepType = WorkflowStepType.ToolCall, ToolName = "tool_a" },
+                new() { StepId = StepId.From("step-b"), Name = "B", StepType = WorkflowStepType.ToolCall, ToolName = "tool_b" },
+                new() { StepId = StepId.From("step-c"), Name = "C", StepType = WorkflowStepType.ToolCall, ToolName = "tool_c", DependsOn = new List<string> { "step-a", "step-b" } }
             }
         };
     }
@@ -103,8 +103,8 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
             ExecutionMode = WorkflowExecutionMode.Dag,
             Steps = new List<WorkflowStep>
             {
-                new() { StepId = "step-ok", Name = "OK", StepType = WorkflowStepType.ToolCall, ToolName = "tool_a" },
-                new() { StepId = "step-fail", Name = "Fail", StepType = WorkflowStepType.ToolCall, ToolName = "tool_fail", OnFailure = WorkflowStepOnFailure.Continue }
+                new() { StepId = StepId.From("step-ok"), Name = "OK", StepType = WorkflowStepType.ToolCall, ToolName = "tool_a" },
+                new() { StepId = StepId.From("step-fail"), Name = "Fail", StepType = WorkflowStepType.ToolCall, ToolName = "tool_fail", OnFailure = WorkflowStepOnFailure.Continue }
             }
         };
 
@@ -132,8 +132,8 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
             ExecutionMode = WorkflowExecutionMode.Dag,
             Steps = new List<WorkflowStep>
             {
-                new() { StepId = "step-a", Name = "A", StepType = WorkflowStepType.ToolCall, ToolName = "tool_a" },
-                new() { StepId = "step-b", Name = "B", StepType = WorkflowStepType.ToolCall, ToolName = "tool_b", DependsOn = new List<string> { "step-a" } }
+                new() { StepId = StepId.From("step-a"), Name = "A", StepType = WorkflowStepType.ToolCall, ToolName = "tool_a" },
+                new() { StepId = StepId.From("step-b"), Name = "B", StepType = WorkflowStepType.ToolCall, ToolName = "tool_b", DependsOn = new List<string> { "step-a" } }
             }
         };
 
@@ -160,8 +160,8 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
             ExecutionMode = WorkflowExecutionMode.Dag,
             Steps = new List<WorkflowStep>
             {
-                new() { StepId = "step-a", Name = "A", StepType = WorkflowStepType.ToolCall, ToolName = "tool_a" },
-                new() { StepId = "step-b", Name = "B", StepType = WorkflowStepType.ToolCall, ToolName = "tool_b", DependsOn = new List<string> { "step-a" } }
+                new() { StepId = StepId.From("step-a"), Name = "A", StepType = WorkflowStepType.ToolCall, ToolName = "tool_a" },
+                new() { StepId = StepId.From("step-b"), Name = "B", StepType = WorkflowStepType.ToolCall, ToolName = "tool_b", DependsOn = new List<string> { "step-a" } }
             }
         };
 
@@ -207,7 +207,7 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
             ExecutionMode = WorkflowExecutionMode.Dag,
             Steps = new List<WorkflowStep>
             {
-                new() { StepId = "step-a", Name = "A", StepType = WorkflowStepType.ToolCall, ToolName = "tool_a" }
+                new() { StepId = StepId.From("step-a"), Name = "A", StepType = WorkflowStepType.ToolCall, ToolName = "tool_a" }
             }
         };
 
@@ -226,8 +226,8 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
             ExecutionMode = WorkflowExecutionMode.Sequential,
             Steps = new List<WorkflowStep>
             {
-                new() { StepId = "step-a", Name = "A", StepType = WorkflowStepType.ToolCall, ToolName = "tool_a" },
-                new() { StepId = "step-b", Name = "B", StepType = WorkflowStepType.ToolCall, ToolName = "tool_b" }
+                new() { StepId = StepId.From("step-a"), Name = "A", StepType = WorkflowStepType.ToolCall, ToolName = "tool_a" },
+                new() { StepId = StepId.From("step-b"), Name = "B", StepType = WorkflowStepType.ToolCall, ToolName = "tool_b" }
             }
         };
 
@@ -253,8 +253,8 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
             ExecutionMode = WorkflowExecutionMode.Parallel,
             Steps = new List<WorkflowStep>
             {
-                new() { StepId = "step-a", Name = "A", StepType = WorkflowStepType.ToolCall, ToolName = "tool_a" },
-                new() { StepId = "step-b", Name = "B", StepType = WorkflowStepType.ToolCall, ToolName = "tool_b" }
+                new() { StepId = StepId.From("step-a"), Name = "A", StepType = WorkflowStepType.ToolCall, ToolName = "tool_a" },
+                new() { StepId = StepId.From("step-b"), Name = "B", StepType = WorkflowStepType.ToolCall, ToolName = "tool_b" }
             }
         };
 
@@ -310,7 +310,7 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
             ExecutionMode = WorkflowExecutionMode.Dag,
             Steps = new List<WorkflowStep>
             {
-                new() { StepId = "step-fail", Name = "Fail", StepType = WorkflowStepType.ToolCall, ToolName = "tool_fail", OnFailure = WorkflowStepOnFailure.Continue }
+                new() { StepId = StepId.From("step-fail"), Name = "Fail", StepType = WorkflowStepType.ToolCall, ToolName = "tool_fail", OnFailure = WorkflowStepOnFailure.Continue }
             }
         };
 

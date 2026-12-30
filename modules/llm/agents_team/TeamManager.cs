@@ -308,7 +308,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     /// <returns>发送结果（成功包含更新后的团队信息）</returns>
     public async Task<OperationResult<TeamInfo?>> SendMessageAsync(
         TeamId teamId,
-        string senderId,
+        AgentId senderId,
         string content,
         string? messageType = null,
         CancellationToken cancellationToken = default) {
@@ -318,12 +318,12 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     }
 
     private async Task<OperationResult<TeamInfo?>> SendMsgInternalAsync(
-        TeamId teamId, string senderId, string content, string? messageType, CancellationToken cancellationToken) {
+        TeamId teamId, AgentId senderId, string content, string? messageType, CancellationToken cancellationToken) {
         if (!_registry.TryGetRoom(teamId, out var room)) {
             return OperationResult<TeamInfo?>.Fail($"团队 {teamId} 不存在");
         }
 
-        if (!room.Members.Contains(AgentId.From(senderId))) {
+        if (!room.Members.Contains(senderId)) {
             return OperationResult<TeamInfo?>.Fail($"发送者 {senderId} 不是团队成员");
         }
 
@@ -361,7 +361,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     /// <returns>发送结果（成功包含团队信息）</returns>
     public async Task<OperationResult<TeamInfo?>> SendMessageToAgentAsync(
         AgentId targetAgentId,
-        string senderId,
+        AgentId senderId,
         string content,
         string? messageType = null,
         CancellationToken cancellationToken = default) {
@@ -371,7 +371,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     }
 
     private async Task<OperationResult<TeamInfo?>> SendDirectMsgInternalAsync(
-        AgentId targetAgentId, string senderId, string content, string? messageType, CancellationToken cancellationToken) {
+        AgentId targetAgentId, AgentId senderId, string content, string? messageType, CancellationToken cancellationToken) {
         if (!_registry.TryGetTeamIdForAgent(targetAgentId, out var teamId)) {
             return OperationResult<TeamInfo?>.Fail($"代理 {targetAgentId} 不属于任何团队");
         }
@@ -380,7 +380,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
             return OperationResult<TeamInfo?>.Fail($"团队 {teamId} 不存在");
         }
 
-        if (!room.Members.Contains(AgentId.From(senderId))) {
+        if (!room.Members.Contains(senderId)) {
             return OperationResult<TeamInfo?>.Fail($"发送者 {senderId} 不是团队成员");
         }
 
@@ -442,7 +442,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     /// <returns>广播结果（成功包含更新后的团队信息）</returns>
     public async Task<OperationResult<TeamInfo?>> BroadcastMessageAsync(
         TeamId teamId,
-        string senderId,
+        AgentId senderId,
         string content,
         string? messageType = null,
         CancellationToken cancellationToken = default) {
@@ -598,7 +598,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
             var message = new TeamMessage {
                 MessageId = GenerateMessageId(),
                 TeamId = teamId,
-                SenderId = speakerId.Value,
+                SenderId = speakerId,
                 Content = content,
                 MessageType = "broadcast",
                 Timestamp = _clock.GetUtcNow()
@@ -636,12 +636,12 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     }
 
     private async Task<OperationResult<TeamInfo?>> BroadcastMsgInternalAsync(
-        TeamId teamId, string senderId, string content, string? messageType, CancellationToken cancellationToken) {
+        TeamId teamId, AgentId senderId, string content, string? messageType, CancellationToken cancellationToken) {
         if (!_registry.TryGetRoom(teamId, out var room)) {
             return OperationResult<TeamInfo?>.Fail($"团队 {teamId} 不存在");
         }
 
-        if (!room.Members.Contains(AgentId.From(senderId))) {
+        if (!room.Members.Contains(senderId)) {
             return OperationResult<TeamInfo?>.Fail($"发送者 {senderId} 不是团队成员");
         }
 
@@ -887,7 +887,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
     public async Task<OperationResult<TeamInfo?>> RevokeMessageAsync(
         TeamId teamId,
         MessageId messageId,
-        string revokerId,
+        AgentId revokerId,
         string? reason = null,
         CancellationToken cancellationToken = default) {
         if (!_registry.TryGetRoom(teamId, out var room)) {
@@ -899,7 +899,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         }
 
         var isSender = originalMsg.SenderId == revokerId;
-        var isAdmin = TeamMessageDispatcher.IsAdminOrOwner(AgentId.From(revokerId), room.MemberDetails, room.Info);
+        var isAdmin = TeamMessageDispatcher.IsAdminOrOwner(revokerId, room.MemberDetails, room.Info);
         if (!isSender && !isAdmin) {
             return OperationResult<TeamInfo?>.Fail($"撤回者 {revokerId} 无权限：仅发送者或管理员可撤回");
         }
@@ -915,7 +915,7 @@ public sealed partial class TeamManager : ServiceEntity, ITeamManager, IDisposab
         };
         room = room.ReplaceMessage(messageId, revokedMsg);
 
-        var notice = SystemNoticeFactory.Create(SystemNoticeKind.MessageRevoked, teamId, AgentId.From(revokerId));
+        var notice = SystemNoticeFactory.Create(SystemNoticeKind.MessageRevoked, teamId, revokerId);
         var noticeAdded = !room.Messages.ContainsKey(notice.MessageId);
         if (noticeAdded) {
             room = room.TryAddMessage(notice).State;

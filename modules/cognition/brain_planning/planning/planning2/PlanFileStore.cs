@@ -128,7 +128,7 @@ internal sealed class PlanFileStore {
 
     /// <summary>保存活跃 plan 状态到文件</summary>
 
-    public async Task SaveActivePlanStateAsync(string planId, string? sessionSlug, PlanState plan, CancellationToken cancellationToken) {
+    public async Task SaveActivePlanStateAsync(PlanId planId, string? sessionSlug, PlanState plan, CancellationToken cancellationToken) {
         var filePath = GetActivePlanStateFilePath();
         var state = new PersistablePlanState {
             CurrentPlanId = planId,

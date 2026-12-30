@@ -57,7 +57,7 @@ public sealed partial class TeammateInitService : ServiceEntity, ITeammateInitSe
             AgentId = agentId,
             TeamDescription = team.Description,
             OtherMembers = otherMembers,
-            CoordinatorId = otherMembers.FirstOrDefault(),
+            CoordinatorId = otherMembers.FirstOrDefault() is { } coordinator ? AgentId.From(coordinator) : null,
             LeadAgentId = team.LeadAgentId,
             AllowedPaths = allowedPaths
         };

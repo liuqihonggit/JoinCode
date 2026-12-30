@@ -11,7 +11,7 @@ public sealed class SshForwardedPort : ISshForwardedPort {
     private int _isDisposed;
 
     /// <summary>获取本次转发的唯一标识符</summary>
-    public string ForwardId { get; }
+    public ForwardId ForwardId { get; }
     /// <summary>获取转发类型（本地或远程）</summary>
     public SshForwardType ForwardType { get; }
     /// <summary>获取本地端点地址（host:port 形式）</summary>
@@ -37,7 +37,7 @@ public sealed class SshForwardedPort : ISshForwardedPort {
         SessionId sessionId,
         SshSessionConfig config,
         ILogger? logger = null) {
-        ForwardId = Guid.NewGuid().ToString("N")[..12];
+        ForwardId = ForwardId.From(Guid.NewGuid().ToString("N")[..12]);
         ForwardType = forwardType;
         LocalEndpoint = localEndpoint;
         RemoteEndpoint = remoteEndpoint;

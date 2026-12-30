@@ -12,7 +12,7 @@ internal sealed class CliAuthorizationBroker : IAsyncDisposable {
     private readonly CancellationTokenSource _cts = new();
     private readonly Task _acceptLoop;
     private readonly ConcurrentDictionary<string, CliAuthorizationScope> _sessions = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, GrantRecord> _grants = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<GrantId, GrantRecord> _grants = new();
     private readonly Dictionary<string, LoadedCliToolPolicy> _policyCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly bool _enforcePolicyTrust;
     private readonly TimeProvider _timeProvider;
@@ -201,9 +201,9 @@ internal sealed class CliAuthorizationBroker : IAsyncDisposable {
     /// <summary>
     /// 签发一次性 grant — 绑定参数摘要、exe 身份、令牌摘要与策略哈希；兑换即失效。
     /// </summary>
-    private string IssueGrant(CliAuthorizationRequest request, Evaluation evaluation) {
+    private GrantId IssueGrant(CliAuthorizationRequest request, Evaluation evaluation) {
         PruneExpiredGrants();
-        var grantId = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        var grantId = GrantId.From(Convert.ToHexString(RandomNumberGenerator.GetBytes(16)));
         _grants[grantId] = new GrantRecord {
             TokenDigest = DigestToken(request.Token),
             GroupId = request.GroupId,
@@ -226,8 +226,8 @@ internal sealed class CliAuthorizationBroker : IAsyncDisposable {
                 "Auth.Token",
                 "CLI 授权 token 无效或已过期；通过 jcc tool call 重新发起，不要手工拼接环境变量。"));
         }
-        if (string.IsNullOrWhiteSpace(request.GrantId)
-            || !_grants.TryRemove(request.GrantId, out var grant)) {
+        if (request.GrantId is null || request.GrantId.Value.IsEmpty
+            || !_grants.TryRemove(request.GrantId.Value, out var grant)) {
             return new Evaluation(CliAuthorizationDecision.Deny(
                 "Grant.Unknown",
                 "grant 不存在或已被使用；每次执行都必须重新申请授权，禁止重放旧凭据。"));

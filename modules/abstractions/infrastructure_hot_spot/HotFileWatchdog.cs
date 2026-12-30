@@ -28,12 +28,12 @@ public sealed class HotFileWatchdog : IHotFileWatchdog {
     /// <param name="changerId">修改者标识</param>
     /// <param name="alert">违规时返回告警信息，合规或队长修改返回 null</param>
     /// <returns>true=需要告警；false=合规</returns>
-    public bool TryGetChange(string filePath, string changerId, [NotNullWhen(true)] out HotFileAlert? alert) {
+    public bool TryGetChange(string filePath, WorkerId changerId, [NotNullWhen(true)] out HotFileAlert? alert) {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
-        ArgumentException.ThrowIfNullOrWhiteSpace(changerId);
+        if (changerId.IsEmpty) throw new ArgumentException("修改者标识不能为空", nameof(changerId));
         alert = null;
 
-        if (changerId.Equals("captain", StringComparison.OrdinalIgnoreCase))
+        if (changerId.Value.Equals("captain", StringComparison.OrdinalIgnoreCase))
             return false;
 
         if (!_hotFileDetector.IsHotFile(filePath))

@@ -41,7 +41,7 @@ internal sealed class ChatRoomViewBuilder {
         var lastMessageAt = room.LastMessageAt;
 
         return new ChatRoomInfo {
-            ChatRoomId = team.TeamId.Value,
+            ChatRoomId = team.TeamId,
             RoomName = team.TeamName,
             Members = members,
             OnlineCount = onlineCount,

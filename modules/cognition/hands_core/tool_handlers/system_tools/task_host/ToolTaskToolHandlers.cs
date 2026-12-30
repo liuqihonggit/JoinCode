@@ -216,7 +216,7 @@ public sealed class ToolTaskToolHandlers {
             return;
         text.Append("  health=").Append(HealthWord(status.Health));
         if (status.Ticket is { } ticket) {
-            text.Append("  ticket=").Append(ticket.TicketId)
+            text.Append("  ticket=").Append(ticket.TicketId.Value)
                 .Append("（").Append(TicketStateWord(ticket.State));
             if (!string.IsNullOrWhiteSpace(ticket.ConfirmedAction))
                 text.Append("，已确认=").Append(ticket.ConfirmedAction);
@@ -231,7 +231,7 @@ public sealed class ToolTaskToolHandlers {
         if (_watchdog?.TryGetStatus(taskId) is not { } status)
             return string.Empty;
         var ticket = status.Ticket is { } t
-            ? $"，升级票据 {t.TicketId} 状态 {TicketStateWord(t.State)}" +
+            ? $"，升级票据 {t.TicketId.Value} 状态 {TicketStateWord(t.State)}" +
               (string.IsNullOrWhiteSpace(t.ConfirmedAction) ? string.Empty : $"（已确认 {t.ConfirmedAction}）")
             : string.Empty;
         var recovery = string.IsNullOrWhiteSpace(status.RecoveryNote) ? string.Empty : $"，{status.RecoveryNote}";

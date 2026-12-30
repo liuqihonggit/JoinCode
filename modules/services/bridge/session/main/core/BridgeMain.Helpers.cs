@@ -11,7 +11,7 @@ public sealed partial class BridgeMain {
     /// 获取兼容 ID — 对齐 TS 端 sessionCompatIds.get(sessionId) ?? sessionId
     /// cse_* → session_* 转换，用于 logger/archive/title 等客户端兼容 API
     /// </summary>
-    internal string GetCompatId(SessionId sessionId) => _services.Tracker.Sessions.GetCompatId(sessionId);
+    internal CompatId GetCompatId(SessionId sessionId) => _services.Tracker.Sessions.GetCompatId(sessionId);
 
     /// <summary>
     /// 从 gitRepoUrl 提取仓库名 — 对齐 TS 端 parseGitHubRepository + basename 回退
@@ -77,7 +77,7 @@ public sealed partial class BridgeMain {
             if (state is not null) {
                 var elapsed = (_services.Clock.GetUtcNow() - state.StartTime).ToString(@"hh\:mm\:ss");
                 // 使用默认活动状态 — 实际活动由 OnActivity 回调驱动
-                _deps.BridgeLogger.UpdateSessionStatus(global::JoinCode.Abstractions.Ids.SessionId.From(compatId), elapsed,
+                _deps.BridgeLogger.UpdateSessionStatus(global::JoinCode.Abstractions.Ids.SessionId.From(compatId.Value), elapsed,
                     BridgeSessionActivity.Idle, Array.Empty<string>());
             }
         } catch (Exception ex) {
@@ -86,7 +86,7 @@ public sealed partial class BridgeMain {
     }
 
     internal void CleanupSessionTracking(SessionId sessionId) {
-        _services.Tracker.CleanupSession(sessionId, onRemoveCompatId: compatId => _deps.BridgeLogger?.RemoveSession(global::JoinCode.Abstractions.Ids.SessionId.From(compatId)));
+        _services.Tracker.CleanupSession(sessionId, onRemoveCompatId: compatId => _deps.BridgeLogger?.RemoveSession(global::JoinCode.Abstractions.Ids.SessionId.From(compatId.Value)));
     }
 
     /// <summary>
@@ -102,7 +102,7 @@ public sealed partial class BridgeMain {
                 : new[] { sessionId, infraId };
             foreach (var candidateId in candidates) {
                 try {
-                    await _deps.ReconnectSession(environmentId, candidateId.Value, CancellationToken.None).ConfigureAwait(false);
+                    await _deps.ReconnectSession(environmentId, candidateId, CancellationToken.None).ConfigureAwait(false);
                     _services.Logger?.LogDebug("BridgeMain: reconnectSession succeeded for {CandidateId}", candidateId);
                     return;
                 } catch (Exception ex) {
@@ -190,7 +190,7 @@ public sealed partial class BridgeMain {
             SpawnModeSource = spawnModeSource,
             DebugLog = args.DebugLog,
             Sandbox = args.Sandbox,
-            BridgeId = Guid.NewGuid().ToString(),
+            BridgeId = BridgeId.From(Guid.NewGuid().ToString()),
             WorkerType = "bridge",
             ApiBaseUrl = baseUrl,
             SessionIngressUrl = sessionIngressUrl,
@@ -261,7 +261,7 @@ public sealed partial class BridgeMain {
 
         _services.Tracker.Titles.Mark(compatId);
         var title = DeriveSessionTitle(text);
-        _deps.BridgeLogger?.SetSessionTitle(global::JoinCode.Abstractions.Ids.SessionId.From(compatId), title);
+        _deps.BridgeLogger?.SetSessionTitle(global::JoinCode.Abstractions.Ids.SessionId.From(compatId.Value), title);
         _services.Logger?.LogDebug("BridgeMain: derived title for {SessionId}: {Title}", sessionId, title);
 
         // 对齐 TS 端: updateBridgeSessionTitle — 异步更新服务端标题（best-effort）
@@ -295,7 +295,7 @@ public sealed partial class BridgeMain {
             if (title is not null && _services.Tracker.Sessions.Has(sessionId)) {
                 var compatId = GetCompatId(sessionId);
                 _services.Tracker.Titles.Mark(compatId);
-                _deps.BridgeLogger?.SetSessionTitle(global::JoinCode.Abstractions.Ids.SessionId.From(compatId), title);
+                _deps.BridgeLogger?.SetSessionTitle(global::JoinCode.Abstractions.Ids.SessionId.From(compatId.Value), title);
                 _services.Logger?.LogDebug("BridgeMain: server title for {SessionId}: {Title}", sessionId, title);
             }
         } catch (Exception ex) {

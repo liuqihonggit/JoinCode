@@ -67,7 +67,7 @@ public static class SystemNoticeFactory {
         return new TeamMessage {
             MessageId = MessageId.New(),
             TeamId = teamId,
-            SenderId = "system",
+            SenderId = AgentId.From("system"),
             Content = content,
             MessageType = "system_notice",
             Visibility = visibility,

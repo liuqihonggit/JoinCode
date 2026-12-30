@@ -5,4 +5,4 @@ namespace Core.Utils;
 /// </summary>
 /// <param name="SourceProcessId">源进程标识</param>
 /// <param name="Data">负载数据（已序列化的字节）</param>
-public sealed record TransportFrame(string SourceProcessId, ReadOnlyMemory<byte> Data);
+public sealed record TransportFrame(ProcessId SourceProcessId, ReadOnlyMemory<byte> Data);

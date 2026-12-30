@@ -29,11 +29,11 @@ public sealed class ContextMapMessageRecord {
 /// <summary>Map 节点（root 或 chunk，DSG084）。</summary>
 public sealed class ContextMapNode {
     /// <summary>节点标识（map-...）。</summary>
-    public string NodeId { get; set; } = string.Empty;
+    public ContextNodeId NodeId { get; set; } = ContextNodeId.Empty;
     /// <summary>所属会话标识。</summary>
-    public string SessionId { get; set; } = string.Empty;
+    public SessionId SessionId { get; set; } = SessionId.Empty;
     /// <summary>父节点标识（root 为空）。</summary>
-    public string ParentId { get; set; } = string.Empty;
+    public ContextNodeId ParentId { get; set; } = ContextNodeId.Empty;
     /// <summary>节点类型（root/map）。</summary>
     public string Kind { get; set; } = string.Empty;
     /// <summary>原始消息起始索引（含）。</summary>
@@ -47,7 +47,7 @@ public sealed class ContextMapNode {
     /// <summary>节点结构化摘要；root 节点为 8 字段交接文档原文。</summary>
     public ContextMapSummary Summary { get; set; } = new();
     /// <summary>子节点 id 列表（DSG084 下钻入口）。</summary>
-    public List<string> ChildIds { get; set; } = [];
+    public List<ContextNodeId> ChildIds { get; set; } = [];
     /// <summary>原始消息列表（chunk 节点保留原文，root 为空）。</summary>
     public List<ContextMapMessageRecord> Messages { get; set; } = [];
 }
@@ -55,9 +55,9 @@ public sealed class ContextMapNode {
 /// <summary>会话 map 索引中的节点条目（DSG084）。</summary>
 public sealed class ContextMapNodeEntry {
     /// <summary>节点标识。</summary>
-    public string NodeId { get; set; } = string.Empty;
+    public ContextNodeId NodeId { get; set; } = ContextNodeId.Empty;
     /// <summary>父节点标识。</summary>
-    public string ParentId { get; set; } = string.Empty;
+    public ContextNodeId ParentId { get; set; } = ContextNodeId.Empty;
     /// <summary>原始消息起始索引（含）。</summary>
     public int RangeStart { get; set; }
     /// <summary>原始消息结束索引（不含）。</summary>
@@ -65,7 +65,7 @@ public sealed class ContextMapNodeEntry {
     /// <summary>摘要预览。</summary>
     public string SummaryPreview { get; set; } = string.Empty;
     /// <summary>子节点 id 列表。</summary>
-    public List<string> ChildIds { get; set; } = [];
+    public List<ContextNodeId> ChildIds { get; set; } = [];
     /// <summary>节点创建时间（UTC ISO-8601）。</summary>
     public string Timestamp { get; set; } = string.Empty;
 }
@@ -75,13 +75,13 @@ public sealed class ContextMapSessionIndex {
     /// <summary>索引 schema 版本。</summary>
     public int SchemaVersion { get; set; } = 1;
     /// <summary>会话标识。</summary>
-    public string SessionId { get; set; } = string.Empty;
+    public SessionId SessionId { get; set; } = SessionId.Empty;
     /// <summary>创建时间（UTC ISO-8601）。</summary>
     public string CreatedAt { get; set; } = string.Empty;
     /// <summary>最近更新时间（UTC ISO-8601）。</summary>
     public string UpdatedAt { get; set; } = string.Empty;
     /// <summary>根节点标识。</summary>
-    public string RootMapId { get; set; } = string.Empty;
+    public RootMapId RootMapId { get; set; } = RootMapId.Empty;
     /// <summary>归档的原始消息数。</summary>
     public int ArchivedCount { get; set; }
     /// <summary>节点条目（root 在前，chunk 在后）。</summary>
@@ -91,13 +91,13 @@ public sealed class ContextMapSessionIndex {
 /// <summary>全局会话索引条目（上次会话入口，DSG084）。</summary>
 public sealed class ContextMapSessionEntry {
     /// <summary>会话标识。</summary>
-    public string SessionId { get; set; } = string.Empty;
+    public SessionId SessionId { get; set; } = SessionId.Empty;
     /// <summary>会话标题（缺省为会话标识）。</summary>
     public string Title { get; set; } = string.Empty;
     /// <summary>最近活跃时间（UTC ISO-8601）。</summary>
     public string LastActiveAt { get; set; } = string.Empty;
     /// <summary>根节点标识。</summary>
-    public string RootMapId { get; set; } = string.Empty;
+    public RootMapId RootMapId { get; set; } = RootMapId.Empty;
 }
 
 /// <summary>全局会话索引（{appdata}/notebook/index.json，DSG084）。</summary>
@@ -136,7 +136,7 @@ public interface IContextMapIndexStore {
     /// <param name="nodeId">节点标识。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>节点或 null。</returns>
-    Task<ContextMapNode?> GetNodeAsync(SessionId sessionId, string nodeId, CancellationToken cancellationToken = default);
+    Task<ContextMapNode?> GetNodeAsync(SessionId sessionId, ContextNodeId nodeId, CancellationToken cancellationToken = default);
 
     /// <summary>列出全局会话索引（最近活跃倒序）。</summary>
     /// <param name="cancellationToken">取消令牌。</param>

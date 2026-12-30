@@ -105,12 +105,12 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
         foreach (var step in runState.Definition.Steps) {
             linkedCts.Token.ThrowIfCancellationRequested();
 
-            if (runState.StepStatuses.TryGetValue(step.StepId, out var existingStatus) && existingStatus.State is StepState.Completed or StepState.Skipped) {
+            if (runState.StepStatuses.TryGetValue(step.StepId.Value, out var existingStatus) && existingStatus.State is StepState.Completed or StepState.Skipped) {
                 continue;
             }
 
             var stepResult = await ExecuteStepWithFailureHandlingAsync(step, runState, linkedCts.Token).ConfigureAwait(false);
-            runState.StepStatuses[step.StepId] = stepResult;
+            runState.StepStatuses[step.StepId.Value] = stepResult;
             _logger?.LogDebug("Workflow checkpoint: step {StepId} -> {State}, completed {Completed}/{Total}",
                 step.StepId, stepResult.State, runState.StepStatuses.Count, runState.Definition.Steps.Count);
 
@@ -123,7 +123,7 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
                     return BuildResult(runState, TaskExecutionStatus.Failed, stepResult.Error);
                 }
                 if (action == WorkflowStepOnFailure.Skip) {
-                    runState.StepStatuses[step.StepId] = new StepStatus { StepId = stepResult.StepId, State = StepState.Skipped, Error = stepResult.Error, ErrorCode = stepResult.ErrorCode, ErrorDetail = stepResult.ErrorDetail, Result = stepResult.Result, Duration = stepResult.Duration };
+                    runState.StepStatuses[step.StepId.Value] = new StepStatus { StepId = stepResult.StepId, State = StepState.Skipped, Error = stepResult.Error, ErrorCode = stepResult.ErrorCode, ErrorDetail = stepResult.ErrorDetail, Result = stepResult.Result, Duration = stepResult.Duration };
                 }
             }
 
@@ -137,7 +137,7 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, runState.Cts.Token);
 
         var pendingSteps = runState.Definition.Steps
-            .Where(step => !runState.StepStatuses.TryGetValue(step.StepId, out var st) || st.State is not (StepState.Completed or StepState.Skipped))
+            .Where(step => !runState.StepStatuses.TryGetValue(step.StepId.Value, out var st) || st.State is not (StepState.Completed or StepState.Skipped))
             .ToList();
 
         if (pendingSteps.Count == 0) {
@@ -180,7 +180,7 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
             linkedCts.Token.ThrowIfCancellationRequested();
 
             var ready = level
-                .Where(n => !completed.Contains(n.Payload.StepId))
+                .Where(n => !completed.Contains(n.Payload.StepId.Value))
                 .Where(n => n.Payload.DependsOn is null || n.Payload.DependsOn.All(d => completed.Contains(d)))
                 .Select(n => n.Payload)
                 .ToList();
@@ -192,9 +192,9 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
                     .ToList();
 
                 foreach (var fd in failedDeps) {
-                    runState.StepStatuses[fd.StepId] = new StepStatus { StepId = fd.StepId, State = StepState.Skipped, Error = "Dependency failed" };
-                    completed.Add(fd.StepId);
-                    _progressSink?.OnStepSkipped(runState.Definition.WorkflowId, StepId.From(fd.StepId), "Dependency failed");
+                    runState.StepStatuses[fd.StepId.Value] = new StepStatus { StepId = fd.StepId, State = StepState.Skipped, Error = "Dependency failed" };
+                    completed.Add(fd.StepId.Value);
+                    _progressSink?.OnStepSkipped(runState.Definition.WorkflowId, fd.StepId, "Dependency failed");
                 }
 
                 await SaveSnapshotIfAvailableAsync(runState, linkedCts.Token).ConfigureAwait(false);
@@ -210,7 +210,7 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
             }
 
             foreach (var step in ready) {
-                completed.Add(step.StepId);
+                completed.Add(step.StepId.Value);
             }
 
             await SaveSnapshotIfAvailableAsync(runState, linkedCts.Token).ConfigureAwait(false);
@@ -232,14 +232,14 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
         var snapshot = await _stateStore.LoadSnapshotAsync(runState.Definition.WorkflowId, ct).ConfigureAwait(false);
         if (snapshot is null) return;
 
-        var validStepIds = runState.Definition.Steps.Select(s => s.StepId).ToHashSet(StringComparer.Ordinal);
+        var validStepIds = runState.Definition.Steps.Select(s => s.StepId.Value).ToHashSet(StringComparer.Ordinal);
         if (!snapshot.StepStates.Keys.All(k => validStepIds.Contains(k))) {
             _logger?.LogWarning("快照与 definition 不一致，丢弃快照从头执行: {WorkflowId}", runState.Definition.WorkflowId);
             return;
         }
 
         foreach (var kvp in snapshot.StepStates) {
-            runState.StepStatuses[kvp.Key] = new StepStatus { StepId = kvp.Key, State = kvp.Value };
+            runState.StepStatuses[kvp.Key] = new StepStatus { StepId = StepId.From(kvp.Key), State = kvp.Value };
         }
 
         var restoredCount = snapshot.StepStates.Count(kvp => kvp.Value is StepState.Completed or StepState.Skipped);
@@ -250,13 +250,13 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
         var dag = new Dag<WorkflowStep>();
 
         foreach (var step in runState.Definition.Steps) {
-            dag.AddNode(new DagNode<WorkflowStep> { Id = step.StepId, Payload = step });
+            dag.AddNode(new DagNode<WorkflowStep> { Id = step.StepId.Value, Payload = step });
         }
 
         foreach (var step in runState.Definition.Steps) {
             if (step.DependsOn is null) continue;
             foreach (var depId in step.DependsOn) {
-                dag.AddEdge(new DagEdge { FromId = depId, ToId = step.StepId, Label = "DEPENDS_ON" });
+                dag.AddEdge(new DagEdge { FromId = DagNodeId.From(depId), ToId = DagNodeId.From(step.StepId.Value), Label = "DEPENDS_ON" });
             }
         }
 
@@ -264,7 +264,7 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
     }
 
     private async Task<StepStatus> ExecuteStepWithFailureHandlingAsync(WorkflowStep step, WorkflowRunState runState, CancellationToken ct) {
-        _progressSink?.OnStepStarted(runState.Definition.WorkflowId, StepId.From(step.StepId), step.Name);
+        _progressSink?.OnStepStarted(runState.Definition.WorkflowId, step.StepId, step.Name);
         var stepStart = _clock.GetUtcNow();
 
         try {
@@ -274,19 +274,19 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
                 var maxRetries = step.MaxRetries ?? 3;
                 for (var i = 0; i < maxRetries; i++) {
                     ct.ThrowIfCancellationRequested();
-                    _progressSink?.OnStepRetried(runState.Definition.WorkflowId, StepId.From(step.StepId), i + 1);
+                    _progressSink?.OnStepRetried(runState.Definition.WorkflowId, step.StepId, i + 1);
                     await Task.Delay(TimeSpan.FromMilliseconds(FeatureFlagCatalog.GetLong("WorkflowTaskExecutor.BackoffBaseMs") * (i + 1)), ct).ConfigureAwait(false);
                     result = await ExecuteStepAsync(step, runState, ct).ConfigureAwait(false);
                     if (result.State != StepState.Failed) break;
                 }
             }
 
-            runState.StepStatuses[step.StepId] = result;
+            runState.StepStatuses[step.StepId.Value] = result;
 
             if (result.State == StepState.Completed) {
-                _progressSink?.OnStepCompleted(runState.Definition.WorkflowId, StepId.From(step.StepId), _clock.GetUtcNow() - stepStart);
+                _progressSink?.OnStepCompleted(runState.Definition.WorkflowId, step.StepId, _clock.GetUtcNow() - stepStart);
             } else if (result.State == StepState.Failed) {
-                _progressSink?.OnStepFailed(runState.Definition.WorkflowId, StepId.From(step.StepId), result.Error ?? "Unknown", result.ErrorCode);
+                _progressSink?.OnStepFailed(runState.Definition.WorkflowId, step.StepId, result.Error ?? "Unknown", result.ErrorCode);
             }
 
             return result;
@@ -300,8 +300,8 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
                 ErrorDetail = ex.ToString(),
                 Duration = TimeSpan.Zero
             };
-            runState.StepStatuses[step.StepId] = failedStatus;
-            _progressSink?.OnStepFailed(runState.Definition.WorkflowId, StepId.From(step.StepId), ex.Message, ex is WorkflowException wfEx2 ? wfEx2.ErrorCode : null);
+            runState.StepStatuses[step.StepId.Value] = failedStatus;
+            _progressSink?.OnStepFailed(runState.Definition.WorkflowId, step.StepId, ex.Message, ex is WorkflowException wfEx2 ? wfEx2.ErrorCode : null);
             return failedStatus;
         }
     }

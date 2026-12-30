@@ -25,7 +25,7 @@ public sealed partial class QueryEngine {
         if (!EnvironmentInstallCatalog.TryGetPlan(fact.Name, out var plan) || !plan.AutoInstallable)
             return fact;
         if (s_roundZeroInstallTasks.TryGetValue(fact.Name, out var existingId) && host.TryGet(TaskId.From(existingId)) is { } existing) {
-            if (existing.Status == ToolTaskStatus.Running) return fact with { InstallTaskId = existingId };
+            if (existing.Status == ToolTaskStatus.Running) return fact with { InstallTaskId = TaskId.From(existingId) };
             if (existing.Status is ToolTaskStatus.Failed or ToolTaskStatus.Cancelled or ToolTaskStatus.Abandoned)
                 return fact; // 已失败/取消不自动重试，回退为推荐安装命令，避免每轮重复拉起安装
         }
@@ -40,7 +40,7 @@ public sealed partial class QueryEngine {
         s_roundZeroInstallTasks[fact.Name] = handle.TaskId.Value;
         ScheduleCompletionWake(handle, host, taskName, sessionId);
         Diag.WriteLine($"[PERCEPTION-ENV] round0 background install started tool={fact.Name} task={handle.TaskId} cmd={plan.DisplayCommand}");
-        return fact with { InstallTaskId = handle.TaskId.Value };
+        return fact with { InstallTaskId = handle.TaskId };
     }
 
     private async Task<ToolResult> RunBackgroundInstallAsync(

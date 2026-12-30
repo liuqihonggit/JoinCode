@@ -23,7 +23,7 @@ public sealed class HotSpotSpawnIntegrationTests
     {
         var sut = CreateSut(out var registry, out _);
 
-        sut.EnsureListenersRegistered("captain-1");
+        sut.EnsureListenersRegistered(AgentId.From("captain-1"));
 
         registry.ListenerCount.Should().Be(2);
     }
@@ -33,8 +33,8 @@ public sealed class HotSpotSpawnIntegrationTests
     {
         var sut = CreateSut(out var registry, out _);
 
-        sut.EnsureListenersRegistered("captain-1");
-        sut.EnsureListenersRegistered("captain-1");
+        sut.EnsureListenersRegistered(AgentId.From("captain-1"));
+        sut.EnsureListenersRegistered(AgentId.From("captain-1"));
 
         registry.ListenerCount.Should().Be(2);
     }
@@ -44,8 +44,8 @@ public sealed class HotSpotSpawnIntegrationTests
     {
         var sut = CreateSut(out var registry, out _);
 
-        sut.EnsureListenersRegistered("captain-1");
-        sut.EnsureListenersRegistered("captain-2");
+        sut.EnsureListenersRegistered(AgentId.From("captain-1"));
+        sut.EnsureListenersRegistered(AgentId.From("captain-2"));
 
         registry.ListenerCount.Should().Be(4);
     }
@@ -76,7 +76,7 @@ public sealed class HotSpotSpawnIntegrationTests
     public void Integration_ListenerRegistered_WorkerWriteHotFile_ShouldTriggerIntentReport()
     {
         var sut = CreateSut(out var registry, out var router);
-        sut.EnsureListenersRegistered("captain-1");
+        sut.EnsureListenersRegistered(AgentId.From("captain-1"));
 
         registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = AgentId.From("worker-1") });
 
@@ -88,7 +88,7 @@ public sealed class HotSpotSpawnIntegrationTests
     public void Integration_FullChain_CaptainWriteHotFile_AfterWorkerClaim_ShouldEnqueueNotification()
     {
         var sut = CreateSut(out var registry, out var router);
-        sut.EnsureListenersRegistered("captain-1");
+        sut.EnsureListenersRegistered(AgentId.From("captain-1"));
 
         registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "write", AgentId = AgentId.From("worker-1") });
         registry.Notify(new FileWriteEventArgs { FilePath = "src/Abstractions/IFoo.cs", Operation = "edit", AgentId = AgentId.From("captain-1") });

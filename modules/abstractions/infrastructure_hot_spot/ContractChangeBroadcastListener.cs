@@ -9,7 +9,7 @@ public sealed class ContractChangeBroadcastListener : IFileWriteListener {
     private readonly IHotFileDetector _hotFileDetector;
     private readonly IHotSpotTracker _hotSpotTracker;
     private readonly IContractChangeNotificationRouter _router;
-    private readonly string _captainId;
+    private readonly AgentId _captainId;
     private readonly ILogger<ContractChangeBroadcastListener>? _logger;
 
     /// <summary>
@@ -26,13 +26,13 @@ public sealed class ContractChangeBroadcastListener : IFileWriteListener {
         IHotFileDetector hotFileDetector,
         IHotSpotTracker hotSpotTracker,
         IContractChangeNotificationRouter router,
-        string captainId,
+        AgentId captainId,
         ILogger<ContractChangeBroadcastListener>? logger = null) {
         _broadcaster = broadcaster ?? throw new ArgumentNullException(nameof(broadcaster));
         _hotFileDetector = hotFileDetector ?? throw new ArgumentNullException(nameof(hotFileDetector));
         _hotSpotTracker = hotSpotTracker ?? throw new ArgumentNullException(nameof(hotSpotTracker));
         _router = router ?? throw new ArgumentNullException(nameof(router));
-        _captainId = captainId ?? throw new ArgumentNullException(nameof(captainId));
+        _captainId = captainId;
         _logger = logger;
     }
 
@@ -40,7 +40,7 @@ public sealed class ContractChangeBroadcastListener : IFileWriteListener {
     public void OnFileWrite(FileWriteEventArgs e) {
         ArgumentNullException.ThrowIfNull(e);
 
-        var isCaptain = string.Equals(e.AgentId.Value, _captainId, StringComparison.OrdinalIgnoreCase);
+        var isCaptain = string.Equals(e.AgentId.Value, _captainId.Value, StringComparison.OrdinalIgnoreCase);
         if (!isCaptain) return;
 
         var isHotFile = _hotFileDetector.IsHotFile(e.FilePath);

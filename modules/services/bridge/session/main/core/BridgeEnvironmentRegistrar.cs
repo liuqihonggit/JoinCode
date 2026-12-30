@@ -35,7 +35,7 @@ internal sealed class BridgeEnvironmentRegistrar {
             throw new InvalidOperationException("Registration returned null response.");
 
         _owner.EnvironmentId = response.EnvironmentId;
-        _owner.EnvironmentSecret = response.BridgeId;
+        _owner.EnvironmentSecret = response.BridgeId.Value;
 
         return response;
     }

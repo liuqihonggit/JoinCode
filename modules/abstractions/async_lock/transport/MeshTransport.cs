@@ -52,7 +52,7 @@ public sealed class MeshTransport : ITransportTopology {
     public ProcessId ProcessId => _processId;
 
     /// <inheritdoc/>
-    public string HostProcessId => ProcessId.Value;
+    public ProcessId HostProcessId => ProcessId;
 
     /// <inheritdoc/>
     public bool IsRunning => Volatile.Read(ref _disposed) == 0 && Volatile.Read(ref _started) != 0;
@@ -80,14 +80,14 @@ public sealed class MeshTransport : ITransportTopology {
     }
 
     /// <inheritdoc/>
-    public async ValueTask SendAsync(string targetProcessId, ReadOnlyMemory<byte> data, CancellationToken ct = default) {
+    public async ValueTask SendAsync(ProcessId targetProcessId, ReadOnlyMemory<byte> data, CancellationToken ct = default) {
         ThrowIfDisposed();
-        if (targetProcessId == ProcessId.Value) {
-            _receiveChannel.Writer.TryWrite(new TransportFrame(ProcessId.Value, data));
+        if (targetProcessId == ProcessId) {
+            _receiveChannel.Writer.TryWrite(new TransportFrame(ProcessId, data));
             return;
         }
 
-        var conn = await GetOrCreatePeerConnectionAsync(targetProcessId, ct).ConfigureAwait(false);
+        var conn = await GetOrCreatePeerConnectionAsync(targetProcessId.Value, ct).ConfigureAwait(false);
         if (conn is null) {
             // 守卫：连接失败静默丢消息是传输层健壮性缺陷（CI Linux 实测单向点对点丢帧的嫌疑路径）——
             // 诊断日志让丢消息点在 CI 输出直接可定位（TransportDiagnostics.Enabled 开启时）
@@ -96,7 +96,7 @@ public sealed class MeshTransport : ITransportTopology {
             return;
         }
 
-        var envelope = BinaryProtocol.Encode(MessageType.Data, ProcessId.Value, targetProcessId, data);
+        var envelope = BinaryProtocol.Encode(MessageType.Data, ProcessId.Value, targetProcessId.Value, data);
         await conn.WriteAsync(envelope, ct).ConfigureAwait(false);
     }
 
@@ -190,7 +190,7 @@ public sealed class MeshTransport : ITransportTopology {
             Encoding.UTF8.GetBytes($"PEER:{ProcessId}"));
         await client.WriteAsync(handshake, ct).ConfigureAwait(false);
 
-        var conn = new MeshPeerConnection(peerPid, client, _logger);
+        var conn = new MeshPeerConnection(ProcessId.From(peerPid), client, _logger);
         ImmutableInterlocked.Update(ref _peerConnections, d => d.SetItem(peerPid, conn));
         TransportDiagnostics.Log("MESH", () => $"connected to peer {peerPid} on {pipeName} (attempt ok)");
         _logger?.LogDebug("MeshTransport: connected to peer {Peer} on {Pipe}", peerPid, pipeName);
@@ -220,7 +220,7 @@ public sealed class MeshTransport : ITransportTopology {
             await foreach (var msg in BinaryProtocol.ReadStreamAsync(server, ct).ConfigureAwait(false)) {
                 TransportDiagnostics.Log("MESH", () => $"recv msg: type={msg.Type}, source={msg.SourcePid}, len={msg.Payload.Length}");
                 if (msg.Type is MessageType.Data or MessageType.Broadcast) {
-                    _receiveChannel.Writer.TryWrite(new TransportFrame(msg.SourcePid, msg.Payload));
+                    _receiveChannel.Writer.TryWrite(new TransportFrame(ProcessId.From(msg.SourcePid), msg.Payload));
                 }
             }
         } catch (OperationCanceledException) { TransportDiagnostics.Log("MESH", () => $"HandlePeerConnection cancelled, peer={peerPid}"); } catch (Exception ex) {
@@ -269,7 +269,7 @@ internal sealed class MeshPeerConnection : IAsyncDisposable {
     private int _disposed;
 
     /// <summary>获取对端进程ID。</summary>
-    public string PeerProcessId { get; }
+    public ProcessId PeerProcessId { get; }
 
     /// <summary>获取连接是否仍然有效。</summary>
     public bool IsConnected => Volatile.Read(ref _disposed) == 0 && _stream.IsConnected;
@@ -278,7 +278,7 @@ internal sealed class MeshPeerConnection : IAsyncDisposable {
     /// <param name="peerPid">对端进程ID。</param>
     /// <param name="stream">命名管道客户端流。</param>
     /// <param name="logger">可选日志记录器。</param>
-    public MeshPeerConnection(string peerPid, NamedPipeClientStream stream, ILogger? logger) {
+    public MeshPeerConnection(ProcessId peerPid, NamedPipeClientStream stream, ILogger? logger) {
         PeerProcessId = peerPid;
         _stream = stream;
         _logger = logger;

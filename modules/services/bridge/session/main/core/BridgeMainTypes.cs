@@ -208,7 +208,7 @@ public sealed class BridgeMainDeps {
     /// v2 会话 token 刷新时使用 reconnectSession 而非直接 updateAccessToken
     /// POST /v1/environments/{envId}/bridge/reconnect body={session_id}
     /// </summary>
-    public Func<EnvironmentId, string, CancellationToken, Task>? ReconnectSession { get; set; }
+    public Func<EnvironmentId, SessionId, CancellationToken, Task>? ReconnectSession { get; set; }
 
     /// <summary>归档会话回调 — 对齐 TS 端 archiveSession</summary>
     public Func<string, CancellationToken, Task>? ArchiveSession { get; init; }

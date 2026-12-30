@@ -38,14 +38,14 @@ public sealed class ConeOrchestrator {
     /// <param name="fragmentId">片段标识</param>
     /// <param name="transferred">传递后的新片段</param>
     /// <returns>两个角色均已注册且片段存在返回 true</returns>
-    public bool TryTransferFragment(AgentRole fromRole, AgentRole toRole, string fragmentId, [NotNullWhen(true)] out ObservationFragment? transferred) {
+    public bool TryTransferFragment(AgentRole fromRole, AgentRole toRole, FragmentId fragmentId, [NotNullWhen(true)] out ObservationFragment? transferred) {
         transferred = null;
         if (!_roles.TryGetValue(fromRole, out var fromCone)) return false;
         if (!_roles.TryGetValue(toRole, out var toCone)) return false;
-        if (!fromCone.AllFragments.TryGetValue(fragmentId, out var fragment)) return false;
+        if (!fromCone.AllFragments.TryGetValue(fragmentId.Value, out var fragment)) return false;
 
         transferred = new ObservationFragment {
-            FragmentId = Guid.NewGuid().ToString("N")[..8],
+            FragmentId = FragmentId.From(Guid.NewGuid().ToString("N")[..8]),
             SourceItemId = fragment.SourceItemId,
             RoleChain = toRole,
             RawText = fragment.FoldedSummary,
@@ -57,7 +57,7 @@ public sealed class ConeOrchestrator {
             },
             FoldedSummary = $"[来自{fromRole}] {fragment.FoldedSummary}",
             ExpandCondition = "cross_role_review",
-            BackReferences = [fragmentId],
+            BackReferences = [fragmentId.Value],
         };
 
         toCone.AddFragment(transferred);
@@ -92,7 +92,7 @@ public sealed class ConeOrchestrator {
     /// </summary>
     public ObservationFragment CreateFragmentFromItem(AgentRole role, DataItem item, string? entryStimulus = null) {
         return new ObservationFragment {
-            SourceItemId = item.Id,
+            SourceItemId = SourceItemId.From(item.Id),
             RoleChain = role,
             RawText = item.Content,
             Fingerprint = new CognitiveFingerprint {
@@ -112,7 +112,7 @@ public sealed class ConeOrchestrator {
     /// </summary>
     public ObservationFragment CreateFragmentFromEvidence(AgentRole role, EvidenceRecord evidence) {
         return new ObservationFragment {
-            SourceItemId = evidence.Id,
+            SourceItemId = SourceItemId.From(evidence.Id),
             RoleChain = role,
             RawText = evidence.Content,
             Fingerprint = new CognitiveFingerprint {

@@ -8,7 +8,7 @@ public sealed class SwarmBeeBuildGuardTests {
         Task = "bee",
         SwarmContext = new SwarmRuntimeContext {
             SwarmId = SwarmId.From("swarm_B1_1_test"),
-            NodeId = "n1",
+            NodeId = BeeNodeId.From("n1"),
             Batch = 1,
             Variant = "code"
         }

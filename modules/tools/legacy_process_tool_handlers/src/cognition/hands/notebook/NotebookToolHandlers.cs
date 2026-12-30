@@ -61,7 +61,7 @@ public class NotebookToolHandlers {
             return validationError;
         }
 
-        var (mode, modeError) = ResolveNotebookEditMode(edit_mode, cell_type, cell_id);
+        var (mode, modeError) = ResolveNotebookEditMode(edit_mode, cell_type, cell_id is { } rawMode ? CellId.From(rawMode) : null);
         if (modeError is not null) {
             return modeError;
         }
@@ -82,7 +82,7 @@ public class NotebookToolHandlers {
         }
         var notebook = loadError.Notebook;
 
-        var (cellIndex, cellError) = ResolveNotebookCellIndex(notebook, cell_id);
+        var (cellIndex, cellError) = ResolveNotebookCellIndex(notebook, cell_id is { } rawCell ? CellId.From(rawCell) : null);
         if (cellError is not null) {
             return cellError;
         }
@@ -109,7 +109,7 @@ public class NotebookToolHandlers {
 
         UpdateNotebookReadCache(notebook_path);
         _writeDefense?.NotifyWriteComplete(notebook_path, null, "notebook-edit", FileOperationType.Edit);
-        return ToolResultBuilder.Success().WithText(BuildNotebookEditOutput(mode, cell_id, cellIndex, new_source)).Build();
+        return ToolResultBuilder.Success().WithText(BuildNotebookEditOutput(mode, cell_id is { } rawOut ? CellId.From(rawOut) : null, cellIndex, new_source)).Build();
     }
 
     private static ToolResult BuildDiagnosticFailure(ToolDiagnostic diag) {
@@ -132,7 +132,7 @@ public class NotebookToolHandlers {
         return null;
     }
 
-    private static (NotebookEditMode Mode, ToolResult? Error) ResolveNotebookEditMode(string? editMode, string? cellType, string? cellId) {
+    private static (NotebookEditMode Mode, ToolResult? Error) ResolveNotebookEditMode(string? editMode, string? cellType, CellId? cellId) {
         var modeStr = editMode ?? NotebookEditModeEnumConstants.Replace;
         var mode = NotebookEditModeExtensions.FromValue(modeStr) ?? NotebookEditMode.Replace;
         if (!NotebookEditModeExtensions.IsDefined(mode)) {
@@ -141,7 +141,7 @@ public class NotebookToolHandlers {
         if (mode == NotebookEditMode.Insert && string.IsNullOrWhiteSpace(cellType)) {
             return (mode, BuildDiagnosticFailure(NotebookDiagnostics.BuildCellTypeRequiredForInsertDiagnostic()));
         }
-        if (mode != NotebookEditMode.Insert && string.IsNullOrWhiteSpace(cellId)) {
+        if (mode != NotebookEditMode.Insert && string.IsNullOrWhiteSpace(cellId?.Value)) {
             return (mode, BuildDiagnosticFailure(NotebookDiagnostics.BuildCellIdRequiredDiagnostic()));
         }
         return (mode, null);
@@ -196,18 +196,18 @@ public class NotebookToolHandlers {
         return (notebook, null);
     }
 
-    private static (int Index, ToolResult? Error) ResolveNotebookCellIndex(NotebookDocument notebook, string? cellId) {
-        if (string.IsNullOrWhiteSpace(cellId)) {
+    private static (int Index, ToolResult? Error) ResolveNotebookCellIndex(NotebookDocument notebook, CellId? cellId) {
+        if (cellId is null || string.IsNullOrWhiteSpace(cellId.Value.Value)) {
             return (0, null);
         }
-        var cellIndex = ResolveCellIndex(notebook, cellId);
+        var cellIndex = ResolveCellIndex(notebook, cellId ?? CellId.Empty);
         if (cellIndex >= 0) {
             return (cellIndex, null);
         }
-        var cellMsg = NotebookDiagnostics.BuildCellNotFoundMessage(notebook, cellId);
+        var cellMsg = NotebookDiagnostics.BuildCellNotFoundMessage(notebook, cellId ?? CellId.Empty);
         var error = ToolResultBuilder.Error().WithText(cellMsg)
             .WithDiagnostic(ToolDiagnostic.Create("CellNotFound", cellMsg,
-                [new DiagnosticDetail("cellId", cellId), new DiagnosticDetail("cellCount", notebook.Cells.Count.ToString())],
+                [new DiagnosticDetail("cellId", cellId.GetValueOrDefault().Value), new DiagnosticDetail("cellCount", notebook.Cells.Count.ToString())],
                 ["cell_id 支持三种格式 — 自定义 ID、\"cell-N\" 格式、数字索引。"])).Build();
         return (-1, error);
     }
@@ -261,27 +261,27 @@ public class NotebookToolHandlers {
         _fileStateCache.RecordRead(notebookPath, "", postWriteMs);
     }
 
-    private static string BuildNotebookEditOutput(NotebookEditMode mode, string? cellId, int cellIndex, string newSource) {
+    private static string BuildNotebookEditOutput(NotebookEditMode mode, CellId? cellId, int cellIndex, string newSource) {
         return mode switch {
-            NotebookEditMode.Replace => $"Updated cell {cellId ?? cellIndex.ToString()} with {newSource}",
-            NotebookEditMode.Insert => $"Inserted cell {cellId ?? cellIndex.ToString()} with {newSource}",
-            NotebookEditMode.Delete => $"Deleted cell {cellId ?? cellIndex.ToString()}",
+            NotebookEditMode.Replace => $"Updated cell {cellId?.Value ?? cellIndex.ToString()} with {newSource}",
+            NotebookEditMode.Insert => $"Inserted cell {cellId?.Value ?? cellIndex.ToString()} with {newSource}",
+            NotebookEditMode.Delete => $"Deleted cell {cellId?.Value ?? cellIndex.ToString()}",
             _ => "Unknown edit mode"
         };
     }
 
-    private static int ResolveCellIndex(NotebookDocument notebook, string cellId) {
+    private static int ResolveCellIndex(NotebookDocument notebook, CellId cellId) {
         for (var i = 0; i < notebook.Cells.Count; i++) {
-            if (notebook.Cells[i].Id == cellId)
+            if (notebook.Cells[i].Id == cellId.Value)
                 return i;
         }
 
-        if (cellId.StartsWith("cell-", StringComparison.OrdinalIgnoreCase) && int.TryParse(cellId.AsSpan(5), out var idx)) {
+        if (cellId.Value.StartsWith("cell-", StringComparison.OrdinalIgnoreCase) && int.TryParse(cellId.Value.AsSpan(5), out var idx)) {
             if (idx >= 0 && idx < notebook.Cells.Count)
                 return idx;
         }
 
-        if (int.TryParse(cellId, out var numericIdx)) {
+        if (int.TryParse(cellId.Value, out var numericIdx)) {
             if (numericIdx >= 0 && numericIdx < notebook.Cells.Count)
                 return numericIdx;
         }

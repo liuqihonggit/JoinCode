@@ -17,7 +17,7 @@ public sealed class TeammateInitContext {
     /// <summary>团队描述（可选）</summary>
     public string? TeamDescription { get; init; }
     /// <summary>协调器 Agent 标识（可选）</summary>
-    public string? CoordinatorId { get; init; }
+    public AgentId? CoordinatorId { get; init; }
     /// <summary>Leader Agent 标识（可选）</summary>
     public AgentId? LeadAgentId { get; init; }
     /// <summary>团队允许访问的路径及访问级别列表</summary>
@@ -39,8 +39,8 @@ public sealed class TeammateInitContext {
         if (!string.IsNullOrEmpty(AgentRole))
             env[JccEnvVar.TeammateRole.ToValue()] = AgentRole;
 
-        if (!string.IsNullOrEmpty(CoordinatorId))
-            env[JccEnvVar.CoordinatorId.ToValue()] = CoordinatorId;
+        if (CoordinatorId is { } coordinatorId && !coordinatorId.IsEmpty)
+            env[JccEnvVar.CoordinatorId.ToValue()] = coordinatorId.Value;
 
         if (LeadAgentId is not null && !LeadAgentId.Value.IsEmpty)
             env[JccEnvVar.LeadAgentId.ToValue()] = LeadAgentId.Value.Value;
@@ -67,8 +67,8 @@ public sealed class TeammateInitContext {
         if (!string.IsNullOrEmpty(TeamDescription))
             sb.AppendLine($"团队描述: {TeamDescription}");
 
-        if (!string.IsNullOrEmpty(CoordinatorId))
-            sb.AppendLine($"协调器ID: {CoordinatorId}");
+        if (CoordinatorId is { } coordinatorId && !coordinatorId.IsEmpty)
+            sb.AppendLine($"协调器ID: {coordinatorId}");
 
         if (LeadAgentId is not null && !LeadAgentId.Value.IsEmpty)
             sb.AppendLine($"Leader ID: {LeadAgentId.Value}");

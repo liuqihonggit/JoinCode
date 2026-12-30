@@ -15,7 +15,7 @@ public sealed class BridgeSessionTrackerTests {
         WorkId workId,
         string? ingressToken = null,
         string? worktreePath = null,
-        string? compatId = null,
+        CompatId? compatId = null,
         bool isV2 = false)
         => new() {
             Handle = null,
@@ -29,7 +29,7 @@ public sealed class BridgeSessionTrackerTests {
 
     private static void RegisterSession(BridgeSessionTracker sut, SessionId sessionId,
         WorkId workId, string? ingressToken = null, string? worktreePath = null,
-        string? compatId = null, bool isV2 = false)
+        CompatId? compatId = null, bool isV2 = false)
         => sut.Sessions.Register(sessionId, CreateState(workId, ingressToken, worktreePath, compatId, isV2));
 
     [Fact]
@@ -39,17 +39,17 @@ public sealed class BridgeSessionTrackerTests {
         RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"),
             ingressToken: "token-1",
             worktreePath: "C:\\work",
-            compatId: "compat-1",
+            compatId: CompatId.From("compat-1"),
             isV2: true);
 
         sut.Sessions.Count.Should().Be(1);
         sut.Sessions.Has(SessionId.From("session-1")).Should().BeTrue();
-        sut.Sessions.GetCompatId(SessionId.From("session-1")).Should().Be("compat-1");
+        sut.Sessions.GetCompatId(SessionId.From("session-1")).Should().Be(CompatId.From("compat-1"));
         sut.Sessions.GetIngressToken(SessionId.From("session-1")).Should().Be("token-1");
         sut.Sessions.TryGetWorktree(SessionId.From("session-1"), out var worktree).Should().BeTrue();
         worktree.Should().Be("C:\\work");
         sut.Sessions.IsV2(SessionId.From("session-1")).Should().BeTrue();
-        sut.Titles.Has("compat-1").Should().BeFalse();
+        sut.Titles.Has(CompatId.From("compat-1")).Should().BeFalse();
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class BridgeSessionTrackerTests {
     public void GetCompatId_UnknownSession_ReturnsSessionId() {
         var sut = CreateSut();
 
-        sut.Sessions.GetCompatId(SessionId.From("unknown")).Should().Be("unknown");
+        sut.Sessions.GetCompatId(SessionId.From("unknown")).Should().Be(CompatId.From("unknown"));
     }
 
     [Fact]
@@ -81,11 +81,11 @@ public sealed class BridgeSessionTrackerTests {
     [Fact]
     public void MarkTitled_ThenHasTitle_ReturnsTrue() {
         var sut = CreateSut();
-        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"), compatId: "compat-1");
+        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"), compatId: CompatId.From("compat-1"));
 
-        sut.Titles.Mark("compat-1");
+        sut.Titles.Mark(CompatId.From("compat-1"));
 
-        sut.Titles.Has("compat-1").Should().BeTrue();
+        sut.Titles.Has(CompatId.From("compat-1")).Should().BeTrue();
     }
 
     [Fact]
@@ -182,8 +182,8 @@ public sealed class BridgeSessionTrackerTests {
     [Fact]
     public void CleanupSession_RemovesAllRelatedState() {
         var sut = CreateSut();
-        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"), ingressToken: "token", compatId: "compat-1");
-        sut.Titles.Mark("compat-1");
+        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"), ingressToken: "token", compatId: CompatId.From("compat-1"));
+        sut.Titles.Mark(CompatId.From("compat-1"));
         var compatRemoved = false;
 
         sut.CleanupSession(SessionId.From("session-1"), compatId => compatRemoved = true);
@@ -191,7 +191,7 @@ public sealed class BridgeSessionTrackerTests {
         sut.Sessions.Count.Should().Be(0);
         sut.Sessions.Has(SessionId.From("session-1")).Should().BeFalse();
         sut.Sessions.GetIngressToken(SessionId.From("session-1")).Should().BeNull();
-        sut.Titles.Has("compat-1").Should().BeFalse();
+        sut.Titles.Has(CompatId.From("compat-1")).Should().BeFalse();
         compatRemoved.Should().BeTrue();
     }
 
@@ -208,8 +208,8 @@ public sealed class BridgeSessionTrackerTests {
     [Fact]
     public void ClearAll_RemovesEverything() {
         var sut = CreateSut();
-        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"), compatId: "compat-1");
-        sut.Titles.Mark("compat-1");
+        RegisterSession(sut, SessionId.From("session-1"), WorkId.From("work-1"), compatId: CompatId.From("compat-1"));
+        sut.Titles.Mark(CompatId.From("compat-1"));
         sut.WorkCompletion.Mark(WorkId.From("work-1"));
         sut.Sessions.MarkTimedOut(SessionId.From("session-1"));
 
@@ -218,7 +218,7 @@ public sealed class BridgeSessionTrackerTests {
         sut.Sessions.Count.Should().Be(0);
         sut.Sessions.Has(SessionId.From("session-1")).Should().BeFalse();
         sut.WorkCompletion.IsCompleted(WorkId.From("work-1")).Should().BeFalse();
-        sut.Titles.Has("compat-1").Should().BeFalse();
+        sut.Titles.Has(CompatId.From("compat-1")).Should().BeFalse();
     }
 
     [Fact]

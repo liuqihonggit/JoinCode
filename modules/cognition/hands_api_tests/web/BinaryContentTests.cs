@@ -124,7 +124,7 @@ public class BinaryContentStorageTests {
         var bytes = new byte[] { 0x25, 0x50, 0x44, 0x46 }; // %PDF header
         var persistId = "webfetch-1234567890-abc123";
 
-        var result = await storage.PersistAsync(bytes, "application/pdf", persistId).ConfigureAwait(true);
+        var result = await storage.PersistAsync(bytes, "application/pdf", PersistId.From(persistId)).ConfigureAwait(true);
 
         result.Success.Should().BeTrue();
         result.FilePath.Should().EndWith("webfetch-1234567890-abc123.pdf");
@@ -142,7 +142,7 @@ public class BinaryContentStorageTests {
         var bytes = new byte[] { 0x89, 0x50, 0x4E, 0x47 }; // PNG header
         var persistId = "webfetch-test-png";
 
-        var result = await storage.PersistAsync(bytes, "image/png", persistId).ConfigureAwait(true);
+        var result = await storage.PersistAsync(bytes, "image/png", PersistId.From(persistId)).ConfigureAwait(true);
 
         result.Success.Should().BeTrue();
         result.Extension.Should().Be("png");
@@ -155,7 +155,7 @@ public class BinaryContentStorageTests {
         var bytes = new byte[] { 0x00, 0x01, 0x02 };
         var persistId = "webfetch-unknown";
 
-        var result = await storage.PersistAsync(bytes, "application/x-unknown", persistId).ConfigureAwait(true);
+        var result = await storage.PersistAsync(bytes, "application/x-unknown", PersistId.From(persistId)).ConfigureAwait(true);
 
         result.Success.Should().BeTrue();
         result.Extension.Should().Be("bin");
@@ -168,7 +168,7 @@ public class BinaryContentStorageTests {
         var bytes = new byte[] { 0x00 };
         var persistId = "webfetch-null";
 
-        var result = await storage.PersistAsync(bytes, null, persistId).ConfigureAwait(true);
+        var result = await storage.PersistAsync(bytes, null, PersistId.From(persistId)).ConfigureAwait(true);
 
         result.Success.Should().BeTrue();
         result.Extension.Should().Be("bin");

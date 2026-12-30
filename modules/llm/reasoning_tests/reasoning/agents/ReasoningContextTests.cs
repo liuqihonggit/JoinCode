@@ -26,8 +26,8 @@ public sealed class ReasoningContextTests {
         orchestrator.RegisterRole(AgentRole.Prosecutor, 5);
         var cone = orchestrator.GetRole(AgentRole.Prosecutor)!;
         cone.AddFragment(new ObservationFragment {
-            FragmentId = "f1",
-            SourceItemId = "item1",
+            FragmentId = FragmentId.From("f1"),
+            SourceItemId = SourceItemId.From("item1"),
             RoleChain = AgentRole.Prosecutor,
             RawText = "测试",
             Fingerprint = new CognitiveFingerprint { OutputConclusion = "结论", Confidence = 0.8 },
@@ -69,8 +69,8 @@ public sealed class ReasoningContextTests {
         orchestrator.RegisterRole(AgentRole.Prosecutor, 5);
         var cone = orchestrator.GetRole(AgentRole.Prosecutor)!;
         cone.AddFragment(new ObservationFragment {
-            FragmentId = "f1",
-            SourceItemId = "visible1",
+            FragmentId = FragmentId.From("f1"),
+            SourceItemId = SourceItemId.From("visible1"),
             RoleChain = AgentRole.Prosecutor,
             RawText = "可见",
             Fingerprint = new CognitiveFingerprint(),
@@ -95,8 +95,8 @@ public sealed class ReasoningContextTests {
         orchestrator.RegisterRole(AgentRole.Prosecutor, 5);
         var cone = orchestrator.GetRole(AgentRole.Prosecutor)!;
         cone.AddFragment(new ObservationFragment {
-            FragmentId = "f1",
-            SourceItemId = "visible1",
+            FragmentId = FragmentId.From("f1"),
+            SourceItemId = SourceItemId.From("visible1"),
             RoleChain = AgentRole.Prosecutor,
             RawText = "可见",
             Fingerprint = new CognitiveFingerprint(),
@@ -134,8 +134,8 @@ public sealed class ReasoningContextTests {
         orchestrator.RegisterRole(AgentRole.Prosecutor, 5);
         var cone = orchestrator.GetRole(AgentRole.Prosecutor)!;
         cone.AddFragment(new ObservationFragment {
-            FragmentId = "f1",
-            SourceItemId = "ev1",
+            FragmentId = FragmentId.From("f1"),
+            SourceItemId = SourceItemId.From("ev1"),
             RoleChain = AgentRole.Prosecutor,
             RawText = "可见证据",
             Fingerprint = new CognitiveFingerprint(),

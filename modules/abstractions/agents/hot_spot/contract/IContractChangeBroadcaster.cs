@@ -13,5 +13,5 @@ public interface IContractChangeBroadcaster {
     /// <param name="dependentWorkers">依赖该文件的 Worker 列表（接收者）</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>成功通知的 Worker 数（非热文件返回0）</returns>
-    Task<int> BroadcastContractChangeAsync(string captainId, string filePath, IReadOnlyList<string> dependentWorkers, CancellationToken cancellationToken = default);
+    Task<int> BroadcastContractChangeAsync(AgentId captainId, string filePath, IReadOnlyList<string> dependentWorkers, CancellationToken cancellationToken = default);
 }

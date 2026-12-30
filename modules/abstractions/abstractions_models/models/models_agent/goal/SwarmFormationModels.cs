@@ -111,7 +111,7 @@ public sealed class SwarmBeeSnapshot {
 /// <summary>蜂群节点运行记录。</summary>
 public sealed class SwarmBeeRecord {
     /// <summary>节点 ID（同群唯一）。</summary>
-    public string NodeId { get; set; } = string.Empty;
+    public BeeNodeId NodeId { get; set; } = BeeNodeId.Empty;
     /// <summary>节点目标。</summary>
     public string Objective { get; set; } = string.Empty;
     /// <summary>节点验证方式。</summary>
@@ -209,7 +209,7 @@ public sealed class SwarmEvent {
     /// <summary>批次号。</summary>
     public int? Batch { get; init; }
     /// <summary>节点 ID（节点级事件）。</summary>
-    public string? NodeId { get; init; }
+    public BeeNodeId? NodeId { get; init; }
     /// <summary>摘要文本。</summary>
     public string Summary { get; init; } = string.Empty;
     /// <summary>回抛报告（终态事件附）。</summary>
@@ -275,7 +275,7 @@ public sealed class SwarmVerificationDelivery {
     /// <summary>所属蜂群。</summary>
     public SwarmId SwarmId { get; init; }
     /// <summary>目标节点 ID（空表示投给所有运行中的验证蜂）。</summary>
-    public string? NodeId { get; init; }
+    public BeeNodeId? NodeId { get; init; }
     /// <summary>主代理输出的编译/测试文本。</summary>
     public string Output { get; init; } = string.Empty;
     /// <summary>编译/测试是否通过。</summary>
@@ -315,7 +315,7 @@ public sealed class SwarmRuntimeContext {
     /// <summary>所属蜂群。</summary>
     public SwarmId SwarmId { get; init; }
     /// <summary>节点 ID。</summary>
-    public string NodeId { get; init; } = string.Empty;
+    public BeeNodeId NodeId { get; init; } = BeeNodeId.Empty;
     /// <summary>批次号。</summary>
     public int Batch { get; init; }
     /// <summary>执行器变体。</summary>

@@ -12,7 +12,7 @@ public sealed class SwarmToolHandlersTests {
             SwarmContext = bee
                 ? new SwarmRuntimeContext {
                     SwarmId = SwarmId.From("swarm_B1_1_test"),
-                    NodeId = "n1",
+                    NodeId = BeeNodeId.From("n1"),
                     Batch = 1,
                     Variant = "code",
                     Boundaries = new SwarmBoundaries { AllowedPaths = ["src/**"] }
@@ -247,8 +247,8 @@ public sealed class SwarmToolHandlersTests {
             Spec = new AtomicTaskSpec { ScopeItems = ["scope"], AcceptanceItems = ["acc"] },
             ChangedFiles = ["src/a.cs"],
             Nodes = [
-                new SwarmBeeRecord { NodeId = "impl", Status = SwarmBeeState.Completed, Variant = "code", Attempt = 1, AgentId = AgentId.From("agent-1"), ChangedFiles = ["src/a.cs"] },
-                new SwarmBeeRecord { NodeId = "old", Status = SwarmBeeState.Replaced, Variant = "code", Attempt = 1 }
+                new SwarmBeeRecord { NodeId = BeeNodeId.From("impl"), Status = SwarmBeeState.Completed, Variant = "code", Attempt = 1, AgentId = AgentId.From("agent-1"), ChangedFiles = ["src/a.cs"] },
+                new SwarmBeeRecord { NodeId = BeeNodeId.From("old"), Status = SwarmBeeState.Replaced, Variant = "code", Attempt = 1 }
             ]
         };
         service.Setup(s => s.ListAsync(TestSession, It.IsAny<CancellationToken>()))
@@ -281,10 +281,10 @@ public sealed class SwarmToolHandlersTests {
     [Fact]
     public async Task WaitSwarmAsync_PassesBeeFilterToService_FormatsEvents() {
         var service = new Mock<ISwarmService>();
-        string? capturedBee = null;
+        BeeNodeId? capturedBee = null;
         IReadOnlyList<SwarmId>? capturedFilter = null;
-        service.Setup(s => s.WaitAsync(TestSession, It.IsAny<IReadOnlyList<SwarmId>?>(), 5000, It.IsAny<CancellationToken>(), It.IsAny<string?>()))
-            .Callback<SessionId, IReadOnlyList<SwarmId>?, int, CancellationToken, string?>((_, ids, _, _, bee) => {
+        service.Setup(s => s.WaitAsync(TestSession, It.IsAny<IReadOnlyList<SwarmId>?>(), 5000, It.IsAny<CancellationToken>(), It.IsAny<BeeNodeId?>()))
+            .Callback<SessionId, IReadOnlyList<SwarmId>?, int, CancellationToken, BeeNodeId?>((_, ids, _, _, bee) => {
                 capturedFilter = ids;
                 capturedBee = bee;
             })
@@ -294,7 +294,7 @@ public sealed class SwarmToolHandlersTests {
                     Sequence = 3,
                     Kind = SwarmEventKinds.BeeCompleted,
                     SwarmId = SwarmId.From("swarm_B3_1_wait"),
-                    NodeId = "impl",
+                    NodeId = BeeNodeId.From("impl"),
                     Summary = "bee done"
                 }]
             });
@@ -307,7 +307,7 @@ public sealed class SwarmToolHandlersTests {
         Assert.Contains("pending=true events=1", result.GetTextContent());
         Assert.Contains("seq=3", result.GetTextContent());
         Assert.Contains("node=impl", result.GetTextContent());
-        Assert.Equal("impl", capturedBee);
+        Assert.Equal("impl", capturedBee?.Value);
         Assert.NotNull(capturedFilter);
         Assert.Equal("swarm_B3_1_wait", capturedFilter[0].Value);
     }

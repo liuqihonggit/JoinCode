@@ -12,7 +12,7 @@ public interface IHotFileWatchdog {
     /// <param name="changerId">修改者 ID</param>
     /// <param name="alert">告警信息（需要告警时非 null）</param>
     /// <returns>true=需要告警；false=无需告警</returns>
-    bool TryGetChange(string filePath, string changerId, [NotNullWhen(true)] out HotFileAlert? alert);
+    bool TryGetChange(string filePath, WorkerId changerId, [NotNullWhen(true)] out HotFileAlert? alert);
 
     /// <summary>
     /// 批量检查文件变更

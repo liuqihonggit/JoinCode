@@ -69,7 +69,7 @@ public sealed partial class QueryEngine {
 
         var candidates = ReadReviewNodeCandidates(toolCall.Arguments);
         var hasBoundaryWrite = HasBoundaryWritePaths(toolCall.Arguments);
-        var dispatch = workflow.ValidateAndAcceptDispatch(swarmId, candidates, hasBoundaryWrite);
+        var dispatch = workflow.ValidateAndAcceptDispatch(SwarmId.From(swarmId), candidates, hasBoundaryWrite);
         if (!dispatch.Accepted) {
             _logger?.LogWarning("[ReviewFlow] dispatch rejected swarm={SwarmId} reason={Reason}", swarmId, dispatch.Reason);
             return AppendReviewNote(toolResult, $"【审核工作流】审核鱼群被拒：{dispatch.Reason}");
@@ -85,12 +85,12 @@ public sealed partial class QueryEngine {
     private ToolResult HandleReviewSwarmDelete(ToolCallRequest toolCall, ToolResult toolResult, ReviewWorkflowSession workflow) {
         if (workflow.PendingSwarmId is not { } pending
             || !TryReadString(toolCall.Arguments, "swarm_id", out var deletedId)
-            || !string.Equals(deletedId, pending, StringComparison.Ordinal)
+            || !string.Equals(deletedId, pending.Value, StringComparison.Ordinal)
             || !toolResult.GetTextContent().Contains("deleted=true", StringComparison.OrdinalIgnoreCase))
             return toolResult;
         workflow.Stop();
-        _logger?.LogInformation("[ReviewFlow] mode={Mode} phase=Stopped reason=swarm-deleted swarm={SwarmId}", workflow.ModeToken, pending);
-        return AppendReviewNote(toolResult, $"【审核工作流】审核鱼群 {pending} 已删除，工作流终止（Stopped）；不再派新鱼群。");
+        _logger?.LogInformation("[ReviewFlow] mode={Mode} phase=Stopped reason=swarm-deleted swarm={SwarmId}", workflow.ModeToken, pending.Value);
+        return AppendReviewNote(toolResult, $"【审核工作流】审核鱼群 {pending.Value} 已删除，工作流终止（Stopped）；不再派新鱼群。");
     }
 
     private void HandleSingleFallback(ToolCallRequest toolCall, ReviewWorkflowSession workflow) {
@@ -112,16 +112,17 @@ public sealed partial class QueryEngine {
         if (workflow.PendingSwarmId is not { } pending || workflow.IsStopped)
             return;
         var service = _serviceProvider?.GetService<ISwarmService>();
-        if (service is null || !SwarmId.TryParse(pending, out var swarmId))
+        if (service is null)
             return;
+        var swarmId = pending;
 
         var record = await service.GetAsync(swarmId, cancellationToken).ConfigureAwait(false);
         if (record is null)
             return;
         var snapshots = record.Nodes
-            .Select(n => new ReviewSwarmNodeSnapshot(n.NodeId, n.ReplacedFrom, n.Attempt, MapBeeStatus(n.Status)))
+            .Select(n => new ReviewSwarmNodeSnapshot(n.NodeId.Value, n.ReplacedFrom, n.Attempt, MapBeeStatus(n.Status)))
             .ToList();
-        if (!workflow.ObserveSwarmNodes(pending, snapshots))
+        if (!workflow.ObserveSwarmNodes(swarmId, snapshots))
             return;
         _logger?.LogInformation("[ReviewFlow] mode={Mode} phase={Phase} fish={Fish}",
             workflow.ModeToken, workflow.Phase, DescribeFishRuns(workflow));

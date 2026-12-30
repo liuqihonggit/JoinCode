@@ -47,7 +47,7 @@ public sealed partial class PermissionSyncRequest {
     /// <summary>
     /// 协调器智能体标识
     /// </summary>
-    public required string CoordinatorId { get; init; }
+    public required AgentId CoordinatorId { get; init; }
     /// <summary>
     /// 权限模式
     /// </summary>
@@ -189,7 +189,7 @@ public sealed partial class SwarmPermissionBridge : ServiceEntity, ISwarmPermiss
         var changes = BuildChanges(previousState, newState);
 
         var message = new CoordinatorAgentMessage {
-            FromAgentId = AgentId.From(request.CoordinatorId),
+            FromAgentId = request.CoordinatorId,
             ToAgentId = agentId,
             MessageType = "permission_sync",
             Content = $"Permission sync: mode={request.Mode}"

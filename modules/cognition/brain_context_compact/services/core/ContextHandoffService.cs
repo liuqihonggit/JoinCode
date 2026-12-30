@@ -11,7 +11,7 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
     private readonly IChatService? _chatService;
     private readonly ContextHandoffLedger _ledger;
     private readonly ContextHandoffOptions _options;
-    private readonly string _runId;
+    private readonly CompactRunId _runId;
     private readonly ILogger<ContextHandoffService>? _logger;
 
     /// <inheritdoc />
@@ -41,7 +41,7 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
         _windowSwitcher = windowSwitcher;
         _archiveIndexer = archiveIndexer;
         _chatService = chatService;
-        _runId = $"{DateTime.UtcNow:yyyyMMddHHmmss}-{Environment.ProcessId}";
+        _runId = CompactRunId.From($"{DateTime.UtcNow:yyyyMMddHHmmss}-{Environment.ProcessId}");
         _ledger = new ContextHandoffLedger(fileSystem);
         _logger = logger;
     }
@@ -54,7 +54,7 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
 
         var stateMachine = new ContextHandoffStateMachine();
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var handoffId = Guid.NewGuid().ToString("N")[..12];
+        var handoffId = HandoffId.From(Guid.NewGuid().ToString("N")[..12]);
 
         var mode = JccContextHandoffMode.Mode;
         if (mode == ContextHandoffMode.Legacy) {
@@ -75,7 +75,7 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
     private async Task<ContextHandoffOutcome> ExecuteShadowAsync(
         ContextHandoffRequest request,
         ContextHandoffStateMachine stateMachine,
-        string handoffId,
+        HandoffId handoffId,
         System.Diagnostics.Stopwatch sw,
         CancellationToken cancellationToken) {
         var checkpoint = await _checkpointWriter.WriteAsync(request, cancellationToken).ConfigureAwait(false);
@@ -89,7 +89,7 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
 
         sw.Stop();
         await AppendLedgerAsync(
-            request, checkpoint.CheckpointTokens, checkpoint.FieldsComplete, string.Empty,
+            request, checkpoint.CheckpointTokens, checkpoint.FieldsComplete, ArchiveId.Empty,
             checkpoint.Success ? "shadow_recorded" : "shadow_failed",
             checkpoint.FailureReason ?? string.Empty, sw.ElapsedMilliseconds, cancellationToken).ConfigureAwait(false);
 
@@ -115,7 +115,7 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
     private async Task<ContextHandoffOutcome> ExecuteHandoffAsync(
         ContextHandoffRequest request,
         ContextHandoffStateMachine stateMachine,
-        string handoffId,
+        HandoffId handoffId,
         System.Diagnostics.Stopwatch sw,
         CancellationToken cancellationToken) {
         stateMachine.TryTransitionTo(ContextHandoffState.HandoffWriting);
@@ -136,7 +136,7 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
         }
 
         var archiveId = await TryArchiveAsync(request, plan, checkpoint.Document, cancellationToken).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(archiveId)) {
+        if ((archiveId ?? default).IsEmpty) {
             return await FallbackAsync(stateMachine, request, handoffId, sw, checkpoint,
                 "archive_failed", cancellationToken).ConfigureAwait(false);
         }
@@ -145,10 +145,10 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
             return await FallbackAsync(stateMachine, request, handoffId, sw, checkpoint,
                 $"switch_failed: {switchError}", cancellationToken).ConfigureAwait(false);
         }
-        return await CompleteHandoffAsync(stateMachine, request, handoffId, sw, checkpoint, archiveId, plan, cancellationToken).ConfigureAwait(false);
+        return await CompleteHandoffAsync(stateMachine, request, handoffId, sw, checkpoint, archiveId.GetValueOrDefault(), plan, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<string?> TryArchiveAsync(
+    private async Task<ArchiveId?> TryArchiveAsync(
         ContextHandoffRequest request,
         ContextHandoffWindowPlan plan,
         string handoffDocument,
@@ -180,10 +180,10 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
     private async Task<ContextHandoffOutcome> CompleteHandoffAsync(
         ContextHandoffStateMachine stateMachine,
         ContextHandoffRequest request,
-        string handoffId,
+        HandoffId handoffId,
         System.Diagnostics.Stopwatch sw,
         ContextHandoffCheckpointResult checkpoint,
-        string archiveId,
+        ArchiveId archiveId,
         ContextHandoffWindowPlan plan,
         CancellationToken cancellationToken) {
         stateMachine.TryTransitionTo(ContextHandoffState.WindowSwitched);
@@ -218,7 +218,7 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
     private async Task<ContextHandoffOutcome> FallbackAsync(
         ContextHandoffStateMachine stateMachine,
         ContextHandoffRequest request,
-        string handoffId,
+        HandoffId handoffId,
         System.Diagnostics.Stopwatch sw,
         ContextHandoffCheckpointResult checkpoint,
         string reason,
@@ -229,7 +229,7 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
         }
         sw.Stop();
         await AppendLedgerAsync(
-            request, checkpoint.CheckpointTokens, checkpoint.FieldsComplete, string.Empty,
+            request, checkpoint.CheckpointTokens, checkpoint.FieldsComplete, ArchiveId.Empty,
             "fallback_legacy", reason, sw.ElapsedMilliseconds, cancellationToken).ConfigureAwait(false);
         Diag.WriteLine(
             $"[CTX-HANDOFF] fallback_legacy handoffId={handoffId} fields={checkpoint.FieldsComplete}/{ContextHandoffCheckpointResult.FieldsTotal} " +
@@ -249,7 +249,7 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
         ContextHandoffRequest request,
         int checkpointTokens,
         int fieldsComplete,
-        string archiveId,
+        ArchiveId archiveId,
         string switchResult,
         string fallbackReason,
         long elapsedMs,
@@ -257,7 +257,7 @@ public sealed partial class ContextHandoffService : ServiceEntity, IContextHando
         _ledger.AppendAsync(new ContextHandoffLedgerEntry {
             RunId = _runId,
             Arm = ArmOf(JccContextHandoffMode.Mode),
-            SessionId = request.SessionId.Value,
+            SessionId = request.SessionId,
             Mode = ModeWire(JccContextHandoffMode.Mode),
             TriggerTokens = request.TriggerTokens,
             CheckpointTokens = checkpointTokens,

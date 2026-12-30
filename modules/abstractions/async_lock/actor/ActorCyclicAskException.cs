@@ -10,17 +10,17 @@ namespace Core.Utils;
 /// </remarks>
 public sealed class ActorCyclicAskException : InvalidOperationException {
     /// <summary>调用方 Actor ID</summary>
-    public string CallerActorId { get; }
+    public ActorId CallerActorId { get; }
 
     /// <summary>目标 Actor ID</summary>
-    public string TargetActorId { get; }
+    public ActorId TargetActorId { get; }
 
     /// <summary>
     /// 构造循环 Ask 异常
     /// </summary>
     /// <param name="callerActorId">调用方 Actor ID</param>
     /// <param name="targetActorId">目标 Actor ID</param>
-    public ActorCyclicAskException(string callerActorId, string targetActorId)
+    public ActorCyclicAskException(ActorId callerActorId, ActorId targetActorId)
         : base($"循环 Ask 检测: Actor {callerActorId} 等 {targetActorId} 回复,同时 {targetActorId} 等 {callerActorId} 回复 → 等待图环 → 死锁。" +
                "修复:其中一方改用 Tell(TrySend,不等回复),或重构调用链消除循环依赖。") {
         CallerActorId = callerActorId;

@@ -423,7 +423,7 @@ public sealed class CliEventConsumer : IResettableEventConsumer {
     }
 
     /// <summary>引导完成 — NDJSON 模式输出 SdkElicitationCompleteMessage</summary>
-    public void OnElicitationComplete(string mcpServerName, string elicitationId) {
+    public void OnElicitationComplete(string mcpServerName, ElicitationId elicitationId) {
         if (_agentMode) {
             EnsureSystemInit();
             WriteSdkJson(Cli.Output.SdkElicitationCompleteMessage.Create(_session.SessionId, mcpServerName, elicitationId));

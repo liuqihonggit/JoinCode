@@ -150,7 +150,7 @@ public sealed partial class ForkSpawnMiddleware : ServiceEntity, IForkMiddleware
     private void RegisterHotSpotIntegration(IAgent agent) {
         // 热点集成 — 注册文件写入监听器 + 设置契约变更通知队列
         if (_hotSpotIntegration is null || agent is not AgentBase agentBase) return;
-        var captainId = _subAgentContextAccessor.Current?.AgentId.Value ?? "main";
+        var captainId = AgentId.From(_subAgentContextAccessor.Current?.AgentId.Value ?? "main");
         _hotSpotIntegration.EnsureListenersRegistered(captainId);
         agentBase.Ports.ContractChangeNotifications = _hotSpotIntegration.GetOrCreateNotificationQueue(AgentId.From(agent.ObjectId.UniqueId));
         agentBase.Ports.DeferredMailService = _deferredMailService;

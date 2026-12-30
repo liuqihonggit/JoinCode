@@ -15,7 +15,7 @@ public sealed class ContractChangeBroadcasterTests
     [Fact]
     public async Task Broadcast_HotFileChange_ShouldNotifyAllDependentWorkers()
     {
-        var sent = await _sut.BroadcastContractChangeAsync("captain", "src/Abstractions/IFoo.cs", ["w1", "w2", "w3"]);
+        var sent = await _sut.BroadcastContractChangeAsync(AgentId.From("captain"), "src/Abstractions/IFoo.cs", ["w1", "w2", "w3"]);
 
         sent.Should().Be(3);
         _mailbox.SentMessages.Should().HaveCount(3);
@@ -25,7 +25,7 @@ public sealed class ContractChangeBroadcasterTests
     [Fact]
     public async Task Broadcast_NormalFileChange_ShouldNotNotify()
     {
-        var sent = await _sut.BroadcastContractChangeAsync("captain", "src/utils/helper.cs", ["w1", "w2"]);
+        var sent = await _sut.BroadcastContractChangeAsync(AgentId.From("captain"), "src/utils/helper.cs", ["w1", "w2"]);
 
         sent.Should().Be(0, "非热文件不广播");
         _mailbox.SentMessages.Should().BeEmpty();
@@ -34,7 +34,7 @@ public sealed class ContractChangeBroadcasterTests
     [Fact]
     public async Task Broadcast_EmptyWorkerList_ShouldNotNotify()
     {
-        var sent = await _sut.BroadcastContractChangeAsync("captain", "src/Abstractions/IFoo.cs", []);
+        var sent = await _sut.BroadcastContractChangeAsync(AgentId.From("captain"), "src/Abstractions/IFoo.cs", []);
 
         sent.Should().Be(0);
         _mailbox.SentMessages.Should().BeEmpty();
@@ -43,7 +43,7 @@ public sealed class ContractChangeBroadcasterTests
     [Fact]
     public async Task Broadcast_DuplicateWorkers_ShouldDeduplicate()
     {
-        var sent = await _sut.BroadcastContractChangeAsync("captain", "src/Abstractions/IFoo.cs", ["w1", "w1", "w2", "w2"]);
+        var sent = await _sut.BroadcastContractChangeAsync(AgentId.From("captain"), "src/Abstractions/IFoo.cs", ["w1", "w1", "w2", "w2"]);
 
         sent.Should().Be(2, "重复Worker去重");
         _mailbox.SentMessages.Should().HaveCount(2);
@@ -52,7 +52,7 @@ public sealed class ContractChangeBroadcasterTests
     [Fact]
     public async Task Broadcast_MessageContent_ShouldContainFilePathAndCaptain()
     {
-        await _sut.BroadcastContractChangeAsync("captain", "src/Abstractions/IFoo.cs", ["w1"]);
+        await _sut.BroadcastContractChangeAsync(AgentId.From("captain"), "src/Abstractions/IFoo.cs", ["w1"]);
 
         var msg = _mailbox.SentMessages[0];
         msg.FromAgentId.Should().Be(AgentId.From("captain"));
@@ -66,7 +66,7 @@ public sealed class ContractChangeBroadcasterTests
     [Fact]
     public async Task Broadcast_NullCaptainId_ShouldThrow()
     {
-        var act = () => _sut.BroadcastContractChangeAsync("", "src/Abstractions/IFoo.cs", ["w1"]);
+        var act = () => _sut.BroadcastContractChangeAsync(AgentId.From(""), "src/Abstractions/IFoo.cs", ["w1"]);
         await act.Should().ThrowAsync<ArgumentException>();
     }
 }

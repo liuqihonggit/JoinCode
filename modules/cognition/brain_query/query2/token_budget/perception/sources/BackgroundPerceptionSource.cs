@@ -67,7 +67,7 @@ public sealed class BackgroundPerceptionSource : IPerceptionSource {
             Text = $"后台有 {running.Count} 项在跑，可主动查看或等候。",
             Recommendation = PerceptionCatalog.Default.BuildRecommendation(
                 PerceptionRuleIds.BackgroundTasksActive,
-                $"rec-bg-active-{signature}",
+                RecommendationId.From($"rec-bg-active-{signature}"),
                 BuildActiveBody(running)),
         });
     }
@@ -99,7 +99,7 @@ public sealed class BackgroundPerceptionSource : IPerceptionSource {
         recommendationsEnabled
             ? PerceptionCatalog.Default.BuildRecommendation(
                 PerceptionRuleIds.BackgroundTaskLost,
-                $"rec-bg-lost-{StableSignature([lost.Handle])}",
+                RecommendationId.From($"rec-bg-lost-{StableSignature([lost.Handle])}"),
                 $"后台任务失联：{lost.Subject}（{lost.Handle}），{lost.Detail}。先主动查看状态与输出，再决定重启或继续。")
             : null;
 
@@ -122,7 +122,7 @@ public sealed class BackgroundPerceptionSource : IPerceptionSource {
 
     /// <summary>把后台摘要句柄投影为统一感知句柄。</summary>
     private static PerceptionHandle ToHandle(RunningHandle handle) => new() {
-        HandleId = handle.Handle,
+        HandleId = HandleId.From(handle.Handle),
         Kind = PerceptionSourceKind.Background,
         Subject = handle.Subject,
         ElapsedText = handle.ElapsedText,

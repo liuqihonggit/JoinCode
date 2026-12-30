@@ -23,11 +23,11 @@ public sealed partial class PeerSession {
 
     /// <summary>本地节点 ID</summary>
     [JsonPropertyName("localPeerId")]
-    public required string LocalPeerId { get; init; }
+    public required PeerId LocalPeerId { get; init; }
 
     /// <summary>远程节点 ID</summary>
     [JsonPropertyName("remotePeerId")]
-    public required string RemotePeerId { get; init; }
+    public required PeerId RemotePeerId { get; init; }
 
     /// <summary>会话状态</summary>
     [JsonPropertyName("status")]
@@ -82,11 +82,11 @@ public sealed partial class PeerSessionManager : ServiceEntity {
     /// <param name="ct">取消令牌</param>
     /// <returns>创建的对等会话</returns>
     public async Task<PeerSession> CreatePeerSessionAsync(
-        string localPeerId,
-        string remotePeerId,
+        PeerId localPeerId,
+        PeerId remotePeerId,
         CancellationToken ct = default) {
-        ArgumentNullException.ThrowIfNull(localPeerId);
-        ArgumentNullException.ThrowIfNull(remotePeerId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(localPeerId.Value);
+        ArgumentException.ThrowIfNullOrWhiteSpace(remotePeerId.Value);
 
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _asyncDisposed) != 0, this);
 
@@ -269,7 +269,7 @@ public sealed partial class PeerMessageEventArgs : EventArgs {
 /// 对等节点路由表 - 管理节点 ID 到端点的映射
 /// </summary>
 public sealed partial class PeerSessionRouter {
-    private volatile ImmutableHamT<string, string> _routes = ImmutableHamT<string, string>.Empty.WithComparers(StringComparer.Ordinal);
+    private volatile ImmutableHamT<PeerId, string> _routes = ImmutableHamT<PeerId, string>.Empty;
 
     /// <summary>当前路由数量</summary>
     public int RouteCount => _routes.Count;
@@ -279,8 +279,8 @@ public sealed partial class PeerSessionRouter {
     /// </summary>
     /// <param name="peerId">对等节点 ID</param>
     /// <param name="endpoint">端点地址</param>
-    public void RegisterRoute(string peerId, string endpoint) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(peerId);
+    public void RegisterRoute(PeerId peerId, string endpoint) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(peerId.Value);
         ArgumentException.ThrowIfNullOrWhiteSpace(endpoint);
         while (true) {
             var current = _routes;
@@ -293,7 +293,7 @@ public sealed partial class PeerSessionRouter {
     /// 注销节点路由
     /// </summary>
     /// <param name="peerId">对等节点 ID</param>
-    public void UnregisterRoute(string peerId) {
+    public void UnregisterRoute(PeerId peerId) {
         while (true) {
             var current = _routes;
             var updated = current.Remove(peerId);
@@ -306,7 +306,7 @@ public sealed partial class PeerSessionRouter {
     /// </summary>
     /// <param name="peerId">对等节点 ID</param>
     /// <returns>端点地址，不存在则返回 null</returns>
-    public string? GetRoute(string peerId) {
+    public string? GetRoute(PeerId peerId) {
         _routes.TryGetValue(peerId, out var endpoint);
         return endpoint;
     }
@@ -316,13 +316,13 @@ public sealed partial class PeerSessionRouter {
     /// </summary>
     /// <param name="peerId">对等节点 ID</param>
     /// <returns>存在返回 true，否则 false</returns>
-    public bool HasRoute(string peerId) => _routes.ContainsKey(peerId);
+    public bool HasRoute(PeerId peerId) => _routes.ContainsKey(peerId);
 
     /// <summary>
     /// 获取所有对等节点 ID 的快照拷贝
     /// </summary>
     /// <returns>节点 ID 数组快照</returns>
-    public string[] GetAllPeerIds() => _routes.Keys.ToArray();
+    public PeerId[] GetAllPeerIds() => _routes.Keys.ToArray();
 
     /// <summary>
     /// 清除所有路由
@@ -330,7 +330,7 @@ public sealed partial class PeerSessionRouter {
     public void Clear() {
         while (true) {
             var current = _routes;
-            if (Interlocked.CompareExchange(ref _routes, ImmutableHamT<string, string>.Empty.WithComparers(StringComparer.Ordinal), current) == current) break;
+            if (Interlocked.CompareExchange(ref _routes, ImmutableHamT<PeerId, string>.Empty, current) == current) break;
         }
     }
 }

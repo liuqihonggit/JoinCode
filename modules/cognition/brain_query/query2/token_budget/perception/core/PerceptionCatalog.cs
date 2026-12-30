@@ -73,13 +73,13 @@ internal sealed class PerceptionCatalog {
 
     /// <summary>把规则声明投影为带目录选项的推荐（唯一映射路径）。</summary>
     public PerceptionRecommendation BuildRecommendation(
-        string ruleId, string recommendationId, string body,
-        string? experimentId = null, string? experimentVariant = null) {
+        string ruleId, RecommendationId recommendationId, string body,
+        ExperimentId? experimentId = null, string? experimentVariant = null) {
         var rule = GetRule(ruleId);
         var optionMap = Options.ToDictionary(option => option.Id, StringComparer.Ordinal);
         var options = rule.Options
             .Select(id => optionMap.TryGetValue(id, out var option)
-                ? new PerceptionOption(option.Id, option.Label, option.Description, option.Risk)
+                ? new PerceptionOption(OptionId.From(option.Id), option.Label, option.Description, option.Risk)
                 : throw new InvalidOperationException($"[PERCEPTION-CATALOG] 规则 {rule.Id} 引用了未登记选项 {id}"))
             .ToArray();
         return new PerceptionRecommendation {
@@ -89,7 +89,7 @@ internal sealed class PerceptionCatalog {
             Title = rule.Title,
             Body = string.IsNullOrWhiteSpace(body) ? rule.Description : body,
             Options = options,
-            DefaultOptionId = rule.DefaultOption,
+            DefaultOptionId = OptionId.From(rule.DefaultOption),
             AllowIgnore = rule.AllowIgnore,
             RequireDecision = rule.RequireDecision,
             ExperimentId = experimentId,

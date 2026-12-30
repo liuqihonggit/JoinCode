@@ -24,7 +24,7 @@ public sealed partial class SwarmService {
         if (record.State != SwarmLifecycleState.Running) return Task.CompletedTask;
         var byId = record.Nodes
             .Where(n => n.Status != SwarmBeeState.Replaced)
-            .GroupBy(n => n.NodeId, StringComparer.Ordinal)
+            .GroupBy(n => n.NodeId.Value, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
         var ready = record.Nodes
             .Where(n => n.Status == SwarmBeeState.Pending && n.DependsOn.All(dep =>
@@ -43,12 +43,12 @@ public sealed partial class SwarmService {
         _spawnTasks.Add(SpawnBeeInBackgroundAsync(record.SwarmId, node.NodeId, node.Attempt, options));
     }
 
-    private async Task SpawnBeeInBackgroundAsync(SwarmId swarmId, string nodeId, int attempt, AgentSpawnOptions options) {
-        string? agentId = null;
+    private async Task SpawnBeeInBackgroundAsync(SwarmId swarmId, BeeNodeId nodeId, int attempt, AgentSpawnOptions options) {
+        AgentId? agentId = null;
         string? error = null;
         try {
             var info = await _agentService.SpawnAgentAsync(options, _disposeCts.Token).ConfigureAwait(false);
-            agentId = info.Id;
+            agentId = AgentId.From(info.Id);
         } catch (OperationCanceledException) when (_disposeCts.IsCancellationRequested) {
             return;
         } catch (Exception ex) {
@@ -68,22 +68,21 @@ public sealed partial class SwarmService {
         var ct = _disposeCts.Token;
         var record = await GetOrLoadRecordAsync(c.SwarmId, ct).ConfigureAwait(false);
         var node = record?.Nodes.FirstOrDefault(n =>
-            n.Attempt == c.Attempt && string.Equals(n.NodeId, c.NodeId, StringComparison.Ordinal));
+            n.Attempt == c.Attempt && string.Equals(n.NodeId.Value, c.NodeId.Value, StringComparison.Ordinal));
         if (record is null || node is null || node.Status != SwarmBeeState.Running) {
-            if (!string.IsNullOrWhiteSpace(c.AgentId)) {
-                var orphan = AgentId.From(c.AgentId);
+            if (c.AgentId is { } orphan && !orphan.IsEmpty) {
                 await TryStopAgentAsync(orphan, ct).ConfigureAwait(false);
                 await CleanupWorktreeAsync(orphan, ct).ConfigureAwait(false);
             }
             return null;
         }
-        if (string.IsNullOrWhiteSpace(c.AgentId)) {
+        if (c.AgentId is not { } beeAgentId || beeAgentId.IsEmpty) {
             await FailNodeAsync(record, node, $"spawn_failed: {c.Error ?? "子代理启动返回空标识"}", ct).ConfigureAwait(false);
             return null;
         }
-        var agentId = AgentId.From(c.AgentId);
+        var agentId = beeAgentId;
         node.AgentId = agentId;
-        _routes[agentId] = new BeeRoute(record.SwarmId, node.NodeId);
+        _routes[agentId] = new BeeRoute(record.SwarmId, node.NodeId.Value);
         _trackTasks[agentId] = TrackBeeAsync(agentId);
         await PersistRecordAsync(record, ct).ConfigureAwait(false);
         _logger?.LogInformation("[SWARM:BEE] 启动蜜蜂 swarm={SwarmId} node={NodeId} agent={AgentId} variant={Variant}",
@@ -140,7 +139,7 @@ public sealed partial class SwarmService {
         return PromptResourceLoader.Default.RenderBlock("continuation", "swarm_node_prompt", new Dictionary<string, string> {
             ["swarm_id"] = record.SwarmId.Value,
             ["batch"] = record.Batch.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ["node_id"] = node.NodeId,
+            ["node_id"] = node.NodeId.Value,
             ["variant"] = node.Variant,
             ["objective"] = node.Objective,
             ["verification"] = string.IsNullOrWhiteSpace(node.Verification)
@@ -178,7 +177,7 @@ public sealed partial class SwarmService {
                 ? summary
                 : $"替换自节点 {node.ReplacedFrom}\n{summary}";
         }
-        var previous = record.Nodes.FirstOrDefault(n => string.Equals(n.NodeId, node.ReplacedFrom, StringComparison.Ordinal));
+        var previous = record.Nodes.FirstOrDefault(n => string.Equals(n.NodeId.Value, node.ReplacedFrom, StringComparison.Ordinal));
         if (previous is null) {
             return $"替换自 {node.ReplacedFrom}（前次节点记录不可用）";
         }
@@ -221,7 +220,7 @@ public sealed partial class SwarmService {
         if (!_routes.Remove(c.AgentId, out var route)) return null;
         _trackTasks.Remove(c.AgentId);
         var record = await GetOrLoadRecordAsync(route.SwarmId, _disposeCts.Token).ConfigureAwait(false);
-        var node = record?.Nodes.FirstOrDefault(n => string.Equals(n.NodeId, route.NodeId, StringComparison.Ordinal));
+        var node = record?.Nodes.FirstOrDefault(n => string.Equals(n.NodeId.Value, route.NodeId, StringComparison.Ordinal));
         if (record is null || node is null) return null;
         if (node.AgentId != c.AgentId || node.Status is not (SwarmBeeState.Running or SwarmBeeState.Stalled)) return null;
         await ApplyNodeCompletionAsync(record, node, c, _disposeCts.Token).ConfigureAwait(false);
@@ -404,7 +403,7 @@ public sealed partial class SwarmService {
     private void MarkUnreachablePendingNodes(SwarmRecord record) {
         var byId = record.Nodes
             .Where(n => n.Status != SwarmBeeState.Replaced)
-            .GroupBy(n => n.NodeId, StringComparer.Ordinal)
+            .GroupBy(n => n.NodeId.Value, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
         bool changed;
         do {
@@ -420,7 +419,7 @@ public sealed partial class SwarmService {
                     }
                     if (depNode.Status is SwarmBeeState.Pending or SwarmBeeState.Running or SwarmBeeState.Stalled or SwarmBeeState.Completed)
                         continue;
-                    blockingNode = depNode.NodeId;
+                    blockingNode = depNode.NodeId.Value;
                     blockingStatus = depNode.Status;
                     break;
                 }

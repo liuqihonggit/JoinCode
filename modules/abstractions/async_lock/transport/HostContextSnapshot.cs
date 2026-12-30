@@ -9,7 +9,7 @@ public sealed record HostContextSnapshot {
     public required DateTimeOffset Timestamp { get; init; }
 
     /// <summary>主机进程标识。</summary>
-    public required string HostProcessId { get; init; }
+    public required ProcessId HostProcessId { get; init; }
 
     /// <summary>路由表 — AgentId → ProcessId 映射。</summary>
     public required IReadOnlyDictionary<string, string> RoutingTable { get; init; }

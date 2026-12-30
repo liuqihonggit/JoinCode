@@ -8,7 +8,7 @@ namespace Infrastructure.HotSpot;
 public sealed class IntentReportFileWriteListener : IFileWriteListener {
     private readonly IIntentCollector _intentCollector;
     private readonly IHotFileDetector _hotFileDetector;
-    private readonly string _captainId;
+    private readonly AgentId _captainId;
     private readonly ILogger<IntentReportFileWriteListener>? _logger;
 
     /// <summary>
@@ -21,11 +21,11 @@ public sealed class IntentReportFileWriteListener : IFileWriteListener {
     public IntentReportFileWriteListener(
         IIntentCollector intentCollector,
         IHotFileDetector hotFileDetector,
-        string captainId,
+        AgentId captainId,
         ILogger<IntentReportFileWriteListener>? logger = null) {
         _intentCollector = intentCollector ?? throw new ArgumentNullException(nameof(intentCollector));
         _hotFileDetector = hotFileDetector ?? throw new ArgumentNullException(nameof(hotFileDetector));
-        _captainId = captainId ?? throw new ArgumentNullException(nameof(captainId));
+        _captainId = captainId;
         _logger = logger;
     }
 
@@ -37,7 +37,7 @@ public sealed class IntentReportFileWriteListener : IFileWriteListener {
         ArgumentNullException.ThrowIfNull(e);
 
         var isHotFile = _hotFileDetector.IsHotFile(e.FilePath);
-        var isFromCaptain = string.Equals(e.AgentId.Value, _captainId, StringComparison.OrdinalIgnoreCase);
+        var isFromCaptain = string.Equals(e.AgentId.Value, _captainId.Value, StringComparison.OrdinalIgnoreCase);
         var intent = isHotFile ? ModifyIntent.ContractChange : ModifyIntent.InternalChange;
         var workerId = isFromCaptain ? WorkerId.From("captain") : WorkerId.From(e.AgentId.Value);
 

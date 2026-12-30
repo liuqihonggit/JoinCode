@@ -406,7 +406,7 @@ public sealed class TodoServiceTests {
         var createdAt = new DateTime(2026, 1, 1);
         var updatedAt = new DateTime(2026, 1, 2);
 
-        var todo = TodoService.BuildTodoItem("t1", input, TodoPriorityEnumConstants.High, null, createdAt, updatedAt);
+        var todo = TodoService.BuildTodoItem(TodoId.From("t1"), input, TodoPriorityEnumConstants.High, null, createdAt, updatedAt);
 
         todo.Id.Should().Be("t1");
         todo.Content.Should().Be("task content");
@@ -425,7 +425,7 @@ public sealed class TodoServiceTests {
         var createdAt = new DateTime(2026, 1, 1);
         var updatedAt = new DateTime(2026, 1, 2);
 
-        var todo = TodoService.BuildTodoItem("t1", input, TodoPriorityEnumConstants.Medium, existing, createdAt, updatedAt);
+        var todo = TodoService.BuildTodoItem(TodoId.From("t1"), input, TodoPriorityEnumConstants.Medium, existing, createdAt, updatedAt);
 
         // existing 存在时,保留 existing.CreatedAt,忽略传入的 createdAt
         todo.CreatedAt.Should().Be(new DateTime(2025, 12, 1));
@@ -441,7 +441,7 @@ public sealed class TodoServiceTests {
             Id: "t1", Content: "c", Status: TodoStatusEnumConstants.Pending, ActiveForm: "a",
             DependsOn: deps, OwnedFiles: files);
 
-        var todo = TodoService.BuildTodoItem("t1", input, TodoPriorityEnumConstants.Medium, null, DateTime.UtcNow, DateTime.UtcNow);
+        var todo = TodoService.BuildTodoItem(TodoId.From("t1"), input, TodoPriorityEnumConstants.Medium, null, DateTime.UtcNow, DateTime.UtcNow);
 
         todo.DependsOn.Should().BeEquivalentTo(deps);
         todo.OwnedFiles.Should().BeEquivalentTo(files);
@@ -451,7 +451,7 @@ public sealed class TodoServiceTests {
     public void BuildTodoItem_PreservesParentId() {
         var input = new TodoItemInput(Id: "t1", Content: "c", Status: TodoStatusEnumConstants.Pending, ParentId: "parent-1", ActiveForm: "a");
 
-        var todo = TodoService.BuildTodoItem("t1", input, TodoPriorityEnumConstants.Medium, null, DateTime.UtcNow, DateTime.UtcNow);
+        var todo = TodoService.BuildTodoItem(TodoId.From("t1"), input, TodoPriorityEnumConstants.Medium, null, DateTime.UtcNow, DateTime.UtcNow);
 
         todo.ParentId.Should().Be("parent-1");
     }
@@ -462,8 +462,8 @@ public sealed class TodoServiceTests {
         var createdAt = new DateTime(2026, 1, 1);
         var updatedAt = new DateTime(2026, 1, 2);
 
-        var t1 = TodoService.BuildTodoItem("t1", input, TodoPriorityEnumConstants.Medium, null, createdAt, updatedAt);
-        var t2 = TodoService.BuildTodoItem("t1", input, TodoPriorityEnumConstants.Medium, null, createdAt, updatedAt);
+        var t1 = TodoService.BuildTodoItem(TodoId.From("t1"), input, TodoPriorityEnumConstants.Medium, null, createdAt, updatedAt);
+        var t2 = TodoService.BuildTodoItem(TodoId.From("t1"), input, TodoPriorityEnumConstants.Medium, null, createdAt, updatedAt);
 
         t1.Should().Be(t2);
     }
@@ -476,7 +476,7 @@ public sealed class TodoServiceTests {
         var createdAt = new DateTime(2026, 1, 10);
         var updatedAt = new DateTime(2026, 1, 5);
 
-        var todo = TodoService.BuildTodoItem("t1", input, TodoPriorityEnumConstants.Medium, null, createdAt, updatedAt);
+        var todo = TodoService.BuildTodoItem(TodoId.From("t1"), input, TodoPriorityEnumConstants.Medium, null, createdAt, updatedAt);
 
         todo.CreatedAt.Should().Be(createdAt);
         todo.UpdatedAt.Should().Be(createdAt);
@@ -488,7 +488,7 @@ public sealed class TodoServiceTests {
         var createdAt = new DateTime(2026, 1, 10);
         var updatedAt = createdAt;
 
-        var todo = TodoService.BuildTodoItem("t1", input, TodoPriorityEnumConstants.Medium, null, createdAt, updatedAt);
+        var todo = TodoService.BuildTodoItem(TodoId.From("t1"), input, TodoPriorityEnumConstants.Medium, null, createdAt, updatedAt);
 
         todo.CreatedAt.Should().Be(createdAt);
         todo.UpdatedAt.Should().Be(updatedAt);
@@ -500,7 +500,7 @@ public sealed class TodoServiceTests {
         var createdAt = new DateTime(2026, 1, 5);
         var updatedAt = new DateTime(2026, 1, 10);
 
-        var todo = TodoService.BuildTodoItem("t1", input, TodoPriorityEnumConstants.Medium, null, createdAt, updatedAt);
+        var todo = TodoService.BuildTodoItem(TodoId.From("t1"), input, TodoPriorityEnumConstants.Medium, null, createdAt, updatedAt);
 
         todo.CreatedAt.Should().Be(createdAt);
         todo.UpdatedAt.Should().Be(updatedAt);
@@ -514,7 +514,7 @@ public sealed class TodoServiceTests {
         var createdAt = new DateTime(2026, 1, 1);
         var updatedAt = new DateTime(2025, 11, 1);
 
-        var todo = TodoService.BuildTodoItem("t1", input, TodoPriorityEnumConstants.Medium, existing, createdAt, updatedAt);
+        var todo = TodoService.BuildTodoItem(TodoId.From("t1"), input, TodoPriorityEnumConstants.Medium, existing, createdAt, updatedAt);
 
         todo.CreatedAt.Should().Be(new DateTime(2025, 12, 1));
         todo.UpdatedAt.Should().Be(new DateTime(2025, 12, 1));

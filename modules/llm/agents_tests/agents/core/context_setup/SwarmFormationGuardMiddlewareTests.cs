@@ -11,7 +11,7 @@ public sealed class SwarmFormationGuardMiddlewareTests {
 
     private static SwarmRuntimeContext BeeContext(string variant = "code") => new() {
         SwarmId = JoinCode.Abstractions.Ids.SwarmId.From("swarm_B1_1_test"),
-        NodeId = "n1",
+        NodeId = BeeNodeId.From("n1"),
         Batch = 1,
         Variant = variant,
         Boundaries = new SwarmBoundaries { AllowedPaths = ["src/**"] }

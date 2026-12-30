@@ -31,16 +31,16 @@ public sealed class PerceptionSession : IPerceptionRuntime {
     private readonly HashSet<string> _deliveredMustDeliver = new(StringComparer.Ordinal);
     private readonly HashSet<string> _unavailableRendered = new(StringComparer.Ordinal);
     private readonly List<PerceptionEvent> _pendingMustDeliver = [];
-    private readonly Dictionary<string, RecommendationState> _recommendations = new(StringComparer.Ordinal);
-    private readonly List<string> _recommendationOrder = [];
-    private readonly Dictionary<string, ExecutionTracker> _executions = new(StringComparer.Ordinal);
+    private readonly Dictionary<RecommendationId, RecommendationState> _recommendations = new();
+    private readonly List<RecommendationId> _recommendationOrder = [];
+    private readonly Dictionary<RecommendationId, ExecutionTracker> _executions = new();
     private readonly Dictionary<string, string> _lastEvaluations = new(StringComparer.Ordinal);
     private readonly HashSet<string> _sourceEvaluatedRules = new(StringComparer.Ordinal);
     private readonly HashSet<string> _experimentLogged = new(StringComparer.Ordinal);
     private int _evaluationSeq;
     private readonly bool _backgroundAlreadyInjected;
     private readonly Func<string, bool>? _markerPresent;
-    private string? _activeExecutionRecommendationId;
+    private RecommendationId? _activeExecutionRecommendationId;
     private bool _flushedForEnd;
     private bool _recommendationsFinalized;
 
@@ -346,7 +346,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
                 RuleVersion = experiment.Version,
                 Status = "assigned",
                 ReasonCode = "session-hash",
-                ExperimentId = experiment.Id,
+                ExperimentId = ExperimentId.From(experiment.Id),
                 Variant = variant.Id,
                 Detail = $"weight={variant.Weight}",
             });
@@ -369,7 +369,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
                 Type = PerceptionLedgerWire.EventType(PerceptionLedgerEventType.Evaluation),
                 SessionId = _sessionId,
                 QueryId = _queryId,
-                EvaluationId = $"eval:{evaluation.RuleId}:{++_evaluationSeq}",
+                EvaluationId = EvaluationId.From($"eval:{evaluation.RuleId}:{++_evaluationSeq}"),
                 RuleId = evaluation.RuleId,
                 RuleVersion = evaluation.RuleVersion,
                 SubjectKey = evaluation.SubjectKey,
@@ -391,7 +391,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
                 Type = PerceptionLedgerWire.EventType(PerceptionLedgerEventType.Evaluation),
                 SessionId = _sessionId,
                 QueryId = _queryId,
-                EvaluationId = $"eval:{rec.RecommendationId}",
+                EvaluationId = EvaluationId.From($"eval:{rec.RecommendationId}"),
                 RecommendationId = rec.RecommendationId,
                 RuleId = rec.RuleId,
                 RuleVersion = rec.RuleVersion,
@@ -399,7 +399,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
                 Status = "met",
                 ReasonCode = "recommendation-emitted",
                 Eligible = true,
-                ExperimentId = rec.ExperimentId ?? string.Empty,
+                ExperimentId = rec.ExperimentId ?? ExperimentId.Empty,
                 Variant = rec.ExperimentVariant ?? string.Empty,
                 Detail = $"severity={evt.Severity}",
             });
@@ -420,11 +420,11 @@ public sealed class PerceptionSession : IPerceptionRuntime {
             Status = "delivered",
             ReasonCode = "rendered",
             Delivered = true,
-            ExperimentId = rec.ExperimentId ?? string.Empty,
+            ExperimentId = rec.ExperimentId ?? ExperimentId.Empty,
             Variant = rec.ExperimentVariant ?? string.Empty,
-            Detail = string.Join(",", rec.Options.Select(static option => option.OptionId)),
+            Detail = string.Join(",", rec.Options.Select(static option => option.OptionId.Value)),
         });
-        if (!string.IsNullOrEmpty(rec.ExperimentId)) {
+        if (rec.ExperimentId is { IsEmpty: false }) {
             AppendLedger(new PerceptionLedgerEntry {
                 Type = PerceptionLedgerWire.EventType(PerceptionLedgerEventType.Exposure),
                 SessionId = _sessionId,
@@ -435,7 +435,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
                 Status = "exposed",
                 ReasonCode = "rendered",
                 Delivered = true,
-                ExperimentId = rec.ExperimentId,
+                ExperimentId = rec.ExperimentId ?? ExperimentId.Empty,
                 Variant = rec.ExperimentVariant ?? string.Empty,
             });
         }
@@ -443,17 +443,17 @@ public sealed class PerceptionSession : IPerceptionRuntime {
 
     private void HandleParsedDecision(ParsedPerceptionDecision parsed) {
         if (!parsed.WellFormed) {
-            AppendDecisionLedger(parsed.RecommendationId, PerceptionDecisionKind.Invalid, string.Empty,
+            AppendDecisionLedger(parsed.RecommendationId, PerceptionDecisionKind.Invalid, OptionId.Empty,
                 parsed.Choice, parsed.Error, parsed.RawLine);
             return;
         }
         if (!_recommendations.TryGetValue(parsed.RecommendationId, out var state)) {
-            AppendDecisionLedger(parsed.RecommendationId, PerceptionDecisionKind.Invalid, string.Empty,
+            AppendDecisionLedger(parsed.RecommendationId, PerceptionDecisionKind.Invalid, OptionId.Empty,
                 parsed.Choice, "unknown-recommendation", parsed.RawLine);
             return;
         }
         if (state.Decision is not null) {
-            AppendDecisionLedger(parsed.RecommendationId, PerceptionDecisionKind.Invalid, string.Empty,
+            AppendDecisionLedger(parsed.RecommendationId, PerceptionDecisionKind.Invalid, OptionId.Empty,
                 parsed.Choice, "duplicate-decision", parsed.RawLine);
             return;
         }
@@ -461,7 +461,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
         var rec = state.Recommendation;
         var choice = parsed.Choice.Trim();
         PerceptionDecisionKind kind;
-        var optionId = string.Empty;
+        var optionId = OptionId.Empty;
         var reason = string.Empty;
         if (choice.Equals("ignore", StringComparison.OrdinalIgnoreCase)
             || choice.Equals("ignored", StringComparison.OrdinalIgnoreCase)) {
@@ -475,7 +475,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
             kind = PerceptionDecisionKind.Declined;
         } else {
             var option = rec.Options.FirstOrDefault(item =>
-                string.Equals(item.OptionId, choice, StringComparison.OrdinalIgnoreCase));
+                string.Equals(item.OptionId.Value, choice, StringComparison.OrdinalIgnoreCase));
             if (option is null) {
                 kind = PerceptionDecisionKind.Invalid;
                 reason = "invalid-option";
@@ -486,7 +486,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
         }
 
         if (kind == PerceptionDecisionKind.Invalid) {
-            AppendDecisionLedger(parsed.RecommendationId, kind, string.Empty, parsed.Choice, reason, parsed.RawLine);
+            AppendDecisionLedger(parsed.RecommendationId, kind, OptionId.Empty, parsed.Choice, reason, parsed.RawLine);
             return;
         }
 
@@ -503,7 +503,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
     }
 
     private void AppendDecisionLedger(
-        string recommendationId, PerceptionDecisionKind kind, string optionId, string rawChoice, string reasonCode, string detail) {
+        RecommendationId recommendationId, PerceptionDecisionKind kind, OptionId optionId, string rawChoice, string reasonCode, string detail) {
         var state = _recommendations.GetValueOrDefault(recommendationId);
         AppendLedger(new PerceptionLedgerEntry {
             Type = PerceptionLedgerWire.EventType(PerceptionLedgerEventType.Decision),
@@ -516,7 +516,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
             ReasonCode = reasonCode,
             OptionId = optionId,
             RawChoice = Clip(rawChoice, 120),
-            ExperimentId = state?.Recommendation.ExperimentId ?? string.Empty,
+            ExperimentId = state?.Recommendation.ExperimentId ?? ExperimentId.Empty,
             Variant = state?.Recommendation.ExperimentVariant ?? string.Empty,
             Detail = Clip(detail, 160),
         });
@@ -530,7 +530,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
             var rec = state.Recommendation;
             if (state.Decision is null) {
                 state.Decision = PerceptionDecisionKind.NoDecision;
-                AppendDecisionLedger(recId, PerceptionDecisionKind.NoDecision, string.Empty, string.Empty,
+                AppendDecisionLedger(recId, PerceptionDecisionKind.NoDecision, OptionId.Empty, string.Empty,
                     rec.RequireDecision ? "model-did-not-decide" : "decision-not-required", "finalize");
             }
             if (!state.Delivered) {
@@ -544,10 +544,10 @@ public sealed class PerceptionSession : IPerceptionRuntime {
                     Status = "suppressed",
                     ReasonCode = "not-rendered",
                     Delivered = false,
-                    ExperimentId = rec.ExperimentId ?? string.Empty,
+                    ExperimentId = rec.ExperimentId ?? ExperimentId.Empty,
                     Variant = rec.ExperimentVariant ?? string.Empty,
                 });
-                if (!string.IsNullOrEmpty(rec.ExperimentId)) {
+                if (rec.ExperimentId is { IsEmpty: false }) {
                     AppendLedger(new PerceptionLedgerEntry {
                         Type = PerceptionLedgerWire.EventType(PerceptionLedgerEventType.Exposure),
                         SessionId = _sessionId,
@@ -558,7 +558,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
                         Status = "suppressed",
                         ReasonCode = "not-rendered",
                         Delivered = false,
-                        ExperimentId = rec.ExperimentId,
+                        ExperimentId = rec.ExperimentId ?? ExperimentId.Empty,
                         Variant = rec.ExperimentVariant ?? string.Empty,
                     });
                 }
@@ -568,7 +568,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
         }
     }
 
-    private void FinalizeExecution(string recId, RecommendationState state, PerceptionRecommendation rec) {
+    private void FinalizeExecution(RecommendationId recId, RecommendationState state, PerceptionRecommendation rec) {
         if (state.Decision == PerceptionDecisionKind.Chosen) {
             _executions.TryGetValue(recId, out var tracker);
             var calls = tracker?.TotalCalls ?? 0;
@@ -588,7 +588,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
                 Status = status,
                 ReasonCode = calls == 0 ? "not-observed" : failures > 0 ? "tool-failed" : "observed",
                 OptionId = state.OptionId,
-                ExperimentId = rec.ExperimentId ?? string.Empty,
+                ExperimentId = rec.ExperimentId ?? ExperimentId.Empty,
                 Variant = rec.ExperimentVariant ?? string.Empty,
                 Detail = detail,
             });
@@ -605,7 +605,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
             Status = "not-executed",
             ReasonCode = PerceptionLedgerWire.DecisionStatus(state.Decision ?? PerceptionDecisionKind.NoDecision),
             OptionId = state.OptionId,
-            ExperimentId = rec.ExperimentId ?? string.Empty,
+            ExperimentId = rec.ExperimentId ?? ExperimentId.Empty,
             Variant = rec.ExperimentVariant ?? string.Empty,
         });
     }
@@ -680,7 +680,7 @@ public sealed class PerceptionSession : IPerceptionRuntime {
         public PerceptionDecisionKind? Decision { get; set; }
 
         /// <summary>选中的选项 ID。</summary>
-        public string OptionId { get; set; } = string.Empty;
+        public OptionId OptionId { get; set; } = OptionId.Empty;
 
         /// <summary>模型原始选择文本。</summary>
         public string RawChoice { get; set; } = string.Empty;

@@ -27,12 +27,12 @@ public interface IReasoningEngine {
     /// <summary>
     /// 添加证据
     /// </summary>
-    void AddEvidence(EvidenceRecord evidence, string claimId);
+    void AddEvidence(EvidenceRecord evidence, ClaimId claimId);
 
     /// <summary>
     /// 添加反驳证据
     /// </summary>
-    void AddCounterEvidence(EvidenceRecord evidence, string claimId);
+    void AddCounterEvidence(EvidenceRecord evidence, ClaimId claimId);
 
     /// <summary>
     /// 执行三权分立对抗流程
@@ -57,7 +57,7 @@ public interface IReasoningEngine {
     /// <summary>
     /// 证据失效传播 — 降级指定节点，沿 DAG 反向传播到下游
     /// </summary>
-    void PropagateEvidenceFailure(string evidenceId);
+    void PropagateEvidenceFailure(EvidenceId evidenceId);
 
     /// <summary>
     /// 增量重算 — 只重算受影响的子图
@@ -72,7 +72,7 @@ public interface IReasoningEngine {
     /// <summary>
     /// 展开指定角色的指定片段（渐进式披露）
     /// </summary>
-    ObservationFragment? ExpandFragment(AgentRole role, string fragmentId, string triggerCondition);
+    ObservationFragment? ExpandFragment(AgentRole role, FragmentId fragmentId, string triggerCondition);
 
     /// <summary>
     /// 设置证据URL验证器

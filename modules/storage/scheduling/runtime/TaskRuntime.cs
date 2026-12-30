@@ -55,7 +55,7 @@ public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposab
             foreach (var depId in input.Dependencies) {
                 if (!_dag.Nodes.ContainsKey(depId))
                     _dag.AddNode(new DagNode<string> { Id = depId, Payload = depId });
-                _dag.AddEdge(new DagEdge { FromId = depId, ToId = taskId, Label = "DEPENDS_ON" });
+                _dag.AddEdge(new DagEdge { FromId = DagNodeId.From(depId), ToId = DagNodeId.From(taskId), Label = "DEPENDS_ON" });
             }
         } else {
             _dag.AddNode(new DagNode<string> { Id = taskId, Payload = taskId });
@@ -152,7 +152,7 @@ public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposab
             return OperationResult<RuntimeTask?>.Fail(L.T(StringKey.DepTaskNotExist, dependsOnTaskId));
         }
 
-        if (await _dag.WouldCreateCycleAsync(dependsOnTaskId.Value, taskId.Value, cancellationToken).ConfigureAwait(false)) {
+        if (await _dag.WouldCreateCycleAsync(DagNodeId.From(dependsOnTaskId.Value), DagNodeId.From(taskId.Value), cancellationToken).ConfigureAwait(false)) {
             return OperationResult<RuntimeTask?>.Fail(L.T(StringKey.CircularDependencyRejected));
         }
 
@@ -161,7 +161,7 @@ public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposab
         if (!_dag.Nodes.ContainsKey(dependsOnTaskId.Value))
             await _dag.AddNodeAsync(new DagNode<string> { Id = dependsOnTaskId.Value, Payload = dependsOnTaskId.Value }, cancellationToken).ConfigureAwait(false);
 
-        var edgeResult = await _dag.AddEdgeAsync(new DagEdge { FromId = dependsOnTaskId.Value, ToId = taskId.Value, Label = "DEPENDS_ON" }, cancellationToken).ConfigureAwait(false);
+        var edgeResult = await _dag.AddEdgeAsync(new DagEdge { FromId = DagNodeId.From(dependsOnTaskId.Value), ToId = DagNodeId.From(taskId.Value), Label = "DEPENDS_ON" }, cancellationToken).ConfigureAwait(false);
         if (!edgeResult.Success) {
             return OperationResult<RuntimeTask?>.Fail(L.T(StringKey.DependencyAlreadyExists));
         }
@@ -177,11 +177,11 @@ public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposab
 
     /// <inheritdoc/>
     public async Task<OperationResult<RuntimeTask?>> RemoveDependencyAsync(TaskId taskId, TaskId dependsOnTaskId, CancellationToken cancellationToken = default) {
-        if (!_dag.TryGetEdge(dependsOnTaskId.Value, taskId.Value, out var edgeToRemove)) {
+        if (!_dag.TryGetEdge(DagNodeId.From(dependsOnTaskId.Value), DagNodeId.From(taskId.Value), out var edgeToRemove)) {
             return OperationResult<RuntimeTask?>.Fail(L.T(StringKey.DepNotExist, dependsOnTaskId));
         }
 
-        var result = await _dag.RemoveEdgeAsync(edgeToRemove.Id, cancellationToken).ConfigureAwait(false);
+        var result = await _dag.RemoveEdgeAsync(DagEdgeId.From(edgeToRemove.Id), cancellationToken).ConfigureAwait(false);
         if (!result.Success) {
             return OperationResult<RuntimeTask?>.Fail(result.ErrorMessage ?? "Failed to remove edge");
         }
@@ -339,7 +339,7 @@ public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposab
                 foreach (var depId in task.Dependencies) {
                     if (!_dag.Nodes.ContainsKey(depId))
                         _dag.AddNode(new DagNode<string> { Id = depId, Payload = depId });
-                    _dag.TryAddEdge(new DagEdge { FromId = depId, ToId = task.Id, Label = "DEPENDS_ON" });
+                    _dag.TryAddEdge(new DagEdge { FromId = DagNodeId.From(depId), ToId = DagNodeId.From(task.Id), Label = "DEPENDS_ON" });
                 }
             } else {
                 _dag.AddNode(new DagNode<string> { Id = task.Id, Payload = task.Id });
@@ -410,7 +410,7 @@ public sealed partial class TaskRuntime : ServiceEntity, ITaskRuntime, IDisposab
     /// <param name="ct">取消令牌</param>
     /// <returns>监控会话 ID</returns>
     /// <exception cref="InvalidOperationException">未注册 MonitorMcpTaskExecutor 时抛出</exception>
-    public Task<string> StartMcpMonitoringAsync(McpMonitorConfig config, CancellationToken ct = default) {
+    public Task<MonitorId> StartMcpMonitoringAsync(McpMonitorConfig config, CancellationToken ct = default) {
         if (_deps.MonitorMcpTaskExecutor == null)
             throw new InvalidOperationException("[SCH002] MonitorMcpTaskExecutor 未注册");
         return _deps.MonitorMcpTaskExecutor.StartMonitoringAsync(config, ct);

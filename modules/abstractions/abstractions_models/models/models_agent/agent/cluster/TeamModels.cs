@@ -116,7 +116,7 @@ public sealed record TeamMessage {
     /// <summary>
     /// 发送者ID
     /// </summary>
-    public required string SenderId { get; init; }
+    public required AgentId SenderId { get; init; }
 
     /// <summary>
     /// 消息内容

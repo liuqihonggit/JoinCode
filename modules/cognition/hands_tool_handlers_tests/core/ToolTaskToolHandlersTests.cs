@@ -254,7 +254,7 @@ public sealed class ToolTaskToolHandlersTests {
         public ToolTaskWatchdogStatus? TryGetStatus(TaskId id) =>
             id == taskId
                 ? new ToolTaskWatchdogStatus(taskId, ToolTaskHealthState.Escalated, "Cancel",
-                    new ToolTaskEscalationTicket($"escalation:{taskId}", taskId,
+                    new ToolTaskEscalationTicket(TicketId.From($"escalation:{taskId}"), taskId,
                         ToolTaskEscalationState.AwaitingConfirmation, null, DateTimeOffset.UnixEpoch),
                     "auto-recovery=skipped")
                 : null;

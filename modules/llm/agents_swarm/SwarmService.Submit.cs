@@ -163,7 +163,7 @@ public sealed partial class SwarmService {
         State = SwarmLifecycleState.Queued,
         Spec = spec,
         Nodes = spec.Nodes.Select(node => new SwarmBeeRecord {
-            NodeId = node.Id,
+            NodeId = BeeNodeId.From(node.Id),
             Objective = node.Objective,
             Verification = node.Verification,
             DependsOn = [.. node.DependsOn],

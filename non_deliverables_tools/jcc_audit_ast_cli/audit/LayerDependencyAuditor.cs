@@ -63,8 +63,8 @@ public static class LayerDependencyAuditor {
 
             // 记录边到 DAG（用于环检测，允许环）
             dag.TryAddEdge(new DagEdge {
-                FromId = fromLayer,
-                ToId = toLayer,
+                FromId = Structura.Dag.DagNodeId.From(fromLayer),
+                ToId = Structura.Dag.DagNodeId.From(toLayer),
                 Label = $"{project.Name}->{refProject.Name}"
             });
         }

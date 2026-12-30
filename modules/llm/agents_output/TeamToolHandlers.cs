@@ -226,7 +226,7 @@ public class TeamToolHandlers {
         [McpToolParameter("Message content")] string content,
         [McpToolParameter("Message type (optional)", Required = false)] string? message_type = null,
         CancellationToken cancellationToken = default) {
-        var command = new TeamSendMessageCommand(TeamId.From(team_id), sender_id, content, message_type);
+        var command = new TeamSendMessageCommand(TeamId.From(team_id), AgentId.From(sender_id), content, message_type);
         var validationError = ValidateCommand(command);
         if (validationError != null) {
             var diag = BuildValidationDiagnostic("team_send_message", validationError);
@@ -262,7 +262,7 @@ public class TeamToolHandlers {
         [McpToolParameter("Message content")] string content,
         [McpToolParameter("Message type (optional)", Required = false)] string? message_type = null,
         CancellationToken cancellationToken = default) {
-        var command = new TeamSendDirectMessageCommand(AgentId.From(target_agent_id), sender_id, content, message_type);
+        var command = new TeamSendDirectMessageCommand(AgentId.From(target_agent_id), AgentId.From(sender_id), content, message_type);
         var validationError = ValidateCommand(command);
         if (validationError != null) {
             var diag = BuildValidationDiagnostic("team_send_direct_message", validationError);
@@ -296,7 +296,7 @@ public class TeamToolHandlers {
         [McpToolParameter("Message content")] string content,
         [McpToolParameter("Message type (optional)", Required = false)] string? message_type = null,
         CancellationToken cancellationToken = default) {
-        var command = new TeamBroadcastMessageCommand(TeamId.From(team_id), sender_id, content, message_type);
+        var command = new TeamBroadcastMessageCommand(TeamId.From(team_id), AgentId.From(sender_id), content, message_type);
         var validationError = ValidateCommand(command);
         if (validationError != null) {
             var diag = BuildValidationDiagnostic("team_broadcast", validationError);
@@ -953,13 +953,13 @@ public class TeamToolHandlers {
             TeamRemoveMemberCommand cmd => cmd.TeamId.IsEmpty ? L.T(StringKey.TeamIdCannotBeEmpty)
                 : string.IsNullOrWhiteSpace(cmd.AgentId.Value) ? L.T(StringKey.AgentIdCannotBeEmpty) : null,
             TeamSendMessageCommand cmd => cmd.TeamId.IsEmpty ? L.T(StringKey.TeamIdCannotBeEmpty)
-                : string.IsNullOrWhiteSpace(cmd.SenderId) ? L.T(StringKey.SenderIdCannotBeEmpty)
+                : cmd.SenderId.IsEmpty ? L.T(StringKey.SenderIdCannotBeEmpty)
                 : string.IsNullOrWhiteSpace(cmd.Content) ? L.T(StringKey.ContentCannotBeEmpty) : null,
             TeamSendDirectMessageCommand cmd => cmd.TargetAgentId.IsEmpty ? L.T(StringKey.TargetAgentIdCannotBeEmpty)
-                : string.IsNullOrWhiteSpace(cmd.SenderId) ? L.T(StringKey.SenderIdCannotBeEmpty)
+                : cmd.SenderId.IsEmpty ? L.T(StringKey.SenderIdCannotBeEmpty)
                 : string.IsNullOrWhiteSpace(cmd.Content) ? L.T(StringKey.ContentCannotBeEmpty) : null,
             TeamBroadcastMessageCommand cmd => cmd.TeamId.IsEmpty ? L.T(StringKey.TeamIdCannotBeEmpty)
-                : string.IsNullOrWhiteSpace(cmd.SenderId) ? L.T(StringKey.SenderIdCannotBeEmpty)
+                : cmd.SenderId.IsEmpty ? L.T(StringKey.SenderIdCannotBeEmpty)
                 : string.IsNullOrWhiteSpace(cmd.Content) ? L.T(StringKey.ContentCannotBeEmpty) : null,
             TeamGetMessagesCommand cmd => cmd.TeamId.IsEmpty ? L.T(StringKey.TeamIdCannotBeEmpty) : null,
             _ => null

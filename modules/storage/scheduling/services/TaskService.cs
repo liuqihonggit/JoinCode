@@ -159,10 +159,10 @@ public sealed partial class TaskService : ServiceEntity, ITaskService, IDisposab
     /// <inheritdoc/>
     public Task<IReadOnlyList<TaskDependency>> GetTaskDependenciesAsync(TaskId taskId, CancellationToken cancellationToken = default) {
         var dependencies = _dag.Edges.Values
-            .Where(e => e.ToId == taskId.Value)
+            .Where(e => e.ToId.Value == taskId.Value)
             .Select(e => new TaskDependency {
                 TaskId = taskId,
-                DependsOnTaskId = TaskId.From(e.FromId),
+                DependsOnTaskId = TaskId.From(e.FromId.Value),
                 DependencyType = ParseDependencyType(e.Label)
             })
             .ToList();
@@ -183,7 +183,7 @@ public sealed partial class TaskService : ServiceEntity, ITaskService, IDisposab
             return OperationResult<TaskItem?>.Fail(L.T(StringKey.DepTaskNotExist, dependsOnTaskId));
         }
 
-        if (await _dag.WouldCreateCycleAsync(dependsOnTaskId.Value, taskId.Value, cancellationToken).ConfigureAwait(false)) {
+        if (await _dag.WouldCreateCycleAsync(DagNodeId.From(dependsOnTaskId.Value), DagNodeId.From(taskId.Value), cancellationToken).ConfigureAwait(false)) {
             return OperationResult<TaskItem?>.Fail(L.T(StringKey.CircularDependencyRejected));
         }
 
@@ -192,12 +192,12 @@ public sealed partial class TaskService : ServiceEntity, ITaskService, IDisposab
         if (!_dag.Nodes.ContainsKey(dependsOnTaskId.Value))
             await _dag.AddNodeAsync(new DagNode<string> { Id = dependsOnTaskId.Value, Payload = dependsOnTaskId.Value }, cancellationToken).ConfigureAwait(false);
 
-        if (_dag.TryGetEdge(dependsOnTaskId.Value, taskId.Value, out var existingEdge)) {
+        if (_dag.TryGetEdge(DagNodeId.From(dependsOnTaskId.Value), DagNodeId.From(taskId.Value), out var existingEdge)) {
             return OperationResult<TaskItem?>.Fail(L.T(StringKey.DependencyAlreadyExists));
         }
 
         var edgeResult = await _dag.AddEdgeAsync(
-            new DagEdge { FromId = dependsOnTaskId.Value, ToId = taskId.Value, Label = dependencyType.ToValue() },
+            new DagEdge { FromId = DagNodeId.From(dependsOnTaskId.Value), ToId = DagNodeId.From(taskId.Value), Label = dependencyType.ToValue() },
             cancellationToken).ConfigureAwait(false);
         if (!edgeResult.Success) {
             return OperationResult<TaskItem?>.Fail(edgeResult.ErrorMessage ?? "Failed to add dependency");
@@ -217,11 +217,11 @@ public sealed partial class TaskService : ServiceEntity, ITaskService, IDisposab
         TaskId taskId,
         TaskId dependsOnTaskId,
         CancellationToken cancellationToken = default) {
-        if (!_dag.TryGetEdge(dependsOnTaskId.Value, taskId.Value, out var edgeToRemove)) {
+        if (!_dag.TryGetEdge(DagNodeId.From(dependsOnTaskId.Value), DagNodeId.From(taskId.Value), out var edgeToRemove)) {
             return OperationResult<TaskItem?>.Fail(L.T(StringKey.DepNotExist, dependsOnTaskId.Value));
         }
 
-        var result = await _dag.RemoveEdgeAsync(edgeToRemove.Id, cancellationToken).ConfigureAwait(false);
+        var result = await _dag.RemoveEdgeAsync(DagEdgeId.From(edgeToRemove.Id), cancellationToken).ConfigureAwait(false);
         if (!result.Success) {
             return OperationResult<TaskItem?>.Fail(result.ErrorMessage ?? "Failed to remove dependency");
         }
@@ -244,10 +244,10 @@ public sealed partial class TaskService : ServiceEntity, ITaskService, IDisposab
         }
 
         var blockingDeps = _dag.Edges.Values
-            .Where(e => e.ToId == taskId.Value && e.Label == TaskDependencyType.Blocks.ToValue());
+            .Where(e => e.ToId.Value == taskId.Value && e.Label == TaskDependencyType.Blocks.ToValue());
 
         foreach (var dep in blockingDeps) {
-            if (_tasks.TryGetValue(TaskId.From(dep.FromId), out var depEntry)) {
+            if (_tasks.TryGetValue(TaskId.From(dep.FromId.Value), out var depEntry)) {
                 if (depEntry.Item.Status != TaskExecutionStatusEnumConstants.Completed) {
                     return Task.FromResult(false);
                 }
@@ -263,8 +263,8 @@ public sealed partial class TaskService : ServiceEntity, ITaskService, IDisposab
         }
 
         var hasBlockingDependencies = _dag.Edges.Values
-            .Where(e => e.ToId == taskId.Value && e.Label == TaskDependencyType.Blocks.ToValue())
-            .Any(e => _tasks.TryGetValue(TaskId.From(e.FromId), out var depEntry) && depEntry.Item.Status != TaskExecutionStatusEnumConstants.Completed);
+            .Where(e => e.ToId.Value == taskId.Value && e.Label == TaskDependencyType.Blocks.ToValue())
+            .Any(e => _tasks.TryGetValue(TaskId.From(e.FromId.Value), out var depEntry) && depEntry.Item.Status != TaskExecutionStatusEnumConstants.Completed);
 
         if (!hasBlockingDependencies && stateMachine.CurrentState == TaskState.WaitingForDependency) {
             stateMachine.TryTransitionTo(TaskState.Pending);

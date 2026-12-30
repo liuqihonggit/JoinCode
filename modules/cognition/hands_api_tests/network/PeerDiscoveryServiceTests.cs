@@ -26,16 +26,16 @@ public sealed class PeerDiscoveryServiceTests {
 
     [Fact]
     public void RemovePeer_RemovesMatchingPeerAndRaisesEvent() {
-        string? removedId = null;
+        PeerId? removedId = null;
         _service.PeerDisconnected += (_, id) => removedId = id;
         _service.AddPeer(new PeerInfo { Id = "peer-1", Name = "Peer 1", ConnectedAt = DateTime.UtcNow });
         _service.AddPeer(new PeerInfo { Id = "peer-2", Name = "Peer 2", ConnectedAt = DateTime.UtcNow });
 
-        _service.RemovePeer("peer-1");
+        _service.RemovePeer(PeerId.From("peer-1"));
 
         _service.GetConnectedPeers().Should().HaveCount(1);
         _service.GetConnectedPeers().First().Id.Should().Be("peer-2");
-        removedId.Should().Be("peer-1");
+        removedId.Should().Be(PeerId.From("peer-1"));
     }
 
     [Fact]

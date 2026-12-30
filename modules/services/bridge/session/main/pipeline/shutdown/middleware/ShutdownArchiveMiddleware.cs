@@ -32,7 +32,7 @@ public sealed partial class ShutdownArchiveMiddleware : ServiceEntity, IShutdown
                 _logger?.LogInformation("BridgeMain: archiving {Count} session(s)", sessionsToArchive.Count);
                 foreach (var kvp in sessionsToArchive) {
                     try {
-                        await ctx.ArchiveSession(kvp.Value, CancellationToken.None).ConfigureAwait(false);
+                        await ctx.ArchiveSession(kvp.Value.Value, CancellationToken.None).ConfigureAwait(false);
                     } catch (Exception ex) {
                         _logger?.LogDebug(ex, "BridgeMain: archive failed for {SessionId} (non-fatal)", kvp.Value);
                     }

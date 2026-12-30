@@ -25,7 +25,7 @@ public class MeshTransportTest {
     [Fact]
     public async Task HostProcessId_EqualsProcessId() {
         await using var transport = new MeshTransport(basePipeName: $"test-mesh-{Guid.NewGuid():N}");
-        transport.HostProcessId.Should().Be(transport.ProcessId.Value);
+        transport.HostProcessId.Should().Be(transport.ProcessId);
     }
 
     [Fact]
@@ -67,10 +67,10 @@ public class MeshTransportTest {
         await transport.StartAsync();
 
         var data = new ReadOnlyMemory<byte>(Encoding.UTF8.GetBytes("loopback-test"));
-        await transport.SendAsync(transport.ProcessId.Value, data);
+        await transport.SendAsync(transport.ProcessId, data);
 
         var frame = await transport.ReceiveAsync().FirstAsync();
-        frame.SourceProcessId.Should().Be(transport.ProcessId.Value);
+        frame.SourceProcessId.Should().Be(transport.ProcessId);
         Encoding.UTF8.GetString(frame.Data.Span).Should().Be("loopback-test");
     }
 
@@ -120,7 +120,7 @@ public class MeshTransportTest {
         await using var transport = new MeshTransport(basePipeName: $"test-mesh-{Guid.NewGuid():N}");
         await transport.StartAsync();
         var data = new ReadOnlyMemory<byte>(Encoding.UTF8.GetBytes("test"));
-        var act = async () => await transport.SendAsync("99999999", data);
+        var act = async () => await transport.SendAsync(ProcessId.From("99999999"), data);
         await act.Should().NotThrowAsync();
     }
 }

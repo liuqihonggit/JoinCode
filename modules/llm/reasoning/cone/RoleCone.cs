@@ -41,8 +41,8 @@ public sealed class RoleCone {
     /// </summary>
     public void AddFragment(ObservationFragment fragment) {
         fragment.LoadOrder = _allFragments.Count + 1;
-        _allFragments[fragment.FragmentId] = fragment;
-        _activeFragmentIds.Add(fragment.FragmentId);
+        _allFragments[fragment.FragmentId.Value] = fragment;
+        _activeFragmentIds.Add(fragment.FragmentId.Value);
 
         if (_activeFragmentIds.Count > MaxVisibleFragments) {
             FoldOldestFragment();
@@ -71,17 +71,17 @@ public sealed class RoleCone {
     /// <param name="triggerCondition">触发条件</param>
     /// <param name="fragment">展开的片段</param>
     /// <returns>片段存在且条件匹配返回 true</returns>
-    public bool TryExpandFragment(string fragmentId, string triggerCondition, [NotNullWhen(true)] out ObservationFragment? fragment) {
+    public bool TryExpandFragment(FragmentId fragmentId, string triggerCondition, [NotNullWhen(true)] out ObservationFragment? fragment) {
         fragment = null;
-        if (!_allFragments.TryGetValue(fragmentId, out var found))
+        if (!_allFragments.TryGetValue(fragmentId.Value, out var found))
             return false;
 
         if (triggerCondition == "*" ||
             string.IsNullOrEmpty(found.ExpandCondition) ||
             found.ExpandCondition.Contains(triggerCondition, StringComparison.OrdinalIgnoreCase)) {
             found.IsExpanded = true;
-            if (!_activeFragmentIds.Contains(fragmentId)) {
-                _activeFragmentIds.Add(fragmentId);
+            if (!_activeFragmentIds.Contains(fragmentId.Value)) {
+                _activeFragmentIds.Add(fragmentId.Value);
             }
             fragment = found;
             return true;

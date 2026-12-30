@@ -44,7 +44,7 @@ public sealed class MemoryPathsTests {
     [Fact]
     public async Task GetProjectMemoryDirectory_WithExplicitId_CombinesBaseProjectsId() {
         await using var sut = CreateSut();
-        var result = sut.GetProjectMemoryDirectory("proj-1");
+        var result = sut.GetProjectMemoryDirectory(ProjectId.From("proj-1"));
         result.Should().Be(Path.Combine(Base, "projects", "proj-1"));
     }
 

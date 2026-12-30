@@ -13,7 +13,7 @@ public sealed record HotFileAlert {
     /// <summary>
     /// 修改者 ID
     /// </summary>
-    public required string ChangerId { get; init; }
+    public required WorkerId ChangerId { get; init; }
 
     /// <summary>
     /// 告警消息

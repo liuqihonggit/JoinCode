@@ -25,7 +25,7 @@ public static class BridgeHandle {
         var compatId = handle is not null
             ? SessionIdCompat.ToCompatSessionId(handle.SessionId.Value)
             : null;
-        _ = _sessionService?.UpdateBridgeSessionIdAsync(compatId);
+        _ = _sessionService?.UpdateBridgeSessionIdAsync(BridgeSessionId.From(compatId));
     }
 
     /// <summary>获取全局桥句柄 — 对齐 TS 端 getReplBridgeHandle</summary>

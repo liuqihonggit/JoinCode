@@ -33,7 +33,7 @@ public sealed record ExploreReferenceResult {
     /// <summary>
     /// 探索 ID
     /// </summary>
-    public string? ExploreId { get; init; }
+    public ExploreId? ExploreId { get; init; }
 
     /// <summary>
     /// 执行时间（毫秒）
@@ -62,7 +62,7 @@ public sealed record ExploreReferenceResult {
         CodeReference resolvedReference,
         IEnumerable<ExploredFile> files,
         string summary,
-        string exploreId,
+        ExploreId exploreId,
         long executionTimeMs,
         TokenUsage tokenUsage)
         => new() {

@@ -5,7 +5,7 @@ public sealed class BayesianEvidenceUpdaterTests {
     public void UpdateBelief_ShouldCreatePosteriorForNewEvidence() {
         var updater = new BayesianEvidenceUpdater();
 
-        var result = updater.UpdateBelief("ev1", 0.8, 0.1);
+        var result = updater.UpdateBelief(EvidenceId.From("ev1"), 0.8, 0.1);
 
         Assert.InRange(result.Mean, 0, 1);
         Assert.True(result.Variance > 0);
@@ -15,7 +15,7 @@ public sealed class BayesianEvidenceUpdaterTests {
     public void UpdateBelief_ShouldShiftMeanTowardsLikelihood() {
         var updater = new BayesianEvidenceUpdater();
 
-        var result = updater.UpdateBelief("ev1", 0.9, 0.1);
+        var result = updater.UpdateBelief(EvidenceId.From("ev1"), 0.9, 0.1);
 
         Assert.True(result.Mean > 0.5);
     }
@@ -24,8 +24,8 @@ public sealed class BayesianEvidenceUpdaterTests {
     public void UpdateBelief_ShouldReduceVarianceWithMultipleUpdates() {
         var updater = new BayesianEvidenceUpdater();
 
-        var r1 = updater.UpdateBelief("ev1", 0.7, 0.1);
-        var r2 = updater.UpdateBelief("ev1", 0.8, 0.1);
+        var r1 = updater.UpdateBelief(EvidenceId.From("ev1"), 0.7, 0.1);
+        var r2 = updater.UpdateBelief(EvidenceId.From("ev1"), 0.8, 0.1);
 
         Assert.True(r2.Variance < r1.Variance);
     }
@@ -33,12 +33,12 @@ public sealed class BayesianEvidenceUpdaterTests {
     [Fact]
     public void PropagateBelief_ShouldAdjustRelatedBeliefs() {
         var updater = new BayesianEvidenceUpdater();
-        updater.UpdateBelief("ev1", 0.9, 0.1);
-        updater.UpdateBelief("ev2", 0.3, 0.1);
+        updater.UpdateBelief(EvidenceId.From("ev1"), 0.9, 0.1);
+        updater.UpdateBelief(EvidenceId.From("ev2"), 0.3, 0.1);
 
-        var before = updater.GetBelief("ev2")!.Mean;
-        updater.PropagateBelief("ev1", 0.5, ["ev2"]);
-        var after = updater.GetBelief("ev2")!.Mean;
+        var before = updater.GetBelief(EvidenceId.From("ev2"))!.Mean;
+        updater.PropagateBelief(EvidenceId.From("ev1"), 0.5, [EvidenceId.From("ev2")]);
+        var after = updater.GetBelief(EvidenceId.From("ev2"))!.Mean;
 
         Assert.NotEqual(before, after);
     }
@@ -46,8 +46,8 @@ public sealed class BayesianEvidenceUpdaterTests {
     [Fact]
     public void GetAverageVariance_ShouldReturnAverage() {
         var updater = new BayesianEvidenceUpdater();
-        updater.UpdateBelief("ev1", 0.7, 0.1);
-        updater.UpdateBelief("ev2", 0.8, 0.1);
+        updater.UpdateBelief(EvidenceId.From("ev1"), 0.7, 0.1);
+        updater.UpdateBelief(EvidenceId.From("ev2"), 0.8, 0.1);
 
         var avg = updater.GetAverageVariance();
 

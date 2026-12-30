@@ -21,7 +21,7 @@ public sealed class Dag<T> {
     /// <summary>
     /// 按端点 (fromId, toId) O(1) 查找边，替代 Edges.Values 线性扫描按 FromId/ToId 过滤
     /// </summary>
-    public bool TryGetEdge(string fromId, string toId, [MaybeNullWhen(false)] out DagEdge edge) => _edgesByEndpoints.TryGetValue(EdgeKey(fromId, toId), out edge);
+    public bool TryGetEdge(DagNodeId fromId, DagNodeId toId, [MaybeNullWhen(false)] out DagEdge edge) => _edgesByEndpoints.TryGetValue(EdgeKey(fromId, toId), out edge);
 
     /// <summary>
     /// 深拷贝快照 — 节点/边集合独立（节点负载引用共享），供 copy-on-write 发布使用。
@@ -54,7 +54,7 @@ public sealed class Dag<T> {
         return clone;
     }
 
-    private static string EdgeKey(string fromId, string toId) => string.Concat(fromId, "\0", toId);
+    private static string EdgeKey(DagNodeId fromId, DagNodeId toId) => string.Concat(fromId.Value, "\0", toId.Value);
 
     /// <summary>
     /// 添加节点
@@ -80,14 +80,14 @@ public sealed class Dag<T> {
     /// </summary>
     public DagResult AddEdge(DagEdge edge) {
         ArgumentNullException.ThrowIfNull(edge);
-        if (string.IsNullOrEmpty(edge.FromId))
+        if (edge.FromId.IsEmpty)
             throw new ArgumentException("边 FromId 不能为 null 或空", nameof(edge));
-        if (string.IsNullOrEmpty(edge.ToId))
+        if (edge.ToId.IsEmpty)
             throw new ArgumentException("边 ToId 不能为 null 或空", nameof(edge));
-        if (!_nodes.ContainsKey(edge.FromId))
-            return DagResult.Fail($"Source node not found: {edge.FromId}");
-        if (!_nodes.ContainsKey(edge.ToId))
-            return DagResult.Fail($"Target node not found: {edge.ToId}");
+        if (!_nodes.ContainsKey(edge.FromId.Value))
+            return DagResult.Fail($"Source node not found: {edge.FromId.Value}");
+        if (!_nodes.ContainsKey(edge.ToId.Value))
+            return DagResult.Fail($"Target node not found: {edge.ToId.Value}");
 
         if (WouldCreateCycle(edge.FromId, edge.ToId))
             return DagResult.Cycle(FindCyclePath(edge.FromId, edge.ToId));
@@ -100,10 +100,10 @@ public sealed class Dag<T> {
     /// 添加边 — 允许产生环（用于环检测场景，如 DI 审计）
     /// </summary>
     public DagResult TryAddEdge(DagEdge edge) {
-        if (!_nodes.ContainsKey(edge.FromId))
-            return DagResult.Fail($"Source node not found: {edge.FromId}");
-        if (!_nodes.ContainsKey(edge.ToId))
-            return DagResult.Fail($"Target node not found: {edge.ToId}");
+        if (!_nodes.ContainsKey(edge.FromId.Value))
+            return DagResult.Fail($"Source node not found: {edge.FromId.Value}");
+        if (!_nodes.ContainsKey(edge.ToId.Value))
+            return DagResult.Fail($"Target node not found: {edge.ToId.Value}");
 
         AddEdgeInternal(edge);
         return DagResult.Ok();
@@ -112,26 +112,24 @@ public sealed class Dag<T> {
     /// <summary>
     /// 判断添加 from→to 边是否会产生环
     /// </summary>
-    public bool WouldCreateCycle(string fromId, string toId) {
-        ArgumentNullException.ThrowIfNull(fromId);
-        ArgumentNullException.ThrowIfNull(toId);
+    public bool WouldCreateCycle(DagNodeId fromId, DagNodeId toId) {
         if (fromId == toId) return true;
-        return GetDescendants(toId).Any(d => d.Id == fromId);
+        return GetDescendants(toId).Any(d => d.Id == fromId.Value);
     }
 
     /// <summary>
     /// 静态工具：判断在给定邻接表中添加 from→to 是否会产生环（无需构建 Dag 实例）
     /// </summary>
-    public static bool WouldCreateCycle(IReadOnlyDictionary<string, IReadOnlyList<string>> adjacency, string fromId, string toId) {
+    public static bool WouldCreateCycle(IReadOnlyDictionary<string, IReadOnlyList<string>> adjacency, DagNodeId fromId, DagNodeId toId) {
         if (fromId == toId) return true;
 
         var visited = new HashSet<string>(StringComparer.Ordinal);
         var queue = new Queue<string>();
-        queue.Enqueue(toId);
+        queue.Enqueue(toId.Value);
 
         while (queue.Count > 0) {
             var current = queue.Dequeue();
-            if (current == fromId) return true;
+            if (current == fromId.Value) return true;
             if (!visited.Add(current)) continue;
 
             if (adjacency.TryGetValue(current, out var targets)) {
@@ -146,24 +144,24 @@ public sealed class Dag<T> {
     /// <summary>
     /// 移除节点 — 同时移除关联边
     /// </summary>
-    public DagResult RemoveNode(string nodeId) {
-        if (!_nodes.TryGetValue(nodeId, out var node))
+    public DagResult RemoveNode(DagNodeId nodeId) {
+        if (!_nodes.TryGetValue(nodeId.Value, out var node))
             return DagResult.Fail($"Node not found: {nodeId}");
 
         var edgeIdsToRemove = node.InEdgeIds.Concat(node.OutEdgeIds).ToList();
         foreach (var edgeId in edgeIdsToRemove) {
-            RemoveEdgeInternal(edgeId);
+            RemoveEdgeInternal(DagEdgeId.From(edgeId));
         }
 
-        _adjacency.Remove(nodeId);
+        _adjacency.Remove(nodeId.Value);
         foreach (var targets in _adjacency.Values)
-            targets.Remove(nodeId);
+            targets.Remove(nodeId.Value);
 
-        _reverseAdjacency.Remove(nodeId);
+        _reverseAdjacency.Remove(nodeId.Value);
         foreach (var sources in _reverseAdjacency.Values)
-            sources.Remove(nodeId);
+            sources.Remove(nodeId.Value);
 
-        _nodes.Remove(nodeId);
+        _nodes.Remove(nodeId.Value);
         _version++;
         return DagResult.Ok();
     }
@@ -171,9 +169,9 @@ public sealed class Dag<T> {
     /// <summary>
     /// 移除边 — 保留节点
     /// </summary>
-    public DagResult RemoveEdge(string edgeId) {
-        if (!_edges.ContainsKey(edgeId))
-            return DagResult.Fail($"Edge not found: {edgeId}");
+    public DagResult RemoveEdge(DagEdgeId edgeId) {
+        if (!_edges.ContainsKey(edgeId.Value))
+            return DagResult.Fail($"Edge not found: {edgeId.Value}");
 
         RemoveEdgeInternal(edgeId);
         _version++;
@@ -194,7 +192,7 @@ public sealed class Dag<T> {
     public IReadOnlyList<IReadOnlyList<DagNode<T>>> TopologicalSortByLevels() {
         var inDegree = _nodes.Keys.ToDictionary(id => id, _ => 0, StringComparer.Ordinal);
         foreach (var edge in _edges.Values) {
-            inDegree[edge.ToId]++;
+            inDegree[edge.ToId.Value]++;
         }
 
         var currentLevel = new List<string>();
@@ -251,11 +249,11 @@ public sealed class Dag<T> {
     /// <summary>
     /// 获取节点的所有上游节点（依赖）
     /// </summary>
-    public IEnumerable<DagNode<T>> GetAncestors(string nodeId) {
+    public IEnumerable<DagNode<T>> GetAncestors(DagNodeId nodeId) {
         var result = new HashSet<string>(StringComparer.Ordinal);
         var queue = new Queue<string>();
 
-        if (_reverseAdjacency.TryGetValue(nodeId, out var parents)) {
+        if (_reverseAdjacency.TryGetValue(nodeId.Value, out var parents)) {
             foreach (var p in parents) {
                 queue.Enqueue(p);
             }
@@ -277,11 +275,11 @@ public sealed class Dag<T> {
     /// <summary>
     /// 获取节点的所有下游节点（受影响者）
     /// </summary>
-    public IEnumerable<DagNode<T>> GetDescendants(string nodeId) {
+    public IEnumerable<DagNode<T>> GetDescendants(DagNodeId nodeId) {
         var result = new HashSet<string>(StringComparer.Ordinal);
         var queue = new Queue<string>();
 
-        if (_adjacency.TryGetValue(nodeId, out var children)) {
+        if (_adjacency.TryGetValue(nodeId.Value, out var children)) {
             foreach (var c in children)
                 queue.Enqueue(c);
         }
@@ -302,10 +300,10 @@ public sealed class Dag<T> {
     /// <summary>
     /// 增量重算 — 从指定节点开始，沿拓扑序重算受影响的子图
     /// </summary>
-    public IEnumerable<DagNode<T>> GetAffectedSubgraph(string changedNodeId) {
+    public IEnumerable<DagNode<T>> GetAffectedSubgraph(DagNodeId changedNodeId) {
         var descendants = GetDescendants(changedNodeId);
         var descendantIds = descendants.Select(d => d.Id).ToHashSet(StringComparer.Ordinal);
-        descendantIds.Add(changedNodeId);
+        descendantIds.Add(changedNodeId.Value);
 
         var subgraphNodes = descendantIds
             .Select(id => _nodes[id])
@@ -314,7 +312,7 @@ public sealed class Dag<T> {
         var inDegree = subgraphNodes.ToDictionary(n => n.Id, _ => 0, StringComparer.Ordinal);
         foreach (var node in subgraphNodes) {
             foreach (var edgeId in node.InEdgeIds) {
-                if (_edges.TryGetValue(edgeId, out var edge) && descendantIds.Contains(edge.FromId))
+                if (_edges.TryGetValue(edgeId, out var edge) && descendantIds.Contains(edge.FromId.Value))
                     inDegree[node.Id]++;
             }
         }
@@ -329,14 +327,14 @@ public sealed class Dag<T> {
     /// <summary>
     /// 查找 from→to 产生的环路径
     /// </summary>
-    private IReadOnlyList<string> FindCyclePath(string fromId, string toId) {
-        var path = new List<string> { fromId };
-        var visited = new HashSet<string>(StringComparer.Ordinal) { fromId };
+    private IReadOnlyList<string> FindCyclePath(DagNodeId fromId, DagNodeId toId) {
+        var path = new List<string> { fromId.Value };
+        var visited = new HashSet<string>(StringComparer.Ordinal) { fromId.Value };
 
-        if (DfsFindPath(toId, fromId, visited, path))
+        if (DfsFindPath(toId.Value, fromId.Value, visited, path))
             return path;
 
-        return [fromId, toId];
+        return [fromId.Value, toId.Value];
     }
 
     private bool DfsFindPath(string current, string target, HashSet<string> visited, List<string> path) {
@@ -411,24 +409,24 @@ public sealed class Dag<T> {
         if (cycleStart >= 0) cycles.Add(path.Skip(cycleStart).ToList());
     }
 
-    private void RemoveEdgeInternal(string edgeId) {
-        if (!_edges.TryGetValue(edgeId, out var edge)) return;
+    private void RemoveEdgeInternal(DagEdgeId edgeId) {
+        if (!_edges.TryGetValue(edgeId.Value, out var edge)) return;
 
-        _nodes[edge.FromId].OutEdgeIds.Remove(edgeId);
-        _nodes[edge.ToId].InEdgeIds.Remove(edgeId);
-        _adjacency[edge.FromId].Remove(edge.ToId);
-        _reverseAdjacency[edge.ToId].Remove(edge.FromId);
+        _nodes[edge.FromId.Value].OutEdgeIds.Remove(edgeId.Value);
+        _nodes[edge.ToId.Value].InEdgeIds.Remove(edgeId.Value);
+        _adjacency[edge.FromId.Value].Remove(edge.ToId.Value);
+        _reverseAdjacency[edge.ToId.Value].Remove(edge.FromId.Value);
         _edgesByEndpoints.Remove(EdgeKey(edge.FromId, edge.ToId));
-        _edges.Remove(edgeId);
+        _edges.Remove(edgeId.Value);
     }
 
     private void AddEdgeInternal(DagEdge edge) {
         _edges[edge.Id] = edge;
         _edgesByEndpoints[EdgeKey(edge.FromId, edge.ToId)] = edge;
-        _nodes[edge.FromId].OutEdgeIds.Add(edge.Id);
-        _nodes[edge.ToId].InEdgeIds.Add(edge.Id);
-        _adjacency[edge.FromId].Add(edge.ToId);
-        _reverseAdjacency[edge.ToId].Add(edge.FromId);
+        _nodes[edge.FromId.Value].OutEdgeIds.Add(edge.Id);
+        _nodes[edge.ToId.Value].InEdgeIds.Add(edge.Id);
+        _adjacency[edge.FromId.Value].Add(edge.ToId.Value);
+        _reverseAdjacency[edge.ToId.Value].Add(edge.FromId.Value);
         _version++;
     }
 }

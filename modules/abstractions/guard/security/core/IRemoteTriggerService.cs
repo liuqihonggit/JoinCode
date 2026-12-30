@@ -11,5 +11,5 @@ public sealed class TriggerResult {
 
 public interface IRemoteTriggerService {
     /// <summary>异步执行远程触发器操作。</summary>
-    Task<TriggerResult> ExecuteAsync(TriggerAction action, string? triggerId = null, string? body = null, CancellationToken ct = default);
+    Task<TriggerResult> ExecuteAsync(TriggerAction action, TriggerId? triggerId = null, string? body = null, CancellationToken ct = default);
 }

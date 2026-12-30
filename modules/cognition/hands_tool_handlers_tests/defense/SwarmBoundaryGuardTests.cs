@@ -25,7 +25,7 @@ public class SwarmBoundaryGuardTests {
             WorktreePath = worktree,
             SwarmContext = new JoinCode.Abstractions.Models.Goal.SwarmRuntimeContext {
                 SwarmId = SwarmId.From("swarm_B1_1_test"),
-                NodeId = "n1",
+                NodeId = BeeNodeId.From("n1"),
                 Batch = 1,
                 Variant = variant,
                 Boundaries = new JoinCode.Abstractions.Models.Goal.SwarmBoundaries {

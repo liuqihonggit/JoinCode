@@ -19,15 +19,15 @@ public class DagBench {
 
         _immutableDag = ImmutableDag<string>.Empty;
         for (var i = 0; i < Size; i++) _immutableDag.AddNode(new ImmutableDagNode<string> { Id = _nodeIds[i], Payload = _nodeIds[i] });
-        for (var i = 0; i < Size - 1; i++) _immutableDag.AddEdge(new DagEdge { FromId = _nodeIds[i], ToId = _nodeIds[i + 1] });
+        for (var i = 0; i < Size - 1; i++) _immutableDag.AddEdge(new DagEdge { FromId = DagNodeId.From(_nodeIds[i]), ToId = DagNodeId.From(_nodeIds[i + 1]) });
 
         _dag = new Dag<string>();
         for (var i = 0; i < Size; i++) _dag.AddNode(new DagNode<string> { Id = _nodeIds[i], Payload = _nodeIds[i] });
-        for (var i = 0; i < Size - 1; i++) _dag.AddEdge(new DagEdge { FromId = _nodeIds[i], ToId = _nodeIds[i + 1] });
+        for (var i = 0; i < Size - 1; i++) _dag.AddEdge(new DagEdge { FromId = DagNodeId.From(_nodeIds[i]), ToId = DagNodeId.From(_nodeIds[i + 1]) });
 
         _concurrentDag = new ConcurrentDag<string>();
         for (var i = 0; i < Size; i++) _concurrentDag.AddNode(new DagNode<string> { Id = _nodeIds[i], Payload = _nodeIds[i] });
-        for (var i = 0; i < Size - 1; i++) _concurrentDag.AddEdge(new DagEdge { FromId = _nodeIds[i], ToId = _nodeIds[i + 1] });
+        for (var i = 0; i < Size - 1; i++) _concurrentDag.AddEdge(new DagEdge { FromId = DagNodeId.From(_nodeIds[i]), ToId = DagNodeId.From(_nodeIds[i + 1]) });
     }
 
     [GlobalCleanup]
@@ -37,21 +37,21 @@ public class DagBench {
     public void Build_ImmutableDag() {
         var dag = ImmutableDag<string>.Empty;
         for (var i = 0; i < Size; i++) dag.AddNode(new ImmutableDagNode<string> { Id = _nodeIds[i], Payload = _nodeIds[i] });
-        for (var i = 0; i < Size - 1; i++) dag.AddEdge(new DagEdge { FromId = _nodeIds[i], ToId = _nodeIds[i + 1] });
+        for (var i = 0; i < Size - 1; i++) dag.AddEdge(new DagEdge { FromId = DagNodeId.From(_nodeIds[i]), ToId = DagNodeId.From(_nodeIds[i + 1]) });
     }
 
     [Benchmark(Description = "Build Dag (Dictionary)")]
     public void Build_Dag() {
         var dag = new Dag<string>();
         for (var i = 0; i < Size; i++) dag.AddNode(new DagNode<string> { Id = _nodeIds[i], Payload = _nodeIds[i] });
-        for (var i = 0; i < Size - 1; i++) dag.AddEdge(new DagEdge { FromId = _nodeIds[i], ToId = _nodeIds[i + 1] });
+        for (var i = 0; i < Size - 1; i++) dag.AddEdge(new DagEdge { FromId = DagNodeId.From(_nodeIds[i]), ToId = DagNodeId.From(_nodeIds[i + 1]) });
     }
 
     [Benchmark(Description = "Build ConcurrentDag (SemaphoreSlim)")]
     public void Build_ConcurrentDag() {
         using var dag = new ConcurrentDag<string>();
         for (var i = 0; i < Size; i++) dag.AddNode(new DagNode<string> { Id = _nodeIds[i], Payload = _nodeIds[i] });
-        for (var i = 0; i < Size - 1; i++) dag.AddEdge(new DagEdge { FromId = _nodeIds[i], ToId = _nodeIds[i + 1] });
+        for (var i = 0; i < Size - 1; i++) dag.AddEdge(new DagEdge { FromId = DagNodeId.From(_nodeIds[i]), ToId = DagNodeId.From(_nodeIds[i + 1]) });
     }
 
     [Benchmark(Description = "TopoSort ImmutableDag")]
@@ -61,8 +61,8 @@ public class DagBench {
     public int TopologicalSort_Dag() => _dag.TopologicalSort().Count;
 
     [Benchmark(Description = "GetDescendants ImmutableDag")]
-    public int GetDescendants_ImmutableDag() => _immutableDag.GetDescendants(_nodeIds[0]).Count();
+    public int GetDescendants_ImmutableDag() => _immutableDag.GetDescendants(DagNodeId.From(_nodeIds[0])).Count();
 
     [Benchmark(Description = "GetDescendants Dag")]
-    public int GetDescendants_Dag() => _dag.GetDescendants(_nodeIds[0]).Count();
+    public int GetDescendants_Dag() => _dag.GetDescendants(DagNodeId.From(_nodeIds[0])).Count();
 }

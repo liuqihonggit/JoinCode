@@ -36,7 +36,7 @@ public sealed partial class WorkSessionTrackMiddleware : ServiceEntity, IHandleW
             WorkId = work.WorkId,
             IngressToken = ctx.SessionIngressToken,
             WorktreePath = ctx.CreatedWorktreePath,
-            CompatId = compatId,
+            CompatId = CompatId.From(compatId),
             IsV2 = ctx.UseCcrV2,
         });
 

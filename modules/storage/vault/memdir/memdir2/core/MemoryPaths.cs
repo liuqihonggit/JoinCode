@@ -19,7 +19,7 @@ public interface IMemoryPaths {
     /// <summary>
     /// 获取项目记忆目录
     /// </summary>
-    string GetProjectMemoryDirectory(string? projectId = null);
+    string GetProjectMemoryDirectory(ProjectId? projectId = null);
 
     /// <summary>
     /// 获取特定类型的记忆目录
@@ -41,7 +41,7 @@ public sealed partial class MemoryPaths : ServiceEntity, IMemoryPaths {
 
     private readonly string _baseDirectory;
     private readonly string? _currentUserId;
-    private readonly string? _currentProjectId;
+    private readonly ProjectId? _currentProjectId;
 
     /// <summary>
     /// 构造记忆路径管理器
@@ -65,8 +65,8 @@ public sealed partial class MemoryPaths : ServiceEntity, IMemoryPaths {
     }
 
     /// <inheritdoc />
-    public string GetProjectMemoryDirectory(string? projectId = null) {
-        var id = projectId ?? _currentProjectId ?? "default";
+    public string GetProjectMemoryDirectory(ProjectId? projectId = null) {
+        var id = (projectId ?? _currentProjectId)?.Value ?? "default";
         return Path.Combine(_baseDirectory, "projects", id);
     }
 
@@ -77,7 +77,7 @@ public sealed partial class MemoryPaths : ServiceEntity, IMemoryPaths {
         return type switch {
             MemoryType.User => GetUserMemoryDirectory(contextId),
             MemoryType.Feedback => Path.Combine(GetUserMemoryDirectory(contextId), "feedback"),
-            MemoryType.Project => GetProjectMemoryDirectory(contextId),
+            MemoryType.Project => GetProjectMemoryDirectory(contextId is null ? null : ProjectId.From(contextId)),
             MemoryType.Reference => Path.Combine(_baseDirectory, "references"),
             _ => Path.Combine(_baseDirectory, typeName)
         };

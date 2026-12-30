@@ -21,7 +21,7 @@ public sealed partial class PlanModeManager {
             await ExitPlanModeAsync(false, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
-        var planId = GeneratePlanId();
+        var planId = PlanId.From(GeneratePlanId());
         var plan = CreatePlanState(planId, description, initialSteps);
         StorePlan(planId, plan);
 
@@ -38,7 +38,7 @@ public sealed partial class PlanModeManager {
         return new PlanOperationResult(true, plan);
     }
 
-    private PlanState CreatePlanState(string planId, string? description, List<PlanStepInput>? initialSteps) {
+    private PlanState CreatePlanState(PlanId planId, string? description, List<PlanStepInput>? initialSteps) {
         var steps = initialSteps?.Select((input, index) => new PlanStep {
             Index = index,
             Description = input.Description,
@@ -67,10 +67,10 @@ public sealed partial class PlanModeManager {
         };
     }
 
-    private void StorePlan(string planId, PlanState plan) {
+    private void StorePlan(PlanId planId, PlanState plan) {
         while (true) {
             var current = _plans;
-            var updated = current.SetItem(planId, plan);
+            var updated = current.SetItem(planId.Value, plan);
             if (Interlocked.CompareExchange(ref _plans, updated, current) == current) break;
         }
         CurrentPlanId = planId;
@@ -98,7 +98,7 @@ public sealed partial class PlanModeManager {
         CancellationToken cancellationToken = default) {
         // 跨进程持久化: 从文件恢复活跃 plan 状态
         await LoadActivePlanStateFromFileAsync(cancellationToken).ConfigureAwait(false);
-        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId, out var plan)) {
+        if (CurrentPlanId == null || !_plans.TryGetValue(CurrentPlanId.GetValueOrDefault().Value, out var plan)) {
             _telemetryService?.RecordCount("plan.exit_called_outside_plan", description: $"{PlanToolNameEnumConstants.ExitPlanMode} called outside plan mode");
             return new PlanOperationResult(false, null, "Not currently in plan mode. Enter plan mode first before exiting.");
         }
@@ -273,7 +273,7 @@ public sealed partial class PlanModeManager {
             return null;
         }
 
-        _plans.TryGetValue(CurrentPlanId, out var plan);
+        _plans.TryGetValue(CurrentPlanId.GetValueOrDefault().Value, out var plan);
         return plan;
     }
 }

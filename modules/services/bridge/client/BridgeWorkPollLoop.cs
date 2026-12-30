@@ -109,7 +109,7 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
             }
 
             _run.EnvironmentId = regResponse.EnvironmentId;
-            _run.EnvironmentSecret = regResponse.BridgeId; // TS 端: environment_secret
+            _run.EnvironmentSecret = regResponse.BridgeId.Value; // TS 端: environment_secret
             _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 环境已注册: {EnvId}", _run.EnvironmentId);
 
             // 2. 启动轮询循环
@@ -519,14 +519,14 @@ public sealed class BridgeWorkPollLoop : ServiceEntity {
 
         try {
             var registration = new BridgeEnvironmentRegistration {
-                BridgeId = Guid.NewGuid().ToString("N"),
+                BridgeId = BridgeId.From(Guid.NewGuid().ToString("N")),
                 MaxSessions = 1
             };
 
             var regResponse = await _deps.ApiClient.RegisterBridgeEnvironmentAsync(registration, ct).ConfigureAwait(false);
             if (regResponse is not null) {
                 _run.EnvironmentId = regResponse.EnvironmentId;
-                _run.EnvironmentSecret = regResponse.BridgeId;
+                _run.EnvironmentSecret = regResponse.BridgeId.Value;
                 _deps.Logger?.LogInformation("[BridgeWorkPollLoop] 环境重注册成功: {EnvId}", _run.EnvironmentId);
             }
         } catch (Exception ex) {

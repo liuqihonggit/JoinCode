@@ -6,7 +6,7 @@ namespace Core.Planning;
 /// </summary>
 public sealed class PersistablePlanState {
     /// <summary>当前活跃计划ID</summary>
-    public string? CurrentPlanId { get; set; }
+    public PlanId? CurrentPlanId { get; set; }
 
     /// <summary>当前会话的 plan slug（用于 plan 文件路径复用）</summary>
     public string? CurrentSessionSlug { get; set; }

@@ -2,7 +2,7 @@ namespace Structura.Tests;
 
 public class ImmutableDagTests {
     private static ImmutableDagNode<string> Node(string id) => new() { Id = id, Payload = id };
-    private static DagEdge Edge(string from, string to) => new() { FromId = from, ToId = to };
+    private static DagEdge Edge(string from, string to) => new() { FromId = DagNodeId.From(from), ToId = DagNodeId.From(to) };
 
     [Fact]
     public void Empty_NodesAndEdgesAreEmpty() {
@@ -77,7 +77,7 @@ public class ImmutableDagTests {
             .AddNode(Node("a"))
             .AddNode(Node("b"))
             .AddEdge(edge);
-        dag.TryGetEdge("a", "b", out var found).Should().BeTrue();
+        dag.TryGetEdge(DagNodeId.From("a"), DagNodeId.From("b"), out var found).Should().BeTrue();
         found!.Id.Should().Be(edge.Id);
     }
 
@@ -86,7 +86,7 @@ public class ImmutableDagTests {
         var dag = ImmutableDag<string>.Empty
             .AddNode(Node("a"))
             .AddNode(Node("b"));
-        dag.TryGetEdge("a", "b", out _).Should().BeFalse();
+        dag.TryGetEdge(DagNodeId.From("a"), DagNodeId.From("b"), out _).Should().BeFalse();
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public class ImmutableDagTests {
             .AddNode(Node("a"))
             .AddNode(Node("b"))
             .AddEdge(Edge("a", "b"));
-        dag.WouldCreateCycle("b", "a").Should().BeTrue();
+        dag.WouldCreateCycle(DagNodeId.From("b"), DagNodeId.From("a")).Should().BeTrue();
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public class ImmutableDagTests {
         var dag = ImmutableDag<string>.Empty
             .AddNode(Node("a"))
             .AddNode(Node("b"));
-        dag.WouldCreateCycle("a", "b").Should().BeFalse();
+        dag.WouldCreateCycle(DagNodeId.From("a"), DagNodeId.From("b")).Should().BeFalse();
     }
 
     [Fact]
@@ -113,8 +113,8 @@ public class ImmutableDagTests {
             ["b"] = new[] { "c" },
             ["c"] = Array.Empty<string>()
         };
-        ImmutableDag<string>.WouldCreateCycle(adjacency, "c", "a").Should().BeTrue();
-        ImmutableDag<string>.WouldCreateCycle(adjacency, "a", "c").Should().BeFalse();
+        ImmutableDag<string>.WouldCreateCycle(adjacency, DagNodeId.From("c"), DagNodeId.From("a")).Should().BeTrue();
+        ImmutableDag<string>.WouldCreateCycle(adjacency, DagNodeId.From("a"), DagNodeId.From("c")).Should().BeFalse();
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public class ImmutableDagTests {
             .AddNode(Node("c"))
             .AddEdge(Edge("a", "b"))
             .AddEdge(Edge("b", "c"))
-            .RemoveNode("b");
+            .RemoveNode(DagNodeId.From("b"));
         dag.Nodes.Count.Should().Be(2);
         dag.Edges.Count.Should().Be(0);
     }
@@ -133,7 +133,7 @@ public class ImmutableDagTests {
     [Fact]
     public void RemoveNode_NotFound_Throws() {
         var dag = ImmutableDag<string>.Empty;
-        var act = () => dag.RemoveNode("x");
+        var act = () => dag.RemoveNode(DagNodeId.From("x"));
         act.Should().Throw<InvalidOperationException>();
     }
 
@@ -144,7 +144,7 @@ public class ImmutableDagTests {
             .AddNode(Node("b"))
             .AddEdge(Edge("a", "b"));
         var edgeId = dag.Edges.Values.First().Id;
-        dag.RemoveEdge(edgeId);
+        dag.RemoveEdge(DagEdgeId.From(edgeId));
         dag.Nodes.Count.Should().Be(2);
         dag.Edges.Count.Should().Be(0);
     }
@@ -219,7 +219,7 @@ public class ImmutableDagTests {
             .AddNode(Node("c"))
             .AddEdge(Edge("a", "b"))
             .AddEdge(Edge("b", "c"));
-        var ancestors = dag.GetAncestors("c").Select(n => n.Id).ToHashSet();
+        var ancestors = dag.GetAncestors(DagNodeId.From("c")).Select(n => n.Id).ToHashSet();
         ancestors.Should().BeEquivalentTo(new[] { "a", "b" });
     }
 
@@ -231,7 +231,7 @@ public class ImmutableDagTests {
             .AddNode(Node("c"))
             .AddEdge(Edge("a", "b"))
             .AddEdge(Edge("b", "c"));
-        var descendants = dag.GetDescendants("a").Select(n => n.Id).ToHashSet();
+        var descendants = dag.GetDescendants(DagNodeId.From("a")).Select(n => n.Id).ToHashSet();
         descendants.Should().BeEquivalentTo(new[] { "b", "c" });
     }
 
@@ -243,7 +243,7 @@ public class ImmutableDagTests {
             .AddNode(Node("c"))
             .AddEdge(Edge("a", "b"))
             .AddEdge(Edge("b", "c"));
-        var affected = dag.GetAffectedSubgraph("a").Select(n => n.Id).ToList();
+        var affected = dag.GetAffectedSubgraph(DagNodeId.From("a")).Select(n => n.Id).ToList();
         affected.Should().ContainInOrder("a", "b", "c");
     }
 
@@ -286,7 +286,7 @@ public class ImmutableDagTests {
     [Fact]
     public async Task RemoveNodeAsync_Works() {
         var dag = ImmutableDag<string>.Empty.AddNode(Node("a"));
-        await dag.RemoveNodeAsync("a");
+        await dag.RemoveNodeAsync(DagNodeId.From("a"));
         dag.Nodes.Count.Should().Be(0);
     }
 
@@ -297,7 +297,7 @@ public class ImmutableDagTests {
             .AddNode(Node("b"))
             .AddEdge(Edge("a", "b"));
         var edgeId = dag.Edges.Values.First().Id;
-        await dag.RemoveEdgeAsync(edgeId);
+        await dag.RemoveEdgeAsync(DagEdgeId.From(edgeId));
         dag.Edges.Count.Should().Be(0);
     }
 
@@ -307,7 +307,7 @@ public class ImmutableDagTests {
             .AddNode(Node("a"))
             .AddNode(Node("b"))
             .AddEdge(Edge("a", "b"));
-        var result = await dag.WouldCreateCycleAsync("b", "a");
+        var result = await dag.WouldCreateCycleAsync(DagNodeId.From("b"), DagNodeId.From("a"));
         result.Should().BeTrue();
     }
 
@@ -407,7 +407,7 @@ public class ImmutableDagTests {
         var dag = ImmutableDag<string>.Empty
             .AddNode(Node("a")).AddNode(Node("b")).AddNode(Node("c")).AddNode(Node("d"))
             .AddEdge(Edge("a", "b")).AddEdge(Edge("a", "c")).AddEdge(Edge("b", "d")).AddEdge(Edge("c", "d"));
-        var affected = dag.GetAffectedSubgraph("a").Select(n => n.Id).ToList();
+        var affected = dag.GetAffectedSubgraph(DagNodeId.From("a")).Select(n => n.Id).ToList();
         affected.Should().HaveCount(4);
         var idx = affected.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i);
         idx["a"].Should().BeLessThan(idx["b"]);
@@ -421,7 +421,7 @@ public class ImmutableDagTests {
         var dag = ImmutableDag<string>.Empty
             .AddNode(Node("a")).AddNode(Node("b")).AddNode(Node("c"))
             .AddEdge(Edge("a", "b")).AddEdge(Edge("b", "c"));
-        dag.GetAffectedSubgraph("c").Select(n => n.Id).Should().BeEquivalentTo(new[] { "c" });
+        dag.GetAffectedSubgraph(DagNodeId.From("c")).Select(n => n.Id).Should().BeEquivalentTo(new[] { "c" });
     }
 
     [Fact]
@@ -430,7 +430,7 @@ public class ImmutableDagTests {
         var dag = ImmutableDag<string>.Empty
             .AddNode(Node("a")).AddNode(Node("b")).AddNode(Node("c"))
             .AddEdge(Edge("a", "b")).AddEdge(Edge("b", "c"))
-            .RemoveNode("b");
+            .RemoveNode(DagNodeId.From("b"));
         dag.Nodes.Should().ContainKeys("a", "c");
         dag.Nodes["a"].OutEdgeIds.Should().BeEmpty();
         dag.Nodes["c"].InEdgeIds.Should().BeEmpty();
@@ -443,7 +443,7 @@ public class ImmutableDagTests {
         var dag = ImmutableDag<string>.Empty
             .AddNode(Node("a")).AddNode(Node("b")).AddNode(Node("c")).AddNode(Node("d"))
             .AddEdge(Edge("a", "b")).AddEdge(Edge("a", "c")).AddEdge(Edge("b", "d")).AddEdge(Edge("c", "d"))
-            .RemoveNode("b");
+            .RemoveNode(DagNodeId.From("b"));
         dag.Nodes.Should().ContainKeys("a", "c", "d");
         dag.Nodes["a"].OutEdgeIds.Should().HaveCount(1);
         dag.Nodes["d"].InEdgeIds.Should().HaveCount(1);

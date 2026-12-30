@@ -44,7 +44,7 @@ public sealed class ChatAdminContext {
     /// <summary>
     /// 提醒 ID — Add/RemoveSystemReminder 操作使用
     /// </summary>
-    public string? ReminderId { get; init; }
+    public ReminderId? ReminderId { get; init; }
 
     /// <summary>
     /// 提醒内容 — AddSystemReminder 操作使用

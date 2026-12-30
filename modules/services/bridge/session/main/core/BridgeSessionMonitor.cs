@@ -65,7 +65,7 @@ internal sealed class BridgeSessionMonitor {
     }
 
     private void LogCompletionStatus(
-        BridgeSubprocessStatus status, bool wasTimedOut, BridgeSubprocessHandle handle, string compatId, long durationMs) {
+        BridgeSubprocessStatus status, bool wasTimedOut, BridgeSubprocessHandle handle, CompatId compatId, long durationMs) {
         // 按状态调用 logger — 对齐 TS 端: switch(status)
         switch (status) {
             case BridgeSubprocessStatus.Completed:
@@ -103,7 +103,7 @@ internal sealed class BridgeSessionMonitor {
         try {
             var archiveId = _owner.GetCompatId(work.SessionId);
             if (_owner._deps.ArchiveSession is not { } archive) return;
-            await archive(archiveId, ct).ConfigureAwait(false);
+            await archive(archiveId.Value, ct).ConfigureAwait(false);
         } catch (Exception ex) {
             _owner.Services.Logger?.LogDebug(ex, "BridgeMain: archive failed for {SessionId} (non-fatal)", work.SessionId);
         }
@@ -161,7 +161,7 @@ internal sealed class BridgeSessionMonitor {
             foreach (var sessionId in sessionIds) {
                 try {
                     var archiveId = _owner.GetCompatId(sessionId);
-                    await _owner._deps.ArchiveSession(archiveId, ct).ConfigureAwait(false);
+                    await _owner._deps.ArchiveSession(archiveId.Value, ct).ConfigureAwait(false);
                 } catch (Exception ex) {
                     _owner.Services.Logger?.LogDebug(ex, "BridgeMain: archive failed for {SessionId} (non-fatal)", sessionId);
                 }

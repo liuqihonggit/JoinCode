@@ -54,7 +54,7 @@ public sealed record ChatRoomMember {
 /// </summary>
 public sealed record ChatRoomInfo {
     /// <summary>聊天室唯一标识（等同 TeamId，复用不新建 ID 体系）— ADR 0109 决策7。</summary>
-    public required string ChatRoomId { get; init; }
+    public required TeamId ChatRoomId { get; init; }
 
     /// <summary>聊天室名称（等同团队名）</summary>
     public required string RoomName { get; init; }

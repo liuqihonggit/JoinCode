@@ -64,7 +64,7 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
         }
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var run = new FoldRun("map-root-" + Guid.NewGuid().ToString("N")[..8], mode.ToString());
+        var run = new FoldRun(RootMapId.From("map-root-" + Guid.NewGuid().ToString("N")[..8]), mode.ToString());
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(Math.Max(1, _options.WriteTimeoutMs));
         try {
@@ -121,7 +121,7 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
         sw.Stop();
         await AppendLedgerAsync(request, run.Arm, "shadow_recorded", chunkCount, run.RootId,
             pointerInjected: false, fallbackReason: "shadow", sw, CancellationToken.None).ConfigureAwait(false);
-        Diag.WriteLine($"[CTX-MAP] shadow=recorded chunks={chunkCount} rootMapId={run.RootId} arm={run.Arm} session={request.SessionId.Value}");
+        Diag.WriteLine($"[CTX-MAP] shadow=recorded chunks={chunkCount} rootMapId={run.RootId.Value} arm={run.Arm} session={request.SessionId.Value}");
         return new ContextMapFoldOutcome {
             ShadowRecorded = true,
             FallbackReason = "shadow",
@@ -142,7 +142,7 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
         CancellationToken timeoutToken,
         CancellationToken cancellationToken) {
         var pointer = mode == ContextMapFoldMode.MapFold
-            ? $"[context-map: root={run.RootId} — use recall_map(map_id=\"{run.RootId}\") to drill down; archivedMessages={plan.ArchivedMessages.Count}]"
+            ? $"[context-map: root={run.RootId.Value} — use recall_map(map_id=\"{run.RootId.Value}\") to drill down; archivedMessages={plan.ArchivedMessages.Count}]"
             : null;
         await _chatService.SwitchMapFoldWindowAsync(reduceDocument, pointer, plan.PreservedMessages, timeoutToken).ConfigureAwait(false);
         machine.TryTransitionTo(ContextMapFoldState.Switched);
@@ -157,7 +157,7 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
         sw.Stop();
         await AppendLedgerAsync(request, run.Arm, "window_switched", chunkCount, run.RootId,
             pointerInjected: pointer is not null, fallbackReason: string.Empty, sw, CancellationToken.None).ConfigureAwait(false);
-        Diag.WriteLine($"[CTX-MAP] window_switched rootMapId={run.RootId} chunks={chunkCount} removed={plan.ArchivedMessages.Count} " +
+        Diag.WriteLine($"[CTX-MAP] window_switched rootMapId={run.RootId.Value} chunks={chunkCount} removed={plan.ArchivedMessages.Count} " +
             $"preserved={plan.PreservedMessages.Count} postTokens={postTokens} pointer={pointer is not null} state={finalState} session={request.SessionId.Value}");
         cancellationToken.ThrowIfCancellationRequested();
         return new ContextMapFoldOutcome {
@@ -173,7 +173,7 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
     private async Task<(List<ContextMapNode>? Nodes, List<ChunkSummary>? Summaries, string? Error)> BuildMapNodesAsync(
         ContextMapFoldRequest request,
         IReadOnlyList<ContextMessageChunk> chunks,
-        string rootId,
+        RootMapId rootId,
         CancellationToken cancellationToken) {
         var nodes = new List<ContextMapNode>(chunks.Count);
         var summaries = new List<ChunkSummary>(chunks.Count);
@@ -185,11 +185,11 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
             var summaryTokens = _microcompactService.EstimateMessageTokens([new ApiMessage(MessageRole.User, raw)]);
             if (summaryTokens > _options.MapSummaryMaxTokens)
                 return (null, null, $"map_too_large:{chunk.Index}:{summaryTokens}");
-            var nodeId = $"map-{chunk.Index:D2}-{Guid.NewGuid().ToString("N")[..8]}";
+            var nodeId = ContextNodeId.From($"map-{chunk.Index:D2}-{Guid.NewGuid().ToString("N")[..8]}");
             nodes.Add(new ContextMapNode {
                 NodeId = nodeId,
-                SessionId = request.SessionId.Value,
-                ParentId = rootId,
+                SessionId = request.SessionId,
+                ParentId = ContextNodeId.From(rootId.Value),
                 Kind = "map",
                 RangeStart = chunk.StartMessageIndex,
                 RangeEnd = chunk.EndMessageIndex,
@@ -219,14 +219,14 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
 
     private static ContextMapNode BuildRootNode(
         ContextMapFoldRequest request,
-        string rootId,
+        RootMapId rootId,
         string reduceDocument,
         int reduceTokens,
         int archivedCount,
         IReadOnlyList<ContextMapNode> nodes) => new() {
-            NodeId = rootId,
-            SessionId = request.SessionId.Value,
-            ParentId = string.Empty,
+            NodeId = ContextNodeId.From(rootId.Value),
+            SessionId = request.SessionId,
+            ParentId = ContextNodeId.Empty,
             Kind = "root",
             RangeStart = 0,
             RangeEnd = archivedCount,
@@ -252,7 +252,7 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
         sw.Stop();
         await AppendLedgerAsync(request, run.Arm, "fallback_legacy", run.ChunkCount, run.RootId,
             pointerInjected: false, fallbackReason: reason, sw, CancellationToken.None).ConfigureAwait(false);
-        Diag.WriteLine($"[CTX-MAP] fallback_legacy reason={reason} chunks={run.ChunkCount} rootMapId={run.RootId} arm={run.Arm} session={request.SessionId.Value}");
+        Diag.WriteLine($"[CTX-MAP] fallback_legacy reason={reason} chunks={run.ChunkCount} rootMapId={run.RootId.Value} arm={run.Arm} session={request.SessionId.Value}");
         return new ContextMapFoldOutcome {
             FallbackReason = reason,
             ChunkCount = run.ChunkCount,
@@ -265,15 +265,15 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
         string arm,
         string state,
         int chunkCount,
-        string rootId,
+        RootMapId rootId,
         bool pointerInjected,
         string fallbackReason,
         System.Diagnostics.Stopwatch sw,
         CancellationToken cancellationToken) {
         var entry = new ContextMapLedgerEntry {
-            RunId = $"{DateTime.UtcNow:yyyyMMddHHmmss}-{Environment.ProcessId}",
+            RunId = CompactRunId.From($"{DateTime.UtcNow:yyyyMMddHHmmss}-{Environment.ProcessId}"),
             Arm = arm,
-            SessionId = request.SessionId.Value,
+            SessionId = request.SessionId,
             Trigger = request.Trigger.ToValue(),
             State = state,
             ChunkCount = chunkCount,
@@ -297,7 +297,7 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
     private async Task<string> ReduceAsync(ContextMapFoldRequest request, IReadOnlyList<ChunkSummary> summaries, CancellationToken cancellationToken) {
         var sb = new StringBuilder();
         foreach (var item in summaries) {
-            sb.Append('[').Append(item.NodeId).Append("] 范围 ").Append(item.Chunk.StartMessageIndex)
+            sb.Append('[').Append(item.NodeId.Value).Append("] 范围 ").Append(item.Chunk.StartMessageIndex)
                 .Append('-').Append(item.Chunk.EndMessageIndex).AppendLine();
             sb.AppendLine(item.Raw);
             sb.AppendLine();
@@ -377,12 +377,12 @@ public sealed partial class ContextMapFoldService : ServiceEntity, IContextMapFo
         };
     }
 
-    private sealed record FoldRun(string RootId, string Arm) {
+    private sealed record FoldRun(RootMapId RootId, string Arm) {
         /// <summary>已切出的 chunk 数（异常回退时用于台账/诊断）。</summary>
         public int ChunkCount { get; set; }
     }
 
-    private sealed record ChunkSummary(string NodeId, ContextMessageChunk Chunk, string Raw);
+    private sealed record ChunkSummary(ContextNodeId NodeId, ContextMessageChunk Chunk, string Raw);
 
     private const string ReduceFormatHint = """
         ## 1. 当前目标

@@ -3,11 +3,11 @@ namespace Core.Context.Compact;
 /// <summary>上下文地图折叠台账 DTO（DSG084）。</summary>
 internal sealed class ContextMapLedgerEntry {
     /// <summary>本次进程运行标识。</summary>
-    public string RunId { get; set; } = string.Empty;
+    public CompactRunId RunId { get; set; } = CompactRunId.Empty;
     /// <summary>实验臂（Legacy/Shadow/MapFold/MapFoldNoRetrieval）。</summary>
     public string Arm { get; set; } = string.Empty;
     /// <summary>会话标识。</summary>
-    public string SessionId { get; set; } = string.Empty;
+    public SessionId SessionId { get; set; } = SessionId.Empty;
     /// <summary>触发方式（manual/auto/reactive）。</summary>
     public string Trigger { get; set; } = string.Empty;
     /// <summary>最终状态（shadow_recorded/window_switched/fallback_legacy）。</summary>
@@ -15,9 +15,9 @@ internal sealed class ContextMapLedgerEntry {
     /// <summary>chunk 节点数。</summary>
     public int ChunkCount { get; set; }
     /// <summary>根节点标识。</summary>
-    public string RootMapId { get; set; } = string.Empty;
+    public RootMapId RootMapId { get; set; } = RootMapId.Empty;
     /// <summary>兼容字段：档案标识（无独立 fold 档案时为空）。</summary>
-    public string ArchiveId { get; set; } = string.Empty;
+    public ArchiveId ArchiveId { get; set; } = ArchiveId.Empty;
     /// <summary>是否注入了 map 指针。</summary>
     public bool PointerInjected { get; set; }
     /// <summary>recall_map 调用次数（检索工具回填）。</summary>

@@ -23,7 +23,7 @@ public sealed class ContextMapFoldOutcome {
     /// <summary>影子模式是否已写索引与台账（历史未动，调用方继续 Legacy）。</summary>
     public bool ShadowRecorded { get; init; }
     /// <summary>根节点标识。</summary>
-    public string RootMapId { get; init; } = string.Empty;
+    public RootMapId RootMapId { get; init; } = RootMapId.Empty;
     /// <summary>chunk 节点数。</summary>
     public int ChunkCount { get; init; }
     /// <summary>被移出窗口并进入 map 节点的消息数。</summary>

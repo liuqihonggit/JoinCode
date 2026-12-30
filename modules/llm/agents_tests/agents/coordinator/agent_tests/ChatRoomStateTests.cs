@@ -15,7 +15,7 @@ public sealed class ChatRoomStateTests {
         return new TeamMessage {
             MessageId = MessageId.From(messageId),
             TeamId = TeamId.From("team_test"),
-            SenderId = "sender",
+            SenderId = AgentId.From("sender"),
             Content = $"消息 {messageId}",
             MessageType = "text",
             Timestamp = timestamp ?? DateTime.UtcNow,

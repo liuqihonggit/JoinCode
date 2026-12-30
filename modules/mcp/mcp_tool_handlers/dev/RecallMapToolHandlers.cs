@@ -48,7 +48,7 @@ public partial class RecallMapToolHandlers {
             }
             var sessionId = _contextManager?.SessionId ?? SessionId.From("default");
             var maxChars = Math.Max(1, FeatureFlagCatalog.GetInt("ContextMapRetrieval.MaxTokens")) * 4;
-            var text = await _reader.ReadAsync(sessionId, map_id, read, query, limit, cancellationToken).ConfigureAwait(false);
+            var text = await _reader.ReadAsync(sessionId, MapId.From(map_id), read, query, limit, cancellationToken).ConfigureAwait(false);
             if (text.Length > maxChars) {
                 text = text[..maxChars] + "\n…（recall_map 已按 token 上限截断）";
                 _logger?.LogWarning("[CTX-MAP] recall_map truncated at {MaxChars} chars", maxChars);

@@ -113,10 +113,10 @@ public sealed class WriteDefense {
             trail.Add(step.Id);
             var rejection = await step.Run(_context, ct).ConfigureAwait(false);
             if (rejection is not null) {
-                var annotated = AttachTrace(rejection, step.Id, trail);
+                var annotated = AttachTrace(rejection, StepId.From(step.Id), trail);
                 Diag.WriteLine($"[WRITE-DEFENSE] rejected at '{step.Id}', trail: {string.Join(" > ", trail)}");
                 return new WriteDefenseOutcome(_context, annotated) {
-                    RejectedStepId = step.Id,
+                    RejectedStepId = StepId.From(step.Id),
                     StepTrail = trail.ToArray(),
                 };
             }
@@ -126,12 +126,12 @@ public sealed class WriteDefense {
         };
     }
 
-    private static ToolResult AttachTrace(ToolResult rejection, string rejectedStepId, IReadOnlyList<string> trail) {
+    private static ToolResult AttachTrace(ToolResult rejection, StepId? rejectedStepId, IReadOnlyList<string> trail) {
         var diagnostic = rejection.Diagnostic ?? ToolDiagnostic.Create(
             "WriteDefenseRejected", "写入防御链拒绝", [], []);
         var details = new List<DiagnosticDetail>(diagnostic.Details.Count + 2);
         details.AddRange(diagnostic.Details);
-        details.Add(new DiagnosticDetail("writeDefenseStep", rejectedStepId));
+        details.Add(new DiagnosticDetail("writeDefenseStep", rejectedStepId.GetValueOrDefault().Value));
         details.Add(new DiagnosticDetail("writeDefenseTrail", string.Join(" > ", trail)));
         return rejection with {
             Diagnostic = diagnostic with { Details = details },
@@ -148,7 +148,7 @@ public sealed class WriteDefense {
 /// <param name="Rejection">拒绝结果；null 表示放行。</param>
 public sealed record WriteDefenseOutcome(WriteDefenseContext Context, ToolResult? Rejection) {
     /// <summary>触发拒绝的步骤 id（全部通过时为 null）。</summary>
-    public string? RejectedStepId { get; init; }
+    public StepId? RejectedStepId { get; init; }
 
     /// <summary>按执行顺序记录的步骤 id 轨迹（含拒绝步骤，后续未执行步骤不出现）。</summary>
     public IReadOnlyList<string> StepTrail { get; init; } = Array.Empty<string>();

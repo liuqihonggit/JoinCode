@@ -41,7 +41,7 @@ public interface IContextHandoffArchiveIndexer {
     /// <param name="handoffDocument">交接文档（作为档案摘要）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>档案标识；失败返回 null。</returns>
-    Task<string?> ArchiveAsync(
+    Task<ArchiveId?> ArchiveAsync(
         SessionId sessionId,
         IReadOnlyList<ApiMessage> archivedMessages,
         string handoffDocument,
@@ -120,9 +120,9 @@ public sealed class ContextHandoffOutcome {
     /// <summary>是否已安装替换历史（正式交接成功）。</summary>
     public bool WindowSwitched { get; init; }
     /// <summary>交接事件标识（写入台账）。</summary>
-    public string? HandoffId { get; init; }
+    public HandoffId? HandoffId { get; init; }
     /// <summary>旧消息档案标识（写档失败/未写时为 null）。</summary>
-    public string? ArchiveId { get; init; }
+    public ArchiveId? ArchiveId { get; init; }
     /// <summary>交接文档估算 token 数。</summary>
     public int CheckpointTokens { get; init; }
     /// <summary>交接文档完整字段数。</summary>

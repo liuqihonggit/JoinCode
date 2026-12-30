@@ -3,11 +3,11 @@ namespace Core.Context.Compact;
 /// <summary>上下文交接受验台账 DTO（DSG082 §5.5）。</summary>
 internal sealed class ContextHandoffLedgerEntry {
     /// <summary>本次进程运行标识（一臂一进程）。</summary>
-    public string RunId { get; set; } = string.Empty;
+    public CompactRunId RunId { get; set; } = CompactRunId.Empty;
     /// <summary>实验臂（A/B/C/D）。</summary>
     public string Arm { get; set; } = string.Empty;
     /// <summary>会话标识。</summary>
-    public string SessionId { get; set; } = string.Empty;
+    public SessionId SessionId { get; set; } = SessionId.Empty;
     /// <summary>模式（legacy/shadow/handoff/handoff_no_archive）。</summary>
     public string Mode { get; set; } = string.Empty;
     /// <summary>触发时的上下文占用 token。</summary>
@@ -17,7 +17,7 @@ internal sealed class ContextHandoffLedgerEntry {
     /// <summary>交接文档完整字段数（0-8）。</summary>
     public int CheckpointFieldsComplete { get; set; }
     /// <summary>旧消息档案标识（未存档为空）。</summary>
-    public string ArchiveId { get; set; } = string.Empty;
+    public ArchiveId ArchiveId { get; set; } = ArchiveId.Empty;
     /// <summary>切换结果（shadow_recorded/fallback_legacy/window_switched 等）。</summary>
     public string SwitchResult { get; set; } = string.Empty;
     /// <summary>回退原因（成功为空）。</summary>

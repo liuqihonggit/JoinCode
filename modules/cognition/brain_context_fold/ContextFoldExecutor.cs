@@ -65,7 +65,7 @@ public sealed partial class ContextFoldExecutor {
 
         var (summary, foldId) = await SummarizeAndArchiveAsync(foldable, cancellationToken).ConfigureAwait(false);
         var summaryContent = HistoryFoldMarker + summary;
-        if (!string.IsNullOrEmpty(foldId)) {
+        if (!foldId.IsEmpty) {
             summaryContent += $"\n\n[folded archive: {foldId} — use recall tool to read full content]";
         }
         var replacement = new List<ApiMessage>(kept.Count + 1 + tail.Count);
@@ -96,10 +96,10 @@ public sealed partial class ContextFoldExecutor {
         };
     }
 
-    private async Task<(string Summary, string FoldId)> SummarizeAndArchiveAsync(
+    private async Task<(string Summary, FoldId FoldId)> SummarizeAndArchiveAsync(
         List<ApiMessage> foldable, CancellationToken cancellationToken) {
         var summary = await _summarizer.SummarizeForFoldAsync(foldable, cancellationToken).ConfigureAwait(false);
-        var foldId = string.Empty;
+        var foldId = FoldId.Empty;
         if (_notebookService is not null) {
             try {
                 foldId = await _notebookService.SaveFoldArchiveAsync(

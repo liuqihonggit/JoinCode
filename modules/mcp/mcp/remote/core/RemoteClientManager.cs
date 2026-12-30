@@ -170,7 +170,7 @@ public sealed partial class RemoteClientManager : IRemoteClientManager {
             var elicParams = args.Params.HasValue
                 ? args.Params.Value.Deserialize(McpJsonContext.Default.ElicitationCompleteNotificationParams)
                 : null;
-            var elicitationId = elicParams?.ElicitationId ?? string.Empty;
+            var elicitationId = elicParams?.ElicitationId ?? ElicitationId.Empty;
             ElicitationCompleteReceived?.Invoke(this, new ElicitationCompleteEventArgs {
                 ClientId = clientId,
                 ElicitationId = elicitationId

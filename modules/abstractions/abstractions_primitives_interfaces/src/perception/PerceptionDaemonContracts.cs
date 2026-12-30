@@ -168,7 +168,7 @@ public sealed class PerceptionDaemonSnapshotResponse {
 /// <summary>watch 句柄投影。</summary>
 public sealed class PerceptionDaemonHandle {
     /// <summary>稳定句柄 ID（watch:&lt;id&gt;）。</summary>
-    public string HandleId { get; set; } = string.Empty;
+    public HandleId HandleId { get; set; } = HandleId.Empty;
 
     /// <summary>人读主题。</summary>
     public string Subject { get; set; } = string.Empty;
@@ -264,7 +264,7 @@ public sealed class PerceptionDaemonWatchRequest {
 /// <summary>watch 任务视图。</summary>
 public sealed class PerceptionDaemonWatchView {
     /// <summary>稳定 ID。</summary>
-    public string WatchId { get; set; } = string.Empty;
+    public WatchId WatchId { get; set; } = WatchId.Empty;
 
     /// <summary>所属会话。</summary>
     public SessionId SessionId { get; set; } = SessionId.From("*");
@@ -339,7 +339,7 @@ public sealed class PerceptionDaemonWatchListResponse {
 /// <summary>删除 watch 响应。</summary>
 public sealed class PerceptionDaemonWatchRemoveResponse {
     /// <summary>被删除的 watch ID。</summary>
-    public string WatchId { get; set; } = string.Empty;
+    public WatchId WatchId { get; set; } = WatchId.Empty;
 
     /// <summary>是否已移除。</summary>
     public bool Removed { get; set; }

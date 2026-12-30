@@ -108,7 +108,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// </summary>
     Task<OperationResult<TeamInfo?>> SendMessageAsync(
         TeamId teamId,
-        string senderId,
+        AgentId senderId,
         string content,
         string? messageType = null,
         CancellationToken cancellationToken = default);
@@ -118,7 +118,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// </summary>
     Task<OperationResult<TeamInfo?>> SendMessageToAgentAsync(
         AgentId targetAgentId,
-        string senderId,
+        AgentId senderId,
         string content,
         string? messageType = null,
         CancellationToken cancellationToken = default);
@@ -136,7 +136,7 @@ public interface ITeamManager : IAsyncDisposable {
     /// </summary>
     Task<OperationResult<TeamInfo?>> BroadcastMessageAsync(
         TeamId teamId,
-        string senderId,
+        AgentId senderId,
         string content,
         string? messageType = null,
         CancellationToken cancellationToken = default);
@@ -260,7 +260,7 @@ public interface ITeamManager : IAsyncDisposable {
     Task<OperationResult<TeamInfo?>> RevokeMessageAsync(
         TeamId teamId,
         MessageId messageId,
-        string revokerId,
+        AgentId revokerId,
         string? reason = null,
         CancellationToken cancellationToken = default);
 }

@@ -5,7 +5,7 @@ namespace Core.Scheduling.Tasks;
 /// </summary>
 public sealed partial class WorkflowStep {
     /// <summary>步骤唯一标识。</summary>
-    public required string StepId { get; init; }
+    public required StepId StepId { get; init; }
     /// <summary>步骤显示名称。</summary>
     public required string Name { get; init; }
     /// <summary>步骤描述,可选。</summary>

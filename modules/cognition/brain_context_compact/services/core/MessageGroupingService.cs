@@ -15,12 +15,12 @@ public sealed partial class MessageGroupingService : ServiceEntity, IMessageGrou
 
         var groups = new List<IReadOnlyList<ApiMessage>>();
         var current = new List<ApiMessage>();
-        string? lastAssistantId = null;
+        MessageId? lastAssistantId = null;
 
         foreach (var msg in messages) {
             var msgId = GetAssistantMessageId(msg);
 
-            if (msg.Role == MessageRole.Assistant && msgId != lastAssistantId && current.Count > 0) {
+            if (msg.Role == MessageRole.Assistant && MessageId.From(msgId) != lastAssistantId && current.Count > 0) {
                 groups.Add(current);
                 current = [msg];
             } else {
@@ -28,7 +28,7 @@ public sealed partial class MessageGroupingService : ServiceEntity, IMessageGrou
             }
 
             if (msg.Role == MessageRole.Assistant && msgId is not null) {
-                lastAssistantId = msgId;
+                lastAssistantId = MessageId.From(msgId);
             }
         }
 

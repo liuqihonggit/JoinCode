@@ -20,8 +20,8 @@ public sealed class ConeOrchestratorTests {
 
         var prosCone = orchestrator.GetRole(AgentRole.Prosecutor)!;
         var fragment = new ObservationFragment {
-            FragmentId = "f1",
-            SourceItemId = "item1",
+            FragmentId = FragmentId.From("f1"),
+            SourceItemId = SourceItemId.From("item1"),
             RoleChain = AgentRole.Prosecutor,
             RawText = "test evidence",
             Fingerprint = new CognitiveFingerprint {
@@ -35,7 +35,7 @@ public sealed class ConeOrchestratorTests {
         };
         prosCone.AddFragment(fragment);
 
-        var ok = orchestrator.TryTransferFragment(AgentRole.Prosecutor, AgentRole.Defender, "f1", out var transferred);
+        var ok = orchestrator.TryTransferFragment(AgentRole.Prosecutor, AgentRole.Defender, FragmentId.From("f1"), out var transferred);
 
         Assert.True(ok);
         var actual = transferred ?? throw new InvalidOperationException("跨角色传递应成功");
@@ -52,8 +52,8 @@ public sealed class ConeOrchestratorTests {
 
         var prosCone = orchestrator.GetRole(AgentRole.Prosecutor)!;
         prosCone.AddFragment(new ObservationFragment {
-            FragmentId = "pf1",
-            SourceItemId = "item1",
+            FragmentId = FragmentId.From("pf1"),
+            SourceItemId = SourceItemId.From("item1"),
             RoleChain = AgentRole.Prosecutor,
             Fingerprint = new CognitiveFingerprint { OutputConclusion = "guilty", Confidence = 0.8 },
             FoldedSummary = "[摘要] guilty",
@@ -61,8 +61,8 @@ public sealed class ConeOrchestratorTests {
 
         var defCone = orchestrator.GetRole(AgentRole.Defender)!;
         defCone.AddFragment(new ObservationFragment {
-            FragmentId = "df1",
-            SourceItemId = "item2",
+            FragmentId = FragmentId.From("df1"),
+            SourceItemId = SourceItemId.From("item2"),
             RoleChain = AgentRole.Defender,
             Fingerprint = new CognitiveFingerprint { OutputConclusion = "innocent", Confidence = 0.7 },
             FoldedSummary = "[摘要] innocent",
@@ -82,7 +82,7 @@ public sealed class ConeOrchestratorTests {
 
         var fragment = orchestrator.CreateFragmentFromItem(AgentRole.Judge, item);
 
-        Assert.Equal(item.Id, fragment.SourceItemId);
+        Assert.Equal(item.Id, fragment.SourceItemId.Value);
         Assert.Equal(AgentRole.Judge, fragment.RoleChain);
         Assert.Equal("测试假定", fragment.RawText);
         Assert.InRange(fragment.Fingerprint.Confidence, 0.79, 0.81);
@@ -100,7 +100,7 @@ public sealed class ConeOrchestratorTests {
 
         var fragment = orchestrator.CreateFragmentFromEvidence(AgentRole.Prosecutor, evidence);
 
-        Assert.Equal(evidence.Id, fragment.SourceItemId);
+        Assert.Equal(evidence.Id, fragment.SourceItemId.Value);
         Assert.Equal(AgentRole.Prosecutor, fragment.RoleChain);
         Assert.Equal("DNA匹配", fragment.RawText);
     }

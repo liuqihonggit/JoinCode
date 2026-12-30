@@ -199,7 +199,7 @@ internal static partial class CodeCommands {
     private static string RecallDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".jcc", "notebook", "default");
 
     private sealed class FoldEntry {
-        public string? FoldId { get; set; }
+        public FoldId? FoldId { get; set; }
         public DateTimeOffset Timestamp { get; set; }
         public int MessageCount { get; set; }
         public string? Summary { get; set; }
@@ -228,9 +228,9 @@ internal static partial class CodeCommands {
     }
 
     private static Task<int> RecallReadAsync(IReadOnlyDictionary<string, string> o, CancellationToken ct) {
-        var foldId = Required(o, "fold_id", "recall_read");
-        var path = Path.Combine(RecallDir, foldId + ".json");
-        if (!File.Exists(path)) { Console.Out.WriteLine($"Archive '{foldId}' not found. Use recall_list to see available archives."); return Task.FromResult(0); }
+        var foldId = FoldId.From(Required(o, "fold_id", "recall_read"));
+        var path = Path.Combine(RecallDir, foldId.Value + ".json");
+        if (!File.Exists(path)) { Console.Out.WriteLine($"Archive '{foldId.Value}' not found. Use recall_list to see available archives."); return Task.FromResult(0); }
         Console.Out.Write(File.ReadAllText(path));
         return Task.FromResult(0);
     }

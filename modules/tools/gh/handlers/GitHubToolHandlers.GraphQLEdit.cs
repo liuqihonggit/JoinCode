@@ -100,7 +100,7 @@ public partial class GitHubToolHandlers {
     /// <summary>
     /// 添加子 issue — GraphQL addSubIssue(input: {issueId: parentId, subIssueId: childId, replaceParent: true})
     /// </summary>
-    private async Task<(bool Success, string? Error)> AddSubIssueGraphQLAsync(IGitHubApiClient client, string parentId, string childId, CancellationToken ct) {
+    private async Task<(bool Success, string? Error)> AddSubIssueGraphQLAsync(IGitHubApiClient client, NodeId parentId, NodeId childId, CancellationToken ct) {
         var mutation = BuildGraphQL($"mutation{{addSubIssue(input:{{issueId:\"{parentId}\",subIssueId:\"{childId}\",replaceParent:true}}){{issue{{id}}}}}}");
         var result = await client.SendAsync(HttpMethod.Post, "graphql", mutation, ct: ct).ConfigureAwait(false);
         if (!result.Success) return (false, result.Error);
@@ -111,7 +111,7 @@ public partial class GitHubToolHandlers {
     /// <summary>
     /// 移除子 issue — GraphQL removeSubIssue(input: {issueId: parentId, subIssueId: childId})
     /// </summary>
-    private async Task<(bool Success, string? Error)> RemoveSubIssueGraphQLAsync(IGitHubApiClient client, string parentId, string childId, CancellationToken ct) {
+    private async Task<(bool Success, string? Error)> RemoveSubIssueGraphQLAsync(IGitHubApiClient client, NodeId parentId, NodeId childId, CancellationToken ct) {
         var mutation = BuildGraphQL($"mutation{{removeSubIssue(input:{{issueId:\"{parentId}\",subIssueId:\"{childId}\"}}){{issue{{id}}}}}}");
         var result = await client.SendAsync(HttpMethod.Post, "graphql", mutation, ct: ct).ConfigureAwait(false);
         if (!result.Success) return (false, result.Error);

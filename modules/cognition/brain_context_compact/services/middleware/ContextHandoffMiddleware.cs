@@ -53,8 +53,8 @@ public sealed partial class ContextHandoffMiddleware : ServiceEntity, ICompactMi
                 MessagesRemoved = outcome.MessagesRemoved,
                 MessagesPreserved = outcome.MessagesPreserved,
                 Metadata = new Dictionary<string, JsonElement> {
-                    ["handoffId"] = JsonElementHelper.FromString(outcome.HandoffId ?? string.Empty),
-                    ["archiveId"] = JsonElementHelper.FromString(outcome.ArchiveId ?? string.Empty),
+                    ["handoffId"] = JsonElementHelper.FromString((outcome.HandoffId ?? default).Value),
+                    ["archiveId"] = JsonElementHelper.FromString((outcome.ArchiveId ?? default).Value),
                     ["checkpointTokens"] = JsonElementHelper.FromInt32(outcome.CheckpointTokens),
                 },
             };

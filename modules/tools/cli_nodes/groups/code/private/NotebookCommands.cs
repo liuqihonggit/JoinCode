@@ -221,7 +221,7 @@ internal static class NotebookCommands {
         var path = Required(o, "notebook_path", "notebook_edit");
         var source = Required(o, "new_source", "notebook_edit");
         var mode = (Nullable(o, "edit_mode") ?? "replace").Trim().ToLowerInvariant();
-        var cellId = Nullable(o, "cell_id");
+        CellId? cellId = Nullable(o, "cell_id") is { } raw ? CellId.From(raw) : null;
         var notebook = Load(path);
         var cells = Cells(notebook);
 
@@ -229,17 +229,17 @@ internal static class NotebookCommands {
             case "insert": {
                 var type = NormalizeCellType(Nullable(o, "cell_type")
                     ?? throw new ArgumentException("insert 模式必须提供 --cell_type（code 或 markdown）。"));
-                var position = cellId is null ? cells.Count : IndexOfCell(cells, cellId) + 1;
-                cells.Insert(Math.Clamp(position, 0, cells.Count), NewCell(type, source, cellId ?? NextCellId(notebook)));
+                var position = cellId is null ? cells.Count : IndexOfCell(cells, cellId ?? CellId.Empty) + 1;
+                cells.Insert(Math.Clamp(position, 0, cells.Count), NewCell(type, source, cellId?.Value ?? NextCellId(notebook)));
                 Save(path, notebook);
-                Console.Out.WriteLine($"已在位置 [{position}] 插入 {type} 单元（cell_id={cellId ?? "(自动生成)"}）。");
+                Console.Out.WriteLine($"已在位置 [{position}] 插入 {type} 单元（cell_id={cellId?.Value ?? "(自动生成)"}）。");
                 return Task.FromResult(0);
             }
             case "delete": {
                 var index = RequireCellIndex(cells, cellId, "delete");
                 cells.RemoveAt(index);
                 Save(path, notebook);
-                Console.Out.WriteLine($"已删除 cell_id={cellId}（原位置 [{index}]）。");
+                Console.Out.WriteLine($"已删除 cell_id={cellId?.Value}（原位置 [{index}]）。");
                 return Task.FromResult(0);
             }
             case "replace": {
@@ -250,7 +250,7 @@ internal static class NotebookCommands {
                 var requestedType = Nullable(o, "cell_type");
                 if (requestedType is not null) cell["cell_type"] = NormalizeCellType(requestedType);
                 Save(path, notebook);
-                Console.Out.WriteLine($"已替换 cell_id={cellId}（位置 [{index}]）的内容（{source.Length} 字符）。");
+                Console.Out.WriteLine($"已替换 cell_id={cellId?.Value}（位置 [{index}]）的内容（{source.Length} 字符）。");
                 return Task.FromResult(0);
             }
             default:
@@ -362,19 +362,19 @@ internal static class NotebookCommands {
         return candidate;
     }
 
-    private static int IndexOfCell(JsonArray cells, string cellId) {
+    private static int IndexOfCell(JsonArray cells, CellId cellId) {
         for (var i = 0; i < cells.Count; i++) {
-            if (cells[i]?["id"]?.GetValue<string>() == cellId) return i;
+            if (cells[i]?["id"]?.GetValue<string>() == cellId.Value) return i;
         }
         // 兼容 4.0~4.4 的无 id notebook：允许直接传下标字符串。
-        if (int.TryParse(cellId, out var index) && index >= 0 && index < cells.Count) return index;
+        if (int.TryParse(cellId.Value, out var index) && index >= 0 && index < cells.Count) return index;
         throw new ArgumentException($"找不到 cell_id='{cellId}'。用 notebook_read 查看现有单元与 id。");
     }
 
-    private static int RequireCellIndex(JsonArray cells, string? cellId, string mode) {
-        if (string.IsNullOrWhiteSpace(cellId))
+    private static int RequireCellIndex(JsonArray cells, CellId? cellId, string mode) {
+        if (cellId is null || string.IsNullOrWhiteSpace(cellId.Value.Value))
             throw new ArgumentException($"{mode} 模式必须提供 --cell_id。用 notebook_read 查看单元 id。");
-        return IndexOfCell(cells, cellId);
+        return IndexOfCell(cells, cellId ?? CellId.Empty);
     }
 
     private static void EnsureIndex(int index, int count, string toolId) {

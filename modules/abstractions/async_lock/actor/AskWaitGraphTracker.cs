@@ -26,20 +26,23 @@ internal sealed class AskWaitGraphTracker {
     /// <param name="selfId">当前 Actor ID</param>
     /// <returns>等待图作用域(Dispose 恢复父图);null=无需加边</returns>
     /// <exception cref="ActorCyclicAskException">等待图检测到环 — 循环 Ask 死锁</exception>
-    internal WaitGraphScope? EnterScope(string? callerId, string selfId) {
+    internal WaitGraphScope? EnterScope(ActorId? callerId, ActorId selfId) {
         if (callerId is null || callerId == selfId) return null;
+        var caller = callerId.Value;
+        var callerIdText = caller.Value;
+        var selfIdText = selfId.Value;
         var previousGraph = _waitGraph.Value;
         var graph = Clone(previousGraph);
         _waitGraph.Value = graph;
-        if (!graph.Nodes.ContainsKey(callerId))
-            graph.AddNode(new ImmutableDagNode<string> { Id = callerId, Payload = callerId });
-        if (!graph.Nodes.ContainsKey(selfId))
-            graph.AddNode(new ImmutableDagNode<string> { Id = selfId, Payload = selfId });
-        var edge = new DagEdge { FromId = callerId, ToId = selfId };
+        if (!graph.Nodes.ContainsKey(callerIdText))
+            graph.AddNode(new ImmutableDagNode<string> { Id = callerIdText, Payload = callerIdText });
+        if (!graph.Nodes.ContainsKey(selfIdText))
+            graph.AddNode(new ImmutableDagNode<string> { Id = selfIdText, Payload = selfIdText });
+        var edge = new DagEdge { FromId = DagNodeId.From(callerIdText), ToId = DagNodeId.From(selfIdText) };
         try {
             graph.AddEdge(edge);
         } catch (InvalidOperationException) {
-            throw new ActorCyclicAskException(callerId, selfId);
+            throw new ActorCyclicAskException(caller, selfId);
         }
         return new WaitGraphScope(_waitGraph, previousGraph);
     }

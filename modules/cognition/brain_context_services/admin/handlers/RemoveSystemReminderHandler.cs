@@ -26,6 +26,6 @@ public sealed partial class RemoveSystemReminderHandler : ServiceEntity, IChatAd
     /// <param name="ct">取消令牌</param>
     /// <returns>表示异步操作的任务</returns>
     public async Task ExecuteAsync(ChatAdminContext context, CancellationToken ct) {
-        await _promptManager.RemoveReminderAsync(context.ReminderId ?? throw new InvalidOperationException("ReminderId is required."), ct).ConfigureAwait(false);
+        await _promptManager.RemoveReminderAsync(context.ReminderId?.Value ?? throw new InvalidOperationException("ReminderId is required."), ct).ConfigureAwait(false);
     }
 }

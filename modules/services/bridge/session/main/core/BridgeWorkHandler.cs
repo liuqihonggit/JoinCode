@@ -291,7 +291,7 @@ internal sealed class BridgeWorkHandler {
         _owner.Services.Tracker.Sessions.Register(work.SessionId, new BridgeSessionState {
             Handle = handle, StartTime = DateTime.UtcNow, WorkId = work.WorkId,
             IngressToken = sessionIngressToken, WorktreePath = createdWorktreePath,
-            CompatId = compatId, IsV2 = useCcrV2,
+            CompatId = CompatId.From(compatId), IsV2 = useCcrV2,
         });
         _owner._deps.BridgeLogger?.AddSession(SessionId.From(compatId), BridgeMain.BuildRemoteSessionUrl(SessionId.From(compatId), config));
         _owner._deps.BridgeLogger?.SetAttached(SessionId.From(compatId));

@@ -13,3 +13,4 @@ global using JoinCode.Abstractions.Utils;
 global using Microsoft.Extensions.Logging;
 global using YamlDotNet.RepresentationModel;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
+global using JoinCode.Abstractions.Ids;

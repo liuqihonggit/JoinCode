@@ -19,10 +19,10 @@ public static partial class PromptAssemblyPlanner {
     /// <summary>
     /// 当前进程生效的 plan 标识；总开关关闭或顺序子开关关闭时为 <see cref="DefaultPlanId"/>。
     /// </summary>
-    public static string CurrentPlanId =>
+    public static PlanId CurrentPlanId =>
         JccPromptWorkflowMode.Inverted && JccPromptWorkflowMode.InvertedOrder
-            ? AcceptanceFirstPlanId
-            : DefaultPlanId;
+            ? PlanId.From(AcceptanceFirstPlanId)
+            : PlanId.From(DefaultPlanId);
 
     /// <summary>
     /// 按当前生效 plan 重排段落。
@@ -30,7 +30,7 @@ public static partial class PromptAssemblyPlanner {
     /// <param name="sections">装配前的段落序列。</param>
     /// <returns>重排后的段落序列。</returns>
     public static IReadOnlyList<SystemPromptSection> Apply(IEnumerable<SystemPromptSection> sections) =>
-        ApplyForPlan(sections, CurrentPlanId);
+        ApplyForPlan(sections, CurrentPlanId.Value);
 
     /// <summary>
     /// 计算段落实际顺序的短指纹（启动诊断与实验台账用）。

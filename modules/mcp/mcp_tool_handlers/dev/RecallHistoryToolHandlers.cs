@@ -55,18 +55,18 @@ public partial class RecallHistoryToolHandlers {
             var hits = 0;
 
             if (!string.IsNullOrWhiteSpace(fold_id)) {
-                var content = await _archiveService.ReadArchiveAsync(sessionId, fold_id.Trim(), cancellationToken).ConfigureAwait(false);
+                var content = await _archiveService.ReadArchiveAsync(sessionId, FoldId.From(fold_id.Trim()), cancellationToken).ConfigureAwait(false);
                 if (content is null) {
                     return ToolResultBuilder.Error().WithText($"Archive '{fold_id}' not found. Use recall_history with query to find archives.").Build();
                 }
-                AppendMatches(sb, fold_id.Trim(), content, query, maxHits, ref hits);
+                AppendMatches(sb, ArchiveId.From(fold_id.Trim()), content, query, maxHits, ref hits);
                 if (hits == 0) sb.AppendLine($"[{fold_id.Trim()}] (archive has no matching text; raw content follows)\n{content}");
             } else {
                 var archives = await _archiveService.ListArchivesAsync(sessionId, cancellationToken).ConfigureAwait(false);
                 foreach (var entry in archives.OrderByDescending(static e => e.Timestamp)) {
                     if (hits >= maxHits) break;
                     var content = await _archiveService.ReadArchiveAsync(sessionId, entry.FoldId, cancellationToken).ConfigureAwait(false);
-                    if (content is not null) AppendMatches(sb, entry.FoldId, content, query, maxHits, ref hits);
+                    if (content is not null) AppendMatches(sb, ArchiveId.From(entry.FoldId.Value), content, query, maxHits, ref hits);
                 }
                 if (hits == 0) {
                     return ToolResultBuilder.Success().WithText($"No archived messages matched '{query}'.").Build();
@@ -86,7 +86,7 @@ public partial class RecallHistoryToolHandlers {
     }
 
     private static void AppendMatches(
-        StringBuilder sb, string archiveId, string archiveJson, string? query,
+        StringBuilder sb, ArchiveId archiveId, string archiveJson, string? query,
         int maxHits, ref int hits) {
         try {
             using var document = JsonDocument.Parse(archiveJson);

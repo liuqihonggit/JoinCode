@@ -12,7 +12,7 @@ public interface IContextArchiveService {
     /// <param name="summary">LLM 生成的摘要文本</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>生成的 fold ID（格式：fold-{timestamp}-{shortHash}）</returns>
-    Task<string> SaveFoldArchiveAsync(
+    Task<FoldId> SaveFoldArchiveAsync(
         SessionId sessionId,
         IReadOnlyList<ApiMessage> foldableMessages,
         string summary,
@@ -37,7 +37,7 @@ public interface IContextArchiveService {
     /// <returns>存档的完整 JSON 内容；不存在时返回 null</returns>
     Task<string?> ReadArchiveAsync(
         SessionId sessionId,
-        string foldId,
+        FoldId foldId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -58,7 +58,7 @@ public interface IContextArchiveService {
 /// </summary>
 public sealed class ContextArchiveEntry {
     /// <summary>获取存档唯一标识。</summary>
-    public string FoldId { get; init; } = string.Empty;
+    public FoldId FoldId { get; init; }
     /// <summary>获取摘要预览（前 200 字符）。</summary>
     public string SummaryPreview { get; init; } = string.Empty;
     /// <summary>获取存档时间。</summary>

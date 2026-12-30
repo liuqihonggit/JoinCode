@@ -68,7 +68,7 @@ public sealed class ConcurrentSessionRecord {
 
     /// <summary>桥会话兼容 ID — 对齐 TS 端 bridgeSessionId</summary>
     [JsonPropertyName("bridgeSessionId")]
-    public string? BridgeSessionId { get; set; }
+    public BridgeSessionId? BridgeSessionId { get; set; }
 
     /// <summary>会话名称 — 对齐 TS 端 name</summary>
     [JsonPropertyName("name")]
@@ -209,7 +209,7 @@ public sealed class ConcurrentSessionService {
     /// 更新桥会话 ID — 对齐 TS 端 updateSessionBridgeId
     /// 记录 bridge session ID 以便 peer 去重
     /// </summary>
-    public Task UpdateBridgeSessionIdAsync(string? bridgeSessionId, CancellationToken ct = default) {
+    public Task UpdateBridgeSessionIdAsync(BridgeSessionId? bridgeSessionId, CancellationToken ct = default) {
         return UpdateAsync(r => r.BridgeSessionId = bridgeSessionId, ct);
     }
 

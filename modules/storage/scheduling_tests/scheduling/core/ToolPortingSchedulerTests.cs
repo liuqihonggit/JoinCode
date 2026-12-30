@@ -49,7 +49,7 @@ public class ToolPortingSchedulerTests {
         _scheduler.GetTask(TaskId.From(first.Id))!.Status.Should().Be(ScheduledTaskStatus.Completed);
         if (dependents.Count > 0) {
             captured.Should().NotBeNull();
-            captured!.CompletedDependencyId.Should().Be(first.Id);
+            captured!.CompletedDependencyId.Should().Be(TaskId.From(first.Id));
         }
     }
 

@@ -39,7 +39,7 @@ public sealed partial class ForkExecutionMiddleware : ServiceEntity, IForkMiddle
         if (context.Agent is null) {
             context.FinalState = ForkState.Failed;
             context.FinalResult = "Agent not spawned";
-            await CleanupWorktreeIfNeededAsync(context.Agent?.ObjectId.UniqueId, ct).ConfigureAwait(false);
+            await CleanupWorktreeIfNeededAsync(ToAgentId(context.Agent), ct).ConfigureAwait(false);
             await next(context, ct).ConfigureAwait(false);
             return;
         }
@@ -79,23 +79,26 @@ public sealed partial class ForkExecutionMiddleware : ServiceEntity, IForkMiddle
             RecordForkMetrics("fork_error", false);
             _logger?.LogError(ex, "Fork {ForkId} failed with exception", context.ForkId);
         } finally {
-            await CleanupWorktreeIfNeededAsync(context.Agent?.ObjectId.UniqueId, ct).ConfigureAwait(false);
+            await CleanupWorktreeIfNeededAsync(ToAgentId(context.Agent), ct).ConfigureAwait(false);
         }
 
         await next(context, ct).ConfigureAwait(false);
     }
 
-    private async Task CleanupWorktreeIfNeededAsync(string? agentId, CancellationToken ct) {
-        if (string.IsNullOrEmpty(agentId) || _worktreeManager is null) return;
+    private static AgentId? ToAgentId(IAgent? agent)
+        => agent is null ? null : AgentId.From(agent.ObjectId.UniqueId);
+
+    private async Task CleanupWorktreeIfNeededAsync(AgentId? agentId, CancellationToken ct) {
+        if (agentId is not { } a || a.IsEmpty || _worktreeManager is null) return;
 
         try {
-            var cleanupDetail = await _worktreeManager.CleanupWorktreeAsync(AgentId.From(agentId), cancellationToken: ct).ConfigureAwait(false);
+            var cleanupDetail = await _worktreeManager.CleanupWorktreeAsync(a, cancellationToken: ct).ConfigureAwait(false);
             if (cleanupDetail.Kept) {
                 _logger?.LogInformation("Fork agent {AgentId} worktree kept: {Path} (reason: {Reason})",
-                    agentId, cleanupDetail.WorktreePath, cleanupDetail.Reason);
+                    a, cleanupDetail.WorktreePath, cleanupDetail.Reason);
             }
         } catch (Exception ex) {
-            _logger?.LogWarning(ex, "Fork agent {AgentId} worktree cleanup failed", agentId);
+            _logger?.LogWarning(ex, "Fork agent {AgentId} worktree cleanup failed", a);
         }
     }
 

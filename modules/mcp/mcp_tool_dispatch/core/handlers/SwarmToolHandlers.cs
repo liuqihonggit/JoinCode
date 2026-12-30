@@ -119,7 +119,8 @@ public sealed class SwarmToolHandlers {
                 return Error("swarm_id 非法；先用 swarm_list 核对 swarm_id。");
             filter = [parsed];
         }
-        var result = await _swarmService.WaitAsync(CurrentSessionId(), filter, timeout_ms, cancellationToken, bee).ConfigureAwait(false);
+        BeeNodeId? beeNodeId = string.IsNullOrWhiteSpace(bee) ? null : BeeNodeId.From(bee);
+        var result = await _swarmService.WaitAsync(CurrentSessionId(), filter, timeout_ms, cancellationToken, beeNodeId).ConfigureAwait(false);
         var events = result.Events;
         var text = new StringBuilder();
         text.AppendLine($"pending={Bool(result.Pending)} events={events.Count}");
@@ -127,7 +128,7 @@ public sealed class SwarmToolHandlers {
             var report = ev.Report is null
                 ? string.Empty
                 : $" report(deferred={ev.Report.DeferredItems.Count},reason={Truncate(ev.Report.Reason, 200)})";
-            text.AppendLine($"- seq={ev.Sequence} kind={ev.Kind} swarm_id={ev.SwarmId.Value} node={ev.NodeId ?? "-"} summary={Truncate(ev.Summary, 300)}{report}");
+            text.AppendLine($"- seq={ev.Sequence} kind={ev.Kind} swarm_id={ev.SwarmId.Value} node={ev.NodeId?.Value ?? "-"} summary={Truncate(ev.Summary, 300)}{report}");
         }
         return ToolResultBuilder.Success().WithText(text.ToString().TrimEnd()).Build();
     }

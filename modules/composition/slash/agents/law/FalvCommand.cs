@@ -243,7 +243,7 @@ public sealed class FalvCommand : ChatCommandBase {
         TerminalHelper.WriteLine("=== 有限视锥 ===");
 
         foreach (var role in Enum.GetValues<JoinCode.Abstractions.Models.Agent.AgentRole>()) {
-            var expanded = engine.ExpandFragment(role, "", "*");
+            var expanded = engine.ExpandFragment(role, FragmentId.From(string.Empty), "*");
             var coneContext = engine switch {
                 ReasoningEngine re => re.ConeOrchestrator.GetRole(role)?.GetConeContext() ?? "无数据",
                 _ => "不可用"

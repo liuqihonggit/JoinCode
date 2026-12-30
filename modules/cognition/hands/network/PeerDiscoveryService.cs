@@ -8,7 +8,7 @@ public sealed partial class PeerDiscoveryService : ServiceEntity, IPeerDiscovery
     /// <summary>当有新对等端加入时触发，参数为加入的对等端信息。</summary>
     public event EventHandler<PeerInfo>? PeerConnected;
     /// <summary>当有对等端断开时触发，参数为断开的对等端标识。</summary>
-    public event EventHandler<string>? PeerDisconnected;
+    public event EventHandler<PeerId>? PeerDisconnected;
 
     /// <summary>构造对等端发现服务实例。</summary>
     /// <param name="logger">可选的日志记录器，传入 null 时静默运行。</param>
@@ -30,8 +30,8 @@ public sealed partial class PeerDiscoveryService : ServiceEntity, IPeerDiscovery
 
     /// <summary>按标识移除已连接的对等端，并触发 <see cref="PeerDisconnected"/> 事件。</summary>
     /// <param name="peerId">要移除的对等端标识。</param>
-    public void RemovePeer(string peerId) {
-        ImmutableInterlocked.Update(ref _peers, d => d.Remove(peerId));
+    public void RemovePeer(PeerId peerId) {
+        ImmutableInterlocked.Update(ref _peers, d => d.Remove(peerId.Value));
         PeerDisconnected?.Invoke(this, peerId);
         _logger?.LogInformation("Peer disconnected: {Id}", peerId);
     }

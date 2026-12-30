@@ -11,13 +11,13 @@ public sealed class ReviewConvergenceSessionTests {
     ];
 
     private static void CompleteRound(ReviewWorkflowSession workflow, string swarmId) {
-        workflow.ValidateAndAcceptDispatch(swarmId, CodeThreeNodes(), false).Accepted.Should().BeTrue();
+        workflow.ValidateAndAcceptDispatch(SwarmId.From(swarmId), CodeThreeNodes(), false).Accepted.Should().BeTrue();
         var snapshots = new List<ReviewSwarmNodeSnapshot> {
             new("correctness", null, 0, ReviewSwarmNodeStatus.Completed),
             new("contract", null, 0, ReviewSwarmNodeStatus.Completed),
             new("tests", null, 0, ReviewSwarmNodeStatus.Completed),
         };
-        workflow.ObserveSwarmNodes(swarmId, snapshots).Should().BeTrue();
+        workflow.ObserveSwarmNodes(SwarmId.From(swarmId), snapshots).Should().BeTrue();
     }
 
     private static RoundGateInvocation Invoke(
@@ -47,7 +47,7 @@ public sealed class ReviewConvergenceSessionTests {
         session.EvaluateStop(required: true).Allowed.Should().BeFalse();
 
         session.Record(Invoke(RoundGateChoice.Rework, defectClass: "boundary:blocker", subject: "边界处理"));
-        workflow.ValidateAndAcceptDispatch("swarm-skip-fix", CodeThreeNodes(), false).Accepted.Should().BeFalse("失败后未写文件不得空转复审");
+        workflow.ValidateAndAcceptDispatch(SwarmId.From("swarm-skip-fix"), CodeThreeNodes(), false).Accepted.Should().BeFalse("失败后未写文件不得空转复审");
         session.Record(Invoke(RoundGateChoice.SelfAccept, RoundGateVerdict.Pass));
         session.SelfAcceptPassed.Should().BeFalse("没派新鱼群复审不得 pass");
 

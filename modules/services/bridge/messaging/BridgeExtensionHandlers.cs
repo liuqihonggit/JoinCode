@@ -243,7 +243,7 @@ public sealed class SecretHandler : ControlRequestHandlerBase {
 
                 var newEntry = await _workSecretStore.RotateAsync(SecretId.From(secretId), newPlainValue, ct: cancellationToken).ConfigureAwait(false);
                 return CreateSuccessResponse(request, JsonSerializer.SerializeToElement(
-                    new SecretRotateResultData { NewSecretId = newEntry.SecretId.Value, Name = newEntry.Name },
+                    new SecretRotateResultData { NewSecretId = newEntry.SecretId, Name = newEntry.Name },
                     BridgeJsonContext.Default.SecretRotateResultData));
             }
 
@@ -289,7 +289,7 @@ public sealed class PeerHandler : ControlRequestHandlerBase {
                 if (string.IsNullOrWhiteSpace(localPeerId) || string.IsNullOrWhiteSpace(remotePeerId))
                     return CreateErrorResponse(request, "Missing 'localPeerId' or 'remotePeerId' parameter");
 
-                var session = await _peerSessionManager.CreatePeerSessionAsync(localPeerId, remotePeerId, cancellationToken).ConfigureAwait(false);
+                var session = await _peerSessionManager.CreatePeerSessionAsync(PeerId.From(localPeerId), PeerId.From(remotePeerId), cancellationToken).ConfigureAwait(false);
                 return CreateSuccessResponse(request, JsonSerializer.SerializeToElement(
                     new PeerManageResultData { SessionId = session.SessionId, Status = session.Status.ToString() },
                     BridgeJsonContext.Default.PeerManageResultData));

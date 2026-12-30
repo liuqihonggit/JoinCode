@@ -44,11 +44,11 @@ internal sealed class TeamMessageDispatcher {
             var details = room.MemberDetails;
             var team = room.Info;
             return members
-                .Where(m => m.Value != message.SenderId && IsAdminOrOwner(m, details, team))
+                .Where(m => m != message.SenderId && IsAdminOrOwner(m, details, team))
                 .ToList();
         }
 
-        return members.Where(m => m.Value != message.SenderId).ToList();
+        return members.Where(m => m != message.SenderId).ToList();
     }
 
     /// <summary>
@@ -74,7 +74,7 @@ internal sealed class TeamMessageDispatcher {
         if (_mailboxService is not null && sessionId is not null) {
             var tasks = targetAgentIds
                 .Select(m => _mailboxService.SendAsync(new MailboxSendRequest {
-                    FromAgentId = AgentId.From(message.SenderId),
+                    FromAgentId = message.SenderId,
                     ToAgentId = m,
                     MessageType = message.MessageType,
                     Content = message.Content,
@@ -91,7 +91,7 @@ internal sealed class TeamMessageDispatcher {
 
         if (_mailboxHub is not null) {
             var coordinatorMsg = new CoordinatorMessage {
-                FromAgentId = AgentId.From(message.SenderId),
+                FromAgentId = message.SenderId,
                 ToAgentId = message.ToAgentId ?? AgentId.From("broadcast"),
                 MessageType = message.MessageType,
                 Content = message.Content,
@@ -110,14 +110,14 @@ internal sealed class TeamMessageDispatcher {
     /// 持久化直发消息到文件邮箱与 MailboxHub
     /// </summary>
     public async Task PersistDirectMessageToMailboxAsync(
-        AgentId targetAgentId, string senderId, string content, string messageType, TeamId teamId,
+        AgentId targetAgentId, AgentId senderId, string content, string messageType, TeamId teamId,
         CancellationToken cancellationToken) {
         var sessionId = _registry.TryGetRoom(teamId, out var room) ? room.SessionId : null;
 
         if (_mailboxService is not null && sessionId is not null) {
             try {
                 await _mailboxService.SendAsync(new MailboxSendRequest {
-                    FromAgentId = AgentId.From(senderId),
+                    FromAgentId = senderId,
                     ToAgentId = targetAgentId,
                     MessageType = messageType,
                     Content = content,
@@ -130,7 +130,7 @@ internal sealed class TeamMessageDispatcher {
 
         if (_mailboxHub is not null) {
             var coordinatorMsg = new CoordinatorMessage {
-                FromAgentId = AgentId.From(senderId),
+                FromAgentId = senderId,
                 ToAgentId = targetAgentId,
                 MessageType = messageType,
                 Content = content,

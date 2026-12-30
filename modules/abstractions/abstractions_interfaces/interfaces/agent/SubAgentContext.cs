@@ -54,7 +54,7 @@ public sealed class SubAgentContext {
     /// <summary>获取是否为内置子智能体。</summary>
     public bool IsBuiltIn { get; init; }
     /// <summary>获取或设置发起调用的请求标识。</summary>
-    public string? InvokingRequestId { get; set; }
+    public RequestId? InvokingRequestId { get; set; }
     /// <summary>获取或设置是否已发出调用事件。</summary>
     public bool InvocationEmitted { get; set; }
     /// <summary>获取或设置显示名称。</summary>
@@ -81,7 +81,7 @@ public sealed class SubAgentContext {
     public TeammateMeta? TeammateMeta { get; set; }
 
     /// <summary>消费并清空发起调用的请求标识,返回原值。</summary>
-    public string? ConsumeInvokingRequestId() {
+    public RequestId? ConsumeInvokingRequestId() {
         var id = InvokingRequestId;
         InvokingRequestId = null;
         return id;

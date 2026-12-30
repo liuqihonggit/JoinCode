@@ -60,7 +60,7 @@ public sealed class CollapsedSegmentInfo {
     /// <summary>
     /// 段唯一标识
     /// </summary>
-    public required string SegmentId { get; init; }
+    public required SegmentId SegmentId { get; init; }
     /// <summary>
     /// 段类型
     /// </summary>

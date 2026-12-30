@@ -7,7 +7,7 @@ public sealed class EvidenceGraphNode {
     /// <summary>
     /// 证据标识
     /// </summary>
-    public required string EvidenceId { get; init; }
+    public required EvidenceId EvidenceId { get; init; }
 
     /// <summary>
     /// 初始权重
@@ -27,7 +27,7 @@ public sealed class EvidenceGraphEdge {
     /// <summary>
     /// 源节点标识
     /// </summary>
-    public required string SourceId { get; init; }
+    public required EvidenceId SourceId { get; init; }
 
     /// <summary>
     /// 目标节点标识
@@ -50,7 +50,7 @@ public sealed class EvidenceGraphEdge {
 /// </summary>
 public sealed class EvidenceGraph {
     private ImmutableHamT<string, EvidenceGraphNode> _nodes = ImmutableHamT<string, EvidenceGraphNode>.Empty;
-    private ImmutableHamT<(string SourceId, TargetId TargetId), EvidenceGraphEdge> _edges = ImmutableHamT<(string SourceId, TargetId TargetId), EvidenceGraphEdge>.Empty;
+    private ImmutableHamT<(EvidenceId SourceId, TargetId TargetId), EvidenceGraphEdge> _edges = ImmutableHamT<(EvidenceId SourceId, TargetId TargetId), EvidenceGraphEdge>.Empty;
     private readonly EvidenceWeightCalculator _calculator = new();
 
     /// <summary>
@@ -74,7 +74,7 @@ public sealed class EvidenceGraph {
     public void AddNode(EvidenceRecord evidence, int corroborationCount = 0) {
         var weight = _calculator.CalculateWeight(evidence, corroborationCount);
         var node = new EvidenceGraphNode {
-            EvidenceId = evidence.Id,
+            EvidenceId = EvidenceId.From(evidence.Id),
             InitialWeight = weight.Total,
             CurrentWeight = weight.Total,
         };
@@ -87,7 +87,7 @@ public sealed class EvidenceGraph {
     /// <summary>
     /// 添加边
     /// </summary>
-    public void AddEdge(string sourceId, TargetId targetId, double strength = 1.0, string? label = null) {
+    public void AddEdge(EvidenceId sourceId, TargetId targetId, double strength = 1.0, string? label = null) {
         var edge = new EvidenceGraphEdge {
             SourceId = sourceId,
             TargetId = targetId,
@@ -111,11 +111,11 @@ public sealed class EvidenceGraph {
             var newWeights = new Dictionary<string, double>();
 
             foreach (var node in nodesSnapshot.Values) {
-                var neighborMessages = GetNeighbors(NodeId.From(node.EvidenceId))
-                    .Select(n => n.CurrentWeight * GetEdgeStrength(node.EvidenceId, n.EvidenceId))
+                var neighborMessages = GetNeighbors(NodeId.From(node.EvidenceId.Value))
+                    .Select(n => n.CurrentWeight * GetEdgeStrength(DagNodeId.From(node.EvidenceId.Value), DagNodeId.From(n.EvidenceId.Value)))
                     .ToList();
 
-                newWeights[node.EvidenceId] =
+                newWeights[node.EvidenceId.Value] =
                     SelfRetention * node.CurrentWeight +
                     NeighborAggregation * (neighborMessages.Count > 0 ? neighborMessages.Average() : 0);
             }
@@ -155,8 +155,8 @@ public sealed class EvidenceGraph {
         var edgesSnapshot = _edges;
         var nodesSnapshot = _nodes;
         var neighborIds = edgesSnapshot.Values
-            .Where(e => e.SourceId == nodeId.Value || e.TargetId.Value == nodeId.Value)
-            .Select(e => e.SourceId == nodeId.Value ? e.TargetId.Value : e.SourceId)
+            .Where(e => e.SourceId.Value == nodeId.Value || e.TargetId.Value == nodeId.Value)
+            .Select(e => e.SourceId.Value == nodeId.Value ? e.TargetId.Value : e.SourceId.Value)
             .ToHashSet();
 
         return neighborIds
@@ -165,11 +165,11 @@ public sealed class EvidenceGraph {
             .ToList();
     }
 
-    internal double GetEdgeStrength(string fromId, string toId) {
+    internal double GetEdgeStrength(DagNodeId fromId, DagNodeId toId) {
         var edges = _edges;
-        if (edges.TryGetValue((fromId, TargetId.From(toId)), out var edge))
+        if (edges.TryGetValue((EvidenceId.From(fromId.Value), TargetId.From(toId.Value)), out var edge))
             return edge.RelationshipStrength;
-        if (edges.TryGetValue((toId, TargetId.From(fromId)), out var reverseEdge))
+        if (edges.TryGetValue((EvidenceId.From(toId.Value), TargetId.From(fromId.Value)), out var reverseEdge))
             return reverseEdge.RelationshipStrength;
         return 1.0;
     }
@@ -178,7 +178,7 @@ public sealed class EvidenceGraph {
         var edges = _edges;
         var nodes = _nodes;
         var inDegree = edges.Values.Count(e => e.TargetId.Value == nodeId.Value);
-        var outDegree = edges.Values.Count(e => e.SourceId == nodeId.Value);
+        var outDegree = edges.Values.Count(e => e.SourceId.Value == nodeId.Value);
         return nodes.Count > 0 ? (inDegree + outDegree) / (double)nodes.Count : 0;
     }
 

@@ -110,9 +110,9 @@ public class AskWithRetryTest {
         graph.AddNode(new DagNode<string> { Id = aId, Payload = aId });
         graph.AddNode(new DagNode<string> { Id = bId, Payload = bId });
         graph.AddNode(new DagNode<string> { Id = cId, Payload = cId });
-        graph.AddEdge(new DagEdge { FromId = aId, ToId = bId });
-        graph.AddEdge(new DagEdge { FromId = bId, ToId = cId });
-        graph.WouldCreateCycle(cId, aId).Should().BeTrue("A→B→C→A 构成间接环");
+        graph.AddEdge(new DagEdge { FromId = DagNodeId.From(aId), ToId = DagNodeId.From(bId) });
+        graph.AddEdge(new DagEdge { FromId = DagNodeId.From(bId), ToId = DagNodeId.From(cId) });
+        graph.WouldCreateCycle(DagNodeId.From(cId), DagNodeId.From(aId)).Should().BeTrue("A→B→C→A 构成间接环");
     }
 
     /// <summary>
@@ -125,8 +125,8 @@ public class AskWithRetryTest {
         var graph = new Dag<string>();
         graph.AddNode(new DagNode<string> { Id = aId, Payload = aId });
         graph.AddNode(new DagNode<string> { Id = bId, Payload = bId });
-        graph.AddEdge(new DagEdge { FromId = aId, ToId = bId });
-        graph.WouldCreateCycle(bId, aId).Should().BeTrue("A→B→A 构成直接环");
+        graph.AddEdge(new DagEdge { FromId = DagNodeId.From(aId), ToId = DagNodeId.From(bId) });
+        graph.WouldCreateCycle(DagNodeId.From(bId), DagNodeId.From(aId)).Should().BeTrue("A→B→A 构成直接环");
     }
 
     /// <summary>
@@ -141,9 +141,9 @@ public class AskWithRetryTest {
         graph.AddNode(new DagNode<string> { Id = aId, Payload = aId });
         graph.AddNode(new DagNode<string> { Id = bId, Payload = bId });
         graph.AddNode(new DagNode<string> { Id = cId, Payload = cId });
-        graph.AddEdge(new DagEdge { FromId = aId, ToId = bId });
-        graph.AddEdge(new DagEdge { FromId = bId, ToId = cId });
-        graph.WouldCreateCycle(aId, bId).Should().BeFalse("A→B→C 不构成环");
+        graph.AddEdge(new DagEdge { FromId = DagNodeId.From(aId), ToId = DagNodeId.From(bId) });
+        graph.AddEdge(new DagEdge { FromId = DagNodeId.From(bId), ToId = DagNodeId.From(cId) });
+        graph.WouldCreateCycle(DagNodeId.From(aId), DagNodeId.From(bId)).Should().BeFalse("A→B→C 不构成环");
     }
 
     /// <summary>验证 allowNonIdempotentRetry=false 时非幂等命令抛 InvalidOperationException</summary>

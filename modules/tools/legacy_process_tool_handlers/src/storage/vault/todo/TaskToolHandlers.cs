@@ -103,7 +103,7 @@ public class TaskToolHandlers {
     public async Task<ToolResult> TaskUpdateAsync(
         [McpToolOptions] TaskUpdateOptions options,
         CancellationToken cancellationToken = default) {
-        var command = new TaskUpdateCommand(TaskId.From(options.TaskId), options.Title, options.Description, options.Status, options.Assignee, options.DueDate, options.Priority, options.Tags);
+        var command = new TaskUpdateCommand(options.TaskId, options.Title, options.Description, options.Status, options.Assignee, options.DueDate, options.Priority, options.Tags);
         var validationError = ValidateCommand(command);
         if (validationError is not null) {
             return ToolResultBuilder.Error().WithText(validationError.FormattedMessage).WithDiagnostic(validationError).Build();

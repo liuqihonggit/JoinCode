@@ -122,18 +122,18 @@ public sealed class CompactCommandComposableTests : IDisposable {
         composable.Setup(c => c.ExecuteAsync(It.IsAny<ComposableCompactionRequest>(), It.IsAny<CancellationToken>()))
             .Callback((ComposableCompactionRequest request, CancellationToken _) => captured.Add(request))
             .ReturnsAsync(new PersistedCompactionResult {
-                PlanId = "map-reduce",
+                PlanId = PlanId.From("map-reduce"),
                 Succeeded = true,
                 Changed = switched,
                 State = new PersistedCompactionState {
                     WindowSwitched = switched,
-                    RootMapId = switched ? "map-root-1" : null,
+                    RootMapId = switched ? RootMapId.From("map-root-1") : null,
                     MessagesRemoved = switched ? 3 : 0,
                     MessagesPreserved = switched ? 1 : 0,
                     PostCompactTokens = switched ? 20 : 0,
                 },
                 Trace = switched
-                    ? [new CompactionStageTraceEntry { StageId = "chunk-map-reduce", Status = CompactionStageStatus.Applied }]
+                    ? [new CompactionStageTraceEntry { StageId = StageId.From("chunk-map-reduce"), Status = CompactionStageStatus.Applied }]
                     : [],
             });
 

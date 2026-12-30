@@ -21,7 +21,7 @@ internal sealed class PerceptionDaemonHost {
     private readonly PerceptionDaemonOptions _options;
     private readonly IFileSystem _fs;
     private readonly PerceptionWatchProbe _probe;
-    private readonly Dictionary<string, PerceptionDaemonWatchView> _watches = new(StringComparer.Ordinal);
+    private readonly Dictionary<WatchId, PerceptionDaemonWatchView> _watches = new();
     private readonly Channel<Action> _mailbox = Channel.CreateUnbounded<Action>(new UnboundedChannelOptions {  // style-allow: unbounded — Actor 单线程串行邮箱，HTTP 命令与定时 tick 均汇入此队列
         SingleReader = true,
         SingleWriter = false,
@@ -54,7 +54,7 @@ internal sealed class PerceptionDaemonHost {
             _sequence = Math.Max(0, state.NextSequence - 1);
             var now = DateTimeOffset.UtcNow;
             foreach (var view in state.Watches) {
-                if (string.IsNullOrWhiteSpace(view.WatchId) || view.ExpiresAt <= now) continue;
+                if (view.WatchId.IsEmpty || view.ExpiresAt <= now) continue;
                 view.NextCheckAt = now;
                 _watches[view.WatchId] = view;
                 _sequence = Math.Max(_sequence, view.TriggeredSeq);
@@ -73,7 +73,7 @@ internal sealed class PerceptionDaemonHost {
                 NextSequence = _sequence + 1,
                 Watches = _watches.Values
                     .OrderBy(static view => view.CreatedAt)
-                    .ThenBy(static view => view.WatchId, StringComparer.Ordinal)
+                    .ThenBy(static view => view.WatchId)
                     .Select(Clone)
                     .ToList(),
             };
@@ -185,14 +185,13 @@ internal sealed class PerceptionDaemonHost {
     }
 
     /// <summary>移除一条 watch（循环线程内调用）。</summary>
-    internal PerceptionDaemonWatchRemoveResponse RemoveWatch(string watchId) {
-        var id = (watchId ?? string.Empty).Trim();
-        if (id.Length == 0) return new PerceptionDaemonWatchRemoveResponse { Error = "missing-id" };
-        if (!_watches.Remove(id))
-            return new PerceptionDaemonWatchRemoveResponse { WatchId = id, Removed = false, Error = "not-found" };
+    internal PerceptionDaemonWatchRemoveResponse RemoveWatch(WatchId watchId) {
+        if (watchId.IsEmpty) return new PerceptionDaemonWatchRemoveResponse { Error = "missing-id" };
+        if (!_watches.Remove(watchId))
+            return new PerceptionDaemonWatchRemoveResponse { WatchId = watchId, Removed = false, Error = "not-found" };
         Persist();
-        PerceptionDaemonLog.Write($"watch removed id={id}");
-        return new PerceptionDaemonWatchRemoveResponse { WatchId = id, Removed = true };
+        PerceptionDaemonLog.Write($"watch removed id={watchId}");
+        return new PerceptionDaemonWatchRemoveResponse { WatchId = watchId, Removed = true };
     }
 
     /// <summary>列出 watch；session 为空或 * 时列出全部（循环线程内调用）。</summary>
@@ -201,7 +200,7 @@ internal sealed class PerceptionDaemonHost {
         var watches = _watches.Values
             .Where(view => IsVisible(view, sessionId))
             .OrderBy(static view => view.CreatedAt)
-            .ThenBy(static view => view.WatchId, StringComparer.Ordinal)
+            .ThenBy(static view => view.WatchId)
             .Select(Clone)
             .ToList();
         return new PerceptionDaemonWatchListResponse { Watches = watches };
@@ -214,7 +213,7 @@ internal sealed class PerceptionDaemonHost {
         var visible = _watches.Values
             .Where(view => IsVisible(view, sessionId))
             .OrderBy(static view => view.CreatedAt)
-            .ThenBy(static view => view.WatchId, StringComparer.Ordinal)
+            .ThenBy(static view => view.WatchId)
             .ToList();
         return new PerceptionDaemonSnapshotResponse {
             ServedAt = now,
@@ -230,7 +229,7 @@ internal sealed class PerceptionDaemonHost {
 
     private List<PerceptionDaemonHandle> BuildHandles(IReadOnlyList<PerceptionDaemonWatchView> visible, DateTimeOffset now) =>
         visible.Select(view => new PerceptionDaemonHandle {
-            HandleId = $"watch:{view.WatchId}",
+            HandleId = HandleId.From($"watch:{view.WatchId}"),
             Subject = view.Subject,
             Kind = nameof(PerceptionSourceKind.Remote),
             ElapsedText = FormatElapsed(now - view.CreatedAt),
@@ -271,7 +270,7 @@ internal sealed class PerceptionDaemonHost {
             : visible.Select(view => new PerceptionDaemonEvaluation {
                 RuleId = PerceptionRuleIds.DaemonWatchesActive,
                 RuleVersion = "1",
-                SubjectKey = view.WatchId,
+                SubjectKey = view.WatchId.Value,
                 Status = view.Status == PerceptionDaemonWatchStatuses.Triggered ? "met" : "not-met",
                 ReasonCode = view.Status == PerceptionDaemonWatchStatuses.Triggered ? "watch-triggered" : "watch-armed",
                 Eligible = view.Status == PerceptionDaemonWatchStatuses.Triggered,
@@ -332,11 +331,11 @@ internal sealed class PerceptionDaemonHost {
 
     private void Touch() => Volatile.Write(ref _lastActivityTicks, DateTimeOffset.UtcNow.UtcTicks);
 
-    private string NextWatchId() {
+    private WatchId NextWatchId() {
         while (true) {
             var candidate = $"watch-{_nextWatchNumber.ToString("D4", CultureInfo.InvariantCulture)}";
             _nextWatchNumber++;
-            if (!_watches.ContainsKey(candidate)) return candidate;
+            if (!_watches.ContainsKey(WatchId.From(candidate))) return WatchId.From(candidate);
         }
     }
 

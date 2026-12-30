@@ -41,7 +41,7 @@ internal sealed class DToTStateStore {
     /// <summary>构造快照文件名（不含扩展名）。</summary>
     /// <param name="sessionId">会话 id。</param>
     /// <returns>状态 id。</returns>
-    public static string BuildStateId(SessionId sessionId) => "dtot_" + Sanitize(sessionId.Value);
+    public static DToTStateId BuildStateId(SessionId sessionId) => DToTStateId.From("dtot_" + Sanitize(sessionId.Value));
 
     /// <summary>
     /// 尝试读取快照；不存在或损坏返回 <see langword="null"/>。
@@ -72,7 +72,7 @@ internal sealed class DToTStateStore {
     public void Save(DToTStateSnapshot snapshot) {
         ArgumentNullException.ThrowIfNull(snapshot);
         var directory = ResolveDirectory(snapshot.SessionId);
-        var path = Path.Combine(directory, snapshot.StateId + ".json");
+        var path = Path.Combine(directory, snapshot.StateId.Value + ".json");
         var tempPath = path + ".tmp";
         try {
             _fileSystem.CreateDirectory(directory);
@@ -102,7 +102,7 @@ internal sealed class DToTStateStore {
     }
 
     private string GetSnapshotPath(SessionId sessionId) =>
-        Path.Combine(ResolveDirectory(sessionId), BuildStateId(sessionId) + ".json");
+        Path.Combine(ResolveDirectory(sessionId), BuildStateId(sessionId).Value + ".json");
 
     private static string Sanitize(string value) {
         if (string.IsNullOrWhiteSpace(value)) {

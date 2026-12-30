@@ -199,15 +199,15 @@ internal static class PerceptionCommand {
         return true;
     }
 
-    private static bool TryResolveExperiment(string[] args, out string experimentId, out string error) {
-        experimentId = string.Empty;
+    private static bool TryResolveExperiment(string[] args, out ExperimentId experimentId, out string error) {
+        experimentId = ExperimentId.Empty;
         error = string.Empty;
         var raw = FlatSubCommandRouter.GetOptionValue(args, "--experiment");
         if (string.IsNullOrWhiteSpace(raw)) {
             error = "error: 缺少 --experiment 参数。\n正确写法: jcc perception report --experiment conflict_option_order";
             return false;
         }
-        experimentId = raw.Trim();
+        experimentId = ExperimentId.From(raw.Trim());
         return true;
     }
 

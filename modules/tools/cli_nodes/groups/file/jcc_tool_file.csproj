@@ -25,6 +25,8 @@
          write/edit 把 BOM 吃掉，UTF-16 文件还会被静默转成 UTF-8）。规则只留一份，放最低层。 -->
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/bcl_bridge/BclBridge.csproj" />
 <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.BclBridge" Version="$(JccComponentPackageVersion)" />
+    <!-- 纯文本变换核：宿主 FileEditLogic 与本组 FileCommands 共用同一实现 -->
+    <ProjectReference Include="$(RepoRoot)modules/tools/tool_core/file/ToolCore.File.csproj" />
   </ItemGroup>
 
 </Project>

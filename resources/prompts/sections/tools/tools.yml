@@ -26,15 +26,13 @@ blocks:
   always_registered_intro: |-
     本轮 tools 字段中始终注册的工具（共 {{count}} 个，无需再发现）：
   execution_legend: |-
-    工具后面的〔…〕是执行位，直接决定这次调用会不会把回合卡住：〔control〕毫秒级控制面，可连续调用；〔sync〕前台等待，结果立即可用；〔bounded 预算〕前台最多等这么久，超时转后台并返回 task_id；〔backend〕立即返回 task_id，结果稍后自动送回。收到 task_id 说明任务仍在跑 —— 不是失败，不要重发同一调用。带〔重试〕的工具在遇到网络抖动 / 5xx / 限流等瞬态失败时由托管层自动重试（最多 3 次，任务保持运行，无需重发）；没有〔重试〕的工具不自动重试。工具调用协议 v1（所有工具通用）：参数里以 _ 开头的都是控制键，由协议层校验并剥离、不会传给工具——`_retry`（`"none"` 关闭本次自动重试 | `"auto"` 默认跟随工具声明）、`_retry_max_attempts`（1~10 调整本次尝试次数上限，1 等价不重试）；非法取值会直接返回 SV002/SV003/SV004 协议错误而不执行工具。要查某个具体工具的执行位与预算，用 `<exe> <工具名> -h`，帮助里会明确写出。
+    执行位〔control/sync/bounded 预算/backend〕决定前台等待还是转后台；收到 task_id = 仍在运行，不是失败，不要重发。瞬态失败由托管层自动重试。`_retry` / `_retry_max_attempts` 为本次控制键（不传给工具）；详细执行位查 `<exe> <工具名> -h`。
   execution_legend_all_background: |-
-    本次运行采用“万物皆后台”：所有业务工具都会先启动后台；若在短窗口内完成则直接返回结果，否则返回 task_id。〔control〕是控制面例外（tool_task_* 等），仍立即执行，不能自己再被后台化。工具后面的〔sync / bounded 预算 / backend〕只表示预期耗时与建议等待预算，不改变后台启动。收到 task_id 后：需要结果用 `tool_task_wait`（每次只泵送一个短窗口，不会无限阻塞）；不想等用 `tool_task_cancel`；不要重复发起同一调用。
-    瞬态失败（网络抖动 / 5xx / 限流）由托管层自动重试（标注“重试：瞬态失败自动重试”的工具，任务保持运行，不中途重新发 Pending）；终态结果（成功或重试耗尽）才是最终结论。看到任务显示“仍在运行 / 重试中第 N 次”属于正常：不要重发同一调用，不要用 tool_task_cancel 取消重试中的任务，也不要用 tool_task_wait 反复轮询（等候后台走闸门 6，完成通知会自动送回）。
-    工具调用协议 v1（所有工具通用）：参数里以 _ 开头的都是控制键，由协议层校验并剥离、不会传给工具——`_retry`（`"none"` 关闭本次自动重试 | `"auto"` 默认跟随工具声明）、`_retry_max_attempts`（1~10 调整本次尝试次数上限，1 等价不重试）；非法取值会直接返回 SV002/SV003/SV004 协议错误而不执行工具。
+    万物皆后台：业务工具短窗口内完成则直返，否则返回 task_id；〔control〕例外，立即执行。要结果用 `tool_task_wait`，放弃用 `tool_task_cancel`，不要重发或反复轮询，完成通知会自动送回。`_retry` / `_retry_max_attempts` 为本次控制键。
   execution_legend_all_foreground: |-
-    本次运行采用“全前台”：所有工具调用都会同步等待并直接返回真实结果，不会返回 task_id，也不存在需要等待或取消的后台任务（无需调用 tool_task_*）。工具后面的〔control / sync / bounded 预算 / backend〕只是登记表中的静态执行位，本轮一律按前台同步执行，只作为预期耗时参考。带〔重试〕的工具在遇到网络抖动 / 5xx / 限流等瞬态失败时由托管层自动重试（最多 3 次，任务保持运行，无需重发）；没有〔重试〕的工具不自动重试。工具调用协议 v1（所有工具通用）：参数里以 _ 开头的都是控制键，由协议层校验并剥离、不会传给工具——`_retry`（`"none"` 关闭本次自动重试 | `"auto"` 默认跟随工具声明）、`_retry_max_attempts`（1~10 调整本次尝试次数上限，1 等价不重试）；非法取值会直接返回 SV002/SV003/SV004 协议错误而不执行工具。要查某个具体工具的执行位与预算，用 `<exe> <工具名> -h`。
+    全前台：所有工具同步返回结果，不产生 task_id，无需 tool_task_*；〔…〕仅作耗时参考。瞬态失败自动重试。`_retry` / `_retry_max_attempts` 为本次控制键；详细执行位查 `<exe> <工具名> -h`。
   bash_directive: |-
-    bash 是外执入口：用于系统命令与独立进程分组 exe（jcc-tool-<组> <工具>）。依赖会话状态的宿主工具（TODO、蜂群、压缩、门控工具、外部 MCP）一律用静态基础工具 exec 在宿主进程内调用，禁止用 bash 启动新的 jcc 进程代替。
+    bash 用于系统命令与独立分组 exe（jcc-tool-<组>）。宿主态工具（TODO/蜂群/压缩/门控/外部 MCP）一律走 exec，禁止用 bash 启动新 jcc 进程。
   index_missing: |-
     分组索引未随包发布 —— 先用基础工具 find_tools 现场发现，不要假设某个命令存在。
   restricted_empty: |-
@@ -48,24 +46,16 @@ blocks:
   normal_header: |-
     其余能力不在首轮 tools 清单里，而是分装在 {{group_count}} 个独立 exe 里（共 {{tool_count}} 个工具，其中 {{isolated_count}} 个不经过宿主直接执行；宿主内工具与外部 MCP 工具由 exec 调度）。独立 exe 的 `-h` 就是它的说明书 —— 先按定位挑组，再按需读，不要预先整段读：
   usage_rules: |-
-    用法五条：① 先调用基础工具 `find_tools --query <关键词>` 查找工具，它会返回放置（in_process/process/mcp）与准确调用语法 ② 独立进程工具用 `bash -lc "jcc-tool-<组> <工具> --参数 值"`（或 `jcc tool call <组> <工具> --参数 值`，宿主会按放置分流）③ 宿主内工具与外部 MCP 工具用 `exec --tool <id> --args '{...}'`；门控工具（报错才出现）同样只通过 exec 调用 ④ 独立 exe 用 `<exe> -h` / `<exe> -h <关键词>` / `<exe> <工具> -h` 阅读参数表 ⑤ 聊天记录公告里的工具不在 tools 字段中，按公告给出的 exec 句式调用。
+    用法：① `find_tools --query <词>` 查放置与语法 ② process 组用 `bash -lc "jcc-tool-<组> <工具> ..."` 或 `jcc tool call <组> <工具> ...` ③ 宿主工具与外部 MCP 用 `exec --tool <id> --args '{...}'`；报错门控工具同样只走 exec ④ `<exe> -h` 读参数表 ⑤ 公告里的工具不在 tools 字段，按公告句式用 exec。
   find_hint: |-
-    记不清归哪个组或会不会跨进程时：用基础工具 `find_tools`（可带 --kind in_process/process/mcp/gated）；命令行排查可 `jcc tool tree` / `jcc tool find <关键词>`。
+    不确定归组/放置时用 `find_tools`（--kind in_process/process/mcp/gated），命令行可 `jcc tool tree` / `jcc tool find <词>`。
   explore_once: |-
-    探索一次就记住：同一任务内不要反复 tree/find 同一个关键词，查到就往下做；探索结果用完即弃，不要复述进回答。
+    同一关键词不要反复 tree/find；查到就往下做，探索结果不复述进回答。
   coverage_note: |-
-    上面这些组就是能力的全部范围 —— 组里搜不到才是真没有；不要因为首轮清单没列出某个能力就断言它不存在。
+    列出的组即能力全范围；组里搜不到才是真没有，别因首轮清单未列就断言不存在。
   prefer_cli: |-
-    当专用 CLI 节点能完成时优先用它，而不是用裸 shell 命令硬拼（例如用文件节点的 edit 而不是 sed -i），这样用户能看懂并审查你的改动。
+    专用 CLI 节点能完成就用它，不用裸 shell 硬拼，便于用户审查改动。
   delete_safety: |-
-    删除安全（先解析、后删除）：
-    1) 删除前必须让工具返回解析后的目标事实（规范化绝对路径、文件数、目录数、总字节、最大单文件、ReparsePoint、枚举完整性、清单指纹），不要依据原始命令字符串判断。
-    2) 删除统一走 delete_path；不要用 PowerShell、Python 或 shell 拼接生成删除命令。PowerShell 删除会被宿主直接拦截（含 -File 脚本与 -EncodedCommand）。
-    3) 编译产物（bin、obj、build、artifacts、TestResults、coverage、dist）可删；但只限当前项目根内的构建输出，用户目录/系统目录里的同名目录不算编译产物。
-    4) 结构化删除在无人值守（Bypass/Unattended）由删除主管 AI 审核；shell 删除只走宿主硬闸/Ask，不会进入主管，别把 shell 当成绕过通道。
-    5) 指纹可选：想核对两次调用清单是否一致时带 expected_fingerprint；不带也能删。
-    6) 路径含空格/引号必须核对解析后的绝对路径，警惕 C:\Program Files\... 被空格或引号错误截断成 C:\Program；优先用 delete_path 的结构化 path 参数，不要拼接 shell 字符串。
-    7) 量化硬阈：总字节 ≥512MiB、文件数 >1000、命中 ReparsePoint、枚举不完整 → 立即停止，并把事实和阈值一起报告给用户。
-    8) 任何拒绝都不是终点：先看事实 → 缩小范围 → 换 delete_path → 再报告用户。
+    删除安全：① 先取解析后事实（绝对路径/文件数/字节/ReparsePoint/清单指纹），不看原始命令 ② 统一走 delete_path，禁止 shell/PowerShell/Python 拼删除命令（宿主硬闸拦截）③ 仅当前项目根内 bin/obj/build/artifacts/TestResults/coverage/dist 属编译产物 ④ 无人值守由删除主管 AI 审核，shell 删除不进主管 ⑤ 可用 expected_fingerprint 核对清单 ⑥ 路径含空格/引号先核对绝对路径 ⑦ 总字节 ≥512MiB、文件数 >1000、命中 ReparsePoint、枚举不完整 → 停止并报告 ⑧ 拒绝后看事实→缩小范围→换 delete_path→再报告。
   parallel_note: |-
-    您可以在单个响应中调用多个工具。如果多个调用之间没有依赖关系，请并行发起；如果后一个调用依赖前一个的结果，则必须顺序执行。尽可能并行以提高效率。
+    无依赖的工具调用请并行发起；有依赖则顺序执行。

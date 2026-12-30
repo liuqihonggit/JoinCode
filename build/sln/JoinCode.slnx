@@ -254,6 +254,7 @@
     <Project Path="../../non_deliverables_tools/skia_sharp_aot_test/SkiaSharpAotTest.csproj" />
   </Folder>
   <Project Path="../../modules/abstractions/bcl_bridge/BclBridge.csproj" />
+  <Project Path="../../modules/tools/tool_core/file/ToolCore.File.csproj" />
   <Project Path="../../modules/abstractions/abstractions_utils/Abstractions.Utils.csproj" />
   <Project Path="../../modules/abstractions/abstractions_configuration/Abstractions.Configuration.csproj" />
   <Project Path="../../modules/abstractions/abstractions_models/Abstractions.Models.csproj" />

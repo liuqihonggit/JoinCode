@@ -111,6 +111,7 @@ global using System.Text.Json.Serialization;
 global using System.Text.RegularExpressions;
 global using System.Threading;
 global using System.Threading.Channels;
+global using JoinCode.ToolCore.File;
 global using Tools;
 global using Tools.Handlers;
 global using ContractsErrorMessages = JoinCode.Abstractions.Utils.ErrorMessages;

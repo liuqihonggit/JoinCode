@@ -1,13 +1,14 @@
 <Project>
 
   <!--
-    CLI 节点工具 exe 的共享 MSBuild 配置 — ADR 0157 v2 依赖墙硬约束。
+    CLI 节点工具 exe 的共享 MSBuild 配置 — ADR 0157 v2 依赖墙硬约束 + ADR 0267 进程隔离。
 
     只引用 Abstractions.Primitives.Tools 契约层（纯 DTO + YamlDotNet；Tools 再引用零项目依赖的
-    Abstractions.Primitives.Shared 以提供参数目录 FeatureFlagCatalog，两者均为轻量程序集）。
-    禁止引用 Infrastructure / 引擎 / DI 容器 / 源码生成器：
+    Abstractions.Primitives.Shared 以提供参数目录 FeatureFlagCatalog，两者均为轻量程序集）
+    与零依赖 ToolCore.* 纯核；权限分析器 CliPermission.Analyzer 仅作编译期 Analyzer 引用。
+    禁止引用 Infrastructure / 引擎 / DI 容器 / 宿主生产项目：
       jcc-rg 引 Infrastructure 的实测基线 = 81 DLL / 16 MB 输出目录 / 1m33s 首次编译。
-    每个工具 exe 都 Import 本文件，保证 540 个节点配置一致、可批量替换。
+    13 个分组 exe 与示例样板都 Import 本文件，保证入口配置一致、可批量替换。
   -->
 
   <PropertyGroup>

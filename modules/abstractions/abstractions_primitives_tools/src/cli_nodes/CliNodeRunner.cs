@@ -13,12 +13,12 @@ public delegate Task<int> CliNodeHandler(IReadOnlyDictionary<string, string> opt
 
 /// <summary>
 /// 分组 exe 的声明式定义 —— 各组 Program.cs 只需声明「我是谁 + 我有哪些本地实现」。
-/// <para>存在理由：13 个分组 exe 的入口逻辑（-h / --list-local / 参数解析 / 本地分发 / 转发宿主 / 退出码）
-/// 若各写一份，13 份就会慢慢长出 13 种细节差异（这正是"逐组做实"最容易失控的地方）。
+/// <para>存在理由：13 个分组 exe 的入口逻辑（-h / --list-local / 参数归一化 / 集中授权 / 本地分发 /
+/// 委托或宿主 exec 指引 / 退出码）若各写一份，13 份就会慢慢长出 13 种细节差异（这正是"逐组做实"最容易失控的地方）。
 /// 收成一处后，新增分组只写一个字典，行为天然一致。</para>
 /// </summary>
 public sealed class CliNodeDefinition {
-    /// <summary>分组 ID，与 group_map.yaml / node.yaml 的 id 一致。</summary>
+    /// <summary>分组 ID，与 tool_exposure.yaml / node.yaml 的 id 一致。</summary>
     public required string GroupId { get; init; }
 
     /// <summary>内嵌帮助资源的逻辑名。</summary>
@@ -27,7 +27,7 @@ public sealed class CliNodeDefinition {
     /// <summary>帮助输出里的分组名，如 <c>web 分组</c>。</summary>
     public required string Title { get; init; }
 
-    /// <summary>按工具 ID 取本地实现；返回 null 表示该工具需转发宿主。</summary>
+    /// <summary>按工具 ID 取本地实现；返回 null 表示走 <see cref="DelegateExecutable"/> 委托或宿主 exec 指引。</summary>
     public required Func<string, CliNodeHandler?> Resolve { get; init; }
 
     /// <summary>本 exe 真实注册的本地工具 ID，供 <c>--list-local</c> 自报。</summary>
@@ -56,8 +56,8 @@ public sealed class CliNodeDefinition {
     /// <summary>委托 exe 缺失时的原因说明。</summary>
     public string DelegateReason { get; init; } = "该组的工具由另一个独立 exe 实现，当前部署缺少它。";
 
-    /// <summary>本地实现依赖宿主独有能力时的说明，出现在转发失败提示里。</summary>
-    public string HostReason { get; init; } = "该工具依赖宿主独有能力（引擎服务 / 共享状态 / 模型调用），零依赖 exe 无法等价实现。";
+    /// <summary>工具不在本 exe 本地实现中时的说明，出现在宿主 exec 指引提示里。</summary>
+    public string HostReason { get; init; } = "该工具由宿主进程内执行，分组 exe 不启动新的 jcc 转发。";
 }
 
 /// <summary>

@@ -87,24 +87,12 @@ internal interface IPromptStore {
 }
 
 /// <summary>
-/// 工具规格存储 — 单一数据源: List&lt;ToolSpec&gt; + List&lt;DeferredToolInfo&gt; + DiscoveredToolSet
+/// 工具规格存储 — 协议 tools 恒为静态基础工具（ADR 0267），运行期无写入口。
 /// <para>由 ChatContextManager Actor Consumer 串行调用，方法无需线程安全。</para>
 /// </summary>
 internal interface IToolSpecStore {
-    /// <summary>当前工具规格列表</summary>
+    /// <summary>当前工具规格列表（恒空，保持缓存失效检测签名稳定）</summary>
     IReadOnlyList<ToolSpec> CurrentSpecs { get; }
-
-    /// <summary>延迟加载的工具列表（主要是 MCP 工具）</summary>
-    IReadOnlyList<DeferredToolInfo> DeferredTools { get; }
-
-    /// <summary>已发现工具集合</summary>
-    DiscoveredToolSet DiscoveredTools { get; }
-
-    /// <summary>更新工具规格，同步识别 MCP 延迟工具</summary>
-    void UpdateSpecs(IReadOnlyList<ToolSpec> toolSpecs);
-
-    /// <summary>从历史消息中提取已发现的工具名并同步到已发现工具集合</summary>
-    Task SyncDiscoveredToolsFromHistoryAsync(IReadOnlyList<ApiMessage> history);
 }
 
 /// <summary>

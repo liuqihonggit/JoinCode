@@ -14,10 +14,6 @@ public sealed class ChatOptions {
     public float? PresencePenalty { get; init; }
     /// <summary>获取或设置工具选择策略。</summary>
     public ToolChoice ToolChoice { get; init; }
-    /// <summary>获取或设置已发现的工具集。</summary>
-    public DiscoveredToolSet? DiscoveredTools { get; init; }
-    /// <summary>获取或设置延迟加载的工具列表。</summary>
-    public IReadOnlyList<DeferredToolInfo> DeferredTools { get; init; } = [];
     /// <summary>获取或设置扩展数据字典。</summary>
     public IReadOnlyDictionary<string, JsonElement> ExtensionData { get; init; } = new Dictionary<string, JsonElement>();
 

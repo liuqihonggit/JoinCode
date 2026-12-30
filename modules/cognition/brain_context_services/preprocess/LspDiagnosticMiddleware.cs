@@ -43,7 +43,7 @@ public sealed partial class LspDiagnosticMiddleware : ServiceEntity, IPreparePre
 
             var updatedReminders = await _reminderManager.FormatAsSystemRemindersAsync().ConfigureAwait(false);
             if (!string.IsNullOrWhiteSpace(updatedReminders)) {
-                await _contextManager.AddDynamicSystemMessageAsync(updatedReminders, ct).ConfigureAwait(false);
+                await _contextManager.AppendRuntimeNoticeAsync(updatedReminders, ct).ConfigureAwait(false);
             }
         }
 

@@ -63,6 +63,12 @@ public interface IChatContextManager {
     /// <param name="content">消息内容。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     Task AddDynamicSystemMessageAsync(string content, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 追加运行期通知 — 以用户消息 append-only 写入历史，不改写系统前缀或 tools 数组（ADR 0267 / TASK391）。
+    /// <para>内容去重：与上次通知相同时不重复追加，避免每轮膨胀。</para>
+    /// </summary>
+    Task AppendRuntimeNoticeAsync(string content, CancellationToken cancellationToken = default);
     /// <summary>清空动态系统消息。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     Task ClearDynamicSystemMessagesAsync(CancellationToken cancellationToken = default);
@@ -116,11 +122,6 @@ public interface IChatContextManager {
     Task<RewindResult> RewindToStartAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 更新当前工具规格列表（用于缓存失效检测）。MCP 工具同步时调用。
-    /// </summary>
-    Task UpdateToolSpecsAsync(IReadOnlyList<ToolSpec> toolSpecs, CancellationToken cancellationToken = default);
-
-    /// <summary>
     /// 记录当前前缀状态快照（LLM 请求前调用）。用于缓存失效两阶段检测的第一阶段。
     /// </summary>
     /// <param name="agentId">代理标识，null 表示主代理。不同代理维护独立的缓存检测基线。</param>
@@ -135,19 +136,4 @@ public interface IChatContextManager {
     /// <param name="agentId">代理标识，null 表示主代理。需与 RecordPromptStateAsync 使用相同的 agentId。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     Task<CacheBreakResult> CheckCacheBreakAsync(PromptStateSnapshot snapshot, TokenUsage usage, AgentId? agentId = null, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// 获取已发现的延迟工具集合。用于 Deferred Tools 请求构建。
-    /// </summary>
-    DiscoveredToolSet GetDiscoveredTools();
-
-    /// <summary>
-    /// 获取当前延迟工具列表。MCP 工具默认延迟。
-    /// </summary>
-    IEnumerable<DeferredToolInfo> GetDeferredTools();
-
-    /// <summary>
-    /// 从历史消息中提取已发现的工具名并更新 DiscoveredToolSet。
-    /// </summary>
-    Task SyncDiscoveredToolsFromHistoryAsync(CancellationToken cancellationToken = default);
 }

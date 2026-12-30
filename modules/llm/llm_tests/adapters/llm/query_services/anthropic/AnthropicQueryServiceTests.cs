@@ -370,44 +370,8 @@ public sealed class AnthropicQueryServiceTests {
 
     #endregion
 
-    #region FilterDeferredTools — 复杂双集合匹配(已发现 vs 未发现)
-
     private static AnthropicToolDefinition MakeTool(string name) =>
         new() { Name = name, InputSchema = new AnthropicInputSchema() };
-
-    [Fact]
-    public void FilterDeferredTools_NoDeferredTools_ReturnsAllToolsAsIs() {
-        var allTools = new List<AnthropicToolDefinition> { MakeTool("a"), MakeTool("b") };
-
-        var result = AnthropicQueryService.FilterDeferredTools(allTools, [], []);
-
-        result.Should().HaveCount(2);
-        result.Select(t => t.Name).Should().Contain(["a", "b"]);
-    }
-
-    [Fact]
-    public void FilterDeferredTools_DeferredToolAlreadyDiscovered_KeepsOriginalSchema() {
-        var allTools = new List<AnthropicToolDefinition> { MakeTool("deferred_tool") };
-        var deferred = new List<DeferredToolInfo> { new("deferred_tool", "desc") };
-        var discovered = new List<string> { "deferred_tool" };
-
-        var result = AnthropicQueryService.FilterDeferredTools(allTools, deferred, discovered);
-
-        result.Should().ContainSingle();
-        result[0].Name.Should().Be("deferred_tool");
-        result[0].InputSchema.Should().NotBeNull("已发现工具保留原 schema");
-        result[0].DeferLoading.Should().BeNull();
-    }
-
-    [Fact]
-    public void FilterDeferredTools_ToolSearchAlreadySystemInjected_DoesNotDuplicatePlaceholder() {
-        var allTools = new List<AnthropicToolDefinition> { MakeTool(SystemToolName.ToolSearch.ToValue()), MakeTool("hidden_tool") };
-        var deferred = new List<DeferredToolInfo> { new("hidden_tool", "hidden desc") };
-
-        var result = AnthropicQueryService.FilterDeferredTools(allTools, deferred, []);
-
-        result.Count(t => t.Name == SystemToolName.ToolSearch.ToValue()).Should().Be(1, "tool_search 提为 System 后占位不得重复");
-    }
 
     #region ToolDiscoveryOrdering — tool_search 首位（TASK078 用户指令）
 
@@ -438,70 +402,6 @@ public sealed class AnthropicQueryServiceTests {
         var result = Api.LLM.ToolDiscoveryOrdering.PutToolSearchFirst(tools, t => t.Name);
 
         result.Select(t => t.Name).Should().ContainInOrder("a", "b");
-    }
-
-    #endregion
-
-    [Fact]
-    public void FilterDeferredTools_DeferredToolNotDiscovered_ReplacesWithPlaceholderAndToolSearch() {
-        var allTools = new List<AnthropicToolDefinition> { MakeTool("hidden_tool") };
-        var deferred = new List<DeferredToolInfo> { new("hidden_tool", "hidden desc") };
-        var discovered = new List<string>();
-
-        var result = AnthropicQueryService.FilterDeferredTools(allTools, deferred, discovered);
-
-        result.Should().HaveCount(2);
-        result[0].Name.Should().Be("hidden_tool");
-        result[0].DeferLoading.Should().BeTrue("未发现 deferred 工具替换为占位定义");
-        result[0].InputSchema.Should().BeNull();
-        result[1].Name.Should().Be("tool_search", "追加 tool_search 工具");
-    }
-
-    [Fact]
-    public void FilterDeferredTools_MixedDiscoveredAndNotDiscovered_OnlyUndiscoveredReplaced() {
-        var allTools = new List<AnthropicToolDefinition> {
-            MakeTool("found_tool"),
-            MakeTool("missing_tool")
-        };
-        var deferred = new List<DeferredToolInfo> {
-            new("found_tool", "d1"),
-            new("missing_tool", "d2")
-        };
-        var discovered = new List<string> { "found_tool" };
-
-        var result = AnthropicQueryService.FilterDeferredTools(allTools, deferred, discovered);
-
-        result.Should().HaveCount(3);
-        result[0].Name.Should().Be("found_tool");
-        result[0].DeferLoading.Should().BeNull();
-        result[1].Name.Should().Be("missing_tool");
-        result[1].DeferLoading.Should().BeTrue();
-        result[2].Name.Should().Be("tool_search");
-    }
-
-    [Fact]
-    public void FilterDeferredTools_NonDeferredToolAlwaysKept() {
-        var allTools = new List<AnthropicToolDefinition> { MakeTool("regular_tool") };
-        var deferred = new List<DeferredToolInfo> { new("other_tool", "d") };
-        var discovered = new List<string>();
-
-        var result = AnthropicQueryService.FilterDeferredTools(allTools, deferred, discovered);
-
-        result.Should().ContainSingle();
-        result[0].Name.Should().Be("regular_tool");
-        result[0].DeferLoading.Should().BeNull("非 deferred 工具原样保留");
-    }
-
-    [Fact]
-    public void FilterDeferredTools_AllDeferredDiscovered_NoToolSearchAdded() {
-        var allTools = new List<AnthropicToolDefinition> { MakeTool("d1"), MakeTool("d2") };
-        var deferred = new List<DeferredToolInfo> { new("d1", "x"), new("d2", "y") };
-        var discovered = new List<string> { "d1", "d2" };
-
-        var result = AnthropicQueryService.FilterDeferredTools(allTools, deferred, discovered);
-
-        result.Should().HaveCount(2);
-        result.Select(t => t.Name).Should().NotContain("tool_search");
     }
 
     #endregion

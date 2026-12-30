@@ -364,10 +364,9 @@ public sealed partial class QueryLoopMiddleware : ServiceEntity, IChatMiddleware
         }
     }
 
-    /// <summary>回合级后处理 — 空闲检测、延迟工具发现同步与后采样回调。</summary>
+    /// <summary>回合级后处理 — 空闲检测与后采样回调。</summary>
     private async Task RunPostTurnCallbacksAsync(ChatMiddlewareContext context, int totalToolCalls, TokenUsage? finalUsage, CancellationToken ct) {
         _services?.IdleDetector?.RecordAssistantTurn(null);
-        await _contextManager.SyncDiscoveredToolsFromHistoryAsync(ct).ConfigureAwait(false);
 
         if (_services?.PostSamplingCallbacks is not null) {
             SessionId? sessionId = (_contextManager is ChatContextManager cm) ? cm.SessionId : null;

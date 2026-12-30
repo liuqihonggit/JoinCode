@@ -25,14 +25,13 @@ public partial class CacheBreakMonitorTests {
         await using var sut = CreateSut();
         await sut.UpdateSystemPromptAsync("system prompt").ConfigureAwait(true);
         await sut.AddDynamicSystemMessageAsync("dynamic context").ConfigureAwait(true);
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a")]).ConfigureAwait(true);
 
         var snapshot = await sut.RecordPromptStateAsync().ConfigureAwait(true);
 
         snapshot.Should().NotBeNull();
         snapshot.SystemPromptHash.Should().NotBeNullOrEmpty();
         snapshot.ToolSpecsHash.Should().NotBeNullOrEmpty();
-        snapshot.ToolCount.Should().Be(1);
+        snapshot.ToolCount.Should().Be(0);
         snapshot.DynamicContentHash.Should().NotBeNullOrEmpty();
     }
 
@@ -41,7 +40,6 @@ public partial class CacheBreakMonitorTests {
         await using var sut = CreateSut();
         await sut.UpdateSystemPromptAsync("system prompt").ConfigureAwait(true);
         await sut.AddDynamicSystemMessageAsync("dynamic").ConfigureAwait(true);
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a")]).ConfigureAwait(true);
 
         var snapshot = await sut.RecordPromptStateAsync().ConfigureAwait(true);
         var usage = new TokenUsage(100, 50) { CacheReadInputTokens = 80 };
@@ -57,7 +55,6 @@ public partial class CacheBreakMonitorTests {
         await using var sut = CreateSut();
         await sut.UpdateSystemPromptAsync("system v1").ConfigureAwait(true);
         await sut.AddDynamicSystemMessageAsync("dynamic").ConfigureAwait(true);
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a")]).ConfigureAwait(true);
 
         var snapshot = await sut.RecordPromptStateAsync().ConfigureAwait(true);
 
@@ -75,7 +72,6 @@ public partial class CacheBreakMonitorTests {
         await using var sut = CreateSut();
         await sut.UpdateSystemPromptAsync("system prompt").ConfigureAwait(true);
         await sut.AddDynamicSystemMessageAsync("dynamic v1").ConfigureAwait(true);
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a")]).ConfigureAwait(true);
 
         var snapshot = await sut.RecordPromptStateAsync().ConfigureAwait(true);
 
@@ -90,51 +86,10 @@ public partial class CacheBreakMonitorTests {
     }
 
     [Fact]
-    public async Task CheckCacheBreakAsync_ToolSpecsChanged_ToolBreak() {
-        await using var sut = CreateSut();
-        await sut.UpdateSystemPromptAsync("system prompt").ConfigureAwait(true);
-        await sut.AddDynamicSystemMessageAsync("dynamic").ConfigureAwait(true);
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a")]).ConfigureAwait(true);
-
-        var snapshot = await sut.RecordPromptStateAsync().ConfigureAwait(true);
-
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a_modified")]).ConfigureAwait(true);
-
-        var usage = new TokenUsage(100, 50) { CacheReadInputTokens = 0, CacheCreationInputTokens = 80 };
-        var result = await sut.CheckCacheBreakAsync(snapshot, usage).ConfigureAwait(true);
-
-        result.BreakDetected.Should().BeTrue();
-        result.Kind.Should().Be(CacheBreakKind.ToolSpecsChanged);
-    }
-
-    [Fact]
-    public async Task CheckCacheBreakAsync_ToolAppendNotBreak_IfCacheStillHit() {
-        await using var sut = CreateSut();
-        await sut.UpdateSystemPromptAsync("system prompt").ConfigureAwait(true);
-        await sut.AddDynamicSystemMessageAsync("dynamic").ConfigureAwait(true);
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a")]).ConfigureAwait(true);
-
-        var snapshot = await sut.RecordPromptStateAsync().ConfigureAwait(true);
-
-        await sut.UpdateToolSpecsAsync(
-        [
-            new ToolSpec("tool_a", "desc_a"),
-            new ToolSpec("tool_b", "desc_b")
-        ]).ConfigureAwait(true);
-
-        var usage = new TokenUsage(100, 50) { CacheReadInputTokens = 80, CacheCreationInputTokens = 10 };
-        var result = await sut.CheckCacheBreakAsync(snapshot, usage).ConfigureAwait(true);
-
-        result.BreakDetected.Should().BeFalse();
-        result.Kind.Should().Be(CacheBreakKind.None);
-    }
-
-    [Fact]
     public async Task CheckCacheBreakAsync_CacheEviction_Detected() {
         await using var sut = CreateSut();
         await sut.UpdateSystemPromptAsync("system prompt").ConfigureAwait(true);
         await sut.AddDynamicSystemMessageAsync("dynamic").ConfigureAwait(true);
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a")]).ConfigureAwait(true);
 
         var snapshot = await sut.RecordPromptStateAsync().ConfigureAwait(true);
 
@@ -153,7 +108,6 @@ public partial class CacheBreakMonitorTests {
         await using var sut = CreateSut();
         await sut.UpdateSystemPromptAsync("system prompt").ConfigureAwait(true);
         await sut.AddDynamicSystemMessageAsync("dynamic").ConfigureAwait(true);
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a")]).ConfigureAwait(true);
 
         var snapshot = await sut.RecordPromptStateAsync().ConfigureAwait(true);
 
@@ -172,7 +126,6 @@ public partial class CacheBreakMonitorTests {
         await using var sut = CreateSut();
         await sut.UpdateSystemPromptAsync("system prompt").ConfigureAwait(true);
         await sut.AddDynamicSystemMessageAsync("dynamic").ConfigureAwait(true);
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a")]).ConfigureAwait(true);
 
         var snapshot = await sut.RecordPromptStateAsync().ConfigureAwait(true);
 
@@ -190,7 +143,6 @@ public partial class CacheBreakMonitorTests {
         await using var sut = CreateSut();
         await sut.UpdateSystemPromptAsync("system prompt").ConfigureAwait(true);
         await sut.AddDynamicSystemMessageAsync("dynamic").ConfigureAwait(true);
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a")]).ConfigureAwait(true);
 
         var snapshot = await sut.RecordPromptStateAsync().ConfigureAwait(true);
 
@@ -309,7 +261,6 @@ public partial class CacheBreakMonitorTests {
         await using var sut = CreateSut();
         await sut.UpdateSystemPromptAsync("system").ConfigureAwait(true);
         await sut.AddDynamicSystemMessageAsync("dynamic").ConfigureAwait(true);
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a")]).ConfigureAwait(true);
 
         var snapshotA = await sut.RecordPromptStateAsync(AgentId.From("agent-a")).ConfigureAwait(true);
         var usageHitA = new TokenUsage(10000, 50) { CacheReadInputTokens = 10000 };
@@ -340,36 +291,14 @@ public partial class CacheBreakMonitorTests {
     }
 
     [Fact]
-    public async Task UpdateToolSpecsAsync_ReplacesExistingSpecs() {
-        await using var sut = CreateSut();
-        await sut.UpdateSystemPromptAsync("system").ConfigureAwait(true);
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a")]).ConfigureAwait(true);
-
-        var snapshot1 = await sut.RecordPromptStateAsync().ConfigureAwait(true);
-        snapshot1.ToolCount.Should().Be(1);
-
-        await sut.UpdateToolSpecsAsync(
-        [
-            new ToolSpec("tool_a", "desc_a"),
-            new ToolSpec("tool_b", "desc_b")
-        ]).ConfigureAwait(true);
-
-        var snapshot2 = await sut.RecordPromptStateAsync().ConfigureAwait(true);
-        snapshot2.ToolCount.Should().Be(2);
-        snapshot2.SystemPromptHash.Should().Be(snapshot1.SystemPromptHash);
-    }
-
-    [Fact]
     public async Task CheckCacheBreakAsync_Priority_SystemOverToolOverDynamic() {
         await using var sut = CreateSut();
         await sut.UpdateSystemPromptAsync("system v1").ConfigureAwait(true);
         await sut.AddDynamicSystemMessageAsync("dynamic v1").ConfigureAwait(true);
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a")]).ConfigureAwait(true);
 
         var snapshot = await sut.RecordPromptStateAsync().ConfigureAwait(true);
 
         await sut.UpdateSystemPromptAsync("system v2").ConfigureAwait(true);
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a_modified")]).ConfigureAwait(true);
         await sut.ClearDynamicSystemMessagesAsync().ConfigureAwait(true);
         await sut.AddDynamicSystemMessageAsync("dynamic v2").ConfigureAwait(true);
 
@@ -385,7 +314,6 @@ public partial class CacheBreakMonitorTests {
         await using var sut = CreateSut();
         await sut.UpdateSystemPromptAsync("stable system").ConfigureAwait(true);
         await sut.AddDynamicSystemMessageAsync("dynamic").ConfigureAwait(true);
-        await sut.UpdateToolSpecsAsync([new ToolSpec("tool_a", "desc_a")]).ConfigureAwait(true);
 
         var snapshot1 = await sut.RecordPromptStateAsync().ConfigureAwait(true);
         var usage1 = new TokenUsage(100, 50) { CacheReadInputTokens = 0, CacheCreationInputTokens = 100 };

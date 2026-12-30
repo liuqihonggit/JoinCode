@@ -5,9 +5,8 @@ namespace Core.Context;
 /// <para>对齐基准 <c>findRelevantMemories</c> 的「每回合按当前输入召回相关记忆」，但<b>不调用模型</b>：
 /// 直接复用 <see cref="IMemoryManagementService.ScanMemoriesAsync"/>（文件扫描 → 确定性打分 → 截断），
 /// 零 token、零延迟。sideQuery 版留作后续替换实现 —— <c>IMemoryRelevanceSelector</c> 是接口，换 DI 即可。</para>
-/// <para><b>为什么不污染会话历史</b>：写的是 <see cref="IChatContextManager.AddDynamicSystemMessageAsync"/>，
-/// 而 <c>SystemPromptMiddleware</c> 每回合先 <c>ClearDynamicSystemMessagesAsync</c> 再重建，所以内容不会作为
-/// 对话回放，也不会动静态前缀（<c>CacheBreakMonitor</c> 监控的那部分）。</para>
+/// <para><b>为什么不破坏前缀缓存</b>：写的是 <see cref="IChatContextManager.AppendRuntimeNoticeAsync"/>，
+/// 以 append-only 用户消息追加到历史，不改写系统段或 tools 数组，且内容去重避免每轮膨胀。</para>
 /// <para><b>fail-soft 是硬要求</b>：扫描失败、取消、格式化异常一律只打点后放行 ——
 /// 召回是锦上添花，任何情况下都不许拖累回合。</para>
 /// </summary>
@@ -114,7 +113,7 @@ public sealed partial class MemoryRecallMiddleware : ServiceEntity, IPreparePrep
             return null;
         }
 
-        await _contextManager.AddDynamicSystemMessageAsync(text, ct).ConfigureAwait(false);
+        await _contextManager.AppendRuntimeNoticeAsync(text, ct).ConfigureAwait(false);
         return text;
     }
 

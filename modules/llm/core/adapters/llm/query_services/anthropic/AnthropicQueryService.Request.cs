@@ -31,11 +31,15 @@ public sealed partial class AnthropicQueryService {
             };
         }
 
-        await ApplyToolsAsync(request, settings, kernel, systemBlocks, anthropicMessages).ConfigureAwait(false);
+        ApplyTools(request, settings, kernel, systemBlocks, anthropicMessages);
         return request;
     }
 
-    private async Task ApplyToolsAsync(
+    /// <summary>
+    /// 应用不可变前缀的 tools 字段 — 唯一来源是 <c>base.yaml</c> 的 9 个静态基础工具（ADR 0267）。
+    /// <para>运行期不追加延迟工具、不注入 web_search_tool，确保 tools 数组逐请求逐字节稳定。</para>
+    /// </summary>
+    private static void ApplyTools(
         AnthropicMessagesRequest request,
         ChatOptions? settings,
         IChatClient? kernel,
@@ -48,70 +52,16 @@ public sealed partial class AnthropicQueryService {
         if (allTools.Count == 0)
             return;
 
-        var deferredToolInfos = settings.DeferredTools;
-        var discoveredTools = settings.DiscoveredTools;
-
-        if (deferredToolInfos is { Count: > 0 } && discoveredTools != null) {
-            var snapshot = await discoveredTools.SnapshotAsync().ConfigureAwait(false);
-            request.Tools = ToolDiscoveryOrdering.PutToolSearchFirst(FilterDeferredTools(allTools, deferredToolInfos, snapshot), t => t.Name);
-        } else {
-            request.Tools = ToolDiscoveryOrdering.PutToolSearchFirst(allTools, t => t.Name);
-        }
-
+        request.Tools = ToolDiscoveryOrdering.PutToolSearchFirst(allTools, t => t.Name);
         request.ToolChoice = AnthropicToolChoice.Auto;
 
-        if (settings?.ExtensionData != null &&
-            settings.ExtensionData.TryGetValue("web_search_tool", out var webSearchToolJson)) {
-            var webSearchTool = RelaxedJsonSerializer.Deserialize(webSearchToolJson, AnthropicJsonContext.Default.AnthropicToolDefinition);
-            if (webSearchTool is not null) {
-                request.Tools ??= [];
-                request.Tools.Add(webSearchTool);
-            }
-        }
-
-        var hasMcpTools = request.Tools is { Count: > 0 } && request.Tools.Any(t => t.Name.Contains('.'));
-
-        CacheProtocol.AddCacheBreakpoints(systemBlocks, request.Tools ?? [], anthropicMessages, hasMcpTools);
+        // 9 个静态基础工具不含外部 MCP 工具名；缓存 scope 恒定，避免运行期切换缓存键。
+        const bool hasMcpTools = false;
+        CacheProtocol.AddCacheBreakpoints(systemBlocks, request.Tools, anthropicMessages, hasMcpTools);
 
         if (settings?.ContextManagement is not null) {
             request.ContextManagement = ConvertContextManagement(settings.ContextManagement);
         }
-    }
-
-    /// <summary>
-    /// 过滤延迟加载工具 — 纯函数,供确定性测试
-    /// 已发现工具保留原 schema,未发现的 deferred 工具替换为占位定义 + tool_search 工具
-    /// </summary>
-    internal static List<AnthropicToolDefinition> FilterDeferredTools(
-        List<AnthropicToolDefinition> allTools,
-        IReadOnlyList<DeferredToolInfo> deferredToolInfos,
-        IReadOnlyCollection<string> discoveredSnapshot) {
-        var deferredNames = new HashSet<string>(
-            deferredToolInfos.Select(t => t.Name), StringComparer.Ordinal);
-        var discoveredSet = new HashSet<string>(discoveredSnapshot, StringComparer.Ordinal);
-
-        var filteredTools = new List<AnthropicToolDefinition>();
-        var deferredNotDiscovered = new List<DeferredToolInfo>();
-
-        foreach (var tool in allTools) {
-            if (!deferredNames.Contains(tool.Name) || discoveredSet.Contains(tool.Name)) {
-                filteredTools.Add(tool);
-                continue;
-            }
-            var info = deferredToolInfos.First(t => t.Name == tool.Name);
-            deferredNotDiscovered.Add(info);
-        }
-
-        if (deferredNotDiscovered.Count > 0) {
-            var deferredDefs = BuildDeferredToolDefinitions(deferredNotDiscovered);
-            filteredTools.AddRange(deferredDefs);
-            // tool_search 提为 Kind=System 后已随 allTools 进场 — 防占位重复（TASK078）
-            if (!filteredTools.Any(t => string.Equals(t.Name, SystemToolName.ToolSearch.ToValue(), StringComparison.Ordinal))) {
-                filteredTools.Add(BuildToolSearchToolDefinition());
-            }
-        }
-
-        return filteredTools;
     }
 
     internal static AnthropicContextManagement ConvertContextManagement(ContextManagementConfig config) {
@@ -361,40 +311,6 @@ public sealed partial class AnthropicQueryService {
             Thinking = originalRequest.Thinking,
             ContextManagement = originalRequest.ContextManagement,
             ToolDescriptions = descriptions
-        };
-    }
-
-    private static List<AnthropicToolDefinition> BuildDeferredToolDefinitions(IEnumerable<DeferredToolInfo> deferredTools) {
-        return deferredTools.Select(t => new AnthropicToolDefinition {
-            Name = t.Name,
-            Description = BuildDeferredToolDescription(t),
-            InputSchema = null,
-            DeferLoading = true
-        }).ToList();
-    }
-
-    private static string BuildDeferredToolDescription(DeferredToolInfo t) {
-        var path = t.Category is not null
-            ? $"{t.Category}{(t.GroupName is not null ? $"[{t.GroupName}]" : string.Empty)}"
-            : (t.GroupName is not null ? t.GroupName : "其他");
-        var baseDesc = ToolPromptRegistration.GetDetailedDescription(t.Name) ?? t.Description;
-        return $"[{path}] {baseDesc}";
-    }
-
-    private static AnthropicToolDefinition BuildToolSearchToolDefinition() {
-        return new AnthropicToolDefinition {
-            Name = SystemToolName.ToolSearch.ToValue(),
-            Description = "Search for deferred tools by name or keyword. Use 'select:ToolName1,ToolName2' to directly select tools, 'map[主分组]' to browse a category, 'map[主分组][子分组]' to browse a sub-group, 'list_groups' to list all groups, or enter keywords to search. Deferred tools are loaded on-demand to save context window space.",
-            InputSchema = new AnthropicInputSchema {
-                Type = "object",
-                Properties = new Dictionary<string, AnthropicSchemaProperty> {
-                    ["query"] = new() {
-                        Type = "string",
-                        Description = "Search query: use 'select:tool_name' for exact selection, or keywords to search by name and description"
-                    }
-                },
-                Required = new List<string> { "query" }
-            }
         };
     }
 

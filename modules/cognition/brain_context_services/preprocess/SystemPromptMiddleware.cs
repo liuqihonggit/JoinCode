@@ -1,7 +1,7 @@
 namespace Core.Context;
 
 /// <summary>
-/// 系统提示构建中间件 — 构建分区系统提示（静态前缀 + 动态后缀）
+/// 系统提示构建中间件 — 静态前缀仅在变化时更新；动态后缀走 append-only 运行期通知，不改写前缀（ADR 0267 / TASK391）。
 /// </summary>
 public sealed partial class SystemPromptMiddleware : ServiceEntity, IPreparePreprocessMiddleware {
 
@@ -22,6 +22,7 @@ public sealed partial class SystemPromptMiddleware : ServiceEntity, IPreparePrep
     private readonly IChatContextManager _contextManager;
     private readonly INodeRegistry _nodeRegistry;
     private readonly IProfileManager _profileManager;
+    private string _lastStaticPrefix = string.Empty;
 
 
     /// <inheritdoc/>
@@ -65,14 +66,14 @@ public sealed partial class SystemPromptMiddleware : ServiceEntity, IPreparePrep
         context.StaticPrefix = staticPrefix;
         context.DynamicSuffix = dynamicSuffix;
 
-        await _contextManager.ClearDynamicSystemMessagesAsync(ct).ConfigureAwait(false);
-
-        if (!string.IsNullOrWhiteSpace(staticPrefix)) {
+        if (!string.IsNullOrWhiteSpace(staticPrefix) &&
+            !string.Equals(staticPrefix, _lastStaticPrefix, StringComparison.Ordinal)) {
+            _lastStaticPrefix = staticPrefix;
             await _contextManager.UpdateSystemPromptAsync(staticPrefix, ct).ConfigureAwait(false);
         }
 
         if (!string.IsNullOrWhiteSpace(dynamicSuffix)) {
-            await _contextManager.AddDynamicSystemMessageAsync(dynamicSuffix, ct).ConfigureAwait(false);
+            await _contextManager.AppendRuntimeNoticeAsync(dynamicSuffix, ct).ConfigureAwait(false);
         }
 
         await next(context, ct).ConfigureAwait(false);

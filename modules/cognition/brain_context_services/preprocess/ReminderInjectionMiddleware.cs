@@ -38,7 +38,7 @@ public sealed partial class ReminderInjectionMiddleware : ServiceEntity, IPrepar
         context.FormattedReminders = reminders;
 
         if (!string.IsNullOrWhiteSpace(reminders)) {
-            await _contextManager.AddDynamicSystemMessageAsync(reminders, ct).ConfigureAwait(false);
+            await _contextManager.AppendRuntimeNoticeAsync(reminders, ct).ConfigureAwait(false);
         }
 
         await next(context, ct).ConfigureAwait(false);

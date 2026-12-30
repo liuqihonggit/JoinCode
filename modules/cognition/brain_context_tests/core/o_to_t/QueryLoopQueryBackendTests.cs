@@ -217,7 +217,6 @@ public sealed class QueryLoopQueryBackendTests {
     private static Mock<IChatContextManager> CreateContextManager(MessageList history, List<string> assistantWrites) {
         var contextManager = new Mock<IChatContextManager>();
         contextManager.Setup(c => c.GetMessageListAsync(It.IsAny<CancellationToken>())).ReturnsAsync(history);
-        contextManager.Setup(c => c.SyncDiscoveredToolsFromHistoryAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         contextManager.Setup(c => c.AddUserMessageAsync(It.IsAny<string>(), It.IsAny<MessageOriginKind?>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         contextManager.Setup(c => c.AddSystemMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         contextManager.Setup(c => c.AddAssistantToolCallMessageAsync(

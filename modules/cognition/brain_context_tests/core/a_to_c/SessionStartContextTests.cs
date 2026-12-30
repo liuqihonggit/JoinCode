@@ -118,7 +118,7 @@ public class SessionStartContextTests {
         store.Set(SessionId.From("session-a"), "x");
         var context = new Mock<IChatContextManager>();
         context.SetupGet(m => m.SessionId).Returns(SessionId.From("session-a"));
-        context.Setup(m => m.AddDynamicSystemMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        context.Setup(m => m.AppendRuntimeNoticeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("写炸了"));
         await using var sut = new SessionStartContextMiddleware(context.Object, store);
         var nextCalled = false;
@@ -161,7 +161,7 @@ public class SessionStartContextTests {
         captured = list;
         var mock = new Mock<IChatContextManager>();
         mock.SetupGet(m => m.SessionId).Returns(sessionId);
-        mock.Setup(m => m.AddDynamicSystemMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        mock.Setup(m => m.AppendRuntimeNoticeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Callback<string, CancellationToken>((text, _) => list.Add(text))
             .Returns(Task.CompletedTask);
         return mock;

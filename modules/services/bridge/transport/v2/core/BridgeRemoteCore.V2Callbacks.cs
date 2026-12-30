@@ -219,7 +219,7 @@ public static partial class BridgeRemoteCore {
         var bridgeConfig = new BridgeEnvironmentRegistration {
             BridgeId = BridgeId.From(Guid.NewGuid().ToString("N")),
             MachineName = parameters.MachineName,
-            Dir = parameters.Dir,
+            Dir = parameters.Dir.Value,
             Branch = parameters.Branch,
             GitRepoUrl = parameters.GitRepoUrl,
             WorkerType = parameters.WorkerType,
@@ -321,7 +321,7 @@ public static partial class BridgeRemoteCore {
         // 写入崩溃恢复指针
         try {
             var pointerService = new BridgePointerService(context.Fs, context.Logger);
-            await pointerService.WriteAsync(parameters.Dir, new BridgePointer {
+            await pointerService.WriteAsync(parameters.Dir.Value, new BridgePointer {
                 SessionId = newSessionId,
                 EnvironmentId = context.ReconnectState.EnvironmentId,
                 Source = BridgePointerSource.Repl.ToValue(),

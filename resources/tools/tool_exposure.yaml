@@ -32,11 +32,11 @@ tiers:
     exposure: cli          # 三级：独立插件 exe（delegate）
     allowed: [cli]         # 插件 exe 不在宿主内核里 → 不允许升 mcp
 
-# ② 逐工具暴露说明：674 个工具（4 一级 + 670 CLI）逐一登记，一个不漏（ToolExposureContractTests 锁覆盖）
+# ② 逐工具暴露说明：679 个工具（9 基础 + 670 CLI）逐一登记，一个不漏（ToolExposureContractTests 锁覆盖）
 #    格式: <id>: { channel: mcp|cli, gate: [<门控>...], window_seconds: <可选正整数>, summary: "<门控工具必填>", params: "<门控工具必填>" }
 #    门控工具必须写 summary（用途一句话）与 params（参数表：--名 类型 必填/可选 说明，公告内联「怎么传参」）；常驻工具不得写这两项。
 tools:
-  # ── primary · 基础工具（base.yaml，4 个）──
+  # ── primary · 基础工具（base.yaml，9 个）──
   read: { channel: mcp, gate: [always], placement: in_process, state_scope: session }
   write: { channel: mcp, gate: [always], placement: in_process, state_scope: session }
   edit: { channel: mcp, gate: [always], placement: in_process, state_scope: session }
@@ -857,4 +857,4 @@ profiles:
 
 # ⑤ jcc 作为 MCP 服务端（mcp_serve）对外 tools/list 的口径 — 与模型 tools 字段解耦
 mcp_serve:
-  exposure: all            # all = 保持现状（注册表全部工具，外部客户端不受影响）| model = 与模型同集合（4 + overrides）
+  exposure: all            # all = 保持现状（注册表全部工具，外部客户端不受影响）| model = 与模型同集合（9 + overrides）

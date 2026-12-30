@@ -60,9 +60,17 @@ public static class VendorGuideCatalog {
     /// <summary>全部内置供应商引导信息（按 yml 顺序，大小写不敏感查询）。</summary>
     public static IReadOnlyList<VendorGuide> All { get; } = Build();
 
+    private static readonly FrozenDictionary<string, VendorGuide> ByVendor = BuildIndex();
+
+    private static FrozenDictionary<string, VendorGuide> BuildIndex() {
+        var map = new Dictionary<string, VendorGuide>(StringComparer.OrdinalIgnoreCase);
+        foreach (var guide in All) map.TryAdd(guide.Vendor, guide);
+        return map.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+    }
+
     /// <summary>按供应商名查询引导信息（大小写不敏感）。</summary>
     public static VendorGuide? TryGet(string? vendor) =>
-        string.IsNullOrWhiteSpace(vendor) ? null : All.FirstOrDefault(guide => string.Equals(guide.Vendor, vendor.Trim(), StringComparison.OrdinalIgnoreCase));
+        string.IsNullOrWhiteSpace(vendor) ? null : ByVendor.GetValueOrDefault(vendor.Trim());
 
     private static IReadOnlyList<VendorGuide> Build() {
         var inferences = VendorInferencesData.Default.VendorInferences;

@@ -200,7 +200,12 @@ public sealed class VendorProfileCatalog {
         Presets = presets;
         Custom = custom;
         All = [.. presets, .. custom];
+        var byVendor = new Dictionary<string, VendorProfile>(StringComparer.OrdinalIgnoreCase);
+        foreach (var profile in All) byVendor.TryAdd(profile.Vendor, profile);
+        _byVendor = byVendor.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
     }
+
+    private readonly FrozenDictionary<string, VendorProfile> _byVendor;
 
     /// <summary>全部供应商（预设在前，自定义在后）。</summary>
     public IReadOnlyList<VendorProfile> All { get; }
@@ -215,7 +220,6 @@ public sealed class VendorProfileCatalog {
     /// <param name="vendor">供应商标识。</param>
     public VendorProfile? TryGet(string? vendor) {
         if (string.IsNullOrWhiteSpace(vendor)) return null;
-        var trimmed = vendor.Trim();
-        return All.FirstOrDefault(profile => string.Equals(profile.Vendor, trimmed, StringComparison.OrdinalIgnoreCase));
+        return _byVendor.GetValueOrDefault(vendor.Trim());
     }
 }

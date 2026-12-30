@@ -152,6 +152,14 @@ public static class VendorProfileStore {
     /// <summary>内置预设清单（来自 vendor_inferences.yml，按 yml 顺序）。</summary>
     public static IReadOnlyList<VendorProfile> Presets { get; } = BuildPresets();
 
+    private static readonly FrozenDictionary<string, VendorProfile> PresetIndex = BuildPresetIndex(Presets);
+
+    private static FrozenDictionary<string, VendorProfile> BuildPresetIndex(IReadOnlyList<VendorProfile> presets) {
+        var map = new Dictionary<string, VendorProfile>(StringComparer.OrdinalIgnoreCase);
+        foreach (var profile in presets) map.TryAdd(profile.Vendor, profile);
+        return map.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+    }
+
     /// <summary>获取自定义供应商定义文件路径（默认 <c>~/.jcc/vendors.yml</c>）。</summary>
     /// <param name="paths">应用数据路径；null 取进程默认。</param>
     public static string GetVendorsFilePath(AppDataPaths? paths = null)
@@ -160,15 +168,13 @@ public static class VendorProfileStore {
     /// <summary>供应商是否为内置预设。</summary>
     /// <param name="vendor">供应商标识。</param>
     public static bool IsPreset(string? vendor)
-        => !string.IsNullOrWhiteSpace(vendor)
-           && Presets.Any(profile => string.Equals(profile.Vendor, vendor.Trim(), StringComparison.OrdinalIgnoreCase));
+        => !string.IsNullOrWhiteSpace(vendor) && PresetIndex.ContainsKey(vendor.Trim());
 
     /// <summary>按名称查询内置预设。</summary>
     /// <param name="vendor">供应商标识。</param>
     public static VendorProfile? TryGetPreset(string? vendor) {
         if (string.IsNullOrWhiteSpace(vendor)) return null;
-        var trimmed = vendor.Trim();
-        return Presets.FirstOrDefault(profile => string.Equals(profile.Vendor, trimmed, StringComparison.OrdinalIgnoreCase));
+        return PresetIndex.GetValueOrDefault(vendor.Trim());
     }
 
     /// <summary>加载合并后的供应商目录（内置预设 + 用户自定义，自定义解析失败的条目跳过并记日志）。</summary>

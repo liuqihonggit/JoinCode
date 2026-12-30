@@ -149,6 +149,13 @@ public interface IToolTaskHost {
     /// <summary>列出任务；<paramref name="sessionId"/> 非空时只列该会话，<paramref name="agentId"/> 非空时只列该 Agent 派发的任务。</summary>
     IReadOnlyList<ToolTaskSnapshot> List(SessionId? sessionId = null, AgentId? agentId = null);
 
+    /// <summary>按 WaitKey 查仍在执行的任务（<paramref name="sessionId"/> 非空时限定该会话；不分配全量快照列表）。</summary>
+    /// <param name="sessionId">会话过滤；null 表示不限会话。</param>
+    /// <param name="waitKey">等待对象键。</param>
+    /// <param name="task">命中的运行中任务；无命中为 null。</param>
+    /// <returns>命中返回 true。</returns>
+    bool TryFindRunningByWaitKey(SessionId? sessionId, string waitKey, [NotNullWhen(true)] out ToolTaskSnapshot? task);
+
     /// <summary>取消一个仍在执行的任务；已终态返回 false。</summary>
     bool TryCancel(TaskId taskId);
 

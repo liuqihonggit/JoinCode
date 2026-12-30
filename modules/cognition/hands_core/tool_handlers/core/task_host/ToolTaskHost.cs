@@ -96,6 +96,22 @@ public sealed class ToolTaskHost : IToolTaskHost {
     }
 
     /// <inheritdoc />
+    public bool TryFindRunningByWaitKey(SessionId? sessionId, string waitKey, [NotNullWhen(true)] out ToolTaskSnapshot? task) {
+        if (!string.IsNullOrWhiteSpace(waitKey)) {
+            var now = _clock.GetUtcNow();
+            foreach (var entry in _tasks.Values) {
+                if (entry.Status != ToolTaskStatus.Running) continue;
+                if (!string.Equals(entry.WaitKey, waitKey, StringComparison.Ordinal)) continue;
+                if (sessionId is not null && entry.SessionId != sessionId) continue;
+                task = entry.ToSnapshot(now, _runtimeClock);
+                return true;
+            }
+        }
+        task = null;
+        return false;
+    }
+
+    /// <inheritdoc />
     public bool TryCancel(TaskId taskId) {
         if (taskId.IsEmpty) return false;
         if (!_tasks.TryGetValue(taskId, out var entry)) return false;

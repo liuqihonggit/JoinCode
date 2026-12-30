@@ -95,8 +95,7 @@ public sealed class CSharpDependencyExtractor {
     public IReadOnlyList<DependencyEdge> ExtractDependenciesFromTree(Node rootNode, string filePath, IReadOnlyList<SymbolInfo> symbols) {
         var deps = new List<DependencyEdge>();
         var interfaceNames = CollectInterfaceNames(rootNode);
-        var typeFqnMap = BuildTypeFqnMap(symbols);
-        var fileFqn = BuildFileFqn(filePath, symbols);
+        var (typeFqnMap, fileFqn) = BuildFileSymbolIndex(filePath, symbols);
         var typeUsageMap = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
 
         CollectDependencies(rootNode, fileFqn, filePath, deps, interfaceNames, typeFqnMap, null, typeUsageMap);
@@ -113,8 +112,7 @@ public sealed class CSharpDependencyExtractor {
         Node rootNode, string filePath, IReadOnlyList<SymbolInfo> symbols,
         HashSet<string> interfaceNames) {
         var deps = new List<DependencyEdge>();
-        var typeFqnMap = BuildTypeFqnMap(symbols);
-        var fileFqn = BuildFileFqn(filePath, symbols);
+        var (typeFqnMap, fileFqn) = BuildFileSymbolIndex(filePath, symbols);
         var typeUsageMap = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
 
         CollectDependencies(rootNode, fileFqn, filePath, deps, interfaceNames, typeFqnMap, null, typeUsageMap);
@@ -141,6 +139,22 @@ public sealed class CSharpDependencyExtractor {
     internal static string BuildFileFqn(string filePath, IReadOnlyList<SymbolInfo> symbols) {
         var ns = symbols.FirstOrDefault(s => s.Kind == SymbolKind.Namespace);
         return ns is not null ? $"<{ns.Name}>.{Path.GetFileName(filePath)}" : $"<global>.{Path.GetFileName(filePath)}";
+    }
+
+    /// <summary>单次遍历 symbols 同时产出类型 FQN 映射与文件 FQN（避免为找首个命名空间再扫一遍）。</summary>
+    internal static (Dictionary<string, string> TypeFqnMap, string FileFqn) BuildFileSymbolIndex(
+        string filePath, IReadOnlyList<SymbolInfo> symbols) {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        SymbolInfo? namespaceSymbol = null;
+        foreach (var symbol in symbols) {
+            if (namespaceSymbol is null && symbol.Kind == SymbolKind.Namespace) namespaceSymbol = symbol;
+            if (symbol.Kind is SymbolKind.Class or SymbolKind.Struct or SymbolKind.Interface or SymbolKind.Enum or SymbolKind.Delegate or SymbolKind.Record or SymbolKind.RecordStruct) {
+                if (!map.ContainsKey(symbol.Name)) map[symbol.Name] = symbol.FullyQualifiedName;
+            }
+        }
+        var fileName = Path.GetFileName(filePath);
+        var fileFqn = namespaceSymbol is not null ? $"<{namespaceSymbol.Name}>.{fileName}" : $"<global>.{fileName}";
+        return (map, fileFqn);
     }
 
     private static HashSet<string> CollectInterfaceNames(Node node) {

@@ -27,6 +27,7 @@
 | [gh](gh/gh.csproj) |  |
 | [GitHubClient.Tests](github_client_tests/GitHubClient.Tests.csproj) | 测试 |
 | [GitHubClient](github_client/GitHubClient.csproj) |  |
+| [JoinCode.LegacyProcessToolHandlers](legacy_process_tool_handlers/JoinCode.LegacyProcessToolHandlers.csproj) | 测试归档：已剥离的 process 工具旧宿主实现，仅供历史行为测试引用 |
 | [OnnxEmbedding.Tests](onnx_embedding_tests/OnnxEmbedding.Tests.csproj) | 测试 |
 | [OnnxEmbeddingVerify](onnx_embedding_verify/OnnxEmbeddingVerify.csproj) |  |
 | [OnnxEmbeddingExe](onnx_embedding/OnnxEmbeddingExe.csproj) |  |

@@ -52,6 +52,7 @@
 - `jcc tool call <组> <工具>` 是宿主统一启动器：解析 `placement`，`in_process` 直接在**当前 jcc 进程**调用宿主注册表（含 `slash` 组的宿主命令经宿主斜杠队列），`process` 才启动分组 exe，`mcp` 走宿主 MCP 代理；禁止先起分组 exe 再转回宿主。
 - 宿主工具注册表生成期必须按 `tool_exposure.yaml` 执行放置过滤：`placement: process` 的工具（除 `base.yaml` 中的静态基础工具 `bash`）不得生成到 `JoinCode.Composition` 的宿主目录与 handler 绑定；`McpToolDispatchGenerator.FilterHostRegistryHandlers` 负责该过滤，`Composition.csproj` 通过 `AdditionalFiles` 提供登记表，`find_tools` 与运行时 `mcp_list` 均不得再出现这些工具。
 - 仅用于 `process` 放置的旧宿主 handler 源码物理迁出宿主项目，归档到 `modules/tools/legacy_process_tool_handlers` 测试专用程序集（`JoinCode.LegacyProcessToolHandlers`），仅供历史行为测试引用；生产项目与 `jcc` 不得引用它，`jcc` 输出目录不得包含该程序集。仍同时承载 `in_process` 工具的混合 handler 类保留在宿主，其 `process` 方法由生成期注册过滤剔除。
+- 情景模式元数据属于宿主 CLI 的静态发现目录，唯一来源为宿主 `modules/cognition/hands_core/scenarios/*ScenarioRegistration.cs` 中的 `[Scenario]` 注册类型，由 `ScenarioGenerator` 生成 `ScenarioRegistry`；`process` handler 不声明 `[Scenario]`，元数据不随 handler 迁出宿主。
 
 ## 5. 报错才出现的工具与 MCP 外部工具
 

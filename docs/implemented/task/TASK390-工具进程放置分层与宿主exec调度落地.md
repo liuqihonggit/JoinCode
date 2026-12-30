@@ -17,6 +17,7 @@
 | P4 去转发 | `CliNodeRunner` 删除启动宿主转发与 `JCC_HOST_EXE`/`HostVerb`/`HostNameNormalizer` 字段；非 local/delegate 工具直接报错并指引宿主 `exec --tool <id> --args '{...}'`（命令行 `jcc tool call exec ...`）；斜杠组去掉转发配置 | 分组 exe 真机不再启动新 jcc；`CliNodeRunner` 帮助文案改为 in_process | 已完成 |
 | P5 提示词与探针 | `tools.yml` 改写为 9 基础工具与三层调用规则；`EffectiveTools.InvocationHint` 按 placement 输出 `exec` / `bash jcc-tool-*`；探针期望更新为 9 基础工具，Mock 模型改用宿主 `exec` 调 `slash_call` / `recall_map` | `Brain.Prompts.Tests` 273/273；`Probe-ToolExposureGate` gate-off/on/window-on 通过；`Probe-AiContextMapFlow` ai-on/map-on(p3) 通过；`Probe-CliPreflight` on 通过 | 已完成 |
 | P6 宿主物理剥离 | `McpToolDispatchGenerator` 对 `JoinCode.Composition` 按 `tool_exposure.yaml` 过滤 `process` 工具（保留 `base.yaml` 的 `bash`）；50 个纯 `process` 旧 handler 文件迁出宿主项目，归档到 `JoinCode.LegacyProcessToolHandlers` 测试专用程序集；6 个相关测试项目改引用归档程序集；`resources/jcca/layers.yaml` 登记归档项目为 L4 | jcc 输出目录无 `JoinCode.LegacyProcessToolHandlers.dll`；`JoinCode.Hands.Core.dll` 无 `GitToolHandlers`/`SearchToolHandlers`；`jcc mcp_list` 总数由 411 降至 197 且不含 `git_status`/`desktop_click`，仍含 `bash`/`read`；`Verify-JccaRegulation.py` 通过 | 已完成 |
+| P7 CI 修复 | 6 个情景模式 `[Scenario]` 元数据回归宿主 `hands_core/scenarios/*ScenarioRegistration.cs`（旧 handler 不再声明）；常量台账两条迁移文件路径同步；`modules/tools/README.md` 补归档项目行 | `Hands.Tests` 421/421；`Verify-ConstClassification.py` 通过（391 项）；ArchitectureGate 模块文档 16/16；CLI 模块顺序门禁全套脚本通过 | 已完成 |
 
 ## 2. 四列验收表
 
@@ -39,5 +40,6 @@
 - `McpToolDispatch.Tests`：572/572；`Composition.Tests` 的 `HostToolRegistryPlacementTests`：1/1；`Hands.ToolHandlers.Tests`：855/855；`Guard.Security.Tests`：1573/1573（跳过 2）；`Mcp.Tests`：456/456；`Vision.Tests`：142/142；`Vault.Other.Tests`：408/408。
 - 真机路由：`jcc tool call git git_status` 由独立分组 exe 执行成功；`jcc tool call exec --tool git_status --args '{}'` 按放置规则拒绝并指引 `bash` 调用 `jcc-tool-git git_status`；`Probe-ToolExposureGate.py` 的 gate-off / gate-on / window-on 全部通过（tools 字段三阶段恒为 9 个基础工具）。
 - `Abstractions.Primitives.Tools.Tests`：270/270；`Brain.Prompts.Tests`：273/273；`McpToolDispatch.Tests`：572/572。
+- CI 修复复验：`Hands.Tests` 421/421（`ScenarioRegistry` 8 个情景与桌面菜单相关 13 个失败清零）；`Verify-ConstClassification.py` 391 项通过；CLI 模块顺序门禁 24 个脚本全部通过；ArchitectureGate 模块文档 16/16、JCC12011=0。
 - 静态门禁：`Verify-ToolGroupNodes.py`（live）、`Verify-ToolSurface.py`、`Verify-ToolParamNames.py`、`Verify-ExecutionToolRegistry.py`、`Verify-AiSlashMapWiring.py`、`Verify-PromptYamlConsistency.py`、`Verify-SlashCommandPolicies.py`、`Verify-ToolExecutionPolicy.py`、`Verify-ToolExecutionMiddlewareWiring.py`、`Verify-DocMetadata.py`、`Verify-JccaRegulation.py` 全部通过。
 - 真机探针：`Probe-ToolExposureGate.py` gate-off（system 组 79、tools 恒 9 基础）、gate-on（system 组 75、tools 恒 9 基础、错误后公告、次轮持久）、window-on 均通过；`Probe-CliPreflight.py --arm on` 通过；`Probe-AiContextMapFlow.py` ai-on / map-on --stage p3 通过。

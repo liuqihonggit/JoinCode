@@ -125,11 +125,24 @@ public sealed class EffectiveTools {
         ArgumentNullException.ThrowIfNull(manifest);
         if (string.IsNullOrWhiteSpace(profileName))
             throw new ArgumentException("profileName 不能为空", nameof(profileName));
-        if (!manifest.Profiles.TryGetValue(profileName, out var profile))
+        if (!manifest.Profiles.ContainsKey(profileName))
             throw new InvalidOperationException($"tool_exposure.yaml 未登记 profile '{profileName}'");
 
         var useOverrides = overrideEnabled ?? FeatureFlagCatalog.GetBool(JccFeatureFlag.ToolExposureOverride);
         var useGates = options?.GateEnabled ?? FeatureFlagCatalog.GetBool(JccFeatureFlag.ToolExposureGate);
+        return manifest.ResolveEffective(profileName, enabledGroups, useOverrides, useGates);
+    }
+
+    /// <summary>按 (profile, 启用组, 两个开关) 解析一次并缓存；仅供 <see cref="ToolExposureManifest"/> 的解析缓存调用。</summary>
+    internal static EffectiveTools ResolveCore(
+        ToolExposureManifest manifest,
+        string profileName,
+        IReadOnlyList<string>? enabledGroups,
+        bool useOverrides,
+        bool useGates) {
+        if (!manifest.Profiles.TryGetValue(profileName, out var profile))
+            throw new InvalidOperationException($"tool_exposure.yaml 未登记 profile '{profileName}'");
+
         var index = CliGroupIndex.LoadDefault();
         var baseRegistry = BaseToolRegistry.LoadDefault();
 

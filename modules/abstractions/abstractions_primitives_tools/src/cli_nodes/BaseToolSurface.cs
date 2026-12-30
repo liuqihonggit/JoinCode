@@ -26,7 +26,7 @@ public static class BaseToolSurface {
     public static CliToolDescriptor? Resolve(BaseToolRegistry registry, string? name) {
         ArgumentNullException.ThrowIfNull(registry);
         if (string.IsNullOrWhiteSpace(name)) return null;
-        return registry.All.FirstOrDefault(tool => string.Equals(tool.Id, name, StringComparison.OrdinalIgnoreCase));
+        return registry.GetIgnoreCase(name);
     }
 
     /// <summary>基础工具的可照抄调用前缀 — 工具名即命令名，无需分组。</summary>

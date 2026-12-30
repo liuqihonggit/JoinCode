@@ -1,0 +1,788 @@
+# TASK396 — 非 ID 原始类型强类型化盘点与分批实施建议
+
+- 状态：已完成（仅盘点与建议；代码实施不在本任务范围）
+- 日期：2026-12-31
+- 范围：`modules/**/*.cs`（7035 个 C# 文件，排除 `obj`/`bin`）
+- 边界：**不含任何 `*Id` 强类型化**（属 TASK359 进行中的工作）；**本任务不改代码、不提交 git**
+
+## 0. 结论摘要
+
+1. **最值得先做的是「有单位/格式/安全语义」的原始类型，而不是把所有 `string` 包装一遍**：路径、时间/时长、URL/端点、命令、版本、哈希六类优先，凭据紧随其后。
+2. **项目已有强类型基础设施，但没有覆盖非 ID 类型**：`ids/` 下 80 个强类型 ID（67 个 `readonly record struct` + 13 个 `sealed record class`）+ JSON 转换器是现成模板；`JccEnvVar`/`ProviderEnvVar`/`HttpContentType`/`ModelMarker` 证明「闭集用枚举、复合语义用值对象」可行；`PathNormalizer`/`TimeParameterGuard`/`DurationConfirmGuard` 则是「运行时护栏替代编译期类型」的证据——这些护栏正是强类型应该前置的部分。
+3. **量化规模**：`string` 字段 9959 个、参数 16442 个；路径类声明 3459 处（1053 个文件）、时间/时长 1296 处（615 个文件）、URL/端点 1008 处（325 个文件）、命令/可执行 901 处、字节大小 823 处、工具名 1037 处。
+4. **状态字符串和 JSON 载荷不是「值对象」问题**：状态/阶段（742 字段 + 489 参数）应优先用现有 `[EnumValue]` 枚举生成器收口；JSON 载荷（107 字段 + 440 参数）应走 DTO + `RelaxedJsonSerializer`（ADR 0133），不要新造 struct。
+5. **实施必须分批**：先建 `values/` 基础与原语（B0），再按 P0→P1→P2 逐类迁移；每批以「新类型单测 + 编译 0/0 + 消费点清单 + 真机关键路径 + 门禁基线只减不增」为退出判据，禁止一次性全仓替换。
+
+---
+
+## 1. 目标与判定准则
+
+### 1.1 要解决的问题
+
+当前项目的强类型化集中在 ID：`modules/abstractions/abstractions_primitives_shared/ids/` 已有 80 个强类型 ID（67 个 `readonly record struct` + 13 个 `sealed record class`），配套 `From/Parse/TryParse/Value/IsEmpty` 与 JSON 转换器（见 TASK359）。但同一套代码里仍存在大量「语义不同、类型相同」的原始声明，典型后果：
+
+- 秒、毫秒、分钟同为 `int`，跨接口传递时只能靠字段名猜单位；
+- `string filePath`、`string dir`、`string workingDirectory` 跨接口互换，相对/绝对路径与分隔符归一化散落十几份实现；
+- `string version` 用 `string.Compare` 比较，`"1.10"` 排在 `"1.9"` 前面；
+- `string sha256Hex` 的「64 位十六进制」校验在信任目录、更新器、缓存三处各写一遍；
+- `string url` 在 SSRF 校验前只是文本，`file://`、`localhost`、错误 scheme 只能在运行期发现；
+- 权限白名单/黑名单用 `string toolName` 比较，拼写错误不会编译失败。
+
+强类型的目标不是「减少 string 数量」，而是把**值的合法前提**从运行期分散校验前移到构造点和编译期，让错传在编译期失败，让格式错误在进入业务前失败。
+
+### 1.2 什么值得强类型化（六条判定）
+
+同时满足以下两条以上，才进入候选：
+
+1. **跨边界**：跨方法、接口、DTO、模块或进程传递（局部变量与单方法内私有参数不在此列）。
+2. **有结构**：值域可枚举，或有明确格式（64 位 hex、语义版本、绝对 URL、分支名）。
+3. **有量纲**：存在秒/毫秒/分钟、字节/字符/token、百分比 0-100/比率 0-1 等换算。
+4. **有安全语义**：路径穿越、SSRF、命令注入、凭据泄漏、权限判断。
+5. **有重复校验**：同一个校验/归一化逻辑被复制到 3 处以上。
+6. **错传成本高**：裸类型错传后编译不报错、运行期难发现且后果明显（安全、数据损坏、静默降级）。
+
+### 1.3 什么不该强类型化（六条排除）
+
+1. **纯局部变量与闭包临时值**：没有跨边界价值，只是噪音。
+2. **纯展示文本**：用户消息、提示词、日志正文、UI 标题、错误文案。
+3. **已经是 enum 或已有值对象**：`JccEnvVar`、`ProviderEnvVar`、`HttpContentType`、`ModelMarker`、`PermissionMode`、`EffortLevel`、`PathCommand` 等不得重复造。
+4. **普通计数/下标**：`Count`、`Index`、`Capacity` 除非有特殊语义（如 0-based 行号、1-65535 端口），否则不值得包装。
+5. **JSON/YAML 线格式 DTO 字段**：线上契约保持原始类型；强类型只进入内部模型与业务方法，边界用 `.Value` / `From` 转换或 JsonConverter 保持线格式（TASK359 已验证该策略）。
+6. **性能极敏感的热路径**：除非 `readonly record struct` 零分配且不引入装箱、不增加分支，否则先用运行时护栏/分析器兜底。
+
+### 1.4 三种实现形态选型
+
+| 形态 | 适用 | 项目内先例 |
+|------|------|-----------|
+| `enum` + `[EnumValue]` 生成器 | 值域封闭、需要与字符串/YAML 互转 | `JccEnvVar`、`ProviderEnvVar`、`HttpContentType`、`PermissionMode` |
+| `readonly record struct` + `From/Parse/TryParse` + `JsonConverter` | 开放值域但有格式/单位/安全约束 | `ids/*.cs` 80 个 ID、`ModelMarker` |
+| `sealed record class` | 有引用语义、需要 null 与空值区分、组合多个字段 | `ShellCommand`、`SandboxGateDecision` |
+
+> 决策口诀：**闭集先枚举；开放但可格式化/计量 → struct；复合对象 → record/record struct。** 不要用 struct 模拟 enum，也不要用 enum 模拟开放集合（如工具名、模型名）。
+
+### 1.5 类型化决策流程
+
+```
+发现原始类型声明
+  │
+  ├─ 只在本方法内使用？─────────────── 否 → 保持原样（局部/展示文本/热路径）
+  │
+  ├─ 值域封闭且项目已有枚举生成器？── 是 → 加 [EnumValue] 枚举，不造 struct
+  │
+  ├─ 有单位/量纲（时间、字节、比例、端口）？─ 是 → 值对象 + 显式单位工厂
+  │
+  ├─ 有格式/安全语义（路径、URL、哈希、版本、分支、凭据）？─ 是 → 值对象 + 构造校验
+  │
+  ├─ 只是普通计数/下标？────────────── 是 → 保持原样（行号除外，行号有 1-based/0-based 语义）
+  │
+  └─ 是 JSON 载荷？───────────────── 是 → DTO 化，不是值对象化
+```
+
+---
+
+## 2. 现状基线
+
+### 2.1 已有强类型设施
+
+| 设施 | 位置 | 现状 | 对本任务的复用价值 |
+|------|------|------|--------------------|
+| 字符串 ID 值对象 | `modules/abstractions/abstractions_primitives_shared/ids/` | 80 个强类型 ID（67 个 `readonly record struct` + 13 个 `sealed record class`），含 `From/Parse/TryParse/Value/IsEmpty/IComparable<T>` 与 `*IdJsonConverter`（JSON 裸字符串） | **直接复制模板**：私有字段、`Empty`、空串归一化、无隐式 string 转换 |
+| 枚举元数据生成器 | `modules/generators/enum_metadata_generator/` | `[EnumValue("...")]` 生成 `ToValue/FromValue` | 闭集状态/模式/协议首选 |
+| 环境变量枚举 | `JccEnvVar`（371 行）、`ProviderEnvVar`（361 行起） | JCC 与供应商环境变量名已枚举化 | 自定义供应商 env var 仍为 string，只需 `EnvVarName` 格式类型，不重复建全量枚举 |
+| HTTP 内容类型 | `HttpContentType` | `application/json` 等 4 个值已枚举 | Hub/Update/Web 等仍裸串的消费点应改用它 |
+| 模型标记 | `ModelMarker`（`provider/modelId`） | 已有 `Create/TryCreate/TryParse`、空白/控制字符校验 | 模型名场景优先复用它；名称型 `ModelId` 若 TASK359 已覆盖则不再新建 |
+| 路径归一化 | `PathNormalizer`（`Normalize`/`TrimTrailingSeparators`/`GetLeafName`/`EqualsOrdinal`/`EqualsIgnoreCase`） | 静态工具，string in/out；全仓仍有 17+ 处私有 `NormalizePath` | 值对象内部复用其归一化逻辑，消灭私有副本 |
+| 时间参数护栏 | `TimeParameterGuard`（`DurationMs`/`Percent`） | 运行期回退 + 错误登记（TASK367） | 证明时间/百分比单位是已知痛点；强类型可把「合法值」前移 |
+| 时长确认门卫 | `DurationConfirmGuard` + `DurationUnit` | 秒/毫秒单位目录 + 二次确认（ADR 0216） | `Duration` 类型可直接复用 `DurationUnit` 语义，减少重复 |
+| 配置键单一清单 | `ConfigKeys` + `ConfigKeyRegistry` | 键名 const + 类型/描述/路径/选项集中登记 | `ConfigKey` 值对象只需包键名并复用注册表校验 |
+| Shell 命令解析 | `ShellCommand`（`sealed record`） | 已解析 `RawCommand/CommandName/Arguments/ReferencedPaths` | 命令链应传 `ShellCommand`/`CommandLine`，而不是继续传裸 `string command` |
+
+### 2.2 量化盘点
+
+扫描口径：`modules/**/*.cs`，排除 `obj`/`bin`；字段/属性/参数声明按驼峰分词归类；括号内为「字段数 / 参数数 / 文件数」。参数统计含方法声明，数字用于量级排序，不宣称逐条精确。后缀统计为「声明处（含局部变量）」的正则计数，用于交叉验证。
+
+| 类别 | 声明规模（字段/参数/文件） | 后缀统计 | 说明 |
+|------|---------------------------|----------|------|
+| 路径 | 995 / 2464 / 1053 | `StringPath` 2710 处 / 927 文件 | 全仓最大类别 |
+| 时间/时长 | 769 / 527 / 615 | `*Ms` 657 / `*Seconds` 122 / `*Minutes` 20 | 三种单位并存 |
+| 状态/阶段 | 742 / 489 / 572 | — | 多数应改 enum |
+| 工具名 | 375 / 662 / 407 | — | 注册表/权限/路由键 |
+| URL/端点 | 636 / 372 / 325 | `StringUrl` 444 / 202 | 安全相关 |
+| 命令/可执行 | 164 / 737 / 346 | — | Shell/沙箱/删除守卫链 |
+| 大小/容量 | 454 / 369 / 413 | `BytesSize` 468 / 250 | 字节与 token 混用 |
+| 模型/供应商 | 270 / 452 / 229 | — | 优先 `ModelMarker`/枚举 |
+| JSON/载荷 | 107 / 440 / 249 | — | 应 DTO 化 |
+| 凭据 | 285 / 243 / 230 | — | 安全相关 |
+| 比例/权重 | 313 / 127 / 225 | `PercentRatio` 83 / 61 | 0-100 与 0-1 混用 |
+| 版本 | 150 / 45 / 116 | `StringVersion` 67 / 42 | 字符串比较风险 |
+| 哈希/摘要 | 58 / 92 / 80 | `StringHash` 94 / 57 | 64 hex 校验重复 |
+| Git 分支/提交 | 64 / 80 / 74 | `StringBranch` 50 / 33 | 分支名与 SHA 同型 |
+| 行号/列号 | — | `IntLineColumn` 144 / 51 | 1-based 与 0-based 混用 |
+| 端口 | 23 / 34 / 33 | `IntPort` 41 / 25 | 1-65535 校验分散 |
+| MIME/内容类型 | 15 / 45 / 34 | — | 已有 `HttpContentType` 未普及 |
+| 环境变量 | 55 / 27 / 49 | — | JCC/Provider 已枚举，自定义仍 string |
+| 配置键 | 9 / 5 / 9 | — | 分类口径偏窄；`ConfigKeyRegistry` API 仍收 string |
+| Token 计数 | 57 / 49 / 63 | — | 与字节混用 |
+
+全仓 `string` 字段 9959 个、`string` 参数 16442 个；`DateTime` 字段/属性 427 处、`DateTimeOffset` 311 处（时间语义也不统一）。
+
+### 2.3 盘点方法
+
+- 扫描脚本：`.xxx/analysis/primitive_scan.py`（语义分类，输出 JSON）、`.xxx/analysis/suffix_scan.py`（后缀统计）。两者均为本机临时产物，不入库（`.xxx/` 已在 `.gitignore`）。
+- 分域复核：抽象/宿主、工具/认知、服务/感知/存储/持久化、护栏/插件/LLM/组合四组，共复核 120 个具体落点；本文附录 B 只保留最有代表性的 45 条。
+- 既有文档：TASK359（ID 强类型化模式与边界策略）、ADR 0133（JSON DTO）、ADR 0241（配置/开关/分层）、ADR 0216（时长确认）。
+
+---
+
+## 3. 候选总表（按优先级）
+
+| 优先级 | 类别 | 建议类型 | 声明规模（字段/参数/文件） | 迁移成本 | 主要收益 |
+|--------|------|----------|---------------------------|----------|----------|
+| P0 | 时间/时长 | `Duration`（内部 `TimeSpan`，显式单位工厂） | 769 / 527 / 615 | 高 | 消灭秒/毫秒/分钟错传；已有护栏证明痛点 |
+| P0 | 路径 | `FilePath` / `DirectoryPath`（可带绝对性标记） | 995 / 2464 / 1053 | 高 | 统一分隔符/相对绝对语义；压缩 17+ 份私有归一化 |
+| P0 | URL/端点 | `HttpUrl` / `EndpointUrl`（scheme + host 校验） | 636 / 372 / 325 | 中高 | SSRF 前置；连接前失败而非运行中失败 |
+| P0 | 命令/可执行 | `CommandLine` + 复用 `FilePath`/`ShellCommand` | 164 / 737 / 346 | 中 | 删除守卫/沙箱/超时杀进程链统一入口 |
+| P0 | 版本 | `SemanticVersion` / `ProtocolVersion` | 150 / 45 / 116 | 低 | 字符串比较错误；协议协商可测 |
+| P0 | 哈希/摘要 | `Sha256Hex`（另按需 `Md5Hex`） | 58 / 92 / 80 | 低 | 64 hex/大小写/算法统一 |
+| P1 | 凭据 | `SecretString`（`ToString` 脱敏） | 285 / 243 / 230 | 中 | 防日志/异常泄漏；密钥集中取值 |
+| P1 | 字节大小 | `ByteSize`（内部 `long` 字节） | 454 / 369 / 413 | 中 | int/long 混用与下界；与 token 区分 |
+| P1 | 端口 | `PortNumber`（1-65535；0 表示自动分配单独语义） | 23 / 34 / 33 | 低 | 越界前置；host:port 拼接统一 |
+| P1 | Git 分支/提交 | `GitBranchName` / `CommitSha` | 64 / 80 / 74 | 低中 | 分支名与 SHA 不再互传；短 SHA 显式 |
+| P1 | 工具名 | `ToolName`（开放集合，注册表校验） | 375 / 662 / 407 | 中高 | 权限/路由/注册表键一致；拼写编译期可见 |
+| P1 | 行号/范围 | `LineNumber`（1-based）/ `LineOffset`（0-based）/ `LineRange` | 144 / 51 | 中 | 消灭 ±1 错位；LSP 转换集中 |
+| P1 | MIME/扩展名 | `MimeType` / `FileExtension` | 15 / 45 / 34 | 低 | 小写/去参数/去点统一 |
+| P2 | 百分比/比率 | `Percent`（0-100）/ `Ratio`（0-1）/ `Confidence` | 313 / 127 / 225 | 中 | 100 倍量纲错误 |
+| P2 | Token 计数 | `TokenCount` | 57 / 49 / 63 | 低中 | 与字节/字符区分 |
+| P2 | 配置键 | `ConfigKey`（复用 `ConfigKeyRegistry`） | 9 / 5 / 9 | 中 | 键名断链；表外键显式标记 |
+| P2 | 环境变量名 | `EnvVarName`（仅自定义供应商路径） | 55 / 27 / 49 | 低 | 格式校验；Jcc/Provider 枚举已覆盖大部分 |
+| P2 | 状态/阶段 | **enum + `[EnumValue]`**（不是 struct） | 742 / 489 / 572 | 高 | 穷举与 switch 完整；消灭魔法串 |
+| P2 | JSON 载荷 | **DTO + `RelaxedJsonSerializer`**（不是 struct） | 107 / 440 / 249 | 视情况 | 类型安全；已有 ADR 0133 |
+| P2 | 时间语义 | 统一 `DateTimeOffset`（不新建 UtcInstant） | `DateTime` 427 / `DateTimeOffset` 311 | 中 | 时区/Kind 往返一致 |
+
+---
+
+## 4. P0 详解
+
+### 4.1 时间/时长：`Duration`
+
+**证据**
+
+- `modules/abstractions/primitives/core_transport/BridgeConfig.cs:56,65,68,133`：同文件 `JwtExpirationSeconds`（3600）、`ApiTimeoutSeconds`（30）、`SessionTimeoutMinutes`（30）、`SessionTimeoutMs`（0）四个 `int`，秒/分钟/毫秒三单位混用。
+- `modules/abstractions/abstractions_configuration/settings/CacheAndToolExecutionSettings.cs:10,35,45,178,188`：`ExpirationMinutes`、`ExecutionTimeoutSeconds`、`ToolCacheExpirationMinutes`、`TimeoutSeconds`、`RetryDelayMs` 同文件并存。
+- `modules/services/perception_daemon/PerceptionDaemonOptions.cs:15-42`：`TickMs`、`IdleTimeoutMs`、`DefaultIntervalMs`、`MinIntervalMs`、`MaxIntervalMs`、`DefaultTtlMs`、`MinTtlMs`、`MaxTtlMs` 全部裸 `int`，默认值 `1800000`、`86400000` 无单位。
+- `modules/abstractions/abstractions_primitives_models/src/models_io/ssh/SshSessionConfig.cs:8,27,30,36,39`：`Port` 与 `ConnectionTimeoutMs`/`KeepAliveIntervalMs`/`ReconnectDelayMs`/`MaxReconnectDelayMs` 同为 `int`，相邻构造易错位。
+- 全仓 `*Ms` 657 处 / `*Seconds` 122 处 / `*Minutes` 20 处。
+
+**建议类型**
+
+```csharp
+public readonly record struct Duration : IComparable<Duration> {
+    public static Duration Zero => default;
+    public TimeSpan Value { get; }
+    public bool IsZero => Value == TimeSpan.Zero;
+    public static Duration FromMilliseconds(long value) => new(TimeSpan.FromMilliseconds(value));
+    public static Duration FromSeconds(double value) => new(TimeSpan.FromSeconds(value));
+    public static Duration FromMinutes(double value) => new(TimeSpan.FromMinutes(value));
+    public static Duration FromTimeSpan(TimeSpan value) => new(value);
+    public long TotalMilliseconds => (long)Value.TotalMilliseconds;
+    public double TotalSeconds => Value.TotalSeconds;
+    public int CompareTo(Duration other) => Value.CompareTo(other.Value);
+    public override string ToString() => Value.ToString("c");
+}
+```
+
+- 内部唯一表示 `TimeSpan`（100ns 精度），对外只暴露显式单位工厂；**不提供** `implicit operator int` / `implicit operator TimeSpan`（TASK359 经验：隐式转换会让强类型失效）。
+- 配置 DTO 保留 `int` 秒/毫秒字段以兼容现有 YAML；映射到内部模型时 `Duration.FromSeconds(...)` / `FromMilliseconds(...)`。若直接给 DTO 加 `Duration`，必须配 JsonConverter 并做契约测试。
+- 与 `DurationUnit` 的关系：`DurationUnit` 继续作为「参数目录声明单位」的元数据；`Duration` 是运行时值。两者可组合（`DurationUnitConverter.ToDuration(value, unit)`），避免重复定义单位语义。
+
+**迁移边界**：先迁配置模型 → 跨接口参数 → 内部实现；`Task.Delay(int)`/`CancellationTokenSource(int)` 等 BCL 调用点在最后一步显式 `.Value` 或 `.TotalMilliseconds`，不要给 BCL 造扩展隐式转换。
+
+### 4.2 路径：`FilePath` / `DirectoryPath`
+
+**证据**
+
+- `modules/abstractions/abstractions_configuration/settings/SettingsEditValidator.cs:13,36,58`：`string filePath` 连续三个公开方法参数。
+- `modules/services/bridge/core/context/BridgeCoreParams.cs:10`：`required string Dir`；`:16` `required string Branch`；`:25,111` `required string BaseUrl`——路径、分支、URL 三种语义同为 string。
+- `modules/abstractions/abstractions_models/models_agent/agent/agent_core/AgentWorktreeSession.cs:16,21,31,41`：`OriginalCwd`、`WorktreePath`、`GitRootPath`、`BaseCommitSha` 同为 string。
+- `modules/apps/updater/UpdaterOptions.cs:9,15,24`：`ZipPath`、`TargetDirectory` 等路径裸串。
+- 全仓 `StringPath` 2710 处 / 927 文件；`PathNormalizer` 之外仍有 17+ 个私有 `NormalizePath`/`NormalizeProjectPath`（`TrustFolderManager.cs:90`、`InMemoryFileSystem.cs:573`、`PathPermissionChecker.cs:272`、`FileStateCache.cs:132`、`ThrottledFileService.cs:526`、`WorktreeCommands.cs:110`、`SessionResumeStep.cs:131` 等）。
+
+**建议类型**
+
+```csharp
+public readonly record struct FilePath : IComparable<FilePath> {
+    public static FilePath Empty => default;
+    public string Value { get; }                  // 已做分隔符归一化、去尾分隔符
+    public bool IsEmpty => Value.Length == 0;
+    public bool IsAbsolute => Value.Length > 0 && Path.IsPathFullyQualified(Value);
+    public static FilePath From(string? value);   // null/空 → Empty；宽松归一化
+    public static FilePath Parse(string value);   // 非空；非法字符/空段拒绝
+    public static bool TryParse(string? value, out FilePath result);
+    public FilePath ResolveAgainst(DirectoryPath root); // 仅显式解析，不改变 IsAbsolute
+    public int CompareTo(FilePath other) => string.CompareOrdinal(Value, other.Value);
+    public override string ToString() => Value;
+}
+```
+
+- `DirectoryPath` 同构，但语义用于目录；`FilePath` 与 `DirectoryPath` 不能互相隐式转换。
+- **不做文件系统 IO**：构造不检查存在性/可写性（类型不应有 IO 副作用）；安全检查仍走 `IRealPathResolver`/`PathValidator`，但输入已是 `FilePath`，减少「这段 string 到底是路径吗」的重复判断。
+- `PathNormalizer` 保留为静态工具，`FilePath.From` 内部复用它；逐步把 17+ 份私有 `NormalizePath` 收敛到同一实现。**依赖方向先决条件（B0）**：`PathNormalizer` 现在在 `abstractions_primitives_utils`，而该工程引用 `abstractions_primitives_shared`（utils→shared），shared 不能反向引用 utils；落地时把 `PathNormalizer` 下沉到 `abstractions_primitives_shared/shared/`（命名空间 `JoinCode.Abstractions.Utils` 不变），原 utils 文件归档到 `.xxx/`，不保留第二份实现。
+- 先引入 `FilePath`/`DirectoryPath` 两个类型；等消费点稳定后再评估是否拆 `AbsolutePath`/`RelativePath`，避免第一版类型代数过重。
+
+### 4.3 URL/端点：`HttpUrl` / `EndpointUrl`
+
+**证据**
+
+- `modules/abstractions/abstractions_entity/core_entity/tool_execution/WebFetchEntity.cs:9`：`string Url`（Web 抓取入口，SSRF 关键）。
+- `modules/abstractions/abstractions_primitives_pipeline/src/hooks/core/HttpHook.cs:12`：`required string Url`。
+- `modules/abstractions/abstractions_configuration/llm/HubConfigDefaultDto.cs:38`：`string Endpoint`；`modules/llm/core/adapters/chat/services/HubQueryService.cs:220`：`string Endpoint = "http://localhost:3457"`。
+- `modules/mcp/mcp/auth/o_auth/McpOAuthOptions.cs:26,46`：`TokenUrl`、`TokenStoragePath`；`modules/guard/guard_oauth/OAuthOptions.cs:26,31,36,41`：`AuthorizeUrl/TokenUrl/RevocationUrl/RedirectUri`。
+- `modules/services/bridge/client/BridgeApiOptions.cs:21,25`：`BaseUrl` 与 `ApiKey` 相邻同为 string；`modules/services/hub/server/AgentHubServer.Catalog.cs:95-96`：`FetchModelsForProviderAsync(string name, string endpoint, string protocol, string apiKey)` 四个相邻 string（URL/协议/凭据）。
+- 全仓 `StringUrl` 444 处 / 202 文件；`new Uri(` / `Uri.TryCreate` 仅 113 处——大部分 URL 没有前置校验。
+
+**建议类型**
+
+```csharp
+public readonly record struct HttpUrl : IComparable<HttpUrl> {
+    public Uri Value { get; }
+    public string Scheme => Value.Scheme;         // 仅 http/https
+    public static HttpUrl Parse(string value);     // 绝对地址 + http/https；空/相对拒绝
+    public static bool TryParse(string? value, out HttpUrl result);
+    public override string ToString() => Value.AbsoluteUri;
+}
+```
+
+- 需要支持 `ws/wss` 的 MCP/Bridge 场景，用 `EndpointUrl` 带允许 scheme 集合（`http/https/ws/wss`）；API 路由（如 `repos/{owner}/{repo}`）用 `ApiRoute`，不要塞进 `HttpUrl`。
+- SSRF 规则（私网段、DNS 重绑定、重定向同源）不在类型内实现，仍在 `SsrfGuardRules`；但类型保证「语法上是一个绝对 http(s) URL」，安全层只需处理主机/策略。
+- 配置 DTO 保留 string；内部模型/接口用 `HttpUrl`。`JccEndpoints` 常量可改为返回 `HttpUrl` 的静态属性（或 `const` 保留 + `HttpUrl.Parse` 边界），避免常量类继续输出裸串。
+
+### 4.4 命令/可执行：`CommandLine` + `ShellCommand`
+
+**证据**
+
+- `modules/cognition/hands_shell/system_actuator/abstractions/SystemActuatorLaunchTarget.cs:5` 与 `SystemActuatorCommandContextState.cs:44`：两份 `string Command`，命令全文裸串贯穿启动链。
+- `modules/cognition/hands_shell/shell/handlers/defense/PowerShellDeletionGuard.cs:24`：删除安全防线 `Validate(string command, string shellPath)`。
+- `modules/cognition/hands_shell/shell/handlers/middleware/ShellSandboxPolicy.cs:33-39`：沙箱绕过判定 `Resolve(string command, ...)`。
+- `modules/cognition/hands_core/tool_handlers/system_tools/utils/LongRunningTaskRegistry.cs:35-42`：`StartTaskAsync(string command, string originalTool, string? workingDirectory, int timeoutMinutes)`，内部 `timeoutMinutes * 60 * 1000` 手写换算。
+- 已有 `ShellCommand`（`modules/abstractions/guard/security/shell/core/ShellCommand.cs`）具备 `Parse`/`SplitSubcommands`/`ReferencedPaths`，但大量调用方仍直接传 raw string。
+
+**建议类型**
+
+```csharp
+public readonly record struct CommandLine {
+    public static CommandLine Empty => default;
+    public string Value { get; }                 // 原始命令文本，非空才有意义
+    public bool IsEmpty => Value.Length == 0;
+    public static CommandLine From(string? value); // null/空白 → Empty；保留原文
+    public static CommandLine Parse(string value); // 非空、长度上限
+    public ShellCommand ToShellCommand();          // 复用既有解析，不另写一套
+    public override string ToString() => Value;
+}
+```
+
+- `CommandLine`：非空、长度上限、保留原始文本；`ToShellCommand()` 复用现有解析；`IsEmpty` 明确。
+- 可执行文件路径复用 `FilePath`（或新增轻量 `ExecutablePath` 包装 `FilePath`）；命令名可选 `CommandName`（首词，非空）。
+- **强类型不替代安全判定**：删除守卫/沙箱仍必须对 `ShellCommand` 的分段/危险标志做判定；但类型统一后，任何新入口都无法直接绕过 `ShellCommand.Parse` 传裸串，减少「某条路径忘了解析」的漏洞面。
+- 迁移优先级：`PowerShellDeletionGuard`、`ShellSandboxPolicy`、`SystemActuator*`、`LongRunningTaskRegistry` 先迁；工具对外 JSON 参数仍保留 string，进入 handler 后 `CommandLine.From` 包装。
+
+### 4.5 版本：`SemanticVersion` / `ProtocolVersion`
+
+**证据**
+
+- `modules/apps/cli/pipe/bridge/BridgeConnectionNegotiator.cs:17-31,71-86`：`SupportedVersions` 是 `FrozenSet<string>`（`"1.0"/"1.1"/"2.0"`），另写 `VersionComparerComparer`：先 `Version.TryParse`，失败回退 `string.Compare`；命名与实现都暴露「没有统一版本类型」。
+- `modules/abstractions/abstractions_primitives_shared/shared/UpdateManifest.cs:12,35,72`：`LatestVersion`、`Version`、`MinUpgradeFrom` 全是 string；`UpdateManifestEntry.Sha256` 也是 string。
+- `modules/abstractions/transport_contracts/bridge/messages/BridgeMessage.cs:373,386`：`Version = "1.0.0"`；`BridgeServerMessage.cs:32`：`required string Version`；`BaseToolManifest.cs:9`：`Version = "1"`。
+- `modules/abstractions/abstractions_models/models/models_code/skill/SkillDefinition.cs:17`：`string Version = "1.0"`。
+- 全仓 `StringVersion` 67 处 / 42 文件；`Version.TryParse`/`Version.Parse` 仅 5 处——绝大多数版本号从未被结构化比较。
+
+**建议类型**
+
+```csharp
+public readonly record struct SemanticVersion : IComparable<SemanticVersion> {
+    public int Major { get; }
+    public int Minor { get; }
+    public int Patch { get; }
+    public string? PreRelease { get; }
+    public string? BuildMetadata { get; }
+    public static SemanticVersion Parse(string value);      // 支持 1 / 1.2 / 1.2.3 / 1.2.3-beta.1
+    public static bool TryParse(string? value, out SemanticVersion result);
+    public int CompareTo(SemanticVersion other);             // 按段比较，预发布按 SemVer 规则
+    public override string ToString();
+}
+```
+
+- `ProtocolVersion` 可复用 `SemanticVersion` 或单独封装「受支持集合 + 协商」；不要在业务代码再写 `string.Compare`。
+- `UpdateManifest`/`BridgeMessage` 等 JSON DTO 保留 string；内部更新检查、协商、插件加载用 `SemanticVersion`。若 DTO 加 `JsonConverter`，必须做线上格式契约测试（TASK359 的 `TypedIdJsonContractTests` 是模板）。
+- `"1"` 这类只有主版本号的清单值要定义归一化规则（`1` → `1.0.0`），并在 `Parse` 文档中写死。
+
+### 4.6 哈希/摘要：`Sha256Hex`
+
+**证据**
+
+- `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolPolicyTrustCatalog.cs:11,25,74-75`：`TrustEntry(string Hash, ...)`、`Verify(string policyId, string sha256Hex, ...)`，`Parse` 时手工校验 `hash.Length != 64 || !hash.All(Uri.IsHexDigit)`。
+- `modules/abstractions/abstractions_primitives_shared/shared/UpdateManifest.cs:47,84`：`string Sha256`、`string? BundleSha256`（注释明确「小写十六进制」）。
+- `modules/perception/code_index/chunk/ChunkInfo.cs:24`、`InMemoryIndexStore.cs:80`、`SyncFileEntry.cs:10`：`string ContentHash` 三处同名异义（文件内容/索引条目/同步文件）。
+- `modules/guard/guard_hooks/execution/interception/defense/ArgvHashNode.cs:28,42`：`string ComputeArgvHash(...)`；`BashDefenseContext.cs:34`、`BashDefense.cs:53`：`string? providedHash`/`string? ArgvHash`，`TrimStart('#')` 与大小写处理散落。
+- 全仓 `StringHash` 94 处 / 57 文件。
+
+**建议类型**
+
+```csharp
+public readonly record struct Sha256Hex : IComparable<Sha256Hex> {
+    public string Value { get; }                 // 固定小写 64 位 hex
+    public static Sha256Hex Parse(string value); // 长度/字符集校验，统一小写
+    public static bool TryParse(string? value, out Sha256Hex result);
+    public static Sha256Hex FromBytes(ReadOnlySpan<byte> bytes);
+    public int CompareTo(Sha256Hex other) => string.CompareOrdinal(Value, other.Value);
+    public override string ToString() => Value;
+}
+```
+
+- 按算法分开类型（`Md5Hex` 只在确实需要 MD5 的展示/缓存场景使用）；不要用一个 `ContentHash` 隐式表示所有算法。
+- `ArgvHash` 是「SHA256 前 6 位」的展示/确认码，建议单独 `ArgvHash`（6 hex）而不是复用 `Sha256Hex`，避免长度语义混淆。
+- JSON DTO 保留 string；`CliToolPolicyTrustCatalog` 等内部校验路径改为 `Sha256Hex.Parse`，删除重复的 length/hex 检查。
+
+---
+
+## 5. P1/P2 详解（简）
+
+### 5.1 凭据：`SecretString`（P1）
+
+- 证据：`modules/guard/guard_oauth/TokenStorage.cs:40-44`（`AccessToken`/`RefreshToken`/`TokenType` 全 string）；`OAuthOptions.cs:21`（`ClientSecret`）；`VendorProfile.cs:123`（`ApiKey`）；`SshSessionConfig.cs:15,18,21`（`PrivateKey`/`Passphrase`/`Password`）；`BridgeConfig.cs:53,59,62`（`JwtSecretKey`/`EncryptionKeyBase64`/`ApiKey`）。
+- 建议：`SecretString` 私有字段、`Reveal()` 唯一取值、`ToString()` 返回 `"***"`、`IsEmpty`；JSON 转换器如需回写配置则写明文，但类型注释明确「禁止日志/异常输出」，并在 `ToString`/`DebuggerDisplay` 双重脱敏。
+- 注意：这不是加密方案，只是防误泄漏；真正存储安全仍由 `SecretId`/凭据存储治理。迁移优先 OAuth/供应商配置/SSH，工具 JSON 入参保留 string。
+
+### 5.2 字节大小：`ByteSize`（P1）
+
+- 证据：`FileOperationConfig.cs:14,28,34,40`（`long MaxReadSize`、`int MaxWriteSize`、`int BufferSize`、`int BinaryDetectionBufferSize`，同文件 int/long 混用）；`DownloadOptions.cs:18,25,33,44,47`（5 个 long 全是字节）；`PithosOptions.cs:68,100`；`MemoryTruncator.cs:39`（`int MaxBytes`）。
+- 建议：`readonly record struct ByteSize(long Bytes)`，`FromBytes/FromKilobytes/FromMegabytes`、`TotalBytes`、`CompareTo`、`ToString()` 格式化；统一 `long` 底层，禁止负值。
+- 与 `TokenCount` 分开：token 不是字节，禁止互相隐式转换。
+
+### 5.3 端口：`PortNumber`（P1）
+
+- 证据：`SandboxConfig.cs:100,103`（`int HttpProxyPort`/`SocksProxyPort`）；`AgentHubServer.cs:23,26,48,49,58`（`TcpPort`、`Port`、`http://{host}:{port}` 拼接）；`BridgeServer.cs:28,57,75`；`PerceptionDaemonOptions.cs:6`。
+- 建议：`PortNumber` 1-65535；`0` 表示自动分配时用 `PortNumber?`（null=自动）或显式 `PortNumber.Any`，文档写死语义，禁止裸 `0` 特殊值。
+- 与 `HostName`/`HttpUrl` 组合时统一 `HostPort` 解析，解决 IPv6 与手拼 `host:port`。
+
+### 5.4 Git 分支/提交：`GitBranchName` / `CommitSha`（P1）
+
+- 证据：`WorktreeEntity.cs:11`（`string BranchName`）；`AgentWorktreeSession.cs:26,41`（`BranchName`、`BaseCommitSha`）；`BootstrapWorktreeModels.cs:11,14,31`；`MergeQueueModels.cs:10,26`；`AgentCompletedEventArgs.cs:28`/`AgentTaskNotification.cs:32`（`WorktreeBranch`）。
+- 建议：`GitBranchName` 校验 Git ref 格式（禁止空白、`~^:?*[`、`..`、末尾 `.`/`/` 等）；`CommitSha` 允许 7-64 位 hex（短 SHA 可显式 `IsShort`），统一小写；两者不可互转。
+- DTO 线格式保留 string；只改内部 Git/worktree 链路。
+
+### 5.5 工具名：`ToolName`（P1）
+
+- 证据：`LocalToolRegistry.cs:119,138,235,274`（`string toolName` 作为注册表字典键与 API）；`GhDispatcher.cs:4`（`FrozenDictionary<string, MethodInfo>`）；`SessionToolMap.cs:265`（`BuildToolName` 截断 `"bash:" + command[..50]`）；`HookInput.cs:5`、`PermissionRequest.cs:10`、`ToolCallRequest.cs:9`。
+- 建议：`ToolName` 为开放集合 `readonly record struct`：非空、长度上限、字符集 `[A-Za-z0-9_.:-]`，Ordinal 比较；注册表/权限集合/路由用 `ToolName` 键；`*ToolNameEnumConstants` 继续作为生成来源，提供 `ToolName.FromConstant(...)` 或 implicit 禁止、显式 `ToolName.From`。
+- 边界：MCP 工具参数仍收 string，进入 handler 后转换；插件工具名动态注册，`ToolName` 只做格式校验，不强制在静态枚举中。
+
+### 5.6 行号/范围：`LineNumber` / `LineOffset` / `LineRange`（P1）
+
+- 证据：`FileToolHandlers.Snip.cs:8`（`start_line` 注释 **0-based**）；`FileToolHandlers.Edit.cs:238-239`（`start_line`/`end_line` 注释 **1-based**）；`FileToolHandlers.Read.cs:9`（`int? offset` 注释 **1-based**）；`LspCommands.cs:267,271`（工具 1-based → LSP `line - 1`/`character - 1`）；`ILspService.cs:15,20,25,30`（`int line, int character`）；`ChunkMetadata.cs:16-24`（`StartLine`/`EndLine`/`ParentStartLine`/`ParentEndLine`）。
+- 建议：`LineNumber` 构造 `>=1`；`LineOffset` 构造 `>=0`；`LineRange` 校验 `Start <= End` 且同基准；只提供显式 `ToOffset()`/`ToLineNumber()`，禁止隐式 int 转换。LSP 边界可单独 `LspPosition` 封装 0-based line/character，避免每个 handler 手写 ±1。
+- 这是**已有 correctness 风险**，不是纯风格：同一文件族里 0-based 与 1-based 混用。
+
+### 5.7 MIME/扩展名：`MimeType` / `FileExtension`（P1）
+
+- 证据：`ToolContent.cs:25`（`string MimeType`）；`IMcpOutputStorage.cs:14`（`string mimeType`）；`LanguageInfo.cs:19`（`MimeType`）；`MimeTypeExtensionMapper.cs:13`（`GetExtension(string? mimeType)` 与扩展名互相推断）；`ImageResizer.cs:189`（`GetNormalizedMediaType(..., string extension)`）。
+- 建议：`MimeType` 小写、剥离 `;charset=` 参数、校验 `type/subtype`；`FileExtension` 不含点、小写；两者提供映射表但不在类型内做 IO。已有 `HttpContentType` 是枚举，HTTP 头场景继续用它；`MimeType` 用于文件/工具内容等开放集合。
+
+### 5.8 百分比/比率：`Percent` / `Ratio` / `Confidence`（P2）
+
+- 证据：`PollConfig.cs:37`（`double JitterPercent` 注释 0.1=10%）；`CapacityWake.cs:33,37,72,76`（`int ScaleUpThreshold` 80）；`PithosOptions.cs:75`（`double BloomFilterFalsePositiveRate` 0.01）；`ParallelExecutionEngine.cs:259`（`double CompletionPercentage` 0-100）；`MemoryAgeInfo.cs:30,40`（`double HealthScore` 0-100）；`LayoutAuditModels.cs:30`（`double MismatchPercent` 0-100）。
+- 建议：`Percent` 0-100、`Ratio` 0-1 两个不可互换的值对象；`Confidence` 可用 `Ratio` 的子集或单独类型，拒绝 NaN/Infinity。配置 DTO 可保留 double，但映射到内部模型时转换；`TimeParameterGuard.Percent` 的业务下限（1）不放进类型，类型只保证 0-100。
+- 这是隐蔽的 100 倍错误来源，适合在时间/字节之后做。
+
+### 5.9 Token 计数：`TokenCount`（P2）
+
+- 证据：`TokenBudgetManager.cs:14,23`（`long Amount` 实际是 token 数）；`Goal.cs:16`（`int TokenBudget`）；`LlmExecutionSettings.cs:153`（`int MaxTokens`）；`TokenBudgetManager.cs:36`（`double Threshold` 0-1）。
+- 建议：`TokenCount(long)` 非负；`TokenBudget` 可为 `TokenCount` + `TokenCount`（used/limit）组合；与 `ByteSize` 分开。优先级低于字节，因为涉及 LLM token 计费/预算的路径相对集中。
+
+### 5.10 配置键：`ConfigKey`（P2）
+
+- 证据：`ConfigKeyRegistry.cs:44,57,65,70,75,92` 全部 API 接受 `string key`；`ConfigKeys` 24 个 `const string`（`ConfigKeyRegistry.cs:420-468`）；`FeatureFlagCatalog.GetInt("...")` 等字面量仍散落（如 `DurationConfirmGuard.cs:119`、`FileOperationConfig.cs:59`）。
+- 建议：`ConfigKey` 包装键名，`From/Parse` 校验点分路径格式；`ConfigKeyRegistry.Get/TryGet` 重载接受 `ConfigKey`；表外键保留 `IsRegistered=false`，不硬失败（现有行为）。迁移只覆盖内部 API，`config_get/config_set` 等工具参数仍收 string。低优先级但可显著降低拼写/断链。
+
+### 5.11 环境变量名：`EnvVarName`（P2）
+
+- 证据：`JccEnvVar`/`ProviderEnvVar` 已覆盖固定枚举；`VendorProfile.cs:19,62`、`ProfileSettings.cs:25`、`SearchProviderProfileSettings.cs:11,15` 仍有 `string ApiKeyEnvVar`/`EndpointEnvVar`（自定义供应商无法预知名称）。
+- 建议：`EnvVarName` 校验 `[A-Za-z_][A-Za-z0-9_]*`、长度上限；只用于自定义配置字段；固定 JCC/Provider 变量继续用现成枚举，禁止重复枚举。
+
+### 5.12 状态/阶段：用 enum，不是 struct（P2）
+
+- 证据：`PermissionMode` 枚举已存在，但 `ToolPermissionFilter.cs:51`、`PermissionHookExecutor.cs:203`、`CoordinatorHandler.cs:31`、`HookInputFactory.cs:80` 仍以 `string? PermissionMode` 传；`CurrentSettings.cs:26,33,61,110,239` 有 `string? EffortLevel/CompactionMode/DefaultShell/OutputStyle`；`SessionEvent.cs:68` 的 `required string Type`（`user/message`/`tool/call`）；`McpServerSettings.cs:21`/`McpConfigFile.cs:14` 的 `string? Type`（`stdio` 等）。
+- 建议：这是**枚举专项**，不是值对象批次：对每个闭集列出全部取值 → 加 `[EnumValue]` 枚举 → 配置 DTO 用 JsonConverter 保持线上字符串 → 删除 fallthrough 默认分支（未知值 fail-closed 或显式 Unknown）。优先 `PermissionMode`、`EffortLevel`、`McpTransportType`、`SessionEventType` 四组。
+- 与 P0/P1 分开排期，避免「值对象清单」被状态枚举的巨量消费点拖垮。
+
+### 5.13 JSON 载荷：DTO 化，不是 struct（P2）
+
+- 证据：全仓 `string json/payload/body` 类字段 107、参数 440；项目已有 ADR 0133「网络/内存 JSON 用 DTO 双向转换」与 `RelaxedJsonSerializer`。
+- 建议：不新增 JSON 值对象；把跨模块传递的 `string json` 改为具体 DTO，使用 `JsonContext` 源码生成 + `RelaxedJsonSerializer`。本清单只把它列为「相邻治理项」，不进入强类型值对象批次。
+
+### 5.14 时间语义：统一 `DateTimeOffset`（P2）
+
+- 证据：`DateTime` 字段/属性 427 处，`DateTimeOffset` 311 处；`StateDocuments.cs:18,34,36`、`Entity.cs:21,35,40`、`SwarmFormationModels.cs:108,152,154` 等持久化模型用 `DateTime`。
+- 建议：不新建 `UtcInstant` 值对象（.NET 的 `DateTimeOffset` 已足够强类型）；先做**约定 + 分析器**：跨进程/持久化模型一律 `DateTimeOffset`，序列化用 ISO 8601；`DateTime` 仅限进程内单调计时外的本地显示。与 `Duration` 同批评审，避免重复时间抽象。
+
+---
+
+## 6. 目标类型设计规范
+
+### 6.1 目录与归属
+
+- 通用值对象：`modules/abstractions/abstractions_primitives_shared/values/`（与 `ids/` 并列；L0 契约层）。候选：`Duration`、`FilePath`、`DirectoryPath`、`HttpUrl`、`SemanticVersion`、`Sha256Hex`、`ByteSize`、`Percent`、`Ratio`、`LineNumber`、`LineOffset`、`LineRange`、`MimeType`、`FileExtension`、`ToolName`、`GitBranchName`、`CommitSha`、`TokenCount`。
+- 领域专用：`PortNumber` 可放 `abstractions_primitives_http`；`ConfigKey`/`EnvVarName` 放 `abstractions_primitives_configuration`；`SecretString` 放 `abstractions_primitives_security`；`CommandLine` 放 `abstractions_primitives_shell` 或 `guard/security/shell`（按现有 `ShellCommand` 邻接）。
+- **禁止跨层复制**：同一语义只允许一个类型；迁移中遇到同名类型先查 `values/`，不要新建同名异义类型（TASK359 的 `WorkflowId` 同名异义教训）。
+
+### 6.2 值对象模板（以 `FilePath` 为例）
+
+> 以下代码与 §4/§5 中的类型片段均为 **API 草案**，省略构造函数、转换器与部分实现细节；落地时按本节的硬性约定补全并加测试。
+
+```csharp
+namespace JoinCode.Abstractions.Values;
+
+/// <summary>文件路径 — 跨接口传递的强类型路径；构造时归一化分隔符与尾分隔符，不执行文件系统 IO。</summary>
+[JsonConverter(typeof(FilePathJsonConverter))]
+public readonly record struct FilePath : IComparable<FilePath> {
+    public static FilePath Empty => default;
+
+    private readonly string? _value;
+
+    public string Value => _value ?? string.Empty;
+    public bool IsEmpty => _value is null;
+    public bool IsAbsolute => _value is not null && Path.IsPathFullyQualified(_value);
+
+    public static FilePath From(string? value) =>
+        new(string.IsNullOrWhiteSpace(value) ? null : PathNormalizer.Normalize(value));
+
+    public static FilePath Parse(string value) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        var normalized = PathNormalizer.Normalize(value);
+        if (normalized.Length == 0) throw new ArgumentException("路径归一化后为空", nameof(value));
+        return new FilePath(normalized);
+    }
+
+    public static bool TryParse(string? value, out FilePath result) {
+        result = From(value);
+        return !result.IsEmpty;
+    }
+
+    private FilePath(string? value) => _value = value;
+
+    public int CompareTo(FilePath other) => string.CompareOrdinal(Value, other.Value);
+    public override string ToString() => Value;
+}
+```
+
+硬性约定（与 `ids/` 保持一致）：
+
+1. `readonly record struct`；一个文件一个类型（转换器可同文件，遵循 ids 的既有样式）。
+2. 私有字段/私有构造；只通过 `From`（宽松归一化）/`Parse`（严格）进入。
+3. `Empty` 与 `default` 等价，`IsEmpty` 明确；null 与空串归一化规则写进 XML 注释。
+4. **禁止 `implicit operator string` / `implicit operator T`**；需要原始值时显式 `.Value`。
+5. 实现 `IComparable<T>` 仅当原字符串有排序语义；否则不实现，避免误用排序。
+6. JSON 转换器保持线上格式（裸字符串/裸数字），并加 `TypedValueJsonContractTests` 风格的契约测试。
+7. XML 注释写清「不做什么」（例如路径不做 IO、URL 不做 SSRF、Secret 不做加密）。
+
+### 6.3 JSON/YAML/AOT 边界
+
+- **JSON DTO 保留原始字段**：`UpdateManifest`、`BridgeMessage`、`GitHubApiDtos`、`*Dto` 等线上契约不直接替换类型；内部映射时转换。确需在 DTO 上使用值对象时，必须提供 `JsonConverter` + 两端契约测试（序列化输出与旧格式逐字节一致）。
+- **YAML 配置**：`FeatureFlagCatalog` 读取的配置值先保持 `int`/`string`，映射层构造值对象；如给配置模型加值对象，需要 YamlDotNet `TypeConverter` 或自定义解析，且 `Verify-FeatureFlagCatalog.py` 的 key/type 校验同步。
+- **AOT**：值对象不得使用反射、动态 JSON；JSON 转换器手写 `Utf8JsonReader/Writer`（ids 模板已是 AOT 安全）；若走 `JsonContext`，确保源码生成器注册。
+
+### 6.4 设计与复杂度约束
+
+- 一个值对象不超过 2 个字段；超过时先问「是不是两个类型/一个 record class」。`SemanticVersion` 这类标准复合值（Major/Minor/Patch/预发布/构建元数据）允许 3-5 个只读字段，但必须保持不可变与完整比较。
+- 不把业务规则塞进类型：`HttpUrl` 不做 SSRF 名单、`FilePath` 不做存在性检查、`SecretString` 不做加密。
+- 不在热路径每次 `Parse`：入口解析一次，内部传值对象；避免在循环内做 `Path.GetFullPath`/正则。
+- 不新增「万能 StringValue」基类/接口：类型必须语义命名；禁止 `ValueObject<T>` 泛型包装（会退化成语义不明的强类型）。
+- **`readonly record struct` 的 `default` 会绕过私有构造校验**：`Duration.Zero` 合法，但 `default(FilePath)`/`default(LineNumber)`/`default(PortNumber)` 是非法值。对没有自然空值的类型必须提供 `IsValid`/`IsEmpty` 并在消费入口校验，或改用 `sealed record class`；禁止把 `default` 当合法值传递。
+
+### 6.5 反模式清单
+
+| 反模式 | 后果 | 正确做法 |
+|--------|------|----------|
+| 给值对象加 `implicit operator string` | 编译期强类型失效，错传重新出现 | 显式 `.Value`/`From` |
+| 所有 `string` 都包一层 `XxxString` | 代码噪音、review 负担、性能下降 | 按 §1.2 六条判定 |
+| DTO 字段直接换强类型且无转换器 | JSON 线格式破坏、旧客户端/配置不兼容 | DTO 保留原类型，内部映射 |
+| 同名异义类型（`ContentHash` 多种算法） | 跨模块误用、比较错误 | 按算法/语义命名 `Sha256Hex`/`Md5Hex` |
+| 用 struct 模拟 enum | switch 不穷举、未知值静默 | 闭集用 enum + `[EnumValue]` |
+| 在类型构造里做 IO/网络 | 不可测、性能不可控、异常语义混乱 | 类型只做纯校验；IO 在服务层 |
+
+---
+
+## 7. 分批实施计划
+
+### 7.1 批次与退出判据
+
+| 批次 | 内容 | 退出判据 | 状态 |
+|------|------|----------|------|
+| B0 基础设施 | 新建 `values/` 目录与模板；`FilePath`/`Duration`/`Sha256Hex` 三个样板类型 + JSON 契约测试；`Verify-PrimitiveCatalog.py` 初版与 `primitive-baseline.txt` | 样板类型单测全绿（合法/非法/JSON 往返/相等性）；全仓编译 0 警告 0 错误；门禁脚本可运行 | 待实施 |
+| B1 P0 六类 | 时间、路径、URL、命令、版本、哈希；每类一个独立提交/PR，先类型 + 测试，再迁移消费点清单 | 每类：新类型测试通过；列出的消费点全部迁移；受影响域编译 + 跨域契约全量编译；关键命令真机输出与迁移前一致 | 待实施 |
+| B2 P1 七类 | 凭据、字节、端口、Git、工具名、行号、MIME；同样逐类独立提交 | 同上；额外做 SecretString 的日志脱敏真机检查与 ToolName 权限白名单回归 | 待实施 |
+| B3 P2 六类 | 百分比、Token、配置键、环境变量、状态枚举专项、JSON DTO 专项 | 同上；状态枚举专项按独立任务拆，不与值对象混批 | 待实施 |
+
+> 每批只做一类类别，禁止「同一 PR 改 20 个类别」；每批完成后更新 `primitive-baseline.txt`（只减不增）。
+
+### 7.2 单类迁移顺序（模板）
+
+1. 新类型 + 单元测试（构造拒绝、`From` 归一化、`Parse` 严格、`TryParse` 失败、JSON 往返、比较/相等）。
+2. 选 3-5 个代表消费点（高频 + 安全关键）迁移，编译并跑现有测试。
+3. 批量迁移其余消费点（按扫描清单），每完成一个域编译一次。
+4. 全量编译（跨域契约变更必须 `Build-AllDomains.ps1`）。
+5. 真机验收：挑选每个类别对应的真实命令（如 `jcc` 启动、文件读取、更新检查、工具调用），对比迁移前后原样输出。
+6. 更新基线/文档，提交（本任务不提交）。
+
+### 7.3 门禁与防回归
+
+- **分析器规则（推荐）**：在 `aot_safety_generator`（或独立 analyzer）新增规则：
+  - 新增/修改的 public API 禁止 `string filePath`/`string path`/`string url`/`string version`/`string sha256` 等签名（存量用基线豁免，只减不增）；
+  - 禁止 `int timeoutMs`/`int timeoutSeconds` 的新增跨接口参数；
+  - 禁止在非 DTO 类型上使用 `string Version`/`string Hash`。
+  - 规则编号按现有 `JCC4xxx` 分配表申请，不要硬编码未登记编号。
+- **脚本门禁 `Verify-PrimitiveCatalog.py`**：
+  1. 校验 `values/*.cs` 是否符合模板（`readonly record struct`、私有构造、`From/Parse/TryParse`、`Value`、`IsEmpty`、XML 注释）；
+  2. 校验值对象登记表（YAML）与源码一致，类型名唯一；
+  3. 扫描 `primitive-baseline.txt` 中的裸类型声明计数，新增文件/增长即失败（存量只减不增）。
+- **禁止清单**：`implicit operator`（值对象）、DTO 无转换器直接换类型、跨层重复类型。
+- **CI 接线**：先接 `ci-architecture.yml` 快 job；稳定后接 `pre-commit`（参考 TASK395 的本地钩子前移模式）。
+
+### 7.4 验收证据
+
+- 单元测试：每类至少 8-12 个用例（构造成功/失败、边界、JSON 往返、相等/比较、空值归一化）。
+- 真机：路径类用 `jcc` 文件读写工具；时间类用带超时的命令（`sleep`/工具超时）；URL 类用 WebFetch/连接失败场景；版本/哈希用更新器/信任目录真机启动；凭据用日志输出检查脱敏。
+- 对比：纯类型重构不改行为，真机输出应与迁移前一致；任何行为变化必须有开关并按 ADR 0241 第二十五条做关闭→开启二值对比。
+
+---
+
+## 8. 风险与开放问题
+
+1. **改动面过大**：路径/时间各涉及上千声明，全面迁移会拖垮 review。缓解：只迁跨边界/安全关键消费点，局部变量和实现细节保留原始类型；先做基线门禁防新增。
+2. **JSON/YAML 兼容**：DTO 直接换类型会破坏线上格式。缓解：DTO 保留原类型 + 内部映射；所有转换器加契约测试。
+3. **隐式转换复发**：TASK359 已证明「加隐式转换求快」会让强类型失效。缓解：代码评审 + 分析器禁止 `implicit operator`。
+4. **同义类型分裂**：`ContentHash`/`Sha256Hex`/`Hash`、`Duration`/`DurationMs`/`TimeSpan` 可能重复。缓解：先建类型登记表（YAML），命名唯一，迁移前查重。
+5. **性能**：路径/URL 的 `Parse` 若在热路径重复调用会有开销。缓解：入口解析一次；readonly struct 零分配；性能敏感处用 `TryParse` + 缓存。
+6. **过度包装**：状态字符串、JSON 载荷不适合值对象。缓解：§1.3 排除清单 + 类型选型口诀。
+7. **`DateTime`/`DateTimeOffset` 统一**：涉及持久化格式，需迁移/兼容旧数据；建议独立专项，不在 P0 混做。
+8. **工具名开放集合**：插件可注册任意工具名，`ToolName` 不能做成 enum；格式校验与注册表校验分层。
+9. **`PortNumber` 的 0 语义**：自动分配端口与「非法端口」不能用同一个值表达；必须显式 `null`/`Any` 语义。
+10. **`SecretString` 不是加密**：只防误日志；配置落盘加密/权限仍由凭据存储治理，不能因有类型就放松。
+
+**开放问题（2026-12-31 按建议默认确认，照此施工）**：
+
+- 路径类型首批只做 `FilePath`/`DirectoryPath`，不同时拆 `AbsolutePath`/`RelativePath`（稳定后再评估）。
+- `Duration`：配置 DTO 保留原 `int` 字段，不直接换类型；`Duration` 自身 JsonConverter 用 ISO 8601 `"c"` 字符串（如 `00:01:30`），供内部模型序列化。
+- `ToolName` 采用 Ordinal 严格匹配；别名在注册表层解决。
+- 状态枚举专项与 JSON DTO 专项各自独立立 TASK，不并入值对象批次。
+
+---
+
+## 9. 四列验收表（本任务）
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| 原始类型扫描器（`.xxx/analysis/primitive_scan.py`、`suffix_scan.py`，临时不入库） | 本文 §2.2 / 附录 A 的量化数据 | 是 | 是（7035 个 C# 文件扫描完成，输出 JSON 可复现） |
+| 候选分档与类型设计（§3-§6） | 后续 B0-B3 实施 | 是（建议稿） | 是（与扫描数据交叉核对；四组分域复核 120 个落点） |
+| 分批计划与门禁建议（§7） | 后续任务排期 | 是（建议稿） | 不适用（代码实施不在本任务范围） |
+
+> 本任务是**盘点与建议**，不修改生产代码、不新增类型、不提交 git；因此第三行不伪造「已验收代码」结论，后续批次另立 TASK/PR 验收。
+
+---
+
+## 附录 A：扫描数据明细
+
+### A.1 语义分类（`primitive_scan_v2.json`）
+
+| 类别 | 字段 | 参数 | 文件 |
+|------|-----:|-----:|-----:|
+| 路径 | 995 | 2464 | 1053 |
+| 时间/时长 | 769 | 527 | 615 |
+| 状态/阶段 | 742 | 489 | 572 |
+| 工具名 | 375 | 662 | 407 |
+| URL/端点 | 636 | 372 | 325 |
+| 命令/可执行 | 164 | 737 | 346 |
+| 大小/容量 | 454 | 369 | 413 |
+| 模型/供应商 | 270 | 452 | 229 |
+| JSON/载荷 | 107 | 440 | 249 |
+| 凭据 | 285 | 243 | 230 |
+| 比例/权重 | 313 | 127 | 225 |
+| 模式 | 50 | 161 | 104 |
+| 版本 | 150 | 45 | 116 |
+| 哈希/摘要 | 58 | 92 | 80 |
+| Git 分支/提交 | 64 | 80 | 74 |
+| Token/预算计数 | 57 | 49 | 63 |
+| 环境变量 | 55 | 27 | 49 |
+| MIME/内容类型 | 15 | 45 | 34 |
+| 端口 | 23 | 34 | 33 |
+| 扩展名 | 12 | 20 | 24 |
+
+全仓：`string` 字段 9959、`string` 参数 16442；类型使用量 `string` 26401、`int` 7138、`bool` 4359、`long` 899、`TimeSpan` 701、`double` 427、`DateTime` 427、`byte[]` 382、`DateTimeOffset` 311、`decimal` 151、`float` 70、`Uri` 21。
+
+### A.2 后缀统计（`suffix_scan.json`）
+
+| 模式 | 声明数 | 文件数 | 典型样例 |
+|------|-------:|-------:|----------|
+| `*Ms`（int/long/double） | 657 | 298 | `RetryDelayMs`、`nowMs` |
+| `*Seconds` | 122 | 68 | `ExecutionTimeoutSeconds`、`TimeoutSeconds` |
+| `*Minutes` | 20 | 12 | `ExpirationMinutes`、`ToolCacheExpirationMinutes` |
+| `*Bytes/*Size/*Length` | 468 | 250 | `CompressionThresholdBytes`、`SizeBytes` |
+| `*Percent/*Ratio/*Rate` | 83 | 61 | `CompressionRatio`、`JitterPercent` |
+| `string *Path/*Dir/*Folder/*Root` | 2710 | 927 | `filePath`、`workingDirectory` |
+| `string *Url/*Uri/*Endpoint/*Host` | 444 | 202 | `PrUrl`、`EnvironmentHost` |
+| `string *Version` | 67 | 42 | `ServiceVersion`、`FrameworkVersion` |
+| `string *Hash/*Sha/*Digest` | 94 | 57 | `ContentHash`、`BaseCommitSha` |
+| `string *Branch/*Commit/*Revision` | 50 | 33 | `WorktreeBranch` |
+| `int/long *Line/*Column/*Character` | 144 | 51 | `startLine`、`endLine` |
+| `int/long *Port` | 41 | 25 | `HttpProxyPort`、`SocksProxyPort` |
+
+> 后缀统计为声明处正则计数（含局部变量），用于交叉验证；语义分类见 A.1。
+
+---
+
+## 附录 B：典型落点清单（按类别，行号以扫描时为准）
+
+### B.1 时间/时长
+
+| 文件:行 | 现状 | 建议 |
+|---------|------|------|
+| `modules/abstractions/primitives/core_transport/BridgeConfig.cs:56,65,68,133` | `JwtExpirationSeconds`/`ApiTimeoutSeconds`/`SessionTimeoutMinutes`/`SessionTimeoutMs` 同文件混单位 | `Duration` |
+| `modules/abstractions/abstractions_configuration/settings/CacheAndToolExecutionSettings.cs:10,35,45,178,188` | `ExpirationMinutes`/`ExecutionTimeoutSeconds`/`ToolCacheExpirationMinutes`/`TimeoutSeconds`/`RetryDelayMs` | `Duration` |
+| `modules/services/perception_daemon/PerceptionDaemonOptions.cs:15-42` | 8+ 个 `*Ms` 裸 int | `Duration` |
+| `modules/abstractions/abstractions_primitives_models/src/models_io/ssh/SshSessionConfig.cs:8,27,30,36,39` | 端口与毫秒同 int | `PortNumber` + `Duration` |
+| `modules/services/bridge/client/BridgeApiOptions.cs:14,17,37` | `DefaultTimeoutSeconds` 与 `DefaultOAuthRetryTimeoutMs` 并存 | `Duration` |
+| `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs:8,11,14,29` | `ConnectTimeoutMs/HealthCheckTimeoutMs/ChainTimeoutMs/CircuitBreakerCoolDownMs` | `Duration` |
+| `modules/guard/guard_permission/core/PermissionConfig.cs:28` | `int LlmJudgeTimeoutMs=2500`（注释要求 100-3000） | `Duration` + 范围校验 |
+| `modules/cognition/hands_shell/shell/handlers/middleware/AbsoluteTimeoutMiddleware.cs:138,158` | `int seconds` 与执行层 `TimeoutMs` 手写 `*1000` | `Duration` |
+| `modules/cognition/hands_core/tool_handlers/system_tools/utils/LongRunningTaskRegistry.cs:35-42` | `int timeoutMinutes` + `*60*1000` | `Duration` |
+
+### B.2 路径
+
+| 文件:行 | 现状 | 建议 |
+|---------|------|------|
+| `modules/abstractions/abstractions_configuration/settings/SettingsEditValidator.cs:13,36,58` | 连续 `string filePath` | `FilePath` |
+| `modules/services/bridge/core/context/BridgeCoreParams.cs:10` | `required string Dir` | `DirectoryPath` |
+| `modules/abstractions/abstractions_models/models_agent/agent/agent_core/AgentWorktreeSession.cs:16,21,31` | `OriginalCwd`/`WorktreePath`/`GitRootPath` | `FilePath`/`DirectoryPath` |
+| `modules/apps/updater/UpdaterOptions.cs:9,15,24` | `ZipPath`/`TargetDirectory` | `FilePath`/`DirectoryPath` |
+| `modules/abstractions/abstractions_interfaces/interfaces/process/IGitCommandRunner.cs:68,84,98,109` | 4 个重载 `string? workingDirectory` | `DirectoryPath?` |
+| `modules/cognition/hands_shell/system_actuator/abstractions/SystemActuatorCommandContextState.cs:45` | `required string WorkingDirectory` | `DirectoryPath` |
+| `modules/plugins/plugins_infrastructure/plugins/ExternalPluginHost.cs:21` | `string ExePath` | `FilePath` |
+| `modules/plugins/plugins_infrastructure/services/PluginFileWatcher.cs:40` | `string PluginsDirectory` | `DirectoryPath` |
+| `modules/storage/downloader/metadata/MetadataStore.cs:18` | `filePath + ".meta.json"` 手拼 | `FilePath` + `SidecarPath` |
+| `modules/storage/scheduling/storage/TaskDirectoryOptions.cs:11,33` | `TaskDirectoryPath` 当 KV 键前缀 | `DirectoryPath` + `ConfigKey` |
+
+### B.3 URL/端点
+
+| 文件:行 | 现状 | 建议 |
+|---------|------|------|
+| `modules/abstractions/abstractions_entity/core_entity/tool_execution/WebFetchEntity.cs:9` | `string Url` | `HttpUrl` |
+| `modules/abstractions/abstractions_primitives_pipeline/src/hooks/core/HttpHook.cs:12` | `required string Url` | `HttpUrl` |
+| `modules/abstractions/abstractions_configuration/llm/HubConfigDefaultDto.cs:38` | `string Endpoint` | `HttpUrl`（内部） |
+| `modules/llm/core/adapters/chat/services/HubQueryService.cs:220` | `string Endpoint = "http://localhost:3457"` | `HttpUrl` |
+| `modules/guard/guard_oauth/OAuthOptions.cs:26,31,36,41` | 4 个 URL 裸串 | `HttpUrl` |
+| `modules/mcp/mcp/auth/o_auth/McpOAuthOptions.cs:26,46` | `TokenUrl`/`TokenStoragePath` | `HttpUrl`/`FilePath` |
+| `modules/guard/guard_configuration/core/mapping/UpdateSourceConfig.cs:20` | `string? ManifestUrl` | `HttpUrl` |
+| `modules/services/hub/server/AgentHubServer.Catalog.cs:95-96` | `endpoint`/`protocol`/`apiKey` 相邻 string | `HttpUrl` + 枚举 + `SecretString` |
+| `modules/async_primitives/transport_impl/sse/SseAgentTransport.cs:8,11,14` | `EventsEndpoint`/`MessagesEndpoint`/`AuthToken` | `HttpUrl` + `SecretString` |
+
+### B.4 命令/可执行
+
+| 文件:行 | 现状 | 建议 |
+|---------|------|------|
+| `modules/cognition/hands_shell/system_actuator/abstractions/SystemActuatorLaunchTarget.cs:5` | `string Command` | `CommandLine` |
+| `modules/cognition/hands_shell/system_actuator/abstractions/SystemActuatorCommandContextState.cs:44` | `required string Command` | `CommandLine` |
+| `modules/cognition/hands_shell/shell/handlers/defense/PowerShellDeletionGuard.cs:24` | `Validate(string command, string shellPath)` | `CommandLine` + `FilePath` |
+| `modules/cognition/hands_shell/shell/handlers/middleware/ShellSandboxPolicy.cs:33-39` | `Resolve(string command, ...)` | `CommandLine` |
+| `modules/cognition/hands_shell/system_actuator/abstractions/SystemActuatorBase.cs:332` | `string? FindExecutable(string executable, ...)` | `FilePath?` |
+| `modules/cognition/hands_shell/system_actuator/abstractions/SessionToolMap.cs:265` | `BuildToolName` 截断拼接 | `ToolName` + 显式生成方法 |
+
+### B.5 版本/哈希
+
+| 文件:行 | 现状 | 建议 |
+|---------|------|------|
+| `modules/apps/cli/pipe/bridge/BridgeConnectionNegotiator.cs:17-31,71-86` | `FrozenSet<string>` + 手写 `VersionComparerComparer` | `SemanticVersion`/`ProtocolVersion` |
+| `modules/abstractions/abstractions_primitives_shared/shared/UpdateManifest.cs:12,35,47,72,84` | `LatestVersion`/`Version`/`Sha256`/`MinUpgradeFrom`/`BundleSha256` | `SemanticVersion`/`Sha256Hex`（内部） |
+| `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/policy/CliToolPolicyTrustCatalog.cs:11,25,74-75` | `TrustEntry(string Hash)` + 手写 64 hex 校验 | `Sha256Hex` |
+| `modules/abstractions/transport_contracts/bridge/messages/BridgeMessage.cs:373,386` | `string Version` | `SemanticVersion`（内部） |
+| `modules/abstractions/abstractions_primitives_tools/src/cli_nodes/BaseToolManifest.cs:9` | `string Version = "1"` | `SemanticVersion` |
+| `modules/abstractions/abstractions_models/models/models_code/skill/SkillDefinition.cs:17` | `string Version = "1.0"` | `SemanticVersion` |
+| `modules/perception/code_index/chunk/ChunkInfo.cs:24` | `string ContentHash` | `Sha256Hex` |
+| `modules/storage/vault/memdir/sync/core/SyncFileEntry.cs:10` | `string ContentHash` | `Sha256Hex` |
+| `modules/guard/guard_hooks/execution/interception/defense/ArgvHashNode.cs:28,42` | `string ComputeArgvHash(...)` | `ArgvHash`（6 hex） |
+
+### B.6 凭据/字节/端口
+
+| 文件:行 | 现状 | 建议 |
+|---------|------|------|
+| `modules/guard/guard_oauth/TokenStorage.cs:40-44` | `AccessToken`/`RefreshToken`/`TokenType` | `SecretString` + `TokenType` 枚举 |
+| `modules/guard/guard_configuration/core/vendors/VendorProfile.cs:123` | `string ApiKey` | `SecretString` |
+| `modules/abstractions/primitives/core_transport/BridgeConfig.cs:53,59,62` | `JwtSecretKey`/`EncryptionKeyBase64`/`ApiKey` | `SecretString` |
+| `modules/abstractions/abstractions_primitives_models/src/models_io/ssh/SshSessionConfig.cs:15,18,21` | `PrivateKey`/`Passphrase`/`Password` | `SecretString` |
+| `modules/abstractions/abstractions_primitives_configuration/src/execution/FileOperationConfig.cs:14,28,34,40` | `long MaxReadSize` + `int MaxWriteSize` 等同文件 | `ByteSize` |
+| `modules/storage/downloader/abstractions/DownloadOptions.cs:18,25,33,44,47` | 5 个 `long` 字节字段 | `ByteSize` |
+| `modules/persistence/pithosdb/PithosOptions.cs:68,100` | `MemTableSizeThreshold`/`BlockCacheSizeBytes` | `ByteSize` |
+| `modules/storage/vault/memdir/memdir2/operations/core/MemoryTruncator.cs:39` | `int MaxBytes` | `ByteSize` |
+| `modules/abstractions/abstractions_configuration/workflow/SandboxConfig.cs:100,103` | `HttpProxyPort`/`SocksProxyPort` | `PortNumber` |
+| `modules/services/hub/server/AgentHubServer.cs:23,26,48,49,58` | `TcpPort`/`Port` + 手拼 URL | `PortNumber` + `HttpUrl` |
+| `modules/services/bridge/server/BridgeServer.cs:28,57,75` | `int port` | `PortNumber` |
+| `modules/services/update/UpdateServer.cs:16,34` | `int port=0` + 派生 Url | `PortNumber?` + `HttpUrl` |
+
+### B.7 Git/工具名/行号/MIME/比例
+
+| 文件:行 | 现状 | 建议 |
+|---------|------|------|
+| `modules/abstractions/abstractions_entity/core_entity/user_team/WorktreeEntity.cs:11` | `string BranchName` | `GitBranchName` |
+| `modules/abstractions/abstractions_models/models_agent/agent/agent_core/AgentWorktreeSession.cs:26,41` | `BranchName`/`BaseCommitSha` | `GitBranchName`/`CommitSha` |
+| `modules/cognition/hands_core/tool_handlers/core/registry/LocalToolRegistry.cs:119,138,235,274` | `string toolName` 字典键/API | `ToolName` |
+| `modules/tools/gh/GhDispatcher.cs:4` | `FrozenDictionary<string, MethodInfo>` | `FrozenDictionary<ToolName, MethodInfo>` |
+| `modules/cognition/hands_core/tool_handlers/dev_tools/handlers/FileToolHandlers.Snip.cs:8` | `int start_line` 0-based | `LineOffset` |
+| `modules/cognition/hands_core/tool_handlers/dev_tools/handlers/FileToolHandlers.Edit.cs:238-239` | `int start_line/end_line` 1-based | `LineNumber`/`LineRange` |
+| `modules/abstractions/perception/lsp/ILspService.cs:15,20,25,30` | `int line, int character` | `LspPosition`/`LineNumber` |
+| `modules/abstractions/abstractions_models/models/models_tools/ToolContent.cs:25` | `string MimeType` | `MimeType` |
+| `modules/cognition/hands_web/web/services/MimeTypeExtensionMapper.cs:13` | MIME↔扩展名互推 | `MimeType`/`FileExtension` |
+| `modules/services/bridge_config/PollConfig.cs:37` | `double JitterPercent`（0.1=10%） | `Ratio` |
+| `modules/services/bridge/core/runtime/CapacityWake.cs:33,37,72,76` | `ScaleUpThreshold` 80 / `CpuUsagePercent` 0-100 | `Percent` |
+| `modules/storage/scheduling/execution/ParallelExecutionEngine.cs:259` | `double CompletionPercentage` 0-100 | `Percent` |
+| `modules/storage/vault/memdir/services/MemoryAgeInfo.cs:30,40` | `HealthScore` 0-100 | `Percent` |
+
+---
+
+## 附录 C：复现命令
+
+```bash
+# 语义分类统计（输出 JSON）
+python .xxx/analysis/primitive_scan.py > .xxx/analysis/primitive_scan_v2.json
+
+# 后缀统计
+python .xxx/analysis/suffix_scan.py > .xxx/analysis/suffix_scan.json
+
+# 现有强类型 ID 数量
+find modules/abstractions/abstractions_primitives_shared/ids -name '*.cs' | wc -l
+
+# 现有枚举/值对象抽查
+rg -n 'record struct|readonly struct' modules/abstractions/abstractions_primitives_shared modules/abstractions/abstractions_primitives_configuration
+
+# 文档门禁（提交前由流程执行；本任务不提交）
+python non_deliverables_tools/scripts/Verify-TaskNumbering.py
+python non_deliverables_tools/scripts/Verify-DocMetadata.py
+```
+
+---
+
+## 附录 D：与 TASK359 的边界
+
+| 项目 | TASK359（进行中） | 本任务（TASK396） |
+|------|-------------------|-------------------|
+| 范围 | 字符串/数值 ID（`*Id`） | 非 ID 原始类型（路径/时间/URL/版本/哈希等） |
+| 类型模板 | `readonly record struct` + JSON 转换器 | 复用同一模板；新增 `values/` 目录 |
+| 边界策略 | DTO/JSON 保持裸字符串 | 同左；DTO 保留原始类型，内部映射 |
+| 名称型标识 | `modelId`/`toolId`/`analyzerId` 等逐项判定 | 工具名按 `ToolName` 处理；`ModelMarker` 已有，不重复建 `ModelId`；其余名称型标识不纳入本任务 |
+| 交付 | 分批迁移 ID | 仅盘点与建议，代码实施另立批次 |
+
+---
+
+## 附录 E：建议的下一步
+
+1. 项目负责人确认 §8 的四个开放问题与 P0 顺序。
+2. 先立 B0 基础设施：`values/` 目录、三个样板类型、`Verify-PrimitiveCatalog.py` 初版与基线文件。
+3. 按 B1 六类逐类开子任务；每类先做「类型 + 测试 + 3 个代表消费点」，验证节奏后再扩大。
+4. 状态枚举与 JSON DTO 各自独立立 TASK，不并入值对象批次。

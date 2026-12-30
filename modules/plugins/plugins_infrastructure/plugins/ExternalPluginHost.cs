@@ -18,7 +18,7 @@ public sealed class ExternalPluginHost : PluginResourceBase, IPluginHost {
     /// <summary>外部进程是否仍在运行</summary>
     public bool IsRunning => !_process.HasExited;
     /// <summary>外部插件可执行文件路径</summary>
-    public string ExePath { get; }
+    public FilePath ExePath { get; }
 
     /// <summary>是否被强制终止 — 卸载泄漏信号,用于黑名单判定</summary>
     public bool WasForceKilled => _wasForceKilled;
@@ -33,7 +33,7 @@ public sealed class ExternalPluginHost : PluginResourceBase, IPluginHost {
     /// <param name="process">外部插件进程（已启动）</param>
     /// <param name="exePath">可执行文件路径</param>
     /// <param name="logger">可选日志器</param>
-    public ExternalPluginHost(string pluginName, Process process, string exePath, ILogger? logger = null)
+    public ExternalPluginHost(string pluginName, Process process, FilePath exePath, ILogger? logger = null)
         : base(pluginName, PluginResourceKind.Hook, pluginName) {
         _pluginName = pluginName;
         _process = process;

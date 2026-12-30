@@ -86,7 +86,7 @@ public sealed partial class AutoClassifierMiddleware : ServiceEntity, IPermissio
             OperationType = OperationType.Auto,
             CacheMode = context.CurrentMode,
             JudgeMaxCallsPerTask = context.Config.LlmJudgeMaxCallsPerTask,
-            JudgeTimeoutMs = context.Config.LlmJudgeTimeoutMs,
+            JudgeTimeout = Duration.FromMilliseconds(context.Config.LlmJudgeTimeoutMs),
         };
 
         if (llmClassifier is not null && context.Config.LlmJudgeEnabled) {

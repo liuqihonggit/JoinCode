@@ -23,8 +23,9 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
     private static readonly int MaxCacheReasonLength = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.MaxCacheReasonLength"); // yaml默认 256
     private static readonly int BudgetEntryLimit = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.BudgetEntryLimit"); // yaml默认 1024
     private static readonly int DefaultMaxCallsPerTask = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.DefaultMaxCallsPerTask"); // yaml默认 10
-    private static readonly int DefaultTimeoutMs = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.DefaultTimeoutMs"); // yaml默认 2500
-    private static readonly int MaxTimeoutMs = FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.MaxTimeoutMs"); // yaml默认 3000
+    private static readonly Duration DefaultTimeout = Duration.FromMilliseconds(FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.DefaultTimeoutMs")); // yaml默认 2500
+    private static readonly Duration MaxTimeout = Duration.FromMilliseconds(FeatureFlagCatalog.GetInt("LlmAutoModeClassifier.MaxTimeoutMs")); // yaml默认 3000
+    private static readonly Duration MinTimeout = Duration.FromMilliseconds(100);
     private static readonly TimeSpan CacheTtl = FeatureFlagCatalog.GetTimeSpan("LlmAutoModeClassifier.CacheTtlMs");
     private static readonly TimeSpan BudgetTtl = FeatureFlagCatalog.GetTimeSpan("LlmAutoModeClassifier.BudgetTtlMs");
 
@@ -196,7 +197,7 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
         var cacheKey = TryCreateCacheKey(request, stage1, shadow);
         var cached = ReadCachedCandidate(cacheKey, stage1.Action, shadow);
         var maxCalls = ResolveMaxCalls(request.JudgeMaxCallsPerTask);
-        var timeoutMs = ResolveTimeoutMs(request.JudgeTimeoutMs);
+        var timeout = ResolveTimeout(request.JudgeTimeout);
         var budget = GetBudget(CreateBudgetKey());
         var budgetExhausted = false;
         JudgeOutcome outcome;
@@ -206,7 +207,7 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
             budgetExhausted = true;
             outcome = new JudgeOutcome(null, PermissionJudgeFallbackReason.BudgetExhausted);
         } else {
-            outcome = await ClassifyWithLlmAsync(judgeClient, request.ToolName, operation, stage1, timeoutMs, ct).ConfigureAwait(false);
+            outcome = await ClassifyWithLlmAsync(judgeClient, request.ToolName, operation, stage1, timeout, ct).ConfigureAwait(false);
         }
         ct.ThrowIfCancellationRequested();
         var accepted = outcome.Accepted;
@@ -253,9 +254,9 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
     private static int ResolveMaxCalls(int? configured) =>
         configured is >= 1 and <= 100 ? configured.Value : DefaultMaxCallsPerTask;
 
-    /// <summary>超时下限 100ms、上限 3s；非法值回落 2500ms。</summary>
-    private static int ResolveTimeoutMs(int? configured) =>
-        configured is { } value && value >= 100 && value <= MaxTimeoutMs ? value : DefaultTimeoutMs;
+    /// <summary>超时下限 100ms、上限 3s；非法值回落默认 2500ms。</summary>
+    private static Duration ResolveTimeout(Duration? configured) =>
+        configured is { } value && value.CompareTo(MinTimeout) >= 0 && value.CompareTo(MaxTimeout) <= 0 ? value : DefaultTimeout;
 
     /// <summary>只为目录和代理作用域明确的 Bash 调用生成键；目录是命令声明目录，不是最终沙箱路径。</summary>
     private static JudgeCacheKey? TryCreateCacheKey(ClassificationRequest request, ClassificationResult rule, bool shadow) {
@@ -405,12 +406,12 @@ public sealed partial class LlmAutoModeClassifier : ServiceEntity, ILlmAutoModeC
         string toolName,
         string operation,
         ClassificationResult stage1,
-        int timeoutMs,
+        Duration timeout,
         CancellationToken ct) {
         var userPrompt = BuildClassificationPrompt(toolName, operation);
         string? response;
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeoutCts.CancelAfter(TimeSpan.FromMilliseconds(timeoutMs));
+        timeoutCts.CancelAfter(timeout.Value);
         try {
             response = await judgeClient.JudgeAsync(JudgeSystemPrompt, userPrompt, timeoutCts.Token).ConfigureAwait(false);
         } catch (OperationCanceledException) when (ct.IsCancellationRequested) {

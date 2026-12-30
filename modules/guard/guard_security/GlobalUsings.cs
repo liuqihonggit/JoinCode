@@ -100,3 +100,4 @@ global using ValidationResult = Structura.Primitives.ValidationResult;
 global using Structura.Collections;
 global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using JoinCode.Abstractions.Ids;
+global using JoinCode.Abstractions.Values;

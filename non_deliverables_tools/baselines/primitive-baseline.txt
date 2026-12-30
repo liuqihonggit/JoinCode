@@ -2,7 +2,7 @@
 # 格式: 类别|字段+参数声明数|文件数
 # 更新: python non_deliverables_tools/scripts/Verify-PrimitiveCatalog.py --write-baseline
 
-路径|3450|1049
+路径|3445|1048
 时间/时长|1286|613
 状态/阶段|1224|569
 工具名|1037|407

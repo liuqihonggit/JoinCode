@@ -20,7 +20,7 @@ public sealed class FileBasedTaskServiceTests : IDisposable {
         var taskFileReader = new TaskFileReader(_fileOperationService);
 
         var options = new TaskDirectoryOptions {
-            TaskDirectoryPath = "tasks"
+            TaskDirectoryPath = DirectoryPath.From("tasks")
         };
 
         var fileOps = new TaskFileOperations(_fileOperationService, taskFileWriter, taskFileReader, _fs, new InMemoryKvStoreLeaseFactory());
@@ -260,7 +260,7 @@ public sealed class FileBasedTaskServiceTests : IDisposable {
         await using var taskFileWriter = new TaskFileWriter(_fileOperationService);
         await using var taskFileReader = new TaskFileReader(_fileOperationService);
 
-        var options = new TaskDirectoryOptions { TaskDirectoryPath = "tasks" };
+        var options = new TaskDirectoryOptions { TaskDirectoryPath = DirectoryPath.From("tasks") };
         var fileOps = new TaskFileOperations(_fileOperationService, taskFileWriter, taskFileReader, _fs, new InMemoryKvStoreLeaseFactory());
         await using var newService = new FileBasedTaskService(fileOps, options);
 

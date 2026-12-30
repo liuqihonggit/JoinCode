@@ -586,6 +586,7 @@ public readonly record struct FilePath : IComparable<FilePath> {
 | 分批计划与门禁建议（§7） | 后续任务排期 | 是（建议稿） | 不适用（代码实施不在本任务范围） |
 | B0 值对象基建：`values/` 四个值对象 + 契约单测 + 登记表 + `Verify-PrimitiveCatalog.py` + `primitive-baseline.txt` + CI 接线（§10） | 值对象消费点由 B1–B3 迁移；`resources/jcca/primitive_catalog.yaml` 与 `ci-architecture.yml` 已接线 | 是 | 是（契约单测 23/23；全仓 241 工程 0 警告 0 错误；门禁 21 类基线对账通过） |
 | B1 时间/时长 第一批：`TransportFallbackConfig` + `PerceptionDaemonOptions` 的超时/间隔 int 字段 → `Duration`（§11） | `McpTransportFallbackChain`、`TransportFallbackTelemetry`、`PerceptionDaemonHost`、`TransportFallbackConfigTests` | 是 | 是（`TransportFallbackConfigTests` 4/4；全仓 241 工程 0 警告 0 错误；基线 时间/时长 1296→1286 已回写） |
+| B1 路径 第一批：`UpdaterOptions` 路径字段 → `FilePath`/`DirectoryPath`、`TaskDirectoryOptions` 任务目录 → `DirectoryPath`（§12） | `UpdateInstaller`、`FileBasedTaskService`、`FileBasedTaskServiceTests` | 是 | 是（`FileBasedTaskService` 相关 15/15；全仓 241 工程 0 警告 0 错误；基线 路径 3450→3445 已回写） |
 
 > 盘点阶段不改生产代码；B0 已在本任务内落地（见 §10），B1 起按类分批迁移（见 §11），其余按 §7 实施。
 
@@ -626,6 +627,23 @@ public readonly record struct FilePath : IComparable<FilePath> {
 **同类剩余落点（后续批次逐点判定）**：`BridgeConfig`、`CacheAndToolExecutionSettings`、`SshSessionConfig`、`BridgeApiOptions`、`PermissionConfig`、`AbsoluteTimeoutMiddleware`、`LongRunningTaskRegistry`。前 5 个与配置/JSON 边界耦合，改类型前先确认反序列化格式（§4.1：配置 DTO 保留 int，映射层转 `Duration`）；后 2 个为内部参数（`int seconds`/`int timeoutMinutes` → `Duration`）。
 
 **退出判据核对**：`TransportFallbackConfigTests` 4/4 通过；全仓 `Build-AllDomains.ps1` 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（基线已回写）。
+
+---
+
+## 12. B1 落地：路径
+
+**第一批（2 个消费点）**
+
+| 消费点 | 迁移 | 影响面 |
+|---|---|---|
+| `modules/apps/updater/UpdaterOptions.cs` | `ZipPath` → `FilePath`、`TargetDirectory` → `DirectoryPath`、`LogPath`（原 `string?`）→ `FilePath`（空路径 = 默认 `.update/update.log`）；`TryParse` 入口用 `FilePath.From`/`DirectoryPath.From` 包装 | `UpdateInstaller.RunAsync` 改用 `.Value`/`.IsEmpty` 取用；CLI 参数格式与行为不变 |
+| `modules/storage/scheduling/storage/TaskDirectoryOptions.cs` | `TaskDirectoryPath` → `DirectoryPath`；`GetTaskFilePath` 返回 `FilePath`；`TaskDirectoryOptionsBuilder` 内部字段与各目录预设改 `DirectoryPath.From`，`WithTaskDirectoryPath(string)` 签名不变 | `FileBasedTaskService` 目录 IO 与任务文件路径改用 `.Value`；`FileBasedTaskServiceTests` 构造改 `DirectoryPath.From("tasks")` |
+
+**基线**：`路径` 3450 → 3445（-5；文件数 1049 → 1048），其余 20 类不变，总声明 13008 → 13003。
+
+**同类剩余落点（后续批次逐点判定）**：`SettingsEditValidator`、`BridgeCoreParams.Dir`、`AgentWorktreeSession`、`IGitCommandRunner`（4 重载）、`SystemActuatorCommandContextState.WorkingDirectory`（归命令单元）、`ExternalPluginHost.ExePath`、`PluginFileWatcher.PluginsDirectory`、`MetadataStore`。
+
+**退出判据核对**：`Scheduling.Tests` 中 `FileBasedTaskService` 相关 15/15 通过；全仓 `Build-AllDomains.ps1` 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（基线已回写）。
 
 ---
 

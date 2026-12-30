@@ -11,3 +11,4 @@ global using System.Threading;
 global using System.Threading.Tasks;
 global using IO.FileSystem;
 global using JoinCode.Abstractions.Interfaces;
+global using JoinCode.Abstractions.Values;

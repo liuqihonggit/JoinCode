@@ -6,13 +6,13 @@ internal sealed record UpdaterOptions {
     public int WaitPid { get; init; }
 
     /// <summary>整包 zip 路径（必须在目标目录的同卷 .update 下，保证替换是同卷 rename）。</summary>
-    public required string ZipPath { get; init; }
+    public required FilePath ZipPath { get; init; }
 
     /// <summary>期望的整包 SHA256（小写十六进制）。</summary>
     public required string ExpectedSha256 { get; init; }
 
     /// <summary>待替换的安装目录（zip 解压覆盖目标）。</summary>
-    public required string TargetDirectory { get; init; }
+    public required DirectoryPath TargetDirectory { get; init; }
 
     /// <summary>更新完成后要启动的宿主 exe 文件名（位于 <see cref="TargetDirectory"/> 下，无参数）。</summary>
     public required string RestartExeName { get; init; }
@@ -20,8 +20,8 @@ internal sealed record UpdaterOptions {
     /// <summary>等待主进程退出的最长时间（秒）。</summary>
     public int WaitSeconds { get; init; } = 120;
 
-    /// <summary>日志文件路径；null = &lt;TargetDirectory&gt;/.update/update.log。</summary>
-    public string? LogPath { get; init; }
+    /// <summary>日志文件路径；空路径（默认）= &lt;TargetDirectory&gt;/.update/update.log。</summary>
+    public FilePath LogPath { get; init; }
 
     /// <summary>解析命令行参数。</summary>
     /// <param name="args">进程参数。</param>
@@ -60,12 +60,12 @@ internal sealed record UpdaterOptions {
         if (sha.Length != 64 || !sha.All(Uri.IsHexDigit)) { error = "--sha256 必须是 64 位十六进制"; return false; }
         options = new UpdaterOptions {
             WaitPid = waitPid,
-            ZipPath = zip,
+            ZipPath = FilePath.From(zip),
             ExpectedSha256 = sha,
-            TargetDirectory = target,
+            TargetDirectory = DirectoryPath.From(target),
             RestartExeName = restart,
             WaitSeconds = waitSeconds,
-            LogPath = log,
+            LogPath = FilePath.From(log),
         };
         return true;
     }

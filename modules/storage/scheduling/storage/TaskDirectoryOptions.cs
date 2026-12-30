@@ -8,9 +8,9 @@ public sealed record TaskDirectoryOptions {
     /// <summary>
     /// 任务目录路径，默认为 .jcc/tasks
     /// </summary>
-    public string TaskDirectoryPath { get; init; } = Path.Combine(
+    public DirectoryPath TaskDirectoryPath { get; init; } = DirectoryPath.From(Path.Combine(
         AppDataConstants.Paths.JccDirectory,
-        "tasks");
+        "tasks"));
 
     /// <summary>
     /// 高水位标记文件名
@@ -31,14 +31,14 @@ public sealed record TaskDirectoryOptions {
     /// 获取高水位标记 KV 存储键 — 增量更新,单值写入
     /// </summary>
     public string GetHighWaterMarkKey() {
-        return $"hwm:{TaskDirectoryPath}";
+        return $"hwm:{TaskDirectoryPath.Value}";
     }
 
     /// <summary>
     /// 获取任务文件完整路径
     /// </summary>
-    public string GetTaskFilePath(TaskId taskId) {
-        return Path.Combine(TaskDirectoryPath, $"{TaskFilePrefix}{taskId}{TaskFileExtension}");
+    public FilePath GetTaskFilePath(TaskId taskId) {
+        return FilePath.From(Path.Combine(TaskDirectoryPath.Value, $"{TaskFilePrefix}{taskId}{TaskFileExtension}"));
     }
 
     /// <summary>
@@ -65,9 +65,9 @@ public sealed record TaskDirectoryOptions {
 /// 任务目录配置构建器 - 支持链式配置
 /// </summary>
 public sealed class TaskDirectoryOptionsBuilder {
-    private string _taskDirectoryPath = Path.Combine(
+    private DirectoryPath _taskDirectoryPath = DirectoryPath.From(Path.Combine(
         AppDataConstants.Paths.JccDirectory,
-        "tasks");
+        "tasks"));
 
     private TaskDirectoryOptionsBuilder() {
     }
@@ -81,7 +81,7 @@ public sealed class TaskDirectoryOptionsBuilder {
     /// 设置任务目录路径
     /// </summary>
     public TaskDirectoryOptionsBuilder WithTaskDirectoryPath(string path) {
-        _taskDirectoryPath = path;
+        _taskDirectoryPath = DirectoryPath.From(path);
         return this;
     }
 
@@ -89,9 +89,9 @@ public sealed class TaskDirectoryOptionsBuilder {
     /// 使用用户配置文件目录
     /// </summary>
     public TaskDirectoryOptionsBuilder UseUserProfileDirectory() {
-        _taskDirectoryPath = Path.Combine(
+        _taskDirectoryPath = DirectoryPath.From(Path.Combine(
             AppDataConstants.Paths.JccDirectory,
-            "tasks");
+            "tasks"));
         return this;
     }
 
@@ -99,10 +99,10 @@ public sealed class TaskDirectoryOptionsBuilder {
     /// 使用本地应用数据目录
     /// </summary>
     public TaskDirectoryOptionsBuilder UseLocalAppDataDirectory() {
-        _taskDirectoryPath = Path.Combine(
+        _taskDirectoryPath = DirectoryPath.From(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             AppDataConstants.AppDataFolder,
-            "tasks");
+            "tasks"));
         return this;
     }
 
@@ -110,9 +110,9 @@ public sealed class TaskDirectoryOptionsBuilder {
     /// 使用应用数据目录
     /// </summary>
     public TaskDirectoryOptionsBuilder UseAppDataDirectory() {
-        _taskDirectoryPath = Path.Combine(
+        _taskDirectoryPath = DirectoryPath.From(Path.Combine(
             AppDataConstants.Paths.JccDirectory,
-            "tasks");
+            "tasks"));
         return this;
     }
 
@@ -120,7 +120,7 @@ public sealed class TaskDirectoryOptionsBuilder {
     /// 使用临时目录
     /// </summary>
     public TaskDirectoryOptionsBuilder UseTempDirectory() {
-        _taskDirectoryPath = Path.Combine(Path.GetTempPath(), AppDataConstants.AppDataFolder, "tasks");
+        _taskDirectoryPath = DirectoryPath.From(Path.Combine(Path.GetTempPath(), AppDataConstants.AppDataFolder, "tasks"));
         return this;
     }
 
@@ -128,7 +128,7 @@ public sealed class TaskDirectoryOptionsBuilder {
     /// 使用当前工作目录
     /// </summary>
     public TaskDirectoryOptionsBuilder UseCurrentDirectory(IFileSystem fs, string? subPath = null) {
-        _taskDirectoryPath = Path.Combine(fs.GetCurrentDirectory(), subPath ?? $"{AppDataConstants.AppDataFolder}/tasks");
+        _taskDirectoryPath = DirectoryPath.From(Path.Combine(fs.GetCurrentDirectory(), subPath ?? $"{AppDataConstants.AppDataFolder}/tasks"));
         return this;
     }
 
@@ -136,7 +136,7 @@ public sealed class TaskDirectoryOptionsBuilder {
     /// 使用自定义基础目录
     /// </summary>
     public TaskDirectoryOptionsBuilder UseCustomBaseDirectory(string baseDirectory, string subPath = "tasks") {
-        _taskDirectoryPath = Path.Combine(baseDirectory, subPath);
+        _taskDirectoryPath = DirectoryPath.From(Path.Combine(baseDirectory, subPath));
         return this;
     }
 

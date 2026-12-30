@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <ProjectType>library</ProjectType>
+    <RootNamespace>JoinCode.LegacyProcessToolHandlers</RootNamespace>
+    <AssemblyName>JoinCode.LegacyProcessToolHandlers</AssemblyName>
+    <Description>已剥离的 process 放置工具旧宿主实现 — 仅供历史行为测试引用，不进入 jcc 编译闭包</Description>
+    <PackageId>JoinCode.LegacyProcessToolHandlers</PackageId>
+    <RequireXmlDocs>false</RequireXmlDocs>
+    <JccApiVisibility>public</JccApiVisibility>
+    <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode.Hands.ToolHandlers.Tests;JoinCode.Guard.Security.Tests;JoinCode.Mcp.Tests;JoinCode.McpToolDispatch.Tests;JoinCode.Vision.Tests;JoinCode.Vault.Other.Tests;JoinCode.Integration.Desktop.Tests;JoinCode.Hands.Tests;JoinCode.Mcp.UniqueTests</JccAllowInternalsVisibleTo>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/cognition/hands/Hands.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Hands" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/cognition/hands_core/Hands.Core.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Hands.Core" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/cognition/hands_shell/Hands.Shell.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Hands.Shell" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/cognition/hands_web/Hands.Web.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Hands.Web" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/guard/guard_permission/Guard.Permission.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Guard.Permission" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/mcp/mcp/Mcp.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Mcp" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/mcp/mcp_tool_dispatch/McpToolDispatch.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.McpToolDispatch" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/mcp/mcp_tool_handlers/Mcp.ToolHandlers.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Mcp.ToolHandlers" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/perception/vision/Vision.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Vision" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/storage/vault/Vault.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Vault" Version="$(JccComponentPackageVersion)" />
+  </ItemGroup>
+
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="JoinCode.Hands.ToolHandlers.Tests" />
+    <InternalsVisibleTo Include="JoinCode.Guard.Security.Tests" />
+    <InternalsVisibleTo Include="JoinCode.Mcp.Tests" />
+    <InternalsVisibleTo Include="JoinCode.McpToolDispatch.Tests" />
+    <InternalsVisibleTo Include="JoinCode.Vision.Tests" />
+    <InternalsVisibleTo Include="JoinCode.Vault.Other.Tests" />
+      <InternalsVisibleTo Include="JoinCode.Integration.Desktop.Tests" />
+    <InternalsVisibleTo Include="JoinCode.Hands.Tests" />
+    <InternalsVisibleTo Include="JoinCode.Mcp.UniqueTests" />
+  </ItemGroup>
+
+</Project>

@@ -78,6 +78,9 @@ overrides:
   - project: modules/composition/pipelines/Pipelines.csproj
     layer: L4
     reason: CLI/GUI 宿主共享管道装配（组合根），最外层
+  - project: modules/tools/legacy_process_tool_handlers/JoinCode.LegacyProcessToolHandlers.csproj
+    layer: L4
+    reason: 历史 process 工具宿主实现的测试专用归档程序集，仅供行为测试引用，不进入 jcc 编译闭包；需引用多层旧实现，按最外层归档登记
 
 # 存量洋葱违规基线（只减不增）；格式: from_csproj|to_csproj|from_layer|to_layer
 baseline: non_deliverables_tools/jcca/onion-baseline.txt

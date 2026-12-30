@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode.LegacyProcessToolHandlers</JccAllowInternalsVisibleTo>
+  </PropertyGroup>
+
+
+  <PropertyGroup>
         <ProjectType>library</ProjectType>
   <RootNamespace>McpToolDispatch</RootNamespace>
     <AssemblyName>JoinCode.Mcp.ToolHandlers</AssemblyName>
@@ -51,6 +56,10 @@
     <InternalsVisibleTo Include="JoinCode.Mcp" />
     <InternalsVisibleTo Include="JoinCode.Mcp.Tests" />
     <InternalsVisibleTo Include="JoinCode.McpToolDispatch.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="JoinCode.LegacyProcessToolHandlers" />
   </ItemGroup>
 
 </Project>

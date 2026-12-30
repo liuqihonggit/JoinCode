@@ -34,11 +34,79 @@ public sealed partial class McpToolDispatchGenerator : IIncrementalGenerator {
             })
             .Collect());
 
-        context.RegisterSourceOutput(handlerTypes, static (ctx, pair) => {
-            var assemblyName = pair.Left;
-            var handlers = pair.Right;
+        var placementFiles = context.AdditionalTextsProvider
+            .Where(static file => {
+                var name = Path.GetFileName(file.Path);
+                return string.Equals(name, "tool_exposure.yaml", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "base.yaml", StringComparison.OrdinalIgnoreCase);
+            })
+            .Select(static (file, ct) => new PlacementFile(
+                Path.GetFileName(file.Path),
+                file.GetText(ct)?.ToString() ?? string.Empty))
+            .Collect();
+
+        context.RegisterSourceOutput(handlerTypes.Combine(placementFiles), static (ctx, pair) => {
+            var assemblyName = pair.Left.Left;
+            var handlers = pair.Left.Right;
+            if (string.Equals(assemblyName, "JoinCode.Composition", StringComparison.Ordinal))
+                handlers = FilterHostRegistryHandlers(handlers, pair.Right);
             GenerateRegistrationCode(ctx, handlers, assemblyName);
         });
+    }
+
+    private sealed class PlacementFile {
+        public string FileName { get; }
+        public string Text { get; }
+        public PlacementFile(string fileName, string text) {
+            FileName = fileName;
+            Text = text;
+        }
+    }
+
+    /// <summary>
+    /// 宿主注册表只收 in_process 工具与静态基础工具（如 process 放置的 bash）；
+    /// process 分组工具已由独立 exe 实现，不得再注册进宿主 jcc（ADR 0267）。
+    /// </summary>
+    private static ImmutableArray<HandlerInfo> FilterHostRegistryHandlers(
+        ImmutableArray<HandlerInfo> handlers, ImmutableArray<PlacementFile> files) {
+        var placements = new Dictionary<string, string>(StringComparer.Ordinal);
+        var baseIds = new HashSet<string>(StringComparer.Ordinal);
+        var toolLine = new Regex(@"^\s{2}(?<id>[A-Za-z0-9_]+):\s*\{.*\bplacement:\s*(?<placement>[a-z_]+)", RegexOptions.Multiline);
+        var baseLine = new Regex(@"^\s*-\s*id:\s*(?<id>[A-Za-z0-9_]+)\s*$", RegexOptions.Multiline);
+        foreach (var file in files) {
+            if (string.Equals(file.FileName, "tool_exposure.yaml", StringComparison.OrdinalIgnoreCase)) {
+                foreach (Match match in toolLine.Matches(file.Text))
+                    placements[match.Groups["id"].Value] = match.Groups["placement"].Value;
+            } else if (string.Equals(file.FileName, "base.yaml", StringComparison.OrdinalIgnoreCase)) {
+                foreach (Match match in baseLine.Matches(file.Text))
+                    baseIds.Add(match.Groups["id"].Value);
+            }
+        }
+        if (placements.Count == 0)
+            return handlers;
+
+        var filtered = ImmutableArray.CreateBuilder<HandlerInfo>(handlers.Length);
+        foreach (var handler in handlers) {
+            var kept = handler.Tools
+                .Where(tool => placements.TryGetValue(tool.Name, out var placement)
+                    ? string.Equals(placement, "in_process", StringComparison.Ordinal) || baseIds.Contains(tool.Name)
+                    : baseIds.Contains(tool.Name))
+                .ToList();
+            if (kept.Count == 0 && !handler.DiVisible)
+                continue;
+            filtered.Add(new HandlerInfo(
+                handler.FullyQualifiedName,
+                handler.TypeName,
+                handler.AssemblyName,
+                handler.DisplayName,
+                handler.Optional,
+                handler.DiVisible,
+                handler.Kind,
+                handler.GroupName,
+                handler.TimeoutPolicy,
+                kept));
+        }
+        return filtered.ToImmutable();
     }
 
     private static void VisitNamespaces(

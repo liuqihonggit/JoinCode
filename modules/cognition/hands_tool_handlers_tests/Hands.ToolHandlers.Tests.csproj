@@ -31,4 +31,9 @@
 <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Downloader" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
 
+
+  <ItemGroup>
+    <ProjectReference Include="$(RepoRoot)modules/tools/legacy_process_tool_handlers/JoinCode.LegacyProcessToolHandlers.csproj" />
+  </ItemGroup>
+
 </Project>

@@ -35,7 +35,6 @@ global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Logging.Abstractions;
 global using Microsoft.Extensions.Options;
 global using Services.Notification;
-global using Services.StepEvidence.ToolHandlers;
 global using Services.Todo;
 global using Services.Todo.ToolHandlers;
 global using Services.UserInteraction;

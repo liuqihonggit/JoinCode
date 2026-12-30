@@ -50,6 +50,8 @@
 - `modules/tools/cli_nodes/groups/<组>` 是独立 exe 工程；只实现 `local` 工具或委托另一个独立 exe（`delegate`，如 github → `jcc-gh`）。`node.yaml` 中每个工具同时保留 `mode` 与 `placement/state_scope`，生成物与登记表对账。
 - 删除分组 exe 的「转发宿主」路径：`CliNodeRunner` 遇到非本 exe 所属的 `mode: host` 工具不得读取 `JCC_HOST_EXE` 启动新 `jcc`，应返回明确错误，指引改用模型静态工具 `exec --tool <id> --args '{...}'`（宿主进程内；命令行等价 `jcc tool call exec --tool <id> --args '{...}'`）。`HostVerb` / `HostEnvironmentVariable` / `HostNameNormalizer` 等转发字段已删除，不得再被调用。
 - `jcc tool call <组> <工具>` 是宿主统一启动器：解析 `placement`，`in_process` 直接在**当前 jcc 进程**调用宿主注册表（含 `slash` 组的宿主命令经宿主斜杠队列），`process` 才启动分组 exe，`mcp` 走宿主 MCP 代理；禁止先起分组 exe 再转回宿主。
+- 宿主工具注册表生成期必须按 `tool_exposure.yaml` 执行放置过滤：`placement: process` 的工具（除 `base.yaml` 中的静态基础工具 `bash`）不得生成到 `JoinCode.Composition` 的宿主目录与 handler 绑定；`McpToolDispatchGenerator.FilterHostRegistryHandlers` 负责该过滤，`Composition.csproj` 通过 `AdditionalFiles` 提供登记表，`find_tools` 与运行时 `mcp_list` 均不得再出现这些工具。
+- 仅用于 `process` 放置的旧宿主 handler 源码物理迁出宿主项目，归档到 `modules/tools/legacy_process_tool_handlers` 测试专用程序集（`JoinCode.LegacyProcessToolHandlers`），仅供历史行为测试引用；生产项目与 `jcc` 不得引用它，`jcc` 输出目录不得包含该程序集。仍同时承载 `in_process` 工具的混合 handler 类保留在宿主，其 `process` 方法由生成期注册过滤剔除。
 
 ## 5. 报错才出现的工具与 MCP 外部工具
 

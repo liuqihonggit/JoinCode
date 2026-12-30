@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <JccAllowInternalsVisibleTo>$(JccAllowInternalsVisibleTo);JoinCode.LegacyProcessToolHandlers</JccAllowInternalsVisibleTo>
+  </PropertyGroup>
+
+
+  <PropertyGroup>
         <ProjectType>library</ProjectType>
   <RootNamespace>JoinCode.Vision</RootNamespace>
     <AssemblyName>JoinCode.Vision</AssemblyName>
@@ -39,5 +44,9 @@
   <PropertyGroup>
     <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="JoinCode.LegacyProcessToolHandlers" />
+  </ItemGroup>
 
 </Project>

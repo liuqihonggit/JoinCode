@@ -586,6 +586,7 @@ public readonly record struct FilePath : IComparable<FilePath> {
 | 分批计划与门禁建议（§7） | 后续任务排期 | 是（建议稿） | 不适用（代码实施不在本任务范围） |
 | B0 值对象基建：`values/` 四个值对象 + 契约单测 + 登记表 + `Verify-PrimitiveCatalog.py` + `primitive-baseline.txt` + CI 接线（§10） | 值对象消费点由 B1–B3 迁移；`resources/jcca/primitive_catalog.yaml` 与 `ci-architecture.yml` 已接线 | 是 | 是（契约单测 23/23；全仓 241 工程 0 警告 0 错误；门禁 21 类基线对账通过） |
 | B1 时间/时长 第一批：`TransportFallbackConfig` + `PerceptionDaemonOptions` 的超时/间隔 int 字段 → `Duration`（§11） | `McpTransportFallbackChain`、`TransportFallbackTelemetry`、`PerceptionDaemonHost`、`TransportFallbackConfigTests` | 是 | 是（`TransportFallbackConfigTests` 4/4；全仓 241 工程 0 警告 0 错误；基线 时间/时长 1296→1286 已回写） |
+| B1 时间/时长 第二批：`LongRunningTaskRegistry` 续期接口 → `Duration`（§11） | `TimeoutRecoveryToolHandlers`、`LongRunningTaskRegistryTests` | 是 | 是（续期相关单测 8/8；`hands_tool_handlers_tests` 0 警告 0 错误；基线 时间/时长 1286→1281 已回写） |
 | B1 路径 第一批：`UpdaterOptions` 路径字段 → `FilePath`/`DirectoryPath`、`TaskDirectoryOptions` 任务目录 → `DirectoryPath`（§12） | `UpdateInstaller`、`FileBasedTaskService`、`FileBasedTaskServiceTests` | 是 | 是（`FileBasedTaskService` 相关 15/15；全仓 241 工程 0 警告 0 错误；基线 路径 3450→3445 已回写） |
 | B1 URL/端点 第一批：新增 `HttpUrl`/`EndpointUrl`；`HubTransportConfig.Endpoint`、`SseTransportConfig.EventsEndpoint`/`MessagesEndpoint` → `HttpUrl`（§13） | `HubQueryService`、`HubProviderNode`、`SseAgentTransport` | 是 | 是（契约单测 31/31；全仓 241 工程 0 警告 0 错误；基线 URL/端点 1000→997 已回写） |
 | B1 哈希 第一批：策略信任链 `LoadedCliToolPolicy`/`CliToolPolicyTrustCatalog`/`CliToolPolicyResourceReader`/`CliAuthorizationBroker` 的 SHA-256 字符串 → `Sha256Hex`（§14） | `CliToolPolicyTrustTests`、`CliBaseToolAuthorization`（间接）、`CliAuthorizationBroker` 授权与 grant 兑换 | 是 | 是（策略信任与 broker 相关单测 33/33；`Verify-PrimitiveCatalog.py` 通过；基线 哈希/摘要 150→146、文件数 80→78 已回写） |
@@ -626,9 +627,18 @@ public readonly record struct FilePath : IComparable<FilePath> {
 
 **基线**：`时间/时长` 1296 → 1286（-10；文件数 615 → 613），其余 20 类不变，总声明 13018 → 13008。
 
-**同类剩余落点（后续批次逐点判定）**：`BridgeConfig`、`CacheAndToolExecutionSettings`、`SshSessionConfig`、`BridgeApiOptions`、`PermissionConfig`、`AbsoluteTimeoutMiddleware`、`LongRunningTaskRegistry`。前 5 个与配置/JSON 边界耦合，改类型前先确认反序列化格式（§4.1：配置 DTO 保留 int，映射层转 `Duration`）；后 2 个为内部参数（`int seconds`/`int timeoutMinutes` → `Duration`）。
+**第二批（1 个内部服务接口 + 1 个工具处理器边界）**
 
-**退出判据核对**：`TransportFallbackConfigTests` 4/4 通过；全仓 `Build-AllDomains.ps1` 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（基线已回写）。
+| 消费点 | 迁移 | 影响面 |
+|---|---|---|
+| `modules/cognition/hands_core/tool_handlers/system_tools/utils/LongRunningTaskRegistry.cs` | `StartTaskAsync(..., int timeoutMinutes, ...)` → `Duration timeout`；`ContinueTaskAsync(..., int additionalMinutes, ...)` → `Duration additional`；内部 `ExecuteAttemptAsync`/`HandleTimeout`/`LongRunningTask.TimeoutMinutes` → `Duration Timeout`；毫秒数改 `(int)timeout.TotalMilliseconds`，超时文案/日志改 `timeout.Value.TotalMinutes` | 调用方仅 `TimeoutRecoveryToolHandlers` 与 `LongRunningTaskRegistryTests`；`SystemActuator.ExecuteAsync` 的 `int? timeoutMs` 属底层执行器边界，保持原样 |
+| `modules/cognition/hands_core/tool_handlers/system_tools/handlers/TimeoutRecoveryToolHandlers.cs` | MCP 工具参数 `timeout_minutes`/`additional_minutes` 仍为 `int?`（对外协议 DTO），边界处 `Duration.FromMinutes(...)` 后传入注册表 | 工具签名、JSON 参数名与默认值不变 |
+
+**基线**：`时间/时长` 1286 → 1281（-5；文件数 613 不变），总声明 12996 → 12991。
+
+**同类剩余落点（后续批次逐点判定）**：`BridgeConfig`、`CacheAndToolExecutionSettings`、`SshSessionConfig`、`BridgeApiOptions`、`PermissionConfig`（配置/JSON 边界耦合，改类型前先确认反序列化格式，§4.1：配置 DTO 保留 int，映射层转 `Duration`）；`AbsoluteTimeoutMiddleware`（内部 `int seconds` 与 `TimeoutPolicy.AbsoluteTimeoutSeconds`/`ShellExecutionConfig.AbsoluteTimeoutSeconds` 配置秒数耦合，随配置模型批次一并处理）。
+
+**退出判据核对**：`LongRunningTaskRegistryTests` 与超时续期相关单测 8/8 通过；`hands_tool_handlers_tests` 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（基线已回写）；提交走 pre-commit 全套门禁通过。
 
 ---
 
@@ -716,7 +726,7 @@ public readonly record struct FilePath : IComparable<FilePath> {
 ### 15.2 B1 P0 六类
 
 - [x] 时间/时长：`Duration` 类型
-- [ ] 时间/时长：消费点全量迁移（已迁 2/9：`TransportFallbackConfig`、`PerceptionDaemonOptions`；未迁 7：`BridgeConfig`、`CacheAndToolExecutionSettings`、`SshSessionConfig`、`BridgeApiOptions`、`PermissionConfig`、`AbsoluteTimeoutMiddleware`、`LongRunningTaskRegistry`）
+- [ ] 时间/时长：消费点全量迁移（已迁 3/9：`TransportFallbackConfig`、`PerceptionDaemonOptions`、`LongRunningTaskRegistry`；未迁 6：`BridgeConfig`、`CacheAndToolExecutionSettings`、`SshSessionConfig`、`BridgeApiOptions`、`PermissionConfig`、`AbsoluteTimeoutMiddleware`）
 - [x] 路径：`FilePath` / `DirectoryPath` 类型
 - [ ] 路径：消费点全量迁移（已迁 2/10：`UpdaterOptions`、`TaskDirectoryOptions`；未迁 8：`SettingsEditValidator`、`BridgeCoreParams`、`AgentWorktreeSession`、`IGitCommandRunner`、`SystemActuatorCommandContextState`、`ExternalPluginHost`、`PluginFileWatcher`、`MetadataStore`）
 - [x] URL/端点：`HttpUrl` / `EndpointUrl` 类型
@@ -748,7 +758,7 @@ public readonly record struct FilePath : IComparable<FilePath> {
 ### 15.5 验收与发布
 
 - [x] 每批全仓编译 0 警告 0 错误
-- [x] 原始类型存量基线随批次回写（13018 → 13000）
+- [x] 原始类型存量基线随批次回写（13018 → 12991）
 - [ ] 每类代表命令真机验收（迁移前后输出一致对比）
 - [ ] 分析器规则（JCC4xxx：禁止新增 string path/url/version/hash 跨接口参数与 int timeoutMs）
 - [ ] `Verify-PrimitiveCatalog.py` 前移到 pre-commit

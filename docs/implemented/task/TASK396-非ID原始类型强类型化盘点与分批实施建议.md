@@ -1,9 +1,9 @@
 # TASK396 — 非 ID 原始类型强类型化盘点与分批实施建议
 
-- 状态：已完成（仅盘点与建议；代码实施不在本任务范围）
+- 状态：进行中（盘点与建议完成；B0 值对象基建已落地，B1–B3 待实施）
 - 日期：2026-12-31
 - 范围：`modules/**/*.cs`（7035 个 C# 文件，排除 `obj`/`bin`）
-- 边界：**不含任何 `*Id` 强类型化**（属 TASK359 进行中的工作）；**本任务不改代码、不提交 git**
+- 边界：**不含任何 `*Id` 强类型化**（属 TASK359 进行中的工作）；盘点阶段不改代码，B0 起在本任务内落地
 
 ## 0. 结论摘要
 
@@ -581,11 +581,33 @@ public readonly record struct FilePath : IComparable<FilePath> {
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|
-| 原始类型扫描器（`.xxx/analysis/primitive_scan.py`、`suffix_scan.py`，临时不入库） | 本文 §2.2 / 附录 A 的量化数据 | 是 | 是（7035 个 C# 文件扫描完成，输出 JSON 可复现） |
+| 原始类型扫描器（`.xxx/analysis/primitive_scan.py`、`suffix_scan.py`） | 本文 §2.2 / 附录 A 的量化数据 | 是 | 是（7035 个 C# 文件扫描完成，输出 JSON 可复现） |
 | 候选分档与类型设计（§3-§6） | 后续 B0-B3 实施 | 是（建议稿） | 是（与扫描数据交叉核对；四组分域复核 120 个落点） |
 | 分批计划与门禁建议（§7） | 后续任务排期 | 是（建议稿） | 不适用（代码实施不在本任务范围） |
+| B0 值对象基建：`values/` 四个值对象 + 契约单测 + 登记表 + `Verify-PrimitiveCatalog.py` + `primitive-baseline.txt` + CI 接线（§10） | 值对象消费点由 B1–B3 迁移；`resources/jcca/primitive_catalog.yaml` 与 `ci-architecture.yml` 已接线 | 是 | 是（契约单测 23/23；全仓 241 工程 0 警告 0 错误；门禁 21 类基线对账通过） |
 
-> 本任务是**盘点与建议**，不修改生产代码、不新增类型、不提交 git；因此第三行不伪造「已验收代码」结论，后续批次另立 TASK/PR 验收。
+> 盘点阶段不改生产代码；B0 已在本任务内落地（见 §10），B1–B3 按 §7 分批实施。
+
+---
+
+## 10. B0 落地（值对象基建）
+
+| 交付 | 位置 | 说明 |
+|---|---|---|
+| 值对象目录 | `modules/abstractions/abstractions_primitives_shared/values/` | 命名空间 `JoinCode.Abstractions.Values`；与 `ids/` 同工程、同 JSON 约定 |
+| 样板值对象 | `values/FilePath.cs`、`values/DirectoryPath.cs`、`values/Duration.cs`、`values/Sha256Hex.cs` | `readonly record struct` + 私有构造 + `Empty`/`Zero` + `Value`/`IsEmpty`/`IsZero` + 静态工厂 + 同文件 `*JsonConverter`；无 `implicit` |
+| JSON 契约单测 | `test/unit/abs.core.tests/values/TypedValueJsonContractTests.cs` | 23 条：构造/边界/JSON 往返/相等比较/null 归一化/非法格式抛 `JsonException` |
+| 值对象登记表 | `resources/jcca/primitive_catalog.yaml` | 值对象唯一登记处；与 `values/*.cs` 双向对账、类型名唯一 |
+| 门禁脚本 | `non_deliverables_tools/scripts/Verify-PrimitiveCatalog.py` | 模板校验 + 登记表对账 + 原始类型存量基线只减不增；已接 `ci-architecture.yml` 静态契约组 |
+| 存量基线 | `non_deliverables_tools/baselines/primitive-baseline.txt` | 21 类 / 13018 处（当前 HEAD 口径；`--write-baseline` 更新） |
+
+**落地决策**
+- `PathNormalizer` 从 `abstractions_primitives_utils/src/core/path/` 下沉到 `abstractions_primitives_shared/shared/PathNormalizer.cs`（命名空间不变 `JoinCode.Abstractions.Utils`，原文件归档 `.xxx/PathNormalizer.cs.20261231.del`）。依赖方向固定为 utils→shared，`FilePath`/`DirectoryPath` 复用同一实现。
+- `Duration` 不走 `From/Parse/TryParse` 字符串模板，只提供显式单位工厂（`FromMilliseconds`/`FromSeconds`/`FromMinutes`/`FromTimeSpan`）；JSON 线上格式为 ISO 8601 常量 `"c"` 字符串。
+- `FilePath`/`DirectoryPath` 的 JSON 反序列化走 `From` 宽松归一化；`Sha256Hex` 走 `TryParse` 严格校验（非法格式抛 `JsonException`，合法输入归一化为小写）。
+- `FilePath`/`DirectoryPath`/`Sha256Hex` 的 `null` 反序列化为空值（`Empty`/空摘要）；`Duration` 的 `null` 反序列化为 `Zero`。
+
+**退出判据核对**：契约单测 23/23 通过；全仓 `Build-AllDomains.ps1` 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py`、`Verify-JccaRegulation.py` 通过。
 
 ---
 

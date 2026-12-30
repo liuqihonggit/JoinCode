@@ -4,7 +4,7 @@
 
 > 数据源：`non_deliverables_tools/scripts/Verify-*.py` 模块说明 + `.github/workflows/*.yml` 引用。改动相关区域后按本表选跑门禁（本地运行：`python non_deliverables_tools/scripts/<脚本>`）。
 
-共 **58** 个门禁脚本。
+共 **59** 个门禁脚本。
 
 | 门禁脚本 | 目的（取自脚本头说明） | CI 工作流 |
 |---|---|---|
@@ -48,6 +48,7 @@
 | [`Verify-PerceptionCatalog.py`](../../non_deliverables_tools/scripts/Verify-PerceptionCatalog.py) | DSG078 感知目录门禁 — 校验 YAML 目录、强类型常量、内嵌资源与工厂入口一致。 | `ci-architecture.yml` |
 | [`Verify-PerceptionDaemonFlow.py`](../../non_deliverables_tools/scripts/Verify-PerceptionDaemonFlow.py) | ADR 0244 感知独立进程（jccperception）真机验收（本地 SSE mock + 真实 jcc.exe / jccperception.exe）。 | —（本地） |
 | [`Verify-PerceptionDecisionFlow.py`](../../non_deliverables_tools/scripts/Verify-PerceptionDecisionFlow.py) | DSG078 感知推荐/决策/执行/实验真机验收（本地 SSE mock + 真实 jcc.exe）。 | —（本地） |
+| [`Verify-PrimitiveCatalog.py`](../../non_deliverables_tools/scripts/Verify-PrimitiveCatalog.py) | TASK396 门禁：非 ID 原始类型值对象目录 + 存量声明基线只减不增。 | `ci-architecture.yml` |
 | [`Verify-ProfileFragments.py`](../../non_deliverables_tools/scripts/Verify-ProfileFragments.py) | 校验 profile 分片结构 — 「分片存在、无环、无重复 consumer:node、根清单完整」。 | `ci-unit-tests.yml` |
 | [`Verify-PromptYamlConsistency.py`](../../non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py) | 提示词 yml 一致性门禁（DSG055）。 | `ci-unit-tests.yml` |
 | [`Verify-RegistrationOrder.py`](../../non_deliverables_tools/scripts/Verify-RegistrationOrder.py) | 注册顺序表双向对账 — resources/orders.yaml 与源码实现必须完全一致。 | `ci-unit-tests.yml` |

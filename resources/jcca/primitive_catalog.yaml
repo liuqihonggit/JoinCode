@@ -1,0 +1,17 @@
+# TASK396 值对象登记表 — non-ID 强类型值对象的唯一登记处。
+# Verify-PrimitiveCatalog.py 对账：条目与 modules/abstractions/abstractions_primitives_shared/values/*.cs 一一对应、类型名唯一。
+# kind 取值: path / time / url / command / version / hash / secret / size / port / git / tool / line / mime / percent / token / config / env
+schema_version: 1
+values:
+  - name: FilePath
+    kind: path
+    file: modules/abstractions/abstractions_primitives_shared/values/FilePath.cs
+  - name: DirectoryPath
+    kind: path
+    file: modules/abstractions/abstractions_primitives_shared/values/DirectoryPath.cs
+  - name: Duration
+    kind: time
+    file: modules/abstractions/abstractions_primitives_shared/values/Duration.cs
+  - name: Sha256Hex
+    kind: hash
+    file: modules/abstractions/abstractions_primitives_shared/values/Sha256Hex.cs

@@ -97,6 +97,7 @@ jobs:
           timeout 30 python3 non_deliverables_tools/scripts/Verify-ToolCoreBoundary.py
           timeout 30 python3 non_deliverables_tools/scripts/Verify-HostProcessIsolation.py
           timeout 30 python3 non_deliverables_tools/scripts/Verify-ToolSingleSource.py
+          timeout 30 python3 non_deliverables_tools/scripts/Verify-PrimitiveCatalog.py
           timeout 30 python3 non_deliverables_tools/scripts/Sync-CatalogDocs.py --check
 
       # 文书三要素与时效门禁（ADR 0241 第三十七/四十一/四十三条）：根因/触发条件/有效期登记对账，

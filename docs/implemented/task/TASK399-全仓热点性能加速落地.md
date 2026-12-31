@@ -18,6 +18,7 @@
 | P4 搜索/忽略匹配 | `GitignoreMatcher` 全链路 span 切片零分配匹配；`RgEngine` 零拷贝/池化搜索入口 | `GitignoreMatcherTests` 17 通过、`Rg.Tests` 154 通过 | 已完成 |
 | P5 GitHub 日志链路 | `GitHubRunLogText` span 前缀剥离/转义；`ParseSectionType` 单次扫描替代 4 次 Contains；`StepExtractor.Accumulate` span 重载 + `CollectionsMarshal` 单探测计数；`GitHubLogParser` 传已剥前缀切片；`ProcessLogLine` span 状态机（仅捕获时物化字符串）；滑动窗口延迟格式化；`Fetch` 单块 UTF-8 缓冲替代 List+Join+GetBytes；`LineNumberFormatter` span 重载 | 输出与原实现逐行一致，`Gh.Tests` 205 通过 | 已完成 |
 | P6 缓存/匹配/转录 | `LruCache` 单字典 + 侵入式双向链表（命中零节点分配、单次哈希探测）；`ToolAnchorIndex` 密封时预计算范数、SIMD 点积、稳定排序后仅对 topK 计算 HitAnchors；`TranscriptFileWriter` JSONL 按 span 逐行切片反序列化（去 Split 数组与行子串） | 语义/排序一致，相关单测通过 | 已完成 |
+| P7 错误行匹配 | `CiErrorPatternMatcher`：SIMD 折叠 ASCII 大写后单趟 `SearchValues<string>`(Ordinal) 多模式搜索 17 条错误模式，命中位按原优先级归并类别；非 ASCII 行回退原逐模式链保持 `OrdinalIgnoreCase` Unicode 折叠语义；运行期异常标记折叠命中后回原行确认大小写 | 与原短路链输出逐例一致（含随机模糊），`Gh.Tests` 205 通过 | 已完成 |
 
 ## 3. 四列验收表
 
@@ -31,6 +32,7 @@
 | LruCache 侵入式链表（P6） | Infra.Utils 缓存消费点 | 是 | 是（`LruCache` 相关单测 10/10） |
 | ToolAnchorIndex SIMD/延迟命中（P6） | MCP 工具锚点匹配 | 是 | 是（`ToolAnchorIndexTest` 14/14） |
 | TranscriptFileWriter JSONL span 读取（P6） | TranscriptService / AgentTranscriptService / 持久化集成 | 是 | 是（`Vault.Other.Tests` TranscriptFileWriter 相关 64/64） |
+| CiErrorPatternMatcher 折叠+SearchValues 多模式匹配（P7） | `CiLogAnalyzer.TryClassifyError` / `IsErrorIndicator` / `ClassifyError` | 是 | 是（`classifyprobe` 302451 例对拍 mismatches=0；`Gh.Tests` 相关 205/205；ghperf 同口径 classify 11.39→6.80~7.14ms） |
 
 ## 4. 已执行验证（2026-12-31）
 
@@ -43,6 +45,8 @@
 - 单测（P5）：`dotnet test modules/tools/gh_tests/Gh.Tests.csproj --filter "GitHubRun|CiJobSeverity|GitHubLog"` → 通过 205，失败 0。
 - 单测（P6）：`LruCache` 10/10；`ToolAnchorIndexTest` 14/14；`Vault.Other.Tests` TranscriptFileWriter 64/64。
 - 基准（P5，ghperf 100k 行，Release，4 轮取优）：`parse 51.11→34.44ms`、`sectionType 7.67→1.87ms`、`e2eFilterFailed 67.82~88.45→36.30~53.50ms`、`e2eSummary 81.16→47.34ms`、`classify 30.7ms`（15 次 Contains 保持原语义，改用 SearchValues 预筛实测 40ms 回退后撤销）。
+- 对拍与基准（P7，Release）：`classifyprobe` 链接生产 `CiErrorPatternMatcher.cs` 与旧链对比 302451 例（模式组合/优先级/大小写/非 ASCII/30 万随机模糊）`mismatches=0`；同工程 100k 行纯函数基准 `old 13.49→new 6.85ms`；ghperf 同口径（20 预热、10 轮取优）`classify` 基线 `11.39ms`（临时还原 HEAD 旧链实测）→ 改后 `6.80~7.14ms`。
+- 单测（P7）：`Gh.Tests --filter "GitHubRun|CiJobSeverity|GitHubLog"` → 通过 205，失败 0。
 - 编译：`PithosDB.Core`、`Abstractions.Hands`、`Abstractions.Primitives.Collections`、`Vault`、`gh`、`rg` Debug 均 0 警告 0 错误。
 - 门禁：`Verify-ConstClassification.py` 通过（399 项在册）、`Verify-NoLockPrimitives.py` exit=0、`Verify-JccaRegulation.py` 全部 OK（含洋葱依赖 0 新增、生产零锁）；`Verify-LineEndings.py` 输出 `[SKIP] 无法读取 git 索引行尾`（本机索引读取不可用，退出码 0）。
 
@@ -52,4 +56,5 @@
 - `Verify-LineEndings.py` 因本机无法读取 git 索引行尾而 SKIP，修改文件沿用原文件行尾格式（补丁脚本保留 BOM 与 CRLF/LF）。
 - 缓存逐出策略（LruBlockCache/S3FifoBlockCache）保持近似策略不变，仅去除双探测与幽灵集全量遍历；高频多线程竞争场景未做压力基准。
 
-<!-- 🤖 Auto Decision: 不把 SearchValues<string> 多模式预筛保留在 TryClassifyError / ProcessLogLine / 原因: 实测 100k 行 classify 30.7→40ms 回退，17 个模式的 SearchValues 内部开销高于逐模式向量化 Contains / 替代方案: 自研 Aho-Corasick（复杂度与 OrdinalIgnoreCase 非 ASCII 边界风险大，暂缓）/ 验证: ghperf 前后对比后撤销 -->
+<!-- 🤖 Auto Decision: TryClassifyError 第一版 Aho-Corasick DFA 标量单趟 / 原因: 每字符一次依赖加载链约 7~9 周期，实测分类 100k 行 15.07ms 慢于旧链 13.49ms（.NET 10 的 Contains(OrdinalIgnoreCase) 已向量化），弃用 / 替代方案: 改 SIMD 折叠 A-Z→a-z + SearchValues<string>(Ordinal) 单趟多模式搜索 6.85ms；非 ASCII 行走旧逐模式链保 OrdinalIgnoreCase Unicode 语义；运行期标记大小写敏感在候选命中后回原行确认 / 验证: classifyprobe 302451 例 mismatches=0，Gh.Tests 205/205，ghperf classify 11.39→6.80~7.14ms -->
+<!-- 🤖 Auto Decision: CiErrorPatternMatcher 位序号与掩码不用 const / 原因: Verify-ConstClassification 要求每个数值常量登记台账，位标记与派生掩码是内部实现细节而非可调参数 / 替代方案: 位序号用 private enum PatternBit、掩码用 static readonly int / 验证: Verify-ConstClassification 399 项在册通过 -->

@@ -9,6 +9,7 @@ public sealed class SessionScope : IAsyncDisposable {
     private volatile ImmutableHamTSet<ObjectId> _ids = ImmutableHamTSet<ObjectId>.Empty;
     private volatile ImmutableHamT<ObjectType, ImmutableHamTSet<ObjectId>> _typeIndex = ImmutableHamT<ObjectType, ImmutableHamTSet<ObjectId>>.Empty;
     private volatile bool _disposed;
+    private int _closed;
     private int _disposeFailures;
 
     /// <summary>此作用域的会话 ObjectId</summary>
@@ -16,6 +17,12 @@ public sealed class SessionScope : IAsyncDisposable {
 
     /// <summary>会话级缓存 — 缓存项派生 Entity, 纳入回收体系</summary>
     public ISessionCache Cache { get; }
+
+    /// <summary>是否由无显式会话的实体自建的临时作用域 — 空且关闭后由路由移除。</summary>
+    internal bool IsEphemeral { get; }
+
+    /// <summary>是否已关闭临时作用域，禁止继续注册成员。</summary>
+    internal bool IsClosed => Volatile.Read(ref _closed) != 0;
 
     /// <summary>当前注册的 Entity 总数</summary>
     public int Count => _ids.Count;
@@ -26,10 +33,11 @@ public sealed class SessionScope : IAsyncDisposable {
     /// <summary>Dispose 期间失败的 Entity 数量 — 诊断用，0 表示全部成功</summary>
     public int DisposeFailures => _disposeFailures;
 
-    internal SessionScope(ObjectId sessionId) {
+    internal SessionScope(ObjectId sessionId, bool isEphemeral = false) {
         if (sessionId.IsEmpty)
             throw new ArgumentException("SessionId 不能为空", nameof(sessionId));
         SessionId = sessionId;
+        IsEphemeral = isEphemeral;
         Cache = new SessionCache(sessionId);
     }
 
@@ -38,6 +46,12 @@ public sealed class SessionScope : IAsyncDisposable {
     /// 手写 CAS 循环替代 ImmutableInterlocked.Update(volatile 字段触发 CS0420)
     /// </summary>
     public void Register(Entity entity) {
+        if (!TryRegister(entity))
+            throw new ObjectDisposedException(nameof(SessionScope));
+    }
+
+    /// <summary>尝试注册 Entity — 临时作用域已关闭时返回 false，供统一入口重试获取新作用域。</summary>
+    internal bool TryRegister(Entity entity) {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(entity);
         var id = entity.ObjectId;
@@ -45,14 +59,25 @@ public sealed class SessionScope : IAsyncDisposable {
             throw new InvalidOperationException(
                 $"会话作用域中 ObjectId 已被其他对象占用: {id} (existing={globalEntity.GetType().Name}, new={entity.GetType().Name})");
         }
-        var added = false;
         while (true) {
+            if (IsClosed) return false;
             var current = _ids;
-            if (current.Contains(id)) return;
+            if (current.Contains(id)) return true;
             var updated = current.Add(id);
-            if (Interlocked.CompareExchange(ref _ids, updated, current) == current) { added = true; break; }
+            if (Interlocked.CompareExchange(ref _ids, updated, current) != current) continue;
+            if (IsClosed) {
+                UnregisterCore(id);
+                return false;
+            }
+            AddToTypeIndex(id);
+            return true;
         }
-        if (added) AddToTypeIndex(id);
+    }
+
+    /// <summary>若当前无成员则关闭作用域，阻止并发注册；成功返回 true 由路由移除条目。</summary>
+    internal bool TryCloseIfEmpty() {
+        if (_ids.Count != 0) return false;
+        return Interlocked.CompareExchange(ref _closed, 1, 0) == 0;
     }
 
     /// <summary>
@@ -148,6 +173,7 @@ public sealed class SessionScope : IAsyncDisposable {
     public async ValueTask DisposeAsync() {
         if (_disposed) return;
         _disposed = true;
+        Interlocked.Exchange(ref _closed, 1);
 
         await Cache.ClearAsync().ConfigureAwait(false);
 

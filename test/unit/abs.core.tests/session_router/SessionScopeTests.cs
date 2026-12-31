@@ -128,6 +128,27 @@ public sealed class SessionScopeTests {
     }
 
     [Fact]
+    public async Task Cache_只保留ObjectId索引且替换与释放后不残留旧实体() {
+        var sessionId = new ObjectId(ObjectType.Session);
+        var scope = new SessionScope(sessionId);
+
+        await scope.Cache.SetAsync("cache-key", 1);
+        var first = EntityResolver.GetAll<CacheEntryEntity<int>>().Single(e => e.CacheKey == "cache-key");
+        var firstId = first.ObjectId;
+        scope.Cache.Get<int>("cache-key").Should().Be(1);
+        scope.Cache.Contains("cache-key").Should().BeTrue();
+
+        await scope.Cache.SetAsync("cache-key", 2);
+
+        EntityResolver.IsRegistered(firstId).Should().BeFalse();
+        scope.Cache.Get<int>("cache-key").Should().Be(2);
+        scope.Cache.Count.Should().Be(1);
+
+        await scope.DisposeAsync();
+        await SessionRouter.ClearAsync();
+    }
+
+    [Fact]
     public async Task GetOrCreateScope_空SessionId_抛ArgumentException() {
         var act = () => SessionRouter.GetOrCreateScope(ObjectId.Empty);
         act.Should().Throw<ArgumentException>();

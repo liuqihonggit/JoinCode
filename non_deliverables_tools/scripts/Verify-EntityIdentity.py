@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """TASK399 门禁：唯一身份映射与实体 Registry 视图边界。
 
-校验三件事：
+校验四件事：
 1. 生产代码除 abstractions_entity 身份底座外，不得直接访问 ObjectIdManager，统一经 EntityResolver。
 2. 生产代码不得再出现以 ObjectId 为键的 MapRegistry/SecondaryIndex 平行对象映射或索引。
 3. 实体层不得手工写 Registry.Add/Registry.Remove 维护第二份对象映射。
+4. 生产代码集合不得按值保存 Entity/PluginResourceBase 对象引用，只能保存 ObjectId 成员。
 
 用法：
     python non_deliverables_tools/scripts/Verify-EntityIdentity.py
@@ -55,6 +56,12 @@ def main() -> int:
 
         if re.search(r"\b(?:MapRegistry|SecondaryIndex)\s*<\s*ObjectId\b", code):
             problems.append(f"{rel}: 使用以 ObjectId 为键的平行对象映射或次级索引")
+
+        if re.search(
+            r"\b(?:ImmutableHamT|Dictionary|ConcurrentDictionary|ConcurrentBag)\s*<[^>\n]*,\s*(?!TEntity\b)(?:Entity|[A-Za-z]+Entity|PluginResourceBase)\b",
+            code,
+        ):
+            problems.append(f"{rel}: 集合按值保存 Entity 对象引用，应只存 ObjectId 成员")
 
         if rel.startswith(ENTITY_ROOT.relative_to(ROOT).as_posix() + "/") and not rel.startswith(ENTITY_BASE_REL):
             if re.search(r"\bRegistry\s*\.\s*(?:Add|Remove)\s*\(", code):

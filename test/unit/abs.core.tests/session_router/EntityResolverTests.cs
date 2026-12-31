@@ -103,6 +103,59 @@ public sealed class EntityResolverTests {
     }
 
     [Fact]
+    public async Task 无显式会话实体作为自会话根且释放后不残留作用域() {
+        var baselineScopes = SessionRouter.ScopeCount;
+        var baselineCount = EntityResolver.Count;
+        var entities = Enumerable.Range(0, 64).Select(_ => new ResolverTestEntity()).ToList();
+        try {
+            entities.Should().OnlyContain(e => e.SessionId == e.ObjectId);
+            SessionRouter.ScopeCount.Should().Be(baselineScopes + entities.Count);
+            EntityResolver.Count.Should().Be(baselineCount + entities.Count);
+            foreach (var entity in entities)
+                EntityResolver.ResolveInSession<ResolverTestEntity>(entity.ObjectId, entity.ObjectId).Should().BeSameAs(entity);
+
+            foreach (var entity in entities)
+                await entity.DisposeAsync();
+
+            EntityResolver.Count.Should().Be(baselineCount);
+            entities.Should().OnlyContain(e => !EntityResolver.IsRegistered(e.ObjectId));
+            SessionRouter.ScopeCount.Should().Be(baselineScopes);
+            SessionRouter.TryGetScope(entities[0].ObjectId, out _).Should().BeFalse();
+        } finally {
+            foreach (var entity in entities)
+                await entity.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task SessionContext_显式上下文仍创建会话作用域并按会话隔离解析() {
+        var sessionId = new ObjectId(ObjectType.Session);
+        var baselineScopes = SessionRouter.ScopeCount;
+        using (SessionContext.EnterScope(sessionId)) {
+            await using var entity = new ResolverTestEntity();
+
+            entity.SessionId.Should().Be(sessionId);
+            SessionRouter.ScopeCount.Should().Be(baselineScopes + 1);
+            EntityResolver.ResolveInSession<ResolverTestEntity>(sessionId, entity.ObjectId).Should().BeSameAs(entity);
+        }
+        await SessionRouter.ClearAsync();
+    }
+
+    [Fact]
+    public async Task GetTypeCounts_随实体注册与释放同步更新() {
+        var sessionId = new ObjectId(ObjectType.Session);
+        var baseline = EntityResolver.GetTypeCounts().GetValueOrDefault(ObjectType.Goal);
+        var goal = new Goal("type-count-test", sessionId: sessionId);
+
+        EntityResolver.GetTypeCounts().GetValueOrDefault(ObjectType.Goal).Should().Be(baseline + 1);
+
+        await goal.DisposeAsync();
+
+        EntityResolver.GetTypeCounts().GetValueOrDefault(ObjectType.Goal).Should().Be(baseline);
+        await SessionRouter.ClearAsync();
+    }
+
+    [Fact]
     public async Task 专用Registry视图_随实体释放自动更新而不重复保存映射() {
         var sessionId = new ObjectId(ObjectType.Session);
         var goal = new Goal("registry-view-test", sessionId: sessionId);

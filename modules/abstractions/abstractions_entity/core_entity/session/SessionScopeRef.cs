@@ -37,6 +37,18 @@ public readonly struct SessionScopeRef {
     /// <summary>注销 Entity — 仅当存在且为指定实例时移除</summary>
     public bool Unregister(ObjectId entityId, Entity expected) => _scope.Unregister(entityId, expected);
 
+    /// <summary>底层作用域 — 供统一入口判断临时作用域回收条件。</summary>
+    internal SessionScope Scope => _scope;
+
+    /// <summary>是否为自建临时作用域。</summary>
+    internal bool IsEphemeral => _scope.IsEphemeral;
+
+    /// <summary>尝试注册实体 — 已关闭的临时作用域返回 false。</summary>
+    internal bool TryRegister(Entity entity) => _scope.TryRegister(entity);
+
+    /// <summary>尝试关闭空临时作用域。</summary>
+    internal bool TryCloseIfEmpty() => _scope.TryCloseIfEmpty();
+
     /// <summary>跳转获取 — 插件通过 (sessionId, entityId) 获取强类型 Entity</summary>
     public T? Resolve<T>(ObjectId entityId) where T : Entity
         => _scope.Resolve<T>(entityId);

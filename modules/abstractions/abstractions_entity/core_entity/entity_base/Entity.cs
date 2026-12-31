@@ -4,13 +4,15 @@ namespace JoinCode.Abstractions.Entity;
 /// 实体基类 — 所有有生命周期的实体派生此类
 /// 共同属性：ObjectId + SessionId + CreatedAt + StartedAt + CompletedAt + LifecycleState + 惰性释放 + 回收判定
 /// 加一个共同属性只改此处，不需要改所有子类
-/// SessionId 为空表示自身即会话根（如 Session 实体），否则为所属会话的 ObjectId
+/// SessionId 为所属会话 ObjectId；未显式指定且无 SessionContext 时回退为自身 ObjectId（自身即会话根）
 /// </summary>
 public abstract class Entity : IAsyncDisposable, ICloneableEntity {
     /// <summary>获取对象标识。</summary>
     public ObjectId ObjectId { get; }
-    /// <summary>所属会话 ObjectId — 空表示自身即会话根，所有 Entity 不跨会话</summary>
+    /// <summary>所属会话 ObjectId — 未显式指定时回退为自身 ObjectId，所有 Entity 不跨会话</summary>
     public ObjectId SessionId { get; }
+    /// <summary>是否由当前实体自建并持有的临时会话作用域 — 释放时若为空则一并回收，避免遗留空 Scope。</summary>
+    internal bool OwnsSessionScope { get; }
     /// <summary>获取序列标识。</summary>
     public long Id => ObjectId.SequenceId;
     /// <summary>获取唯一标识。</summary>
@@ -55,7 +57,9 @@ public abstract class Entity : IAsyncDisposable, ICloneableEntity {
         ObjectId = customUniqueId is not null
             ? new ObjectId(type, customUniqueId, displayName)
             : new ObjectId(type, displayName);
-        SessionId = sessionId.IsEmpty ? (SessionContext.Current ?? ObjectId) : sessionId;
+        var contextSessionId = SessionContext.Current;
+        SessionId = !sessionId.IsEmpty ? sessionId : (contextSessionId ?? ObjectId);
+        OwnsSessionScope = registerToSessionRouter && sessionId.IsEmpty && contextSessionId is null;
         CreatedAt = DateTime.UtcNow;
         LastActivityAt = CreatedAt;
         TraceId = System.Diagnostics.Activity.Current is { } activity

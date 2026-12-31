@@ -751,4 +751,65 @@ public sealed class SkillsCommandTest {
             Environment.SetEnvironmentVariable("JCC_SKILL_LISTING_PAGING", previous);
         }
     }
+
+    private static (SkillsCommand Command, ChatCommandContext Context) ArrangeWithMcpServerSkills(
+        string arguments,
+        McpServerSkillInfo info,
+        SkillDefinition? definition) {
+        var client = new Mock<IMcpClient>();
+        var skillClient = client.As<IMcpServerSkillClient>();
+        skillClient.Setup(c => c.ListServerSkillsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(OperationResult<IReadOnlyList<McpServerSkillInfo>>.Ok(new List<McpServerSkillInfo> { info }));
+        skillClient.Setup(c => c.LoadServerSkillAsync("aimyear", info, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(definition is null
+                ? OperationResult<SkillDefinition?>.Fail("SKILL.md 摘要校验失败（sha256 不一致）")
+                : OperationResult<SkillDefinition?>.Ok(definition));
+        var registry = new Mock<IMcpToolRegistry>();
+        registry.Setup(r => r.GetAllRemoteClientsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<ClientId, IMcpClient> { [ClientId.From("aimyear")] = client.Object });
+        var services = CommandTestHarness.CreateServices(configureDi: di => di.AddSingleton(registry.Object));
+        var context = CommandTestHarness.CreateContext(services, arguments: arguments);
+        return (new SkillsCommand(), context);
+    }
+
+    private static McpServerSkillInfo AimServerSkill() => new(
+        "aim", "年度目标技能", "skill://aim/SKILL.md", [new McpServerSkillFile("SKILL.md", 0, string.Empty)]);
+
+    private static SkillDefinition AimServerSkillDefinition() => CreateSkillDefinition(
+        "aimyear:aim", "年度目标技能", "skill://aim/SKILL.md", "服务器技能正文");
+
+    [Fact]
+    public async Task Execute_McpServerSkills_SwitchOn_ListsServerColonSkill() {
+        var previous = Environment.GetEnvironmentVariable("JCC_MCP_SERVER_SKILLS");
+        var previousRead = Environment.GetEnvironmentVariable("JCC_MCP_SERVER_SKILLS_READ");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MCP_SERVER_SKILLS", "1");
+            Environment.SetEnvironmentVariable("JCC_MCP_SERVER_SKILLS_READ", "1");
+            var (cmd, context) = ArrangeWithMcpServerSkills("", AimServerSkill(), AimServerSkillDefinition());
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("[MCP 技能] (1)");
+            output.Should().Contain("/aimyear:aim - 年度目标技能");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MCP_SERVER_SKILLS", previous);
+            Environment.SetEnvironmentVariable("JCC_MCP_SERVER_SKILLS_READ", previousRead);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_McpServerSkills_MasterOff_KeepsOldListing() {
+        var previous = Environment.GetEnvironmentVariable("JCC_MCP_SERVER_SKILLS");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MCP_SERVER_SKILLS", "0");
+            var (cmd, context) = ArrangeWithMcpServerSkills("", AimServerSkill(), AimServerSkillDefinition());
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().NotContain("aimyear:aim");
+            output.Should().NotContain("[MCP 技能]");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MCP_SERVER_SKILLS", previous);
+        }
+    }
 }

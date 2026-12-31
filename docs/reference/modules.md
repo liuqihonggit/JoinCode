@@ -19,7 +19,7 @@
 | [`generators`](#domain-generators) | 源码生成器集合 | 22（19 / 3） | — | `abstractions` | — |
 | [`guard`](#domain-guard) | 安全守卫 | 13（9 / 4） | — | `abstractions`、`collections`、`generators`、`plugins`、`tools` | [params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml)（71 项） |
 | [`llm`](#domain-llm) | LLM引擎+Agent+推理 | 25（21 / 4） | — | `abstractions`、`cognition`、`generators`、`mcp`、`plugins` | [params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml)（72 项） |
-| [`mcp`](#domain-mcp) | MCP协议+工具分发 | 7（5 / 2） | — | `abstractions`、`async_primitives`、`cognition`、`generators`、`guard`、`llm`、`persistence`、`plugins`、`storage`、`tools` | [params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml)（53 项） |
+| [`mcp`](#domain-mcp) | MCP协议+工具分发 | 7（5 / 2） | — | `abstractions`、`async_primitives`、`cognition`、`generators`、`guard`、`llm`、`persistence`、`plugins`、`storage`、`tools` | [params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml)（55 项） |
 | [`perception`](#domain-perception) | 感知+索引 | 8（3 / 5） | — | `abstractions`、`collections`、`generators`、`persistence`、`plugins`、`storage`、`tools` | [params-perception.yaml](../../resources/config/feature_flags/params-perception.yaml)（17 项） |
 | [`persistence`](#domain-persistence) | LSM树持久化 | 2（2 / 0） | — | `abstractions` | — |
 | [`plugins`](#domain-plugins) | 插件系统 | 3（2 / 1） | — | `abstractions`、`generators` | [params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml)（9 项） |
@@ -311,7 +311,7 @@
 - **定位**：MCP协议+工具分发
 - **可执行入口**：—
 - **依赖域**：`abstractions`、`async_primitives`、`cognition`、`generators`、`guard`、`llm`、`persistence`、`plugins`、`storage`、`tools`
-- **参数目录**：[params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml)（53 项）
+- **参数目录**：[params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml)（55 项）
 - **项目清单**：[`modules/mcp/README.md`](../../modules/mcp/README.md)
 
 | 工程 | 角色 | 说明 |

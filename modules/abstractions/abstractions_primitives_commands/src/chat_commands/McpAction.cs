@@ -22,4 +22,7 @@ public enum McpAction {
 
     /// <summary>禁用指定 MCP 服务器</summary>
     [EnumValue("disable")] Disable,
+
+    /// <summary>查看 / 订阅 MCP 服务器事件（MCP Events 扩展）</summary>
+    [EnumValue("events")] Events,
 }

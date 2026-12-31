@@ -74,5 +74,38 @@ public enum McpMethod {
     [EnumValue("notifications/elicitation_complete")] NotificationElicitationComplete,
 
     /// <summary>进度通知 — 长时操作推送进度信息。</summary>
-    [EnumValue("notifications/progress")] NotificationProgress
+    [EnumValue("notifications/progress")] NotificationProgress,
+
+    // MCP 长时任务方法（2025-11-25 协议 tasks/*）
+
+    /// <summary>查询任务状态 — tasks/get 请求。</summary>
+    [EnumValue("tasks/get")] TasksGet,
+
+    /// <summary>取任务最终结果 — tasks/result 请求。</summary>
+    [EnumValue("tasks/result")] TasksResult,
+
+    /// <summary>列出任务 — tasks/list 请求。</summary>
+    [EnumValue("tasks/list")] TasksList,
+
+    /// <summary>取消任务 — tasks/cancel 请求。</summary>
+    [EnumValue("tasks/cancel")] TasksCancel,
+
+    // MCP 服务器技能方法（Skills over MCP 扩展 io.modelcontextprotocol/skills）
+
+    /// <summary>列出服务器发布的技能 — skills/list 请求。</summary>
+    [EnumValue("skills/list")] SkillsList,
+
+    /// <summary>按 URI 取技能条目 — skills/get 请求。</summary>
+    [EnumValue("skills/get")] SkillsGet,
+
+    // MCP 事件方法（MCP Events 扩展，SEP-3415）
+
+    /// <summary>列出服务器发布的事件 — events/list 请求。</summary>
+    [EnumValue("events/list")] EventsList,
+
+    /// <summary>创建或续订事件 webhook 订阅 — events/subscribe 请求。</summary>
+    [EnumValue("events/subscribe")] EventsSubscribe,
+
+    /// <summary>取消事件订阅 — events/unsubscribe 请求。</summary>
+    [EnumValue("events/unsubscribe")] EventsUnsubscribe
 }

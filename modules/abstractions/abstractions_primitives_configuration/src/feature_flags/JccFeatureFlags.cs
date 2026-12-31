@@ -420,6 +420,33 @@ public static class JccFeatureFlags {
     /// <summary>MCP add --web 地址校验子开关（挂在 McpAddWeb 下；校验地址为 http/https 且不与 stdio 同用）。</summary>
     public static bool McpAddWebCheckEnabled => IsEnabled(JccFeatureFlag.McpAddWebCheck);
 
+    /// <summary>MCP 长时任务总开关（默认关闭；开启后握手声明 tasks 能力并在 tools/call 返回任务时轮询 tasks/get → tasks/result）。</summary>
+    public static bool McpTasksEnabled => IsEnabled(JccFeatureFlag.McpTasks);
+
+    /// <summary>MCP 长时任务-能力声明子开关（挂在 McpTasks 下；关闭时 initialize 不声明 tasks 能力）。</summary>
+    public static bool McpTasksCapabilityEnabled => IsEnabled(JccFeatureFlag.McpTasksCapability);
+
+    /// <summary>MCP 长时任务-跟随轮询子开关（挂在 McpTasks 下；关闭时任务型 tools/call 结果按普通结果反序列化）。</summary>
+    public static bool McpTasksFollowEnabled => IsEnabled(JccFeatureFlag.McpTasksFollow);
+
+    /// <summary>MCP 服务器技能总开关（默认关闭；开启后 /skills 列出 MCP 服务器发布的技能，名称 server:skill）。</summary>
+    public static bool McpServerSkillsEnabled => IsEnabled(JccFeatureFlag.McpServerSkills);
+
+    /// <summary>MCP 服务器技能-读取子开关（挂在 McpServerSkills 下；关闭时只展示名称与描述，不读取 SKILL.md）。</summary>
+    public static bool McpServerSkillsReadEnabled => IsEnabled(JccFeatureFlag.McpServerSkillsRead);
+
+    /// <summary>MCP 工具调用认证提示总开关（默认关闭；开启后 tools/call 返回认证挑战时给出登录提示）。</summary>
+    public static bool McpSignInPromptEnabled => IsEnabled(JccFeatureFlag.McpSignInPrompt);
+
+    /// <summary>MCP 工具调用认证提示-文案子开关（挂在 McpSignInPrompt 下；关闭时认证挑战按普通错误结果返回）。</summary>
+    public static bool McpSignInPromptHintEnabled => IsEnabled(JccFeatureFlag.McpSignInPromptHint);
+
+    /// <summary>MCP 事件订阅总开关（默认关闭；开启后 /mcp events 可列事件与订阅 webhook）。</summary>
+    public static bool McpEventsEnabled => IsEnabled(JccFeatureFlag.McpEvents);
+
+    /// <summary>MCP 事件订阅-订阅子开关（挂在 McpEvents 下；关闭时只能列事件定义不能发起订阅）。</summary>
+    public static bool McpEventsSubscribeEnabled => IsEnabled(JccFeatureFlag.McpEventsSubscribe);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

@@ -175,7 +175,7 @@
 | `/hooks` | 管理 Hook 配置 | action=list\|add\|remove\|test, args | — | — | — |
 | `/install` | 让 AI 执行安装任务 | package* | — | — | — |
 | `/install-github-app` | 设置 JoinCode GitHub Actions 工作流 | — | — | — | — |
-| `/mcp` | 管理 MCP 服务器 | action=list\|status\|add\|enable\|disable\|reconnect\|remove, args | — | — | — |
+| `/mcp` | 管理 MCP 服务器 | action=list\|status\|add\|enable\|disable\|reconnect\|remove\|events, args | — | — | — |
 | `/plugin` | 管理插件 | action=list\|install\|enable\|disable\|uninstall\|validate, name | plugins, marketplace | — | — |
 | `/skills` | 查看可用技能（内置 / 用户技能与自定义命令） | action=list\|info, skill-name | — | — | — |
 | `/tools` | 显示可用工具列表（/tools <关键词> 过滤） | — | — | 是 | — |

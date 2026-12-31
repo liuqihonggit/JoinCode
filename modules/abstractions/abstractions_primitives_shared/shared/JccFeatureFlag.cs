@@ -416,4 +416,31 @@ public enum JccFeatureFlag {
 
     /// <summary>MCP add --web 地址校验子开关（<c>JCC_MCP_ADD_WEB_CHECK</c>，默认启用；挂在 McpAddWeb 下，校验地址为 http/https 且不与 stdio 同用）。</summary>
     McpAddWebCheck,
+
+    /// <summary>MCP 长时任务总开关（<c>JCC_MCP_TASKS</c>，默认关闭；开启后握手声明 tasks 能力并在 tools/call 返回任务时轮询 tasks/get → tasks/result，对齐 Claude Code MCP tasks）。</summary>
+    McpTasks,
+
+    /// <summary>MCP 长时任务-能力声明子开关（<c>JCC_MCP_TASKS_CAPABILITY</c>，默认启用；挂在 McpTasks 下，关闭时 initialize 不声明 tasks 能力）。</summary>
+    McpTasksCapability,
+
+    /// <summary>MCP 长时任务-跟随轮询子开关（<c>JCC_MCP_TASKS_FOLLOW</c>，默认启用；挂在 McpTasks 下，关闭时任务型 tools/call 结果按普通结果反序列化）。</summary>
+    McpTasksFollow,
+
+    /// <summary>MCP 服务器技能总开关（<c>JCC_MCP_SERVER_SKILLS</c>，默认关闭；开启后 /skills 列出 MCP 服务器经 skills/list 发布的技能，名称 server:skill，对齐 Claude Code 2.1.332）。</summary>
+    McpServerSkills,
+
+    /// <summary>MCP 服务器技能-读取子开关（<c>JCC_MCP_SERVER_SKILLS_READ</c>，默认启用；挂在 McpServerSkills 下，关闭时只按 skills/list 展示名称与描述，不读取 SKILL.md）。</summary>
+    McpServerSkillsRead,
+
+    /// <summary>MCP 工具调用认证提示总开关（<c>JCC_MCP_SIGN_IN_PROMPT</c>，默认关闭；开启后 tools/call 返回认证挑战时给出可操作的登录提示，对齐 Claude Code 2.1.349）。</summary>
+    McpSignInPrompt,
+
+    /// <summary>MCP 工具调用认证提示-文案子开关（<c>JCC_MCP_SIGN_IN_PROMPT_HINT</c>，默认启用；挂在 McpSignInPrompt 下，关闭时认证挑战按普通错误结果返回）。</summary>
+    McpSignInPromptHint,
+
+    /// <summary>MCP 事件订阅总开关（<c>JCC_MCP_EVENTS</c>，默认关闭；开启后 /mcp events 可列事件与订阅 webhook，MCP Events 扩展 SEP-3415，对齐 Claude Code 2.1.349）。</summary>
+    McpEvents,
+
+    /// <summary>MCP 事件订阅-订阅子开关（<c>JCC_MCP_EVENTS_SUBSCRIBE</c>，默认启用；挂在 McpEvents 下，关闭时 /mcp events 只能列事件定义不能发起订阅）。</summary>
+    McpEventsSubscribe,
 }

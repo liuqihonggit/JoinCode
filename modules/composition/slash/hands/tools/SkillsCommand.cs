@@ -484,6 +484,7 @@ public sealed class SkillsCommand : IChatCommand {
         WriteGroup("内置技能", all, pageItems, s => s.Badge == "内置");
         WriteGroup("用户技能", all, pageItems, s => s.Badge == "用户");
         WriteGroup("自定义命令", all, pageItems, s => s.Badge == "自定义命令");
+        WriteGroup("MCP 技能", all, pageItems, s => s.Badge == "MCP");
     }
 
     private static void WriteGroup(string title, IReadOnlyList<SkillEntry> all, IReadOnlyList<SkillEntry> pageItems, Func<SkillEntry, bool> predicate) {
@@ -688,7 +689,69 @@ public sealed class SkillsCommand : IChatCommand {
             entries.Add(new SkillEntry(command.FullName, command.Description, "自定义命令", command.SourcePath, null, command));
         }
 
+        await CollectMcpServerSkillsAsync(context, entries, issues, seen).ConfigureAwait(false);
         return (entries, issues);
+    }
+
+    private static async Task CollectMcpServerSkillsAsync(
+        ChatCommandContext context,
+        List<SkillEntry> entries,
+        List<JoinCode.Abstractions.Models.Skill.SkillLoadIssue> issues,
+        HashSet<string> seen) {
+        if (!JccFeatureFlags.McpServerSkillsEnabled) return;
+        if (ResolveMcpRegistry(context) is not { } registry) return;
+        try {
+            var clients = await registry.GetAllRemoteClientsAsync(context.CancellationToken).ConfigureAwait(false);
+            foreach (var (clientId, client) in clients.OrderBy(pair => pair.Key.Value, StringComparer.OrdinalIgnoreCase)) {
+                if (client is IMcpServerSkillClient skillClient) {
+                    await CollectServerSkillsAsync(clientId.Value, skillClient, context, entries, issues, seen).ConfigureAwait(false);
+                }
+            }
+        } catch (Exception ex) {
+            Diag.WriteLine($"[MCP-SKILLS] 读取 MCP 客户端列表失败: {ex.Message}");
+        }
+    }
+
+    private static async Task CollectServerSkillsAsync(
+        string serverName,
+        IMcpServerSkillClient skillClient,
+        ChatCommandContext context,
+        List<SkillEntry> entries,
+        List<JoinCode.Abstractions.Models.Skill.SkillLoadIssue> issues,
+        HashSet<string> seen) {
+        try {
+            var listed = await skillClient.ListServerSkillsAsync(context.CancellationToken).ConfigureAwait(false);
+            if (!listed.Success) return;
+            foreach (var info in listed.GetData().OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)) {
+                var qualified = McpServerSkills.Qualify(serverName, info.Name);
+                if (!seen.Add(qualified)) continue;
+                var definition = await LoadServerSkillDefinitionAsync(serverName, skillClient, info, context, issues).ConfigureAwait(false);
+                entries.Add(new SkillEntry(qualified, info.Description, "MCP", info.Locator, definition, null));
+            }
+        } catch (Exception ex) {
+            Diag.WriteLine($"[MCP-SKILLS] 读取服务器 {serverName} 技能失败: {ex.Message}");
+        }
+    }
+
+    private static async Task<JoinCode.Abstractions.Models.Skill.SkillDefinition?> LoadServerSkillDefinitionAsync(
+        string serverName,
+        IMcpServerSkillClient skillClient,
+        McpServerSkillInfo info,
+        ChatCommandContext context,
+        List<JoinCode.Abstractions.Models.Skill.SkillLoadIssue> issues) {
+        if (!JccFeatureFlags.McpServerSkillsReadEnabled) return null;
+        var loaded = await skillClient.LoadServerSkillAsync(serverName, info, context.CancellationToken).ConfigureAwait(false);
+        if (loaded.Success) return loaded.GetData();
+        issues.Add(new JoinCode.Abstractions.Models.Skill.SkillLoadIssue {
+            FilePath = info.Locator,
+            Errors = [loaded.ErrorMessage ?? "SKILL.md 读取或校验失败"]
+        });
+        return null;
+    }
+
+    private static IMcpToolRegistry? ResolveMcpRegistry(ChatCommandContext context) {
+        if (context.TryGetCommandServices()?.ToolRegistry is IMcpToolRegistry mcpRegistry) return mcpRegistry;
+        return ChatCommandBase.GetOptionalService<IMcpToolRegistry>(context, typeof(IMcpToolRegistry));
     }
 
     private static List<CustomCommand> GetCustomCommands(ChatCommandContext context) {
@@ -759,6 +822,7 @@ public sealed class SkillsCommand : IChatCommand {
         /// <summary>来源展示文案 — 内置技能 / 用户技能(路径) / 自定义命令。</summary>
         public string SourceLabel() {
             if (Badge == "内置") return "内置技能";
+            if (Badge == "MCP") return string.IsNullOrEmpty(SourcePath) ? "MCP 服务器技能" : $"MCP 服务器技能 ({SourcePath})";
             if (!string.IsNullOrEmpty(SourcePath)) return $"{Badge}技能 ({SourcePath})";
             return Badge;
         }

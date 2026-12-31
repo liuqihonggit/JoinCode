@@ -30,8 +30,8 @@ public sealed class BashDefenseContext {
     /// <summary>已确认的命令字符串（二次确认场景，null 表示未确认）</summary>
     public string? ConfirmedCommand { get; init; }
 
-    /// <summary>argv hash（防意图反推，由解析结果计算得出，调用方传入）</summary>
-    public string? ArgvHash { get; init; }
+    /// <summary>argv hash（防意图反推，由解析结果计算得出，调用方传入；null/空码表示未提供）</summary>
+    public ArgvHash? ArgvHash { get; init; }
 
     /// <summary>解析结果（StrictParse 步骤填充，null 表示未解析）</summary>
     public ShellCommand? ParsedCommand { get; set; }

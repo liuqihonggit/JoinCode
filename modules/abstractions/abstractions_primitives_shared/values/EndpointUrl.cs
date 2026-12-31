@@ -63,22 +63,12 @@ public readonly record struct EndpointUrl : IComparable<EndpointUrl> {
 /// <summary>
 /// EndpointUrl 的 JSON 转换器 — 线上格式保持裸字符串，null 反序列化为空地址，非法格式或非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class EndpointUrlJsonConverter : JsonConverter<EndpointUrl> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空地址。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 EndpointUrl。</summary>
-    public override EndpointUrl Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => EndpointUrl.Empty,
-        JsonTokenType.String => ReadString(reader.GetString()),
-        _ => throw new JsonException($"EndpointUrl 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 EndpointUrl 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, EndpointUrl value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.ToString());
-
-    private static EndpointUrl ReadString(string? text) =>
+public sealed class EndpointUrlJsonConverter : StringValueJsonConverter<EndpointUrl> {
+    /// <inheritdoc/>
+    protected override EndpointUrl Parse(string? text) =>
         EndpointUrl.TryParse(text, out var url) ? url
             : throw new JsonException($"EndpointUrl 需要 http/https/ws/wss 绝对地址，实际为 \"{text}\"");
+
+    /// <inheritdoc/>
+    protected override string Format(EndpointUrl value) => value.ToString();
 }

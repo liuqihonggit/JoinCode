@@ -90,24 +90,16 @@ public readonly record struct PortNumber : IComparable<PortNumber> {
 /// <summary>
 /// PortNumber 的 JSON 转换器 — 线上格式保持裸数字（1–65535），null 反序列化为未设置端口，0/负值/越界/非数字 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class PortNumberJsonConverter : JsonConverter<PortNumber> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为未设置端口。</summary>
-    public override bool HandleNull => true;
+public sealed class PortNumberJsonConverter : IntegerValueJsonConverter<PortNumber> {
+    /// <inheritdoc/>
+    protected override long MinValue => PortNumber.MinValue;
 
-    /// <summary>读取 JSON 数字为 PortNumber。</summary>
-    public override PortNumber Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => PortNumber.Empty,
-        JsonTokenType.Number => ReadNumber(reader),
-        _ => throw new JsonException($"PortNumber 需要数字，实际为 {reader.TokenType}")
-    };
+    /// <inheritdoc/>
+    protected override long MaxValue => PortNumber.MaxValue;
 
-    /// <summary>把 PortNumber 写为 JSON 数字（端口号）。</summary>
-    public override void Write(Utf8JsonWriter writer, PortNumber value, JsonSerializerOptions options) =>
-        writer.WriteNumberValue(value.Value);
+    /// <inheritdoc/>
+    protected override PortNumber FromRaw(long raw) => PortNumber.From((int)raw);
 
-    private static PortNumber ReadNumber(Utf8JsonReader reader) {
-        if (!reader.TryGetInt32(out var port) || !PortNumber.TryParse(port, out var result))
-            throw new JsonException($"PortNumber 需要 {PortNumber.MinValue}-{PortNumber.MaxValue} 之间的端口，实际 token 为 {reader.TokenType}");
-        return result;
-    }
+    /// <inheritdoc/>
+    protected override long ToRaw(PortNumber value) => value.Value;
 }

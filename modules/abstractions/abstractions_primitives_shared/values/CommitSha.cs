@@ -70,22 +70,12 @@ public readonly record struct CommitSha : IComparable<CommitSha> {
 /// <summary>
 /// CommitSha 的 JSON 转换器 — 线上格式保持裸字符串，null 反序列化为空摘要，格式非法或非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class CommitShaJsonConverter : JsonConverter<CommitSha> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空摘要。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 CommitSha。</summary>
-    public override CommitSha Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => CommitSha.Empty,
-        JsonTokenType.String => ReadString(reader.GetString()),
-        _ => throw new JsonException($"CommitSha 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 CommitSha 写为 JSON 字符串（小写 hex）。</summary>
-    public override void Write(Utf8JsonWriter writer, CommitSha value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
-
-    private static CommitSha ReadString(string? text) =>
+public sealed class CommitShaJsonConverter : StringValueJsonConverter<CommitSha> {
+    /// <inheritdoc/>
+    protected override CommitSha Parse(string? text) =>
         CommitSha.TryParse(text, out var sha) ? sha
             : throw new JsonException($"CommitSha 需要 {CommitSha.MinLength}-{CommitSha.MaxLength} 位十六进制字符串，实际为 \"{text}\"");
+
+    /// <inheritdoc/>
+    protected override string Format(CommitSha value) => value.Value;
 }

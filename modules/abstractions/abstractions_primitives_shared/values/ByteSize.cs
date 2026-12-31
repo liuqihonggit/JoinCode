@@ -71,24 +71,16 @@ public readonly record struct ByteSize : IComparable<ByteSize> {
 /// <summary>
 /// ByteSize 的 JSON 转换器 — 线上格式保持裸数字（字节数），null 反序列化为零字节，负值或非数字 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class ByteSizeJsonConverter : JsonConverter<ByteSize> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为零字节。</summary>
-    public override bool HandleNull => true;
+public sealed class ByteSizeJsonConverter : IntegerValueJsonConverter<ByteSize> {
+    /// <inheritdoc/>
+    protected override long MinValue => 0;
 
-    /// <summary>读取 JSON 数字为 ByteSize。</summary>
-    public override ByteSize Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => ByteSize.Zero,
-        JsonTokenType.Number => ReadNumber(reader),
-        _ => throw new JsonException($"ByteSize 需要数字，实际为 {reader.TokenType}")
-    };
+    /// <inheritdoc/>
+    protected override long MaxValue => long.MaxValue;
 
-    /// <summary>把 ByteSize 写为 JSON 数字（字节数）。</summary>
-    public override void Write(Utf8JsonWriter writer, ByteSize value, JsonSerializerOptions options) =>
-        writer.WriteNumberValue(value.Value);
+    /// <inheritdoc/>
+    protected override ByteSize FromRaw(long raw) => ByteSize.FromBytes(raw);
 
-    private static ByteSize ReadNumber(Utf8JsonReader reader) {
-        if (!reader.TryGetInt64(out var bytes) || bytes < 0)
-            throw new JsonException($"ByteSize 需要非负字节数，实际 token 为 {reader.TokenType}");
-        return ByteSize.FromBytes(bytes);
-    }
+    /// <inheritdoc/>
+    protected override long ToRaw(ByteSize value) => value.Value;
 }

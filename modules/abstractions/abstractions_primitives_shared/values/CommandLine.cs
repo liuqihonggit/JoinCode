@@ -60,22 +60,12 @@ public readonly record struct CommandLine : IComparable<CommandLine> {
 /// <summary>
 /// CommandLine 的 JSON 转换器 — 线上格式保持裸字符串，null 反序列化为空命令，空串/超长/非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class CommandLineJsonConverter : JsonConverter<CommandLine> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空命令。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 CommandLine。</summary>
-    public override CommandLine Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => CommandLine.Empty,
-        JsonTokenType.String => ReadString(reader.GetString()),
-        _ => throw new JsonException($"CommandLine 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 CommandLine 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, CommandLine value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
-
-    private static CommandLine ReadString(string? text) =>
+public sealed class CommandLineJsonConverter : StringValueJsonConverter<CommandLine> {
+    /// <inheritdoc/>
+    protected override CommandLine Parse(string? text) =>
         CommandLine.TryParse(text, out var command) ? command
             : throw new JsonException($"CommandLine 需要非空且不超过 {CommandLine.MaxChars} 字符的命令文本");
+
+    /// <inheritdoc/>
+    protected override string Format(CommandLine value) => value.Value;
 }

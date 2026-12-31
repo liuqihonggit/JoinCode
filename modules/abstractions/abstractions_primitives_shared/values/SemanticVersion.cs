@@ -190,22 +190,12 @@ public readonly record struct SemanticVersion : IComparable<SemanticVersion> {
 /// <summary>
 /// SemanticVersion 的 JSON 转换器 — 线上格式保持裸字符串，null 反序列化为空版本，格式非法或非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class SemanticVersionJsonConverter : JsonConverter<SemanticVersion> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空版本。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 SemanticVersion。</summary>
-    public override SemanticVersion Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => SemanticVersion.Empty,
-        JsonTokenType.String => ReadString(reader.GetString()),
-        _ => throw new JsonException($"SemanticVersion 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 SemanticVersion 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, SemanticVersion value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
-
-    private static SemanticVersion ReadString(string? text) =>
+public sealed class SemanticVersionJsonConverter : StringValueJsonConverter<SemanticVersion> {
+    /// <inheritdoc/>
+    protected override SemanticVersion Parse(string? text) =>
         SemanticVersion.TryParse(text, out var version) ? version
             : throw new JsonException($"SemanticVersion 需要语义化版本号，实际为 \"{text}\"");
+
+    /// <inheritdoc/>
+    protected override string Format(SemanticVersion value) => value.Value;
 }

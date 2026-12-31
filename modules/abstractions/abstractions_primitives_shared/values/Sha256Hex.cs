@@ -65,22 +65,12 @@ public readonly record struct Sha256Hex : IComparable<Sha256Hex> {
 /// <summary>
 /// Sha256Hex 的 JSON 转换器 — 线上格式保持裸字符串，null 反序列化为空摘要，格式非法或非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class Sha256HexJsonConverter : JsonConverter<Sha256Hex> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空摘要。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 Sha256Hex。</summary>
-    public override Sha256Hex Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => Sha256Hex.Empty,
-        JsonTokenType.String => ReadString(reader.GetString()),
-        _ => throw new JsonException($"Sha256Hex 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 Sha256Hex 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, Sha256Hex value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
-
-    private static Sha256Hex ReadString(string? text) =>
+public sealed class Sha256HexJsonConverter : StringValueJsonConverter<Sha256Hex> {
+    /// <inheritdoc/>
+    protected override Sha256Hex Parse(string? text) =>
         Sha256Hex.TryParse(text, out var hash) ? hash
             : throw new JsonException($"Sha256Hex 需要 64 位十六进制字符串，实际为 \"{text}\"");
+
+    /// <inheritdoc/>
+    protected override string Format(Sha256Hex value) => value.Value;
 }

@@ -88,22 +88,12 @@ public readonly record struct FileExtension : IComparable<FileExtension> {
 /// <summary>
 /// FileExtension 的 JSON 转换器 — 线上格式保持裸字符串，null 反序列化为空扩展名，非法格式或非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class FileExtensionJsonConverter : JsonConverter<FileExtension> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空扩展名。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 FileExtension。</summary>
-    public override FileExtension Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => FileExtension.Empty,
-        JsonTokenType.String => ReadString(reader.GetString()),
-        _ => throw new JsonException($"FileExtension 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 FileExtension 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, FileExtension value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
-
-    private static FileExtension ReadString(string? text) =>
+public sealed class FileExtensionJsonConverter : StringValueJsonConverter<FileExtension> {
+    /// <inheritdoc/>
+    protected override FileExtension Parse(string? text) =>
         FileExtension.TryParse(text, out var extension) ? extension
             : throw new JsonException($"FileExtension 需要不含点号的扩展名，实际为 \"{text}\"");
+
+    /// <inheritdoc/>
+    protected override string Format(FileExtension value) => value.Value;
 }

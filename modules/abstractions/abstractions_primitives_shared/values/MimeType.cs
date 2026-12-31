@@ -123,24 +123,14 @@ public readonly record struct MimeType : IComparable<MimeType> {
 /// <summary>
 /// MimeType 的 JSON 转换器 — 线上格式保持裸字符串，null 反序列化为空类型，非法格式或非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class MimeTypeJsonConverter : JsonConverter<MimeType> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空类型。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 MimeType。</summary>
-    public override MimeType Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => MimeType.Empty,
-        JsonTokenType.String => ReadString(reader.GetString()),
-        _ => throw new JsonException($"MimeType 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 MimeType 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, MimeType value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
-
-    private static MimeType ReadString(string? text) =>
+public sealed class MimeTypeJsonConverter : StringValueJsonConverter<MimeType> {
+    /// <inheritdoc/>
+    protected override MimeType Parse(string? text) =>
         MimeType.TryParse(text, out var mime) ? mime
             : throw new JsonException($"MimeType 需要 type/subtype 形式，实际为 \"{text}\"");
+
+    /// <inheritdoc/>
+    protected override string Format(MimeType value) => value.Value;
 }
 
 /// <summary>

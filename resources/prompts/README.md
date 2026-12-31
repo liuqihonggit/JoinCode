@@ -11,7 +11,7 @@
 |---|---|---|---|---|---|
 | `clarify_intent` | dtot | plan | - | - | [dtot/clarify_intent.yml](dtot/clarify_intent.yml) |
 | `acceptance_first` | section | rules | - | - | [sections/rules/acceptance_first.yml](sections/rules/acceptance_first.yml) |
-| `acquisition_loop` | section | rules | - | 12 kw | [sections/rules/acquisition_loop.yml](sections/rules/acquisition_loop.yml) |
+| `acquisition_loop` | section | rules | - | 13 kw | [sections/rules/acquisition_loop.yml](sections/rules/acquisition_loop.yml) |
 | `actions` | section | workflow | - | - | [sections/workflow/actions.yml](sections/workflow/actions.yml) |
 | `additional_workdirs` | section | system | - | - | [sections/system/additional_workdirs.yml](sections/system/additional_workdirs.yml) |
 | `advisor_tool` | section | tools | - | - | [sections/tools/advisor_tool.yml](sections/tools/advisor_tool.yml) |

@@ -141,6 +141,14 @@ public class UserPromptKeywordAnalyzerTests {
     }
 
     [Fact]
+    public void AnalyzeInput_ReactKeyword_ReturnsAcquisitionLoop() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("像 ReAct 一样循环获取反馈");
+
+        result.Type.Should().Be(UserPromptKeywordType.AcquisitionLoop);
+        result.MatchedKeyword.Should().Be("ReAct");
+    }
+
+    [Fact]
     public void AnalyzeInput_MultiViewModeling_ReturnsAcquisitionLoop() {
         var result = UserPromptKeywordAnalyzer.AnalyzeInput("用多视图建模出图，比例要一致");
 

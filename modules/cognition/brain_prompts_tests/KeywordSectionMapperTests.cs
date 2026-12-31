@@ -88,9 +88,11 @@ public class KeywordSectionMapperTests {
 
         content.Should().NotBeNullOrEmpty();
         content.Should().Contain("获取循环");
-        content.Should().Contain("获取感知尺寸");
+        content.Should().Contain("ReAct");
+        content.Should().Contain("不是固定步骤清单");
+        content.Should().Contain("自己泛化");
+        content.Should().Contain("多视图建模出图");
         content.Should().Contain("网格化测量");
-        content.Should().Contain("连续 3 轮无改善");
     }
 
     [Fact]

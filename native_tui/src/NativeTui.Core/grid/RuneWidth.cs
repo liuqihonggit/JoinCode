@@ -150,12 +150,36 @@ public static class RuneWidth
     public static int OfText(ReadOnlySpan<char> text)
     {
         var width = 0;
-        foreach (var rune in text.EnumerateRunes())
+        var index = 0;
+        while (index < text.Length)
         {
+            var ch = text[index];
+            if (ch < 0x80)
+            {
+                width += ch >= 0x20 || ch == '\0' ? 1 : 0;
+                index++;
+                continue;
+            }
+
+            var rune = DecodeRune(text, index, out var consumed);
             width += Of(rune);
+            index += consumed;
         }
 
         return width;
+    }
+
+    /// <summary>从指定位置解码一个 rune（非法 UTF-16 回退 U+FFFD 并前进 1 字符 — 对齐 EnumerateRunes 语义）。</summary>
+    public static Rune DecodeRune(ReadOnlySpan<char> text, int index, out int consumed)
+    {
+        var status = Rune.DecodeFromUtf16(text[index..], out var rune, out consumed);
+        if (status == OperationStatus.Done)
+        {
+            return rune;
+        }
+
+        consumed = 1;
+        return Rune.ReplacementChar;
     }
 
     /// <summary>grapheme cluster 整块终端显示宽度（基准 stringWidth.ts grapheme 语义 — DSG044 L1）：

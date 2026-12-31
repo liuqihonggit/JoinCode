@@ -75,42 +75,65 @@ public static class TranscriptLines
             return [line];
         }
 
-        var runes = line.EnumerateRunes().ToList();
         var result = new List<string>();
         var start = 0;
-        while (start < runes.Count)
+        while (start < line.Length)
         {
             var used = 0;
             var cursor = start;
             var lastBreak = -1;
-            while (cursor < runes.Count)
+            var previousWasWordChar = false;
+            while (cursor < line.Length)
             {
-                var runeWidth = RuneWidth.Of(runes[cursor]);
+                var ch = line[cursor];
+                var charLength = 1;
+                int runeWidth;
+                bool isWordChar;
+                if (ch < 0x80)
+                {
+                    runeWidth = ch >= 0x20 || ch == '\0' ? 1 : 0;
+                    isWordChar = IsAsciiWordChar(ch);
+                }
+                else
+                {
+                    var rune = RuneWidth.DecodeRune(line.AsSpan(), cursor, out charLength);
+                    runeWidth = RuneWidth.Of(rune);
+                    isWordChar = IsWordChar(rune);
+                }
+
+                if (cursor > start && !(previousWasWordChar && isWordChar))
+                {
+                    lastBreak = cursor;
+                }
+
                 if (used + runeWidth > width)
                 {
                     break;
                 }
 
                 used += runeWidth;
-                if (cursor + 1 < runes.Count && IsBreakBoundary(runes[cursor], runes[cursor + 1]))
-                {
-                    lastBreak = cursor + 1;
-                }
-
-                cursor++;
+                previousWasWordChar = isWordChar;
+                cursor += charLength;
             }
 
-            if (cursor >= runes.Count)
+            if (cursor >= line.Length)
             {
-                result.Add(Slice(runes, start, runes.Count).TrimEnd());
+                result.Add(line[start..].TrimEnd());
                 break;
             }
 
             // 优先在分词边界断（英文单词不被腰斩）；整段无边界（超长 token）才硬断
             var end = lastBreak > start ? lastBreak : cursor;
-            result.Add(Slice(runes, start, end).TrimEnd());
+            if (end <= start)
+            {
+                // 首 rune 宽于可用列宽：至少推进一个 rune，避免原地打转
+                RuneWidth.DecodeRune(line.AsSpan(), start, out var firstLength);
+                end = start + firstLength;
+            }
+
+            result.Add(line[start..end].TrimEnd());
             start = end;
-            while (start < runes.Count && runes[start].Value == ' ')
+            while (start < line.Length && line[start] == ' ')
             {
                 start++;
             }
@@ -123,24 +146,13 @@ public static class TranscriptLines
     private static string ExpandTabs(string line) =>
         line.IndexOf('\t') < 0 ? line : line.Replace("\t", "    ", StringComparison.Ordinal);
 
-    /// <summary>是否允许在 next 之前断行 — 只要两侧不都是 ASCII 字母数字（同一个英文单词）就可以断；
-    /// CJK/空白/标点天然是断点（中文没有空格分词）。</summary>
-    private static bool IsBreakBoundary(Rune current, Rune next) =>
-        !(IsWordChar(current) && IsWordChar(next));
+    /// <summary>ASCII 字符是否词内字符（字母/数字/下划线/连字符）。</summary>
+    private static bool IsAsciiWordChar(char c) =>
+        char.IsAsciiLetterOrDigit(c) || c is '_' or '-';
 
+    /// <summary>rune 是否词内字符（仅 ASCII 字母数字与 _ - 视为词内，CJK/空白/标点天然是断点）。</summary>
     private static bool IsWordChar(Rune rune) =>
-        rune.Value < 128 && (char.IsLetterOrDigit((char)rune.Value) || rune.Value is '_' or '-');
-
-    private static string Slice(List<Rune> runes, int start, int end)
-    {
-        var builder = new StringBuilder(end - start);
-        for (var i = start; i < end; i++)
-        {
-            builder.Append(runes[i].ToString());
-        }
-
-        return builder.ToString();
-    }
+        rune.Value < 128 && IsAsciiWordChar((char)rune.Value);
 
     /// <summary>带前缀的文本行（\n 分行 — 首行带前缀，续行原样）。</summary>
     private static IEnumerable<string> PrefixedLines(string prefix, string text)

@@ -4,14 +4,5 @@ namespace NativeTui.Core.Grid;
 public static class StringWidth
 {
     /// <summary>求字符串占用的终端列数。</summary>
-    public static int Of(string text)
-    {
-        var width = 0;
-        foreach (var rune in text.EnumerateRunes())
-        {
-            width += RuneWidth.Of(rune);
-        }
-
-        return width;
-    }
+    public static int Of(string text) => RuneWidth.OfText(text.AsSpan());
 }

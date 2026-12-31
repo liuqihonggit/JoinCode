@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 10 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill）。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 11 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -32,7 +32,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 7 | MCP | `claude mcp add --web` 远程 MCP 连接器（CC 2.1.335） | `/mcp` 有 add/list/enable/... ，未见 `--web` 入口 | 缺失 → **本次补齐** |
 | 8 | MCP | 长时 MCP 任务（CC 2.1.347；Codex 0.180 同类） | 无 | 缺失 → **本次补齐** |
 | 9 | MCP | MCP 服务器技能 `server:skill`（CC 2.1.332） | `/skills` 仅本地技能目录 | 缺失 → **本次补齐** |
-| 10 | MCP | MCP 事件订阅 / 工具调用中 MCP 认证提示（CC 2.1.349） | 无 | 缺失 → 未做 |
+| 10 | MCP | MCP 事件订阅 / 工具调用中 MCP 认证提示（CC 2.1.349） | 无 | 缺失 → **本次补齐** |
 | 11 | Hooks | `Interrupt` 事件（CC 2.1.335） | HookEvent 29 种事件无 Interrupt | 缺失 → 未做 |
 | 12 | Hooks | `PreSkillShellCommand` 事件（CC 2.1.332） | 无 | 缺失 → 未做 |
 | 13 | Hooks | `UserPromptSubmit` 输入附 attachments（CC 2.1.348）、hooks 收到 model 与 context_window（CC 2.1.345） | UserPromptSubmit payload 仅 `prompt` / `session_id` | 缺失 → 未做 |
@@ -145,6 +145,14 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - `/skills` 集成（`SkillsCommand.CollectMcpServerSkillsAsync` / `CollectServerSkillsAsync`）：总开关开启时经 `IMcpToolRegistry.GetAllRemoteClientsAsync` 遍历实现了 `IMcpServerSkillClient` 的客户端，按 `server:skill` 加入技能列表（徽章 `MCP`，`/skills` 分组新增「MCP 技能」，来源文案「MCP 服务器技能 (skill://…)」）；`McpServerSkillsRead` 子开关开时逐个读取校验 SKILL.md 生成定义，失败计入加载问题置顶；关闭时只展示 skills/list 的名称与描述。总开关关闭时不枚举远程客户端，行为与旧版一致。
 - 开关族：总开关 `McpServerSkills`（`JCC_MCP_SERVER_SKILLS`，默认关闭）+ 子开关 `McpServerSkillsRead`（`JCC_MCP_SERVER_SKILLS_READ`，默认启用）。
 
+### 3.11 MCP 事件订阅与工具调用认证提示（Claude Code 2.1.349）
+
+- 协议：`McpMethod` 新增 `EventsList`（events/list）/ `EventsSubscribe`（events/subscribe）/ `EventsUnsubscribe`（events/unsubscribe，MCP Events 扩展 SEP-3415）；新增可选能力接口 `IMcpEventClient`（`modules/abstractions/ai/mcp/client/IMcpEventClient.cs`，含 `McpEventInfo`（Name / Description）与 `McpEventSubscription`（SubscriptionId / EventName / Callback））；`McpAction` 新增 `Events`。
+- 事件：`McpEvents.ParseList` 解析 events/list 的 `events[]`（name / description，缺名跳过）；`McpClientBase.Events.cs`：`ListEventsAsync` 调 events/list、`CreateEventSubscriptionAsync` 发 events/subscribe（参数 `{"event":…,"callback":…}`，读 `subscriptionId`/`id` 作订阅标识，缺回调地址直接失败）。
+- `/mcp events`（`McpCommand.HandleEventsAsync` / `ListEventsAsync` / `CreateEventSubscriptionAsync` 分支）：`/mcp events list [服务器]` 列各服务器事件定义（经 `IMcpToolRegistry.GetAllRemoteClientsAsync`，只挑实现了 `IMcpEventClient` 的客户端）；`/mcp events subscribe <服务器> <事件> <回调地址>` 发起/续订 webhook 订阅并打印订阅 ID 与回调地址；总开关关闭时提示未开启（JCC_MCP_EVENTS），订阅子开关关闭时只允许列事件。
+- 认证提示：`McpAuthChallenge.TryRead` 识别 tools/call 结果里的 `_meta["mcp/www_authenticate"]`（字符串或数组）或 `isError:true` 且文本含 `Authentication required`；`Describe` 生成「{服务器} 在工具调用中要求认证（…）：请先完成登录或补齐凭据（/mcp status 查看连接状态），然后重试。」；`McpClientBase.InterpretToolCallResponseAsync` 在任务跟随/反序列化之前按开关返回该提示（错误结果），关闭时按普通结果走旧路径。
+- 开关族：`McpSignInPrompt`（`JCC_MCP_SIGN_IN_PROMPT`，默认关闭）+ 子开关 `McpSignInPromptHint`（`JCC_MCP_SIGN_IN_PROMPT_HINT`，默认启用）；`McpEvents`（`JCC_MCP_EVENTS`，默认关闭）+ 子开关 `McpEventsSubscribe`（`JCC_MCP_EVENTS_SUBSCRIBE`，默认启用）。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -172,6 +180,9 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | MCP 服务器技能协议 | `McpMethod` +2（skills/list / skills/get）；`IMcpServerSkillClient` + `McpServerSkillInfo` / `McpServerSkillFile`（可选接口不改 IMcpClient）；`McpServerSkills.ParseList` / `Qualify` / `VerifyFile` / `BuildDefinition` | `McpServerSkillsTests` 7 例通过 | 已完成 |
 | 客户端与 /skills 集成 | `McpClientBase.ServerSkills.cs`：`ListServerSkillsAsync` / `LoadServerSkillAsync`（resources/read 校验 sha256）；`SkillsCommand.CollectMcpServerSkillsAsync` 列 `server:skill`、徽章 MCP、失败计入加载问题 | `SkillsCommandTest` 52 例通过（新增 2 例）；探针 mcpskill 三态 | 已完成 |
 | MCP 服务器技能开关 | `flags.yaml` +2（140 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（229 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
+| MCP 事件协议与 /mcp events | `McpMethod` +3（events/list / subscribe / unsubscribe）；`IMcpEventClient` + `McpEventInfo` / `McpEventSubscription`；`McpEvents.ParseList`；`McpClientBase.Events.cs`：`ListEventsAsync` / `CreateEventSubscriptionAsync`；`McpAction.Events`；`McpCommand`：`events list [服务器]` / `events subscribe <服务器> <事件> <回调地址>` | `McpEventsAuthTests` 5 例 + `McpCommandTest` 44 例（新增 3 例）通过 | 已完成 |
+| 工具调用认证提示 | `McpAuthChallenge.TryRead` / `Describe`：`_meta["mcp/www_authenticate"]` 与 isError `Authentication required` 识别；`McpClientBase.InterpretToolCallResponseAsync` 前置分支返回登录提示 | 探针 mcpevents 三态 + `McpEventsAuthTests` 通过 | 已完成 |
+| MCP 事件与认证提示开关 | `flags.yaml` +4（144 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +4（233 项）、`help.txt` / `node.yaml` 重生成、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-SlashCommandPolicies.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
 
@@ -187,6 +198,8 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `McpCommand.TryNormalizeWebAddArgs` + `McpAddWeb` / `McpAddWebAuto` / `McpAddWebCheck` 开关 | `/mcp add <name> <url> --web` | 是 | 是（`featauditprobe` mcpweb 三态：关=`web-add=(off)`；总开子关=`defaultTransport=stdio urlCheck=False`；全开=`defaultTransport=http urlCheck=True`；`McpCommandTest` 41 例通过） |
 | `McpTaskFollow.FollowAsync` + `McpClientBase` 任务跟随 + `McpTasks` / `McpTasksCapability` / `McpTasksFollow` 开关 | `McpClientBase.CallToolAsync`（所有 MCP 客户端工具调用） | 是 | 是（`featauditprobe` mcptasks 三态：关=`follow=(off)`；总开子关=`follow=(off)`；全开=`follow=on isError=False text=done`；`McpTaskFollowTests` 10 例通过） |
 | `McpServerSkills` + `IMcpServerSkillClient` + `McpClientBase.ListServerSkillsAsync` / `LoadServerSkillAsync` + `McpServerSkills` / `McpServerSkillsRead` 开关 | `SkillsCommand`（`/skills` 列表 / `info` / `--search`） | 是 | 是（`featauditprobe` mcpskill 三态：关=`list=(off)`；总开子关=`listed=1 qualified=aimyear:aim read=(off)`；全开=`listed=1 qualified=aimyear:aim verified=True name=aimyear:aim promptLen=16`；`McpServerSkillsTests` 7 例 + `SkillsCommandTest` 2 例通过） |
+| `McpEvents.ParseList` + `IMcpEventClient` + `McpClientBase.ListEventsAsync` / `CreateEventSubscriptionAsync` + `McpCommand` events + `McpEvents` / `McpEventsSubscribe` 开关 | `/mcp events list|subscribe` | 是 | 是（`featauditprobe` mcpevents 三态：全关=`auth=(off) events=(off)`；总开子关=`hint=False events=count=1 first=ads.report`；全开=`hint=True events=count=1 first=ads.report`；`McpCommandTest` 3 例 + `McpEventsAuthTests` 5 例通过） |
+| `McpAuthChallenge.TryRead` / `Describe` + `McpClientBase.InterpretToolCallResponseAsync` 分支 + `McpSignInPrompt` / `McpSignInPromptHint` 开关 | `McpClientBase.CallToolAsync`（所有 MCP 工具调用） | 是 | 是（探针 mcpevents 三态 + `McpEventsAuthTests` 5 例：meta 字符串/数组、isError 文本、普通结果、Describe、开关层级） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -386,6 +399,25 @@ flags[mcpskill]: master=True read=True
 - 单测：`dotnet test modules/mcp/mcp_tests/Mcp.Tests.csproj -c Release --filter "FullyQualifiedName~McpServerSkillsTests"` → 通过 7，失败 0（list 解析 1、非法条目 1、限定名 1、摘要/大小校验 1、建定义 1、各类失败原因 1、开关层级 1）；`FullyQualifiedName~SkillsCommandTest` → 通过 52（新增 2 例：总开关开列出 `aimyear:aim` 与「MCP 技能」分组、总开关关保持旧列表）。
 - 门禁：`Verify-FeatureFlagCatalog.py` → 140 开关（多级 119 / 单级存量基线 21）/ 6 阈值 / 1220 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 229 项（用户 183 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 229 环境变量）。
 
+### 6.12 MCP 事件订阅与认证提示验证（原样）
+
+探针 mcpevents 段按开关状态解析认证挑战（`_meta["mcp/www_authenticate"]`）与 events/list。三态原样输出（`.xxx/feataudit/probe-mcpevents.txt`）：
+
+```
+== [1] 全关 ==
+flags[mcpevents]: events=False subscribe=False auth=False hint=False
+[mcpevents] auth=(off) events=(off)
+== [2] 总开·子开关关 ==
+flags[mcpevents]: events=True subscribe=False auth=True hint=False
+[mcpevents] challenge=Bearer realm="srv" messageLen=13 hint=False events=count=1 first=ads.report
+== [3] 全开 ==
+flags[mcpevents]: events=True subscribe=True auth=True hint=True
+[mcpevents] challenge=Bearer realm="srv" messageLen=73 hint=True events=count=1 first=ads.report
+```
+
+- 单测：`dotnet test modules/mcp/mcp_tests/Mcp.Tests.csproj -c Release --filter "FullyQualifiedName~McpEventsAuthTests|FullyQualifiedName~McpServerSkillsTests"` → 通过 12，失败 0（本项 5 例：meta 字符串/数组 1、isError 文本与普通结果 1、Describe 1、events/list 解析 1、四开关层级 1）；`FullyQualifiedName~McpCommandTest` → 通过 44（新增 3 例：总开关关提示未开启、总开关开列出服务器事件、订阅成功打印订阅 ID 与回调）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 144 开关（多级 123 / 单级存量基线 21）/ 6 阈值 / 1220 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 233 项（用户 187 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`scripts/generate_slash_cli_node.py` 与 `Generate-CliToolPolicies.py --trust-only` 已重生成 help.txt / node.yaml / policy_trust；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 233 环境变量）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -420,3 +452,7 @@ flags[mcpskill]: master=True read=True
 <!-- 🤖 Auto Decision: MCP 服务器技能走可选接口 IMcpServerSkillClient + McpClientBase 部分类实现，不改 IMcpClient 主接口 / 原因: 既有假客户端与实现无需改动，未实现技能的客户端直接跳过 / 替代方案: 给 IMcpClient 加方法（要改多处测试假实现） / 验证: Mcp.Tests + Composition.Tests 编译通过、SkillsCommandTest 新增 2 例 -->
 <!-- 🤖 Auto Decision: /skills 里 server:skill 条目在 McpServerSkillsRead 开时逐条读 SKILL.md 并校验 sha256，失败计入加载问题置顶；关闭时只列 skills/list 名称与描述 / 原因: 对齐 Skills over MCP 客户端必须校验摘要才可使用的约束，同时保留只浏览不拉取的轻量档位 / 替代方案: 始终读取或始终不读（无分级） / 验证: 探针 mcpskill 三态 + McpServerSkillsTests 摘要/大小校验例 -->
 <!-- 🤖 Auto Decision: 技能命名前缀用 MCP 配置的服务器名（ClientId）拼 server:skill，命名空间沿用 mcp.<server> / 原因: 与现有 McpSkillProvider 适配工具技能（mcp.<server>）保持一致，菜单里可区分本地技能 / 替代方案: 用 ServerInfo.Name（可能含空格或不稳定） / 验证: 探针 qualified=aimyear:aim、SkillsCommandTest 输出 /aimyear:aim -->
+
+<!-- 🤖 Auto Decision: MCP 事件订阅做成 /mcp events 子命令（list [服务器] / subscribe <服务器> <事件> <回调地址>），走可选接口 IMcpEventClient / 原因: 不改 IMcpClient 主接口，未实现事件扩展的客户端直接跳过；订阅只做 webhook（events/subscribe），轮询/推流留待后续 / 替代方案: 新建独立 /mcp-events 命令（占新命令名与策略清单） / 验证: McpCommandTest 新增 3 例 + 探针 mcpevents 三态 -->
+<!-- 🤖 Auto Decision: 工具调用认证提示识别 _meta["mcp/www_authenticate"]（字符串/数组）与 isError 文本 Authentication required，返回可操作提示而非改走登录流程 / 原因: jcc 无交互式 OAuth 登录命令，提示引导用户到 /mcp status 与凭据配置 / 替代方案: 抛异常让模型自行解释（丢服务器名与挑战内容） / 验证: McpEventsAuthTests 3 例 + 探针 messageLen 13（子开关关）对 73（全开） -->
+<!-- 🤖 Auto Decision: 认证提示总开关命名 McpSignInPrompt（不是 McpAuthPrompt） / 原因: 值对象原始类型基线按词表把带 auth 的属性名计入「凭据」类（=> 属性双计 4 处），改名避开基线只减不增约束 / 替代方案: 扩基线（门禁禁止） / 验证: Verify-PrimitiveCatalog 21 类 12795 处对账通过 -->

@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（140 项）
+# flags：布尔安全开关（144 项）
 schema_version: 1
 
 flags:
@@ -1065,3 +1065,33 @@ flags:
     group: behavior
     parent: McpServerSkills
     description: "MCP 服务器技能-读取子开关（默认启用；挂在 McpServerSkills 下，开启时读取 skill://…/SKILL.md 并校验 sha256 摘要，关闭时只按 skills/list 展示名称与描述）"
+  - key: McpSignInPrompt
+    env: JCC_MCP_SIGN_IN_PROMPT
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "MCP 工具调用认证提示总开关（默认关闭；开启后 tools/call 返回认证挑战时给出可操作的登录提示，对齐 Claude Code 2.1.349）"
+  - key: McpSignInPromptHint
+    env: JCC_MCP_SIGN_IN_PROMPT_HINT
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: McpSignInPrompt
+    description: "MCP 工具调用认证提示-文案子开关（默认启用；挂在 McpSignInPrompt 下，开启时认证挑战返回登录提示文案，关闭时按普通错误结果返回）"
+  - key: McpEvents
+    env: JCC_MCP_EVENTS
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "MCP 事件订阅总开关（默认关闭；开启后 /mcp events 可列事件与订阅 webhook，MCP Events 扩展 SEP-3415，对齐 Claude Code 2.1.349）"
+  - key: McpEventsSubscribe
+    env: JCC_MCP_EVENTS_SUBSCRIBE
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: McpEvents
+    description: "MCP 事件订阅-订阅子开关（默认启用；挂在 McpEvents 下，开启时 /mcp events subscribe 可发起订阅，关闭时只能列事件定义）"

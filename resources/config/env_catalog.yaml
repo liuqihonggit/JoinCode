@@ -887,6 +887,22 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "MCP 服务器技能-读取子开关（默认启用；挂在 JCC_MCP_SERVER_SKILLS 下，开启时读取 skill://…/SKILL.md 并校验 sha256 摘要，关闭时只按 skills/list 展示名称与描述）。"
+  - name: JCC_MCP_SIGN_IN_PROMPT
+    category: "工具与外围"
+    audience: user
+    description: "MCP 工具调用认证提示总开关（默认关闭；开启后 tools/call 返回认证挑战时给出可操作的登录提示，对齐 Claude Code 2.1.349）。"
+  - name: JCC_MCP_SIGN_IN_PROMPT_HINT
+    category: "工具与外围"
+    audience: user
+    description: "MCP 工具调用认证提示-文案子开关（默认启用；挂在 JCC_MCP_SIGN_IN_PROMPT 下，关闭时认证挑战按普通错误结果返回）。"
+  - name: JCC_MCP_EVENTS
+    category: "工具与外围"
+    audience: user
+    description: "MCP 事件订阅总开关（默认关闭；开启后 /mcp events 可列事件与订阅 webhook，MCP Events 扩展 SEP-3415，对齐 Claude Code 2.1.349）。"
+  - name: JCC_MCP_EVENTS_SUBSCRIBE
+    category: "工具与外围"
+    audience: user
+    description: "MCP 事件订阅-订阅子开关（默认启用；挂在 JCC_MCP_EVENTS 下，关闭时 /mcp events 只能列事件定义不能发起订阅）。"
   - name: JCC_TASKS_OVERVIEW_UNIFIED
     category: "工具与外围"
     audience: user

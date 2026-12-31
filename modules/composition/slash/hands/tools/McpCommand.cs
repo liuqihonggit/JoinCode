@@ -3,8 +3,8 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /mcp 命令 — 管理 MCP 服务器，支持 list/status/add/remove/reconnect/enable/disable 操作
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Mcp, Description = "管理 MCP 服务器", Usage = "/mcp [list|status|add|enable|disable|reconnect|remove] [args]", Category = ChatCommandCategory.Tools, ArgumentHint = "[list|status|add|enable|disable|reconnect|remove]", Examples = ["/mcp list", "/mcp status"], IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "操作: list=列出已配置服务器(默认), status=查看连接状态, add=添加服务器, enable=启用服务器, disable=禁用服务器, reconnect=重连, remove=移除服务器", Enum = new[] { "list", "status", "add", "enable", "disable", "reconnect", "remove" })]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Mcp, Description = "管理 MCP 服务器", Usage = "/mcp [list|status|add|enable|disable|reconnect|remove|events] [args]", Category = ChatCommandCategory.Tools, ArgumentHint = "[list|status|add|enable|disable|reconnect|remove|events]", Examples = ["/mcp list", "/mcp status"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "操作: list=列出已配置服务器(默认), status=查看连接状态, add=添加服务器, enable=启用服务器, disable=禁用服务器, reconnect=重连, remove=移除服务器, events=查看/订阅服务器事件", Enum = new[] { "list", "status", "add", "enable", "disable", "reconnect", "remove", "events" })]
 [ChatCommandArg("args", Type = "string", Description = "操作参数: add <名称> <命令|url> [参数...] [-t stdio|sse|http|websocket] [-s user|project] [-e KEY=VALUE] [--web 远端连接器]；remove <名称> [-s user|project]；其余操作接服务器名")]
 public sealed class McpCommand : ChatCommandBase {
     /// <summary>
@@ -15,9 +15,7 @@ public sealed class McpCommand : ChatCommandBase {
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.GetSplitArgs(context);
         if (args.Length > 0 && ChatCommandBase.IsHelpFlag(args[0])) {
-            TerminalHelper.WriteLine("用法: /mcp [list|status|add|enable|disable|reconnect|remove] [args]");
-            TerminalHelper.WriteLine("可用操作: list, status, add, enable, disable, reconnect, remove");
-            TerminalHelper.WriteLine("示例: /mcp add myserver npx my-mcp-server -t stdio -s user");
+            WriteHelp();
             return ChatCommandResult.Continue();
         }
         var actionStr = args.Length > 0 ? ChatCommandBase.Unquote(args[0]).ToLowerInvariant() : "list";
@@ -63,9 +61,12 @@ public sealed class McpCommand : ChatCommandBase {
             case McpActionEnumConstants.Disable:
             await ToggleServerAsync(context, args, ToggleAction.Off).ConfigureAwait(false);
             break;
+            case McpActionEnumConstants.Events:
+            await HandleEventsAsync(context, args).ConfigureAwait(false);
+            break;
             default:
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知操作: {actionStr}{AnsiStyleEnumConstants.Reset}");
-            TerminalHelper.WriteLine("可用操作: list, status, add, enable, disable, reconnect, remove");
+            TerminalHelper.WriteLine("可用操作: list, status, add, enable, disable, reconnect, remove, events");
             break;
         }
 
@@ -519,5 +520,76 @@ public sealed class McpCommand : ChatCommandBase {
         }
 
         return ChatCommandBase.GetService<IMcpToolRegistry>(context, typeof(IMcpToolRegistry));
+    }
+
+    private static void WriteHelp() {
+        TerminalHelper.WriteLine("用法: /mcp [list|status|add|enable|disable|reconnect|remove|events] [args]");
+        TerminalHelper.WriteLine("可用操作: list, status, add, enable, disable, reconnect, remove, events");
+        TerminalHelper.WriteLine("示例: /mcp add myserver npx my-mcp-server -t stdio -s user");
+        TerminalHelper.WriteLine("事件: /mcp events list [服务器] | /mcp events subscribe <服务器> <事件> <回调地址>");
+    }
+
+    private static async Task HandleEventsAsync(ChatCommandContext context, string[] args) {
+        if (!JccFeatureFlags.McpEventsEnabled) {
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}MCP 事件订阅未开启（设置 JCC_MCP_EVENTS=1 启用）{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+        if (ResolveMcpRegistry(context) is not { } registry) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}MCP 工具注册表不可用{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+        var clients = await registry.GetAllRemoteClientsAsync(context.CancellationToken).ConfigureAwait(false);
+        var sub = args.Length > 1 ? ChatCommandBase.Unquote(args[1]).ToLowerInvariant() : "list";
+        if (sub is CrudActionEnumConstants.List or CrudActionEnumConstants.Ls) {
+            await ListEventsAsync(clients, args, context).ConfigureAwait(false);
+            return;
+        }
+        if (sub.Equals("subscribe", StringComparison.Ordinal)) {
+            await CreateEventSubscriptionAsync(clients, args, context).ConfigureAwait(false);
+            return;
+        }
+        TerminalHelper.WriteLine($"{TerminalColors.Error}未知操作: {sub}。用法: /mcp events [list [服务器]|subscribe <服务器> <事件> <回调地址>]{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private static async Task ListEventsAsync(IReadOnlyDictionary<ClientId, IMcpClient> clients, string[] args, ChatCommandContext context) {
+        var only = args.Length > 2 ? ChatCommandBase.Unquote(args[2]) : null;
+        var found = 0;
+        foreach (var (clientId, client) in clients) {
+            if (only is not null && !clientId.Value.Equals(only, StringComparison.OrdinalIgnoreCase)) continue;
+            if (client is not IMcpEventClient eventClient) continue;
+            var listed = await eventClient.ListEventsAsync(context.CancellationToken).ConfigureAwait(false);
+            if (!listed.Success || listed.GetData().Count == 0) continue;
+            found += listed.GetData().Count;
+            TerminalHelper.WriteLine($"{clientId.Value} ({listed.GetData().Count}):");
+            foreach (var info in listed.GetData())
+                TerminalHelper.WriteLine($"  {info.Name} — {info.Description}");
+        }
+        if (found == 0)
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}没有可用事件（服务器需实现 MCP Events 扩展 events/list）{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private static async Task CreateEventSubscriptionAsync(IReadOnlyDictionary<ClientId, IMcpClient> clients, string[] args, ChatCommandContext context) {
+        if (!JccFeatureFlags.McpEventsSubscribeEnabled) {
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}事件订阅子开关已关闭（JCC_MCP_EVENTS_SUBSCRIBE）{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+        if (args.Length < 5) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}用法: /mcp events subscribe <服务器> <事件> <回调地址>{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+        var serverName = ChatCommandBase.Unquote(args[2]);
+        var eventName = ChatCommandBase.Unquote(args[3]);
+        var callbackTarget = ChatCommandBase.Unquote(args[4]);
+        var match = clients.FirstOrDefault(pair => pair.Key.Value.Equals(serverName, StringComparison.OrdinalIgnoreCase));
+        if (match.Value is not IMcpEventClient eventClient) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未找到支持事件订阅的 MCP 服务器: {serverName}{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+        var result = await eventClient.CreateEventSubscriptionAsync(eventName, callbackTarget, context.CancellationToken).ConfigureAwait(false);
+        if (!result.Success || result.GetData() is not { } subscription) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}订阅失败: {result.ErrorMessage}{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+        TerminalHelper.WriteLine($"已订阅 {serverName} 事件 {subscription.EventName}（订阅 ID: {subscription.SubscriptionId}，回调: {subscription.Callback}）");
     }
 }

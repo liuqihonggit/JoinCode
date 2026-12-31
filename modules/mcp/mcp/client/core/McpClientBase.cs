@@ -5,7 +5,7 @@ namespace McpClient;
 /// MCP 客户端抽象基类 — 封装 MCP 协议握手、请求/通知收发、工具/资源/提示模板调用、Elicitation 处理等通用逻辑。
 /// 派生类实现具体传输层的 ConnectAsync/DisconnectAsync/SendRequestAsync/SendNotificationAsync。
 /// </summary>
-public abstract partial class McpClientBase : IMcpClient, IMcpServerSkillClient {
+public abstract partial class McpClientBase : IMcpClient, IMcpServerSkillClient, IMcpEventClient {
     /// <summary>客户端配置选项。</summary>
     protected readonly McpClientOptions _options;
     /// <summary>日志记录器（可为 null）。</summary>
@@ -349,6 +349,12 @@ public abstract partial class McpClientBase : IMcpClient, IMcpServerSkillClient 
                 ? $"JSON-RPC 错误 (code {response.Error.Code})"
                 : $"{response.Error.Message} (code {response.Error.Code})";
             return CreateErrorToolResult(message);
+        }
+
+        if (JccFeatureFlags.McpSignInPromptEnabled && JccFeatureFlags.McpSignInPromptHintEnabled) {
+            var challenge = McpAuthChallenge.TryRead(response.Result);
+            if (challenge is not null)
+                return CreateErrorToolResult(McpAuthChallenge.Describe(ServerName, challenge));
         }
 
         if (JccFeatureFlags.McpTasksEnabled && JccFeatureFlags.McpTasksFollowEnabled) {

@@ -574,4 +574,67 @@ public sealed class McpCommandTest {
         cmd.Usage.Should().StartWith("/mcp");
         cmd.Aliases.Should().BeEmpty();
     }
+
+    private static Mock<IMcpToolRegistry> EventsRegistry(out Mock<IMcpClient> client, out Mock<IMcpEventClient> events) {
+        var raw = new Mock<IMcpClient>();
+        events = raw.As<IMcpEventClient>();
+        client = raw;
+        return CreateRegistry(clients: new Dictionary<ClientId, IMcpClient> { [ClientId.From("srv1")] = raw.Object });
+    }
+
+    [Fact]
+    public async Task Execute_Events_MasterOff_PrintsSwitchHint() {
+        var previous = Environment.GetEnvironmentVariable("JCC_MCP_EVENTS");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MCP_EVENTS", "0");
+            var registry = EventsRegistry(out _, out _);
+            var (cmd, _, context) = Arrange(arguments: "events list", registry: registry);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("MCP 事件订阅未开启");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MCP_EVENTS", previous);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_EventsList_SwitchOn_ShowsServerEvents() {
+        var previous = Environment.GetEnvironmentVariable("JCC_MCP_EVENTS");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MCP_EVENTS", "1");
+            var registry = EventsRegistry(out _, out var events);
+            events.Setup(e => e.ListEventsAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(OperationResult<IReadOnlyList<McpEventInfo>>.Ok(new List<McpEventInfo> { new("ads.report", "报表生成") }));
+            var (cmd, _, context) = Arrange(arguments: "events list", registry: registry);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("srv1 (1):");
+            output.Should().Contain("ads.report — 报表生成");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MCP_EVENTS", previous);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_EventsSubscribe_SwitchOn_PrintsSubscription() {
+        var previous = Environment.GetEnvironmentVariable("JCC_MCP_EVENTS");
+        var previousSub = Environment.GetEnvironmentVariable("JCC_MCP_EVENTS_SUBSCRIBE");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MCP_EVENTS", "1");
+            Environment.SetEnvironmentVariable("JCC_MCP_EVENTS_SUBSCRIBE", "1");
+            var registry = EventsRegistry(out _, out var events);
+            events.Setup(e => e.CreateEventSubscriptionAsync("ads.report", "https://cb.example/hook", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(OperationResult<McpEventSubscription?>.Ok(new McpEventSubscription("sub-1", "ads.report", "https://cb.example/hook")));
+            var (cmd, _, context) = Arrange(arguments: "events subscribe srv1 ads.report https://cb.example/hook", registry: registry);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("已订阅 srv1 事件 ads.report（订阅 ID: sub-1，回调: https://cb.example/hook）");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MCP_EVENTS", previous);
+            Environment.SetEnvironmentVariable("JCC_MCP_EVENTS_SUBSCRIBE", previousSub);
+        }
+    }
 }

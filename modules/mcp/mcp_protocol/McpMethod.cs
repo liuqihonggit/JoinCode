@@ -96,5 +96,16 @@ public enum McpMethod {
     [EnumValue("skills/list")] SkillsList,
 
     /// <summary>按 URI 取技能条目 — skills/get 请求。</summary>
-    [EnumValue("skills/get")] SkillsGet
+    [EnumValue("skills/get")] SkillsGet,
+
+    // MCP 事件方法（MCP Events 扩展，SEP-3415）
+
+    /// <summary>列出服务器发布的事件 — events/list 请求。</summary>
+    [EnumValue("events/list")] EventsList,
+
+    /// <summary>创建或续订事件 webhook 订阅 — events/subscribe 请求。</summary>
+    [EnumValue("events/subscribe")] EventsSubscribe,
+
+    /// <summary>取消事件订阅 — events/unsubscribe 请求。</summary>
+    [EnumValue("events/unsubscribe")] EventsUnsubscribe
 }

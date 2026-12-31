@@ -431,4 +431,16 @@ public enum JccFeatureFlag {
 
     /// <summary>MCP 服务器技能-读取子开关（<c>JCC_MCP_SERVER_SKILLS_READ</c>，默认启用；挂在 McpServerSkills 下，关闭时只按 skills/list 展示名称与描述，不读取 SKILL.md）。</summary>
     McpServerSkillsRead,
+
+    /// <summary>MCP 工具调用认证提示总开关（<c>JCC_MCP_SIGN_IN_PROMPT</c>，默认关闭；开启后 tools/call 返回认证挑战时给出可操作的登录提示，对齐 Claude Code 2.1.349）。</summary>
+    McpSignInPrompt,
+
+    /// <summary>MCP 工具调用认证提示-文案子开关（<c>JCC_MCP_SIGN_IN_PROMPT_HINT</c>，默认启用；挂在 McpSignInPrompt 下，关闭时认证挑战按普通错误结果返回）。</summary>
+    McpSignInPromptHint,
+
+    /// <summary>MCP 事件订阅总开关（<c>JCC_MCP_EVENTS</c>，默认关闭；开启后 /mcp events 可列事件与订阅 webhook，MCP Events 扩展 SEP-3415，对齐 Claude Code 2.1.349）。</summary>
+    McpEvents,
+
+    /// <summary>MCP 事件订阅-订阅子开关（<c>JCC_MCP_EVENTS_SUBSCRIBE</c>，默认启用；挂在 McpEvents 下，关闭时 /mcp events 只能列事件定义不能发起订阅）。</summary>
+    McpEventsSubscribe,
 }

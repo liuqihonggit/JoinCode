@@ -239,7 +239,7 @@ public sealed class CommitCommand : ChatCommandBase {
         try {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             cts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("CommitCommand.CancelAfterMs"));
-            var result = await gitRunner.ExecuteArgvAsync(arguments, fs.GetCurrentDirectory(), cts.Token).ConfigureAwait(false);
+            var result = await gitRunner.ExecuteArgvAsync(arguments, DirectoryPath.From(fs.GetCurrentDirectory()), cts.Token).ConfigureAwait(false);
             return string.IsNullOrEmpty(result.Output) ? result.Error : result.Output;
         } catch (Exception ex) {
             ChatCommandBase.HandleError("执行Git命令", ex);
@@ -251,7 +251,7 @@ public sealed class CommitCommand : ChatCommandBase {
         try {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             cts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("CommitCommand.CancelAfterMs"));
-            var result = await gitRunner.ExecuteAsync(arguments, fs.GetCurrentDirectory(), cts.Token).ConfigureAwait(false);
+            var result = await gitRunner.ExecuteAsync(arguments, DirectoryPath.From(fs.GetCurrentDirectory()), cts.Token).ConfigureAwait(false);
             return string.IsNullOrEmpty(result.Output) ? result.Error : result.Output;
         } catch (Exception ex) {
             ChatCommandBase.HandleError("执行Git命令", ex);

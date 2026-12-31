@@ -15,7 +15,7 @@ public sealed class PrBodyGeneratorTest {
 
     [Fact]
     public async Task GenerateFromCommitsAsync_SuccessWithCommits_ReturnsCommitList() {
-        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = "feat: add A\nfix: fix B" });
 
         var result = await _generator.GenerateFromCommitsAsync("main", "feature");
@@ -27,7 +27,7 @@ public sealed class PrBodyGeneratorTest {
 
     [Fact]
     public async Task GenerateFromCommitsAsync_SingleCommit_ReturnsSingleItem() {
-        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = "feat: solo commit" });
 
         var result = await _generator.GenerateFromCommitsAsync("main", "feature");
@@ -37,7 +37,7 @@ public sealed class PrBodyGeneratorTest {
 
     [Fact]
     public async Task GenerateFromCommitsAsync_EmptyOutput_FallsBackToBranchName() {
-        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = "" });
 
         var result = await _generator.GenerateFromCommitsAsync("main", "feature");
@@ -48,7 +48,7 @@ public sealed class PrBodyGeneratorTest {
 
     [Fact]
     public async Task GenerateFromCommitsAsync_Failure_FallsBackToBranchName() {
-        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = false, Output = "" });
 
         var result = await _generator.GenerateFromCommitsAsync("main", "feature");
@@ -60,8 +60,8 @@ public sealed class PrBodyGeneratorTest {
     public async Task GenerateFromCommitsAsync_PassesCorrectGitLogArguments() {
         GitCommandResult capturedArgs = new() { Success = true, Output = "commit" };
         string? capturedArgsStr = null;
-        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .Callback<string, string?, CancellationToken>((args, _, _) => capturedArgsStr = args)
+        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
+            .Callback<string, DirectoryPath?, CancellationToken>((args, _, _) => capturedArgsStr = args)
             .ReturnsAsync(capturedArgs);
 
         await _generator.GenerateFromCommitsAsync("main", "feature");
@@ -111,7 +111,7 @@ public sealed class PrBodyGeneratorTest {
 
     [Fact]
     public async Task GenerateFromDiffAsync_Success_ReturnsDiffStat() {
-        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = "file1.cs | 10 +++---\nfile2.cs | 5 ++" });
 
         var result = await _generator.GenerateFromDiffAsync("main", "feature");
@@ -124,7 +124,7 @@ public sealed class PrBodyGeneratorTest {
 
     [Fact]
     public async Task GenerateFromDiffAsync_EmptyOutput_FallsBackToBranchName() {
-        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = "" });
 
         var result = await _generator.GenerateFromDiffAsync("main", "feature");
@@ -134,7 +134,7 @@ public sealed class PrBodyGeneratorTest {
 
     [Fact]
     public async Task GenerateFromDiffAsync_Failure_FallsBackToBranchName() {
-        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = false, Output = "" });
 
         var result = await _generator.GenerateFromDiffAsync("main", "feature");
@@ -145,8 +145,8 @@ public sealed class PrBodyGeneratorTest {
     [Fact]
     public async Task GenerateFromDiffAsync_PassesCorrectGitDiffArguments() {
         string? capturedArgsStr = null;
-        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .Callback<string, string?, CancellationToken>((args, _, _) => capturedArgsStr = args)
+        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
+            .Callback<string, DirectoryPath?, CancellationToken>((args, _, _) => capturedArgsStr = args)
             .ReturnsAsync(new GitCommandResult { Success = true, Output = "stat" });
 
         await _generator.GenerateFromDiffAsync("main", "feature");

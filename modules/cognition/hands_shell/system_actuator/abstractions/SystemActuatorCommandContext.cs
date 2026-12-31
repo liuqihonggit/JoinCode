@@ -51,8 +51,8 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     private SystemActuatorCommandContext(
         Process process,
         CommandLine command,
-        string workingDirectory,
-        int? timeoutMs,
+        DirectoryPath workingDirectory,
+        Duration? timeout,
         bool shouldAutoBackground,
         ILogger? logger,
         IFileSystem fs,
@@ -65,7 +65,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         _config = new SystemActuatorConfig {
             Command = command,
             WorkingDirectory = workingDirectory,
-            TimeoutMs = timeoutMs,
+            Timeout = timeout,
             Logger = logger,
             Fs = fs,
             Detached = detached,
@@ -84,12 +84,12 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         process.OutputDataReceived += OnProcessOutputDataReceived;
         process.ErrorDataReceived += OnProcessErrorDataReceived;
 
-        if (timeoutMs.HasValue && timeoutMs.Value > 0) {
+        if (timeout is { } timeoutDuration && timeoutDuration.TotalMilliseconds > 0) {
             _timers.Timeout = new Timer(
                 static state => HandleTimeout(state ?? throw new InvalidOperationException("Timer state is null.")),
                 this,
-                timeoutMs.Value,
-                Timeout.Infinite);
+                timeoutDuration.Value,
+                Timeout.InfiniteTimeSpan);
         }
 
         _ = MonitorProcessExitAsync().WaitAsync(FeatureFlagCatalog.GetTimeSpan("SystemActuatorCommandContext.WaitTimeoutMs"), _processCts.Token).ConfigureAwait(false);
@@ -105,7 +105,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     public static async Task<SystemActuatorCommandContext> StartAsync(SystemActuatorStartRequest request) {
         ArgumentNullException.ThrowIfNull(request);
         var (command, workingDirectory, fs, actuator) = request.Target;
-        var (timeoutMs, shouldAutoBackground, useSandbox, sandboxTmpDir) = request.Control;
+        var (timeout, shouldAutoBackground, useSandbox, sandboxTmpDir) = request.Control;
         var (logger, toolMap, agentId, clock) = request.Deps;
         var sessionId = global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
         var options = new SystemActuatorExecOptions {
@@ -121,7 +121,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
 
         var psi = SystemActuatorBase.SharedBuilder.Build(new ProcessOptions {
             FileName = actuator.ShellPath,
-            WorkingDirectory = workingDirectory,
+            WorkingDirectory = workingDirectory.Value,
             ArgumentList = spawnArgs,
             StandardOutputEncoding = actuator.OutputEncoding,
             StandardErrorEncoding = actuator.ErrorEncoding,
@@ -157,13 +157,13 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         process.BeginErrorReadLine();
 
         return new SystemActuatorCommandContext(
-            process, command, workingDirectory, timeoutMs,
+            process, command, workingDirectory, timeout,
             shouldAutoBackground, logger, fs, execResult.CwdFilePath, actuator.Detached,
             toolMap, registeredInstanceKey, clock);
     }
 
     private static string? RegisterToolLifecycle(
-        Process process, CommandLine command, string workingDirectory, SessionToolMap? toolMap, AgentId? agentId) {
+        Process process, CommandLine command, DirectoryPath workingDirectory, SessionToolMap? toolMap, AgentId? agentId) {
         if (toolMap is null) {
             return null;
         }
@@ -173,7 +173,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
         var instanceKey = $"{toolName.Value}#{process.Id}";
         // DSG058：等待对象只在注册时提取一次 —— 摘要分组、闸门回执、完成通知共用同一份身份。
         // 提取失败返回 null 键，该条目在摘要里单独成行（宁可多一行，也不把两个目标错误合并）。
-        var (waitSubject, waitKey) = WaitTarget.FromCommand(command.Value, workingDirectory);
+        var (waitSubject, waitKey) = WaitTarget.FromCommand(command.Value, workingDirectory.Value);
         toolMap.Register(new ToolLifecycleInfo(
             ToolName: toolName,
             ProcessId: process.Id,
@@ -184,7 +184,7 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
             AgentId: agentId) {
             SessionId = attributionSessionId,
             InstanceId = instanceKey,
-            CommandSignature = Tools.Shell.ToolDurationHistory.Signature(command.Value, workingDirectory),
+            CommandSignature = Tools.Shell.ToolDurationHistory.Signature(command.Value, workingDirectory.Value),
             Subject = waitSubject,
             WaitKey = waitKey,
             Command = command.Value,
@@ -399,11 +399,11 @@ public sealed class SystemActuatorCommandContext : ISystemActuatorCommandContext
     /// <para>未注入活跃时钟时返回 <see cref="TimeSpan.Zero"/>，保持"到点即交权"的旧行为。</para>
     /// </summary>
     private TimeSpan RemainingTimeoutBudget() {
-        if (_config.TimeoutMs is not { } ms || ms <= 0 || _config.Clock is null)
+        if (_config.Timeout is not { } timeoutDuration || timeoutDuration.TotalMilliseconds <= 0 || _config.Clock is null)
             return TimeSpan.Zero;
 
         var active = _config.Clock.Active - TimeSpan.FromMilliseconds(_config.TimeoutStartActiveMs);
-        return TimeSpan.FromMilliseconds(ms) - active;
+        return timeoutDuration.Value - active;
     }
 
     private async Task MonitorProcessExitAsync() {

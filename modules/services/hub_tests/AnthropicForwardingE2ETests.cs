@@ -29,7 +29,7 @@ public class AnthropicForwardingE2ETests : IAsyncDisposable {
             Current = new CurrentSettings { Profile = "anthropic-provider" }
         };
 
-        _server = new AgentHubServer(settings, ProviderDefinitionRegistry.CreateEmpty(), _hubPort);
+        _server = new AgentHubServer(settings, ProviderDefinitionRegistry.CreateEmpty(), PortNumber.From(_hubPort));
         _server.Start();
         var sw = new SpinWait();
         while (!_server.IsRunning) sw.SpinOnce();

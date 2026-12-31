@@ -25,7 +25,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
     private readonly IClockService _clock;
     private readonly IFileOperationService _fileOperationService;
     private readonly CancellationTokenSource _cts;
-    private readonly int _port;
+    private readonly PortNumber _port;
     private Task? _listenerTask;
     private readonly BridgeJwtService? _jwtService;
     private readonly BridgeSessionRunner? _sessionRunner;
@@ -45,7 +45,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
     /// <param name="fileOperationService">文件操作服务</param>
     /// <param name="security">安全配置 — null 表示不启用 JWT/设备信任</param>
     /// <param name="session">会话配置 — null 表示不启用会话管理</param>
-    /// <param name="port">监听端口</param>
+    /// <param name="port">监听端口；null = 生产默认 3456</param>
     /// <param name="logger">日志器 — null 表示不记录日志</param>
     /// <param name="clock">时钟服务 — null 使用系统时钟</param>
     /// <param name="actuatorRegistry">系统执行器注册表 — null 表示不支持 executeCommand</param>
@@ -54,13 +54,13 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
         IFileOperationService fileOperationService,
         BridgeServerSecurity? security = null,
         BridgeServerSession? session = null,
-        int port = 3456,
+        PortNumber? port = null,
         ILogger<BridgeServer>? logger = null,
         IClockService? clock = null,
         ISystemActuatorRegistry? actuatorRegistry = null,
         IIdeIntegrationService? ideService = null) {
         _fileOperationService = fileOperationService ?? throw new ArgumentNullException(nameof(fileOperationService));
-        _port = port;
+        _port = port ?? PortNumber.From(3456);
         _jwtService = security?.JwtService;
         _sessionRunner = session?.SessionRunner;
         _trustedDeviceStore = security?.TrustedDeviceStore;
@@ -72,7 +72,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
         _ideService = ideService;
         _cts = new CancellationTokenSource();
         _httpListener = new HttpListener();
-        _httpListener.Prefixes.Add($"http://localhost:{port}/");
+        _httpListener.Prefixes.Add($"http://localhost:{_port.Value}/");
 
         // 初始化 FlushGate 用于批量发送消息
         _outgoingFlushGate = new FlushGate<BridgeServerMessage>(
@@ -120,7 +120,7 @@ public sealed partial class BridgeServer : ServiceEntity, IDisposable {
             _gateActive = 1;
         }
 
-        _logger?.LogInformation("[BridgeServer] 服务器已启动，端口: {Port}", _port);
+        _logger?.LogInformation("[BridgeServer] 服务器已启动，端口: {Port}", _port.Value);
 
         _listenerTask = Task.Run(ListenAsync);
     }

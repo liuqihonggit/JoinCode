@@ -39,10 +39,10 @@ public sealed partial class SandboxWrapRequest {
     public bool AllowAllUnixSockets { get; init; }
 
     /// <summary>HTTP 代理端口（bwrap 无内置 MITM 代理，由 provider 显式告警）。</summary>
-    public int? HttpProxyPort { get; init; }
+    public PortNumber? HttpProxyPort { get; init; }
 
     /// <summary>SOCKS 代理端口（同上）。</summary>
-    public int? SocksProxyPort { get; init; }
+    public PortNumber? SocksProxyPort { get; init; }
 
     /// <summary>允许更弱的嵌套沙箱。</summary>
     public bool EnableWeakerNestedSandbox { get; init; }

@@ -31,8 +31,8 @@ public sealed class FileWriter {
         string filePath,
         string content,
         CancellationToken cancellationToken = default) {
-        if (content.Length > _config.MaxWriteSize) {
-            return FileWriteResult.FailureResult(filePath, $"内容太大 ({content.Length} 字节, 最大 {_config.MaxWriteSize} 字节)");
+        if (content.Length > _config.MaxWriteSize.Value) {
+            return FileWriteResult.FailureResult(filePath, $"内容太大 ({content.Length} 字节, 最大 {_config.MaxWriteSize.Value} 字节)");
         }
 
         var normalizedPath = FileSystemPathNormalizer.Normalize(_fs, filePath);

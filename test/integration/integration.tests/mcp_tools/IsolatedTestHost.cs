@@ -111,20 +111,20 @@ public sealed class StubGitCommandRunner : IGitCommandRunner {
     /// <summary>已执行命令（线程安全追加，xUnit 类间并行安全）。</summary>
     public System.Collections.Concurrent.ConcurrentBag<string> ExecutedCommands { get; } = [];
 
-    public Task<GitCommandResult> ExecuteAsync(string arguments, string? workingDirectory = null, CancellationToken ct = default) {
+    public Task<GitCommandResult> ExecuteAsync(string arguments, DirectoryPath? workingDirectory = null, CancellationToken ct = default) {
         ExecutedCommands.Add(arguments);
         return Task.FromResult(new GitCommandResult {
             Success = true, Output = string.Empty, Error = string.Empty, ExitCode = 0,
         });
     }
 
-    public Task<GitCommandResult> ExecuteArgvAsync(IReadOnlyList<string> arguments, string? workingDirectory = null, CancellationToken ct = default) =>
+    public Task<GitCommandResult> ExecuteArgvAsync(IReadOnlyList<string> arguments, DirectoryPath? workingDirectory = null, CancellationToken ct = default) =>
         ExecuteAsync(string.Join(' ', arguments), workingDirectory, ct);
 
-    public Task<MergeConflictResult> DetectMergeConflictAsync(string branch1, string branch2, string? workingDirectory = null, CancellationToken ct = default)
+    public Task<MergeConflictResult> DetectMergeConflictAsync(string branch1, string branch2, DirectoryPath? workingDirectory = null, CancellationToken ct = default)
         => Task.FromResult(new MergeConflictResult { HasConflict = false });
 
-    public Task<StaleConflictMarkerResult> DetectStaleConflictMarkersAsync(string? workingDirectory = null, CancellationToken ct = default)
+    public Task<StaleConflictMarkerResult> DetectStaleConflictMarkersAsync(DirectoryPath? workingDirectory = null, CancellationToken ct = default)
         => Task.FromResult(new StaleConflictMarkerResult { HasStaleMarkers = false });
 }
 

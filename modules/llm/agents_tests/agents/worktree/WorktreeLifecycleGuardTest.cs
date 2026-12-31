@@ -1,4 +1,4 @@
-﻿namespace JoinCode.Agents.Tests.Worktree;
+namespace JoinCode.Agents.Tests.Worktree;
 
 /// <summary>
 /// WorktreeLifecycleGuard 单元测试 — 验证路径锁定、标准 Dispose 模式、终结器兜底。
@@ -126,7 +126,7 @@ public class WorktreeLifecycleGuardTest {
         var fs = CreateFs(worktreeExists: true);
         var gitRunner = new Mock<IGitCommandRunner>();
         gitRunner
-            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, ExitCode = 0 });
 
         await using var guard = new WorktreeLifecycleGuard(WorktreePath, MainPath, fs, gitRunner.Object, branchName: "worktree-agent-abc");
@@ -138,11 +138,11 @@ public class WorktreeLifecycleGuardTest {
 
         gitRunner.Verify(x => x.ExecuteAsync(
             It.Is<string>(s => s.Contains("worktree remove") && s.Contains("--force") && s.Contains(WorktreePath)),
-            It.IsAny<string>(),
+            It.IsAny<DirectoryPath?>(),
             It.IsAny<CancellationToken>()), Times.Once);
         gitRunner.Verify(x => x.ExecuteAsync(
             It.Is<string>(s => s.Contains("branch -D") && s.Contains("worktree-agent-abc")),
-            It.IsAny<string>(),
+            It.IsAny<DirectoryPath?>(),
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -153,7 +153,7 @@ public class WorktreeLifecycleGuardTest {
     public async Task ReleaseAsync_AfterDispose_ThrowsObjectDisposed() {
         var gitRunner = new Mock<IGitCommandRunner>();
         gitRunner
-            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, ExitCode = 0 });
 
         var guard = new WorktreeLifecycleGuard(WorktreePath, MainPath, CreateFs(worktreeExists: true), gitRunner.Object);
@@ -171,7 +171,7 @@ public class WorktreeLifecycleGuardTest {
     public async Task DisposeAsync_CalledMultipleTimes_NoThrow() {
         var gitRunner = new Mock<IGitCommandRunner>();
         gitRunner
-            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, ExitCode = 0 });
 
         var guard = new WorktreeLifecycleGuard(WorktreePath, MainPath, CreateFs(worktreeExists: true), gitRunner.Object);
@@ -185,7 +185,7 @@ public class WorktreeLifecycleGuardTest {
         await act.Should().NotThrowAsync();
         gitRunner.Verify(x => x.ExecuteAsync(
             It.Is<string>(s => s.Contains("worktree remove")),
-            It.IsAny<string>(),
+            It.IsAny<DirectoryPath?>(),
             It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -196,7 +196,7 @@ public class WorktreeLifecycleGuardTest {
     public async Task AwaitUsing_AutoDisposeAsync_DoesNotExecuteGitRemove() {
         var gitRunner = new Mock<IGitCommandRunner>();
         gitRunner
-            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, ExitCode = 0 });
 
         {
@@ -205,7 +205,7 @@ public class WorktreeLifecycleGuardTest {
 
         gitRunner.Verify(x => x.ExecuteAsync(
             It.Is<string>(s => s.Contains("worktree remove")),
-            It.IsAny<string>(),
+            It.IsAny<DirectoryPath?>(),
             It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -217,7 +217,7 @@ public class WorktreeLifecycleGuardTest {
         var fs = CreateFs(worktreeExists: true);
         var gitRunner = new Mock<IGitCommandRunner>();
         gitRunner
-            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = false, ExitCode = 1, Error = "fatal: unable to remove: being used by another process" });
 
         await using var guard = new WorktreeLifecycleGuard(WorktreePath, MainPath, fs, gitRunner.Object);
@@ -236,7 +236,7 @@ public class WorktreeLifecycleGuardTest {
         var fs = CreateFs(worktreeExists: true);
         var gitRunner = new Mock<IGitCommandRunner>();
         gitRunner
-            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = false, ExitCode = 1, Error = "fatal: Permission denied" });
 
         await using var guard = new WorktreeLifecycleGuard(WorktreePath, MainPath, fs, gitRunner.Object);
@@ -255,7 +255,7 @@ public class WorktreeLifecycleGuardTest {
         var fs = CreateFs(worktreeExists: true);
         var gitRunner = new Mock<IGitCommandRunner>();
         gitRunner
-            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = false, ExitCode = 1, Error = "fatal: not a working tree" });
 
         await using var guard = new WorktreeLifecycleGuard(WorktreePath, MainPath, fs, gitRunner.Object);

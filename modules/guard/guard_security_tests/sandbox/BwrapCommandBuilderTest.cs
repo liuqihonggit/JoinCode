@@ -17,8 +17,8 @@ public class BwrapCommandBuilderTest {
         bool allowLocalBinding = false,
         List<string>? allowUnixSockets = null,
         bool allowAllUnixSockets = false,
-        int? httpProxyPort = null,
-        int? socksProxyPort = null,
+        PortNumber? httpProxyPort = null,
+        PortNumber? socksProxyPort = null,
         bool weakerNested = false,
         bool weakerNetwork = false,
         Dictionary<string, List<string>>? ignoreViolations = null,
@@ -138,8 +138,8 @@ public class BwrapCommandBuilderTest {
             allowLocalBinding: true,
             allowUnixSockets: ["/tmp/agent.sock"],
             allowAllUnixSockets: true,
-            httpProxyPort: 8080,
-            socksProxyPort: 1080));
+            httpProxyPort: PortNumber.From(8080),
+            socksProxyPort: PortNumber.From(1080)));
 
         wrapped.Warning.Should().Contain("allowLocalBinding");
         wrapped.Warning.Should().Contain("allowUnixSockets");

@@ -30,7 +30,7 @@ public sealed class PrBodyGenerator {
         CancellationToken ct = default) {
         var result = await _gitRunner.ExecuteAsync(
             $"log {baseBranch}..{headBranch} --pretty=format:%s",
-            workingDirectory,
+            DirectoryPath.From(workingDirectory),
             ct).ConfigureAwait(false);
 
         if (!result.Success || string.IsNullOrWhiteSpace(result.Output)) {
@@ -93,7 +93,7 @@ public sealed class PrBodyGenerator {
         CancellationToken ct = default) {
         var result = await _gitRunner.ExecuteAsync(
             $"diff {baseBranch}..{headBranch} --stat",
-            workingDirectory,
+            DirectoryPath.From(workingDirectory),
             ct).ConfigureAwait(false);
 
         if (!result.Success || string.IsNullOrWhiteSpace(result.Output)) {

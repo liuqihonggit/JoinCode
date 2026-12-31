@@ -156,7 +156,7 @@ public partial class GitHubToolHandlers {
                 effectiveNotes = await _fs.ReadAllTextAsync(notes_file, cancellationToken).ConfigureAwait(false);
             }
             if (notes_from_tag == true && _git is not null) {
-                var tagResult = await _git.ExecuteAsync($"tag -n -l {tag}", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+                var tagResult = await _git.ExecuteAsync($"tag -n -l {tag}", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
                 if (tagResult.Success && !string.IsNullOrWhiteSpace(tagResult.Output)) {
                     var tagLine = tagResult.Output.AsSpan().Trim();
                     var spaceIdx = tagLine.IndexOf(' ');
@@ -164,7 +164,7 @@ public partial class GitHubToolHandlers {
                 }
             }
             if (verify_tag == true && _git is not null) {
-                var verifyResult = await _git.ExecuteAsync($"tag -v {tag}", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+                var verifyResult = await _git.ExecuteAsync($"tag -v {tag}", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
                 if (!verifyResult.Success) return Fail($"tag {tag} 的 GPG 签名验证失败: {verifyResult.Output}");
             }
             if (fail_on_no_commits == true && _git is not null) {
@@ -175,7 +175,7 @@ public partial class GitHubToolHandlers {
                 }
                 if (!string.IsNullOrWhiteSpace(startTag)) {
                     var targetRef = string.IsNullOrWhiteSpace(target) ? "HEAD" : target;
-                    var logResult = await _git.ExecuteAsync($"log {startTag}..{targetRef} --oneline", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+                    var logResult = await _git.ExecuteAsync($"log {startTag}..{targetRef} --oneline", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
                     if (logResult.Success && string.IsNullOrWhiteSpace(logResult.Output.Trim()))
                         return Fail($"tag {startTag} 到 {targetRef} 之间没有新 commit,--fail_on_no_commits 失败");
                 }

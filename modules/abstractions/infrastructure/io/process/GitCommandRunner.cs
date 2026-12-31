@@ -26,12 +26,12 @@ public sealed partial class GitCommandRunner : ServiceEntity, IGitCommandRunner 
     /// <returns>git 命令执行结果</returns>
     public Task<GitCommandResult> ExecuteAsync(
         string arguments,
-        string? workingDirectory = null,
+        DirectoryPath? workingDirectory = null,
         CancellationToken ct = default) {
         var options = new ProcessOptions {
             FileName = "git",
             Arguments = arguments,
-            WorkingDirectory = workingDirectory,
+            WorkingDirectory = ToProcessWorkingDirectory(workingDirectory),
             EnvironmentVariables = CreateGitEnvironment(),
             // 一次性 git 命令禁止继承父 stdin：bridge/TUI 模式下父 stdin 是永不 EOF 的输入管道，
             // git 拿到可读 stdin 句柄后会阻塞等数据（实测首个子进程卡 31~60s，直到父进程收到下一条用户输入），
@@ -53,7 +53,7 @@ public sealed partial class GitCommandRunner : ServiceEntity, IGitCommandRunner 
     /// <returns>git 命令执行结果</returns>
     public Task<GitCommandResult> ExecuteArgvAsync(
         IReadOnlyList<string> arguments,
-        string? workingDirectory = null,
+        DirectoryPath? workingDirectory = null,
         CancellationToken ct = default) {
         if (arguments is null || arguments.Count == 0)
             throw new ArgumentException("git 参数列表不能为空", nameof(arguments));
@@ -61,7 +61,7 @@ public sealed partial class GitCommandRunner : ServiceEntity, IGitCommandRunner 
         var options = new ProcessOptions {
             FileName = "git",
             ArgumentList = arguments,
-            WorkingDirectory = workingDirectory,
+            WorkingDirectory = ToProcessWorkingDirectory(workingDirectory),
             EnvironmentVariables = CreateGitEnvironment(),
             StandardInput = string.Empty,
             SkipArgumentValidation = true,
@@ -109,7 +109,7 @@ public sealed partial class GitCommandRunner : ServiceEntity, IGitCommandRunner 
     public async Task<MergeConflictResult> DetectMergeConflictAsync(
         string branch1,
         string branch2,
-        string? workingDirectory = null,
+        DirectoryPath? workingDirectory = null,
         CancellationToken ct = default) {
         var result = await ExecuteAsync($"merge-tree --write-tree --name-only {branch1} {branch2}", workingDirectory, ct).ConfigureAwait(false);
 
@@ -139,12 +139,12 @@ public sealed partial class GitCommandRunner : ServiceEntity, IGitCommandRunner 
     /// <param name="ct">取消令牌</param>
     /// <returns>过期冲突标记检测结果</returns>
     public async Task<StaleConflictMarkerResult> DetectStaleConflictMarkersAsync(
-        string? workingDirectory = null,
+        DirectoryPath? workingDirectory = null,
         CancellationToken ct = default) {
         var options = new ProcessOptions {
             FileName = "git",
             ArgumentList = ["grep", "-l", "-E", "^<<<<<<< |^=======$|^>>>>>>> "],
-            WorkingDirectory = workingDirectory,
+            WorkingDirectory = ToProcessWorkingDirectory(workingDirectory),
             SkipArgumentValidation = true,
             EnvironmentVariables = CreateGitEnvironment(),
             StandardInput = string.Empty
@@ -179,4 +179,10 @@ public sealed partial class GitCommandRunner : ServiceEntity, IGitCommandRunner 
         ["EDITOR"] = "true",
         ["VISUAL"] = "true"
     };
+
+    /// <summary>
+    /// 边界转换：DirectoryPath? 为 null 或 Empty 时返回 null（进程当前目录），否则取归一化字符串。
+    /// </summary>
+    private static string? ToProcessWorkingDirectory(DirectoryPath? workingDirectory) =>
+        workingDirectory is { IsEmpty: false } directory ? directory.Value : null;
 }

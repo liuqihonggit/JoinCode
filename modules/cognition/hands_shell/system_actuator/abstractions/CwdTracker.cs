@@ -4,10 +4,10 @@ internal sealed class CwdTracker : IAsyncDisposable {
     private readonly IFileSystem _fs;
     private readonly ILogger? _logger;
     private readonly string? _cwdFilePath;
-    private readonly string _workingDirectory;
+    private readonly DirectoryPath _workingDirectory;
     private int _isDisposed;
 
-    internal CwdTracker(IFileSystem fs, ILogger? logger, string? cwdFilePath, string workingDirectory) {
+    internal CwdTracker(IFileSystem fs, ILogger? logger, string? cwdFilePath, DirectoryPath workingDirectory) {
         _fs = fs;
         _logger = logger;
         _cwdFilePath = cwdFilePath;
@@ -25,13 +25,13 @@ internal sealed class CwdTracker : IAsyncDisposable {
 
             try { _fs.DeleteFile(_cwdFilePath); } catch (Exception ex) { _logger?.LogDebug(ex, "清理 CWD 追踪文件失败: {Path}", _cwdFilePath); }
 
-            if (!string.Equals(newCwd, _workingDirectory, StringComparison.OrdinalIgnoreCase)) {
+            if (!string.Equals(newCwd, _workingDirectory.Value, StringComparison.OrdinalIgnoreCase)) {
                 try {
                     _fs.SetCurrentDirectory(newCwd);
                     return true;
                 } catch (Exception ex) {
                     _logger?.LogDebug(ex, "设置工作目录失败: {Cwd}，回退到原始目录", newCwd);
-                    try { _fs.SetCurrentDirectory(_workingDirectory); } catch (Exception innerEx) { _logger?.LogDebug(innerEx, "回退到原始目录也失败: {Cwd}", _workingDirectory); }
+                    try { _fs.SetCurrentDirectory(_workingDirectory.Value); } catch (Exception innerEx) { _logger?.LogDebug(innerEx, "回退到原始目录也失败: {Cwd}", _workingDirectory.Value); }
                     return false;
                 }
             }

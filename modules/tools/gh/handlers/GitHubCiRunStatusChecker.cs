@@ -49,7 +49,7 @@ public sealed class GitHubCiRunStatusChecker : ICiRunStatusChecker {
     /// <summary>获取当前分支（branch 为空时用 git rev-parse）。</summary>
     private static async Task<string?> ResolveBranchAsync(IGitCommandRunner git, string workingDirectory, string? branch, CancellationToken ct) {
         if (!string.IsNullOrWhiteSpace(branch)) return branch.Trim();
-        var result = await git.ExecuteAsync("rev-parse --abbrev-ref HEAD", workingDirectory, ct).ConfigureAwait(false);
+        var result = await git.ExecuteAsync("rev-parse --abbrev-ref HEAD", DirectoryPath.From(workingDirectory), ct).ConfigureAwait(false);
         if (!result.Success || string.IsNullOrWhiteSpace(result.Output)) return null;
         var b = result.Output.Trim();
         return b is "HEAD" or "(no branch)" ? null : b;
@@ -57,7 +57,7 @@ public sealed class GitHubCiRunStatusChecker : ICiRunStatusChecker {
 
     /// <summary>解析 git remote origin → (owner, repo)。</summary>
     private static async Task<(string owner, string repo)?> ResolveOwnerRepoAsync(IGitCommandRunner git, string workingDirectory, CancellationToken ct) {
-        var result = await git.ExecuteAsync("remote get-url origin", workingDirectory, ct).ConfigureAwait(false);
+        var result = await git.ExecuteAsync("remote get-url origin", DirectoryPath.From(workingDirectory), ct).ConfigureAwait(false);
         if (!result.Success || string.IsNullOrWhiteSpace(result.Output)) return null;
         return GitHubToolHandlers.ParseGitHubRemoteUrl(result.Output.Trim());
     }

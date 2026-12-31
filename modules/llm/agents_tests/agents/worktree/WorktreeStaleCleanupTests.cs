@@ -29,11 +29,12 @@ public sealed class WorktreeStaleCleanupTests {
 
         cleaned.Should().Be(1);
         var expectedRemove = $"worktree remove --force \"{entry.Replace('\\', '/')}\"";
-        _git.Calls.Should().Contain(c => c.Args.Replace('\\', '/') == expectedRemove && c.WorkDir == Workspace,
+        var expectedWorkspace = DirectoryPath.From(Workspace).Value;
+        _git.Calls.Should().Contain(c => c.Args.Replace('\\', '/') == expectedRemove && c.WorkDir.HasValue && c.WorkDir.Value.Value == expectedWorkspace,
             "必须删除超出宽限期的干净临时 worktree");
-        _git.Calls.Should().Contain(c => c.Args == "branch -D worktree-agent-deadbeef" && c.WorkDir == Workspace,
+        _git.Calls.Should().Contain(c => c.Args == "branch -D worktree-agent-deadbeef" && c.WorkDir.HasValue && c.WorkDir.Value.Value == expectedWorkspace,
             "worktree 删除后要顺手清掉 worktree-agent-* 分支");
-        _git.Calls.Should().Contain(c => c.Args == "worktree prune" && c.WorkDir == Workspace);
+        _git.Calls.Should().Contain(c => c.Args == "worktree prune" && c.WorkDir.HasValue && c.WorkDir.Value.Value == expectedWorkspace);
     }
 
     [Fact]
@@ -139,7 +140,7 @@ public sealed class WorktreeStaleCleanupTests {
         cleaned.Should().Be(1);
         var removed = _git.Calls.Where(c => c.Args.StartsWith("worktree remove", StringComparison.Ordinal)).ToList();
         removed.Should().ContainSingle();
-        removed[0].WorkDir.Should().Be(linked, "清扫必须在工作区根执行，不能解析到主仓库");
+        removed[0].WorkDir?.Value.Should().Be(DirectoryPath.From(linked).Value, "清扫必须在工作区根执行，不能解析到主仓库");
         removed[0].Args.Should().Contain("agent-linked01");
     }
 
@@ -180,14 +181,14 @@ public sealed class WorktreeStaleCleanupTests {
     }
 
     private sealed class RecordingGitRunner : IGitCommandRunner {
-        public List<(string Args, string? WorkDir)> Calls { get; } = [];
+        public List<(string Args, DirectoryPath? WorkDir)> Calls { get; } = [];
         public string HeadSha { get; set; } = "base1234";
         public string OwnCommitCount { get; set; } = "0";
         public string StatusOutput { get; set; } = string.Empty;
         public string UnpushedCount { get; set; } = "3";
         public bool HeadFails { get; set; }
 
-        public Task<GitCommandResult> ExecuteAsync(string arguments, string? workingDirectory = null, CancellationToken ct = default) {
+        public Task<GitCommandResult> ExecuteAsync(string arguments, DirectoryPath? workingDirectory = null, CancellationToken ct = default) {
             Calls.Add((arguments, workingDirectory));
             if (arguments == "rev-parse HEAD") {
                 return Task.FromResult(HeadFails
@@ -200,13 +201,13 @@ public sealed class WorktreeStaleCleanupTests {
             return Task.FromResult(Ok(string.Empty));
         }
 
-        public Task<GitCommandResult> ExecuteArgvAsync(IReadOnlyList<string> arguments, string? workingDirectory = null, CancellationToken ct = default) =>
+        public Task<GitCommandResult> ExecuteArgvAsync(IReadOnlyList<string> arguments, DirectoryPath? workingDirectory = null, CancellationToken ct = default) =>
             ExecuteAsync(string.Join(' ', arguments), workingDirectory, ct);
 
-        public Task<MergeConflictResult> DetectMergeConflictAsync(string branch1, string branch2, string? workingDirectory = null, CancellationToken ct = default)
+        public Task<MergeConflictResult> DetectMergeConflictAsync(string branch1, string branch2, DirectoryPath? workingDirectory = null, CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<StaleConflictMarkerResult> DetectStaleConflictMarkersAsync(string? workingDirectory = null, CancellationToken ct = default)
+        public Task<StaleConflictMarkerResult> DetectStaleConflictMarkersAsync(DirectoryPath? workingDirectory = null, CancellationToken ct = default)
             => throw new NotSupportedException();
 
         private static GitCommandResult Ok(string output) => new() { Success = true, Output = output, ExitCode = 0 };

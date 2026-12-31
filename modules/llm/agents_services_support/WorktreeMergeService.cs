@@ -219,7 +219,7 @@ public sealed partial class WorktreeMergeService : ServiceEntity, IWorktreeMerge
         }
 
         var targetBranch = targetBranchResult.Output.Trim();
-        var conflictCheck = await _gitRunner.DetectMergeConflictAsync(targetBranch, sourceBranch, targetWorktreePath, cancellationToken).ConfigureAwait(false);
+        var conflictCheck = await _gitRunner.DetectMergeConflictAsync(targetBranch, sourceBranch, DirectoryPath.From(targetWorktreePath), cancellationToken).ConfigureAwait(false);
 
         if (!conflictCheck.HasConflict) {
             return null;
@@ -243,7 +243,7 @@ public sealed partial class WorktreeMergeService : ServiceEntity, IWorktreeMerge
         string sourceWorktreePath,
         string targetWorktreePath,
         CancellationToken cancellationToken) {
-        var sourceCheck = await _gitRunner.DetectStaleConflictMarkersAsync(sourceWorktreePath, cancellationToken).ConfigureAwait(false);
+        var sourceCheck = await _gitRunner.DetectStaleConflictMarkersAsync(DirectoryPath.From(sourceWorktreePath), cancellationToken).ConfigureAwait(false);
         if (sourceCheck.HasStaleMarkers) {
             _logger?.LogError("[WorktreeMerge] 源 worktree 存在遗留冲突标记，禁止合并: {Files}",
                 string.Join(", ", sourceCheck.Files));
@@ -254,7 +254,7 @@ public sealed partial class WorktreeMergeService : ServiceEntity, IWorktreeMerge
                 sourceCheck.Files);
         }
 
-        var targetCheck = await _gitRunner.DetectStaleConflictMarkersAsync(targetWorktreePath, cancellationToken).ConfigureAwait(false);
+        var targetCheck = await _gitRunner.DetectStaleConflictMarkersAsync(DirectoryPath.From(targetWorktreePath), cancellationToken).ConfigureAwait(false);
         if (targetCheck.HasStaleMarkers) {
             _logger?.LogError("[WorktreeMerge] 目标 worktree 存在遗留冲突标记，禁止合并: {Files}",
                 string.Join(", ", targetCheck.Files));
@@ -269,5 +269,5 @@ public sealed partial class WorktreeMergeService : ServiceEntity, IWorktreeMerge
     }
 
     private Task<GitCommandResult> ExecuteGitAsync(string workingDirectory, string arguments, CancellationToken cancellationToken)
-        => _gitRunner.ExecuteAsync(arguments, workingDirectory, cancellationToken);
+        => _gitRunner.ExecuteAsync(arguments, DirectoryPath.From(workingDirectory), cancellationToken);
 }

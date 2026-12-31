@@ -427,7 +427,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>是否有未提交变更</returns>
     public async Task<bool> HasUncommittedChangesAsync(string worktreePath, CancellationToken cancellationToken = default) {
-        return await _gitRunner.HasUncommittedChangesAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+        return await _gitRunner.HasUncommittedChangesAsync(DirectoryPath.From(worktreePath), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -776,7 +776,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
         string workingDirectory,
         string arguments,
         CancellationToken cancellationToken = default)
-        => _gitRunner.ExecuteAsync(arguments, workingDirectory, cancellationToken);
+        => _gitRunner.ExecuteAsync(arguments, DirectoryPath.From(workingDirectory), cancellationToken);
 
     #endregion
 

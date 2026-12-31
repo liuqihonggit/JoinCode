@@ -159,7 +159,7 @@ public partial class GitHubToolHandlers {
         if (_git is null) return Fail("git 命令未配置");
         var gistUrl = $"https://gist.github.com/{gist_id}.git";
         var targetDir = string.IsNullOrWhiteSpace(dir) ? gist_id : dir;
-        var result = await _git.ExecuteAsync($"clone {gistUrl} {targetDir}", working_dir, cancellationToken).ConfigureAwait(false);
+        var result = await _git.ExecuteAsync($"clone {gistUrl} {targetDir}", DirectoryPath.From(working_dir), cancellationToken).ConfigureAwait(false);
         return result.Success ? Ok($"已克隆 Gist {gist_id} 到 {targetDir}") : Fail(result.Error);
     }
 }

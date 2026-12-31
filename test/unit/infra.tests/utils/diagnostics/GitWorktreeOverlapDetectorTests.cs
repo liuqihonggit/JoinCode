@@ -98,7 +98,7 @@ public sealed class GitWorktreeOverlapDetectorTests {
     }
 
     private sealed class FakeGitRunner(string root, string other) : IGitCommandRunner {
-        public Task<GitCommandResult> ExecuteAsync(string arguments, string? workingDirectory = null, CancellationToken ct = default) {
+        public Task<GitCommandResult> ExecuteAsync(string arguments, DirectoryPath? workingDirectory = null, CancellationToken ct = default) {
             var output = arguments switch {
                 "worktree list --porcelain" =>
                     $"worktree {root}\nHEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nbranch refs/heads/main\n\n" +
@@ -106,7 +106,7 @@ public sealed class GitWorktreeOverlapDetectorTests {
                 _ when arguments.StartsWith("branch --sort=", StringComparison.Ordinal) => "* main\n  feature/x\n",
                 _ when arguments.StartsWith("log -1 --format=%ct ", StringComparison.Ordinal) => DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
                 _ when arguments.Contains("status --porcelain", StringComparison.Ordinal) =>
-                    string.Equals(workingDirectory, root, StringComparison.OrdinalIgnoreCase)
+                    string.Equals(workingDirectory?.Value, root, StringComparison.OrdinalIgnoreCase)
                         ? " M src/shared.cs\n?? src/only-main.cs\n"
                         : " M src/shared.cs\n M src/only-feature.cs\n",
                 _ when arguments.StartsWith("merge-base", StringComparison.Ordinal) => "0123456789abcdef0123456789abcdef01234567\n",
@@ -118,14 +118,14 @@ public sealed class GitWorktreeOverlapDetectorTests {
             return Task.FromResult(new GitCommandResult { Success = true, Output = output, ExitCode = 0 });
         }
 
-        public Task<GitCommandResult> ExecuteArgvAsync(IReadOnlyList<string> arguments, string? workingDirectory = null, CancellationToken ct = default) =>
+        public Task<GitCommandResult> ExecuteArgvAsync(IReadOnlyList<string> arguments, DirectoryPath? workingDirectory = null, CancellationToken ct = default) =>
             ExecuteAsync(string.Join(' ', arguments), workingDirectory, ct);
 
         public Task<MergeConflictResult> DetectMergeConflictAsync(
-            string branch1, string branch2, string? workingDirectory = null, CancellationToken ct = default) =>
+            string branch1, string branch2, DirectoryPath? workingDirectory = null, CancellationToken ct = default) =>
             Task.FromResult(new MergeConflictResult { HasConflict = false });
 
-        public Task<StaleConflictMarkerResult> DetectStaleConflictMarkersAsync(string? workingDirectory = null, CancellationToken ct = default) =>
+        public Task<StaleConflictMarkerResult> DetectStaleConflictMarkersAsync(DirectoryPath? workingDirectory = null, CancellationToken ct = default) =>
             Task.FromResult(new StaleConflictMarkerResult { HasStaleMarkers = false });
     }
 }

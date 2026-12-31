@@ -131,11 +131,11 @@ public sealed partial class PithosDb : IDisposable
         WriteAheadLog? wal = null;
         try
         {
-            blockCache = options.BlockCacheSizeBytes > 0
-                ? options.BlockCacheKind == BlockCacheKind.S3Fifo
-                    ? new S3FifoBlockCache(options.BlockCacheSizeBytes)
-                    : new LruBlockCache(options.BlockCacheSizeBytes)
-                : null;
+            blockCache = options.BlockCacheSizeBytes.IsZero
+                ? null
+                : options.BlockCacheKind == BlockCacheKind.S3Fifo
+                    ? new S3FifoBlockCache(options.BlockCacheSizeBytes.Value)
+                    : new LruBlockCache(options.BlockCacheSizeBytes.Value);
             manifest = new Manifest(directory);
             if (!options.InMemory)
                 wal = WriteAheadLog.Open(Path.Combine(directory, "wal.log"), options.WalSyncMode, options.WalSyncIntervalMs);

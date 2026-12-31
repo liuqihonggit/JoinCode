@@ -61,11 +61,11 @@ public interface IGitCommandRunner {
     /// 执行 git 命令并返回结果
     /// </summary>
     /// <param name="arguments">git 子命令及参数（如 "status --porcelain"）</param>
-    /// <param name="workingDirectory">工作目录（null=当前目录）</param>
+    /// <param name="workingDirectory">工作目录（null 或 Empty=当前目录）</param>
     /// <param name="ct">取消令牌</param>
     Task<GitCommandResult> ExecuteAsync(
         string arguments,
-        string? workingDirectory = null,
+        DirectoryPath? workingDirectory = null,
         CancellationToken ct = default);
 
     /// <summary>
@@ -77,11 +77,11 @@ public interface IGitCommandRunner {
     /// </para>
     /// </summary>
     /// <param name="arguments">git 子命令及参数列表（如 ["commit", "-m", message]）</param>
-    /// <param name="workingDirectory">工作目录（null=当前目录）</param>
+    /// <param name="workingDirectory">工作目录（null 或 Empty=当前目录）</param>
     /// <param name="ct">取消令牌</param>
     Task<GitCommandResult> ExecuteArgvAsync(
         IReadOnlyList<string> arguments,
-        string? workingDirectory = null,
+        DirectoryPath? workingDirectory = null,
         CancellationToken ct = default);
 
     /// <summary>
@@ -89,23 +89,23 @@ public interface IGitCommandRunner {
     /// </summary>
     /// <param name="branch1">第一个分支（ours）</param>
     /// <param name="branch2">第二个分支（theirs）</param>
-    /// <param name="workingDirectory">工作目录（null=当前目录）</param>
+    /// <param name="workingDirectory">工作目录（null 或 Empty=当前目录）</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>HasConflict=true 时 ConflictFiles 列出冲突文件；退出码 0=无冲突，1=有冲突</returns>
     Task<MergeConflictResult> DetectMergeConflictAsync(
         string branch1,
         string branch2,
-        string? workingDirectory = null,
+        DirectoryPath? workingDirectory = null,
         CancellationToken ct = default);
 
     /// <summary>
     /// 扫描工作区中是否存在遗留的 git 冲突标记（&lt;&lt;&lt;&lt;&lt;&lt;&lt; / ======= / &gt;&gt;&gt;&gt;&gt;&gt;&gt;）
     /// <para>用于防止上次 merge 失败后未清理就 commit，导致冲突标记被后续 merge 合入主干</para>
     /// </summary>
-    /// <param name="workingDirectory">工作目录（null=当前目录）</param>
+    /// <param name="workingDirectory">工作目录（null 或 Empty=当前目录）</param>
     /// <param name="ct">取消令牌</param>
     /// <returns>HasStaleMarkers=true 时 Files 列出包含冲突标记的文件路径</returns>
     Task<StaleConflictMarkerResult> DetectStaleConflictMarkersAsync(
-        string? workingDirectory = null,
+        DirectoryPath? workingDirectory = null,
         CancellationToken ct = default);
 }

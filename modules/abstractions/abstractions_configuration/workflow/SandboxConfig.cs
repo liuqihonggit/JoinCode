@@ -97,10 +97,10 @@ public sealed record SandboxNetworkConfig {
     public bool AllowLocalBinding { get; init; }
 
     /// <summary>HTTP 代理端口。</summary>
-    public int? HttpProxyPort { get; init; }
+    public PortNumber? HttpProxyPort { get; init; }
 
     /// <summary>SOCKS 代理端口。</summary>
-    public int? SocksProxyPort { get; init; }
+    public PortNumber? SocksProxyPort { get; init; }
 }
 
 /// <summary>沙箱文件系统配置 — 对齐基准 <c>SandboxFilesystemConfigSchema</c>（sandboxTypes.ts:47-86）。</summary>

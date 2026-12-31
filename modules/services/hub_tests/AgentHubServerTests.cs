@@ -24,7 +24,7 @@ public class AgentHubServerTests : IAsyncDisposable {
         // CreateEmpty 而不是 Create：后者会读开发机真实的 ~/.jcc/settings.yml，目录随个人配置漂移，
         // 干净机器（CI）会多出内置预设供应商，/health 的 providers 计数就不再是 1。
         var registry = ProviderDefinitionRegistry.CreateEmpty();
-        _server = new AgentHubServer(settings, registry, _port);
+        _server = new AgentHubServer(settings, registry, PortNumber.From(_port));
         _server.Start();
 
         var sw = new SpinWait();
@@ -41,7 +41,7 @@ public class AgentHubServerTests : IAsyncDisposable {
 
         if (_server is null) throw new InvalidOperationException("Server not started");
         _server.IsRunning.Should().BeTrue();
-        _server.Port.Should().Be(_port);
+        _server.Port.Should().Be(PortNumber.From(_port));
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public class AgentHubServerTests : IAsyncDisposable {
     [Fact]
     public async Task BuildCatalog_NoUserVendors_UsesBuiltInPresetsWithoutForcingCurrent() {
         var registry = ProviderDefinitionRegistry.CreateBuiltInOnly(new ModelConfigLoader());
-        await using var server = new AgentHubServer(new SettingsJson(), registry, GetAvailablePort());
+        await using var server = new AgentHubServer(new SettingsJson(), registry, PortNumber.From(GetAvailablePort()));
 
         server.Catalog.GetProviderNames().Should().Contain(new[] { "openai", "deepseek" });
         server.Catalog["openai"].Endpoint.Should().Be("https://api.openai.com/v1");
@@ -161,7 +161,7 @@ public class AgentHubServerTests : IAsyncDisposable {
             Current = new CurrentSettings { Profile = "custom" }
         };
         var registry = ProviderDefinitionRegistry.CreateBuiltInOnly(new ModelConfigLoader());
-        await using var server = new AgentHubServer(settings, registry, GetAvailablePort());
+        await using var server = new AgentHubServer(settings, registry, PortNumber.From(GetAvailablePort()));
 
         server.Catalog.CurrentProviderName.Should().Be("custom");
         server.Catalog["custom"].Endpoint.Should().Be("http://localhost:9999/v1");
@@ -303,7 +303,7 @@ public class AgentHubServerTests : IAsyncDisposable {
         };
 
         var registry = ProviderDefinitionRegistry.CreateEmpty();
-        _server = new AgentHubServer(settings, registry, _port);
+        _server = new AgentHubServer(settings, registry, PortNumber.From(_port));
         _server.Start();
         var sw = new SpinWait();
         while (!_server.IsRunning) sw.SpinOnce();

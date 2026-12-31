@@ -3,10 +3,10 @@ namespace Host.Tests.ChatCommands;
 public sealed class DiffCommandTests {
     private static IGitCommandRunner CreateMockGitRunner() {
         var mock = new Mock<IGitCommandRunner>();
-        mock.Setup(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        mock.Setup(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = string.Empty, ExitCode = 0 });
         // /diff 先探测仓库边界；默认 mock 必须说「在 worktree 里」，否则每个用例都会被当成非 Git 目录。
-        mock.Setup(r => r.ExecuteAsync("rev-parse --is-inside-work-tree", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        mock.Setup(r => r.ExecuteAsync("rev-parse --is-inside-work-tree", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = "true", ExitCode = 0 });
         return mock.Object;
     }
@@ -134,7 +134,7 @@ public sealed class DiffCommandTests {
 
         result.ShouldContinue.Should().BeTrue();
         gitRunner.Verify(
-            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()),
             Times.Never,
             "/diff files extra 必须先拒绝多余参数，不能按 files 静默执行");
     }
@@ -142,7 +142,7 @@ public sealed class DiffCommandTests {
     [Fact]
     public async Task Execute_OutsideGitRepository_StopsBeforeReadingDiff() {
         var gitRunner = new Mock<IGitCommandRunner>();
-        gitRunner.Setup(r => r.ExecuteAsync("rev-parse --is-inside-work-tree", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        gitRunner.Setup(r => r.ExecuteAsync("rev-parse --is-inside-work-tree", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = false, ExitCode = 128, Error = "fatal: not a git repository" });
         var context = new ChatCommandContext {
             Arguments = "files",
@@ -154,7 +154,7 @@ public sealed class DiffCommandTests {
 
         result.ShouldContinue.Should().BeTrue();
         gitRunner.Verify(
-            r => r.ExecuteAsync(It.Is<string>(a => a != "rev-parse --is-inside-work-tree"), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            r => r.ExecuteAsync(It.Is<string>(a => a != "rev-parse --is-inside-work-tree"), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()),
             Times.Never,
             "非 Git 目录不能继续读 status/diff 后误报「工作区干净」");
     }

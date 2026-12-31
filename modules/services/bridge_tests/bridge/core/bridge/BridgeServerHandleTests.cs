@@ -19,7 +19,6 @@ public sealed class BridgeServerHandleTests {
         IIdeIntegrationService? ideService = null) {
         return new BridgeServer(
             CreateFileOpMock().Object,
-            port: 0,
             logger: NullLogger<BridgeServer>.Instance,
             actuatorRegistry: actuatorRegistry,
             ideService: ideService);

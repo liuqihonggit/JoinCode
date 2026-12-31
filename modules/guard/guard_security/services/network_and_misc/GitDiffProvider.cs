@@ -39,7 +39,7 @@ public sealed partial class GitDiffProvider : ServiceEntity, IGitDiffProvider {
     }
 
     private async Task<string> ExecuteGitCommandAsync(string arguments, string workingDirectory, CancellationToken ct) {
-        var result = await _gitRunner.ExecuteAsync(arguments, workingDirectory, ct).ConfigureAwait(false);
+        var result = await _gitRunner.ExecuteAsync(arguments, DirectoryPath.From(workingDirectory), ct).ConfigureAwait(false);
 
         if (!result.Success) {
             _logger.LogWarning("Git 命令执行失败: git {Args}, ExitCode={ExitCode}", arguments, result.ExitCode);

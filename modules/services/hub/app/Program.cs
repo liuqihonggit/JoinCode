@@ -10,9 +10,10 @@ internal static class Program {
     private const string DefaultHost = "localhost";
 
     private static async Task<int> Main(string[] args) {
-        var port = DefaultPort;
+        PortNumber? port = null;
         var host = DefaultHost;
         ParseHostAndPort(args, ref port, ref host);
+        var effectivePort = port ?? PortNumber.From(DefaultPort);
 
         var fs = FileSystemFactory.Create();
         // ADR 0176 树状布局：vendor/模型配置在 providers_llm/{profile}/ 子文件里；唯一来源是 AgentHubServer.BuildCatalog
@@ -30,7 +31,7 @@ internal static class Program {
 
         await using var server = new AgentHubServer(settings, providerRegistry, port, host, logger);
         server.Start();
-        Console.WriteLine($"[jcchub] AgentHubServer 已启动 — http://{host}:{port}");
+        Console.WriteLine($"[jcchub] AgentHubServer 已启动 — http://{host}:{effectivePort.Value}");
         Console.WriteLine($"[jcchub] Providers: {server.Catalog.GetProviderNames().Count}, Agents: 0");
         Console.WriteLine("[jcchub] 按 Ctrl+C 停止服务器");
 
@@ -59,10 +60,10 @@ internal static class Program {
         return 0;
     }
 
-    private static void ParseHostAndPort(string[] args, ref int port, ref string host) {
+    private static void ParseHostAndPort(string[] args, ref PortNumber? port, ref string host) {
         for (var i = 0; i < args.Length; i++) {
-            if (args[i] == "--port" && i + 1 < args.Length && int.TryParse(args[i + 1], out var p)) {
-                port = p;
+            if (args[i] == "--port" && i + 1 < args.Length && PortNumber.TryParse(args[i + 1], out var parsedPort)) {
+                port = parsedPort;
                 i++;
             } else if (args[i] == "--host" && i + 1 < args.Length) {
                 host = args[i + 1];

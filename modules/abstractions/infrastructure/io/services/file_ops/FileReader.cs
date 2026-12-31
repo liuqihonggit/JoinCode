@@ -77,14 +77,14 @@ public sealed class FileReader {
         }
 
         var fileLength = _fs.GetFileLength(normalizedPath);
-        if (fileLength > _config.MaxReadSize) {
+        if (fileLength > _config.MaxReadSize.Value) {
             var sizeDiagnostic = ToolDiagnostic.Create(
                 "FileTooLarge",
-                $"File content ({fileLength} bytes) exceeds maximum allowed size ({_config.MaxReadSize} bytes).",
+                $"File content ({fileLength} bytes) exceeds maximum allowed size ({_config.MaxReadSize.Value} bytes).",
                 [
                     new DiagnosticDetail("filePath", normalizedPath),
                     new DiagnosticDetail("fileSize", fileLength.ToString()),
-                    new DiagnosticDetail("maxSize", _config.MaxReadSize.ToString()),
+                    new DiagnosticDetail("maxSize", _config.MaxReadSize.Value.ToString()),
                 ],
                 ["使用 offset 和 limit 参数读取文件的部分内容。", $"使用 {SearchToolNameEnumConstants.Grep} 工具搜索特定内容而非读取整个文件。"]);
             return FileReadResult.FailureResult(normalizedPath, sizeDiagnostic);
@@ -170,7 +170,7 @@ public sealed class FileReader {
     private async Task<(bool IsBinary, string Reason)> IsBinaryFileAsync(string filePath, CancellationToken cancellationToken) {
         try {
             await using var stream = _fs.CreateStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            var buffer = new byte[_config.BinaryDetectionBufferSize];
+            var buffer = new byte[(int)_config.BinaryDetectionBufferSize.Value];
             var bytesRead = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
 
             if (bytesRead == 0) return (false, "Empty file");

@@ -405,7 +405,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
 
         var removeResult = await _gitRunner.ExecuteAsync(
             $"worktree remove --force \"{session.WorktreePath}\"",
-            session.GitRootPath.Value,
+            DirectoryPath.From(session.GitRootPath.Value),
             cancellationToken).ConfigureAwait(false);
 
         if (!removeResult.Success) {
@@ -415,7 +415,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
 
         await _gitRunner.ExecuteAsync(
             $"branch -D {session.BranchName.Value}",
-            session.GitRootPath.Value,
+            DirectoryPath.From(session.GitRootPath.Value),
             cancellationToken).ConfigureAwait(false);
 
         _logger?.LogInformation("跨进程直接清理 worktree 成功: {Path}", session.WorktreePath);

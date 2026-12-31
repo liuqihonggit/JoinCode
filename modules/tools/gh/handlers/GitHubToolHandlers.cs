@@ -613,7 +613,7 @@ public partial class GitHubToolHandlers {
             if (parsed is not null) return parsed;
         }
         if (_git is null) return null;
-        var gitResult = await _git.ExecuteAsync("remote get-url origin", workingDir, ct).ConfigureAwait(false);
+        var gitResult = await _git.ExecuteAsync("remote get-url origin", DirectoryPath.From(workingDir), ct).ConfigureAwait(false);
         if (!gitResult.Success || string.IsNullOrWhiteSpace(gitResult.Output)) return null;
         return ParseGitHubRemoteUrl(gitResult.Output.Trim());
     }

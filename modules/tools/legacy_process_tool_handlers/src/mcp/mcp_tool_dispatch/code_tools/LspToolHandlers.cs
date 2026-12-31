@@ -463,7 +463,7 @@ public class LspToolHandlers {
             var args = string.Join(" ", new[] { "check-ignore" }.Concat(batch.Select(p => $"\"{p}\"")));
 
             try {
-                var result = await _gitRunner.ExecuteAsync(args, cwd).ConfigureAwait(false);
+                var result = await _gitRunner.ExecuteAsync(args, DirectoryPath.From(cwd)).ConfigureAwait(false);
 
                 if (result.Success && !string.IsNullOrWhiteSpace(result.Output)) {
                     foreach (var line in result.Output.Split('\n')) {

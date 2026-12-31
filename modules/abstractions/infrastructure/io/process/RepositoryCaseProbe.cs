@@ -28,14 +28,14 @@ public sealed class RepositoryCaseProbe {
     /// <returns>体检结果；不是 Git 仓库或 git 不可用时返回 null</returns>
     public async Task<RepoCaseAuditResult?> ProbeAsync(string repoRoot, CancellationToken ct = default) {
         var ignoreCaseResult = await _git
-            .ExecuteAsync("config --get core.ignorecase", repoRoot, ct)
+            .ExecuteAsync("config --get core.ignorecase", DirectoryPath.From(repoRoot), ct)
             .ConfigureAwait(false);
         var coreIgnoreCase = ignoreCaseResult.Success && bool.TryParse(ignoreCaseResult.Output.Trim(), out var parsed)
             ? parsed
             : (bool?)null;
 
         // -z 以 NUL 分隔，避免文件名含换行/空格时被拆错
-        var filesResult = await _git.ExecuteAsync("ls-files -z", repoRoot, ct).ConfigureAwait(false);
+        var filesResult = await _git.ExecuteAsync("ls-files -z", DirectoryPath.From(repoRoot), ct).ConfigureAwait(false);
         if (!filesResult.Success)
             return null;
 

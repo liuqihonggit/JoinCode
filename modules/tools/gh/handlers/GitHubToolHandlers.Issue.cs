@@ -493,7 +493,7 @@ public partial class GitHubToolHandlers {
             var branchName = string.IsNullOrWhiteSpace(name) ? $"issue-{number}" : name;
             var checkoutArg = (checkout ?? true) ? "-b" : "-B";
             var baseArg = string.IsNullOrWhiteSpace(@base) ? "" : $" {@base}";
-            var result = await _git.ExecuteAsync($"checkout {checkoutArg} {branchName}{baseArg}", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+            var result = await _git.ExecuteAsync($"checkout {checkoutArg} {branchName}{baseArg}", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
             return result.Success ? Ok($"已创建分支 {branchName}", $"Issue #{number} 开发分支") : Fail($"创建分支失败: {result.Output}");
         }).ConfigureAwait(false);
 

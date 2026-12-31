@@ -6,20 +6,20 @@ namespace Services.Update;
 /// > ADR: 0064
 /// </summary>
 public sealed class UpdateServer {
-    private readonly int _port;
+    private readonly PortNumber _port;
     private readonly string _contentRoot;
     private readonly IFileSystem _fs;
     private WebApplication? _app;
     private readonly CancellationTokenSource _cts = new();
 
     /// <summary>服务器基础 URL</summary>
-    public string Url => $"http://localhost:{_port}";
+    public string Url => $"http://localhost:{_port.Value}";
 
     /// <summary>
     /// 私有构造 — 仅字段赋值，网络 IO（GetAvailablePort）由静态工厂完成
     /// <para>消除半构造化：GetAvailablePort 抛 SocketException 时对象未创建，无悬垂字段。</para>
     /// </summary>
-    private UpdateServer(IFileSystem fs, int port, string contentRoot) {
+    private UpdateServer(IFileSystem fs, PortNumber port, string contentRoot) {
         _fs = fs;
         _port = port;
         _contentRoot = contentRoot;
@@ -33,7 +33,7 @@ public sealed class UpdateServer {
     /// <param name="contentRoot">内容根目录（包含 manifest.json 和 releases/ 子目录）</param>
     public static UpdateServer Create(IFileSystem fs, PortNumber? port = null, string? contentRoot = null) {
         ArgumentNullException.ThrowIfNull(fs);
-        var actualPort = port is { } explicitPort ? explicitPort.Value : GetAvailablePort();
+        var actualPort = port is { } explicitPort ? explicitPort : PortNumber.From(GetAvailablePort());
         var actualContentRoot = contentRoot ?? AppDataConstants.Paths.UpdateContentDirectory;
         return new UpdateServer(fs, actualPort, actualContentRoot);
     }

@@ -43,9 +43,9 @@ internal sealed class SystemActuatorConfig {
     /// <summary>命令字符串。</summary>
     public required CommandLine Command { get; init; }
     /// <summary>工作目录。</summary>
-    public required string WorkingDirectory { get; init; }
-    /// <summary>超时毫秒（null/≤0 不超时）。</summary>
-    public required int? TimeoutMs { get; init; }
+    public required DirectoryPath WorkingDirectory { get; init; }
+    /// <summary>超时时长（null/零/非正数表示不超时）。</summary>
+    public required Duration? Timeout { get; init; }
     /// <summary>日志记录器。</summary>
     public required ILogger? Logger { get; init; }
     /// <summary>文件系统抽象。</summary>

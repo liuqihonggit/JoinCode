@@ -98,7 +98,7 @@ public sealed class WorktreeLifecycleGuard : IAsyncDisposable {
         var forceArg = force ? " --force" : string.Empty;
         var removeResult = await _gitRunner.ExecuteAsync(
             $"worktree remove{forceArg} \"{_worktreePath}\"",
-            _mainPath,
+            DirectoryPath.From(_mainPath),
             cancellationToken).ConfigureAwait(false);
 
         if (!removeResult.Success) {
@@ -110,7 +110,7 @@ public sealed class WorktreeLifecycleGuard : IAsyncDisposable {
         if (_branchName is not null) {
             await _gitRunner.ExecuteAsync(
                 $"branch -D {_branchName}",
-                _mainPath,
+                DirectoryPath.From(_mainPath),
                 cancellationToken).ConfigureAwait(false);
         }
 

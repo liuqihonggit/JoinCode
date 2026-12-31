@@ -49,7 +49,7 @@ public class FileReaderDiagnosticTests {
     [Fact]
     public async Task ReadFileAsync_FileTooLarge_ReturnsFileTooLargeDiagnostic() {
         // 使用极小的 MaxReadSize 触发过大检测
-        var config = new FileOperationConfig { MaxReadSize = 10 };
+        var config = new FileOperationConfig { MaxReadSize = ByteSize.FromBytes(10) };
         var reader = new FileReader(Fs, config);
         var filePath = "/test/too_large_file_for_diagnostic_test.txt";
 

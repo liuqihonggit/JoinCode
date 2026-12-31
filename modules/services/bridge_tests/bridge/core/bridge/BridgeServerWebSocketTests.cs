@@ -18,7 +18,7 @@ public sealed class BridgeServerWebSocketTests : IAsyncDisposable {
         _port = Random.Shared.Next(8800, 9800);
         _server = new BridgeServer(
             CreateFileOpMock().Object,
-            port: _port,
+            port: PortNumber.From(_port),
             logger: NullLogger<BridgeServer>.Instance,
             actuatorRegistry: CreateShellServiceMock().Object,
             ideService: CreateIdeServiceMock().Object);
@@ -185,7 +185,7 @@ public sealed class BridgeServerWebSocketTests : IAsyncDisposable {
         var port = Random.Shared.Next(9800, 9999);
         await using var serverNoIde = new BridgeServer(
             CreateFileOpMock().Object,
-            port: port,
+            port: PortNumber.From(port),
             logger: NullLogger<BridgeServer>.Instance,
             actuatorRegistry: CreateShellServiceMock().Object,
             ideService: null);

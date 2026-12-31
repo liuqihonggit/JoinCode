@@ -20,10 +20,10 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>TCP 消息推送端口（SSE 降级备用）。</summary>
-    public int TcpPort { get; }
+    public PortNumber TcpPort { get; }
 
     /// <summary>获取服务器监听端口。</summary>
-    public int Port { get; }
+    public PortNumber Port { get; }
 
     /// <summary>获取服务器是否正在运行。</summary>
     public bool IsRunning => _running;
@@ -39,24 +39,26 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
     /// </summary>
     /// <param name="settings">settings.json 配置（vendor 字典作为模型配置来源）。</param>
     /// <param name="providerRegistry">Provider 定义注册表（用于配置认证头）。</param>
-    /// <param name="port">监听端口，默认 3457。</param>
+    /// <param name="port">监听端口；null = 生产默认 3457。</param>
     /// <param name="host">监听主机，默认 localhost。</param>
     /// <param name="logger">日志记录器。</param>
     public AgentHubServer(
         SettingsJson settings,
         IProviderDefinitionRegistry providerRegistry,
-        int port = 3457,
+        PortNumber? port = null,
         string host = "localhost",
         ILogger<AgentHubServer>? logger = null) {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(providerRegistry);
         _logger = logger;
-        Port = port;
-        TcpPort = port + 1;
+        var effectivePort = port ?? PortNumber.From(3457);
+        Port = effectivePort;
+        // port+1 超出 1–65535 时由 PortNumber.From fail-fast（沿用原构造期范围防御）。
+        TcpPort = PortNumber.From(effectivePort.Value + 1);
         _cts = new CancellationTokenSource();
         _httpListener = new HttpListener();
-        _httpListener.Prefixes.Add($"http://{host}:{port}/");
-        _tcpListener = new TcpListener(IPAddress.Loopback, TcpPort);
+        _httpListener.Prefixes.Add($"http://{host}:{effectivePort.Value}/");
+        _tcpListener = new TcpListener(IPAddress.Loopback, TcpPort.Value);
 
         BuildCatalog(settings, providerRegistry);
     }
@@ -70,7 +72,7 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
 
         _httpListener.Start();
         _running = true;
-        _logger?.LogInformation("[AgentHubServer] 服务器已启动，端口: {Port}", Port);
+        _logger?.LogInformation("[AgentHubServer] 服务器已启动，端口: {Port}", Port.Value);
 
         _startupStatusTask = Task.Run(async () => await ReportStartupStatusAsync().ConfigureAwait(false));
         _modelFetchTask = Task.Run(async () => await FetchModelsAsync().ConfigureAwait(false));
@@ -79,7 +81,7 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
         if (_tcpListener is not null) {
             _tcpListener.Start();
             _tcpListenerTask = Task.Run(TcpListenAsync);
-            _logger?.LogInformation("[AgentHubServer] TCP 消息端口已启动: {TcpPort}", TcpPort);
+            _logger?.LogInformation("[AgentHubServer] TCP 消息端口已启动: {TcpPort}", TcpPort.Value);
         }
     }
 

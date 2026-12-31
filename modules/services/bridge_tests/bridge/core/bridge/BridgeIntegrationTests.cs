@@ -12,6 +12,15 @@ public sealed class BridgeIntegrationTests {
         return mock;
     }
 
+    /// <summary>探测一个 OS 分配的临时有效端口（PortNumber 禁止 0，不能再用 port: 0 规避冲突）。</summary>
+    private static PortNumber GetAvailablePort() {
+        using var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        return PortNumber.From(port);
+    }
+
     #region BridgeServerHostedService + CapacityWakeService
 
     [Fact]
@@ -20,7 +29,7 @@ public sealed class BridgeIntegrationTests {
         var fileOpMock = CreateFileOpMock();
         var bridgeServer = new BridgeServer(
             fileOpMock.Object,
-            port: 0,
+            port: GetAvailablePort(),
             logger: NullLogger<BridgeServer>.Instance);
 
         var config = new BridgeConfig { Enabled = true };
@@ -50,7 +59,7 @@ public sealed class BridgeIntegrationTests {
         var fileOpMock = CreateFileOpMock();
         var bridgeServer = new BridgeServer(
             fileOpMock.Object,
-            port: 0,
+            port: GetAvailablePort(),
             logger: NullLogger<BridgeServer>.Instance);
 
         var config = new BridgeConfig { Enabled = true };

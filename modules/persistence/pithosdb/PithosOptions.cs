@@ -61,11 +61,11 @@ public enum BlockCacheKind
 public sealed class PithosOptions
 {
     /// <summary>
-    /// In-memory MemTable size in bytes at which a flush to an L0 SSTable is
+    /// In-memory MemTable size at which a flush to an L0 SSTable is
     /// triggered. Larger values reduce write amplification but increase memory
     /// usage and recovery time. Default: 4 MB.
     /// </summary>
-    public long MemTableSizeThreshold { get; init; } = 4 * 1024 * 1024;
+    public ByteSize MemTableSizeThreshold { get; init; } = ByteSize.FromMegabytes(4);
 
     /// <summary>
     /// Target false positive probability for per-SSTable bloom filters (exclusive
@@ -93,15 +93,15 @@ public sealed class PithosOptions
     public int LevelSizeMultiplier { get; init; } = 10;
 
     /// <summary>
-    /// Maximum number of bytes the shared block cache may hold. Frequently-read
-    /// SSTable blocks are kept in memory until evicted. Set to 0 to disable.
+    /// Maximum capacity the shared block cache may hold. Frequently-read
+    /// SSTable blocks are kept in memory until evicted. Set to <see cref="ByteSize.Zero"/> to disable.
     /// Default: 8 MB.
     /// </summary>
-    public long BlockCacheSizeBytes { get; init; } = 8 * 1024 * 1024;
+    public ByteSize BlockCacheSizeBytes { get; init; } = ByteSize.FromMegabytes(8);
 
     /// <summary>
     /// Eviction policy for the block cache. Default: <see cref="BlockCacheKind.Lru"/>.
-    /// Ignored when <see cref="BlockCacheSizeBytes"/> is 0.
+    /// Ignored when <see cref="BlockCacheSizeBytes"/> is <see cref="ByteSize.Zero"/>.
     /// </summary>
     public BlockCacheKind BlockCacheKind { get; init; } = BlockCacheKind.Lru;
 
@@ -187,7 +187,7 @@ public sealed class PithosOptions
     /// </summary>
     internal void Validate()
     {
-        if (MemTableSizeThreshold <= 0)
+        if (MemTableSizeThreshold.IsZero)
             throw new ArgumentOutOfRangeException(nameof(MemTableSizeThreshold), "Must be greater than zero.");
 
         if (BloomFilterFalsePositiveRate is <= 0 or >= 1)
@@ -202,7 +202,7 @@ public sealed class PithosOptions
         if (LevelSizeMultiplier < 2)
             throw new ArgumentOutOfRangeException(nameof(LevelSizeMultiplier), "Must be at least 2.");
 
-        if (BlockCacheSizeBytes < 0)
+        if (BlockCacheSizeBytes.Value < 0)
             throw new ArgumentOutOfRangeException(nameof(BlockCacheSizeBytes), "Must be zero or greater.");
 
         if (WalSyncMode == WalSyncMode.Periodic && WalSyncIntervalMs <= 0)

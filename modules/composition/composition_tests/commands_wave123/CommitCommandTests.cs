@@ -19,9 +19,9 @@ public sealed class CommitCommandTests {
 
     private static Mock<IGitCommandRunner> CreateMockGitRunner(string statusOutput = "") {
         var mock = new Mock<IGitCommandRunner>();
-        mock.Setup(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        mock.Setup(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = statusOutput, ExitCode = 0 });
-        mock.Setup(r => r.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        mock.Setup(r => r.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = "done", ExitCode = 0 });
         return mock;
     }
@@ -54,7 +54,7 @@ public sealed class CommitCommandTests {
 
         result.ShouldContinue.Should().BeTrue("首次调用应返回 Continue");
         gitRunner.Verify(
-            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()),
             Times.Never,
             "首次调用应仅显示说明,不执行任何 git 命令");
     }
@@ -84,7 +84,7 @@ public sealed class CommitCommandTests {
 
         result.ShouldContinue.Should().BeTrue();
         gitRunner.Verify(
-            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()),
             Times.AtLeastOnce,
             "二次调用应确认执行 git 命令");
     }
@@ -104,7 +104,7 @@ public sealed class CommitCommandTests {
 
         result.ShouldContinue.Should().BeTrue();
         gitRunner.Verify(
-            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()),
             Times.AtLeastOnce,
             "无 SessionId 应跳过渐进式披露,直接执行 git");
     }
@@ -134,7 +134,7 @@ public sealed class CommitCommandTests {
 
         result.ShouldContinue.Should().BeTrue();
         gitRunner.Verify(
-            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()),
             Times.AtLeastOnce,
             "60s 窗口内二次调用应执行 git");
     }
@@ -152,7 +152,7 @@ public sealed class CommitCommandTests {
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("用法: /commit [message]");
         gitRunner.Verify(
-            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()),
             Times.Never,
             "帮助旗标不能进入渐进式披露/提交流程");
     }
@@ -171,7 +171,7 @@ public sealed class CommitCommandTests {
         output.Should().Contain("未知选项: --amend");
         output.Should().Contain("用法: /commit [message]");
         gitRunner.Verify(
-            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()),
             Times.Never,
             "不支持的旗标不能当成提交消息被执行");
     }
@@ -182,8 +182,8 @@ public sealed class CommitCommandTests {
         var argvCommands = new List<IReadOnlyList<string>>();
         var gitRunner = new Mock<IGitCommandRunner>();
         gitRunner
-            .Setup(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string command, string? _, CancellationToken _) => {
+            .Setup(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string command, DirectoryPath? _, CancellationToken _) => {
                 commands.Add(command);
                 return new GitCommandResult {
                     Success = true,
@@ -192,8 +192,8 @@ public sealed class CommitCommandTests {
                 };
             });
         gitRunner
-            .Setup(r => r.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyList<string> args, string? _, CancellationToken _) => {
+            .Setup(r => r.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<string> args, DirectoryPath? _, CancellationToken _) => {
                 argvCommands.Add(args);
                 return new GitCommandResult { Success = true, Output = "done", ExitCode = 0 };
             });
@@ -217,15 +217,15 @@ public sealed class CommitCommandTests {
         var argvCommands = new List<IReadOnlyList<string>>();
         var gitRunner = new Mock<IGitCommandRunner>();
         gitRunner
-            .Setup(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string command, string? _, CancellationToken _) => new GitCommandResult {
+            .Setup(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string command, DirectoryPath? _, CancellationToken _) => new GitCommandResult {
                 Success = true,
                 Output = command.StartsWith("status", StringComparison.Ordinal) ? "M  a.cs" : "done",
                 ExitCode = 0,
             });
         gitRunner
-            .Setup(r => r.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyList<string> args, string? _, CancellationToken _) => {
+            .Setup(r => r.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<string> args, DirectoryPath? _, CancellationToken _) => {
                 argvCommands.Add(args);
                 return new GitCommandResult { Success = true, Output = "done", ExitCode = 0 };
             });

@@ -575,6 +575,35 @@ public sealed partial class TypedValueJsonContractTests {
         dto.OptionalSize.Should().Be(ByteSize.FromBytes(2048));
     }
 
+    [Fact]
+    public void ByteSize_TypeConverter_ParsesNonNegativeByteString() {
+        var converter = new ByteSizeTypeConverter();
+        converter.CanConvertFrom(typeof(string)).Should().BeTrue();
+        converter.CanConvertTo(typeof(string)).Should().BeTrue();
+
+        var parsed = converter.ConvertFrom(null, CultureInfo.InvariantCulture, "4096");
+        parsed.Should().Be(ByteSize.FromBytes(4096));
+        converter.ConvertTo(ByteSize.FromBytes(4096), typeof(string)).Should().Be("4096");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("abc")]
+    [InlineData("12.5")]
+    public void ByteSize_TypeConverter_InvalidText_ThrowsFormatException(string text) {
+        var converter = new ByteSizeTypeConverter();
+        var act = () => converter.ConvertFrom(null, CultureInfo.InvariantCulture, text);
+        act.Should().Throw<FormatException>();
+    }
+
+    [Fact]
+    public void ByteSize_TypeConverter_NegativeString_ThrowsArgumentOutOfRange() {
+        var converter = new ByteSizeTypeConverter();
+        var act = () => converter.ConvertFrom(null, CultureInfo.InvariantCulture, "-1");
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
     // ---------- PortNumber ----------
 
     [Fact]

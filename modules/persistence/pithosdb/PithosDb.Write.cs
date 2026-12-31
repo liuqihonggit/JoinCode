@@ -472,7 +472,7 @@ public sealed partial class PithosDb {
     private void MaybeFlushMemTable(DbView view)
     {
         if (_options.InMemory) return;
-        if (view.ActiveMemTable.SizeBytes < _options.MemTableSizeThreshold) return;
+        if (view.ActiveMemTable.SizeBytes < _options.MemTableSizeThreshold.Value) return;
 
         FlushActiveMemTable(view);
     }

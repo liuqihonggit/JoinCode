@@ -35,13 +35,13 @@ public sealed class AutoRebaseService : IAutoRebaseService {
         var rebase = GitSubCommand.Rebase.ToValue();
         var stash = GitSubCommand.Stash.ToValue();
 
-        var fetchResult = await _gitRunner.ExecuteAsync($"{fetch} {upstream}", workDir, cancellationToken).ConfigureAwait(false);
+        var fetchResult = await _gitRunner.ExecuteAsync($"{fetch} {upstream}", DirectoryPath.From(workDir), cancellationToken).ConfigureAwait(false);
         if (!fetchResult.Success) {
             _logger?.LogWarning("[AutoRebase] fetch 失败 for {AgentId}: {Error}", request.AgentId, fetchResult.Error);
             return Failed($"fetch 失败: {fetchResult.Error}");
         }
 
-        var upstreamCount = await _gitRunner.GetUpstreamCommitCountAsync(upstream, workDir, cancellationToken).ConfigureAwait(false);
+        var upstreamCount = await _gitRunner.GetUpstreamCommitCountAsync(upstream, DirectoryPath.From(workDir), cancellationToken).ConfigureAwait(false);
         if (upstreamCount < 0) {
             _logger?.LogWarning("[AutoRebase] rev-list 解析失败 for {AgentId}", request.AgentId);
             return Failed("rev-list 解析失败");
@@ -51,11 +51,11 @@ public sealed class AutoRebaseService : IAutoRebaseService {
             return Skipped("主干无新提交");
         }
 
-        var hasUncommitted = await _gitRunner.HasUncommittedChangesAsync(workDir, cancellationToken).ConfigureAwait(false);
+        var hasUncommitted = await _gitRunner.HasUncommittedChangesAsync(DirectoryPath.From(workDir), cancellationToken).ConfigureAwait(false);
 
         var stashed = false;
         if (hasUncommitted) {
-            var stashResult = await _gitRunner.ExecuteAsync($"{stash} push -m \"auto-rebase-stash\"", workDir, cancellationToken).ConfigureAwait(false);
+            var stashResult = await _gitRunner.ExecuteAsync($"{stash} push -m \"auto-rebase-stash\"", DirectoryPath.From(workDir), cancellationToken).ConfigureAwait(false);
             if (!stashResult.Success) {
                 _logger?.LogWarning("[AutoRebase] stash 失败 for {AgentId}: {Error}", request.AgentId, stashResult.Error);
                 return Failed($"stash 失败: {stashResult.Error}");
@@ -63,7 +63,7 @@ public sealed class AutoRebaseService : IAutoRebaseService {
             stashed = true;
         }
 
-        var rebaseResult = await _gitRunner.ExecuteAsync($"{rebase} {upstream}", workDir, cancellationToken).ConfigureAwait(false);
+        var rebaseResult = await _gitRunner.ExecuteAsync($"{rebase} {upstream}", DirectoryPath.From(workDir), cancellationToken).ConfigureAwait(false);
 
         if (rebaseResult.Success) {
             if (stashed)
@@ -85,9 +85,9 @@ public sealed class AutoRebaseService : IAutoRebaseService {
         bool stashed,
         CancellationToken ct) {
         var rebase = GitSubCommand.Rebase.ToValue();
-        var conflictFiles = await _gitRunner.GetConflictFilesAsync(workDir, ct).ConfigureAwait(false);
+        var conflictFiles = await _gitRunner.GetConflictFilesAsync(DirectoryPath.From(workDir), ct).ConfigureAwait(false);
 
-        await _gitRunner.ExecuteAsync($"{rebase} --abort", workDir, ct).ConfigureAwait(false);
+        await _gitRunner.ExecuteAsync($"{rebase} --abort", DirectoryPath.From(workDir), ct).ConfigureAwait(false);
 
         if (stashed)
             await SafeStashPopAsync(workDir, ct).ConfigureAwait(false);
@@ -108,7 +108,7 @@ public sealed class AutoRebaseService : IAutoRebaseService {
 
     private async Task SafeStashPopAsync(string workDir, CancellationToken ct) {
         try {
-            await _gitRunner.ExecuteAsync($"{GitSubCommand.Stash.ToValue()} pop", workDir, ct).ConfigureAwait(false);
+            await _gitRunner.ExecuteAsync($"{GitSubCommand.Stash.ToValue()} pop", DirectoryPath.From(workDir), ct).ConfigureAwait(false);
         } catch (Exception ex) {
             _logger?.LogWarning("[AutoRebase] stash pop 异常: {Error}", ex.Message);
         }

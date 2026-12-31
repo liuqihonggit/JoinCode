@@ -258,10 +258,19 @@ public sealed partial class SettingsMapper : ServiceEntity {
             AllowUnixSockets = settings.AllowUnixSockets is { Count: > 0 } sockets ? [.. sockets] : defaults.AllowUnixSockets,
             AllowAllUnixSockets = settings.AllowAllUnixSockets ?? defaults.AllowAllUnixSockets,
             AllowLocalBinding = settings.AllowLocalBinding ?? defaults.AllowLocalBinding,
-            HttpProxyPort = settings.HttpProxyPort ?? defaults.HttpProxyPort,
-            SocksProxyPort = settings.SocksProxyPort ?? defaults.SocksProxyPort,
+            HttpProxyPort = MapProxyPort(settings.HttpProxyPort, defaults.HttpProxyPort),
+            SocksProxyPort = MapProxyPort(settings.SocksProxyPort, defaults.SocksProxyPort),
         };
     }
+
+    /// <summary>
+    /// 代理端口映射 — DTO 的裸 <c>int?</c> 转为 <c>PortNumber?</c>。
+    /// <para>DTO 未给值（null）保留默认；显式给出的值必须落在 1–65535，
+    /// 0/负值/越界不静默回退默认，由 <see cref="PortNumber.From"/> fail-fast 抛
+    /// <see cref="ArgumentOutOfRangeException"/>（属 <see cref="ArgumentException"/>）。</para>
+    /// </summary>
+    private static PortNumber? MapProxyPort(int? raw, PortNumber? defaults) =>
+        raw is { } value ? PortNumber.From(value) : defaults;
 
     /// <summary>ripgrep 子配置映射 — command 为空视为未配置，保留默认。</summary>
     private static SandboxRipgrepConfig? MapSandboxRipgrep(SandboxRipgrepSettings? settings, SandboxRipgrepConfig? defaults) {

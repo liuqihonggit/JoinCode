@@ -14,65 +14,65 @@ public sealed class ServiceRegistrationConfigTests {
 
     [Fact]
     public void ValidateFileOperationConfig_MaxReadSizeBelowMin_ReturnsFalse() {
-        var config = new FileOperationConfig { MaxReadSize = 1023 };
+        var config = new FileOperationConfig { MaxReadSize = ByteSize.FromBytes(1023) };
         ServiceRegistrationConfigValidator.ValidateFileOperationConfig(config).Should().BeFalse();
     }
 
     [Fact]
     public void ValidateFileOperationConfig_MaxReadSizeAtMin_ReturnsTrue() {
-        var config = new FileOperationConfig { MaxReadSize = 1024 };
+        var config = new FileOperationConfig { MaxReadSize = ByteSize.FromBytes(1024) };
         ServiceRegistrationConfigValidator.ValidateFileOperationConfig(config).Should().BeTrue();
     }
 
     [Fact]
     public void ValidateFileOperationConfig_MaxReadSizeAboveMax_ReturnsFalse() {
-        var config = new FileOperationConfig { MaxReadSize = 1024L * 1024 * 1024 + 1 };
+        var config = new FileOperationConfig { MaxReadSize = ByteSize.FromBytes(1024L * 1024 * 1024 + 1) };
         ServiceRegistrationConfigValidator.ValidateFileOperationConfig(config).Should().BeFalse();
     }
 
     [Fact]
     public void ValidateFileOperationConfig_MaxWriteSizeBelowMin_ReturnsFalse() {
-        var config = new FileOperationConfig { MaxWriteSize = 1023 };
+        var config = new FileOperationConfig { MaxWriteSize = ByteSize.FromBytes(1023) };
         ServiceRegistrationConfigValidator.ValidateFileOperationConfig(config).Should().BeFalse();
     }
 
     [Fact]
     public void ValidateFileOperationConfig_MaxWriteSizeAboveMax_ReturnsFalse() {
-        var config = new FileOperationConfig { MaxWriteSize = 1024 * 1024 * 1024 + 1 };
+        var config = new FileOperationConfig { MaxWriteSize = ByteSize.FromBytes(1024 * 1024 * 1024 + 1) };
         ServiceRegistrationConfigValidator.ValidateFileOperationConfig(config).Should().BeFalse();
     }
 
     [Fact]
     public void ValidateFileOperationConfig_BufferSizeBelowMin_ReturnsFalse() {
-        var config = new FileOperationConfig { BufferSize = 511 };
+        var config = new FileOperationConfig { BufferSize = ByteSize.FromBytes(511) };
         ServiceRegistrationConfigValidator.ValidateFileOperationConfig(config).Should().BeFalse();
     }
 
     [Fact]
     public void ValidateFileOperationConfig_BufferSizeAboveMax_ReturnsFalse() {
-        var config = new FileOperationConfig { BufferSize = 1024 * 1024 + 1 };
+        var config = new FileOperationConfig { BufferSize = ByteSize.FromBytes(1024 * 1024 + 1) };
         ServiceRegistrationConfigValidator.ValidateFileOperationConfig(config).Should().BeFalse();
     }
 
     [Fact]
     public void ValidateFileOperationConfig_BinaryDetectionBufferSizeBelowMin_ReturnsFalse() {
-        var config = new FileOperationConfig { BinaryDetectionBufferSize = 1023 };
+        var config = new FileOperationConfig { BinaryDetectionBufferSize = ByteSize.FromBytes(1023) };
         ServiceRegistrationConfigValidator.ValidateFileOperationConfig(config).Should().BeFalse();
     }
 
     [Fact]
     public void ValidateFileOperationConfig_BinaryDetectionBufferSizeAboveMax_ReturnsFalse() {
-        var config = new FileOperationConfig { BinaryDetectionBufferSize = 64 * 1024 + 1 };
+        var config = new FileOperationConfig { BinaryDetectionBufferSize = ByteSize.FromBytes(64 * 1024 + 1) };
         ServiceRegistrationConfigValidator.ValidateFileOperationConfig(config).Should().BeFalse();
     }
 
     [Fact]
     public void ValidateFileOperationConfig_AllBoundariesAtExactLimits_ReturnsTrue() {
         var config = new FileOperationConfig {
-            MaxReadSize = 1024,
-            MaxWriteSize = 1024,
-            BufferSize = 512,
-            BinaryDetectionBufferSize = 1024
+            MaxReadSize = ByteSize.FromBytes(1024),
+            MaxWriteSize = ByteSize.FromBytes(1024),
+            BufferSize = ByteSize.FromBytes(512),
+            BinaryDetectionBufferSize = ByteSize.FromBytes(1024)
         };
         ServiceRegistrationConfigValidator.ValidateFileOperationConfig(config).Should().BeTrue();
     }

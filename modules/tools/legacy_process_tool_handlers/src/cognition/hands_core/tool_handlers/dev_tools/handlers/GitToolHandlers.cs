@@ -532,7 +532,7 @@ public partial class GitToolHandlers {
     private async Task<GitCommandResult> ExecuteGitCommandAsync(GitSubCommand subCommand, string arguments, string? workingDirectory, CancellationToken cancellationToken) {
         var cwd = !string.IsNullOrWhiteSpace(workingDirectory) ? workingDirectory : (_currentWorkingDirectory ?? _fs.GetCurrentDirectory());
 
-        var result = await _gitRunner.ExecuteAsync(arguments, cwd, cancellationToken).ConfigureAwait(false);
+        var result = await _gitRunner.ExecuteAsync(arguments, DirectoryPath.From(cwd), cancellationToken).ConfigureAwait(false);
         RecordGitMetrics(subCommand.ToValue(), result.Success);
 
         if (!result.Success) {
@@ -551,7 +551,7 @@ public partial class GitToolHandlers {
         var cwd = !string.IsNullOrWhiteSpace(workingDirectory) ? workingDirectory : (_currentWorkingDirectory ?? _fs.GetCurrentDirectory());
         var display = string.Join(' ', arguments);
 
-        var result = await _gitRunner.ExecuteArgvAsync(arguments, cwd, cancellationToken).ConfigureAwait(false);
+        var result = await _gitRunner.ExecuteArgvAsync(arguments, DirectoryPath.From(cwd), cancellationToken).ConfigureAwait(false);
         RecordGitMetrics(subCommand.ToValue(), result.Success);
 
         if (!result.Success) {

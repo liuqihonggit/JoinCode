@@ -286,7 +286,7 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
         arguments.Append(" -- \"").Append(pathspec).Append('"');
 
         try {
-            var result = await _gitCommandRunner.ExecuteAsync(arguments.ToString(), _workspaceRoot, ct).ConfigureAwait(false);
+            var result = await _gitCommandRunner.ExecuteAsync(arguments.ToString(), DirectoryPath.From(_workspaceRoot), ct).ConfigureAwait(false);
             if (result.ExitCode is not (0 or 1)) {
                 Diag.WriteLine($"[DTOT-GREP] git grep 不可用（ExitCode={result.ExitCode}, pathspec={pathspec}），退回文件扫描");
                 return null;
@@ -315,7 +315,7 @@ internal sealed class DToTProbeExecutor : IDToTProbeExecutor {
         }
 
         try {
-            var result = await _gitCommandRunner.ExecuteAsync($"log --no-decorate --oneline -n {GitLogLimit}", _workspaceRoot, ct).ConfigureAwait(false);
+            var result = await _gitCommandRunner.ExecuteAsync($"log --no-decorate --oneline -n {GitLogLimit}", DirectoryPath.From(_workspaceRoot), ct).ConfigureAwait(false);
             if (!result.Success) {
                 return new DToTProbeHit(source, query, 0, []);
             }

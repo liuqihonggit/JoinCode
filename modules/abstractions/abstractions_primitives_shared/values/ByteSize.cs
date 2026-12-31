@@ -5,9 +5,10 @@ namespace JoinCode.Abstractions.Values;
 /// <para>消除「字节 / 字符 / token 同为 long/int」的量纲混用；非负；不提供到 long/int 的隐式转换，取值必须显式 <see cref="Value"/>。
 /// 与 <c>TokenCount</c>（token 计数）语义分开，互不隐式转换。default 表示零字节（<see cref="Zero"/>）。
 /// 单位换算按二进制口径：1 KiB = 1024 字节，1 MiB = 1024 KiB。配置 DTO 仍保留原 long/int 字段，由映射层转换。
-/// JSON 线上格式为裸数字（字节数）。</para>
+/// JSON 线上格式为裸数字（字节数）；配置字符串绑定由 <see cref="ByteSizeTypeConverter"/> 完成。</para>
 /// </summary>
 [JsonConverter(typeof(ByteSizeJsonConverter))]
+[TypeConverter(typeof(ByteSizeTypeConverter))]
 public readonly record struct ByteSize : IComparable<ByteSize> {
     /// <summary>零字节 — 与 default(ByteSize) 等值。</summary>
     public static ByteSize Zero => default;
@@ -83,4 +84,43 @@ public sealed class ByteSizeJsonConverter : IntegerValueJsonConverter<ByteSize> 
 
     /// <inheritdoc/>
     protected override long ToRaw(ByteSize value) => value.Value;
+}
+
+/// <summary>
+/// ByteSize 的配置绑定 TypeConverter — 供 Microsoft.Extensions.Configuration 等
+/// 把配置字符串以 InvariantCulture 解析为非负 long 字节数；空/非数字文本抛 <see cref="FormatException"/>，
+/// 负值由 <see cref="ByteSize.FromBytes"/> 抛 <see cref="ArgumentOutOfRangeException"/>。
+/// 不改变 JSON 裸数字线上格式。
+/// </summary>
+public sealed class ByteSizeTypeConverter : TypeConverter {
+    /// <inheritdoc/>
+    public override bool CanConvertFrom(ITypeDescriptorContext? context, Type sourceType) =>
+        sourceType == typeof(string) || base.CanConvertFrom(context, sourceType);
+
+    /// <inheritdoc/>
+    public override bool CanConvertTo(ITypeDescriptorContext? context, Type? destinationType) =>
+        destinationType == typeof(string) || base.CanConvertTo(context, destinationType);
+
+    /// <inheritdoc/>
+    public override object? ConvertFrom(ITypeDescriptorContext? context, CultureInfo? culture, object? value) {
+        if (value is string text) {
+            if (string.IsNullOrWhiteSpace(text))
+                throw new FormatException("ByteSize 不能从空白字符串转换。");
+            if (!long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var bytes))
+                throw new FormatException($"ByteSize 无法解析为非负字节数: \"{text}\"。");
+            return ByteSize.FromBytes(bytes);
+        }
+        if (value is null)
+            throw new ArgumentNullException(nameof(value));
+        return base.ConvertFrom(context, culture, value);
+    }
+
+    /// <inheritdoc/>
+    public override object? ConvertTo(ITypeDescriptorContext? context, CultureInfo? culture, object? value, Type destinationType) {
+        if (value is ByteSize size && destinationType == typeof(string))
+            return size.Value.ToString(CultureInfo.InvariantCulture);
+        if (value is null)
+            throw new ArgumentNullException(nameof(value));
+        return base.ConvertTo(context, culture, value, destinationType);
+    }
 }

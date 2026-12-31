@@ -210,7 +210,7 @@ public class ErrorRecoveryToolHandlers {
         StringBuilder sb, string sourceWorktreePath, string targetWorktreePath, CancellationToken ct) {
         var hasStaleMarkers = false;
         try {
-            var sourceStale = await _gitRunner.DetectStaleConflictMarkersAsync(sourceWorktreePath, ct).ConfigureAwait(false);
+            var sourceStale = await _gitRunner.DetectStaleConflictMarkersAsync(DirectoryPath.From(sourceWorktreePath), ct).ConfigureAwait(false);
             if (sourceStale.HasStaleMarkers) {
                 hasStaleMarkers = true;
                 sb.AppendLine($"- ⚠️ **源 worktree 存在遗留冲突标记**: {string.Join(", ", sourceStale.Files)}");
@@ -218,7 +218,7 @@ public class ErrorRecoveryToolHandlers {
                 sb.AppendLine("  需要手动解决冲突后重新 commit，或用 `git checkout -- <file>` 撤回");
             }
 
-            var targetStale = await _gitRunner.DetectStaleConflictMarkersAsync(targetWorktreePath, ct).ConfigureAwait(false);
+            var targetStale = await _gitRunner.DetectStaleConflictMarkersAsync(DirectoryPath.From(targetWorktreePath), ct).ConfigureAwait(false);
             if (targetStale.HasStaleMarkers) {
                 hasStaleMarkers = true;
                 sb.AppendLine($"- ⚠️ **目标 worktree 存在遗留冲突标记**: {string.Join(", ", targetStale.Files)}");
@@ -239,14 +239,14 @@ public class ErrorRecoveryToolHandlers {
         StringBuilder sb, string sourceWorktreePath, string targetWorktreePath, CancellationToken ct) {
         var hasBranchConflict = false;
         try {
-            var sourceBranchResult = await _gitRunner.ExecuteAsync("branch --show-current", sourceWorktreePath, ct).ConfigureAwait(false);
-            var targetBranchResult = await _gitRunner.ExecuteAsync("branch --show-current", targetWorktreePath, ct).ConfigureAwait(false);
+            var sourceBranchResult = await _gitRunner.ExecuteAsync("branch --show-current", DirectoryPath.From(sourceWorktreePath), ct).ConfigureAwait(false);
+            var targetBranchResult = await _gitRunner.ExecuteAsync("branch --show-current", DirectoryPath.From(targetWorktreePath), ct).ConfigureAwait(false);
 
             var sourceBranch = sourceBranchResult.Success ? sourceBranchResult.Output.Trim() : "";
             var targetBranch = targetBranchResult.Success ? targetBranchResult.Output.Trim() : "";
 
             if (!string.IsNullOrEmpty(sourceBranch) && !string.IsNullOrEmpty(targetBranch)) {
-                var conflictCheck = await _gitRunner.DetectMergeConflictAsync(targetBranch, sourceBranch, targetWorktreePath, ct).ConfigureAwait(false);
+                var conflictCheck = await _gitRunner.DetectMergeConflictAsync(targetBranch, sourceBranch, DirectoryPath.From(targetWorktreePath), ct).ConfigureAwait(false);
                 if (conflictCheck.HasConflict) {
                     hasBranchConflict = true;
                     sb.AppendLine($"- ⚠️ **分支合并冲突**: {targetBranch} ← {sourceBranch}");

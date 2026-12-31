@@ -198,7 +198,7 @@ public sealed partial class PithosDb {
             TotalSstFileCount        = fileCounts.Sum(),
             TotalSstDiskSizeBytes    = diskSizes.Sum(),
             BlockCacheCurrentSizeBytes = _blockCache?.CurrentSizeBytes ?? -1L,
-            BlockCacheMaxSizeBytes     = _blockCache is not null ? _options.BlockCacheSizeBytes : -1L,
+            BlockCacheMaxSizeBytes     = _blockCache is not null ? _options.BlockCacheSizeBytes.Value : -1L,
             WalSizeBytes             = walSize,
         };
     }

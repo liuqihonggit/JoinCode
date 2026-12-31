@@ -15,15 +15,15 @@ public sealed class SecurityReviewCommandTest {
         string diff = "@@ -1 +1 @@\n+changed",
         string stagedDiff = "") {
         var runner = new Mock<IGitCommandRunner>();
-        runner.Setup(r => r.ExecuteAsync("status --porcelain", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        runner.Setup(r => r.ExecuteAsync("status --porcelain", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = status });
-        runner.Setup(r => r.ExecuteAsync("diff --name-only", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        runner.Setup(r => r.ExecuteAsync("diff --name-only", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = diffNames });
-        runner.Setup(r => r.ExecuteAsync("log --oneline -10", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        runner.Setup(r => r.ExecuteAsync("log --oneline -10", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = log });
-        runner.Setup(r => r.ExecuteAsync("diff", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        runner.Setup(r => r.ExecuteAsync("diff", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = diff });
-        runner.Setup(r => r.ExecuteAsync("diff --cached", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        runner.Setup(r => r.ExecuteAsync("diff --cached", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = stagedDiff });
         return runner;
     }
@@ -65,7 +65,7 @@ public sealed class SecurityReviewCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知参数: bogus。用法: /security-review [--fish 3|1]");
-        runner.Verify(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        runner.Verify(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()), Times.Never);
         chat.Verify(c => c.SendMessageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -101,10 +101,10 @@ public sealed class SecurityReviewCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        runner.Verify(r => r.ExecuteAsync("status --porcelain", It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
-        runner.Verify(r => r.ExecuteAsync("diff --name-only", It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
-        runner.Verify(r => r.ExecuteAsync("log --oneline -10", It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
-        runner.Verify(r => r.ExecuteAsync("diff", It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+        runner.Verify(r => r.ExecuteAsync("status --porcelain", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()), Times.Once);
+        runner.Verify(r => r.ExecuteAsync("diff --name-only", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()), Times.Once);
+        runner.Verify(r => r.ExecuteAsync("log --oneline -10", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()), Times.Once);
+        runner.Verify(r => r.ExecuteAsync("diff", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()), Times.Once);
         output.Should().Contain("正在执行安全审查...");
         output.Should().Contain("SEC-1: 注入风险", "LLM 审查结果应直接渲染到终端");
         chat.Verify(c => c.SendMessageAsync(
@@ -120,7 +120,7 @@ public sealed class SecurityReviewCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        runnerMock.Verify(r => r.ExecuteAsync("diff --cached", It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+        runnerMock.Verify(r => r.ExecuteAsync("diff --cached", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()),
             Times.Once, "unstaged diff 为空时应回退查询 staged diff");
         chat.Verify(c => c.SendMessageAsync(
             It.Is<string>(p => p.Contains("@@ staged @@")), It.IsAny<CancellationToken>()), Times.Once,

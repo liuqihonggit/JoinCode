@@ -6,6 +6,7 @@ global using JoinCode.Abstractions.State;
 global using JoinCode.Abstractions.Utils;
 global using JoinCode.Abstractions.LLM;
 global using System.Collections.Frozen;
+global using System.ComponentModel;
 global using System.Diagnostics.CodeAnalysis;
 global using System.Globalization;
 global using System.Security.Cryptography;

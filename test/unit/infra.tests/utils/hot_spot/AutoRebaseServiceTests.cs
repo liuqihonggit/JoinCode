@@ -196,7 +196,7 @@ internal sealed class FakeGitRunner : IGitCommandRunner
         _setups.Add((argsContains, new GitCommandResult { Success = success, Output = output, Error = error, ExitCode = exitCode }));
     }
 
-    public Task<GitCommandResult> ExecuteAsync(string arguments, string? workingDirectory = null, CancellationToken ct = default)
+    public Task<GitCommandResult> ExecuteAsync(string arguments, DirectoryPath? workingDirectory = null, CancellationToken ct = default)
     {
         ExecutedArguments.Add(arguments);
         foreach (var (key, result) in _setups)
@@ -207,12 +207,12 @@ internal sealed class FakeGitRunner : IGitCommandRunner
         return Task.FromResult(new GitCommandResult { Success = true, Output = string.Empty, ExitCode = 0 });
     }
 
-    public Task<GitCommandResult> ExecuteArgvAsync(IReadOnlyList<string> arguments, string? workingDirectory = null, CancellationToken ct = default) =>
+    public Task<GitCommandResult> ExecuteArgvAsync(IReadOnlyList<string> arguments, DirectoryPath? workingDirectory = null, CancellationToken ct = default) =>
         ExecuteAsync(string.Join(' ', arguments), workingDirectory, ct);
 
-    public Task<MergeConflictResult> DetectMergeConflictAsync(string branch1, string branch2, string? workingDirectory = null, CancellationToken ct = default)
+    public Task<MergeConflictResult> DetectMergeConflictAsync(string branch1, string branch2, DirectoryPath? workingDirectory = null, CancellationToken ct = default)
         => Task.FromResult(new MergeConflictResult { HasConflict = false });
 
-    public Task<StaleConflictMarkerResult> DetectStaleConflictMarkersAsync(string? workingDirectory = null, CancellationToken ct = default)
+    public Task<StaleConflictMarkerResult> DetectStaleConflictMarkersAsync(DirectoryPath? workingDirectory = null, CancellationToken ct = default)
         => Task.FromResult(new StaleConflictMarkerResult { HasStaleMarkers = false });
 }

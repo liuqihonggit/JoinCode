@@ -14,7 +14,9 @@ public sealed class ReviewInstructionsTests {
 
     private static async Task Write(Testing.Common.Services.InMemoryFileSystem fs, string relativeFile, string content) {
         var fullPath = System.IO.Path.Combine("/repo", relativeFile.Replace('/', System.IO.Path.DirectorySeparatorChar));
-        fs.CreateDirectory(System.IO.Path.GetDirectoryName(fullPath)!);
+        var directory = System.IO.Path.GetDirectoryName(fullPath)
+            ?? throw new InvalidOperationException($"测试路径缺少目录: {fullPath}");
+        fs.CreateDirectory(directory);
         await fs.WriteAllTextAsync(fullPath, content, CancellationToken.None);
     }
 

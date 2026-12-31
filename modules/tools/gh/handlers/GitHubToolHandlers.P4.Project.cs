@@ -324,7 +324,7 @@ public partial class GitHubToolHandlers {
         var extName = extension.Contains('/') ? extension.Split('/')[1] : extension;
         var targetDir = Path.Combine(extDir, extName);
         if (_fs.DirectoryExists(targetDir)) return Fail($"扩展已存在: {extName}（目录: {targetDir}）— 如需升级请用 extension upgrade");
-        var cloneResult = await _git.ExecuteAsync($"clone https://github.com/{extension}.git {extName}", extDir, cancellationToken).ConfigureAwait(false);
+        var cloneResult = await _git.ExecuteAsync($"clone https://github.com/{extension}.git {extName}", DirectoryPath.From(extDir), cancellationToken).ConfigureAwait(false);
         return cloneResult.Success ? Ok($"已安装扩展 {extName}") : Fail($"安装扩展失败: {cloneResult.Error}");
     }
 
@@ -341,7 +341,7 @@ public partial class GitHubToolHandlers {
         if (!string.IsNullOrWhiteSpace(extension)) {
             var targetDir = Path.Combine(extDir, extension);
             if (!_fs.DirectoryExists(targetDir)) return Fail($"扩展不存在: {extension}");
-            var pullResult = await _git.ExecuteAsync("pull", targetDir, cancellationToken).ConfigureAwait(false);
+            var pullResult = await _git.ExecuteAsync("pull", DirectoryPath.From(targetDir), cancellationToken).ConfigureAwait(false);
             return pullResult.Success ? Ok($"已升级扩展 {extension}") : Fail($"升级扩展失败: {pullResult.Error}");
         }
         var extensions = _fs.EnumerateDirectories(extDir, "gh-*", SearchOption.TopDirectoryOnly).ToList();
@@ -349,7 +349,7 @@ public partial class GitHubToolHandlers {
         var sb = new StringBuilder(64);
         foreach (var dir in extensions) {
             var name = _fs.GetDirectoryName(dir);
-            var pullResult = await _git.ExecuteAsync("pull", dir, cancellationToken).ConfigureAwait(false);
+            var pullResult = await _git.ExecuteAsync("pull", DirectoryPath.From(dir), cancellationToken).ConfigureAwait(false);
             sb.AppendLine(pullResult.Success ? $"已升级 {name}" : $"升级失败 {name}: {pullResult.Error}");
         }
         return Ok(sb.ToString().TrimEnd());

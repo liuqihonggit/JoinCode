@@ -73,7 +73,7 @@ public sealed class DiffCommand : ChatCommandBase {
         // /diff 报「工作区干净」是假象；先明确仓库边界，再决定要不要读差异。
         var repoProbe = await gitRunner.ExecuteAsync(
             "rev-parse --is-inside-work-tree",
-            context.GetCommandServices().FileSystem.GetCurrentDirectory(),
+            DirectoryPath.From(context.GetCommandServices().FileSystem.GetCurrentDirectory()),
             context.CancellationToken).ConfigureAwait(false);
         if (!repoProbe.Success || !string.Equals(repoProbe.Output.Trim(), "true", StringComparison.OrdinalIgnoreCase)) {
             TerminalHelper.WriteLine($"{TerminalColors.Warning}当前目录不是 Git 仓库或工作区，无法查看差异。请先运行 git init，或切换到仓库目录后重试。{AnsiStyleEnumConstants.Reset}");
@@ -262,7 +262,7 @@ public sealed class DiffCommand : ChatCommandBase {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             cts.CancelAfter(FeatureFlagCatalog.GetTimeSpan("DiffCommand.CancelAfterMs"));
             Diag.WriteLifecycle($"[DIAG-DIFF] RunGitCommandAsync start: git {arguments}");
-            var result = await gitRunner.ExecuteAsync(arguments, fs.GetCurrentDirectory(), cts.Token).ConfigureAwait(false);
+            var result = await gitRunner.ExecuteAsync(arguments, DirectoryPath.From(fs.GetCurrentDirectory()), cts.Token).ConfigureAwait(false);
             Diag.WriteLifecycle($"[DIAG-DIFF] RunGitCommandAsync end: git {arguments}, exitCode={result.ExitCode}, outputLen={result.Output.Length}");
             return result.Output;
         } catch (Exception ex) {

@@ -8,10 +8,9 @@ namespace JoinCode.Abstractions.Configuration.Execution;
 /// </remarks>
 public sealed record FileOperationConfig {
     /// <summary>
-    /// 最大读取大小（字节，默认 256KB，与 TS 对齐）
+    /// 最大读取大小（默认 256KB，与 TS 对齐）；范围校验见 ServiceRegistrationConfigValidator。
     /// </summary>
-    [Range(1024, 1024L * 1024 * 1024, ErrorMessage = "MaxReadSize must be between 1KB and 1GB")]
-    public long MaxReadSize { get; init; } = 256 * 1024;
+    public ByteSize MaxReadSize { get; init; } = ByteSize.FromKilobytes(256);
 
     /// <summary>
     /// 最大读取Token数（默认 25000，与 TS 对齐）
@@ -22,22 +21,19 @@ public sealed record FileOperationConfig {
     public int MaxReadTokens { get; init; } = 25000;
 
     /// <summary>
-    /// 最大写入大小（字节，默认 10MB）
+    /// 最大写入大小（默认 10MB）；范围校验见 ServiceRegistrationConfigValidator。
     /// </summary>
-    [Range(1024, 1024 * 1024 * 1024, ErrorMessage = "MaxWriteSize must be between 1KB and 1GB")]
-    public int MaxWriteSize { get; init; } = 10 * 1024 * 1024;
+    public ByteSize MaxWriteSize { get; init; } = ByteSize.FromMegabytes(10);
 
     /// <summary>
-    /// 缓冲区大小（字节，默认 8KB）
+    /// 缓冲区大小（默认 8KB）；范围校验见 ServiceRegistrationConfigValidator。
     /// </summary>
-    [Range(512, 1024 * 1024, ErrorMessage = "BufferSize must be between 512 bytes and 1MB")]
-    public int BufferSize { get; init; } = 8 * 1024;
+    public ByteSize BufferSize { get; init; } = ByteSize.FromKilobytes(8);
 
     /// <summary>
-    /// 二进制文件检测缓冲区大小（字节，默认 8KB）
+    /// 二进制文件检测缓冲区大小（默认 8KB）；范围校验见 ServiceRegistrationConfigValidator。
     /// </summary>
-    [Range(1024, 64 * 1024, ErrorMessage = "BinaryDetectionBufferSize must be between 1KB and 64KB")]
-    public int BinaryDetectionBufferSize { get; init; } = 8 * 1024;
+    public ByteSize BinaryDetectionBufferSize { get; init; } = ByteSize.FromKilobytes(8);
 
     /// <summary>
     /// 是否启用紧凑行号前缀格式（行号 + 制表符 + 内容，如 "1\tcontent"）。

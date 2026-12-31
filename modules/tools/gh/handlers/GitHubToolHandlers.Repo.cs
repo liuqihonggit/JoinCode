@@ -56,11 +56,11 @@ public partial class GitHubToolHandlers {
         sb.Append($" {cloneUrl}");
         if (!string.IsNullOrWhiteSpace(dir)) sb.Append($" {dir}");
 
-        var result = await _git.ExecuteAsync(sb.ToString(), common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+        var result = await _git.ExecuteAsync(sb.ToString(), DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
         if (!result.Success) return Fail(result.Error);
 
         if (!string.IsNullOrWhiteSpace(upstream_remote_name) && upstream_remote_name != "origin" && bare != true) {
-            var remoteResult = await _git.ExecuteAsync($"remote rename origin {upstream_remote_name}", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+            var remoteResult = await _git.ExecuteAsync($"remote rename origin {upstream_remote_name}", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
             if (!remoteResult.Success) return Ok(result.Output, $"已克隆 {repo}（但重命名 remote 失败: {remoteResult.Error}）");
         }
 
@@ -117,7 +117,7 @@ public partial class GitHubToolHandlers {
 
         if (clone == true) {
             if (_git is null) return OkBrief(result.Body, $"已创建仓库 {repoFullName}（但未克隆：git 未配置）");
-            var cloneResult = await _git.ExecuteAsync($"clone https://github.com/{repoFullName}.git", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+            var cloneResult = await _git.ExecuteAsync($"clone https://github.com/{repoFullName}.git", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
             if (!cloneResult.Success) return OkBrief(result.Body, $"已创建仓库 {repoFullName}（但克隆失败: {cloneResult.Error}）");
         }
 
@@ -176,10 +176,10 @@ public partial class GitHubToolHandlers {
         var remoteUrl = $"https://github.com/{repoFullName}.git";
         var hasGit = _fs.DirectoryExists(Path.Combine(sourceDir, ".git"));
         if (!hasGit) {
-            var initResult = await _git.ExecuteAsync("init", sourceDir, cancellationToken).ConfigureAwait(false);
+            var initResult = await _git.ExecuteAsync("init", DirectoryPath.From(sourceDir), cancellationToken).ConfigureAwait(false);
             if (!initResult.Success) return $"（但 source 初始化失败: {initResult.Error}）";
         }
-        var remoteResult = await _git.ExecuteAsync($"remote add origin {remoteUrl}", sourceDir, cancellationToken).ConfigureAwait(false);
+        var remoteResult = await _git.ExecuteAsync($"remote add origin {remoteUrl}", DirectoryPath.From(sourceDir), cancellationToken).ConfigureAwait(false);
         if (!remoteResult.Success && !remoteResult.Error.Contains("already exists", StringComparison.OrdinalIgnoreCase))
             return $"（但添加 remote 失败: {remoteResult.Error}）";
 
@@ -193,7 +193,7 @@ public partial class GitHubToolHandlers {
     /// <summary>推送首次提交并返回结果描述</summary>
     private async Task<string> PushInitialCommitAsync(string sourceDir, CancellationToken cancellationToken) {
         if (_git is null) return "（但推送失败: git 未配置）";
-        var pushResult = await _git.ExecuteAsync("push -u origin HEAD", sourceDir, cancellationToken).ConfigureAwait(false);
+        var pushResult = await _git.ExecuteAsync("push -u origin HEAD", DirectoryPath.From(sourceDir), cancellationToken).ConfigureAwait(false);
         return pushResult.Success ? "（已推送本地提交）" : $"（但推送失败: {pushResult.Error}）";
     }
 
@@ -245,10 +245,10 @@ public partial class GitHubToolHandlers {
         if (clone != true) return OkBrief(result.Body, $"已 Fork {repo}");
         if (_git is null) return OkBrief(result.Body, $"已 Fork {repo}（但未克隆：git 未配置）");
         var forkFullName = TryExtractJsonField(result.Body, "full_name") ?? repo;
-        var cloneResult = await _git.ExecuteAsync($"clone https://github.com/{forkFullName}.git", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+        var cloneResult = await _git.ExecuteAsync($"clone https://github.com/{forkFullName}.git", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
         if (!cloneResult.Success) return OkBrief(result.Body, $"已 Fork {repo}（但克隆失败: {cloneResult.Error}）");
         if (string.IsNullOrWhiteSpace(remote) || remote == "origin") return OkBrief(result.Body, $"已 Fork {repo}");
-        var remoteResult = await _git.ExecuteAsync($"remote add {remote} https://github.com/{repo}.git", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+        var remoteResult = await _git.ExecuteAsync($"remote add {remote} https://github.com/{repo}.git", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
         return remoteResult.Success
             ? OkBrief(result.Body, $"已 Fork+克隆 {repo}（remote: {remote}）")
             : OkBrief(result.Body, $"已 Fork+克隆 {repo}（但添加 remote 失败: {remoteResult.Error}）");
@@ -494,12 +494,12 @@ public partial class GitHubToolHandlers {
         const string configKey = "remote.origin.gh-resolved";
 
         if (view == true) {
-            var r = await _git.ExecuteAsync($"config --get {configKey}", wd, cancellationToken).ConfigureAwait(false);
+            var r = await _git.ExecuteAsync($"config --get {configKey}", DirectoryPath.From(wd), cancellationToken).ConfigureAwait(false);
             return r.Success ? OkBrief("", $"默认仓库: {r.Output.Trim()}") : Fail("未设置默认仓库（用 gh repo set-default <owner/repo> 设置）");
         }
 
         if (unset == true) {
-            var r = await _git.ExecuteAsync($"config --unset {configKey}", wd, cancellationToken).ConfigureAwait(false);
+            var r = await _git.ExecuteAsync($"config --unset {configKey}", DirectoryPath.From(wd), cancellationToken).ConfigureAwait(false);
             return r.Success ? OkBrief("", "已取消默认仓库设置") : Fail(r.Error);
         }
 
@@ -509,14 +509,14 @@ public partial class GitHubToolHandlers {
             if (parsed is null) return Fail($"仓库格式错误，应为 owner/repo: {repository}");
             repo = $"{parsed.Value.owner}/{parsed.Value.repo}";
         } else {
-            var remoteR = await _git.ExecuteAsync("remote get-url origin", wd, cancellationToken).ConfigureAwait(false);
+            var remoteR = await _git.ExecuteAsync("remote get-url origin", DirectoryPath.From(wd), cancellationToken).ConfigureAwait(false);
             if (!remoteR.Success) return Fail("无法获取 origin remote URL（请先 git remote add origin <url> 或显式传入 owner/repo）");
             var parsed = ParseGitHubRepoRef(remoteR.Output.Trim());
             if (parsed is null) return Fail($"无法从 remote URL 推断 owner/repo: {remoteR.Output.Trim()}");
             repo = $"{parsed.Value.owner}/{parsed.Value.repo}";
         }
 
-        var setResult = await _git.ExecuteAsync($"config {configKey} {repo}", wd, cancellationToken).ConfigureAwait(false);
+        var setResult = await _git.ExecuteAsync($"config {configKey} {repo}", DirectoryPath.From(wd), cancellationToken).ConfigureAwait(false);
         return setResult.Success ? OkBrief("", $"已设置默认仓库为 {repo}") : Fail(setResult.Error);
     }
 

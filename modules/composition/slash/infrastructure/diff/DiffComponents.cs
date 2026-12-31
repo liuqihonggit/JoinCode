@@ -134,7 +134,7 @@ public sealed class GitDiffService {
             if (_gitRunner is null)
                 return new DiffData(null, [], [], false);
 
-            var result = await _gitRunner.ExecuteAsync("diff --stat", _fs.GetCurrentDirectory(), ct).ConfigureAwait(false);
+            var result = await _gitRunner.ExecuteAsync("diff --stat", DirectoryPath.From(_fs.GetCurrentDirectory()), ct).ConfigureAwait(false);
             return ParseDiffStatOutput(result.Output);
         } catch {
             return new DiffData(null, [], [], false);

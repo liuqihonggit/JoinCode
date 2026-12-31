@@ -106,7 +106,7 @@ public sealed class GitHubCommandRunnerTest {
 
     [Fact]
     public async Task CreatePrAsync_NullBody_AutoGeneratesBodyFromCommits() {
-        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = "feat: new feature" });
         _processService.Setup(x => x.ExecuteAsync(It.IsAny<ProcessOptions>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(CreateResult(0, "https://github.com/owner/repo/pull/42", ""));
@@ -119,7 +119,7 @@ public sealed class GitHubCommandRunnerTest {
 
     [Fact]
     public async Task CreatePrAsync_EmptyBody_AutoGeneratesBody() {
-        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        _gitRunner.Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, Output = "" });
         _processService.Setup(x => x.ExecuteAsync(It.IsAny<ProcessOptions>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(CreateResult(0, "https://github.com/o/r/pull/1", ""));

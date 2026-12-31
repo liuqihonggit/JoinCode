@@ -94,18 +94,18 @@ public partial class GitHubToolHandlers {
         var number = ParseNumberFromRef(pr_number);
 
         if (detach == true) {
-            var fetchResult = await _git.ExecuteAsync($"fetch origin pull/{number}/head", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+            var fetchResult = await _git.ExecuteAsync($"fetch origin pull/{number}/head", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
             if (!fetchResult.Success) return Fail(fetchResult.Error);
-            var checkoutResult = await _git.ExecuteAsync("checkout --detach FETCH_HEAD", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+            var checkoutResult = await _git.ExecuteAsync("checkout --detach FETCH_HEAD", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
             return checkoutResult.Success ? Ok(checkoutResult.Output, $"已检出 PR {number}(detached HEAD)") : Fail(checkoutResult.Error);
         }
 
         var branchName = string.IsNullOrWhiteSpace(branch) ? $"pr-{number}" : branch;
         var forceArg = force == true ? " --force" : "";
-        var fetchResult2 = await _git.ExecuteAsync($"fetch origin pull/{number}/head:{branchName}{forceArg}", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+        var fetchResult2 = await _git.ExecuteAsync($"fetch origin pull/{number}/head:{branchName}{forceArg}", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
         if (!fetchResult2.Success) return Fail(fetchResult2.Error);
 
-        var checkoutResult2 = await _git.ExecuteAsync($"checkout {branchName}", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+        var checkoutResult2 = await _git.ExecuteAsync($"checkout {branchName}", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
         return checkoutResult2.Success ? Ok(checkoutResult2.Output, $"已检出 PR {number}") : Fail(checkoutResult2.Error);
     }
 
@@ -237,7 +237,7 @@ public partial class GitHubToolHandlers {
         if (!string.IsNullOrWhiteSpace(head)) return (head, null);
         if (_git is null)
             return (null, Fail("--head 未指定且 IGitCommandRunner 未注入，无法自动推断当前分支。请显式传入 --head <分支名>"));
-        var branchResult = await _git.ExecuteAsync("rev-parse --abbrev-ref HEAD", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+        var branchResult = await _git.ExecuteAsync("rev-parse --abbrev-ref HEAD", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
         if (!branchResult.Success || string.IsNullOrWhiteSpace(branchResult.Output))
             return (null, Fail($"--head 未指定且自动推断当前分支失败: {branchResult.Error.Trim()}\n提示: 请显式传入 --head <分支名>，或确保当前目录是 git 仓库"));
         return (branchResult.Output.Trim(), null);
@@ -377,7 +377,7 @@ public partial class GitHubToolHandlers {
     /// 从 git log 获取最新 commit 的 title 和 body — fill 模式用
     /// </summary>
     private async Task<(string Title, string Body)> GetGitFillAsync(IGitCommandRunner git, string? workingDir, CancellationToken ct) {
-        var logResult = await git.ExecuteAsync("log -1 --format=%s%n%n%b", workingDir, ct).ConfigureAwait(false);
+        var logResult = await git.ExecuteAsync("log -1 --format=%s%n%n%b", DirectoryPath.From(workingDir), ct).ConfigureAwait(false);
         if (!logResult.Success) return ("", "");
         var output = logResult.Output;
         var idx = output.IndexOf("\n\n", StringComparison.Ordinal);
@@ -389,12 +389,12 @@ public partial class GitHubToolHandlers {
     /// </summary>
     /// <para>用 git rev-list --reverse 取最早 commit hash, 再 git log -1 取 message</para>
     private async Task<(string Title, string Body)> GetGitFillFirstAsync(IGitCommandRunner git, string baseBranch, string headBranch, string? workingDir, CancellationToken ct) {
-        var revResult = await git.ExecuteAsync($"rev-list --reverse {baseBranch}..{headBranch}", workingDir, ct).ConfigureAwait(false);
+        var revResult = await git.ExecuteAsync($"rev-list --reverse {baseBranch}..{headBranch}", DirectoryPath.From(workingDir), ct).ConfigureAwait(false);
         if (!revResult.Success || string.IsNullOrWhiteSpace(revResult.Output)) return ("", "");
         var trimmed = revResult.Output.AsSpan().Trim();
         var nlIdx = trimmed.IndexOf('\n');
         var firstHash = (nlIdx < 0 ? trimmed : trimmed[..nlIdx]).ToString();
-        var logResult = await git.ExecuteAsync($"log -1 --format=%s%n%n%b {firstHash}", workingDir, ct).ConfigureAwait(false);
+        var logResult = await git.ExecuteAsync($"log -1 --format=%s%n%n%b {firstHash}", DirectoryPath.From(workingDir), ct).ConfigureAwait(false);
         if (!logResult.Success) return ("", "");
         var output = logResult.Output;
         var idx = output.IndexOf("\n\n", StringComparison.Ordinal);
@@ -696,11 +696,11 @@ public partial class GitHubToolHandlers {
             } catch (Exception ex) { return Fail($"解析 PR 响应失败: {ex.Message}"); }
             if (string.IsNullOrEmpty(mergeCommitSha)) return Fail($"PR {number} 尚未合并(merge_commit_sha 为空)，无法 revert");
             var revertBranch = $"revert-{number}-{mergeCommitSha[..7]}";
-            var checkoutResult = await _git.ExecuteAsync($"checkout -b {revertBranch} {baseRef}", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+            var checkoutResult = await _git.ExecuteAsync($"checkout -b {revertBranch} {baseRef}", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
             if (!checkoutResult.Success) return Fail($"创建回退分支失败: {checkoutResult.Output}");
-            var revertResult = await _git.ExecuteAsync($"revert {mergeCommitSha} --no-edit", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+            var revertResult = await _git.ExecuteAsync($"revert {mergeCommitSha} --no-edit", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
             if (!revertResult.Success) return Fail($"git revert 失败: {revertResult.Output}");
-            var pushResult = await _git.ExecuteAsync($"push origin {revertBranch}", common?.WorkingDir, cancellationToken).ConfigureAwait(false);
+            var pushResult = await _git.ExecuteAsync($"push origin {revertBranch}", DirectoryPath.From(common?.WorkingDir), cancellationToken).ConfigureAwait(false);
             if (!pushResult.Success) return Fail($"push 失败: {pushResult.Output}");
             var prTitle = string.IsNullOrWhiteSpace(title) ? $"Revert \"{headRef}\"" : title;
             var revertRequest = new PrCreateRequest { Title = prTitle, Head = revertBranch, Base = baseRef ?? "main", Body = body, Draft = draft };

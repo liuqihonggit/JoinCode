@@ -151,12 +151,13 @@ public static partial class ServiceRegistration {
 public static class ServiceRegistrationConfigValidator {
     /// <summary>
     /// 验证 FileOperationConfig 的 4 个范围约束 — 纯计算，供确定性测试覆盖。
+    /// 边界语义保持不变：MaxReadSize/MaxWriteSize 1KB..1GB，BufferSize 512B..1MB，BinaryDetectionBufferSize 1KB..64KB。
     /// </summary>
     internal static bool ValidateFileOperationConfig(FileOperationConfig config) {
-        if (config.MaxReadSize < 1024 || config.MaxReadSize > 1024L * 1024 * 1024) return false;
-        if (config.MaxWriteSize < 1024 || config.MaxWriteSize > 1024 * 1024 * 1024) return false;
-        if (config.BufferSize < 512 || config.BufferSize > 1024 * 1024) return false;
-        if (config.BinaryDetectionBufferSize < 1024 || config.BinaryDetectionBufferSize > 64 * 1024) return false;
+        if (config.MaxReadSize.Value < 1024 || config.MaxReadSize.Value > 1024L * 1024 * 1024) return false;
+        if (config.MaxWriteSize.Value < 1024 || config.MaxWriteSize.Value > 1024 * 1024 * 1024) return false;
+        if (config.BufferSize.Value < 512 || config.BufferSize.Value > 1024 * 1024) return false;
+        if (config.BinaryDetectionBufferSize.Value < 1024 || config.BinaryDetectionBufferSize.Value > 64 * 1024) return false;
         return true;
     }
 

@@ -102,7 +102,7 @@ public sealed class GitWorktreeOverlapDetector {
     }
 
     private async Task<List<WorktreeEntry>> GetWorktreesAsync(string root, CancellationToken ct) {
-        var result = await _git.ExecuteAsync("worktree list --porcelain", root, ct).ConfigureAwait(false);
+        var result = await _git.ExecuteAsync("worktree list --porcelain", DirectoryPath.From(root), ct).ConfigureAwait(false);
         if (!result.Success) return [];
         return ParseWorktrees(result.Output);
     }
@@ -169,7 +169,7 @@ public sealed class GitWorktreeOverlapDetector {
 
     private async Task AddRecentBranchesAsync(
         string root, string currentBranch, List<OverlapCandidate> candidates, HashSet<string> seen, CancellationToken ct) {
-        var result = await _git.ExecuteAsync("branch --sort=-committerdate --no-color", root, ct).ConfigureAwait(false);
+        var result = await _git.ExecuteAsync("branch --sort=-committerdate --no-color", DirectoryPath.From(root), ct).ConfigureAwait(false);
         if (!result.Success) return;
         var cutoff = _clock().ToUnixTimeSeconds() - RuntimeEventSettings.RecentBranchDays * 86400L;
         var added = 0;
@@ -193,7 +193,7 @@ public sealed class GitWorktreeOverlapDetector {
     }
 
     private async Task<bool> IsBranchRecentAsync(string root, string branch, long cutoff, CancellationToken ct) {
-        var result = await _git.ExecuteAsync($"log -1 --format=%ct {branch}", root, ct).ConfigureAwait(false);
+        var result = await _git.ExecuteAsync($"log -1 --format=%ct {branch}", DirectoryPath.From(root), ct).ConfigureAwait(false);
         if (!result.Success) return true;
         return !long.TryParse(result.Output.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var updatedAt)
             || updatedAt >= cutoff;
@@ -223,7 +223,7 @@ public sealed class GitWorktreeOverlapDetector {
 
     private async Task AddCommittedDiffAsync(
         string root, string otherRef, HashSet<string> currentSet, HashSet<string> otherSet, CancellationToken ct) {
-        var baseResult = await _git.ExecuteAsync($"merge-base HEAD {otherRef}", root, ct).ConfigureAwait(false);
+        var baseResult = await _git.ExecuteAsync($"merge-base HEAD {otherRef}", DirectoryPath.From(root), ct).ConfigureAwait(false);
         if (!baseResult.Success) return;
         var mergeBase = baseResult.Output.Trim();
         if (mergeBase.Length == 0) return;
@@ -234,7 +234,7 @@ public sealed class GitWorktreeOverlapDetector {
     }
 
     private async Task<IReadOnlyList<string>> DiffNamesAsync(string root, string baseRef, string targetRef, CancellationToken ct) {
-        var result = await _git.ExecuteAsync($"-c core.quotepath=false diff --name-only {baseRef} {targetRef}", root, ct).ConfigureAwait(false);
+        var result = await _git.ExecuteAsync($"-c core.quotepath=false diff --name-only {baseRef} {targetRef}", DirectoryPath.From(root), ct).ConfigureAwait(false);
         if (!result.Success) return [];
         return ParsePathLines(result.Output);
     }
@@ -242,7 +242,7 @@ public sealed class GitWorktreeOverlapDetector {
     private async Task<bool> HasMergeConflictAsync(string root, string currentBranch, string otherRef, CancellationToken ct) {
         if (currentBranch.StartsWith("detached@", StringComparison.Ordinal)) return false;
         try {
-            var conflict = await _git.DetectMergeConflictAsync(currentBranch, otherRef, root, ct).ConfigureAwait(false);
+            var conflict = await _git.DetectMergeConflictAsync(currentBranch, otherRef, DirectoryPath.From(root), ct).ConfigureAwait(false);
             return conflict.HasConflict;
         } catch (OperationCanceledException) {
             throw;
@@ -253,7 +253,7 @@ public sealed class GitWorktreeOverlapDetector {
     }
 
     private async Task<IReadOnlyList<string>> GetDirtyFilesAsync(string workingDirectory, CancellationToken ct) {
-        var result = await _git.ExecuteAsync("-c core.quotepath=false status --porcelain", workingDirectory, ct).ConfigureAwait(false);
+        var result = await _git.ExecuteAsync("-c core.quotepath=false status --porcelain", DirectoryPath.From(workingDirectory), ct).ConfigureAwait(false);
         if (!result.Success) return [];
         return ParsePorcelainStatus(result.Output);
     }

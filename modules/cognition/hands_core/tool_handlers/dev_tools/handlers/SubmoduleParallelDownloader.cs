@@ -57,7 +57,7 @@ public sealed class SubmoduleParallelDownloader {
 
     private async Task<SubmoduleUpdateResult> UpdateViaGitAsync(string workingDir, int parallelJobs, CancellationToken ct) {
         var args = $"{GitSubCommand.Submodule.ToValue()} update --init --jobs={parallelJobs}";
-        var result = await _gitRunner.ExecuteAsync(args, workingDir, ct).ConfigureAwait(false);
+        var result = await _gitRunner.ExecuteAsync(args, DirectoryPath.From(workingDir), ct).ConfigureAwait(false);
         return new SubmoduleUpdateResult(
             result.Success,
             "git-jobs",
@@ -98,7 +98,7 @@ public sealed class SubmoduleParallelDownloader {
             await TarExtractor.ExtractAsync(tarStream, targetPath, _fs, ct).ConfigureAwait(false);
         }
 
-        var fixupResult = await _gitRunner.ExecuteAsync("submodule update --init --force", workingDir, ct).ConfigureAwait(false);
+        var fixupResult = await _gitRunner.ExecuteAsync("submodule update --init --force", DirectoryPath.From(workingDir), ct).ConfigureAwait(false);
         return new SubmoduleUpdateResult(
             fixupResult.Success,
             "tarball",

@@ -177,14 +177,14 @@ public sealed class ReviewCommand : ChatCommandBase {
         }
 
         try {
-            var head = await gitRunner.ExecuteAsync("diff --name-only HEAD", cwd, context.CancellationToken).ConfigureAwait(false);
+            var head = await gitRunner.ExecuteAsync("diff --name-only HEAD", DirectoryPath.From(cwd), context.CancellationToken).ConfigureAwait(false);
             if (head.ExitCode == 0) {
                 Collect(head.Output);
             } else {
-                Collect((await gitRunner.ExecuteAsync("diff --name-only", cwd, context.CancellationToken).ConfigureAwait(false)).Output);
-                Collect((await gitRunner.ExecuteAsync("diff --cached --name-only", cwd, context.CancellationToken).ConfigureAwait(false)).Output);
+                Collect((await gitRunner.ExecuteAsync("diff --name-only", DirectoryPath.From(cwd), context.CancellationToken).ConfigureAwait(false)).Output);
+                Collect((await gitRunner.ExecuteAsync("diff --cached --name-only", DirectoryPath.From(cwd), context.CancellationToken).ConfigureAwait(false)).Output);
             }
-            Collect((await gitRunner.ExecuteAsync("ls-files --others --exclude-standard", cwd, context.CancellationToken).ConfigureAwait(false)).Output);
+            Collect((await gitRunner.ExecuteAsync("ls-files --others --exclude-standard", DirectoryPath.From(cwd), context.CancellationToken).ConfigureAwait(false)).Output);
             return changed.Distinct(StringComparer.Ordinal).ToList();
         } catch (Exception ex) {
             Diag.WriteLifecycle($"[REVIEW-MD] list-changed failed: {ex.GetType().Name}: {ex.Message}");

@@ -14,7 +14,7 @@ public class HubErrorGuidanceTests : IAsyncDisposable {
     private int _disposed;
 
     private async Task<AgentHubServer> StartHubAsync(SettingsJson settings, IProviderDefinitionRegistry registry) {
-        _server = new AgentHubServer(settings, registry, _port);
+        _server = new AgentHubServer(settings, registry, PortNumber.From(_port));
         _server.Start();
         var sw = new SpinWait();
         while (!_server.IsRunning) sw.SpinOnce();

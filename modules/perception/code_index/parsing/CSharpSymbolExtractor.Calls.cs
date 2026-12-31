@@ -47,18 +47,19 @@ public sealed partial class CSharpSymbolExtractor {
         CollectChunksWithParents(string sourceCode, string filePath, IReadOnlyList<SymbolInfo> symbols) {
         if (symbols.Count == 0) return [];
 
-        var lines = sourceCode.Split('\n');
+        // 行首偏移表替代 Split('\n'): 不再为整份源码分配行数组与逐行子串, 按行范围直接切片
+        var lineStarts = BuildLineStarts(sourceCode);
         var chunks = new List<ChunkInfo>(symbols.Count);
 
-        var classFqnToLocation = BuildClassLocationMap(symbols, lines);
+        var classFqnToLocation = BuildClassLocationMap(symbols, sourceCode, lineStarts);
 
         var hasTopLevelChildren = HasTopLevelChildren(symbols, classFqnToLocation);
 
         var fileParentStartLine = 1;
-        var fileParentEndLine = lines.Length;
+        var fileParentEndLine = lineStarts.Length;
 
         foreach (var symbol in symbols) {
-            var sourceText = ExtractLineRange(lines, symbol.StartLine, symbol.EndLine);
+            var sourceText = ExtractLineRange(sourceCode, lineStarts, symbol.StartLine, symbol.EndLine);
             if (string.IsNullOrWhiteSpace(sourceText)) continue;
 
             var contentHash = HashUtility.ComputeContentHash(sourceText);
@@ -86,12 +87,11 @@ public sealed partial class CSharpSymbolExtractor {
     }
 
     private static Dictionary<string, (int StartLine, int EndLine)> BuildClassLocationMap(
-        IReadOnlyList<SymbolInfo> symbols, string[] lines) {
+        IReadOnlyList<SymbolInfo> symbols, string sourceCode, int[] lineStarts) {
         var map = new Dictionary<string, (int StartLine, int EndLine)>();
         foreach (var symbol in symbols) {
             if (!IsParentDocumentKind(symbol.Kind)) continue;
-            var sourceText = ExtractLineRange(lines, symbol.StartLine, symbol.EndLine);
-            if (string.IsNullOrWhiteSpace(sourceText)) continue;
+            if (IsLineRangeBlank(sourceCode, lineStarts, symbol.StartLine, symbol.EndLine)) continue;
             map[symbol.FullyQualifiedName] = (symbol.StartLine, symbol.EndLine);
         }
         return map;
@@ -145,16 +145,46 @@ public sealed partial class CSharpSymbolExtractor {
         return lastDot <= 0 ? null : fqn[..lastDot];
     }
 
+    /// <summary>构建每行起始偏移表(含末尾空行) — 替代 Split('\n') 的整份行数组分配</summary>
+    private static int[] BuildLineStarts(string sourceCode) {
+        var span = sourceCode.AsSpan();
+        var starts = new int[span.Count('\n') + 1];
+        var idx = 1;
+        var pos = 0;
+        while (true) {
+            var nl = span[pos..].IndexOf('\n');
+            if (nl < 0) break;
+            pos += nl + 1;
+            starts[idx++] = pos;
+        }
+        return starts;
+    }
+
+    /// <summary>计算行范围在原字符串中的切片范围(1-indexed, 闭区间, 不含行尾换行符)。</summary>
+    private static (int Start, int Length) GetLineRangeSpan(int[] lineStarts, int sourceLength, int startLine, int endLine) {
+        if (startLine < 1 || endLine < startLine || startLine > lineStarts.Length) return (0, 0);
+        var end = Math.Min(endLine, lineStarts.Length);
+        var start = lineStarts[startLine - 1];
+        var length = end < lineStarts.Length ? lineStarts[end] - 1 - start : sourceLength - start;
+        return (start, length);
+    }
+
+    /// <summary>判断行范围是否空白 — 不分配子串, 与 IsNullOrWhiteSpace(ExtractLineRange) 等价。</summary>
+    private static bool IsLineRangeBlank(string sourceCode, int[] lineStarts, int startLine, int endLine) {
+        if (startLine < 1 || endLine < startLine || startLine > lineStarts.Length) return true;
+        var (start, length) = GetLineRangeSpan(lineStarts, sourceCode.Length, startLine, endLine);
+        return sourceCode.AsSpan(start, length).IsWhiteSpace();
+    }
+
     /// <summary>
-    /// 从行数组中提取指定行范围（1-indexed, 闭区间）。
+    /// 从源码提取指定行范围（1-indexed, 闭区间）— 直接切片原串, 结果与 Split('\n')+Join('\n') 一致。
     /// </summary>
-    private static string ExtractLineRange(string[] lines, int startLine, int endLine) {
-        if (startLine < 1 || endLine < startLine || startLine > lines.Length) {
+    private static string ExtractLineRange(string sourceCode, int[] lineStarts, int startLine, int endLine) {
+        if (startLine < 1 || endLine < startLine || startLine > lineStarts.Length) {
             return string.Empty;
         }
-        var end = Math.Min(endLine, lines.Length);
-        var span = lines.AsSpan((startLine - 1), (end - startLine + 1));
-        return string.Join('\n', span);
+        var (start, length) = GetLineRangeSpan(lineStarts, sourceCode.Length, startLine, endLine);
+        return sourceCode.Substring(start, length);
     }
 
     /// <summary>

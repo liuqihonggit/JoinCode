@@ -49,10 +49,10 @@ public sealed partial class WorktreeRecoveryMiddleware : ServiceEntity, IWorktre
 
             var existingSession = new AgentWorktreeSession {
                 AgentId = context.AgentId,
-                OriginalCwd = context.OriginalCwd,
-                WorktreePath = worktreePath,
+                OriginalCwd = DirectoryPath.From(context.OriginalCwd),
+                WorktreePath = DirectoryPath.From(worktreePath),
                 BranchName = branchName,
-                GitRootPath = context.GitRoot,
+                GitRootPath = DirectoryPath.From(context.GitRoot),
                 BaseCommitSha = existingHeadSha,
                 CreatedAt = _clock.GetUtcNow(),
                 Existed = true

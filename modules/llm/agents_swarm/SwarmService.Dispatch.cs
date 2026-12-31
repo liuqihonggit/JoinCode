@@ -292,7 +292,7 @@ public sealed partial class SwarmService {
         try {
             var session = await _worktreeManager.GetWorktreeSessionAsync(agentId, ct).ConfigureAwait(false);
             if (session is null) return;
-            node.WorktreePath ??= session.WorktreePath;
+            node.WorktreePath ??= session.WorktreePath.Value;
             node.WorktreeBranch ??= session.BranchName;
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogWarning(ex, "[SWARM:BEE] 读取 worktree 会话失败: agent={AgentId}", agentId);
@@ -345,7 +345,9 @@ public sealed partial class SwarmService {
         var session = _worktreeManager is null
             ? null
             : await _worktreeManager.GetWorktreeSessionAsync(agentId, ct).ConfigureAwait(false);
-        var target = session?.OriginalCwd ?? session?.GitRootPath;
+        var target = session is null ? null
+            : session.OriginalCwd.IsEmpty ? session.GitRootPath.Value
+            : session.OriginalCwd.Value;
         if (string.IsNullOrWhiteSpace(target)) return "merge_target_unknown";
         var merge = await _mergeService.MergeToTargetAsync(node.WorktreePath, target, WorktreeMergeStrategy.Fail, ct).ConfigureAwait(false);
         if (!merge.IsSuccess) {

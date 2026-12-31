@@ -218,12 +218,12 @@ internal sealed class BridgeWorkHandler {
         try {
             var worktreeResult = await _owner._deps.WorktreeService.CreateAgentWorktreeAsync(
                 AgentId.From(work.SessionId.Value), config.Dir, cancellationToken: ct).ConfigureAwait(false);
-            if (worktreeResult.Success && worktreeResult.Session?.WorktreePath is not null) {
-                spawnDir = worktreeResult.Session.WorktreePath;
-                _owner.Services.Tracker.Sessions.UpdateWorktree(work.SessionId, worktreeResult.Session.WorktreePath);
+            if (worktreeResult.Success && worktreeResult.Session?.WorktreePath is { IsEmpty: false }) {
+                spawnDir = worktreeResult.Session.WorktreePath.Value;
+                _owner.Services.Tracker.Sessions.UpdateWorktree(work.SessionId, worktreeResult.Session.WorktreePath.Value);
                 _owner.Services.Logger?.LogInformation("BridgeMain: created worktree for session {SessionId} at {Path}",
                     work.SessionId, worktreeResult.Session.WorktreePath);
-                return (spawnDir, worktreeResult.Session.WorktreePath, false);
+                return (spawnDir, worktreeResult.Session.WorktreePath.Value, false);
             }
             // P3-4: 对齐 TS 端 — worktree 创建失败时 stopWork + completedWorkIds，而非 fallback
             _owner.Services.Logger?.LogError("BridgeMain: worktree creation failed for session {SessionId}, stopping work", work.SessionId);

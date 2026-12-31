@@ -203,7 +203,7 @@ public sealed class ChunkPlannerTests {
         const int size = 415 * 1024;
         var options = new DownloadOptions();
         var threads = ChunkPlanner.ResolveThreads(size);
-        var chunks = ChunkPlanner.Plan(size, threads, options.ChunkSize, options.MinChunkSize);
+        var chunks = ChunkPlanner.Plan(size, threads, options.ChunkSize?.Value, options.MinChunkSize.Value);
         chunks.Should().HaveCountGreaterThan(1, "自动模式下小文件也必须分片并发");
         chunks.Should().HaveCount(threads);
         chunks[0].Start.Should().Be(0);

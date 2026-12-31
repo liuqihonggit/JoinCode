@@ -73,7 +73,7 @@ public sealed partial class WorktreeSpawnMiddleware : ServiceEntity, IUnifiedSpa
                 return false;
             }
 
-            var worktreePath = session.WorktreePath;
+            var worktreePath = session.WorktreePath.Value;
             _logger?.LogInformation("[WorktreeSpawn] Agent {AgentId} Worktree 创建成功: {Path}", agentId, worktreePath);
 
             agent.Options.WorktreePath = worktreePath;

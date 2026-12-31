@@ -14,10 +14,12 @@ public sealed class BridgeNegotiationResult {
 
 /// <summary>Bridge 连接协商器 — 校验协议版本并计算双方共同支持的能力集，单例服务</summary>
 public sealed partial class BridgeConnectionNegotiator : ServiceEntity {
-    private static readonly FrozenSet<string> SupportedVersions = new HashSet<string>(StringComparer.Ordinal)
+    private static readonly FrozenSet<SemanticVersion> SupportedVersions = new HashSet<SemanticVersion>
     {
-        "1.0", "1.1", "2.0"
-    }.ToFrozenSet(StringComparer.Ordinal);
+        SemanticVersion.Parse("1.0"),
+        SemanticVersion.Parse("1.1"),
+        SemanticVersion.Parse("2.0")
+    }.ToFrozenSet();
 
     private static readonly FrozenSet<string> SupportedCapabilities = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
@@ -27,8 +29,6 @@ public sealed partial class BridgeConnectionNegotiator : ServiceEntity {
         "encryption",
         "advanced"
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
-
-    private static readonly VersionComparerComparer VersionComparer = new();
 
     /// <summary>协商 Bridge 连接参数 — 校验协议版本并计算共同能力集</summary>
     /// <param name="protocolVersion">客户端请求的协议版本</param>
@@ -41,10 +41,11 @@ public sealed partial class BridgeConnectionNegotiator : ServiceEntity {
         CancellationToken ct = default) {
         ArgumentException.ThrowIfNullOrWhiteSpace(protocolVersion);
 
-        if (!SupportedVersions.Contains(protocolVersion)) {
+        if (!SemanticVersion.TryParse(protocolVersion, out var requestedVersion) || !SupportedVersions.Contains(requestedVersion)) {
+            var supported = SupportedVersions.OrderBy(v => v).Select(v => v.Value);
             return Task.FromResult(new BridgeNegotiationResult {
                 IsAccepted = false,
-                RejectionReason = $"Unsupported protocol version: {protocolVersion}. Supported: {string.Join(", ", SupportedVersions.OrderBy(v => v, VersionComparer))}"
+                RejectionReason = $"Unsupported protocol version: {protocolVersion}. Supported: {string.Join(", ", supported)}"
             });
         }
 
@@ -63,25 +64,8 @@ public sealed partial class BridgeConnectionNegotiator : ServiceEntity {
 
         return Task.FromResult(new BridgeNegotiationResult {
             IsAccepted = true,
-            AgreedVersion = protocolVersion,
+            AgreedVersion = requestedVersion.Value,
             CommonCapabilities = commonCapabilities
         });
-    }
-
-    private sealed class VersionComparerComparer : IComparer<string> {
-        /// <summary>比较两个版本字符串 — 优先按语义版本比较，无法解析时回退到序数字字符串比较</summary>
-        /// <param name="x">第一个版本字符串</param>
-        /// <param name="y">第二个版本字符串</param>
-        /// <returns>小于零表示 x 小于 y，零表示相等，大于零表示 x 大于 y</returns>
-        public int Compare(string? x, string? y) {
-            if (x is null) return y is null ? 0 : -1;
-            if (y is null) return 1;
-
-            if (Version.TryParse(x, out var vx) && Version.TryParse(y, out var vy)) {
-                return vx.CompareTo(vy);
-            }
-
-            return string.Compare(x, y, StringComparison.Ordinal);
-        }
     }
 }

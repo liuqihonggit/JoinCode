@@ -519,9 +519,9 @@ public sealed class SwarmServiceTests {
         worktree.Setup(w => w.GetWorktreeSessionAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((AgentId id, CancellationToken _) => new AgentWorktreeSession {
                 AgentId = id,
-                OriginalCwd = repoRoot,
-                GitRootPath = repoRoot,
-                WorktreePath = Path.Combine(repoRoot, "wt", id.Value),
+                OriginalCwd = DirectoryPath.From(repoRoot),
+                GitRootPath = DirectoryPath.From(repoRoot),
+                WorktreePath = DirectoryPath.From(Path.Combine(repoRoot, "wt", id.Value)),
                 BranchName = $"worktree-{id.Value}",
                 CreatedAt = DateTime.UtcNow
             });
@@ -559,9 +559,9 @@ public sealed class SwarmServiceTests {
         worktree.Setup(w => w.GetWorktreeSessionAsync(It.IsAny<AgentId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((AgentId id, CancellationToken _) => new AgentWorktreeSession {
                 AgentId = id,
-                OriginalCwd = repoRoot,
-                GitRootPath = repoRoot,
-                WorktreePath = Path.Combine(repoRoot, "wt", id.Value),
+                OriginalCwd = DirectoryPath.From(repoRoot),
+                GitRootPath = DirectoryPath.From(repoRoot),
+                WorktreePath = DirectoryPath.From(Path.Combine(repoRoot, "wt", id.Value)),
                 BranchName = $"worktree-{id.Value}",
                 CreatedAt = DateTime.UtcNow
             });

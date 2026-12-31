@@ -138,7 +138,7 @@ public sealed class BashDefenseService {
         SystemActuatorKind shellKind,
         GuardConfirmMode confirmMode,
         string? confirmedCommand,
-        string? argvHash,
+        ArgvHash? argvHash,
         CancellationToken ct) {
         var chain = Begin(command, workingDirectory, shellKind, confirmMode, confirmedCommand, argvHash);
         foreach (var step in _chain) {
@@ -167,7 +167,7 @@ public sealed class BashDefenseService {
     /// <param name="shellKind">Shell 类型</param>
     /// <param name="confirmMode">确认模式（默认 None）</param>
     /// <param name="confirmedCommand">已确认命令（二次确认场景，默认 null）</param>
-    /// <param name="argvHash">argv hash（防意图反推，默认 null）</param>
+    /// <param name="argvHash">argv hash（防意图反推，默认 null/空码）</param>
     /// <returns>Bash 防御链构建器</returns>
     public BashDefense Begin(
         string command,
@@ -175,7 +175,7 @@ public sealed class BashDefenseService {
         SystemActuatorKind shellKind,
         GuardConfirmMode confirmMode = GuardConfirmMode.None,
         string? confirmedCommand = null,
-        string? argvHash = null)
+        ArgvHash? argvHash = null)
         => BashDefense.Begin(command, workingDirectory, shellKind, confirmMode, confirmedCommand, argvHash);
 
     // ════════════════════════════════════════════════════════════════════
@@ -440,15 +440,16 @@ public sealed class BashDefenseService {
     /// <summary>
     /// 构建 hash 不匹配拒绝诊断 — 防意图反推（约束第9条）。
     /// </summary>
-    private static ToolResult BuildHashMismatchRejection(string? providedHash, string expectedHash) {
+    private static ToolResult BuildHashMismatchRejection(ArgvHash? providedHash, ArgvHash expectedHash) {
+        var provided = providedHash?.Value ?? "(未提供)";
         var diag = ToolDiagnostic.Create(
             "JCC9008",
             $"确认码不匹配 — 防意图反推校验失败。" +
-            $"\n\n提供的确认码：{providedHash ?? "(未提供)"}" +
-            $"\n期望的确认码：#{expectedHash}" +
+            $"\n\n提供的确认码：{provided}" +
+            $"\n期望的确认码：#{expectedHash.Value}" +
             $"\n\n✅ 作废重发：直接输入新命令即可（将被视为新一轮首次确认，无需额外作废指令）" +
             $"\n⚠️ 确认码由命令解析结果计算得出，不匹配说明命令在生成过程中被扰动。",
-            "提供", providedHash ?? "(null)",
+            "提供", providedHash?.Value ?? "(null)",
             "确认码不匹配。直接输入新命令作废当前命令（视为新一轮首次确认）。");
         return ToolResultBuilder.Error().WithText(diag.FormattedMessage).WithDiagnostic(diag).Build();
     }

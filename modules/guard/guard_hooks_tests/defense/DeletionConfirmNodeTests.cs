@@ -42,7 +42,7 @@ public class DeletionConfirmNodeTests {
         var cmd = "Remove-Item -Recurse -Force /test/ai";
         var hash = _argvHash.ComputeArgvHash(cmd);
 
-        var blocked = node.TryEvaluate(cmd, null, cmd, $"#{hash}", out var msg);
+        var blocked = node.TryEvaluate(cmd, null, cmd, hash, out var msg);
 
         blocked.Should().BeTrue("hash 只防参数漂移，不能替代人类 Ask");
         msg.Should().Contain("需要人类授权");
@@ -81,7 +81,7 @@ public class DeletionConfirmNodeTests {
         var node = CreateNode();
         var cmd = "Remove-Item -Recurse -Force /test/ai";
 
-        var blocked = node.TryEvaluate(cmd, null, cmd, "#DEADBEEF", out var msg);
+        var blocked = node.TryEvaluate(cmd, null, cmd, ArgvHash.Parse("deadbe"), out var msg);
 
         blocked.Should().BeTrue("hash 不匹配必须拒绝");
         msg.Should().Contain("确认码不匹配");
@@ -96,7 +96,7 @@ public class DeletionConfirmNodeTests {
         var second = "Remove-Item -Recurse -Force /test";
         var hash = _argvHash.ComputeArgvHash(second);
 
-        var blocked = node.TryEvaluate(second, null, first, $"#{hash}", out var msg);
+        var blocked = node.TryEvaluate(second, null, first, hash, out var msg);
 
         blocked.Should().BeTrue("两轮命令不一致必须拒绝");
         msg.Should().Contain("两轮命令不一致");

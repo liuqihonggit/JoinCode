@@ -307,10 +307,10 @@ public sealed class WorktreeCommandTest {
         worktree.Setup(w => w.GetAllSessionsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([new AgentWorktreeSession {
                 AgentId = AgentId.From("demo"),
-                OriginalCwd = root,
-                WorktreePath = sessionPath,
+                OriginalCwd = DirectoryPath.From(root),
+                WorktreePath = DirectoryPath.From(sessionPath),
                 BranchName = "worktree-demo",
-                GitRootPath = root,
+                GitRootPath = DirectoryPath.From(root),
                 CreatedAt = new DateTime(2026, 12, 16, 13, 25, 36, DateTimeKind.Utc),
             }]);
 

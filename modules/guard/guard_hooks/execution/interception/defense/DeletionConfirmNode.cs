@@ -133,14 +133,14 @@ public sealed class DeletionConfirmNode {
     /// <param name="command">当前命令。</param>
     /// <param name="workingDirectory">命令的工作目录（用于解析相对路径；null 用进程当前目录）。</param>
     /// <param name="confirmedCommand">第二轮回传的已确认命令（null 表示第一轮）。</param>
-    /// <param name="argvHash">第二轮回传的确认码。</param>
+    /// <param name="argvHash">第二轮回传的确认码（null/空码表示未提供）。</param>
     /// <param name="rejection">需拦截时返回给 AI 的拒绝消息（含事实块与确认码）；放行时为 null。</param>
     /// <returns>需要拦截返回 true（<paramref name="rejection"/> 有效）；放行返回 false。</returns>
     public bool TryEvaluate(
         string command,
         string? workingDirectory,
         string? confirmedCommand,
-        string? argvHash,
+        ArgvHash? argvHash,
         [NotNullWhen(true)] out string? rejection) {
         rejection = null;
         // 硬闸（容量/文件数/ReparsePoint/不完整）必须先评估；人类授权也不能绕过硬闸。
@@ -481,7 +481,7 @@ public sealed class DeletionConfirmNode {
     //  消息模板 — 对齐 ADR 0207：客观事实 + 可执行替换 + 封死替代路径
     // ════════════════════════════════════════════════════════════════════
 
-    private static string BuildFirstRoundMessage(string command, DeletionFacts f, string hash) {
+    private static string BuildFirstRoundMessage(string command, DeletionFacts f, ArgvHash hash) {
         var retentionDays = FeatureFlagCatalog.GetInt("DeletionTrashRetentionDays");
         return $"""
             删除操作需要人类授权（第一轮）— 命令未执行，目标仍在。系统实测事实如下，非推测：
@@ -489,7 +489,7 @@ public sealed class DeletionConfirmNode {
             {BuildFactBlock(f)}
 
             原始命令：{command}
-            确认码：#{hash}（仅用于防参数漂移，不是批准凭证）
+            确认码：#{hash.Value}（仅用于防参数漂移，不是批准凭证）
 
             ✅ 正确执行：让用户在 Ask 权限确认中批准后重试；AI 不得自证
             ✅ 参数核对：原样重发并附 confirmed_command 与 argv_hash 只用于防漂移，不能替代 Ask
@@ -547,12 +547,12 @@ public sealed class DeletionConfirmNode {
         ⚠️ 不要在错误字符串上局部修补；请完整重新生成命令。
         """;
 
-    private static string BuildHashMismatchMessage(string? provided, string expected, DeletionFacts f) =>
+    private static string BuildHashMismatchMessage(ArgvHash? provided, ArgvHash expected, DeletionFacts f) =>
         $"""
         删除二阶段确认失败：确认码不匹配（防意图反推校验）。
 
-        提供的确认码：{provided ?? "(未提供)"}
-        期望的确认码：#{expected}
+        提供的确认码：{provided?.Value ?? "(未提供)"}
+        期望的确认码：#{expected.Value}
 
         {BuildFactBlock(f)}
 

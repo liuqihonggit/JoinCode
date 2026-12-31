@@ -35,7 +35,7 @@ public sealed class MemoryTruncatorTests {
     [Fact]
     public void Truncate_ExceedsMaxLines_TruncatesWithSuffix() {
         // 超过最大行数时应截断，结果比原始内容短
-        var threshold = new TruncationThreshold { MaxLines = 3, MaxBytes = 1024 * 1024 };
+        var threshold = new TruncationThreshold { MaxLines = 3, MaxBytes = ByteSize.FromBytes(1024 * 1024) };
         var lines = Enumerable.Range(0, 10).Select(i => $"第{i}行内容").ToArray();
         var content = string.Join('\n', lines);
 
@@ -55,7 +55,7 @@ public sealed class MemoryTruncatorTests {
     [Fact]
     public void Truncate_ExceedsMaxBytes_TruncatesByBytes() {
         // 超过最大字节数时应截断，结果比原始内容短
-        var threshold = new TruncationThreshold { MaxLines = 10000, MaxBytes = 50 };
+        var threshold = new TruncationThreshold { MaxLines = 10000, MaxBytes = ByteSize.FromBytes(50) };
         // 生成超过50字节的内容（行数在阈值内）
         var content = new string('A', 200);
 
@@ -71,7 +71,7 @@ public sealed class MemoryTruncatorTests {
     [Fact]
     public void Truncate_ExceedsBothLinesAndBytes_TruncatesByLinesFirst() {
         // 同时超过行数和字节数时，优先按行数截断
-        var threshold = new TruncationThreshold { MaxLines = 2, MaxBytes = 10000 };
+        var threshold = new TruncationThreshold { MaxLines = 2, MaxBytes = ByteSize.FromBytes(10000) };
         var lines = Enumerable.Range(0, 5).Select(i => $"这是第{i}行比较长的内容用于测试").ToArray();
         var content = string.Join('\n', lines);
 
@@ -113,7 +113,7 @@ public sealed class MemoryTruncatorTests {
     [Fact]
     public void SmartTruncate_ExceedsMaxLines_KeepsRelevantLines() {
         // 超过行数阈值时，智能截断应保留与查询相关的行
-        var threshold = new TruncationThreshold { MaxLines = 4, MaxBytes = 1024 * 1024 };
+        var threshold = new TruncationThreshold { MaxLines = 4, MaxBytes = ByteSize.FromBytes(1024 * 1024) };
         var lines = new[]
         {
             "这是第一行无关内容",
@@ -144,7 +144,7 @@ public sealed class MemoryTruncatorTests {
     [Fact]
     public void SmartTruncate_ExceedsMaxBytes_TruncatesByBytes() {
         // 超过字节阈值时，智能截断后仍需按字节截断
-        var threshold = new TruncationThreshold { MaxLines = 10000, MaxBytes = 100 };
+        var threshold = new TruncationThreshold { MaxLines = 10000, MaxBytes = ByteSize.FromBytes(100) };
         // 生成包含查询词的大内容
         var content = "查询关键词 " + new string('X', 200);
 
@@ -173,7 +173,7 @@ public sealed class MemoryTruncatorTests {
         result.Should().Be(content);
 
         // 用小阈值验证行数计数正确：5行内容，阈值3行，应被截断
-        var threshold = new TruncationThreshold { MaxLines = 3, MaxBytes = 1024 * 1024 };
+        var threshold = new TruncationThreshold { MaxLines = 3, MaxBytes = ByteSize.FromBytes(1024 * 1024) };
         var resultTruncated = _truncator.Truncate(content, threshold);
         resultTruncated.Should().NotBe(content);
     }

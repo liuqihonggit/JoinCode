@@ -36,7 +36,7 @@ public sealed record TruncationThreshold {
     /// <summary>
     /// 最大字节数
     /// </summary>
-    public int MaxBytes { get; init; } = 25 * 1024; // 25KB
+    public ByteSize MaxBytes { get; init; } = ByteSize.FromKilobytes(25); // 25KB
 
     /// <summary>
     /// 默认阈值
@@ -71,13 +71,13 @@ public sealed partial class MemoryTruncator : ServiceEntity, IMemoryTruncator {
         var byteCount = System.Text.Encoding.UTF8.GetByteCount(content);
 
         // 检查是否需要截断
-        if (lineCount <= config.MaxLines && byteCount <= config.MaxBytes) {
+        if (lineCount <= config.MaxLines && byteCount <= config.MaxBytes.Value) {
             return content;
         }
 
         _logger?.LogDebug(
             "Truncating memory: {Lines} lines, {Bytes} bytes -> max {MaxLines} lines, {MaxBytes} bytes",
-            lineCount, byteCount, config.MaxLines, config.MaxBytes);
+            lineCount, byteCount, config.MaxLines, config.MaxBytes.Value);
 
         // 优先按行数截断
         if (lineCount > config.MaxLines) {
@@ -87,15 +87,15 @@ public sealed partial class MemoryTruncator : ServiceEntity, IMemoryTruncator {
 
             // 再次检查字节数
             var resultBytes = System.Text.Encoding.UTF8.GetByteCount(result);
-            if (resultBytes > config.MaxBytes) {
-                return TruncateByBytes(result, config.MaxBytes);
+            if (resultBytes > config.MaxBytes.Value) {
+                return TruncateByBytes(result, config.MaxBytes.Value);
             }
 
             return result;
         }
 
         // 按字节数截断
-        return TruncateByBytes(content, config.MaxBytes);
+        return TruncateByBytes(content, config.MaxBytes.Value);
     }
 
     /// <inheritdoc />
@@ -111,7 +111,7 @@ public sealed partial class MemoryTruncator : ServiceEntity, IMemoryTruncator {
         var byteCount = System.Text.Encoding.UTF8.GetByteCount(content);
 
         // 检查是否需要截断
-        if (lineCount <= config.MaxLines && byteCount <= config.MaxBytes) {
+        if (lineCount <= config.MaxLines && byteCount <= config.MaxBytes.Value) {
             return content;
         }
 
@@ -131,8 +131,8 @@ public sealed partial class MemoryTruncator : ServiceEntity, IMemoryTruncator {
 
         // 检查字节数
         var resultBytes = System.Text.Encoding.UTF8.GetByteCount(result);
-        if (resultBytes > config.MaxBytes) {
-            return TruncateByBytes(result, config.MaxBytes);
+        if (resultBytes > config.MaxBytes.Value) {
+            return TruncateByBytes(result, config.MaxBytes.Value);
         }
 
         return result;
@@ -204,7 +204,7 @@ public sealed partial class MemoryTruncator : ServiceEntity, IMemoryTruncator {
     /// <summary>
     /// 按字节数截断
     /// </summary>
-    internal static string TruncateByBytes(string content, int maxBytes) {
+    internal static string TruncateByBytes(string content, long maxBytes) {
         ArgumentNullException.ThrowIfNull(content);
         var bytes = System.Text.Encoding.UTF8.GetBytes(content);
 
@@ -213,7 +213,7 @@ public sealed partial class MemoryTruncator : ServiceEntity, IMemoryTruncator {
         }
 
         // 留出一些空间给截断提示
-        var cutLength = Math.Max(0, maxBytes - 100);
+        var cutLength = (int)Math.Max(0, maxBytes - 100);
 
         // 在 byte 层面找到最后一个完整的 UTF-8 字符边界
         // UTF-8 起始字节: 0xxxxxxx (1字节), 110xxxxx (2字节), 1110xxxx (3字节), 11110xxx (4字节)

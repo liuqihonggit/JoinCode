@@ -16,6 +16,7 @@ global using JoinCode.Abstractions.Exceptions;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Utils.Diagnostics;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 
 global using JoinCode.Abstractions.Configuration.FeatureFlags;

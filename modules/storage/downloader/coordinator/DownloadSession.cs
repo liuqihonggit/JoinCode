@@ -172,7 +172,7 @@ internal sealed class DownloadSession : IDownloadSession {
         if (length is > 0) _totalLength = length.Value;
         var supportsRange = response.Headers.AcceptRanges.Contains("bytes", StringComparer.OrdinalIgnoreCase);
         var shouldShard = supportsRange && _options.MaxThreads != 1
-            && length is { } total && total >= _options.AdaptiveShardThreshold;
+            && length is { } total && total >= _options.AdaptiveShardThreshold.Value;
         if (!shouldShard)
             return await StreamResponseToFileAsync(response, ct).ConfigureAwait(false);
 
@@ -328,7 +328,7 @@ internal sealed class DownloadSession : IDownloadSession {
             return false;
 
         var length = probe.ContentLength.Value;
-        _chunks = [.. ChunkPlanner.Plan(length, _effectiveThreads, _options.ChunkSize, _options.MinChunkSize)];
+        _chunks = [.. ChunkPlanner.Plan(length, _effectiveThreads, _options.ChunkSize?.Value, _options.MinChunkSize.Value)];
         return true;
     }
 

@@ -12,6 +12,7 @@ global using JoinCode.Abstractions.Models.Runtime;
 global using JoinCode.Abstractions.Pipeline;
 global using JoinCode.Abstractions.State;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using Microsoft.Extensions.Logging;
 global using Structura.Collections;
 global using System.Collections.Immutable;

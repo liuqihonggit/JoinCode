@@ -66,6 +66,7 @@ global using JoinCode.Abstractions.Security.Permission;
 global using JoinCode.Abstractions.State;
 global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Llm.DependencyInjection;
 global using McpClient;
 global using McpToolDispatch;

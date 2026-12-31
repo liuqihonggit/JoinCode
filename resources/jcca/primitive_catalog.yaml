@@ -15,6 +15,9 @@ values:
   - name: Sha256Hex
     kind: hash
     file: modules/abstractions/abstractions_primitives_shared/values/Sha256Hex.cs
+  - name: ArgvHash
+    kind: hash
+    file: modules/abstractions/abstractions_primitives_shared/values/ArgvHash.cs
   - name: HttpUrl
     kind: url
     file: modules/abstractions/abstractions_primitives_shared/values/HttpUrl.cs
@@ -24,3 +27,12 @@ values:
   - name: CommandLine
     kind: command
     file: modules/abstractions/abstractions_primitives_shared/values/CommandLine.cs
+  - name: SemanticVersion
+    kind: version
+    file: modules/abstractions/abstractions_primitives_shared/values/SemanticVersion.cs
+  - name: ByteSize
+    kind: size
+    file: modules/abstractions/abstractions_primitives_shared/values/ByteSize.cs
+  - name: PortNumber
+    kind: port
+    file: modules/abstractions/abstractions_primitives_shared/values/PortNumber.cs

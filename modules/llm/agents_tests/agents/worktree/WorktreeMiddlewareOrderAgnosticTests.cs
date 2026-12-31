@@ -212,7 +212,7 @@ public class WorktreeMiddlewareOrderAgnosticTests {
         context.WorktreePath.Should().NotBeEmpty("SessionSaveMiddleware 应通过 Enricher 自给自足填充 WorktreePath");
         context.BranchName.Should().NotBeEmpty("SessionSaveMiddleware 应通过 Enricher 自给自足填充 BranchName");
         context.Session.Should().NotBeNull();
-        context.Session!.WorktreePath.Should().NotBeEmpty();
+        context.Session!.WorktreePath.Value.Should().NotBeEmpty();
     }
 
     // === WorktreeContextEnricher 单元测试 ===

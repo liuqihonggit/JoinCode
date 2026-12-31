@@ -42,7 +42,7 @@ public sealed class BashDefense {
     /// <param name="shellKind">Shell 类型</param>
     /// <param name="confirmMode">确认模式（默认 None）</param>
     /// <param name="confirmedCommand">已确认命令（二次确认场景，默认 null）</param>
-    /// <param name="argvHash">argv hash（防意图反推，默认 null）</param>
+    /// <param name="argvHash">argv hash（防意图反推，默认 null/空码）</param>
     /// <returns>Bash 防御链构建器</returns>
     public static BashDefense Begin(
         string command,
@@ -50,7 +50,7 @@ public sealed class BashDefense {
         SystemActuatorKind shellKind,
         GuardConfirmMode confirmMode = GuardConfirmMode.None,
         string? confirmedCommand = null,
-        string? argvHash = null) {
+        ArgvHash? argvHash = null) {
         ArgumentException.ThrowIfNullOrWhiteSpace(command);
         return new BashDefense(new BashDefenseContext {
             OriginalCommand = command,

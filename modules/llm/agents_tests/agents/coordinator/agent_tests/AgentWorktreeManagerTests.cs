@@ -59,7 +59,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         Assert.NotNull(firedArgs);
         firedArgs.AgentId.Should().Be(agentId);
-        firedArgs.WorktreePath.Should().Be(session.WorktreePath);
+        firedArgs.WorktreePath.Should().Be(session.WorktreePath.Value);
         firedArgs.BranchName.Should().Be(session.BranchName);
     }
 
@@ -81,9 +81,9 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
             .ReturnsAsync(WorktreeCreateResult.SuccessResult(session));
-        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath, session.BaseCommitSha, default))
+        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, default))
             .ReturnsAsync(false);
-        _worktreeServiceMock.Setup(x => x.HasUncommittedChangesAsync(session.WorktreePath, default))
+        _worktreeServiceMock.Setup(x => x.HasUncommittedChangesAsync(session.WorktreePath.Value, default))
             .ReturnsAsync(false);
         _worktreeServiceMock.Setup(x => x.RemoveAgentWorktreeAsync(agentId, true, default))
             .ReturnsAsync(WorktreeCleanupResult.SuccessResult(true));
@@ -102,14 +102,14 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
             .ReturnsAsync(WorktreeCreateResult.SuccessResult(session));
-        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath, session.BaseCommitSha, default))
+        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, default))
             .ReturnsAsync(true);
 
         await _manager.CreateWorktreeAsync(agentId).ConfigureAwait(true);
         var result = await _manager.CleanupWorktreeAsync(agentId).ConfigureAwait(true);
 
         result.Kept.Should().BeTrue();
-        result.WorktreePath.Should().Be(session.WorktreePath);
+        result.WorktreePath.Should().Be(session.WorktreePath.Value);
         result.BranchName.Should().Be(session.BranchName);
         result.Reason.Should().Be("has_changes");
         _worktreeServiceMock.Verify(x => x.RemoveAgentWorktreeAsync(It.IsAny<AgentId>(), It.IsAny<bool>(), default), Times.Never);
@@ -122,9 +122,9 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
             .ReturnsAsync(WorktreeCreateResult.SuccessResult(session));
-        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath, session.BaseCommitSha, default))
+        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, default))
             .ReturnsAsync(false);
-        _worktreeServiceMock.Setup(x => x.HasUncommittedChangesAsync(session.WorktreePath, default))
+        _worktreeServiceMock.Setup(x => x.HasUncommittedChangesAsync(session.WorktreePath.Value, default))
             .ReturnsAsync(true);
 
         await _manager.CreateWorktreeAsync(agentId).ConfigureAwait(true);
@@ -146,7 +146,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
         var result = await _manager.CleanupWorktreeAsync(agentId).ConfigureAwait(true);
 
         result.Kept.Should().BeTrue();
-        result.WorktreePath.Should().Be(session.WorktreePath);
+        result.WorktreePath.Should().Be(session.WorktreePath.Value);
         result.Reason.Should().Be("hook-based");
         _worktreeServiceMock.Verify(x => x.RemoveAgentWorktreeAsync(It.IsAny<AgentId>(), It.IsAny<bool>(), default), Times.Never);
     }
@@ -158,9 +158,9 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
             .ReturnsAsync(WorktreeCreateResult.SuccessResult(session));
-        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath, session.BaseCommitSha, default))
+        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, default))
             .ReturnsAsync(false);
-        _worktreeServiceMock.Setup(x => x.HasUncommittedChangesAsync(session.WorktreePath, default))
+        _worktreeServiceMock.Setup(x => x.HasUncommittedChangesAsync(session.WorktreePath.Value, default))
             .ReturnsAsync(false);
         _worktreeServiceMock.Setup(x => x.RemoveAgentWorktreeAsync(agentId, true, default))
             .ReturnsAsync(WorktreeCleanupResult.SuccessResult(true));
@@ -296,9 +296,9 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
             .ReturnsAsync(WorktreeCreateResult.SuccessResult(session));
-        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath, session.BaseCommitSha, default))
+        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, default))
             .ReturnsAsync(false);
-        _worktreeServiceMock.Setup(x => x.HasUncommittedChangesAsync(session.WorktreePath, default))
+        _worktreeServiceMock.Setup(x => x.HasUncommittedChangesAsync(session.WorktreePath.Value, default))
             .ReturnsAsync(false);
         _worktreeServiceMock.Setup(x => x.RemoveAgentWorktreeAsync(agentId, true, default))
             .ReturnsAsync(WorktreeCleanupResult.SuccessResult(true));
@@ -320,7 +320,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
             .ReturnsAsync(WorktreeCreateResult.SuccessResult(session));
-        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath, session.BaseCommitSha, default))
+        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, default))
             .ReturnsAsync(true);
 
         var created = await _manager.CreateWorktreeAsync(agentId).ConfigureAwait(true);
@@ -328,7 +328,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         var cleanup = await _manager.CleanupWorktreeAsync(agentId).ConfigureAwait(true);
         cleanup.Kept.Should().BeTrue();
-        cleanup.WorktreePath.Should().Be(session.WorktreePath);
+        cleanup.WorktreePath.Should().Be(session.WorktreePath.Value);
         cleanup.BranchName.Should().Be(session.BranchName);
         cleanup.Reason.Should().Be("has_changes");
     }
@@ -336,10 +336,10 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
     private static AgentWorktreeSession CreateSession(AgentId agentId, bool hookBased = false) {
         return new AgentWorktreeSession {
             AgentId = agentId,
-            OriginalCwd = "/home/user/project",
-            WorktreePath = $"/home/user/project/.jccode/worktrees/{agentId}",
+            OriginalCwd = DirectoryPath.From("/home/user/project"),
+            WorktreePath = DirectoryPath.From($"/home/user/project/.jccode/worktrees/{agentId}"),
             BranchName = $"agent-{agentId}",
-            GitRootPath = "/home/user/project",
+            GitRootPath = DirectoryPath.From("/home/user/project"),
             OriginalBranch = "main",
             BaseCommitSha = "abc123def456",
             CreatedAt = DateTime.UtcNow,
@@ -395,7 +395,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
         var session = await _manager.GetWorktreeSessionAsync(AgentId.From("test-agent-empty-hook-msg")).ConfigureAwait(true);
         Assert.NotNull(session);
         session.HookBased.Should().BeTrue();
-        session.WorktreePath.Should().Be(hookPath);
+        session.WorktreePath.Should().Be(DirectoryPath.From(hookPath));
     }
 
     private static async Task WaitVerificationAsync(Action verify, TimeSpan perRetryTimeout) {

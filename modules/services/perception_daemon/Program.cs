@@ -30,11 +30,11 @@ internal static class Program {
             server.Start();
         } catch (Exception ex) {
             await server.DisposeAsync().ConfigureAwait(false);
-            Console.Error.WriteLine($"[PERCEPTION-DAEMON] HTTP 监听启动失败 port={options.Port}: {ex.GetType().Name}: {ex.Message}");
+            Console.Error.WriteLine($"[PERCEPTION-DAEMON] HTTP 监听启动失败 port={options.Port.Value}: {ex.GetType().Name}: {ex.Message}");
             return 3;
         }
 
-        Console.WriteLine($"[PERCEPTION-DAEMON] started pid={Environment.ProcessId} port={options.Port} state={options.StateFilePath}");
+        Console.WriteLine($"[PERCEPTION-DAEMON] started pid={Environment.ProcessId} port={options.Port.Value} state={options.StateFilePath}");
         try {
             await host.RunAsync(cts.Token).ConfigureAwait(false);
         } catch (OperationCanceledException) {

@@ -26,14 +26,14 @@ public sealed class UpdateServer {
     }
 
     /// <summary>
-    /// 创建更新服务器 — 端口 0 表示自动分配可用端口
+    /// 创建更新服务器 — null 表示自动分配可用端口（端口 0 不再作为裸特殊值出现在签名上）。
     /// </summary>
     /// <param name="fs">文件系统抽象</param>
-    /// <param name="port">监听端口（0=自动分配）</param>
+    /// <param name="port">监听端口；null=自动分配</param>
     /// <param name="contentRoot">内容根目录（包含 manifest.json 和 releases/ 子目录）</param>
-    public static UpdateServer Create(IFileSystem fs, int port = 0, string? contentRoot = null) {
+    public static UpdateServer Create(IFileSystem fs, PortNumber? port = null, string? contentRoot = null) {
         ArgumentNullException.ThrowIfNull(fs);
-        var actualPort = port == 0 ? GetAvailablePort() : port;
+        var actualPort = port is { } explicitPort ? explicitPort.Value : GetAvailablePort();
         var actualContentRoot = contentRoot ?? AppDataConstants.Paths.UpdateContentDirectory;
         return new UpdateServer(fs, actualPort, actualContentRoot);
     }

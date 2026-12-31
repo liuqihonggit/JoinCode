@@ -63,7 +63,7 @@ public sealed partial class AgentToolHandlers {
             try {
                 var wtSession = await _worktreeManager.CreateWorktreeForAgentAsync(AgentId.From(agentId), cancellationToken).ConfigureAwait(false);
                 if (wtSession is not null) {
-                    worktreePath = wtSession.WorktreePath;
+                    worktreePath = wtSession.WorktreePath.Value;
                     worktreeBranch = wtSession.BranchName;
                 }
             } catch (Exception ex) {

@@ -38,6 +38,7 @@ global using JoinCode.Abstractions.Security;
 global using JoinCode.Abstractions.Security.Permission;
 global using JoinCode.Abstractions.State;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using CoordinatorAgentMessage = JoinCode.Abstractions.Models.Agent.CoordinatorMessage;
 global using IMcpAuthConfigProvider = JoinCode.Abstractions.Mcp.Client.IMcpAuthConfigProvider;
 global using IMcpClient = JoinCode.Abstractions.Mcp.Client.IMcpClient;

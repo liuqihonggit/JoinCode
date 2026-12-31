@@ -39,8 +39,8 @@ public sealed partial class WorkWorktreeMiddleware : ServiceEntity, IHandleWorkM
                 ctx.Config.Dir,
                 cancellationToken: ct).ConfigureAwait(false);
 
-            if (worktreeResult.Success && worktreeResult.Session?.WorktreePath is not null) {
-                ctx.CreatedWorktreePath = worktreeResult.Session.WorktreePath;
+            if (worktreeResult.Success && worktreeResult.Session?.WorktreePath is { IsEmpty: false }) {
+                ctx.CreatedWorktreePath = worktreeResult.Session.WorktreePath.Value;
                 _logger?.LogInformation("BridgeMain: created worktree for session {SessionId} at {Path}",
                     ctx.Work.SessionId, worktreeResult.Session.WorktreePath);
             } else {

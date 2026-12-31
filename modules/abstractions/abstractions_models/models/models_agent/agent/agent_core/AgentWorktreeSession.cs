@@ -13,12 +13,12 @@ public sealed record AgentWorktreeSession {
     /// <summary>
     /// 原始工作目录
     /// </summary>
-    public required string OriginalCwd { get; init; }
+    public required DirectoryPath OriginalCwd { get; init; }
 
     /// <summary>
     /// Worktree 路径
     /// </summary>
-    public required string WorktreePath { get; init; }
+    public required DirectoryPath WorktreePath { get; init; }
 
     /// <summary>
     /// Git 分支名
@@ -28,7 +28,7 @@ public sealed record AgentWorktreeSession {
     /// <summary>
     /// Git 仓库根目录
     /// </summary>
-    public required string GitRootPath { get; init; }
+    public required DirectoryPath GitRootPath { get; init; }
 
     /// <summary>
     /// 原始分支名（创建 worktree 前的分支）

@@ -47,4 +47,21 @@ public sealed class EntityResolverTests {
         EntityResolver.ResolveInSession<ResolverTestEntity>(sessionId, id).Should().BeNull();
         await SessionRouter.ClearAsync();
     }
+
+    [Fact]
+    public async Task FileContentEntity_按ObjectId解析统一持有路径MIME扩展名与大小() {
+        var sessionId = new ObjectId(ObjectType.Session);
+        await using var record = new FileContentEntity(
+            FilePath.From("/tmp/mcp-output/result.png"),
+            ByteSize.FromBytes(12),
+            MimeType.From("image/png"),
+            FileExtension.From("png"),
+            sessionId: sessionId);
+
+        EntityResolver.Resolve<FileContentEntity>(record.ObjectId).Should().BeSameAs(record);
+        record.FilePath.Value.Should().EndWith("result.png");
+        record.MimeType?.Value.Should().Be("image/png");
+        record.Extension?.Value.Should().Be("png");
+        record.Size.Value.Should().Be(12);
+    }
 }

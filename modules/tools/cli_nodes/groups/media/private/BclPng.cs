@@ -2,8 +2,6 @@
 // PNG = 签名 + IHDR + IDAT(zlib 压缩的扫描行, 每行首字节 filter) + IEND；CRC32 校验。
 // zlib 用 System.IO.Compression.ZLibStream（BCL），不引任何第三方库。
 
-
-
 namespace JoinCode.CliNode.Media;
 
 /// <summary>RGBA 像素图 — 宽/高/row-major 像素（每像素 4 字节 R,G,B,A）。</summary>
@@ -16,6 +14,9 @@ internal sealed class RgbaImage {
 
 internal static class BclPng {
     private static readonly byte[] Signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    /// <summary>CRC32 查表（slicing-by-8）：8 张 256 项子表平铺，每轮消费 8 字节，替代逐位循环。</summary>
+    private static readonly uint[] CrcTables = BuildCrcTables();
 
     public static RgbaImage Decode(string base64) => Decode(Convert.FromBase64String(base64));
 
@@ -110,46 +111,74 @@ internal static class BclPng {
         var rp = 0;
         for (var y = 0; y < img.Height; y++) {
             raw[rp++] = 0; // filter none
-            Array.Copy(img.Pixels, y * stride, raw, rp, stride);
+            Buffer.BlockCopy(img.Pixels, y * stride, raw, rp, stride);
             rp += stride;
         }
         byte[] compressed;
-        using (var ms = new MemoryStream())
-        using (var z = new ZLibStream(ms, CompressionLevel.Fastest, leaveOpen: true)) {
-            z.Write(raw);
-            z.Flush();
-            compressed = ms.ToArray();
+        using (var ms = new MemoryStream()) {
+            using (var z = new ZLibStream(ms, CompressionLevel.Fastest, leaveOpen: true)) {
+                z.Write(raw);
+                z.Flush();
+                // 取快照在 z 释放之前（与原实现一致）：释放时写入的 deflate 结束块不进 IDAT，输出逐字节不变。
+                compressed = ms.ToArray();
+            }
         }
         var ihdr = new byte[13];
         BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(0, 4), img.Width);
         BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(4, 4), img.Height);
         ihdr[8] = 8; ihdr[9] = 6; // bitDepth=8, colorType=RGBA
-        using var result = new MemoryStream();
-        result.Write(Signature);
-        WriteChunk(result, "IHDR"u8, ihdr);
-        WriteChunk(result, "IDAT"u8, compressed);
-        WriteChunk(result, "IEND"u8, []);
-        return result.ToArray();
+        // 按最终长度一次性分配输出：三个块长度确定，不再经过可扩容的 MemoryStream 中转。
+        var result = new byte[Signature.Length + (12 + ihdr.Length) + (12 + compressed.Length) + 12];
+        var o = 0;
+        Signature.CopyTo(result, o); o += Signature.Length;
+        o = WriteChunk(result, o, "IHDR"u8, ihdr);
+        o = WriteChunk(result, o, "IDAT"u8, compressed);
+        _ = WriteChunk(result, o, "IEND"u8, []);
+        return result;
     }
 
-    private static void WriteChunk(Stream s, ReadOnlySpan<byte> type, byte[] data) {
-        Span<byte> len = stackalloc byte[4];
-        BinaryPrimitives.WriteInt32BigEndian(len, data.Length);
-        s.Write(len); s.Write(type); s.Write(data);
-        Span<byte> crc = stackalloc byte[4];
-        BinaryPrimitives.WriteUInt32BigEndian(crc, Crc32(type, data));
-        s.Write(crc);
+    private static int WriteChunk(byte[] dst, int offset, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data) {
+        BinaryPrimitives.WriteInt32BigEndian(dst.AsSpan(offset, 4), data.Length); offset += 4;
+        type.CopyTo(dst.AsSpan(offset)); offset += 4;
+        data.CopyTo(dst.AsSpan(offset)); offset += data.Length;
+        BinaryPrimitives.WriteUInt32BigEndian(dst.AsSpan(offset, 4), Crc32(type, data)); offset += 4;
+        return offset;
     }
 
-    private static uint Crc32(ReadOnlySpan<byte> a, byte[] b) {
-        uint crc = 0xFFFFFFFF;
-        foreach (var v in a) crc = Step(crc, v);
-        foreach (var v in b) crc = Step(crc, v);
+    /// <summary>PNG 块校验：type 段 + data 段连续计算标准 CRC32（IEEE 802.3，反射多项式 0xEDB88320）。</summary>
+    internal static uint Crc32(ReadOnlySpan<byte> a, ReadOnlySpan<byte> b) {
+        var crc = UpdateCrc(0xFFFFFFFF, a);
+        crc = UpdateCrc(crc, b);
         return crc ^ 0xFFFFFFFF;
     }
-    private static uint Step(uint crc, byte v) {
-        crc ^= v;
-        for (var k = 0; k < 8; k++) crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320 : crc >> 1;
+
+    private static uint UpdateCrc(uint crc, ReadOnlySpan<byte> data) {
+        var t = CrcTables;
+        var i = 0;
+        while (data.Length - i >= 8) {
+            var lo = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(i, 4)) ^ crc;
+            var hi = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(i + 4, 4));
+            crc = t[7 * 256 + (lo & 0xFF)] ^ t[6 * 256 + ((lo >> 8) & 0xFF)] ^ t[5 * 256 + ((lo >> 16) & 0xFF)] ^ t[4 * 256 + (lo >> 24)]
+                ^ t[3 * 256 + (hi & 0xFF)] ^ t[2 * 256 + ((hi >> 8) & 0xFF)] ^ t[1 * 256 + ((hi >> 16) & 0xFF)] ^ t[hi >> 24];
+            i += 8;
+        }
+        for (; i < data.Length; i++) crc = t[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
         return crc;
+    }
+
+    private static uint[] BuildCrcTables() {
+        var tables = new uint[8 * 256];
+        for (uint i = 0; i < 256; i++) {
+            var c = i;
+            for (var k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            tables[i] = c;
+        }
+        for (var n = 1; n < 8; n++) {
+            for (var i = 0; i < 256; i++) {
+                var c = tables[(n - 1) * 256 + i];
+                tables[n * 256 + i] = tables[c & 0xFF] ^ (c >> 8);
+            }
+        }
+        return tables;
     }
 }

@@ -31,8 +31,6 @@ public sealed class BashProcessEntity : ToolExecutionEntity {
         WorkingDirectory = workingDirectory;
     }
 
-    public override void Dispose() => base.Dispose();
-
     /// <summary>
     /// 回收判定 — Shell 命令进程已完成（有 ExitCode）且已持久化
     /// </summary>

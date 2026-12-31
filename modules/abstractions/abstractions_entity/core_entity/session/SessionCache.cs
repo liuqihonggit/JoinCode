@@ -1,11 +1,12 @@
 namespace JoinCode.Abstractions.Entity;
 
 /// <summary>
-/// 会话级缓存实现 — 基于 CacheEntryEntity&lt;T&gt;, 缓存项派生 Entity 纳入回收#F回收体系
+/// 会话级缓存实现 — 基于 CacheEntryEntity&lt;T&gt;, 缓存项派生 Entity 纳入回收体系
+/// 缓存表只保存 cacheKey -&gt; ObjectId 成员索引，缓存项实例统一由 ObjectIdManager 持有
 /// 会话 Dispose 时所有 CacheEntryEntity 一起 Dispose
 /// </summary>
 public sealed class SessionCache : ISessionCache {
-    private volatile ImmutableHamT<string, Entity> _entries = ImmutableHamT<string, Entity>.Empty;
+    private volatile ImmutableHamT<string, ObjectId> _entries = ImmutableHamT<string, ObjectId>.Empty;
     private readonly ObjectId _sessionId;
 
     /// <summary>获取缓存项数量。</summary>
@@ -17,10 +18,12 @@ public sealed class SessionCache : ISessionCache {
 
     /// <summary>获取指定键的缓存值。</summary>
     public T? Get<T>(string key) {
-        if (!_entries.TryGetValue(key, out var entry))
+        if (!_entries.TryGetValue(key, out var id))
             return default;
-        if (entry is not CacheEntryEntity<T> typed)
+        if (EntityResolver.Resolve<CacheEntryEntity<T>>(id) is not { } typed) {
+            _ = RemoveAsync(key);
             return default;
+        }
         if (typed.IsExpired) {
             _ = RemoveAsync(key);
             return default;
@@ -29,48 +32,52 @@ public sealed class SessionCache : ISessionCache {
         return typed.Value;
     }
 
-    /// <summary>设置指定键的缓存值 — 手写 CAS 循环替代 ImmutableInterlocked.Update(volatile 字段触发 CS0420)。</summary>
+    /// <summary>设置指定键的缓存值 — 仅替换 ObjectId 成员，旧缓存项释放后自动从身份映射移除。</summary>
     public async Task SetAsync<T>(string key, T value, TimeSpan? ttl = null) {
-        if (_entries.TryGetValue(key, out var existing))
-            await existing.DisposeAsync().ConfigureAwait(false);
         while (true) {
             var current = _entries;
-            var updated = current.SetItem(key, new CacheEntryEntity<T>(key, value, ttl, sessionId: _sessionId));
-            if (Interlocked.CompareExchange(ref _entries, updated, current) == current) break;
+            var hasPrevious = current.TryGetValue(key, out var previousId);
+            var entry = new CacheEntryEntity<T>(key, value, ttl, sessionId: _sessionId);
+            var updated = current.SetItem(key, entry.ObjectId);
+            if (Interlocked.CompareExchange(ref _entries, updated, current) != current) {
+                await entry.DisposeAsync().ConfigureAwait(false);
+                continue;
+            }
+            if (hasPrevious && EntityResolver.ResolveEntity(previousId) is { } previous)
+                await previous.DisposeAsync().ConfigureAwait(false);
+            return;
         }
     }
 
-    /// <summary>移除指定键的缓存项 — 手写 CAS 循环替代 ImmutableInterlocked.Update(volatile 字段触发 CS0420)。</summary>
+    /// <summary>移除指定键的缓存项 — 先移除索引成员，再释放对应实体。</summary>
     public async Task<bool> RemoveAsync(string key) {
-        Entity? removed = null;
+        ObjectId? removedId = null;
         while (true) {
             var current = _entries;
-            if (!current.TryGetValue(key, out var e)) break;
+            if (!current.TryGetValue(key, out var id)) break;
             var updated = current.Remove(key);
-            if (Interlocked.CompareExchange(ref _entries, updated, current) == current) { removed = e; break; }
+            if (Interlocked.CompareExchange(ref _entries, updated, current) == current) { removedId = id; break; }
         }
-        if (removed is null) return false;
-        await removed.DisposeAsync().ConfigureAwait(false);
+        if (removedId is null) return false;
+        if (EntityResolver.ResolveEntity(removedId.Value) is { } removed)
+            await removed.DisposeAsync().ConfigureAwait(false);
         return true;
     }
 
-    /// <summary>判断是否包含指定键的缓存项。</summary>
-    public bool Contains(string key) {
-        if (!_entries.TryGetValue(key, out var entry))
-            return false;
-        if (entry is not CacheEntryEntity<object> typed)
-            return true;
-        return !typed.IsExpired;
-    }
+    /// <summary>判断是否包含指定键的未过期缓存项。</summary>
+    public bool Contains(string key)
+        => _entries.TryGetValue(key, out var id)
+           && EntityResolver.ResolveEntity(id) is ICacheEntryEntity { IsExpired: false };
 
-    /// <summary>清空所有缓存项 — 手写 CAS 循环替代 Interlocked.Exchange(volatile 字段触发 CS0420),保留旧值用于 Dispose。</summary>
+    /// <summary>清空所有缓存项 — 先清空成员索引快照，再逐个释放对应实体。</summary>
     public async Task ClearAsync() {
-        ImmutableHamT<string, Entity>? snapshot = null;
+        ImmutableHamT<string, ObjectId>? snapshot = null;
         while (true) {
             var current = _entries;
-            if (Interlocked.CompareExchange(ref _entries, ImmutableHamT<string, Entity>.Empty, current) == current) { snapshot = current; break; }
+            if (Interlocked.CompareExchange(ref _entries, ImmutableHamT<string, ObjectId>.Empty, current) == current) { snapshot = current; break; }
         }
-        foreach (var entry in (snapshot ?? ImmutableHamT<string, Entity>.Empty).Values) {
+        foreach (var id in (snapshot ?? ImmutableHamT<string, ObjectId>.Empty).Values) {
+            if (EntityResolver.ResolveEntity(id) is not { } entry) continue;
             try { await entry.DisposeAsync().ConfigureAwait(false); } catch (Exception ex) { _ = ex; }
         }
     }

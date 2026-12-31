@@ -122,6 +122,17 @@ public static class ObjectIdManager {
     public static int Count => _objects.Count;
 
     /// <summary>
+    /// 按 ObjectType 汇总当前注册对象数量 — 诊断与泄漏观测用。
+    /// </summary>
+    public static IReadOnlyDictionary<ObjectType, int> GetTypeCounts() {
+        var counts = new Dictionary<ObjectType, int>();
+        foreach (var ((_, objType), ranges) in _typeIndex) {
+            counts[objType] = counts.GetValueOrDefault(objType) + (int)ranges.Count;
+        }
+        return counts;
+    }
+
+    /// <summary>
     /// 检查指定 ObjectId 是否已注册 — 用于后台扫描验证资源是否正确卸载
     /// </summary>
     public static bool IsRegistered(ObjectId id) => _objects.ContainsKey(id);

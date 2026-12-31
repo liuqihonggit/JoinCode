@@ -1,4 +1,4 @@
-﻿namespace JoinCode.Abstractions.Ids;
+namespace JoinCode.Abstractions.Ids;
 
 /// <summary>
 /// 请求标识 — 协议型强类型 ID（sealed record class），统一权限、审批、Bridge/SDK/IPC、编译队列、崩溃与遥测链路的 requestId。
@@ -50,16 +50,7 @@ public sealed record class RequestId {
 /// <summary>
 /// RequestId 的 JSON 转换器 — 线上格式保持裸字符串，非字符串 token 抛 <see cref="JsonException"/>；null 由序列化框架按引用类型保持 null。
 /// </summary>
-public sealed class RequestIdJsonConverter : JsonConverter<RequestId> {
-    /// <summary>读取 JSON 字符串为 RequestId。</summary>
-    public override RequestId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) {
-        if (reader.TokenType != JsonTokenType.String) {
-            throw new JsonException($"RequestId 需要字符串，实际为 {reader.TokenType}");
-        }
-        return RequestId.From(reader.GetString());
-    }
-
-    /// <summary>把 RequestId 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, RequestId value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
+public sealed class RequestIdJsonConverter : StringIdJsonConverter<RequestId> {
+    /// <summary>创建 RequestId 的 JSON 边界适配器。</summary>
+    public RequestIdJsonConverter() : base(RequestId.From, static id => id.Value) { }
 }

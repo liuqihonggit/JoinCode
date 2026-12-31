@@ -48,18 +48,7 @@ public readonly record struct GoalId {
 /// <summary>
 /// GoalId 的 JSON 转换器 — 线上格式保持裸字符串（与历史 <c>goalId</c> 字段完全兼容），null 反序列化为空标识。
 /// </summary>
-public sealed class GoalIdJsonConverter : JsonConverter<GoalId> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空标识。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 GoalId。</summary>
-    public override GoalId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => GoalId.Empty,
-        JsonTokenType.String => new GoalId(reader.GetString()),
-        _ => throw new JsonException($"GoalId 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 GoalId 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, GoalId value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
+public sealed class GoalIdJsonConverter : StringIdJsonConverter<GoalId> {
+    /// <summary>创建 GoalId 的 JSON 边界适配器。</summary>
+    public GoalIdJsonConverter() : base(GoalId.From, static id => id.Value) { }
 }

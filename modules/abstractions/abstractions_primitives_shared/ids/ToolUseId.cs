@@ -47,16 +47,7 @@ public sealed record class ToolUseId {
 /// <summary>
 /// ToolUseId 的 JSON 转换器 — 线上格式保持裸字符串，非字符串 token 抛 <see cref="JsonException"/>；null 由序列化框架按引用类型保持 null。
 /// </summary>
-public sealed class ToolUseIdJsonConverter : JsonConverter<ToolUseId> {
-    /// <summary>读取 JSON 字符串为 ToolUseId。</summary>
-    public override ToolUseId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) {
-        if (reader.TokenType != JsonTokenType.String) {
-            throw new JsonException($"ToolUseId 需要字符串，实际为 {reader.TokenType}");
-        }
-        return ToolUseId.From(reader.GetString());
-    }
-
-    /// <summary>把 ToolUseId 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, ToolUseId value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
+public sealed class ToolUseIdJsonConverter : StringIdJsonConverter<ToolUseId> {
+    /// <summary>创建 ToolUseId 的 JSON 边界适配器。</summary>
+    public ToolUseIdJsonConverter() : base(ToolUseId.From, static id => id.Value) { }
 }

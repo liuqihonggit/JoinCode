@@ -39,6 +39,9 @@ public static class EntityResolver {
     /// <summary>当前身份映射中的实体总数 — 诊断与泄漏检测用。</summary>
     public static int Count => ObjectIdManager.Count;
 
+    /// <summary>按 ObjectType 汇总当前注册对象数量 — 诊断与泄漏观测用。</summary>
+    public static IReadOnlyDictionary<ObjectType, int> GetTypeCounts() => ObjectIdManager.GetTypeCounts();
+
     /// <summary>检查指定 <see cref="ObjectId"/> 是否已注册。</summary>
     public static bool IsRegistered(ObjectId id) => ObjectIdManager.IsRegistered(id);
 
@@ -49,16 +52,21 @@ public static class EntityResolver {
     public static void Register(Entity entity, bool registerToSessionRouter = true) {
         ArgumentNullException.ThrowIfNull(entity);
         ObjectIdManager.Register(entity, entity.ObjectId);
-        if (registerToSessionRouter && !entity.SessionId.IsEmpty)
-            SessionRouter.GetOrCreateScope(entity.SessionId).Register(entity);
+        if (!registerToSessionRouter || entity.SessionId.IsEmpty) return;
+        while (true) {
+            var scope = SessionRouter.GetOrCreateScope(entity.SessionId, entity.OwnsSessionScope);
+            if (scope.TryRegister(entity)) return;
+        }
     }
 
-    /// <summary>注销实体 — 统一从全局对象表与所属会话作用域移除，返回全局表是否实际移除。</summary>
+    /// <summary>注销实体 — 统一从所属会话作用域与全局对象表移除；自建空作用域随之回收，返回全局表是否实际移除。</summary>
     public static bool Unregister(Entity entity) {
         ArgumentNullException.ThrowIfNull(entity);
-        var removed = ObjectIdManager.Unregister(entity.ObjectId, entity);
-        if (!entity.SessionId.IsEmpty && SessionRouter.TryGetScope(entity.SessionId, out var scope))
+        if (!entity.SessionId.IsEmpty && SessionRouter.TryGetScope(entity.SessionId, out var scope)) {
             scope.Value.Unregister(entity.ObjectId, entity);
-        return removed;
+            if (scope.Value.IsEphemeral && scope.Value.TryCloseIfEmpty())
+                SessionRouter.TryRemoveScope(entity.SessionId, scope.Value.Scope);
+        }
+        return ObjectIdManager.Unregister(entity.ObjectId, entity);
     }
 }

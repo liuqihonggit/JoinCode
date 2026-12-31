@@ -50,18 +50,7 @@ public readonly record struct SecretId : IComparable<SecretId> {
 /// <summary>
 /// SecretId 的 JSON 转换器 — 线上格式保持裸字符串（与历史字段完全兼容），null 反序列化为空标识，非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class SecretIdJsonConverter : JsonConverter<SecretId> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空标识。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 SecretId。</summary>
-    public override SecretId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => SecretId.Empty,
-        JsonTokenType.String => SecretId.From(reader.GetString()),
-        _ => throw new JsonException($"SecretId 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 SecretId 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, SecretId value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
+public sealed class SecretIdJsonConverter : StringIdJsonConverter<SecretId> {
+    /// <summary>创建 SecretId 的 JSON 边界适配器。</summary>
+    public SecretIdJsonConverter() : base(SecretId.From, static id => id.Value) { }
 }

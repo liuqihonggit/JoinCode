@@ -40,6 +40,18 @@ public sealed class WorkflowPluginBaseTests {
     }
 
     [Fact]
+    public async Task Resources_从统一身份映射解析且随资源释放移除() {
+        await using var plugin = new TestPlugin();
+        var resource = plugin.RegisterResource(new TestResource("test-plugin", "cmd1"));
+
+        plugin.Resources.Should().Contain(resource);
+
+        await resource.DisposeAsync();
+
+        plugin.Resources.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Unload_ReleasesAllResources() {
         await using var plugin = new TestPlugin();
         await using var r1 = plugin.RegisterResource(new TestResource("test-plugin", "cmd1"));

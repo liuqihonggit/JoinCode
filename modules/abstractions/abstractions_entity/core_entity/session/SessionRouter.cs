@@ -4,7 +4,7 @@ namespace JoinCode.Abstractions.Entity;
 /// 会话隔离多级路由 — 进程级单例，静态类无需 DI
 /// 第一级: map&lt;ObjectId sessionId, SessionScope scope&gt; 会话隔离
 /// 第二级: SessionScope 内 map&lt;ObjectType, HashSet&lt;ObjectId&gt;&gt; 类型分桶
-/// 第三级: SessionScope 内 map&lt;ObjectId, Entity&gt; 实际存储
+/// 第三级: SessionScope 内 ObjectId 成员集合，对象实例由全局 ObjectIdManager 唯一持有
 /// 插件通过 Resolve&lt;T&gt;(sessionId, entityId) 跳转获取，避免跨会话误用 ObjectId
 /// </summary>
 public static class SessionRouter {
@@ -18,17 +18,39 @@ public static class SessionRouter {
     /// 返回借用句柄 SessionScopeRef（不实现 IDisposable），消除 JCC9305 误报；
     /// 真实 SessionScope 的 DisposeAsync 由 RemoveScopeAsync/ClearAsync 内部调用
     /// </summary>
-    public static SessionScopeRef GetOrCreateScope(ObjectId sessionId) {
+    public static SessionScopeRef GetOrCreateScope(ObjectId sessionId)
+        => GetOrCreateScope(sessionId, ephemeral: false);
+
+    internal static SessionScopeRef GetOrCreateScope(ObjectId sessionId, bool ephemeral) {
         if (sessionId.IsEmpty)
             throw new ArgumentException("SessionId 不能为空", nameof(sessionId));
 
-        var current = Volatile.Read(ref _scopes);
-        if (current.TryGetValue(sessionId, out var existing))
-            return new SessionScopeRef(existing);
+        while (true) {
+            var current = Volatile.Read(ref _scopes);
+            if (current.TryGetValue(sessionId, out var existing)) {
+                if (!existing.IsClosed) return new SessionScopeRef(existing);
+                var updated = current.Remove(sessionId);
+                if (Interlocked.CompareExchange(ref _scopes, updated, current) == current) continue;
+                continue;
+            }
+            var newScope = new SessionScope(sessionId, ephemeral);
+            ImmutableInterlocked.Update(ref _scopes, d => d.ContainsKey(sessionId) ? d : d.Add(sessionId, newScope));
+            var stored = Volatile.Read(ref _scopes);
+            if (stored.TryGetValue(sessionId, out var scope) && !scope.IsClosed)
+                return new SessionScopeRef(scope);
+        }
+    }
 
-        var newScope = new SessionScope(sessionId);
-        ImmutableInterlocked.Update(ref _scopes, d => d.ContainsKey(sessionId) ? d : d.Add(sessionId, newScope));
-        return new SessionScopeRef(Volatile.Read(ref _scopes)[sessionId]);
+    /// <summary>移除已关闭的临时作用域条目 — 仅当路由中仍是该作用域实例时移除。</summary>
+    internal static bool TryRemoveScope(ObjectId sessionId, SessionScope scope) {
+        while (true) {
+            var current = Volatile.Read(ref _scopes);
+            if (!current.TryGetValue(sessionId, out var existing) || !ReferenceEquals(existing, scope))
+                return false;
+            var updated = current.Remove(sessionId);
+            if (Interlocked.CompareExchange(ref _scopes, updated, current) == current)
+                return true;
+        }
     }
 
     /// <summary>获取会话作用域借用句柄 — 不存在返回 null</summary>

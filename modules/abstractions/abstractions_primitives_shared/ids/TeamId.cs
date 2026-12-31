@@ -48,18 +48,7 @@ public readonly record struct TeamId {
 /// <summary>
 /// TeamId 的 JSON 转换器 — 线上格式保持裸字符串（与历史 <c>teamId</c> 字段完全兼容），null 反序列化为空标识。
 /// </summary>
-public sealed class TeamIdJsonConverter : JsonConverter<TeamId> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空标识。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 TeamId。</summary>
-    public override TeamId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => TeamId.Empty,
-        JsonTokenType.String => new TeamId(reader.GetString()),
-        _ => throw new JsonException($"TeamId 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 TeamId 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, TeamId value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
+public sealed class TeamIdJsonConverter : StringIdJsonConverter<TeamId> {
+    /// <summary>创建 TeamId 的 JSON 边界适配器。</summary>
+    public TeamIdJsonConverter() : base(TeamId.From, static id => id.Value) { }
 }

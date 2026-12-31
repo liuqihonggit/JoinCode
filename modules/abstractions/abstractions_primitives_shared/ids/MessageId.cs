@@ -52,16 +52,7 @@ public sealed record class MessageId {
 /// <summary>
 /// MessageId 的 JSON 转换器 — 线上格式保持裸字符串，非字符串 token 抛 <see cref="JsonException"/>；null 由序列化框架按引用类型保持 null。
 /// </summary>
-public sealed class MessageIdJsonConverter : JsonConverter<MessageId> {
-    /// <summary>读取 JSON 字符串为 MessageId。</summary>
-    public override MessageId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) {
-        if (reader.TokenType != JsonTokenType.String) {
-            throw new JsonException($"MessageId 需要字符串，实际为 {reader.TokenType}");
-        }
-        return MessageId.From(reader.GetString());
-    }
-
-    /// <summary>把 MessageId 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, MessageId value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
+public sealed class MessageIdJsonConverter : StringIdJsonConverter<MessageId> {
+    /// <summary>创建 MessageId 的 JSON 边界适配器。</summary>
+    public MessageIdJsonConverter() : base(MessageId.From, static id => id.Value) { }
 }

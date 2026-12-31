@@ -10,7 +10,7 @@ namespace JoinCode.Abstractions.Entity;
 /// <para>持有非托管资源表:SafeHandle 包装的非托管内存,卸载时逐个释放</para>
 /// </summary>
 public abstract class WorkflowPluginBase : Entity, IWorkflowPlugin, IPluginHeartbeat {
-    private readonly ConcurrentDictionary<ObjectId, PluginResourceBase> _resources = new();
+    private readonly ConcurrentDictionary<ObjectId, byte> _resources = new();
     private volatile bool _isAlive = true;
     private DateTime _lastHeartbeatAt;
 
@@ -35,8 +35,12 @@ public abstract class WorkflowPluginBase : Entity, IWorkflowPlugin, IPluginHeart
     /// <summary>初始化插件 - 获取服务依赖 — 子类实现</summary>
     public abstract Task<OperationResult> InitializeAsync(IServiceProvider serviceProvider, CancellationToken cancellationToken = default);
 
-    /// <summary>所有已登记的资源</summary>
-    public IReadOnlyCollection<PluginResourceBase> Resources => _resources.Values.ToArray();
+    /// <summary>所有已登记的资源 — 仅保存 ObjectId 成员，实例统一经 EntityResolver 解析</summary>
+    public IReadOnlyCollection<PluginResourceBase> Resources
+        => _resources.Keys
+            .Select(static id => EntityResolver.Resolve<PluginResourceBase>(id))
+            .OfType<PluginResourceBase>()
+            .ToArray();
 
     /// <summary>UI 资源表 — 插件持有的界面资源</summary>
     public UiResourceTable UiResources { get; } = new();
@@ -62,7 +66,7 @@ public abstract class WorkflowPluginBase : Entity, IWorkflowPlugin, IPluginHeart
     /// </summary>
     protected T RegisterResource<T>(T resource) where T : PluginResourceBase {
         ArgumentNullException.ThrowIfNull(resource);
-        _resources[resource.ObjectId] = resource;
+        _resources.TryAdd(resource.ObjectId, 0);
         return resource;
     }
 
@@ -139,9 +143,11 @@ public abstract class WorkflowPluginBase : Entity, IWorkflowPlugin, IPluginHeart
     }
 
     private async ValueTask ReleaseResourcesAsync() {
-        var snapshot = _resources.Values.ToList();
+        var ids = _resources.Keys.ToList();
         _resources.Clear();
-        foreach (var resource in snapshot) {
+        foreach (var id in ids) {
+            var resource = EntityResolver.Resolve<PluginResourceBase>(id);
+            if (resource is null) continue;
             try { await resource.DisposeAsync().ConfigureAwait(false); } catch (Exception ex) { Console.WriteLine($"[WorkflowPluginBase:{Name}] 资源释放异常忽略: {ex.Message}"); }
         }
     }

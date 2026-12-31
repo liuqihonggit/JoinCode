@@ -28,8 +28,6 @@ resources/prompts/sections/workflow/proactive.yml
 resources/prompts/templates/perception/long_task_pump.yml
 resources/prompts/README.md
 resources/config/feature_flags/flags.yaml
-resources/config/env_catalog.yaml
-docs/reference/env-vars.md
 docs/reference/params.md
 modules/cognition/prompts/sections/rules/AcquisitionLoopSection.cs
 modules/cognition/brain_query/query2/token_budget/perception/sources/LongTaskPumpSource.cs
@@ -98,7 +96,8 @@ $ jcc prompt --section goal_driven | Select-String "立即停手"
 ```
 Verify-PromptYamlConsistency: [PROMPT-GATE] OK 108 个 yml 全部通过（yml 为唯一来源）
 Verify-FeatureFlagCatalog: [OK] 开关目录通过：106 开关（多级 85 / 单级存量基线 21）
-Verify-EnvCatalog: [OK] 环境变量词典通过：196 项
+Verify-EnvCatalog: [OK] 环境变量词典通过：195 项
+Verify-PrimitiveCatalog: [OK] 原始类型声明基线 21 类（12901 处）对账通过
 Verify-DocMetadata: 文书三要素门禁通过（索引计数已对账）
 Verify-TaskNumbering: [OK] 任务编号门禁通过：393 份任务文档
 Sync-CatalogDocs --check: [CATALOG] OK 清单与 yml 一致

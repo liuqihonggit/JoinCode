@@ -6,6 +6,8 @@ global using System.Diagnostics;
 global using System.Globalization;
 global using System.IO.Compression;
 global using System.Runtime.InteropServices;
+global using System.Runtime.Intrinsics;
+global using System.Runtime.Intrinsics.X86;
 global using System.Text.Json.Serialization;
 global using System.Text.Json;
 global using System.Text;

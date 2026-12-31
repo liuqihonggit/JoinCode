@@ -9,13 +9,13 @@ public readonly record struct BeeNodeId : IComparable<BeeNodeId> {
     /// <summary>空标识 — 与 default(BeeNodeId) 等值。</summary>
     public static BeeNodeId Empty => default;
 
-    private readonly string? _value;
+    private readonly StringIdValue _value;
 
     /// <summary>获取原始字符串值 — 空标识返回空串。</summary>
-    public string Value => _value ?? string.Empty;
+    public string Value => _value.Value;
 
     /// <summary>是否为空标识。</summary>
-    public bool IsEmpty => _value is null;
+    public bool IsEmpty => _value.IsEmpty;
 
     /// <summary>从字符串构造 BeeNodeId — null 与空串归一化为空标识。</summary>
     /// <param name="value">原始标识字符串。</param>
@@ -23,10 +23,7 @@ public readonly record struct BeeNodeId : IComparable<BeeNodeId> {
 
     /// <summary>解析字符串为 BeeNodeId — null 视为调用方缺陷，直接抛出。</summary>
     /// <param name="value">标识字符串，不得为 null。</param>
-    public static BeeNodeId Parse(string value) {
-        ArgumentNullException.ThrowIfNull(value);
-        return new BeeNodeId(value);
-    }
+    public static BeeNodeId Parse(string value) => new(StringIdCore.RequireNotNull(value));
 
     /// <summary>尝试解析字符串为 BeeNodeId — null 或空串返回 false。</summary>
     /// <param name="value">待解析字符串。</param>
@@ -37,11 +34,11 @@ public readonly record struct BeeNodeId : IComparable<BeeNodeId> {
     }
 
     /// <summary>按字符串序比较 BeeNodeId，保持强类型前字符串排序/比较语义。</summary>
-    public int CompareTo(BeeNodeId other) => string.CompareOrdinal(Value, other.Value);
+    public int CompareTo(BeeNodeId other) => _value.CompareTo(other._value);
 
     /// <summary>从字符串构造 BeeNodeId — null 与空串归一化为空标识。</summary>
     /// <param name="value">原始标识字符串。</param>
-    public BeeNodeId(string? value) => _value = string.IsNullOrEmpty(value) ? null : value;
+    public BeeNodeId(string? value) => _value = StringIdValue.FromNullOrEmpty(value);
 
     /// <summary>返回原始字符串值。</summary>
     public override string ToString() => Value;

@@ -19,29 +19,20 @@ public sealed record class QueryId {
 
     /// <summary>从字符串构造 QueryId — null/空白归一化为空标识。</summary>
     /// <param name="value">原始查询标识字符串。</param>
-    public static QueryId From(string? value) => string.IsNullOrWhiteSpace(value) ? Empty : new QueryId(value);
+    public static QueryId From(string? value) => StringIdCore.NormalizeNonWhiteSpace(value) is { } accepted ? new QueryId(accepted) : Empty;
 
     /// <summary>解析字符串为 QueryId — null/空白视为调用方缺陷，直接抛出。</summary>
     /// <param name="value">查询标识字符串，不得为 null/空白。</param>
-    public static QueryId Parse(string value) {
-        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("QueryId 不能为空或空白。", nameof(value));
-        return new QueryId(value);
-    }
+    public static QueryId Parse(string value) => new(StringIdCore.RequireNonWhiteSpaceOrThrow(value, nameof(QueryId)));
 
     /// <summary>尝试解析字符串为 QueryId — null/空白返回 false。</summary>
     /// <param name="value">待解析字符串。</param>
     /// <param name="result">解析结果；失败时为 null。</param>
-    public static bool TryParse(string? value, out QueryId? result) {
-        if (string.IsNullOrWhiteSpace(value)) {
-            result = null;
-            return false;
-        }
-        result = new QueryId(value);
-        return true;
-    }
+    public static bool TryParse(string? value, out QueryId? result) =>
+        StringIdCore.TryCreateNonWhiteSpace(value, static accepted => new QueryId(accepted), out result);
 
     /// <summary>生成新的查询标识（形如 q-&lt;guid&gt;）。</summary>
-    public static QueryId New() => new($"q-{Guid.NewGuid():N}");
+    public static QueryId New() => new(StringIdCore.NewQueryId());
 
     /// <summary>返回原始字符串值。</summary>
     public override string ToString() => Value;

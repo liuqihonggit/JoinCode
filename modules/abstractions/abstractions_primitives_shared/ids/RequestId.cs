@@ -19,29 +19,20 @@ public sealed record class RequestId {
 
     /// <summary>从字符串构造 RequestId — null/空白归一化为空标识。</summary>
     /// <param name="value">原始请求标识字符串。</param>
-    public static RequestId From(string? value) => string.IsNullOrWhiteSpace(value) ? Empty : new RequestId(value);
+    public static RequestId From(string? value) => StringIdCore.NormalizeNonWhiteSpace(value) is { } accepted ? new RequestId(accepted) : Empty;
 
     /// <summary>解析字符串为 RequestId — null/空白视为调用方缺陷，直接抛出。</summary>
     /// <param name="value">请求标识字符串，不得为 null/空白。</param>
-    public static RequestId Parse(string value) {
-        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("RequestId 不能为空或空白。", nameof(value));
-        return new RequestId(value);
-    }
+    public static RequestId Parse(string value) => new(StringIdCore.RequireNonWhiteSpaceOrThrow(value, nameof(RequestId)));
 
     /// <summary>尝试解析字符串为 RequestId — null/空白返回 false。</summary>
     /// <param name="value">待解析字符串。</param>
     /// <param name="result">解析结果；失败时为 null。</param>
-    public static bool TryParse(string? value, out RequestId? result) {
-        if (string.IsNullOrWhiteSpace(value)) {
-            result = null;
-            return false;
-        }
-        result = new RequestId(value);
-        return true;
-    }
+    public static bool TryParse(string? value, out RequestId? result) =>
+        StringIdCore.TryCreateNonWhiteSpace(value, static accepted => new RequestId(accepted), out result);
 
     /// <summary>生成新的请求标识（32 位 GUID 十六进制，兼容既有权限请求格式）。</summary>
-    public static RequestId New() => new(Guid.NewGuid().ToString("N"));
+    public static RequestId New() => new(StringIdCore.NewGuidN());
 
     /// <summary>返回原始字符串值。</summary>
     public override string ToString() => Value;

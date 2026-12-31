@@ -19,31 +19,20 @@ public sealed record class SpanId {
 
     /// <summary>从字符串构造 SpanId — null/空白归一化为空标识。</summary>
     /// <param name="value">原始跨度标识字符串。</param>
-    public static SpanId From(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? Empty : new(value);
+    public static SpanId From(string? value) => StringIdCore.NormalizeNonWhiteSpace(value) is { } accepted ? new SpanId(accepted) : Empty;
 
     /// <summary>解析字符串为 SpanId — null/空白视为调用方缺陷，直接抛出。</summary>
     /// <param name="value">跨度标识字符串，不得为 null/空白。</param>
-    public static SpanId Parse(string value) {
-        ArgumentNullException.ThrowIfNull(value);
-        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("SpanId 不能为空。", nameof(value));
-        return new SpanId(value);
-    }
+    public static SpanId Parse(string value) => new(StringIdCore.RequireNonWhiteSpace(value, nameof(SpanId)));
 
     /// <summary>尝试解析字符串为 SpanId — null/空白返回 false。</summary>
     /// <param name="value">待解析字符串。</param>
     /// <param name="result">解析结果；失败时为 null。</param>
-    public static bool TryParse(string? value, out SpanId? result) {
-        if (string.IsNullOrWhiteSpace(value)) {
-            result = null;
-            return false;
-        }
-        result = new SpanId(value);
-        return true;
-    }
+    public static bool TryParse(string? value, out SpanId? result) =>
+        StringIdCore.TryCreateNonWhiteSpace(value, static accepted => new SpanId(accepted), out result);
 
     /// <summary>生成新的随机 16 位十六进制跨度标识（与 Activity.SpanId 文本格式一致）。</summary>
-    public static SpanId New() => new(Guid.NewGuid().ToString("N")[..16]);
+    public static SpanId New() => new(StringIdCore.NewGuidN16());
 
     /// <summary>返回原始字符串值。</summary>
     public override string ToString() => Value;

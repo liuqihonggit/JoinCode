@@ -6,28 +6,25 @@ namespace JoinCode.Abstractions.Ids;
 /// </summary>
 [JsonConverter(typeof(SwarmIdJsonConverter))]
 public readonly record struct SwarmId {
-    private readonly string? _value;
+    private readonly StringIdValue _value;
 
     /// <summary>从字符串构造 SwarmId — null 与空串归一化为空标识。</summary>
-    public SwarmId(string? value) => _value = string.IsNullOrEmpty(value) ? null : value;
+    public SwarmId(string? value) => _value = StringIdValue.FromNullOrEmpty(value);
 
     /// <summary>空标识 — 与 default(SwarmId) 等值。</summary>
     public static SwarmId Empty => default;
 
     /// <summary>获取原始字符串值 — 空标识返回空串。</summary>
-    public string Value => _value ?? string.Empty;
+    public string Value => _value.Value;
 
     /// <summary>是否为空标识。</summary>
-    public bool IsEmpty => _value is null;
+    public bool IsEmpty => _value.IsEmpty;
 
     /// <summary>从字符串构造 SwarmId（显式工厂别名）。</summary>
     public static SwarmId From(string? value) => new(value);
 
     /// <summary>解析字符串为 SwarmId — null 直接抛出。</summary>
-    public static SwarmId Parse(string value) {
-        ArgumentNullException.ThrowIfNull(value);
-        return new SwarmId(value);
-    }
+    public static SwarmId Parse(string value) => new(StringIdCore.RequireNotNull(value));
 
     /// <summary>尝试解析字符串为 SwarmId — 空串或 null 返回 false。</summary>
     public static bool TryParse(string? value, out SwarmId result) {
@@ -36,7 +33,7 @@ public readonly record struct SwarmId {
     }
 
     /// <summary>返回原始字符串值。</summary>
-    public override string ToString() => _value ?? string.Empty;
+    public override string ToString() => _value.Value;
 }
 
 /// <summary>SwarmId 的 JSON 转换器 — 线上格式保持裸字符串，null 反序列化为空标识。</summary>

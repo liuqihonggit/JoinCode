@@ -9,43 +9,34 @@ public readonly record struct ChunkId : IComparable<ChunkId> {
     /// <summary>空标识。</summary>
     public static ChunkId Empty => default;
 
-    private readonly string? _value;
+    private readonly StringIdValue _value;
 
     /// <summary>获取原始字符串值；空标识时为空字符串。</summary>
-    public string Value => _value ?? string.Empty;
+    public string Value => _value.Value;
 
-    private ChunkId(string value) => _value = value;
+    private ChunkId(string value) => _value = StringIdValue.FromExact(value);
 
     /// <summary>是否为空标识。</summary>
-    public bool IsEmpty => string.IsNullOrEmpty(_value);
+    public bool IsEmpty => _value.IsEmpty;
 
     /// <summary>从字符串构造 ChunkId — null/空白归一化为空标识。</summary>
     /// <param name="value">原始块标识字符串。</param>
-    public static ChunkId From(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? Empty : new(value);
+    public static ChunkId From(string? value) => StringIdCore.NormalizeNonWhiteSpace(value) is { } accepted ? new ChunkId(accepted) : Empty;
 
     /// <summary>解析字符串为 ChunkId — null/空白视为调用方缺陷，直接抛出。</summary>
     /// <param name="value">块标识字符串，不得为 null/空白。</param>
-    public static ChunkId Parse(string value) {
-        ArgumentNullException.ThrowIfNull(value);
-        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("ChunkId 不能为空。", nameof(value));
-        return new ChunkId(value);
-    }
+    public static ChunkId Parse(string value) => new(StringIdCore.RequireNonWhiteSpace(value, nameof(ChunkId)));
 
     /// <summary>尝试解析字符串为 ChunkId — null/空白返回 false。</summary>
     /// <param name="value">待解析字符串。</param>
     /// <param name="result">解析结果；失败时为 Empty。</param>
     public static bool TryParse(string? value, out ChunkId result) {
-        if (string.IsNullOrWhiteSpace(value)) {
-            result = Empty;
-            return false;
-        }
-        result = new ChunkId(value);
-        return true;
+        result = From(value);
+        return !result.IsEmpty;
     }
 
     /// <summary>按原始字符串序比较 ChunkId，保持强类型前字符串键的排序语义。</summary>
-    public int CompareTo(ChunkId other) => string.CompareOrdinal(Value, other.Value);
+    public int CompareTo(ChunkId other) => _value.CompareTo(other._value);
 
     /// <summary>返回原始字符串值。</summary>
     public override string ToString() => Value;

@@ -6,20 +6,20 @@ namespace JoinCode.Abstractions.Ids;
 /// </summary>
 [JsonConverter(typeof(SceneIdJsonConverter))]
 public readonly record struct SceneId {
-    private readonly string? _value;
+    private readonly StringIdValue _value;
 
     /// <summary>从字符串构造 SceneId — null/空白归一化为空标识。</summary>
     /// <param name="value">原始场景标识字符串。</param>
-    public SceneId(string? value) => _value = string.IsNullOrWhiteSpace(value) ? null : value;
+    public SceneId(string? value) => _value = StringIdValue.FromNullOrWhiteSpace(value);
 
     /// <summary>空标识 — 与 default(SceneId) 等值。</summary>
     public static SceneId Empty => default;
 
     /// <summary>获取原始字符串值 — 空标识返回空串。</summary>
-    public string Value => _value ?? string.Empty;
+    public string Value => _value.Value;
 
     /// <summary>是否为空标识。</summary>
-    public bool IsEmpty => _value is null;
+    public bool IsEmpty => _value.IsEmpty;
 
     /// <summary>从字符串构造 SceneId（显式工厂别名）。</summary>
     /// <param name="value">原始场景标识字符串，允许 null/空白。</param>
@@ -27,11 +27,7 @@ public readonly record struct SceneId {
 
     /// <summary>解析字符串为 SceneId — null/空白视为调用方缺陷，直接抛出。</summary>
     /// <param name="value">场景标识字符串，不得为 null/空白。</param>
-    public static SceneId Parse(string value) {
-        ArgumentNullException.ThrowIfNull(value);
-        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("SceneId 不能为空。", nameof(value));
-        return new SceneId(value);
-    }
+    public static SceneId Parse(string value) => new(StringIdCore.RequireNonWhiteSpace(value, nameof(SceneId)));
 
     /// <summary>尝试解析字符串为 SceneId — null/空白返回 false。</summary>
     /// <param name="value">待解析字符串。</param>
@@ -42,7 +38,7 @@ public readonly record struct SceneId {
     }
 
     /// <summary>返回原始字符串值。</summary>
-    public override string ToString() => _value ?? string.Empty;
+    public override string ToString() => _value.Value;
 }
 
 /// <summary>

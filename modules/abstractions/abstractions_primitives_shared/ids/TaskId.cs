@@ -6,20 +6,20 @@ namespace JoinCode.Abstractions.Ids;
 /// </summary>
 [JsonConverter(typeof(TaskIdJsonConverter))]
 public readonly record struct TaskId {
-    private readonly string? _value;
+    private readonly StringIdValue _value;
 
     /// <summary>从字符串构造 TaskId — null 与空串归一化为空标识。</summary>
     /// <param name="value">原始任务标识字符串。</param>
-    public TaskId(string? value) => _value = string.IsNullOrEmpty(value) ? null : value;
+    public TaskId(string? value) => _value = StringIdValue.FromNullOrEmpty(value);
 
     /// <summary>空标识 — 与 default(TaskId) 等值。</summary>
     public static TaskId Empty => default;
 
     /// <summary>获取原始字符串值 — 空标识返回空串。</summary>
-    public string Value => _value ?? string.Empty;
+    public string Value => _value.Value;
 
     /// <summary>是否为空标识。</summary>
-    public bool IsEmpty => _value is null;
+    public bool IsEmpty => _value.IsEmpty;
 
     /// <summary>从字符串构造 TaskId（显式工厂别名）。</summary>
     /// <param name="value">原始任务标识字符串，允许 null/空串。</param>
@@ -27,10 +27,7 @@ public readonly record struct TaskId {
 
     /// <summary>解析字符串为 TaskId — null 视为调用方缺陷，直接抛出。</summary>
     /// <param name="value">任务标识字符串，不得为 null。</param>
-    public static TaskId Parse(string value) {
-        ArgumentNullException.ThrowIfNull(value);
-        return new TaskId(value);
-    }
+    public static TaskId Parse(string value) => new(StringIdCore.RequireNotNull(value));
 
     /// <summary>尝试解析字符串为 TaskId — 空串或 null 返回 false。</summary>
     /// <param name="value">待解析字符串。</param>
@@ -41,7 +38,7 @@ public readonly record struct TaskId {
     }
 
     /// <summary>返回原始字符串值。</summary>
-    public override string ToString() => _value ?? string.Empty;
+    public override string ToString() => _value.Value;
 }
 
 /// <summary>

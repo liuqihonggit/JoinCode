@@ -18,28 +18,17 @@ public sealed record class WorkId {
     public bool IsEmpty => Value.Length == 0;
 
     /// <summary>从字符串构造 WorkId — null/空白归一化为空标识。</summary>
-    public static WorkId From(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? Empty : new(value);
+    public static WorkId From(string? value) => StringIdCore.NormalizeNonWhiteSpace(value) is { } accepted ? new WorkId(accepted) : Empty;
 
     /// <summary>解析字符串为 WorkId — null/空白视为调用方缺陷，直接抛出。</summary>
-    public static WorkId Parse(string value) {
-        ArgumentNullException.ThrowIfNull(value);
-        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("WorkId 不能为空。", nameof(value));
-        return new WorkId(value);
-    }
+    public static WorkId Parse(string value) => new(StringIdCore.RequireNonWhiteSpace(value, nameof(WorkId)));
 
     /// <summary>尝试解析字符串为 WorkId — null/空白返回 false。</summary>
-    public static bool TryParse(string? value, out WorkId? result) {
-        if (string.IsNullOrWhiteSpace(value)) {
-            result = null;
-            return false;
-        }
-        result = new WorkId(value);
-        return true;
-    }
+    public static bool TryParse(string? value, out WorkId? result) =>
+        StringIdCore.TryCreateNonWhiteSpace(value, static accepted => new WorkId(accepted), out result);
 
     /// <summary>生成新的随机 32 位十六进制工作项标识。</summary>
-    public static WorkId New() => new(Guid.NewGuid().ToString("N"));
+    public static WorkId New() => new(StringIdCore.NewGuidN());
 
     /// <summary>返回原始字符串值。</summary>
     public override string ToString() => Value;

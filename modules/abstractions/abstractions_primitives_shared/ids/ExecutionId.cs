@@ -17,22 +17,13 @@ public sealed record class ExecutionId {
 
     /// <summary>解析字符串为 ExecutionId — null/空白视为调用方缺陷，直接抛出。</summary>
     /// <param name="value">执行标识字符串，不得为 null/空白。</param>
-    public static ExecutionId Parse(string value) {
-        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("ExecutionId 不能为空或空白。", nameof(value));
-        return new ExecutionId(value);
-    }
+    public static ExecutionId Parse(string value) => new(StringIdCore.RequireNonWhiteSpaceOrThrow(value, nameof(ExecutionId)));
 
     /// <summary>尝试解析字符串为 ExecutionId — null/空白返回 false。</summary>
     /// <param name="value">待解析字符串。</param>
     /// <param name="result">解析结果；失败时为 null。</param>
-    public static bool TryParse(string? value, out ExecutionId? result) {
-        if (string.IsNullOrWhiteSpace(value)) {
-            result = null;
-            return false;
-        }
-        result = new ExecutionId(value);
-        return true;
-    }
+    public static bool TryParse(string? value, out ExecutionId? result) =>
+        StringIdCore.TryCreateNonWhiteSpace(value, static accepted => new ExecutionId(accepted), out result);
 
     /// <summary>返回原始字符串值。</summary>
     public override string ToString() => Value;
@@ -43,15 +34,12 @@ public sealed record class ExecutionId {
 /// </summary>
 public sealed class ExecutionIdJsonConverter : StringIdJsonConverter<ExecutionId> {
     /// <summary>创建 ExecutionId 的 JSON 边界适配器。</summary>
-    public ExecutionIdJsonConverter() : base(static value => ExecutionId.From(value ?? string.Empty), static id => id.Value) { }
+    public ExecutionIdJsonConverter() : base(static value => ExecutionId.From(StringIdCore.OrEmpty(value)), static id => id.Value) { }
 
     /// <inheritdoc />
     protected override string ExpectedValueDescription => "非空字符串";
 
     /// <inheritdoc />
-    protected override ExecutionId ReadString(string? value) {
-        if (string.IsNullOrWhiteSpace(value))
-            throw new JsonException("ExecutionId 不能为空或空白。");
-        return ExecutionId.From(value);
-    }
+    protected override ExecutionId ReadString(string? value) =>
+        ExecutionId.From(StringIdCore.RequireJsonNonWhiteSpace(value, nameof(ExecutionId)));
 }

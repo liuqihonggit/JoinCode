@@ -19,29 +19,20 @@ public sealed record class ClientId {
 
     /// <summary>从字符串构造 ClientId — null/空白归一化为空标识。</summary>
     /// <param name="value">原始客户端标识字符串。</param>
-    public static ClientId From(string? value) => string.IsNullOrWhiteSpace(value) ? Empty : new ClientId(value);
+    public static ClientId From(string? value) => StringIdCore.NormalizeNonWhiteSpace(value) is { } accepted ? new ClientId(accepted) : Empty;
 
     /// <summary>解析字符串为 ClientId — null/空白视为调用方缺陷，直接抛出。</summary>
     /// <param name="value">客户端标识字符串，不得为 null/空白。</param>
-    public static ClientId Parse(string value) {
-        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("ClientId 不能为空或空白。", nameof(value));
-        return new ClientId(value);
-    }
+    public static ClientId Parse(string value) => new(StringIdCore.RequireNonWhiteSpaceOrThrow(value, nameof(ClientId)));
 
     /// <summary>尝试解析字符串为 ClientId — null/空白返回 false。</summary>
     /// <param name="value">待解析字符串。</param>
     /// <param name="result">解析结果；失败时为 null。</param>
-    public static bool TryParse(string? value, out ClientId? result) {
-        if (string.IsNullOrWhiteSpace(value)) {
-            result = null;
-            return false;
-        }
-        result = new ClientId(value);
-        return true;
-    }
+    public static bool TryParse(string? value, out ClientId? result) =>
+        StringIdCore.TryCreateNonWhiteSpace(value, static accepted => new ClientId(accepted), out result);
 
     /// <summary>生成新的客户端标识（32 位 GUID 十六进制）。</summary>
-    public static ClientId New() => new(Guid.NewGuid().ToString("N"));
+    public static ClientId New() => new(StringIdCore.NewGuidN());
 
     /// <summary>返回原始字符串值。</summary>
     public override string ToString() => Value;

@@ -17,22 +17,13 @@ public sealed record class SandboxId {
 
     /// <summary>解析字符串为 SandboxId — null/空白视为调用方缺陷，直接抛出。</summary>
     /// <param name="value">沙箱标识字符串，不得为 null/空白。</param>
-    public static SandboxId Parse(string value) {
-        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("SandboxId 不能为空或空白。", nameof(value));
-        return new SandboxId(value);
-    }
+    public static SandboxId Parse(string value) => new(StringIdCore.RequireNonWhiteSpaceOrThrow(value, nameof(SandboxId)));
 
     /// <summary>尝试解析字符串为 SandboxId — null/空白返回 false。</summary>
     /// <param name="value">待解析字符串。</param>
     /// <param name="result">解析结果；失败时为 null。</param>
-    public static bool TryParse(string? value, out SandboxId? result) {
-        if (string.IsNullOrWhiteSpace(value)) {
-            result = null;
-            return false;
-        }
-        result = new SandboxId(value);
-        return true;
-    }
+    public static bool TryParse(string? value, out SandboxId? result) =>
+        StringIdCore.TryCreateNonWhiteSpace(value, static accepted => new SandboxId(accepted), out result);
 
     /// <summary>返回原始字符串值。</summary>
     public override string ToString() => Value;
@@ -43,15 +34,12 @@ public sealed record class SandboxId {
 /// </summary>
 public sealed class SandboxIdJsonConverter : StringIdJsonConverter<SandboxId> {
     /// <summary>创建 SandboxId 的 JSON 边界适配器。</summary>
-    public SandboxIdJsonConverter() : base(static value => SandboxId.From(value ?? string.Empty), static id => id.Value) { }
+    public SandboxIdJsonConverter() : base(static value => SandboxId.From(StringIdCore.OrEmpty(value)), static id => id.Value) { }
 
     /// <inheritdoc />
     protected override string ExpectedValueDescription => "非空字符串";
 
     /// <inheritdoc />
-    protected override SandboxId ReadString(string? value) {
-        if (string.IsNullOrWhiteSpace(value))
-            throw new JsonException("SandboxId 不能为空或空白。");
-        return SandboxId.From(value);
-    }
+    protected override SandboxId ReadString(string? value) =>
+        SandboxId.From(StringIdCore.RequireJsonNonWhiteSpace(value, nameof(SandboxId)));
 }

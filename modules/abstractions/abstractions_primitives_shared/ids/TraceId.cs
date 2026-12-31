@@ -19,31 +19,20 @@ public sealed record class TraceId {
 
     /// <summary>从字符串构造 TraceId — null/空白归一化为空标识。</summary>
     /// <param name="value">原始追踪标识字符串。</param>
-    public static TraceId From(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? Empty : new(value);
+    public static TraceId From(string? value) => StringIdCore.NormalizeNonWhiteSpace(value) is { } accepted ? new TraceId(accepted) : Empty;
 
     /// <summary>解析字符串为 TraceId — null/空白视为调用方缺陷，直接抛出。</summary>
     /// <param name="value">追踪标识字符串，不得为 null/空白。</param>
-    public static TraceId Parse(string value) {
-        ArgumentNullException.ThrowIfNull(value);
-        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("TraceId 不能为空。", nameof(value));
-        return new TraceId(value);
-    }
+    public static TraceId Parse(string value) => new(StringIdCore.RequireNonWhiteSpace(value, nameof(TraceId)));
 
     /// <summary>尝试解析字符串为 TraceId — null/空白返回 false。</summary>
     /// <param name="value">待解析字符串。</param>
     /// <param name="result">解析结果；失败时为 null。</param>
-    public static bool TryParse(string? value, out TraceId? result) {
-        if (string.IsNullOrWhiteSpace(value)) {
-            result = null;
-            return false;
-        }
-        result = new TraceId(value);
-        return true;
-    }
+    public static bool TryParse(string? value, out TraceId? result) =>
+        StringIdCore.TryCreateNonWhiteSpace(value, static accepted => new TraceId(accepted), out result);
 
     /// <summary>生成新的随机 32 位十六进制追踪标识（与 Activity.TraceId 文本格式一致）。</summary>
-    public static TraceId New() => new(Guid.NewGuid().ToString("N"));
+    public static TraceId New() => new(StringIdCore.NewGuidN());
 
     /// <summary>返回原始字符串值。</summary>
     public override string ToString() => Value;

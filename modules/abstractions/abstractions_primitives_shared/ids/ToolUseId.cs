@@ -19,26 +19,17 @@ public sealed record class ToolUseId {
 
     /// <summary>从字符串构造 ToolUseId — null/空串归一化为空标识。</summary>
     /// <param name="value">原始工具调用标识字符串。</param>
-    public static ToolUseId From(string? value) => string.IsNullOrEmpty(value) ? Empty : new(value);
+    public static ToolUseId From(string? value) => StringIdCore.NormalizeNonNull(value) is { } accepted ? new ToolUseId(accepted) : Empty;
 
     /// <summary>解析字符串为 ToolUseId — null 视为调用方缺陷，直接抛出。</summary>
     /// <param name="value">工具调用标识字符串，不得为 null。</param>
-    public static ToolUseId Parse(string value) {
-        ArgumentNullException.ThrowIfNull(value);
-        return From(value);
-    }
+    public static ToolUseId Parse(string value) => From(StringIdCore.RequireNotNull(value));
 
     /// <summary>尝试解析字符串为 ToolUseId — null/空串返回 false。</summary>
     /// <param name="value">待解析字符串。</param>
     /// <param name="result">解析结果；失败时为 null。</param>
-    public static bool TryParse(string? value, out ToolUseId? result) {
-        if (string.IsNullOrEmpty(value)) {
-            result = null;
-            return false;
-        }
-        result = new ToolUseId(value);
-        return true;
-    }
+    public static bool TryParse(string? value, out ToolUseId? result) =>
+        StringIdCore.TryCreateNonNull(value, static accepted => new ToolUseId(accepted), out result);
 
     /// <summary>返回原始字符串值。</summary>
     public override string ToString() => Value;

@@ -194,8 +194,8 @@ public class BashDefenseTests {
     [Fact]
     public void ComputeArgvHash_ShouldReturn6CharHex() {
         var hash = _argvHashNode.ComputeArgvHash("echo hello");
-        hash.Should().HaveLength(6);
-        hash.Should().MatchRegex("^[0-9A-F]{6}$", "应为 6 位大写 hex");
+        hash.Value.Should().HaveLength(6);
+        hash.Value.Should().MatchRegex("^[0-9a-f]{6}$", "应为 6 位小写 hex");
     }
 
     [Fact]
@@ -207,7 +207,7 @@ public class BashDefenseTests {
 
     [Fact]
     public void ValidateArgvHash_WrongHash_ShouldReturnFalse() {
-        _argvHashNode.ValidateArgvHash("rm -rf ./build", "000000").Should().BeFalse();
+        _argvHashNode.ValidateArgvHash("rm -rf ./build", ArgvHash.Parse("000000")).Should().BeFalse();
     }
 
     [Fact]
@@ -258,7 +258,7 @@ public class BashDefenseTests {
         var command = "rm -rf ./build";
 
         var (_, rejection) = await _bashDefenseService
-            .Begin(command, "/tmp", SystemActuatorKind.Bash, GuardConfirmMode.AntiCharLossConfirm, command, "WRONG0")
+            .Begin(command, "/tmp", SystemActuatorKind.Bash, GuardConfirmMode.AntiCharLossConfirm, command, ArgvHash.Parse("abcdef"))
             .Then(_bashDefenseService.RequireArgvHash)
             .ExecuteAsync(CancellationToken.None);
 

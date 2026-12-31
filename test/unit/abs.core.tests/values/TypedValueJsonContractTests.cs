@@ -45,6 +45,11 @@ public sealed partial class TypedValueJsonContractTests {
         public SemanticVersion? OptionalVersion { get; init; }
     }
 
+    internal sealed record ArgvHashRef {
+        public ArgvHash Hash { get; init; }
+        public ArgvHash? OptionalHash { get; init; }
+    }
+
     private const string AbcSha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
     // ---------- FilePath ----------
@@ -472,6 +477,75 @@ public sealed partial class TypedValueJsonContractTests {
         var badToken = () => JsonSerializer.Deserialize("""{"version":123}""", ValueTestJsonContext.Default.SemanticVersionRef);
         badToken.Should().Throw<JsonException>();
     }
+
+    // ---------- ArgvHash ----------
+
+    [Fact]
+    public void ArgvHash_FromBytes_MatchesSha256Prefix() {
+        ArgvHash.FromBytes(Encoding.UTF8.GetBytes("abc")).Value.Should().Be("ba7816");
+        ArgvHash.FromBytes(Encoding.UTF8.GetBytes("abc")).Should().Be(ArgvHash.Parse("ba7816"));
+    }
+
+    [Fact]
+    public void ArgvHash_Parse_NormalizesLowercase_AndStripsHashPrefix() {
+        ArgvHash.Parse("A1B2C3").Value.Should().Be("a1b2c3");
+        ArgvHash.Parse("#a1B2c3").Value.Should().Be("a1b2c3");
+        ArgvHash.Parse("##a1b2c3").Value.Should().Be("a1b2c3");
+        ArgvHash.Parse("  a1b2c3  ").Value.Should().Be("a1b2c3");
+        ArgvHash.Parse("a1b2c3").ToString().Should().Be("a1b2c3");
+    }
+
+    [Fact]
+    public void ArgvHash_Parse_RejectsInvalidLengthAndNonHex() {
+        foreach (var bad in new[] { "abc", "a1b2c3d", new string('g', ArgvHash.HashChars), "#####" }) {
+            var act = () => ArgvHash.Parse(bad);
+            act.Should().Throw<ArgumentException>();
+        }
+        var nullArg = () => ArgvHash.Parse(null!);
+        nullArg.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void ArgvHash_TryParse_And_EmptySemantics() {
+        ArgvHash.TryParse(null, out var empty).Should().BeFalse();
+        empty.Should().Be(ArgvHash.Empty);
+        empty.IsEmpty.Should().BeTrue();
+        default(ArgvHash).IsEmpty.Should().BeTrue();
+        empty.Value.Should().BeEmpty();
+        ArgvHash.TryParse("abcdef", out var ok).Should().BeTrue();
+        ok.IsEmpty.Should().BeFalse();
+        ok.Should().Be(ArgvHash.Parse("ABCDEF"));
+        ArgvHash.TryParse("#abcdef", out var prefixed).Should().BeTrue();
+        prefixed.Should().Be(ok);
+    }
+
+    [Fact]
+    public void ArgvHash_Comparison_IsOrdinal() {
+        var a = ArgvHash.Parse("aaaaaa");
+        var b = ArgvHash.Parse("ffffff");
+        a.CompareTo(b).Should().Be(string.CompareOrdinal(a.Value, b.Value));
+    }
+
+    [Fact]
+    public void ArgvHash_Serializes_AsBareString_And_RoundTrips() {
+        var json = JsonSerializer.Serialize(new ArgvHashRef { Hash = ArgvHash.Parse("a1b2c3") }, ValueTestJsonContext.Default.ArgvHashRef);
+        json.Should().Be("""{"hash":"a1b2c3","optionalHash":null}""");
+        var dto = JsonSerializer.Deserialize("""{"hash":"A1B2C3","optionalHash":null}""", ValueTestJsonContext.Default.ArgvHashRef);
+        dto.Should().NotBeNull();
+        dto.Hash.Value.Should().Be("a1b2c3");
+        dto.OptionalHash.Should().BeNull();
+    }
+
+    [Fact]
+    public void ArgvHash_NullNormalizesToEmpty_InvalidJsonThrows() {
+        var nulled = JsonSerializer.Deserialize("""{"hash":null,"optionalHash":null}""", ValueTestJsonContext.Default.ArgvHashRef);
+        nulled!.Hash.IsEmpty.Should().BeTrue();
+        nulled.OptionalHash.Should().BeNull();
+        var badFormat = () => JsonSerializer.Deserialize("""{"hash":"abc"}""", ValueTestJsonContext.Default.ArgvHashRef);
+        badFormat.Should().Throw<JsonException>();
+        var badToken = () => JsonSerializer.Deserialize("""{"hash":123}""", ValueTestJsonContext.Default.ArgvHashRef);
+        badToken.Should().Throw<JsonException>();
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -483,4 +557,5 @@ public sealed partial class TypedValueJsonContractTests {
 [JsonSerializable(typeof(TypedValueJsonContractTests.EndpointUrlRef))]
 [JsonSerializable(typeof(TypedValueJsonContractTests.CommandLineRef))]
 [JsonSerializable(typeof(TypedValueJsonContractTests.SemanticVersionRef))]
+[JsonSerializable(typeof(TypedValueJsonContractTests.ArgvHashRef))]
 internal partial class ValueTestJsonContext : JsonSerializerContext;

@@ -58,7 +58,7 @@ public class ShellClassificationMiddlewareTests {
         return new ShellClassificationMiddleware(classifier.Object);
     }
 
-    private static ShellPipelineContext CreateContext(string command, string? confirmed, string? hash) => new() {
+    private static ShellPipelineContext CreateContext(string command, string? confirmed, ArgvHash? hash) => new() {
         Command = command,
         Provider = CreateActuator().Object,
         ConfirmedCommand = confirmed,
@@ -103,7 +103,7 @@ public class ShellClassificationMiddlewareTests {
     public async Task InvokeAsync_Destructive_WrongHash_StillBlocked() {
         await using var sut = CreateDestructiveMiddleware();
         var command = "rm -rf ./target";
-        var context = CreateContext(command, command, "#BADBAD");
+        var context = CreateContext(command, command, ArgvHash.Parse("#badbad"));
 
         await sut.InvokeAsync(context, static (_, _) => Task.CompletedTask, CancellationToken.None);
 

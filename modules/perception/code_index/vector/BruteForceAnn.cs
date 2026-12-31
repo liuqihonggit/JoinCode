@@ -113,9 +113,9 @@ public sealed class BruteForceAnn : IAnnSearch {
 
         var merged = new TopKHeap(topK);
         foreach (var partHeap in partHeaps) {
-            for (var i = 0; i < partHeap.Size; i++) {
+            for (var i = 0; i < partHeap.Count; i++) {
                 var c = partHeap.At(i);
-                merged.Offer(c.Score, c.Index);
+                merged.Offer(c.Similarity, c.Index);
             }
         }
         return merged.ToSortedHits(flat.Ids);
@@ -148,57 +148,57 @@ public sealed class BruteForceAnn : IAnnSearch {
         var take = Math.Min(topK, count);
         var results = new List<JoinCode.Abstractions.CodeIndex.AnnSearchHit>(take);
         for (var i = 0; i < take; i++) {
-            results.Add(new JoinCode.Abstractions.CodeIndex.AnnSearchHit(flat.Ids[candidates[i].Index], candidates[i].Score));
+            results.Add(new JoinCode.Abstractions.CodeIndex.AnnSearchHit(flat.Ids[candidates[i].Index], candidates[i].Similarity));
         }
         return results;
     }
 
-    /// <summary>候选 — 得分 + 平铺缓存里的入库序号（同分排序与定位 id 用）。</summary>
+    /// <summary>候选 — 相似度 + 平铺缓存里的入库序号（同分排序与定位 id 用）。</summary>
     private readonly struct Candidate {
-        public readonly float Score;
+        public readonly float Similarity;
         public readonly int Index;
 
         /// <summary>构造候选。</summary>
-        public Candidate(float score, int index) {
-            Score = score;
+        public Candidate(float similarity, int index) {
+            Similarity = similarity;
             Index = index;
         }
     }
 
-    /// <summary>候选比较 — 分数高者在前；同分入库序号小者在前（结果稳定，与分区/调度无关）。</summary>
+    /// <summary>候选比较 — 相似度高者在前；同分入库序号小者在前（结果稳定，与分区/调度无关）。</summary>
     private sealed class CandidateComparer : IComparer<Candidate> {
         public static readonly CandidateComparer Instance = new();
 
         /// <summary>比较两个候选的展示顺序。</summary>
         public int Compare(Candidate x, Candidate y) {
-            var byScore = y.Score.CompareTo(x.Score);
-            return byScore != 0 ? byScore : x.Index.CompareTo(y.Index);
+            var bySimilarity = y.Similarity.CompareTo(x.Similarity);
+            return bySimilarity != 0 ? bySimilarity : x.Index.CompareTo(y.Index);
         }
     }
 
-    /// <summary>有界小顶堆 — 堆顶是当前保留集合里最差（分数最低，同分序号最大）的候选；容量满后只有更好的候选才能顶替堆顶。</summary>
+    /// <summary>有界小顶堆 — 堆顶是当前保留集合里最差（相似度最低，同分序号最大）的候选；容量满后只有更好的候选才能顶替堆顶。</summary>
     private sealed class TopKHeap {
         private readonly Candidate[] _heap;
-        private int _size;
+        private int _count;
 
-        /// <summary>构造容量为 capacity 的空堆。</summary>
-        public TopKHeap(int capacity) {
-            _heap = new Candidate[capacity];
+        /// <summary>构造最多保留 maxCount 个候选的空堆。</summary>
+        public TopKHeap(int maxCount) {
+            _heap = new Candidate[maxCount];
         }
 
         /// <summary>当前保留的候选数。</summary>
-        public int Size => _size;
+        public int Count => _count;
 
         /// <summary>取堆内第 i 个候选（顺序未排序）。</summary>
         public Candidate At(int i) => _heap[i];
 
         /// <summary>投递一个候选：未满则入堆，已满则仅当优于堆顶时顶替。</summary>
-        public void Offer(float score, int index) {
-            var c = new Candidate(score, index);
-            if (_size < _heap.Length) {
-                _heap[_size] = c;
-                SiftUp(_size);
-                _size++;
+        public void Offer(float similarity, int index) {
+            var c = new Candidate(similarity, index);
+            if (_count < _heap.Length) {
+                _heap[_count] = c;
+                SiftUp(_count);
+                _count++;
                 return;
             }
             if (IsWorse(_heap[0], c)) {
@@ -207,18 +207,18 @@ public sealed class BruteForceAnn : IAnnSearch {
             }
         }
 
-        /// <summary>按分数降序、同分序号升序输出命中列表。</summary>
+        /// <summary>按相似度降序、同分序号升序输出命中列表。</summary>
         public List<JoinCode.Abstractions.CodeIndex.AnnSearchHit> ToSortedHits(string[] ids) {
-            Array.Sort(_heap, 0, _size, CandidateComparer.Instance);
-            var results = new List<JoinCode.Abstractions.CodeIndex.AnnSearchHit>(_size);
-            for (var i = 0; i < _size; i++) {
-                results.Add(new JoinCode.Abstractions.CodeIndex.AnnSearchHit(ids[_heap[i].Index], _heap[i].Score));
+            Array.Sort(_heap, 0, _count, CandidateComparer.Instance);
+            var results = new List<JoinCode.Abstractions.CodeIndex.AnnSearchHit>(_count);
+            for (var i = 0; i < _count; i++) {
+                results.Add(new JoinCode.Abstractions.CodeIndex.AnnSearchHit(ids[_heap[i].Index], _heap[i].Similarity));
             }
             return results;
         }
 
         private static bool IsWorse(Candidate a, Candidate b) =>
-            a.Score < b.Score || (a.Score == b.Score && a.Index > b.Index);
+            a.Similarity < b.Similarity || (a.Similarity == b.Similarity && a.Index > b.Index);
 
         private void SiftUp(int i) {
             while (i > 0) {
@@ -232,10 +232,10 @@ public sealed class BruteForceAnn : IAnnSearch {
         private void SiftDown(int i) {
             while (true) {
                 var left = (i << 1) + 1;
-                if (left >= _size) break;
+                if (left >= _count) break;
                 var worst = left;
                 var right = left + 1;
-                if (right < _size && IsWorse(_heap[right], _heap[left])) worst = right;
+                if (right < _count && IsWorse(_heap[right], _heap[left])) worst = right;
                 if (!IsWorse(_heap[worst], _heap[i])) break;
                 Swap(i, worst);
                 i = worst;

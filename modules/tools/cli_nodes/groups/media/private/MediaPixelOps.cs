@@ -16,14 +16,14 @@ internal static class MediaPixelOps {
     /// <param name="w">比较区域宽度。</param>
     /// <param name="h">比较区域高度。</param>
     /// <param name="threshold">阈值：仅比较 R/G/B，max(|dr|,|dg|,|db|) 严格大于它才算差异。</param>
-    /// <param name="cellSize">差异网格边长（像素）。</param>
+    /// <param name="cell">差异网格边长（像素）。</param>
     /// <param name="cellCounts">差异网格计数（cellCols*cellRows，行主序），每个差异像素累加一次。</param>
     /// <param name="diffPixels">差异图输出（w*h*4）；为 null 时不写。差异像素写 (255,0,0,255)，其余写当前图 RGB + alpha=255。</param>
     internal static long ScreenshotDiff(
         byte[] baselinePixels, int baselineWidth,
         byte[] currentPixels, int currentWidth,
-        int w, int h, int threshold, int cellSize, int[] cellCounts, byte[]? diffPixels) {
-        var cellCols = (w + cellSize - 1) / cellSize;
+        int w, int h, int threshold, int cell, int[] cellCounts, byte[]? diffPixels) {
+        var cellCols = (w + cell - 1) / cell;
         if (!Avx2.IsSupported || w < 8) {
             long scalarDiff = 0;
             for (var y = 0; y < h; y++) {
@@ -36,7 +36,7 @@ internal static class MediaPixelOps {
                     var isDiff = Math.Max(dr, Math.Max(dg, db)) > threshold;
                     if (isDiff) {
                         scalarDiff++;
-                        cellCounts[(y / cellSize) * cellCols + x / cellSize]++;
+                        cellCounts[(y / cell) * cellCols + x / cell]++;
                     }
                     if (diffPixels is not null) {
                         var id = (y * w + x) * 4;
@@ -59,13 +59,13 @@ internal static class MediaPixelOps {
         var zero = Vector256<byte>.Zero;
         long diffTotal = 0;
         for (var y = 0; y < h; y++) {
-            var cellRow = (y / cellSize) * cellCols;
+            var cellRow = (y / cell) * cellCols;
             var rowBase = y * baselineWidth * 4;
             var rowCur = y * currentWidth * 4;
             var rowDiff = y * w * 4;
             for (var cx = 0; cx < cellCols; cx++) {
-                var x0 = cx * cellSize;
-                var x1 = Math.Min(w, x0 + cellSize);
+                var x0 = cx * cell;
+                var x1 = Math.Min(w, x0 + cell);
                 var count = 0;
                 var x = x0;
                 // 每次 8 像素 = 32 字节：通道差绝对值（饱和减法双向或）→ 忽略 alpha → 每像素 4 字节取最大 → 与阈值饱和相减

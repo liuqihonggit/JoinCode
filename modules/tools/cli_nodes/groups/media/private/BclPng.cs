@@ -26,7 +26,7 @@ internal static class BclPng {
 
         var pos = 8;
         int width = 0, height = 0, bitDepth = 0, colorType = 0, interlace = 0;
-        var idatChunks = new List<(int Offset, int Length)>();
+        var idatChunks = new List<(int Offset, int Count)>();
         var idatTotal = 0;
         while (pos + 12 <= bytes.Length) {
             var len = BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(pos, 4));
@@ -52,7 +52,7 @@ internal static class BclPng {
         var raw = new byte[rowBytes * height]; // 每行 1 字节 filter + stride 字节扫描线
         // 单 IDAT（最常见）直接把切片包成只读 MemoryStream 零拷贝；多 IDAT 才拼接到连续缓冲。
         using var compressed = idatChunks.Count == 1
-            ? new MemoryStream(bytes, idatChunks[0].Offset, idatChunks[0].Length, writable: false)
+            ? new MemoryStream(bytes, idatChunks[0].Offset, idatChunks[0].Count, writable: false)
             : new MemoryStream(ConcatChunks(bytes, idatChunks, idatTotal), writable: false);
         using (var z = new ZLibStream(compressed, CompressionMode.Decompress)) {
             var read = 0;
@@ -89,11 +89,11 @@ internal static class BclPng {
         return new RgbaImage { Width = width, Height = height, Pixels = pixels };
     }
 
-    private static byte[] ConcatChunks(byte[] bytes, List<(int Offset, int Length)> chunks, int total) {
+    private static byte[] ConcatChunks(byte[] src, List<(int Offset, int Count)> chunks, int total) {
         var buf = new byte[total];
         var cp = 0;
         foreach (var (off, len) in chunks) {
-            Buffer.BlockCopy(bytes, off, buf, cp, len);
+            Buffer.BlockCopy(src, off, buf, cp, len);
             cp += len;
         }
         return buf;

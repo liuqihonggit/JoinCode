@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **233** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **240** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -92,6 +92,8 @@
 | `JCC_GIT_BASH_PATH` | 工具与外围 | 用户 | Git Bash 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/BashSystemActuator.cs` |
 | `JCC_HTTP_MODE` | 网络与传输 | 诊断 | HTTP 客户端实现模式（诊断/测试）。 | `modules/abstractions/infrastructure_http/HttpClientProviderFactory.cs`, `modules/mcp/mcp_tests/auth/McpAuthFallbackTests.cs` |
 | `JCC_IMPROVEMENT_FILE` | 路径与文件 | 用户 | 经验库 JSONL 文件路径覆盖。 | `modules/apps/cli/core/commands/core/ExperienceCommand.cs`, `modules/composition/composition/improvement/ImprovementStore.cs` |
+| `JCC_INTERRUPT_HOOK` | 运行时与会话 | 用户 | 回合中断 Hook 总开关（默认关闭；开启后回合被取消时派发 Interrupt hook 事件，对齐 Claude Code 2.1.335）。 | `modules/guard/guard_hooks_tests/lifecycle/InterruptHookManagerTests.cs` |
+| `JCC_INTERRUPT_HOOK_REASON` | 运行时与会话 | 用户 | 回合中断 Hook-来源子开关（默认启用；挂在 JCC_INTERRUPT_HOOK 下，关闭时载荷只含 sessionId 不带 source/reason）。 | `modules/guard/guard_hooks_tests/lifecycle/InterruptHookManagerTests.cs` |
 | `JCC_LANGUAGE` | 界面与终端 | 用户 | 界面语言（zh/en）。 | `modules/abstractions/abstractions_utils/core/misc/LocalLanguageDetector.cs`, `modules/perception/vision_tests/tool_handlers/LocalLanguageDetectorTests.cs` |
 | `JCC_LOGIN_GUIDE` | 界面与终端 | 用户 | 人性化登录引导总开关（默认启用；关闭回退原 /login 与无引导面板）。 | `modules/composition/composition_tests/commands_wave123/LoginCommandTest.cs` |
 | `JCC_LOG_LEVEL` | 遥测与诊断 | 用户 | 日志级别（如 debug/info/warn/error）。 | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs` |
@@ -147,6 +149,8 @@
 | `JCC_PLUGIN_REDIRECTS` | 工具与外围 | 用户 | 插件重定向子开关（默认启用；挂在 JCC_PLUGIN_MANIFEST_TOOLS 下，关闭时 plugins.redirects 不生效）。 | `modules/composition/composition_tests/plugin/PluginCommandManifestTests.cs` |
 | `JCC_PLUGIN_VALIDATE` | 工具与外围 | 用户 | 插件清单校验子开关（默认启用；挂在 JCC_PLUGIN_MANIFEST_TOOLS 下，关闭时 /plugin validate 不执行）。 | `modules/composition/composition_tests/plugin/PluginCommandManifestTests.cs` |
 | `JCC_POWERSHELL_PATH` | 工具与外围 | 用户 | PowerShell 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/PowerShellSystemActuator.cs` |
+| `JCC_PRE_SKILL_INLINE_HOOK` | 工具与外围 | 用户 | 技能内联 Shell 命令 Hook 总开关（默认关闭；开启后技能 / 命令加载时派发 PreSkillShellCommand hook 判定内联命令，对齐 Claude Code 2.1.332）。 | `modules/guard/guard_hooks_tests/lifecycle/PreSkillShellCommandHookManagerTests.cs` |
+| `JCC_PRE_SKILL_INLINE_HOOK_STRIP` | 工具与外围 | 用户 | 技能内联 Shell 命令 Hook-剥离子开关（默认启用；挂在 JCC_PRE_SKILL_INLINE_HOOK 下，关闭时 hook 拒绝只记消息不从正文剥离命令）。 | `modules/guard/guard_hooks_tests/lifecycle/PreSkillShellCommandHookManagerTests.cs` |
 | `JCC_PROBE` | 运行时与会话 | 诊断 | 启动期行为门禁探针（JCC_PROBE=1 时启用）。 | `modules/composition/pipelines/registration/DataDrivenPipelineComposition.Registration.cs` |
 | `JCC_PROCESS_MODE` | 运行时与会话 | 诊断 | 进程服务实现模式（诊断用）。 | `modules/abstractions/infrastructure/io/process/ProcessServiceFactory.cs` |
 | `JCC_PROFILE` | 运行时与会话 | 用户 | 运行 profile 选择。 | `modules/guard/guard_configuration/core/mapping/EnvOverrideApplier.cs` |
@@ -230,6 +234,9 @@
 | `JCC_UPDATE_CHANNEL` | 更新与分发 | 用户 | 更新通道（如 stable/beta）。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs`, `modules/guard/guard_configuration/core/mapping/UpdateSourceConfigResolver.cs` |
 | `JCC_UPDATE_MANIFEST_URL` | 更新与分发 | 用户 | 更新清单地址覆盖。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs`, `modules/guard/guard_configuration/core/mapping/UpdateSourceConfigResolver.cs` |
 | `JCC_UPDATE_SOURCE_TYPE` | 更新与分发 | 用户 | 更新来源类型选择。 | `modules/guard/guard_configuration/core/mapping/UpdateSourceConfigResolver.cs` |
+| `JCC_USER_PROMPT_SUBMIT_ATTACHMENTS` | 工具与外围 | 用户 | UserPromptSubmit Hook-附件子开关（默认启用；挂在 JCC_USER_PROMPT_SUBMIT_CONTEXT 下，开启时载荷带 attachments 数组）。 | `modules/guard/guard_hooks_tests/lifecycle/UserPromptSubmitContextFieldsTests.cs` |
+| `JCC_USER_PROMPT_SUBMIT_CONTEXT` | 工具与外围 | 用户 | UserPromptSubmit Hook 上下文总开关（默认关闭；开启后载荷附 attachments / model / context_window，对齐 Claude Code 2.1.348 / 2.1.345）。 | `modules/guard/guard_hooks_tests/lifecycle/UserPromptSubmitContextFieldsTests.cs` |
+| `JCC_USER_PROMPT_SUBMIT_RUNTIME` | 工具与外围 | 用户 | UserPromptSubmit Hook-运行上下文子开关（默认启用；挂在 JCC_USER_PROMPT_SUBMIT_CONTEXT 下，开启时载荷带 model 与 context_window）。 | `modules/guard/guard_hooks_tests/lifecycle/UserPromptSubmitContextFieldsTests.cs` |
 | `JCC_USER_TYPE` | 安全与权限 | 用户 | 用户类型（影响 Shell 工具授权策略）。 | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
 | `JCC_USE_POWERSHELL_TOOL` | 工具与外围 | 用户 | 在 Windows 上优先使用 PowerShell 工具执行 Shell。 | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
 | `JCC_UTC_DAILY_LOG_ANCHOR` | 工具与外围 | 用户 | 每日日志时间锚定 UTC 子开关（默认启用；挂在 JCC_UTC_DATE_LEDGER 下，单次取时钟并标注 UTC 标题，关闭回退双读时钟与无标记标题，ADR 0268）。 | `modules/storage/vault_memdir_tests/services/AssistantDailyLogServiceTests.cs` |

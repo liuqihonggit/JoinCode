@@ -51,6 +51,7 @@ public class SkillToolHandlers {
 
         // 获取技能定义 — 在执行前检查执行模式
         var skillDef = await SkillService.GetSkillAsync(skillName, cancellationToken).ConfigureAwait(false);
+        skillDef = await ApplyPreSkillShellCommandHookAsync(skillName, skillDef, cancellationToken).ConfigureAwait(false);
 
         // 参数权限验证 — 对齐 TS SkillTool.validateInput + checkPermissions
         var validation = ValidateSkillInvocation(skillName, skillDef);
@@ -78,6 +79,41 @@ public class SkillToolHandlers {
         var result = await SkillService.ExecuteAsync(skillName, parameters, ctx).ConfigureAwait(false);
         return FormatSkillExecutionResult(result);
     }
+
+    /// <summary>技能加载前派发 PreSkillShellCommand hook — 命中时按需剥离被拒的内联 Shell 命令（align Claude Code 2.1.332）。</summary>
+    private async Task<SkillDefinition?> ApplyPreSkillShellCommandHookAsync(string skillName, SkillDefinition? skillDef, CancellationToken cancellationToken) {
+        if (skillDef is null || !JccFeatureFlags.PreSkillInlineHookEnabled) return skillDef;
+        var manager = _serviceProvider.GetService<IPreSkillShellCommandHookManager>();
+        if (manager is null) return skillDef;
+        var steps = new List<SkillStep>();
+        var changed = false;
+        foreach (var step in skillDef.Steps) {
+            if (string.IsNullOrEmpty(step.Prompt)) { steps.Add(step); continue; }
+            var decision = await manager.CheckAsync(skillName, step.Prompt, cancellationToken).ConfigureAwait(false);
+            if (decision.Refused.Count == 0 && string.IsNullOrEmpty(decision.Message)) { steps.Add(step); continue; }
+            changed = true;
+            steps.Add(string.IsNullOrEmpty(decision.Message) ? step : CloneStepWithPrompt(step, decision.Content));
+            if (!string.IsNullOrEmpty(decision.Message))
+                _logger?.LogInformation("[PRESKILL-HOOK] {SkillName}: {Message} refused={Count}", skillName, decision.Message, decision.Refused.Count);
+        }
+        return changed ? skillDef with { Steps = steps } : skillDef;
+    }
+
+    private static SkillStep CloneStepWithPrompt(SkillStep step, string prompt) => new() {
+        Id = step.Id,
+        Type = step.Type,
+        Description = step.Description,
+        Tool = step.Tool,
+        ToolArguments = step.ToolArguments,
+        Prompt = prompt,
+        Condition = step.Condition,
+        Loop = step.Loop,
+        Next = step.Next,
+        OnError = step.OnError,
+        Branches = step.Branches,
+        TimeoutSeconds = step.TimeoutSeconds,
+        Retry = step.Retry
+    };
 
     private Dictionary<string, JsonElement>? ParseSkillParameters(string? args) {
         if (string.IsNullOrEmpty(args)) return null;

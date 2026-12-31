@@ -213,6 +213,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
             if (!loopState.IsTerminal) {
                 loopState.Transit(QueryLoopOperation.Cancel);
             }
+            await NotifyInterruptHookAsync(context, cancellationToken).ConfigureAwait(false);
             throw;
         } catch (Exception) {
             if (!loopState.IsTerminal) {
@@ -225,6 +226,25 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
     /// <summary>
     /// 核心循环主体 — 状态迁移经 <see cref="QueryLoopStateMachine"/> 唯一入口（ADR 0217）。
     /// </summary>
+    /// <summary>回合被取消时派发 Interrupt Hook（只通知；开关关闭或无管理器时跳过）。</summary>
+    private async Task NotifyInterruptHookAsync(QueryMiddlewareContext context, CancellationToken cancellationToken) {
+        if (!JccFeatureFlags.InterruptHookEnabled) return;
+        if (_serviceProvider?.GetService<IInterruptHookManager>() is not { } manager) return;
+        var sessionText = ResolveSituationSessionId(context);
+        if (string.IsNullOrWhiteSpace(sessionText)) return;
+        try {
+            var timeoutMs = FeatureFlagCatalog.GetInt("InterruptHookManager.TimeoutMs");
+            using var hookCts = new CancellationTokenSource(timeoutMs > 0 ? TimeSpan.FromMilliseconds(timeoutMs) : Timeout.InfiniteTimeSpan);
+            await manager.OnInterruptAsync(new InterruptHookContext {
+                SessionId = JoinCode.Abstractions.Ids.SessionId.From(sessionText),
+                Source = cancellationToken.IsCancellationRequested ? "user" : "system",
+                Reason = "查询被取消"
+            }, hookCts.Token).ConfigureAwait(false);
+        } catch (Exception ex) {
+            Diag.WriteLine($"[INTERRUPT-HOOK] 派发失败: {ex.Message}");
+        }
+    }
+
     private async Task ExecuteCoreLoopCoreAsync(
         QueryMiddlewareContext context,
         CancellationToken cancellationToken,

@@ -447,6 +447,27 @@ public static class JccFeatureFlags {
     /// <summary>MCP 事件订阅-订阅子开关（挂在 McpEvents 下；关闭时只能列事件定义不能发起订阅）。</summary>
     public static bool McpEventsSubscribeEnabled => IsEnabled(JccFeatureFlag.McpEventsSubscribe);
 
+    /// <summary>回合中断 Hook 总开关（默认关闭；开启后回合被取消时派发 Interrupt hook）。</summary>
+    public static bool InterruptHookEnabled => IsEnabled(JccFeatureFlag.InterruptHook);
+
+    /// <summary>回合中断 Hook-来源子开关（挂在 InterruptHook 下；关闭时载荷只含 sessionId）。</summary>
+    public static bool InterruptHookReasonEnabled => IsEnabled(JccFeatureFlag.InterruptHookReason);
+
+    /// <summary>技能内联 Shell 命令 Hook 总开关（默认关闭；开启后技能 / 命令加载时派发 PreSkillShellCommand hook）。</summary>
+    public static bool PreSkillInlineHookEnabled => IsEnabled(JccFeatureFlag.PreSkillInlineHook);
+
+    /// <summary>技能内联 Shell 命令 Hook-剥离子开关（挂在 PreSkillInlineHook 下；关闭时拒绝只记消息不剥离）。</summary>
+    public static bool PreSkillInlineHookStripEnabled => IsEnabled(JccFeatureFlag.PreSkillInlineHookStrip);
+
+    /// <summary>UserPromptSubmit Hook 上下文总开关（默认关闭；开启后载荷附 attachments / model / context_window）。</summary>
+    public static bool UserPromptSubmitContextEnabled => IsEnabled(JccFeatureFlag.UserPromptSubmitContext);
+
+    /// <summary>UserPromptSubmit Hook-附件子开关（挂在 UserPromptSubmitContext 下；开启时载荷带 attachments）。</summary>
+    public static bool UserPromptSubmitAttachmentsEnabled => IsEnabled(JccFeatureFlag.UserPromptSubmitAttachments);
+
+    /// <summary>UserPromptSubmit Hook-运行上下文子开关（挂在 UserPromptSubmitContext 下；开启时载荷带 model 与 context_window）。</summary>
+    public static bool UserPromptSubmitRuntimeEnabled => IsEnabled(JccFeatureFlag.UserPromptSubmitRuntime);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

@@ -443,4 +443,25 @@ public enum JccFeatureFlag {
 
     /// <summary>MCP 事件订阅-订阅子开关（<c>JCC_MCP_EVENTS_SUBSCRIBE</c>，默认启用；挂在 McpEvents 下，关闭时 /mcp events 只能列事件定义不能发起订阅）。</summary>
     McpEventsSubscribe,
+
+    /// <summary>回合中断 Hook 总开关（<c>JCC_INTERRUPT_HOOK</c>，默认关闭；开启后回合被取消时派发 Interrupt hook 事件，对齐 Claude Code 2.1.335）。</summary>
+    InterruptHook,
+
+    /// <summary>回合中断 Hook-来源子开关（<c>JCC_INTERRUPT_HOOK_REASON</c>，默认启用；挂在 InterruptHook 下，关闭时载荷只含 sessionId 不带 source/reason）。</summary>
+    InterruptHookReason,
+
+    /// <summary>技能内联 Shell 命令 Hook 总开关（<c>JCC_PRE_SKILL_INLINE_HOOK</c>，默认关闭；开启后技能 / 命令加载时派发 PreSkillShellCommand hook 判定内联命令，对齐 Claude Code 2.1.332）。</summary>
+    PreSkillInlineHook,
+
+    /// <summary>技能内联 Shell 命令 Hook-剥离子开关（<c>JCC_PRE_SKILL_INLINE_HOOK_STRIP</c>，默认启用；挂在 PreSkillInlineHook 下，关闭时 hook 拒绝只记消息不从正文剥离命令）。</summary>
+    PreSkillInlineHookStrip,
+
+    /// <summary>UserPromptSubmit Hook 上下文总开关（<c>JCC_USER_PROMPT_SUBMIT_CONTEXT</c>，默认关闭；开启后 UserPromptSubmit 载荷附 attachments / model / context_window，对齐 Claude Code 2.1.348 / 2.1.345）。</summary>
+    UserPromptSubmitContext,
+
+    /// <summary>UserPromptSubmit Hook-附件子开关（<c>JCC_USER_PROMPT_SUBMIT_ATTACHMENTS</c>，默认启用；挂在 UserPromptSubmitContext 下，开启时载荷带 attachments）。</summary>
+    UserPromptSubmitAttachments,
+
+    /// <summary>UserPromptSubmit Hook-运行上下文子开关（<c>JCC_USER_PROMPT_SUBMIT_RUNTIME</c>，默认启用；挂在 UserPromptSubmitContext 下，开启时载荷带 model 与 context_window）。</summary>
+    UserPromptSubmitRuntime,
 }

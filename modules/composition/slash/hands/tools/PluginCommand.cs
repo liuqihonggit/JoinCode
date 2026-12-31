@@ -403,7 +403,7 @@ public sealed class PluginCommand : ChatCommandBase {
             if (!fs.DirectoryExists(pluginsDir))
                 fs.CreateDirectory(pluginsDir);
             TerminalHelper.WriteLine($"{TerminalColors.Primary}正在克隆插件仓库: {cloneTarget}{AnsiStyleEnumConstants.Reset}");
-            var clone = await gitRunner.ExecuteArgvAsync(["clone", "--depth", "1", cloneTarget, targetDir], pluginsDir, context.CancellationToken).ConfigureAwait(false);
+            var clone = await gitRunner.ExecuteArgvAsync(["clone", "--depth", "1", cloneTarget, targetDir], DirectoryPath.From(pluginsDir), context.CancellationToken).ConfigureAwait(false);
             if (!clone.Success) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}克隆插件仓库失败: {clone.Error}{AnsiStyleEnumConstants.Reset}");
                 return ChatCommandResult.Continue();

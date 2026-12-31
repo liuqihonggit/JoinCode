@@ -430,7 +430,7 @@ public sealed class PluginCommandTest {
 
     private static Mock<IGitCommandRunner> GitRunner(bool success = true, string error = "") {
         var runner = new Mock<IGitCommandRunner>();
-        runner.Setup(r => r.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        runner.Setup(r => r.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = success, ExitCode = success ? 0 : 1, Error = error });
         return runner;
     }
@@ -454,7 +454,7 @@ public sealed class PluginCommandTest {
                 It.Is<IReadOnlyList<string>>(argv => argv.Count == 5
                     && argv[0] == "clone" && argv[1] == "--depth" && argv[2] == "1"
                     && argv[3] == expectedCloneTarget && argv[4].EndsWith(System.IO.Path.DirectorySeparatorChar + expectedName, StringComparison.Ordinal)),
-                It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once, "git 地址 / owner/repo 简写应并发 argv 克隆进 ~/.jcc/plugins/<repo>");
+                It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()), Times.Once, "git 地址 / owner/repo 简写应并发 argv 克隆进 ~/.jcc/plugins/<repo>");
         } finally {
             Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", prev);
         }
@@ -471,7 +471,7 @@ public sealed class PluginCommandTest {
             var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
             output.Should().Contain("插件路径不存在: owner/repo");
-            git.Verify(g => g.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+            git.Verify(g => g.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()), Times.Never);
         } finally {
             Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", prev);
         }
@@ -490,7 +490,7 @@ public sealed class PluginCommandTest {
             var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
             output.Should().Contain("插件路径不存在: owner/repo");
-            git.Verify(g => g.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+            git.Verify(g => g.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()), Times.Never);
         } finally {
             Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", prevMaster);
             Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL_CLONE", prevClone);
@@ -541,7 +541,7 @@ public sealed class PluginCommandTest {
             var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
             output.Should().Contain("插件目录已存在:");
-            git.Verify(g => g.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+            git.Verify(g => g.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()), Times.Never);
         } finally {
             Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", prev);
         }

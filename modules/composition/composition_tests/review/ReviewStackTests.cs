@@ -13,13 +13,13 @@ public sealed class ReviewStackTests {
         int headExit = 0,
         int logExit = 0) {
         var runner = new Mock<IGitCommandRunner>();
-        runner.Setup(r => r.ExecuteAsync("rev-parse --abbrev-ref HEAD", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        runner.Setup(r => r.ExecuteAsync("rev-parse --abbrev-ref HEAD", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = headExit == 0, ExitCode = headExit, Output = head + "\n" });
-        runner.Setup(r => r.ExecuteAsync("for-each-ref --format=%(refname:short) refs/heads", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        runner.Setup(r => r.ExecuteAsync("for-each-ref --format=%(refname:short) refs/heads", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, ExitCode = 0, Output = locals });
-        runner.Setup(r => r.ExecuteAsync("log --first-parent -n 2000 --format=%D", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        runner.Setup(r => r.ExecuteAsync("log --first-parent -n 2000 --format=%D", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = logExit == 0, ExitCode = logExit, Output = log });
-        runner.Setup(r => r.ExecuteAsync("symbolic-ref --short refs/remotes/origin/HEAD", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        runner.Setup(r => r.ExecuteAsync("symbolic-ref --short refs/remotes/origin/HEAD", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(originHead is null
                 ? new GitCommandResult { Success = false, ExitCode = 1, Output = string.Empty }
                 : new GitCommandResult { Success = true, ExitCode = 0, Output = originHead + "\n" });
@@ -28,7 +28,7 @@ public sealed class ReviewStackTests {
 
     [Fact]
     public async Task Resolve_StackedBranches_ReturnsBaseToCurrent() {
-        var layers = await ReviewStack.ResolveAsync(CreateRunner().Object, "/repo");
+        var layers = await ReviewStack.ResolveAsync(CreateRunner().Object, DirectoryPath.From("/repo"));
 
         layers.Should().Equal("main", "feat-a", "feat-b");
     }
@@ -39,7 +39,7 @@ public sealed class ReviewStackTests {
             locals: "main\nfeat-b\nw1\n",
             log: "HEAD -> feat-b, feat-b, w1\n\nmain, w1\n");
 
-        var layers = await ReviewStack.ResolveAsync(runner.Object, "/repo");
+        var layers = await ReviewStack.ResolveAsync(runner.Object, DirectoryPath.From("/repo"));
 
         layers.Should().Equal("main", "feat-b");
     }
@@ -50,7 +50,7 @@ public sealed class ReviewStackTests {
             locals: "main\nfeat-b\n",
             log: "HEAD -> feat-b, feat-b\n\ntag: v1.0, origin/main, main\n");
 
-        var layers = await ReviewStack.ResolveAsync(runner.Object, "/repo");
+        var layers = await ReviewStack.ResolveAsync(runner.Object, DirectoryPath.From("/repo"));
 
         layers.Should().Equal("main", "feat-b");
     }
@@ -62,7 +62,7 @@ public sealed class ReviewStackTests {
             log: "HEAD -> feat-b, feat-b\n\nfeat-a\n\ntrunk\n\nolder\n",
             originHead: "origin/trunk");
 
-        var layers = await ReviewStack.ResolveAsync(runner.Object, "/repo");
+        var layers = await ReviewStack.ResolveAsync(runner.Object, DirectoryPath.From("/repo"));
 
         layers.Should().Equal("trunk", "feat-a", "feat-b");
     }
@@ -71,23 +71,23 @@ public sealed class ReviewStackTests {
     public async Task Resolve_OnBaseBranch_ReturnsOnlyItself() {
         var runner = CreateRunner(head: "main", locals: "main\n", log: "HEAD -> main, main\n\n");
 
-        var layers = await ReviewStack.ResolveAsync(runner.Object, "/repo");
+        var layers = await ReviewStack.ResolveAsync(runner.Object, DirectoryPath.From("/repo"));
 
         layers.Should().Equal("main");
     }
 
     [Fact]
     public async Task Resolve_DetachedHead_ReturnsEmpty() {
-        var layers = await ReviewStack.ResolveAsync(CreateRunner(head: "HEAD").Object, "/repo");
+        var layers = await ReviewStack.ResolveAsync(CreateRunner(head: "HEAD").Object, DirectoryPath.From("/repo"));
 
         layers.Should().BeEmpty();
     }
 
     [Fact]
     public async Task Resolve_GitFailure_ReturnsEmpty() {
-        var headFailed = await ReviewStack.ResolveAsync(CreateRunner(headExit: 128).Object, "/repo");
-        var logFailed = await ReviewStack.ResolveAsync(CreateRunner(logExit: 128).Object, "/repo");
-        var noLocals = await ReviewStack.ResolveAsync(CreateRunner(locals: "\n").Object, "/repo");
+        var headFailed = await ReviewStack.ResolveAsync(CreateRunner(headExit: 128).Object, DirectoryPath.From("/repo"));
+        var logFailed = await ReviewStack.ResolveAsync(CreateRunner(logExit: 128).Object, DirectoryPath.From("/repo"));
+        var noLocals = await ReviewStack.ResolveAsync(CreateRunner(locals: "\n").Object, DirectoryPath.From("/repo"));
 
         headFailed.Should().BeEmpty();
         logFailed.Should().BeEmpty();
@@ -97,10 +97,10 @@ public sealed class ReviewStackTests {
     [Fact]
     public async Task Resolve_GitThrows_ReturnsEmpty() {
         var runner = new Mock<IGitCommandRunner>();
-        runner.Setup(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        runner.Setup(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("git missing"));
 
-        var layers = await ReviewStack.ResolveAsync(runner.Object, "/repo");
+        var layers = await ReviewStack.ResolveAsync(runner.Object, DirectoryPath.From("/repo"));
 
         layers.Should().BeEmpty();
     }

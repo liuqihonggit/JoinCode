@@ -345,3 +345,5 @@ flags[mcpweb]: master=True auto=True check=True
 <!-- 🤖 Auto Decision: plugin validate 的必填错误只对齐 PluginFileWatcher 实际加载门槛（name / node-id），其余报 warning / 原因: 加载器只对这两个字段短路，误报 error 会让用户以为插件装不上 / 替代方案: 按 plugin.yaml 文档字段全部报 error（与运行时行为不符） / 验证: PluginManifestValidatorTests 7 例 -->
 
 <!-- 🤖 Auto Decision: mcp add --web 实现为远端 web 连接器条目（自动 http 传输 + URL/传输校验），不接 claude.ai 云端账号 / 原因: jcc 无 claude.ai connector 云服务，本地等价物就是按 URL 添加的远程 HTTP MCP 服务器 / 替代方案: 不实现（缺口保留） / 验证: McpCommandTest 41 例 + 探针 mcpweb 三态 -->
+
+<!-- 🤖 Auto Decision: ReviewStack.ResolveAsync 与插件克隆的工作目录改传 DirectoryPath（调用边界 DirectoryPath.From），测试 mock 同步 It.IsAny<DirectoryPath?> / 原因: 主干 TASK408 已把 IGitCommandRunner 的 workingDirectory 改为 DirectoryPath?，旧 string 调用导致 CI 编译失败 / 替代方案: 保留 string 参数内部转换（与值对象收尾口径不一致） / 验证: Composition.Tests 受影响 223 例通过 + Build-AllDomains.ps1 242 项目通过 -->

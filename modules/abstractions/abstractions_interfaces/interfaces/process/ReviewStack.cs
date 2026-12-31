@@ -14,27 +14,27 @@ public static class ReviewStack {
     /// 解析当前分支所在的分支栈。
     /// </summary>
     /// <param name="git">git 命令执行器。</param>
-    /// <param name="cwd">仓库工作目录。</param>
+    /// <param name="workingDirectory">仓库工作目录（空路径视为无法解析）。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>由浅到深的分支层（首项为根基线分支，末项为当前分支）；无法解析时返回空列表。</returns>
-    public static async Task<IReadOnlyList<string>> ResolveAsync(IGitCommandRunner git, string cwd, CancellationToken ct = default) {
-        if (git is null || string.IsNullOrWhiteSpace(cwd))
+    public static async Task<IReadOnlyList<string>> ResolveAsync(IGitCommandRunner git, DirectoryPath workingDirectory, CancellationToken ct = default) {
+        if (git is null || workingDirectory.IsEmpty)
             return [];
 
         try {
-            var current = await TryResolveCurrentAsync(git, cwd, ct).ConfigureAwait(false);
+            var current = await TryResolveCurrentAsync(git, workingDirectory, ct).ConfigureAwait(false);
             if (current is null)
                 return [];
 
-            var locals = await TryResolveLocalsAsync(git, cwd, ct).ConfigureAwait(false);
+            var locals = await TryResolveLocalsAsync(git, workingDirectory, ct).ConfigureAwait(false);
             if (locals.Count == 0)
                 return [];
 
-            var log = await git.ExecuteAsync("log --first-parent -n 2000 --format=%D", cwd, ct).ConfigureAwait(false);
+            var log = await git.ExecuteAsync("log --first-parent -n 2000 --format=%D", workingDirectory, ct).ConfigureAwait(false);
             if (log.ExitCode != 0)
                 return [];
 
-            var baseName = await TryResolveBaseAsync(git, cwd, locals, ct).ConfigureAwait(false);
+            var baseName = await TryResolveBaseAsync(git, workingDirectory, locals, ct).ConfigureAwait(false);
             return Collect(log.Output, current, locals, baseName);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             return [];
@@ -73,7 +73,7 @@ public static class ReviewStack {
         return upward;
     }
 
-    private static async Task<string?> TryResolveCurrentAsync(IGitCommandRunner git, string cwd, CancellationToken ct) {
+    private static async Task<string?> TryResolveCurrentAsync(IGitCommandRunner git, DirectoryPath cwd, CancellationToken ct) {
         var head = await git.ExecuteAsync("rev-parse --abbrev-ref HEAD", cwd, ct).ConfigureAwait(false);
         if (head.ExitCode != 0)
             return null;
@@ -81,7 +81,7 @@ public static class ReviewStack {
         return name.Length == 0 || name == "HEAD" ? null : name;
     }
 
-    private static async Task<HashSet<string>> TryResolveLocalsAsync(IGitCommandRunner git, string cwd, CancellationToken ct) {
+    private static async Task<HashSet<string>> TryResolveLocalsAsync(IGitCommandRunner git, DirectoryPath cwd, CancellationToken ct) {
         var refs = await git.ExecuteAsync("for-each-ref --format=%(refname:short) refs/heads", cwd, ct).ConfigureAwait(false);
         var names = new HashSet<string>(StringComparer.Ordinal);
         if (refs.ExitCode != 0)
@@ -92,7 +92,7 @@ public static class ReviewStack {
     }
 
     /// <summary>根分支：优先 origin/HEAD 指向的分支，其次本地 main / master。</summary>
-    private static async Task<string?> TryResolveBaseAsync(IGitCommandRunner git, string cwd, IReadOnlySet<string> locals, CancellationToken ct) {
+    private static async Task<string?> TryResolveBaseAsync(IGitCommandRunner git, DirectoryPath cwd, IReadOnlySet<string> locals, CancellationToken ct) {
         try {
             var head = await git.ExecuteAsync("symbolic-ref --short refs/remotes/origin/HEAD", cwd, ct).ConfigureAwait(false);
             if (head.ExitCode == 0) {

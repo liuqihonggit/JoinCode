@@ -47,13 +47,13 @@ public sealed class ReviewCommandTest {
 
     private static Mock<IGitCommandRunner> CreateStackRunner(string current, string locals, string headDecor, string restDecor) {
         var runner = new Mock<IGitCommandRunner>();
-        runner.Setup(r => r.ExecuteAsync("rev-parse --abbrev-ref HEAD", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        runner.Setup(r => r.ExecuteAsync("rev-parse --abbrev-ref HEAD", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, ExitCode = 0, Output = current + "\n" });
-        runner.Setup(r => r.ExecuteAsync("for-each-ref --format=%(refname:short) refs/heads", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        runner.Setup(r => r.ExecuteAsync("for-each-ref --format=%(refname:short) refs/heads", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, ExitCode = 0, Output = locals });
-        runner.Setup(r => r.ExecuteAsync("log --first-parent -n 2000 --format=%D", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        runner.Setup(r => r.ExecuteAsync("log --first-parent -n 2000 --format=%D", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = true, ExitCode = 0, Output = headDecor + restDecor });
-        runner.Setup(r => r.ExecuteAsync("symbolic-ref --short refs/remotes/origin/HEAD", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        runner.Setup(r => r.ExecuteAsync("symbolic-ref --short refs/remotes/origin/HEAD", It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GitCommandResult { Success = false, ExitCode = 1, Output = string.Empty });
         return runner;
     }
@@ -257,7 +257,7 @@ public sealed class ReviewCommandTest {
             output.Should().NotContain("已检测到分支栈");
             chat.Verify(c => c.SendMessageStreamAsync(
                 It.Is<string>(p => !p.Contains("分支栈")), It.IsAny<CancellationToken>()), Times.Once, "总开关关闭时 --stack 不得改动提示词");
-            runner.Verify(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never,
+            runner.Verify(r => r.ExecuteAsync(It.IsAny<string>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()), Times.Never,
                 "总开关关闭时不应调用 git 解析分支栈");
         } finally {
             Environment.SetEnvironmentVariable("JCC_REVIEW_STACK_COMMENT", prev);

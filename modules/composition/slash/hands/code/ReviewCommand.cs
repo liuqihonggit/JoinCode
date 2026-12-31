@@ -167,7 +167,7 @@ public sealed class ReviewCommand : ChatCommandBase {
             if (gitRunner is null || string.IsNullOrWhiteSpace(root))
                 return string.Empty;
 
-            var layers = await ReviewStack.ResolveAsync(gitRunner, root, context.CancellationToken).ConfigureAwait(false);
+            var layers = await ReviewStack.ResolveAsync(gitRunner, DirectoryPath.From(root), context.CancellationToken).ConfigureAwait(false);
             if (layers.Count < 2) {
                 TerminalHelper.WriteLine($"{TerminalColors.Muted}未检测到分支栈：当前分支没有更早的本地分支层，按当前分支审查。{AnsiStyleEnumConstants.Reset}");
                 return string.Empty;

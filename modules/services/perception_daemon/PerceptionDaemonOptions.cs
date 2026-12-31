@@ -2,8 +2,8 @@ namespace JoinCode.PerceptionDaemon;
 
 /// <summary>独立进程启动参数（由 jcc 依据 FeatureFlagCatalog 参数目录传入）。</summary>
 internal sealed record PerceptionDaemonOptions {
-    /// <summary>监听端口。</summary>
-    public required int Port { get; init; }
+    /// <summary>监听端口（1–65535；自动分配语义由 null 在其他边界表达，本选项恒为显式端口）。</summary>
+    public required PortNumber Port { get; init; }
 
     /// <summary>当前 appdata 稳定哈希。</summary>
     public required string AppDataHash { get; init; }
@@ -82,7 +82,7 @@ internal sealed record PerceptionDaemonOptions {
         }
 
         return new PerceptionDaemonOptions {
-            Port = port,
+            Port = PortNumber.From(port),
             AppDataHash = appDataHash,
             StateFilePath = Path.Combine(appData, "perception", "daemon", "state.json"),
             Tick = Duration.FromMilliseconds(Math.Max(20, tickMs)),

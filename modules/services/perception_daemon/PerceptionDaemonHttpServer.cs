@@ -17,7 +17,7 @@ internal sealed class PerceptionDaemonHttpServer : IAsyncDisposable {
         ArgumentNullException.ThrowIfNull(options);
         _host = host;
         _options = options;
-        _listener.Prefixes.Add($"http://{PerceptionDaemonRoutes.LoopbackHost}:{_options.Port}/");
+        _listener.Prefixes.Add($"http://{PerceptionDaemonRoutes.LoopbackHost}:{_options.Port.Value}/");
     }
 
     /// <summary>启动监听循环。</summary>

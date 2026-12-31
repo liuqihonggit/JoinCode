@@ -6,6 +6,7 @@ global using JoinCode.Abstractions.Configuration.AppData;
 global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.Models.Update;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Abstractions.Utils;
 global using Microsoft.AspNetCore.Builder;
 global using Microsoft.AspNetCore.Hosting;

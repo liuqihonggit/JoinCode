@@ -47,18 +47,7 @@ public readonly record struct AgentId {
 /// <summary>
 /// AgentId 的 JSON 转换器 — 线上格式保持裸字符串（与历史 <c>agentId</c> 字段完全兼容），null 反序列化为空标识。
 /// </summary>
-public sealed class AgentIdJsonConverter : JsonConverter<AgentId> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空标识。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 AgentId。</summary>
-    public override AgentId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => AgentId.Empty,
-        JsonTokenType.String => new AgentId(reader.GetString()),
-        _ => throw new JsonException($"AgentId 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 AgentId 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, AgentId value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
+public sealed class AgentIdJsonConverter : StringIdJsonConverter<AgentId> {
+    /// <summary>创建 AgentId 的 JSON 边界适配器。</summary>
+    public AgentIdJsonConverter() : base(AgentId.From, static id => id.Value) { }
 }

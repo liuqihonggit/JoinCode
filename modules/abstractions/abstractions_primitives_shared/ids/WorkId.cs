@@ -48,16 +48,7 @@ public sealed record class WorkId {
 /// <summary>
 /// WorkId 的 JSON 转换器 — 线上格式保持裸字符串，非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class WorkIdJsonConverter : JsonConverter<WorkId> {
-    /// <summary>读取 JSON 字符串为 WorkId。</summary>
-    public override WorkId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) {
-        if (reader.TokenType != JsonTokenType.String) {
-            throw new JsonException($"WorkId 需要字符串，实际为 {reader.TokenType}");
-        }
-        return WorkId.From(reader.GetString());
-    }
-
-    /// <summary>把 WorkId 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, WorkId value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
+public sealed class WorkIdJsonConverter : StringIdJsonConverter<WorkId> {
+    /// <summary>创建 WorkId 的 JSON 边界适配器。</summary>
+    public WorkIdJsonConverter() : base(WorkId.From, static id => id.Value) { }
 }

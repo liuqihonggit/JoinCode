@@ -54,20 +54,10 @@ public readonly record struct ChunkId : IComparable<ChunkId> {
 /// <summary>
 /// ChunkId 的 JSON 转换器 — 线上格式保持裸字符串，null/空白归一化为空标识，非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class ChunkIdJsonConverter : JsonConverter<ChunkId> {
+public sealed class ChunkIdJsonConverter : StringIdJsonConverter<ChunkId> {
+    /// <summary>创建 ChunkId 的 JSON 边界适配器。</summary>
+    public ChunkIdJsonConverter() : base(ChunkId.From, static id => id.Value) { }
+
     /// <inheritdoc />
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 ChunkId。</summary>
-    public override ChunkId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) {
-        if (reader.TokenType == JsonTokenType.Null) return ChunkId.Empty;
-        if (reader.TokenType != JsonTokenType.String) {
-            throw new JsonException($"ChunkId 需要字符串或 null，实际为 {reader.TokenType}");
-        }
-        return ChunkId.From(reader.GetString());
-    }
-
-    /// <summary>把 ChunkId 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, ChunkId value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value ?? string.Empty);
+    protected override string ExpectedValueDescription => "字符串或 null";
 }

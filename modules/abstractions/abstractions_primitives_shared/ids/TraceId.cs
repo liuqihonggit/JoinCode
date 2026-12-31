@@ -52,16 +52,7 @@ public sealed record class TraceId {
 /// <summary>
 /// TraceId 的 JSON 转换器 — 线上格式保持裸字符串，非字符串 token 抛 <see cref="JsonException"/>；null 由序列化框架按引用类型保持 null。
 /// </summary>
-public sealed class TraceIdJsonConverter : JsonConverter<TraceId> {
-    /// <summary>读取 JSON 字符串为 TraceId。</summary>
-    public override TraceId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) {
-        if (reader.TokenType != JsonTokenType.String) {
-            throw new JsonException($"TraceId 需要字符串，实际为 {reader.TokenType}");
-        }
-        return TraceId.From(reader.GetString());
-    }
-
-    /// <summary>把 TraceId 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, TraceId value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
+public sealed class TraceIdJsonConverter : StringIdJsonConverter<TraceId> {
+    /// <summary>创建 TraceId 的 JSON 边界适配器。</summary>
+    public TraceIdJsonConverter() : base(TraceId.From, static id => id.Value) { }
 }

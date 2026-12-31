@@ -40,20 +40,7 @@ public readonly record struct SwarmId {
 }
 
 /// <summary>SwarmId 的 JSON 转换器 — 线上格式保持裸字符串，null 反序列化为空标识。</summary>
-public sealed class SwarmIdJsonConverter : JsonConverter<SwarmId> {
-    /// <inheritdoc />
-    public override bool HandleNull => true;
-
-    /// <inheritdoc />
-    public override SwarmId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => SwarmId.Empty,
-        JsonTokenType.String => new SwarmId(reader.GetString()),
-        _ => throw new JsonException($"SwarmId 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <inheritdoc />
-    public override void Write(Utf8JsonWriter writer, SwarmId value, JsonSerializerOptions options) {
-        if (value.IsEmpty) writer.WriteNullValue();
-        else writer.WriteStringValue(value.Value);
-    }
+public sealed class SwarmIdJsonConverter : StringIdJsonConverter<SwarmId> {
+    /// <summary>创建 SwarmId 的 JSON 边界适配器。</summary>
+    public SwarmIdJsonConverter() : base(SwarmId.From, static id => id.Value) { }
 }

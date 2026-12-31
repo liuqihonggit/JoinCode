@@ -50,18 +50,7 @@ public readonly record struct CompactRunId : IComparable<CompactRunId> {
 /// <summary>
 /// CompactRunId 的 JSON 转换器 — 线上格式保持裸字符串（与历史字段完全兼容），null 反序列化为空标识，非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class CompactRunIdJsonConverter : JsonConverter<CompactRunId> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空标识。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 CompactRunId。</summary>
-    public override CompactRunId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => CompactRunId.Empty,
-        JsonTokenType.String => CompactRunId.From(reader.GetString()),
-        _ => throw new JsonException($"CompactRunId 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 CompactRunId 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, CompactRunId value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
+public sealed class CompactRunIdJsonConverter : StringIdJsonConverter<CompactRunId> {
+    /// <summary>创建 CompactRunId 的 JSON 边界适配器。</summary>
+    public CompactRunIdJsonConverter() : base(CompactRunId.From, static id => id.Value) { }
 }

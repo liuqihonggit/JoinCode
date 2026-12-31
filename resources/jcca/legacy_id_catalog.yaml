@@ -1,0 +1,168 @@
+# TASK402 旧字符串强类型 ID 分层目录 — 80 个 JoinCode.Abstractions.Ids.*Id 的唯一分层登记处。
+# Verify-LegacyIdCatalog.py 对账：目录条目与 ids/*.cs 一一对应，禁止缺登/重登/幽灵条目。
+# layer 取值:
+#   entity_boundary  — 有同领域 Entity 投影的旧 ID；只允许停留在 DTO/协议/持久化边界，领域内部使用 ObjectId，旧 ID 不作为第二份身份存储。
+#   external_protocol — 外部系统/协议/运行器标识；不纳入 ObjectId 映射，保留强类型，在 JSON/协议边界解析一次。
+#   local_key        — 索引/子结构/局部键；不纳入 ObjectId 映射，保留强类型。
+schema_version: 1
+ids:
+  - name: ActorId
+    layer: local_key
+  - name: AgentId
+    layer: entity_boundary
+  - name: ArchiveId
+    layer: local_key
+  - name: AttachmentId
+    layer: external_protocol
+  - name: BeeNodeId
+    layer: local_key
+  - name: BridgeId
+    layer: external_protocol
+  - name: BridgeSessionId
+    layer: external_protocol
+  - name: BuildId
+    layer: entity_boundary
+  - name: CellId
+    layer: local_key
+  - name: ChunkId
+    layer: local_key
+  - name: ClaimId
+    layer: local_key
+  - name: ClientId
+    layer: external_protocol
+  - name: CompactRunId
+    layer: local_key
+  - name: CompatId
+    layer: external_protocol
+  - name: ConnectionId
+    layer: external_protocol
+  - name: ContentId
+    layer: local_key
+  - name: ContextNodeId
+    layer: local_key
+  - name: DToTStateId
+    layer: local_key
+  - name: DeviceId
+    layer: external_protocol
+  - name: ElicitationId
+    layer: external_protocol
+  - name: EnvironmentId
+    layer: external_protocol
+  - name: EvaluationId
+    layer: local_key
+  - name: EvidenceId
+    layer: local_key
+  - name: ExecutionId
+    layer: external_protocol
+  - name: ExperimentId
+    layer: local_key
+  - name: ExploreId
+    layer: local_key
+  - name: FoldId
+    layer: local_key
+  - name: ForkId
+    layer: local_key
+  - name: ForwardId
+    layer: external_protocol
+  - name: FragmentId
+    layer: local_key
+  - name: GoalId
+    layer: entity_boundary
+  - name: GrantId
+    layer: local_key
+  - name: HandleId
+    layer: local_key
+  - name: HandoffId
+    layer: local_key
+  - name: HookId
+    layer: external_protocol
+  - name: MapId
+    layer: local_key
+  - name: MemoryId
+    layer: local_key
+  - name: MessageId
+    layer: external_protocol
+  - name: MonitorId
+    layer: local_key
+  - name: NodeId
+    layer: local_key
+  - name: OptionId
+    layer: local_key
+  - name: PaneId
+    layer: local_key
+  - name: PatientId
+    layer: external_protocol
+  - name: PeerId
+    layer: external_protocol
+  - name: PersistId
+    layer: local_key
+  - name: PlanId
+    layer: entity_boundary
+  - name: PluginId
+    layer: external_protocol
+  - name: ProcessId
+    layer: external_protocol
+  - name: ProjectId
+    layer: external_protocol
+  - name: QueryId
+    layer: external_protocol
+  - name: RecommendationId
+    layer: local_key
+  - name: ReminderId
+    layer: local_key
+  - name: ReportId
+    layer: local_key
+  - name: RequestId
+    layer: external_protocol
+  - name: RootMapId
+    layer: local_key
+  - name: SandboxId
+    layer: entity_boundary
+  - name: SceneId
+    layer: local_key
+  - name: SecretId
+    layer: local_key
+  - name: SegmentId
+    layer: local_key
+  - name: SessionId
+    layer: entity_boundary
+  - name: SourceItemId
+    layer: local_key
+  - name: SpanId
+    layer: external_protocol
+  - name: StageId
+    layer: local_key
+  - name: StepId
+    layer: local_key
+  - name: SwarmId
+    layer: external_protocol
+  - name: TargetId
+    layer: local_key
+  - name: TaskId
+    layer: entity_boundary
+  - name: TeamId
+    layer: entity_boundary
+  - name: TeammateId
+    layer: local_key
+  - name: TicketId
+    layer: external_protocol
+  - name: TodoId
+    layer: local_key
+  - name: ToolCallId
+    layer: external_protocol
+  - name: ToolUseId
+    layer: external_protocol
+  - name: TraceId
+    layer: external_protocol
+  - name: TriggerId
+    layer: local_key
+  - name: WatchId
+    layer: local_key
+  - name: WorkId
+    layer: external_protocol
+  - name: WorkerId
+    layer: local_key
+  - name: WorkflowId
+    layer: external_protocol
+  - name: WorkspaceId
+    layer: local_key

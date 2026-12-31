@@ -41,20 +41,17 @@ public sealed record class SandboxId {
 /// <summary>
 /// SandboxId 的 JSON 转换器 — 线上格式保持裸字符串，非字符串或空白值抛 <see cref="JsonException"/>；null 由序列化框架按引用类型保持 null。
 /// </summary>
-public sealed class SandboxIdJsonConverter : JsonConverter<SandboxId> {
-    /// <summary>读取 JSON 字符串为 SandboxId。</summary>
-    public override SandboxId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) {
-        if (reader.TokenType != JsonTokenType.String) {
-            throw new JsonException($"SandboxId 需要非空字符串，实际为 {reader.TokenType}");
-        }
-        var value = reader.GetString();
-        if (string.IsNullOrWhiteSpace(value)) {
+public sealed class SandboxIdJsonConverter : StringIdJsonConverter<SandboxId> {
+    /// <summary>创建 SandboxId 的 JSON 边界适配器。</summary>
+    public SandboxIdJsonConverter() : base(static value => SandboxId.From(value ?? string.Empty), static id => id.Value) { }
+
+    /// <inheritdoc />
+    protected override string ExpectedValueDescription => "非空字符串";
+
+    /// <inheritdoc />
+    protected override SandboxId ReadString(string? value) {
+        if (string.IsNullOrWhiteSpace(value))
             throw new JsonException("SandboxId 不能为空或空白。");
-        }
         return SandboxId.From(value);
     }
-
-    /// <summary>把 SandboxId 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, SandboxId value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
 }

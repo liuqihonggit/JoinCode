@@ -48,18 +48,7 @@ public readonly record struct WorkflowId {
 /// <summary>
 /// WorkflowId 的 JSON 转换器 — 线上格式保持裸字符串，null 反序列化为空标识。
 /// </summary>
-public sealed class WorkflowIdJsonConverter : JsonConverter<WorkflowId> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空标识。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 WorkflowId。</summary>
-    public override WorkflowId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => WorkflowId.Empty,
-        JsonTokenType.String => new WorkflowId(reader.GetString()),
-        _ => throw new JsonException($"WorkflowId 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 WorkflowId 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, WorkflowId value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
+public sealed class WorkflowIdJsonConverter : StringIdJsonConverter<WorkflowId> {
+    /// <summary>创建 WorkflowId 的 JSON 边界适配器。</summary>
+    public WorkflowIdJsonConverter() : base(WorkflowId.From, static id => id.Value) { }
 }

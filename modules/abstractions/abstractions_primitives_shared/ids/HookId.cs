@@ -52,16 +52,7 @@ public sealed record class HookId {
 /// <summary>
 /// HookId 的 JSON 转换器 — 线上格式保持裸字符串，非字符串 token 抛 <see cref="JsonException"/>；null 由序列化框架按引用类型保持 null。
 /// </summary>
-public sealed class HookIdJsonConverter : JsonConverter<HookId> {
-    /// <summary>读取 JSON 字符串为 HookId。</summary>
-    public override HookId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) {
-        if (reader.TokenType != JsonTokenType.String) {
-            throw new JsonException($"HookId 需要字符串，实际为 {reader.TokenType}");
-        }
-        return HookId.From(reader.GetString());
-    }
-
-    /// <summary>把 HookId 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, HookId value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
+public sealed class HookIdJsonConverter : StringIdJsonConverter<HookId> {
+    /// <summary>创建 HookId 的 JSON 边界适配器。</summary>
+    public HookIdJsonConverter() : base(HookId.From, static id => id.Value) { }
 }

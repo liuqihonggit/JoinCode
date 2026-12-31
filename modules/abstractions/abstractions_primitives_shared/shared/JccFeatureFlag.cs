@@ -362,4 +362,10 @@ public enum JccFeatureFlag {
 
     /// <summary>会话任务总览-分支子开关（<c>JCC_TASKS_OVERVIEW_FORK</c>，默认启用；挂在 TasksOverviewUnified 下）。</summary>
     TasksOverviewFork,
+
+    /// <summary>项目记忆索引加载上限告警总开关（<c>JCC_MEMORY_INDEX_CAP_WARNING</c>，默认关闭；开启后 MEMORY.md 超 200 行 / 25KB 时启动告警，对齐 Claude Code 2.1.354）。</summary>
+    MemoryIndexCapWarning,
+
+    /// <summary>项目记忆索引加载上限-/status 行子开关（<c>JCC_MEMORY_INDEX_CAP_PANEL</c>，默认启用；挂在 MemoryIndexCapWarning 下）。</summary>
+    MemoryIndexCapPanel,
 }

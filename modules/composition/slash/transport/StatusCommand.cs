@@ -44,6 +44,11 @@ public sealed class StatusCommand : ChatCommandBase {
         var effortLevel = services.ExecutionSettingsProvider?.EffortLevel.ToValue() ?? "";
         var mcpToolCount = await CountMcpToolsAsync(context).ConfigureAwait(false);
         var messageInfo = await BuildMessageInfoAsync(context).ConfigureAwait(false);
+        if (JccFeatureFlags.MemoryIndexCapWarningEnabled && JccFeatureFlags.MemoryIndexCapPanelEnabled) {
+            var capWarning = await MemoryIndexCap.DescribeAsync(services.FileSystem, cwd).ConfigureAwait(false);
+            if (!string.IsNullOrEmpty(capWarning))
+                messageInfo += $"\n  记忆索引:   {TerminalColors.Warning}{capWarning}{AnsiStyleEnumConstants.Reset}";
+        }
         var tokenInfo = BuildTokenInfo(context);
         var apiStatus = FormatApiStatus(credential, hubIssue);
         var mcpStatus = FormatMcpStatus(mcpToolCount);

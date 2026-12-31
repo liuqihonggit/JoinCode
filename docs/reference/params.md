@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **117** / 阈值 **6** / 参数 **1218** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **119** / 阈值 **6** / 参数 **1218** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -146,6 +146,8 @@
 | `TasksOverviewGoal` | true | `JCC_TASKS_OVERVIEW_GOAL` | 会话任务总览-目标子开关（默认启用；挂在 TasksOverviewUnified 下，开启后 /tasks list 列出活跃 /goal 目标并允许 /tasks kill 暂停） |
 | `TasksOverviewCron` | true | `JCC_TASKS_OVERVIEW_CRON` | 会话任务总览-定时子开关（默认启用；挂在 TasksOverviewUnified 下，开启后 /tasks list 列出 Cron 任务并允许 /tasks kill 删除） |
 | `TasksOverviewFork` | true | `JCC_TASKS_OVERVIEW_FORK` | 会话任务总览-分支子开关（默认启用；挂在 TasksOverviewUnified 下，开启后 /tasks list 列出当前会话的 /fork 分支） |
+| `MemoryIndexCapWarning` | false | `JCC_MEMORY_INDEX_CAP_WARNING` | 项目记忆索引加载上限告警总开关（默认关闭；开启后 .jcc/memory/MEMORY.md 超 200 行 / 25KB 时启动告警并记诊断，对齐 Claude Code 2.1.354） |
+| `MemoryIndexCapPanel` | true | `JCC_MEMORY_INDEX_CAP_PANEL` | 项目记忆索引加载上限-/status 行子开关（默认启用；挂在 MemoryIndexCapWarning 下，开启后 /status 概览追加记忆索引超限行） |
 
 ## 安全阈值（thresholds）
 

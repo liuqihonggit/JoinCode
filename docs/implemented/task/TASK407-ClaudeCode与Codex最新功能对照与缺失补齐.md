@@ -1,4 +1,4 @@
-# TASK407 — Claude Code / Codex 最新功能对照与缺失补齐（REVIEW.md 审查规则 + /tasks 会话任务总览）
+# TASK407 — Claude Code / Codex 最新功能对照与缺失补齐（REVIEW.md 审查规则 + /tasks 会话任务总览 + MEMORY.md 超限告警）
 
 - 状态：已完成
 - 日期：2027-01-01
@@ -39,7 +39,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 14 | Hooks | 命令 / MCP 工具 hook 可设 `onFailure: block`，失败即阻断工具（Codex 0.173；CC 2.1.317） | 钩子无 `onFailure` 语义 | 缺失 → 未做 |
 | 15 | 工作流 | `/workflows` 可恢复失败 / 中止的工作流（CC 2.1.345） | `/workflows` 仅 list / run / status | 缺失 → 未做 |
 | 16 | 回退 | `/rewind` 的 「Summarize up to here」（CC W20） | `/rewind` 仅 `last` / `<n>` / `all` | 缺失 → 未做 |
-| 17 | 记忆 | `MEMORY.md` 超 200 行 / 25KB 的启动告警 + `/status` 行（CC 2.1.354） | 有 `.jcc/memory/MEMORY.md` 分层记忆，无加载上限告警 | 缺失 → 未做 |
+| 17 | 记忆 | `MEMORY.md` 超 200 行 / 25KB 的启动告警 + `/status` 行（CC 2.1.354） | 有 `.jcc/memory/MEMORY.md` 分层记忆，无加载上限告警 | 缺失 → **本次补齐** |
 | 18 | 模型 | Opus 5.6 / Sonnet 5.6 / Haiku 5.5（CC 2.1.354 / 2.1.339） | 多供应商，模型 id 由配置决定 | 具备（配置可切换） |
 | 19 | 模型选择 | `/model` 搜索框（>25 个模型，CC 2.1.334） | `ModelCommand` 无检索入口 | 缺失 → 未做 |
 | 20 | 沙箱 | `sandbox.filesystem.ask` / `allowLocalPorts` / `allowNewRepositories`（CC 2.1.354 / 352 / 346） | `/sandbox-toggle` 仅有沙箱开关 | 部分 → 未做 |
@@ -76,6 +76,13 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - `/tasks kill <id>`：命中目标 → `IGoalEngine.PauseAsync`；命中定时任务 → `ICronTaskStore.RemoveTasksAsync`。
 - 开关族：总开关 `TasksOverviewUnified`（`JCC_TASKS_OVERVIEW_UNIFIED`，默认关闭）+ 子开关 `TasksOverviewGoal` / `TasksOverviewCron` / `TasksOverviewFork`（默认启用）。
 
+### 3.3 MEMORY.md 加载上限告警（Claude Code 2.1.354）
+
+- 新增 `MemoryIndexCap`（`modules/abstractions/abstractions_utils/core/misc/MemoryIndexCap.cs`）：`DescribeAsync(fs, cwd)` 读索引（优先 `.jcc/memory/MEMORY.md`，兜底 `.jcc/MEMORY.md`），按 `MetaMemoryContract.CountLines` / `CountUtf8Bytes` 对比 `GetSoftMaxLines()` / `GetSoftMaxBytes()`（200 行 / 25KB），超限返回告警文本「项目记忆索引 … 超出加载上限：当前 N 行 / X.XKB，上限 200 行 / 25.0KB。可执行 /memory cleanup 整理。」；未超限 / 无索引 / IO 异常返回 null。
+- `/status`（`StatusCommand.ExecuteAsync`）：总开关与子开关同时开时在 overview 追加一行 `记忆索引: <告警>`；未超限时输出不变。
+- 启动（`SessionInitStep.LogMemoryDateDiagnosticsAsync` → `LogMemoryIndexCapAsync`）：总开关开时先写 `Diag.WriteLine("[MEMORY-INDEX] …")`，再按 `TerminalHelper.IsHeadless` 写 `Console.Error` 或 `TerminalHelper.WriteLine`。
+- 开关族：总开关 `MemoryIndexCapWarning`（`JCC_MEMORY_INDEX_CAP_WARNING`，默认关闭）+ 子开关 `MemoryIndexCapPanel`（`JCC_MEMORY_INDEX_CAP_PANEL`，默认启用，`parent: MemoryIndexCapWarning`，管 `/status` 行）；启动告警只看总开关。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -83,6 +90,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | REVIEW.md 加载器 | `ReviewInstructions`：根 + 祖先目录、去重、越界拒绝、32KB 截断 | `ReviewInstructionsTests` 7 例通过 | 已完成 |
 | /review 注入 | `ReviewCommand.BuildPromptForContextAsync` + `BuildReviewInstructionsBlockAsync` + `ListChangedFilesAsync`；总开关关闭 / 无命中提示词不变 | `ReviewCommandTest` 开 / 关 / 子开关 3 例通过 | 已完成 |
 | /tasks 总览 | `CollectGoalRowsAsync` / `CollectCronRowsAsync` / `CollectForkRowsAsync` + `TryKillOverviewTaskAsync` | `TasksCommandTest` 5 例通过 | 已完成 |
+| 记忆索引上限 | `MemoryIndexCap.DescribeAsync` + `/status` 行 + 启动告警 | `MemoryIndexCapTests` 5 例 + `StatusCommandTest` 1 例通过 | 已完成 |
 | 开关族与文档 | `flags.yaml` +7（117 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +7（206 项）、`params-abstractions.yaml` +1（`ReviewInstructions.MaxFileBytes`）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
@@ -91,6 +99,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 |---|---|---|---|
 | `ReviewInstructions` + `ReviewMdInstructions` / `ReviewMdBase` / `ReviewMdNested` 开关 | `ReviewCommand`（`/review`） | 是 | 是（`featauditprobe` 三态：关=`blockLen=0`；总开子关=`loaded=0`；全开=`loaded=2 files=REVIEW.md,src/REVIEW.md blockLen=139`；`ReviewCommandTest` 3 例 + `ReviewInstructionsTests` 7 例通过） |
 | `/tasks` 总览收集 + `TryKillOverviewTaskAsync` + `TasksOverview*` 开关 | `TasksCommand`（`/tasks list`、`/tasks kill`） | 是 | 是（`featauditprobe` 三态 flags[tasks]：全关 / 总开子关 / 全开；`TasksCommandTest` 5 例通过） |
+| `MemoryIndexCap.DescribeAsync` + `MemoryIndexCapWarning` / `MemoryIndexCapPanel` 开关 | `StatusCommand`（`/status`）、`SessionInitStep`（启动告警） | 是 | 是（`featauditprobe` memcap 三态：关=`warning=(off)`；总开子关 / 全开均输出告警文本；`MemoryIndexCapTests` 5 例 + `StatusCommandTest` 18 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -132,6 +141,27 @@ flags[tasks]: master=True goal=True cron=True fork=True
 - `Verify-ConstClassification.py` → 399 项在册通过；`Verify-StyleGate.py` → 0 违规；`Verify-SlashCommandPolicies.py` → 98 命令 / 105 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过。
 - 期间修正：新增开关名 `ReviewMdRoot` / `ReviewMdFolder` 命中「路径」词表（表达式属性双计 4 处）已改名 `ReviewMdBase` / `ReviewMdNested`；`ReviewInstructions` 内 `rootDirectory` / `relativePath` / `directory` / `FileName` 等参数与常量同步改名；`MaxFileBytes` 迁入 parameters 目录。
 
+### 6.4 MEMORY.md 超限告警验证（原样）
+
+探针 memcap 段在固定内存文件系统 `/repo` 下写 205 行 `MEMORY.md`（`MetaMemoryContract.ResolveIndexPath("/repo")`）。三态原样输出（`.xxx/feataudit/probe-memcap.txt`）：
+
+```
+== [1] 关 ==
+flags[memcap]: master=False panel=False
+[memcap] warning=(off)
+== [2] 总开·panel 关 ==
+flags[memcap]: master=True panel=False
+[memcap] 项目记忆索引 .jcc/memory/MEMORY.md 超出加载上限：当前 205 行 / 2.1KB，上限 200 行 / 25.0KB。可执行 /memory cleanup 整理。
+== [3] 全开 ==
+flags[memcap]: master=True panel=True
+[memcap] 项目记忆索引 .jcc/memory/MEMORY.md 超出加载上限：当前 205 行 / 2.1KB，上限 200 行 / 25.0KB。可执行 /memory cleanup 整理。
+```
+
+`[1]` 与 `[2]` 的唯一差异是总开关打开后出现告警文本；`[2]` 与 `[3]` 的告警文本相同（探针段只读 `DescribeAsync`，`/status` 行由 `StatusCommandTest` 覆盖子开关）。
+
+- 单测：`Composition.Tests` `StatusCommandTest` 18 通过（含 `Execute_MemoryIndexOverCap_AppendsCapLine`）；`Brain.Other.Tests` `MemoryIndexCapTests` 5 通过。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 119 开关（多级 98 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 208 项；`Verify-PrimitiveCatalog.py` → 原始类型基线 21 类（12892 处）对账通过；`Verify-ConstClassification.py` → 399 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py`、`Verify-SlashCommandPolicies.py`（98 命令 / 105 参数）通过；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（98 命令 / 35 CLI 参数 / 208 环境变量）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -141,3 +171,4 @@ flags[tasks]: master=True goal=True cron=True fork=True
 <!-- 🤖 Auto Decision: REVIEW.md 注入点选在 BuildPromptForContext 统一出口（旧单发 + 审核工作流种子提示共用） / 原因: 两条提示词路径都要吃到规则，否则开关只对其中一条生效 / 替代方案: 只改 BuildPrompt（工作流开启时无效） / 验证: ReviewCommandTest 开/关/子开关 3 例通过 -->
 <!-- 🤖 Auto Decision: 目录级 REVIEW.md 用 git 变更文件祖先目录定位、PR 范围只收根规则 / 原因: PR diff 文件清单需 gh 调用，命令层拿不到稳定文件列表 / 替代方案: 调 gh pr diff --name-only（依赖网络与登录，失败面大） / 验证: 探针本地范围 loaded=2；PR 范围测试仅根规则 -->
 <!-- 🤖 Auto Decision: TasksOverview 三类行改为返回未命名元组的收集方法 + 调用处 AddRange / 原因: 直接把命名元组列表传入三个辅助函数会新增 6 处「状态/阶段」原始类型声明触发 TASK396 基线 / 替代方案: 新建 TaskRow 值对象（新增公开类型面） / 验证: Verify-PrimitiveCatalog 21 类 12892 处对账通过 -->
+<!-- 🤖 Auto Decision: 记忆索引上限沿用 MetaMemoryContract 既有的 200 行 / 25KB 软上限口径，不另设阈值 / 原因: 加载端已按该口径裁剪，告警与裁剪同源才不会口径打架 / 替代方案: 新增 parameters 阈值项（与 MetaMemory.SoftMaxLines 重复） / 验证: MemoryIndexCapTests 5 例 + 探针 205 行触发 -->

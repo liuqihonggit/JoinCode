@@ -366,6 +366,12 @@ public static class JccFeatureFlags {
     /// <summary>会话任务总览-分支子开关（挂在 TasksOverviewUnified 下）。</summary>
     public static bool TasksOverviewForkEnabled => IsEnabled(JccFeatureFlag.TasksOverviewFork);
 
+    /// <summary>项目记忆索引加载上限告警总开关（默认关闭；开启后 MEMORY.md 超 200 行 / 25KB 时启动告警并记诊断，对齐 Claude Code 2.1.354）。</summary>
+    public static bool MemoryIndexCapWarningEnabled => IsEnabled(JccFeatureFlag.MemoryIndexCapWarning);
+
+    /// <summary>项目记忆索引加载上限-/status 行子开关（挂在 MemoryIndexCapWarning 下）。</summary>
+    public static bool MemoryIndexCapPanelEnabled => IsEnabled(JccFeatureFlag.MemoryIndexCapPanel);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

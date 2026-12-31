@@ -783,6 +783,14 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "工具目录相近名建议子开关（默认启用；挂在 JCC_TOOL_CATALOG_UNIFIED 下，开启后未知工具/错分组给出「你是不是想用」相近建议，关闭只报错不给建议，ADR 0265）。"
+  - name: JCC_MEMORY_INDEX_CAP_WARNING
+    category: "工具与外围"
+    audience: user
+    description: "项目记忆索引加载上限告警总开关（默认关闭；开启后 .jcc/memory/MEMORY.md 超 200 行 / 25KB 时启动告警并记诊断，对齐 Claude Code 2.1.354）。"
+  - name: JCC_MEMORY_INDEX_CAP_PANEL
+    category: "工具与外围"
+    audience: user
+    description: "项目记忆索引加载上限-/status 行子开关（默认启用；挂在 JCC_MEMORY_INDEX_CAP_WARNING 下，开启后 /status 概览追加记忆索引超限行）。"
   - name: JCC_REVIEW_MD_INSTRUCTIONS
     category: "工具与外围"
     audience: user

@@ -159,29 +159,8 @@ internal static class CiLogAnalyzer {
     /// <para>按优先级短路求值: 高频/特定模式在前,匹配即返回;值元组无 GC 分配</para>
     /// <para>warning MSB9008 归入 warning MSB(更宽泛,涵盖所有 MSBuild 警告)</para>
     /// </summary>
-    internal static (bool isError, CiErrorCategory category) TryClassifyError(ReadOnlySpan<char> line) {
-        if (line.Contains(DllNotFoundMarker, StringComparison.Ordinal) || line.Contains(TypeInitMarker, StringComparison.Ordinal))
-            return (true, CiErrorCategory.RuntimeException);
-        if (line.Contains("error CS", StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.CsCompile);
-        if (line.Contains("error MSB", StringComparison.OrdinalIgnoreCase) || line.Contains("warning MSB", StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.MsBuild);
-        if (line.Contains("[FAIL]", StringComparison.OrdinalIgnoreCase) || line.Contains("  Failed ", StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.TestFailure);
-        if (line.Contains("Error Message:", StringComparison.OrdinalIgnoreCase) || line.Contains("Stack Trace:", StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.TestFailure);
-        if (line.Contains("Assert.", StringComparison.OrdinalIgnoreCase) && line.Contains("Failure", StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.TestFailure);
-        if (line.Contains("was canceled", StringComparison.OrdinalIgnoreCase) || line.Contains("Cancelling the job", StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.Cancelled);
-        if (line.Contains("exceeded the maximum", StringComparison.OrdinalIgnoreCase) || line.Contains("timed out", StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.Timeout);
-        if (line.Contains(ExitCodeMarker, StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.ProcessExit);
-        if (line.Contains(ErrorMarker, StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.ActionsError);
-        return (false, CiErrorCategory.Other);
-    }
+    internal static (bool isError, CiErrorCategory category) TryClassifyError(ReadOnlySpan<char> line)
+        => CiErrorPatternMatcher.TryClassify(line);
 
     /// <summary>
     /// 错误指示行检测 — 委托 TryClassifyError 单次扫描(消除重复扫描,常量时间压缩)

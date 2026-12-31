@@ -30,10 +30,10 @@ public sealed partial class WorktreeGitInfoMiddleware : ServiceEntity, IWorktree
     /// <param name="ct">取消令牌</param>
     public async Task InvokeAsync(WorktreeCreateContext context, MiddlewareDelegate<WorktreeCreateContext> next, CancellationToken ct) {
         WorktreeContextEnricher.EnsureGitRoot(context, _fs);
-        var gitRoot = context.GitRoot;
+        var gitRoot = context.GitRoot.Value;
 
         context.OriginalBranch = await _worktreeService.Value.GetCurrentBranchAsync(gitRoot).ConfigureAwait(false);
-        context.BaseCommitSha = await _worktreeService.Value.GetHeadCommitShaAsync(gitRoot).ConfigureAwait(false);
+        context.BaseCommitSha = CommitSha.From(await _worktreeService.Value.GetHeadCommitShaAsync(gitRoot).ConfigureAwait(false));
 
         var opts = context.Options ?? new WorktreeOptions();
         if (opts.PrNumber.HasValue) {
@@ -48,12 +48,12 @@ public sealed partial class WorktreeGitInfoMiddleware : ServiceEntity, IWorktree
             context.BaseBranch = "FETCH_HEAD";
             var fetchHeadSha = await _worktreeService.Value.ResolveRefAsync(gitRoot, "FETCH_HEAD").ConfigureAwait(false);
             if (fetchHeadSha is not null) {
-                context.BaseCommitSha = fetchHeadSha;
+                context.BaseCommitSha = CommitSha.From(fetchHeadSha);
             }
         } else if (!string.IsNullOrEmpty(opts.BaseBranch)) {
             var baseSha = await _worktreeService.Value.ResolveRefAsync(gitRoot, opts.BaseBranch).ConfigureAwait(false);
             if (baseSha is not null) {
-                context.BaseCommitSha = baseSha;
+                context.BaseCommitSha = CommitSha.From(baseSha);
                 context.BaseBranch = opts.BaseBranch;
             }
         } else {

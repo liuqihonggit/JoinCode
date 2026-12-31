@@ -41,9 +41,9 @@ public sealed class WorktreeConfigMiddlewareHooksPathTests {
                 new Lazy<IWorktreePipelineOperations>(() => opsMock.Object));
             var context = new WorktreeCreateContext {
                 AgentId = AgentId.From("test-agent"),
-                GitRoot = gitRoot,
-                WorktreePath = worktreePath,
-                OriginalCwd = gitRoot,
+                GitRoot = DirectoryPath.From(gitRoot),
+                WorktreePath = DirectoryPath.From(worktreePath),
+                OriginalCwd = DirectoryPath.From(gitRoot),
                 Options = new WorktreeOptions(),
             };
 

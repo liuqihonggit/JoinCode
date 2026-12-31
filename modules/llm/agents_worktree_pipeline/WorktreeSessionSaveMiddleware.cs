@@ -48,12 +48,12 @@ public sealed partial class WorktreeSessionSaveMiddleware : ServiceEntity, IWork
 
         var session = new AgentWorktreeSession {
             AgentId = context.AgentId,
-            OriginalCwd = DirectoryPath.From(context.OriginalCwd),
-            WorktreePath = DirectoryPath.From(context.WorktreePath),
-            BranchName = GitBranchName.From(context.BranchName),
-            GitRootPath = DirectoryPath.From(context.GitRoot),
+            OriginalCwd = context.OriginalCwd,
+            WorktreePath = context.WorktreePath,
+            BranchName = context.BranchName,
+            GitRootPath = context.GitRoot,
             OriginalBranch = context.OriginalBranch,
-            BaseCommitSha = CommitSha.From(context.BaseCommitSha),
+            BaseCommitSha = context.BaseCommitSha,
             CreatedAt = _clock.GetUtcNow(),
             Existed = false,
             CreationDurationMs = creationDurationMs,

@@ -33,9 +33,9 @@ public sealed partial class WorktreeCreateMiddleware : ServiceEntity, IWorktreeC
     public async Task InvokeAsync(WorktreeCreateContext context, MiddlewareDelegate<WorktreeCreateContext> next, CancellationToken ct) {
         WorktreeContextEnricher.EnsureAllPaths(context, _fs);
         var opts = context.Options ?? new WorktreeOptions();
-        var gitRoot = context.GitRoot;
-        var worktreePath = context.WorktreePath;
-        var branchName = context.BranchName;
+        var gitRoot = context.GitRoot.Value;
+        var worktreePath = context.WorktreePath.Value;
+        var branchName = context.BranchName.Value;
 
         context.CreationStartTime = _clock.GetUtcNow();
         _logger?.LogInformation("创建新 worktree: {WorktreePath}, Agent: {AgentId}", worktreePath, context.AgentId);

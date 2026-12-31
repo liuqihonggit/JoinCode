@@ -32,8 +32,8 @@ public sealed partial class WorktreeConfigMiddleware : ServiceEntity, IWorktreeC
     public async Task InvokeAsync(WorktreeCreateContext context, MiddlewareDelegate<WorktreeCreateContext> next, CancellationToken ct) {
         WorktreeContextEnricher.EnsureAllPaths(context, _fs);
         var opts = context.Options ?? new WorktreeOptions();
-        var gitRoot = context.GitRoot;
-        var worktreePath = context.WorktreePath;
+        var gitRoot = context.GitRoot.Value;
+        var worktreePath = context.WorktreePath.Value;
 
         _logger?.LogInformation("ConfigMiddleware 开始: GitRoot={GitRoot}, WorktreePath={WorktreePath}, ConfigFilesToCopy={Count}",
             gitRoot, worktreePath, opts.ConfigFilesToCopy?.Count ?? 0);

@@ -38,9 +38,9 @@ public class WorktreeCreateMiddlewareTest {
     private static WorktreeCreateContext CreateContext(AgentId agentId, string gitRoot, string branchName = "", string worktreePath = "", WorktreeOptions? options = null)
         => new() {
             AgentId = agentId,
-            GitRoot = gitRoot,
-            BranchName = branchName,
-            WorktreePath = worktreePath,
+            GitRoot = DirectoryPath.From(gitRoot),
+            BranchName = GitBranchName.From(branchName),
+            WorktreePath = DirectoryPath.From(worktreePath),
             Options = options,
         };
 
@@ -58,7 +58,7 @@ public class WorktreeCreateMiddlewareTest {
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
-        context.BranchName.Should().Be("worktree-test-agent");
+        context.BranchName.Value.Should().Be("worktree-test-agent");
         context.Failed.Should().BeFalse();
         capturedArgs.Should().NotBeEmpty();
         capturedArgs[0].Should().Contain("worktree-test-agent");
@@ -73,7 +73,7 @@ public class WorktreeCreateMiddlewareTest {
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
-        context.BranchName.Should().Be("feature-x");
+        context.BranchName.Value.Should().Be("feature-x");
         context.Failed.Should().BeFalse();
         capturedArgs.Should().NotBeEmpty();
         capturedArgs[0].Should().Contain("feature-x");
@@ -88,10 +88,10 @@ public class WorktreeCreateMiddlewareTest {
         await middleware.InvokeAsync(context, NextNoOp, default);
 
         var expectedPath = AgentWorktreeSession.GenerateWorktreePath("/repo", AgentId.From("test-agent"));
-        context.WorktreePath.Should().Be(expectedPath);
+        context.WorktreePath.Should().Be(DirectoryPath.From(expectedPath));
         context.Failed.Should().BeFalse();
         capturedArgs.Should().NotBeEmpty();
-        capturedArgs[0].Should().Contain(expectedPath);
+        capturedArgs[0].Should().Contain(DirectoryPath.From(expectedPath).Value);
     }
 
     [Fact]
@@ -102,10 +102,10 @@ public class WorktreeCreateMiddlewareTest {
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
-        context.WorktreePath.Should().Be(customPath);
+        context.WorktreePath.Should().Be(DirectoryPath.From(customPath));
         context.Failed.Should().BeFalse();
         capturedArgs.Should().NotBeEmpty();
-        capturedArgs[0].Should().Contain(customPath);
+        capturedArgs[0].Should().Contain(DirectoryPath.From(customPath).Value);
     }
 
     [Fact]
@@ -115,13 +115,13 @@ public class WorktreeCreateMiddlewareTest {
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
-        context.BranchName.Should().Be("worktree-my-agent");
+        context.BranchName.Value.Should().Be("worktree-my-agent");
         var expectedPath = AgentWorktreeSession.GenerateWorktreePath("/project", AgentId.From("my-agent"));
-        context.WorktreePath.Should().Be(expectedPath);
+        context.WorktreePath.Should().Be(DirectoryPath.From(expectedPath));
         context.Failed.Should().BeFalse();
         capturedArgs.Should().NotBeEmpty();
         capturedArgs[0].Should().Contain("worktree-my-agent");
-        capturedArgs[0].Should().Contain(expectedPath);
+        capturedArgs[0].Should().Contain(DirectoryPath.From(expectedPath).Value);
     }
 
     [Fact]
@@ -131,12 +131,12 @@ public class WorktreeCreateMiddlewareTest {
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
-        context.BranchName.Should().Be("dev-branch");
-        context.WorktreePath.Should().Be("/custom/wt");
+        context.BranchName.Value.Should().Be("dev-branch");
+        context.WorktreePath.Should().Be(DirectoryPath.From("/custom/wt"));
         context.Failed.Should().BeFalse();
         capturedArgs.Should().NotBeEmpty();
         capturedArgs[0].Should().Contain("dev-branch");
-        capturedArgs[0].Should().Contain("/custom/wt");
+        capturedArgs[0].Should().Contain(DirectoryPath.From("/custom/wt").Value);
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public class WorktreeCreateMiddlewareTest {
         await middleware.InvokeAsync(context, NextNoOp, default);
 
         // 斜杠应被展平为 +，避免 git 分支名非法
-        context.BranchName.Should().Be("worktree-user+feature");
+        context.BranchName.Value.Should().Be("worktree-user+feature");
         context.Failed.Should().BeFalse();
         capturedArgs.Should().NotBeEmpty();
         capturedArgs[0].Should().Contain("worktree-user+feature");
@@ -181,7 +181,7 @@ public class WorktreeCreateMiddlewareTest {
         await middleware.InvokeAsync(context, NextNoOp, default);
 
         // bug 修复：即使 git 命令失败，分支名也应已生成（不再是空）
-        context.BranchName.Should().Be("worktree-test-agent");
+        context.BranchName.Value.Should().Be("worktree-test-agent");
         context.Failed.Should().BeTrue();
         context.ErrorMessage.Should().Contain("创建 worktree 失败");
     }
@@ -215,7 +215,7 @@ public class WorktreeCreateMiddlewareTest {
         await middleware.InvokeAsync(context, NextNoOp, default);
 
         context.Failed.Should().BeFalse();
-        context.BranchName.Should().Be("worktree-test-agent");
+        context.BranchName.Value.Should().Be("worktree-test-agent");
         // 应执行多条 git 命令：worktree add (--no-checkout) + checkout HEAD
         capturedArgs.Should().HaveCountGreaterThanOrEqualTo(2);
         capturedArgs.Should().Contain(args => args.Contains("worktree add"));
@@ -235,7 +235,7 @@ public class WorktreeCreateMiddlewareTest {
         context.Failed.Should().BeTrue();
         context.ErrorMessage.Should().Contain("稀疏检出失败");
         // bug 修复：回滚命令中应使用生成的分支名（非空）
-        context.BranchName.Should().Be("worktree-test-agent");
+        context.BranchName.Value.Should().Be("worktree-test-agent");
         // 应包含回滚命令
         capturedArgs.Should().Contain(args => args.Contains("worktree remove"));
         capturedArgs.Should().Contain(args => args.Contains("branch -D worktree-test-agent"));
@@ -262,7 +262,7 @@ public class WorktreeCreateMiddlewareTest {
         context.Failed.Should().BeTrue();
         context.ErrorMessage.Should().Contain("checkout HEAD 失败");
         // bug 修复：回滚时分支名已生成
-        context.BranchName.Should().Be("worktree-test-agent");
+        context.BranchName.Value.Should().Be("worktree-test-agent");
         capturedArgs.Should().Contain(args => args.Contains("worktree remove"));
         capturedArgs.Should().Contain(args => args.Contains("branch -D worktree-test-agent"));
     }

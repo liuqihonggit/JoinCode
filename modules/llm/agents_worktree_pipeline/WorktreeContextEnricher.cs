@@ -12,14 +12,14 @@ public static class WorktreeContextEnricher {
     /// <param name="context">worktree 创建上下文</param>
     /// <param name="fs">文件操作服务(用于获取当前目录)</param>
     public static void EnsureGitRoot(WorktreeCreateContext context, IFileOperationService fs) {
-        if (!string.IsNullOrEmpty(context.GitRoot)) return;
+        if (!context.GitRoot.IsEmpty) return;
 
-        context.GitRoot = !string.IsNullOrEmpty(context.OriginalCwd)
+        context.GitRoot = !context.OriginalCwd.IsEmpty
             ? context.OriginalCwd
-            : fs.GetCurrentDirectory();
+            : DirectoryPath.From(fs.GetCurrentDirectory());
 
-        if (string.IsNullOrEmpty(context.OriginalCwd)) {
-            context.OriginalCwd = fs.GetCurrentDirectory();
+        if (context.OriginalCwd.IsEmpty) {
+            context.OriginalCwd = DirectoryPath.From(fs.GetCurrentDirectory());
         }
     }
 
@@ -28,10 +28,11 @@ public static class WorktreeContextEnricher {
     /// </summary>
     /// <param name="context">worktree 创建上下文</param>
     public static void EnsureWorktreePath(WorktreeCreateContext context) {
-        if (!string.IsNullOrEmpty(context.WorktreePath)) return;
-        if (string.IsNullOrEmpty(context.GitRoot)) return;
+        if (!context.WorktreePath.IsEmpty) return;
+        if (context.GitRoot.IsEmpty) return;
 
-        context.WorktreePath = AgentWorktreeSession.GenerateWorktreePath(context.GitRoot, context.AgentId);
+        context.WorktreePath = DirectoryPath.From(
+            AgentWorktreeSession.GenerateWorktreePath(context.GitRoot.Value, context.AgentId));
     }
 
     /// <summary>
@@ -39,9 +40,10 @@ public static class WorktreeContextEnricher {
     /// </summary>
     /// <param name="context">worktree 创建上下文</param>
     public static void EnsureBranchName(WorktreeCreateContext context) {
-        if (!string.IsNullOrEmpty(context.BranchName)) return;
+        if (!context.BranchName.IsEmpty) return;
 
-        context.BranchName = AgentWorktreeSession.GenerateBranchName(context.AgentId);
+        context.BranchName = GitBranchName.From(
+            AgentWorktreeSession.GenerateBranchName(context.AgentId));
     }
 
     /// <summary>

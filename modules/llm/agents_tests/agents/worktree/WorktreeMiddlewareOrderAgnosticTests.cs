@@ -94,20 +94,20 @@ public class WorktreeMiddlewareOrderAgnosticTests {
 
         var context = new WorktreeCreateContext {
             AgentId = AgentId.From("test-agent"),
-            GitRoot = "",
-            WorktreePath = "",
-            OriginalCwd = gitRoot,
+            GitRoot = DirectoryPath.Empty,
+            WorktreePath = DirectoryPath.Empty,
+            OriginalCwd = DirectoryPath.From(gitRoot),
             Options = new WorktreeOptions(),
         };
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
-        context.GitRoot.Should().NotBeEmpty("ConfigMiddleware 应通过 Enricher 自给自足填充 GitRoot");
-        context.WorktreePath.Should().NotBeEmpty("ConfigMiddleware 应通过 Enricher 自给自足填充 WorktreePath");
-        context.GitRoot.Should().Be(gitRoot);
-        context.WorktreePath.Should().Be(AgentWorktreeSession.GenerateWorktreePath(gitRoot, AgentId.From("test-agent")));
+        context.GitRoot.IsEmpty.Should().BeFalse("ConfigMiddleware 应通过 Enricher 自给自足填充 GitRoot");
+        context.WorktreePath.IsEmpty.Should().BeFalse("ConfigMiddleware 应通过 Enricher 自给自足填充 WorktreePath");
+        context.GitRoot.Value.Should().Be(DirectoryPath.From(gitRoot).Value);
+        context.WorktreePath.Should().Be(DirectoryPath.From(AgentWorktreeSession.GenerateWorktreePath(gitRoot, AgentId.From("test-agent"))));
 
-        var destSettingsFile = fs.CombinePath(context.WorktreePath, ".jcc", "settings.local.yml");
+        var destSettingsFile = fs.CombinePath(context.WorktreePath.Value, ".jcc", "settings.local.yml");
         fs.FileExists(destSettingsFile).Should().BeTrue("配置文件应已复制到 worktree 中");
     }
 
@@ -132,15 +132,15 @@ public class WorktreeMiddlewareOrderAgnosticTests {
 
         var context = new WorktreeCreateContext {
             AgentId = AgentId.From("test-agent"),
-            GitRoot = "",
-            OriginalCwd = gitRoot,
+            GitRoot = DirectoryPath.Empty,
+            OriginalCwd = DirectoryPath.From(gitRoot),
             Options = new WorktreeOptions(),
         };
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
-        context.GitRoot.Should().NotBeEmpty("RecoveryMiddleware 应通过 Enricher 自给自足填充 GitRoot");
-        context.GitRoot.Should().Be(gitRoot);
+        context.GitRoot.IsEmpty.Should().BeFalse("RecoveryMiddleware 应通过 Enricher 自给自足填充 GitRoot");
+        context.GitRoot.Value.Should().Be(DirectoryPath.From(gitRoot).Value);
     }
 
     /// <summary>
@@ -167,15 +167,15 @@ public class WorktreeMiddlewareOrderAgnosticTests {
 
         var context = new WorktreeCreateContext {
             AgentId = AgentId.From("test-agent"),
-            GitRoot = "",
-            OriginalCwd = gitRoot,
+            GitRoot = DirectoryPath.Empty,
+            OriginalCwd = DirectoryPath.From(gitRoot),
             Options = new WorktreeOptions(),
         };
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
-        context.GitRoot.Should().NotBeEmpty("GitInfoMiddleware 应通过 Enricher 自给自足填充 GitRoot");
-        context.GitRoot.Should().Be(gitRoot);
+        context.GitRoot.IsEmpty.Should().BeFalse("GitInfoMiddleware 应通过 Enricher 自给自足填充 GitRoot");
+        context.GitRoot.Value.Should().Be(DirectoryPath.From(gitRoot).Value);
         context.OriginalBranch.Should().Be("main");
     }
 
@@ -200,17 +200,17 @@ public class WorktreeMiddlewareOrderAgnosticTests {
 
         var context = new WorktreeCreateContext {
             AgentId = AgentId.From("test-agent"),
-            GitRoot = gitRoot,
-            WorktreePath = "",
-            BranchName = "",
-            OriginalCwd = gitRoot,
+            GitRoot = DirectoryPath.From(gitRoot),
+            WorktreePath = DirectoryPath.Empty,
+            BranchName = GitBranchName.Empty,
+            OriginalCwd = DirectoryPath.From(gitRoot),
             Options = new WorktreeOptions(),
         };
 
         await middleware.InvokeAsync(context, NextNoOp, default);
 
-        context.WorktreePath.Should().NotBeEmpty("SessionSaveMiddleware 应通过 Enricher 自给自足填充 WorktreePath");
-        context.BranchName.Should().NotBeEmpty("SessionSaveMiddleware 应通过 Enricher 自给自足填充 BranchName");
+        context.WorktreePath.IsEmpty.Should().BeFalse("SessionSaveMiddleware 应通过 Enricher 自给自足填充 WorktreePath");
+        context.BranchName.IsEmpty.Should().BeFalse("SessionSaveMiddleware 应通过 Enricher 自给自足填充 BranchName");
         context.Session.Should().NotBeNull();
         context.Session!.WorktreePath.Value.Should().NotBeEmpty();
     }
@@ -222,14 +222,14 @@ public class WorktreeMiddlewareOrderAgnosticTests {
         var fs = new InMemoryFileOperationService();
         var context = new WorktreeCreateContext {
             AgentId = AgentId.From("test"),
-            GitRoot = "",
-            OriginalCwd = "/custom/cwd",
+            GitRoot = DirectoryPath.Empty,
+            OriginalCwd = DirectoryPath.From("/custom/cwd"),
         };
 
         WorktreeContextEnricher.EnsureGitRoot(context, fs);
 
-        context.GitRoot.Should().Be("/custom/cwd");
-        context.OriginalCwd.Should().Be("/custom/cwd");
+        context.GitRoot.Should().Be(DirectoryPath.From("/custom/cwd"));
+        context.OriginalCwd.Should().Be(DirectoryPath.From("/custom/cwd"));
     }
 
     [Fact]
@@ -237,14 +237,14 @@ public class WorktreeMiddlewareOrderAgnosticTests {
         var fs = new InMemoryFileOperationService();
         var context = new WorktreeCreateContext {
             AgentId = AgentId.From("test"),
-            GitRoot = "",
-            OriginalCwd = "",
+            GitRoot = DirectoryPath.Empty,
+            OriginalCwd = DirectoryPath.Empty,
         };
 
         WorktreeContextEnricher.EnsureGitRoot(context, fs);
 
-        context.GitRoot.Should().NotBeEmpty();
-        context.OriginalCwd.Should().NotBeEmpty();
+        context.GitRoot.IsEmpty.Should().BeFalse();
+        context.OriginalCwd.IsEmpty.Should().BeFalse();
     }
 
     [Fact]
@@ -252,65 +252,65 @@ public class WorktreeMiddlewareOrderAgnosticTests {
         var fs = new InMemoryFileOperationService();
         var context = new WorktreeCreateContext {
             AgentId = AgentId.From("test"),
-            GitRoot = "/existing/root",
-            OriginalCwd = "/custom/cwd",
+            GitRoot = DirectoryPath.From("/existing/root"),
+            OriginalCwd = DirectoryPath.From("/custom/cwd"),
         };
 
         WorktreeContextEnricher.EnsureGitRoot(context, fs);
 
-        context.GitRoot.Should().Be("/existing/root");
+        context.GitRoot.Should().Be(DirectoryPath.From("/existing/root"));
     }
 
     [Fact]
     public void Enricher_EnsureWorktreePath_EmptyGeneratesFromGitRoot() {
         var context = new WorktreeCreateContext {
             AgentId = AgentId.From("test-agent"),
-            GitRoot = "/repo",
-            WorktreePath = "",
+            GitRoot = DirectoryPath.From("/repo"),
+            WorktreePath = DirectoryPath.Empty,
         };
 
         WorktreeContextEnricher.EnsureWorktreePath(context);
 
         var expected = AgentWorktreeSession.GenerateWorktreePath("/repo", AgentId.From("test-agent"));
-        context.WorktreePath.Should().Be(expected);
+        context.WorktreePath.Should().Be(DirectoryPath.From(expected));
     }
 
     [Fact]
     public void Enricher_EnsureWorktreePath_EmptyGitRootDoesNothing() {
         var context = new WorktreeCreateContext {
             AgentId = AgentId.From("test-agent"),
-            GitRoot = "",
-            WorktreePath = "",
+            GitRoot = DirectoryPath.Empty,
+            WorktreePath = DirectoryPath.Empty,
         };
 
         WorktreeContextEnricher.EnsureWorktreePath(context);
 
-        context.WorktreePath.Should().BeEmpty("GitRoot 为空时不应生成无效路径");
+        context.WorktreePath.IsEmpty.Should().BeTrue("GitRoot 为空时不应生成无效路径");
     }
 
     [Fact]
     public void Enricher_EnsureWorktreePath_NonEmptyDoesNotOverwrite() {
         var context = new WorktreeCreateContext {
             AgentId = AgentId.From("test-agent"),
-            GitRoot = "/repo",
-            WorktreePath = "/custom/path",
+            GitRoot = DirectoryPath.From("/repo"),
+            WorktreePath = DirectoryPath.From("/custom/path"),
         };
 
         WorktreeContextEnricher.EnsureWorktreePath(context);
 
-        context.WorktreePath.Should().Be("/custom/path");
+        context.WorktreePath.Should().Be(DirectoryPath.From("/custom/path"));
     }
 
     [Fact]
     public void Enricher_EnsureBranchName_EmptyGeneratesFromAgentId() {
         var context = new WorktreeCreateContext {
             AgentId = AgentId.From("test-agent"),
-            BranchName = "",
+            BranchName = GitBranchName.Empty,
         };
 
         WorktreeContextEnricher.EnsureBranchName(context);
 
-        context.BranchName.Should().Be("worktree-test-agent");
+        context.BranchName.Value.Should().Be("worktree-test-agent");
     }
 
     [Fact]
@@ -318,17 +318,17 @@ public class WorktreeMiddlewareOrderAgnosticTests {
         var fs = new InMemoryFileOperationService();
         var context = new WorktreeCreateContext {
             AgentId = AgentId.From("test-agent"),
-            GitRoot = "",
-            WorktreePath = "",
-            BranchName = "",
-            OriginalCwd = "/repo",
+            GitRoot = DirectoryPath.Empty,
+            WorktreePath = DirectoryPath.Empty,
+            BranchName = GitBranchName.Empty,
+            OriginalCwd = DirectoryPath.From("/repo"),
         };
 
         WorktreeContextEnricher.EnsureAllPaths(context, fs);
 
-        context.GitRoot.Should().Be("/repo");
-        context.WorktreePath.Should().Be(AgentWorktreeSession.GenerateWorktreePath("/repo", AgentId.From("test-agent")));
-        context.BranchName.Should().Be("worktree-test-agent");
+        context.GitRoot.Should().Be(DirectoryPath.From("/repo"));
+        context.WorktreePath.Should().Be(DirectoryPath.From(AgentWorktreeSession.GenerateWorktreePath("/repo", AgentId.From("test-agent"))));
+        context.BranchName.Value.Should().Be("worktree-test-agent");
     }
 
     // === 辅助方法 ===

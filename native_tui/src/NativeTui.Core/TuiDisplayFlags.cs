@@ -1,5 +1,18 @@
 namespace NativeTui.Core;
 
+/// <summary>启动 banner 样式档位（<see cref="TuiDisplayFlags.BannerStyle"/> 的取值）。</summary>
+public enum BannerLogoStyle
+{
+    /// <summary>半块像素字标「JCC」，行色沿主题渐变（默认）。</summary>
+    Wordmark,
+
+    /// <summary>旧的 clawd 图形（象限块）。</summary>
+    Classic,
+
+    /// <summary>不画 logo，信息列从最左开始。</summary>
+    Off,
+}
+
 /// <summary>
 /// TUI 显示层开关门面 — 仅服务渲染/输入宿主（鼠标追踪、hover、点击展开）。
 /// <para>
@@ -40,6 +53,25 @@ public static class TuiDisplayFlags
     /// <summary>spinner 行阶段状态提示（压缩进行中等）启用。
     /// <c>JCC_NO_STATUS_MESSAGE=1</c> 设置时禁用；事件仍被消费，只是不改 spinner 文案。默认启用。</summary>
     public static bool StatusMessageEnabled => !IsFlagSet("JCC_NO_STATUS_MESSAGE");
+
+    /// <summary>启动 banner 样式（<c>JCC_TUI_BANNER</c>）：wordmark（默认，半块字标）/ classic（旧 clawd 图形）/ off（不画 logo）。
+    /// 未设置或无法识别取默认。</summary>
+    public static BannerLogoStyle BannerStyle
+    {
+        get
+        {
+            var value = Environment.GetEnvironmentVariable("JCC_TUI_BANNER")?.Trim().ToLowerInvariant();
+            return value switch
+            {
+                "classic" => BannerLogoStyle.Classic,
+                "off" or "none" => BannerLogoStyle.Off,
+                _ => BannerLogoStyle.Wordmark,
+            };
+        }
+    }
+
+    /// <summary>字标行渐变启用。<c>JCC_NO_LOGO_GRADIENT=1</c> 设置时禁用（全行单色 ClawdBody）。默认启用。</summary>
+    public static bool LogoGradientEnabled => !IsFlagSet("JCC_NO_LOGO_GRADIENT");
 
     private static bool IsFlagSet(string envVar)
     {

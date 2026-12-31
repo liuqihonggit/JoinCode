@@ -2,7 +2,8 @@ namespace NativeTui.Tests.Snapshot;
 
 /// <summary>
 /// ReferenceScene 采集场景测试 — L2 截图校准的 C# 侧确定性数据源（80×24 固定场景）：
-/// ① 前三行为 Clawd 像素画（与 compare_reference.py 的 clawd region 提取对齐）
+/// ① 前三行为启动 banner（默认档半块字标 JCC + 信息列；与 compare_reference.py 的 banner region 提取对齐，
+///    该工具比对旧 clawd 图形时需以 JCC_TUI_BANNER=classic 采集）
 /// ② 存在以全宽 ─ 线开头的输入框边框行（与 py 的 prompt region 提取对齐）
 /// ③ 整帧字节确定（同一进程内两次调用 Ordinal 相等 — approved 快照的前提）
 /// ④ 整帧 ANSI 落 approved 快照（Verify 模式：首跑生成 received 供审核）。
@@ -10,13 +11,16 @@ namespace NativeTui.Tests.Snapshot;
 public sealed class ReferenceSceneTests
 {
     [Fact]
-    public void ComposeAnsi_FirstThreeRowsAreClawd()
+    public void ComposeAnsi_FirstThreeRowsAreBannerWordmark()
     {
         var rows = ReferenceScene.ComposeAnsi().Split('\n');
         Assert.True(rows.Length >= ReferenceScene.Height, $"总行数应 >= {ReferenceScene.Height}");
-        Assert.Contains(" ▐▛███▜▌", StripAnsi(rows[0]));
-        Assert.Contains("▝▜█████▛▘", StripAnsi(rows[1]));
-        Assert.Contains("  ▘▘ ▝▝  ", StripAnsi(rows[2]));
+        // 默认档：字标占满 3 行，信息列（bold jcc + 版本）在其右侧
+        var first = StripAnsi(rows[0]);
+        Assert.StartsWith("▀▀▀▀█ █▀▀▀█ █▀▀▀█", first);
+        Assert.Contains("jcc v", first);
+        Assert.StartsWith("    █ █     █    ", StripAnsi(rows[1]));
+        Assert.StartsWith("▀▄▄ ▀ █▄▄ ▀ █▄▄ ▀", StripAnsi(rows[2]));
     }
 
     [Fact]

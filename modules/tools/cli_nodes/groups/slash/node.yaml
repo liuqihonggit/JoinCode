@@ -2,13 +2,13 @@
 id: slash
 tier: secondary
 name: jcc-tool-slash
-summary: "斜杠命令节点 — 98 个命令，15 个分类；配置顾问模型; 查看和管理代理; 长期助手模式"
+summary: "斜杠命令节点 — 99 个命令，15 个分类；配置顾问模型; 查看和管理代理; 长期助手模式"
 category: slash
 placements: [in_process, process]
 state_scopes: [session, workspace]
 exe: jcc-tool-slash.exe
 tags: [Agent, Auth, Bridge, Code, Config, Info, Law, Model]
-tool_count: 98
+tool_count: 99
 local_tool_count: 4
 parameters: []
 tools:
@@ -163,6 +163,12 @@ tools:
     placement: process
     state_scope: workspace
     description: "显示环境变量"
+  - id: eval_builder
+    mode: host
+    placement: in_process
+    state_scope: session
+    description: "构建审查评测：在历史 PR 上对比 REVIEW.md 改动前后的 /review 结果"
+    aliases: [eval-builder]
   - id: execute
     mode: host
     placement: in_process

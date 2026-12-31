@@ -815,6 +815,18 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "PR 评论子开关（默认启用；挂在 JCC_REVIEW_STACK_COMMENT 下，关闭时 /review --comment 不往 PR 发评论）。"
+  - name: JCC_EVAL_BUILDER
+    category: "工具与外围"
+    audience: user
+    description: "审查评测构建总开关（默认关闭；开启后 /eval-builder 在历史 PR 上对比 REVIEW.md 改动前后的 /review 结果，对齐 Claude Code 2.1.347）。"
+  - name: JCC_EVAL_BUILDER_HISTORY
+    category: "工具与外围"
+    audience: user
+    description: "审查评测-历史 PR 采样子开关（默认启用；挂在 JCC_EVAL_BUILDER 下，关闭时 /eval-builder 不调用 gh 采样历史 PR）。"
+  - name: JCC_EVAL_BUILDER_BASELINE
+    category: "工具与外围"
+    audience: user
+    description: "审查评测-基线 REVIEW.md 子开关（默认启用；挂在 JCC_EVAL_BUILDER 下，关闭时 /eval-builder 不把仓库根 REVIEW.md 注入提示词）。"
   - name: JCC_TASKS_OVERVIEW_UNIFIED
     category: "工具与外围"
     audience: user

@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（94 项）
+# flags：布尔安全开关（97 项）
 schema_version: 1
 
 flags:
@@ -927,3 +927,26 @@ flags:
     group: behavior
     parent: ReviewStackComment
     description: "PR 评论子开关（默认启用；挂在 ReviewStackComment 下，开启后 /review --comment 把每条发现发到它所属分支的 PR）"
+  - key: EvalBuilder
+    env: JCC_EVAL_BUILDER
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "审查评测构建总开关（默认关闭；开启后 /eval-builder 在历史 PR 上对比 REVIEW.md 改动前后的 /review 结果，对齐 Claude Code 2.1.347）"
+  - key: EvalBuilderHistory
+    env: JCC_EVAL_BUILDER_HISTORY
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: EvalBuilder
+    description: "审查评测-历史 PR 采样子开关（默认启用；挂在 EvalBuilder 下，开启后 /eval-builder 用 gh 采样最近已合并 PR 并写入提示词）"
+  - key: EvalBuilderBaseline
+    env: JCC_EVAL_BUILDER_BASELINE
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: EvalBuilder
+    description: "审查评测-基线 REVIEW.md 子开关（默认启用；挂在 EvalBuilder 下，开启后把仓库根 REVIEW.md 正文作为基线注入提示词）"

@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 4 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment）。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 5 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -25,7 +25,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 |---|---|---|---|---|
 | 1 | 代码审查 | `/code-review` 遵循仓库根 `REVIEW.md` 与目录级 `REVIEW.md`（CC 2.1.333 / 2.1.334） | `/review` 无 REVIEW.md 概念 | 缺失 → **本次补齐** |
 | 2 | 代码审查 | `/code-review --stack`（按分支分组）+ `--comment`（CC 2.1.352） | `/review` 仅 `[pr] [--fish]` | 缺失 → **本次补齐** |
-| 3 | 代码审查 | `/eval-builder`（beta，CC 2.1.347） | 无 | 缺失 → 未做 |
+| 3 | 代码审查 | `/eval-builder`（beta，CC 2.1.347） | 无 | 缺失 → **本次补齐** |
 | 4 | 任务总览 | `/tasks` 纳入定时任务、`/loop` 唤醒、goal 与 forks，可按 x 停止（CC 2.1.329） | `/tasks` 原仅 Shell + Agent | 缺失 → **本次补齐**（goal/cron/fork 行 + `/tasks kill`） |
 | 5 | 插件 | `/plugin install <git 地址｜owner/repo｜URL>`（CC 2.1.337） | `/plugin install` 仅 `<exe-path>` | 缺失 → 未做 |
 | 6 | 插件 | `plugin validate` / `optionalDependencies` / `pluginRedirects`（CC 2.1.331~337） | 无对应 | 缺失 → 未做 |
@@ -93,6 +93,17 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 参数与生成物：`ChatCommandArg` 增加 `stack` / `comment`（98 命令 / 107 参数）、`scripts/generate_slash_cli_node.py` 重生成 `help.txt`、`resources/tools/policies/slash.yaml` 补 2 参数并由 `Generate-CliToolPolicies.py --trust-only` 同步 `policy_trust.yaml`。
 - 开关族：总开关 `ReviewStackComment`（`JCC_REVIEW_STACK_COMMENT`，默认关闭）+ 子开关 `ReviewStackChain`（`JCC_REVIEW_STACK_CHAIN`，管 `--stack`）/ `ReviewCommentPost`（`JCC_REVIEW_COMMENT_POST`，管 `--comment`），均默认启用并挂在总开关下。
 
+### 3.5 /eval-builder 审查评测构建（Claude Code 2.1.347）
+
+- 新增 `ReviewEvalBrief`（`modules/abstractions/abstractions_utils/core/misc/ReviewEvalBrief.cs`）：`Build(sampleCount, samples, baseline)` 纯函数拼评测提示词 —— 样本 PR 清单 / 当前仓库根 `REVIEW.md` 基线 / 五步执行步骤（基线轮 → 候选改动 → 候选轮 → 对比报告 → 候选写入 `.jcc/eval-builder/REVIEW.candidate.md`，不改仓库根 `REVIEW.md`）；无样本时提示模型自行 `gh pr list --state merged --limit N`。
+- 新增 `/eval-builder [--limit 5]` 命令（`modules/composition/slash/hands/code/EvalBuilderCommand.cs`，`ChatCommandCategory.Code`，MCP 可见）：
+  - `--limit` 默认 5、范围 1-20；非法取值 / 未知参数直接报用法不走模型。
+  - 总开关关时提示 `JCC_EVAL_BUILDER=1` 后重试；此时命令不走模型、不调 gh。
+  - 用 `IGitHubCommandRunner.ListPrsAsync(null, "merged", N)` 采样最近已合并 PR 写进提示词；gh 缺失 / 失败时提示并退回让模型自取样本。
+  - 读仓库根 `REVIEW.md` 作为基线正文；预建 `.jcc/eval-builder/`；流式聚合输出（空回复 / 取消 / 异常分别提示）。
+- 开关族：总开关 `EvalBuilder`（`JCC_EVAL_BUILDER`，默认关闭）+ 子开关 `EvalBuilderHistory`（`JCC_EVAL_BUILDER_HISTORY`，gh 采样）/ `EvalBuilderBaseline`（`JCC_EVAL_BUILDER_BASELINE`，基线 REVIEW.md 注入），均默认启用。
+- 生成物：`ChatCommandName` 新增 `eval-builder`（99 命令 / 108 参数）、`help.txt` / `node.yaml` 重生成、`slash.yaml` 新增 `/eval-builder`（参数 `limit`）并由 `Generate-CliToolPolicies.py --trust-only` 同步 `policy_trust.yaml`。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -104,6 +115,8 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 分支栈解析 | `ReviewStack.ResolveAsync`：first-parent 装饰收层、同提交不算层、tag/远端过滤、基线即止 | `ReviewStackTests` 8 例通过 | 已完成 |
 | /review --stack / --comment | `ReviewCommand` 两参数解析 + `BuildStackBlockAsync` / `BuildStackPrompt` / `BuildCommentBlock`；`--stack` 与 PR 号互斥 | `ReviewCommandTest` 新增 7 例通过 | 已完成 |
 | 参数与策略同步 | `ChatCommandArg` +2、`help.txt` 重生成、`slash.yaml` +2 参数、`policy_trust.yaml` 同步 | `Verify-SlashCommandPolicies.py` 通过 | 已完成 |
+| 评测提示词 | `ReviewEvalBrief.Build`：样本 / 基线 / 五步步骤 / 候选落盘位置 | `ReviewEvalBriefTests` 2 例通过 | 已完成 |
+| /eval-builder 命令 | `EvalBuilderCommand`：`--limit` 解析、gh 采样已合并 PR、基线注入、流式输出与降级 | `EvalBuilderCommandTest` 15 例 + `HelpFlagCommandTests` 通过 | 已完成 |
 | 开关族与文档 | `flags.yaml` +7（117 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +7（206 项）、`params-abstractions.yaml` +1（`ReviewInstructions.MaxFileBytes`）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
@@ -114,6 +127,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `/tasks` 总览收集 + `TryKillOverviewTaskAsync` + `TasksOverview*` 开关 | `TasksCommand`（`/tasks list`、`/tasks kill`） | 是 | 是（`featauditprobe` 三态 flags[tasks]：全关 / 总开子关 / 全开；`TasksCommandTest` 5 例通过） |
 | `MemoryIndexCap.DescribeAsync` + `MemoryIndexCapWarning` / `MemoryIndexCapPanel` 开关 | `StatusCommand`（`/status`）、`SessionInitStep`（启动告警） | 是 | 是（`featauditprobe` memcap 三态：关=`warning=(off)`；总开子关 / 全开均输出告警文本；`MemoryIndexCapTests` 5 例 + `StatusCommandTest` 18 例通过） |
 | `ReviewStack.ResolveAsync` + `ReviewStackComment` / `ReviewStackChain` / `ReviewCommentPost` 开关 | `ReviewCommand`（`/review --stack --comment`） | 是 | 是（`featauditprobe` stack 三态：关=`layers=(off)`；总开子关=`layers=(off)`；全开=`layers=main>feat-a>feat-b`；`ReviewStackTests` 8 例 + `ReviewCommandTest` 新增 7 例通过） |
+| `ReviewEvalBrief.Build` + `EvalBuilderCommand` + `EvalBuilder` / `EvalBuilderHistory` / `EvalBuilderBaseline` 开关 | `/eval-builder` 命令 | 是 | 是（`featauditprobe` evb 三态：关=`prompt=(off)`；总开子关=`promptLen=629 samples=0 baseline=none`；全开=`promptLen=608 samples=2 baseline=yes`；`EvalBuilderCommandTest` 15 例 + `ReviewEvalBriefTests` 2 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -195,6 +209,25 @@ flags[stack]: master=True chain=True comment=True
 - 单测：`dotnet test ...Composition.Tests.csproj -c Release --filter "FullyQualifiedName~ReviewCommandTest|FullyQualifiedName~ReviewStackTests|FullyQualifiedName~HelpFlagCommandTests"` → 通过 153，失败 0（含本轮 `ReviewStackTests` 8 例与 `ReviewCommandTest` 新增 7 例）。
 - 门禁：`Verify-FeatureFlagCatalog.py` → 122 开关（多级 101 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 211 项；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12823 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py` 通过；`Verify-SlashCommandPolicies.py` → 98 命令 / 107 参数一致；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（98 命令 / 35 CLI 参数 / 211 环境变量）。
 
+### 6.6 /eval-builder 验证（原样）
+
+探针 evb 段按开关状态决定是否构建评测提示词（子开关关时不传入样本 / 基线）。三态原样输出（`.xxx/feataudit/probe-evb.txt`）：
+
+```
+== [1] 全关 ==
+flags[evb]: master=False history=False baseline=False
+[evb] prompt=(off)
+== [2] 总开·子开关关 ==
+flags[evb]: master=True history=False baseline=False
+[evb] promptLen=629 samples=0 baseline=none hasCandidate=True
+== [3] 全开 ==
+flags[evb]: master=True history=True baseline=True
+[evb] promptLen=608 samples=2 baseline=yes hasCandidate=True
+```
+
+- 单测：`dotnet test ...Composition.Tests.csproj -c Release --filter "FullyQualifiedName~EvalBuilderCommandTest|FullyQualifiedName~HelpFlagCommandTests"` → 通过 133，失败 0；`dotnet test ...Brain.Other.Tests.csproj -c Release --filter "FullyQualifiedName~ReviewEvalBriefTests"` → 通过 2，失败 0。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 125 开关（多级 104 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 214 项；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12823 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py` 通过；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 214 环境变量）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -208,3 +241,5 @@ flags[stack]: master=True chain=True comment=True
 
 <!-- 🤖 Auto Decision: --stack / --comment 走提示词层（同 /review 既有 gh 指令模式），不做程序化评论投递 / 原因: /review 本就是提示词驱动的审查入口，审核工作流鱼群只读，评论只能由主代理代发；硬解析审查结论再发 gh 评论会引入脆弱解析与写副作用 / 替代方案: 解析 findings 后调 gh api 发评论 / 验证: ReviewCommandTest 新增 7 例 + 探针三态 -->
 <!-- 🤖 Auto Decision: 分支栈解析放 Abstractions.Interfaces（IGitCommandRunner 所在程序集）而非 Abstractions.Utils / 原因: Utils 不引用 Interfaces（反向是 Interfaces 引用 Utils），放 Utils 编译不过且不能加反向依赖 / 替代方案: 解析逻辑留在 Slash 命令里（探针无法直接调生产类） / 验证: 探针调 ReviewStack.ResolveAsync 得 main>feat-a>feat-b -->
+
+<!-- 🤖 Auto Decision: /eval-builder 用 gh 采样最近已合并 PR + 纯函数拼提示词，评测执行交给模型（不内建跑批框架） / 原因: 对齐 CC 的命令语义（在历史 PR 上对比 REVIEW.md 改动），jcc 的 /review 本就是提示词驱动；内建跑批要另起模型调用与结果解析，收益低风险高 / 替代方案: 代码内循环对每个 PR 调审查模型（开销与失败面大） / 验证: EvalBuilderCommandTest 15 例 + 探针 evb 三态 -->

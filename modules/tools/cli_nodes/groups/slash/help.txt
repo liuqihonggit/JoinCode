@@ -1,4 +1,4 @@
-jcc-tool-slash — 斜杠命令节点（98 个命令）
+jcc-tool-slash — 斜杠命令节点（99 个命令）
 
 用法:
   jcc-tool-slash.exe <命令名> [--参数 值 ...]
@@ -31,12 +31,13 @@ jcc-tool-slash — 斜杠命令节点（98 个命令）
   /bridge-kick                    断开指定Bridge连接
   /peers                          列出对等节点 (隐藏)
 
-[Code] (10 个)
+[Code] (11 个)
   /add-dir                        添加额外的工作目录
   /analyze                        分析代码
   /code-index                     构建或重建代码索引（符号/调用/依赖图）
   /commit                         创建 Git 提交
   /diff                           查看未提交变更与逐轮差异
+  /eval-builder                   构建审查评测：在历史 PR 上对比 REVIEW.md 改动前后的 /review 结果
   /execute                        在沙箱中编译并执行 C# 代码
   /files                          列出当前上下文中的文件
   /review                         审查 Pull Request 或代码变更
@@ -242,6 +243,10 @@ jcc-tool-slash — 斜杠命令节点（98 个命令）
   /diff — 查看未提交变更与逐轮差异
     用法: /diff [files|cached]
     --scope                    string    可选   差异范围  取值: files/cached
+
+  /eval-builder — 构建审查评测：在历史 PR 上对比 REVIEW.md 改动前后的 /review 结果
+    用法: /eval-builder [--limit 5]
+    --limit                    string    可选   抽样最近已合并 PR 的数量（默认 5，范围 1-20）
 
   /execute — 在沙箱中编译并执行 C# 代码
     用法: /execute <C# 代码>

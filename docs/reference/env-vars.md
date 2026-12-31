@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **211** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **214** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -69,6 +69,9 @@
 | `JCC_ENABLE_STREAM_WATCHDOG` | 模型与供应商 | 诊断 | 启用流式响应空闲看门狗。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
 | `JCC_ENDPOINT` | 模型与供应商 | 用户 | LLM 服务端点地址。 | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs`, `modules/cognition/hands/network/RemoteTriggerService.cs`, `modules/composition/composition_tests/commands_wave123/VendorCommandTest.cs` 等 8 处 |
 | `JCC_ENTRYPOINT` | 桥接与传输 | 内部 | 桥接会话入口类型标识。 | `modules/services/bridge/core/runtime/ConcurrentSession.cs` |
+| `JCC_EVAL_BUILDER` | 工具与外围 | 用户 | 审查评测构建总开关（默认关闭；开启后 /eval-builder 在历史 PR 上对比 REVIEW.md 改动前后的 /review 结果，对齐 Claude Code 2.1.347）。 | `modules/composition/composition_tests/review/EvalBuilderCommandTest.cs` |
+| `JCC_EVAL_BUILDER_BASELINE` | 工具与外围 | 用户 | 审查评测-基线 REVIEW.md 子开关（默认启用；挂在 JCC_EVAL_BUILDER 下，关闭时 /eval-builder 不把仓库根 REVIEW.md 注入提示词）。 | `modules/composition/composition_tests/review/EvalBuilderCommandTest.cs` |
+| `JCC_EVAL_BUILDER_HISTORY` | 工具与外围 | 用户 | 审查评测-历史 PR 采样子开关（默认启用；挂在 JCC_EVAL_BUILDER 下，关闭时 /eval-builder 不调用 gh 采样历史 PR）。 | `modules/composition/composition_tests/review/EvalBuilderCommandTest.cs` |
 | `JCC_EXEC_PATH` | 桥接与传输 | 用户 | 桥接命令使用的 JCC 可执行文件路径。 | `modules/composition/slash/transport/BridgeMainCommand.cs` |
 | `JCC_EXPERIENCE_ADOPT` | 运行时与会话 | 内部 | 启动期采纳的经验 cue（经验库实验）。 | `modules/composition/composition/improvement/ImprovementStore.cs` |
 | `JCC_FAULT_AT` | 测试与故障注入 | 测试 | 故障注入点名称（测试专用）。 | `modules/abstractions/abstractions_primitives_attributes/src/parts/FaultInjection.cs` |

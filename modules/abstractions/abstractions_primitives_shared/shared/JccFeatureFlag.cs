@@ -377,4 +377,13 @@ public enum JccFeatureFlag {
 
     /// <summary>PR 评论子开关（<c>JCC_REVIEW_COMMENT_POST</c>，默认启用；挂在 ReviewStackComment 下，关闭时 --comment 不生效）。</summary>
     ReviewCommentPost,
+
+    /// <summary>审查评测构建总开关（<c>JCC_EVAL_BUILDER</c>，默认关闭；开启后 /eval-builder 在历史 PR 上对比 REVIEW.md 改动前后的审查结果，对齐 Claude Code 2.1.347）。</summary>
+    EvalBuilder,
+
+    /// <summary>审查评测-历史 PR 采样子开关（<c>JCC_EVAL_BUILDER_HISTORY</c>，默认启用；挂在 EvalBuilder 下，关闭时不调用 gh 采样历史 PR）。</summary>
+    EvalBuilderHistory,
+
+    /// <summary>审查评测-基线 REVIEW.md 子开关（<c>JCC_EVAL_BUILDER_BASELINE</c>，默认启用；挂在 EvalBuilder 下，关闭时不把仓库根 REVIEW.md 注入提示词）。</summary>
+    EvalBuilderBaseline,
 }

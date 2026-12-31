@@ -158,6 +158,11 @@ tools:
     parameters:
       fish:
         effect: allow
+  "/eval-builder":
+    effect: ask
+    parameters:
+      limit:
+        effect: allow
   "/worktree":
     effect: ask
     parameters:

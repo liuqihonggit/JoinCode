@@ -10,7 +10,7 @@ public sealed class BridgeExtensionHandlersTests {
     private const string TestJwtSecret = "test-secret-key-for-bridge-jwt-at-least-32-chars";
 
     private static BridgeJwtService CreateJwtService() =>
-        new(new BridgeConfig { JwtSecretKey = TestJwtSecret }, NullLogger.Instance);
+        new(new BridgeConfig { JwtSecretKey = SecretString.From(TestJwtSecret) }, NullLogger.Instance);
 
     private static ControlRequest CreateRequest(Dictionary<string, JsonElement> parameters = null!) =>
         new() {
@@ -218,7 +218,7 @@ public sealed class BridgeExtensionHandlersTests {
 
     [Fact]
     public async Task SecretHandler_ValidateCorrectValue_ReturnsTrue() {
-        var config = new BridgeConfig { EncryptionKeyBase64 = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) };
+        var config = new BridgeConfig { EncryptionKeyBase64 = SecretString.From(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))) };
         await using var store = new WorkSecretStore(config, NullLogger<WorkSecretStore>.Instance);
         var entry = await store.CreateAsync("api-key", "secret-value").ConfigureAwait(true);
 
@@ -250,7 +250,7 @@ public sealed class BridgeExtensionHandlersTests {
 
     [Fact]
     public async Task SecretHandler_Rotate_ReturnsNewSecretId() {
-        var config = new BridgeConfig { EncryptionKeyBase64 = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) };
+        var config = new BridgeConfig { EncryptionKeyBase64 = SecretString.From(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))) };
         await using var store = new WorkSecretStore(config, NullLogger<WorkSecretStore>.Instance);
         var entry = await store.CreateAsync("api-key", "old-value").ConfigureAwait(true);
 

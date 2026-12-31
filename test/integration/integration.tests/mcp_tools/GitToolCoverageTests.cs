@@ -35,7 +35,7 @@ public sealed class GitToolCoverageTests {
                 ["args"] = JsonDocument.Parse("\"{}\"").RootElement.Clone(),
             };
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            var result = await gateway.ExecuteAsync("exec", args, cts.Token).ConfigureAwait(true);
+            var result = await gateway.ExecuteAsync(ToolName.Parse("exec"), args, cts.Token).ConfigureAwait(true);
             var text = result.Content.FirstOrDefault()?.Text ?? "";
             if (!result.IsError) {
                 failures.Add($"{toolName}: exec 应拒绝 process 工具，实际未报错: {text}");

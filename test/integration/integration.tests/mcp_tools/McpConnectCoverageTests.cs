@@ -19,7 +19,7 @@ public sealed class McpConnectCoverageTests {
         };
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 
-        var result = await gateway.ExecuteAsync("mcp_connect", args, cts.Token).ConfigureAwait(true);
+        var result = await gateway.ExecuteAsync(ToolName.Parse("mcp_connect"), args, cts.Token).ConfigureAwait(true);
 
         if (result is null) throw new InvalidOperationException("mcp_connect 不应返回 null");
         result.IsError.Should().BeFalse(

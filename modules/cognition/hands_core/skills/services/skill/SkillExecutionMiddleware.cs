@@ -98,8 +98,9 @@ public sealed partial class SkillExecutionMiddleware : ServiceEntity, ISkillMidd
         }
 
         var arguments = BuildToolArguments(step, variables);
+        var toolName = ToolName.From(step.Tool);
 
-        var result = await _toolExecutionGateway.ExecuteAsync(step.Tool, arguments, context.CancellationToken).ConfigureAwait(false);
+        var result = await _toolExecutionGateway.ExecuteAsync(toolName, arguments, context.CancellationToken).ConfigureAwait(false);
 
         if (result.IsError) {
             var errorContent = result.GetFirstText() ?? L.T(StringKey.SkillServiceUnknownError);

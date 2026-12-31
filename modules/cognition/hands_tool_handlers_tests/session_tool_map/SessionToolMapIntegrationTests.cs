@@ -31,7 +31,7 @@ public sealed class SessionToolMapIntegrationTests {
             process.HasExited.Should().BeFalse("进程应仍在运行");
 
             var info = new ToolLifecycleInfo(
-                ToolName: $"bash:{command}",
+                ToolName: ToolName.Parse($"bash:{command}"),
                 ProcessId: process.Id,
                 StartTime: DateTime.UtcNow,
                 TimeoutDuration: TimeSpan.FromMinutes(10),
@@ -68,7 +68,7 @@ public sealed class SessionToolMapIntegrationTests {
                 var (process, command) = StartLongRunningProcess();
                 processes.Add(process);
                 map.Register(new ToolLifecycleInfo(
-                    ToolName: $"bash:{command}-{i}",
+                    ToolName: ToolName.Parse($"bash:{command}-{i}"),
                     ProcessId: process.Id,
                     StartTime: DateTime.UtcNow,
                     TimeoutDuration: TimeSpan.FromMinutes(10),
@@ -106,7 +106,7 @@ public sealed class SessionToolMapIntegrationTests {
 
         try {
             map.Register(new ToolLifecycleInfo(
-                ToolName: $"bash:{commandA}-a",
+                ToolName: ToolName.Parse($"bash:{commandA}-a"),
                 ProcessId: processA.Id,
                 StartTime: DateTime.UtcNow,
                 TimeoutDuration: TimeSpan.FromMinutes(10),
@@ -115,7 +115,7 @@ public sealed class SessionToolMapIntegrationTests {
                 AgentId: AgentId.From("agent-a")));
 
             map.Register(new ToolLifecycleInfo(
-                ToolName: $"bash:{commandB}-b",
+                ToolName: ToolName.Parse($"bash:{commandB}-b"),
                 ProcessId: processB.Id,
                 StartTime: DateTime.UtcNow,
                 TimeoutDuration: TimeSpan.FromMinutes(10),
@@ -151,7 +151,7 @@ public sealed class SessionToolMapIntegrationTests {
 
         try {
             ((SessionToolMap)killer).Register(new ToolLifecycleInfo(
-                ToolName: $"bash:{command}",
+                ToolName: ToolName.Parse($"bash:{command}"),
                 ProcessId: process.Id,
                 StartTime: DateTime.UtcNow,
                 TimeoutDuration: TimeSpan.FromMinutes(10),

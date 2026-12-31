@@ -51,7 +51,7 @@ public class SkillExecutorToolTests {
 
         _toolExecutionGatewayMock
             .Setup(x => x.ExecuteAsync(
-                "TestTool",
+                ToolName.Parse("TestTool"),
                 It.IsAny<Dictionary<string, JsonElement>>(),
                 It.IsAny<CancellationToken>(),
                 It.IsAny<ToolProgressCallback?>()))
@@ -63,7 +63,7 @@ public class SkillExecutorToolTests {
         result.Output.Should().Contain("Tool executed successfully");
         _toolExecutionGatewayMock.Verify(
             x => x.ExecuteAsync(
-                "TestTool",
+                ToolName.Parse("TestTool"),
                 It.IsAny<Dictionary<string, JsonElement>>(),
                 It.IsAny<CancellationToken>(),
                 It.IsAny<ToolProgressCallback?>()),
@@ -93,11 +93,11 @@ public class SkillExecutorToolTests {
         Dictionary<string, JsonElement>? capturedArgs = null;
         _toolExecutionGatewayMock
             .Setup(x => x.ExecuteAsync(
-                It.IsAny<string>(),
+                It.IsAny<ToolName>(),
                 It.IsAny<Dictionary<string, JsonElement>>(),
                 It.IsAny<CancellationToken>(),
                 It.IsAny<ToolProgressCallback?>()))
-            .Callback<string, Dictionary<string, JsonElement>, CancellationToken, ToolProgressCallback?>((_, args, _, _) => {
+            .Callback<ToolName, Dictionary<string, JsonElement>, CancellationToken, ToolProgressCallback?>((_, args, _, _) => {
                 capturedArgs = args;
             })
             .ReturnsAsync(new ToolResult {
@@ -134,7 +134,7 @@ public class SkillExecutorToolTests {
 
         _toolExecutionGatewayMock
             .Setup(x => x.ExecuteAsync(
-                It.IsAny<string>(),
+                It.IsAny<ToolName>(),
                 It.IsAny<Dictionary<string, JsonElement>>(),
                 It.IsAny<CancellationToken>(),
                 It.IsAny<ToolProgressCallback?>()))
@@ -183,11 +183,11 @@ public class SkillExecutorToolTests {
         Dictionary<string, JsonElement>? capturedArgs = null;
         _toolExecutionGatewayMock
             .Setup(x => x.ExecuteAsync(
-                It.IsAny<string>(),
+                It.IsAny<ToolName>(),
                 It.IsAny<Dictionary<string, JsonElement>>(),
                 It.IsAny<CancellationToken>(),
                 It.IsAny<ToolProgressCallback?>()))
-            .Callback<string, Dictionary<string, JsonElement>, CancellationToken, ToolProgressCallback?>((_, args, _, _) => {
+            .Callback<ToolName, Dictionary<string, JsonElement>, CancellationToken, ToolProgressCallback?>((_, args, _, _) => {
                 capturedArgs = args;
             })
             .ReturnsAsync(new ToolResult {
@@ -233,7 +233,7 @@ public class SkillExecutorToolTests {
 
         _toolExecutionGatewayMock
             .Setup(x => x.ExecuteAsync(
-                It.IsAny<string>(),
+                It.IsAny<ToolName>(),
                 It.IsAny<Dictionary<string, JsonElement>>(),
                 It.IsAny<CancellationToken>(),
                 It.IsAny<ToolProgressCallback?>()))
@@ -277,7 +277,7 @@ public class SkillExecutorToolTests {
 
         _toolExecutionGatewayMock
             .Setup(x => x.ExecuteAsync(
-                It.IsAny<string>(),
+                It.IsAny<ToolName>(),
                 It.IsAny<Dictionary<string, JsonElement>>(),
                 It.IsAny<CancellationToken>(),
                 It.IsAny<ToolProgressCallback?>()))

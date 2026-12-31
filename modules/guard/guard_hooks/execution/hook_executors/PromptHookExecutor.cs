@@ -82,7 +82,7 @@ public sealed partial class PromptHookExecutor : HookExecutorBase<PromptHook> {
         return $"""
             You are a security validator for tool calls. 
             Event: {input.Event}
-            Tool: {input.ToolName ?? "N/A"}
+            Tool: {input.ToolName?.Value ?? "N/A"}
             
             Analyze the tool call and respond with a JSON object:
             - "decision": "allow" | "block" | "ask"
@@ -119,7 +119,7 @@ public sealed partial class PromptHookExecutor : HookExecutorBase<PromptHook> {
             return decision switch {
                 PermissionBehavior.Block => HookResult.Blocking(
                     error: reason ?? "Blocked by LLM validation",
-                    command: input.ToolName ?? "unknown",
+                    command: input.ToolName?.Value ?? "unknown",
                     message: reason),
 
                 PermissionBehavior.Ask => new HookResult {

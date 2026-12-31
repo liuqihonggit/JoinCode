@@ -253,7 +253,7 @@ public sealed class McpInitModule : IAppModule {
 
             var handler = new SyntheticOutputToolHandler(validator, options.JsonSchema);
             await toolRegistry.RegisterToolAsync(
-                SystemToolNameEnumConstants.SyntheticOutput,
+                ToolName.Parse(SystemToolNameEnumConstants.SyntheticOutput),
                 "Provide structured output conforming to the registered JSON Schema",
                 BuildSyntheticOutputSchema(options.JsonSchema),
                 async (toolName, args, innerCt, onProgress) => await handler.ProvideStructuredOutputAsync(

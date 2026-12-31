@@ -250,8 +250,8 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
         var lost = reaped
             .Select(info => new BackgroundLostHandle(
                 $"PID {info.ProcessId}",
-                string.IsNullOrWhiteSpace(info.Subject) ? info.ToolName : info.Subject,
-                string.IsNullOrWhiteSpace(info.Command) ? info.ToolName : info.Command))
+                string.IsNullOrWhiteSpace(info.Subject) ? info.ToolName.Value : info.Subject,
+                string.IsNullOrWhiteSpace(info.Command) ? info.ToolName.Value : info.Command))
             .ToList();
         return new BackgroundPerceptionSnapshot(running, lost);
     }
@@ -295,8 +295,8 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
             if (info.BackgroundTaskId is { IsEmpty: false } taskId && shellTaskIds.Contains(taskId.Value)) continue;
             if (JccFeatureFlags.BuildSingleEntryEnabled && BuildCommandDetector.IsBuildCommand(info.Command)) continue;
             entries.Add(new DigestEntry(KeyOrFallback(info.WaitKey, $"process:{info.ProcessId}"),
-                string.IsNullOrWhiteSpace(info.Subject) ? WaitTarget.TruncateTail(info.ToolName) : info.Subject,
-                $"PID {info.ProcessId}", info.ToolName, info.ProcessId.ToString(), "活跃",
+                string.IsNullOrWhiteSpace(info.Subject) ? WaitTarget.TruncateTail(info.ToolName.Value) : info.Subject,
+                $"PID {info.ProcessId}", info.ToolName.Value, info.ProcessId.ToString(), "活跃",
                 _toolMap.ActiveElapsed(info), ToOffset(info.StartTime), seq++) {
                 Category = ToolTaskBudgetLedger.CategoryProcess,
                 Budget = budget,
@@ -464,7 +464,7 @@ public sealed partial class BackgroundStatusDigestProvider : IBackgroundStatusDi
             var key = $"{info.ProcessId}:{info.StartTime.ToUniversalTime().Ticks}";
             seen.Add(key);
             var active = _toolMap.ActiveElapsed(info);
-            var subject = string.IsNullOrWhiteSpace(info.Subject) ? info.ToolName : info.Subject;
+            var subject = string.IsNullOrWhiteSpace(info.Subject) ? info.ToolName.Value : info.Subject;
             _processObservations.AddOrUpdate(
                 key,
                 new ProcessBudgetObservation(subject, active, info.StartTime),

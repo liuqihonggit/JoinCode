@@ -367,7 +367,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         acc.TotalInputTokens += iterationResult.InputTokens;
         acc.TotalOutputTokens += iterationResult.OutputTokens;
         if (iterationResult.Usage is { } iterUsage) acc.AddUsage(iterUsage);
-        context.ToolName = iterationResult.ToolCall?.ToolName;
+        context.ToolName = iterationResult.ToolCall?.ToolName.Value;
         context.HasToolCall = iterationResult.ToolCall is not null;
     }
 
@@ -483,12 +483,12 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         while (batchStart < scheduledToolCalls.Count && !stopProcessing) {
             var batchEnd = await DetermineBatchEndAsync(scheduledToolCalls, batchStart, concurrencyClassifier, cancellationToken).ConfigureAwait(false);
             if (batchEnd - batchStart > 1) {
-                Diag.WriteLine($"[TOOL-PARALLEL] batch={batchEnd - batchStart} tools={string.Join(',', scheduledToolCalls.Skip(batchStart).Take(batchEnd - batchStart).Select(x => x.Call.ToolName))}");
+                Diag.WriteLine($"[TOOL-PARALLEL] batch={batchEnd - batchStart} tools={string.Join(',', scheduledToolCalls.Skip(batchStart).Take(batchEnd - batchStart).Select(x => x.Call.ToolName.Value))}");
             }
             var firstCallNumber = context.TotalToolCalls + 1;
             PublishToolCallStarts(context, scheduledToolCalls, batchStart, batchEnd, firstCallNumber);
             for (var i = batchStart; i < batchEnd; i++)
-                perception?.ObserveToolCallStarted(scheduledToolCalls[i].Call.ToolName);
+                perception?.ObserveToolCallStarted(scheduledToolCalls[i].Call.ToolName.Value);
             context.TotalToolCalls = firstCallNumber + (batchEnd - batchStart) - 1;
             // 批次内先全部启动，再按原调用顺序逐条 await — 并行收益 + 历史/事件顺序与串行一致
             var batchTasks = new Task<ToolResult?>[batchEnd - batchStart];
@@ -503,7 +503,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
                     WriteAbortedToolResults(context, iterationResult.ToolCalls, scheduled.OriginalIndex, iterationResult.Content);
                     throw new OperationCanceledException(cancellationToken);
                 }
-                perception?.ObserveToolCallCompleted(scheduled.Call.ToolName, !toolResult.IsError);
+                perception?.ObserveToolCallCompleted(scheduled.Call.ToolName.Value, !toolResult.IsError);
                 var outcome = await ProcessToolResultAsync(context, cancellationToken, loopState, scheduled.Call,
                     toolResult, firstCallNumber + i, iterationResult.Content, acc, roundGateSession).ConfigureAwait(false);
                 if (outcome == ToolResultOutcome.Failed) return ToolIterationOutcome.ReturnImmediately;
@@ -535,11 +535,11 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         for (var i = batchStart; i < batchEnd; i++) {
             var toolCall = scheduledToolCalls[i].Call;
             var callNumber = firstCallNumber + (i - batchStart);
-            context.ToolName = toolCall.ToolName;
+            context.ToolName = toolCall.ToolName.Value;
             context.HasToolCall = true;
             context.PublishOutput(new QueryStreamChunk {
                 Type = AgentStreamChunkType.ToolCallStart,
-                ToolName = toolCall.ToolName,
+                ToolName = toolCall.ToolName.Value,
                 ToolCallId = toolCall.ToolCallId,
                 ToolArguments = toolCall.RawArguments,
                 ToolCallNumber = callNumber
@@ -554,18 +554,18 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         // TASK102/TASK132 轮次闸门：记录选择 → 更新状态机 → 把推荐与熔断提示并入工具结果；先观测审核工作流（派审/写/回抛）
         if (!toolResult.IsError && roundGateSession.Workflow is not null)
             toolResult = await ObserveReviewToolResultAsync(context, toolCall, toolResult, roundGateSession, cancellationToken).ConfigureAwait(false);
-        if (!toolResult.IsError && RoundGatePolicy.TryReadInvocation(toolCall.ToolName, toolCall.Arguments, toolCall.RawArguments, out var gateInvocation)) {
+        if (!toolResult.IsError && RoundGatePolicy.TryReadInvocation(toolCall.ToolName.Value, toolCall.Arguments, toolCall.RawArguments, out var gateInvocation)) {
             var gateStep = roundGateSession.Record(gateInvocation);
             toolResult = AppendRoundGateAdvisory(toolResult, gateStep);
             _logger?.LogInformation("[RoundGate] choice={Choice} recommended={Recommended} appeal={IsAppeal} fuse={Fuse}",
                 gateStep.Choice.ToValue(), gateStep.Recommendation.Choice.ToValue(),
                 gateStep.IsAppeal, gateStep.Fuse?.ForcedChoice.ToValue() ?? "-");
         }
-        context.PublishOutput(QueryChunkFactory.BuildToolCallEndChunk(toolCall.ToolName, toolCall.ToolCallId, toolResult, callNumber));
+        context.PublishOutput(QueryChunkFactory.BuildToolCallEndChunk(toolCall.ToolName.Value, toolCall.ToolCallId, toolResult, callNumber));
         await AddToolResultToHistory(context, toolCall, toolResult, assistantContent).ConfigureAwait(false);
         // TASK071-C6 — 结构化输出捕获 + 合成工具调用计数 + 重试上限
         if (toolResult.StructuredOutput is { } structuredOutput) context.StructuredOutputFromTool = structuredOutput;
-        if (toolCall.ToolName == SystemToolNameEnumConstants.SyntheticOutput) {
+        if (toolCall.ToolName == ToolName.Parse(SystemToolNameEnumConstants.SyntheticOutput)) {
             context.StructuredOutputCallCount++;
             if (context.StructuredOutputCallCount >= context.MaxStructuredOutputRetries) {
                 _logger?.LogWarning("[QueryEngine] StructuredOutput 合成工具调用次数超限: {Count}/{Max}",

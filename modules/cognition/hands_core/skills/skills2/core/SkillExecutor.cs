@@ -146,12 +146,13 @@ public sealed partial class SkillExecutor {
         }
 
         var toolName = step.Tool;
+        var parsedToolName = ToolName.From(toolName);
         _logger?.LogInformation("[SkillExecutor] 调用工具: {Tool}", toolName);
 
         try {
             var arguments = ParseToolArguments(step);
 
-            var result = await _toolExecutionGateway.ExecuteAsync(toolName, arguments, cancellationToken).ConfigureAwait(false);
+            var result = await _toolExecutionGateway.ExecuteAsync(parsedToolName, arguments, cancellationToken).ConfigureAwait(false);
 
             if (result.IsError) {
                 var errorContent = ExtractTextFromResult(result);

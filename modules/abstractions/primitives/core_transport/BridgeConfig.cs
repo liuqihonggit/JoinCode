@@ -49,17 +49,17 @@ public class BridgeConfig {
     /// <summary>获取或设置最大重连次数。</summary>
     public int MaxReconnectAttempts { get; set; } = WorkflowConstants.Retry.MaxReconnectAttempts;
 
-    /// <summary>JWT 签名密钥，为空时自动生成</summary>
-    public string JwtSecretKey { get; set; } = string.Empty;
+    /// <summary>JWT 签名密钥（敏感凭据），为空时自动生成；禁止写入日志、异常消息或用户可见文本，明文取值须通过 <see cref="SecretString.Reveal"/>。</summary>
+    public SecretString JwtSecretKey { get; set; } = SecretString.Empty;
 
     /// <summary>JWT Token 过期时间（秒）</summary>
     public int JwtExpirationSeconds { get; set; } = 3600;
 
-    /// <summary>AES-256 加密密钥（Base64 编码），为空时自动生成</summary>
-    public string EncryptionKeyBase64 { get; set; } = string.Empty;
+    /// <summary>AES-256 加密密钥（Base64 编码，敏感凭据），为空时自动生成；禁止写入日志、异常消息或用户可见文本，明文取值须通过 <see cref="SecretString.Reveal"/>。</summary>
+    public SecretString EncryptionKeyBase64 { get; set; } = SecretString.Empty;
 
-    /// <summary>远程 API 密钥</summary>
-    public string ApiKey { get; set; } = string.Empty;
+    /// <summary>远程 API 密钥（敏感凭据）；禁止写入日志、异常消息或用户可见文本，明文取值须通过 <see cref="SecretString.Reveal"/>。</summary>
+    public SecretString ApiKey { get; set; } = SecretString.Empty;
 
     /// <summary>远程 API 超时时间（秒）</summary>
     public int ApiTimeoutSeconds { get; set; } = 30;

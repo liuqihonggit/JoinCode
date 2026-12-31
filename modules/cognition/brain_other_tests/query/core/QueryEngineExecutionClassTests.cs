@@ -180,8 +180,8 @@ public sealed class QueryEngineExecutionClassTests {
         using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((ToolName _, Dictionary<string, JsonElement>? args, CancellationToken ct, ToolProgressCallback? _) =>
                 FakeToolTaskHost.BlockingExecution(ct));
 
         await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
@@ -205,8 +205,8 @@ public sealed class QueryEngineExecutionClassTests {
         using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((ToolName _, Dictionary<string, JsonElement>? args, CancellationToken ct, ToolProgressCallback? _) =>
                 FakeToolTaskHost.BlockingExecution(ct));
 
         using var scope = new SubAgentContext {
@@ -233,7 +233,7 @@ public sealed class QueryEngineExecutionClassTests {
         var host = new SynchronousToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(new ToolResult {
                 Content = [new ToolContent { Type = ToolContentType.Text, Text = "already-done" }]
             });
@@ -252,8 +252,8 @@ public sealed class QueryEngineExecutionClassTests {
         using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((ToolName _, Dictionary<string, JsonElement>? args, CancellationToken ct, ToolProgressCallback? _) =>
                 FakeToolTaskHost.BlockingExecution(ct));
 
         await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("slow_bounded")), registry,
@@ -271,7 +271,7 @@ public sealed class QueryEngineExecutionClassTests {
         using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "should-not-run" }] });
         var permissions = new Mock<IToolPermissionManager>();
         permissions.Setup(p => p.CheckPermissionAsync(It.IsAny<PermissionRequest>(), It.IsAny<CancellationToken>()))
@@ -292,7 +292,7 @@ public sealed class QueryEngineExecutionClassTests {
         using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "ask-ok" }] });
         var permissions = new Mock<IToolPermissionManager>();
         permissions.Setup(p => p.CheckPermissionAsync(It.IsAny<PermissionRequest>(), It.IsAny<CancellationToken>()))
@@ -313,8 +313,8 @@ public sealed class QueryEngineExecutionClassTests {
         using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((ToolName _, Dictionary<string, JsonElement>? args, CancellationToken ct, ToolProgressCallback? _) =>
                 FakeToolTaskHost.BlockingExecution(ct));
         var permissions = new Mock<IToolPermissionManager>();
         permissions.Setup(p => p.CheckPermissionAsync(It.IsAny<PermissionRequest>(), It.IsAny<CancellationToken>()))
@@ -337,8 +337,8 @@ public sealed class QueryEngineExecutionClassTests {
         var gate = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns(async (string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) => {
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns(async (ToolName _, Dictionary<string, JsonElement>? args, CancellationToken ct, ToolProgressCallback? _) => {
                 started.TrySetResult(true);
                 await gate.Task.WaitAsync(ct);
                 return new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "built" }] };
@@ -371,7 +371,7 @@ public sealed class QueryEngineExecutionClassTests {
         using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "ok" }] });
 
         var systemBefore = UsageOf("system");
@@ -402,7 +402,7 @@ public sealed class QueryEngineExecutionClassTests {
     public async Task BoundedWithoutHost_DoesNotEnterGroupDenominator() {
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(new ToolResult());
         var before = UsageOf("shell");
 
@@ -419,8 +419,8 @@ public sealed class QueryEngineExecutionClassTests {
         using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((ToolName _, Dictionary<string, JsonElement>? args, CancellationToken ct, ToolProgressCallback? _) =>
                 FakeToolTaskHost.BlockingExecution(ct));
 
         var before = UsageOf("shell");
@@ -443,7 +443,7 @@ public sealed class QueryEngineExecutionClassTests {
     public async Task SyncTool_ReturnsCompletedInForeground() {        using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "read ok" }] });
 
         await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("quick_sync")), registry,
@@ -461,7 +461,7 @@ public sealed class QueryEngineExecutionClassTests {
         using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "done inline" }] });
 
         await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
@@ -480,8 +480,8 @@ public sealed class QueryEngineExecutionClassTests {
         using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((ToolName _, Dictionary<string, JsonElement>? args, CancellationToken ct, ToolProgressCallback? _) =>
                 FakeToolTaskHost.BlockingExecution(ct));
 
         await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
@@ -498,7 +498,7 @@ public sealed class QueryEngineExecutionClassTests {
     public async Task BackendTool_WithoutHost_FallsBackToForegroundWait() {
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "legacy" }] });
 
         await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
@@ -517,8 +517,8 @@ public sealed class QueryEngineExecutionClassTests {
         var gate = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) => gate.Task.WaitAsync(ct));
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((ToolName _, Dictionary<string, JsonElement>? args, CancellationToken ct, ToolProgressCallback? _) => gate.Task.WaitAsync(ct));
 
         await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
             new PolicyProvider(CustomPolicy(), fakeHost, waker));
@@ -556,8 +556,8 @@ public sealed class QueryEngineExecutionClassTests {
         var gate = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) => gate.Task.WaitAsync(ct));
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((ToolName _, Dictionary<string, JsonElement>? args, CancellationToken ct, ToolProgressCallback? _) => gate.Task.WaitAsync(ct));
 
         var completedBefore = BackgroundEventMetrics.Snapshot().ToolTaskCompleted;
 
@@ -592,8 +592,8 @@ public sealed class QueryEngineExecutionClassTests {
         var gate = new TaskCompletionSource<ToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) => gate.Task.WaitAsync(ct));
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((ToolName _, Dictionary<string, JsonElement>? args, CancellationToken ct, ToolProgressCallback? _) => gate.Task.WaitAsync(ct));
 
         await using var engine = CreateEngine(new ToolThenDoneQueryService(SingleToolCall("long_backend")), registry,
             new PolicyProvider(CustomPolicy(), fakeHost, waker, queue));
@@ -628,9 +628,9 @@ public sealed class QueryEngineExecutionClassTests {
         using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns((string name, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
-                name == "ledger_backend"
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((ToolName name, Dictionary<string, JsonElement>? args, CancellationToken ct, ToolProgressCallback? _) =>
+                name.Value == "ledger_backend"
                     ? FakeToolTaskHost.BlockingExecution(ct)
                     : Task.FromResult(new ToolResult { Content = [new ToolContent { Type = ToolContentType.Text, Text = "ok" }] }));
 
@@ -653,8 +653,8 @@ public sealed class QueryEngineExecutionClassTests {
         var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) => {
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((ToolName _, Dictionary<string, JsonElement>? args, CancellationToken ct, ToolProgressCallback? _) => {
                 started.TrySetResult(true);
                 return WaitForCancellationAsync(ct, cancelled);
             });
@@ -678,8 +678,8 @@ public sealed class QueryEngineExecutionClassTests {
         using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns((string _, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) =>
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((ToolName _, Dictionary<string, JsonElement>? args, CancellationToken ct, ToolProgressCallback? _) =>
                 FakeToolTaskHost.BlockingExecution(ct));
         var options = new QueryOptions { SessionId = SessionId.From("session-dup") };
         var provider = new PolicyProvider(CustomPolicy(), fakeHost);
@@ -717,8 +717,8 @@ public sealed class QueryEngineExecutionClassTests {
         Dictionary<string, JsonElement>? capturedArgs = null;
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns((string _, Dictionary<string, JsonElement> args, CancellationToken ct, ToolProgressCallback? _) => {
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns((ToolName _, Dictionary<string, JsonElement> args, CancellationToken ct, ToolProgressCallback? _) => {
                 capturedArgs = args;
                 return FakeToolTaskHost.BlockingExecution(ct);
             });
@@ -758,7 +758,7 @@ public sealed class QueryEngineExecutionClassTests {
         Assert.Contains("_retry", result.GetFirstText(), StringComparison.Ordinal);
         Assert.Equal(0, fakeHost.StartCount);
         registry.Verify(r => r.ExecuteToolAsync(
-            It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never);
+            It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never);
     }
 
     /// <summary>未知工具是确定性校验失败 — 全后台模式下也不得进入托管任务，否则冷启动超过 50ms 捕获窗口会被误报为 Pending。</summary>
@@ -766,11 +766,11 @@ public sealed class QueryEngineExecutionClassTests {
     public async Task UnknownTool_AllBackground_FailsBeforeEnteringHostedTask() {
         using var fakeHost = new FakeToolTaskHost();
         var registry = new Mock<IToolRegistry>();
-        registry.Setup(r => r.GetToolAsync("missing_tool", It.IsAny<CancellationToken>()))
+        registry.Setup(r => r.GetToolAsync(ToolName.Parse("missing_tool"), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IToolHandler?)null);
         var gateway = new Mock<IToolExecutionGateway>();
         gateway.Setup(g => g.ExecuteAsync(
-                "missing_tool", It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+                ToolName.Parse("missing_tool"), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(new ToolResult {
                 IsError = true,
                 Content = [new ToolContent { Type = ToolContentType.Text, Text = "Tool 'missing_tool' not found." }]
@@ -784,7 +784,7 @@ public sealed class QueryEngineExecutionClassTests {
         Assert.True(result.IsError);
         Assert.Equal(0, fakeHost.StartCount);
         gateway.Verify(g => g.ExecuteAsync(
-            "missing_tool", It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Once);
+            ToolName.Parse("missing_tool"), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Once);
     }
 
     private static StreamEvent SingleToolCallWithArgs(string name, string argumentsJson) {

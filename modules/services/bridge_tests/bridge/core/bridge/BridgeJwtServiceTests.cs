@@ -9,7 +9,7 @@ public sealed class BridgeJwtServiceTests {
     private const string TestSecretKey = "test-secret-key-for-bridge-jwt-at-least-32-chars";
 
     private static BridgeJwtService CreateSut(string? secretKey = null, FakeTimeProvider? timeProvider = null) =>
-        new(new BridgeConfig { JwtSecretKey = secretKey ?? TestSecretKey }, NullLogger.Instance, timeProvider);
+        new(new BridgeConfig { JwtSecretKey = SecretString.From(secretKey ?? TestSecretKey) }, NullLogger.Instance, timeProvider);
 
     [Fact]
     public async Task GenerateToken_ShouldReturnValidToken_WhenValidClientId() {

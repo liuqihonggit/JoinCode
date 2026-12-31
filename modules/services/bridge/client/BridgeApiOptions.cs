@@ -76,7 +76,7 @@ public sealed partial class BridgeApiOptions : ServiceEntity {
     /// <param name="config">Bridge 配置</param>
     public BridgeApiOptions(BridgeConfig config) {
         BaseUrl = string.IsNullOrEmpty(config.ApiBaseUrl) ? JccEndpoints.DefaultBridgeLocal : config.ApiBaseUrl;
-        ApiKey = config.ApiKey;
+        ApiKey = config.ApiKey.Reveal();
         Timeout = TimeSpan.FromSeconds(config.ApiTimeoutSeconds);
     }
 }

@@ -35,22 +35,24 @@ public sealed partial class QueryEngine {
             return toolResult;
 
         var toolName = toolCall.ToolName;
-        if (toolName == SystemToolNameEnumConstants.SwarmSpawn)
+        if (toolName == ToolName.Parse(SystemToolNameEnumConstants.SwarmSpawn))
             return await HandleReviewSwarmSpawnAsync(toolCall, toolResult, workflow).ConfigureAwait(false);
-        if (toolName == SystemToolNameEnumConstants.SwarmDelete)
+        if (toolName == ToolName.Parse(SystemToolNameEnumConstants.SwarmDelete))
             return HandleReviewSwarmDelete(toolCall, toolResult, workflow);
-        if (toolName == "agent") {
+        if (toolName == ToolName.Parse("agent")) {
             HandleSingleFallback(toolCall, workflow);
             return toolResult;
         }
-        if (IsWriteToolName(toolName)) {
+        if (IsWriteToolName(toolName.Value)) {
             if (!workflow.ObserveWrite())
                 return toolResult;
             _logger?.LogInformation("[ReviewFlow] mode={Mode} write-observed fish={Fish}", workflow.ModeToken, DescribeFishRuns(workflow));
             return AppendReviewNote(toolResult, $"【审核工作流】{workflow.LastStatusNote}");
         }
-        if (toolName is SystemToolNameEnumConstants.RoundGate or SystemToolNameEnumConstants.SwarmControl
-            or SystemToolNameEnumConstants.SwarmStatus or SystemToolNameEnumConstants.SwarmWait)
+        if (toolName == ToolName.Parse(SystemToolNameEnumConstants.RoundGate)
+            || toolName == ToolName.Parse(SystemToolNameEnumConstants.SwarmControl)
+            || toolName == ToolName.Parse(SystemToolNameEnumConstants.SwarmStatus)
+            || toolName == ToolName.Parse(SystemToolNameEnumConstants.SwarmWait))
             await SyncReviewWorkflowAsync(workflow, cancellationToken).ConfigureAwait(false);
         return toolResult;
     }

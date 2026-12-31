@@ -54,9 +54,15 @@ values:
   - name: CommitSha
     kind: git
     file: modules/abstractions/abstractions_primitives_shared/values/CommitSha.cs
+  - name: SecretString
+    kind: secret
+    file: modules/abstractions/abstractions_primitives_shared/values/SecretString.cs
   - name: MimeType
     kind: mime
     file: modules/abstractions/abstractions_primitives_shared/values/MimeType.cs
   - name: FileExtension
     kind: mime
     file: modules/abstractions/abstractions_primitives_shared/values/FileExtension.cs
+  - name: ToolName
+    kind: tool
+    file: modules/abstractions/abstractions_primitives_shared/values/ToolName.cs

@@ -185,8 +185,8 @@ public sealed partial class OAuthClient : ServiceEntity, IOAuthClient {
         var expiresAt = _clock.GetUtcNowOffset().AddSeconds(tokenResponse.ExpiresIn);
 
         return new OAuthToken {
-            AccessToken = tokenResponse.AccessToken,
-            RefreshToken = tokenResponse.RefreshToken,
+            AccessToken = SecretString.From(tokenResponse.AccessToken),
+            RefreshToken = string.IsNullOrEmpty(tokenResponse.RefreshToken) ? null : SecretString.From(tokenResponse.RefreshToken),
             TokenType = tokenResponse.TokenType,
             ExpiresAt = expiresAt,
             Scope = tokenResponse.Scope?.Split(' ').ToList() ?? new List<string>()

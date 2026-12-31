@@ -154,18 +154,18 @@ public sealed class EngineSessionCommandCallbacksTests {
         public ValueTask DisposeAsync() => default;
         public Task RegisterToolAsync(IToolHandler handler, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task RegisterToolsBatchAsync(IReadOnlyList<IToolHandler> handlers, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task RegisterToolAsync(string name, string description, ToolSchema inputSchema, ToolHandler handler, CancellationToken cancellationToken = default, ToolKind kind = ToolKind.System, string? groupName = null, ToolTimeoutPolicy? timeoutPolicy = null, string? category = null) => throw new NotSupportedException();
-        public Task<bool> UnregisterToolAsync(string toolName, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<IToolHandler?> GetToolAsync(string toolName, CancellationToken cancellationToken = default) => Task.FromResult<IToolHandler?>(null);
-        public Task<IReadOnlyDictionary<string, IToolHandler>> GetAllToolsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<ToolResult> ExecuteToolAsync(string toolName, Dictionary<string, JsonElement> arguments, CancellationToken cancellationToken = default, ToolProgressCallback? onProgress = null) => throw new NotSupportedException();
-        public Task<ToolInfo?> GetToolInfoAsync(string toolName, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task RegisterToolAsync(ToolName name, string description, ToolSchema inputSchema, ToolHandler handler, CancellationToken cancellationToken = default, ToolKind kind = ToolKind.System, string? groupName = null, ToolTimeoutPolicy? timeoutPolicy = null, string? category = null) => throw new NotSupportedException();
+        public Task<bool> UnregisterToolAsync(ToolName toolName, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IToolHandler?> GetToolAsync(ToolName toolName, CancellationToken cancellationToken = default) => Task.FromResult<IToolHandler?>(null);
+        public Task<IReadOnlyDictionary<ToolName, IToolHandler>> GetAllToolsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<ToolResult> ExecuteToolAsync(ToolName toolName, Dictionary<string, JsonElement> arguments, CancellationToken cancellationToken = default, ToolProgressCallback? onProgress = null) => throw new NotSupportedException();
+        public Task<ToolInfo?> GetToolInfoAsync(ToolName toolName, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<ToolInfo>> GetAllToolInfosAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<bool> ContainsToolAsync(string toolName, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<bool> ContainsToolAsync(ToolName toolName, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<int> GetCountAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task ClearAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<FrozenSet<string>> GetGroupNamesAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<IReadOnlyDictionary<string, IToolHandler>> GetToolsByKindAsync(ToolKind kind, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<IReadOnlyDictionary<string, IToolHandler>> GetToolsByGroupAsync(string groupName, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<ToolName, IToolHandler>> GetToolsByKindAsync(ToolKind kind, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<ToolName, IToolHandler>> GetToolsByGroupAsync(string groupName, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }

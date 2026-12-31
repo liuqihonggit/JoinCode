@@ -11,7 +11,7 @@ public sealed class SwarmPermissionGuardrailTests {
         clock.Setup(c => c.GetUtcNow()).Returns(() => now);
         await using var service = new SwarmPermissionCallbackService(new Mock<IMailbox>().Object, clock: clock.Object);
         var request = service.CreatePermissionRequest(
-            "shell",
+            ToolName.Parse("shell"),
             ToolUseId.From("tool-1"),
             [],
             "run shell",

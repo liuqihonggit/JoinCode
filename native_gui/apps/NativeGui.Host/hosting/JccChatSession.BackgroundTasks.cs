@@ -125,7 +125,7 @@ internal sealed partial class JccChatSession {
             var suspended = wall > active ? wall - active : TimeSpan.Zero;
             tasks.Add(new BackgroundShellTaskInfo(
                 info.Key,
-                info.ToolName,
+                info.ToolName.Value,
                 info.ProcessId,
                 ToolTaskStatusWords.Panel(ToolTaskStatus.Running),
                 info.StartTime.ToLocalTime(),
@@ -318,7 +318,10 @@ internal sealed partial class JccChatSession {
         var registry = _services.GetService<IToolRegistry>();
         if (registry is null)
             return new ToolResult { IsError = true, Content = [new() { Text = "引擎未就绪：工具注册表不可用" }] };
-        return await registry.ExecuteToolAsync(toolName, arguments, cancellationToken);
+        // 门面边界保留字符串入参；进入注册表前按 ToolName 规则显式解析，非法名按未注册工具处理（不向注册表抛空值）
+        if (!ToolName.TryParse(toolName, out var name))
+            return new ToolResult { IsError = true, Content = [new() { Text = $"Tool '{toolName}' not found." }] };
+        return await registry.ExecuteToolAsync(name, arguments, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -326,7 +329,9 @@ internal sealed partial class JccChatSession {
         var registry = _services.GetService<IToolRegistry>();
         if (registry is null)
             return null;
-        return await registry.GetToolInfoAsync(toolName, cancellationToken);
+        if (!ToolName.TryParse(toolName, out var name))
+            return null;
+        return await registry.GetToolInfoAsync(name, cancellationToken);
     }
 
     /// <inheritdoc />

@@ -15,7 +15,7 @@ public class PermissionAwareToolExecutorTest {
 
     private static IToolRegistry CreateRegistry(IToolHandler? handler, string toolName = "test_tool") {
         var registry = new Mock<IToolRegistry>();
-        registry.Setup(r => r.GetToolAsync(toolName, It.IsAny<CancellationToken>()))
+        registry.Setup(r => r.GetToolAsync(ToolName.Parse(toolName), It.IsAny<CancellationToken>()))
             .ReturnsAsync(handler);
         return registry.Object;
     }
@@ -122,10 +122,22 @@ public class PermissionAwareToolExecutorTest {
             registry, CreatePipeline(), CreatePermissionManager(),
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("missing_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("missing_tool"), []);
 
         result.IsError.Should().BeTrue();
         result.GetFirstText().Should().Contain("not found");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_EmptyToolName_ThrowsArgumentException() {
+        await using var executor = new PermissionAwareToolExecutor(
+            CreateRegistry(handler: null), CreatePipeline(), CreatePermissionManager(),
+            logger: NullLogger<PermissionAwareToolExecutor>.Instance);
+
+        var act = () => executor.ExecuteAsync(ToolName.Empty, []);
+
+        var exception = await act.Should().ThrowAsync<ArgumentException>();
+        exception.WithMessage("工具名不能为空*");
     }
 
     [Fact]
@@ -139,7 +151,7 @@ public class PermissionAwareToolExecutorTest {
             CreateRegistry(handler), CreatePipeline(new ResultSettingMiddleware(success)),
             CreatePermissionManager(), logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         result.IsError.Should().BeFalse();
         result.GetFirstText().Should().Be("done");
@@ -153,7 +165,7 @@ public class PermissionAwareToolExecutorTest {
             CreatePipeline(new ThrowingMiddleware(new InvalidOperationException("boom"))),
             CreatePermissionManager(), logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         result.IsError.Should().BeTrue();
         var json = result.GetFirstText();
@@ -169,7 +181,7 @@ public class PermissionAwareToolExecutorTest {
             CreateRegistry(handler), CreatePipeline(),
             CreatePermissionManager(), logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         result.IsError.Should().BeTrue();
         result.GetFirstText().Should().Contain("no result");
@@ -189,7 +201,7 @@ public class PermissionAwareToolExecutorTest {
         ToolExecutionCompletedEventArgs? eventArgs = null;
         executor.ToolExecutionCompleted += (_, e) => eventArgs = e;
 
-        await executor.ExecuteAsync("test_tool", []);
+        await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         eventArgs.Should().NotBeNull();
         eventArgs!.ToolName.Should().Be("test_tool");
@@ -206,7 +218,7 @@ public class PermissionAwareToolExecutorTest {
             CreatePermissionManager(), confirmationHandler: null,
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         result.IsError.Should().BeTrue();
         result.GetFirstText().Should().Contain("need confirm");
@@ -223,7 +235,7 @@ public class PermissionAwareToolExecutorTest {
             CreatePermissionManager(PermissionMode.Unattended), confirmationHandler: confirmHandler.Object,
             pendingConfirmations: pending, logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         result.IsError.Should().BeTrue();
         result.GetFirstText().Should().Contain("无人值守");
@@ -250,7 +262,7 @@ public class PermissionAwareToolExecutorTest {
             CreatePermissionManager(PermissionMode.Auto), pendingConfirmations: pending,
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         result.IsError.Should().BeFalse("事后监督不改变已经返回的工具结果");
         pending.Snapshot().Should().ContainSingle(
@@ -272,7 +284,7 @@ public class PermissionAwareToolExecutorTest {
             CreatePermissionManager(PermissionMode.Auto), confirmationHandler: confirmHandler.Object,
             pendingConfirmations: pending, logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         result.IsError.Should().BeFalse();
         pending.HasPending.Should().BeFalse("用户回答后票据必须结算，不能残留");
@@ -289,7 +301,7 @@ public class PermissionAwareToolExecutorTest {
             CreatePermissionManager(), confirmationHandler: confirmHandler.Object,
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         result.IsError.Should().BeTrue();
         result.GetFirstText().Should().Contain("\"type\":\"permission_denied\"");
@@ -309,7 +321,7 @@ public class PermissionAwareToolExecutorTest {
             CreatePermissionManager(), confirmationHandler: confirmHandler.Object,
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         // 用户原话进拒绝消息 — 只说「被拒绝」模型只能干等，带上说明它才知道换成哪种做法
         result.IsError.Should().BeTrue();
@@ -328,7 +340,7 @@ public class PermissionAwareToolExecutorTest {
             CreatePermissionManager(), confirmationHandler: confirmHandler.Object,
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         // 纯空白反馈归一为 null → 文案与改造前逐字一致（现状零变化）
         result.IsError.Should().BeTrue();
@@ -348,7 +360,7 @@ public class PermissionAwareToolExecutorTest {
             CreatePermissionManager(), confirmationHandler: confirmHandler.Object,
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         // 对齐基准 toolExecution.ts:1417-1429 — 允许附带的说明作为独立 text 追加到工具结果
         result.IsError.Should().BeFalse();
@@ -366,7 +378,7 @@ public class PermissionAwareToolExecutorTest {
             CreatePermissionManager(), confirmationHandler: confirmHandler.Object,
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         result.IsError.Should().BeFalse();
         result.GetFirstText().Should().Contain("success after confirm");
@@ -386,8 +398,8 @@ public class PermissionAwareToolExecutorTest {
             CreatePermissionManager(), confirmationHandler: confirmHandler.Object,
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var first = await executor.ExecuteAsync("test_tool", []);
-        var second = await executor.ExecuteAsync("test_tool", []);
+        var first = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
+        var second = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         first.IsError.Should().BeFalse();
         first.GetFirstText().Should().Contain("success after exact approval");
@@ -412,7 +424,7 @@ public class PermissionAwareToolExecutorTest {
             permissionManager.Object, confirmationHandler: confirmHandler.Object,
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         result.IsError.Should().BeFalse();
         result.GetFirstText().Should().Contain("success after confirm");
@@ -436,7 +448,7 @@ public class PermissionAwareToolExecutorTest {
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
         var arguments = new Dictionary<string, JsonElement> { ["command"] = JsonDocument.Parse("\"npm run build\"").RootElement.Clone() };
 
-        await executor.ExecuteAsync("Bash", arguments);
+        await executor.ExecuteAsync(ToolName.Parse("Bash"), arguments);
 
         permissionManager.Verify(
             p => p.ApproveToolPermanentlyAsync("Bash", "npm run build:*", It.IsAny<CancellationToken>()), Times.Once);
@@ -461,7 +473,7 @@ public class PermissionAwareToolExecutorTest {
             ["url"] = JsonDocument.Parse("\"https://example.com/a\"").RootElement.Clone(),
         };
 
-        await executor.ExecuteAsync("WebFetch", arguments);
+        await executor.ExecuteAsync(ToolName.Parse("WebFetch"), arguments);
 
         permissionManager.Verify(
             p => p.ApproveToolPermanentlyAsync("WebFetch", "domain:example.com", It.IsAny<CancellationToken>()), Times.Once);
@@ -482,7 +494,7 @@ public class PermissionAwareToolExecutorTest {
             permissionManager.Object, confirmationHandler: confirmHandler.Object,
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        await executor.ExecuteAsync("test_tool", []);
+        await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         permissionManager.Verify(p => p.ApproveToolPermanentlyAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
         permissionManager.Verify(p => p.ApproveToolTemporarily(It.IsAny<string>(), It.IsAny<TimeSpan>()), Times.Never);
@@ -503,7 +515,7 @@ public class PermissionAwareToolExecutorTest {
         ToolExecutionCompletedEventArgs? eventArgs = null;
         executor.ToolExecutionCompleted += (_, e) => eventArgs = e;
 
-        await executor.ExecuteAsync("test_tool", []);
+        await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         eventArgs.Should().NotBeNull();
         eventArgs!.ToolName.Should().Be("test_tool");
@@ -549,7 +561,7 @@ public class PermissionAwareToolExecutorTest {
             CreatePipeline(new ThrowingMiddleware(new OperationCanceledException())),
             CreatePermissionManager(), logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         result.IsError.Should().BeTrue();
         result.GetFirstText().Should().Contain("\"type\":\"cancelled\"");
@@ -565,7 +577,7 @@ public class PermissionAwareToolExecutorTest {
             CreatePermissionManager(), confirmationHandler: null,
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         result.IsError.Should().BeTrue();
         result.GetFirstText().Should().Contain("\"type\":\"permission_required\"");
@@ -583,7 +595,7 @@ public class PermissionAwareToolExecutorTest {
             CreatePermissionManager(), confirmationHandler: confirmHandler.Object,
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         result.IsError.Should().BeTrue();
         result.GetFirstText().Should().Contain("no result");
@@ -609,7 +621,7 @@ public class PermissionAwareToolExecutorTest {
             CreatePermissionManager(), confirmationHandler: confirmHandler.Object,
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        var result = await executor.ExecuteAsync("test_tool", []);
+        var result = await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         result.IsError.Should().BeTrue();
         seenRule.Should().Be("domain:example.com");
@@ -630,7 +642,7 @@ public class PermissionAwareToolExecutorTest {
             CreatePermissionManager(), confirmationHandler: confirmHandler.Object,
             logger: NullLogger<PermissionAwareToolExecutor>.Instance);
 
-        await executor.ExecuteAsync("test_tool", []);
+        await executor.ExecuteAsync(ToolName.Parse("test_tool"), []);
 
         seenRule.Should().BeNull();
     }

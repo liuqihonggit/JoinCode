@@ -65,7 +65,7 @@ public class OnErrorInjectionTests {
 
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.GetToolsByKindAsync(ToolKind.OnError, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, IToolHandler> { ["diagnose_error"] = onErrorTool.Object });
+            .ReturnsAsync(new Dictionary<ToolName, IToolHandler> { [ToolName.Parse("diagnose_error")] = onErrorTool.Object });
 
         var monitor = new Mock<IToolHealthMonitor>();
         monitor.Setup(m => m.GetRecordAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))

@@ -22,6 +22,7 @@ global using JoinCode.Abstractions.Security.Permission;
 global using JoinCode.Abstractions.Security.Shell;
 global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Adapters;
 global using JoinCode.App.Builder;
 global using JoinCode.ChatCommands;

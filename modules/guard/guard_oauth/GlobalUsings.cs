@@ -11,6 +11,7 @@ global using JoinCode.Abstractions.Services;
 global using JoinCode.Abstractions.Configuration.Settings;
 global using JoinCode.Abstractions.Models.OAuth;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.BclBridge;
 global using Microsoft.Extensions.Logging;
 global using System.Collections.Immutable;

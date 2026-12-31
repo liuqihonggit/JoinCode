@@ -95,7 +95,8 @@ public sealed class OauthRefreshCommand : ChatCommandBase {
                 return;
             }
 
-            if (string.IsNullOrEmpty(existingToken.RefreshToken)) {
+            var refreshToken = existingToken.RefreshToken;
+            if (refreshToken is null || refreshToken.Value.IsEmpty) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}供应商 '{provider}' 无 Refresh Token，无法刷新{AnsiStyleEnumConstants.Reset}");
                 TerminalHelper.WriteLine("请使用 /login --oauth 重新登录");
                 return;
@@ -105,7 +106,7 @@ public sealed class OauthRefreshCommand : ChatCommandBase {
             eventConsumer?.OnAuthStatus(isAuthenticating: true);
 
             var config = options.ToOAuthConfig(provider);
-            var newToken = await oauthClient.RefreshTokenAsync(config, existingToken.RefreshToken, context.CancellationToken).ConfigureAwait(false);
+            var newToken = await oauthClient.RefreshTokenAsync(config, refreshToken.Value.Reveal(), context.CancellationToken).ConfigureAwait(false);
 
             await tokenStorage.SaveTokenAsync(provider, newToken, context.CancellationToken).ConfigureAwait(false);
 

@@ -15,7 +15,7 @@ public sealed class ShellToolHandlersRunningProcessTests {
         var map = new SessionToolMap();
         var started = DateTime.UtcNow.AddSeconds(-95);
         map.Register(new ToolLifecycleInfo(
-            "bash:dotnet build",
+            ToolName.Parse("bash:dotnet_build"),
             ProcessId: 4321,
             StartTime: started,
             TimeoutDuration: TimeSpan.FromMinutes(10),
@@ -29,7 +29,7 @@ public sealed class ShellToolHandlersRunningProcessTests {
         // 不给 PID 和句柄，主代理只能看到"有东西在跑"，却停不掉也查不到
         text.Should().Contain("Running tool processes (1)");
         text.Should().Contain("PID=4321");
-        text.Should().Contain("dotnet build");
+        text.Should().Contain("dotnet_build");
         text.Should().Contain("task_id=local_bash_1");
     }
 

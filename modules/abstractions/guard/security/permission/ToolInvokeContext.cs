@@ -7,7 +7,7 @@ public sealed partial class ToolInvokeContext {
     /// <summary>
     /// 工具名称
     /// </summary>
-    public string ToolName { get; }
+    public ToolName ToolName { get; }
 
     /// <summary>
     /// 工具参数
@@ -27,8 +27,9 @@ public sealed partial class ToolInvokeContext {
     /// <summary>
     /// 创建工具调用上下文
     /// </summary>
-    public ToolInvokeContext(string toolName, Dictionary<string, JsonElement>? arguments = null) {
-        ToolName = toolName ?? throw new ArgumentNullException(nameof(toolName));
+    public ToolInvokeContext(ToolName toolName, Dictionary<string, JsonElement>? arguments = null) {
+        if (toolName.IsEmpty) throw new ArgumentException("工具名不能为空", nameof(toolName));
+        ToolName = toolName;
         Arguments = arguments ?? [];
         RequestId = RequestId.New();
         InvokeTime = DateTimeOffset.UtcNow;
@@ -37,8 +38,9 @@ public sealed partial class ToolInvokeContext {
     /// <summary>
     /// 创建工具调用上下文（指定请求ID）
     /// </summary>
-    public ToolInvokeContext(string toolName, Dictionary<string, JsonElement>? arguments, RequestId requestId) {
-        ToolName = toolName ?? throw new ArgumentNullException(nameof(toolName));
+    public ToolInvokeContext(ToolName toolName, Dictionary<string, JsonElement>? arguments, RequestId requestId) {
+        if (toolName.IsEmpty) throw new ArgumentException("工具名不能为空", nameof(toolName));
+        ToolName = toolName;
         Arguments = arguments ?? [];
         RequestId = requestId ?? throw new ArgumentNullException(nameof(requestId));
         InvokeTime = DateTimeOffset.UtcNow;

@@ -409,19 +409,19 @@ public sealed class SshSession : ISshSession {
 
     private async Task AddAuthArgsAsync(ProcessStartInfo startInfo) {
         switch (Config.AuthMethod) {
-            case SshAuthMethod.PrivateKey when Config.PrivateKey != null:
+            case SshAuthMethod.PrivateKey when Config.PrivateKey is { IsEmpty: false } privateKey:
             var keyFile = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                 AppDataConstants.AppDataFolder, "ssh", $"key_{SessionId}");
 
             _fs.CreateDirectory(Path.GetDirectoryName(keyFile) ?? string.Empty);
-            await _fs.WriteAllText(keyFile, Config.PrivateKey).ConfigureAwait(false);
+            await _fs.WriteAllText(keyFile, privateKey.Reveal()).ConfigureAwait(false);
             startInfo.ArgumentList.Add("-i");
             startInfo.ArgumentList.Add(keyFile);
             break;
 
-            case SshAuthMethod.Password when Config.Password != null:
-            startInfo.Environment["SSHPASS"] = Config.Password;
+            case SshAuthMethod.Password when Config.Password is { IsEmpty: false } password:
+            startInfo.Environment["SSHPASS"] = password.Reveal();
             break;
         }
     }

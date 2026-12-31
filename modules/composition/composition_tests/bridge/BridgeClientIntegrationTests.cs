@@ -58,7 +58,7 @@ public class BridgeClientIntegrationTests : IAsyncLifetime {
     public async Task BridgeClient_ToolsList_ShouldReturnTools() {
         // Arrange
         await using var toolRegistry = CreateToolRegistry();
-        await toolRegistry.RegisterToolAsync("test_tool", "A test tool", new ToolSchema(), async (name, args, ct, onProgress) => {
+        await toolRegistry.RegisterToolAsync(ToolName.Parse("test_tool"), "A test tool", new ToolSchema(), async (name, args, ct, onProgress) => {
             return new ToolResult {
                 Content = new List<ToolContent> { new() { Type = ToolContentType.Text, Text = "Test result" } }
             };
@@ -86,7 +86,7 @@ public class BridgeClientIntegrationTests : IAsyncLifetime {
         // Arrange
         var toolExecuted = false;
         await using var toolRegistry = CreateToolRegistry();
-        await toolRegistry.RegisterToolAsync("echo_tool", "Echo tool", new ToolSchema(), async (name, args, ct, onProgress) => {
+        await toolRegistry.RegisterToolAsync(ToolName.Parse("echo_tool"), "Echo tool", new ToolSchema(), async (name, args, ct, onProgress) => {
             toolExecuted = true;
             var message = args.TryGetValue("message", out var msg) ? msg.ToString() : "empty";
             return new ToolResult {
@@ -250,7 +250,7 @@ public class BridgeClientIntegrationTests : IAsyncLifetime {
     public async Task BridgeClient_ControlRequest_GetStatus_ShouldReturnStatus() {
         // Arrange
         await using var toolRegistry = CreateToolRegistry();
-        await toolRegistry.RegisterToolAsync("tool1", "Tool 1", new ToolSchema(), (n, a, c, onProgress) => Task.FromResult(new ToolResult())).ConfigureAwait(true);
+        await toolRegistry.RegisterToolAsync(ToolName.Parse("tool1"), "Tool 1", new ToolSchema(), (n, a, c, onProgress) => Task.FromResult(new ToolResult())).ConfigureAwait(true);
 
         await using var skillService = CreateTestSkillService();
         var skill = new SkillDefinition {

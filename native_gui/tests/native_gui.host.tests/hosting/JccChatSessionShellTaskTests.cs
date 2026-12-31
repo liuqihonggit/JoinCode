@@ -13,9 +13,9 @@ public sealed class JccChatSessionShellTaskTests {
     public async Task GetBackgroundShellTasksAsync_FiltersBySessionAndShowsSleep() {
         var clock = new StubActiveClock();
         var map = new global::Services.SystemActuator.SessionToolMap(null, clock);
-        map.Register(Entry("bash:dotnet run", instance: "i-mine", pid: int.MaxValue, sessionId: "s-1"));
-        map.Register(Entry("bash:npm build", instance: "i-other", pid: int.MaxValue - 1, sessionId: "s-2"));
-        map.Register(Entry("bash:git status", instance: "i-anon", pid: int.MaxValue - 2, sessionId: null));
+        map.Register(Entry("bash:dotnet_run", instance: "i-mine", pid: int.MaxValue, sessionId: "s-1"));
+        map.Register(Entry("bash:npm_build", instance: "i-other", pid: int.MaxValue - 1, sessionId: "s-2"));
+        map.Register(Entry("bash:git_status", instance: "i-anon", pid: int.MaxValue - 2, sessionId: null));
         clock.Advance(TimeSpan.FromMinutes(10));
         await using var session = NewSession(map, "s-1");
 
@@ -24,7 +24,7 @@ public sealed class JccChatSessionShellTaskTests {
         tasks.Select(task => task.TaskId).Should().BeEquivalentTo(["i-mine", "i-anon"],
             "本会话的与未归因的都要看得到；别的会话的不能混进来");
         var mine = tasks.Single(task => task.TaskId == "i-mine");
-        mine.Command.Should().Be("bash:dotnet run");
+        mine.Command.Should().Be("bash:dotnet_run");
         mine.State.Should().Be("running");
         mine.ActiveElapsed.Should().Be(TimeSpan.FromMinutes(10));
         // 注册与读取之间的真实时间差会落在 Suspended 里（墙钟 - 活跃），显示层按一个 tick 过滤噪声
@@ -35,7 +35,7 @@ public sealed class JccChatSessionShellTaskTests {
     [Fact]
     public async Task StopBackgroundShellTaskAsync_CannotStopAnotherSessionsProcess() {
         var map = new global::Services.SystemActuator.SessionToolMap(null, new StubActiveClock());
-        map.Register(Entry("bash:dotnet run", instance: "i-other", pid: int.MaxValue, sessionId: "s-2"));
+        map.Register(Entry("bash:dotnet_run", instance: "i-other", pid: int.MaxValue, sessionId: "s-2"));
         await using var session = NewSession(map, "s-1");
 
         (await session.StopBackgroundShellTaskAsync("i-other")).Should().BeFalse("不能停别的会话的进程");
@@ -58,7 +58,7 @@ public sealed class JccChatSessionShellTaskTests {
     [Fact]
     public async Task StopBackgroundShellTaskAsync_BackgroundedTask_Uses_Registry_Cancel_Channel() {
         var map = new global::Services.SystemActuator.SessionToolMap(null, new StubActiveClock());
-        map.Register(Entry("bash:sleep 120", instance: "bash:sleep 120#42", pid: int.MaxValue, sessionId: "s-1") with {
+        map.Register(Entry("bash:sleep_120", instance: "bash:sleep_120#42", pid: int.MaxValue, sessionId: "s-1") with {
             BackgroundTaskId = JoinCode.Abstractions.Ids.TaskId.From("bt-42"),
         });
         var registry = new Mock<ISystemActuatorRegistry>();
@@ -66,7 +66,7 @@ public sealed class JccChatSessionShellTaskTests {
 
         await using var session = NewSession(map, "s-1", registry.Object);
 
-        (await session.StopBackgroundShellTaskAsync("bash:sleep 120#42")).Should().BeTrue();
+        (await session.StopBackgroundShellTaskAsync("bash:sleep_120#42")).Should().BeTrue();
         registry.Verify(r => r.CancelTaskAsync(JoinCode.Abstractions.Ids.TaskId.From("bt-42"), It.IsAny<CancellationToken>()), Times.Once,
             "后台化条目必须按注册表任务 id 取消");
     }
@@ -75,7 +75,7 @@ public sealed class JccChatSessionShellTaskTests {
     [Fact]
     public async Task StopBackgroundShellTaskAsync_ForegroundProcess_Falls_Back_To_ProcessMap() {
         var map = new global::Services.SystemActuator.SessionToolMap(null, new StubActiveClock());
-        map.Register(Entry("bash:dotnet run", instance: "i-fg", pid: int.MaxValue, sessionId: "s-1"));
+        map.Register(Entry("bash:dotnet_run", instance: "i-fg", pid: int.MaxValue, sessionId: "s-1"));
         var registry = new Mock<ISystemActuatorRegistry>();
 
         await using var session = NewSession(map, "s-1", registry.Object);
@@ -97,7 +97,7 @@ public sealed class JccChatSessionShellTaskTests {
     /// <summary>造一个归因到指定会话的 shell 条目</summary>
     private static global::Services.SystemActuator.ToolLifecycleInfo Entry(
         string command, string instance, int pid, string? sessionId) =>
-        new(command, pid, DateTime.UtcNow.AddMinutes(-10),
+        new(ToolName.Parse(command), pid, DateTime.UtcNow.AddMinutes(-10),
             TimeoutDuration: TimeSpan.FromMinutes(30),
             WarningThreshold: TimeSpan.FromMinutes(5),
             KillThreshold: TimeSpan.FromMinutes(20)) {

@@ -16,6 +16,7 @@ global using JoinCode.Abstractions.Models.Interactive;
 global using JoinCode.Abstractions.Prompts;
 global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Transport;
 global using McpBridge;
 global using McpClient;

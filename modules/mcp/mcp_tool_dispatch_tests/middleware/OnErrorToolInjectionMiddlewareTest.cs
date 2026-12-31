@@ -78,13 +78,13 @@ public class OnErrorToolInjectionMiddlewareTest {
         var other = new Mock<IToolHandler>();
         other.SetupGet(h => h.GroupName).Returns("other_group");
 
-        var onErrorTools = new Dictionary<string, IToolHandler> {
-            ["fix_a"] = matching.Object,
-            ["fix_b"] = other.Object
+        var onErrorTools = new Dictionary<ToolName, IToolHandler> {
+            [ToolName.Parse("fix_a")] = matching.Object,
+            [ToolName.Parse("fix_b")] = other.Object
         };
 
         var result = OnErrorToolInjectionMiddleware.FindRelevantOnErrorTools("failing_tool", onErrorTools);
-        result.Should().ContainSingle().Which.Key.Should().Be("fix_a");
+        result.Should().ContainSingle().Which.Key.Value.Should().Be("fix_a");
     }
 
     [Fact]
@@ -94,9 +94,9 @@ public class OnErrorToolInjectionMiddlewareTest {
         var t2 = new Mock<IToolHandler>();
         t2.SetupGet(h => h.GroupName).Returns((string?)null);
 
-        var onErrorTools = new Dictionary<string, IToolHandler> {
-            ["a"] = t1.Object,
-            ["b"] = t2.Object
+        var onErrorTools = new Dictionary<ToolName, IToolHandler> {
+            [ToolName.Parse("a")] = t1.Object,
+            [ToolName.Parse("b")] = t2.Object
         };
 
         var result = OnErrorToolInjectionMiddleware.FindRelevantOnErrorTools("failing_tool", onErrorTools);
@@ -108,7 +108,7 @@ public class OnErrorToolInjectionMiddlewareTest {
         var matching = new Mock<IToolHandler>();
         matching.SetupGet(h => h.GroupName).Returns("Failing_Tool");
 
-        var onErrorTools = new Dictionary<string, IToolHandler> { ["fix"] = matching.Object };
+        var onErrorTools = new Dictionary<ToolName, IToolHandler> { [ToolName.Parse("fix")] = matching.Object };
 
         var result = OnErrorToolInjectionMiddleware.FindRelevantOnErrorTools("FAILING_TOOL", onErrorTools);
         result.Should().ContainSingle();
@@ -116,7 +116,7 @@ public class OnErrorToolInjectionMiddlewareTest {
 
     [Fact]
     public void FindRelevantOnErrorTools_EmptyInput_ReturnsEmpty() {
-        var result = OnErrorToolInjectionMiddleware.FindRelevantOnErrorTools("x", new Dictionary<string, IToolHandler>());
+        var result = OnErrorToolInjectionMiddleware.FindRelevantOnErrorTools("x", new Dictionary<ToolName, IToolHandler>());
         result.Should().BeEmpty();
     }
 
@@ -129,8 +129,8 @@ public class OnErrorToolInjectionMiddlewareTest {
         var other = new Mock<IToolHandler>();
         other.SetupGet(h => h.GroupName).Returns("other");
 
-        var onErrorTools = new Dictionary<string, IToolHandler> {
-            ["a"] = m1.Object, ["b"] = m2.Object, ["c"] = other.Object
+        var onErrorTools = new Dictionary<ToolName, IToolHandler> {
+            [ToolName.Parse("a")] = m1.Object, [ToolName.Parse("b")] = m2.Object, [ToolName.Parse("c")] = other.Object
         };
 
         var result = OnErrorToolInjectionMiddleware.FindRelevantOnErrorTools("failed", onErrorTools);

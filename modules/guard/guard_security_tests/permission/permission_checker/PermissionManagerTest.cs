@@ -206,7 +206,7 @@ public sealed class PermissionManagerTest {
         await manager.AddAllowedPromptAsync("run tests");
 
         // 添加后 Bash 工具应被临时批准,CheckPermissionAsync 返回 Granted
-        var result = await manager.CheckPermissionAsync(new PermissionRequest(ShellToolNameEnumConstants.Bash));
+        var result = await manager.CheckPermissionAsync(new PermissionRequest(ToolName.Parse(ShellToolNameEnumConstants.Bash)));
         result.IsGranted.Should().BeTrue();
     }
 
@@ -219,11 +219,11 @@ public sealed class PermissionManagerTest {
         var (manager, _) = CreateManager();
 
         manager.ApproveToolTemporarily(ShellToolNameEnumConstants.Bash, TimeSpan.FromMinutes(5));
-        var granted = await manager.CheckPermissionAsync(new PermissionRequest(ShellToolNameEnumConstants.Bash));
+        var granted = await manager.CheckPermissionAsync(new PermissionRequest(ToolName.Parse(ShellToolNameEnumConstants.Bash)));
         granted.IsGranted.Should().BeTrue();
 
         manager.RemoveTemporaryApproval(ShellToolNameEnumConstants.Bash);
-        var result = await manager.CheckPermissionAsync(new PermissionRequest(ShellToolNameEnumConstants.Bash));
+        var result = await manager.CheckPermissionAsync(new PermissionRequest(ToolName.Parse(ShellToolNameEnumConstants.Bash)));
         result.IsGranted.Should().BeFalse();
     }
 
@@ -263,7 +263,7 @@ public sealed class PermissionManagerTest {
         manager.CleanupExpiredCache();
 
         // 清理后 Bash 不再被临时批准
-        var result = await manager.CheckPermissionAsync(new PermissionRequest(ShellToolNameEnumConstants.Bash));
+        var result = await manager.CheckPermissionAsync(new PermissionRequest(ToolName.Parse(ShellToolNameEnumConstants.Bash)));
         result.IsGranted.Should().BeFalse();
     }
 
@@ -286,7 +286,7 @@ public sealed class PermissionManagerTest {
 
         await manager.DisposeAsync();
 
-        var act = () => manager.CheckPermissionAsync(new PermissionRequest("Bash"));
+        var act = () => manager.CheckPermissionAsync(new PermissionRequest(ToolName.Parse("Bash")));
         await act.Should().ThrowAsync<ObjectDisposedException>();
     }
 

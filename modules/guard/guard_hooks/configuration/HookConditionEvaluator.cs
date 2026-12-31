@@ -184,7 +184,7 @@ public sealed partial class HookConditionEvaluator : ServiceEntity, IHookConditi
             return EvaluateInputCondition(condition[6..], input);
         }
 
-        return input.ToolName?.Equals(condition, StringComparison.OrdinalIgnoreCase) ?? false;
+        return string.Equals(input.ToolName?.Value, condition, StringComparison.OrdinalIgnoreCase);
     }
 
     internal bool TryParseToolPattern(string condition, out string toolName, out string? pattern) {
@@ -200,7 +200,7 @@ public sealed partial class HookConditionEvaluator : ServiceEntity, IHookConditi
     }
 
     internal bool EvaluateToolPattern(string toolName, string? pattern, HookInput input) {
-        if (!string.Equals(input.ToolName, toolName, StringComparison.OrdinalIgnoreCase)) {
+        if (!string.Equals(input.ToolName?.Value, toolName, StringComparison.OrdinalIgnoreCase)) {
             return false;
         }
 

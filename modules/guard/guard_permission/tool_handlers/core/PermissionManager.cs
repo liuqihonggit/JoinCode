@@ -68,13 +68,13 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
             return cachedResult;
         }
 
-        if (IsToolTemporarilyApproved(request.ToolName)) {
+        if (IsToolTemporarilyApproved(request.ToolName.Value)) {
             var grantedResult = PermissionResult.Granted();
             await CacheResultAsync(cacheKey, grantedResult).ConfigureAwait(false);
             return grantedResult;
         }
 
-        var checkResult = await _permissionChecker.CheckPermissionAsync(request.ToolName, request.Arguments, cancellationToken).ConfigureAwait(false);
+        var checkResult = await _permissionChecker.CheckPermissionAsync(request.ToolName.Value, request.Arguments, cancellationToken).ConfigureAwait(false);
 
         PermissionResult result;
         if (checkResult.IsApproved) {
@@ -273,7 +273,7 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
 
     private string GenerateCacheKey(PermissionRequest request) {
         if (request.Arguments == null || request.Arguments.Count == 0) {
-            return $"{request.ToolName}:noargs";
+            return $"{request.ToolName.Value}:noargs";
         }
 
         var keyParams = request.Arguments
@@ -281,7 +281,7 @@ public sealed partial class PermissionManager : IToolPermissionManager, IAsyncDi
             .OrderBy(kvp => kvp.Key)
             .Select(kvp => $"{kvp.Key}={kvp.Value}");
 
-        return $"{request.ToolName}:{string.Join("|", keyParams)}";
+        return $"{request.ToolName.Value}:{string.Join("|", keyParams)}";
     }
 
     private static bool IsKeyParameter(string paramName) {

@@ -47,6 +47,8 @@ public class HookConditionEvaluatorTests {
 
     [Theory]
     [InlineData(ShellToolNameEnumConstants.Bash, ShellToolNameEnumConstants.Bash, true)]
+    [InlineData("BASH", ShellToolNameEnumConstants.Bash, true)] // 大小写不敏感仍匹配
+    [InlineData(ShellToolNameEnumConstants.Bash, "BASH", true)]
     [InlineData(ShellToolNameEnumConstants.Bash, "Git", false)]
     public async Task EvaluateAsync_ToolNameMatch_ShouldWork(string condition, string toolName, bool expected) {
         // Arrange
@@ -170,7 +172,7 @@ public class HookConditionEvaluatorTests {
 
         return new HookInput {
             Event = hookEvent,
-            ToolName = toolName,
+            ToolName = ToolName.From(toolName),
             Matcher = matcher ?? toolName,
             Payload = payload
         };

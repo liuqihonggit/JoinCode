@@ -36,6 +36,7 @@ global using JoinCode.Abstractions.Security.Scanning;
 global using JoinCode.Abstractions.State;
 global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using McpClient;
 global using McpToolDispatch;
 global using Microsoft.Extensions.Caching.Memory;

@@ -55,7 +55,7 @@ public class HookOrchestratorTests {
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
-            ToolName = ShellToolNameEnumConstants.Bash,
+            ToolName = ToolName.Parse(ShellToolNameEnumConstants.Bash),
             Payload = new Dictionary<string, JsonElement>()
         };
 
@@ -81,7 +81,7 @@ public class HookOrchestratorTests {
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
-            ToolName = ShellToolNameEnumConstants.Bash,
+            ToolName = ToolName.Parse(ShellToolNameEnumConstants.Bash),
             SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
@@ -120,7 +120,7 @@ public class HookOrchestratorTests {
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
-            ToolName = ShellToolNameEnumConstants.Bash,
+            ToolName = ToolName.Parse(ShellToolNameEnumConstants.Bash),
             SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
@@ -155,7 +155,7 @@ public class HookOrchestratorTests {
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
-            ToolName = ShellToolNameEnumConstants.Bash,
+            ToolName = ToolName.Parse(ShellToolNameEnumConstants.Bash),
             SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
@@ -188,7 +188,7 @@ public class HookOrchestratorTests {
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
-            ToolName = ShellToolNameEnumConstants.Bash,
+            ToolName = ToolName.Parse(ShellToolNameEnumConstants.Bash),
             SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
@@ -240,7 +240,7 @@ public class HookOrchestratorTests {
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
-            ToolName = ShellToolNameEnumConstants.Bash,
+            ToolName = ToolName.Parse(ShellToolNameEnumConstants.Bash),
             SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
@@ -272,7 +272,7 @@ public class HookOrchestratorTests {
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
-            ToolName = ShellToolNameEnumConstants.Bash,
+            ToolName = ToolName.Parse(ShellToolNameEnumConstants.Bash),
             SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
@@ -294,7 +294,7 @@ public class HookOrchestratorTests {
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
-            ToolName = ShellToolNameEnumConstants.Bash,
+            ToolName = ToolName.Parse(ShellToolNameEnumConstants.Bash),
             SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
@@ -324,7 +324,7 @@ public class HookOrchestratorTests {
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
-            ToolName = ShellToolNameEnumConstants.Bash,
+            ToolName = ToolName.Parse(ShellToolNameEnumConstants.Bash),
             SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
@@ -353,7 +353,7 @@ public class HookOrchestratorTests {
 
         var input = new HookInput {
             Event = HookEvent.PostToolUse,
-            ToolName = ShellToolNameEnumConstants.Bash,
+            ToolName = ToolName.Parse(ShellToolNameEnumConstants.Bash),
             SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };
@@ -411,7 +411,7 @@ public class HookOrchestratorTests {
 
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
-            ToolName = ShellToolNameEnumConstants.Bash,
+            ToolName = ToolName.Parse(ShellToolNameEnumConstants.Bash),
             SessionId = SessionId.From("test-session"),
             Payload = new Dictionary<string, JsonElement>()
         };

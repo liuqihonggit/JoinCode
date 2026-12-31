@@ -52,13 +52,13 @@ public sealed partial class ToolRegistryAdapter : IMcpToolRegistry {
     /// <param name="timeoutPolicy">超时策略（可选）</param>
     /// <param name="category">工具分类（可选）</param>
     /// <returns>表示异步操作的任务</returns>
-    public async Task RegisterToolAsync(string name, string description, ToolSchema inputSchema, ToolHandler handler, CancellationToken cancellationToken = default, ToolKind kind = ToolKind.System, string? groupName = null, ToolTimeoutPolicy? timeoutPolicy = null, string? category = null) {
-        ArgumentException.ThrowIfNullOrEmpty(name);
+    public async Task RegisterToolAsync(ToolName name, string description, ToolSchema inputSchema, ToolHandler handler, CancellationToken cancellationToken = default, ToolKind kind = ToolKind.System, string? groupName = null, ToolTimeoutPolicy? timeoutPolicy = null, string? category = null) {
+        if (name.IsEmpty) throw new ArgumentException("工具名不能为空", nameof(name));
         ArgumentException.ThrowIfNullOrEmpty(description);
         ArgumentNullException.ThrowIfNull(inputSchema);
         ArgumentNullException.ThrowIfNull(handler);
 
-        var delegateHandler = new DelegateToolHandler(name, description, inputSchema, handler, kind, groupName, timeoutPolicy, category);
+        var delegateHandler = new DelegateToolHandler(name.Value, description, inputSchema, handler, kind, groupName, timeoutPolicy, category);
         await _toolRegistry.RegisterToolAsync(delegateHandler, cancellationToken).ConfigureAwait(false);
     }
 
@@ -79,7 +79,7 @@ public sealed partial class ToolRegistryAdapter : IMcpToolRegistry {
     /// <param name="toolName">工具名称</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>若注销成功返回 true；否则 false</returns>
-    public Task<bool> UnregisterToolAsync(string toolName, CancellationToken cancellationToken = default) {
+    public Task<bool> UnregisterToolAsync(ToolName toolName, CancellationToken cancellationToken = default) {
         return _toolRegistry.UnregisterToolAsync(toolName, cancellationToken);
     }
 
@@ -148,7 +148,7 @@ public sealed partial class ToolRegistryAdapter : IMcpToolRegistry {
     /// <param name="toolName">工具名称</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>工具处理器；若不存在返回 null</returns>
-    public Task<IToolHandler?> GetToolAsync(string toolName, CancellationToken cancellationToken = default) {
+    public Task<IToolHandler?> GetToolAsync(ToolName toolName, CancellationToken cancellationToken = default) {
         return _toolRegistry.GetToolAsync(toolName, cancellationToken);
     }
 
@@ -157,7 +157,7 @@ public sealed partial class ToolRegistryAdapter : IMcpToolRegistry {
     /// </summary>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>以工具名为键的处理器只读字典</returns>
-    public async Task<IReadOnlyDictionary<string, IToolHandler>> GetAllToolsAsync(CancellationToken cancellationToken = default) {
+    public async Task<IReadOnlyDictionary<ToolName, IToolHandler>> GetAllToolsAsync(CancellationToken cancellationToken = default) {
         return await _toolRegistry.GetAllToolsAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -170,7 +170,7 @@ public sealed partial class ToolRegistryAdapter : IMcpToolRegistry {
     /// <param name="onProgress">进度回调（可选）</param>
     /// <returns>工具执行结果</returns>
     public Task<ToolResult> ExecuteToolAsync(
-        string toolName,
+        ToolName toolName,
         Dictionary<string, JsonElement> arguments,
         CancellationToken cancellationToken = default,
         ToolProgressCallback? onProgress = null) {
@@ -183,7 +183,7 @@ public sealed partial class ToolRegistryAdapter : IMcpToolRegistry {
     /// <param name="toolName">工具名称</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>工具元信息；若不存在返回 null</returns>
-    public Task<ToolInfo?> GetToolInfoAsync(string toolName, CancellationToken cancellationToken = default) {
+    public Task<ToolInfo?> GetToolInfoAsync(ToolName toolName, CancellationToken cancellationToken = default) {
         return _toolRegistry.GetToolInfoAsync(toolName, cancellationToken);
     }
 
@@ -202,7 +202,7 @@ public sealed partial class ToolRegistryAdapter : IMcpToolRegistry {
     /// <param name="toolName">工具名称</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>若已注册返回 true；否则 false</returns>
-    public Task<bool> ContainsToolAsync(string toolName, CancellationToken cancellationToken = default) {
+    public Task<bool> ContainsToolAsync(ToolName toolName, CancellationToken cancellationToken = default) {
         return _toolRegistry.ContainsToolAsync(toolName, cancellationToken);
     }
 
@@ -221,7 +221,7 @@ public sealed partial class ToolRegistryAdapter : IMcpToolRegistry {
     /// <param name="kind">工具种类</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>以工具名为键的处理器只读字典</returns>
-    public Task<IReadOnlyDictionary<string, IToolHandler>> GetToolsByKindAsync(ToolKind kind, CancellationToken cancellationToken = default) {
+    public Task<IReadOnlyDictionary<ToolName, IToolHandler>> GetToolsByKindAsync(ToolKind kind, CancellationToken cancellationToken = default) {
         return _toolRegistry.GetToolsByKindAsync(kind, cancellationToken);
     }
 
@@ -231,7 +231,7 @@ public sealed partial class ToolRegistryAdapter : IMcpToolRegistry {
     /// <param name="groupName">分组名称</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>以工具名为键的处理器只读字典</returns>
-    public Task<IReadOnlyDictionary<string, IToolHandler>> GetToolsByGroupAsync(string groupName, CancellationToken cancellationToken = default) {
+    public Task<IReadOnlyDictionary<ToolName, IToolHandler>> GetToolsByGroupAsync(string groupName, CancellationToken cancellationToken = default) {
         return _toolRegistry.GetToolsByGroupAsync(groupName, cancellationToken);
     }
 

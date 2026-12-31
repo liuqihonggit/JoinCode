@@ -3,11 +3,13 @@ namespace Tools;
 
 /// <summary>
 /// 本地工具注册表，提供工具的注册、注销、查询与执行能力，并维护按工具种类和分组的多级索引。
+/// <para>工具名统一使用 <see cref="ToolName"/> 作为字典键与 API 参数；处理器 <see cref="IToolHandler.Name"/> 仍为 string 边界，
+/// 注册时显式解析校验，MCP/插件动态工具名只做格式校验，不要求命中静态枚举。</para>
 /// </summary>
 public sealed partial class LocalToolRegistry : IToolRegistry {
-    private readonly ConcurrentDictionary<string, IToolHandler> _tools = new();
-    private readonly ConcurrentDictionary<ToolKind, ConcurrentDictionary<string, IToolHandler>> _kindIndex = new();
-    private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, IToolHandler>> _groupIndex = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<ToolName, IToolHandler> _tools = new();
+    private readonly ConcurrentDictionary<ToolKind, ConcurrentDictionary<ToolName, IToolHandler>> _kindIndex = new();
+    private readonly ConcurrentDictionary<string, ConcurrentDictionary<ToolName, IToolHandler>> _groupIndex = new(StringComparer.OrdinalIgnoreCase);
     private readonly ILogger? _logger;
     private int _disposed;
 
@@ -43,6 +45,7 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
 
     /// <summary>
     /// 异步注册工具处理器。若已存在同名工具，则覆盖旧工具并更新索引。
+    /// 处理器名称必须符合 <see cref="ToolName"/> 格式约束（插件/MCP 动态名只做格式校验）。
     /// </summary>
     /// <param name="handler">要注册的工具处理器。</param>
     /// <param name="cancellationToken">用于取消异步操作的取消令牌。</param>
@@ -50,15 +53,9 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
     public Task RegisterToolAsync(IToolHandler handler, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(handler);
 
-        var isOverwrite = _tools.TryGetValue(handler.Name, out var old);
-        if (isOverwrite && old is not null)
-            RemoveFromIndex(old);
-
-        _tools[handler.Name] = handler;
-        AddToIndex(handler);
-
-        OnToolRegistered(handler.Name, handler.Description);
-        _logger?.LogDebug(isOverwrite ? "Tool re-registered (overwritten): {ToolName}" : "Tool registered: {ToolName}", handler.Name);
+        var toolName = ToolName.Parse(handler.Name);
+        RegisterCore(toolName, handler);
+        _logger?.LogDebug("Tool registered: {ToolName}", toolName);
 
         return Task.CompletedTask;
     }
@@ -76,13 +73,13 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
     /// <param name="timeoutPolicy">工具超时策略，可为 null。</param>
     /// <param name="category">工具分类标识，可为 null。</param>
     /// <returns>表示异步注册操作的任务。</returns>
-    public Task RegisterToolAsync(string name, string description, ToolSchema inputSchema, ToolHandler handler, CancellationToken cancellationToken = default, ToolKind kind = ToolKind.System, string? groupName = null, ToolTimeoutPolicy? timeoutPolicy = null, string? category = null) {
-        ArgumentException.ThrowIfNullOrEmpty(name);
+    public Task RegisterToolAsync(ToolName name, string description, ToolSchema inputSchema, ToolHandler handler, CancellationToken cancellationToken = default, ToolKind kind = ToolKind.System, string? groupName = null, ToolTimeoutPolicy? timeoutPolicy = null, string? category = null) {
+        if (name.IsEmpty) throw new ArgumentException("工具名不能为空", nameof(name));
         ArgumentException.ThrowIfNullOrEmpty(description);
         ArgumentNullException.ThrowIfNull(inputSchema);
         ArgumentNullException.ThrowIfNull(handler);
 
-        return RegisterToolAsync(new DelegateToolHandler(name, description, inputSchema, handler, kind, groupName, timeoutPolicy, category), cancellationToken);
+        return RegisterToolAsync(new DelegateToolHandler(name.Value, description, inputSchema, handler, kind, groupName, timeoutPolicy, category), cancellationToken);
     }
 
     /// <summary>
@@ -98,16 +95,21 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
             var handler = handlers[i];
             ArgumentNullException.ThrowIfNull(handler);
 
-            if (_tools.TryGetValue(handler.Name, out var old))
-                RemoveFromIndex(old);
-
-            _tools[handler.Name] = handler;
-            AddToIndex(handler);
-            OnToolRegistered(handler.Name, handler.Description);
+            RegisterCore(ToolName.Parse(handler.Name), handler);
         }
 
         _logger?.LogDebug("Tools batch registered: {Count} tools", handlers.Count);
         return Task.CompletedTask;
+    }
+
+    private void RegisterCore(ToolName toolName, IToolHandler handler) {
+        var isOverwrite = _tools.TryGetValue(toolName, out var old);
+        if (isOverwrite && old is not null)
+            RemoveFromIndex(toolName, old);
+
+        _tools[toolName] = handler;
+        AddToIndex(toolName, handler);
+        OnToolRegistered(toolName, handler.Description);
     }
 
     /// <summary>
@@ -116,13 +118,13 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
     /// <param name="toolName">要注销的工具名称。</param>
     /// <param name="cancellationToken">用于取消异步操作的取消令牌。</param>
     /// <returns>若工具存在并已注销则返回 true，否则返回 false。</returns>
-    public Task<bool> UnregisterToolAsync(string toolName, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrEmpty(toolName);
+    public Task<bool> UnregisterToolAsync(ToolName toolName, CancellationToken cancellationToken = default) {
+        if (toolName.IsEmpty) throw new ArgumentException("工具名不能为空", nameof(toolName));
 
         if (!_tools.TryRemove(toolName, out var handler))
             return Task.FromResult(false);
 
-        RemoveFromIndex(handler);
+        RemoveFromIndex(toolName, handler);
         OnToolUnregistered(toolName);
         _logger?.LogDebug("Tool unregistered: {ToolName}", toolName);
         return Task.FromResult(true);
@@ -135,8 +137,8 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
     /// <param name="toolName">工具名称。</param>
     /// <param name="cancellationToken">用于取消异步操作的取消令牌。</param>
     /// <returns>若找到则返回对应的工具处理器，否则返回 null。</returns>
-    public Task<IToolHandler?> GetToolAsync(string toolName, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrEmpty(toolName);
+    public Task<IToolHandler?> GetToolAsync(ToolName toolName, CancellationToken cancellationToken = default) {
+        if (toolName.IsEmpty) throw new ArgumentException("工具名不能为空", nameof(toolName));
 
         return Task.FromResult(_tools.GetValueOrDefault(toolName));
 
@@ -147,10 +149,10 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
     /// </summary>
     /// <param name="cancellationToken">用于取消异步操作的取消令牌。</param>
     /// <returns>以工具名称为键的工具处理器只读字典。</returns>
-    public Task<IReadOnlyDictionary<string, IToolHandler>> GetAllToolsAsync(CancellationToken cancellationToken = default) {
+    public Task<IReadOnlyDictionary<ToolName, IToolHandler>> GetAllToolsAsync(CancellationToken cancellationToken = default) {
 
         // 直接返回并发字典只读视图，避免每次列表查询全量拷贝；枚举期间并发写是线程安全的
-        return Task.FromResult<IReadOnlyDictionary<string, IToolHandler>>(_tools);
+        return Task.FromResult<IReadOnlyDictionary<ToolName, IToolHandler>>(_tools);
 
     }
 
@@ -171,10 +173,10 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
     /// <param name="kind">工具种类。</param>
     /// <param name="cancellationToken">用于取消异步操作的取消令牌。</param>
     /// <returns>属于指定种类的工具处理器只读字典，若无则返回空字典。</returns>
-    public Task<IReadOnlyDictionary<string, IToolHandler>> GetToolsByKindAsync(ToolKind kind, CancellationToken cancellationToken = default) {
+    public Task<IReadOnlyDictionary<ToolName, IToolHandler>> GetToolsByKindAsync(ToolKind kind, CancellationToken cancellationToken = default) {
 
         var bucket = _kindIndex.GetValueOrDefault(kind);
-        return Task.FromResult<IReadOnlyDictionary<string, IToolHandler>>(bucket is not null ? bucket : FrozenDictionary<string, IToolHandler>.Empty);
+        return Task.FromResult<IReadOnlyDictionary<ToolName, IToolHandler>>(bucket is not null ? bucket : FrozenDictionary<ToolName, IToolHandler>.Empty);
 
     }
 
@@ -184,11 +186,11 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
     /// <param name="groupName">分组名称。</param>
     /// <param name="cancellationToken">用于取消异步操作的取消令牌。</param>
     /// <returns>属于指定分组的工具处理器只读字典，若无则返回空字典。</returns>
-    public Task<IReadOnlyDictionary<string, IToolHandler>> GetToolsByGroupAsync(string groupName, CancellationToken cancellationToken = default) {
+    public Task<IReadOnlyDictionary<ToolName, IToolHandler>> GetToolsByGroupAsync(string groupName, CancellationToken cancellationToken = default) {
         ArgumentException.ThrowIfNullOrEmpty(groupName);
 
         var bucket = _groupIndex.GetValueOrDefault(groupName);
-        return Task.FromResult<IReadOnlyDictionary<string, IToolHandler>>(bucket is not null ? bucket : FrozenDictionary<string, IToolHandler>.Empty);
+        return Task.FromResult<IReadOnlyDictionary<ToolName, IToolHandler>>(bucket is not null ? bucket : FrozenDictionary<ToolName, IToolHandler>.Empty);
 
     }
 
@@ -201,13 +203,13 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
     /// <param name="onProgress">可选的进度回调，可为 null。</param>
     /// <returns>工具执行结果；若工具不存在或执行出错，则返回包含错误信息的 <see cref="ToolResult"/>。</returns>
     public async Task<ToolResult> ExecuteToolAsync(
-        string toolName,
+        ToolName toolName,
         Dictionary<string, JsonElement> arguments,
         CancellationToken cancellationToken = default,
         ToolProgressCallback? onProgress = null) {
-        ArgumentException.ThrowIfNullOrEmpty(toolName);
+        if (toolName.IsEmpty) throw new ArgumentException("工具名不能为空", nameof(toolName));
         ArgumentNullException.ThrowIfNull(arguments);
-        var trace = ToolTraceScope.Begin(toolName, arguments);
+        var trace = ToolTraceScope.Begin(toolName.Value, arguments);
 
         if (!_tools.TryGetValue(toolName, out var handler)) {
             return trace.Complete(new ToolResult {
@@ -225,7 +227,7 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
                 IsError = true
             }, "cancelled");
         } catch (Exception ex) when (ex is not OperationCanceledException) {
-            return trace.Complete(ToolExceptionDiagnosticHelper.BuildErrorResult(toolName, ex, null));
+            return trace.Complete(ToolExceptionDiagnosticHelper.BuildErrorResult(toolName.Value, ex, null));
         }
     }
 
@@ -235,8 +237,8 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
     /// <param name="toolName">工具名称。</param>
     /// <param name="cancellationToken">用于取消异步操作的取消令牌。</param>
     /// <returns>若找到则返回工具元信息，否则返回 null。</returns>
-    public Task<ToolInfo?> GetToolInfoAsync(string toolName, CancellationToken cancellationToken = default) {
-        if (!_tools.TryGetValue(toolName, out var handler)) return Task.FromResult<ToolInfo?>(null);
+    public Task<ToolInfo?> GetToolInfoAsync(ToolName toolName, CancellationToken cancellationToken = default) {
+        if (toolName.IsEmpty || !_tools.TryGetValue(toolName, out var handler)) return Task.FromResult<ToolInfo?>(null);
         return Task.FromResult<ToolInfo?>(ToToolInfo(handler));
     }
 
@@ -274,8 +276,8 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
     /// <param name="toolName">工具名称。</param>
     /// <param name="cancellationToken">用于取消异步操作的取消令牌。</param>
     /// <returns>若工具已注册则返回 true，否则返回 false。</returns>
-    public Task<bool> ContainsToolAsync(string toolName, CancellationToken cancellationToken = default) {
-        ArgumentException.ThrowIfNullOrEmpty(toolName);
+    public Task<bool> ContainsToolAsync(ToolName toolName, CancellationToken cancellationToken = default) {
+        if (toolName.IsEmpty) throw new ArgumentException("工具名不能为空", nameof(toolName));
 
         return Task.FromResult(_tools.ContainsKey(toolName));
 
@@ -316,32 +318,32 @@ public sealed partial class LocalToolRegistry : IToolRegistry {
         return default;
     }
 
-    private void AddToIndex(IToolHandler handler) {
-        var kindBucket = _kindIndex.GetOrAdd(handler.Kind, _ => new ConcurrentDictionary<string, IToolHandler>());
-        kindBucket[handler.Name] = handler;
+    private void AddToIndex(ToolName toolName, IToolHandler handler) {
+        var kindBucket = _kindIndex.GetOrAdd(handler.Kind, _ => new ConcurrentDictionary<ToolName, IToolHandler>());
+        kindBucket[toolName] = handler;
 
         if (handler.GroupName is not null) {
-            var groupBucket = _groupIndex.GetOrAdd(handler.GroupName, _ => new ConcurrentDictionary<string, IToolHandler>(StringComparer.OrdinalIgnoreCase));
-            groupBucket[handler.Name] = handler;
+            var groupBucket = _groupIndex.GetOrAdd(handler.GroupName, _ => new ConcurrentDictionary<ToolName, IToolHandler>());
+            groupBucket[toolName] = handler;
         }
     }
 
-    private void RemoveFromIndex(IToolHandler handler) {
+    private void RemoveFromIndex(ToolName toolName, IToolHandler handler) {
         if (_kindIndex.TryGetValue(handler.Kind, out var kindBucket))
-            kindBucket.TryRemove(handler.Name, out _);
+            kindBucket.TryRemove(toolName, out _);
 
         if (handler.GroupName is not null && _groupIndex.TryGetValue(handler.GroupName, out var groupBucket))
-            groupBucket.TryRemove(handler.Name, out _);
+            groupBucket.TryRemove(toolName, out _);
     }
 
-    private void OnToolRegistered(string toolName, string description) {
+    private void OnToolRegistered(ToolName toolName, string description) {
         ToolRegistered?.Invoke(this, new ToolRegisteredEventArgs {
             ToolName = toolName,
             Description = description
         });
     }
 
-    private void OnToolUnregistered(string toolName) {
+    private void OnToolUnregistered(ToolName toolName) {
         ToolUnregistered?.Invoke(this, new ToolUnregisteredEventArgs {
             ToolName = toolName
         });

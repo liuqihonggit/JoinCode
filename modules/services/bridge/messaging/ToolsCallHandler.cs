@@ -33,7 +33,16 @@ public sealed class ToolsCallHandler : IMessageHandler {
         }
 
         try {
-            var handler = await context.ToolRegistry.GetToolAsync(request.ToolName, cancellationToken).ConfigureAwait(false);
+            // 协议 DTO 保持字符串；进入本地注册表前显式转 ToolName，非法名按「工具不存在」响应并保留原名称文本，不抛异常。
+            if (!ToolName.TryParse(request.ToolName, out var toolName)) {
+                return new ToolsCallResponse {
+                    Id = MessageId.New(),
+                    ToolCallId = ToolCallId.From(request.Id.Value),
+                    Success = false,
+                    Error = $"Tool not found: {request.ToolName}"
+                };
+            }
+            var handler = await context.ToolRegistry.GetToolAsync(toolName, cancellationToken).ConfigureAwait(false);
             if (handler == null) {
                 return new ToolsCallResponse {
                     Id = MessageId.New(),

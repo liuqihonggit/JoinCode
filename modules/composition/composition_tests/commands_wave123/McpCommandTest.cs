@@ -40,7 +40,7 @@ public sealed class McpCommandTest {
         registry.Setup(r => r.GetAllRemoteClientsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(clients ?? new Dictionary<ClientId, IMcpClient>());
         registry.Setup(r => r.GetAllToolsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, IToolHandler>());
+            .ReturnsAsync(new Dictionary<ToolName, IToolHandler>());
         return registry;
     }
 
@@ -119,8 +119,8 @@ public sealed class McpCommandTest {
     [Fact]
     public async Task Execute_Status_ShowsToolListAndServerStats() {
         var toolHandler = new Mock<IToolHandler>();
-        var tools = new Dictionary<string, IToolHandler> {
-            ["tool-a"] = toolHandler.Object,
+        var tools = new Dictionary<ToolName, IToolHandler> {
+            [ToolName.Parse("tool-a")] = toolHandler.Object,
         };
         var registry = CreateRegistry(localTools: 3, remoteClients: 1);
         registry.Setup(r => r.GetAllToolsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(tools);

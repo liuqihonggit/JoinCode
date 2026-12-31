@@ -173,7 +173,7 @@ public sealed partial class InteractiveHandler : ServiceEntity {
         // PermissionUpdate → PermissionCallbackUpdate 映射
         var bridgeSuggestions = @params.Result.Suggestions?.ConvertAll(s =>
             new PermissionCallbackUpdate {
-                ToolName = s.ToolName,
+                ToolName = s.ToolName.Value,
                 PermissionMode = s.Action,
             });
 
@@ -230,13 +230,19 @@ public sealed partial class InteractiveHandler : ServiceEntity {
         int permissionPromptStartTimeMs,
         Dictionary<string, JsonElement> displayInput,
         PermissionCallbackResponse response) {
-        // PermissionCallbackUpdate → PermissionUpdate 映射
-        var permissionUpdates = response.UpdatedPermissions?.ConvertAll(u =>
-            new PermissionUpdate {
-                ToolName = u.ToolName ?? string.Empty,
-                Action = u.PermissionMode ?? string.Empty,
-                Destination = string.Empty,
-            });
+        // PermissionCallbackUpdate → PermissionUpdate 映射 — 外部回传工具名按宽松边界解析，非法条目丢弃。
+        List<PermissionUpdate>? permissionUpdates = null;
+        if (response.UpdatedPermissions is { Count: > 0 } bridgeUpdates) {
+            permissionUpdates = [];
+            foreach (var u in bridgeUpdates) {
+                if (!ToolName.TryParse(u.ToolName, out var toolName)) continue;
+                permissionUpdates.Add(new PermissionUpdate {
+                    ToolName = toolName,
+                    Action = u.PermissionMode ?? string.Empty,
+                    Destination = string.Empty,
+                });
+            }
+        }
 
         if (permissionUpdates?.Count > 0 && @params.PermissionPersistence != null) {
             try {

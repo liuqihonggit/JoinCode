@@ -3,7 +3,7 @@ namespace Services.SystemActuator;
 /// <summary>
 /// 工具执行信息 — 记录每个工具（如 bash）的子进程生命周期（ADR 0152 session 级别工具 map）
 /// </summary>
-/// <param name="ToolName">工具唯一描述名（如 "bash:ls" / "bash:dotnet build"）</param>
+/// <param name="ToolName">工具唯一描述名（如 "bash:ls" / "bash:dotnet_build"）</param>
 /// <param name="ProcessId">子进程 ID</param>
 /// <param name="StartTime">开始时间（UTC）— 仅用于排序与展示，不参与预算判定（ADR 0177）</param>
 /// <param name="TimeoutDuration">超时时间（总超时上限）</param>
@@ -11,7 +11,7 @@ namespace Services.SystemActuator;
 /// <param name="KillThreshold">真实杀死时间（到此时强制杀死子进程）</param>
 /// <param name="AgentId">启动此工具的子代理 ID（子代理崩溃时杀死其所有工具子进程）</param>
 public sealed record ToolLifecycleInfo(
-    string ToolName,
+    ToolName ToolName,
     int ProcessId,
     DateTime StartTime,
     TimeSpan TimeoutDuration,
@@ -102,7 +102,7 @@ public sealed record ToolLifecycleInfo(
     public long? UndeliveredSinceActiveMs { get; init; }
 
     /// <summary>map 内部索引键 — 有实例键用实例键，否则退化为工具名</summary>
-    public string Key => InstanceId ?? ToolName;
+    public string Key => InstanceId ?? ToolName.Value;
 
     /// <summary>是否到达警报时间（按活跃时长判定，睡眠不计入）</summary>
     public bool ShouldWarn(TimeSpan active) => active >= WarningThreshold;
@@ -177,11 +177,14 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
         _tools.TryGetValue(keyOrToolName, out var info) ? info : FindByToolName(keyOrToolName);
 
     /// <summary>按工具名扫描同名实例，返回最早启动的一个（注销与查询共用）</summary>
-    private ToolLifecycleInfo? FindByToolName(string toolName) =>
-        _tools.Values
-            .Where(t => string.Equals(t.ToolName, toolName, StringComparison.Ordinal))
+    private ToolLifecycleInfo? FindByToolName(string toolName) {
+        if (!ToolName.TryParse(toolName, out var parsed))
+            return null;
+        return _tools.Values
+            .Where(t => t.ToolName == parsed)
             .OrderBy(t => t.StartTime)
             .FirstOrDefault();
+    }
 
     /// <summary>获取所有工具</summary>
     public IReadOnlyDictionary<string, ToolLifecycleInfo> GetAll() => _tools;
@@ -203,7 +206,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
     public int KillByCommand(CommandLine command, SessionId? sessionId = null, AgentId? agentId = null) {
         var toolName = BuildToolName(command);
         var killed = 0;
-        foreach (var info in _tools.Values.Where(t => string.Equals(t.ToolName, toolName, StringComparison.Ordinal)
+        foreach (var info in _tools.Values.Where(t => t.ToolName == toolName
                      && (sessionId is null || t.SessionId == sessionId)
                      && (agentId is null || t.AgentId == agentId)).ToList()) {
             if (TryKillProcess(info))
@@ -261,10 +264,20 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
         return true;
     }
 
-    /// <summary>构造工具注册名 — 统一命名格式，供注册方和查找方共用</summary>
-    public static string BuildToolName(CommandLine command) {
+    /// <summary>
+    /// 构造工具注册名 — 统一命名格式，供注册方和查找方共用。
+    /// 取原始命令前 50 个字符拼接 <c>bash:</c> 前缀，并将不符合 ToolName 字符集 <c>[A-Za-z0-9_.:-]</c>
+    /// 的字符（空格、引号、路径分隔符、非 ASCII 等）逐字符替换为 <c>_</c>，保证结果始终是合法 ToolName。
+    /// </summary>
+    public static ToolName BuildToolName(CommandLine command) {
         var text = command.Value;
-        return $"bash:{text[..Math.Min(50, text.Length)]}";
+        var take = Math.Min(50, text.Length);
+        var builder = new StringBuilder("bash:", 5 + take);
+        for (var i = 0; i < take; i++) {
+            var c = text[i];
+            builder.Append(char.IsAsciiLetterOrDigit(c) || c is '_' or '.' or ':' or '-' ? c : '_');
+        }
+        return ToolName.Parse(builder.ToString());
     }
 
     /// <summary>
@@ -656,7 +669,7 @@ public sealed class SessionToolMap : IToolLifecycleKiller {
         var active = ActiveElapsed(info);
         var wall = DateTime.UtcNow - info.StartTime;
         var suspended = wall > active ? wall - active : TimeSpan.Zero;
-        return new(info.ToolName, info.ProcessId, info.AgentId, active, info.WarningThreshold, info.KillThreshold) {
+        return new(info.ToolName.Value, info.ProcessId, info.AgentId, active, info.WarningThreshold, info.KillThreshold) {
             SessionId = info.SessionId,
             InstanceId = info.InstanceId,
             BackgroundTaskId = info.BackgroundTaskId,

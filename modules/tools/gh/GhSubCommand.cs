@@ -46,12 +46,12 @@ internal static class GhSubCommand {
             return 1;
         }
 
-        if (!GhDispatcher.ContainsTool(resolved.ToolName)) {
+        if (!ToolName.TryParse(resolved.ToolName, out var resolvedToolName) || !GhDispatcher.ContainsTool(resolvedToolName)) {
             TerminalHelper.WriteError(ToolNotFoundMessage(resolved));
             return 1;
         }
 
-        var parameters = GhDispatcher.GetParams(resolved.ToolName);
+        var parameters = GhDispatcher.GetParams(resolvedToolName);
         var bound = GhArgsBinder.Bind(resolved.Tail, parameters, resolved.ToolName, out var bindError);
         if (bound is null) {
             TerminalHelper.WriteError(bindError ?? "gh 参数绑定失败");
@@ -69,13 +69,13 @@ internal static class GhSubCommand {
             return 1;
         }
         var toolName = args[index + 1];
-        if (!GhDispatcher.ContainsTool(toolName)) {
+        if (!ToolName.TryParse(toolName, out var parsedToolName) || !GhDispatcher.ContainsTool(parsedToolName)) {
             TerminalHelper.WriteError(UnknownToolMessage(toolName));
             return 1;
         }
         var tail = args[(index + 2)..];
         var json = FlatSubCommandRouter.ShouldOutputJson(args);
-        var parameters = GhDispatcher.GetParams(toolName);
+        var parameters = GhDispatcher.GetParams(parsedToolName);
         var bound = GhArgsBinder.Bind(tail, parameters, toolName, out var bindError);
         if (bound is null) {
             TerminalHelper.WriteError(bindError ?? "gh 参数绑定失败");
@@ -177,10 +177,14 @@ internal static class GhSubCommand {
         var prevTimer = GhTimingTracker.CurrentTimer.Value;
         GhTimingTracker.CurrentTimer.Value = tracker;
         ToolResult? result;
+        if (!ToolName.TryParse(toolName, out var parsedToolName)) {
+            TerminalHelper.WriteError(UnknownToolMessage(toolName));
+            return 1;
+        }
         try {
             // 进度回调走 stderr: stdout 只留给最终数据, 长轮询(如 run wait)期间不再像卡死
             result = await GhDispatcher.InvokeAsync(
-                toolName, bound, ct,
+                parsedToolName, bound, ct,
                 progress => TerminalHelper.WriteError($"[gh] {progress.Message}")).ConfigureAwait(false);
         } catch (JqSyntaxException ex) {
             // jq 写错属参数错误（不是执行失败）：报原因 + 退出 2，避免静默回退成整份 JSON
@@ -213,6 +217,7 @@ internal static class GhSubCommand {
     private static string UnknownToolMessage(string toolName) {
         var lowered = toolName.ToLowerInvariant();
         var candidates = GhDispatcher.GetToolNames()
+            .Select(n => n.Value)
             .Where(n => n.Contains(lowered, StringComparison.OrdinalIgnoreCase))
             .Take(10)
             .ToList();
@@ -224,6 +229,7 @@ internal static class GhSubCommand {
     private static string ToolNotFoundMessage(GhResolvedCommand resolved) {
         var prefix = resolved.Action is null ? $"gh_{resolved.Group}" : $"gh_{resolved.Group}_";
         var candidates = GhDispatcher.GetToolNames()
+            .Select(n => n.Value)
             .Where(n => n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             .Select(t => resolved.Action is null ? t : t[prefix.Length..])
             .Select(t => t.Replace('_', '-'))
@@ -240,11 +246,11 @@ internal static class GhSubCommand {
         var normalizedAction = action.Replace('-', '_');
         var toolName = string.IsNullOrEmpty(normalizedAction)
             ? $"gh_{normalizedGroup}" : $"gh_{normalizedGroup}_{normalizedAction}";
-        if (!GhDispatcher.ContainsTool(toolName)) {
+        if (!ToolName.TryParse(toolName, out var parsedToolName) || !GhDispatcher.ContainsTool(parsedToolName)) {
             TerminalHelper.WriteLine(GhCommandResolver.Usage);
             return 0;
         }
-        var parameters = GhDispatcher.GetParams(toolName);
+        var parameters = GhDispatcher.GetParams(parsedToolName);
         var sb = new StringBuilder(512);
         sb.AppendLine($"工具: {toolName}");
         var resolution = ToolExecutionPolicyDefaults.Current.ResolveByToolId(toolName);
@@ -282,6 +288,7 @@ internal static class GhSubCommand {
         var normalizedGroup = group.Replace('-', '_');
         var prefix = $"gh_{normalizedGroup}_";
         var actions = GhDispatcher.GetToolNames()
+            .Select(n => n.Value)
             .Where(n => n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             .Select(n => n[prefix.Length..].Replace('_', '-'))
             .OrderBy(n => n, StringComparer.Ordinal)

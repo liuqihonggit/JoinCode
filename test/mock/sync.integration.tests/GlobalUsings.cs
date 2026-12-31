@@ -28,6 +28,7 @@ global using JoinCode.Abstractions.Mcp.Registry;
 global using JoinCode.Abstractions.Pipeline;
 global using JoinCode.Abstractions.Transport;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Pipelines;
 global using JoinCode.Transport;
 global using Microsoft.Extensions.Configuration;

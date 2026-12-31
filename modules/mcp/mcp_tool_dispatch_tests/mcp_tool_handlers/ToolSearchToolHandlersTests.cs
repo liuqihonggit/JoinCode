@@ -19,7 +19,7 @@ public class ToolSearchToolHandlersTests {
     [Fact]
     public async Task SearchToolsAsync_NoTools_ReturnsSuccess() {
         _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, IToolHandler>());
+            .ReturnsAsync(new Dictionary<ToolName, IToolHandler>());
 
         var result = await _handler.SearchToolsAsync("no_such_tool_zzz", cancellationToken: CancellationToken.None).ConfigureAwait(true);
 
@@ -32,7 +32,7 @@ public class ToolSearchToolHandlersTests {
     [Fact]
     public async Task SearchToolsAsync_ListGroups_ReportsExactGroupCounts() {
         _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, IToolHandler>());
+            .ReturnsAsync(new Dictionary<ToolName, IToolHandler>());
 
         var result = await _handler.SearchToolsAsync("list_groups", cancellationToken: CancellationToken.None).ConfigureAwait(true);
 
@@ -48,7 +48,7 @@ public class ToolSearchToolHandlersTests {
     [Fact]
     public async Task SearchToolsAsync_Select_UsesCanonicalNamesAndAliases() {
         _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, IToolHandler>());
+            .ReturnsAsync(new Dictionary<ToolName, IToolHandler>());
 
         var result = await _handler.SearchToolsAsync("select:add-dir,gh_pr_create,read", cancellationToken: CancellationToken.None).ConfigureAwait(true);
 
@@ -62,7 +62,7 @@ public class ToolSearchToolHandlersTests {
     [Fact]
     public async Task SearchToolsAsync_MapAgent_ReturnsAll78AgentTools() {
         _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, IToolHandler>());
+            .ReturnsAsync(new Dictionary<ToolName, IToolHandler>());
 
         var result = await _handler.SearchToolsAsync("map[agent]", cancellationToken: CancellationToken.None).ConfigureAwait(true);
 
@@ -76,7 +76,7 @@ public class ToolSearchToolHandlersTests {
     [Fact]
     public async Task SearchToolsAsync_PullRequest_FindsGithubAndSlashTools() {
         _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, IToolHandler>());
+            .ReturnsAsync(new Dictionary<ToolName, IToolHandler>());
 
         var result = await _handler.SearchToolsAsync("pull request", max_results: 20, cancellationToken: CancellationToken.None).ConfigureAwait(true);
 
@@ -91,7 +91,7 @@ public class ToolSearchToolHandlersTests {
     public async Task SearchToolsAsync_WithTools_ReturnsSuccess() {
         var mockHandler = new Mock<IToolHandler>();
         mockHandler.SetupGet(x => x.Description).Returns("A test tool");
-        var dict = new Dictionary<string, IToolHandler> { { "test_tool", mockHandler.Object } };
+        var dict = new Dictionary<ToolName, IToolHandler> { { ToolName.Parse("test_tool"), mockHandler.Object } };
         _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(dict);
 
@@ -106,7 +106,7 @@ public class ToolSearchToolHandlersTests {
         var mcpHandler = new Mock<IToolHandler>();
         mcpHandler.SetupGet(x => x.Description).Returns("Remote MCP echo tool");
         mcpHandler.SetupGet(x => x.Kind).Returns(ToolKind.Mcp);
-        var dict = new Dictionary<string, IToolHandler> { { "mcp__remote_echo", mcpHandler.Object } };
+        var dict = new Dictionary<ToolName, IToolHandler> { { ToolName.Parse("mcp__remote_echo"), mcpHandler.Object } };
         _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(dict);
 
@@ -125,10 +125,10 @@ public class ToolSearchToolHandlersTests {
         var systemHandler = new Mock<IToolHandler>();
         systemHandler.SetupGet(x => x.Description).Returns("Local file read");
         systemHandler.SetupGet(x => x.Kind).Returns(ToolKind.System);
-        var dict = new Dictionary<string, IToolHandler>
+        var dict = new Dictionary<ToolName, IToolHandler>
         {
-            { "file_read", systemHandler.Object },
-            { "mcp__db_read", mcpHandler.Object },
+            { ToolName.Parse("file_read"), systemHandler.Object },
+            { ToolName.Parse("mcp__db_read"), mcpHandler.Object },
         };
         _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(dict);

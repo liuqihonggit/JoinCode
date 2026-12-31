@@ -53,11 +53,11 @@ public sealed class RememberSkillTests {
             Dictionary<string, JsonElement>? captured = null;
             gateway
                 .Setup(x => x.ExecuteAsync(
-                    It.IsAny<string>(),
+                    It.IsAny<ToolName>(),
                     It.IsAny<Dictionary<string, JsonElement>>(),
                     It.IsAny<CancellationToken>(),
                     It.IsAny<ToolProgressCallback?>()))
-                .Callback<string, Dictionary<string, JsonElement>, CancellationToken, ToolProgressCallback?>((_, args, _, _) => captured = args)
+                .Callback<ToolName, Dictionary<string, JsonElement>, CancellationToken, ToolProgressCallback?>((_, args, _, _) => captured = args)
                 .ReturnsAsync(new ToolResult {
                     IsError = false,
                     Content = new List<ToolContent> { new() { Type = ToolContentType.Text, Text = "ok" } }

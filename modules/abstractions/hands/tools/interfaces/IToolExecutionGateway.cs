@@ -15,7 +15,7 @@ public interface IToolExecutionGateway {
     /// <param name="onProgress">进度回调（可选）</param>
     /// <returns>工具执行结果</returns>
     Task<ToolResult> ExecuteAsync(
-        string toolName,
+        ToolName toolName,
         Dictionary<string, JsonElement> arguments,
         CancellationToken cancellationToken = default,
         ToolProgressCallback? onProgress = null);

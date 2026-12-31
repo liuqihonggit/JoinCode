@@ -16,5 +16,6 @@ global using JoinCode.Abstractions.LLM;
 global using JoinCode.Abstractions.Models.Agent;
 global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Cli;
 global using System.Globalization;

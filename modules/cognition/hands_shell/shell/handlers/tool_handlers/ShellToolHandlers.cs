@@ -294,7 +294,7 @@ public partial class ShellToolHandlers : ShellToolBase {
                 ? $"（挂起 {(int)suspended.TotalSeconds}s）"
                 : string.Empty;
             var handle = info.BackgroundTaskId is { IsEmpty: false } taskId ? $" | task_id={taskId}" : string.Empty;
-            builder.AppendLine($"- PID={info.ProcessId} {info.ToolName} 活跃 {elapsed}s{suspendedNote}{handle}");
+            builder.AppendLine($"- PID={info.ProcessId} {info.ToolName.Value} 活跃 {elapsed}s{suspendedNote}{handle}");
         }
         return builder.ToString();
     }

@@ -281,7 +281,7 @@ public class HookConditionEvaluatorInternalTests {
     public void EvaluateInputCondition_NoInputPayload_Should_Return_False() {
         var input = new HookInput {
             Event = HookEvent.PreToolUse,
-            ToolName = ShellToolNameEnumConstants.Bash,
+            ToolName = ToolName.Parse(ShellToolNameEnumConstants.Bash),
             Matcher = ShellToolNameEnumConstants.Bash,
             Payload = new Dictionary<string, JsonElement>()
         };
@@ -297,7 +297,7 @@ public class HookConditionEvaluatorInternalTests {
         }
         return new HookInput {
             Event = hookEvent,
-            ToolName = toolName,
+            ToolName = ToolName.From(toolName),
             Matcher = matcher ?? toolName,
             Payload = payload
         };

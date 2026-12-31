@@ -215,7 +215,9 @@ public class WorktreeMiddlewareOrderAgnosticTests {
         context.Session!.WorktreePath.Value.Should().NotBeEmpty();
         context.WorktreeObjectId.IsEmpty.Should().BeFalse("SessionSaveMiddleware 应写入规范记录 ObjectId");
 
-        await using var record = EntityResolver.Resolve<WorktreeEntity>(context.WorktreeObjectId)!;
+        var resolved = EntityResolver.Resolve<WorktreeEntity>(context.WorktreeObjectId)
+            ?? throw new InvalidOperationException("未能解析新建的 WorktreeEntity");
+        await using var record = resolved;
         record.Should().NotBeNull();
         record.WorktreePath.Should().Be(context.WorktreePath);
         record.BranchName.HasValue.Should().BeTrue();

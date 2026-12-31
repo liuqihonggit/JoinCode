@@ -119,7 +119,7 @@ public sealed class BridgeIntegrationTests {
 
     [Fact]
     public async Task BridgeClient_GeneratesJwtTokenOnStart() {
-        await using var jwtService = new BridgeJwtService(new BridgeConfig { JwtSecretKey = "test-secret-key-for-integration-test" }, NullLogger.Instance);
+        await using var jwtService = new BridgeJwtService(new BridgeConfig { JwtSecretKey = SecretString.From("test-secret-key-for-integration-test") }, NullLogger.Instance);
 
         // Act - 模拟 BridgeClient 启动时生成 JWT Token
         var token = jwtService.GenerateToken(ClientId.From("bridge-client"), 3600);
@@ -135,7 +135,7 @@ public sealed class BridgeIntegrationTests {
 
     [Fact]
     public async Task BridgeClient_JwtTokenRefreshWorks() {
-        await using var jwtService = new BridgeJwtService(new BridgeConfig { JwtSecretKey = "test-secret-key-for-refresh-test" }, NullLogger.Instance);
+        await using var jwtService = new BridgeJwtService(new BridgeConfig { JwtSecretKey = SecretString.From("test-secret-key-for-refresh-test") }, NullLogger.Instance);
         // 使用 299 秒过期，使其立即进入刷新窗口（剩余 <= 300 秒）
         var token = jwtService.GenerateToken(ClientId.From("bridge-client"), 299);
 

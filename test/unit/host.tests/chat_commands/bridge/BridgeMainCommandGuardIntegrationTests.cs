@@ -105,7 +105,7 @@ public sealed class BridgeMainCommandGuardIntegrationTests {
                 It.Is<string>(p => p == "anthropic"),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new OAuthToken {
-                AccessToken = "stored-token",
+                AccessToken = SecretString.From("stored-token"),
                 ExpiresAt = DateTimeOffset.UtcNow.AddHours(1)
             });
         var command = CreateCommand(tokenStorage: tokenMock.Object);
@@ -124,7 +124,7 @@ public sealed class BridgeMainCommandGuardIntegrationTests {
                 It.Is<string>(p => p == "anthropic"),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new OAuthToken {
-                AccessToken = "stored-token-abc",
+                AccessToken = SecretString.From("stored-token-abc"),
                 ExpiresAt = DateTimeOffset.UtcNow.AddHours(1)
             });
         var command = CreateCommand(tokenStorage: tokenMock.Object);
@@ -146,7 +146,7 @@ public sealed class BridgeMainCommandGuardIntegrationTests {
                 It.Is<string>(p => p == "anthropic"),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new OAuthToken {
-                AccessToken = "expired-token",
+                AccessToken = SecretString.From("expired-token"),
                 ExpiresAt = DateTimeOffset.UtcNow.AddHours(-1)
             });
         var command = CreateCommand(tokenStorage: tokenMock.Object);

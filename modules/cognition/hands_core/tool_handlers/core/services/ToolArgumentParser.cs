@@ -194,7 +194,7 @@ public sealed class ToolArgumentParser {
             : new Dictionary<string, JsonElement>();
 
         return new ToolCallRequest {
-            ToolName = toolName,
+            ToolName = ToolName.From(toolName),
             Arguments = arguments
         };
     }

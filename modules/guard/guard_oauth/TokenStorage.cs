@@ -36,10 +36,10 @@ public interface ITokenStorage {
 /// OAuth Token 信息
 /// </summary>
 public sealed record OAuthToken {
-    /// <summary>访问令牌</summary>
-    public required string AccessToken { get; init; }
-    /// <summary>刷新令牌，可为空</summary>
-    public string? RefreshToken { get; init; }
+    /// <summary>访问令牌（敏感凭据，禁止写入日志、异常消息或用户可见文本；明文仅通过 <see cref="SecretString.Reveal"/> 取用）。</summary>
+    public required SecretString AccessToken { get; init; }
+    /// <summary>刷新令牌，可为空（null 表示未设置；敏感凭据，禁止写入日志、异常消息或用户可见文本）。</summary>
+    public SecretString? RefreshToken { get; init; }
     /// <summary>令牌类型，默认为 "Bearer"</summary>
     public string TokenType { get; init; } = "Bearer";
     /// <summary>过期时间</summary>

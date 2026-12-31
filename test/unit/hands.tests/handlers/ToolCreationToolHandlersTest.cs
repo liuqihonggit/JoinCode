@@ -164,10 +164,10 @@ public sealed class ToolCreationToolHandlersTest : IAsyncLifetime {
 
     [Fact]
     public async Task ExecuteToolAsync_UnknownTool_ShouldReturnErrorNotThrow() {
-        var act = async () => await _registry.ExecuteToolAsync("unknown", new Dictionary<string, JsonElement>(), default).ConfigureAwait(true);
+        var act = async () => await _registry.ExecuteToolAsync(ToolName.Parse("unknown"), new Dictionary<string, JsonElement>(), default).ConfigureAwait(true);
 
         await act.Should().NotThrowAsync().ConfigureAwait(true);
-        var result = await _registry.ExecuteToolAsync("unknown", new Dictionary<string, JsonElement>(), default).ConfigureAwait(true);
+        var result = await _registry.ExecuteToolAsync(ToolName.Parse("unknown"), new Dictionary<string, JsonElement>(), default).ConfigureAwait(true);
         result.IsError.Should().BeTrue();
     }
 
@@ -223,10 +223,10 @@ public sealed class ToolCreationToolHandlersTest : IAsyncLifetime {
             return Task.CompletedTask;
         }
 
-        public Task RegisterToolAsync(string name, string description, ToolSchema inputSchema, ToolHandler handler, CancellationToken cancellationToken = default, ToolKind kind = ToolKind.System, string? groupName = null, ToolTimeoutPolicy? timeoutPolicy = null, string? category = null) {
+        public Task RegisterToolAsync(ToolName name, string description, ToolSchema inputSchema, ToolHandler handler, CancellationToken cancellationToken = default, ToolKind kind = ToolKind.System, string? groupName = null, ToolTimeoutPolicy? timeoutPolicy = null, string? category = null) {
             if (ShouldFailRegistration) throw new InvalidOperationException("Mock registration failure");
-            var toolHandler = new DelegateToolHandler(name, description, inputSchema, handler, kind, groupName, timeoutPolicy, category);
-            RegisteredHandlers[name] = toolHandler;
+            var toolHandler = new DelegateToolHandler(name.Value, description, inputSchema, handler, kind, groupName, timeoutPolicy, category);
+            RegisteredHandlers[name.Value] = toolHandler;
             return Task.CompletedTask;
         }
 
@@ -236,33 +236,34 @@ public sealed class ToolCreationToolHandlersTest : IAsyncLifetime {
             return Task.CompletedTask;
         }
 
-        public Task<bool> UnregisterToolAsync(string toolName, CancellationToken cancellationToken = default) =>
-            Task.FromResult(RegisteredHandlers.Remove(toolName));
+        public Task<bool> UnregisterToolAsync(ToolName toolName, CancellationToken cancellationToken = default) =>
+            Task.FromResult(RegisteredHandlers.Remove(toolName.Value));
 
-        public Task<IToolHandler?> GetToolAsync(string toolName, CancellationToken cancellationToken = default) =>
-            Task.FromResult(RegisteredHandlers.GetValueOrDefault(toolName));
+        public Task<IToolHandler?> GetToolAsync(ToolName toolName, CancellationToken cancellationToken = default) =>
+            Task.FromResult(RegisteredHandlers.GetValueOrDefault(toolName.Value));
 
-        public Task<IReadOnlyDictionary<string, IToolHandler>> GetAllToolsAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyDictionary<string, IToolHandler>>(RegisteredHandlers);
+        public Task<IReadOnlyDictionary<ToolName, IToolHandler>> GetAllToolsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<ToolName, IToolHandler>>(
+                RegisteredHandlers.ToDictionary(kvp => ToolName.Parse(kvp.Key), kvp => kvp.Value));
 
-        public async Task<ToolResult> ExecuteToolAsync(string toolName, Dictionary<string, JsonElement> arguments, CancellationToken cancellationToken = default, ToolProgressCallback? onProgress = null) {
-            if (RegisteredHandlers.TryGetValue(toolName, out var handler)) {
+        public async Task<ToolResult> ExecuteToolAsync(ToolName toolName, Dictionary<string, JsonElement> arguments, CancellationToken cancellationToken = default, ToolProgressCallback? onProgress = null) {
+            if (RegisteredHandlers.TryGetValue(toolName.Value, out var handler)) {
                 return await handler.ExecuteAsync(arguments, cancellationToken, onProgress);
             }
             return new ToolResult {
                 IsError = true,
-                Content = [new() { Type = ToolContentType.Text, Text = $"Tool '{toolName}' not found" }]
+                Content = [new() { Type = ToolContentType.Text, Text = $"Tool '{toolName.Value}' not found" }]
             };
         }
 
-        public Task<ToolInfo?> GetToolInfoAsync(string toolName, CancellationToken cancellationToken = default) =>
+        public Task<ToolInfo?> GetToolInfoAsync(ToolName toolName, CancellationToken cancellationToken = default) =>
             Task.FromResult<ToolInfo?>(null);
 
         public Task<IReadOnlyList<ToolInfo>> GetAllToolInfosAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<ToolInfo>>([]);
 
-        public Task<bool> ContainsToolAsync(string toolName, CancellationToken cancellationToken = default) =>
-            Task.FromResult(RegisteredHandlers.ContainsKey(toolName));
+        public Task<bool> ContainsToolAsync(ToolName toolName, CancellationToken cancellationToken = default) =>
+            Task.FromResult(RegisteredHandlers.ContainsKey(toolName.Value));
 
         public Task<int> GetCountAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(RegisteredHandlers.Count);
@@ -278,13 +279,15 @@ public sealed class ToolCreationToolHandlersTest : IAsyncLifetime {
                 .Select(h => h.GroupName!)
                 .ToFrozenSet(StringComparer.OrdinalIgnoreCase));
 
-        public Task<IReadOnlyDictionary<string, IToolHandler>> GetToolsByKindAsync(ToolKind kind, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyDictionary<string, IToolHandler>>(
-                RegisteredHandlers.Where(kvp => kvp.Value.Kind == kind).ToDictionary(kvp => kvp.Key, kvp => kvp.Value));
+        public Task<IReadOnlyDictionary<ToolName, IToolHandler>> GetToolsByKindAsync(ToolKind kind, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<ToolName, IToolHandler>>(
+                RegisteredHandlers.Where(kvp => kvp.Value.Kind == kind)
+                    .ToDictionary(kvp => ToolName.Parse(kvp.Key), kvp => kvp.Value));
 
-        public Task<IReadOnlyDictionary<string, IToolHandler>> GetToolsByGroupAsync(string groupName, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyDictionary<string, IToolHandler>>(
-                RegisteredHandlers.Where(kvp => kvp.Value.GroupName == groupName).ToDictionary(kvp => kvp.Key, kvp => kvp.Value));
+        public Task<IReadOnlyDictionary<ToolName, IToolHandler>> GetToolsByGroupAsync(string groupName, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<ToolName, IToolHandler>>(
+                RegisteredHandlers.Where(kvp => kvp.Value.GroupName == groupName)
+                    .ToDictionary(kvp => ToolName.Parse(kvp.Key), kvp => kvp.Value));
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }

@@ -49,7 +49,7 @@ public sealed class QueryEngineTextFallbackTests {
 
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(new ToolResult {
                 Content = [new ToolContent { Type = ToolContentType.Text, Text = "工具已执行" }]
             });
@@ -98,7 +98,7 @@ public sealed class QueryEngineTextFallbackTests {
 
         queryService.Calls.Should().Be(2, "fallback 解析成功后应执行工具并继续下一轮");
         registry.Verify(r => r.ExecuteToolAsync(
-            "echo", It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Once);
+            ToolName.Parse("echo"), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Once);
         history.Should().Contain(m => m.Role == MessageRole.Assistant && m.Content == "先说明",
             "assistant 消息只保留工具调用块之外的纯文本");
         history.Should().Contain(m => m.Role == MessageRole.Tool && m.Content != null && m.Content.Contains("工具已执行"));

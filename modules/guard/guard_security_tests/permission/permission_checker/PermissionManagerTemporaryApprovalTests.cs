@@ -23,7 +23,7 @@ public sealed class PermissionManagerTemporaryApprovalTests {
     [Fact]
     public async Task ApproveToolTemporarily_未批准时返回待确认() {
         var manager = CreatePermissionManager();
-        var request = new PermissionRequest(ShellToolNameEnumConstants.Bash);
+        var request = new PermissionRequest(ToolName.Parse(ShellToolNameEnumConstants.Bash));
 
         var result = await manager.CheckPermissionAsync(request);
 
@@ -34,7 +34,7 @@ public sealed class PermissionManagerTemporaryApprovalTests {
     [Fact]
     public async Task ApproveToolTemporarily_批准后立即授权() {
         var manager = CreatePermissionManager();
-        var request = new PermissionRequest(ShellToolNameEnumConstants.Bash);
+        var request = new PermissionRequest(ToolName.Parse(ShellToolNameEnumConstants.Bash));
 
         manager.ApproveToolTemporarily(ShellToolNameEnumConstants.Bash, TimeSpan.FromMinutes(5));
 
@@ -48,7 +48,7 @@ public sealed class PermissionManagerTemporaryApprovalTests {
     public async Task ApproveToolTemporarily_过期后恢复待确认() {
         var timeProvider = new FakeTimeProvider();
         var manager = CreatePermissionManager(timeProvider) as PermissionManager;
-        var request = new PermissionRequest(ShellToolNameEnumConstants.Bash);
+        var request = new PermissionRequest(ToolName.Parse(ShellToolNameEnumConstants.Bash));
 
         manager!.ApproveToolTemporarily(ShellToolNameEnumConstants.Bash, TimeSpan.FromMinutes(1));
         var granted = await manager.CheckPermissionAsync(request);

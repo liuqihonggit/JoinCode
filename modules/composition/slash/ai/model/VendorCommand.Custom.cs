@@ -57,7 +57,7 @@ public sealed partial class VendorCommand {
             Endpoint = tokens[2],
             Model = tokens[3],
             Effort = effort,
-            ApiKey = apiKey,
+            ApiKey = SecretString.From(apiKey),
             ApiKeyEnvVar = envVar,
         };
     }
@@ -111,7 +111,7 @@ public sealed partial class VendorCommand {
             Endpoint = endpoint,
             Model = model,
             Effort = effort,
-            ApiKey = apiKey,
+            ApiKey = SecretString.From(apiKey),
             ApiKeyEnvVar = envVar,
         };
     }

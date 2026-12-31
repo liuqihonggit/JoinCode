@@ -40,8 +40,8 @@ public sealed class BackgroundStatusDigestProviderTests {
             ShellTask(TaskId.From("local_bash_run01"), "dotnet build", TaskState.Running, DateTime.UtcNow.AddMinutes(-3)),
         ]);
         var toolMap = new SessionToolMap();
-        toolMap.Register(Lifecycle("bash:dotnet build", pid: 4242, backgroundTaskId: TaskId.From("local_bash_run01")));
-        toolMap.Register(Lifecycle("bash:sleep 600", pid: 5353));
+        toolMap.Register(Lifecycle("bash:dotnet_build", pid: 4242, backgroundTaskId: TaskId.From("local_bash_run01")));
+        toolMap.Register(Lifecycle("bash:sleep_600", pid: 5353));
         var provider = new BackgroundStatusDigestProvider(registry.Object, toolMap);
 
         var digest = await provider.BuildDigestAsync();
@@ -333,7 +333,7 @@ public sealed class BackgroundStatusDigestProviderTests {
     public async Task BuildDigestAsync_SkipsProcessTableEntryForBuildCommand() {
         var toolMap = new SessionToolMap();
         toolMap.Register(new ToolLifecycleInfo(
-            ToolName: "Bash",
+            ToolName: ToolName.Parse("Bash"),
             ProcessId: 4242,
             StartTime: DateTime.UtcNow.AddSeconds(-30),
             TimeoutDuration: TimeSpan.FromMinutes(10),
@@ -567,7 +567,7 @@ public sealed class BackgroundStatusDigestProviderTests {
 
     /// <summary>构造一条进程生命周期条目 — 与 SystemActuatorCommandContext 注册时的形态一致。</summary>
     private static ToolLifecycleInfo Lifecycle(string toolName, int pid, TaskId? backgroundTaskId = null) => new(
-        ToolName: toolName,
+        ToolName: ToolName.Parse(toolName),
         ProcessId: pid,
         StartTime: DateTime.UtcNow.AddMinutes(-1),
         TimeoutDuration: TimeSpan.FromMinutes(10),
@@ -590,7 +590,7 @@ public sealed class BackgroundStatusDigestProviderTests {
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5)) {
-            InstanceId = $"{toolName}#{pid}",
+            InstanceId = $"{toolName.Value}#{pid}",
             Subject = subject,
             WaitKey = waitKey,
         };

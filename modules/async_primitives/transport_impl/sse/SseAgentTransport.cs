@@ -10,8 +10,8 @@ public sealed partial class SseTransportConfig {
     /// <summary>消息发送端点（POST 请求，发送消息到对端）</summary>
     public required HttpUrl MessagesEndpoint { get; init; }
 
-    /// <summary>认证 Token（可选）</summary>
-    public string? AuthToken { get; init; }
+    /// <summary>认证 Token（可选敏感凭据；<see cref="SecretString"/> 仅在真正附加鉴权头的边界通过 <see cref="SecretString.Reveal"/> 取明文，禁止写入日志、异常消息或用户可见文本）。</summary>
+    public SecretString? AuthToken { get; init; }
 
     /// <summary>连接超时</summary>
     public TimeSpan ConnectTimeout { get; init; } = FeatureFlagCatalog.GetTimeSpan("SseAgentTransport.ConnectTimeoutMs");
@@ -111,8 +111,8 @@ public sealed partial class SseAgentTransport : IAgentTransport {
 
         using var request = new HttpRequestMessage(HttpMethod.Post, _config.MessagesEndpoint.Value);
         request.Content = new StringContent(message, Encoding.UTF8, "application/json");
-        if (_config.AuthToken is not null) {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _config.AuthToken);
+        if (_config.AuthToken is { IsEmpty: false } authToken) {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authToken.Reveal());
         }
 
         var response = await _httpClient.SendAsync(request, ct).ConfigureAwait(false);
@@ -204,8 +204,8 @@ public sealed partial class SseAgentTransport : IAgentTransport {
             try {
                 using var request = new HttpRequestMessage(HttpMethod.Get, _config.EventsEndpoint.Value);
                 request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
-                if (_config.AuthToken is not null) {
-                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _config.AuthToken);
+                if (_config.AuthToken is { IsEmpty: false } authToken) {
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authToken.Reveal());
                 }
 
                 using var response = await _httpClient.SendAsync(

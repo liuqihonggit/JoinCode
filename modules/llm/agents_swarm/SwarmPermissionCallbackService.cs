@@ -107,7 +107,7 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
     /// <param name="suggestions">权限建议列表</param>
     /// <returns>创建的权限请求</returns>
     public SwarmPermissionRequest CreatePermissionRequest(
-        string toolName,
+        ToolName toolName,
         ToolUseId toolUseId,
         Dictionary<string, JsonElement> input,
         string description,
@@ -144,7 +144,7 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
 
         var data = new SwarmPermissionRequestData {
             RequestId = request.Id,
-            ToolName = request.ToolName,
+            ToolName = request.ToolName.Value,
             ToolUseId = request.ToolUseId,
             Description = request.Description,
             WorkerAgentId = workerAgentId
@@ -248,8 +248,19 @@ public sealed partial class SwarmPermissionCallbackService : ServiceEntity, ISwa
 
             var allowed = data.Behavior == PermissionBehaviorEnumConstants.Allow;
 
-            var permissionUpdates = data.PermissionUpdates?.ConvertAll(pu =>
-                new PermissionUpdate { ToolName = pu.ToolName, Action = pu.Action.ToValue(), Destination = "session" });
+            List<PermissionUpdate>? permissionUpdates = null;
+            if (data.PermissionUpdates is { Count: > 0 } swarmUpdates) {
+                permissionUpdates = [];
+                foreach (var pu in swarmUpdates) {
+                    // 外部回传工具名按宽松边界解析，非法条目丢弃，不抛出未处理异常。
+                    if (!ToolName.TryParse(pu.ToolName, out var toolName)) continue;
+                    permissionUpdates.Add(new PermissionUpdate {
+                        ToolName = toolName,
+                        Action = pu.Action.ToValue(),
+                        Destination = "session"
+                    });
+                }
+            }
 
             await HandlePermissionResponseAsync(
                 data.RequestId,

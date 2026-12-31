@@ -43,7 +43,7 @@ public sealed partial class QueryEngine {
                     PublishLoopForceStop(context, $"同签名工具连续重复 {repeatedToolCount} 次", loopWarningCount);
                     return true;
                 }
-                context.ChatHistory.AddUserMessage(BuildRepeatedToolWarning(scheduled.Call.ToolName, repeatedToolCount));
+                context.ChatHistory.AddUserMessage(BuildRepeatedToolWarning(scheduled.Call.ToolName.Value, repeatedToolCount));
                 return false;
             }
 
@@ -52,7 +52,7 @@ public sealed partial class QueryEngine {
             }
 
             if (!loopDetection.TryGetToolCallLoop(
-                    scheduled.Call.ToolName,
+                    scheduled.Call.ToolName.Value,
                     JsonArgumentParser.Parse(scheduled.Call.RawArguments),
                     out var toolLoop)) {
                 continue;

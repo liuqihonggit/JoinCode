@@ -20,7 +20,7 @@ public class VendorProfileStoreTests {
         Endpoint = endpoint,
         Model = model,
         Effort = effort,
-        ApiKey = apiKey,
+        ApiKey = SecretString.From(apiKey),
     };
 
     /// <summary>保存 → 落盘 vendors.yml 与 auth.yml → 目录能查回且密钥可解密；移除同步清理两处。</summary>

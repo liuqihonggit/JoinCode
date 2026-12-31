@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（151 项）
+# flags：布尔安全开关（153 项）
 schema_version: 1
 
 flags:
@@ -1148,3 +1148,18 @@ flags:
     group: behavior
     parent: UserPromptSubmitContext
     description: "UserPromptSubmit Hook-运行上下文子开关（默认启用；挂在 UserPromptSubmitContext 下，开启时载荷带 model 与 context_window.context_window_size）"
+  - key: HookFailureBlock
+    env: JCC_HOOK_FAILURE_BLOCK
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "钩子失败阻断总开关（默认关闭；开启后声明了 onFailure: block 的钩子执行失败（非零退出 / 异常 / 超时）时升格为阻断，拒绝本次工具执行，对齐 Codex 0.173 / Claude Code 2.1.317）"
+  - key: HookFailureBlockDetail
+    env: JCC_HOOK_FAILURE_BLOCK_DETAIL
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: HookFailureBlock
+    description: "钩子失败阻断-详情子开关（默认启用；挂在 HookFailureBlock 下，开启时阻断消息带钩子显示名与原始失败原因，关闭时用固定短文案）"

@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 14 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window））。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 15 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -36,7 +36,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 11 | Hooks | `Interrupt` 事件（CC 2.1.335） | HookEvent 29 种事件无 Interrupt | 缺失 → **本次补齐** |
 | 12 | Hooks | `PreSkillShellCommand` 事件（CC 2.1.332） | 无 | 缺失 → **本次补齐** |
 | 13 | Hooks | `UserPromptSubmit` 输入附 attachments（CC 2.1.348）、hooks 收到 model 与 context_window（CC 2.1.345） | UserPromptSubmit payload 仅 `prompt` / `session_id` | 缺失 → **本次补齐** |
-| 14 | Hooks | 命令 / MCP 工具 hook 可设 `onFailure: block`，失败即阻断工具（Codex 0.173；CC 2.1.317） | 钩子无 `onFailure` 语义 | 缺失 → 未做 |
+| 14 | Hooks | 命令 / MCP 工具 hook 可设 `onFailure: block`，失败即阻断工具（Codex 0.173；CC 2.1.317） | 钩子无 `onFailure` 语义 | 缺失 → **本次补齐** |
 | 15 | 工作流 | `/workflows` 可恢复失败 / 中止的工作流（CC 2.1.345） | `/workflows` 仅 list / run / status | 缺失 → 未做 |
 | 16 | 回退 | `/rewind` 的 「Summarize up to here」（CC W20） | `/rewind` 仅 `last` / `<n>` / `all` | 缺失 → 未做 |
 | 17 | 记忆 | `MEMORY.md` 超 200 行 / 25KB 的启动告警 + `/status` 行（CC 2.1.354） | 有 `.jcc/memory/MEMORY.md` 分层记忆，无加载上限告警 | 缺失 → **本次补齐** |
@@ -179,6 +179,14 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 开关族：总开关 `UserPromptSubmitContext`（`JCC_USER_PROMPT_SUBMIT_CONTEXT`，默认关闭）+ 子开关 `UserPromptSubmitAttachments`（`JCC_USER_PROMPT_SUBMIT_ATTACHMENTS`，默认启用）/ `UserPromptSubmitRuntime`（`JCC_USER_PROMPT_SUBMIT_RUNTIME`，默认启用）。
 - 现状边界：生产调用点 `SessionController.Processing.cs:317` 与 `ChatTelemetryPreHook.cs:34` 仍用旧签名（不传实际附件 / 模型），补齐真实取值见 §7。
 
+### 3.15 钩子失败阻断 onFailure: block（Codex 0.173 / Claude Code 2.1.317）
+
+- `HookCommand` 新增 `OnFailure`（`[JsonPropertyName("onFailure")]`，`modules/abstractions/abstractions_primitives_pipeline/src/hooks/core/HookCommand.cs`）：取值 `block`（忽略大小写与首尾空白）表示该钩子执行失败即阻断；未设置时保持失败放行。`IsEqualTo` 纳入 `OnFailure` 比较。
+- 新增 `HookFailureBlocking`（`modules/guard/guard_hooks/execution/core/HookFailureBlocking.cs`）：`IsArmed(hook)` = 总开关开且 `OnFailure` 为 `block`；`Promote(hook, result)` 只在 `Outcome == NonBlockingError` 时升格为 `HookResult.Blocking(error, command: hook.GetDisplayText(), message)`（自带 `PreventContinuation`），`Success` / `Blocking` / `Cancelled` 原样返回，`OperationCanceledException` 的取消语义不动。
+- 编排器单点接入：`HookOrchestrator.ExecuteSingleHookAsync` 的 `executor.ExecuteAsync` 正常返回与 `catch (Exception)` 异常返回都经 `CompleteHookResult` 过一遍 `HookFailureBlocking.Promote`，再按最终结果上报 `_failureSink`；升格时记 `[HookFailureBlock]` 警告日志。命令钩子非零退出（`ParseHookOutput` 的 `NonBlockingError`）、超时（`HookTimeoutException` 被通用 catch 转 `NonBlockingError`）、执行器缺失 / 抛异常三条失败来源都汇到这一处。
+- 消费点复用既有 Blocking 语义：`PreToolUseHookMiddleware` 只认 `Outcome == Blocking` 即 `context.Deny(..., ToolErrorCode.PermissionDeniedByHook)` 不调 `next`；`PermissionHookExecutor` 同样判 `PreventContinuation || Blocking`。MCP 工具调用与内置工具共用 `PreToolUse` 中间件，因此对两类工具都生效，中间件零改动。
+- 开关族：总开关 `HookFailureBlock`（`JCC_HOOK_FAILURE_BLOCK`，默认关闭）+ 子开关 `HookFailureBlockDetail`（`JCC_HOOK_FAILURE_BLOCK_DETAIL`，默认启用；开时阻断消息带钩子显示名与原始失败原因，关时用固定短文案「钩子执行失败（onFailure=block），已阻断本次执行」）。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -217,6 +225,8 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | UserPromptSubmit 上下文载荷 | `HookPromptAttachment` + `UserPromptSubmitContextFields.Append`：三级开关控制 attachments / model / context_window；`HooksJsonContext` + `List<HookPromptAttachment>` | `UserPromptSubmitContextFieldsTests` 3 例通过；探针 upsctx 三态 | 已完成 |
 | UserPromptSubmitHookRunner 扩展 | `RunAsync` 加可选参数 `attachments` / `engineName` / `windowSpan`，旧调用点不传时载荷不变 | JoinCode CLI 构建 0 错误；`Guard.Hooks.Tests` 通过 | 已完成 |
 | UserPromptSubmit 开关 | `flags.yaml` +3（151 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +3（240 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
+| 钩子失败阻断 | `HookCommand.OnFailure` + `HookFailureBlocking.Promote`；`HookOrchestrator.CompleteHookResult` 单点升格并上报失败汇聚点 | `HookFailureBlockingTests` 12 例通过；探针 hookfailure 三态 | 已完成 |
+| 钩子失败阻断开关 | `flags.yaml` +2（153 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（242 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
 
@@ -237,6 +247,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `InterruptHookManager` + `HookEvent.Interrupt` + `QueryEngine.NotifyInterruptHookAsync` + `InterruptHook` / `InterruptHookReason` 开关 | `QueryEngine.ExecuteCoreLoopAsync`（回合取消路径） | 是 | 是（`featauditprobe` interrupthook 三态：关 `event=(off)`；总开子关 `keys=sessionId source=(none)`；全开 `keys=sessionId,source,reason source=user`；`InterruptHookManagerTests` 3 例通过） |
 | `PreSkillShellCommandHookManager` + `SkillInlineShellCommands` + `SkillToolHandlers.ApplyPreSkillShellCommandHookAsync` + `PreSkillInlineHook` / `PreSkillInlineHookStrip` 开关 | `SkillToolHandlers.SkillAsync`（技能加载） | 是 | 是（`featauditprobe` preskillhook 三态：关 `hook=(off) commands=2`；总开子关 `commands=2 cleaned=False marker=False`；全开 `commands=2 cleaned=True marker=True`；`PreSkillShellCommandHookManagerTests` 4 例通过） |
 | `UserPromptSubmitContextFields.Append` + `HookPromptAttachment` + `UserPromptSubmitHookRunner.RunAsync` 可选参数 + `UserPromptSubmitContext` / `UserPromptSubmitAttachments` / `UserPromptSubmitRuntime` 开关 | `UserPromptSubmitHookRunner.RunAsync`（UserPromptSubmit 载荷） | 是 | 是（`featauditprobe` upsctx 三态：全关 `keys=prompt`；总开子关 `keys=prompt`；全开 `keys=prompt,attachments,model,context_window`；`UserPromptSubmitContextFieldsTests` 3 例通过） |
+| `HookFailureBlocking` + `HookCommand.OnFailure` + `HookOrchestrator.CompleteHookResult` + `HookFailureBlock` / `HookFailureBlockDetail` 开关 | `HookOrchestrator.ExecuteSingleHookAsync`（所有 hook 结果出口）→ `PreToolUseHookMiddleware` / `PermissionHookExecutor` 的 Blocking 判定 | 是 | 是（`featauditprobe` hookfailure 三态：全关 `outcome=NonBlockingError prevent=False message=boom`；总开子关 `outcome=Blocking prevent=True message=钩子执行失败（onFailure=block），已阻断本次执行`；全开 `outcome=Blocking prevent=True message=钩子 exit 1 执行失败，按 onFailure=block 阻断本次执行：boom`；`HookFailureBlockingTests` 12 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -512,11 +523,33 @@ flags[upsctx]: master=True attachments=True runtime=True
 - 单测：`dotnet test modules/guard/guard_hooks_tests/Guard.Hooks.Tests.csproj -c Release --filter "FullyQualifiedName~UserPromptSubmitContextFieldsTests"` → 通过 3，失败 0。
 - 门禁：`Verify-FeatureFlagCatalog.py` → 151 开关（多级 130 / 单级存量基线 21）/ 6 阈值 / 1221 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 240 项（用户 194 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 240 环境变量）。
 
+### 6.16 钩子失败阻断 onFailure: block 验证（原样）
+
+探针 hookfailure 段用 `InMemoryFileSystem` 写一份 `onFailure: block` 的 `settings.yml`，经真实 `JsonFileHookConfigurationProvider.LoadHooksAsync` 解析出钩子，再调真实 `HookFailureBlocking.Promote` 处理 `NonBlockingError("exit 1", "boom")`。三态原样输出（`.xxx/feataudit/probe-hookfailure.txt`）：
+
+```
+== [1] 全关 ==
+flags[hookfailure]: master=False detail=False
+[hookfailure] loaded=1 onFailure=block outcome=NonBlockingError prevent=False message=boom
+== [2] 总开·子开关关 ==
+flags[hookfailure]: master=True detail=False
+[hookfailure] loaded=1 onFailure=block outcome=Blocking prevent=True message=钩子执行失败（onFailure=block），已阻断本次执行
+== [3] 全开 ==
+flags[hookfailure]: master=True detail=True
+[hookfailure] loaded=1 onFailure=block outcome=Blocking prevent=True message=钩子 exit 1 执行失败，按 onFailure=block 阻断本次执行：boom
+```
+
+- 单测：`dotnet test modules/guard/guard_hooks_tests/Guard.Hooks.Tests.csproj -c Release --filter "FullyQualifiedName~HookFailureBlockingTests"` → 通过 12，失败 0（配置读写往返 `onFailure: block` 不丢字段、成功 / 未声明 / 总开关关 / Cancelled 不升格、详情子开关、大小写与空白、`IsEqualTo`、编排器正常失败 / 总开关关 / 执行器异常三条路径）；全项目 `Guard.Hooks.Tests`（`--no-build`）→ 通过 740，失败 0。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 153 开关（多级 132 / 单级存量基线 21）/ 6 阈值 / 1221 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 242 项（用户 196 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-ConstClassification.py` → 400 项在册通过；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 242 环境变量）。
+- 构建：`dotnet build modules/apps/cli/JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误；`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 242 个项目通过。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
 - 目录级 REVIEW.md 只在本地变更范围生效（PR 号 / `list` 范围拿不到文件清单，只注入根规则）；仓库根规则读工作区 `REVIEW.md`，未取默认分支版本。
 - UserPromptSubmit 上下文的真实取值尚未接入：`SessionController.Processing.cs:317` 与 `ChatTelemetryPreHook.cs:34` 仍按旧签名调用 `UserPromptSubmitHookRunner.RunAsync`（`attachments` / `engineName` / `windowSpan` 均为 null），载荷结构由真机探针直接调用 `UserPromptSubmitContextFields.Append` 验证。
+- `onFailure: block` 的端到端工具拒绝未启动 `jcc.exe` 宿主整链：升格结果由探针直接调用 `HookFailureBlocking.Promote` 与单测构造真实 `HookOrchestrator` 验证；`PreToolUseHookMiddleware` 对 `Outcome == Blocking` 的拒绝逻辑本轮未改动（既有消费方沿用同一判定）。
+- 超时路径（`HookTimeoutException` → 编排器通用 catch → `NonBlockingError`）与命令钩子非零退出（`ParseHookOutput` 的 `NonBlockingError`）由代码路径核对与异常/失败结果单测覆盖，未起真实子进程跑超时用例。
 - §2 中标注「未做 / 未核对」的条目本轮未改代码，留待后续排期。
 
 <!-- 🤖 Auto Decision: REVIEW.md 注入点选在 BuildPromptForContext 统一出口（旧单发 + 审核工作流种子提示共用） / 原因: 两条提示词路径都要吃到规则，否则开关只对其中一条生效 / 替代方案: 只改 BuildPrompt（工作流开启时无效） / 验证: ReviewCommandTest 开/关/子开关 3 例通过 -->
@@ -564,3 +597,7 @@ flags[upsctx]: master=True attachments=True runtime=True
 <!-- 🤖 Auto Decision: Append 参数名用 engineName / windowSpan（不用 modelName / contextWindowSize）/ 原因: Verify-PrimitiveCatalog 词表按名字把 model* 计入「模型/供应商」、*Size 计入「大小/容量」，新增声明会顶破原始类型基线只减不增 / 替代方案: 扩基线（门禁禁止） / 验证: Verify-PrimitiveCatalog 21 类 12795 处对账通过 -->
 <!-- 🤖 Auto Decision: App 层临时 HookPayloadJsonContext 归档到 .xxx/archive（.del），改用 Guard.Hooks 的 HooksJsonContext 新增 List<HookPromptAttachment> 条目 / 原因: UserPromptSubmitHookRunner 在 App 层但序列化上下文在 Guard.Hooks，AOT 源生成只需一处 / 替代方案: 保留重复上下文（两份注册易漂移） / 验证: JoinCode CLI 构建 0 错误 -->
 <!-- 🤖 Auto Decision: 本轮不改 SessionController.Processing / ChatTelemetryPreHook 的调用参数（仅保留可选参数默认 null）/ 原因: 两处要取真实附件清单与当前模型/窗口需穿透会话服务与模型配置，改动面大且需完整会话链验证；本轮先补齐载荷契约与开关 / 替代方案: 强行接线（拿不到可靠值时反而引入空值歧义） / 验证: 探针三态 + §7 已登记缺口 -->
+
+<!-- 🤖 Auto Decision: onFailure 只升格 NonBlockingError（Success / Blocking / Cancelled 与 OperationCanceledException 取消语义原样），升格点放 HookOrchestrator.CompleteHookResult 单点 / 原因: 命令钩子非零退出、超时、执行器异常三条失败来源最终都汇成 NonBlockingError 回到编排器，单点升格即可让 PreToolUseHookMiddleware / PermissionHookExecutor 等既有 Blocking 消费方自然生效 / 替代方案: 每个执行器各自判断 hook.OnFailure（五处重复，漏一处即行为不一致） / 验证: HookFailureBlockingTests 12 例 + 探针 hookfailure 三态 -->
+<!-- 🤖 Auto Decision: onFailure 用 string?（"block" 忽略大小写与首尾空白）而非枚举 / 原因: 配置是 JSON/YAML 往返模型（HooksJsonContext 源生成），字符串对未知取值宽容不报错，未知值等价未设置（失败放行） / 替代方案: 新增枚举 + 转换器（配置写错值会反序列化失败，整份 hook 配置被跳过） / 验证: LoadHooksAsync_OnFailureBlock_ParsedAndPreservedOnWriteBack 读写往返保留 onFailure: block -->
+<!-- 🤖 Auto Decision: 开关族为总开关 HookFailureBlock（默认关）+ 详情子开关 HookFailureBlockDetail（默认开，关时用固定短文案不暴露 hook 原文）/ 原因: 总开关控行为、子开关控阻断消息里是否带钩子名与原始失败原因（stderr 可能含凭据），与 InterruptHookReason / McpSignInPromptHint 同构 / 替代方案: 单开关（无文案降级档） / 验证: 探针 hookfailure 三态（[2] 固定短文案对 [3] 带原文）+ Promote_DetailOff_UsesFixedShortMessage -->

@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **119** / 阈值 **6** / 参数 **1218** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **135** / 阈值 **6** / 参数 **1218** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -148,6 +148,22 @@
 | `TasksOverviewFork` | true | `JCC_TASKS_OVERVIEW_FORK` | 会话任务总览-分支子开关（默认启用；挂在 TasksOverviewUnified 下，开启后 /tasks list 列出当前会话的 /fork 分支） |
 | `MemoryIndexCapWarning` | false | `JCC_MEMORY_INDEX_CAP_WARNING` | 项目记忆索引加载上限告警总开关（默认关闭；开启后 .jcc/memory/MEMORY.md 超 200 行 / 25KB 时启动告警并记诊断，对齐 Claude Code 2.1.354） |
 | `MemoryIndexCapPanel` | true | `JCC_MEMORY_INDEX_CAP_PANEL` | 项目记忆索引加载上限-/status 行子开关（默认启用；挂在 MemoryIndexCapWarning 下，开启后 /status 概览追加记忆索引超限行） |
+| `ReviewStackComment` | false | `JCC_REVIEW_STACK_COMMENT` | 分支栈审查与 PR 评论总开关（默认关闭；开启后 /review 支持 --stack 分支栈逐层审查与 --comment 发 PR 评论，对齐 Claude Code 2.1.352） |
+| `ReviewStackChain` | true | `JCC_REVIEW_STACK_CHAIN` | 分支栈审查子开关（默认启用；挂在 ReviewStackComment 下，开启后 /review --stack 解析分支栈并逐层给出 git diff 命令） |
+| `ReviewCommentPost` | true | `JCC_REVIEW_COMMENT_POST` | PR 评论子开关（默认启用；挂在 ReviewStackComment 下，开启后 /review --comment 把每条发现发到它所属分支的 PR） |
+| `EvalBuilder` | false | `JCC_EVAL_BUILDER` | 审查评测构建总开关（默认关闭；开启后 /eval-builder 在历史 PR 上对比 REVIEW.md 改动前后的 /review 结果，对齐 Claude Code 2.1.347） |
+| `EvalBuilderHistory` | true | `JCC_EVAL_BUILDER_HISTORY` | 审查评测-历史 PR 采样子开关（默认启用；挂在 EvalBuilder 下，开启后 /eval-builder 用 gh 采样最近已合并 PR 并写入提示词） |
+| `EvalBuilderBaseline` | true | `JCC_EVAL_BUILDER_BASELINE` | 审查评测-基线 REVIEW.md 子开关（默认启用；挂在 EvalBuilder 下，开启后把仓库根 REVIEW.md 正文作为基线注入提示词） |
+| `PluginGitInstall` | false | `JCC_PLUGIN_GIT_INSTALL` | 插件 git 安装总开关（默认关闭；开启后 /plugin install 支持 git 地址 / owner/repo 简写 / URL 克隆进 ~/.jcc/plugins，对齐 Claude Code 2.1.337） |
+| `PluginGitInstallClone` | true | `JCC_PLUGIN_GIT_INSTALL_CLONE` | 插件 git 安装-克隆子开关（默认启用；挂在 PluginGitInstall 下，关闭时 git 来源按本地路径处理） |
+| `PluginGitInstallManifest` | true | `JCC_PLUGIN_GIT_INSTALL_MANIFEST` | 插件 git 安装-plugin.yaml 检查子开关（默认启用；挂在 PluginGitInstall 下，关闭时克隆后不检查 plugin.yaml 只报克隆完成） |
+| `PluginManifestTools` | false | `JCC_PLUGIN_MANIFEST_TOOLS` | 插件清单工具总开关（默认关闭；开启后 /plugin validate、optional-dependencies 检查与 plugins.redirects 重定向生效，对齐 Claude Code 2.1.331~352） |
+| `PluginValidate` | true | `JCC_PLUGIN_VALIDATE` | 插件清单校验子开关（默认启用；挂在 PluginManifestTools 下，开启后 /plugin validate <name\|path> 校验 plugin.yaml） |
+| `PluginOptionalDeps` | true | `JCC_PLUGIN_OPTIONAL_DEPS` | 插件可选依赖检查子开关（默认启用；挂在 PluginManifestTools 下，开启后校验检查 optional-dependencies 悬空） |
+| `PluginRedirects` | true | `JCC_PLUGIN_REDIRECTS` | 插件重定向子开关（默认启用；挂在 PluginManifestTools 下，开启后 enable/disable 按 plugins.redirects 把旧名映射到受管副本） |
+| `McpAddWeb` | false | `JCC_MCP_ADD_WEB` | MCP add --web 总开关（默认关闭；开启后 /mcp add <name> <url> --web 按远端 web 连接器添加，对齐 Claude Code 2.1.335） |
+| `McpAddWebAuto` | true | `JCC_MCP_ADD_WEB_AUTO` | MCP add --web 自动 http 传输子开关（默认启用；挂在 McpAddWeb 下，开启后未显式给 -t 时自动补 -t http） |
+| `McpAddWebCheck` | true | `JCC_MCP_ADD_WEB_CHECK` | MCP add --web 地址校验子开关（默认启用；挂在 McpAddWeb 下，开启后校验地址为 http/https 且 -t 不能是 stdio） |
 
 ## 安全阈值（thresholds）
 

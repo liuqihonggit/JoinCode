@@ -372,6 +372,54 @@ public static class JccFeatureFlags {
     /// <summary>项目记忆索引加载上限-/status 行子开关（挂在 MemoryIndexCapWarning 下）。</summary>
     public static bool MemoryIndexCapPanelEnabled => IsEnabled(JccFeatureFlag.MemoryIndexCapPanel);
 
+    /// <summary>分支栈审查与 PR 评论总开关（默认关闭；开启后 /review 支持 --stack 与 --comment，对齐 Claude Code 2.1.352）。</summary>
+    public static bool ReviewStackCommentEnabled => IsEnabled(JccFeatureFlag.ReviewStackComment);
+
+    /// <summary>分支栈审查子开关（挂在 ReviewStackComment 下；关闭时 --stack 不生效）。</summary>
+    public static bool ReviewStackChainEnabled => IsEnabled(JccFeatureFlag.ReviewStackChain);
+
+    /// <summary>PR 评论子开关（挂在 ReviewStackComment 下；关闭时 --comment 不生效）。</summary>
+    public static bool ReviewCommentPostEnabled => IsEnabled(JccFeatureFlag.ReviewCommentPost);
+
+    /// <summary>审查评测构建总开关（默认关闭；开启后 /eval-builder 在历史 PR 上对比 REVIEW.md 改动前后的审查结果，对齐 Claude Code 2.1.347）。</summary>
+    public static bool EvalBuilderEnabled => IsEnabled(JccFeatureFlag.EvalBuilder);
+
+    /// <summary>审查评测-历史 PR 采样子开关（挂在 EvalBuilder 下；关闭时不调用 gh 采样历史 PR）。</summary>
+    public static bool EvalBuilderHistoryEnabled => IsEnabled(JccFeatureFlag.EvalBuilderHistory);
+
+    /// <summary>审查评测-基线 REVIEW.md 子开关（挂在 EvalBuilder 下；关闭时不注入仓库根 REVIEW.md）。</summary>
+    public static bool EvalBuilderBaselineEnabled => IsEnabled(JccFeatureFlag.EvalBuilderBaseline);
+
+    /// <summary>插件 git 安装总开关（默认关闭；开启后 /plugin install 支持 git 地址 / owner/repo 简写 / URL 克隆安装，对齐 Claude Code 2.1.337）。</summary>
+    public static bool PluginGitInstallEnabled => IsEnabled(JccFeatureFlag.PluginGitInstall);
+
+    /// <summary>插件 git 安装-克隆子开关（挂在 PluginGitInstall 下；关闭时 git 来源按本地路径处理）。</summary>
+    public static bool PluginGitInstallCloneEnabled => IsEnabled(JccFeatureFlag.PluginGitInstallClone);
+
+    /// <summary>插件 git 安装-plugin.yaml 检查子开关（挂在 PluginGitInstall 下；关闭时克隆后不检查 plugin.yaml）。</summary>
+    public static bool PluginGitInstallManifestEnabled => IsEnabled(JccFeatureFlag.PluginGitInstallManifest);
+
+    /// <summary>插件清单工具总开关（默认关闭；开启后 /plugin validate、optional-dependencies 检查与 plugins.redirects 生效）。</summary>
+    public static bool PluginManifestToolsEnabled => IsEnabled(JccFeatureFlag.PluginManifestTools);
+
+    /// <summary>插件清单校验子开关（挂在 PluginManifestTools 下；关闭时 /plugin validate 不执行）。</summary>
+    public static bool PluginValidateEnabled => IsEnabled(JccFeatureFlag.PluginValidate);
+
+    /// <summary>插件可选依赖检查子开关（挂在 PluginManifestTools 下；关闭时校验跳过 optional-dependencies）。</summary>
+    public static bool PluginOptionalDepsEnabled => IsEnabled(JccFeatureFlag.PluginOptionalDeps);
+
+    /// <summary>插件重定向子开关（挂在 PluginManifestTools 下；关闭时 plugins.redirects 不生效）。</summary>
+    public static bool PluginRedirectsEnabled => IsEnabled(JccFeatureFlag.PluginRedirects);
+
+    /// <summary>MCP add --web 总开关（默认关闭；开启后 /mcp add &lt;name&gt; &lt;url&gt; --web 按远端 web 连接器添加，对齐 Claude Code 2.1.335）。</summary>
+    public static bool McpAddWebEnabled => IsEnabled(JccFeatureFlag.McpAddWeb);
+
+    /// <summary>MCP add --web 自动 http 传输子开关（挂在 McpAddWeb 下；未给 -t 时自动补 -t http）。</summary>
+    public static bool McpAddWebAutoEnabled => IsEnabled(JccFeatureFlag.McpAddWebAuto);
+
+    /// <summary>MCP add --web 地址校验子开关（挂在 McpAddWeb 下；校验地址为 http/https 且不与 stdio 同用）。</summary>
+    public static bool McpAddWebCheckEnabled => IsEnabled(JccFeatureFlag.McpAddWebCheck);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

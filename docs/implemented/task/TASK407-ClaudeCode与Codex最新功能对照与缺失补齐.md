@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并落地其中两项缺失能力。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 8 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -24,12 +24,12 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | # | 主题 | Claude Code / Codex 最新功能（来源） | jcc 现状 | 结论 |
 |---|---|---|---|---|
 | 1 | 代码审查 | `/code-review` 遵循仓库根 `REVIEW.md` 与目录级 `REVIEW.md`（CC 2.1.333 / 2.1.334） | `/review` 无 REVIEW.md 概念 | 缺失 → **本次补齐** |
-| 2 | 代码审查 | `/code-review --stack`（按分支分组）+ `--comment`（CC 2.1.352） | `/review` 仅 `[pr] [--fish]` | 缺失 → 未做 |
-| 3 | 代码审查 | `/eval-builder`（beta，CC 2.1.347） | 无 | 缺失 → 未做 |
+| 2 | 代码审查 | `/code-review --stack`（按分支分组）+ `--comment`（CC 2.1.352） | `/review` 仅 `[pr] [--fish]` | 缺失 → **本次补齐** |
+| 3 | 代码审查 | `/eval-builder`（beta，CC 2.1.347） | 无 | 缺失 → **本次补齐** |
 | 4 | 任务总览 | `/tasks` 纳入定时任务、`/loop` 唤醒、goal 与 forks，可按 x 停止（CC 2.1.329） | `/tasks` 原仅 Shell + Agent | 缺失 → **本次补齐**（goal/cron/fork 行 + `/tasks kill`） |
-| 5 | 插件 | `/plugin install <git 地址｜owner/repo｜URL>`（CC 2.1.337） | `/plugin install` 仅 `<exe-path>` | 缺失 → 未做 |
-| 6 | 插件 | `plugin validate` / `optionalDependencies` / `pluginRedirects`（CC 2.1.331~337） | 无对应 | 缺失 → 未做 |
-| 7 | MCP | `claude mcp add --web` 远程 MCP 连接器（CC 2.1.335） | `/mcp` 有 add/list/enable/... ，未见 `--web` 入口 | 缺失 → 未做 |
+| 5 | 插件 | `/plugin install <git 地址｜owner/repo｜URL>`（CC 2.1.337） | `/plugin install` 仅 `<exe-path>` | 缺失 → **本次补齐** |
+| 6 | 插件 | `plugin validate` / `optionalDependencies` / `pluginRedirects`（CC 2.1.331~337） | 无对应 | 缺失 → **本次补齐** |
+| 7 | MCP | `claude mcp add --web` 远程 MCP 连接器（CC 2.1.335） | `/mcp` 有 add/list/enable/... ，未见 `--web` 入口 | 缺失 → **本次补齐** |
 | 8 | MCP | 长时 MCP 任务（CC 2.1.347；Codex 0.180 同类） | 无 | 缺失 → 未做 |
 | 9 | MCP | MCP 服务器技能 `server:skill`（CC 2.1.332） | `/skills` 仅本地技能目录 | 缺失 → 未做 |
 | 10 | MCP | MCP 事件订阅 / 工具调用中 MCP 认证提示（CC 2.1.349） | 无 | 缺失 → 未做 |
@@ -83,6 +83,52 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 启动（`SessionInitStep.LogMemoryDateDiagnosticsAsync` → `LogMemoryIndexCapAsync`）：总开关开时先写 `Diag.WriteLine("[MEMORY-INDEX] …")`，再按 `TerminalHelper.IsHeadless` 写 `Console.Error` 或 `TerminalHelper.WriteLine`。
 - 开关族：总开关 `MemoryIndexCapWarning`（`JCC_MEMORY_INDEX_CAP_WARNING`，默认关闭）+ 子开关 `MemoryIndexCapPanel`（`JCC_MEMORY_INDEX_CAP_PANEL`，默认启用，`parent: MemoryIndexCapWarning`，管 `/status` 行）；启动告警只看总开关。
 
+### 3.4 /review --stack 与 --comment（Claude Code 2.1.352）
+
+- 新增 `ReviewStack`（`modules/abstractions/abstractions_interfaces/interfaces/process/ReviewStack.cs`）：`ResolveAsync(git, cwd, ct)` 沿当前分支 first-parent 提交日志的 `%D` 装饰由新到旧收集本地分支层 —— 第 0 行（当前 tip 所在提交）整行跳过（同提交上的其它分支不算层）、tag 与远端引用过滤、遇基线分支即止（优先 `origin/HEAD` 指向的分支，其次本地 `main` / `master`，最多 12 层）；返回由浅到深 `[基线 → … → 当前分支]`；detached HEAD / 非仓库 / 命令失败一律返回空列表。
+- `/review`（`ReviewCommand`）新增两个参数：
+  - `--stack`：解析分支栈，层数 ≥ 2 时追加「分支栈审查（--stack）」块，逐层给出 `git diff <base>...<branch>` 命令并要求输出按分支分组（跨层问题记最浅引入层）；未检测到更早层时打印提示并按单分支审查；与 PR 编号 / `list` 同用时报用法错误不走模型。
+  - `--comment`：追加「评论到 PR（--comment）」块，要求把每条发现用 `gh pr view <branch>` 找 PR，再用 `gh api -X POST repos/{owner}/{repo}/pulls/<number>/comments` 或 `gh pr review --comment` 发到它所属分支的 PR（无 PR 的分支只本地输出）。
+  - 总开关 / 对应子开关关闭或无分支栈时提示词逐字节不变。
+- 参数与生成物：`ChatCommandArg` 增加 `stack` / `comment`（98 命令 / 107 参数）、`scripts/generate_slash_cli_node.py` 重生成 `help.txt`、`resources/tools/policies/slash.yaml` 补 2 参数并由 `Generate-CliToolPolicies.py --trust-only` 同步 `policy_trust.yaml`。
+- 开关族：总开关 `ReviewStackComment`（`JCC_REVIEW_STACK_COMMENT`，默认关闭）+ 子开关 `ReviewStackChain`（`JCC_REVIEW_STACK_CHAIN`，管 `--stack`）/ `ReviewCommentPost`（`JCC_REVIEW_COMMENT_POST`，管 `--comment`），均默认启用并挂在总开关下。
+
+### 3.5 /eval-builder 审查评测构建（Claude Code 2.1.347）
+
+- 新增 `ReviewEvalBrief`（`modules/abstractions/abstractions_utils/core/misc/ReviewEvalBrief.cs`）：`Build(sampleCount, samples, baseline)` 纯函数拼评测提示词 —— 样本 PR 清单 / 当前仓库根 `REVIEW.md` 基线 / 五步执行步骤（基线轮 → 候选改动 → 候选轮 → 对比报告 → 候选写入 `.jcc/eval-builder/REVIEW.candidate.md`，不改仓库根 `REVIEW.md`）；无样本时提示模型自行 `gh pr list --state merged --limit N`。
+- 新增 `/eval-builder [--limit 5]` 命令（`modules/composition/slash/hands/code/EvalBuilderCommand.cs`，`ChatCommandCategory.Code`，MCP 可见）：
+  - `--limit` 默认 5、范围 1-20；非法取值 / 未知参数直接报用法不走模型。
+  - 总开关关时提示 `JCC_EVAL_BUILDER=1` 后重试；此时命令不走模型、不调 gh。
+  - 用 `IGitHubCommandRunner.ListPrsAsync(null, "merged", N)` 采样最近已合并 PR 写进提示词；gh 缺失 / 失败时提示并退回让模型自取样本。
+  - 读仓库根 `REVIEW.md` 作为基线正文；预建 `.jcc/eval-builder/`；流式聚合输出（空回复 / 取消 / 异常分别提示）。
+- 开关族：总开关 `EvalBuilder`（`JCC_EVAL_BUILDER`，默认关闭）+ 子开关 `EvalBuilderHistory`（`JCC_EVAL_BUILDER_HISTORY`，gh 采样）/ `EvalBuilderBaseline`（`JCC_EVAL_BUILDER_BASELINE`，基线 REVIEW.md 注入），均默认启用。
+- 生成物：`ChatCommandName` 新增 `eval-builder`（99 命令 / 108 参数）、`help.txt` / `node.yaml` 重生成、`slash.yaml` 新增 `/eval-builder`（参数 `limit`）并由 `Generate-CliToolPolicies.py --trust-only` 同步 `policy_trust.yaml`。
+
+### 3.6 /plugin install 支持 git 地址 / owner-repo / URL（Claude Code 2.1.337）
+
+- 新增 `PluginInstallSource`（`modules/abstractions/abstractions_utils/core/misc/PluginInstallSource.cs`）：`TryParseGit(target, out cloneTarget, out repoName)` 识别 `git@host:owner/repo(.git)`、`https://…` / `http://…` / `ssh://…` / `git://…` 与 `owner/repo` 简写（归一化成 `https://github.com/owner/repo`）；`.git` 后缀剥掉作仓库名；本地路径形态（反斜杠、绝对路径、`./`、多段路径、`-` 开头）与不安全段名返回 false。
+- `/plugin`（`PluginCommand`）`install` 分支改走 `HandleInstallSubCommandAsync`：本地存在的文件仍优先按 exe 安装；否则在开关开启且 `TryParseGit` 命中时克隆 ——
+  - 目标目录 `~/.jcc/plugins/<repo>`（与 `PluginFileWatcher` 的 `plugin.yaml` 约定同源）；目录已存在直接拒绝并提示先移走；
+  - `git clone --depth 1 <cloneTarget> <targetDir>` 走 `IGitCommandRunner.ExecuteArgvAsync`（argv 传参不拼 shell）；git runner 缺失 / 克隆失败分别报错；
+  - 克隆后检查仓库根 `plugin.yaml`：有则报「已安装插件 … 插件文件监控会自动加载」，无则告警提示确认仓库结构；子开关关时只报克隆完成。
+- 开关族：总开关 `PluginGitInstall`（`JCC_PLUGIN_GIT_INSTALL`，默认关闭）+ 子开关 `PluginGitInstallClone`（`JCC_PLUGIN_GIT_INSTALL_CLONE`，克隆）/ `PluginGitInstallManifest`（`JCC_PLUGIN_GIT_INSTALL_MANIFEST`，plugin.yaml 检查），均默认启用。
+- 文案：`/plugin install` 用法改为 `/plugin install <exe-path|git地址|owner/repo|URL>` 并给出三类示例；`ChatCommandArg(name)` 描述同步；`help.txt` / `node.yaml` 重生成。
+
+### 3.7 plugin validate / optionalDependencies / pluginRedirects（Claude Code 2.1.331~352）
+
+- `plugin.yaml` 清单新增 `optional-dependencies`：`PluginYamlConfig.OptionalDependencies` + `PluginFileWatcher.ParseYaml` 解析该键（对齐 Claude Code optionalDependencies）。
+- 新增 `PluginManifestValidator`（`modules/composition/slash/hands/tools/PluginManifestValidator.cs`）：`ValidateAsync(fs, pluginHome, siblingNames, checkOptionalDependencies)` 按加载口径校验 —— `name` / `node-id` 缺失为**错误**（与 `PluginFileWatcher` 必填一致）；`assembly-path` 缺失或文件不存在、`entry-type` 缺失、`methods` 缺失 / 项缺 `name` 或 `entry-method`、`optional-dependencies` 指向自身或未安装同级插件为**警告**；`plugin.yaml` 缺失 / 非法 YAML / 顶层非映射为错误。
+- `/plugin validate <name|path>`（`PluginCommand.ValidatePluginAsync`）：总开关或 `PluginValidate` 子开关关时提示未开启；无参报用法；`<name>` 落在 `~/.jcc/plugins/<name>`，带 `/ \ :` 视为路径；逐条打印 `[错误]/[警告]` 并汇总 `结果: N 个问题（E 错误 / W 警告）` 或 `校验通过（0 个问题）`。
+- `plugins.redirects` 重定向（对齐 pluginRedirects）：配置键 `plugins.redirects`（JSON 字符串数组，每项 `旧名=新名`；登记进 `ConfigKeyRegistry`，`/config set` 同步做 JSON 数组校验）；`PluginRedirectMap.ResolveTarget` 不区分大小写查表；`/plugin enable|disable` 命中时打印 `插件 old 已重定向到 new（plugins.redirects）` 并作用到受管副本（保留启用状态）。
+- 开关族：总开关 `PluginManifestTools`（`JCC_PLUGIN_MANIFEST_TOOLS`，默认关闭）+ 子开关 `PluginValidate`（`JCC_PLUGIN_VALIDATE`）、`PluginOptionalDeps`（`JCC_PLUGIN_OPTIONAL_DEPS`）、`PluginRedirects`（`JCC_PLUGIN_REDIRECTS`），均默认启用。
+- 参数与生成物：`/plugin` 的 `action` 枚举新增 `validate`（Usage / ArgumentHint / 支持列表同步）、`help.txt` / `node.yaml` 重生成。
+
+### 3.8 mcp add --web（Claude Code 2.1.335）
+
+- `/mcp add <name> <url> --web`（`McpCommand.TryNormalizeWebAddArgs`）：把 `--web` 归一成远端 web 连接器条目 —— 去掉 `--web` 标记；`McpAddWebCheck` 开时校验地址为 `http://`/`https://` 且 `-t` 不能是 `stdio`；未显式给 `-t` 且 `McpAddWebAuto` 开时自动补 `-t http`；成功回执带「（web 远端连接器）」。总开关关闭时 `--web` 不生效，行为与旧版一致。
+- 开关族：总开关 `McpAddWeb`（`JCC_MCP_ADD_WEB`，默认关闭）+ 子开关 `McpAddWebAuto`（`JCC_MCP_ADD_WEB_AUTO`，自动 http 传输）/ `McpAddWebCheck`（`JCC_MCP_ADD_WEB_CHECK`，地址与传输校验），均默认启用。
+- 文案：`/mcp add` 用法说明补 `--web` 示例，`ChatCommandArg(args)` 描述同步，`help.txt` / `node.yaml` 重生成。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -91,6 +137,18 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | /review 注入 | `ReviewCommand.BuildPromptForContextAsync` + `BuildReviewInstructionsBlockAsync` + `ListChangedFilesAsync`；总开关关闭 / 无命中提示词不变 | `ReviewCommandTest` 开 / 关 / 子开关 3 例通过 | 已完成 |
 | /tasks 总览 | `CollectGoalRowsAsync` / `CollectCronRowsAsync` / `CollectForkRowsAsync` + `TryKillOverviewTaskAsync` | `TasksCommandTest` 5 例通过 | 已完成 |
 | 记忆索引上限 | `MemoryIndexCap.DescribeAsync` + `/status` 行 + 启动告警 | `MemoryIndexCapTests` 5 例 + `StatusCommandTest` 1 例通过 | 已完成 |
+| 分支栈解析 | `ReviewStack.ResolveAsync`：first-parent 装饰收层、同提交不算层、tag/远端过滤、基线即止 | `ReviewStackTests` 8 例通过 | 已完成 |
+| /review --stack / --comment | `ReviewCommand` 两参数解析 + `BuildStackBlockAsync` / `BuildStackPrompt` / `BuildCommentBlock`；`--stack` 与 PR 号互斥 | `ReviewCommandTest` 新增 7 例通过 | 已完成 |
+| 参数与策略同步 | `ChatCommandArg` +2、`help.txt` 重生成、`slash.yaml` +2 参数、`policy_trust.yaml` 同步 | `Verify-SlashCommandPolicies.py` 通过 | 已完成 |
+| 评测提示词 | `ReviewEvalBrief.Build`：样本 / 基线 / 五步步骤 / 候选落盘位置 | `ReviewEvalBriefTests` 2 例通过 | 已完成 |
+| /eval-builder 命令 | `EvalBuilderCommand`：`--limit` 解析、gh 采样已合并 PR、基线注入、流式输出与降级 | `EvalBuilderCommandTest` 15 例 + `HelpFlagCommandTests` 通过 | 已完成 |
+| 插件 git 来源解析 | `PluginInstallSource.TryParseGit`：git@ / URL / ssh / git 协议与 owner/repo 简写归一，本地路径拒绝 | `PluginInstallSourceTests` 19 例通过 | 已完成 |
+| /plugin install git | `PluginCommand.HandleInstallSubCommandAsync` + `InstallPluginFromGitAsync` + `ReportGitInstall`：克隆到 `~/.jcc/plugins/<repo>`、plugin.yaml 检查、已有目录拒绝 | `PluginCommandTest` 38 例通过（含新增 10 例） | 已完成 |
+| 清单校验器 | `PluginManifestValidator.ValidateAsync`：必填错误 / 字段缺失与悬空警告 / optional-dependencies | `PluginManifestValidatorTests` 7 例通过 | 已完成 |
+| /plugin validate | `PluginCommand.ValidatePluginAsync` + `CollectSiblingNames`：开关提示、用法、计数输出 | `PluginCommandManifestTests` 9 例通过 | 已完成 |
+| plugins.redirects | `PluginRedirectMap.ResolveTarget` + `ResolveRedirectAsync`（enable/disable）+ `ConfigKeyRegistry` / `ConfigCommand` 校验 | `PluginRedirectMapTests` 3 例 + `PluginCommandManifestTests` 通过 | 已完成 |
+| optional-dependencies 模型 | `PluginYamlConfig.OptionalDependencies` + `PluginFileWatcher.ParseYaml` 新键 | `PluginManifestValidatorTests` 覆盖悬空与开关 | 已完成 |
+| mcp add --web | `McpCommand.TryNormalizeWebAddArgs`：去标记、URL/传输校验、自动补 -t http、回执后缀 | `McpCommandTest` 41 例通过（新增 7 例） | 已完成 |
 | 开关族与文档 | `flags.yaml` +7（117 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +7（206 项）、`params-abstractions.yaml` +1（`ReviewInstructions.MaxFileBytes`）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
@@ -100,6 +158,11 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `ReviewInstructions` + `ReviewMdInstructions` / `ReviewMdBase` / `ReviewMdNested` 开关 | `ReviewCommand`（`/review`） | 是 | 是（`featauditprobe` 三态：关=`blockLen=0`；总开子关=`loaded=0`；全开=`loaded=2 files=REVIEW.md,src/REVIEW.md blockLen=139`；`ReviewCommandTest` 3 例 + `ReviewInstructionsTests` 7 例通过） |
 | `/tasks` 总览收集 + `TryKillOverviewTaskAsync` + `TasksOverview*` 开关 | `TasksCommand`（`/tasks list`、`/tasks kill`） | 是 | 是（`featauditprobe` 三态 flags[tasks]：全关 / 总开子关 / 全开；`TasksCommandTest` 5 例通过） |
 | `MemoryIndexCap.DescribeAsync` + `MemoryIndexCapWarning` / `MemoryIndexCapPanel` 开关 | `StatusCommand`（`/status`）、`SessionInitStep`（启动告警） | 是 | 是（`featauditprobe` memcap 三态：关=`warning=(off)`；总开子关 / 全开均输出告警文本；`MemoryIndexCapTests` 5 例 + `StatusCommandTest` 18 例通过） |
+| `ReviewStack.ResolveAsync` + `ReviewStackComment` / `ReviewStackChain` / `ReviewCommentPost` 开关 | `ReviewCommand`（`/review --stack --comment`） | 是 | 是（`featauditprobe` stack 三态：关=`layers=(off)`；总开子关=`layers=(off)`；全开=`layers=main>feat-a>feat-b`；`ReviewStackTests` 8 例 + `ReviewCommandTest` 新增 7 例通过） |
+| `ReviewEvalBrief.Build` + `EvalBuilderCommand` + `EvalBuilder` / `EvalBuilderHistory` / `EvalBuilderBaseline` 开关 | `/eval-builder` 命令 | 是 | 是（`featauditprobe` evb 三态：关=`prompt=(off)`；总开子关=`promptLen=629 samples=0 baseline=none`；全开=`promptLen=608 samples=2 baseline=yes`；`EvalBuilderCommandTest` 15 例 + `ReviewEvalBriefTests` 2 例通过） |
+| `PluginInstallSource.TryParseGit` + `PluginCommand` git 安装 + `PluginGitInstall` / `PluginGitInstallClone` / `PluginGitInstallManifest` 开关 | `/plugin install <git地址|owner/repo|URL>` | 是 | 是（`featauditprobe` pgit 三态：关=`source=(off)`；总开子关=`parsed=True cloneTarget=https://github.com/owner/repo repoName=repo clone=False manifest=False`；全开=同解析且 `clone=True manifest=True`；`PluginCommandTest` 38 例 + `PluginInstallSourceTests` 19 例通过） |
+| `PluginManifestValidator` + `PluginRedirectMap` + `/plugin validate` + `PluginManifestTools` / `PluginValidate` / `PluginOptionalDeps` / `PluginRedirects` 开关 | `/plugin validate <name|path>`、`/plugin enable|disable`（plugins.redirects） | 是 | 是（`featauditprobe` pmf 三态：关=全 False 且 `redirectGate=(off)`；总开子关=master True 其余 False 且 `redirectGate=(off)`；全开=`redirectGate=new-plugin`；`PluginManifestValidatorTests` 7 例 + `PluginCommandManifestTests` 9 例 + `PluginRedirectMapTests` 3 例通过） |
+| `McpCommand.TryNormalizeWebAddArgs` + `McpAddWeb` / `McpAddWebAuto` / `McpAddWebCheck` 开关 | `/mcp add <name> <url> --web` | 是 | 是（`featauditprobe` mcpweb 三态：关=`web-add=(off)`；总开子关=`defaultTransport=stdio urlCheck=False`；全开=`defaultTransport=http urlCheck=True`；`McpCommandTest` 41 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -162,6 +225,104 @@ flags[memcap]: master=True panel=True
 - 单测：`Composition.Tests` `StatusCommandTest` 18 通过（含 `Execute_MemoryIndexOverCap_AppendsCapLine`）；`Brain.Other.Tests` `MemoryIndexCapTests` 5 通过。
 - 门禁：`Verify-FeatureFlagCatalog.py` → 119 开关（多级 98 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 208 项；`Verify-PrimitiveCatalog.py` → 原始类型基线 21 类（12892 处）对账通过；`Verify-ConstClassification.py` → 399 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py`、`Verify-SlashCommandPolicies.py`（98 命令 / 105 参数）通过；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（98 命令 / 35 CLI 参数 / 208 环境变量）。
 
+### 6.5 /review --stack 与 --comment 验证（原样）
+
+探针 stack 段用固定 git 桩（当前分支 `feat-b`，first-parent 装饰依次落在 `feat-a` 与 `main`）调用 `ReviewStack.ResolveAsync`。三态原样输出（`.xxx/feataudit/probe-stack.txt`）：
+
+```
+== [1] 全关 ==
+flags[stack]: master=False chain=False comment=False
+[stack] layers=(off)
+== [2] 总开·chain 关 ==
+flags[stack]: master=True chain=False comment=True
+[stack] layers=(off)
+== [3] 全开 ==
+flags[stack]: master=True chain=True comment=True
+[stack] layers=main>feat-a>feat-b
+```
+
+- 单测：`dotnet test ...Composition.Tests.csproj -c Release --filter "FullyQualifiedName~ReviewCommandTest|FullyQualifiedName~ReviewStackTests|FullyQualifiedName~HelpFlagCommandTests"` → 通过 153，失败 0（含本轮 `ReviewStackTests` 8 例与 `ReviewCommandTest` 新增 7 例）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 122 开关（多级 101 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 211 项；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12823 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py` 通过；`Verify-SlashCommandPolicies.py` → 98 命令 / 107 参数一致；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（98 命令 / 35 CLI 参数 / 211 环境变量）。
+
+### 6.6 /eval-builder 验证（原样）
+
+探针 evb 段按开关状态决定是否构建评测提示词（子开关关时不传入样本 / 基线）。三态原样输出（`.xxx/feataudit/probe-evb.txt`）：
+
+```
+== [1] 全关 ==
+flags[evb]: master=False history=False baseline=False
+[evb] prompt=(off)
+== [2] 总开·子开关关 ==
+flags[evb]: master=True history=False baseline=False
+[evb] promptLen=629 samples=0 baseline=none hasCandidate=True
+== [3] 全开 ==
+flags[evb]: master=True history=True baseline=True
+[evb] promptLen=608 samples=2 baseline=yes hasCandidate=True
+```
+
+- 单测：`dotnet test ...Composition.Tests.csproj -c Release --filter "FullyQualifiedName~EvalBuilderCommandTest|FullyQualifiedName~HelpFlagCommandTests"` → 通过 133，失败 0；`dotnet test ...Brain.Other.Tests.csproj -c Release --filter "FullyQualifiedName~ReviewEvalBriefTests"` → 通过 2，失败 0。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 125 开关（多级 104 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 214 项；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12823 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py` 通过；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 214 环境变量）。
+
+### 6.7 /plugin install git 来源验证（原样）
+
+探针 pgit 段按开关状态解析 `owner/repo` 简写。三态原样输出（`.xxx/feataudit/probe-pgit.txt`）：
+
+```
+== [1] 全关 ==
+flags[pgit]: master=False clone=False manifest=False
+[pgit] source=(off)
+== [2] 总开·子开关关 ==
+flags[pgit]: master=True clone=False manifest=False
+[pgit] parsed=True cloneTarget=https://github.com/owner/repo repoName=repo clone=False manifest=False
+== [3] 全开 ==
+flags[pgit]: master=True clone=True manifest=True
+[pgit] parsed=True cloneTarget=https://github.com/owner/repo repoName=repo clone=True manifest=True
+```
+
+- 单测：`dotnet test ...Composition.Tests.csproj -c Release --filter "FullyQualifiedName~PluginCommandTest"` → 通过 38，失败 0（含新增 10 例）；`dotnet test ...Brain.Other.Tests.csproj -c Release --filter "FullyQualifiedName~PluginInstallSourceTests"` → 通过 19，失败 0。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 128 开关（多级 107 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 217 项；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12823 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py` 通过；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 217 环境变量）。
+- 期间修正：`HandleInstallSubCommandAsync` 的 `rawPath` 与 `ReportGitInstall` 的 `targetDir` 参数名命中「路径」词表（原始类型声明 +2）已改名 `rawTarget` / `installTarget`；`ExecuteAsync` 超 60 行（JCC9504）已把 install 分支抽出方法。
+
+### 6.8 /plugin validate 与 pluginRedirects 验证（原样）
+
+探针 pmf 段按开关状态解析 `plugins.redirects` 条目。三态原样输出（`.xxx/feataudit/probe-pmf.txt`）：
+
+```
+== [1] 全关 ==
+flags[pmf]: master=False validate=False optionalDeps=False redirects=False
+[pmf] parsedRedirect=new-plugin redirectGate=(off)
+== [2] 总开·子开关关 ==
+flags[pmf]: master=True validate=False optionalDeps=False redirects=False
+[pmf] parsedRedirect=new-plugin redirectGate=(off)
+== [3] 全开 ==
+flags[pmf]: master=True validate=True optionalDeps=True redirects=True
+[pmf] parsedRedirect=new-plugin redirectGate=new-plugin
+```
+
+- 单测：`dotnet test ...Composition.Tests.csproj -c Release --filter "FullyQualifiedName~PluginManifestValidatorTests|FullyQualifiedName~PluginCommandManifestTests"` → 通过 16，失败 0；`dotnet test ...Brain.Other.Tests.csproj -c Release --filter "FullyQualifiedName~PluginRedirectMapTests"` → 通过 3，失败 0。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 132 开关（多级 111 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 221 项；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12823 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py` 通过；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 221 环境变量）。
+- 期间修正：`CollectSiblingNames` 的参数名 `pluginsDir` 命中「路径」词表已改 `pluginsHome`；`YamlSequenceNode.Count` 不存在改 `Children.Count`；`JCC_PLUGIN_OPTIONAL_DEPS` 需源码字面量读取，补了子开关关闭的用例。
+
+### 6.9 /mcp add --web 验证（原样）
+
+探针 mcpweb 段按开关状态给出 `--web` 生效后的默认传输与校验开关。三态原样输出（`.xxx/feataudit/probe-mcpweb.txt`）：
+
+```
+== [1] 全关 ==
+flags[mcpweb]: master=False auto=False check=False
+[mcpweb] web-add=(off)
+== [2] 总开·子开关关 ==
+flags[mcpweb]: master=True auto=False check=False
+[mcpweb] web-add=enabled defaultTransport=stdio urlCheck=False
+== [3] 全开 ==
+flags[mcpweb]: master=True auto=True check=True
+[mcpweb] web-add=enabled defaultTransport=http urlCheck=True
+```
+
+- 单测：`dotnet test ...Composition.Tests.csproj -c Release --filter "FullyQualifiedName~McpCommandTest"` → 通过 41，失败 0（新增 7 例：url-only 自动 http、总开关关回退旧行为、非 http 地址报错、显式 stdio 冲突、显式 sse 保留、自动 http 子开关关、地址校验子开关关）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 135 开关（多级 114 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 224 项；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12823 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py` 通过；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 224 环境变量）。
+- 补齐 `JCC_MCP_ADD_WEB_CHECK` 的源码字面量读取用例（子开关关闭不拦非 http(s) 地址）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -172,3 +333,19 @@ flags[memcap]: master=True panel=True
 <!-- 🤖 Auto Decision: 目录级 REVIEW.md 用 git 变更文件祖先目录定位、PR 范围只收根规则 / 原因: PR diff 文件清单需 gh 调用，命令层拿不到稳定文件列表 / 替代方案: 调 gh pr diff --name-only（依赖网络与登录，失败面大） / 验证: 探针本地范围 loaded=2；PR 范围测试仅根规则 -->
 <!-- 🤖 Auto Decision: TasksOverview 三类行改为返回未命名元组的收集方法 + 调用处 AddRange / 原因: 直接把命名元组列表传入三个辅助函数会新增 6 处「状态/阶段」原始类型声明触发 TASK396 基线 / 替代方案: 新建 TaskRow 值对象（新增公开类型面） / 验证: Verify-PrimitiveCatalog 21 类 12892 处对账通过 -->
 <!-- 🤖 Auto Decision: 记忆索引上限沿用 MetaMemoryContract 既有的 200 行 / 25KB 软上限口径，不另设阈值 / 原因: 加载端已按该口径裁剪，告警与裁剪同源才不会口径打架 / 替代方案: 新增 parameters 阈值项（与 MetaMemory.SoftMaxLines 重复） / 验证: MemoryIndexCapTests 5 例 + 探针 205 行触发 -->
+
+<!-- 🤖 Auto Decision: --stack / --comment 走提示词层（同 /review 既有 gh 指令模式），不做程序化评论投递 / 原因: /review 本就是提示词驱动的审查入口，审核工作流鱼群只读，评论只能由主代理代发；硬解析审查结论再发 gh 评论会引入脆弱解析与写副作用 / 替代方案: 解析 findings 后调 gh api 发评论 / 验证: ReviewCommandTest 新增 7 例 + 探针三态 -->
+<!-- 🤖 Auto Decision: 分支栈解析放 Abstractions.Interfaces（IGitCommandRunner 所在程序集）而非 Abstractions.Utils / 原因: Utils 不引用 Interfaces（反向是 Interfaces 引用 Utils），放 Utils 编译不过且不能加反向依赖 / 替代方案: 解析逻辑留在 Slash 命令里（探针无法直接调生产类） / 验证: 探针调 ReviewStack.ResolveAsync 得 main>feat-a>feat-b -->
+
+<!-- 🤖 Auto Decision: /eval-builder 用 gh 采样最近已合并 PR + 纯函数拼提示词，评测执行交给模型（不内建跑批框架） / 原因: 对齐 CC 的命令语义（在历史 PR 上对比 REVIEW.md 改动），jcc 的 /review 本就是提示词驱动；内建跑批要另起模型调用与结果解析，收益低风险高 / 替代方案: 代码内循环对每个 PR 调审查模型（开销与失败面大） / 验证: EvalBuilderCommandTest 15 例 + 探针 evb 三态 -->
+
+<!-- 🤖 Auto Decision: git 来源安装做成 clone 到 ~/.jcc/plugins/<repo> 再按 plugin.yaml 报告就绪，不自动执行仓库内脚本 / 原因: jcc 插件约定是 plugin.yaml + 程序集（PluginFileWatcher 自动加载），克隆即完成安装语义；执行仓库代码风险高 / 替代方案: clone 后直接 LoadExternalPluginAsync（要求仓库里恰有 exe，语义不符） / 验证: PluginCommandTest 38 例 + PluginInstallSourceTests 19 例 + 探针 pgit 三态 -->
+
+<!-- 🤖 Auto Decision: pluginRedirects 走配置键 plugins.redirects（JSON 字符串数组 旧名=新名）而非托管设置文件 / 原因: jcc 尚无企业托管设置体系（见 §2 第 32 项），复用既有 plugins.* 三个 JSON 数组键的写法与校验路径最省事且可被 /config 管理 / 替代方案: 新建 managed settings 文件读取（范围外，且无托管下发入口） / 验证: PluginRedirectMapTests 3 例 + PluginCommandManifestTests 重定向 2 例 + 探针 pmf 三态 -->
+<!-- 🤖 Auto Decision: plugin validate 的必填错误只对齐 PluginFileWatcher 实际加载门槛（name / node-id），其余报 warning / 原因: 加载器只对这两个字段短路，误报 error 会让用户以为插件装不上 / 替代方案: 按 plugin.yaml 文档字段全部报 error（与运行时行为不符） / 验证: PluginManifestValidatorTests 7 例 -->
+
+<!-- 🤖 Auto Decision: mcp add --web 实现为远端 web 连接器条目（自动 http 传输 + URL/传输校验），不接 claude.ai 云端账号 / 原因: jcc 无 claude.ai connector 云服务，本地等价物就是按 URL 添加的远程 HTTP MCP 服务器 / 替代方案: 不实现（缺口保留） / 验证: McpCommandTest 41 例 + 探针 mcpweb 三态 -->
+
+<!-- 🤖 Auto Decision: ReviewStack.ResolveAsync 与插件克隆的工作目录改传 DirectoryPath（调用边界 DirectoryPath.From），测试 mock 同步 It.IsAny<DirectoryPath?> / 原因: 主干 TASK408 已把 IGitCommandRunner 的 workingDirectory 改为 DirectoryPath?，旧 string 调用导致 CI 编译失败 / 替代方案: 保留 string 参数内部转换（与值对象收尾口径不一致） / 验证: Composition.Tests 受影响 223 例通过 + Build-AllDomains.ps1 242 项目通过 -->
+
+<!-- 🤖 Auto Decision: /eval-builder 补齐工具表面派生清单（cli_groups/tool_catalog/tool_exposure/tool_permissions 与锁定计数 498/248/680/671/667） / 原因: 新命令只改了 node.yaml，未重生成索引与权限档，静态门禁与工具契约测试报 98 vs 99、679 vs 680、ask 247 vs 248 / 替代方案: 不登记暴露与权限（工具不可见、策略不完整） / 验证: Abstractions.Primitives.Tools.Tests 270 通过、McpToolDispatch ToolSearch 10 通过、Composition.Tests 1910 通过、Brain.Prompts.Tests 282 通过、Verify-ToolNodes/-ToolSingleSource/-ToolSurface/-ToolGroupNodes/-ToolExecutionPolicy/-ToolPermissions 门禁通过、Build-AllDomains 242 项目通过 -->

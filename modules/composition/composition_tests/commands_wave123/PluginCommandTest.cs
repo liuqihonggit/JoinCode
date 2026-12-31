@@ -12,7 +12,8 @@ public sealed class PluginCommandTest {
         string arguments = "",
         Mock<IPluginManager>? managerOverride = null,
         Mock<IConfigurationService>? configOverride = null,
-        IFileSystem? fileSystem = null) {
+        IFileSystem? fileSystem = null,
+        IGitCommandRunner? gitRunner = null) {
         var manager = managerOverride ?? new Mock<IPluginManager>();
         if (managerOverride is null) {
             manager.Setup(m => m.LoadedWorkflowPluginNames).Returns([]);
@@ -21,6 +22,7 @@ public sealed class PluginCommandTest {
         var config = configOverride ?? new Mock<IConfigurationService>();
         var services = new ServiceCollection();
         services.AddSingleton(config.Object);
+        if (gitRunner is not null) services.AddSingleton(gitRunner);
         var fs = fileSystem ?? TestFileSystem.Current;
         var commandServices = new CommandServices {
             ChatService = Mock.Of<IChatService>(),
@@ -113,7 +115,7 @@ public sealed class PluginCommandTest {
         var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         result.ShouldContinue.Should().BeTrue();
-        output.Should().Contain("用法: /plugin install <exe-path>");
+        output.Should().Contain("用法: /plugin install <exe-path|git地址|owner/repo|URL>");
     }
 
     [Fact]
@@ -364,7 +366,7 @@ public sealed class PluginCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知操作: bogus");
-        output.Should().Contain("支持: list, install, enable, disable, uninstall");
+        output.Should().Contain("支持: list, install, enable, disable, uninstall, validate");
     }
 
     [Fact]
@@ -423,6 +425,165 @@ public sealed class PluginCommandTest {
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
 
         output.Should().Contain("tool-x (外部) — 已加载（已禁用，重启后生效）");
+    }
+
+
+    private static Mock<IGitCommandRunner> GitRunner(bool success = true, string error = "") {
+        var runner = new Mock<IGitCommandRunner>();
+        runner.Setup(r => r.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GitCommandResult { Success = success, ExitCode = success ? 0 : 1, Error = error });
+        return runner;
+    }
+
+    [Theory]
+    [InlineData("owner/repo", "https://github.com/owner/repo", "repo")]
+    [InlineData("https://github.com/acme/tool.git", "https://github.com/acme/tool.git", "tool")]
+    [InlineData("git@github.com:acme/tool.git", "git@github.com:acme/tool.git", "tool")]
+    public async Task Execute_InstallGitSource_SwitchOn_ClonesIntoPluginsDirectory(string target, string expectedCloneTarget, string expectedName) {
+        var prev = Environment.GetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL");
+        try {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", "1");
+            var git = GitRunner();
+            var (cmd, _, _, _, context) = Arrange(arguments: $"install {target}", gitRunner: git.Object);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain($"正在克隆插件仓库: {expectedCloneTarget}");
+            output.Should().Contain("未找到 plugin.yaml");
+            git.Verify(g => g.ExecuteArgvAsync(
+                It.Is<IReadOnlyList<string>>(argv => argv.Count == 5
+                    && argv[0] == "clone" && argv[1] == "--depth" && argv[2] == "1"
+                    && argv[3] == expectedCloneTarget && argv[4].EndsWith(System.IO.Path.DirectorySeparatorChar + expectedName, StringComparison.Ordinal)),
+                It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()), Times.Once, "git 地址 / owner/repo 简写应并发 argv 克隆进 ~/.jcc/plugins/<repo>");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", prev);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_InstallGitSource_MasterOff_FallsBackToPathError() {
+        var prev = Environment.GetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL");
+        try {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", "0");
+            var git = GitRunner();
+            var (cmd, _, _, _, context) = Arrange(arguments: "install owner/repo", gitRunner: git.Object);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("插件路径不存在: owner/repo");
+            git.Verify(g => g.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()), Times.Never);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", prev);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_InstallGitSource_CloneSwitchOff_FallsBackToPathError() {
+        var prevMaster = Environment.GetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL");
+        var prevClone = Environment.GetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL_CLONE");
+        try {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", "1");
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL_CLONE", "0");
+            var git = GitRunner();
+            var (cmd, _, _, _, context) = Arrange(arguments: "install owner/repo", gitRunner: git.Object);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("插件路径不存在: owner/repo");
+            git.Verify(g => g.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()), Times.Never);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", prevMaster);
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL_CLONE", prevClone);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_InstallGitSource_CloneFails_ShowsCloneError() {
+        var prev = Environment.GetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL");
+        try {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", "1");
+            var git = GitRunner(success: false, error: "repository not found");
+            var (cmd, _, _, _, context) = Arrange(arguments: "install owner/repo", gitRunner: git.Object);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("克隆插件仓库失败: repository not found");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", prev);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_InstallGitSource_NoGitRunner_ShowsNotRegistered() {
+        var prev = Environment.GetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL");
+        try {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", "1");
+            var (cmd, _, _, _, context) = Arrange(arguments: "install owner/repo");
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("Git 命令执行器未注册，无法从 git 安装插件");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", prev);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_InstallGitSource_TargetDirectoryExists_RefusesWithoutCloning() {
+        var prev = Environment.GetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL");
+        try {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", "1");
+            var fs = new Mock<IFileSystem>();
+            fs.Setup(f => f.DirectoryExists(It.Is<string>(d => d.EndsWith(System.IO.Path.DirectorySeparatorChar + "repo", StringComparison.Ordinal)))).Returns(true);
+            var git = GitRunner();
+            var (cmd, _, _, _, context) = Arrange(arguments: "install owner/repo", fileSystem: fs.Object, gitRunner: git.Object);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("插件目录已存在:");
+            git.Verify(g => g.ExecuteArgvAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<DirectoryPath?>(), It.IsAny<CancellationToken>()), Times.Never);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", prev);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_InstallGitSource_ManifestFound_ReportsReady() {
+        var prev = Environment.GetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL");
+        try {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", "1");
+            var fs = new Mock<IFileSystem>();
+            fs.Setup(f => f.FileExists(It.Is<string>(p => p.EndsWith("plugin.yaml", StringComparison.Ordinal)))).Returns(true);
+            var (cmd, _, _, _, context) = Arrange(arguments: "install owner/repo", fileSystem: fs.Object, gitRunner: GitRunner().Object);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("已安装插件: repo");
+            output.Should().Contain("检测到 plugin.yaml");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", prev);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_InstallGitSource_ManifestSwitchOff_ReportsCloneOnly() {
+        var prevMaster = Environment.GetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL");
+        var prevManifest = Environment.GetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL_MANIFEST");
+        try {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", "1");
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL_MANIFEST", "0");
+            var fs = new Mock<IFileSystem>();
+            fs.Setup(f => f.FileExists(It.Is<string>(p => p.EndsWith("plugin.yaml", StringComparison.Ordinal)))).Returns(true);
+            var (cmd, _, _, _, context) = Arrange(arguments: "install owner/repo", fileSystem: fs.Object, gitRunner: GitRunner().Object);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("已安装插件仓库: repo");
+            output.Should().NotContain("plugin.yaml");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL", prevMaster);
+            Environment.SetEnvironmentVariable("JCC_PLUGIN_GIT_INSTALL_MANIFEST", prevManifest);
+        }
     }
 
     [Fact]

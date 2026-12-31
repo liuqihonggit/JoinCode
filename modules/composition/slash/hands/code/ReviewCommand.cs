@@ -3,9 +3,11 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /review 命令 — 审查 Pull Request 或代码变更；审核工作流开启时作为唯一入口启动审核鱼群工作流。
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Review, Description = "审查 Pull Request 或代码变更", Usage = "/review [pr-number] [--fish 3|1]", Category = ChatCommandCategory.Code, ArgumentHint = "[pr-number] [--fish 3|1]", ExposeToMcp = true)]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Review, Description = "审查 Pull Request 或代码变更", Usage = "/review [pr-number] [--fish 3|1] [--stack] [--comment]", Category = ChatCommandCategory.Code, ArgumentHint = "[pr-number] [--fish 3|1] [--stack] [--comment]", ExposeToMcp = true)]
 [ChatCommandArg("pr_number", Type = "string", Description = "Pull Request 编号（可选，默认当前分支）")]
 [ChatCommandArg("fish", Type = "string", Description = "鱼群规模档位：3（默认，三条金鱼）/ 1（一条金鱼省成本）")]
+[ChatCommandArg("stack", Type = "string", Description = "审查整个分支栈：逐层审查并按分支分组（仅本地当前分支）")]
+[ChatCommandArg("comment", Type = "string", Description = "把每条发现发到它所属分支的 PR 评论")]
 public sealed class ReviewCommand : ChatCommandBase {
     /// <summary>
     /// 异步执行 /review 命令
@@ -16,11 +18,11 @@ public sealed class ReviewCommand : ChatCommandBase {
         var args = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
         if (ChatCommandBase.IsHelpFlag(args)) {
             TerminalHelper.WriteLine($"用法: {Usage}");
-            TerminalHelper.WriteLine("示例: /review 123  |  /review（当前分支） |  /review 123 --fish 1（1 条金鱼省成本）");
+            TerminalHelper.WriteLine("示例: /review 123  |  /review（当前分支） |  /review 123 --fish 1（1 条金鱼省成本） |  /review --stack --comment（分支栈逐层审查并发 PR 评论）");
             return ChatCommandResult.Continue();
         }
 
-        if (!TryParseArguments(args, out var scopeArg, out var explicitMode, out var argError)) {
+        if (!TryParseArguments(args, out var scopeArg, out var explicitMode, out var stackRequested, out var commentRequested, out var argError)) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}{argError}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
@@ -28,6 +30,11 @@ public sealed class ReviewCommand : ChatCommandBase {
         // 非数字参数不能退化成「无 PR 号」模板 —— 否则拼错会直接发起一轮 LLM 审查
         if (!string.IsNullOrEmpty(scopeArg) && scopeArg != "list" && (!int.TryParse(scopeArg, out var prNumber) || prNumber <= 0)) {
             TerminalHelper.WriteLine($"{TerminalColors.Error}无效 PR 编号: {scopeArg}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
+        if (stackRequested && !string.IsNullOrEmpty(scopeArg)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}--stack 仅支持本地当前分支，不能与 PR 编号 / list 同时使用。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
             return ChatCommandResult.Continue();
         }
 
@@ -51,14 +58,14 @@ public sealed class ReviewCommand : ChatCommandBase {
             }
 
             WriteFishEnvironmentNotice();
-            var interactivePrompt = await BuildPromptForContextAsync(scope, mode.Value, context).ConfigureAwait(false);
+            var interactivePrompt = await BuildPromptForContextAsync(scope, mode.Value, context, stackRequested, commentRequested).ConfigureAwait(false);
             await RunReviewAsync(context, interactivePrompt).ConfigureAwait(false);
             return ChatCommandResult.Continue();
         }
 
         var resolvedMode = explicitMode ?? ReviewerMode.ThreeFish;
         WriteFishEnvironmentNotice();
-        var reviewPrompt = await BuildPromptForContextAsync(scopeArg, resolvedMode, context).ConfigureAwait(false);
+        var reviewPrompt = await BuildPromptForContextAsync(scopeArg, resolvedMode, context, stackRequested, commentRequested).ConfigureAwait(false);
         await RunReviewAsync(context, reviewPrompt).ConfigureAwait(false);
         return ChatCommandResult.Continue();
     }
@@ -71,9 +78,11 @@ public sealed class ReviewCommand : ChatCommandBase {
         return result.SelectedIndex == 1 ? ReviewerMode.OneFish : ReviewerMode.ThreeFish;
     }
 
-    private static bool TryParseArguments(string rawArgs, out string scopeArg, out ReviewerMode? explicitMode, out string? error) {
+    private static bool TryParseArguments(string rawArgs, out string scopeArg, out ReviewerMode? explicitMode, out bool stackRequested, out bool commentRequested, out string? error) {
         scopeArg = string.Empty;
         explicitMode = null;
+        stackRequested = false;
+        commentRequested = false;
         error = null;
         if (string.IsNullOrWhiteSpace(rawArgs))
             return true;
@@ -104,6 +113,14 @@ public sealed class ReviewCommand : ChatCommandBase {
                 explicitMode = parsedEq;
                 continue;
             }
+            if (token == "--stack") {
+                stackRequested = true;
+                continue;
+            }
+            if (token == "--comment") {
+                commentRequested = true;
+                continue;
+            }
             positionals.Add(token);
         }
         if (positionals.Count > 1) {
@@ -115,7 +132,7 @@ public sealed class ReviewCommand : ChatCommandBase {
         return true;
     }
 
-    private static async Task<string> BuildPromptForContextAsync(string scopeArg, ReviewerMode mode, ChatCommandContext context) {
+    private static async Task<string> BuildPromptForContextAsync(string scopeArg, ReviewerMode mode, ChatCommandContext context, bool stackRequested, bool commentRequested) {
         string basePrompt;
         if (!ReviewWorkflowRegistry.IsWorkflowEnabled) {
             basePrompt = BuildPrompt(scopeArg);
@@ -125,7 +142,67 @@ public sealed class ReviewCommand : ChatCommandBase {
         }
 
         var instructions = await BuildReviewInstructionsBlockAsync(scopeArg, context).ConfigureAwait(false);
-        return instructions.Length == 0 ? basePrompt : basePrompt + "\n\n" + instructions;
+        if (instructions.Length > 0)
+            basePrompt = basePrompt + "\n\n" + instructions;
+        var stackBlock = await BuildStackBlockAsync(scopeArg, context, stackRequested).ConfigureAwait(false);
+        if (stackBlock.Length > 0)
+            basePrompt = basePrompt + "\n\n" + stackBlock;
+        var commentBlock = BuildCommentBlock(commentRequested);
+        return commentBlock.Length == 0 ? basePrompt : basePrompt + "\n\n" + commentBlock;
+    }
+
+    /// <summary>
+    /// 拼装分支栈审查块（--stack，对齐 Claude Code 2.1.352）：用 <see cref="ReviewStack"/> 解析当前分支的栈层，
+    /// 列出每层相对基线的 git diff 命令并要求按分支分组输出；未检测到栈层时提示后按单分支审查。
+    /// </summary>
+    private static async Task<string> BuildStackBlockAsync(string scopeArg, ChatCommandContext context, bool stackRequested) {
+        if (!stackRequested || !JccFeatureFlags.ReviewStackCommentEnabled || !JccFeatureFlags.ReviewStackChainEnabled)
+            return string.Empty;
+        if (!string.IsNullOrEmpty(scopeArg))
+            return string.Empty;
+
+        try {
+            var gitRunner = ChatCommandBase.GetOptionalService<IGitCommandRunner>(context);
+            var root = context.TryGetCommandServices()?.FileSystem?.GetCurrentDirectory();
+            if (gitRunner is null || string.IsNullOrWhiteSpace(root))
+                return string.Empty;
+
+            var layers = await ReviewStack.ResolveAsync(gitRunner, DirectoryPath.From(root), context.CancellationToken).ConfigureAwait(false);
+            if (layers.Count < 2) {
+                TerminalHelper.WriteLine($"{TerminalColors.Muted}未检测到分支栈：当前分支没有更早的本地分支层，按当前分支审查。{AnsiStyleEnumConstants.Reset}");
+                return string.Empty;
+            }
+
+            Diag.WriteLifecycle($"[REVIEW-STACK] layers={layers.Count} chain={string.Join(">", layers)}");
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}已检测到分支栈：{string.Join(" → ", layers)}{AnsiStyleEnumConstants.Reset}");
+            return BuildStackPrompt(layers);
+        } catch (Exception ex) {
+            Diag.WriteLifecycle($"[REVIEW-STACK] failed: {ex.GetType().Name}: {ex.Message}");
+            return string.Empty;
+        }
+    }
+
+    private static string BuildStackPrompt(IReadOnlyList<string> layers) {
+        var sb = new StringBuilder();
+        sb.Append("## 分支栈审查（--stack）").Append('\n').Append('\n');
+        sb.Append($"检测到分支栈（由浅到深）：{string.Join(" → ", layers)}。逐层审查并把发现按分支分组：").Append('\n');
+        for (var i = 1; i < layers.Count; i++) {
+            sb.Append('\n').Append($"### 第 {i} 层：{layers[i]}（基于 {layers[i - 1]}）").Append('\n');
+            sb.Append($"- 只读运行 `git diff {layers[i - 1]}...{layers[i]}` 获取该层相对基线的改动").Append('\n');
+        }
+        sb.Append('\n').Append("输出按分支分组：每组以「## 分支 <branch>」为标题；只把该层引入的问题记在它所属的分支下，跨层共有的问题记在最浅引入的那一层。").Append('\n');
+        return sb.ToString();
+    }
+
+    /// <summary>拼装 PR 评论块（--comment，对齐 Claude Code 2.1.352）：审查结论发出后把每条发现发到它所属分支的 PR。</summary>
+    private static string BuildCommentBlock(bool commentRequested) {
+        if (!commentRequested || !JccFeatureFlags.ReviewStackCommentEnabled || !JccFeatureFlags.ReviewCommentPostEnabled)
+            return string.Empty;
+        return """
+            ## 评论到 PR（--comment）
+
+            审查出结论后，对每条发现：先用 `gh pr view <branch> --json number,url` 找到该分支对应的 PR（--stack 时用该发现所属层的分支，单分支时用当前分支）；找到就用 `gh api -X POST repos/{owner}/{repo}/pulls/<number>/comments`（行内评论，带 path、line、body）或 `gh pr review <number> --comment --body` 发出去，内容含文件:行、严重度与问题描述。该分支没有 PR 时只在本地输出并说明原因，不要评论。
+            """;
     }
 
     /// <summary>

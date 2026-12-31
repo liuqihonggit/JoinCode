@@ -35,6 +35,7 @@ public enum ChatCommandName {
     [EnumValue("analyze")] Analyze,
     [EnumValue("add-dir")] AddDir,
     [EnumValue("security-review")] SecurityReview,
+    [EnumValue("eval-builder")] EvalBuilder,
     [EnumValue("commit")] Commit,
     [EnumValue("worktree")] Worktree,
     [EnumValue("code-index")] CodeIndex,

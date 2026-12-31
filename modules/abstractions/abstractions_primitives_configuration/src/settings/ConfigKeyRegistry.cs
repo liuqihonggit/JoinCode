@@ -390,6 +390,14 @@ public static class ConfigKeyRegistry {
                 Path = ["current", "plugins", "disabledPlugins"],
                 Advanced = true,
         };
+        settings["plugins.redirects"] = new() {
+                Key = "plugins.redirects",
+                Type = "string",
+                Description = "插件重定向（JSON 数组字符串，每项 旧名=新名）；enable/disable 时把旧名映射到受管副本",
+                Source = SettingSource.UserSettings,
+                Path = ["current", "plugins", "redirects"],
+                Advanced = true,
+        };
         settings[ConfigKeys.Language] = new() {
                 Key = ConfigKeys.Language,
                 Type = "string",

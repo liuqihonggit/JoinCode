@@ -227,6 +227,10 @@ public sealed class PluginFileWatcher : IAsyncDisposable {
                 config.Methods.Add(methodConfig);
             }
         }
+        if (children.TryGetValue(new YamlScalarNode("optional-dependencies"), out var optionalDepsNode)
+            && optionalDepsNode is YamlSequenceNode optionalDepsSeq) {
+            config.OptionalDependencies = optionalDepsSeq.Select(n => n.ToString()).ToList();
+        }
 
         return config;
     }

@@ -2551,6 +2551,12 @@ tools:
     tier: secondary
     mode: local
     summary: "显示环境变量"
+  - id: eval_builder
+    group: slash
+    tier: secondary
+    mode: host
+    summary: "构建审查评测：在历史 PR 上对比 REVIEW.md 改动前后的 /review 结果"
+    aliases: ["eval-builder"]
   - id: execute
     group: slash
     tier: secondary

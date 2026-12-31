@@ -7,9 +7,9 @@ namespace JoinCode.ChatCommands;
 /// 对齐内容：list+install+uninstall+enable+disable 核心操作
 /// 架构差异：TS 有 discover/marketplace/validate/trust-warning 交互式 UI，C# 为命令行操作
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Plugin, Description = "管理插件", Usage = "/plugin [list|install|enable|disable|uninstall] [name]", Category = ChatCommandCategory.Tools, Aliases = ["plugins", "marketplace"], ArgumentHint = "[list|install|enable|disable|uninstall]", Examples = ["/plugin list", "/plugin disable McpInit", "/plugin enable McpInit"], IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "插件操作: list=查看插件与启用状态(默认), install=安装外部插件, enable=启用插件, disable=禁用插件, uninstall=卸载已加载插件", Enum = new[] { "list", "install", "enable", "disable", "uninstall" })]
-[ChatCommandArg("name", Type = "string", Description = "插件名称（install 时为可执行文件路径）")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Plugin, Description = "管理插件", Usage = "/plugin [list|install|enable|disable|uninstall|validate] [name]", Category = ChatCommandCategory.Tools, Aliases = ["plugins", "marketplace"], ArgumentHint = "[list|install|enable|disable|uninstall|validate]", Examples = ["/plugin list", "/plugin disable McpInit", "/plugin enable McpInit"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "插件操作: list=查看插件与启用状态(默认), install=安装外部插件, enable=启用插件, disable=禁用插件, uninstall=卸载已加载插件, validate=校验 plugin.yaml 清单", Enum = new[] { "list", "install", "enable", "disable", "uninstall", "validate" })]
+[ChatCommandArg("name", Type = "string", Description = "插件名称（install 时为可执行文件路径，或 git 地址 / owner/repo 简写 / URL）")]
 public sealed class PluginCommand : ChatCommandBase {
     /// <summary>
     /// 异步执行 /plugin 命令，管理插件列表/安装/卸载/启用/禁用
@@ -30,14 +30,8 @@ public sealed class PluginCommand : ChatCommandBase {
             return await HandleListSubCommandAsync(pluginManager, listArgs, context).ConfigureAwait(false);
         }
 
-        if (ChatCommandBase.TryTakeSubCommand(args, "install", out var rawPath)) {
-            // 含空格路径用户会加引号，不剥掉引号会按带引号的字面路径报“不存在”
-            var path = ChatCommandBase.Unquote(rawPath);
-            if (string.IsNullOrEmpty(path) || ChatCommandBase.IsHelpFlag(path)) {
-                TerminalHelper.WriteLine("用法: /plugin install <exe-path>");
-                return ChatCommandResult.Continue();
-            }
-            return await InstallPluginAsync(pluginManager, path, context).ConfigureAwait(false);
+        if (ChatCommandBase.TryTakeSubCommand(args, "install", out var rawTarget)) {
+            return await HandleInstallSubCommandAsync(pluginManager, rawTarget, context).ConfigureAwait(false);
         }
 
         if (ChatCommandBase.TryTakeSubCommand(args, "uninstall", out var uninstallTarget)) {
@@ -67,8 +61,12 @@ public sealed class PluginCommand : ChatCommandBase {
             return await TogglePluginAsync(pluginManager, disableTarget, enable: false, context).ConfigureAwait(false);
         }
 
+        if (ChatCommandBase.TryTakeSubCommand(args, "validate", out var validateTarget)) {
+            return await ValidatePluginAsync(validateTarget, context).ConfigureAwait(false);
+        }
+
         TerminalHelper.WriteLine($"未知操作: {args}");
-        TerminalHelper.WriteLine("支持: list, install, enable, disable, uninstall");
+        TerminalHelper.WriteLine("支持: list, install, enable, disable, uninstall, validate");
         return ChatCommandResult.Continue();
     }
 
@@ -87,8 +85,71 @@ public sealed class PluginCommand : ChatCommandBase {
 
     private ChatCommandResult ShowUsage() {
         TerminalHelper.WriteLine($"用法: {Usage}");
-        TerminalHelper.WriteLine("支持: list, install <exe-path>, enable <name>, disable <name>, uninstall <name>");
+        TerminalHelper.WriteLine("支持: list, install <exe-path|git地址|owner/repo|URL>, enable <name>, disable <name>, uninstall <name>, validate <name|path>");
         return ChatCommandResult.Continue();
+    }
+
+    /// <summary>校验 plugin.yaml 清单（对齐 Claude Code plugin validate）：错误 = 加载必失败，警告 = 字段缺失或悬空。</summary>
+    private static async Task<ChatCommandResult> ValidatePluginAsync(string rawTarget, ChatCommandContext context) {
+        if (!JccFeatureFlags.PluginManifestToolsEnabled || !JccFeatureFlags.PluginValidateEnabled) {
+            TerminalHelper.WriteLine($"{TerminalColors.Warning}/plugin validate 未开启：设置 JCC_PLUGIN_VALIDATE=1 后重试。{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
+        var target = ChatCommandBase.Unquote(rawTarget).Trim();
+        if (target.Length == 0 || ChatCommandBase.IsHelpFlag(target)) {
+            TerminalHelper.WriteLine("用法: /plugin validate <name|path>");
+            return ChatCommandResult.Continue();
+        }
+
+        var fs = context.GetCommandServices().FileSystem;
+        var pluginsDir = ResolvePluginsDirectory();
+        var pluginHome = target.Contains('/') || target.Contains('\\') || target.Contains(':')
+            ? target
+            : System.IO.Path.Combine(pluginsDir, target);
+        var siblings = CollectSiblingNames(fs, pluginsDir);
+        var issues = await PluginManifestValidator.ValidateAsync(fs, pluginHome, siblings, JccFeatureFlags.PluginOptionalDepsEnabled).ConfigureAwait(false);
+
+        TerminalHelper.WriteLine($"校验插件: {pluginHome}");
+        foreach (var issue in issues)
+            TerminalHelper.WriteLine($"  [{(issue.IsError ? "错误" : "警告")}] {issue.Text}");
+        var errors = issues.Count(static i => i.IsError);
+        var warnings = issues.Count - errors;
+        TerminalHelper.WriteLine(issues.Count == 0
+            ? $"{TerminalColors.Success}结果: 校验通过（0 个问题）{AnsiStyleEnumConstants.Reset}"
+            : $"{TerminalColors.Warning}结果: {issues.Count} 个问题（{errors} 错误 / {warnings} 警告）{AnsiStyleEnumConstants.Reset}");
+        return ChatCommandResult.Continue();
+    }
+
+    /// <summary>同级插件目录名（用于 optional-dependencies 悬空检查）。</summary>
+    private static List<string> CollectSiblingNames(IFileSystem fs, string pluginsHome) {
+        var names = new List<string>();
+        try {
+            if (!fs.DirectoryExists(pluginsHome))
+                return names;
+            foreach (var dir in fs.GetDirectories(pluginsHome, "*", SearchOption.TopDirectoryOnly))
+                names.Add(System.IO.Path.GetFileName(dir));
+        } catch (Exception ex) {
+            Diag.WriteLine($"[PLUGIN] 读取插件目录失败: {ex.Message}");
+        }
+        return names;
+    }
+
+    private static async Task<ChatCommandResult> HandleInstallSubCommandAsync(IPluginManager? pluginManager, string rawTarget, ChatCommandContext context) {
+        // 含空格路径用户会加引号，不剥掉引号会按带引号的字面路径报“不存在”
+        var path = ChatCommandBase.Unquote(rawTarget);
+        if (string.IsNullOrEmpty(path) || ChatCommandBase.IsHelpFlag(path)) {
+            TerminalHelper.WriteLine("用法: /plugin install <exe-path|git地址|owner/repo|URL>");
+            TerminalHelper.WriteLine("示例: /plugin install ./tool.exe  |  /plugin install owner/repo  |  /plugin install git@github.com:owner/repo.git");
+            return ChatCommandResult.Continue();
+        }
+        // 本地存在的文件优先按 exe 安装；否则在开关开启时把 git 地址 / owner/repo 简写 / URL 克隆进插件目录
+        if (!context.GetCommandServices().FileSystem.FileExists(path)
+            && JccFeatureFlags.PluginGitInstallEnabled
+            && JccFeatureFlags.PluginGitInstallCloneEnabled
+            && PluginInstallSource.TryParseGit(path, out var cloneTarget, out var repoName))
+            return await InstallPluginFromGitAsync(cloneTarget, repoName, context).ConfigureAwait(false);
+        return await InstallPluginAsync(pluginManager, path, context).ConfigureAwait(false);
     }
 
     private static async Task<ChatCommandResult> ListPluginsAsync(IPluginManager? pluginManager, ChatCommandContext context) {
@@ -227,6 +288,8 @@ public sealed class PluginCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
+        name = await ResolveRedirectAsync(name, context).ConfigureAwait(false);
+
         // 已加载或已被禁用（等待重启生效）的名字才算已知 —— 禁用后的插件重启不再进入已加载集合，
         // 必须允许用户用它重新 enable，否则禁用后就再也无法从命令恢复。
         var knownLoaded = pluginManager.LoadedWorkflowPluginNames.Contains(name, StringComparer.OrdinalIgnoreCase)
@@ -252,6 +315,29 @@ public sealed class PluginCommand : ChatCommandBase {
         }
 
         return ChatCommandResult.Continue();
+    }
+
+    /// <summary>按 plugins.redirects 把旧插件名重定向到受管副本（对齐 Claude Code pluginRedirects，保留启用状态）。</summary>
+    private static async Task<string> ResolveRedirectAsync(string name, ChatCommandContext context) {
+        if (!JccFeatureFlags.PluginManifestToolsEnabled || !JccFeatureFlags.PluginRedirectsEnabled)
+            return name;
+        try {
+            var configService = ChatCommandBase.GetOptionalService<IConfigurationService>(context, typeof(IConfigurationService));
+            if (configService is null)
+                return name;
+            var raw = await configService.GetAsync("plugins.redirects", context.CancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(raw))
+                return name;
+            var entries = RelaxedJsonSerializer.Deserialize(raw, CliJsonContext.Default.ListString);
+            var target = PluginRedirectMap.ResolveTarget(entries, name);
+            if (string.IsNullOrEmpty(target) || string.Equals(target, name, StringComparison.OrdinalIgnoreCase))
+                return name;
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}插件 {name} 已重定向到 {target}（plugins.redirects）{AnsiStyleEnumConstants.Reset}");
+            return target;
+        } catch (Exception ex) {
+            Diag.WriteLine($"[PLUGIN] 读取 plugins.redirects 失败: {ex.Message}");
+            return name;
+        }
     }
 
     private static async Task ApplyToggleAsync(IConfigurationService configService, string name, bool enable, bool knownLoaded, ChatCommandContext context) {
@@ -296,6 +382,53 @@ public sealed class PluginCommand : ChatCommandBase {
             TerminalHelper.WriteLine($"插件 '{name}' 已被禁用");
         }
     }
+
+    /// <summary>从 git 仓库安装插件（对齐 Claude Code 2.1.337）：clone 到 ~/.jcc/plugins/&lt;repo&gt;，再按 plugin.yaml 报告就绪状态。</summary>
+    private static async Task<ChatCommandResult> InstallPluginFromGitAsync(string cloneTarget, string repoName, ChatCommandContext context) {
+        var gitRunner = ChatCommandBase.GetOptionalService<IGitCommandRunner>(context);
+        if (gitRunner is null) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}Git 命令执行器未注册，无法从 git 安装插件{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
+        var fs = context.GetCommandServices().FileSystem;
+        var pluginsDir = ResolvePluginsDirectory();
+        var targetDir = System.IO.Path.Combine(pluginsDir, repoName);
+        if (fs.DirectoryExists(targetDir)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}插件目录已存在: {targetDir}（如需重装请先移走该目录）{AnsiStyleEnumConstants.Reset}");
+            return ChatCommandResult.Continue();
+        }
+
+        try {
+            if (!fs.DirectoryExists(pluginsDir))
+                fs.CreateDirectory(pluginsDir);
+            TerminalHelper.WriteLine($"{TerminalColors.Primary}正在克隆插件仓库: {cloneTarget}{AnsiStyleEnumConstants.Reset}");
+            var clone = await gitRunner.ExecuteArgvAsync(["clone", "--depth", "1", cloneTarget, targetDir], DirectoryPath.From(pluginsDir), context.CancellationToken).ConfigureAwait(false);
+            if (!clone.Success) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}克隆插件仓库失败: {clone.Error}{AnsiStyleEnumConstants.Reset}");
+                return ChatCommandResult.Continue();
+            }
+            Diag.WriteLifecycle($"[PLUGIN-GIT] cloned {repoName} from {cloneTarget}");
+            ReportGitInstall(fs, targetDir, repoName);
+        } catch (Exception ex) {
+            ChatCommandBase.HandleError("安装插件", ex);
+        }
+        return ChatCommandResult.Continue();
+    }
+
+    private static void ReportGitInstall(IFileSystem fs, string installTarget, string repoName) {
+        if (!JccFeatureFlags.PluginGitInstallManifestEnabled) {
+            TerminalHelper.WriteLine($"{TerminalColors.Success}已安装插件仓库: {repoName}（{installTarget}）{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+        var manifest = System.IO.Path.Combine(installTarget, "plugin.yaml");
+        TerminalHelper.WriteLine(fs.FileExists(manifest)
+            ? $"{TerminalColors.Success}已安装插件: {repoName}（{installTarget}）— 检测到 plugin.yaml，插件文件监控会自动加载{AnsiStyleEnumConstants.Reset}"
+            : $"{TerminalColors.Warning}已克隆插件仓库到 {installTarget}，但未找到 plugin.yaml；请确认仓库根有 plugin.yaml{AnsiStyleEnumConstants.Reset}");
+    }
+
+    private static string ResolvePluginsDirectory() => System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".jcc", "plugins");
 
     private static async Task<ChatCommandResult> UnloadPluginAsync(IPluginManager? pluginManager, string name) {
         if (pluginManager is null) {

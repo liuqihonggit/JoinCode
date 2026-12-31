@@ -52,7 +52,7 @@ public sealed class EffectiveToolsTests {
         var mcpIds = effective.Mcp.Select(tool => tool.Id).ToHashSet(StringComparer.Ordinal);
 
         Assert.Equal(13, effective.CliGroups.Count);
-        Assert.Equal(666, effective.CliGroups.Sum(group => group.ToolIds.Count)); // 670 - 4 个报错门控工具（无错误信号时隐藏）
+        Assert.Equal(667, effective.CliGroups.Sum(group => group.ToolIds.Count)); // 671 - 4 个报错门控工具（无错误信号时隐藏）
         Assert.Equal(387, effective.CliGroups.Sum(group => group.IsolatedCount));
         Assert.DoesNotContain(effective.CliGroups.SelectMany(group => group.ToolIds), mcpIds.Contains);
     }
@@ -80,7 +80,7 @@ public sealed class EffectiveToolsTests {
         Assert.Equal(["read", "write", "edit", "bash", "exec", "todo", "compact_context", "swarm", "find_tools"], effective.Mcp.Select(tool => tool.Id).ToArray());
         var system = Assert.Single(effective.CliGroups, group => group.Id == "system");
         Assert.Equal(75, system.ToolIds.Count);
-        Assert.Equal(666, effective.CliGroups.Sum(group => group.ToolIds.Count));
+        Assert.Equal(667, effective.CliGroups.Sum(group => group.ToolIds.Count));
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class EffectiveToolsTests {
             Signal = Signal(errorActive: true, lastErrorAt: s_t0), GateEnabled = false });
 
         Assert.Equal(["read", "write", "edit", "bash", "exec", "todo", "compact_context", "swarm", "find_tools"], effective.Mcp.Select(tool => tool.Id).ToArray());
-        Assert.Equal(670, effective.CliGroups.Sum(group => group.ToolIds.Count)); // 遗留静态暴露：含 4 个报错工具
+        Assert.Equal(671, effective.CliGroups.Sum(group => group.ToolIds.Count)); // 遗留静态暴露：含 4 个报错工具
         var system = Assert.Single(effective.CliGroups, group => group.Id == "system");
         Assert.Contains("diagnose_error", system.ToolIds);
     }
@@ -333,7 +333,7 @@ public sealed class EffectiveToolsTests {
 
         Assert.Equal(["read", "write", "edit", "bash", "exec", "todo", "compact_context", "swarm", "find_tools"], off.Mcp.Select(tool => tool.Id).ToArray());
         Assert.Equal(13, off.CliGroups.Count);
-        Assert.Equal(666, off.CliGroups.Sum(group => group.ToolIds.Count)); // 开关只忽略 overrides/cli_groups；门控仍按默认开关隐藏 4 个报错工具
+        Assert.Equal(667, off.CliGroups.Sum(group => group.ToolIds.Count)); // 开关只忽略 overrides/cli_groups；门控仍按默认开关隐藏 4 个报错工具
 
         var on = EffectiveTools.Resolve(manifest, "base", overrideEnabled: true);
         Assert.Equal(10, on.Mcp.Count);

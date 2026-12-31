@@ -32,7 +32,7 @@ tiers:
     exposure: cli          # 三级：独立插件 exe（delegate）
     allowed: [cli]         # 插件 exe 不在宿主内核里 → 不允许升 mcp
 
-# ② 逐工具暴露说明：679 个工具（9 基础 + 670 CLI）逐一登记，一个不漏（ToolExposureContractTests 锁覆盖）
+# ② 逐工具暴露说明：680 个工具（9 基础 + 671 CLI）逐一登记，一个不漏（ToolExposureContractTests 锁覆盖）
 #    格式: <id>: { channel: mcp|cli, gate: [<门控>...], window_seconds: <可选正整数>, summary: "<门控工具必填>", params: "<门控工具必填>" }
 #    门控工具必须写 summary（用途一句话）与 params（参数表：--名 类型 必填/可选 说明，公告内联「怎么传参」）；常驻工具不得写这两项。
 tools:
@@ -564,6 +564,7 @@ tools:
   doctor: { channel: cli, gate: [always], placement: in_process, state_scope: session }
   effort: { channel: cli, gate: [always], placement: in_process, state_scope: session }
   env: { channel: cli, gate: [always], placement: process, state_scope: workspace }
+  eval_builder: { channel: cli, gate: [always], placement: in_process, state_scope: session }
   execute: { channel: cli, gate: [always], placement: in_process, state_scope: session }
   exit: { channel: cli, gate: [always], placement: in_process, state_scope: session }
   export: { channel: cli, gate: [always], placement: in_process, state_scope: session }

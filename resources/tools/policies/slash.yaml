@@ -149,10 +149,19 @@ tools:
         effect: allow
       fish:
         effect: allow
+      stack:
+        effect: allow
+      comment:
+        effect: allow
   "/security-review":
     effect: ask
     parameters:
       fish:
+        effect: allow
+  "/eval-builder":
+    effect: ask
+    parameters:
+      limit:
         effect: allow
   "/worktree":
     effect: ask

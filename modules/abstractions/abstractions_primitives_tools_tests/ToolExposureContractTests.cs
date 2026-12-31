@@ -35,15 +35,15 @@ public sealed class ToolExposureContractTests {
     }
 
     [Fact]
-    public void ToolIds_AreGloballyUnique_679() {
+    public void ToolIds_AreGloballyUnique_680() {
         var baseIds = BaseToolRegistry.LoadDefault().All.Select(tool => tool.Id).ToList();
         var cliIds = CliGroupIndex.LoadDefault().Groups.SelectMany(group => group.ToolIds).ToList();
         var all = baseIds.Concat(cliIds).ToList();
 
-        Assert.Equal(679, all.Count);
+        Assert.Equal(680, all.Count);
         Assert.Equal(all.Count, all.Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(9, baseIds.Count);
-        Assert.Equal(497, CliGroupIndex.LoadDefault().Groups.Where(g => g.Tier == ToolTier.Secondary).Sum(g => g.ToolIds.Count));
+        Assert.Equal(498, CliGroupIndex.LoadDefault().Groups.Where(g => g.Tier == ToolTier.Secondary).Sum(g => g.ToolIds.Count));
         Assert.Equal(173, CliGroupIndex.LoadDefault().Groups.Where(g => g.Tier == ToolTier.Plugin).Sum(g => g.ToolIds.Count));
     }
 
@@ -195,7 +195,7 @@ public sealed class ToolExposureContractTests {
             .OrderBy(id => id, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(679, manifest.Tools.Count);
+        Assert.Equal(680, manifest.Tools.Count);
         Assert.Equal(allIds, manifest.Tools.Keys.OrderBy(id => id, StringComparer.Ordinal).ToArray());
         Assert.Equal(["slash_call", "recall_map"], manifest.DynamicTools.Select(tool => tool.Id).ToArray());
         Assert.Equal(ToolExposureGate.OnAiSlashEnabled, manifest.DynamicTools[0].Gate);

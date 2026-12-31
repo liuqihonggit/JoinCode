@@ -5,7 +5,7 @@ namespace JoinCode.ChatCommands;
 /// </summary>
 [ChatCommand(Name = ChatCommandNameEnumConstants.Mcp, Description = "管理 MCP 服务器", Usage = "/mcp [list|status|add|enable|disable|reconnect|remove] [args]", Category = ChatCommandCategory.Tools, ArgumentHint = "[list|status|add|enable|disable|reconnect|remove]", Examples = ["/mcp list", "/mcp status"], IsAvailableWithoutLogin = true)]
 [ChatCommandArg("action", Type = "string", Description = "操作: list=列出已配置服务器(默认), status=查看连接状态, add=添加服务器, enable=启用服务器, disable=禁用服务器, reconnect=重连, remove=移除服务器", Enum = new[] { "list", "status", "add", "enable", "disable", "reconnect", "remove" })]
-[ChatCommandArg("args", Type = "string", Description = "操作参数: add <名称> <命令|url> [参数...] [-t stdio|sse|http|websocket] [-s user|project] [-e KEY=VALUE]；remove <名称> [-s user|project]；其余操作接服务器名")]
+[ChatCommandArg("args", Type = "string", Description = "操作参数: add <名称> <命令|url> [参数...] [-t stdio|sse|http|websocket] [-s user|project] [-e KEY=VALUE] [--web 远端连接器]；remove <名称> [-s user|project]；其余操作接服务器名")]
 public sealed class McpCommand : ChatCommandBase {
     /// <summary>
     /// 异步执行 /mcp 命令
@@ -178,22 +178,67 @@ public sealed class McpCommand : ChatCommandBase {
             return;
         }
 
-        var name = args[1];
-        var commandOrUrl = args[2];
-        if (!TryParseAddServerOptions(args, out var transport, out var scope, out var envVars, out var remainingArgs)) return;
+        if (!TryNormalizeWebAddArgs(args, out var addArgs, out var webAdd)) return;
+        var name = addArgs[1];
+        var commandOrUrl = addArgs[2];
+        if (!TryParseAddServerOptions(addArgs, out var transport, out var scope, out var envVars, out var remainingArgs)) return;
         if (!ValidateAddServerScopeAndTransport(transport, scope)) return;
 
         var entry = BuildServerConfigEntry(transport, commandOrUrl, envVars, remainingArgs);
+        var webSuffix = webAdd ? "（web 远端连接器）" : string.Empty;
         try {
             var configStore = ResolveConfigStore(context);
             await configStore.AddServerAsync(name, entry, scope, context.CancellationToken).ConfigureAwait(false);
             var configPath = configStore.GetConfigPath(scope);
-            TerminalHelper.WriteLine($"{TerminalColors.Success}已添加 {transport.ToUpperInvariant()} MCP 服务器 '{name}' 到 {scope} 配置{AnsiStyleEnumConstants.Reset}");
+            TerminalHelper.WriteLine($"{TerminalColors.Success}已添加 {transport.ToUpperInvariant()} MCP 服务器 '{name}'{webSuffix} 到 {scope} 配置{AnsiStyleEnumConstants.Reset}");
             TerminalHelper.WriteLine($"配置文件: {configPath}");
             TerminalHelper.WriteLine("使用 /mcp reconnect " + name + " 连接服务器");
         } catch (Exception ex) {
             ChatCommandBase.HandleError("添加MCP服务器", ex);
         }
+    }
+
+    /// <summary>
+    /// --web（对齐 Claude Code 2.1.335 <c>mcp add --web</c>）：把 <c>/mcp add &lt;name&gt; &lt;url&gt; --web</c> 归一成远端连接器条目 ——
+    /// 校验地址为 http/https、与 stdio 传输互斥；未显式给 -t 时补 -t http。返回 false 表示已报错。
+    /// </summary>
+    private static bool TryNormalizeWebAddArgs(string[] args, out string[] normalized, out bool webAdd) {
+        normalized = args;
+        webAdd = false;
+        if (Array.IndexOf(args, "--web") < 0 || !JccFeatureFlags.McpAddWebEnabled)
+            return true;
+
+        var kept = new List<string>(args.Length);
+        var hasTransport = false;
+        var transportValue = string.Empty;
+        for (var i = 0; i < args.Length; i++) {
+            if (args[i] == "--web")
+                continue;
+            if ((args[i] is "-t" or "--transport") && i + 1 < args.Length) {
+                hasTransport = true;
+                transportValue = args[i + 1].ToLowerInvariant();
+            }
+            kept.Add(args[i]);
+        }
+
+        var url = kept.Count > 2 ? kept[2] : string.Empty;
+        if (JccFeatureFlags.McpAddWebCheckEnabled) {
+            if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}--web 需要 http:// 或 https:// 的远端地址: {url}{AnsiStyleEnumConstants.Reset}");
+                return false;
+            }
+            if (hasTransport && transportValue == McpTransportType.Stdio.ToValue()) {
+                TerminalHelper.WriteLine($"{TerminalColors.Error}--web 是远端连接器，不能与 stdio 传输同用{AnsiStyleEnumConstants.Reset}");
+                return false;
+            }
+        }
+        if (!hasTransport && JccFeatureFlags.McpAddWebAutoEnabled) {
+            kept.Add("-t");
+            kept.Add(McpTransportType.Http.ToValue());
+        }
+        normalized = kept.ToArray();
+        webAdd = true;
+        return true;
     }
 
     private static void WriteAddServerUsage() {
@@ -203,6 +248,7 @@ public sealed class McpCommand : ChatCommandBase {
         TerminalHelper.WriteLine("  /mcp add myserver npx my-mcp-server");
         TerminalHelper.WriteLine("  /mcp add myserver npx my-mcp-server -t stdio -s user");
         TerminalHelper.WriteLine("  /mcp add sentry https://mcp.sentry.dev/mcp -t http -s project");
+        TerminalHelper.WriteLine("  /mcp add sentry https://mcp.sentry.dev/mcp --web   （web 远端连接器：未给 -t 时自动按 http 添加）");
         TerminalHelper.WriteLine("  /mcp add myserver npx my-server -e API_KEY=xxx");
     }
 

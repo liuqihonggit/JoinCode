@@ -35,6 +35,7 @@ public sealed class HelpFlagCommandTests {
         "plan" => new PlanCommand(),
         "review" => new ReviewCommand(),
         "security-review" => new SecurityReviewCommand(),
+        "eval-builder" => new EvalBuilderCommand(),
         "goal" => new GoalCommand(),
         "ultraplan" => new UltraplanCommand(),
         "login" => new LoginCommand(),
@@ -119,10 +120,11 @@ public sealed class HelpFlagCommandTests {
     [InlineData("session", "用法: /session [list|resume|delete] [id]")]
     [InlineData("help", "用法: /help [命令|关键词|all [页码]]")]
     [InlineData("workflows", "用法: /workflows [list|run|status] [name]")]
-    [InlineData("plugin", "用法: /plugin [list|install|enable|disable|uninstall] [name]")]
+    [InlineData("plugin", "用法: /plugin [list|install|enable|disable|uninstall|validate] [name]")]
     [InlineData("plan", "用法: /plan [on|off|status|open] [描述]")]
-    [InlineData("review", "用法: /review [pr-number] [--fish 3|1]")]
+    [InlineData("review", "用法: /review [pr-number] [--fish 3|1] [--stack] [--comment]")]
     [InlineData("security-review", "用法: /security-review [--fish 3|1]")]
+    [InlineData("eval-builder", "用法: /eval-builder [--limit 5]")]
     [InlineData("goal", "用法: /goal <目标>")]
     [InlineData("ultraplan", "用法: /ultraplan <goal>")]
     [InlineData("login", "用法: /login [provider] [--oauth] | /login status")]

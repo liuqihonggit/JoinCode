@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **208** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **224** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -69,6 +69,9 @@
 | `JCC_ENABLE_STREAM_WATCHDOG` | 模型与供应商 | 诊断 | 启用流式响应空闲看门狗。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
 | `JCC_ENDPOINT` | 模型与供应商 | 用户 | LLM 服务端点地址。 | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs`, `modules/cognition/hands/network/RemoteTriggerService.cs`, `modules/composition/composition_tests/commands_wave123/VendorCommandTest.cs` 等 8 处 |
 | `JCC_ENTRYPOINT` | 桥接与传输 | 内部 | 桥接会话入口类型标识。 | `modules/services/bridge/core/runtime/ConcurrentSession.cs` |
+| `JCC_EVAL_BUILDER` | 工具与外围 | 用户 | 审查评测构建总开关（默认关闭；开启后 /eval-builder 在历史 PR 上对比 REVIEW.md 改动前后的 /review 结果，对齐 Claude Code 2.1.347）。 | `modules/composition/composition_tests/review/EvalBuilderCommandTest.cs` |
+| `JCC_EVAL_BUILDER_BASELINE` | 工具与外围 | 用户 | 审查评测-基线 REVIEW.md 子开关（默认启用；挂在 JCC_EVAL_BUILDER 下，关闭时 /eval-builder 不把仓库根 REVIEW.md 注入提示词）。 | `modules/composition/composition_tests/review/EvalBuilderCommandTest.cs` |
+| `JCC_EVAL_BUILDER_HISTORY` | 工具与外围 | 用户 | 审查评测-历史 PR 采样子开关（默认启用；挂在 JCC_EVAL_BUILDER 下，关闭时 /eval-builder 不调用 gh 采样历史 PR）。 | `modules/composition/composition_tests/review/EvalBuilderCommandTest.cs` |
 | `JCC_EXEC_PATH` | 桥接与传输 | 用户 | 桥接命令使用的 JCC 可执行文件路径。 | `modules/composition/slash/transport/BridgeMainCommand.cs` |
 | `JCC_EXPERIENCE_ADOPT` | 运行时与会话 | 内部 | 启动期采纳的经验 cue（经验库实验）。 | `modules/composition/composition/improvement/ImprovementStore.cs` |
 | `JCC_FAULT_AT` | 测试与故障注入 | 测试 | 故障注入点名称（测试专用）。 | `modules/abstractions/abstractions_primitives_attributes/src/parts/FaultInjection.cs` |
@@ -94,6 +97,9 @@
 | `JCC_LOG_LEVEL` | 遥测与诊断 | 用户 | 日志级别（如 debug/info/warn/error）。 | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs` |
 | `JCC_LSP_REQUEST_TIMEOUT_SECONDS` | 工具与外围 | 用户 | LSP 请求超时秒数。 | `modules/tools/cli_nodes/groups/code/private/LspConnection.cs` |
 | `JCC_MAX_OUTPUT_CHARS` | 运行时与会话 | 用户 | 单次文本输出字符上限（内容替换阈值）。 | `modules/abstractions/abstractions_primitives_models/src/models_chat/chat/ContentReplacementConstants.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
+| `JCC_MCP_ADD_WEB` | 工具与外围 | 用户 | MCP add --web 总开关（默认关闭；开启后 /mcp add <name> <url> --web 按远端 web 连接器添加，对齐 Claude Code 2.1.335）。 | `modules/composition/composition_tests/commands_wave123/McpCommandTest.cs` |
+| `JCC_MCP_ADD_WEB_AUTO` | 工具与外围 | 用户 | MCP add --web 自动 http 传输子开关（默认启用；挂在 JCC_MCP_ADD_WEB 下，关闭时不自动补 -t http）。 | `modules/composition/composition_tests/commands_wave123/McpCommandTest.cs` |
+| `JCC_MCP_ADD_WEB_CHECK` | 工具与外围 | 用户 | MCP add --web 地址校验子开关（默认启用；挂在 JCC_MCP_ADD_WEB 下，关闭时不校验地址与 stdio 冲突）。 | `modules/composition/composition_tests/commands_wave123/McpCommandTest.cs` |
 | `JCC_MCP_REGISTRY_URL` | 工具与外围 | 用户 | MCP 注册表地址。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
 | `JCC_MEETING_CONFIG` | 路径与文件 | 用户 | meeting.json 路径覆盖；未设置时加载器明确报错。 | `modules/llm/agents_configuration/MeetingConfigLoader.cs` |
 | `JCC_MEMORY_INDEX_CAP_PANEL` | 工具与外围 | 用户 | 项目记忆索引加载上限-/status 行子开关（默认启用；挂在 JCC_MEMORY_INDEX_CAP_WARNING 下，开启后 /status 概览追加记忆索引超限行）。 | `modules/composition/composition_tests/commands_wave123/StatusCommandTest.cs` |
@@ -124,6 +130,13 @@
 | `JCC_PERMISSION_AUDIT_PATH` | 路径与文件 | 用户 | 权限审计日志输出路径。 | `modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs` |
 | `JCC_PERMISSION_MODE` | 安全与权限 | 用户 | 权限审批模式设置。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/guard/guard_permission/tool_handlers/core/PermissionChecker.cs` |
 | `JCC_PLUGINS_FILE` | 路径与文件 | 用户 | 插件清单文件路径覆盖。 | `modules/apps/engine/app/modules/PluginManifest.cs` |
+| `JCC_PLUGIN_GIT_INSTALL` | 工具与外围 | 用户 | 插件 git 安装总开关（默认关闭；开启后 /plugin install 支持 git 地址 / owner/repo 简写 / URL 克隆进 ~/.jcc/plugins，对齐 Claude Code 2.1.337）。 | `modules/composition/composition_tests/commands_wave123/PluginCommandTest.cs` |
+| `JCC_PLUGIN_GIT_INSTALL_CLONE` | 工具与外围 | 用户 | 插件 git 安装-克隆子开关（默认启用；挂在 JCC_PLUGIN_GIT_INSTALL 下，关闭时 git 来源按本地路径处理）。 | `modules/composition/composition_tests/commands_wave123/PluginCommandTest.cs` |
+| `JCC_PLUGIN_GIT_INSTALL_MANIFEST` | 工具与外围 | 用户 | 插件 git 安装-plugin.yaml 检查子开关（默认启用；挂在 JCC_PLUGIN_GIT_INSTALL 下，关闭时克隆后不检查 plugin.yaml）。 | `modules/composition/composition_tests/commands_wave123/PluginCommandTest.cs` |
+| `JCC_PLUGIN_MANIFEST_TOOLS` | 工具与外围 | 用户 | 插件清单工具总开关（默认关闭；开启后 /plugin validate、optional-dependencies 检查与 plugins.redirects 重定向生效，对齐 Claude Code 2.1.331~352）。 | `modules/composition/composition_tests/plugin/PluginCommandManifestTests.cs` |
+| `JCC_PLUGIN_OPTIONAL_DEPS` | 工具与外围 | 用户 | 插件可选依赖检查子开关（默认启用；挂在 JCC_PLUGIN_MANIFEST_TOOLS 下，关闭时校验跳过 optional-dependencies）。 | `modules/composition/composition_tests/plugin/PluginCommandManifestTests.cs` |
+| `JCC_PLUGIN_REDIRECTS` | 工具与外围 | 用户 | 插件重定向子开关（默认启用；挂在 JCC_PLUGIN_MANIFEST_TOOLS 下，关闭时 plugins.redirects 不生效）。 | `modules/composition/composition_tests/plugin/PluginCommandManifestTests.cs` |
+| `JCC_PLUGIN_VALIDATE` | 工具与外围 | 用户 | 插件清单校验子开关（默认启用；挂在 JCC_PLUGIN_MANIFEST_TOOLS 下，关闭时 /plugin validate 不执行）。 | `modules/composition/composition_tests/plugin/PluginCommandManifestTests.cs` |
 | `JCC_POWERSHELL_PATH` | 工具与外围 | 用户 | PowerShell 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/PowerShellSystemActuator.cs` |
 | `JCC_PROBE` | 运行时与会话 | 诊断 | 启动期行为门禁探针（JCC_PROBE=1 时启用）。 | `modules/composition/pipelines/registration/DataDrivenPipelineComposition.Registration.cs` |
 | `JCC_PROCESS_MODE` | 运行时与会话 | 诊断 | 进程服务实现模式（诊断用）。 | `modules/abstractions/infrastructure/io/process/ProcessServiceFactory.cs` |
@@ -145,9 +158,12 @@
 | `JCC_RESILIENCE_ENABLED` | 桥接与传输 | 用户 | 启用传输弹性（重试/降级）机制。 | `modules/llm/core/dependency_injection/ServiceRegistration.cs`, `modules/services/bridge/session/core/BridgeSubprocessManager.cs` |
 | `JCC_RESILIENCE_WS_READ_TIMEOUT_MS` | 桥接与传输 | 用户 | 桥接 WebSocket 读取超时毫秒数。 | `modules/services/bridge/server/BridgeServer.cs` |
 | `JCC_RESUME_TIMEOUT_SECONDS` | 运行时与会话 | 用户 | 恢复会话超时秒数。 | `modules/composition/composition/dependency_injection/core/CoreParts.cs` |
+| `JCC_REVIEW_COMMENT_POST` | 工具与外围 | 用户 | PR 评论子开关（默认启用；挂在 JCC_REVIEW_STACK_COMMENT 下，关闭时 /review --comment 不往 PR 发评论）。 | `modules/composition/composition_tests/commands/ReviewCommandTest.cs` |
 | `JCC_REVIEW_MD_BASE` | 工具与外围 | 用户 | REVIEW.md 仓库根规则子开关（默认启用；挂在 JCC_REVIEW_MD_INSTRUCTIONS 下，关闭时 /review 不读取仓库根 REVIEW.md）。 | `modules/composition/composition_tests/commands/ReviewCommandTest.cs` |
 | `JCC_REVIEW_MD_INSTRUCTIONS` | 工具与外围 | 用户 | REVIEW.md 审查规则文件总开关（默认关闭；开启后 /review 把仓库根与变更文件祖先目录的 REVIEW.md 注入审查提示词，关闭时提示词逐字不变；对齐 Claude Code 2.1.333/2.1.334）。 | `modules/composition/composition_tests/commands/ReviewCommandTest.cs` |
 | `JCC_REVIEW_MD_NESTED` | 工具与外围 | 用户 | REVIEW.md 目录级规则子开关（默认启用；挂在 JCC_REVIEW_MD_INSTRUCTIONS 下，关闭时 /review 不读取变更文件祖先目录的 REVIEW.md）。 | `modules/composition/composition_tests/commands/ReviewCommandTest.cs` |
+| `JCC_REVIEW_STACK_CHAIN` | 工具与外围 | 用户 | 分支栈审查子开关（默认启用；挂在 JCC_REVIEW_STACK_COMMENT 下，关闭时 /review --stack 不解析分支栈）。 | `modules/composition/composition_tests/commands/ReviewCommandTest.cs` |
+| `JCC_REVIEW_STACK_COMMENT` | 工具与外围 | 用户 | 分支栈审查与 PR 评论总开关（默认关闭；开启后 /review 支持 --stack 分支栈逐层审查与 --comment 发 PR 评论，对齐 Claude Code 2.1.352）。 | `modules/composition/composition_tests/commands/ReviewCommandTest.cs` |
 | `JCC_RG_EXE` | 工具与外围 | 用户 | ripgrep 可执行文件路径覆盖。 | `modules/tools/cli_nodes/groups/search/private/SearchCommands.cs` |
 | `JCC_ROUND_GATE` | 运行时与会话 | 用户 | 轮次闸门模式（on/off/auto）。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
 | `JCC_ROUND_GATE_MAX_REJECT` | 运行时与会话 | 用户 | 轮次闸门最大拒绝次数。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |

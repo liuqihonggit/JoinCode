@@ -1,4 +1,4 @@
-jcc-tool-slash — 斜杠命令节点（98 个命令）
+jcc-tool-slash — 斜杠命令节点（99 个命令）
 
 用法:
   jcc-tool-slash.exe <命令名> [--参数 值 ...]
@@ -31,12 +31,13 @@ jcc-tool-slash — 斜杠命令节点（98 个命令）
   /bridge-kick                    断开指定Bridge连接
   /peers                          列出对等节点 (隐藏)
 
-[Code] (10 个)
+[Code] (11 个)
   /add-dir                        添加额外的工作目录
   /analyze                        分析代码
   /code-index                     构建或重建代码索引（符号/调用/依赖图）
   /commit                         创建 Git 提交
   /diff                           查看未提交变更与逐轮差异
+  /eval-builder                   构建审查评测：在历史 PR 上对比 REVIEW.md 改动前后的 /review 结果
   /execute                        在沙箱中编译并执行 C# 代码
   /files                          列出当前上下文中的文件
   /review                         审查 Pull Request 或代码变更
@@ -243,6 +244,10 @@ jcc-tool-slash — 斜杠命令节点（98 个命令）
     用法: /diff [files|cached]
     --scope                    string    可选   差异范围  取值: files/cached
 
+  /eval-builder — 构建审查评测：在历史 PR 上对比 REVIEW.md 改动前后的 /review 结果
+    用法: /eval-builder [--limit 5]
+    --limit                    string    可选   抽样最近已合并 PR 的数量（默认 5，范围 1-20）
+
   /execute — 在沙箱中编译并执行 C# 代码
     用法: /execute <C# 代码>
     --code                     string    可选   要执行的 C# 代码
@@ -252,9 +257,11 @@ jcc-tool-slash — 斜杠命令节点（98 个命令）
     (无结构化参数)
 
   /review — 审查 Pull Request 或代码变更
-    用法: /review [pr-number] [--fish 3|1]
+    用法: /review [pr-number] [--fish 3|1] [--stack] [--comment]
     --pr_number                string    可选   Pull Request 编号（可选，默认当前分支）
     --fish                     string    可选   鱼群规模档位：3（默认，三条金鱼）/ 1（一条金鱼省成本）
+    --stack                    string    可选   审查整个分支栈：逐层审查并按分支分组（仅本地当前分支）
+    --comment                  string    可选   把每条发现发到它所属分支的 PR 评论
 
   /security-review — 对当前分支变更进行安全审查
     用法: /security-review [--fish 3|1]
@@ -569,13 +576,13 @@ jcc-tool-slash — 斜杠命令节点（98 个命令）
   /mcp — 管理 MCP 服务器
     用法: /mcp [list|status|add|enable|disable|reconnect|remove] [args]
     --action                   string    可选   操作: list=列出已配置服务器(默认), status=查看连接状态, add=添加服务器, enable=启用服务器, disable=禁用服务器, reconnect=重连, remove=移除服务器  取值: list/status/add/enable/disable/reconnect/remove
-    --args                     string    可选   操作参数: add <名称> <命令|url> [参数...] [-t stdio|sse|http|websocket] [-s user|project] [-e KEY=VALUE]；remove <名称> [-s user|project]；其余操作接服务器名
+    --args                     string    可选   操作参数: add <名称> <命令|url> [参数...] [-t stdio|sse|http|websocket] [-s user|project] [-e KEY=VALUE] [--web 远端连接器]；remove <名称> [-s user|project]；其余操作接服务器名
 
   /plugin — 管理插件
-    用法: /plugin [list|install|enable|disable|uninstall] [name]
+    用法: /plugin [list|install|enable|disable|uninstall|validate] [name]
     别名: /plugins, /marketplace
-    --action                   string    可选   插件操作: list=查看插件与启用状态(默认), install=安装外部插件, enable=启用插件, disable=禁用插件, uninstall=卸载已加载插件  取值: list/install/enable/disable/uninstall
-    --name                     string    可选   插件名称（install 时为可执行文件路径）
+    --action                   string    可选   插件操作: list=查看插件与启用状态(默认), install=安装外部插件, enable=启用插件, disable=禁用插件, uninstall=卸载已加载插件, validate=校验 plugin.yaml 清单  取值: list/install/enable/disable/uninstall/validate
+    --name                     string    可选   插件名称（install 时为可执行文件路径，或 git 地址 / owner/repo 简写 / URL）
 
   /skills — 查看可用技能（内置 / 用户技能与自定义命令）
     用法: /skills [list|info <skill-name>|--tags] [--tag <标签>] [--search <关键字>] [--page <页码>] [--page-size <条数>]

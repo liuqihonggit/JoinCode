@@ -19,6 +19,7 @@
   <Project Path="part_catalog_generator/PartCatalog.Generator.csproj" />
   <Project Path="prompt_section_generator/PromptSection.Generator.csproj" />
   <Project Path="scenario_generator/Scenario.Generator.csproj" />
+  <Project Path="string_id_generator/StringId.Generator.csproj" />
   <!-- REMOVED: shared/shared.csproj (no .csproj found) -->
   <Project Path="tool_prompt_generator/ToolPrompt.Generator.csproj" />
 </Solution>

@@ -7,6 +7,7 @@ namespace JoinCode.Abstractions.Entity;
 /// DisplayName: 可描述名称，人类可读，日志和UI展示用
 /// Empty: 未分配标记，等同 default(ObjectId)，Type=None, SequenceId=0
 /// 全局唯一性由 (Type, SequenceId) 联合保证 — ADR 0117
+/// 持久化格式: "Type:SequenceId:UniqueId"（旧格式 "Type:SequenceId" 兼容解析）
 /// </summary>
 public readonly struct ObjectId : IEquatable<ObjectId>, IComparable<ObjectId> {
     private static readonly long[] _slots = new long[32];
@@ -58,7 +59,20 @@ public readonly struct ObjectId : IEquatable<ObjectId>, IComparable<ObjectId> {
         DisplayName = string.Empty;
     }
 
-    public override string ToString() => IsEmpty ? "None:0" : $"{Type}:{SequenceId}";
+    /// <summary>
+    /// 持久化还原构造 — 原样恢复 SequenceId/UniqueId，并推进该类型的本地序列水位，避免后续新分配撞号。
+    /// </summary>
+    private ObjectId(ObjectType type, long sequenceId, string uniqueId, string displayName) {
+        Type = type;
+        SequenceId = sequenceId;
+        UniqueId = uniqueId;
+        DisplayName = displayName;
+    }
+
+    public override string ToString() =>
+        IsEmpty ? "None:0" :
+        string.IsNullOrEmpty(UniqueId) ? $"{Type}:{SequenceId}" :
+        $"{Type}:{SequenceId}:{UniqueId}";
 
     public override int GetHashCode() => HashCode.Combine(Type, SequenceId);
 
@@ -83,27 +97,17 @@ public readonly struct ObjectId : IEquatable<ObjectId>, IComparable<ObjectId> {
     public static bool operator >=(ObjectId left, ObjectId right) => left.CompareTo(right) >= 0;
 
     /// <summary>
-    /// 从持久化字符串解析 — 格式: "Agent:1:agent-abc123" 或 "Agent:1"
+    /// 从持久化字符串解析 — 格式: "Agent:1:agent-abc123" 或兼容旧格式 "Agent:1"
+    /// 解析保留原 SequenceId，并推进本地序列水位。
     /// </summary>
     public static ObjectId Parse(string s) {
         ArgumentNullException.ThrowIfNull(s);
-        var segments = s.Split(':');
-
-        if (segments.Length < 2)
-            throw new FormatException($"ObjectId 格式错误，至少需要 'Type:SequenceId': {s}");
-
-        if (!Enum.TryParse<ObjectType>(segments[0], out var type))
-            throw new FormatException($"未知的 ObjectType: {segments[0]}");
-
-        if (!long.TryParse(segments[1], out var sequenceId))
-            throw new FormatException($"SequenceId 不是有效数字: {segments[1]}");
-
-        var uniqueId = segments.Length >= 3 ? segments[2] : GenerateUniqueId(type);
-
-        return new ObjectId(type, uniqueId);
+        if (!TryParse(s, out var result))
+            throw new FormatException($"ObjectId 格式错误: {s}");
+        return result;
     }
 
-    /// <summary>尝试从字符串解析 ObjectId。</summary>
+    /// <summary>尝试从字符串解析 ObjectId，保留原 SequenceId。</summary>
     /// <param name="s">输入字符串。</param>
     /// <param name="result">解析结果。</param>
     public static bool TryParse(string s, out ObjectId result) {
@@ -113,12 +117,36 @@ public readonly struct ObjectId : IEquatable<ObjectId>, IComparable<ObjectId> {
         var segments = s.Split(':');
         if (segments.Length < 2) return false;
 
-        if (!Enum.TryParse<ObjectType>(segments[0], out var type)) return false;
-        if (!long.TryParse(segments[1], out _)) return false;
+        if (!Enum.TryParse<ObjectType>(segments[0], out var type) || !Enum.IsDefined(type))
+            return false;
 
-        var uniqueId = segments.Length >= 3 ? segments[2] : GenerateUniqueId(type);
-        result = new ObjectId(type, uniqueId);
+        if (!long.TryParse(segments[1], out var sequenceId) || sequenceId < 0)
+            return false;
+
+        if (type == ObjectType.None) {
+            if (sequenceId != 0 || segments.Length != 2) return false;
+            result = Empty;
+            return true;
+        }
+
+        if (sequenceId == 0) return false;
+
+        var uniqueId = segments.Length >= 3 && segments[2].Length > 0
+            ? string.Join(':', segments, 2, segments.Length - 2)
+            : GenerateUniqueId(type);
+
+        EnsureSequenceFloor(type, sequenceId);
+        result = new ObjectId(type, sequenceId, uniqueId, uniqueId);
         return true;
+    }
+
+    private static void EnsureSequenceFloor(ObjectType type, long sequenceId) {
+        var index = (int)type;
+        while (true) {
+            var current = Volatile.Read(ref _slots[index]);
+            if (current >= sequenceId) return;
+            if (Interlocked.CompareExchange(ref _slots[index], sequenceId, current) == current) return;
+        }
     }
 
     private static string GenerateUniqueId(ObjectType type) {

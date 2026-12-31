@@ -803,6 +803,18 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "REVIEW.md 目录级规则子开关（默认启用；挂在 JCC_REVIEW_MD_INSTRUCTIONS 下，关闭时 /review 不读取变更文件祖先目录的 REVIEW.md）。"
+  - name: JCC_REVIEW_STACK_COMMENT
+    category: "工具与外围"
+    audience: user
+    description: "分支栈审查与 PR 评论总开关（默认关闭；开启后 /review 支持 --stack 分支栈逐层审查与 --comment 发 PR 评论，对齐 Claude Code 2.1.352）。"
+  - name: JCC_REVIEW_STACK_CHAIN
+    category: "工具与外围"
+    audience: user
+    description: "分支栈审查子开关（默认启用；挂在 JCC_REVIEW_STACK_COMMENT 下，关闭时 /review --stack 不解析分支栈）。"
+  - name: JCC_REVIEW_COMMENT_POST
+    category: "工具与外围"
+    audience: user
+    description: "PR 评论子开关（默认启用；挂在 JCC_REVIEW_STACK_COMMENT 下，关闭时 /review --comment 不往 PR 发评论）。"
   - name: JCC_TASKS_OVERVIEW_UNIFIED
     category: "工具与外围"
     audience: user

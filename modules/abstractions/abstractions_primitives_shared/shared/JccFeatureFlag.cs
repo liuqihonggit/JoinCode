@@ -368,4 +368,13 @@ public enum JccFeatureFlag {
 
     /// <summary>项目记忆索引加载上限-/status 行子开关（<c>JCC_MEMORY_INDEX_CAP_PANEL</c>，默认启用；挂在 MemoryIndexCapWarning 下）。</summary>
     MemoryIndexCapPanel,
+
+    /// <summary>分支栈审查与 PR 评论总开关（<c>JCC_REVIEW_STACK_COMMENT</c>，默认关闭；开启后 /review 支持 --stack 分支栈逐层审查与 --comment 发 PR 评论，对齐 Claude Code 2.1.352）。</summary>
+    ReviewStackComment,
+
+    /// <summary>分支栈审查子开关（<c>JCC_REVIEW_STACK_CHAIN</c>，默认启用；挂在 ReviewStackComment 下，关闭时 --stack 不生效）。</summary>
+    ReviewStackChain,
+
+    /// <summary>PR 评论子开关（<c>JCC_REVIEW_COMMENT_POST</c>，默认启用；挂在 ReviewStackComment 下，关闭时 --comment 不生效）。</summary>
+    ReviewCommentPost,
 }

@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **208** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **211** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -145,9 +145,12 @@
 | `JCC_RESILIENCE_ENABLED` | 桥接与传输 | 用户 | 启用传输弹性（重试/降级）机制。 | `modules/llm/core/dependency_injection/ServiceRegistration.cs`, `modules/services/bridge/session/core/BridgeSubprocessManager.cs` |
 | `JCC_RESILIENCE_WS_READ_TIMEOUT_MS` | 桥接与传输 | 用户 | 桥接 WebSocket 读取超时毫秒数。 | `modules/services/bridge/server/BridgeServer.cs` |
 | `JCC_RESUME_TIMEOUT_SECONDS` | 运行时与会话 | 用户 | 恢复会话超时秒数。 | `modules/composition/composition/dependency_injection/core/CoreParts.cs` |
+| `JCC_REVIEW_COMMENT_POST` | 工具与外围 | 用户 | PR 评论子开关（默认启用；挂在 JCC_REVIEW_STACK_COMMENT 下，关闭时 /review --comment 不往 PR 发评论）。 | `modules/composition/composition_tests/commands/ReviewCommandTest.cs` |
 | `JCC_REVIEW_MD_BASE` | 工具与外围 | 用户 | REVIEW.md 仓库根规则子开关（默认启用；挂在 JCC_REVIEW_MD_INSTRUCTIONS 下，关闭时 /review 不读取仓库根 REVIEW.md）。 | `modules/composition/composition_tests/commands/ReviewCommandTest.cs` |
 | `JCC_REVIEW_MD_INSTRUCTIONS` | 工具与外围 | 用户 | REVIEW.md 审查规则文件总开关（默认关闭；开启后 /review 把仓库根与变更文件祖先目录的 REVIEW.md 注入审查提示词，关闭时提示词逐字不变；对齐 Claude Code 2.1.333/2.1.334）。 | `modules/composition/composition_tests/commands/ReviewCommandTest.cs` |
 | `JCC_REVIEW_MD_NESTED` | 工具与外围 | 用户 | REVIEW.md 目录级规则子开关（默认启用；挂在 JCC_REVIEW_MD_INSTRUCTIONS 下，关闭时 /review 不读取变更文件祖先目录的 REVIEW.md）。 | `modules/composition/composition_tests/commands/ReviewCommandTest.cs` |
+| `JCC_REVIEW_STACK_CHAIN` | 工具与外围 | 用户 | 分支栈审查子开关（默认启用；挂在 JCC_REVIEW_STACK_COMMENT 下，关闭时 /review --stack 不解析分支栈）。 | `modules/composition/composition_tests/commands/ReviewCommandTest.cs` |
+| `JCC_REVIEW_STACK_COMMENT` | 工具与外围 | 用户 | 分支栈审查与 PR 评论总开关（默认关闭；开启后 /review 支持 --stack 分支栈逐层审查与 --comment 发 PR 评论，对齐 Claude Code 2.1.352）。 | `modules/composition/composition_tests/commands/ReviewCommandTest.cs` |
 | `JCC_RG_EXE` | 工具与外围 | 用户 | ripgrep 可执行文件路径覆盖。 | `modules/tools/cli_nodes/groups/search/private/SearchCommands.cs` |
 | `JCC_ROUND_GATE` | 运行时与会话 | 用户 | 轮次闸门模式（on/off/auto）。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
 | `JCC_ROUND_GATE_MAX_REJECT` | 运行时与会话 | 用户 | 轮次闸门最大拒绝次数。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |

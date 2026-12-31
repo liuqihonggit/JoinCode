@@ -121,7 +121,7 @@ public sealed class HelpFlagCommandTests {
     [InlineData("workflows", "用法: /workflows [list|run|status] [name]")]
     [InlineData("plugin", "用法: /plugin [list|install|enable|disable|uninstall] [name]")]
     [InlineData("plan", "用法: /plan [on|off|status|open] [描述]")]
-    [InlineData("review", "用法: /review [pr-number] [--fish 3|1]")]
+    [InlineData("review", "用法: /review [pr-number] [--fish 3|1] [--stack] [--comment]")]
     [InlineData("security-review", "用法: /security-review [--fish 3|1]")]
     [InlineData("goal", "用法: /goal <目标>")]
     [InlineData("ultraplan", "用法: /ultraplan <goal>")]

@@ -252,9 +252,11 @@ jcc-tool-slash — 斜杠命令节点（98 个命令）
     (无结构化参数)
 
   /review — 审查 Pull Request 或代码变更
-    用法: /review [pr-number] [--fish 3|1]
+    用法: /review [pr-number] [--fish 3|1] [--stack] [--comment]
     --pr_number                string    可选   Pull Request 编号（可选，默认当前分支）
     --fish                     string    可选   鱼群规模档位：3（默认，三条金鱼）/ 1（一条金鱼省成本）
+    --stack                    string    可选   审查整个分支栈：逐层审查并按分支分组（仅本地当前分支）
+    --comment                  string    可选   把每条发现发到它所属分支的 PR 评论
 
   /security-review — 对当前分支变更进行安全审查
     用法: /security-review [--fish 3|1]

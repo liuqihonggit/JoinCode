@@ -372,6 +372,15 @@ public static class JccFeatureFlags {
     /// <summary>项目记忆索引加载上限-/status 行子开关（挂在 MemoryIndexCapWarning 下）。</summary>
     public static bool MemoryIndexCapPanelEnabled => IsEnabled(JccFeatureFlag.MemoryIndexCapPanel);
 
+    /// <summary>分支栈审查与 PR 评论总开关（默认关闭；开启后 /review 支持 --stack 与 --comment，对齐 Claude Code 2.1.352）。</summary>
+    public static bool ReviewStackCommentEnabled => IsEnabled(JccFeatureFlag.ReviewStackComment);
+
+    /// <summary>分支栈审查子开关（挂在 ReviewStackComment 下；关闭时 --stack 不生效）。</summary>
+    public static bool ReviewStackChainEnabled => IsEnabled(JccFeatureFlag.ReviewStackChain);
+
+    /// <summary>PR 评论子开关（挂在 ReviewStackComment 下；关闭时 --comment 不生效）。</summary>
+    public static bool ReviewCommentPostEnabled => IsEnabled(JccFeatureFlag.ReviewCommentPost);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

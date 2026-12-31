@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（91 项）
+# flags：布尔安全开关（94 项）
 schema_version: 1
 
 flags:
@@ -904,3 +904,26 @@ flags:
     group: behavior
     parent: MemoryIndexCapWarning
     description: "项目记忆索引加载上限-/status 行子开关（默认启用；挂在 MemoryIndexCapWarning 下，开启后 /status 概览追加记忆索引超限行）"
+  - key: ReviewStackComment
+    env: JCC_REVIEW_STACK_COMMENT
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "分支栈审查与 PR 评论总开关（默认关闭；开启后 /review 支持 --stack 分支栈逐层审查与 --comment 发 PR 评论，对齐 Claude Code 2.1.352）"
+  - key: ReviewStackChain
+    env: JCC_REVIEW_STACK_CHAIN
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: ReviewStackComment
+    description: "分支栈审查子开关（默认启用；挂在 ReviewStackComment 下，开启后 /review --stack 解析分支栈并逐层给出 git diff 命令）"
+  - key: ReviewCommentPost
+    env: JCC_REVIEW_COMMENT_POST
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: ReviewStackComment
+    description: "PR 评论子开关（默认启用；挂在 ReviewStackComment 下，开启后 /review --comment 把每条发现发到它所属分支的 PR）"

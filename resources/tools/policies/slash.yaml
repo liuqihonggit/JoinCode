@@ -149,6 +149,10 @@ tools:
         effect: allow
       fish:
         effect: allow
+      stack:
+        effect: allow
+      comment:
+        effect: allow
   "/security-review":
     effect: ask
     parameters:

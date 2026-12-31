@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并落地其中两项缺失能力。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 4 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -24,7 +24,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | # | 主题 | Claude Code / Codex 最新功能（来源） | jcc 现状 | 结论 |
 |---|---|---|---|---|
 | 1 | 代码审查 | `/code-review` 遵循仓库根 `REVIEW.md` 与目录级 `REVIEW.md`（CC 2.1.333 / 2.1.334） | `/review` 无 REVIEW.md 概念 | 缺失 → **本次补齐** |
-| 2 | 代码审查 | `/code-review --stack`（按分支分组）+ `--comment`（CC 2.1.352） | `/review` 仅 `[pr] [--fish]` | 缺失 → 未做 |
+| 2 | 代码审查 | `/code-review --stack`（按分支分组）+ `--comment`（CC 2.1.352） | `/review` 仅 `[pr] [--fish]` | 缺失 → **本次补齐** |
 | 3 | 代码审查 | `/eval-builder`（beta，CC 2.1.347） | 无 | 缺失 → 未做 |
 | 4 | 任务总览 | `/tasks` 纳入定时任务、`/loop` 唤醒、goal 与 forks，可按 x 停止（CC 2.1.329） | `/tasks` 原仅 Shell + Agent | 缺失 → **本次补齐**（goal/cron/fork 行 + `/tasks kill`） |
 | 5 | 插件 | `/plugin install <git 地址｜owner/repo｜URL>`（CC 2.1.337） | `/plugin install` 仅 `<exe-path>` | 缺失 → 未做 |
@@ -83,6 +83,16 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 启动（`SessionInitStep.LogMemoryDateDiagnosticsAsync` → `LogMemoryIndexCapAsync`）：总开关开时先写 `Diag.WriteLine("[MEMORY-INDEX] …")`，再按 `TerminalHelper.IsHeadless` 写 `Console.Error` 或 `TerminalHelper.WriteLine`。
 - 开关族：总开关 `MemoryIndexCapWarning`（`JCC_MEMORY_INDEX_CAP_WARNING`，默认关闭）+ 子开关 `MemoryIndexCapPanel`（`JCC_MEMORY_INDEX_CAP_PANEL`，默认启用，`parent: MemoryIndexCapWarning`，管 `/status` 行）；启动告警只看总开关。
 
+### 3.4 /review --stack 与 --comment（Claude Code 2.1.352）
+
+- 新增 `ReviewStack`（`modules/abstractions/abstractions_interfaces/interfaces/process/ReviewStack.cs`）：`ResolveAsync(git, cwd, ct)` 沿当前分支 first-parent 提交日志的 `%D` 装饰由新到旧收集本地分支层 —— 第 0 行（当前 tip 所在提交）整行跳过（同提交上的其它分支不算层）、tag 与远端引用过滤、遇基线分支即止（优先 `origin/HEAD` 指向的分支，其次本地 `main` / `master`，最多 12 层）；返回由浅到深 `[基线 → … → 当前分支]`；detached HEAD / 非仓库 / 命令失败一律返回空列表。
+- `/review`（`ReviewCommand`）新增两个参数：
+  - `--stack`：解析分支栈，层数 ≥ 2 时追加「分支栈审查（--stack）」块，逐层给出 `git diff <base>...<branch>` 命令并要求输出按分支分组（跨层问题记最浅引入层）；未检测到更早层时打印提示并按单分支审查；与 PR 编号 / `list` 同用时报用法错误不走模型。
+  - `--comment`：追加「评论到 PR（--comment）」块，要求把每条发现用 `gh pr view <branch>` 找 PR，再用 `gh api -X POST repos/{owner}/{repo}/pulls/<number>/comments` 或 `gh pr review --comment` 发到它所属分支的 PR（无 PR 的分支只本地输出）。
+  - 总开关 / 对应子开关关闭或无分支栈时提示词逐字节不变。
+- 参数与生成物：`ChatCommandArg` 增加 `stack` / `comment`（98 命令 / 107 参数）、`scripts/generate_slash_cli_node.py` 重生成 `help.txt`、`resources/tools/policies/slash.yaml` 补 2 参数并由 `Generate-CliToolPolicies.py --trust-only` 同步 `policy_trust.yaml`。
+- 开关族：总开关 `ReviewStackComment`（`JCC_REVIEW_STACK_COMMENT`，默认关闭）+ 子开关 `ReviewStackChain`（`JCC_REVIEW_STACK_CHAIN`，管 `--stack`）/ `ReviewCommentPost`（`JCC_REVIEW_COMMENT_POST`，管 `--comment`），均默认启用并挂在总开关下。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -91,6 +101,9 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | /review 注入 | `ReviewCommand.BuildPromptForContextAsync` + `BuildReviewInstructionsBlockAsync` + `ListChangedFilesAsync`；总开关关闭 / 无命中提示词不变 | `ReviewCommandTest` 开 / 关 / 子开关 3 例通过 | 已完成 |
 | /tasks 总览 | `CollectGoalRowsAsync` / `CollectCronRowsAsync` / `CollectForkRowsAsync` + `TryKillOverviewTaskAsync` | `TasksCommandTest` 5 例通过 | 已完成 |
 | 记忆索引上限 | `MemoryIndexCap.DescribeAsync` + `/status` 行 + 启动告警 | `MemoryIndexCapTests` 5 例 + `StatusCommandTest` 1 例通过 | 已完成 |
+| 分支栈解析 | `ReviewStack.ResolveAsync`：first-parent 装饰收层、同提交不算层、tag/远端过滤、基线即止 | `ReviewStackTests` 8 例通过 | 已完成 |
+| /review --stack / --comment | `ReviewCommand` 两参数解析 + `BuildStackBlockAsync` / `BuildStackPrompt` / `BuildCommentBlock`；`--stack` 与 PR 号互斥 | `ReviewCommandTest` 新增 7 例通过 | 已完成 |
+| 参数与策略同步 | `ChatCommandArg` +2、`help.txt` 重生成、`slash.yaml` +2 参数、`policy_trust.yaml` 同步 | `Verify-SlashCommandPolicies.py` 通过 | 已完成 |
 | 开关族与文档 | `flags.yaml` +7（117 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +7（206 项）、`params-abstractions.yaml` +1（`ReviewInstructions.MaxFileBytes`）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
@@ -100,6 +113,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `ReviewInstructions` + `ReviewMdInstructions` / `ReviewMdBase` / `ReviewMdNested` 开关 | `ReviewCommand`（`/review`） | 是 | 是（`featauditprobe` 三态：关=`blockLen=0`；总开子关=`loaded=0`；全开=`loaded=2 files=REVIEW.md,src/REVIEW.md blockLen=139`；`ReviewCommandTest` 3 例 + `ReviewInstructionsTests` 7 例通过） |
 | `/tasks` 总览收集 + `TryKillOverviewTaskAsync` + `TasksOverview*` 开关 | `TasksCommand`（`/tasks list`、`/tasks kill`） | 是 | 是（`featauditprobe` 三态 flags[tasks]：全关 / 总开子关 / 全开；`TasksCommandTest` 5 例通过） |
 | `MemoryIndexCap.DescribeAsync` + `MemoryIndexCapWarning` / `MemoryIndexCapPanel` 开关 | `StatusCommand`（`/status`）、`SessionInitStep`（启动告警） | 是 | 是（`featauditprobe` memcap 三态：关=`warning=(off)`；总开子关 / 全开均输出告警文本；`MemoryIndexCapTests` 5 例 + `StatusCommandTest` 18 例通过） |
+| `ReviewStack.ResolveAsync` + `ReviewStackComment` / `ReviewStackChain` / `ReviewCommentPost` 开关 | `ReviewCommand`（`/review --stack --comment`） | 是 | 是（`featauditprobe` stack 三态：关=`layers=(off)`；总开子关=`layers=(off)`；全开=`layers=main>feat-a>feat-b`；`ReviewStackTests` 8 例 + `ReviewCommandTest` 新增 7 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -162,6 +176,25 @@ flags[memcap]: master=True panel=True
 - 单测：`Composition.Tests` `StatusCommandTest` 18 通过（含 `Execute_MemoryIndexOverCap_AppendsCapLine`）；`Brain.Other.Tests` `MemoryIndexCapTests` 5 通过。
 - 门禁：`Verify-FeatureFlagCatalog.py` → 119 开关（多级 98 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 208 项；`Verify-PrimitiveCatalog.py` → 原始类型基线 21 类（12892 处）对账通过；`Verify-ConstClassification.py` → 399 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py`、`Verify-SlashCommandPolicies.py`（98 命令 / 105 参数）通过；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（98 命令 / 35 CLI 参数 / 208 环境变量）。
 
+### 6.5 /review --stack 与 --comment 验证（原样）
+
+探针 stack 段用固定 git 桩（当前分支 `feat-b`，first-parent 装饰依次落在 `feat-a` 与 `main`）调用 `ReviewStack.ResolveAsync`。三态原样输出（`.xxx/feataudit/probe-stack.txt`）：
+
+```
+== [1] 全关 ==
+flags[stack]: master=False chain=False comment=False
+[stack] layers=(off)
+== [2] 总开·chain 关 ==
+flags[stack]: master=True chain=False comment=True
+[stack] layers=(off)
+== [3] 全开 ==
+flags[stack]: master=True chain=True comment=True
+[stack] layers=main>feat-a>feat-b
+```
+
+- 单测：`dotnet test ...Composition.Tests.csproj -c Release --filter "FullyQualifiedName~ReviewCommandTest|FullyQualifiedName~ReviewStackTests|FullyQualifiedName~HelpFlagCommandTests"` → 通过 153，失败 0（含本轮 `ReviewStackTests` 8 例与 `ReviewCommandTest` 新增 7 例）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 122 开关（多级 101 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 211 项；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12823 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py` 通过；`Verify-SlashCommandPolicies.py` → 98 命令 / 107 参数一致；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（98 命令 / 35 CLI 参数 / 211 环境变量）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -172,3 +205,6 @@ flags[memcap]: master=True panel=True
 <!-- 🤖 Auto Decision: 目录级 REVIEW.md 用 git 变更文件祖先目录定位、PR 范围只收根规则 / 原因: PR diff 文件清单需 gh 调用，命令层拿不到稳定文件列表 / 替代方案: 调 gh pr diff --name-only（依赖网络与登录，失败面大） / 验证: 探针本地范围 loaded=2；PR 范围测试仅根规则 -->
 <!-- 🤖 Auto Decision: TasksOverview 三类行改为返回未命名元组的收集方法 + 调用处 AddRange / 原因: 直接把命名元组列表传入三个辅助函数会新增 6 处「状态/阶段」原始类型声明触发 TASK396 基线 / 替代方案: 新建 TaskRow 值对象（新增公开类型面） / 验证: Verify-PrimitiveCatalog 21 类 12892 处对账通过 -->
 <!-- 🤖 Auto Decision: 记忆索引上限沿用 MetaMemoryContract 既有的 200 行 / 25KB 软上限口径，不另设阈值 / 原因: 加载端已按该口径裁剪，告警与裁剪同源才不会口径打架 / 替代方案: 新增 parameters 阈值项（与 MetaMemory.SoftMaxLines 重复） / 验证: MemoryIndexCapTests 5 例 + 探针 205 行触发 -->
+
+<!-- 🤖 Auto Decision: --stack / --comment 走提示词层（同 /review 既有 gh 指令模式），不做程序化评论投递 / 原因: /review 本就是提示词驱动的审查入口，审核工作流鱼群只读，评论只能由主代理代发；硬解析审查结论再发 gh 评论会引入脆弱解析与写副作用 / 替代方案: 解析 findings 后调 gh api 发评论 / 验证: ReviewCommandTest 新增 7 例 + 探针三态 -->
+<!-- 🤖 Auto Decision: 分支栈解析放 Abstractions.Interfaces（IGitCommandRunner 所在程序集）而非 Abstractions.Utils / 原因: Utils 不引用 Interfaces（反向是 Interfaces 引用 Utils），放 Utils 编译不过且不能加反向依赖 / 替代方案: 解析逻辑留在 Slash 命令里（探针无法直接调生产类） / 验证: 探针调 ReviewStack.ResolveAsync 得 main>feat-a>feat-b -->

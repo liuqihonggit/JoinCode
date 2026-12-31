@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **119** / 阈值 **6** / 参数 **1218** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **122** / 阈值 **6** / 参数 **1218** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -148,6 +148,9 @@
 | `TasksOverviewFork` | true | `JCC_TASKS_OVERVIEW_FORK` | 会话任务总览-分支子开关（默认启用；挂在 TasksOverviewUnified 下，开启后 /tasks list 列出当前会话的 /fork 分支） |
 | `MemoryIndexCapWarning` | false | `JCC_MEMORY_INDEX_CAP_WARNING` | 项目记忆索引加载上限告警总开关（默认关闭；开启后 .jcc/memory/MEMORY.md 超 200 行 / 25KB 时启动告警并记诊断，对齐 Claude Code 2.1.354） |
 | `MemoryIndexCapPanel` | true | `JCC_MEMORY_INDEX_CAP_PANEL` | 项目记忆索引加载上限-/status 行子开关（默认启用；挂在 MemoryIndexCapWarning 下，开启后 /status 概览追加记忆索引超限行） |
+| `ReviewStackComment` | false | `JCC_REVIEW_STACK_COMMENT` | 分支栈审查与 PR 评论总开关（默认关闭；开启后 /review 支持 --stack 分支栈逐层审查与 --comment 发 PR 评论，对齐 Claude Code 2.1.352） |
+| `ReviewStackChain` | true | `JCC_REVIEW_STACK_CHAIN` | 分支栈审查子开关（默认启用；挂在 ReviewStackComment 下，开启后 /review --stack 解析分支栈并逐层给出 git diff 命令） |
+| `ReviewCommentPost` | true | `JCC_REVIEW_COMMENT_POST` | PR 评论子开关（默认启用；挂在 ReviewStackComment 下，开启后 /review --comment 把每条发现发到它所属分支的 PR） |
 
 ## 安全阈值（thresholds）
 

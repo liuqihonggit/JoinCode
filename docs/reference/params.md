@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **161** / 阈值 **6** / 参数 **1222** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **163** / 阈值 **6** / 参数 **1222** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -190,6 +190,8 @@
 | `PickerSearchHint` | true | `JCC_PICKER_SEARCH_HINT` | 模型选择器搜索框-提示子开关（默认启用；挂在 PickerSearch 下，开启时搜索行显示匹配计数并在无匹配时给出提示，关闭时只显示搜索行与过滤结果） |
 | `SandboxFineConfig` | false | `JCC_SANDBOX_FINE_CONFIG` | 沙箱细粒度配置总开关（默认关闭；开启后消费 sandbox.filesystem.ask / sandbox.network.allowLocalPorts / sandbox.allowNewRepositories 三个细粒度键，对齐 Claude Code 2.1.346 / 2.1.352 / 2.1.354） |
 | `SandboxAskConfirm` | true | `JCC_SANDBOX_ASK_CONFIRM` | 沙箱细粒度配置-询问确认子开关（默认启用；挂在 SandboxFineConfig 下，开启时引用 sandbox.filesystem.ask 路径的沙箱内命令取消自动免确认并转用户确认提示） |
+| `CliTuningParams` | false | `JCC_CLI_TUNING_PARAMS` | CLI 模型参数总开关（默认关闭；开启后 --effort 经 JCC_EFFORT_LEVEL 覆盖推理力度，--verbosity 经 JCC_VERBOSITY 写入请求，对齐 Codex 0.180 codex exec 参数） |
+| `CliTuningSummary` | true | `JCC_CLI_TUNING_SUMMARY` | CLI 模型参数-推理摘要子开关（默认启用；挂在 CliTuningParams 下，开启时 --reasoning-summary 经 JCC_REASONING_SUMMARY 写入 Responses 请求 reasoning.summary，关闭时忽略该参数） |
 
 ## 安全阈值（thresholds）
 

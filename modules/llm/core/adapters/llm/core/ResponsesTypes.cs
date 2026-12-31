@@ -68,12 +68,31 @@ public sealed class ResponsesRequest {
     [JsonPropertyName("reasoning")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ResponsesReasoning? Reasoning { get; set; }
+
+    /// <summary>获取或设置输出文本配置（text.verbosity）。</summary>
+    [JsonPropertyName("text")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ResponsesTextOptions? Text { get; set; }
 }
 
 public sealed class ResponsesReasoning {
     /// <summary>获取或设置推理强度。</summary>
     [JsonPropertyName("effort")]
-    public string Effort { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Effort { get; set; }
+
+    /// <summary>获取或设置推理摘要详略（auto/concise/detailed）。</summary>
+    [JsonPropertyName("summary")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Summary { get; set; }
+}
+
+/// <summary>Responses API 输出文本配置 — text.verbosity。</summary>
+public sealed class ResponsesTextOptions {
+    /// <summary>获取或设置回复详略程度（low/medium/high）。</summary>
+    [JsonPropertyName("verbosity")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Verbosity { get; set; }
 }
 
 public sealed class ResponsesTool {

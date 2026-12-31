@@ -28,6 +28,7 @@ namespace Api.LLM;
 [JsonSerializable(typeof(ResponsesUsage))]
 [JsonSerializable(typeof(ResponsesTokenDetails))]
 [JsonSerializable(typeof(ResponsesReasoning))]
+[JsonSerializable(typeof(ResponsesTextOptions))]
 [JsonSerializable(typeof(ResponsesTool))]
 [JsonSerializable(typeof(TokenUsage))]
 [JsonSerializable(typeof(List<OpenAIToolCall>))]

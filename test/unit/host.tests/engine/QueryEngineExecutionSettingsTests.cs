@@ -81,5 +81,7 @@ public sealed class QueryEngineExecutionSettingsTests {
         public string? FastModelId { get; init; }
         public float? Temperature { get; set; }
         public int? MaxTokens { get; set; }
+        public VerbosityLevel? Verbosity { get; set; }
+        public ReasoningSummaryMode? ReasoningSummary { get; set; }
     }
 }

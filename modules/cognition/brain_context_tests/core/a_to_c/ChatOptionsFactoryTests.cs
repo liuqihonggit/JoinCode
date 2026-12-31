@@ -62,4 +62,16 @@ public sealed class ChatOptionsFactoryTests {
 
         options.ThinkingEnabled.Should().BeFalse();
     }
+
+    [Fact]
+    public void Create_WithProviderVerbosityAndReasoningSummary_MapsToChatOptions() {
+        var provider = new Mock<IExecutionSettingsProvider>();
+        provider.Setup(p => p.Verbosity).Returns(VerbosityLevel.Low);
+        provider.Setup(p => p.ReasoningSummary).Returns(ReasoningSummaryMode.Concise);
+
+        var options = CreateFactory(provider.Object).Create();
+
+        options.Verbosity.Should().Be(VerbosityLevel.Low);
+        options.ReasoningSummary.Should().Be(ReasoningSummaryMode.Concise);
+    }
 }

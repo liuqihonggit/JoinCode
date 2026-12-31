@@ -222,7 +222,23 @@ env_vars:
   - name: JCC_EFFORT_LEVEL
     category: "模型与供应商"
     audience: user
-    description: "推理努力级别（low/medium/high）。"
+    description: "推理努力级别（low/medium/high/max/xhigh/auto/unset），可由 --effort 注入。"
+  - name: JCC_CLI_TUNING_PARAMS
+    category: "模型与供应商"
+    audience: user
+    description: "CLI 模型参数总开关（默认关闭；开启后 --effort / --verbosity / --reasoning-summary 生效）。"
+  - name: JCC_CLI_TUNING_SUMMARY
+    category: "模型与供应商"
+    audience: user
+    description: "CLI 模型参数-推理摘要子开关（默认启用；挂在 JCC_CLI_TUNING_PARAMS 下，开启时 --reasoning-summary 生效）。"
+  - name: JCC_REASONING_SUMMARY
+    category: "模型与供应商"
+    audience: user
+    description: "推理摘要详略（auto/concise/detailed/none），可由 --reasoning-summary 注入。"
+  - name: JCC_VERBOSITY
+    category: "模型与供应商"
+    audience: user
+    description: "回复详略程度（low/medium/high），可由 --verbosity 注入。"
   - name: JCC_EMBEDDING_BACKEND
     category: "代码索引与感知"
     audience: user

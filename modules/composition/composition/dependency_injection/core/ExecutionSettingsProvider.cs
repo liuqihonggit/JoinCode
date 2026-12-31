@@ -25,6 +25,9 @@ public sealed partial class ExecutionSettingsProvider : ServiceEntity, IExecutio
     }
 
     internal EffortLevel LoadPersistedEffort() {
+        // CLI --effort → JCC_EFFORT_LEVEL 会话覆盖优先于 settings.json（受 CliTuningParams 开关门控）。
+        if (CliModelParamEnv.ReadEffortOverride() is { } overrideEffort)
+            return overrideEffort;
         // 从 settings.json 读取持久化的 effortLevel — 对齐 TS getUserSpecifiedModelSetting
         var persistedEffort = SyncFileReader.RunStringNullable(() => ConfigLoader.LoadSettingFromSettingsJson("effortLevel", _fs));
         return EffortLevelHelper.ParseEffortLevel(persistedEffort) ?? EffortLevel.Auto;
@@ -55,6 +58,46 @@ public sealed partial class ExecutionSettingsProvider : ServiceEntity, IExecutio
             _isLoaded = true;
         }
     }
+    private VerbosityLevel? _verbosity;
+    private bool _isVerbosityLoaded;
+
+    /// <summary>
+    /// 获取或设置回复详略程度 — 首次读取按 CliTuningParams 开关从 JCC_VERBOSITY 惰加载，消费点 ChatOptionsFactory / QueryEngine。
+    /// </summary>
+    public VerbosityLevel? Verbosity {
+        get {
+            if (!_isVerbosityLoaded) {
+                _verbosity = CliModelParamEnv.ReadVerbosityOverride();
+                _isVerbosityLoaded = true;
+            }
+            return _verbosity;
+        }
+        set {
+            _verbosity = value;
+            _isVerbosityLoaded = true;
+        }
+    }
+
+    private ReasoningSummaryMode? _reasoningSummary;
+    private bool _isReasoningSummaryLoaded;
+
+    /// <summary>
+    /// 获取或设置推理摘要详略 — 首次读取按 CliTuningParams / CliTuningSummary 开关从 JCC_REASONING_SUMMARY 惰加载。
+    /// </summary>
+    public ReasoningSummaryMode? ReasoningSummary {
+        get {
+            if (!_isReasoningSummaryLoaded) {
+                _reasoningSummary = CliModelParamEnv.ReadReasoningSummaryOverride();
+                _isReasoningSummaryLoaded = true;
+            }
+            return _reasoningSummary;
+        }
+        set {
+            _reasoningSummary = value;
+            _isReasoningSummaryLoaded = true;
+        }
+    }
+
     /// <summary>
     /// 获取是否启用快速模式（从 <see cref="WorkflowConfig.FastMode"/> 读取）。
     /// </summary>

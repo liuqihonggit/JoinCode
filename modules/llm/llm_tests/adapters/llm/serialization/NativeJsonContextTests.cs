@@ -139,6 +139,32 @@ public class NativeJsonContextTests {
     }
 
     [Fact]
+    public void OpenAIChatRequest_WithVerbosity_SerializesVerbosityField() {
+        var request = new OpenAIChatRequest {
+            Model = "gpt-5",
+            Messages = [new OpenAIApiMessage { Role = "user", Content = "hi" }],
+            Verbosity = "medium"
+        };
+
+        var json = JsonSerializer.Serialize(request, NativeJsonContext.Default.OpenAIChatRequest);
+
+        json.Should().Contain("\"verbosity\":\"medium\"");
+        JsonSerializer.Deserialize(json, NativeJsonContext.Default.OpenAIChatRequest)!.Verbosity.Should().Be("medium");
+    }
+
+    [Fact]
+    public void OpenAIChatRequest_WithoutVerbosity_OmitsVerbosityField() {
+        var request = new OpenAIChatRequest {
+            Model = "gpt-5",
+            Messages = [new OpenAIApiMessage { Role = "user", Content = "hi" }]
+        };
+
+        var json = JsonSerializer.Serialize(request, NativeJsonContext.Default.OpenAIChatRequest);
+
+        json.Should().NotContain("\"verbosity\"");
+    }
+
+    [Fact]
     public void OpenAIApiMessage_TextContent_SerializesContentAsString() {
         var msg = new OpenAIApiMessage { Role = "user", Content = "hello" };
 

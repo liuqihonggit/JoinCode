@@ -77,6 +77,11 @@ internal sealed class OpenAIChatRequest {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ReasoningEffort { get; set; }
 
+    /// <summary>获取或设置回复详略程度（low/medium/high）— gpt-5 系列 Chat Completions 参数。</summary>
+    [JsonPropertyName("verbosity")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Verbosity { get; set; }
+
     /// <summary>
     /// 思考模式开关 — DeepSeek V4 扩展字段,thinking:{"type":"enabled"} 开启思考模式
     /// </summary>

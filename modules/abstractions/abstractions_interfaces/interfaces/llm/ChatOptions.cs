@@ -23,6 +23,12 @@ public sealed class ChatOptions {
     /// </summary>
     public EffortLevel? EffortLevel { get; init; }
 
+    /// <summary>回复详略程度 — 映射到 OpenAI Chat Completions verbosity 或 Responses API text.verbosity。</summary>
+    public VerbosityLevel? Verbosity { get; init; }
+
+    /// <summary>推理摘要详略 — 映射到 Responses API reasoning.summary；None 表示不发送摘要字段。</summary>
+    public ReasoningSummaryMode? ReasoningSummary { get; init; }
+
     /// <summary>
     /// 思考模式开关 — DeepSeek V4 等模型通过 thinking:{"type":"enabled"} 显式开启思考模式
     /// 由上层基于 AppState.ThinkingEnabled 和供应商能力决定是否开启

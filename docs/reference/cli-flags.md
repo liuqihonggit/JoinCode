@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-`[CliOption]` 共声明 **35** 个参数（声明源：`modules/apps/cli/core/services/CliArg.cs`，参数串常量在 `JccCliArg` 枚举）。
+`[CliOption]` 共声明 **38** 个参数（声明源：`modules/apps/cli/core/services/CliArg.cs`，参数串常量在 `JccCliArg` 枚举）。
 
 jcc 真正接受的 token = 枚举主值（长名）+ `[CliOption]` 声明的短名；枚举里挂的其它别名不会生成解析分支。（与 `CliArgParser.g.cs` 分派表的交叉核对是生成器的本地自检——CI 门禁在无编译产物的干净检出上运行，本页文案不能随产物是否存在而变；发现漂移才会把清单写进文末。）
 
@@ -17,12 +17,15 @@ jcc 真正接受的 token = 枚举主值（长名）+ `[CliOption]` 声明的短
 
 | 参数 | 别名 | 取值 | 说明 | 环境变量 | 示例 |
 |---|---|---|---|---|---|
+| `--effort` | — | `<值>` | 设置推理力度 (low/medium/high/max/xhigh/auto/unset) | JCC_EFFORT_LEVEL | jcc --effort high -p "hello" |
 | `--help` | -h | 开关 | 显示帮助信息 | — | — |
 | `--model` | -m | `<值>` | 指定模型 | JCC_MODEL_ID | jcc -m <model-id> -p "hello" |
 | `--pipe` | — | `<值>` | 命名管道通信 | — | — |
 | `--profile` | — | `<值>` | 指定运行时 Profile（如 base/headless/sdk/ci） | JCC_NODE_PROFILE | — |
 | `--prompt` | -p | `<值>` | 非交互模式提示词 | — | jcc -p "解释这段代码" |
+| `--reasoning-summary` | — | `<值>` | 设置推理摘要详略 (auto/concise/detailed/none) | JCC_REASONING_SUMMARY | jcc --reasoning-summary auto -p "hello" |
 | `--vendor` | — | `<值>` | 切换供应商（自动匹配 settings.json vendor 预设中的同名配置） | JCC_VENDOR | jcc --vendor test-provider -p "hello" |
+| `--verbosity` | — | `<值>` | 设置回复详略程度 (low/medium/high) | JCC_VERBOSITY | jcc --verbosity low -p "hello" |
 | `--version` | -v | 开关 | 显示版本信息 | — | — |
 
 ## 提示词

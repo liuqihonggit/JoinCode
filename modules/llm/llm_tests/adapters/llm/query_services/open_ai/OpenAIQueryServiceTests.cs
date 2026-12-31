@@ -96,6 +96,25 @@ public class OpenAIQueryServiceTests {
     }
 
     [Fact]
+    public void CreateRequest_Verbosity_SetsVerbosityField() {
+        var service = CreateService();
+        var options = new ChatOptions { Verbosity = VerbosityLevel.Low };
+
+        var request = service.CreateRequest(new MessageList(), options, stream: false, null);
+
+        request.Verbosity.Should().Be("low");
+    }
+
+    [Fact]
+    public void CreateRequest_WithoutVerbosity_LeavesVerbosityNull() {
+        var service = CreateService();
+
+        var request = service.CreateRequest(new MessageList(), new ChatOptions(), stream: false, null);
+
+        request.Verbosity.Should().BeNull();
+    }
+
+    [Fact]
     public void CreateRequest_ThinkingEnabled_SetsThinkingField() {
         var service = CreateService();
         var options = new ChatOptions { ThinkingEnabled = true };

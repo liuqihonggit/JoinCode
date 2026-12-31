@@ -494,4 +494,10 @@ public enum JccFeatureFlag {
 
     /// <summary>沙箱细粒度配置-询问确认子开关（<c>JCC_SANDBOX_ASK_CONFIRM</c>，默认启用；挂在 SandboxFineConfig 下，开启时引用 sandbox.filesystem.ask 路径的沙箱内命令取消自动免确认并转用户确认提示）。</summary>
     SandboxAskConfirm,
+
+    /// <summary>CLI 模型参数总开关（<c>JCC_CLI_TUNING_PARAMS</c>，默认关闭；开启后 --effort 经 JCC_EFFORT_LEVEL 覆盖推理力度，--verbosity 经 JCC_VERBOSITY 写入请求，对齐 Codex 0.180 codex exec 的 --effort / --verbosity / --reasoning-summary）。</summary>
+    CliTuningParams,
+
+    /// <summary>CLI 模型参数-推理摘要子开关（<c>JCC_CLI_TUNING_SUMMARY</c>，默认启用；挂在 CliTuningParams 下，开启时 --reasoning-summary 经 JCC_REASONING_SUMMARY 写入 Responses 请求 reasoning.summary，关闭时忽略该参数）。</summary>
+    CliTuningSummary,
 }

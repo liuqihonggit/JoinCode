@@ -150,6 +150,51 @@ public class ResponsesQueryServiceTests {
     }
 
     [Fact]
+    public void CreateRequest_Verbosity_SetsTextVerbosity() {
+        var service = CreateService();
+        var options = new ChatOptions { Verbosity = VerbosityLevel.High };
+
+        var request = service.CreateRequest(new MessageList(), options, stream: false, null);
+
+        request.Text.Should().NotBeNull();
+        request.Text!.Verbosity.Should().Be("high");
+    }
+
+    [Fact]
+    public void CreateRequest_ReasoningSummaryWithEffort_SetsSummary() {
+        var service = CreateService();
+        var options = new ChatOptions { EffortLevel = EffortLevel.Medium, ReasoningSummary = ReasoningSummaryMode.Concise };
+
+        var request = service.CreateRequest(new MessageList(), options, stream: false, null);
+
+        request.Reasoning.Should().NotBeNull();
+        request.Reasoning!.Effort.Should().Be("medium");
+        request.Reasoning.Summary.Should().Be("concise");
+    }
+
+    [Fact]
+    public void CreateRequest_ReasoningSummaryOnly_SetsSummaryWithoutEffort() {
+        var service = CreateService();
+        var options = new ChatOptions { ReasoningSummary = ReasoningSummaryMode.Auto };
+
+        var request = service.CreateRequest(new MessageList(), options, stream: false, null);
+
+        request.Reasoning.Should().NotBeNull();
+        request.Reasoning!.Effort.Should().BeNull();
+        request.Reasoning.Summary.Should().Be("auto");
+    }
+
+    [Fact]
+    public void CreateRequest_ReasoningSummaryNone_DoesNotSetSummary() {
+        var service = CreateService();
+        var options = new ChatOptions { ReasoningSummary = ReasoningSummaryMode.None };
+
+        var request = service.CreateRequest(new MessageList(), options, stream: false, null);
+
+        request.Reasoning.Should().BeNull();
+    }
+
+    [Fact]
     public void CreateRequest_ThinkingEnabled_SetsReasoningWithHighEffort() {
         var service = CreateService();
         var options = new ChatOptions { ThinkingEnabled = true };

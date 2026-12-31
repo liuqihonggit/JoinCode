@@ -21,6 +21,8 @@ public sealed partial class QueryEngine {
             ToolChoice = overrides.ToolChoice,
             ExtensionData = overrides.ExtensionData.Count > 0 ? overrides.ExtensionData : settings.ExtensionData,
             EffortLevel = overrides.EffortLevel ?? settings.EffortLevel,
+            Verbosity = overrides.Verbosity ?? settings.Verbosity,
+            ReasoningSummary = overrides.ReasoningSummary ?? settings.ReasoningSummary,
             ThinkingEnabled = overrides.ThinkingEnabled || settings.ThinkingEnabled,
             FastMode = overrides.FastMode || settings.FastMode,
             FastModelId = overrides.FastModelId ?? settings.FastModelId,
@@ -51,6 +53,12 @@ public sealed partial class QueryEngine {
         if (merged.EffortLevel is null && provider.EffortLevel != EffortLevel.Auto)
             merged = CloneExecutionSettings(merged, effortLevel: provider.EffortLevel);
 
+        if (merged.Verbosity is null && provider.Verbosity is not null)
+            merged = CloneExecutionSettings(merged, verbosity: provider.Verbosity);
+
+        if (merged.ReasoningSummary is null && provider.ReasoningSummary is not null)
+            merged = CloneExecutionSettings(merged, reasoningSummary: provider.ReasoningSummary);
+
         return merged;
     }
 
@@ -64,8 +72,15 @@ public sealed partial class QueryEngine {
     /// <param name="settings">原执行设置。</param>
     /// <param name="effortLevel">推理力度覆盖；null 保持原值。</param>
     /// <param name="modelId">模型覆盖；非空时同时写入 ExtensionData["model"] 并启用 FastMode。</param>
+    /// <param name="verbosity">回复详略覆盖；null 保持原值。</param>
+    /// <param name="reasoningSummary">推理摘要覆盖；null 保持原值。</param>
     /// <returns>覆盖后的执行设置。</returns>
-    private static ChatOptions CloneExecutionSettings(ChatOptions settings, JoinCode.Abstractions.LLM.EffortLevel? effortLevel = null, string? modelId = null) {
+    private static ChatOptions CloneExecutionSettings(
+        ChatOptions settings,
+        JoinCode.Abstractions.LLM.EffortLevel? effortLevel = null,
+        string? modelId = null,
+        VerbosityLevel? verbosity = null,
+        ReasoningSummaryMode? reasoningSummary = null) {
         var extensionData = settings.ExtensionData;
         if (!string.IsNullOrEmpty(modelId)) {
             extensionData = new Dictionary<string, System.Text.Json.JsonElement>(settings.ExtensionData) {
@@ -82,6 +97,8 @@ public sealed partial class QueryEngine {
             ToolChoice = settings.ToolChoice,
             ExtensionData = extensionData,
             EffortLevel = effortLevel ?? settings.EffortLevel,
+            Verbosity = verbosity ?? settings.Verbosity,
+            ReasoningSummary = reasoningSummary ?? settings.ReasoningSummary,
             ThinkingEnabled = settings.ThinkingEnabled,
             FastMode = !string.IsNullOrEmpty(modelId) || settings.FastMode,
             FastModelId = modelId ?? settings.FastModelId,

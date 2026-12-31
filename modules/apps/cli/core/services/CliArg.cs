@@ -29,6 +29,18 @@ public enum CliArg {
     [CliOption(JccCliArgEnumConstants.Vendor, "", "切换供应商（自动匹配 settings.json vendor 预设中的同名配置）", AcceptsValue = true, Category = "基础", Example = "jcc --vendor test-provider -p \"hello\"", EnvVar = "JCC_VENDOR")]
     Vendor,
 
+    /// <summary>设置推理力度（会话初始值，等价 /effort；受 CliTuningParams 开关门控）</summary>
+    [CliOption(JccCliArgEnumConstants.Effort, "", "设置推理力度 (low/medium/high/max/xhigh/auto/unset)", AcceptsValue = true, Category = "基础", Example = "jcc --effort high -p \"hello\"", EnvVar = "JCC_EFFORT_LEVEL")]
+    Effort,
+
+    /// <summary>设置回复详略程度（受 CliTuningParams 开关门控）</summary>
+    [CliOption(JccCliArgEnumConstants.Verbosity, "", "设置回复详略程度 (low/medium/high)", AcceptsValue = true, Category = "基础", Example = "jcc --verbosity low -p \"hello\"", EnvVar = "JCC_VERBOSITY")]
+    Verbosity,
+
+    /// <summary>设置推理摘要详略（受 CliTuningParams / CliTuningSummary 开关门控）</summary>
+    [CliOption(JccCliArgEnumConstants.ReasoningSummary, "", "设置推理摘要详略 (auto/concise/detailed/none)", AcceptsValue = true, Category = "基础", Example = "jcc --reasoning-summary auto -p \"hello\"", EnvVar = "JCC_REASONING_SUMMARY")]
+    ReasoningSummary,
+
     /// <summary>强制非交互模式</summary>
     [CliOption(JccCliArgEnumConstants.NonInteractive, "", "强制非交互模式", Category = "输出")]
     NonInteractive,

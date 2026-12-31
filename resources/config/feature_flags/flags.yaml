@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（161 项）
+# flags：布尔安全开关（163 项）
 schema_version: 1
 
 flags:
@@ -1223,3 +1223,18 @@ flags:
     group: behavior
     parent: SandboxFineConfig
     description: "沙箱细粒度配置-询问确认子开关（默认启用；挂在 SandboxFineConfig 下，开启时引用 sandbox.filesystem.ask 路径的沙箱内命令取消自动免确认并转用户确认提示）"
+  - key: CliTuningParams
+    env: JCC_CLI_TUNING_PARAMS
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "CLI 模型参数总开关（默认关闭；开启后 --effort 经 JCC_EFFORT_LEVEL 覆盖推理力度，--verbosity 经 JCC_VERBOSITY 写入请求，对齐 Codex 0.180 codex exec 参数）"
+  - key: CliTuningSummary
+    env: JCC_CLI_TUNING_SUMMARY
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: CliTuningParams
+    description: "CLI 模型参数-推理摘要子开关（默认启用；挂在 CliTuningParams 下，开启时 --reasoning-summary 经 JCC_REASONING_SUMMARY 写入 Responses 请求 reasoning.summary，关闭时忽略该参数）"

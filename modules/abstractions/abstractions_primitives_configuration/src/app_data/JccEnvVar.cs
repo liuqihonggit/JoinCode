@@ -71,6 +71,12 @@ public enum JccEnvVar {
     [EnumValue("JCC_EFFORT_LEVEL")]
     [SubCommandInfo("努力级别 (low/medium/high)", "运行时配置")]
     EffortLevel,
+    [EnumValue("JCC_VERBOSITY")]
+    [SubCommandInfo("回复详略程度 (low/medium/high)", "运行时配置")]
+    Verbosity,
+    [EnumValue("JCC_REASONING_SUMMARY")]
+    [SubCommandInfo("推理摘要详略 (auto/concise/detailed/none)", "运行时配置")]
+    ReasoningSummary,
     [EnumValue("JCC_ASSISTANT_MODE")]
     [SubCommandInfo("助手模式", "运行时配置")]
     AssistantMode,

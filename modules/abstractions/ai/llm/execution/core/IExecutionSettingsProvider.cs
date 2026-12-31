@@ -3,6 +3,10 @@ namespace JoinCode.Abstractions.LLM;
 public interface IExecutionSettingsProvider {
     /// <summary>获取或设置努力级别。</summary>
     EffortLevel EffortLevel { get; set; }
+    /// <summary>获取或设置回复详略程度（--verbosity 经 JCC_VERBOSITY 注入，受 CliTuningParams 开关门控）。</summary>
+    VerbosityLevel? Verbosity { get; set; }
+    /// <summary>获取或设置推理摘要详略（--reasoning-summary 经 JCC_REASONING_SUMMARY 注入，受 CliTuningParams / CliTuningSummary 门控）。</summary>
+    ReasoningSummaryMode? ReasoningSummary { get; set; }
     /// <summary>
     /// 思考模式开关 — 从 settings.json 的 alwaysThinkingEnabled 懈加载,映射到 ChatOptions.ThinkingEnabled
     /// </summary>

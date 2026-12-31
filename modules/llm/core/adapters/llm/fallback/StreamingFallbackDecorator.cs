@@ -234,6 +234,8 @@ public sealed class StreamingFallbackDecorator : IQueryService {
             PresencePenalty = settings.PresencePenalty,
             ToolChoice = settings.ToolChoice,
             EffortLevel = settings.EffortLevel,
+            Verbosity = settings.Verbosity,
+            ReasoningSummary = settings.ReasoningSummary,
             FastMode = settings.FastMode,
         };
     }

@@ -15,14 +15,14 @@ public sealed class DownloadOptions {
     public bool Resume { get; init; } = true;
 
     /// <summary>分片大小:null=自动(totalLength/maxThreads,钳制到 [MinChunkSize,16MB])。默认 null</summary>
-    public long? ChunkSize { get; init; }
+    public ByteSize? ChunkSize { get; init; }
 
     /// <summary>
     /// 自动分片的下限 — 默认 64KB。
     /// <para>小文件必须调小此值才能真正并发:1MB 下限会让 415KB 的 CI 日志无论 MaxThreads 多大
     /// 都只规划出 1 个分片,并发完全失效(实测表现为"分片数越大越慢",因为只多付了探测/合并开销)。</para>
     /// </summary>
-    public long MinChunkSize { get; init; } = 64 * 1024;
+    public ByteSize MinChunkSize { get; init; } = ByteSize.FromKilobytes(64);
 
     /// <summary>单分片 HTTP 请求超时。默认 100s</summary>
     public TimeSpan Timeout { get; init; } = FeatureFlagCatalog.GetTimeSpan("DownloadOptions.TimeoutMs");
@@ -30,7 +30,7 @@ public sealed class DownloadOptions {
     /// <summary>
     /// 期望的 Content-Length,用于校验(不匹配则报错)。null=不校验
     /// </summary>
-    public long? ExpectedContentLength { get; init; }
+    public ByteSize? ExpectedContentLength { get; init; }
 
     /// <summary>
     /// 自适应直取模式: 首次请求直接 GET(跟随重定向,只读响应头) —
@@ -41,10 +41,10 @@ public sealed class DownloadOptions {
     public bool AdaptiveDirect { get; init; }
 
     /// <summary>自适应直取切换并行分片的文件大小阈值(字节): 低于该值单流写完。默认 256KB</summary>
-    public long AdaptiveShardThreshold { get; init; } = 262144;
+    public ByteSize AdaptiveShardThreshold { get; init; } = ByteSize.FromBytes(262144);
 
     /// <summary>元数据持久化频率:每下载 N 字节刷新一次 .meta.json。默认 64KB</summary>
-    public long MetadataFlushInterval { get; init; } = 64 * 1024;
+    public ByteSize MetadataFlushInterval { get; init; } = ByteSize.FromKilobytes(64);
 
     /// <summary>
     /// 代理 URL(如 http://127.0.0.1:7890)— 优先级最高,非空时使用此代理
@@ -64,13 +64,13 @@ public sealed class DownloadOptions {
     public void Validate() {
         if (MaxThreads < 0)
             throw new ArgumentOutOfRangeException(nameof(MaxThreads), MaxThreads, "[DOWN003] MaxThreads 必须 >= 0(0=自动)");
-        if (ChunkSize is { } cs && cs <= 0)
-            throw new ArgumentOutOfRangeException(nameof(ChunkSize), cs, "[DOWN004] ChunkSize 必须 > 0");
-        if (MinChunkSize <= 0)
-            throw new ArgumentOutOfRangeException(nameof(MinChunkSize), MinChunkSize, "[DOWN011] MinChunkSize 必须 > 0");
-        if (MetadataFlushInterval <= 0)
-            throw new ArgumentOutOfRangeException(nameof(MetadataFlushInterval), MetadataFlushInterval, "[DOWN005] MetadataFlushInterval 必须 > 0");
-        if (AdaptiveShardThreshold <= 0)
-            throw new ArgumentOutOfRangeException(nameof(AdaptiveShardThreshold), AdaptiveShardThreshold, "[DOWN012] AdaptiveShardThreshold 必须 > 0");
+        if (ChunkSize is { } cs && cs.IsZero)
+            throw new ArgumentOutOfRangeException(nameof(ChunkSize), cs.Value, "[DOWN004] ChunkSize 必须 > 0");
+        if (MinChunkSize.IsZero)
+            throw new ArgumentOutOfRangeException(nameof(MinChunkSize), MinChunkSize.Value, "[DOWN011] MinChunkSize 必须 > 0");
+        if (MetadataFlushInterval.IsZero)
+            throw new ArgumentOutOfRangeException(nameof(MetadataFlushInterval), MetadataFlushInterval.Value, "[DOWN005] MetadataFlushInterval 必须 > 0");
+        if (AdaptiveShardThreshold.IsZero)
+            throw new ArgumentOutOfRangeException(nameof(AdaptiveShardThreshold), AdaptiveShardThreshold.Value, "[DOWN012] AdaptiveShardThreshold 必须 > 0");
     }
 }

@@ -360,10 +360,10 @@ public sealed partial class GitHubApiClient {
             var options = new DownloadOptions {
                 MaxThreads = LogDownloadPolicy.ShardMaxThreads,
                 AdaptiveDirect = true,
-                AdaptiveShardThreshold = LogDownloadPolicy.AdaptiveShardThresholdBytes,
+                AdaptiveShardThreshold = ByteSize.FromBytes(LogDownloadPolicy.AdaptiveShardThresholdBytes),
                 Resume = false,
                 Headers = headers,
-                MinChunkSize = LogDownloadPolicy.ShardMinChunkBytes,
+                MinChunkSize = ByteSize.FromBytes(LogDownloadPolicy.ShardMinChunkBytes),
             };
             await using var session = downloader.StartDownload(fullUrl, filePath, options, null, ct);
             var result = await session.WaitForCompletionAsync(ct).ConfigureAwait(false);

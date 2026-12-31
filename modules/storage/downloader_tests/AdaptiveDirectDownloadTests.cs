@@ -26,7 +26,7 @@ public sealed class AdaptiveDirectDownloadTests {
         await using var fs = new InMemoryFileSystem();
         await using var downloader = new RangeDownloader(new TestHttpClientProvider(new HttpClient(handler)), fs);
 
-        var options = new DownloadOptions { AdaptiveDirect = true, Resume = false, AdaptiveShardThreshold = 4096, MaxThreads = 4 };
+        var options = new DownloadOptions { AdaptiveDirect = true, Resume = false, AdaptiveShardThreshold = ByteSize.FromBytes(4096), MaxThreads = 4 };
         await using var session = downloader.StartDownload(Url, FilePath, options);
         var result = await session.WaitForCompletionAsync();
 
@@ -63,8 +63,8 @@ public sealed class AdaptiveDirectDownloadTests {
         var options = new DownloadOptions {
             AdaptiveDirect = true,
             Resume = false,
-            AdaptiveShardThreshold = 4096,
-            MinChunkSize = 1024,
+            AdaptiveShardThreshold = ByteSize.FromBytes(4096),
+            MinChunkSize = ByteSize.FromBytes(1024),
             MaxThreads = 4,
             Headers = new Dictionary<string, string> { ["Authorization"] = "Bearer secret", ["User-Agent"] = "jcc" },
         };
@@ -95,7 +95,7 @@ public sealed class AdaptiveDirectDownloadTests {
         await using var fs = new InMemoryFileSystem();
         await using var downloader = new RangeDownloader(new TestHttpClientProvider(new HttpClient(handler)), fs);
 
-        var options = new DownloadOptions { AdaptiveDirect = true, Resume = false, AdaptiveShardThreshold = 1024, MaxThreads = 4 };
+        var options = new DownloadOptions { AdaptiveDirect = true, Resume = false, AdaptiveShardThreshold = ByteSize.FromBytes(1024), MaxThreads = 4 };
         await using var session = downloader.StartDownload(Url, FilePath, options);
         var result = await session.WaitForCompletionAsync();
 

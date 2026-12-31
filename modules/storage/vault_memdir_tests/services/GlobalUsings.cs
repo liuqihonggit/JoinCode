@@ -34,6 +34,7 @@ global using JoinCode.Abstractions.Models.Todo;
 global using JoinCode.Abstractions.Security;
 global using JoinCode.Abstractions.Security.Shell;
 global using JoinCode.Abstractions.State;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Abstractions.Utils;
 global using JoinCode.Vault.DependencyInjection;
 global using Memdir.Sync;

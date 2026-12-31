@@ -5,6 +5,9 @@ description: 当前开发环境信息（各项取值由 C# 采集注入）
 version: 1
 params:
   - date
+  - date_utc
+  - date_local
+  - utc_offset
   - cwd
   - is_git
   - platform
@@ -21,6 +24,8 @@ blocks:
     </environment>
   date_line: |-
     当前日期: {{date}}
+  date_line_utc: |-
+    当前日期(UTC): {{date_utc}} | 本地日期({{utc_offset}}): {{date_local}}
   cwd_line: |-
     工作目录: {{cwd}}
   git_line: |-

@@ -26,17 +26,17 @@ internal sealed class RegexValidator : IRegexValidator {
         }
 
         return command is "pwd" or "whoami"
-            || Regex.IsMatch(command, @"^echo(?:\s|$)")
-            || Regex.IsMatch(command, @"^cd\s+")
-            || Regex.IsMatch(command, @"^ls(?:\s|$)")
-            || Regex.IsMatch(command, @"^find(?:\s|$)")
-            || Regex.IsMatch(command, @"^node\s+-v$")
-            || Regex.IsMatch(command, @"^node\s+--version$")
-            || Regex.IsMatch(command, @"^python3?\s+--version$")
-            || Regex.IsMatch(command, @"^history(?:\s+\d+)?\s*$")
-            || Regex.IsMatch(command, @"^alias\s*$")
-            || Regex.IsMatch(command, @"^arch(?:\s+(?:--help|-h))?\s*$")
-            || Regex.IsMatch(command, @"^hostname(?:\s+(?:-[a-zA-Z]|--[a-zA-Z-]+))*\s*$");
+            || BashSecurityRegex.EchoCommandRegex().IsMatch(command)
+            || BashSecurityRegex.CdCommandRegex().IsMatch(command)
+            || BashSecurityRegex.LsCommandRegex().IsMatch(command)
+            || BashSecurityRegex.FindCommandRegex().IsMatch(command)
+            || BashSecurityRegex.NodeShortVersionRegex().IsMatch(command)
+            || BashSecurityRegex.NodeVersionRegex().IsMatch(command)
+            || BashSecurityRegex.PythonVersionRegex().IsMatch(command)
+            || BashSecurityRegex.HistoryCommandRegex().IsMatch(command)
+            || BashSecurityRegex.AliasCommandRegex().IsMatch(command)
+            || BashSecurityRegex.ArchCommandRegex().IsMatch(command)
+            || BashSecurityRegex.HostnameCommandRegex().IsMatch(command);
     }
 
     /// <inheritdoc />

@@ -213,6 +213,18 @@ public static class JccFeatureFlags {
     /// <summary>统一中文记忆时效提示启用（默认启用；关闭回退既有英文提示，ADR 0251）。</summary>
     public static bool MemoryFreshnessPromptNoticeEnabled => IsEnabled(JccFeatureFlag.MemoryFreshnessPromptNotice);
 
+    /// <summary>UTC 日历口径总开关（默认启用；关闭回退改造前的本地日期与双读时钟口径，ADR 0268）。</summary>
+    public static bool UtcDateLedgerEnabled => IsEnabled(JccFeatureFlag.UtcDateLedger);
+
+    /// <summary>环境节日期行 UTC 与本地日期双标注（默认启用；关闭回退只输出本地日期，ADR 0268）。</summary>
+    public static bool UtcDateLineDualEnabled => IsEnabled(JccFeatureFlag.UtcDateLineDual);
+
+    /// <summary>每日日志时间锚定 UTC（默认启用；关闭回退双读时钟与无 UTC 标记标题，ADR 0268）。</summary>
+    public static bool UtcDailyLogAnchorEnabled => IsEnabled(JccFeatureFlag.UtcDailyLogAnchor);
+
+    /// <summary>记忆时效天数按 UTC 日历日差（默认启用；关闭回退按经过 24 小时向下取整，ADR 0268）。</summary>
+    public static bool UtcFreshnessCalendarDaysEnabled => IsEnabled(JccFeatureFlag.UtcFreshnessCalendarDays);
+
     /// <summary>记忆模块接线修复总开关（默认启用；关闭回退修复前各接入点语义，TASK360）。</summary>
     public static bool MemoryWiringEnabled => IsEnabled(JccFeatureFlag.MemoryWiring);
 

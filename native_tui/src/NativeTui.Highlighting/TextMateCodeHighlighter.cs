@@ -27,6 +27,9 @@ public sealed class TextMateCodeHighlighter(bool dark) : ICodeHighlighter
     /// <summary>scope → 语法缓存（含 null 负结果）。</summary>
     private readonly Dictionary<string, TextMateSharp.Grammars.IGrammar?> _grammars = new(StringComparer.Ordinal);
 
+    /// <summary>#RRGGBB → 打包 RGB 缓存（-1 = 非法格式；主题色有限集合，避免每 token 重复解析十六进制）。</summary>
+    private readonly Dictionary<string, int> _packedColors = new(StringComparer.Ordinal);
+
     /// <summary>语言名手动别名（Grammar 包 Aliases 未覆盖的常见写法 — bash/sh/zsh 族与 C 系缩写）。</summary>
     private static readonly IReadOnlyDictionary<string, string> ManualAliases =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -150,7 +153,7 @@ public sealed class TextMateCodeHighlighter(bool dark) : ICodeHighlighter
         var tokens = grammar.TokenizeLine(line, prevState, TimeSpan.MaxValue);
         nextState = tokens.RuleStack;
 
-        var spans = new List<HighlightSpan>();
+        var spans = new List<HighlightSpan>(tokens.Tokens.Length);
         foreach (var token in tokens.Tokens)
         {
             var start = Math.Min(token.StartIndex, line.Length);
@@ -175,7 +178,7 @@ public sealed class TextMateCodeHighlighter(bool dark) : ICodeHighlighter
     {
         foreach (var rule in Theme.Match(scopes))
         {
-            if (rule.foreground >= 0 && TryParseHtmlColor(Theme.GetColor(rule.foreground), out var rgb))
+            if (rule.foreground >= 0 && TryResolveColor(Theme.GetColor(rule.foreground), out var rgb))
             {
                 return rgb;
             }
@@ -184,26 +187,53 @@ public sealed class TextMateCodeHighlighter(bool dark) : ICodeHighlighter
         return (-1, -1, -1);
     }
 
-    /// <summary>#RRGGBB → RGB 解析（非 7 位 # 形态回退 false）。</summary>
-    private static bool TryParseHtmlColor(string color, out (int R, int G, int B) rgb)
+    /// <summary>#RRGGBB → RGB（解析结果按颜色串缓存）。</summary>
+    private bool TryResolveColor(string color, out (int R, int G, int B) rgb)
     {
-        rgb = default;
-        if (color.Length is not 7 || color[0] != '#')
+        if (!_packedColors.TryGetValue(color, out var packed))
         {
+            packed = ParseHtmlColor(color);
+            _packedColors[color] = packed;
+        }
+
+        if (packed < 0)
+        {
+            rgb = default;
             return false;
         }
 
-        try
-        {
-            rgb = (
-                Convert.ToInt32(color.Substring(1, 2), 16),
-                Convert.ToInt32(color.Substring(3, 2), 16),
-                Convert.ToInt32(color.Substring(5, 2), 16));
-            return true;
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
+        rgb = ((packed >> 16) & 0xFF, (packed >> 8) & 0xFF, packed & 0xFF);
+        return true;
     }
+
+    /// <summary>#RRGGBB → 打包 RGB（-1 = 非 7 位 # 形态或含非十六进制字符）。</summary>
+    private static int ParseHtmlColor(string color)
+    {
+        if (color.Length is not 7 || color[0] != '#')
+        {
+            return -1;
+        }
+
+        var r = HexPair(color, 1);
+        var g = HexPair(color, 3);
+        var b = HexPair(color, 5);
+        return (r | g | b) < 0 ? -1 : (r << 16) | (g << 8) | b;
+    }
+
+    /// <summary>解析两位十六进制（非法返回 -1）。</summary>
+    private static int HexPair(string text, int offset)
+    {
+        var hi = HexValue(text[offset]);
+        var lo = HexValue(text[offset + 1]);
+        return hi < 0 || lo < 0 ? -1 : (hi << 4) | lo;
+    }
+
+    /// <summary>十六进制字符值（非法返回 -1）。</summary>
+    private static int HexValue(char c) => c switch
+    {
+        >= '0' and <= '9' => c - '0',
+        >= 'a' and <= 'f' => c - 'a' + 10,
+        >= 'A' and <= 'F' => c - 'A' + 10,
+        _ => -1,
+    };
 }

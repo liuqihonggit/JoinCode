@@ -11,8 +11,7 @@ public static partial class BashRegexCheckRegistry {
         if (command.Contains('\\'))
             return Safe();
 
-        var match = Regex.Match(command,
-            @"^git[ \t]+commit[ \t]+[^;&|`$<>()\n\r]*?-m[ \t]+([""'])([\s\S]*?)\1(.*)$");
+        var match = BashSecurityRegex.GitCommitMessageRegex().Match(command);
         if (!match.Success) return Safe();
 
         var quote = match.Groups[1].Value;
@@ -20,11 +19,11 @@ public static partial class BashRegexCheckRegistry {
         var remainder = match.Groups[3].Value;
 
         if (quote == "\"" && messageContent.Length > 0 &&
-            Regex.IsMatch(messageContent, @"\$\(|`|\$\{"))
+            BashSecurityRegex.CommandSubstitutionTokenRegex().IsMatch(messageContent))
             return Fail(BashSecurityCheckId.GitCommitSubstitution,
                 "git commit消息包含命令替换模式");
 
-        if (remainder.Length > 0 && Regex.IsMatch(remainder, @"[;|&()`]|\$\(|\$\{"))
+        if (remainder.Length > 0 && BashSecurityRegex.CommitRemainderOperatorRegex().IsMatch(remainder))
             return Safe();
 
         if (remainder.Length > 0) {
@@ -188,7 +187,7 @@ public static partial class BashRegexCheckRegistry {
         var trimmed = command.Trim();
         var tokens = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         foreach (var token in tokens) {
-            if (Regex.IsMatch(token, @"^[A-Za-z_]\w*=")) continue;
+            if (BashSecurityRegex.EnvAssignmentPrefixRegex().IsMatch(token)) continue;
             if (CommandPrefixSkips.Contains(token)) continue;
             return token;
         }
@@ -266,9 +265,7 @@ public static partial class BashRegexCheckRegistry {
     public static bool IsSafeHeredoc(string command) {
         if (!command.Contains("$(", StringComparison.Ordinal) || !command.Contains("<<", StringComparison.Ordinal))
             return false;
-        var heredocPattern = new Regex(
-            @"\$\(cat[ \t]*<<(-?)[ \t]*(?:'+([A-Za-z_]\w*)'+|\\([A-Za-z_]\w*))",
-            RegexOptions.Compiled);
+        var heredocPattern = BashSecurityRegex.SafeHeredocMarkerRegex();
         var safeHeredocs = FindSafeHeredocMarkers(command, heredocPattern);
         if (safeHeredocs.Count == 0) return false;
         var verified = new List<(int Start, int End)>();
@@ -302,7 +299,7 @@ public static partial class BashRegexCheckRegistry {
         var afterOperator = command[operatorEnd..];
         var openLineEnd = afterOperator.IndexOf('\n');
         if (openLineEnd == -1) return false;
-        if (!Regex.IsMatch(afterOperator[..openLineEnd], @"^[ \t]*$")) return false;
+        if (!IsHorizontalWhitespaceOnly(afterOperator.AsSpan(0, openLineEnd))) return false;
         var bodyStart = operatorEnd + openLineEnd + 1;
         var bodyLines = command[bodyStart..].Split('\n');
         var closingLineIdx = -1;
@@ -310,27 +307,25 @@ public static partial class BashRegexCheckRegistry {
         var closeParenColIdx = -1;
         for (var i = 0; i < bodyLines.Length; i++) {
             var rawLine = bodyLines[i];
-            var line = isDash ? Regex.Replace(rawLine, @"^\t*", "") : rawLine;
+            var line = isDash ? rawLine.TrimStart('\t') : rawLine;
             if (line == delimiter) {
                 closingLineIdx = i;
                 if (i + 1 >= bodyLines.Length) return false;
-                var parenMatch = Regex.Match(bodyLines[i + 1], @"^([ \t]*)\)");
-                if (!parenMatch.Success) return false;
+                if (!TryMatchLeadingWhitespaceCloseParen(bodyLines[i + 1], out var parenIndent)) return false;
                 closeParenLineIdx = i + 1;
-                closeParenColIdx = parenMatch.Groups[1].Value.Length;
+                closeParenColIdx = parenIndent;
                 break;
             }
             if (line.StartsWith(delimiter, StringComparison.Ordinal)) {
                 var afterDelim = line[delimiter.Length..];
-                var parenMatch2 = Regex.Match(afterDelim, @"^([ \t]*)\)");
-                if (parenMatch2.Success) {
+                if (TryMatchLeadingWhitespaceCloseParen(afterDelim, out var parenIndent2)) {
                     closingLineIdx = i;
                     closeParenLineIdx = i;
-                    var tabPrefix = isDash ? Regex.Match(rawLine, @"^\t*").Value : "";
-                    closeParenColIdx = tabPrefix.Length + delimiter.Length + parenMatch2.Groups[1].Value.Length;
+                    var tabPrefixLength = isDash ? CountLeadingTabs(rawLine) : 0;
+                    closeParenColIdx = tabPrefixLength + delimiter.Length + parenIndent2;
                     break;
                 }
-                if (Regex.IsMatch(afterDelim, @"^[)}`|&;(<>]")) return false;
+                if (afterDelim.Length > 0 && IsHeredocBadAfterDelimiterChar(afterDelim[0])) return false;
             }
         }
         if (closingLineIdx == -1) return false;
@@ -348,7 +343,7 @@ public static partial class BashRegexCheckRegistry {
             var firstHeredocStart = verified.Min(v => v.Start);
             if (command[..firstHeredocStart].Trim().Length == 0) return false;
         }
-        return Regex.IsMatch(remaining, @"^[a-zA-Z0-9 \t""'.\-/_@=,:+~]*$");
+        return IsSafeRemainingHeredocText(remaining);
     }
 
     private static BashSecurityResult CheckMalformedTokenInjection(string command) {
@@ -447,5 +442,47 @@ public static partial class BashRegexCheckRegistry {
 
         if (current.Length > 0) tokens.Add(current.ToString());
         return tokens;
+    }
+
+    /// <summary>是否仅由水平空白（空格/制表符）组成（等价 <c>^[ \t]*$</c>）。</summary>
+    private static bool IsHorizontalWhitespaceOnly(ReadOnlySpan<char> text) {
+        for (var i = 0; i < text.Length; i++) {
+            if (text[i] != ' ' && text[i] != '\t') return false;
+        }
+        return true;
+    }
+
+    /// <summary>匹配 <c>^([ \t]*)\)</c> 并输出前导空白长度。</summary>
+    private static bool TryMatchLeadingWhitespaceCloseParen(string text, out int indent) {
+        var i = 0;
+        while (i < text.Length && (text[i] == ' ' || text[i] == '\t')) i++;
+        if (i < text.Length && text[i] == ')') {
+            indent = i;
+            return true;
+        }
+        indent = 0;
+        return false;
+    }
+
+    /// <summary>前导制表符个数（等价 <c>^\t*</c> 匹配长度）。</summary>
+    private static int CountLeadingTabs(string text) {
+        var i = 0;
+        while (i < text.Length && text[i] == '\t') i++;
+        return i;
+    }
+
+    /// <summary>字符是否属于 heredoc 分隔符后禁止字符类 <c>[)}`|&amp;&lt;(]</c> 及 <c>&gt;</c>。</summary>
+    private static bool IsHeredocBadAfterDelimiterChar(char c) =>
+        c is ')' or '}' or '`' or '|' or '&' or ';' or '(' or '<' or '>';
+
+    /// <summary>剩余命令安全字符集判定（等价 <c>^[a-zA-Z0-9 \t"'.\-/_@=,:+~]*$</c>）。</summary>
+    private static bool IsSafeRemainingHeredocText(string text) {
+        for (var i = 0; i < text.Length; i++) {
+            var c = text[i];
+            if (char.IsAsciiLetterOrDigit(c)) continue;
+            if (c is ' ' or '\t' or '"' or '\'' or '.' or '-' or '/' or '_' or '@' or '=' or ',' or ':' or '+' or '~') continue;
+            return false;
+        }
+        return true;
     }
 }

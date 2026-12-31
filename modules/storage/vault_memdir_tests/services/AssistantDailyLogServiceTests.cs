@@ -21,12 +21,13 @@ public sealed class AssistantDailyLogServiceTests : IDisposable {
             .Returns(Path.Combine(_tempBasePath, "users", "default"));
     }
 
-    private AssistantDailyLogService CreateSut() {
+    private AssistantDailyLogService CreateSut(IClockService? clock = null) {
         return new AssistantDailyLogService(
             _memoryStore,
             _memoryPathsMock.Object,
             _fileOpService,
-            NullLogger<AssistantDailyLogService>.Instance);
+            NullLogger<AssistantDailyLogService>.Instance,
+            clock);
     }
 
     [Fact]
@@ -107,6 +108,75 @@ public sealed class AssistantDailyLogServiceTests : IDisposable {
 
         // Assert
         prompt.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AppendEntryAsync_AcrossUtcMidnight_ShouldUseSingleClockRead() {
+        var prev = Environment.GetEnvironmentVariable("JCC_UTC_DAILY_LOG_ANCHOR");
+        try {
+            Environment.SetEnvironmentVariable("JCC_UTC_DAILY_LOG_ANCHOR", "1");
+            var first = new DateTime(2026, 12, 31, 23, 59, 59, 980, DateTimeKind.Utc);
+            await using var sut = CreateSut(new SteppingClock(first, TimeSpan.FromMilliseconds(60)));
+
+            var entry = await sut.AppendEntryAsync("跨日条目", DailyLogCategory.Action);
+
+            entry.Timestamp.Should().Be(first, "条目时间与分桶日期应取自同一次时钟读取");
+            var dec31 = await sut.GetDailyLogForDateAsync(new DateTime(2026, 12, 31, 0, 0, 0, DateTimeKind.Utc));
+            dec31.Entries.Should().ContainSingle(e => e.Content == "跨日条目");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_UTC_DAILY_LOG_ANCHOR", prev);
+        }
+    }
+
+    [Fact]
+    public async Task AppendEntryAsync_AcrossUtcMidnight_WithAnchorOff_KeepsLegacySplit() {
+        var prev = Environment.GetEnvironmentVariable("JCC_UTC_DAILY_LOG_ANCHOR");
+        try {
+            Environment.SetEnvironmentVariable("JCC_UTC_DAILY_LOG_ANCHOR", "0");
+            var first = new DateTime(2026, 12, 31, 23, 59, 59, 980, DateTimeKind.Utc);
+            await using var sut = CreateSut(new SteppingClock(first, TimeSpan.FromMilliseconds(60)));
+
+            var entry = await sut.AppendEntryAsync("跨日条目", DailyLogCategory.Action);
+
+            entry.Timestamp.Should().Be(first);
+            var jan1 = await sut.GetDailyLogForDateAsync(new DateTime(2027, 1, 1, 0, 0, 1, DateTimeKind.Utc));
+            jan1.Entries.Should().ContainSingle(e => e.Content == "跨日条目", "关闭锚定时分桶日期取第二次时钟读取，落到次日文件");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_UTC_DAILY_LOG_ANCHOR", prev);
+        }
+    }
+
+    [Fact]
+    public async Task BuildDailyLogPromptAsync_ShouldMarkUtcHeading() {
+        var prev = Environment.GetEnvironmentVariable("JCC_UTC_DAILY_LOG_ANCHOR");
+        try {
+            Environment.SetEnvironmentVariable("JCC_UTC_DAILY_LOG_ANCHOR", "1");
+            await using var sut = CreateSut(new FixedUtcClock(new DateTime(2026, 12, 31, 16, 51, 0, DateTimeKind.Utc)));
+            await sut.AppendEntryAsync("条目", DailyLogCategory.Action);
+
+            var prompt = await sut.BuildDailyLogPromptAsync();
+
+            prompt.Should().StartWith("## 今日日志 (2026-12-31 UTC)");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_UTC_DAILY_LOG_ANCHOR", prev);
+        }
+    }
+
+    /// <summary>每次读取都推进固定步长的伪时钟 — 复现跨日窗口内的双读分裂。</summary>
+    private sealed class SteppingClock(DateTime firstUtc, TimeSpan step) : IClockService {
+        private int _calls;
+        public TimeProvider TimeProvider => TimeProvider.System;
+        public DateTime GetUtcNow() => firstUtc + step * _calls++;
+        public DateTime GetLocalNow() => firstUtc.ToLocalTime();
+        public DateTimeOffset GetUtcNowOffset() => new(firstUtc, TimeSpan.Zero);
+    }
+
+    /// <summary>固定 UTC 时刻的伪时钟。</summary>
+    private sealed class FixedUtcClock(DateTime utcNow) : IClockService {
+        public TimeProvider TimeProvider => TimeProvider.System;
+        public DateTime GetUtcNow() => utcNow;
+        public DateTime GetLocalNow() => utcNow.ToLocalTime();
+        public DateTimeOffset GetUtcNowOffset() => new(utcNow, TimeSpan.Zero);
     }
 
     public void Dispose() {

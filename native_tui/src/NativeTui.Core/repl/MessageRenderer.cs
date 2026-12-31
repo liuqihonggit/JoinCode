@@ -27,8 +27,10 @@ public static partial class MessageRenderer
         var textRight = frame.Right - 1;
         screen.WriteText(frame.Y, frame.X, $"{Figures.Pointer} ", pointer, textRight);
         // TASK069 B-3 — 换行符渲染为空格分隔（'\n' 宽度 0 被 WriteText 跳过会吞并成 "ab"）；
-        // CRLF 折叠单空格。1 行高度语义保持。
-        var flattened = text.Replace("\r\n", "\n").Replace('\n', ' ').Replace('\r', ' ');
+        // CRLF 折叠单空格。1 行高度语义保持。无换行时复用原串（每帧省 3 次字符串分配）。
+        var flattened = text.AsSpan().IndexOfAny('\r', '\n') < 0
+            ? text
+            : text.Replace("\r\n", "\n").Replace('\n', ' ').Replace('\r', ' ');
         // TASK069 ultrathink 彩虹文字 — 对齐基准 HighlightedThinkingText：命中 /\bultrathink\b/gi
         // 触发词逐字符 7 色循环（utils/thinking.ts getRainbowColor charIndex%7），其余 text 色。
         var position = frame.X + 2;

@@ -489,6 +489,37 @@ flags:
     fail_safe: true
     group: behavior
     description: "统一中文记忆时效提示（默认启用；关闭回退既有英文提示，ADR 0251）"
+  - key: UtcDateLedger
+    env: JCC_UTC_DATE_LEDGER
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "UTC 日历口径总开关（默认启用；关闭回退改造前的本地日期与双读时钟口径，ADR 0268）"
+  - key: UtcDateLineDual
+    parent: UtcDateLedger
+    env: JCC_UTC_DATE_LINE_DUAL
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "环境节日期行 UTC 与本地日期双标注（默认启用；关闭回退只输出本地日期，ADR 0268）"
+  - key: UtcDailyLogAnchor
+    parent: UtcDateLedger
+    env: JCC_UTC_DAILY_LOG_ANCHOR
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "每日日志时间锚定 UTC：单次取时钟且标题标注 UTC（默认启用；关闭回退双读时钟与无标记标题，ADR 0268）"
+  - key: UtcFreshnessCalendarDays
+    parent: UtcDateLedger
+    env: JCC_UTC_FRESHNESS_CALENDAR_DAYS
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "记忆时效天数按 UTC 日历日差（默认启用；关闭回退按经过 24 小时向下取整，ADR 0268）"
   - key: MemoryWiring
     env: JCC_MEMORY_WIRING
     type: bool

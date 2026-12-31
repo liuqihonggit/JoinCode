@@ -223,8 +223,30 @@ public sealed class Screen : IDisposable
     public int WriteText(int row, int col, ReadOnlySpan<char> text, int styleId = 0, int rightBound = int.MaxValue)
     {
         var bound = Math.Min(rightBound, Cols);
-        foreach (var rune in text.EnumerateRunes())
+        var index = 0;
+        while (index < text.Length)
         {
+            var ch = text[index];
+            if (ch < 0x80)
+            {
+                index++;
+                if (ch < 0x20 && ch != '\0')
+                {
+                    continue;
+                }
+
+                if (col >= bound)
+                {
+                    break;
+                }
+
+                this[row, col] = new Cell(new Rune(ch), styleId, CellWidth.Default);
+                col++;
+                continue;
+            }
+
+            var rune = RuneWidth.DecodeRune(text, index, out var consumed);
+            index += consumed;
             var width = RuneWidth.Of(rune);
             if (width == 0)
             {

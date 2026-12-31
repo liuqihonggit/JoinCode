@@ -7,6 +7,13 @@ namespace Core.Context;
 /// 或模型异常输出时（如 CodeArts AI 输出 &lt;parameter name="newString"&gt;0）的防御性解析。
 /// </summary>
 public sealed class AntmlToolCallParser : ITextToolCallParser {
+    private const string AntmlInvokeOpen = "<antml:invoke";
+    private const string AntmlFunctionCallsOpen = "<antml:function_calls>";
+    private const string UseElementOpen = "<tool_use>";
+    private const string FunctionCallsOpen = "<function_calls>";
+    private const string FunctionCallOpen = "<function_call";
+    private const string InvokeOpen = "<invoke";
+
     private static readonly Regex AntmlInvokeRegex = new(
         @"<antml:invoke\s+name=""([^""]+)"">\s*(.*?)\s*</antml:invoke>",
         RegexOptions.Singleline | RegexOptions.Compiled);
@@ -43,6 +50,10 @@ public sealed class AntmlToolCallParser : ITextToolCallParser {
     public TextToolCallParseResult? TryParse(ReadOnlySpan<char> content) {
         if (content.IsEmpty) return null;
 
+        // 六种格式的正则都要求出现下列字面开标签之一（正则未启用 IgnoreCase，Ordinal 精确等价）。
+        // 普通回复不含任何标签时直接返回，跳过 ToString 分配与逐格式全串扫描。
+        if (!HasAnyToolCallTag(content)) return null;
+
         var contentStr = content.ToString();
 
         var result = TryParseAntmlInvoke(contentStr);
@@ -66,7 +77,16 @@ public sealed class AntmlToolCallParser : ITextToolCallParser {
         return null;
     }
 
+    private static bool HasAnyToolCallTag(ReadOnlySpan<char> content) {
+        return content.IndexOf("<antml:", StringComparison.Ordinal) >= 0
+            || content.IndexOf(UseElementOpen.AsSpan(), StringComparison.Ordinal) >= 0
+            || content.IndexOf(FunctionCallOpen.AsSpan(), StringComparison.Ordinal) >= 0
+            || content.IndexOf(InvokeOpen.AsSpan(), StringComparison.Ordinal) >= 0;
+    }
+
     private static TextToolCallParseResult? TryParseAntmlInvoke(string content) {
+        if (content.IndexOf(AntmlInvokeOpen, StringComparison.Ordinal) < 0) return null;
+
         var matches = AntmlInvokeRegex.Matches(content);
         if (matches.Count == 0) return null;
 
@@ -84,8 +104,7 @@ public sealed class AntmlToolCallParser : ITextToolCallParser {
 
         if (toolCalls.Count == 0) return null;
 
-        var remainingText = AntmlInvokeRegex.Replace(content, "").Trim();
-        if (string.IsNullOrEmpty(remainingText)) remainingText = null;
+        var remainingText = RemoveMatchesAndTrim(content, matches);
 
         return new TextToolCallParseResult {
             ToolCalls = toolCalls,
@@ -94,6 +113,8 @@ public sealed class AntmlToolCallParser : ITextToolCallParser {
     }
 
     private static TextToolCallParseResult? TryParseAntmlFunctionCalls(string content) {
+        if (content.IndexOf(AntmlFunctionCallsOpen, StringComparison.Ordinal) < 0) return null;
+
         var fcMatches = AntmlFunctionCallsRegex.Matches(content);
         if (fcMatches.Count == 0) return null;
 
@@ -115,8 +136,7 @@ public sealed class AntmlToolCallParser : ITextToolCallParser {
 
         if (toolCalls.Count == 0) return null;
 
-        var remainingText = AntmlFunctionCallsRegex.Replace(content, "").Trim();
-        if (string.IsNullOrEmpty(remainingText)) remainingText = null;
+        var remainingText = RemoveMatchesAndTrim(content, fcMatches);
 
         return new TextToolCallParseResult {
             ToolCalls = toolCalls,
@@ -125,6 +145,8 @@ public sealed class AntmlToolCallParser : ITextToolCallParser {
     }
 
     private static TextToolCallParseResult? TryParseToolUse(string content) {
+        if (content.IndexOf(UseElementOpen, StringComparison.Ordinal) < 0) return null;
+
         var matches = ToolUseRegex.Matches(content);
         if (matches.Count == 0) return null;
 
@@ -142,8 +164,7 @@ public sealed class AntmlToolCallParser : ITextToolCallParser {
 
         if (toolCalls.Count == 0) return null;
 
-        var remainingText = ToolUseRegex.Replace(content, "").Trim();
-        if (string.IsNullOrEmpty(remainingText)) remainingText = null;
+        var remainingText = RemoveMatchesAndTrim(content, matches);
 
         return new TextToolCallParseResult {
             ToolCalls = toolCalls,
@@ -152,6 +173,8 @@ public sealed class AntmlToolCallParser : ITextToolCallParser {
     }
 
     private static TextToolCallParseResult? TryParseFunctionCalls(string content) {
+        if (content.IndexOf(FunctionCallsOpen, StringComparison.Ordinal) < 0) return null;
+
         var fcMatches = FunctionCallsRegex.Matches(content);
         if (fcMatches.Count == 0) return null;
 
@@ -173,8 +196,7 @@ public sealed class AntmlToolCallParser : ITextToolCallParser {
 
         if (toolCalls.Count == 0) return null;
 
-        var remainingText = FunctionCallsRegex.Replace(content, "").Trim();
-        if (string.IsNullOrEmpty(remainingText)) remainingText = null;
+        var remainingText = RemoveMatchesAndTrim(content, fcMatches);
 
         return new TextToolCallParseResult {
             ToolCalls = toolCalls,
@@ -183,6 +205,8 @@ public sealed class AntmlToolCallParser : ITextToolCallParser {
     }
 
     private static TextToolCallParseResult? TryParseFunctionCallSingular(string content) {
+        if (content.IndexOf(FunctionCallOpen, StringComparison.Ordinal) < 0) return null;
+
         var matches = FunctionCallSingularRegex.Matches(content);
         if (matches.Count == 0) return null;
 
@@ -200,8 +224,7 @@ public sealed class AntmlToolCallParser : ITextToolCallParser {
 
         if (toolCalls.Count == 0) return null;
 
-        var remainingText = FunctionCallSingularRegex.Replace(content, "").Trim();
-        if (string.IsNullOrEmpty(remainingText)) remainingText = null;
+        var remainingText = RemoveMatchesAndTrim(content, matches);
 
         return new TextToolCallParseResult {
             ToolCalls = toolCalls,
@@ -215,6 +238,8 @@ public sealed class AntmlToolCallParser : ITextToolCallParser {
     /// 注意：此解析器放在最后，避免误匹配 function_calls 内的 invoke 标签。
     /// </summary>
     private static TextToolCallParseResult? TryParseStandaloneInvoke(string content) {
+        if (content.IndexOf(InvokeOpen, StringComparison.Ordinal) < 0) return null;
+
         var matches = InvokeRegex.Matches(content);
         if (matches.Count == 0) return null;
 
@@ -236,13 +261,29 @@ public sealed class AntmlToolCallParser : ITextToolCallParser {
 
         if (toolCalls.Count == 0) return null;
 
-        var remainingText = InvokeRegex.Replace(contentWithoutFunctionCalls, "").Trim();
-        if (string.IsNullOrEmpty(remainingText)) remainingText = null;
+        var remainingText = RemoveMatchesAndTrim(contentWithoutFunctionCalls, standaloneMatches);
 
         return new TextToolCallParseResult {
             ToolCalls = toolCalls,
             RemainingText = remainingText
         };
+    }
+
+    /// <summary>
+    /// 删除已匹配的片段后对剩余文本 Trim；全空返回 null。
+    /// 与 <c>Regex.Replace(content, "").Trim()</c> 等价，但复用已枚举的匹配位置，避免二次全串扫描。
+    /// </summary>
+    private static string? RemoveMatchesAndTrim(string content, MatchCollection matches) {
+        var sb = new StringBuilder(content.Length);
+        var last = 0;
+        foreach (Match m in matches) {
+            sb.Append(content, last, m.Index - last);
+            last = m.Index + m.Length;
+        }
+        sb.Append(content, last, content.Length - last);
+
+        var remainingText = sb.ToString().Trim();
+        return remainingText.Length == 0 ? null : remainingText;
     }
 
     /// <summary>

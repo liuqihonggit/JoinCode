@@ -79,7 +79,7 @@
    "HashLength": [
     "int",
     "internal",
-    "确认码/取消码 hex 长度（协议码格式，与 ArgvHashNode.HashLength 一致），协议固定值非运行时可调项"
+    "确认码/取消码 hex 长度（协议码格式，与 ArgvHash.HashChars 一致），协议固定值非运行时可调项"
    ]
   },
   "modules/abstractions/abstractions_primitives_shared/values/Sha256Hex.cs": {
@@ -94,6 +94,32 @@
     "int",
     "internal",
     "命令文本防御性长度上限（64K 字符，构造校验与 JSON 契约共用，非运行时可调项）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_shared/values/ArgvHash.cs": {
+   "HashChars": [
+    "int",
+    "internal",
+    "argv 确认码固定长度（6 位 hex 协议格式固定值，解析/构造与 JSON 契约共用，非运行时可调项）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_shared/values/ByteSize.cs": {
+   "Kilobyte": [
+    "long",
+    "internal",
+    "字节单位换算常量（1024 二进制千字节，换算与格式化共用，非运行时可调项）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_shared/values/PortNumber.cs": {
+   "MinValue": [
+    "int",
+    "internal",
+    "TCP/UDP 端口协议最小值（1，构造校验与 JSON 契约共用，非运行时可调项）"
+   ],
+   "MaxValue": [
+    "int",
+    "internal",
+    "TCP/UDP 端口协议最大值（65535，构造校验与 JSON 契约共用，非运行时可调项）"
    ]
   },
   "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliArgNormalizer.cs": {
@@ -985,13 +1011,6 @@
     "int",
     "compiletime",
     "默认参数值（C# 要求编译期常量）"
-   ]
-  },
-  "modules/guard/guard_hooks/execution/interception/defense/ArgvHashNode.cs": {
-   "HashLength": [
-    "int",
-    "internal",
-    "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
   "modules/guard/guard_oauth/PkceGenerator.cs": {

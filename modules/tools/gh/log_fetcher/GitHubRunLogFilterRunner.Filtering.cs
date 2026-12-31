@@ -27,19 +27,25 @@ internal sealed partial class GitHubRunLogFilterRunner {
     /// <summary>
     /// 状态机单行推进 — 根据当前状态与行内容更新状态/当前失败/失败列表(纯计算,无 IO)
     /// </summary>
-    internal static void ProcessLogLine(string content, int lineNumber, ref LogParseState state, ref TestFailureInfo? current, List<TestFailureInfo> failures) {
+    internal static void ProcessLogLine(string content, int lineNumber, ref LogParseState state, ref TestFailureInfo? current, List<TestFailureInfo> failures)
+        => ProcessLogLine(content.AsSpan(), lineNumber, ref state, ref current, failures);
+
+    /// <summary>
+    /// 状态机单行推进(span 版) — 只在真正捕获失败/错误行时物化字符串
+    /// </summary>
+    internal static void ProcessLogLine(ReadOnlySpan<char> content, int lineNumber, ref LogParseState state, ref TestFailureInfo? current, List<TestFailureInfo> failures) {
         switch (state) {
             case LogParseState.Normal:
             // 检测测试失败标记: "  Failed xxx [FAIL]" 或 "[xUnit.net] xxx [FAIL]"
             if (content.Contains("[FAIL]", StringComparison.OrdinalIgnoreCase) ||
                 content.StartsWith("  Failed ", StringComparison.OrdinalIgnoreCase)) {
-                current = new TestFailureInfo { StartLine = lineNumber, TestLine = content };
+                current = new TestFailureInfo { StartLine = lineNumber, TestLine = content.ToString() };
                 failures.Add(current);
                 state = LogParseState.InFailedTest;
             }
             // 检测 ##[error] 行
             else if (content.Contains(CiLogAnalyzer.ErrorMarker, StringComparison.OrdinalIgnoreCase)) {
-                current = new TestFailureInfo { StartLine = lineNumber, TestLine = content, IsErrorMarker = true };
+                current = new TestFailureInfo { StartLine = lineNumber, TestLine = content.ToString(), IsErrorMarker = true };
                 failures.Add(current);
                 state = LogParseState.Normal;
             }
@@ -66,13 +72,13 @@ internal sealed partial class GitHubRunLogFilterRunner {
                 state = LogParseState.Normal;
                 current = null;
             } else if (current is not null) {
-                current.ErrorMessageLines.Add(content.Trim());
+                current.ErrorMessageLines.Add(content.Trim().ToString());
             }
             break;
 
             case LogParseState.InStackTrace:
             if (current is not null) {
-                current.StackTraceLines.Add(content);
+                current.StackTraceLines.Add(content.ToString());
             }
             if (content.StartsWith("  Passed ", StringComparison.OrdinalIgnoreCase) ||
                 content.StartsWith("  Failed ", StringComparison.OrdinalIgnoreCase) ||

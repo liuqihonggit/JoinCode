@@ -223,12 +223,28 @@ internal static class CiLogAnalyzer {
     /// 解析日志行的 section 类型 — 按 GitHub Actions 标记分类
     /// <para>##[error] → error, ##[warning] → warning, ##[command] → command, ##[group] → group, 无标记 → normal</para>
     /// </summary>
-    internal static string ParseSectionType(string line) {
-        if (line.Contains(ErrorMarker, StringComparison.OrdinalIgnoreCase)) return SectionError;
-        if (line.Contains(WarningMarker, StringComparison.OrdinalIgnoreCase)) return SectionWarning;
-        if (line.Contains(CommandMarker, StringComparison.OrdinalIgnoreCase)) return SectionCommand;
-        if (line.Contains(GroupMarker, StringComparison.OrdinalIgnoreCase)) return SectionGroup;
-        return SectionNormal;
+    internal static string ParseSectionType(string line) => ParseSectionType(line.AsSpan());
+
+    /// <summary>
+    /// 解析日志行的 section 类型(span 版) — 单次扫描 "##[" 标记,按 error &gt; warning &gt; command &gt; group 优先级返回
+    /// </summary>
+    internal static string ParseSectionType(ReadOnlySpan<char> line) {
+        var warning = false;
+        var command = false;
+        var group = false;
+        var pos = 0;
+        while (pos < line.Length) {
+            var idx = MemoryExtensions.IndexOf(line[pos..], "##[".AsSpan(), StringComparison.OrdinalIgnoreCase);
+            if (idx < 0) break;
+            pos += idx;
+            var rest = line[pos..];
+            if (rest.StartsWith("##[error]".AsSpan(), StringComparison.OrdinalIgnoreCase)) return SectionError;
+            if (rest.StartsWith("##[warning]".AsSpan(), StringComparison.OrdinalIgnoreCase)) warning = true;
+            else if (rest.StartsWith("##[command]".AsSpan(), StringComparison.OrdinalIgnoreCase)) command = true;
+            else if (rest.StartsWith("##[group]".AsSpan(), StringComparison.OrdinalIgnoreCase)) group = true;
+            pos++;
+        }
+        return warning ? SectionWarning : command ? SectionCommand : group ? SectionGroup : SectionNormal;
     }
 }
 

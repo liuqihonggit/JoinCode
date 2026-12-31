@@ -939,6 +939,14 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "钩子失败阻断-详情子开关（默认启用；挂在 JCC_HOOK_FAILURE_BLOCK 下，开启时阻断消息带钩子显示名与原始失败原因，关闭时用固定短文案）。"
+  - name: JCC_WORKFLOW_RESUME
+    category: "工具与外围"
+    audience: user
+    description: "工作流断点恢复总开关（默认关闭；开启后 /workflows resume 按快照跳过已完成步骤、从失败或被中止的步骤继续，对齐 Claude Code 2.1.345）。"
+  - name: JCC_WORKFLOW_RESUME_REPORT
+    category: "工具与外围"
+    audience: user
+    description: "工作流断点恢复-报告子开关（默认启用；挂在 JCC_WORKFLOW_RESUME 下，开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑）。"
   - name: JCC_TASKS_OVERVIEW_UNIFIED
     category: "工具与外围"
     audience: user

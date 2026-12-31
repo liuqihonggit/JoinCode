@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 15 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断）。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 16 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断、/workflows 断点恢复 resume）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -37,7 +37,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 12 | Hooks | `PreSkillShellCommand` 事件（CC 2.1.332） | 无 | 缺失 → **本次补齐** |
 | 13 | Hooks | `UserPromptSubmit` 输入附 attachments（CC 2.1.348）、hooks 收到 model 与 context_window（CC 2.1.345） | UserPromptSubmit payload 仅 `prompt` / `session_id` | 缺失 → **本次补齐** |
 | 14 | Hooks | 命令 / MCP 工具 hook 可设 `onFailure: block`，失败即阻断工具（Codex 0.173；CC 2.1.317） | 钩子无 `onFailure` 语义 | 缺失 → **本次补齐** |
-| 15 | 工作流 | `/workflows` 可恢复失败 / 中止的工作流（CC 2.1.345） | `/workflows` 仅 list / run / status | 缺失 → 未做 |
+| 15 | 工作流 | `/workflows` 可恢复失败 / 中止的工作流（CC 2.1.345） | `/workflows` 仅 list / run / status | 缺失 → **本次补齐** |
 | 16 | 回退 | `/rewind` 的 「Summarize up to here」（CC W20） | `/rewind` 仅 `last` / `<n>` / `all` | 缺失 → 未做 |
 | 17 | 记忆 | `MEMORY.md` 超 200 行 / 25KB 的启动告警 + `/status` 行（CC 2.1.354） | 有 `.jcc/memory/MEMORY.md` 分层记忆，无加载上限告警 | 缺失 → **本次补齐** |
 | 18 | 模型 | Opus 5.6 / Sonnet 5.6 / Haiku 5.5（CC 2.1.354 / 2.1.339） | 多供应商，模型 id 由配置决定 | 具备（配置可切换） |
@@ -187,6 +187,19 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 消费点复用既有 Blocking 语义：`PreToolUseHookMiddleware` 只认 `Outcome == Blocking` 即 `context.Deny(..., ToolErrorCode.PermissionDeniedByHook)` 不调 `next`；`PermissionHookExecutor` 同样判 `PreventContinuation || Blocking`。MCP 工具调用与内置工具共用 `PreToolUse` 中间件，因此对两类工具都生效，中间件零改动。
 - 开关族：总开关 `HookFailureBlock`（`JCC_HOOK_FAILURE_BLOCK`，默认关闭）+ 子开关 `HookFailureBlockDetail`（`JCC_HOOK_FAILURE_BLOCK_DETAIL`，默认启用；开时阻断消息带钩子显示名与原始失败原因，关时用固定短文案「钩子执行失败（onFailure=block），已阻断本次执行」）。
 
+### 3.16 /workflows 断点恢复 resume（Claude Code 2.1.345）
+
+- `IWorkflowTaskExecutor` 新增 `LoadCheckpointAsync(WorkflowId, CancellationToken)`（`modules/storage/scheduling/tasks/core/IWorkflowTaskExecutor.cs`）：`WorkflowTaskExecutor` 委托 `_stateStore.LoadSnapshotAsync`，未配置状态存储时返回 null。断点文件仍由既有 `WorkflowStateStore`（`workflow_{id}.state.json`）承担；`ExecuteWorkflowAsync` 里的 `RestoreFromSnapshotAsync` 本来就按快照跳过 Completed / Skipped 步骤，本项补的是命令侧入口与可恢复性判定。
+- 新增 `WorkflowResumeBrief.Describe(definition, snapshot)`（`modules/storage/scheduling/tasks/core/WorkflowResumeBrief.cs`）：无快照 / 空快照 → `HasCheckpoint=false`；按定义顺序数出快照里状态为 Completed / Skipped 的步骤 → `RestorableCount`；第一个不在其中的步骤 → `NextStepId`；没有剩余步骤 → `AllDone=true`；快照里的未知 StepId 不计入。纯函数，无 I/O。
+- `/workflows resume <name>`（`modules/composition/slash/system/system2/WorkflowsCommand.cs`）：取插件定义 → `LoadCheckpointAsync` → `Describe`：
+  - 没有断点：「工作流 <name> 没有可恢复的断点（上次运行未失败或未留下快照），请用 /workflows run <name> 从头执行」，不调用执行器；
+  - 步骤已全部完成：「工作流 <name> 的步骤已全部完成，无需恢复」，不调用执行器；
+  - 有未完成步骤：`WorkflowResumeReport` 开时先输出「从断点恢复工作流 <name>：已完成 x/y 步，下一步 <step>」，再走既有 `ExecuteWorkflowPluginAsync`（执行器内部按快照跳过已完成步骤，从中断 / 失败的步骤续跑）。
+  - 缺名：`用法: /workflows resume <name>` + `/workflows list` 提示；执行器未初始化 / 插件管理器未初始化 / 插件未找到 / 无 WorkflowDefinition 复用 run 的同一组提示。
+  - 命令元数据同步：`Usage` → `/workflows [list|run|resume|status] [name]`，action 枚举与 ArgumentHint 加 `resume`，`help.txt` / `docs/reference/slash-commands.md` 重生成。
+- 开关族：总开关 `WorkflowResume`（`JCC_WORKFLOW_RESUME`，默认关闭；关闭时 `resume` 落到未知操作提示，支持清单仍是 `list, run, status`，帮助文本不变）+ 报告子开关 `WorkflowResumeReport`（`JCC_WORKFLOW_RESUME_REPORT`，默认启用；关时静默续跑，不输出恢复摘要）。
+- 恢复相关输出沿用同文件既有的直写字面量风格：`Host*` 前缀的 StringKey 常量会被 `Verify-PrimitiveCatalog.py` 按 host 词元计入「URL/端点」原始类型基线（只减不增），故不新增该前缀常量。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -227,6 +240,8 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | UserPromptSubmit 开关 | `flags.yaml` +3（151 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +3（240 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 | 钩子失败阻断 | `HookCommand.OnFailure` + `HookFailureBlocking.Promote`；`HookOrchestrator.CompleteHookResult` 单点升格并上报失败汇聚点 | `HookFailureBlockingTests` 12 例通过；探针 hookfailure 三态 | 已完成 |
 | 钩子失败阻断开关 | `flags.yaml` +2（153 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（242 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
+| 工作流断点恢复 | `IWorkflowTaskExecutor.LoadCheckpointAsync` + `WorkflowResumeBrief.Describe` + `/workflows resume <name>`（`WorkflowsCommand`）；Usage / 枚举 / help.txt / slash-commands.md 同步 | `WorkflowResumeBriefTests` 6 例 + `WorkflowTaskExecutorCheckpointTests` 2 例 + `WorkflowsCommandTest` 25 例通过；探针 wfresume 三态 | 已完成 |
+| 工作流断点恢复开关 | `flags.yaml` +2（155 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（244 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-SlashCommandPolicies.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
 
@@ -248,6 +263,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `PreSkillShellCommandHookManager` + `SkillInlineShellCommands` + `SkillToolHandlers.ApplyPreSkillShellCommandHookAsync` + `PreSkillInlineHook` / `PreSkillInlineHookStrip` 开关 | `SkillToolHandlers.SkillAsync`（技能加载） | 是 | 是（`featauditprobe` preskillhook 三态：关 `hook=(off) commands=2`；总开子关 `commands=2 cleaned=False marker=False`；全开 `commands=2 cleaned=True marker=True`；`PreSkillShellCommandHookManagerTests` 4 例通过） |
 | `UserPromptSubmitContextFields.Append` + `HookPromptAttachment` + `UserPromptSubmitHookRunner.RunAsync` 可选参数 + `UserPromptSubmitContext` / `UserPromptSubmitAttachments` / `UserPromptSubmitRuntime` 开关 | `UserPromptSubmitHookRunner.RunAsync`（UserPromptSubmit 载荷） | 是 | 是（`featauditprobe` upsctx 三态：全关 `keys=prompt`；总开子关 `keys=prompt`；全开 `keys=prompt,attachments,model,context_window`；`UserPromptSubmitContextFieldsTests` 3 例通过） |
 | `HookFailureBlocking` + `HookCommand.OnFailure` + `HookOrchestrator.CompleteHookResult` + `HookFailureBlock` / `HookFailureBlockDetail` 开关 | `HookOrchestrator.ExecuteSingleHookAsync`（所有 hook 结果出口）→ `PreToolUseHookMiddleware` / `PermissionHookExecutor` 的 Blocking 判定 | 是 | 是（`featauditprobe` hookfailure 三态：全关 `outcome=NonBlockingError prevent=False message=boom`；总开子关 `outcome=Blocking prevent=True message=钩子执行失败（onFailure=block），已阻断本次执行`；全开 `outcome=Blocking prevent=True message=钩子 exit 1 执行失败，按 onFailure=block 阻断本次执行：boom`；`HookFailureBlockingTests` 12 例通过） |
+| `WorkflowResumeBrief` + `IWorkflowTaskExecutor.LoadCheckpointAsync` + `/workflows resume` + `WorkflowResume` / `WorkflowResumeReport` 开关 | `WorkflowsCommand.ExecuteAsync`（resume 分支）→ `ResumeWorkflowAsync` → `ResumeFromCheckpointAsync` → `ExecuteWorkflowPluginAsync`（既有执行器按快照续跑） | 是 | 是（`featauditprobe` wfresume 三态：全关 `resume=(off)`；总开·报告子关 `restorable=1/3 next=step-2 allDone=False report=False`；全开 `restorable=1/3 next=step-2 allDone=False report=True`；`WorkflowsCommandTest` 25 例通过，含 10 例 resume 分支） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -543,6 +559,26 @@ flags[hookfailure]: master=True detail=True
 - 门禁：`Verify-FeatureFlagCatalog.py` → 153 开关（多级 132 / 单级存量基线 21）/ 6 阈值 / 1221 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 242 项（用户 196 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-ConstClassification.py` → 400 项在册通过；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 242 环境变量）。
 - 构建：`dotnet build modules/apps/cli/JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误；`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 242 个项目通过。
 
+### 6.17 /workflows resume 断点恢复验证（原样）
+
+探针 wfresume 段构造 3 步定义（step-1/2/3）与快照（step-1 Completed、step-2 Failed），调真实 `WorkflowResumeBrief.Describe` 输出可恢复步数与下一步。三态原样输出（`.xxx/feataudit/probe-wfresume.txt`）：
+
+```
+== [1] 全关 ==
+flags[wfresume]: master=False report=False
+[wfresume] resume=(off)
+== [2] 总开·报告子开关关 ==
+flags[wfresume]: master=True report=False
+[wfresume] restorable=1/3 next=step-2 allDone=False report=False
+== [3] 全开 ==
+flags[wfresume]: master=True report=True
+[wfresume] restorable=1/3 next=step-2 allDone=False report=True
+```
+
+- 单测：`dotnet test modules/storage/scheduling_tests/Scheduling.Tests.csproj -c Release --filter "FullyQualifiedName~WorkflowResumeBriefTests|FullyQualifiedName~LoadCheckpointAsync"` → 通过 8，失败 0；`dotnet test modules/composition/composition_tests/Composition.Tests.csproj -c Release --filter "FullyQualifiedName~WorkflowsCommandTest"` → 通过 25，失败 0（新增 10 例：缺名用法、总开关关回落未知操作、有断点报告并执行、报告子开关关静默续跑、无断点不执行、全部完成不执行、插件未找到、帮助文案随开关变化、未知操作清单随开关变化、Usage 元数据）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 155 开关（多级 134 / 单级存量基线 21）/ 6 阈值 / 1221 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 244 项（用户 198 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-ConstClassification.py` → 400 项在册通过；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`scripts/generate_slash_cli_node.py`、`Gen-UserReferenceDocs.py`、`Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 244 环境变量）。
+- 构建：`dotnet build modules/apps/cli/JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误；`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 242 个项目通过。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -550,6 +586,8 @@ flags[hookfailure]: master=True detail=True
 - UserPromptSubmit 上下文的真实取值尚未接入：`SessionController.Processing.cs:317` 与 `ChatTelemetryPreHook.cs:34` 仍按旧签名调用 `UserPromptSubmitHookRunner.RunAsync`（`attachments` / `engineName` / `windowSpan` 均为 null），载荷结构由真机探针直接调用 `UserPromptSubmitContextFields.Append` 验证。
 - `onFailure: block` 的端到端工具拒绝未启动 `jcc.exe` 宿主整链：升格结果由探针直接调用 `HookFailureBlocking.Promote` 与单测构造真实 `HookOrchestrator` 验证；`PreToolUseHookMiddleware` 对 `Outcome == Blocking` 的拒绝逻辑本轮未改动（既有消费方沿用同一判定）。
 - 超时路径（`HookTimeoutException` → 编排器通用 catch → `NonBlockingError`）与命令钩子非零退出（`ParseHookOutput` 的 `NonBlockingError`）由代码路径核对与异常/失败结果单测覆盖，未起真实子进程跑超时用例。
+- `/workflows resume` 的 CLI 整链（真 `jcc.exe` 输入斜杠命令）未跑：恢复判定由探针调真实 `WorkflowResumeBrief.Describe` 验证，命令分支由 `WorkflowsCommandTest` 以真实 `WorkflowsCommand` + 真实 `WorkflowPluginHost` + mock 执行器验证；`WorkflowTaskExecutor.ExecuteWorkflowAsync` 的按快照续跑属既有能力，既有 `WorkflowTaskExecutorCheckpointTests` 覆盖。
+- 失败 / 中止场景的端到端续跑（真实执行器 + 真实落盘快照 + 命令层）未联合演练：新增的 `LoadCheckpointAsync` 经真实 `WorkflowStateStore` 往返有单测，`WorkflowResumeBrief` 判定有单测，两者拼接处由 `WorkflowsCommandTest` mock 快照覆盖。
 - §2 中标注「未做 / 未核对」的条目本轮未改代码，留待后续排期。
 
 <!-- 🤖 Auto Decision: REVIEW.md 注入点选在 BuildPromptForContext 统一出口（旧单发 + 审核工作流种子提示共用） / 原因: 两条提示词路径都要吃到规则，否则开关只对其中一条生效 / 替代方案: 只改 BuildPrompt（工作流开启时无效） / 验证: ReviewCommandTest 开/关/子开关 3 例通过 -->
@@ -601,3 +639,7 @@ flags[hookfailure]: master=True detail=True
 <!-- 🤖 Auto Decision: onFailure 只升格 NonBlockingError（Success / Blocking / Cancelled 与 OperationCanceledException 取消语义原样），升格点放 HookOrchestrator.CompleteHookResult 单点 / 原因: 命令钩子非零退出、超时、执行器异常三条失败来源最终都汇成 NonBlockingError 回到编排器，单点升格即可让 PreToolUseHookMiddleware / PermissionHookExecutor 等既有 Blocking 消费方自然生效 / 替代方案: 每个执行器各自判断 hook.OnFailure（五处重复，漏一处即行为不一致） / 验证: HookFailureBlockingTests 12 例 + 探针 hookfailure 三态 -->
 <!-- 🤖 Auto Decision: onFailure 用 string?（"block" 忽略大小写与首尾空白）而非枚举 / 原因: 配置是 JSON/YAML 往返模型（HooksJsonContext 源生成），字符串对未知取值宽容不报错，未知值等价未设置（失败放行） / 替代方案: 新增枚举 + 转换器（配置写错值会反序列化失败，整份 hook 配置被跳过） / 验证: LoadHooksAsync_OnFailureBlock_ParsedAndPreservedOnWriteBack 读写往返保留 onFailure: block -->
 <!-- 🤖 Auto Decision: 开关族为总开关 HookFailureBlock（默认关）+ 详情子开关 HookFailureBlockDetail（默认开，关时用固定短文案不暴露 hook 原文）/ 原因: 总开关控行为、子开关控阻断消息里是否带钩子名与原始失败原因（stderr 可能含凭据），与 InterruptHookReason / McpSignInPromptHint 同构 / 替代方案: 单开关（无文案降级档） / 验证: 探针 hookfailure 三态（[2] 固定短文案对 [3] 带原文）+ Promote_DetailOff_UsesFixedShortMessage -->
+
+<!-- 🤖 Auto Decision: resume 判定抽成纯函数 WorkflowResumeBrief.Describe（放 Core.Scheduling.Tasks），命令只在「有断点且有未完成步骤」时调既有 ExecuteWorkflowPluginAsync / 执行器（执行器本来就有 RestoreFromSnapshotAsync 按快照跳过已完成与 Skipped 步骤）/ 原因: 不另写第二套续跑逻辑，避免与执行器断点恢复分叉；无断点或已全部完成时不启动执行器，防止空跑 / 替代方案: 命令里直接读 WorkflowSnapshot 拼判断（逻辑散落、无法无 I/O 单测）/ 验证: WorkflowResumeBriefTests 6 例 + WorkflowsCommandTest resume 10 例 + 探针 wfresume 三态 -->
+<!-- 🤖 Auto Decision: 断点读取走 IWorkflowTaskExecutor.LoadCheckpointAsync 而不是给 CommandServices 加 IWorkflowStateStore 并改应用层接线 / 原因: 执行器已持有 _stateStore，接口加一个方法即可，应用层接线点（SlashCommandRunner / EngineServiceContext / CliParts / CliSession）零改动 / 替代方案: CommandServices + CoreServiceSet 加 IWorkflowStateStore 属性并逐处赋值（扩散 6+ 文件）/ 验证: WorkflowTaskExecutorCheckpointTests 新增 2 例（有/无状态存储） -->
+<!-- 🤖 Auto Decision: resume 输出用直写字面量而非新增 StringKey 常量 / 原因: Host* 前缀常量会被 Verify-PrimitiveCatalog.py 按 host 词元计入「URL/端点」原始类型基线（993→998 超基线），同文件 list 子命令本就直写中文 / 替代方案: 新增 5 个 HostWorkflowsResume* 常量（触发基线只减不增门禁）/ 验证: Verify-PrimitiveCatalog.py 12795 处对账通过 -->

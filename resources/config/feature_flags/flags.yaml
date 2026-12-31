@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（153 项）
+# flags：布尔安全开关（155 项）
 schema_version: 1
 
 flags:
@@ -1163,3 +1163,18 @@ flags:
     group: behavior
     parent: HookFailureBlock
     description: "钩子失败阻断-详情子开关（默认启用；挂在 HookFailureBlock 下，开启时阻断消息带钩子显示名与原始失败原因，关闭时用固定短文案）"
+  - key: WorkflowResume
+    env: JCC_WORKFLOW_RESUME
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "工作流断点恢复总开关（默认关闭；开启后 /workflows resume 按快照跳过已完成步骤、从失败或被中止的步骤继续，对齐 Claude Code 2.1.345）"
+  - key: WorkflowResumeReport
+    env: JCC_WORKFLOW_RESUME_REPORT
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: WorkflowResume
+    description: "工作流断点恢复-报告子开关（默认启用；挂在 WorkflowResume 下，开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑）"

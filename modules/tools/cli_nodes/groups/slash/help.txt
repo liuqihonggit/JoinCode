@@ -538,9 +538,9 @@ jcc-tool-slash — 斜杠命令节点（99 个命令）
     --action                   string    可选   升级操作  取值: check/force/download/apply/auto
 
   /workflows — 管理工作流
-    用法: /workflows [list|run|status] [name]
-    --action                   string    可选   工作流操作  取值: list/run/status
-    --name                     string    可选   run 工作流名 / status 工作流 ID
+    用法: /workflows [list|run|resume|status] [name]
+    --action                   string    可选   工作流操作  取值: list/run/resume/status
+    --name                     string    可选   run / resume 工作流名 / status 工作流 ID
 
   /goal — 目标自主循环引擎 — 持续执行直到目标达成并由 AI 主动关闭
     用法: /goal <目标> [--constraint '约束'] [--verify '验证方式'] [--budget <token数>] | /goal status | /goal list | /goal pause | /goal resume | /goal clear | /goal --cron <表达式> <描述>

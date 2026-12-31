@@ -470,4 +470,10 @@ public enum JccFeatureFlag {
 
     /// <summary>钩子失败阻断-详情子开关（<c>JCC_HOOK_FAILURE_BLOCK_DETAIL</c>，默认启用；挂在 HookFailureBlock 下，开启时阻断消息带钩子显示名与原始失败原因，关闭时用固定短文案）。</summary>
     HookFailureBlockDetail,
+
+    /// <summary>工作流断点恢复总开关（<c>JCC_WORKFLOW_RESUME</c>，默认关闭；开启后 /workflows resume &lt;name&gt; 按快照跳过已完成步骤、从失败或被中止的步骤继续，对齐 Claude Code 2.1.345）。</summary>
+    WorkflowResume,
+
+    /// <summary>工作流断点恢复-报告子开关（<c>JCC_WORKFLOW_RESUME_REPORT</c>，默认启用；挂在 WorkflowResume 下，开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑）。</summary>
+    WorkflowResumeReport,
 }

@@ -99,6 +99,13 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
         return Task.CompletedTask;
     }
 
+    /// <inheritdoc/>
+    public Task<WorkflowSnapshot?> LoadCheckpointAsync(WorkflowId workflowId, CancellationToken ct = default) {
+        return _stateStore is null
+            ? Task.FromResult<WorkflowSnapshot?>(null)
+            : _stateStore.LoadSnapshotAsync(workflowId, ct);
+    }
+
     private async Task<WorkflowResult> ExecuteSequentialAsync(WorkflowRunState runState, CancellationToken ct) {
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, runState.Cts.Token);
 

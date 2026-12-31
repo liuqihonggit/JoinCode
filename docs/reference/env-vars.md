@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **242** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **244** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -247,6 +247,8 @@
 | `JCC_UTC_FRESHNESS_CALENDAR_DAYS` | 工具与外围 | 用户 | 记忆时效天数按 UTC 日历日差子开关（默认启用；挂在 JCC_UTC_DATE_LEDGER 下，关闭回退按经过 24 小时向下取整，ADR 0268）。 | `modules/storage/vault_memdir_tests/services/MemoryFreshnessCalendarDaysTests.cs` |
 | `JCC_VENDOR` | 模型与供应商 | 用户 | LLM 供应商名称。 | `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 9 处 |
 | `JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK` | 工具与外围 | 用户 | 网页搜索允许回退到公共检索实现。 | `modules/cognition/hands_web/web/search_providers/providers/subagent/SubAgentSearchProvider.cs` |
+| `JCC_WORKFLOW_RESUME` | 工具与外围 | 用户 | 工作流断点恢复总开关（默认关闭；开启后 /workflows resume 按快照跳过已完成步骤、从失败或被中止的步骤继续，对齐 Claude Code 2.1.345）。 | `modules/composition/composition_tests/commands/WorkflowsCommandTest.cs` |
+| `JCC_WORKFLOW_RESUME_REPORT` | 工具与外围 | 用户 | 工作流断点恢复-报告子开关（默认启用；挂在 JCC_WORKFLOW_RESUME 下，开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑）。 | `modules/composition/composition_tests/commands/WorkflowsCommandTest.cs` |
 | `JCC_WORKTREE_AUTO_RECLAIM` | 工具与外围 | 用户 | 子代理 worktree 自动回收总开关（默认开启）。 | `modules/llm/agents_tests/agents/worktree/WorktreeStaleCleanupTests.cs` |
 | `JCC_WORKTREE_RECLAIM_ON_COMPLETE` | 工具与外围 | 用户 | 子代理任务自然结束后自动回收无变更 worktree（默认开启）。 | `modules/llm/agents_tests/agents/coordinator/misc/WorktreeReclaimOnCompleteTests.cs` |
 | `JCC_WORKTREE_RECLAIM_ON_STARTUP` | 工具与外围 | 用户 | 会话启动清扫残留临时 worktree（默认开启）。 | `modules/llm/agents_tests/agents/worktree/WorktreeStaleCleanupTests.cs` |

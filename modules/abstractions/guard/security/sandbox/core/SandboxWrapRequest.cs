@@ -32,6 +32,9 @@ public sealed partial class SandboxWrapRequest {
     /// <summary>允许本地端口绑定。</summary>
     public bool AllowLocalBinding { get; init; }
 
+    /// <summary>允许沙箱内命令连接的 localhost 端口清单（sandbox.network.allowLocalPorts，仅当沙箱细粒度配置总开关开启时传入；bwrap 不支持按端口放行，由 provider 显式告警）。</summary>
+    public List<PortNumber> AllowLocalPorts { get; init; } = [];
+
     /// <summary>允许访问的 Unix socket 路径（bwrap 不支持按 socket 过滤，由 provider 显式告警）。</summary>
     public List<string> AllowUnixSockets { get; init; } = [];
 

@@ -293,6 +293,11 @@ public sealed class SandboxToggleCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"  network.allowedDomains: {(sandbox.Network.AllowedDomains.Count == 0 ? "（无）" : string.Join(", ", sandbox.Network.AllowedDomains))}");
         TerminalHelper.WriteLine($"  filesystem.allowWrite: {(sandbox.Filesystem.AllowWrite.Count == 0 ? "（无）" : string.Join(", ", sandbox.Filesystem.AllowWrite))}");
         TerminalHelper.WriteLine($"  filesystem.allowRead: {(sandbox.Filesystem.AllowRead.Count == 0 ? "（无）" : string.Join(", ", sandbox.Filesystem.AllowRead))}");
+        if (JccFeatureFlags.SandboxFineConfigEnabled) {
+            TerminalHelper.WriteLine($"  allowNewRepositories={sandbox.AllowNewRepositories.ToString().ToLowerInvariant()}");
+            TerminalHelper.WriteLine($"  filesystem.ask: {FormatLabelList(sandbox.Filesystem.Ask)}");
+            TerminalHelper.WriteLine($"  network.allowLocalPorts: {FormatLocalPorts(sandbox.Network.AllowLocalPorts)}");
+        }
 
         TerminalHelper.WriteLine("使用 /sandbox-toggle help 查看子命令；直接修改 settings.json 后需重启生效。");    }
 
@@ -379,4 +384,12 @@ public sealed class SandboxToggleCommand : ChatCommandBase {
         var config = ChatCommandBase.GetService<WorkflowConfig>(context);
         return config is null ? [] : [.. config.Sandbox.Filesystem.AllowWrite];
     }
+
+    /// <summary>细粒度清单展示 — 空清单显示「（无）」，非空逗号分隔。</summary>
+    private static string FormatLabelList(List<string> items) =>
+        items.Count == 0 ? "（无）" : string.Join(", ", items);
+
+    /// <summary>细粒度本地端口清单展示 — 空清单显示「（无）」，非空逗号分隔端口号。</summary>
+    private static string FormatLocalPorts(List<PortNumber> items) =>
+        items.Count == 0 ? "（无）" : string.Join(", ", items.Select(static item => item.Value));
 }

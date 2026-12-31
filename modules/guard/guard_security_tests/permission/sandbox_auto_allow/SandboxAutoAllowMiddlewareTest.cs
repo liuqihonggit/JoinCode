@@ -194,4 +194,81 @@ public class SandboxAutoAllowMiddlewareTest {
         SandboxAutoAllowMiddleware.ReadBoolArgument(arguments, "text").Should().BeFalse("字符串 \"true\" 不是布尔真");
         SandboxAutoAllowMiddleware.ReadBoolArgument(arguments, "missing").Should().BeFalse();
     }
+
+    private static SandboxConfig AskConfig() => new() {
+        Enabled = true,
+        AutoAllowBashIfSandboxed = true,
+        AllowUnsandboxedCommands = true,
+        Filesystem = new SandboxFilesystemConfig { Ask = ["/etc/keys"] },
+    };
+
+    private static (string? Master, string? Confirm) SetFineSwitches(string? master, string? confirm) {
+        var previous = (
+            Environment.GetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG"),
+            Environment.GetEnvironmentVariable("JCC_SANDBOX_ASK_CONFIRM"));
+        Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", master);
+        Environment.SetEnvironmentVariable("JCC_SANDBOX_ASK_CONFIRM", confirm);
+        return previous;
+    }
+
+    private static void RestoreFineSwitches((string? Master, string? Confirm) previous) {
+        Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", previous.Master);
+        Environment.SetEnvironmentVariable("JCC_SANDBOX_ASK_CONFIRM", previous.Confirm);
+    }
+
+    [Fact]
+    public async Task Given_细粒度总开关关闭_When_命令引用ask路径_Then_仍自动免确认() {
+        var previous = SetFineSwitches("0", "1");
+        try {
+            var context = CreateContext(command: "cat /etc/keys/id_rsa");
+            var (_, ctx, nextCalled) = await InvokeAsync(AskConfig(), context, RealIsolationManager);
+
+            nextCalled.Should().BeFalse("总开关关闭时 filesystem.ask 不生效");
+            ctx.Result.Should().NotBeNull();
+        } finally {
+            RestoreFineSwitches(previous);
+        }
+    }
+
+    [Fact]
+    public async Task Given_总开且询问确认子关_When_命令引用ask路径_Then_仍自动免确认() {
+        var previous = SetFineSwitches("1", "0");
+        try {
+            var context = CreateContext(command: "cat /etc/keys/id_rsa");
+            var (_, ctx, nextCalled) = await InvokeAsync(AskConfig(), context, RealIsolationManager);
+
+            nextCalled.Should().BeFalse("询问确认子开关关闭时不做 ask 拦截");
+            ctx.Result.Should().NotBeNull();
+        } finally {
+            RestoreFineSwitches(previous);
+        }
+    }
+
+    [Fact]
+    public async Task Given_总开且询问确认子开_When_命令引用ask路径_Then_取消自动免确认转后续提示() {
+        var previous = SetFineSwitches("1", "1");
+        try {
+            var context = CreateContext(command: "cat /etc/keys/id_rsa");
+            var (_, ctx, nextCalled) = await InvokeAsync(AskConfig(), context, RealIsolationManager);
+
+            nextCalled.Should().BeTrue("命中 filesystem.ask 的沙箱内命令必须走后续确认提示");
+            ctx.Result.Should().BeNull();
+        } finally {
+            RestoreFineSwitches(previous);
+        }
+    }
+
+    [Fact]
+    public async Task Given_总开且询问确认子开_When_命令未命中ask路径_Then_仍自动免确认() {
+        var previous = SetFineSwitches("1", "1");
+        try {
+            var context = CreateContext(command: "ls -la");
+            var (_, ctx, nextCalled) = await InvokeAsync(AskConfig(), context, RealIsolationManager);
+
+            nextCalled.Should().BeFalse();
+            ctx.Result.Should().NotBeNull();
+        } finally {
+            RestoreFineSwitches(previous);
+        }
+    }
 }

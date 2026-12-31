@@ -24,6 +24,10 @@ public sealed class SandboxNetworkSettings {
     [JsonPropertyName("allowLocalBinding")]
     public bool? AllowLocalBinding { get; init; }
 
+    /// <summary>允许沙箱内命令连接的 localhost 端口清单（CC 2.1.352 sandbox.network.allowLocalPorts）</summary>
+    [JsonPropertyName("allowLocalPorts")]
+    public List<int> AllowLocalPorts { get; init; } = [];
+
     /// <summary>HTTP 代理端口</summary>
     [JsonPropertyName("httpProxyPort")]
     public int? HttpProxyPort { get; init; }

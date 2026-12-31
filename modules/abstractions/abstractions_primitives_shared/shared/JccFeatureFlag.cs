@@ -488,4 +488,10 @@ public enum JccFeatureFlag {
 
     /// <summary>模型选择器搜索框-提示子开关（<c>JCC_PICKER_SEARCH_HINT</c>，默认启用；挂在 PickerSearch 下，开启时搜索行显示匹配计数并在无匹配时给出提示，关闭时只显示搜索行与过滤结果）。</summary>
     PickerSearchHint,
+
+    /// <summary>沙箱细粒度配置总开关（<c>JCC_SANDBOX_FINE_CONFIG</c>，默认关闭；开启后消费 sandbox.filesystem.ask / sandbox.network.allowLocalPorts / sandbox.allowNewRepositories 三个细粒度键，对齐 Claude Code 2.1.346 / 2.1.352 / 2.1.354）。</summary>
+    SandboxFineConfig,
+
+    /// <summary>沙箱细粒度配置-询问确认子开关（<c>JCC_SANDBOX_ASK_CONFIRM</c>，默认启用；挂在 SandboxFineConfig 下，开启时引用 sandbox.filesystem.ask 路径的沙箱内命令取消自动免确认并转用户确认提示）。</summary>
+    SandboxAskConfirm,
 }

@@ -412,6 +412,71 @@ public sealed class SandboxToggleCommandTest {
     }
 
     [Fact]
+    public async Task Execute_EmptyArgs_FineConfigMasterOff_HidesFineSettings() {
+        var previous = Environment.GetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG");
+        Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", "0");
+        try {
+            var cfg = new WorkflowConfig {
+                Sandbox = new SandboxConfig {
+                    AllowNewRepositories = true,
+                    Filesystem = new SandboxFilesystemConfig { Ask = ["/etc/keys"] },
+                    Network = new SandboxNetworkConfig { AllowLocalPorts = [PortNumber.From(3000)] },
+                },
+            };
+            var (cmd, _, _, context, _) = Arrange(workflowConfig: cfg);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().NotContain("allowNewRepositories=", "总开关关闭时设置面板不展示细粒度键");
+            output.Should().NotContain("filesystem.ask:");
+            output.Should().NotContain("network.allowLocalPorts:");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", previous);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_EmptyArgs_FineConfigMasterOn_ShowsFineSettings() {
+        var previous = Environment.GetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG");
+        Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", "1");
+        try {
+            var cfg = new WorkflowConfig {
+                Sandbox = new SandboxConfig {
+                    AllowNewRepositories = true,
+                    Filesystem = new SandboxFilesystemConfig { Ask = ["/etc/keys"] },
+                    Network = new SandboxNetworkConfig { AllowLocalPorts = [PortNumber.From(3000), PortNumber.From(8080)] },
+                },
+            };
+            var (cmd, _, _, context, _) = Arrange(workflowConfig: cfg);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("allowNewRepositories=true");
+            output.Should().Contain("filesystem.ask: /etc/keys");
+            output.Should().Contain("network.allowLocalPorts: 3000, 8080");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", previous);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_EmptyArgs_FineConfigMasterOn_EmptyFineListsShowNone() {
+        var previous = Environment.GetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG");
+        Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", "1");
+        try {
+            var (cmd, _, _, context, _) = Arrange(workflowConfig: new WorkflowConfig());
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("allowNewRepositories=false");
+            output.Should().Contain("filesystem.ask: （无）");
+            output.Should().Contain("network.allowLocalPorts: （无）");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", previous);
+        }
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new SandboxToggleCommand();
         cmd.Name.Should().Be("sandbox-toggle");

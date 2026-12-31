@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 18 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断、/workflows 断点恢复 resume、/rewind 概括到此、/model 选择器搜索框）。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 19 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断、/workflows 断点恢复 resume、/rewind 概括到此、/model 选择器搜索框、沙箱细粒度配置（filesystem.ask / network.allowLocalPorts / allowNewRepositories））。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -42,7 +42,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 17 | 记忆 | `MEMORY.md` 超 200 行 / 25KB 的启动告警 + `/status` 行（CC 2.1.354） | 有 `.jcc/memory/MEMORY.md` 分层记忆，无加载上限告警 | 缺失 → **本次补齐** |
 | 18 | 模型 | Opus 5.6 / Sonnet 5.6 / Haiku 5.5（CC 2.1.354 / 2.1.339） | 多供应商，模型 id 由配置决定 | 具备（配置可切换） |
 | 19 | 模型选择 | `/model` 搜索框（>25 个模型，CC 2.1.334） | `ModelCommand` 无检索入口 | 缺失 → **本次补齐**（模型数超过阈值 25 时选择器出现搜索框，按关键字实时过滤） |
-| 20 | 沙箱 | `sandbox.filesystem.ask` / `allowLocalPorts` / `allowNewRepositories`（CC 2.1.354 / 352 / 346） | `/sandbox-toggle` 仅有沙箱开关 | 部分 → 未做 |
+| 20 | 沙箱 | `sandbox.filesystem.ask` / `allowLocalPorts` / `allowNewRepositories`（CC 2.1.354 / 352 / 346） | `/sandbox-toggle` 仅有沙箱开关 | 部分 → **本次补齐**（三键契约打通并在消费点门控：ask 路径取消自动免确认转确认提示、allowNewRepositories 未开时阻断 git init/clone、allowLocalPorts 透传并显式告警） |
 | 21 | 差异 | `/diff` 多仓 tabs（CC 2.1.352）；Codex `/diff` 覆盖整个 worktree 含 staged+untracked（0.175） | jcc `/diff` 已含 files / cached / 逐轮差异与 untracked | 具备（多仓 tabs 未做） |
 | 22 | 模型参数 | `codex exec --effort` / `--verbosity` / `--reasoning-summary`（0.180） | `/effort` 命令有；CLI 无 `--effort` | 部分 → 未做 |
 | 23 | 目标 | Codex `/goal` 持久模式 + `/persistent`（0.178） | `/goal` + `/proactive` | 具备 |
@@ -221,6 +221,15 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - `ModelCommand`（`ShowModelPickerAsync` / `HandlePickerKeyAsync` / `ModelPickerState.Keyword` / `GetPickerRenderLineCount` 增加 extraLines 参数）：搜索开启时每轮读完整 `ConsoleKeyInfo`（旧实现只取 `.Key`，收不到键入字符），可见列表 = `Filter(models, Keyword)`，光标回退行数同步加上搜索行与无匹配提示行；总开关关或模型数 ≤ 阈值时 `searchOn=false`，行为与旧版一致。
 - 开关族：总开关 `PickerSearch`（`JCC_PICKER_SEARCH`，默认关闭）+ 提示子开关 `PickerSearchHint`（`JCC_PICKER_SEARCH_HINT`，默认启用，parent PickerSearch；关时只显示搜索行与过滤结果，不显示匹配计数与无匹配提示）。开关属性名 `PickerSearchEnabled` / `PickerSearchHintEnabled` 避开 `Model*` 词元（`Verify-PrimitiveCatalog.py` 把带 model 的原始类型声明计入「模型/供应商」基线）。
 
+### 3.19 沙箱细粒度配置（Claude Code 2.1.346 / 2.1.352 / 2.1.354）
+
+- 三个键的契约与映射：`SandboxFilesystemSettings.Ask` → `SandboxFilesystemConfig.Ask`（`sandbox.filesystem.ask`，路径清单）；`SandboxNetworkSettings.AllowLocalPorts`（`List<int>`）→ `SandboxNetworkConfig.AllowLocalPorts`（`List<PortNumber>`，逐项 `PortNumber.From` 校验，越界 fail-fast 不静默丢弃）；`SandboxSettings.AllowNewRepositories` → `SandboxConfig.AllowNewRepositories`（默认 false）。`SettingsMapper`（`ApplySandboxSettings` / `MapSandboxNetwork` / `MapSandboxFilesystem`）负责映射——数据始终进契约不丢失，行为由消费点的开关决定。
+- `SandboxAskGate`（`modules/abstractions/abstractions_configuration/workflow/SandboxAskGate.cs` 纯函数）：`FindMatch(input, entries)` / `Matches` 按「有边界出现」匹配命令文本——条目前后须是空白、引号、`=`、重定向、分隔符等边界，右侧额外接受 `/`、`\`（进入子路径）；`secrets` 不误命中 `secrets.bak` 与 `foo/secrets/a`；`~/` 同时匹配原始写法与展开后的 HOME 路径；Windows 下忽略大小写。消费点：`SandboxAutoAllowMiddleware.TryApprove` 在 `SandboxGate` 判定进沙箱后，若总开关 + 询问确认子开关均开且命令命中 ask 清单 → 不自动免确认、返回 false 走后续正常权限确认提示（「被提示允许前沙箱内命令不能访问」的 jcc 落点，`Diag` 记 `sandbox.filesystem.ask hit entry=<条目>`）。
+- `SandboxRepoGate`（`.../workflow/SandboxRepoGate.cs` 纯函数）：`IsRepositoryCreation(input)` 按复合命令分段 + 剥离前导环境变量后，判断 git 调用子命令是否为 `init` / `clone`（跳过 `-C` / `-c` / `--git-dir` 等带值全局选项与 `-` 选项；可执行名支持全路径与 `git.exe`）。消费点：`ShellSandboxPolicy.Resolve` 的 `CheckFinePolicy`——总开关开启且 `sandbox.AllowNewRepositories=false` 时，命中返回 `BlockedReason`（`sandbox.allowNewRepositories=false：沙箱内命令不能创建或克隆 git 仓库…`），由 `ShellExecutionMiddleware` / `ShellBackgroundMiddleware` 的既有阻断路径转工具错误；`allowNewRepositories=true` 或普通命令放行；总开关关闭时保持旧行为不拦截。
+- `sandbox.network.allowLocalPorts`：`ShellSandboxPolicy.BuildWrapRequest` 仅总开关开启时把端口清单写入 `SandboxWrapRequest.AllowLocalPorts`；`BwrapCommandBuilder` 不支持按端口放行，`CollectNetworkAndFeatureWarnings` 显式告警 `bwrap 不支持按端口放行 network.allowLocalPorts：已忽略（网络仍被阻断）`（`--unshare-all` 仍 fail-closed 断网）。
+- `/sandbox-toggle` 无参数设置面板（`ShowSettingsMenu`）在总开关开启时追加 `allowNewRepositories=…`、`filesystem.ask: …`、`network.allowLocalPorts: …` 三行（空清单显示 `（无）`），关闭时不显示。
+- 开关族：总开关 `SandboxFineConfig`（`JCC_SANDBOX_FINE_CONFIG`，默认关闭）+ 询问确认子开关 `SandboxAskConfirm`（`JCC_SANDBOX_ASK_CONFIRM`，默认启用，parent SandboxFineConfig）。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -268,6 +277,9 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | /model 选择器搜索框 | `ModelPickerSearch`（ShouldShow / Filter / TryEdit / ClampSelection）+ `ModelPickerSearchView` + `ModelPicker.Render` 可选 search 参数 + `ModelCommand` 交互循环读 ConsoleKeyInfo 并按关键字过滤 | `ModelPickerSearchTest` 19 例通过；探针 psearch 三态 | 已完成 |
 | 选择器搜索框开关 | `flags.yaml` +2（159 开关）+ `params-composition.yaml` +1（1222 参数，`PickerSearch.Threshold`=25）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（248 项）、原始类型基线 模型/供应商 722→721、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 
+| 沙箱细粒度配置 | `SandboxConfig` / `SandboxFilesystemSettings` / `SandboxNetworkSettings` / `SandboxSettings` 三键 + `SettingsMapper` 映射 + `SandboxAskGate` / `SandboxRepoGate` 纯函数 + `SandboxAutoAllowMiddleware` / `ShellSandboxPolicy` / `BwrapCommandBuilder` / `SandboxWrapRequest` 消费点 + `/sandbox-toggle` 面板三行 | `SandboxFineConfigTests` 25 例、`BwrapCommandBuilderTest` + `SandboxAutoAllowMiddlewareTest` 29 例、`ShellSandboxPolicyTest` 21 例、`SandboxToggleCommandTest` 35 例通过；探针 sfine 三态 | 已完成 |
+| 沙箱细粒度开关 | `flags.yaml` +2（161 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（250 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
+
 ## 5. 四列验收表
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
@@ -291,6 +303,8 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `WorkflowResumeBrief` + `IWorkflowTaskExecutor.LoadCheckpointAsync` + `/workflows resume` + `WorkflowResume` / `WorkflowResumeReport` 开关 | `WorkflowsCommand.ExecuteAsync`（resume 分支）→ `ResumeWorkflowAsync` → `ResumeFromCheckpointAsync` → `ExecuteWorkflowPluginAsync`（既有执行器按快照续跑） | 是 | 是（`featauditprobe` wfresume 三态：全关 `resume=(off)`；总开·报告子关 `restorable=1/3 next=step-2 allDone=False report=False`；全开 `restorable=1/3 next=step-2 allDone=False report=True`；`WorkflowsCommandTest` 25 例通过，含 10 例 resume 分支） |
 | `SummarizeHistoryUpToHandler` + `IChatContextManager.GetDialogueMessagesAsync` + `IChatService.SummarizeHistoryUpToAsync` + `RewindSummarizePlan` + `RewindSummarize` / `RewindSummarizeReport` 开关 | `RewindCommand.ExecuteAsync`（summarize 分支）→ 截断重放前缀 → `SummarizeHistoryUpToHandler` 落窗 → 回执 | 是 | 是（`featauditprobe` rewsum 三态：全关 `summarize=(off)`；总开·回执子关 `kept=2 summaryHead=[对话摘要（到此为止）] summaryMeta=True tail=用户消息2,助手回复2 receipt=已概括到此`；全开同解析且 `receipt=已概括到此：前 2 条消息压成 1 条摘要，保留 2 条消息（当前共 3 条）`；`RewindCommandTest` 15 例 + `SummarizeHistoryUpToHandlerTests` 5 例 + `ChatContextManagerDialogueTests` 3 例通过） |
 | `ModelPickerSearch` + `ModelPicker.Render` search 视图 + `PickerSearch` / `PickerSearchHint` 开关 + `PickerSearch.Threshold` 参数 | `ModelCommand.ShowModelPickerAsync` / `HandlePickerKeyAsync`（/model 交互选择器） | 是 | 是（`featauditprobe` psearch 三态：全关 `master=False hint=False threshold25=False threshold26=False search=(off)`；总开·提示子关 `master=True hint=False threshold25=False threshold26=True hits=1 searchLine=True counter=False editHint=True noMatchHint=False`；全开同前且 `counter=True noMatchHint=True`；`ModelPickerSearchTest` 19 例 + `ModelCommandTest` 26 例通过） |
+
+| `SandboxAskGate` / `SandboxRepoGate` + `SettingsMapper` / `SandboxWrapRequest` / `BwrapCommandBuilder` 告警 + `SandboxAutoAllowMiddleware.TryApprove` / `ShellSandboxPolicy.CheckFinePolicy` + `/sandbox-toggle` 设置面板 + `SandboxFineConfig` / `SandboxAskConfirm` 开关 | `SettingsMapper.ApplySandboxSettings`、`SandboxAutoAllowMiddleware`、`ShellSandboxPolicy.Resolve`、`SandboxToggleCommand.ExecuteAsync` | 是 | 是（`featauditprobe` sfine 三态：全关 `master=False confirm=False askHit=/etc/keys askMiss=null askArmed=False repoHit=True repoBlocked=False repoBlockedWhenAllowed=False ports=(off)`；总开·确认子关 `master=True confirm=False askArmed=False repoBlocked=True repoBlockedWhenAllowed=False ports=3000,8080`；全开 `master=True confirm=True askArmed=True` 其余同；单测 110 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -659,6 +673,30 @@ flags[psearch]: master=True hint=True
 
 `pwsh -NoProfile -File non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 通过：242 个项目，用时 02:08.41（日志 `.xxx\logs\build\20270101-070501-full.log`）。
 
+### 6.22 沙箱细粒度配置验证（2027-01-01）
+
+探针（`.xxx/feataudit/probe-sfine.txt`）三态输出：
+
+```text
+[全关]
+flags[sfine]: master=False confirm=False
+[sfine] askHit=/etc/keys askMiss=null askArmed=False repoHit=True repoBlocked=False repoBlockedWhenAllowed=False ports=(off)
+[总开·确认子关]
+flags[sfine]: master=True confirm=False
+[sfine] askHit=/etc/keys askMiss=null askArmed=False repoHit=True repoBlocked=True repoBlockedWhenAllowed=False ports=3000,8080
+[全开]
+flags[sfine]: master=True confirm=True
+[sfine] askHit=/etc/keys askMiss=null askArmed=True repoHit=True repoBlocked=True repoBlockedWhenAllowed=False ports=3000,8080
+```
+
+- 单测：
+  - `dotnet test modules\guard\guard_config_tests\Guard.Config.Tests.csproj -c Release --filter "FullyQualifiedName~SandboxFineConfigTests"` → 通过 25，失败 0（JSON 反序列化 + 映射三键、缺省值、越界端口 fail-fast、SandboxAskGate 命中 / 不误命中 / 空值、`~/` 展开、SandboxRepoGate git init / clone 与干扰项真值表）。
+  - `... Guard.Security.Tests.csproj --filter "FullyQualifiedName~BwrapCommandBuilderTest|FullyQualifiedName~SandboxAutoAllowMiddlewareTest"` → 通过 29，失败 0（allowLocalPorts 显式告警且仍 `--unshare-all`；细粒度开关四态：总关 / 子关仍免确认、双开命中 ask 转后续、未命中仍免确认）。
+  - `... Hands.Shell.Tests.csproj --filter "FullyQualifiedName~ShellSandboxPolicyTest"` → 通过 21，失败 0（总关 git clone 不拦截；总开默认阻断 git init 且不调包装器；允许新建仓库放行；普通命令放行；allowLocalPorts 仅总开进包装请求）。
+  - `... Composition.Tests.csproj --filter "FullyQualifiedName~SandboxToggleCommandTest"` → 通过 35，失败 0（设置面板总关隐藏三行 / 总开显示 / 空清单显示 `（无）`）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 161 开关（多级 140 / 单级存量基线 21）/ 6 阈值 / 1222 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 250 项（用户 204 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12794 处）对账通过；`Verify-ConstClassification.py` 400 项在册；`Verify-StyleGate.py` 总计 0；`Verify-SlashCommandPolicies.py` 99 命令 / 108 参数；`Gen-UserReferenceDocs.py` → 99 命令 / 35 CLI 参数 / 250 环境变量；`Sync-OrgReferenceDocs.py` OK。
+- 构建：`dotnet build modules/apps/cli/JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误（00:00:10.65）；`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 通过：242 个项目，用时 02:41.48（日志 `.xxx\logs\build\20270101-071642-full.log`）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -673,6 +711,9 @@ flags[psearch]: master=True hint=True
 - `GetDialogueMessagesAsync` 索引按对话日志顺序（含 `AddSystemMessageAsync` 追加的系统角色对话消息），与 `RewindToMessageIndexAsync` 的 `TruncateTo` 同口径。
 - `/model` 搜索框的真实终端按键回放（伪终端键入字符 / Backspace / 方向键 / 回车）未跑：`HandlePickerKeyAsync` 为私有交互循环，探针与单测直接驱动 `ModelPickerSearch`（阈值、过滤、按键编辑、夹取）与 `ModelPicker.Render`（搜索行 / 匹配计数 / 无匹配提示 / 旧渲染）；键盘读取改为完整 `ConsoleKeyInfo` 由编译与代码路径核对，未在伪终端实测按键回显与光标回退行数。
 - 阈值参数 `PickerSearch.Threshold` 的默认值 25 参与 `ShouldShow` 边界单测，未单独起进程用 `JCC_PARAM_PICKER_SEARCH_THRESHOLD` 覆盖验证运行期改阈值生效（参数目录门禁已确认消费点在册：`FeatureFlagCatalog.GetInt("PickerSearch.Threshold")`）。
+- `sandbox.filesystem.ask` 的 jcc 落点是权限确认门控（命中即取消 `autoAllowBashIfSandboxed` 的自动免确认、交后续确认提示），未实现 bwrap 内按路径拦截的运行时提示框：用户在提示中拒绝即命令不执行；若用户同意确认，命令按原沙箱配置执行，沙箱内对 ask 路径的读写在 bwrap 层未额外掩码（`allowWrite` / `allowRead` 语义保持不变）。未在真实终端跑确认对话框整链。
+- `sandbox.network.allowLocalPorts` 在 bwrap provider 下只透传 + 显式告警，未提供端口级放行（bwrap 无按端口过滤能力，`--unshare-all` 仍断网）。
+- `sandbox.allowNewRepositories` 仅识别 `git init` / `git clone`（含 `-C` / `-c` 等全局选项跳过），未覆盖 `git submodule add`、`gh repo clone` 等间接建仓命令；`CheckFinePolicy` 在 `ShellSandboxPolicy.Resolve` 的进沙箱分支之后、会话沙箱分支之前判定，已进入会话沙箱时同样阻断。
 - §2 中标注「未做 / 未核对」的条目本轮未改代码，留待后续排期。
 
 <!-- 🤖 Auto Decision: REVIEW.md 注入点选在 BuildPromptForContext 统一出口（旧单发 + 审核工作流种子提示共用） / 原因: 两条提示词路径都要吃到规则，否则开关只对其中一条生效 / 替代方案: 只改 BuildPrompt（工作流开启时无效） / 验证: ReviewCommandTest 开/关/子开关 3 例通过 -->
@@ -736,3 +777,6 @@ flags[psearch]: master=True hint=True
 <!-- 🤖 Auto Decision: 开关属性命名 PickerSearchEnabled / PickerSearchHintEnabled 不带 Model 前缀，并把 GetPickerRenderLineCount 参数 modelCount 改名为 visibleTotal / 原因: Verify-PrimitiveCatalog 词表按名字把 model* 计入「模型/供应商」，新增声明会顶破原始类型基线；改名使该类别 722→721，已用 --write-baseline 同步诚实基线 / 替代方案: 保留旧名并把新增属性叫 ModelPickerSearchEnabled（计数上涨门禁失败） / 验证: Verify-PrimitiveCatalog.py 21 类（12794 处）对账通过 -->
 <!-- 🤖 Auto Decision: 交互循环改为消费完整 ConsoleKeyInfo 并用 ModelPickerSearch.TryEdit 追加 / 退格，过滤后选中项每轮 ClampSelection 且空结果 Enter 不动作；光标回退行数加 extraLines（搜索行 + 无匹配提示行） / 原因: 旧实现只取 key.Key 拿不到键入字符；过滤缩短或清空列表时旧索引越界会让 Render 越界或 Enter 误切；不回补行数会残留旧帧 / 替代方案: 过滤后重置选中为 0 并另用 Console.ReadLine 输入关键字（破坏单键交互与方向键体验） / 验证: ModelPickerSearchTest 渲染与夹取用例 + Composition.Tests 45 例通过 -->
 <!-- 🤖 Auto Decision: GetDialogueMessagesAsync 在 actor 内拷贝 ToMessages 结果返回快照，不直接返回存储内部 List 引用 / 原因: SessionStore.ToMessages 零分配返回内部 List，TruncateTo / Append 会原地改写它；概括到此先截断再取尾段，拿活视图会拿到空尾段（单测 Execute_NullSummary… 首轮即因此失败） / 替代方案: 调用方各自 ToList（漏一处即丢历史） / 验证: ChatContextManagerDialogueTests.GetDialogueMessagesAsync_ReturnsSnapshot_UnaffectedByLaterRewind + 处理器 5 例 -->
+<!-- 🤖 Auto Decision: sandbox.filesystem.ask 落点为 SandboxAutoAllowMiddleware 取消自动免确认转正常权限确认（纯函数 SandboxAskGate 有边界匹配），不新增 bwrap 按路径拦截 / 原因: jcc 逐命令 bwrap 无运行时路径拦截代理，权限确认是既有且真实的「提示允许」机制；开关族 SandboxFineConfig + SandboxAskConfirm 二值可控 / 替代方案: 在 bwrap 侧把 ask 路径加 deny 掩码（用户同意后仍被拒，语义矛盾）；只做契约不做行为 / 验证: SandboxFineConfigTests 25 例 + SandboxAutoAllowMiddlewareTest 四态 + 探针 sfine 三态 -->
+<!-- 🤖 Auto Decision: allowNewRepositories 由 ShellSandboxPolicy.CheckFinePolicy 在进沙箱前阻断 git init/clone（纯函数 SandboxRepoGate），allowLocalPorts 只透传并由 BwrapCommandBuilder 显式告警 / 原因: 默认 false 时不得创建仓库，阻断在策略决议层可经既有 BlockedResult 转工具错误；bwrap 无端口级放行能力，按既有「不支持项显式告警 + fail-closed」约定 / 替代方案: 在 bwrap 参数里放行 localhost（做不到）；把 allowNewRepositories 当无操作（漏掉默认禁止语义） / 验证: SandboxFineConfigTests Theory + ShellSandboxPolicyTest 6 例 + BwrapCommandBuilderTest + 探针 sfine 三态 -->
+<!-- 🤖 Auto Decision: 新键全量映射进 SandboxConfig / SandboxWrapRequest 契约，运行时行为统一在消费点读 JccFeatureFlags.SandboxFineConfigEnabled 门控 / 原因: 配置数据不静默丢失（与 SandboxConfig 既有契约约定一致），关闭总开关时旧行为逐字不变 / 替代方案: 在 SettingsMapper 里按开关丢弃新键（重新序列化会丢配置）；在 DTO 上加开关（解析层不该读环境） / 验证: SandboxFineConfigTests + 探针三态全关时 ports=(off) repoBlocked=False -->

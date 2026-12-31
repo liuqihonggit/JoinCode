@@ -56,6 +56,12 @@ internal static class ShellSandboxPolicy {
             return new ShellSandboxDecision(true, command, null);
         }
 
+        var fineBlocked = CheckFinePolicy(command, sandbox);
+        if (fineBlocked is not null) {
+            Diag.WriteLine($"[SANDBOX] blocked by fine policy: {fineBlocked}");
+            return new ShellSandboxDecision(false, command, null, fineBlocked);
+        }
+
         // 已手动进入会话沙箱 → 沿用会话级隔离，不再重复包装。
         if (sandboxManager?.IsInSandbox == true) {
             return new ShellSandboxDecision(false, command, null);
@@ -114,6 +120,17 @@ internal static class ShellSandboxPolicy {
             .Build();
     }
 
+    /// <summary>
+    /// 细粒度配置门控（sandbox.allowNewRepositories）— 仅当沙箱细粒度配置总开关开启且未允许新建仓库时，
+    /// 阻断会创建或克隆 git 仓库的命令（git init / git clone）；开关关闭时保持旧行为不拦截。
+    /// </summary>
+    private static string? CheckFinePolicy(CommandLine command, SandboxConfig sandbox) {
+        if (!JccFeatureFlags.SandboxFineConfigEnabled) return null;
+        if (sandbox.AllowNewRepositories) return null;
+        if (!SandboxRepoGate.IsRepositoryCreation(command.Value)) return null;
+        return "sandbox.allowNewRepositories=false：沙箱内命令不能创建或克隆 git 仓库（在 settings.json 的 current.sandbox 开启 allowNewRepositories，或对本次命令使用 dangerously_disable_sandbox）";
+    }
+
     /// <summary>把 settings 的 filesystem/network 清单翻译为 provider 包装请求。</summary>
     private static SandboxWrapRequest BuildWrapRequest(CommandLine command, SandboxConfig sandbox, string? workingDirectory) {
         var cwd = string.IsNullOrWhiteSpace(workingDirectory)
@@ -133,6 +150,7 @@ internal static class ShellSandboxPolicy {
             RestrictNetwork = true,
             AllowedDomains = [.. network.AllowedDomains],
             AllowLocalBinding = network.AllowLocalBinding,
+            AllowLocalPorts = JccFeatureFlags.SandboxFineConfigEnabled ? [.. network.AllowLocalPorts] : [],
             AllowUnixSockets = [.. network.AllowUnixSockets],
             AllowAllUnixSockets = network.AllowAllUnixSockets,
             HttpProxyPort = network.HttpProxyPort,

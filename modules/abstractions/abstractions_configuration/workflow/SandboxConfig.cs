@@ -42,6 +42,9 @@ public sealed record SandboxConfig {
     /// <summary>允许更弱的网络隔离（基准 sandbox.enableWeakerNetworkIsolation，仅 macOS 语义）。</summary>
     public bool EnableWeakerNetworkIsolation { get; init; }
 
+    /// <summary>允许沙箱内命令在项目内克隆或创建 git 仓库（基准 sandbox.allowNewRepositories，Claude Code 2.1.346）。</summary>
+    public bool AllowNewRepositories { get; init; }
+
     /// <summary>自定义 ripgrep 配置（基准 sandbox.ripgrep；bwrap 包装暂不消费，仅保持契约不丢失）。</summary>
     public SandboxRipgrepConfig? Ripgrep { get; init; }
 }
@@ -96,6 +99,9 @@ public sealed record SandboxNetworkConfig {
     /// <summary>允许本地端口绑定。</summary>
     public bool AllowLocalBinding { get; init; }
 
+    /// <summary>允许沙箱内命令连接的 localhost 端口清单（基准 sandbox.network.allowLocalPorts，Claude Code 2.1.352）。</summary>
+    public List<PortNumber> AllowLocalPorts { get; init; } = [];
+
     /// <summary>HTTP 代理端口。</summary>
     public PortNumber? HttpProxyPort { get; init; }
 
@@ -116,6 +122,12 @@ public sealed record SandboxFilesystemConfig {
 
     /// <summary>在 denyRead 区域内重新允许读取的路径（优先于 DenyRead）。</summary>
     public List<string> AllowRead { get; init; } = [];
+
+    /// <summary>
+    /// 需要逐次确认的路径清单（基准 sandbox.filesystem.ask，Claude Code 2.1.354）——
+    /// 沙箱内命令引用其中任一未授权路径时取消自动免确认、转用户确认提示；被提示允许前沙箱内命令不能访问。
+    /// </summary>
+    public List<string> Ask { get; init; } = [];
 
     /// <summary>仅使用受管设置里的允许读取路径。</summary>
     public bool AllowManagedReadPathsOnly { get; init; }

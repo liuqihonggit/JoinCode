@@ -492,6 +492,12 @@ public static class JccFeatureFlags {
     /// <summary>模型选择器搜索框-提示子开关（挂在 PickerSearch 下；开启时显示匹配计数与无匹配提示，关闭时只显示搜索行与过滤结果）。</summary>
     public static bool PickerSearchHintEnabled => IsEnabled(JccFeatureFlag.PickerSearchHint);
 
+    /// <summary>沙箱细粒度配置总开关（默认关闭；开启后消费 sandbox.filesystem.ask / sandbox.network.allowLocalPorts / sandbox.allowNewRepositories）。</summary>
+    public static bool SandboxFineConfigEnabled => IsEnabled(JccFeatureFlag.SandboxFineConfig);
+
+    /// <summary>沙箱细粒度配置-询问确认子开关（挂在 SandboxFineConfig 下；开启时引用 filesystem.ask 路径的沙箱内命令转用户确认提示）。</summary>
+    public static bool SandboxAskConfirmEnabled => IsEnabled(JccFeatureFlag.SandboxAskConfirm);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

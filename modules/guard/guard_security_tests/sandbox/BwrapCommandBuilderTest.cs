@@ -15,6 +15,7 @@ public class BwrapCommandBuilderTest {
         bool restrictNetwork = true,
         List<string>? allowedDomains = null,
         bool allowLocalBinding = false,
+        List<PortNumber>? allowLocalPorts = null,
         List<string>? allowUnixSockets = null,
         bool allowAllUnixSockets = false,
         PortNumber? httpProxyPort = null,
@@ -33,6 +34,7 @@ public class BwrapCommandBuilderTest {
             RestrictNetwork = restrictNetwork,
             AllowedDomains = allowedDomains ?? [],
             AllowLocalBinding = allowLocalBinding,
+            AllowLocalPorts = allowLocalPorts ?? [],
             AllowUnixSockets = allowUnixSockets ?? [],
             AllowAllUnixSockets = allowAllUnixSockets,
             HttpProxyPort = httpProxyPort,
@@ -136,12 +138,15 @@ public class BwrapCommandBuilderTest {
     public void Given_bwrap不支持的网络安全选项_When_Build_Then_全部显式告警() {
         var wrapped = Build(Request(
             allowLocalBinding: true,
+            allowLocalPorts: [PortNumber.From(3000)],
             allowUnixSockets: ["/tmp/agent.sock"],
             allowAllUnixSockets: true,
             httpProxyPort: PortNumber.From(8080),
             socksProxyPort: PortNumber.From(1080)));
 
         wrapped.Warning.Should().Contain("allowLocalBinding");
+        wrapped.Warning.Should().Contain("allowLocalPorts");
+        wrapped.Command.Should().Contain("'--unshare-all'", "bwrap 不支持按端口放行，网络仍 fail-closed 阻断");
         wrapped.Warning.Should().Contain("allowUnixSockets");
         wrapped.Warning.Should().Contain("allowAllUnixSockets");
         wrapped.Warning.Should().Contain("httpProxyPort/socksProxyPort");

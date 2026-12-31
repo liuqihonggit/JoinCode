@@ -53,6 +53,7 @@ internal static class BwrapCommandBuilder {
         if (request.AllowedDomains.Count > 0)
             warnings.Add("bwrap 不支持域名级过滤：allowedDomains 已 fail-closed（网络仍被阻断）");
         if (request.AllowLocalBinding) warnings.Add("bwrap 不支持 network.allowLocalBinding：已忽略");
+        if (request.AllowLocalPorts.Count > 0) warnings.Add("bwrap 不支持按端口放行 network.allowLocalPorts：已忽略（网络仍被阻断）");
         if (request.AllowUnixSockets.Count > 0) warnings.Add("bwrap 不支持 network.allowUnixSockets：已忽略");
         if (request.AllowAllUnixSockets) warnings.Add("bwrap 不支持 network.allowAllUnixSockets：已忽略");
         if (request.HttpProxyPort is not null || request.SocksProxyPort is not null)

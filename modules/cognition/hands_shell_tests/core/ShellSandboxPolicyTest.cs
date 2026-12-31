@@ -156,6 +156,110 @@ public class ShellSandboxPolicyTest {
         captured.RestrictNetwork.Should().BeTrue();
     }
 
+    private static string? SetFineMaster(string? value) {
+        var previous = Environment.GetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG");
+        Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", value);
+        return previous;
+    }
+
+    [Fact]
+    public async Task Given_细粒度总开关关闭_When_git_clone_Then_不拦截并照常包装() {
+        var previous = SetFineMaster("0");
+        try {
+            await using var manager = new FakeSandboxManager();
+            var decision = ShellSandboxPolicy.Resolve(CommandLine.From("git clone https://example.com/r.git"), false, Config(enabled: true), manager, "/tmp/work", platform: "linux");
+
+            decision.BlockedReason.Should().BeNull("总开关关闭时 allowNewRepositories 不生效");
+            manager.WrapCallCount.Should().Be(1);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", previous);
+        }
+    }
+
+    [Fact]
+    public async Task Given_总开且未允许新建仓库_When_git_init或clone_Then_阻断且不调用包装器() {
+        var previous = SetFineMaster("1");
+        try {
+            await using var manager = new FakeSandboxManager();
+            var decision = ShellSandboxPolicy.Resolve(CommandLine.From("git init"), false, Config(enabled: true), manager, "/tmp/work", platform: "linux");
+
+            decision.BlockedReason.Should().Contain("allowNewRepositories=false");
+            decision.DisableSandbox.Should().BeFalse("阻断决议不得被当作绕过沙箱放行");
+            manager.WrapCallCount.Should().Be(0);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", previous);
+        }
+    }
+
+    [Fact]
+    public async Task Given_总开且允许新建仓库_When_git_init_Then_放行并包装() {
+        var previous = SetFineMaster("1");
+        try {
+            await using var manager = new FakeSandboxManager();
+            var config = Config(enabled: true) with { Sandbox = Config(enabled: true).Sandbox with { AllowNewRepositories = true } };
+            var decision = ShellSandboxPolicy.Resolve(CommandLine.From("git init"), false, config, manager, "/tmp/work", platform: "linux");
+
+            decision.BlockedReason.Should().BeNull();
+            manager.WrapCallCount.Should().Be(1);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", previous);
+        }
+    }
+
+    [Fact]
+    public async Task Given_总开且未允许新建仓库_When_普通命令_Then_不拦截() {
+        var previous = SetFineMaster("1");
+        try {
+            await using var manager = new FakeSandboxManager();
+            var decision = ShellSandboxPolicy.Resolve(CommandLine.From("git status"), false, Config(enabled: true), manager, "/tmp/work", platform: "linux");
+
+            decision.BlockedReason.Should().BeNull();
+            manager.WrapCallCount.Should().Be(1);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", previous);
+        }
+    }
+
+    [Fact]
+    public async Task Given_总开且配置allowLocalPorts_When_Resolve_Then_端口清单进入包装请求() {
+        var previous = SetFineMaster("1");
+        try {
+            await using var manager = new FakeSandboxManager();
+            var config = new WorkflowConfig {
+                Sandbox = new SandboxConfig {
+                    Enabled = true,
+                    Network = new SandboxNetworkConfig { AllowLocalPorts = [PortNumber.From(3000), PortNumber.From(8080)] },
+                },
+            };
+
+            _ = ShellSandboxPolicy.Resolve(CommandLine.From("ls"), false, config, manager, "/tmp/work", platform: "linux");
+
+            manager.LastRequest!.AllowLocalPorts.Select(p => p.Value).Should().Equal(3000, 8080);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", previous);
+        }
+    }
+
+    [Fact]
+    public async Task Given_总开关关闭且配置allowLocalPorts_When_Resolve_Then_不进包装请求() {
+        var previous = SetFineMaster("0");
+        try {
+            await using var manager = new FakeSandboxManager();
+            var config = new WorkflowConfig {
+                Sandbox = new SandboxConfig {
+                    Enabled = true,
+                    Network = new SandboxNetworkConfig { AllowLocalPorts = [PortNumber.From(3000)] },
+                },
+            };
+
+            _ = ShellSandboxPolicy.Resolve(CommandLine.From("ls"), false, config, manager, "/tmp/work", platform: "linux");
+
+            manager.LastRequest!.AllowLocalPorts.Should().BeEmpty("总开关关闭时细粒度键不消费");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", previous);
+        }
+    }
+
     /// <summary>测试替身 — 只实现策略消费的成员，其余保持安全默认。</summary>
     private sealed class FakeSandboxManager : ISandboxManager {
         public SandboxType[] AvailableTypes { get; init; } = [SandboxType.Bubblewrap];

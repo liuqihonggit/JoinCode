@@ -79,9 +79,19 @@ public sealed partial class SandboxAutoAllowMiddleware : ServiceEntity, IPermiss
 
         if (!decision.UseSandbox) {
             Diag.WriteLine($"[SANDBOX] auto-allow skipped: {decision.Describe()} cmd={command}");
+            return false;
         }
 
-        return decision.UseSandbox;
+        // sandbox.filesystem.ask（CC 2.1.354）：命令引用 ask 路径时取消自动免确认，交给后续正常权限确认提示。
+        if (JccFeatureFlags.SandboxFineConfigEnabled && JccFeatureFlags.SandboxAskConfirmEnabled) {
+            var askHit = SandboxAskGate.FindMatch(command, _sandbox.Filesystem.Ask);
+            if (askHit is not null) {
+                Diag.WriteLine($"[SANDBOX] auto-allow skipped: sandbox.filesystem.ask hit entry={askHit} cmd={command}");
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>是否为受沙箱门控的 Shell 工具（Bash / PowerShell）。</summary>

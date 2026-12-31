@@ -25,6 +25,9 @@ public sealed class PluginYamlConfig {
 
     /// <summary>方法列表 — 每个方法对应一个 handler</summary>
     public List<PluginMethodConfig> Methods { get; set; } = [];
+
+    /// <summary>可选依赖（plugin.yaml 的 optional-dependencies）— 随本插件一起安装，也可单独禁用/卸载（对齐 Claude Code optionalDependencies）</summary>
+    public List<string> OptionalDependencies { get; set; } = [];
 }
 
 /// <summary>

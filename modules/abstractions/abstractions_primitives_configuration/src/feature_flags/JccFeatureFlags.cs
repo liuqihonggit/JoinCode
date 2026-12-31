@@ -399,6 +399,18 @@ public static class JccFeatureFlags {
     /// <summary>插件 git 安装-plugin.yaml 检查子开关（挂在 PluginGitInstall 下；关闭时克隆后不检查 plugin.yaml）。</summary>
     public static bool PluginGitInstallManifestEnabled => IsEnabled(JccFeatureFlag.PluginGitInstallManifest);
 
+    /// <summary>插件清单工具总开关（默认关闭；开启后 /plugin validate、optional-dependencies 检查与 plugins.redirects 生效）。</summary>
+    public static bool PluginManifestToolsEnabled => IsEnabled(JccFeatureFlag.PluginManifestTools);
+
+    /// <summary>插件清单校验子开关（挂在 PluginManifestTools 下；关闭时 /plugin validate 不执行）。</summary>
+    public static bool PluginValidateEnabled => IsEnabled(JccFeatureFlag.PluginValidate);
+
+    /// <summary>插件可选依赖检查子开关（挂在 PluginManifestTools 下；关闭时校验跳过 optional-dependencies）。</summary>
+    public static bool PluginOptionalDepsEnabled => IsEnabled(JccFeatureFlag.PluginOptionalDeps);
+
+    /// <summary>插件重定向子开关（挂在 PluginManifestTools 下；关闭时 plugins.redirects 不生效）。</summary>
+    public static bool PluginRedirectsEnabled => IsEnabled(JccFeatureFlag.PluginRedirects);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

@@ -395,4 +395,16 @@ public enum JccFeatureFlag {
 
     /// <summary>插件 git 安装-plugin.yaml 检查子开关（<c>JCC_PLUGIN_GIT_INSTALL_MANIFEST</c>，默认启用；挂在 PluginGitInstall 下，关闭时克隆后不检查 plugin.yaml）。</summary>
     PluginGitInstallManifest,
+
+    /// <summary>插件清单工具总开关（<c>JCC_PLUGIN_MANIFEST_TOOLS</c>，默认关闭；开启后 /plugin validate、optional-dependencies 检查与 plugins.redirects 生效，对齐 Claude Code 2.1.331~352）。</summary>
+    PluginManifestTools,
+
+    /// <summary>插件清单校验子开关（<c>JCC_PLUGIN_VALIDATE</c>，默认启用；挂在 PluginManifestTools 下，关闭时 /plugin validate 不执行）。</summary>
+    PluginValidate,
+
+    /// <summary>插件可选依赖检查子开关（<c>JCC_PLUGIN_OPTIONAL_DEPS</c>，默认启用；挂在 PluginManifestTools 下，关闭时校验跳过 optional-dependencies）。</summary>
+    PluginOptionalDeps,
+
+    /// <summary>插件重定向子开关（<c>JCC_PLUGIN_REDIRECTS</c>，默认启用；挂在 PluginManifestTools 下，关闭时 plugins.redirects 不生效）。</summary>
+    PluginRedirects,
 }

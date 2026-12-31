@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 6 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源）。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 7 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -28,7 +28,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 3 | 代码审查 | `/eval-builder`（beta，CC 2.1.347） | 无 | 缺失 → **本次补齐** |
 | 4 | 任务总览 | `/tasks` 纳入定时任务、`/loop` 唤醒、goal 与 forks，可按 x 停止（CC 2.1.329） | `/tasks` 原仅 Shell + Agent | 缺失 → **本次补齐**（goal/cron/fork 行 + `/tasks kill`） |
 | 5 | 插件 | `/plugin install <git 地址｜owner/repo｜URL>`（CC 2.1.337） | `/plugin install` 仅 `<exe-path>` | 缺失 → **本次补齐** |
-| 6 | 插件 | `plugin validate` / `optionalDependencies` / `pluginRedirects`（CC 2.1.331~337） | 无对应 | 缺失 → 未做 |
+| 6 | 插件 | `plugin validate` / `optionalDependencies` / `pluginRedirects`（CC 2.1.331~337） | 无对应 | 缺失 → **本次补齐** |
 | 7 | MCP | `claude mcp add --web` 远程 MCP 连接器（CC 2.1.335） | `/mcp` 有 add/list/enable/... ，未见 `--web` 入口 | 缺失 → 未做 |
 | 8 | MCP | 长时 MCP 任务（CC 2.1.347；Codex 0.180 同类） | 无 | 缺失 → 未做 |
 | 9 | MCP | MCP 服务器技能 `server:skill`（CC 2.1.332） | `/skills` 仅本地技能目录 | 缺失 → 未做 |
@@ -114,6 +114,15 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 开关族：总开关 `PluginGitInstall`（`JCC_PLUGIN_GIT_INSTALL`，默认关闭）+ 子开关 `PluginGitInstallClone`（`JCC_PLUGIN_GIT_INSTALL_CLONE`，克隆）/ `PluginGitInstallManifest`（`JCC_PLUGIN_GIT_INSTALL_MANIFEST`，plugin.yaml 检查），均默认启用。
 - 文案：`/plugin install` 用法改为 `/plugin install <exe-path|git地址|owner/repo|URL>` 并给出三类示例；`ChatCommandArg(name)` 描述同步；`help.txt` / `node.yaml` 重生成。
 
+### 3.7 plugin validate / optionalDependencies / pluginRedirects（Claude Code 2.1.331~352）
+
+- `plugin.yaml` 清单新增 `optional-dependencies`：`PluginYamlConfig.OptionalDependencies` + `PluginFileWatcher.ParseYaml` 解析该键（对齐 Claude Code optionalDependencies）。
+- 新增 `PluginManifestValidator`（`modules/composition/slash/hands/tools/PluginManifestValidator.cs`）：`ValidateAsync(fs, pluginHome, siblingNames, checkOptionalDependencies)` 按加载口径校验 —— `name` / `node-id` 缺失为**错误**（与 `PluginFileWatcher` 必填一致）；`assembly-path` 缺失或文件不存在、`entry-type` 缺失、`methods` 缺失 / 项缺 `name` 或 `entry-method`、`optional-dependencies` 指向自身或未安装同级插件为**警告**；`plugin.yaml` 缺失 / 非法 YAML / 顶层非映射为错误。
+- `/plugin validate <name|path>`（`PluginCommand.ValidatePluginAsync`）：总开关或 `PluginValidate` 子开关关时提示未开启；无参报用法；`<name>` 落在 `~/.jcc/plugins/<name>`，带 `/ \ :` 视为路径；逐条打印 `[错误]/[警告]` 并汇总 `结果: N 个问题（E 错误 / W 警告）` 或 `校验通过（0 个问题）`。
+- `plugins.redirects` 重定向（对齐 pluginRedirects）：配置键 `plugins.redirects`（JSON 字符串数组，每项 `旧名=新名`；登记进 `ConfigKeyRegistry`，`/config set` 同步做 JSON 数组校验）；`PluginRedirectMap.ResolveTarget` 不区分大小写查表；`/plugin enable|disable` 命中时打印 `插件 old 已重定向到 new（plugins.redirects）` 并作用到受管副本（保留启用状态）。
+- 开关族：总开关 `PluginManifestTools`（`JCC_PLUGIN_MANIFEST_TOOLS`，默认关闭）+ 子开关 `PluginValidate`（`JCC_PLUGIN_VALIDATE`）、`PluginOptionalDeps`（`JCC_PLUGIN_OPTIONAL_DEPS`）、`PluginRedirects`（`JCC_PLUGIN_REDIRECTS`），均默认启用。
+- 参数与生成物：`/plugin` 的 `action` 枚举新增 `validate`（Usage / ArgumentHint / 支持列表同步）、`help.txt` / `node.yaml` 重生成。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -129,6 +138,10 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | /eval-builder 命令 | `EvalBuilderCommand`：`--limit` 解析、gh 采样已合并 PR、基线注入、流式输出与降级 | `EvalBuilderCommandTest` 15 例 + `HelpFlagCommandTests` 通过 | 已完成 |
 | 插件 git 来源解析 | `PluginInstallSource.TryParseGit`：git@ / URL / ssh / git 协议与 owner/repo 简写归一，本地路径拒绝 | `PluginInstallSourceTests` 19 例通过 | 已完成 |
 | /plugin install git | `PluginCommand.HandleInstallSubCommandAsync` + `InstallPluginFromGitAsync` + `ReportGitInstall`：克隆到 `~/.jcc/plugins/<repo>`、plugin.yaml 检查、已有目录拒绝 | `PluginCommandTest` 38 例通过（含新增 10 例） | 已完成 |
+| 清单校验器 | `PluginManifestValidator.ValidateAsync`：必填错误 / 字段缺失与悬空警告 / optional-dependencies | `PluginManifestValidatorTests` 7 例通过 | 已完成 |
+| /plugin validate | `PluginCommand.ValidatePluginAsync` + `CollectSiblingNames`：开关提示、用法、计数输出 | `PluginCommandManifestTests` 9 例通过 | 已完成 |
+| plugins.redirects | `PluginRedirectMap.ResolveTarget` + `ResolveRedirectAsync`（enable/disable）+ `ConfigKeyRegistry` / `ConfigCommand` 校验 | `PluginRedirectMapTests` 3 例 + `PluginCommandManifestTests` 通过 | 已完成 |
+| optional-dependencies 模型 | `PluginYamlConfig.OptionalDependencies` + `PluginFileWatcher.ParseYaml` 新键 | `PluginManifestValidatorTests` 覆盖悬空与开关 | 已完成 |
 | 开关族与文档 | `flags.yaml` +7（117 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +7（206 项）、`params-abstractions.yaml` +1（`ReviewInstructions.MaxFileBytes`）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
@@ -141,6 +154,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `ReviewStack.ResolveAsync` + `ReviewStackComment` / `ReviewStackChain` / `ReviewCommentPost` 开关 | `ReviewCommand`（`/review --stack --comment`） | 是 | 是（`featauditprobe` stack 三态：关=`layers=(off)`；总开子关=`layers=(off)`；全开=`layers=main>feat-a>feat-b`；`ReviewStackTests` 8 例 + `ReviewCommandTest` 新增 7 例通过） |
 | `ReviewEvalBrief.Build` + `EvalBuilderCommand` + `EvalBuilder` / `EvalBuilderHistory` / `EvalBuilderBaseline` 开关 | `/eval-builder` 命令 | 是 | 是（`featauditprobe` evb 三态：关=`prompt=(off)`；总开子关=`promptLen=629 samples=0 baseline=none`；全开=`promptLen=608 samples=2 baseline=yes`；`EvalBuilderCommandTest` 15 例 + `ReviewEvalBriefTests` 2 例通过） |
 | `PluginInstallSource.TryParseGit` + `PluginCommand` git 安装 + `PluginGitInstall` / `PluginGitInstallClone` / `PluginGitInstallManifest` 开关 | `/plugin install <git地址|owner/repo|URL>` | 是 | 是（`featauditprobe` pgit 三态：关=`source=(off)`；总开子关=`parsed=True cloneTarget=https://github.com/owner/repo repoName=repo clone=False manifest=False`；全开=同解析且 `clone=True manifest=True`；`PluginCommandTest` 38 例 + `PluginInstallSourceTests` 19 例通过） |
+| `PluginManifestValidator` + `PluginRedirectMap` + `/plugin validate` + `PluginManifestTools` / `PluginValidate` / `PluginOptionalDeps` / `PluginRedirects` 开关 | `/plugin validate <name|path>`、`/plugin enable|disable`（plugins.redirects） | 是 | 是（`featauditprobe` pmf 三态：关=全 False 且 `redirectGate=(off)`；总开子关=master True 其余 False 且 `redirectGate=(off)`；全开=`redirectGate=new-plugin`；`PluginManifestValidatorTests` 7 例 + `PluginCommandManifestTests` 9 例 + `PluginRedirectMapTests` 3 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -261,6 +275,26 @@ flags[pgit]: master=True clone=True manifest=True
 - 门禁：`Verify-FeatureFlagCatalog.py` → 128 开关（多级 107 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 217 项；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12823 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py` 通过；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 217 环境变量）。
 - 期间修正：`HandleInstallSubCommandAsync` 的 `rawPath` 与 `ReportGitInstall` 的 `targetDir` 参数名命中「路径」词表（原始类型声明 +2）已改名 `rawTarget` / `installTarget`；`ExecuteAsync` 超 60 行（JCC9504）已把 install 分支抽出方法。
 
+### 6.8 /plugin validate 与 pluginRedirects 验证（原样）
+
+探针 pmf 段按开关状态解析 `plugins.redirects` 条目。三态原样输出（`.xxx/feataudit/probe-pmf.txt`）：
+
+```
+== [1] 全关 ==
+flags[pmf]: master=False validate=False optionalDeps=False redirects=False
+[pmf] parsedRedirect=new-plugin redirectGate=(off)
+== [2] 总开·子开关关 ==
+flags[pmf]: master=True validate=False optionalDeps=False redirects=False
+[pmf] parsedRedirect=new-plugin redirectGate=(off)
+== [3] 全开 ==
+flags[pmf]: master=True validate=True optionalDeps=True redirects=True
+[pmf] parsedRedirect=new-plugin redirectGate=new-plugin
+```
+
+- 单测：`dotnet test ...Composition.Tests.csproj -c Release --filter "FullyQualifiedName~PluginManifestValidatorTests|FullyQualifiedName~PluginCommandManifestTests"` → 通过 16，失败 0；`dotnet test ...Brain.Other.Tests.csproj -c Release --filter "FullyQualifiedName~PluginRedirectMapTests"` → 通过 3，失败 0。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 132 开关（多级 111 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 221 项；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12823 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py` 通过；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 221 环境变量）。
+- 期间修正：`CollectSiblingNames` 的参数名 `pluginsDir` 命中「路径」词表已改 `pluginsHome`；`YamlSequenceNode.Count` 不存在改 `Children.Count`；`JCC_PLUGIN_OPTIONAL_DEPS` 需源码字面量读取，补了子开关关闭的用例。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -278,3 +312,6 @@ flags[pgit]: master=True clone=True manifest=True
 <!-- 🤖 Auto Decision: /eval-builder 用 gh 采样最近已合并 PR + 纯函数拼提示词，评测执行交给模型（不内建跑批框架） / 原因: 对齐 CC 的命令语义（在历史 PR 上对比 REVIEW.md 改动），jcc 的 /review 本就是提示词驱动；内建跑批要另起模型调用与结果解析，收益低风险高 / 替代方案: 代码内循环对每个 PR 调审查模型（开销与失败面大） / 验证: EvalBuilderCommandTest 15 例 + 探针 evb 三态 -->
 
 <!-- 🤖 Auto Decision: git 来源安装做成 clone 到 ~/.jcc/plugins/<repo> 再按 plugin.yaml 报告就绪，不自动执行仓库内脚本 / 原因: jcc 插件约定是 plugin.yaml + 程序集（PluginFileWatcher 自动加载），克隆即完成安装语义；执行仓库代码风险高 / 替代方案: clone 后直接 LoadExternalPluginAsync（要求仓库里恰有 exe，语义不符） / 验证: PluginCommandTest 38 例 + PluginInstallSourceTests 19 例 + 探针 pgit 三态 -->
+
+<!-- 🤖 Auto Decision: pluginRedirects 走配置键 plugins.redirects（JSON 字符串数组 旧名=新名）而非托管设置文件 / 原因: jcc 尚无企业托管设置体系（见 §2 第 32 项），复用既有 plugins.* 三个 JSON 数组键的写法与校验路径最省事且可被 /config 管理 / 替代方案: 新建 managed settings 文件读取（范围外，且无托管下发入口） / 验证: PluginRedirectMapTests 3 例 + PluginCommandManifestTests 重定向 2 例 + 探针 pmf 三态 -->
+<!-- 🤖 Auto Decision: plugin validate 的必填错误只对齐 PluginFileWatcher 实际加载门槛（name / node-id），其余报 warning / 原因: 加载器只对这两个字段短路，误报 error 会让用户以为插件装不上 / 替代方案: 按 plugin.yaml 文档字段全部报 error（与运行时行为不符） / 验证: PluginManifestValidatorTests 7 例 -->

@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **128** / 阈值 **6** / 参数 **1218** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **132** / 阈值 **6** / 参数 **1218** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -157,6 +157,10 @@
 | `PluginGitInstall` | false | `JCC_PLUGIN_GIT_INSTALL` | 插件 git 安装总开关（默认关闭；开启后 /plugin install 支持 git 地址 / owner/repo 简写 / URL 克隆进 ~/.jcc/plugins，对齐 Claude Code 2.1.337） |
 | `PluginGitInstallClone` | true | `JCC_PLUGIN_GIT_INSTALL_CLONE` | 插件 git 安装-克隆子开关（默认启用；挂在 PluginGitInstall 下，关闭时 git 来源按本地路径处理） |
 | `PluginGitInstallManifest` | true | `JCC_PLUGIN_GIT_INSTALL_MANIFEST` | 插件 git 安装-plugin.yaml 检查子开关（默认启用；挂在 PluginGitInstall 下，关闭时克隆后不检查 plugin.yaml 只报克隆完成） |
+| `PluginManifestTools` | false | `JCC_PLUGIN_MANIFEST_TOOLS` | 插件清单工具总开关（默认关闭；开启后 /plugin validate、optional-dependencies 检查与 plugins.redirects 重定向生效，对齐 Claude Code 2.1.331~352） |
+| `PluginValidate` | true | `JCC_PLUGIN_VALIDATE` | 插件清单校验子开关（默认启用；挂在 PluginManifestTools 下，开启后 /plugin validate <name\|path> 校验 plugin.yaml） |
+| `PluginOptionalDeps` | true | `JCC_PLUGIN_OPTIONAL_DEPS` | 插件可选依赖检查子开关（默认启用；挂在 PluginManifestTools 下，开启后校验检查 optional-dependencies 悬空） |
+| `PluginRedirects` | true | `JCC_PLUGIN_REDIRECTS` | 插件重定向子开关（默认启用；挂在 PluginManifestTools 下，开启后 enable/disable 按 plugins.redirects 把旧名映射到受管副本） |
 
 ## 安全阈值（thresholds）
 

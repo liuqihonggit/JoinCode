@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（100 项）
+# flags：布尔安全开关（104 项）
 schema_version: 1
 
 flags:
@@ -973,3 +973,34 @@ flags:
     group: behavior
     parent: PluginGitInstall
     description: "插件 git 安装-plugin.yaml 检查子开关（默认启用；挂在 PluginGitInstall 下，关闭时克隆后不检查 plugin.yaml 只报克隆完成）"
+  - key: PluginManifestTools
+    env: JCC_PLUGIN_MANIFEST_TOOLS
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "插件清单工具总开关（默认关闭；开启后 /plugin validate、optional-dependencies 检查与 plugins.redirects 重定向生效，对齐 Claude Code 2.1.331~352）"
+  - key: PluginValidate
+    env: JCC_PLUGIN_VALIDATE
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: PluginManifestTools
+    description: "插件清单校验子开关（默认启用；挂在 PluginManifestTools 下，开启后 /plugin validate <name|path> 校验 plugin.yaml）"
+  - key: PluginOptionalDeps
+    env: JCC_PLUGIN_OPTIONAL_DEPS
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: PluginManifestTools
+    description: "插件可选依赖检查子开关（默认启用；挂在 PluginManifestTools 下，开启后校验检查 optional-dependencies 悬空）"
+  - key: PluginRedirects
+    env: JCC_PLUGIN_REDIRECTS
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: PluginManifestTools
+    description: "插件重定向子开关（默认启用；挂在 PluginManifestTools 下，开启后 enable/disable 按 plugins.redirects 把旧名映射到受管副本）"

@@ -366,7 +366,7 @@ public sealed class PluginCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知操作: bogus");
-        output.Should().Contain("支持: list, install, enable, disable, uninstall");
+        output.Should().Contain("支持: list, install, enable, disable, uninstall, validate");
     }
 
     [Fact]

@@ -205,7 +205,7 @@ public sealed class ConfigCommand : ChatCommandBase {
 
         // 插件清单是 JSON 字符串数组：写进 not-json 后 /plugin 读取会抛错，
         // 用户却只看到「已设置」。这里先按同一份源码生成上下文验一遍。
-        if (key is "plugins.disabledPlugins" or "plugins.autoLoadExternalPlugins") {
+        if (key is "plugins.disabledPlugins" or "plugins.autoLoadExternalPlugins" or "plugins.redirects") {
             try {
                 if (RelaxedJsonSerializer.Deserialize(value, CliJsonContext.Default.ListString) is null) {
                     TerminalHelper.WriteLine($"{TerminalColors.Error}无效取值: {key} = {value}（需要 JSON 字符串数组，如 [\"plugin-name\"]）{AnsiStyleEnumConstants.Reset}");

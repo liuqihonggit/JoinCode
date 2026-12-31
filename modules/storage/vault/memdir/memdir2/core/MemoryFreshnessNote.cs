@@ -6,7 +6,7 @@ namespace Core.Memdir;
 /// 对齐 TS: memdir/memoryAge.ts
 /// </summary>
 public static class MemoryFreshnessNote {
-    /// <inheritdoc cref="JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.MemoryAgeDays"/>
+    /// <inheritdoc cref="JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.MemoryAgeDays(long)"/>
     public static int MemoryAgeDays(long mtimeMs) => JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.MemoryAgeDays(mtimeMs);
 
     /// <inheritdoc cref="JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.MemoryAgeDays(long, long)"/>

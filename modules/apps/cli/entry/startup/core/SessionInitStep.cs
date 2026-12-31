@@ -16,8 +16,7 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         Diag.WriteLine($"[REPO-CASE] audit={JccFeatureFlags.RepoCaseAuditEnabled}");
         Diag.WriteLine($"[GH-ROUTING] dynamic={JccFeatureFlags.GitHubApiDynamicRoutingEnabled} latency={JccFeatureFlags.GitHubApiLatencyRoutingEnabled}");
         Diag.WriteLine($"[META-MEMORY] master={JccFeatureFlags.MetaMemoryEnabled} inject={JccFeatureFlags.MetaMemoryInjectEnabled} writeTool={JccFeatureFlags.MetaMemoryWriteToolEnabled} guard={JccFeatureFlags.MetaMemoryWriteGuardEnabled} maxChars={MetaMemoryContract.GetMaxChars()}");
-        Diag.WriteLine($"[MEMORY-FRESHNESS] master={JccFeatureFlags.MemoryFreshnessEnabled} promptNotice={JccFeatureFlags.MemoryFreshnessPromptNoticeEnabled} minAgeDays={FeatureFlagCatalog.GetInt("MemoryFreshness.MinAgeDays")}");
-        Diag.WriteLine($"[UTC-DATE-LEDGER] master={JccFeatureFlags.UtcDateLedgerEnabled} dateLineDual={JccFeatureFlags.UtcDateLineDualEnabled} dailyLogAnchor={JccFeatureFlags.UtcDailyLogAnchorEnabled} freshnessCalendarDays={JccFeatureFlags.UtcFreshnessCalendarDaysEnabled}");
+        LogMemoryDateDiagnostics();
         LogCliPreflight();
         var postSamplingManager = host.Services.GetService<Core.Hooks.Lifecycle.PostSamplingCallbackManager>();
         postSamplingManager?.EnsureAutoRegistered();
@@ -208,6 +207,12 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
     /// </summary>
     private static bool IsInExcludedDirectory(string path)
         => ExcludedDirectoryCatalog.IsInExcludedDirectory(path);
+
+    /// <summary>开机打印记忆时效与 UTC 日期口径开关诊断（ADR 0251 / ADR 0268）。</summary>
+    private static void LogMemoryDateDiagnostics() {
+        Diag.WriteLine($"[MEMORY-FRESHNESS] master={JccFeatureFlags.MemoryFreshnessEnabled} promptNotice={JccFeatureFlags.MemoryFreshnessPromptNoticeEnabled} minAgeDays={FeatureFlagCatalog.GetInt("MemoryFreshness.MinAgeDays")}");
+        Diag.WriteLine($"[UTC-DATE-LEDGER] master={JccFeatureFlags.UtcDateLedgerEnabled} dateLineDual={JccFeatureFlags.UtcDateLineDualEnabled} dailyLogAnchor={JccFeatureFlags.UtcDailyLogAnchorEnabled} freshnessCalendarDays={JccFeatureFlags.UtcFreshnessCalendarDaysEnabled}");
+    }
 
     /// <summary>开机预检：总开关打开时提前探测一次 CLI 组 exe 并打印摘要；关闭时只留一行状态。</summary>
     private static void LogCliPreflight() {

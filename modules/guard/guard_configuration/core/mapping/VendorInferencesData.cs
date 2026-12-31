@@ -81,8 +81,7 @@ internal sealed class VendorInferencesData {
     private static string? ParseHttpUrl(YamlMappingNode entry, string key, string vendor, string source) {
         var value = ParseOptionalText(entry, key);
         if (value is null) return null;
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var parsed)
-            || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps)) {
+        if (!HttpUrl.TryParse(value, out _)) {
             throw SimpleYaml.Fail(source, entry, $"vendor_inferences.{vendor}.{key} '{value}' 不是合法的 http(s) 绝对地址");
         }
         return value;
@@ -97,8 +96,7 @@ internal sealed class VendorInferencesData {
         if (string.IsNullOrWhiteSpace(endpoint)) return null;
 
         var trimmed = endpoint.Trim();
-        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var parsed)
-            || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps)) {
+        if (!HttpUrl.TryParse(trimmed, out _)) {
             throw SimpleYaml.Fail(source, entry,
                 $"vendor_inferences.{vendor}.default_endpoint '{endpoint}' 不是合法的 http(s) 绝对地址");
         }

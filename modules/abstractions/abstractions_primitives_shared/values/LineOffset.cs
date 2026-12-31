@@ -85,24 +85,16 @@ public readonly record struct LineOffset : IComparable<LineOffset> {
 /// <summary>
 /// LineOffset 的 JSON 转换器 — 线上格式保持裸数字（>=0），null 反序列化为未设置偏移，负值/非数字 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class LineOffsetJsonConverter : JsonConverter<LineOffset> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为未设置偏移。</summary>
-    public override bool HandleNull => true;
+public sealed class LineOffsetJsonConverter : IntegerValueJsonConverter<LineOffset> {
+    /// <inheritdoc/>
+    protected override long MinValue => LineOffset.MinValue;
 
-    /// <summary>读取 JSON 数字为 LineOffset。</summary>
-    public override LineOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => LineOffset.Empty,
-        JsonTokenType.Number => ReadNumber(reader),
-        _ => throw new JsonException($"LineOffset 需要数字，实际为 {reader.TokenType}")
-    };
+    /// <inheritdoc/>
+    protected override long MaxValue => int.MaxValue;
 
-    /// <summary>把 LineOffset 写为 JSON 数字（偏移值）。</summary>
-    public override void Write(Utf8JsonWriter writer, LineOffset value, JsonSerializerOptions options) =>
-        writer.WriteNumberValue(value.Value);
+    /// <inheritdoc/>
+    protected override LineOffset FromRaw(long raw) => LineOffset.From((int)raw);
 
-    private static LineOffset ReadNumber(Utf8JsonReader reader) {
-        if (!reader.TryGetInt32(out var offset) || !LineOffset.TryParse(offset, out var result))
-            throw new JsonException($"LineOffset 需要 >= {LineOffset.MinValue} 的偏移，实际 token 为 {reader.TokenType}");
-        return result;
-    }
+    /// <inheritdoc/>
+    protected override long ToRaw(LineOffset value) => value.Value;
 }

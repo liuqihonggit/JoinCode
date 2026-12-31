@@ -28,4 +28,5 @@ public enum ObjectType {
     [EnumValue("cache")] Cache = 19,
     [EnumValue("plugin")] Plugin = 20,
     [EnumValue("resource")] Resource = 21,
+    [EnumValue("file")] File = 22,
 }

@@ -30,20 +30,22 @@ public sealed partial class WorktreeGitRootMiddleware : ServiceEntity, IWorktree
     /// <param name="next">下一个中间件委托</param>
     /// <param name="ct">取消令牌</param>
     public async Task InvokeAsync(WorktreeCreateContext context, MiddlewareDelegate<WorktreeCreateContext> next, CancellationToken ct) {
-        if (!string.IsNullOrEmpty(context.GitRoot)) {
+        if (!context.GitRoot.IsEmpty) {
             await next(context, ct).ConfigureAwait(false);
             return;
         }
 
-        var gitRoot = context.GitRootPath ?? GitWorkspaceResolver.FindGitWorkspaceDir(_fileSystem.GetCurrentDirectory(), _fileSystem);
-        if (string.IsNullOrEmpty(gitRoot)) {
+        var gitRoot = !context.GitRootPath.IsEmpty
+            ? context.GitRootPath
+            : DirectoryPath.From(GitWorkspaceResolver.FindGitWorkspaceDir(_fileSystem.GetCurrentDirectory(), _fileSystem));
+        if (gitRoot.IsEmpty) {
             context.Fail("未找到 Git 工作区目录");
             return;
         }
 
         context.GitRoot = gitRoot;
-        if (string.IsNullOrEmpty(context.OriginalCwd)) {
-            context.OriginalCwd = _fs.GetCurrentDirectory();
+        if (context.OriginalCwd.IsEmpty) {
+            context.OriginalCwd = DirectoryPath.From(_fs.GetCurrentDirectory());
         }
 
         _logger?.LogInformation("GitRoot 解析为当前工作区: {GitRoot} (不解析到主仓库,确保子 worktree 基于当前代码)", gitRoot);

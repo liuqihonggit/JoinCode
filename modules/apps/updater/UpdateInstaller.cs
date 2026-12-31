@@ -25,9 +25,9 @@ internal static class UpdateInstaller {
             if (!fs.FileExists(zipPath))
                 throw new InvalidOperationException($"更新包不存在: {zipPath}");
             var actualSha = ComputeSha256(fs, zipPath);
-            if (!string.Equals(actualSha, options.ExpectedSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"更新包 SHA256 不匹配: 期望={options.ExpectedSha256} 实际={actualSha}");
-            log.Info($"zip sha256 ok: {actualSha}");
+            if (actualSha != options.ExpectedSha256)
+                throw new InvalidOperationException($"更新包 SHA256 不匹配: 期望={options.ExpectedSha256.Value} 实际={actualSha.Value}");
+            log.Info($"zip sha256 ok: {actualSha.Value}");
 
             if (options.WaitPid > 0) {
                 await WaitForMainExitAsync(options.WaitPid, TimeSpan.FromSeconds(options.WaitSeconds), ct).ConfigureAwait(false);
@@ -220,10 +220,10 @@ internal static class UpdateInstaller {
         fs.CreateDirectory(path);
     }
 
-    private static string ComputeSha256(IFileSystem fs, string path) {
+    private static Sha256Hex ComputeSha256(IFileSystem fs, string path) {
         using var stream = fs.OpenRead(path);
         using var sha = SHA256.Create();
-        return Convert.ToHexString(sha.ComputeHash(stream)).ToLowerInvariant();
+        return Sha256Hex.FromBytes(sha.ComputeHash(stream));
     }
 
     private static string WithTrailingSeparator(string dir) =>

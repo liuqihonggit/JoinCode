@@ -79,22 +79,12 @@ public readonly record struct GitBranchName : IComparable<GitBranchName> {
 /// <summary>
 /// GitBranchName 的 JSON 转换器 — 线上格式保持裸字符串，null 反序列化为空分支，格式非法或非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class GitBranchNameJsonConverter : JsonConverter<GitBranchName> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空分支。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 GitBranchName。</summary>
-    public override GitBranchName Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => GitBranchName.Empty,
-        JsonTokenType.String => ReadString(reader.GetString()),
-        _ => throw new JsonException($"GitBranchName 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 GitBranchName 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, GitBranchName value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
-
-    private static GitBranchName ReadString(string? text) =>
+public sealed class GitBranchNameJsonConverter : StringValueJsonConverter<GitBranchName> {
+    /// <inheritdoc/>
+    protected override GitBranchName Parse(string? text) =>
         GitBranchName.TryParse(text, out var branch) ? branch
             : throw new JsonException($"GitBranchName 需要合法 Git ref 分支名，实际为 \"{text}\"");
+
+    /// <inheritdoc/>
+    protected override string Format(GitBranchName value) => value.Value;
 }

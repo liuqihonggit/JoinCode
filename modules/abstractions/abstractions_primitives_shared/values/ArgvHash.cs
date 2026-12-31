@@ -71,36 +71,20 @@ public readonly record struct ArgvHash : IComparable<ArgvHash> {
     public override string ToString() => Value;
 
     private static bool TryNormalize(string value, out string normalized) {
-        normalized = string.Empty;
         var trimmed = value.Trim().TrimStart('#');
-        if (trimmed.Length != HashChars) return false;
-        foreach (var c in trimmed) {
-            if (!Uri.IsHexDigit(c)) return false;
-        }
-        normalized = trimmed.ToLowerInvariant();
-        return true;
+        return HexValueRules.TryNormalizeExact(trimmed, HashChars, out normalized);
     }
 }
 
 /// <summary>
 /// ArgvHash 的 JSON 转换器 — 线上格式保持裸字符串，null 反序列化为空码，空串/非法格式/非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class ArgvHashJsonConverter : JsonConverter<ArgvHash> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空码。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 ArgvHash。</summary>
-    public override ArgvHash Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => ArgvHash.Empty,
-        JsonTokenType.String => ReadString(reader.GetString()),
-        _ => throw new JsonException($"ArgvHash 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 ArgvHash 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, ArgvHash value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
-
-    private static ArgvHash ReadString(string? text) =>
+public sealed class ArgvHashJsonConverter : StringValueJsonConverter<ArgvHash> {
+    /// <inheritdoc/>
+    protected override ArgvHash Parse(string? text) =>
         ArgvHash.TryParse(text, out var hash) ? hash
             : throw new JsonException($"ArgvHash 需要 {ArgvHash.HashChars} 位十六进制确认码，实际为 \"{text}\"");
+
+    /// <inheritdoc/>
+    protected override string Format(ArgvHash value) => value.Value;
 }

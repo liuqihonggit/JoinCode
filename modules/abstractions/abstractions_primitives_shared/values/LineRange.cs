@@ -6,6 +6,7 @@ namespace JoinCode.Abstractions.Values;
 /// 0-based 偏移口径由 <see cref="FromOffsets"/> 工厂显式换算进入，禁止混合基准构造。
 /// default(LineRange) 为未设置（<see cref="IsEmpty"/>），不是合法范围；<see cref="IsValid"/> 标识两端均合法且起点不大于终点。
 /// JSON 线上格式为裸数字数组 [start, end]（1-based，闭区间）。</para>
+/// <para>当前无生产消费点：保留公共 API 与既有行为，冻结扩面，不新增生产依赖或实现；确需启用时先登记真实消费场景与验收。</para>
 /// </summary>
 [JsonConverter(typeof(LineRangeJsonConverter))]
 public readonly record struct LineRange {

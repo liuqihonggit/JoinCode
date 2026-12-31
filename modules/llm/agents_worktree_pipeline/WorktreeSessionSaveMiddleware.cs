@@ -42,23 +42,13 @@ public sealed partial class WorktreeSessionSaveMiddleware : ServiceEntity, IWork
         WorktreeContextEnricher.EnsureAllPaths(context, _fs);
 
         var opts = context.Options ?? new WorktreeOptions();
-        var creationDurationMs = context.CreationStartTime.HasValue
-            ? (long)(_clock.GetUtcNow() - context.CreationStartTime.Value).TotalMilliseconds
-            : 0;
+        var creationDuration = context.CreationStartTime.HasValue
+            ? Duration.FromMilliseconds((long)(_clock.GetUtcNow() - context.CreationStartTime.Value).TotalMilliseconds)
+            : Duration.Zero;
+        var creationDurationMs = creationDuration.TotalMilliseconds;
 
-        var session = new AgentWorktreeSession {
-            AgentId = context.AgentId,
-            OriginalCwd = DirectoryPath.From(context.OriginalCwd),
-            WorktreePath = DirectoryPath.From(context.WorktreePath),
-            BranchName = GitBranchName.From(context.BranchName),
-            GitRootPath = DirectoryPath.From(context.GitRoot),
-            OriginalBranch = context.OriginalBranch,
-            BaseCommitSha = CommitSha.From(context.BaseCommitSha),
-            CreatedAt = _clock.GetUtcNow(),
-            Existed = false,
-            CreationDurationMs = creationDurationMs,
-            SparsePaths = opts.SparsePaths?.ToList()
-        };
+        var session = BuildSessionFromRecord(context, creationDuration, opts);
+        if (session is null) return;
 
         await _worktreeService.Value.SaveSessionAsync(session).ConfigureAwait(false);
 
@@ -75,5 +65,27 @@ public sealed partial class WorktreeSessionSaveMiddleware : ServiceEntity, IWork
         context.Result = WorktreeCreateResult.SuccessResult(session);
 
         await next(context, ct).ConfigureAwait(false);
+    }
+
+    private AgentWorktreeSession? BuildSessionFromRecord(
+        WorktreeCreateContext context,
+        Duration creationDuration,
+        WorktreeOptions opts) {
+        WorktreeCanonicalRecord.Ensure(context);
+#pragma warning disable JCC9305 // 借用来源：规范记录由 EntityResolver 注册表持有，本方法只读不拥有所有权
+        var record = WorktreeCanonicalRecord.Resolve(context.WorktreeObjectId);
+#pragma warning restore JCC9305
+        if (record is null) {
+            context.Fail("Worktree 规范记录解析失败");
+            return null;
+        }
+
+        return WorktreeCanonicalRecord.BuildSession(
+            record,
+            context,
+            _clock.GetUtcNow(),
+            existed: false,
+            creationDuration,
+            opts.SparsePaths?.ToList());
     }
 }

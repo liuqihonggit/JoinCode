@@ -63,9 +63,6 @@ public static class DurationConfirmGuard {
     /// <summary>第二轮回传码的参数名（确认码或取消码，两路径通用）。</summary>
     public const string ConfirmHashParameter = "duration_confirm_hash";
 
-    /// <summary>hash 长度：与 ArgvHashNode 一致（SHA256 前 6 位 hex）。</summary>
-    private const int HashLength = 6;
-
     /// <summary>
     /// 取消码前缀 — hex 只含 0-9a-f，此处用非 hex 的 '!' 让确认码与取消码值域不相交，
     /// 从首字符即可分流，彻底杜绝两码碰撞（1/2^24 概率也不接受）。
@@ -126,8 +123,18 @@ public static class DurationConfirmGuard {
         // 杜绝「改数值沿用旧码」与「用旧取消码作废新调用」。
         // 想改用别的数值：去掉回传码重新发起（走第一轮，阈值内则直接放行）。
         if (!string.IsNullOrWhiteSpace(providedHash)) {
-            var normalizedProvided = providedHash.Trim().TrimStart('#');
-            var isCancelIntent = normalizedProvided.StartsWith(CancelPrefix, StringComparison.Ordinal);
+            var rawProvided = providedHash.Trim().TrimStart('#');
+            var isCancelIntent = rawProvided.StartsWith(CancelPrefix, StringComparison.Ordinal);
+            string normalizedProvided;
+            if (isCancelIntent) {
+                normalizedProvided = ArgvHash.TryParse(rawProvided[CancelPrefix.Length..], out var cancelHash)
+                    ? CancelPrefix + cancelHash.Value
+                    : rawProvided;
+            } else {
+                normalizedProvided = ArgvHash.TryParse(rawProvided, out var confirmHash)
+                    ? confirmHash.Value
+                    : rawProvided;
+            }
             foreach (var (paramName, unit) in specs) {
                 if (!TryGetArgument(arguments, paramName, out var rawValue)) continue;
                 // 完整码直接比：确认码纯 hex、取消码带 '!' 前缀，值域不相交 → 首字符即定意图，零碰撞。
@@ -138,7 +145,7 @@ public static class DurationConfirmGuard {
                     // fail-closed：确认轮出现无法解析的登记参数 → 拒绝。
                     return Mismatch(toolKey, paramName, rawValue, unit, seconds: null, providedHash, expected);
                 }
-                if (string.Equals(expected, normalizedProvided, StringComparison.OrdinalIgnoreCase)) {
+                if (string.Equals(expected, normalizedProvided, StringComparison.Ordinal)) {
                     return isCancelIntent
                         ? Cancelled(toolKey, paramName, rawValue, unit, seconds)
                         : Pass();
@@ -185,8 +192,7 @@ public static class DurationConfirmGuard {
         var canonical = purpose is null
             ? string.Join('\0', toolKey, parameterName, rawValue, unit.ToString())
             : string.Join('\0', toolKey, parameterName, rawValue, unit.ToString(), purpose);
-        var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(canonical));
-        return Convert.ToHexString(hashBytes).AsSpan(0, HashLength).ToString().ToLowerInvariant();
+        return ArgvHash.FromBytes(Encoding.UTF8.GetBytes(canonical)).Value;
     }
 
     private static bool TryGetArgument(

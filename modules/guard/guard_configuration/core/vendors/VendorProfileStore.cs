@@ -77,9 +77,7 @@ public static class VendorProfileRules {
         if (trimmed.Length == 0) {
             throw new VendorValidationException("接入点 endpoint 不能为空，例如 https://api.example.com/v1。");
         }
-        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
-            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
-            || string.IsNullOrWhiteSpace(uri.Host)) {
+        if (!HttpUrl.TryParse(trimmed, out _)) {
             throw new VendorValidationException($"接入点 '{endpoint}' 不是合法的 http(s) 地址，例如 https://api.example.com/v1。");
         }
         if (trimmed.Any(char.IsWhiteSpace)) {

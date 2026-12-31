@@ -75,25 +75,21 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
-  "modules/abstractions/abstractions_primitives_shared/shared/DurationConfirmGuard.cs": {
-   "HashLength": [
+  "modules/abstractions/abstractions_primitives_shared/shared/TimeParameterGuard.cs": {
+   "MaxDurationMs": [
+    "long",
+    "internal",
+    "防护边界常量（时间参数上限 30 天；校验规则固定约束，防止越界值破坏计时与延迟）"
+   ],
+   "MaxPercent": [
     "int",
     "internal",
-    "确认码/取消码 hex 长度（协议码格式，与 ArgvHash.HashChars 一致），协议固定值非运行时可调项"
-   ]
-  },
-  "modules/abstractions/abstractions_primitives_shared/values/Sha256Hex.cs": {
-   "Length": [
+    "百分比合法上限（100，参数校验固定边界）"
+   ],
+   "MinPercent": [
     "int",
     "internal",
-    "SHA-256 十六进制摘要固定长度（64 位 hex 协议格式固定值，构造校验与 JSON 契约共用，非运行时可调项）"
-   ]
-  },
-  "modules/abstractions/abstractions_primitives_shared/values/CommandLine.cs": {
-   "MaxChars": [
-    "int",
-    "internal",
-    "命令文本防御性长度上限（64K 字符，构造校验与 JSON 契约共用，非运行时可调项）"
+    "百分比合法下限（1，参数校验固定边界）"
    ]
   },
   "modules/abstractions/abstractions_primitives_shared/values/ArgvHash.cs": {
@@ -110,16 +106,30 @@
     "字节单位换算常量（1024 二进制千字节，换算与格式化共用，非运行时可调项）"
    ]
   },
-  "modules/abstractions/abstractions_primitives_shared/values/PortNumber.cs": {
-   "MinValue": [
+  "modules/abstractions/abstractions_primitives_shared/values/CommandLine.cs": {
+   "MaxChars": [
     "int",
     "internal",
-    "TCP/UDP 端口协议最小值（1，构造校验与 JSON 契约共用，非运行时可调项）"
+    "命令文本防御性长度上限（64K 字符，构造校验与 JSON 契约共用，非运行时可调项）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_shared/values/CommitSha.cs": {
+   "MaxLength": [
+    "int",
+    "internal",
+    "Git 提交 SHA 最长长度（64 位 hex，SHA-256 摘要位数，构造校验与 JSON 契约共用，非运行时可调项）"
    ],
-   "MaxValue": [
+   "MinLength": [
     "int",
     "internal",
-    "TCP/UDP 端口协议最大值（65535，构造校验与 JSON 契约共用，非运行时可调项）"
+    "Git 提交 SHA 最短长度（7 位 hex，Git 默认短 SHA 位数，构造校验与 JSON 契约共用，非运行时可调项）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_shared/values/GitBranchName.cs": {
+   "MaxLength": [
+    "int",
+    "internal",
+    "Git 分支名防御性长度上限（255，构造校验与 JSON 契约共用，非运行时可调项）"
    ]
   },
   "modules/abstractions/abstractions_primitives_shared/values/LineNumber.cs": {
@@ -136,23 +146,23 @@
     "0-based 行偏移协议最小值（0，构造校验与 JSON 契约共用，非运行时可调项）"
    ]
   },
-  "modules/abstractions/abstractions_primitives_shared/values/GitBranchName.cs": {
-   "MaxLength": [
+  "modules/abstractions/abstractions_primitives_shared/values/PortNumber.cs": {
+   "MaxValue": [
     "int",
     "internal",
-    "Git 分支名防御性长度上限（255，构造校验与 JSON 契约共用，非运行时可调项）"
+    "TCP/UDP 端口协议最大值（65535，构造校验与 JSON 契约共用，非运行时可调项）"
+   ],
+   "MinValue": [
+    "int",
+    "internal",
+    "TCP/UDP 端口协议最小值（1，构造校验与 JSON 契约共用，非运行时可调项）"
    ]
   },
-  "modules/abstractions/abstractions_primitives_shared/values/CommitSha.cs": {
-   "MinLength": [
+  "modules/abstractions/abstractions_primitives_shared/values/Sha256Hex.cs": {
+   "Length": [
     "int",
     "internal",
-    "Git 提交 SHA 最短长度（7 位 hex，Git 默认短 SHA 位数，构造校验与 JSON 契约共用，非运行时可调项）"
-   ],
-   "MaxLength": [
-    "int",
-    "internal",
-    "Git 提交 SHA 最长长度（64 位 hex，SHA-256 摘要位数，构造校验与 JSON 契约共用，非运行时可调项）"
+    "SHA-256 十六进制摘要固定长度（64 位 hex 协议格式固定值，构造校验与 JSON 契约共用，非运行时可调项）"
    ]
   },
   "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliArgNormalizer.cs": {
@@ -339,6 +349,25 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
+  "modules/apps/cli/core/commands/core/PerceptionCommand.cs": {
+   "RequestTimeoutMs": [
+    "int",
+    "internal",
+    "CLI 到本机 daemon 的 HTTP 客户端超时保护（daemon 请求应即时返回）"
+   ]
+  },
+  "modules/apps/cli/core/commands/core/PerceptionDaemonCliClient.cs": {
+   "HealthTimeoutMs": [
+    "int",
+    "internal",
+    "CLI 健康探测超时（单次探针上限）"
+   ],
+   "PollIntervalMs": [
+    "int",
+    "internal",
+    "CLI 拉起 daemon 的轮询间隔（启动预算由 PerceptionDaemon.StartupTimeoutMs 控制）"
+   ]
+  },
   "modules/apps/cli/core/commands/core/StdinForwarder.cs": {
    "BrokenPipeExitCode": [
     "int",
@@ -399,6 +428,40 @@
     "int",
     "compiletime",
     "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
+   ]
+  },
+  "modules/cognition/brain_context_compact/composable/CompactionProposal.cs": {
+   "MaxItemLength": [
+    "int",
+    "internal",
+    "压缩提案协议防滥用上限（单条 512 字符），安全边界不可运行期放宽"
+   ],
+   "MaxItemsPerField": [
+    "int",
+    "internal",
+    "压缩提案协议防滥用上限（每字段最多 32 项），安全边界不可运行期放宽"
+   ],
+   "MaxTargetTokens": [
+    "int",
+    "internal",
+    "压缩提案 targetTokens 协议上界（10_000_000），解析校验常量"
+   ],
+   "MinTargetTokens": [
+    "int",
+    "internal",
+    "压缩提案 targetTokens 协议下界（256），解析校验常量"
+   ]
+  },
+  "modules/cognition/brain_query/query2/token_budget/perception/core/PerceptionDaemonLauncher.cs": {
+   "PollIntervalMs": [
+    "int",
+    "internal",
+    "内部轮询间隔（启动预算由 PerceptionDaemon.StartupTimeoutMs 控制）"
+   ],
+   "QuickProbeMs": [
+    "int",
+    "internal",
+    "内部健康探测超时（单次探针上限，不影响源采集超时参数）"
    ]
   },
   "modules/cognition/hands_core/desktop/native/CursorNativeMethods.cs": {
@@ -892,6 +955,50 @@
     "DI 报错候选提示条数上限（UX 显示契约）"
    ]
   },
+  "modules/composition/composition/dependency_injection/core/ToolTaskBudgetConfig.cs": {
+   "AgentFallbackMs": [
+    "long",
+    "internal",
+    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
+   ],
+   "BuildFallbackMs": [
+    "long",
+    "internal",
+    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
+   ],
+   "DefaultFallbackMs": [
+    "long",
+    "internal",
+    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
+   ],
+   "OverrunMemoryFallbackMs": [
+    "long",
+    "internal",
+    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
+   ],
+   "ProcessFallbackMs": [
+    "long",
+    "internal",
+    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
+   ],
+   "ShellFallbackMs": [
+    "long",
+    "internal",
+    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
+   ],
+   "WarnPercentFallback": [
+    "int",
+    "internal",
+    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
+   ]
+  },
+  "modules/composition/composition/dependency_injection/core/ToolTaskBudgetLedger.cs": {
+   "MaxRecords": [
+    "int",
+    "internal",
+    "预算账本文件最多保留历史条数（存储裁剪内部常量，非运行期可调参数）"
+   ]
+  },
   "modules/composition/composition/node_registry/core/NodeServiceResolver.cs": {
    "MaxSuggestions": [
     "int",
@@ -1053,6 +1160,13 @@
     "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
    ]
   },
+  "modules/guard/guard_sandbox/core/SandboxManager.cs": {
+   "AutoStopGraceFallbackMs": [
+    "long",
+    "internal",
+    "沙箱超时宽限期参数非法时的安全回退默认值（实际可调值在 params-guard.yaml）"
+   ]
+  },
   "modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs": {
    "frameOverhead": [
     "int",
@@ -1065,6 +1179,20 @@
     "int",
     "compiletime",
     "默认参数值（C# 要求编译期常量）"
+   ]
+  },
+  "modules/llm/agents_swarm/SwarmService.Control.cs": {
+   "maxDeliveries": [
+    "int",
+    "local",
+    "方法内局部常量：单蜂群保留最近 8 条编译回灌记录，防历史记录无界增长"
+   ]
+  },
+  "modules/llm/agents_swarm/SwarmService.Store.cs": {
+   "MaxStoredEvents": [
+    "int",
+    "internal",
+    "蜂群事件列表持久化保留上限（每蜂群最近 64 条），内部存储裁剪边界，不作为运行期可调参数"
    ]
   },
   "modules/llm/core/adapters/chat/services/HubAgentClient.cs": {
@@ -1264,11 +1392,62 @@
     "内部实现常量（协议码/算法参数/显示或业务默认值）"
    ]
   },
+  "modules/services/perception_daemon/PerceptionDaemonHost.cs": {
+   "MaxEventChars": [
+    "int",
+    "internal",
+    "内部实现常量（事件摘要文本裁剪长度）"
+   ],
+   "MaxSessionChars": [
+    "int",
+    "internal",
+    "内部校验边界（会话 ID 长度上限）"
+   ],
+   "MaxSubjectChars": [
+    "int",
+    "internal",
+    "内部校验边界（watch 主题长度上限，防止注入文本膨胀）"
+   ]
+  },
+  "modules/services/perception_daemon/PerceptionWatchProbe.cs": {
+   "GitOutputLimit": [
+    "int",
+    "internal",
+    "只读探测内部解析限制（git 输出裁剪字符数）"
+   ],
+   "GitTimeoutMs": [
+    "int",
+    "internal",
+    "只读探测内部安全限制（git 子进程超时）"
+   ],
+   "MinContentBuffer": [
+    "int",
+    "internal",
+    "只读探测内部缓冲下限（内容读取缓冲字节数）"
+   ]
+  },
   "modules/storage/downloader/chunk/ChunkDownloader.cs": {
    "BufferSize": [
     "int",
     "compiletime",
     "特性参数（C# 要求编译期常量）、数组尺寸（C# 要求编译期常量）"
+   ]
+  },
+  "modules/tools/cli_nodes/groups/media/private/LayoutCommands.cs": {
+   "LayoutDiffCellSize": [
+    "int",
+    "internal",
+    "screenshot_diff 变化区域连通聚类的格边长（16px），与宿主实现同语义的算法内部步长，独立节点无参数目录可接"
+   ],
+   "LayoutMaxAlignClusters": [
+    "int",
+    "internal",
+    "layout_audit 对齐簇输出上限（24），防止输出过大，独立节点无参数目录可接"
+   ],
+   "LayoutMaxBoxes": [
+    "int",
+    "internal",
+    "layout_audit 输入盒子数量上限（200），入参校验保护上限，独立节点无参数目录可接"
    ]
   },
   "modules/tools/cli_nodes/groups/media/private/MediaNative.cs": {
@@ -1473,6 +1652,11 @@
    ]
   },
   "modules/tools/gh/log_fetcher/RunLogCacheStore.cs": {
+   "ExpiryOffset": [
+    "int",
+    "internal",
+    "内部实现常量（job 日志缓存记录二进制头布局：固定头部长度与字段偏移，随缓存格式固化，不运行期可调）"
+   ],
    "HeaderSize": [
     "int",
     "internal",
@@ -1482,11 +1666,40 @@
     "int",
     "internal",
     "内部实现常量（job 日志缓存记录二进制头布局：固定头部长度与字段偏移，随缓存格式固化，不运行期可调）"
-   ],
-   "ExpiryOffset": [
+   ]
+  },
+  "modules/tools/legacy_process_tool_handlers/src/cognition/hands_core/desktop/handlers/DesktopInputToolHandlers.cs": {
+   "VkHome": [
     "int",
     "internal",
-    "内部实现常量（job 日志缓存记录二进制头布局：固定头部长度与字段偏移，随缓存格式固化，不运行期可调）"
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "VkRight": [
+    "int",
+    "internal",
+    "Win32/协议/枚举魔数（非可调项）"
+   ],
+   "r": [
+    "int",
+    "local",
+    "方法内局部常量（光标十字标记半径，仅截图标注用）"
+   ]
+  },
+  "modules/tools/legacy_process_tool_handlers/src/perception/vision/tool_handlers/LayoutAuditToolHandlers.cs": {
+   "DiffCellSize": [
+    "int",
+    "internal",
+    "screenshot_diff 变化区域连通聚类的格边长（16px），算法内部步长，不进运行期参数"
+   ],
+   "MaxAlignClusters": [
+    "int",
+    "internal",
+    "layout_audit 对齐簇输出上限（24），防止输出过大，非运行期可调项"
+   ],
+   "MaxBoxes": [
+    "int",
+    "internal",
+    "layout_audit 输入盒子数量上限（200），入参校验保护上限，非运行期可调项"
    ]
   },
   "modules/tools/simd_vector_verify/Program.cs": {
@@ -2070,226 +2283,6 @@
     "uint",
     "internal",
     "Win32 控制台 API / VT 协议常量（系统固定值，不可运行期调整）"
-   ]
-  },
-  "modules/services/perception_daemon/PerceptionDaemonHost.cs": {
-   "MaxSubjectChars": [
-    "int",
-    "internal",
-    "内部校验边界（watch 主题长度上限，防止注入文本膨胀）"
-   ],
-   "MaxSessionChars": [
-    "int",
-    "internal",
-    "内部校验边界（会话 ID 长度上限）"
-   ],
-   "MaxEventChars": [
-    "int",
-    "internal",
-    "内部实现常量（事件摘要文本裁剪长度）"
-   ]
-  },
-  "modules/services/perception_daemon/PerceptionWatchProbe.cs": {
-   "GitTimeoutMs": [
-    "int",
-    "internal",
-    "只读探测内部安全限制（git 子进程超时）"
-   ],
-   "GitOutputLimit": [
-    "int",
-    "internal",
-    "只读探测内部解析限制（git 输出裁剪字符数）"
-   ],
-   "MinContentBuffer": [
-    "int",
-    "internal",
-    "只读探测内部缓冲下限（内容读取缓冲字节数）"
-   ]
-  },
-  "modules/cognition/brain_query/query2/token_budget/perception/core/PerceptionDaemonLauncher.cs": {
-   "PollIntervalMs": [
-    "int",
-    "internal",
-    "内部轮询间隔（启动预算由 PerceptionDaemon.StartupTimeoutMs 控制）"
-   ],
-   "QuickProbeMs": [
-    "int",
-    "internal",
-    "内部健康探测超时（单次探针上限，不影响源采集超时参数）"
-   ]
-  },
-  "modules/apps/cli/core/commands/core/PerceptionCommand.cs": {
-   "RequestTimeoutMs": [
-    "int",
-    "internal",
-    "CLI 到本机 daemon 的 HTTP 客户端超时保护（daemon 请求应即时返回）"
-   ]
-  },
-  "modules/apps/cli/core/commands/core/PerceptionDaemonCliClient.cs": {
-   "PollIntervalMs": [
-    "int",
-    "internal",
-    "CLI 拉起 daemon 的轮询间隔（启动预算由 PerceptionDaemon.StartupTimeoutMs 控制）"
-   ],
-   "HealthTimeoutMs": [
-    "int",
-    "internal",
-    "CLI 健康探测超时（单次探针上限）"
-   ]
-  },
-  "modules/tools/legacy_process_tool_handlers/src/cognition/hands_core/desktop/handlers/DesktopInputToolHandlers.cs": {
-   "VkHome": [
-    "int",
-    "internal",
-    "Win32/协议/枚举魔数（非可调项）"
-   ],
-   "VkRight": [
-    "int",
-    "internal",
-    "Win32/协议/枚举魔数（非可调项）"
-   ],
-   "r": [
-    "int",
-    "local",
-    "方法内局部常量（光标十字标记半径，仅截图标注用）"
-   ]
-  },
-  "modules/abstractions/abstractions_primitives_shared/shared/TimeParameterGuard.cs": {
-   "MaxDurationMs": [
-    "long",
-    "internal",
-    "防护边界常量（时间参数上限 30 天；校验规则固定约束，防止越界值破坏计时与延迟）"
-   ],
-   "MaxPercent": [
-    "int",
-    "internal",
-    "百分比合法上限（100，参数校验固定边界）"
-   ],
-   "MinPercent": [
-    "int",
-    "internal",
-    "百分比合法下限（1，参数校验固定边界）"
-   ]
-  },
-  "modules/composition/composition/dependency_injection/core/ToolTaskBudgetConfig.cs": {
-   "AgentFallbackMs": [
-    "long",
-    "internal",
-    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
-   ],
-   "BuildFallbackMs": [
-    "long",
-    "internal",
-    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
-   ],
-   "DefaultFallbackMs": [
-    "long",
-    "internal",
-    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
-   ],
-   "OverrunMemoryFallbackMs": [
-    "long",
-    "internal",
-    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
-   ],
-   "ProcessFallbackMs": [
-    "long",
-    "internal",
-    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
-   ],
-   "ShellFallbackMs": [
-    "long",
-    "internal",
-    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
-   ],
-   "WarnPercentFallback": [
-    "int",
-    "internal",
-    "参数目录非法或缺失时的安全回退默认值（实际可调值在 params-composition.yaml，回退值保证防护不失效）"
-   ]
-  },
-  "modules/composition/composition/dependency_injection/core/ToolTaskBudgetLedger.cs": {
-   "MaxRecords": [
-    "int",
-    "internal",
-    "预算账本文件最多保留历史条数（存储裁剪内部常量，非运行期可调参数）"
-   ]
-  },
-  "modules/guard/guard_sandbox/core/SandboxManager.cs": {
-   "AutoStopGraceFallbackMs": [
-    "long",
-    "internal",
-    "沙箱超时宽限期参数非法时的安全回退默认值（实际可调值在 params-guard.yaml）"
-   ]
-  },
-  "modules/llm/agents_swarm/SwarmService.Control.cs": {
-   "maxDeliveries": [
-    "int",
-    "local",
-    "方法内局部常量：单蜂群保留最近 8 条编译回灌记录，防历史记录无界增长"
-   ]
-  },
-  "modules/llm/agents_swarm/SwarmService.Store.cs": {
-   "MaxStoredEvents": [
-    "int",
-    "internal",
-    "蜂群事件列表持久化保留上限（每蜂群最近 64 条），内部存储裁剪边界，不作为运行期可调参数"
-   ]
-  },
-  "modules/tools/legacy_process_tool_handlers/src/perception/vision/tool_handlers/LayoutAuditToolHandlers.cs": {
-   "DiffCellSize": [
-    "int",
-    "internal",
-    "screenshot_diff 变化区域连通聚类的格边长（16px），算法内部步长，不进运行期参数"
-   ],
-   "MaxAlignClusters": [
-    "int",
-    "internal",
-    "layout_audit 对齐簇输出上限（24），防止输出过大，非运行期可调项"
-   ],
-   "MaxBoxes": [
-    "int",
-    "internal",
-    "layout_audit 输入盒子数量上限（200），入参校验保护上限，非运行期可调项"
-   ]
-  },
-  "modules/tools/cli_nodes/groups/media/private/LayoutCommands.cs": {
-   "LayoutDiffCellSize": [
-    "int",
-    "internal",
-    "screenshot_diff 变化区域连通聚类的格边长（16px），与宿主实现同语义的算法内部步长，独立节点无参数目录可接"
-   ],
-   "LayoutMaxAlignClusters": [
-    "int",
-    "internal",
-    "layout_audit 对齐簇输出上限（24），防止输出过大，独立节点无参数目录可接"
-   ],
-   "LayoutMaxBoxes": [
-    "int",
-    "internal",
-    "layout_audit 输入盒子数量上限（200），入参校验保护上限，独立节点无参数目录可接"
-   ]
-  },
-  "modules/cognition/brain_context_compact/composable/CompactionProposal.cs": {
-   "MaxItemLength": [
-    "int",
-    "internal",
-    "压缩提案协议防滥用上限（单条 512 字符），安全边界不可运行期放宽"
-   ],
-   "MaxItemsPerField": [
-    "int",
-    "internal",
-    "压缩提案协议防滥用上限（每字段最多 32 项），安全边界不可运行期放宽"
-   ],
-   "MaxTargetTokens": [
-    "int",
-    "internal",
-    "压缩提案 targetTokens 协议上界（10_000_000），解析校验常量"
-   ],
-   "MinTargetTokens": [
-    "int",
-    "internal",
-    "压缩提案 targetTokens 协议下界（256），解析校验常量"
    ]
   }
  }

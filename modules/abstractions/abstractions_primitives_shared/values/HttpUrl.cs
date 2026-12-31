@@ -63,24 +63,14 @@ public readonly record struct HttpUrl : IComparable<HttpUrl> {
 /// <summary>
 /// HttpUrl 的 JSON 转换器 — 线上格式保持裸字符串，null 反序列化为空地址，非法格式或非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class HttpUrlJsonConverter : JsonConverter<HttpUrl> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空地址。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 HttpUrl。</summary>
-    public override HttpUrl Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => HttpUrl.Empty,
-        JsonTokenType.String => ReadString(reader.GetString()),
-        _ => throw new JsonException($"HttpUrl 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 HttpUrl 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, HttpUrl value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.ToString());
-
-    private static HttpUrl ReadString(string? text) =>
+public sealed class HttpUrlJsonConverter : StringValueJsonConverter<HttpUrl> {
+    /// <inheritdoc/>
+    protected override HttpUrl Parse(string? text) =>
         HttpUrl.TryParse(text, out var url) ? url
             : throw new JsonException($"HttpUrl 需要 http/https 绝对地址，实际为 \"{text}\"");
+
+    /// <inheritdoc/>
+    protected override string Format(HttpUrl value) => value.ToString();
 }
 
 /// <summary>

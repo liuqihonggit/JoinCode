@@ -55,24 +55,14 @@ public readonly record struct Duration : IComparable<Duration> {
 /// <summary>
 /// Duration 的 JSON 转换器 — 线上格式为 ISO 8601 常量格式字符串，null 反序列化为零时长，非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class DurationJsonConverter : JsonConverter<Duration> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为零时长。</summary>
-    public override bool HandleNull => true;
-
-    /// <summary>读取 JSON 字符串为 Duration。</summary>
-    public override Duration Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => Duration.Zero,
-        JsonTokenType.String => ReadConstant(reader.GetString()),
-        _ => throw new JsonException($"Duration 需要 ISO 8601 字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 Duration 写为 ISO 8601 常量格式字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, Duration value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value.ToString("c", CultureInfo.InvariantCulture));
-
-    private static Duration ReadConstant(string? text) {
+public sealed class DurationJsonConverter : StringValueJsonConverter<Duration> {
+    /// <inheritdoc/>
+    protected override Duration Parse(string? text) {
         if (string.IsNullOrWhiteSpace(text) || !TimeSpan.TryParseExact(text, "c", CultureInfo.InvariantCulture, out var span))
             throw new JsonException($"Duration 需要 ISO 8601 常量格式字符串（如 00:01:30），实际为 {text}");
         return Duration.FromTimeSpan(span);
     }
+
+    /// <inheritdoc/>
+    protected override string Format(Duration value) => value.Value.ToString("c", CultureInfo.InvariantCulture);
 }

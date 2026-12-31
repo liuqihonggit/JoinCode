@@ -76,7 +76,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
         if (_createPipeline != null) {
             var context = new WorktreeCreateContext {
                 AgentId = agentId,
-                GitRootPath = gitRootPath,
+                GitRootPath = DirectoryPath.From(gitRootPath),
                 Options = options ?? _defaultOptions,
                 CancellationToken = cancellationToken
             };

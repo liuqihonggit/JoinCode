@@ -56,11 +56,7 @@ public static class ConnectionProfile {
     }
 
     /// <summary>endpoint 必须是合法 http(s) 绝对 URL；端口任意（含反向代理 :8001 等）。</summary>
-    public static bool IsValidEndpoint(string value) {
-        return Uri.TryCreate(value, UriKind.Absolute, out var uri)
-               && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
-               && !string.IsNullOrWhiteSpace(uri.Host);
-    }
+    public static bool IsValidEndpoint(string value) => HttpUrl.TryParse(value, out _);
 
     private static Projection Failed(string error) => new() { Success = false, Error = error };
 }

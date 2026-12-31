@@ -65,18 +65,10 @@ public readonly record struct FilePath : IComparable<FilePath> {
 /// <summary>
 /// FilePath 的 JSON 转换器 — 线上格式保持裸字符串，null 反序列化为空路径，非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class FilePathJsonConverter : JsonConverter<FilePath> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空路径。</summary>
-    public override bool HandleNull => true;
+public sealed class FilePathJsonConverter : StringValueJsonConverter<FilePath> {
+    /// <inheritdoc/>
+    protected override FilePath Parse(string? text) => FilePath.From(text);
 
-    /// <summary>读取 JSON 字符串为 FilePath（按 From 规则归一化）。</summary>
-    public override FilePath Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => FilePath.Empty,
-        JsonTokenType.String => FilePath.From(reader.GetString()),
-        _ => throw new JsonException($"FilePath 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 FilePath 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, FilePath value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
+    /// <inheritdoc/>
+    protected override string Format(FilePath value) => value.Value;
 }

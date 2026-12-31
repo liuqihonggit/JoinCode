@@ -84,24 +84,16 @@ public readonly record struct LineNumber : IComparable<LineNumber> {
 /// <summary>
 /// LineNumber 的 JSON 转换器 — 线上格式保持裸数字（>=1），null 反序列化为未设置行号，0/负值/非数字 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class LineNumberJsonConverter : JsonConverter<LineNumber> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为未设置行号。</summary>
-    public override bool HandleNull => true;
+public sealed class LineNumberJsonConverter : IntegerValueJsonConverter<LineNumber> {
+    /// <inheritdoc/>
+    protected override long MinValue => LineNumber.MinValue;
 
-    /// <summary>读取 JSON 数字为 LineNumber。</summary>
-    public override LineNumber Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => LineNumber.Empty,
-        JsonTokenType.Number => ReadNumber(reader),
-        _ => throw new JsonException($"LineNumber 需要数字，实际为 {reader.TokenType}")
-    };
+    /// <inheritdoc/>
+    protected override long MaxValue => int.MaxValue;
 
-    /// <summary>把 LineNumber 写为 JSON 数字（行号）。</summary>
-    public override void Write(Utf8JsonWriter writer, LineNumber value, JsonSerializerOptions options) =>
-        writer.WriteNumberValue(value.Value);
+    /// <inheritdoc/>
+    protected override LineNumber FromRaw(long raw) => LineNumber.From((int)raw);
 
-    private static LineNumber ReadNumber(Utf8JsonReader reader) {
-        if (!reader.TryGetInt32(out var line) || !LineNumber.TryParse(line, out var result))
-            throw new JsonException($"LineNumber 需要 >= {LineNumber.MinValue} 的行号，实际 token 为 {reader.TokenType}");
-        return result;
-    }
+    /// <inheritdoc/>
+    protected override long ToRaw(LineNumber value) => value.Value;
 }

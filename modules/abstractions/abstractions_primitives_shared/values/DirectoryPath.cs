@@ -58,18 +58,10 @@ public readonly record struct DirectoryPath : IComparable<DirectoryPath> {
 /// <summary>
 /// DirectoryPath 的 JSON 转换器 — 线上格式保持裸字符串，null 反序列化为空路径，非字符串 token 抛 <see cref="JsonException"/>。
 /// </summary>
-public sealed class DirectoryPathJsonConverter : JsonConverter<DirectoryPath> {
-    /// <summary>允许 null 进入 Read，由 Read 归一化为空路径。</summary>
-    public override bool HandleNull => true;
+public sealed class DirectoryPathJsonConverter : StringValueJsonConverter<DirectoryPath> {
+    /// <inheritdoc/>
+    protected override DirectoryPath Parse(string? text) => DirectoryPath.From(text);
 
-    /// <summary>读取 JSON 字符串为 DirectoryPath（按 From 规则归一化）。</summary>
-    public override DirectoryPath Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch {
-        JsonTokenType.Null => DirectoryPath.Empty,
-        JsonTokenType.String => DirectoryPath.From(reader.GetString()),
-        _ => throw new JsonException($"DirectoryPath 需要字符串，实际为 {reader.TokenType}")
-    };
-
-    /// <summary>把 DirectoryPath 写为 JSON 字符串。</summary>
-    public override void Write(Utf8JsonWriter writer, DirectoryPath value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
+    /// <inheritdoc/>
+    protected override string Format(DirectoryPath value) => value.Value;
 }

@@ -149,12 +149,15 @@ def check_values(errors: list[str]) -> list[str]:
         return []
     names: list[str] = []
     for file in sorted(VALUES_DIR.glob("*.cs")):
-        name = file.stem
         text = file.read_text(encoding="utf-8")
+        # values/ 下的共用规则与转换器基类文件不含值对象 struct，跳过逐一模板校验。
+        if not re.search(r"\bpublic\s+readonly\s+record\s+struct\s+\w+\b", text):
+            continue
+        name = file.stem
         checks = [
             (rf"\bpublic\s+readonly\s+record\s+struct\s+{name}\b", "缺少 public readonly record struct <名>"),
             (rf"\[JsonConverter\(typeof\({name}JsonConverter\)\)\]", "缺少 [JsonConverter(typeof(<名>JsonConverter))]"),
-            (rf"public\s+sealed\s+class\s+{name}JsonConverter\s*:\s*JsonConverter<{name}>", "缺少同文件转换器类 <名>JsonConverter"),
+            (rf"public\s+sealed\s+class\s+{name}JsonConverter\s*:\s*\w*JsonConverter<{name}>", "缺少同文件转换器类 <名>JsonConverter"),
             (rf"private\s+{name}\(", "缺少私有构造 <名>("),
             (r"public\s+\S+\s+Value\b", "缺少 Value 成员"),
             (r"public\s+bool\s+(?:IsEmpty|IsZero)\b", "缺少 IsEmpty/IsZero"),
@@ -249,6 +252,62 @@ def check_baseline(counts: dict[str, tuple[int, int]], errors: list[str]) -> Non
             errors.append(f"{cat}: 原始类型声明 {old[0]} → {cur[0]}（{cur[0] - old[0]}）低于基线 — 基线已过宽，请运行 --write-baseline")
 
 
+def _iter_production_cs_files():
+    """遍历生产 C# 文件 — 排除值对象目录自身与测试工程/测试文件。"""
+    for path in _iter_cs_files():
+        rel = path.relative_to(ROOT).as_posix()
+        if rel.startswith("modules/abstractions/abstractions_primitives_shared/values/"):
+            continue
+        parts = set(path.relative_to(ROOT).parts)
+        if any("_tests" in part or part == "tests" or part == "test" for part in parts):
+            continue
+        if path.name.endswith("Tests.cs"):
+            continue
+        yield path
+
+
+FROZEN_ALLOWED = {"EndpointUrl", "LineRange"}
+
+
+def check_value_admission(errors: list[str]) -> None:
+    """值对象准入 — 新增项必须有真实生产消费点；零消费项只允许既有冻结名单。"""
+    if not CATALOG_PATH.is_file():
+        return
+    data = yaml.safe_load(CATALOG_PATH.read_text(encoding="utf-8")) or {}
+    entries = data.get("values") or []
+    prod_texts = [(str(path.relative_to(ROOT)), path.read_text(encoding="utf-8", errors="ignore"))
+                  for path in _iter_production_cs_files()]
+    for entry in entries:
+        name = str(entry.get("name") or "")
+        status = str(entry.get("status") or "")
+        if not name:
+            continue
+        pattern = re.compile(rf"\b{re.escape(name)}\b")
+        consumers = [rel for rel, text in prod_texts if pattern.search(text)]
+        if status == "frozen-no-consumer":
+            if name not in FROZEN_ALLOWED:
+                errors.append(f"值对象 {name}: 只允许既有零消费项标记 frozen-no-consumer，新增值对象必须接入真实消费点")
+            continue
+        if not consumers:
+            errors.append(f"值对象 {name}: 缺少生产消费点 — 新增值对象必须接入真实调用链并消除重复校验")
+
+
+def check_duplicate_parsing(errors: list[str]) -> None:
+    """重复解析收口 — hex/URL/MIME 的公共规则只允许唯一实现，禁止在生产代码另起炉灶。"""
+    for path in _iter_production_cs_files():
+        rel = path.relative_to(ROOT).as_posix()
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        if "Uri.IsHexDigit" in text and not rel.endswith("values/HexValueRules.cs"):
+            errors.append(f"{rel}: 重复手写十六进制校验 — 复用 HexValueRules 或值对象 TryParse")
+        if re.search(r'Uri\.TryCreate', text) and re.search(r'Scheme\s+is\s+not\s+\(\s*"http"\s+or\s+"https"\s*\)', text):
+            errors.append(f"{rel}: 重复手写 http/https 校验 — 复用 HttpUrl.TryParse")
+    mime_catalog = ROOT / "modules/abstractions/infrastructure/io/services/file_ops/MimeExtensionCatalog.cs"
+    if mime_catalog.is_file():
+        text = mime_catalog.read_text(encoding="utf-8", errors="ignore")
+        if re.search(r'\bcase\s+"', text) and "MimeType.TryParse" not in text:
+            errors.append("MimeExtensionCatalog.cs: 仍存在独立 switch 映射 — MIME 映射只能保留 MimeType/MimeExtensionMap 单一数据源")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="TASK396 值对象目录与原始类型基线门禁")
     parser.add_argument("--write-baseline", action="store_true", help="按当前扫描结果重写 primitive-baseline.txt")
@@ -263,6 +322,8 @@ def main() -> int:
     errors: list[str] = []
     names = check_values(errors)
     check_catalog(names, errors)
+    check_value_admission(errors)
+    check_duplicate_parsing(errors)
     check_baseline(counts, errors)
 
     if errors:
@@ -271,7 +332,7 @@ def main() -> int:
             print(f"  - {err}")
         return 1
     total = sum(v[0] for v in counts.values())
-    print(f"[OK] 值对象模板 {len(names)} 个通过；登记表一致；原始类型声明基线 {len(counts)} 类（{total} 处）对账通过")
+    print(f"[OK] 值对象模板 {len(names)} 个通过；登记表一致；准入与重复解析检查通过；原始类型声明基线 {len(counts)} 类（{total} 处）对账通过")
     return 0
 
 

@@ -9,7 +9,7 @@ public sealed class WorktreeCreateContext : PipelineContextBase {
     /// <summary>代理唯一标识</summary>
     public required AgentId AgentId { get; init; }
     /// <summary>git 根目录（可选，未指定时自动查找）</summary>
-    public string? GitRootPath { get; init; }
+    public DirectoryPath GitRootPath { get; init; }
     /// <summary>worktree 创建选项</summary>
     public WorktreeOptions? Options { get; init; }
     /// <summary>取消令牌</summary>
@@ -18,9 +18,9 @@ public sealed class WorktreeCreateContext : PipelineContextBase {
     // === WorktreeGitRootMiddleware 填充 ===
 
     /// <summary>解析后的 git 根目录</summary>
-    public string GitRoot { get; set; } = string.Empty;
+    public DirectoryPath GitRoot { get; set; }
     /// <summary>原始工作目录</summary>
-    public string OriginalCwd { get; set; } = string.Empty;
+    public DirectoryPath OriginalCwd { get; set; }
 
     // === WorktreeRecoveryMiddleware 填充 ===
 
@@ -34,16 +34,16 @@ public sealed class WorktreeCreateContext : PipelineContextBase {
     /// <summary>原始分支名称</summary>
     public string? OriginalBranch { get; set; }
     /// <summary>基准提交 SHA</summary>
-    public string? BaseCommitSha { get; set; }
-    /// <summary>基准分支名称</summary>
+    public CommitSha BaseCommitSha { get; set; }
+    /// <summary>基准分支/引用名称</summary>
     public string? BaseBranch { get; set; }
 
     // === WorktreeCreateMiddleware 填充 ===
 
     /// <summary>worktree 路径</summary>
-    public string WorktreePath { get; set; } = string.Empty;
+    public DirectoryPath WorktreePath { get; set; }
     /// <summary>worktree 分支名称</summary>
-    public string BranchName { get; set; } = string.Empty;
+    public GitBranchName BranchName { get; set; }
     /// <summary>创建开始时间</summary>
     public DateTime? CreationStartTime { get; set; }
     /// <summary>创建耗时（毫秒）</summary>
@@ -51,6 +51,8 @@ public sealed class WorktreeCreateContext : PipelineContextBase {
 
     // === WorktreeSessionSaveMiddleware 填充 ===
 
+    /// <summary>规范记录标识 — 创建或恢复后写入，内部按此 ID 解析 <see cref="WorktreeEntity"/> 读取路径/分支/提交</summary>
+    public ObjectId WorktreeObjectId { get; set; }
     /// <summary>worktree 会话</summary>
     public AgentWorktreeSession? Session { get; set; }
     /// <summary>创建结果</summary>

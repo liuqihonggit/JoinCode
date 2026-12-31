@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **246** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **248** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -142,6 +142,8 @@
 | `JCC_PERCEPTION_DAEMON_URL` | 代码索引与感知 | 内部 | 感知独立进程（jccperception）端点覆盖；用于测试或手工启动的 daemon。 | `modules/apps/cli/core/commands/core/PerceptionDaemonCliClient.cs`, `modules/cognition/brain_query/query2/token_budget/perception/core/PerceptionDaemonLauncher.cs` |
 | `JCC_PERMISSION_AUDIT_PATH` | 路径与文件 | 用户 | 权限审计日志输出路径。 | `modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs` |
 | `JCC_PERMISSION_MODE` | 安全与权限 | 用户 | 权限审批模式设置。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/guard/guard_permission/tool_handlers/core/PermissionChecker.cs` |
+| `JCC_PICKER_SEARCH` | 工具与外围 | 用户 | 模型选择器搜索框总开关（默认关闭；开启后 /model 交互选择器在可选模型数超过阈值（默认 25）时显示搜索框，按关键字实时过滤模型，对齐 Claude Code 2.1.334）。 | `modules/composition/composition_tests/ux/ModelPickerSearchTest.cs` |
+| `JCC_PICKER_SEARCH_HINT` | 工具与外围 | 用户 | 模型选择器搜索框-提示子开关（默认启用；挂在 JCC_PICKER_SEARCH 下，开启时搜索行显示匹配计数并在无匹配时给出提示，关闭时只显示搜索行与过滤结果）。 | `modules/composition/composition_tests/ux/ModelPickerSearchTest.cs` |
 | `JCC_PLUGINS_FILE` | 路径与文件 | 用户 | 插件清单文件路径覆盖。 | `modules/apps/engine/app/modules/PluginManifest.cs` |
 | `JCC_PLUGIN_GIT_INSTALL` | 工具与外围 | 用户 | 插件 git 安装总开关（默认关闭；开启后 /plugin install 支持 git 地址 / owner/repo 简写 / URL 克隆进 ~/.jcc/plugins，对齐 Claude Code 2.1.337）。 | `modules/composition/composition_tests/commands_wave123/PluginCommandTest.cs` |
 | `JCC_PLUGIN_GIT_INSTALL_CLONE` | 工具与外围 | 用户 | 插件 git 安装-克隆子开关（默认启用；挂在 JCC_PLUGIN_GIT_INSTALL 下，关闭时 git 来源按本地路径处理）。 | `modules/composition/composition_tests/commands_wave123/PluginCommandTest.cs` |

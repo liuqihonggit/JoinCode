@@ -955,6 +955,14 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "概括到此-回执子开关（默认启用；挂在 JCC_REWIND_SUMMARIZE 下，开启时回执输出概括条数与保留条数，关闭时只输出简短提示）。"
+  - name: JCC_PICKER_SEARCH
+    category: "工具与外围"
+    audience: user
+    description: "模型选择器搜索框总开关（默认关闭；开启后 /model 交互选择器在可选模型数超过阈值（默认 25）时显示搜索框，按关键字实时过滤模型，对齐 Claude Code 2.1.334）。"
+  - name: JCC_PICKER_SEARCH_HINT
+    category: "工具与外围"
+    audience: user
+    description: "模型选择器搜索框-提示子开关（默认启用；挂在 JCC_PICKER_SEARCH 下，开启时搜索行显示匹配计数并在无匹配时给出提示，关闭时只显示搜索行与过滤结果）。"
   - name: JCC_TASKS_OVERVIEW_UNIFIED
     category: "工具与外围"
     audience: user

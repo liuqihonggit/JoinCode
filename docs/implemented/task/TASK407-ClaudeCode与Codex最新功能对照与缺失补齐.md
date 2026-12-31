@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 17 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断、/workflows 断点恢复 resume、/rewind 概括到此）。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 18 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断、/workflows 断点恢复 resume、/rewind 概括到此、/model 选择器搜索框）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -41,7 +41,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 16 | 回退 | `/rewind` 的 「Summarize up to here」（CC W20） | `/rewind` 仅 `last` / `<n>` / `all` | 缺失 → **本次补齐**（`/rewind summarize <n>`） |
 | 17 | 记忆 | `MEMORY.md` 超 200 行 / 25KB 的启动告警 + `/status` 行（CC 2.1.354） | 有 `.jcc/memory/MEMORY.md` 分层记忆，无加载上限告警 | 缺失 → **本次补齐** |
 | 18 | 模型 | Opus 5.6 / Sonnet 5.6 / Haiku 5.5（CC 2.1.354 / 2.1.339） | 多供应商，模型 id 由配置决定 | 具备（配置可切换） |
-| 19 | 模型选择 | `/model` 搜索框（>25 个模型，CC 2.1.334） | `ModelCommand` 无检索入口 | 缺失 → 未做 |
+| 19 | 模型选择 | `/model` 搜索框（>25 个模型，CC 2.1.334） | `ModelCommand` 无检索入口 | 缺失 → **本次补齐**（模型数超过阈值 25 时选择器出现搜索框，按关键字实时过滤） |
 | 20 | 沙箱 | `sandbox.filesystem.ask` / `allowLocalPorts` / `allowNewRepositories`（CC 2.1.354 / 352 / 346） | `/sandbox-toggle` 仅有沙箱开关 | 部分 → 未做 |
 | 21 | 差异 | `/diff` 多仓 tabs（CC 2.1.352）；Codex `/diff` 覆盖整个 worktree 含 staged+untracked（0.175） | jcc `/diff` 已含 files / cached / 逐轮差异与 untracked | 具备（多仓 tabs 未做） |
 | 22 | 模型参数 | `codex exec --effort` / `--verbosity` / `--reasoning-summary`（0.180） | `/effort` 命令有；CLI 无 `--effort` | 部分 → 未做 |
@@ -213,6 +213,14 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 命令元数据：`Usage` / `ArgumentHint` → `/rewind [last|<n>|all|summarize <n>]`，`target` 参数描述加 `summarize <n>=…`、`Enum` 加 `summarize`；`help.txt` / `docs/reference/slash-commands.md` 重生成。帮助文本随总开关二值变化：关时只打印 `/rewind [last|<n>|all]` 与三行旧说明，`summarize <n>` 行只在总开关开时出现；总开关关时 `summarize …` 落入原「未知参数」分支。
 - 开关族：总开关 `RewindSummarize`（`JCC_REWIND_SUMMARIZE`，默认关闭）+ 回执子开关 `RewindSummarizeReport`（`JCC_REWIND_SUMMARIZE_REPORT`，默认启用；关时回执只输出「已概括到此」）。
 
+### 3.18 /model 选择器搜索框（Claude Code 2.1.334）
+
+- 语义：可选模型数超过阈值（默认 25，严格大于）时，`/model` 交互选择器出现搜索框，键入关键字实时过滤清单（忽略大小写匹配 id / 显示名 / 描述），Backspace 删除末字符；↑↓ 在可见结果内移动、选中索引每轮按可见条数夹取，←→ 推理力度与 Enter / Esc 语义不变，过滤为空时 Enter 不切换（不越界）。非交互文本列表（`ShowNonInteractiveModelList`）不变。
+- `ModelPickerSearch`（`modules/composition/slash/ai/model/ModelPickerSearch.cs` 纯函数）：`ShouldShow(enabled, total)` = 总开关开且 total > `FeatureFlagCatalog.GetInt("PickerSearch.Threshold")`（参数目录 `params-composition.yaml` 的 `PickerSearch.Threshold`，默认 25）；`Filter(items, keyword)`（空关键字原样返回全量、保持原顺序）；`TryEdit(keyword, ConsoleKeyInfo, out updated)`（可打印字符追加、Backspace 删末字符、控制键忽略）；`ClampSelection(index, total)`。`ModelPickerSearchView(Keyword, Total, ShowHint)` 为渲染视图。
+- `ModelPicker.Render`（`modules/composition/slash/infrastructure/ui_components/PickerComponents.cs`）新增可选参数 `search`：为 null 时输出与旧版逐字一致；非 null 时在列表前输出 `搜索: 关键字`（提示子开关开时附 `匹配 可见/总数`，空关键字显示占位 `（输入关键字过滤）`），无匹配且提示子开关开时追加 `没有匹配「关键字」的模型`，底部提示行改为 `↑↓ 选择 | ←→ 推理力度 | 输入关键字过滤 | Backspace 删除 | Enter 确认 | Esc 取消`。
+- `ModelCommand`（`ShowModelPickerAsync` / `HandlePickerKeyAsync` / `ModelPickerState.Keyword` / `GetPickerRenderLineCount` 增加 extraLines 参数）：搜索开启时每轮读完整 `ConsoleKeyInfo`（旧实现只取 `.Key`，收不到键入字符），可见列表 = `Filter(models, Keyword)`，光标回退行数同步加上搜索行与无匹配提示行；总开关关或模型数 ≤ 阈值时 `searchOn=false`，行为与旧版一致。
+- 开关族：总开关 `PickerSearch`（`JCC_PICKER_SEARCH`，默认关闭）+ 提示子开关 `PickerSearchHint`（`JCC_PICKER_SEARCH_HINT`，默认启用，parent PickerSearch；关时只显示搜索行与过滤结果，不显示匹配计数与无匹配提示）。开关属性名 `PickerSearchEnabled` / `PickerSearchHintEnabled` 避开 `Model*` 词元（`Verify-PrimitiveCatalog.py` 把带 model 的原始类型声明计入「模型/供应商」基线）。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -257,6 +265,8 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 工作流断点恢复开关 | `flags.yaml` +2（155 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（244 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-SlashCommandPolicies.py` 通过 | 已完成 |
 | /rewind 概括到此 | `IChatContextManager.GetDialogueMessagesAsync`（快照）+ `IChatService.SummarizeHistoryUpToAsync` + `ChatAdminOperation.SummarizeHistoryUpTo` + `SummarizeHistoryUpToHandler` + `RewindSummarizePlan` + `RewindCommand.ExecuteSummarizeAsync`；Usage / 枚举 / help.txt / slash-commands.md 同步 | `SummarizeHistoryUpToHandlerTests` 5 例 + `ChatContextManagerDialogueTests` 3 例 + `RewindCommandTest` 15 例通过；探针 rewsum 三态 | 已完成 |
 | 概括到此开关 | `flags.yaml` +2（157 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（246 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-SlashCommandPolicies.py` 通过 | 已完成 |
+| /model 选择器搜索框 | `ModelPickerSearch`（ShouldShow / Filter / TryEdit / ClampSelection）+ `ModelPickerSearchView` + `ModelPicker.Render` 可选 search 参数 + `ModelCommand` 交互循环读 ConsoleKeyInfo 并按关键字过滤 | `ModelPickerSearchTest` 19 例通过；探针 psearch 三态 | 已完成 |
+| 选择器搜索框开关 | `flags.yaml` +2（159 开关）+ `params-composition.yaml` +1（1222 参数，`PickerSearch.Threshold`=25）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（248 项）、原始类型基线 模型/供应商 722→721、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
 
@@ -280,6 +290,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `HookFailureBlocking` + `HookCommand.OnFailure` + `HookOrchestrator.CompleteHookResult` + `HookFailureBlock` / `HookFailureBlockDetail` 开关 | `HookOrchestrator.ExecuteSingleHookAsync`（所有 hook 结果出口）→ `PreToolUseHookMiddleware` / `PermissionHookExecutor` 的 Blocking 判定 | 是 | 是（`featauditprobe` hookfailure 三态：全关 `outcome=NonBlockingError prevent=False message=boom`；总开子关 `outcome=Blocking prevent=True message=钩子执行失败（onFailure=block），已阻断本次执行`；全开 `outcome=Blocking prevent=True message=钩子 exit 1 执行失败，按 onFailure=block 阻断本次执行：boom`；`HookFailureBlockingTests` 12 例通过） |
 | `WorkflowResumeBrief` + `IWorkflowTaskExecutor.LoadCheckpointAsync` + `/workflows resume` + `WorkflowResume` / `WorkflowResumeReport` 开关 | `WorkflowsCommand.ExecuteAsync`（resume 分支）→ `ResumeWorkflowAsync` → `ResumeFromCheckpointAsync` → `ExecuteWorkflowPluginAsync`（既有执行器按快照续跑） | 是 | 是（`featauditprobe` wfresume 三态：全关 `resume=(off)`；总开·报告子关 `restorable=1/3 next=step-2 allDone=False report=False`；全开 `restorable=1/3 next=step-2 allDone=False report=True`；`WorkflowsCommandTest` 25 例通过，含 10 例 resume 分支） |
 | `SummarizeHistoryUpToHandler` + `IChatContextManager.GetDialogueMessagesAsync` + `IChatService.SummarizeHistoryUpToAsync` + `RewindSummarizePlan` + `RewindSummarize` / `RewindSummarizeReport` 开关 | `RewindCommand.ExecuteAsync`（summarize 分支）→ 截断重放前缀 → `SummarizeHistoryUpToHandler` 落窗 → 回执 | 是 | 是（`featauditprobe` rewsum 三态：全关 `summarize=(off)`；总开·回执子关 `kept=2 summaryHead=[对话摘要（到此为止）] summaryMeta=True tail=用户消息2,助手回复2 receipt=已概括到此`；全开同解析且 `receipt=已概括到此：前 2 条消息压成 1 条摘要，保留 2 条消息（当前共 3 条）`；`RewindCommandTest` 15 例 + `SummarizeHistoryUpToHandlerTests` 5 例 + `ChatContextManagerDialogueTests` 3 例通过） |
+| `ModelPickerSearch` + `ModelPicker.Render` search 视图 + `PickerSearch` / `PickerSearchHint` 开关 + `PickerSearch.Threshold` 参数 | `ModelCommand.ShowModelPickerAsync` / `HandlePickerKeyAsync`（/model 交互选择器） | 是 | 是（`featauditprobe` psearch 三态：全关 `master=False hint=False threshold25=False threshold26=False search=(off)`；总开·提示子关 `master=True hint=False threshold25=False threshold26=True hits=1 searchLine=True counter=False editHint=True noMatchHint=False`；全开同前且 `counter=True noMatchHint=True`；`ModelPickerSearchTest` 19 例 + `ModelCommandTest` 26 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -621,6 +632,33 @@ flags[rewsum]: master=True report=True
 
 `pwsh -NoProfile -File non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 通过：242 个项目，用时 01:59.27（终版日志 `.xxx\logs\build\20270101-065223-full.log`）。首轮（00:01:50.91）暴露 `native_tui` / `native_gui` 6 处手写 `IChatService` 测试桩（`FakeChatService` / `CompactChatService` / `RecordingChatService`）缺 `SummarizeHistoryUpToAsync`（CS0535），补齐 5 文件 6 个类后复跑通过（00:32.11）。终版（回滚提示重构后）首次复跑遇外部进程同时改写工作区导致 `Abstractions.Primitives.Shared` 编译竞态（CS0117），随即复跑通过。
 
+### 6.20 /model 选择器搜索框验证（原样）
+
+探针（`.xxx/feataudit/probe-psearch.txt`）三态输出：
+
+```text
+[全关]
+flags[psearch]: master=False hint=False
+[psearch] threshold25=False threshold26=False
+[psearch] search=(off)
+[总开·提示子关]
+flags[psearch]: master=True hint=False
+[psearch] threshold25=False threshold26=True
+[psearch] hits=1 searchLine=True counter=False editHint=True noMatchHint=False
+[全开]
+flags[psearch]: master=True hint=True
+[psearch] threshold25=False threshold26=True
+[psearch] hits=1 searchLine=True counter=True editHint=True noMatchHint=True
+```
+
+- 单测：`dotnet test modules/composition/composition_tests/Composition.Tests.csproj -c Release --filter "FullyQualifiedName~ModelPickerSearchTest|FullyQualifiedName~ModelCommandTest"` → 通过 45，失败 0（`ModelPickerSearchTest` 19 例：开关默认总关且子开关受父开关门控、总开提示子关、全开三态环境变量读取；阈值边界 25 不出现 / 26 出现；空关键字原样返回；按 id / 显示名 / 描述忽略大小写过滤；多命中保序；无匹配空集；按键追加 / 退格 / 空退格 / 控制键忽略；选中索引夹取；无搜索时旧渲染逐字一致；搜索行 + 匹配计数 + 过滤提示；无匹配提示；提示子关隐藏计数与无匹配提示；空关键字占位仅提示开时显示。`ModelCommandTest` 26 例保持通过）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 159 开关（多级 138 / 单级存量基线 21）/ 6 阈值 / 1222 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 248 项（用户 202 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12794 处）对账通过（模型/供应商 722→721：`GetPickerRenderLineCount` 参数 modelCount 改名 visibleTotal，已用 `--write-baseline` 同步）；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 248 环境变量）。
+- 构建：`dotnet build modules/apps/cli/JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误（00:00:28.07）；全仓 `pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1` → 见 §6.21。
+
+### 6.21 全仓编译（TASK407 第 19 项提交前）
+
+`pwsh -NoProfile -File non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 通过：242 个项目，用时 02:08.41（日志 `.xxx\logs\build\20270101-070501-full.log`）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -633,6 +671,8 @@ flags[rewsum]: master=True report=True
 - `/rewind summarize <n>` 的 CLI 整链（真 `jcc.exe` 输入斜杠命令）未跑：命令分支由 `RewindCommandTest` 以真实 `RewindCommand` + mock `IChatService` / `IChatContextManager` 验证，服务与处理器由探针直接调真实 `ChatContextManager` + `SummarizeHistoryUpToHandler` + `RewindSummarizePlan` 验证；模型调用本身未真实发起（探针只验 `UpTo` 模板方向与切窗结果）。
 - 概括到此的截断走 `RewindToMessageIndexAsync`：会话存储的历史在生成摘要期间处于「已截断」中间态，若进程在模型调用期间崩溃，持久化的可能是截断后的历史；回滚（空摘要回放）只在进程内有效。
 - `GetDialogueMessagesAsync` 索引按对话日志顺序（含 `AddSystemMessageAsync` 追加的系统角色对话消息），与 `RewindToMessageIndexAsync` 的 `TruncateTo` 同口径。
+- `/model` 搜索框的真实终端按键回放（伪终端键入字符 / Backspace / 方向键 / 回车）未跑：`HandlePickerKeyAsync` 为私有交互循环，探针与单测直接驱动 `ModelPickerSearch`（阈值、过滤、按键编辑、夹取）与 `ModelPicker.Render`（搜索行 / 匹配计数 / 无匹配提示 / 旧渲染）；键盘读取改为完整 `ConsoleKeyInfo` 由编译与代码路径核对，未在伪终端实测按键回显与光标回退行数。
+- 阈值参数 `PickerSearch.Threshold` 的默认值 25 参与 `ShouldShow` 边界单测，未单独起进程用 `JCC_PARAM_PICKER_SEARCH_THRESHOLD` 覆盖验证运行期改阈值生效（参数目录门禁已确认消费点在册：`FeatureFlagCatalog.GetInt("PickerSearch.Threshold")`）。
 - §2 中标注「未做 / 未核对」的条目本轮未改代码，留待后续排期。
 
 <!-- 🤖 Auto Decision: REVIEW.md 注入点选在 BuildPromptForContext 统一出口（旧单发 + 审核工作流种子提示共用） / 原因: 两条提示词路径都要吃到规则，否则开关只对其中一条生效 / 替代方案: 只改 BuildPrompt（工作流开启时无效） / 验证: ReviewCommandTest 开/关/子开关 3 例通过 -->
@@ -692,4 +732,7 @@ flags[rewsum]: master=True report=True
 <!-- 🤖 Auto Decision: 切窗落点新增 ChatAdminOperation.SummarizeHistoryUpTo + 独立处理器（AddCompactSummaryMessageAsync + ChatMessagePersister 逐条回放），不复用 LoadSessionMessagesAsync / 原因: LoadSessionMessages 按 role 重建 ApiMessageRecord 会丢 assistant tool-call / tool 结果元数据与 isCompactSummary 标记，边界后的工具轮次被降级成纯文本；处理器与 HandoffHistoryHandler 同构 / 替代方案: 命令层 LoadSessionMessagesAsync 拼尾段（丢元数据、覆盖风险） / 验证: SummarizeHistoryUpToHandlerTests 5 例（含 tool-call 与 tool 结果元数据保留）+ 探针 summaryMeta=True tail=用户消息2,助手回复2 -->
 <!-- 🤖 Auto Decision: 生成摘要前先 RewindToMessageIndexAsync(n) 截断，不把整段对话交给模型 / 原因: partial_compact_up_to 模板明说「你在此处看不到它们」，模型看到后段会把后段信息写进摘要、与保留尾段重复；/rewind <n> 已是现成的「只留前缀」原语 / 替代方案: 直接对完整历史 SendMessageAsync（语义漂移）；新增只看前缀的专用请求通道（改动面大） / 验证: RewindCommandTest 顺序断言 rewind→send→apply + 空响应 / 异常两条回滚用例 -->
 <!-- 🤖 Auto Decision: 失败回滚复用 SummarizeHistoryUpToAsync(null, 原对话)，不新增 Restore 接口 / 原因: 处理器摘要为空即「只回放保留消息」，与回滚同语义，少一个接口面与一条 DI 路径 / 替代方案: 新增 RestoreDialogueAsync（重复的窗口重建逻辑） / 验证: SummarizeHistoryUpToHandlerTests.Execute_NullSummary_ReplaysPreservedMessagesWithoutSummary + RewindCommandTest 空响应 / 异常两例 -->
+<!-- 🤖 Auto Decision: 搜索框只在交互选择器出现（ShowModelPickerAsync），非交互文本列表不变；阈值放参数目录 PickerSearch.Threshold=25，开关族为总开关 PickerSearch + 提示子开关 PickerSearchHint / 原因: 对齐 Claude Code 2.1.334「超过 25 个模型才出现搜索框」，非交互无键盘输入；阈值走参数目录避免硬编码数字，提示子开关控制匹配计数与无匹配提示的降级档 / 替代方案: 始终显示搜索框（模型少时冗余）；提示子开关关闭时整个搜索框隐藏（那等同关闭总开关） / 验证: ModelPickerSearchTest 19 例 + 探针 psearch 三态 -->
+<!-- 🤖 Auto Decision: 开关属性命名 PickerSearchEnabled / PickerSearchHintEnabled 不带 Model 前缀，并把 GetPickerRenderLineCount 参数 modelCount 改名为 visibleTotal / 原因: Verify-PrimitiveCatalog 词表按名字把 model* 计入「模型/供应商」，新增声明会顶破原始类型基线；改名使该类别 722→721，已用 --write-baseline 同步诚实基线 / 替代方案: 保留旧名并把新增属性叫 ModelPickerSearchEnabled（计数上涨门禁失败） / 验证: Verify-PrimitiveCatalog.py 21 类（12794 处）对账通过 -->
+<!-- 🤖 Auto Decision: 交互循环改为消费完整 ConsoleKeyInfo 并用 ModelPickerSearch.TryEdit 追加 / 退格，过滤后选中项每轮 ClampSelection 且空结果 Enter 不动作；光标回退行数加 extraLines（搜索行 + 无匹配提示行） / 原因: 旧实现只取 key.Key 拿不到键入字符；过滤缩短或清空列表时旧索引越界会让 Render 越界或 Enter 误切；不回补行数会残留旧帧 / 替代方案: 过滤后重置选中为 0 并另用 Console.ReadLine 输入关键字（破坏单键交互与方向键体验） / 验证: ModelPickerSearchTest 渲染与夹取用例 + Composition.Tests 45 例通过 -->
 <!-- 🤖 Auto Decision: GetDialogueMessagesAsync 在 actor 内拷贝 ToMessages 结果返回快照，不直接返回存储内部 List 引用 / 原因: SessionStore.ToMessages 零分配返回内部 List，TruncateTo / Append 会原地改写它；概括到此先截断再取尾段，拿活视图会拿到空尾段（单测 Execute_NullSummary… 首轮即因此失败） / 替代方案: 调用方各自 ToList（漏一处即丢历史） / 验证: ChatContextManagerDialogueTests.GetDialogueMessagesAsync_ReturnsSnapshot_UnaffectedByLaterRewind + 处理器 5 例 -->

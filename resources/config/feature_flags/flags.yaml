@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（157 项）
+# flags：布尔安全开关（159 项）
 schema_version: 1
 
 flags:
@@ -1193,3 +1193,18 @@ flags:
     group: behavior
     parent: RewindSummarize
     description: "概括到此-回执子开关（默认启用；挂在 RewindSummarize 下，开启时回执输出概括条数与保留条数，关闭时只输出简短提示）"
+  - key: PickerSearch
+    env: JCC_PICKER_SEARCH
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "模型选择器搜索框总开关（默认关闭；开启后 /model 交互选择器在可选模型数超过阈值（默认 25）时显示搜索框，按关键字实时过滤模型，对齐 Claude Code 2.1.334）"
+  - key: PickerSearchHint
+    env: JCC_PICKER_SEARCH_HINT
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: PickerSearch
+    description: "模型选择器搜索框-提示子开关（默认启用；挂在 PickerSearch 下，开启时搜索行显示匹配计数并在无匹配时给出提示，关闭时只显示搜索行与过滤结果）"

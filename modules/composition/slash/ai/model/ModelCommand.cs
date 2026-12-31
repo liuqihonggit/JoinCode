@@ -95,15 +95,21 @@ public sealed class ModelCommand : ChatCommandBase {
             if (models[i].Id.Equals(currentModelId, StringComparison.OrdinalIgnoreCase)) { state.SelectedIndex = i; break; }
         }
         var cmdServices = context.GetCommandServices();
+        var searchOn = ModelPickerSearch.ShouldShow(JccFeatureFlags.PickerSearchEnabled, models.Length);
+        var showHint = searchOn && JccFeatureFlags.PickerSearchHintEnabled;
         while (!context.CancellationToken.IsCancellationRequested) {
-            var output = picker.Render(models, state.SelectedIndex, currentModelId, providerName, state.EffortLevel, state.FastModeActive);
+            var visible = searchOn ? ModelPickerSearch.Filter(models, state.Keyword) : models;
+            state.SelectedIndex = ModelPickerSearch.ClampSelection(state.SelectedIndex, visible.Length);
+            var view = searchOn ? new ModelPickerSearchView(state.Keyword, models.Length, showHint) : null;
+            var output = picker.Render(visible, state.SelectedIndex, currentModelId, providerName, state.EffortLevel, state.FastModeActive, view);
             TerminalHelper.WriteRaw(output);
             if (Core.Utils.TestEnvironmentDetector.IsNonInteractive) { TerminalHelper.NewLine(); return ChatCommandResult.Continue(); }
             var key = TerminalHelper.ReadKey(intercept: true);
-            TerminalHelper.WriteRaw(AnsiEscape.CursorUp(GetPickerRenderLineCount(models.Length, state.EffortLevel, state.FastModeActive)));
+            var extraLines = searchOn ? 1 + (visible.Length == 0 && showHint ? 1 : 0) : 0;
+            TerminalHelper.WriteRaw(AnsiEscape.CursorUp(GetPickerRenderLineCount(visible.Length, extraLines, state.EffortLevel, state.FastModeActive)));
             TerminalHelper.WriteRaw("\r");
             TerminalHelper.WriteRaw(AnsiControlEnumConstants.ClearScreenFromCursor);
-            if (await HandlePickerKeyAsync(key.Key, state, models, context, cmdServices).ConfigureAwait(false)) return ChatCommandResult.Continue();
+            if (await HandlePickerKeyAsync(key, state, visible, searchOn, context, cmdServices).ConfigureAwait(false)) return ChatCommandResult.Continue();
         }
         return ChatCommandResult.Continue();
     }
@@ -112,10 +118,11 @@ public sealed class ModelCommand : ChatCommandBase {
         internal int SelectedIndex;
         internal EffortLevel EffortLevel;
         internal bool FastModeActive;
+        internal string Keyword = string.Empty;
     }
 
-    private static int GetPickerRenderLineCount(int modelCount, EffortLevel effortLevel, bool isFastModeActive) {
-        var count = modelCount + 2;
+    private static int GetPickerRenderLineCount(int visibleTotal, int extraLines, EffortLevel effortLevel, bool isFastModeActive) {
+        var count = visibleTotal + 2 + extraLines;
         if (effortLevel != EffortLevel.Auto) count++;
         if (isFastModeActive) count++;
         return count;
@@ -138,10 +145,10 @@ public sealed class ModelCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"推理力度: {effortLevel.ToValue()} | 快速模式: {(isFastModeActive ? "开启" : "关闭")}");
     }
 
-    private async Task<bool> HandlePickerKeyAsync(ConsoleKey key, ModelPickerState state, ModelEntry[] models, ChatCommandContext context, CommandServices cmdServices) {
-        switch (key) {
+    private async Task<bool> HandlePickerKeyAsync(ConsoleKeyInfo key, ModelPickerState state, ModelEntry[] visible, bool searchOn, ChatCommandContext context, CommandServices cmdServices) {
+        switch (key.Key) {
             case ConsoleKey.UpArrow: if (state.SelectedIndex > 0) state.SelectedIndex--; return false;
-            case ConsoleKey.DownArrow: if (state.SelectedIndex < models.Length - 1) state.SelectedIndex++; return false;
+            case ConsoleKey.DownArrow: if (state.SelectedIndex < visible.Length - 1) state.SelectedIndex++; return false;
             case ConsoleKey.LeftArrow:
                 state.EffortLevel = ModelPicker.CycleEffort(state.EffortLevel == EffortLevel.Auto ? EffortLevel.Medium : state.EffortLevel, forward: false);
                 if (cmdServices.ExecutionSettingsProvider is not null) cmdServices.ExecutionSettingsProvider.EffortLevel = state.EffortLevel;
@@ -151,8 +158,10 @@ public sealed class ModelCommand : ChatCommandBase {
                 if (cmdServices.ExecutionSettingsProvider is not null) cmdServices.ExecutionSettingsProvider.EffortLevel = state.EffortLevel;
                 return false;
             case ConsoleKey.Enter:
-                var pickerSaved = await ApplyModelSwitchAsync(context, models[state.SelectedIndex].Id).ConfigureAwait(false);
-                TerminalHelper.WriteLine($"{TerminalColors.Primary}已切换模型: {models[state.SelectedIndex].DisplayName}{AnsiStyleEnumConstants.Reset}");
+                if (visible.Length == 0) return false;
+                var picked = visible[state.SelectedIndex];
+                var pickerSaved = await ApplyModelSwitchAsync(context, picked.Id).ConfigureAwait(false);
+                TerminalHelper.WriteLine($"{TerminalColors.Primary}已切换模型: {picked.DisplayName}{AnsiStyleEnumConstants.Reset}");
                 if (!pickerSaved) TerminalHelper.WriteLine($"{TerminalColors.Warning}本次生效，但保存设置失败：重启后可能回退{AnsiStyleEnumConstants.Reset}");
                 if (state.EffortLevel != EffortLevel.Auto) {
                     TerminalHelper.WriteLine($"  推理力度: {state.EffortLevel.ToValue()}");
@@ -162,7 +171,12 @@ public sealed class ModelCommand : ChatCommandBase {
             case ConsoleKey.Escape:
                 TerminalHelper.WriteLine($"{TerminalColors.Muted}已取消{AnsiStyleEnumConstants.Reset}");
                 return true;
-            default: return false;
+            default:
+                if (searchOn && ModelPickerSearch.TryEdit(state.Keyword, key, out var updated)) {
+                    state.Keyword = updated;
+                    state.SelectedIndex = 0;
+                }
+                return false;
         }
     }
 

@@ -482,4 +482,10 @@ public enum JccFeatureFlag {
 
     /// <summary>概括到此-回执子开关（<c>JCC_REWIND_SUMMARIZE_REPORT</c>，默认启用；挂在 RewindSummarize 下，开启时回执输出概括条数与保留条数，关闭时只输出简短提示）。</summary>
     RewindSummarizeReport,
+
+    /// <summary>模型选择器搜索框总开关（<c>JCC_PICKER_SEARCH</c>，默认关闭；开启后 /model 交互选择器在可选模型数超过阈值（默认 25）时显示搜索框，按关键字实时过滤模型，对齐 Claude Code 2.1.334）。</summary>
+    PickerSearch,
+
+    /// <summary>模型选择器搜索框-提示子开关（<c>JCC_PICKER_SEARCH_HINT</c>，默认启用；挂在 PickerSearch 下，开启时搜索行显示匹配计数并在无匹配时给出提示，关闭时只显示搜索行与过滤结果）。</summary>
+    PickerSearchHint,
 }

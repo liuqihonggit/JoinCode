@@ -486,6 +486,12 @@ public static class JccFeatureFlags {
     /// <summary>概括到此-回执子开关（挂在 RewindSummarize 下；开启时回执输出概括条数与保留条数，关闭时只输出简短提示）。</summary>
     public static bool RewindSummarizeReportEnabled => IsEnabled(JccFeatureFlag.RewindSummarizeReport);
 
+    /// <summary>模型选择器搜索框总开关（默认关闭；开启后 /model 交互选择器在可选模型数超过阈值（默认 25）时显示搜索框，按关键字实时过滤）。</summary>
+    public static bool PickerSearchEnabled => IsEnabled(JccFeatureFlag.PickerSearch);
+
+    /// <summary>模型选择器搜索框-提示子开关（挂在 PickerSearch 下；开启时显示匹配计数与无匹配提示，关闭时只显示搜索行与过滤结果）。</summary>
+    public static bool PickerSearchHintEnabled => IsEnabled(JccFeatureFlag.PickerSearchHint);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

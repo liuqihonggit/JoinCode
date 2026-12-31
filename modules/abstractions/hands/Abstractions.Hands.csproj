@@ -4,6 +4,7 @@
         <ProjectType>library</ProjectType>
   <Description>JoinCode 抽象层 — 手部契约（工具/命令/调度/技能）</Description>
     <AllowPack>true</AllowPack>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

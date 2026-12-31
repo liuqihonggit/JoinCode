@@ -13,9 +13,11 @@ public static class LineSpanIndexer {
     /// <param name="ct">取消令牌（可选）</param>
     /// <returns>行范围列表，每项为 (起始偏移, 行长度)</returns>
     public static List<LineCharRange> BuildLineRanges(ReadOnlySpan<char> content, CancellationToken ct = default) {
-        var lineRanges = new List<LineCharRange>();
         if (content.Length == 0)
-            return lineRanges;
+            return new List<LineCharRange>();
+        // Pre-size from the vectorized newline count: exact capacity avoids repeated
+        // doubling/growth copies for large files while the extra scan is SIMD-bound.
+        var lineRanges = new List<LineCharRange>(content.Count('\n') + 1);
         var pos = 0;
         while (pos < content.Length) {
             ct.ThrowIfCancellationRequested();
@@ -60,7 +62,8 @@ public static class LineSpanIndexer {
 
 /// <summary>
 /// 行字符范围 — 行起始偏移与行长度（不含行尾换行符）
+/// <para>值类型：每行 8 字节内联存储在 List 中，避免大文件逐行堆分配（旧引用类型每行 24+ 字节对象头）。</para>
 /// </summary>
 /// <param name="Start">行起始字符偏移</param>
 /// <param name="Length">行长度(字符数, 已排除 \r 与 \n)</param>
-public sealed record LineCharRange(int Start, int Length);
+public readonly record struct LineCharRange(int Start, int Length);

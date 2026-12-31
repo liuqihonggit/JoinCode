@@ -86,8 +86,10 @@ public sealed class GitignoreMatcher {
     /// <param name="isDirectory">是否为目录</param>
     /// <returns>true 表示被忽略</returns>
     public bool IsIgnored(string relativePath, bool isDirectory = false) {
-        // 规范化路径分隔符
-        var normalizedPath = relativePath.Replace('\\', '/');
+        // 规范化路径分隔符（无 \ 时不分配新串）
+        var normalizedPath = relativePath.Contains('\\')
+            ? relativePath.Replace('\\', '/').AsSpan()
+            : relativePath.AsSpan();
 
         // 按规则顺序应用（后出现的规则优先级更高）
         var ignored = false;
@@ -96,7 +98,7 @@ public sealed class GitignoreMatcher {
             if (rule.DirectoryOnly && !isDirectory)
                 continue;
 
-            if (Matches(rule, normalizedPath, isDirectory)) {
+            if (Matches(rule, normalizedPath)) {
                 ignored = !rule.Negated;
             }
         }
@@ -105,10 +107,10 @@ public sealed class GitignoreMatcher {
     }
 
     /// <summary>
-    /// 判断给定路径是否匹配规则
+    /// 判断给定路径是否匹配规则（span 切片零分配）
     /// </summary>
-    private static bool Matches(GitignoreRule rule, string path, bool isDirectory) {
-        var pattern = rule.Pattern;
+    private static bool Matches(GitignoreRule rule, ReadOnlySpan<char> path) {
+        var pattern = rule.Pattern.AsSpan();
 
         if (rule.Anchored) {
             // 锚定模式：从根目录开始匹配
@@ -121,12 +123,12 @@ public sealed class GitignoreMatcher {
 
             // 再尝试匹配路径的任意后缀
             // 如模式 "foo" 匹配 "a/b/foo" 和 "a/foo"
-            var lastSlash = path.LastIndexOf('/');
+            var lastSlash = MemoryExtensions.LastIndexOf(path, '/');
             while (lastSlash >= 0) {
                 var suffix = path[(lastSlash + 1)..];
                 if (GlobMatch(pattern, suffix))
                     return true;
-                lastSlash = path.LastIndexOf('/', lastSlash - 1);
+                lastSlash = lastSlash > 0 ? MemoryExtensions.LastIndexOf(path[..lastSlash], '/') : -1;
             }
 
             return false;
@@ -136,9 +138,9 @@ public sealed class GitignoreMatcher {
     /// <summary>
     /// 简单的 glob 模式匹配，支持 * ? ** 和字符范围
     /// </summary>
-    private static bool GlobMatch(string pattern, string path) {
+    private static bool GlobMatch(ReadOnlySpan<char> pattern, ReadOnlySpan<char> path) {
         // 处理 ** 模式
-        var doubleStarIndex = pattern.IndexOf("**", StringComparison.Ordinal);
+        var doubleStarIndex = pattern.IndexOf("**".AsSpan());
         if (doubleStarIndex >= 0) {
             return MatchDoubleStar(pattern, path, doubleStarIndex);
         }
@@ -150,7 +152,7 @@ public sealed class GitignoreMatcher {
     /// <summary>
     /// 处理 ** 通配符的匹配
     /// </summary>
-    private static bool MatchDoubleStar(string pattern, string path, int doubleStarIndex) {
+    private static bool MatchDoubleStar(ReadOnlySpan<char> pattern, ReadOnlySpan<char> path, int doubleStarIndex) {
         // ** 匹配零个或多个目录
         var prefix = pattern[..doubleStarIndex];
         var suffix = pattern[(doubleStarIndex + 2)..];
@@ -168,7 +170,7 @@ public sealed class GitignoreMatcher {
 
         // **/suffix — suffix 匹配路径的任意后缀
         // 去除 suffix 开头的 /
-        if (suffix.StartsWith('/'))
+        if (suffix[0] == '/')
             suffix = suffix[1..];
 
         // 尝试从每个 / 位置匹配 suffix
@@ -176,9 +178,9 @@ public sealed class GitignoreMatcher {
         while (true) {
             if (MatchSimple(suffix, 0, path, pos))
                 return true;
-            var nextSlash = path.IndexOf('/', pos);
-            if (nextSlash < 0) break;
-            pos = nextSlash + 1;
+            var relSlash = MemoryExtensions.IndexOf(path[pos..], '/');
+            if (relSlash < 0) break;
+            pos += relSlash + 1;
         }
 
         return MatchSimple(suffix, 0, path, pos);
@@ -187,7 +189,7 @@ public sealed class GitignoreMatcher {
     /// <summary>
     /// 简单 glob 匹配（不含 **），支持 * ? [a-z]；迭代 + 单点回溯，避免递归栈深。
     /// </summary>
-    private static bool MatchSimple(string pattern, int pi, string path, int si) {
+    private static bool MatchSimple(ReadOnlySpan<char> pattern, int pi, ReadOnlySpan<char> path, int si) {
         var starPi = -1;
         var starSi = 0;
 
@@ -204,7 +206,7 @@ public sealed class GitignoreMatcher {
                     pi++;
 
                 if (pi >= pattern.Length)
-                    return path.IndexOf('/', si) < 0 || si >= path.Length;
+                    return MemoryExtensions.IndexOf(path[si..], '/') < 0 || si >= path.Length;
 
                 starPi = pi;
                 starSi = si;
@@ -228,34 +230,22 @@ public sealed class GitignoreMatcher {
     }
 
     /// <summary>尝试用 pattern[pi] 匹配 path[si]；成功返回消耗的模式字符数（? → 1，[a-z] → 整段长度），失败返回 -1。</summary>
-    private static int MatchToken(string pattern, int pi, string path, int si) {
+    private static int MatchToken(ReadOnlySpan<char> pattern, int pi, ReadOnlySpan<char> path, int si) {
         var pc = pattern[pi];
         if (pc == '?')
             return path[si] == '/' ? -1 : 1;
 
         if (pc == '[') {
-            var closeBracket = pattern.IndexOf(']', pi + 1);
-            if (closeBracket >= 0)
-                return MatchCharClass(pattern.AsSpan(pi + 1, closeBracket - pi - 1), path[si]) ? closeBracket + 1 - pi : -1;
+            var closeBracket = pattern[(pi + 1)..].IndexOf(']');
+            if (closeBracket >= 0) {
+                var charClass = pattern.Slice(pi + 1, closeBracket);
+                return MatchCharClass(charClass, path[si]) ? closeBracket + 2 : -1;
+            }
         }
 
         return char.ToLowerInvariant(pc) == char.ToLowerInvariant(path[si]) ? 1 : -1;
     }
 
-    /// <summary>回溯到最近一个 * 之后：让该 * 多吞一个非 / 字符，失败返回 false。</summary>
-    private static bool Backtrack(string path, ref int pi, ref int si, int starPi, ref int starSi) {
-        if (starPi < 0 || starSi >= path.Length || path[starSi] == '/')
-            return false;
-
-        starSi++;
-        pi = starPi;
-        si = starSi;
-        return true;
-    }
-
-    /// <summary>
-    /// 字符范围匹配
-    /// </summary>
     private static bool MatchCharClass(ReadOnlySpan<char> charClass, char c) {
         var negate = false;
         var offset = 0;
@@ -282,6 +272,17 @@ public sealed class GitignoreMatcher {
         }
 
         return negate ? !matched : matched;
+    }
+
+    /// <summary>回溯到最近一个 * 之后：让该 * 多吞一个非 / 字符，失败返回 false。</summary>
+    private static bool Backtrack(ReadOnlySpan<char> path, ref int pi, ref int si, int starPi, ref int starSi) {
+        if (starPi < 0 || starSi >= path.Length || path[starSi] == '/')
+            return false;
+
+        starSi++;
+        pi = starPi;
+        si = starSi;
+        return true;
     }
 
     /// <summary>

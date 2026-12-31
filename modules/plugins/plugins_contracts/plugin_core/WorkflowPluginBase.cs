@@ -69,7 +69,7 @@ public abstract class WorkflowPluginBase : Entity, IWorkflowPlugin, IPluginHeart
     /// <summary>
     /// 卸载插件 — 框架统一处理资源释放
     /// <para>1. 标记死亡(心跳停止)</para>
-    /// <para>2. 释放所有资源(Entity.Dispose → ObjectIdManager.Unregister)</para>
+    /// <para>2. 释放所有资源(Entity.Dispose → EntityResolver.Unregister)</para>
     /// <para>3. 释放非托管资源(ReleaseAll)</para>
     /// <para>4. 子类清理(OnUnload)</para>
     /// <para>UI 资源事件由 PluginManager 负责广播</para>

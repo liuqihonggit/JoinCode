@@ -56,16 +56,6 @@ public sealed class AgentTask : Entity {
         DueDate = dueDate;
         Tags = tags ?? Array.Empty<string>();
         Status = TaskExecutionStatus.Pending;
-
-        Registry.Add(ObjectId, this);
-    }
-
-    /// <summary>
-    /// 惰性释放 — 持久化服务确认数据全部写入后才调用
-    /// </summary>
-    public override void Dispose() {
-        Registry.Remove(ObjectId);
-        base.Dispose();
     }
 
     /// <summary>

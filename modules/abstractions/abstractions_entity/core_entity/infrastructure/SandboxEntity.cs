@@ -21,12 +21,5 @@ public sealed class SandboxEntity : Entity {
     public SandboxEntity(string? workingDirectory = null, string? displayName = null, ObjectId sessionId = default)
         : base(ObjectType.Sandbox, sessionId, displayName ?? workingDirectory) {
         WorkingDirectory = workingDirectory;
-        Registry.Add(ObjectId, this);
-    }
-
-    /// <summary>释放资源。</summary>
-    public override void Dispose() {
-        Registry.Remove(ObjectId);
-        base.Dispose();
     }
 }

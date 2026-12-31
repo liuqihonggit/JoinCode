@@ -29,12 +29,5 @@ public sealed class BuildEntity : Entity {
         : base(ObjectType.Build, sessionId, displayName ?? projectPath) {
         ProjectPath = projectPath;
         Configuration = configuration;
-        Registry.Add(ObjectId, this);
-    }
-
-    /// <summary>释放资源。</summary>
-    public override void Dispose() {
-        Registry.Remove(ObjectId);
-        base.Dispose();
     }
 }

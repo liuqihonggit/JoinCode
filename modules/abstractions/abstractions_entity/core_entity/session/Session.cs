@@ -34,16 +34,6 @@ public sealed class Session : Entity {
         SystemPrompt = systemPrompt;
         CurrentModel = currentModel;
         LastActivityAt = DateTime.UtcNow;
-
-        Registry.Add(ObjectId, this);
-    }
-
-    /// <summary>
-    /// 惰性释放 — 持久化服务确认数据全部写入后才调用
-    /// </summary>
-    public override void Dispose() {
-        Registry.Remove(ObjectId);
-        base.Dispose();
     }
 
     /// <summary>

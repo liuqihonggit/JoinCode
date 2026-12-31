@@ -33,6 +33,18 @@ public static class EntityResolver {
         return entity is not null;
     }
 
+    /// <summary>获取当前所有指定类型的实体 — 业务代码遍历实体的唯一入口。</summary>
+    public static IReadOnlyList<T> GetAll<T>() where T : Entity => ObjectIdManager.GetAll<T>();
+
+    /// <summary>当前身份映射中的实体总数 — 诊断与泄漏检测用。</summary>
+    public static int Count => ObjectIdManager.Count;
+
+    /// <summary>检查指定 <see cref="ObjectId"/> 是否已注册。</summary>
+    public static bool IsRegistered(ObjectId id) => ObjectIdManager.IsRegistered(id);
+
+    /// <summary>清空所有身份映射（仅测试与全局重置使用）。</summary>
+    public static void Clear() => ObjectIdManager.Clear();
+
     /// <summary>注册实体 — 统一写入全局对象表与所属会话作用域，供所有 Entity 基类构造路径复用。</summary>
     public static void Register(Entity entity, bool registerToSessionRouter = true) {
         ArgumentNullException.ThrowIfNull(entity);
@@ -44,9 +56,9 @@ public static class EntityResolver {
     /// <summary>注销实体 — 统一从全局对象表与所属会话作用域移除，返回全局表是否实际移除。</summary>
     public static bool Unregister(Entity entity) {
         ArgumentNullException.ThrowIfNull(entity);
-        var removed = ObjectIdManager.Unregister(entity.ObjectId);
+        var removed = ObjectIdManager.Unregister(entity.ObjectId, entity);
         if (!entity.SessionId.IsEmpty && SessionRouter.TryGetScope(entity.SessionId, out var scope))
-            scope.Value.Unregister(entity.ObjectId);
+            scope.Value.Unregister(entity.ObjectId, entity);
         return removed;
     }
 }

@@ -42,13 +42,6 @@ public sealed class CronTaskEntity : Entity {
         IsPermanent = isPermanent;
         IsDurable = isDurable;
         AgentObjectId = agentObjectId;
-        Registry.Add(ObjectId, this);
-    }
-
-    /// <summary>释放资源。</summary>
-    public override void Dispose() {
-        Registry.Remove(ObjectId);
-        base.Dispose();
     }
 
     /// <summary>判断任务是否已过期。</summary>
@@ -60,11 +53,9 @@ public sealed class CronTaskEntity : Entity {
 }
 
 /// <summary>
-/// CronTask 注册器 — 基于 MapRegistry
+/// CronTask 注册器 — 基于统一身份映射的查询视图
 /// </summary>
-public sealed class CronTaskEntityRegistry : MapRegistry<ObjectId, CronTaskEntity> {
-    internal void Add(ObjectId id, CronTaskEntity task) => AddCore(id, task);
-    internal bool Remove(ObjectId id) => RemoveCore(id);
+public sealed class CronTaskEntityRegistry : EntityRegistryView<CronTaskEntity> {
     /// <summary>获取所有活动任务。</summary>
     public IEnumerable<CronTaskEntity> GetActive() => Where(t => t.LastFiredAt.HasValue);
 }

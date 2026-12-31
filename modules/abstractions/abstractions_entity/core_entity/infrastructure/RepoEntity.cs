@@ -21,12 +21,5 @@ public sealed class RepoEntity : Entity {
     public RepoEntity(string? repoPath = null, string? displayName = null, ObjectId sessionId = default)
         : base(ObjectType.Repo, sessionId, displayName ?? repoPath) {
         RepoPath = repoPath;
-        Registry.Add(ObjectId, this);
-    }
-
-    /// <summary>释放资源。</summary>
-    public override void Dispose() {
-        Registry.Remove(ObjectId);
-        base.Dispose();
     }
 }

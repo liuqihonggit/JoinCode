@@ -27,12 +27,5 @@ public sealed class ShellTaskEntity : Entity {
     public ShellTaskEntity(string? command = null, string? displayName = null, ObjectId sessionId = default)
         : base(ObjectType.ShellCommand, sessionId, displayName ?? command) {
         Command = command;
-        Registry.Add(ObjectId, this);
-    }
-
-    /// <summary>释放资源。</summary>
-    public override void Dispose() {
-        Registry.Remove(ObjectId);
-        base.Dispose();
     }
 }

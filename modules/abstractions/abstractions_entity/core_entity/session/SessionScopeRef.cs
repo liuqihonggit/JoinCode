@@ -34,6 +34,9 @@ public readonly struct SessionScopeRef {
     /// <summary>注销 Entity — 返回是否移除成功</summary>
     public bool Unregister(ObjectId entityId) => _scope.Unregister(entityId);
 
+    /// <summary>注销 Entity — 仅当存在且为指定实例时移除</summary>
+    public bool Unregister(ObjectId entityId, Entity expected) => _scope.Unregister(entityId, expected);
+
     /// <summary>跳转获取 — 插件通过 (sessionId, entityId) 获取强类型 Entity</summary>
     public T? Resolve<T>(ObjectId entityId) where T : Entity
         => _scope.Resolve<T>(entityId);

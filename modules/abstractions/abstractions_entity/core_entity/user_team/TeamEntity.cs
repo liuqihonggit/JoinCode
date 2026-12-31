@@ -38,13 +38,6 @@ public sealed class TeamEntity : Entity {
         Description = description;
         LeadAgentObjectId = leadAgentObjectId;
         LastActivityAt = DateTime.UtcNow;
-        Registry.Add(ObjectId, this);
-    }
-
-    /// <summary>释放资源。</summary>
-    public override void Dispose() {
-        Registry.Remove(ObjectId);
-        base.Dispose();
     }
 
     /// <summary>转换为团队信息 DTO。</summary>
@@ -60,9 +53,7 @@ public sealed class TeamEntity : Entity {
 }
 
 /// <summary>
-/// Team 注册器 — 基于 MapRegistry
+/// Team 注册器 — 基于统一身份映射的查询视图
 /// </summary>
-public sealed class TeamEntityRegistry : MapRegistry<ObjectId, TeamEntity> {
-    internal void Add(ObjectId id, TeamEntity team) => AddCore(id, team);
-    internal bool Remove(ObjectId id) => RemoveCore(id);
+public sealed class TeamEntityRegistry : EntityRegistryView<TeamEntity> {
 }

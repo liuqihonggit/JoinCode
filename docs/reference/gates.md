@@ -4,7 +4,7 @@
 
 > 数据源：`non_deliverables_tools/scripts/Verify-*.py` 模块说明 + `.github/workflows/*.yml` 引用。改动相关区域后按本表选跑门禁（本地运行：`python non_deliverables_tools/scripts/<脚本>`）。
 
-共 **59** 个门禁脚本。
+共 **60** 个门禁脚本。
 
 | 门禁脚本 | 目的（取自脚本头说明） | CI 工作流 |
 |---|---|---|
@@ -21,6 +21,7 @@
 | [`Verify-ConstClassification.py`](../../non_deliverables_tools/scripts/Verify-ConstClassification.py) | 数值常量分类台账门禁 — ADR 0213 阶段三。 | `ci-unit-tests.yml` |
 | [`Verify-DeadCode.py`](../../non_deliverables_tools/scripts/Verify-DeadCode.py) | 死代码同步门禁（TASK362 P5）：只跑 analyze 或受影响的单域 scope，严禁全仓 audit。 | —（本地） |
 | [`Verify-DocMetadata.py`](../../non_deliverables_tools/scripts/Verify-DocMetadata.py) | 文书三要素与时效门禁 — 根因/触发条件/有效期登记对账（JCC-A 条例第三十七、三十三、四十一条）。 | `ci-architecture.yml` |
+| [`Verify-EntityIdentity.py`](../../non_deliverables_tools/scripts/Verify-EntityIdentity.py) | TASK399 门禁：唯一身份映射与实体 Registry 视图边界。 | `ci-architecture.yml` |
 | [`Verify-EnvCatalog.py`](../../non_deliverables_tools/scripts/Verify-EnvCatalog.py) | 环境变量语义词典门禁 — ADR 0213 组织层扩展。 | `ci-unit-tests.yml` |
 | [`Verify-ErrorCatalog.py`](../../non_deliverables_tools/scripts/Verify-ErrorCatalog.py) | 运行时错误词典门禁 — ADR 0213 组织层扩展。 | `ci-unit-tests.yml` |
 | [`Verify-ExecutionToolRegistry.py`](../../non_deliverables_tools/scripts/Verify-ExecutionToolRegistry.py) | 执行工具治理注册表门禁 — ADR 0213。 | `ci-architecture.yml` |

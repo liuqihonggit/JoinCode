@@ -48,16 +48,6 @@ public sealed class Goal : Entity {
         Objective = objective;
         Constraints = constraints ?? [];
         TokenBudget = tokenBudget;
-
-        Registry.Add(ObjectId, this);
-    }
-
-    /// <summary>
-    /// 惰性释放 — 持久化服务确认数据全部写入后才调用
-    /// </summary>
-    public override void Dispose() {
-        Registry.Remove(ObjectId);
-        base.Dispose();
     }
 
     /// <summary>

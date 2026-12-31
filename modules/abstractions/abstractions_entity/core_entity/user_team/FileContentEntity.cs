@@ -21,8 +21,9 @@ public sealed class FileContentEntity : Entity {
         MimeType? mimeType = null,
         FileExtension? extension = null,
         string? displayName = null,
-        ObjectId sessionId = default)
-        : base(ObjectType.File, sessionId, displayName ?? filePath.Value) {
+        ObjectId sessionId = default,
+        bool registerToSessionRouter = true)
+        : base(ObjectType.File, sessionId, displayName ?? filePath.Value, registerToSessionRouter) {
         FilePath = filePath;
         MimeType = mimeType;
         Extension = extension;

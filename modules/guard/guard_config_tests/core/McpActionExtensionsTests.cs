@@ -3,7 +3,7 @@ namespace Host.Tests.ChatCommands;
 /// <summary>
 /// McpAction 枚举扩展方法测试 — 验证 EnumMetadata.Generator 产出正确
 /// 覆盖:ToValue / FromValue / IsDefined / McpActionEnumConstants 常量值
-/// 4 个枚举值(status/reconnect/enable/disable)
+/// 4 个枚举值(status/reconnect/enable/disable) + Events（/mcp events）
 /// </summary>
 public sealed class McpActionExtensionsTests {
     // ===== ToValue 测试 =====
@@ -13,6 +13,7 @@ public sealed class McpActionExtensionsTests {
     [InlineData(McpAction.Reconnect, "reconnect")]
     [InlineData(McpAction.Enable, "enable")]
     [InlineData(McpAction.Disable, "disable")]
+    [InlineData(McpAction.Events, "events")]
     public void ToValue_Should_Return_CorrectString(McpAction value, string expected) {
         value.ToValue().Should().Be(expected);
     }
@@ -24,6 +25,7 @@ public sealed class McpActionExtensionsTests {
     [InlineData("reconnect", McpAction.Reconnect)]
     [InlineData("enable", McpAction.Enable)]
     [InlineData("disable", McpAction.Disable)]
+    [InlineData("events", McpAction.Events)]
     public void FromValue_ValidString_Should_Return_CorrectEnum(string input, McpAction expected) {
         McpActionExtensions.FromValue(input).Should().Be(expected);
     }
@@ -57,6 +59,7 @@ public sealed class McpActionExtensionsTests {
     [InlineData(McpAction.Reconnect)]
     [InlineData(McpAction.Enable)]
     [InlineData(McpAction.Disable)]
+    [InlineData(McpAction.Events)]
     public void RoundTrip_ToValue_ThenFromValue_Should_Return_Same(McpAction value) {
         var s = value.ToValue();
         McpActionExtensions.FromValue(s).Should().Be(value);
@@ -69,6 +72,7 @@ public sealed class McpActionExtensionsTests {
     [InlineData(McpAction.Reconnect, true)]
     [InlineData(McpAction.Enable, true)]
     [InlineData(McpAction.Disable, true)]
+    [InlineData(McpAction.Events, true)]
     public void IsDefined_KnownValue_Should_Return_True(McpAction value, bool expected) {
         McpActionExtensions.IsDefined(value).Should().Be(expected);
     }
@@ -81,14 +85,15 @@ public sealed class McpActionExtensionsTests {
         McpActionEnumConstants.Reconnect.Should().Be("reconnect");
         McpActionEnumConstants.Enable.Should().Be("enable");
         McpActionEnumConstants.Disable.Should().Be("disable");
+        McpActionEnumConstants.Events.Should().Be("events");
     }
 
     // ===== 枚举值数量验证 =====
 
     [Fact]
-    public void AllValues_Should_Be_4() {
+    public void AllValues_Should_Be_5() {
         var values = Enum.GetValues<McpAction>();
-        values.Should().HaveCount(4);
+        values.Should().HaveCount(5);
     }
 
     // ===== 与 CrudAction 边界值不冲突 =====

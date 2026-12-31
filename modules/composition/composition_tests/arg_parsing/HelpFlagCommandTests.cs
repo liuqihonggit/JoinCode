@@ -164,7 +164,7 @@ public sealed class HelpFlagCommandTests {
     [InlineData("worktree", "用法: /worktree [list|create|status|remove|cleanup] [options]")]
     [InlineData("hooks", "用法: /hooks [list|add|remove|test] [args]")]
     [InlineData("install-github-app", "用法: /install-github-app")]
-    [InlineData("mcp", "用法: /mcp [list|status|add|enable|disable|reconnect|remove] [args]")]
+    [InlineData("mcp", "用法: /mcp [list|status|add|enable|disable|reconnect|remove|events] [args]")]
     [InlineData("tools", "用法: /tools [关键词]")]
     [InlineData("simple", "用法: /simple")]
     [InlineData("room", "用法: /room [init|new|ls|in|out|say|log|who|topup|rejoin|model|help]")]

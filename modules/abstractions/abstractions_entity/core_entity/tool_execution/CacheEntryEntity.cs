@@ -1,11 +1,17 @@
 namespace JoinCode.Abstractions.Entity;
 
+/// <summary>缓存项实体统一视图接口 — 供非泛型查询过滤。</summary>
+public interface ICacheEntryEntity {
+    /// <summary>是否已过期。</summary>
+    bool IsExpired { get; }
+}
+
 /// <summary>
 /// 缓存项实体 — 泛型 CacheEntryEntity&lt;T&gt;, Value 类型安全, AOT 友好
 /// 派生自 Entity, 纳入 EntityReaper 回收体系, 会话级隔离
 /// 过期或会话结束时自动 Dispose
 /// </summary>
-public sealed class CacheEntryEntity<T> : Entity {
+public sealed class CacheEntryEntity<T> : Entity, ICacheEntryEntity {
     /// <summary>缓存键</summary>
     public string CacheKey { get; }
 
@@ -48,13 +54,6 @@ public sealed class CacheEntryEntity<T> : Entity {
         Value = value;
         ExpiresAt = ttl.HasValue ? DateTime.UtcNow + ttl.Value : null;
         SizeBytes = sizeBytes;
-        Registry.Add(ObjectId, this);
-    }
-
-    /// <summary>释放资源。</summary>
-    public override void Dispose() {
-        Registry.Remove(ObjectId);
-        base.Dispose();
     }
 
     /// <summary>
@@ -71,11 +70,12 @@ public sealed class CacheEntryEntity<T> : Entity {
 }
 
 /// <summary>
-/// 缓存项全局注册器 — EntityReaper 统一扫描回收
+/// 缓存项全局注册器 — 基于统一身份映射的查询视图，EntityReaper 统一扫描回收
 /// </summary>
-public sealed class CacheEntryEntityRegistry : MapRegistry<ObjectId, Entity> {
-    internal void Add(ObjectId id, Entity entry) => AddCore(id, entry);
-    internal bool Remove(ObjectId id) => RemoveCore(id);
+public sealed class CacheEntryEntityRegistry : EntityRegistryView<Entity> {
     /// <summary>获取所有已过期的缓存项。</summary>
-    public IEnumerable<Entity> GetExpired() => Where(e => e is CacheEntryEntity<object> c && c.IsExpired);
+    public IEnumerable<Entity> GetExpired() => Where(e => e is ICacheEntryEntity { IsExpired: true });
+
+    /// <inheritdoc/>
+    protected override bool Matches(Entity entity) => entity is ICacheEntryEntity;
 }

@@ -25,12 +25,5 @@ public sealed class NotificationEntity : Entity {
         : base(ObjectType.Notification, sessionId, displayName ?? message) {
         Message = message;
         Category = category;
-        Registry.Add(ObjectId, this);
-    }
-
-    /// <summary>释放资源。</summary>
-    public override void Dispose() {
-        Registry.Remove(ObjectId);
-        base.Dispose();
     }
 }

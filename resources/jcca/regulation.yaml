@@ -42,6 +42,8 @@ chapters:
     title: 规则的时效与适用解释
   - id: 11
     title: 规则位阶与实施
+  - id: 12
+    title: 身份映射与唯一解析
 articles:
   - id: 1
     chapter: 1
@@ -312,3 +314,9 @@ articles:
     enforcers:
       - review:任务评审
       - adr:docs/implemented/adr/architecture/0243-governance-elasticity-and-binary-verification.md
+  - id: 44
+    chapter: 12
+    title: 唯一身份映射
+    kind: 评审
+    enforcers:
+      - review:架构评审

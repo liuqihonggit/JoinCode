@@ -1,7 +1,7 @@
 namespace Infrastructure.EntityReaper;
 
 /// <summary>
-/// 实体回收器 — 定期扫描 ObjectIdManager 中可回收/超时/泄漏的 Entity
+/// 实体回收器 — 定期扫描统一身份映射中可回收/超时/泄漏的 Entity
 /// 独立于 HousekeepingService（文件清理），专注于内存中 Entity 的生命周期管理
 /// </summary>
 public sealed partial class EntityReaper : IEntityReaper, IScanStrategy {
@@ -30,7 +30,7 @@ public sealed partial class EntityReaper : IEntityReaper, IScanStrategy {
         var reclaimedCount = 0;
         var now = _clock.GetUtcNow();
 
-        var allObjects = ObjectIdManager.Count > 0
+        var allObjects = EntityResolver.Count > 0
             ? GetAllEntities()
             : [];
 
@@ -106,7 +106,7 @@ public sealed partial class EntityReaper : IEntityReaper, IScanStrategy {
     }
 
     private IReadOnlyList<JoinCode.Abstractions.Entity.Entity> GetAllEntities() {
-        return ObjectIdManager.GetAll<JoinCode.Abstractions.Entity.Entity>();
+        return EntityResolver.GetAll<JoinCode.Abstractions.Entity.Entity>();
     }
 
     private void OnEntityReclaimed(JoinCode.Abstractions.Entity.Entity entity) {

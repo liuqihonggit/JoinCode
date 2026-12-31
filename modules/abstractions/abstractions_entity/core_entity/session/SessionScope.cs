@@ -43,7 +43,11 @@ public sealed class SessionScope : IAsyncDisposable {
         var added = false;
         while (true) {
             var current = _entities;
-            if (current.ContainsKey(entity.ObjectId)) break;
+            if (current.TryGetValue(entity.ObjectId, out var existing)) {
+                if (ReferenceEquals(existing, entity)) return;
+                throw new InvalidOperationException(
+                    $"会话作用域中 ObjectId 已被其他对象占用: {entity.ObjectId} (existing={existing.GetType().Name}, new={entity.GetType().Name})");
+            }
             var updated = current.Add(entity.ObjectId, entity);
             if (Interlocked.CompareExchange(ref _entities, updated, current) == current) { added = true; break; }
         }
@@ -51,16 +55,26 @@ public sealed class SessionScope : IAsyncDisposable {
     }
 
     /// <summary>
-    /// 注销 Entity — 返回是否移除成功
+    /// 注销 Entity — 不校验实例身份，返回是否移除成功
     /// 手写 CAS 循环替代 ImmutableInterlocked.Update(volatile 字段触发 CS0420)
     /// </summary>
-    public bool Unregister(ObjectId entityId) {
+    public bool Unregister(ObjectId entityId) => UnregisterCore(entityId, expected: null);
+
+    /// <summary>注销 Entity — 仅当作用域中仍是 expected 实例时才移除。</summary>
+    public bool Unregister(ObjectId entityId, Entity expected) {
+        ArgumentNullException.ThrowIfNull(expected);
+        return _entities.TryGetValue(entityId, out var current) && ReferenceEquals(current, expected)
+            && UnregisterCore(entityId, expected);
+    }
+
+    private bool UnregisterCore(ObjectId entityId, Entity? expected) {
         Entity? removed = null;
         while (true) {
             var current = _entities;
-            if (!current.TryGetValue(entityId, out removed)) break;
+            if (!current.TryGetValue(entityId, out var currentEntity)) break;
+            if (expected is not null && !ReferenceEquals(currentEntity, expected)) break;
             var updated = current.Remove(entityId);
-            if (Interlocked.CompareExchange(ref _entities, updated, current) == current) break;
+            if (Interlocked.CompareExchange(ref _entities, updated, current) == current) { removed = currentEntity; break; }
         }
         if (removed is null) return false;
         RemoveFromTypeIndex(removed);

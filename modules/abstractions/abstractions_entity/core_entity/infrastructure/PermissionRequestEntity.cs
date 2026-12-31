@@ -25,12 +25,5 @@ public sealed class PermissionRequestEntity : Entity {
         : base(ObjectType.Request, sessionId, displayName ?? toolName) {
         ToolName = toolName;
         RequestedAction = requestedAction;
-        Registry.Add(ObjectId, this);
-    }
-
-    /// <summary>释放资源。</summary>
-    public override void Dispose() {
-        Registry.Remove(ObjectId);
-        base.Dispose();
     }
 }

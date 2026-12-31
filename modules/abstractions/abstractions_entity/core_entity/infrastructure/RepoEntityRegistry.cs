@@ -1,6 +1,5 @@
 namespace JoinCode.Abstractions.Entity;
 
-public sealed class RepoEntityRegistry : MapRegistry<ObjectId, RepoEntity> {
-    internal void Add(ObjectId id, RepoEntity repo) => AddCore(id, repo);
-    internal bool Remove(ObjectId id) => RemoveCore(id);
+/// <summary>代码仓库实体查询视图 — 从统一身份映射读取，不重复保存对象字典。</summary>
+public sealed class RepoEntityRegistry : EntityRegistryView<RepoEntity> {
 }

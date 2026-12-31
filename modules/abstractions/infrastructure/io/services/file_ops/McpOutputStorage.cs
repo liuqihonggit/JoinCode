@@ -49,13 +49,15 @@ public sealed partial class McpOutputStorage : ServiceEntity, JoinCode.Abstracti
 
         _logger?.LogDebug("Persisted binary content to {Filepath}, size={Size}, ext={Ext}", filepath, bytes.Length, ext.Value);
 
-        var recordId = new FileContentEntity(
+        await using var createdRecord = new FileContentEntity(
             FilePath.From(filepath),
             ByteSize.FromBytes(bytes.Length),
             mimeType,
             ext,
-            displayName: persistId.Value).ObjectId;
-#pragma warning disable JCC9305 // 借用来源：规范记录由 EntityResolver 注册表持有，此处仅按 ID 读取
+            displayName: persistId.Value,
+            registerToSessionRouter: false);
+        var recordId = createdRecord.ObjectId;
+#pragma warning disable JCC9305 // 借用来源：本次创建的规范记录正由 EntityResolver 注册表持有，此处仅按 ID 读取
         var record = EntityResolver.Resolve<FileContentEntity>(recordId);
 #pragma warning restore JCC9305
         if (record is null) return null;

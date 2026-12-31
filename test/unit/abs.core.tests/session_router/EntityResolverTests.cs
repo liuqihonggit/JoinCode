@@ -64,4 +64,55 @@ public sealed class EntityResolverTests {
         record.Extension?.Value.Should().Be("png");
         record.Size.Value.Should().Be(12);
     }
+
+    [Fact]
+    public async Task GetAll_按运行时类型返回实体并在释放后移除() {
+        var sessionId = new ObjectId(ObjectType.Session);
+        var entity = new ResolverTestEntity(sessionId);
+
+        EntityResolver.GetAll<ResolverTestEntity>().Should().Contain(entity);
+        EntityResolver.GetAll<Entity>().Should().Contain(entity);
+        EntityResolver.Count.Should().BeGreaterThan(0);
+
+        await entity.DisposeAsync();
+
+        EntityResolver.GetAll<ResolverTestEntity>().Should().NotContain(entity);
+        EntityResolver.GetAll<Entity>().Should().NotContain(entity);
+        await SessionRouter.ClearAsync();
+    }
+
+    [Fact]
+    public void ObjectIdManager_重复注册不同实例快速失败且实例安全注销() {
+        var id = new ObjectId(ObjectType.Agent, "identity-map-test");
+        var first = new object();
+        var second = new object();
+        try {
+            ObjectIdManager.Register(first, id);
+            ObjectIdManager.Register(first, id);
+            var act = () => ObjectIdManager.Register(second, id);
+            act.Should().Throw<InvalidOperationException>();
+            ObjectIdManager.Unregister(id, second).Should().BeFalse();
+            ObjectIdManager.IsRegistered(id).Should().BeTrue();
+            ObjectIdManager.Unregister(id, first).Should().BeTrue();
+            ObjectIdManager.IsRegistered(id).Should().BeFalse();
+        } finally {
+            ObjectIdManager.Unregister(id);
+        }
+    }
+
+    [Fact]
+    public async Task 专用Registry视图_随实体释放自动更新而不重复保存映射() {
+        var sessionId = new ObjectId(ObjectType.Session);
+        var goal = new Goal("registry-view-test", sessionId: sessionId);
+
+        Goal.Registry.GetPursuing().Should().Contain(goal);
+        Goal.Registry.Get(goal.ObjectId).Should().BeSameAs(goal);
+        Goal.Registry.Count.Should().BeGreaterThan(0);
+
+        await goal.DisposeAsync();
+
+        Goal.Registry.GetPursuing().Should().NotContain(goal);
+        Goal.Registry.Get(goal.ObjectId).Should().BeNull();
+        await SessionRouter.ClearAsync();
+    }
 }

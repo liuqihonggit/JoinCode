@@ -2,10 +2,10 @@ namespace JoinCode.Abstractions.Entity;
 
 /// <summary>
 /// 插件资源基类 — 每个命令/钩子/技能/Agent 都是一个 Resource
-/// <para>继承 Entity 获得 ObjectId + 生命周期状态机 + ObjectIdManager 全局登记</para>
+/// <para>继承 Entity 获得 ObjectId + 生命周期状态机 + EntityResolver 统一身份解析</para>
 /// <para>实现 IPluginHeartbeat 提供惰性存活检测 — 使用时检测上层心跳,零轮询开销</para>
 /// <para>引用计数:其他插件引用此资源时 AddReference,放弃时 ReleaseReference</para>
-/// <para>后台扫描:卸载后通过 ObjectIdManager.IsRegistered 验证 ObjectId 已注销</para>
+/// <para>后台扫描:卸载后通过 EntityResolver.IsRegistered 验证 ObjectId 已注销</para>
 /// </summary>
 public abstract class PluginResourceBase : Entity, IPluginHeartbeat {
     /// <summary>所属插件名</summary>
@@ -95,7 +95,7 @@ public abstract class PluginResourceBase : Entity, IPluginHeartbeat {
 
     /// <summary>
     /// 子类覆写:资源特定清理逻辑(从 Registry 移除等)
-    /// <para>框架已处理 ObjectIdManager.Unregister,子类只需做 Registry 级清理</para>
+    /// <para>框架已处理 EntityResolver.Unregister,子类只需做 Registry 级清理</para>
     /// </summary>
     protected virtual void OnResourceDispose() { }
 

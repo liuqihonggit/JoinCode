@@ -161,11 +161,11 @@ public sealed partial class CSharpSymbolExtractor {
     }
 
     /// <summary>计算行范围在原字符串中的切片范围(1-indexed, 闭区间, 不含行尾换行符)。</summary>
-    private static (int Start, int Length) GetLineRangeSpan(int[] lineStarts, int sourceLength, int startLine, int endLine) {
+    private static (int Start, int CharCount) GetLineRangeSpan(int[] lineStarts, int totalChars, int startLine, int endLine) {
         if (startLine < 1 || endLine < startLine || startLine > lineStarts.Length) return (0, 0);
         var end = Math.Min(endLine, lineStarts.Length);
         var start = lineStarts[startLine - 1];
-        var length = end < lineStarts.Length ? lineStarts[end] - 1 - start : sourceLength - start;
+        var length = end < lineStarts.Length ? lineStarts[end] - 1 - start : totalChars - start;
         return (start, length);
     }
 

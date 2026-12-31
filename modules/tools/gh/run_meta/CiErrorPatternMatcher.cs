@@ -31,10 +31,10 @@ internal static class CiErrorPatternMatcher {
     private static readonly int s_maskTestFailureAny = (1 << (int)PatternBit.FailBracket) | (1 << (int)PatternBit.FailedPrefix)
         | (1 << (int)PatternBit.ErrorMessage) | (1 << (int)PatternBit.StackTrace);
     private static readonly int s_maskCancelled = (1 << (int)PatternBit.WasCanceled) | (1 << (int)PatternBit.Cancelling);
-    private static readonly int s_maskTimeout = (1 << (int)PatternBit.ExceededMax) | (1 << (int)PatternBit.TimedOut);
+    private static readonly int s_timedOutMask = (1 << (int)PatternBit.ExceededMax) | (1 << (int)PatternBit.TimedOut);
 
     // 行长度 <= 512 时走栈缓冲折叠副本，超出改走 ArrayPool 租借（日志长行极少）
-    private static readonly int s_stackBufferSize = 512;
+    private static readonly int s_stackBufferChars = 512;
 
     // 全部小写：与 LowerAscii 折叠后的行同形；常量派生项保持与 CiLogAnalyzer 唯一数据源一致
     private static readonly string[] s_patterns = [
@@ -61,7 +61,7 @@ internal static class CiErrorPatternMatcher {
         SearchValues.Create(s_patterns, StringComparison.Ordinal);
 
     internal static (bool isError, CiErrorCategory category) TryClassify(ReadOnlySpan<char> line) {
-        if (line.Length <= s_stackBufferSize) {
+        if (line.Length <= s_stackBufferChars) {
             Span<char> buffer = stackalloc char[512];
             return ClassifyLowered(line, buffer[..line.Length]);
         }
@@ -116,7 +116,7 @@ internal static class CiErrorPatternMatcher {
             ((mask & (1 << (int)PatternBit.Assert)) != 0 && (mask & (1 << (int)PatternBit.Failure)) != 0))
             return (true, CiErrorCategory.TestFailure);
         if ((mask & s_maskCancelled) != 0) return (true, CiErrorCategory.Cancelled);
-        if ((mask & s_maskTimeout) != 0) return (true, CiErrorCategory.Timeout);
+        if ((mask & s_timedOutMask) != 0) return (true, CiErrorCategory.Timeout);
         if ((mask & (1 << (int)PatternBit.ProcessExit)) != 0) return (true, CiErrorCategory.ProcessExit);
         if ((mask & (1 << (int)PatternBit.ActionsError)) != 0) return (true, CiErrorCategory.ActionsError);
         return (false, CiErrorCategory.Other);

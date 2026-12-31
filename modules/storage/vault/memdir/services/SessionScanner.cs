@@ -13,11 +13,11 @@ public sealed partial class SessionScanner : ServiceEntity, IInsightSessionScann
     private static readonly IReadOnlyDictionary<string, string> ExtensionToLanguage = LanguageMapCatalog.ExtensionToLanguage;
 
     /// <summary>按扩展名第二个字符(a-z)分桶(从 LanguageMapCatalog 派生), 用于单次扫描 '.' 位置匹配扩展名</summary>
-    private static readonly (string Extension, string Language, int Bit)[][] ExtensionsByLetter = BuildExtensionsByLetter();
-    private static readonly int AllExtensionBits = (1 << LanguageMapCatalog.ExtensionToLanguage.Count) - 1;
+    private static readonly (string Suffix, string Language, int Bit)[][] ExtensionsByLetter = BuildExtensionsByLetter();
+    private static readonly int AllSuffixBits = (1 << LanguageMapCatalog.ExtensionToLanguage.Count) - 1;
 
-    private static (string Extension, string Language, int Bit)[][] BuildExtensionsByLetter() {
-        var buckets = new List<(string Extension, string Language, int Bit)>?[26];
+    private static (string Suffix, string Language, int Bit)[][] BuildExtensionsByLetter() {
+        var buckets = new List<(string Suffix, string Language, int Bit)>?[26];
         var bit = 0;
         foreach (var kv in LanguageMapCatalog.ExtensionToLanguage) {
             if (kv.Key.Length <= 1) continue;
@@ -26,9 +26,9 @@ public sealed partial class SessionScanner : ServiceEntity, IInsightSessionScann
                 bit++;
                 continue;
             }
-            (buckets[idx] ??= new List<(string Extension, string Language, int Bit)>(2)).Add((kv.Key, kv.Value, bit++));
+            (buckets[idx] ??= new List<(string Suffix, string Language, int Bit)>(2)).Add((kv.Key, kv.Value, bit++));
         }
-        var result = new (string Extension, string Language, int Bit)[26][];
+        var result = new (string Suffix, string Language, int Bit)[26][];
         for (var i = 0; i < result.Length; i++) {
             result[i] = buckets[i]?.ToArray() ?? [];
         }
@@ -361,7 +361,7 @@ public sealed partial class SessionScanner : ServiceEntity, IInsightSessionScann
         for (var i = 0; i < candidates.Length; i++) {
             var candidate = candidates[i];
             var bit = 1 << candidate.Bit;
-            if ((seenBits & bit) != 0 || !suffix.StartsWith(candidate.Extension, StringComparison.OrdinalIgnoreCase)) continue;
+            if ((seenBits & bit) != 0 || !suffix.StartsWith(candidate.Suffix, StringComparison.OrdinalIgnoreCase)) continue;
             seenBits |= bit;
             languages.TryGetValue(candidate.Language, out var langCount);
             languages[candidate.Language] = langCount + 1;
@@ -387,7 +387,7 @@ public sealed partial class SessionScanner : ServiceEntity, IInsightSessionScann
         var span = content.AsSpan();
         var seenBits = 0;
         var pos = 0;
-        while (pos < span.Length && seenBits != AllExtensionBits) {
+        while (pos < span.Length && seenBits != AllSuffixBits) {
             var found = span[pos..].IndexOf('.');
             if (found < 0) break;
             pos += found;

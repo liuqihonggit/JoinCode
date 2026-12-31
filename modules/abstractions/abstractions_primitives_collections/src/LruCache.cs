@@ -12,7 +12,7 @@ public sealed class LruCache<TKey, TValue> where TKey : notnull {
     private Node? _head;
     private Node? _tail;
     private int _linkedCount;
-    private int _version;
+    private int _modCount;
     private long _currentSizeBytes;
 
     private sealed class Node {
@@ -130,7 +130,7 @@ public sealed class LruCache<TKey, TValue> where TKey : notnull {
         _tail = null;
         _linkedCount = 0;
         _currentSizeBytes = 0;
-        _version++;
+        _modCount++;
     }
 
     /// <summary>
@@ -138,10 +138,10 @@ public sealed class LruCache<TKey, TValue> where TKey : notnull {
     /// </summary>
     /// <returns>键的枚举器</returns>
     public IEnumerable<TKey> Keys() {
-        var version = _version;
+        var version = _modCount;
         var node = _head;
         while (true) {
-            if (version != _version)
+            if (version != _modCount)
                 throw new InvalidOperationException("Collection was modified; enumeration operation may not execute.");
             if (node is null)
                 yield break;
@@ -155,10 +155,10 @@ public sealed class LruCache<TKey, TValue> where TKey : notnull {
     /// </summary>
     /// <returns>键值对的枚举器</returns>
     public IEnumerable<KeyValuePair<TKey, TValue>> Entries() {
-        var version = _version;
+        var version = _modCount;
         var node = _head;
         while (true) {
-            if (version != _version)
+            if (version != _modCount)
                 throw new InvalidOperationException("Collection was modified; enumeration operation may not execute.");
             if (node is null)
                 yield break;
@@ -181,12 +181,12 @@ public sealed class LruCache<TKey, TValue> where TKey : notnull {
         if (!node.Linked)
             return;
         if (_head == node) {
-            _version++;
+            _modCount++;
             return;
         }
         Detach(node);
         AttachHead(node);
-        _version++;
+        _modCount++;
     }
 
     private void LinkHead(Node node) {
@@ -194,7 +194,7 @@ public sealed class LruCache<TKey, TValue> where TKey : notnull {
             return;
         _linkedCount++;
         AttachHead(node);
-        _version++;
+        _modCount++;
     }
 
     private void Unlink(Node node) {
@@ -202,7 +202,7 @@ public sealed class LruCache<TKey, TValue> where TKey : notnull {
             return;
         Detach(node);
         _linkedCount--;
-        _version++;
+        _modCount++;
     }
 
     private void AttachHead(Node node) {

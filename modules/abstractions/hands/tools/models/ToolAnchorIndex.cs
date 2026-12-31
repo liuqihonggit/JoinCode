@@ -94,7 +94,7 @@ public sealed class ToolAnchorIndex {
         if (queryNorm < 1e-6f) return [];
 
         var sealedEntries = _sealedEntries;
-        var candidates = new List<(int Index, float Score)>(sealedEntries.Length);
+        var candidates = new List<(int Index, float Rank)>(sealedEntries.Length);
         for (var i = 0; i < sealedEntries.Length; i++) {
             var candidate = sealedEntries[i];
             var denom = queryNorm * candidate.Norm;
@@ -107,7 +107,7 @@ public sealed class ToolAnchorIndex {
 
         // 稳定降序（同分按条目注册顺序），等价原 OrderByDescending(...).Take(topK)
         candidates.Sort((a, b) => {
-            var cmp = b.Score.CompareTo(a.Score);
+            var cmp = b.Rank.CompareTo(a.Rank);
             return cmp != 0 ? cmp : a.Index.CompareTo(b.Index);
         });
         var take = Math.Min(Math.Max(topK, 0), candidates.Count);

@@ -37,29 +37,29 @@ public sealed class SSTableWriter
     /// <param name="entries">
     /// Sorted key-value pairs to write. A <see langword="null"/> value encodes a tombstone.
     /// </param>
-    /// <param name="bloomFalsePositiveRate">
+    /// <param name="bloomFpr">
     /// Target false positive rate for the bloom filter. Defaults to 1%.
     /// </param>
     /// <param name="compression">Block compression algorithm. Defaults to <see cref="CompressionKind.None"/>.</param>
     public static void Write(string path, IEnumerable<KeyValuePair<byte[], byte[]?>> entries,
-        double bloomFalsePositiveRate = 0.01, CompressionKind compression = CompressionKind.None)
+        double bloomFpr = 0.01, CompressionKind compression = CompressionKind.None)
     {
         // List<T>/arrays already support indexed access and Count — avoid the defensive
         // ToList() copy that previously duplicated the whole flush/compaction entry list.
         if (entries is IReadOnlyList<KeyValuePair<byte[], byte[]?>> entryList)
         {
-            WriteIndexed(path, entryList, bloomFalsePositiveRate, compression);
+            WriteIndexed(path, entryList, bloomFpr, compression);
             return;
         }
-        WriteStreaming(path, entries, bloomFalsePositiveRate, compression);
+        WriteStreaming(path, entries, bloomFpr, compression);
     }
 
     private static void WriteIndexed(string path, IReadOnlyList<KeyValuePair<byte[], byte[]?>> entryList,
-        double bloomFalsePositiveRate, CompressionKind compression)
+        double bloomFpr, CompressionKind compression)
     {
         using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
 
-        var bloom = new BloomFilter(Math.Max(1, entryList.Count), bloomFalsePositiveRate);
+        var bloom = new BloomFilter(Math.Max(1, entryList.Count), bloomFpr);
         for (int i = 0; i < entryList.Count; i++)
             bloom.Add(entryList[i].Key);
 
@@ -93,7 +93,7 @@ public sealed class SSTableWriter
     /// the trailing bloom section is emitted, instead of materializing every key+value pair.
     /// </summary>
     private static void WriteStreaming(string path, IEnumerable<KeyValuePair<byte[], byte[]?>> entries,
-        double bloomFalsePositiveRate, CompressionKind compression)
+        double bloomFpr, CompressionKind compression)
     {
         using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
 
@@ -119,7 +119,7 @@ public sealed class SSTableWriter
         if (blockBuffer.Count > 0)
             FlushBlock(stream, blockBuffer, index, ref blockStart, compression, ref scratch);
 
-        var bloom = new BloomFilter(Math.Max(1, keys.Count), bloomFalsePositiveRate);
+        var bloom = new BloomFilter(Math.Max(1, keys.Count), bloomFpr);
         for (int i = 0; i < keys.Count; i++)
             bloom.Add(keys[i]);
         keys.Clear();
@@ -133,7 +133,7 @@ public sealed class SSTableWriter
         long bloomOffset = stream.Position;
         int bitCount = bloom.BitCount;
         var bloomBytes = new byte[8 + bitCount];
-        BinaryPrimitives.WriteInt32LittleEndian(bloomBytes, bloom.HashCount);
+        BinaryPrimitives.WriteInt32LittleEndian(bloomBytes, bloom.ProbeCount);
         BinaryPrimitives.WriteInt32LittleEndian(bloomBytes.AsSpan(4), bitCount);
         bloom.CopyBitsTo(bloomBytes.AsSpan(8));
         stream.Write(bloomBytes);

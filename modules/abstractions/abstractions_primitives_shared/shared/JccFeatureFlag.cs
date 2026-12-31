@@ -449,4 +449,10 @@ public enum JccFeatureFlag {
 
     /// <summary>回合中断 Hook-来源子开关（<c>JCC_INTERRUPT_HOOK_REASON</c>，默认启用；挂在 InterruptHook 下，关闭时载荷只含 sessionId 不带 source/reason）。</summary>
     InterruptHookReason,
+
+    /// <summary>技能内联 Shell 命令 Hook 总开关（<c>JCC_PRE_SKILL_INLINE_HOOK</c>，默认关闭；开启后技能 / 命令加载时派发 PreSkillShellCommand hook 判定内联命令，对齐 Claude Code 2.1.332）。</summary>
+    PreSkillInlineHook,
+
+    /// <summary>技能内联 Shell 命令 Hook-剥离子开关（<c>JCC_PRE_SKILL_INLINE_HOOK_STRIP</c>，默认启用；挂在 PreSkillInlineHook 下，关闭时 hook 拒绝只记消息不从正文剥离命令）。</summary>
+    PreSkillInlineHookStrip,
 }

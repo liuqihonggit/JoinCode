@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **146** / 阈值 **6** / 参数 **1221** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **148** / 阈值 **6** / 参数 **1221** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -175,6 +175,8 @@
 | `McpEventsSubscribe` | true | `JCC_MCP_EVENTS_SUBSCRIBE` | MCP 事件订阅-订阅子开关（默认启用；挂在 McpEvents 下，开启时 /mcp events subscribe 可发起订阅，关闭时只能列事件定义） |
 | `InterruptHook` | false | `JCC_INTERRUPT_HOOK` | 回合中断 Hook 总开关（默认关闭；开启后回合被取消时派发 Interrupt hook 事件，对齐 Claude Code 2.1.335） |
 | `InterruptHookReason` | true | `JCC_INTERRUPT_HOOK_REASON` | 回合中断 Hook-来源子开关（默认启用；挂在 InterruptHook 下，开启时载荷带 source/reason，关闭时只含 sessionId） |
+| `PreSkillInlineHook` | false | `JCC_PRE_SKILL_INLINE_HOOK` | 技能内联 Shell 命令 Hook 总开关（默认关闭；开启后技能 / 命令加载时派发 PreSkillShellCommand hook 判定内联命令，对齐 Claude Code 2.1.332） |
+| `PreSkillInlineHookStrip` | true | `JCC_PRE_SKILL_INLINE_HOOK_STRIP` | 技能内联 Shell 命令 Hook-剥离子开关（默认启用；挂在 PreSkillInlineHook 下，开启时 hook 拒绝后从正文剥离被拒命令，关闭时只记消息） |
 
 ## 安全阈值（thresholds）
 

@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **235** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **237** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -149,6 +149,8 @@
 | `JCC_PLUGIN_REDIRECTS` | 工具与外围 | 用户 | 插件重定向子开关（默认启用；挂在 JCC_PLUGIN_MANIFEST_TOOLS 下，关闭时 plugins.redirects 不生效）。 | `modules/composition/composition_tests/plugin/PluginCommandManifestTests.cs` |
 | `JCC_PLUGIN_VALIDATE` | 工具与外围 | 用户 | 插件清单校验子开关（默认启用；挂在 JCC_PLUGIN_MANIFEST_TOOLS 下，关闭时 /plugin validate 不执行）。 | `modules/composition/composition_tests/plugin/PluginCommandManifestTests.cs` |
 | `JCC_POWERSHELL_PATH` | 工具与外围 | 用户 | PowerShell 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/PowerShellSystemActuator.cs` |
+| `JCC_PRE_SKILL_INLINE_HOOK` | 工具与外围 | 用户 | 技能内联 Shell 命令 Hook 总开关（默认关闭；开启后技能 / 命令加载时派发 PreSkillShellCommand hook 判定内联命令，对齐 Claude Code 2.1.332）。 | `modules/guard/guard_hooks_tests/lifecycle/PreSkillShellCommandHookManagerTests.cs` |
+| `JCC_PRE_SKILL_INLINE_HOOK_STRIP` | 工具与外围 | 用户 | 技能内联 Shell 命令 Hook-剥离子开关（默认启用；挂在 JCC_PRE_SKILL_INLINE_HOOK 下，关闭时 hook 拒绝只记消息不从正文剥离命令）。 | `modules/guard/guard_hooks_tests/lifecycle/PreSkillShellCommandHookManagerTests.cs` |
 | `JCC_PROBE` | 运行时与会话 | 诊断 | 启动期行为门禁探针（JCC_PROBE=1 时启用）。 | `modules/composition/pipelines/registration/DataDrivenPipelineComposition.Registration.cs` |
 | `JCC_PROCESS_MODE` | 运行时与会话 | 诊断 | 进程服务实现模式（诊断用）。 | `modules/abstractions/infrastructure/io/process/ProcessServiceFactory.cs` |
 | `JCC_PROFILE` | 运行时与会话 | 用户 | 运行 profile 选择。 | `modules/guard/guard_configuration/core/mapping/EnvOverrideApplier.cs` |

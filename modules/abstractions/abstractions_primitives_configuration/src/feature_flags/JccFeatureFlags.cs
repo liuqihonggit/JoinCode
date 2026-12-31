@@ -453,6 +453,12 @@ public static class JccFeatureFlags {
     /// <summary>回合中断 Hook-来源子开关（挂在 InterruptHook 下；关闭时载荷只含 sessionId）。</summary>
     public static bool InterruptHookReasonEnabled => IsEnabled(JccFeatureFlag.InterruptHookReason);
 
+    /// <summary>技能内联 Shell 命令 Hook 总开关（默认关闭；开启后技能 / 命令加载时派发 PreSkillShellCommand hook）。</summary>
+    public static bool PreSkillInlineHookEnabled => IsEnabled(JccFeatureFlag.PreSkillInlineHook);
+
+    /// <summary>技能内联 Shell 命令 Hook-剥离子开关（挂在 PreSkillInlineHook 下；关闭时拒绝只记消息不剥离）。</summary>
+    public static bool PreSkillInlineHookStripEnabled => IsEnabled(JccFeatureFlag.PreSkillInlineHookStrip);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

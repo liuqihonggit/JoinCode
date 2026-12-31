@@ -105,7 +105,11 @@ public enum HookEvent {
 
     // ========== 回合中断 ==========
     /// <summary>回合被打断时（说明是用户 / 另一会话 / 系统中断）</summary>
-    [EnumValue("interrupt")] Interrupt
+    [EnumValue("interrupt")] Interrupt,
+
+    // ========== 技能内联命令 ==========
+    /// <summary>技能 / 命令加载时，执行其内联 Shell 命令之前（可拒绝）</summary>
+    [EnumValue("preSkillShellCommand")] PreSkillShellCommand
 }
 
 /// <summary>
@@ -129,6 +133,7 @@ public static class HookEventDisplayExtensions {
     private const string McpServerNameField = "mcp_server_name";
     private const string LoadReasonField = "load_reason";
     private const string PlanTypeField = "plan_type";
+    private const string SkillNameField = "skill_name";
 
     /// <summary>
     /// 获取事件的匹配器元数据字段
@@ -155,6 +160,7 @@ public static class HookEventDisplayExtensions {
             HookEvent.ConfigChange => SourceField,
             HookEvent.InstructionsLoaded => LoadReasonField,
             HookEvent.ClusterPlanApproval => PlanTypeField,
+            HookEvent.PreSkillShellCommand => SkillNameField,
             _ => null
         };
     }
@@ -182,6 +188,7 @@ public static class HookEventDisplayExtensions {
             HookEvent.TaskCompleted => true,
             HookEvent.SubagentStop => true,
             HookEvent.ClusterPlanApproval => true,
+            HookEvent.PreSkillShellCommand => true,
             _ => false
         };
     }

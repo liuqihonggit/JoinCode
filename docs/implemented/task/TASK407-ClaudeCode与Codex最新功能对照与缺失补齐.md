@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 12 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件）。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 13 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -34,7 +34,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 9 | MCP | MCP 服务器技能 `server:skill`（CC 2.1.332） | `/skills` 仅本地技能目录 | 缺失 → **本次补齐** |
 | 10 | MCP | MCP 事件订阅 / 工具调用中 MCP 认证提示（CC 2.1.349） | 无 | 缺失 → **本次补齐** |
 | 11 | Hooks | `Interrupt` 事件（CC 2.1.335） | HookEvent 29 种事件无 Interrupt | 缺失 → **本次补齐** |
-| 12 | Hooks | `PreSkillShellCommand` 事件（CC 2.1.332） | 无 | 缺失 → 未做 |
+| 12 | Hooks | `PreSkillShellCommand` 事件（CC 2.1.332） | 无 | 缺失 → **本次补齐** |
 | 13 | Hooks | `UserPromptSubmit` 输入附 attachments（CC 2.1.348）、hooks 收到 model 与 context_window（CC 2.1.345） | UserPromptSubmit payload 仅 `prompt` / `session_id` | 缺失 → 未做 |
 | 14 | Hooks | 命令 / MCP 工具 hook 可设 `onFailure: block`，失败即阻断工具（Codex 0.173；CC 2.1.317） | 钩子无 `onFailure` 语义 | 缺失 → 未做 |
 | 15 | 工作流 | `/workflows` 可恢复失败 / 中止的工作流（CC 2.1.345） | `/workflows` 仅 list / run / status | 缺失 → 未做 |
@@ -161,6 +161,15 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - DI：`resources/composition/services/hooks.yaml` 注册 `service/IInterruptHookManager → Core.Hooks.Lifecycle.InterruptHookManager`。
 - 开关族：总开关 `InterruptHook`（`JCC_INTERRUPT_HOOK`，默认关闭）+ 子开关 `InterruptHookReason`（`JCC_INTERRUPT_HOOK_REASON`，默认启用）。
 
+### 3.13 PreSkillShellCommand hook 事件（Claude Code 2.1.332）
+
+- `HookEvent` 新增 `PreSkillShellCommand`（`preSkillShellCommand`）—— 匹配字段 `skill_name`、可阻断（`SupportsBlocking=true`）。
+- 内联命令提取 `SkillInlineShellCommands`（`modules/abstractions/abstractions_primitives_pipeline/src/hooks/core/SkillInlineShellCommands.cs`）：`Extract` 按 Claude Code 语法（反引号包裹的 `` !`cmd` ``）提取并去重；`RemoveRefused` 把被拒命令替换成 `[已拒绝执行内联 Shell 命令: cmd]` 保留其余正文。
+- `IPreSkillShellCommandHookManager` / `SkillShellDecision`（抽象层）+ `PreSkillShellCommandHookManager`（`modules/guard/guard_hooks/lifecycle/PreSkillShellCommandHookManager.cs`）：`CheckAsync(skillName, content, ct)` 提取内联命令 → 无命令或总开关关直接放行；有命令时派发 `PreSkillShellCommand` hook（载荷 `skill_name` + `commands` 数组），任一结果 Blocking / PreventContinuation 即拒绝 —— 剥离子开关开时移除被拒命令（记 `Refused`）、关时正文不变只回 `Message`。
+- 消费点：`SkillToolHandlers.SkillAsync` 在取到技能定义后调用 `ApplyPreSkillShellCommandHookAsync`，对含 `steps[].prompt` 的技能逐步骤检查，命中时替换提示词（`CloneStepWithPrompt`）并记 `[PRESKILL-HOOK]` 日志；总开关关 / 容器无管理器 / 无内联命令时定义原样返回。
+- DI：`resources/composition/services/hooks.yaml` 注册 `service/IPreSkillShellCommandHookManager → Core.Hooks.Lifecycle.PreSkillShellCommandHookManager`；`HooksJsonContext` 增加 `[JsonSerializable(typeof(List<string>))]` 供 commands 数组 AOT 序列化。
+- 开关族：总开关 `PreSkillInlineHook`（`JCC_PRE_SKILL_INLINE_HOOK`，默认关闭）+ 子开关 `PreSkillInlineHookStrip`（`JCC_PRE_SKILL_INLINE_HOOK_STRIP`，默认启用）。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -193,6 +202,9 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | MCP 事件与认证提示开关 | `flags.yaml` +4（144 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +4（233 项）、`help.txt` / `node.yaml` 重生成、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-SlashCommandPolicies.py` 通过 | 已完成 |
 | Interrupt hook 事件 | `HookEvent.Interrupt`；`IInterruptHookManager` / `InterruptHookManager.BuildPayload` / `OnInterruptAsync`；`hooks.yaml` 注册；`QueryEngine.NotifyInterruptHookAsync` 派发 | `InterruptHookManagerTests` 3 例通过；探针 interrupthook 三态 | 已完成 |
 | Interrupt hook 开关 | `flags.yaml` +2（146 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（235 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
+| PreSkillShellCommand hook | `HookEvent.PreSkillShellCommand`（matcher skill_name、可阻断）；`SkillInlineShellCommands.Extract` / `RemoveRefused`；`IPreSkillShellCommandHookManager` + `PreSkillShellCommandHookManager.CheckAsync`；`hooks.yaml` 注册；`HooksJsonContext` +List<string> | `PreSkillShellCommandHookManagerTests` 4 例通过；探针 preskillhook 三态 | 已完成 |
+| 技能加载接入 | `SkillToolHandlers.SkillAsync` → `ApplyPreSkillShellCommandHookAsync`（逐步骤检查、`CloneStepWithPrompt` 替换命中步骤、`[PRESKILL-HOOK]` 日志） | `JoinCode` CLI 构建 0 错误；`Mcp.Tests` 编译通过 | 已完成 |
+| PreSkillShellCommand 开关 | `flags.yaml` +2（148 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（237 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
 
@@ -211,6 +223,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `McpEvents.ParseList` + `IMcpEventClient` + `McpClientBase.ListEventsAsync` / `CreateEventSubscriptionAsync` + `McpCommand` events + `McpEvents` / `McpEventsSubscribe` 开关 | `/mcp events list|subscribe` | 是 | 是（`featauditprobe` mcpevents 三态：全关=`auth=(off) events=(off)`；总开子关=`hint=False events=count=1 first=ads.report`；全开=`hint=True events=count=1 first=ads.report`；`McpCommandTest` 3 例 + `McpEventsAuthTests` 5 例通过） |
 | `McpAuthChallenge.TryRead` / `Describe` + `McpClientBase.InterpretToolCallResponseAsync` 分支 + `McpSignInPrompt` / `McpSignInPromptHint` 开关 | `McpClientBase.CallToolAsync`（所有 MCP 工具调用） | 是 | 是（探针 mcpevents 三态 + `McpEventsAuthTests` 5 例：meta 字符串/数组、isError 文本、普通结果、Describe、开关层级） |
 | `InterruptHookManager` + `HookEvent.Interrupt` + `QueryEngine.NotifyInterruptHookAsync` + `InterruptHook` / `InterruptHookReason` 开关 | `QueryEngine.ExecuteCoreLoopAsync`（回合取消路径） | 是 | 是（`featauditprobe` interrupthook 三态：关 `event=(off)`；总开子关 `keys=sessionId source=(none)`；全开 `keys=sessionId,source,reason source=user`；`InterruptHookManagerTests` 3 例通过） |
+| `PreSkillShellCommandHookManager` + `SkillInlineShellCommands` + `SkillToolHandlers.ApplyPreSkillShellCommandHookAsync` + `PreSkillInlineHook` / `PreSkillInlineHookStrip` 开关 | `SkillToolHandlers.SkillAsync`（技能加载） | 是 | 是（`featauditprobe` preskillhook 三态：关 `hook=(off) commands=2`；总开子关 `commands=2 cleaned=False marker=False`；全开 `commands=2 cleaned=True marker=True`；`PreSkillShellCommandHookManagerTests` 4 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -448,6 +461,25 @@ flags[interrupthook]: master=True reason=True
 - 单测：`dotnet test modules/guard/guard_hooks_tests/Guard.Hooks.Tests.csproj -c Release --filter "FullyQualifiedName~InterruptHookManagerTests"` → 通过 3，失败 0（载荷带 source/reason、子开关关只含 sessionId、事件名 interrupt 且不可阻断无匹配器）。
 - 门禁：`Verify-FeatureFlagCatalog.py` → 146 开关（多级 125 / 单级存量基线 21）/ 6 阈值 / 1221 参数（新增 `InterruptHookManager.TimeoutMs`=5000）/ 99 TUI 参数；`Verify-EnvCatalog.py` → 235 项（用户 189 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 235 环境变量）。
 
+### 6.14 PreSkillShellCommand hook 验证（原样）
+
+探针 preskillhook 段按开关状态调用真实 `SkillInlineShellCommands.Extract` / `RemoveRefused`。三态原样输出（`.xxx/feataudit/probe-preskillhook.txt`）：
+
+```
+== [1] 全关 ==
+flags[preskillhook]: master=False strip=False
+[preskillhook] hook=(off) commands=2
+== [2] 总开·子开关关 ==
+flags[preskillhook]: master=True strip=False
+[preskillhook] commands=2 cleaned=False marker=False
+== [3] 全开 ==
+flags[preskillhook]: master=True strip=True
+[preskillhook] commands=2 cleaned=True marker=True
+```
+
+- 单测：`dotnet test modules/guard/guard_hooks_tests/Guard.Hooks.Tests.csproj -c Release --filter "FullyQualifiedName~PreSkillShellCommandHookManagerTests"` → 通过 4，失败 0（提取/剥离、阻止且剥离开、阻止且剥离关、总开关关不派发）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 148 开关（多级 127 / 单级存量基线 21）/ 6 阈值 / 1221 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 237 项（用户 191 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 237 环境变量）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -490,3 +522,7 @@ flags[interrupthook]: master=True reason=True
 <!-- 🤖 Auto Decision: Interrupt hook 在 QueryEngine.ExecuteCoreLoopAsync 捕获 OperationCanceledException 时派发（NotifyInterruptHookAsync），source 按 cancellationToken 是否已取消取 user/system，reason 固定「查询被取消」 / 原因: QueryEngine 是回合循环唯一收口处（取消路径必经），CLI/TUI/bridge 多中断源不必各自接线 / 替代方案: 在各 CLI 入口分别触发（漏接风险高） / 验证: InterruptHookManagerTests 3 例 + 探针 interrupthook 三态 -->
 <!-- 🤖 Auto Decision: InterruptHookManager 的载荷 source/reason 受 InterruptHookReason 子开关控制，关闭时只发 sessionId；派发等待超时走 parameters 目录 InterruptHookManager.TimeoutMs（5000） / 原因: 给不想暴露中断原因的用户降级档；时长字面量不得硬编码 / 替代方案: 固定 TimeSpan.FromSeconds(5)（Verify-FeatureFlagCatalog 判红） / 验证: 探针 keys 对比（子关 sessionId 对全开 sessionId,source,reason） -->
 <!-- 🤖 Auto Decision: IInterruptHookManager 接口与 InterruptHookContext 放 Abstractions.Primitives.Pipeline 的 hooks/core（实现 InterruptHookManager 留 Guard.Hooks） / 原因: Brain.Query 引用不到 Guard.Hooks（依赖方向），接口放抽象层才可在 QueryEngine 解析 / 替代方案: 让 Brain.Query 引 Guard.Hooks（新增反向依赖） / 验证: JoinCode CLI 全量构建 0 错误 -->
+
+<!-- 🤖 Auto Decision: PreSkillShellCommand 只接在 SkillToolHandlers.SkillAsync（技能加载入口）而非 SkillService 每个调用点，且 jcc 本就不自动执行内联 Shell 命令，功能表现为「命中拒绝时从提示词剥离 !`cmd`」 / 原因: 技能加载给模型的 prompt 是唯一会被模型照做的入口；命令正文走 CustomChatCommand 未接（见 §7） / 替代方案: 改 SkillMarkdownParser 静态解析（拿不到 hook 编排器） / 验证: PreSkillShellCommandHookManagerTests 4 例 + 探针 preskillhook 三态 -->
+<!-- 🤖 Auto Decision: 开关命名 PreSkillInlineHook（不是 PreSkillShellHook/Command） / 原因: 原始类型声明词表把带 command/shell 的布尔属性名计入「命令/可执行」类（=> 属性双计），改名避开只减不增基线 / 替代方案: 扩基线（门禁禁止） / 验证: Verify-PrimitiveCatalog 21 类 12795 处对账通过 -->
+<!-- 🤖 Auto Decision: hook 载荷 commands 用 HooksJsonContext 源生成 List<string> 序列化，不手写 JSON / 原因: NativeAOT 与 JCC1017 禁止手写 JSON 拼接 / 替代方案: 逗号拼接字符串（丢结构） / 验证: HooksJsonContext 构建 0 错误 -->

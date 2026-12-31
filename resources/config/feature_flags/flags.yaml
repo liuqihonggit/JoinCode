@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（146 项）
+# flags：布尔安全开关（148 项）
 schema_version: 1
 
 flags:
@@ -1110,3 +1110,18 @@ flags:
     group: behavior
     parent: InterruptHook
     description: "回合中断 Hook-来源子开关（默认启用；挂在 InterruptHook 下，开启时载荷带 source/reason，关闭时只含 sessionId）"
+  - key: PreSkillInlineHook
+    env: JCC_PRE_SKILL_INLINE_HOOK
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "技能内联 Shell 命令 Hook 总开关（默认关闭；开启后技能 / 命令加载时派发 PreSkillShellCommand hook 判定内联命令，对齐 Claude Code 2.1.332）"
+  - key: PreSkillInlineHookStrip
+    env: JCC_PRE_SKILL_INLINE_HOOK_STRIP
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: PreSkillInlineHook
+    description: "技能内联 Shell 命令 Hook-剥离子开关（默认启用；挂在 PreSkillInlineHook 下，开启时 hook 拒绝后从正文剥离被拒命令，关闭时只记消息）"

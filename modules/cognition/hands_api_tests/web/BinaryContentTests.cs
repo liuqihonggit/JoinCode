@@ -129,9 +129,12 @@ public class BinaryContentStorageTests {
         result.Success.Should().BeTrue();
         result.FilePath.Should().EndWith("webfetch-1234567890-abc123.pdf");
         result.Size.Should().Be(4);
+        result.Extension.Should().NotBeNull();
         result.Extension!.Value.ToString().Should().Be("pdf");
+        result.FilePath.Should().NotBeNull();
         _fs.FileExists(result.FilePath!).Should().BeTrue();
 
+        result.FilePath.Should().NotBeNull();
         var savedBytes = await _fs.ReadAllBytesAsync(result.FilePath!).ConfigureAwait(true);
         savedBytes.Should().Equal(bytes);
     }
@@ -145,6 +148,7 @@ public class BinaryContentStorageTests {
         var result = await storage.PersistAsync(bytes, MimeType.From("image/png"), PersistId.From(persistId)).ConfigureAwait(true);
 
         result.Success.Should().BeTrue();
+        result.Extension.Should().NotBeNull();
         result.Extension!.Value.ToString().Should().Be("png");
         result.FilePath.Should().EndWith(".png");
     }
@@ -158,6 +162,7 @@ public class BinaryContentStorageTests {
         var result = await storage.PersistAsync(bytes, MimeType.From("application/x-unknown"), PersistId.From(persistId)).ConfigureAwait(true);
 
         result.Success.Should().BeTrue();
+        result.Extension.Should().NotBeNull();
         result.Extension!.Value.ToString().Should().Be("bin");
         result.FilePath.Should().EndWith(".bin");
     }
@@ -171,6 +176,7 @@ public class BinaryContentStorageTests {
         var result = await storage.PersistAsync(bytes, null, PersistId.From(persistId)).ConfigureAwait(true);
 
         result.Success.Should().BeTrue();
+        result.Extension.Should().NotBeNull();
         result.Extension!.Value.ToString().Should().Be("bin");
     }
 

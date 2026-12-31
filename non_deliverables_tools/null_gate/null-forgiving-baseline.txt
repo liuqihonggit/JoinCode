@@ -20,7 +20,6 @@
 1 modules/cognition/hands_api_tests/integration/UpdateFlowE2ETests.cs
 6 modules/cognition/hands_api_tests/network/RemoteTriggerServiceTests.cs
 1 modules/cognition/hands_api_tests/web/AnthropicSearchProviderTests.cs
-2 modules/cognition/hands_api_tests/web/BinaryContentTests.cs
 2 modules/cognition/hands_shell_tests/core/ShellPathGateMiddlewareTests.cs
 13 modules/cognition/hands_shell_tests/core/ShellSedInterceptMiddlewareTests.cs
 1 modules/cognition/hands_shell_tests/core/ShellTimeoutKeywordMiddlewareTests.cs
@@ -32,7 +31,6 @@
 2 modules/cognition/hands_tool_handlers_tests/session_tool_map/SessionToolMapTests.cs
 2 modules/cognition/hands_tool_handlers_tests/tools/LocalToolRegistryTests.cs
 2 modules/cognition/hands_tool_handlers_tests/tools/SyntheticOutputToolHandlerTests.cs
-2 modules/collections/structura_tests/DagTests.cs
 12 modules/collections/structura_tests/SwissTableTests.cs
 1 modules/composition/composition_tests/services/TaskServiceEnhancedTests.cs
 13 modules/guard/guard_config_tests/configuration/core/ProviderDefinitionRegistryProtocolDispatchTests.cs

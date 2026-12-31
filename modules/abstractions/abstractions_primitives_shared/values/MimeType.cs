@@ -203,10 +203,10 @@ internal static class MimeExtensionMap {
         };
 
     /// <summary>按 MIME 查扩展名（不含点）— 未命中返回 false。</summary>
-    internal static bool TryGetExtension(string mimeType, out string extension) =>
-        MimeToExtension.TryGetValue(mimeType, out extension!);
+    internal static bool TryGetExtension(string mimeType, [NotNullWhen(true)] out string? extension) =>
+        MimeToExtension.TryGetValue(mimeType, out extension);
 
     /// <summary>按扩展名（不含点）查 MIME — 未命中返回 false。</summary>
-    internal static bool TryGetMimeType(string extension, out string mimeType) =>
-        ExtensionToMime.TryGetValue(extension, out mimeType!);
+    internal static bool TryGetMimeType(string extension, [NotNullWhen(true)] out string? mimeType) =>
+        ExtensionToMime.TryGetValue(extension, out mimeType);
 }

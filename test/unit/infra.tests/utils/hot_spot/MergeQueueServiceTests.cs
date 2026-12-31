@@ -42,6 +42,7 @@ public sealed class MergeQueueServiceTests
         var result = await sut.ProcessNextAsync();
 
         result.Success.Should().BeTrue();
+        result.MergedBranch.Should().NotBeNull();
         result.MergedBranch!.Value.Value.Should().Be("branch-1");
         sut.PendingCount.Should().Be(0);
     }
@@ -91,8 +92,11 @@ public sealed class MergeQueueServiceTests
         var r3 = await sut.ProcessNextAsync();
         var r4 = await sut.ProcessNextAsync();
 
+        r1.MergedBranch.Should().NotBeNull();
         r1.MergedBranch!.Value.Value.Should().Be("b1");
+        r2.MergedBranch.Should().NotBeNull();
         r2.MergedBranch!.Value.Value.Should().Be("b2");
+        r3.MergedBranch.Should().NotBeNull();
         r3.MergedBranch!.Value.Value.Should().Be("b3");
         r4.Success.Should().BeTrue("空队列返回Empty成功");
     }

@@ -53,12 +53,8 @@ public readonly record struct CommitSha : IComparable<CommitSha> {
     public static bool TryParse(string? value, out CommitSha result) {
         result = Empty;
         if (string.IsNullOrWhiteSpace(value)) return false;
-        var length = value.Length;
-        if (length is < MinLength or > MaxLength) return false;
-        foreach (var c in value) {
-            if (!Uri.IsHexDigit(c)) return false;
-        }
-        result = new CommitSha(value.ToLowerInvariant());
+        if (!HexValueRules.TryNormalizeRange(value, MinLength, MaxLength, out var normalized)) return false;
+        result = new CommitSha(normalized);
         return true;
     }
 

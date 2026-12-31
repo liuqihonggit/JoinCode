@@ -13,3 +13,4 @@ global using System.Text;
 global using YamlDotNet.Core;
 global using YamlDotNet.RepresentationModel;
 global using JoinCode.Abstractions.Configuration.FeatureFlags;
+global using JoinCode.Abstractions.Values;

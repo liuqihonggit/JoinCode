@@ -58,15 +58,8 @@ public readonly record struct Sha256Hex : IComparable<Sha256Hex> {
     /// <summary>返回 64 位小写十六进制摘要字符串。</summary>
     public override string ToString() => Value;
 
-    private static bool TryNormalize(string value, out string normalized) {
-        normalized = string.Empty;
-        if (value.Length != Length) return false;
-        foreach (var c in value) {
-            if (!Uri.IsHexDigit(c)) return false;
-        }
-        normalized = value.ToLowerInvariant();
-        return true;
-    }
+    private static bool TryNormalize(string value, out string normalized) =>
+        HexValueRules.TryNormalizeExact(value, Length, out normalized);
 }
 
 /// <summary>

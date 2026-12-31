@@ -71,14 +71,8 @@ public readonly record struct ArgvHash : IComparable<ArgvHash> {
     public override string ToString() => Value;
 
     private static bool TryNormalize(string value, out string normalized) {
-        normalized = string.Empty;
         var trimmed = value.Trim().TrimStart('#');
-        if (trimmed.Length != HashChars) return false;
-        foreach (var c in trimmed) {
-            if (!Uri.IsHexDigit(c)) return false;
-        }
-        normalized = trimmed.ToLowerInvariant();
-        return true;
+        return HexValueRules.TryNormalizeExact(trimmed, HashChars, out normalized);
     }
 }
 

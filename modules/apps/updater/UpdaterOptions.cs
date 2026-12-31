@@ -9,7 +9,7 @@ internal sealed record UpdaterOptions {
     public required FilePath ZipPath { get; init; }
 
     /// <summary>期望的整包 SHA256（小写十六进制）。</summary>
-    public required string ExpectedSha256 { get; init; }
+    public required Sha256Hex ExpectedSha256 { get; init; }
 
     /// <summary>待替换的安装目录（zip 解压覆盖目标）。</summary>
     public required DirectoryPath TargetDirectory { get; init; }
@@ -57,11 +57,11 @@ internal sealed record UpdaterOptions {
             error = "缺少必填参数（--zip / --sha256 / --target / --restart）";
             return false;
         }
-        if (sha.Length != 64 || !sha.All(Uri.IsHexDigit)) { error = "--sha256 必须是 64 位十六进制"; return false; }
+        if (!Sha256Hex.TryParse(sha, out var expectedSha256)) { error = "--sha256 必须是 64 位十六进制"; return false; }
         options = new UpdaterOptions {
             WaitPid = waitPid,
             ZipPath = FilePath.From(zip),
-            ExpectedSha256 = sha,
+            ExpectedSha256 = expectedSha256,
             TargetDirectory = DirectoryPath.From(target),
             RestartExeName = restart,
             WaitSeconds = waitSeconds,

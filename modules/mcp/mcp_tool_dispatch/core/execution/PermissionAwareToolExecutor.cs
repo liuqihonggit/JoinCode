@@ -60,7 +60,7 @@ public sealed partial class PermissionAwareToolExecutor : ServiceEntity, IToolEx
         // MCP 中间件管道/上下文内部仍以 string 工具名传递；入口处拆出原文向下流转。
         var toolNameText = toolName.Value;
 
-        // 不在工具执行热路径加载 ToolCatalog（670 条 YAML 解析会拖慢首次调用甚至触发 50ms 后台上转）；
+        // 不在工具执行热路径加载 ToolCatalog（671 条 YAML 解析会拖慢首次调用甚至触发 50ms 后台上转）；
         // 分组/层级从已解析的 handler 读取，缺失字段由 jcc trace 读取侧 EnrichMetadata 补齐
         var trace = ToolTraceScope.Begin(toolNameText, arguments);
         var handler = await _toolRegistry.GetToolAsync(toolName, cancellationToken).ConfigureAwait(false);

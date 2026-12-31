@@ -26,7 +26,7 @@ public class ToolSearchToolHandlersTests {
         Assert.False(result.IsError);
         var text = result.GetTextContent();
         Assert.Contains("未找到匹配的工具", text);
-        Assert.Contains("679", text);
+        Assert.Contains("680", text);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public class ToolSearchToolHandlersTests {
         Assert.Contains("[primary] 9", text);
         Assert.Contains("[agent] 78", text);
         Assert.Contains("[github] 173", text);
-        Assert.Contains("共 14 个分组 / 679 个工具", text);
+        Assert.Contains("共 14 个分组 / 680 个工具", text);
         Assert.DoesNotContain("no description", text);
     }
 
@@ -70,7 +70,7 @@ public class ToolSearchToolHandlersTests {
         var text = result.GetTextContent();
         Assert.Contains("todo_write", text);
         Assert.Contains("worktree_find_git", text);
-        Assert.Contains("匹配 78 个工具 (共 679 个)", text);
+        Assert.Contains("匹配 78 个工具 (共 680 个)", text);
     }
 
     [Fact]

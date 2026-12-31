@@ -347,3 +347,5 @@ flags[mcpweb]: master=True auto=True check=True
 <!-- 🤖 Auto Decision: mcp add --web 实现为远端 web 连接器条目（自动 http 传输 + URL/传输校验），不接 claude.ai 云端账号 / 原因: jcc 无 claude.ai connector 云服务，本地等价物就是按 URL 添加的远程 HTTP MCP 服务器 / 替代方案: 不实现（缺口保留） / 验证: McpCommandTest 41 例 + 探针 mcpweb 三态 -->
 
 <!-- 🤖 Auto Decision: ReviewStack.ResolveAsync 与插件克隆的工作目录改传 DirectoryPath（调用边界 DirectoryPath.From），测试 mock 同步 It.IsAny<DirectoryPath?> / 原因: 主干 TASK408 已把 IGitCommandRunner 的 workingDirectory 改为 DirectoryPath?，旧 string 调用导致 CI 编译失败 / 替代方案: 保留 string 参数内部转换（与值对象收尾口径不一致） / 验证: Composition.Tests 受影响 223 例通过 + Build-AllDomains.ps1 242 项目通过 -->
+
+<!-- 🤖 Auto Decision: /eval-builder 补齐工具表面派生清单（cli_groups/tool_catalog/tool_exposure/tool_permissions 与锁定计数 498/248/680/671/667） / 原因: 新命令只改了 node.yaml，未重生成索引与权限档，静态门禁与工具契约测试报 98 vs 99、679 vs 680、ask 247 vs 248 / 替代方案: 不登记暴露与权限（工具不可见、策略不完整） / 验证: Abstractions.Primitives.Tools.Tests 270 通过、McpToolDispatch ToolSearch 10 通过、Composition.Tests 1910 通过、Brain.Prompts.Tests 282 通过、Verify-ToolNodes/-ToolSingleSource/-ToolSurface/-ToolGroupNodes/-ToolExecutionPolicy/-ToolPermissions 门禁通过、Build-AllDomains 242 项目通过 -->

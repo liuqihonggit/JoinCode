@@ -42,34 +42,10 @@ internal static partial class MediaCommands {
         var cellCols = (w + LayoutDiffCellSize - 1) / LayoutDiffCellSize;
         var cellRows = (h + LayoutDiffCellSize - 1) / LayoutDiffCellSize;
         var cellCounts = new int[cellCols * cellRows];
-        long diffPixels = 0;
-        RgbaImage? diffImage = null;
-        if (includeDiffImage) {
-            var pixels = new byte[w * h * 4];
-            diffImage = new RgbaImage { Width = w, Height = h, Pixels = pixels };
-        }
-
-        for (var y = 0; y < h; y++) {
-            for (var x = 0; x < w; x++) {
-                var ia = (y * baseline.Width + x) * 4;
-                var ib = (y * current.Width + x) * 4;
-                var dr = Math.Abs(baseline.Pixels[ia] - current.Pixels[ib]);
-                var dg = Math.Abs(baseline.Pixels[ia + 1] - current.Pixels[ib + 1]);
-                var db = Math.Abs(baseline.Pixels[ia + 2] - current.Pixels[ib + 2]);
-                var isDiff = Math.Max(dr, Math.Max(dg, db)) > threshold;
-                if (isDiff) {
-                    diffPixels++;
-                    cellCounts[(y / LayoutDiffCellSize) * cellCols + x / LayoutDiffCellSize]++;
-                }
-                if (diffImage is not null) {
-                    var id = (y * w + x) * 4;
-                    diffImage.Pixels[id] = isDiff ? (byte)255 : current.Pixels[ib];
-                    diffImage.Pixels[id + 1] = isDiff ? (byte)0 : current.Pixels[ib + 1];
-                    diffImage.Pixels[id + 2] = isDiff ? (byte)0 : current.Pixels[ib + 2];
-                    diffImage.Pixels[id + 3] = 255;
-                }
-            }
-        }
+        var diffImage = includeDiffImage ? new RgbaImage { Width = w, Height = h, Pixels = new byte[w * h * 4] } : null;
+        var diffPixels = MediaPixelOps.ScreenshotDiff(
+            baseline.Pixels, baseline.Width, current.Pixels, current.Width,
+            w, h, threshold, LayoutDiffCellSize, cellCounts, diffImage?.Pixels);
 
         result.DiffPixels = diffPixels;
         result.MismatchPercent = Math.Round(diffPixels * 100.0 / result.TotalPixels, 4);

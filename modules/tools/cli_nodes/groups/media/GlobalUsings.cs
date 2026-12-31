@@ -5,6 +5,7 @@ global using System.Collections.Frozen;
 global using System.Diagnostics;
 global using System.Globalization;
 global using System.IO.Compression;
+global using System.Numerics;
 global using System.Runtime.InteropServices;
 global using System.Runtime.Intrinsics;
 global using System.Runtime.Intrinsics.X86;

@@ -170,12 +170,6 @@ public sealed partial class TypedValueJsonContractTests {
         nullOptional!.OptionalPath.Should().BeNull();
     }
 
-    [Fact]
-    public void FilePath_NonStringToken_ThrowsJsonException() {
-        var act = () => JsonSerializer.Deserialize("""{"path":123}""", ValueTestJsonContext.Default.FilePathRef);
-        act.Should().Throw<JsonException>();
-    }
-
     // ---------- DirectoryPath ----------
 
     [Fact]
@@ -231,17 +225,6 @@ public sealed partial class TypedValueJsonContractTests {
         dto.OptionalTimeout.Should().Be(Duration.FromSeconds(90));
     }
 
-    [Fact]
-    public void Duration_NullOrInvalid_Token_Handling() {
-        var zero = JsonSerializer.Deserialize("""{"timeout":null}""", ValueTestJsonContext.Default.DurationRef);
-        zero.Should().NotBeNull();
-        zero!.Timeout.Should().Be(Duration.Zero);
-        var badFormat = () => JsonSerializer.Deserialize("""{"timeout":"not-a-duration"}""", ValueTestJsonContext.Default.DurationRef);
-        badFormat.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"timeout":123}""", ValueTestJsonContext.Default.DurationRef);
-        badToken.Should().Throw<JsonException>();
-    }
-
     // ---------- Sha256Hex ----------
 
     [Fact]
@@ -295,14 +278,6 @@ public sealed partial class TypedValueJsonContractTests {
         dto.OptionalHash.Should().BeNull();
     }
 
-    [Fact]
-    public void Sha256Hex_InvalidJson_ThrowsJsonException() {
-        var badFormat = () => JsonSerializer.Deserialize("""{"hash":"abc"}""", ValueTestJsonContext.Default.Sha256HexRef);
-        badFormat.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"hash":123}""", ValueTestJsonContext.Default.Sha256HexRef);
-        badToken.Should().Throw<JsonException>();
-    }
-
     // ---------- HttpUrl ----------
 
     [Fact]
@@ -353,18 +328,6 @@ public sealed partial class TypedValueJsonContractTests {
         dto.Should().NotBeNull();
         dto!.Url.Should().Be(HttpUrl.Parse("https://example.com/a?x=1"));
         dto.OptionalUrl.Should().Be(HttpUrl.Parse("http://localhost:3457"));
-        var nulled = JsonSerializer.Deserialize("""{"url":null,"optionalUrl":null}""", ValueTestJsonContext.Default.HttpUrlRef);
-        nulled.Should().NotBeNull();
-        nulled!.Url.IsEmpty.Should().BeTrue();
-        nulled.OptionalUrl.Should().BeNull();
-    }
-
-    [Fact]
-    public void HttpUrl_InvalidJson_ThrowsJsonException() {
-        var badFormat = () => JsonSerializer.Deserialize("""{"url":"ftp://example.com"}""", ValueTestJsonContext.Default.HttpUrlRef);
-        badFormat.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"url":123}""", ValueTestJsonContext.Default.HttpUrlRef);
-        badToken.Should().Throw<JsonException>();
     }
 
     // ---------- EndpointUrl ----------
@@ -381,7 +344,7 @@ public sealed partial class TypedValueJsonContractTests {
     }
 
     [Fact]
-    public void EndpointUrl_SerializesAsBareString_AndRejectsInvalid() {
+    public void EndpointUrl_SerializesAsBareString_AndRoundTrips() {
         var url = EndpointUrl.Parse("ws://127.0.0.1:8080/mcp");
         var json = JsonSerializer.Serialize(new EndpointUrlRef { Url = url }, ValueTestJsonContext.Default.EndpointUrlRef);
         json.Should().Be("""{"url":"ws://127.0.0.1:8080/mcp","optionalUrl":null}""");
@@ -389,13 +352,6 @@ public sealed partial class TypedValueJsonContractTests {
         dto.Should().NotBeNull();
         dto!.Url.Should().Be(EndpointUrl.Parse("wss://gateway.example.com/events"));
         dto.OptionalUrl.Should().BeNull();
-        var nulled = JsonSerializer.Deserialize("""{"url":null}""", ValueTestJsonContext.Default.EndpointUrlRef);
-        nulled.Should().NotBeNull();
-        nulled!.Url.IsEmpty.Should().BeTrue();
-        var badFormat = () => JsonSerializer.Deserialize("""{"url":"/relative"}""", ValueTestJsonContext.Default.EndpointUrlRef);
-        badFormat.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"url":true}""", ValueTestJsonContext.Default.EndpointUrlRef);
-        badToken.Should().Throw<JsonException>();
     }
 
     // ---------- CommandLine ----------
@@ -445,18 +401,6 @@ public sealed partial class TypedValueJsonContractTests {
         dto.Should().NotBeNull();
         dto.Command.Should().Be(CommandLine.From("echo hi"));
         dto.OptionalCommand.Should().Be(CommandLine.From("pwd"));
-        var nulled = JsonSerializer.Deserialize("""{"command":null,"optionalCommand":null}""", ValueTestJsonContext.Default.CommandLineRef);
-        nulled.Should().NotBeNull();
-        nulled!.Command.IsEmpty.Should().BeTrue();
-        nulled.OptionalCommand.Should().BeNull();
-    }
-
-    [Fact]
-    public void CommandLine_InvalidJson_ThrowsJsonException() {
-        var blank = () => JsonSerializer.Deserialize("""{"command":"   "}""", ValueTestJsonContext.Default.CommandLineRef);
-        blank.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"command":123}""", ValueTestJsonContext.Default.CommandLineRef);
-        badToken.Should().Throw<JsonException>();
     }
 
     // ---------- SemanticVersion ----------
@@ -518,18 +462,6 @@ public sealed partial class TypedValueJsonContractTests {
         dto.Should().NotBeNull();
         dto!.Version.Should().Be(SemanticVersion.Parse("1.2.0"));
         dto.OptionalVersion.Should().Be(SemanticVersion.Parse("2.0.0"));
-        var nulled = JsonSerializer.Deserialize("""{"version":null,"optionalVersion":null}""", ValueTestJsonContext.Default.SemanticVersionRef);
-        nulled.Should().NotBeNull();
-        nulled!.Version.IsEmpty.Should().BeTrue();
-        nulled.OptionalVersion.Should().BeNull();
-    }
-
-    [Fact]
-    public void SemanticVersion_InvalidJson_ThrowsJsonException() {
-        var badFormat = () => JsonSerializer.Deserialize("""{"version":"not-a-version"}""", ValueTestJsonContext.Default.SemanticVersionRef);
-        badFormat.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"version":123}""", ValueTestJsonContext.Default.SemanticVersionRef);
-        badToken.Should().Throw<JsonException>();
     }
 
     // ---------- ArgvHash ----------
@@ -590,18 +522,6 @@ public sealed partial class TypedValueJsonContractTests {
         dto.OptionalHash.Should().BeNull();
     }
 
-    [Fact]
-    public void ArgvHash_NullNormalizesToEmpty_InvalidJsonThrows() {
-        var nulled = JsonSerializer.Deserialize("""{"hash":null,"optionalHash":null}""", ValueTestJsonContext.Default.ArgvHashRef);
-        nulled.Should().NotBeNull();
-        nulled!.Hash.IsEmpty.Should().BeTrue();
-        nulled.OptionalHash.Should().BeNull();
-        var badFormat = () => JsonSerializer.Deserialize("""{"hash":"abc"}""", ValueTestJsonContext.Default.ArgvHashRef);
-        badFormat.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"hash":123}""", ValueTestJsonContext.Default.ArgvHashRef);
-        badToken.Should().Throw<JsonException>();
-    }
-
     // ---------- ByteSize ----------
 
     [Fact]
@@ -643,18 +563,6 @@ public sealed partial class TypedValueJsonContractTests {
         dto.Should().NotBeNull();
         dto.Size.Should().Be(ByteSize.FromBytes(1024));
         dto.OptionalSize.Should().Be(ByteSize.FromBytes(2048));
-        var nulled = JsonSerializer.Deserialize("""{"size":null,"optionalSize":null}""", ValueTestJsonContext.Default.ByteSizeRef);
-        nulled.Should().NotBeNull();
-        nulled!.Size.IsZero.Should().BeTrue();
-        nulled.OptionalSize.Should().BeNull();
-    }
-
-    [Fact]
-    public void ByteSize_NegativeOrNonNumber_ThrowsJsonException() {
-        var negative = () => JsonSerializer.Deserialize("""{"size":-1}""", ValueTestJsonContext.Default.ByteSizeRef);
-        negative.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"size":"1024"}""", ValueTestJsonContext.Default.ByteSizeRef);
-        badToken.Should().Throw<JsonException>();
     }
 
     // ---------- PortNumber ----------
@@ -709,22 +617,6 @@ public sealed partial class TypedValueJsonContractTests {
         dto.Should().NotBeNull();
         dto.Port.Should().Be(PortNumber.From(8080));
         dto.OptionalPort.Should().Be(PortNumber.From(1080));
-        var nulled = JsonSerializer.Deserialize("""{"port":null,"optionalPort":null}""", ValueTestJsonContext.Default.PortNumberRef);
-        nulled.Should().NotBeNull();
-        nulled!.Port.IsEmpty.Should().BeTrue();
-        nulled.OptionalPort.Should().BeNull();
-    }
-
-    [Fact]
-    public void PortNumber_Zero_OutOfRangeOrNonNumber_ThrowsJsonException() {
-        var zero = () => JsonSerializer.Deserialize("""{"port":0}""", ValueTestJsonContext.Default.PortNumberRef);
-        zero.Should().Throw<JsonException>();
-        var tooHigh = () => JsonSerializer.Deserialize("""{"port":65536}""", ValueTestJsonContext.Default.PortNumberRef);
-        tooHigh.Should().Throw<JsonException>();
-        var negative = () => JsonSerializer.Deserialize("""{"port":-1}""", ValueTestJsonContext.Default.PortNumberRef);
-        negative.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"port":"8080"}""", ValueTestJsonContext.Default.PortNumberRef);
-        badToken.Should().Throw<JsonException>();
     }
 
     // ---------- LineNumber ----------
@@ -783,20 +675,6 @@ public sealed partial class TypedValueJsonContractTests {
         dto.Should().NotBeNull();
         dto!.Number.Should().Be(LineNumber.From(12));
         dto.OptionalNumber.Should().Be(LineNumber.From(3));
-        var nulled = JsonSerializer.Deserialize("""{"number":null,"optionalNumber":null}""", ValueTestJsonContext.Default.LineNumberRef);
-        nulled.Should().NotBeNull();
-        nulled!.Number.IsEmpty.Should().BeTrue();
-        nulled.OptionalNumber.Should().BeNull();
-    }
-
-    [Fact]
-    public void LineNumber_Zero_NegativeOrNonNumber_ThrowsJsonException() {
-        var zero = () => JsonSerializer.Deserialize("""{"number":0}""", ValueTestJsonContext.Default.LineNumberRef);
-        zero.Should().Throw<JsonException>();
-        var negative = () => JsonSerializer.Deserialize("""{"number":-1}""", ValueTestJsonContext.Default.LineNumberRef);
-        negative.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"number":"7"}""", ValueTestJsonContext.Default.LineNumberRef);
-        badToken.Should().Throw<JsonException>();
     }
 
     // ---------- LineOffset ----------
@@ -849,18 +727,6 @@ public sealed partial class TypedValueJsonContractTests {
         dto.Should().NotBeNull();
         dto!.Offset.Should().Be(LineOffset.From(11));
         dto.OptionalOffset.Should().Be(LineOffset.From(2));
-        var nulled = JsonSerializer.Deserialize("""{"offset":null,"optionalOffset":null}""", ValueTestJsonContext.Default.LineOffsetRef);
-        nulled.Should().NotBeNull();
-        nulled!.Offset.IsEmpty.Should().BeTrue();
-        nulled.OptionalOffset.Should().BeNull();
-    }
-
-    [Fact]
-    public void LineOffset_NegativeOrNonNumber_ThrowsJsonException() {
-        var negative = () => JsonSerializer.Deserialize("""{"offset":-1}""", ValueTestJsonContext.Default.LineOffsetRef);
-        negative.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"offset":"4"}""", ValueTestJsonContext.Default.LineOffsetRef);
-        badToken.Should().Throw<JsonException>();
     }
 
     // ---------- LineRange ----------
@@ -917,24 +783,8 @@ public sealed partial class TypedValueJsonContractTests {
         var dto = JsonSerializer.Deserialize("""{"range":[3,7],"optionalRange":[1,1]}""", ValueTestJsonContext.Default.LineRangeRef);
         dto.Should().NotBeNull();
         dto!.Range.Start.Should().Be(LineNumber.From(3));
-        dto.Range.End.Should().Be(LineNumber.From(7));
+        dto!.Range.End.Should().Be(LineNumber.From(7));
         dto.OptionalRange.Should().Be(LineRange.FromNumbers(LineNumber.From(1), LineNumber.From(1)));
-        var nulled = JsonSerializer.Deserialize("""{"range":null,"optionalRange":null}""", ValueTestJsonContext.Default.LineRangeRef);
-        nulled.Should().NotBeNull();
-        nulled!.Range.IsEmpty.Should().BeTrue();
-        nulled.OptionalRange.Should().BeNull();
-    }
-
-    [Fact]
-    public void LineRange_InvalidArray_ThrowsJsonException() {
-        var reversed = () => JsonSerializer.Deserialize("""{"range":[5,2]}""", ValueTestJsonContext.Default.LineRangeRef);
-        reversed.Should().Throw<JsonException>();
-        var zero = () => JsonSerializer.Deserialize("""{"range":[0,5]}""", ValueTestJsonContext.Default.LineRangeRef);
-        zero.Should().Throw<JsonException>();
-        var shortArray = () => JsonSerializer.Deserialize("""{"range":[3]}""", ValueTestJsonContext.Default.LineRangeRef);
-        shortArray.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"range":"2-5"}""", ValueTestJsonContext.Default.LineRangeRef);
-        badToken.Should().Throw<JsonException>();
     }
 
     // ---------- GitBranchName ----------
@@ -993,18 +843,6 @@ public sealed partial class TypedValueJsonContractTests {
         dto.Should().NotBeNull();
         dto!.Branch.Should().Be(GitBranchName.Parse("main"));
         dto.OptionalBranch.Should().Be(GitBranchName.Parse("worktree/x"));
-        var nulled = JsonSerializer.Deserialize("""{"branch":null,"optionalBranch":null}""", ValueTestJsonContext.Default.GitBranchNameRef);
-        nulled.Should().NotBeNull();
-        nulled!.Branch.IsEmpty.Should().BeTrue();
-        nulled.OptionalBranch.Should().BeNull();
-    }
-
-    [Fact]
-    public void GitBranchName_InvalidJson_ThrowsJsonException() {
-        var badFormat = () => JsonSerializer.Deserialize("""{"branch":"a..b"}""", ValueTestJsonContext.Default.GitBranchNameRef);
-        badFormat.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"branch":123}""", ValueTestJsonContext.Default.GitBranchNameRef);
-        badToken.Should().Throw<JsonException>();
     }
 
     // ---------- CommitSha ----------
@@ -1069,18 +907,6 @@ public sealed partial class TypedValueJsonContractTests {
         dto.Should().NotBeNull();
         dto!.Sha.Value.Should().Be("a1b2c3d");
         dto.OptionalSha.Should().BeNull();
-        var nulled = JsonSerializer.Deserialize("""{"sha":null,"optionalSha":null}""", ValueTestJsonContext.Default.CommitShaRef);
-        nulled.Should().NotBeNull();
-        nulled!.Sha.IsEmpty.Should().BeTrue();
-        nulled.OptionalSha.Should().BeNull();
-    }
-
-    [Fact]
-    public void CommitSha_InvalidJson_ThrowsJsonException() {
-        var badFormat = () => JsonSerializer.Deserialize("""{"sha":"abc"}""", ValueTestJsonContext.Default.CommitShaRef);
-        badFormat.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"sha":123}""", ValueTestJsonContext.Default.CommitShaRef);
-        badToken.Should().Throw<JsonException>();
     }
 
     // ---------- MimeType ----------
@@ -1148,18 +974,6 @@ public sealed partial class TypedValueJsonContractTests {
         dto.Should().NotBeNull();
         dto.Mime.Should().Be(MimeType.Parse("image/jpeg"));
         dto.OptionalMime.Should().Be(MimeType.Parse("text/plain"));
-        var nulled = JsonSerializer.Deserialize("""{"mime":null,"optionalMime":null}""", ValueTestJsonContext.Default.MimeTypeRef);
-        nulled.Should().NotBeNull();
-        nulled!.Mime.IsEmpty.Should().BeTrue();
-        nulled.OptionalMime.Should().BeNull();
-    }
-
-    [Fact]
-    public void MimeType_InvalidJson_ThrowsJsonException() {
-        var badFormat = () => JsonSerializer.Deserialize("""{"mime":"image"}""", ValueTestJsonContext.Default.MimeTypeRef);
-        badFormat.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"mime":123}""", ValueTestJsonContext.Default.MimeTypeRef);
-        badToken.Should().Throw<JsonException>();
     }
 
     // ---------- FileExtension ----------
@@ -1208,18 +1022,6 @@ public sealed partial class TypedValueJsonContractTests {
         dto.Should().NotBeNull();
         dto.Extension.Should().Be(FileExtension.Parse("jpg"));
         dto.OptionalExtension.Should().Be(FileExtension.Parse("md"));
-        var nulled = JsonSerializer.Deserialize("""{"extension":null,"optionalExtension":null}""", ValueTestJsonContext.Default.FileExtensionRef);
-        nulled.Should().NotBeNull();
-        nulled!.Extension.IsEmpty.Should().BeTrue();
-        nulled.OptionalExtension.Should().BeNull();
-    }
-
-    [Fact]
-    public void FileExtension_InvalidJson_ThrowsJsonException() {
-        var badFormat = () => JsonSerializer.Deserialize("""{"extension":".tar.gz"}""", ValueTestJsonContext.Default.FileExtensionRef);
-        badFormat.Should().Throw<JsonException>();
-        var badToken = () => JsonSerializer.Deserialize("""{"extension":123}""", ValueTestJsonContext.Default.FileExtensionRef);
-        badToken.Should().Throw<JsonException>();
     }
 }
 

@@ -70,10 +70,7 @@ public sealed partial class WorktreeRecoveryMiddleware : ServiceEntity, IWorktre
         context.BranchName = branchName;
         context.BaseCommitSha = headSha;
         WorktreeCanonicalRecord.Ensure(context);
-#pragma warning disable JCC9305 // 借用来源：规范记录由 EntityResolver 注册表持有，本方法只读不拥有所有权
-        var record = WorktreeCanonicalRecord.Resolve(context.WorktreeObjectId);
-#pragma warning restore JCC9305
-        if (record is null) {
+        if (WorktreeCanonicalRecord.Resolve(context.WorktreeObjectId) is not { } record) {
             context.Fail("Worktree 规范记录解析失败");
             return;
         }

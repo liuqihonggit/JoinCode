@@ -56,16 +56,11 @@ public sealed partial class McpOutputStorage : ServiceEntity, JoinCode.Abstracti
             ext,
             displayName: persistId.Value,
             registerToSessionRouter: false);
-        var recordId = createdRecord.ObjectId;
-#pragma warning disable JCC9305 // 借用来源：本次创建的规范记录正由 EntityResolver 注册表持有，此处仅按 ID 读取
-        var record = EntityResolver.Resolve<FileContentEntity>(recordId);
-#pragma warning restore JCC9305
-        if (record is null) return null;
 
         return new JoinCode.Abstractions.LLM.Chat.PersistBinaryResult {
-            Filepath = record.FilePath.Value,
-            Size = (int)record.Size.Value,
-            Ext = record.Extension ?? ext
+            Filepath = createdRecord.FilePath.Value,
+            Size = (int)createdRecord.Size.Value,
+            Ext = createdRecord.Extension ?? ext
         };
     }
 

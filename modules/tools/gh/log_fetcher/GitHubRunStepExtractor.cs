@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-
 namespace McpToolDispatch;
 
 /// <summary>
@@ -85,17 +83,17 @@ internal static class GitHubRunStepExtractor {
         lineRange = hasRange ? (lineRange.Start, lineNumber) : (lineNumber, lineNumber);
 
         ref var secCounts = ref CollectionsMarshal.GetValueRefOrAddDefault(summary.SectionCounts, stepName, out var hasSecCounts);
-        if (!hasSecCounts)
+        if (!hasSecCounts || secCounts is null)
             secCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        ref var secCount = ref CollectionsMarshal.GetValueRefOrAddDefault(secCounts!, sectionType, out _);
+        ref var secCount = ref CollectionsMarshal.GetValueRefOrAddDefault(secCounts, sectionType, out _);
         secCount++;
 
         ref var stepSecs = ref CollectionsMarshal.GetValueRefOrAddDefault(sectionContents, stepName, out var hasStepSecs);
-        if (!hasStepSecs)
+        if (!hasStepSecs || stepSecs is null)
             stepSecs = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        ref var secLines = ref CollectionsMarshal.GetValueRefOrAddDefault(stepSecs!, sectionType, out var hasSecLines);
-        if (!hasSecLines)
+        ref var secLines = ref CollectionsMarshal.GetValueRefOrAddDefault(stepSecs, sectionType, out var hasSecLines);
+        if (!hasSecLines || secLines is null)
             secLines = new List<string>();
-        secLines!.Add(GitHubRunLogText.StripAnsiEscapes(content));
+        secLines.Add(GitHubRunLogText.StripAnsiEscapes(content));
     }
 }

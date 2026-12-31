@@ -594,6 +594,10 @@ public readonly record struct FilePath : IComparable<FilePath> {
 | B1 路径 第二批（蜂群 w2）：`SettingsEditValidator`/`BridgeCoreParams`/`PluginFileWatcher`/`MetadataStore`/`ExternalPluginHost` → `FilePath`/`DirectoryPath`（§12） | 5 个消费点及 bridge、downloader、plugin 相关测试同步 | 是 | 是（`Abs.Core.Tests` 2241/2241、`Bridge.Tests` 639/639、`Downloader.Tests` 115/115、`Guard.Config.Tests` 1572/1572；基线 路径 3445→3429 已回写） |
 | B1 URL/端点 第二批（蜂群 w3）：`WebFetchEntity`/`HttpHook`/`AgentHubServer.Catalog` 边界 `TryParse` 降级（§13） | `ToolExecutionEntityCloneTests`、Guard.Hooks、Hub、McpToolDispatch 测试同步 | 是 | 是（`Guard.Hooks.Tests` 713/713、`McpToolDispatch.Tests` 572/572、`Hub.Tests` 66/66；基线 URL/端点 997→993 已回写） |
 | B1 时间/时长 第三批（蜂群 w4）：权限判定分类器超时与 `ToolTimeoutPolicy.AbsoluteTimeout` → `Duration`（§11） | `AutoClassifierMiddleware`、`AutoModeClassifier`、`LlmAutoModeClassifier`、`AbsoluteTimeoutMiddleware` 及测试 | 是 | 是（`hands_shell_tests` 554/554；权限判定分类/映射 60 通过；基线 时间/时长 1281→1275 已回写） |
+| B1 版本 第一批（蜂群 w1）：新增 `SemanticVersion` 并迁桥接协商器内部比较（§16） | `BridgeConnectionNegotiator` 内部版本集合/比较、契约单测 | 是 | 是（`TypedValueJsonContractTests` 版本契约 5 条；`Abs.Core.Tests`、`Host.Tests` 通过；`版本` 基线不变） |
+| B1 哈希 第二批（蜂群 w2）：新增 `ArgvHash` 并迁防御链确认码与 Shell 流水线上下文（§14） | `ArgvHashNode`、`BashDefenseContext`、`BashDefense`、`BashDefenseService`、`DeletionConfirmNode`、`ShellPipelineContext`、`ShellToolHandlers` | 是 | 是（`Guard.Hooks.Tests` 713/713、`Hands.Shell.Tests` 554/554、`Abs.Core.Tests` 2269/2269；基线 哈希/摘要 146→137 已回写） |
+| B1 路径 第三批（蜂群 w3）：`AgentWorktreeSession` 路径字段 → `DirectoryPath`（§12） | 18 个生产消费方、8 个测试文件、持久化线格式边界转换 | 是 | 是（`Agents.Tests` 856/856、`Scheduling.Tests` 287/287、`Composition.Tests` 1836/1836、`Host.Tests` 1598/1598；基线 路径 3429→3427 已回写） |
+| B2 首批（蜂群 w4）：新增 `ByteSize`/`PortNumber` 并迁下载/内存截断及感知守护/更新服务端口（§17） | `DownloadOptions`、`DownloadSession`、`MemoryTruncator`、`PerceptionDaemonOptions`、`PerceptionDaemonHttpServer`、`UpdateServer` 等 | 是 | 是（`Downloader.Tests` 115/115、`Vault.Memdir.Tests` 514/514、`Abs.Core.Tests` 2269/2269；基线 大小/容量 824→820、端口 57→56 已回写） |
 
 > 盘点阶段不改生产代码；B0 已在本任务内落地（见 §10），B1 起按类分批迁移（见 §11），其余按 §7 实施。
 
@@ -682,6 +686,18 @@ public readonly record struct FilePath : IComparable<FilePath> {
 
 **退出判据核对**：`Abs.Core.Tests` 2241/2241、`Infra.Services.Tests` 445/445、`Bridge.Tests` 639/639、`Downloader.Tests` 115/115、`Guard.Config.Tests` 1572/1572、Composition 插件过滤 33/33 通过（插件 E2E 的 5 个 SkipException 为基线既有环境性跳过）；合并后全仓 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过。
 
+**第三批（蜂群并行：AgentWorktreeSession 路径字段）**
+
+| 消费点 | 迁移 | 影响面 |
+|---|---|---|
+| `modules/abstractions/abstractions_models/.../AgentWorktreeSession.cs` | `OriginalCwd`/`WorktreePath`/`GitRootPath` → `DirectoryPath`（`BranchName`/`BaseCommitSha` 属其他类别未动） | 18 个生产消费方（`AgentWorktreeManager`、`AgentWorktreeService`、Worktree 保存/恢复/生成中间件、`ForkSpawnMiddleware`、Swarm/Handoff/ToolHandlers/Bridge/Command 等）与 8 个测试文件适配；持久化线格式仍为 string（保存/恢复边界转换） |
+
+**基线**：`路径` 3429 → 3427（-2；文件数 1041 不变）。
+
+**同类剩余落点**：`IGitCommandRunner` 未迁移——位于跨域抽象层、42 文件引用、8 个手写 fake + 多处 Moq 绑定 `string? workingDirectory`，且内部直传 `ProcessOptions.WorkingDirectory`(string)，建议后续单批连同 fake 与 `ProcessOptions` 一起收口；`WorktreeCreateContext`/`SubAgentOptions.WorktreePath`、`SystemActuatorCommandContextState.WorkingDirectory` 未动。
+
+**退出判据核对**：`Agents.Tests` 856/856、`Scheduling.Tests` 287/287、`Composition.Tests` 1836/1836、`Host.Tests` 1598/1598、`Abs.Core.Tests` 2246/2246 通过；合并后全仓 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过。
+
 ---
 
 ## 13. B1 落地：URL/端点
@@ -741,6 +757,25 @@ public readonly record struct FilePath : IComparable<FilePath> {
 
 **退出判据核对**：策略信任与授权 broker 相关单测 33/33 通过；`abstractions_primitives_tools_tests` 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（模板 6 个、登记表一致、基线 21 类 12996 处对账通过）；提交走 pre-commit 全套门禁通过。
 
+**第二批（蜂群并行：`ArgvHash` 六位确认码）**
+
+**新增类型**（`values/ArgvHash.cs`，`primitive_catalog.yaml` kind=hash）
+
+| 项 | 说明 |
+|---|---|
+| `ArgvHash` | 6 位 hex（`HashChars = 6`），解析时去空白与前导 `#`、归一化小写；`Parse`/`TryParse`/`FromSha256Digest`/`FromBytes`/`CompareTo` + 同文件 JSON 转换器；不复用 `Sha256Hex` |
+
+| 消费点 | 迁移 | 影响面 |
+|---|---|---|
+| `ArgvHashNode` / `BashDefenseContext` / `BashDefense` / `BashDefenseService` / `DeletionConfirmNode` | 确认码与 `providedHash`/`ArgvHash` 改用 `ArgvHash`，删除散落的 `TrimStart('#')`、大小写比较与长度/hex 校验 | `DeletionConfirmNodeTests`、`BashDefenseTests` 同步 |
+| `ShellPipelineContext` / `ShellToolHandlers` | 上下文 `ArgvHash` 强类型；MCP 参数 `argv_hash` 保留 string，边界 `TryParse` 映射，非法归一化为 `Empty` | `ShellClassificationOutputMiddlewareTests` 同步 |
+
+**基线**：`哈希/摘要` 146 → 137（-9；文件数 78 → 73）。
+
+**同类剩余落点**：`DurationConfirmGuard` 的取消码（`!` 前缀）语义不同，未并入；`UpdateManifest`/`ChunkInfo`/`SyncFileEntry` 等 JSON DTO 保留 string 待专项。
+
+**退出判据核对**：`TypedValueJsonContractTests` 59/59（合并后总数）；`Guard.Hooks.Tests` 713/713、`Hands.Shell.Tests` 554/554；合并后全仓 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过。
+
 ---
 
 ## 15. B1 落地：命令
@@ -773,47 +808,98 @@ public readonly record struct FilePath : IComparable<FilePath> {
 
 ---
 
-## 16. 实施进度清单
+## 16. B1 落地：版本
+
+**新增类型**（`values/SemanticVersion.cs`，`primitive_catalog.yaml` kind=version）
+
+| 项 | 说明 |
+|---|---|
+| `SemanticVersion` | `readonly record struct`：`Empty`/`IsEmpty`/`Value`/`Major`/`Minor`/`Patch`/`PreRelease`/`BuildMetadata`；`Parse`/`TryParse` 支持 `1`、`1.2`、`1.2.3`、`1.2.3-beta.1`、`1.2.3+build.5` 并归一化 `1→1.0.0`、`1.2→1.2.0`；`IComparable` 按 SemVer 段比较（数字段数值比较、预发布 `<` 正式版、构建元数据不参与比较/相等）；同文件 JSON 转换器（裸字符串，非法抛 `JsonException`） |
+
+**第一批（蜂群并行：桥接协议版本内部比较）**
+
+| 消费点 | 迁移 | 影响面 |
+|---|---|---|
+| `modules/apps/cli/pipe/bridge/BridgeConnectionNegotiator.cs` | 内部 `FrozenSet<SemanticVersion>` 与比较改用 `SemanticVersion`，删除手写 `VersionComparerComparer` 的字符串回退 | 公共入参/出参 `protocolVersion`/`AgreedVersion` 保持 string；`cli/GlobalUsings.cs` 同步；核实该协商器当前为无调用方死代码（仍在 `cli.yaml` 装配） |
+
+**基线**：`版本` 195 → 195（无变化；新增值对象文件不贡献原始类型声明）。
+
+**同类剩余落点**：`UpdateManifest`、`BridgeMessage`、`BridgeServerMessage` 为 JSON 线格式 DTO 保留 string；`BaseToolManifest`（YAML 配置模型）、`SkillDefinition`（无比较消费）保留 string；未另建 `ProtocolVersion`，协议版本复用 `SemanticVersion`。
+
+**退出判据核对**：`TypedValueJsonContractTests` 版本契约 5 条通过；`Abs.Core.Tests`、`Host.Tests` 通过；合并后全仓 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（值对象模板 11 个）。
+
+---
+
+## 17. B2 落地：ByteSize / PortNumber（首批）
+
+**新增类型**（`values/ByteSize.cs` kind=size、`values/PortNumber.cs` kind=port）
+
+| 类型 | 语义 | 校验与形态 |
+|---|---|---|
+| `ByteSize` | 字节大小（long 底层） | 非负；`FromBytes/FromKilobytes/FromMegabytes`、`Value`/`IsEmpty`/`IsZero`/`CompareTo`/格式化 `ToString()`；JSON 裸数字，负值抛 `JsonException` |
+| `PortNumber` | TCP/UDP 端口 | 1–65535（`MinValue`/`MaxValue`）；自动分配用 `PortNumber?` = null 表达；JSON 裸数字，0/越界抛 `JsonException` |
+
+**第一批（蜂群并行）**
+
+| 消费点 | 迁移 | 影响面 |
+|---|---|---|
+| `DownloadOptions.cs` / `DownloadSession.cs` / `GitHubApiClient.LogStreams.cs` / `MemoryTruncator.cs` | 下载与内存截断字节阈值 → `ByteSize` | `AdaptiveDirectDownloadTests`、`ChunkPlannerTests`、`MemoryTruncatorTests` 及 `GlobalUsings` 同步 |
+| `PerceptionDaemonOptions.cs` / `PerceptionDaemonHttpServer.cs` / `Program.cs` / `UpdateServer.cs` | 端口字段与自动分配端口 → `PortNumber`（`port: 0` 改为省略端口参数表达 `PortNumber?` = null） | `UpdateFlowE2ETests` 5 处同步；`update/GlobalUsings.cs` 同步 |
+
+**基线**：`大小/容量` 824 → 820（-4；文件数 414 → 413）、`端口` 57 → 56（-1；文件数 33 → 32）；合并后总声明 12933。
+
+**同类剩余落点**：`FileOperationConfig`（带 `[Range]` 的 YAML/JSON 绑定 DTO）、`PithosOptions`、`PerceptionDaemonOptions.MaxContentBytes`、`SandboxConfig` 代理端口（JSON DTO 断言 int）、`AgentHubServer`/`BridgeServer` 端口、`SshSessionConfig.Port` 保留原类型待后续批次；`DownloadOptions.ExpectedContentLength/MetadataFlushInterval` 类型已迁但原代码即无内部读取。
+
+**退出判据核对**：`TypedValueJsonContractTests` 59/59（合并后总数）；`Downloader.Tests` 115/115、`Vault.Memdir.Tests` 514/514、`Hands.Api.Tests` 427 通过/1 跳过；合并后全仓 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（值对象模板 11 个）。
+
+---
+
+## 18. 实施进度清单
 
 > 勾选 = 已落地并验证；未勾选 = 尚未落地。逐批施工时同步本清单。
 
-### 16.1 基建与门禁
+### 18.1 基建与门禁
 
 - [x] `values/` 值对象目录与模板（`readonly record struct` + 私有构造 + 静态工厂 + 同文件 `*JsonConverter` + 无 `implicit`）
 - [x] 基础值对象：`FilePath`、`DirectoryPath`、`Duration`、`Sha256Hex`
 - [x] URL 值对象：`HttpUrl`、`EndpointUrl`
 - [x] 命令值对象：`CommandLine`
+- [x] 版本值对象：`SemanticVersion`
+- [x] 哈希补充：`ArgvHash`（6 位确认码）
+- [x] B2 首批值对象：`ByteSize`、`PortNumber`
 - [x] `PathNormalizer` 下沉到 `abstractions_primitives_shared`（消除 utils→shared 依赖环）
-- [x] JSON 契约单测 `TypedValueJsonContractTests`（36/36）
-- [x] 登记表 `resources/jcca/primitive_catalog.yaml`（7 个值对象，与 `values/*.cs` 双向对账）
+- [x] JSON 契约单测 `TypedValueJsonContractTests`（59/59）
+- [x] 登记表 `resources/jcca/primitive_catalog.yaml`（11 个值对象，与 `values/*.cs` 双向对账）
 - [x] 原始类型基线 `primitive-baseline.txt` 与门禁 `Verify-PrimitiveCatalog.py`（模板 + 登记表 + 基线只减不增），已接 `ci-architecture.yml` 与 `docs/reference/gates.md`
 - [x] 每批全仓 `Build-AllDomains.ps1` 0 警告 0 错误 + 基线回写 + 本文落地记录
 
-### 16.2 B1 P0 六类
+### 18.2 B1 P0 六类
 
 - [x] 时间/时长：`Duration` 类型
 - [ ] 时间/时长：消费点全量迁移（已迁 5/9：`TransportFallbackConfig`、`PerceptionDaemonOptions`、`LongRunningTaskRegistry`、`PermissionConfig` 内部边界、`AbsoluteTimeoutMiddleware` 超时策略；未迁 4：`BridgeConfig`、`CacheAndToolExecutionSettings`、`SshSessionConfig`、`BridgeApiOptions`，均因配置/JSON DTO 保留 int 待整批映射层推进）
 - [x] 路径：`FilePath` / `DirectoryPath` 类型
-- [ ] 路径：消费点全量迁移（已迁 7/10：`UpdaterOptions`、`TaskDirectoryOptions`、`SettingsEditValidator`、`BridgeCoreParams`、`ExternalPluginHost`、`PluginFileWatcher`、`MetadataStore`；未迁 3：`AgentWorktreeSession`、`IGitCommandRunner`、`SystemActuatorCommandContextState.WorkingDirectory`）
+- [ ] 路径：消费点全量迁移（已迁 8/10：`UpdaterOptions`、`TaskDirectoryOptions`、`SettingsEditValidator`、`BridgeCoreParams`、`ExternalPluginHost`、`PluginFileWatcher`、`MetadataStore`、`AgentWorktreeSession`；未迁 2：`IGitCommandRunner`、`SystemActuatorCommandContextState.WorkingDirectory`）
 - [x] URL/端点：`HttpUrl` / `EndpointUrl` 类型
 - [ ] URL/端点：消费点全量迁移（已迁 5/9：`HubTransportConfig.Endpoint`、`SseTransportConfig` 两端点、`WebFetchEntity`、`HttpHook`、`AgentHubServer.Catalog`；未迁 4 个配置 DTO：`HubConfigDefaultDto`、`OAuthOptions`、`McpOAuthOptions`、`UpdateSourceConfig`；`SseAgentTransport.AuthToken` 归凭据类）
 - [x] 命令：`CommandLine` 类型已建
 - [x] 命令：首批消费点 6/6（`SystemActuatorLaunchTarget`、`SystemActuatorCommandContextState`、`PowerShellDeletionGuard`、`ShellSandboxPolicy`、`SystemActuatorBase`、`SessionToolMap`）；`ISystemActuator` 公共契约跨域入口/出口仍以 `CommandLine.From`/`.Value` 衔接
-- [ ] 版本：`SemanticVersion` / `ProtocolVersion` 类型未建；消费点 0/9（`BridgeConnectionNegotiator`、`UpdateManifest`、`BridgeMessage`、`BridgeServerMessage`、`BaseToolManifest`、`SkillDefinition` 等）
-- [x] 哈希：`Sha256Hex` 类型
-- [ ] 哈希：消费点 1/9（已迁 `CliToolPolicyTrustCatalog` 策略信任链 4 文件；未迁 `UpdateManifest`、`ChunkInfo`、`SyncFileEntry` 等 JSON DTO 落点，`ArgvHash` 6 位类型未建）
+- [x] 版本：`SemanticVersion` 类型已建（协议版本复用，未另建 `ProtocolVersion`）
+- [ ] 版本：消费点 1/9（已迁 `BridgeConnectionNegotiator` 内部比较；`UpdateManifest`/`BridgeMessage`/`BridgeServerMessage` 等 JSON DTO 与 `SkillDefinition`/`BaseToolManifest` 保留 string 待专项）
+- [x] 哈希：`Sha256Hex` 类型已建
+- [x] 哈希：`ArgvHash` 类型已建
+- [ ] 哈希：消费点（`Sha256Hex` 已迁策略信任链 4 文件；`ArgvHash` 已迁 `ArgvHashNode`/`BashDefenseContext`/`BashDefense`/`BashDefenseService`/`DeletionConfirmNode`/`ShellPipelineContext`；未迁 `UpdateManifest`、`ChunkInfo`、`SyncFileEntry` 等 JSON DTO 落点及 `DurationConfirmGuard` 取消码）
 
-### 16.3 B2 P1 七类
+### 18.3 B2 P1 七类
 
 - [ ] 凭据 `SecretString`
-- [ ] 字节大小 `ByteSize`
-- [ ] 端口 `PortNumber`
+- [x] 字节大小 `ByteSize`（首批消费点已迁；剩余 `FileOperationConfig`/`PithosOptions` 等）
+- [x] 端口 `PortNumber`（首批消费点已迁；剩余 `SandboxConfig`/`AgentHubServer`/`BridgeServer` 等）
 - [ ] Git `GitBranchName` / `CommitSha`
 - [ ] 工具名 `ToolName`
 - [ ] 行号/范围 `LineNumber` / `LineOffset` / `LineRange`
 - [ ] MIME/扩展名 `MimeType` / `FileExtension`
 
-### 16.4 B3 P2 六类
+### 18.4 B3 P2 六类
 
 - [ ] 百分比/比率 `Percent` / `Ratio` / `Confidence`
 - [ ] Token 计数 `TokenCount`
@@ -822,10 +908,10 @@ public readonly record struct FilePath : IComparable<FilePath> {
 - [ ] 状态枚举专项（独立立 TASK）
 - [ ] JSON DTO 专项（独立立 TASK）
 
-### 16.5 验收与发布
+### 18.5 验收与发布
 
 - [x] 每批全仓编译 0 警告 0 错误
-- [x] 原始类型存量基线随批次回写（13018 → 12950）
+- [x] 原始类型存量基线随批次回写（13018 → 12933）
 - [ ] 每类代表命令真机验收（迁移前后输出一致对比）
 - [ ] 分析器规则（JCC4xxx：禁止新增 string path/url/version/hash 跨接口参数与 int timeoutMs）
 - [ ] `Verify-PrimitiveCatalog.py` 前移到 pre-commit

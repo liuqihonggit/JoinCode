@@ -50,6 +50,16 @@ public sealed partial class TypedValueJsonContractTests {
         public ArgvHash? OptionalHash { get; init; }
     }
 
+    internal sealed record ByteSizeRef {
+        public ByteSize Size { get; init; }
+        public ByteSize? OptionalSize { get; init; }
+    }
+
+    internal sealed record PortNumberRef {
+        public PortNumber Port { get; init; }
+        public PortNumber? OptionalPort { get; init; }
+    }
+
     private const string AbcSha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
     // ---------- FilePath ----------
@@ -546,6 +556,129 @@ public sealed partial class TypedValueJsonContractTests {
         var badToken = () => JsonSerializer.Deserialize("""{"hash":123}""", ValueTestJsonContext.Default.ArgvHashRef);
         badToken.Should().Throw<JsonException>();
     }
+
+    // ---------- ByteSize ----------
+
+    [Fact]
+    public void ByteSize_ExplicitUnitFactories_ProduceSameBytes() {
+        ByteSize.FromMegabytes(1).Should().Be(ByteSize.FromKilobytes(1024));
+        ByteSize.FromKilobytes(1024).Should().Be(ByteSize.FromBytes(1024 * 1024));
+        ByteSize.FromBytes(1536).TotalKilobytes.Should().Be(1);
+        ByteSize.FromMegabytes(2).TotalMegabytes.Should().Be(2);
+        ByteSize.Zero.IsZero.Should().BeTrue();
+        default(ByteSize).IsZero.Should().BeTrue();
+        ByteSize.FromBytes(0).Value.Should().Be(0);
+    }
+
+    [Fact]
+    public void ByteSize_Negative_ThrowsArgumentOutOfRange() {
+        var negative = () => ByteSize.FromBytes(-1);
+        negative.Should().Throw<ArgumentOutOfRangeException>();
+        var negativeKb = () => ByteSize.FromKilobytes(-2);
+        negativeKb.Should().Throw<ArgumentOutOfRangeException>();
+        var negativeMb = () => ByteSize.FromMegabytes(-1);
+        negativeMb.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void ByteSize_Comparison_And_Formatting() {
+        ByteSize.FromKilobytes(2).CompareTo(ByteSize.FromBytes(1024)).Should().BePositive();
+        ByteSize.FromBytes(1024).Should().BeLessThan(ByteSize.FromKilobytes(2));
+        ByteSize.FromBytes(0).ToString().Should().Be("0 B");
+        ByteSize.FromBytes(1024).ToString().Should().Be("1 KiB");
+        ByteSize.FromBytes(1536).ToString().Should().Be("1.5 KiB");
+        ByteSize.FromMegabytes(1).ToString().Should().Be("1 MiB");
+    }
+
+    [Fact]
+    public void ByteSize_Serializes_AsBareNumber_And_RoundTrips() {
+        var json = JsonSerializer.Serialize(new ByteSizeRef { Size = ByteSize.FromKilobytes(4) }, ValueTestJsonContext.Default.ByteSizeRef);
+        json.Should().Be("""{"size":4096,"optionalSize":null}""");
+        var dto = JsonSerializer.Deserialize("""{"size":1024,"optionalSize":2048}""", ValueTestJsonContext.Default.ByteSizeRef);
+        dto.Should().NotBeNull();
+        dto.Size.Should().Be(ByteSize.FromBytes(1024));
+        dto.OptionalSize.Should().Be(ByteSize.FromBytes(2048));
+        var nulled = JsonSerializer.Deserialize("""{"size":null,"optionalSize":null}""", ValueTestJsonContext.Default.ByteSizeRef);
+        nulled!.Size.IsZero.Should().BeTrue();
+        nulled.OptionalSize.Should().BeNull();
+    }
+
+    [Fact]
+    public void ByteSize_NegativeOrNonNumber_ThrowsJsonException() {
+        var negative = () => JsonSerializer.Deserialize("""{"size":-1}""", ValueTestJsonContext.Default.ByteSizeRef);
+        negative.Should().Throw<JsonException>();
+        var badToken = () => JsonSerializer.Deserialize("""{"size":"1024"}""", ValueTestJsonContext.Default.ByteSizeRef);
+        badToken.Should().Throw<JsonException>();
+    }
+
+    // ---------- PortNumber ----------
+
+    [Fact]
+    public void PortNumber_FromAndParse_AcceptValidPort() {
+        PortNumber.From(8080).Value.Should().Be(8080);
+        PortNumber.Parse("1080").Should().Be(PortNumber.From(1080));
+        PortNumber.Parse(65535).Value.Should().Be(65535);
+        PortNumber.From(8080).IsValid.Should().BeTrue();
+        PortNumber.From(8080).IsEmpty.Should().BeFalse();
+        PortNumber.TryParse("443", out var ok).Should().BeTrue();
+        ok.Should().Be(PortNumber.From(443));
+        PortNumber.TryParse(22, out var okInt).Should().BeTrue();
+        okInt.Should().Be(PortNumber.From(22));
+    }
+
+    [Fact]
+    public void PortNumber_EmptyAndDefault_AreInvalid() {
+        PortNumber.Empty.IsEmpty.Should().BeTrue();
+        PortNumber.Empty.IsValid.Should().BeFalse();
+        default(PortNumber).IsEmpty.Should().BeTrue();
+        default(PortNumber).Value.Should().Be(0);
+    }
+
+    [Fact]
+    public void PortNumber_RejectsZero_OutOfRange_AndNegative() {
+        var zero = () => PortNumber.From(0);
+        zero.Should().Throw<ArgumentOutOfRangeException>();
+        var tooHigh = () => PortNumber.From(65536);
+        tooHigh.Should().Throw<ArgumentOutOfRangeException>();
+        var negative = () => PortNumber.From(-1);
+        negative.Should().Throw<ArgumentOutOfRangeException>();
+        PortNumber.TryParse(0, out _).Should().BeFalse();
+        PortNumber.TryParse(65536, out _).Should().BeFalse();
+        PortNumber.TryParse("-1", out _).Should().BeFalse();
+        PortNumber.TryParse("not-a-port", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void PortNumber_Comparison_IsOnValue() {
+        PortNumber.From(80).CompareTo(PortNumber.From(443)).Should().BeNegative();
+        PortNumber.From(443).Should().BeGreaterThan(PortNumber.From(80));
+        PortNumber.From(22).ToString().Should().Be("22");
+    }
+
+    [Fact]
+    public void PortNumber_Serializes_AsBareNumber_And_RoundTrips() {
+        var json = JsonSerializer.Serialize(new PortNumberRef { Port = PortNumber.From(3457) }, ValueTestJsonContext.Default.PortNumberRef);
+        json.Should().Be("""{"port":3457,"optionalPort":null}""");
+        var dto = JsonSerializer.Deserialize("""{"port":8080,"optionalPort":1080}""", ValueTestJsonContext.Default.PortNumberRef);
+        dto.Should().NotBeNull();
+        dto.Port.Should().Be(PortNumber.From(8080));
+        dto.OptionalPort.Should().Be(PortNumber.From(1080));
+        var nulled = JsonSerializer.Deserialize("""{"port":null,"optionalPort":null}""", ValueTestJsonContext.Default.PortNumberRef);
+        nulled!.Port.IsEmpty.Should().BeTrue();
+        nulled.OptionalPort.Should().BeNull();
+    }
+
+    [Fact]
+    public void PortNumber_Zero_OutOfRangeOrNonNumber_ThrowsJsonException() {
+        var zero = () => JsonSerializer.Deserialize("""{"port":0}""", ValueTestJsonContext.Default.PortNumberRef);
+        zero.Should().Throw<JsonException>();
+        var tooHigh = () => JsonSerializer.Deserialize("""{"port":65536}""", ValueTestJsonContext.Default.PortNumberRef);
+        tooHigh.Should().Throw<JsonException>();
+        var negative = () => JsonSerializer.Deserialize("""{"port":-1}""", ValueTestJsonContext.Default.PortNumberRef);
+        negative.Should().Throw<JsonException>();
+        var badToken = () => JsonSerializer.Deserialize("""{"port":"8080"}""", ValueTestJsonContext.Default.PortNumberRef);
+        badToken.Should().Throw<JsonException>();
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -558,4 +691,6 @@ public sealed partial class TypedValueJsonContractTests {
 [JsonSerializable(typeof(TypedValueJsonContractTests.CommandLineRef))]
 [JsonSerializable(typeof(TypedValueJsonContractTests.SemanticVersionRef))]
 [JsonSerializable(typeof(TypedValueJsonContractTests.ArgvHashRef))]
+[JsonSerializable(typeof(TypedValueJsonContractTests.ByteSizeRef))]
+[JsonSerializable(typeof(TypedValueJsonContractTests.PortNumberRef))]
 internal partial class ValueTestJsonContext : JsonSerializerContext;

@@ -30,3 +30,9 @@ values:
   - name: SemanticVersion
     kind: version
     file: modules/abstractions/abstractions_primitives_shared/values/SemanticVersion.cs
+  - name: ByteSize
+    kind: size
+    file: modules/abstractions/abstractions_primitives_shared/values/ByteSize.cs
+  - name: PortNumber
+    kind: port
+    file: modules/abstractions/abstractions_primitives_shared/values/PortNumber.cs

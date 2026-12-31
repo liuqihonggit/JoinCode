@@ -32,12 +32,10 @@ public sealed partial class WebValidationMiddleware : ServiceEntity, IWebMiddlew
         if (string.IsNullOrEmpty(url) || url.Length > MaxUrlLength)
             return false;
 
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed))
+        if (!HttpUrl.TryParse(url, out var httpUrl))
             return false;
 
-        if (parsed.Scheme is not ("http" or "https"))
-            return false;
-
+        var parsed = httpUrl.Value;
         if (!string.IsNullOrEmpty(parsed.UserInfo))
             return false;
 
@@ -47,11 +45,11 @@ public sealed partial class WebValidationMiddleware : ServiceEntity, IWebMiddlew
     }
 
     private static string UpgradeToHttps(string url) {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed))
+        if (!HttpUrl.TryParse(url, out var httpUrl))
             return url;
 
-        if (parsed.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase)) {
-            var builder = new UriBuilder(parsed) { Scheme = "https" };
+        if (httpUrl.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase)) {
+            var builder = new UriBuilder(httpUrl.Value) { Scheme = "https" };
             return builder.Uri.ToString();
         }
 

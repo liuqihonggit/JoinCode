@@ -7,10 +7,13 @@ namespace PithosDB.Core;
 /// False positives are possible at the configured rate (default 1%).
 /// Used by <see cref="Storage.SSTableReader"/> to skip disk reads for keys
 /// that are definitely not in a given SSTable.
+/// <para>In-memory storage is a packed 64-bit word bitset (1 bit per slot) so probes stay cache-resident and allocation-free;
+/// <see cref="Serialize"/> and the <see cref="BloomFilter(bool[], int)"/> restore constructor keep the one-byte-per-bit external shape unchanged.</para>
 /// </summary>
 public sealed class BloomFilter
 {
-    private readonly bool[] _bits;
+    private readonly ulong[] _words;
+    private readonly int _bitCount;
     private readonly int _hashCount;
 
     /// <summary>
@@ -21,9 +24,9 @@ public sealed class BloomFilter
     /// <param name="falsePositiveRate">Target false positive probability (0–1).</param>
     public BloomFilter(int capacity, double falsePositiveRate = 0.01)
     {
-        int bitCount = OptimalBitCount(capacity, falsePositiveRate);
-        _bits = new bool[bitCount];
-        _hashCount = OptimalHashCount(bitCount, capacity);
+        _bitCount = OptimalBitCount(capacity, falsePositiveRate);
+        _words = new ulong[(_bitCount + 63) >> 6];
+        _hashCount = OptimalHashCount(_bitCount, capacity);
     }
 
     /// <summary>
@@ -32,15 +35,27 @@ public sealed class BloomFilter
     /// </summary>
     public BloomFilter(bool[] bits, int hashCount)
     {
-        _bits = bits;
+        _bitCount = bits.Length;
+        _words = new ulong[(_bitCount + 63) >> 6];
+        for (int i = 0; i < bits.Length; i++)
+        {
+            if (bits[i]) _words[i >> 6] |= 1UL << (i & 63);
+        }
         _hashCount = hashCount;
     }
 
     /// <summary>Records <paramref name="key"/> in the filter.</summary>
     public void Add(byte[] key)
     {
-        foreach (var index in GetIndexes(key))
-            _bits[index] = true;
+        var (h1, h2) = HashPair(key);
+        var hashCount = _hashCount;
+        var bitCount = (uint)_bitCount;
+        var words = _words;
+        for (int i = 0; i < hashCount; i++)
+        {
+            var index = (int)((h1 + (uint)i * h2) % bitCount);
+            words[index >> 6] |= 1UL << (index & 63);
+        }
     }
 
     /// <summary>
@@ -50,8 +65,15 @@ public sealed class BloomFilter
     /// </summary>
     public bool MightContain(byte[] key)
     {
-        foreach (var index in GetIndexes(key))
-            if (!_bits[index]) return false;
+        var (h1, h2) = HashPair(key);
+        var hashCount = _hashCount;
+        var bitCount = (uint)_bitCount;
+        var words = _words;
+        for (int i = 0; i < hashCount; i++)
+        {
+            var index = (int)((h1 + (uint)i * h2) % bitCount);
+            if ((words[index >> 6] & (1UL << (index & 63))) == 0) return false;
+        }
         return true;
     }
 
@@ -59,14 +81,22 @@ public sealed class BloomFilter
     /// Returns the internal bit array and hash count needed to reconstruct this
     /// filter via <see cref="BloomFilter(bool[], int)"/>.
     /// </summary>
-    public (bool[] bits, int hashCount) Serialize() => (_bits, _hashCount);
+    public (bool[] bits, int hashCount) Serialize()
+    {
+        var bits = new bool[_bitCount];
+        var words = _words;
+        for (int i = 0; i < _bitCount; i++)
+        {
+            bits[i] = (words[i >> 6] & (1UL << (i & 63))) != 0;
+        }
+        return (bits, _hashCount);
+    }
 
-    private IEnumerable<int> GetIndexes(byte[] key)
+    private static (uint h1, uint h2) HashPair(byte[] key)
     {
         var h1 = MurmurHash3(key, 0);
         var h2 = MurmurHash3(key, h1);
-        for (int i = 0; i < _hashCount; i++)
-            yield return (int)(((h1 + (uint)i * h2) % (uint)_bits.Length));
+        return (h1, h2);
     }
 
     private static uint MurmurHash3(byte[] data, uint seed)

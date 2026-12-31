@@ -53,12 +53,11 @@ public static class EntityResolver {
             SessionRouter.GetOrCreateScope(entity.SessionId).Register(entity);
     }
 
-    /// <summary>注销实体 — 统一从全局对象表与所属会话作用域移除，返回全局表是否实际移除。</summary>
+    /// <summary>注销实体 — 统一从所属会话作用域与全局对象表移除，返回全局表是否实际移除。</summary>
     public static bool Unregister(Entity entity) {
         ArgumentNullException.ThrowIfNull(entity);
-        var removed = ObjectIdManager.Unregister(entity.ObjectId, entity);
         if (!entity.SessionId.IsEmpty && SessionRouter.TryGetScope(entity.SessionId, out var scope))
             scope.Value.Unregister(entity.ObjectId, entity);
-        return removed;
+        return ObjectIdManager.Unregister(entity.ObjectId, entity);
     }
 }

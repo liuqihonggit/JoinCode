@@ -4,7 +4,7 @@ namespace JoinCode.Abstractions.Entity;
 /// 会话隔离多级路由 — 进程级单例，静态类无需 DI
 /// 第一级: map&lt;ObjectId sessionId, SessionScope scope&gt; 会话隔离
 /// 第二级: SessionScope 内 map&lt;ObjectType, HashSet&lt;ObjectId&gt;&gt; 类型分桶
-/// 第三级: SessionScope 内 map&lt;ObjectId, Entity&gt; 实际存储
+/// 第三级: SessionScope 内 ObjectId 成员集合，对象实例由全局 ObjectIdManager 唯一持有
 /// 插件通过 Resolve&lt;T&gt;(sessionId, entityId) 跳转获取，避免跨会话误用 ObjectId
 /// </summary>
 public static class SessionRouter {

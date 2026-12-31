@@ -45,6 +45,8 @@ public sealed class EntityResolverTests {
         EntityResolver.Resolve<ResolverTestEntity>(id).Should().BeNull();
         EntityResolver.ResolveEntity(id).Should().BeNull();
         EntityResolver.ResolveInSession<ResolverTestEntity>(sessionId, id).Should().BeNull();
+        SessionRouter.TryGetScope(sessionId, out var scope).Should().BeTrue();
+        scope!.Value.Count.Should().Be(0);
         await SessionRouter.ClearAsync();
     }
 

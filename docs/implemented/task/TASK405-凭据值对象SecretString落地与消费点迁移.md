@@ -70,4 +70,4 @@ TASK396 将「凭据」列为非 ID 原始类型中存量最高、误泄漏代�
 - 跨协议/跨文件边界 DTO 保持 `string` 未迁移，转换只发生在边界：`OAuthOptions.ClientSecret`/`OAuthConfig`/`OAuth2TokenResponse`、`BridgeApiOptions.ApiKey`、`VendorConnectionTestRequest.ApiKey`、`DshVendorSaveArgs.ApiKey`、`ProviderConfig`/`ProfileSettings`、MCP 认证配置等。后续批次可继续收口。
 - `WorkflowConfig.Bridge` 配置往返未单独起真机配置加载验证，由 `SecretStringJsonConverter` 契约测试与全仓编译覆盖。
 - `OAuthTokenJsonContext` 源生成下的旧 `.token` 文件反序列化/写回明文格式未做历史样本回放，由 `SecretString` JSON 契约测试（null/空串/明文往返）覆盖语义。
-- `Verify-NullForgivingBudget.py` 仍报 2 个既有文件未登记基线：`modules/llm/agents_tests/agents/worktree/WorktreeMiddlewareOrderAgnosticTests.cs`（1 处）与 `test/unit/abs.core.tests/values/TypedValueJsonParameterizedTests.cs`（18 处）；两者在 HEAD `01850e2ce` 即存在且本批未触碰，属合并遗留债务（同 FIX023 记录的每日门禁滞后问题）。本批修改/新增文件未增加 null-forgiving（`TypedValueJsonContractTests.cs` 新增用例 0 处 `!`）。
+- `Verify-NullForgivingBudget.py` 原有的 2 个既有文件未登记基线问题已由 FIX024 清理：`WorktreeMiddlewareOrderAgnosticTests.cs` 与 `TypedValueJsonParameterizedTests.cs` 的 null-forgiving 已全部消除，生产代码 0 处、测试代码存量 857 处/225 个文件与基线一致，门禁通过。

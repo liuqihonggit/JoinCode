@@ -956,7 +956,7 @@ public readonly record struct FilePath : IComparable<FilePath> {
 - [x] B2 第二批值对象：`GitBranchName`、`CommitSha`、`LineNumber`、`LineOffset`、`LineRange`、`MimeType`、`FileExtension`
 - [x] `PathNormalizer` 下沉到 `abstractions_primitives_shared`（消除 utils→shared 依赖环）
 - [x] JSON 契约单测 `TypedValueJsonContractTests`（104/104）
-- [x] 登记表 `resources/jcca/primitive_catalog.yaml`（18 个值对象，与 `values/*.cs` 双向对账）
+- [x] 登记表 `resources/jcca/primitive_catalog.yaml`（20 个值对象，与 `values/*.cs` 双向对账）
 - [x] 原始类型基线 `primitive-baseline.txt` 与门禁 `Verify-PrimitiveCatalog.py`（模板 + 登记表 + 基线只减不增），已接 `ci-architecture.yml` 与 `docs/reference/gates.md`
 - [x] 每批全仓 `Build-AllDomains.ps1` 0 警告 0 错误 + 基线回写 + 本文落地记录
 
@@ -978,31 +978,35 @@ public readonly record struct FilePath : IComparable<FilePath> {
 
 ### 21.3 B2 P1 七类
 
-- [ ] 凭据 `SecretString`
+- [x] 凭据 `SecretString`（TASK405 已完成首批与核心消费点；协议/配置 DTO 边界保留 string）
 - [x] 字节大小 `ByteSize`（首批消费点已迁；剩余 `FileOperationConfig`/`PithosOptions` 等）
 - [x] 端口 `PortNumber`（首批消费点已迁；剩余 `SandboxConfig`/`AgentHubServer`/`BridgeServer` 等）
 - [x] Git `GitBranchName` / `CommitSha`（worktree 会话、实体、自举模型与合并队列已迁；事件参数/通知/展示层等跨进程边界保留 string）
-- [ ] 工具名 `ToolName`
+- [x] 工具名 `ToolName`（TASK406 已完成注册表/权限/路由/核心消费点；MCP/插件/协议 DTO 边界保留 string）
 - [x] 行号/范围 `LineNumber` / `LineOffset` / `LineRange`（Snip/文件编辑逻辑与工具边界已迁；LSP 成对坐标、按行范围编辑契约、诊断/索引/Patch 行号留待后续）
 - [x] MIME/扩展名 `MimeType` / `FileExtension`（二进制存储、MIME 映射、图片缩放、Notebook 元数据已迁；MCP 协议 DTO 与跨域出入参保留 string）
 
 ### 21.4 B3 P2 六类
 
-- [ ] 百分比/比率 `Percent` / `Ratio` / `Confidence`
-- [ ] Token 计数 `TokenCount`
-- [ ] 配置键 `ConfigKey`
-- [ ] 环境变量名 `EnvVarName`
-- [ ] 状态枚举专项（独立立 TASK）
-- [ ] JSON DTO 专项（独立立 TASK）
+> 收尾复核（2027-01-01）：以下 B3 项默认暂缓，不再为清零基线而造新类型；仅当出现重复校验/重复转换、真实量纲混用或键名断链 bug 时按需单独立项。
+
+- [ ] 百分比/比率 `Percent` / `Ratio` / `Confidence`（暂缓，按真实量纲风险点按需收口）
+- [ ] Token 计数 `TokenCount`（暂缓）
+- [ ] 配置键 `ConfigKey`（暂缓）
+- [ ] 环境变量名 `EnvVarName`（暂缓）
+- [ ] 状态枚举专项（暂缓，按实际重复解析/魔法串问题再立项）
+- [ ] JSON DTO 专项（暂缓，协议/持久化边界保留 string 属合理设计）
 
 ### 21.5 验收与发布
 
+> 收尾结论（2027-01-01）：B2 P1 已由 TASK405/406 补齐；B3 及两个专项复核暂缓；未迁消费点只保留在协议/DTO 边界或按真实重复/bug 风险按需收口，不阻塞收尾。
+
 - [x] 每批全仓编译 0 警告 0 错误
-- [x] 原始类型存量基线随批次回写（13018 → 12913）
-- [ ] 每类代表命令真机验收（迁移前后输出一致对比）
-- [ ] 分析器规则（JCC4xxx：禁止新增 string path/url/version/hash 跨接口参数与 int timeoutMs）
-- [ ] `Verify-PrimitiveCatalog.py` 前移到 pre-commit
-- [ ] B2/B3 全部完成并收尾验收
+- [x] 原始类型存量基线随批次回写（13018 → 12823）
+- [ ] 每类代表命令真机验收（按需）
+- [ ] 分析器规则（JCC4xxx：禁止新增 string path/url/version/hash 跨接口参数与 int timeoutMs）（暂缓）
+- [ ] `Verify-PrimitiveCatalog.py` 前移到 pre-commit（暂缓）
+- [x] B2 P1 已完成（TASK405/406），B3 P2 复核暂缓，本任务收尾
 
 ---
 

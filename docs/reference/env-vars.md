@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **195** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **196** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -92,6 +92,7 @@
 | `JCC_LANGUAGE` | 界面与终端 | 用户 | 界面语言（zh/en）。 | `modules/abstractions/abstractions_utils/core/misc/LocalLanguageDetector.cs`, `modules/perception/vision_tests/tool_handlers/LocalLanguageDetectorTests.cs` |
 | `JCC_LOGIN_GUIDE` | 界面与终端 | 用户 | 人性化登录引导总开关（默认启用；关闭回退原 /login 与无引导面板）。 | `modules/composition/composition_tests/commands_wave123/LoginCommandTest.cs` |
 | `JCC_LOG_LEVEL` | 遥测与诊断 | 用户 | 日志级别（如 debug/info/warn/error）。 | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs` |
+| `JCC_LONG_TASK_PUMP_MAIN_ONLY` | 工具与外围 | 用户 | 长任务每小时目标复核泵仅主代理（默认开启；挂在 JCC_LONG_TASK_PUMP 下，关闭时子代理也接收小时泵，见 ADR 0223）。 | `modules/cognition/brain_other_tests/query/perception/LongTaskPumpProviderTests.cs` |
 | `JCC_LSP_REQUEST_TIMEOUT_SECONDS` | 工具与外围 | 用户 | LSP 请求超时秒数。 | `modules/tools/cli_nodes/groups/code/private/LspConnection.cs` |
 | `JCC_MAX_OUTPUT_CHARS` | 运行时与会话 | 用户 | 单次文本输出字符上限（内容替换阈值）。 | `modules/abstractions/abstractions_primitives_models/src/models_chat/chat/ContentReplacementConstants.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
 | `JCC_MCP_REGISTRY_URL` | 工具与外围 | 用户 | MCP 注册表地址。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |

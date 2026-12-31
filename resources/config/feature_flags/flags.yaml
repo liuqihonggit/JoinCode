@@ -248,7 +248,15 @@ flags:
     default: true
     fail_safe: true
     group: behavior
-    description: 长任务每小时自检泵送；要求诚实汇报、检查主任务偏差、写记忆并回溯历史
+    description: 长任务每小时目标复核与停手闸泵送总开关；提醒先对照最初目标，偏航/无进展/未授权高风险操作时立即停手汇报
+  - key: LongTaskPumpMainOnly
+    parent: LongTaskPump
+    env: JCC_LONG_TASK_PUMP_MAIN_ONLY
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: "长任务泵仅主代理（挂在 LongTaskPump 下，默认启用；关闭时子代理也接收小时泵，用于消融/回退，ADR 0223）"
   - key: ToolWatchdog
     env: JCC_TOOL_WATCHDOG
     type: bool

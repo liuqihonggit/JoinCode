@@ -115,8 +115,11 @@ public static class JccFeatureFlags {
     /// <summary>提示词工作流倒置-文案子开关（挂在 PromptWorkflowInverted 下，默认启用；输出 acceptance_first 新段，ADR 0257）。</summary>
     public static bool PromptWorkflowInvertedContentEnabled => IsEnabled(JccFeatureFlag.PromptWorkflowInvertedContent);
 
-    /// <summary>长任务每小时自检泵送启用（默认启用，显式假值才关闭；ADR 0223）。</summary>
+    /// <summary>长任务每小时目标复核与停手闸泵送启用（默认启用，显式假值才关闭；ADR 0223）。</summary>
     public static bool LongTaskPumpEnabled => IsEnabled(JccFeatureFlag.LongTaskPump);
+
+    /// <summary>长任务泵仅主代理启用（挂在 LongTaskPump 下，默认启用；关闭时子代理也接收小时泵；ADR 0223）。</summary>
+    public static bool LongTaskPumpMainOnlyEnabled => IsEnabled(JccFeatureFlag.LongTaskPumpMainOnly);
 
     /// <summary>后台任务健康看门狗启用（默认启用，显式假值才关闭；ADR 0224）。</summary>
     public static bool ToolWatchdogEnabled => IsEnabled(JccFeatureFlag.ToolWatchdog);

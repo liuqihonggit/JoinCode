@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **105** / 阈值 **6** / 参数 **1217** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **106** / 阈值 **6** / 参数 **1217** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -61,7 +61,8 @@
 | `ContextMapFold` | false | `JCC_CONTEXT_MAP_FOLD` | MapReduce 上下文折叠总开关（默认关闭；开启后压缩走分块 map → reduce → map 索引，DSG084） |
 | `ContextMapFoldShadow` | true | `JCC_CONTEXT_MAP_FOLD_SHADOW` | MapReduce 上下文折叠影子模式（挂在 ContextMapFold 下，默认启用；只写索引与台账，不切窗口不改历史，DSG084） |
 | `ContextMapRetrieval` | true | `JCC_CONTEXT_MAP_RETRIEVAL` | 上下文地图按需检索（挂在 ContextMapFold 下，默认启用；正式臂注入 map 指针并允许 recall_map 按需发现，关闭用于消融，DSG084） |
-| `LongTaskPump` | true | `JCC_LONG_TASK_PUMP` | 长任务每小时自检泵送；要求诚实汇报、检查主任务偏差、写记忆并回溯历史 |
+| `LongTaskPump` | true | `JCC_LONG_TASK_PUMP` | 长任务每小时目标复核与停手闸泵送总开关；提醒先对照最初目标，偏航/无进展/未授权高风险操作时立即停手汇报 |
+| `LongTaskPumpMainOnly` | true | `JCC_LONG_TASK_PUMP_MAIN_ONLY` | 长任务泵仅主代理（挂在 LongTaskPump 下，默认启用；关闭时子代理也接收小时泵，用于消融/回退，ADR 0223） |
 | `ToolWatchdog` | true | `JCC_TOOL_WATCHDOG` | 后台任务健康看门狗；超怀疑阈值提示诊断，超升级阈值要求 AI 检查进程/锁/通信/邮箱并决定取消或换工具 |
 | `ToolWatchdogAutoRecovery` | true | `JCC_WATCHDOG_AUTO_RECOVERY` | 看门狗只读任务受限自动恢复（升级态且幂等分类为只读时取消并重启一次；写入/未知类只升级不自动重试） |
 | `UpdateCheck` | true | `JCC_UPDATE_CHECK` | 启动时后台检查更新（间隔由 settings 的 update.checkIntervalHours 控制，0=每次打开；autoUpdate=true 自动下载替换，否则只提示；/upgrade 手动入口不受此开关影响） |

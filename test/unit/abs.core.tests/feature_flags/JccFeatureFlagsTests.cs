@@ -127,6 +127,16 @@ public sealed class JccFeatureFlagsTests {
     }
 
     [Fact]
+    public void LongTaskPumpMainOnly_ChildOfLongTaskPump_RespectsHierarchy() {
+        WithEnv("JCC_LONG_TASK_PUMP", null, () =>
+            JccFeatureFlags.LongTaskPumpMainOnlyEnabled.Should().BeTrue("未设置时默认仅主代理"));
+        WithEnv("JCC_LONG_TASK_PUMP", "0", () => WithEnv("JCC_LONG_TASK_PUMP_MAIN_ONLY", "1", () =>
+            JccFeatureFlags.LongTaskPumpMainOnlyEnabled.Should().BeFalse("父级总开关关闭时子开关不得生效")));
+        WithEnv("JCC_LONG_TASK_PUMP", "1", () => WithEnv("JCC_LONG_TASK_PUMP_MAIN_ONLY", "0", () =>
+            JccFeatureFlags.LongTaskPumpMainOnlyEnabled.Should().BeFalse("父级开启时子开关由自身决定")));
+    }
+
+    [Fact]
     public void PerceptionChildren_ParentEnabled_RespectOwnHierarchy() {
         WithEnvs([
             ("JCC_PERCEPTION", "1"),

@@ -687,6 +687,10 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "会话启动清扫残留临时 worktree（默认开启）。"
+  - name: JCC_LONG_TASK_PUMP_MAIN_ONLY
+    category: "工具与外围"
+    audience: user
+    description: "长任务每小时目标复核泵仅主代理（默认开启；挂在 JCC_LONG_TASK_PUMP 下，关闭时子代理也接收小时泵，见 ADR 0223）。"
   - name: JCC_META_MEMORY
     category: "工具与外围"
     audience: user

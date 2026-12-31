@@ -159,11 +159,18 @@ def check_values(errors: list[str]) -> list[str]:
             (rf"\[JsonConverter\(typeof\({name}JsonConverter\)\)\]", "缺少 [JsonConverter(typeof(<名>JsonConverter))]"),
             (rf"public\s+sealed\s+class\s+{name}JsonConverter\s*:\s*\w*JsonConverter<{name}>", "缺少同文件转换器类 <名>JsonConverter"),
             (rf"private\s+{name}\(", "缺少私有构造 <名>("),
-            (r"public\s+\S+\s+Value\b", "缺少 Value 成员"),
+            (r"public\s+\S+\s+(?:Value\b|Reveal\s*\()", "缺少 Value/Reveal 成员"),
             (r"public\s+bool\s+(?:IsEmpty|IsZero)\b", "缺少 IsEmpty/IsZero"),
             (rf"public\s+static\s+{name}\s+\w+", "缺少静态工厂（Empty/Zero/From*）"),
             (r"<summary>", "缺少 XML 注释"),
         ]
+        if name == "SecretString":
+            checks.extend([
+                (r"\[DebuggerDisplay\(", "SecretString 缺少 DebuggerDisplay 脱敏属性"),
+                (r"public\s+override\s+string\s+ToString\(\)\s*=>\s*(?:SecretString\.)?Masked\b", "SecretString 的 ToString 必须返回脱敏文本"),
+            ])
+            if re.search(r"public\s+\S+\s+Value\b", text):
+                errors.append(f"values/{file.name}: SecretString 禁止公开 Value 属性 — 取值唯一入口为 Reveal()")
         for pattern, message in checks:
             if not re.search(pattern, text):
                 errors.append(f"values/{file.name}: {message}")

@@ -128,19 +128,19 @@ public sealed partial class AgentHubServer {
         }).ConfigureAwait(false);
     }
 
-    private async Task ForwardChatRequestAsync(HttpListenerContext context, ProviderEntry entry, string providerName, string requestBody, ResolvedApiKey resolvedKey, string apiKey, bool isAnthropic, bool isStream, CancellationToken cancellationToken) {
+    private async Task ForwardChatRequestAsync(HttpListenerContext context, ProviderEntry entry, string providerName, string requestBody, ResolvedApiKey resolvedKey, SecretString apiKey, bool isAnthropic, bool isStream, CancellationToken cancellationToken) {
         using var handler = SocketsHttpHandlerFactory.CreateWithDnsRefresh();
         using var client = new HttpClient(handler) {
             Timeout = FeatureFlagCatalog.GetTimeSpan("AgentHubServer.Timeout2Ms"),
             BaseAddress = new Uri(entry.Endpoint)
         };
         if (isAnthropic) {
-            client.DefaultRequestHeaders.Add("x-api-key", apiKey);
+            client.DefaultRequestHeaders.Add("x-api-key", apiKey.Reveal());
             client.DefaultRequestHeaders.Add("anthropic-version", "2024-10-22");
             await ForwardAnthropicAsync(context, client, entry, requestBody, resolvedKey, cancellationToken).ConfigureAwait(false);
             return;
         }
-        client.DefaultRequestHeaders.Add("Authorization", $"Bearer {apiKey}");
+        client.DefaultRequestHeaders.Add("Authorization", $"Bearer {apiKey.Reveal()}");
         using var content = new StringContent(requestBody, Encoding.UTF8, "application/json");
         using var upstreamRequest = new HttpRequestMessage(HttpMethod.Post, "/v1/chat/completions") { Content = content };
         var upstreamResponse = await client.SendAsync(
@@ -364,12 +364,12 @@ public sealed partial class AgentHubServer {
     }
 
     /// <summary>这把 Key 是否已被上游拒绝（只认同一个 Key 值 — /login 换新 Key 后自动解除）。</summary>
-    private bool IsKeyRejected(string providerName, string apiKey) =>
+    private bool IsKeyRejected(string providerName, SecretString apiKey) =>
         _rejectedKeys.TryGetValue(providerName, out var rejected)
-        && string.Equals(rejected, apiKey, StringComparison.Ordinal);
+        && rejected == apiKey;
 
     /// <summary>登记被上游拒绝的 Key（不落盘：会话内有效，Hub 重启即重试）。</summary>
-    private void MarkKeyRejected(string providerName, string apiKey) => _rejectedKeys[providerName] = apiKey;
+    private void MarkKeyRejected(string providerName, SecretString apiKey) => _rejectedKeys[providerName] = apiKey;
 
     /// <summary>上游拒绝 Key 的错误文案 —— 保留上游原句（便于核对），补上供应商名与下一步。
     /// 下一步按 Key 来源分叉：环境变量优先级高于 auth.yml，此时让用户 /login 是死胡同。</summary>

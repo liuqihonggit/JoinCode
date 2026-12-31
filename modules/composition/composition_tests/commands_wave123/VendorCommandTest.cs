@@ -379,7 +379,7 @@ public sealed class VendorCommandTest {
         Endpoint = "https://api.deepseek.com",
         Model = "deepseek-chat",
         Effort = "high",
-        ApiKey = apiKey,
+        ApiKey = SecretString.From(apiKey),
     };
 
     /// <summary>开启：/vendor add 落盘 vendors.yml + auth.yml，切到该供应商并把协议/端点/模型/思考深度写进运行配置。</summary>

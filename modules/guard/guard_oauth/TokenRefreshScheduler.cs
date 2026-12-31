@@ -42,9 +42,9 @@ public sealed partial class TokenRefreshEventArgs : EventArgs {
     public required OAuthToken CurrentToken { get; init; }
 
     /// <summary>
-    /// 刷新 Token
+    /// 刷新 Token（敏感凭据，禁止写入日志、异常消息或用户可见文本；null 表示未设置）
     /// </summary>
-    public string? RefreshToken { get; init; }
+    public SecretString? RefreshToken { get; init; }
 }
 
 /// <summary>

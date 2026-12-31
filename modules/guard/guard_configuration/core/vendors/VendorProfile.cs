@@ -99,7 +99,7 @@ public sealed record VendorProfile {
     }
 }
 
-/// <summary>用户自定义供应商输入 — 全部为字符串字段（表单/命令行原样传入，保存前统一校验与规范化）。</summary>
+/// <summary>用户自定义供应商输入 — 凭据字段为 <see cref="SecretString"/>，其余为字符串字段（表单/命令行原样传入，保存前统一校验与规范化）。</summary>
 public sealed record VendorProfileInput {
     /// <summary>供应商标识。</summary>
     public string Vendor { get; init; } = string.Empty;
@@ -119,8 +119,8 @@ public sealed record VendorProfileInput {
     /// <summary>思考深度（留空默认 auto）。</summary>
     public string Effort { get; init; } = string.Empty;
 
-    /// <summary>API Key 明文（留空表示沿用已有存储值）。</summary>
-    public string ApiKey { get; init; } = string.Empty;
+    /// <summary>API Key 明文凭据（强类型 <see cref="SecretString"/>）；禁止写入日志、异常消息或用户可见文本，留空表示沿用已有存储值。</summary>
+    public SecretString ApiKey { get; init; } = SecretString.Empty;
 
     /// <summary>API Key 环境变量名（留空自动派生）。</summary>
     public string ApiKeyEnvVar { get; init; } = string.Empty;

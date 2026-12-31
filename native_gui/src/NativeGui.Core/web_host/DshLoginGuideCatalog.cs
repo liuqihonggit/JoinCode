@@ -65,7 +65,7 @@ internal sealed class DshLoginGuideCatalog {
             Endpoint = request.Endpoint ?? string.Empty,
             Model = request.Model ?? string.Empty,
             Effort = request.Effort ?? string.Empty,
-            ApiKey = request.ApiKey ?? string.Empty,
+            ApiKey = SecretString.From(request.ApiKey),
             ApiKeyEnvVar = request.ApiKeyEnvVar ?? string.Empty,
             ModelsEndpoint = request.ModelsEndpoint ?? string.Empty,
         };

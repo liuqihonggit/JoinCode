@@ -222,7 +222,7 @@ public static class VendorProfileStore {
     /// 返回规范化后的档案供调用方激活或测试连接。
     /// </summary>
     /// <param name="fs">文件系统。</param>
-    /// <param name="input">自定义输入（全部字符串字段）。</param>
+    /// <param name="input">自定义输入（凭据为 <see cref="SecretString"/>，其余为字符串字段）。</param>
     /// <param name="paths">应用数据路径；null 取进程默认。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="logger">可选日志。</param>
@@ -248,7 +248,7 @@ public static class VendorProfileStore {
             ? (!string.IsNullOrWhiteSpace(oldDisplayName) ? oldDisplayName.Trim() : vendor)
             : input.DisplayName.Trim();
 
-        var apiKey = (input.ApiKey ?? string.Empty).Trim();
+        var apiKey = input.ApiKey.Reveal().Trim();
         if (apiKey.Length > 0 && apiKey.Any(char.IsControl)) {
             throw new VendorValidationException("API Key 包含不可见控制字符，请重新从供应商控制台复制。");
         }

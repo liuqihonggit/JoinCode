@@ -27,9 +27,10 @@ public sealed partial class BridgeJwtService : ServiceEntity {
     /// <param name="logger">可选日志记录器</param>
     /// <param name="timeProvider">可选时间提供者</param>
     public BridgeJwtService(BridgeConfig? config = null, ILogger? logger = null, TimeProvider? timeProvider = null) {
-        var secretKey = string.IsNullOrEmpty(config?.JwtSecretKey)
+        var configured = config?.JwtSecretKey ?? SecretString.Empty;
+        var secretKey = configured.IsEmpty
             ? Convert.ToBase64String(RandomNumberGenerator.GetBytes(64))
-            : config.JwtSecretKey;
+            : configured.Reveal();
         ArgumentException.ThrowIfNullOrWhiteSpace(secretKey);
 
         _secretKey = Encoding.UTF8.GetBytes(secretKey);

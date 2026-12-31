@@ -16,7 +16,7 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
 
     /// <summary>上游拒绝过的 Key（供应商 → 那把被拒的 Key）：记住具体值，Key 一换（/login）即自动失效 ——
     /// 「已配置」不等于「能用」，不区分就会把用户从一条 401 指向另一条 401。</summary>
-    private readonly ConcurrentDictionary<string, string> _rejectedKeys =
+    private readonly ConcurrentDictionary<string, SecretString> _rejectedKeys =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>TCP 消息推送端口（SSE 降级备用）。</summary>
@@ -125,7 +125,7 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
 
             entries[providerName] = entry;
 
-            var keyStatus = string.IsNullOrEmpty(apiKey) ? "未配置" : "已配置";
+            var keyStatus = apiKey.IsEmpty ? "未配置" : "已配置";
             _logger?.LogInformation("[AgentHubServer] Provider: {Name} | 协议: {Protocol} | API Key: {KeyStatus} | 模型数: {ModelCount}",
                 providerName, entry.Protocol, keyStatus, models.Count);
         }
@@ -238,31 +238,31 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
     private static ResolvedApiKey ResolveApiKeyForEntry(ProviderEntry entry) {
         if (!string.IsNullOrEmpty(entry.ApiKeyEnvVar)) {
             var envKey = Environment.GetEnvironmentVariable(entry.ApiKeyEnvVar);
-            if (!string.IsNullOrEmpty(envKey)) return new ResolvedApiKey(envKey, entry.ApiKeyEnvVar);
+            if (!string.IsNullOrEmpty(envKey)) return new ResolvedApiKey(SecretString.From(envKey), entry.ApiKeyEnvVar);
         }
 
         var authKey = ConfigLoader.LoadStoredApiKeyAsync(entry.Name, FileSystemFactory.Create())
             .GetAwaiter().GetResult();  // style-allow: sync-block — 同步 HTTP 处理契约: Hub 同步处理器等待异步结果
-        return new ResolvedApiKey(authKey ?? string.Empty, null);
+        return new ResolvedApiKey(SecretString.From(authKey), null);
     }
 
     /// <summary>从 ProfileSettings + IProviderDefinition 解析 API Key — 环境变量 > auth.json。</summary>
-    private static string ResolveApiKey(ProfileSettings profile, IProviderDefinition? definition) {
+    private static SecretString ResolveApiKey(ProfileSettings profile, IProviderDefinition? definition) {
         if (definition != null) {
             var envKey = definition.ResolveApiKeyFromEnv();
-            if (!string.IsNullOrEmpty(envKey)) return envKey;
+            if (!string.IsNullOrEmpty(envKey)) return SecretString.From(envKey);
         }
 
         if (!string.IsNullOrEmpty(profile.ApiKeyEnvVar)) {
             var envKey = Environment.GetEnvironmentVariable(profile.ApiKeyEnvVar);
-            if (!string.IsNullOrEmpty(envKey)) return envKey;
+            if (!string.IsNullOrEmpty(envKey)) return SecretString.From(envKey);
         }
 
         var authKey = ConfigLoader.LoadStoredApiKeyAsync(profile.Provider ?? string.Empty, FileSystemFactory.Create())
             .GetAwaiter().GetResult();  // style-allow: sync-block — 同步 HTTP 处理契约: Hub 同步处理器等待异步结果
-        if (!string.IsNullOrEmpty(authKey)) return authKey;
+        if (!string.IsNullOrEmpty(authKey)) return SecretString.From(authKey);
 
-        return string.Empty;
+        return SecretString.Empty;
     }
 
     private async Task TcpListenAsync() {

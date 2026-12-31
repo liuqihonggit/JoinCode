@@ -230,7 +230,7 @@ public sealed class BridgeMainCommand {
                     .LoadTokenAsync(TokenProviderAnthropic, ct)
                     .ConfigureAwait(false);
                 if (token is not null && !token.IsExpired)
-                    return token.AccessToken;
+                    return token.AccessToken.Reveal();
                 if (token is not null)
                     _logger?.LogDebug("OAuth Token 已过期，回退到环境变量。");
             } catch (Exception ex) {

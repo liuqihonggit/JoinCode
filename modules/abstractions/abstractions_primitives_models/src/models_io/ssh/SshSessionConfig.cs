@@ -11,14 +11,14 @@ public sealed class SshSessionConfig {
     /// <summary>获取认证方式。</summary>
     public SshAuthMethod AuthMethod { get; init; } = SshAuthMethod.PrivateKey;
 
-    /// <summary>获取私钥内容。</summary>
-    public string? PrivateKey { get; init; }
+    /// <summary>获取私钥内容（敏感凭据；<see cref="SecretString"/> 仅在真正使用凭据的边界通过 <see cref="SecretString.Reveal"/> 取明文，禁止写入日志、异常消息或用户可见文本）。</summary>
+    public SecretString? PrivateKey { get; init; }
 
-    /// <summary>获取私钥口令。</summary>
-    public string? Passphrase { get; init; }
+    /// <summary>获取私钥口令（敏感凭据；取值与日志约束同 <see cref="PrivateKey"/>）。</summary>
+    public SecretString? Passphrase { get; init; }
 
-    /// <summary>获取密码。</summary>
-    public string? Password { get; init; }
+    /// <summary>获取密码（敏感凭据；取值与日志约束同 <see cref="PrivateKey"/>）。</summary>
+    public SecretString? Password { get; init; }
 
     /// <summary>获取已知主机策略。</summary>
     public SshKnownHostsPolicy KnownHostsPolicy { get; init; } = SshKnownHostsPolicy.AcceptNew;

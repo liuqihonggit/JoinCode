@@ -106,9 +106,10 @@ public sealed partial class WorkSecretStore : ServiceEntity, IWorkSecretStore, I
     /// <param name="logger">日志器 — null 表示不记录日志</param>
     /// <param name="clock">时钟服务 — null 使用系统时钟</param>
     public WorkSecretStore(BridgeConfig? config = null, ILogger<WorkSecretStore>? logger = null, IClockService? clock = null) {
-        var keyBytes = string.IsNullOrEmpty(config?.EncryptionKeyBase64)
+        var configuredKey = config?.EncryptionKeyBase64 ?? SecretString.Empty;
+        var keyBytes = configuredKey.IsEmpty
             ? RandomNumberGenerator.GetBytes(KeySizeBytes)
-            : Convert.FromBase64String(config.EncryptionKeyBase64);
+            : Convert.FromBase64String(configuredKey.Reveal());
 
         if (keyBytes.Length != KeySizeBytes)
             throw new ArgumentException($"[BRG004] 加密密钥长度必须为 {KeySizeBytes} 字节", nameof(config));

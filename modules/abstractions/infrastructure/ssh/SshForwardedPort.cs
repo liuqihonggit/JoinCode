@@ -75,7 +75,7 @@ public sealed class SshForwardedPort : ISshForwardedPort {
             }),
         };
 
-        if (_config.AuthMethod == SshAuthMethod.PrivateKey && _config.PrivateKey != null) {
+        if (_config.AuthMethod == SshAuthMethod.PrivateKey && _config.PrivateKey is { IsEmpty: false }) {
             var keyFile = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                 AppDataConstants.AppDataFolder, "ssh", $"key_{_sessionId}");

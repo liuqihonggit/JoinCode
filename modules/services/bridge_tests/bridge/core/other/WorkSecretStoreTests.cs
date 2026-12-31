@@ -6,7 +6,7 @@ namespace Bridge.Tests;
 /// 测试工作密钥的创建、加密存储、验证、轮换和撤销
 /// </summary>
 public sealed class WorkSecretStoreTests : IDisposable {
-    private readonly BridgeConfig _config = new() { EncryptionKeyBase64 = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)) };
+    private readonly BridgeConfig _config = new() { EncryptionKeyBase64 = SecretString.From(Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))) };
     private bool _disposed;
 
     private WorkSecretStore CreateSut() =>

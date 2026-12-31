@@ -95,6 +95,11 @@ public sealed partial class TypedValueJsonContractTests {
         public FileExtension? OptionalExtension { get; init; }
     }
 
+    internal sealed record SecretStringRef {
+        public SecretString Secret { get; init; }
+        public SecretString? OptionalSecret { get; init; }
+    }
+
     private const string AbcSha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
     // ---------- FilePath ----------
@@ -1023,6 +1028,85 @@ public sealed partial class TypedValueJsonContractTests {
         dto.Extension.Should().Be(FileExtension.Parse("jpg"));
         dto.OptionalExtension.Should().Be(FileExtension.Parse("md"));
     }
+
+    // ---------- SecretString ----------
+
+    [Fact]
+    public void SecretString_From_PreservesLiteral_AndNullEmptyNormalizeToEmpty() {
+        var secret = SecretString.From("  sk-live-123  ");
+        secret.IsEmpty.Should().BeFalse();
+        secret.Reveal().Should().Be("  sk-live-123  ");
+        SecretString.From(" ").Reveal().Should().Be(" ");
+        SecretString.From("").Should().Be(SecretString.Empty);
+        SecretString.From(null).Should().Be(SecretString.Empty);
+        SecretString.Empty.IsEmpty.Should().BeTrue();
+        SecretString.Empty.Reveal().Should().BeEmpty();
+        default(SecretString).IsEmpty.Should().BeTrue();
+    }
+
+    [Fact]
+    public void SecretString_Parse_And_TryParse_Contract() {
+        var parse = typeof(SecretString).GetMethod(nameof(SecretString.Parse), [typeof(string)])
+            ?? throw new InvalidOperationException("SecretString.Parse(string) 缺失");
+        var parseNull = Assert.Throws<System.Reflection.TargetInvocationException>(() => parse.Invoke(null, [null]));
+        parseNull.InnerException.Should().BeOfType<ArgumentNullException>();
+        SecretString.Parse("").Should().Be(SecretString.Empty);
+        SecretString.Parse("s3cret").Reveal().Should().Be("s3cret");
+        SecretString.TryParse(null, out var failed).Should().BeFalse();
+        failed.Should().Be(SecretString.Empty);
+        SecretString.TryParse("", out var emptyOk).Should().BeTrue();
+        emptyOk.Should().Be(SecretString.Empty);
+        SecretString.TryParse("tok", out var ok).Should().BeTrue();
+        ok.Should().Be(SecretString.From("tok"));
+    }
+
+    [Fact]
+    public void SecretString_Equality_ComparesUnderlyingLiteral_AndForbidsImplicitConversion() {
+        SecretString.From("abc").Should().Be(SecretString.From("abc"));
+        SecretString.From("abc").Should().NotBe(SecretString.From("abd"));
+        SecretString.Empty.Should().Be(default(SecretString));
+        typeof(SecretString).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(m => m.Name == "op_Implicit").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SecretString_ToString_And_DebuggerDisplay_AreMasked() {
+        var secret = SecretString.From("super-secret-value");
+        secret.ToString().Should().Be("***");
+        SecretString.Masked.Should().Be("***");
+        $"{secret}".Should().Be("***").And.NotContain("super-secret-value");
+        SecretString.Empty.ToString().Should().Be("***");
+        var display = typeof(SecretString).GetCustomAttributes(typeof(DebuggerDisplayAttribute), false)
+            .OfType<DebuggerDisplayAttribute>().Single();
+        display.Value.Should().Be("{DebugDisplay,nq}");
+        var debugDisplay = typeof(SecretString).GetProperty("DebugDisplay",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("SecretString.DebugDisplay 缺失");
+        debugDisplay.GetValue(secret).Should().Be("***");
+    }
+
+    [Fact]
+    public void SecretString_Serializes_AsPlaintextBareString_And_RoundTrips() {
+        var json = JsonSerializer.Serialize(new SecretStringRef { Secret = SecretString.From("sk-live-123") }, ValueTestJsonContext.Default.SecretStringRef);
+        json.Should().Be("""{"secret":"sk-live-123","optionalSecret":null}""");
+        var dto = JsonSerializer.Deserialize("""{"secret":"sk-live-123","optionalSecret":"refresh-456"}""", ValueTestJsonContext.Default.SecretStringRef)
+            ?? throw new InvalidOperationException("SecretStringRef 反序列化结果为 null");
+        dto.Secret.Reveal().Should().Be("sk-live-123");
+        dto.OptionalSecret.Should().Be(SecretString.From("refresh-456"));
+        dto.OptionalSecret.GetValueOrDefault().Reveal().Should().Be("refresh-456");
+        var nullDto = JsonSerializer.Deserialize("""{"secret":null,"optionalSecret":null}""", ValueTestJsonContext.Default.SecretStringRef)
+            ?? throw new InvalidOperationException("SecretStringRef 反序列化结果为 null");
+        nullDto.Secret.IsEmpty.Should().BeTrue();
+        nullDto.OptionalSecret.Should().BeNull();
+        var emptyJson = JsonSerializer.Serialize(new SecretStringRef { Secret = SecretString.Empty }, ValueTestJsonContext.Default.SecretStringRef);
+        emptyJson.Should().Be("""{"secret":"","optionalSecret":null}""");
+    }
+
+    [Fact]
+    public void SecretString_Deserialize_NonStringToken_ThrowsJsonException() {
+        var act = () => JsonSerializer.Deserialize("""{"secret":123,"optionalSecret":null}""", ValueTestJsonContext.Default.SecretStringRef);
+        act.Should().Throw<JsonException>();
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -1044,4 +1128,5 @@ public sealed partial class TypedValueJsonContractTests {
 [JsonSerializable(typeof(TypedValueJsonContractTests.CommitShaRef))]
 [JsonSerializable(typeof(TypedValueJsonContractTests.MimeTypeRef))]
 [JsonSerializable(typeof(TypedValueJsonContractTests.FileExtensionRef))]
+[JsonSerializable(typeof(TypedValueJsonContractTests.SecretStringRef))]
 internal partial class ValueTestJsonContext : JsonSerializerContext;

@@ -98,7 +98,7 @@ public sealed partial class AgentHubServer {
 
     /// <summary>拉取单个供应商的模型列表。</summary>
     private async Task<(string Name, IReadOnlyList<ModelEntry>? Models)> FetchModelsForProviderAsync(
-        string name, HttpUrl endpoint, string protocol, string apiKey) {
+        string name, HttpUrl endpoint, string protocol, SecretString apiKey) {
         try {
             // Anthropic 的模型列表在 /v1/models（官方端点不带 /v1），其余供应商按 OpenAI 兼容口径 /models。
             var isAnthropic = string.Equals(protocol, ProtocolKindEnumConstants.Anthropic, StringComparison.OrdinalIgnoreCase);
@@ -106,10 +106,10 @@ public sealed partial class AgentHubServer {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
 
             if (isAnthropic) {
-                request.Headers.Add("x-api-key", apiKey);
+                request.Headers.Add("x-api-key", apiKey.Reveal());
                 request.Headers.Add("anthropic-version", "2024-10-22");
             } else {
-                request.Headers.Add("Authorization", $"Bearer {apiKey}");
+                request.Headers.Add("Authorization", $"Bearer {apiKey.Reveal()}");
             }
 
             using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("AgentHubServer.TimeoutMs") };

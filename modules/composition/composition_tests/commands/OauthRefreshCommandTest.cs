@@ -9,8 +9,8 @@ namespace Composition.Tests.Commands;
 [Collection("command-output")]
 public sealed class OauthRefreshCommandTest {
     private static OAuthToken CreateToken(string? refreshToken = "refresh-secret") => new() {
-        AccessToken = "access-old",
-        RefreshToken = refreshToken,
+        AccessToken = SecretString.From("access-old"),
+        RefreshToken = refreshToken is null ? null : SecretString.From(refreshToken),
         ExpiresAt = DateTimeOffset.UtcNow.AddHours(1),
     };
 
@@ -38,8 +38,8 @@ public sealed class OauthRefreshCommandTest {
         } else {
             client.Setup(c => c.RefreshTokenAsync(It.IsAny<OAuthConfig>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(refreshedToken ?? new OAuthToken {
-                    AccessToken = "access-new",
-                    RefreshToken = "refresh-new",
+                    AccessToken = SecretString.From("access-new"),
+                    RefreshToken = SecretString.From("refresh-new"),
                     ExpiresAt = DateTimeOffset.UtcNow.AddHours(2),
                 });
         }
@@ -163,8 +163,8 @@ public sealed class OauthRefreshCommandTest {
     [Fact]
     public async Task Execute_RefreshSuccess_ShowsProviderAndExpiresAt() {
         var newToken = new OAuthToken {
-            AccessToken = "access-new",
-            RefreshToken = "refresh-new",
+            AccessToken = SecretString.From("access-new"),
+            RefreshToken = SecretString.From("refresh-new"),
             ExpiresAt = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero),
         };
         var (cmd, storage, _, context) = Arrange(arguments: "prov-x", storedToken: CreateToken(), refreshedToken: newToken);

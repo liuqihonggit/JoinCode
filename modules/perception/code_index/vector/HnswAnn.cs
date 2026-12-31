@@ -287,7 +287,8 @@ public sealed class HnswAnn : IAnnSearch, IAnnSearchGraphPersistence {
         var candidates = new PriorityQueue<string, float>();
         var results = new PriorityQueue<string, float>();
 
-        var distEp = Distance(query, epVec);
+        var queryNorm = MathF.Sqrt(VectorMath.Dot(query, query));
+        var distEp = Distance(query, queryNorm, epVec);
         candidates.Enqueue(entryPoint, distEp);
         results.Enqueue(entryPoint, -distEp);
 
@@ -311,7 +312,7 @@ public sealed class HnswAnn : IAnnSearch, IAnnSearchGraphPersistence {
 
                 results.TryPeek(out _, out negDistF);
                 distF = -negDistF;
-                var distE = Distance(query, eVec);
+                var distE = Distance(query, queryNorm, eVec);
 
                 if (distE < distF || results.Count < ef) {
                     candidates.Enqueue(e, distE);
@@ -338,6 +339,14 @@ public sealed class HnswAnn : IAnnSearch, IAnnSearchGraphPersistence {
 
     private static float Distance(float[] a, float[] b) {
         return 1f - VectorMath.CosineSimilarity(a, b);
+    }
+
+    /// <summary>同一查询向量多次求距离时复用已算好的查询范数 — 每次距离少做一次 query·query 点积，结果与 CosineSimilarity 公式一致。</summary>
+    private static float Distance(float[] query, float queryNorm, float[] vec) {
+        if (queryNorm == 0f) return 1f;
+        var vecNorm = MathF.Sqrt(VectorMath.Dot(vec, vec));
+        if (vecNorm == 0f) return 1f;
+        return 1f - VectorMath.Dot(query, vec) / (queryNorm * vecNorm);
     }
 
     private static void WriteString(BinaryWriter bw, string s) {

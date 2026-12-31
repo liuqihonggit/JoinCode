@@ -32,11 +32,34 @@ public static class VectorMath {
 
     /// <summary>
     /// SIMD 点积 — 核心计算函数。
-    /// <para>使用 Vector&lt;float&gt; 批量处理，尾部标量补齐。</para>
+    /// <para>向量长度 ≥ 32 且硬件支持 256 位 SIMD 时用 4 路独立累加器（AVX2，隐藏浮点加法延迟、避免单累加器串行依赖），尾部标量补齐；</para>
+    /// <para>其余情况回退 Vector&lt;float&gt; 或标量。</para>
     /// </summary>
     public static float Dot(ReadOnlySpan<float> a, ReadOnlySpan<float> b) {
         if (a.Length != b.Length) {
             ThrowDimensionMismatch(a.Length, b.Length);
+        }
+
+        if (Vector256.IsHardwareAccelerated && a.Length >= Vector256<float>.Count * 4) {
+            ref var pa = ref MemoryMarshal.GetReference(a);
+            ref var pb = ref MemoryMarshal.GetReference(b);
+            var w = Vector256<float>.Count;
+            var acc0 = Vector256<float>.Zero;
+            var acc1 = Vector256<float>.Zero;
+            var acc2 = Vector256<float>.Zero;
+            var acc3 = Vector256<float>.Zero;
+            var i = 0;
+            for (; i <= a.Length - w * 4; i += w * 4) {
+                acc0 += Vector256.LoadUnsafe(ref Unsafe.Add(ref pa, i)) * Vector256.LoadUnsafe(ref Unsafe.Add(ref pb, i));
+                acc1 += Vector256.LoadUnsafe(ref Unsafe.Add(ref pa, i + w)) * Vector256.LoadUnsafe(ref Unsafe.Add(ref pb, i + w));
+                acc2 += Vector256.LoadUnsafe(ref Unsafe.Add(ref pa, i + w * 2)) * Vector256.LoadUnsafe(ref Unsafe.Add(ref pb, i + w * 2));
+                acc3 += Vector256.LoadUnsafe(ref Unsafe.Add(ref pa, i + w * 3)) * Vector256.LoadUnsafe(ref Unsafe.Add(ref pb, i + w * 3));
+            }
+            var tail = Vector256.Sum((acc0 + acc1) + (acc2 + acc3));
+            for (; i < a.Length; i++) {
+                tail += a[i] * b[i];
+            }
+            return tail;
         }
 
         if (!System.Numerics.Vector.IsHardwareAccelerated) {

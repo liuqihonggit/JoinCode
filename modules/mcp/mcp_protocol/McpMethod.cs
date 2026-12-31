@@ -88,5 +88,13 @@ public enum McpMethod {
     [EnumValue("tasks/list")] TasksList,
 
     /// <summary>取消任务 — tasks/cancel 请求。</summary>
-    [EnumValue("tasks/cancel")] TasksCancel
+    [EnumValue("tasks/cancel")] TasksCancel,
+
+    // MCP 服务器技能方法（Skills over MCP 扩展 io.modelcontextprotocol/skills）
+
+    /// <summary>列出服务器发布的技能 — skills/list 请求。</summary>
+    [EnumValue("skills/list")] SkillsList,
+
+    /// <summary>按 URI 取技能条目 — skills/get 请求。</summary>
+    [EnumValue("skills/get")] SkillsGet
 }

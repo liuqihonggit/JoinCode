@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（110 项）
+# flags：布尔安全开关（140 项）
 schema_version: 1
 
 flags:
@@ -1050,3 +1050,18 @@ flags:
     group: behavior
     parent: McpTasks
     description: "MCP 长时任务-跟随轮询子开关（默认启用；挂在 McpTasks 下，关闭时任务型 tools/call 结果按普通工具结果反序列化）"
+  - key: McpServerSkills
+    env: JCC_MCP_SERVER_SKILLS
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "MCP 服务器技能总开关（默认关闭；开启后 /skills 列出 MCP 服务器经 skills/list 发布的技能，名称 server:skill，对齐 Claude Code 2.1.332）"
+  - key: McpServerSkillsRead
+    env: JCC_MCP_SERVER_SKILLS_READ
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: McpServerSkills
+    description: "MCP 服务器技能-读取子开关（默认启用；挂在 McpServerSkills 下，开启时读取 skill://…/SKILL.md 并校验 sha256 摘要，关闭时只按 skills/list 展示名称与描述）"

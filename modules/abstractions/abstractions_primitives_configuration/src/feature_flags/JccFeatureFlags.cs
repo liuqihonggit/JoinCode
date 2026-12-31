@@ -429,6 +429,12 @@ public static class JccFeatureFlags {
     /// <summary>MCP 长时任务-跟随轮询子开关（挂在 McpTasks 下；关闭时任务型 tools/call 结果按普通结果反序列化）。</summary>
     public static bool McpTasksFollowEnabled => IsEnabled(JccFeatureFlag.McpTasksFollow);
 
+    /// <summary>MCP 服务器技能总开关（默认关闭；开启后 /skills 列出 MCP 服务器发布的技能，名称 server:skill）。</summary>
+    public static bool McpServerSkillsEnabled => IsEnabled(JccFeatureFlag.McpServerSkills);
+
+    /// <summary>MCP 服务器技能-读取子开关（挂在 McpServerSkills 下；关闭时只展示名称与描述，不读取 SKILL.md）。</summary>
+    public static bool McpServerSkillsReadEnabled => IsEnabled(JccFeatureFlag.McpServerSkillsRead);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

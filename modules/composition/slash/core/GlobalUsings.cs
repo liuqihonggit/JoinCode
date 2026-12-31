@@ -146,6 +146,8 @@ global using Tools.Handlers;
 global using ChatPreprocessor = Core.Context.ChatPreprocessor;
 global using IAnalyzePreprocessMiddleware = Core.Context.IAnalyzePreprocessMiddleware;
 global using IMcpClient = JoinCode.Abstractions.Mcp.Client.IMcpClient;
+global using IMcpServerSkillClient = JoinCode.Abstractions.Mcp.Client.IMcpServerSkillClient;
+global using McpServerSkillInfo = JoinCode.Abstractions.Mcp.Client.McpServerSkillInfo;
 global using IPreparePreprocessMiddleware = Core.Context.IPreparePreprocessMiddleware;
 global using IToolExecutionMiddleware = McpToolRegistry.IToolExecutionMiddleware;
 global using RemoteClientManager = McpToolRegistry.RemoteClientManager;

@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **138** / 阈值 **6** / 参数 **1220** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **140** / 阈值 **6** / 参数 **1220** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -167,6 +167,8 @@
 | `McpTasks` | false | `JCC_MCP_TASKS` | MCP 长时任务总开关（默认关闭；开启后 initialize 声明 tasks 能力，tools/call 返回任务时轮询 tasks/get → tasks/result，对齐 Claude Code MCP tasks） |
 | `McpTasksCapability` | true | `JCC_MCP_TASKS_CAPABILITY` | MCP 长时任务-能力声明子开关（默认启用；挂在 McpTasks 下，关闭时 initialize 不声明 tasks 能力） |
 | `McpTasksFollow` | true | `JCC_MCP_TASKS_FOLLOW` | MCP 长时任务-跟随轮询子开关（默认启用；挂在 McpTasks 下，关闭时任务型 tools/call 结果按普通工具结果反序列化） |
+| `McpServerSkills` | false | `JCC_MCP_SERVER_SKILLS` | MCP 服务器技能总开关（默认关闭；开启后 /skills 列出 MCP 服务器经 skills/list 发布的技能，名称 server:skill，对齐 Claude Code 2.1.332） |
+| `McpServerSkillsRead` | true | `JCC_MCP_SERVER_SKILLS_READ` | MCP 服务器技能-读取子开关（默认启用；挂在 McpServerSkills 下，开启时读取 skill://…/SKILL.md 并校验 sha256 摘要，关闭时只按 skills/list 展示名称与描述） |
 
 ## 安全阈值（thresholds）
 

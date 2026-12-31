@@ -879,6 +879,14 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "MCP 长时任务-跟随轮询子开关（默认启用；挂在 JCC_MCP_TASKS 下，关闭时任务型 tools/call 结果按普通工具结果反序列化）。"
+  - name: JCC_MCP_SERVER_SKILLS
+    category: "工具与外围"
+    audience: user
+    description: "MCP 服务器技能总开关（默认关闭；开启后 /skills 列出 MCP 服务器经 skills/list 发布的技能，名称 server:skill，对齐 Claude Code 2.1.332）。"
+  - name: JCC_MCP_SERVER_SKILLS_READ
+    category: "工具与外围"
+    audience: user
+    description: "MCP 服务器技能-读取子开关（默认启用；挂在 JCC_MCP_SERVER_SKILLS 下，开启时读取 skill://…/SKILL.md 并校验 sha256 摘要，关闭时只按 skills/list 展示名称与描述）。"
   - name: JCC_TASKS_OVERVIEW_UNIFIED
     category: "工具与外围"
     audience: user

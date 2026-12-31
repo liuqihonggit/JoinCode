@@ -425,4 +425,10 @@ public enum JccFeatureFlag {
 
     /// <summary>MCP 长时任务-跟随轮询子开关（<c>JCC_MCP_TASKS_FOLLOW</c>，默认启用；挂在 McpTasks 下，关闭时任务型 tools/call 结果按普通结果反序列化）。</summary>
     McpTasksFollow,
+
+    /// <summary>MCP 服务器技能总开关（<c>JCC_MCP_SERVER_SKILLS</c>，默认关闭；开启后 /skills 列出 MCP 服务器经 skills/list 发布的技能，名称 server:skill，对齐 Claude Code 2.1.332）。</summary>
+    McpServerSkills,
+
+    /// <summary>MCP 服务器技能-读取子开关（<c>JCC_MCP_SERVER_SKILLS_READ</c>，默认启用；挂在 McpServerSkills 下，关闭时只按 skills/list 展示名称与描述，不读取 SKILL.md）。</summary>
+    McpServerSkillsRead,
 }

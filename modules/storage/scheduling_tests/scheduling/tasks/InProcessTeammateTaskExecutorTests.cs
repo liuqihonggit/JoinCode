@@ -361,7 +361,7 @@ public class InProcessTeammateTaskExecutorTests {
         result.IsSuccess.Should().BeTrue();
         worktreeManagerMock.Verify(x => x.CreateWorktreeForAgentAsync(AgentId.From(agent.ObjectId.UniqueId), It.IsAny<CancellationToken>()), Times.Once);
         worktreeManagerMock.Verify(x => x.CleanupWorktreeAsync(AgentId.From(agent.ObjectId.UniqueId), It.IsAny<WorktreeCleanupMode>(), It.IsAny<CancellationToken>()), Times.Once);
-        agent.Options.WorktreePath.Should().Be("D:\\repo\\.worktrees\\agent-wt");
+        agent.Options.WorktreePath.Should().Be(wtSession.WorktreePath.Value);
         agent.Options.WorktreeBranch.Should().Be("wt/agent-wt");
     }
 

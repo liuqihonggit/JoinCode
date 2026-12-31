@@ -19,8 +19,23 @@ public static class MemoryFreshnessNote {
     /// 向下取整，0=今天，1=昨天，2+=更早
     /// </summary>
     public static int MemoryAgeDays(long mtimeMs) {
-        var ageMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - mtimeMs;
-        return Math.Max(0, (int)(ageMs / MillisecondsPerDay));
+        return MemoryAgeDays(mtimeMs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+    }
+
+    /// <summary>
+    /// 按给定当前时刻（Unix 毫秒）计算记忆年龄天数 — 便于测试注入固定时刻。
+    /// UTC 日历口径下按 UTC 日历日差计算，与“记录于 yyyy-MM-dd”标签同源（ADR 0268）；
+    /// 关闭回退按经过 24 小时向下取整。
+    /// </summary>
+    public static int MemoryAgeDays(long mtimeMs, long nowMs) {
+        if (!JccFeatureFlags.UtcFreshnessCalendarDaysEnabled) {
+            var ageMs = nowMs - mtimeMs;
+            return Math.Max(0, (int)(ageMs / MillisecondsPerDay));
+        }
+
+        var today = DateTimeOffset.FromUnixTimeMilliseconds(nowMs).UtcDateTime.Date;
+        var recorded = DateTimeOffset.FromUnixTimeMilliseconds(mtimeMs).UtcDateTime.Date;
+        return Math.Max(0, (int)(today - recorded).TotalDays);
     }
 
     /// <summary>

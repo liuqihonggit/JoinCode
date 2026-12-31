@@ -172,6 +172,18 @@ public enum JccFeatureFlag {
     /// <summary>统一中文记忆时效提示（<c>JCC_MEMORY_FRESHNESS_PROMPT_NOTICE</c>，未设置=启用；关闭回退既有英文提示，ADR 0251）。</summary>
     MemoryFreshnessPromptNotice,
 
+    /// <summary>UTC 日历口径总开关（<c>JCC_UTC_DATE_LEDGER</c>，未设置=启用；关闭回退改造前的本地日期与双读时钟口径，ADR 0268）。</summary>
+    UtcDateLedger,
+
+    /// <summary>环境节日期行 UTC 与本地日期双标注（<c>JCC_UTC_DATE_LINE_DUAL</c>，未设置=启用；挂在 UtcDateLedger 下，关闭回退只输出本地日期，ADR 0268）。</summary>
+    UtcDateLineDual,
+
+    /// <summary>每日日志时间锚定 UTC（<c>JCC_UTC_DAILY_LOG_ANCHOR</c>，未设置=启用；挂在 UtcDateLedger 下，关闭回退双读时钟与无 UTC 标记标题，ADR 0268）。</summary>
+    UtcDailyLogAnchor,
+
+    /// <summary>记忆时效天数按 UTC 日历日差（<c>JCC_UTC_FRESHNESS_CALENDAR_DAYS</c>，未设置=启用；挂在 UtcDateLedger 下，关闭回退按经过 24 小时向下取整，ADR 0268）。</summary>
+    UtcFreshnessCalendarDays,
+
     /// <summary>记忆模块接线修复总开关（<c>JCC_MEMORY_WIRING</c>，未设置=启用；关闭回退修复前各接入点语义，TASK360）。</summary>
     MemoryWiring,
 

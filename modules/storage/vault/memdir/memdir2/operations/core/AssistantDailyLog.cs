@@ -204,14 +204,17 @@ public sealed partial class AssistantDailyLogService : ServiceEntity, IAssistant
         DailyLogCategory category,
         MemoryId? relatedMemoryId,
         CancellationToken cancellationToken) {
+        var now = _clock.GetUtcNow();
         var entry = new DailyLogEntry {
-            Timestamp = _clock.GetUtcNow(),
+            Timestamp = now,
             Content = content,
             Category = category,
             RelatedMemoryId = relatedMemoryId
         };
 
-        var logFile = await LoadDailyLogCoreAsync(_clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        // 锚定口径下条目时间与分桶日期共用同一时刻，避免跨 UTC 日切时写进次日文件（ADR 0268）
+        var loadAt = JccFeatureFlags.UtcDailyLogAnchorEnabled ? now : _clock.GetUtcNow();
+        var logFile = await LoadDailyLogCoreAsync(loadAt, cancellationToken).ConfigureAwait(false);
 
         var updatedLog = logFile with {
             Entries = logFile.Entries.Add(entry)
@@ -246,7 +249,9 @@ public sealed partial class AssistantDailyLogService : ServiceEntity, IAssistant
         }
 
         var sb = new StringBuilder();
-        sb.AppendLine($"## 今日日志 ({logFile.Date})");
+        sb.AppendLine(JccFeatureFlags.UtcDailyLogAnchorEnabled
+            ? $"## 今日日志 ({logFile.Date} UTC)"
+            : $"## 今日日志 ({logFile.Date})");
         sb.AppendLine();
 
         var entries = logFile.Entries

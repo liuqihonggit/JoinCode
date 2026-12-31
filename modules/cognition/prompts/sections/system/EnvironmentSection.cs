@@ -21,7 +21,7 @@ public static class EnvironmentSection {
         var snapshot = EnvironmentSnapshot.CaptureQuick(fs);
 
         var items = new List<string> {
-            SectionResources.RenderBlock("environment", "date_line", ("date", now.ToString("yyyy-MM-dd"))),
+            BuildDateLine(config.Clock, now),
             SectionResources.RenderBlock("environment", "cwd_line", ("cwd", snapshot.WorkingDirectory ?? string.Empty)),
             SectionResources.RenderBlock("environment", "git_line", ("is_git", snapshot.IsGitRepo ? "是" : "否")),
             SectionResources.RenderBlock("environment", "platform_line", ("platform", snapshot.OsDescription ?? string.Empty)),
@@ -61,6 +61,34 @@ public static class EnvironmentSection {
     /// <returns>动态系统提示词部分。</returns>
     public static SystemPromptSection Create() =>
         SystemPromptSection.Dynamic("environment", GetContent);
+
+    /// <summary>
+    /// 渲染日期行 — UTC 日历日为唯一写入口径，本地日期按同一时钟的偏移双标注（ADR 0268）。
+    /// </summary>
+    private static string BuildDateLine(IClockService? clock, DateTime localNow) {
+        if (!JccFeatureFlags.UtcDateLineDualEnabled) {
+            return SectionResources.RenderBlock("environment", "date_line", ("date", localNow.ToString("yyyy-MM-dd")));
+        }
+
+        var utcNow = clock?.GetUtcNow() ?? DateTime.UtcNow;
+        var offset = localNow - utcNow;
+        return SectionResources.RenderBlock(
+            "environment",
+            "date_line_utc",
+            ("date_utc", utcNow.ToString("yyyy-MM-dd")),
+            ("date_local", localNow.ToString("yyyy-MM-dd")),
+            ("utc_offset", FormatUtcOffset(offset)));
+    }
+
+    /// <summary>
+    /// 格式化 UTC 偏移 — 按分钟四舍五入，避免两次时钟读取的微秒差把整点偏移显示成 07:59。
+    /// </summary>
+    private static string FormatUtcOffset(TimeSpan offset) {
+        var totalMinutes = (int)Math.Round(offset.TotalMinutes);
+        var sign = totalMinutes < 0 ? '-' : '+';
+        var absMinutes = Math.Abs(totalMinutes);
+        return $"UTC{sign}{absMinutes / 60:D2}:{absMinutes % 60:D2}";
+    }
 
     /// <summary>
     /// 探测开发工具版本 — 复用第 0 轮环境预检的唯一注册表（EnvironmentRoundZeroProbe）与进程内缓存，

@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **195** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **199** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -198,6 +198,10 @@
 | `JCC_UPDATE_SOURCE_TYPE` | 更新与分发 | 用户 | 更新来源类型选择。 | `modules/guard/guard_configuration/core/mapping/UpdateSourceConfigResolver.cs` |
 | `JCC_USER_TYPE` | 安全与权限 | 用户 | 用户类型（影响 Shell 工具授权策略）。 | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
 | `JCC_USE_POWERSHELL_TOOL` | 工具与外围 | 用户 | 在 Windows 上优先使用 PowerShell 工具执行 Shell。 | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
+| `JCC_UTC_DAILY_LOG_ANCHOR` | 工具与外围 | 用户 | 每日日志时间锚定 UTC 子开关（默认启用；挂在 JCC_UTC_DATE_LEDGER 下，单次取时钟并标注 UTC 标题，关闭回退双读时钟与无标记标题，ADR 0268）。 | `modules/storage/vault_memdir_tests/services/AssistantDailyLogServiceTests.cs` |
+| `JCC_UTC_DATE_LEDGER` | 工具与外围 | 用户 | UTC 日历口径总开关（默认启用；关闭回退改造前的本地日期与双读时钟口径，ADR 0268）。 | `modules/cognition/brain_prompts_tests/EnvironmentSectionTests.cs` |
+| `JCC_UTC_DATE_LINE_DUAL` | 工具与外围 | 用户 | 环境节日期行 UTC 与本地日期双标注子开关（默认启用；挂在 JCC_UTC_DATE_LEDGER 下，关闭回退只输出本地日期，ADR 0268）。 | `modules/cognition/brain_prompts_tests/EnvironmentSectionTests.cs` |
+| `JCC_UTC_FRESHNESS_CALENDAR_DAYS` | 工具与外围 | 用户 | 记忆时效天数按 UTC 日历日差子开关（默认启用；挂在 JCC_UTC_DATE_LEDGER 下，关闭回退按经过 24 小时向下取整，ADR 0268）。 | `modules/storage/vault_memdir_tests/services/MemoryFreshnessCalendarDaysTests.cs` |
 | `JCC_VENDOR` | 模型与供应商 | 用户 | LLM 供应商名称。 | `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 9 处 |
 | `JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK` | 工具与外围 | 用户 | 网页搜索允许回退到公共检索实现。 | `modules/cognition/hands_web/web/search_providers/providers/subagent/SubAgentSearchProvider.cs` |
 | `JCC_WORKTREE_AUTO_RECLAIM` | 工具与外围 | 用户 | 子代理 worktree 自动回收总开关（默认开启）。 | `modules/llm/agents_tests/agents/worktree/WorktreeStaleCleanupTests.cs` |

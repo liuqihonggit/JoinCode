@@ -17,6 +17,7 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         Diag.WriteLine($"[GH-ROUTING] dynamic={JccFeatureFlags.GitHubApiDynamicRoutingEnabled} latency={JccFeatureFlags.GitHubApiLatencyRoutingEnabled}");
         Diag.WriteLine($"[META-MEMORY] master={JccFeatureFlags.MetaMemoryEnabled} inject={JccFeatureFlags.MetaMemoryInjectEnabled} writeTool={JccFeatureFlags.MetaMemoryWriteToolEnabled} guard={JccFeatureFlags.MetaMemoryWriteGuardEnabled} maxChars={MetaMemoryContract.GetMaxChars()}");
         Diag.WriteLine($"[MEMORY-FRESHNESS] master={JccFeatureFlags.MemoryFreshnessEnabled} promptNotice={JccFeatureFlags.MemoryFreshnessPromptNoticeEnabled} minAgeDays={FeatureFlagCatalog.GetInt("MemoryFreshness.MinAgeDays")}");
+        Diag.WriteLine($"[UTC-DATE-LEDGER] master={JccFeatureFlags.UtcDateLedgerEnabled} dateLineDual={JccFeatureFlags.UtcDateLineDualEnabled} dailyLogAnchor={JccFeatureFlags.UtcDailyLogAnchorEnabled} freshnessCalendarDays={JccFeatureFlags.UtcFreshnessCalendarDaysEnabled}");
         LogCliPreflight();
         var postSamplingManager = host.Services.GetService<Core.Hooks.Lifecycle.PostSamplingCallbackManager>();
         postSamplingManager?.EnsureAutoRegistered();

@@ -29,6 +29,14 @@ public sealed class MemoryFreshnessNoteTests {
     }
 
     [Fact]
+    public void MemoryAgeDays_AcrossUtcMidnight_CalendarDiffMatchesDateLabel() {
+        var mtime = new DateTimeOffset(2026, 12, 31, 23, 50, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        var now = new DateTimeOffset(2027, 1, 1, 0, 10, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+
+        MemoryFreshnessNote.MemoryAgeDays(mtime, now).Should().Be(1);
+    }
+
+    [Fact]
     public void MemoryAge_Today_ReturnsToday() {
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         MemoryFreshnessNote.MemoryAge(now).Should().Be("today");

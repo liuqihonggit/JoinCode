@@ -9,6 +9,9 @@ public static class MemoryFreshnessNote {
     /// <inheritdoc cref="JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.MemoryAgeDays"/>
     public static int MemoryAgeDays(long mtimeMs) => JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.MemoryAgeDays(mtimeMs);
 
+    /// <inheritdoc cref="JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.MemoryAgeDays(long, long)"/>
+    public static int MemoryAgeDays(long mtimeMs, long nowMs) => JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.MemoryAgeDays(mtimeMs, nowMs);
+
     /// <inheritdoc cref="JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.MemoryAge"/>
     public static string MemoryAge(long mtimeMs) => JoinCode.Abstractions.Configuration.Settings.MemoryFreshnessNote.MemoryAge(mtimeMs);
 

@@ -36,7 +36,7 @@
 | `desktop_ui_workflow` | section | rules | - | 38 kw | [sections/rules/desktop_ui_workflow.yml](sections/rules/desktop_ui_workflow.yml) |
 | `discover_skills` | section | domain | - | - | [sections/domain/discover_skills.yml](sections/domain/discover_skills.yml) |
 | `doing_tasks` | section | workflow | - | - | [sections/workflow/doing_tasks.yml](sections/workflow/doing_tasks.yml) |
-| `environment` | section | system | date, cwd, is_git, platform, encoding, tools | - | [sections/system/environment.yml](sections/system/environment.yml) |
+| `environment` | section | system | date, date_utc, date_local, utc_offset, cwd, is_git, platform, encoding, tools | - | [sections/system/environment.yml](sections/system/environment.yml) |
 | `external_rules` | section | rules | - | - | [sections/rules/external_rules.yml](sections/rules/external_rules.yml) |
 | `fact_inquiry` | section | system | - | 21 kw | [sections/system/fact_inquiry.yml](sections/system/fact_inquiry.yml) |
 | `feedback` | section | workflow | issues_explainer, feedback_channel, product_name | - | [sections/workflow/feedback.yml](sections/workflow/feedback.yml) |

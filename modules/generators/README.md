@@ -27,6 +27,7 @@
 | [PartCatalog.Generator](part_catalog_generator/PartCatalog.Generator.csproj) | 源码生成器（零件目录） |
 | [PromptSection.Generator](prompt_section_generator/PromptSection.Generator.csproj) | 源码生成器 |
 | [Scenario.Generator](scenario_generator/Scenario.Generator.csproj) | 源码生成器 |
+| [StringId.Generator](string_id_generator/StringId.Generator.csproj) | 源码生成器 |
 | [ToolPrompt.Generator](tool_prompt_generator/ToolPrompt.Generator.csproj) | 源码生成器 |
 <!-- END MODULE PROJECTS -->
 

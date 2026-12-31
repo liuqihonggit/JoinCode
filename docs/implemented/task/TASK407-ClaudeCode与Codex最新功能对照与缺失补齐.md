@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 5 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder）。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 6 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -27,7 +27,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 2 | 代码审查 | `/code-review --stack`（按分支分组）+ `--comment`（CC 2.1.352） | `/review` 仅 `[pr] [--fish]` | 缺失 → **本次补齐** |
 | 3 | 代码审查 | `/eval-builder`（beta，CC 2.1.347） | 无 | 缺失 → **本次补齐** |
 | 4 | 任务总览 | `/tasks` 纳入定时任务、`/loop` 唤醒、goal 与 forks，可按 x 停止（CC 2.1.329） | `/tasks` 原仅 Shell + Agent | 缺失 → **本次补齐**（goal/cron/fork 行 + `/tasks kill`） |
-| 5 | 插件 | `/plugin install <git 地址｜owner/repo｜URL>`（CC 2.1.337） | `/plugin install` 仅 `<exe-path>` | 缺失 → 未做 |
+| 5 | 插件 | `/plugin install <git 地址｜owner/repo｜URL>`（CC 2.1.337） | `/plugin install` 仅 `<exe-path>` | 缺失 → **本次补齐** |
 | 6 | 插件 | `plugin validate` / `optionalDependencies` / `pluginRedirects`（CC 2.1.331~337） | 无对应 | 缺失 → 未做 |
 | 7 | MCP | `claude mcp add --web` 远程 MCP 连接器（CC 2.1.335） | `/mcp` 有 add/list/enable/... ，未见 `--web` 入口 | 缺失 → 未做 |
 | 8 | MCP | 长时 MCP 任务（CC 2.1.347；Codex 0.180 同类） | 无 | 缺失 → 未做 |
@@ -104,6 +104,16 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 开关族：总开关 `EvalBuilder`（`JCC_EVAL_BUILDER`，默认关闭）+ 子开关 `EvalBuilderHistory`（`JCC_EVAL_BUILDER_HISTORY`，gh 采样）/ `EvalBuilderBaseline`（`JCC_EVAL_BUILDER_BASELINE`，基线 REVIEW.md 注入），均默认启用。
 - 生成物：`ChatCommandName` 新增 `eval-builder`（99 命令 / 108 参数）、`help.txt` / `node.yaml` 重生成、`slash.yaml` 新增 `/eval-builder`（参数 `limit`）并由 `Generate-CliToolPolicies.py --trust-only` 同步 `policy_trust.yaml`。
 
+### 3.6 /plugin install 支持 git 地址 / owner-repo / URL（Claude Code 2.1.337）
+
+- 新增 `PluginInstallSource`（`modules/abstractions/abstractions_utils/core/misc/PluginInstallSource.cs`）：`TryParseGit(target, out cloneTarget, out repoName)` 识别 `git@host:owner/repo(.git)`、`https://…` / `http://…` / `ssh://…` / `git://…` 与 `owner/repo` 简写（归一化成 `https://github.com/owner/repo`）；`.git` 后缀剥掉作仓库名；本地路径形态（反斜杠、绝对路径、`./`、多段路径、`-` 开头）与不安全段名返回 false。
+- `/plugin`（`PluginCommand`）`install` 分支改走 `HandleInstallSubCommandAsync`：本地存在的文件仍优先按 exe 安装；否则在开关开启且 `TryParseGit` 命中时克隆 ——
+  - 目标目录 `~/.jcc/plugins/<repo>`（与 `PluginFileWatcher` 的 `plugin.yaml` 约定同源）；目录已存在直接拒绝并提示先移走；
+  - `git clone --depth 1 <cloneTarget> <targetDir>` 走 `IGitCommandRunner.ExecuteArgvAsync`（argv 传参不拼 shell）；git runner 缺失 / 克隆失败分别报错；
+  - 克隆后检查仓库根 `plugin.yaml`：有则报「已安装插件 … 插件文件监控会自动加载」，无则告警提示确认仓库结构；子开关关时只报克隆完成。
+- 开关族：总开关 `PluginGitInstall`（`JCC_PLUGIN_GIT_INSTALL`，默认关闭）+ 子开关 `PluginGitInstallClone`（`JCC_PLUGIN_GIT_INSTALL_CLONE`，克隆）/ `PluginGitInstallManifest`（`JCC_PLUGIN_GIT_INSTALL_MANIFEST`，plugin.yaml 检查），均默认启用。
+- 文案：`/plugin install` 用法改为 `/plugin install <exe-path|git地址|owner/repo|URL>` 并给出三类示例；`ChatCommandArg(name)` 描述同步；`help.txt` / `node.yaml` 重生成。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -117,6 +127,8 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 参数与策略同步 | `ChatCommandArg` +2、`help.txt` 重生成、`slash.yaml` +2 参数、`policy_trust.yaml` 同步 | `Verify-SlashCommandPolicies.py` 通过 | 已完成 |
 | 评测提示词 | `ReviewEvalBrief.Build`：样本 / 基线 / 五步步骤 / 候选落盘位置 | `ReviewEvalBriefTests` 2 例通过 | 已完成 |
 | /eval-builder 命令 | `EvalBuilderCommand`：`--limit` 解析、gh 采样已合并 PR、基线注入、流式输出与降级 | `EvalBuilderCommandTest` 15 例 + `HelpFlagCommandTests` 通过 | 已完成 |
+| 插件 git 来源解析 | `PluginInstallSource.TryParseGit`：git@ / URL / ssh / git 协议与 owner/repo 简写归一，本地路径拒绝 | `PluginInstallSourceTests` 19 例通过 | 已完成 |
+| /plugin install git | `PluginCommand.HandleInstallSubCommandAsync` + `InstallPluginFromGitAsync` + `ReportGitInstall`：克隆到 `~/.jcc/plugins/<repo>`、plugin.yaml 检查、已有目录拒绝 | `PluginCommandTest` 38 例通过（含新增 10 例） | 已完成 |
 | 开关族与文档 | `flags.yaml` +7（117 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +7（206 项）、`params-abstractions.yaml` +1（`ReviewInstructions.MaxFileBytes`）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
@@ -128,6 +140,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `MemoryIndexCap.DescribeAsync` + `MemoryIndexCapWarning` / `MemoryIndexCapPanel` 开关 | `StatusCommand`（`/status`）、`SessionInitStep`（启动告警） | 是 | 是（`featauditprobe` memcap 三态：关=`warning=(off)`；总开子关 / 全开均输出告警文本；`MemoryIndexCapTests` 5 例 + `StatusCommandTest` 18 例通过） |
 | `ReviewStack.ResolveAsync` + `ReviewStackComment` / `ReviewStackChain` / `ReviewCommentPost` 开关 | `ReviewCommand`（`/review --stack --comment`） | 是 | 是（`featauditprobe` stack 三态：关=`layers=(off)`；总开子关=`layers=(off)`；全开=`layers=main>feat-a>feat-b`；`ReviewStackTests` 8 例 + `ReviewCommandTest` 新增 7 例通过） |
 | `ReviewEvalBrief.Build` + `EvalBuilderCommand` + `EvalBuilder` / `EvalBuilderHistory` / `EvalBuilderBaseline` 开关 | `/eval-builder` 命令 | 是 | 是（`featauditprobe` evb 三态：关=`prompt=(off)`；总开子关=`promptLen=629 samples=0 baseline=none`；全开=`promptLen=608 samples=2 baseline=yes`；`EvalBuilderCommandTest` 15 例 + `ReviewEvalBriefTests` 2 例通过） |
+| `PluginInstallSource.TryParseGit` + `PluginCommand` git 安装 + `PluginGitInstall` / `PluginGitInstallClone` / `PluginGitInstallManifest` 开关 | `/plugin install <git地址|owner/repo|URL>` | 是 | 是（`featauditprobe` pgit 三态：关=`source=(off)`；总开子关=`parsed=True cloneTarget=https://github.com/owner/repo repoName=repo clone=False manifest=False`；全开=同解析且 `clone=True manifest=True`；`PluginCommandTest` 38 例 + `PluginInstallSourceTests` 19 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -228,6 +241,26 @@ flags[evb]: master=True history=True baseline=True
 - 单测：`dotnet test ...Composition.Tests.csproj -c Release --filter "FullyQualifiedName~EvalBuilderCommandTest|FullyQualifiedName~HelpFlagCommandTests"` → 通过 133，失败 0；`dotnet test ...Brain.Other.Tests.csproj -c Release --filter "FullyQualifiedName~ReviewEvalBriefTests"` → 通过 2，失败 0。
 - 门禁：`Verify-FeatureFlagCatalog.py` → 125 开关（多级 104 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 214 项；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12823 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py` 通过；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 214 环境变量）。
 
+### 6.7 /plugin install git 来源验证（原样）
+
+探针 pgit 段按开关状态解析 `owner/repo` 简写。三态原样输出（`.xxx/feataudit/probe-pgit.txt`）：
+
+```
+== [1] 全关 ==
+flags[pgit]: master=False clone=False manifest=False
+[pgit] source=(off)
+== [2] 总开·子开关关 ==
+flags[pgit]: master=True clone=False manifest=False
+[pgit] parsed=True cloneTarget=https://github.com/owner/repo repoName=repo clone=False manifest=False
+== [3] 全开 ==
+flags[pgit]: master=True clone=True manifest=True
+[pgit] parsed=True cloneTarget=https://github.com/owner/repo repoName=repo clone=True manifest=True
+```
+
+- 单测：`dotnet test ...Composition.Tests.csproj -c Release --filter "FullyQualifiedName~PluginCommandTest"` → 通过 38，失败 0（含新增 10 例）；`dotnet test ...Brain.Other.Tests.csproj -c Release --filter "FullyQualifiedName~PluginInstallSourceTests"` → 通过 19，失败 0。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 128 开关（多级 107 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 217 项；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12823 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py` 通过；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 217 环境变量）。
+- 期间修正：`HandleInstallSubCommandAsync` 的 `rawPath` 与 `ReportGitInstall` 的 `targetDir` 参数名命中「路径」词表（原始类型声明 +2）已改名 `rawTarget` / `installTarget`；`ExecuteAsync` 超 60 行（JCC9504）已把 install 分支抽出方法。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -243,3 +276,5 @@ flags[evb]: master=True history=True baseline=True
 <!-- 🤖 Auto Decision: 分支栈解析放 Abstractions.Interfaces（IGitCommandRunner 所在程序集）而非 Abstractions.Utils / 原因: Utils 不引用 Interfaces（反向是 Interfaces 引用 Utils），放 Utils 编译不过且不能加反向依赖 / 替代方案: 解析逻辑留在 Slash 命令里（探针无法直接调生产类） / 验证: 探针调 ReviewStack.ResolveAsync 得 main>feat-a>feat-b -->
 
 <!-- 🤖 Auto Decision: /eval-builder 用 gh 采样最近已合并 PR + 纯函数拼提示词，评测执行交给模型（不内建跑批框架） / 原因: 对齐 CC 的命令语义（在历史 PR 上对比 REVIEW.md 改动），jcc 的 /review 本就是提示词驱动；内建跑批要另起模型调用与结果解析，收益低风险高 / 替代方案: 代码内循环对每个 PR 调审查模型（开销与失败面大） / 验证: EvalBuilderCommandTest 15 例 + 探针 evb 三态 -->
+
+<!-- 🤖 Auto Decision: git 来源安装做成 clone 到 ~/.jcc/plugins/<repo> 再按 plugin.yaml 报告就绪，不自动执行仓库内脚本 / 原因: jcc 插件约定是 plugin.yaml + 程序集（PluginFileWatcher 自动加载），克隆即完成安装语义；执行仓库代码风险高 / 替代方案: clone 后直接 LoadExternalPluginAsync（要求仓库里恰有 exe，语义不符） / 验证: PluginCommandTest 38 例 + PluginInstallSourceTests 19 例 + 探针 pgit 三态 -->

@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **125** / 阈值 **6** / 参数 **1218** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **128** / 阈值 **6** / 参数 **1218** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -154,6 +154,9 @@
 | `EvalBuilder` | false | `JCC_EVAL_BUILDER` | 审查评测构建总开关（默认关闭；开启后 /eval-builder 在历史 PR 上对比 REVIEW.md 改动前后的 /review 结果，对齐 Claude Code 2.1.347） |
 | `EvalBuilderHistory` | true | `JCC_EVAL_BUILDER_HISTORY` | 审查评测-历史 PR 采样子开关（默认启用；挂在 EvalBuilder 下，开启后 /eval-builder 用 gh 采样最近已合并 PR 并写入提示词） |
 | `EvalBuilderBaseline` | true | `JCC_EVAL_BUILDER_BASELINE` | 审查评测-基线 REVIEW.md 子开关（默认启用；挂在 EvalBuilder 下，开启后把仓库根 REVIEW.md 正文作为基线注入提示词） |
+| `PluginGitInstall` | false | `JCC_PLUGIN_GIT_INSTALL` | 插件 git 安装总开关（默认关闭；开启后 /plugin install 支持 git 地址 / owner/repo 简写 / URL 克隆进 ~/.jcc/plugins，对齐 Claude Code 2.1.337） |
+| `PluginGitInstallClone` | true | `JCC_PLUGIN_GIT_INSTALL_CLONE` | 插件 git 安装-克隆子开关（默认启用；挂在 PluginGitInstall 下，关闭时 git 来源按本地路径处理） |
+| `PluginGitInstallManifest` | true | `JCC_PLUGIN_GIT_INSTALL_MANIFEST` | 插件 git 安装-plugin.yaml 检查子开关（默认启用；挂在 PluginGitInstall 下，关闭时克隆后不检查 plugin.yaml 只报克隆完成） |
 
 ## 安全阈值（thresholds）
 

@@ -386,4 +386,13 @@ public enum JccFeatureFlag {
 
     /// <summary>审查评测-基线 REVIEW.md 子开关（<c>JCC_EVAL_BUILDER_BASELINE</c>，默认启用；挂在 EvalBuilder 下，关闭时不把仓库根 REVIEW.md 注入提示词）。</summary>
     EvalBuilderBaseline,
+
+    /// <summary>插件 git 安装总开关（<c>JCC_PLUGIN_GIT_INSTALL</c>，默认关闭；开启后 /plugin install 支持 git 地址 / owner/repo 简写 / URL 克隆安装，对齐 Claude Code 2.1.337）。</summary>
+    PluginGitInstall,
+
+    /// <summary>插件 git 安装-克隆子开关（<c>JCC_PLUGIN_GIT_INSTALL_CLONE</c>，默认启用；挂在 PluginGitInstall 下，关闭时 git 来源按本地路径处理）。</summary>
+    PluginGitInstallClone,
+
+    /// <summary>插件 git 安装-plugin.yaml 检查子开关（<c>JCC_PLUGIN_GIT_INSTALL_MANIFEST</c>，默认启用；挂在 PluginGitInstall 下，关闭时克隆后不检查 plugin.yaml）。</summary>
+    PluginGitInstallManifest,
 }

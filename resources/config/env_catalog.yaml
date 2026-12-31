@@ -827,6 +827,18 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "审查评测-基线 REVIEW.md 子开关（默认启用；挂在 JCC_EVAL_BUILDER 下，关闭时 /eval-builder 不把仓库根 REVIEW.md 注入提示词）。"
+  - name: JCC_PLUGIN_GIT_INSTALL
+    category: "工具与外围"
+    audience: user
+    description: "插件 git 安装总开关（默认关闭；开启后 /plugin install 支持 git 地址 / owner/repo 简写 / URL 克隆进 ~/.jcc/plugins，对齐 Claude Code 2.1.337）。"
+  - name: JCC_PLUGIN_GIT_INSTALL_CLONE
+    category: "工具与外围"
+    audience: user
+    description: "插件 git 安装-克隆子开关（默认启用；挂在 JCC_PLUGIN_GIT_INSTALL 下，关闭时 git 来源按本地路径处理）。"
+  - name: JCC_PLUGIN_GIT_INSTALL_MANIFEST
+    category: "工具与外围"
+    audience: user
+    description: "插件 git 安装-plugin.yaml 检查子开关（默认启用；挂在 JCC_PLUGIN_GIT_INSTALL 下，关闭时克隆后不检查 plugin.yaml）。"
   - name: JCC_TASKS_OVERVIEW_UNIFIED
     category: "工具与外围"
     audience: user

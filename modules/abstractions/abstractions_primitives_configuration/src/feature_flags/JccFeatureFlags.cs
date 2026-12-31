@@ -390,6 +390,15 @@ public static class JccFeatureFlags {
     /// <summary>审查评测-基线 REVIEW.md 子开关（挂在 EvalBuilder 下；关闭时不注入仓库根 REVIEW.md）。</summary>
     public static bool EvalBuilderBaselineEnabled => IsEnabled(JccFeatureFlag.EvalBuilderBaseline);
 
+    /// <summary>插件 git 安装总开关（默认关闭；开启后 /plugin install 支持 git 地址 / owner/repo 简写 / URL 克隆安装，对齐 Claude Code 2.1.337）。</summary>
+    public static bool PluginGitInstallEnabled => IsEnabled(JccFeatureFlag.PluginGitInstall);
+
+    /// <summary>插件 git 安装-克隆子开关（挂在 PluginGitInstall 下；关闭时 git 来源按本地路径处理）。</summary>
+    public static bool PluginGitInstallCloneEnabled => IsEnabled(JccFeatureFlag.PluginGitInstallClone);
+
+    /// <summary>插件 git 安装-plugin.yaml 检查子开关（挂在 PluginGitInstall 下；关闭时克隆后不检查 plugin.yaml）。</summary>
+    public static bool PluginGitInstallManifestEnabled => IsEnabled(JccFeatureFlag.PluginGitInstallManifest);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

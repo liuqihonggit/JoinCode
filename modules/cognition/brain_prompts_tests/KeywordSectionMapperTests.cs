@@ -83,6 +83,17 @@ public class KeywordSectionMapperTests {
     }
 
     [Fact]
+    public void GetSectionContent_AcquisitionLoop_ReturnsLoopHint() {
+        var content = KeywordSectionMapper.GetSectionContentForKeywordType(UserPromptKeywordType.AcquisitionLoop);
+
+        content.Should().NotBeNullOrEmpty();
+        content.Should().Contain("获取循环");
+        content.Should().Contain("获取感知尺寸");
+        content.Should().Contain("网格化测量");
+        content.Should().Contain("连续 3 轮无改善");
+    }
+
+    [Fact]
     public void GetSectionContent_IntentGoalWish_ReturnsDisciplineHint() {
         var content = KeywordSectionMapper.GetSectionContentForKeywordType(UserPromptKeywordType.IntentGoalWish);
 

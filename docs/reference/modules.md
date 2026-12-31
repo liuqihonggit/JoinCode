@@ -3,7 +3,7 @@
 > ⚠️ 本文件由 `non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 生成，**不要手改**；改数据源后运行 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 重新生成（CI 校验是否过期）。
 
 > 数据源：`modules/*/README.md` 标题（定位）+ 各 `*.csproj` 的 `<Description>` / `<OutputType>` / `<ProjectReference>`（依赖域）+ `resources/config/feature_flags/params-*.yaml`（参数目录）。
-> 共 **18 个域 / 235 个工程**；改 csproj/目录结构后重跑 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py`。
+> 共 **18 个域 / 236 个工程**；改 csproj/目录结构后重跑 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py`。
 > 找代码：先按域定位责任，再按工程表的 `<Description>` 下钻；域内完整项目清单见对应 `README.md`。
 
 ## 域总览
@@ -16,7 +16,7 @@
 | [`cognition`](#domain-cognition) | 认知核心(提示词+大脑+工具手) | 28（20 / 8） | — | `abstractions`、`generators`、`guard`、`mcp`、`services`、`storage`、`tools` | [params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（223 项） |
 | [`collections`](#domain-collections) | 纯数据结构功能域 | 2（1 / 1） | — | — | — |
 | [`composition`](#domain-composition) | 应用组合(组合+斜杠+管道) | 5（3 / 2） | — | `abstractions`、`cognition`、`generators`、`guard`、`llm`、`mcp`、`perception`、`persistence`、`plugins`、`services`、`storage` | [params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml)（38 项） |
-| [`generators`](#domain-generators) | 源码生成器集合 | 21（18 / 3） | — | `abstractions` | — |
+| [`generators`](#domain-generators) | 源码生成器集合 | 22（19 / 3） | — | `abstractions` | — |
 | [`guard`](#domain-guard) | 安全守卫 | 13（9 / 4） | — | `abstractions`、`collections`、`generators`、`plugins`、`tools` | [params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml)（71 项） |
 | [`llm`](#domain-llm) | LLM引擎+Agent+推理 | 25（21 / 4） | — | `abstractions`、`cognition`、`generators`、`mcp`、`plugins` | [params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml)（72 项） |
 | [`mcp`](#domain-mcp) | MCP协议+工具分发 | 7（5 / 2） | — | `abstractions`、`async_primitives`、`cognition`、`generators`、`guard`、`llm`、`persistence`、`plugins`、`storage`、`tools` | [params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml)（53 项） |
@@ -237,6 +237,7 @@
 | [`PartCatalog.Generator`](../../generators/part_catalog_generator/PartCatalog.Generator.csproj) | 源码生成器 | — |
 | [`PromptSection.Generator`](../../generators/prompt_section_generator/PromptSection.Generator.csproj) | 源码生成器 | — |
 | [`Scenario.Generator`](../../generators/scenario_generator/Scenario.Generator.csproj) | 源码生成器 | — |
+| [`StringId.Generator`](../../generators/string_id_generator/StringId.Generator.csproj) | 源码生成器 | — |
 | [`ToolPrompt.Generator`](../../generators/tool_prompt_generator/ToolPrompt.Generator.csproj) | 源码生成器 | — |
 
 <a id="domain-guard"></a>

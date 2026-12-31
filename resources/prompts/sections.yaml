@@ -16,6 +16,7 @@ sections:
   - governance_portability
   - binary_switch_acceptance
   - desktop_ui_workflow
+  - acquisition_loop
   - intent_goal_wish
   - hooks
   - coding_config

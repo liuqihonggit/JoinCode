@@ -73,8 +73,11 @@ public enum JccFeatureFlag {
     /// <summary>所有业务工具后台启动（<c>JCC_ALL_BACKGROUND</c>，未设置=启用；控制面工具仍保持前台）。</summary>
     AllBackground,
 
-    /// <summary>长任务每小时自检泵送（<c>JCC_LONG_TASK_PUMP</c>，未设置=启用）。</summary>
+    /// <summary>长任务每小时目标复核与停手闸泵送（<c>JCC_LONG_TASK_PUMP</c>，未设置=启用）。</summary>
     LongTaskPump,
+
+    /// <summary>长任务泵仅主代理（<c>JCC_LONG_TASK_PUMP_MAIN_ONLY</c>，未设置=启用；挂在 LongTaskPump 下，关闭时子代理也接收小时泵，ADR 0223）。</summary>
+    LongTaskPumpMainOnly,
 
     /// <summary>后台任务健康看门狗（<c>JCC_TOOL_WATCHDOG</c>，未设置=启用）。</summary>
     ToolWatchdog,

@@ -56,6 +56,16 @@ public sealed class GoalDrivenSectionTests {
     }
 
     [Fact]
+    public void GetContent_StopsOnGoalDriftOrUnauthorizedHarmfulActions() {
+        var content = GoalDrivenSection.GetContent();
+
+        content.Should().NotBeNull();
+        content.Should().Contain("偏离已确认目标");
+        content.Should().Contain("立即停手");
+        content.Should().Contain("攻击性/破坏性/高风险操作");
+    }
+
+    [Fact]
     public void GetContent_RoutesSingleAndSwarmGoals_AndExcludesPureQa() {
         var content = GoalDrivenSection.GetContent();
 

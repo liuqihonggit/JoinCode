@@ -61,7 +61,7 @@ public sealed partial class QueryEngine : ServiceEntity, IQueryEngine {
         // 启动诊断：生命周期状态机开关必须有据可查（AGENTS.md §3.2-10）。
         Diag.WriteLine($"[TOOL-STATE] lifecycleFsm={JccFeatureFlags.ToolLifecycleEnabled}");
         Diag.WriteLine($"[CTX-HANDOFF] enabled={JccContextHandoffMode.Enabled} shadow={JccContextHandoffMode.Shadow} history={JccContextHandoffMode.HistorySearch} triggerPercent={FeatureFlagCatalog.GetInt("ContextHandoff.TriggerPercent")}");
-        Diag.WriteLine($"[PERCEPTION] recommendations={JccFeatureFlags.PerceptionRecommendationsEnabled} ledger={JccFeatureFlags.PerceptionLedgerEnabled} experiments={JccFeatureFlags.PerceptionExperimentsEnabled}");
+        Diag.WriteLine($"[PERCEPTION] recommendations={JccFeatureFlags.PerceptionRecommendationsEnabled} ledger={JccFeatureFlags.PerceptionLedgerEnabled} experiments={JccFeatureFlags.PerceptionExperimentsEnabled} longTaskPump={JccFeatureFlags.LongTaskPumpEnabled} longTaskPumpMainOnly={JccFeatureFlags.LongTaskPumpMainOnlyEnabled}");
         // 执行位注册表以内嵌资源为唯一事实源：解析一次、全局复用（组级默认 + 工具级覆盖 + 工具→组索引）。
         _executionPolicy = new Lazy<ToolExecutionPolicy>(
             () => NodeManifestLoader.LoadExecutionPolicyWithToolIndexFromResources(),

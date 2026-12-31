@@ -163,12 +163,16 @@ internal static class DiPerceptionProvider {
     }
 }
 
-/// <summary>长任务漂移自检泵 provider。</summary>
+/// <summary>长任务目标复核泵 provider — 仅主代理接收；子代理任务由父代理约束（ADR 0223）。</summary>
 internal static class LongTaskPumpProvider {
-    /// <summary>按开关创建长任务自检源。</summary>
+    /// <summary>按开关创建长任务目标复核源。</summary>
     public static Task<IReadOnlyList<IPerceptionSource>> CreateAsync(PerceptionRuntimeRequest request, CancellationToken cancellationToken) {
         if (!JccFeatureFlags.LongTaskPumpEnabled)
             return Task.FromResult<IReadOnlyList<IPerceptionSource>>([]);
+        if (JccFeatureFlags.LongTaskPumpMainOnlyEnabled && SubAgentContext.Current?.IsSubAgent == true) {
+            Diag.WriteLine("[PERCEPTION] long-task-pump skipped: subagent");
+            return Task.FromResult<IReadOnlyList<IPerceptionSource>>([]);
+        }
         var startedAt = Stopwatch.GetTimestamp();
         IPerceptionSource source = new LongTaskPumpSource(
             () => Stopwatch.GetElapsedTime(startedAt),

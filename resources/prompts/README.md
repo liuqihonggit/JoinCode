@@ -5,12 +5,13 @@
 > 本文件由 `non_deliverables_tools/scripts/Sync-CatalogDocs.py` 生成，CI 会校验是否过期。
 
 <!-- BEGIN GENERATED: prompts -->
-共 95 个提示词。
+共 97 个提示词。
 
 | name | kind | category | params | triggers | 文件 |
 |---|---|---|---|---|---|
 | `clarify_intent` | dtot | plan | - | - | [dtot/clarify_intent.yml](dtot/clarify_intent.yml) |
 | `acceptance_first` | section | rules | - | - | [sections/rules/acceptance_first.yml](sections/rules/acceptance_first.yml) |
+| `acquisition_loop` | section | rules | - | 13 kw | [sections/rules/acquisition_loop.yml](sections/rules/acquisition_loop.yml) |
 | `actions` | section | workflow | - | - | [sections/workflow/actions.yml](sections/workflow/actions.yml) |
 | `additional_workdirs` | section | system | - | - | [sections/system/additional_workdirs.yml](sections/system/additional_workdirs.yml) |
 | `advisor_tool` | section | tools | - | - | [sections/tools/advisor_tool.yml](sections/tools/advisor_tool.yml) |
@@ -91,6 +92,7 @@
 | `continuation` | template | goal | objective, constraints, budget_lines, evaluator_reason, elapsed_seconds, tokens_used, token_budget, turns_completed, avg_seconds_per_turn, formatted_duration, goal_id, verification, round_number, stagnation_alert, swarm_id, batch, node_id, variant, scope_items, acceptance_items, out_of_scope, allowed_paths, forbidden_paths, project, docs, previous_attempt, verification_deliveries | - | [templates/goal/continuation.yml](templates/goal/continuation.yml) |
 | `dream_consolidation` | template | dream | memory_root, dir_exists_guidance, transcript_dir, entrypoint_name, max_entrypoint_lines, extra, meta_current_memory, meta_current_chars, meta_max_chars, session_count, session_excerpts | - | [templates/dream/dream_consolidation.yml](templates/dream/dream_consolidation.yml) |
 | `extract_memories` | template | memory | opener, auto_only_intro, combined_intro, types_section, what_not_to_save, combined_extra_rule, how_to_save, new_message_count, existing_memories, existing_manifest, file_read_tool, file_edit_tool, file_write_tool, grep_tool, glob_tool, bash_tool, agent_tool, frontmatter_example, meta_current_content, meta_current_chars, meta_max_chars, meta_write_tool, topic_new_message_count, topic_index_path, topic_dir, topic_index_content, topic_index_chars, topic_max_chars, topic_manifest, topic_write_tool, topic_archive_tool | - | [templates/memory/extract_memories.yml](templates/memory/extract_memories.yml) |
+| `long_task_pump` | template | perception | elapsed | - | [templates/perception/long_task_pump.yml](templates/perception/long_task_pump.yml) |
 | `magic_docs` | template | memory | doc_path, doc_contents, doc_title, file_edit_tool, custom_instructions_section, custom_instructions | - | [templates/memory/magic_docs.yml](templates/memory/magic_docs.yml) |
 | `mcp_analyze_bugs` | template | mcp | - | - | [mcp/mcp_analyze_bugs.yml](mcp/mcp_analyze_bugs.yml) |
 | `mcp_analyze_code` | template | mcp | analysis_type, analysis_prompt, code | - | [mcp/mcp_analyze_code.yml](mcp/mcp_analyze_code.yml) |

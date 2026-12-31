@@ -132,6 +132,38 @@ public class UserPromptKeywordAnalyzerTests {
     }
 
     [Fact]
+    public void AnalyzeInput_AcquisitionLoopKeyword_ReturnsAcquisitionLoop() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("记住获取循环，按测量结果修改");
+
+        result.Type.Should().Be(UserPromptKeywordType.AcquisitionLoop);
+        result.MatchedKeyword.Should().Be("获取循环");
+        result.HasPromptInjection.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AnalyzeInput_ReactKeyword_ReturnsAcquisitionLoop() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("像 ReAct 一样循环获取反馈");
+
+        result.Type.Should().Be(UserPromptKeywordType.AcquisitionLoop);
+        result.MatchedKeyword.Should().Be("ReAct");
+    }
+
+    [Fact]
+    public void AnalyzeInput_MultiViewModeling_ReturnsAcquisitionLoop() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("用多视图建模出图，比例要一致");
+
+        result.Type.Should().Be(UserPromptKeywordType.AcquisitionLoop);
+        result.MatchedKeyword.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public void AnalyzeInput_DesktopUiWorkflowHasPriorityOverAcquisitionLoop() {
+        var result = UserPromptKeywordAnalyzer.AnalyzeInput("调整桌面客户端界面布局并参考多视图建模");
+
+        result.Type.Should().Be(UserPromptKeywordType.DesktopUiWorkflow);
+    }
+
+    [Fact]
     public void AnalyzeInput_IntentGoal_ReturnsIntentGoalWish() {
         var result = UserPromptKeywordAnalyzer.AnalyzeInput("识别意图再定目标");
 

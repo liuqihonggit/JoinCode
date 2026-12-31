@@ -13,7 +13,7 @@ public sealed class LongTaskPumpSourceTests {
     }
 
     [Fact]
-    public async Task Collect_AfterInterval_EmitsHonestReportReminder() {
+    public async Task Collect_AfterInterval_EmitsGoalReviewStopSignal() {
         var elapsed = TimeSpan.FromMinutes(61);
         var source = new LongTaskPumpSource(() => elapsed, TimeSpan.FromHours(1));
 
@@ -21,9 +21,10 @@ public sealed class LongTaskPumpSourceTests {
 
         var evt = result.Events.Should().ContainSingle().Subject;
         evt.Marker.Should().Be(LongTaskPumpSource.Marker);
-        evt.Text.Should().Contain("诚实汇报");
-        evt.Text.Should().Contain("写进记忆");
-        evt.Text.Should().Contain("回溯一次历史");
+        evt.Text.Should().Contain("目标复核");
+        evt.Text.Should().Contain("立即停手");
+        evt.Text.Should().Contain("等待用户指示");
+        evt.Text.Should().Contain("1 小时 1 分钟");
     }
 
     [Fact]

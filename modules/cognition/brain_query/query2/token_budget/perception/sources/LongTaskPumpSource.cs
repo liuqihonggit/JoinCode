@@ -1,8 +1,9 @@
 namespace Core.Query.Perception;
 
 /// <summary>
-/// 长任务自检泵送源 — 每小时提醒模型诚实汇报进度、检查主任务偏差、把细节写入记忆并回溯一次历史。
-/// <para>用 <see cref="PerceptionEvent.Marker"/> 让压缩摘要保留条件；压缩掉标记后下一小时会重新泵入。</para>
+/// 长任务目标复核泵送源 — 每小时提醒模型对照最初目标；发现偏航、无进展或未授权高风险操作时立即停手汇报。
+/// <para>提示词正文来自 <c>resources/prompts/templates/perception/long_task_pump.yml</c>，本类只负责节奏与事件封装。
+/// 用 <see cref="PerceptionEvent.Marker"/> 让压缩摘要保留条件；压缩掉标记后下一小时会重新泵入。</para>
 /// </summary>
 public sealed class LongTaskPumpSource : IPerceptionSource {
     /// <summary>稳定标记 — 压缩摘要保留它就不重复泵送。</summary>
@@ -13,7 +14,7 @@ public sealed class LongTaskPumpSource : IPerceptionSource {
     private TimeSpan _nextPump;
 
     /// <summary>
-    /// 创建长任务自检源。
+    /// 创建长任务目标复核源。
     /// </summary>
     /// <param name="activeElapsed">当前会话活跃时长提供器。</param>
     /// <param name="interval">泵送间隔（默认由配置传入 1 小时）。</param>
@@ -43,9 +44,9 @@ public sealed class LongTaskPumpSource : IPerceptionSource {
         var buckets = elapsed.Ticks / _interval.Ticks;
         _nextPump = TimeSpan.FromTicks(_interval.Ticks * (buckets + 1));
 
-        var eventText =
-            $"长任务自检（已运行 {FormatElapsed(elapsed)}）：请先诚实汇报当前进度、是否偏离主任务、卡在哪里；" +
-            "把需要跨轮保留的细节写进记忆；必要时回溯一次历史，确认没有漏掉原目标。";
+        var eventText = PromptResourceLoader.Default.Render("long_task_pump", new Dictionary<string, string> {
+            ["elapsed"] = FormatElapsed(elapsed),
+        });
 
         return Task.FromResult(new PerceptionSourceResult {
             Events = [new PerceptionEvent {

@@ -2,7 +2,7 @@ name: performance_audit
 kind: section
 category: domain
 description: 性能审计规则（关键词触发）
-version: 1
+version: 2
 triggers:
   keywords:
     - "GC压力"
@@ -27,6 +27,8 @@ triggers:
 
 content: |-
   # 性能审计规则
+
+  衡量好坏可以按你的思想方向判断；但性能优化只能用证据说话：没有当前条件下的实测数据（基准/计时/采样）就不下结论、不报收益。
 
   以下是候选检查项，不是无条件适用的结论：先确认当前条件（语言/运行时/编译方式/硬件/数据规模）并实测；旧记忆中的性能结论可能漏掉更优方法，不照搬。
 

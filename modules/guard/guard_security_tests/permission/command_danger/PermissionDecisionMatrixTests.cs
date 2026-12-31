@@ -8,7 +8,8 @@ public class PermissionDecisionMatrixTests {
         using var stream = typeof(PermissionDecisionMatrix).Assembly.GetManifestResourceStream(PermissionDecisionMatrix.ResourceName)
             ?? throw new InvalidOperationException($"缺少内嵌资源 {PermissionDecisionMatrix.ResourceName}");
         using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
+        // 内嵌资源在 core.autocrlf=true 的工作区会变成 CRLF；先归一为 LF，避免按行变异受检出配置影响。
+        return reader.ReadToEnd().Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
     }
 
     private static PermissionCheckContext CreateContext(PermissionMode mode, string command) {

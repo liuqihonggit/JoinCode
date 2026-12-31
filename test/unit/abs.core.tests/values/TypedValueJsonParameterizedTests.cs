@@ -51,41 +51,41 @@ public sealed partial class TypedValueJsonContractTests {
 
     private static readonly Dictionary<ValueJsonKind, (string Json, Action<object?> Assert)> NullCases = new() {
         [ValueJsonKind.FilePath] = ("""{"path":null,"optionalPath":null}""", dto => {
-            var r = (FilePathRef)dto!; r.Path.IsEmpty.Should().BeTrue(); r.OptionalPath.Should().BeNull(); }),
+            var r = Assert.IsType<FilePathRef>(dto); r.Path.IsEmpty.Should().BeTrue(); r.OptionalPath.Should().BeNull(); }),
         [ValueJsonKind.DirectoryPath] = ("""{"path":null,"optionalPath":null}""", dto => {
-            var r = (DirectoryPathRef)dto!; r.Path.IsEmpty.Should().BeTrue(); r.OptionalPath.Should().BeNull(); }),
+            var r = Assert.IsType<DirectoryPathRef>(dto); r.Path.IsEmpty.Should().BeTrue(); r.OptionalPath.Should().BeNull(); }),
         [ValueJsonKind.Duration] = ("""{"timeout":null,"optionalTimeout":null}""", dto => {
-            var r = (DurationRef)dto!; r.Timeout.Should().Be(Duration.Zero); r.OptionalTimeout.Should().BeNull(); }),
+            var r = Assert.IsType<DurationRef>(dto); r.Timeout.Should().Be(Duration.Zero); r.OptionalTimeout.Should().BeNull(); }),
         [ValueJsonKind.Sha256Hex] = ("""{"hash":null,"optionalHash":null}""", dto => {
-            var r = (Sha256HexRef)dto!; r.Hash.IsEmpty.Should().BeTrue(); r.OptionalHash.Should().BeNull(); }),
+            var r = Assert.IsType<Sha256HexRef>(dto); r.Hash.IsEmpty.Should().BeTrue(); r.OptionalHash.Should().BeNull(); }),
         [ValueJsonKind.HttpUrl] = ("""{"url":null,"optionalUrl":null}""", dto => {
-            var r = (HttpUrlRef)dto!; r.Url.IsEmpty.Should().BeTrue(); r.OptionalUrl.Should().BeNull(); }),
+            var r = Assert.IsType<HttpUrlRef>(dto); r.Url.IsEmpty.Should().BeTrue(); r.OptionalUrl.Should().BeNull(); }),
         [ValueJsonKind.EndpointUrl] = ("""{"url":null,"optionalUrl":null}""", dto => {
-            var r = (EndpointUrlRef)dto!; r.Url.IsEmpty.Should().BeTrue(); r.OptionalUrl.Should().BeNull(); }),
+            var r = Assert.IsType<EndpointUrlRef>(dto); r.Url.IsEmpty.Should().BeTrue(); r.OptionalUrl.Should().BeNull(); }),
         [ValueJsonKind.CommandLine] = ("""{"command":null,"optionalCommand":null}""", dto => {
-            var r = (CommandLineRef)dto!; r.Command.IsEmpty.Should().BeTrue(); r.OptionalCommand.Should().BeNull(); }),
+            var r = Assert.IsType<CommandLineRef>(dto); r.Command.IsEmpty.Should().BeTrue(); r.OptionalCommand.Should().BeNull(); }),
         [ValueJsonKind.SemanticVersion] = ("""{"version":null,"optionalVersion":null}""", dto => {
-            var r = (SemanticVersionRef)dto!; r.Version.IsEmpty.Should().BeTrue(); r.OptionalVersion.Should().BeNull(); }),
+            var r = Assert.IsType<SemanticVersionRef>(dto); r.Version.IsEmpty.Should().BeTrue(); r.OptionalVersion.Should().BeNull(); }),
         [ValueJsonKind.ArgvHash] = ("""{"hash":null,"optionalHash":null}""", dto => {
-            var r = (ArgvHashRef)dto!; r.Hash.IsEmpty.Should().BeTrue(); r.OptionalHash.Should().BeNull(); }),
+            var r = Assert.IsType<ArgvHashRef>(dto); r.Hash.IsEmpty.Should().BeTrue(); r.OptionalHash.Should().BeNull(); }),
         [ValueJsonKind.ByteSize] = ("""{"size":null,"optionalSize":null}""", dto => {
-            var r = (ByteSizeRef)dto!; r.Size.IsZero.Should().BeTrue(); r.OptionalSize.Should().BeNull(); }),
+            var r = Assert.IsType<ByteSizeRef>(dto); r.Size.IsZero.Should().BeTrue(); r.OptionalSize.Should().BeNull(); }),
         [ValueJsonKind.PortNumber] = ("""{"port":null,"optionalPort":null}""", dto => {
-            var r = (PortNumberRef)dto!; r.Port.IsEmpty.Should().BeTrue(); r.OptionalPort.Should().BeNull(); }),
+            var r = Assert.IsType<PortNumberRef>(dto); r.Port.IsEmpty.Should().BeTrue(); r.OptionalPort.Should().BeNull(); }),
         [ValueJsonKind.LineNumber] = ("""{"number":null,"optionalNumber":null}""", dto => {
-            var r = (LineNumberRef)dto!; r.Number.IsEmpty.Should().BeTrue(); r.OptionalNumber.Should().BeNull(); }),
+            var r = Assert.IsType<LineNumberRef>(dto); r.Number.IsEmpty.Should().BeTrue(); r.OptionalNumber.Should().BeNull(); }),
         [ValueJsonKind.LineOffset] = ("""{"offset":null,"optionalOffset":null}""", dto => {
-            var r = (LineOffsetRef)dto!; r.Offset.IsEmpty.Should().BeTrue(); r.OptionalOffset.Should().BeNull(); }),
+            var r = Assert.IsType<LineOffsetRef>(dto); r.Offset.IsEmpty.Should().BeTrue(); r.OptionalOffset.Should().BeNull(); }),
         [ValueJsonKind.LineRange] = ("""{"range":null,"optionalRange":null}""", dto => {
-            var r = (LineRangeRef)dto!; r.Range.IsEmpty.Should().BeTrue(); r.OptionalRange.Should().BeNull(); }),
+            var r = Assert.IsType<LineRangeRef>(dto); r.Range.IsEmpty.Should().BeTrue(); r.OptionalRange.Should().BeNull(); }),
         [ValueJsonKind.GitBranchName] = ("""{"branch":null,"optionalBranch":null}""", dto => {
-            var r = (GitBranchNameRef)dto!; r.Branch.IsEmpty.Should().BeTrue(); r.OptionalBranch.Should().BeNull(); }),
+            var r = Assert.IsType<GitBranchNameRef>(dto); r.Branch.IsEmpty.Should().BeTrue(); r.OptionalBranch.Should().BeNull(); }),
         [ValueJsonKind.CommitSha] = ("""{"sha":null,"optionalSha":null}""", dto => {
-            var r = (CommitShaRef)dto!; r.Sha.IsEmpty.Should().BeTrue(); r.OptionalSha.Should().BeNull(); }),
+            var r = Assert.IsType<CommitShaRef>(dto); r.Sha.IsEmpty.Should().BeTrue(); r.OptionalSha.Should().BeNull(); }),
         [ValueJsonKind.MimeType] = ("""{"mime":null,"optionalMime":null}""", dto => {
-            var r = (MimeTypeRef)dto!; r.Mime.IsEmpty.Should().BeTrue(); r.OptionalMime.Should().BeNull(); }),
+            var r = Assert.IsType<MimeTypeRef>(dto); r.Mime.IsEmpty.Should().BeTrue(); r.OptionalMime.Should().BeNull(); }),
         [ValueJsonKind.FileExtension] = ("""{"extension":null,"optionalExtension":null}""", dto => {
-            var r = (FileExtensionRef)dto!; r.Extension.IsEmpty.Should().BeTrue(); r.OptionalExtension.Should().BeNull(); }),
+            var r = Assert.IsType<FileExtensionRef>(dto); r.Extension.IsEmpty.Should().BeTrue(); r.OptionalExtension.Should().BeNull(); }),
         [ValueJsonKind.ToolName] = ("""{"name":null,"optionalName":null}""", dto => {
             var r = Assert.IsType<ToolNameRef>(dto); r.Name.IsEmpty.Should().BeTrue(); r.OptionalName.Should().BeNull(); })
     };

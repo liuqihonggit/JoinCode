@@ -14,8 +14,8 @@
 
 | 项 | 内容 | 退出判据 | 状态 |
 |---|---|---|---|
-| 环境节日期行双标注 | `EnvironmentSection` 新增 `BuildDateLine`：UTC 日历口径下渲染 `当前日期(UTC): {date_utc} \| 本地日期({utc_offset}): {date_local}`，偏移由同一时钟 `GetLocalNow() - GetUtcNow()` 按分钟取整推出（不读 `TimeZoneInfo.Local`）；`environment.yml` 新增 `date_line_utc` 块与 `date_utc/date_local/utc_offset` 参数；关闭回退原 `当前日期: {本地日期}` | FakeClock 固定在 2027-01-01 00:51 +08:00 / 2026-12-31 16:51 UTC 时输出双标注；`JCC_UTC_DATE_LEDGER=0` 回退仅本地日期；`EnvironmentSectionTests` 6/6 通过 | 已完成 |
-| 每日日志锚定 UTC | `AssistantDailyLogService.AppendEntryAsync` 一次追加只取一次 `GetUtcNow()`，条目时间戳与分桶日期共用；`BuildDailyLogPromptAsync` 标题改为 `## 今日日志 ({date} UTC)`，关闭回退双读时钟与无 `UTC` 标记标题 | SteppingClock（每次读取推进 60ms，首读 2026-12-31 23:59:59.980Z）下条目落在 2026-12-31 文件而非次日；`AssistantDailyLogServiceTests` 8/8 通过 | 已完成 |
+| 环境节日期行双标注 | `EnvironmentSection` 新增 `BuildDateLine`：UTC 日历口径下渲染 `当前日期(UTC): {date_utc} \| 本地日期({utc_offset}): {date_local}`，偏移由同一时钟 `GetLocalNow() - GetUtcNow()` 按分钟取整推出（不读 `TimeZoneInfo.Local`）；`environment.yml` 新增 `date_line_utc` 块与 `date_utc/date_local/utc_offset` 参数；关闭回退原 `当前日期: {本地日期}` | FakeClock 固定在 2027-01-01 00:51 +08:00 / 2026-12-31 16:51 UTC 时输出双标注；`JCC_UTC_DATE_LEDGER=0` 回退仅本地日期；`EnvironmentSectionTests` 7/7（含 `JCC_UTC_DATE_LINE_DUAL=0` 回退）通过 | 已完成 |
+| 每日日志锚定 UTC | `AssistantDailyLogService.AppendEntryAsync` 一次追加只取一次 `GetUtcNow()`，条目时间戳与分桶日期共用；`BuildDailyLogPromptAsync` 标题改为 `## 今日日志 ({date} UTC)`，关闭回退双读时钟与无 `UTC` 标记标题 | SteppingClock（每次读取推进 60ms，首读 2026-12-31 23:59:59.980Z）下条目落在 2026-12-31 文件而非次日；`AssistantDailyLogServiceTests` 8/8 + `MemoryFreshnessCalendarDaysTests` 1/1（开关关/开对照）通过 | 已完成 |
 | 记忆时效天数按 UTC 日历日差 | `MemoryFreshnessNote.MemoryAgeDays` 新增 `(long mtimeMs, long nowMs)` 重载：开启时 `UTC日期(now) - UTC日期(mtime)` 向下取整，与“记录于 yyyy-MM-dd”标签同源；关闭回退经过 24 小时向下取整 | 2026-12-31 23:50Z 写、2027-01-01 00:10Z 读：开启 1 天、关闭 0 天；`MemoryFreshnessNoteTests` 18/18 通过 | 已完成 |
 | 开关族与诊断 | 新增总开关 `UtcDateLedger`（`JCC_UTC_DATE_LEDGER`）及三个子开关 `UtcDateLineDual` / `UtcDailyLogAnchor` / `UtcFreshnessCalendarDays`；`flags.yaml`、`JccFeatureFlag`、`JccFeatureFlags` 登记；`SessionInitStep` 打印 `[UTC-DATE-LEDGER] master=... dateLineDual=... dailyLogAnchor=... freshnessCalendarDays=...` | `Verify-FeatureFlagCatalog.py`（110 开关，多级 89）与 `Verify-EnvCatalog.py` 通过 | 已完成 |
 
@@ -23,8 +23,8 @@
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|
-| 环境节日期行双标注（`BuildDateLine` + `date_line_utc` 块） | `EnvironmentSection.GetContent`（系统提示词 `environment` 节） | 是 | 是（`utcprobe` 三态运行：关=`- 当前日期: 2027-01-01`，开=`- 当前日期(UTC): 2026-12-31 \| 本地日期(UTC+08:00): 2027-01-01`；`EnvironmentSectionTests` 6/6） |
-| 每日日志单时钟读取 + UTC 标题 | `AssistantDailyLogService.AppendEntryAsync` / `BuildDailyLogPromptAsync` | 是 | 是（`utcprobe`：关=`2026-12-31 entries=0 2027-01-01 entries=1`、`heading=## 今日日志 (2026-12-31)`；开=`2026-12-31 entries=1 2027-01-01 entries=0`、`heading=## 今日日志 (2026-12-31 UTC)`；`AssistantDailyLogServiceTests` 8/8） |
+| 环境节日期行双标注（`BuildDateLine` + `date_line_utc` 块） | `EnvironmentSection.GetContent`（系统提示词 `environment` 节） | 是 | 是（`utcprobe` 三态运行：关=`- 当前日期: 2027-01-01`，开=`- 当前日期(UTC): 2026-12-31 \| 本地日期(UTC+08:00): 2027-01-01`；`EnvironmentSectionTests` 7/7） |
+| 每日日志单时钟读取 + UTC 标题 | `AssistantDailyLogService.AppendEntryAsync` / `BuildDailyLogPromptAsync` | 是 | 是（`utcprobe`：关=`2026-12-31 entries=0 2027-01-01 entries=1`、`heading=## 今日日志 (2026-12-31)`；开=`2026-12-31 entries=1 2027-01-01 entries=0`、`heading=## 今日日志 (2026-12-31 UTC)`；`AssistantDailyLogServiceTests` 8/8 + `MemoryFreshnessCalendarDaysTests` 1/1） |
 | 记忆时效 UTC 日历日差 | `MemoryFreshnessNote.MemoryAgeDays`（每回合注入、文件读取工具、查询期召回共用） | 是 | 是（`utcprobe`：关=`ageDays=0`，开=`ageDays=1`；`MemoryFreshnessNoteTests` 18/18） |
 | 开关族与启动诊断 | `JccFeatureFlags` / `FeatureFlagCatalog` / `SessionInitStep` | 是 | 是（`utcprobe` 首行打印四开关状态；总开关关与子开关关两态输出一致，证明父子层级生效；`Verify-FeatureFlagCatalog.py` 通过） |
 
@@ -71,7 +71,7 @@ flags: master=True dateLineDual=True dailyLogAnchor=True freshnessCalendarDays=T
 > [dailylog] heading=## 今日日志 (2026-12-31 UTC)
 ```
 
-- 单测：`dotnet test modules/cognition/brain_prompts_tests/Brain.Prompts.Tests.csproj -c Release --filter "FullyQualifiedName~EnvironmentSectionTests"` → 通过 6，失败 0；`dotnet test modules/storage/vault_memdir_tests/Vault.Memdir.Tests.csproj -c Release --filter "FullyQualifiedName~AssistantDailyLogServiceTests"` → 通过 8，失败 0；`dotnet test test/unit/infra.tests/services/Infra.Services.Tests.csproj -c Release --filter "FullyQualifiedName~MemoryFreshnessNoteTests"` → 通过 18，失败 0。
+- 单测：`dotnet test modules/cognition/brain_prompts_tests/Brain.Prompts.Tests.csproj -c Release --filter "FullyQualifiedName~EnvironmentSectionTests"` → 通过 7，失败 0；`dotnet test modules/storage/vault_memdir_tests/Vault.Memdir.Tests.csproj -c Release --filter "FullyQualifiedName~AssistantDailyLogServiceTests|FullyQualifiedName~MemoryFreshnessCalendarDaysTests"` → 通过 9，失败 0；`dotnet test test/unit/infra.tests/services/Infra.Services.Tests.csproj -c Release --filter "FullyQualifiedName~MemoryFreshnessNoteTests"` → 通过 18，失败 0。
 - 门禁：`Verify-StyleGate.py` 0 违规；`Verify-PrimitiveCatalog.py` 21 类 12892 处对账通过（首次因属性名含 `Age` token 被记入“时间/时长”台账 +2，改名 `UtcFreshnessCalendarDays` 后通过）；`Verify-ConstClassification.py` 399 项在册；`Verify-FeatureFlagCatalog.py` 通过；`Verify-EnvCatalog.py` 195 项通过；`Verify-PromptYamlConsistency.py` 108 个 yml 通过；`Verify-DocMetadata.py` 通过（242 个 ADR，今日 2027-01-01）；`Verify-JccaRegulation.py` 通过；`Verify-AdrNumbering.py` 通过（263 个 ADR，历史重号 12 组）。
 
 ## 5. 未验证路径与说明

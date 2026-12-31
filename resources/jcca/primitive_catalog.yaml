@@ -1,6 +1,7 @@
 # TASK396 值对象登记表 — non-ID 强类型值对象的唯一登记处。
 # Verify-PrimitiveCatalog.py 对账：条目与 modules/abstractions/abstractions_primitives_shared/values/*.cs 一一对应、类型名唯一。
 # kind 取值: path / time / url / command / version / hash / secret / size / port / git / tool / line / mime / percent / token / config / env
+# status 省略表示正常；frozen-no-consumer 表示保留 API、冻结扩面，不再新增依赖或实现（P4.4）
 schema_version: 1
 values:
   - name: FilePath
@@ -24,6 +25,7 @@ values:
   - name: EndpointUrl
     kind: url
     file: modules/abstractions/abstractions_primitives_shared/values/EndpointUrl.cs
+    status: frozen-no-consumer
   - name: CommandLine
     kind: command
     file: modules/abstractions/abstractions_primitives_shared/values/CommandLine.cs
@@ -45,6 +47,7 @@ values:
   - name: LineRange
     kind: line
     file: modules/abstractions/abstractions_primitives_shared/values/LineRange.cs
+    status: frozen-no-consumer
   - name: GitBranchName
     kind: git
     file: modules/abstractions/abstractions_primitives_shared/values/GitBranchName.cs

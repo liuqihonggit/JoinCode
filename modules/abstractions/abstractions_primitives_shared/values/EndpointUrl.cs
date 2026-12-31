@@ -4,6 +4,7 @@ namespace JoinCode.Abstractions.Values;
 /// 端点地址 — 跨接口传递的强类型连接端点；构造时校验「绝对地址 + http/https/ws/wss + 非空主机」，不执行网络或 DNS 解析。
 /// <para>与 <see cref="HttpUrl"/> 分开：EndpointUrl 额外接受 ws/wss（MCP/Bridge 实时通道），HttpUrl 只接受 http/https。
 /// default(EndpointUrl) 为「未设置」空地址（<see cref="IsEmpty"/>）；JSON 线上格式为裸字符串（保留输入原文，仅去首尾空白）。</para>
+/// <para>当前无生产消费点：保留公共 API 与既有行为，冻结扩面，不新增生产依赖或实现；确需启用时先登记真实消费场景与验收。</para>
 /// </summary>
 [JsonConverter(typeof(EndpointUrlJsonConverter))]
 public readonly record struct EndpointUrl : IComparable<EndpointUrl> {

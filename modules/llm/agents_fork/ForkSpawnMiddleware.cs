@@ -141,9 +141,9 @@ public sealed partial class ForkSpawnMiddleware : ServiceEntity, IForkMiddleware
         }
         if (session is null) return;
         var parentCwd = _subAgentContextAccessor.Current?.WorktreePath ?? Environment.CurrentDirectory;
-        var notice = ForkMessageBuilder.BuildWorktreeNotice(parentCwd, session.WorktreePath);
+        var notice = ForkMessageBuilder.BuildWorktreeNotice(parentCwd, session.WorktreePath.Value);
         agent.AddContext(notice);
-        agentOptions.WorktreePath = session.WorktreePath;
+        agentOptions.WorktreePath = session.WorktreePath.Value;
         agentOptions.WorktreeBranch = session.BranchName;
     }
 

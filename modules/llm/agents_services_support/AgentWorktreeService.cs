@@ -131,16 +131,16 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
         span?.SetTag("worktree.force", force);
 
         try {
-            if (!force && await HasUncommittedChangesAsync(session.WorktreePath, cancellationToken).ConfigureAwait(false)) {
+            if (!force && await HasUncommittedChangesAsync(session.WorktreePath.Value, cancellationToken).ConfigureAwait(false)) {
                 return WorktreeCleanupResult.BlockedResult("worktree 中有未提交的更改");
             }
 
-            if (!force && await HasUnpushedCommitsAsync(session.WorktreePath, session.BaseCommitSha, cancellationToken).ConfigureAwait(false)) {
+            if (!force && await HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, cancellationToken).ConfigureAwait(false)) {
                 return WorktreeCleanupResult.BlockedResult("worktree 中有未推送的提交");
             }
 
             var removeResult = await ExecuteGitCommandAsync(
-                session.GitRootPath,
+                session.GitRootPath.Value,
                 $"worktree remove --force \"{session.WorktreePath}\"",
                 cancellationToken).ConfigureAwait(false);
 
@@ -149,7 +149,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
             }
 
             await ExecuteGitCommandAsync(
-                session.GitRootPath,
+                session.GitRootPath.Value,
                 $"branch -D {session.BranchName}",
                 cancellationToken).ConfigureAwait(false);
 
@@ -206,10 +206,10 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
 
         return new AgentWorktreeSession {
             AgentId = agentId,
-            OriginalCwd = cwd,
-            WorktreePath = worktreePath,
+            OriginalCwd = DirectoryPath.From(cwd),
+            WorktreePath = DirectoryPath.From(worktreePath),
             BranchName = AgentWorktreeSession.GenerateBranchName(agentId),
-            GitRootPath = workspaceRoot,
+            GitRootPath = DirectoryPath.From(workspaceRoot),
             CreatedAt = _fileOperationService.GetDirectoryLastWriteTimeUtc(worktreePath),
         };
     }
@@ -231,7 +231,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
         if (session == null) {
             return false;
         }
-        return _fileOperationService.DirectoryExists(session.WorktreePath);
+        return _fileOperationService.DirectoryExists(session.WorktreePath.Value);
     }
 
     /// <summary>
@@ -262,10 +262,10 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
             if (!known.Add(agentId)) continue;
             sessions.Add(new AgentWorktreeSession {
                 AgentId = agentId,
-                OriginalCwd = cwd,
-                WorktreePath = entry,
+                OriginalCwd = DirectoryPath.From(cwd),
+                WorktreePath = DirectoryPath.From(entry),
                 BranchName = AgentWorktreeSession.GenerateBranchName(agentId),
-                GitRootPath = workspaceRoot,
+                GitRootPath = DirectoryPath.From(workspaceRoot),
                 CreatedAt = _fileOperationService.GetDirectoryLastWriteTimeUtc(entry),
             });
         }
@@ -564,7 +564,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
 
     private async Task PersistActiveWorktreeSessionAsync(AgentWorktreeSession session) {
         try {
-            var gitRoot = session.GitRootPath;
+            var gitRoot = session.GitRootPath.Value;
             var localSettingsPath = _fileOperationService.CombinePath(gitRoot, AppDataConstants.Paths.LocalSettingsRelativePath);
 
             var readResult = await _fileOperationService.ReadFileAsync(localSettingsPath).ConfigureAwait(false);
@@ -574,8 +574,8 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
 
             root ??= new JsonObject();
             root["activeWorktreeSession"] = new JsonObject {
-                ["originalCwd"] = session.OriginalCwd,
-                ["worktreePath"] = session.WorktreePath,
+                ["originalCwd"] = session.OriginalCwd.Value,
+                ["worktreePath"] = session.WorktreePath.Value,
                 ["worktreeName"] = session.AgentId.Value,
                 ["worktreeBranch"] = session.BranchName,
                 ["originalBranch"] = session.OriginalBranch,

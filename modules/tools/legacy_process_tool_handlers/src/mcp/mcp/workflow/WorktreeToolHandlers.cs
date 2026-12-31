@@ -86,7 +86,7 @@ public class WorktreeToolHandlers {
         // 先检查是否有未提交更改
         var session = await _worktreeService.GetSessionAsync(AgentId.From(agent_id)).ConfigureAwait(false);
         if (session != null) {
-            var hasChanges = await _worktreeService.HasUncommittedChangesAsync(session.WorktreePath, cancellationToken).ConfigureAwait(false);
+            var hasChanges = await _worktreeService.HasUncommittedChangesAsync(session.WorktreePath.Value, cancellationToken).ConfigureAwait(false);
             if (hasChanges && force != true) {
                 return ToolResultBuilder.Error()
                     .WithText(L.T(StringKey.WorktreeUncommittedChangesWarning))
@@ -169,15 +169,15 @@ public class WorktreeToolHandlers {
         }
 
         // 检查状态
-        var hasChanges = await _worktreeService.HasUncommittedChangesAsync(session.WorktreePath, cancellationToken).ConfigureAwait(false);
-        var hasUnpushed = await _worktreeService.HasUnpushedCommitsAsync(session.WorktreePath, session.BaseCommitSha, cancellationToken).ConfigureAwait(false);
+        var hasChanges = await _worktreeService.HasUncommittedChangesAsync(session.WorktreePath.Value, cancellationToken).ConfigureAwait(false);
+        var hasUnpushed = await _worktreeService.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, cancellationToken).ConfigureAwait(false);
 
         var response = new System.Text.StringBuilder();
         response.AppendLine($"{ObjectSymbol.List.ToValue()} {L.T(StringKey.WorktreeStatusLabel, agent_id)}");
         response.AppendLine();
         response.AppendLine(L.T(StringKey.WorktreeLabelPath, session.WorktreePath));
         response.AppendLine(L.T(StringKey.WorktreeLabelBranch, session.BranchName));
-        response.AppendLine(L.T(StringKey.WorktreeLabelGitRoot, session.GitRootPath));
+        response.AppendLine(L.T(StringKey.WorktreeLabelGitRoot, session.GitRootPath.Value));
 
         if (!string.IsNullOrEmpty(session.BaseCommitSha)) {
             response.AppendLine(L.T(StringKey.WorktreeLabelBaseCommit, session.BaseCommitSha[..Math.Min(8, session.BaseCommitSha.Length)]));

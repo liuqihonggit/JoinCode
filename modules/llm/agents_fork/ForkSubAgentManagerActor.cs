@@ -505,7 +505,7 @@ public sealed partial class ForkSubAgentManagerActor : ActorBase<ForkSubAgentMan
 
             if (_deps.WorktreeManager != null && snapshot.AgentId is not null) {
                 var session = await _deps.WorktreeManager.GetWorktreeSessionAsync(snapshot.AgentId.Value).ConfigureAwait(false);
-                worktreePath = session?.WorktreePath;
+                worktreePath = session?.WorktreePath.Value;
             }
 
             ForkCompleted?.Invoke(this, new ForkCompletedEventArgs {

@@ -40,6 +40,11 @@ public sealed partial class TypedValueJsonContractTests {
         public CommandLine? OptionalCommand { get; init; }
     }
 
+    internal sealed record SemanticVersionRef {
+        public SemanticVersion Version { get; init; }
+        public SemanticVersion? OptionalVersion { get; init; }
+    }
+
     private const string AbcSha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
     // ---------- FilePath ----------
@@ -395,6 +400,78 @@ public sealed partial class TypedValueJsonContractTests {
         var badToken = () => JsonSerializer.Deserialize("""{"command":123}""", ValueTestJsonContext.Default.CommandLineRef);
         badToken.Should().Throw<JsonException>();
     }
+
+    // ---------- SemanticVersion ----------
+
+    [Fact]
+    public void SemanticVersion_Parse_NormalizesShortForms() {
+        SemanticVersion.Parse("1").Value.Should().Be("1.0.0");
+        SemanticVersion.Parse("1.2").Value.Should().Be("1.2.0");
+        SemanticVersion.Parse("1.2.3").Value.Should().Be("1.2.3");
+        var preRelease = SemanticVersion.Parse("1.2.3-beta.1");
+        preRelease.PreRelease.Should().Be("beta.1");
+        preRelease.Value.Should().Be("1.2.3-beta.1");
+        var metadata = SemanticVersion.Parse("1.2.3+build.5");
+        metadata.BuildMetadata.Should().Be("build.5");
+        metadata.Value.Should().Be("1.2.3+build.5");
+        SemanticVersion.Parse("1.2").Should().Be(SemanticVersion.Parse("1.2.0"));
+    }
+
+    [Fact]
+    public void SemanticVersion_Parse_RejectsInvalid_AndTryParseFalse() {
+        var blank = () => SemanticVersion.Parse("   ");
+        blank.Should().Throw<ArgumentException>();
+        var nullArg = () => SemanticVersion.Parse(null!);
+        nullArg.Should().Throw<ArgumentNullException>();
+        foreach (var bad in new[] { "abc", "1.2.3.4", "1.", "1.2.3-", "1.2.3+", "1.2.3-rc.1+build..5" }) {
+            var act = () => SemanticVersion.Parse(bad);
+            act.Should().Throw<ArgumentException>();
+        }
+        SemanticVersion.TryParse(null, out var empty).Should().BeFalse();
+        empty.Should().Be(SemanticVersion.Empty);
+        empty.IsEmpty.Should().BeTrue();
+        default(SemanticVersion).IsEmpty.Should().BeTrue();
+        SemanticVersion.TryParse("not-a-version", out var failed).Should().BeFalse();
+        failed.Should().Be(SemanticVersion.Empty);
+        SemanticVersion.TryParse("1.2.3", out var ok).Should().BeTrue();
+        ok.Should().Be(SemanticVersion.Parse("1.2.3"));
+        ok.IsEmpty.Should().BeFalse();
+    }
+
+    [Fact]
+    public void SemanticVersion_Comparison_FollowsSemVerRules() {
+        SemanticVersion.Parse("1.10").CompareTo(SemanticVersion.Parse("1.9")).Should().BePositive();
+        SemanticVersion.Parse("1.0.0-beta.1").CompareTo(SemanticVersion.Parse("1.0.0")).Should().BeNegative();
+        SemanticVersion.Parse("1.0.0-beta.1").CompareTo(SemanticVersion.Parse("1.0.0-beta.2")).Should().BeNegative();
+        SemanticVersion.Parse("1.0.0-beta.2").CompareTo(SemanticVersion.Parse("1.0.0-rc.1")).Should().BeNegative();
+        SemanticVersion.Parse("1.0.0-1").CompareTo(SemanticVersion.Parse("1.0.0-2")).Should().BeNegative();
+        SemanticVersion.Parse("1.0.0").CompareTo(SemanticVersion.Parse("1.0.0-rc.1")).Should().BePositive();
+        // 构建元数据不参与比较。
+        SemanticVersion.Parse("1.0.0+build.5").Should().Be(SemanticVersion.Parse("1.0.0"));
+        SemanticVersion.Parse("1.0.0+build.5").CompareTo(SemanticVersion.Parse("1.0.0")).Should().Be(0);
+    }
+
+    [Fact]
+    public void SemanticVersion_Serializes_AsBareString_And_RoundTrips() {
+        var version = SemanticVersion.Parse("1.2.3-beta.1");
+        var json = JsonSerializer.Serialize(new SemanticVersionRef { Version = version }, ValueTestJsonContext.Default.SemanticVersionRef);
+        json.Should().Be("""{"version":"1.2.3-beta.1","optionalVersion":null}""");
+        var dto = JsonSerializer.Deserialize("""{"version":"1.2","optionalVersion":"2.0.0"}""", ValueTestJsonContext.Default.SemanticVersionRef);
+        dto.Should().NotBeNull();
+        dto!.Version.Should().Be(SemanticVersion.Parse("1.2.0"));
+        dto.OptionalVersion.Should().Be(SemanticVersion.Parse("2.0.0"));
+        var nulled = JsonSerializer.Deserialize("""{"version":null,"optionalVersion":null}""", ValueTestJsonContext.Default.SemanticVersionRef);
+        nulled!.Version.IsEmpty.Should().BeTrue();
+        nulled.OptionalVersion.Should().BeNull();
+    }
+
+    [Fact]
+    public void SemanticVersion_InvalidJson_ThrowsJsonException() {
+        var badFormat = () => JsonSerializer.Deserialize("""{"version":"not-a-version"}""", ValueTestJsonContext.Default.SemanticVersionRef);
+        badFormat.Should().Throw<JsonException>();
+        var badToken = () => JsonSerializer.Deserialize("""{"version":123}""", ValueTestJsonContext.Default.SemanticVersionRef);
+        badToken.Should().Throw<JsonException>();
+    }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -405,4 +482,5 @@ public sealed partial class TypedValueJsonContractTests {
 [JsonSerializable(typeof(TypedValueJsonContractTests.HttpUrlRef))]
 [JsonSerializable(typeof(TypedValueJsonContractTests.EndpointUrlRef))]
 [JsonSerializable(typeof(TypedValueJsonContractTests.CommandLineRef))]
+[JsonSerializable(typeof(TypedValueJsonContractTests.SemanticVersionRef))]
 internal partial class ValueTestJsonContext : JsonSerializerContext;

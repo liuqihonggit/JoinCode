@@ -24,3 +24,6 @@ values:
   - name: CommandLine
     kind: command
     file: modules/abstractions/abstractions_primitives_shared/values/CommandLine.cs
+  - name: SemanticVersion
+    kind: version
+    file: modules/abstractions/abstractions_primitives_shared/values/SemanticVersion.cs

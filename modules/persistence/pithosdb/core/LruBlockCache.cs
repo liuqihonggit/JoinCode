@@ -53,13 +53,12 @@ public sealed class LruBlockCache : IBlockCache
     public void Put(string path, long offset, byte[] data)
     {
         var key = (path, offset);
-        if (_map.ContainsKey(key)) return;
-
         var entry = new Entry
         {
             Data = data,
             LastAccessTicks = Environment.TickCount64,
         };
+        // 单次 TryAdd 完成存在性检查与插入，避免 ContainsKey + TryAdd 双哈希探测
         if (!_map.TryAdd(key, entry)) return;
 
         Interlocked.Add(ref _usedBytes, data.Length);

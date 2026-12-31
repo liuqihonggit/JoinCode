@@ -190,27 +190,48 @@ internal sealed partial class GitHubRunLogFilterRunner {
         }
         timer?.RecordMiss();
 
-        // 2. 缓存未命中: 下载所有行到 List
-        var lines = new List<string>(256);
+        // 2. 缓存未命中: 边下载边编码进单块 UTF-8 缓冲(旧实现 List<string> + string.Join + GetBytes 共 3 份副本)
+        var buffer = new ArrayBufferWriter<byte>(64 * 1024);
+        var lineCount = 0;
         var tNet = Stopwatch.GetTimestamp();
         await foreach (var line in _apiClient.GetRunLogsAsync(owner, repo, long.Parse(runId), ct).ConfigureAwait(false)) {
-            lines.Add(line);
+            var dst = buffer.GetSpan(Encoding.UTF8.GetMaxByteCount(line.Length) + 1);
+            var offset = 0;
+            if (lineCount > 0) dst[offset++] = (byte)'\n';
+            offset += Encoding.UTF8.GetBytes(line, dst[offset..]);
+            buffer.Advance(offset);
+            lineCount++;
         }
         timer?.AddNetwork(Stopwatch.GetTimestamp() - tNet);
 
         // 3. 写入 LSM 缓存
-        if (_cache.IsAvailable && lines.Count > 0) {
-            var text = string.Join('\n', lines);
-            var bytes = Encoding.UTF8.GetBytes(text);
+        if (_cache.IsAvailable && lineCount > 0) {
             var tWrite = Stopwatch.GetTimestamp();
-            await _cache.WriteRunLogAsync(runId, bytes, ct).ConfigureAwait(false);
+            await _cache.WriteRunLogAsync(runId, buffer.WrittenSpan.ToArray(), ct).ConfigureAwait(false);
             timer?.AddLsmWrite(Stopwatch.GetTimestamp() - tWrite);
         }
 
-        // 4. 逐行 yield
-        foreach (var line in lines) {
+        // 4. 逐行 yield — 按 \n 边界从缓冲重新切分(与原 List 逐行序列一致)
+        foreach (var line in ParseAllLines(buffer.WrittenMemory, lineCount)) {
             yield return line;
         }
+    }
+
+    /// <summary>按 \n 边界从缓冲切出 lineCount 行(保留空行) — 与写入缓存的 join('\n') 布局一一对应</summary>
+    private static IEnumerable<string> ParseAllLines(ReadOnlyMemory<byte> memory, int lineCount) {
+        if (lineCount <= 0) yield break;
+        var start = 0;
+        for (var remaining = 1; remaining < lineCount; remaining++) {
+            var rest = memory[start..];
+            var idx = rest.Span.IndexOf((byte)'\n');
+            if (idx < 0) {
+                yield return Encoding.UTF8.GetString(rest.Span);
+                yield break;
+            }
+            yield return Encoding.UTF8.GetString(rest.Span[..idx]);
+            start += idx + 1;
+        }
+        yield return Encoding.UTF8.GetString(memory[start..].Span);
     }
 
     /// <summary>解析缓存字节为逐行字符串(跳过空行) — 调用方传入已去掉头部偏移的日志正文</summary>

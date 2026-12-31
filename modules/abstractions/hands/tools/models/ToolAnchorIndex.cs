@@ -31,8 +31,10 @@ public sealed record ToolAnchorMatch {
 public sealed class ToolAnchorIndex {
     private readonly List<ToolAnchorEntry> _entries = [];
     private Dictionary<string, int> _vocabulary = new(StringComparer.OrdinalIgnoreCase);
-    private FrozenDictionary<string, float[]> _anchorVectors = FrozenDictionary<string, float[]>.Empty;
+    private SealedEntry[] _sealedEntries = [];
     private bool _sealed;
+
+    private readonly record struct SealedEntry(ToolAnchorEntry Entry, float[] Vector, float Norm);
 
     /// <summary>获取已注册的锚点条目数。</summary>
     public int Count => _entries.Count;
@@ -53,8 +55,11 @@ public sealed class ToolAnchorIndex {
         if (_sealed) return;
 
         var vocabSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in _entries) {
-            foreach (var token in Tokenize(entry.AnchorText)) {
+        var anchorTexts = new string[_entries.Count];
+        for (var i = 0; i < _entries.Count; i++) {
+            var text = _entries[i].AnchorText;
+            anchorTexts[i] = text;
+            foreach (var token in Tokenize(text)) {
                 vocabSet.Add(token);
             }
         }
@@ -65,11 +70,12 @@ public sealed class ToolAnchorIndex {
             _vocabulary[word] = idx++;
         }
 
-        var vectorDict = new Dictionary<string, float[]>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in _entries) {
-            vectorDict[entry.ToolName] = Vectorize(entry.AnchorText);
+        var sealedEntries = new SealedEntry[_entries.Count];
+        for (var i = 0; i < _entries.Count; i++) {
+            var vector = Vectorize(anchorTexts[i]);
+            sealedEntries[i] = new SealedEntry(_entries[i], vector, L2Norm(vector));
         }
-        _anchorVectors = vectorDict.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+        _sealedEntries = sealedEntries;
         _sealed = true;
     }
 
@@ -87,28 +93,40 @@ public sealed class ToolAnchorIndex {
         var queryNorm = L2Norm(queryVec);
         if (queryNorm < 1e-6f) return [];
 
-        var results = new List<ToolAnchorMatch>(_entries.Count);
-        foreach (var entry in _entries) {
-            if (!_anchorVectors.TryGetValue(entry.ToolName, out var anchorVec)) continue;
-
-            var score = CosineSimilarity(queryVec, anchorVec);
+        var sealedEntries = _sealedEntries;
+        var candidates = new List<(int Index, float Rank)>(sealedEntries.Length);
+        for (var i = 0; i < sealedEntries.Length; i++) {
+            var candidate = sealedEntries[i];
+            var denom = queryNorm * candidate.Norm;
+            var score = denom < 1e-6f ? 0f : Dot(queryVec, candidate.Vector) / denom;
             if (score < threshold) continue;
+            candidates.Add((i, score));
+        }
 
-            var hitAnchors = entry.Anchors
-                .Where(a => query.Contains(a, StringComparison.OrdinalIgnoreCase))
-                .ToArray();
+        if (candidates.Count == 0) return [];
 
+        // 稳定降序（同分按条目注册顺序），等价原 OrderByDescending(...).Take(topK)
+        candidates.Sort((a, b) => {
+            var cmp = b.Rank.CompareTo(a.Rank);
+            return cmp != 0 ? cmp : a.Index.CompareTo(b.Index);
+        });
+        var take = Math.Min(Math.Max(topK, 0), candidates.Count);
+        var results = new List<ToolAnchorMatch>(take);
+        for (var i = 0; i < take; i++) {
+            var (index, score) = candidates[i];
+            var entry = sealedEntries[index].Entry;
+            var hitAnchors = new List<string>(entry.Anchors.Length);
+            foreach (var anchor in entry.Anchors) {
+                if (query.Contains(anchor, StringComparison.OrdinalIgnoreCase))
+                    hitAnchors.Add(anchor);
+            }
             results.Add(new ToolAnchorMatch {
                 ToolName = entry.ToolName,
                 Score = score,
-                HitAnchors = hitAnchors
+                HitAnchors = hitAnchors.ToArray()
             });
         }
-
-        return results
-            .OrderByDescending(r => r.Score)
-            .Take(topK)
-            .ToList();
+        return results;
     }
 
     /// <summary>获取所有已注册的锚点条目。</summary>
@@ -131,16 +149,22 @@ public sealed class ToolAnchorIndex {
         return vec;
     }
 
-    private static float CosineSimilarity(float[] a, float[] b) {
-        if (a.Length != b.Length || a.Length == 0) return 0f;
-        float dot = 0, normA = 0, normB = 0;
-        for (var i = 0; i < a.Length; i++) {
-            dot += a[i] * b[i];
-            normA += a[i] * a[i];
-            normB += b[i] * b[i];
+    /// <summary>SIMD 点积 — 硬件加速时按 Vector&lt;float&gt; 宽度累加，尾部标量补齐</summary>
+    private static float Dot(float[] a, float[] b) {
+        var length = a.Length;
+        if (length != b.Length || length == 0) return 0f;
+        var sum = 0f;
+        var i = 0;
+        var width = System.Numerics.Vector<float>.Count;
+        if (System.Numerics.Vector.IsHardwareAccelerated && length >= width) {
+            var acc = System.Numerics.Vector<float>.Zero;
+            var limit = length - width;
+            for (; i <= limit; i += width)
+                acc += new System.Numerics.Vector<float>(a, i) * new System.Numerics.Vector<float>(b, i);
+            sum = System.Numerics.Vector.Dot(acc, System.Numerics.Vector<float>.One);
         }
-        var denom = MathF.Sqrt(normA) * MathF.Sqrt(normB);
-        return denom < 1e-6f ? 0f : dot / denom;
+        for (; i < length; i++) sum += a[i] * b[i];
+        return sum;
     }
 
     private static float L2Norm(float[] a) {

@@ -33,6 +33,22 @@ public static class LineNumberFormatter {
     }
 
     /// <summary>
+    /// 格式化单行带行号前缀（内容为 span 切片）— 直接拼最终串,避免调用方先去时间戳产生中间子串
+    /// </summary>
+    /// <param name="lineNumber">1-based 行号。</param>
+    /// <param name="content">行内容切片(已去时间戳等噪音)。</param>
+    /// <param name="compact">true=紧凑 tab 格式，false=箭头 → 格式。</param>
+    /// <returns>带行号前缀的行。</returns>
+    public static string Format(int lineNumber, ReadOnlySpan<char> content, bool compact) {
+        var numStr = lineNumber.ToString();
+        if (!compact && numStr.Length < 6)
+            numStr = numStr.PadLeft(6);
+        Span<char> sep = stackalloc char[1];
+        sep[0] = compact ? '\t' : Arrow;
+        return string.Concat(numStr.AsSpan(), sep, content);
+    }
+
+    /// <summary>
     /// 格式化多行带行号前缀。
     /// 紧凑模式: 每行 "行号\t内容"。箭头模式: 每行 "行号→内容"(右对齐到 max(最大行号位数, 6))。
     /// 对齐 TS: addLineNumbers 多行逻辑 — FileRead 场景(知道总行数)用动态 padWidth。

@@ -116,18 +116,24 @@ public sealed partial class PhysicalFileSystem : ServiceEntity, IFileSystem {
 
     /// <inheritdoc />
     public async Task<byte[]> ReadAllBytesAsync(string path, CancellationToken cancellationToken = default) {
+        // Pre-size from the file length and read once: avoids MemoryStream growth plus
+        // the final ToArray double copy (and the extra 2x managed buffer for large files).
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        await using var ms = new MemoryStream();
-        await stream.CopyToAsync(ms, cancellationToken).ConfigureAwait(false);
-        return ms.ToArray();
+        var length = checked((int)stream.Length);
+        if (length == 0) return Array.Empty<byte>();
+        var bytes = new byte[length];
+        await stream.ReadExactlyAsync(bytes.AsMemory(), cancellationToken).ConfigureAwait(false);
+        return bytes;
     }
 
     /// <inheritdoc />
-    public async ValueTask<byte[]> ReadAllBytes(string path) {
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        await using var ms = new MemoryStream();
-        await stream.CopyToAsync(ms, CancellationToken.None).ConfigureAwait(false);
-        return ms.ToArray();
+    public ValueTask<byte[]> ReadAllBytes(string path) {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        var length = checked((int)stream.Length);
+        if (length == 0) return new ValueTask<byte[]>(Array.Empty<byte>());
+        var bytes = new byte[length];
+        stream.ReadExactly(bytes);
+        return new ValueTask<byte[]>(bytes);
     }
 
     // === File 原子编辑 ===

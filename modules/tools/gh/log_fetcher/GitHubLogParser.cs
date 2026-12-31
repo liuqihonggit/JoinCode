@@ -53,14 +53,14 @@ internal sealed class GitHubLogParser {
         }
 
         if (_currentStepName is not null) {
-            GitHubRunStepExtractor.Accumulate(line, lineNumber, _currentStepName, summary, sectionContents);
+            GitHubRunStepExtractor.Accumulate(content, lineNumber, _currentStepName, summary, sectionContents);
             return;
         }
 
         // 回退: [entry.Name] 前缀 或 TSV 格式
         var stepName = TryExtractStepName(line.AsSpan());
         if (stepName is not null)
-            GitHubRunStepExtractor.Accumulate(line, lineNumber, stepName, summary, sectionContents);
+            GitHubRunStepExtractor.Accumulate(content, lineNumber, stepName, summary, sectionContents);
     }
 
     /// <summary>

@@ -65,30 +65,35 @@ internal static class GitHubRunStepExtractor {
     /// 累积一行日志到 summary 和 sectionContents — 用指定 stepName
     /// </summary>
     public static void Accumulate(string line, int lineNumber, string stepName, RunLogSummary summary, Dictionary<string, Dictionary<string, List<string>>> sectionContents) {
-        var sectionType = RunLogCache.ParseSectionType(line);
+        string? ansiBuffer = null;
+        Accumulate(GitHubRunLogText.StripLogTimestamp(line.AsSpan(), ref ansiBuffer), lineNumber, stepName, summary, sectionContents);
+    }
 
-        summary.StepLineCounts[stepName] = summary.StepLineCounts.GetValueOrDefault(stepName) + 1;
+    /// <summary>
+    /// 累积一行日志到 summary 和 sectionContents — 输入为已去时间戳前缀的切片(未去 ANSI)
+    /// </summary>
+    public static void Accumulate(ReadOnlySpan<char> content, int lineNumber, string stepName, RunLogSummary summary, Dictionary<string, Dictionary<string, List<string>>> sectionContents) {
+        var sectionType = CiLogAnalyzer.ParseSectionType(content);
+
+        ref var stepLineCount = ref CollectionsMarshal.GetValueRefOrAddDefault(summary.StepLineCounts, stepName, out _);
+        stepLineCount++;
 
         // 记录步骤行号范围(结构化定位: 正则可按步骤范围缩小搜索)
-        if (summary.StepLineRanges.TryGetValue(stepName, out var range))
-            summary.StepLineRanges[stepName] = (range.Start, lineNumber);
-        else
-            summary.StepLineRanges[stepName] = (lineNumber, lineNumber);
+        ref var lineRange = ref CollectionsMarshal.GetValueRefOrAddDefault(summary.StepLineRanges, stepName, out var hasRange);
+        lineRange = hasRange ? (lineRange.Start, lineNumber) : (lineNumber, lineNumber);
 
-        if (!summary.SectionCounts.TryGetValue(stepName, out var secCounts)) {
+        ref var secCounts = ref CollectionsMarshal.GetValueRefOrAddDefault(summary.SectionCounts, stepName, out var hasSecCounts);
+        if (!hasSecCounts || secCounts is null)
             secCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            summary.SectionCounts[stepName] = secCounts;
-        }
-        secCounts[sectionType] = secCounts.GetValueOrDefault(sectionType) + 1;
+        ref var secCount = ref CollectionsMarshal.GetValueRefOrAddDefault(secCounts, sectionType, out _);
+        secCount++;
 
-        if (!sectionContents.TryGetValue(stepName, out var stepSecs)) {
+        ref var stepSecs = ref CollectionsMarshal.GetValueRefOrAddDefault(sectionContents, stepName, out var hasStepSecs);
+        if (!hasStepSecs || stepSecs is null)
             stepSecs = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-            sectionContents[stepName] = stepSecs;
-        }
-        if (!stepSecs.TryGetValue(sectionType, out var secLines)) {
+        ref var secLines = ref CollectionsMarshal.GetValueRefOrAddDefault(stepSecs, sectionType, out var hasSecLines);
+        if (!hasSecLines || secLines is null)
             secLines = new List<string>();
-            stepSecs[sectionType] = secLines;
-        }
-        secLines.Add(GitHubRunLogText.StripLogTimestamp(line));
+        secLines.Add(GitHubRunLogText.StripAnsiEscapes(content));
     }
 }

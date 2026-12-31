@@ -253,35 +253,51 @@ internal static class RgEngine {
             if (q.Output.MaxFilesize is long maxSize && fileInfo.Length > maxSize)
                 return null;
 
-            byte[] bytes;
             if (fileInfo.Length >= MmapThresholdBytes) {
+                // 大文件：直接解码 mmap 只读 span，不再 ToArray 整份拷贝。
                 using var reader = MappedFileReader.Open(path);
-                bytes = reader.ToArray();
-            } else {
-                bytes = File.ReadAllBytes(path);
+                return SearchBytes(path, reader.AsSpan(), regex, q, ct);
             }
 
-            var bomLen = RgCore.DetectBom(bytes);
-            var dataLen = bytes.Length - bomLen;
-            if (dataLen <= 0)
-                return null;
-
-            var dataSpan = bytes.AsSpan(bomLen);
-            if (RgCore.ContainsNullByte(dataSpan))
-                return null;
-
-            // 统一用 UTF-8 解码 — ASCII 是 UTF-8 子集，无需单独走 MemoryMarshal.Cast<byte,char> 快路径
-            // （Cast 把 2 字节当 1 char，会损坏 ASCII 内容）
-            var content = Encoding.UTF8.GetString(bytes, bomLen, dataLen);
-            if (content.Length == 0)
-                return null;
-            return SearchContent(path, content.AsSpan(), regex, q, ct);
+            // 小文件：从共享池租缓冲读入，避免每个文件一份 byte[] 垃圾（解码后即归还）。
+            var length = (int)fileInfo.Length;
+            var rented = System.Buffers.ArrayPool<byte>.Shared.Rent(length);
+            try {
+                using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                var read = 0;
+                while (read < length) {
+                    var n = fs.Read(rented, read, length - read);
+                    if (n == 0) break;
+                    read += n;
+                }
+                return read == 0 ? null : SearchBytes(path, rented.AsSpan(0, read), regex, q, ct);
+            } finally {
+                System.Buffers.ArrayPool<byte>.Shared.Return(rented);
+            }
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
             System.Diagnostics.Debug.WriteLine($"[RgEngine.SearchFile] 读取/解码失败: {path} - {ex.Message}");
             return null;
         }
+    }
+
+    private static RgFileResult? SearchBytes(string path, ReadOnlySpan<byte> bytes, Regex regex, RgQuery q, CancellationToken ct) {
+        var bomLen = RgCore.DetectBom(bytes);
+        var dataLen = bytes.Length - bomLen;
+        if (dataLen <= 0)
+            return null;
+
+        var dataSpan = bytes[bomLen..];
+        if (RgCore.ContainsNullByte(dataSpan))
+            return null;
+
+        // 统一用 UTF-8 解码 — ASCII 是 UTF-8 子集，无需单独走 MemoryMarshal.Cast<byte,char> 快路径
+        // （Cast 把 2 字节当 1 char，会损坏 ASCII 内容）
+        var content = Encoding.UTF8.GetString(dataSpan);
+        if (content.Length == 0)
+            return null;
+        return SearchContent(path, content.AsSpan(), regex, q, ct);
     }
 
     private static RgFileResult? SearchContent(string path, ReadOnlySpan<char> contentSpan, Regex regex, RgQuery q, CancellationToken ct) {

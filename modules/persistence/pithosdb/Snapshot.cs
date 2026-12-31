@@ -44,13 +44,16 @@ public sealed class Snapshot : IDisposable
             return DecodeAndFilter(key, raw, out value);
         }
 
-        foreach (var level in _levelPaths)
-        foreach (var path in Enumerable.Reverse(level))
+        for (int li = 0; li < _levelPaths.Count; li++)
         {
-            if (_readers.TryGetValue(path, out var reader) && reader.TryGet(key, out raw))
+            var level = _levelPaths[li];
+            for (int i = level.Count - 1; i >= 0; i--)
             {
-                if (raw is null) { value = null; return false; } // tombstone
-                return DecodeAndFilter(key, raw, out value);
+                if (_readers.TryGetValue(level[i], out var reader) && reader.TryGet(key, out raw))
+                {
+                    if (raw is null) { value = null; return false; } // tombstone
+                    return DecodeAndFilter(key, raw, out value);
+                }
             }
         }
 
@@ -93,13 +96,15 @@ public sealed class Snapshot : IDisposable
     {
         var comparer = ByteArrayComparer.Instance;
 
-        var sources = new List<IEnumerable<KeyValuePair<byte[], byte[]?>>> { _mem };
-        foreach (var level in _levelPaths)
-            foreach (var path in Enumerable.Reverse(level))
-                if (_readers.TryGetValue(path, out var reader))
-                    sources.Add(reader.ReadAllEntries());
-
-        var enumerators = sources.Select(s => s.GetEnumerator()).ToList();
+        var enumerators = new List<IEnumerator<KeyValuePair<byte[], byte[]?>>>();
+        enumerators.Add(((IEnumerable<KeyValuePair<byte[], byte[]?>>)_mem).GetEnumerator());
+        for (int li = 0; li < _levelPaths.Count; li++)
+        {
+            var level = _levelPaths[li];
+            for (int i = level.Count - 1; i >= 0; i--)
+                if (_readers.TryGetValue(level[i], out var reader))
+                    enumerators.Add(reader.ReadAllEntries().GetEnumerator());
+        }
         var pq = CreateScanQueue(enumerators);
 
         var results = new List<(byte[] key, byte[] value)>();

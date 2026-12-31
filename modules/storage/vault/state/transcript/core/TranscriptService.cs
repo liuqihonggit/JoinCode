@@ -612,10 +612,18 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
 
     /// <summary>读旧 JSONL 行文件(逐行解析,坏行跳过)。</summary>
     private async Task<List<TranscriptEntry>> ReadLegacyJsonlEntriesAsync(string filePath, CancellationToken cancellationToken) {
-        var lines = await _fs.ReadAllLinesAsync(filePath, cancellationToken).ConfigureAwait(false);
-        var entries = new List<TranscriptEntry>(lines.Length);
-        foreach (var line in lines) {
-            if (string.IsNullOrWhiteSpace(line)) continue;
+        var json = await _fs.ReadAllTextAsync(filePath, cancellationToken).ConfigureAwait(false);
+        if (json.Length == 0) return [];
+
+        var span = json.AsSpan();
+        var entries = new List<TranscriptEntry>(span.Count('\n') + 1);
+        var start = 0;
+        while (start < span.Length) {
+            var nl = span[start..].IndexOf('\n');
+            var line = nl < 0 ? span[start..] : span.Slice(start, nl);
+            start = nl < 0 ? span.Length : start + nl + 1;
+            if (line.Length > 0 && line[^1] == '\r') line = line[..^1];
+            if (line.IsWhiteSpace()) continue;
             try {
                 var entry = RelaxedJsonSerializer.Deserialize(line, TranscriptJsonContext.Default.TranscriptEntry);
                 if (entry is not null) entries.Add(entry);
@@ -638,7 +646,7 @@ public sealed partial class TranscriptService : ServiceEntity, ITranscriptServic
             DirectoryHelper.EnsureDirectoryExists(_fs, newDir);
         }
 
-        var builder = new StringBuilder();
+        var builder = new StringBuilder(entries.Count * 256);
         foreach (var entry in entries) {
             builder.Append(RelaxedJsonSerializer.Serialize(entry, TranscriptJsonlContext.Default)).Append('\n');
         }

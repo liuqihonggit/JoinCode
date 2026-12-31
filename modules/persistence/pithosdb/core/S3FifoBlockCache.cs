@@ -43,6 +43,9 @@ public sealed class S3FifoBlockCache : IBlockCache
     // it straight into the frequent set (freq = 1).
     private readonly int _ghostMax;
     private readonly ConcurrentDictionary<(string, long), long> _ghost = new();
+    // 跟踪幽灵集大小: ConcurrentDictionary.Count 会取全表锁(实测约 10us/次),
+    // 逐出路径高频调用不可接受, 改由 Add/Remove 成功与否维护计数
+    private int _ghostCount;
 
     /// <summary>
     /// Creates a block cache that keeps at most <paramref name="maxBytes"/> of block data.
@@ -71,14 +74,16 @@ public sealed class S3FifoBlockCache : IBlockCache
     public void Put(string path, long offset, byte[] data)
     {
         var key = (path, offset);
-        if (_map.ContainsKey(key)) return;
-
+        // 幽灵集为空时跳过一次哈希探测(未命中缓存的主路径多数情况命中此分支)
+        var fromGhost = Volatile.Read(ref _ghostCount) > 0 && _ghost.TryRemove(key, out _);
+        if (fromGhost) Interlocked.Decrement(ref _ghostCount);
         var entry = new Entry
         {
             Data = data,
             InsertedTicks = Environment.TickCount64,
-            Freq = _ghost.TryRemove(key, out _) ? 1 : 0,
+            Freq = fromGhost ? 1 : 0,
         };
+        // 单次 TryAdd 完成存在性检查与插入，避免 ContainsKey + TryAdd 双哈希探测
         if (!_map.TryAdd(key, entry)) return;
 
         Interlocked.Add(ref _usedBytes, data.Length);
@@ -140,14 +145,19 @@ public sealed class S3FifoBlockCache : IBlockCache
 
     private void AddToGhost((string, long) key)
     {
-        _ghost[key] = Environment.TickCount64;
-        if (_ghost.Count <= _ghostMax) return;
+        var now = Environment.TickCount64;
+        if (_ghost.TryAdd(key, now))
+            Interlocked.Increment(ref _ghostCount);
+        else
+            _ghost[key] = now;
+        if (Volatile.Read(ref _ghostCount) <= _ghostMax) return;
 
-        // Bound the ghost set: drop the oldest sampled entries.
-        for (var i = 0; i < MaxGhostTrimPerPut && _ghost.Count > _ghostMax; i++)
+        // Bound the ghost set: drop the oldest of a small sample instead of scanning the whole set.
+        for (var i = 0; i < MaxGhostTrimPerPut && Volatile.Read(ref _ghostCount) > _ghostMax; i++)
         {
             (string, long) oldestKey = default;
             long oldestTick = long.MaxValue;
+            var sampled = 0;
             foreach (var pair in _ghost)
             {
                 if (pair.Value < oldestTick)
@@ -155,9 +165,11 @@ public sealed class S3FifoBlockCache : IBlockCache
                     oldestTick = pair.Value;
                     oldestKey = pair.Key;
                 }
+                if (++sampled >= EvictionSampleSize) break;
             }
             if (oldestTick == long.MaxValue) return;
-            _ghost.TryRemove(oldestKey, out _);
+            if (_ghost.TryRemove(oldestKey, out _))
+                Interlocked.Decrement(ref _ghostCount);
         }
     }
 }

@@ -146,17 +146,28 @@ internal sealed class TranscriptFileWriter : IAsyncDisposable {
         var result = new List<TranscriptEntry>();
         if (json.Length == 0) return result;
 
-        foreach (var line in json.Split('\n')) {
-            if (string.IsNullOrWhiteSpace(line)) continue;
-            try {
-                var entry = RelaxedJsonSerializer.Deserialize(line, TranscriptJsonContext.Default.TranscriptEntry);
-                if (entry is not null) {
-                    result.Add(await ResolveFromPasteStore(entry).ConfigureAwait(false));
+        // 直接按 span 逐行切片反序列化，避免 Split 产生整行数组与每行子串
+        // （span 不能跨 await 持有，先同步解析完，再统一还原 paste-cache）
+        {
+            var span = json.AsSpan();
+            var start = 0;
+            while (start < span.Length) {
+                var nl = span[start..].IndexOf('\n');
+                var line = nl < 0 ? span[start..] : span.Slice(start, nl);
+                start = nl < 0 ? span.Length : start + nl + 1;
+                if (line.IsWhiteSpace()) continue;
+                try {
+                    var entry = RelaxedJsonSerializer.Deserialize(line, TranscriptJsonContext.Default.TranscriptEntry);
+                    if (entry is not null)
+                        result.Add(entry);
+                } catch (JsonException ex) {
+                    _logger?.LogWarning(ex, "Skipping malformed line in transcript {FilePath}", filePath);
                 }
-            } catch (JsonException ex) {
-                _logger?.LogWarning(ex, "Skipping malformed line in transcript {FilePath}", filePath);
             }
         }
+
+        for (var i = 0; i < result.Count; i++)
+            result[i] = await ResolveFromPasteStore(result[i]).ConfigureAwait(false);
 
         return result;
     }

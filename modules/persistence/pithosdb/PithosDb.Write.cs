@@ -57,23 +57,31 @@ public sealed partial class PithosDb {
     {
         if (batch.Operations.Count == 0) return;
 
-        var encoded = batch.Operations
-            .Select(op =>
+        var operations = batch.Operations;
+        var encoded = new List<(WalEntryType Type, byte[] Key, byte[]? Value)>(operations.Count);
+        for (int i = 0; i < operations.Count; i++)
+        {
+            var op = operations[i];
+            if (op.Type != WalEntryType.Put)
             {
-                if (op.Type != WalEntryType.Put) return (op.Type, op.Key, op.Value);
-                var putValue = op.Value ?? throw new InvalidOperationException("WAL Put 条目缺少 value");
-                if (op.Ttl.HasValue)
-                {
-                    if (!_options.EnableTtl)
-                        throw new InvalidOperationException(
-                            "TTL batch entries require PithosOptions.EnableTtl = true.");
-                    return (op.Type, op.Key,
-                        (byte[]?)ValueCodec.EncodeWithExpiry(putValue, DateTimeOffset.UtcNow.Add(op.Ttl.Value)));
-                }
-                return (op.Type, op.Key,
-                    (byte[]?)(_options.EnableTtl ? ValueCodec.Encode(putValue) : putValue));
-            })
-            .ToList();
+                encoded.Add((op.Type, op.Key, op.Value));
+                continue;
+            }
+            var putValue = op.Value ?? throw new InvalidOperationException("WAL Put 条目缺少 value");
+            if (op.Ttl.HasValue)
+            {
+                if (!_options.EnableTtl)
+                    throw new InvalidOperationException(
+                        "TTL batch entries require PithosOptions.EnableTtl = true.");
+                encoded.Add((op.Type, op.Key,
+                    ValueCodec.EncodeWithExpiry(putValue, DateTimeOffset.UtcNow.Add(op.Ttl.Value))));
+            }
+            else
+            {
+                encoded.Add((op.Type, op.Key,
+                    _options.EnableTtl ? ValueCodec.Encode(putValue) : putValue));
+            }
+        }
 
         _wal?.AppendBatch(encoded);
         foreach (var (type, key, value) in encoded)
@@ -114,7 +122,10 @@ public sealed partial class PithosDb {
         List<byte[]> keys;
         using (var scope = BeginRead())
         {
-            keys = CollectScan(scope.View, from, to).Select(e => e.key).ToList();
+            var scanned = CollectScan(scope.View, from, to);
+            keys = new List<byte[]>(scanned.Count);
+            for (int i = 0; i < scanned.Count; i++)
+                keys.Add(scanned[i].key);
         }
 
         if (keys.Count == 0) return;
@@ -162,13 +173,17 @@ public sealed partial class PithosDb {
             if (raw is null) return null; // tombstone
             return DecodeAndFilter(key, raw, out var v) ? v : null;
         }
-        foreach (var level in view.Levels)
-        foreach (var path in Enumerable.Reverse(level))
+        var levels = view.Levels;
+        for (int li = 0; li < levels.Count; li++)
         {
-            if (view.Readers[path].TryGet(key, out raw))
+            var level = levels[li];
+            for (int i = level.Count - 1; i >= 0; i--)
             {
-                if (raw is null) return null; // tombstone
-                return DecodeAndFilter(key, raw, out var v) ? v : null;
+                if (view.Readers[level[i]].TryGet(key, out raw))
+                {
+                    if (raw is null) return null; // tombstone
+                    return DecodeAndFilter(key, raw, out var v) ? v : null;
+                }
             }
         }
         return null;
@@ -209,13 +224,17 @@ public sealed partial class PithosDb {
             return DecodeAndFilter(key, raw, out value);
         }
 
-        foreach (var level in view.Levels)
-        foreach (var sstPath in Enumerable.Reverse(level))
+        var levels = view.Levels;
+        for (int li = 0; li < levels.Count; li++)
         {
-            if (view.Readers[sstPath].TryGet(key, out raw))
+            var level = levels[li];
+            for (int i = level.Count - 1; i >= 0; i--)
             {
-                if (raw is null) { value = null; return false; } // tombstone
-                return DecodeAndFilter(key, raw, out value);
+                if (view.Readers[level[i]].TryGet(key, out raw))
+                {
+                    if (raw is null) { value = null; return false; } // tombstone
+                    return DecodeAndFilter(key, raw, out value);
+                }
             }
         }
         value = null;
@@ -360,15 +379,16 @@ public sealed partial class PithosDb {
     {
         var comparer = ByteArrayComparer.Instance;
 
-        var sources = new List<IEnumerable<KeyValuePair<byte[], byte[]?>>>
+        var enumerators = new List<IEnumerator<KeyValuePair<byte[], byte[]?>>>();
+        enumerators.Add(view.ActiveMemTable.GetSortedEntries().GetEnumerator());
+        var levels = view.Levels;
+        for (int li = 0; li < levels.Count; li++)
         {
-            view.ActiveMemTable.GetSortedEntries()
-        };
-        foreach (var level in view.Levels)
-            foreach (var path in Enumerable.Reverse(level))
-                sources.Add(view.Readers[path].ReadAllEntries());
+            var level = levels[li];
+            for (int i = level.Count - 1; i >= 0; i--)
+                enumerators.Add(view.Readers[level[i]].ReadAllEntries().GetEnumerator());
+        }
 
-        var enumerators = sources.Select(s => s.GetEnumerator()).ToList();
         var pq = CreateScanQueue(enumerators);
 
         var results = new List<(byte[] key, byte[] value)>();

@@ -159,29 +159,8 @@ internal static class CiLogAnalyzer {
     /// <para>按优先级短路求值: 高频/特定模式在前,匹配即返回;值元组无 GC 分配</para>
     /// <para>warning MSB9008 归入 warning MSB(更宽泛,涵盖所有 MSBuild 警告)</para>
     /// </summary>
-    internal static (bool isError, CiErrorCategory category) TryClassifyError(ReadOnlySpan<char> line) {
-        if (line.Contains(DllNotFoundMarker, StringComparison.Ordinal) || line.Contains(TypeInitMarker, StringComparison.Ordinal))
-            return (true, CiErrorCategory.RuntimeException);
-        if (line.Contains("error CS", StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.CsCompile);
-        if (line.Contains("error MSB", StringComparison.OrdinalIgnoreCase) || line.Contains("warning MSB", StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.MsBuild);
-        if (line.Contains("[FAIL]", StringComparison.OrdinalIgnoreCase) || line.Contains("  Failed ", StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.TestFailure);
-        if (line.Contains("Error Message:", StringComparison.OrdinalIgnoreCase) || line.Contains("Stack Trace:", StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.TestFailure);
-        if (line.Contains("Assert.", StringComparison.OrdinalIgnoreCase) && line.Contains("Failure", StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.TestFailure);
-        if (line.Contains("was canceled", StringComparison.OrdinalIgnoreCase) || line.Contains("Cancelling the job", StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.Cancelled);
-        if (line.Contains("exceeded the maximum", StringComparison.OrdinalIgnoreCase) || line.Contains("timed out", StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.Timeout);
-        if (line.Contains(ExitCodeMarker, StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.ProcessExit);
-        if (line.Contains(ErrorMarker, StringComparison.OrdinalIgnoreCase))
-            return (true, CiErrorCategory.ActionsError);
-        return (false, CiErrorCategory.Other);
-    }
+    internal static (bool isError, CiErrorCategory category) TryClassifyError(ReadOnlySpan<char> line)
+        => CiErrorPatternMatcher.TryClassify(line);
 
     /// <summary>
     /// 错误指示行检测 — 委托 TryClassifyError 单次扫描(消除重复扫描,常量时间压缩)
@@ -223,12 +202,28 @@ internal static class CiLogAnalyzer {
     /// 解析日志行的 section 类型 — 按 GitHub Actions 标记分类
     /// <para>##[error] → error, ##[warning] → warning, ##[command] → command, ##[group] → group, 无标记 → normal</para>
     /// </summary>
-    internal static string ParseSectionType(string line) {
-        if (line.Contains(ErrorMarker, StringComparison.OrdinalIgnoreCase)) return SectionError;
-        if (line.Contains(WarningMarker, StringComparison.OrdinalIgnoreCase)) return SectionWarning;
-        if (line.Contains(CommandMarker, StringComparison.OrdinalIgnoreCase)) return SectionCommand;
-        if (line.Contains(GroupMarker, StringComparison.OrdinalIgnoreCase)) return SectionGroup;
-        return SectionNormal;
+    internal static string ParseSectionType(string line) => ParseSectionType(line.AsSpan());
+
+    /// <summary>
+    /// 解析日志行的 section 类型(span 版) — 单次扫描 "##[" 标记,按 error &gt; warning &gt; command &gt; group 优先级返回
+    /// </summary>
+    internal static string ParseSectionType(ReadOnlySpan<char> line) {
+        var warning = false;
+        var command = false;
+        var group = false;
+        var pos = 0;
+        while (pos < line.Length) {
+            var idx = MemoryExtensions.IndexOf(line[pos..], "##[".AsSpan(), StringComparison.OrdinalIgnoreCase);
+            if (idx < 0) break;
+            pos += idx;
+            var rest = line[pos..];
+            if (rest.StartsWith("##[error]".AsSpan(), StringComparison.OrdinalIgnoreCase)) return SectionError;
+            if (rest.StartsWith("##[warning]".AsSpan(), StringComparison.OrdinalIgnoreCase)) warning = true;
+            else if (rest.StartsWith("##[command]".AsSpan(), StringComparison.OrdinalIgnoreCase)) command = true;
+            else if (rest.StartsWith("##[group]".AsSpan(), StringComparison.OrdinalIgnoreCase)) group = true;
+            pos++;
+        }
+        return warning ? SectionWarning : command ? SectionCommand : group ? SectionGroup : SectionNormal;
     }
 }
 

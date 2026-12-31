@@ -54,18 +54,10 @@ public sealed partial class BinaryContentStorage : ServiceEntity, IBinaryContent
                 ext,
                 displayName: persistId.Value,
                 registerToSessionRouter: false);
-            var recordId = createdRecord.ObjectId;
-#pragma warning disable JCC9305 // 借用来源：本次创建的规范记录正由 EntityResolver 注册表持有，此处仅按 ID 读取
-            var record = EntityResolver.Resolve<FileContentEntity>(recordId);
-#pragma warning restore JCC9305
-            if (record is null) {
-                return new BinaryPersistResult { Error = "文件内容规范记录解析失败" };
-            }
-
             return new BinaryPersistResult {
-                FilePath = record.FilePath.Value,
-                Size = (int)record.Size.Value,
-                Extension = record.Extension ?? ext
+                FilePath = createdRecord.FilePath.Value,
+                Size = (int)createdRecord.Size.Value,
+                Extension = createdRecord.Extension ?? ext
             };
         } catch (Exception ex) {
             _logger?.LogError(ex, "二进制内容持久化失败: {Path}", filePath);

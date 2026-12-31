@@ -2,18 +2,29 @@ namespace JoinCode.Abstractions.Collections;
 
 /// <summary>
 /// LRU 缓存 — 基于双向链表 + 字典实现,支持按条目数和按字节容量双重淘汰策略
+/// <para>命中路径只做一次字典探测 + 指针重连,不分配链表节点</para>
 /// </summary>
 public sealed class LruCache<TKey, TValue> where TKey : notnull {
     private readonly int _maxEntries;
     private readonly long _maxSizeBytes;
     private readonly Func<TValue, long> _sizeCalculator;
-    private readonly LinkedList<TKey> _lruOrder = new();
-    private readonly Dictionary<TKey, LinkedListNode<TKey>> _keyNodes;
-    private readonly Dictionary<TKey, TValue> _cache;
+    private readonly Dictionary<TKey, Node> _map;
+    private Node? _head;
+    private Node? _tail;
+    private int _linkedCount;
+    private int _modCount;
     private long _currentSizeBytes;
 
+    private sealed class Node {
+        public required TKey Key;
+        public required TValue Value;
+        public Node? Prev;
+        public Node? Next;
+        public bool Linked;
+    }
+
     /// <summary>当前缓存条目数</summary>
-    public int Count => _cache.Count;
+    public int Count => _map.Count;
 
     /// <summary>当前缓存总字节大小</summary>
     public long CurrentSizeBytes => _currentSizeBytes;
@@ -35,8 +46,7 @@ public sealed class LruCache<TKey, TValue> where TKey : notnull {
         _maxSizeBytes = maxSizeBytes;
         _sizeCalculator = sizeCalculator ?? (_ => 1);
         var c = comparer ?? EqualityComparer<TKey>.Default;
-        _keyNodes = new Dictionary<TKey, LinkedListNode<TKey>>(c);
-        _cache = new Dictionary<TKey, TValue>(c);
+        _map = new Dictionary<TKey, Node>(c);
     }
 
     /// <summary>
@@ -49,20 +59,27 @@ public sealed class LruCache<TKey, TValue> where TKey : notnull {
 
         var entrySize = Math.Max(1, _sizeCalculator(value));
 
-        if (_cache.TryGetValue(key, out var existing)) {
-            _currentSizeBytes -= Math.Max(1, _sizeCalculator(existing));
-            RemoveFromLru(key);
+        if (_map.TryGetValue(key, out var node)) {
+            _currentSizeBytes -= Math.Max(1, _sizeCalculator(node.Value));
+            Unlink(node);
+        } else {
+            node = null;
         }
 
-        while (_currentSizeBytes + entrySize > _maxSizeBytes && _lruOrder.Count > 0)
+        while (_currentSizeBytes + entrySize > _maxSizeBytes && _linkedCount > 0)
             EvictOldest();
 
-        while (_cache.Count >= _maxEntries && _lruOrder.Count > 0)
+        while (_map.Count >= _maxEntries && _linkedCount > 0)
             EvictOldest();
 
-        _cache[key] = value;
+        if (node is null) {
+            node = new Node { Key = key, Value = value };
+            _map.Add(key, node);
+        } else {
+            node.Value = value;
+        }
         _currentSizeBytes += entrySize;
-        PromoteInLru(key);
+        LinkHead(node);
     }
 
     /// <summary>
@@ -72,8 +89,9 @@ public sealed class LruCache<TKey, TValue> where TKey : notnull {
     /// <param name="value">命中时输出值,未命中时为 default</param>
     /// <returns>是否命中</returns>
     public bool TryGetValue(TKey key, [MaybeNullWhen(false)] out TValue value) {
-        if (_cache.TryGetValue(key, out value)) {
-            PromoteInLru(key);
+        if (_map.TryGetValue(key, out var node)) {
+            value = node.Value;
+            MoveToHead(node);
             return true;
         }
 
@@ -86,7 +104,7 @@ public sealed class LruCache<TKey, TValue> where TKey : notnull {
     /// </summary>
     /// <param name="key">缓存键</param>
     /// <returns>是否包含</returns>
-    public bool ContainsKey(TKey key) => _cache.ContainsKey(key);
+    public bool ContainsKey(TKey key) => _map.ContainsKey(key);
 
     /// <summary>
     /// 移除指定键的缓存条目
@@ -94,12 +112,12 @@ public sealed class LruCache<TKey, TValue> where TKey : notnull {
     /// <param name="key">缓存键</param>
     /// <returns>是否实际移除</returns>
     public bool Remove(TKey key) {
-        if (!_cache.TryGetValue(key, out var existing))
+        if (!_map.TryGetValue(key, out var node))
             return false;
 
-        _currentSizeBytes -= Math.Max(1, _sizeCalculator(existing));
-        _cache.Remove(key);
-        RemoveFromLru(key);
+        _currentSizeBytes -= Math.Max(1, _sizeCalculator(node.Value));
+        _map.Remove(key);
+        Unlink(node);
         return true;
     }
 
@@ -107,10 +125,12 @@ public sealed class LruCache<TKey, TValue> where TKey : notnull {
     /// 清空所有缓存条目
     /// </summary>
     public void Clear() {
-        _cache.Clear();
-        _keyNodes.Clear();
-        _lruOrder.Clear();
+        _map.Clear();
+        _head = null;
+        _tail = null;
+        _linkedCount = 0;
         _currentSizeBytes = 0;
+        _modCount++;
     }
 
     /// <summary>
@@ -118,8 +138,16 @@ public sealed class LruCache<TKey, TValue> where TKey : notnull {
     /// </summary>
     /// <returns>键的枚举器</returns>
     public IEnumerable<TKey> Keys() {
-        foreach (var key in _lruOrder)
-            yield return key;
+        var version = _modCount;
+        var node = _head;
+        while (true) {
+            if (version != _modCount)
+                throw new InvalidOperationException("Collection was modified; enumeration operation may not execute.");
+            if (node is null)
+                yield break;
+            yield return node.Key;
+            node = node.Next;
+        }
     }
 
     /// <summary>
@@ -127,39 +155,78 @@ public sealed class LruCache<TKey, TValue> where TKey : notnull {
     /// </summary>
     /// <returns>键值对的枚举器</returns>
     public IEnumerable<KeyValuePair<TKey, TValue>> Entries() {
-        foreach (var key in _lruOrder) {
-            if (_cache.TryGetValue(key, out var value))
-                yield return new KeyValuePair<TKey, TValue>(key, value);
+        var version = _modCount;
+        var node = _head;
+        while (true) {
+            if (version != _modCount)
+                throw new InvalidOperationException("Collection was modified; enumeration operation may not execute.");
+            if (node is null)
+                yield break;
+            yield return new KeyValuePair<TKey, TValue>(node.Key, node.Value);
+            node = node.Next;
         }
     }
 
     private void EvictOldest() {
-        if (_lruOrder.Last is null) return;
+        var node = _tail;
+        if (node is null)
+            return;
 
-        var oldestKey = _lruOrder.Last.Value;
-        _lruOrder.RemoveLast();
-
-        if (_keyNodes.TryGetValue(oldestKey, out var node) && node.List == _lruOrder)
-            _lruOrder.Remove(node);
-        _keyNodes.Remove(oldestKey);
-
-        if (_cache.TryGetValue(oldestKey, out var existing)) {
-            _currentSizeBytes -= Math.Max(1, _sizeCalculator(existing));
-            _cache.Remove(oldestKey);
-        }
+        Unlink(node);
+        _map.Remove(node.Key);
+        _currentSizeBytes -= Math.Max(1, _sizeCalculator(node.Value));
     }
 
-    private void PromoteInLru(TKey key) {
-        RemoveFromLru(key);
-        var node = _lruOrder.AddFirst(key);
-        _keyNodes[key] = node;
+    private void MoveToHead(Node node) {
+        if (!node.Linked)
+            return;
+        if (_head == node) {
+            _modCount++;
+            return;
+        }
+        Detach(node);
+        AttachHead(node);
+        _modCount++;
     }
 
-    private void RemoveFromLru(TKey key) {
-        if (_keyNodes.TryGetValue(key, out var node)) {
-            if (node.List is not null)
-                node.List.Remove(node);
-            _keyNodes.Remove(key);
-        }
+    private void LinkHead(Node node) {
+        if (node.Linked)
+            return;
+        _linkedCount++;
+        AttachHead(node);
+        _modCount++;
+    }
+
+    private void Unlink(Node node) {
+        if (!node.Linked)
+            return;
+        Detach(node);
+        _linkedCount--;
+        _modCount++;
+    }
+
+    private void AttachHead(Node node) {
+        node.Prev = null;
+        node.Next = _head;
+        if (_head is not null)
+            _head.Prev = node;
+        else
+            _tail = node;
+        _head = node;
+        node.Linked = true;
+    }
+
+    private void Detach(Node node) {
+        if (node.Prev is not null)
+            node.Prev.Next = node.Next;
+        else
+            _head = node.Next;
+        if (node.Next is not null)
+            node.Next.Prev = node.Prev;
+        else
+            _tail = node.Prev;
+        node.Prev = null;
+        node.Next = null;
+        node.Linked = false;
     }
 }

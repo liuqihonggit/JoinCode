@@ -72,8 +72,8 @@ internal sealed partial class GitHubRunLogFilterRunner {
 
         await foreach (var line in logLines.ConfigureAwait(false)) {
             lineNumber++;
-            var content = GitHubRunLogText.StripLogTimestamp(line);
-            ProcessLogLine(content, lineNumber, ref state, ref current, failures);
+            string? ansiBuffer = null;
+            ProcessLogLine(GitHubRunLogText.StripLogTimestamp(line.AsSpan(), ref ansiBuffer), lineNumber, ref state, ref current, failures);
         }
 
         if (failures.Count == 0) {
@@ -175,8 +175,8 @@ internal sealed partial class GitHubRunLogFilterRunner {
         var logLines = GetLogStreamAsync(owner, repo, runId, jobId.ToString(), false, wantRefresh, ct);
         await foreach (var line in logLines.ConfigureAwait(false)) {
             lineNumber++;
-            var content = GitHubRunLogText.StripLogTimestamp(line);
-            ProcessLogLine(content, lineNumber, ref state, ref current, failures);
+            string? ansiBuffer = null;
+            ProcessLogLine(GitHubRunLogText.StripLogTimestamp(line.AsSpan(), ref ansiBuffer), lineNumber, ref state, ref current, failures);
         }
 
         return DeduplicateFailures(failures);
@@ -221,7 +221,7 @@ internal sealed partial class GitHubRunLogFilterRunner {
                 if (markers is not null && !LineMatchesAnyMarker(line.AsSpan(), markers))
                     continue;
                 if (skipped < skipLines) { skipped++; continue; }
-                matched.Add(LineNumberFormatter.Format(lineNumber, GitHubRunLogText.StripLogTimestamp(line), _compactLinePrefix));
+                matched.Add(FormatLine(lineNumber, line));
                 if (matched.Count >= maxLines) reachedMax = true;
             }
             totalLines = lineNumber;
@@ -278,8 +278,8 @@ internal sealed partial class GitHubRunLogFilterRunner {
         var tailFallback = FeatureFlagCatalog.GetInt("GitHubRunLogFilterRunner.TailFallback");
         var effectiveContext = contextOverride ?? contextBefore;
         var matched = new List<string>(maxLines);
-        var contextWindow = new Queue<string>(effectiveContext);
-        var tailWindow = new Queue<string>(tailFallback);
+        var contextWindow = new Queue<(int LineNumber, string RawLine)>(effectiveContext);
+        var tailWindow = new Queue<(int LineNumber, string RawLine)>(tailFallback);
         var skipped = 0;
         var lineNumber = 0;
         var foundError = false;
@@ -288,35 +288,34 @@ internal sealed partial class GitHubRunLogFilterRunner {
         await foreach (var line in logLines.ConfigureAwait(false)) {
             lineNumber++;
             if (reachedMax) continue;
-            var formatted = LineNumberFormatter.Format(lineNumber, GitHubRunLogText.StripLogTimestamp(line), _compactLinePrefix);
             if (foundError) {
                 if (CiLogAnalyzer.IsPassedTestLine(line.AsSpan())) continue;
                 if (skipped < skipLines) { skipped++; continue; }
-                matched.Add(formatted);
+                matched.Add(FormatLine(lineNumber, line));
                 if (matched.Count >= maxLines) reachedMax = true;
             } else if (CiLogAnalyzer.IsErrorIndicator(line.AsSpan())) {
                 foundError = true;
-                foreach (var ctxLine in contextWindow) {
+                foreach (var (ctxNumber, ctxRaw) in contextWindow) {
                     if (skipped < skipLines) { skipped++; continue; }
-                    matched.Add(ctxLine);
+                    matched.Add(FormatLine(ctxNumber, ctxRaw));
                     if (matched.Count >= maxLines) { reachedMax = true; break; }
                 }
                 if (reachedMax) continue;
                 if (skipped < skipLines) { skipped++; continue; }
-                matched.Add(formatted);
+                matched.Add(FormatLine(lineNumber, line));
                 if (matched.Count >= maxLines) reachedMax = true;
             } else {
-                contextWindow.Enqueue(formatted);
+                contextWindow.Enqueue((lineNumber, line));
                 if (contextWindow.Count > effectiveContext) contextWindow.Dequeue();
-                tailWindow.Enqueue(formatted);
+                tailWindow.Enqueue((lineNumber, line));
                 if (tailWindow.Count > tailFallback) tailWindow.Dequeue();
             }
         }
 
         if (!foundError && matched.Count == 0) {
-            foreach (var tailLine in tailWindow) {
+            foreach (var (tailNumber, tailRaw) in tailWindow) {
                 if (skipped < skipLines) { skipped++; continue; }
-                matched.Add(tailLine);
+                matched.Add(FormatLine(tailNumber, tailRaw));
                 if (matched.Count >= maxLines) break;
             }
         }
@@ -328,29 +327,36 @@ internal sealed partial class GitHubRunLogFilterRunner {
     /// <para>优化H: 错误摘要前置 — 输出开头先显示错误数+类型分布,AI 一眼看到错误规模(委托 CiLogAnalyzer 统一工具类)</para>
     private async Task<(List<string> matched, int totalLines)> CollectAllErrorContextsAsync(
         IAsyncEnumerable<string> logLines, int maxLines, int skipLines, CancellationToken ct, int? contextOverride = null) {
-        var state = new ErrorContextState(maxLines, skipLines, contextOverride ?? 5, contextOverride ?? 3);
+        var state = new ErrorContextState(this, maxLines, skipLines, contextOverride ?? 5, contextOverride ?? 3);
         await foreach (var line in logLines.ConfigureAwait(false)) {
             state.LineNumber++;
             if (state.ReachedMax) continue;
-            var formatted = LineNumberFormatter.Format(state.LineNumber, GitHubRunLogText.StripLogTimestamp(line), _compactLinePrefix);
-            state.ProcessLine(line.AsSpan(), formatted);
+            state.ProcessLine(line);
         }
         return state.BuildResult();
     }
 
     /// <summary>错误上下文收集状态机 — 封装滑动窗口+去重+分页+max 截断,TryEmit 统一 3 处重复的 skip/dedup/max 守卫</summary>
+    /// <summary>单行格式化 — 去时间戳前缀 + 行号前缀,span 直拼避免中间子串分配</summary>
+    private string FormatLine(int lineNumber, string rawLine) {
+        string? ansiBuffer = null;
+        return LineNumberFormatter.Format(lineNumber, GitHubRunLogText.StripLogTimestamp(rawLine.AsSpan(), ref ansiBuffer), _compactLinePrefix);
+    }
+
     private sealed class ErrorContextState {
+        private readonly GitHubRunLogFilterRunner _runner;
         private readonly int _maxLines, _skipLines, _contextBefore, _contextAfter;
         private readonly List<string> _matched;
         private readonly HashSet<string> _seen;
-        private readonly Queue<string> _contextWindow;
+        private readonly Queue<(int LineNumber, string RawLine)> _contextWindow;
         private readonly Dictionary<CiErrorCategory, int> _errorCategories;
         private int _skipped, _pendingAfter, _errorCount;
 
         internal int LineNumber;
         internal bool ReachedMax;
 
-        internal ErrorContextState(int maxLines, int skipLines, int contextBefore, int contextAfter) {
+        internal ErrorContextState(GitHubRunLogFilterRunner runner, int maxLines, int skipLines, int contextBefore, int contextAfter) {
+            _runner = runner;
             _maxLines = maxLines; _skipLines = skipLines;
             _contextBefore = contextBefore; _contextAfter = contextAfter;
             _matched = new(maxLines);
@@ -370,25 +376,26 @@ internal sealed partial class GitHubRunLogFilterRunner {
             return EmitOutcome.Emitted;
         }
 
-        /// <summary>处理单行 — context-after 续 emit / 非错误入滑动窗口 / 错误行 emit 窗口+自身+开启 after</summary>
-        internal void ProcessLine(ReadOnlySpan<char> line, string formatted) {
+        /// <summary>处理单行 — context-after 续 emit / 非错误入滑动窗口 / 错误行 emit 窗口+自身+开启 after（行文本延迟到真正 emit 时才格式化）</summary>
+        internal void ProcessLine(string rawLine) {
             if (_pendingAfter > 0) {
-                if (TryEmit(formatted) is EmitOutcome.Duplicate or EmitOutcome.Emitted) _pendingAfter--;
+                if (TryEmit(_runner.FormatLine(LineNumber, rawLine)) is EmitOutcome.Duplicate or EmitOutcome.Emitted) _pendingAfter--;
                 return;
             }
+            var line = rawLine.AsSpan();
             if (!CiLogAnalyzer.IsErrorIndicator(line)) {
-                _contextWindow.Enqueue(formatted);
+                _contextWindow.Enqueue((LineNumber, rawLine));
                 if (_contextWindow.Count > _contextBefore) _contextWindow.Dequeue();
                 return;
             }
             _errorCount++;
             var category = CiLogAnalyzer.ClassifyError(line);
             _errorCategories[category] = _errorCategories.GetValueOrDefault(category) + 1;
-            foreach (var ctxLine in _contextWindow) {
-                TryEmit(ctxLine);
+            foreach (var (ctxNumber, ctxRaw) in _contextWindow) {
+                TryEmit(_runner.FormatLine(ctxNumber, ctxRaw));
                 if (ReachedMax) return;
             }
-            if (TryEmit(formatted) == EmitOutcome.Emitted) _pendingAfter = _contextAfter;
+            if (TryEmit(_runner.FormatLine(LineNumber, rawLine)) == EmitOutcome.Emitted) _pendingAfter = _contextAfter;
         }
 
         /// <summary>构建最终结果 — 有错误时前置摘要行(委托 CiLogAnalyzer.BuildErrorSummary)</summary>

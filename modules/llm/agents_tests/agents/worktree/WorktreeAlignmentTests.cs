@@ -97,10 +97,10 @@ public class WorktreeAlignmentTests {
 
         var session = new AgentWorktreeSession {
             AgentId = AgentId.From("test-agent"),
-            OriginalCwd = "/home/user/project",
-            WorktreePath = "/home/user/project/.jcc/worktrees/test-agent",
+            OriginalCwd = DirectoryPath.From("/home/user/project"),
+            WorktreePath = DirectoryPath.From("/home/user/project/.jcc/worktrees/test-agent"),
             BranchName = "worktree-test-agent",
-            GitRootPath = "/home/user/project",
+            GitRootPath = DirectoryPath.From("/home/user/project"),
             CreatedAt = DateTime.UtcNow,
             Existed = false
         };

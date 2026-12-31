@@ -327,10 +327,10 @@ public class InProcessTeammateTaskExecutorTests {
 
         var wtSession = new AgentWorktreeSession {
             AgentId = AgentId.From(agent.ObjectId.UniqueId),
-            OriginalCwd = "D:\\repo",
-            WorktreePath = "D:\\repo\\.worktrees\\agent-wt",
+            OriginalCwd = DirectoryPath.From("D:\\repo"),
+            WorktreePath = DirectoryPath.From("D:\\repo\\.worktrees\\agent-wt"),
             BranchName = "wt/agent-wt",
-            GitRootPath = "D:\\repo",
+            GitRootPath = DirectoryPath.From("D:\\repo"),
             CreatedAt = DateTime.UtcNow
         };
 

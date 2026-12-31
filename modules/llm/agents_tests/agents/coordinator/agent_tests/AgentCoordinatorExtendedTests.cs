@@ -344,10 +344,10 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
     private static AgentWorktreeSession CreateTestWorktreeSession(AgentId agentId, string worktreePath) {
         return new AgentWorktreeSession {
             AgentId = agentId,
-            WorktreePath = worktreePath,
-            OriginalCwd = "/original",
+            WorktreePath = DirectoryPath.From(worktreePath),
+            OriginalCwd = DirectoryPath.From("/original"),
             BranchName = $"agent-{agentId}",
-            GitRootPath = "/git/root",
+            GitRootPath = DirectoryPath.From("/git/root"),
             CreatedAt = DateTime.UtcNow
         };
     }

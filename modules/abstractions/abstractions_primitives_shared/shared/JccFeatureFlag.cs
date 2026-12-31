@@ -464,4 +464,16 @@ public enum JccFeatureFlag {
 
     /// <summary>UserPromptSubmit Hook-运行上下文子开关（<c>JCC_USER_PROMPT_SUBMIT_RUNTIME</c>，默认启用；挂在 UserPromptSubmitContext 下，开启时载荷带 model 与 context_window）。</summary>
     UserPromptSubmitRuntime,
+
+    /// <summary>钩子失败阻断总开关（<c>JCC_HOOK_FAILURE_BLOCK</c>，默认关闭；开启后声明了 onFailure: block 的钩子执行失败时升格为阻断，拒绝本次工具执行，对齐 Codex 0.173 / Claude Code 2.1.317）。</summary>
+    HookFailureBlock,
+
+    /// <summary>钩子失败阻断-详情子开关（<c>JCC_HOOK_FAILURE_BLOCK_DETAIL</c>，默认启用；挂在 HookFailureBlock 下，开启时阻断消息带钩子显示名与原始失败原因，关闭时用固定短文案）。</summary>
+    HookFailureBlockDetail,
+
+    /// <summary>工作流断点恢复总开关（<c>JCC_WORKFLOW_RESUME</c>，默认关闭；开启后 /workflows resume &lt;name&gt; 按快照跳过已完成步骤、从失败或被中止的步骤继续，对齐 Claude Code 2.1.345）。</summary>
+    WorkflowResume,
+
+    /// <summary>工作流断点恢复-报告子开关（<c>JCC_WORKFLOW_RESUME_REPORT</c>，默认启用；挂在 WorkflowResume 下，开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑）。</summary>
+    WorkflowResumeReport,
 }

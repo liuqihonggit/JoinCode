@@ -38,6 +38,12 @@ public abstract record HookCommand {
     public bool? Once { get; init; }
 
     /// <summary>
+    /// 执行失败时的处理方式（"block" = 失败即阻断本次工具执行；未设置时失败放行）
+    /// </summary>
+    [JsonPropertyName("onFailure")]
+    public string? OnFailure { get; init; }
+
+    /// <summary>
     /// 获取显示文本
     /// </summary>
     public virtual string GetDisplayText() {
@@ -49,6 +55,7 @@ public abstract record HookCommand {
     /// </summary>
     public virtual bool IsEqualTo(HookCommand other) {
         if (Type != other.Type) return false;
-        return (If ?? "") == (other.If ?? "");
+        if ((If ?? "") != (other.If ?? "")) return false;
+        return (OnFailure ?? "") == (other.OnFailure ?? "");
     }
 }

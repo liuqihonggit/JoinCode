@@ -931,6 +931,22 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "UserPromptSubmit Hook-运行上下文子开关（默认启用；挂在 JCC_USER_PROMPT_SUBMIT_CONTEXT 下，开启时载荷带 model 与 context_window）。"
+  - name: JCC_HOOK_FAILURE_BLOCK
+    category: "工具与外围"
+    audience: user
+    description: "钩子失败阻断总开关（默认关闭；开启后声明了 onFailure: block 的钩子执行失败时升格为阻断，拒绝本次工具执行，对齐 Codex 0.173 / Claude Code 2.1.317）。"
+  - name: JCC_HOOK_FAILURE_BLOCK_DETAIL
+    category: "工具与外围"
+    audience: user
+    description: "钩子失败阻断-详情子开关（默认启用；挂在 JCC_HOOK_FAILURE_BLOCK 下，开启时阻断消息带钩子显示名与原始失败原因，关闭时用固定短文案）。"
+  - name: JCC_WORKFLOW_RESUME
+    category: "工具与外围"
+    audience: user
+    description: "工作流断点恢复总开关（默认关闭；开启后 /workflows resume 按快照跳过已完成步骤、从失败或被中止的步骤继续，对齐 Claude Code 2.1.345）。"
+  - name: JCC_WORKFLOW_RESUME_REPORT
+    category: "工具与外围"
+    audience: user
+    description: "工作流断点恢复-报告子开关（默认启用；挂在 JCC_WORKFLOW_RESUME 下，开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑）。"
   - name: JCC_TASKS_OVERVIEW_UNIFIED
     category: "工具与外围"
     audience: user

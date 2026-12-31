@@ -4,20 +4,21 @@ namespace JoinCode.ChatCommands;
 /// /workflows 命令 — 管理工作流
 /// 通过 IPluginManager 与 IWorkflowTaskExecutor 执行 list、run、status 操作
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Workflows, Description = "管理工作流", Usage = "/workflows [list|run|status] [name]", Category = ChatCommandCategory.System, ArgumentHint = "[list|run|status]", IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "工作流操作", Enum = new[] { "list", "run", "status" })]
-[ChatCommandArg("name", Type = "string", Description = "run 工作流名 / status 工作流 ID")]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Workflows, Description = "管理工作流", Usage = "/workflows [list|run|resume|status] [name]", Category = ChatCommandCategory.System, ArgumentHint = "[list|run|resume|status]", IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "工作流操作", Enum = new[] { "list", "run", "resume", "status" })]
+[ChatCommandArg("name", Type = "string", Description = "run / resume 工作流名 / status 工作流 ID")]
 public sealed class WorkflowsCommand : ChatCommandBase {
     /// <summary>
-    /// 执行 /workflows 命令 — 根据子操作分发列出、运行、查询状态
+    /// 执行 /workflows 命令 — 根据子操作分发列出、运行、断点恢复、查询状态
     /// </summary>
     /// <param name="context">命令执行上下文，包含参数、服务容器、取消令牌等</param>
     /// <returns>命令执行结果（始终为 Continue，表示不中断主对话流）</returns>
     public override async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var args = ChatCommandBase.Unquote(ChatCommandBase.GetNormalizedArgs(context));
+        var resumeEnabled = JccFeatureFlags.WorkflowResumeEnabled;
         if (ChatCommandBase.IsHelpFlag(args)) {
             TerminalHelper.WriteLine($"用法: {Usage}");
-            TerminalHelper.WriteLine("支持: list, run <name>, status <id>");
+            TerminalHelper.WriteLine(resumeEnabled ? "支持: list, run <name>, resume <name>, status <id>" : "支持: list, run <name>, status <id>");
             return ChatCommandResult.Continue();
         }
 
@@ -49,8 +50,20 @@ public sealed class WorkflowsCommand : ChatCommandBase {
             return await GetWorkflowStatusAsync(context, WorkflowId.From(workflowId)).ConfigureAwait(false);
         }
 
+        if (resumeEnabled && ChatCommandBase.TryTakeSubCommand(args, "resume", out var resumeName)) {
+            resumeName = ChatCommandBase.Unquote(resumeName);
+            if (string.IsNullOrEmpty(resumeName) || ChatCommandBase.IsHelpFlag(resumeName)) {
+                TerminalHelper.WriteLine("用法: /workflows resume <name>");
+                TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsListHint));
+                return ChatCommandResult.Continue();
+            }
+            return await ResumeWorkflowAsync(context, resumeName).ConfigureAwait(false);
+        }
+
         TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsUnknownAction, args));
-        TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsSupportedActions));
+        TerminalHelper.WriteLine(resumeEnabled
+            ? "支持：list, run, resume, status"
+            : L.T(StringKey.HostWorkflowsSupportedActions));
         return ChatCommandResult.Continue();
     }
 
@@ -112,6 +125,60 @@ public sealed class WorkflowsCommand : ChatCommandBase {
         }
 
         return await ExecuteWorkflowPluginAsync(executor, pluginHost, name, context.CancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<ChatCommandResult> ResumeWorkflowAsync(ChatCommandContext context, string name) {
+        var executor = context.GetCommandServices().WorkflowTaskExecutor;
+        if (executor is null) {
+            TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsExecutorNotInitialized));
+            return ChatCommandResult.Continue();
+        }
+
+        var pluginManager = context.GetCommandServices().PluginManager;
+        if (pluginManager is null) {
+            TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsPluginManagerNull));
+            return ChatCommandResult.Continue();
+        }
+
+        if (pluginManager.GetWorkflowPlugin(name) is not { } pluginHost) {
+            TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsPluginNotFound, name));
+            TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsListHint));
+            return ChatCommandResult.Continue();
+        }
+
+        var definition = pluginHost.GetService<WorkflowDefinition>();
+        if (definition is null) {
+            TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsPluginNoDefinition, name));
+            TerminalHelper.WriteLine(L.T(StringKey.HostWorkflowsPluginRegisterDefinition));
+            return ChatCommandResult.Continue();
+        }
+
+        return await ResumeFromCheckpointAsync(executor, pluginHost, name, definition, context.CancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>断点恢复：快照里有未完成步骤才续跑，执行器按快照跳过已完成 / 已跳过的步骤。</summary>
+    private static async Task<ChatCommandResult> ResumeFromCheckpointAsync(
+        IWorkflowTaskExecutor executor, WorkflowPluginHost pluginHost, string name, WorkflowDefinition definition, CancellationToken ct) {
+        WorkflowSnapshot? snapshot;
+        try {
+            snapshot = await executor.LoadCheckpointAsync(definition.WorkflowId, ct).ConfigureAwait(false);
+        } catch (Exception ex) {
+            ChatCommandBase.HandleError("读取工作流断点", ex);
+            return ChatCommandResult.Continue();
+        }
+
+        var brief = WorkflowResumeBrief.Describe(definition, snapshot);
+        if (!brief.HasCheckpoint || brief.AllDone) {
+            TerminalHelper.WriteLine(brief.HasCheckpoint
+                ? $"工作流 {name} 的步骤已全部完成，无需恢复"
+                : $"工作流 {name} 没有可恢复的断点（上次运行未失败或未留下快照），请用 /workflows run {name} 从头执行");
+            return ChatCommandResult.Continue();
+        }
+
+        if (JccFeatureFlags.WorkflowResumeReportEnabled) {
+            TerminalHelper.WriteLine($"从断点恢复工作流 {name}：已完成 {brief.RestorableCount}/{brief.TotalCount} 步，下一步 {brief.NextStepId ?? "-"}");
+        }
+        return await ExecuteWorkflowPluginAsync(executor, pluginHost, name, ct).ConfigureAwait(false);
     }
 
     /// <summary>执行工作流插件定义（TASK065 断层9 — pluginHost 借用段提取，传参所有权转移）。</summary>

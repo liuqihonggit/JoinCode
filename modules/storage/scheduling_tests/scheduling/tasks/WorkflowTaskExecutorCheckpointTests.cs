@@ -320,6 +320,37 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
         sink.Events.Should().Contain("Failed:step-fail");
     }
 
+    [Fact]
+    public async Task LoadCheckpointAsync_AfterFailedRun_ReturnsSavedSnapshot() {
+        SetupToolSuccess();
+        await using var executor = CreateExecutor();
+        var definition = new WorkflowDefinition {
+            WorkflowId = WorkflowId.From("wf-cp-load"),
+            Steps = new List<WorkflowStep> {
+                new() { StepId = StepId.From("step-a"), Name = "A", StepType = WorkflowStepType.ToolCall, ToolName = "tool_a" }
+            }
+        };
+        await executor.ExecuteWorkflowAsync(definition).ConfigureAwait(true);
+
+        var checkpoint = await executor.LoadCheckpointAsync(WorkflowId.From("wf-cp-load")).ConfigureAwait(true);
+
+        checkpoint.Should().NotBeNull();
+        checkpoint!.WorkflowId.Should().Be(WorkflowId.From("wf-cp-load"));
+        checkpoint.StepStates.Should().ContainKey("step-a").WhoseValue.Should().Be(StepState.Completed);
+    }
+
+    [Fact]
+    public async Task LoadCheckpointAsync_WithoutStateStore_ReturnsNull() {
+        await using var executor = new WorkflowTaskExecutor(
+            _toolGatewayMock.Object,
+            _lifecycleManagerMock.Object,
+            NullLogger<WorkflowTaskExecutor>.Instance);
+
+        var checkpoint = await executor.LoadCheckpointAsync(WorkflowId.From("wf-no-store")).ConfigureAwait(true);
+
+        checkpoint.Should().BeNull("未配置状态存储时没有断点");
+    }
+
     private sealed class RecordingWorkflowProgressSink : IWorkflowProgressSink {
         public List<string> Events { get; } = new();
 

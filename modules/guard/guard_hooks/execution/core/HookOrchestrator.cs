@@ -267,16 +267,7 @@ public sealed partial class HookOrchestrator : ServiceEntity, IHookOrchestratorI
                 hook.Type,
                 result.Outcome);
 
-            if (result.Outcome is HookOutcome.Blocking or HookOutcome.NonBlockingError or HookOutcome.Cancelled) {
-                _failureSink?.Report(new HookFailureRecord(
-                    hook.GetDisplayText(),
-                    input.Event,
-                    result.Outcome,
-                    result.Message ?? result.BlockingError?.BlockingError,
-                    DateTimeOffset.UtcNow));
-            }
-
-            return result;
+            return CompleteHookResult(hook, input, result);
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
@@ -285,10 +276,32 @@ public sealed partial class HookOrchestrator : ServiceEntity, IHookOrchestratorI
                 "Failed to execute hook {HookType}",
                 hook.Type);
 
-            return HookResult.NonBlockingError(
+            return CompleteHookResult(hook, input, HookResult.NonBlockingError(
                 error: ex.Message,
-                message: $"Hook execution failed: {ex.Message}");
+                message: $"Hook execution failed: {ex.Message}"));
         }
+    }
+
+    /// <summary>TASK407 — 失败升格（<c>onFailure: block</c>）后按最终结果上报失败汇聚点。</summary>
+    private HookResult CompleteHookResult(HookCommand hook, HookInput input, HookResult result) {
+        var promoted = HookFailureBlocking.Promote(hook, result);
+        if (promoted.Outcome != result.Outcome) {
+            _logger?.LogWarning(
+                "[HookFailureBlock] 钩子 {HookDisplay} 执行失败，按 onFailure=block 升格为阻断：{Reason}",
+                hook.GetDisplayText(),
+                result.Message);
+        }
+
+        if (promoted.Outcome is HookOutcome.Blocking or HookOutcome.NonBlockingError or HookOutcome.Cancelled) {
+            _failureSink?.Report(new HookFailureRecord(
+                hook.GetDisplayText(),
+                input.Event,
+                promoted.Outcome,
+                promoted.Message ?? promoted.BlockingError?.BlockingError,
+                DateTimeOffset.UtcNow));
+        }
+
+        return promoted;
     }
 
     private async Task<bool> EvaluateConditionAsync(

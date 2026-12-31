@@ -26,4 +26,12 @@ public interface IWorkflowTaskExecutor {
     /// <param name="workflowId">工作流唯一标识。</param>
     /// <param name="ct">取消令牌。</param>
     Task CancelWorkflowAsync(WorkflowId workflowId, CancellationToken ct = default);
+
+    /// <summary>
+    /// 异步读取工作流断点快照（上次失败 / 中途中止的运行留下的步骤状态），供 /workflows resume 判定可恢复进度。
+    /// </summary>
+    /// <param name="workflowId">工作流唯一标识。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>快照；无断点或未配置状态存储时返回 null。</returns>
+    Task<WorkflowSnapshot?> LoadCheckpointAsync(WorkflowId workflowId, CancellationToken ct = default);
 }

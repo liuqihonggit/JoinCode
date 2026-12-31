@@ -23,7 +23,51 @@ public sealed class WorkflowsCommandTest {
                 CompletedSteps = 2,
                 TotalSteps = 3,
             });
+        executor.Setup(e => e.LoadCheckpointAsync(It.IsAny<WorkflowId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((WorkflowSnapshot?)null);
         return executor;
+    }
+
+    private static (string? Master, string? Report) SetResumeSwitches(string? master, string? report) {
+        var previous = (
+            Environment.GetEnvironmentVariable("JCC_WORKFLOW_RESUME"),
+            Environment.GetEnvironmentVariable("JCC_WORKFLOW_RESUME_REPORT"));
+        Environment.SetEnvironmentVariable("JCC_WORKFLOW_RESUME", master);
+        Environment.SetEnvironmentVariable("JCC_WORKFLOW_RESUME_REPORT", report);
+        return previous;
+    }
+
+    private static void RestoreResumeSwitches((string? Master, string? Report) previous) {
+        Environment.SetEnvironmentVariable("JCC_WORKFLOW_RESUME", previous.Master);
+        Environment.SetEnvironmentVariable("JCC_WORKFLOW_RESUME_REPORT", previous.Report);
+    }
+
+    private static async Task<WorkflowPluginHost> CreateHostAsync(WorkflowDefinition definition, string name = "deploy-wf") {
+        var plugin = new Mock<IWorkflowPlugin>();
+        plugin.Setup(p => p.Name).Returns(name);
+        plugin.Setup(p => p.Version).Returns("1.0");
+        plugin.Setup(p => p.LoadAsync(It.IsAny<PluginContext>(), It.IsAny<CancellationToken>()))
+            .Callback<PluginContext, CancellationToken>((ctx, _) =>
+                ctx.ConfigureServices(s => s.AddSingleton(definition)))
+            .ReturnsAsync(OperationResult.Ok());
+        var host = new WorkflowPluginHost(plugin.Object);
+        await host.LoadAsync(CancellationToken.None).ConfigureAwait(true);
+        return host;
+    }
+
+    private static WorkflowDefinition ThreeStepDefinition() => new() {
+        WorkflowId = WorkflowId.From("deploy-wf"),
+        Steps = [
+            new WorkflowStep { StepId = StepId.From("step-1"), Name = "构建" },
+            new WorkflowStep { StepId = StepId.From("step-2"), Name = "测试" },
+            new WorkflowStep { StepId = StepId.From("step-3"), Name = "发布" },
+        ],
+    };
+
+    private static Mock<IPluginManager> ManagerWithHost(WorkflowPluginHost host, string name = "deploy-wf") {
+        var manager = new Mock<IPluginManager>();
+        manager.Setup(m => m.GetWorkflowPlugin(name)).Returns(host);
+        return manager;
     }
 
     private static (WorkflowsCommand Command, Mock<IPluginManager> PluginManager, Mock<IWorkflowTaskExecutor> Executor, ChatCommandContext Context) Arrange(
@@ -280,6 +324,190 @@ public sealed class WorkflowsCommandTest {
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new WorkflowsCommand();
         cmd.Name.Should().Be("workflows");
-        cmd.Usage.Should().Be("/workflows [list|run|status] [name]");
+        cmd.Usage.Should().Be("/workflows [list|run|resume|status] [name]");
+    }
+
+    [Fact]
+    public async Task Execute_Resume_WithoutName_ShowsUsage() {
+        var previous = SetResumeSwitches("1", "1");
+        try {
+            var (cmd, _, executor, context) = Arrange(arguments: "resume");
+
+            var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            result.ShouldContinue.Should().BeTrue();
+            output.Should().Contain("/workflows resume <name>");
+            executor.Verify(e => e.ExecuteWorkflowAsync(It.IsAny<WorkflowDefinition>(), It.IsAny<CancellationToken>()),
+                Times.Never, "缺工作流名时不应执行");
+        } finally {
+            RestoreResumeSwitches(previous);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_Resume_MasterOff_FallsBackToUnknownAction() {
+        var previous = SetResumeSwitches("0", "1");
+        try {
+            var (cmd, manager, executor, context) = Arrange(arguments: "resume deploy-wf");
+
+            var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            result.ShouldContinue.Should().BeTrue();
+            output.Should().Contain("未知操作：resume deploy-wf");
+            output.Should().Contain("list, run, status", "总开关关闭时保持原有支持操作清单");
+            output.Should().NotContain("resume <name>", "总开关关闭时帮助与未知操作提示不应提及 resume 子命令");
+            executor.Verify(e => e.ExecuteWorkflowAsync(It.IsAny<WorkflowDefinition>(), It.IsAny<CancellationToken>()), Times.Never);
+            manager.Verify(m => m.GetWorkflowPlugin(It.IsAny<string>()), Times.Never, "总开关关闭时不认 resume 子命令");
+        } finally {
+            RestoreResumeSwitches(previous);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_Resume_WithCheckpoint_ReportsAndExecutes() {
+        var definition = ThreeStepDefinition();
+        await using var host = await CreateHostAsync(definition);
+        var executor = CreateExecutor();
+        executor.Setup(e => e.LoadCheckpointAsync(WorkflowId.From("deploy-wf"), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new WorkflowSnapshot {
+                WorkflowId = WorkflowId.From("deploy-wf"),
+                StepStates = new Dictionary<string, StepState> {
+                    ["step-1"] = StepState.Completed,
+                    ["step-2"] = StepState.Failed,
+                },
+            });
+        var previous = SetResumeSwitches("1", "1");
+        try {
+            var (cmd, _, executorMock, context) = Arrange(
+                arguments: "resume deploy-wf", pluginManager: ManagerWithHost(host), executor: executor);
+
+            var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            result.ShouldContinue.Should().BeTrue();
+            output.Should().Contain("从断点恢复工作流 deploy-wf：已完成 1/3 步，下一步 step-2");
+            executorMock.Verify(e => e.ExecuteWorkflowAsync(
+                It.Is<WorkflowDefinition>(d => d.WorkflowId == WorkflowId.From("deploy-wf")),
+                It.IsAny<CancellationToken>()), Times.Once, "有未完成步骤时应续跑");
+            output.Should().Contain("wf-run-1");
+        } finally {
+            RestoreResumeSwitches(previous);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_Resume_ReportOff_SilentResume() {
+        await using var host = await CreateHostAsync(ThreeStepDefinition());
+        var executor = CreateExecutor();
+        executor.Setup(e => e.LoadCheckpointAsync(It.IsAny<WorkflowId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new WorkflowSnapshot {
+                WorkflowId = WorkflowId.From("deploy-wf"),
+                StepStates = new Dictionary<string, StepState> { ["step-1"] = StepState.Completed },
+            });
+        var previous = SetResumeSwitches("1", "0");
+        try {
+            var (cmd, _, executorMock, context) = Arrange(
+                arguments: "resume deploy-wf", pluginManager: ManagerWithHost(host), executor: executor);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().NotContain("从断点恢复工作流", "报告子开关关闭时不输出恢复摘要");
+            executorMock.Verify(e => e.ExecuteWorkflowAsync(It.IsAny<WorkflowDefinition>(), It.IsAny<CancellationToken>()), Times.Once);
+        } finally {
+            RestoreResumeSwitches(previous);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_Resume_NoCheckpoint_ShowsHintWithoutExecuting() {
+        await using var host = await CreateHostAsync(ThreeStepDefinition());
+        var previous = SetResumeSwitches("1", "1");
+        try {
+            var (cmd, _, executorMock, context) = Arrange(arguments: "resume deploy-wf", pluginManager: ManagerWithHost(host));
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("工作流 deploy-wf 没有可恢复的断点");
+            output.Should().Contain("/workflows run deploy-wf");
+            executorMock.Verify(e => e.ExecuteWorkflowAsync(It.IsAny<WorkflowDefinition>(), It.IsAny<CancellationToken>()),
+                Times.Never, "没有断点不应续跑");
+        } finally {
+            RestoreResumeSwitches(previous);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_Resume_AllStepsCompleted_ShowsNothingToResume() {
+        await using var host = await CreateHostAsync(ThreeStepDefinition());
+        var executor = CreateExecutor();
+        executor.Setup(e => e.LoadCheckpointAsync(It.IsAny<WorkflowId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new WorkflowSnapshot {
+                WorkflowId = WorkflowId.From("deploy-wf"),
+                StepStates = new Dictionary<string, StepState> {
+                    ["step-1"] = StepState.Completed,
+                    ["step-2"] = StepState.Skipped,
+                    ["step-3"] = StepState.Completed,
+                },
+            });
+        var previous = SetResumeSwitches("1", "1");
+        try {
+            var (cmd, _, executorMock, context) = Arrange(
+                arguments: "resume deploy-wf", pluginManager: ManagerWithHost(host), executor: executor);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("工作流 deploy-wf 的步骤已全部完成，无需恢复");
+            executorMock.Verify(e => e.ExecuteWorkflowAsync(It.IsAny<WorkflowDefinition>(), It.IsAny<CancellationToken>()), Times.Never);
+        } finally {
+            RestoreResumeSwitches(previous);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_Resume_UnknownPlugin_ShowsNotFound() {
+        var manager = new Mock<IPluginManager>();
+        manager.Setup(m => m.GetWorkflowPlugin(It.IsAny<string>())).Returns((WorkflowPluginHost?)null);
+        var previous = SetResumeSwitches("1", "1");
+        try {
+            var (cmd, _, executorMock, context) = Arrange(arguments: "resume ghost-wf", pluginManager: manager);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("未找到工作流插件：ghost-wf");
+            executorMock.Verify(e => e.ExecuteWorkflowAsync(It.IsAny<WorkflowDefinition>(), It.IsAny<CancellationToken>()), Times.Never);
+        } finally {
+            RestoreResumeSwitches(previous);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_Help_MentionsResumeOnlyWhenFlagOn() {
+        var previous = SetResumeSwitches("0", "1");
+        try {
+            var (cmd, _, _, context) = Arrange(arguments: "--help");
+            var (_, outputOff) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+            outputOff.Should().Contain("支持: list, run <name>, status <id>");
+
+            Environment.SetEnvironmentVariable("JCC_WORKFLOW_RESUME", "1");
+            var (cmdOn, _, _, contextOn) = Arrange(arguments: "--help");
+            var (_, outputOn) = await CommandTestHarness.CaptureOutputAsync(() => cmdOn.ExecuteAsync(contextOn));
+            outputOn.Should().Contain("支持: list, run <name>, resume <name>, status <id>");
+        } finally {
+            RestoreResumeSwitches(previous);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_UnknownAction_WithResumeFlagOn_MentionsResume() {
+        var previous = SetResumeSwitches("1", "1");
+        try {
+            var (cmd, _, _, context) = Arrange(arguments: "bogus");
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("bogus");
+            output.Should().Contain("list, run, resume, status");
+        } finally {
+            RestoreResumeSwitches(previous);
+        }
     }
 }

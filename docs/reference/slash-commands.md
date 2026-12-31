@@ -158,7 +158,7 @@
 | `/summary` | 显示当前会话摘要 | — | — | — | — |
 | `/tag` | 为当前会话添加或管理标签 | action=add\|remove\|list, tag_name | — | — | — |
 | `/upgrade` | 检查并执行自升级 | action=check\|force\|download\|apply\|auto | — | — | — |
-| `/workflows` | 管理工作流 | action=list\|run\|status, name | — | — | — |
+| `/workflows` | 管理工作流 | action=list\|run\|resume\|status, name | — | — | — |
 
 ## Task
 

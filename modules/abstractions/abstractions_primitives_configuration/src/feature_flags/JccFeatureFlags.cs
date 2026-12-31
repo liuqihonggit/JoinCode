@@ -468,6 +468,18 @@ public static class JccFeatureFlags {
     /// <summary>UserPromptSubmit Hook-运行上下文子开关（挂在 UserPromptSubmitContext 下；开启时载荷带 model 与 context_window）。</summary>
     public static bool UserPromptSubmitRuntimeEnabled => IsEnabled(JccFeatureFlag.UserPromptSubmitRuntime);
 
+    /// <summary>钩子失败阻断总开关（默认关闭；开启后声明了 onFailure: block 的钩子执行失败时升格为阻断，拒绝本次工具执行）。</summary>
+    public static bool HookFailureBlockEnabled => IsEnabled(JccFeatureFlag.HookFailureBlock);
+
+    /// <summary>钩子失败阻断-详情子开关（挂在 HookFailureBlock 下；开启时阻断消息带钩子显示名与原始失败原因，关闭时用固定短文案）。</summary>
+    public static bool HookFailureBlockDetailEnabled => IsEnabled(JccFeatureFlag.HookFailureBlockDetail);
+
+    /// <summary>工作流断点恢复总开关（默认关闭；开启后 /workflows resume &lt;name&gt; 按快照跳过已完成步骤、从失败或被中止的步骤继续）。</summary>
+    public static bool WorkflowResumeEnabled => IsEnabled(JccFeatureFlag.WorkflowResume);
+
+    /// <summary>工作流断点恢复-报告子开关（挂在 WorkflowResume 下；开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑）。</summary>
+    public static bool WorkflowResumeReportEnabled => IsEnabled(JccFeatureFlag.WorkflowResumeReport);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **151** / 阈值 **6** / 参数 **1221** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **155** / 阈值 **6** / 参数 **1221** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -180,6 +180,10 @@
 | `UserPromptSubmitContext` | false | `JCC_USER_PROMPT_SUBMIT_CONTEXT` | UserPromptSubmit Hook 上下文总开关（默认关闭；开启后 UserPromptSubmit 载荷附 attachments / model / context_window，对齐 Claude Code 2.1.348 / 2.1.345） |
 | `UserPromptSubmitAttachments` | true | `JCC_USER_PROMPT_SUBMIT_ATTACHMENTS` | UserPromptSubmit Hook-附件子开关（默认启用；挂在 UserPromptSubmitContext 下，开启时载荷带 attachments 数组） |
 | `UserPromptSubmitRuntime` | true | `JCC_USER_PROMPT_SUBMIT_RUNTIME` | UserPromptSubmit Hook-运行上下文子开关（默认启用；挂在 UserPromptSubmitContext 下，开启时载荷带 model 与 context_window.context_window_size） |
+| `HookFailureBlock` | false | `JCC_HOOK_FAILURE_BLOCK` | 钩子失败阻断总开关（默认关闭；开启后声明了 onFailure: block 的钩子执行失败（非零退出 / 异常 / 超时）时升格为阻断，拒绝本次工具执行，对齐 Codex 0.173 / Claude Code 2.1.317） |
+| `HookFailureBlockDetail` | true | `JCC_HOOK_FAILURE_BLOCK_DETAIL` | 钩子失败阻断-详情子开关（默认启用；挂在 HookFailureBlock 下，开启时阻断消息带钩子显示名与原始失败原因，关闭时用固定短文案） |
+| `WorkflowResume` | false | `JCC_WORKFLOW_RESUME` | 工作流断点恢复总开关（默认关闭；开启后 /workflows resume 按快照跳过已完成步骤、从失败或被中止的步骤继续，对齐 Claude Code 2.1.345） |
+| `WorkflowResumeReport` | true | `JCC_WORKFLOW_RESUME_REPORT` | 工作流断点恢复-报告子开关（默认启用；挂在 WorkflowResume 下，开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑） |
 
 ## 安全阈值（thresholds）
 

@@ -44,29 +44,29 @@ public static partial class BashRegexCheckRegistry {
             {
                 if (HasUnescapedChar(cmd, '`'))
                     return Fail(BashSecurityCheckId.CommandSubstitution, "命令包含反引号（`）用于命令替换", true);
-                if (Regex.IsMatch(cmd, @"<\("))
+                if (BashSecurityRegex.ProcessSubstitutionInRegex().IsMatch(cmd))
                     return Fail(BashSecurityCheckId.CommandSubstitution, "命令包含进程替换 <()", true);
-                if (Regex.IsMatch(cmd, @">\("))
+                if (BashSecurityRegex.ProcessSubstitutionOutRegex().IsMatch(cmd))
                     return Fail(BashSecurityCheckId.CommandSubstitution, "命令包含进程替换 >()", true);
-                if (Regex.IsMatch(cmd, @"=\("))
+                if (BashSecurityRegex.ZshProcessSubstitutionRegex().IsMatch(cmd))
                     return Fail(BashSecurityCheckId.CommandSubstitution, "命令包含Zsh进程替换 =()", true);
-                if (Regex.IsMatch(cmd, @"(?:^|[\s;&|])=[a-zA-Z_]"))
+                if (BashSecurityRegex.ZshEqualsExpansionRegex().IsMatch(cmd))
                     return Fail(BashSecurityCheckId.CommandSubstitution, "命令包含Zsh equals展开(=cmd)", true);
-                if (Regex.IsMatch(cmd, @"\$\("))
+                if (BashSecurityRegex.CommandSubstitutionRegex().IsMatch(cmd))
                     return Fail(BashSecurityCheckId.CommandSubstitution, "命令包含$() 命令替换", true);
-                if (Regex.IsMatch(cmd, @"\$\{"))
+                if (BashSecurityRegex.BraceParameterExpansionRegex().IsMatch(cmd))
                     return Fail(BashSecurityCheckId.CommandSubstitution, "命令包含${} 参数替换", true);
-                if (Regex.IsMatch(cmd, @"\$\["))
+                if (BashSecurityRegex.OldArithmeticExpansionRegex().IsMatch(cmd))
                     return Fail(BashSecurityCheckId.CommandSubstitution, "命令包含$[] 旧式算术展开", true);
-                if (Regex.IsMatch(cmd, @"~\["))
+                if (BashSecurityRegex.ZshTildeBracketRegex().IsMatch(cmd))
                     return Fail(BashSecurityCheckId.CommandSubstitution, "命令包含Zsh参数展开 ~[", true);
-                if (Regex.IsMatch(cmd, @"\(e:"))
+                if (BashSecurityRegex.ZshGlobQualifierERegex().IsMatch(cmd))
                     return Fail(BashSecurityCheckId.CommandSubstitution, "命令包含Zsh glob限定符 (e:", true);
-                if (Regex.IsMatch(cmd, @"\(\+"))
+                if (BashSecurityRegex.ZshGlobQualifierPlusRegex().IsMatch(cmd))
                     return Fail(BashSecurityCheckId.CommandSubstitution, "命令包含Zsh glob限定符 (+", true);
-                if (Regex.IsMatch(cmd, @"\}\s*always\s*\{"))
+                if (BashSecurityRegex.ZshAlwaysBlockRegex().IsMatch(cmd))
                     return Fail(BashSecurityCheckId.CommandSubstitution, "命令包含Zsh always块", true);
-                if (Regex.IsMatch(cmd, @"<#"))
+                if (BashSecurityRegex.PowerShellCommentRegex().IsMatch(cmd))
                     return Fail(BashSecurityCheckId.CommandSubstitution, "命令包含PowerShell注释语法", true);
                 return Safe();
             }),
@@ -74,7 +74,7 @@ public static partial class BashRegexCheckRegistry {
         new(BashSecurityCheckId.IfsInjection,
             "命令包含IFS变量使用，可能绕过安全验证",
             cmd => (cmd.Contains("$IFS", StringComparison.Ordinal) ||
-                    Regex.IsMatch(cmd, @"\$\{[^}]*IFS"))
+                    BashSecurityRegex.IfsBraceReferenceRegex().IsMatch(cmd))
                 ? Fail(BashSecurityCheckId.IfsInjection, "命令包含IFS变量使用，可能绕过安全验证", true)
                 : Safe()),
 
@@ -93,7 +93,7 @@ public static partial class BashRegexCheckRegistry {
                 var baseCmd = "";
                 foreach (var token in tokens)
                 {
-                    if (Regex.IsMatch(token, @"^[A-Za-z_]\w*=")) continue;
+                    if (BashSecurityRegex.EnvAssignmentPrefixRegex().IsMatch(token)) continue;
                     if (CommandPrefixSkips.Contains(token)) continue;
                     baseCmd = token;
                     break;
@@ -101,7 +101,7 @@ public static partial class BashRegexCheckRegistry {
                 if (BashSecurityConstants.ZshDangerousBuiltins.Contains(baseCmd))
                     return Fail(BashSecurityCheckId.ZshDangerousCommands, $"命令使用Zsh特有命令 '{baseCmd}'，可能绕过安全检查", true);
                 if (baseCmd.Equals("fc", StringComparison.OrdinalIgnoreCase) &&
-                    Regex.IsMatch(trimmed, @"\s-\S*e"))
+                    BashSecurityRegex.WhitespaceDashThenERegex().IsMatch(trimmed))
                     return Fail(BashSecurityCheckId.ZshDangerousCommands, "命令使用 'fc -e'，可通过编辑器执行任意命令", true);
                 return Safe();
             }),

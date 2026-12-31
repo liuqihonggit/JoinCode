@@ -476,4 +476,10 @@ public enum JccFeatureFlag {
 
     /// <summary>工作流断点恢复-报告子开关（<c>JCC_WORKFLOW_RESUME_REPORT</c>，默认启用；挂在 WorkflowResume 下，开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑）。</summary>
     WorkflowResumeReport,
+
+    /// <summary>概括到此总开关（<c>JCC_REWIND_SUMMARIZE</c>，默认关闭；开启后 /rewind summarize &lt;n&gt; 把前 n 条消息概括为摘要并原样保留其后的消息，对齐 Claude Code /rewind 的 Summarize up to here）。</summary>
+    RewindSummarize,
+
+    /// <summary>概括到此-回执子开关（<c>JCC_REWIND_SUMMARIZE_REPORT</c>，默认启用；挂在 RewindSummarize 下，开启时回执输出概括条数与保留条数，关闭时只输出简短提示）。</summary>
+    RewindSummarizeReport,
 }

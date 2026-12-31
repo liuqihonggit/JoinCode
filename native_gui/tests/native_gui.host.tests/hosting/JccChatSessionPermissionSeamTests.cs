@@ -85,6 +85,7 @@ public class JccChatSessionPermissionSeamTests {
             => Task.CompletedTask;
 
         public Task CompactHistoryAsync(string summary, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task SummarizeHistoryUpToAsync(string? summary, IReadOnlyList<ApiMessage> preservedMessages, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task SwitchHandoffWindowAsync(string handoffDocument, IReadOnlyList<ApiMessage> preservedMessages, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;

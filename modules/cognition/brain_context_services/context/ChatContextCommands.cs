@@ -122,6 +122,12 @@ public sealed record GetCanonicalMessageListCmd(TaskCompletionSource<MessageList
     public override void SetReplyException(Exception ex) => Reply.SetException(ex);
 }
 
+/// <summary>获取纯对话消息（不含系统提示词）— 对应 GetDialogueMessagesAsync</summary>
+public sealed record GetDialogueMessagesCmd(TaskCompletionSource<IReadOnlyList<ApiMessage>> Reply, SessionId SessionId) : ChatContextCommand {
+    /// <inheritdoc />
+    public override void SetReplyException(Exception ex) => Reply.SetException(ex);
+}
+
 /// <summary>保存上下文 — 对应 SaveContextAsync</summary>
 public sealed record SaveContextCmd(TaskCompletionSource Reply, SessionId SessionId) : ChatContextCommand {
     /// <inheritdoc />

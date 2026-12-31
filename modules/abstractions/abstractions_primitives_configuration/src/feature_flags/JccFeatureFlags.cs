@@ -480,6 +480,12 @@ public static class JccFeatureFlags {
     /// <summary>工作流断点恢复-报告子开关（挂在 WorkflowResume 下；开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑）。</summary>
     public static bool WorkflowResumeReportEnabled => IsEnabled(JccFeatureFlag.WorkflowResumeReport);
 
+    /// <summary>概括到此总开关（默认关闭；开启后 /rewind summarize &lt;n&gt; 把前 n 条消息概括为摘要并原样保留其后的消息）。</summary>
+    public static bool RewindSummarizeEnabled => IsEnabled(JccFeatureFlag.RewindSummarize);
+
+    /// <summary>概括到此-回执子开关（挂在 RewindSummarize 下；开启时回执输出概括条数与保留条数，关闭时只输出简短提示）。</summary>
+    public static bool RewindSummarizeReportEnabled => IsEnabled(JccFeatureFlag.RewindSummarizeReport);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

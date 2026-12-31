@@ -467,9 +467,9 @@ jcc-tool-slash — 斜杠命令节点（99 个命令）
     --session-id               string    可选   会话 ID(UUID 精确匹配)或自定义标题搜索关键词,省略时进入交互式会话列表选择器
 
   /rewind — 恢复代码和/或对话到之前的状态
-    用法: /rewind [last|<n>|all]
+    用法: /rewind [last|<n>|all|summarize <n>]
     别名: /checkpoint
-    --target                   string    可选   撤回目标: last=最后一轮(默认), all=全部历史, <n>=撤回到第 n 条消息索引  取值: last/all  默认=last
+    --target                   string    可选   撤回目标: last=最后一轮(默认), all=全部历史, <n>=撤回到第 n 条消息索引, summarize <n>=把前 n 条消息概括为摘要并原样保留其后的消息  取值: last/all/summarize  默认=last
 
   /session — 管理历史会话
     用法: /session [list|resume|delete] [id]

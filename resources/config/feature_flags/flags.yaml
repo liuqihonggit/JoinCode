@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（155 项）
+# flags：布尔安全开关（157 项）
 schema_version: 1
 
 flags:
@@ -1178,3 +1178,18 @@ flags:
     group: behavior
     parent: WorkflowResume
     description: "工作流断点恢复-报告子开关（默认启用；挂在 WorkflowResume 下，开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑）"
+  - key: RewindSummarize
+    env: JCC_REWIND_SUMMARIZE
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "概括到此总开关（默认关闭；开启后 /rewind summarize <n> 把前 n 条消息概括为摘要并原样保留其后的消息，对齐 Claude Code /rewind 的 Summarize up to here）"
+  - key: RewindSummarizeReport
+    env: JCC_REWIND_SUMMARIZE_REPORT
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: RewindSummarize
+    description: "概括到此-回执子开关（默认启用；挂在 RewindSummarize 下，开启时回执输出概括条数与保留条数，关闭时只输出简短提示）"

@@ -322,6 +322,26 @@ public partial class ChatService : IChatService {
     }
 
     /// <summary>
+    /// 概括到此（/rewind summarize）— 清空窗口后写入摘要消息并原样回放边界之后的保留消息；
+    /// 摘要为空时只回放保留消息（摘要生成失败的回滚路径）。
+    /// </summary>
+    public async Task SummarizeHistoryUpToAsync(
+        string? summary,
+        IReadOnlyList<ApiMessage> preservedMessages,
+        CancellationToken cancellationToken = default) {
+        await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+        var context = new ChatAdminContext {
+            Operation = ChatAdminOperation.SummarizeHistoryUpTo,
+            ContextManager = _contextManager,
+            Summary = summary,
+            PreservedMessages = preservedMessages,
+        };
+        await _adminPipeline.ExecuteAsync(context, cancellationToken).ConfigureAwait(false);
+        if (context.Error is not null)
+            throw new WorkflowException("[BRN011] 概括到此切窗失败", context.Error);
+    }
+
+    /// <summary>
     /// 上下文交接切窗（DSG082）— 清空当前窗口并写入静态前缀 + 交接文档 + 保留的最近完整消息
     /// </summary>
     public async Task SwitchHandoffWindowAsync(

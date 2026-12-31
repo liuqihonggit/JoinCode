@@ -17,7 +17,7 @@ public sealed class ChatAdminContext {
     public required IChatContextManager ContextManager { get; init; }
 
     /// <summary>
-    /// 压缩摘要 — CompactHistory 操作使用
+    /// 压缩摘要 — CompactHistory / SummarizeHistoryUpTo 操作使用（SummarizeHistoryUpTo 为空表示只回放保留消息）
     /// </summary>
     public string? Summary { get; init; }
 
@@ -32,7 +32,7 @@ public sealed class ChatAdminContext {
     public string? MapPointer { get; init; }
 
     /// <summary>
-    /// 保留的最近完整消息 — HandoffHistory 操作使用（DSG082）
+    /// 保留的最近完整消息 — HandoffHistory / MapFoldHistory / SummarizeHistoryUpTo 操作使用（DSG082）
     /// </summary>
     public IReadOnlyList<ApiMessage> PreservedMessages { get; init; } = [];
 

@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 16 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断、/workflows 断点恢复 resume）。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 17 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断、/workflows 断点恢复 resume、/rewind 概括到此）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -38,7 +38,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 13 | Hooks | `UserPromptSubmit` 输入附 attachments（CC 2.1.348）、hooks 收到 model 与 context_window（CC 2.1.345） | UserPromptSubmit payload 仅 `prompt` / `session_id` | 缺失 → **本次补齐** |
 | 14 | Hooks | 命令 / MCP 工具 hook 可设 `onFailure: block`，失败即阻断工具（Codex 0.173；CC 2.1.317） | 钩子无 `onFailure` 语义 | 缺失 → **本次补齐** |
 | 15 | 工作流 | `/workflows` 可恢复失败 / 中止的工作流（CC 2.1.345） | `/workflows` 仅 list / run / status | 缺失 → **本次补齐** |
-| 16 | 回退 | `/rewind` 的 「Summarize up to here」（CC W20） | `/rewind` 仅 `last` / `<n>` / `all` | 缺失 → 未做 |
+| 16 | 回退 | `/rewind` 的 「Summarize up to here」（CC W20） | `/rewind` 仅 `last` / `<n>` / `all` | 缺失 → **本次补齐**（`/rewind summarize <n>`） |
 | 17 | 记忆 | `MEMORY.md` 超 200 行 / 25KB 的启动告警 + `/status` 行（CC 2.1.354） | 有 `.jcc/memory/MEMORY.md` 分层记忆，无加载上限告警 | 缺失 → **本次补齐** |
 | 18 | 模型 | Opus 5.6 / Sonnet 5.6 / Haiku 5.5（CC 2.1.354 / 2.1.339） | 多供应商，模型 id 由配置决定 | 具备（配置可切换） |
 | 19 | 模型选择 | `/model` 搜索框（>25 个模型，CC 2.1.334） | `ModelCommand` 无检索入口 | 缺失 → 未做 |
@@ -200,6 +200,19 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 开关族：总开关 `WorkflowResume`（`JCC_WORKFLOW_RESUME`，默认关闭；关闭时 `resume` 落到未知操作提示，支持清单仍是 `list, run, status`，帮助文本不变）+ 报告子开关 `WorkflowResumeReport`（`JCC_WORKFLOW_RESUME_REPORT`，默认启用；关时静默续跑，不输出恢复摘要）。
 - 恢复相关输出沿用同文件既有的直写字面量风格：`Host*` 前缀的 StringKey 常量会被 `Verify-PrimitiveCatalog.py` 按 host 词元计入「URL/端点」原始类型基线（只减不增），故不新增该前缀常量。
 
+### 3.17 /rewind 概括到此 Summarize up to here（Claude Code W20）
+
+- 语义：把对话边界之前的消息压成一条摘要，从边界消息起的后续消息原样保留。命令形态 `/rewind summarize <n>`：`n` = 被概括的前 n 条对话消息（1 起，索引与 `/rewind <n>` 同口径），`n == 对话总数` 等价全量压缩。
+- `IChatContextManager.GetDialogueMessagesAsync`（`modules/abstractions/abstractions_interfaces/interfaces/chat/IChatContextManager.cs` + `ChatContextCommands.GetDialogueMessagesCmd` + `ChatContextManager`）：返回不含系统提示词的纯对话**快照**（`ToMessages()` 是存储内部 List 引用，截断 / 追加会原地改写，处理器侧必须拷贝——否则「先截断、再取尾段」会拿到空尾段），索引与 `RewindToMessageIndexAsync` 的 `TruncateTo` 同口径。
+- `IChatService.SummarizeHistoryUpToAsync(summary?, preservedMessages)` + `ChatAdminOperation.SummarizeHistoryUpTo`（`summarize_history_up_to`）+ 新处理器 `SummarizeHistoryUpToHandler`（`modules/cognition/brain_context_services/admin/handlers/`，登记进 `resources/composition/services/context.yaml`）：清空窗口 → `Summary` 非空时 `AddCompactSummaryMessageAsync("[对话摘要（到此为止）]\n{summary}")`（带 `isCompactSummary` 标记）→ 逐条 `ChatMessagePersister.PersistAsync` 回放保留消息（assistant tool-call、tool 结果元数据与多模态块原样保留）；`Summary` 为空时只回放保留消息（生成失败的回滚路径）。
+- 命令流程（`RewindCommand.ExecuteSummarizeAsync`）：
+  1. 校验：缺边界 / `--help` → `用法: /rewind summarize <n>`；非整数或 `< 1` → `无效消息索引: …`；`RewindSummarizePlan.ValidateBoundary`（`modules/composition/slash/brain/session/RewindSummarizePlan.cs` 纯函数）判空对话 `当前没有可概括的对话`、越界 `消息索引 n 超出范围 [1, N]`；缺 `IChatContextManager` → `当前环境不支持概括到此（缺少上下文管理器）`。校验不通过不调任何服务。
+  2. 截断：`RewindToMessageIndexAsync(n)` 先裁掉尾段，让模型只看到前缀（对齐 `partial_compact_up_to` 模板「你在此处看不到它们」的语义）；撤回失败按 `PrintResult` 报 `撤回失败：…`，不生成摘要。
+  3. 生成：`CompactPromptTemplate.GetPartialCompactPrompt(null, CompactDirection.UpTo)` 走 `partial_compact_up_to` 模板，`SendMessageAsync` 取回复 → `FormatCompactSummary` 去 `<analysis>` 提 `<summary>`；空响应（`IsEmptyResponseFallback`）→ 提示 `未生成摘要（模型或网络不可用），请用 /status 检查模型与凭据后重试`，异常 → `生成摘要失败: …`；两条路径都经 `RecoverDialogueAsync` 用 `SummarizeHistoryUpToAsync(null, 原对话)` 回滚原对话历史，回滚成功输出 `已恢复原对话历史`（回滚失败走 `恢复对话历史失败: …`）。
+  4. 落窗：`SummarizeHistoryUpToAsync(summary, dialogue[n..])` → 回执 `已概括到此：前 n 条消息压成 1 条摘要，保留 k 条消息（当前共 k+1 条）`；落窗抛异常同样回滚原对话。
+- 命令元数据：`Usage` / `ArgumentHint` → `/rewind [last|<n>|all|summarize <n>]`，`target` 参数描述加 `summarize <n>=…`、`Enum` 加 `summarize`；`help.txt` / `docs/reference/slash-commands.md` 重生成。帮助文本随总开关二值变化：关时只打印 `/rewind [last|<n>|all]` 与三行旧说明，`summarize <n>` 行只在总开关开时出现；总开关关时 `summarize …` 落入原「未知参数」分支。
+- 开关族：总开关 `RewindSummarize`（`JCC_REWIND_SUMMARIZE`，默认关闭）+ 回执子开关 `RewindSummarizeReport`（`JCC_REWIND_SUMMARIZE_REPORT`，默认启用；关时回执只输出「已概括到此」）。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -242,6 +255,8 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 钩子失败阻断开关 | `flags.yaml` +2（153 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（242 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 | 工作流断点恢复 | `IWorkflowTaskExecutor.LoadCheckpointAsync` + `WorkflowResumeBrief.Describe` + `/workflows resume <name>`（`WorkflowsCommand`）；Usage / 枚举 / help.txt / slash-commands.md 同步 | `WorkflowResumeBriefTests` 6 例 + `WorkflowTaskExecutorCheckpointTests` 2 例 + `WorkflowsCommandTest` 25 例通过；探针 wfresume 三态 | 已完成 |
 | 工作流断点恢复开关 | `flags.yaml` +2（155 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（244 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-SlashCommandPolicies.py` 通过 | 已完成 |
+| /rewind 概括到此 | `IChatContextManager.GetDialogueMessagesAsync`（快照）+ `IChatService.SummarizeHistoryUpToAsync` + `ChatAdminOperation.SummarizeHistoryUpTo` + `SummarizeHistoryUpToHandler` + `RewindSummarizePlan` + `RewindCommand.ExecuteSummarizeAsync`；Usage / 枚举 / help.txt / slash-commands.md 同步 | `SummarizeHistoryUpToHandlerTests` 5 例 + `ChatContextManagerDialogueTests` 3 例 + `RewindCommandTest` 15 例通过；探针 rewsum 三态 | 已完成 |
+| 概括到此开关 | `flags.yaml` +2（157 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（246 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-SlashCommandPolicies.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
 
@@ -264,6 +279,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `UserPromptSubmitContextFields.Append` + `HookPromptAttachment` + `UserPromptSubmitHookRunner.RunAsync` 可选参数 + `UserPromptSubmitContext` / `UserPromptSubmitAttachments` / `UserPromptSubmitRuntime` 开关 | `UserPromptSubmitHookRunner.RunAsync`（UserPromptSubmit 载荷） | 是 | 是（`featauditprobe` upsctx 三态：全关 `keys=prompt`；总开子关 `keys=prompt`；全开 `keys=prompt,attachments,model,context_window`；`UserPromptSubmitContextFieldsTests` 3 例通过） |
 | `HookFailureBlocking` + `HookCommand.OnFailure` + `HookOrchestrator.CompleteHookResult` + `HookFailureBlock` / `HookFailureBlockDetail` 开关 | `HookOrchestrator.ExecuteSingleHookAsync`（所有 hook 结果出口）→ `PreToolUseHookMiddleware` / `PermissionHookExecutor` 的 Blocking 判定 | 是 | 是（`featauditprobe` hookfailure 三态：全关 `outcome=NonBlockingError prevent=False message=boom`；总开子关 `outcome=Blocking prevent=True message=钩子执行失败（onFailure=block），已阻断本次执行`；全开 `outcome=Blocking prevent=True message=钩子 exit 1 执行失败，按 onFailure=block 阻断本次执行：boom`；`HookFailureBlockingTests` 12 例通过） |
 | `WorkflowResumeBrief` + `IWorkflowTaskExecutor.LoadCheckpointAsync` + `/workflows resume` + `WorkflowResume` / `WorkflowResumeReport` 开关 | `WorkflowsCommand.ExecuteAsync`（resume 分支）→ `ResumeWorkflowAsync` → `ResumeFromCheckpointAsync` → `ExecuteWorkflowPluginAsync`（既有执行器按快照续跑） | 是 | 是（`featauditprobe` wfresume 三态：全关 `resume=(off)`；总开·报告子关 `restorable=1/3 next=step-2 allDone=False report=False`；全开 `restorable=1/3 next=step-2 allDone=False report=True`；`WorkflowsCommandTest` 25 例通过，含 10 例 resume 分支） |
+| `SummarizeHistoryUpToHandler` + `IChatContextManager.GetDialogueMessagesAsync` + `IChatService.SummarizeHistoryUpToAsync` + `RewindSummarizePlan` + `RewindSummarize` / `RewindSummarizeReport` 开关 | `RewindCommand.ExecuteAsync`（summarize 分支）→ 截断重放前缀 → `SummarizeHistoryUpToHandler` 落窗 → 回执 | 是 | 是（`featauditprobe` rewsum 三态：全关 `summarize=(off)`；总开·回执子关 `kept=2 summaryHead=[对话摘要（到此为止）] summaryMeta=True tail=用户消息2,助手回复2 receipt=已概括到此`；全开同解析且 `receipt=已概括到此：前 2 条消息压成 1 条摘要，保留 2 条消息（当前共 3 条）`；`RewindCommandTest` 15 例 + `SummarizeHistoryUpToHandlerTests` 5 例 + `ChatContextManagerDialogueTests` 3 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -579,6 +595,32 @@ flags[wfresume]: master=True report=True
 - 门禁：`Verify-FeatureFlagCatalog.py` → 155 开关（多级 134 / 单级存量基线 21）/ 6 阈值 / 1221 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 244 项（用户 198 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-ConstClassification.py` → 400 项在册通过；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`scripts/generate_slash_cli_node.py`、`Gen-UserReferenceDocs.py`、`Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 244 环境变量）。
 - 构建：`dotnet build modules/apps/cli/JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误；`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 242 个项目通过。
 
+### 6.18 /rewind 概括到此验证（原样）
+
+探针 rewsum 段用真实 `ChatContextManager`（`ProbeState` 假状态存储，静态系统提示 + 4 条对话：用户消息1 / 助手回复1 / 用户消息2 / 助手回复2）调真实 `RewindSummarizePlan.ValidateBoundary` / `FormatReceipt`、真实 `CompactPromptTemplate.GetPartialCompactPrompt(UpTo)` 与真实 `SummarizeHistoryUpToHandler.ExecuteAsync`（边界 2、保留尾段 2 条），三态原样输出（`.xxx/feataudit/probe-rewsum.txt`）：
+
+```
+== [1] 全关 ==
+flags[rewsum]: master=False report=False
+[rewsum] summarize=(off)
+== [2] 总开·回执子开关关 ==
+flags[rewsum]: master=True report=False
+[rewsum] invalidZero=无效消息索引: 0（必须为正整数） invalidRange=消息索引 5 超出范围 [1, 4]
+[rewsum] promptUpTo=True kept=2 summaryHead=[对话摘要（到此为止）] summaryMeta=True tail=用户消息2,助手回复2 receipt=已概括到此
+== [3] 全开 ==
+flags[rewsum]: master=True report=True
+[rewsum] invalidZero=无效消息索引: 0（必须为正整数） invalidRange=消息索引 5 超出范围 [1, 4]
+[rewsum] promptUpTo=True kept=2 summaryHead=[对话摘要（到此为止）] summaryMeta=True tail=用户消息2,助手回复2 receipt=已概括到此：前 2 条消息压成 1 条摘要，保留 2 条消息（当前共 3 条）
+```
+
+- 单测：`dotnet test modules/cognition/brain_context_tests/Brain.Context.Tests.csproj -c Release --filter "FullyQualifiedName~SummarizeHistoryUpToHandlerTests|FullyQualifiedName~ChatContextManagerDialogueTests"` → 通过 8，失败 0（处理器：摘要+尾段重建 / 空摘要回滚 / 空尾段仅摘要 / tool-call 与 tool 结果元数据保留 / Operation 绑定；上下文管理器：纯对话不含系统提示、快照不被撤回与清空改写、随撤回与清空更新）。`dotnet test modules/composition/composition_tests/Composition.Tests.csproj -c Release --filter "FullyQualifiedName~HelpFlagCommandTests|FullyQualifiedName~RewindCommandTest|FullyQualifiedName~WorkflowsCommandTest"` → 通过 158，失败 0（RewindCommandTest 15 例：既有负数索引 1 例 + 帮助二值、总开关关回落未知参数、缺边界用法、非整数 / 0 / 越界 / 空对话 / 缺上下文管理器五种拒绝不调服务、成功按 rewind→send→apply 顺序并校验 UpTo 提示词与保留尾段、回执子开关关短回执、空响应与异常两条回滚、撤回失败不生成、Usage 元数据；顺带修复第 15 项漏改的 `HelpFlagCommandTests` workflows 用法旧文案）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 157 开关（多级 136 / 单级存量基线 21）/ 6 阈值 / 1221 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 246 项（用户 200 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-ConstClassification.py` → 400 项在册通过；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`Verify-PartCatalog.py` → nodes=282 services=959 一致；`scripts/generate_slash_cli_node.py`、`Gen-UserReferenceDocs.py`、`Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 246 环境变量）。
+- 构建：`dotnet build modules/apps/cli/JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误；`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 见 §6.19。
+
+### 6.19 全仓编译（TASK407 第 16 项提交前）
+
+`pwsh -NoProfile -File non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 通过：242 个项目，用时 01:59.27（终版日志 `.xxx\logs\build\20270101-065223-full.log`）。首轮（00:01:50.91）暴露 `native_tui` / `native_gui` 6 处手写 `IChatService` 测试桩（`FakeChatService` / `CompactChatService` / `RecordingChatService`）缺 `SummarizeHistoryUpToAsync`（CS0535），补齐 5 文件 6 个类后复跑通过（00:32.11）。终版（回滚提示重构后）首次复跑遇外部进程同时改写工作区导致 `Abstractions.Primitives.Shared` 编译竞态（CS0117），随即复跑通过。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -588,6 +630,9 @@ flags[wfresume]: master=True report=True
 - 超时路径（`HookTimeoutException` → 编排器通用 catch → `NonBlockingError`）与命令钩子非零退出（`ParseHookOutput` 的 `NonBlockingError`）由代码路径核对与异常/失败结果单测覆盖，未起真实子进程跑超时用例。
 - `/workflows resume` 的 CLI 整链（真 `jcc.exe` 输入斜杠命令）未跑：恢复判定由探针调真实 `WorkflowResumeBrief.Describe` 验证，命令分支由 `WorkflowsCommandTest` 以真实 `WorkflowsCommand` + 真实 `WorkflowPluginHost` + mock 执行器验证；`WorkflowTaskExecutor.ExecuteWorkflowAsync` 的按快照续跑属既有能力，既有 `WorkflowTaskExecutorCheckpointTests` 覆盖。
 - 失败 / 中止场景的端到端续跑（真实执行器 + 真实落盘快照 + 命令层）未联合演练：新增的 `LoadCheckpointAsync` 经真实 `WorkflowStateStore` 往返有单测，`WorkflowResumeBrief` 判定有单测，两者拼接处由 `WorkflowsCommandTest` mock 快照覆盖。
+- `/rewind summarize <n>` 的 CLI 整链（真 `jcc.exe` 输入斜杠命令）未跑：命令分支由 `RewindCommandTest` 以真实 `RewindCommand` + mock `IChatService` / `IChatContextManager` 验证，服务与处理器由探针直接调真实 `ChatContextManager` + `SummarizeHistoryUpToHandler` + `RewindSummarizePlan` 验证；模型调用本身未真实发起（探针只验 `UpTo` 模板方向与切窗结果）。
+- 概括到此的截断走 `RewindToMessageIndexAsync`：会话存储的历史在生成摘要期间处于「已截断」中间态，若进程在模型调用期间崩溃，持久化的可能是截断后的历史；回滚（空摘要回放）只在进程内有效。
+- `GetDialogueMessagesAsync` 索引按对话日志顺序（含 `AddSystemMessageAsync` 追加的系统角色对话消息），与 `RewindToMessageIndexAsync` 的 `TruncateTo` 同口径。
 - §2 中标注「未做 / 未核对」的条目本轮未改代码，留待后续排期。
 
 <!-- 🤖 Auto Decision: REVIEW.md 注入点选在 BuildPromptForContext 统一出口（旧单发 + 审核工作流种子提示共用） / 原因: 两条提示词路径都要吃到规则，否则开关只对其中一条生效 / 替代方案: 只改 BuildPrompt（工作流开启时无效） / 验证: ReviewCommandTest 开/关/子开关 3 例通过 -->
@@ -643,3 +688,8 @@ flags[wfresume]: master=True report=True
 <!-- 🤖 Auto Decision: resume 判定抽成纯函数 WorkflowResumeBrief.Describe（放 Core.Scheduling.Tasks），命令只在「有断点且有未完成步骤」时调既有 ExecuteWorkflowPluginAsync / 执行器（执行器本来就有 RestoreFromSnapshotAsync 按快照跳过已完成与 Skipped 步骤）/ 原因: 不另写第二套续跑逻辑，避免与执行器断点恢复分叉；无断点或已全部完成时不启动执行器，防止空跑 / 替代方案: 命令里直接读 WorkflowSnapshot 拼判断（逻辑散落、无法无 I/O 单测）/ 验证: WorkflowResumeBriefTests 6 例 + WorkflowsCommandTest resume 10 例 + 探针 wfresume 三态 -->
 <!-- 🤖 Auto Decision: 断点读取走 IWorkflowTaskExecutor.LoadCheckpointAsync 而不是给 CommandServices 加 IWorkflowStateStore 并改应用层接线 / 原因: 执行器已持有 _stateStore，接口加一个方法即可，应用层接线点（SlashCommandRunner / EngineServiceContext / CliParts / CliSession）零改动 / 替代方案: CommandServices + CoreServiceSet 加 IWorkflowStateStore 属性并逐处赋值（扩散 6+ 文件）/ 验证: WorkflowTaskExecutorCheckpointTests 新增 2 例（有/无状态存储） -->
 <!-- 🤖 Auto Decision: resume 输出用直写字面量而非新增 StringKey 常量 / 原因: Host* 前缀常量会被 Verify-PrimitiveCatalog.py 按 host 词元计入「URL/端点」原始类型基线（993→998 超基线），同文件 list 子命令本就直写中文 / 替代方案: 新增 5 个 HostWorkflowsResume* 常量（触发基线只减不增门禁）/ 验证: Verify-PrimitiveCatalog.py 12795 处对账通过 -->
+<!-- 🤖 Auto Decision: 概括到此做成 /rewind summarize <n>（沿用 target 参数第四种取值），不新增斜杠命令 / 原因: /rewind 本就是对话回退入口、CC 的 Summarize up to here 也是 /rewind 菜单项；复用既有 target 参数免掉新命令名、策略清单与工具表面派生清单 / 替代方案: 新建独立命令（多一个命令名与权限档、文档全量加行） / 验证: RewindCommandTest 15 例 + 探针 rewsum 三态 + Verify-SlashCommandPolicies 通过 -->
+<!-- 🤖 Auto Decision: 切窗落点新增 ChatAdminOperation.SummarizeHistoryUpTo + 独立处理器（AddCompactSummaryMessageAsync + ChatMessagePersister 逐条回放），不复用 LoadSessionMessagesAsync / 原因: LoadSessionMessages 按 role 重建 ApiMessageRecord 会丢 assistant tool-call / tool 结果元数据与 isCompactSummary 标记，边界后的工具轮次被降级成纯文本；处理器与 HandoffHistoryHandler 同构 / 替代方案: 命令层 LoadSessionMessagesAsync 拼尾段（丢元数据、覆盖风险） / 验证: SummarizeHistoryUpToHandlerTests 5 例（含 tool-call 与 tool 结果元数据保留）+ 探针 summaryMeta=True tail=用户消息2,助手回复2 -->
+<!-- 🤖 Auto Decision: 生成摘要前先 RewindToMessageIndexAsync(n) 截断，不把整段对话交给模型 / 原因: partial_compact_up_to 模板明说「你在此处看不到它们」，模型看到后段会把后段信息写进摘要、与保留尾段重复；/rewind <n> 已是现成的「只留前缀」原语 / 替代方案: 直接对完整历史 SendMessageAsync（语义漂移）；新增只看前缀的专用请求通道（改动面大） / 验证: RewindCommandTest 顺序断言 rewind→send→apply + 空响应 / 异常两条回滚用例 -->
+<!-- 🤖 Auto Decision: 失败回滚复用 SummarizeHistoryUpToAsync(null, 原对话)，不新增 Restore 接口 / 原因: 处理器摘要为空即「只回放保留消息」，与回滚同语义，少一个接口面与一条 DI 路径 / 替代方案: 新增 RestoreDialogueAsync（重复的窗口重建逻辑） / 验证: SummarizeHistoryUpToHandlerTests.Execute_NullSummary_ReplaysPreservedMessagesWithoutSummary + RewindCommandTest 空响应 / 异常两例 -->
+<!-- 🤖 Auto Decision: GetDialogueMessagesAsync 在 actor 内拷贝 ToMessages 结果返回快照，不直接返回存储内部 List 引用 / 原因: SessionStore.ToMessages 零分配返回内部 List，TruncateTo / Append 会原地改写它；概括到此先截断再取尾段，拿活视图会拿到空尾段（单测 Execute_NullSummary… 首轮即因此失败） / 替代方案: 调用方各自 ToList（漏一处即丢历史） / 验证: ChatContextManagerDialogueTests.GetDialogueMessagesAsync_ReturnsSnapshot_UnaffectedByLaterRewind + 处理器 5 例 -->

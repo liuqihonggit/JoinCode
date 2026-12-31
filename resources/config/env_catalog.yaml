@@ -947,6 +947,14 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "工作流断点恢复-报告子开关（默认启用；挂在 JCC_WORKFLOW_RESUME 下，开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑）。"
+  - name: JCC_REWIND_SUMMARIZE
+    category: "工具与外围"
+    audience: user
+    description: "概括到此总开关（默认关闭；开启后 /rewind summarize <n> 把前 n 条消息概括为摘要并原样保留其后的消息，对齐 Claude Code /rewind 的 Summarize up to here）。"
+  - name: JCC_REWIND_SUMMARIZE_REPORT
+    category: "工具与外围"
+    audience: user
+    description: "概括到此-回执子开关（默认启用；挂在 JCC_REWIND_SUMMARIZE 下，开启时回执输出概括条数与保留条数，关闭时只输出简短提示）。"
   - name: JCC_TASKS_OVERVIEW_UNIFIED
     category: "工具与外围"
     audience: user

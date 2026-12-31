@@ -18,6 +18,7 @@ global using JoinCode.Abstractions.Models.Agent;
 global using JoinCode.Abstractions.State;
 global using JoinCode.Abstractions.Utils;
 global using JoinCode.Abstractions.Utils.Diagnostics;
+global using JoinCode.Abstractions.Values;
 global using CoordinatorAgentMessage = JoinCode.Abstractions.Models.Agent.CoordinatorMessage;
 global using MailboxMessage = JoinCode.Abstractions.Models.Agent.CoordinatorMessage;
 global using Microsoft.Extensions.DependencyInjection;

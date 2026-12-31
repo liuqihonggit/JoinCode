@@ -213,11 +213,10 @@ public abstract class WebFetchProviderBase : IWebFetchProvider, IAsyncDisposable
         if (url.Length > MaxUrlLength) {
             return CreateFailure(url, WebFetchFailureKind.InvalidUrl, $"URL exceeds {MaxUrlLength} characters");
         }
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)) {
+        if (!HttpUrl.TryParse(url, out var parsedUrl)) {
             return CreateFailure(url, WebFetchFailureKind.InvalidUrl, "URL must be an absolute HTTP/HTTPS URL");
         }
-        if (!string.IsNullOrEmpty(uri.UserInfo)) {
+        if (!string.IsNullOrEmpty(parsedUrl.Value.UserInfo)) {
             return CreateFailure(url, WebFetchFailureKind.InvalidUrl, "URL must not contain a username or password");
         }
         return null;

@@ -53,9 +53,7 @@ public static class ValidationHelper {
     /// <param name="fieldName">字段名,用于错误消息</param>
     /// <returns>校验失败返回错误消息,通过或空值返回 null</returns>
     public static string? ValidateUrl(string? value, string fieldName) {
-        if (!string.IsNullOrWhiteSpace(value) &&
-            (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
-             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))) {
+        if (!string.IsNullOrWhiteSpace(value) && !HttpUrl.TryParse(value, out _)) {
             return $"无效的 {fieldName} 格式";
         }
         return null;

@@ -118,10 +118,7 @@ public static class MeetingConfigValidator {
         }
     }
 
-    private static bool IsAbsoluteHttpUrl(string raw) =>
-        Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var uri)
-        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
-        && !string.IsNullOrEmpty(uri.Host);
+    private static bool IsAbsoluteHttpUrl(string raw) => HttpUrl.TryParse(raw, out _);
 
     private static bool IsEnvVarName(string raw) {
         var value = raw.Trim();

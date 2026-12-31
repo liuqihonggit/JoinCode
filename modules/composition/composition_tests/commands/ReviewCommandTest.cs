@@ -15,7 +15,8 @@ public sealed class ReviewCommandTest {
     private static (ReviewCommand Command, Mock<IChatService> Chat, ChatCommandContext Context) Arrange(
         string arguments = "",
         string[]? streamChunks = null,
-        Exception? streamError = null) {
+        Exception? streamError = null,
+        IFileSystem? fileSystem = null) {
         var chat = new Mock<IChatService>();
         if (streamError is not null) {
             chat.Setup(c => c.SendMessageStreamAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -29,7 +30,7 @@ public sealed class ReviewCommandTest {
             ChatService = chat.Object,
             CodeService = Mock.Of<ICodeService>(),
             PlanService = Mock.Of<IPlanService>(),
-            FileSystem = TestFileSystem.Current,
+            FileSystem = fileSystem ?? TestFileSystem.Current,
             ServiceProvider = new ServiceCollection().BuildServiceProvider(),
         };
         var context = CommandTestHarness.CreateContext(commandServices, arguments: arguments);
@@ -129,6 +130,76 @@ public sealed class ReviewCommandTest {
         output.Should().Contain("无效 PR 编号: bogus。用法: /review [pr-number] [--fish 3|1]");
         output.Should().NotContain("正在审查...", "参数非法时不能退化成无 PR 号审查");
         chat.Verify(c => c.SendMessageStreamAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Execute_WithReviewMd_FlagOn_InjectsRootInstructionsIntoPrompt() {
+        var prev = Environment.GetEnvironmentVariable("JCC_REVIEW_MD_INSTRUCTIONS");
+        try {
+            Environment.SetEnvironmentVariable("JCC_REVIEW_MD_INSTRUCTIONS", "1");
+            var fs = TestFileSystem.Current;
+            var root = fs.GetCurrentDirectory();
+            fs.CreateDirectory(root);
+            await fs.WriteAllTextAsync(Path.Combine(root, "REVIEW.md"), "重点检查并发安全与空指针", CancellationToken.None);
+            var (cmd, chat, context) = Arrange(arguments: "", fileSystem: fs);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("已加载 REVIEW.md 审查规则");
+            chat.Verify(c => c.SendMessageStreamAsync(
+                It.Is<string>(p => p.Contains("## 审查规则（REVIEW.md）") && p.Contains("重点检查并发安全与空指针")),
+                It.IsAny<CancellationToken>()), Times.Once, "开启后 /review 提示词应带上 REVIEW.md 规则");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_REVIEW_MD_INSTRUCTIONS", prev);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_WithReviewMd_FlagOff_LeavesPromptWithoutReviewInstructions() {
+        var prev = Environment.GetEnvironmentVariable("JCC_REVIEW_MD_INSTRUCTIONS");
+        try {
+            Environment.SetEnvironmentVariable("JCC_REVIEW_MD_INSTRUCTIONS", "0");
+            var fs = TestFileSystem.Current;
+            var root = fs.GetCurrentDirectory();
+            fs.CreateDirectory(root);
+            await fs.WriteAllTextAsync(Path.Combine(root, "REVIEW.md"), "重点检查并发安全与空指针", CancellationToken.None);
+            var (cmd, chat, context) = Arrange(arguments: "", fileSystem: fs);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().NotContain("已加载 REVIEW.md 审查规则");
+            chat.Verify(c => c.SendMessageStreamAsync(
+                It.Is<string>(p => !p.Contains("REVIEW.md")),
+                It.IsAny<CancellationToken>()), Times.Once, "总开关关闭时提示词不得注入 REVIEW.md");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_REVIEW_MD_INSTRUCTIONS", prev);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_WithReviewMd_SubSwitchOff_SkipsThatScope() {
+        var prevMaster = Environment.GetEnvironmentVariable("JCC_REVIEW_MD_INSTRUCTIONS");
+        var prevRoot = Environment.GetEnvironmentVariable("JCC_REVIEW_MD_BASE");
+        var prevFolder = Environment.GetEnvironmentVariable("JCC_REVIEW_MD_NESTED");
+        try {
+            Environment.SetEnvironmentVariable("JCC_REVIEW_MD_INSTRUCTIONS", "1");
+            Environment.SetEnvironmentVariable("JCC_REVIEW_MD_BASE", "0");
+            var fs = TestFileSystem.Current;
+            var root = fs.GetCurrentDirectory();
+            fs.CreateDirectory(root);
+            await fs.WriteAllTextAsync(Path.Combine(root, "REVIEW.md"), "根规则正文", CancellationToken.None);
+            var (cmd, chat, context) = Arrange(arguments: "", fileSystem: fs);
+
+            await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            chat.Verify(c => c.SendMessageStreamAsync(
+                It.Is<string>(p => !p.Contains("根规则正文") && !p.Contains("REVIEW.md")),
+                It.IsAny<CancellationToken>()), Times.Once, "根规则子开关关闭时只列目录级规则，无目录级规则则整块为空");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_REVIEW_MD_INSTRUCTIONS", prevMaster);
+            Environment.SetEnvironmentVariable("JCC_REVIEW_MD_BASE", prevRoot);
+            Environment.SetEnvironmentVariable("JCC_REVIEW_MD_NESTED", prevFolder);
+        }
     }
 
     [Fact]

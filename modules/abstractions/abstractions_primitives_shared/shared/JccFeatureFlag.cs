@@ -341,4 +341,25 @@ public enum JccFeatureFlag {
 
     /// <summary>工具目录相近名建议子开关（<c>JCC_TOOL_CATALOG_SUGGESTIONS</c>，默认启用；挂在 ToolCatalogUnified 下，关闭时未知工具/错分组只报错不给相近建议，ADR 0265）。</summary>
     ToolCatalogSuggestions,
+
+    /// <summary>REVIEW.md 审查规则文件总开关（<c>JCC_REVIEW_MD_INSTRUCTIONS</c>，默认关闭；开启后 /review 注入仓库根与变更目录的 REVIEW.md，对齐 Claude Code 2.1.333/2.1.334）。</summary>
+    ReviewMdInstructions,
+
+    /// <summary>REVIEW.md 仓库根规则子开关（<c>JCC_REVIEW_MD_BASE</c>，默认启用；挂在 ReviewMdInstructions 下，关闭时不收仓库根规则）。</summary>
+    ReviewMdBase,
+
+    /// <summary>REVIEW.md 目录级规则子开关（<c>JCC_REVIEW_MD_NESTED</c>，默认启用；挂在 ReviewMdInstructions 下，关闭时不收变更目录规则）。</summary>
+    ReviewMdNested,
+
+    /// <summary>会话任务总览总开关（<c>JCC_TASKS_OVERVIEW_UNIFIED</c>，默认关闭；开启后 /tasks list 汇总目标/定时任务/对话分支，对齐 Claude Code 2.1.329）。</summary>
+    TasksOverviewUnified,
+
+    /// <summary>会话任务总览-目标子开关（<c>JCC_TASKS_OVERVIEW_GOAL</c>，默认启用；挂在 TasksOverviewUnified 下）。</summary>
+    TasksOverviewGoal,
+
+    /// <summary>会话任务总览-定时子开关（<c>JCC_TASKS_OVERVIEW_CRON</c>，默认启用；挂在 TasksOverviewUnified 下）。</summary>
+    TasksOverviewCron,
+
+    /// <summary>会话任务总览-分支子开关（<c>JCC_TASKS_OVERVIEW_FORK</c>，默认启用；挂在 TasksOverviewUnified 下）。</summary>
+    TasksOverviewFork,
 }

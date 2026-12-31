@@ -345,6 +345,27 @@ public static class JccFeatureFlags {
     public static bool ToolCatalogSuggestionsEnabled => IsEnabled(JccFeatureFlag.ToolCatalogSuggestions);
 
 
+    /// <summary>REVIEW.md 审查规则文件总开关（默认关闭；开启后 /review 注入仓库根与变更目录的 REVIEW.md 规则，对齐 Claude Code 2.1.333/2.1.334）。</summary>
+    public static bool ReviewMdInstructionsEnabled => IsEnabled(JccFeatureFlag.ReviewMdInstructions);
+
+    /// <summary>REVIEW.md 仓库根规则子开关（挂在 ReviewMdInstructions 下；关闭时不收仓库根 REVIEW.md）。</summary>
+    public static bool ReviewMdBaseEnabled => IsEnabled(JccFeatureFlag.ReviewMdBase);
+
+    /// <summary>REVIEW.md 目录级规则子开关（挂在 ReviewMdInstructions 下；关闭时不收变更文件祖先目录的 REVIEW.md）。</summary>
+    public static bool ReviewMdNestedEnabled => IsEnabled(JccFeatureFlag.ReviewMdNested);
+
+    /// <summary>会话任务总览总开关（默认关闭；开启后 /tasks list 汇总目标/定时任务/对话分支，对齐 Claude Code 2.1.329）。</summary>
+    public static bool TasksOverviewUnifiedEnabled => IsEnabled(JccFeatureFlag.TasksOverviewUnified);
+
+    /// <summary>会话任务总览-目标子开关（挂在 TasksOverviewUnified 下）。</summary>
+    public static bool TasksOverviewGoalEnabled => IsEnabled(JccFeatureFlag.TasksOverviewGoal);
+
+    /// <summary>会话任务总览-定时子开关（挂在 TasksOverviewUnified 下）。</summary>
+    public static bool TasksOverviewCronEnabled => IsEnabled(JccFeatureFlag.TasksOverviewCron);
+
+    /// <summary>会话任务总览-分支子开关（挂在 TasksOverviewUnified 下）。</summary>
+    public static bool TasksOverviewForkEnabled => IsEnabled(JccFeatureFlag.TasksOverviewFork);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（82 项）
+# flags：布尔安全开关（89 项）
 schema_version: 1
 
 flags:
@@ -835,3 +835,57 @@ flags:
     group: behavior
     parent: ToolCatalogUnified
     description: "工具目录相近名建议子开关（默认启用；挂在 ToolCatalogUnified 下，开启后未知工具/错分组给出「你是不是想用」相近建议，关闭只报错不给建议，ADR 0265）"
+  - key: ReviewMdInstructions
+    env: JCC_REVIEW_MD_INSTRUCTIONS
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "REVIEW.md 审查规则文件总开关（默认关闭；开启后 /review 把仓库根与变更文件祖先目录的 REVIEW.md 注入审查提示词，关闭时提示词逐字不变；对齐 Claude Code 2.1.333/2.1.334）"
+  - key: ReviewMdBase
+    env: JCC_REVIEW_MD_BASE
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: ReviewMdInstructions
+    description: "REVIEW.md 仓库根规则子开关（默认启用；挂在 ReviewMdInstructions 下，关闭时 /review 不读取仓库根 REVIEW.md）"
+  - key: ReviewMdNested
+    env: JCC_REVIEW_MD_NESTED
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: ReviewMdInstructions
+    description: "REVIEW.md 目录级规则子开关（默认启用；挂在 ReviewMdInstructions 下，关闭时 /review 不读取变更文件祖先目录的 REVIEW.md）"
+  - key: TasksOverviewUnified
+    env: JCC_TASKS_OVERVIEW_UNIFIED
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "会话任务总览总开关（默认关闭；开启后 /tasks list 汇总会话目标、定时任务与对话分支，关闭时列表与旧版逐字一致；对齐 Claude Code 2.1.329）"
+  - key: TasksOverviewGoal
+    env: JCC_TASKS_OVERVIEW_GOAL
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: TasksOverviewUnified
+    description: "会话任务总览-目标子开关（默认启用；挂在 TasksOverviewUnified 下，开启后 /tasks list 列出活跃 /goal 目标并允许 /tasks kill 暂停）"
+  - key: TasksOverviewCron
+    env: JCC_TASKS_OVERVIEW_CRON
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: TasksOverviewUnified
+    description: "会话任务总览-定时子开关（默认启用；挂在 TasksOverviewUnified 下，开启后 /tasks list 列出 Cron 任务并允许 /tasks kill 删除）"
+  - key: TasksOverviewFork
+    env: JCC_TASKS_OVERVIEW_FORK
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: TasksOverviewUnified
+    description: "会话任务总览-分支子开关（默认启用；挂在 TasksOverviewUnified 下，开启后 /tasks list 列出当前会话的 /fork 分支）"

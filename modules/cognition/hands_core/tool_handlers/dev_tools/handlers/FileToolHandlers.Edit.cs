@@ -194,10 +194,11 @@ public partial class FileToolHandlers {
         if (insertRejection is not null) return insertRejection;
         file_path = insertResolvedPath;
 
+        // 工具入参 after_line 为既有 0-based 偏移口径,边界处换算为 LineOffset 传入内部逻辑,外部协议保持不变。
         // ── 执行插入行 ──
         FileLineEditResult result;
         try {
-            result = await _ctx.Edit.FileEditLogic.InsertLinesAfterAsync(file_path, after_line, new_content, cancellationToken).ConfigureAwait(false);
+            result = await _ctx.Edit.FileEditLogic.InsertLinesAfterAsync(file_path, LineOffset.From(after_line), new_content, cancellationToken).ConfigureAwait(false);
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
@@ -259,10 +260,11 @@ public partial class FileToolHandlers {
         if (deleteRejection is not null) return deleteRejection;
         file_path = deleteResolvedPath;
 
+        // 工具入参 start_line/end_line 为既有 1-based 行号口径,边界处换算为 LineNumber 传入内部逻辑,外部协议保持不变。
         // ── 执行删除行 ──
         FileLineEditResult result;
         try {
-            result = await _ctx.Edit.FileEditLogic.DeleteLinesAsync(file_path, start_line, end_line, cancellationToken).ConfigureAwait(false);
+            result = await _ctx.Edit.FileEditLogic.DeleteLinesAsync(file_path, LineNumber.From(start_line), LineNumber.From(end_line), cancellationToken).ConfigureAwait(false);
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {

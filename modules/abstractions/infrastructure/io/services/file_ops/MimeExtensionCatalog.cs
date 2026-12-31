@@ -18,6 +18,12 @@ public static class MimeExtensionCatalog {
     }
 
     /// <summary>
+    /// 从强类型 MIME 推断扩展名；未知类型返回兜底扩展名 "bin"。
+    /// </summary>
+    public static FileExtension GetExtension(MimeType mimeType) =>
+        FileExtension.From(GetExtension(mimeType.Value));
+
+    /// <summary>
     /// 尝试根据MIME类型获取文件扩展名（不含点号） — 消费方可据此区分命中与未知，再决定回退策略
     /// </summary>
     /// <param name="mimeType">MIME 类型字符串，可包含 charset 参数。大小写不敏感。</param>

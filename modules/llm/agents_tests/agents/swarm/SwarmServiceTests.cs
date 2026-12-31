@@ -522,7 +522,7 @@ public sealed class SwarmServiceTests {
                 OriginalCwd = DirectoryPath.From(repoRoot),
                 GitRootPath = DirectoryPath.From(repoRoot),
                 WorktreePath = DirectoryPath.From(Path.Combine(repoRoot, "wt", id.Value)),
-                BranchName = $"worktree-{id.Value}",
+                BranchName = GitBranchName.Parse($"worktree-{id.Value}"),
                 CreatedAt = DateTime.UtcNow
             });
         var merge = new Mock<IWorktreeMergeService>();
@@ -562,7 +562,7 @@ public sealed class SwarmServiceTests {
                 OriginalCwd = DirectoryPath.From(repoRoot),
                 GitRootPath = DirectoryPath.From(repoRoot),
                 WorktreePath = DirectoryPath.From(Path.Combine(repoRoot, "wt", id.Value)),
-                BranchName = $"worktree-{id.Value}",
+                BranchName = GitBranchName.Parse($"worktree-{id.Value}"),
                 CreatedAt = DateTime.UtcNow
             });
         var merge = new Mock<IWorktreeMergeService>();

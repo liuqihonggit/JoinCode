@@ -77,13 +77,13 @@ public sealed partial class WorktreeSpawnMiddleware : ServiceEntity, IUnifiedSpa
             _logger?.LogInformation("[WorktreeSpawn] Agent {AgentId} Worktree 创建成功: {Path}", agentId, worktreePath);
 
             agent.Options.WorktreePath = worktreePath;
-            agent.Options.WorktreeBranch = session.BranchName;
+            agent.Options.WorktreeBranch = session.BranchName.Value;
 
             if (agent.Context is not null) {
                 agent.Context.WorktreePath = worktreePath;
             }
 
-            agent.AddContext($"已创建git worktree,路径是:{worktreePath} 已创建git分支:{session.BranchName}");
+            agent.AddContext($"已创建git worktree,路径是:{worktreePath} 已创建git分支:{session.BranchName.Value}");
             return true;
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "[WorktreeSpawn] 创建 Worktree 异常: {Error}，降级为普通模式", ex.Message);
@@ -109,7 +109,7 @@ public sealed partial class WorktreeSpawnMiddleware : ServiceEntity, IUnifiedSpa
 
             var session = await worktreeManager.GetWorktreeSessionAsync(agentId, ct).ConfigureAwait(false);
             if (session is not null) {
-                context.Agent?.AddContext($"已创建git worktree,路径是:{session.WorktreePath} 已创建git分支:{session.BranchName}");
+                context.Agent?.AddContext($"已创建git worktree,路径是:{session.WorktreePath} 已创建git分支:{session.BranchName.Value}");
             }
             return true;
         } catch (Exception ex) {

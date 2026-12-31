@@ -133,10 +133,10 @@ public sealed partial class AgentHandoffMiddleware : ServiceEntity, IAgentToolMi
             var session = await _worktreeManager.GetWorktreeSessionAsync(agentId, ct).ConfigureAwait(false);
             if (session is not null) {
                 context.WorktreePath = session.WorktreePath.Value;
-                context.WorktreeBranch = session.BranchName;
+                context.WorktreeBranch = session.BranchName.Value;
 
                 responseBuilder.AppendLine($"worktreePath: {session.WorktreePath}");
-                responseBuilder.AppendLine($"worktreeBranch: {session.BranchName}");
+                responseBuilder.AppendLine($"worktreeBranch: {session.BranchName.Value}");
             }
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "Failed to get worktree info for agent {AgentId}", context.AgentId);

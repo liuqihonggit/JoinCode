@@ -36,13 +36,13 @@ public sealed class MergeQueueService : IMergeQueueService {
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var compileOk = await _compileValidator(item.WorktreeBranch, cancellationToken).ConfigureAwait(false);
+        var compileOk = await _compileValidator(item.WorktreeBranch.Value, cancellationToken).ConfigureAwait(false);
         if (!compileOk)
-            return MergeResult.CompileFailed(item.WorkerId, $"分支 {item.WorktreeBranch} 编译未通过");
+            return MergeResult.CompileFailed(item.WorkerId, $"分支 {item.WorktreeBranch.Value} 编译未通过");
 
-        var mergeOk = await _mergeExecutor(item.WorktreeBranch, cancellationToken).ConfigureAwait(false);
+        var mergeOk = await _mergeExecutor(item.WorktreeBranch.Value, cancellationToken).ConfigureAwait(false);
         if (!mergeOk)
-            return MergeResult.MergeFailed(item.WorkerId, $"分支 {item.WorktreeBranch} 合并失败");
+            return MergeResult.MergeFailed(item.WorkerId, $"分支 {item.WorktreeBranch.Value} 合并失败");
 
         return MergeResult.Ok(item.WorktreeBranch, item.WorkerId);
     }

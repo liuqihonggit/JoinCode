@@ -28,19 +28,18 @@ public sealed partial class SnipLogic : ServiceEntity {
     /// 按起始行号与行数异步截取文件内容。UTF-8 文件走零拷贝行索引,其他编码按行流式读取。
     /// </summary>
     /// <param name="filePath">文件路径。</param>
-    /// <param name="startLine">起始行号(从 0 开始,负值自动归零)。</param>
+    /// <param name="start">截取起点(0-based 行偏移)。</param>
     /// <param name="lineCount">要截取的行数,小于等于 0 时返回空字符串。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>截取到的文件行文本。</returns>
-    public async Task<string> SnipLinesAsync(string filePath, int startLine, int lineCount, CancellationToken cancellationToken = default) {
+    public async Task<string> SnipLinesAsync(string filePath, LineOffset start, int lineCount, CancellationToken cancellationToken = default) {
         if (lineCount <= 0)
             return string.Empty;
 
         if (!_fs.FileExists(filePath))
             throw new FileNotFoundException(L.T(StringKey.SnipFileNotFound, filePath), filePath);
 
-        if (startLine < 0)
-            startLine = 0;
+        var startLine = start.Value;
 
         var encoding = await FileEncodingDetector.DetectFromFileAsync(filePath, _fs, cancellationToken).ConfigureAwait(false);
         if (encoding is UTF8Encoding) {
@@ -50,8 +49,8 @@ public sealed partial class SnipLogic : ServiceEntity {
             var ranges = LineSpanIndexer.BuildLineRanges(content.AsSpan(), cancellationToken);
             var result = new StringBuilder();
             for (var i = startLine; i < ranges.Count && i - startLine < lineCount; i++) {
-                var (start, length) = ranges[i];
-                result.Append(content.AsSpan(start, length)).AppendLine();
+                var (offsetStart, length) = ranges[i];
+                result.Append(content.AsSpan(offsetStart, length)).AppendLine();
             }
             return result.ToString();
         }
@@ -75,11 +74,11 @@ public sealed partial class SnipLogic : ServiceEntity {
     /// 按偏移量与限制数异步截取文件行,语义等同于 SnipLinesAsync。
     /// </summary>
     /// <param name="filePath">文件路径。</param>
-    /// <param name="offset">起始行偏移(从 0 开始)。</param>
+    /// <param name="offset">起始行偏移(0-based)。</param>
     /// <param name="limit">要截取的行数。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>截取到的文件行文本。</returns>
-    public async Task<string> SnipOffsetAsync(string filePath, int offset, int limit, CancellationToken cancellationToken = default) {
+    public async Task<string> SnipOffsetAsync(string filePath, LineOffset offset, int limit, CancellationToken cancellationToken = default) {
         return await SnipLinesAsync(filePath, offset, limit, cancellationToken).ConfigureAwait(false);
     }
 

@@ -32,12 +32,12 @@ public sealed partial class McpOutputStorage : ServiceEntity, JoinCode.Abstracti
     /// <param name="mimeType">可选 MIME 类型,用于推断扩展名</param>
     /// <param name="persistId">持久化标识,用于生成文件名</param>
     /// <returns>持久化成功时返回结果对象,失败时返回 null</returns>
-    public async ValueTask<JoinCode.Abstractions.LLM.Chat.PersistBinaryResult?> PersistBinaryContent(byte[] bytes, string? mimeType, PersistId persistId) {
+    public async ValueTask<JoinCode.Abstractions.LLM.Chat.PersistBinaryResult?> PersistBinaryContent(byte[] bytes, MimeType? mimeType, PersistId persistId) {
         var ext = ExtensionForMimeType(mimeType);
         var dir = _baseDir;
         _fs.CreateDirectory(dir);
 
-        var filename = $"{SanitizePersistId(persistId.Value)}.{ext}";
+        var filename = $"{SanitizePersistId(persistId.Value)}.{ext.Value}";
         var filepath = Path.Combine(dir, filename);
 
         try {
@@ -47,7 +47,7 @@ public sealed partial class McpOutputStorage : ServiceEntity, JoinCode.Abstracti
             return null;
         }
 
-        _logger?.LogDebug("Persisted binary content to {Filepath}, size={Size}, ext={Ext}", filepath, bytes.Length, ext);
+        _logger?.LogDebug("Persisted binary content to {Filepath}, size={Size}, ext={Ext}", filepath, bytes.Length, ext.Value);
 
         return new JoinCode.Abstractions.LLM.Chat.PersistBinaryResult {
             Filepath = filepath,
@@ -59,33 +59,16 @@ public sealed partial class McpOutputStorage : ServiceEntity, JoinCode.Abstracti
     /// <summary>
     /// MIME 类型到扩展名映射 — 委托单数据源 MimeExtensionCatalog，未知类型用子类型作为扩展名回退
     /// </summary>
-    private static string ExtensionForMimeType(string? mimeType) {
-        if (MimeExtensionCatalog.TryGetExtension(mimeType, out var ext))
-            return ext;
+    private static FileExtension ExtensionForMimeType(MimeType? mimeType) {
+        var mime = mimeType.GetValueOrDefault();
+        if (mime.IsEmpty)
+            return FileExtension.From("bin");
+        if (MimeExtensionCatalog.TryGetExtension(mime.Value, out var catalogExt))
+            return FileExtension.From(catalogExt);
 
         // 未知类型用子类型作为扩展名（如 application/x-custom → x-custom）
-        if (string.IsNullOrEmpty(mimeType))
-            return "bin";
-
-        var mt = mimeType.AsSpan();
-        var semiIndex = mt.IndexOf(';');
-        if (semiIndex >= 0)
-            mt = mt[..semiIndex];
-        mt = mt.Trim();
-
-        var slashIndex = mt.IndexOf('/');
-        if (slashIndex >= 0 && slashIndex < mt.Length - 1) {
-            var subType = mt[(slashIndex + 1)..];
-            var extChars = new char[subType.Length];
-            subType.CopyTo(extChars);
-            for (var i = 0; i < extChars.Length; i++) {
-                if (extChars[i] == '+')
-                    extChars[i] = '-';
-            }
-            return new string(extChars);
-        }
-
-        return "bin";
+        var fallback = mime.Subtype.Replace('+', '-');
+        return FileExtension.TryParse(fallback, out var parsed) ? parsed : FileExtension.From("bin");
     }
 
     private static string SanitizePersistId(string id) {

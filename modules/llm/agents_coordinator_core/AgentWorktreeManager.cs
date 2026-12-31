@@ -70,7 +70,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
                         AgentId = agentId,
                         OriginalCwd = DirectoryPath.From(Environment.CurrentDirectory),
                         WorktreePath = DirectoryPath.From(hookPath),
-                        BranchName = $"hook-{agentId}",
+                        BranchName = GitBranchName.Parse($"hook-{agentId}"),
                         GitRootPath = DirectoryPath.From(hookPath),
                         CreatedAt = _clock.GetUtcNow(),
                         Existed = false,
@@ -78,7 +78,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
                     };
                     SetWorktreeSession(agentId, session);
                     _logger?.LogInformation("Hook-based worktree created for agent {AgentId} at: {Path}", agentId, hookPath);
-                    FireWorktreeCreated(agentId, hookPath, session.BranchName);
+                    FireWorktreeCreated(agentId, hookPath, session.BranchName.Value);
                     return true;
                 }
             }
@@ -86,12 +86,12 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
             var worktreeResult = await _worktreeService.CreateAgentWorktreeAsync(agentId, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (worktreeResult.Success && worktreeResult.Session != null) {
                 SetWorktreeSession(agentId, worktreeResult.Session);
-                RegisterLifecycleGuard(agentId, worktreeResult.Session.WorktreePath.Value, worktreeResult.Session.GitRootPath.Value, worktreeResult.Session.BranchName);
+                RegisterLifecycleGuard(agentId, worktreeResult.Session.WorktreePath.Value, worktreeResult.Session.GitRootPath.Value, worktreeResult.Session.BranchName.Value);
                 _logger?.LogInformation(
                 AgentCoordinatorConstants.LogMessages.CreateWorktree,
                 AgentCoordinatorConstants.LogMessages.AgentWorktreeManagerPrefix, agentId, worktreeResult.Session.WorktreePath);
 
-                FireWorktreeCreated(agentId, worktreeResult.Session.WorktreePath.Value, worktreeResult.Session.BranchName);
+                FireWorktreeCreated(agentId, worktreeResult.Session.WorktreePath.Value, worktreeResult.Session.BranchName.Value);
                 return true;
             } else {
                 _logger?.LogWarning(
@@ -118,11 +118,11 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
             var worktreeResult = await _worktreeService.CreateAgentWorktreeAsync(agentId, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (worktreeResult.Success && worktreeResult.Session is not null) {
                 SetWorktreeSession(agentId, worktreeResult.Session);
-                RegisterLifecycleGuard(agentId, worktreeResult.Session.WorktreePath.Value, worktreeResult.Session.GitRootPath.Value, worktreeResult.Session.BranchName);
+                RegisterLifecycleGuard(agentId, worktreeResult.Session.WorktreePath.Value, worktreeResult.Session.GitRootPath.Value, worktreeResult.Session.BranchName.Value);
                 _logger?.LogInformation(
                     AgentCoordinatorConstants.LogMessages.CreateWorktree,
                     AgentCoordinatorConstants.LogMessages.AgentWorktreeManagerPrefix, agentId, worktreeResult.Session.WorktreePath);
-                FireWorktreeCreated(agentId, worktreeResult.Session.WorktreePath.Value, worktreeResult.Session.BranchName);
+                FireWorktreeCreated(agentId, worktreeResult.Session.WorktreePath.Value, worktreeResult.Session.BranchName.Value);
                 return worktreeResult.Session;
             }
 
@@ -215,7 +215,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
             }
 
             _logger?.LogInformation("worktree 已移除: {WorktreePath}", session.WorktreePath);
-            FireWorktreeCleaned(agentId, session.WorktreePath.Value, session.BranchName ?? string.Empty);
+            FireWorktreeCleaned(agentId, session.WorktreePath.Value, session.BranchName.IsEmpty ? string.Empty : session.BranchName.Value);
             return WorktreeCleanupDetail.SuccessfullyRemoved;
         } catch (Exception ex) {
             _logger?.LogError(ex, AgentCoordinatorConstants.LogMessages.CleanupWorktreeError, AgentCoordinatorConstants.LogMessages.AgentWorktreeManagerPrefix, agentId);
@@ -230,7 +230,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
     private static WorktreeCleanupDetail KeptDetail(AgentWorktreeSession session, string reason) => new() {
         Kept = true,
         WorktreePath = session.WorktreePath.Value,
-        BranchName = session.BranchName,
+        BranchName = session.BranchName.Value,
         Reason = reason
     };
 
@@ -261,7 +261,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
             AgentId = agentId,
             OriginalCwd = DirectoryPath.From(Environment.CurrentDirectory),
             WorktreePath = DirectoryPath.From(worktreePath),
-            BranchName = branchName,
+            BranchName = GitBranchName.Parse(branchName),
             GitRootPath = DirectoryPath.From(gitRoot),
             CreatedAt = _clock.GetUtcNow(),
             Existed = true,
@@ -275,9 +275,9 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
     /// </summary>
     private async Task<bool> HasWorktreeChangesAsync(AgentWorktreeSession session, CancellationToken cancellationToken) {
         var worktreeService = _worktreeService ?? throw new InvalidOperationException("Worktree service not available.");
-        if (!string.IsNullOrEmpty(session.BaseCommitSha)) {
+        if (session.BaseCommitSha?.IsEmpty == false) {
             var hasUnpushed = await worktreeService.HasUnpushedCommitsAsync(
-                session.WorktreePath.Value, session.BaseCommitSha, cancellationToken).ConfigureAwait(false);
+                session.WorktreePath.Value, session.BaseCommitSha?.Value, cancellationToken).ConfigureAwait(false);
             if (hasUnpushed) {
                 return true;
             }
@@ -414,7 +414,7 @@ public sealed partial class AgentWorktreeManager : ServiceEntity, IAgentWorktree
         }
 
         await _gitRunner.ExecuteAsync(
-            $"branch -D {session.BranchName}",
+            $"branch -D {session.BranchName.Value}",
             session.GitRootPath.Value,
             cancellationToken).ConfigureAwait(false);
 

@@ -82,8 +82,8 @@ public sealed partial class NotebookService : ServiceEntity, INotebookService {
                 } : null,
                 LanguageInfo = !string.IsNullOrEmpty(language) ? new LanguageInfo {
                     Name = language,
-                    MimeType = $"text/x-{language}",
-                    FileExtension = ".py"
+                    MimeType = MimeType.From($"text/x-{language}"),
+                    FileExtension = FileExtension.From("py")
                 } : null
             },
             Cells = new List<NotebookCell>()

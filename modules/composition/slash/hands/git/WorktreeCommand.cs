@@ -115,7 +115,7 @@ public sealed class WorktreeCommand : ChatCommandBase {
 
             if (session is not null) {
                 TerminalHelper.WriteLine($"    智能体: {session.AgentId}");
-                TerminalHelper.WriteLine($"    分支: {session.BranchName}");
+                TerminalHelper.WriteLine($"    分支: {session.BranchName.Value}");
                 TerminalHelper.WriteLine($"    创建时间: {session.CreatedAt:yyyy-MM-dd HH:mm:ss}");
                 if (session.Existed) {
                     TerminalHelper.WriteLine($"{TerminalColors.Warning}    [恢复现有]{AnsiStyleEnumConstants.Reset}");
@@ -309,7 +309,7 @@ public sealed class WorktreeCommand : ChatCommandBase {
             }
 
             TerminalHelper.WriteLine($"  路径: {session.WorktreePath}");
-            TerminalHelper.WriteLine($"  分支: {session.BranchName}");
+            TerminalHelper.WriteLine($"  分支: {session.BranchName.Value}");
             TerminalHelper.WriteLine($"  Git根: {session.GitRootPath}");
 
             if (session.CreationDurationMs.HasValue) {
@@ -356,7 +356,7 @@ public sealed class WorktreeCommand : ChatCommandBase {
 
     private async Task ShowSessionStatusAsync(ChatCommandContext context, IAgentWorktreeService worktreeService, AgentWorktreeSession session) {
         TerminalHelper.WriteLine($"  Worktree: {session.WorktreePath}");
-        TerminalHelper.WriteLine($"  分支: {session.BranchName}");
+        TerminalHelper.WriteLine($"  分支: {session.BranchName.Value}");
         TerminalHelper.WriteLine($"  原始目录: {session.OriginalCwd}");
         TerminalHelper.WriteLine($"  创建时间: {session.CreatedAt:yyyy-MM-dd HH:mm:ss}");
 
@@ -364,7 +364,7 @@ public sealed class WorktreeCommand : ChatCommandBase {
             var hasChanges = await worktreeService.HasUncommittedChangesAsync(session.WorktreePath.Value, context.CancellationToken).ConfigureAwait(false);
             TerminalHelper.WriteLine($"  未提交更改: {(hasChanges ? "是" : "否")}");
 
-            var hasUnpushed = await worktreeService.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, context.CancellationToken).ConfigureAwait(false);
+            var hasUnpushed = await worktreeService.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha?.Value, context.CancellationToken).ConfigureAwait(false);
             TerminalHelper.WriteLine($"  未推送提交: {(hasUnpushed ? "是" : "否")}");
         } else {
             TerminalHelper.WriteLine($"{TerminalColors.Error}  [目录不存在]{AnsiStyleEnumConstants.Reset}");

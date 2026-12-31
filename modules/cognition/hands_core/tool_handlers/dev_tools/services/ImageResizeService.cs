@@ -20,9 +20,9 @@ public sealed partial class ImageResizeService : ServiceEntity, JoinCode.Abstrac
     /// </summary>
     /// <param name="imageBuffer">原始图像字节数据</param>
     /// <param name="originalSize">原始文件大小</param>
-    /// <param name="extension">文件扩展名</param>
+    /// <param name="extension">文件扩展名（不含点）</param>
     /// <returns>缩放/压缩后的结果</returns>
-    public async Task<JoinCode.Abstractions.LLM.Chat.McpImageResizeResult> ResizeAsync(byte[] imageBuffer, long originalSize, string extension) {
+    public async Task<JoinCode.Abstractions.LLM.Chat.McpImageResizeResult> ResizeAsync(byte[] imageBuffer, long originalSize, FileExtension extension) {
         var result = await IO.Services.FileOps.ImageResizer.ResizeAsync(imageBuffer, originalSize, extension).ConfigureAwait(false);
 
         return new JoinCode.Abstractions.LLM.Chat.McpImageResizeResult {

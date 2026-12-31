@@ -124,12 +124,12 @@ public class BinaryContentStorageTests {
         var bytes = new byte[] { 0x25, 0x50, 0x44, 0x46 }; // %PDF header
         var persistId = "webfetch-1234567890-abc123";
 
-        var result = await storage.PersistAsync(bytes, "application/pdf", PersistId.From(persistId)).ConfigureAwait(true);
+        var result = await storage.PersistAsync(bytes, MimeType.From("application/pdf"), PersistId.From(persistId)).ConfigureAwait(true);
 
         result.Success.Should().BeTrue();
         result.FilePath.Should().EndWith("webfetch-1234567890-abc123.pdf");
         result.Size.Should().Be(4);
-        result.Extension.Should().Be("pdf");
+        result.Extension!.Value.ToString().Should().Be("pdf");
         _fs.FileExists(result.FilePath!).Should().BeTrue();
 
         var savedBytes = await _fs.ReadAllBytesAsync(result.FilePath!).ConfigureAwait(true);
@@ -142,10 +142,10 @@ public class BinaryContentStorageTests {
         var bytes = new byte[] { 0x89, 0x50, 0x4E, 0x47 }; // PNG header
         var persistId = "webfetch-test-png";
 
-        var result = await storage.PersistAsync(bytes, "image/png", PersistId.From(persistId)).ConfigureAwait(true);
+        var result = await storage.PersistAsync(bytes, MimeType.From("image/png"), PersistId.From(persistId)).ConfigureAwait(true);
 
         result.Success.Should().BeTrue();
-        result.Extension.Should().Be("png");
+        result.Extension!.Value.ToString().Should().Be("png");
         result.FilePath.Should().EndWith(".png");
     }
 
@@ -155,10 +155,10 @@ public class BinaryContentStorageTests {
         var bytes = new byte[] { 0x00, 0x01, 0x02 };
         var persistId = "webfetch-unknown";
 
-        var result = await storage.PersistAsync(bytes, "application/x-unknown", PersistId.From(persistId)).ConfigureAwait(true);
+        var result = await storage.PersistAsync(bytes, MimeType.From("application/x-unknown"), PersistId.From(persistId)).ConfigureAwait(true);
 
         result.Success.Should().BeTrue();
-        result.Extension.Should().Be("bin");
+        result.Extension!.Value.ToString().Should().Be("bin");
         result.FilePath.Should().EndWith(".bin");
     }
 
@@ -171,7 +171,7 @@ public class BinaryContentStorageTests {
         var result = await storage.PersistAsync(bytes, null, PersistId.From(persistId)).ConfigureAwait(true);
 
         result.Success.Should().BeTrue();
-        result.Extension.Should().Be("bin");
+        result.Extension!.Value.ToString().Should().Be("bin");
     }
 
     [Fact]

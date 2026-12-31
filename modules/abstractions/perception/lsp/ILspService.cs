@@ -1,7 +1,10 @@
 namespace JoinCode.Abstractions.Interfaces.Lsp;
 
 /// <summary>
-/// LSP 服务接口 — 提供语言服务器查询能力
+/// LSP 服务接口 — 提供语言服务器查询能力。
+/// 坐标口径:line/character 均为 LSP 协议 0-based 坐标;对外工具入参的 1-based 行号在调用方换算为 0-based 后再进入本接口。
+/// 本批未将 line 替换为 LineOffset:position 是 line/character 成对坐标,character 列在本批没有对应值对象;
+/// 成对封装留待后续 LspPosition 类型。
 /// </summary>
 public interface ILspService : IAsyncDisposable {
     /// <summary>

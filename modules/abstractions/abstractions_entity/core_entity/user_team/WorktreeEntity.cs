@@ -8,7 +8,7 @@ public sealed class WorktreeEntity : Entity {
     /// <summary>获取 worktree 路径。</summary>
     public string WorktreePath { get; }
     /// <summary>获取或设置分支名称。</summary>
-    public string? BranchName { get; init; }
+    public GitBranchName? BranchName { get; init; }
     /// <summary>获取或设置关联代理标识。</summary>
     public ObjectId? AgentObjectId { get; init; }
     /// <summary>获取或设置 worktree 状态。</summary>
@@ -26,7 +26,7 @@ public sealed class WorktreeEntity : Entity {
         ObjectId sessionId = default)
         : base(ObjectType.Worktree, sessionId, displayName ?? worktreePath) {
         WorktreePath = worktreePath;
-        BranchName = branchName;
+        BranchName = GitBranchName.From(branchName);
         AgentObjectId = agentObjectId;
         Registry.Add(ObjectId, this);
     }

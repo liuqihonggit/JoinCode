@@ -8,8 +8,8 @@ public sealed class ImageResizeResult {
     /// <summary>处理后的图像字节数据</summary>
     public required byte[] Buffer { get; init; }
 
-    /// <summary>媒体类型（如 "image/png", "image/jpeg"）</summary>
-    public required string MediaType { get; init; }
+    /// <summary>媒体类型（如 image/png、image/jpeg）</summary>
+    public required MimeType MediaType { get; init; }
 
     /// <summary>原始宽度</summary>
     public int? OriginalWidth { get; init; }
@@ -35,10 +35,10 @@ public static class ImageResizer {
     /// </summary>
     /// <param name="imageBuffer">原始图像字节数据</param>
     /// <param name="originalSize">原始文件大小</param>
-    /// <param name="extension">文件扩展名（如 "png", "jpg"）</param>
+    /// <param name="extension">文件扩展名（不含点，如 png、jpg）</param>
     /// <returns>缩放/压缩后的结果</returns>
     public static async Task<ImageResizeResult> ResizeAsync(
-        byte[] imageBuffer, long originalSize, string extension) {
+        byte[] imageBuffer, long originalSize, FileExtension extension) {
         if (imageBuffer.Length == 0) throw new InvalidOperationException("[HND001] 图像文件为空（0 字节）");
         try {
             using var bitmap = SKBitmap.Decode(imageBuffer);
@@ -51,7 +51,7 @@ public static class ImageResizer {
                 return BuildResult(imageBuffer, mediaType, originalWidth, originalHeight, originalWidth, originalHeight);
             }
             var needsDimensionResize = originalWidth > FileOperationConfig.ImageMaxWidth || originalHeight > FileOperationConfig.ImageMaxHeight;
-            var isPng = mediaType == "image/png";
+            var isPng = mediaType == PngMime;
             var needsCompressOnly = !needsDimensionResize && originalSize > FileOperationConfig.ImageTargetRawSize;
             var compressedOnly = TryCompressOnly(bitmap, needsCompressOnly, isPng, originalWidth, originalHeight);
             if (compressedOnly is not null) return compressedOnly;
@@ -67,7 +67,10 @@ public static class ImageResizer {
         }
     }
 
-    private static ImageResizeResult BuildResult(byte[] buffer, string mediaType, int origWidth, int origHeight, int displayWidth, int displayHeight) => new() {
+    private static readonly MimeType PngMime = MimeType.Parse("image/png");
+    private static readonly MimeType JpegMime = MimeType.Parse("image/jpeg");
+
+    private static ImageResizeResult BuildResult(byte[] buffer, MimeType mediaType, int origWidth, int origHeight, int displayWidth, int displayHeight) => new() {
         Buffer = buffer, MediaType = mediaType, OriginalWidth = origWidth, OriginalHeight = origHeight, DisplayWidth = displayWidth, DisplayHeight = displayHeight
     };
 
@@ -75,13 +78,13 @@ public static class ImageResizer {
         if (needsCompressOnly && isPng) {
             var pngCompressed = EncodeToPng(bitmap);
             if (pngCompressed.Length <= FileOperationConfig.ImageTargetRawSize)
-                return BuildResult(pngCompressed, "image/png", originalWidth, originalHeight, originalWidth, originalHeight);
+                return BuildResult(pngCompressed, PngMime, originalWidth, originalHeight, originalWidth, originalHeight);
         }
         if (!needsCompressOnly) return null;
         foreach (var quality in new[] { 80, 60, 40, 20 }) {
             var compressed = EncodeToJpeg(bitmap, quality);
             if (compressed.Length <= FileOperationConfig.ImageTargetRawSize)
-                return BuildResult(compressed, "image/jpeg", originalWidth, originalHeight, originalWidth, originalHeight);
+                return BuildResult(compressed, JpegMime, originalWidth, originalHeight, originalWidth, originalHeight);
         }
         return null;
     }
@@ -104,18 +107,18 @@ public static class ImageResizer {
         if (resizedBuffer.Length > FileOperationConfig.ImageTargetRawSize && isPng) {
             var pngCompressed = EncodeToPng(resizedBitmap);
             if (pngCompressed.Length <= FileOperationConfig.ImageTargetRawSize)
-                return BuildResult(pngCompressed, "image/png", originalWidth, originalHeight, width, height);
+                return BuildResult(pngCompressed, PngMime, originalWidth, originalHeight, width, height);
         }
         foreach (var quality in new[] { 80, 60, 40, 20 }) {
             var compressed = EncodeToJpeg(resizedBitmap, quality);
             if (compressed.Length <= FileOperationConfig.ImageTargetRawSize)
-                return BuildResult(compressed, "image/jpeg", originalWidth, originalHeight, width, height);
+                return BuildResult(compressed, JpegMime, originalWidth, originalHeight, width, height);
         }
         var smallerWidth = Math.Min(width, 1000);
         var smallerHeight = (int)Math.Round((double)height * smallerWidth / Math.Max(width, 1));
         using var finalBitmap = ResizeBitmap(bitmap, smallerWidth, smallerHeight);
         var finalBuffer = EncodeToJpeg(finalBitmap, 20);
-        return BuildResult(finalBuffer, "image/jpeg", originalWidth, originalHeight, smallerWidth, smallerHeight);
+        return BuildResult(finalBuffer, JpegMime, originalWidth, originalHeight, smallerWidth, smallerHeight);
     }
 
     /// <summary>
@@ -123,12 +126,12 @@ public static class ImageResizer {
     /// 对齐 TS: maybeResizeAndDownsampleImageBuffer 的 catch 块
     /// </summary>
     private static Task<ImageResizeResult> FallbackResizeAsync(
-        byte[] imageBuffer, long originalSize, string extension) {
+        byte[] imageBuffer, long originalSize, FileExtension extension) {
         // 用 magic bytes 检测实际格式
         var detected = ImageMediaTypeHelper.DetectFromMagicBytes(imageBuffer);
         var mediaType = detected is not null
-            ? ImageMediaTypeHelper.GetMimeType(detected.Value)
-            : $"image/{extension}";
+            ? MimeType.Parse(ImageMediaTypeHelper.GetMimeType(detected.Value))
+            : MimeType.From($"image/{extension.Value}");
 
         // 计算 base64 大小
         var base64Size = (long)Math.Ceiling(originalSize * 4.0 / 3.0);
@@ -186,7 +189,7 @@ public static class ImageResizer {
     /// <summary>
     /// 规范化媒体类型（jpg → jpeg）— 迁移自 ImageSharp IImageFormat.DefaultMimeType
     /// </summary>
-    private static string GetNormalizedMediaType(SKEncodedImageFormat? format, string extension) {
+    private static MimeType GetNormalizedMediaType(SKEncodedImageFormat? format, FileExtension extension) {
         if (format is { } f) {
             var mime = f switch {
                 SKEncodedImageFormat.Jpeg => "image/jpeg",
@@ -199,13 +202,13 @@ public static class ImageResizer {
                 _ => null,
             };
             if (mime is not null)
-                return mime;
+                return MimeType.Parse(mime);
         }
 
         // 从扩展名推断
-        var ext = extension.ToLowerInvariant();
+        var ext = extension.Value;
         if (ext == "jpg") ext = "jpeg";
-        return $"image/{ext}";
+        return MimeType.From($"image/{ext}");
     }
 
     /// <summary>
@@ -261,10 +264,10 @@ public static class ImageResizer {
     /// </summary>
     /// <param name="imageBuffer">标准压缩后的图像字节数据</param>
     /// <param name="maxTokens">最大 token 预算</param>
-    /// <param name="extension">文件扩展名</param>
+    /// <param name="extension">文件扩展名（不含点）</param>
     /// <returns>压缩后的结果；若无法满足预算则返回 null</returns>
     public static Task<ImageResizeResult?> CompressWithTokenBudgetAsync(
-        byte[] imageBuffer, int maxTokens, string extension) {
+        byte[] imageBuffer, int maxTokens, FileExtension extension) {
         if (imageBuffer.Length == 0) return Task.FromResult<ImageResizeResult?>(null);
         var maxBase64Chars = (int)Math.Floor(maxTokens / 0.125);
         var maxBytes = (int)Math.Floor(maxBase64Chars * 0.75);
@@ -274,9 +277,9 @@ public static class ImageResizer {
             var originalWidth = bitmap.Width;
             var originalHeight = bitmap.Height;
             var result = TryProgressiveResize(bitmap, originalWidth, originalHeight, maxBytes)
-                ?? TryFixedResize(bitmap, originalWidth, originalHeight, 800, "image/png", 0, maxBytes)
-                ?? TryFixedResize(bitmap, originalWidth, originalHeight, 600, "image/jpeg", 50, maxBytes)
-                ?? TryFixedResize(bitmap, originalWidth, originalHeight, 400, "image/jpeg", 20, maxBytes);
+                ?? TryFixedResize(bitmap, originalWidth, originalHeight, 800, PngMime, 0, maxBytes)
+                ?? TryFixedResize(bitmap, originalWidth, originalHeight, 600, JpegMime, 50, maxBytes)
+                ?? TryFixedResize(bitmap, originalWidth, originalHeight, 400, JpegMime, 20, maxBytes);
             return Task.FromResult(result);
         } catch {
             return Task.FromResult<ImageResizeResult?>(null);
@@ -291,14 +294,14 @@ public static class ImageResizer {
             if (targetWidth < 50 || targetHeight < 50) break;
             using var scaled = ResizeBitmap(bitmap, targetWidth, targetHeight);
             var pngBuffer = EncodeToPng(scaled);
-            if (pngBuffer.Length <= maxBytes) return BuildResizeResult(pngBuffer, "image/png", originalWidth, originalHeight, targetWidth, targetHeight);
+            if (pngBuffer.Length <= maxBytes) return BuildResizeResult(pngBuffer, PngMime, originalWidth, originalHeight, targetWidth, targetHeight);
             var jpegBuffer = EncodeToJpeg(scaled, 80);
-            if (jpegBuffer.Length <= maxBytes) return BuildResizeResult(jpegBuffer, "image/jpeg", originalWidth, originalHeight, targetWidth, targetHeight);
+            if (jpegBuffer.Length <= maxBytes) return BuildResizeResult(jpegBuffer, JpegMime, originalWidth, originalHeight, targetWidth, targetHeight);
         }
         return null;
     }
 
-    private static ImageResizeResult? TryFixedResize(SKBitmap bitmap, int originalWidth, int originalHeight, int maxWidth, string mediaType, int jpegQuality, int maxBytes) {
+    private static ImageResizeResult? TryFixedResize(SKBitmap bitmap, int originalWidth, int originalHeight, int maxWidth, MimeType mediaType, int jpegQuality, int maxBytes) {
         var targetWidth = Math.Min(originalWidth, maxWidth);
         var targetHeight = (int)Math.Round((double)originalHeight * targetWidth / Math.Max(originalWidth, 1));
         using var resized = ResizeBitmap(bitmap, targetWidth, targetHeight);
@@ -306,7 +309,7 @@ public static class ImageResizer {
         return buffer.Length <= maxBytes ? BuildResizeResult(buffer, mediaType, originalWidth, originalHeight, targetWidth, targetHeight) : null;
     }
 
-    private static ImageResizeResult BuildResizeResult(byte[] buffer, string mediaType, int originalWidth, int originalHeight, int displayWidth, int displayHeight) => new() {
+    private static ImageResizeResult BuildResizeResult(byte[] buffer, MimeType mediaType, int originalWidth, int originalHeight, int displayWidth, int displayHeight) => new() {
         Buffer = buffer,
         MediaType = mediaType,
         OriginalWidth = originalWidth,

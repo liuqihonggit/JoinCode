@@ -8,8 +8,8 @@ public sealed record BinaryPersistResult {
     public string? FilePath { get; init; }
     /// <summary>获取文件大小（字节）。</summary>
     public int Size { get; init; }
-    /// <summary>获取文件扩展名。</summary>
-    public string? Extension { get; init; }
+    /// <summary>获取文件扩展名（不含点）。</summary>
+    public FileExtension? Extension { get; init; }
     /// <summary>获取错误信息。</summary>
     public string? Error { get; init; }
 

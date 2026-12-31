@@ -135,3 +135,4 @@ global using Structura.Collections;
 global using System.IO.Compression;
 global using System.Formats.Tar;
 global using JoinCode.Abstractions.Ids;
+global using JoinCode.Abstractions.Values;

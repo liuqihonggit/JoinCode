@@ -24,9 +24,11 @@ public partial class FileToolHandlers {
 
         file_path = await ResolveSandboxPathAsync(file_path, cancellationToken).ConfigureAwait(false);
 
+        // 工具入参 start_line 为既有 0-based 偏移口径，边界处换算为 LineOffset 传入内部逻辑，外部协议保持不变。
+        var start = LineOffset.From(start_line);
         string content;
         try {
-            content = await _ctx.Edit.SnipLogic.SnipLinesAsync(file_path, start_line, line_count, cancellationToken).ConfigureAwait(false);
+            content = await _ctx.Edit.SnipLogic.SnipLinesAsync(file_path, start, line_count, cancellationToken).ConfigureAwait(false);
         } catch (FileNotFoundException) {
             RecordFileMetrics(FileOperationType.SnipLines, FileOperationResult.Failed);
             var diagnostic = FileSuggestionHelper.BuildFileNotFoundDiagnostic(file_path, _fs);

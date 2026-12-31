@@ -39,8 +39,24 @@ public sealed class NotebookServiceTests : IDisposable {
         doc.Metadata.KernelSpec.Name.Should().Be("python 3");
         doc.Metadata.LanguageInfo.Should().NotBeNull();
         doc.Metadata.LanguageInfo!.Name.Should().Be("python");
-        doc.Metadata.LanguageInfo.MimeType.Should().Be("text/x-python");
-        doc.Metadata.LanguageInfo.FileExtension.Should().Be(".py");
+        doc.Metadata.LanguageInfo.MimeType!.Value.ToString().Should().Be("text/x-python");
+        doc.Metadata.LanguageInfo.FileExtension!.Value.ToString().Should().Be("py");
+    }
+
+    [Fact]
+    public async Task SaveAndLoad_LanguageInfo_PreservesDotPrefixedFileExtension() {
+        var doc = _service.Create("Python 3", "python");
+
+        var saved = await _service.SaveAsync("/notebook.ipynb", doc);
+        saved.Should().BeTrue();
+
+        var read = await _fileOperationService.ReadFileAsync("/notebook.ipynb");
+        read.Success.Should().BeTrue();
+        read.Content.Should().Contain("\"file_extension\": \".py\"");
+
+        var loaded = await _service.LoadAsync("/notebook.ipynb");
+        loaded.Should().NotBeNull();
+        loaded!.Metadata.LanguageInfo!.FileExtension.Should().Be(FileExtension.Parse("py"));
     }
 
     [Fact]

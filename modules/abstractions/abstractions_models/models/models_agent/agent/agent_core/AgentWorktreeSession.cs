@@ -23,7 +23,7 @@ public sealed record AgentWorktreeSession {
     /// <summary>
     /// Git 分支名
     /// </summary>
-    public required string BranchName { get; init; }
+    public required GitBranchName BranchName { get; init; }
 
     /// <summary>
     /// Git 仓库根目录
@@ -38,7 +38,7 @@ public sealed record AgentWorktreeSession {
     /// <summary>
     /// 基础提交 SHA
     /// </summary>
-    public string? BaseCommitSha { get; init; }
+    public CommitSha? BaseCommitSha { get; init; }
 
     /// <summary>
     /// 会话创建时间

@@ -74,38 +74,39 @@ public sealed partial class FileEditLogic : ServiceEntity {
     }
 
     /// <summary>
-    /// 在指定行号之后异步插入新内容,按换行符分割为多行。
+    /// 在指定行偏移之后异步插入新内容,按换行符分割为多行。
     /// </summary>
     /// <param name="filePath">文件路径。</param>
-    /// <param name="afterLine">目标行号(0 表示文件开头插入,等于行数表示末尾追加)。</param>
+    /// <param name="afterLine">插入锚点(0-based 行偏移;0 表示文件开头插入,等于行数表示末尾追加)。</param>
     /// <param name="newContent">要插入的新内容,按 '\n' 分割为多行。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>包含插入行范围与受影响行数的行编辑结果。</returns>
     public async Task<FileLineEditResult> InsertLinesAfterAsync(
         string filePath,
-        int afterLine,
+        LineOffset afterLine,
         string newContent,
         CancellationToken cancellationToken = default) {
+        var afterLineValue = afterLine.Value;
         if (!_fs.FileExists(filePath))
-            return FileLineEditResult.FailureResult(filePath, afterLine, afterLine, FileSuggestionHelper.BuildFileNotFoundDiagnostic(filePath, _fs));
+            return FileLineEditResult.FailureResult(filePath, afterLineValue, afterLineValue, FileSuggestionHelper.BuildFileNotFoundDiagnostic(filePath, _fs));
 
         try {
             return await _fs.EditFileAsync<FileLineEditResult>(filePath, async (bytes, ct) => {
                 var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
                 var allLines = FileTextCore.SplitLines(content);
 
-                if (afterLine < 0 || afterLine > allLines.Length)
-                    return new EditFileTransformResult<FileLineEditResult>(null, FileLineEditResult.FailureResult(filePath, afterLine, afterLine, L.T(StringKey.FileEditLineOutOfRange, afterLine, allLines.Length)));
+                if (afterLineValue > allLines.Length)
+                    return new EditFileTransformResult<FileLineEditResult>(null, FileLineEditResult.FailureResult(filePath, afterLineValue, afterLineValue, L.T(StringKey.FileEditLineOutOfRange, afterLineValue, allLines.Length)));
 
                 var newLines = newContent.Split('\n');
-                var resultLines = FileTextCore.InsertLinesAt(allLines, afterLine + 1, newContent);
+                var resultLines = FileTextCore.InsertLinesAt(allLines, afterLineValue + 1, newContent);
 
                 var updatedFileContent = string.Join("\n", resultLines);
                 var newBytes = FileEncodingDetector.EncodeString(updatedFileContent, encoding);
-                return new EditFileTransformResult<FileLineEditResult>(newBytes, FileLineEditResult.SuccessResult(filePath, afterLine, afterLine + newLines.Length, string.Empty, newContent, updatedFileContent, newLines.Length));
+                return new EditFileTransformResult<FileLineEditResult>(newBytes, FileLineEditResult.SuccessResult(filePath, afterLineValue, afterLineValue + newLines.Length, string.Empty, newContent, updatedFileContent, newLines.Length));
             }, cancellationToken).ConfigureAwait(false);
         } catch (FileNotFoundException) {
-            return FileLineEditResult.FailureResult(filePath, afterLine, afterLine, FileSuggestionHelper.BuildFileNotFoundDiagnostic(filePath, _fs));
+            return FileLineEditResult.FailureResult(filePath, afterLineValue, afterLineValue, FileSuggestionHelper.BuildFileNotFoundDiagnostic(filePath, _fs));
         } catch (OperationCanceledException) {
             throw;
         } catch (Exception ex) {
@@ -113,7 +114,7 @@ public sealed partial class FileEditLogic : ServiceEntity {
                 $"插入行写入失败: {ex.Message}",
                 [new DiagnosticDetail("filePath", filePath), new DiagnosticDetail("exceptionType", ex.GetType().Name)],
                 ["检查文件权限、是否被其他进程锁定。"]);
-            return FileLineEditResult.FailureResult(filePath, afterLine, afterLine, diagnostic);
+            return FileLineEditResult.FailureResult(filePath, afterLineValue, afterLineValue, diagnostic);
         }
     }
 
@@ -121,15 +122,17 @@ public sealed partial class FileEditLogic : ServiceEntity {
     /// 异步删除文件中指定起止行号范围内的行。
     /// </summary>
     /// <param name="filePath">文件路径。</param>
-    /// <param name="startLine">起始行号(从 1 开始)。</param>
-    /// <param name="endLine">结束行号(从 1 开始,超出总行数时自动截断)。</param>
+    /// <param name="start">起始行号(1-based)。</param>
+    /// <param name="end">结束行号(1-based,超出总行数时自动截断)。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>包含实际删除行范围与删除行数的行编辑结果。</returns>
     public async Task<FileLineEditResult> DeleteLinesAsync(
         string filePath,
-        int startLine,
-        int endLine,
+        LineNumber start,
+        LineNumber end,
         CancellationToken cancellationToken = default) {
+        var startLine = start.Value;
+        var endLine = end.Value;
         if (!_fs.FileExists(filePath))
             return FileLineEditResult.FailureResult(filePath, startLine, endLine, FileSuggestionHelper.BuildFileNotFoundDiagnostic(filePath, _fs));
 
@@ -141,7 +144,7 @@ public sealed partial class FileEditLogic : ServiceEntity {
                 var (content, encoding) = FileEncodingDetector.DecodeBytes(bytes);
                 var allLines = FileTextCore.SplitLines(content);
 
-                if (startLine < 1 || startLine > allLines.Length)
+                if (startLine > allLines.Length)
                     return new EditFileTransformResult<FileLineEditResult>(null, FileLineEditResult.FailureResult(filePath, startLine, endLine, L.T(StringKey.FileEditStartLineOutOfRange, startLine, allLines.Length)));
 
                 var actualEndLine = Math.Min(endLine, allLines.Length);

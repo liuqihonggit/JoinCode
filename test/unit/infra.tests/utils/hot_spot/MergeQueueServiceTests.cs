@@ -4,7 +4,7 @@ namespace Infra.Tests.HotSpot;
 public sealed class MergeQueueServiceTests
 {
     private static MergeQueueItem MakeItem(string workerId = "w1", string branch = "worktree-w1") =>
-        new() { WorkerId = WorkerId.From(workerId), WorktreeBranch = branch, TaskId = JoinCode.Abstractions.Ids.TaskId.From("T1"), EnqueuedAt = DateTimeOffset.UtcNow };
+        new() { WorkerId = WorkerId.From(workerId), WorktreeBranch = GitBranchName.From(branch), TaskId = JoinCode.Abstractions.Ids.TaskId.From("T1"), EnqueuedAt = DateTimeOffset.UtcNow };
 
     private static IMergeQueueService CreateSut(
         out Func<string, CancellationToken, Task<bool>> compileValidator,
@@ -42,7 +42,7 @@ public sealed class MergeQueueServiceTests
         var result = await sut.ProcessNextAsync();
 
         result.Success.Should().BeTrue();
-        result.MergedBranch.Should().Be("branch-1");
+        result.MergedBranch!.Value.Value.Should().Be("branch-1");
         sut.PendingCount.Should().Be(0);
     }
 
@@ -91,9 +91,9 @@ public sealed class MergeQueueServiceTests
         var r3 = await sut.ProcessNextAsync();
         var r4 = await sut.ProcessNextAsync();
 
-        r1.MergedBranch.Should().Be("b1");
-        r2.MergedBranch.Should().Be("b2");
-        r3.MergedBranch.Should().Be("b3");
+        r1.MergedBranch!.Value.Value.Should().Be("b1");
+        r2.MergedBranch!.Value.Value.Should().Be("b2");
+        r3.MergedBranch!.Value.Value.Should().Be("b3");
         r4.Success.Should().BeTrue("空队列返回Empty成功");
     }
 

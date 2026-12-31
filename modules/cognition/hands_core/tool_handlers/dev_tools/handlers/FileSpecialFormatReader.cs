@@ -76,7 +76,7 @@ internal sealed class FileSpecialFormatReader {
         var bytesResult = await ReadImageBytesAsync(filePath, cancellationToken).ConfigureAwait(false);
         if (bytesResult.Error is not null) return bytesResult.Error;
         var imageBytes = bytesResult.Bytes;
-        var effectiveExtension = ImageMediaTypeHelper.DetectFromMagicBytes(imageBytes)?.ToValue() ?? extension;
+        var effectiveExtension = FileExtension.From(ImageMediaTypeHelper.DetectFromMagicBytes(imageBytes)?.ToValue() ?? extension);
 
         var prepResult = await PrepareImageWithinBudgetAsync(filePath, imageBytes, originalSize, effectiveExtension).ConfigureAwait(false);
         if (prepResult.Error is not null) return prepResult.Error;
@@ -86,12 +86,12 @@ internal sealed class FileSpecialFormatReader {
         var dimensionInfo = resizeResult.OriginalWidth is not null
             ? $" [{resizeResult.OriginalWidth}x{resizeResult.OriginalHeight} → {resizeResult.DisplayWidth}x{resizeResult.DisplayHeight}]"
             : string.Empty;
-        _stateCache?.RecordRead(filePath, $"[image:{resizeResult.MediaType}:{originalSize}{dimensionInfo}]", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        _stateCache?.RecordRead(filePath, $"[image:{resizeResult.MediaType.Value}:{originalSize}{dimensionInfo}]", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         _telemetry.RecordFileMetrics(FileOperationType.Read, FileOperationResult.Ok);
         var summaryText = BuildImageSummaryText(filePath, resizeResult);
         var metadataText = ImageResizer.CreateImageMetadataText(resizeResult, filePath);
         if (metadataText is not null) summaryText += $"\n{metadataText}";
-        return ToolResultBuilder.Success().WithImage(base64Data, resizeResult.MediaType).WithText(summaryText).Build();
+        return ToolResultBuilder.Success().WithImage(base64Data, resizeResult.MediaType.Value).WithText(summaryText).Build();
     }
 
     private static ToolResult BuildEmptyImageResult(string filePath) {
@@ -117,7 +117,7 @@ internal sealed class FileSpecialFormatReader {
     }
 
     private async Task<(ImageResizeResult? ResizeResult, string Base64Data, ToolResult? Error)> PrepareImageWithinBudgetAsync(
-        string filePath, byte[] imageBytes, long originalSize, string effectiveExtension) {
+        string filePath, byte[] imageBytes, long originalSize, FileExtension effectiveExtension) {
         ImageResizeResult resizeResult;
         try {
             resizeResult = await ImageResizer.ResizeAsync(imageBytes, originalSize, effectiveExtension).ConfigureAwait(false);
@@ -153,8 +153,8 @@ internal sealed class FileSpecialFormatReader {
 
     private static string BuildImageSummaryText(string filePath, ImageResizeResult resizeResult) {
         return resizeResult.OriginalWidth is not null && resizeResult.OriginalWidth != resizeResult.DisplayWidth
-            ? $"Read image: {filePath} (resized from {resizeResult.OriginalWidth}x{resizeResult.OriginalHeight} to {resizeResult.DisplayWidth}x{resizeResult.DisplayHeight}, {resizeResult.MediaType})"
-            : $"Read image: {filePath} ({ContentReplacementConstants.FormatFileSize(resizeResult.Buffer.Length)}, {resizeResult.MediaType})";
+            ? $"Read image: {filePath} (resized from {resizeResult.OriginalWidth}x{resizeResult.OriginalHeight} to {resizeResult.DisplayWidth}x{resizeResult.DisplayHeight}, {resizeResult.MediaType.Value})"
+            : $"Read image: {filePath} ({ContentReplacementConstants.FormatFileSize(resizeResult.Buffer.Length)}, {resizeResult.MediaType.Value})";
     }
 
     /// <summary>
@@ -326,7 +326,7 @@ internal sealed class FileSpecialFormatReader {
                 continue;
             }
 
-            builder.WithImage(base64Data, resizeResult.MediaType);
+            builder.WithImage(base64Data, resizeResult.MediaType.Value);
             var dimensionInfo = resizeResult.OriginalWidth != resizeResult.DisplayWidth
                 ? $" (resized {resizeResult.OriginalWidth}x{resizeResult.OriginalHeight} → {resizeResult.DisplayWidth}x{resizeResult.DisplayHeight})"
                 : $" ({page.Width}x{page.Height})";
@@ -341,11 +341,11 @@ internal sealed class FileSpecialFormatReader {
 
     private static async Task<ImageResizeResult> ResizePageAsync(PdfPageImage page) {
         try {
-            return await ImageResizer.ResizeAsync(page.JpegBytes, page.JpegBytes.Length, "jpg").ConfigureAwait(false);
+            return await ImageResizer.ResizeAsync(page.JpegBytes, page.JpegBytes.Length, FileExtension.From("jpg")).ConfigureAwait(false);
         } catch (InvalidOperationException) {
             return new ImageResizeResult {
                 Buffer = page.JpegBytes,
-                MediaType = "image/jpeg",
+                MediaType = MimeType.Parse("image/jpeg"),
                 OriginalWidth = page.Width,
                 OriginalHeight = page.Height,
                 DisplayWidth = page.Width,

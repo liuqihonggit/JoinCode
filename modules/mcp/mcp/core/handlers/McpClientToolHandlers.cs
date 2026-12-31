@@ -681,7 +681,7 @@ public partial class McpClientToolHandlers : ServiceEntity {
 
             if (_deps.OutputStorage is not null) {
                 var persistId = McpBinaryHelper.GeneratePersistId(serverName);
-                var result = await _deps.OutputStorage.PersistBinaryContent(bytes, mimeType, PersistId.From(persistId)).ConfigureAwait(false);
+                var result = await _deps.OutputStorage.PersistBinaryContent(bytes, MimeType.From(mimeType), PersistId.From(persistId)).ConfigureAwait(false);
                 if (result is not null) {
                     return McpBinaryHelper.GetBinaryBlobSavedMessage(result.Filepath, mimeType, result.Size, sourceDescription);
                 }
@@ -706,12 +706,12 @@ public partial class McpClientToolHandlers : ServiceEntity {
 
         try {
             var bytes = Convert.FromBase64String(base64Data);
-            var extension = GetExtensionFromMimeType(mimeType);
+            var extension = FileExtension.From(GetExtensionFromMimeType(mimeType));
 
             var result = await _deps.ImageResizer.ResizeAsync(bytes, bytes.Length, extension).ConfigureAwait(false);
 
             var resizedBase64 = Convert.ToBase64String(result.Buffer);
-            return (resizedBase64, result.MediaType);
+            return (resizedBase64, result.MediaType.Value);
         } catch (Exception ex) {
             _logger?.LogWarning(ex, "Failed to resize MCP image, using original");
             return (base64Data, mimeType);

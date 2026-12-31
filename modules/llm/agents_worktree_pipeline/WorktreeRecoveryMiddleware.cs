@@ -51,9 +51,9 @@ public sealed partial class WorktreeRecoveryMiddleware : ServiceEntity, IWorktre
                 AgentId = context.AgentId,
                 OriginalCwd = DirectoryPath.From(context.OriginalCwd),
                 WorktreePath = DirectoryPath.From(worktreePath),
-                BranchName = branchName,
+                BranchName = GitBranchName.Parse(branchName),
                 GitRootPath = DirectoryPath.From(context.GitRoot),
-                BaseCommitSha = existingHeadSha,
+                BaseCommitSha = CommitSha.From(existingHeadSha),
                 CreatedAt = _clock.GetUtcNow(),
                 Existed = true
             };

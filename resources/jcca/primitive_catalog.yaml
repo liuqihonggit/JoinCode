@@ -36,3 +36,24 @@ values:
   - name: PortNumber
     kind: port
     file: modules/abstractions/abstractions_primitives_shared/values/PortNumber.cs
+  - name: LineNumber
+    kind: line
+    file: modules/abstractions/abstractions_primitives_shared/values/LineNumber.cs
+  - name: LineOffset
+    kind: line
+    file: modules/abstractions/abstractions_primitives_shared/values/LineOffset.cs
+  - name: LineRange
+    kind: line
+    file: modules/abstractions/abstractions_primitives_shared/values/LineRange.cs
+  - name: GitBranchName
+    kind: git
+    file: modules/abstractions/abstractions_primitives_shared/values/GitBranchName.cs
+  - name: CommitSha
+    kind: git
+    file: modules/abstractions/abstractions_primitives_shared/values/CommitSha.cs
+  - name: MimeType
+    kind: mime
+    file: modules/abstractions/abstractions_primitives_shared/values/MimeType.cs
+  - name: FileExtension
+    kind: mime
+    file: modules/abstractions/abstractions_primitives_shared/values/FileExtension.cs

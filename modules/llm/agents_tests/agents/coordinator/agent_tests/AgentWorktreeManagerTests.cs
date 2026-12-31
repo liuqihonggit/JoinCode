@@ -60,7 +60,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
         Assert.NotNull(firedArgs);
         firedArgs.AgentId.Should().Be(agentId);
         firedArgs.WorktreePath.Should().Be(session.WorktreePath.Value);
-        firedArgs.BranchName.Should().Be(session.BranchName);
+        firedArgs.BranchName.Should().Be(session.BranchName.Value);
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
             .ReturnsAsync(WorktreeCreateResult.SuccessResult(session));
-        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, default))
+        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha!.Value.Value, default))
             .ReturnsAsync(false);
         _worktreeServiceMock.Setup(x => x.HasUncommittedChangesAsync(session.WorktreePath.Value, default))
             .ReturnsAsync(false);
@@ -102,7 +102,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
             .ReturnsAsync(WorktreeCreateResult.SuccessResult(session));
-        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, default))
+        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha!.Value.Value, default))
             .ReturnsAsync(true);
 
         await _manager.CreateWorktreeAsync(agentId).ConfigureAwait(true);
@@ -110,7 +110,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         result.Kept.Should().BeTrue();
         result.WorktreePath.Should().Be(session.WorktreePath.Value);
-        result.BranchName.Should().Be(session.BranchName);
+        result.BranchName.Should().Be(session.BranchName.Value);
         result.Reason.Should().Be("has_changes");
         _worktreeServiceMock.Verify(x => x.RemoveAgentWorktreeAsync(It.IsAny<AgentId>(), It.IsAny<bool>(), default), Times.Never);
     }
@@ -122,7 +122,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
             .ReturnsAsync(WorktreeCreateResult.SuccessResult(session));
-        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, default))
+        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha!.Value.Value, default))
             .ReturnsAsync(false);
         _worktreeServiceMock.Setup(x => x.HasUncommittedChangesAsync(session.WorktreePath.Value, default))
             .ReturnsAsync(true);
@@ -158,7 +158,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
             .ReturnsAsync(WorktreeCreateResult.SuccessResult(session));
-        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, default))
+        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha!.Value.Value, default))
             .ReturnsAsync(false);
         _worktreeServiceMock.Setup(x => x.HasUncommittedChangesAsync(session.WorktreePath.Value, default))
             .ReturnsAsync(false);
@@ -296,7 +296,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
             .ReturnsAsync(WorktreeCreateResult.SuccessResult(session));
-        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, default))
+        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha!.Value.Value, default))
             .ReturnsAsync(false);
         _worktreeServiceMock.Setup(x => x.HasUncommittedChangesAsync(session.WorktreePath.Value, default))
             .ReturnsAsync(false);
@@ -320,7 +320,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
 
         _worktreeServiceMock.Setup(x => x.CreateAgentWorktreeAsync(agentId, null, null, default))
             .ReturnsAsync(WorktreeCreateResult.SuccessResult(session));
-        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, default))
+        _worktreeServiceMock.Setup(x => x.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha!.Value.Value, default))
             .ReturnsAsync(true);
 
         var created = await _manager.CreateWorktreeAsync(agentId).ConfigureAwait(true);
@@ -329,7 +329,7 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
         var cleanup = await _manager.CleanupWorktreeAsync(agentId).ConfigureAwait(true);
         cleanup.Kept.Should().BeTrue();
         cleanup.WorktreePath.Should().Be(session.WorktreePath.Value);
-        cleanup.BranchName.Should().Be(session.BranchName);
+        cleanup.BranchName.Should().Be(session.BranchName.Value);
         cleanup.Reason.Should().Be("has_changes");
     }
 
@@ -338,10 +338,10 @@ public class AgentWorktreeManagerTests : IAsyncLifetime {
             AgentId = agentId,
             OriginalCwd = DirectoryPath.From("/home/user/project"),
             WorktreePath = DirectoryPath.From($"/home/user/project/.jccode/worktrees/{agentId}"),
-            BranchName = $"agent-{agentId}",
+            BranchName = GitBranchName.Parse($"agent-{agentId}"),
             GitRootPath = DirectoryPath.From("/home/user/project"),
             OriginalBranch = "main",
-            BaseCommitSha = "abc123def456",
+            BaseCommitSha = CommitSha.From("abc123def456"),
             CreatedAt = DateTime.UtcNow,
             Existed = false,
             HookBased = hookBased

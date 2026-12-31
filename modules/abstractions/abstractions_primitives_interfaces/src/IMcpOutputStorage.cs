@@ -11,7 +11,7 @@ public interface IMcpOutputStorage {
     /// <param name="mimeType">MIME 类型</param>
     /// <param name="persistId">持久化 ID（由 McpOutputStorage.GeneratePersistId 生成）</param>
     /// <returns>持久化结果，失败返回 null</returns>
-    ValueTask<PersistBinaryResult?> PersistBinaryContent(byte[] bytes, string? mimeType, PersistId persistId);
+    ValueTask<PersistBinaryResult?> PersistBinaryContent(byte[] bytes, MimeType? mimeType, PersistId persistId);
 }
 
 /// <summary>
@@ -22,6 +22,6 @@ public sealed class PersistBinaryResult {
     public required string Filepath { get; init; }
     /// <summary>获取内容大小（字节）。</summary>
     public required int Size { get; init; }
-    /// <summary>获取文件扩展名。</summary>
-    public required string Ext { get; init; }
+    /// <summary>获取文件扩展名（不含点）。</summary>
+    public required FileExtension Ext { get; init; }
 }

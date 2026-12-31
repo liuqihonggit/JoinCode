@@ -67,7 +67,7 @@ public class FileEditLogicTests {
     public async Task InsertLinesAfterAsync_ValidPosition_InsertsCorrectly() {
         var filePath = CreateFile("Line 1\nLine 2\nLine 3\n");
 
-        var result = await _fileEditLogic.InsertLinesAfterAsync(filePath, afterLine: 1, "New Line A\nNew Line B").ConfigureAwait(true);
+        var result = await _fileEditLogic.InsertLinesAfterAsync(filePath, afterLine: LineOffset.From(1), "New Line A\nNew Line B").ConfigureAwait(true);
 
         Assert.True(result.Success);
         var content = await _fs.ReadAllTextAsync(filePath).ConfigureAwait(true);
@@ -83,7 +83,7 @@ public class FileEditLogicTests {
     public async Task InsertLinesAfterAsync_AfterLastLine_AppendsCorrectly() {
         var filePath = CreateFile("Line 1\nLine 2\nLine 3\n");
 
-        var result = await _fileEditLogic.InsertLinesAfterAsync(filePath, afterLine: 3, "New Content").ConfigureAwait(true);
+        var result = await _fileEditLogic.InsertLinesAfterAsync(filePath, afterLine: LineOffset.From(3), "New Content").ConfigureAwait(true);
 
         Assert.True(result.Success);
         var content = await _fs.ReadAllTextAsync(filePath).ConfigureAwait(true);
@@ -94,7 +94,7 @@ public class FileEditLogicTests {
     public async Task InsertLinesAfterAsync_BeforeFirstLine_InsertsAtTop() {
         var filePath = CreateFile("Line 1\nLine 2\n");
 
-        var result = await _fileEditLogic.InsertLinesAfterAsync(filePath, afterLine: 0, "Header").ConfigureAwait(true);
+        var result = await _fileEditLogic.InsertLinesAfterAsync(filePath, afterLine: LineOffset.From(0), "Header").ConfigureAwait(true);
 
         Assert.True(result.Success);
         var lines = (await _fs.ReadAllTextAsync(filePath).ConfigureAwait(true)).Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -106,7 +106,7 @@ public class FileEditLogicTests {
     public async Task InsertLinesAfterAsync_OutOfRange_ReturnsFailure() {
         var filePath = CreateFile("Line 1\n");
 
-        var result = await _fileEditLogic.InsertLinesAfterAsync(filePath, afterLine: 100, "New").ConfigureAwait(true);
+        var result = await _fileEditLogic.InsertLinesAfterAsync(filePath, afterLine: LineOffset.From(100), "New").ConfigureAwait(true);
 
         Assert.False(result.Success);
     }
@@ -115,7 +115,7 @@ public class FileEditLogicTests {
     public async Task DeleteLinesAsync_ValidRange_DeletesCorrectly() {
         var filePath = CreateFile("Line 1\nLine 2\nLine 3\nLine 4\nLine 5\n");
 
-        var result = await _fileEditLogic.DeleteLinesAsync(filePath, startLine: 2, endLine: 3).ConfigureAwait(true);
+        var result = await _fileEditLogic.DeleteLinesAsync(filePath, start: LineNumber.From(2), end: LineNumber.From(3)).ConfigureAwait(true);
 
         Assert.True(result.Success);
         var content = await _fs.ReadAllTextAsync(filePath).ConfigureAwait(true);
@@ -130,7 +130,7 @@ public class FileEditLogicTests {
     public async Task DeleteLinesAsync_OutOfRange_ReturnsFailure() {
         var filePath = CreateFile("Line 1\n");
 
-        var result = await _fileEditLogic.DeleteLinesAsync(filePath, startLine: 100, endLine: 200).ConfigureAwait(true);
+        var result = await _fileEditLogic.DeleteLinesAsync(filePath, start: LineNumber.From(100), end: LineNumber.From(200)).ConfigureAwait(true);
 
         Assert.False(result.Success);
     }
@@ -139,7 +139,7 @@ public class FileEditLogicTests {
     public async Task DeleteLinesAsync_StartGreaterThanEnd_ReturnsFailure() {
         var filePath = CreateFile("Line 1\nLine 2\n");
 
-        var result = await _fileEditLogic.DeleteLinesAsync(filePath, startLine: 5, endLine: 2).ConfigureAwait(true);
+        var result = await _fileEditLogic.DeleteLinesAsync(filePath, start: LineNumber.From(5), end: LineNumber.From(2)).ConfigureAwait(true);
 
         Assert.False(result.Success);
     }

@@ -64,7 +64,7 @@ public sealed partial class AgentToolHandlers {
                 var wtSession = await _worktreeManager.CreateWorktreeForAgentAsync(AgentId.From(agentId), cancellationToken).ConfigureAwait(false);
                 if (wtSession is not null) {
                     worktreePath = wtSession.WorktreePath.Value;
-                    worktreeBranch = wtSession.BranchName;
+                    worktreeBranch = wtSession.BranchName.Value;
                 }
             } catch (Exception ex) {
                 _logger?.LogWarning(ex, "dry_run worktree 创建失败,降级为 none 隔离");

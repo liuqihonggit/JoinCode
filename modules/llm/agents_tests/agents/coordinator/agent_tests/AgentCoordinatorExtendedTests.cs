@@ -346,7 +346,7 @@ public class AgentCoordinatorExtendedTests : IAsyncLifetime {
             AgentId = agentId,
             WorktreePath = DirectoryPath.From(worktreePath),
             OriginalCwd = DirectoryPath.From("/original"),
-            BranchName = $"agent-{agentId}",
+            BranchName = GitBranchName.Parse($"agent-{agentId}"),
             GitRootPath = DirectoryPath.From("/git/root"),
             CreatedAt = DateTime.UtcNow
         };

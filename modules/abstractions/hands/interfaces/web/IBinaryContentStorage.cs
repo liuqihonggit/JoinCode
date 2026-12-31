@@ -14,7 +14,7 @@ public interface IBinaryContentStorage {
     /// <returns>持久化结果（路径+大小+扩展名，或错误信息）</returns>
     Task<BinaryPersistResult> PersistAsync(
         byte[] bytes,
-        string? mimeType,
+        MimeType? mimeType,
         PersistId persistId,
         CancellationToken cancellationToken = default);
 

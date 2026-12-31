@@ -8,9 +8,9 @@ public sealed record BootstrapWorktree {
     public required string WorktreePath { get; init; }
 
     /// <summary>worktree 分支名</summary>
-    public required string BranchName { get; init; }
+    public required GitBranchName BranchName { get; init; }
 
-    /// <summary>基于的分支或 commit</summary>
+    /// <summary>基于的分支或 commit（可能是分支名也可能是 SHA，保留 string 边界）</summary>
     public required string BaseRef { get; init; }
 
     /// <summary>git 仓库根目录</summary>
@@ -28,7 +28,7 @@ public sealed record WorktreeCommitResult {
     public required bool Success { get; init; }
 
     /// <summary>提交 hash</summary>
-    public string? CommitHash { get; init; }
+    public CommitSha? CommitHash { get; init; }
 
     /// <summary>变更 diff</summary>
     public string? Diff { get; init; }

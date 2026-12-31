@@ -33,19 +33,19 @@ public sealed partial class BinaryContentStorage : ServiceEntity, IBinaryContent
     /// <returns>持久化结果（路径+大小+扩展名，或错误信息）</returns>
     public async Task<BinaryPersistResult> PersistAsync(
         byte[] bytes,
-        string? mimeType,
+        MimeType? mimeType,
         PersistId persistId,
         CancellationToken cancellationToken = default) {
-        var ext = MimeTypeExtensionMapper.GetExtension(mimeType);
+        var ext = MimeTypeExtensionMapper.GetExtension(mimeType.GetValueOrDefault());
         var directory = GetToolResultsDirectory();
-        var fileName = $"{persistId.Value}.{ext}";
+        var fileName = $"{persistId.Value}.{ext.Value}";
         var filePath = Path.Combine(directory, fileName);
 
         try {
             DirectoryHelper.EnsureDirectoryExists(_fs, directory);
             await _fs.WriteAllBytesAsync(filePath, bytes, cancellationToken).ConfigureAwait(false);
 
-            _logger?.LogDebug("二进制内容已持久化: {Path}, Size={Size}, Ext={Ext}", filePath, bytes.Length, ext);
+            _logger?.LogDebug("二进制内容已持久化: {Path}, Size={Size}, Ext={Ext}", filePath, bytes.Length, ext.Value);
 
             return new BinaryPersistResult {
                 FilePath = filePath,

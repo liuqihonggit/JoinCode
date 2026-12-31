@@ -598,6 +598,9 @@ public readonly record struct FilePath : IComparable<FilePath> {
 | B1 哈希 第二批（蜂群 w2）：新增 `ArgvHash` 并迁防御链确认码与 Shell 流水线上下文（§14） | `ArgvHashNode`、`BashDefenseContext`、`BashDefense`、`BashDefenseService`、`DeletionConfirmNode`、`ShellPipelineContext`、`ShellToolHandlers` | 是 | 是（`Guard.Hooks.Tests` 713/713、`Hands.Shell.Tests` 554/554、`Abs.Core.Tests` 2269/2269；基线 哈希/摘要 146→137 已回写） |
 | B1 路径 第三批（蜂群 w3）：`AgentWorktreeSession` 路径字段 → `DirectoryPath`（§12） | 18 个生产消费方、8 个测试文件、持久化线格式边界转换 | 是 | 是（`Agents.Tests` 856/856、`Scheduling.Tests` 287/287、`Composition.Tests` 1836/1836、`Host.Tests` 1598/1598；基线 路径 3429→3427 已回写） |
 | B2 首批（蜂群 w4）：新增 `ByteSize`/`PortNumber` 并迁下载/内存截断及感知守护/更新服务端口（§17） | `DownloadOptions`、`DownloadSession`、`MemoryTruncator`、`PerceptionDaemonOptions`、`PerceptionDaemonHttpServer`、`UpdateServer` 等 | 是 | 是（`Downloader.Tests` 115/115、`Vault.Memdir.Tests` 514/514、`Abs.Core.Tests` 2269/2269；基线 大小/容量 824→820、端口 57→56 已回写） |
+| B2 Git 第二批（蜂群 w2）：新增 `GitBranchName`/`CommitSha` 并迁 worktree 会话、实体、自举模型、合并队列及 17 个消费方（§18） | `AgentWorktreeSession`、`WorktreeEntity`、`BootstrapWorktreeModels`、`MergeQueueModels`、`AgentWorktreeService`、`AgentWorktreeManager`、worktree/swarm 中间件与命令处理器 | 是 | 是（`TypedValueJsonContractTests` 104/104、`Abs.Core.Tests` 2314/2314、`Infra.Utils` 603/603、`Composition.Tests` 1836/1836、`Scheduling.Tests` 287/287；基线 分支/提交 144→138、哈希/摘要 137→135 已回写） |
+| B2 行号 第二批（蜂群 w3）：新增 `LineNumber`/`LineOffset`/`LineRange` 并迁 `SnipLogic`/`FileEditLogic` 与工具边界（§19） | `FileToolHandlers.Snip`/`Edit`、`SnipLogic`、`FileEditLogic`、`ILspService` 口径注释与测试同步 | 是 | 是（`TypedValueJsonContractTests` 104/104、`Hands.ToolHandlers` 865/865、LSP 68/68；基线无变化） |
+| B2 MIME 第二批（蜂群 w4）：新增 `MimeType`/`FileExtension` 并迁二进制存储、MIME 映射、图片缩放、Notebook 元数据（§20） | `IMcpOutputStorage`、`IBinaryContentStorage`、`MimeExtensionCatalog`、`ImageResizer`、`LanguageInfo`、`NotebookService` 等 | 是 | 是（`TypedValueJsonContractTests` 104/104、`Hands.Shell` 554/554、`Hands.Api` 427（1 跳过）、`Mcp` 456/456、`Vision` 142/142；基线 MIME 60→51、扩展名 32→24，总计 12913） |
 
 > 盘点阶段不改生产代码；B0 已在本任务内落地（见 §10），B1 起按类分批迁移（见 §11），其余按 §7 实施。
 
@@ -854,11 +857,94 @@ public readonly record struct FilePath : IComparable<FilePath> {
 
 ---
 
-## 18. 实施进度清单
+## 18. B2 落地：Git 分支/提交
+
+**新增类型**（`values/GitBranchName.cs`、`values/CommitSha.cs`，`primitive_catalog.yaml` kind=git）
+
+| 类型 | 语义 | 校验与形态 |
+|---|---|---|
+| `GitBranchName` | Git 分支名 | 校验 `git check-ref-format` 保守子集：禁止空白/控制字符、`~^:?*[\`、`..`、`//`、`@{`、首尾 `/` 或 `.`、等于 `@`、以 `.lock` 结尾；长度上限 255，保留原大小写；`Empty`/`IsEmpty`/`IsValid`/`Value`/`From`/`Parse`/`TryParse`/`CompareTo` + 同文件 JSON 转换器 |
+| `CommitSha` | 提交 SHA | 7–64 位 hex，归一化小写；`MinLength=7`/`MaxLength=64`，`IsShort` 区分 7–39 位短 SHA；`Empty`/`IsEmpty`/`IsValid`/`Value`/`Length`/`From`/`Parse`/`TryParse`/`CompareTo` + 同文件 JSON 转换器；与 `GitBranchName` 不可互转，无隐式转换 |
+
+**第一批（蜂群并行：worktree 与合并队列链路）**
+
+| 消费点 | 迁移 | 影响面 |
+|---|---|---|
+| `AgentWorktreeSession` | `BranchName` → `GitBranchName`，`BaseCommitSha` → `CommitSha?` | 17 个工作树/合并队列消费方通过 `.Value`/`?.Value` 在 string 边界衔接：`AgentWorktreeManager`、`AgentWorktreeService`、`ForkSpawnMiddleware`、`WorktreeSpawnMiddleware`、`SwarmService.Dispatch`、`WorktreeSessionSaveMiddleware`、`WorktreeRecoveryMiddleware`、`AgentToolHandlers.Create`、`AgentHandoffMiddleware`、`InProcessTeammateTaskExecutor`、`WorktreeCommand`、`WorktreeToolHandlers`；8 个测试文件同步 |
+| `WorktreeEntity` / `BootstrapWorktreeModels` | `BranchName` → `GitBranchName`，`CommitHash` → `CommitSha?` | 持久化线格式仍为 string，读取/写入边界转换；`BootstrapWorktree.BaseRef` 可能是分支名或 SHA，保留 string |
+| `MergeQueueModels` / `MergeQueueService` | `WorktreeBranch` → `GitBranchName`，`MergedBranch` → `GitBranchName?`，`MergeResult.Ok(GitBranchName, ...)` | `MergeQueueServiceTests` 同步，合并执行/校验边界取 `.Value` |
+
+**登记与测试**：`resources/jcca/primitive_catalog.yaml` 登记两个值对象（值对象模板 18 个通过）；`TypedValueJsonContractTests` 新增 13 条 Git 契约单测（合并后总数 104/104）；`const-classification-ledger.json` 登记 `GitBranchName.MaxLength`、`CommitSha.MinLength`、`CommitSha.MaxLength`。
+
+**基线**：`分支/提交` 144 → 138（-6；文件数 74 → 71）、`哈希/摘要` 137 → 135（-2；文件数 73 → 71）。
+
+**同类剩余落点**：`AgentCompletedEventArgs.WorktreeBranch`、`AgentTaskNotification.WorktreeBranch`（跨进程事件/注入 LLM 的 XML 通知边界，与既有 `WorktreePath` 先例一致保留 string）；`SubAgentOptions`/`AgentToolContext`/DryRun 状态/Swarm 记录/`SourceCodeModels` 等承载与展示层；`OriginalBranch`；Git 进程命令参数；`BootstrapWorktree.BaseRef`。
+
+**退出判据核对**：`TypedValueJsonContractTests` 104/104；`Abs.Core.Tests` 2314/2314、`Infra.Utils` 相关 603/603（MergeQueue 7/7）、`Agents` 相关用例、`Composition.Tests` 1836/1836、`Scheduling.Tests` 287/287 通过；合并后全仓 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（值对象模板 18 个、21 类 12913 处）。
+
+---
+
+## 19. B2 落地：行号/偏移/范围
+
+**新增类型**（`values/LineNumber.cs`、`values/LineOffset.cs`、`values/LineRange.cs`，`primitive_catalog.yaml` kind=line）
+
+| 类型 | 语义 | 校验与形态 |
+|---|---|---|
+| `LineNumber` | 1-based 行号 | `MinValue=1`；`Empty`/`IsEmpty`/`IsValid`/`Value`/`From`/`Parse`/`TryParse`/`CompareTo`，显式 `ToOffset()` 换算 0-based；JSON 裸整数，非法值抛 `JsonException` |
+| `LineOffset` | 0-based 行偏移 | `MinValue=0`；`Empty`/`IsEmpty`/`IsValid`/`Value`/`From`/`Parse`/`TryParse`/`CompareTo`，显式 `ToLineNumber()` 换算 1-based；JSON 裸整数，负值抛 `JsonException` |
+| `LineRange` | 1-based 闭区间行范围 | `Start`/`End`/`Count`/`Value`/`IsValid`；`FromNumbers(LineNumber, LineNumber)` 与 `FromOffsets(LineOffset, LineOffset)`，要求 `Start <= End`；`ToString()` 为 `"3-7"` 形式；JSON 裸数组 `[start,end]`；无隐式 int 转换 |
+
+**第一批（蜂群并行：文件编辑与截断逻辑）**
+
+| 消费点 | 迁移 | 影响面 |
+|---|---|---|
+| `SnipLogic.cs` | `SnipLinesAsync`/`SnipOffsetAsync` 行偏移参数 → `LineOffset`；移除内部负值归零兜底，非法值由边界入口拒绝 | `FileToolHandlers.Snip.cs` 在 MCP 参数边界做 int→`LineOffset` 换算；`SnipLogicTests` 同步 |
+| `FileEditLogic.cs` | `DeleteLinesAsync` 行号 → `LineNumber`；`InsertLinesAfterAsync` 插入锚点 → `LineOffset` | `FileToolHandlers.Edit.cs` 在工具边界换算；`FileEditLogicTests` 同步 |
+| `ILspService.cs` | 保留 `int line`/`int character` 边界，补充 XML 注释明确 0-based 口径与保留 int 的原因 | 成对 LSP 坐标留待 `LspPosition` 批次集中处理 |
+
+**测试与登记**：`TypedValueJsonContractTests` 新增 `LineNumber`/`LineOffset`/`LineRange` 契约单测（覆盖 0/负数、`Start > End`、往返、相等与换算，合并后总数 104/104）；`const-classification-ledger.json` 登记 `LineNumber.MinValue`、`LineOffset.MinValue`。
+
+**基线**：无变化（三类型内部无原始类型字段声明新增）。
+
+**同类剩余落点**：LSP 成对坐标 `ILspService`/`ILspClient`/`LspToolHandlers` 的 `line + character`（待后续 `LspPosition` 批次）；按行范围编辑契约 `IFileOperationService.EditByLineRangeAsync`/`LineRangeEditRequest`/`FileLineEditResult`；诊断条目坐标、代码索引/分块模型行号、本地 CLI 节点与 Patch 解析行号。
+
+**退出判据核对**：`TypedValueJsonContractTests` 104/104；`Abs.Core.Tests` 2314/2314、`Hands.ToolHandlers` 865/865、LSP 相关 68/68；合并后全仓 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过。
+
+---
+
+## 20. B2 落地：MIME / 文件扩展名
+
+**新增类型**（`values/MimeType.cs`、`values/FileExtension.cs`，`primitive_catalog.yaml` kind=mime）
+
+| 类型 | 语义 | 校验与形态 |
+|---|---|---|
+| `MimeType` | MIME 类型 | 归一化小写、剥离 `;charset` 等参数、校验 `type/subtype`；`Empty`/`IsEmpty`/`Value`/`TopLevel`/`Subtype`/`From`/`Parse`/`TryParse`/`FromExtension(FileExtension)`/`TryGetExtension`/`CompareTo` + 同文件 JSON 转换器；映射辅助为纯内存，不做 IO |
+| `FileExtension` | 文件扩展名 | 不含点、归一化小写；`Empty`/`IsEmpty`/`Value`/`From`/`Parse`/`TryParse`/`TryGetMimeType`/`ToDotPrefixed`/`CompareTo` + 同文件 JSON 转换器；无隐式转换；`ToDotPrefixed()` 供文件名拼接 |
+
+**第一批（蜂群并行：二进制存储、图片缩放、Notebook 元数据）**
+
+| 消费点 | 迁移 | 影响面 |
+|---|---|---|
+| `IMcpOutputStorage`/`IBinaryContentStorage`/`BinaryPersistResult`/`McpOutputStorage`/`BinaryContentStorage`/`WebContentProcessingMiddleware` | `PersistBinaryContent`、二进制持久化模型与 MIME/扩展名字段 → `MimeType?`/`FileExtension?` | `BinaryContentTests` 与相关 GlobalUsings 同步 |
+| `MimeExtensionCatalog` / `MimeTypeExtensionMapper` | 新增 `GetExtension(MimeType)`/按 `FileExtension`/MIME 强类型重载与目录映射 | 保持既有 string 重载供线协议边界使用 |
+| `IImageResizeService`/`ImageResizer`/`ImageResizeService`/`FileSpecialFormatReader`/`McpClientToolHandlers` | 图片缩放与二进制读取扩展名/MIME 参数 → `MimeType`/`FileExtension` | 相关 Vision/Mcp/Hands.ToolHandlers 测试同步 |
+| `LanguageInfo` / `NotebookService` | `MimeType`、`FileExtension` 字段 → `MimeType?`、`FileExtension?`；`LanguageInfo.file_extension` 使用 `DottedFileExtensionJsonConverter` 保留写回 `.py` 前导点格式并兼容读取带点/不带点值 | `NotebookServiceTests` 新增保存/加载兼容用例，避免 nbformat 线格式变化 |
+
+**测试与登记**：`TypedValueJsonContractTests` 新增 12 条 MIME/扩展名契约单测（合并后总数 104/104）；值对象模板 18 个通过、登记表一致；`FileExtension` 映射表与 `MimeType` 映射表集中提供查询辅助。
+
+**基线**：`MIME/内容类型` 60 → 51（-9；文件数 34 → 28）、`扩展名` 32 → 24（-8；文件数 24 → 19）；合并后总声明 12933 → 12913。
+
+**同类剩余落点**：`ToolContent.MimeType` 及 MCP 协议 DTO（`ResourceModels`/`CallToolModels`/`IResourceHandler`）；Shell、跨桥、感知、LLM 出入参中的 MIME/扩展名字段（线协议边界保留 string，handler 内换算）；`McpBinaryHelper` 与折叠分类上下文；HTTP 头场景继续使用既有 `HttpContentType` 枚举。
+
+**退出判据核对**：`TypedValueJsonContractTests` 104/104；`Abs.Core.Tests` 2314/2314、`Hands.Shell.Tests` 554/554、`Hands.Api.Tests` 427（1 跳过）、`Hands.ToolHandlers` 866/866、`Mcp.Tests` 456/456、`Vision.Tests` 142/142 通过；合并后全仓 241 工程 0 警告 0 错误；`Verify-PrimitiveCatalog.py` 通过（值对象模板 18 个、21 类 12913 处）。
+
+---
+
+## 21. 实施进度清单
 
 > 勾选 = 已落地并验证；未勾选 = 尚未落地。逐批施工时同步本清单。
 
-### 18.1 基建与门禁
+### 21.1 基建与门禁
 
 - [x] `values/` 值对象目录与模板（`readonly record struct` + 私有构造 + 静态工厂 + 同文件 `*JsonConverter` + 无 `implicit`）
 - [x] 基础值对象：`FilePath`、`DirectoryPath`、`Duration`、`Sha256Hex`
@@ -867,13 +953,14 @@ public readonly record struct FilePath : IComparable<FilePath> {
 - [x] 版本值对象：`SemanticVersion`
 - [x] 哈希补充：`ArgvHash`（6 位确认码）
 - [x] B2 首批值对象：`ByteSize`、`PortNumber`
+- [x] B2 第二批值对象：`GitBranchName`、`CommitSha`、`LineNumber`、`LineOffset`、`LineRange`、`MimeType`、`FileExtension`
 - [x] `PathNormalizer` 下沉到 `abstractions_primitives_shared`（消除 utils→shared 依赖环）
-- [x] JSON 契约单测 `TypedValueJsonContractTests`（59/59）
-- [x] 登记表 `resources/jcca/primitive_catalog.yaml`（11 个值对象，与 `values/*.cs` 双向对账）
+- [x] JSON 契约单测 `TypedValueJsonContractTests`（104/104）
+- [x] 登记表 `resources/jcca/primitive_catalog.yaml`（18 个值对象，与 `values/*.cs` 双向对账）
 - [x] 原始类型基线 `primitive-baseline.txt` 与门禁 `Verify-PrimitiveCatalog.py`（模板 + 登记表 + 基线只减不增），已接 `ci-architecture.yml` 与 `docs/reference/gates.md`
 - [x] 每批全仓 `Build-AllDomains.ps1` 0 警告 0 错误 + 基线回写 + 本文落地记录
 
-### 18.2 B1 P0 六类
+### 21.2 B1 P0 六类
 
 - [x] 时间/时长：`Duration` 类型
 - [ ] 时间/时长：消费点全量迁移（已迁 5/9：`TransportFallbackConfig`、`PerceptionDaemonOptions`、`LongRunningTaskRegistry`、`PermissionConfig` 内部边界、`AbsoluteTimeoutMiddleware` 超时策略；未迁 4：`BridgeConfig`、`CacheAndToolExecutionSettings`、`SshSessionConfig`、`BridgeApiOptions`，均因配置/JSON DTO 保留 int 待整批映射层推进）
@@ -889,17 +976,17 @@ public readonly record struct FilePath : IComparable<FilePath> {
 - [x] 哈希：`ArgvHash` 类型已建
 - [ ] 哈希：消费点（`Sha256Hex` 已迁策略信任链 4 文件；`ArgvHash` 已迁 `ArgvHashNode`/`BashDefenseContext`/`BashDefense`/`BashDefenseService`/`DeletionConfirmNode`/`ShellPipelineContext`；未迁 `UpdateManifest`、`ChunkInfo`、`SyncFileEntry` 等 JSON DTO 落点及 `DurationConfirmGuard` 取消码）
 
-### 18.3 B2 P1 七类
+### 21.3 B2 P1 七类
 
 - [ ] 凭据 `SecretString`
 - [x] 字节大小 `ByteSize`（首批消费点已迁；剩余 `FileOperationConfig`/`PithosOptions` 等）
 - [x] 端口 `PortNumber`（首批消费点已迁；剩余 `SandboxConfig`/`AgentHubServer`/`BridgeServer` 等）
-- [ ] Git `GitBranchName` / `CommitSha`
+- [x] Git `GitBranchName` / `CommitSha`（worktree 会话、实体、自举模型与合并队列已迁；事件参数/通知/展示层等跨进程边界保留 string）
 - [ ] 工具名 `ToolName`
-- [ ] 行号/范围 `LineNumber` / `LineOffset` / `LineRange`
-- [ ] MIME/扩展名 `MimeType` / `FileExtension`
+- [x] 行号/范围 `LineNumber` / `LineOffset` / `LineRange`（Snip/文件编辑逻辑与工具边界已迁；LSP 成对坐标、按行范围编辑契约、诊断/索引/Patch 行号留待后续）
+- [x] MIME/扩展名 `MimeType` / `FileExtension`（二进制存储、MIME 映射、图片缩放、Notebook 元数据已迁；MCP 协议 DTO 与跨域出入参保留 string）
 
-### 18.4 B3 P2 六类
+### 21.4 B3 P2 六类
 
 - [ ] 百分比/比率 `Percent` / `Ratio` / `Confidence`
 - [ ] Token 计数 `TokenCount`
@@ -908,10 +995,10 @@ public readonly record struct FilePath : IComparable<FilePath> {
 - [ ] 状态枚举专项（独立立 TASK）
 - [ ] JSON DTO 专项（独立立 TASK）
 
-### 18.5 验收与发布
+### 21.5 验收与发布
 
 - [x] 每批全仓编译 0 警告 0 错误
-- [x] 原始类型存量基线随批次回写（13018 → 12933）
+- [x] 原始类型存量基线随批次回写（13018 → 12913）
 - [ ] 每类代表命令真机验收（迁移前后输出一致对比）
 - [ ] 分析器规则（JCC4xxx：禁止新增 string path/url/version/hash 跨接口参数与 int timeoutMs）
 - [ ] `Verify-PrimitiveCatalog.py` 前移到 pre-commit

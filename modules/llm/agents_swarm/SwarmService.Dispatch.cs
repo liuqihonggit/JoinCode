@@ -293,7 +293,7 @@ public sealed partial class SwarmService {
             var session = await _worktreeManager.GetWorktreeSessionAsync(agentId, ct).ConfigureAwait(false);
             if (session is null) return;
             node.WorktreePath ??= session.WorktreePath.Value;
-            node.WorktreeBranch ??= session.BranchName;
+            node.WorktreeBranch ??= session.BranchName.Value;
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             _logger?.LogWarning(ex, "[SWARM:BEE] 读取 worktree 会话失败: agent={AgentId}", agentId);
         }

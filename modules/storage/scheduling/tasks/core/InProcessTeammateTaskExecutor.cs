@@ -487,7 +487,7 @@ public sealed partial class InProcessTeammateTaskExecutor : ActorBase<ITeammateC
         private void ApplyWorktreeSession(AgentWorktreeSession wtSession) {
             if (_agent is not AgentBase agent) return;
             agent.Options.WorktreePath = wtSession.WorktreePath.Value;
-            agent.Options.WorktreeBranch = wtSession.BranchName;
+            agent.Options.WorktreeBranch = wtSession.BranchName.Value;
             if (agent.Context is not null)
                 agent.Context.WorktreePath = wtSession.WorktreePath.Value;
             _owner._logger?.LogInformation("Teammate {TeammateId} worktree created: {Path}", _teammateId, wtSession.WorktreePath);

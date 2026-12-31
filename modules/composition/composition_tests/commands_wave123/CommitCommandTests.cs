@@ -309,7 +309,7 @@ public sealed class WorktreeCommandTest {
                 AgentId = AgentId.From("demo"),
                 OriginalCwd = DirectoryPath.From(root),
                 WorktreePath = DirectoryPath.From(sessionPath),
-                BranchName = "worktree-demo",
+                BranchName = GitBranchName.Parse("worktree-demo"),
                 GitRootPath = DirectoryPath.From(root),
                 CreatedAt = new DateTime(2026, 12, 16, 13, 25, 36, DateTimeKind.Utc),
             }]);

@@ -37,7 +37,7 @@ public sealed partial class WebContentProcessingMiddleware : ServiceEntity, IWeb
         if (rawBytes is { Length: > 0 } && BinaryContentTypeDetector.IsBinaryContentType(contentType)) {
             var persistId = _binaryContentStorage.GeneratePersistId();
             var persistResult = await _binaryContentStorage.PersistAsync(
-                rawBytes, contentType, PersistId.From(persistId), ct).ConfigureAwait(false);
+                rawBytes, MimeType.From(contentType), PersistId.From(persistId), ct).ConfigureAwait(false);
             if (persistResult.Success) {
                 persistedPath = persistResult.FilePath;
                 persistedSize = persistResult.Size;

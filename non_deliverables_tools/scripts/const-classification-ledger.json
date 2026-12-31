@@ -122,6 +122,39 @@
     "TCP/UDP 端口协议最大值（65535，构造校验与 JSON 契约共用，非运行时可调项）"
    ]
   },
+  "modules/abstractions/abstractions_primitives_shared/values/LineNumber.cs": {
+   "MinValue": [
+    "int",
+    "internal",
+    "1-based 行号协议最小值（1，构造校验与 JSON 契约共用，非运行时可调项）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_shared/values/LineOffset.cs": {
+   "MinValue": [
+    "int",
+    "internal",
+    "0-based 行偏移协议最小值（0，构造校验与 JSON 契约共用，非运行时可调项）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_shared/values/GitBranchName.cs": {
+   "MaxLength": [
+    "int",
+    "internal",
+    "Git 分支名防御性长度上限（255，构造校验与 JSON 契约共用，非运行时可调项）"
+   ]
+  },
+  "modules/abstractions/abstractions_primitives_shared/values/CommitSha.cs": {
+   "MinLength": [
+    "int",
+    "internal",
+    "Git 提交 SHA 最短长度（7 位 hex，Git 默认短 SHA 位数，构造校验与 JSON 契约共用，非运行时可调项）"
+   ],
+   "MaxLength": [
+    "int",
+    "internal",
+    "Git 提交 SHA 最长长度（64 位 hex，SHA-256 摘要位数，构造校验与 JSON 契约共用，非运行时可调项）"
+   ]
+  },
   "modules/abstractions/abstractions_primitives_tools/src/cli_nodes/CliArgNormalizer.cs": {
    "MaxRestorableLength": [
     "int",

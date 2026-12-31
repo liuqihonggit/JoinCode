@@ -135,7 +135,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
                 return WorktreeCleanupResult.BlockedResult("worktree 中有未提交的更改");
             }
 
-            if (!force && await HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, cancellationToken).ConfigureAwait(false)) {
+            if (!force && await HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha?.Value, cancellationToken).ConfigureAwait(false)) {
                 return WorktreeCleanupResult.BlockedResult("worktree 中有未推送的提交");
             }
 
@@ -150,7 +150,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
 
             await ExecuteGitCommandAsync(
                 session.GitRootPath.Value,
-                $"branch -D {session.BranchName}",
+                $"branch -D {session.BranchName.Value}",
                 cancellationToken).ConfigureAwait(false);
 
             await Task.Delay(FeatureFlagCatalog.GetTimeSpan("AgentWorktreeService.DelayMs"), cancellationToken).ConfigureAwait(false);
@@ -208,7 +208,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
             AgentId = agentId,
             OriginalCwd = DirectoryPath.From(cwd),
             WorktreePath = DirectoryPath.From(worktreePath),
-            BranchName = AgentWorktreeSession.GenerateBranchName(agentId),
+            BranchName = GitBranchName.Parse(AgentWorktreeSession.GenerateBranchName(agentId)),
             GitRootPath = DirectoryPath.From(workspaceRoot),
             CreatedAt = _fileOperationService.GetDirectoryLastWriteTimeUtc(worktreePath),
         };
@@ -264,7 +264,7 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
                 AgentId = agentId,
                 OriginalCwd = DirectoryPath.From(cwd),
                 WorktreePath = DirectoryPath.From(entry),
-                BranchName = AgentWorktreeSession.GenerateBranchName(agentId),
+                BranchName = GitBranchName.Parse(AgentWorktreeSession.GenerateBranchName(agentId)),
                 GitRootPath = DirectoryPath.From(workspaceRoot),
                 CreatedAt = _fileOperationService.GetDirectoryLastWriteTimeUtc(entry),
             });
@@ -577,9 +577,9 @@ public sealed partial class AgentWorktreeService : IAgentWorktreeService, IWorkt
                 ["originalCwd"] = session.OriginalCwd.Value,
                 ["worktreePath"] = session.WorktreePath.Value,
                 ["worktreeName"] = session.AgentId.Value,
-                ["worktreeBranch"] = session.BranchName,
+                ["worktreeBranch"] = session.BranchName.Value,
                 ["originalBranch"] = session.OriginalBranch,
-                ["originalHeadCommit"] = session.BaseCommitSha,
+                ["originalHeadCommit"] = session.BaseCommitSha?.Value,
                 ["sessionId"] = session.AgentId.Value,
                 ["hookBased"] = session.HookBased,
                 ["creationDurationMs"] = session.CreationDurationMs,

@@ -59,10 +59,11 @@ public class WorktreeToolHandlers {
         response.AppendLine();
         response.AppendLine(L.T(StringKey.WorktreeLabelAgentId, agent_id));
         response.AppendLine(L.T(StringKey.WorktreeLabelPath, session.WorktreePath));
-        response.AppendLine(L.T(StringKey.WorktreeLabelBranch, session.BranchName));
+        response.AppendLine(L.T(StringKey.WorktreeLabelBranch, session.BranchName.Value));
 
-        if (!string.IsNullOrEmpty(session.BaseCommitSha)) {
-            response.AppendLine(L.T(StringKey.WorktreeLabelBaseCommit, session.BaseCommitSha[..Math.Min(8, session.BaseCommitSha.Length)]));
+        if (session.BaseCommitSha?.IsEmpty == false) {
+            var baseCommit = session.BaseCommitSha.Value.Value;
+            response.AppendLine(L.T(StringKey.WorktreeLabelBaseCommit, baseCommit[..Math.Min(8, baseCommit.Length)]));
         }
 
         response.AppendLine();
@@ -142,7 +143,7 @@ public class WorktreeToolHandlers {
             foreach (var session in sessions.OrderBy(s => s.CreatedAt)) {
                 response.AppendLine($"{ObjectSymbol.Directory.ToValue()} [{session.AgentId}]");
                 response.AppendLine($"   {L.T(StringKey.WorktreeLabelPath, session.WorktreePath)}");
-                response.AppendLine($"   {L.T(StringKey.WorktreeLabelBranch, session.BranchName)}");
+                response.AppendLine($"   {L.T(StringKey.WorktreeLabelBranch, session.BranchName.Value)}");
                 response.AppendLine($"   {L.T(StringKey.WorktreeLabelCreated, $"{session.CreatedAt:yyyy-MM-dd HH:mm:ss}")}");
                 response.AppendLine();
             }
@@ -170,17 +171,18 @@ public class WorktreeToolHandlers {
 
         // 检查状态
         var hasChanges = await _worktreeService.HasUncommittedChangesAsync(session.WorktreePath.Value, cancellationToken).ConfigureAwait(false);
-        var hasUnpushed = await _worktreeService.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha, cancellationToken).ConfigureAwait(false);
+        var hasUnpushed = await _worktreeService.HasUnpushedCommitsAsync(session.WorktreePath.Value, session.BaseCommitSha?.Value, cancellationToken).ConfigureAwait(false);
 
         var response = new System.Text.StringBuilder();
         response.AppendLine($"{ObjectSymbol.List.ToValue()} {L.T(StringKey.WorktreeStatusLabel, agent_id)}");
         response.AppendLine();
         response.AppendLine(L.T(StringKey.WorktreeLabelPath, session.WorktreePath));
-        response.AppendLine(L.T(StringKey.WorktreeLabelBranch, session.BranchName));
+        response.AppendLine(L.T(StringKey.WorktreeLabelBranch, session.BranchName.Value));
         response.AppendLine(L.T(StringKey.WorktreeLabelGitRoot, session.GitRootPath.Value));
 
-        if (!string.IsNullOrEmpty(session.BaseCommitSha)) {
-            response.AppendLine(L.T(StringKey.WorktreeLabelBaseCommit, session.BaseCommitSha[..Math.Min(8, session.BaseCommitSha.Length)]));
+        if (session.BaseCommitSha?.IsEmpty == false) {
+            var baseCommit = session.BaseCommitSha.Value.Value;
+            response.AppendLine(L.T(StringKey.WorktreeLabelBaseCommit, baseCommit[..Math.Min(8, baseCommit.Length)]));
         }
 
         response.AppendLine();

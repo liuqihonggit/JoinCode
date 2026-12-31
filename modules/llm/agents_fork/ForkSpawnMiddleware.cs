@@ -144,7 +144,7 @@ public sealed partial class ForkSpawnMiddleware : ServiceEntity, IForkMiddleware
         var notice = ForkMessageBuilder.BuildWorktreeNotice(parentCwd, session.WorktreePath.Value);
         agent.AddContext(notice);
         agentOptions.WorktreePath = session.WorktreePath.Value;
-        agentOptions.WorktreeBranch = session.BranchName;
+        agentOptions.WorktreeBranch = session.BranchName.Value;
     }
 
     private void RegisterHotSpotIntegration(IAgent agent) {

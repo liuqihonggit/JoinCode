@@ -9,9 +9,9 @@ public interface IImageResizeService {
     /// </summary>
     /// <param name="imageBuffer">原始图片字节</param>
     /// <param name="originalSize">原始文件大小</param>
-    /// <param name="extension">文件扩展名（如 "png", "jpg"）</param>
+    /// <param name="extension">文件扩展名（不含点，如 png、jpg）</param>
     /// <returns>降采样结果</returns>
-    Task<McpImageResizeResult> ResizeAsync(byte[] imageBuffer, long originalSize, string extension);
+    Task<McpImageResizeResult> ResizeAsync(byte[] imageBuffer, long originalSize, FileExtension extension);
 }
 
 /// <summary>
@@ -21,8 +21,8 @@ public sealed class McpImageResizeResult {
     /// <summary>处理后的图片字节数据</summary>
     public required byte[] Buffer { get; init; }
 
-    /// <summary>媒体类型（如 "image/png", "image/jpeg"）</summary>
-    public required string MediaType { get; init; }
+    /// <summary>媒体类型（如 image/png、image/jpeg）</summary>
+    public required MimeType MediaType { get; init; }
 
     /// <summary>原始宽度</summary>
     public int? OriginalWidth { get; init; }

@@ -22,13 +22,17 @@ internal static class WorktreeCanonicalRecord {
             return existing;
         }
 
+        GitBranchName? originalBranch = null;
+        if (GitBranchName.TryParse(context.OriginalBranch, out var parsedBranch))
+            originalBranch = parsedBranch;
+
         var created = new WorktreeEntity(
             context.WorktreePath,
             context.GitRoot,
             context.OriginalCwd,
             context.BranchName.IsEmpty ? null : context.BranchName,
             context.BaseCommitSha.IsEmpty ? null : context.BaseCommitSha,
-            context.OriginalBranch,
+            originalBranch,
             displayName: context.AgentId.Value);
         context.WorktreeObjectId = created.ObjectId;
         return created;
@@ -44,7 +48,7 @@ internal static class WorktreeCanonicalRecord {
         WorktreeCreateContext context,
         DateTime createdAt,
         bool existed,
-        long? creationDurationMs,
+        Duration? creationDuration,
         IReadOnlyList<string>? sparsePaths) {
         return new AgentWorktreeSession {
             AgentId = context.AgentId,
@@ -52,11 +56,11 @@ internal static class WorktreeCanonicalRecord {
             WorktreePath = record.WorktreePath,
             BranchName = record.BranchName ?? context.BranchName,
             GitRootPath = record.GitRootPath,
-            OriginalBranch = record.OriginalBranch,
+            OriginalBranch = record.OriginalBranch?.Value,
             BaseCommitSha = record.BaseCommitSha,
             CreatedAt = createdAt,
             Existed = existed,
-            CreationDurationMs = creationDurationMs,
+            CreationDurationMs = creationDuration?.TotalMilliseconds,
             SparsePaths = sparsePaths
         };
     }

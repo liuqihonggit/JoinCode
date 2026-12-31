@@ -42,11 +42,12 @@ public sealed partial class WorktreeSessionSaveMiddleware : ServiceEntity, IWork
         WorktreeContextEnricher.EnsureAllPaths(context, _fs);
 
         var opts = context.Options ?? new WorktreeOptions();
-        var creationDurationMs = context.CreationStartTime.HasValue
-            ? (long)(_clock.GetUtcNow() - context.CreationStartTime.Value).TotalMilliseconds
-            : 0;
+        var creationDuration = context.CreationStartTime.HasValue
+            ? Duration.FromMilliseconds((long)(_clock.GetUtcNow() - context.CreationStartTime.Value).TotalMilliseconds)
+            : Duration.Zero;
+        var creationDurationMs = creationDuration.TotalMilliseconds;
 
-        var session = BuildSessionFromRecord(context, creationDurationMs, opts);
+        var session = BuildSessionFromRecord(context, creationDuration, opts);
         if (session is null) return;
 
         await _worktreeService.Value.SaveSessionAsync(session).ConfigureAwait(false);
@@ -68,7 +69,7 @@ public sealed partial class WorktreeSessionSaveMiddleware : ServiceEntity, IWork
 
     private AgentWorktreeSession? BuildSessionFromRecord(
         WorktreeCreateContext context,
-        long creationDurationMs,
+        Duration creationDuration,
         WorktreeOptions opts) {
         WorktreeCanonicalRecord.Ensure(context);
 #pragma warning disable JCC9305 // 借用来源：规范记录由 EntityResolver 注册表持有，本方法只读不拥有所有权
@@ -84,7 +85,7 @@ public sealed partial class WorktreeSessionSaveMiddleware : ServiceEntity, IWork
             context,
             _clock.GetUtcNow(),
             existed: false,
-            creationDurationMs,
+            creationDuration,
             opts.SparsePaths?.ToList());
     }
 }

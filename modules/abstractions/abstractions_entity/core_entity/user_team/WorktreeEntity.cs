@@ -16,8 +16,8 @@ public sealed class WorktreeEntity : Entity {
     public GitBranchName? BranchName { get; }
     /// <summary>获取基准提交摘要（未记录时为空）。</summary>
     public CommitSha? BaseCommitSha { get; }
-    /// <summary>获取创建 worktree 前的原始分支文本（分离 HEAD 时可能为空）。</summary>
-    public string? OriginalBranch { get; }
+    /// <summary>获取创建 worktree 前的原始分支（分离 HEAD 或非法分支文本时为空）。</summary>
+    public GitBranchName? OriginalBranch { get; }
     /// <summary>获取或设置关联代理标识。</summary>
     public ObjectId? AgentObjectId { get; init; }
     /// <summary>获取或设置 worktree 状态。</summary>
@@ -33,7 +33,7 @@ public sealed class WorktreeEntity : Entity {
         DirectoryPath originalCwd,
         GitBranchName? branchName = null,
         CommitSha? baseCommitSha = null,
-        string? originalBranch = null,
+        GitBranchName? originalBranch = null,
         ObjectId? agentObjectId = default,
         string? displayName = null,
         ObjectId sessionId = default)

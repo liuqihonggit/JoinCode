@@ -79,7 +79,7 @@ public sealed partial class WorktreeRecoveryMiddleware : ServiceEntity, IWorktre
         }
 
         var existingSession = WorktreeCanonicalRecord.BuildSession(
-            record, context, _clock.GetUtcNow(), existed: true, creationDurationMs: null, sparsePaths: null);
+            record, context, _clock.GetUtcNow(), existed: true, creationDuration: null, sparsePaths: null);
 
         await _worktreeService.Value.SaveSessionAsync(existingSession).ConfigureAwait(false);
 

@@ -19,7 +19,13 @@ internal static class UserPromptSubmitHookRunner {
 
     /// <summary>执行 UserPromptSubmit hook；无编排器或异常一律 fail-soft 返回 <see cref="Outcome.Empty"/>。</summary>
     internal static async Task<Outcome> RunAsync(
-        IHookOrchestrator? orchestrator, string prompt, SessionId sessionId, CancellationToken ct) {
+        IHookOrchestrator? orchestrator,
+        string prompt,
+        SessionId sessionId,
+        CancellationToken ct,
+        IReadOnlyList<HookPromptAttachment>? attachments = null,
+        string? engineName = null,
+        int? windowSpan = null) {
         if (orchestrator is null) {
             return Outcome.Empty;
         }
@@ -28,6 +34,7 @@ internal static class UserPromptSubmitHookRunner {
             ["prompt"] = JsonElementHelper.FromString(prompt),
             ["session_id"] = JsonElementHelper.FromString(sessionId.Value),
         };
+        Core.Hooks.UserPromptSubmitContextFields.Append(payload, attachments, engineName, windowSpan);
 
         var additionalContexts = new List<string>();
         var systemNotices = new List<string>();

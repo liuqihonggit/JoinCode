@@ -15,6 +15,7 @@ namespace Core.Hooks.Configuration;
 [JsonSerializable(typeof(AgentHookResponseExample))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(List<string>))]
+[JsonSerializable(typeof(List<HookPromptAttachment>))]
 public partial class HooksJsonContext : JsonSerializerContext;
 
 /// <summary>代理验证钩子期望响应示例 — 提示词内嵌 JSON 示例的唯一数据源</summary>

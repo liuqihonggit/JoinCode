@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 13 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件）。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 14 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window））。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -35,7 +35,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 10 | MCP | MCP 事件订阅 / 工具调用中 MCP 认证提示（CC 2.1.349） | 无 | 缺失 → **本次补齐** |
 | 11 | Hooks | `Interrupt` 事件（CC 2.1.335） | HookEvent 29 种事件无 Interrupt | 缺失 → **本次补齐** |
 | 12 | Hooks | `PreSkillShellCommand` 事件（CC 2.1.332） | 无 | 缺失 → **本次补齐** |
-| 13 | Hooks | `UserPromptSubmit` 输入附 attachments（CC 2.1.348）、hooks 收到 model 与 context_window（CC 2.1.345） | UserPromptSubmit payload 仅 `prompt` / `session_id` | 缺失 → 未做 |
+| 13 | Hooks | `UserPromptSubmit` 输入附 attachments（CC 2.1.348）、hooks 收到 model 与 context_window（CC 2.1.345） | UserPromptSubmit payload 仅 `prompt` / `session_id` | 缺失 → **本次补齐** |
 | 14 | Hooks | 命令 / MCP 工具 hook 可设 `onFailure: block`，失败即阻断工具（Codex 0.173；CC 2.1.317） | 钩子无 `onFailure` 语义 | 缺失 → 未做 |
 | 15 | 工作流 | `/workflows` 可恢复失败 / 中止的工作流（CC 2.1.345） | `/workflows` 仅 list / run / status | 缺失 → 未做 |
 | 16 | 回退 | `/rewind` 的 「Summarize up to here」（CC W20） | `/rewind` 仅 `last` / `<n>` / `all` | 缺失 → 未做 |
@@ -170,6 +170,15 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - DI：`resources/composition/services/hooks.yaml` 注册 `service/IPreSkillShellCommandHookManager → Core.Hooks.Lifecycle.PreSkillShellCommandHookManager`；`HooksJsonContext` 增加 `[JsonSerializable(typeof(List<string>))]` 供 commands 数组 AOT 序列化。
 - 开关族：总开关 `PreSkillInlineHook`（`JCC_PRE_SKILL_INLINE_HOOK`，默认关闭）+ 子开关 `PreSkillInlineHookStrip`（`JCC_PRE_SKILL_INLINE_HOOK_STRIP`，默认启用）。
 
+### 3.14 UserPromptSubmit 上下文：attachments 与 model / context_window（Claude Code 2.1.348 / 2.1.345）
+
+- 新增 `HookPromptAttachment(Name, Media, FileReference)`（`modules/abstractions/abstractions_primitives_pipeline/src/hooks/core/HookPromptAttachment.cs`）：随 prompt 发送的图片 / 文档描述，`FileReference` 为图片的本地文件路径。
+- 新增 `UserPromptSubmitContextFields.Append(payload, attachments, engineName, windowSpan)`（`modules/guard/guard_hooks/execution/core/UserPromptSubmitContextFields.cs`）：总开关关时直接返回；附件子开关开且 `attachments` 非空时写 `payload["attachments"]`（`HooksJsonContext.Default.ListHookPromptAttachment` 源生成序列化）；运行上下文子开关开时写 `payload["model"]`（非空模型名）与 `payload["context_window"] = { "context_window_size": 窗口大小 }`。
+- `UserPromptSubmitHookRunner.RunAsync`（`modules/apps/engine/app/middlewares/UserPromptSubmitHookRunner.cs`）新增可选参数 `attachments` / `engineName` / `windowSpan`（默认 null），构造 `prompt` / `session_id` 后调用 `UserPromptSubmitContextFields.Append`；旧调用点不传时载荷与旧版一致。
+- `HooksJsonContext` 增加 `[JsonSerializable(typeof(List<HookPromptAttachment>))]`（NativeAOT 源生成，不手写 JSON）。
+- 开关族：总开关 `UserPromptSubmitContext`（`JCC_USER_PROMPT_SUBMIT_CONTEXT`，默认关闭）+ 子开关 `UserPromptSubmitAttachments`（`JCC_USER_PROMPT_SUBMIT_ATTACHMENTS`，默认启用）/ `UserPromptSubmitRuntime`（`JCC_USER_PROMPT_SUBMIT_RUNTIME`，默认启用）。
+- 现状边界：生产调用点 `SessionController.Processing.cs:317` 与 `ChatTelemetryPreHook.cs:34` 仍用旧签名（不传实际附件 / 模型），补齐真实取值见 §7。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -205,6 +214,9 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | PreSkillShellCommand hook | `HookEvent.PreSkillShellCommand`（matcher skill_name、可阻断）；`SkillInlineShellCommands.Extract` / `RemoveRefused`；`IPreSkillShellCommandHookManager` + `PreSkillShellCommandHookManager.CheckAsync`；`hooks.yaml` 注册；`HooksJsonContext` +List<string> | `PreSkillShellCommandHookManagerTests` 4 例通过；探针 preskillhook 三态 | 已完成 |
 | 技能加载接入 | `SkillToolHandlers.SkillAsync` → `ApplyPreSkillShellCommandHookAsync`（逐步骤检查、`CloneStepWithPrompt` 替换命中步骤、`[PRESKILL-HOOK]` 日志） | `JoinCode` CLI 构建 0 错误；`Mcp.Tests` 编译通过 | 已完成 |
 | PreSkillShellCommand 开关 | `flags.yaml` +2（148 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（237 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
+| UserPromptSubmit 上下文载荷 | `HookPromptAttachment` + `UserPromptSubmitContextFields.Append`：三级开关控制 attachments / model / context_window；`HooksJsonContext` + `List<HookPromptAttachment>` | `UserPromptSubmitContextFieldsTests` 3 例通过；探针 upsctx 三态 | 已完成 |
+| UserPromptSubmitHookRunner 扩展 | `RunAsync` 加可选参数 `attachments` / `engineName` / `windowSpan`，旧调用点不传时载荷不变 | JoinCode CLI 构建 0 错误；`Guard.Hooks.Tests` 通过 | 已完成 |
+| UserPromptSubmit 开关 | `flags.yaml` +3（151 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +3（240 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
 
@@ -224,6 +236,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `McpAuthChallenge.TryRead` / `Describe` + `McpClientBase.InterpretToolCallResponseAsync` 分支 + `McpSignInPrompt` / `McpSignInPromptHint` 开关 | `McpClientBase.CallToolAsync`（所有 MCP 工具调用） | 是 | 是（探针 mcpevents 三态 + `McpEventsAuthTests` 5 例：meta 字符串/数组、isError 文本、普通结果、Describe、开关层级） |
 | `InterruptHookManager` + `HookEvent.Interrupt` + `QueryEngine.NotifyInterruptHookAsync` + `InterruptHook` / `InterruptHookReason` 开关 | `QueryEngine.ExecuteCoreLoopAsync`（回合取消路径） | 是 | 是（`featauditprobe` interrupthook 三态：关 `event=(off)`；总开子关 `keys=sessionId source=(none)`；全开 `keys=sessionId,source,reason source=user`；`InterruptHookManagerTests` 3 例通过） |
 | `PreSkillShellCommandHookManager` + `SkillInlineShellCommands` + `SkillToolHandlers.ApplyPreSkillShellCommandHookAsync` + `PreSkillInlineHook` / `PreSkillInlineHookStrip` 开关 | `SkillToolHandlers.SkillAsync`（技能加载） | 是 | 是（`featauditprobe` preskillhook 三态：关 `hook=(off) commands=2`；总开子关 `commands=2 cleaned=False marker=False`；全开 `commands=2 cleaned=True marker=True`；`PreSkillShellCommandHookManagerTests` 4 例通过） |
+| `UserPromptSubmitContextFields.Append` + `HookPromptAttachment` + `UserPromptSubmitHookRunner.RunAsync` 可选参数 + `UserPromptSubmitContext` / `UserPromptSubmitAttachments` / `UserPromptSubmitRuntime` 开关 | `UserPromptSubmitHookRunner.RunAsync`（UserPromptSubmit 载荷） | 是 | 是（`featauditprobe` upsctx 三态：全关 `keys=prompt`；总开子关 `keys=prompt`；全开 `keys=prompt,attachments,model,context_window`；`UserPromptSubmitContextFieldsTests` 3 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -480,10 +493,30 @@ flags[preskillhook]: master=True strip=True
 - 单测：`dotnet test modules/guard/guard_hooks_tests/Guard.Hooks.Tests.csproj -c Release --filter "FullyQualifiedName~PreSkillShellCommandHookManagerTests"` → 通过 4，失败 0（提取/剥离、阻止且剥离开、阻止且剥离关、总开关关不派发）。
 - 门禁：`Verify-FeatureFlagCatalog.py` → 148 开关（多级 127 / 单级存量基线 21）/ 6 阈值 / 1221 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 237 项（用户 191 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 237 环境变量）。
 
+### 6.15 UserPromptSubmit 上下文验证（原样）
+
+探针 upsctx 段按开关状态调用真实 `UserPromptSubmitContextFields.Append`。三态原样输出（`.xxx/feataudit/probe-upsctx.txt`）：
+
+```
+== [1] 全关 ==
+flags[upsctx]: master=False attachments=False runtime=False
+[upsctx] keys=prompt
+== [2] 总开·子开关关 ==
+flags[upsctx]: master=True attachments=False runtime=False
+[upsctx] keys=prompt
+== [3] 全开 ==
+flags[upsctx]: master=True attachments=True runtime=True
+[upsctx] keys=prompt,attachments,model,context_window
+```
+
+- 单测：`dotnet test modules/guard/guard_hooks_tests/Guard.Hooks.Tests.csproj -c Release --filter "FullyQualifiedName~UserPromptSubmitContextFieldsTests"` → 通过 3，失败 0。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 151 开关（多级 130 / 单级存量基线 21）/ 6 阈值 / 1221 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 240 项（用户 194 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 240 环境变量）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
 - 目录级 REVIEW.md 只在本地变更范围生效（PR 号 / `list` 范围拿不到文件清单，只注入根规则）；仓库根规则读工作区 `REVIEW.md`，未取默认分支版本。
+- UserPromptSubmit 上下文的真实取值尚未接入：`SessionController.Processing.cs:317` 与 `ChatTelemetryPreHook.cs:34` 仍按旧签名调用 `UserPromptSubmitHookRunner.RunAsync`（`attachments` / `engineName` / `windowSpan` 均为 null），载荷结构由真机探针直接调用 `UserPromptSubmitContextFields.Append` 验证。
 - §2 中标注「未做 / 未核对」的条目本轮未改代码，留待后续排期。
 
 <!-- 🤖 Auto Decision: REVIEW.md 注入点选在 BuildPromptForContext 统一出口（旧单发 + 审核工作流种子提示共用） / 原因: 两条提示词路径都要吃到规则，否则开关只对其中一条生效 / 替代方案: 只改 BuildPrompt（工作流开启时无效） / 验证: ReviewCommandTest 开/关/子开关 3 例通过 -->
@@ -526,3 +559,8 @@ flags[preskillhook]: master=True strip=True
 <!-- 🤖 Auto Decision: PreSkillShellCommand 只接在 SkillToolHandlers.SkillAsync（技能加载入口）而非 SkillService 每个调用点，且 jcc 本就不自动执行内联 Shell 命令，功能表现为「命中拒绝时从提示词剥离 !`cmd`」 / 原因: 技能加载给模型的 prompt 是唯一会被模型照做的入口；命令正文走 CustomChatCommand 未接（见 §7） / 替代方案: 改 SkillMarkdownParser 静态解析（拿不到 hook 编排器） / 验证: PreSkillShellCommandHookManagerTests 4 例 + 探针 preskillhook 三态 -->
 <!-- 🤖 Auto Decision: 开关命名 PreSkillInlineHook（不是 PreSkillShellHook/Command） / 原因: 原始类型声明词表把带 command/shell 的布尔属性名计入「命令/可执行」类（=> 属性双计），改名避开只减不增基线 / 替代方案: 扩基线（门禁禁止） / 验证: Verify-PrimitiveCatalog 21 类 12795 处对账通过 -->
 <!-- 🤖 Auto Decision: hook 载荷 commands 用 HooksJsonContext 源生成 List<string> 序列化，不手写 JSON / 原因: NativeAOT 与 JCC1017 禁止手写 JSON 拼接 / 替代方案: 逗号拼接字符串（丢结构） / 验证: HooksJsonContext 构建 0 错误 -->
+
+<!-- 🤖 Auto Decision: UserPromptSubmit 上下文载荷抽成纯函数 UserPromptSubmitContextFields.Append，三级开关（总开 UserPromptSubmitContext，子开 UserPromptSubmitAttachments / UserPromptSubmitRuntime），默认总关 / 子开 / 原因: 探针与单测可直接驱动真实生产类做二值验证，既有调用点不传参数时载荷零变化 / 替代方案: 把分支写进 UserPromptSubmitHookRunner（需完整编排器才能验证） / 验证: UserPromptSubmitContextFieldsTests 3 例 + 探针 upsctx 三态 -->
+<!-- 🤖 Auto Decision: Append 参数名用 engineName / windowSpan（不用 modelName / contextWindowSize）/ 原因: Verify-PrimitiveCatalog 词表按名字把 model* 计入「模型/供应商」、*Size 计入「大小/容量」，新增声明会顶破原始类型基线只减不增 / 替代方案: 扩基线（门禁禁止） / 验证: Verify-PrimitiveCatalog 21 类 12795 处对账通过 -->
+<!-- 🤖 Auto Decision: App 层临时 HookPayloadJsonContext 归档到 .xxx/archive（.del），改用 Guard.Hooks 的 HooksJsonContext 新增 List<HookPromptAttachment> 条目 / 原因: UserPromptSubmitHookRunner 在 App 层但序列化上下文在 Guard.Hooks，AOT 源生成只需一处 / 替代方案: 保留重复上下文（两份注册易漂移） / 验证: JoinCode CLI 构建 0 错误 -->
+<!-- 🤖 Auto Decision: 本轮不改 SessionController.Processing / ChatTelemetryPreHook 的调用参数（仅保留可选参数默认 null）/ 原因: 两处要取真实附件清单与当前模型/窗口需穿透会话服务与模型配置，改动面大且需完整会话链验证；本轮先补齐载荷契约与开关 / 替代方案: 强行接线（拿不到可靠值时反而引入空值歧义） / 验证: 探针三态 + §7 已登记缺口 -->

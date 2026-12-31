@@ -455,4 +455,13 @@ public enum JccFeatureFlag {
 
     /// <summary>技能内联 Shell 命令 Hook-剥离子开关（<c>JCC_PRE_SKILL_INLINE_HOOK_STRIP</c>，默认启用；挂在 PreSkillInlineHook 下，关闭时 hook 拒绝只记消息不从正文剥离命令）。</summary>
     PreSkillInlineHookStrip,
+
+    /// <summary>UserPromptSubmit Hook 上下文总开关（<c>JCC_USER_PROMPT_SUBMIT_CONTEXT</c>，默认关闭；开启后 UserPromptSubmit 载荷附 attachments / model / context_window，对齐 Claude Code 2.1.348 / 2.1.345）。</summary>
+    UserPromptSubmitContext,
+
+    /// <summary>UserPromptSubmit Hook-附件子开关（<c>JCC_USER_PROMPT_SUBMIT_ATTACHMENTS</c>，默认启用；挂在 UserPromptSubmitContext 下，开启时载荷带 attachments）。</summary>
+    UserPromptSubmitAttachments,
+
+    /// <summary>UserPromptSubmit Hook-运行上下文子开关（<c>JCC_USER_PROMPT_SUBMIT_RUNTIME</c>，默认启用；挂在 UserPromptSubmitContext 下，开启时载荷带 model 与 context_window）。</summary>
+    UserPromptSubmitRuntime,
 }

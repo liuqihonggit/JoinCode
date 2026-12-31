@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **237** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **240** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -234,6 +234,9 @@
 | `JCC_UPDATE_CHANNEL` | 更新与分发 | 用户 | 更新通道（如 stable/beta）。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs`, `modules/guard/guard_configuration/core/mapping/UpdateSourceConfigResolver.cs` |
 | `JCC_UPDATE_MANIFEST_URL` | 更新与分发 | 用户 | 更新清单地址覆盖。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs`, `modules/guard/guard_configuration/core/mapping/UpdateSourceConfigResolver.cs` |
 | `JCC_UPDATE_SOURCE_TYPE` | 更新与分发 | 用户 | 更新来源类型选择。 | `modules/guard/guard_configuration/core/mapping/UpdateSourceConfigResolver.cs` |
+| `JCC_USER_PROMPT_SUBMIT_ATTACHMENTS` | 工具与外围 | 用户 | UserPromptSubmit Hook-附件子开关（默认启用；挂在 JCC_USER_PROMPT_SUBMIT_CONTEXT 下，开启时载荷带 attachments 数组）。 | `modules/guard/guard_hooks_tests/lifecycle/UserPromptSubmitContextFieldsTests.cs` |
+| `JCC_USER_PROMPT_SUBMIT_CONTEXT` | 工具与外围 | 用户 | UserPromptSubmit Hook 上下文总开关（默认关闭；开启后载荷附 attachments / model / context_window，对齐 Claude Code 2.1.348 / 2.1.345）。 | `modules/guard/guard_hooks_tests/lifecycle/UserPromptSubmitContextFieldsTests.cs` |
+| `JCC_USER_PROMPT_SUBMIT_RUNTIME` | 工具与外围 | 用户 | UserPromptSubmit Hook-运行上下文子开关（默认启用；挂在 JCC_USER_PROMPT_SUBMIT_CONTEXT 下，开启时载荷带 model 与 context_window）。 | `modules/guard/guard_hooks_tests/lifecycle/UserPromptSubmitContextFieldsTests.cs` |
 | `JCC_USER_TYPE` | 安全与权限 | 用户 | 用户类型（影响 Shell 工具授权策略）。 | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
 | `JCC_USE_POWERSHELL_TOOL` | 工具与外围 | 用户 | 在 Windows 上优先使用 PowerShell 工具执行 Shell。 | `modules/abstractions/infrastructure/shell/ShellToolGateService.cs` |
 | `JCC_UTC_DAILY_LOG_ANCHOR` | 工具与外围 | 用户 | 每日日志时间锚定 UTC 子开关（默认启用；挂在 JCC_UTC_DATE_LEDGER 下，单次取时钟并标注 UTC 标题，关闭回退双读时钟与无标记标题，ADR 0268）。 | `modules/storage/vault_memdir_tests/services/AssistantDailyLogServiceTests.cs` |

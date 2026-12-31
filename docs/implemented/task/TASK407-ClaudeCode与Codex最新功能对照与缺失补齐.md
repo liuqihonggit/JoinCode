@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 7 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects）。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 8 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -29,7 +29,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 4 | 任务总览 | `/tasks` 纳入定时任务、`/loop` 唤醒、goal 与 forks，可按 x 停止（CC 2.1.329） | `/tasks` 原仅 Shell + Agent | 缺失 → **本次补齐**（goal/cron/fork 行 + `/tasks kill`） |
 | 5 | 插件 | `/plugin install <git 地址｜owner/repo｜URL>`（CC 2.1.337） | `/plugin install` 仅 `<exe-path>` | 缺失 → **本次补齐** |
 | 6 | 插件 | `plugin validate` / `optionalDependencies` / `pluginRedirects`（CC 2.1.331~337） | 无对应 | 缺失 → **本次补齐** |
-| 7 | MCP | `claude mcp add --web` 远程 MCP 连接器（CC 2.1.335） | `/mcp` 有 add/list/enable/... ，未见 `--web` 入口 | 缺失 → 未做 |
+| 7 | MCP | `claude mcp add --web` 远程 MCP 连接器（CC 2.1.335） | `/mcp` 有 add/list/enable/... ，未见 `--web` 入口 | 缺失 → **本次补齐** |
 | 8 | MCP | 长时 MCP 任务（CC 2.1.347；Codex 0.180 同类） | 无 | 缺失 → 未做 |
 | 9 | MCP | MCP 服务器技能 `server:skill`（CC 2.1.332） | `/skills` 仅本地技能目录 | 缺失 → 未做 |
 | 10 | MCP | MCP 事件订阅 / 工具调用中 MCP 认证提示（CC 2.1.349） | 无 | 缺失 → 未做 |
@@ -123,6 +123,12 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 开关族：总开关 `PluginManifestTools`（`JCC_PLUGIN_MANIFEST_TOOLS`，默认关闭）+ 子开关 `PluginValidate`（`JCC_PLUGIN_VALIDATE`）、`PluginOptionalDeps`（`JCC_PLUGIN_OPTIONAL_DEPS`）、`PluginRedirects`（`JCC_PLUGIN_REDIRECTS`），均默认启用。
 - 参数与生成物：`/plugin` 的 `action` 枚举新增 `validate`（Usage / ArgumentHint / 支持列表同步）、`help.txt` / `node.yaml` 重生成。
 
+### 3.8 mcp add --web（Claude Code 2.1.335）
+
+- `/mcp add <name> <url> --web`（`McpCommand.TryNormalizeWebAddArgs`）：把 `--web` 归一成远端 web 连接器条目 —— 去掉 `--web` 标记；`McpAddWebCheck` 开时校验地址为 `http://`/`https://` 且 `-t` 不能是 `stdio`；未显式给 `-t` 且 `McpAddWebAuto` 开时自动补 `-t http`；成功回执带「（web 远端连接器）」。总开关关闭时 `--web` 不生效，行为与旧版一致。
+- 开关族：总开关 `McpAddWeb`（`JCC_MCP_ADD_WEB`，默认关闭）+ 子开关 `McpAddWebAuto`（`JCC_MCP_ADD_WEB_AUTO`，自动 http 传输）/ `McpAddWebCheck`（`JCC_MCP_ADD_WEB_CHECK`，地址与传输校验），均默认启用。
+- 文案：`/mcp add` 用法说明补 `--web` 示例，`ChatCommandArg(args)` 描述同步，`help.txt` / `node.yaml` 重生成。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -142,6 +148,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | /plugin validate | `PluginCommand.ValidatePluginAsync` + `CollectSiblingNames`：开关提示、用法、计数输出 | `PluginCommandManifestTests` 9 例通过 | 已完成 |
 | plugins.redirects | `PluginRedirectMap.ResolveTarget` + `ResolveRedirectAsync`（enable/disable）+ `ConfigKeyRegistry` / `ConfigCommand` 校验 | `PluginRedirectMapTests` 3 例 + `PluginCommandManifestTests` 通过 | 已完成 |
 | optional-dependencies 模型 | `PluginYamlConfig.OptionalDependencies` + `PluginFileWatcher.ParseYaml` 新键 | `PluginManifestValidatorTests` 覆盖悬空与开关 | 已完成 |
+| mcp add --web | `McpCommand.TryNormalizeWebAddArgs`：去标记、URL/传输校验、自动补 -t http、回执后缀 | `McpCommandTest` 41 例通过（新增 7 例） | 已完成 |
 | 开关族与文档 | `flags.yaml` +7（117 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +7（206 项）、`params-abstractions.yaml` +1（`ReviewInstructions.MaxFileBytes`）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
@@ -155,6 +162,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `ReviewEvalBrief.Build` + `EvalBuilderCommand` + `EvalBuilder` / `EvalBuilderHistory` / `EvalBuilderBaseline` 开关 | `/eval-builder` 命令 | 是 | 是（`featauditprobe` evb 三态：关=`prompt=(off)`；总开子关=`promptLen=629 samples=0 baseline=none`；全开=`promptLen=608 samples=2 baseline=yes`；`EvalBuilderCommandTest` 15 例 + `ReviewEvalBriefTests` 2 例通过） |
 | `PluginInstallSource.TryParseGit` + `PluginCommand` git 安装 + `PluginGitInstall` / `PluginGitInstallClone` / `PluginGitInstallManifest` 开关 | `/plugin install <git地址|owner/repo|URL>` | 是 | 是（`featauditprobe` pgit 三态：关=`source=(off)`；总开子关=`parsed=True cloneTarget=https://github.com/owner/repo repoName=repo clone=False manifest=False`；全开=同解析且 `clone=True manifest=True`；`PluginCommandTest` 38 例 + `PluginInstallSourceTests` 19 例通过） |
 | `PluginManifestValidator` + `PluginRedirectMap` + `/plugin validate` + `PluginManifestTools` / `PluginValidate` / `PluginOptionalDeps` / `PluginRedirects` 开关 | `/plugin validate <name|path>`、`/plugin enable|disable`（plugins.redirects） | 是 | 是（`featauditprobe` pmf 三态：关=全 False 且 `redirectGate=(off)`；总开子关=master True 其余 False 且 `redirectGate=(off)`；全开=`redirectGate=new-plugin`；`PluginManifestValidatorTests` 7 例 + `PluginCommandManifestTests` 9 例 + `PluginRedirectMapTests` 3 例通过） |
+| `McpCommand.TryNormalizeWebAddArgs` + `McpAddWeb` / `McpAddWebAuto` / `McpAddWebCheck` 开关 | `/mcp add <name> <url> --web` | 是 | 是（`featauditprobe` mcpweb 三态：关=`web-add=(off)`；总开子关=`defaultTransport=stdio urlCheck=False`；全开=`defaultTransport=http urlCheck=True`；`McpCommandTest` 41 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -295,6 +303,26 @@ flags[pmf]: master=True validate=True optionalDeps=True redirects=True
 - 门禁：`Verify-FeatureFlagCatalog.py` → 132 开关（多级 111 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 221 项；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12823 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py` 通过；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 221 环境变量）。
 - 期间修正：`CollectSiblingNames` 的参数名 `pluginsDir` 命中「路径」词表已改 `pluginsHome`；`YamlSequenceNode.Count` 不存在改 `Children.Count`；`JCC_PLUGIN_OPTIONAL_DEPS` 需源码字面量读取，补了子开关关闭的用例。
 
+### 6.9 /mcp add --web 验证（原样）
+
+探针 mcpweb 段按开关状态给出 `--web` 生效后的默认传输与校验开关。三态原样输出（`.xxx/feataudit/probe-mcpweb.txt`）：
+
+```
+== [1] 全关 ==
+flags[mcpweb]: master=False auto=False check=False
+[mcpweb] web-add=(off)
+== [2] 总开·子开关关 ==
+flags[mcpweb]: master=True auto=False check=False
+[mcpweb] web-add=enabled defaultTransport=stdio urlCheck=False
+== [3] 全开 ==
+flags[mcpweb]: master=True auto=True check=True
+[mcpweb] web-add=enabled defaultTransport=http urlCheck=True
+```
+
+- 单测：`dotnet test ...Composition.Tests.csproj -c Release --filter "FullyQualifiedName~McpCommandTest"` → 通过 41，失败 0（新增 7 例：url-only 自动 http、总开关关回退旧行为、非 http 地址报错、显式 stdio 冲突、显式 sse 保留、自动 http 子开关关、地址校验子开关关）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 135 开关（多级 114 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 224 项；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12823 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py` 通过；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 224 环境变量）。
+- 补齐 `JCC_MCP_ADD_WEB_CHECK` 的源码字面量读取用例（子开关关闭不拦非 http(s) 地址）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -315,3 +343,5 @@ flags[pmf]: master=True validate=True optionalDeps=True redirects=True
 
 <!-- 🤖 Auto Decision: pluginRedirects 走配置键 plugins.redirects（JSON 字符串数组 旧名=新名）而非托管设置文件 / 原因: jcc 尚无企业托管设置体系（见 §2 第 32 项），复用既有 plugins.* 三个 JSON 数组键的写法与校验路径最省事且可被 /config 管理 / 替代方案: 新建 managed settings 文件读取（范围外，且无托管下发入口） / 验证: PluginRedirectMapTests 3 例 + PluginCommandManifestTests 重定向 2 例 + 探针 pmf 三态 -->
 <!-- 🤖 Auto Decision: plugin validate 的必填错误只对齐 PluginFileWatcher 实际加载门槛（name / node-id），其余报 warning / 原因: 加载器只对这两个字段短路，误报 error 会让用户以为插件装不上 / 替代方案: 按 plugin.yaml 文档字段全部报 error（与运行时行为不符） / 验证: PluginManifestValidatorTests 7 例 -->
+
+<!-- 🤖 Auto Decision: mcp add --web 实现为远端 web 连接器条目（自动 http 传输 + URL/传输校验），不接 claude.ai 云端账号 / 原因: jcc 无 claude.ai connector 云服务，本地等价物就是按 URL 添加的远程 HTTP MCP 服务器 / 替代方案: 不实现（缺口保留） / 验证: McpCommandTest 41 例 + 探针 mcpweb 三态 -->

@@ -411,6 +411,15 @@ public static class JccFeatureFlags {
     /// <summary>插件重定向子开关（挂在 PluginManifestTools 下；关闭时 plugins.redirects 不生效）。</summary>
     public static bool PluginRedirectsEnabled => IsEnabled(JccFeatureFlag.PluginRedirects);
 
+    /// <summary>MCP add --web 总开关（默认关闭；开启后 /mcp add &lt;name&gt; &lt;url&gt; --web 按远端 web 连接器添加，对齐 Claude Code 2.1.335）。</summary>
+    public static bool McpAddWebEnabled => IsEnabled(JccFeatureFlag.McpAddWeb);
+
+    /// <summary>MCP add --web 自动 http 传输子开关（挂在 McpAddWeb 下；未给 -t 时自动补 -t http）。</summary>
+    public static bool McpAddWebAutoEnabled => IsEnabled(JccFeatureFlag.McpAddWebAuto);
+
+    /// <summary>MCP add --web 地址校验子开关（挂在 McpAddWeb 下；校验地址为 http/https 且不与 stdio 同用）。</summary>
+    public static bool McpAddWebCheckEnabled => IsEnabled(JccFeatureFlag.McpAddWebCheck);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

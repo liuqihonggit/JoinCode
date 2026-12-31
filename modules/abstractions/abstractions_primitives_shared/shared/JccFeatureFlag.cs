@@ -407,4 +407,13 @@ public enum JccFeatureFlag {
 
     /// <summary>插件重定向子开关（<c>JCC_PLUGIN_REDIRECTS</c>，默认启用；挂在 PluginManifestTools 下，关闭时 plugins.redirects 不生效）。</summary>
     PluginRedirects,
+
+    /// <summary>MCP add --web 总开关（<c>JCC_MCP_ADD_WEB</c>，默认关闭；开启后 /mcp add &lt;name&gt; &lt;url&gt; --web 按远端 web 连接器添加，对齐 Claude Code 2.1.335）。</summary>
+    McpAddWeb,
+
+    /// <summary>MCP add --web 自动 http 传输子开关（<c>JCC_MCP_ADD_WEB_AUTO</c>，默认启用；挂在 McpAddWeb 下，未给 -t 时自动补 -t http）。</summary>
+    McpAddWebAuto,
+
+    /// <summary>MCP add --web 地址校验子开关（<c>JCC_MCP_ADD_WEB_CHECK</c>，默认启用；挂在 McpAddWeb 下，校验地址为 http/https 且不与 stdio 同用）。</summary>
+    McpAddWebCheck,
 }

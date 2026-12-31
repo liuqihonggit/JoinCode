@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（104 项）
+# flags：布尔安全开关（107 项）
 schema_version: 1
 
 flags:
@@ -1004,3 +1004,26 @@ flags:
     group: behavior
     parent: PluginManifestTools
     description: "插件重定向子开关（默认启用；挂在 PluginManifestTools 下，开启后 enable/disable 按 plugins.redirects 把旧名映射到受管副本）"
+  - key: McpAddWeb
+    env: JCC_MCP_ADD_WEB
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "MCP add --web 总开关（默认关闭；开启后 /mcp add <name> <url> --web 按远端 web 连接器添加，对齐 Claude Code 2.1.335）"
+  - key: McpAddWebAuto
+    env: JCC_MCP_ADD_WEB_AUTO
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: McpAddWeb
+    description: "MCP add --web 自动 http 传输子开关（默认启用；挂在 McpAddWeb 下，开启后未显式给 -t 时自动补 -t http）"
+  - key: McpAddWebCheck
+    env: JCC_MCP_ADD_WEB_CHECK
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: McpAddWeb
+    description: "MCP add --web 地址校验子开关（默认启用；挂在 McpAddWeb 下，开启后校验地址为 http/https 且 -t 不能是 stdio）"

@@ -576,7 +576,7 @@ jcc-tool-slash — 斜杠命令节点（99 个命令）
   /mcp — 管理 MCP 服务器
     用法: /mcp [list|status|add|enable|disable|reconnect|remove] [args]
     --action                   string    可选   操作: list=列出已配置服务器(默认), status=查看连接状态, add=添加服务器, enable=启用服务器, disable=禁用服务器, reconnect=重连, remove=移除服务器  取值: list/status/add/enable/disable/reconnect/remove
-    --args                     string    可选   操作参数: add <名称> <命令|url> [参数...] [-t stdio|sse|http|websocket] [-s user|project] [-e KEY=VALUE]；remove <名称> [-s user|project]；其余操作接服务器名
+    --args                     string    可选   操作参数: add <名称> <命令|url> [参数...] [-t stdio|sse|http|websocket] [-s user|project] [-e KEY=VALUE] [--web 远端连接器]；remove <名称> [-s user|project]；其余操作接服务器名
 
   /plugin — 管理插件
     用法: /plugin [list|install|enable|disable|uninstall|validate] [name]

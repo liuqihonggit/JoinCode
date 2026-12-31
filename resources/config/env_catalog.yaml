@@ -855,6 +855,18 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "插件重定向子开关（默认启用；挂在 JCC_PLUGIN_MANIFEST_TOOLS 下，关闭时 plugins.redirects 不生效）。"
+  - name: JCC_MCP_ADD_WEB
+    category: "工具与外围"
+    audience: user
+    description: "MCP add --web 总开关（默认关闭；开启后 /mcp add <name> <url> --web 按远端 web 连接器添加，对齐 Claude Code 2.1.335）。"
+  - name: JCC_MCP_ADD_WEB_AUTO
+    category: "工具与外围"
+    audience: user
+    description: "MCP add --web 自动 http 传输子开关（默认启用；挂在 JCC_MCP_ADD_WEB 下，关闭时不自动补 -t http）。"
+  - name: JCC_MCP_ADD_WEB_CHECK
+    category: "工具与外围"
+    audience: user
+    description: "MCP add --web 地址校验子开关（默认启用；挂在 JCC_MCP_ADD_WEB 下，关闭时不校验地址与 stdio 冲突）。"
   - name: JCC_TASKS_OVERVIEW_UNIFIED
     category: "工具与外围"
     audience: user

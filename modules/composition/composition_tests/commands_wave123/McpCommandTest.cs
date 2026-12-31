@@ -437,6 +437,137 @@ public sealed class McpCommandTest {
     }
 
     [Fact]
+    public async Task Execute_AddWeb_UrlOnly_AddsHttpWebConnector() {
+        var prev = Environment.GetEnvironmentVariable("JCC_MCP_ADD_WEB");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB", "1");
+            var (cmd, store, context) = Arrange(arguments: "add sentry https://mcp.sentry.dev/mcp --web");
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("已添加 HTTP MCP 服务器 'sentry'（web 远端连接器） 到 project 配置");
+            store.Verify(s => s.AddServerAsync(
+                "sentry",
+                It.Is<McpServerConfigEntry>(e => e.Type == "http" && e.Url == "https://mcp.sentry.dev/mcp" && e.Command == null),
+                "project", It.IsAny<CancellationToken>()), Times.Once, "--web 未给 -t 时应自动按 http 远端连接器添加");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB", prev);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_AddWeb_MasterOff_FallsBackToOldStdioBehavior() {
+        var prev = Environment.GetEnvironmentVariable("JCC_MCP_ADD_WEB");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB", "0");
+            var (cmd, store, context) = Arrange(arguments: "add sy https://x.dev/mcp --web");
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("已添加 STDIO MCP 服务器 'sy' 到 project 配置");
+            store.Verify(s => s.AddServerAsync(
+                "sy",
+                It.Is<McpServerConfigEntry>(e => e.Type == "stdio"),
+                "project", It.IsAny<CancellationToken>()), Times.Once, "总开关关闭时 --web 不生效，行为与旧版一致");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB", prev);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_AddWeb_NonHttpUrl_ShowsErrorWithoutPersisting() {
+        var prev = Environment.GetEnvironmentVariable("JCC_MCP_ADD_WEB");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB", "1");
+            var (cmd, store, context) = Arrange(arguments: "add sy npx foo --web");
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("--web 需要 http:// 或 https:// 的远端地址: npx");
+            store.Verify(s => s.AddServerAsync(It.IsAny<string>(), It.IsAny<McpServerConfigEntry>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB", prev);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_AddWeb_ExplicitStdioTransport_ShowsConflictError() {
+        var prev = Environment.GetEnvironmentVariable("JCC_MCP_ADD_WEB");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB", "1");
+            var (cmd, store, context) = Arrange(arguments: "add sy https://x.dev/mcp --web -t stdio");
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("--web 是远端连接器，不能与 stdio 传输同用");
+            store.Verify(s => s.AddServerAsync(It.IsAny<string>(), It.IsAny<McpServerConfigEntry>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB", prev);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_AddWeb_ExplicitSseTransport_KeepsExplicitTransport() {
+        var prev = Environment.GetEnvironmentVariable("JCC_MCP_ADD_WEB");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB", "1");
+            var (cmd, store, context) = Arrange(arguments: "add sy https://x.dev/sse --web -t sse");
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("已添加 SSE MCP 服务器 'sy'（web 远端连接器） 到 project 配置");
+            store.Verify(s => s.AddServerAsync(
+                "sy",
+                It.Is<McpServerConfigEntry>(e => e.Type == "sse" && e.Url == "https://x.dev/sse"),
+                "project", It.IsAny<CancellationToken>()), Times.Once);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB", prev);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_AddWeb_AutoTransportSwitchOff_DoesNotInjectHttp() {
+        var prevMaster = Environment.GetEnvironmentVariable("JCC_MCP_ADD_WEB");
+        var prevAuto = Environment.GetEnvironmentVariable("JCC_MCP_ADD_WEB_AUTO");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB", "1");
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB_AUTO", "0");
+            var (cmd, store, context) = Arrange(arguments: "add sy https://x.dev/mcp --web");
+
+            await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            store.Verify(s => s.AddServerAsync(
+                "sy",
+                It.Is<McpServerConfigEntry>(e => e.Type == "stdio"),
+                "project", It.IsAny<CancellationToken>()), Times.Once, "自动 http 子开关关闭且未给 -t 时不注入传输");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB", prevMaster);
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB_AUTO", prevAuto);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_AddWeb_CheckSwitchOff_SkipsUrlValidation() {
+        var prevMaster = Environment.GetEnvironmentVariable("JCC_MCP_ADD_WEB");
+        var prevCheck = Environment.GetEnvironmentVariable("JCC_MCP_ADD_WEB_CHECK");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB", "1");
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB_CHECK", "0");
+            var (cmd, store, context) = Arrange(arguments: "add sy npx foo --web");
+
+            await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            store.Verify(s => s.AddServerAsync(
+                "sy",
+                It.IsAny<McpServerConfigEntry>(),
+                "project", It.IsAny<CancellationToken>()), Times.Once, "地址校验子开关关闭时不拦非 http(s) 地址");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB", prevMaster);
+            Environment.SetEnvironmentVariable("JCC_MCP_ADD_WEB_CHECK", prevCheck);
+        }
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new McpCommand();
         cmd.Name.Should().Be("mcp");

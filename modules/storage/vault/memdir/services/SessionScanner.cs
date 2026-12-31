@@ -12,6 +12,29 @@ public sealed partial class SessionScanner : ServiceEntity, IInsightSessionScann
     /// <summary>文件扩展名到语言名的映射 — 委托 LanguageMapCatalog 单一数据源</summary>
     private static readonly IReadOnlyDictionary<string, string> ExtensionToLanguage = LanguageMapCatalog.ExtensionToLanguage;
 
+    /// <summary>按扩展名第二个字符(a-z)分桶(从 LanguageMapCatalog 派生), 用于单次扫描 '.' 位置匹配扩展名</summary>
+    private static readonly (string Extension, string Language, int Bit)[][] ExtensionsByLetter = BuildExtensionsByLetter();
+    private static readonly int AllExtensionBits = (1 << LanguageMapCatalog.ExtensionToLanguage.Count) - 1;
+
+    private static (string Extension, string Language, int Bit)[][] BuildExtensionsByLetter() {
+        var buckets = new List<(string Extension, string Language, int Bit)>?[26];
+        var bit = 0;
+        foreach (var kv in LanguageMapCatalog.ExtensionToLanguage) {
+            if (kv.Key.Length <= 1) continue;
+            var idx = char.ToLowerInvariant(kv.Key[1]) - 'a';
+            if ((uint)idx >= 26) {
+                bit++;
+                continue;
+            }
+            (buckets[idx] ??= new List<(string Extension, string Language, int Bit)>(2)).Add((kv.Key, kv.Value, bit++));
+        }
+        var result = new (string Extension, string Language, int Bit)[26][];
+        for (var i = 0; i < result.Length; i++) {
+            result[i] = buckets[i]?.ToArray() ?? [];
+        }
+        return result;
+    }
+
     /// <summary>
     /// 创建会话扫描器实例
     /// </summary>
@@ -285,12 +308,18 @@ public sealed partial class SessionScanner : ServiceEntity, IInsightSessionScann
     /// 读取 JSONL 文件中的所有 TranscriptEntry
     /// </summary>
     private static async Task<List<TranscriptEntry>> ReadEntriesAsync(IFileSystem fs, string filePath, CancellationToken cancellationToken, ILogger? logger = null) {
-        var entries = new List<TranscriptEntry>();
+        var json = await fs.ReadAllTextAsync(filePath, cancellationToken).ConfigureAwait(false);
+        if (json.Length == 0) return [];
 
-        var lines = await fs.ReadAllLinesAsync(filePath, cancellationToken).ConfigureAwait(false);
-
-        foreach (var line in lines) {
-            if (string.IsNullOrWhiteSpace(line)) continue;
+        var span = json.AsSpan();
+        var entries = new List<TranscriptEntry>(span.Count('\n') + 1);
+        var start = 0;
+        while (start < span.Length) {
+            var nl = span[start..].IndexOf('\n');
+            var line = nl < 0 ? span[start..] : span.Slice(start, nl);
+            start = nl < 0 ? span.Length : start + nl + 1;
+            if (line.Length > 0 && line[^1] == '\r') line = line[..^1];
+            if (line.IsWhiteSpace()) continue;
 
             try {
                 var entry = RelaxedJsonSerializer.Deserialize(line, TranscriptJsonContext.Default.TranscriptEntry);
@@ -322,6 +351,23 @@ public sealed partial class SessionScanner : ServiceEntity, IInsightSessionScann
         return "Other";
     }
 
+    /// <summary>在 '.' 位置按第二个字符分桶匹配扩展名, 每个扩展名每段内容至多计数一次</summary>
+    private static void MatchExtensionsAtDot(ReadOnlySpan<char> suffix, ref int seenBits, Dictionary<string, int> languages) {
+        if (suffix.Length <= 1) return;
+        // ASCII 字母小写折叠后按桶下标直接取候选, 避免每遇到 '.' 做一次字典哈希
+        var bucketIdx = (suffix[1] | 0x20) - 'a';
+        if ((uint)bucketIdx >= 26) return;
+        var candidates = ExtensionsByLetter[bucketIdx];
+        for (var i = 0; i < candidates.Length; i++) {
+            var candidate = candidates[i];
+            var bit = 1 << candidate.Bit;
+            if ((seenBits & bit) != 0 || !suffix.StartsWith(candidate.Extension, StringComparison.OrdinalIgnoreCase)) continue;
+            seenBits |= bit;
+            languages.TryGetValue(candidate.Language, out var langCount);
+            languages[candidate.Language] = langCount + 1;
+        }
+    }
+
     /// <summary>
     /// 从工具结果中提取语言和文件统计 — 对齐 TS extractToolStats 中的语言/Git/文件统计
     /// </summary>
@@ -336,12 +382,17 @@ public sealed partial class SessionScanner : ServiceEntity, IInsightSessionScann
         var content = entry.Content;
         if (string.IsNullOrEmpty(content)) return;
 
-        // 从内容中提取文件路径并识别语言
-        foreach (var kvp in ExtensionToLanguage) {
-            if (content.Contains(kvp.Key, StringComparison.OrdinalIgnoreCase)) {
-                languages.TryGetValue(kvp.Value, out var langCount);
-                languages[kvp.Value] = langCount + 1;
-            }
+        // 从内容中提取文件路径并识别语言: 单次扫描 '.' 位置, 按扩展名第二字符分桶精确匹配,
+        // 每个扩展名至多计数一次(与原逐扩展 Contains 语义一致), 不再对每个扩展名全内容扫描
+        var span = content.AsSpan();
+        var seenBits = 0;
+        var pos = 0;
+        while (pos < span.Length && seenBits != AllExtensionBits) {
+            var found = span[pos..].IndexOf('.');
+            if (found < 0) break;
+            pos += found;
+            MatchExtensionsAtDot(span[pos..], ref seenBits, languages);
+            pos++;
         }
 
         // 检测 Git 操作

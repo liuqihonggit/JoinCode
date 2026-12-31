@@ -447,6 +447,12 @@ public static class JccFeatureFlags {
     /// <summary>MCP 事件订阅-订阅子开关（挂在 McpEvents 下；关闭时只能列事件定义不能发起订阅）。</summary>
     public static bool McpEventsSubscribeEnabled => IsEnabled(JccFeatureFlag.McpEventsSubscribe);
 
+    /// <summary>回合中断 Hook 总开关（默认关闭；开启后回合被取消时派发 Interrupt hook）。</summary>
+    public static bool InterruptHookEnabled => IsEnabled(JccFeatureFlag.InterruptHook);
+
+    /// <summary>回合中断 Hook-来源子开关（挂在 InterruptHook 下；关闭时载荷只含 sessionId）。</summary>
+    public static bool InterruptHookReasonEnabled => IsEnabled(JccFeatureFlag.InterruptHookReason);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

@@ -101,7 +101,11 @@ public enum HookEvent {
 
     // ========== 集群循环 ==========
     /// <summary>集群计划审批时</summary>
-    [EnumValue("clusterPlanApproval")] ClusterPlanApproval
+    [EnumValue("clusterPlanApproval")] ClusterPlanApproval,
+
+    // ========== 回合中断 ==========
+    /// <summary>回合被打断时（说明是用户 / 另一会话 / 系统中断）</summary>
+    [EnumValue("interrupt")] Interrupt
 }
 
 /// <summary>

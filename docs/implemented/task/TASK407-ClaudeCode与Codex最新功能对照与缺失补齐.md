@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 11 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示）。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 12 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -33,7 +33,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 8 | MCP | 长时 MCP 任务（CC 2.1.347；Codex 0.180 同类） | 无 | 缺失 → **本次补齐** |
 | 9 | MCP | MCP 服务器技能 `server:skill`（CC 2.1.332） | `/skills` 仅本地技能目录 | 缺失 → **本次补齐** |
 | 10 | MCP | MCP 事件订阅 / 工具调用中 MCP 认证提示（CC 2.1.349） | 无 | 缺失 → **本次补齐** |
-| 11 | Hooks | `Interrupt` 事件（CC 2.1.335） | HookEvent 29 种事件无 Interrupt | 缺失 → 未做 |
+| 11 | Hooks | `Interrupt` 事件（CC 2.1.335） | HookEvent 29 种事件无 Interrupt | 缺失 → **本次补齐** |
 | 12 | Hooks | `PreSkillShellCommand` 事件（CC 2.1.332） | 无 | 缺失 → 未做 |
 | 13 | Hooks | `UserPromptSubmit` 输入附 attachments（CC 2.1.348）、hooks 收到 model 与 context_window（CC 2.1.345） | UserPromptSubmit payload 仅 `prompt` / `session_id` | 缺失 → 未做 |
 | 14 | Hooks | 命令 / MCP 工具 hook 可设 `onFailure: block`，失败即阻断工具（Codex 0.173；CC 2.1.317） | 钩子无 `onFailure` 语义 | 缺失 → 未做 |
@@ -153,6 +153,14 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 认证提示：`McpAuthChallenge.TryRead` 识别 tools/call 结果里的 `_meta["mcp/www_authenticate"]`（字符串或数组）或 `isError:true` 且文本含 `Authentication required`；`Describe` 生成「{服务器} 在工具调用中要求认证（…）：请先完成登录或补齐凭据（/mcp status 查看连接状态），然后重试。」；`McpClientBase.InterpretToolCallResponseAsync` 在任务跟随/反序列化之前按开关返回该提示（错误结果），关闭时按普通结果走旧路径。
 - 开关族：`McpSignInPrompt`（`JCC_MCP_SIGN_IN_PROMPT`，默认关闭）+ 子开关 `McpSignInPromptHint`（`JCC_MCP_SIGN_IN_PROMPT_HINT`，默认启用）；`McpEvents`（`JCC_MCP_EVENTS`，默认关闭）+ 子开关 `McpEventsSubscribe`（`JCC_MCP_EVENTS_SUBSCRIBE`，默认启用）。
 
+### 3.12 Interrupt hook 事件（Claude Code 2.1.335）
+
+- `HookEvent` 新增 `Interrupt`（`interrupt`）—— 不可阻断、无匹配器（`SupportsBlocking=false`、`RequiresMatcher=false`）。
+- 新增 `IInterruptHookManager` / `InterruptHookContext` / `InterruptHookManager`（`modules/guard/guard_hooks/lifecycle/InterruptHookManager.cs`）：`OnInterruptAsync(context, ct)` 经 `IHookOrchestrator.ExecuteHooksAsync(HookEvent.Interrupt, …)` 派发；载荷 `sessionId` +（子开关开时）`source`（user / session / system）与 `reason`；`BuildPayload` 公开供探针/测试直接验证。
+- 派发点：`QueryEngine.ExecuteCoreLoopAsync` 捕获 `OperationCanceledException`（回合被取消/打断）后调用 `NotifyInterruptHookAsync` —— 总开关开、容器有 `IInterruptHookManager` 且有会话 ID 时派发（5s 超时、失败只记 `[INTERRUPT-HOOK]` 诊断不覆盖取消）；总开关关闭时不解析服务，行为与旧版一致。
+- DI：`resources/composition/services/hooks.yaml` 注册 `service/IInterruptHookManager → Core.Hooks.Lifecycle.InterruptHookManager`。
+- 开关族：总开关 `InterruptHook`（`JCC_INTERRUPT_HOOK`，默认关闭）+ 子开关 `InterruptHookReason`（`JCC_INTERRUPT_HOOK_REASON`，默认启用）。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -183,6 +191,8 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | MCP 事件协议与 /mcp events | `McpMethod` +3（events/list / subscribe / unsubscribe）；`IMcpEventClient` + `McpEventInfo` / `McpEventSubscription`；`McpEvents.ParseList`；`McpClientBase.Events.cs`：`ListEventsAsync` / `CreateEventSubscriptionAsync`；`McpAction.Events`；`McpCommand`：`events list [服务器]` / `events subscribe <服务器> <事件> <回调地址>` | `McpEventsAuthTests` 5 例 + `McpCommandTest` 44 例（新增 3 例）通过 | 已完成 |
 | 工具调用认证提示 | `McpAuthChallenge.TryRead` / `Describe`：`_meta["mcp/www_authenticate"]` 与 isError `Authentication required` 识别；`McpClientBase.InterpretToolCallResponseAsync` 前置分支返回登录提示 | 探针 mcpevents 三态 + `McpEventsAuthTests` 通过 | 已完成 |
 | MCP 事件与认证提示开关 | `flags.yaml` +4（144 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +4（233 项）、`help.txt` / `node.yaml` 重生成、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-SlashCommandPolicies.py` 通过 | 已完成 |
+| Interrupt hook 事件 | `HookEvent.Interrupt`；`IInterruptHookManager` / `InterruptHookManager.BuildPayload` / `OnInterruptAsync`；`hooks.yaml` 注册；`QueryEngine.NotifyInterruptHookAsync` 派发 | `InterruptHookManagerTests` 3 例通过；探针 interrupthook 三态 | 已完成 |
+| Interrupt hook 开关 | `flags.yaml` +2（146 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（235 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
 
@@ -200,6 +210,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `McpServerSkills` + `IMcpServerSkillClient` + `McpClientBase.ListServerSkillsAsync` / `LoadServerSkillAsync` + `McpServerSkills` / `McpServerSkillsRead` 开关 | `SkillsCommand`（`/skills` 列表 / `info` / `--search`） | 是 | 是（`featauditprobe` mcpskill 三态：关=`list=(off)`；总开子关=`listed=1 qualified=aimyear:aim read=(off)`；全开=`listed=1 qualified=aimyear:aim verified=True name=aimyear:aim promptLen=16`；`McpServerSkillsTests` 7 例 + `SkillsCommandTest` 2 例通过） |
 | `McpEvents.ParseList` + `IMcpEventClient` + `McpClientBase.ListEventsAsync` / `CreateEventSubscriptionAsync` + `McpCommand` events + `McpEvents` / `McpEventsSubscribe` 开关 | `/mcp events list|subscribe` | 是 | 是（`featauditprobe` mcpevents 三态：全关=`auth=(off) events=(off)`；总开子关=`hint=False events=count=1 first=ads.report`；全开=`hint=True events=count=1 first=ads.report`；`McpCommandTest` 3 例 + `McpEventsAuthTests` 5 例通过） |
 | `McpAuthChallenge.TryRead` / `Describe` + `McpClientBase.InterpretToolCallResponseAsync` 分支 + `McpSignInPrompt` / `McpSignInPromptHint` 开关 | `McpClientBase.CallToolAsync`（所有 MCP 工具调用） | 是 | 是（探针 mcpevents 三态 + `McpEventsAuthTests` 5 例：meta 字符串/数组、isError 文本、普通结果、Describe、开关层级） |
+| `InterruptHookManager` + `HookEvent.Interrupt` + `QueryEngine.NotifyInterruptHookAsync` + `InterruptHook` / `InterruptHookReason` 开关 | `QueryEngine.ExecuteCoreLoopAsync`（回合取消路径） | 是 | 是（`featauditprobe` interrupthook 三态：关 `event=(off)`；总开子关 `keys=sessionId source=(none)`；全开 `keys=sessionId,source,reason source=user`；`InterruptHookManagerTests` 3 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -418,6 +429,25 @@ flags[mcpevents]: events=True subscribe=True auth=True hint=True
 - 单测：`dotnet test modules/mcp/mcp_tests/Mcp.Tests.csproj -c Release --filter "FullyQualifiedName~McpEventsAuthTests|FullyQualifiedName~McpServerSkillsTests"` → 通过 12，失败 0（本项 5 例：meta 字符串/数组 1、isError 文本与普通结果 1、Describe 1、events/list 解析 1、四开关层级 1）；`FullyQualifiedName~McpCommandTest` → 通过 44（新增 3 例：总开关关提示未开启、总开关开列出服务器事件、订阅成功打印订阅 ID 与回调）。
 - 门禁：`Verify-FeatureFlagCatalog.py` → 144 开关（多级 123 / 单级存量基线 21）/ 6 阈值 / 1220 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 233 项（用户 187 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`scripts/generate_slash_cli_node.py` 与 `Generate-CliToolPolicies.py --trust-only` 已重生成 help.txt / node.yaml / policy_trust；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 233 环境变量）。
 
+### 6.13 Interrupt hook 验证（原样）
+
+探针 interrupthook 段按开关状态调用真实 `InterruptHookManager.BuildPayload`。三态原样输出（`.xxx/feataudit/probe-interrupthook.txt`）：
+
+```
+== [1] 全关 ==
+flags[interrupthook]: master=False reason=False
+[interrupthook] event=(off)
+== [2] 总开·子开关关 ==
+flags[interrupthook]: master=True reason=False
+[interrupthook] event=interrupt keys=sessionId source=(none)
+== [3] 全开 ==
+flags[interrupthook]: master=True reason=True
+[interrupthook] event=interrupt keys=sessionId,source,reason source=user
+```
+
+- 单测：`dotnet test modules/guard/guard_hooks_tests/Guard.Hooks.Tests.csproj -c Release --filter "FullyQualifiedName~InterruptHookManagerTests"` → 通过 3，失败 0（载荷带 source/reason、子开关关只含 sessionId、事件名 interrupt 且不可阻断无匹配器）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 146 开关（多级 125 / 单级存量基线 21）/ 6 阈值 / 1221 参数（新增 `InterruptHookManager.TimeoutMs`=5000）/ 99 TUI 参数；`Verify-EnvCatalog.py` → 235 项（用户 189 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 235 环境变量）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -456,3 +486,7 @@ flags[mcpevents]: events=True subscribe=True auth=True hint=True
 <!-- 🤖 Auto Decision: MCP 事件订阅做成 /mcp events 子命令（list [服务器] / subscribe <服务器> <事件> <回调地址>），走可选接口 IMcpEventClient / 原因: 不改 IMcpClient 主接口，未实现事件扩展的客户端直接跳过；订阅只做 webhook（events/subscribe），轮询/推流留待后续 / 替代方案: 新建独立 /mcp-events 命令（占新命令名与策略清单） / 验证: McpCommandTest 新增 3 例 + 探针 mcpevents 三态 -->
 <!-- 🤖 Auto Decision: 工具调用认证提示识别 _meta["mcp/www_authenticate"]（字符串/数组）与 isError 文本 Authentication required，返回可操作提示而非改走登录流程 / 原因: jcc 无交互式 OAuth 登录命令，提示引导用户到 /mcp status 与凭据配置 / 替代方案: 抛异常让模型自行解释（丢服务器名与挑战内容） / 验证: McpEventsAuthTests 3 例 + 探针 messageLen 13（子开关关）对 73（全开） -->
 <!-- 🤖 Auto Decision: 认证提示总开关命名 McpSignInPrompt（不是 McpAuthPrompt） / 原因: 值对象原始类型基线按词表把带 auth 的属性名计入「凭据」类（=> 属性双计 4 处），改名避开基线只减不增约束 / 替代方案: 扩基线（门禁禁止） / 验证: Verify-PrimitiveCatalog 21 类 12795 处对账通过 -->
+
+<!-- 🤖 Auto Decision: Interrupt hook 在 QueryEngine.ExecuteCoreLoopAsync 捕获 OperationCanceledException 时派发（NotifyInterruptHookAsync），source 按 cancellationToken 是否已取消取 user/system，reason 固定「查询被取消」 / 原因: QueryEngine 是回合循环唯一收口处（取消路径必经），CLI/TUI/bridge 多中断源不必各自接线 / 替代方案: 在各 CLI 入口分别触发（漏接风险高） / 验证: InterruptHookManagerTests 3 例 + 探针 interrupthook 三态 -->
+<!-- 🤖 Auto Decision: InterruptHookManager 的载荷 source/reason 受 InterruptHookReason 子开关控制，关闭时只发 sessionId；派发等待超时走 parameters 目录 InterruptHookManager.TimeoutMs（5000） / 原因: 给不想暴露中断原因的用户降级档；时长字面量不得硬编码 / 替代方案: 固定 TimeSpan.FromSeconds(5)（Verify-FeatureFlagCatalog 判红） / 验证: 探针 keys 对比（子关 sessionId 对全开 sessionId,source,reason） -->
+<!-- 🤖 Auto Decision: IInterruptHookManager 接口与 InterruptHookContext 放 Abstractions.Primitives.Pipeline 的 hooks/core（实现 InterruptHookManager 留 Guard.Hooks） / 原因: Brain.Query 引用不到 Guard.Hooks（依赖方向），接口放抽象层才可在 QueryEngine 解析 / 替代方案: 让 Brain.Query 引 Guard.Hooks（新增反向依赖） / 验证: JoinCode CLI 全量构建 0 错误 -->

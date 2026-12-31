@@ -242,6 +242,13 @@ parameters:
     fail_safe: true
     group: guard
     description: "SubagentStopHookManager HookTimeout（时长；默认 1 分钟）"
+  - key: InterruptHookManager.TimeoutMs
+    env: JCC_PARAM_INTERRUPT_HOOK_MANAGER_TIMEOUT_MS
+    type: int
+    default: 5000
+    fail_safe: true
+    group: guard
+    description: "InterruptHookManager Timeout（时长；默认 5 秒；回合取消后派发 Interrupt hook 的最长等待）"
   - key: InteractiveHandler.WaitTimeoutMs
     env: JCC_PARAM_INTERACTIVE_HANDLER_WAIT_TIMEOUT_MS
     type: long

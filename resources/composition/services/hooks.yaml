@@ -107,6 +107,8 @@ parts:
     type: Core.Hooks.Session.SessionHookManager
   - id: service/ISessionStartHookManager
     type: Core.Hooks.Lifecycle.SessionStartHookManager
+  - id: service/IInterruptHookManager
+    type: Core.Hooks.Lifecycle.InterruptHookManager
   - id: service/IStopHookManager
     type: Core.Hooks.Lifecycle.StopHookManager
   - id: service/ISubagentStopCheckpointInternal

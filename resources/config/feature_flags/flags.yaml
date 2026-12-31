@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（144 项）
+# flags：布尔安全开关（146 项）
 schema_version: 1
 
 flags:
@@ -1095,3 +1095,18 @@ flags:
     group: behavior
     parent: McpEvents
     description: "MCP 事件订阅-订阅子开关（默认启用；挂在 McpEvents 下，开启时 /mcp events subscribe 可发起订阅，关闭时只能列事件定义）"
+  - key: InterruptHook
+    env: JCC_INTERRUPT_HOOK
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "回合中断 Hook 总开关（默认关闭；开启后回合被取消时派发 Interrupt hook 事件，对齐 Claude Code 2.1.335）"
+  - key: InterruptHookReason
+    env: JCC_INTERRUPT_HOOK_REASON
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: InterruptHook
+    description: "回合中断 Hook-来源子开关（默认启用；挂在 InterruptHook 下，开启时载荷带 source/reason，关闭时只含 sessionId）"

@@ -443,4 +443,10 @@ public enum JccFeatureFlag {
 
     /// <summary>MCP 事件订阅-订阅子开关（<c>JCC_MCP_EVENTS_SUBSCRIBE</c>，默认启用；挂在 McpEvents 下，关闭时 /mcp events 只能列事件定义不能发起订阅）。</summary>
     McpEventsSubscribe,
+
+    /// <summary>回合中断 Hook 总开关（<c>JCC_INTERRUPT_HOOK</c>，默认关闭；开启后回合被取消时派发 Interrupt hook 事件，对齐 Claude Code 2.1.335）。</summary>
+    InterruptHook,
+
+    /// <summary>回合中断 Hook-来源子开关（<c>JCC_INTERRUPT_HOOK_REASON</c>，默认启用；挂在 InterruptHook 下，关闭时载荷只含 sessionId 不带 source/reason）。</summary>
+    InterruptHookReason,
 }

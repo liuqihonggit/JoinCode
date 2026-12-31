@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **233** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **235** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -92,6 +92,8 @@
 | `JCC_GIT_BASH_PATH` | 工具与外围 | 用户 | Git Bash 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/BashSystemActuator.cs` |
 | `JCC_HTTP_MODE` | 网络与传输 | 诊断 | HTTP 客户端实现模式（诊断/测试）。 | `modules/abstractions/infrastructure_http/HttpClientProviderFactory.cs`, `modules/mcp/mcp_tests/auth/McpAuthFallbackTests.cs` |
 | `JCC_IMPROVEMENT_FILE` | 路径与文件 | 用户 | 经验库 JSONL 文件路径覆盖。 | `modules/apps/cli/core/commands/core/ExperienceCommand.cs`, `modules/composition/composition/improvement/ImprovementStore.cs` |
+| `JCC_INTERRUPT_HOOK` | 运行时与会话 | 用户 | 回合中断 Hook 总开关（默认关闭；开启后回合被取消时派发 Interrupt hook 事件，对齐 Claude Code 2.1.335）。 | `modules/guard/guard_hooks_tests/lifecycle/InterruptHookManagerTests.cs` |
+| `JCC_INTERRUPT_HOOK_REASON` | 运行时与会话 | 用户 | 回合中断 Hook-来源子开关（默认启用；挂在 JCC_INTERRUPT_HOOK 下，关闭时载荷只含 sessionId 不带 source/reason）。 | `modules/guard/guard_hooks_tests/lifecycle/InterruptHookManagerTests.cs` |
 | `JCC_LANGUAGE` | 界面与终端 | 用户 | 界面语言（zh/en）。 | `modules/abstractions/abstractions_utils/core/misc/LocalLanguageDetector.cs`, `modules/perception/vision_tests/tool_handlers/LocalLanguageDetectorTests.cs` |
 | `JCC_LOGIN_GUIDE` | 界面与终端 | 用户 | 人性化登录引导总开关（默认启用；关闭回退原 /login 与无引导面板）。 | `modules/composition/composition_tests/commands_wave123/LoginCommandTest.cs` |
 | `JCC_LOG_LEVEL` | 遥测与诊断 | 用户 | 日志级别（如 debug/info/warn/error）。 | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs` |

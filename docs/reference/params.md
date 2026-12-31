@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **144** / 阈值 **6** / 参数 **1220** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **146** / 阈值 **6** / 参数 **1221** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -15,7 +15,7 @@
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
 | `cognition` | 223 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 38 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
-| `guard` | 71 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
+| `guard` | 72 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 72 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
 | `mcp` | 55 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
 | `native_gui` | 31 | [resources/config/feature_flags/params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml) |
@@ -173,6 +173,8 @@
 | `McpSignInPromptHint` | true | `JCC_MCP_SIGN_IN_PROMPT_HINT` | MCP 工具调用认证提示-文案子开关（默认启用；挂在 McpSignInPrompt 下，开启时认证挑战返回登录提示文案，关闭时按普通错误结果返回） |
 | `McpEvents` | false | `JCC_MCP_EVENTS` | MCP 事件订阅总开关（默认关闭；开启后 /mcp events 可列事件与订阅 webhook，MCP Events 扩展 SEP-3415，对齐 Claude Code 2.1.349） |
 | `McpEventsSubscribe` | true | `JCC_MCP_EVENTS_SUBSCRIBE` | MCP 事件订阅-订阅子开关（默认启用；挂在 McpEvents 下，开启时 /mcp events subscribe 可发起订阅，关闭时只能列事件定义） |
+| `InterruptHook` | false | `JCC_INTERRUPT_HOOK` | 回合中断 Hook 总开关（默认关闭；开启后回合被取消时派发 Interrupt hook 事件，对齐 Claude Code 2.1.335） |
+| `InterruptHookReason` | true | `JCC_INTERRUPT_HOOK_REASON` | 回合中断 Hook-来源子开关（默认启用；挂在 InterruptHook 下，开启时载荷带 source/reason，关闭时只含 sessionId） |
 
 ## 安全阈值（thresholds）
 
@@ -941,7 +943,7 @@
 | `ToolTimeoutNotifier.TimeoutMs` | 180000 | `JCC_PARAM_TOOL_TIMEOUT_NOTIFIER_TIMEOUT_MS` | ToolTimeoutNotifier Timeout（时长；默认 3 分钟） |
 | `WorktreeCommand.StaleTimeoutMs` | 604800000 | `JCC_PARAM_WORKTREE_COMMAND_STALE_TIMEOUT_MS` | WorktreeCommand StaleTimeout（时长；默认 7 天） |
 
-### guard（71）
+### guard（72）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -973,6 +975,7 @@
 | `InteractiveHandler.GracePeriodMs` | 200 | `JCC_PARAM_INTERACTIVE_HANDLER_GRACE_PERIOD_MS` | 权限弹窗交互后的宽限期（毫秒），避免误触 |
 | `InteractiveHandler.WaitTimeout1Ms` | 10000 | `JCC_PARAM_INTERACTIVE_HANDLER_WAIT_TIMEOUT1_MS` | InteractiveHandler WaitTimeout（时长；默认 10 秒） |
 | `InteractiveHandler.WaitTimeoutMs` | 10000 | `JCC_PARAM_INTERACTIVE_HANDLER_WAIT_TIMEOUT_MS` | InteractiveHandler WaitTimeout（时长；默认 10 秒） |
+| `InterruptHookManager.TimeoutMs` | 5000 | `JCC_PARAM_INTERRUPT_HOOK_MANAGER_TIMEOUT_MS` | InterruptHookManager Timeout（时长；默认 5 秒；回合取消后派发 Interrupt hook 的最长等待） |
 | `LlmAutoModeClassifier.BudgetEntryLimit` | 1024 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_BUDGET_ENTRY_LIMIT` | LLM 自动模式分类器预算缓存条目上限 |
 | `LlmAutoModeClassifier.BudgetTtlMs` | 1800000 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_BUDGET_TTL_MS` | LlmAutoModeClassifier BudgetTtl（时长；默认 30 分钟） |
 | `LlmAutoModeClassifier.CacheEntryLimit` | 512 | `JCC_PARAM_LLM_AUTO_MODE_CLASSIFIER_CACHE_ENTRY_LIMIT` | LLM 自动模式分类器结果缓存条目上限 |

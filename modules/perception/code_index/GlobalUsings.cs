@@ -32,6 +32,8 @@ global using System.Collections.Immutable;
 global using System.Diagnostics.CodeAnalysis;
 global using System.IO.MemoryMappedFiles;
 global using System.Runtime.InteropServices;
+global using System.Runtime.Intrinsics;
+global using System.Runtime.Intrinsics.X86;
 global using System.Runtime.CompilerServices;
 global using System.Net.Http;
 global using System.Security.Cryptography;

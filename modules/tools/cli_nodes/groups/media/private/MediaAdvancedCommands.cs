@@ -73,18 +73,7 @@ internal static partial class MediaCommands {
         var pixels = new byte[w * h * 4];
         Gdi32.GetDIBits(hdc, bmp, 0, (uint)h, pixels, bi, 0);
         // BGRA → RGBA，且 GDI DIB 自下而上，翻转行序
-        var rgba = new byte[w * h * 4];
-        for (var y = 0; y < h; y++) {
-            var src = (h - 1 - y) * w * 4;
-            var dst = y * w * 4;
-            for (var x = 0; x < w; x++) {
-                rgba[dst + x * 4] = pixels[src + x * 4 + 2];
-                rgba[dst + x * 4 + 1] = pixels[src + x * 4 + 1];
-                rgba[dst + x * 4 + 2] = pixels[src + x * 4];
-                rgba[dst + x * 4 + 3] = 255;
-            }
-        }
-        return new RgbaImage { Width = w, Height = h, Pixels = rgba };
+        return new RgbaImage { Width = w, Height = h, Pixels = MediaPixelOps.BgraToRgbaFlipped(pixels, w, h) };
     }
 
     // ==================== 图像数值分析（纯 BCL 像素计算） ====================
@@ -123,26 +112,12 @@ internal static partial class MediaCommands {
         if (frames is null || frames.Count == 0) throw new ArgumentException("framesJson 为空，至少需要 1 帧");
         var images = frames.Select(BclPng.Decode).ToList();
         var (w, h) = (images[0].Width, images[0].Height);
+        // 尺寸不同的帧不参与比较（与原逐像素实现里的 continue 等价）
+        var sameSizeFrames = new List<byte[]>(images.Count - 1);
+        for (var f = 1; f < images.Count; f++)
+            if (images[f].Width == w && images[f].Height == h) sameSizeFrames.Add(images[f].Pixels);
         var stable = new byte[w * h * 4];
-        for (var i = 0; i < stable.Length; i += 4) { stable[i] = 255; stable[i + 1] = 255; stable[i + 2] = 255; stable[i + 3] = 255; }
-        var stableCount = 0;
-        for (var y = 0; y < h; y++) {
-            for (var x = 0; x < w; x++) {
-                var baseIdx = (y * w + x) * 4;
-                var stablePixel = true;
-                for (var f = 1; f < images.Count; f++) {
-                    if (images[f].Width != w || images[f].Height != h) continue;
-                    for (var c = 0; c < 3; c++) {
-                        if (Math.Abs(images[0].Pixels[baseIdx + c] - images[f].Pixels[baseIdx + c]) > threshold) { stablePixel = false; break; }
-                    }
-                    if (!stablePixel) break;
-                }
-                if (stablePixel) {
-                    stable[baseIdx] = 0; stable[baseIdx + 1] = 0; stable[baseIdx + 2] = 0;
-                    stableCount++;
-                }
-            }
-        }
+        var stableCount = MediaPixelOps.TemporalStableContour(images[0].Pixels, sameSizeFrames, w, h, threshold, stable);
         var result = BclPng.EncodeBase64(new RgbaImage { Width = w, Height = h, Pixels = stable });
         Console.Out.WriteLine($"稳定轮廓: {w}x{h}, 稳定像素 {stableCount}/{w * h}");
         Console.Out.WriteLine(result);

@@ -416,4 +416,13 @@ public enum JccFeatureFlag {
 
     /// <summary>MCP add --web 地址校验子开关（<c>JCC_MCP_ADD_WEB_CHECK</c>，默认启用；挂在 McpAddWeb 下，校验地址为 http/https 且不与 stdio 同用）。</summary>
     McpAddWebCheck,
+
+    /// <summary>MCP 长时任务总开关（<c>JCC_MCP_TASKS</c>，默认关闭；开启后握手声明 tasks 能力并在 tools/call 返回任务时轮询 tasks/get → tasks/result，对齐 Claude Code MCP tasks）。</summary>
+    McpTasks,
+
+    /// <summary>MCP 长时任务-能力声明子开关（<c>JCC_MCP_TASKS_CAPABILITY</c>，默认启用；挂在 McpTasks 下，关闭时 initialize 不声明 tasks 能力）。</summary>
+    McpTasksCapability,
+
+    /// <summary>MCP 长时任务-跟随轮询子开关（<c>JCC_MCP_TASKS_FOLLOW</c>，默认启用；挂在 McpTasks 下，关闭时任务型 tools/call 结果按普通结果反序列化）。</summary>
+    McpTasksFollow,
 }

@@ -420,6 +420,15 @@ public static class JccFeatureFlags {
     /// <summary>MCP add --web 地址校验子开关（挂在 McpAddWeb 下；校验地址为 http/https 且不与 stdio 同用）。</summary>
     public static bool McpAddWebCheckEnabled => IsEnabled(JccFeatureFlag.McpAddWebCheck);
 
+    /// <summary>MCP 长时任务总开关（默认关闭；开启后握手声明 tasks 能力并在 tools/call 返回任务时轮询 tasks/get → tasks/result）。</summary>
+    public static bool McpTasksEnabled => IsEnabled(JccFeatureFlag.McpTasks);
+
+    /// <summary>MCP 长时任务-能力声明子开关（挂在 McpTasks 下；关闭时 initialize 不声明 tasks 能力）。</summary>
+    public static bool McpTasksCapabilityEnabled => IsEnabled(JccFeatureFlag.McpTasksCapability);
+
+    /// <summary>MCP 长时任务-跟随轮询子开关（挂在 McpTasks 下；关闭时任务型 tools/call 结果按普通结果反序列化）。</summary>
+    public static bool McpTasksFollowEnabled => IsEnabled(JccFeatureFlag.McpTasksFollow);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

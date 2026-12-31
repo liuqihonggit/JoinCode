@@ -74,5 +74,19 @@ public enum McpMethod {
     [EnumValue("notifications/elicitation_complete")] NotificationElicitationComplete,
 
     /// <summary>进度通知 — 长时操作推送进度信息。</summary>
-    [EnumValue("notifications/progress")] NotificationProgress
+    [EnumValue("notifications/progress")] NotificationProgress,
+
+    // MCP 长时任务方法（2025-11-25 协议 tasks/*）
+
+    /// <summary>查询任务状态 — tasks/get 请求。</summary>
+    [EnumValue("tasks/get")] TasksGet,
+
+    /// <summary>取任务最终结果 — tasks/result 请求。</summary>
+    [EnumValue("tasks/result")] TasksResult,
+
+    /// <summary>列出任务 — tasks/list 请求。</summary>
+    [EnumValue("tasks/list")] TasksList,
+
+    /// <summary>取消任务 — tasks/cancel 请求。</summary>
+    [EnumValue("tasks/cancel")] TasksCancel
 }

@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（107 项）
+# flags：布尔安全开关（110 项）
 schema_version: 1
 
 flags:
@@ -1027,3 +1027,26 @@ flags:
     group: behavior
     parent: McpAddWeb
     description: "MCP add --web 地址校验子开关（默认启用；挂在 McpAddWeb 下，开启后校验地址为 http/https 且 -t 不能是 stdio）"
+  - key: McpTasks
+    env: JCC_MCP_TASKS
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "MCP 长时任务总开关（默认关闭；开启后 initialize 声明 tasks 能力，tools/call 返回任务时轮询 tasks/get → tasks/result，对齐 Claude Code MCP tasks）"
+  - key: McpTasksCapability
+    env: JCC_MCP_TASKS_CAPABILITY
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: McpTasks
+    description: "MCP 长时任务-能力声明子开关（默认启用；挂在 McpTasks 下，关闭时 initialize 不声明 tasks 能力）"
+  - key: McpTasksFollow
+    env: JCC_MCP_TASKS_FOLLOW
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: McpTasks
+    description: "MCP 长时任务-跟随轮询子开关（默认启用；挂在 McpTasks 下，关闭时任务型 tools/call 结果按普通工具结果反序列化）"

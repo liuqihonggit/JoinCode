@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **224** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **227** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -101,6 +101,9 @@
 | `JCC_MCP_ADD_WEB_AUTO` | 工具与外围 | 用户 | MCP add --web 自动 http 传输子开关（默认启用；挂在 JCC_MCP_ADD_WEB 下，关闭时不自动补 -t http）。 | `modules/composition/composition_tests/commands_wave123/McpCommandTest.cs` |
 | `JCC_MCP_ADD_WEB_CHECK` | 工具与外围 | 用户 | MCP add --web 地址校验子开关（默认启用；挂在 JCC_MCP_ADD_WEB 下，关闭时不校验地址与 stdio 冲突）。 | `modules/composition/composition_tests/commands_wave123/McpCommandTest.cs` |
 | `JCC_MCP_REGISTRY_URL` | 工具与外围 | 用户 | MCP 注册表地址。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
+| `JCC_MCP_TASKS` | 工具与外围 | 用户 | MCP 长时任务总开关（默认关闭；开启后 initialize 声明 tasks 能力，tools/call 返回任务时轮询 tasks/get → tasks/result，对齐 Claude Code MCP tasks）。 | `modules/mcp/mcp_tests/core/pure/McpTaskFollowTests.cs` |
+| `JCC_MCP_TASKS_CAPABILITY` | 工具与外围 | 用户 | MCP 长时任务-能力声明子开关（默认启用；挂在 JCC_MCP_TASKS 下，关闭时 initialize 不声明 tasks 能力）。 | `modules/mcp/mcp_tests/core/pure/McpTaskFollowTests.cs` |
+| `JCC_MCP_TASKS_FOLLOW` | 工具与外围 | 用户 | MCP 长时任务-跟随轮询子开关（默认启用；挂在 JCC_MCP_TASKS 下，关闭时任务型 tools/call 结果按普通工具结果反序列化）。 | `modules/mcp/mcp_tests/core/pure/McpTaskFollowTests.cs` |
 | `JCC_MEETING_CONFIG` | 路径与文件 | 用户 | meeting.json 路径覆盖；未设置时加载器明确报错。 | `modules/llm/agents_configuration/MeetingConfigLoader.cs` |
 | `JCC_MEMORY_INDEX_CAP_PANEL` | 工具与外围 | 用户 | 项目记忆索引加载上限-/status 行子开关（默认启用；挂在 JCC_MEMORY_INDEX_CAP_WARNING 下，开启后 /status 概览追加记忆索引超限行）。 | `modules/composition/composition_tests/commands_wave123/StatusCommandTest.cs` |
 | `JCC_MEMORY_INDEX_CAP_WARNING` | 工具与外围 | 用户 | 项目记忆索引加载上限告警总开关（默认关闭；开启后 .jcc/memory/MEMORY.md 超 200 行 / 25KB 时启动告警并记诊断，对齐 Claude Code 2.1.354）。 | `modules/composition/composition_tests/commands_wave123/StatusCommandTest.cs` |

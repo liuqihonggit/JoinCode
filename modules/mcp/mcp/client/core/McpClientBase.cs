@@ -207,6 +207,9 @@ public abstract class McpClientBase : IMcpClient {
                 // 对齐 TS: capabilities: { roots: {}, elicitation: {} }
                 Roots = JsonDocument.Parse("{}").RootElement.Clone(),
                 Elicitation = JsonDocument.Parse("{}").RootElement.Clone(),
+                Tasks = JccFeatureFlags.McpTasksEnabled && JccFeatureFlags.McpTasksCapabilityEnabled
+                    ? JsonDocument.Parse("{}").RootElement.Clone()
+                    : null,
             }
         };
 
@@ -329,17 +332,7 @@ public abstract class McpClientBase : IMcpClient {
 
             try {
                 var response = await SendRequestWithRetryAsync(request, cancellationToken).ConfigureAwait(false);
-
-                if (response.Error != null) {
-                    var message = string.IsNullOrWhiteSpace(response.Error.Message)
-                        ? $"JSON-RPC 错误 (code {response.Error.Code})"
-                        : $"{response.Error.Message} (code {response.Error.Code})";
-                    return CreateErrorToolResult(message);
-                }
-
-                var result = response.DeserializeResult(McpClientJsonContext.Default.ToolResult);
-
-                return result ?? CreateErrorToolResult("Error: Empty response（MCP 服务器未返回结果）");
+                return await InterpretToolCallResponseAsync(response, cancellationToken).ConfigureAwait(false);
             } catch (Exception ex) {
                 _logger?.LogError(ex, "调用工具 {ToolName} 失败", toolName);
                 return CreateErrorToolResult($"Error: {ex.Message}");
@@ -347,6 +340,49 @@ public abstract class McpClientBase : IMcpClient {
         } finally {
             progressSubscription?.Dispose();
         }
+    }
+
+    /// <summary>解释 tools/call 响应 — 错误转错误结果；任务型结果（result.task）跟随到终态；其余按普通工具结果反序列化。</summary>
+    private async Task<ToolResult> InterpretToolCallResponseAsync(JsonRpcResponse response, CancellationToken cancellationToken) {
+        if (response.Error != null) {
+            var message = string.IsNullOrWhiteSpace(response.Error.Message)
+                ? $"JSON-RPC 错误 (code {response.Error.Code})"
+                : $"{response.Error.Message} (code {response.Error.Code})";
+            return CreateErrorToolResult(message);
+        }
+
+        if (JccFeatureFlags.McpTasksEnabled && JccFeatureFlags.McpTasksFollowEnabled) {
+            var taskId = McpTaskFollow.TryReadTaskId(response.Result);
+            if (taskId is not null)
+                return await FollowTaskAsync(taskId, response.Result, cancellationToken).ConfigureAwait(false);
+        }
+
+        var result = response.DeserializeResult(McpClientJsonContext.Default.ToolResult);
+        return result ?? CreateErrorToolResult("Error: Empty response（MCP 服务器未返回结果）");
+    }
+
+    private async Task<ToolResult> FollowTaskAsync(string taskId, JsonElement? initialResult, CancellationToken cancellationToken) {
+        var intervalMs = McpTaskFollow.ReadPollIntervalMs(initialResult, FeatureFlagCatalog.GetInt("McpTaskFollow.DefaultPollIntervalMs"));
+        return await McpTaskFollow.FollowAsync(
+            taskId,
+            intervalMs,
+            FeatureFlagCatalog.GetInt("McpTaskFollow.MaxWaitMs"),
+            SendTaskRequestAsync,
+            Task.Delay,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<JsonRpcResponse> SendTaskRequestAsync(McpMethod method, string taskId, CancellationToken cancellationToken) {
+        var request = new JsonRpcRequest {
+            Id = GetNextRequestId(),
+            Method = method.ToValue(),
+            Params = JsonSerializer.SerializeToElement(
+                new Dictionary<string, JsonElement> {
+                    ["taskId"] = JsonSerializer.SerializeToElement(taskId, McpClientJsonContext.Default.String)
+                },
+                McpJsonContext.Default.DictionaryStringJsonElement)
+        };
+        return await SendRequestWithRetryAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     private static Dictionary<string, JsonElement> BuildToolCallParams(

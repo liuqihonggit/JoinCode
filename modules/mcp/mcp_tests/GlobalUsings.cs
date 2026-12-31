@@ -8,3 +8,4 @@ global using JoinCode.Abstractions.Utils;
 global using McpToolDispatch;
 global using JoinCode.Abstractions.Ids;
 global using JoinCode.Abstractions.Values;
+global using JoinCode.Abstractions.Configuration.FeatureFlags;

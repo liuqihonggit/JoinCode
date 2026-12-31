@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **135** / 阈值 **6** / 参数 **1218** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **138** / 阈值 **6** / 参数 **1220** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -17,7 +17,7 @@
 | `composition` | 38 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 71 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 72 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
-| `mcp` | 53 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
+| `mcp` | 55 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
 | `native_gui` | 31 | [resources/config/feature_flags/params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml) |
 | `perception` | 17 | [resources/config/feature_flags/params-perception.yaml](../../resources/config/feature_flags/params-perception.yaml) |
 | `plugins` | 9 | [resources/config/feature_flags/params-plugins.yaml](../../resources/config/feature_flags/params-plugins.yaml) |
@@ -164,6 +164,9 @@
 | `McpAddWeb` | false | `JCC_MCP_ADD_WEB` | MCP add --web 总开关（默认关闭；开启后 /mcp add <name> <url> --web 按远端 web 连接器添加，对齐 Claude Code 2.1.335） |
 | `McpAddWebAuto` | true | `JCC_MCP_ADD_WEB_AUTO` | MCP add --web 自动 http 传输子开关（默认启用；挂在 McpAddWeb 下，开启后未显式给 -t 时自动补 -t http） |
 | `McpAddWebCheck` | true | `JCC_MCP_ADD_WEB_CHECK` | MCP add --web 地址校验子开关（默认启用；挂在 McpAddWeb 下，开启后校验地址为 http/https 且 -t 不能是 stdio） |
+| `McpTasks` | false | `JCC_MCP_TASKS` | MCP 长时任务总开关（默认关闭；开启后 initialize 声明 tasks 能力，tools/call 返回任务时轮询 tasks/get → tasks/result，对齐 Claude Code MCP tasks） |
+| `McpTasksCapability` | true | `JCC_MCP_TASKS_CAPABILITY` | MCP 长时任务-能力声明子开关（默认启用；挂在 McpTasks 下，关闭时 initialize 不声明 tasks 能力） |
+| `McpTasksFollow` | true | `JCC_MCP_TASKS_FOLLOW` | MCP 长时任务-跟随轮询子开关（默认启用；挂在 McpTasks 下，关闭时任务型 tools/call 结果按普通工具结果反序列化） |
 
 ## 安全阈值（thresholds）
 
@@ -1085,7 +1088,7 @@
 | `TmuxPaneBackend.Delay3Ms` | 200 | `JCC_PARAM_TMUX_PANE_BACKEND_DELAY3_MS` | TmuxPaneBackend Delay（时长；默认 200 毫秒） |
 | `TmuxPaneBackend.DelayMs` | 200 | `JCC_PARAM_TMUX_PANE_BACKEND_DELAY_MS` | TmuxPaneBackend Delay（时长；默认 200 毫秒） |
 
-### mcp（53）
+### mcp（55）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1110,6 +1113,8 @@
 | `McpServer.DelayMs` | 100 | `JCC_PARAM_MCP_SERVER_DELAY_MS` | McpServer Delay（时长；默认 100 毫秒） |
 | `McpStdioClient.WaitTimeout1Ms` | 5000 | `JCC_PARAM_MCP_STDIO_CLIENT_WAIT_TIMEOUT1_MS` | McpStdioClient WaitTimeout（时长；默认 5 秒） |
 | `McpStdioClient.WaitTimeoutMs` | 5000 | `JCC_PARAM_MCP_STDIO_CLIENT_WAIT_TIMEOUT_MS` | McpStdioClient WaitTimeout（时长；默认 5 秒） |
+| `McpTaskFollow.DefaultPollIntervalMs` | 1000 | `JCC_PARAM_MCP_TASK_FOLLOW_DEFAULT_POLL_INTERVAL_MS` | MCP 长时任务缺省轮询间隔（时长；默认 1 秒；任务自带 pollInterval 时以任务为准） |
+| `McpTaskFollow.MaxWaitMs` | 600000 | `JCC_PARAM_MCP_TASK_FOLLOW_MAX_WAIT_MS` | MCP 长时任务最长等待（时长；默认 10 分钟；超时返回错误结果） |
 | `McpUnicodeSanitizer.MaxIterations` | 10 | `JCC_PARAM_MCP_UNICODE_SANITIZER_MAX_ITERATIONS` | 最大迭代轮次 — 防止恶意构造的深层嵌套 Unicode 字符串导致无限循环 |
 | `McpbExtractionMiddleware.MaxFileSizeBytes` | 536870912 | `JCC_PARAM_MCPB_EXTRACTION_MIDDLEWARE_MAX_FILE_SIZE_BYTES` | MaxFileSizeBytes（mcp） |
 | `McpbExtractionMiddleware.MaxTotalSizeBytes` | 1073741824 | `JCC_PARAM_MCPB_EXTRACTION_MIDDLEWARE_MAX_TOTAL_SIZE_BYTES` | MaxTotalSizeBytes（mcp） |

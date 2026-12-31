@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/mcp：53 项
+# parameters/mcp：55 项
 schema_version: 1
 
 parameters:
@@ -368,6 +368,20 @@ parameters:
     fail_safe: true
     group: mcp
     description: "LSP 工作区符号展示条数上限"
+  - key: McpTaskFollow.DefaultPollIntervalMs
+    env: JCC_PARAM_MCP_TASK_FOLLOW_DEFAULT_POLL_INTERVAL_MS
+    type: int
+    default: 1000
+    fail_safe: true
+    group: mcp
+    description: "MCP 长时任务缺省轮询间隔（时长；默认 1 秒；任务自带 pollInterval 时以任务为准）"
+  - key: McpTaskFollow.MaxWaitMs
+    env: JCC_PARAM_MCP_TASK_FOLLOW_MAX_WAIT_MS
+    type: int
+    default: 600000
+    fail_safe: true
+    group: mcp
+    description: "MCP 长时任务最长等待（时长；默认 10 分钟；超时返回错误结果）"
   - key: LspToolHandlers.MaxDocumentationChars
     env: JCC_PARAM_LSP_TOOL_HANDLERS_MAX_DOCUMENTATION_CHARS
     type: int

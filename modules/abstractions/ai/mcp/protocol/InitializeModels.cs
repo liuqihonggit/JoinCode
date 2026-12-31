@@ -48,6 +48,11 @@ public sealed record ClientCapabilities {
     [JsonPropertyName("elicitation")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public JsonElement? Elicitation { get; set; }
+
+    /// <summary>获取或设置长时任务能力（tasks）— 声明后服务器可把 tools/call 作为任务返回。</summary>
+    [JsonPropertyName("tasks")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Tasks { get; set; }
 }
 
 /// <summary>MCP 服务端能力声明。</summary>

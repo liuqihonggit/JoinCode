@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 8 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web）。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 9 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -30,7 +30,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 5 | 插件 | `/plugin install <git 地址｜owner/repo｜URL>`（CC 2.1.337） | `/plugin install` 仅 `<exe-path>` | 缺失 → **本次补齐** |
 | 6 | 插件 | `plugin validate` / `optionalDependencies` / `pluginRedirects`（CC 2.1.331~337） | 无对应 | 缺失 → **本次补齐** |
 | 7 | MCP | `claude mcp add --web` 远程 MCP 连接器（CC 2.1.335） | `/mcp` 有 add/list/enable/... ，未见 `--web` 入口 | 缺失 → **本次补齐** |
-| 8 | MCP | 长时 MCP 任务（CC 2.1.347；Codex 0.180 同类） | 无 | 缺失 → 未做 |
+| 8 | MCP | 长时 MCP 任务（CC 2.1.347；Codex 0.180 同类） | 无 | 缺失 → **本次补齐** |
 | 9 | MCP | MCP 服务器技能 `server:skill`（CC 2.1.332） | `/skills` 仅本地技能目录 | 缺失 → 未做 |
 | 10 | MCP | MCP 事件订阅 / 工具调用中 MCP 认证提示（CC 2.1.349） | 无 | 缺失 → 未做 |
 | 11 | Hooks | `Interrupt` 事件（CC 2.1.335） | HookEvent 29 种事件无 Interrupt | 缺失 → 未做 |
@@ -129,6 +129,14 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 开关族：总开关 `McpAddWeb`（`JCC_MCP_ADD_WEB`，默认关闭）+ 子开关 `McpAddWebAuto`（`JCC_MCP_ADD_WEB_AUTO`，自动 http 传输）/ `McpAddWebCheck`（`JCC_MCP_ADD_WEB_CHECK`，地址与传输校验），均默认启用。
 - 文案：`/mcp add` 用法说明补 `--web` 示例，`ChatCommandArg(args)` 描述同步，`help.txt` / `node.yaml` 重生成。
 
+### 3.9 MCP 长时任务 tasks/*（Claude Code 2.1.347；Codex 0.180 同类）
+
+- 新增 `McpTaskFollow`（`modules/mcp/mcp/client/core/McpTaskFollow.cs`）：`TryReadTaskId` 读 `result.task.taskId`；`ReadPollIntervalMs` 读 `result.task.pollInterval`（缺省或非法取 fallback，封顶 60s）；`ReadStatus` 读 `tasks/get` 的 `status`；`FollowAsync(taskId, pollGapMs, totalCapMs, sendAsync, delayAsync, ct)` 轮询 `tasks/get` 至 `completed` 后发 `tasks/result` 反序列化为 `ToolResult`；`failed` / `cancelled` 返回错误结果「MCP 任务 {id} 未完成: {status}」；JSON-RPC 错误返回「查询失败: …」；超过最长等待返回「超时未完成（最后状态: …）」。
+- 协议：`McpMethod` 新增 `TasksGet`（tasks/get）/ `TasksResult`（tasks/result）/ `TasksList`（tasks/list）/ `TasksCancel`（tasks/cancel）；`ClientCapabilities.Tasks`（initialize 握手声明 `tasks: {}`）。
+- 客户端接入（`McpClientBase`）：`CallToolAsync` 的响应处理抽为 `InterpretToolCallResponseAsync` —— JSON-RPC 错误 → 错误结果；总开关与 `McpTasksFollow` 子开关都开且结果带 `task.taskId` → `FollowTaskAsync`（轮询间隔 / 最长等待取 parameters 目录 `McpTaskFollow.DefaultPollIntervalMs` 与 `McpTaskFollow.MaxWaitMs`，请求 `SendTaskRequestAsync` 参数 `{"taskId": …}`）；其余按普通 `ToolResult` 原样反序列化（总开关关闭时行为不变）。
+- 开关族：总开关 `McpTasks`（`JCC_MCP_TASKS`，默认关闭）+ 子开关 `McpTasksCapability`（`JCC_MCP_TASKS_CAPABILITY`，握手声明 tasks 能力）/ `McpTasksFollow`（`JCC_MCP_TASKS_FOLLOW`，任务结果跟随轮询），均默认启用并挂在总开关下。
+- 参数与文档：`params-mcp.yaml` 新增 `McpTaskFollow.DefaultPollIntervalMs`（1000）/ `McpTaskFollow.MaxWaitMs`（600000）；`docs/reference` 重生成（138 开关 / 1220 参数 / 227 环境变量）。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -150,6 +158,9 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | optional-dependencies 模型 | `PluginYamlConfig.OptionalDependencies` + `PluginFileWatcher.ParseYaml` 新键 | `PluginManifestValidatorTests` 覆盖悬空与开关 | 已完成 |
 | mcp add --web | `McpCommand.TryNormalizeWebAddArgs`：去标记、URL/传输校验、自动补 -t http、回执后缀 | `McpCommandTest` 41 例通过（新增 7 例） | 已完成 |
 | 开关族与文档 | `flags.yaml` +7（117 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +7（206 项）、`params-abstractions.yaml` +1（`ReviewInstructions.MaxFileBytes`）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
+| MCP 长时任务跟随 | `McpTaskFollow`：taskId / pollInterval / status 读取 + `FollowAsync` 轮询到终态取 `tasks/result`，failed / cancelled / JSON-RPC 错误 / 超时转错误结果 | `McpTaskFollowTests` 10 例通过 | 已完成 |
+| MCP tasks 协议接入 | `McpMethod` +4（`tasks/get` / `tasks/result` / `tasks/list` / `tasks/cancel`）；`ClientCapabilities.Tasks`；`McpClientBase.InterpretToolCallResponseAsync` / `FollowTaskAsync` / `SendTaskRequestAsync` | 探针 mcptasks 三态：全开 `follow=on isError=False text=done` | 已完成 |
+| MCP tasks 开关与参数 | `flags.yaml` +3（138 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +3（227 项）、`params-mcp.yaml` +2（`McpTaskFollow.DefaultPollIntervalMs` / `McpTaskFollow.MaxWaitMs`，1220 参数） | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
 
@@ -163,6 +174,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `PluginInstallSource.TryParseGit` + `PluginCommand` git 安装 + `PluginGitInstall` / `PluginGitInstallClone` / `PluginGitInstallManifest` 开关 | `/plugin install <git地址|owner/repo|URL>` | 是 | 是（`featauditprobe` pgit 三态：关=`source=(off)`；总开子关=`parsed=True cloneTarget=https://github.com/owner/repo repoName=repo clone=False manifest=False`；全开=同解析且 `clone=True manifest=True`；`PluginCommandTest` 38 例 + `PluginInstallSourceTests` 19 例通过） |
 | `PluginManifestValidator` + `PluginRedirectMap` + `/plugin validate` + `PluginManifestTools` / `PluginValidate` / `PluginOptionalDeps` / `PluginRedirects` 开关 | `/plugin validate <name|path>`、`/plugin enable|disable`（plugins.redirects） | 是 | 是（`featauditprobe` pmf 三态：关=全 False 且 `redirectGate=(off)`；总开子关=master True 其余 False 且 `redirectGate=(off)`；全开=`redirectGate=new-plugin`；`PluginManifestValidatorTests` 7 例 + `PluginCommandManifestTests` 9 例 + `PluginRedirectMapTests` 3 例通过） |
 | `McpCommand.TryNormalizeWebAddArgs` + `McpAddWeb` / `McpAddWebAuto` / `McpAddWebCheck` 开关 | `/mcp add <name> <url> --web` | 是 | 是（`featauditprobe` mcpweb 三态：关=`web-add=(off)`；总开子关=`defaultTransport=stdio urlCheck=False`；全开=`defaultTransport=http urlCheck=True`；`McpCommandTest` 41 例通过） |
+| `McpTaskFollow.FollowAsync` + `McpClientBase` 任务跟随 + `McpTasks` / `McpTasksCapability` / `McpTasksFollow` 开关 | `McpClientBase.CallToolAsync`（所有 MCP 客户端工具调用） | 是 | 是（`featauditprobe` mcptasks 三态：关=`follow=(off)`；总开子关=`follow=(off)`；全开=`follow=on isError=False text=done`；`McpTaskFollowTests` 10 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -323,6 +335,26 @@ flags[mcpweb]: master=True auto=True check=True
 - 门禁：`Verify-FeatureFlagCatalog.py` → 135 开关（多级 114 / 单级存量基线 21）/ 1218 参数；`Verify-EnvCatalog.py` → 224 项；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12823 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-LineEndings.py` 通过；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 224 环境变量）。
 - 补齐 `JCC_MCP_ADD_WEB_CHECK` 的源码字面量读取用例（子开关关闭不拦非 http(s) 地址）。
 
+### 6.10 MCP 长时任务验证（原样）
+
+探针 mcptasks 段按开关状态驱动真实 `McpTaskFollow.FollowAsync`（依次 `tasks/get` → `tasks/result`）。三态原样输出（`.xxx/feataudit/probe-mcptasks.txt`）：
+
+```
+== [1] 全关 ==
+flags[mcptasks]: master=False capability=False follow=False
+[mcptasks] follow=(off)
+== [2] 总开·子开关关 ==
+flags[mcptasks]: master=True capability=False follow=False
+[mcptasks] follow=(off)
+== [3] 全开 ==
+flags[mcptasks]: master=True capability=True follow=True
+[mcptasks] follow=on isError=False text=done
+```
+
+- 单测：`dotnet test modules/mcp/mcp_tests/Mcp.Tests.csproj -c Release --filter "FullyQualifiedName~McpTaskFollowTests"` → 通过 10，失败 0（任务识别 2、pollInterval 1、状态读取 1、completed 轮询 1、failed/cancelled 2、JSON-RPC 错误 1、超时 1、开关层级 1）。
+- 主线适配：TASK408 值对象迁移把 `IGitCommandRunner.ExecuteAsync/ExecuteArgvAsync` 的 `workingDirectory` 改为 `DirectoryPath?`，同步 `ReviewStack` / `PluginCommand` 调用点与 `ReviewStackTests` / `ReviewCommandTest` / `PluginCommandTest` 的 mock（`FullyQualifiedName~ReviewStackTests|ReviewCommandTest|PluginCommandTest` → 通过 74，失败 0）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 138 开关（多级 117 / 单级存量基线 21）/ 6 阈值 / 1220 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 227 项（用户 181 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-ConstClassification.py` → 400 项在册；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 227 环境变量）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -349,3 +381,7 @@ flags[mcpweb]: master=True auto=True check=True
 <!-- 🤖 Auto Decision: ReviewStack.ResolveAsync 与插件克隆的工作目录改传 DirectoryPath（调用边界 DirectoryPath.From），测试 mock 同步 It.IsAny<DirectoryPath?> / 原因: 主干 TASK408 已把 IGitCommandRunner 的 workingDirectory 改为 DirectoryPath?，旧 string 调用导致 CI 编译失败 / 替代方案: 保留 string 参数内部转换（与值对象收尾口径不一致） / 验证: Composition.Tests 受影响 223 例通过 + Build-AllDomains.ps1 242 项目通过 -->
 
 <!-- 🤖 Auto Decision: /eval-builder 补齐工具表面派生清单（cli_groups/tool_catalog/tool_exposure/tool_permissions 与锁定计数 498/248/680/671/667） / 原因: 新命令只改了 node.yaml，未重生成索引与权限档，静态门禁与工具契约测试报 98 vs 99、679 vs 680、ask 247 vs 248 / 替代方案: 不登记暴露与权限（工具不可见、策略不完整） / 验证: Abstractions.Primitives.Tools.Tests 270 通过、McpToolDispatch ToolSearch 10 通过、Composition.Tests 1910 通过、Brain.Prompts.Tests 282 通过、Verify-ToolNodes/-ToolSingleSource/-ToolSurface/-ToolGroupNodes/-ToolExecutionPolicy/-ToolPermissions 门禁通过、Build-AllDomains 242 项目通过 -->
+
+<!-- 🤖 Auto Decision: MCP 长时任务拆成 总开关 McpTasks + 子开关 McpTasksCapability（握手声明 tasks 能力）/ McpTasksFollow（任务结果轮询），默认全关 / 原因: 能力声明与结果解释分离，服务器支持 tasks 时可只声明不跟随以排查兼容性；全关时 initialize 与 tools/call 响应处理不变 / 替代方案: 单一开关同时管两处（无法单独关闭跟随） / 验证: 探针 mcptasks 三态 + McpTaskFollowTests 10 例 -->
+<!-- 🤖 Auto Decision: tasks/get 轮询间隔与最长等待放 parameters 目录（McpTaskFollow.DefaultPollIntervalMs=1000 / MaxWaitMs=600000），任务自带 pollInterval 优先（封顶 60s） / 原因: 时长阈值走参数目录，服务器下发的 pollInterval 可能过大或非法 / 替代方案: 代码内硬编码常量（违反常量分类门禁） / 验证: McpTaskFollowTests ReadPollIntervalMs 1 例 + 超时 1 例 -->
+<!-- 🤖 Auto Decision: failed/cancelled/JSON-RPC 错误/超时统一转 ToolResult 错误文本而不抛异常 / 原因: CallToolAsync 契约是返回 ToolResult，抛异常会被外层 catch 成普通错误并丢失任务 id 与最后状态 / 替代方案: 抛 TimeoutException（丢失任务状态上下文） / 验证: McpTaskFollowTests 失败/取消/错误/超时 4 例 -->

@@ -96,7 +96,7 @@ public partial class ShellToolHandlers : ShellToolBase {
                 AutoBackground = auto_background,
                 DangerouslyDisableSandbox = dangerously_disable_sandbox,
                 ConfirmedCommand = confirmed_command,
-                ArgvHash = argv_hash,
+                ArgvHash = ArgvHash.TryParse(argv_hash, out var argvHash) ? argvHash : ArgvHash.Empty,
                 CancellationToken = cancellationToken,
                 OnProgress = onProgress,
             };

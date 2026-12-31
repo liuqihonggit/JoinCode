@@ -65,9 +65,9 @@ public sealed class ShellPipelineContext {
     public string? ConfirmedCommand { get; init; }
 
     /// <summary>
-    /// argv hash（MTP 扰动二次确认第二轮传入，防意图反推）
+    /// argv hash（MTP 扰动二次确认第二轮传入，防意图反推；null/空码表示未提供）
     /// </summary>
-    public string? ArgvHash { get; init; }
+    public ArgvHash? ArgvHash { get; init; }
 
     /// <summary>
     /// 取消令牌

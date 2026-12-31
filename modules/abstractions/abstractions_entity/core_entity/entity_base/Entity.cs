@@ -61,9 +61,7 @@ public abstract class Entity : IAsyncDisposable, ICloneableEntity {
         TraceId = System.Diagnostics.Activity.Current is { } activity
             ? TraceId.From(activity.TraceId.ToString())
             : null;
-        ObjectIdManager.Register(this, ObjectId);
-        if (registerToSessionRouter)
-            SessionRouter.GetOrCreateScope(SessionId).Register(this);
+        EntityResolver.Register(this, registerToSessionRouter);
     }
 
     /// <summary>
@@ -75,9 +73,7 @@ public abstract class Entity : IAsyncDisposable, ICloneableEntity {
         if (_disposed) return;
         _disposed = true;
         LifecycleState = EntityLifecycle.Disposed;
-        ObjectIdManager.Unregister(ObjectId);
-        if (SessionRouter.TryGetScope(SessionId, out var scope))
-            scope.Value.Unregister(ObjectId);
+        EntityResolver.Unregister(this);
         GC.SuppressFinalize(this);
     }
 

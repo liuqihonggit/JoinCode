@@ -5,16 +5,16 @@ namespace JoinCode.Abstractions.Values;
 /// </summary>
 internal static class HexValueRules {
     /// <summary>校验固定长度十六进制串并归一化为小写。</summary>
-    internal static bool TryNormalizeExact(string value, int length, out string normalized) {
+    internal static bool TryNormalizeExact(string value, int exactCount, out string normalized) {
         normalized = string.Empty;
-        if (value.Length != length) return false;
+        if (value.Length != exactCount) return false;
         return TryNormalizeCore(value, out normalized);
     }
 
     /// <summary>校验区间长度十六进制串并归一化为小写。</summary>
-    internal static bool TryNormalizeRange(string value, int minLength, int maxLength, out string normalized) {
+    internal static bool TryNormalizeRange(string value, int minCount, int maxCount, out string normalized) {
         normalized = string.Empty;
-        if (value.Length < minLength || value.Length > maxLength) return false;
+        if (value.Length < minCount || value.Length > maxCount) return false;
         return TryNormalizeCore(value, out normalized);
     }
 

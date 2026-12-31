@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/abstractions：306 项
+# parameters/abstractions：307 项
 schema_version: 1
 
 parameters:
@@ -2167,3 +2167,10 @@ parameters:
     fail_safe: true
     group: abstractions
     description: "Actor Ask 重试退避指数上限"
+  - key: ReviewInstructions.MaxFileBytes
+    env: JCC_PARAM_REVIEW_INSTRUCTIONS_MAX_FILE_BYTES
+    type: int
+    default: 32768
+    fail_safe: true
+    group: abstractions
+    description: "REVIEW.md 单文件读取上限（字节）：超过即截断并在提示词块中标注（对齐 Claude Code 规则文件注入体积保护）"

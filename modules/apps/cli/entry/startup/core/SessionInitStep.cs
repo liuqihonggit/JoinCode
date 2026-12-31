@@ -16,7 +16,7 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         Diag.WriteLine($"[REPO-CASE] audit={JccFeatureFlags.RepoCaseAuditEnabled}");
         Diag.WriteLine($"[GH-ROUTING] dynamic={JccFeatureFlags.GitHubApiDynamicRoutingEnabled} latency={JccFeatureFlags.GitHubApiLatencyRoutingEnabled}");
         Diag.WriteLine($"[META-MEMORY] master={JccFeatureFlags.MetaMemoryEnabled} inject={JccFeatureFlags.MetaMemoryInjectEnabled} writeTool={JccFeatureFlags.MetaMemoryWriteToolEnabled} guard={JccFeatureFlags.MetaMemoryWriteGuardEnabled} maxChars={MetaMemoryContract.GetMaxChars()}");
-        LogMemoryDateDiagnostics();
+        await LogMemoryDateDiagnosticsAsync(host).ConfigureAwait(false);
         LogCliPreflight();
         var postSamplingManager = host.Services.GetService<Core.Hooks.Lifecycle.PostSamplingCallbackManager>();
         postSamplingManager?.EnsureAutoRegistered();
@@ -70,6 +70,27 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         context.SessionId = engineSessionId;
         context.Session = await CreateSessionAsync(host, context, services, engineSessionId, ct).ConfigureAwait(false);
         await next(context, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>项目记忆索引加载上限告警（对齐 Claude Code 2.1.354）：超 200 行 / 25KB 时启动告警并记诊断。</summary>
+    private static async Task LogMemoryIndexCapAsync(IHost host) {
+        if (!JccFeatureFlags.MemoryIndexCapWarningEnabled)
+            return;
+        var fs = host.Services.GetService<IFileSystem>();
+        if (fs is null)
+            return;
+        try {
+            var warning = await MemoryIndexCap.DescribeAsync(fs, fs.GetCurrentDirectory()).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(warning))
+                return;
+            Diag.WriteLine($"[MEMORY-INDEX] {warning}");
+            if (Cli.TerminalHelper.IsHeadless)
+                Console.Error.WriteLine(warning);
+            else
+                Cli.TerminalHelper.WriteLine(warning);
+        } catch (Exception ex) when (ex is not OperationCanceledException) {
+            Diag.WriteLine($"[MEMORY-INDEX] failed: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     /// <summary>项目足迹守卫 — CLI 启动时确保项目本地 .jcc/ 被 git 本地 info/exclude 排除，并输出开关诊断（ADR 0258）。</summary>
@@ -209,9 +230,10 @@ internal sealed partial class SessionInitStep : ServiceEntity, IMiddleware<Start
         => ExcludedDirectoryCatalog.IsInExcludedDirectory(path);
 
     /// <summary>开机打印记忆时效与 UTC 日期口径开关诊断（ADR 0251 / ADR 0268）。</summary>
-    private static void LogMemoryDateDiagnostics() {
+    private static async Task LogMemoryDateDiagnosticsAsync(IHost host) {
         Diag.WriteLine($"[MEMORY-FRESHNESS] master={JccFeatureFlags.MemoryFreshnessEnabled} promptNotice={JccFeatureFlags.MemoryFreshnessPromptNoticeEnabled} minAgeDays={FeatureFlagCatalog.GetInt("MemoryFreshness.MinAgeDays")}");
         Diag.WriteLine($"[UTC-DATE-LEDGER] master={JccFeatureFlags.UtcDateLedgerEnabled} dateLineDual={JccFeatureFlags.UtcDateLineDualEnabled} dailyLogAnchor={JccFeatureFlags.UtcDailyLogAnchorEnabled} freshnessCalendarDays={JccFeatureFlags.UtcFreshnessCalendarDaysEnabled}");
+        await LogMemoryIndexCapAsync(host).ConfigureAwait(false);
     }
 
     /// <summary>开机预检：总开关打开时提前探测一次 CLI 组 exe 并打印摘要；关闭时只留一行状态。</summary>

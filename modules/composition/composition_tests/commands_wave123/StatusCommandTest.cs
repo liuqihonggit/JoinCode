@@ -16,7 +16,8 @@ public sealed class StatusCommandTest {
         Mock<IFastModeService>? fastMode = null,
         Mock<IExecutionSettingsProvider>? executionSettings = null,
         WorkflowConfig? workflowConfig = null,
-        IToolRegistry? toolRegistry = null) {
+        IToolRegistry? toolRegistry = null,
+        IFileSystem? fileSystem = null) {
         var catalog = modelCatalog ?? new Mock<IModelCatalog>();
         catalog.Setup(c => c.GetProviderDisplayName(It.IsAny<string>())).Returns("OpenAI");
         var fast = fastMode ?? new Mock<IFastModeService>();
@@ -27,7 +28,7 @@ public sealed class StatusCommandTest {
             ChatService = (chatService ?? new Mock<IChatService>()).Object,
             CodeService = Mock.Of<ICodeService>(),
             PlanService = Mock.Of<IPlanService>(),
-            FileSystem = TestFileSystem.Current,
+            FileSystem = fileSystem ?? TestFileSystem.Current,
             ServiceProvider = services.BuildServiceProvider(),
             UsageTracker = usageTracker?.Object,
             ExecutionSettingsProvider = executionSettings?.Object,
@@ -278,4 +279,31 @@ public sealed class StatusCommandTest {
         cmd.Usage.Should().Be("/status");
         cmd.ExposeToMcp.Should().BeTrue("status 应暴露给 MCP");
     }
+    [Fact]
+    public async Task Execute_MemoryIndexOverCap_AppendsCapLine() {
+        var prevMaster = Environment.GetEnvironmentVariable("JCC_MEMORY_INDEX_CAP_WARNING");
+        var prevPanel = Environment.GetEnvironmentVariable("JCC_MEMORY_INDEX_CAP_PANEL");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MEMORY_INDEX_CAP_WARNING", "1");
+            var chat = new Mock<IChatService>();
+            chat.Setup(c => c.GetMessageListAsync(It.IsAny<CancellationToken>())).ReturnsAsync(CreateHistory());
+            var fs = TestFileSystem.Current;
+            var memoryDir = System.IO.Path.Combine(fs.GetCurrentDirectory(), ".jcc", "memory");
+            fs.CreateDirectory(memoryDir);
+            await fs.WriteAllTextAsync(
+                System.IO.Path.Combine(memoryDir, "MEMORY.md"),
+                string.Join("\n", Enumerable.Range(0, 205).Select(i => $"- item {i}")),
+                CancellationToken.None);
+            var (cmd, context) = Arrange(chatService: chat, fileSystem: fs);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("记忆索引:");
+            output.Should().Contain("超出加载上限");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MEMORY_INDEX_CAP_WARNING", prevMaster);
+            Environment.SetEnvironmentVariable("JCC_MEMORY_INDEX_CAP_PANEL", prevPanel);
+        }
+    }
+
 }

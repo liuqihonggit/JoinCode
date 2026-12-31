@@ -51,14 +51,14 @@ public sealed class ReviewCommand : ChatCommandBase {
             }
 
             WriteFishEnvironmentNotice();
-            var interactivePrompt = BuildPromptForContext(scope, mode.Value, context);
+            var interactivePrompt = await BuildPromptForContextAsync(scope, mode.Value, context).ConfigureAwait(false);
             await RunReviewAsync(context, interactivePrompt).ConfigureAwait(false);
             return ChatCommandResult.Continue();
         }
 
         var resolvedMode = explicitMode ?? ReviewerMode.ThreeFish;
         WriteFishEnvironmentNotice();
-        var reviewPrompt = BuildPromptForContext(scopeArg, resolvedMode, context);
+        var reviewPrompt = await BuildPromptForContextAsync(scopeArg, resolvedMode, context).ConfigureAwait(false);
         await RunReviewAsync(context, reviewPrompt).ConfigureAwait(false);
         return ChatCommandResult.Continue();
     }
@@ -115,12 +115,81 @@ public sealed class ReviewCommand : ChatCommandBase {
         return true;
     }
 
-    private static string BuildPromptForContext(string scopeArg, ReviewerMode mode, ChatCommandContext context) {
-        if (!ReviewWorkflowRegistry.IsWorkflowEnabled)
-            return BuildPrompt(scopeArg);
+    private static async Task<string> BuildPromptForContextAsync(string scopeArg, ReviewerMode mode, ChatCommandContext context) {
+        string basePrompt;
+        if (!ReviewWorkflowRegistry.IsWorkflowEnabled) {
+            basePrompt = BuildPrompt(scopeArg);
+        } else {
+            ReviewWorkflowRegistry.Start(context.SessionId, ReviewStandard.Code, mode);
+            basePrompt = ReviewSchoolSpec.BuildSeedPrompt(ReviewStandard.Code, mode, DescribeScope(scopeArg));
+        }
 
-        ReviewWorkflowRegistry.Start(context.SessionId, ReviewStandard.Code, mode);
-        return ReviewSchoolSpec.BuildSeedPrompt(ReviewStandard.Code, mode, DescribeScope(scopeArg));
+        var instructions = await BuildReviewInstructionsBlockAsync(scopeArg, context).ConfigureAwait(false);
+        return instructions.Length == 0 ? basePrompt : basePrompt + "\n\n" + instructions;
+    }
+
+    /// <summary>
+    /// 收集并拼装 REVIEW.md 审查规则块（对齐 Claude Code 2.1.333/2.1.334）。
+    /// 总开关关闭时返回空串，/review 提示词逐字节不变；任何失败 fail-soft 退回空串。
+    /// </summary>
+    private static async Task<string> BuildReviewInstructionsBlockAsync(string scopeArg, ChatCommandContext context) {
+        if (!JccFeatureFlags.ReviewMdInstructionsEnabled)
+            return string.Empty;
+
+        try {
+            var fs = context.TryGetCommandServices()?.FileSystem;
+            if (fs is null)
+                return string.Empty;
+            var root = fs.GetCurrentDirectory();
+            if (string.IsNullOrWhiteSpace(root))
+                return string.Empty;
+
+            // 目录级规则只在本地变更审查时收集：PR 号 / list 拿不到文件清单，只收仓库根规则
+            IReadOnlyList<string>? changedFiles = null;
+            if (!int.TryParse(scopeArg, out _) && scopeArg != "list")
+                changedFiles = await ListChangedFilesAsync(context, root).ConfigureAwait(false);
+
+            var result = await ReviewInstructions.CollectAsync(
+                fs, root, changedFiles, JccFeatureFlags.ReviewMdBaseEnabled, JccFeatureFlags.ReviewMdNestedEnabled).ConfigureAwait(false);
+            if (!result.HasFiles)
+                return string.Empty;
+
+            var block = ReviewInstructions.BuildBlock(result);
+            Diag.WriteLifecycle($"[REVIEW-MD] loaded={result.Files.Count} files={string.Join(",", result.Files.Select(f => f.RelativeFile))}");
+            TerminalHelper.WriteLine($"{TerminalColors.Muted}已加载 REVIEW.md 审查规则：{string.Join("、", result.Files.Select(f => f.RelativeFile))}{AnsiStyleEnumConstants.Reset}");
+            return block;
+        } catch (Exception ex) {
+            Diag.WriteLifecycle($"[REVIEW-MD] failed: {ex.GetType().Name}: {ex.Message}");
+            return string.Empty;
+        }
+    }
+
+    /// <summary>列出本地变更文件（未提交 + 已暂存 + 未跟踪），供目录级 REVIEW.md 定位。</summary>
+    private static async Task<IReadOnlyList<string>> ListChangedFilesAsync(ChatCommandContext context, string cwd) {
+        var gitRunner = ChatCommandBase.GetService<IGitCommandRunner>(context);
+        if (gitRunner is null)
+            return [];
+
+        var changed = new List<string>();
+        void Collect(string output) {
+            foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                changed.Add(line);
+        }
+
+        try {
+            var head = await gitRunner.ExecuteAsync("diff --name-only HEAD", cwd, context.CancellationToken).ConfigureAwait(false);
+            if (head.ExitCode == 0) {
+                Collect(head.Output);
+            } else {
+                Collect((await gitRunner.ExecuteAsync("diff --name-only", cwd, context.CancellationToken).ConfigureAwait(false)).Output);
+                Collect((await gitRunner.ExecuteAsync("diff --cached --name-only", cwd, context.CancellationToken).ConfigureAwait(false)).Output);
+            }
+            Collect((await gitRunner.ExecuteAsync("ls-files --others --exclude-standard", cwd, context.CancellationToken).ConfigureAwait(false)).Output);
+            return changed.Distinct(StringComparer.Ordinal).ToList();
+        } catch (Exception ex) {
+            Diag.WriteLifecycle($"[REVIEW-MD] list-changed failed: {ex.GetType().Name}: {ex.Message}");
+            return [];
+        }
     }
 
     private static void WriteFishEnvironmentNotice() {

@@ -4,13 +4,13 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **110** / 阈值 **6** / 参数 **1217** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **119** / 阈值 **6** / 参数 **1218** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
 | 域 | 参数数 | 分域文件 |
 |---|---:|---|
-| `abstractions` | 309 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
+| `abstractions` | 310 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
 | `apps` | 87 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
 | `cognition` | 223 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
@@ -139,6 +139,15 @@
 | `SkillListingPaging` | true | `JCC_SKILL_LISTING_PAGING` | 技能列表分页与搜索子开关（默认启用；挂在 SkillCatalog 下，开启后 /skills、选择器、--tags 与 skill_list 支持分页/搜索/截断显示与疑似重复标签提示，关闭回退 TASK384 全量输出行为，ADR 0264） |
 | `ToolCatalogUnified` | true | `JCC_TOOL_CATALOG_UNIFIED` | 工具目录统一入口总开关（默认启用；开启后基础工具 read/write/edit/bash 与 CLI 节点共用 jcc tool call/find/help，未知工具/错分组报错首行错误后给相近建议与正确写法；关闭回退旧行为，ADR 0265） |
 | `ToolCatalogSuggestions` | true | `JCC_TOOL_CATALOG_SUGGESTIONS` | 工具目录相近名建议子开关（默认启用；挂在 ToolCatalogUnified 下，开启后未知工具/错分组给出「你是不是想用」相近建议，关闭只报错不给建议，ADR 0265） |
+| `ReviewMdInstructions` | false | `JCC_REVIEW_MD_INSTRUCTIONS` | REVIEW.md 审查规则文件总开关（默认关闭；开启后 /review 把仓库根与变更文件祖先目录的 REVIEW.md 注入审查提示词，关闭时提示词逐字不变；对齐 Claude Code 2.1.333/2.1.334） |
+| `ReviewMdBase` | true | `JCC_REVIEW_MD_BASE` | REVIEW.md 仓库根规则子开关（默认启用；挂在 ReviewMdInstructions 下，关闭时 /review 不读取仓库根 REVIEW.md） |
+| `ReviewMdNested` | true | `JCC_REVIEW_MD_NESTED` | REVIEW.md 目录级规则子开关（默认启用；挂在 ReviewMdInstructions 下，关闭时 /review 不读取变更文件祖先目录的 REVIEW.md） |
+| `TasksOverviewUnified` | false | `JCC_TASKS_OVERVIEW_UNIFIED` | 会话任务总览总开关（默认关闭；开启后 /tasks list 汇总会话目标、定时任务与对话分支，关闭时列表与旧版逐字一致；对齐 Claude Code 2.1.329） |
+| `TasksOverviewGoal` | true | `JCC_TASKS_OVERVIEW_GOAL` | 会话任务总览-目标子开关（默认启用；挂在 TasksOverviewUnified 下，开启后 /tasks list 列出活跃 /goal 目标并允许 /tasks kill 暂停） |
+| `TasksOverviewCron` | true | `JCC_TASKS_OVERVIEW_CRON` | 会话任务总览-定时子开关（默认启用；挂在 TasksOverviewUnified 下，开启后 /tasks list 列出 Cron 任务并允许 /tasks kill 删除） |
+| `TasksOverviewFork` | true | `JCC_TASKS_OVERVIEW_FORK` | 会话任务总览-分支子开关（默认启用；挂在 TasksOverviewUnified 下，开启后 /tasks list 列出当前会话的 /fork 分支） |
+| `MemoryIndexCapWarning` | false | `JCC_MEMORY_INDEX_CAP_WARNING` | 项目记忆索引加载上限告警总开关（默认关闭；开启后 .jcc/memory/MEMORY.md 超 200 行 / 25KB 时启动告警并记诊断，对齐 Claude Code 2.1.354） |
+| `MemoryIndexCapPanel` | true | `JCC_MEMORY_INDEX_CAP_PANEL` | 项目记忆索引加载上限-/status 行子开关（默认启用；挂在 MemoryIndexCapWarning 下，开启后 /status 概览追加记忆索引超限行） |
 
 ## 安全阈值（thresholds）
 
@@ -153,7 +162,7 @@
 
 ## 可调参数（parameters）
 
-### abstractions（309）
+### abstractions（310）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -331,6 +340,7 @@
 | `ResilientHttpExecutor.DurationMs` | 30000 | `JCC_PARAM_RESILIENT_HTTP_EXECUTOR_DURATION_MS` | ResilientHttpExecutor Duration（时长；默认 30 秒） |
 | `RetryConfig.BaseDelayMs` | 1000 | `JCC_PARAM_RETRY_CONFIG_BASE_DELAY_MS` | RetryConfig BaseDelay（时长；默认 1 秒） |
 | `RetryConfig.MaxDelayMs` | 30000 | `JCC_PARAM_RETRY_CONFIG_MAX_DELAY_MS` | RetryConfig MaxDelay（时长；默认 30 秒） |
+| `ReviewInstructions.MaxFileBytes` | 32768 | `JCC_PARAM_REVIEW_INSTRUCTIONS_MAX_FILE_BYTES` | REVIEW.md 单文件读取上限（字节）：超过即截断并在提示词块中标注（对齐 Claude Code 规则文件注入体积保护） |
 | `ReviewWorkflowSession.CleanRoundsToConverge` | 2 | `JCC_PARAM_REVIEW_WORKFLOW_SESSION_CLEAN_ROUNDS_TO_CONVERGE` | 审核收敛所需连续 clean round 数（默认 2，TASK382）。 |
 | `ReviewWorkflowSession.MaxChurn` | 1 | `JCC_PARAM_REVIEW_WORKFLOW_SESSION_MAX_CHURN` | 审核 churn 上限 — 同一返工项下一轮又出现新类达到该值强制转 7 重新规划（TASK382）。 |
 | `ReviewWorkflowSession.MaxReviewRounds` | 3 | `JCC_PARAM_REVIEW_WORKFLOW_SESSION_MAX_REVIEW_ROUNDS` | 审核失败轮上限 — 达到强制转 7 重新规划（ReviewConvergence 开启时生效，TASK382）。 |

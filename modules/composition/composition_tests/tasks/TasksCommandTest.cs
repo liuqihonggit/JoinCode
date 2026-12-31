@@ -246,4 +246,130 @@ public sealed class TasksCommandTest {
         output.Should().Contain("状态: in_progress");
         output.Should().Contain("优先级: critical");
     }
+    private static (TasksCommand Command, ChatCommandContext Context, Mock<IGoalRegistry> GoalRegistry, Mock<ICronTaskStore> CronStore) ArrangeOverview(string arguments) {
+        var goalRegistry = new Mock<IGoalRegistry>();
+        goalRegistry.Setup(g => g.ListActiveGoalsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<GoalState> {
+                new() { GoalId = GoalId.From("goal-1"), Objective = "跑通全量测试", Status = GoalStatus.Pursuing },
+            });
+        var cronStore = new Mock<ICronTaskStore>();
+        cronStore.Setup(c => c.GetAllTasksAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<CronTask> {
+                new() { Id = "cron-1", CronExpression = "0 9 * * *", Prompt = "每日巡检", CreatedAt = 0 },
+            });
+        var transcript = new Mock<ITranscriptService>();
+        transcript.Setup(t => t.ListTranscriptsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<TranscriptSummary> {
+                new() { SessionId = SessionId.From("test-session-fork-0001"), MessageCount = 3 },
+                new() { SessionId = SessionId.From("other-session"), MessageCount = 9 },
+            });
+        var sp = new ServiceCollection();
+        sp.AddSingleton(transcript.Object);
+        var services = new CommandServices {
+            ChatService = Mock.Of<IChatService>(),
+            CodeService = Mock.Of<ICodeService>(),
+            PlanService = Mock.Of<IPlanService>(),
+            FileSystem = TestFileSystem.Current,
+            ServiceProvider = sp.BuildServiceProvider(),
+            GoalRegistry = goalRegistry.Object,
+            CronTaskStore = cronStore.Object,
+        };
+        var context = CommandTestHarness.CreateContext(services, arguments: arguments);
+        return (new TasksCommand(), context, goalRegistry, cronStore);
+    }
+
+    [Fact]
+    public async Task List_OverviewFlagDefaultOff_ShowsNoOverviewRows() {
+        var (cmd, context, _, _) = ArrangeOverview("list");
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("没有正在运行的后台任务");
+        output.Should().NotContain("[Goal]");
+        output.Should().NotContain("[Cron]");
+        output.Should().NotContain("[Fork]");
+    }
+
+    [Fact]
+    public async Task List_OverviewOn_ListsGoalCronForkRows() {
+        var (cmd, context, _, _) = ArrangeOverview("list");
+        var prevUnified = Environment.GetEnvironmentVariable("JCC_TASKS_OVERVIEW_UNIFIED");
+        var prevGoal = Environment.GetEnvironmentVariable("JCC_TASKS_OVERVIEW_GOAL");
+        var prevCron = Environment.GetEnvironmentVariable("JCC_TASKS_OVERVIEW_CRON");
+        var prevFork = Environment.GetEnvironmentVariable("JCC_TASKS_OVERVIEW_FORK");
+        try {
+            Environment.SetEnvironmentVariable("JCC_TASKS_OVERVIEW_UNIFIED", "1");
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("[Goal] goal-1 — 跑通全量测试");
+            output.Should().Contain("[Cron] cron-1 — 0 9 * * * → 每日巡检");
+            output.Should().Contain("[Fork] test-session-fork-0001 — 3 条消息");
+            output.Should().NotContain("other-session", "只列当前会话的 fork 分支");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_TASKS_OVERVIEW_UNIFIED", prevUnified);
+            Environment.SetEnvironmentVariable("JCC_TASKS_OVERVIEW_GOAL", prevGoal);
+            Environment.SetEnvironmentVariable("JCC_TASKS_OVERVIEW_CRON", prevCron);
+            Environment.SetEnvironmentVariable("JCC_TASKS_OVERVIEW_FORK", prevFork);
+        }
+    }
+
+    [Fact]
+    public async Task List_OverviewSubSwitchOff_HidesThatCategory() {
+        var (cmd, context, _, _) = ArrangeOverview("list");
+        var prevUnified = Environment.GetEnvironmentVariable("JCC_TASKS_OVERVIEW_UNIFIED");
+        var prevGoal = Environment.GetEnvironmentVariable("JCC_TASKS_OVERVIEW_GOAL");
+        try {
+            Environment.SetEnvironmentVariable("JCC_TASKS_OVERVIEW_UNIFIED", "1");
+            Environment.SetEnvironmentVariable("JCC_TASKS_OVERVIEW_GOAL", "0");
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().NotContain("[Goal]");
+            output.Should().Contain("[Cron]");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_TASKS_OVERVIEW_UNIFIED", prevUnified);
+            Environment.SetEnvironmentVariable("JCC_TASKS_OVERVIEW_GOAL", prevGoal);
+        }
+    }
+
+    [Fact]
+    public async Task Kill_GoalId_PausesGoal() {
+        var (cmd, context, goalRegistry, _) = ArrangeOverview("kill goal-1");
+        var engine = new Mock<IGoalEngine>();
+        engine.SetupGet(e => e.CurrentState).Returns(new GoalState {
+            GoalId = GoalId.From("goal-1"), Objective = "跑通全量测试", Status = GoalStatus.Pursuing,
+        });
+        goalRegistry.Setup(g => g.GetEngine(GoalId.From("goal-1"))).Returns(engine.Object);
+        var prevUnified = Environment.GetEnvironmentVariable("JCC_TASKS_OVERVIEW_UNIFIED");
+        try {
+            Environment.SetEnvironmentVariable("JCC_TASKS_OVERVIEW_UNIFIED", "1");
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("已暂停目标: goal-1");
+            engine.Verify(e => e.PauseAsync(It.IsAny<CancellationToken>()), Times.Once);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_TASKS_OVERVIEW_UNIFIED", prevUnified);
+        }
+    }
+
+    [Fact]
+    public async Task Kill_CronId_RemovesScheduledTask() {
+        var (cmd, context, _, cronStore) = ArrangeOverview("kill cron-1");
+        cronStore.Setup(c => c.RemoveTasksAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        var prevUnified = Environment.GetEnvironmentVariable("JCC_TASKS_OVERVIEW_UNIFIED");
+        try {
+            Environment.SetEnvironmentVariable("JCC_TASKS_OVERVIEW_UNIFIED", "1");
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("已删除定时任务: cron-1");
+            cronStore.Verify(c => c.RemoveTasksAsync(
+                It.Is<IEnumerable<string>>(ids => ids.Contains("cron-1")), It.IsAny<CancellationToken>()), Times.Once);
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_TASKS_OVERVIEW_UNIFIED", prevUnified);
+        }
+    }
 }

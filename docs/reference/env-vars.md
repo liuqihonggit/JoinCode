@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **199** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **208** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -96,6 +96,8 @@
 | `JCC_MAX_OUTPUT_CHARS` | 运行时与会话 | 用户 | 单次文本输出字符上限（内容替换阈值）。 | `modules/abstractions/abstractions_primitives_models/src/models_chat/chat/ContentReplacementConstants.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
 | `JCC_MCP_REGISTRY_URL` | 工具与外围 | 用户 | MCP 注册表地址。 | `modules/abstractions/abstractions_utils/constants/jcc_mcp/JccEndpointsResolver.cs` |
 | `JCC_MEETING_CONFIG` | 路径与文件 | 用户 | meeting.json 路径覆盖；未设置时加载器明确报错。 | `modules/llm/agents_configuration/MeetingConfigLoader.cs` |
+| `JCC_MEMORY_INDEX_CAP_PANEL` | 工具与外围 | 用户 | 项目记忆索引加载上限-/status 行子开关（默认启用；挂在 JCC_MEMORY_INDEX_CAP_WARNING 下，开启后 /status 概览追加记忆索引超限行）。 | `modules/composition/composition_tests/commands_wave123/StatusCommandTest.cs` |
+| `JCC_MEMORY_INDEX_CAP_WARNING` | 工具与外围 | 用户 | 项目记忆索引加载上限告警总开关（默认关闭；开启后 .jcc/memory/MEMORY.md 超 200 行 / 25KB 时启动告警并记诊断，对齐 Claude Code 2.1.354）。 | `modules/composition/composition_tests/commands_wave123/StatusCommandTest.cs` |
 | `JCC_MEMORY_WIRING` | 工具与外围 | 用户 | 记忆模块接线修复总开关（默认开启；关闭回退各接入点修复前语义，见 ADR 0248）。 | `modules/cognition/hands_skills_tests/MemoryWiringFlagsTests.cs` |
 | `JCC_MEMORY_WIRING_DREAM_PERSIST` | 工具与外围 | 用户 | Dream 整合结果落盘到规范元记忆（默认开启；关闭只记录 DreamTurn 不落盘）。 | `modules/cognition/hands_skills_tests/MemoryWiringFlagsTests.cs` |
 | `JCC_MEMORY_WIRING_EXTRACT_META` | 工具与外围 | 用户 | ExtractMemories 合并写入规范元记忆 .jcc/MEMORY.md（默认开启；关闭回退 .jcc/memory 主题文件模式）。 | `modules/cognition/hands_skills_tests/MemoryWiringFlagsTests.cs` |
@@ -143,6 +145,9 @@
 | `JCC_RESILIENCE_ENABLED` | 桥接与传输 | 用户 | 启用传输弹性（重试/降级）机制。 | `modules/llm/core/dependency_injection/ServiceRegistration.cs`, `modules/services/bridge/session/core/BridgeSubprocessManager.cs` |
 | `JCC_RESILIENCE_WS_READ_TIMEOUT_MS` | 桥接与传输 | 用户 | 桥接 WebSocket 读取超时毫秒数。 | `modules/services/bridge/server/BridgeServer.cs` |
 | `JCC_RESUME_TIMEOUT_SECONDS` | 运行时与会话 | 用户 | 恢复会话超时秒数。 | `modules/composition/composition/dependency_injection/core/CoreParts.cs` |
+| `JCC_REVIEW_MD_BASE` | 工具与外围 | 用户 | REVIEW.md 仓库根规则子开关（默认启用；挂在 JCC_REVIEW_MD_INSTRUCTIONS 下，关闭时 /review 不读取仓库根 REVIEW.md）。 | `modules/composition/composition_tests/commands/ReviewCommandTest.cs` |
+| `JCC_REVIEW_MD_INSTRUCTIONS` | 工具与外围 | 用户 | REVIEW.md 审查规则文件总开关（默认关闭；开启后 /review 把仓库根与变更文件祖先目录的 REVIEW.md 注入审查提示词，关闭时提示词逐字不变；对齐 Claude Code 2.1.333/2.1.334）。 | `modules/composition/composition_tests/commands/ReviewCommandTest.cs` |
+| `JCC_REVIEW_MD_NESTED` | 工具与外围 | 用户 | REVIEW.md 目录级规则子开关（默认启用；挂在 JCC_REVIEW_MD_INSTRUCTIONS 下，关闭时 /review 不读取变更文件祖先目录的 REVIEW.md）。 | `modules/composition/composition_tests/commands/ReviewCommandTest.cs` |
 | `JCC_RG_EXE` | 工具与外围 | 用户 | ripgrep 可执行文件路径覆盖。 | `modules/tools/cli_nodes/groups/search/private/SearchCommands.cs` |
 | `JCC_ROUND_GATE` | 运行时与会话 | 用户 | 轮次闸门模式（on/off/auto）。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
 | `JCC_ROUND_GATE_MAX_REJECT` | 运行时与会话 | 用户 | 轮次闸门最大拒绝次数。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs` |
@@ -170,6 +175,10 @@
 | `JCC_SWARM_FORMATION` | 工具与外围 | 用户 | 蜂群编队总开关（默认关闭；开启后主代理可用 7 个 swarm_* 控制工具，关闭时工具 fail-closed）。 | `modules/cognition/hands_tool_handlers_tests/defense/SwarmBoundaryGuardTests.cs`, `modules/guard/guard_hooks_tests/execution/interception/SwarmBeeBuildGuardTests.cs`, `modules/llm/agents_tests/agents/core/context_setup/SwarmFormationGuardMiddlewareTests.cs` 等 4 处 |
 | `JCC_SWARM_FORMATION_BEE_BUILD_DENY` | 工具与外围 | 用户 | 蜜蜂禁编译守卫（默认启用；挂在 SwarmFormation 下，关闭回退旧行为且保留编译队列兜底）。 | `modules/guard/guard_hooks_tests/execution/interception/SwarmBeeBuildGuardTests.cs` |
 | `JCC_SWARM_FORMATION_ROLE_ISOLATION` | 工具与外围 | 用户 | 蜂群工具与角色隔离守卫（默认启用；挂在 SwarmFormation 下，关闭回退旧行为）。 | `modules/mcp/mcp_tool_dispatch_tests/handlers/SwarmToolHandlersTests.cs` |
+| `JCC_TASKS_OVERVIEW_CRON` | 工具与外围 | 用户 | 会话任务总览-定时子开关（默认启用；挂在 JCC_TASKS_OVERVIEW_UNIFIED 下，开启后 /tasks list 列出 Cron 任务并允许 /tasks kill 删除）。 | `modules/composition/composition_tests/tasks/TasksCommandTest.cs` |
+| `JCC_TASKS_OVERVIEW_FORK` | 工具与外围 | 用户 | 会话任务总览-分支子开关（默认启用；挂在 JCC_TASKS_OVERVIEW_UNIFIED 下，开启后 /tasks list 列出当前会话的 /fork 分支）。 | `modules/composition/composition_tests/tasks/TasksCommandTest.cs` |
+| `JCC_TASKS_OVERVIEW_GOAL` | 工具与外围 | 用户 | 会话任务总览-目标子开关（默认启用；挂在 JCC_TASKS_OVERVIEW_UNIFIED 下，开启后 /tasks list 列出活跃 /goal 目标并允许 /tasks kill 暂停）。 | `modules/composition/composition_tests/tasks/TasksCommandTest.cs` |
+| `JCC_TASKS_OVERVIEW_UNIFIED` | 工具与外围 | 用户 | 会话任务总览总开关（默认关闭；开启后 /tasks list 汇总会话目标、定时任务与对话分支，关闭时列表与旧版逐字一致；对齐 Claude Code 2.1.329）。 | `modules/composition/composition_tests/tasks/TasksCommandTest.cs` |
 | `JCC_TEAM_ROUND_ROBIN` | 测试与故障注入 | 测试 | 团队轮转调度测试开关。 | `modules/llm/agents_tests/agents/coordinator/agent_tests/MeetingAssemblerTests.cs` |
 | `JCC_TEAM_WATERLINE` | 运行时与会话 | 用户 | 团队并发水位/阈值配置。 | `modules/abstractions/abstractions_primitives_configuration/src/feature_flags/JccFeatureFlags.cs` |
 | `JCC_TELEMETRY_ENABLED` | 遥测与诊断 | 用户 | 启用遥测采集。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |

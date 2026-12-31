@@ -97,6 +97,15 @@ public sealed class TasksCommand : ChatCommandBase {
             }
         }
 
+        if (JccFeatureFlags.TasksOverviewUnifiedEnabled) {
+            if (JccFeatureFlags.TasksOverviewGoalEnabled)
+                allTasks.AddRange(await CollectGoalRowsAsync(context).ConfigureAwait(false));
+            if (JccFeatureFlags.TasksOverviewCronEnabled)
+                allTasks.AddRange(await CollectCronRowsAsync(context).ConfigureAwait(false));
+            if (JccFeatureFlags.TasksOverviewForkEnabled)
+                allTasks.AddRange(await CollectForkRowsAsync(context).ConfigureAwait(false));
+        }
+
         if (allTasks.Count == 0) {
             TerminalHelper.WriteLine($"{TerminalColors.Muted}没有正在运行的后台任务{AnsiStyleEnumConstants.Reset}");
         } else if (!Core.Utils.TestEnvironmentDetector.IsNonInteractive) {
@@ -118,6 +127,99 @@ public sealed class TasksCommand : ChatCommandBase {
 
         TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /tasks kill <id> 停止任务, /tasks detail <id> 查看详情{AnsiStyleEnumConstants.Reset}");
         TerminalHelper.WriteLine($"{TerminalColors.Muted}任务管理: /tasks create|update|complete|todo{AnsiStyleEnumConstants.Reset}");
+    }
+
+    /// <summary>收集活跃目标（/goal）行 — 对齐 Claude Code 2.1.329 的 /tasks 会话目标行。</summary>
+    private static async Task<List<(string, string, string, string)>> CollectGoalRowsAsync(ChatCommandContext context) {
+        var rows = new List<(string, string, string, string)>();
+        try {
+            var goalRegistry = context.TryGetCommandServices()?.GoalRegistry;
+            if (goalRegistry is null)
+                return rows;
+            var goals = await goalRegistry.ListActiveGoalsAsync(context.CancellationToken).ConfigureAwait(false);
+            foreach (var goal in goals)
+                rows.Add((goal.GoalId.ToString(), "Goal", goal.Objective, GoalStatusText(goal.Status)));
+        } catch (Exception ex) {
+            Diag.WriteLifecycle($"[TASKS] goal overview failed: {ex.GetType().Name}: {ex.Message}");
+        }
+        return rows;
+    }
+
+    /// <summary>收集定时任务（Cron）行 — 对齐 Claude Code 2.1.329 的 /tasks 已调度任务行。</summary>
+    private static async Task<List<(string, string, string, string)>> CollectCronRowsAsync(ChatCommandContext context) {
+        var rows = new List<(string, string, string, string)>();
+        try {
+            var cronStore = context.TryGetCommandServices()?.CronTaskStore;
+            if (cronStore is null)
+                return rows;
+            var tasks = await cronStore.GetAllTasksAsync(context.CancellationToken).ConfigureAwait(false);
+            foreach (var task in tasks) {
+                var prompt = task.Prompt.Length <= 60 ? task.Prompt : string.Concat(task.Prompt.AsSpan(0, 60), "…");
+                rows.Add((task.Id, "Cron", $"{task.CronExpression} → {prompt}", "已调度"));
+            }
+        } catch (Exception ex) {
+            Diag.WriteLifecycle($"[TASKS] cron overview failed: {ex.GetType().Name}: {ex.Message}");
+        }
+        return rows;
+    }
+
+    /// <summary>收集当前会话的 /fork 分支行 — 对齐 Claude Code 2.1.329 的「this conversation's forks」。</summary>
+    private static async Task<List<(string, string, string, string)>> CollectForkRowsAsync(ChatCommandContext context) {
+        var rows = new List<(string, string, string, string)>();
+        try {
+            if (context.SessionId.IsEmpty)
+                return rows;
+            var transcript = ChatCommandBase.GetOptionalService<ITranscriptService>(context, typeof(ITranscriptService));
+            if (transcript is null)
+                return rows;
+            var summaries = await transcript.ListTranscriptsAsync(200, context.CancellationToken).ConfigureAwait(false);
+            var prefix = context.SessionId.Value + "-fork-";
+            foreach (var summary in summaries.Where(s => s.SessionId.Value.StartsWith(prefix, StringComparison.Ordinal)))
+                rows.Add((summary.SessionId.Value, "Fork", $"{summary.MessageCount} 条消息", "分支"));
+        } catch (Exception ex) {
+            Diag.WriteLifecycle($"[TASKS] fork overview failed: {ex.GetType().Name}: {ex.Message}");
+        }
+        return rows;
+    }
+
+    private static string GoalStatusText(GoalStatus status) => status switch {
+        GoalStatus.Pursuing => "运行中",
+        GoalStatus.Paused => "已暂停",
+        GoalStatus.Achieved => "已完成",
+        GoalStatus.Unmet => "未完成",
+        GoalStatus.BudgetLimited => "预算耗尽",
+        _ => status.ToString()
+    };
+
+    /// <summary>停止会话总览项 — 目标暂停 / 定时任务删除；命中返回 true。</summary>
+    private static async Task<bool> TryKillOverviewTaskAsync(ChatCommandContext context, string taskId) {
+        if (!JccFeatureFlags.TasksOverviewUnifiedEnabled)
+            return false;
+
+        if (JccFeatureFlags.TasksOverviewGoalEnabled) {
+            var goalRegistry = context.TryGetCommandServices()?.GoalRegistry;
+            var goalEngine = goalRegistry?.GetEngine(GoalId.From(taskId));
+            if (goalEngine?.CurrentState is not null) {
+                await goalEngine.PauseAsync(context.CancellationToken).ConfigureAwait(false);
+                TerminalHelper.WriteLine($"{TerminalColors.Success}已暂停目标: {taskId}{AnsiStyleEnumConstants.Reset}");
+                return true;
+            }
+        }
+
+        if (!JccFeatureFlags.TasksOverviewCronEnabled)
+            return false;
+
+        var cronStore = context.TryGetCommandServices()?.CronTaskStore;
+        if (cronStore is null)
+            return false;
+
+        var cronTasks = await cronStore.GetAllTasksAsync(context.CancellationToken).ConfigureAwait(false);
+        if (!cronTasks.Any(t => string.Equals(t.Id, taskId, StringComparison.Ordinal)))
+            return false;
+
+        await cronStore.RemoveTasksAsync([taskId], context.CancellationToken).ConfigureAwait(false);
+        TerminalHelper.WriteLine($"{TerminalColors.Success}已删除定时任务: {taskId}{AnsiStyleEnumConstants.Reset}");
+        return true;
     }
 
     private static async Task KillTaskAsync(ChatCommandContext context, string[] args) {
@@ -156,6 +258,9 @@ public sealed class TasksCommand : ChatCommandBase {
                 return;
             }
         }
+
+        if (await TryKillOverviewTaskAsync(context, taskId).ConfigureAwait(false))
+            return;
 
         TerminalHelper.WriteLine($"{TerminalColors.Error}未找到任务: {taskId}{AnsiStyleEnumConstants.Reset}");
         TerminalHelper.WriteLine($"{TerminalColors.Muted}使用 /tasks list 查看任务列表{AnsiStyleEnumConstants.Reset}");

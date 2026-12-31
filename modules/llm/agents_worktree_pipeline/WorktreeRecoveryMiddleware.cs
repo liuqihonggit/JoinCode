@@ -39,33 +39,7 @@ public sealed partial class WorktreeRecoveryMiddleware : ServiceEntity, IWorktre
 
         var existingHeadSha = await ReadWorktreeHeadSha(worktreePath.Value).ConfigureAwait(false);
         if (existingHeadSha is not null) {
-            _logger?.LogInformation("恢复现有 worktree: {WorktreePath}, Agent: {AgentId}", worktreePath, context.AgentId);
-
-            try {
-                _fs.SetDirectoryLastWriteTimeUtc(worktreePath.Value, _clock.GetUtcNow());
-            } catch (Exception ex) {
-                _logger?.LogDebug(ex, "更新 worktree mtime 失败: {Path}", worktreePath);
-            }
-
-            var existingSession = new AgentWorktreeSession {
-                AgentId = context.AgentId,
-                OriginalCwd = context.OriginalCwd,
-                WorktreePath = worktreePath,
-                BranchName = branchName,
-                GitRootPath = context.GitRoot,
-                BaseCommitSha = existingHeadSha.Value,
-                CreatedAt = _clock.GetUtcNow(),
-                Existed = true
-            };
-
-            await _worktreeService.Value.SaveSessionAsync(existingSession).ConfigureAwait(false);
-
-            context.IsRecovery = true;
-            context.RecoveredSession = existingSession;
-            context.WorktreePath = worktreePath;
-            context.BranchName = branchName;
-            context.BaseCommitSha = existingHeadSha.Value;
-            context.Result = WorktreeCreateResult.SuccessResult(existingSession, true);
+            await HandleRecoveryAsync(context, worktreePath, branchName, existingHeadSha.Value).ConfigureAwait(false);
             return;
         }
 
@@ -77,6 +51,41 @@ public sealed partial class WorktreeRecoveryMiddleware : ServiceEntity, IWorktre
         }
 
         await next(context, ct).ConfigureAwait(false);
+    }
+
+    private async Task HandleRecoveryAsync(
+        WorktreeCreateContext context,
+        DirectoryPath worktreePath,
+        GitBranchName branchName,
+        CommitSha headSha) {
+        _logger?.LogInformation("恢复现有 worktree: {WorktreePath}, Agent: {AgentId}", worktreePath, context.AgentId);
+
+        try {
+            _fs.SetDirectoryLastWriteTimeUtc(worktreePath.Value, _clock.GetUtcNow());
+        } catch (Exception ex) {
+            _logger?.LogDebug(ex, "更新 worktree mtime 失败: {Path}", worktreePath);
+        }
+
+        context.WorktreePath = worktreePath;
+        context.BranchName = branchName;
+        context.BaseCommitSha = headSha;
+        WorktreeCanonicalRecord.Ensure(context);
+#pragma warning disable JCC9305 // 借用来源：规范记录由 EntityResolver 注册表持有，本方法只读不拥有所有权
+        var record = WorktreeCanonicalRecord.Resolve(context.WorktreeObjectId);
+#pragma warning restore JCC9305
+        if (record is null) {
+            context.Fail("Worktree 规范记录解析失败");
+            return;
+        }
+
+        var existingSession = WorktreeCanonicalRecord.BuildSession(
+            record, context, _clock.GetUtcNow(), existed: true, creationDurationMs: null, sparsePaths: null);
+
+        await _worktreeService.Value.SaveSessionAsync(existingSession).ConfigureAwait(false);
+
+        context.IsRecovery = true;
+        context.RecoveredSession = existingSession;
+        context.Result = WorktreeCreateResult.SuccessResult(existingSession, true);
     }
 
     private async Task<CommitSha?> ReadWorktreeHeadSha(string worktreePath) {

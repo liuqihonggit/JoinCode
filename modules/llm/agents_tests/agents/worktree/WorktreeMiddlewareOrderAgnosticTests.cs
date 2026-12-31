@@ -213,6 +213,17 @@ public class WorktreeMiddlewareOrderAgnosticTests {
         context.BranchName.IsEmpty.Should().BeFalse("SessionSaveMiddleware 应通过 Enricher 自给自足填充 BranchName");
         context.Session.Should().NotBeNull();
         context.Session!.WorktreePath.Value.Should().NotBeEmpty();
+        context.WorktreeObjectId.IsEmpty.Should().BeFalse("SessionSaveMiddleware 应写入规范记录 ObjectId");
+
+        await using var record = EntityResolver.Resolve<WorktreeEntity>(context.WorktreeObjectId)!;
+        record.Should().NotBeNull();
+        record.WorktreePath.Should().Be(context.WorktreePath);
+        record.BranchName.HasValue.Should().BeTrue();
+        record.BranchName.GetValueOrDefault().Should().Be(context.BranchName);
+        record.GitRootPath.Should().Be(context.GitRoot);
+        record.OriginalCwd.Should().Be(context.OriginalCwd);
+        context.Session.WorktreePath.Should().Be(record.WorktreePath);
+        context.Session.BranchName.Should().Be(record.BranchName.GetValueOrDefault());
     }
 
     // === WorktreeContextEnricher 单元测试 ===

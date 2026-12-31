@@ -51,6 +51,8 @@ public sealed class WorktreeCreateContext : PipelineContextBase {
 
     // === WorktreeSessionSaveMiddleware 填充 ===
 
+    /// <summary>规范记录标识 — 创建或恢复后写入，内部按此 ID 解析 <see cref="WorktreeEntity"/> 读取路径/分支/提交</summary>
+    public ObjectId WorktreeObjectId { get; set; }
     /// <summary>worktree 会话</summary>
     public AgentWorktreeSession? Session { get; set; }
     /// <summary>创建结果</summary>

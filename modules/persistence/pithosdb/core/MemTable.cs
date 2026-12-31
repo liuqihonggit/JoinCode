@@ -27,11 +27,15 @@ public class MemTable
     /// </summary>
     public void Put(byte[] key, byte[] value)
     {
+        // New keys take the single-probe TryAdd fast path; only overwrites need the
+        // old value to adjust SizeBytes. The writer mailbox keeps mutations single-threaded.
+        if (_data.TryAdd(key, value))
+        {
+            Interlocked.Add(ref _sizeBytes, key.Length + value.Length);
+            return;
+        }
         if (_data.TryGetValue(key, out var existing))
             Interlocked.Add(ref _sizeBytes, value.Length - (existing?.Length ?? 0));
-        else
-            Interlocked.Add(ref _sizeBytes, key.Length + value.Length);
-
         _data[key] = value;
     }
 
@@ -43,9 +47,11 @@ public class MemTable
     /// </summary>
     public void Delete(byte[] key)
     {
+        if (_data.TryAdd(key, null))
+            return; // fresh tombstone: no prior entry to subtract
+
         if (_data.TryGetValue(key, out var existing))
             Interlocked.Add(ref _sizeBytes, -(key.Length + (existing?.Length ?? 0)));
-
         _data[key] = null; // tombstone
     }
 

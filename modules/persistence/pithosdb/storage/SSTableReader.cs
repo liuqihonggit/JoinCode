@@ -1,9 +1,3 @@
-
-
-
-
-
-
 namespace PithosDB.Core.Storage;
 
 /// <summary>
@@ -13,6 +7,12 @@ namespace PithosDB.Core.Storage;
 /// concurrently without Windows file-lock conflicts (cross-process safe).
 /// On open, the sparse index and bloom filter are parsed from the buffer;
 /// data blocks are sliced directly (no syscall, no ArrayPool).
+/// <para>
+/// Uncached lookups decompress into a pooled buffer and parse in place (no per-lookup
+/// 4 KB block allocation); uncompressed blocks are parsed straight from the pinned file
+/// span. Full scans slice uncompressed blocks zero-copy and unpickle compressed blocks
+/// into pooled buffers, returning them after the block is drained.
+/// </para>
 /// </summary>
 public sealed unsafe class SSTableReader : IDisposable
 {
@@ -132,14 +132,38 @@ public sealed unsafe class SSTableReader : IDisposable
         if (_blockCache is not null && _blockCache.TryGet(Path, blockOffset, out var cached))
             return ParseBlock(cached, key, out value);
 
-        // Cache miss — slice from mmap, verify CRC, decompress, cache, then parse.
         var blockSpan = data.Slice((int)blockOffset, blockLen);
         VerifyChecksum(blockSpan, blockOffset);
+
+        // Cache miss, no cache configured — decompress into a pooled buffer and parse
+        // straight from it; the block allocation is reused instead of becoming garbage.
+        if (_blockCache is null)
+        {
+            byte compressionByte = blockSpan[0];
+            int payloadLen = BinaryPrimitives.ReadInt32LittleEndian(blockSpan[1..]);
+            var payload = blockSpan.Slice(5, payloadLen);
+            if (compressionByte == SSTableWriter.CompressionNone)
+                return ParseBlock(payload, key, out value);
+            if (compressionByte != SSTableWriter.CompressionLz4)
+                throw new InvalidDataException($"Unknown compression type 0x{compressionByte:X2}.");
+
+            int rawLen = LZ4Pickler.UnpickledSize(payload);
+            byte[] rented = System.Buffers.ArrayPool<byte>.Shared.Rent(rawLen);
+            try
+            {
+                LZ4Pickler.Unpickle(payload, rented.AsSpan(0, rawLen));
+                return ParseBlock(rented.AsSpan(0, rawLen), key, out value);
+            }
+            finally
+            {
+                System.Buffers.ArrayPool<byte>.Shared.Return(rented);
+            }
+        }
+
+        // Cache miss with cache configured — decompress into exact-sized array so the
+        // cached block owns only the bytes it needs, then parse from it.
         byte[] decompressed = Decompress(blockSpan);
-
-        if (_blockCache is not null)
-            _blockCache.Put(Path, blockOffset, decompressed);
-
+        _blockCache.Put(Path, blockOffset, decompressed);
         return ParseBlock(decompressed, key, out value);
     }
 
@@ -214,53 +238,84 @@ public sealed unsafe class SSTableReader : IDisposable
     /// Streams all entries in byte-lexicographic key order, including tombstones.
     /// Used by the leveled compactor during compaction.
     /// Reads directly from the mmap pointer — no FileStream, no per-block allocation.
+    /// Uncompressed blocks are sliced zero-copy from the pinned file buffer; LZ4 blocks
+    /// are unpickled into a pooled buffer released once the block's entries are drained.
     /// </summary>
     public IEnumerable<KeyValuePair<byte[], byte[]?>> ReadAllEntries()
     {
         if (_index.Count == 0) yield break;
 
+        byte[] file = _buffer;
         long pos = _index[0].offset;
 
         while (pos < _bloomOffset)
         {
             // Block layout: [compression:1][payloadLen:4][payload:N][CRC32:4]
-            var data = Data;
-            byte compressionByte = data[(int)pos];
-            int payloadLen = BinaryPrimitives.ReadInt32LittleEndian(data.Slice((int)pos + 1, 4));
-            var payload = data.Slice((int)pos + 5, payloadLen);
+            int blockHeader = (int)pos;
+            byte compressionByte = file[blockHeader];
+            int payloadLen = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(blockHeader + 1, 4));
+            int payloadStart = blockHeader + 5;
             pos += 5 + payloadLen + 4; // skip compression + payloadLen + payload + CRC32
 
-            byte[] block = compressionByte switch
+            byte[] block;
+            int blockBase;
+            int blockLen;
+            byte[]? rented = null;
+            if (compressionByte == SSTableWriter.CompressionNone)
             {
-                SSTableWriter.CompressionNone => payload.ToArray(),
-                SSTableWriter.CompressionLz4  => LZ4Pickler.Unpickle(payload),
-                _ => throw new InvalidDataException($"Unknown compression type 0x{compressionByte:X2}.")
-            };
-
-            int bpos = 0;
-            int count = BinaryPrimitives.ReadInt32LittleEndian(block.AsSpan(bpos));
-            bpos += 4;
-
-            for (int i = 0; i < count; i++)
+                // Zero-copy: entries are sliced straight from the pinned file buffer.
+                block = file;
+                blockBase = payloadStart;
+                blockLen = payloadLen;
+            }
+            else if (compressionByte == SSTableWriter.CompressionLz4)
             {
-                int keyLen = BinaryPrimitives.ReadInt32LittleEndian(block.AsSpan(bpos));
+                var payload = file.AsSpan(payloadStart, payloadLen);
+                int rawLen = LZ4Pickler.UnpickledSize(payload);
+                rented = System.Buffers.ArrayPool<byte>.Shared.Rent(rawLen);
+                LZ4Pickler.Unpickle(payload, rented.AsSpan(0, rawLen));
+                block = rented;
+                blockBase = 0;
+                blockLen = rawLen;
+            }
+            else
+            {
+                throw new InvalidDataException($"Unknown compression type 0x{compressionByte:X2}.");
+            }
+
+            try
+            {
+                int bpos = blockBase;
+                int blockEnd = blockBase + blockLen;
+                int count = BinaryPrimitives.ReadInt32LittleEndian(block.AsSpan(bpos, 4));
                 bpos += 4;
-                var key = block[bpos..(bpos + keyLen)];
-                bpos += keyLen;
 
-                bool isTombstone = block[bpos] != 0;
-                bpos += 1;
-
-                byte[]? value = null;
-                if (!isTombstone)
+                for (int i = 0; i < count; i++)
                 {
-                    int valLen = BinaryPrimitives.ReadInt32LittleEndian(block.AsSpan(bpos));
+                    int keyLen = BinaryPrimitives.ReadInt32LittleEndian(block.AsSpan(bpos, 4));
                     bpos += 4;
-                    value = block[bpos..(bpos + valLen)];
-                    bpos += valLen;
-                }
+                    var key = block.AsSpan(bpos, keyLen).ToArray();
+                    bpos += keyLen;
 
-                yield return new KeyValuePair<byte[], byte[]?>(key, value);
+                    bool isTombstone = block[bpos] != 0;
+                    bpos += 1;
+
+                    byte[]? value = null;
+                    if (!isTombstone)
+                    {
+                        int valLen = BinaryPrimitives.ReadInt32LittleEndian(block.AsSpan(bpos, 4));
+                        bpos += 4;
+                        value = block.AsSpan(bpos, valLen).ToArray();
+                        bpos += valLen;
+                    }
+
+                    yield return new KeyValuePair<byte[], byte[]?>(key, value);
+                }
+            }
+            finally
+            {
+                if (rented is not null)
+                    System.Buffers.ArrayPool<byte>.Shared.Return(rented);
             }
         }
     }
@@ -319,19 +374,14 @@ public sealed unsafe class SSTableReader : IDisposable
         long bloomOffset = BinaryPrimitives.ReadInt64LittleEndian(data.Slice(footerPos, 8));
         long indexOffset = BinaryPrimitives.ReadInt64LittleEndian(data.Slice(footerPos + 8, 8));
 
-        // Bloom filter
+        // Bloom filter: [hashCount:4][bitCount:4][one byte per bit]
         int pos = (int)bloomOffset;
         int hashCount = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(pos, 4));
         pos += 4;
         int bitCount = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(pos, 4));
         pos += 4;
-        var bits = new bool[bitCount];
-        for (int i = 0; i < bitCount; i++)
-        {
-            bits[i] = data[pos] != 0;
-            pos += 1;
-        }
-        var bloom = new BloomFilter(bits, hashCount);
+        var bloom = new BloomFilter(data.Slice(pos, bitCount), hashCount);
+        pos += bitCount;
 
         // Sparse index
         pos = (int)indexOffset;

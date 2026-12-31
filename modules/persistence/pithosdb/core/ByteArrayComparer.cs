@@ -27,8 +27,32 @@ public sealed class ByteArrayComparer : IComparer<byte[]>, IEqualityComparer<byt
     /// <inheritdoc/>
     public int GetHashCode(byte[] obj)
     {
-        var h = new HashCode();
-        h.AddBytes(obj);
-        return h.ToHashCode();
+        // Fast 64-bit FNV-1a over 8/4/1-byte lanes with an avalanche finalizer.
+        // HashCode.AddBytes' randomized Marvin path costs several multiplies per word
+        // and dominates MemTable probing; equality/ordering is still SequenceCompareTo.
+        ReadOnlySpan<byte> data = obj;
+        ulong hash = 14695981039346656037UL;
+        int i = 0;
+        for (; i + 8 <= data.Length; i += 8)
+        {
+            hash ^= BinaryPrimitives.ReadUInt64LittleEndian(data[i..]);
+            hash *= 1099511628211UL;
+        }
+        if (i + 4 <= data.Length)
+        {
+            hash ^= BinaryPrimitives.ReadUInt32LittleEndian(data[i..]);
+            hash *= 1099511628211UL;
+            i += 4;
+        }
+        for (; i < data.Length; i++)
+        {
+            hash ^= data[i];
+            hash *= 1099511628211UL;
+        }
+        hash ^= (ulong)data.Length;
+        hash ^= hash >> 33;
+        hash *= 0xff51afd7ed558ccdUL;
+        hash ^= hash >> 33;
+        return (int)(hash ^ (hash >> 32));
     }
 }

@@ -100,34 +100,40 @@ public sealed class Manifest
     /// </summary>
     public void Write(List<List<string>> levels)
     {
-        using var ms = new MemoryStream();
-        using (var bw = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
+        // Serialize once into an exact-size buffer (no MemoryStream + ToArray double copy).
+        int size = 12;
+        for (int l = 0; l < levels.Count; l++)
         {
-            bw.Write(Magic);
-            bw.Write(Version);
-            bw.Write(levels.Count);
-            foreach (var level in levels)
+            var level = levels[l];
+            size += 4;
+            for (int f = 0; f < level.Count; f++)
+                size += 4 + Encoding.UTF8.GetByteCount(level[f]);
+        }
+
+        var data = new byte[size + 4];
+        int pos = 0;
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(pos), Magic); pos += 4;
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(pos), Version); pos += 4;
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(pos), levels.Count); pos += 4;
+        for (int l = 0; l < levels.Count; l++)
+        {
+            var level = levels[l];
+            BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(pos), level.Count); pos += 4;
+            for (int f = 0; f < level.Count; f++)
             {
-                bw.Write(level.Count);
-                foreach (var path in level)
-                {
-                    byte[] pathBytes = Encoding.UTF8.GetBytes(path);
-                    bw.Write(pathBytes.Length);
-                    bw.Write(pathBytes);
-                }
+                var path = level[f];
+                int byteCount = Encoding.UTF8.GetByteCount(path);
+                BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(pos), byteCount); pos += 4;
+                Encoding.UTF8.GetBytes(path, data.AsSpan(pos, byteCount)); pos += byteCount;
             }
         }
 
-        byte[] data = ms.ToArray();
-        uint crc = Crc32.HashToUInt32(data);
+        uint crc = Crc32.HashToUInt32(data.AsSpan(0, size));
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(size), crc);
 
         // Write to temp file then rename for atomicity.
         using (var fs = new FileStream(_tmpPath, FileMode.Create, FileAccess.Write))
-        using (var bw = new BinaryWriter(fs))
-        {
-            bw.Write(data);
-            bw.Write(crc);
-        }
+            fs.Write(data);
 
         File.Move(_tmpPath, _path, overwrite: true);
     }

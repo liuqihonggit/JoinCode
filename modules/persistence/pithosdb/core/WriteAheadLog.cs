@@ -1,6 +1,4 @@
 
-
-
 namespace PithosDB.Core;
 
 /// <summary>Entry type discriminator stored as the first byte of each WAL record.</summary>
@@ -24,13 +22,19 @@ public enum WalEntryType : byte { Put = 1, Delete = 2, Batch = 3 }
 /// data byte. A truncated record or CRC mismatch causes <see cref="Replay"/> to stop at
 /// that point; earlier records in the same log are unaffected.
 /// </para>
+/// <para>
+/// Performance: append serializes directly into a reusable scratch buffer and writes the
+/// whole record in one stream call (no per-record MemoryStream/BinaryWriter); replay
+/// reads the log into one buffer and parses records as spans, verifying CRC over the
+/// contiguous record bytes (no BinaryReader field reads, no intermediate per-field arrays).
+/// </para>
 /// </summary>
 public sealed class WriteAheadLog : IDisposable
 {
     private readonly FileStream _stream;
-    private readonly BinaryWriter _writer;
     private readonly WalSyncMode _syncMode;
     private readonly Timer? _syncTimer;
+    private byte[] _scratch = new byte[256];
     private int _disposed;
 
     /// <summary>
@@ -48,7 +52,7 @@ public sealed class WriteAheadLog : IDisposable
     /// <paramref name="syncMode"/> is <see cref="WalSyncMode.Periodic"/>.
     /// </param>
     /// <remarks>
-    /// 工厂方法（ADR 0129）：FileStream 打开可能抛 IOException，若后续 BinaryWriter/Timer
+    /// 工厂方法（ADR 0129）：FileStream 打开可能抛 IOException，若后续 Timer
     /// 构造失败，已打开的 FileStream 在 catch 中释放，避免半构造化泄漏。
     /// </remarks>
     public static WriteAheadLog Open(string path, WalSyncMode syncMode = WalSyncMode.Full, int syncIntervalMs = 200)
@@ -57,11 +61,10 @@ public sealed class WriteAheadLog : IDisposable
         Timer? syncTimer = null;
         try
         {
-            var writer = new BinaryWriter(stream);
             if (syncMode == WalSyncMode.Periodic)
                 syncTimer = new Timer(_ => { try { stream.Flush(); } catch { } },
                     null, syncIntervalMs, syncIntervalMs);
-            return new WriteAheadLog(stream, writer, syncMode, syncTimer);
+            return new WriteAheadLog(stream, syncMode, syncTimer);
         }
         catch
         {
@@ -74,12 +77,21 @@ public sealed class WriteAheadLog : IDisposable
     /// <summary>
     /// 私有构造函数 — 仅字段赋值，不执行任何可能抛异常的 IO（ADR 0129）。
     /// </summary>
-    private WriteAheadLog(FileStream stream, BinaryWriter writer, WalSyncMode syncMode, Timer? syncTimer)
+    private WriteAheadLog(FileStream stream, WalSyncMode syncMode, Timer? syncTimer)
     {
         _stream = stream;
-        _writer = writer;
         _syncMode = syncMode;
         _syncTimer = syncTimer;
+    }
+
+    private Span<byte> EnsureScratch(int required)
+    {
+        if (_scratch.Length < required)
+        {
+            int newSize = Math.Max(required, _scratch.Length * 2);
+            _scratch = new byte[newSize];
+        }
+        return _scratch.AsSpan();
     }
 
     /// <summary>
@@ -88,16 +100,22 @@ public sealed class WriteAheadLog : IDisposable
     /// </summary>
     public void AppendPut(byte[] key, byte[] value)
     {
-        using var ms = new MemoryStream();
-        using (var bw = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true))
-        {
-            bw.Write((byte)WalEntryType.Put);
-            bw.Write(key.Length);
-            bw.Write(key);
-            bw.Write(value.Length);
-            bw.Write(value);
-        }
-        WriteRecordWithCrc(ms);
+        int total = 1 + 4 + key.Length + 4 + value.Length + 4;
+        var buf = EnsureScratch(total);
+        int pos = 0;
+        buf[pos++] = (byte)WalEntryType.Put;
+        BinaryPrimitives.WriteInt32LittleEndian(buf.Slice(pos, 4), key.Length);
+        pos += 4;
+        key.CopyTo(buf.Slice(pos, key.Length));
+        pos += key.Length;
+        BinaryPrimitives.WriteInt32LittleEndian(buf.Slice(pos, 4), value.Length);
+        pos += 4;
+        value.CopyTo(buf.Slice(pos, value.Length));
+        pos += value.Length;
+        uint crc = Crc32.HashToUInt32(buf[..pos]);
+        BinaryPrimitives.WriteUInt32LittleEndian(buf.Slice(pos, 4), crc);
+        _stream.Write(buf[..total]);
+        if (_syncMode == WalSyncMode.Full) _stream.Flush();
     }
 
     /// <summary>
@@ -106,14 +124,18 @@ public sealed class WriteAheadLog : IDisposable
     /// </summary>
     public void AppendDelete(byte[] key)
     {
-        using var ms = new MemoryStream();
-        using (var bw = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true))
-        {
-            bw.Write((byte)WalEntryType.Delete);
-            bw.Write(key.Length);
-            bw.Write(key);
-        }
-        WriteRecordWithCrc(ms);
+        int total = 1 + 4 + key.Length + 4;
+        var buf = EnsureScratch(total);
+        int pos = 0;
+        buf[pos++] = (byte)WalEntryType.Delete;
+        BinaryPrimitives.WriteInt32LittleEndian(buf.Slice(pos, 4), key.Length);
+        pos += 4;
+        key.CopyTo(buf.Slice(pos, key.Length));
+        pos += key.Length;
+        uint crc = Crc32.HashToUInt32(buf[..pos]);
+        BinaryPrimitives.WriteUInt32LittleEndian(buf.Slice(pos, 4), crc);
+        _stream.Write(buf[..total]);
+        if (_syncMode == WalSyncMode.Full) _stream.Flush();
     }
 
     /// <summary>
@@ -125,36 +147,41 @@ public sealed class WriteAheadLog : IDisposable
     /// </summary>
     internal void AppendBatch(List<(WalEntryType Type, byte[] Key, byte[]? Value)> operations)
     {
-        using var ms = new MemoryStream();
-        using (var bw = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true))
+        int payloadLen = 0;
+        foreach (var (type, key, value) in operations)
         {
-            foreach (var (type, key, value) in operations)
+            payloadLen += 1 + 4 + key.Length;
+            if (type == WalEntryType.Put)
             {
-                bw.Write((byte)type);
-                bw.Write(key.Length);
-                bw.Write(key);
-                if (type == WalEntryType.Put)
-                {
-                    var putPayload = value ?? throw new InvalidOperationException("WAL Put 缺少 value");
-                    bw.Write(putPayload.Length);
-                    bw.Write(putPayload);
-                }
+                var putPayload = value ?? throw new InvalidOperationException("WAL Put 缺少 value");
+                payloadLen += 4 + putPayload.Length;
             }
         }
 
-        var payload = ms.GetBuffer().AsSpan(0, (int)ms.Length);
-        _writer.Write((byte)WalEntryType.Batch);
-        _writer.Write((int)ms.Length);
-        _writer.Write(payload);
-        _writer.Write(Crc32.HashToUInt32(payload));
-        if (_syncMode == WalSyncMode.Full) _stream.Flush();
-    }
-
-    private void WriteRecordWithCrc(MemoryStream ms)
-    {
-        var record = ms.GetBuffer().AsSpan(0, (int)ms.Length);
-        _writer.Write(record);
-        _writer.Write(Crc32.HashToUInt32(record));
+        int total = 1 + 4 + payloadLen + 4;
+        var buf = EnsureScratch(total);
+        buf[0] = (byte)WalEntryType.Batch;
+        BinaryPrimitives.WriteInt32LittleEndian(buf.Slice(1, 4), payloadLen);
+        int pos = 5;
+        foreach (var (type, key, value) in operations)
+        {
+            buf[pos++] = (byte)type;
+            BinaryPrimitives.WriteInt32LittleEndian(buf.Slice(pos, 4), key.Length);
+            pos += 4;
+            key.CopyTo(buf.Slice(pos, key.Length));
+            pos += key.Length;
+            if (type == WalEntryType.Put)
+            {
+                var putPayload = value ?? throw new InvalidOperationException("WAL Put 缺少 value");
+                BinaryPrimitives.WriteInt32LittleEndian(buf.Slice(pos, 4), putPayload.Length);
+                pos += 4;
+                putPayload.CopyTo(buf.Slice(pos, putPayload.Length));
+                pos += putPayload.Length;
+            }
+        }
+        uint crc = Crc32.HashToUInt32(buf.Slice(5, payloadLen));
+        BinaryPrimitives.WriteUInt32LittleEndian(buf.Slice(pos, 4), crc);
+        _stream.Write(buf[..total]);
         if (_syncMode == WalSyncMode.Full) _stream.Flush();
     }
 
@@ -171,98 +198,85 @@ public sealed class WriteAheadLog : IDisposable
     {
         if (!File.Exists(path)) yield break;
 
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        using var reader = new BinaryReader(stream);
-
-        while (stream.Position < stream.Length)
+        byte[] data;
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
         {
-            if (stream.Length - stream.Position < 1) yield break;
-            byte typeByte = reader.ReadByte();
-            var type = (WalEntryType)typeByte;
+            long length = stream.Length;
+            if (length == 0) yield break;
+            data = new byte[length];
+            stream.ReadExactly(data);
+        }
 
-            if (type == WalEntryType.Batch)
+        int total = data.Length;
+        int pos = 0;
+        while (pos < total)
+        {
+            byte typeByte = data[pos];
+            if (typeByte == (byte)WalEntryType.Batch)
             {
-                // CRC covers payload bytes only (excludes type byte and length field).
-                if (stream.Length - stream.Position < 4) yield break;
-                int payloadLen = reader.ReadInt32();
-                // 负数长度必须单独挡：`剩余 < 负数` 恒为 false，会让 ReadBytes 抛
-                // ArgumentOutOfRangeException，把「尾记录写坏」升级成「进程起不来」。
-                if (payloadLen < 0 || stream.Length - stream.Position < payloadLen + 4L) yield break;
-                var payload = reader.ReadBytes(payloadLen);
-                uint storedCrc = reader.ReadUInt32();
-                if (Crc32.HashToUInt32(payload) != storedCrc) yield break;
-                var (batchEntries, batchValid) = DecodeBatchPayload(payload);
-                foreach (var entry in batchEntries) yield return entry;
+                if (total - pos < 5) yield break;
+                int payloadLen = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(pos + 1, 4));
+                // 负数长度必须单独挡：`剩余 < 负数` 恒为 false，会让切片越界。
+                if (payloadLen < 0 || total - pos - 5 < payloadLen + 4) yield break;
+                int payloadStart = pos + 5;
+                int payloadEnd = payloadStart + payloadLen;
+                uint storedBatchCrc = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(payloadEnd, 4));
+                if (Crc32.HashToUInt32(data.AsSpan(payloadStart, payloadLen)) != storedBatchCrc) yield break;
+                pos = payloadEnd + 4;
+
+                int bpos = payloadStart;
+                bool batchValid = true;
+                while (bpos < payloadEnd)
+                {
+                    // 批量段内部同样要挡负长度与越界：段内字节来自磁盘，不能当作可信输入。
+                    if (payloadEnd - bpos < 5) { batchValid = false; break; }
+                    var opType = (WalEntryType)data[bpos];
+                    int bKeyLen = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(bpos + 1, 4));
+                    bpos += 5;
+                    if (bKeyLen < 0 || payloadEnd - bpos < bKeyLen) { batchValid = false; break; }
+                    var bKey = data.AsSpan(bpos, bKeyLen).ToArray();
+                    bpos += bKeyLen;
+                    byte[]? bValue = null;
+                    if (opType == WalEntryType.Put)
+                    {
+                        if (payloadEnd - bpos < 4) { batchValid = false; break; }
+                        int bValLen = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(bpos, 4));
+                        bpos += 4;
+                        if (bValLen < 0 || payloadEnd - bpos < bValLen) { batchValid = false; break; }
+                        bValue = data.AsSpan(bpos, bValLen).ToArray();
+                        bpos += bValLen;
+                    }
+                    yield return (opType, bKey, bValue);
+                }
                 if (!batchValid) yield break;
+                continue;
             }
-            else
+
+            // Put / Delete: CRC covers type byte through last data byte.
+            var type = (WalEntryType)typeByte;
+            int recordStart = pos;
+            if (total - pos - 1 < 4) yield break;
+            int keyLen = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(pos + 1, 4));
+            int keyStart = pos + 5;
+            if (keyLen < 0 || total - keyStart < keyLen) yield break;
+            var key = data.AsSpan(keyStart, keyLen).ToArray();
+            int p = keyStart + keyLen;
+            byte[]? value = null;
+            if (type == WalEntryType.Put)
             {
-                if (!TryReadSingleRecord(stream, reader, typeByte, type, out var key, out var value)) yield break;
-                yield return (type, key, value);
+                if (total - p < 4) yield break;
+                int valLen = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(p, 4));
+                p += 4;
+                if (valLen < 0 || total - p < valLen) yield break;
+                value = data.AsSpan(p, valLen).ToArray();
+                p += valLen;
             }
+            if (total - p < 4) yield break;
+            uint storedCrc = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(p, 4));
+            if (Crc32.HashToUInt32(data.AsSpan(recordStart, p - recordStart)) != storedCrc) yield break;
+            pos = p + 4;
+            yield return (type, key, value);
         }
-    }
-
-    private static (List<(WalEntryType type, byte[] key, byte[]? value)> Entries, bool Valid) DecodeBatchPayload(byte[] payload) {
-        var entries = new List<(WalEntryType type, byte[] key, byte[]? value)>();
-        using var ms = new MemoryStream(payload);
-        using var batchReader = new BinaryReader(ms);
-        while (ms.Position < ms.Length)
-        {
-            // 批量段内部同样要挡负长度与越界：段内字节来自磁盘，不能当作可信输入。
-            if (ms.Length - ms.Position < 5) return (entries, false);
-            var opType = (WalEntryType)batchReader.ReadByte();
-            int bKeyLen = batchReader.ReadInt32();
-            if (bKeyLen < 0 || ms.Length - ms.Position < bKeyLen) return (entries, false);
-            var bKey = batchReader.ReadBytes(bKeyLen);
-            if (opType == WalEntryType.Put)
-            {
-                if (ms.Length - ms.Position < 4) return (entries, false);
-                int bValLen = batchReader.ReadInt32();
-                if (bValLen < 0 || ms.Length - ms.Position < bValLen) return (entries, false);
-                entries.Add((opType, bKey, batchReader.ReadBytes(bValLen)));
-            }
-            else
-            {
-                entries.Add((opType, bKey, null));
-            }
-        }
-        return (entries, true);
-    }
-
-    private static bool TryReadSingleRecord(
-        FileStream stream, BinaryReader reader, byte typeByte, WalEntryType type,
-        out byte[] key, out byte[]? value) {
-        key = [];
-        value = null;
-        // Put / Delete: CRC covers type byte through last data byte.
-        // Accumulate bytes incrementally as we read each field.
-        var crc = new Crc32();
-        Span<byte> typeBuf = stackalloc byte[1] { typeByte };
-        crc.Append(typeBuf);
-
-        if (stream.Length - stream.Position < 4) return false;
-        var keyLenBytes = reader.ReadBytes(4);
-        int keyLen = BinaryPrimitives.ReadInt32LittleEndian(keyLenBytes);
-        crc.Append(keyLenBytes);
-        if (keyLen < 0 || stream.Length - stream.Position < keyLen) return false;
-        key = reader.ReadBytes(keyLen);
-        crc.Append(key);
-
-        if (type == WalEntryType.Put)
-        {
-            if (stream.Length - stream.Position < 4) return false;
-            var valLenBytes = reader.ReadBytes(4);
-            int valLen = BinaryPrimitives.ReadInt32LittleEndian(valLenBytes);
-            crc.Append(valLenBytes);
-            if (valLen < 0 || stream.Length - stream.Position < valLen) return false;
-            value = reader.ReadBytes(valLen);
-            crc.Append(value);
-        }
-
-        if (stream.Length - stream.Position < 4) return false;
-        uint storedCrc = reader.ReadUInt32();
-        return crc.GetCurrentHashAsUInt32() == storedCrc;
     }
 
     /// <inheritdoc/>
@@ -273,7 +287,6 @@ public sealed class WriteAheadLog : IDisposable
         _syncTimer?.Dispose();
         // Final flush ensures any buffered writes reach the OS before we close.
         try { _stream.Flush(); } catch (ObjectDisposedException) { }
-        _writer.Dispose();
         _stream.Dispose();
     }
 }

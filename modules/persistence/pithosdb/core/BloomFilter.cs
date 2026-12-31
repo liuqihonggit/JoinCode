@@ -44,6 +44,42 @@ public sealed class BloomFilter
         _hashCount = hashCount;
     }
 
+    /// <summary>
+    /// Restores a filter directly from the one-byte-per-bit serialized form (any non-zero byte = set bit)
+    /// without materializing an intermediate bool array.
+    /// </summary>
+    internal BloomFilter(ReadOnlySpan<byte> bitBytes, int hashCount)
+    {
+        _bitCount = bitBytes.Length;
+        _words = new ulong[(_bitCount + 63) >> 6];
+        for (int i = 0; i < bitBytes.Length; i++)
+        {
+            if (bitBytes[i] != 0) _words[i >> 6] |= 1UL << (i & 63);
+        }
+        _hashCount = hashCount;
+    }
+
+    /// <summary>Number of bit slots in this filter.</summary>
+    internal int BitCount => _bitCount;
+
+    /// <summary>Number of hash probes per key.</summary>
+    internal int HashCount => _hashCount;
+
+    /// <summary>Writes the one-byte-per-bit serialized form into <paramref name="destination"/> (each byte 0 or 1).</summary>
+    internal void CopyBitsTo(Span<byte> destination)
+    {
+        var words = _words;
+        int bitIndex = 0;
+        for (int w = 0; w < words.Length; w++)
+        {
+            ulong word = words[w];
+            int end = Math.Min(64, _bitCount - bitIndex);
+            for (int b = 0; b < end; b++)
+                destination[bitIndex + b] = (byte)((word >> b) & 1UL);
+            bitIndex += end;
+        }
+    }
+
     /// <summary>Records <paramref name="key"/> in the filter.</summary>
     public void Add(byte[] key)
     {

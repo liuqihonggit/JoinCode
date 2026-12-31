@@ -71,14 +71,13 @@ public sealed class S3FifoBlockCache : IBlockCache
     public void Put(string path, long offset, byte[] data)
     {
         var key = (path, offset);
-        if (_map.ContainsKey(key)) return;
-
         var entry = new Entry
         {
             Data = data,
             InsertedTicks = Environment.TickCount64,
             Freq = _ghost.TryRemove(key, out _) ? 1 : 0,
         };
+        // 单次 TryAdd 完成存在性检查与插入，避免 ContainsKey + TryAdd 双哈希探测
         if (!_map.TryAdd(key, entry)) return;
 
         Interlocked.Add(ref _usedBytes, data.Length);
@@ -143,11 +142,12 @@ public sealed class S3FifoBlockCache : IBlockCache
         _ghost[key] = Environment.TickCount64;
         if (_ghost.Count <= _ghostMax) return;
 
-        // Bound the ghost set: drop the oldest sampled entries.
+        // Bound the ghost set: drop the oldest of a small sample instead of scanning the whole set.
         for (var i = 0; i < MaxGhostTrimPerPut && _ghost.Count > _ghostMax; i++)
         {
             (string, long) oldestKey = default;
             long oldestTick = long.MaxValue;
+            var sampled = 0;
             foreach (var pair in _ghost)
             {
                 if (pair.Value < oldestTick)
@@ -155,6 +155,7 @@ public sealed class S3FifoBlockCache : IBlockCache
                     oldestTick = pair.Value;
                     oldestKey = pair.Key;
                 }
+                if (++sampled >= EvictionSampleSize) break;
             }
             if (oldestTick == long.MaxValue) return;
             _ghost.TryRemove(oldestKey, out _);

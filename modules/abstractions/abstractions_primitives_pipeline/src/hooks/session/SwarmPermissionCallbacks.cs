@@ -10,7 +10,7 @@ public interface ISwarmPermissionCallbacks {
     /// <param name="input">输入参数。</param>
     /// <param name="description">描述。</param>
     /// <param name="suggestions">权限建议列表。</param>
-    SwarmPermissionRequest CreatePermissionRequest(string toolName, ToolUseId toolUseId, Dictionary<string, JsonElement> input, string description, List<PermissionUpdate>? suggestions);
+    SwarmPermissionRequest CreatePermissionRequest(ToolName toolName, ToolUseId toolUseId, Dictionary<string, JsonElement> input, string description, List<PermissionUpdate>? suggestions);
 
     /// <summary>通过邮箱异步发送权限请求。</summary>
     /// <param name="request">权限请求。</param>
@@ -52,7 +52,7 @@ public sealed record SwarmPermissionRequest {
     /// <summary>获取请求标识。</summary>
     public required RequestId Id { get; init; }
     /// <summary>获取工具名称。</summary>
-    public required string ToolName { get; init; }
+    public required ToolName ToolName { get; init; }
     /// <summary>获取工具调用标识。</summary>
     public required ToolUseId ToolUseId { get; init; }
     /// <summary>获取输入参数。</summary>

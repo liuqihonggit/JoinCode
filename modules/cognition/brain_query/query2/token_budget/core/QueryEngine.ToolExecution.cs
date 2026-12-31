@@ -18,11 +18,11 @@ public sealed partial class QueryEngine {
         for (var i = startIndex; i < toolCalls.Count; i++) {
             var toolCall = toolCalls[i];
             var assistantMetadata = toolCall.ToolCallId != null
-                ? ToolCallEntry.BuildAssistantMetadata([new() { Id = toolCall.ToolCallId?.Value, Name = toolCall.ToolName, Arguments = toolCall.RawArguments ?? "{}" }])
+                ? ToolCallEntry.BuildAssistantMetadata([new() { Id = toolCall.ToolCallId?.Value, Name = toolCall.ToolName.Value, Arguments = toolCall.RawArguments ?? "{}" }])
                 : new Dictionary<string, JsonElement>();
             context.ChatHistory.Add(new ApiMessage(MessageRole.Assistant, assistantContent, assistantMetadata));
             context.ChatHistory.Add(new ApiMessage(MessageRole.Tool, "(aborted)",
-                ToolCallEntry.BuildToolResultMetadata(toolCall.ToolCallId, toolCall.ToolName)));
+                ToolCallEntry.BuildToolResultMetadata(toolCall.ToolCallId, toolCall.ToolName.Value)));
         }
     }
 
@@ -46,11 +46,11 @@ public sealed partial class QueryEngine {
         var end = start + 1;
         if (classifier is null)
             return end;
-        if (!await classifier.IsConcurrencySafeAsync(scheduled[start].Call.ToolName, scheduled[start].Call.Arguments, cancellationToken).ConfigureAwait(false))
+        if (!await classifier.IsConcurrencySafeAsync(scheduled[start].Call.ToolName.Value, scheduled[start].Call.Arguments, cancellationToken).ConfigureAwait(false))
             return end;
 
         while (end < scheduled.Count
-            && await classifier.IsConcurrencySafeAsync(scheduled[end].Call.ToolName, scheduled[end].Call.Arguments, cancellationToken).ConfigureAwait(false)) {
+            && await classifier.IsConcurrencySafeAsync(scheduled[end].Call.ToolName.Value, scheduled[end].Call.Arguments, cancellationToken).ConfigureAwait(false)) {
             end++;
         }
         return end;
@@ -69,10 +69,10 @@ public sealed partial class QueryEngine {
     }
 
     private async Task<ToolResult> ExecuteToolAsync(ToolCallRequest request, QueryOptions? options, CancellationToken cancellationToken) {
-        if (options is not null && !options.IsToolAllowed(request.ToolName)) {
-            _logger?.LogWarning("[QueryEngine] 工具被过滤拒绝: {ToolName}", request.ToolName);
+        if (options is not null && !options.IsToolAllowed(request.ToolName.Value)) {
+            _logger?.LogWarning("[QueryEngine] 工具被过滤拒绝: {ToolName}", request.ToolName.Value);
             return new ToolResult {
-                Content = new List<ToolContent> { new() { Type = ToolContentType.Text, Text = $"工具 {request.ToolName} 不在当前代理的可用工具列表中" } },
+                Content = new List<ToolContent> { new() { Type = ToolContentType.Text, Text = $"工具 {request.ToolName.Value} 不在当前代理的可用工具列表中" } },
                 IsError = true
             };
         }
@@ -82,14 +82,14 @@ public sealed partial class QueryEngine {
             // 回合级 SubAgentEventChannel 作用域在场时 Emit 进度事件 → chunk 循环逐拍排空直投消费方；
             // 无作用域（CLI 纯文本/独立调用）null 零影响。registry 兜底路径无 onProgress 形参 — 遗留不发射
             var result = await ExecuteByExecutionClassAsync(request, options, cancellationToken).ConfigureAwait(false);
-            options?.ProgressTracker?.RecordToolUse(request.ToolName);
+            options?.ProgressTracker?.RecordToolUse(request.ToolName.Value);
             return result;
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             // 取消不是工具失败 — 向上传播，由调用方补写 (aborted) 结果并终止循环
             throw;
         } catch (Exception ex) {
-            _logger?.LogError(ex, "[QueryEngine] 工具调用失败: {ToolName}", request.ToolName);
-            options?.ProgressTracker?.RecordToolUse(request.ToolName);
+            _logger?.LogError(ex, "[QueryEngine] 工具调用失败: {ToolName}", request.ToolName.Value);
+            options?.ProgressTracker?.RecordToolUse(request.ToolName.Value);
             return new ToolResult {
                 Content = new List<ToolContent> { new() { Type = ToolContentType.Text, Text = $"工具调用失败: {ex.Message}" } },
                 IsError = true
@@ -109,10 +109,10 @@ public sealed partial class QueryEngine {
         // 权限预检、WaitTarget、工具本体都只看到干净参数；协议非法直接返回，不执行工具。
         var protocol = ToolCallProtocol.Parse(request.Arguments);
         if (!protocol.IsOk)
-            return BuildProtocolErrorResult(request.ToolName, protocol);
+            return BuildProtocolErrorResult(request.ToolName.Value, protocol);
         var retryOverride = protocol.Retry;
         if (!retryOverride.IsDefault || protocol.Arguments.Count != request.Arguments.Count) {
-            Diag.WriteLine($"[TOOL-PROTOCOL] tool={request.ToolName} retry_disabled={retryOverride.Disabled} retry_max={retryOverride.MaxAttempts?.ToString() ?? "auto"}");
+            Diag.WriteLine($"[TOOL-PROTOCOL] tool={request.ToolName.Value} retry_disabled={retryOverride.Disabled} retry_max={retryOverride.MaxAttempts?.ToString() ?? "auto"}");
             request = new ToolCallRequest { ToolName = request.ToolName, Arguments = protocol.Arguments };
         }
         // 未知工具是确定性校验失败：在进入执行位分流/后台托管前同步返回 ToolNotFound。
@@ -123,11 +123,11 @@ public sealed partial class QueryEngine {
             return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
         }
         var policy = _serviceProvider?.GetService<ToolExecutionPolicy>() ?? _executionPolicy.Value;
-        var resolution = policy.ResolveByToolId(request.ToolName);
+        var resolution = policy.ResolveByToolId(request.ToolName.Value);
         // 超预算率的分母只在"这次真的等完了"时才加（见下方两条返回路径）。原来在解析之后无条件加，
         // 会把没托管容器的调用、被用户取消的调用也算进分母 —— 它们没有等待时长，avg 于是被系统性拉低，
         // 而 avg 正是判断"预算偏紧还是偏松"的唯一依据。
-        var groupId = policy.TryGetGroup(request.ToolName);
+        var groupId = policy.TryGetGroup(request.ToolName.Value);
         // 每次调用一个生命周期实例（ADR 0220）：前台等 / 已托管 / 终态三件事从此只有一个真相源。
         // 开关关闭时显式走旧路径，保证行为可回退；开关只控制 QueryEngine 的接线，不影响 ToolTaskHost 的托管。
         var lifecycle = JccFeatureFlags.ToolLifecycleEnabled ? new ToolCallLifecycle() : null;
@@ -163,8 +163,8 @@ public sealed partial class QueryEngine {
     private string? LookupRetryAdvice(ToolCallRequest request) {
         var ledger = _serviceProvider?.GetService<IToolRetryLedger>();
         if (ledger is null) return null;
-        var (_, waitKey) = WaitTarget.FromToolCall(request.ToolName, request.Arguments);
-        return ledger.TryGetAdvice(waitKey, request.ToolName, out var advice) ? advice.Text : null;
+        var (_, waitKey) = WaitTarget.FromToolCall(request.ToolName.Value, request.Arguments);
+        return ledger.TryGetAdvice(waitKey, request.ToolName.Value, out var advice) ? advice.Text : null;
     }
 
     /// <summary>
@@ -180,7 +180,7 @@ public sealed partial class QueryEngine {
         if (host is null) {
             // 没有托管容器（单测 / 独立宿主）时前台等待是唯一可执行的解释，但不能再静默 —— 
             // "登记了 bounded 却没人托管"必须能从日志里看出来，否则这条退化路径永远没人发现。
-            WarnMissingToolTaskHostOnce(request.ToolName, resolution);
+            WarnMissingToolTaskHostOnce(request.ToolName.Value, resolution);
             if (lifecycle is null)
                 return await InvokeToolAsync(request, cancellationToken).ConfigureAwait(false);
             var fallbackBudget = resolution.Execution is ToolExecutionClass.Control ? _controlToolBudget : (TimeSpan?)null;
@@ -205,8 +205,8 @@ public sealed partial class QueryEngine {
             // 这时不能再发 Pending 文本，否则模型会看到“后台 task_id”却拿到 Completed 状态。
             if (lifecycle is { IsTerminal: true })
                 return await ResolveTerminalResultAsync(handle, lifecycle).ConfigureAwait(false);
-            ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
-            return BuildPendingResult(lifecycle, handle.TaskId, request.ToolName, "该工具登记为长跑工具", advice);
+            ScheduleCompletionWake(handle, host, request.ToolName.Value, options?.SessionId);
+            return BuildPendingResult(lifecycle, handle.TaskId, request.ToolName.Value, "该工具登记为长跑工具", advice);
         }
 
         var waitStarted = Stopwatch.GetTimestamp();
@@ -217,14 +217,14 @@ public sealed partial class QueryEngine {
     /// <summary>同 WaitKey 守门（DSG066 L6）—— 已有在跑任务时返回带既有 task_id 的 Pending 结果，否则返回 null。</summary>
     private ToolResult? TryReuseRunningWaitTarget(
         IToolTaskHost host, ToolCallRequest request, QueryOptions? options, ToolCallLifecycle? lifecycle) {
-        var (_, waitKey) = WaitTarget.FromToolCall(request.ToolName, request.Arguments);
+        var (_, waitKey) = WaitTarget.FromToolCall(request.ToolName.Value, request.Arguments);
         if (string.IsNullOrWhiteSpace(waitKey))
             return null;
         if (!host.TryFindRunningByWaitKey(options?.SessionId, waitKey, out var running))
             return null;
-        Diag.WriteLine($"[TOOL-STATE] 同 WaitKey 重复发起已拦截: tool={request.ToolName} waitKey={waitKey} existing={running.TaskId}");
+        Diag.WriteLine($"[TOOL-STATE] 同 WaitKey 重复发起已拦截: tool={request.ToolName.Value} waitKey={waitKey} existing={running.TaskId}");
         lifecycle?.Admit(ToolCallOperation.AdmitOffloaded);
-        return BuildPendingResult(lifecycle, running.TaskId, request.ToolName,
+        return BuildPendingResult(lifecycle, running.TaskId, request.ToolName.Value,
             "已在等同一目标，勿重复发起；需要结果用 tool_task_wait", LookupRetryAdvice(request));
     }
 
@@ -243,13 +243,14 @@ public sealed partial class QueryEngine {
 
         var permission = await _permissionManager.CheckPermissionAsync(
             new PermissionRequest(request.ToolName, request.Arguments), cancellationToken).ConfigureAwait(false);
+        // PermissionRequest 已迁强类型：预检拒绝结果仍按原字符串工具名拼装提示文本。
         if (permission.IsGranted && !permission.IsExpired)
             return new PermissionPreflight(null, false);
         if (permission.RequiresConfirmation)
             return new PermissionPreflight(null, true);
 
         return new PermissionPreflight(
-            BuildPermissionDeniedResult(request.ToolName, permission.DenyReason ?? "权限被拒绝"), false);
+            BuildPermissionDeniedResult(request.ToolName.Value, permission.DenyReason ?? "权限被拒绝"), false);
     }
 
     /// <summary>权限拒绝结果 —— 预检阶段就结束调用，不再启动后台任务。</summary>
@@ -266,7 +267,7 @@ public sealed partial class QueryEngine {
         ToolCallRequest request, QueryOptions? options, string? groupId,
         ToolCallLifecycle? lifecycle, ToolExecutionResolution resolution, IToolTaskHost host,
         ToolRetryOverride retryOverride) {
-        var (subject, waitKey) = WaitTarget.FromToolCall(request.ToolName, request.Arguments);
+        var (subject, waitKey) = WaitTarget.FromToolCall(request.ToolName.Value, request.Arguments);
         if (lifecycle is not null) {
             lifecycle.Admit(_allBackground || resolution.Execution is ToolExecutionClass.Backend
                 ? ToolCallOperation.AdmitOffloaded
@@ -279,7 +280,7 @@ public sealed partial class QueryEngine {
         var bot = owner is null ? "coordinator" : owner.Variant?.ToValue() ?? owner.Role.ToValue();
         return host.Start(
             new ToolTaskStartOptions(
-                request.ToolName, groupId ?? string.Empty, options?.SessionId, subject, waitKey, lifecycle, progressSink,
+                request.ToolName.Value, groupId ?? string.Empty, options?.SessionId, subject, waitKey, lifecycle, progressSink,
                 retryOverride.IsDefault ? null : retryOverride, ownerAgentId, bot),
             innerToken => InvokeToolAsync(request, innerToken, progressSink.Report));
     }
@@ -294,8 +295,8 @@ public sealed partial class QueryEngine {
             return await handle.Completion.WaitAsync(_allBackgroundEagerWait, cancellationToken).ConfigureAwait(false);
         } catch (TimeoutException) {
             BackgroundEventMetrics.RecordToolTaskOffloaded();
-            ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
-            return BuildPendingResult(lifecycle, handle.TaskId, request.ToolName,
+            ScheduleCompletionWake(handle, host, request.ToolName.Value, options?.SessionId);
+            return BuildPendingResult(lifecycle, handle.TaskId, request.ToolName.Value,
                 $"后台已启动，前台仅捕获 {_allBackgroundEagerWait.TotalMilliseconds:F0}ms", advice);
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             host.TryCancel(handle.TaskId);
@@ -328,18 +329,18 @@ public sealed partial class QueryEngine {
             // 分布只能靠人主动去 shell_background_list 查，而真实会话里几乎没人查 —— 数据等于不存在。
             _logger?.LogInformation(
                 "[QueryEngine] 工具超预算转托管: {ToolName} 组={GroupId} 预算={BudgetSeconds:F0}s 实等={WaitedSeconds:F1}s 句柄={TaskId}",
-                request.ToolName, groupId ?? "ungrouped", resolution.SyncBudget.TotalSeconds, waited.TotalSeconds, handle.TaskId);
+                request.ToolName.Value, groupId ?? "ungrouped", resolution.SyncBudget.TotalSeconds, waited.TotalSeconds, handle.TaskId);
             // 竞态：超时与完成可能同时发生。终态优先 —— 已有结果就返回真实结果，
             // 不能拿一个假的 Pending 换掉已经拿到手的答案（改造前这里会多发一次 Pending）。
             // 开关关闭时 lifecycle 为 null，保持旧的“超时即 Pending”行为。
             if (lifecycle is not null && !lifecycle.TryExceedBudget()) {
                 _logger?.LogInformation(
                     "[TOOL-STATE] 预算到期时任务已终态 {ToolName} {TaskId} phase={Phase}，返回真实结果",
-                    request.ToolName, handle.TaskId, lifecycle.Phase);
+                    request.ToolName.Value, handle.TaskId, lifecycle.Phase);
                 return await ResolveTerminalResultAsync(handle, lifecycle).ConfigureAwait(false);
             }
-            ScheduleCompletionWake(handle, host, request.ToolName, options?.SessionId);
-            return BuildPendingResult(lifecycle, handle.TaskId, request.ToolName,
+            ScheduleCompletionWake(handle, host, request.ToolName.Value, options?.SessionId);
+            return BuildPendingResult(lifecycle, handle.TaskId, request.ToolName.Value,
                 $"前台已等待 {resolution.SyncBudget.TotalSeconds:F0} 秒", advice);
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             // 回合被取消时才取消托管任务 —— 这是"用户不再需要这个结果"，与预算到期性质不同。
@@ -370,16 +371,16 @@ public sealed partial class QueryEngine {
             invocationCts.Cancel();
             Diag.WriteLine($"[TOOL-STATE] control hard timeout cancelling invocation tool={request.ToolName} " +
                            $"budget={budget?.TotalMilliseconds:F0}ms");
-            _ = ObserveAbortedInvocationAsync(invocation, invocationCts, request.ToolName);
+            _ = ObserveAbortedInvocationAsync(invocation, invocationCts, request.ToolName.Value);
             lifecycle.TryFail(null, "控制面工具超过硬超时", DateTimeOffset.UtcNow);
             throw new TimeoutException(
                 $"控制面工具 {request.ToolName} 超过硬超时 {budget?.TotalMilliseconds:F0}ms，已结束前台等待并取消底层调用");
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
-            _ = ObserveAbortedInvocationAsync(invocation, invocationCts, request.ToolName);
+            _ = ObserveAbortedInvocationAsync(invocation, invocationCts, request.ToolName.Value);
             lifecycle.TryCancel(null, DateTimeOffset.UtcNow);
             throw;
         } catch (Exception ex) {
-            _ = ObserveAbortedInvocationAsync(invocation, invocationCts, request.ToolName);
+            _ = ObserveAbortedInvocationAsync(invocation, invocationCts, request.ToolName.Value);
             lifecycle.TryFail(null, ex.Message, DateTimeOffset.UtcNow);
             throw;
         }
@@ -476,7 +477,7 @@ public sealed partial class QueryEngine {
     /// <summary>真正的工具调用 —— 网关优先（权限管道在网关里），否则退回注册表。</summary>
     private async Task<ToolResult> InvokeToolAsync(
         ToolCallRequest request, CancellationToken cancellationToken, ToolProgressCallback? onProgress = null) {
-        var progress = onProgress ?? JoinCode.Abstractions.LLM.Chat.ToolProgressRelay.Build(request.ToolName);
+        var progress = onProgress ?? JoinCode.Abstractions.LLM.Chat.ToolProgressRelay.Build(request.ToolName.Value);
         return _toolExecutionGateway is not null
             ? await _toolExecutionGateway.ExecuteAsync(
                 request.ToolName, request.Arguments, cancellationToken, progress).ConfigureAwait(false)
@@ -553,17 +554,17 @@ public sealed partial class QueryEngine {
         if (context.ContentReplacementService is not null && !result.IsError && !string.IsNullOrEmpty(toolResultText)) {
             var sessionId = context.Options?.SessionId ?? global::JoinCode.Abstractions.Ids.SessionId.From(global::Core.Utils.SessionIdFactory.DefaultSessionId);
             var replacement = await context.ContentReplacementService.MaybePersistLargeToolResult(
-                toolCall.ToolName, ToolUseId.From(toolCall.ToolCallId?.Value), toolResultText, sessionId).ConfigureAwait(false);
+                toolCall.ToolName.Value, ToolUseId.From(toolCall.ToolCallId?.Value), toolResultText, sessionId).ConfigureAwait(false);
             if (replacement is not null)
                 toolResultText = replacement;
         }
 
         var assistantMetadata = toolCall.ToolCallId != null
-            ? ToolCallEntry.BuildAssistantMetadata([new() { Id = toolCall.ToolCallId?.Value, Name = toolCall.ToolName, Arguments = toolCall.RawArguments ?? "{}" }])
+            ? ToolCallEntry.BuildAssistantMetadata([new() { Id = toolCall.ToolCallId?.Value, Name = toolCall.ToolName.Value, Arguments = toolCall.RawArguments ?? "{}" }])
             : new Dictionary<string, JsonElement>();
         context.ChatHistory.Add(new ApiMessage(MessageRole.Assistant, assistantContent, assistantMetadata));
 
-        var toolMetadata = ToolCallEntry.BuildToolResultMetadata(toolCall.ToolCallId, toolCall.ToolName);
+        var toolMetadata = ToolCallEntry.BuildToolResultMetadata(toolCall.ToolCallId, toolCall.ToolName.Value);
         context.ChatHistory.Add(new ApiMessage(MessageRole.Tool, toolResultText, toolMetadata) {
             // 对齐 TS — 将多模态内容块传递到 ApiMessage，由 ChatService 转换为 LLM API 格式
             ContentBlocks = nonTextContents.Count > 0 ? nonTextContents : []

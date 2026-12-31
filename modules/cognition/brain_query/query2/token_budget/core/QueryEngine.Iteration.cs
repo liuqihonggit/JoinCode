@@ -119,8 +119,11 @@ public sealed partial class QueryEngine {
 
             var repairedName = LlmJsonHelper.RepairToolName(name, _logger);
             if (string.IsNullOrEmpty(repairedName)) continue;
+            // 外部协议边界：LLM 流式 JSON 里的工具名先宽松修复，再按 ToolName 格式校验；
+            // 格式非法时跳过该调用，绝不让不合法工具名把回退流程击穿（与旧空名 skip 语义一致）。
+            if (!ToolName.TryParse(repairedName, out var toolName)) continue;
             state.PendingToolCalls.Add(new ToolCallRequest {
-                ToolName = repairedName,
+                ToolName = toolName,
                 ToolCallId = ToolCallId.From(id),
                 RawArguments = arguments,
                 Arguments = ExtractArguments(streamChunk.Metadata, arguments)
@@ -246,13 +249,18 @@ public sealed partial class QueryEngine {
             if (!string.IsNullOrWhiteSpace(parsed.RemainingText))
                 responseBuilder.Append(parsed.RemainingText);
 
+            // 文本 fallback 解析出的工具名同样来自外部文本边界：按 ToolName 格式宽松转换，
+            // 非法名跳过（不抛异常），其余照常进入既有执行流程。
             var calls = parsed.ToolCalls
-                .Select(call => new ToolCallRequest {
-                    ToolName = call.Name,
-                    ToolCallId = ToolCallId.From(call.Id),
-                    RawArguments = call.Arguments,
-                    Arguments = JsonArgumentParser.Parse(call.Arguments)
-                })
+                .Select(call => ToolName.TryParse(call.Name, out var toolName)
+                    ? new ToolCallRequest {
+                        ToolName = toolName,
+                        ToolCallId = ToolCallId.From(call.Id),
+                        RawArguments = call.Arguments,
+                        Arguments = JsonArgumentParser.Parse(call.Arguments)
+                    }
+                    : null)
+                .OfType<ToolCallRequest>()
                 .ToList();
             return new FallbackParseOutcome(calls, false);
         }

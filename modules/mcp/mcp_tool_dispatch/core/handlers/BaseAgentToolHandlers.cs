@@ -44,11 +44,11 @@ public sealed class BaseAgentToolHandlers {
 
         var parsed = ParseArgs(args);
         if (parsed.Error is not null) return Error(parsed.Error);
-        if (!await registry.ContainsToolAsync(toolId, ct).ConfigureAwait(false))
+        if (!ToolName.TryParse(toolId, out var toolName) || !await registry.ContainsToolAsync(toolName, ct).ConfigureAwait(false))
             return Error(isMcp
                 ? $"外部 MCP 工具 '{toolId}' 当前未在宿主注册（可能尚未发现或已掉线）；用 find_tools --kind mcp 查看当前可用工具。"
                 : $"宿主寄存器中没有工具 '{toolId}'。");
-        return await registry.ExecuteToolAsync(toolId, parsed.Arguments, ct).ConfigureAwait(false);
+        return await registry.ExecuteToolAsync(toolName, parsed.Arguments, ct).ConfigureAwait(false);
     }
 
     /// <summary>按关键词查找工具并给出稳定调用语法（基础/独立进程/宿主内/门控/外部 MCP）。</summary>
@@ -81,10 +81,11 @@ public sealed class BaseAgentToolHandlers {
                 true, spec.Summary ?? string.Empty, CallSyntax(spec), $"{spec.Id} dynamic {spec.Summary}".ToLowerInvariant());
         if (registry is not null) {
             foreach (var name in await registry.GetAllToolsAsync(ct).ConfigureAwait(false)) {
-                if (!name.Key.StartsWith("mcp__", StringComparison.OrdinalIgnoreCase) || entries.ContainsKey(name.Key)) continue;
+                var toolKey = name.Key.Value;
+                if (!toolKey.StartsWith("mcp__", StringComparison.OrdinalIgnoreCase) || entries.ContainsKey(toolKey)) continue;
                 var desc = name.Value.Description ?? string.Empty;
-                entries[name.Key] = new ToolSearchEntry(name.Key, ToolPlacement.Mcp, ToolStateScope.External, "mcp",
-                    false, desc, $"exec --tool {name.Key} --args '{{...}}'", $"{name.Key} mcp {desc}".ToLowerInvariant());
+                entries[toolKey] = new ToolSearchEntry(toolKey, ToolPlacement.Mcp, ToolStateScope.External, "mcp",
+                    false, desc, $"exec --tool {toolKey} --args '{{...}}'", $"{toolKey} mcp {desc}".ToLowerInvariant());
             }
         }
         var matched = entries.Values
@@ -219,7 +220,7 @@ public sealed class BaseAgentToolHandlers {
     private async Task<string?> ValidateHostExecTargetAsync(string toolId, IMcpToolRegistry registry, CancellationToken ct) {
         var spec = ToolExposureAccess.Find(ToolExposureManifest.LoadDefault(), toolId);
         if (spec is null) {
-            if (!await registry.ContainsToolAsync(toolId, ct).ConfigureAwait(false))
+            if (!ToolName.TryParse(toolId, out var execToolName) || !await registry.ContainsToolAsync(execToolName, ct).ConfigureAwait(false))
                 return $"未找到工具 '{toolId}'：先用 find_tools 查询工具 id 与调用方式。";
             return string.Equals(toolId, "bash", StringComparison.Ordinal)
                 ? "bash 是独立进程/外执入口，不能用 exec 调用；请直接调用 bash 工具。"

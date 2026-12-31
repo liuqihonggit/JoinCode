@@ -22,7 +22,7 @@ public class WorkflowTaskExecutorTests {
         };
 
         _toolGatewayMock
-            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Setup(x => x.ExecuteAsync(It.IsAny<ToolName>(), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(toolResult);
 
         var definition = new WorkflowDefinition {
@@ -83,7 +83,7 @@ public class WorkflowTaskExecutorTests {
         };
 
         _toolGatewayMock
-            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Setup(x => x.ExecuteAsync(It.IsAny<ToolName>(), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(toolResult);
 
         var definition = new WorkflowDefinition {
@@ -209,7 +209,7 @@ public class WorkflowTaskExecutorTests {
         };
 
         gatewayMock
-            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Setup(x => x.ExecuteAsync(It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(toolResult);
 
         var definition = new WorkflowDefinition {
@@ -231,7 +231,7 @@ public class WorkflowTaskExecutorTests {
 
         result.Status.Should().Be(TaskExecutionStatus.Completed);
         gatewayMock.Verify(
-            x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()),
+            x => x.ExecuteAsync(It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()),
             Times.Once);
     }
 
@@ -256,7 +256,7 @@ public class WorkflowTaskExecutorTests {
             "API failed", inner, statusCode: 500, errorCode: "API008");
 
         _toolGatewayMock
-            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Setup(x => x.ExecuteAsync(It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ThrowsAsync(apiEx);
 
         var definition = new WorkflowDefinition {
@@ -296,7 +296,7 @@ public class WorkflowTaskExecutorTests {
     [Fact]
     public async Task ExecuteWorkflowAsync_PlainExceptionFailure_ShouldCaptureFullDetail() {
         _toolGatewayMock
-            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Setup(x => x.ExecuteAsync(It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ThrowsAsync(new InvalidOperationException("boom"));
 
         var definition = new WorkflowDefinition {
@@ -336,7 +336,7 @@ public class WorkflowTaskExecutorTests {
     public async Task ExecuteWorkflowAsync_RetryWithMaxRetries_ShouldUseConfiguredCount() {
         var callCount = 0;
         _toolGatewayMock
-            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Setup(x => x.ExecuteAsync(It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(() => {
                 callCount++;
                 throw new InvalidOperationException("transient");

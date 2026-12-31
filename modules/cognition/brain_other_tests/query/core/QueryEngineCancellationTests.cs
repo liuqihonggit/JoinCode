@@ -42,7 +42,7 @@ public sealed class QueryEngineCancellationTests {
 
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .Returns(() => {
                 cts.Cancel();
                 throw new OperationCanceledException(cts.Token);

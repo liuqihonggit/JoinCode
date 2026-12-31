@@ -2,7 +2,7 @@ namespace JoinCode.Abstractions.Hooks;
 
 public sealed record PermissionUpdate {
     /// <summary>获取工具名称。</summary>
-    public required string ToolName { get; init; }
+    public required ToolName ToolName { get; init; }
     /// <summary>获取动作名称。</summary>
     public required string Action { get; init; }
     /// <summary>获取目标名称。</summary>
@@ -28,7 +28,7 @@ public sealed record HookInput {
     public string? Matcher { get; init; }
 
     /// <summary>获取工具名称。</summary>
-    public string? ToolName { get; init; }
+    public ToolName? ToolName { get; init; }
 
     /// <summary>获取工具使用标识。</summary>
     public ToolUseId? ToolUseId { get; init; }

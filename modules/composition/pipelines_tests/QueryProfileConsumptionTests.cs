@@ -61,7 +61,7 @@ public sealed class QueryProfileConsumptionTests {
             }
         });
         var tools = new Mock<IToolRegistry>();
-        tools.Setup(t => t.ExecuteToolAsync(toolName, It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(),
+        tools.Setup(t => t.ExecuteToolAsync(ToolName.Parse(toolName), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(),
                 It.IsAny<CancellationToken>(), null))
             .ReturnsAsync(new ToolResult { Content = [] });
         await using var provider = CreateProvider(model, CreateBaseProfile(RateLimit(1)),
@@ -72,7 +72,7 @@ public sealed class QueryProfileConsumptionTests {
         chunks.Should().ContainSingle(chunk => chunk.Type == AgentStreamChunkType.ToolCallEnd && chunk.ToolName == toolName);
         chunks.Should().ContainSingle(chunk => chunk.Type == AgentStreamChunkType.Error && chunk.StopReason == "error_max_turns");
         model.Calls.Should().Be(1);
-        tools.Verify(t => t.ExecuteToolAsync(toolName, It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(),
+        tools.Verify(t => t.ExecuteToolAsync(ToolName.Parse(toolName), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(),
             It.IsAny<CancellationToken>(), null), Times.Once);
     }
 

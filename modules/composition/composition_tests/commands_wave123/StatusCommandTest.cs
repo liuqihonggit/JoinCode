@@ -201,9 +201,9 @@ public sealed class StatusCommandTest {
     public async Task Execute_WithToolRegistry_ShowsMcpToolCount() {
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.GetAllToolsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, IToolHandler>(StringComparer.Ordinal) {
-                ["a"] = Mock.Of<IToolHandler>(),
-                ["b"] = Mock.Of<IToolHandler>(),
+            .ReturnsAsync(new Dictionary<ToolName, IToolHandler> {
+                [ToolName.Parse("a")] = Mock.Of<IToolHandler>(),
+                [ToolName.Parse("b")] = Mock.Of<IToolHandler>(),
             });
         var (cmd, context) = Arrange(toolRegistry: registry.Object);
 
@@ -217,7 +217,7 @@ public sealed class StatusCommandTest {
     public async Task Execute_WithEmptyToolRegistry_ShowsZeroInsteadOfRegistered() {
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.GetAllToolsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, IToolHandler>(StringComparer.Ordinal));
+            .ReturnsAsync(new Dictionary<ToolName, IToolHandler>());
         var (cmd, context) = Arrange(toolRegistry: registry.Object);
 
         var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));

@@ -25,9 +25,9 @@ public sealed class JccMcpServerGatewayTests {
     [Fact]
     public async Task HandleCallTool_RoutesThroughGateway_NotRegistry() {
         var registry = new Mock<IMcpToolRegistry>();
-        registry.Setup(r => r.ContainsToolAsync("sample_tool", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        registry.Setup(r => r.ContainsToolAsync(ToolName.Parse("sample_tool"), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var gateway = new Mock<IToolExecutionGateway>();
-        gateway.Setup(g => g.ExecuteAsync("sample_tool", It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), null))
+        gateway.Setup(g => g.ExecuteAsync(ToolName.Parse("sample_tool"), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), null))
             .ReturnsAsync(CreateResult("gateway executed"));
         var server = new JccMcpServer(registry.Object, gateway.Object, "test");
         var port = GetFreePort();
@@ -43,10 +43,10 @@ public sealed class JccMcpServerGatewayTests {
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             // 执行必须走权限网关
-            gateway.Verify(g => g.ExecuteAsync("sample_tool", It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), null), Times.Once,
+            gateway.Verify(g => g.ExecuteAsync(ToolName.Parse("sample_tool"), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), null), Times.Once,
                 "tools/call 必须统一走 IToolExecutionGateway 权限管道（ADR 0138）");
             // 直连注册表执行必须为 0 次（回归守卫）
-            registry.Verify(r => r.ExecuteToolAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), null), Times.Never,
+            registry.Verify(r => r.ExecuteToolAsync(It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), null), Times.Never,
                 "禁止直连 IMcpToolRegistry.ExecuteToolAsync 绕过权限层");
         } finally {
             cts.Cancel();
@@ -57,9 +57,9 @@ public sealed class JccMcpServerGatewayTests {
     [Fact]
     public async Task HandleCallTool_GatewayResult_ConvertedToCallTool_Content() {
         var registry = new Mock<IMcpToolRegistry>();
-        registry.Setup(r => r.ContainsToolAsync("sample_tool", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        registry.Setup(r => r.ContainsToolAsync(ToolName.Parse("sample_tool"), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var gateway = new Mock<IToolExecutionGateway>();
-        gateway.Setup(g => g.ExecuteAsync("sample_tool", It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), null))
+        gateway.Setup(g => g.ExecuteAsync(ToolName.Parse("sample_tool"), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), null))
             .ReturnsAsync(CreateResult("vault activated"));
         var server = new JccMcpServer(registry.Object, gateway.Object, "test");
         var port = GetFreePort();
@@ -84,9 +84,9 @@ public sealed class JccMcpServerGatewayTests {
     [Fact]
     public async Task HandleCallTool_GatewayError_IsErrorTrue() {
         var registry = new Mock<IMcpToolRegistry>();
-        registry.Setup(r => r.ContainsToolAsync("sample_tool", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        registry.Setup(r => r.ContainsToolAsync(ToolName.Parse("sample_tool"), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var gateway = new Mock<IToolExecutionGateway>();
-        gateway.Setup(g => g.ExecuteAsync("sample_tool", It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), null))
+        gateway.Setup(g => g.ExecuteAsync(ToolName.Parse("sample_tool"), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), null))
             .ReturnsAsync(CreateResult("路径越界: C:\\evil.txt 不在信任工作目录内", isError: true));
         var server = new JccMcpServer(registry.Object, gateway.Object, "test");
         var port = GetFreePort();
@@ -111,7 +111,7 @@ public sealed class JccMcpServerGatewayTests {
     [Fact]
     public async Task HandleCallTool_UnknownTool_ShortCircuits_GatewayNotCalled() {
         var registry = new Mock<IMcpToolRegistry>();
-        registry.Setup(r => r.ContainsToolAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        registry.Setup(r => r.ContainsToolAsync(It.IsAny<ToolName>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
         var gateway = new Mock<IToolExecutionGateway>();
         var server = new JccMcpServer(registry.Object, gateway.Object, "test");
         var port = GetFreePort();
@@ -126,7 +126,7 @@ public sealed class JccMcpServerGatewayTests {
             using var response = await client.SendAsync(request);
             var json = await response.Content.ReadAsStringAsync();
 
-            gateway.Verify(g => g.ExecuteAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), null), Times.Never);
+            gateway.Verify(g => g.ExecuteAsync(It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), null), Times.Never);
             json.Should().Contain("Tool not found");
         } finally {
             cts.Cancel();

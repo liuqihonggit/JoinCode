@@ -41,4 +41,25 @@ public sealed class ToolRegistryAdapterLifetimeGuardTests
 
         registry.Verify(r => r.RegisterToolAsync(handler.Object, It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    /// <summary>按新 IToolRegistry 签名（ToolName 名）转发注册 — 名以 ToolName 传入底层注册表。</summary>
+    [Fact]
+    public async Task AdapterRegisterByName_ForwardsToolNameToUnderlyingRegistry() {
+        IToolHandler? captured = null;
+        var registry = new Mock<IToolRegistry>();
+        registry.Setup(r => r.RegisterToolAsync(It.IsAny<IToolHandler>(), It.IsAny<CancellationToken>()))
+            .Callback<IToolHandler, CancellationToken>((h, _) => captured = h)
+            .Returns(Task.CompletedTask);
+        var remoteManager = new RemoteClientManager(registry.Object, Mock.Of<ILogger<RemoteClientManager>>());
+        await using var adapter = new ToolRegistryAdapter(registry.Object, remoteManager);
+
+        await adapter.RegisterToolAsync(
+            ToolName.Parse("test_tool"), "desc", new ToolSchema(),
+            (_, _, _, _) => Task.FromResult(ToolResultBuilder.Success().WithText("ok").Build()));
+
+        var registered = captured ?? throw new InvalidOperationException("未捕获底层注册的处理器");
+        registered.Name.Should().Be("test_tool");
+        registered.Description.Should().Be("desc");
+        registry.Verify(r => r.RegisterToolAsync(It.IsAny<IToolHandler>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

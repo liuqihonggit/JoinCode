@@ -1,7 +1,7 @@
 namespace JoinCode.Gh;
 
 internal static class GhDispatcher {
-    private static readonly FrozenDictionary<string, MethodInfo> s_toolMap = BuildToolMap();
+    private static readonly FrozenDictionary<ToolName, MethodInfo> s_toolMap = BuildToolMap();
     private static readonly GitHubToolHandlers s_handler = GhHost.BuildHandler();
 
     private static readonly (string Name, Type Type)[] s_commonOptionsProps = [
@@ -14,21 +14,21 @@ internal static class GhDispatcher {
         ("StartLine", typeof(int?)),
     ];
 
-    private static FrozenDictionary<string, MethodInfo> BuildToolMap() {
-        var map = new Dictionary<string, MethodInfo>(StringComparer.Ordinal);
+    private static FrozenDictionary<ToolName, MethodInfo> BuildToolMap() {
+        var map = new Dictionary<ToolName, MethodInfo>();
         foreach (var method in typeof(GitHubToolHandlers).GetMethods(BindingFlags.Public | BindingFlags.Instance)) {
             var attr = method.GetCustomAttribute<McpToolAttribute>();
             if (attr is null) continue;
             var name = attr.Name;
-            if (!string.IsNullOrEmpty(name)) map[name] = method;
+            if (!string.IsNullOrEmpty(name)) map[ToolName.Parse(name)] = method;
         }
-        return map.ToFrozenDictionary(StringComparer.Ordinal);
+        return map.ToFrozenDictionary();
     }
 
-    internal static IReadOnlyList<string> GetToolNames() => s_toolMap.Keys.OrderBy(n => n).ToList();
-    internal static bool ContainsTool(string toolName) => s_toolMap.ContainsKey(toolName);
+    internal static IReadOnlyList<ToolName> GetToolNames() => s_toolMap.Keys.OrderBy(n => n.Value, StringComparer.Ordinal).ToList();
+    internal static bool ContainsTool(ToolName toolName) => s_toolMap.ContainsKey(toolName);
 
-    internal static List<GhParam> GetParams(string toolName) {
+    internal static List<GhParam> GetParams(ToolName toolName) {
         if (!s_toolMap.TryGetValue(toolName, out var method)) return [];
         var result = new List<GhParam>();
         foreach (var p in method.GetParameters()) {
@@ -57,7 +57,7 @@ internal static class GhDispatcher {
         result.Add(new GhParam(name, isRequired, isBoolean, typeHint));
     }
 
-    internal static async Task<ToolResult?> InvokeAsync(string toolName, Dictionary<string, string> args, CancellationToken ct, ToolProgressCallback? onProgress = null) {
+    internal static async Task<ToolResult?> InvokeAsync(ToolName toolName, Dictionary<string, string> args, CancellationToken ct, ToolProgressCallback? onProgress = null) {
         if (!s_toolMap.TryGetValue(toolName, out var method)) return null;
         var parameters = method.GetParameters();
         var argValues = new object?[parameters.Length];

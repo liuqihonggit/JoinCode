@@ -22,7 +22,7 @@ public static class HookInputFactory {
         return new HookInput {
             Event = hookEvent,
             Matcher = toolName,
-            ToolName = toolName,
+            ToolName = ToolName.TryParse(toolName, out var parsedToolName) ? parsedToolName : null,
             ToolUseId = toolUseId,
             SessionId = sessionId,
             Payload = new Dictionary<string, JsonElement> {
@@ -83,7 +83,7 @@ public static class HookInputFactory {
         return new HookInput {
             Event = HookEvent.PermissionRequest,
             Matcher = toolName,
-            ToolName = toolName,
+            ToolName = ToolName.TryParse(toolName, out var parsedToolName) ? parsedToolName : null,
             ToolUseId = toolUseId,
             SessionId = sessionId,
             Payload = new Dictionary<string, JsonElement> {

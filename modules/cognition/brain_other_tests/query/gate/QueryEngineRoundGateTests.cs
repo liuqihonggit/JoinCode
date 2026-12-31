@@ -63,7 +63,7 @@ public sealed class QueryEngineRoundGateTests {
 
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(new ToolResult {
                 Content = [new ToolContent { Type = ToolContentType.Text, Text = "闸门已记录" }]
             });
@@ -105,7 +105,7 @@ public sealed class QueryEngineRoundGateTests {
         history.Should().Contain(m => m.Role == MessageRole.User && m.Content != null && m.Content.Contains("收尾被拦截"),
             "首次收尾应被拦截并回灌阻断消息");
         registry.Verify(r => r.ExecuteToolAsync(
-            "round_gate", It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Exactly(2));
+            ToolName.Parse("round_gate"), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Exactly(2));
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public sealed class QueryEngineRoundGateTests {
         chunks.Should().Contain(c => c.Type == AgentStreamChunkType.Complete);
         history.Should().NotContain(m => m.Content != null && m.Content.Contains("收尾被拦截"));
         registry.Verify(r => r.ExecuteToolAsync(
-            It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never);
+            It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never);
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public sealed class QueryEngineRoundGateTests {
         using var env = EnvVarScope.Set(JccEnvVar.RoundGateMaxReject.ToValue(), "2");
         var (engine, queryService, registry) = CreateEngine();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(new ToolResult {
                 IsError = true,
                 Content = [new ToolContent { Type = ToolContentType.Text, Text = "round_gate 参数错误: verdict=未提供" }]
@@ -218,6 +218,6 @@ public sealed class QueryEngineRoundGateTests {
         chunks.Should().Contain(c => c.Type == AgentStreamChunkType.Complete);
         history.Should().NotContain(m => m.Content != null && m.Content.Contains("收尾被拦截"));
         registry.Verify(r => r.ExecuteToolAsync(
-            It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never);
+            It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never);
     }
 }

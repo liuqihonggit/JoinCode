@@ -82,20 +82,20 @@ public sealed class McpClientToolHandlersToolSyncTests {
         public Task ClearRemoteClientsAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task RegisterToolAsync(IToolHandler handler, CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task RegisterToolAsync(string name, string description, ToolSchema inputSchema, ToolHandler handler, CancellationToken cancellationToken = default, ToolKind kind = ToolKind.System, string? groupName = null, ToolTimeoutPolicy? timeoutPolicy = null, string? category = null) => Task.CompletedTask;
+        public Task RegisterToolAsync(ToolName name, string description, ToolSchema inputSchema, ToolHandler handler, CancellationToken cancellationToken = default, ToolKind kind = ToolKind.System, string? groupName = null, ToolTimeoutPolicy? timeoutPolicy = null, string? category = null) => Task.CompletedTask;
         public Task RegisterToolsBatchAsync(IReadOnlyList<IToolHandler> handlers, CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task<bool> UnregisterToolAsync(string toolName, CancellationToken cancellationToken = default) => Task.FromResult(true);
-        public Task<IToolHandler?> GetToolAsync(string toolName, CancellationToken cancellationToken = default) => Task.FromResult<IToolHandler?>(null);
-        public Task<IReadOnlyDictionary<string, IToolHandler>> GetAllToolsAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<string, IToolHandler>>(new Dictionary<string, IToolHandler>());
-        public Task<ToolResult> ExecuteToolAsync(string toolName, Dictionary<string, JsonElement> arguments, CancellationToken cancellationToken = default, ToolProgressCallback? onProgress = null) => Task.FromResult(ToolResultBuilder.Success().WithText("ok").Build());
-        public Task<ToolInfo?> GetToolInfoAsync(string toolName, CancellationToken cancellationToken = default) => Task.FromResult<ToolInfo?>(null);
+        public Task<bool> UnregisterToolAsync(ToolName toolName, CancellationToken cancellationToken = default) => Task.FromResult(true);
+        public Task<IToolHandler?> GetToolAsync(ToolName toolName, CancellationToken cancellationToken = default) => Task.FromResult<IToolHandler?>(null);
+        public Task<IReadOnlyDictionary<ToolName, IToolHandler>> GetAllToolsAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<ToolName, IToolHandler>>(new Dictionary<ToolName, IToolHandler>());
+        public Task<ToolResult> ExecuteToolAsync(ToolName toolName, Dictionary<string, JsonElement> arguments, CancellationToken cancellationToken = default, ToolProgressCallback? onProgress = null) => Task.FromResult(ToolResultBuilder.Success().WithText("ok").Build());
+        public Task<ToolInfo?> GetToolInfoAsync(ToolName toolName, CancellationToken cancellationToken = default) => Task.FromResult<ToolInfo?>(null);
         public Task<IReadOnlyList<ToolInfo>> GetAllToolInfosAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<ToolInfo>>([]);
-        public Task<bool> ContainsToolAsync(string toolName, CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task<bool> ContainsToolAsync(ToolName toolName, CancellationToken cancellationToken = default) => Task.FromResult(false);
         public Task<int> GetCountAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
         public Task ClearAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task<FrozenSet<string>> GetGroupNamesAsync(CancellationToken cancellationToken = default) => Task.FromResult(FrozenSet.Create<string>());
-        public Task<IReadOnlyDictionary<string, IToolHandler>> GetToolsByKindAsync(ToolKind kind, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<string, IToolHandler>>(new Dictionary<string, IToolHandler>());
-        public Task<IReadOnlyDictionary<string, IToolHandler>> GetToolsByGroupAsync(string groupName, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<string, IToolHandler>>(new Dictionary<string, IToolHandler>());
+        public Task<IReadOnlyDictionary<ToolName, IToolHandler>> GetToolsByKindAsync(ToolKind kind, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<ToolName, IToolHandler>>(new Dictionary<ToolName, IToolHandler>());
+        public Task<IReadOnlyDictionary<ToolName, IToolHandler>> GetToolsByGroupAsync(string groupName, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<ToolName, IToolHandler>>(new Dictionary<ToolName, IToolHandler>());
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

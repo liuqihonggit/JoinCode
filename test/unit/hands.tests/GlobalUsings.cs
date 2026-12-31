@@ -12,6 +12,7 @@ global using JoinCode.Abstractions.Scenarios;
 global using JoinCode.Abstractions.State;
 global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Hands.Desktop;
 global using JoinCode.Hands.Desktop.Native;
 global using JoinCode.Vision.Quadtree;

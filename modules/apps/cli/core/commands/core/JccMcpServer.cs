@@ -37,7 +37,7 @@ public sealed class JccMcpServer : McpServer {
         var list = new List<JoinCode.Abstractions.Mcp.Protocol.ToolDefinition>(tools.Count);
         foreach (var kv in tools) {
             var handler = kv.Value;
-            if (modelAllowed is not null && !modelAllowed.Contains(handler.Name) && !modelAllowed.Contains(kv.Key))
+            if (modelAllowed is not null && !modelAllowed.Contains(handler.Name) && !modelAllowed.Contains(kv.Key.Value))
                 continue;
             list.Add(new JoinCode.Abstractions.Mcp.Protocol.ToolDefinition {
                 Name = handler.Name,
@@ -69,7 +69,9 @@ public sealed class JccMcpServer : McpServer {
                 IsError = true
             };
 
-        if (!await _registry.ContainsToolAsync(callParams.Name, cancellationToken).ConfigureAwait(false))
+        // MCP 请求来自外部 JSON：工具名是未知字符串，非法名按「工具不存在」响应处理，保留原始名称文本，不抛异常。
+        if (!ToolName.TryParse(callParams.Name, out var parsedToolName)
+            || !await _registry.ContainsToolAsync(parsedToolName, cancellationToken).ConfigureAwait(false))
             return new CallToolResult {
                 Content = [new McpToolContent { Text = $"Tool not found: {callParams.Name}" }],
                 IsError = true
@@ -77,7 +79,7 @@ public sealed class JccMcpServer : McpServer {
 
         var arguments = ParseArguments(callParams.Arguments);
         // 执行统一走权限管道（PermissionAwareToolExecutor → 13 层中间件），禁止直连注册表绕过权限层
-        var result = await _gateway.ExecuteAsync(callParams.Name, arguments, cancellationToken).ConfigureAwait(false);
+        var result = await _gateway.ExecuteAsync(parsedToolName, arguments, cancellationToken).ConfigureAwait(false);
 
         var contents = new List<McpToolContent>(result.Content.Count);
         foreach (var c in result.Content) {

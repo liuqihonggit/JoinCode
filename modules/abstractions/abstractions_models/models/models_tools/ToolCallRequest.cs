@@ -6,7 +6,7 @@ namespace JoinCode.Abstractions.Tools;
 public class ToolCallRequest {
     /// <summary>获取或设置工具名称。</summary>
     [JsonPropertyName("toolName")]
-    public string ToolName { get; set; } = string.Empty;
+    public ToolName ToolName { get; set; } = ToolName.Empty;
 
     /// <summary>获取或设置调用参数。</summary>
     [JsonPropertyName("arguments")]

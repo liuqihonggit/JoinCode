@@ -63,8 +63,8 @@ public partial class MonitorToolHandlers {
             var allTools = await _toolRegistry.GetAllToolsAsync(cancellationToken).ConfigureAwait(false);
             response.AppendLine(L.T(StringKey.MonitorRegisteredTools, allTools.Count));
             response.AppendLine();
-            foreach (var tool in allTools.OrderBy(t => t.Key)) {
-                response.AppendLine($"  {tool.Key}: {tool.Value.Description}");
+            foreach (var tool in allTools.OrderBy(t => t.Key.Value)) {
+                response.AppendLine($"  {tool.Key.Value}: {tool.Value.Description}");
             }
             break;
 

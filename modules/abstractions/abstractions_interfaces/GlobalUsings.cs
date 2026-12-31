@@ -66,6 +66,7 @@ global using JoinCode.Abstractions.UI;
 global using JoinCode.Abstractions.Utils;
 global using JoinCode.Abstractions.Utils.Diagnostics;
 global using JoinCode.Abstractions.Utils.Text;
+global using JoinCode.Abstractions.Values;
 global using Microsoft.Extensions.DependencyInjection;
 global using System.Collections.Concurrent;
 global using System.Collections.Frozen;

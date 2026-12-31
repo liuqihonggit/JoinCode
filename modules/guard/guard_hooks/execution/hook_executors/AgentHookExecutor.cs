@@ -91,7 +91,7 @@ public sealed partial class AgentHookExecutor : HookExecutorBase<AgentHook> {
             You are a specialized validation agent. Your task is to validate a tool call.
 
             Event Type: {{input.Event}}
-            Tool Name: {{input.ToolName ?? "N/A"}}
+            Tool Name: {{input.ToolName?.Value ?? "N/A"}}
             Tool Use ID: {{input.ToolUseId?.Value ?? "N/A"}}
 
             Input Parameters:
@@ -168,7 +168,7 @@ public sealed partial class AgentHookExecutor : HookExecutorBase<AgentHook> {
         return decision switch {
             PermissionBehavior.Block when confidence > 0.7 => HookResult.Blocking(
                 error: reason ?? "Blocked by validation agent",
-                command: input.ToolName ?? "unknown",
+                command: input.ToolName?.Value ?? "unknown",
                 message: $"[Confidence: {confidence:F0%}] {reason}"),
 
             PermissionBehavior.Block => HookResult.NonBlockingError(

@@ -46,7 +46,11 @@ public sealed partial class PermissionCheckMiddleware : ServiceEntity, IToolExec
             return;
         }
 
-        var invokeContext = new ToolInvokeContext(context.ToolName, context.Arguments);
+        // 处理器已在执行器入口校验存在，工具名应合法；外部非法名走宽松解析落空，保持原不抛意外异常的行为。
+        var invokeToolName = ToolName.TryParse(context.ToolName, out var parsedToolName)
+            ? parsedToolName
+            : ToolName.Parse(context.ToolName);
+        var invokeContext = new ToolInvokeContext(invokeToolName, context.Arguments);
         _logger.LogDebug(L.T(StringKey.PermissionCheckStartLog, context.ToolName, invokeContext.RequestId));
 
         var outcome = await _permissionInterceptor.CheckPermissionAsync(invokeContext, ct).ConfigureAwait(false);

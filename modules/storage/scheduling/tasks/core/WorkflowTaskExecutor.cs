@@ -344,8 +344,13 @@ public sealed partial class WorkflowTaskExecutor : ServiceEntity, IWorkflowTaskE
             throw new InvalidOperationException($"Step {step.StepId}: ToolName is required for ToolCall step type");
         }
 
+        // 工具名来自工作流步骤配置：配置值按可信但可能非法处理；非法名走现有失败路径（封装为 Failed 步骤），不把未处理异常抛到执行器外。
+        if (!ToolName.TryParse(step.ToolName, out var toolName)) {
+            throw new InvalidOperationException($"Step {step.StepId}: invalid ToolName: {step.ToolName}");
+        }
+
         var args = step.Parameters ?? new Dictionary<string, JsonElement>();
-        var result = await _toolExecutionGateway.ExecuteAsync(step.ToolName, args, ct).ConfigureAwait(false);
+        var result = await _toolExecutionGateway.ExecuteAsync(toolName, args, ct).ConfigureAwait(false);
         return string.Join("\n", result.Content.Select(c => c.Text ?? string.Empty));
     }
 

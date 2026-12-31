@@ -42,7 +42,7 @@ public sealed partial class PermissionCheckingInterceptor : ServiceEntity, IPerm
             context.ToolName, context.RequestId);
 
         try {
-            if (_toolPermissionFilter != null && _toolPermissionFilter.IsToolDenied(context.ToolName)) {
+            if (_toolPermissionFilter != null && _toolPermissionFilter.IsToolDenied(context.ToolName.Value)) {
                 _logger?.LogWarning("工具被拒绝规则过滤: Tool={ToolName}", context.ToolName);
                 return PermissionInterceptResult.Denied($"工具 '{context.ToolName}' 被拒绝规则过滤");
             }

@@ -42,6 +42,7 @@ global using JoinCode.Abstractions.Pipeline;
 global using JoinCode.Abstractions.Security;
 global using JoinCode.Abstractions.Security.Auditing;
 global using JoinCode.Abstractions.Security.Permission;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Abstractions.Security.Sandbox;
 global using JoinCode.Abstractions.Security.Scanning;
 global using JoinCode.Abstractions.Security.Shell;

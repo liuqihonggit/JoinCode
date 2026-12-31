@@ -60,7 +60,15 @@ public sealed class McpCliCommand {
 
         return await WithHostAsync(async services => {
             var registry = services.GetRequiredService<IMcpToolRegistry>();
-            if (!await registry.ContainsToolAsync(toolName, ct).ConfigureAwait(false)) {
+            // CLI 入参是未知字符串：非法名按「工具不存在」路径处理，不把 ArgumentException 抛到命令层。
+            if (!ToolName.TryParse(toolName, out var parsedName)) {
+                var suggestions = await SuggestMissingToolNamesAsync(registry, toolName, ct).ConfigureAwait(false);
+                var msg = suggestions.Count > 0
+                    ? $"未找到工具: {toolName}。是否想用: {string.Join(", ", suggestions)}?（用 jcc mcp_schema <工具名> 查看参数）"
+                    : $"未找到工具: {toolName}（用 jcc mcp_list 查看已注册工具）";
+                return OutputError(msg, json);
+            }
+            if (!await registry.ContainsToolAsync(parsedName, ct).ConfigureAwait(false)) {
                 var suggestions = await SuggestMissingToolNamesAsync(registry, toolName, ct).ConfigureAwait(false);
                 var msg = suggestions.Count > 0
                     ? $"未找到工具: {toolName}。是否想用: {string.Join(", ", suggestions)}?（用 jcc mcp_schema <工具名> 查看参数）"
@@ -71,7 +79,7 @@ public sealed class McpCliCommand {
                 registry, toolName, argDict, ct, missingHint, lookupCommand).ConfigureAwait(false);
             if (schemaError is not null) return OutputError(schemaError, json);
             EnsureShellCapabilityInitialized(services, toolName);
-            var result = await registry.ExecuteToolAsync(toolName, effectiveArgs, ct).ConfigureAwait(false);
+            var result = await registry.ExecuteToolAsync(parsedName, effectiveArgs, ct).ConfigureAwait(false);
             return OutputResult(result, json);
         }, vendor, model, ct,
             skipToolFilter: RequiresWholeRegistry(toolName),
@@ -87,12 +95,12 @@ public sealed class McpCliCommand {
         IMcpToolRegistry registry, string toolName, CancellationToken ct) {
         var available = await registry.GetAllToolsAsync(ct).ConfigureAwait(false);
         if (available.Count > 0)
-            return LlmJsonHelper.SuggestToolNames(toolName, available.Keys);
+            return LlmJsonHelper.SuggestToolNames(toolName, available.Keys.Select(k => k.Value));
 
         await using var fullHost = await BuildHostAsync(ct: ct, skipToolFilter: true).ConfigureAwait(false);
         var fullRegistry = fullHost.Services.GetRequiredService<IMcpToolRegistry>();
         var allTools = await fullRegistry.GetAllToolsAsync(ct).ConfigureAwait(false);
-        return LlmJsonHelper.SuggestToolNames(toolName, allTools.Keys);
+        return LlmJsonHelper.SuggestToolNames(toolName, allTools.Keys.Select(k => k.Value));
     }
 
     /// <summary>
@@ -102,7 +110,8 @@ public sealed class McpCliCommand {
     private static async Task<(string? Error, Dictionary<string, JsonElement> EffectiveArguments)> ValidateArgumentsAsync(
         IMcpToolRegistry registry, string toolName, Dictionary<string, JsonElement> argDict, CancellationToken ct,
         string? missingHint = null, string? lookupCommand = null) {
-        var info = await registry.GetToolInfoAsync(toolName, ct).ConfigureAwait(false);
+        if (!ToolName.TryParse(toolName, out var parsedName)) return (null, argDict);
+        var info = await registry.GetToolInfoAsync(parsedName, ct).ConfigureAwait(false);
         if (info?.InputSchema is null) return (null, argDict);
 
         // 参数别名（如 path → file_path）在校验阶段修复后，执行也必须使用同一份结果；
@@ -320,13 +329,16 @@ public sealed class McpCliCommand {
     internal static Task<int> ExecuteSchemaAsync(string toolName, bool json, CancellationToken ct = default)
         => WithHostAsync(async services => {
             var registry = services.GetRequiredService<IMcpToolRegistry>();
-            var info = await registry.GetToolInfoAsync(toolName, ct).ConfigureAwait(false);
+            if (!ToolName.TryParse(toolName, out var parsedName)) parsedName = default;
+            var info = parsedName.IsEmpty
+                ? null
+                : await registry.GetToolInfoAsync(parsedName, ct).ConfigureAwait(false);
 
             if (info is null) {
                 if (toolName.StartsWith("gh_", StringComparison.OrdinalIgnoreCase))
                     return OutputError(BuildGhSchemaRedirect(toolName), json);
                 var allTools = await registry.GetAllToolsAsync(ct).ConfigureAwait(false);
-                var suggestions = LlmJsonHelper.SuggestToolNames(toolName, allTools.Keys);
+                var suggestions = LlmJsonHelper.SuggestToolNames(toolName, allTools.Keys.Select(k => k.Value));
                 var msg = suggestions.Count > 0
                     ? $"未找到工具: {toolName}。是否想用: {string.Join(", ", suggestions)}?（用 jcc mcp_schema <工具名> 查看参数）"
                     : $"未找到工具: {toolName}（用 jcc mcp_list 查看已注册工具）";
@@ -513,8 +525,9 @@ public sealed class McpCliCommand {
     /// <param name="ct">取消令牌。</param>
     private static async Task<bool> IsToolAlreadyRegisteredAsync(IServiceProvider services, string? toolName, CancellationToken ct) {
         if (string.IsNullOrEmpty(toolName)) return false;
+        if (!ToolName.TryParse(toolName, out var parsedName)) return false;
         try {
-            return await services.GetRequiredService<IMcpToolRegistry>().ContainsToolAsync(toolName, ct).ConfigureAwait(false);
+            return await services.GetRequiredService<IMcpToolRegistry>().ContainsToolAsync(parsedName, ct).ConfigureAwait(false);
         } catch (Exception ex) {
             // 注册表初始化失败不该把「等插件」这条更保险的路也堵死 —— 退化到等待后由 action 自己报错
             System.Diagnostics.Debug.WriteLine($"[McpCliCommand] 预查工具 {toolName} 失败: {ex.GetType().Name}: {ex.Message}");

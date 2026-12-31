@@ -104,7 +104,7 @@ public sealed partial class BashCommandHookExecutor : HookExecutorBase<BashComma
         var envVars = new Dictionary<string, string> {
             ["CLAUDE_PROJECT_DIR"] = Environment.CurrentDirectory,
             ["CLAUDE_HOOK_EVENT"] = input.Event.ToEventName(),
-            ["CLAUDE_HOOK_TOOL_NAME"] = input.ToolName ?? "",
+            ["CLAUDE_HOOK_TOOL_NAME"] = input.ToolName?.Value ?? "",
             ["CLAUDE_HOOK_TOOL_USE_ID"] = input.ToolUseId?.Value ?? "",
             ["CLAUDE_HOOK_SESSION_ID"] = input.SessionId?.Value ?? ""
         };

@@ -61,7 +61,7 @@ public class McpInitModuleTests
 
         toolRegistry.Verify(
             r => r.RegisterToolAsync(
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ToolSchema>(),
+                It.IsAny<ToolName>(), It.IsAny<string>(), It.IsAny<ToolSchema>(),
                 It.IsAny<ToolHandler>(), It.IsAny<CancellationToken>(),
                 It.IsAny<ToolKind>(), It.IsAny<string?>(), It.IsAny<ToolTimeoutPolicy?>(), It.IsAny<string?>()),
             Times.Never,
@@ -93,7 +93,7 @@ public class McpInitModuleTests
         Assert.Contains("json-schema", ex.Message, StringComparison.Ordinal);
         toolRegistry.Verify(
             r => r.RegisterToolAsync(
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ToolSchema>(),
+                It.IsAny<ToolName>(), It.IsAny<string>(), It.IsAny<ToolSchema>(),
                 It.IsAny<ToolHandler>(), It.IsAny<CancellationToken>(),
                 It.IsAny<ToolKind>(), It.IsAny<string?>(), It.IsAny<ToolTimeoutPolicy?>(), It.IsAny<string?>()),
             Times.Never,
@@ -109,7 +109,7 @@ public class McpInitModuleTests
             .Returns(new SchemaValidationResult { IsValid = true });
         var toolRegistry = new Mock<IToolRegistry>();
         toolRegistry.Setup(r => r.RegisterToolAsync(
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ToolSchema>(),
+                It.IsAny<ToolName>(), It.IsAny<string>(), It.IsAny<ToolSchema>(),
                 It.IsAny<ToolHandler>(), It.IsAny<CancellationToken>(),
                 It.IsAny<ToolKind>(), It.IsAny<string?>(), It.IsAny<ToolTimeoutPolicy?>(), It.IsAny<string?>()))
             .Returns(Task.CompletedTask)
@@ -137,7 +137,7 @@ public class McpInitModuleTests
             .Returns(new SchemaValidationResult { IsValid = true });
         var toolRegistry = new Mock<IToolRegistry>();
         toolRegistry.Setup(r => r.RegisterToolAsync(
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ToolSchema>(),
+                It.IsAny<ToolName>(), It.IsAny<string>(), It.IsAny<ToolSchema>(),
                 It.IsAny<ToolHandler>(), It.IsAny<CancellationToken>(),
                 It.IsAny<ToolKind>(), It.IsAny<string?>(), It.IsAny<ToolTimeoutPolicy?>(), It.IsAny<string?>()))
             .ThrowsAsync(new InvalidOperationException("注册表已锁定"));

@@ -228,10 +228,10 @@ public sealed partial class OnErrorToolInjectionMiddleware : ServiceEntity, IToo
         return Encoding.UTF8.GetString(bufferWriter.WrittenSpan);
     }
 
-    internal static Dictionary<string, IToolHandler> FindRelevantOnErrorTools(
+    internal static Dictionary<ToolName, IToolHandler> FindRelevantOnErrorTools(
         string failedToolName,
-        IReadOnlyDictionary<string, IToolHandler> onErrorTools) {
-        var result = new Dictionary<string, IToolHandler>(StringComparer.OrdinalIgnoreCase);
+        IReadOnlyDictionary<ToolName, IToolHandler> onErrorTools) {
+        var result = new Dictionary<ToolName, IToolHandler>();
 
         foreach (var tool in onErrorTools) {
             if (tool.Value.GroupName is not null &&

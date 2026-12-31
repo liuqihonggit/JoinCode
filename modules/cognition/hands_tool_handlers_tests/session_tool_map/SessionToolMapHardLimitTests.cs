@@ -90,7 +90,7 @@ public sealed class SessionToolMapHardLimitTests {
 
         map.TryExtend(null, 4321, TimeSpan.FromMinutes(10)).Should().BeTrue();
 
-        var info = map.Get("bash:dotnet build") ?? throw new InvalidOperationException("条目应仍在 map 中");
+        var info = map.Get("bash:dotnet_build") ?? throw new InvalidOperationException("条目应仍在 map 中");
         map.EffectiveHardLimit(info).Should().Be(TimeSpan.FromMinutes(40), "续期后活跃上限必须后移");
         map.CheckHardLimits().ToWarn.Should().BeEmpty("续期过的任务不该再被硬上限牵扯");
     }
@@ -205,7 +205,7 @@ public sealed class SessionToolMapHardLimitTests {
 
     /// <summary>构造一个已越过硬上限、且已发出到期事件的条目</summary>
     private static ToolLifecycleInfo Entry() => new(
-        "bash:dotnet build",
+        ToolName.Parse("bash:dotnet_build"),
         ProcessId: 4321,
         StartTime: DateTime.UtcNow.AddMinutes(-31),
         TimeoutDuration: TimeSpan.FromMinutes(10),

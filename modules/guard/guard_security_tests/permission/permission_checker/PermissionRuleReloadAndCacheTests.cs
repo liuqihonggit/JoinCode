@@ -26,14 +26,14 @@ public sealed class PermissionRuleReloadAndCacheTests {
         var arguments = new Dictionary<string, JsonElement> {
             ["url"] = JsonDocument.Parse($"\"{url}\"").RootElement.Clone(),
         };
-        return new PermissionRequest(WebFetchTool, arguments);
+        return new PermissionRequest(ToolName.Parse(WebFetchTool), arguments);
     }
 
     private static PermissionRequest BashRequest(string command) {
         var arguments = new Dictionary<string, JsonElement> {
             ["command"] = JsonDocument.Parse($"\"{command}\"").RootElement.Clone(),
         };
-        return new PermissionRequest("Bash", arguments);
+        return new PermissionRequest(ToolName.Parse("Bash"), arguments);
     }
 
     /// <summary>删除 settings.json 中的 allow 规则后，热加载必须撤回，而不是继续放行。</summary>

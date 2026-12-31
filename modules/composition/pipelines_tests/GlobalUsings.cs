@@ -17,6 +17,7 @@ global using JoinCode.Abstractions.Interfaces;
 global using JoinCode.Abstractions.LLM.Chat;
 global using JoinCode.Abstractions.Pipeline;
 global using JoinCode.Abstractions.Tools;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Abstractions.Utils.Diagnostics;
 global using JoinCode.Composition.NodeRegistry;
 global using JoinCode.Pipelines;

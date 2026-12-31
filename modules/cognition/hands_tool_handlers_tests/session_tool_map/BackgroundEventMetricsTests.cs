@@ -10,12 +10,12 @@ public sealed class BackgroundEventMetricsTests {
         var clock = new Hands.ToolHandlers.Tests.ManualActiveRuntimeClock();
         var map = new Services.SystemActuator.SessionToolMap(null, clock);
         var start = DateTime.UtcNow;
-        map.Register(Info("bash:dotnet build", start));
+        map.Register(Info("bash:dotnet_build", start));
         var before = BackgroundEventMetrics.Snapshot();
 
         clock.AdvanceBy(TimeSpan.FromMinutes(6));
         map.CheckTimeouts();
-        map.Unregister("bash:dotnet build");
+        map.Unregister("bash:dotnet_build");
 
         var after = BackgroundEventMetrics.Snapshot();
         after.ExpiredPrompted.Should().Be(before.ExpiredPrompted + 1);
@@ -28,14 +28,14 @@ public sealed class BackgroundEventMetricsTests {
         var clock = new Hands.ToolHandlers.Tests.ManualActiveRuntimeClock();
         var map = new Services.SystemActuator.SessionToolMap(null, clock);
         var start = DateTime.UtcNow;
-        map.Register(Info("bash:dotnet build", start) with { BackgroundTaskId = TaskId.From("local_bash_1") });
+        map.Register(Info("bash:dotnet_build", start) with { BackgroundTaskId = TaskId.From("local_bash_1") });
         var before = BackgroundEventMetrics.Snapshot();
 
         clock.AdvanceBy(TimeSpan.FromMinutes(6));
         map.CheckTimeouts();
         map.MarkExplicitStop(TaskId.From("local_bash_1"));
         // 进程随后退出 — 条目已被摘除，不能再记一次"继续等"
-        map.Unregister("bash:dotnet build");
+        map.Unregister("bash:dotnet_build");
 
         var after = BackgroundEventMetrics.Snapshot();
         after.DecidedStop.Should().Be(before.DecidedStop + 1);
@@ -181,7 +181,7 @@ public sealed class BackgroundEventMetricsTests {
 
     /// <summary>构造一个尚未到期、kill 阈值 5 分钟的生命周期条目</summary>
     private static ToolLifecycleInfo Info(string toolName, DateTime start) => new(
-        toolName,
+        ToolName.Parse(toolName),
         ProcessId: 0,
         StartTime: start,
         TimeoutDuration: TimeSpan.FromMinutes(10),

@@ -6,7 +6,7 @@ namespace Hands.ToolHandlers.Tests;
 /// </summary>
 public sealed class SessionToolMapTests {
     private static ToolLifecycleInfo CreateInfo(string name, int pid, TimeSpan? warning = null, TimeSpan? kill = null, AgentId? agentId = null) =>
-        new(name, ProcessId: pid, StartTime: DateTime.UtcNow,
+        new(ToolName.Parse(name), ProcessId: pid, StartTime: DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: warning ?? TimeSpan.FromSeconds(30),
             KillThreshold: kill ?? TimeSpan.FromMinutes(5),
@@ -27,7 +27,7 @@ public sealed class SessionToolMapTests {
 
         var retrieved = map.Get("bash:ls");
         retrieved.Should().NotBeNull();
-        retrieved!.ToolName.Should().Be("bash:ls");
+        retrieved!.ToolName.Value.Should().Be("bash:ls");
         retrieved.ProcessId.Should().Be(12345);
         retrieved.AgentId.Should().Be(AgentId.From("agent-1"));
     }
@@ -50,7 +50,7 @@ public sealed class SessionToolMapTests {
 
         var agent1Tools = map.GetByAgent(AgentId.From("agent-1"));
         agent1Tools.Should().HaveCount(2);
-        agent1Tools.Select(t => t.ToolName).Should().Contain(["bash:ls", "bash:pwd"]);
+        agent1Tools.Select(t => t.ToolName.Value).Should().Contain(["bash:ls", "bash:pwd"]);
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void CheckTimeouts_Should_Return_Empty_When_No_Timeout() {
         var map = CreateMap(out var clock);
-        var info = new ToolLifecycleInfo("bash:ls", 0, DateTime.UtcNow,
+        var info = new ToolLifecycleInfo(ToolName.Parse("bash:ls"), 0, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5));
@@ -81,7 +81,7 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void CheckTimeouts_Should_Return_Warn_When_Past_WarningThreshold() {
         var map = CreateMap(out var clock);
-        var info = new ToolLifecycleInfo("bash:ls", 0, DateTime.UtcNow,
+        var info = new ToolLifecycleInfo(ToolName.Parse("bash:ls"), 0, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5));
@@ -97,7 +97,7 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void CheckTimeouts_Should_Return_Kill_When_Past_KillThreshold() {
         var map = CreateMap(out var clock);
-        var info = new ToolLifecycleInfo("bash:ls", 0, DateTime.UtcNow,
+        var info = new ToolLifecycleInfo(ToolName.Parse("bash:ls"), 0, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5));
@@ -114,7 +114,7 @@ public sealed class SessionToolMapTests {
     public void Wall_Clock_Jump_Of_Three_Hours_Does_Not_Produce_Expiry() {
         // 用户合盖睡 3h 后唤醒：墙钟过了 3h，但活跃时钟没有推进（ADR 0177 的核心场景）
         var map = CreateMap(out var clock);
-        var info = new ToolLifecycleInfo("bash:dotnet build", 0, DateTime.UtcNow.AddHours(-3),
+        var info = new ToolLifecycleInfo(ToolName.Parse("bash:dotnet_build"), 0, DateTime.UtcNow.AddHours(-3),
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5));
@@ -134,7 +134,7 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void ToolLifecycleInfo_ShouldWarn_Should_Be_True_After_WarningThreshold() {
         var startTime = DateTime.UtcNow;
-        var info = new ToolLifecycleInfo("bash:ls", 0, startTime,
+        var info = new ToolLifecycleInfo(ToolName.Parse("bash:ls"), 0, startTime,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5));
@@ -147,7 +147,7 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void ToolLifecycleInfo_ShouldKill_Should_Be_True_After_KillThreshold() {
         var startTime = DateTime.UtcNow;
-        var info = new ToolLifecycleInfo("bash:ls", 0, startTime,
+        var info = new ToolLifecycleInfo(ToolName.Parse("bash:ls"), 0, startTime,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5));
@@ -159,7 +159,7 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void ToolLifecycleInfo_IsTimedOut_Should_Be_True_After_TimeoutDuration() {
         var startTime = DateTime.UtcNow;
-        var info = new ToolLifecycleInfo("bash:ls", 0, startTime,
+        var info = new ToolLifecycleInfo(ToolName.Parse("bash:ls"), 0, startTime,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5));
@@ -194,13 +194,31 @@ public sealed class SessionToolMapTests {
 
     [Fact]
     public void BuildToolName_Should_Prefix_With_Bash_And_Truncate_To_50() {
-        SessionToolMap.BuildToolName(CommandLine.From("ls")).Should().Be("bash:ls");
-        SessionToolMap.BuildToolName(CommandLine.From("dotnet build")).Should().Be("bash:dotnet build");
+        SessionToolMap.BuildToolName(CommandLine.From("ls")).Value.Should().Be("bash:ls");
+        SessionToolMap.BuildToolName(CommandLine.From("dotnet build")).Value.Should().Be("bash:dotnet_build");
 
         var longCmd = CommandLine.From(new string('a', 60));
         var name = SessionToolMap.BuildToolName(longCmd);
-        name.Should().Be($"bash:{new string('a', 50)}");
-        name.Length.Should().Be(55);
+        name.Value.Should().Be($"bash:{new string('a', 50)}");
+        name.Value.Length.Should().Be(55);
+    }
+
+    [Fact]
+    public void BuildToolName_Replaces_Invalid_Chars_With_Underscore_And_Truncates_50() {
+        // 空格、引号、中文、路径分隔符（/ \）都不在 ToolName 字符集内，逐字符替换为 _；合法字符原样保留
+        SessionToolMap.BuildToolName(CommandLine.From("a b")).Value.Should().Be("bash:a_b");
+        SessionToolMap.BuildToolName(CommandLine.From("a\"b")).Value.Should().Be("bash:a_b");
+        SessionToolMap.BuildToolName(CommandLine.From("a/b")).Value.Should().Be("bash:a_b");
+        SessionToolMap.BuildToolName(CommandLine.From("a\\b")).Value.Should().Be("bash:a_b");
+        SessionToolMap.BuildToolName(CommandLine.From("a中b")).Value.Should().Be("bash:a_b");
+
+        // 长命令仍按前 50 字符截断，非法字符替换后长度不随原命令增长
+        var longText = string.Join(' ', Enumerable.Range(0, 20).Select(i => $"cmd{i}"));
+        var longName = SessionToolMap.BuildToolName(CommandLine.From(longText));
+        longName.Value.Should().HaveLength(55);
+        longName.Value.Should().StartWith("bash:");
+        longName.Value.Should().NotContain(" ");
+        ToolName.TryParse(longName.Value, out _).Should().BeTrue();
     }
 
     [Fact]
@@ -212,10 +230,10 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void KillByCommand_Should_Return_Zero_When_Process_Already_Exited() {
         var map = new SessionToolMap();
-        map.Register(CreateInfo(SessionToolMap.BuildToolName(CommandLine.From("test-cmd")), 999999));
+        map.Register(CreateInfo(SessionToolMap.BuildToolName(CommandLine.From("test-cmd")).Value, 999999));
 
         map.KillByCommand(CommandLine.From("test-cmd")).Should().Be(0);
-        map.Get(SessionToolMap.BuildToolName(CommandLine.From("test-cmd"))).Should().BeNull();
+        map.Get(SessionToolMap.BuildToolName(CommandLine.From("test-cmd")).Value).Should().BeNull();
     }
 
     [Fact]
@@ -230,38 +248,38 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void Register_Same_Command_Two_Instances_Should_Coexist() {
         var map = new SessionToolMap();
-        var first = CreateInfo("bash:npm test", 1001) with { InstanceId = "bash:npm test#1001", SessionId = SessionId.From("s-1") };
-        var second = CreateInfo("bash:npm test", 1002) with { InstanceId = "bash:npm test#1002", SessionId = SessionId.From("s-1") };
+        var first = CreateInfo("bash:npm_test", 1001) with { InstanceId = "bash:npm_test#1001", SessionId = SessionId.From("s-1") };
+        var second = CreateInfo("bash:npm_test", 1002) with { InstanceId = "bash:npm_test#1002", SessionId = SessionId.From("s-1") };
 
         map.Register(first);
         map.Register(second);
 
         map.GetAll().Should().HaveCount(2, "同一命令的并发实例必须共存");
-        map.Get("bash:npm test#1001").Should().NotBeNull();
-        map.Get("bash:npm test#1002").Should().NotBeNull();
-        map.Get("bash:npm test")!.ProcessId.Should().Be(1001, "按名称查找退化到最早启动的实例");
+        map.Get("bash:npm_test#1001").Should().NotBeNull();
+        map.Get("bash:npm_test#1002").Should().NotBeNull();
+        map.Get("bash:npm_test")!.ProcessId.Should().Be(1001, "按名称查找退化到最早启动的实例");
         map.GetAll().Select(t => t.Value.SessionId).Should().OnlyContain(s => s == SessionId.From("s-1"));
     }
 
     [Fact]
     public void Unregister_By_InstanceId_Should_Keep_Sibling_Instance() {
         var map = new SessionToolMap();
-        var first = CreateInfo("bash:npm test", 2001) with { InstanceId = "bash:npm test#2001" };
-        var second = CreateInfo("bash:npm test", 2002) with { InstanceId = "bash:npm test#2002" };
+        var first = CreateInfo("bash:npm_test", 2001) with { InstanceId = "bash:npm_test#2001" };
+        var second = CreateInfo("bash:npm_test", 2002) with { InstanceId = "bash:npm_test#2002" };
         map.Register(first);
         map.Register(second);
 
-        map.Unregister("bash:npm test#2001").Should().BeTrue();
+        map.Unregister("bash:npm_test#2001").Should().BeTrue();
 
-        map.Get("bash:npm test#2001").Should().BeNull();
-        map.Get("bash:npm test#2002").Should().NotBeNull("注销实例键不得误删同命令的另一个实例");
+        map.Get("bash:npm_test#2001").Should().BeNull();
+        map.Get("bash:npm_test#2002").Should().NotBeNull("注销实例键不得误删同命令的另一个实例");
         map.GetAll().Should().ContainSingle();
     }
 
     [Fact]
     public void CheckTimeouts_Should_Warn_Only_Once_After_WarningThreshold() {
         var map = CreateMap(out var clock);
-        map.Register(new ToolLifecycleInfo("bash:ls", 0, DateTime.UtcNow,
+        map.Register(new ToolLifecycleInfo(ToolName.Parse("bash:ls"), 0, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5)) {
@@ -282,8 +300,8 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void KillByCommand_Should_Only_Kill_Entries_In_Requested_Session() {
         var map = new SessionToolMap();
-        var mine = CreateInfo("bash:npm test", 999997) with { InstanceId = "k-mine", SessionId = SessionId.From("s-1") };
-        var other = CreateInfo("bash:npm test", 999996) with { InstanceId = "k-other", SessionId = SessionId.From("s-2") };
+        var mine = CreateInfo("bash:npm_test", 999997) with { InstanceId = "k-mine", SessionId = SessionId.From("s-1") };
+        var other = CreateInfo("bash:npm_test", 999996) with { InstanceId = "k-other", SessionId = SessionId.From("s-2") };
         map.Register(mine);
         map.Register(other);
 
@@ -296,7 +314,7 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void CheckTimeouts_Should_Still_Report_Kill_After_Warned() {
         var map = CreateMap(out var clock);
-        map.Register(new ToolLifecycleInfo("bash:ls", 0, DateTime.UtcNow,
+        map.Register(new ToolLifecycleInfo(ToolName.Parse("bash:ls"), 0, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(5)) {
@@ -316,7 +334,7 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void CheckTimeouts_Should_Report_Expiry_Only_Once() {
         var map = CreateMap(out var clock);
-        map.Register(new ToolLifecycleInfo("bash:dotnet", 0, DateTime.UtcNow,
+        map.Register(new ToolLifecycleInfo(ToolName.Parse("bash:dotnet"), 0, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(3)) {
@@ -338,7 +356,7 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void TrySetBackgroundTaskId_Should_Travel_With_Expiry_Info() {
         var map = CreateMap(out var clock);
-        map.Register(new ToolLifecycleInfo("bash:dotnet", 0, DateTime.UtcNow,
+        map.Register(new ToolLifecycleInfo(ToolName.Parse("bash:dotnet"), 0, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(3)) {
@@ -356,7 +374,7 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void TryStop_Unknown_Handle_Returns_False() {
         var map = CreateMap(out _);
-        map.Register(new ToolLifecycleInfo("bash:dotnet", 0, DateTime.UtcNow,
+        map.Register(new ToolLifecycleInfo(ToolName.Parse("bash:dotnet"), 0, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(3)) {
@@ -371,7 +389,7 @@ public sealed class SessionToolMapTests {
     [Fact]
     public void TryStop_Dead_Process_Reports_False_And_Removes_Entry() {
         var map = CreateMap(out _);
-        map.Register(new ToolLifecycleInfo("bash:dotnet", ProcessId: int.MaxValue, DateTime.UtcNow,
+        map.Register(new ToolLifecycleInfo(ToolName.Parse("bash:dotnet"), ProcessId: int.MaxValue, DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
             WarningThreshold: TimeSpan.FromSeconds(30),
             KillThreshold: TimeSpan.FromMinutes(3)) {

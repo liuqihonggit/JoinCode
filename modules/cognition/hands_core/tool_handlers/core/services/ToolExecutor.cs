@@ -30,33 +30,34 @@ public sealed partial class ToolExecutor {
     /// <param name="onProgress">可选的进度回调</param>
     /// <returns>工具执行结果</returns>
     public async Task<ToolResult> ExecuteAsync(
-        string toolName,
+        ToolName toolName,
         Dictionary<string, JsonElement> arguments,
         CancellationToken cancellationToken = default,
         ToolProgressCallback? onProgress = null) {
-        ArgumentException.ThrowIfNullOrEmpty(toolName);
+        if (toolName.IsEmpty) throw new ArgumentException("工具名不能为空", nameof(toolName));
         ArgumentNullException.ThrowIfNull(arguments);
 
-        _logger?.LogInformation("Executing tool: {ToolName}", toolName);
+        var toolNameText = toolName.Value;
+        _logger?.LogInformation("Executing tool: {ToolName}", toolNameText);
 
         try {
             var result = await _toolExecutionGateway.ExecuteAsync(toolName, arguments, cancellationToken, onProgress).ConfigureAwait(false);
 
             if (result.IsError) {
                 _logger?.LogWarning("Tool execution failed: {ToolName} - {Error}",
-                    toolName,
+                    toolNameText,
                     result.GetTextContent());
             } else {
-                _logger?.LogInformation("Tool executed successfully: {ToolName}", toolName);
+                _logger?.LogInformation("Tool executed successfully: {ToolName}", toolNameText);
             }
 
             return result;
         } catch (OperationCanceledException) {
-            _logger?.LogInformation("Tool execution canceled: {ToolName}", toolName);
+            _logger?.LogInformation("Tool execution canceled: {ToolName}", toolNameText);
             throw;
         } catch (Exception ex) when (ex is not OperationCanceledException) {
-            _logger?.LogError(ex, "Error executing tool: {ToolName}", toolName);
-            return ToolExceptionDiagnosticHelper.BuildErrorResult(toolName, ex, _logger);
+            _logger?.LogError(ex, "Error executing tool: {ToolName}", toolNameText);
+            return ToolExceptionDiagnosticHelper.BuildErrorResult(toolNameText, ex, _logger);
         }
     }
 
@@ -101,7 +102,7 @@ public sealed partial class ToolExecutor {
     /// <param name="toolName">工具名称</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>存在返回 true，否则返回 false</returns>
-    public Task<bool> ToolExistsAsync(string toolName, CancellationToken cancellationToken = default) {
+    public Task<bool> ToolExistsAsync(ToolName toolName, CancellationToken cancellationToken = default) {
         return _toolRegistry.ContainsToolAsync(toolName, cancellationToken);
     }
 

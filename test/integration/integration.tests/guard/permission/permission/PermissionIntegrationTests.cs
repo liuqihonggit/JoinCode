@@ -81,7 +81,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
 
         await _registryWithPermission.RegisterToolAsync(mockHandler.Object).ConfigureAwait(true);
 
-        var result = await _permissionExecutor.ExecuteAsync(FileToolNameEnumConstants.FileRead, new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result = await _permissionExecutor.ExecuteAsync(ToolName.From(FileToolNameEnumConstants.FileRead), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
 
         result.IsError.Should().BeFalse();
         result.Content[0].Text.Should().Be("File content");
@@ -92,7 +92,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
         var mockHandler = CreateMockToolHandler("file_delete", "Delete file tool");
         await _registryWithPermission.RegisterToolAsync(mockHandler.Object).ConfigureAwait(true);
 
-        var result = await _permissionExecutor.ExecuteAsync("file_delete", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result = await _permissionExecutor.ExecuteAsync(ToolName.Parse("file_delete"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
 
         result.IsError.Should().BeTrue();
     }
@@ -111,7 +111,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
 
         await _registryWithPermission.RegisterToolAsync(mockHandler.Object).ConfigureAwait(true);
 
-        var result = await _permissionExecutor.ExecuteAsync("file_delete", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result = await _permissionExecutor.ExecuteAsync(ToolName.Parse("file_delete"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
 
         result.IsError.Should().BeFalse();
     }
@@ -128,7 +128,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
 
         await _registryWithoutPermission.RegisterToolAsync(mockHandler.Object).ConfigureAwait(true);
 
-        var result = await _registryWithoutPermission.ExecuteToolAsync("any_tool", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result = await _registryWithoutPermission.ExecuteToolAsync(ToolName.Parse("any_tool"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
 
         result.IsError.Should().BeFalse();
         result.Content[0].Text.Should().Be("Executed");
@@ -148,7 +148,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
 
         await _registryWithPermission.RegisterToolAsync(mockHandler.Object).ConfigureAwait(true);
 
-        var result = await _permissionExecutor.ExecuteAsync("custom_dangerous_tool", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result = await _permissionExecutor.ExecuteAsync(ToolName.Parse("custom_dangerous_tool"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
 
         result.IsError.Should().BeFalse();
     }
@@ -162,7 +162,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
         var mockHandler = CreateMockToolHandler("expired_tool", "Expired tool");
         await _registryWithPermission.RegisterToolAsync(mockHandler.Object).ConfigureAwait(true);
 
-        var result = await _permissionExecutor.ExecuteAsync("expired_tool", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result = await _permissionExecutor.ExecuteAsync(ToolName.Parse("expired_tool"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
 
         result.IsError.Should().BeTrue();
     }
@@ -176,7 +176,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
             ["command"] = JsonDocument.Parse("\"rm -rf /\"").RootElement
         };
 
-        var result = await _permissionExecutor.ExecuteAsync(ShellToolNameEnumConstants.Bash, arguments).ConfigureAwait(true);
+        var result = await _permissionExecutor.ExecuteAsync(ToolName.From(ShellToolNameEnumConstants.Bash), arguments).ConfigureAwait(true);
 
         result.IsError.Should().BeTrue();
     }
@@ -190,7 +190,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
             ["path"] = JsonSerializer.SerializeToElement("C:\\Windows\\system32\\test.txt")
         };
 
-        var result = await _permissionExecutor.ExecuteAsync(FileToolNameEnumConstants.FileWrite, arguments).ConfigureAwait(true);
+        var result = await _permissionExecutor.ExecuteAsync(ToolName.From(FileToolNameEnumConstants.FileWrite), arguments).ConfigureAwait(true);
 
         result.IsError.Should().BeTrue();
     }
@@ -213,7 +213,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
 
         await _registryWithPermission.RegisterToolAsync(mockHandler.Object).ConfigureAwait(true);
 
-        var result = await _permissionExecutor.ExecuteAsync(SearchToolName.Glob.ToValue(), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result = await _permissionExecutor.ExecuteAsync(ToolName.From(SearchToolName.Glob.ToValue()), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
 
         result.IsError.Should().BeFalse();
     }
@@ -225,7 +225,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
         var mockHandler = CreateMockToolHandler("unknown_custom_tool", "Unknown tool");
         await _registryWithPermission.RegisterToolAsync(mockHandler.Object).ConfigureAwait(true);
 
-        var result = await _permissionExecutor.ExecuteAsync("unknown_custom_tool", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result = await _permissionExecutor.ExecuteAsync(ToolName.Parse("unknown_custom_tool"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
 
         result.IsError.Should().BeTrue();
     }
@@ -244,7 +244,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
 
         await _registryWithPermission.RegisterToolAsync(mockHandler.Object).ConfigureAwait(true);
 
-        var result = await _permissionExecutor.ExecuteAsync(WebToolNameEnumConstants.WebSearch, new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result = await _permissionExecutor.ExecuteAsync(ToolName.From(WebToolNameEnumConstants.WebSearch), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
 
         result.IsError.Should().BeFalse();
     }
@@ -263,7 +263,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
 
         await _registryWithPermission.RegisterToolAsync(mockHandler.Object).ConfigureAwait(true);
 
-        var result = await _permissionExecutor.ExecuteAsync(SearchToolName.Grep.ToValue(), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result = await _permissionExecutor.ExecuteAsync(ToolName.From(SearchToolName.Grep.ToValue()), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
 
         result.IsError.Should().BeFalse();
     }
@@ -275,7 +275,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
         var mockHandler = CreateMockToolHandler(FileToolNameEnumConstants.FileWrite, "Write tool");
         await _registryWithPermission.RegisterToolAsync(mockHandler.Object).ConfigureAwait(true);
 
-        var result = await _permissionExecutor.ExecuteAsync(FileToolNameEnumConstants.FileWrite, new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result = await _permissionExecutor.ExecuteAsync(ToolName.From(FileToolNameEnumConstants.FileWrite), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
 
         result.IsError.Should().BeTrue();
     }
@@ -295,10 +295,10 @@ public class PermissionIntegrationTests : IAsyncDisposable {
         await _registryWithPermission.RegisterToolAsync(readHandler.Object).ConfigureAwait(true);
         await _registryWithPermission.RegisterToolAsync(deleteHandler.Object).ConfigureAwait(true);
 
-        var readResult = await _permissionExecutor.ExecuteAsync(FileToolNameEnumConstants.FileRead, new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var readResult = await _permissionExecutor.ExecuteAsync(ToolName.From(FileToolNameEnumConstants.FileRead), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
         readResult.IsError.Should().BeFalse();
 
-        var deleteResult = await _permissionExecutor.ExecuteAsync("file_delete", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var deleteResult = await _permissionExecutor.ExecuteAsync(ToolName.Parse("file_delete"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
         deleteResult.IsError.Should().BeTrue();
     }
 
@@ -315,15 +315,15 @@ public class PermissionIntegrationTests : IAsyncDisposable {
         await _registryWithPermission.RegisterToolAsync(mockHandler.Object).ConfigureAwait(true);
 
         await _permissionManager.SetPermissionModeAsync(PermissionMode.Bypass).ConfigureAwait(true);
-        var result1 = await _permissionExecutor.ExecuteAsync("custom_test_tool", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result1 = await _permissionExecutor.ExecuteAsync(ToolName.Parse("custom_test_tool"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
         result1.IsError.Should().BeFalse();
 
         await _permissionManager.SetPermissionModeAsync(PermissionMode.Ask).ConfigureAwait(true);
-        var result2 = await _permissionExecutor.ExecuteAsync("custom_test_tool", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result2 = await _permissionExecutor.ExecuteAsync(ToolName.Parse("custom_test_tool"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
         result2.IsError.Should().BeTrue();
 
         await _permissionManager.SetPermissionModeAsync(PermissionMode.Bypass).ConfigureAwait(true);
-        var result3 = await _permissionExecutor.ExecuteAsync("custom_test_tool", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result3 = await _permissionExecutor.ExecuteAsync(ToolName.Parse("custom_test_tool"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
         result3.IsError.Should().BeFalse();
     }
 
@@ -342,7 +342,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
 
         await _permissionManager.SetPermissionModeAsync(PermissionMode.Ask).ConfigureAwait(true);
 
-        var result = await _permissionExecutor.ExecuteAsync("blocked_tool", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result = await _permissionExecutor.ExecuteAsync(ToolName.Parse("blocked_tool"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
 
         result.IsError.Should().BeTrue();
     }
@@ -354,7 +354,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
 
         await _permissionManager.SetPermissionModeAsync(PermissionMode.Ask).ConfigureAwait(true);
 
-        var result = await _permissionExecutor.ExecuteAsync("sensitive_tool", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result = await _permissionExecutor.ExecuteAsync(ToolName.Parse("sensitive_tool"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
 
         result.IsError.Should().BeTrue();
         result.Content.Should().NotBeEmpty();
@@ -379,7 +379,7 @@ public class PermissionIntegrationTests : IAsyncDisposable {
 
         var tasks = new List<Task<ToolResult>>();
         for (var i = 0; i < 50; i++) {
-            tasks.Add(_permissionExecutor.ExecuteAsync("concurrent_tool", new Dictionary<string, JsonElement>()));
+            tasks.Add(_permissionExecutor.ExecuteAsync(ToolName.Parse("concurrent_tool"), new Dictionary<string, JsonElement>()));
         }
 
         var results = await Task.WhenAll(tasks).ConfigureAwait(true);
@@ -403,10 +403,10 @@ public class PermissionIntegrationTests : IAsyncDisposable {
         await _registryWithPermission.RegisterToolAsync(dangerousHandler.Object).ConfigureAwait(true);
 
         var safeTasks = Enumerable.Range(0, 25)
-            .Select(_ => _permissionExecutor.ExecuteAsync(FileToolNameEnumConstants.FileRead, new Dictionary<string, JsonElement>()));
+            .Select(_ => _permissionExecutor.ExecuteAsync(ToolName.From(FileToolNameEnumConstants.FileRead), new Dictionary<string, JsonElement>()));
 
         var dangerousTasks = Enumerable.Range(0, 25)
-            .Select(_ => _permissionExecutor.ExecuteAsync("file_delete", new Dictionary<string, JsonElement>()));
+            .Select(_ => _permissionExecutor.ExecuteAsync(ToolName.Parse("file_delete"), new Dictionary<string, JsonElement>()));
 
         var safeResults = await Task.WhenAll(safeTasks).ConfigureAwait(true);
         var dangerousResults = await Task.WhenAll(dangerousTasks).ConfigureAwait(true);
@@ -432,8 +432,8 @@ public class PermissionIntegrationTests : IAsyncDisposable {
         _permissionManager.ApproveToolTemporarily("cached_tool", TimeSpan.FromMinutes(5));
         await _registryWithPermission.RegisterToolAsync(mockHandler.Object).ConfigureAwait(true);
 
-        var result1 = await _permissionExecutor.ExecuteAsync("cached_tool", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
-        var result2 = await _permissionExecutor.ExecuteAsync("cached_tool", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result1 = await _permissionExecutor.ExecuteAsync(ToolName.Parse("cached_tool"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result2 = await _permissionExecutor.ExecuteAsync(ToolName.Parse("cached_tool"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
 
         result1.IsError.Should().BeFalse();
         result2.IsError.Should().BeFalse();
@@ -452,11 +452,11 @@ public class PermissionIntegrationTests : IAsyncDisposable {
         await _registryWithPermission.RegisterToolAsync(mockHandler.Object).ConfigureAwait(true);
 
         await _permissionManager.SetPermissionModeAsync(PermissionMode.Bypass).ConfigureAwait(true);
-        var result1 = await _permissionExecutor.ExecuteAsync("reevaluated_tool", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result1 = await _permissionExecutor.ExecuteAsync(ToolName.Parse("reevaluated_tool"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
         result1.IsError.Should().BeFalse();
 
         await _permissionManager.SetPermissionModeAsync(PermissionMode.Ask).ConfigureAwait(true);
-        var result2 = await _permissionExecutor.ExecuteAsync("reevaluated_tool", new Dictionary<string, JsonElement>()).ConfigureAwait(true);
+        var result2 = await _permissionExecutor.ExecuteAsync(ToolName.Parse("reevaluated_tool"), new Dictionary<string, JsonElement>()).ConfigureAwait(true);
         result2.IsError.Should().BeTrue();
     }
 

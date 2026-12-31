@@ -69,6 +69,7 @@ global using JoinCode.Abstractions.Security.Permission;
 global using JoinCode.Abstractions.Security.Shell;
 global using JoinCode.Abstractions.State;
 global using JoinCode.Abstractions.Tools;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Abstractions.Utils;
 global using JoinCode.ChatCommands;
 global using JoinCode.CodeIndex;

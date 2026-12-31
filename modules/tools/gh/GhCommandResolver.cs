@@ -191,6 +191,7 @@ internal static class GhCommandResolver {
             return $"{CliErrorCatalog.ResourceNotFound("gh 分组", group).ToRustStyleString($"gh {group}")}\n可用分组: {known}";
         var prefix = $"gh_{group.Replace('-', '_')}_";
         var actions = GhDispatcher.GetToolNames()
+            .Select(n => n.Value)
             .Where(n => n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             .Select(n => n[prefix.Length..].Replace('_', '-'))
             .OrderBy(n => n, StringComparer.Ordinal)

@@ -9,7 +9,7 @@ public sealed class PermissionCheckingInterceptorTest {
     #region 辅助构造
 
     private static ToolInvokeContext CreateContext(string toolName = "Bash") {
-        return new ToolInvokeContext(toolName);
+        return new ToolInvokeContext(ToolName.Parse(toolName));
     }
 
     private static PermissionCheckingInterceptor CreateInterceptor(
@@ -242,6 +242,22 @@ public sealed class PermissionCheckingInterceptorTest {
 
         outcome.Decision.Should().Be(JoinCode.Abstractions.Security.PermissionDecision.Denied);
         outcome.DenyReason.Should().Be("no");
+    }
+
+    #endregion
+
+    #region 构造契约 — 空工具名拒绝
+
+    [Fact]
+    public void PermissionRequest_EmptyToolName_ThrowsArgumentException() {
+        var act = () => new PermissionRequest(ToolName.Empty);
+        act.Should().Throw<ArgumentException>().WithParameterName("toolName");
+    }
+
+    [Fact]
+    public void ToolInvokeContext_EmptyToolName_ThrowsArgumentException() {
+        var act = () => new ToolInvokeContext(ToolName.Empty);
+        act.Should().Throw<ArgumentException>().WithParameterName("toolName");
     }
 
     #endregion

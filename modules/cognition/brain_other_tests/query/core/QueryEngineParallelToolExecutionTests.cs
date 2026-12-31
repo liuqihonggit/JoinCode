@@ -83,9 +83,9 @@ public sealed class QueryEngineParallelToolExecutionTests {
         var arrivedB = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns(async (string name, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) => {
-                var (ownArrival, otherArrival) = name == "read_a" ? (arrivedA, arrivedB) : (arrivedB, arrivedA);
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns(async (ToolName name, Dictionary<string, JsonElement>? args, CancellationToken ct, ToolProgressCallback? _) => {
+                var (ownArrival, otherArrival) = name.Value == "read_a" ? (arrivedA, arrivedB) : (arrivedB, arrivedA);
                 ownArrival.TrySetResult(true);
                 var winner = await Task.WhenAny(otherArrival.Task, Task.Delay(TimeSpan.FromSeconds(2), ct)).ConfigureAwait(true);
                 var met = winner == otherArrival.Task;
@@ -124,9 +124,9 @@ public sealed class QueryEngineParallelToolExecutionTests {
         var secondCompleted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
-            .Returns(async (string name, Dictionary<string, JsonElement>? _, CancellationToken ct, ToolProgressCallback? _) => {
-                if (name == "read_a") {
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Returns(async (ToolName name, Dictionary<string, JsonElement>? args, CancellationToken ct, ToolProgressCallback? _) => {
+                if (name.Value == "read_a") {
                     var winner = await Task.WhenAny(secondCompleted.Task, Task.Delay(TimeSpan.FromSeconds(2), ct)).ConfigureAwait(true);
                     if (winner != secondCompleted.Task) {
                         return new ToolResult {
@@ -160,7 +160,7 @@ public sealed class QueryEngineParallelToolExecutionTests {
 
         var registry = new Mock<IToolRegistry>();
         registry.Setup(r => r.ExecuteToolAsync(
-                It.IsAny<string>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+                It.IsAny<ToolName>(), It.IsAny<Dictionary<string, JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .Returns(() => {
                 cts.Cancel();
                 throw new OperationCanceledException(cts.Token);

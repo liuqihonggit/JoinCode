@@ -52,10 +52,10 @@ public class McpToolRegistrationTests {
             "find_tools",
             "config_get",
         };
-        var missingTools = requiredTools.Where(t => !allTools.ContainsKey(t)).ToList();
+        var missingTools = requiredTools.Where(t => !allTools.ContainsKey(ToolName.Parse(t))).ToList();
 
         Assert.Empty(missingTools);
-        Assert.DoesNotContain(SearchToolNameEnumConstants.Glob, allTools.Keys);
+        Assert.DoesNotContain(ToolName.Parse(SearchToolNameEnumConstants.Glob), allTools.Keys);
     }
 
     private static IServiceProvider BuildServiceProvider() {

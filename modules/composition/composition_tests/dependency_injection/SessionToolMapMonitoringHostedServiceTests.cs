@@ -8,7 +8,7 @@ public sealed class SessionToolMapMonitoringHostedServiceTests {
     public async Task StopAsync_Should_Terminate_Remaining_Tool_Processes() {
         var map = new SessionToolMap();
         map.Register(new ToolLifecycleInfo(
-            "bash:dotnet build",
+            ToolName.Parse("bash:dotnet_build"),
             ProcessId: 999_999,
             StartTime: DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),
@@ -29,7 +29,7 @@ public sealed class SessionToolMapMonitoringHostedServiceTests {
     public void Dispose_Should_Also_Reap_And_Be_Idempotent() {
         var map = new SessionToolMap();
         map.Register(new ToolLifecycleInfo(
-            "bash:dotnet build",
+            ToolName.Parse("bash:dotnet_build"),
             ProcessId: 999_998,
             StartTime: DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),

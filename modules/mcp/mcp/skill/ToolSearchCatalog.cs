@@ -24,7 +24,7 @@ public static class ToolSearchCatalog {
     /// 合并目录与 MCP 注册表：目录工具优先，注册表里不在目录中的工具追加为动态条目。
     /// </summary>
     public static IReadOnlyList<ToolSearchEntry> Build(
-        IReadOnlyDictionary<string, IToolHandler> registryTools,
+        IReadOnlyDictionary<ToolName, IToolHandler> registryTools,
         ToolCatalog? catalog = null) {
         catalog ??= ToolCatalog.LoadDefault();
         var result = new List<ToolSearchEntry>(catalog.Count + registryTools.Count);
@@ -36,12 +36,13 @@ public static class ToolSearchCatalog {
         }
 
         foreach (var pair in registryTools) {
-            if (covered.Contains(pair.Key)) continue;
+            var toolKey = pair.Key.Value;
+            if (covered.Contains(toolKey)) continue;
             var handler = pair.Value;
             if (!string.IsNullOrWhiteSpace(handler.Name) && catalog.Get(handler.Name) is not null) continue;
             var group = string.IsNullOrWhiteSpace(handler.Category) ? "其他" : handler.Category;
-            result.Add(new ToolSearchEntry(pair.Key, group, handler.Description ?? "", [], handler.Kind == ToolKind.Mcp, handler.GroupName));
-            covered.Add(pair.Key);
+            result.Add(new ToolSearchEntry(toolKey, group, handler.Description ?? "", [], handler.Kind == ToolKind.Mcp, handler.GroupName));
+            covered.Add(toolKey);
         }
 
         return result;

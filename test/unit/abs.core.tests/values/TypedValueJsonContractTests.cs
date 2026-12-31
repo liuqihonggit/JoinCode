@@ -95,6 +95,11 @@ public sealed partial class TypedValueJsonContractTests {
         public FileExtension? OptionalExtension { get; init; }
     }
 
+    internal sealed record ToolNameRef {
+        public ToolName Name { get; init; }
+        public ToolName? OptionalName { get; init; }
+    }
+
     internal sealed record SecretStringRef {
         public SecretString Secret { get; init; }
         public SecretString? OptionalSecret { get; init; }
@@ -1029,6 +1034,85 @@ public sealed partial class TypedValueJsonContractTests {
         dto.OptionalExtension.Should().Be(FileExtension.Parse("md"));
     }
 
+    // ---------- ToolName ----------
+
+    [Fact]
+    public void ToolName_Parse_AcceptsOpenSetNames_PreservingCaseAndSeparators() {
+        foreach (var ok in new[] {
+            "bash", "read", "file_edit_regex", "mcp__my-server__my-tool",
+            "gh_pr_view", "bash:dotnet_build", "plugin.v2:tool-name_1"
+        }) {
+            ToolName.Parse(ok).Value.Should().Be(ok);
+        }
+        ToolName.Parse("Bash").Value.Should().Be("Bash");
+        ToolName.Parse("Bash").Should().NotBe(ToolName.Parse("bash"));
+        ToolName.TryParse("read", out var parsed).Should().BeTrue();
+        parsed.Should().Be(ToolName.Parse("read"));
+    }
+
+    [Fact]
+    public void ToolName_Parse_RejectsInvalidFormat_AndTryParseReturnsFalse() {
+        foreach (var bad in new[] {
+            "", " ", "a b", "tool/name", "工具", "tool\tname", "tool\n", "tool@name",
+            new string('a', ToolName.MaxCharacters + 1)
+        }) {
+            var act = () => ToolName.Parse(bad);
+            act.Should().Throw<ArgumentException>();
+        }
+        ToolName.Parse(new string('a', ToolName.MaxCharacters)).Value.Length.Should().Be(ToolName.MaxCharacters);
+        var nullArg = () => ToolName.Parse(null!);
+        nullArg.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void ToolName_TryParse_And_EmptySemantics() {
+        ToolName.TryParse(null, out var empty).Should().BeFalse();
+        empty.Should().Be(ToolName.Empty);
+        empty.IsEmpty.Should().BeTrue();
+        empty.IsValid.Should().BeFalse();
+        default(ToolName).IsEmpty.Should().BeTrue();
+        ToolName.From(null).Should().Be(ToolName.Empty);
+        ToolName.From("   ").Should().Be(ToolName.Empty);
+        ToolName.From("a b").Should().Be(ToolName.Empty);
+        ToolName.From("mcp__srv__tool").IsValid.Should().BeTrue();
+        ToolName.TryParse("read", out var ok).Should().BeTrue();
+        ok.IsEmpty.Should().BeFalse();
+        ok.IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ToolName_Equality_IsOrdinal_AndForbidsImplicitConversion() {
+        ToolName.Parse("read").CompareTo(ToolName.Parse("write")).Should().Be(string.CompareOrdinal("read", "write"));
+        ToolName.Parse("read").Should().Be(ToolName.Parse("read"));
+        ToolName.Parse("read").Should().NotBe(ToolName.Parse("Read"));
+        typeof(ToolName).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(m => m.Name == "op_Implicit").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ToolName_Serializes_AsBareString_And_RoundTrips() {
+        var json = JsonSerializer.Serialize(new ToolNameRef { Name = ToolName.Parse("mcp__my-server__my-tool") }, ValueTestJsonContext.Default.ToolNameRef);
+        json.Should().Be("""{"name":"mcp__my-server__my-tool","optionalName":null}""");
+        var dto = JsonSerializer.Deserialize("""{"name":"bash","optionalName":"gh_pr_view"}""", ValueTestJsonContext.Default.ToolNameRef)
+            ?? throw new InvalidOperationException("ToolNameRef 反序列化结果为 null");
+        dto.Name.Should().Be(ToolName.Parse("bash"));
+        dto.OptionalName.Should().Be(ToolName.Parse("gh_pr_view"));
+        var nullDto = JsonSerializer.Deserialize("""{"name":null,"optionalName":null}""", ValueTestJsonContext.Default.ToolNameRef)
+            ?? throw new InvalidOperationException("ToolNameRef 反序列化结果为 null");
+        nullDto.Name.IsEmpty.Should().BeTrue();
+        nullDto.OptionalName.Should().BeNull();
+        var emptyJson = JsonSerializer.Serialize(new ToolNameRef { Name = ToolName.Empty }, ValueTestJsonContext.Default.ToolNameRef);
+        emptyJson.Should().Be("""{"name":"","optionalName":null}""");
+    }
+
+    [Fact]
+    public void ToolName_Deserialize_InvalidStringOrNonStringToken_ThrowsJsonException() {
+        var badString = () => JsonSerializer.Deserialize("""{"name":"a b","optionalName":null}""", ValueTestJsonContext.Default.ToolNameRef);
+        badString.Should().Throw<JsonException>();
+        var nonString = () => JsonSerializer.Deserialize("""{"name":123,"optionalName":null}""", ValueTestJsonContext.Default.ToolNameRef);
+        nonString.Should().Throw<JsonException>();
+    }
+
     // ---------- SecretString ----------
 
     [Fact]
@@ -1128,5 +1212,6 @@ public sealed partial class TypedValueJsonContractTests {
 [JsonSerializable(typeof(TypedValueJsonContractTests.CommitShaRef))]
 [JsonSerializable(typeof(TypedValueJsonContractTests.MimeTypeRef))]
 [JsonSerializable(typeof(TypedValueJsonContractTests.FileExtensionRef))]
+[JsonSerializable(typeof(TypedValueJsonContractTests.ToolNameRef))]
 [JsonSerializable(typeof(TypedValueJsonContractTests.SecretStringRef))]
 internal partial class ValueTestJsonContext : JsonSerializerContext;

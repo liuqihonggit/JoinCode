@@ -125,7 +125,7 @@ public sealed class McpToolSmokeTests {
             try {
                 var args = ArgumentGenerator.GenerateDefaultArguments(tool, ctx.TempDir);
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-                var result = await gateway.ExecuteAsync(tool.Name, args, cts.Token).ConfigureAwait(true);
+                var result = await gateway.ExecuteAsync(ToolName.From(tool.Name), args, cts.Token).ConfigureAwait(true);
 
                 result.Should().NotBeNull($"工具 {tool.Name} 返回 null");
                 result.Content.Should().NotBeNull($"工具 {tool.Name} 返回 null Content");
@@ -198,7 +198,7 @@ public sealed class McpToolSmokeTests {
             ["duration_seconds"] = JsonDocument.Parse("1").RootElement.Clone()
         };
 
-        var result = await ctx.Registry.ExecuteToolAsync("sleep", args, CancellationToken.None).ConfigureAwait(true);
+        var result = await ctx.Registry.ExecuteToolAsync(ToolName.Parse("sleep"), args, CancellationToken.None).ConfigureAwait(true);
 
         result.Should().NotBeNull();
         result.Content.Should().NotBeNull();
@@ -209,7 +209,7 @@ public sealed class McpToolSmokeTests {
     public async Task Mcp_Auth_Status_Tool_Returns_Valid_Result() {
         await using var ctx = await BuildAndRegisterAllToolsAsync().ConfigureAwait(true);
 
-        var result = await ctx.Registry.ExecuteToolAsync("mcp_auth_status", new Dictionary<string, JsonElement>(), CancellationToken.None).ConfigureAwait(true);
+        var result = await ctx.Registry.ExecuteToolAsync(ToolName.Parse("mcp_auth_status"), new Dictionary<string, JsonElement>(), CancellationToken.None).ConfigureAwait(true);
 
         result.Should().NotBeNull();
         result.Content.Should().NotBeNull();
@@ -223,7 +223,7 @@ public sealed class McpToolSmokeTests {
         Exception? caughtEx = null;
         ToolResult? result = null;
         try {
-            result = await ctx.Registry.ExecuteToolAsync("nonexistent_tool", new Dictionary<string, JsonElement>(), CancellationToken.None).ConfigureAwait(true);
+            result = await ctx.Registry.ExecuteToolAsync(ToolName.Parse("nonexistent_tool"), new Dictionary<string, JsonElement>(), CancellationToken.None).ConfigureAwait(true);
         } catch (Exception ex) {
             // 抛出异常也是可接受的行为 — 记录以供断言
             caughtEx = ex;
@@ -254,14 +254,14 @@ public sealed class McpToolSmokeTests {
             ["file_path"] = JsonDocument.Parse(fileNameJson).RootElement.Clone(),
             ["content"] = JsonDocument.Parse(contentJson).RootElement.Clone(),
         };
-        var writeResult = await ctx.Gateway.ExecuteAsync("write", writeArgs, CancellationToken.None).ConfigureAwait(true);
+        var writeResult = await ctx.Gateway.ExecuteAsync(ToolName.Parse("write"), writeArgs, CancellationToken.None).ConfigureAwait(true);
         writeResult.IsError.Should().BeFalse($"write 应成功: {writeResult.Content.FirstOrDefault()?.Text}");
 
         // read 读回文件
         var readArgs = new Dictionary<string, JsonElement> {
             ["file_path"] = JsonDocument.Parse(fileNameJson).RootElement.Clone(),
         };
-        var readResult = await ctx.Gateway.ExecuteAsync("read", readArgs, CancellationToken.None).ConfigureAwait(true);
+        var readResult = await ctx.Gateway.ExecuteAsync(ToolName.Parse("read"), readArgs, CancellationToken.None).ConfigureAwait(true);
         readResult.IsError.Should().BeFalse($"read 应成功: {readResult.Content.FirstOrDefault()?.Text}");
 
         // 断言读回内容含写入内容 — 真实行为验证
@@ -283,7 +283,7 @@ public sealed class McpToolSmokeTests {
             ["file_path"] = JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(fileName)).RootElement.Clone(),
             ["content"] = JsonDocument.Parse("\"patrol list test\"").RootElement.Clone(),
         };
-        var writeResult = await ctx.Gateway.ExecuteAsync("write", writeArgs, CancellationToken.None).ConfigureAwait(true);
+        var writeResult = await ctx.Gateway.ExecuteAsync(ToolName.Parse("write"), writeArgs, CancellationToken.None).ConfigureAwait(true);
         writeResult.IsError.Should().BeFalse($"write 应成功: {writeResult.Content.FirstOrDefault()?.Text}");
 
         // exec 未登记为自动放行，隔离宿主默认会弹确认 — 切 Bypass 让放置拒绝链路可直达
@@ -294,7 +294,7 @@ public sealed class McpToolSmokeTests {
             ["tool"] = JsonDocument.Parse("\"directory_list\"").RootElement.Clone(),
             ["args"] = JsonDocument.Parse("\"{}\"").RootElement.Clone(),
         };
-        var execResult = await ctx.Gateway.ExecuteAsync("exec", execArgs, CancellationToken.None).ConfigureAwait(true);
+        var execResult = await ctx.Gateway.ExecuteAsync(ToolName.Parse("exec"), execArgs, CancellationToken.None).ConfigureAwait(true);
         execResult.IsError.Should().BeTrue("directory_list 属 process 放置，宿主 exec 应拒绝");
         var execText = execResult.Content.FirstOrDefault()?.Text ?? "";
         execText.Should().Contain("placement=process", "应说明 process 放置不可由 exec 调度");
@@ -315,7 +315,7 @@ public sealed class McpToolSmokeTests {
             ["file_path"] = JsonDocument.Parse(fileNameJson).RootElement.Clone(),
             ["content"] = JsonDocument.Parse("\"old content\"").RootElement.Clone(),
         };
-        var writeResult = await ctx.Gateway.ExecuteAsync("write", writeArgs, CancellationToken.None).ConfigureAwait(true);
+        var writeResult = await ctx.Gateway.ExecuteAsync(ToolName.Parse("write"), writeArgs, CancellationToken.None).ConfigureAwait(true);
         writeResult.IsError.Should().BeFalse($"write 应成功: {writeResult.Content.FirstOrDefault()?.Text}");
 
         // edit 替换 "old" → "new"
@@ -324,14 +324,14 @@ public sealed class McpToolSmokeTests {
             ["old_string"] = JsonDocument.Parse("\"old\"").RootElement.Clone(),
             ["new_string"] = JsonDocument.Parse("\"new\"").RootElement.Clone(),
         };
-        var editResult = await ctx.Gateway.ExecuteAsync("edit", editArgs, CancellationToken.None).ConfigureAwait(true);
+        var editResult = await ctx.Gateway.ExecuteAsync(ToolName.Parse("edit"), editArgs, CancellationToken.None).ConfigureAwait(true);
         editResult.IsError.Should().BeFalse($"edit 应成功: {editResult.Content.FirstOrDefault()?.Text}");
 
         // read 读回
         var readArgs = new Dictionary<string, JsonElement> {
             ["file_path"] = JsonDocument.Parse(fileNameJson).RootElement.Clone(),
         };
-        var readResult = await ctx.Gateway.ExecuteAsync("read", readArgs, CancellationToken.None).ConfigureAwait(true);
+        var readResult = await ctx.Gateway.ExecuteAsync(ToolName.Parse("read"), readArgs, CancellationToken.None).ConfigureAwait(true);
         readResult.IsError.Should().BeFalse($"read 应成功: {readResult.Content.FirstOrDefault()?.Text}");
 
         // 断言含 "new content" 不含 "old content"
@@ -362,7 +362,7 @@ public sealed class McpToolSmokeTests {
             ["file_path"] = JsonDocument.Parse(filePathJson).RootElement.Clone(),
             ["content"] = JsonDocument.Parse("\"patrol delete test\"").RootElement.Clone(),
         };
-        var writeResult = await ctx.Gateway.ExecuteAsync("write", writeArgs, CancellationToken.None).ConfigureAwait(true);
+        var writeResult = await ctx.Gateway.ExecuteAsync(ToolName.Parse("write"), writeArgs, CancellationToken.None).ConfigureAwait(true);
         writeResult.IsError.Should().BeFalse($"write 应成功: {writeResult.Content.FirstOrDefault()?.Text}");
 
         // file_delete 不再注册进宿主（process 放置）：exec 应拒绝并指引 file 组 exe
@@ -370,7 +370,7 @@ public sealed class McpToolSmokeTests {
             ["tool"] = JsonDocument.Parse("\"file_delete\"").RootElement.Clone(),
             ["args"] = JsonDocument.Parse("\"{}\"").RootElement.Clone(),
         };
-        var execDeleteResult = await ctx.Gateway.ExecuteAsync("exec", execDeleteArgs, CancellationToken.None).ConfigureAwait(true);
+        var execDeleteResult = await ctx.Gateway.ExecuteAsync(ToolName.Parse("exec"), execDeleteArgs, CancellationToken.None).ConfigureAwait(true);
         execDeleteResult.IsError.Should().BeTrue("file_delete 属 process 放置，宿主 exec 应拒绝");
         (execDeleteResult.Content.FirstOrDefault()?.Text ?? "").Should().Contain("jcc-tool-file", "应指引改用 file 分组 exe");
 
@@ -379,7 +379,7 @@ public sealed class McpToolSmokeTests {
             ["path"] = JsonDocument.Parse(filePathJson).RootElement.Clone(),
             ["dry_run"] = JsonDocument.Parse("true").RootElement.Clone(),
         };
-        var deleteResult = await ctx.Gateway.ExecuteAsync("delete_path", deleteArgs, CancellationToken.None).ConfigureAwait(true);
+        var deleteResult = await ctx.Gateway.ExecuteAsync(ToolName.Parse("delete_path"), deleteArgs, CancellationToken.None).ConfigureAwait(true);
         deleteResult.IsError.Should().BeFalse($"delete_path dry_run 应成功: {deleteResult.Content.FirstOrDefault()?.Text}");
         var deleteText = deleteResult.Content.FirstOrDefault()?.Text ?? "";
         deleteText.Should().Contain("删除预览", "dry_run 应回显预览而非执行删除");
@@ -390,7 +390,7 @@ public sealed class McpToolSmokeTests {
         var readArgs = new Dictionary<string, JsonElement> {
             ["file_path"] = JsonDocument.Parse(filePathJson).RootElement.Clone(),
         };
-        var readResult = await ctx.Gateway.ExecuteAsync("read", readArgs, CancellationToken.None).ConfigureAwait(true);
+        var readResult = await ctx.Gateway.ExecuteAsync(ToolName.Parse("read"), readArgs, CancellationToken.None).ConfigureAwait(true);
         readResult.IsError.Should().BeFalse($"read 应成功: {readResult.Content.FirstOrDefault()?.Text}");
         (readResult.Content.FirstOrDefault()?.Text ?? "").Should().Contain("patrol delete test", "dry_run 后文件应原样保留");
     }
@@ -428,7 +428,7 @@ public sealed class McpToolSmokeTests {
                 var args = ArgumentGenerator.GenerateDefaultArguments(tool);
                 var timeout = ToolTimeoutPolicy.GetTimeout(tool);
                 using var cts = new CancellationTokenSource(timeout);
-                var result = await gateway.ExecuteAsync(tool.Name, args, cts.Token).ConfigureAwait(true);
+                var result = await gateway.ExecuteAsync(ToolName.From(tool.Name), args, cts.Token).ConfigureAwait(true);
 
                 result.Should().NotBeNull($"工具 {tool.Name} 返回 null");
                 var status = result.IsError ? "ERROR" : "OK";
@@ -502,7 +502,7 @@ public sealed class McpToolSmokeTests {
                 try {
                     var timeout = ToolTimeoutPolicy.GetTimeout(tool);
                     using var cts = new CancellationTokenSource(timeout);
-                    var result = await gateway.ExecuteAsync(tool.Name, args, cts.Token).ConfigureAwait(true);
+                    var result = await gateway.ExecuteAsync(ToolName.From(tool.Name), args, cts.Token).ConfigureAwait(true);
 
                     result.Should().NotBeNull($"工具 {tool.Name} 缺失 {missingParam} 返回 null");
                     var status = result.IsError ? "ERROR" : "OK";

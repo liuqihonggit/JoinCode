@@ -12,7 +12,7 @@ public sealed class SystemActuatorRegistryActiveElapsedTests {
         var clock = new SettableClock();
         var toolMap = new SessionToolMap(clock: clock);
         toolMap.Register(new ToolLifecycleInfo(
-            ToolName: "bash",
+            ToolName: ToolName.Parse("bash"),
             ProcessId: 4242,
             StartTime: DateTime.UtcNow - TimeSpan.FromHours(3),
             TimeoutDuration: TimeSpan.FromMinutes(30),

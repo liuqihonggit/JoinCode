@@ -10,7 +10,7 @@ public sealed class JccChatSessionSessionCloseTests {
     public async Task DisposeAsync_Should_Reap_Session_Tool_Processes() {
         var map = new Services.SystemActuator.SessionToolMap();
         map.Register(new Services.SystemActuator.ToolLifecycleInfo(
-            "bash:dotnet build",
+            ToolName.Parse("bash:dotnet_build"),
             ProcessId: 999_997,
             StartTime: DateTime.UtcNow,
             TimeoutDuration: TimeSpan.FromMinutes(10),

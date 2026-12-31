@@ -135,7 +135,7 @@ public sealed partial class SwarmWorkerHandler : ServiceEntity {
         var resolveOnce = new ResolveOnce<PermissionDecision>(decision => tcs.TrySetResult(decision));
 
         var request = callbacks.CreatePermissionRequest(
-            ctx.ToolName,
+            ToolName.From(ctx.ToolName),
             ctx.ToolUseId,
             ctx.Input,
             @params.Description,

@@ -10,7 +10,7 @@ public class MonitorToolHandlersTests {
         _toolRegistry.Setup(x => x.GetRemoteClientCountAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(2);
         _toolRegistry.Setup(x => x.GetAllToolsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, IToolHandler>());
+            .ReturnsAsync(new Dictionary<ToolName, IToolHandler>());
 
         _handler = new MonitorToolHandlers(_toolRegistry.Object, NullLogger<MonitorToolHandlers>.Instance);
     }

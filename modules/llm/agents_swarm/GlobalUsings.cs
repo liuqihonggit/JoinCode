@@ -13,6 +13,7 @@ global using JoinCode.Abstractions.Models.Goal;
 global using JoinCode.Abstractions.Security;
 global using JoinCode.Abstractions.Security.Permission;
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using CoordinatorAgentMessage = JoinCode.Abstractions.Models.Agent.CoordinatorMessage;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Logging;

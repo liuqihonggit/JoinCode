@@ -91,7 +91,7 @@ public sealed class BackgroundProjectionAcceptanceTests {
     }
 
     private static ToolLifecycleInfo Lifecycle(string instanceId, int pid) => new(
-        ToolName: "bash",
+        ToolName: ToolName.Parse("bash"),
         ProcessId: pid,
         StartTime: DateTime.UtcNow,
         TimeoutDuration: TimeSpan.FromMinutes(10),

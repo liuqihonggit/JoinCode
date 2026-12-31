@@ -5,5 +5,5 @@ namespace JoinCode.Abstractions.Tools;
 /// </summary>
 public class ToolUnregisteredEventArgs : EventArgs {
     /// <summary>获取工具名称。</summary>
-    public required string ToolName { get; init; }
+    public required ToolName ToolName { get; init; }
 }

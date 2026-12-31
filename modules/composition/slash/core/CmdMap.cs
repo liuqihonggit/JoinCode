@@ -26,7 +26,8 @@ public sealed class CmdMap : ICmdMap {
             return CmdDescriptor.FromSlash(slashCmd);
 
         // 2. 再查 MCP 工具
-        var mcpHandler = await _mcp.GetToolAsync(name, cancellationToken).ConfigureAwait(false);
+        if (!ToolName.TryParse(name, out var toolName)) return null;
+        var mcpHandler = await _mcp.GetToolAsync(toolName, cancellationToken).ConfigureAwait(false);
         if (mcpHandler is not null)
             return CmdDescriptor.FromMcp(mcpHandler);
 

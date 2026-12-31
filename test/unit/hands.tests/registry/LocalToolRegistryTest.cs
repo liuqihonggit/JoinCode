@@ -47,7 +47,7 @@ public sealed class LocalToolRegistryTest : IAsyncLifetime {
         var handler = CreateHandler("read_file");
         await _registry.RegisterToolAsync(handler);
 
-        var retrieved = await _registry.GetToolAsync("read_file");
+        var retrieved = await _registry.GetToolAsync(ToolName.Parse("read_file"));
         retrieved.Should().BeSameAs(handler);
     }
 
@@ -58,7 +58,7 @@ public sealed class LocalToolRegistryTest : IAsyncLifetime {
         await _registry.RegisterToolAsync(handler1);
         await _registry.RegisterToolAsync(handler2);
 
-        var retrieved = await _registry.GetToolAsync("tool_a");
+        var retrieved = await _registry.GetToolAsync(ToolName.Parse("tool_a"));
         retrieved.Should().BeSameAs(handler2);
         (await _registry.GetCountAsync()).Should().Be(1);
     }
@@ -66,11 +66,11 @@ public sealed class LocalToolRegistryTest : IAsyncLifetime {
     [Fact]
     public async Task RegisterToolAsync_WithKindAndGroup_RegistersCorrectly() {
         await _registry.RegisterToolAsync(
-            "bash", "shell tool", new ToolSchema(),
+            ToolName.Parse("bash"), "shell tool", new ToolSchema(),
             static (name, args, ct, onProgress) => Task.FromResult(new ToolResult()),
             kind: ToolKind.Mcp, groupName: "shell");
 
-        var handler = await _registry.GetToolAsync("bash");
+        var handler = await _registry.GetToolAsync(ToolName.Parse("bash"));
         handler.Should().NotBeNull();
         handler!.Kind.Should().Be(ToolKind.Mcp);
         handler.GroupName.Should().Be("shell");
@@ -81,23 +81,37 @@ public sealed class LocalToolRegistryTest : IAsyncLifetime {
     [Fact]
     public async Task UnregisterToolAsync_ExistingTool_ReturnsTrue() {
         await _registry.RegisterToolAsync(CreateHandler("tool_a"));
-        var result = await _registry.UnregisterToolAsync("tool_a");
+        var result = await _registry.UnregisterToolAsync(ToolName.Parse("tool_a"));
         result.Should().BeTrue();
-        (await _registry.GetToolAsync("tool_a")).Should().BeNull();
+        (await _registry.GetToolAsync(ToolName.Parse("tool_a"))).Should().BeNull();
     }
 
     [Fact]
     public async Task UnregisterToolAsync_NonExistentTool_ReturnsFalse() {
-        var result = await _registry.UnregisterToolAsync("nonexistent");
+        var result = await _registry.UnregisterToolAsync(ToolName.Parse("nonexistent"));
         result.Should().BeFalse();
     }
 
     [Fact]
     public async Task UnregisterToolAsync_NullOrEmptyName_ThrowsArgumentException() {
-        var act1 = async () => await _registry.UnregisterToolAsync(null!);
-        var act2 = async () => await _registry.UnregisterToolAsync("");
+        var act1 = async () => await _registry.UnregisterToolAsync(ToolName.From(null!));
+        var act2 = async () => await _registry.UnregisterToolAsync(ToolName.From(""));
         await act1.Should().ThrowAsync<ArgumentException>();
         await act2.Should().ThrowAsync<ArgumentException>();
+    }
+
+    [Fact]
+    public async Task ReadAndExecute_EmptyName_ThrowsArgumentException() {
+        await _registry.RegisterToolAsync(CreateHandler("echo"));
+
+        var actGet = async () => await _registry.GetToolAsync(ToolName.From(null!));
+        var actContains = async () => await _registry.ContainsToolAsync(ToolName.From(null!));
+        var actExecute = async () => await _registry.ExecuteToolAsync(ToolName.From(""), new Dictionary<string, JsonElement>());
+
+        await actGet.Should().ThrowAsync<ArgumentException>();
+        (await _registry.GetToolInfoAsync(ToolName.From(""))).Should().BeNull();
+        await actContains.Should().ThrowAsync<ArgumentException>();
+        await actExecute.Should().ThrowAsync<ArgumentException>();
     }
 
     // === GetGroupNamesAsync ===
@@ -144,10 +158,10 @@ public sealed class LocalToolRegistryTest : IAsyncLifetime {
         var systemTools = await _registry.GetToolsByKindAsync(ToolKind.System);
         var mcpTools = await _registry.GetToolsByKindAsync(ToolKind.Mcp);
 
-        systemTools.Should().ContainSingle(kvp => kvp.Key == "sys_tool");
+        systemTools.Should().ContainSingle(kvp => kvp.Key.Value == "sys_tool");
         mcpTools.Count.Should().Be(2);
-        mcpTools.Should().ContainKey("mcp_tool");
-        mcpTools.Should().ContainKey("mcp_tool2");
+        mcpTools.Should().ContainKey(ToolName.Parse("mcp_tool"));
+        mcpTools.Should().ContainKey(ToolName.Parse("mcp_tool2"));
     }
 
     // === GetToolsByGroupAsync ===
@@ -174,15 +188,15 @@ public sealed class LocalToolRegistryTest : IAsyncLifetime {
 
         var fileOps = await _registry.GetToolsByGroupAsync("file_ops");
         fileOps.Count.Should().Be(2);
-        fileOps.Should().ContainKey("read");
-        fileOps.Should().ContainKey("write");
+        fileOps.Should().ContainKey(ToolName.Parse("read"));
+        fileOps.Should().ContainKey(ToolName.Parse("write"));
     }
 
     [Fact]
     public async Task GetToolsByGroupAsync_CaseInsensitive_ReturnsCorrectGroup() {
         await _registry.RegisterToolAsync(CreateHandler("read", groupName: "FileOps"));
         var result = await _registry.GetToolsByGroupAsync("fileops");
-        result.Should().ContainKey("read");
+        result.Should().ContainKey(ToolName.Parse("read"));
     }
 
     // === _kindIndex 维护 ===
@@ -190,9 +204,9 @@ public sealed class LocalToolRegistryTest : IAsyncLifetime {
     [Fact]
     public async Task KindIndex_RegisterThenUnregister_IndexIsEmpty() {
         await _registry.RegisterToolAsync(CreateHandler("tool_a", kind: ToolKind.Mcp));
-        (await _registry.GetToolsByKindAsync(ToolKind.Mcp)).Should().ContainKey("tool_a");
+        (await _registry.GetToolsByKindAsync(ToolKind.Mcp)).Should().ContainKey(ToolName.Parse("tool_a"));
 
-        await _registry.UnregisterToolAsync("tool_a");
+        await _registry.UnregisterToolAsync(ToolName.Parse("tool_a"));
         (await _registry.GetToolsByKindAsync(ToolKind.Mcp)).Should().BeEmpty();
     }
 
@@ -204,7 +218,7 @@ public sealed class LocalToolRegistryTest : IAsyncLifetime {
         // 旧 kind 索引应被清除
         (await _registry.GetToolsByKindAsync(ToolKind.System)).Should().BeEmpty();
         // 新 kind 索引应有记录
-        (await _registry.GetToolsByKindAsync(ToolKind.Mcp)).Should().ContainKey("tool_a");
+        (await _registry.GetToolsByKindAsync(ToolKind.Mcp)).Should().ContainKey(ToolName.Parse("tool_a"));
     }
 
     // === _groupIndex 维护 ===
@@ -212,9 +226,9 @@ public sealed class LocalToolRegistryTest : IAsyncLifetime {
     [Fact]
     public async Task GroupIndex_RegisterThenUnregister_GroupIsEmpty() {
         await _registry.RegisterToolAsync(CreateHandler("tool_a", groupName: "g1"));
-        (await _registry.GetToolsByGroupAsync("g1")).Should().ContainKey("tool_a");
+        (await _registry.GetToolsByGroupAsync("g1")).Should().ContainKey(ToolName.Parse("tool_a"));
 
-        await _registry.UnregisterToolAsync("tool_a");
+        await _registry.UnregisterToolAsync(ToolName.Parse("tool_a"));
         (await _registry.GetToolsByGroupAsync("g1")).Should().BeEmpty();
     }
 
@@ -226,7 +240,7 @@ public sealed class LocalToolRegistryTest : IAsyncLifetime {
         // 旧组应不再包含该工具
         (await _registry.GetToolsByGroupAsync("g1")).Should().BeEmpty();
         // 新组应包含该工具
-        (await _registry.GetToolsByGroupAsync("g2")).Should().ContainKey("tool_a");
+        (await _registry.GetToolsByGroupAsync("g2")).Should().ContainKey(ToolName.Parse("tool_a"));
     }
 
     [Fact]
@@ -262,7 +276,7 @@ public sealed class LocalToolRegistryTest : IAsyncLifetime {
         await _registry.RegisterToolAsync(CreateHandler("my_tool", "my description"));
 
         eventArgs.Should().NotBeNull();
-        eventArgs!.ToolName.Should().Be("my_tool");
+        eventArgs!.ToolName.Value.Should().Be("my_tool");
         eventArgs.Description.Should().Be("my description");
     }
 
@@ -273,10 +287,10 @@ public sealed class LocalToolRegistryTest : IAsyncLifetime {
         _registry.ToolUnregistered += _onToolUnregistered;
 
         await _registry.RegisterToolAsync(CreateHandler("my_tool"));
-        await _registry.UnregisterToolAsync("my_tool");
+        await _registry.UnregisterToolAsync(ToolName.Parse("my_tool"));
 
         eventArgs.Should().NotBeNull();
-        eventArgs!.ToolName.Should().Be("my_tool");
+        eventArgs!.ToolName.Value.Should().Be("my_tool");
     }
 
     [Fact]
@@ -296,12 +310,12 @@ public sealed class LocalToolRegistryTest : IAsyncLifetime {
     [Fact]
     public async Task ContainsToolAsync_ExistingTool_ReturnsTrue() {
         await _registry.RegisterToolAsync(CreateHandler("tool_a"));
-        (await _registry.ContainsToolAsync("tool_a")).Should().BeTrue();
+        (await _registry.ContainsToolAsync(ToolName.Parse("tool_a"))).Should().BeTrue();
     }
 
     [Fact]
     public async Task ContainsToolAsync_NonExistentTool_ReturnsFalse() {
-        (await _registry.ContainsToolAsync("nonexistent")).Should().BeFalse();
+        (await _registry.ContainsToolAsync(ToolName.Parse("nonexistent"))).Should().BeFalse();
     }
 
     // === GetCountAsync ===
@@ -316,7 +330,7 @@ public sealed class LocalToolRegistryTest : IAsyncLifetime {
         await _registry.RegisterToolAsync(CreateHandler("b"));
         (await _registry.GetCountAsync()).Should().Be(2);
 
-        await _registry.UnregisterToolAsync("a");
+        await _registry.UnregisterToolAsync(ToolName.Parse("a"));
         (await _registry.GetCountAsync()).Should().Be(1);
     }
 
@@ -329,22 +343,22 @@ public sealed class LocalToolRegistryTest : IAsyncLifetime {
 
         var all = await _registry.GetAllToolsAsync();
         all.Count.Should().Be(2);
-        all.Should().ContainKey("a");
-        all.Should().ContainKey("b");
+        all.Should().ContainKey(ToolName.Parse("a"));
+        all.Should().ContainKey(ToolName.Parse("b"));
     }
 
     // === ExecuteToolAsync ===
 
     [Fact]
     public async Task ExecuteToolAsync_NonExistentTool_ReturnsError() {
-        var result = await _registry.ExecuteToolAsync("nonexistent", new Dictionary<string, JsonElement>());
+        var result = await _registry.ExecuteToolAsync(ToolName.Parse("nonexistent"), new Dictionary<string, JsonElement>());
         result.IsError.Should().BeTrue();
     }
 
     [Fact]
     public async Task ExecuteToolAsync_ExistingTool_ExecutesSuccessfully() {
         await _registry.RegisterToolAsync(CreateHandler("echo"));
-        var result = await _registry.ExecuteToolAsync("echo", new Dictionary<string, JsonElement>());
+        var result = await _registry.ExecuteToolAsync(ToolName.Parse("echo"), new Dictionary<string, JsonElement>());
         result.IsError.Should().BeFalse();
     }
 }

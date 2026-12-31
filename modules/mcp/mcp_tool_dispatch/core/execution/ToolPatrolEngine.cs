@@ -62,7 +62,7 @@ public sealed class ToolPatrolEngine : IToolPatrolEngine {
             var args = BuildMinimalArguments(tool);
             using var cts = new CancellationTokenSource(PerToolTimeoutMs);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, cts.Token);
-            var result = await _gateway.ExecuteAsync(tool.Name, args, linked.Token).ConfigureAwait(false);
+            var result = await _gateway.ExecuteAsync(ToolName.Parse(tool.Name), args, linked.Token).ConfigureAwait(false);
 
             var errorMsg = result.IsError ? result.Content.FirstOrDefault()?.Text : null;
             sw.Stop();

@@ -31,7 +31,7 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
 
     private void SetupToolSuccess(string resultText = "ok") {
         _toolGatewayMock
-            .Setup(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Setup(x => x.ExecuteAsync(It.IsAny<ToolName>(), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(new ToolResult { Content = new List<ToolContent> { new() { Type = ToolContentType.Text, Text = resultText } } });
     }
 
@@ -90,10 +90,10 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
     [Fact]
     public async Task ExecuteDagAsync_StepFailure_ShouldRecordFailedInSnapshot() {
         _toolGatewayMock
-            .Setup(x => x.ExecuteAsync("tool_a", It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Setup(x => x.ExecuteAsync(ToolName.Parse("tool_a"), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(new ToolResult { Content = new List<ToolContent> { new() { Type = ToolContentType.Text, Text = "ok" } } });
         _toolGatewayMock
-            .Setup(x => x.ExecuteAsync("tool_fail", It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Setup(x => x.ExecuteAsync(ToolName.Parse("tool_fail"), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ThrowsAsync(new JoinCode.Abstractions.Exceptions.WorkflowException("tool failed", "TOOL_ERROR"));
 
         await using var executor = CreateExecutor();
@@ -139,8 +139,8 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
 
         await executor.ExecuteWorkflowAsync(definition).ConfigureAwait(true);
 
-        _toolGatewayMock.Verify(x => x.ExecuteAsync("tool_a", It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never, "快照中已完成的步骤不应重复执行");
-        _toolGatewayMock.Verify(x => x.ExecuteAsync("tool_b", It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Once, "未完成的步骤应执行");
+        _toolGatewayMock.Verify(x => x.ExecuteAsync(ToolName.Parse("tool_a"), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never, "快照中已完成的步骤不应重复执行");
+        _toolGatewayMock.Verify(x => x.ExecuteAsync(ToolName.Parse("tool_b"), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Once, "未完成的步骤应执行");
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
         await using var executor2 = CreateExecutor();
         var result = await executor2.ExecuteWorkflowAsync(CreateDagWorkflow(WorkflowId.From("wf-restart"))).ConfigureAwait(true);
 
-        _toolGatewayMock.Verify(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never, "重启后所有步骤应从快照恢复,不重复执行");
+        _toolGatewayMock.Verify(x => x.ExecuteAsync(It.IsAny<ToolName>(), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never, "重启后所有步骤应从快照恢复,不重复执行");
         result.Status.Should().Be(TaskExecutionStatus.Completed);
     }
 
@@ -214,7 +214,7 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
         var result = await executor.ExecuteWorkflowAsync(definition).ConfigureAwait(true);
 
         result.Status.Should().Be(TaskExecutionStatus.Completed);
-        _toolGatewayMock.Verify(x => x.ExecuteAsync("tool_a", It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Once, "快照不一致时应从头执行");
+        _toolGatewayMock.Verify(x => x.ExecuteAsync(ToolName.Parse("tool_a"), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Once, "快照不一致时应从头执行");
     }
 
     [Fact]
@@ -240,7 +240,7 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
         await using var executor2 = CreateExecutor();
         var result = await executor2.ExecuteWorkflowAsync(definition).ConfigureAwait(true);
 
-        _toolGatewayMock.Verify(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never, "Sequential 重启后所有步骤应从快照恢复");
+        _toolGatewayMock.Verify(x => x.ExecuteAsync(It.IsAny<ToolName>(), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never, "Sequential 重启后所有步骤应从快照恢复");
         result.Status.Should().Be(TaskExecutionStatus.Completed);
     }
 
@@ -267,7 +267,7 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
         await using var executor2 = CreateExecutor();
         var result = await executor2.ExecuteWorkflowAsync(definition).ConfigureAwait(true);
 
-        _toolGatewayMock.Verify(x => x.ExecuteAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never, "Parallel 重启后所有步骤应从快照恢复");
+        _toolGatewayMock.Verify(x => x.ExecuteAsync(It.IsAny<ToolName>(), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()), Times.Never, "Parallel 重启后所有步骤应从快照恢复");
         result.Status.Should().Be(TaskExecutionStatus.Completed);
     }
 
@@ -291,10 +291,10 @@ public sealed class WorkflowTaskExecutorCheckpointTests : IDisposable {
     [Fact]
     public async Task ExecuteDagAsync_WithProgressSink_ShouldPushFailedOnFailure() {
         _toolGatewayMock
-            .Setup(x => x.ExecuteAsync("tool_a", It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Setup(x => x.ExecuteAsync(ToolName.Parse("tool_a"), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ReturnsAsync(new ToolResult { Content = new List<ToolContent> { new() { Type = ToolContentType.Text, Text = "ok" } } });
         _toolGatewayMock
-            .Setup(x => x.ExecuteAsync("tool_fail", It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
+            .Setup(x => x.ExecuteAsync(ToolName.Parse("tool_fail"), It.IsAny<Dictionary<string, System.Text.Json.JsonElement>>(), It.IsAny<CancellationToken>(), It.IsAny<ToolProgressCallback?>()))
             .ThrowsAsync(new JoinCode.Abstractions.Exceptions.WorkflowException("failed", "ERR"));
 
         var sink = new RecordingWorkflowProgressSink();

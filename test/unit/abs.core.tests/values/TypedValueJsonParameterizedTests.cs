@@ -23,7 +23,8 @@ public sealed partial class TypedValueJsonContractTests {
         GitBranchName,
         CommitSha,
         MimeType,
-        FileExtension
+        FileExtension,
+        ToolName
     }
 
     private static readonly Dictionary<ValueJsonKind, Func<string, object?>> JsonReaders = new() {
@@ -44,7 +45,8 @@ public sealed partial class TypedValueJsonContractTests {
         [ValueJsonKind.GitBranchName] = json => JsonSerializer.Deserialize(json, ValueTestJsonContext.Default.GitBranchNameRef),
         [ValueJsonKind.CommitSha] = json => JsonSerializer.Deserialize(json, ValueTestJsonContext.Default.CommitShaRef),
         [ValueJsonKind.MimeType] = json => JsonSerializer.Deserialize(json, ValueTestJsonContext.Default.MimeTypeRef),
-        [ValueJsonKind.FileExtension] = json => JsonSerializer.Deserialize(json, ValueTestJsonContext.Default.FileExtensionRef)
+        [ValueJsonKind.FileExtension] = json => JsonSerializer.Deserialize(json, ValueTestJsonContext.Default.FileExtensionRef),
+        [ValueJsonKind.ToolName] = json => JsonSerializer.Deserialize(json, ValueTestJsonContext.Default.ToolNameRef)
     };
 
     private static readonly Dictionary<ValueJsonKind, (string Json, Action<object?> Assert)> NullCases = new() {
@@ -83,7 +85,9 @@ public sealed partial class TypedValueJsonContractTests {
         [ValueJsonKind.MimeType] = ("""{"mime":null,"optionalMime":null}""", dto => {
             var r = (MimeTypeRef)dto!; r.Mime.IsEmpty.Should().BeTrue(); r.OptionalMime.Should().BeNull(); }),
         [ValueJsonKind.FileExtension] = ("""{"extension":null,"optionalExtension":null}""", dto => {
-            var r = (FileExtensionRef)dto!; r.Extension.IsEmpty.Should().BeTrue(); r.OptionalExtension.Should().BeNull(); })
+            var r = (FileExtensionRef)dto!; r.Extension.IsEmpty.Should().BeTrue(); r.OptionalExtension.Should().BeNull(); }),
+        [ValueJsonKind.ToolName] = ("""{"name":null,"optionalName":null}""", dto => {
+            var r = Assert.IsType<ToolNameRef>(dto); r.Name.IsEmpty.Should().BeTrue(); r.OptionalName.Should().BeNull(); })
     };
 
     [Theory]
@@ -105,6 +109,7 @@ public sealed partial class TypedValueJsonContractTests {
     [InlineData(ValueJsonKind.CommitSha)]
     [InlineData(ValueJsonKind.MimeType)]
     [InlineData(ValueJsonKind.FileExtension)]
+    [InlineData(ValueJsonKind.ToolName)]
     public void JsonNull_NormalizesToDefault_AndOptionalNullStaysNull(ValueJsonKind kind) {
         var (json, assert) = NullCases[kind];
         assert(JsonReaders[kind](json));
@@ -150,6 +155,8 @@ public sealed partial class TypedValueJsonContractTests {
     [InlineData(ValueJsonKind.MimeType, """{"mime":123}""")]
     [InlineData(ValueJsonKind.FileExtension, """{"extension":".tar.gz"}""")]
     [InlineData(ValueJsonKind.FileExtension, """{"extension":123}""")]
+    [InlineData(ValueJsonKind.ToolName, """{"name":"a b"}""")]
+    [InlineData(ValueJsonKind.ToolName, """{"name":123}""")]
     public void InvalidJsonPayload_ThrowsJsonException(ValueJsonKind kind, string json) {
         var act = () => JsonReaders[kind](json);
         act.Should().Throw<JsonException>();

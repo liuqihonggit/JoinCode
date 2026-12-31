@@ -63,3 +63,6 @@ values:
   - name: FileExtension
     kind: mime
     file: modules/abstractions/abstractions_primitives_shared/values/FileExtension.cs
+  - name: ToolName
+    kind: tool
+    file: modules/abstractions/abstractions_primitives_shared/values/ToolName.cs

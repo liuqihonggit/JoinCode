@@ -39,7 +39,9 @@ public sealed class NotebookServiceTests : IDisposable {
         doc.Metadata.KernelSpec.Name.Should().Be("python 3");
         doc.Metadata.LanguageInfo.Should().NotBeNull();
         doc.Metadata.LanguageInfo!.Name.Should().Be("python");
+        doc.Metadata.LanguageInfo.MimeType.Should().NotBeNull();
         doc.Metadata.LanguageInfo.MimeType!.Value.ToString().Should().Be("text/x-python");
+        doc.Metadata.LanguageInfo.FileExtension.Should().NotBeNull();
         doc.Metadata.LanguageInfo.FileExtension!.Value.ToString().Should().Be("py");
     }
 
@@ -56,6 +58,7 @@ public sealed class NotebookServiceTests : IDisposable {
 
         var loaded = await _service.LoadAsync("/notebook.ipynb");
         loaded.Should().NotBeNull();
+        loaded.Metadata.LanguageInfo.Should().NotBeNull();
         loaded!.Metadata.LanguageInfo!.FileExtension.Should().Be(FileExtension.Parse("py"));
     }
 

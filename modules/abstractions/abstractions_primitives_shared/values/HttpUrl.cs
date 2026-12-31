@@ -94,8 +94,11 @@ internal static class UrlValueRules {
     internal static readonly string[] EndpointSchemes = ["http", "https", "ws", "wss"];
 
     /// <summary>按协议白名单校验字符串形式的绝对地址。</summary>
-    internal static bool TryCreate(string? value, string[] allowedSchemes, out Uri canonical) {
-        canonical = null!;
+    /// <param name="value">待校验字符串。</param>
+    /// <param name="allowedSchemes">允许的协议白名单。</param>
+    /// <param name="canonical">成功时为绝对 URI；失败时为 null。</param>
+    internal static bool TryCreate(string? value, string[] allowedSchemes, [NotNullWhen(true)] out Uri? canonical) {
+        canonical = null;
         if (string.IsNullOrWhiteSpace(value)) return false;
         if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out var candidate)) return false;
         if (!IsAllowed(candidate, allowedSchemes)) return false;

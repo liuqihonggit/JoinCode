@@ -95,12 +95,14 @@ public readonly record struct SemanticVersion : IComparable<SemanticVersion> {
         if (core != 0) return core;
 
         // 无预发布标识的版本优先于带预发布标识的版本。
-        if (PreRelease is null && other.PreRelease is null) return 0;
-        if (PreRelease is null) return 1;
-        if (other.PreRelease is null) return -1;
+        var leftPreRelease = PreRelease;
+        var rightPreRelease = other.PreRelease;
+        if (leftPreRelease is null && rightPreRelease is null) return 0;
+        if (leftPreRelease is null) return 1;
+        if (rightPreRelease is null) return -1;
 
-        var leftIds = PreRelease.Split('.');
-        var rightIds = other.PreRelease!.Split('.');
+        var leftIds = leftPreRelease.Split('.');
+        var rightIds = rightPreRelease.Split('.');
         var common = Math.Min(leftIds.Length, rightIds.Length);
         for (var i = 0; i < common; i++) {
             var left = leftIds[i];

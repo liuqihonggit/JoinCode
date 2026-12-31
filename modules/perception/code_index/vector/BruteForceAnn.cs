@@ -252,12 +252,22 @@ public sealed class BruteForceAnn : IAnnSearch {
     /// <para>Vectors 为按入库序号拼接的原始向量（count × Dim，只做连续拷贝不做缩放），InvNorms 为 1/|v|（零向量为 0）。</para>
     /// </summary>
     private sealed class FlatSnapshot {
-        public object Source = null!;
-        public string[] Ids = [];
-        public float[] Vectors = [];
-        public float[] InvNorms = [];
-        public int Dim;
-        public int Count;
+        public readonly object Source;
+        public readonly string[] Ids;
+        public readonly float[] Vectors;
+        public readonly float[] InvNorms;
+        public readonly int Dim;
+        public readonly int Count;
+
+        /// <summary>按构建结果初始化平铺快照。</summary>
+        public FlatSnapshot(object source, string[] ids, float[] vectors, float[] invNorms, int dim, int count) {
+            Source = source;
+            Ids = ids;
+            Vectors = vectors;
+            InvNorms = invNorms;
+            Dim = dim;
+            Count = count;
+        }
 
         /// <summary>按当前字典版本构建平铺缓存；维度不一致抛 ArgumentException。</summary>
         public static FlatSnapshot Build(ImmutableHamT<string, float[]> source, int dim) {
@@ -295,14 +305,7 @@ public sealed class BruteForceAnn : IAnnSearch {
                     })
                     .Sum();
             }
-            return new FlatSnapshot {
-                Source = source,
-                Ids = ids,
-                Vectors = vectors,
-                InvNorms = invNorms,
-                Dim = dim,
-                Count = count,
-            };
+            return new FlatSnapshot(source, ids, vectors, invNorms, dim, count);
         }
 
         private static void FillRange(float[][] refs, float[] vectors, float[] invNorms, int dim, int start, int end) {

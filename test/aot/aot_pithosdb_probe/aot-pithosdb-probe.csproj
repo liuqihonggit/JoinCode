@@ -10,6 +10,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsAotCompatible>true</IsAotCompatible>
     <ExcludeTestSdk>true</ExcludeTestSdk>
+    <!-- 手动 AOT 探针仅引用 NuGet PithosDB，刻意做真实磁盘持久化验证；CI 亦以 -p:JccAnalyzers=false 运行 -->
+    <ExcludeJccAnalyzers>true</ExcludeJccAnalyzers>
   </PropertyGroup>
 
   <ItemGroup>

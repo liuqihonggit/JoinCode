@@ -641,7 +641,7 @@ public class DagTests {
     [Trait("Category", "Deterministic")]
     public void AddNode_NullId_ThrowsArgumentException() {
         var dag = new Dag<string>();
-        var node = new DagNode<string> { Id = null!, Payload = "x" };
+        var node = new DagNode<string> { Id = NullString(), Payload = "x" };
         var act = () => dag.AddNode(node);
         act.Should().Throw<ArgumentException>().WithMessage("*节点 Id*");
     }
@@ -680,4 +680,6 @@ public class DagTests {
         var act = () => dag.AddEdge(edge);
         act.Should().Throw<ArgumentException>().WithMessage("*ToId*");
     }
+
+    private static string NullString() => null!;
 }

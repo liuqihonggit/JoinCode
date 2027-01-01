@@ -26,6 +26,7 @@ global using ServiceLifetime = JoinCode.Abstractions.Attributes.ServiceLifetime;
 global using Structura.Collections;
 global using JoinCode.Abstractions.Configuration.FeatureFlags;
 global using JoinCode.Abstractions.Ids;
+global using JoinCode.Abstractions.Values;
 global using OpenTelemetry;
 global using OpenTelemetry.Exporter;
 global using OpenTelemetry.Metrics;

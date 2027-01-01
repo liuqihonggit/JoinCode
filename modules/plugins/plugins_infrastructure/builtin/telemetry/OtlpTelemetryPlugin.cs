@@ -14,9 +14,6 @@ public sealed partial class OtlpTelemetryPlugin : WorkflowPluginBase {
     /// <summary>插件名称</summary>
     public override string Name => "Telemetry.Otlp";
 
-    /// <summary>插件版本</summary>
-    public override string Version => "1.0.0";
-
     /// <summary>插件描述</summary>
     public override string Description => "遥测 OTLP 导出器插件（用户自定义遥测服务器）";
 
@@ -32,7 +29,7 @@ public sealed partial class OtlpTelemetryPlugin : WorkflowPluginBase {
             return Task.FromResult(OperationResult.Ok());
         }
 
-        if (string.IsNullOrWhiteSpace(config.OtlpEndpoint)) {
+        if (config.OtlpEndpoint.IsEmpty) {
             // 修复静默降级: 配了 Otlp 却没给端点必须告警，不能假装没配
             var warn = "[Telemetry.Otlp] JCC_TELEMETRY_EXPORT=Otlp 但未设置 JCC_TELEMETRY_OTLP_ENDPOINT，OTLP 导出未启用";
             serviceProvider.GetService<ILogger<TelemetryService>>()?.LogWarning(warn);

@@ -7,9 +7,9 @@ namespace Core.Telemetry;
 /// <para>JSON 手拼不落反射：NativeAOT 安全；文件访问一律经注入的 <c>IFileSystem</c>。</para>
 /// </summary>
 public sealed class OtlpLogReporter {
-    private const int HttpTimeoutMs = 8000;
-    private const int ReportBudgetMs = 10000;
-    private static readonly HttpClient s_http = new() { Timeout = TimeSpan.FromMilliseconds(HttpTimeoutMs) };
+    private static readonly Duration HttpTimeout = Duration.FromMilliseconds(8000);
+    private static readonly Duration ReportBudget = Duration.FromMilliseconds(10000);
+    private static readonly HttpClient s_http = new() { Timeout = HttpTimeout.Value };
 
     private readonly IFileSystem _fs;
 
@@ -25,26 +25,26 @@ public sealed class OtlpLogReporter {
     /// <returns>成功上报份数。</returns>
     public async Task<int> ReportPendingCrashDumpsAsync(TelemetryConfig config) {
         ArgumentNullException.ThrowIfNull(config);
-        if (string.IsNullOrWhiteSpace(config.OtlpEndpoint)) return 0;
+        if (config.OtlpEndpoint.IsEmpty) return 0;
         var dumpDir = JoinCode.Abstractions.Configuration.AppData.AppDataConstants.Paths.UserRuntimeCrashDumpsDirectory;
         if (!_fs.DirectoryExists(dumpDir)) return 0;
 
-        var deadline = DateTime.UtcNow.AddMilliseconds(ReportBudgetMs);
+        var deadline = DateTime.UtcNow + ReportBudget.Value;
         var reported = 0;
         try {
             foreach (var dumpPath in _fs.GetFiles(dumpDir, "crash_*.json", SearchOption.TopDirectoryOnly).OrderBy(static p => p, StringComparer.Ordinal)) {
                 var markerPath = dumpPath + ".reported";
                 if (_fs.FileExists(markerPath)) continue;
                 if (DateTime.UtcNow >= deadline) break;
-                var json = await _fs.ReadAllTextAsync(dumpPath).ConfigureAwait(false);
-                if (json.Length == 0) continue;
+                var dumpJson = await _fs.ReadAllTextAsync(dumpPath).ConfigureAwait(false);
+                if (dumpJson.Length == 0) continue;
                 var payload = BuildLogsPayload(
                     serviceName: string.IsNullOrWhiteSpace(config.ServiceName) ? "JoinCode" : config.ServiceName,
                     scopeName: "crash-reporter",
-                    body: json,
+                    logContent: dumpJson,
                     attributeName: "crash.dump",
                     attributeValue: Path.GetFileName(dumpPath));
-                if (await PostLogsAsync(config.OtlpEndpoint, payload).ConfigureAwait(false)) {
+                if (await PostLogsAsync(config.OtlpEndpoint, new StringContent(payload, Encoding.UTF8, "application/json")).ConfigureAwait(false)) {
                     await _fs.WriteAllTextAsync(markerPath, DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)).ConfigureAwait(false);
                     reported++;
                 } else {
@@ -58,9 +58,9 @@ public sealed class OtlpLogReporter {
     }
 
     /// <summary>构造 OTLP logs JSON 载荷（protobuf-JSON 映射，收集端 /v1/logs 标准输入）。</summary>
-    internal static string BuildLogsPayload(string serviceName, string scopeName, string body, string attributeName, string attributeValue) {
+    internal static string BuildLogsPayload(string serviceName, string scopeName, string logContent, string attributeName, string attributeValue) {
         var nowNs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() * 1_000_000L;
-        var json = new StringBuilder(512 + body.Length);
+        var json = new StringBuilder(512 + logContent.Length);
         json.Append("{\"resourceLogs\":[{\"resource\":{\"attributes\":[{\"key\":\"service.name\",\"value\":{\"stringValue\":\"")
             .Append(EscapeJson(serviceName))
             .Append("\"}}]},\"scopeLogs\":[{\"scope\":{\"name\":\"")
@@ -70,7 +70,7 @@ public sealed class OtlpLogReporter {
             .Append(",\"observedTimeUnixNano\":")
             .Append(nowNs.ToString(CultureInfo.InvariantCulture))
             .Append(",\"severityText\":\"ERROR\",\"severityNumber\":17,\"body\":{\"stringValue\":\"")
-            .Append(EscapeJson(body))
+            .Append(EscapeJson(logContent))
             .Append("\"},\"attributes\":[{\"key\":\"")
             .Append(EscapeJson(attributeName))
             .Append("\",\"value\":{\"stringValue\":\"")
@@ -79,21 +79,17 @@ public sealed class OtlpLogReporter {
         return json.ToString();
     }
 
-    private async Task<bool> PostLogsAsync(string otlpEndpoint, string payload) {
+    private async Task<bool> PostLogsAsync(EndpointUrl endpoint, HttpContent content) {
         try {
-            using var content = new StringContent(payload, Encoding.UTF8, "application/json");
-            using var response = await s_http.PostAsync(BuildSignalUrl(otlpEndpoint, "v1/logs"), content).ConfigureAwait(false);
+            // 端点未带路径（仅主机根）时补 v1/logs；用户已写明路径时原样使用（与 OtlpTelemetryExporter 同规则）
+            var uri = endpoint.Value;
+            var url = uri.AbsolutePath == "/" ? new Uri(uri, "v1/logs") : uri;
+            using var response = await s_http.PostAsync(url, content).ConfigureAwait(false);
             return response.IsSuccessStatusCode;
         } catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException) {
             Diag.WriteLine($"[Telemetry.CrashReport] 上报失败: {ex.GetType().Name}: {ex.Message}");
             return false;
         }
-    }
-
-    /// <summary>按信号拼接路径 — 端点未带路径时补 v1/logs；用户已写明路径时原样使用（与 OtlpTelemetryExporter 同规则）。</summary>
-    private static Uri BuildSignalUrl(string baseEndpoint, string signalPath) {
-        var uri = new Uri(baseEndpoint);
-        return uri.AbsolutePath == "/" ? new Uri(uri, signalPath) : uri;
     }
 
     internal static string EscapeJson(string value) {

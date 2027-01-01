@@ -9,30 +9,30 @@ namespace JoinCode.PerceptionDaemon;
 /// daemon 不引 OpenTelemetry SDK（保持依赖最小），格式变更须同步两处（ADR 0269）。</para>
 /// </summary>
 internal sealed class WatchdogTelemetryReporter {
-    private const int HttpTimeoutMs = 8000;
-    private static readonly HttpClient s_http = new() { Timeout = TimeSpan.FromMilliseconds(HttpTimeoutMs) };
+    private static readonly Duration HttpTimeout = Duration.FromMilliseconds(8000);
+    private static readonly HttpClient s_http = new() { Timeout = HttpTimeout.Value };
 
-    private readonly string? _otlpEndpoint;
+    private readonly EndpointUrl _otlpEndpoint;
     private readonly IFileSystem _fs;
 
-    /// <summary>注入 OTLP 端点与文件系统抽象（未配置端点时 ReportAsync 为空操作）。</summary>
+    /// <summary>注入 OTLP 端点与文件系统抽象（端点为 Empty 时 ReportHang 为空操作）。</summary>
     /// <param name="otlpEndpoint">用户自定义遥测服务器端点。</param>
     /// <param name="fileSystem">文件系统抽象（读心跳终态用）。</param>
-    internal WatchdogTelemetryReporter(string? otlpEndpoint, IFileSystem fileSystem) {
+    internal WatchdogTelemetryReporter(EndpointUrl otlpEndpoint, IFileSystem fileSystem) {
         ArgumentNullException.ThrowIfNull(fileSystem);
-        _otlpEndpoint = string.IsNullOrWhiteSpace(otlpEndpoint) ? null : otlpEndpoint.Trim();
+        _otlpEndpoint = otlpEndpoint;
         _fs = fileSystem;
     }
 
     /// <summary>是否启用了远端上报。</summary>
-    internal bool Enabled => _otlpEndpoint is not null;
+    internal bool Enabled => !_otlpEndpoint.IsEmpty;
 
     /// <summary>上报一条卡死事件（fire-and-forget，失败只记日志不重试——下一 tick 不再触发同一 watch）。</summary>
     /// <param name="watchId">watch ID。</param>
     /// <param name="target">心跳文件路径。</param>
     /// <param name="reason">触发原因（stale 毫秒数）。</param>
     internal void ReportHang(string watchId, string target, string reason) {
-        if (_otlpEndpoint is null) return;
+        if (_otlpEndpoint.IsEmpty) return;
         if (IsCleanExit(target)) {
             // 终态兜底 — 心跳文件带 exiting = 客户端正常退出（watch 移除的 DELETE 可能已丢失），
             // 不作卡死上报，只留本机记录（ADR 0269 二期）。
@@ -52,7 +52,7 @@ internal sealed class WatchdogTelemetryReporter {
         }
     }
 
-    private static async Task ReportAsync(string endpoint, string watchId, string target, string reason) {
+    private static async Task ReportAsync(EndpointUrl endpoint, string watchId, string target, string reason) {
         try {
             var nowNs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() * 1_000_000L;
             var body = $"客户端看门狗: heartbeat_stale watch={watchId} target={target} reason={reason}";
@@ -70,9 +70,9 @@ internal sealed class WatchdogTelemetryReporter {
                 .Append("]}]}]}]}")
                 .ToString();
             using var content = new StringContent(payload, Encoding.UTF8, "application/json");
-            var url = new Uri(endpoint).AbsolutePath == "/"
-                ? new Uri(new Uri(endpoint), "v1/logs")
-                : new Uri(endpoint);
+            // 端点未带路径（仅主机根）时补 v1/logs；用户已写明路径时原样使用
+            var uri = endpoint.Value;
+            var url = uri.AbsolutePath == "/" ? new Uri(uri, "v1/logs") : uri;
             using var response = await s_http.PostAsync(url, content).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
                 PerceptionDaemonLog.Write($"watchdog report failed status={(int)response.StatusCode}");

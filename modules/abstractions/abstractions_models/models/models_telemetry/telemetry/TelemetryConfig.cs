@@ -12,6 +12,9 @@ public sealed class TelemetryConfig {
             _ => TelemetryExportFormat.None
         };
 
+        EndpointUrl.TryParse(
+            Environment.GetEnvironmentVariable(JccEnvVar.TelemetryOtlpEndpoint.ToValue()), out var otlpEndpoint);
+
         return new TelemetryConfig(skipInit: true) {
             ExportFormat = exportFormat,
             TracingEnabled = Environment.GetEnvironmentVariable(JccEnvVar.TelemetryEnabled.ToValue()) is "false"
@@ -20,19 +23,12 @@ public sealed class TelemetryConfig {
             MetricsEnabled = Environment.GetEnvironmentVariable(JccEnvVar.TelemetryEnabled.ToValue()) is "false"
                 ? false
                 : Environment.GetEnvironmentVariable(JccEnvVar.TelemetryMetrics.ToValue()) is not "false",
-            OtlpEndpoint = NormalizeOtlpEndpoint(
-                Environment.GetEnvironmentVariable(JccEnvVar.TelemetryOtlpEndpoint.ToValue())),
+            OtlpEndpoint = otlpEndpoint,
             OtlpTransport = Environment.GetEnvironmentVariable(JccEnvVar.TelemetryOtlpProtocol.ToValue())
                 is "http" or "http/protobuf" or "http-protobuf"
                     ? TelemetryOtlpTransport.HttpProtobuf
                     : TelemetryOtlpTransport.Grpc
         };
-    }
-
-    /// <summary>规范化 OTLP 端点 — 空白视为未配置（返回 null）。</summary>
-    private static string? NormalizeOtlpEndpoint(string? endpoint) {
-        if (string.IsNullOrWhiteSpace(endpoint)) return null;
-        return endpoint.Trim();
     }
 
     /// <summary>
@@ -59,7 +55,7 @@ public sealed class TelemetryConfig {
     public string ServiceName { get; init; } = BrandConstants.ProductName; // P1-⑦ 委托统一数据源
 
     /// <summary>获取服务版本。</summary>
-    public string ServiceVersion { get; init; } = "1.0.0";
+    public SemanticVersion ServiceVersion { get; init; } = SemanticVersion.Parse("1.0.0");
 
     /// <summary>获取是否启用链路追踪。</summary>
     public bool TracingEnabled { get; init; } = true;
@@ -70,8 +66,8 @@ public sealed class TelemetryConfig {
     /// <summary>获取导出格式。</summary>
     public TelemetryExportFormat ExportFormat { get; init; } = TelemetryExportFormat.None;
 
-    /// <summary>获取 OTLP 端点地址（如 http://localhost:4317）。未配置时为 null。</summary>
-    public string? OtlpEndpoint { get; init; }
+    /// <summary>获取 OTLP 端点地址（如 http://localhost:4317）。未配置时为 <see cref="EndpointUrl.Empty"/>。</summary>
+    public EndpointUrl OtlpEndpoint { get; init; } = EndpointUrl.Empty;
 
     /// <summary>获取 OTLP 传输协议（默认 grpc）。</summary>
     public TelemetryOtlpTransport OtlpTransport { get; init; } = TelemetryOtlpTransport.Grpc;

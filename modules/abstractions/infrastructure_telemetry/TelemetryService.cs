@@ -33,8 +33,8 @@ public sealed partial class TelemetryService : ITelemetryService {
         ArgumentNullException.ThrowIfNull(config);
         _config = config;
         _analyticsSink = analyticsSink;
-        _activitySource = new ActivitySource(config.ServiceName, config.ServiceVersion);
-        _meter = new Meter(config.ServiceName, config.ServiceVersion);
+        _activitySource = new ActivitySource(config.ServiceName, config.ServiceVersion.Value);
+        _meter = new Meter(config.ServiceName, config.ServiceVersion.Value);
 
         _listener = new ActivityListener {
             ShouldListenTo = source => source.Name == config.ServiceName,

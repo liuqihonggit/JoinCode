@@ -118,7 +118,7 @@ public sealed class PerceptionDaemonContractTests {
     public async Task WatchdogTelemetryReporter_CleanExitMarker_DistinguishesExitFromHang() {
         // 回归：正常退出曾被误报为卡死（fix 2027-01-02）— exiting 终态必须跳过远端上报
         var fs = new Testing.Common.Services.InMemoryFileSystem();
-        var reporter = new WatchdogTelemetryReporter(null, fs); // endpoint null — 只测终态判定
+        var reporter = new WatchdogTelemetryReporter(EndpointUrl.Empty, fs); // 端点 Empty — 只测终态判定
         var exitingPath = Path.Combine(Path.GetTempPath(), "jcc-wd-exit.json");
         var runningPath = Path.Combine(Path.GetTempPath(), "jcc-wd-run.json");
         var missingPath = Path.Combine(Path.GetTempPath(), "jcc-wd-missing.json");

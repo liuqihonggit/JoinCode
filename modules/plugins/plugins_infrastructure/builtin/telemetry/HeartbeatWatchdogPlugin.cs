@@ -8,22 +8,22 @@ namespace Core.Telemetry;
 /// <para>开关层级：总开关 JCC_PERCEPTION → 子开关 JCC_PERCEPTION_WATCHDOG（默认开）→ 依赖 JCC_PERCEPTION_DAEMON。</para>
 /// </summary>
 public sealed partial class HeartbeatWatchdogPlugin : WorkflowPluginBase {
-    /// <summary>心跳写入间隔（毫秒）。</summary>
-    private const int HeartbeatIntervalMs = 5000;
+    /// <summary>心跳写入间隔（5s）。</summary>
+    private static readonly Duration HeartbeatInterval = Duration.FromMilliseconds(5000);
 
-    /// <summary>watch 注册重试间隔（毫秒，daemon 未就绪时）。</summary>
-    private const int RegisterRetryMs = 30000;
+    /// <summary>watch 注册重试间隔（daemon 未就绪时）。</summary>
+    private static readonly Duration RegisterRetryInterval = Duration.FromMilliseconds(30000);
 
-    /// <summary>卸载等待心跳循环退出上限（毫秒）。</summary>
-    private const int UnloadWaitMs = 2000;
+    /// <summary>卸载等待心跳循环退出上限。</summary>
+    private static readonly Duration UnloadWait = Duration.FromMilliseconds(2000);
 
-    /// <summary>daemon HTTP 超时（毫秒）。</summary>
-    private const int HttpTimeoutMs = 5000;
+    /// <summary>daemon HTTP 超时。</summary>
+    private static readonly Duration HttpTimeout = Duration.FromMilliseconds(5000);
 
     private IFileSystem? _fileSystem;
     private CancellationTokenSource? _cts;
     private Task? _loop;
-    private string? _heartbeatPath;
+    private FilePath _heartbeatPath = FilePath.Empty;
     private WatchId? _watchId;
     private WatchdogState _state = WatchdogState.Running;
 
@@ -35,9 +35,6 @@ public sealed partial class HeartbeatWatchdogPlugin : WorkflowPluginBase {
 
     /// <summary>插件名称</summary>
     public override string Name => "Telemetry.HeartbeatWatchdog";
-
-    /// <summary>插件版本</summary>
-    public override string Version => "1.0.0";
 
     /// <summary>插件描述</summary>
     public override string Description => "客户端心跳看门狗（jccperception 旁观卡死检测，ADR 0269）";
@@ -63,8 +60,9 @@ public sealed partial class HeartbeatWatchdogPlugin : WorkflowPluginBase {
             return Task.FromResult(OperationResult.Ok());
         }
 
-        _heartbeatPath = JoinCode.Abstractions.Configuration.AppData.AppDataConstants.Paths
-            .UserRuntimeDirectory + Path.DirectorySeparatorChar + "heartbeat" + Path.DirectorySeparatorChar + $"{Environment.ProcessId}.json";
+        _heartbeatPath = FilePath.From(
+            JoinCode.Abstractions.Configuration.AppData.AppDataConstants.Paths.UserRuntimeDirectory
+            + Path.DirectorySeparatorChar + "heartbeat" + Path.DirectorySeparatorChar + $"{Environment.ProcessId}.json");
         _cts = new CancellationTokenSource();
         _loop = Task.Run(() => RunAsync(_cts.Token));
         Diag.WriteLine($"[HeartbeatWatchdog] 启动 pid={Environment.ProcessId} heartbeat={_heartbeatPath}");
@@ -76,12 +74,12 @@ public sealed partial class HeartbeatWatchdogPlugin : WorkflowPluginBase {
         _state = WatchdogState.Exiting;
         try { WriteHeartbeatAsync().GetAwaiter().GetResult(); } catch (Exception ex) { Diag.WriteLine($"[HeartbeatWatchdog] 终态心跳写入失败: {ex.GetType().Name}"); }
         try { _cts?.Cancel(); } catch (ObjectDisposedException ex) { Diag.WriteLine($"[HeartbeatWatchdog] cancel 已释放: {ex.Message}"); }
-        try { _loop?.Wait(TimeSpan.FromMilliseconds(UnloadWaitMs)); } catch (AggregateException ex) { Diag.WriteLine($"[HeartbeatWatchdog] 循环收尾异常: {ex.GetBaseException().Message}"); }
+        try { _loop?.Wait(UnloadWait.Value); } catch (AggregateException ex) { Diag.WriteLine($"[HeartbeatWatchdog] 循环收尾异常: {ex.GetBaseException().Message}"); }
         if (_watchId is { } watchId) {
             // 有界同步等待 DELETE 发出 — 若放任 fire-and-forget，进程先退则 watch 残留，
             // daemon 会在 staleMs 后把正常退出误报为卡死；DELETE 丢失时由终态心跳（exiting）兜底。
             try {
-                var removed = RemoveWatchSafeAsync(watchId).Wait(UnloadWaitMs);
+                var removed = RemoveWatchSafeAsync(watchId).Wait(UnloadWait.Value);
                 if (!removed) Diag.WriteLine("[HeartbeatWatchdog] watch 移除未在时限内完成，由终态心跳兜底");
             } catch (AggregateException ex) {
                 Diag.WriteLine($"[HeartbeatWatchdog] watch 移除异常: {ex.GetBaseException().Message}");
@@ -103,10 +101,10 @@ public sealed partial class HeartbeatWatchdogPlugin : WorkflowPluginBase {
     private async Task RunAsync(CancellationToken cancellationToken) {
         var lastRegisterAttempt = DateTime.MinValue;
         try {
-            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(HeartbeatIntervalMs));
+            using var timer = new PeriodicTimer(HeartbeatInterval.Value);
             while (true) {
                 await WriteHeartbeatAsync().ConfigureAwait(false);
-                if (_watchId is null && (DateTime.UtcNow - lastRegisterAttempt).TotalMilliseconds >= RegisterRetryMs) {
+                if (_watchId is null && DateTime.UtcNow - lastRegisterAttempt >= RegisterRetryInterval.Value) {
                     lastRegisterAttempt = DateTime.UtcNow;
                     _watchId = await TryRegisterWatchAsync(cancellationToken).ConfigureAwait(false);
                 }
@@ -121,16 +119,16 @@ public sealed partial class HeartbeatWatchdogPlugin : WorkflowPluginBase {
 
     /// <summary>写心跳文件（原子性无要求：daemon 只读 LastWriteUtc）。</summary>
     private async Task WriteHeartbeatAsync() {
-        if (_fileSystem is null || _heartbeatPath is null) return;
+        if (_fileSystem is null || _heartbeatPath.IsEmpty) return;
         try {
-            var dir = Path.GetDirectoryName(_heartbeatPath);
+            var dir = Path.GetDirectoryName(_heartbeatPath.Value);
             if (dir is not null && !_fileSystem.DirectoryExists(dir)) _fileSystem.CreateDirectory(dir);
             var json = new StringBuilder(96)
                 .Append("{\"pid\":").Append(Environment.ProcessId.ToString(CultureInfo.InvariantCulture))
                 .Append(",\"state\":\"").Append(_state == WatchdogState.Exiting ? "exiting" : "running")
                 .Append("\",\"updatedAt\":\"").Append(DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture))
                 .Append("\"}");
-            await _fileSystem.WriteAllTextAsync(_heartbeatPath, json.ToString(), cancellationToken: CancellationToken.None).ConfigureAwait(false);
+            await _fileSystem.WriteAllTextAsync(_heartbeatPath.Value, json.ToString(), cancellationToken: CancellationToken.None).ConfigureAwait(false);
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) {
             Diag.WriteLine($"[HeartbeatWatchdog] 心跳写入失败: {ex.GetType().Name}: {ex.Message}");
         }
@@ -147,14 +145,14 @@ public sealed partial class HeartbeatWatchdogPlugin : WorkflowPluginBase {
 
     /// <summary>向 daemon 投递 heartbeat_stale watch；失败返回 null 由下轮重试。</summary>
     private async Task<WatchId?> TryRegisterWatchAsync(CancellationToken cancellationToken) {
-        if (_heartbeatPath is null) return null;
+        if (_heartbeatPath.IsEmpty) return null;
         try {
             var baseUrl = ResolveDaemonBaseUrl();
             var staleMs = FeatureFlagCatalog.GetInt("PerceptionDaemon.WatchdogStaleMs");
             var request = new PerceptionDaemonWatchRequest {
                 SessionId = JoinCode.Abstractions.Ids.SessionId.From("*"),
                 Kind = PerceptionDaemonWatchKinds.HeartbeatStale,
-                Target = _heartbeatPath,
+                Target = _heartbeatPath.Value,
                 Value = Math.Max(1000, staleMs).ToString(CultureInfo.InvariantCulture),
                 Subject = $"客户端心跳看门狗 pid={Environment.ProcessId}",
                 IntervalMs = 15000,
@@ -190,5 +188,5 @@ public sealed partial class HeartbeatWatchdogPlugin : WorkflowPluginBase {
         }
     }
 
-    private static readonly HttpClient s_http = new() { Timeout = TimeSpan.FromMilliseconds(HttpTimeoutMs) };
+    private static readonly HttpClient s_http = new() { Timeout = HttpTimeout.Value };
 }

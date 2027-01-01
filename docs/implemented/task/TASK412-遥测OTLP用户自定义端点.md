@@ -51,6 +51,8 @@
 | `OtlpLogReporter`（Infrastructure.Telemetry） | OtlpTelemetryPlugin 端点就绪后补报 | ✅ | ✅ 开=2 份 dump 推 `/v1/logs`（1903B/695B）+ `.reported` 标记；关=0 请求无标记 |
 | Prometheus 告警降级 | `TelemetryPlugin.InitializeAsync` | ✅ | ✅ 开=启动输出「未接线…导出已停用」；关=零输出 |
 
+强类型收口（TASK396/常量分类门禁驱动）：`TelemetryConfig.OtlpEndpoint`/`ServiceVersion` → `EndpointUrl`/`SemanticVersion` 值对象，daemon 端点链路同步 `EndpointUrl`；时长/预算常量 → `Duration`；心跳路径 → `FilePath`；插件 `Version` 收敛为基类虚拟默认（独立版本线才覆写）。**EndpointUrl 启用消费场景登记**：遥测 OTLP 端点配置链路（TelemetryConfig → OtlpTelemetryExporter/OtlpLogReporter/WatchdogTelemetryReporter），真机验收见本表与 ADR 0269 §2。
+
 二值验收（同一输入、关→开各跑一次，AI 亲测）：见 ADR 0269 §2 二期表。
 未验证路径：gRPC 协议真机（默认协议，未起 gRPC 收集端）；daemon 触发上报的 gRPC 端点形态（logs 仅 JSON 通道）；GUI/TUI 宿主下看门狗行为（与 doctor 同插件链路，预期一致）。
 

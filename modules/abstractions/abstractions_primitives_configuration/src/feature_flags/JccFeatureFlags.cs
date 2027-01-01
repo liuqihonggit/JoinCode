@@ -504,6 +504,12 @@ public static class JccFeatureFlags {
     /// <summary>CLI 模型参数-推理摘要子开关（挂在 CliTuningParams 下；开启时 --reasoning-summary 生效）。</summary>
     public static bool CliTuningSummaryEnabled => IsEnabled(JccFeatureFlag.CliTuningSummary);
 
+    /// <summary>月度花费读总开关（默认关闭；开启后 /status 显示当月花费与月限额使用率）。</summary>
+    public static bool MonthlySpendEnabled => IsEnabled(JccFeatureFlag.MonthlySpend);
+
+    /// <summary>月度花费警告子开关（挂在 MonthlySpend 下；开启时当月花费达到月限额 70% / 85% 输出告警）。</summary>
+    public static bool MonthlySpendAlertsEnabled => IsEnabled(JccFeatureFlag.MonthlySpendAlerts);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

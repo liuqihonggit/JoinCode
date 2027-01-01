@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（163 项）
+# flags：布尔安全开关（165 项）
 schema_version: 1
 
 flags:
@@ -1238,3 +1238,18 @@ flags:
     group: behavior
     parent: CliTuningParams
     description: "CLI 模型参数-推理摘要子开关（默认启用；挂在 CliTuningParams 下，开启时 --reasoning-summary 经 JCC_REASONING_SUMMARY 写入 Responses 请求 reasoning.summary，关闭时忽略该参数）"
+  - key: MonthlySpend
+    env: JCC_MONTHLY_SPEND
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "月度花费读总开关（默认关闭；开启后 /status 概览显示当月花费与月限额使用率，对齐 Codex 0.178 /status 月度支出）"
+  - key: MonthlySpendAlerts
+    env: JCC_MONTHLY_SPEND_ALERTS
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: MonthlySpend
+    description: "月度花费警告子开关（默认启用；挂在 MonthlySpend 下，开启时当月花费达到月限额 70% / 85% 时在 /status 输出告警行）"

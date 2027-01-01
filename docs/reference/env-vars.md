@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **254** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **256** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -128,6 +128,8 @@
 | `JCC_META_MEMORY` | 工具与外围 | 用户 | 项目常驻元记忆固定字符预算闭环总开关（默认开启；关闭回退既有 memory 段与文件工具语义，见 ADR 0247）。 | `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs` |
 | `JCC_META_MEMORY_TOPIC_LAYERS` | 工具与外围 | 用户 | 项目记忆索引+主题分层开关（默认开启；每回合注入 .jcc/memory/MEMORY.md 索引，正文主题按需读取；关闭回退扁平 .jcc/MEMORY.md 全文模式，见 ADR 0249）。 | `modules/cognition/brain_context_tests/compact/core/ExtractMemoriesCallbackTests.cs`, `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs`, `modules/cognition/hands_skills_tests/MemoryWiringFlagsTests.cs` 等 5 处 |
 | `JCC_MODEL_ID` | 模型与供应商 | 用户 | 当前使用的模型 ID。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 7 处 |
+| `JCC_MONTHLY_SPEND` | 工具与外围 | 用户 | 月度花费读总开关（默认关闭；开启后 /status 概览显示当月花费与月限额使用率，对齐 Codex 0.178）。 | `modules/composition/composition_tests/commands_selector/MonthlySpendReportTests.cs`, `modules/composition/composition_tests/commands_wave123/StatusCommandTest.cs` |
+| `JCC_MONTHLY_SPEND_ALERTS` | 工具与外围 | 用户 | 月度花费警告子开关（默认启用；挂在 JCC_MONTHLY_SPEND 下，开启时当月花费达到月限额 70% / 85% 时输出告警行）。 | `modules/composition/composition_tests/commands_wave123/StatusCommandTest.cs` |
 | `JCC_NODE_PROFILE` | 运行时与会话 | 用户 | 节点管道 Profile（base/headless/sdk/ci）。 | `modules/abstractions/abstractions_utils/core/misc/RoundGatePolicy.cs`, `modules/apps/cli/core/commands/core/CliProfileGate.cs`, `modules/apps/cli/core/services/CliArg.cs` |
 | `JCC_NON_STREAMING_TIMEOUT_MS` | 模型与供应商 | 用户 | 非流式回退请求超时毫秒数。 | `modules/llm/core/adapters/llm/fallback/StreamingFallbackConfig.cs` |
 | `JCC_NO_MOUSE_TRACKING` | 界面与终端 | 用户 | 禁用 TUI 鼠标追踪。 | `modules/apps/native_tui_host/Program.cs` |

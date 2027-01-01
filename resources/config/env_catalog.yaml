@@ -987,6 +987,14 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "沙箱细粒度配置-询问确认子开关（默认启用；挂在 JCC_SANDBOX_FINE_CONFIG 下，开启时引用 sandbox.filesystem.ask 路径的沙箱内命令取消自动免确认并转用户确认提示）。"
+  - name: JCC_MONTHLY_SPEND
+    category: "工具与外围"
+    audience: user
+    description: "月度花费读总开关（默认关闭；开启后 /status 概览显示当月花费与月限额使用率，对齐 Codex 0.178）。"
+  - name: JCC_MONTHLY_SPEND_ALERTS
+    category: "工具与外围"
+    audience: user
+    description: "月度花费警告子开关（默认启用；挂在 JCC_MONTHLY_SPEND 下，开启时当月花费达到月限额 70% / 85% 时输出告警行）。"
   - name: JCC_TASKS_OVERVIEW_UNIFIED
     category: "工具与外围"
     audience: user

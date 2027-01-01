@@ -17,7 +17,8 @@ public sealed class StatusCommandTest {
         Mock<IExecutionSettingsProvider>? executionSettings = null,
         WorkflowConfig? workflowConfig = null,
         IToolRegistry? toolRegistry = null,
-        IFileSystem? fileSystem = null) {
+        IFileSystem? fileSystem = null,
+        Core.CostTracking.CostTracker? costTracker = null) {
         var catalog = modelCatalog ?? new Mock<IModelCatalog>();
         catalog.Setup(c => c.GetProviderDisplayName(It.IsAny<string>())).Returns("OpenAI");
         var fast = fastMode ?? new Mock<IFastModeService>();
@@ -34,6 +35,7 @@ public sealed class StatusCommandTest {
             ExecutionSettingsProvider = executionSettings?.Object,
             WorkflowConfig = workflowConfig ?? new WorkflowConfig(),
             ToolRegistry = toolRegistry,
+            CostTracker = costTracker,
         };
         var context = CommandTestHarness.CreateContext(commandServices, arguments: arguments);
         return (new StatusCommand(), context);
@@ -279,6 +281,75 @@ public sealed class StatusCommandTest {
         cmd.Usage.Should().Be("/status");
         cmd.ExposeToMcp.Should().BeTrue("status 应暴露给 MCP");
     }
+    [Fact]
+    public async Task Execute_MonthlySpendDisabled_DoesNotShowMonthlyLine() {
+        var prevMaster = Environment.GetEnvironmentVariable("JCC_MONTHLY_SPEND");
+        var prevAlerts = Environment.GetEnvironmentVariable("JCC_MONTHLY_SPEND_ALERTS");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MONTHLY_SPEND", "0");
+            Environment.SetEnvironmentVariable("JCC_MONTHLY_SPEND_ALERTS", "0");
+            await using var tracker = new CostTracker(new Mock<IFileOperationService>().Object, storagePath: "/test/status-monthly-off.json");
+            tracker.SetModelCost("probe-model", 100m, 0m);
+            tracker.RecordUsage("probe-model", 750, 0);
+            var (cmd, context) = Arrange(costTracker: tracker);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().NotContain("月度花费");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MONTHLY_SPEND", prevMaster);
+            Environment.SetEnvironmentVariable("JCC_MONTHLY_SPEND_ALERTS", prevAlerts);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_MonthlySpendEnabled_ShowsMonthlyLineAndWarning() {
+        var prevMaster = Environment.GetEnvironmentVariable("JCC_MONTHLY_SPEND");
+        var prevAlerts = Environment.GetEnvironmentVariable("JCC_MONTHLY_SPEND_ALERTS");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MONTHLY_SPEND", "1");
+            Environment.SetEnvironmentVariable("JCC_MONTHLY_SPEND_ALERTS", "1");
+            await using var tracker = new CostTracker(new Mock<IFileOperationService>().Object, storagePath: "/test/status-monthly-on.json");
+            tracker.SetModelCost("probe-model", 100m, 0m);
+            tracker.RecordUsage("probe-model", 750, 0);
+            var (cmd, context) = Arrange(costTracker: tracker);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("月度花费:   $75.00 / $100.00 USD（已用 75.0%）");
+            output.Should().Contain("月度花费告警:");
+            output.Should().Contain("已达 70% 告警线");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MONTHLY_SPEND", prevMaster);
+            Environment.SetEnvironmentVariable("JCC_MONTHLY_SPEND_ALERTS", prevAlerts);
+        }
+    }
+
+    [Fact]
+    public async Task Execute_MonthlySpendEnabled_UsesConfiguredBudgetCeiling() {
+        var prevMaster = Environment.GetEnvironmentVariable("JCC_MONTHLY_SPEND");
+        var prevAlerts = Environment.GetEnvironmentVariable("JCC_MONTHLY_SPEND_ALERTS");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MONTHLY_SPEND", "1");
+            Environment.SetEnvironmentVariable("JCC_MONTHLY_SPEND_ALERTS", "1");
+            await using var tracker = new CostTracker(
+                new Mock<IFileOperationService>().Object,
+                storagePath: "/test/status-monthly-budget.json",
+                budgetConfig: new BudgetConfig { DailyLimit = 10m, MonthlyLimit = 50m, TotalLimit = 500m });
+            tracker.SetModelCost("probe-model", 100m, 0m);
+            tracker.RecordUsage("probe-model", 400, 0);
+            var (cmd, context) = Arrange(costTracker: tracker);
+
+            var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+            output.Should().Contain("月度花费:   $40.00 / $50.00 USD（已用 80.0%）");
+            output.Should().Contain("已达 70% 告警线");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MONTHLY_SPEND", prevMaster);
+            Environment.SetEnvironmentVariable("JCC_MONTHLY_SPEND_ALERTS", prevAlerts);
+        }
+    }
+
     [Fact]
     public async Task Execute_MemoryIndexOverCap_AppendsCapLine() {
         var prevMaster = Environment.GetEnvironmentVariable("JCC_MEMORY_INDEX_CAP_WARNING");

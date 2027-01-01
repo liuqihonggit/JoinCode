@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 20 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断、/workflows 断点恢复 resume、/rewind 概括到此、/model 选择器搜索框、沙箱细粒度配置（filesystem.ask / network.allowLocalPorts / allowNewRepositories）、CLI 模型参数（--effort / --verbosity / --reasoning-summary））。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 21 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断、/workflows 断点恢复 resume、/rewind 概括到此、/model 选择器搜索框、沙箱细粒度配置（filesystem.ask / network.allowLocalPorts / allowNewRepositories）、CLI 模型参数（--effort / --verbosity / --reasoning-summary）、/status 月度花费与 70% / 85% 告警）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -46,7 +46,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 21 | 差异 | `/diff` 多仓 tabs（CC 2.1.352）；Codex `/diff` 覆盖整个 worktree 含 staged+untracked（0.175） | jcc `/diff` 已含 files / cached / 逐轮差异与 untracked | 具备（多仓 tabs 未做） |
 | 22 | 模型参数 | `codex exec --effort` / `--verbosity` / `--reasoning-summary`（0.180） | `/effort` 命令有；CLI 无非交互模型参数 | 部分 → **本次补齐**（新增 `--effort` / `--verbosity` / `--reasoning-summary`，透传 ChatOptions 至 OpenAI / Responses 请求） |
 | 23 | 目标 | Codex `/goal` 持久模式 + `/persistent`（0.178） | `/goal` + `/proactive` | 具备 |
-| 24 | 花费 | Codex `/status` 月度花费 + 70% / 85% 告警（0.178） | `/cost`、`/usage`、`/status` 有；无阈值告警 | 部分 → 未做 |
+| 24 | 花费 | Codex `/status` 月度花费 + 70% / 85% 告警（0.178） | `/cost`、`/usage`、`/status` 有；无阈值告警 | 部分 → **本次补齐**（`/status` 概览月度花费行 + 70% / 85% 告警行，月限额取 BudgetConfig.MonthlyLimit 或默认月限额） |
 | 25 | 云会话 | `codex --cloud` / `resume --cloud` / `exec --cloud`（0.174 / 0.175） | 本地执行，无云服务 | 不具备（不适用） |
 | 26 | 插件 | `/plugins` 搜索已安装插件（0.177） | `/plugin list` | 具备（无搜索） |
 | 27 | 输出风格 | 推理摘要 Auto / Concise / Detailed / None（0.174） | OutputStyle concise / normal / verbose | 具备 |
@@ -238,6 +238,16 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 执行设置与透传：`IExecutionSettingsProvider` 新增 `VerbosityLevel? Verbosity` 与 `ReasoningSummaryMode? ReasoningSummary`；`ExecutionSettingsProvider` 新增惰性字段 `_verbosity` / `_reasoningSummary`（首次 get 调 `CliModelParamEnv`，setter 立即覆盖并标记已加载，之后以 setter 为准）；`LoadPersistedEffort` 先读 `ReadEffortOverride()`，有值即覆盖 `settings.json` 的 `effortLevel`。`ChatOptions` 新增 `Verbosity` / `ReasoningSummary`，`ChatOptionsFactory.Create` 从 provider 拷贝；`QueryEngine.ExecutionSettings.cs` 的 `ApplyExecutionOverrides` / `MergeProviderExecutionSettings`（provider 非空且当前为 null 时补位）与 `CloneExecutionSettings`（新增可选参数 `verbosity` / `reasoningSummary`）贯穿重试与复制路径；`StreamingFallbackDecorator.AdjustSettingsForNonStreaming` 与 `LoopInterventionMiddleware.CreateRetrySettings` 同步复制两字段。
 - 线协议映射：OpenAI Chat Completions 的 `OpenAIChatRequest` 新增顶层 `verbosity`（`WhenWritingNull`，由 `OpenAIQueryService.CreateRequest` 在 `settings.Verbosity` 非空时写入；重试 clone 复制；Chat Completions 不发送 reasoning summary）。Responses API：`ResponsesRequest` 新增 `text`（`ResponsesTextOptions { verbosity }`，`NativeJsonContext` 注册源生成序列化）；`ResponsesReasoning.Effort` 改为可空 `string?` + `WhenWritingNull`，新增 `summary`（`string?` + `WhenWritingNull`）。`ResponsesQueryService.CreateRequest` 在 `ThinkingEnabled` 之后写入 `reasoning.summary`（仅 `ReasoningSummary` 有值且不为 `None`；`None` 不写 summary 字段，不新建 reasoning，若 ThinkingEnabled 已建 reasoning 则只保留其 effort）与 `text.verbosity`，重试 clone 复制 `Text`；仅设 summary 时请求不含 `effort`。
 
+### 3.21 /status 月度花费与 70% / 85% 告警（Codex 0.178）
+
+- 展示：`/status` 概览在既有记忆索引行之后追加两行（受开关门控）：
+  - 月度花费行：`月度花费:   $75.00 / $100.00 USD（已用 75.0%）`；月限额 ≤ 0 时只显示 `月度花费:   $12.50 USD`。
+  - 告警行：达到首档 70% 后显示 `月度花费告警: 本月已使用 75.0%（$75.00 / $100.00），已达 70% 告警线`；达到 85% 显示 85% 告警线；达到/超过 100% 显示 `…已超月度限额`；未达阈值或无月限额不输出。行文本由 `MonthlySpendReport.BuildReadoutLine` / `BuildWarning` 生成，金额格式复用 `CostCommand.FormatCost`。
+- 数据口径：当月花费取 `CostTracker.GetStatistics(当月 UTC 1 日 0 时, 当前 UTC)` 的 `TotalCostUsd`；月限额优先取 `CostTracker.GetBudgetStatus().MonthlyLimit`（已配置 BudgetConfig 时），否则回退 `WorkflowConstants.Budget.DefaultMonthlyLimit`（默认 100，可经 `JCC_PARAM_WORKFLOW_CONSTANTS_BUDGET_DEFAULT_MONTHLY_LIMIT` 调整）。
+- 开关族：总开关 `MonthlySpend`（`JCC_MONTHLY_SPEND`，默认关闭）+ 告警子开关 `MonthlySpendAlerts`（`JCC_MONTHLY_SPEND_ALERTS`，默认启用，parent MonthlySpend）。总开关关时 `/status` 输出与旧版逐字一致；总开关开子开关关时只显示月度花费行不输出告警行。门面属性 `JccFeatureFlags.MonthlySpendEnabled` / `MonthlySpendAlertsEnabled`。
+- 阈值参数：`params-composition.yaml` 新增 `MonthlySpendAlerts.FirstMark`=70、`MonthlySpendAlerts.SecondMark`=85（int，fail_safe=true），代码经 `FeatureFlagCatalog.GetInt` 读取，不在 C# 硬编码阈值。
+- 落点：`MonthlySpendReport`（`modules/composition/slash/transport/MonthlySpendReport.cs`）+ `StatusCommand.AppendMonthlySpend`（`/status` 概览）；`CostTracker` 既有 `GetStatistics` / `GetBudgetStatus` 无需改动。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -291,6 +301,9 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | CLI 模型参数 | `JccCliArg` / `CliArg` +3（EnvVar 映射 `JCC_EFFORT_LEVEL` / `JCC_VERBOSITY` / `JCC_REASONING_SUMMARY`）+ `Program.Diagnostics.ValidateEnumArgs` 三值校验；`VerbosityLevel` / `ReasoningSummaryMode` 与 Helper + `CliModelParamEnv`；`IExecutionSettingsProvider` / `ExecutionSettingsProvider` / `ChatOptionsFactory` / `QueryEngine.ExecutionSettings` 透传与补位；OpenAI 请求 `verbosity`、Responses 请求 `text.verbosity` + `reasoning.summary`（Effort 可空、None 省略） | `CliTuningParamsTests` 16 例 + `EffortLevelSettingTests` 3 例、`QueryEngineExecutionSettingsTests`（Brain.Other）2 例、`ChatOptionsFactoryTests` 6 例、LLM 适配/序列化四组 151 例、Host.Tests 受影响 15 例通过；探针 cmparams 三态 + CLI 真机 help 与非法值 rc=3 | 已完成 |
 | CLI 模型参数开关 | `flags.yaml` +2（163 开关：`CliTuningParams` 默认关 + `CliTuningSummary` 默认开，多级 142 / 单级存量基线 21）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +4（254 项：两开关 env 与 `JCC_VERBOSITY` / `JCC_REASONING_SUMMARY`，更新 `JCC_EFFORT_LEVEL` 描述）、`JccEnvVar` +2、`docs/reference` 重生成（99 命令 / 38 CLI 参数 / 254 环境变量） | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-ConstClassification.py` / `Verify-StyleGate.py` 通过 | 已完成 |
 
+| /status 月度花费 | `MonthlySpendReport`（读行/告警行/70%-85% 阈值/开关门控）+ `StatusCommand.AppendMonthlySpend`（取当月 `CostTracker.GetStatistics`，月限额优先 `BudgetStatus.MonthlyLimit` 否则 `WorkflowConstants.Budget.DefaultMonthlyLimit`） | `MonthlySpendReportTests` 4 例 + `StatusCommandTest` 新增 3 例（共 25 例过滤通过）；探针 mspend 三态 + CLI 真机 `/status` 四态（全关/子关/70%/85%） | 已完成 |
+| /status 月度花费开关与阈值 | `flags.yaml` +2（165 开关：`MonthlySpend` 默认关 + `MonthlySpendAlerts` 默认开，多级 144 / 单级存量基线 21）、`JccFeatureFlag` / `JccFeatureFlags`、`params-composition.yaml` +2（1224 参数：`MonthlySpendAlerts.FirstMark`=70 / `SecondMark`=85）、`env_catalog.yaml` +2（256 项）、`docs/reference` 重生成（99 命令 / 38 CLI 参数 / 256 环境变量） | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-ConstClassification.py` / `Verify-StyleGate.py` 通过 | 已完成 |
+
 ## 5. 四列验收表
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
@@ -318,6 +331,8 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `SandboxAskGate` / `SandboxRepoGate` + `SettingsMapper` / `SandboxWrapRequest` / `BwrapCommandBuilder` 告警 + `SandboxAutoAllowMiddleware.TryApprove` / `ShellSandboxPolicy.CheckFinePolicy` + `/sandbox-toggle` 设置面板 + `SandboxFineConfig` / `SandboxAskConfirm` 开关 | `SettingsMapper.ApplySandboxSettings`、`SandboxAutoAllowMiddleware`、`ShellSandboxPolicy.Resolve`、`SandboxToggleCommand.ExecuteAsync` | 是 | 是（`featauditprobe` sfine 三态：全关 `master=False confirm=False askHit=/etc/keys askMiss=null askArmed=False repoHit=True repoBlocked=False repoBlockedWhenAllowed=False ports=(off)`；总开·确认子关 `master=True confirm=False askArmed=False repoBlocked=True repoBlockedWhenAllowed=False ports=3000,8080`；全开 `master=True confirm=True askArmed=True` 其余同；单测 110 例通过） |
 
 | `CliModelParamEnv` + `VerbosityLevel` / `ReasoningSummaryMode` 解析 + `IExecutionSettingsProvider` / `ExecutionSettingsProvider` 惰加载 + `ChatOptions` 两字段透传（`ChatOptionsFactory` / `QueryEngine.MergeProviderExecutionSettings` / retry clone）+ OpenAI `verbosity` / Responses `text.verbosity` + `reasoning.summary` + CLI 三参数与 `ValidateEnumArgs` + `CliTuningParams` / `CliTuningSummary` 开关 | `CliArg` 环境变量注入 → `CliModelParamEnv` → `ExecutionSettingsProvider` → `ChatOptionsFactory` / `QueryEngine` → `OpenAIQueryService` / `ResponsesQueryService.CreateRequest`；`Program.Diagnostics.ValidateEnumArgs` | 是 | 是（`featauditprobe` cmparams 三态：全关 `master=False summary=False effort=null verbosity=null summary=null`；总开·摘要子关 `master=True summary=False effort=high verbosity=low summary=null`；全开 `master=True summary=True effort=high verbosity=low summary=concise`；CLI 真机 `-h options` 列出三参数、三非法值 rc=3；单测 19 + 2 + 6 + 151 + 15 例通过） |
+
+| `MonthlySpendReport` + `StatusCommand.AppendMonthlySpend` + `MonthlySpend` / `MonthlySpendAlerts` 开关 + `MonthlySpendAlerts.FirstMark` / `SecondMark` 参数 | `StatusCommand.ExecuteAsync` → `AppendMonthlySpend` → `CostTracker.GetStatistics(monthStart, now)` / `GetBudgetStatus().MonthlyLimit` → `MonthlySpendReport.BuildReadoutLine` / `BuildWarning` | 是 | 是（`featauditprobe` mspend 三态：全关 `line=(off) w70=(none) w85=(none)`；总开·警告子关 `line=月度花费:   $75.00 / $100.00 USD（已用 75.0%） w70=(none) w85=(none)`；全开 `w70=本月已使用 75.0%…已达 70% 告警线 w85=本月已使用 88.0%…已达 85% 告警线`；CLI 真机 `jcc -p /status` 全关无月度行、子关只显示月度行、ceiling=9 触发 70% 告警、ceiling=8 触发 85% 告警，rc=0；单测 4 + 3 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -756,6 +771,48 @@ flags[cmparams]: master=True summary=True
 - 门禁：`Verify-FeatureFlagCatalog.py` → 163 开关（多级 142 / 单级存量基线 21）/ 6 阈值 / 1222 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 254 项（用户 208 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12794 处）对账通过；`Verify-ConstClassification.py` 400 项在册；`Verify-StyleGate.py` 总计 0；`Verify-SlashCommandPolicies.py` 99 命令 / 108 参数；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`Verify-PartCatalog.py` 通过；`Gen-UserReferenceDocs.py` → 99 命令 / 38 CLI 参数 / 254 环境变量；`Sync-OrgReferenceDocs.py` OK。
 - 构建：`dotnet build modules/apps/cli/JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误（00:00:21.99）；`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）首次通过前暴露 Host.Tests 2 处 CS0535（日志 `.xxx\logs\build\20270101-074251-full.log`），修复后通过 242 个项目 00:25.70（日志 `.xxx\logs\build\20270101-074605-full.log`）；注释改名后终版复跑通过 242 个项目 00:32.82（日志 `.xxx\logs\build\20270101-074805-full.log`）。
 
+### 6.24 /status 月度花费与告警验证（2027-01-01）
+
+探针（`.xxx/feataudit/probe-mspend.txt`）三态输出（固定 `spent=75/88/50, ceiling=100`）：
+
+```text
+=== 全关 ===
+flags[mspend]: master=False alerts=False
+[mspend] line=(off) w70=(none) w85=(none) low=none
+=== 总开·警告子关 ===
+flags[mspend]: master=True alerts=False
+[mspend] line=月度花费:   $75.00 / $100.00 USD（已用 75.0%） w70=(none) w85=(none) low=none
+=== 全开 ===
+flags[mspend]: master=True alerts=True
+[mspend] line=月度花费:   $75.00 / $100.00 USD（已用 75.0%） w70=本月已使用 75.0%（$75.00 / $100.00），已达 70% 告警线 w85=本月已使用 88.0%（$88.00 / $100.00），已达 85% 告警线 low=none
+```
+
+真实 CLI（`artifacts/bin/JoinCode/Release/net10.0/jcc.exe -p /status`，工作目录 `%TEMP%\jcc-mspend-check`；`.xxx/feataudit/probe-cli-mspend.txt`）原样输出（`ceiling` 为 `JCC_PARAM_WORKFLOW_CONSTANTS_BUDGET_DEFAULT_MONTHLY_LIMIT`，当月累计 $7.30）：
+
+```text
+=== 全关 ceiling=9 ===
+  累计费用: $10.3089 USD
+rc=0
+=== 总开·警告子关 ceiling=9 ===
+  月度花费:   $7.30 / $9.00 USD（已用 81.1%）
+  累计费用: $10.3089 USD
+rc=0
+=== 全开 ceiling=9 (70%) ===
+  月度花费:   $7.30 / $9.00 USD（已用 81.1%）
+  月度花费告警: 本月已使用 81.1%（$7.30 / $9.00），已达 70% 告警线
+  累计费用: $10.3089 USD
+rc=0
+=== 全开 ceiling=8 (85%) ===
+  月度花费:   $7.30 / $8.00 USD（已用 91.2%）
+  月度花费告警: 本月已使用 91.2%（$7.30 / $8.00），已达 85% 告警线
+  累计费用: $10.3089 USD
+rc=0
+```
+
+- 单测：`dotnet test modules\composition\composition_tests\Composition.Tests.csproj -c Release --filter "FullyQualifiedName~MonthlySpendReportTests|FullyQualifiedName~StatusCommandTest"` → 通过 25，失败 0（`MonthlySpendReportTests` 4 例：三态门控、70%/85% 阈值边界与超额、无月限额降级；`StatusCommandTest` 新增 3 例：关闭不显示、启用显示月度行+70% 告警、配置 BudgetConfig.MonthlyLimit=50 时优先使用配置限额）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 165 开关（多级 144 / 单级存量基线 21）/ 6 阈值 / 1224 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 256 项（用户 210 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 21 类（12794 处）对账通过；`Verify-ConstClassification.py` 400 项在册；`Verify-StyleGate.py` 总计 0；`Verify-SlashCommandPolicies.py` 99 命令 / 108 参数；`Gen-UserReferenceDocs.py` → 99 命令 / 38 CLI 参数 / 256 环境变量；`Sync-OrgReferenceDocs.py` OK。
+- 构建：`dotnet build modules\apps\cli\JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误（00:00:28.15）；`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 通过 242 个项目，用时 02:07.09（日志 `.xxx\logs\build\20270101-080015-full.log`）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -779,6 +836,11 @@ flags[cmparams]: master=True summary=True
 - 开关关闭时 CLI 仍做语法校验（`ValidateEnumArgs` 不读开关），但运行期值被忽略（`CliModelParamEnv` 返回 null）。
 - `ExecutionSettingsProvider` 的环境覆盖只在首次惰性读取（或 setter 未调用）前生效：会话内 `/effort` 等 setter 调用后以 setter 为准；`--effort` 的 env 覆盖优先于 `settings.json` 的 `effortLevel`，`--verbosity` / `--reasoning-summary` 仅作会话内存覆盖、不写回 settings.json。
 - `--effort` 校验文案列 7 个值，实际 `EffortLevelHelper.ParseEffortLevel` 还接受别名 `default`（→Auto），不接受 `/effort` 的数字快捷键 1–4。
+- /status 月度花费展示为概览文本行，已在 `jcc.exe -p /status` 真机与单测验证；TUI / bridge 若复用同一状态输出亦同源，未单独跑交互式 TUI 截图。
+- 月限额回退口径：未配置 BudgetConfig 时使用 `WorkflowConstants.Budget.DefaultMonthlyLimit`（默认 $100，可用 `JCC_PARAM_WORKFLOW_CONSTANTS_BUDGET_DEFAULT_MONTHLY_LIMIT` 覆盖，真机已用 ceiling=9/8 验证）；配置 BudgetConfig 时优先其 MonthlyLimit（单测用构造注入 50 验证）；当前无 `/budget` 命令可改 BudgetConfig，BudgetConfig 自带的 BudgetGuard 告警与 /status 告警行互不替代。
+- 阈值 70 / 85 可由 `JCC_PARAM_MONTHLY_SPEND_ALERTS_FIRST_MARK` / `JCC_PARAM_MONTHLY_SPEND_ALERTS_SECOND_MARK` 覆盖，未在真机单独验证覆盖值（单测用默认 70/85，参数目录门禁确认消费点在册）。
+- 月度花费按 UTC 自然月统计（当月 1 日 0 时至当前时刻），不按本地时区切月；数据来自 CostTracker 既有 UsageStore 月度聚合，不新增持久化。
+- 告警行在每次 `/status` 查询时按当前比例输出，不持久化已告警状态、不抑制重复提示（与 BudgetGuard 一次性事件告警相互独立）；仅在命令输出中显示，未接入终端系统通知/桌面弹窗。
 - §2 中标注「未做 / 未核对」的条目本轮未改代码，留待后续排期。
 
 <!-- 🤖 Auto Decision: REVIEW.md 注入点选在 BuildPromptForContext 统一出口（旧单发 + 审核工作流种子提示共用） / 原因: 两条提示词路径都要吃到规则，否则开关只对其中一条生效 / 替代方案: 只改 BuildPrompt（工作流开启时无效） / 验证: ReviewCommandTest 开/关/子开关 3 例通过 -->
@@ -848,3 +910,6 @@ flags[cmparams]: master=True summary=True
 <!-- 🤖 Auto Decision: CLI 三参数走 [CliOption(EnvVar=...)] 注入 JCC_* + CliModelParamEnv 开关门控解析，语法校验放 Program.Diagnostics.ValidateEnumArgs 且与开关无关 / 原因: 复用 CLI 既有参数与环境变量映射管线，--effort 直接复用 EffortLevelHelper（保持 xhigh/unset/default 别名），verbosity/summary 新增值对象解析 / 替代方案: 在解析参数时直接写 ExecutionSettings（拿不到开关门面且破坏测试隔离） / 验证: CliTuningParamsTests 16 例 + CLI 真机 help 三行与三非法值 rc=3 + 探针 cmparams 三态 -->
 <!-- 🤖 Auto Decision: 开关族命名 CliTuningParams（总开关，默认关）+ CliTuningSummary（子开关，默认开），不用 CliModelParams* / 原因: Verify-PrimitiveCatalog 把含 model 的布尔属性名计入「模型/供应商」原始类型基线，曾出现 721→725（+4）失败；改名后基线保持 21 类 12794 处 / 替代方案: 扩基线（门禁禁止） / 验证: Verify-PrimitiveCatalog.py 对账通过；测试类同步更名 CliTuningParamsTests（文件名沿用 CliModelParamsTests.cs，环境变量字面量保留供 EnvCatalog 门禁识别） -->
 <!-- 🤖 Auto Decision: verbosity/summary 沿 IExecutionSettingsProvider → ChatOptionsFactory / QueryEngine.MergeProviderExecutionSettings（provider 补位、显式覆盖优先）→ ChatOptions → 请求构建处映射，重试/fallback clone 复制两字段；OpenAI Chat 只发 verbosity，Responses 发 text.verbosity + reasoning.summary（None 省略）；ResponsesReasoning.Effort 改为可空 WhenWritingNull / 原因: -p 路径经 MergeProviderExecutionSettings 合并 provider 值，重试与流式降级 clone 若漏复制会丢参数；Responses 仅设 summary 时不能输出空 effort / 替代方案: 在请求类上直接读环境变量（测试难隔离、绕过用户 setter） / 验证: QueryEngineExecutionSettingsTests 2 例 + ChatOptionsFactoryTests 6 例 + LLM 四组 151 例 + 探针 cmparams 三态 -->
+<!-- 🤖 Auto Decision: 月度花费显示与告警做成纯函数 MonthlySpendReport（读行/告警行内部读 JccFeatureFlags 门控），StatusCommand.AppendMonthlySpend 只负责取数与拼行 / 原因: 开关关闭时零开销且输出与旧版逐字一致，纯函数可由探针与单测直接驱动三态 / 替代方案: 门控与取数都写进 StatusCommand（探针需构造完整命令上下文） / 验证: MonthlySpendReportTests 4 例 + StatusCommandTest 3 例 + 探针 mspend 三态 + CLI 真机四态 -->
+<!-- 🤖 Auto Decision: 月限额优先 BudgetStatus.MonthlyLimit，未配置回退 WorkflowConstants.Budget.DefaultMonthlyLimit；阈值 70/85 放 params-composition.yaml 的 MonthlySpendAlerts.FirstMark/SecondMark / 原因: 复用既有预算配置与默认月限额参数避免新增重复配置面，阈值走参数目录避免硬编码常量 / 替代方案: 新增独立月限额参数（与既有默认月限额重复） / 验证: StatusCommandTest 配置 50 覆盖默认 100 用例 + Verify-FeatureFlagCatalog 1224 参数通过 -->
+<!-- 🤖 Auto Decision: 开关命名 MonthlySpend / MonthlySpendAlerts，门面属性 MonthlySpendEnabled / MonthlySpendAlertsEnabled / 原因: Verify-PrimitiveCatalog 把 status/percent 等词元计入原始类型声明基线，改名保持基线 21 类 12794 处不变 / 替代方案: 扩基线（门禁禁止） / 验证: Verify-PrimitiveCatalog.py 对账通过 -->

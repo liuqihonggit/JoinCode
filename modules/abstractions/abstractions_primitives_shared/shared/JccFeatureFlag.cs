@@ -500,4 +500,10 @@ public enum JccFeatureFlag {
 
     /// <summary>CLI 模型参数-推理摘要子开关（<c>JCC_CLI_TUNING_SUMMARY</c>，默认启用；挂在 CliTuningParams 下，开启时 --reasoning-summary 经 JCC_REASONING_SUMMARY 写入 Responses 请求 reasoning.summary，关闭时忽略该参数）。</summary>
     CliTuningSummary,
+
+    /// <summary>月度花费读总开关（<c>JCC_MONTHLY_SPEND</c>，默认关闭；开启后 /status 概览显示当月花费与月限额使用率，对齐 Codex 0.178）。</summary>
+    MonthlySpend,
+
+    /// <summary>月度花费警告子开关（<c>JCC_MONTHLY_SPEND_ALERTS</c>，默认启用；挂在 MonthlySpend 下，开启时当月花费达到月限额 70% / 85% 时输出告警行）。</summary>
+    MonthlySpendAlerts,
 }

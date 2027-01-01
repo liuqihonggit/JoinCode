@@ -4,7 +4,8 @@ namespace Infra.Utils.Tests;
 public sealed class EnvironmentRoundZeroTests {
     private sealed class StubProcessService : IProcessService {
         private readonly Dictionary<string, Func<ProcessOptions, ProcessResult>> _handlers = new(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<string, int> Calls { get; } = new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, int> _calls = new(StringComparer.OrdinalIgnoreCase);
+        public IReadOnlyDictionary<string, int> Calls => _calls;
 
         public StubProcessService On(string fileName, int exitCode, string stdout = "", string stderr = "") {
             _handlers[fileName] = _ => Result(exitCode, stdout, stderr);
@@ -17,7 +18,7 @@ public sealed class EnvironmentRoundZeroTests {
         }
 
         public Task<ProcessResult> ExecuteAsync(ProcessOptions options, CancellationToken ct = default) {
-            Calls[options.FileName] = Calls.GetValueOrDefault(options.FileName) + 1;
+            _calls.AddOrUpdate(options.FileName, 1, static (_, count) => count + 1);
             if (!_handlers.TryGetValue(options.FileName, out var handler)) throw new InvalidOperationException($"command not found: {options.FileName}");
             return Task.FromResult(handler(options));
         }

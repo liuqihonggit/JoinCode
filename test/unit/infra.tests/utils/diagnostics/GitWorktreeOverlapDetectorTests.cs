@@ -97,24 +97,92 @@ public sealed class GitWorktreeOverlapDetectorTests {
         truncated.Should().EndWith("</bootstrap_conflict>");
     }
 
+    [Fact]
+    public async Task DetectAsync_SameHeadSkipsCommittedDiff_ButStillFindsDirtyOverlap() {
+        var fs = new InMemoryFileSystem();
+        var root = Path.Combine(Path.GetTempPath(), "overlap-samehead-main");
+        var other = Path.Combine(Path.GetTempPath(), "overlap-samehead-feature");
+        var stateDir = Path.Combine(Path.GetTempPath(), "overlap-samehead-state");
+        fs.CreateDirectory(Path.Combine(root, ".git"));
+        fs.CreateDirectory(Path.Combine(other, ".git"));
+        var log = new EnvironmentEventLog(stateDir, fs);
+        var fake = new SameHeadFakeGitRunner(root, other);
+        var detector = new GitWorktreeOverlapDetector(fake, fs, log);
+
+        var conflicts = await detector.DetectAsync(root);
+
+        var conflict = conflicts.Should().ContainSingle().Subject;
+        conflict.Paths.Should().Contain("src/shared.cs");
+        fake.MergeBaseCalls.Should().Be(0, "同 HEAD 候选跳过 merge-base");
+        fake.DiffCalls.Should().Be(0, "同 HEAD 候选跳过两侧 diff");
+    }
+
     private sealed class FakeGitRunner(string root, string other) : IGitCommandRunner {
+        public int MergeBaseCalls { get; private set; }
+        public int DiffCalls { get; private set; }
+
         public Task<GitCommandResult> ExecuteAsync(string arguments, DirectoryPath? workingDirectory = null, CancellationToken ct = default) {
             var output = arguments switch {
                 "worktree list --porcelain" =>
                     $"worktree {root}\nHEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nbranch refs/heads/main\n\n" +
                     $"worktree {other}\nHEAD bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\nbranch refs/heads/feature/x\n",
-                _ when arguments.StartsWith("branch --sort=", StringComparison.Ordinal) => "* main\n  feature/x\n",
-                _ when arguments.StartsWith("log -1 --format=%ct ", StringComparison.Ordinal) => DateTimeOffset.Parse("2026-12-21T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
+                _ when arguments.StartsWith("for-each-ref", StringComparison.Ordinal) =>
+                    $"main\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t1766275600\n" +
+                    $"feature/x\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\t1766275600\n",
                 _ when arguments.Contains("status --porcelain", StringComparison.Ordinal) =>
                     string.Equals(workingDirectory?.Value, root, StringComparison.OrdinalIgnoreCase)
                         ? " M src/shared.cs\n?? src/only-main.cs\n"
                         : " M src/shared.cs\n M src/only-feature.cs\n",
-                _ when arguments.StartsWith("merge-base", StringComparison.Ordinal) => "0123456789abcdef0123456789abcdef01234567\n",
+                _ when arguments.StartsWith("merge-base", StringComparison.Ordinal) =>
+                    "0123456789abcdef0123456789abcdef01234567\n",
                 _ when arguments.Contains("diff --name-only", StringComparison.Ordinal) && arguments.EndsWith(" HEAD", StringComparison.Ordinal) =>
                     "src/only-main.cs\n",
-                _ when arguments.Contains("diff --name-only", StringComparison.Ordinal) => "src/only-feature.cs\n",
+                _ when arguments.Contains("diff --name-only", StringComparison.Ordinal) =>
+                    "src/only-feature.cs\n",
                 _ => string.Empty,
             };
+            if (arguments.StartsWith("merge-base", StringComparison.Ordinal)) MergeBaseCalls++;
+            if (arguments.Contains("diff --name-only", StringComparison.Ordinal)) DiffCalls++;
+            return Task.FromResult(new GitCommandResult { Success = true, Output = output, ExitCode = 0 });
+        }
+
+        public Task<GitCommandResult> ExecuteArgvAsync(IReadOnlyList<string> arguments, DirectoryPath? workingDirectory = null, CancellationToken ct = default) =>
+            ExecuteAsync(string.Join(' ', arguments), workingDirectory, ct);
+
+        public Task<MergeConflictResult> DetectMergeConflictAsync(
+            string branch1, string branch2, DirectoryPath? workingDirectory = null, CancellationToken ct = default) =>
+            Task.FromResult(new MergeConflictResult { HasConflict = false });
+
+        public Task<StaleConflictMarkerResult> DetectStaleConflictMarkersAsync(DirectoryPath? workingDirectory = null, CancellationToken ct = default) =>
+            Task.FromResult(new StaleConflictMarkerResult { HasStaleMarkers = false });
+    }
+
+    /// <summary>同 HEAD 夹具：worktree 与分支尖端 sha 均等于当前 HEAD，committed diff 应被整体跳过。</summary>
+    private sealed class SameHeadFakeGitRunner(string root, string other) : IGitCommandRunner {
+        private const string ShaA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        public int MergeBaseCalls { get; private set; }
+        public int DiffCalls { get; private set; }
+
+        public Task<GitCommandResult> ExecuteAsync(string arguments, DirectoryPath? workingDirectory = null, CancellationToken ct = default) {
+            var output = arguments switch {
+                "worktree list --porcelain" =>
+                    $"worktree {root}\nHEAD {ShaA}\nbranch refs/heads/main\n\n" +
+                    $"worktree {other}\nHEAD {ShaA}\nbranch refs/heads/feature/x\n",
+                _ when arguments.StartsWith("for-each-ref", StringComparison.Ordinal) =>
+                    $"main\t{ShaA}\t1766275600\n" +
+                    $"feature/x\t{ShaA}\t1766275600\n",
+                _ when arguments.Contains("status --porcelain", StringComparison.Ordinal) =>
+                    string.Equals(workingDirectory?.Value, root, StringComparison.OrdinalIgnoreCase)
+                        ? " M src/shared.cs\n"
+                        : " M src/shared.cs\n",
+                _ when arguments.StartsWith("merge-base", StringComparison.Ordinal) =>
+                    "0123456789abcdef0123456789abcdef01234567\n",
+                _ when arguments.Contains("diff --name-only", StringComparison.Ordinal) =>
+                    "src/only-feature.cs\n",
+                _ => string.Empty,
+            };
+            if (arguments.StartsWith("merge-base", StringComparison.Ordinal)) MergeBaseCalls++;
+            if (arguments.Contains("diff --name-only", StringComparison.Ordinal)) DiffCalls++;
             return Task.FromResult(new GitCommandResult { Success = true, Output = output, ExitCode = 0 });
         }
 

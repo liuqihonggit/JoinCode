@@ -339,16 +339,21 @@ public sealed class EnvironmentRoundZeroProbe {
 
     /// <summary>同步探测开发工具（供系统提示词 EnvironmentSection 复用同一缓存与解析逻辑）。</summary>
     public IReadOnlyList<EnvironmentFact> ProbeToolsSync(IReadOnlyList<string> tools, int timeoutMs) {
-        var facts = new List<EnvironmentFact>(tools.Count);
-        foreach (var tool in tools) {
-            if (TryGetCachedTool(tool, out var cached)) {
-                facts.Add(cached);
-                continue;
-            }
-            var fact = ProbeToolSync(tool, timeoutMs);
-            StoreToolFact(tool, fact);
-            facts.Add(fact);
+        // 工具间探测相互独立，并发起进程；结果按下标回填，保持入参顺序
+        var slots = new Task<EnvironmentFact>[tools.Count];
+        for (var i = 0; i < tools.Count; i++) {
+            var tool = tools[i];
+            slots[i] = Task.Run(() => {
+                if (TryGetCachedTool(tool, out var cached)) return cached;
+                var fact = ProbeToolSync(tool, timeoutMs);
+                StoreToolFact(tool, fact);
+                return fact;
+            }, CancellationToken.None);
         }
+        // style-allow: sync-block — 同步提示词章节（EnvironmentSection）契约需要同步拿到探测结果
+        Task.WhenAll(slots).GetAwaiter().GetResult();
+        var facts = new List<EnvironmentFact>(tools.Count);
+        foreach (var task in slots) facts.Add(task.Result);
         return facts;
     }
 

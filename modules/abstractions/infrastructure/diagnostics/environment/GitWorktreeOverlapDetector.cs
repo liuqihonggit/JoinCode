@@ -1,10 +1,10 @@
 namespace Infrastructure.Diagnostics;
 
 /// <summary>worktree 列表条目（解析 git worktree list --porcelain）。</summary>
-internal sealed record WorktreeEntry(string Path, string Head, string Branch);
+internal sealed record WorktreeEntry(string Path, string Head, string HeadFull, string Branch);
 
 /// <summary>重叠候选（其他 worktree 或最近本地分支）。</summary>
-internal sealed record OverlapCandidate(string Label, string RefName, IReadOnlyList<string> DirtyFiles);
+internal sealed record OverlapCandidate(string Label, string RefName, CommitSha HeadSha, IReadOnlyList<string> DirtyFiles);
 
 /// <summary>一次检测命中的重叠结果。</summary>
 internal sealed record OverlapHit(
@@ -84,14 +84,32 @@ public sealed class GitWorktreeOverlapDetector {
         var canonical = SafeFullPath(root);
         if (string.IsNullOrEmpty(canonical) || !IsRepoRoot(canonical)) return null;
         try {
-            var worktrees = await GetWorktreesAsync(canonical, ct).ConfigureAwait(false);
+            // 三路独立 git 调用同时发起：worktree 列表、分支引用、当前工作区 status，互不等待
+            var worktreesTask = GetWorktreesAsync(canonical, ct);
+            var branchRefsTask = GetBranchRefsAsync(canonical, ct);
+            var currentDirtyTask = GetDirtyFilesAsync(canonical, ct);
+
+            var worktrees = await worktreesTask.ConfigureAwait(false);
             if (worktrees.Count == 0) return null;
             var current = FindCurrentWorktree(worktrees, canonical);
             if (current is null) return null;
             var branch = NormalizeBranch(current);
-            var currentDirty = await GetDirtyFilesAsync(canonical, ct).ConfigureAwait(false);
-            var candidates = await BuildCandidatesAsync(canonical, worktrees, current, branch, ct).ConfigureAwait(false);
-            var hits = await ComputeOverlapsAsync(canonical, branch, currentDirty, candidates, ct).ConfigureAwait(false);
+
+            // worktree 列表到手后立刻并发拉起其它 worktree 的 status，不等分支引用
+            var statusTasks = worktrees
+                .Where(w => !PathEquals(w.Path, current.Path))
+                .Select(wt => (wt, Dirty: _fs.DirectoryExists(wt.Path)
+                    ? GetDirtyFilesAsync(wt.Path, ct)
+                    : Task.FromResult<IReadOnlyList<string>>([])))
+                .ToList();
+
+            var branchRefs = await branchRefsTask.ConfigureAwait(false);
+            var currentDirty = await currentDirtyTask.ConfigureAwait(false);
+            await Task.WhenAll(statusTasks.Select(t => t.Dirty)).ConfigureAwait(false);
+
+            var cutoff = _clock().ToUnixTimeSeconds() - RuntimeEventSettings.RecentBranchDays * 86400L;
+            var candidates = BuildCandidates(branch, branchRefs, statusTasks, cutoff);
+            var hits = await ComputeOverlapsAsync(canonical, branch, CommitSha.From(current.HeadFull), currentDirty, candidates, ct).ConfigureAwait(false);
             return (canonical, branch, hits);
         } catch (OperationCanceledException) {
             throw;
@@ -109,34 +127,34 @@ public sealed class GitWorktreeOverlapDetector {
 
     private static List<WorktreeEntry> ParseWorktrees(string output) {
         var list = new List<WorktreeEntry>();
-        string? path = null, head = string.Empty, branch = string.Empty;
+        string? path = null, headFull = string.Empty, branch = string.Empty;
         foreach (var rawLine in output.Split('\n')) {
             var line = rawLine.TrimEnd('\r');
             if (line.Length == 0) {
-                FlushWorktree(list, ref path, ref head, ref branch);
+                FlushWorktree(list, ref path, ref headFull, ref branch);
                 continue;
             }
             if (line.StartsWith("worktree ", StringComparison.Ordinal)) {
-                FlushWorktree(list, ref path, ref head, ref branch);
+                FlushWorktree(list, ref path, ref headFull, ref branch);
                 path = line["worktree ".Length..].Trim();
             } else if (line.StartsWith("HEAD ", StringComparison.Ordinal)) {
-                head = ShortSha(line["HEAD ".Length..].Trim());
+                headFull = line["HEAD ".Length..].Trim();
             } else if (line.StartsWith("branch refs/heads/", StringComparison.Ordinal)) {
                 branch = line["branch refs/heads/".Length..].Trim();
             } else if (line == "detached") {
                 branch = string.Empty;
             }
         }
-        FlushWorktree(list, ref path, ref head, ref branch);
+        FlushWorktree(list, ref path, ref headFull, ref branch);
         return list;
     }
 
-    private static void FlushWorktree(List<WorktreeEntry> list, ref string? path, ref string head, ref string branch) {
+    private static void FlushWorktree(List<WorktreeEntry> list, ref string? path, ref string headFull, ref string branch) {
         var resolvedPath = path;
         if (!string.IsNullOrWhiteSpace(resolvedPath))
-            list.Add(new WorktreeEntry(resolvedPath, head, branch));
+            list.Add(new WorktreeEntry(resolvedPath, ShortSha(headFull), headFull, branch));
         path = null;
-        head = string.Empty;
+        headFull = string.Empty;
         branch = string.Empty;
     }
 
@@ -148,78 +166,109 @@ public sealed class GitWorktreeOverlapDetector {
             ? (string.IsNullOrWhiteSpace(current.Head) ? "(detached)" : $"detached@{current.Head}")
             : current.Branch;
 
-    private async Task<List<OverlapCandidate>> BuildCandidatesAsync(
-        string root, List<WorktreeEntry> worktrees, WorktreeEntry current, string branch, CancellationToken ct) {
+    private static List<OverlapCandidate> BuildCandidates(
+        string branch,
+        IReadOnlyList<(string Name, CommitSha Sha, long? UpdatedAt)> branchRefs,
+        IReadOnlyList<(WorktreeEntry Wt, Task<IReadOnlyList<string>> Dirty)> statusTasks, long cutoff) {
         var candidates = new List<OverlapCandidate>();
         var seen = new HashSet<string>(StringComparer.Ordinal) { branch };
-        foreach (var wt in worktrees) {
-            if (PathEquals(wt.Path, current.Path)) continue;
-            var refName = string.IsNullOrWhiteSpace(wt.Branch) ? wt.Head : wt.Branch;
+        var branchShas = branchRefs.ToDictionary(r => r.Name, r => r.Sha, StringComparer.Ordinal);
+
+        foreach (var item in statusTasks) {
+            var wt = item.Wt;
+            var refName = string.IsNullOrWhiteSpace(wt.Branch) ? wt.HeadFull : wt.Branch;
             if (string.IsNullOrWhiteSpace(refName)) continue;
             var label = string.IsNullOrWhiteSpace(wt.Branch) ? $"worktree:{Path.GetFileName(wt.Path.TrimEnd('/', '\\'))}" : wt.Branch;
             if (!seen.Add(label)) continue;
-            var dirty = _fs.DirectoryExists(wt.Path)
-                ? await GetDirtyFilesAsync(wt.Path, ct).ConfigureAwait(false)
-                : [];
-            candidates.Add(new OverlapCandidate(label, refName, dirty));
+            // 快捷比较用分支 ref 尖端 sha（worktree 检出 HEAD 可能与 ref 不一致）；
+            // detached 退回检出 HEAD；分支 ref 缺失时留空，强制走旧的 diff 路径
+            var headSha = wt.Branch.Length == 0
+                ? CommitSha.From(wt.HeadFull)
+                : branchShas.TryGetValue(wt.Branch, out var refSha) ? refSha : CommitSha.Empty;
+            candidates.Add(new OverlapCandidate(label, refName, headSha, item.Dirty.Result));
         }
-        await AddRecentBranchesAsync(root, branch, candidates, seen, ct).ConfigureAwait(false);
-        return candidates;
-    }
 
-    private async Task AddRecentBranchesAsync(
-        string root, string currentBranch, List<OverlapCandidate> candidates, HashSet<string> seen, CancellationToken ct) {
-        var result = await _git.ExecuteAsync("branch --sort=-committerdate --no-color", DirectoryPath.From(root), ct).ConfigureAwait(false);
-        if (!result.Success) return;
-        var cutoff = _clock().ToUnixTimeSeconds() - RuntimeEventSettings.RecentBranchDays * 86400L;
         var added = 0;
-        foreach (var rawLine in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)) {
+        foreach (var (name, sha, updatedAt) in branchRefs) {
             if (added >= RuntimeEventSettings.WorktreeMaxBranches) break;
-            var name = ParseBranchLine(rawLine);
-            if (name.Length == 0 || name == currentBranch || !seen.Add(name)) continue;
-            if (await IsBranchRecentAsync(root, name, cutoff, ct).ConfigureAwait(false)) {
-                candidates.Add(new OverlapCandidate(name, name, []));
+            if (name.Length == 0 || name == branch || !seen.Add(name)) continue;
+            // 时间戳缺失按最近处理（与旧 log 失败/解析失败 fail-open 语义一致）
+            if (!updatedAt.HasValue || updatedAt.Value >= cutoff) {
+                candidates.Add(new OverlapCandidate(name, name, sha, []));
                 added++;
             }
         }
+        return candidates;
     }
 
-    private static string ParseBranchLine(string rawLine) {
-        var line = rawLine.Trim();
-        if (line.StartsWith("* ", StringComparison.Ordinal)) line = line[2..].Trim();
-        if (line.Length == 0 || line.StartsWith("(", StringComparison.Ordinal)) return string.Empty;
-        var space = line.IndexOf(' ');
-        return space > 0 ? line[..space] : line;
+    private async Task<IReadOnlyList<(string Name, CommitSha Sha, long? UpdatedAt)>> GetBranchRefsAsync(string root, CancellationToken ct) {
+        // 单次 for-each-ref 同时取分支名、尖端 sha 与提交时间，消除每分支一次 git log 子进程；
+        // format 表达式含括号，走 argv 路径（ExecuteArgvAsync 已 SkipArgumentValidation）
+        var result = await _git.ExecuteArgvAsync(
+            ["for-each-ref", "--sort=-committerdate", "refs/heads",
+                "--format=%(refname:short)%09%(objectname)%09%(committerdate:unix)"],
+            DirectoryPath.From(root), ct).ConfigureAwait(false);
+        if (!result.Success) return [];
+        return result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(ParseBranchRefLine)
+            .Where(static r => r.Name.Length > 0)
+            .ToList();
     }
 
-    private async Task<bool> IsBranchRecentAsync(string root, string branch, long cutoff, CancellationToken ct) {
-        var result = await _git.ExecuteAsync($"log -1 --format=%ct {branch}", DirectoryPath.From(root), ct).ConfigureAwait(false);
-        if (!result.Success) return true;
-        return !long.TryParse(result.Output.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var updatedAt)
-            || updatedAt >= cutoff;
+    private static (string Name, CommitSha Sha, long? UpdatedAt) ParseBranchRefLine(string rawLine) {
+        var parts = rawLine.Trim().Split('\t');
+        if (parts.Length == 0 || parts[0].Length == 0) return ("", CommitSha.Empty, null);
+        var name = parts[0];
+        var sha = CommitSha.From(parts.Length >= 2 ? parts[1] : null);
+        long? updatedAt = parts.Length >= 3
+            && long.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var timestamp)
+            ? timestamp
+            : null;
+        return (name, sha, updatedAt);
     }
 
     private async Task<List<OverlapHit>> ComputeOverlapsAsync(
-        string root, string currentBranch, IReadOnlyList<string> currentDirty, List<OverlapCandidate> candidates, CancellationToken ct) {
+        string root, string currentBranch, CommitSha currentHeadSha, IReadOnlyList<string> currentDirty,
+        List<OverlapCandidate> candidates, CancellationToken ct) {
+        // 候选之间的 merge-base/diff/merge-tree 相互独立，并发计算；各任务只写自己的槽位，无共享可变状态
+        var slots = new Task<OverlapHit?>[candidates.Count];
+        for (var i = 0; i < candidates.Count; i++) {
+            var candidate = candidates[i];
+            slots[i] = Task.Run(() => ComputeOneAsync(root, currentBranch, currentHeadSha, currentDirty, candidate, ct), ct);
+        }
+        await Task.WhenAll(slots).ConfigureAwait(false);
         var hits = new List<OverlapHit>();
-        foreach (var candidate in candidates) {
-            ct.ThrowIfCancellationRequested();
-            var currentSet = new HashSet<string>(currentDirty, StringComparer.Ordinal);
-            var otherSet = new HashSet<string>(candidate.DirtyFiles, StringComparer.Ordinal);
-            await AddCommittedDiffAsync(root, candidate.RefName, currentSet, otherSet, ct).ConfigureAwait(false);
-            var overlap = currentSet.Intersect(otherSet)
-                .Where(static p => !string.IsNullOrWhiteSpace(p))
-                .OrderBy(static p => p, StringComparer.Ordinal)
-                .Take(RuntimeEventSettings.MaxPathsPerEvent)
-                .ToList();
-            if (overlap.Count == 0) continue;
-            var hasConflict = await HasMergeConflictAsync(root, currentBranch, candidate.RefName, ct).ConfigureAwait(false);
-            var severity = hasConflict ? "critical" : "warn";
-            var evidence = $"branch={currentBranch}; other={candidate.RefName}; merge_conflict={(hasConflict ? "true" : "false")}";
-            hits.Add(new OverlapHit(candidate.Label, candidate.RefName, overlap, severity, hasConflict, evidence));
+        for (var i = 0; i < slots.Length; i++) {
+            var hit = await slots[i].ConfigureAwait(false);
+            if (hit is not null) hits.Add(hit);
         }
         return hits;
     }
+
+    private async Task<OverlapHit?> ComputeOneAsync(
+        string root, string currentBranch, CommitSha currentHeadSha, IReadOnlyList<string> currentDirty,
+        OverlapCandidate candidate, CancellationToken ct) {
+        ct.ThrowIfCancellationRequested();
+        var currentSet = new HashSet<string>(currentDirty, StringComparer.Ordinal);
+        var otherSet = new HashSet<string>(candidate.DirtyFiles, StringComparer.Ordinal);
+        // 候选尖端与当前 HEAD 同提交时：merge-base 即该提交，两侧 committed diff 均为空，跳过 merge-base+2×diff
+        if (!SameHead(candidate.HeadSha, currentHeadSha))
+            await AddCommittedDiffAsync(root, candidate.RefName, currentSet, otherSet, ct).ConfigureAwait(false);
+        var overlap = currentSet.Intersect(otherSet)
+            .Where(static p => !string.IsNullOrWhiteSpace(p))
+            .OrderBy(static p => p, StringComparer.Ordinal)
+            .Take(RuntimeEventSettings.MaxPathsPerEvent)
+            .ToList();
+        if (overlap.Count == 0) return null;
+        var hasConflict = await HasMergeConflictAsync(root, currentBranch, candidate.RefName, ct).ConfigureAwait(false);
+        var severity = hasConflict ? "critical" : "warn";
+        var evidence = $"branch={currentBranch}; other={candidate.RefName}; merge_conflict={(hasConflict ? "true" : "false")}";
+        return new OverlapHit(candidate.Label, candidate.RefName, overlap, severity, hasConflict, evidence);
+    }
+
+    private static bool SameHead(CommitSha candidateSha, CommitSha currentSha) =>
+        !candidateSha.IsEmpty && !currentSha.IsEmpty
+        && candidateSha == currentSha;
 
     private async Task AddCommittedDiffAsync(
         string root, string otherRef, HashSet<string> currentSet, HashSet<string> otherSet, CancellationToken ct) {

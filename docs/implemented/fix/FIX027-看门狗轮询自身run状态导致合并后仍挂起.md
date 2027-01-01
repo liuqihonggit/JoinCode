@@ -46,4 +46,17 @@ $ python -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml', encodi
 ci.yml YAML OK
 ```
 
-- 行为验收（新 PR CI run）：待该修复 PR 的 CI run 完成后回填。
+- 行为验收（PR #1238，CI run `53181762630`）：其余 22 个 job 全部通过后，看门狗在下一轮 30 秒轮询自行退出，整轮 run 以 `success` 在 4m19s 收尾（旧实现会自锁到 60 分钟超时）：
+
+```
+$ jcc gh run view 53181762630
+Status: completed  Conclusion: success
+ID: 53181762630  Elapsed: 4m19s
+
+$ jcc gh pr checks 1238 --refresh --all
+汇总: 22 通过, 0 失败, 0 警告, 0 进行中, 1 跳过(依赖链跳过,非失败)
+fail-fast watchdog	pass
+
+$ jcc gh run view 53181762630 --job_id 164686859968 --log --filter "看门狗退出"
+62	其余 22 个 job 已全部出结论，看门狗退出
+```

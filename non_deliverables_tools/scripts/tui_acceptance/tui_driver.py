@@ -78,8 +78,16 @@ def console_pid() -> int:
     return int(p.read_text(encoding="utf-8")) if p.exists() else 0
 
 
+def input_console_pid() -> int:
+    """按键/读屏要附加的控制台：WT 模式取批处理记下的 cmd PID，其余模式与窗口所有者同一个。"""
+    p = WORK / "console-pid.txt"
+    return int(p.read_text(encoding="utf-8").strip()) if p.exists() else console_pid()
+
+
 def hwnd() -> int:
     pid = console_pid()
+    # WT 模式（launch-wt）窗口属于 WindowsTerminal.exe，pid 记为 0，按 title.txt 的唯一标题找
+    title = (WORK / "title.txt").read_text(encoding="utf-8").strip() if pid == 0 and (WORK / "title.txt").exists() else None
     found = []
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -87,7 +95,12 @@ def hwnd() -> int:
         owner = wintypes.DWORD()
         user32.GetWindowThreadProcessId(h, ctypes.byref(owner))
         # 只要顶层可见窗口；TUI 进程自己不是窗口所有者，控制台窗口属于启动它的 cmd
-        if owner.value == pid and user32.IsWindowVisible(h) and user32.GetAncestor(h, 2) == h:
+        if not user32.IsWindowVisible(h) or user32.GetAncestor(h, 2) != h:
+            return True
+        if title is not None:
+            if win_title(h) == title:
+                found.append(h)
+        elif owner.value == pid:
             found.append(h)
         return True
 
@@ -185,6 +198,51 @@ def launch(a):
     print(f"hwnd={h} pid={owner.value} title={win_title(h)!r}")
 
 
+def launch_wt(a):
+    """在 Windows Terminal 里启动（Cascadia Mono + 真彩 — 用户实际看到的渲染）。
+
+    WT 窗口属于 WindowsTerminal.exe 而不是控制台宿主，按 pid 找不到；改为写死窗口标题
+    （jcc 启动后会改控制台标题，所以用 `--suppressApplicationTitle` 保住我们的标题），
+    hwnd() 在 pid 找不到时回退按 title.txt 的标题找。
+    """
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cols", type=int, default=120)
+    ap.add_argument("--lines", type=int, default=36)
+    ap.add_argument("--cwd", default=str(REPO))
+    ap.add_argument("--env", action="append", default=[])
+    ap.add_argument("args", nargs="*", default=[])
+    ns, extra = ap.parse_known_args(a)
+    ns.args = list(ns.args) + list(extra)
+    WORK.mkdir(parents=True, exist_ok=True)
+    exe = REPO / "artifacts/bin/JoinCode/Debug/net10.0/jcc.exe"
+    jcc_args = " ".join(f'"{x}"' if " " in x else x for x in ns.args)
+    envs = [f"set {e}" for e in ns.env]
+    # 把本批处理（cmd.exe）的 PID 写下来：WT 模式下窗口属于 WindowsTerminal.exe，但控制台输入缓冲区
+    # 属于跑这份批处理的 cmd —— conin()/conout() 用 AttachConsole(这个 pid) 才能在 WT 下注入按键、读屏。
+    pid_file = WORK / "console-pid.txt"
+    lines = ["@echo off", f'cd /d "{ns.cwd}"', *envs,
+             f'powershell -NoProfile -Command "$PID | Set-Content -Path \'{pid_file}\'"',
+             f'"{exe}" {jcc_args}', f'echo %errorlevel% > "{WORK / "exit.txt"}"', "ping -n 600 127.0.0.1 >nul"]
+    batch = WORK / "run.cmd"
+    batch.write_bytes(("\r\n".join(lines) + "\r\n").encode("utf-8"))
+    (WORK / "exit.txt").unlink(missing_ok=True)
+    pid_file.unlink(missing_ok=True)
+    title = f"JCC-WT-{int(time.time())}"
+    (WORK / "title.txt").write_text(title, encoding="utf-8")
+    (WORK / "pid.txt").write_text("0", encoding="utf-8")
+    wt = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WindowsApps" / "wt.exe"
+    # --suppressApplicationTitle：jcc 会把控制台标题改成「✳ JoinCode」，保住唯一标题才能按标题找窗口
+    # WT 的选项解析：`--size` 必须用 `--size=C,L` 等号形式，否则 `-d` 的值会被它吞掉，
+    # 结果工作目录变成「<cwd> cmd.exe /c <batch>」→ 0x80070002 找不到文件。
+    subprocess.run([str(wt), "-w", "new", "new-tab", "--title", title, "--suppressApplicationTitle",
+                    f"--size={ns.cols},{ns.lines}", "-d", ns.cwd, "cmd.exe", "/c", str(batch)],
+                   check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    h = wait_titled_hwnd(title, secs=25)
+    time.sleep(1.0)
+    user32.ShowWindow(h, 9)
+    print(f"hwnd={h} pid=wt title={win_title(h)!r}")
+
+
 class COORD(ctypes.Structure):
     _fields_ = [("X", ctypes.c_short), ("Y", ctypes.c_short)]
 
@@ -225,7 +283,7 @@ LEFT_ALT, LEFT_CTRL, SHIFT_PRESSED = 0x0002, 0x0008, 0x0010
 
 def conin():
     """附加到 TUI 所在控制台并打开其输入缓冲区 CONIN$（进程退出时句柄自动释放）。"""
-    pid = console_pid()
+    pid = input_console_pid()
     k32.FreeConsole()
     if not k32.AttachConsole(pid):
         sys.exit(f"AttachConsole({pid}) 失败 err={ctypes.GetLastError()}")
@@ -237,7 +295,7 @@ def conin():
 
 def conout():
     """附加到 TUI 控制台并打开 CONOUT$，用于读屏幕缓冲字符属性（客观取证 hover 下划线）。"""
-    pid = console_pid()
+    pid = input_console_pid()
     k32.FreeConsole()
     if not k32.AttachConsole(pid):
         sys.exit(f"AttachConsole({pid}) 失败 err={ctypes.GetLastError()}")
@@ -378,8 +436,28 @@ def char_rect():
     return r.right / cols, r.bottom / rows
 
 
+def is_wt_mode() -> bool:
+    """WT（ConPTY）模式：窗口属于 WindowsTerminal.exe，外部进程无法 AttachConsole 注入或读屏，
+    只能走窗口消息（WM_CHAR）与屏幕截图。"""
+    return console_pid() == 0
+
+
+def wm_char(text: str):
+    """WT 模式按键通道：把字符以 WM_CHAR 投给 WT 顶层窗口（需窗口在前台）。
+    回车 / ESC / 退格 以控制字符传入，WT 会翻译成对应按键。"""
+    h = need_hwnd()
+    user32.SetForegroundWindow(h)
+    time.sleep(0.05)
+    for ch in text:
+        user32.PostMessageW(h, WM_CHAR, ord(ch), 1)
+        time.sleep(0.02)
+
+
 def type_text(text: str):
-    """逐字符写入 Unicode 键事件（CONIN$ 输入缓冲区）。"""
+    """逐字符写入 Unicode 键事件（CONIN$ 输入缓冲区）；WT 模式改走 WM_CHAR。"""
+    if is_wt_mode():
+        wm_char(text)
+        return
     h = conin()
     recs = []
     for ch in text:
@@ -396,6 +474,22 @@ def key(name: str):
     （真机表现为按 ctrl+o 不切换，只能靠点击进入）。与鼠标「直写 SGR」是同一条教训。
     """
     n = name.lower()
+    if is_wt_mode():
+        # WT 模式一律翻译成字符 / VT 序列经 WM_CHAR 投递（jcc 原始输入泵直接解析这些序列）
+        wt_named = {"enter": "\r", "esc": "\x1b", "tab": "\t", "space": " ", "backspace": "\b", "delete": "\x7f",
+                    "up": "\x1b[A", "down": "\x1b[B", "right": "\x1b[C", "left": "\x1b[D",
+                    "home": "\x1b[H", "end": "\x1b[F", "pgup": "\x1b[5~", "pgdn": "\x1b[6~"}
+        if n == "shift+tab":
+            wm_char("\x1b[Z")
+        elif n.startswith("ctrl+") and len(n) == 6:
+            wm_char(chr(ord(n[5]) & 0x1F))
+        elif n.startswith("alt+") and len(n) == 5:
+            wm_char("\x1b" + n[4])
+        elif n in wt_named:
+            wm_char(wt_named[n])
+        else:
+            sys.exit(f"WT 模式不支持的按键: {name}")
+        return
     if n.startswith("ctrl+") and len(n) == 6:
         send_keys(0, chr(ord(n[5]) & 0x1F), LEFT_CTRL)
     elif n == "shift+tab":
@@ -551,12 +645,18 @@ def place(_a):
 
 def kill(_a):
     pid = console_pid()
-    if pid:
-        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
-        print("killed", pid)
+    if not pid:
+        # WT 模式：窗口属于 WindowsTerminal.exe，不能按 pid 杀树（会连用户其它 WT 窗口一起关）；只关这一个窗口
+        h = hwnd()
+        if h:
+            user32.PostMessageW(h, 0x0010, 0, 0)  # WM_CLOSE
+            print("closed wt window", h)
+        return
+    subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
+    print("killed", pid)
 
 
 if __name__ == "__main__":
     cmd, rest = sys.argv[1], sys.argv[2:]
-    {"launch": launch, "type": lambda a: type_text(a[0]), "key": lambda a: key(a[0]), "click": click, "hover": hover,
+    {"launch": launch, "launch-wt": launch_wt, "type": lambda a: type_text(a[0]), "key": lambda a: key(a[0]), "click": click, "hover": hover,
      "wheel": wheel, "place": place, "shot": shot, "record": record, "attr": attr, "bg": bg, "px": px, "kill": kill}[cmd](rest)

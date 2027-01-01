@@ -260,6 +260,11 @@ public sealed record Theme
     /// 两条底色相对亮度刻意压到同一档（≈0.05），避免某一块因更亮而抢视线。</summary>
     public Color PromptContextBackground { get; init; }
 
+    // === 字标 ===
+    /// <summary>启动字标行色表（自上而下；null 或不足两色 = 单色回退 ClawdBody）。
+    /// 主题只给色标，行间插值由 BannerItem 做 — 改主题即换字标配色。</summary>
+    public IReadOnlyList<Color>? LogoGradient { get; init; }
+
     // === 吉祥物/杂项 ===
     /// <summary>clawd 吉祥物身体色。</summary>
     public Color ClawdBody { get; init; }
@@ -416,6 +421,7 @@ public sealed record Theme
         PromptContextBackground = Color.FromRgb(92, 66, 100),
         ClawdBody = Color.FromRgb(215, 119, 87),
         ClawdBackground = Color.FromRgb(0, 0, 0),
+        LogoGradient = [Color.FromRgb(0, 204, 204), Color.FromRgb(106, 155, 204), Color.FromRgb(177, 185, 249)],
         ProfessionalBlue = Color.FromRgb(106, 155, 204),
         ChromeYellow = Color.FromRgb(251, 188, 4),
         RateLimitFill = Color.FromRgb(177, 185, 249),
@@ -500,6 +506,9 @@ public sealed record Theme
         PromptContextBackground = Color.FromRgb(243, 225, 247),
         ClawdBody = Color.FromRgb(215, 119, 87),
         ClawdBackground = Color.FromRgb(0, 0, 0),
+        // 浅底字标渐变：三色与画布底(250,250,250)对比度均 ≥ 4.5，不触发对比度护栏逐行改色
+        //（复用深色主题色标时顶行青色对比度不足被拉成暗绿，三行渐变断裂）
+        LogoGradient = [Color.FromRgb(14, 116, 144), Color.FromRgb(29, 78, 216), Color.FromRgb(126, 34, 206)],
         ProfessionalBlue = Color.FromRgb(106, 155, 204),
         ChromeYellow = Color.FromRgb(251, 188, 4),
         RateLimitFill = Color.FromRgb(87, 105, 247),

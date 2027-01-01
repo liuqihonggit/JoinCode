@@ -212,6 +212,13 @@ def plan_for(messages, stream):
         parts += gate_call("call_gate_2", {"choice": 5, "evidence": "notes.txt 已读取，回复内容与其一致"})
     else:
         parts.append(sse(ck({}, "stop")))
+    # 流式收尾的 usage 块（OpenAI 协议：include_usage 时最后一个 chunk choices 为空、带 usage）。
+    # 不带 usage 时引擎的用量/费用统计为空，TUI 常驻区费用行与 token 警告都不会出现 — 验收看不到真实形态。
+    completion_tokens = max(1, len(text) // 4)
+    parts.append(sse({"id": "mock", "object": "chat.completion.chunk", "created": 0, "model": "mock-chat",
+                      "choices": [],
+                      "usage": {"prompt_tokens": 1200, "completion_tokens": completion_tokens,
+                                "total_tokens": 1200 + completion_tokens}}))
     parts.append(b"data: [DONE]\n\n")
     return "text/event-stream", parts
 

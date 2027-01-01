@@ -31,6 +31,7 @@ public class HookFailureBlockingTests {
             result.Outcome.Should().Be(HookOutcome.Blocking);
             result.PreventContinuation.Should().BeTrue("Blocking 工厂自带 PreventContinuation，上层循环据此提前 break");
             result.Message.Should().Contain("exit 1").And.Contain("stderr text");
+            result.BlockingError.Should().NotBeNull();
             result.BlockingError!.Command.Should().Be("exit 1");
         } finally {
             RestoreSwitches(previous);

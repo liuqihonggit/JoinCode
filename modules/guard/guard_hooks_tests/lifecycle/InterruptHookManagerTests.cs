@@ -34,8 +34,8 @@ public class InterruptHookManagerTests {
 
             await manager.OnInterruptAsync(new InterruptHookContext { SessionId = SessionId.From("s-1"), Source = "user", Reason = "Esc" });
 
-            captured().Should().NotBeNull();
-            var payload = captured()!;
+            var payload = captured();
+            Assert.NotNull(payload);
             payload["sessionId"].GetString().Should().Be("s-1");
             payload["source"].GetString().Should().Be("user");
             payload["reason"].GetString().Should().Be("Esc");
@@ -57,8 +57,8 @@ public class InterruptHookManagerTests {
 
             await manager.OnInterruptAsync(new InterruptHookContext { SessionId = SessionId.From("s-2"), Source = "system" });
 
-            captured().Should().NotBeNull();
-            var payload = captured()!;
+            var payload = captured();
+            Assert.NotNull(payload);
             payload.Should().ContainKey("sessionId");
             payload.Should().NotContainKey("source");
             payload.Should().NotContainKey("reason");

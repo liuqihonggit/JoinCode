@@ -234,6 +234,7 @@ public class ShellSandboxPolicyTest {
 
             _ = ShellSandboxPolicy.Resolve(CommandLine.From("ls"), false, config, manager, "/tmp/work", platform: "linux");
 
+            manager.LastRequest.Should().NotBeNull();
             manager.LastRequest!.AllowLocalPorts.Select(p => p.Value).Should().Equal(3000, 8080);
         } finally {
             Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", previous);
@@ -254,6 +255,7 @@ public class ShellSandboxPolicyTest {
 
             _ = ShellSandboxPolicy.Resolve(CommandLine.From("ls"), false, config, manager, "/tmp/work", platform: "linux");
 
+            manager.LastRequest.Should().NotBeNull();
             manager.LastRequest!.AllowLocalPorts.Should().BeEmpty("总开关关闭时细粒度键不消费");
         } finally {
             Environment.SetEnvironmentVariable("JCC_SANDBOX_FINE_CONFIG", previous);

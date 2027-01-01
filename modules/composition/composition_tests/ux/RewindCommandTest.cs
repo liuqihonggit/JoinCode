@@ -216,6 +216,7 @@ public sealed class RewindCommandTest {
             var expectedPrompt = Core.Prompts.Templates.Memory.CompactPromptTemplate.GetPartialCompactPrompt(null, CompactDirection.UpTo);
             chat.Verify(c => c.SendMessageAsync(expectedPrompt, It.IsAny<CancellationToken>()), Times.Once);
             capturedSummary.Should().Be("摘要：\n前两条摘要");
+            preserved.Should().NotBeNull();
             preserved!.Should().Equal(dialogue.Skip(2), "保留消息应原样复用同一批 ApiMessage（含元数据）");
         } finally {
             RestoreSummarizeSwitches(previous);
@@ -268,6 +269,7 @@ public sealed class RewindCommandTest {
             output.Should().Contain("已恢复原对话历史");
             output.Should().NotContain("已概括到此");
             restoreSummary.Should().Be("<null>", "回滚路径写入空摘要，只回放原对话");
+            restored.Should().NotBeNull();
             restored!.Should().Equal(dialogue);
         } finally {
             RestoreSummarizeSwitches(previous);
@@ -295,6 +297,7 @@ public sealed class RewindCommandTest {
             output.Should().Contain("boom");
             output.Should().Contain("已恢复原对话历史");
             output.Should().NotContain("已概括到此");
+            restored.Should().NotBeNull();
             restored!.Should().Equal(dialogue);
         } finally {
             RestoreSummarizeSwitches(previous);

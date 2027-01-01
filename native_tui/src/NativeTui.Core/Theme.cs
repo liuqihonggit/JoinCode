@@ -506,7 +506,9 @@ public sealed record Theme
         PromptContextBackground = Color.FromRgb(243, 225, 247),
         ClawdBody = Color.FromRgb(215, 119, 87),
         ClawdBackground = Color.FromRgb(0, 0, 0),
-        LogoGradient = [Color.FromRgb(0, 204, 204), Color.FromRgb(106, 155, 204), Color.FromRgb(177, 185, 249)],
+        // 浅底字标渐变：三色与画布底(250,250,250)对比度均 ≥ 4.5，不触发对比度护栏逐行改色
+        //（复用深色主题色标时顶行青色对比度不足被拉成暗绿，三行渐变断裂）
+        LogoGradient = [Color.FromRgb(14, 116, 144), Color.FromRgb(29, 78, 216), Color.FromRgb(126, 34, 206)],
         ProfessionalBlue = Color.FromRgb(106, 155, 204),
         ChromeYellow = Color.FromRgb(251, 188, 4),
         RateLimitFill = Color.FromRgb(87, 105, 247),

@@ -68,7 +68,8 @@ public sealed class BannerWordmarkTests
             Environment.SetEnvironmentVariable("JCC_NO_LOGO_GRADIENT", "1");
             var flat = BannerItem.LogoRowColors(Theme.Dark, 3);
 
-            var stops = Theme.Dark.LogoGradient!;
+            var stops = Theme.Dark.LogoGradient;
+            Assert.NotNull(stops);
             Assert.Equal(stops[0], gradient[0]);
             Assert.Equal(stops[^1], gradient[2]);
             Assert.Equal(3, gradient.Distinct().Count());
@@ -86,6 +87,26 @@ public sealed class BannerWordmarkTests
         var theme = Theme.Dark with { LogoGradient = null };
 
         Assert.All(BannerItem.LogoRowColors(theme, 3), c => Assert.Equal(Theme.Dark.ClawdBody, c));
+    }
+
+    /// <summary>铺画布底的主题（对比度护栏生效）其字标每行与画布底对比度须 ≥ 4.5，否则护栏会逐行改色、渐变断裂。
+    /// 曾出现 Light 主题复用 Dark 色标，顶行青色对比度不足被拉成暗绿。不铺画布底的主题护栏不介入，不在此约束。</summary>
+    [Fact]
+    public void LogoRowColors_OnCanvasThemes_ClearContrastGuardrailWithoutRetint()
+    {
+        foreach (var theme in new[] { Theme.Dark, Theme.Light })
+        {
+            if (theme.CanvasBackground is not { } canvas)
+            {
+                continue; // 不铺画布底的主题护栏不介入
+            }
+
+            foreach (var rowColor in BannerItem.LogoRowColors(theme, 3))
+            {
+                Assert.True(Theme.ContrastRatio(rowColor, canvas) >= 4.5,
+                    $"字标行色 ({rowColor.R},{rowColor.G},{rowColor.B}) 与画布底对比度 {Theme.ContrastRatio(rowColor, canvas):F2} < 4.5，会被护栏改色导致渐变断裂");
+            }
+        }
     }
 
     [Fact]

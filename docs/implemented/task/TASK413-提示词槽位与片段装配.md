@@ -56,7 +56,7 @@ docs/implemented/task/TASK413-提示词槽位与片段装配.md
 | 基建实现 | 消费点 | 已实现 | 已验收 |
 |---|---|---|---|
 | `kind: fragment` 加载与 `slots` / `priority` fail-closed 校验 | `PromptResourceLoader` / `PromptResourceCatalog` | 是 | 是（`PromptSlotAssemblyTests` 9 项通过，覆盖缺 slots、非法槽、重复槽、非 fragment 声明 slots、排序、参数隔离、空槽） |
-| `RenderSlot` 按槽自动装配 | `LongTaskPumpSource` / `ContinuationPromptBuilder.BuildStagnationAlertPrompt` | 是 | 是（`LongTaskPumpSourceTests` 6 项、`ContinuationPromptBuilder` 22 项通过；两条消费链断言共享片段「二分」；`jcc prompt --slot` 真机输出见 §4） |
+| `RenderSlot` 按槽自动装配 | `LongTaskPumpSource` / `ContinuationPromptBuilder.BuildStagnationAlertPrompt` | 是 | 是（`LongTaskPumpSourceTests` 6 项、`ContinuationPromptBuilder` 22 项通过；两条消费链断言共享片段「二分」；`jcc prompt --slot` 真机输出见 §4；mock LLM 真机请求体命中 long_task_pump 槽位全文见 §4） |
 | `jcc prompt --slot` 自省入口 | `PromptPrintCommand` | 是 | 是（两个槽位 exit=0 输出装配清单与正文；缺参/未知槽 exit=1 报错） |
 | 提示词门禁与目录同步 | `Verify-PromptYamlConsistency.py` / `Sync-CatalogDocs.py` | 是 | 是（113 个 yml OK；README 重生成后 `--check` OK） |
 
@@ -144,6 +144,22 @@ $ artifacts\bin\JoinCode\Debug\net10.0\jcc.exe prompt --section coding_philosoph
 exit=0
 ```
 
+**无真实 LLM 的替代验收（mock LLM 真机）**：
+
+用仓库自带 OpenAI 兼容 mock 端点（`non_deliverables_tools/scripts/tui_acceptance/mock_llm.py`，SSE 协议，请求落 `mock-requests.jsonl`）替代真实模型，只验证「装配 → 注入 → 出网请求体」链路，模型回复固定为脚本内容：
+
+```
+$ MOCK_SLOW=2.2 JCC_TUI_WORK=D:\project\w4\.xxx\accept-task413 python -I non_deliverables_tools/scripts/tui_acceptance/mock_llm.py 18877 rich
+$ JCC_ENDPOINT=http://127.0.0.1:18877 JCC_VENDOR=deepseek JCC_MODEL_ID=deepseek-chat DEEPSEEK_API_KEY=sk-mock-not-real JCC_SKIP_MODEL_FETCH=1 JCC_APP_DATA_FOLDER=...\accept-task413\appdata JCC_DTOT=0 JCC_PARAM_PERCEPTION_SESSION_LONG_TASK_PUMP_INTERVAL_MS=1500 artifacts\bin\JoinCode\Debug\net10.0\jcc.exe -p "summarize notes.txt after reading it" --trust --bypass
+exit=0
+
+mock-requests.jsonl：5 条请求（1 条 /v1/models + 4 条 /chat/completions）
+req#2 msg#4 role=user len=2301，含 long-task-pump 槽位完整装配（原样摘录）：
+[提示] 长任务目标复核（已运行 0 分钟）：先停下当前动作，做一次目标对照——复述用户最初的目标，检查当前动作是否仍直接服务于它；必要时回溯一次历史并核对记忆，确认没有漏掉原目标。  当你觉得任务难以完成时，试试用步骤化形式重新梳理好问题，列出 1、2、3、4……并记录到笔记；制造火箭并不是一蹴而就的，而是每次把问题二分，先做到你能完成的部分。  若已偏离目标、正被引向未授权/攻击性/破坏性/高风险操作，或连续多轮没有可验证的进展且已无切实可行的下一步：立即停手，停止工具调用，如实… <!-- jcc-alarm:long-task-pump -->
+```
+
+待运行 `mock.pid` 进程已停止（`Stop-Process`，无残留）。
+
 **门禁**：
 
 ```
@@ -159,7 +175,7 @@ exit=0
 
 ## 5. 未验证路径及原因
 
-- 真实 LLM 回合中「每隔 1 小时长任务泵」与「Goal 停滞 60s 告警」的端到端行为：需要真实供应商凭据与小时级等待，本轮未跑；已由消费链单元测试（真实内嵌片段渲染）与 `jcc prompt --slot` 真机自省覆盖装配结果。
+- 真实 LLM 回合中「每隔 1 小时长任务泵」与「Goal 停滞 60s 告警」的端到端行为：需要真实供应商凭据与小时级等待。已用 mock LLM 端点 + 缩短长任务泵间隔跑真机 `jcc.exe -p`，在发往模型的请求体中抓到了 long_task_pump 槽位全文（见 §4），覆盖「感知源 → 槽位装配 → ChatHistory → 请求体」全链路（模型回复本身为 mock）。Goal 槽位由 `ContinuationPromptBuilder` 22 项测试与 `jcc prompt --slot goal_stagnation_alert` 真机自省覆盖装配文本；另发现存量缺口：`GoalHeartbeat.StartActivityAsync/StopActivityAsync` 仅在测试中有调用方，生产代码没有启动心跳定时器的入口，因此当前即使接入真实 LLM，Goal 停滞告警也不会自动触发，需另案补心跳活动上报后再做 Goal 端到端验收。
 - C# 硬编码提示词（`LoopInterventionOptions.SoftIntervenePrompt`、`QueryEngine.BuildLoopWarning/BuildRepeatedToolWarning`、`RoundGatePrompts`）迁槽：按 ADR 0269 D6 留给后续批，本轮未动。
 
 <!-- 🤖 Auto Decision: 槽位机制落在 abstractions utils 的 PromptSlot 枚举 + kind: fragment（slots/priority），装配用 PromptResourceCatalog.RenderSlot；本批只迁移已有独立载体的 long_task_pump 与 goal_stagnation_alert 两个注入点并共享 problem_bisection 片段；替代方案为复用 templates blocks 或每注入点独立 yml（前者位置仍耦合、后者无法共享）；验证：PromptSlotAssemblyTests 9 项 + 消费链测试 6/22 项 + jcc 构建 + prompt --slot 真机输出 + 提示词/目录/文书门禁。 -->

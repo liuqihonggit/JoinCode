@@ -70,4 +70,28 @@ public sealed class ThemeCommandTests {
         result.ShouldContinue.Should().BeTrue();
         result.IsHandled.Should().BeTrue();
     }
+
+    [Theory]
+    [InlineData("dark-daltonized")]
+    [InlineData("light-daltonized")]
+    [InlineData("dark-ansi")]
+    [InlineData("light-ansi")]
+    [InlineData("catppuccin")]
+    [InlineData("tokyo-night")]
+    [InlineData("nord")]
+    [InlineData("rose-pine")]
+    [InlineData("gruvbox")]
+    public void KnownThemeNames_ParseToEnum(string value) {
+        ThemeKindExtensions.FromValue(value).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void Usage_ListsAllAdaptiveThemeNames() {
+        var cmd = new ThemeCommand();
+        cmd.Usage.Should().Contain("catppuccin");
+        cmd.Usage.Should().Contain("tokyo-night");
+        cmd.Usage.Should().Contain("nord");
+        cmd.Usage.Should().Contain("rose-pine");
+        cmd.Usage.Should().Contain("gruvbox");
+    }
 }

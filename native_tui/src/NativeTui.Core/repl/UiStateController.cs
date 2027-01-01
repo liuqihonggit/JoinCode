@@ -282,7 +282,11 @@ internal sealed class UiStateController(ReplShell host) {
             mode: host._collab.View.Footer.Mode.ToString().ToLowerInvariant(),
             time: DateTime.Now.ToString("HH:mm"),
             cost: host._collab.View.Footer.SessionCostUsd is { } costUsd ? FooterState.FormatCost(costUsd) : null);
-        host._collab.View.Footer = host._collab.View.Footer with { StatusLine = statusLine };
+        host._collab.View.Footer = host._collab.View.Footer with
+        {
+            StatusLine = statusLine,
+            StatusLineAlignment = host._hostState.StatusLineAlignment,
+        };
     }
 
     public void TogglePromptContext(PromptContextItem? target = null)

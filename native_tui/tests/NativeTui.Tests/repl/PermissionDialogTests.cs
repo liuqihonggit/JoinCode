@@ -208,7 +208,7 @@ public sealed class PermissionDialogTests
         Assert.Equal(" 是否允许执行？", RowText.Of(screen, 7, 0, 15));
         Assert.Equal(0, screen[7, 1].StyleId);
 
-        Assert.Equal(" Esc 取消", RowText.Of(screen, 12, 0, 9));
+        Assert.StartsWith(" Esc 取消", RowText.Of(screen, 12, 0, 9));
         Assert.Equal(dim, screen[12, 1].StyleId);
     }
 

@@ -10,7 +10,9 @@ public sealed partial class ReplShell
         CommandUsageMemory? commandUsage,
         string? statusLineTemplate,
         string? defaultShell = null,
-        bool vimMode = false) => _lifecycle.AttachEngineServices(commands, themeName, commandUsage, statusLineTemplate, defaultShell, vimMode);
+        bool vimMode = false,
+        StatusLineAlign? statusLineAlignment = null) =>
+        _lifecycle.AttachEngineServices(commands, themeName, commandUsage, statusLineTemplate, defaultShell, vimMode, statusLineAlignment);
     public void SeedHistory(IEnumerable<string> entries) => _lifecycle.SeedHistory(entries);
     internal void SeedContent() => _lifecycle.SeedContent();
     private void RestoreInterruptedInput() => _lifecycle.RestoreInterruptedInput();

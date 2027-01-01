@@ -317,9 +317,9 @@ jcc-tool-slash — 斜杠命令节点（99 个命令）
     --action                   string    可选   操作: status=查看当前沙箱模式(默认), on=开启, off=关闭, switch=切换, exclude=管理排除路径  取值: on/off/status/exclude/switch  默认=status
 
   /theme — 切换控制台主题
-    用法: /theme [dark|light|auto|dark-daltonized|light-daltonized|dark-ansi|light-ansi]
+    用法: /theme [dark|light|auto|dark-daltonized|light-daltonized|dark-ansi|light-ansi|catppuccin|tokyo-night|nord|rose-pine|gruvbox]
     别名: /color
-    --theme                    string    可选   主题名称（省略时列出当前主题与全部可选主题）  取值: dark/light/auto/dark-daltonized/light-daltonized/dark-ansi/light-ansi
+    --theme                    string    可选   主题名称（省略时列出当前主题与全部可选主题）  取值: dark/light/auto/dark-daltonized/light-daltonized/dark-ansi/light-ansi/catppuccin/tokyo-night/nord/rose-pine/gruvbox
 
   /vim — 切换 Vim 输入模式（无参数时切换）
     用法: /vim [on|off]
@@ -520,9 +520,10 @@ jcc-tool-slash — 斜杠命令节点（99 个命令）
     (无结构化参数)
 
   /statusline — 切换状态栏显示
-    用法: /statusline [on|off|format]
-    --action                   string    可选   状态栏操作  取值: on/enable/off/disable/format
+    用法: /statusline [on|off|format|align]
+    --action                   string    可选   状态栏操作  取值: on/enable/off/disable/format/align
     --template                 string    可选   format 操作时的模板（变量: {model} {tokens} {cost} {mode} {time}）
+    --value                    string    可选   align 操作时的对齐方式  取值: left/center/right/spread
 
   /summary — 显示当前会话摘要
     用法: /summary

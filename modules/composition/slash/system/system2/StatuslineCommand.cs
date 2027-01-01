@@ -7,9 +7,10 @@ namespace JoinCode.ChatCommands;
 /// 对齐内容：on+off+format 状态栏控制
 /// 架构差异：TS 有 React 实时渲染，C# 为配置驱动
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Statusline, Description = "切换状态栏显示", Usage = "/statusline [on|off|format]", Category = ChatCommandCategory.System, ArgumentHint = "[on|off|format]", IsAvailableWithoutLogin = true)]
-[ChatCommandArg("action", Type = "string", Description = "状态栏操作", Enum = new[] { "on", "enable", "off", "disable", "format" })]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Statusline, Description = "切换状态栏显示", Usage = "/statusline [on|off|format|align]", Category = ChatCommandCategory.System, ArgumentHint = "[on|off|format|align]", IsAvailableWithoutLogin = true)]
+[ChatCommandArg("action", Type = "string", Description = "状态栏操作", Enum = new[] { "on", "enable", "off", "disable", "format", "align" })]
 [ChatCommandArg("template", Type = "string", Description = "format 操作时的模板（变量: {model} {tokens} {cost} {mode} {time}）")]
+[ChatCommandArg("value", Type = "string", Description = "align 操作时的对齐方式", Enum = new[] { "left", "center", "right", "spread" })]
 public sealed class StatuslineCommand : ChatCommandBase {
     /// <summary>
     /// 执行 /statusline 命令 — 根据子参数切换状态栏启用状态或设置格式模板
@@ -21,7 +22,7 @@ public sealed class StatuslineCommand : ChatCommandBase {
         var rawArgs = ChatCommandBase.GetNormalizedArgs(context);
         if (ChatCommandBase.IsHelpFlag(rawArgs)) {
             TerminalHelper.WriteLine($"用法: {Usage}");
-            TerminalHelper.WriteLine("子命令: on 启用 · off 禁用 · format <template> 设置模板（省略模板查看当前格式）");
+            TerminalHelper.WriteLine("子命令: on 启用 · off 禁用 · format <template> 设置模板（省略模板查看当前格式） · align <left|center|right|spread> 设置对齐方式");
             TerminalHelper.WriteLine($"format 可用变量: {FormatVariableList}");
             return ChatCommandResult.Continue();
         }
@@ -39,6 +40,8 @@ public sealed class StatuslineCommand : ChatCommandBase {
         } else if (args == "format" || args.StartsWith("format ", StringComparison.Ordinal)) {
             var formatValue = ChatCommandBase.Unquote(rawArgs["format".Length..].Trim());
             await HandleFormatAsync(configService, formatValue, context.CancellationToken).ConfigureAwait(false);
+        } else if (ChatCommandBase.TryTakeSubCommand(args, "align", out var alignValue)) {
+            await HandleAlignAsync(configService, alignValue, context.CancellationToken).ConfigureAwait(false);
         } else if (!string.IsNullOrEmpty(args)) {
             // 拼错的子命令不能静默显示状态（例如 formatting 曾被当成 format + 模板）
             TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {args}。用法: {Usage}{AnsiStyleEnumConstants.Reset}");
@@ -48,12 +51,15 @@ public sealed class StatuslineCommand : ChatCommandBase {
             var format = configService is not null
                 ? await configService.GetAsync("statusline.format", context.CancellationToken).ConfigureAwait(false)
                 : null;
+            var align = await GetSettingAsync(configService, "statusline.align", "right", context.CancellationToken).ConfigureAwait(false);
             TerminalHelper.WriteLine($"状态栏: {(enabled == "true" ? "已启用" : "已禁用")}");
             if (format is not null)
                 TerminalHelper.WriteLine($"  格式: {format}");
+            TerminalHelper.WriteLine($"  对齐: {NormalizeAlign(align)}");
             TerminalHelper.NewLine();
             TerminalHelper.WriteLine("使用 /statusline on|off 切换状态栏");
             TerminalHelper.WriteLine("使用 /statusline format <template> 设置格式");
+            TerminalHelper.WriteLine("使用 /statusline align <left|center|right|spread> 设置对齐方式");
         }
 
         return ChatCommandResult.Continue();
@@ -94,7 +100,43 @@ public sealed class StatuslineCommand : ChatCommandBase {
 
     private const string FormatVariableList = "{model}, {tokens}, {cost}, {mode}, {time}";
 
+    /// <summary>align 允许取值（与设置键 statusline.align Options 同源；非法值读侧回退 right）。</summary>
+    private static readonly string[] AllowedAligns = ["left", "center", "right", "spread"];
+
     private static readonly string[] AllowedFormatVariables = ["model", "tokens", "cost", "mode", "time"];
+
+    /// <summary>对齐取值归一化；null/空/非法回退 right（与 TUI 读侧 StatusLineRowLayout.Parse 同口径）。</summary>
+    private static string NormalizeAlign(string? raw) => raw?.Trim().ToLowerInvariant() switch
+    {
+        "left" => "left",
+        "center" => "center",
+        "spread" => "spread",
+        _ => "right",
+    };
+
+    private static async Task HandleAlignAsync(IConfigurationService? configService, string alignValue, CancellationToken ct) {
+        if (ChatCommandBase.IsHelpFlag(alignValue)) {
+            TerminalHelper.WriteLine("用法: /statusline align <left|center|right|spread>");
+            return;
+        }
+
+        if (string.IsNullOrEmpty(alignValue)) {
+            var current = await GetSettingAsync(configService, "statusline.align", "right", ct).ConfigureAwait(false);
+            TerminalHelper.WriteLine($"当前对齐方式: {NormalizeAlign(current)}");
+            TerminalHelper.WriteLine("用法: /statusline align <left|center|right|spread>");
+            return;
+        }
+
+        if (!AllowedAligns.Contains(alignValue, StringComparer.OrdinalIgnoreCase)) {
+            TerminalHelper.WriteLine($"{TerminalColors.Error}未知对齐方式: {alignValue}。允许: {string.Join("/", AllowedAligns)}{AnsiStyleEnumConstants.Reset}");
+            return;
+        }
+
+        var normalized = NormalizeAlign(alignValue);
+        if (await TrySaveAsync(configService, "statusline.align", normalized, "对齐方式", ct).ConfigureAwait(false)) {
+            TerminalHelper.WriteLine($"状态栏对齐: {normalized}");
+        }
+    }
 
     /// <summary>找出模板里第一个不受支持的占位符；未闭合的 `{` 同样算错误。</summary>
     private static string? FindUnsupportedPlaceholder(string format) {

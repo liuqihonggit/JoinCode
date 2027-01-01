@@ -104,6 +104,9 @@ public sealed record ReplShellOptions {
     /// <summary>状态栏模板。</summary>
     public string? StatusLineTemplate { get; init; }
 
+    /// <summary>状态栏对齐方式（默认 Right = 旧行为右对齐）。</summary>
+    public StatusLineAlign StatusLineAlignment { get; init; } = StatusLineAlign.Right;
+
     /// <summary>TASK417 — 启动常驻页脚提示（种子时落到 footer 右下 dim 静态通知槽，如「配置 /config · 配置地图 /config guide」；null = 不显示）。</summary>
     public string? FooterHint { get; init; }
 

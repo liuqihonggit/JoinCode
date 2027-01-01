@@ -106,7 +106,7 @@ public sealed class ConfigKeyRegistryTests {
     [Fact]
     public void PublicAndAdvancedTiers_AreSplit() {
         // DSG070：公开档只保留日常会改的键，其余降为高级（仍可 get/set，但不出现在默认清单/提示词）
-        ConfigKeyRegistry.PublicKeys.Should().HaveCount(16);
+        ConfigKeyRegistry.PublicKeys.Should().HaveCount(17);
         ConfigKeyRegistry.IsPublic(ConfigKeys.Theme).Should().BeTrue();
         ConfigKeyRegistry.IsPublic(ConfigKeys.Profile).Should().BeTrue();
         ConfigKeyRegistry.IsPublic("permissions.defaultMode").Should().BeTrue();
@@ -128,6 +128,8 @@ public sealed class ConfigKeyRegistryTests {
     public void StatuslinePaths_UseCamelCaseFieldName() {
         ConfigKeyRegistry.PathOf("statusline.enabled").Should().Equal("current", "statusLine", "enabled");
         ConfigKeyRegistry.PathOf("statusline.format").Should().Equal("current", "statusLine", "format");
+        ConfigKeyRegistry.PathOf("statusline.align").Should().Equal("current", "statusLine", "align");
+        ConfigKeyRegistry.OptionsOf("statusline.align").Should().Equal("left", "center", "right", "spread");
     }
 
     [Fact]

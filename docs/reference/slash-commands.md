@@ -68,7 +68,7 @@
 | `/profile` | 查看或切换运行时配置档 | — | — | — | — |
 | `/reset-config` | 重置配置文件到默认状态（需确认；非交互加 --yes） | scope=all\|auth\|settings\|trust\|onboarding | — | — | — |
 | `/sandbox-toggle` | 切换沙箱模式 | action=on\|off\|status\|exclude\|switch | sandbox | — | 是 |
-| `/theme` | 切换控制台主题 | theme=dark\|light\|auto\|dark-daltonized\|light-daltonized\|dark-ansi\|light-ansi | color | — | — |
+| `/theme` | 切换控制台主题 | theme=dark\|light\|auto\|dark-daltonized\|light-daltonized\|dark-ansi\|light-ansi\|catppuccin\|tokyo-night\|nord\|rose-pine\|gruvbox | color | — | — |
 | `/vim` | 切换 Vim 输入模式（无参数时切换） | action=on\|off | — | — | — |
 
 ## Info
@@ -154,7 +154,7 @@
 | `/diag` | 查看崩溃快照和诊断信息 | action=recent\|fence\|ack\|detail, name | — | — | 是 |
 | `/export` | 导出对话到文件或剪贴板 | target=--clipboard | — | — | — |
 | `/heapdump` | 生成堆转储用于诊断 | — | — | — | 是 |
-| `/statusline` | 切换状态栏显示 | action=on\|enable\|off\|disable\|format, template | — | — | — |
+| `/statusline` | 切换状态栏显示 | action=on\|enable\|off\|disable\|format\|align, template, value=left\|center\|right\|spread | — | — | — |
 | `/summary` | 显示当前会话摘要 | — | — | — | — |
 | `/tag` | 为当前会话添加或管理标签 | action=add\|remove\|list, tag_name | — | — | — |
 | `/upgrade` | 检查并执行自升级 | action=check\|force\|download\|apply\|auto | — | — | — |

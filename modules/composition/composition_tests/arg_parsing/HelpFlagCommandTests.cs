@@ -157,7 +157,7 @@ public sealed class HelpFlagCommandTests {
     [InlineData("proactive", "用法: /proactive [on|off|pause|resume|status]")]
     [InlineData("privacy-settings", "用法: /privacy-settings [show|telemetry on|off|analytics on|off|crash-reports on|off]")]
         [InlineData("config", "用法: /config [list|get|set|remove|where|check|guide] [key] [value]")]
-    [InlineData("theme", "用法: /theme [dark|light|auto|dark-daltonized|light-daltonized|dark-ansi|light-ansi]")]
+    [InlineData("theme", "用法: /theme [dark|light|auto|dark-daltonized|light-daltonized|dark-ansi|light-ansi|catppuccin|tokyo-night|nord|rose-pine|gruvbox]")]
     [InlineData("vim", "用法: /vim [on|off]")]
     [InlineData("code-index", "用法: /code-index")]
     [InlineData("diff", "用法: /diff [files|cached]")]

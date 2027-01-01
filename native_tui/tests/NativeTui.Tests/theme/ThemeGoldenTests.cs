@@ -87,6 +87,37 @@ public sealed class ThemeGoldenTests
     {
         Assert.Equal(Color.FromRgb(180, 213, 255), Theme.Light.SelectionBg);
     }
+
+    [Fact]
+    public void CatppuccinMocha_PaletteAnchors()
+    {
+        Assert.Equal(Color.FromRgb(205, 214, 244), Theme.CatppuccinMocha.Text);
+        Assert.Equal(Color.FromRgb(243, 139, 168), Theme.CatppuccinMocha.Error);
+        Assert.Equal(Color.FromRgb(166, 227, 161), Theme.CatppuccinMocha.Success);
+    }
+
+    [Fact]
+    public void CatppuccinLatte_PaletteAnchors()
+    {
+        Assert.Equal(Color.FromRgb(76, 79, 105), Theme.CatppuccinLatte.Text);
+        Assert.Equal(Color.FromRgb(239, 241, 245), Theme.CatppuccinLatte.CanvasBackground);
+    }
+
+    [Fact]
+    public void GruvboxDark_PaletteAnchors()
+    {
+        Assert.Equal(Color.FromRgb(235, 219, 178), Theme.GruvboxDark.Text);
+        Assert.Equal(Color.FromRgb(251, 73, 52), Theme.GruvboxDark.Error);
+    }
+
+    [Fact]
+    public void DaltonizedAndAnsi_PalettesAreConcreteInstances()
+    {
+        Assert.NotSame(Theme.Dark, Theme.DarkDaltonized);
+        Assert.NotSame(Theme.Dark, Theme.LightDaltonized);
+        Assert.NotSame(Theme.Dark, Theme.DarkAnsi);
+        Assert.NotSame(Theme.Light, Theme.LightAnsi);
+    }
 }
 
 /// <summary>

@@ -148,8 +148,15 @@ public sealed class ReplView
     /// <summary>当前帧是否实际分栏显示工作区（终端够宽且非专注模式）。</summary>
     public bool WorkspaceSplitVisible(int cols) => Workspace is not null && !FocusMode && cols >= WorkspaceRenderer.MinTotalCols;
 
-    /// <summary>主对话当前可用列宽（分栏时为左侧主列宽，否则全宽）。</summary>
-    public int MainWidth(int cols) => WorkspaceSplitVisible(cols) ? WorkspaceRenderer.MainWidthFor(cols) : cols;
+    /// <summary>主对话当前可用列宽（分栏时为左侧主列宽；否则按 TASK419 限宽居中后的主列宽）。</summary>
+    public int MainWidth(int cols) => WorkspaceSplitVisible(cols)
+        ? WorkspaceRenderer.MainWidthFor(cols)
+        : ConversationColumnLayout.Resolve(cols, hasWorkspacePane: false).Width;
+
+    /// <summary>主对话当前主列左偏移（TASK419 限宽居中时为居中列左缘；分栏/未触发为 0，与 <see cref="MainWidth"/> 同一解析口径）。</summary>
+    public int MainXOffset(int cols) => WorkspaceSplitVisible(cols)
+        ? 0
+        : ConversationColumnLayout.Resolve(cols, hasWorkspacePane: false).XOffset;
 
     /// <summary>全局 verbose 开关（transcript 模式 — 渲染前经 IVerboseAware 投影给展开态 item）。</summary>
     public bool VerboseMode { get; private set; }
@@ -255,11 +262,18 @@ public sealed class ReplView
     /// 后台任务面板 + 建议区 + 操作条 + 帮助面板 + footer 高度；
     /// 屏高取此值时消息区恰好全量展示（无滚动窗口），历史自然滚入终端 scrollback。
     /// </summary>
-    public int MeasureContentHeight(int cols) =>
-        Messages.MeasureContentHeight(cols) + 1 + InputHeightOf(cols) + QueueHeight + BackgroundTaskHeight + SuggestionHeight + ActionsHeight + HelpHeight + _footer.MeasureHeight(DisplayFooter(), cols);
+    public int MeasureContentHeight(int cols)
+    {
+        var width = ConversationColumnLayout.Resolve(cols, WorkspaceSplitVisible(cols)).Width;
+        return Messages.MeasureContentHeight(width) + 1 + InputHeightOf(width) + QueueHeight + BackgroundTaskHeight + SuggestionHeight + ActionsHeight + HelpHeight + _footer.MeasureHeight(DisplayFooter(), width);
+    }
 
     /// <summary>inline 模式尾部动态区行数（间隔 1 + 输入区（软折行视觉行随宽度增长）+ 排队面板 + 建议区 + 操作条 + 帮助面板 + footer 高度）— 退出清理用。</summary>
-    public int TailHeightOf(int cols) => 1 + InputHeightOf(cols) + QueueHeight + SuggestionHeight + ActionsHeight + HelpHeight + _footer.MeasureHeight(DisplayFooter(), cols);
+    public int TailHeightOf(int cols)
+    {
+        var width = ConversationColumnLayout.Resolve(cols, WorkspaceSplitVisible(cols)).Width;
+        return 1 + InputHeightOf(width) + QueueHeight + SuggestionHeight + ActionsHeight + HelpHeight + _footer.MeasureHeight(DisplayFooter(), width);
+    }
 
     /// <summary>
     /// 输入光标内容坐标（inline 模式帧尾光标位）— 视觉行投影（DSG044 L3）：行 = 输入区顶线下方第
@@ -268,12 +282,13 @@ public sealed class ReplView
     /// </summary>
     public CursorPos InputCursorPos(int contentRows, int cols, int cursorCol)
     {
-        var footerHeight = _footer.MeasureHeight(DisplayFooter(), cols);
-        var visualLines = InputLineLayout.Wrap(Input, Math.Max(1, cols - PromptInputBox.PromptWidth));
+        var width = ConversationColumnLayout.Resolve(cols, WorkspaceSplitVisible(cols)).Width;
+        var footerHeight = _footer.MeasureHeight(DisplayFooter(), width);
+        var visualLines = InputLineLayout.Wrap(Input, Math.Max(1, width - PromptInputBox.PromptWidth));
         var (cursorVisual, displayCol) = PromptInputBox.LocateVisualCursor(Input, visualLines, cursorCol);
-        var row = contentRows - footerHeight - ActionsHeight - SuggestionHeight - InputHeightOf(cols) + 1 + cursorVisual;
+        var row = contentRows - footerHeight - ActionsHeight - SuggestionHeight - InputHeightOf(width) + 1 + cursorVisual;
         var col = cursorVisual == 0 ? PromptInputBox.PromptWidth + displayCol : displayCol;
-        return new CursorPos(Math.Min(cols, col), row);
+        return new CursorPos(Math.Min(width, col), row);
     }
 
     /// <summary>渲染整屏（消息区 → 后台任务面板 → 排队面板 → 输入框 → 建议区 → 操作条 → footer）。
@@ -324,9 +339,12 @@ public sealed class ReplView
         EnforceVisibleLimit();
         SyncUnreadDivider();
 
-        var chromeHeight = RenderChrome(screen, theme, compact);
+        // TASK419 — 超宽终端主列限宽居中（工作区分栏时由分栏宽度决定，不再二次居中）；
+        // 消息区与下方 chrome 共用同一份主列矩形（XOffset, Width），保证画面与命中坐标一致。
+        var column = ConversationColumnLayout.Resolve(screen.Cols, WorkspaceSplitVisible(screen.Cols));
+        var chromeHeight = RenderChrome(screen, theme, compact, column);
         var messagesHeight = Math.Max(0, screen.Rows - chromeHeight);
-        var messagesFrame = new Rect(0, 0, screen.Cols, messagesHeight);
+        var messagesFrame = new Rect(column.XOffset, 0, column.Width, messagesHeight);
         Messages.Render(screen, messagesFrame, theme);
         // TASK066 C2 接线 — 消息区命中标注（渲染结算后 — HitTestId 非 null 项注册平移后 rect）
         RegisterMessageHitRects(screen.Rows);
@@ -402,43 +420,45 @@ public sealed class ReplView
         }
     }
 
-    private int RenderChrome(Screen screen, Theme theme, bool compact)
+    private int RenderChrome(Screen screen, Theme theme, bool compact, ConversationColumnLayout column)
     {
         var actionsHeight = ActionsHeight;
         var effectiveFooter = compact ? Footer : DisplayFooter();
-        var footerHeight = compact ? 1 : _footer.MeasureHeight(effectiveFooter, screen.Cols);
+        var footerHeight = compact ? 1 : _footer.MeasureHeight(effectiveFooter, column.Width);
         var suggestionHeight = SuggestionHeight;
         var queueHeight = QueueHeight;
         var backgroundHeight = BackgroundTaskHeight;
-        var footerFrame = new Rect(2, screen.Rows - footerHeight, Math.Max(0, screen.Cols - 4), footerHeight);
+        // footer/操作条沿用既有 paddingX=2（相对主列左缘内缩 2 列）；建议区/输入框/排队/后台面板/帮助面板
+        // 与消息列同宽，一并收敛到主列矩形 — 旧布局（column.Centered=false）下 XOffset=0、Width=Cols，逐字节等价。
+        var footerFrame = new Rect(column.XOffset + 2, screen.Rows - footerHeight, Math.Max(0, column.Width - 4), footerHeight);
         _footer.Render(screen, footerFrame, theme, effectiveFooter);
 
         if (actionsHeight > 0 && MessageActions is { } actions)
         {
-            var actionsFrame = new Rect(2, screen.Rows - footerHeight - actionsHeight, Math.Max(0, screen.Cols - 4), actionsHeight);
+            var actionsFrame = new Rect(column.XOffset + 2, screen.Rows - footerHeight - actionsHeight, Math.Max(0, column.Width - 4), actionsHeight);
             _actionsBar.Render(screen, actionsFrame, theme, actions);
         }
 
         if (suggestionHeight > 0 && Suggestions is { Count: > 0 })
         {
-            var suggestionFrame = new Rect(0, screen.Rows - footerHeight - actionsHeight - suggestionHeight, screen.Cols, suggestionHeight);
+            var suggestionFrame = new Rect(column.XOffset, screen.Rows - footerHeight - actionsHeight - suggestionHeight, column.Width, suggestionHeight);
             _suggestionBox.Render(screen, suggestionFrame, theme, Suggestions, SuggestionIndex, SuggestionNameColumnWidth, SuggestionArgumentMode);
         }
 
         // S7 接线 — 输入区高度多行化（HeightFor(逻辑行数)：单行 3 与既有布局一致，多行随行数增长）
-        var inputHeight = InputHeightOf(screen.Cols);
-        var inputFrame = new Rect(0, screen.Rows - footerHeight - actionsHeight - suggestionHeight - inputHeight, screen.Cols, inputHeight);
+        var inputHeight = InputHeightOf(column.Width);
+        var inputFrame = new Rect(column.XOffset, screen.Rows - footerHeight - actionsHeight - suggestionHeight - inputHeight, column.Width, inputHeight);
         _inputBox.Render(screen, inputFrame, theme, Input, CursorCol, Footer.Busy, GhostSuffix, InputMode, FailurePlaceholder);
 
         if (queueHeight > 0)
         {
-            RenderQueuePanel(screen, new Rect(0, inputFrame.Y - queueHeight, screen.Cols, queueHeight), theme);
+            RenderQueuePanel(screen, new Rect(column.XOffset, inputFrame.Y - queueHeight, column.Width, queueHeight), theme);
         }
 
         // 后台任务面板在排队面板之上（排队输入紧贴输入框 — 现有语义零变化；常驻任务是环境状态居一层之上）
         if (backgroundHeight > 0)
         {
-            var panelFrame = new Rect(0, inputFrame.Y - queueHeight - backgroundHeight, screen.Cols, backgroundHeight);
+            var panelFrame = new Rect(column.XOffset, inputFrame.Y - queueHeight - backgroundHeight, column.Width, backgroundHeight);
             BackgroundTasks.Render(screen, panelFrame, theme);
             // TASK066 C2 接线 — 面板命中标注（面板级整块 + 行级逐行；Render 后调用 —
             // 行偏移公式与面板渲染一致（frame.Y + i，行高恒 1）；空面板零渲染不标注）
@@ -447,7 +467,7 @@ public sealed class ReplView
 
         if (HelpOpen && !FocusMode)
         {
-            _helpPanel.Render(screen, new Rect(0, inputFrame.Y - queueHeight - backgroundHeight - HelpHeight, screen.Cols, HelpHeight), theme);
+            _helpPanel.Render(screen, new Rect(column.XOffset, inputFrame.Y - queueHeight - backgroundHeight - HelpHeight, column.Width, HelpHeight), theme);
         }
 
         return footerHeight + actionsHeight + suggestionHeight + queueHeight + backgroundHeight + HelpHeight + 1 + inputHeight;

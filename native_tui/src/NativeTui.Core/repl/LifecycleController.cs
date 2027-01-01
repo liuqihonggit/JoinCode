@@ -8,7 +8,8 @@ internal sealed class LifecycleController(ReplShell host) {
         CommandUsageMemory? commandUsage,
         string? statusLineTemplate,
         string? defaultShell = null,
-        bool vimMode = false)
+        bool vimMode = false,
+        StatusLineAlign? statusLineAlignment = null)
     {
         if (commandUsage is not null) host._collab.CommandUsage = commandUsage;
         if (commands is { Count: > 0 })
@@ -19,6 +20,7 @@ internal sealed class LifecycleController(ReplShell host) {
                 host._hostState.SlashArgumentEnterTyped);
         if (themeName is not null) host._collab.Theme = ThemeSelection.Resolve(themeName);
         if (statusLineTemplate is not null) host._hostState.StatusLineTemplate = statusLineTemplate;
+        if (statusLineAlignment is { } alignment) host._hostState.StatusLineAlignment = alignment;
         // TASK078 — defaultShell 后注入（首帧用平台默认，引擎就绪后切换用户配置）
         if (defaultShell is not null)
         {

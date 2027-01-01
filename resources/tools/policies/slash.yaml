@@ -436,6 +436,8 @@ tools:
         effect: allow
       template:
         effect: allow
+      value:
+        effect: allow
   "/summary":
     effect: ask
     parameters: []

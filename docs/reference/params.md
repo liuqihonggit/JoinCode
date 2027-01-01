@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **188** / 阈值 **6** / 参数 **1226** / TUI 参数 **119**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **188** / 阈值 **6** / 参数 **1226** / TUI 参数 **121**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -1531,6 +1531,7 @@
 
 | key | 类型 | 默认 | 说明 |
 |---|---|---|---|
+| `AskQuestion.ShowTabs` | int | 1 | 多问题问答对话框是否显示题号标签栏（TASK419，对齐 Kimi Code 多问题 Tab 导航）：1 = 显示已答/当前/待答题目标签并支持 ←/→ 切换，0 = 仅显示当前题（旧形态）。 |
 | `AtFileSuggester.IncludeIgnored` | int | 1 | @ 文件补全是否包含被 .gitignore 忽略的文件（TASK416，对齐 Kimi Code 2.6）：1 = 包含但排在未忽略文件之后，0 = 排除（旧语义）。 |
 | `AtFileSuggester.IndexTimeToLiveMs` | int | 30000 | 索引存活时长 ms（超时下次建议惰性重建 — 目录变更最迟此时长后可见）。 |
 | `AtFileSuggester.MaxIndexedFiles` | int | 50000 | 枚举文件数截断守卫（大仓库防卡死 — 基准 git ls-files 5s 超时的同步等价）。 |
@@ -1558,6 +1559,7 @@
 | `InputBuffer.UndoCapacity` | int | 100 | undo 快照栈容量（超容量淘汰最旧）。 |
 | `InputBuffer.UndoDebounceMs` | long | 1000 | undo 防抖分组窗口（ms — 基准 useInputBuffer debounceMs）。 |
 | `KillRing.MaxSize` | int | 10 | 环容量（基准 KILL_RING_MAX_SIZE）。 |
+| `Layout.MaxConversationWidth` | int | 120 | 超宽终端主对话列最大显示列数（TASK419，对齐 Codex tui.max_conversation_width）：终端列数大于该值时主区（消息、输入、页脚、对话框）限制到该宽度并水平居中，0 = 关闭保持全宽。 |
 | `MarkdownMessageItem.BodyIndentCols` | int | 2 | Markdown 消息正文缩进列数 |
 | `MarkdownMessageItem.MaxThinkingLines` | int | 200 | Markdown 思考内容最大行数 |
 | `MessageItems.MaxThinkingLines` | int | 200 | 消息项思考内容最大行数 |

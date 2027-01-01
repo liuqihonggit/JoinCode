@@ -294,8 +294,8 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
     }
 
     /// <summary>
-    /// Esc 提示行 — 基准 "Esc to cancel"，可选追加两项：
-    /// ①解释开关打开时 <c>ctrl+e</c> 提示（P4 — 展开时改说「收起解释」，与键的实际效果一致；
+    /// 底部提示行 — 基准 "Esc to cancel"，合并数字键快速选择 / ↑↓ 选择 / Enter 确认说明；
+    /// 可选追加两项：①解释开关打开时 <c>ctrl+e</c> 提示（P4 — 展开时改说「收起解释」，与键的实际效果一致；
     /// 关闭时不出现，对齐基准 <c>useKeybinding isActive</c>）；②焦点档支持反馈时 <c>Tab</c> 说明（P3）。
     /// </summary>
     private void RenderEscHint(Screen screen, Rect frame, Theme theme, PermissionFormKind kind)
@@ -313,6 +313,8 @@ public sealed class PermissionRequestItem(PermissionCoordinator coordinator) : I
                 : " · Tab 修改说明";
         }
 
+        // 上下文相关键位优先渲染（窄终端先保住 ctrl+e / Tab 提示），数字/方向/Enter 作为通用提示随后。
+        text += " · 数字键 快速选择 · ↑↓ 选择 · Enter 确认";
         screen.WriteText(frame.Y, frame.X, text, screen.Styles.GetOrAdd(new TextStyle { Dim = true }), frame.Right);
     }
 

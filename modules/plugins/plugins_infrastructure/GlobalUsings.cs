@@ -21,6 +21,7 @@ global using System.Collections.Frozen;
 global using System.Collections.Immutable;
 global using System.Diagnostics;
 global using System.Diagnostics.CodeAnalysis;
+global using System.Globalization;
 global using System.IO;
 global using System.Reflection;
 global using System.Runtime.CompilerServices;

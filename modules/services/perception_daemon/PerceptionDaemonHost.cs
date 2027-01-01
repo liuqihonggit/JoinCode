@@ -20,6 +20,7 @@ internal sealed class PerceptionDaemonHost {
     private readonly PerceptionDaemonOptions _options;
     private readonly IFileSystem _fs;
     private readonly PerceptionWatchProbe _probe;
+    private readonly WatchdogTelemetryReporter _watchdogReporter;
     private readonly Dictionary<WatchId, PerceptionDaemonWatchView> _watches = new();
     private readonly Channel<Action> _mailbox = Channel.CreateUnbounded<Action>(new UnboundedChannelOptions {  // style-allow: unbounded — Actor 单线程串行邮箱，HTTP 命令与定时 tick 均汇入此队列
         SingleReader = true,
@@ -40,6 +41,7 @@ internal sealed class PerceptionDaemonHost {
         _options = options;
         _fs = fileSystem;
         _probe = new PerceptionWatchProbe(fileSystem);
+        _watchdogReporter = new WatchdogTelemetryReporter(options.TelemetryOtlpEndpoint, fileSystem);
     }
 
     /// <summary>从持久化状态文件恢复未过期 watch（启动前单线程调用）。</summary>
@@ -305,6 +307,9 @@ internal sealed class PerceptionDaemonHost {
                 updated.Reason = result.Reason;
                 dirty = true;
                 PerceptionDaemonLog.Write($"watch triggered id={updated.WatchId} kind={updated.Kind} reason={result.Reason} seq={updated.TriggeredSeq}");
+                // 卡死看门狗上报 — heartbeat_stale 达标即客户端卡死/异常退出，由旁观者代报（ADR 0269 二期）
+                if (updated.Kind == PerceptionDaemonWatchKinds.HeartbeatStale)
+                    _watchdogReporter.ReportHang(updated.WatchId.Value, updated.Target, result.Reason);
             } else if (!string.Equals(updated.Reason, result.Reason, StringComparison.Ordinal)) {
                 updated.Reason = result.Reason;
             }
@@ -360,6 +365,7 @@ internal sealed class PerceptionDaemonHost {
         PerceptionDaemonWatchKinds.ProcessAlive => $"等待进程存活：{target}",
         PerceptionDaemonWatchKinds.GitHead => $"等待 Git HEAD 变化：{Path.GetFileName(target.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))}",
         PerceptionDaemonWatchKinds.GitDirty => $"等待 Git 工作区变脏：{Path.GetFileName(target.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))}",
+        PerceptionDaemonWatchKinds.HeartbeatStale => $"客户端心跳看门狗：{Path.GetFileName(target)}（停滞>{Clip(value, 12)}ms 判卡死）",
         _ => $"观察 {kind}：{target}",
     };
 

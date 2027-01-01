@@ -25,6 +25,9 @@ public enum JccFeatureFlag {
     /// <summary>独立进程实时感知（<c>JCC_PERCEPTION_DAEMON</c>，未设置=启用；ADR 0244）。</summary>
     PerceptionDaemon,
 
+    /// <summary>客户端心跳看门狗（<c>JCC_PERCEPTION_WATCHDOG</c>，未设置=启用；主进程写心跳文件并投递 heartbeat_stale watch，jccperception 旁观卡死上报，ADR 0269 二期；挂在 Perception 下）。</summary>
+    PerceptionWatchdog,
+
     /// <summary>结构化感知推荐与决策协议（<c>JCC_PERCEPTION_RECOMMENDATIONS</c>，未设置=关闭；DSG078 试点期开关）。</summary>
     PerceptionRecommendations,
 

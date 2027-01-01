@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **267** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **269** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -148,7 +148,7 @@
 | `JCC_PARAM_META_MEMORY_SOFT_MAX_BYTES` | 工具与外围 | 用户 | 项目记忆索引软提醒 UTF-8 字节上限（默认 25600≈25KB；超过时注入附带精简提醒，不阻断写入）。 | `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs` |
 | `JCC_PARAM_META_MEMORY_SOFT_MAX_LINES` | 工具与外围 | 用户 | 项目记忆索引软提醒行数（默认 200；超过时注入附带精简提醒，不阻断写入）。 | `modules/cognition/brain_prompts_tests/MemoryPromptGuidanceTests.cs` |
 | `JCC_PARAM_SANDBOX_TIMEOUT_GUARD_AUTO_STOP_GRACE_MS` | 沙箱与安全 | 用户 | 沙箱执行超时后等待 AI 决策的宽限期（毫秒，默认 60000；负值/超限回退默认值）。 | `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxIpcTimeoutTests.cs`, `modules/guard/guard_security_tests/permission/sandbox_auto_allow/SandboxTimeoutAutoStopTests.cs` |
-| `JCC_PERCEPTION_DAEMON_URL` | 代码索引与感知 | 内部 | 感知独立进程（jccperception）端点覆盖；用于测试或手工启动的 daemon。 | `modules/apps/cli/core/commands/core/PerceptionDaemonCliClient.cs`, `modules/cognition/brain_query/query2/token_budget/perception/core/PerceptionDaemonLauncher.cs` |
+| `JCC_PERCEPTION_DAEMON_URL` | 代码索引与感知 | 内部 | 感知独立进程（jccperception）端点覆盖；用于测试或手工启动的 daemon。 | `modules/apps/cli/core/commands/core/PerceptionDaemonCliClient.cs`, `modules/cognition/brain_query/query2/token_budget/perception/core/PerceptionDaemonLauncher.cs`, `modules/plugins/plugins_infrastructure/builtin/telemetry/HeartbeatWatchdogPlugin.cs` |
 | `JCC_PERMISSION_AUDIT_PATH` | 路径与文件 | 用户 | 权限审计日志输出路径。 | `modules/guard/guard_security/services/classifiers/LlmAutoModeClassifier.cs` |
 | `JCC_PERMISSION_MODE` | 安全与权限 | 用户 | 权限审批模式设置。 | `modules/apps/cli/adapters/CliEventConsumer.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/guard/guard_permission/tool_handlers/core/PermissionChecker.cs` |
 | `JCC_PICKER_SEARCH` | 工具与外围 | 用户 | 模型选择器搜索框总开关（默认关闭；开启后 /model 交互选择器在可选模型数超过阈值（默认 25）时显示搜索框，按关键字实时过滤模型，对齐 Claude Code 2.1.334）。 | `modules/composition/composition_tests/ux/ModelPickerSearchTest.cs` |
@@ -233,6 +233,8 @@
 | `JCC_TELEMETRY_ENABLED` | 遥测与诊断 | 用户 | 启用遥测采集。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
 | `JCC_TELEMETRY_EXPORT` | 遥测与诊断 | 用户 | 遥测导出目标/开关。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
 | `JCC_TELEMETRY_METRICS` | 遥测与诊断 | 用户 | 启用指标（metrics）遥测。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
+| `JCC_TELEMETRY_OTLP_ENDPOINT` | 遥测与诊断 | 用户 | OTLP 遥测端点（如 http://localhost:4317，JCC_TELEMETRY_EXPORT=Otlp 时生效）。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs`, `modules/services/perception_daemon/PerceptionDaemonOptions.cs` |
+| `JCC_TELEMETRY_OTLP_PROTOCOL` | 遥测与诊断 | 用户 | OTLP 传输协议（grpc/http，默认 grpc）。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
 | `JCC_TELEMETRY_TRACING` | 遥测与诊断 | 用户 | 启用链路追踪（tracing）。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
 | `JCC_TOOL_CATALOG_SUGGESTIONS` | 工具与外围 | 用户 | 工具目录相近名建议子开关（默认启用；挂在 JCC_TOOL_CATALOG_UNIFIED 下，开启后未知工具/错分组给出「你是不是想用」相近建议，关闭只报错不给建议，ADR 0265）。 | `modules/abstractions/abstractions_primitives_tools_tests/ToolCatalogFeatureFlagTests.cs` |
 | `JCC_TOOL_CATALOG_UNIFIED` | 工具与外围 | 用户 | 工具目录统一入口总开关（默认启用；开启后基础工具 read/write/edit/bash 与 CLI 节点共用 jcc tool call/find/help，未知工具/错分组报错首行错误后给相近建议与正确写法；关闭回退旧行为，ADR 0265）。 | `modules/abstractions/abstractions_primitives_tools_tests/ToolCatalogFeatureFlagTests.cs` |

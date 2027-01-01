@@ -24,12 +24,19 @@ public sealed partial class TelemetryPlugin : WorkflowPluginBase {
     public override Task<OperationResult> LoadAsync(PluginContext ctx, CancellationToken cancellationToken = default)
         => Task.FromResult(OperationResult.Ok());
 
-    /// <summary>初始化插件 — 根据遥测配置启用控制台导出器</summary>
+    /// <summary>初始化插件 — 根据遥测配置启用控制台导出器；Prometheus 格式告警降级（pull 型导出需常驻 metrics 端口，产品暂无此宿主形态，ADR 0269）</summary>
     public override Task<OperationResult> InitializeAsync(IServiceProvider serviceProvider, CancellationToken cancellationToken = default) {
         _telemetryService = serviceProvider.GetRequiredService<TelemetryService>();
-        if (_telemetryService.Config.ExportFormat == TelemetryExportFormat.Console) {
+        var config = _telemetryService.Config;
+        if (config.ExportFormat == TelemetryExportFormat.Console) {
             var logger = serviceProvider.GetService<ILogger<TelemetryService>>();
             _telemetryService.EnableConsoleExporter(logger);
+        } else if (config.ExportFormat == TelemetryExportFormat.Prometheus) {
+            // 消除静默降级: Prometheus 是 pull 模型，需要常驻进程暴露 /metrics 端口才有意义，
+            // 短命 CLI 进程拉不起端口；当前唯一接入路径是 OTLP（push），此处必须告警而非装死
+            var warn = "[Telemetry] JCC_TELEMETRY_EXPORT=Prometheus 未接线（pull 型导出需常驻 metrics 端口），导出已停用；请改用 Otlp（JCC_TELEMETRY_OTLP_ENDPOINT）";
+            serviceProvider.GetService<ILogger<TelemetryService>>()?.LogWarning(warn);
+            Diag.WriteLine(warn);
         }
         return Task.FromResult(OperationResult.Ok());
     }

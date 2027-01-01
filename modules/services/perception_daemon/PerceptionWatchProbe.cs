@@ -48,8 +48,18 @@ internal sealed class PerceptionWatchProbe {
             : new WatchProbeResult(false, "process-not-running"),
         PerceptionDaemonWatchKinds.GitHead => EvaluateGitHead(target, baseline),
         PerceptionDaemonWatchKinds.GitDirty => EvaluateGitDirty(target),
+        PerceptionDaemonWatchKinds.HeartbeatStale => EvaluateHeartbeatStale(target, value),
         _ => new WatchProbeResult(false, "unsupported-kind"),
     };
+
+    /// <summary>
+    /// 心跳停滞评估（卡死看门狗，ADR 0269 二期）— 判定规则在契约侧（PerceptionHeartbeatRules），
+    /// 客户端写侧与 daemon 读侧共用，避免语义漂移。
+    /// </summary>
+    private WatchProbeResult EvaluateHeartbeatStale(string target, string value) {
+        var evaluation = PerceptionHeartbeatRules.EvaluateStale(_fs, target, value);
+        return new WatchProbeResult(evaluation.Met, evaluation.Reason);
+    }
 
     private WatchProbeResult EvaluateFileChanged(string target, string baseline) {
         var stamp = CaptureFileStamp(target);

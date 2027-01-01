@@ -776,3 +776,6 @@ documents:
   - path: docs/implemented/adr/architecture/0268-utc-canonical-calendar-and-dual-date-display.md
     kind: ADR
     valid_until: "2027-12-31"
+  - path: docs/implemented/adr/architecture/0269-otlp-telemetry-user-defined-endpoint.md
+    kind: ADR
+    valid_until: "2027-12-31"

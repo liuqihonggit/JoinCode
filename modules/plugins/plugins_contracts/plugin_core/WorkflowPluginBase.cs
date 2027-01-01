@@ -22,8 +22,8 @@ public abstract class WorkflowPluginBase : Entity, IWorkflowPlugin, IPluginHeart
     /// <summary>插件名称 — 子类实现</summary>
     public abstract string Name { get; }
 
-    /// <summary>插件版本 — 子类实现</summary>
-    public abstract string Version { get; }
+    /// <summary>插件版本 — 有独立版本线的插件才覆写；默认 1.0.0（首次交付版本，避免每个插件重复声明同值字面量）。</summary>
+    public virtual string Version => "1.0.0";
 
     /// <summary>插件描述 — 子类实现</summary>
     public abstract string Description { get; }

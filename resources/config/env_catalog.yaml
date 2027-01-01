@@ -599,6 +599,14 @@ env_vars:
     category: "遥测与诊断"
     audience: user
     description: "启用链路追踪（tracing）。"
+  - name: JCC_TELEMETRY_OTLP_ENDPOINT
+    category: "遥测与诊断"
+    audience: user
+    description: "OTLP 遥测端点（如 http://localhost:4317，JCC_TELEMETRY_EXPORT=Otlp 时生效）。"
+  - name: JCC_TELEMETRY_OTLP_PROTOCOL
+    category: "遥测与诊断"
+    audience: user
+    description: "OTLP 传输协议（grpc/http，默认 grpc）。"
   - name: JCC_TOOL_EXE_DIR
     category: "路径与文件"
     audience: user

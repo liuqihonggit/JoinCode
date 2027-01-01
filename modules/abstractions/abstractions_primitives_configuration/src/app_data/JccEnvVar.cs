@@ -258,6 +258,12 @@ public enum JccEnvVar {
     [EnumValue("JCC_TELEMETRY_EXPORT")] TelemetryExport,
     [EnumValue("JCC_TELEMETRY_METRICS")] TelemetryMetrics,
     [EnumValue("JCC_TELEMETRY_TRACING")] TelemetryTracing,
+    [EnumValue("JCC_TELEMETRY_OTLP_ENDPOINT")]
+    [SubCommandInfo("OTLP 遥测端点 (如 http://localhost:4317，JCC_TELEMETRY_EXPORT=Otlp 时生效)", "运行时配置")]
+    TelemetryOtlpEndpoint,
+    [EnumValue("JCC_TELEMETRY_OTLP_PROTOCOL")]
+    [SubCommandInfo("OTLP 传输协议 (grpc/http，默认 grpc)", "运行时配置")]
+    TelemetryOtlpProtocol,
 
     // 运行时/会话
     [EnumValue("JCC_ENVIRONMENT_KIND")] EnvironmentKind,

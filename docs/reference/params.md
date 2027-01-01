@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **176** / 阈值 **6** / 参数 **1225** / TUI 参数 **100**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **177** / 阈值 **6** / 参数 **1226** / TUI 参数 **100**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -13,7 +13,7 @@
 | `abstractions` | 310 | [resources/config/feature_flags/params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml) |
 | `apps` | 87 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
-| `cognition` | 223 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
+| `cognition` | 224 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 41 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 72 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 73 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
@@ -33,6 +33,7 @@
 | `SituationPerception` | true | `JCC_SITUATION_PERCEPTION` | 显式流程感知面（人类意图/OS/项目/Git/会话环境切换状态机与首步投影；关闭则不探测不注入，ADR 0237） |
 | `BackgroundPerception` | true | `JCC_BACKGROUND_PERCEPTION` | 后台任务统一感知 provider（万物皆后台：每轮主动采集五类后台句柄、失联必达与查看入口；关闭由工厂跳过该 provider，DSG078 §9） |
 | `PerceptionDaemon` | true | `JCC_PERCEPTION_DAEMON` | 独立进程实时感知（jccperception 承载 AI 投递的 watch 任务；关闭时不拉起进程、不装配 daemon provider，ADR 0244） |
+| `PerceptionWatchdog` | true | `JCC_PERCEPTION_WATCHDOG` | 客户端心跳看门狗（主进程写心跳文件并投递 heartbeat_stale watch，jccperception 旁观卡死/异常退出并上报遥测端点；关闭不写心跳不投递，ADR 0269 二期） |
 | `PerceptionRecommendations` | false | `JCC_PERCEPTION_RECOMMENDATIONS` | 结构化感知推荐与 PERCEPTION_DECISION 协议（DSG078 P0 试点期默认关闭；关闭退回纯文本事件，不注入选项不剥离协议行） |
 | `PerceptionLedger` | true | `JCC_PERCEPTION_LEDGER` | 感知台账（条件评估/投递/决策/执行 append-only JSONL；关闭不写记录，写入失败只告警不阻断主任务，DSG078） |
 | `PerceptionExperiments` | false | `JCC_PERCEPTION_EXPERIMENTS` | 感知 A/B 实验分流与曝光（关闭时不做随机化、不改推荐策略，DSG078 P2） |
@@ -702,7 +703,7 @@
 | `V2ReplBridgeTransport.EventJitterMs` | 500 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_JITTER_MS` | 桥 v2 事件上传抖动范围（毫秒） |
 | `V2ReplBridgeTransport.EventMaxQueueSize` | 10000 | `JCC_PARAM_V2_REPL_BRIDGE_TRANSPORT_EVENT_MAX_QUEUE_SIZE` | 桥 v2 事件上传最大队列深度 |
 
-### cognition（223）
+### cognition（224）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -815,6 +816,7 @@
 | `PerceptionDaemon.SourceTimeoutMs` | 250 | `JCC_PARAM_PERCEPTION_DAEMON_SOURCE_TIMEOUT_MS` | 查询端 daemon 感知源单轮收集超时（毫秒）— 超时显式降级，不阻塞快路径 |
 | `PerceptionDaemon.StartupTimeoutMs` | 900 | `JCC_PARAM_PERCEPTION_DAEMON_STARTUP_TIMEOUT_MS` | 自动拉起独立进程时等待健康检查的上限（毫秒） |
 | `PerceptionDaemon.TickMs` | 200 | `JCC_PARAM_PERCEPTION_DAEMON_TICK_MS` | 独立进程评估循环 tick（毫秒） |
+| `PerceptionDaemon.WatchdogStaleMs` | 60000 | `JCC_PARAM_PERCEPTION_DAEMON_WATCHDOG_STALE_MS` | 心跳看门狗停滞阈值（毫秒）：心跳文件最近写入距今超过该值判定卡死（ADR 0269 二期） |
 | `PerceptionSession.DeadReapGraceMs` | 5000 | `JCC_PARAM_PERCEPTION_SESSION_DEAD_REAP_GRACE_MS` | 死进程对账宽限（活跃毫秒）— 避免与正常注销收尾竞态 |
 | `PerceptionSession.LongTaskPumpIntervalMs` | 3600000 | `JCC_PARAM_PERCEPTION_SESSION_LONG_TASK_PUMP_INTERVAL_MS` | 长任务自检泵送间隔（毫秒，默认 1 小时）— 要求诚实汇报、检查主任务偏差、写记忆并回溯历史 |
 | `PerceptionSession.MaxEventChars` | 240 | `JCC_PARAM_PERCEPTION_SESSION_MAX_EVENT_CHARS` | 单条感知事件文本上限（字符） |

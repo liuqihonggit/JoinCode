@@ -44,4 +44,21 @@ public sealed class ThemeSelectionAutoTests
         var theme = ThemeSelection.Resolve(ThemeSelection.AutoName);
         Assert.True(ReferenceEquals(theme, Theme.Light) || ReferenceEquals(theme, Theme.Dark));
     }
+
+    /// <summary>TASK413（Kimi 2.11）— auto 解析：终端背景探测有值时优先于时段；null 回退按小时。</summary>
+    [Theory]
+    [InlineData(12, false, ThemeSelection.DarkName)]   // 白天但终端深色 → dark（跟随终端）
+    [InlineData(20, true, ThemeSelection.LightName)]   // 夜间但终端浅色 → light（跟随终端）
+    [InlineData(12, null, ThemeSelection.LightName)]   // 未知回退按小时：白天 light
+    [InlineData(20, null, ThemeSelection.DarkName)]    // 未知回退按小时：夜间 dark
+    public void ResolveAutoName_TerminalBackground_OverridesHour(int hour, bool? terminalIsLight, string expected) =>
+        Assert.Equal(expected, ThemeSelection.ResolveAutoName(hour, terminalIsLight));
+
+    [Fact]
+    public void Resolve_Auto_TerminalBackgroundOverridesHour()
+    {
+        Assert.Same(Theme.Light, ThemeSelection.Resolve(ThemeSelection.AutoName, hour: 23, terminalIsLight: true));
+        Assert.Same(Theme.Dark, ThemeSelection.Resolve(ThemeSelection.AutoName, hour: 12, terminalIsLight: false));
+        Assert.Same(Theme.Light, ThemeSelection.Resolve(ThemeSelection.AutoName, hour: 12, terminalIsLight: null));
+    }
 }

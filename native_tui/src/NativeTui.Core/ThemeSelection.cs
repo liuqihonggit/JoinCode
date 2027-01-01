@@ -46,6 +46,19 @@ public static class ThemeSelection
     ];
 
     /// <summary>
+    /// TASK413 — 主题 auto 是否跟随终端深浅色（TuiParam <c>ThemeSelection.AutoFollowTerminal</c>，默认 1）：
+    /// 开 = 宿主启动/重载时经 OSC 11 探测终端背景色并按亮度判定 light/dark；关 = 不探测，仅按小时解析。
+    /// 读取属性（非缓存字段），运行期环境变量覆盖可即时生效。
+    /// </summary>
+    public static bool AutoFollowTerminal => TuiParams.GetInt("ThemeSelection.AutoFollowTerminal") == 1;
+
+    /// <summary>
+    /// TASK413 — OSC 11 终端背景色探测超时毫秒（TuiParam <c>ThemeSelection.BackgroundQueryTimeoutMs</c>，默认 250）：
+    /// 终端无应答超时返回 null，调用方回退按小时解析。
+    /// </summary>
+    public static int BackgroundQueryTimeoutMs => TuiParams.GetInt("ThemeSelection.BackgroundQueryTimeoutMs");
+
+    /// <summary>
     /// auto 时段解析 — 6-18 点（含 6 不含 18）light，其余 dark。
     /// 唯一数据源（引擎 ApplyTheme / Host LoadThemeNameAsync 同规则收编 — 消费方禁重写小时判定）。
     /// </summary>
@@ -55,15 +68,31 @@ public static class ThemeSelection
         hour is >= 6 and < 18 ? LightName : DarkName;
 
     /// <summary>
+    /// auto 解析（TASK413 — 对齐 Kimi Code 2.11：终端深浅色优先于时段）：
+    /// terminalIsLight 有值时直接按其判定（true→light / false→dark — 来自 OSC 11 背景色探测）；
+    /// null（终端无应答/开关关闭）回退 <see cref="ResolveAutoName(int)"/> 按小时解析。
+    /// </summary>
+    /// <param name="hour">本地小时（0-23 — 仅回退分支消费）。</param>
+    /// <param name="terminalIsLight">终端背景是否浅色（null = 未知）。</param>
+    /// <returns>解析后的主题名（light/dark）。</returns>
+    public static string ResolveAutoName(int hour, bool? terminalIsLight) =>
+        terminalIsLight switch
+        {
+            true => LightName,
+            false => DarkName,
+            null => ResolveAutoName(hour),
+        };
+
+    /// <summary>
     /// 名称 → 色板（对齐基准 getTheme switch）。精确匹配（大小写敏感）；
-    /// auto → 按当前本地时段解析（<see cref="ResolveAutoName"/>）；
+    /// auto → 按当前本地时段解析（<see cref="ResolveAutoName(int, bool?)"/>，终端背景未知时回退小时）；
     /// daltonized/ansi 名命中但色板 P3 未实现 → 暂回退 Dark；
     /// null/空/未知名/大小写不匹配 → Dark（基准 default 分支语义）。
     /// </summary>
     /// <param name="name">主题名（null 或未知名回退 Dark）。</param>
     /// <returns>解析出的色板实例（静态单例，无分配）。</returns>
     public static Theme Resolve(string? name) =>
-        Resolve(name, DateTime.Now.Hour);
+        Resolve(name, DateTime.Now.Hour, null);
 
     /// <summary>
     /// 名称 → 色板（小时注入重载 — auto 分支确定性测试；其余分支不消费 hour）。
@@ -72,9 +101,20 @@ public static class ThemeSelection
     /// <param name="hour">本地小时（0-23 — 仅 auto 分支消费）。</param>
     /// <returns>解析出的色板实例。</returns>
     public static Theme Resolve(string? name, int hour) =>
+        Resolve(name, hour, null);
+
+    /// <summary>
+    /// 名称 → 色板（TASK413 — 终端深浅色注入重载）：auto 分支优先按 terminalIsLight 判定，
+    /// null 回退按 hour（<see cref="ResolveAutoName(int, bool?)"/>）；其余分支不消费两个参数。
+    /// </summary>
+    /// <param name="name">主题名。</param>
+    /// <param name="hour">本地小时（0-23 — 仅 auto 回退分支消费）。</param>
+    /// <param name="terminalIsLight">终端背景是否浅色（null = 未知，回退按小时）。</param>
+    /// <returns>解析出的色板实例。</returns>
+    public static Theme Resolve(string? name, int hour, bool? terminalIsLight) =>
         name switch
         {
-            AutoName => Resolve(ResolveAutoName(hour), hour),
+            AutoName => Resolve(ResolveAutoName(hour, terminalIsLight), hour, terminalIsLight),
             LightName => Theme.Light,
             // P3：daltonized/ansi 四套色板落地后，此处分支改返回对应色板
             LightDaltonizedName or DarkDaltonizedName or LightAnsiName or DarkAnsiName => Theme.Dark,

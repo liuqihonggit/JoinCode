@@ -579,9 +579,9 @@ jcc-tool-slash — 斜杠命令节点（99 个命令）
     --args                     string    可选   操作参数: add <名称> <命令|url> [参数...] [-t stdio|sse|http|websocket] [-s user|project] [-e KEY=VALUE] [--web 远端连接器]；remove <名称> [-s user|project]；其余操作接服务器名
 
   /plugin — 管理插件
-    用法: /plugin [list|install|enable|disable|uninstall|validate] [name]
+    用法: /plugin [list|install|enable|disable|uninstall|reload|validate] [name]
     别名: /plugins, /marketplace
-    --action                   string    可选   插件操作: list=查看插件与启用状态(默认), install=安装外部插件, enable=启用插件, disable=禁用插件, uninstall=卸载已加载插件, validate=校验 plugin.yaml 清单  取值: list/install/enable/disable/uninstall/validate
+    --action                   string    可选   插件操作: list=查看插件与启用状态(默认), install=安装外部插件, enable=启用插件, disable=禁用插件, uninstall=卸载已加载插件, reload=热重载外部插件(缺省重载全部), validate=校验 plugin.yaml 清单  取值: list/install/enable/disable/uninstall/reload/validate
     --name                     string    可选   插件名称（install 时为可执行文件路径，或 git 地址 / owner/repo 简写 / URL）
 
   /skills — 查看可用技能（内置 / 用户技能与自定义命令）

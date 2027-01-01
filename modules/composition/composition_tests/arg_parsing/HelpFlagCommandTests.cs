@@ -120,7 +120,7 @@ public sealed class HelpFlagCommandTests {
     [InlineData("session", "用法: /session [list|resume|delete] [id]")]
     [InlineData("help", "用法: /help [命令|关键词|all [页码]]")]
     [InlineData("workflows", "用法: /workflows [list|run|resume|status] [name]")]
-    [InlineData("plugin", "用法: /plugin [list|install|enable|disable|uninstall|validate] [name]")]
+    [InlineData("plugin", "用法: /plugin [list|install|enable|disable|uninstall|reload|validate] [name]")]
     [InlineData("plan", "用法: /plan [on|off|status|open] [描述]")]
     [InlineData("review", "用法: /review [pr-number] [--fish 3|1] [--stack] [--comment]")]
     [InlineData("security-review", "用法: /security-review [--fish 3|1]")]

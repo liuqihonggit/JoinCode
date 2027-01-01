@@ -413,3 +413,27 @@ params:
     type: int
     default: 80
     description: "重试提示里追加的失败原因最大字符数（异常原文压单行后截断）"
+  - key: ReplShell.FindCommand
+    type: int
+    default: 1
+    description: "TUI 本地命令 /find（TASK413，对齐 Kimi Code 2.9 会话内查找）：1 = 输入 /find [关键词] 进入详细转录并打开搜索栏（带关键词时直接跳到首个匹配），0 = 关闭（按普通文本提交给引擎）。"
+  - key: ReplShell.ReloadTuiCommand
+    type: int
+    default: 1
+    description: "TUI 本地命令 /reload-tui（TASK413，对齐 Kimi Code 2.12）：1 = 重新加载用户键位配置、清空 @ 文件补全索引并重读主题（含终端深浅色重新探测），0 = 关闭。"
+  - key: ThemeSelection.AutoFollowTerminal
+    type: int
+    default: 1
+    description: "主题 auto 是否跟随终端深浅色（TASK413，对齐 Kimi Code 2.11）：1 = 启动时经 OSC 11 查询终端背景色并按亮度判定 light/dark（无应答回退按小时），0 = 仅按小时解析（6-18 点 light）。"
+  - key: ThemeSelection.BackgroundQueryTimeoutMs
+    type: int
+    default: 250
+    description: "OSC 11 终端背景色查询超时毫秒（超时无应答回退按小时解析）。"
+  - key: AtFileSuggester.IncludeIgnored
+    type: int
+    default: 1
+    description: "@ 文件补全是否包含被 .gitignore 忽略的文件（TASK413，对齐 Kimi Code 2.6）：1 = 包含但排在未忽略文件之后，0 = 排除（旧语义）。"
+  - key: AtFileSuggester.PreferExactMatch
+    type: int
+    default: 1
+    description: "@ 文件补全是否精确匹配优先（TASK413，对齐 Kimi Code 2.10）：1 = 完全相等的文件名/路径 > 前缀 > 包含（同质量未忽略优先、路径短优先），0 = 仅按路径长度排序。"

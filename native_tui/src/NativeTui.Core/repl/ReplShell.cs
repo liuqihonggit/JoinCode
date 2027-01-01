@@ -123,6 +123,14 @@ public sealed partial class ReplShell
     /// 关（0）回到既有行为（任意键先清选区，ctrl+c 走打断/退出）。</summary>
     internal static readonly bool CtrlCCopySelection = TuiParams.GetInt("ReplShell.CtrlCCopySelection") != 0; // yaml默认 1
 
+    /// <summary>/find 本地命令开关（TASK413 — 对齐 Kimi Code 2.9 会话内查找）：开（1，默认）时 /find [关键词]
+    /// 由 TUI 本地拦截进入详细转录并打开搜索栏；关（0）按普通文本透传引擎。</summary>
+    internal bool FindCommand { get; set; } = TuiParams.GetInt("ReplShell.FindCommand") != 0; // yaml默认 1
+
+    /// <summary>/reload-tui 本地命令开关（TASK413 — 对齐 Kimi Code 2.12）：开（1，默认）时 /reload-tui
+    /// 重载键位配置、清空 @ 文件索引并重读主题；关（0）按普通文本透传引擎。</summary>
+    internal bool ReloadTuiCommand { get; set; } = TuiParams.GetInt("ReplShell.ReloadTuiCommand") != 0; // yaml默认 1
+
     /// <summary>ctrl+d/ctrl+c 退出双击确认窗口时长（ms — 基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800 统一；
     /// 窗口内二次空输入按下才退出，通知提示与窗口同长自然到期清除）。</summary>
     internal static readonly int ExitConfirmWindowMs = TuiParams.GetInt("ReplShell.ExitConfirmWindowMs"); // yaml默认 800
@@ -628,6 +636,9 @@ public sealed partial class ReplShell
         _callbacks.LoadImageFromFile = options.LoadImageFromFile;
         _callbacks.GitignorePredicate = options.GitignorePredicate;
         _callbacks.ReadClipboardImage = options.ReadClipboardImage;
+        _callbacks.IsLightTerminalBackground = options.IsLightTerminalBackground;
+        _callbacks.KeybindingConfigPath = options.KeybindingConfigPath;
+        _background.ReloadTuiAsync = options.ReloadTuiAsync;
     }
 
     private void ApplyInputOptions(ReplShellOptions options)
@@ -884,6 +895,7 @@ public sealed partial class ReplShell
         DrainExternalEditorResults();
         DrainClipboardImageResults();
         DrainExportResults();
+        DrainReloadTuiResults();
         TickGlobalSearchDebounce();
     }
 
@@ -1332,9 +1344,87 @@ public sealed partial class ReplShell
         AddMessage(_dialogs.ExportDialog);
     }
 
+    /// <summary>/find 拦截命令前缀（TASK413 — 对齐 Kimi Code 2.9 会话内查找：本地进入详细转录并打开搜索栏）。</summary>
+    internal const string FindCommandPrefix = "/find";
+
+    /// <summary>/reload-tui 拦截命令前缀（TASK413 — 对齐 Kimi Code 2.12：重读键位/主题与 @ 文件索引）。</summary>
+    internal const string ReloadTuiCommandPrefix = "/reload-tui";
+
+    /// <summary>/find 命令处理（TASK413）：进入详细转录模态（未激活时切换进入）并打开搜索栏；
+    /// 带关键词时预填搜索栏并直接跳到首个匹配（栏保持打开可继续编辑 / 回车提交后 n/N 浏览）。</summary>
+    internal void HandleFindCommand(string text)
+    {
+        var query = text.Length > FindCommandPrefix.Length
+            ? text[(FindCommandPrefix.Length + 1)..].Trim()
+            : string.Empty;
+        _interactionCtrl.OpenTranscriptFind(query);
+    }
+
+    /// <summary>/reload-tui 命令处理（TASK413 — 对齐 Kimi Code 2.12）：① 重新加载用户键位配置
+    /// （KeybindingLoader，路径可注 — 默认 ~/.jcc/keybindings.json）；② 清空 @ 文件补全索引（下次 @ 重建）；
+    /// ③ 委托宿主重读主题（异步结果入队，DrainReloadTuiResults 主循环消费并汇报）。</summary>
+    internal void HandleReloadTuiCommand()
+    {
+        var load = _callbacks.KeybindingConfigPath is { } path
+            ? KeybindingLoader.LoadFromFile(path)
+            : KeybindingLoader.Load();
+        _keybindings = load.Profile;
+        _inputState.AtFileSuggester?.Invalidate();
+        _uiState.ReloadTuiKeyErrors = load.Errors.Count;
+        _uiState.ReloadTuiFirstKeyError = load.Errors.Count > 0 ? load.Errors[0].ToString() : null;
+        if (_background.ReloadTuiAsync is { } reload)
+        {
+            _ = RelayReloadTuiAsync(reload);
+            return;
+        }
+
+        CompleteReloadTui(themeName: null);
+    }
+
+    /// <summary>/reload-tui 异步主题重读等待体 — 线程池完成不触 UI 状态（结果入并发队列，主循环 DrainReloadTuiResults 消费）。</summary>
+    private async Task RelayReloadTuiAsync(Func<Task<string?>> reload)
+    {
+        string? themeName = null;
+        try
+        {
+            themeName = await reload().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            // 主题重读通道容错 — 失败降级 null（键位结果照常汇报，不打扰输入框）
+        }
+
+        _background.ReloadTuiResults.Enqueue(themeName);
+    }
+
+    /// <summary>/reload-tui 结果消费（DrainEngine 每拍 — 主循环线程）。</summary>
+    private void DrainReloadTuiResults()
+    {
+        while (_background.ReloadTuiResults.TryDequeue(out var themeName))
+        {
+            CompleteReloadTui(themeName);
+        }
+    }
+
+    /// <summary>/reload-tui 收尾：非 null 主题按终端深浅色重新解析 auto 语义并应用，随后同形 ● 行汇报重载结果。</summary>
+    private void CompleteReloadTui(string? themeName)
+    {
+        if (themeName is not null)
+        {
+            _collab.Theme = ThemeSelection.Resolve(themeName, DateTime.Now.Hour, _callbacks.IsLightTerminalBackground?.Invoke());
+        }
+
+        var keyPart = _uiState.ReloadTuiKeyErrors == 0
+            ? "键位已重新加载"
+            : $"键位已重新加载（{_uiState.ReloadTuiKeyErrors} 个错误: {_uiState.ReloadTuiFirstKeyError}）";
+        var themePart = themeName is null ? "主题未变更" : $"主题: {themeName}";
+        AddMessage(new AssistantMessageItem($"已重载 TUI：{keyPart}；{themePart}；@ 文件索引已清空"));
+    }
+
     /// <summary>主题命令处理（S9 接线）— "/theme"：当前清单提示；"/theme &lt;名称&gt;"：合法名切换
     /// （ThemeSelection.Resolve，下一帧渲染色板生效）+ 通知反馈"已切换主题"；未知名错误提示含合法值清单
-    ///（错误提示带诱导：为什么拒绝/合法写法，符合错误提示规范）。</summary>
+    ///（错误提示带诱导：为什么拒绝/合法写法，符合错误提示规范）。
+    /// TASK413 — auto 走终端背景优先解析（宿主 OSC 11 探测结果经回调注入，null 回退按小时）。</summary>
     internal void HandleThemeCommand(string text)
     {
         var names = string.Join(" ", ThemeSelection.Names);
@@ -1353,7 +1443,7 @@ public sealed partial class ReplShell
             return;
         }
 
-        _collab.Theme = ThemeSelection.Resolve(argument);
+        _collab.Theme = ThemeSelection.Resolve(argument, DateTime.Now.Hour, _callbacks.IsLightTerminalBackground?.Invoke());
         _hostState.Notifications.Enqueue($"已切换主题: {argument}");
         // S11 遗留#1 — 持久化委托 fire-and-forget（切换即时生效不被 IO 阻断；委托内部容错静默）
         _ = PersistThemeAsync(argument);

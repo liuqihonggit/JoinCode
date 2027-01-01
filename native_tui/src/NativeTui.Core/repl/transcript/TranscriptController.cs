@@ -110,6 +110,26 @@ public sealed class TranscriptController
         SearchCount = Search.Count,
     };
 
+    /// <summary>程序化打开搜索栏（TASK413 — /find 命令接线）：锚点取当前滚动位置；query 非空时预填并立刻
+    /// 跳到最近匹配（搜索栏保持打开可继续编辑 — 回车提交后 n/N 浏览）。未激活时 no-op。</summary>
+    /// <param name="query">预填查询词（空串只开空搜索栏）。</param>
+    public void OpenSearch(string query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (!IsActive)
+        {
+            return;
+        }
+
+        _searchAnchorOffset = ScrollOffset;
+        Search.OpenBar();
+        if (query.Length > 0)
+        {
+            Search.Type(query);
+            JumpToNearestMatch();
+        }
+    }
+
     /// <summary>进入 — 拍摄冻结快照（防御拷贝隔离 live 原地变更）、滚到底部、通知 verbose 开。
     /// TASK175 — 行种类与文本一起拷贝，渲染才有分区着色的依据（旧 provider 不给种类则全 Plain）。</summary>
     private void EnterTranscript()

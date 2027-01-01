@@ -57,6 +57,20 @@ internal sealed partial class InteractionController(ReplShell host)
 
     }
 
+    /// <summary>/find 命令接线（TASK413 — 对齐 Kimi Code 2.9 会话内查找）：未在详细转录时先切换进入
+    /// （冻结快照 + 备用屏 + verbose），随后打开搜索栏；query 非空时预填并跳到最近匹配，栏保持打开可继续编辑。</summary>
+    /// <param name="query">搜索关键词（空串只打开空搜索栏等待输入）。</param>
+    public void OpenTranscriptFind(string query)
+    {
+        if (!host._transcript.IsActive)
+        {
+            ToggleTranscript();
+        }
+
+        host._transcript.OpenSearch(query);
+        SyncTranscriptView();
+    }
+
     /// <summary>备用屏与 transcript 激活态同步（TASK066 C3 统一收口点）— 翻转时对称
     /// Enter（进入真备用屏）/ Exit（恢复主屏）；无翻转或 controller 为 null 时零输出。
     /// 调用方：ToggleTranscript（ctrl+o 路径）+ HandleTranscriptKey（q/Esc Controller

@@ -83,6 +83,12 @@ internal sealed class ReplBackgroundWorkState {
     /// <summary>主题保存委托。</summary>
     public Func<string, Task>? SaveThemeAsync { get; set; }
 
+    /// <summary>TASK413 — /reload-tui 主题重读委托（宿主重读 theme 设置 + 终端背景探测）。</summary>
+    public Func<Task<string?>>? ReloadTuiAsync { get; set; }
+
+    /// <summary>TASK413 — /reload-tui 重读结果队列（解析后的主题名；null = 主题未变更）。</summary>
+    public AsyncResultQueue<string?> ReloadTuiResults { get; set; } = new();
+
     /// <summary>停止任务回调。</summary>
     public Action<string, string>? OnStopTask { get; set; }
 }

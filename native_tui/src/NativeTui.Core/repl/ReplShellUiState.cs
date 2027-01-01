@@ -110,4 +110,10 @@ internal sealed class ReplUiState {
 
     /// <summary>全局搜索已派发查询。</summary>
     public string GlobalSearchDispatchedQuery { get; set; } = string.Empty;
+
+    /// <summary>/reload-tui 键位重载错误数（TASK413 — 异步主题重读完成后一并汇报）。</summary>
+    public int ReloadTuiKeyErrors { get; set; }
+
+    /// <summary>/reload-tui 键位重载首条错误文本（无错误为 null）。</summary>
+    public string? ReloadTuiFirstKeyError { get; set; }
 }

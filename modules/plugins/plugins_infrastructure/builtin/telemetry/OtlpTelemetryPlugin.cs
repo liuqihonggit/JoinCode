@@ -42,7 +42,24 @@ public sealed partial class OtlpTelemetryPlugin : WorkflowPluginBase {
 
         _telemetryService.EnableOtlpExporter();
         Diag.WriteLine($"[Telemetry.Otlp] OTLP 导出已启用: {config.OtlpEndpoint} (protocol={config.OtlpTransport.ToValue()})");
+
+        // 崩溃快照补报 — 崩溃瞬间进程自身不可靠，下次启动补发历史 dump（ADR 0269 二期）
+        _ = ReportCrashDumpsSafeAsync(config, serviceProvider);
         return Task.FromResult(OperationResult.Ok());
+    }
+
+    private static async Task ReportCrashDumpsSafeAsync(TelemetryConfig config, IServiceProvider serviceProvider) {
+        try {
+            var fileSystem = serviceProvider.GetService<IFileSystem>();
+            if (fileSystem is null) {
+                Diag.WriteLine("[Telemetry.Otlp] IFileSystem 未注册，跳过崩溃快照补报");
+                return;
+            }
+            var reported = await new OtlpLogReporter(fileSystem).ReportPendingCrashDumpsAsync(config).ConfigureAwait(false);
+            if (reported > 0) Diag.WriteLine($"[Telemetry.Otlp] 崩溃快照补报完成: {reported} 份 → {config.OtlpEndpoint}");
+        } catch (Exception ex) {
+            Diag.WriteLine($"[Telemetry.Otlp] 崩溃快照补报异常: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     /// <summary>插件特定清理 — 禁用 OTLP 导出器（Dispose 触发残余 Span/指标 flush）</summary>

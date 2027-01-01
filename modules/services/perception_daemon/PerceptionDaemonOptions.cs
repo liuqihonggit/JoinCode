@@ -41,6 +41,9 @@ internal sealed record PerceptionDaemonOptions {
     /// <summary>请求体/文件内容读取字节上限。</summary>
     public required int MaxContentBytes { get; init; }
 
+    /// <summary>用户自定义 OTLP 遥测端点（看门狗卡死上报；从环境变量继承，未配置时只落本机快照不上报，ADR 0269 二期）。</summary>
+    public string? TelemetryOtlpEndpoint { get; init; }
+
     /// <summary>解析命令行参数；缺省值按当前 appdata 推导端口与状态路径。</summary>
     /// <param name="args">启动参数。</param>
     /// <returns>解析后的选项。</returns>
@@ -85,6 +88,7 @@ internal sealed record PerceptionDaemonOptions {
             Port = PortNumber.From(port),
             AppDataHash = appDataHash,
             StateFilePath = Path.Combine(appData, "perception", "daemon", "state.json"),
+            TelemetryOtlpEndpoint = Environment.GetEnvironmentVariable(JoinCode.Abstractions.Configuration.AppData.JccEnvVar.TelemetryOtlpEndpoint.ToValue()),
             Tick = Duration.FromMilliseconds(Math.Max(20, tickMs)),
             IdleTimeout = Duration.FromMilliseconds(Math.Max(0, idleMs)),
             DefaultInterval = Duration.FromMilliseconds(Math.Max(50, defaultIntervalMs)),

@@ -13,7 +13,7 @@
 | [`abstractions`](#domain-abstractions) | 抽象接口+基础设施+异步原语 | 49（46 / 3） | — | `collections`、`generators`、`llm` | [params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml)（310 项） |
 | [`apps`](#domain-apps) | 应用入口(CLI+GUI+TUI+SDK) | 5（5 / 0） | `JoinCode`、`JccUpdate` | `abstractions`、`cognition`、`composition`、`generators`、`guard`、`llm`、`mcp`、`native_tui`、`perception`、`persistence`、`plugins`、`services`、`storage`、`tools` | [params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml)（87 项） |
 | [`async_primitives`](#domain-async_primitives) | 传输实现层 | 2（1 / 1） | — | `abstractions` | [params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml)（71 项） |
-| [`cognition`](#domain-cognition) | 认知核心(提示词+大脑+工具手) | 28（20 / 8） | — | `abstractions`、`generators`、`guard`、`mcp`、`services`、`storage`、`tools` | [params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（223 项） |
+| [`cognition`](#domain-cognition) | 认知核心(提示词+大脑+工具手) | 28（20 / 8） | — | `abstractions`、`generators`、`guard`、`mcp`、`services`、`storage`、`tools` | [params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（224 项） |
 | [`collections`](#domain-collections) | 纯数据结构功能域 | 2（1 / 1） | — | — | — |
 | [`composition`](#domain-composition) | 应用组合(组合+斜杠+管道) | 5（3 / 2） | — | `abstractions`、`cognition`、`generators`、`guard`、`llm`、`mcp`、`perception`、`persistence`、`plugins`、`services`、`storage` | [params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml)（41 项） |
 | [`generators`](#domain-generators) | 源码生成器集合 | 22（19 / 3） | — | `abstractions` | — |
@@ -138,7 +138,7 @@
 - **定位**：认知核心(提示词+大脑+工具手)
 - **可执行入口**：—
 - **依赖域**：`abstractions`、`generators`、`guard`、`mcp`、`services`、`storage`、`tools`
-- **参数目录**：[params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（223 项）
+- **参数目录**：[params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（224 项）
 - **项目清单**：[`modules/cognition/README.md`](../../modules/cognition/README.md)
 
 | 工程 | 角色 | 说明 |

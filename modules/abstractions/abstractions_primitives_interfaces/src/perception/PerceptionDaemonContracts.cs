@@ -78,8 +78,11 @@ public static class PerceptionDaemonWatchKinds {
     /// <summary>Git 仓库工作区变脏（有未提交改动）。</summary>
     public const string GitDirty = "git_dirty";
 
+    /// <summary>心跳文件停滞超时（卡死看门狗）：目标心跳文件缺失或最近写入距今超过 Value 毫秒（Value 必填，ADR 0269 二期）。</summary>
+    public const string HeartbeatStale = "heartbeat_stale";
+
     private static readonly FrozenSet<string> Known = new[] {
-        FileExists, FileChanged, FileContains, ProcessAlive, GitHead, GitDirty,
+        FileExists, FileChanged, FileContains, ProcessAlive, GitHead, GitDirty, HeartbeatStale,
     }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>判断类型是否合法。</summary>
@@ -88,12 +91,14 @@ public static class PerceptionDaemonWatchKinds {
     public static bool IsKnown(string? kind) => !string.IsNullOrWhiteSpace(kind) && Known.Contains(kind);
 
     /// <summary>遍历全部合法类型（用于错误提示与测试）。</summary>
-    public static IReadOnlyList<string> All => [FileExists, FileChanged, FileContains, ProcessAlive, GitHead, GitDirty];
+    public static IReadOnlyList<string> All => [FileExists, FileChanged, FileContains, ProcessAlive, GitHead, GitDirty, HeartbeatStale];
 
-    /// <summary>requireValue 校验：file_contains 必须带匹配文本。</summary>
+    /// <summary>requireValue 校验：file_contains 必须带匹配文本；heartbeat_stale 必须带停滞阈值毫秒。</summary>
     /// <param name="kind">类型名。</param>
     /// <returns>该类型是否需要 Value。</returns>
-    public static bool RequiresValue(string? kind) => string.Equals(kind, FileContains, StringComparison.Ordinal);
+    public static bool RequiresValue(string? kind) =>
+        string.Equals(kind, FileContains, StringComparison.Ordinal)
+        || string.Equals(kind, HeartbeatStale, StringComparison.Ordinal);
 }
 
 /// <summary>watch 生命周期状态（Armed → Triggered；TTL 到期/取消直接清理）。</summary>

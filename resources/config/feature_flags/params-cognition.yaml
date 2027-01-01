@@ -74,6 +74,13 @@ parameters:
     fail_safe: true
     group: cognition
     description: "独立进程最多保留的 watch 数量"
+  - key: PerceptionDaemon.WatchdogStaleMs
+    env: JCC_PARAM_PERCEPTION_DAEMON_WATCHDOG_STALE_MS
+    type: int
+    default: 60000
+    fail_safe: true
+    group: cognition
+    description: "心跳看门狗停滞阈值（毫秒）：心跳文件最近写入距今超过该值判定卡死（ADR 0269 二期）"
   - key: PerceptionDaemon.MaxContentBytes
     env: JCC_PARAM_PERCEPTION_DAEMON_MAX_CONTENT_BYTES
     type: int

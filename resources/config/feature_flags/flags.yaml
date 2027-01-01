@@ -35,6 +35,14 @@ flags:
     group: behavior
     description: 独立进程实时感知（jccperception 承载 AI 投递的 watch 任务；关闭时不拉起进程、不装配 daemon provider，ADR 0244）
     parent: Perception
+  - key: PerceptionWatchdog
+    env: JCC_PERCEPTION_WATCHDOG
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    description: 客户端心跳看门狗（主进程写心跳文件并投递 heartbeat_stale watch，jccperception 旁观卡死/异常退出并上报遥测端点；关闭不写心跳不投递，ADR 0269 二期）
+    parent: Perception
   - key: PerceptionRecommendations
     env: JCC_PERCEPTION_RECOMMENDATIONS
     type: bool

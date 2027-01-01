@@ -17,6 +17,11 @@ plugins:
     type: Core.Telemetry.OtlpTelemetryPlugin
     required: false
     load: background
+  - id: telemetry-heartbeat-watchdog
+    name: Telemetry.HeartbeatWatchdog
+    type: Core.Telemetry.HeartbeatWatchdogPlugin
+    required: false
+    load: background
   - id: agent-roles
     name: AgentRoles
     type: Core.Agents.AgentRolesPlugin

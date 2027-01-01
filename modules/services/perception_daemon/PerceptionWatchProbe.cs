@@ -48,8 +48,28 @@ internal sealed class PerceptionWatchProbe {
             : new WatchProbeResult(false, "process-not-running"),
         PerceptionDaemonWatchKinds.GitHead => EvaluateGitHead(target, baseline),
         PerceptionDaemonWatchKinds.GitDirty => EvaluateGitDirty(target),
+        PerceptionDaemonWatchKinds.HeartbeatStale => EvaluateHeartbeatStale(target, value),
         _ => new WatchProbeResult(false, "unsupported-kind"),
     };
+
+    /// <summary>
+    /// 心跳停滞评估（卡死看门狗，ADR 0269 二期）— 文件缺失或最近写入距今超过阈值毫秒即达标。
+    /// 注意与 file_changed 语义相反：file_changed 等待「变化发生」，heartbeat_stale 等待「变化停止」。
+    /// </summary>
+    private WatchProbeResult EvaluateHeartbeatStale(string target, string value) {
+        if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var thresholdMs) || thresholdMs <= 0)
+            return new WatchProbeResult(false, "invalid-threshold");
+        if (!_fs.FileExists(target)) return new WatchProbeResult(true, "heartbeat-missing");
+        try {
+            var lastWrite = _fs.GetLastWriteTimeUtc(target);
+            var staleMs = (long)(DateTime.UtcNow - lastWrite).TotalMilliseconds;
+            return staleMs > thresholdMs
+                ? new WatchProbeResult(true, $"stale:{staleMs}ms-threshold:{thresholdMs}ms")
+                : new WatchProbeResult(false, "fresh");
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) {
+            return new WatchProbeResult(false, $"probe-error:{ex.GetType().Name}");
+        }
+    }
 
     private WatchProbeResult EvaluateFileChanged(string target, string baseline) {
         var stamp = CaptureFileStamp(target);

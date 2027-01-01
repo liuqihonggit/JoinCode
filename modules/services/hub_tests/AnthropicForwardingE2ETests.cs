@@ -13,14 +13,14 @@ public class AnthropicForwardingE2ETests : IAsyncDisposable {
     private int _hubPort;
     private int _disposed;
 
-    private async Task<AgentHubServer> StartHubAsync() {
+    private async Task<AgentHubServer> StartHubAsync(string? managedHeadersHelper = null, bool anthropic = true) {
         Environment.SetEnvironmentVariable(ApiKeyEnvVarName, "test-key");
         _hubPort = HubTestPorts.GetHubPort();
         var settings = new SettingsJson {
             Vendor = new Dictionary<string, ProfileSettings> {
                 ["anthropic-provider"] = new ProfileSettings {
                     Provider = "anthropic-provider",
-                    Protocol = ProtocolKindEnumConstants.Anthropic,
+                    Protocol = anthropic ? ProtocolKindEnumConstants.Anthropic : ProtocolKindEnumConstants.OpenAiCompatible,
                     Endpoint = _upstream.BaseUrl,
                     ApiKeyEnvVar = ApiKeyEnvVarName,
                     Model = "claude-x"
@@ -29,7 +29,8 @@ public class AnthropicForwardingE2ETests : IAsyncDisposable {
             Current = new CurrentSettings { Profile = "anthropic-provider" }
         };
 
-        _server = new AgentHubServer(settings, ProviderDefinitionRegistry.CreateEmpty(), PortNumber.From(_hubPort));
+        _server = new AgentHubServer(settings, ProviderDefinitionRegistry.CreateEmpty(), PortNumber.From(_hubPort),
+            managedCustomHeadersHelper: managedHeadersHelper);
         _server.Start();
         var sw = new SpinWait();
         while (!_server.IsRunning) sw.SpinOnce();
@@ -121,6 +122,77 @@ public class AnthropicForwardingE2ETests : IAsyncDisposable {
         _upstream.Requests.Single().Path.Should().Be("/v1/messages");
     }
 
+    [Fact]
+    public async Task ChatCompletions_Anthropic_ManagedHeadersHelperInjectsUpstreamHeaders() {
+        await StartHubAsync(managedHeadersHelper: """echo {"X-Acme":"acme","X-Region":"cn"}""");
+
+        using var client = new HttpClient();
+        using var response = await client.PostAsync(
+            $"http://localhost:{_hubPort}/v1/chat/completions",
+            new StringContent("""
+                {"model":"claude-x","stream":false,
+                 "messages":[{"role":"user","content":"hi"}]}
+                """, Encoding.UTF8, "application/json"));
+
+        response.IsSuccessStatusCode.Should().BeTrue();
+        var request = _upstream.Requests.Single(r => r.Path == "/v1/messages");
+        request.ManagedAcme.Should().Be("acme");
+        request.ManagedRegion.Should().Be("cn");
+        request.ApiKey.Should().Be("test-key", "托管头注入不能覆盖供应商鉴权头");
+        request.Authorization.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ChatCompletions_OpenAi_ManagedHeadersHelperInjectsUpstreamHeaders() {
+        _upstream.OpenAiCompletionResponse = """{"id":"chatcmpl_1","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}""";
+        await StartHubAsync(managedHeadersHelper: """echo {"X-Acme":"acme","X-Region":"cn"}""", anthropic: false);
+
+        using var client = new HttpClient();
+        using var response = await client.PostAsync(
+            $"http://localhost:{_hubPort}/v1/chat/completions",
+            new StringContent("""
+                {"model":"claude-x","stream":false,
+                 "messages":[{"role":"user","content":"hi"}]}
+                """, Encoding.UTF8, "application/json"));
+
+        response.IsSuccessStatusCode.Should().BeTrue();
+        var request = _upstream.Requests.Single(r => r.Path == "/v1/chat/completions");
+        request.ManagedAcme.Should().Be("acme");
+        request.ManagedRegion.Should().Be("cn");
+        request.Authorization.Should().Be("Bearer test-key", "托管头注入不能覆盖供应商鉴权头");
+    }
+
+    [Fact]
+    public async Task Models_Anthropic_ManagedHeadersHelperInjectsUpstreamHeaders() {
+        await StartHubAsync(managedHeadersHelper: """echo {"X-Acme":"acme","X-Region":"cn"}""");
+        await WaitForModelRequestAsync();
+
+        var request = _upstream.ModelRequests.Single(r => r.Path == "/v1/models");
+        request.ManagedAcme.Should().Be("acme");
+        request.ManagedRegion.Should().Be("cn");
+        request.ApiKey.Should().Be("test-key", "托管头注入不能覆盖供应商鉴权头");
+        request.AnthropicVersion.Should().Be("2024-10-22");
+        request.Authorization.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Models_OpenAi_ManagedHeadersHelperInjectsUpstreamHeaders() {
+        await StartHubAsync(managedHeadersHelper: """echo {"X-Acme":"acme","X-Region":"cn"}""", anthropic: false);
+        await WaitForModelRequestAsync();
+
+        var request = _upstream.ModelRequests.Single(r => r.Path == "/models");
+        request.ManagedAcme.Should().Be("acme");
+        request.ManagedRegion.Should().Be("cn");
+        request.Authorization.Should().Be("Bearer test-key", "托管头注入不能覆盖供应商鉴权头");
+        request.ApiKey.Should().BeNull();
+    }
+
+    private async Task WaitForModelRequestAsync() {
+        for (var i = 0; i < 500 && _upstream.ModelRequests.IsEmpty; i++) {
+            await Task.Delay(20);
+        }
+    }
+
     private static int GetFreePort() {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
@@ -150,8 +222,11 @@ public class AnthropicForwardingE2ETests : IAsyncDisposable {
         public int Port { get; }
         public string BaseUrl => $"http://localhost:{Port}";
         public ConcurrentQueue<CapturedRequest> Requests { get; } = new();
+        /// <summary>启动/热重载时模型列表拉取请求（与聊天请求分开，避免既有 Single() 断言受异步拉取影响）。</summary>
+        public ConcurrentQueue<CapturedRequest> ModelRequests { get; } = new();
         public string ResponseBody { get; set; } = "{}";
         public string? StreamBody { get; set; }
+        public string OpenAiCompletionResponse { get; set; } = """{"id":"chatcmpl_1","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}""";
 
         public FakeAnthropicUpstream() {
             Port = GetFreePort();
@@ -187,11 +262,38 @@ public class AnthropicForwardingE2ETests : IAsyncDisposable {
                         path,
                         context.Request.Headers["x-api-key"],
                         context.Request.Headers["anthropic-version"],
-                        body));
+                        body,
+                        context.Request.Headers["X-Acme"],
+                        context.Request.Headers["X-Region"],
+                        context.Request.Headers["Authorization"]));
                     context.Response.ContentType = StreamBody is not null ? "text/event-stream" : "application/json";
                     var payload = Encoding.UTF8.GetBytes(StreamBody ?? ResponseBody);
                     await context.Response.OutputStream.WriteAsync(payload);
+                } else if (context.Request.HttpMethod == "POST" &&
+                           string.Equals(path, "/v1/chat/completions", StringComparison.Ordinal)) {
+                    Requests.Enqueue(new CapturedRequest(
+                        path,
+                        context.Request.Headers["x-api-key"],
+                        context.Request.Headers["anthropic-version"],
+                        body,
+                        context.Request.Headers["X-Acme"],
+                        context.Request.Headers["X-Region"],
+                        context.Request.Headers["Authorization"]));
+                    context.Response.ContentType = "application/json";
+                    var payload = Encoding.UTF8.GetBytes(OpenAiCompletionResponse);
+                    await context.Response.OutputStream.WriteAsync(payload);
                 } else {
+                    if (context.Request.HttpMethod == "GET" &&
+                        (string.Equals(path, "/v1/models", StringComparison.Ordinal) || string.Equals(path, "/models", StringComparison.Ordinal))) {
+                        ModelRequests.Enqueue(new CapturedRequest(
+                            path,
+                            context.Request.Headers["x-api-key"],
+                            context.Request.Headers["anthropic-version"],
+                            string.Empty,
+                            context.Request.Headers["X-Acme"],
+                            context.Request.Headers["X-Region"],
+                            context.Request.Headers["Authorization"]));
+                    }
                     context.Response.ContentType = "application/json";
                     var payload = Encoding.UTF8.GetBytes("""{"data":[]}""");
                     await context.Response.OutputStream.WriteAsync(payload);
@@ -210,5 +312,12 @@ public class AnthropicForwardingE2ETests : IAsyncDisposable {
         }
     }
 
-    private sealed record CapturedRequest(string Path, string? ApiKey, string? AnthropicVersion, string Body);
+    private sealed record CapturedRequest(
+        string Path,
+        string? ApiKey,
+        string? AnthropicVersion,
+        string Body,
+        string? ManagedAcme,
+        string? ManagedRegion,
+        string? Authorization);
 }

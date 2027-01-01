@@ -20,10 +20,9 @@ public static class ManagedPolicyResolver {
         var master = JccFeatureFlags.ManagedPolicySettingsEnabled;
         var headersEnabled = master && JccFeatureFlags.ManagedCustomHeadersEnabled;
         var lockedEffortEnabled = master && JccFeatureFlags.ManagedLockedEffortEnabled;
-        var current = policySettings?.Current;
-        var helper = headersEnabled ? Normalize(policySettings is not null ? current?.CustomHeadersHelper : null) : null;
+        var helper = ResolveManagedCustomHeadersHelper(policySettings);
         var lockedEffort = lockedEffortEnabled
-            ? NormalizeEffort(policySettings is not null ? current?.LockedEffortLevel : null)
+            ? NormalizeEffort(policySettings?.Current?.LockedEffortLevel)
             : null;
 
         Diag.WriteLine($"[MANAGED-POLICY] enabled={master} headersEnabled={headersEnabled} lockedEffortEnabled={lockedEffortEnabled} headersHelper={helper is not null} lockedEffort={lockedEffort ?? "none"}");
@@ -36,6 +35,17 @@ public static class ManagedPolicyResolver {
             Provider = helper is null ? config.Provider : config.Provider with { CustomHeadersHelper = helper },
             LockedEffortLevel = lockedEffort,
         };
+    }
+
+    /// <summary>解析受门控的托管动态请求头命令（null = 总开关/子开关关闭或未配置）。</summary>
+    /// <param name="policySettings">managed-settings 的独立快照（null = 无策略文件）。</param>
+    /// <returns>已启用的 helper 命令；否则 null。</returns>
+    public static string? ResolveManagedCustomHeadersHelper(SettingsJson? policySettings) {
+        if (!JccFeatureFlags.ManagedPolicySettingsEnabled || !JccFeatureFlags.ManagedCustomHeadersEnabled) {
+            return null;
+        }
+
+        return Normalize(policySettings?.Current?.CustomHeadersHelper);
     }
 
     private static string? Normalize(string? value)

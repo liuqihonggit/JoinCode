@@ -112,6 +112,8 @@ public sealed partial class AgentHubServer {
                 request.Headers.Add("Authorization", $"Bearer {apiKey.Reveal()}");
             }
 
+            ManagedCustomHeaders.Apply(request, await ResolveManagedHeadersAsync(_cts.Token).ConfigureAwait(false));
+
             using var client = new HttpClient { Timeout = FeatureFlagCatalog.GetTimeSpan("AgentHubServer.TimeoutMs") };
             using var response = await client.SendAsync(request, _cts.Token).ConfigureAwait(false);
 

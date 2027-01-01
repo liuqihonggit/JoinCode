@@ -11,6 +11,7 @@ global using Api.LLM.QueryServices.Azure;
 global using Api.LLM.QueryServices.Jev;
 global using Api.LLM.QueryServices.OpenAI;
 global using Api.LLM.QueryServices.Responses;
+global using Infrastructure.Http;
 global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.Configuration;
 global using JoinCode.Abstractions.Configuration.Llm;

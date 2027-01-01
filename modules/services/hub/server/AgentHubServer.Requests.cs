@@ -134,15 +134,17 @@ public sealed partial class AgentHubServer {
             Timeout = FeatureFlagCatalog.GetTimeSpan("AgentHubServer.Timeout2Ms"),
             BaseAddress = new Uri(entry.Endpoint)
         };
+        var managedHeaders = await ResolveManagedHeadersAsync(cancellationToken).ConfigureAwait(false);
         if (isAnthropic) {
             client.DefaultRequestHeaders.Add("x-api-key", apiKey.Reveal());
             client.DefaultRequestHeaders.Add("anthropic-version", "2024-10-22");
-            await ForwardAnthropicAsync(context, client, entry, requestBody, resolvedKey, cancellationToken).ConfigureAwait(false);
+            await ForwardAnthropicAsync(context, client, entry, requestBody, resolvedKey, managedHeaders, cancellationToken).ConfigureAwait(false);
             return;
         }
         client.DefaultRequestHeaders.Add("Authorization", $"Bearer {apiKey.Reveal()}");
         using var content = new StringContent(requestBody, Encoding.UTF8, "application/json");
         using var upstreamRequest = new HttpRequestMessage(HttpMethod.Post, "/v1/chat/completions") { Content = content };
+        ManagedCustomHeaders.Apply(upstreamRequest, managedHeaders);
         var upstreamResponse = await client.SendAsync(
             upstreamRequest,
             isStream ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead,
@@ -194,6 +196,7 @@ public sealed partial class AgentHubServer {
         ProviderEntry entry,
         string requestBody,
         ResolvedApiKey resolvedKey,
+        IReadOnlyDictionary<string, string>? managedHeaders,
         CancellationToken cancellationToken) {
         using var doc = JsonDocument.Parse(requestBody);
         var isStream = AnthropicProtocolTranslator.IsStream(doc.RootElement);
@@ -202,6 +205,7 @@ public sealed partial class AgentHubServer {
         using var content = new StringContent(anthropicBody, Encoding.UTF8, "application/json");
         using var upstreamRequest = new HttpRequestMessage(
             HttpMethod.Post, $"{entry.Endpoint.TrimEnd('/')}/v1/messages") { Content = content };
+        ManagedCustomHeaders.Apply(upstreamRequest, managedHeaders);
 
         var upstreamResponse = await client.SendAsync(
             upstreamRequest,

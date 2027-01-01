@@ -12,6 +12,7 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
     private Task? _modelFetchTask;
     private readonly TcpListener? _tcpListener;
     private volatile bool _running;
+    private volatile string? _managedCustomHeadersHelper;
     private int _disposed;
 
     /// <summary>上游拒绝过的 Key（供应商 → 那把被拒的 Key）：记住具体值，Key 一换（/login）即自动失效 ——
@@ -42,15 +43,18 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
     /// <param name="port">监听端口；null = 生产默认 3457。</param>
     /// <param name="host">监听主机，默认 localhost。</param>
     /// <param name="logger">日志记录器。</param>
+    /// <param name="managedCustomHeadersHelper">已启用的托管动态请求头命令（null = 未启用；由 Program 加载 managed-settings 并经策略门控解析）。</param>
     public AgentHubServer(
         SettingsJson settings,
         IProviderDefinitionRegistry providerRegistry,
         PortNumber? port = null,
         string host = "localhost",
-        ILogger<AgentHubServer>? logger = null) {
+        ILogger<AgentHubServer>? logger = null,
+        string? managedCustomHeadersHelper = null) {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(providerRegistry);
         _logger = logger;
+        _managedCustomHeadersHelper = managedCustomHeadersHelper;
         var effectivePort = port ?? PortNumber.From(3457);
         Port = effectivePort;
         // port+1 超出 1–65535 时由 PortNumber.From fail-fast（沿用原构造期范围防御）。
@@ -210,6 +214,7 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
         var newSettings = await SettingsLoader.LoadUserSettingsFromDirAsync(
             fs, AppDataConstants.Paths.JccDirectory, ct).ConfigureAwait(false);
         newSettings ??= new SettingsJson();
+        await RefreshManagedPolicyAsync(fs, ct).ConfigureAwait(false);
 
         var newRegistry = ProviderDefinitionRegistry.Create(
             new ModelConfigLoader(),
@@ -233,6 +238,20 @@ public sealed partial class AgentHubServer : IAsyncDisposable {
     internal void ApplyReload(SettingsJson newSettings, IProviderDefinitionRegistry newRegistry) {
         BuildCatalog(newSettings, newRegistry);
         _logger?.LogInformation("[AgentHubServer] 热重载完成 — Providers: {Count}", _catalog.GetProviderNames().Count);
+    }
+
+    /// <summary>刷新托管策略投影的 customHeadersHelper — managed-settings 变化后跟随热重载生效。</summary>
+    private async Task RefreshManagedPolicyAsync(IFileSystem fs, CancellationToken ct) {
+        var policySettings = await SettingsLoader.LoadPolicySettingsAsync(fs, ct, _logger).ConfigureAwait(false);
+        _managedCustomHeadersHelper = ManagedPolicyResolver.ResolveManagedCustomHeadersHelper(policySettings);
+    }
+
+    /// <summary>单次上游请求前执行动态请求头 helper；失败/未启用降级为空。</summary>
+    private async Task<IReadOnlyDictionary<string, string>?> ResolveManagedHeadersAsync(CancellationToken ct) {
+        var helper = _managedCustomHeadersHelper;
+        return helper is null
+            ? null
+            : await ManagedCustomHeaders.GetAsync(helper, _logger, ct).ConfigureAwait(false);
     }
 
     /// <summary>从 ProviderEntry 解析 API Key 及其来源 — 环境变量 > auth.json。

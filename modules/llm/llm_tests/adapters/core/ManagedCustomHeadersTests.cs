@@ -43,6 +43,19 @@ public sealed class ManagedCustomHeadersTests {
     }
 
     [Fact]
+    public async Task GetAsync_RealEchoHelper_ReturnsHeaders() {
+        var helper = OperatingSystem.IsWindows()
+            ? """echo {"X-Acme":"acme","X-Region":"cn"}"""
+            : """echo '{"X-Acme":"acme","X-Region":"cn"}'""";
+
+        var headers = await ManagedCustomHeaders.GetAsync(helper);
+
+        headers.Should().NotBeNull();
+        headers!["X-Acme"].Should().Be("acme");
+        headers["X-Region"].Should().Be("cn");
+    }
+
+    [Fact]
     public async Task GetAsync_NonZeroExit_DegradesToNull() {
         var process = new Mock<IProcessService>();
         process.Setup(p => p.ExecuteAsync(It.IsAny<ProcessOptions>(), It.IsAny<CancellationToken>()))

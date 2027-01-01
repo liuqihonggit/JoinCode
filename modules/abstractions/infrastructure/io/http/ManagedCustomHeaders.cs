@@ -1,10 +1,10 @@
-namespace Api.LLM;
+namespace Infrastructure.Http;
 
 /// <summary>
 /// 企业托管动态请求头辅助 — 对齐 Claude Code 2.1.341 managed settings <c>customHeadersHelper</c>：
 /// 每次 LLM 请求前执行托管策略指定的命令，把 stdout 的 JSON 对象（键值均为字符串）作为额外 HTTP 请求头注入。
 /// <para>门控在配置投影层（<c>ManagedPolicyResolver</c>）：只有总开关与子开关均开启且 managed-settings 配置了
-/// <c>customHeadersHelper</c> 时，<see cref="ProviderConfig.CustomHeadersHelper"/> 才非空；本类只负责执行与解析。</para>
+/// <c>customHeadersHelper</c> 时，<c>ProviderConfig.CustomHeadersHelper</c> 才非空；本类只负责执行与解析。</para>
 /// <para>失败降级：命令超时、非零退出、stdout 非合法 JSON 或空对象时记录告警并返回 null，不阻断主请求。</para>
 /// </summary>
 public static class ManagedCustomHeaders {
@@ -28,7 +28,10 @@ public static class ManagedCustomHeaders {
             var timeout = FeatureFlagCatalog.GetTimeSpan("ManagedCustomHeaders.TimeoutMs");
             var options = new ProcessOptions {
                 FileName = OperatingSystem.IsWindows() ? "cmd.exe" : "/bin/sh",
-                ArgumentList = OperatingSystem.IsWindows() ? ["/c", helper] : ["-c", helper],
+                // Windows 下走原始 Arguments + /s：ArgumentList 会把命令里的引号转义成 \"，
+                // cmd echo 出来就变成非法 JSON；保留原命令串让 cmd /s /c 自己剥离外层引号。
+                Arguments = OperatingSystem.IsWindows() ? $"/d /s /c \"{helper}\"" : string.Empty,
+                ArgumentList = OperatingSystem.IsWindows() ? [] : ["-c", helper],
                 TimeoutMs = (int)timeout.TotalMilliseconds,
                 SkipArgumentValidation = true,
             };
@@ -68,27 +71,25 @@ public static class ManagedCustomHeaders {
             return null;
         }
 
-        Dictionary<string, JsonElement>? raw;
         try {
-            raw = RelaxedJsonSerializer.Deserialize(output.Trim(), NativeJsonContext.Default.DictionaryStringJsonElement);
+            using var doc = JsonDocument.Parse(output.Trim());
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) {
+                return null;
+            }
+
+            var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var property in doc.RootElement.EnumerateObject()) {
+                if (string.IsNullOrWhiteSpace(property.Name) || property.Value.ValueKind != JsonValueKind.String) {
+                    continue;
+                }
+
+                headers[property.Name.Trim()] = property.Value.GetString() ?? string.Empty;
+            }
+
+            return headers.Count == 0 ? null : headers;
         } catch (JsonException) {
             return null;
         }
-
-        if (raw is null || raw.Count == 0) {
-            return null;
-        }
-
-        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (name, value) in raw) {
-            if (string.IsNullOrWhiteSpace(name) || value.ValueKind != JsonValueKind.String) {
-                continue;
-            }
-
-            headers[name.Trim()] = value.GetString() ?? string.Empty;
-        }
-
-        return headers;
     }
 
     /// <summary>把动态请求头写入单次 HTTP 请求 — 不修改共享 HttpClient 的默认头，每次请求独立生效。</summary>

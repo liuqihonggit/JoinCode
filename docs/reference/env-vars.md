@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **258** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **264** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -47,6 +47,8 @@
 | `JCC_CMD_PATH` | 工具与外围 | 用户 | Windows cmd 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/CmdSystemActuator.cs` |
 | `JCC_CODE_EXECUTION_MAX_MEMORY` | 沙箱与安全 | 用户 | 代码执行沙箱最大内存限制。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
 | `JCC_CODE_EXECUTION_TIMEOUT` | 沙箱与安全 | 用户 | 代码执行超时限制（秒）。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
+| `JCC_COMPOSER_UNDO_ATTACHMENTS` | 工具与外围 | 用户 | 输入区撤销重做-附件恢复子开关（默认启用；挂在 JCC_COMPOSER_UNDO_REDO 下，开启时撤销/重做同步恢复图片附件列表与编号）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
+| `JCC_COMPOSER_UNDO_REDO` | 工具与外围 | 用户 | 提示词输入区撤销重做总开关（默认关闭；开启后非 Vim 输入区 Ctrl+Shift+Z 重做，撤销/重做可恢复大段粘贴登记与图片附件，对齐 Codex 0.171）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
 | `JCC_CONSOLE_MODE` | 界面与终端 | 诊断 | 控制台输出实现选择（诊断用）。 | `modules/abstractions/infrastructure/io/console/ConsoleOutputFactory.cs` |
 | `JCC_COORDINATOR_MODE` | 运行时与会话 | 内部 | 协调器模式开关（多代理编排）。 | `modules/cognition/prompts/core/SystemPromptProviderOptions.cs`, `modules/llm/agents_services_support/AgentRoleProfileRegistry.cs` |
 | `JCC_CUSTOM_MODEL_OPTION` | 模型与供应商 | 用户 | 自定义模型选项标识（模型目录覆盖）。 | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
@@ -241,6 +243,8 @@
 | `JCC_TRANSPORT_FALLBACK` | 桥接与传输 | 用户 | 启用传输回退链。 | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs`, `modules/mcp/mcp_tests/core/a_to_t/TransportFallbackConfigTests.cs` |
 | `JCC_TRANSPORT_HEALTH_CHECK` | 桥接与传输 | 用户 | 启用传输健康检查。 | `modules/async_primitives/transport_impl/shared/TransportFallbackConfig.cs` |
 | `JCC_TRUSTED_DEVICE_TOKEN` | 测试与故障注入 | 测试 | 可信设备令牌测试用值。 | `modules/services/bridge_tests/bridge/core/bridge/BridgeDeviceTokenServiceTests.cs` |
+| `JCC_TUI_FOCUS` | 工具与外围 | 用户 | TUI 专注模式总开关（默认关闭；开启后 Ctrl+X o 隐藏后台任务/帮助/排队/建议/消息操作条等辅助面板聚焦对话并保留输入草稿，对齐 Codex 0.179）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
+| `JCC_TUI_FOCUS_HIDE_PANELS` | 工具与外围 | 用户 | TUI 专注模式-隐藏辅助面板子开关（默认启用；挂在 JCC_TUI_FOCUS 下，关闭时只切换专注状态不改变布局）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
 | `JCC_TUI_PERMISSION_PROBE` | 界面与终端 | 诊断 | 权限确认对话框真机诊断探针（仅交互 TUI，不调 LLM）。 | `modules/apps/native_tui_host/TuiPermissionProbe.cs` |
 | `JCC_TUI_TAB_STATUS` | 界面与终端 | 用户 | TUI 标签页状态显示开关。 | `modules/apps/native_tui_host/Program.cs` |
 | `JCC_UNIFIED_CLARIFICATION` | 运行时与会话 | 用户 | 统一澄清模块总开关（默认启用；开启后 /ask 与 /goal 共用同一份澄清契约，关闭回退两侧旧提示词，TASK368）。 | `modules/composition/composition_tests/ai/ClarificationPromptBuilderTests.cs` |
@@ -260,6 +264,8 @@
 | `JCC_UTC_FRESHNESS_CALENDAR_DAYS` | 工具与外围 | 用户 | 记忆时效天数按 UTC 日历日差子开关（默认启用；挂在 JCC_UTC_DATE_LEDGER 下，关闭回退按经过 24 小时向下取整，ADR 0268）。 | `modules/storage/vault_memdir_tests/services/MemoryFreshnessCalendarDaysTests.cs` |
 | `JCC_VENDOR` | 模型与供应商 | 用户 | LLM 供应商名称。 | `modules/apps/cli/core/output/SdkModelSwitchApplier.cs`, `modules/apps/cli/core/services/CliArg.cs`, `modules/apps/cli/core/services/CliSession.cs` 等 9 处 |
 | `JCC_VERBOSITY` | 模型与供应商 | 用户 | 回复详略程度（low/medium/high），可由 --verbosity 注入。 | `modules/abstractions/abstractions_primitives_configuration/src/llm/CliModelParamEnv.cs`, `modules/apps/cli/core/services/CliArg.cs` |
+| `JCC_VIM_EXTRA_BINDINGS` | 工具与外围 | 用户 | Vim 输入模式扩展键总开关（默认关闭；开启后 NORMAL 模式支持 X 删除前字符、S 替换整行进入插入，对齐 Codex 0.177）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
+| `JCC_VIM_REDO_KEY` | 工具与外围 | 用户 | Vim 扩展键-重做子开关（默认启用；挂在 JCC_VIM_EXTRA_BINDINGS 下，开启时 NORMAL 模式 Ctrl+R 触发重做）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
 | `JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK` | 工具与外围 | 用户 | 网页搜索允许回退到公共检索实现。 | `modules/cognition/hands_web/web/search_providers/providers/subagent/SubAgentSearchProvider.cs` |
 | `JCC_WORKFLOW_RESUME` | 工具与外围 | 用户 | 工作流断点恢复总开关（默认关闭；开启后 /workflows resume 按快照跳过已完成步骤、从失败或被中止的步骤继续，对齐 Claude Code 2.1.345）。 | `modules/composition/composition_tests/commands/WorkflowsCommandTest.cs` |
 | `JCC_WORKFLOW_RESUME_REPORT` | 工具与外围 | 用户 | 工作流断点恢复-报告子开关（默认启用；挂在 JCC_WORKFLOW_RESUME 下，开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑）。 | `modules/composition/composition_tests/commands/WorkflowsCommandTest.cs` |

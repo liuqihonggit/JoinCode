@@ -107,10 +107,17 @@ internal sealed class InputController(ReplShell host) {
             }
 
             // M2 序列前缀清除 — 非 ctrl 键（打字/箭头/Esc 等）插断序列前缀（B4 数据源化后清首键记录）：
-            // 防陈旧前缀被后续第二键误触序列（HandleCtrlKey 入口只清 ctrl 键路径）
-            if (!key.Ctrl && host._hostState.SequenceFirstKey is not null)
+            // 防陈旧前缀被后续第二键误触序列（HandleCtrlKey 入口只清 ctrl 键路径）；
+            // TASK407 — 先尝试匹配「ctrl+首键 + 普通字符」序列（Ctrl+X o 专注模式），命中消费则不入编辑链。
+            if (!key.Ctrl && host._hostState.SequenceFirstKey is { } sequenceFirst)
             {
                 host._hostState.SequenceFirstKey = null;
+                if (key.Kind == KeyKind.Char && !key.Meta
+                    && host._keybindings.MatchSequence(KeybindingContext.Chat, [sequenceFirst, key]) is { } sequenceAction
+                    && DispatchCtrlAction(sequenceAction))
+                {
+                    return true;
+                }
             }
 
             // TASK109 P19 — inline 浏览态遇任意按键即退出（用户在浏览历史时开始操作输入 → 回到实时视图）；
@@ -394,9 +401,9 @@ internal sealed class InputController(ReplShell host) {
                 continue;
             }
 
+            host._inputState.Input.MarkUndoCheckpoint();
             var (_, placeholder) = host._inputState.Attachments.Add(attachment);
-            host._inputState.Input.Insert(pendingSpaceAfterPill ? " " + placeholder : placeholder);
-            pendingSpaceAfterPill = true;
+            host._inputState.Input.Insert(pendingSpaceAfterPill ? " " + placeholder : placeholder);            pendingSpaceAfterPill = true;
         }
 
         if (textLines.Count > 0)
@@ -517,6 +524,22 @@ internal sealed class InputController(ReplShell host) {
                 return true;
             case KeybindingAction.ChatStash: // chat:stash（默认 ctrl+s）
                 host.StashInput();
+                return true;
+            case KeybindingAction.ChatRedo: // chat:redo（默认 ctrl+shift+z — TASK407 开关族门控）
+                if (!host._hostState.ComposerUndoRedo)
+                {
+                    return false;
+                }
+
+                host._inputState.Input.Redo();
+                return true;
+            case KeybindingAction.ChatFocusMode: // chat:focusMode（默认 ctrl+x o — TASK407 开关族门控）
+                if (!host._hostState.TuiFocusMode)
+                {
+                    return false;
+                }
+
+                host.ToggleFocusMode();
                 return true;
             case KeybindingAction.ChatImagePaste: // chat:imagePaste（win 默认 alt+v / 其余 ctrl+v —
                 // 基准 defaultBindings.ts:15 IMAGE_PASTE_KEY 平台分支；Meta 路径 HandleMetaKey

@@ -32,4 +32,16 @@ internal sealed class ReplHostState {
     public bool SlashArgumentCompletion { get; set; }
     /// <summary>斜杠命令参数补全-回车按原文执行子开关（TASK407）。</summary>
     public bool SlashArgumentEnterTyped { get; set; }
+    /// <summary>撤销重做总开关（TASK407）。</summary>
+    public bool ComposerUndoRedo { get; set; }
+    /// <summary>Vim 扩展键总开关（TASK407）。</summary>
+    public bool VimExtraBindings { get; set; }
+    /// <summary>Vim 扩展键-重做子开关（TASK407，已按父开关门控）。</summary>
+    public bool VimRedoKey { get; set; }
+    /// <summary>专注模式总开关（TASK407）。</summary>
+    public bool TuiFocusMode { get; set; }
+    /// <summary>专注模式-隐藏辅助面板子开关（TASK407，已按父开关门控）。</summary>
+    public bool TuiFocusHidePanels { get; set; }
+    /// <summary>专注模式当前是否开启。</summary>
+    public bool FocusMode { get; set; }
 }

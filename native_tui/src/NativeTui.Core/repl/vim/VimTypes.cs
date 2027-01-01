@@ -203,6 +203,9 @@ public enum VimRecordedChangeKind
     /// <summary>删除光标处字符（x）。</summary>
     DeleteChar,
 
+    /// <summary>删除光标前字符（X — Codex 0.177 新增键位）。</summary>
+    DeleteBefore,
+
     /// <summary>翻转大小写（~）。</summary>
     ToggleCase,
 
@@ -284,6 +287,9 @@ public enum VimEffectKind
 
     /// <summary>撤销请求：u 键委托宿主 undo（对齐基准 onUndo 委托 props，transitions.ts:165-167）。</summary>
     UndoRequested,
+
+    /// <summary>重做请求：NORMAL 模式 Ctrl+R（Codex 0.177 扩展键位 — 委托宿主 redo）。</summary>
+    RedoRequested,
 }
 
 /// <summary>
@@ -311,6 +317,9 @@ public sealed record VimEffect(VimEffectKind Kind, KeyPress? Key = null, string?
 
     /// <summary>UndoRequested 效果工厂。</summary>
     public static VimEffect Undo() => new(VimEffectKind.UndoRequested);
+
+    /// <summary>RedoRequested 效果工厂。</summary>
+    public static VimEffect Redo() => new(VimEffectKind.RedoRequested);
 }
 
 /// <summary>

@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **167** / 阈值 **6** / 参数 **1224** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **173** / 阈值 **6** / 参数 **1224** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -196,6 +196,12 @@
 | `MonthlySpendAlerts` | true | `JCC_MONTHLY_SPEND_ALERTS` | 月度花费警告子开关（默认启用；挂在 MonthlySpend 下，开启时当月花费达到月限额 70% / 85% 时在 /status 输出告警行） |
 | `SlashArgCompletion` | false | `JCC_SLASH_ARG_COMPLETION` | 斜杠命令参数补全总开关（默认关闭；开启后 TUI 斜杠命令支持别名解析、二级/多 token 参数与动态值域补全 — /color /model /mcp /plugin /config /advisor，对齐 Claude Code 2.1.335 / Codex 0.172） |
 | `SlashArgEnterTyped` | true | `JCC_SLASH_ARG_ENTER_TYPED` | 斜杠命令参数补全-回车按原文执行子开关（默认启用；挂在 SlashArgCompletion 下，开启时参数建议激活下 Enter 提交输入原文，仅方向键选中某行后 Enter 才接受该行；关闭时恢复 Enter 接受选中建议并执行） |
+| `ComposerUndoRedo` | false | `JCC_COMPOSER_UNDO_REDO` | 提示词输入区撤销重做总开关（默认关闭；开启后非 Vim 输入区 Ctrl+Shift+Z 重做，撤销/重做可恢复大段粘贴登记与图片附件，对齐 Codex 0.171） |
+| `ComposerUndoAttachments` | true | `JCC_COMPOSER_UNDO_ATTACHMENTS` | 输入区撤销重做-附件恢复子开关（默认启用；挂在 ComposerUndoRedo 下，开启时撤销/重做同步恢复图片附件列表与编号，关闭时只回退文本与粘贴登记） |
+| `VimExtraBindings` | false | `JCC_VIM_EXTRA_BINDINGS` | Vim 输入模式扩展键总开关（默认关闭；开启后 NORMAL 模式支持 X 删除前字符、S 替换整行进入插入，对齐 Codex 0.177 的 P/X/S 键位） |
+| `VimRedoKey` | true | `JCC_VIM_REDO_KEY` | Vim 扩展键-重做子开关（默认启用；挂在 VimExtraBindings 下，开启时 NORMAL 模式 Ctrl+R 触发重做，与 u 撤销对称） |
+| `TuiFocus` | false | `JCC_TUI_FOCUS` | TUI 专注模式总开关（默认关闭；开启后 Ctrl+X o 隐藏后台任务/帮助/排队/建议/消息操作条等辅助面板聚焦对话并保留输入草稿，对齐 Codex 0.179） |
+| `TuiFocusHidePanels` | true | `JCC_TUI_FOCUS_HIDE_PANELS` | TUI 专注模式-隐藏辅助面板子开关（默认启用；挂在 TuiFocus 下，开启时隐藏辅助面板，关闭时只切换专注状态不改变布局） |
 
 ## 安全阈值（thresholds）
 

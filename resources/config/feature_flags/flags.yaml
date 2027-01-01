@@ -1268,3 +1268,48 @@ flags:
     group: behavior
     parent: SlashArgCompletion
     description: "斜杠命令参数补全-回车按原文执行子开关（默认启用；挂在 SlashArgCompletion 下，开启时参数建议激活下 Enter 提交输入原文，仅方向键选中某行后 Enter 才接受该行；关闭时恢复 Enter 接受选中建议并执行）"
+  - key: ComposerUndoRedo
+    env: JCC_COMPOSER_UNDO_REDO
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "提示词输入区撤销重做总开关（默认关闭；开启后非 Vim 输入区 Ctrl+Shift+Z 重做，撤销/重做可恢复大段粘贴登记与图片附件，对齐 Codex 0.171）"
+  - key: ComposerUndoAttachments
+    env: JCC_COMPOSER_UNDO_ATTACHMENTS
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: ComposerUndoRedo
+    description: "输入区撤销重做-附件恢复子开关（默认启用；挂在 ComposerUndoRedo 下，开启时撤销/重做同步恢复图片附件列表与编号，关闭时只回退文本与粘贴登记）"
+  - key: VimExtraBindings
+    env: JCC_VIM_EXTRA_BINDINGS
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "Vim 输入模式扩展键总开关（默认关闭；开启后 NORMAL 模式支持 X 删除前字符、S 替换整行进入插入，对齐 Codex 0.177 的 P/X/S 键位）"
+  - key: VimRedoKey
+    env: JCC_VIM_REDO_KEY
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: VimExtraBindings
+    description: "Vim 扩展键-重做子开关（默认启用；挂在 VimExtraBindings 下，开启时 NORMAL 模式 Ctrl+R 触发重做，与 u 撤销对称）"
+  - key: TuiFocus
+    env: JCC_TUI_FOCUS
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "TUI 专注模式总开关（默认关闭；开启后 Ctrl+X o 隐藏后台任务/帮助/排队/建议/消息操作条等辅助面板聚焦对话并保留输入草稿，对齐 Codex 0.179）"
+  - key: TuiFocusHidePanels
+    env: JCC_TUI_FOCUS_HIDE_PANELS
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: TuiFocus
+    description: "TUI 专注模式-隐藏辅助面板子开关（默认启用；挂在 TuiFocus 下，开启时隐藏辅助面板，关闭时只切换专注状态不改变布局）"

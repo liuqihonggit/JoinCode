@@ -287,6 +287,33 @@ internal static class VimOperators
     }
 
     /// <summary>
+    /// 删除光标前字符（X 命令 — TASK407 Codex 0.177）— 向左吞 count 个 grapheme，
+    /// charwise 写寄存器；删除后光标落在原起始边界（文本末尾时钳制到末 grapheme 起点）。
+    /// </summary>
+    public static void ExecuteDeleteBefore(VimEditSession session, int count)
+    {
+        var end = session.Offset;
+        if (end <= 0)
+        {
+            return;
+        }
+
+        var start = end;
+        for (var i = 0; i < count && start > 0; i++)
+        {
+            start = VimMotions.PrevGraphemeStart(session.Text, start);
+        }
+
+        var deleted = session.Text[start..end];
+        var newText = session.Text[..start] + session.Text[end..];
+        session.SetRegister(deleted, linewise: false);
+        session.SetText(newText);
+        var maxOff = Math.Max(0, newText.Length - VimMotions.LastGraphemeLength(newText));
+        session.SetOffset(Math.Min(start, maxOff));
+        session.RecordChange(new VimRecordedChange { Kind = VimRecordedChangeKind.DeleteBefore, Count = count });
+    }
+
+    /// <summary>
     /// 替换字符（r{char} 命令）— 基准 operators.ts:199-217 executeReplace：
     /// 逐 grapheme 替换 count 次（替换字符可为多 char grapheme）；光标停在最后一个替换字符上。
     /// </summary>

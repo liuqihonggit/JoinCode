@@ -66,6 +66,12 @@ default_bindings:
     action: ChatUndo
     keys: ctrl+shift+-
   - context: Chat
+    action: ChatRedo
+    keys: ctrl+shift+z
+  - context: Chat
+    action: ChatFocusMode
+    keys: ctrl+x o
+  - context: Chat
     action: ChatExternalEditor
     keys: ctrl+x ctrl+e
   - context: Chat

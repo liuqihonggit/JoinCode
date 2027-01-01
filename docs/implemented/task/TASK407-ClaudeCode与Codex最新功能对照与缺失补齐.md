@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 22 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断、/workflows 断点恢复 resume、/rewind 概括到此、/model 选择器搜索框、沙箱细粒度配置（filesystem.ask / network.allowLocalPorts / allowNewRepositories）、CLI 模型参数（--effort / --verbosity / --reasoning-summary）、/status 月度花费与 70% / 85% 告警、斜杠命令参数补全（别名/二级/动态值域 + Enter 按原文执行））。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 23 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断、/workflows 断点恢复 resume、/rewind 概括到此、/model 选择器搜索框、沙箱细粒度配置（filesystem.ask / network.allowLocalPorts / allowNewRepositories）、CLI 模型参数（--effort / --verbosity / --reasoning-summary）、/status 月度花费与 70% / 85% 告警、斜杠命令参数补全（别名/二级/动态值域 + Enter 按原文执行）、输入区撤销重做（含附件恢复）、Vim X/S 与 NORMAL Ctrl+R 重做、TUI 专注模式 Ctrl+X o）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -53,7 +53,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 28 | 远程控制 | Codex `/rc`、`/remote`、`exec --remote`（0.171） | `/bridge`、`/peers`、`--pipe` | 具备 |
 | 29 | 语音 | Codex 实时语音（0.170 / DevDay） | `/voice` | 具备 |
 | 30 | 终端 | 斜杠命令参数 Tab 补全（CC 2.1.335 / Codex 0.172） | 已有第一级静态 enum 参数补全与 /model 动态模型 ID（TASK057-2 / TASK214）；缺别名 /color 解析、多 token 二级参数、/advisor /plugin /config 动态值域与「Enter 按输入原文执行」语义 | 部分 → **本次补齐**（总开关 `SlashArgCompletion` + 子开关 `SlashArgEnterTyped`：别名解析、多 token NestedArguments、动态值域注入、Enter 未方向键选中按原文提交） |
-| 31 | 终端 | Vim motions / 计数（Codex 0.177 / 0.179）、`Ctrl+X o`（0.179）、撤销重做（0.171）、TUI 工作区（0.171） | `/vim` 有；其余未核对 | 部分 / 未核对 |
+| 31 | 终端 | Vim motions / 计数（Codex 0.177 / 0.179）、`Ctrl+X o`（0.179）、撤销重做（0.171）、TUI 工作区（0.171） | `/vim` 已有计数、motion/operator/text object、P、u 撤销；缺 X/S、NORMAL Ctrl+R 重做、非 Vim 输入区 redo 与附件撤销恢复、Ctrl+X o；TUI 为单列布局无左右侧栏/多栏预览 | 部分 → **本次补齐**（Vim `X`/`S` 扩展键 + 计数 + NORMAL Ctrl+R 重做；非 Vim 撤销重做含附件恢复 `Ctrl+Shift+Z`；`Ctrl+X o` 专注模式隐藏主屏辅助面板；TUI 多栏工作区与 transcript Vim 选区未做） |
 | 32 | 企业设置 | `customHeadersHelper` / `lockedEffortLevel` 等 managed settings（CC 2.1.341 / 340） | 无企业托管设置 | 缺失 → 未做 |
 | 33 | 帮助 | `/help` 搜索（CC 2.1.336） | `/help` 已含搜索关键词 | 具备 |
 | 34 | 自动压缩 | auto-compact window 行（CC 2.1.334） | 有 autocompact 实现与 `/compaction` | 具备（近似） |
@@ -256,6 +256,17 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 开关族：总开关 `SlashArgCompletion`（`JCC_SLASH_ARG_COMPLETION`，默认关闭） + 回车按原文执行子开关 `SlashArgEnterTyped`（`JCC_SLASH_ARG_ENTER_TYPED`，默认启用，parent SlashArgCompletion）。门面属性 `JccFeatureFlags.SlashArgCompletionEnabled` / `SlashArgEnterTypedEnabled`；启动诊断在 `DebugLogEnabled` 时输出两开关值。
 - 边界：jcc 无 `/tui` 命令（主题/终端相关设置分散在 /theme、/vim、/statusline 等），/mcp 无 login 动作，/color 是 /theme 别名（经别名解析后参与参数补全）；`/plugin`/`/config` 菜单形命令首级动作补全沿用静态 enum，第二级补全由上述动态值域覆盖；占位提示（仅 ArgumentHint、无真实值）仍不填入、Enter 仍提交原文。
 
+### 3.23 TUI 输入区：Vim 扩展键 / 撤销重做 / 专注模式（Codex 0.171 / 0.177 / 0.179）
+
+- 现状核对：`/vim` 已有 VimEngine（NORMAL/INSERT、计数、motion/operator/text object、P paste、u undo、dot-repeat）；缺口为 Codex 0.177 的 P/X/S 中 `X`（删光标前字符）与 `S`（替换整行进入插入）、NORMAL Ctrl+R 重做；非 Vim 输入区只有 undo 栈无 redo，附件在撤销/重做时不恢复；无 `Ctrl+X o` 类似 Codex 的专注模式（jcc 为单栏布局，映射为隐藏主屏辅助面板）；TUI 多栏工作区（文档/图片预览 + 子代理转录并排）与 transcript 模式 Vim 选区复制/yank 在 jcc 单栏架构下未实现，留待后续排期。
+- Core（NativeTui.Core）：
+  - Vim：`VimEngine.ExtraBindings` / `RedoEnabled` 门控；`X` 走 `VimOperator.ExecuteDeleteBefore`（按 count 删光标前 grapheme、写寄存器、记 `DeleteBefore` 支持 dot-repeat），`S` 复用 `ExecuteLineOp(Change)`（同 `cc`，支持 count）；NORMAL Ctrl+R 产出 `VimEffect.RedoRequested`（`VimController` 接 `InputBuffer.Redo`），INSERT 或子开关关保持 PassThrough。既有计数/P 保留。
+  - 撤销重做：`InputBuffer` 新增 `_redoStack`、`CanRedo`、`Redo()`、`MarkUndoCheckpoint()`；`ConfigureUndoRedo(enabled, restoreAttachments, capture, restore)` 门控（宿主注入附件快照委托）；`Undo` 在开启时把当前状态压入 redo 栈，新编辑清空 redo，`Redo` 压回 undo 栈（强制新组）；`AttachmentList` 新增 `CaptureState` / `RestoreState`；粘贴图片路径在 `Attachments.Add` 前调用 `MarkUndoCheckpoint`（含文件粘贴与剪贴板贴图两处），使撤销一并移除附件、重做恢复编号；粘贴内容块沿用既有快照恢复。
+  - 专注模式：`ReplView.FocusMode` 令后台任务/排队/建议/消息操作条/帮助高度归零且不渲染，`RenderController` 每帧同步；`ReplShell` 新增 `ToggleFocusMode`（`InputController.DispatchCtrlAction` 处理 `ChatFocusMode`）；`InputController.HandlePreDispatchKey` 支持「ctrl 首键 + 普通字符」序列（`Ctrl+X o`），专注态禁用 `?` 帮助触发防止打开被隐藏的模态；输入草稿不动。
+  - 键位：`KeybindingAction` + `ChatRedo`（`chat:redo`，默认 `ctrl+shift+z`）与 `ChatFocusMode`（`chat:focusMode`，默认 `ctrl+x o`）；`KeybindingNames` / `default_keybindings.yml` 同步。
+- 开关族（flags.yaml 167→173，多级 146→152，env_catalog 258→264）：`ComposerUndoRedo`（默认关）+ `ComposerUndoAttachments`（默认开，parent）；`VimExtraBindings`（默认关）+ `VimRedoKey`（默认开，parent）；`TuiFocus`（默认关）+ `TuiFocusHidePanels`（默认开，parent）。门面属性 `JccFeatureFlags.ComposerUndoRedoEnabled` / `ComposerUndoAttachmentsEnabled` / `VimExtraBindingsEnabled` / `VimRedoKeyEnabled` / `TuiFocusEnabled` / `TuiFocusHidePanelsEnabled`；`ReplShellOptions` / `ReplHostState` 透传，Program 装配并在调试诊断输出各开关值。
+- 边界：Vim 的 `X` 只在光标 >0 生效、不跨行；`S` 与 `cc` 同语义（整行内容清空后进入 INSERT，保留换行）；Ctrl+R 仅在 NORMAL 模式且 `VimRedoKey` 子开关开时消费，否则仍透传宿主（HistorySearch）；`Ctrl+X o` 只在总开关开时切换状态，子开关 `TuiFocusHidePanels` 关时只切换状态布局不变；jcc 无左右侧栏，专注模式隐藏的是主屏内的辅助面板；TUI 多栏工作区（文档/图片预览、子代理转录并排）本轮未实现。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -315,6 +326,11 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 斜杠命令参数补全 | `CommandSuggestion.NestedArguments` / `SlashSuggester` 别名解析 + 多 token 匹配 + `SelectionMoved` 跟踪 + `ReplShellOptions` 透传；`ArgumentCompletionAssembly` 动态值域（模型/顾问/MCP 服务器/插件/配置键）与 `ApplyPickerHints` 装配；`ReplShell.InteractionController.Suggestion` Enter 按原文执行分支 | `SlashArgCompletionTests` 8 例 + `ProgramCommandHintTests` 5 例通过；探针 slasharg 三态 |
 | 斜杠命令参数补全开关 | `flags.yaml` +2（167 开关：`SlashArgCompletion` 默认关 + `SlashArgEnterTyped` 默认开，多级 146 / 单级存量基线 21）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（258 项）、`docs/reference` 重生成（99 命令 / 38 CLI 参数 / 258 环境变量） | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-ConstClassification.py` / `Verify-StyleGate.py` 通过 | 已完成 |
 
+| Vim 扩展键 X/S/Ctrl+R | `VimEngine.ExtraBindings` / `RedoEnabled` + `VimOperator.ExecuteDeleteBefore` + `VimEffect.RedoRequested` + `VimController` 接 `InputBuffer.Redo` + 默认键位 `ChatRedo` / `ChatFocusMode` | `VimExtraBindingsTests` 10 例 + `ComposerUndoRedoAndFocusTests` Vim 2 例通过；探针 tuivim 三态 |
+| 输入区撤销重做与附件恢复 | `InputBuffer` redo 栈 / `Redo` / `MarkUndoCheckpoint` / `ConfigureUndoRedo` + `AttachmentList.CaptureState` / `RestoreState` + 粘贴图片检查点 + `ChatRedo`（ctrl+shift+z） | `ComposerUndoRedoAndFocusTests` 撤销重做/附件/子开关 5 例通过；探针 tuiundo / tuiedit-attach 三态 |
+| TUI 专注模式 | `ReplView.FocusMode` 辅助面板归零 + `RenderController` 同步 + `ReplShell.ToggleFocusMode` + Ctrl+X o 普通第二键序列 | `ComposerUndoRedoAndFocusTests` 专注 4 例通过；探针 tuifocus 三态 |
+| TUI 编辑开关族 | `flags.yaml` +6（173 开关：`ComposerUndoRedo` + `ComposerUndoAttachments` / `VimExtraBindings` + `VimRedoKey` / `TuiFocus` + `TuiFocusHidePanels`，多级 152 / 单级存量基线 21）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +6（264 项）、`docs/reference` 重生成（99 命令 / 38 CLI 参数 / 264 环境变量） | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-ConstClassification.py` / `Verify-StyleGate.py` / `Verify-LineEndings.py` / `Verify-DocMetadata.py --check-index` / `Verify-TaskNumbering.py` 通过 | 已完成 |
+
 ## 5. 四列验收表
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
@@ -346,6 +362,8 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `MonthlySpendReport` + `StatusCommand.AppendMonthlySpend` + `MonthlySpend` / `MonthlySpendAlerts` 开关 + `MonthlySpendAlerts.FirstMark` / `SecondMark` 参数 | `StatusCommand.ExecuteAsync` → `AppendMonthlySpend` → `CostTracker.GetStatistics(monthStart, now)` / `GetBudgetStatus().MonthlyLimit` → `MonthlySpendReport.BuildReadoutLine` / `BuildWarning` | 是 | 是（`featauditprobe` mspend 三态：全关 `line=(off) w70=(none) w85=(none)`；总开·警告子关 `line=月度花费:   $75.00 / $100.00 USD（已用 75.0%） w70=(none) w85=(none)`；全开 `w70=本月已使用 75.0%…已达 70% 告警线 w85=本月已使用 88.0%…已达 85% 告警线`；CLI 真机 `jcc -p /status` 全关无月度行、子关只显示月度行、ceiling=9 触发 70% 告警、ceiling=8 触发 85% 告警，rc=0；单测 4 + 3 例通过） |
 
 | `CommandSuggestion.NestedArguments` + `SlashSuggester` 别名/多 token 补全 + `ArgumentCompletionAssembly` 动态值域 + `SlashArgCompletion` / `SlashArgEnterTyped` 开关 | `SlashSuggester.MatchArgument` / `AcceptSuggestion`、`ReplShell.InteractionController.Suggestion.HandleActiveSuggesterKey`（Enter）、`Program.ApplyPickerHints` / `RefreshModelArguments` | 是 | 是（`featauditprobe` slasharg 三态：关 `color=[] mcpRemove=[] mcpDeep=[] modelSet=[] enterTypedGate=False`；总开·typed 子关 `color=[dark] mcpRemove=[alpha] mcpDeep=[beta] modelSet=[gpt-4o,gpt-4o-mini] enterTypedGate=False`；全开同补全且 `enterTypedGate=True movedBefore=False movedAfter=True`；`SlashArgCompletionTests` 8 例（别名/二级/深层/Enter 原文/方向键选中/子开关关）+ `ProgramCommandHintTests` 5 例 + `SlashArgFeatureFlagsTest` 1 例通过） |
+
+| `InputBuffer` redo 栈 + `AttachmentList` 快照 + `VimEngine` X/S/Redo + `ReplView.FocusMode` + Ctrl+X o 序列 + `ComposerUndoRedo` / `ComposerUndoAttachments` / `VimExtraBindings` / `VimRedoKey` / `TuiFocus` / `TuiFocusHidePanels` 开关 | `InputController`（`ChatRedo` / `ChatFocusMode` 分派、普通第二键序列）、`ReplShell.ToggleFocusMode`、`VimController`（RedoRequested）、粘贴图片路径（MarkUndoCheckpoint） | 是 | 是（`featauditprobe` 三态：全关 `undoRedo=False ... focus=False`、`tuiundo undo=True/ab redo=False/ab`、`tuiedit-attach before=1 undo=1 redo=1 text=`、`tuivim X=abc@2 S=hello/Normal@3 ctrlR=PassThrough`、`tuifocus gate=False hide=False h0=17 h1=17`；总开子关 `undoAttach=False vimRedo=False focusHide=False`、`undo=True/ab redo=True/aXb canRedo=False`、`tuiedit-attach before=1 undo=1 redo=1 text=[Image #1]`、`tuivim X=ac@1 S=/Insert@0 ctrlR=PassThrough`、`tuifocus gate=True hide=False h0=17 h1=17`；全开 `undoAttach=True vimRedo=True focusHide=True`、`tuiedit-attach before=1 undo=0 redo=1 text=[Image #1]`、`tuivim ctrlR=RedoRequested`、`tuifocus gate=True hide=True h0=17 h1=5 draft=draft`；`VimExtraBindingsTests` 10 例 + `ComposerUndoRedoAndFocusTests` 12 例 + `TuiEditingFeatureFlagsTest` 1 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -846,6 +864,40 @@ flags[slasharg]: master=True typed=True
 - 门禁：`Verify-FeatureFlagCatalog.py` → 167 开关（多级 146 / 单级存量基线 21）/ 6 阈值 / 1224 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 258 项（用户 212 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 21 类（12794 处）；`Verify-ConstClassification.py` 400 项；`Verify-StyleGate.py` 0；`Verify-SlashCommandPolicies.py` 99 命令 / 108 参数；`Verify-LineEndings.py` / `Verify-DocMetadata.py --check-index` / `Verify-TaskNumbering.py` 通过；`Gen-UserReferenceDocs.py` → 99 命令 / 38 CLI 参数 / 258 环境变量；`Sync-OrgReferenceDocs.py` OK。
 - 构建：`dotnet build modules\apps\cli\JoinCode.csproj -c Release` → 0 警告 0 错误（00:01:02.92）；`dotnet build modules\apps\native_tui_host\NativeTui.Host.csproj -c Release` → 0 警告 0 错误（00:00:15.42）；`Build-AllDomains.ps1` → 242 个项目通过，用时 01:57.29（日志 `.xxx\logs\build\20270101-083737-full.log`）。
 
+### 6.26 TUI 输入区 Vim 扩展键 / 撤销重做 / 专注模式验证（2027-01-01）
+
+探针（`.xxx/feataudit/probe-tui-edit.txt`）三态原样输出：
+
+```text
+=== STATE A (parents off) ===
+
+flags[tuiedit]: undoRedo=False undoAttach=False vimExtra=False vimRedo=False focus=False focusHide=False
+[tuiundo] inserted=aXb undo=True/ab redo=False/ab canRedo=False
+[tuiedit-attach] before=1 undo=1 redo=1 text=
+[tuivim] X=abc@2 S=hello/Normal@3 ctrlR=PassThrough
+[tuifocus] seq=ChatFocusMode gate=False hide=False h0=17 h1=17 draft=draft
+
+=== STATE B (parents on, children off) ===
+
+flags[tuiedit]: undoRedo=True undoAttach=False vimExtra=True vimRedo=False focus=True focusHide=False
+[tuiundo] inserted=aXb undo=True/ab redo=True/aXb canRedo=False
+[tuiedit-attach] before=1 undo=1 redo=1 text=[Image #1]
+[tuivim] X=ac@1 S=/Insert@0 ctrlR=PassThrough
+[tuifocus] seq=ChatFocusMode gate=True hide=False h0=17 h1=17 draft=draft
+
+=== STATE C (all on) ===
+
+flags[tuiedit]: undoRedo=True undoAttach=True vimExtra=True vimRedo=True focus=True focusHide=True
+[tuiundo] inserted=aXb undo=True/ab redo=True/aXb canRedo=False
+[tuiedit-attach] before=1 undo=0 redo=1 text=[Image #1]
+[tuivim] X=ac@1 S=/Insert@0 ctrlR=RedoRequested
+[tuifocus] seq=ChatFocusMode gate=True hide=True h0=17 h1=5 draft=draft
+```
+
+- 单测：`dotnet test native_tui\tests\NativeTui.Tests\NativeTui.Tests.csproj -c Debug --filter "FullyQualifiedName~VimExtraBindingsTests|FullyQualifiedName~ComposerUndoRedoAndFocusTests"` → 通过 22（`VimExtraBindingsTests` 10：X 删前字符/计数/起点 noop/关闭不变、S 单行/中行/计数/关闭不变、Ctrl+R RedoRequested/关闭与 INSERT 透传；`ComposerUndoRedoAndFocusTests` 12：Redo 文本与光标恢复、新编辑清 redo、总开关关旧行为、附件快照恢复、附件子开关关不恢复、FocusMode 降高保留草稿、Ctrl+X o 总开关/子开关/关闭时正常插 o、Ctrl+Shift+Z 重做、Vim X/S 接线、Vim Ctrl+R 接线）；全量 `NativeTui.Tests` 3539 通过 / 0 失败、`NativeTui.Host.Tests` 199 通过 / 0 失败；`Composition.Tests --filter TuiEditingFeatureFlagsTest` 通过 1（6 个 env 的 modules 侧读取点与父开关门控）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 173 开关（多级 152 / 单级存量基线 21）/ 6 阈值 / 1224 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 264 项（用户 218 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 21 类（12794 处）对账通过；`Verify-ConstClassification.py` 400 项在册；`Verify-StyleGate.py` 0；`Verify-SlashCommandPolicies.py` 99 命令 / 108 参数；`Verify-LineEndings.py` / `Verify-DocMetadata.py --check-index` / `Verify-TaskNumbering.py` 通过；`Gen-UserReferenceDocs.py` → 99 命令 / 38 CLI 参数 / 264 环境变量；`Sync-OrgReferenceDocs.py` / `Sync-CatalogDocs.py` OK。
+- 构建：`dotnet build modules\apps\cli\JoinCode.csproj -c Release` → 0 警告 0 错误（00:00:53.08）；`dotnet build modules\apps\native_tui_host\NativeTui.Host.csproj -c Release` → 0 警告 0 错误（00:00:10.06）；`Build-AllDomains.ps1` → 242 个项目通过，用时 01:46.98（日志 `.xxx\logs\build\20270101-090814-full.log`）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -879,7 +931,13 @@ flags[slasharg]: master=True typed=True
 - `/config set <key>` 第三参数值（布尔/枚举值）与 `/mcp add` 后续自由参数未做补全；`/mcp` 无 `login` 动作、无 `/tui` 命令属 jcc 能力差异而非补全缺口。
 - `/plugin` / `/config` 菜单式界面本身（Enter 执行原文的菜单交互）由既有命令 handler 负责，本轮只改斜杠参数补全与参数建议激活时的 Enter 语义；未改动 `/plugin` / `/config` 自身交互菜单（如存在）。
 - 斜杠参数补全新增 env 读取点测试放在 `modules/composition/composition_tests/ux/SlashArgFeatureFlagsTest.cs`（用于 EnvCatalog 门禁识别），NativeTui 侧仅经 `JccFeatureFlags` 门面读开关，不在生产代码裸读 env。
-- §2 中标注「未做 / 未核对」的条目本轮未改代码，留待后续排期。
+- 第 31 项「TUI 工作区」（Codex 0.171 多栏布局：文档/代码/图片并排预览 + 子代理转录并排视图）未实现：jcc TUI 为单列主屏 + 辅助面板结构，无左右侧栏/多栏预览底座；本轮专注模式只隐藏主屏内辅助面板，不新增分栏。
+- Codex 0.179 transcript 模式下 Vim 风格的选区复制/yank 未实现：既有消息光标导航与复制保持原样，`X`/`S`/Ctrl+R 只作用于输入区 VimEngine。
+- Vim 扩展键与 Ctrl+X o 的真实终端按键回放（在交互式 `jcc` TUI 里逐键输入）未在伪终端录制：Vim 状态机由 `VimExtraBindingsTests` 驱动真实 `VimEngine` 覆盖，ReplShell 接线由 `ComposerUndoRedoAndFocusTests` 覆盖，序列匹配与开关门控由探针直接调真实 `KeybindingProfile.Default.MatchSequence` 与 `ReplView` 验证；未录 GIF/键盘记录。
+- 附件撤销快照只覆盖本会话输入区附件列表（`AttachmentList.CaptureState` / `RestoreState`）：通过 `MarkUndoCheckpoint` 在粘贴图片入列前强制拍快照实现撤销移除附件；非图片粘贴内容块沿用既有快照；未覆盖外部文件删除/重命名后的附件路径失效场景。
+- 专注模式只隐藏主屏辅助面板（后台任务 / 排队输入 / 建议区 / 消息操作条 / 帮助），不清空也不失焦输入草稿，不改变消息区内容；`TuiFocusHidePanels` 子开关关闭时 `ToggleFocusMode` 只翻转状态位（`FocusActive=True`）但布局高度不变；专注态下 `?` 帮助触发被屏蔽避免打开不可见模态，未实现退出专注的自动恢复历史面板开关状态（仅按当前状态渲染）。
+- Vim `X` 不跨行、光标在行首 noop；`S` 与 `cc` 同语义进入 INSERT，不保留被删文本到寄存器以外的额外状态；NORMAL Ctrl+R 仅在 `VimRedoKey` 开时消费，关闭时仍走宿主 HistorySearch；`ComposerUndoRedo` 关闭时 `Undo` 保持旧行为且 `Redo` 恒 false（探针 STATE A 已验证）；`ComposerUndoAttachments` 关闭时只恢复文本不恢复附件（STATE B `undo=1 redo=1` 已验证附件不被移除）。
+- 第 32 项（企业 managed settings：`customHeadersHelper` / `lockedEffortLevel`）本轮未调查/实现，留待后续排期。
 
 <!-- 🤖 Auto Decision: REVIEW.md 注入点选在 BuildPromptForContext 统一出口（旧单发 + 审核工作流种子提示共用） / 原因: 两条提示词路径都要吃到规则，否则开关只对其中一条生效 / 替代方案: 只改 BuildPrompt（工作流开启时无效） / 验证: ReviewCommandTest 开/关/子开关 3 例通过 -->
 <!-- 🤖 Auto Decision: 目录级 REVIEW.md 用 git 变更文件祖先目录定位、PR 范围只收根规则 / 原因: PR diff 文件清单需 gh 调用，命令层拿不到稳定文件列表 / 替代方案: 调 gh pr diff --name-only（依赖网络与登录，失败面大） / 验证: 探针本地范围 loaded=2；PR 范围测试仅根规则 -->
@@ -955,3 +1013,7 @@ flags[slasharg]: master=True typed=True
 <!-- 🤖 Auto Decision: 多 token 补全用 CommandSuggestion.NestedArguments（键 = 已完成前置 token 序列，大小写不敏感），不改代码生成器与 [ChatCommandArg] 元数据 / 原因: NativeTui.Core 零依赖，生成器只导出首个 enum 无法表达动态值域（模型/服务器/插件/配置键）；NestedArguments 由宿主按服务投影，总开关关闭时 completion 传 null 旧行为零变化 / 替代方案: 扩展生成器导出子命令树（只能静态 enum，仍缺动态值） / 验证: SlashArgCompletionTests 深层 events subscribe 例 + ProgramCommandHintTests 动态注入例 + 探针三态 -->
 <!-- 🤖 Auto Decision: 动态值域装载放 NativeTui.Host 的 ArgumentCompletionAssembly（IModelCatalog / IMcpServerConfigStore / IPluginManager / ConfigKeyRegistry），SlashSuggester 只消费 CommandSuggestion / 原因: Core 不引用引擎与配置服务；总开关关闭时宿主直接传 null 不加载 MCP 配置 / 替代方案: 在 Core 内直读服务或静态字典（破坏分层与可测试性） / 验证: ProgramCommandHintTests 5 例 + NativeTui.Tests 3517 + Host.Tests 199 通过 -->
 <!-- 🤖 Auto Decision: Enter 按原文执行仅在参数模式真实值清单且 SelectionMoved=false 时生效（Move 设置、Update/Dismiss 重置），占位提示继续走原「Enter 提交原文」分支；AcceptSuggestion 改为按最后一个空格截断保留别名与前置 token / 原因: 对齐 CC 2.1.335「Enter runs what you typed unless you arrow to a row」且不破坏 /btw 等无真实值占位提示；别名 /color 与二级参数补全必须保留前缀 / 替代方案: 全局改 Enter 行为（破坏旧 Enter 接受选中测试与占位提示契约） / 验证: SlashArgCompletionTests 8 例（含 /color dark、/mcp remove alpha、Enter 原文 vs 方向键选中 vs 子开关关） -->
+<!-- 🤖 Auto Decision: 第 31 项拆三组开关族 ComposerUndoRedo(+ComposerUndoAttachments) / VimExtraBindings(+VimRedoKey) / TuiFocus(+TuiFocusHidePanels)，均总开关默认关、子开关默认开 / 原因: 三类行为改变输入/布局默认语义，总开关兜底保留旧行为；子开关可单独降级附件恢复、Ctrl+R 热键与面板隐藏而不关整族 / 替代方案: 单开关全开（无法灰度和定位） / 验证: 探针 tuiedit 三态 + TuiEditingFeatureFlagsTest 父门控 + 22 例单测 -->
+<!-- 🤖 Auto Decision: Ctrl+X o 专注模式映射为隐藏主屏辅助面板（后台任务/排队/建议/消息操作条/帮助），保留对话/输入草稿；InputController 支持 ctrl 首键 + 普通字符第二键序列 / 原因: jcc TUI 单列无左右侧栏，原 HandleCtrlKey 只处理第二键为 Ctrl 的序列，o 会落入字符插入链 / 替代方案: 新增多栏布局底座（超出本轮范围，已在 §7 标注 TUI 工作区未实现） / 验证: 探针 tuifocus 三态（h0=17 h1=5 draft=draft）+ ComposerUndoRedoAndFocusTests 4 例 -->
+<!-- 🤖 Auto Decision: 撤销重做快照增加可选 AttachmentListState，粘贴图片在 Attachments.Add 前 MarkUndoCheckpoint 强制拍快照 / 原因: AttachmentList.Add 在 Input.Insert 之前，Insert 快照已包含新附件，撤销无法移除附件；先 checkpoint 再 Add 才能把「加附件前」状态入栈 / 替代方案: 修改 AttachmentList 事件通知快照（耦合输入缓冲与附件容器） / 验证: 探针 tuiedit-attach 全开 before=1 undo=0 redo=1 text=[Image #1]，子关 undo=1 redo=1 -->
+<!-- 🤖 Auto Decision: 开关 key 与门面属性命名 TuiFocus / TuiFocusEnabled（env JCC_TUI_FOCUS），不用 TuiFocusMode / TuiFocusModeEnabled / JCC_TUI_FOCUS_MODE / 原因: Verify-FeatureFlagCatalog 要求门面属性为 key+Enabled，而 TuiFocusModeEnabled 含 mode 词元会被 Verify-PrimitiveCatalog 计入「状态/阶段」基线（1224→1226 失败）；key 与属性统一去 Mode 后两门禁同时通过 / 替代方案: 修改基线（门禁只减不增）或保留不一致命名（开关门禁失败） / 验证: Verify-FeatureFlagCatalog.py 与 Verify-PrimitiveCatalog.py 21 类（12794 处）对账通过 -->

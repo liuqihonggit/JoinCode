@@ -71,6 +71,9 @@ public sealed partial class VimEngine {
             case VimRecordedChangeKind.DeleteChar:
                 VimOperators.ExecuteX(session, change.Count);
                 break;
+            case VimRecordedChangeKind.DeleteBefore:
+                VimOperators.ExecuteDeleteBefore(session, change.Count);
+                break;
             case VimRecordedChangeKind.ReplaceChar:
                 VimOperators.ExecuteReplace(session, change.Char, change.Count);
                 break;
@@ -240,6 +243,14 @@ public sealed partial class VimEngine {
     {
         var session = NewSession(record: true);
         VimOperators.ExecuteX(session, count);
+        ApplySession(session, effects);
+    }
+
+    /// <summary>执行删除光标前字符（X — TASK407 Codex 0.177 键位）。</summary>
+    private void ExecuteDeleteBefore(int count, List<VimEffect> effects)
+    {
+        var session = NewSession(record: true);
+        VimOperators.ExecuteDeleteBefore(session, count);
         ApplySession(session, effects);
     }
 

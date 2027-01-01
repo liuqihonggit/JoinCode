@@ -74,6 +74,19 @@ public sealed class BridgeClient : IDisposable
     public void Interrupt(QueryId? queryId = null) =>
         BridgeProtocol.WriteRequest(_stdin, new BridgeRequest.Interrupt { QueryId = queryId });
 
+    /// <summary>轮内注入（TASK412 — 写 stdin steer 请求；即发即返不等回执 — 引擎侧 ServeLoop
+    /// 投递 ISteerInputMailbox，无邮箱时回 error 事件，TUI 侧已先行回显用户消息）。
+    /// 与 Interrupt 同形态 fire-and-forget：返回 true 表示请求行已写出。</summary>
+    /// <param name="text">注入文本（提交原文）。</param>
+    public bool Steer(string text) {
+        try {
+            BridgeProtocol.WriteRequest(_stdin, new BridgeRequest.Steer(text));
+            return true;
+        } catch (Exception ex) when (ex is IOException or ObjectDisposedException) {
+            return false;
+        }
+    }
+
     /// <summary>切换权限模式（mode 为协议值 plan/auto/ask/bypass/unattended；生效值以引擎回执事件为准）。</summary>
     public void SetPermissionMode(string mode) =>
         BridgeProtocol.WriteRequest(_stdin, new BridgeRequest.SetPermissionMode(mode));

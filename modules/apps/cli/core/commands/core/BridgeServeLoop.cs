@@ -90,7 +90,8 @@ internal static class BridgeServeLoop {
         CancellationToken ct,
         PermissionModeApplier? applyPermissionMode = null,
         BackgroundTaskEventPump? backgroundPump = null,
-        Action? onInterrupt = null) {
+        Action? onInterrupt = null,
+        Action<string>? steerInput = null) {
         var synced = TextWriter.Synchronized(stdout);
         // 会话级事件（background_task）走独立消费器：并发回合下「借用某个回合的 ackSeq」无定义，
         // 且 background_task 本就不打 queryId（ADR 0165）
@@ -122,7 +123,7 @@ internal static class BridgeServeLoop {
                         }
                         if (request is Cli.Bridge.BridgeRequest.Submit { Seq: { } newSeq })
                             lastProcessedSeq = newSeq;
-                        exit = DispatchRequest(request, synced, runs, executeTurn, applyPermissionMode, backgroundPump, onInterrupt);
+                        exit = DispatchRequest(request, synced, runs, executeTurn, applyPermissionMode, backgroundPump, onInterrupt, steerInput);
                     }
                     break;
             }
@@ -146,7 +147,8 @@ internal static class BridgeServeLoop {
     }
 
     /// <summary>分派单条请求：submit 起新查询（仅拒绝同 queryId 复用；带图片附件经
-    /// <see cref="ProjectImageAttachments"/> 降级投影）/ interrupt 定向取消 / set_permission_mode 权限应用 / quit 退出。</summary>
+    /// <see cref="ProjectImageAttachments"/> 降级投影）/ interrupt 定向取消 / steer 轮内注入 /
+    /// set_permission_mode 权限应用 / quit 退出。</summary>
     /// <returns>是否要求主循环退出。</returns>
     private static bool DispatchRequest(
         Cli.Bridge.BridgeRequest request,
@@ -155,7 +157,8 @@ internal static class BridgeServeLoop {
         TurnExecutor executeTurn,
         PermissionModeApplier? applyPermissionMode,
         BackgroundTaskEventPump? backgroundPump,
-        Action? onInterrupt) {
+        Action? onInterrupt,
+        Action<string>? steerInput) {
         switch (request) {
             case Cli.Bridge.BridgeRequest.Submit(var text, var images): {
                 // 缺 text 的提交在引擎侧会以空输入触发 NRE（英文原文上屏），协议层先拒绝并给可行动错误
@@ -195,9 +198,8 @@ internal static class BridgeServeLoop {
                 foreach (var run in runs.Values)
                     run.Cancel();
                 return false;
-            case Cli.Bridge.BridgeRequest.SetPermissionMode(var mode):
-                ApplyPermissionMode(stdout, applyPermissionMode, mode, request.Seq);
-                return false;
+            case Cli.Bridge.BridgeRequest.Steer(var text): DispatchSteer(request, text, stdout, steerInput); return false;
+            case Cli.Bridge.BridgeRequest.SetPermissionMode(var mode): ApplyPermissionMode(stdout, applyPermissionMode, mode, request.Seq); return false;
             case Cli.Bridge.BridgeRequest.StopTask(var kind, var taskId):
                 // M8-8 后续 — 停止后台任务分派（fire-and-forget：泵内部吞异常降级 + cancelled 终态
                 // upsert 经 consumer 回推 background_task 行，请求读循环不等待 — 对齐 interrupt 即返形态）；
@@ -213,6 +215,22 @@ internal static class BridgeServeLoop {
             default:
                 return false;
         }
+    }
+
+    /// <summary>TASK412 — 轮内注入（steer）分派：投递 ISteerInputMailbox，由查询循环在下一 step 开头写入历史。
+    /// 空文本/未装配邮箱回可行动 error（不静默丢弃）；受理成功无回执事件 — 用户消息回显由 TUI 侧先行完成。</summary>
+    private static void DispatchSteer(Cli.Bridge.BridgeRequest request, string text, TextWriter stdout, Action<string>? steerInput) {
+        if (string.IsNullOrWhiteSpace(text)) {
+            WriteEvent(stdout, new Cli.Bridge.BridgeEvent.Error("steer 缺少 text 字段，已忽略本次注入。") { AckSeq = request.Seq, QueryId = request.QueryId });
+            return;
+        }
+
+        if (steerInput is null) {
+            WriteEvent(stdout, new Cli.Bridge.BridgeEvent.Error("引擎未装配轮内注入邮箱（ISteerInputMailbox），steer 未送达；该消息仍可改用 submit 在本回合结束后发送。") { AckSeq = request.Seq, QueryId = request.QueryId });
+            return;
+        }
+
+        steerInput(text);
     }
 
     /// <summary>

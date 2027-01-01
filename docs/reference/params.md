@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **177** / 阈值 **6** / 参数 **1226** / TUI 参数 **100**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **177** / 阈值 **6** / 参数 **1226** / TUI 参数 **102**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -1559,9 +1559,11 @@
 | `RawStdinPump.CommandCapacity` | int | 64 | 解析命令邮箱容量（读线程解码块 + 帧拍冲刷屏障；有界背压防无界增长）。 |
 | `ReplNotifications.DefaultTimeoutMs` | long | 8000 | 默认显示时长（基准 DEFAULT_TIMEOUT_MS = 8000ms）。 |
 | `ReplShell.BashDirectTimeoutMs` | long | 30000 | Bash 直通命令超时（毫秒） |
+| `ReplShell.CtrlCCopySelection` | int | 1 | 存在文本选区时 Ctrl+C 优先复制选中文本并清选区（TASK412，对齐 Kimi Code 2.6 全屏 Ctrl-C 复制选区）：1 = 复制不打断回合，0 = 既有行为（任意键先清选区，ctrl+c 走打断/退出）。 |
 | `ReplShell.EscInterruptConfirm` | int | 1 | 忙时按 Esc 是否需要双击确认才打断（1 首按提示再按一次才中断，0 单击即中断） |
 | `ReplShell.EscapeDoubleClickWindowMs` | int | 800 | Esc 双击窗口时长（ms — 闲时双击清空输入的判定窗口；基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800）。 |
 | `ReplShell.ExitConfirmWindowMs` | int | 800 | ctrl+d/ctrl+c 退出双击确认窗口时长（ms — 基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800 统一； 窗口内二次空输入按下才退出，通知提示与窗口同长自然到期清除）。 |
+| `ReplShell.FollowUpSteer` | int | 0 | 忙时提交行为（TASK412，对齐 Kimi Code 2.7/2.11 Follow-up Steer）：1 = 忙中回车把普通文本注入当前运行回合（下一 step 开头生效、即时回显用户消息），0 = 既有排队等本轮结束语义。斜杠命令与带附件提交恒走排队。 |
 | `ReplShell.GlobalSearchDebounceMs` | int | 300 | 原 repl/ReplShell.Dialogs.cs 常量 GlobalSearchDebounceMs |
 | `ReplShell.ImageNotFoundNoticeMs` | long | 1000 | 剪贴板未找到图片提示停留时长（毫秒） |
 | `ReplShell.MaxQueuedInputs` | int | 10 | 排队输入条数上限（守卫 — 狂敲防队列无限膨胀：满后新输入丢弃带反馈）。 |

@@ -28,6 +28,12 @@ public sealed partial class SessionController {
     /// <summary>本回合是否已注入后台摘要 — 每步会触发 IterationStartInjector，只在首步注入一次。</summary>
     private int _backgroundDigestInjected;
 
+    /// <summary>轮内注入邮箱（TASK412 — 主代理路径对齐 QueryLoopMiddleware：步首 drain 进查询实时历史）。</summary>
+    private ISteerInputMailbox? _steerMailbox;
+
+    /// <summary>本回合钉住的会话代次（TASK412 — steer 按它寻址，与 turnSessionId 同源）。</summary>
+    private SessionId _turnSessionId;
+
     /// <summary>会话是否正在运行</summary>
     public bool IsRunning { get; private set; } = true;
 
@@ -120,13 +126,17 @@ public sealed partial class SessionController {
         _deps.MainAgent.Ports.LoopDetectionStrategy ??= _deps.ServiceProvider?.GetService<ILoopDetectionStrategy>()
             ?? new Core.Context.InformationEntropyGuardian();
 
-        // 主代理路径绕过 QueryLoopMiddleware — 后台通知在每轮迭代步首注入查询历史，并阻止收尾丢掉回调
+        // 主代理路径绕过 QueryLoopMiddleware — 后台通知与 steer 注入都在每轮迭代步首进入查询历史，
+        // 并阻止收尾丢掉回调（TASK412：steer 复用同一 IterationStartInjector 端口）
         var notificationQueue = _deps.ServiceProvider?.GetService<IAgentNotificationQueue>();
-        if (notificationQueue is null && _backgroundDigest is null) return;
+        _steerMailbox = _deps.ServiceProvider?.GetService<ISteerInputMailbox>();
+        if (notificationQueue is null && _backgroundDigest is null && _steerMailbox is null) return;
 
         _deps.MainAgent.Ports.IterationStartInjector =
-            (history, ct) => InjectMainAgentIterationInputsAsync(history, notificationQueue, ct);
-        _deps.MainAgent.Ports.HasPendingIterationInput = () => notificationQueue?.HasPendingNotifications == true;
+            (history, ct) => InjectMainAgentIterationInputsAsync(history, notificationQueue, _steerMailbox, ct);
+        _deps.MainAgent.Ports.HasPendingIterationInput = () =>
+            notificationQueue?.HasPendingNotifications == true
+            || (_steerMailbox is not null && !_turnSessionId.IsEmpty && _steerMailbox.HasPending(_turnSessionId));
     }
 
     private void RegisterHookEventBridge(IServiceProvider? serviceProvider) {
@@ -184,13 +194,22 @@ public sealed partial class SessionController {
     }
 
     /// <summary>
-    /// 主代理步首注入 — 后台现状摘要每回合只注入一次，事件通知按步排空（ADR 0198）。
+    /// 主代理步首注入 — 后台现状摘要每回合只注入一次，事件通知按步排空（ADR 0198）；
+    /// steer 输入按步排空（TASK412 — 对齐 QueryLoopMiddleware.DrainSteerIntoQueryHistory）。
     /// </summary>
     /// <param name="history">查询实时历史。</param>
     /// <param name="notificationQueue">通知队列（null=无通知通道）。</param>
+    /// <param name="steerMailbox">轮内注入邮箱（null=无 steer 通道）。</param>
     /// <param name="ct">取消令牌。</param>
     private async Task InjectMainAgentIterationInputsAsync(
-        MessageList history, IAgentNotificationQueue? notificationQueue, CancellationToken ct) {
+        MessageList history, IAgentNotificationQueue? notificationQueue, ISteerInputMailbox? steerMailbox, CancellationToken ct) {
+        if (steerMailbox is not null && !_turnSessionId.IsEmpty) {
+            foreach (var steerText in steerMailbox.DrainAll(_turnSessionId)) {
+                history.AddUserMessage(steerText);
+                Diag.WriteLine($"[STEER-QUERY] 轮内注入进入主代理历史 session={_turnSessionId} 长度={steerText.Length}");
+            }
+        }
+
         if (_backgroundDigest is not null && Interlocked.Exchange(ref _backgroundDigestInjected, 1) == 0) {
             var digest = await _backgroundDigest.BuildDigestAsync(ct).ConfigureAwait(false);
             if (!string.IsNullOrEmpty(digest)) {
@@ -241,6 +260,7 @@ public sealed partial class SessionController {
         // ADR 0167 — 本回合的会话代次在入口钉住。CLI 侧 controller 长生命周期（一次构造多次回合），
         // `/clear` 换代后 _sessionId 会过期；TUI 侧每查询新建 controller，两者都取「当前指针」的快照。
         var turnSessionId = _deps.ServiceProvider?.GetService<IChatContextManager>()?.SessionId is { } contextSessionId && !contextSessionId.IsEmpty ? contextSessionId : _sessionId;
+        _turnSessionId = turnSessionId;
         using var queryScope = Core.Context.ChatQueryScope.Enter(sessionId: turnSessionId);
         // TASK137 — 本回合查询身份外泄给宿主：NDJSON/SDK 出口按它归因
         LastQueryId = queryScope.QueryId;

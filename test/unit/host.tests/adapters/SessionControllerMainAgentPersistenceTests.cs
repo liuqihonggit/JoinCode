@@ -248,6 +248,73 @@ public sealed class SessionControllerMainAgentPersistenceTests {
         yield return new QueryStreamChunk { Type = AgentStreamChunkType.Complete, Content = "final answer" };
     }
 
+    /// <summary>TASK412 — 主代理路径步首把 steer 邮箱里该会话的输入排空进查询历史并清空邮箱
+    ///（对齐 QueryLoopMiddleware.DrainSteerIntoQueryHistory；HasPendingIterationInput 反映待注入状态）。</summary>
+    [Fact]
+    public async Task MainAgentPath_IterationStart_DrainsSteerInputIntoQueryHistory() {
+        var sessionId = SessionId.From("steer-session");
+        var contextManager = new Mock<IChatContextManager>();
+        contextManager.SetupGet(c => c.SessionId).Returns(sessionId);
+
+        var history = new MessageList();
+        history.AddSystemMessage("system prompt");
+        contextManager.Setup(c => c.GetMessageListAsync(It.IsAny<CancellationToken>())).ReturnsAsync(history);
+
+        var transcript = new Mock<ITranscriptService>();
+        transcript.Setup(t => t.AppendEntriesAsync(
+                It.IsAny<SessionId>(), It.IsAny<IReadOnlyList<TranscriptEntry>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var mailbox = new SteerInputMailbox();
+        mailbox.Enqueue(sessionId, "顺便把测试也补了");
+
+        var services = new ServiceCollection();
+        services.AddSingleton(contextManager.Object);
+        services.AddSingleton(transcript.Object);
+        services.AddSingleton<ISteerInputMailbox>(mailbox);
+        var sp = services.BuildServiceProvider();
+
+        var pendingStates = new List<bool>();
+        var queryEngine = new Mock<IQueryEngine>();
+        queryEngine.Setup(e => e.QueryAsync(It.IsAny<string>(), It.IsAny<MessageList>(), It.IsAny<QueryOptions?>(), It.IsAny<CancellationToken>()))
+            .Returns((string input, MessageList h, QueryOptions? options, CancellationToken ct) =>
+                SimulateSteerProbeTurnAsync(input, h, options, pendingStates, ct));
+
+        var agent = new AgentBase(new AgentCreateContext { Task = string.Empty, Name = "main", Role = AgentRole.Coordinator }, options: null, queryEngine: queryEngine.Object, logger: null, contextManager: contextManager.Object);
+        var controller = new SessionController(
+            new Mock<IChatService>().Object,
+            new Mock<IEventConsumer>().Object,
+            new TurnDiffService(),
+            sessionId,
+            sp,
+            mainAgent: agent);
+
+        var result = await controller.StreamResponseAsync("先看看代码", CancellationToken.None).ConfigureAwait(true);
+
+        Assert.True(result.Succeeded, result.ErrorMessage);
+        // 步首注入前有待处理（true）→ 排空后无待处理（false）
+        Assert.Equal([true, false], pendingStates);
+        history.Should().Contain(m => m.Content != null && m.Content.Contains("顺便把测试也补了"));
+        Assert.False(mailbox.HasPending(sessionId));
+    }
+
+    /// <summary>mock QueryEngine — 步首调用 OnIterationStart 前/后探测 HasPendingIterationInput（复刻真实引擎的注入时机）。</summary>
+    private static async IAsyncEnumerable<QueryStreamChunk> SimulateSteerProbeTurnAsync(
+        string input,
+        MessageList history,
+        QueryOptions? options,
+        List<bool> pendingStates,
+        [EnumeratorCancellation] CancellationToken ct) {
+        ct.ThrowIfCancellationRequested();
+        history.AddUserMessage(input);
+        pendingStates.Add(options?.HasPendingIterationInput?.Invoke() == true);
+        if (options?.OnIterationStart is { } injector)
+            await injector(history, ct);
+        pendingStates.Add(options?.HasPendingIterationInput?.Invoke() == true);
+        yield return new QueryStreamChunk { Type = AgentStreamChunkType.Content, Content = "final answer" };
+        yield return new QueryStreamChunk { Type = AgentStreamChunkType.Complete, Content = "final answer" };
+    }
+
     /// <summary>模拟 ReAct 单轮：user → assistant(tool_call) → tool(result) → assistant(final)。</summary>
     private static async IAsyncEnumerable<QueryStreamChunk> SimulateToolTurnAsync(
         string input,

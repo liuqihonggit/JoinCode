@@ -434,4 +434,26 @@ internal sealed class MouseController(ReplShell host) {
 
         host._callbacks.CopySelection(text);
     }
+
+    /// <summary>Ctrl+C 有选区时复制选中文本（TASK412 — 对齐 Kimi Code 2.6 全屏 Ctrl-C 复制选区）：
+    /// 复制后清除选区（下一次 ctrl+c 回到打断/退出语义）；无选区/纯空白/无复制委托返回 false 不消费。
+    /// 与 <see cref="CopySelectionIfSettled"/> 共用同一选区文本提取与回调（不新增复制通道）。</summary>
+    /// <returns>是否已复制并清除选区。</returns>
+    public bool TryCopyCurrentSelection()
+    {
+        if (host._callbacks.CopySelection is null || !host._inputState.Selection.HasSelection)
+        {
+            return false;
+        }
+
+        var text = host._inputState.Selection.GetSelectedText(BuildSelectionScreen());
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        host._callbacks.CopySelection(text);
+        host._inputState.Selection.Clear();
+        return true;
+    }
 }

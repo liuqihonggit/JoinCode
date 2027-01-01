@@ -27,6 +27,21 @@ public sealed class BridgeJsonContractTests {
         Assert.Equal("{\"type\":\"quit\"}", quit);
     }
 
+    /// <summary>轮内注入请求 JSON 形状（TASK412 — 与 native_tui 侧 BridgeRequest.Steer 逐字段镜像：
+    /// steer + text 字段，协议契约快照）。</summary>
+    [Fact]
+    public void Serialize_Steer_CarriesTextField() {
+        var json = JsonSerializer.Serialize(
+            new CliBridge.BridgeRequest.Steer("改成方案B"), CliBridge.BridgeJsonContext.Safe.BridgeRequest);
+        Assert.Equal("{\"type\":\"steer\",\"text\":\"改成方案B\"}", json);
+
+        // native_tui BridgeProtocol.WriteRequest 产出的行反解析回读（双镜像 roundtrip）
+        var request = JsonSerializer.Deserialize(
+            "{\"type\":\"steer\",\"text\":\"先补测试\"}", CliBridge.BridgeJsonContext.Safe.BridgeRequest);
+        var steer = Assert.IsType<CliBridge.BridgeRequest.Steer>(request);
+        Assert.Equal("先补测试", steer.Text);
+    }
+
     [Fact]
     public void Serialize_SetPermissionMode_CarriesModeField() {
         var json = JsonSerializer.Serialize(

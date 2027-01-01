@@ -2,13 +2,14 @@ namespace NativeTui.Core.Bridge;
 
 /// <summary>
 /// bridge 请求（TUI → Engine，写子进程 stdin）— ADR 0141 请求契约：
-/// submit（提交输入）/ interrupt（打断回合）/ set_permission_mode（切换权限模式）/
-/// stop_task（停止后台任务 — M8-8 后续）/ quit（退出会话），
+/// submit（提交输入）/ interrupt（打断回合）/ steer（轮内注入 — TASK412）/
+/// set_permission_mode（切换权限模式）/ stop_task（停止后台任务 — M8-8 后续）/ quit（退出会话），
 /// newline-delimited JSON，type 判别（[JsonPolymorphic] AOT 兼容多态）。
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(Submit), "submit")]
 [JsonDerivedType(typeof(Interrupt), "interrupt")]
+[JsonDerivedType(typeof(Steer), "steer")]
 [JsonDerivedType(typeof(SetPermissionMode), "set_permission_mode")]
 [JsonDerivedType(typeof(StopTask), "stop_task")]
 [JsonDerivedType(typeof(Quit), "quit")]
@@ -38,6 +39,12 @@ public abstract record BridgeRequest
 
     /// <summary>打断当前回合。</summary>
     public sealed record Interrupt() : BridgeRequest;
+
+    /// <summary>轮内注入（TASK412 — 对齐 Kimi Code 2.7/2.11 Follow-up Steer）：把忙碌期间的用户输入
+    /// 送进正在运行的回合，由引擎在下一 step 开头写入查询历史（不另起查询、不打断当前回合）。
+    /// 与 jcc 侧 BridgeRequest.Steer 逐字段镜像，JSON 形状由 BridgeJsonContractTests 锁定防漂移。</summary>
+    /// <param name="Text">注入文本（提交原文，已展开粘贴占位）。</param>
+    public sealed record Steer(string Text) : BridgeRequest;
 
     /// <summary>切换权限模式（mode 取值 plan/auto/ask/bypass/unattended，与引擎 [EnumValue] 一致）。</summary>
     public sealed record SetPermissionMode(string Mode) : BridgeRequest;

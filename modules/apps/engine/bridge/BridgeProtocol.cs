@@ -8,6 +8,7 @@ namespace JoinCode.Cli.Bridge;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(BridgeRequest.Submit), "submit")]
 [JsonDerivedType(typeof(BridgeRequest.Interrupt), "interrupt")]
+[JsonDerivedType(typeof(BridgeRequest.Steer), "steer")]
 [JsonDerivedType(typeof(BridgeRequest.SetPermissionMode), "set_permission_mode")]
 [JsonDerivedType(typeof(BridgeRequest.StopTask), "stop_task")]
 [JsonDerivedType(typeof(BridgeRequest.Quit), "quit")]
@@ -35,6 +36,12 @@ public abstract record BridgeRequest
 
     /// <summary>打断当前回合。</summary>
     public sealed record Interrupt() : BridgeRequest;
+
+    /// <summary>轮内注入（TASK412 — 对齐 Kimi Code 2.7/2.11 Follow-up Steer）：把忙碌期间的用户输入
+    /// 投递 ISteerInputMailbox，由查询循环在下一 step 开头写入历史（不另起查询、不打断当前回合）。
+    /// 与 native_tui 侧 BridgeRequest.Steer 逐字段镜像，JSON 形状由 BridgeJsonContractTests 锁定防漂移。</summary>
+    /// <param name="Text">注入文本（提交原文）。</param>
+    public sealed record Steer(string Text) : BridgeRequest;
 
     /// <summary>切换权限模式（mode 取值 plan/auto/ask/bypass/unattended，与 [EnumValue] 一致）。</summary>
     public sealed record SetPermissionMode(string Mode) : BridgeRequest;
@@ -339,7 +346,7 @@ public sealed partial class BridgeJsonContext : JsonSerializerContext
 public static class BridgeProtocol
 {
     /// <summary>支持的请求 type 清单（诊断用，与 BridgeRequest 的 [JsonDerivedType] 一一对应）。</summary>
-    private const string SupportedRequestTypes = "submit, interrupt, set_permission_mode, stop_task, quit";
+    private const string SupportedRequestTypes = "submit, interrupt, steer, set_permission_mode, stop_task, quit";
 
     /// <summary>读结果：成功 / 流终止 / 跳过（带诊断）。</summary>
     public enum ReadResult

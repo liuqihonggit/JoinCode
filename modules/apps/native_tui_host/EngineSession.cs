@@ -307,7 +307,9 @@ public sealed class EngineSession : IAsyncDisposable {
             },
             BuildPermissionModeApplier(checker),
             backgroundPump,
-            () => StartNewConversationAsync(engine, chatService));
+            () => StartNewConversationAsync(engine, chatService),
+            steerMailbox: engine.Services.GetService<ISteerInputMailbox>(),
+            sessionProvider: () => engine.Services.GetService<IChatContextManager>()?.SessionId ?? engine.SessionId);
         turnClientRef = client;
         EnsureWakeTarget();
         return client;

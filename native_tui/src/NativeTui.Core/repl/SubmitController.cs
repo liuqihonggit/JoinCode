@@ -54,7 +54,18 @@ internal sealed class SubmitController(ReplShell host) {
             BlockByLoginGate(text, attachments);
             return;
         }
-        if (host.IsBusy) { QueueBusySubmit(text, expanded, attachments); return; }
+        if (host.IsBusy) {
+            // TASK412 — 轮内注入（Kimi Follow-up Steer）：忙时普通文本经引擎邮箱送入当前回合
+            //（下一 step 开头生效）；斜杠命令/带附件/引擎拒收一律回落排队，命令不能 steer。
+            if (host.FollowUpSteer && attachments.Count == 0 && !IsCommandText(expanded) && host._engine.Steer(expanded)) {
+                host.AddMessage(new UserMessageItem(text));
+                host._uiState.LastSubmittedText = text;
+                host._uiState.LastSubmittedIndex = host._collab.View.Messages.Count - 2;
+                return;
+            }
+            QueueBusySubmit(text, expanded, attachments);
+            return;
+        }
         host.AddMessage(new UserMessageItem(text));
         host._uiState.LastSubmittedText = text;
         host._uiState.LastSubmittedIndex = host._collab.View.Messages.Count - 2;

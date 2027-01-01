@@ -53,27 +53,19 @@
    - ✅ 唯一正确做法：移动到 `{RepoRoot}\.xxx\`，格式 `.xxx/{原文件名}.{原后缀}.{时间戳}.del`（如 `ICommandRewriter.cs.20260824.del`）。
    - 用 `Move-Item`（**禁止 `git mv`**，避免 staged 记录）。`.xxx` 在 .gitignore 中，原文件显示为 `D`，commit 记录删除。
    - 移走后必须修复引用：XML 注释 `<see cref>` → 文字描述；`GlobalUsings.cs` 旧命名空间行删除；旧测试一并归档。详见 [ADR 0008](docs/implemented/adr/architecture/0008-archive-to-xxx-not-delete.md) / [ADR 0192](docs/implemented/adr/architecture/0192-archive-directory-name-is-a-single-constant.md)。
-
 2. **⛔ 禁止 AI 自动执行 `git pull` / `git pull --rebase` / `fetch+merge/rebase`**
    - 远程与本地差异可能是用户有意重组历史。`git push` 被拒（non-fast-forward）时**停止操作**，用 `ask_user` 告知用户手动处理。
    - 例外：用户明确要求时；以及 §3.1-3 分支收尾流程。
-
 3. **✅ PR 合并后的分支收尾（用户指令 2026-11-29，强制）**
    - 合并判定：`jcc gh pr view <n> --json state,mergeCommit` 确认已关闭，且 `git log origin/{主干分支} --oneline -1` 顶部提交带 `(#n)`（squash 合并）。
    - 流程：`git switch {分支名}` → `git fetch origin {主干分支}` → `git reset --hard origin/{主干分支}`（不要 rebase）→ `git push -f origin {分支名}`。
    - 清理自建临时分支：`git branch -D` + `git push origin --delete`；不动用户长期分支与他人分支。
    - 目的：`{分支名}` 始终与 `{主干分支}` 同点。`{主干分支}` 永远禁止 force push。
-
-4. **⛔ 禁止并行子智能体期间提交 Git**
-   - 指派子智能体时必须告知"并行期间禁止 `git commit` / `git push`"；并行任务全部完成后由主智能体统一提交。
-
-5. **❌ 禁止猜测用户意图/背景/业务场景**
+4. **❌ 禁止猜测用户意图/背景/业务场景**
    - 信息模糊时按行业最佳实践自主选择，优先保守安全；架构性调整用 `ask_user` 确认并记录决策依据。
-
 6. **⚠️ 分级交互控制**
    - Level 1-2 自主决策技术方案；Level 3（穷尽记忆 → 代码 → 技能 → 互联网仍无解）才用 `ask_user`。
    - **每次只问用户一个问题**；让用户做选择题而非问答题；自主决策时按架构最美设计。
-
 7. **⛔ 禁止因时间/长度关系中断任务**
    - 禁止因输出过长、耗时过长中途停止；禁止主动问"是否继续"。
    - 禁止预估/报告上下文剩余量——Agent 具备自动压缩能力，按需持续推进，不要因"快满了"提前收工。

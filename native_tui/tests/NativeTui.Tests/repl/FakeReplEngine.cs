@@ -50,6 +50,19 @@ internal sealed class FakeReplEngine : IReplEngine
     /// <summary>记录打断（queryId 仅记录次数 — 本桩不驱动回合）。</summary>
     public void Interrupt(QueryId? queryId = null) => Interrupts++;
 
+    /// <summary>收到的轮内注入文本（TASK415 — Steer 调用断言面）。</summary>
+    public List<string> Steers { get; } = [];
+
+    /// <summary>是否受理轮内注入（默认 false = 模拟引擎拒收/无邮箱，走回落排队路径）。</summary>
+    public bool AcceptSteer;
+
+    /// <summary>记录轮内注入（TASK415 — 按预设 AcceptSteer 返回是否受理）。</summary>
+    public bool Steer(string text)
+    {
+        Steers.Add(text);
+        return AcceptSteer;
+    }
+
     /// <summary>记录权限模式。</summary>
     public void SetPermissionMode(string mode) => PermissionModes.Add(mode);
 

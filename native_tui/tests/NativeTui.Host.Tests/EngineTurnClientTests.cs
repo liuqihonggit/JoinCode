@@ -276,4 +276,65 @@ public sealed class EngineTurnClientTests {
         Assert.Equal("第二回合", secondTurnInput);
         Assert.Contains(events, e => e is BridgeEvent.TurnCompleted);
     }
+
+    /// <summary>录制型轮内注入邮箱（TASK415 — 只记录 Enqueue 的目标会话与文本）。</summary>
+    private sealed class RecordingSteerMailbox : JoinCode.Abstractions.LLM.Chat.ISteerInputMailbox {
+        public List<(SessionId SessionId, string Text)> Enqueued { get; } = [];
+
+        public void Enqueue(SessionId sessionId, string text) => Enqueued.Add((sessionId, text));
+
+        public bool HasPending(SessionId sessionId) => Enqueued.Count > 0;
+
+        public IReadOnlyList<string> DrainAll(SessionId sessionId) => [];
+    }
+
+    /// <summary>TASK415 — 邮箱 + 有效会话 → 投递到当前会话并返回 true（不启新回合、不入事件队）。</summary>
+    [Fact]
+    public void Steer_WithMailboxAndSession_EnqueuesForCurrentSession() {
+        var mailbox = new RecordingSteerMailbox();
+        var client = new EngineTurnClient((input, c, ct) => Task.CompletedTask,
+            steerMailbox: mailbox, sessionProvider: () => SessionId.From("s-1"));
+
+        var accepted = client.Steer("顺便把测试也补了");
+
+        Assert.True(accepted);
+        var entry = Assert.Single(mailbox.Enqueued);
+        Assert.Equal(SessionId.From("s-1"), entry.SessionId);
+        Assert.Equal("顺便把测试也补了", entry.Text);
+        Assert.Empty(client.DrainEvents());
+    }
+
+    /// <summary>TASK415 — 会话提供者实时取值：/clear 换代后投递到新会话，不投旧会话。</summary>
+    [Fact]
+    public void Steer_SessionProviderChanges_TargetsLatestSession() {
+        var mailbox = new RecordingSteerMailbox();
+        var current = SessionId.From("s-old");
+        var client = new EngineTurnClient((input, c, ct) => Task.CompletedTask,
+            steerMailbox: mailbox, sessionProvider: () => current);
+
+        Assert.True(client.Steer("第一条"));
+        current = SessionId.From("s-new");
+        Assert.True(client.Steer("第二条"));
+
+        Assert.Equal([SessionId.From("s-old"), SessionId.From("s-new")], mailbox.Enqueued.Select(e => e.SessionId).ToArray());
+    }
+
+    /// <summary>TASK415 — 未装配邮箱/空文本/无会话 ID → 返回 false（调用方回退排队），邮箱零投递。</summary>
+    [Fact]
+    public void Steer_MissingPrerequisites_ReturnsFalseWithoutEnqueue() {
+        var mailbox = new RecordingSteerMailbox();
+        var noMailbox = new EngineTurnClient((input, c, ct) => Task.CompletedTask,
+            sessionProvider: () => SessionId.From("s-1"));
+        var noSession = new EngineTurnClient((input, c, ct) => Task.CompletedTask, steerMailbox: mailbox);
+        var emptySession = new EngineTurnClient((input, c, ct) => Task.CompletedTask,
+            steerMailbox: mailbox, sessionProvider: () => SessionId.Empty);
+        var blankText = new EngineTurnClient((input, c, ct) => Task.CompletedTask,
+            steerMailbox: mailbox, sessionProvider: () => SessionId.From("s-1"));
+
+        Assert.False(noMailbox.Steer("无邮箱"));
+        Assert.False(noSession.Steer("无会话提供者"));
+        Assert.False(emptySession.Steer("空会话"));
+        Assert.False(blankText.Steer("   "));
+        Assert.Empty(mailbox.Enqueued);
+    }
 }

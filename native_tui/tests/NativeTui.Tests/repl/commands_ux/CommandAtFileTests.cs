@@ -189,9 +189,10 @@ public sealed class CommandAtFileTests
         Assert.Throws<ArgumentException>(() => new AtFileSuggester(rootPath));
     }
 
-    /// <summary>respectGitignore 接线 — isIgnored 委托跳过 gitignore 匹配的文件（对齐 TS file picker 语义）。</summary>
+    /// <summary>TASK416（Kimi 2.6）— respectGitignore 接线：isIgnored 命中的文件不再被排除，而是进入建议并排在
+    /// 未忽略文件之后（默认开关开启）。</summary>
     [Fact]
-    public void Suggest_IsIgnoredDelegate_SkipsIgnoredFiles()
+    public void Suggest_IsIgnoredDelegate_DemotesIgnoredFiles()
     {
         var root = StandardWorkspace();
         try
@@ -201,10 +202,100 @@ public sealed class CommandAtFileTests
 
             var suggestions = sut.Suggest("");
 
-            Assert.All(suggestions, s => Assert.DoesNotContain("docs/", s.RelativePath));
-            Assert.DoesNotContain(suggestions, s => s.RelativePath.StartsWith("docs/"));
+            Assert.Contains(suggestions, s => s.RelativePath == "docs/guide.md");
             Assert.Contains(suggestions, s => s.RelativePath == "readme.md");
             Assert.Contains(suggestions, s => s.RelativePath == "a.txt");
+            // 未忽略文件全部排在忽略文件之前
+            var firstIgnoredIndex = suggestions.ToList().FindIndex(s => s.RelativePath == "docs/guide.md");
+            Assert.True(firstIgnoredIndex > 0);
+            Assert.All(suggestions.Take(firstIgnoredIndex), s => Assert.DoesNotContain("docs/", s.RelativePath));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    /// <summary>TASK416 — IncludeIgnored 关闭时回退旧语义：isIgnored 命中的文件被排除。</summary>
+    [Fact]
+    public void Suggest_IncludeIgnoredOff_ExcludesIgnoredFiles()
+    {
+        var root = StandardWorkspace();
+        try
+        {
+            var sut = new AtFileSuggester(root, isIgnored: rel => rel.StartsWith("docs/", StringComparison.OrdinalIgnoreCase), includeIgnored: false);
+
+            var suggestions = sut.Suggest("");
+
+            Assert.DoesNotContain(suggestions, s => s.RelativePath.StartsWith("docs/"));
+            Assert.Contains(suggestions, s => s.RelativePath == "readme.md");
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    /// <summary>TASK416（Kimi 2.10）— 精确匹配优先：同名文件（a.txt）排在更短路径的包含命中（a.txt.bak? 或 aa.txt）之前，
+    /// 前缀优先于路径中间包含。</summary>
+    [Fact]
+    public void Suggest_PreferExact_ExactThenPrefixThenContains()
+    {
+        var root = CreateTempWorkspace();
+        try
+        {
+            WriteFile(root, "a.txt");
+            WriteFile(root, "x/a.txt");
+            WriteFile(root, "a.txt.bak");
+            WriteFile(root, "xa.txt");
+            WriteFile(root, "docs/readme.md");
+
+            var paths = new AtFileSuggester(root).Suggest("a.txt").Select(s => s.RelativePath).ToList();
+
+            // 精确（文件名或路径全等：a.txt、x/a.txt，短路径先）> 前缀（a.txt.bak）> 包含（xa.txt）
+            Assert.Equal(["a.txt", "x/a.txt", "a.txt.bak", "xa.txt"], paths);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    /// <summary>TASK416 — 精确命中（文件名全等但路径更长）压过路径更短的仅包含命中。</summary>
+    [Fact]
+    public void Suggest_PreferExact_ExactBeatsShorterContains()
+    {
+        var root = CreateTempWorkspace();
+        try
+        {
+            WriteFile(root, "verylongdir/main.cs");
+            WriteFile(root, "xmain.cs.bak");
+
+            var paths = new AtFileSuggester(root).Suggest("main.cs").Select(s => s.RelativePath).ToList();
+
+            Assert.Equal("verylongdir/main.cs", paths[0]);
+            Assert.Equal("xmain.cs.bak", paths[1]);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    /// <summary>TASK416 — PreferExactMatch 关闭时回退旧排序：仅路径短优先（短包含命中排在更长路径的精确命中之前）。</summary>
+    [Fact]
+    public void Suggest_PreferExactOff_FallsBackToPathLengthOrder()
+    {
+        var root = CreateTempWorkspace();
+        try
+        {
+            WriteFile(root, "verylongdir/main.cs");
+            WriteFile(root, "xmain.cs.bak");
+
+            var paths = new AtFileSuggester(root, preferExactMatch: false).Suggest("main.cs").Select(s => s.RelativePath).ToList();
+
+            Assert.Equal("xmain.cs.bak", paths[0]);
+            Assert.Equal("verylongdir/main.cs", paths[1]);
         }
         finally
         {

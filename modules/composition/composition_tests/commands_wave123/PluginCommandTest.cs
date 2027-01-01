@@ -366,7 +366,62 @@ public sealed class PluginCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知操作: bogus");
-        output.Should().Contain("支持: list, install, enable, disable, uninstall, validate");
+        output.Should().Contain("支持: list, install, enable, disable, uninstall, reload, validate");
+    }
+
+    /// <summary>TASK416 — /plugin reload：无外部插件时给出明确说明（不误报成功）。</summary>
+    [Fact]
+    public async Task Execute_ReloadNoExternalPlugins_ShowsNothingToReload() {
+        var (cmd, _, _, _, context) = Arrange(arguments: "reload");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("当前没有已加载的外部插件可重载");
+    }
+
+    /// <summary>TASK416 — /plugin reload &lt;name&gt;：未加载给出诱导提示；已加载但非外部（工作流/原生）说明不支持热重载。</summary>
+    [Fact]
+    public async Task Execute_ReloadUnknownOrNonExternalPlugin_ShowsGuidedMessage() {
+        var manager = new Mock<IPluginManager>();
+        manager.Setup(m => m.LoadedWorkflowPluginNames).Returns(["wf-a"]);
+        manager.Setup(m => m.LoadedExternalPluginNames).Returns([]);
+        manager.Setup(m => m.IsPluginLoaded("wf-a")).Returns(true);
+        manager.Setup(m => m.GetExternalPlugin("wf-a")).Returns((ExternalPluginHost?)null);
+        manager.Setup(m => m.IsPluginLoaded("nope")).Returns(false);
+        manager.Setup(m => m.GetExternalPlugin("nope")).Returns((ExternalPluginHost?)null);
+
+        var (cmd, _, _, _, context1) = Arrange(arguments: "reload nope", managerOverride: manager);
+        var (_, output1) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context1));
+        output1.Should().Contain("插件 'nope' 未加载");
+
+        var (cmd2, _, _, _, context2) = Arrange(arguments: "reload wf-a", managerOverride: manager);
+        var (_, output2) = await CommandTestHarness.CaptureOutputAsync(() => cmd2.ExecuteAsync(context2));
+        output2.Should().Contain("不是外部插件");
+        output2.Should().Contain("不支持热重载");
+    }
+
+    /// <summary>TASK416 — /plugins reload（别名 plugins）成功路径：按已加载宿主 ExePath 卸载后重新加载。</summary>
+    [Fact]
+    public async Task Execute_PluginsAliasReloadExternalPlugin_UnloadsThenReloadsFromExePath() {
+        var exe = FilePath.From(System.IO.Path.Combine("plugins", "ext-a.exe"));
+        var expectedPath = exe.Value;
+        var manager = new Mock<IPluginManager>();
+        manager.Setup(m => m.LoadedWorkflowPluginNames).Returns([]);
+        manager.Setup(m => m.LoadedExternalPluginNames).Returns(["ext-a"]);
+        manager.Setup(m => m.GetExternalPlugin("ext-a")).Returns(new ExternalPluginHost("ext-a", new System.Diagnostics.Process(), exe));
+        manager.Setup(m => m.IsPluginLoaded("ext-a")).Returns(true);
+        manager.Setup(m => m.UnloadPluginAsync("ext-a", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PluginUnloadResult.Success("ext-a", TimeSpan.Zero));
+
+        var (cmd, _, _, _, context) = Arrange(arguments: "reload", managerOverride: manager);
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("已重载插件: ext-a");
+        output.Should().Contain("外部插件重载完成: 1/1");
+        manager.Verify(m => m.UnloadPluginAsync("ext-a", It.IsAny<CancellationToken>()), Times.Once);
+        manager.Verify(m => m.LoadExternalPluginAsync(expectedPath, "ext-a", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

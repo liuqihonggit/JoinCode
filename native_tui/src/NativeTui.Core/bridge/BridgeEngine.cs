@@ -29,6 +29,10 @@ public sealed class BridgeEngine : IReplEngine, IDisposable
     /// <summary>打断指定查询 — 写子进程 stdin（interrupt 请求，ADR 0165）。</summary>
     public void Interrupt(QueryId? queryId = null) => _client.Interrupt(queryId);
 
+    /// <summary>轮内注入（TASK415）— 写子进程 stdin steer 请求；请求行写出即视为受理
+    ///（无邮箱等拒绝由引擎侧 error 事件上屏）。</summary>
+    public bool Steer(string text) => _client.Steer(text);
+
     /// <summary>请求权限模式切换 — 写子进程 stdin（回执事件为准）。</summary>
     public void SetPermissionMode(string mode) => _client.SetPermissionMode(mode);
 

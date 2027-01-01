@@ -53,6 +53,22 @@ public sealed class BridgeProtocolTests
         Assert.Equal(("fork", "fork-123"), (stopTask.Kind, stopTask.TaskId));
     }
 
+    /// <summary>轮内注入请求 roundtrip（TASK415 — steer + text 字段，与 jcc 侧 BridgeRequest.Steer
+    /// 逐字段镜像，BridgeJsonContractTests 锁定防漂移）。</summary>
+    [Fact]
+    public void WriteRequest_Steer_CarriesTextField()
+    {
+        var writer = new StringWriter();
+        BridgeProtocol.WriteRequest(writer, new BridgeRequest.Steer("pivot to plan B"));
+        Assert.Equal("{\"type\":\"steer\",\"text\":\"pivot to plan B\"}\n", writer.ToString());
+
+        // jcc 侧产出的请求行反解析回读（双镜像 roundtrip）
+        var reader = new StringReader("{\"type\":\"steer\",\"text\":\"add tests first\"}\n");
+        Assert.Equal(BridgeReadResult.Event, BridgeProtocol.TryReadRequest(reader, out var request, out _));
+        var steer = Assert.IsType<BridgeRequest.Steer>(request);
+        Assert.Equal("add tests first", steer.Text);
+    }
+
     [Fact]
     public void ReadEvent_SessionInfo_ParsesEngineHandshake()
     {

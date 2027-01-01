@@ -74,5 +74,8 @@ internal sealed class LazyEngine : IReplEngine
 
     public void StartNewConversation() => Volatile.Read(ref _real)?.StartNewConversation();
 
+    /// <summary>轮内注入（TASK415）— 预热期真实引擎未就绪无运行回合，返回 false 回退排队。</summary>
+    public bool Steer(string text) => Volatile.Read(ref _real)?.Steer(text) ?? false;
+
     public bool IsAlive => Volatile.Read(ref _real)?.IsAlive ?? true;
 }

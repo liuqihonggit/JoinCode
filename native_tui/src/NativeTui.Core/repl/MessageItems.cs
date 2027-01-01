@@ -873,7 +873,9 @@ public enum StartupLineKind
 }
 
 /// <summary>启动行项 — 纳入 TUI 渲染内容使应用内选区覆盖（无需 Shift 选择）。
-/// 按 <see cref="StartupLineKind"/> 分色：Status dim / Diagnostic Warning。</summary>
+/// 按 <see cref="StartupLineKind"/> 分色：Status dim / Diagnostic Warning。
+/// TASK417 — 按显示列宽折行：WT 120 列首屏上配置摘要/诊断行曾被右缘硬裁（`/config check` 被切半），
+/// 折行后长行完整可达（MeasureHeight 与 Render 共用 <see cref="PermissionTextWrap.Wrap"/> 同源行集）。</summary>
 public sealed class StartupLineItem(string text, StartupLineKind kind = StartupLineKind.Status) : IScrollItem
 {
     /// <summary>启动行文本。</summary>
@@ -882,15 +884,23 @@ public sealed class StartupLineItem(string text, StartupLineKind kind = StartupL
     /// <summary>行语义（决定配色）。</summary>
     public StartupLineKind Kind { get; } = kind;
 
-    /// <summary>单行高度。</summary>
-    public int MeasureHeight(int width) => 1;
+    /// <summary>折行高度（至少 1 行 — 空文本也占位保持旧布局）。</summary>
+    public int MeasureHeight(int width) => Math.Max(1, WrapLines(width).Length);
 
-    /// <summary>按语义分色渲染单行（Status=dim，Diagnostic=Warning）。</summary>
+    /// <summary>按语义分色渲染折行后的各行（Status=dim，Diagnostic=Warning）。</summary>
     public void Render(Screen screen, Rect frame, Theme theme)
     {
         var style = Kind == StartupLineKind.Diagnostic
             ? screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Warning })
             : screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        screen.WriteText(frame.Y, frame.X, Text, style, frame.Right);
+        var lines = WrapLines(frame.Width);
+        for (var i = 0; i < lines.Length && i < frame.Height; i++)
+        {
+            screen.WriteText(frame.Y + i, frame.X, lines[i], style, frame.Right);
+        }
     }
+
+    /// <summary>折行行集（显式换行拆段 + 按显示列宽 word-wrap；宽度未知/≤0 时原样单行）。</summary>
+    private string[] WrapLines(int width) =>
+        string.IsNullOrEmpty(Text) ? [] : PermissionTextWrap.Wrap(Text, width);
 }

@@ -37,8 +37,17 @@ internal sealed class InputController(ReplShell host) {
         // TASK106 — 键入即清选区：Release 后选区高亮按基准保留（copySelectionNoClear「留观」），
         // 但用户一开始打字，高亮仍压在输入框边框/文字上会被当成渲染残留（真机：拖拽后边框像断了一截）。
         // Mouse 事件不清 — Press 重锚选区、Release 触发复制都在鼠标链路里。
+        // TASK415 — 例外：选区存在时按 Ctrl+C（app:interrupt 键位同形）优先复制选中文本并清选区，
+        // 不打断回合、不触发退出确认（对齐 Kimi Code 2.6 全屏 Ctrl-C 复制选区）。
         if (key.Kind != KeyKind.Mouse && host._inputState.Selection.HasSelection)
         {
+            if (ReplShell.CtrlCCopySelection
+                && key is { Ctrl: true, Meta: false, Kind: KeyKind.Char, Input: "c" }
+                && host.TryCopySelection())
+            {
+                return;
+            }
+
             host._inputState.Selection.Clear();
         }
 

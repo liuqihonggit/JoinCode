@@ -48,6 +48,7 @@ internal sealed class LifecycleController(ReplShell host) {
             AgentsHint = "← agents",
             LoginError = "未登录 · 运行 /login",
             Notifications = host._hostState.Notifications,
+            Notification = host._hostState.FooterHint,
             Tokens = host._collab.TokenUsage,
             // TASK066 E3 — vim 开启时 INSERT 初始态投影（基准初始 INSERT — createInitialVimState
             // types.ts:188-190；vim 关闭 null 不渲染零变化）
@@ -55,12 +56,14 @@ internal sealed class LifecycleController(ReplShell host) {
         };
         // TASK079 用户反馈 — 种子 effort 通知移除：8s 到期清除触发 footer 重绘，把上滚的
         // 终端视口拽回底部（偶发刷新源）；effort 状态由 footer 段持久展示，瞬态通知纯冗余
+        // TASK417 — banner 置顶为消息列表首项（对齐 Claude Code / Kimi Code 首屏：LOGO 上方零内容）；
+        // 启动状态/诊断行改列 banner 下方，从顶部进场而非压在字标上方（原顺序 StartupLines → banner）。
+        host._collab.View.Messages.Add(host._banner);
         // TASK077 — 启动诊断行纫入 TUI 渲染（应用内选区覆盖，无需 Shift 选择）
         foreach (var (line, kind) in host._hostState.StartupLines)
         {
             host._collab.View.Messages.Add(new StartupLineItem(line, kind));
         }
-        host._collab.View.Messages.Add(host._banner);
         // TASK078 — PromptContextItem 改为每次注入时动态创建（SubmitCore 中用户消息前插入），不再 SeedContent 静态创建
 
         foreach (var message in host._seedMessages)

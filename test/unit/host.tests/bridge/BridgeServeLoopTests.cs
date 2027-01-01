@@ -192,6 +192,60 @@ public sealed class BridgeServeLoopTests {
         Assert.Equal(string.Empty, stdout.ToString());
     }
 
+    /// <summary>TASK415 — steer 请求：投递 steerInput 委托（不启回合、不写事件）；后续 quit 正常退出。</summary>
+    [Fact]
+    public async Task Steer_DeliversToSteerInput_WithoutStartingTurn() {
+        var received = new List<string>();
+        using var stdin = new StringReader(string.Join('\n',
+            WriteRequest(new CliBridge.BridgeRequest.Steer("改成方案 B")),
+            WriteRequest(new CliBridge.BridgeRequest.Quit())));
+        await using var stdout = new StringWriter();
+
+        var exitCode = await BridgeServeLoop.RunAsync(stdin, stdout, new StringWriter(),
+            (input, consumer, ct) => throw new InvalidOperationException("steer 不应启动回合"),
+            CancellationToken.None, steerInput: received.Add);
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal(["改成方案 B"], received);
+        Assert.Equal(string.Empty, stdout.ToString());
+    }
+
+    /// <summary>TASK415 — 引擎未装配邮箱（steerInput=null）：回可行动 error 事件（不静默丢弃），回显 seq/queryId。</summary>
+    [Fact]
+    public async Task Steer_WithoutSteerInput_EmitsInductiveError() {
+        var req = new CliBridge.BridgeRequest.Steer("送不进去") { Seq = 7, QueryId = QueryId.From("q-9") };
+        using var stdin = new StringReader(string.Join('\n', WriteRequest(req), WriteRequest(new CliBridge.BridgeRequest.Quit())));
+        await using var stdout = new StringWriter();
+
+        var exitCode = await BridgeServeLoop.RunAsync(stdin, stdout, new StringWriter(),
+            (input, consumer, ct) => Task.CompletedTask, CancellationToken.None);
+
+        Assert.Equal(0, exitCode);
+        var output = stdout.ToString();
+        Assert.Contains("\"type\":\"error\"", output);
+        Assert.Contains("ISteerInputMailbox", output);
+        Assert.Contains("submit", output);
+        Assert.Contains("\"ackSeq\":7", output);
+        Assert.Contains("\"queryId\":\"q-9\"", output);
+    }
+
+    /// <summary>TASK415 — steer 空文本：不投递，回错误提示缺少 text 字段。</summary>
+    [Fact]
+    public async Task Steer_BlankText_EmitsError_NotDelivered() {
+        var received = new List<string>();
+        using var stdin = new StringReader(string.Join('\n',
+            WriteRequest(new CliBridge.BridgeRequest.Steer("   ")),
+            WriteRequest(new CliBridge.BridgeRequest.Quit())));
+        await using var stdout = new StringWriter();
+
+        var exitCode = await BridgeServeLoop.RunAsync(stdin, stdout, new StringWriter(),
+            (input, consumer, ct) => Task.CompletedTask, CancellationToken.None, steerInput: received.Add);
+
+        Assert.Equal(0, exitCode);
+        Assert.Empty(received);
+        Assert.Contains("text 字段", stdout.ToString());
+    }
+
     [Fact]
     public async Task SetPermissionMode_ValidMode_EmitsChangedWithAppliedValue() {
         var applied = new List<string>();

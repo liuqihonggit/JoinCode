@@ -58,6 +58,9 @@ public sealed class ClarifyModeEngine(
     /// <summary>开始新会话。</summary>
     public void StartNewConversation() => inner.StartNewConversation();
 
+    /// <summary>轮内注入（TASK415）— 透传内层。</summary>
+    public bool Steer(string text) => inner.Steer(text);
+
     /// <summary>引擎存活。</summary>
     public bool IsAlive => inner.IsAlive;
 

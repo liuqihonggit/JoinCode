@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **177** / 阈值 **6** / 参数 **1226** / TUI 参数 **100**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **177** / 阈值 **6** / 参数 **1226** / TUI 参数 **108**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -1520,9 +1520,11 @@
 
 | key | 类型 | 默认 | 说明 |
 |---|---|---|---|
+| `AtFileSuggester.IncludeIgnored` | int | 1 | @ 文件补全是否包含被 .gitignore 忽略的文件（TASK416，对齐 Kimi Code 2.6）：1 = 包含但排在未忽略文件之后，0 = 排除（旧语义）。 |
 | `AtFileSuggester.IndexTimeToLiveMs` | int | 30000 | 索引存活时长 ms（超时下次建议惰性重建 — 目录变更最迟此时长后可见）。 |
 | `AtFileSuggester.MaxIndexedFiles` | int | 50000 | 枚举文件数截断守卫（大仓库防卡死 — 基准 git ls-files 5s 超时的同步等价）。 |
 | `AtFileSuggester.MaxSuggestions` | int | 20 | 建议条数上限（基准 typeahead file suggestions 上限 20）。 |
+| `AtFileSuggester.PreferExactMatch` | int | 1 | @ 文件补全是否精确匹配优先（TASK416，对齐 Kimi Code 2.10）：1 = 完全相等的文件名/路径 > 前缀 > 包含（同质量未忽略优先、路径短优先），0 = 仅按路径长度排序。 |
 | `BackgroundTaskPanel.EvictAfterMs` | int | 5000 | 后台任务面板终态条目驻留时长（毫秒） |
 | `BackgroundTaskPanel.MaxVisible` | int | 10 | 最大可见条数（对齐 MaxQueuedInputs=10 / SubagentGroupCoordinator.MaxVisible 先例 — 防 300 规模刷屏）。 |
 | `CellDiffer.MergeGapThreshold` | int | 8 | 帧差分段合并的最大间隙列数 |
@@ -1559,12 +1561,16 @@
 | `RawStdinPump.CommandCapacity` | int | 64 | 解析命令邮箱容量（读线程解码块 + 帧拍冲刷屏障；有界背压防无界增长）。 |
 | `ReplNotifications.DefaultTimeoutMs` | long | 8000 | 默认显示时长（基准 DEFAULT_TIMEOUT_MS = 8000ms）。 |
 | `ReplShell.BashDirectTimeoutMs` | long | 30000 | Bash 直通命令超时（毫秒） |
+| `ReplShell.CtrlCCopySelection` | int | 1 | 存在文本选区时 Ctrl+C 优先复制选中文本并清选区（TASK415，对齐 Kimi Code 2.6 全屏 Ctrl-C 复制选区）：1 = 复制不打断回合，0 = 既有行为（任意键先清选区，ctrl+c 走打断/退出）。 |
 | `ReplShell.EscInterruptConfirm` | int | 1 | 忙时按 Esc 是否需要双击确认才打断（1 首按提示再按一次才中断，0 单击即中断） |
 | `ReplShell.EscapeDoubleClickWindowMs` | int | 800 | Esc 双击窗口时长（ms — 闲时双击清空输入的判定窗口；基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800）。 |
 | `ReplShell.ExitConfirmWindowMs` | int | 800 | ctrl+d/ctrl+c 退出双击确认窗口时长（ms — 基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800 统一； 窗口内二次空输入按下才退出，通知提示与窗口同长自然到期清除）。 |
+| `ReplShell.FindCommand` | int | 1 | TUI 本地命令 /find（TASK416，对齐 Kimi Code 2.9 会话内查找）：1 = 输入 /find [关键词] 进入详细转录并打开搜索栏（带关键词时直接跳到首个匹配），0 = 关闭（按普通文本提交给引擎）。 |
+| `ReplShell.FollowUpSteer` | int | 0 | 忙时提交行为（TASK415，对齐 Kimi Code 2.7/2.11 Follow-up Steer）：1 = 忙中回车把普通文本注入当前运行回合（下一 step 开头生效、即时回显用户消息），0 = 既有排队等本轮结束语义。斜杠命令与带附件提交恒走排队。 |
 | `ReplShell.GlobalSearchDebounceMs` | int | 300 | 原 repl/ReplShell.Dialogs.cs 常量 GlobalSearchDebounceMs |
 | `ReplShell.ImageNotFoundNoticeMs` | long | 1000 | 剪贴板未找到图片提示停留时长（毫秒） |
 | `ReplShell.MaxQueuedInputs` | int | 10 | 排队输入条数上限（守卫 — 狂敲防队列无限膨胀：满后新输入丢弃带反馈）。 |
+| `ReplShell.ReloadTuiCommand` | int | 1 | TUI 本地命令 /reload-tui（TASK416，对齐 Kimi Code 2.12）：1 = 重新加载用户键位配置、清空 @ 文件补全索引并重读主题（含终端深浅色重新探测），0 = 关闭。 |
 | `ReplShell.TerminalResumeGapMs` | long | 5000 | stdin 静默 gap 阈值（ms）— 超过即重断言终端模式（bracketed paste 等可能被外部重置）。 |
 | `ReplShell.TickMs` | int | 50 | 动画 tick 周期（基准 spinner setInterval 50ms）。 |
 | `ReplView.CompactRowsThreshold` | int | 24 | 小终端塌缩阈值（TASK066 F3 — 基准 PromptInputFooter.tsx:110 isShort = rows &lt; 24： 全屏 bottom slot flexShrink=0 每行挤占消息区，行数不足先丢可选行 — footer 附加行 （C# Row2 通知/告警/Token 警告 — 基准塌 StatusLine）+ spinner lastToolInfo 行 （ICompactAware 投影抑制）；工具进度域 rows &lt; N*9+7 塌缩在 Driver 侧既有实现 （ToolFoldingPolicy.ShouldCondense — AgentTool/UI.tsx:469-470 公式）。 rows ≥ 阈值零破坏走原路径。 |
@@ -1595,6 +1601,8 @@
 | `SubagentGroup.MaxVisible` | int | 10 | 最大可见条数（对齐模型选择器 visibleOptionCount=Math.min(10, n) 先例；基准组内无截断靠虚拟化，本项目窗口为对等机制）。 |
 | `SuggestionBox.MaxVisibleItems` | int | 6 | 可见条数上限（基准非全屏 maxVisibleItems = min(6, rows-3)，TUI 固定 6）。 |
 | `TerminalTitleTracker.FrameIntervalMs` | int | 960 | 帧间隔 ms（基准 REPL.tsx:475 TITLE_ANIMATION_INTERVAL_MS = 960）。 |
+| `ThemeSelection.AutoFollowTerminal` | int | 1 | 主题 auto 是否跟随终端深浅色（TASK416，对齐 Kimi Code 2.11）：1 = 启动时经 OSC 11 查询终端背景色并按亮度判定 light/dark（无应答回退按小时），0 = 仅按小时解析（6-18 点 light）。 |
+| `ThemeSelection.BackgroundQueryTimeoutMs` | int | 250 | OSC 11 终端背景色查询超时毫秒（超时无应答回退按小时解析）。 |
 | `ThinkingLifecycle.DurationDisplayMs` | long | 2000 | 时长展示窗口（基准 setTimeout(clear, 2000)）。 |
 | `ThinkingLifecycle.MinThinkingDisplayMs` | long | 2000 | thinking 最短总展示时长（基准 2000ms）。 |
 | `TokenUsageTracker.AutoCompactBufferTokens` | long | 13000 | 自动压缩缓冲（基准 AUTOCOMPACT_BUFFER_TOKENS = 13000 — limit 减得自动压缩触发线）。 |

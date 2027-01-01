@@ -330,7 +330,7 @@ public static class Program {
         }
         // TASK077 — 启动诊断行保存（纫入 TUI 渲染 — 应用内选区覆盖，不写 Console.Error 避免 scrollback 重复）
         // TASK108 P12 — 携带语义：状态行 dim、诊断行 Warning（首帧「引擎启动中…」不再画成错误红）
-        var startupLines = BuildStartupLines();
+        var startupLines = BuildStartupLines(TuiDisplayFlags.StartupSummaryVerbose);
         using var logLevelScope = EnvVarScope.Set("JCC_LOG_LEVEL", "Error");
         TestEnvironmentDetector.ForceNonInteractive = true;
 
@@ -357,6 +357,8 @@ public static class Program {
 
         // TASK078 — 闭包包装的 lazy 委托引用（引擎就绪后填充，ReplShell 构造时用闭包捕获）
         var refs = new InteractiveHostRefs();
+        // TASK416 — 终端查询器交给宿主引用：引擎加载完成后 OSC 11 探测背景色（主题 auto 跟随终端）
+        refs.TerminalQuerier = terminalQuerier;
 
         // TASK078 — LazyEngine 占位 IReplEngine（首帧用，后台引擎就绪后 AttachReal 注入）
         var lazyEngine = new LazyEngine();
@@ -384,6 +386,12 @@ public static class Program {
         public Func<string, Task>? SaveThemeAsync;
         public Func<string?>? StatusLineModelProvider;
         public Func<string, bool>? GitignorePredicate;
+        /// <summary>TASK416 — 终端查询器（引擎加载完成后探测 OSC 11 背景色 → 主题 auto 跟随终端深浅色）。</summary>
+        public TerminalQuerier? TerminalQuerier;
+        /// <summary>TASK416 — 最近一次 OSC 11 探测结果（true = 浅色背景；null = 未知回退按小时）。</summary>
+        public bool? LightTerminalBackground;
+        /// <summary>TASK416 — /reload-tui 主题重读委托（宿主绑定：重读 theme 设置并重新探测终端背景）。</summary>
+        public Func<Task<string?>>? ReloadTuiAsync;
 
         public void OnAuthSettled(bool success) {
             if (!success) return;
@@ -407,7 +415,7 @@ public static class Program {
         var issueOwnerRepo = await ResolveIssueOwnerRepoAsync().ConfigureAwait(false);
         var highlighter = Environment.GetEnvironmentVariable("JCC_NO_SYNTAX_HIGHLIGHT") is null ? new TextMateCodeHighlighter(dark: true) : null;
         var shell = new ReplShell(engine: lazyEngine, banner: banner, output: tuiOutput, new ReplShellOptions { Commands = null, Keybindings = keybindingLoad.Profile, InputPump = inputPump, TerminalStatus = terminalStatus, AlternateScreen = new AlternateScreenController(tuiOutput.Write), Clipboard = text => refs.Clipboard?.Invoke(text), CopySelection = text => refs.CopySelection?.Invoke(text), OpenUrl = OpenUrlInBrowser, OpenFile = path => _ = ExternalEditorLauncher.EditAsync(path), OnStopTask = (kind, taskId) => refs.OnStopTask?.Invoke(kind, taskId), OnAuthSettled = refs.OnAuthSettled, SaveThemeAsync = name => refs.SaveThemeAsync?.Invoke(name) ?? Task.CompletedTask, StatusLineModelProvider = () => refs.StatusLineModelProvider?.Invoke(), GitignorePredicate = path => refs.GitignorePredicate?.Invoke(path) ?? false, LaunchExternalEditor = text => ExternalEditorLauncher.EditAsync(text), SaveExportAsync = text => SaveConversationExportAsync(text), SearchSource = new RipgrepSearcher(), LoadImageFromFile = LoadImageFromFile, ReadClipboardImage = ReadClipboardImage, WheelBaseLines = WheelSpeedTracker.ParseScrollSpeedBase(
-                Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")), IssueOwnerRepo = issueOwnerRepo, ShellTimeoutSeconds = 120, WorkspaceRoot = Environment.CurrentDirectory, KittyKeyboard = kittyKeyboard, CodeHighlighter = highlighter, StreamingProjector = new StreamingMarkdownProjector(), SlashArgumentCompletion = JccFeatureFlags.SlashArgCompletionEnabled, SlashArgumentEnterTyped = JccFeatureFlags.SlashArgEnterTypedEnabled, ComposerUndoRedo = JccFeatureFlags.ComposerUndoRedoEnabled, ComposerUndoAttachments = JccFeatureFlags.ComposerUndoAttachmentsEnabled, VimExtraBindings = JccFeatureFlags.VimExtraBindingsEnabled, VimRedoKey = JccFeatureFlags.VimRedoKeyEnabled, TuiFocusMode = JccFeatureFlags.TuiFocusEnabled, TuiFocusHidePanels = JccFeatureFlags.TuiFocusHidePanelsEnabled });
+                Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")), IssueOwnerRepo = issueOwnerRepo, ShellTimeoutSeconds = 120, WorkspaceRoot = Environment.CurrentDirectory, KittyKeyboard = kittyKeyboard, CodeHighlighter = highlighter, StreamingProjector = new StreamingMarkdownProjector(), SlashArgumentCompletion = JccFeatureFlags.SlashArgCompletionEnabled, SlashArgumentEnterTyped = JccFeatureFlags.SlashArgEnterTypedEnabled, ComposerUndoRedo = JccFeatureFlags.ComposerUndoRedoEnabled, ComposerUndoAttachments = JccFeatureFlags.ComposerUndoAttachmentsEnabled, VimExtraBindings = JccFeatureFlags.VimExtraBindingsEnabled, VimRedoKey = JccFeatureFlags.VimRedoKeyEnabled, TuiFocusMode = JccFeatureFlags.TuiFocusEnabled, TuiFocusHidePanels = JccFeatureFlags.TuiFocusHidePanelsEnabled, IsLightTerminalBackground = () => refs.LightTerminalBackground, ReloadTuiAsync = () => refs.ReloadTuiAsync?.Invoke() ?? Task.FromResult<string?>(null), KeybindingConfigPath = KeybindingLoader.DefaultPath, FooterHint = TuiDisplayFlags.StartupSummaryVerbose ? null : ConfigSurfaceCatalog.BuildStartupFooterHint() });
         foreach (var (line, kind) in startupLines) {
             shell.AddStartupLine(line, kind);
         }
@@ -452,17 +460,14 @@ public static class Program {
         }
     }
 
-    private static List<(string Text, StartupLineKind Kind)> BuildStartupLines() {
+    internal static List<(string Text, StartupLineKind Kind)> BuildStartupLines(bool verboseStartup) {
         var startupLines = new List<(string Text, StartupLineKind Kind)>();
         AppendStartupLine(startupLines, ReplShell.EngineStartingLine);
-        // DSG070：启动摘要 —— 配置入口 / 扩展目录 / 状态缓存与 README 地图（唯一来源 ConfigSurfaceCatalog）
-        var summaryLines = ConfigSurfaceCatalog.BuildStartupSummary();
-        if (!TuiDisplayFlags.StartupSummaryVerbose) {
-            // 紧凑档（默认）：首屏只留配置入口与自检命令，其余目录说明收进 /config guide（入口不丢，首屏还给对话）
-            AppendStartupLine(startupLines, summaryLines[0]);
-            AppendStartupLine(startupLines, "配置地图与扩展目录说明：/config guide");
-        } else {
-            foreach (var summaryLine in summaryLines)
+        // DSG070 → TASK417：启动摘要收编 —— 默认不再把配置路径说明压在 LOGO 上方（首屏还给品牌与对话）；
+        // 配置/地图入口改为 footer 右下常驻提示（见 CreateConfiguredShellAsync.FooterHint）。
+        // JCC_TUI_VERBOSE_STARTUP=1 时保留完整 4 行摘要（唯一来源 ConfigSurfaceCatalog），列在 banner 下方。
+        if (verboseStartup) {
+            foreach (var summaryLine in ConfigSurfaceCatalog.BuildStartupSummary())
                 AppendStartupLine(startupLines, summaryLine);
         }
         // 字形能力探测 —— legacy console 缺 ❯ 等字形时降级为 ASCII 等价字形
@@ -532,24 +537,41 @@ public static class Program {
         var argumentCompletion = JccFeatureFlags.SlashArgCompletionEnabled
             ? await ArgumentCompletionAssembly.LoadAsync(session.Services).ConfigureAwait(false)
             : null;
-        var commands = ApplyPickerHints(
+        var commands = WithTuiLocalCommands(ApplyPickerHints(
             SlashCommandSource.Load(session.Services),
             ModelPickerAssembly.LoadModelArgumentValues(session.Services),
-            argumentCompletion);
+            argumentCompletion));
         // TASK214 — /model 参数值域随供应商/模型切换刷新（否则补全停留在启动时清单）
         var pickerEngine = BuildPickerEngine(session, shell, argumentCompletion);
-        var preferences = await LoadHostPreferencesAsync(session).ConfigureAwait(false);
+        var preferences = await LoadHostPreferencesAsync(session, refs).ConfigureAwait(false);
         await BindLoadedSessionUiAsync(shell, session, lazyEngine, refs, commands, pickerEngine, preferences).ConfigureAwait(false);
         ApplyLoadedSessionStartupHints(session, shell);
     }
 
     private static void RefreshModelArguments(ReplShell shell, EngineSession session, ArgumentCompletionValues? argumentCompletion) {
         shell.AttachEngineServices(
-            ApplyPickerHints(
-                SlashCommandSource.Load(session.Services),
-                ModelPickerAssembly.LoadModelArgumentValues(session.Services),
-                argumentCompletion),
+            WithTuiLocalCommands(
+                ApplyPickerHints(
+                    SlashCommandSource.Load(session.Services),
+                    ModelPickerAssembly.LoadModelArgumentValues(session.Services),
+                    argumentCompletion)),
             themeName: null, commandUsage: null, statusLineTemplate: null);
+    }
+
+    /// <summary>TASK416 — 追加 TUI 本地拦截命令到补全清单（由 ReplShell SubmitController 本地消费，不过引擎）：
+    /// find = /find [关键词] 会话内查找（Kimi 2.9）；reload-tui = /reload-tui 重载键位/主题/@ 索引（Kimi 2.12）。
+    /// 仅当对应 TuiParam 开关开启（默认开）时加入 — 关闭时命令按普通文本透传引擎，不应出现在建议里。</summary>
+    private static IReadOnlyList<CommandSuggestion> WithTuiLocalCommands(IReadOnlyList<CommandSuggestion> commands) {
+        var extras = new List<CommandSuggestion>(2);
+        if (TuiParams.GetInt("ReplShell.FindCommand") != 0) {
+            extras.Add(new CommandSuggestion("find", "搜索会话内容（详细转录内高亮匹配）", [], IsHidden: false,
+                ArgumentHint: "关键词", IsAvailableWithoutLogin: true));
+        }
+        if (TuiParams.GetInt("ReplShell.ReloadTuiCommand") != 0) {
+            extras.Add(new CommandSuggestion("reload-tui", "重新加载 TUI 配置（键位 / 主题 / @ 文件索引）", [], IsHidden: false,
+                IsAvailableWithoutLogin: true));
+        }
+        return extras.Count == 0 ? commands : [.. commands, .. extras];
     }
 
     private static CommandPickerEngine BuildPickerEngine(EngineSession session, ReplShell shell, ArgumentCompletionValues? argumentCompletion) {
@@ -582,8 +604,10 @@ public static class Program {
         string? ThemeName, CommandUsageMemory? CommandUsage, bool VimMode, string? StatusLineTemplate,
         string? DefaultShell, Func<string, bool>? GitignorePredicate);
 
-    private static async Task<SessionUiPreferences> LoadHostPreferencesAsync(EngineSession session) {
-        var themeName = await LoadThemeNameAsync(session.Services).ConfigureAwait(false);
+    private static async Task<SessionUiPreferences> LoadHostPreferencesAsync(EngineSession session, InteractiveHostRefs refs) {
+        // TASK416 — 先经 OSC 11 探测终端背景深浅色（Kimi 2.11 主题 auto 跟随终端）：无应答/开关关 → null 回退按小时
+        refs.LightTerminalBackground = await DetectLightTerminalBackgroundAsync(refs.TerminalQuerier).ConfigureAwait(false);
+        var themeName = await LoadThemeNameAsync(session.Services, refs.LightTerminalBackground).ConfigureAwait(false);
         var commandUsage = await CommandUsageMemory.LoadAsync(CommandUsageMemory.DefaultFilePath).ConfigureAwait(false);
         var vimMode = await LoadVimModeAsync(session.Services).ConfigureAwait(false);
         var statusLineTemplate = await LoadStatusLineTemplateAsync(session.Services).ConfigureAwait(false);
@@ -607,6 +631,8 @@ public static class Program {
         refs.SaveThemeAsync = name => SaveThemeAsync(session.Services, name);
         refs.StatusLineModelProvider = () => session.Services.GetService<IFastModeService>()?.PrimaryModelId;
         refs.GitignorePredicate = preferences.GitignorePredicate;
+        // TASK416 — /reload-tui 主题重读：重新探测终端背景色 + 重读 settings theme
+        refs.ReloadTuiAsync = () => ReloadTuiThemeAsync(session, refs);
 
         // TASK078 — 注入真实引擎 + 引擎服务
         lazyEngine.AttachReal(transparencyEngine);
@@ -771,7 +797,30 @@ public static class Program {
         }
     }
 
-    private static async Task<string?> LoadThemeNameAsync(IServiceProvider services) {
+    /// <summary>TASK416 — 经 OSC 11 探测终端背景色是否浅色（Kimi 2.11 主题 auto 跟随终端）：
+    /// ThemeSelection.AutoFollowTerminal 关闭或查询器缺失 → null；超时/无应答/非法负载由 QueryLightBackgroundAsync 返回 null，
+    /// 调用方回退按小时解析。任何异常均降级 null（探测失败绝不影响启动与交互）。</summary>
+    private static async Task<bool?> DetectLightTerminalBackgroundAsync(TerminalQuerier? querier) {
+        if (querier is null || !ThemeSelection.AutoFollowTerminal) {
+            return null;
+        }
+
+        try {
+            var timeoutMs = ThemeSelection.BackgroundQueryTimeoutMs;
+            return await querier.QueryLightBackgroundAsync(TimeSpan.FromMilliseconds(timeoutMs)).ConfigureAwait(false);
+        } catch (Exception ex) when (ex is ObjectDisposedException or IOException or InvalidOperationException) {
+            return null;
+        }
+    }
+
+    /// <summary>TASK416 — /reload-tui 主题重读：重新探测终端背景色并写回 refs（供之后 /theme auto 解析用），
+    /// 再重读 settings theme（auto 按最新探测结果解析）；返回解析后的主题名（null = 未配置/读取失败 → 主题不变）。</summary>
+    private static async Task<string?> ReloadTuiThemeAsync(EngineSession session, InteractiveHostRefs refs) {
+        refs.LightTerminalBackground = await DetectLightTerminalBackgroundAsync(refs.TerminalQuerier).ConfigureAwait(false);
+        return await LoadThemeNameAsync(session.Services, refs.LightTerminalBackground).ConfigureAwait(false);
+    }
+
+    private static async Task<string?> LoadThemeNameAsync(IServiceProvider services, bool? terminalIsLight = null) {
         try {
             var config = services.GetService<IConfigurationService>();
             if (config is null) {
@@ -779,13 +828,14 @@ public static class Program {
             }
 
             var theme = await config.GetAsync("theme").ConfigureAwait(false);
-            if (string.IsNullOrEmpty(theme) || theme == "auto") {
-                return theme == "auto"
-                    ? ThemeSelection.ResolveAutoName(DateTime.Now.Hour)
-                    : null;
+            if (string.IsNullOrEmpty(theme)) {
+                return null;
             }
 
-            return theme;
+            // TASK416 — auto：终端背景探测结果优先（浅色 → light / 深色 → dark），未知时回退按小时（6-18 light）
+            return theme == "auto"
+                ? ThemeSelection.ResolveAutoName(DateTime.Now.Hour, terminalIsLight)
+                : theme;
         } catch (Exception ex) when (ex is InvalidOperationException or IOException) {
             return null;
         }

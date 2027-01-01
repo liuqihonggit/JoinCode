@@ -18,6 +18,9 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
     private readonly BackgroundTaskEventPump? _backgroundPump;
     private readonly NewConversationStarter? _startNewConversation;
     private readonly Action? _onInterrupt;
+    // TASK415 — 轮内注入（steer）：引擎单例邮箱按会话寻址；会话经提供者实时取（/clear 换代后不投旧会话）
+    private readonly ISteerInputMailbox? _steerMailbox;
+    private readonly Func<SessionId?>? _sessionProvider;
     // 查询状态只由 Actor 单写者修改；ConcurrentDictionary 供读侧无锁观察
     private readonly Channel<TurnCommand> _commands = Channel.CreateBounded<TurnCommand>(
         new BoundedChannelOptions(64) { SingleReader = true, SingleWriter = false, FullMode = BoundedChannelFullMode.Wait });
@@ -35,12 +38,14 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
     ///（G3 可选 — 生产侧绑定 SessionEpochSwitcher.BeginNewAsync，null = 无会话概念宿主纯标记零成本）。</summary>
     public EngineTurnClient(TurnExecutor executeTurn, PermissionModeApplier? applyPermissionMode = null,
         BackgroundTaskEventPump? backgroundPump = null, NewConversationStarter? startNewConversation = null,
-        Action? onInterrupt = null) {
+        Action? onInterrupt = null, ISteerInputMailbox? steerMailbox = null, Func<SessionId?>? sessionProvider = null) {
         _executeTurn = executeTurn;
         _applyPermissionMode = applyPermissionMode;
         _backgroundPump = backgroundPump;
         _startNewConversation = startNewConversation;
         _onInterrupt = onInterrupt;
+        _steerMailbox = steerMailbox;
+        _sessionProvider = sessionProvider;
         // 启动握手等无查询身份的会话级事件走独立 consumer（不污染查询事件归因）
         _bootstrapConsumer = new InProcessEventConsumer(_events, messageIds: _messageIds);
         _ = Task.Run(ProcessCommandsAsync);
@@ -103,6 +108,24 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
     /// <summary>打断指定查询（null = 全部在途查询；阶段 1 由 ReplShell 按聚焦 task 传显式 id）。</summary>
     public void Interrupt(QueryId? queryId = null) {
         Post(new TurnInterruptCommand(queryId, NewCompletion()));
+    }
+
+    /// <summary>轮内注入（TASK415 — 对齐 Kimi Code 2.7/2.11 Follow-up Steer）：把忙碌期间的用户输入
+    /// 投递 ISteerInputMailbox，由查询循环在下一 step 开头写入查询历史（不新开查询、不打断当前回合）。
+    /// 受理条件 = 邮箱已装配 + 会话 ID 有效；邮箱缺失/会话为空返回 false 供调用方回退排队路径。</summary>
+    /// <param name="text">注入文本（提交原文）。</param>
+    /// <returns>是否已投递受理。</returns>
+    public bool Steer(string text) {
+        if (_steerMailbox is null || string.IsNullOrWhiteSpace(text)) {
+            return false;
+        }
+
+        if ((_sessionProvider?.Invoke()) is not { } sessionId || sessionId.IsEmpty) {
+            return false;
+        }
+
+        _steerMailbox.Enqueue(sessionId, text);
+        return true;
     }
 
     /// <summary>应用权限模式 — 成功发 permission_mode_changed（实际生效值，被安全闸拦截时与请求值不同）；无效/无权限系统发 Error 诱导。</summary>

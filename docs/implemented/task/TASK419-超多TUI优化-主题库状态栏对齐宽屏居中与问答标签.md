@@ -32,7 +32,7 @@
 | 问答题键位 | `←/→` 切换题目（首末 clamp 不环绕，切题重置本题焦点、保留多选 Answers）；底部提示新增 `数字键 直选` 与多题 `←/→ 切换题目`，并调整顺序确保 60 列内箭头提示可见 | 原左右键未绑定；数字键直选降低问答成本 |
 | 审批弹窗提示 | `PermissionRequestItem.RenderEscHint` 上下文键位（`ctrl+e` / `Tab`）优先渲染，其后追加 `数字键 快速选择 · ↑↓ 选择 · Enter 确认` | 窄终端先保住场景相关提示，通用提示随后；既有 48 列测试逐字断言保持兼容 |
 | 清理未消费预留 | 删除 `Transcript.UserMessageSummary` 占位 TuiParam（研究中的「用户消息摘要吸顶」本轮未实装，避免 /status 类误导与门禁报未消费） | 参数目录门禁要求每个 TuiParam 有消费点；未实装能力不伪装开关 |
-| 生成物与策略 | 重新生成 `modules/tools/cli_nodes/groups/slash/help.txt`、`docs/reference/slash-commands.md`、`docs/reference/params.md`；`resources/tools/policies/slash.yaml` 为 `/statusline` 补 `value` 参数 allow | 生成物禁止手改；有参必有授权项；文档计数 TUI 参数 119→121、task 274→275 |
+| 生成物与策略 | 重新生成 `modules/tools/cli_nodes/groups/slash/help.txt`、`docs/reference/slash-commands.md`、`docs/reference/params.md`；`resources/tools/policies/slash.yaml` 为 `/statusline` 补 `value` 参数 allow，并用 `Generate-CliToolPolicies.py --trust-only` 同步 `resources/tools/policy_trust.yaml` 哈希 | 生成物禁止手改；有参必有授权项；策略内容与信任目录哈希必须一致；文档计数 TUI 参数 119→121、task 274→275 |
 
 ## 3. 落地清单（四列验收）
 
@@ -66,7 +66,7 @@
 - `Host.Tests` 全量复跑通过（首轮偶发环境抖动后复跑 0 失败）。
 - `Composition.Tests` → **2006/2007**，唯一失败 `StatusCommandTest.Execute_HubProtocol_ShouldReportHubManagedNotMissing` 为本机凭据环境（输出把 `DEEPSEEK_API_KEY` 凭据状态投影到 Hub 用例）导致的既有环境依赖，与本次改动文件无交集。
 - `dotnet build modules/apps/cli/JoinCode.csproj -c Release` 通过。
-- 生成器：`python scripts/generate_slash_cli_node.py`、`Gen-UserReferenceDocs.py`、`Sync-OrgReferenceDocs.py` 已执行；`docs/reference/params.md` TUI 参数 115→117，`slash-commands.md` `/theme` 12 值 / `/statusline align` 已更新。
+- 生成器：`python scripts/generate_slash_cli_node.py`、`Gen-UserReferenceDocs.py`、`Sync-OrgReferenceDocs.py`、`Generate-CliToolPolicies.py --trust-only` 已执行；`docs/reference/params.md` TUI 参数 115→117，`slash-commands.md` `/theme` 12 值 / `/statusline align` 已更新；`policy_trust.yaml` 的 `cli.slash` 哈希同步，`Verify-ToolNodes.ps1 -DeclarationsOnly` 与 `CliToolPolicyTrustTests` 通过。
 - 本地门禁：`Verify-SlashCommandPolicies.py`、`Verify-FeatureFlagCatalog.py`、`Verify-EnvCatalog.py`、`Verify-PrimitiveCatalog.py`、`Verify-ConstClassification.py`、`Verify-StyleGate.py`、`Verify-LineEndings.py`、`Verify-DocMetadata.py --check-index`、`Verify-TaskNumbering.py`、`Verify-JccaRegulation.py` 均通过。
 
 ## 6. 未验证与说明

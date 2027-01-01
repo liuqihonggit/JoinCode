@@ -99,8 +99,12 @@ public sealed partial class AgentHubServer {
             await ForwardChatRequestAsync(context, entry, providerName, requestBody, resolvedKey, apiKey, isAnthropic, isStream, cancellationToken).ConfigureAwait(false);
         } catch (Exception ex) {
             _logger?.LogError(ex, "[AgentHubServer] 转发请求到 Provider '{Provider}' 失败", providerName);
+            var baseException = ex.GetBaseException();
+            var detail = string.IsNullOrWhiteSpace(baseException.Message) ? ex.Message : baseException.Message;
             context.Response.StatusCode = 502;
-            await WriteJsonResponseAsync(context.Response, new HubErrorResponse { Error = ex.Message }).ConfigureAwait(false);
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
+                Error = $"供应商 '{providerName}' 上游连接中断或请求发送失败：{detail} —— 检查网络连接与 API 服务状态后重试（也可运行 /doctor 看完整诊断）；若问题持续，运行 /model 换供应商",
+            }).ConfigureAwait(false);
         }
     }
 
@@ -158,6 +162,16 @@ public sealed partial class AgentHubServer {
             }).ConfigureAwait(false);
             return;
         }
+
+        if (!upstreamResponse.IsSuccessStatusCode) {
+            var failureBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            context.Response.StatusCode = (int)upstreamResponse.StatusCode;
+            await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
+                Error = BuildUpstreamFailureMessage(providerName, upstreamResponse.StatusCode, upstreamResponse.ReasonPhrase, failureBody),
+            }).ConfigureAwait(false);
+            return;
+        }
+
         await RelayUpstreamResponseAsync(context, upstreamResponse, providerName, isStream, cancellationToken).ConfigureAwait(false);
     }
 
@@ -387,6 +401,25 @@ public sealed partial class AgentHubServer {
             ? $"该 Key 来自环境变量 {resolvedKey.EnvironmentVariableName}（优先级高于登录写入）：更新该环境变量后重启 jcchub（或结束 Hub 让 jcc 自动拉起）"
             : $"在 jcc 里运行 /login {providerName} 更新凭据";
         return $"供应商 '{providerName}' 的 API Key 被上游拒绝（可能已失效、欠费或被封禁）：{detail} —— {nextStep}，或运行 /model 换供应商";
+    }
+
+    /// <summary>上游非鉴权类失败（5xx/429/网关重置等）的错误文案 —— 保留状态码/原因短语/上游原句，补供应商名与下一步，
+    /// 避免空体到达客户端时只剩裸状态码与「(空响应体)」。</summary>
+    private static string BuildUpstreamFailureMessage(string providerName, HttpStatusCode statusCode, string? reasonPhrase, string upstreamBody) {
+        var reason = string.IsNullOrWhiteSpace(reasonPhrase) ? string.Empty : $"（{reasonPhrase}）";
+        var detail = ExtractUpstreamMessage(upstreamBody);
+        var detailClause = string.IsNullOrWhiteSpace(detail)
+            ? string.Empty
+            : $"：{detail}";
+        if (string.IsNullOrEmpty(detailClause) && string.IsNullOrWhiteSpace(reasonPhrase)) {
+            detailClause = "：上游未返回详情";
+        }
+
+        var status = (int)statusCode;
+        var nextStep = statusCode == HttpStatusCode.TooManyRequests
+            ? "上游限流，请稍后重试；"
+            : "检查网络连接与 API 服务状态后重试（也可运行 /doctor 看完整诊断）；";
+        return $"供应商 '{providerName}' 上游返回 HTTP {status}{reason}{detailClause} —— {nextStep}若问题持续，运行 /model 换供应商";
     }
 
     /// <summary>从上游错误体取一句可读的话（JSON error.message 优先；非 JSON 截断原文）。</summary>

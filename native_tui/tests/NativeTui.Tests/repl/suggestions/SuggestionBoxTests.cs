@@ -39,9 +39,9 @@ public sealed class SuggestionBoxTests
         Assert.Contains("还有 4 条", hint);
         Assert.Contains("↑↓", hint);
         Assert.Contains("Tab", hint);
-        // 列表本身仍只占 6 行
-        Assert.Equal("/cmd0", RowText.Of(screen, 0, 0, 5).TrimEnd());
-        Assert.Equal("/cmd5", RowText.Of(screen, 5, 0, 5).TrimEnd());
+        // 列表本身仍只占 6 行（TASK418 图标列开启：名称自第 2 列起）
+        Assert.Equal("/cmd0", RowText.Of(screen, 0, 2, 5).TrimEnd());
+        Assert.Equal("/cmd5", RowText.Of(screen, 5, 2, 5).TrimEnd());
     }
 
     /// <summary>不溢出时不多渲染提示行（布局零变化）。</summary>
@@ -64,11 +64,11 @@ public sealed class SuggestionBoxTests
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 6), Theme.Dark, Items(3), selectedIndex: 0, nameColumnWidth: 12);
 
-        Assert.Equal("/cmd0", RowText.Of(screen, 0, 0, 5));
-        Assert.Equal("desc", RowText.Of(screen, 0, 12, 4));
-        Assert.Equal("/cmd1", RowText.Of(screen, 1, 0, 5));
-        Assert.Equal("desc", RowText.Of(screen, 1, 12, 4));
-        Assert.Equal("/cmd2", RowText.Of(screen, 2, 0, 5));
+        Assert.Equal("/cmd0", RowText.Of(screen, 0, 2, 5));
+        Assert.Equal("desc", RowText.Of(screen, 0, 14, 4));
+        Assert.Equal("/cmd1", RowText.Of(screen, 1, 2, 5));
+        Assert.Equal("desc", RowText.Of(screen, 1, 14, 4));
+        Assert.Equal("/cmd2", RowText.Of(screen, 2, 2, 5));
         Assert.Equal(Cell.Blank, screen[3, 0]);
     }
 
@@ -80,7 +80,7 @@ public sealed class SuggestionBoxTests
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 6), Theme.Dark, Items(3), selectedIndex: 1, nameColumnWidth: 12);
 
-        var selected = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion });
+        var selected = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion, Background = Theme.Dark.SelectionBg });
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         Assert.Equal(dim, screen[0, 0].StyleId);
         Assert.Equal(selected, screen[1, 0].StyleId);
@@ -95,8 +95,8 @@ public sealed class SuggestionBoxTests
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 6), Theme.Dark, Items(1), selectedIndex: 0, nameColumnWidth: 12);
 
-        Assert.Equal("desc", RowText.Of(screen, 0, 12, 4));
-        Assert.Equal(string.Empty, RowText.Of(screen, 0, 5, 7).TrimEnd());
+        Assert.Equal("desc", RowText.Of(screen, 0, 14, 4));
+        Assert.Equal(string.Empty, RowText.Of(screen, 0, 7, 7).TrimEnd());
     }
 
     /// <summary>滚动窗口：选中项居中（selected=7 → startIndex=4，窗口 [4,10)）。</summary>
@@ -107,9 +107,9 @@ public sealed class SuggestionBoxTests
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 6), Theme.Dark, Items(10), selectedIndex: 7, nameColumnWidth: 12);
 
-        Assert.Equal("/cmd4", RowText.Of(screen, 0, 0, 5).TrimEnd());
-        Assert.Equal("/cmd7", RowText.Of(screen, 3, 0, 5).TrimEnd());
-        Assert.Equal("/cmd9", RowText.Of(screen, 5, 0, 5).TrimEnd());
+        Assert.Equal("/cmd4", RowText.Of(screen, 0, 2, 5).TrimEnd());
+        Assert.Equal("/cmd7", RowText.Of(screen, 3, 2, 5).TrimEnd());
+        Assert.Equal("/cmd9", RowText.Of(screen, 5, 2, 5).TrimEnd());
     }
 
     /// <summary>滚动窗口钳制：选中靠前时 startIndex=0。</summary>
@@ -120,8 +120,8 @@ public sealed class SuggestionBoxTests
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 6), Theme.Dark, Items(10), selectedIndex: 1, nameColumnWidth: 12);
 
-        Assert.Equal("/cmd0", RowText.Of(screen, 0, 0, 5).TrimEnd());
-        Assert.Equal("/cmd1", RowText.Of(screen, 1, 0, 5).TrimEnd());
+        Assert.Equal("/cmd0", RowText.Of(screen, 0, 2, 5).TrimEnd());
+        Assert.Equal("/cmd1", RowText.Of(screen, 1, 2, 5).TrimEnd());
     }
 
     /// <summary>滚动窗口钳制：选中末项时窗口贴底。</summary>
@@ -132,8 +132,8 @@ public sealed class SuggestionBoxTests
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 6), Theme.Dark, Items(10), selectedIndex: 9, nameColumnWidth: 12);
 
-        Assert.Equal("/cmd4", RowText.Of(screen, 0, 0, 5).TrimEnd());
-        Assert.Equal("/cmd9", RowText.Of(screen, 5, 0, 5).TrimEnd());
+        Assert.Equal("/cmd4", RowText.Of(screen, 0, 2, 5).TrimEnd());
+        Assert.Equal("/cmd9", RowText.Of(screen, 5, 2, 5).TrimEnd());
     }
 
     /// <summary>描述超宽截断：不越过 frame 右界。</summary>
@@ -145,7 +145,7 @@ public sealed class SuggestionBoxTests
         var items = new List<CommandSuggestion> { new("cmd0", "0123456789abcdefghij", [], IsHidden: false) };
         box.Render(screen, new Rect(0, 0, 20, 6), Theme.Dark, items, selectedIndex: 0, nameColumnWidth: 12);
 
-        Assert.Equal("01234567", RowText.Of(screen, 0, 12, 8));
+        Assert.Equal("012345", RowText.Of(screen, 0, 14, 6));
     }
 
     /// <summary>frame 高度不足：按 frame 高度截断渲染行数。</summary>
@@ -156,7 +156,7 @@ public sealed class SuggestionBoxTests
         var box = new SuggestionBox();
         box.Render(screen, new Rect(0, 0, 40, 2), Theme.Dark, Items(5), selectedIndex: 0, nameColumnWidth: 12);
 
-        Assert.Equal("/cmd0", RowText.Of(screen, 0, 0, 5).TrimEnd());
-        Assert.Equal("/cmd1", RowText.Of(screen, 1, 0, 5).TrimEnd());
+        Assert.Equal("/cmd0", RowText.Of(screen, 0, 2, 5).TrimEnd());
+        Assert.Equal("/cmd1", RowText.Of(screen, 1, 2, 5).TrimEnd());
     }
 }

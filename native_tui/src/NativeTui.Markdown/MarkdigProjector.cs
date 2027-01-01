@@ -4,7 +4,7 @@ namespace NativeTui.Markdown;
 /// Markdig 投影器（M7-4）— Markdig AST → NativeTui.Core 块模型（ADR 0140 卫星层：
 /// Markdig 依赖隔离在本项目，Core 保持零依赖；DTO 主题/宽度无关，渲染决策全部后置到 Core 布局层）。
 /// 投影只产出结构 + 行内样式 flags（标题级别样式由布局层施加）；
-/// 删除线忽略（基准 configureMarked 禁用 del 解析，~ 常用于"约等于"）；
+/// TASK418：删除线 ~~text~~ 由开关 Markdown.Strikethrough 控制（默认接通，关时维持旧「忽略 ~」逐字节兼容）；
 /// html 块/链接引用定义丢弃（基准 def/del/html 不渲染）；
 /// 链接 mailto 降级纯文本、图片显示 URL（基准 formatToken link/image）。
 /// </summary>
@@ -12,6 +12,9 @@ public static class MarkdigProjector
 {
     /// <summary>解析管线 — UseAdvancedExtensions（表格/自动链接等 GFM 扩展，对齐青蛙TUI 先例）。</summary>
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().Build();
+
+    /// <summary>TASK418 — 删除线 ~~text~~ 投影开关（TuiParam <c>Markdown.Strikethrough</c>，默认 1；读取属性非缓存，环境变量覆盖即时生效）。</summary>
+    private static bool StrikethroughEnabled => NativeTui.Core.TuiParams.GetInt("Markdown.Strikethrough") == 1;
 
     /// <summary>
     /// 快路径投影 — 无 Markdown 语法字符返回 null（纯文本降级渲染），有则投影文档
@@ -102,18 +105,195 @@ public static class MarkdigProjector
         _ => null,
     };
 
-    /// <summary>列表投影 — 有序列表保留首项 Order 为 Start（基准 token.start）。</summary>
+    /// <summary>列表投影 — 有序列表保留首项 Order 为 Start（基准 token.start）；TASK418 逐项识别任务列表勾选态。</summary>
     private static MarkdownBlock ProjectList(ListBlock list)
     {
-        var items = list.OfType<ListItemBlock>()
-            .Select(item => new MarkdownListItem(item.Select(ProjectBlock).OfType<MarkdownBlock>().ToList()))
-            .ToList();
+        var items = list.OfType<ListItemBlock>().Select(ProjectListItem).ToList();
         return new MarkdownList(list.IsOrdered, OrderedStart(list), items);
+    }
+
+    /// <summary>任务列表项投影 — 子块序列通用投影；勾选态取自 Markdig TaskList 内联，未识别再回退原文前缀判断进行中。</summary>
+    private static MarkdownListItem ProjectListItem(ListItemBlock item)
+    {
+        IReadOnlyList<MarkdownBlock> children = item.Select(ProjectBlock).OfType<MarkdownBlock>().ToList();
+        var state = DetectTaskState(item);
+        if (state.Checked is not null)
+        {
+            children = TrimTaskLeadingSpace(children);
+        }
+        else if (state.InProgress)
+        {
+            children = StripInProgressMarker(children);
+        }
+
+        return new MarkdownListItem(children, state.Checked, state.InProgress);
     }
 
     /// <summary>有序列表起始编号（首个 Order&gt;0 的项；无序或缺失回退 1）。</summary>
     private static int OrderedStart(ListBlock list) =>
         list.OfType<ListItemBlock>().FirstOrDefault(static item => item.Order > 0)?.Order ?? 1;
+
+    /// <summary>识别任务列表状态：Markdig TaskList 内联给出 Checked；未识别时回退原文开头 `[>]`/`[~]` 判进行中。</summary>
+    private static (bool? Checked, bool InProgress) DetectTaskState(ListItemBlock item)
+    {
+        foreach (var leaf in item.OfType<LeafBlock>())
+        {
+            var task = FindTaskList(leaf.Inline);
+            if (task is not null)
+            {
+                return (task.Checked, false);
+            }
+        }
+
+        var leading = LeadingPlainText(item);
+        if (leading.StartsWith("[>]", StringComparison.Ordinal) || leading.StartsWith("[~]", StringComparison.Ordinal))
+        {
+            return (null, true);
+        }
+
+        return (null, false);
+    }
+
+    /// <summary>在行内子树中查找 Markdig 任务列表内联（容器递归，首个命中返回）。</summary>
+    private static Markdig.Extensions.TaskLists.TaskList? FindTaskList(ContainerInline? container)
+    {
+        if (container is null)
+        {
+            return null;
+        }
+
+        var current = container.FirstChild;
+        while (current is not null)
+        {
+            if (current is Markdig.Extensions.TaskLists.TaskList task)
+            {
+                return task;
+            }
+
+            if (current is ContainerInline nested)
+            {
+                var inner = FindTaskList(nested);
+                if (inner is not null)
+                {
+                    return inner;
+                }
+            }
+
+            current = current.NextSibling;
+        }
+
+        return null;
+    }
+
+    /// <summary>拼接首叶子块开头的纯文本（字面量/代码段），用于进行中标记回退判断。</summary>
+    private static string LeadingPlainText(ListItemBlock item)
+    {
+        var leaf = item.OfType<LeafBlock>().FirstOrDefault();
+        if (leaf?.Inline is null)
+        {
+            return string.Empty;
+        }
+
+        var builder = new System.Text.StringBuilder();
+        var current = leaf.Inline.FirstChild;
+        while (current is not null)
+        {
+            if (current is LiteralInline literal)
+            {
+                builder.Append(literal.Content.ToString());
+            }
+            else if (current is CodeInline code)
+            {
+                builder.Append(code.Content.ToString());
+            }
+            else
+            {
+                break;
+            }
+
+            current = current.NextSibling;
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>Markdig 任务列表内联只消费 `[ ]`/`[x]` 标记本身，其后一个前导空格仍留在正文首段 —
+    /// 复选框前缀渲染前剥除该空格，避免「☐  a」双空格（TASK418）。</summary>
+    private static IReadOnlyList<MarkdownBlock> TrimTaskLeadingSpace(IReadOnlyList<MarkdownBlock> children)
+    {
+        if (children.Count == 0 || children[0] is not MarkdownParagraph paragraph || paragraph.Segments.Count == 0)
+        {
+            return children;
+        }
+
+        var segments = paragraph.Segments.ToList();
+        var first = segments[0];
+        if (!first.Text.StartsWith(' '))
+        {
+            return children;
+        }
+
+        var trimmed = first.Text[1..];
+        if (trimmed.Length == 0)
+        {
+            segments.RemoveAt(0);
+        }
+        else
+        {
+            segments[0] = first with { Text = trimmed };
+        }
+
+        return [new MarkdownParagraph(segments), .. children.Skip(1)];
+    }
+
+    /// <summary>进行中标记回退分支：从首段落段序列剥除开头的 `[>]`/`[~]` 标记（含紧随空格），避免前缀与标记重复。</summary>
+    private static IReadOnlyList<MarkdownBlock> StripInProgressMarker(IReadOnlyList<MarkdownBlock> children)
+    {
+        if (children.Count == 0 || children[0] is not MarkdownParagraph paragraph)
+        {
+            return children;
+        }
+
+        var segments = paragraph.Segments.ToList();
+        if (!TryConsumeMarker(segments, "[>]") && !TryConsumeMarker(segments, "[~]"))
+        {
+            return children;
+        }
+
+        return [new MarkdownParagraph(segments), .. children.Skip(1)];
+    }
+
+    /// <summary>从段序列开头消费指定任务标记：首段须为纯文本且以标记开头；剥除标记与紧随的一个空格。</summary>
+    private static bool TryConsumeMarker(List<MarkdownSegment> segments, string marker)
+    {
+        if (segments.Count == 0)
+        {
+            return false;
+        }
+
+        var first = segments[0];
+        if (first.Style != MarkdownStyle.None || !first.Text.StartsWith(marker, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var rest = first.Text[marker.Length..];
+        if (rest.StartsWith(' '))
+        {
+            rest = rest[1..];
+        }
+
+        if (rest.Length == 0)
+        {
+            segments.RemoveAt(0);
+        }
+        else
+        {
+            segments[0] = first with { Text = rest };
+        }
+
+        return true;
+    }
 
     /// <summary>表格投影 — IsHeader 行为表头，其余为数据行（Markdig TableRow.IsHeader）；
     /// 列对齐取分隔行语义（TASK069-M4 — `:--` 左 / `:-:` 中 / `--:` 右）。</summary>
@@ -181,6 +361,10 @@ public static class MarkdigProjector
             case ContainerInline nested:
                 ProjectInlinesInto(nested, inherited, segments);
                 break;
+            case Markdig.Extensions.TaskLists.TaskList:
+                // TASK418 — 任务列表勾选态由 MarkdownListItem.Checked 承载，行内 TaskList 标记不投影为文本
+                //（否则 default 分支会把类型全名 "Markdig.Extensions.TaskLists.TaskList" 写成正文）。
+                break;
             default:
                 if (inline.ToString() is { Length: > 0 } fallback)
                 {
@@ -191,12 +375,13 @@ public static class MarkdigProjector
         }
     }
 
-    /// <summary>强调投影 — DelimiterCount>=2 为粗体、单个为斜体；'~' 删除线忽略（基准禁用 del）。</summary>
+    /// <summary>强调投影 — DelimiterCount>=2 为粗体、单个为斜体；'~' 双波浪在删除线开关接通时投影 Strikethrough，其余保持旧忽略语义。</summary>
     private static void ProjectEmphasis(EmphasisInline emphasis, MarkdownStyle inherited, List<MarkdownSegment> segments)
     {
         if (emphasis.DelimiterChar == '~')
         {
-            ProjectInlinesInto(emphasis, inherited, segments);
+            var strike = StrikethroughEnabled && emphasis.DelimiterCount >= 2;
+            ProjectInlinesInto(emphasis, strike ? inherited | MarkdownStyle.Strikethrough : inherited, segments);
             return;
         }
 

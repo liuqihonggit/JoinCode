@@ -12,10 +12,17 @@ public static partial class MessageRenderer
     /// <summary>
     /// 渲染用户消息：灰底满行宽（Box stretch），❯ 前缀 subtle 色（无 paddingLeft），
     /// 正文 text 色，paddingRight=1（正文区右边界 = frame.Right - 1）。
+    /// TASK418 C-20 — <paramref name="isHovered"/> 为真且开关 <c>Message.UserHoverBackground</c> 开启时，
+    /// 整行背景切 <see cref="Theme.UserMessageBackgroundHover"/>（前景/❯/文字列保持不变）。
     /// </summary>
-    public static void RenderUser(Screen screen, Rect frame, Theme theme, string text)
+    public static void RenderUser(Screen screen, Rect frame, Theme theme, string text, bool isHovered = false)
     {
+        var hoverEnabled = TuiParams.GetInt("Message.UserHoverBackground") != 0;
         var background = theme.UserMessageBackground;
+        if (isHovered && hoverEnabled)
+        {
+            background = theme.UserMessageBackgroundHover;
+        }
         var fill = screen.Styles.GetOrAdd(new TextStyle { Background = background });
         for (var col = frame.X; col < frame.Right; col++)
         {

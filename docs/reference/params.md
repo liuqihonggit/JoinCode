@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **188** / 阈值 **6** / 参数 **1226** / TUI 参数 **121**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **188** / 阈值 **6** / 参数 **1226** / TUI 参数 **141**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -1539,6 +1539,8 @@
 | `AtFileSuggester.PreferExactMatch` | int | 1 | @ 文件补全是否精确匹配优先（TASK416，对齐 Kimi Code 2.10）：1 = 完全相等的文件名/路径 > 前缀 > 包含（同质量未忽略优先、路径短优先），0 = 仅按路径长度排序。 |
 | `BackgroundTaskPanel.EvictAfterMs` | int | 5000 | 后台任务面板终态条目驻留时长（毫秒） |
 | `BackgroundTaskPanel.MaxVisible` | int | 10 | 最大可见条数（对齐 MaxQueuedInputs=10 / SubagentGroupCoordinator.MaxVisible 先例 — 防 300 规模刷屏）。 |
+| `BannerItem.CardBorder` | int | 0 | 启动 banner 圆角欢迎卡片框（TASK418，对齐 Kimi Code 欢迎卡片）：1 = 圆角描边卡片（高度 +2），0 = 现有 3 行字标+信息列。 |
+| `BannerItem.InfoIcons` | int | 1 | 启动 banner 信息列前置图标（TASK418）：1 = 图标列，0 = 纯文本。 |
 | `CellDiffer.MergeGapThreshold` | int | 8 | 帧差分段合并的最大间隙列数 |
 | `CommandGrouping.RecentLimit` | int | 5 | 最近使用组条数上限（基准 top 5 recently used skills）。 |
 | `CommandUsageMemory.DefaultCapacity` | int | 32 | 命令使用记忆默认容量 |
@@ -1546,6 +1548,7 @@
 | `Demo.AutoSwarmDelayMs` | int | 800 | Demo --auto-swarm 首帧渲染完成后到自动键入 swarm 的等待毫秒数 |
 | `EscapeFlushPolicy.NormalTimeoutMs` | int | 50 | 普通 ESC 前缀超时阈值（ms — 序列后半段通常原子到达，50ms 足够覆盖慢链路分裂）。 |
 | `EscapeFlushPolicy.PasteTimeoutMs` | int | 500 | 粘贴前缀超时阈值（ms — 大块粘贴跨包传输，基准 PASTE_TIMEOUT）。 |
+| `Footer.ContextMeter` | int | 1 | 页脚上下文用量块条 + 百分比常驻显示（TASK418，对齐 Claude Code statusline bar）：1 = 显示，0 = 关闭。 |
 | `FuzzyMatcher.BasePerMatchedChar` | int | 16 | 每个匹配字符的基础分。 |
 | `FuzzyMatcher.BasenameBonus` | int | 8 | 文件名区匹配奖励（basename 段内每匹配字符）。 |
 | `FuzzyMatcher.ConsecutiveBonus` | int | 12 | 连续接续奖励（每对相邻匹配位置）。 |
@@ -1560,20 +1563,31 @@
 | `InputBuffer.UndoDebounceMs` | long | 1000 | undo 防抖分组窗口（ms — 基准 useInputBuffer debounceMs）。 |
 | `KillRing.MaxSize` | int | 10 | 环容量（基准 KILL_RING_MAX_SIZE）。 |
 | `Layout.MaxConversationWidth` | int | 120 | 超宽终端主对话列最大显示列数（TASK419，对齐 Codex tui.max_conversation_width）：终端列数大于该值时主区（消息、输入、页脚、对话框）限制到该宽度并水平居中，0 = 关闭保持全宽。 |
+| `Markdown.Strikethrough` | int | 1 | Markdown 删除线 ~~text~~ 投影接通（TASK418）：1 = 接通，0 = 维持忽略。 |
+| `Markdown.TaskListCheckboxes` | int | 1 | Markdown 任务列表复选框渲染（TASK418）：1 = ☐/☑/▶ 三态，0 = 普通列表前缀。 |
 | `MarkdownMessageItem.BodyIndentCols` | int | 2 | Markdown 消息正文缩进列数 |
 | `MarkdownMessageItem.MaxThinkingLines` | int | 200 | Markdown 思考内容最大行数 |
+| `Message.UserHoverBackground` | int | 1 | 鼠标悬停用户消息行背景高亮（TASK418，UserMessageBackgroundHover 接线）：1 = 悬停变色，0 = 关闭。 |
 | `MessageItems.MaxThinkingLines` | int | 200 | 消息项思考内容最大行数 |
+| `MessageRenderer.DiffDimmedBackground` | int | 0 | diff 上下文行弱化底色（TASK418，DiffAddedDimmed/DiffRemovedDimmed 接线）：1 = 弱化底色，0 = 现状。 |
 | `MessageRenderer.ToolBlinkIntervalMs` | int | 600 | 工具行状态圆点闪烁方波周期（毫秒） |
+| `MessageRenderer.ToolIcons` | int | 0 | 工具调用行按工具类别显示图标前缀（TASK418）：1 = 图标，0 = 现有 ● 圆点。 |
 | `ModelPicker.MaxVisible` | int | 10 | 最大可见条数（基准 visibleOptionCount=Math.min(10, n)）。 |
 | `PastedContentTracker.DefaultMaxVisibleLines` | int | 2 | 粘贴内容折叠默认可见行数 |
 | `PastedContentTracker.PasteThreshold` | int | 800 | 粘贴折叠阈值（基准 PASTE_THRESHOLD = 800）。 |
 | `PastedContentTracker.PreviewLength` | int | 1000 | 截断保留预览长度（基准 PREVIEW_LENGTH = 1000 — 前 500 + 后 500）。 |
 | `PastedContentTracker.TruncationThreshold` | int | 10000 | 粘贴内容截断阈值（字符） |
+| `Picker.FocusRowBackground` | int | 1 | 选择器焦点行整行背景条（TASK418，SelectionBg 色）：1 = 铺整行背景，0 = 仅前景色。 |
+| `Picker.MatchBoldHighlight` | int | 1 | 选择器模糊匹配命中字符加粗高亮（TASK418，对齐 Claude Code 2.1.281）：1 = 命中字符加粗，0 = 整行同色。 |
+| `PromptInputBox.BorderShimmer` | int | 1 | 输入框忙态边框流光（TASK418，PromptBorder↔PromptBorderShimmer 插值）：1 = 忙时流光，0 = 静态边框。 |
+| `PromptInputBox.BorderShimmerPeriodMs` | int | 2000 | 输入框忙态边框流光往返周期（ms）。 |
+| `PromptInputBox.ModeLabel` | int | 1 | 输入框模式标签与忙态占位提示（TASK418）：1 = 显示/启用，0 = 旧占位。 |
 | `QuickOpenDialog.MaxResults` | int | 20 | 快速打开过滤结果上限 |
 | `QuickOpenDialog.MaxVisible` | int | 8 | 可见行数（基准 QuickOpenDialog VISIBLE_RESULTS = 8）。 |
 | `RawStdinPump.ChannelCapacity` | int | 256 | 键事件通道容量（键风暴缓冲上限 — FullMode=Wait 下 TryWrite 满返 false 走回退续投 路径，不丢键不阻塞；DropWrite 会静默吞键与本泵\\"满即停\\"语义相反，禁用）。 |
 | `RawStdinPump.CommandCapacity` | int | 64 | 解析命令邮箱容量（读线程解码块 + 帧拍冲刷屏障；有界背压防无界增长）。 |
 | `ReplNotifications.DefaultTimeoutMs` | long | 8000 | 默认显示时长（基准 DEFAULT_TIMEOUT_MS = 8000ms）。 |
+| `ReplNotifications.PriorityColor` | int | 1 | 页脚通知按优先级着色/加前缀符号（TASK418）：1 = 分级视觉，0 = 统一 dim。 |
 | `ReplShell.BashDirectTimeoutMs` | long | 30000 | Bash 直通命令超时（毫秒） |
 | `ReplShell.CtrlCCopySelection` | int | 1 | 存在文本选区时 Ctrl+C 优先复制选中文本并清选区（TASK415，对齐 Kimi Code 2.6 全屏 Ctrl-C 复制选区）：1 = 复制不打断回合，0 = 既有行为（任意键先清选区，ctrl+c 走打断/退出）。 |
 | `ReplShell.EscInterruptConfirm` | int | 1 | 忙时按 Esc 是否需要双击确认才打断（1 首按提示再按一次才中断，0 单击即中断） |
@@ -1609,11 +1623,17 @@
 | `SpinnerItem.BtwTipThresholdMs` | long | 30000 | /btw 提示阈值（基准 Spinner.tsx:258 — elapsed &gt; 30_000ms 且未用过 /btw）。 |
 | `SpinnerItem.ClearTipThresholdMs` | long | 1800000 | /clear 提示阈值（基准 Spinner.tsx:257 — elapsed &gt; 1_800_000ms）。 |
 | `SpinnerItem.ShowTokensAfterMs` | long | 30000 | 30s 后无需 verbose 也显示 timer/tokens（基准 SHOW_TOKENS_AFTER_MS）。 |
+| `SpinnerItem.ThinkingAmberAfterMs` | int | 10000 | 思考态耗时达到该值后色阶转琥珀（ms，对齐 Claude Code spinner warms to amber after 10 seconds）。 |
 | `SpinnerItem.ThinkingBareWidth` | int | 8 | 裸 \\"thinking\\" 宽度（缩退阈值，基准 THINKING_BARE_WIDTH）。 |
+| `SpinnerItem.ThinkingDeepAfterMs` | int | 3000 | 思考态进入「思考更多中」档的时长阈值（ms）。 |
 | `SpinnerItem.ThinkingDelayMs` | int | 3000 | 思考 shimmer 延迟（基准 THINKING_DELAY_MS）。 |
 | `SpinnerItem.ThinkingGlowPeriodS` | double | 2 | 思考 shimmer 周期秒（基准 THINKING_GLOW_PERIOD_S）。 |
+| `SpinnerItem.ThinkingLongAfterMs` | int | 15000 | 思考态进入「仍在思考」档的时长阈值（ms）。 |
+| `SpinnerItem.ThinkingPhasePhrases` | int | 1 | 思考态渐进文案（TASK418，对齐 Claude Code still thinking / thinking more）：1 = 按时长换档，0 = 固定「思考中」。 |
+| `StatusLine.BranchLookupEnabled` | int | 1 | statusline {branch} 是否启用宿主 git 分支探测（TASK418）：1 = 探测，0 = 不探测（{branch} 为空）。 |
 | `SubagentGroup.MaxRecentActivities` | int | 3 | 活动日志环形容量（交互层 Step2 — 基准单代理折叠尾部窗口 3 条语义：最近 3 条 + \\"+N more\\"）。 |
 | `SubagentGroup.MaxVisible` | int | 10 | 最大可见条数（对齐模型选择器 visibleOptionCount=Math.min(10, n) 先例；基准组内无截断靠虚拟化，本项目窗口为对等机制）。 |
+| `Suggest.TypeIcons` | int | 1 | 斜杠命令/@ 文件补全类型图标列（TASK418，对齐 Claude Code @ autocomplete icons）：1 = 显示图标列，0 = 关闭。 |
 | `SuggestionBox.MaxVisibleItems` | int | 6 | 可见条数上限（基准非全屏 maxVisibleItems = min(6, rows-3)，TUI 固定 6）。 |
 | `TerminalTitleTracker.FrameIntervalMs` | int | 960 | 帧间隔 ms（基准 REPL.tsx:475 TITLE_ANIMATION_INTERVAL_MS = 960）。 |
 | `ThemeSelection.AutoFollowTerminal` | int | 1 | 主题 auto 是否跟随终端深浅色（TASK416，对齐 Kimi Code 2.11）：1 = 启动时经 OSC 11 查询终端背景色并按亮度判定 light/dark（无应答回退按小时），0 = 仅按小时解析（6-18 点 light）。 |

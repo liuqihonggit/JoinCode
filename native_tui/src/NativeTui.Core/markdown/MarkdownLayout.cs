@@ -4,7 +4,7 @@ namespace NativeTui.Core.Markdown;
 /// Markdown 布局器 — 块模型 → 物理行模型（每行 = 段序列），对齐基准 formatToken：
 /// 段落软换行（词边界贪心 + CJK 逐字，续行带 continuationPrefix）；
 /// 标题 h1=Bold|Italic|Underline、h2+=Bold；引用每行 ▎ dim 前缀 + 内容叠 Italic
-///（修复青蛙TUI 前缀只加一次的坑）；列表 2 空格/层缩进 + "- "/"N. " 前缀
+///（修复青蛙TUI 前缀只加一次的坑）；列表 2 空格/层缩进 + "- "/"N. " 前缀（TASK418 任务列表项开关接通时为 ☐/☑/▶ 前缀；
 ///（有序深度分级：0/1 数字、2 字母、3 罗马数字；项内续行对齐内容列，嵌套列表自带缩进前缀）；
 /// 代码块原文逐行；hr = "---"；表格列宽 = max(显示宽, 3) + "|" 分隔；
 /// 顶层块间空 1 行（基准 Box gap 视觉主路径），引用/列表内部子块连续不空行。
@@ -16,6 +16,9 @@ public static class MarkdownLayout
 
     /// <summary>列表缩进宽度（列/层，基准 '  '.repeat(listDepth)）。</summary>
     private const int ListIndentCols = 2;
+
+    /// <summary>TASK418 — 任务列表复选框前缀开关（TuiParam <c>Markdown.TaskListCheckboxes</c>，默认 1；读取属性非缓存，环境变量覆盖即时生效）。</summary>
+    private static bool TaskListCheckboxesEnabled => TuiParams.GetInt("Markdown.TaskListCheckboxes") == 1;
 
     /// <summary>块模型 → 物理行列表（无高亮 — 旧入口兼容既有调用方；高亮场景走 LayoutWithHighlights）。</summary>
     public static IReadOnlyList<IReadOnlyList<MarkdownSegment>> Layout(MarkdownDocument document, int width) =>
@@ -145,12 +148,24 @@ public static class MarkdownLayout
         var indentWidth = SegmentsWidth(prefix);
         for (var index = 0; index < list.Items.Count; index++)
         {
-            var marker = list.Ordered
-                ? $"{ListNumber(list.Start + index, DepthOf(prefix))}. "
-                : "- ";
+            var marker = ItemMarker(list, list.Items[index], index, prefix);
             AppendListItem(list.Items[index], width, indentWidth, marker, extraStyle, lines);
         }
     }
+
+    /// <summary>列表项前缀 — TASK418：开关开且为任务列表项时，未完成 ☐ / 完成 ☑ / 进行中 ▶；否则维持旧 "- "/"N. " 前缀。</summary>
+    private static string ItemMarker(MarkdownList list, MarkdownListItem item, int index, IReadOnlyList<MarkdownSegment> prefix)
+    {
+        if (TaskListCheckboxesEnabled && !list.Ordered && HasTaskState(item))
+        {
+            return item.InProgress ? "▶ " : item.Checked == true ? "☑ " : "☐ ";
+        }
+
+        return list.Ordered ? $"{ListNumber(list.Start + index, DepthOf(prefix))}. " : "- ";
+    }
+
+    /// <summary>是否任务列表项（勾选态非空或进行中；普通列表项返回 false）。</summary>
+    private static bool HasTaskState(MarkdownListItem item) => item.Checked is not null || item.InProgress;
 
     /// <summary>列表项 — 首块首行带 indent+marker 前缀、续行对齐 markerCol；后续块（嵌套列表等）从内容列起。</summary>
     private static void AppendListItem(

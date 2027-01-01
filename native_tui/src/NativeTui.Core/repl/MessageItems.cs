@@ -22,12 +22,17 @@ public sealed class UserMessageItem(string text) : IScrollItem, ICursorNavigable
     /// 仅用于渲染；Text 保持全文供复制/搜索。截断标记中的换行由 RenderUser 折叠为空格（1 行高度语义）。</summary>
     public string DisplayText => UserMessageTruncator.Truncate(text);
 
+    /// <summary>鼠标悬停态（TASK418 C-20）：悬停为真时 <see cref="MessageRenderer.RenderUser"/> 整行背景切
+    /// <c>UserMessageBackgroundHover</c>。接线点说明：MouseController.TryHandleHover 目前未覆盖用户消息项，
+    /// 渲染侧先消费本字段，悬停命中回填由 hover 链路补齐（见任务报告「需要主代理补的改动」）。</summary>
+    public bool IsHovered { get; set; }
+
     /// <summary>内容高度 = margin 1 + 正文 1。</summary>
     public int MeasureHeight(int width) => 2;
 
     /// <summary>margin 行留空，正文画在 frame.Y+1（显示截断后的 DisplayText）。</summary>
     public void Render(Screen screen, Rect frame, Theme theme) =>
-        MessageRenderer.RenderUser(screen, frame with { Y = frame.Y + 1, Height = 1 }, theme, DisplayText);
+        MessageRenderer.RenderUser(screen, frame with { Y = frame.Y + 1, Height = 1 }, theme, DisplayText, IsHovered);
 
     /// <summary>正文匹配（基于全文，不受显示截断影响）。</summary>
     public bool ContainsText(string query) => text.Contains(query, StringComparison.OrdinalIgnoreCase);

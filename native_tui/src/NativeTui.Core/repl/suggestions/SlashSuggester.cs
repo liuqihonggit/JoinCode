@@ -240,7 +240,7 @@ public sealed class SlashSuggester
         }
 
         return command.ArgumentHint.Length > 0
-            ? [new CommandSuggestion(command.ArgumentHint, command.Description, [], IsHidden: false)]
+            ? [new CommandSuggestion(command.ArgumentHint, command.Description, [], IsHidden: false, Kind: SuggestKind.Argument)]
             : [];
     }
 
@@ -297,7 +297,7 @@ public sealed class SlashSuggester
     private static List<CommandSuggestion> FilterArgumentValues(string[] values, string prefix) =>
         values
             .Where(a => a.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            .Select(a => new CommandSuggestion(a, string.Empty, [], IsHidden: false))
+            .Select(a => new CommandSuggestion(a, string.Empty, [], IsHidden: false, Kind: SuggestKind.Argument))
             .ToList();
 
     /// <summary>前置 token 规范化（压缩空白 — 连续空格不破坏 NestedArguments 键匹配）。</summary>

@@ -37,7 +37,7 @@ public sealed class ShellCompleter
         return _commands
             .Where(c => c.StartsWith(cmd, StringComparison.OrdinalIgnoreCase))
             .Take(20)
-            .Select(c => new CommandSuggestion(c, string.Empty, [], false))
+            .Select(c => new CommandSuggestion(c, string.Empty, [], false, Kind: SuggestKind.Shell))
             .ToList();
     }
 

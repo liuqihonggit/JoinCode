@@ -185,9 +185,9 @@ public sealed class ModelPickerTests
         // row7 = 当前+焦点项：❯ + "2. " + 名称 + ✓
         var focused = RowText.Of(screen, 7, 0, 60);
         Assert.StartsWith("❯ 2. GPT Mini ✓", focused);
-        var suggestion = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion });
+        var suggestion = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion, Background = Theme.Dark.SelectionBg });
         Assert.Equal(suggestion, screen[7, 0].StyleId);
-        var success = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Success });
+        var success = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Success, Background = Theme.Dark.SelectionBg });
         Assert.Equal(success, screen[7, "❯ 2. GPT Mini ".Length].StyleId);
 
         // row9 = 第三项（非焦点、无 ✓）

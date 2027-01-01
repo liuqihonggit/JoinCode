@@ -632,6 +632,8 @@ public sealed partial class ReplShell
         _hostState.StatusLineAlignment = options.StatusLineAlignment;
         _hostState.FooterHint = options.FooterHint;
         _callbacks.StatusLineModelProvider = options.StatusLineModelProvider;
+        _callbacks.StatusLineCwdProvider = options.StatusLineCwdProvider;
+        _callbacks.StatusLineBranchProvider = options.StatusLineBranchProvider;
     }
 
     private void ApplyCallbackOptions(ReplShellOptions options)

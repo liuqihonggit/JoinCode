@@ -598,7 +598,13 @@ public sealed class ReplBridgeDriver
     private void ApplyContextUsage(int percentLeft)
     {
         var (text, level) = FooterState.ResolveContextWarning(percentLeft);
-        _deps.View.Footer = _deps.View.Footer with { ContextWarning = text, ContextWarningLevel = level };
+        // TASK418 — 上下文用量块条权威口径：percentLeft 余量换已用百分比，FooterBar 常驻块条消费。
+        _deps.View.Footer = _deps.View.Footer with
+        {
+            ContextWarning = text,
+            ContextWarningLevel = level,
+            ContextUsedPercent = Math.Clamp(100 - percentLeft, 0, 100),
+        };
     }
 
     /// <summary>压缩完成路由（TASK070 C6'/DSG046 — TokenUsageTracker.Reset 注释承诺的首个调用点）：

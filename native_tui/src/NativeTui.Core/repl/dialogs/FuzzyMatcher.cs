@@ -50,6 +50,27 @@ public static class FuzzyMatcher
             : ScoreNoMatch;
     }
 
+    /// <summary>
+    /// TASK418 — 贪心子序列命中位置 — 与 <see cref="Match"/> 同一套 <see cref="TryCollectPositions"/> 语义：
+    /// 返回 query 每字符在 path 中的 UTF-16 索引（升序；与打分同源，不改变排序/过滤语义）；
+    /// 空查询 / 子序列不满足 / 空路径返回空集。渲染层消费：命中字符叠加 Bold 高亮（不改前景色）。
+    /// </summary>
+    /// <param name="query">查询（用户输入的模糊串）。</param>
+    /// <param name="path">候选路径（与打分同一候选串）。</param>
+    /// <returns>命中位置索引列表（无命中为空）。</returns>
+    public static IReadOnlyList<int> MatchPositions(string query, string path)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(path);
+        if (query.Length == 0)
+        {
+            return [];
+        }
+
+        var positions = new int[query.Length];
+        return TryCollectPositions(query, path, positions) ? positions : [];
+    }
+
     /// <summary>贪心子序列收集 — query 每字符在 path 中取最早出现位置（大小写折叠比较）。</summary>
     /// <param name="query">查询串。</param>
     /// <param name="path">候选路径。</param>

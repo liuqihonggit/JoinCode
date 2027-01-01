@@ -28,7 +28,7 @@ public sealed class DialogQuickOpenRenderTests
         Assert.Equal(" ↑↓ 导航 · enter 打开 · esc 关闭", RowText.Of(screen, 9, 0, 40).TrimEnd());
     }
 
-    /// <summary>焦点行高亮 — ❯ 与路径 suggestion 色；非焦点行默认样式（对齐 RenderModelListRow 分色）。</summary>
+    /// <summary>焦点行高亮 — ❯ 与路径 suggestion 色 + 整行 SelectionBg 背景；非焦点行默认样式（对齐 RenderModelListRow 分色）。</summary>
     [Fact]
     public void Render_FocusedRow_SuggestionColored()
     {
@@ -37,7 +37,7 @@ public sealed class DialogQuickOpenRenderTests
 
         dialog.Render(screen, new Rect(0, 0, 40, 10), Theme.Dark);
 
-        var suggestion = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion });
+        var suggestion = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion, Background = Theme.Dark.SelectionBg });
         Assert.Equal(suggestion, screen[5, 0].StyleId);
         Assert.Equal(suggestion, screen[5, 2].StyleId);
         Assert.Equal(0, screen[6, 0].StyleId);

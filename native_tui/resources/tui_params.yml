@@ -489,3 +489,83 @@ params:
     type: int
     default: 1
     description: "多问题问答对话框是否显示题号标签栏（TASK419，对齐 Kimi Code 多问题 Tab 导航）：1 = 显示已答/当前/待答题目标签并支持 ←/→ 切换，0 = 仅显示当前题（旧形态）。"
+  - key: Picker.MatchBoldHighlight
+    type: int
+    default: 1
+    description: "选择器模糊匹配命中字符加粗高亮（TASK418，对齐 Claude Code 2.1.281）：1 = 命中字符加粗，0 = 整行同色。"
+  - key: Picker.FocusRowBackground
+    type: int
+    default: 1
+    description: "选择器焦点行整行背景条（TASK418，SelectionBg 色）：1 = 铺整行背景，0 = 仅前景色。"
+  - key: Suggest.TypeIcons
+    type: int
+    default: 1
+    description: "斜杠命令/@ 文件补全类型图标列（TASK418，对齐 Claude Code @ autocomplete icons）：1 = 显示图标列，0 = 关闭。"
+  - key: Footer.ContextMeter
+    type: int
+    default: 1
+    description: "页脚上下文用量块条 + 百分比常驻显示（TASK418，对齐 Claude Code statusline bar）：1 = 显示，0 = 关闭。"
+  - key: ReplNotifications.PriorityColor
+    type: int
+    default: 1
+    description: "页脚通知按优先级着色/加前缀符号（TASK418）：1 = 分级视觉，0 = 统一 dim。"
+  - key: StatusLine.BranchLookupEnabled
+    type: int
+    default: 1
+    description: "statusline {branch} 是否启用宿主 git 分支探测（TASK418）：1 = 探测，0 = 不探测（{branch} 为空）。"
+  - key: Markdown.TaskListCheckboxes
+    type: int
+    default: 1
+    description: "Markdown 任务列表复选框渲染（TASK418）：1 = ☐/☑/▶ 三态，0 = 普通列表前缀。"
+  - key: Markdown.Strikethrough
+    type: int
+    default: 1
+    description: "Markdown 删除线 ~~text~~ 投影接通（TASK418）：1 = 接通，0 = 维持忽略。"
+  - key: SpinnerItem.ThinkingPhasePhrases
+    type: int
+    default: 1
+    description: "思考态渐进文案（TASK418，对齐 Claude Code still thinking / thinking more）：1 = 按时长换档，0 = 固定「思考中」。"
+  - key: SpinnerItem.ThinkingDeepAfterMs
+    type: int
+    default: 3000
+    description: "思考态进入「思考更多中」档的时长阈值（ms）。"
+  - key: SpinnerItem.ThinkingLongAfterMs
+    type: int
+    default: 15000
+    description: "思考态进入「仍在思考」档的时长阈值（ms）。"
+  - key: SpinnerItem.ThinkingAmberAfterMs
+    type: int
+    default: 10000
+    description: "思考态耗时达到该值后色阶转琥珀（ms，对齐 Claude Code spinner warms to amber after 10 seconds）。"
+  - key: PromptInputBox.BorderShimmer
+    type: int
+    default: 1
+    description: "输入框忙态边框流光（TASK418，PromptBorder↔PromptBorderShimmer 插值）：1 = 忙时流光，0 = 静态边框。"
+  - key: PromptInputBox.BorderShimmerPeriodMs
+    type: int
+    default: 2000
+    description: "输入框忙态边框流光往返周期（ms）。"
+  - key: PromptInputBox.ModeLabel
+    type: int
+    default: 1
+    description: "输入框模式标签与忙态占位提示（TASK418）：1 = 显示/启用，0 = 旧占位。"
+  - key: BannerItem.InfoIcons
+    type: int
+    default: 1
+    description: "启动 banner 信息列前置图标（TASK418）：1 = 图标列，0 = 纯文本。"
+  - key: BannerItem.CardBorder
+    type: int
+    default: 0
+    description: "启动 banner 圆角欢迎卡片框（TASK418，对齐 Kimi Code 欢迎卡片）：1 = 圆角描边卡片（高度 +2），0 = 现有 3 行字标+信息列。"
+  - key: MessageRenderer.ToolIcons
+    type: int
+    default: 0
+    description: "工具调用行按工具类别显示图标前缀（TASK418）：1 = 图标，0 = 现有 ● 圆点。"
+  - key: MessageRenderer.DiffDimmedBackground
+    type: int
+    default: 0
+    description: "diff 上下文行弱化底色（TASK418，DiffAddedDimmed/DiffRemovedDimmed 接线）：1 = 弱化底色，0 = 现状。"
+  - key: Message.UserHoverBackground
+    type: int
+    default: 1
+    description: "鼠标悬停用户消息行背景高亮（TASK418，UserMessageBackgroundHover 接线）：1 = 悬停变色，0 = 关闭。"

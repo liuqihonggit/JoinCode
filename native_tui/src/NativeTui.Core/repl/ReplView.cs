@@ -284,10 +284,13 @@ public sealed class ReplView
     {
         var width = ConversationColumnLayout.Resolve(cols, WorkspaceSplitVisible(cols)).Width;
         var footerHeight = _footer.MeasureHeight(DisplayFooter(), width);
-        var visualLines = InputLineLayout.Wrap(Input, Math.Max(1, width - PromptInputBox.PromptWidth));
+        // TASK418 — round 输入框档左右各占 1 列：折行内容宽与光标列位同步扣除/偏移（plain 档与旧口径一致）。
+        var round = TuiDisplayFlags.InputBorderStyle == InputBorderStyle.Round;
+        var sideCols = round ? 2 : 0;
+        var visualLines = InputLineLayout.Wrap(Input, Math.Max(1, width - PromptInputBox.PromptWidth - sideCols));
         var (cursorVisual, displayCol) = PromptInputBox.LocateVisualCursor(Input, visualLines, cursorCol);
         var row = contentRows - footerHeight - ActionsHeight - SuggestionHeight - InputHeightOf(width) + 1 + cursorVisual;
-        var col = cursorVisual == 0 ? PromptInputBox.PromptWidth + displayCol : displayCol;
+        var col = (cursorVisual == 0 ? PromptInputBox.PromptWidth + displayCol : displayCol) + (round ? 1 : 0);
         return new CursorPos(Math.Min(width, col), row);
     }
 
@@ -448,7 +451,7 @@ public sealed class ReplView
         // S7 接线 — 输入区高度多行化（HeightFor(逻辑行数)：单行 3 与既有布局一致，多行随行数增长）
         var inputHeight = InputHeightOf(column.Width);
         var inputFrame = new Rect(column.XOffset, screen.Rows - footerHeight - actionsHeight - suggestionHeight - inputHeight, column.Width, inputHeight);
-        _inputBox.Render(screen, inputFrame, theme, Input, CursorCol, Footer.Busy, GhostSuffix, InputMode, FailurePlaceholder);
+        _inputBox.Render(screen, inputFrame, theme, Input, CursorCol, Footer.Busy, GhostSuffix, InputMode, FailurePlaceholder, permissionMode: Footer.Mode);
 
         if (queueHeight > 0)
         {

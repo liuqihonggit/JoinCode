@@ -248,7 +248,7 @@ internal sealed partial class InteractionController {
         }
 
         host._atState.Items = suggestions
-            .Select(static file => new CommandSuggestion(file.RelativePath, string.Empty, [], IsHidden: false))
+            .Select(static file => new CommandSuggestion(file.RelativePath, string.Empty, [], IsHidden: false, Kind: SuggestKind.File))
             .ToList();
         host._atState.Index = 0;
     }

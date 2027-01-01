@@ -113,6 +113,12 @@ public sealed record ReplShellOptions {
     /// <summary>状态栏模型提供者。</summary>
     public Func<string?>? StatusLineModelProvider { get; init; }
 
+    /// <summary>状态栏工作目录提供者（TASK418 {cwd}；null = 空）。</summary>
+    public Func<string?>? StatusLineCwdProvider { get; init; }
+
+    /// <summary>状态栏 git 分支提供者（TASK418 {branch}；null = 空）。</summary>
+    public Func<string?>? StatusLineBranchProvider { get; init; }
+
     /// <summary>默认 shell 名。</summary>
     public string? DefaultShell { get; init; }
 

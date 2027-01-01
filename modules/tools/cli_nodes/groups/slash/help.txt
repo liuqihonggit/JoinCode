@@ -522,7 +522,7 @@ jcc-tool-slash — 斜杠命令节点（99 个命令）
   /statusline — 切换状态栏显示
     用法: /statusline [on|off|format|align]
     --action                   string    可选   状态栏操作  取值: on/enable/off/disable/format/align
-    --template                 string    可选   format 操作时的模板（变量: {model} {tokens} {cost} {mode} {time}）
+    --template                 string    可选   format 操作时的模板（变量: {model} {tokens} {cost} {mode} {time} {cwd} {branch} {context} {context_used}）
     --value                    string    可选   align 操作时的对齐方式  取值: left/center/right/spread
 
   /summary — 显示当前会话摘要

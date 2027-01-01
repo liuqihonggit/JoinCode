@@ -125,7 +125,7 @@ public sealed class StatuslineCommandTest {
             "format 查询应读取当前模板");
         output.Should().Contain("当前状态栏格式: {model} | {tokens}");
         output.Should().Contain("用法: /statusline format <template>");
-        output.Should().Contain("可用变量: {model}, {tokens}, {cost}, {mode}, {time}");
+        output.Should().Contain("可用变量: {model}, {tokens}, {cost}, {mode}, {time}, {cwd}, {branch}, {context}, {context_used}");
         config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never, "仅查询时不应写入配置");
     }
@@ -160,7 +160,7 @@ public sealed class StatuslineCommandTest {
 
         result.ShouldContinue.Should().BeTrue();
         output.Should().Contain("未知变量: {bogus}");
-        output.Should().Contain("可用变量: {model}, {tokens}, {cost}, {mode}, {time}");
+        output.Should().Contain("可用变量: {model}, {tokens}, {cost}, {mode}, {time}, {cwd}, {branch}, {context}, {context_used}");
         config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
             "未知占位符不能写进配置，否则状态栏只会显示字面量");
     }

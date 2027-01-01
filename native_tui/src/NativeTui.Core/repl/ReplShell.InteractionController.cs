@@ -154,6 +154,11 @@ internal sealed partial class InteractionController(ReplShell host)
             {
                 item.IsHovered = false;
             }
+
+            foreach (var item in host._collab.View.Messages.Items.OfType<UserMessageItem>())
+            {
+                item.IsHovered = false;
+            }
         }
     }
 

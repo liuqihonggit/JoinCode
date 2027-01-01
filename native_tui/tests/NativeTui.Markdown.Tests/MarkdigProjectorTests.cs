@@ -3,7 +3,7 @@ namespace NativeTui.Markdown.Tests;
 /// <summary>
 /// Markdig 投影器测试（M7-4）— Markdig AST → Core 块模型：
 /// 职责分离：投影器只产出结构+行内样式 flags（标题级别样式由布局层施加）；
-/// 行内 bold/em/code/link 投影为 flags；删除线忽略（基准禁用 del 解析）；
+/// 行内 bold/em/code/link 投影为 flags；删除线 ~~text~~ 由 Markdown.Strikethrough 开关控制（默认接通）；
 /// html 块丢弃（基准 def/del/html 不渲染）；链接 mailto 降级纯文本；图片显示 URL。
 /// </summary>
 public sealed class MarkdigProjectorTests
@@ -192,14 +192,14 @@ public sealed class MarkdigProjectorTests
     }
 
     [Fact]
-    public void Project_StrikethroughIgnoredPerBaseline()
+    public void Project_StrikethroughProjectsFlagByDefault()
     {
-        // 基准 configureMarked 禁用 del 解析（~ 常用于"约等于"）→ 投影不加删除线
+        // TASK418 — Markdown.Strikethrough 默认 1：~~text~~ 投影 Strikethrough 段；关分支回退旧忽略语义（见 TaskListStrikethrough418Tests）
         var segments = InlineOf(FirstBlock("~~text~~"));
 
         var segment = Assert.Single(segments);
         Assert.Equal("text", segment.Text);
-        Assert.Equal(MarkdownStyle.None, segment.Style);
+        Assert.Equal(MarkdownStyle.Strikethrough, segment.Style);
     }
 
     [Fact]

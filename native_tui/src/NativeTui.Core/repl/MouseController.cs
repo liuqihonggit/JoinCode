@@ -137,9 +137,28 @@ internal sealed class MouseController(ReplShell host) {
                         ? hitId
                         : null;
                     break;
+                case UserMessageItem userItem:
+                    // TASK418 — 用户消息行级 hover（渲染侧按 IsHovered 切 UserMessageBackgroundHover 底色）。
+                    userItem.IsHovered = IsRowInsideItemFrame(userItem, screenRow);
+                    break;
             }
         }
         return true;
+    }
+
+    /// <summary>TASK418 — 行级命中：本帧渲染快照中该消息项的 frame 是否覆盖屏幕行 screenRow
+    ///（视口外/未渲染项无帧 → false，退出即清 hover）。</summary>
+    private bool IsRowInsideItemFrame(UserMessageItem item, int screenRow)
+    {
+        foreach (var (entry, frame) in host._collab.View.Messages.LastRenderedFrames)
+        {
+            if (ReferenceEquals(entry, item))
+            {
+                return frame.Height >= 1 && screenRow >= frame.Y && screenRow < frame.Y + frame.Height;
+            }
+        }
+
+        return false;
     }
 
     private void HandleSelectionMouse(MouseEvent evt)

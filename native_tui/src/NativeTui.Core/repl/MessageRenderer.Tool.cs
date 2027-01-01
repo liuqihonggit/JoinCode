@@ -14,7 +14,10 @@ public static partial class MessageRenderer
     {
         var bullet = screen.Styles.GetOrAdd(BulletStyle(theme, isActive, hasError));
         var bold = screen.Styles.GetOrAdd(new TextStyle { Bold = true });
-        screen.WriteText(frame.Y, frame.X, $"{BulletChar(isActive, hasError, animTimeMs)} ", bullet, frame.Right);
+        var bulletChar = BulletChar(isActive, hasError, animTimeMs);
+        // TASK418 P-16 — 图标仅替换形状，颜色仍走 BulletStyle；闪烁暗相位恒空格，布局不跳动。
+        var prefix = bulletChar == " " ? " " : ToolBulletIcon(toolName);
+        screen.WriteText(frame.Y, frame.X, $"{prefix} ", bullet, frame.Right);
         var col = screen.WriteText(frame.Y, frame.X + 2, toolName, bold, frame.Right);
         var lines = ExpandTabs(args).Split('\n');
         var firstSegment = lines[0].TrimEnd('\r');
@@ -41,6 +44,37 @@ public static partial class MessageRenderer
     internal static TextStyle BulletStyle(Theme theme, bool isActive, bool hasError) => isActive
         ? new TextStyle { Dim = true }
         : new TextStyle { Foreground = hasError ? theme.Error : theme.Success };
+
+    /// <summary>
+    /// TASK418 P-16 — 工具调用行前缀图标（开关 <c>MessageRenderer.ToolIcons</c>，默认 0 = 现状圆点）。
+    /// 映射按工具名归一（小写 + 去下划线/连字符，与主参数映射表同口径）；
+    /// 未命中（含 <c>mcp__&lt;server&gt;__&lt;tool&gt;</c> 形态）回退 <see cref="Figures.MessageBullet"/>。
+    /// 图标恒 1 列宽（无 emoji），前缀总宽 2 列（图标 + 空格），与现状 `● ` 列位一致。
+    /// </summary>
+    /// <param name="toolName">显示工具名（Edit 派生 Create/Update 亦归入编辑类）。</param>
+    /// <returns>前缀符号；开关关或未命中时返回现状圆点。</returns>
+    private static string ToolBulletIcon(string toolName)
+    {
+        if (TuiParams.GetInt("MessageRenderer.ToolIcons") == 0)
+        {
+            return Figures.MessageBullet;
+        }
+
+        var normalized = toolName.Replace("_", string.Empty, StringComparison.Ordinal)
+            .Replace("-", string.Empty, StringComparison.Ordinal)
+            .ToLowerInvariant();
+        return normalized switch
+        {
+            "read" => "▤",
+            "grep" or "glob" => "◎",
+            "edit" or "write" or "notebookedit" or "create" or "update" => "✎",
+            "bash" or "tmux" => "$",
+            "webfetch" or "websearch" => "↗",
+            "agent" => "⑂",
+            "task" => "✓",
+            _ => Figures.MessageBullet,
+        };
+    }
 
     /// <summary>渲染工具结果消息："  ⎿  " 前缀整体 dim（单一 Text span），正文默认样式。</summary>
     public static void RenderToolResult(Screen screen, Rect frame, Theme theme, string text)
@@ -334,7 +368,12 @@ public static partial class MessageRenderer
     private static void RenderChangedDiffLine(Screen screen, Rect frame, Theme theme, DiffLine line, string marker, string gutter,
         string content, IReadOnlyList<HighlightSpan>? syntaxSpans)
     {
-        var background = line.Kind == DiffLineKind.Added ? theme.DiffAdded : theme.DiffRemoved;
+        // TASK418 P-17 — 开关 MessageRenderer.DiffDimmedBackground（默认 0）：变更行改用 *Dimmed 弱化档底色；
+        // 前景（gutter/marker decoration、正文/语法 token）与背景正交叠加，不被底色覆盖。
+        var dimmedBackground = TuiParams.GetInt("MessageRenderer.DiffDimmedBackground") != 0;
+        var background = line.Kind == DiffLineKind.Added
+            ? (dimmedBackground ? theme.DiffAddedDimmed : theme.DiffAdded)
+            : (dimmedBackground ? theme.DiffRemovedDimmed : theme.DiffRemoved);
         var decoration = line.Kind == DiffLineKind.Added ? theme.DiffAddedWord : theme.DiffRemovedWord;
 
         // 满行背景填充（基准 solid 红绿条 — 语法前景与 diff 背景正交叠加的底板）

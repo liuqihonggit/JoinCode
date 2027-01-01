@@ -118,7 +118,7 @@ public static class ContinuationPromptBuilder {
     }
 
     /// <summary>
-    /// 构建停滞告警提示词 — 提示 LLM 上一轮可能空闲或低产，要求重新评估
+    /// 构建停滞告警提示词 — 按槽位 <see cref="PromptSlot.GoalStagnationAlert"/> 自动装配（ADR 0270），提示 LLM 上一轮可能空闲或低产，要求重新评估
     /// </summary>
     /// <param name="objective">目标描述</param>
     /// <param name="elapsedSeconds">已耗时秒数</param>
@@ -131,7 +131,7 @@ public static class ContinuationPromptBuilder {
         var formattedDuration = FormatDuration(elapsedSeconds);
         var avgSecondsPerTurn = turnsCompleted > 0 ? (double)elapsedSeconds / turnsCompleted : elapsedSeconds;
 
-        return PromptResourceLoader.Default.RenderBlock("continuation", "stagnation_alert", new Dictionary<string, string> {
+        return PromptResourceLoader.Default.RenderSlot(PromptSlot.GoalStagnationAlert, new Dictionary<string, string> {
             ["objective"] = objective,
             ["formatted_duration"] = formattedDuration,
             ["turns_completed"] = turnsCompleted.ToString(System.Globalization.CultureInfo.InvariantCulture),

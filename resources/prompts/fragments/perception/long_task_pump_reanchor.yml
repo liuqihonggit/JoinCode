@@ -1,0 +1,12 @@
+name: long_task_pump_reanchor
+kind: fragment
+category: perception
+description: 长任务泵 — 目标复核开场：停下当前动作，复述最初目标并核对记忆
+version: 1
+priority: 100
+slots:
+  - long_task_pump
+params:
+  - elapsed
+content: |-
+  长任务目标复核（已运行 {{elapsed}}）：先停下当前动作，做一次目标对照——复述用户最初的目标，检查当前动作是否仍直接服务于它；必要时回溯一次历史并核对记忆，确认没有漏掉原目标。

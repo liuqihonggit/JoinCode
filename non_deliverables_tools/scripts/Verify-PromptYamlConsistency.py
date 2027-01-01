@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """提示词 yml 一致性门禁（DSG055）。
 
-yml 是提示词的唯一来源（[PromptTemplate] 元数据与生成注册表已移除），因此本门禁只校验 yml 自身：
+ADR 0270：yml 是提示词的唯一来源（[PromptTemplate] 元数据与生成注册表已移除），因此本门禁只校验 yml 自身：
 
-  1. schema：name / kind / version 必填，kind ∈ template|section|dtot
+  1. schema：name / kind / version 必填，kind ∈ template|section|dtot|fragment
   2. 文件名必须等于 name（内嵌资源按文件名扁平化，二者不一致会导致覆盖失效）
   3. 正文占位符 {{x}} 必须在 params 中声明
   4. 正文为空时必须提供 blocks（压缩器等按块组装）
   5. 名称全局唯一（内嵌后同名文件会互相覆盖）
+  6. 槽位（ADR 0270）：fragment 必填非空 slots 且值必须在 PromptSlot.cs 的 [EnumValue] 中、不得重复、content 必填；
+     非 fragment 不得声明 slots / priority；priority 若声明必须是整数
 
 用法：
   python Verify-PromptYamlConsistency.py
@@ -22,8 +24,18 @@ from pathlib import Path
 
 PROMPTS_REL = Path("resources") / "prompts"
 EXCLUDED_DIRS = {"artifacts", "obj", "bin", ".git", ".xxx", "node_modules"}
-VALID_KINDS = {"template", "section", "dtot"}
+VALID_KINDS = {"template", "section", "dtot", "fragment"}
+SLOT_ENUM_REL = Path("modules") / "abstractions" / "abstractions_primitives_utils" / "src" / "prompts" / "PromptSlot.cs"
+SLOT_ENUM_PATTERN = re.compile(r'\[EnumValue\("([a-z0-9_]+)"\)\]')
 PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
+
+
+def load_valid_slots(root: Path) -> set[str]:
+    """合法槽位值从 C# 枚举 PromptSlot.cs 的 [EnumValue] 解析 —— 单一真相在枚举。"""
+    path = root / SLOT_ENUM_REL
+    if not path.is_file():
+        return set()
+    return set(SLOT_ENUM_PATTERN.findall(path.read_text(encoding="utf-8")))
 
 
 def repo_root() -> Path:
@@ -37,11 +49,12 @@ def repo_root() -> Path:
 def parse_prompt_yaml(path: Path) -> dict:
     """解析本门禁关心的最小 schema —— 不依赖 PyYAML，只处理仓库约定的写法。"""
     text = path.read_text(encoding="utf-8")
-    result: dict = {"params": [], "content": ""}
+    result: dict = {"params": [], "slots": [], "content": ""}
     lines = text.splitlines()
     content_lines: list[str] = []
     in_content = False
     in_params = False
+    in_slots = False
 
     for raw in lines:
         stripped = raw.strip()
@@ -55,7 +68,11 @@ def parse_prompt_yaml(path: Path) -> dict:
         if not stripped or stripped.startswith("#"):
             continue
         if raw.startswith((" ", "\t")):
-            if in_params and stripped.startswith("- "):
+            if in_slots and stripped.startswith("- "):
+                value = stripped[2:].strip().strip('"').strip("'")
+                if value:
+                    result["slots"].append(value)
+            elif in_params and stripped.startswith("- "):
                 value = stripped[2:].strip().strip('"').strip("'")
                 if value:
                     result["params"].append(value)
@@ -65,10 +82,17 @@ def parse_prompt_yaml(path: Path) -> dict:
         key = key.strip()
         value = value.strip()
         in_params = False
+        in_slots = False
         if key == "content" and value in ("|", "|-", ">", ">-"):
             in_content = True
         elif key == "params":
             in_params = True
+        elif key == "slots":
+            in_slots = True
+            result["has_slots_key"] = True
+        elif key == "priority":
+            result["has_priority_key"] = True
+            result["priority"] = value.strip('"').strip("'")
         elif key in ("name", "kind", "version", "description", "category"):
             result[key] = value.strip('"').strip("'")
 
@@ -136,6 +160,9 @@ def main() -> int:
     problems: list[str] = []
     seen: dict[str, str] = {}
     total = 0
+    valid_slots = load_valid_slots(root)
+    if not valid_slots:
+        problems.append(f"无法从 {SLOT_ENUM_REL.as_posix()} 解析合法槽位值（[EnumValue(\"...\")]）")
 
     if not prompts_dir.is_dir():
         print(f"[PROMPT-GATE] 提示词目录不存在，跳过: {prompts_dir}")
@@ -165,6 +192,26 @@ def main() -> int:
             problems.append(f"{rel}: version 必须是 ≥1 的整数，实际 '{version}'")
         if not data.get("content", "").strip() and not data.get("has_blocks"):
             problems.append(f"{rel}: content 为空且没有 blocks")
+
+        priority = data.get("priority")
+        if priority is not None and not re.fullmatch(r"-?\d+", priority):
+            problems.append(f"{rel}: priority 必须是整数，实际 '{priority}'")
+        slots = data.get("slots", [])
+        if kind == "fragment":
+            if not slots:
+                problems.append(f"{rel}: kind 'fragment' 必须声明非空 slots")
+            for slot in slots:
+                if valid_slots and slot not in valid_slots:
+                    problems.append(f"{rel}: slots 含非法槽位 '{slot}'，合法值 {sorted(valid_slots)}")
+            if len(set(slots)) != len(slots):
+                problems.append(f"{rel}: slots 存在重复项")
+            if not data.get("content", "").strip():
+                problems.append(f"{rel}: kind 'fragment' 必须提供非空 content（槽位装配只渲染 content）")
+        else:
+            if data.get("has_slots_key"):
+                problems.append(f"{rel}: kind '{kind}' 不得声明 slots（只有 fragment 可以）")
+            if data.get("has_priority_key"):
+                problems.append(f"{rel}: kind '{kind}' 不得声明 priority（只有 fragment 可以）")
 
         params = set(data.get("params", []))
         for placeholder in PLACEHOLDER.findall(data.get("content", "")):

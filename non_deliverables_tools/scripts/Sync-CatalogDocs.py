@@ -3,7 +3,7 @@
 
 把分散在 yml 里的事实汇总成一页可检索的清单：
 
-  - resources/prompts/README.md：全部提示词的 name / kind / category / params / 文件
+  - resources/prompts/README.md：全部提示词的 name / kind / category / params / slots / 文件
   - resources/dtot/README.md：状态机节点表（id / kind / handler / inputs / outputs / 转移）、
     文案块清单、词表规模、策略键值
 
@@ -56,10 +56,11 @@ def strip_inline_comment(value: str) -> str:
 
 def parse_prompt(path: Path) -> dict:
     """只解析本仓库约定写法的 front matter。"""
-    result = {"params": [], "keywords": 0, "has_regex": False}
+    result = {"params": [], "slots": [], "keywords": 0, "has_regex": False}
     lines = path.read_text(encoding="utf-8").splitlines()
     in_content = False
     in_params = False
+    in_slots = False
     in_triggers = False
     trigger_mode = ""
     for raw in lines:
@@ -81,6 +82,11 @@ def parse_prompt(path: Path) -> dict:
                 elif trigger_mode == "kw" and stripped.startswith("- "):
                     result["keywords"] += 1
                 continue
+            if in_slots and stripped.startswith("- "):
+                value = parse_scalar(stripped[2:])
+                if value:
+                    result["slots"].append(value)
+                continue
             if in_params and stripped.startswith("- "):
                 value = parse_scalar(stripped[2:])
                 if value:
@@ -90,11 +96,14 @@ def parse_prompt(path: Path) -> dict:
         key = key.strip()
         value = value.strip()
         in_params = False
+        in_slots = False
         in_triggers = key == "triggers"
         if key == "content" and value in ("|", "|-", ">", ">-"):
             in_content = True
         elif key == "params":
             in_params = True
+        elif key == "slots":
+            in_slots = True
         elif key in ("name", "kind", "category", "description"):
             result[key] = parse_scalar(value)
     return result
@@ -118,6 +127,7 @@ def collect_prompts(root: Path) -> list[dict]:
             "kind": data.get("kind", ""),
             "category": data.get("category", ""),
             "params": ", ".join(data.get("params", [])) or "-",
+            "slots": ", ".join(data.get("slots", [])) or "-",
             "triggers": " + ".join(trigger_parts) or "-",
             "file": yml.relative_to(root).as_posix(),
         })
@@ -164,10 +174,10 @@ def collect_bot_prompts(root: Path) -> list[dict]:
 
 def render_prompts(root: Path) -> str:
     rows = collect_prompts(root)
-    body = [f"共 {len(rows)} 个提示词。", "", "| name | kind | category | params | triggers | 文件 |", "|---|---|---|---|---|---|"]
+    body = [f"共 {len(rows)} 个提示词。", "", "| name | kind | category | params | slots | triggers | 文件 |", "|---|---|---|---|---|---|---|"]
     for row in rows:
         rel = row["file"].replace("resources/prompts/", "")
-        body.append(f"| `{row['name']}` | {row['kind']} | {row['category'] or '-'} | {row['params']} | {row['triggers']} | [{rel}]({rel}) |")
+        body.append(f"| `{row['name']}` | {row['kind']} | {row['category'] or '-'} | {row['params']} | {row['slots']} | {row['triggers']} | [{rel}]({rel}) |")
     bot_rows = collect_bot_prompts(root)
     body += ["", f"## Bot×Model 首次提示词（{len(bot_rows)} 个，DSG069）", "",
              "> 独立目录 `bots/`：一 bot 一 YAML，`default` + `models` 字典覆盖；回退链 bot+model → bot default → global model → global default。",

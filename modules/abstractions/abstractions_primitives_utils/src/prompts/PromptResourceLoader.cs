@@ -28,6 +28,9 @@ public static partial class PromptResourceLoader {
     /// <summary>D-ToT 类内嵌资源前缀。</summary>
     public const string DToTResourcePrefix = "JoinCode.Prompts.DTot.";
 
+    /// <summary>槽位片段类内嵌资源前缀（ADR 0270）。</summary>
+    public const string FragmentResourcePrefix = "JoinCode.Prompts.Fragments.";
+
     private const string Extension = ".yml";
 
     private static readonly Lazy<PromptResourceCatalog> ConfiguredLazy = new(() => LoadConfigured());
@@ -138,7 +141,7 @@ public static partial class PromptResourceLoader {
 
     /// <summary>从内嵌资源名解析出提示词名；非提示词前缀返回 <see langword="null"/>。</summary>
     private static string? ExtractName(string resourceName) {
-        foreach (var prefix in new[] { TemplateResourcePrefix, SectionResourcePrefix, DToTResourcePrefix }) {
+        foreach (var prefix in new[] { TemplateResourcePrefix, SectionResourcePrefix, DToTResourcePrefix, FragmentResourcePrefix }) {
             if (resourceName.StartsWith(prefix, StringComparison.Ordinal)) {
                 return System.IO.Path.GetFileNameWithoutExtension(resourceName[prefix.Length..]);
             }
@@ -171,6 +174,8 @@ public static partial class PromptResourceLoader {
 
         var parameters = SimpleYaml.GetScalarList(root, "params", source);
         var content = SimpleYaml.TryGetScalar(root, "content") ?? string.Empty;
+        var slots = ParseSlots(root, source, kind);
+        var priority = ParsePriority(root, source, kind);
 
         var blocksMap = SimpleYaml.TryGetMapping(root, "blocks", source);
         var blocks = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -185,6 +190,11 @@ public static partial class PromptResourceLoader {
                 "缺少必填字段 'content'（或至少要提供一个 'blocks' 文本块）");
         }
 
+        if (kind == PromptResourceKind.Fragment && string.IsNullOrWhiteSpace(content)) {
+            throw SimpleYaml.Fail(source, root,
+                "kind 'fragment' 必须提供非空 'content'（槽位装配只渲染 content，不读 blocks）");
+        }
+
         ValidatePlaceholders(content, parameters, source, root, "content");
 
         return new PromptResource(
@@ -196,7 +206,58 @@ public static partial class PromptResourceLoader {
             parameters,
             content,
             blocks.ToFrozenDictionary(StringComparer.Ordinal),
+            slots,
+            priority,
             source);
+    }
+
+    /// <summary>解析并校验 <c>slots</c>：fragment 必填非空且去重，其余类别禁止声明（fail-closed）。</summary>
+    private static IReadOnlyList<PromptSlot> ParseSlots(YamlMappingNode root, string source, PromptResourceKind kind) {
+        var rawSlots = SimpleYaml.GetScalarList(root, "slots", source);
+        if (kind != PromptResourceKind.Fragment) {
+            if (rawSlots.Count > 0) {
+                throw SimpleYaml.Fail(source, root,
+                    $"kind '{kind.ToValue()}' 不得声明 'slots'（只有 fragment 可以声明归属槽位）");
+            }
+            return Array.Empty<PromptSlot>();
+        }
+
+        if (rawSlots.Count == 0) {
+            throw SimpleYaml.Fail(source, root,
+                "kind 'fragment' 必须声明非空 'slots'（至少归属一个槽位）");
+        }
+
+        var seen = new HashSet<PromptSlot>();
+        var parsed = new List<PromptSlot>(rawSlots.Count);
+        foreach (var raw in rawSlots) {
+            var slot = PromptSlotExtensions.FromValue(raw)
+                ?? throw SimpleYaml.Fail(source, root,
+                    $"字段 'slots' 含非法槽位 '{raw}'。合法值: {string.Join(", ", Enum.GetValues<PromptSlot>().Select(s => s.ToValue()))}");
+            if (!seen.Add(slot)) {
+                throw SimpleYaml.Fail(source, root, $"字段 'slots' 中槽位 '{raw}' 重复");
+            }
+            parsed.Add(slot);
+        }
+        return parsed;
+    }
+
+    /// <summary>解析并校验 <c>priority</c>：仅 fragment 可声明，缺省用 <see cref="PromptPriority.Default"/>。</summary>
+    private static PromptPriority ParsePriority(YamlMappingNode root, string source, PromptResourceKind kind) {
+        var declared = SimpleYaml.TryGetScalar(root, "priority");
+        if (kind != PromptResourceKind.Fragment) {
+            if (declared is not null) {
+                throw SimpleYaml.Fail(source, root,
+                    $"kind '{kind.ToValue()}' 不得声明 'priority'（只有 fragment 参与槽位排序）");
+            }
+            return PromptPriority.Default;
+        }
+
+        var raw = SimpleYaml.TryGetInt(root, "priority", source) ?? PromptPriority.Default.Value;
+        if (!PromptPriority.TryParse(raw, out var priority)) {
+            throw SimpleYaml.Fail(source, root,
+                $"字段 'priority' 非法 {raw}：必须在 {PromptPriority.MinValue}-{PromptPriority.MaxValue} 之间");
+        }
+        return priority;
     }
 
     /// <summary>校验正文占位符必须全部在 <c>params</c> 中声明（fail-closed）。</summary>
@@ -218,8 +279,9 @@ public static partial class PromptResourceLoader {
         "template" => PromptResourceKind.Template,
         "section" => PromptResourceKind.Section,
         "dtot" => PromptResourceKind.DToT,
+        "fragment" => PromptResourceKind.Fragment,
         _ => throw SimpleYaml.Fail(source, node,
-            $"字段 'kind' 非法 '{raw}'，合法值: template / section / dtot"),
+            $"字段 'kind' 非法 '{raw}'，合法值: template / section / dtot / fragment"),
     };
 
     private static bool IsValidName(string name) {

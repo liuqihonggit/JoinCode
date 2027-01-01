@@ -1,4 +1,5 @@
 global using JoinCode.Abstractions.Utils;
+global using JoinCode.Abstractions.Values;
 global using JoinCode.Abstractions.Utils.Diagnostics;
 global using JoinCode.Abstractions.Attributes;
 global using JoinCode.Abstractions.Tools;

@@ -1,0 +1,20 @@
+name: goal_stagnation_alert
+kind: fragment
+category: goal
+description: Goal 停滞告警 — 陈述停滞时长、轮数与被搁置的目标
+version: 1
+priority: 100
+slots:
+  - goal_stagnation_alert
+params:
+  - objective
+  - formatted_duration
+  - turns_completed
+  - avg_seconds_per_turn
+content: |-
+  ⚠️ STAGNATION ALERT: This goal has been running for {{formatted_duration}} with only {{turns_completed}} turn(s) completed (avg {{avg_seconds_per_turn}}s/turn).
+  The previous agent may have been idle or unproductive — significant time elapsed with minimal progress.
+
+  <untrusted_objective>
+  {{objective}}
+  </untrusted_objective>

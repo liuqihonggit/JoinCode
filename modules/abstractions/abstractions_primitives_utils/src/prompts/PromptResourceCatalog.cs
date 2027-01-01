@@ -10,9 +10,11 @@ namespace JoinCode.Abstractions.Utils;
 /// </summary>
 public sealed partial class PromptResourceCatalog {
     private readonly FrozenDictionary<string, PromptResource> _resources;
+    private readonly FrozenDictionary<PromptSlot, PromptResource[]> _slotFragments;
 
     internal PromptResourceCatalog(FrozenDictionary<string, PromptResource> resources) {
         _resources = resources;
+        _slotFragments = BuildSlotIndex(resources);
     }
 
     /// <summary>空目录 — 用于「该程序集没有嵌入任何提示词」的场景。</summary>
@@ -30,6 +32,78 @@ public sealed partial class PromptResourceCatalog {
     /// <returns>该类别下的全部资源。</returns>
     public IEnumerable<PromptResource> OfKind(PromptResourceKind kind) =>
         _resources.Values.Where(r => r.Kind == kind);
+
+    /// <summary>取某槽位下的片段（已按 priority 降序、name 序数升序排好）；槽位无片段返回空列表。</summary>
+    /// <param name="slot">槽位。</param>
+    /// <returns>有序片段列表。</returns>
+    public IReadOnlyList<PromptResource> GetSlotFragments(PromptSlot slot) =>
+        _slotFragments.TryGetValue(slot, out var fragments) ? fragments : Array.Empty<PromptResource>();
+
+    /// <summary>
+    /// 按槽位自动装配提示词：取该槽全部片段，各自按声明参数渲染后以空行连接。
+    /// </summary>
+    /// <param name="slot">槽位。</param>
+    /// <param name="arguments">参数表；每个片段只取自己 <c>params</c> 声明的参数，传入槽位内无人声明的参数或缺参即抛错。</param>
+    /// <returns>装配后的提示词正文。</returns>
+    public string RenderSlot(PromptSlot slot, IReadOnlyDictionary<string, string>? arguments = null) {
+        var fragments = GetSlotFragments(slot);
+        if (fragments.Count == 0) {
+            var knownSlots = _slotFragments.Count == 0
+                ? "（无）"
+                : string.Join(", ", _slotFragments.Keys.Select(s => s.ToValue()).OrderBy(s => s, StringComparer.Ordinal));
+            throw new InvalidOperationException(
+                $"[PROMPT-SLOT-EMPTY] 槽位 '{slot.ToValue()}' 没有任何片段，无法装配。已装配槽位: {knownSlots}");
+        }
+
+        var args = arguments ?? FrozenDictionary<string, string>.Empty;
+        var declared = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var fragment in fragments) {
+            foreach (var parameter in fragment.Parameters) {
+                declared.Add(parameter);
+            }
+        }
+        foreach (var key in args.Keys) {
+            if (!declared.Contains(key)) {
+                throw new InvalidOperationException(
+                    $"[PROMPT-ARG-UNKNOWN] 槽位 '{slot.ToValue()}' 的片段均未声明参数 '{key}'。槽位声明: {FormatParameters(declared.OrderBy(p => p, StringComparer.Ordinal).ToList())}");
+            }
+        }
+
+        var parts = new List<string>(fragments.Count);
+        foreach (var fragment in fragments) {
+            var own = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var parameter in fragment.Parameters) {
+                if (args.TryGetValue(parameter, out var value)) {
+                    own[parameter] = value;
+                }
+            }
+            parts.Add(RenderText($"slot:{slot.ToValue()}/{fragment.Name}", fragment, fragment.Content, own));
+        }
+        return string.Join("\n\n", parts);
+    }
+
+    private static FrozenDictionary<PromptSlot, PromptResource[]> BuildSlotIndex(
+        FrozenDictionary<string, PromptResource> resources) {
+        var buckets = new Dictionary<PromptSlot, List<PromptResource>>();
+        foreach (var resource in resources.Values) {
+            if (resource.Kind != PromptResourceKind.Fragment) continue;
+            foreach (var slot in resource.Slots) {
+                if (!buckets.TryGetValue(slot, out var list)) {
+                    list = [];
+                    buckets[slot] = list;
+                }
+                list.Add(resource);
+            }
+        }
+
+        var index = new Dictionary<PromptSlot, PromptResource[]>(buckets.Count);
+        foreach (var pair in buckets) {
+            index[pair.Key] = pair.Value
+                .OrderByDescending(r => r.Priority)                .ThenBy(r => r.Name, StringComparer.Ordinal)
+                .ToArray();
+        }
+        return index.ToFrozenDictionary();
+    }
 
     /// <summary>尝试按名取资源。</summary>
     /// <param name="name">资源名。</param>

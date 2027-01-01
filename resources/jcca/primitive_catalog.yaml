@@ -66,3 +66,6 @@ values:
   - name: ToolName
     kind: tool
     file: modules/abstractions/abstractions_primitives_shared/values/ToolName.cs
+  - name: PromptPriority
+    kind: percent
+    file: modules/abstractions/abstractions_primitives_shared/values/PromptPriority.cs

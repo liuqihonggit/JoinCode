@@ -175,7 +175,7 @@ req#2 msg#4 role=user len=2301，含 long-task-pump 槽位完整装配（原样�
 
 ## 5. 未验证路径及原因
 
-- 真实 LLM 回合中「每隔 1 小时长任务泵」与「Goal 停滞 60s 告警」的端到端行为：需要真实供应商凭据与小时级等待。已用 mock LLM 端点 + 缩短长任务泵间隔跑真机 `jcc.exe -p`，在发往模型的请求体中抓到了 long_task_pump 槽位全文（见 §4），覆盖「感知源 → 槽位装配 → ChatHistory → 请求体」全链路（模型回复本身为 mock）。Goal 槽位由 `ContinuationPromptBuilder` 22 项测试与 `jcc prompt --slot goal_stagnation_alert` 真机自省覆盖装配文本；另发现存量缺口：`GoalHeartbeat.StartActivityAsync/StopActivityAsync` 仅在测试中有调用方，生产代码没有启动心跳定时器的入口，因此当前即使接入真实 LLM，Goal 停滞告警也不会自动触发，需另案补心跳活动上报后再做 Goal 端到端验收。
+- 真实 LLM 回合中「每隔 1 小时长任务泵」与「Goal 停滞 60s 告警」的端到端行为：需要真实供应商凭据与小时级等待。已用 mock LLM 端点 + 缩短长任务泵间隔跑真机 `jcc.exe -p`，在发往模型的请求体中抓到了 long_task_pump 槽位全文（见 §4），覆盖「感知源 → 槽位装配 → ChatHistory → 请求体」全链路（模型回复本身为 mock）。Goal 槽位由 `ContinuationPromptBuilder` 22 项测试与 `jcc prompt --slot goal_stagnation_alert` 真机自省覆盖装配文本；验收中发现的 Goal 心跳活动上报缺失已由 [FIX026](../fix/FIX026-Goal心跳活动上报缺失导致停滞告警不触发.md) 修复，并用 mock LLM + 真机 TUI `/goal` 验证了停滞告警全文进入第 2 轮请求体（`STAGNATION ALERT` +「二分」，`stagnationAlertedAt` 已落盘）。
 - C# 硬编码提示词（`LoopInterventionOptions.SoftIntervenePrompt`、`QueryEngine.BuildLoopWarning/BuildRepeatedToolWarning`、`RoundGatePrompts`）迁槽：按 ADR 0269 D6 留给后续批，本轮未动。
 
 <!-- 🤖 Auto Decision: 槽位机制落在 abstractions utils 的 PromptSlot 枚举 + kind: fragment（slots/priority），装配用 PromptResourceCatalog.RenderSlot；本批只迁移已有独立载体的 long_task_pump 与 goal_stagnation_alert 两个注入点并共享 problem_bisection 片段；替代方案为复用 templates blocks 或每注入点独立 yml（前者位置仍耦合、后者无法共享）；验证：PromptSlotAssemblyTests 9 项 + 消费链测试 6/22 项 + jcc 构建 + prompt --slot 真机输出 + 提示词/目录/文书门禁。 -->

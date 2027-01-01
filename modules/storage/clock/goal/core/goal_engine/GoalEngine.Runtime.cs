@@ -23,8 +23,13 @@ public sealed partial class GoalEngine {
                 var current = _run.State;
                 if (current is null || current.Status != GoalStatus.Pursuing)
                     return;
-                if (!await RunSingleGoalRoundAsync(current, ct).ConfigureAwait(false))
-                    return;
+                await _deps.Heartbeat.StartActivityAsync(SessionActivityReason.TaskProcessing).ConfigureAwait(false);
+                try {
+                    if (!await RunSingleGoalRoundAsync(current, ct).ConfigureAwait(false))
+                        return;
+                } finally {
+                    await _deps.Heartbeat.StopActivityAsync(SessionActivityReason.TaskProcessing).ConfigureAwait(false);
+                }
             }
         } catch (OperationCanceledException) {
             // Pause / Clear / MarkCompleted / MarkUnmet / Dispose 主动取消，状态由对应命令负责落盘。

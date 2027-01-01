@@ -142,6 +142,76 @@ public sealed class GoalEngineTests {
         return heartbeat;
     }
 
+    private static async IAsyncEnumerable<AgentStreamChunk> StreamForStagnationRound(
+        AgentSpawnOptions opts,
+        System.Collections.Concurrent.ConcurrentQueue<string> prompts,
+        TaskCompletionSource roundStarted,
+        TaskCompletionSource gate,
+        int[] call,
+        [EnumeratorCancellation] CancellationToken ct) {
+        prompts.Enqueue(opts.Prompt);
+        if (Interlocked.Increment(ref call[0]) == 1) {
+            roundStarted.TrySetResult();
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            linked.CancelAfter(GateTimeout);
+            await gate.Task.WaitAsync(linked.Token).ConfigureAwait(true);
+        }
+
+        yield return new AgentStreamChunk {
+            Type = AgentStreamChunkType.Content,
+            Content = "工作完成",
+            AgentId = AgentId.From("test-agent"),
+        };
+        yield return new AgentStreamChunk {
+            Type = AgentStreamChunkType.Complete,
+            Content = "工作完成",
+            AgentId = AgentId.From("test-agent"),
+            Usage = new TokenUsage { PromptTokens = 10 },
+            ExecutionTimeMs = 100,
+        };
+    }
+
+    private static (Mock<IGoalEvaluator> Evaluator, Mock<IServiceProvider> ServiceProvider, Mock<IGoalStateStore> StateStore) CreateStagnationMocks(
+        TaskCompletionSource roundStarted,
+        TaskCompletionSource gate,
+        System.Collections.Concurrent.ConcurrentQueue<string> prompts,
+        int[] call) {
+        var evaluator = new Mock<IGoalEvaluator>();
+        evaluator
+            .SetupSequence(e => e.EvaluateAsync(It.IsAny<string>(), It.IsAny<List<string>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(GoalEvaluationResult.NotCompleted("尚未完成"))
+            .ReturnsAsync(GoalEvaluationResult.Completed("已完成"));
+
+        var agentService = new Mock<IAgentService>();
+        agentService
+            .Setup(s => s.RunAgentStreamAsync(It.IsAny<AgentSpawnOptions>(), It.IsAny<CancellationToken>()))
+            .Returns((AgentSpawnOptions opts, CancellationToken ct) => StreamForStagnationRound(opts, prompts, roundStarted, gate, call, ct));
+        var serviceProvider = new Mock<IServiceProvider>();
+        serviceProvider
+            .Setup(sp => sp.GetService(It.Is<Type>(t => t == typeof(IAgentService))))
+            .Returns(agentService.Object);
+        serviceProvider
+            .Setup(sp => sp.GetService(It.Is<Type>(t => t == typeof(IAgentFactory))))
+            .Returns(new Core.Agents.Coordinator.AgentFactory());
+
+        var stateStore = new Mock<IGoalStateStore>();
+        var oldState = new GoalState {
+            GoalId = GoalId.From("goal_stagnation_test"),
+            Objective = "实现用户注册",
+            Status = GoalStatus.Paused,
+            CreatedAt = DateTime.UtcNow.AddMinutes(-5),
+            PausedAt = DateTime.UtcNow,
+        };
+        stateStore
+            .Setup(s => s.GetActiveGoalsAsync(It.IsAny<SessionId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<GoalState>)new List<GoalState> { oldState });
+        stateStore
+            .Setup(s => s.SaveAsync(It.IsAny<GoalState>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        return (evaluator, serviceProvider, stateStore);
+    }
+
     private static async ValueTask SafeDisposeAsync(GoalEngine engine) {
         try {
             await engine.DisposeAsync().AsTask().WaitAsync(DisposeTimeout).ConfigureAwait(true);
@@ -456,6 +526,66 @@ public sealed class GoalEngineTests {
             Assert.NotNull(allMainAgents[0].Ports.DeferredMailService);
             Assert.Same(deferredMailService.Object, allMainAgents[0].Ports.DeferredMailService);
         } finally {
+            await SafeDisposeAsync(engine).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task GoalLoop_Should_Report_Heartbeat_Activity_Around_Round() {
+        var (kernel, evaluator, serviceProvider) = CreateMocks();
+        var heartbeat = CreateHeartbeatMock();
+
+        await using var engine = new GoalEngine(kernel.Object, evaluator.Object, heartbeat: heartbeat.Object, serviceProvider: serviceProvider.Object);
+        try {
+            await engine.StartAsync("心跳活动测试").ConfigureAwait(true);
+            await engine.WaitForCompletionAsync().WaitAsync(DisposeTimeout).ConfigureAwait(true);
+
+            heartbeat.Verify(h => h.StartActivityAsync(SessionActivityReason.TaskProcessing), Times.Once);
+            heartbeat.Verify(h => h.StopActivityAsync(SessionActivityReason.TaskProcessing), Times.Once);
+        } finally {
+            await SafeDisposeAsync(engine).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task GoalStagnationAlert_WhenHeartbeatFires_Should_BeInjected_Into_Next_Round_Prompt() {
+        var kernel = new Mock<IChatClient>();
+        var roundStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var prompts = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var call = new int[1];
+        var (evaluator, serviceProvider, stateStore) = CreateStagnationMocks(roundStarted, gate, prompts, call);
+
+        Func<CancellationToken, ValueTask>? heartbeatCallback = null;
+        var heartbeat = CreateHeartbeatMock();
+        heartbeat
+            .Setup(h => h.RegisterCallback(It.IsAny<Func<CancellationToken, ValueTask>>()))
+            .Callback<Func<CancellationToken, ValueTask>>(cb => heartbeatCallback = cb);
+
+        await using var engine = new GoalEngine(
+            kernel.Object, evaluator.Object, heartbeat: heartbeat.Object,
+            serviceProvider: serviceProvider.Object, stateStore: stateStore.Object);
+        try {
+            engine.SetSessionId(SessionId.From("goal-stagnation-session"));
+            await engine.RehydrateAsync().ConfigureAwait(true);
+            Assert.Equal(GoalStatus.Paused, engine.CurrentState?.Status);
+
+            await engine.ResumeAsync().ConfigureAwait(true);
+            await roundStarted.Task.WaitAsync(GateTimeout).ConfigureAwait(true);
+            Assert.NotNull(heartbeatCallback);
+
+            await heartbeatCallback!(CancellationToken.None).ConfigureAwait(true);
+            gate.TrySetResult();
+            await engine.WaitForCompletionAsync().WaitAsync(DisposeTimeout).ConfigureAwait(true);
+
+            var captured = prompts.ToArray();
+            Assert.True(captured.Length >= 2);
+            Assert.DoesNotContain("STAGNATION ALERT", captured[0], StringComparison.Ordinal);
+            Assert.Contains("STAGNATION ALERT", captured[1], StringComparison.Ordinal);
+            Assert.Contains("二分", captured[1], StringComparison.Ordinal);
+            Assert.Equal(GoalStatus.Achieved, engine.CurrentState?.Status);
+        } finally {
+            gate.TrySetResult();
             await SafeDisposeAsync(engine).ConfigureAwait(true);
         }
     }

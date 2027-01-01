@@ -204,6 +204,22 @@ public sealed partial class CurrentSettings {
     public string? ApiKeyHelper { get; init; }
 
     /// <summary>
+    /// 企业托管请求头辅助命令 — 对齐 Claude Code 2.1.341 managed settings customHeadersHelper；
+    /// 仅由 managed-settings 策略快照消费，脚本 stdout 返回 JSON 键值对作为动态 HTTP 请求头。
+    /// </summary>
+    [JsonPropertyName("customHeadersHelper")]
+    [SettingsProperty(SettingsMergeStrategy.Override)]
+    public string? CustomHeadersHelper { get; init; }
+
+    /// <summary>
+    /// 企业托管锁定推理力度 — 对齐 Claude Code 2.1.340 managed settings lockedEffortLevel；
+    /// 仅由 managed-settings 策略快照消费，锁定时拒绝 /effort 修改并覆盖持久化/环境覆盖。
+    /// </summary>
+    [JsonPropertyName("lockedEffortLevel")]
+    [SettingsProperty(SettingsMergeStrategy.Override)]
+    public string? LockedEffortLevel { get; init; }
+
+    /// <summary>
     /// 清理周期（天）— 对齐 TS 版 cleanupPeriodDays
     /// </summary>
     [JsonPropertyName("cleanupPeriodDays")]

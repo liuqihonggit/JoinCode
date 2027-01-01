@@ -69,6 +69,12 @@ public sealed record ProviderConfig {
     public IProviderDefinition? Definition { get; set; }
 
     /// <summary>
+    /// 企业托管动态请求头命令 — 仅由 managed-settings 的 customHeadersHelper 派生；
+    /// 每次 LLM 请求前执行命令，stdout JSON 键值对作为额外 HTTP 请求头。
+    /// </summary>
+    public string? CustomHeadersHelper { get; init; }
+
+    /// <summary>
     /// Agent 标识符 — Hub 模式下标识当前 jcc 实例，用于 Agent 间消息路由
     /// </summary>
     public AgentId AgentId { get; init; } = AgentId.Empty;

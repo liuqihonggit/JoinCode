@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **173** / 阈值 **6** / 参数 **1224** / TUI 参数 **100**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **176** / 阈值 **6** / 参数 **1225** / TUI 参数 **100**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -16,7 +16,7 @@
 | `cognition` | 223 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
 | `composition` | 41 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 72 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
-| `llm` | 72 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
+| `llm` | 73 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
 | `mcp` | 55 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
 | `native_gui` | 31 | [resources/config/feature_flags/params-native_gui.yaml](../../resources/config/feature_flags/params-native_gui.yaml) |
 | `perception` | 17 | [resources/config/feature_flags/params-perception.yaml](../../resources/config/feature_flags/params-perception.yaml) |
@@ -202,6 +202,9 @@
 | `VimRedoKey` | true | `JCC_VIM_REDO_KEY` | Vim 扩展键-重做子开关（默认启用；挂在 VimExtraBindings 下，开启时 NORMAL 模式 Ctrl+R 触发重做，与 u 撤销对称） |
 | `TuiFocus` | false | `JCC_TUI_FOCUS` | TUI 专注模式总开关（默认关闭；开启后 Ctrl+X o 隐藏后台任务/帮助/排队/建议/消息操作条等辅助面板聚焦对话并保留输入草稿，对齐 Codex 0.179） |
 | `TuiFocusHidePanels` | true | `JCC_TUI_FOCUS_HIDE_PANELS` | TUI 专注模式-隐藏辅助面板子开关（默认启用；挂在 TuiFocus 下，开启时隐藏辅助面板，关闭时只切换专注状态不改变布局） |
+| `ManagedPolicySettings` | false | `JCC_MANAGED_POLICY_SETTINGS` | 企业托管设置总开关（默认关闭；开启后读取 managed-settings 的 customHeadersHelper 与 lockedEffortLevel 策略，对齐 Claude Code 2.1.340/2.1.341） |
+| `ManagedCustomHeaders` | true | `JCC_MANAGED_CUSTOM_HEADERS` | 企业托管设置-动态请求头子开关（默认启用；挂在 ManagedPolicySettings 下，开启时按 managed-settings 的 customHeadersHelper 每请求执行并注入 HTTP 请求头） |
+| `ManagedLockedEffort` | true | `JCC_MANAGED_LOCKED_EFFORT` | 企业托管设置-锁定推理力度子开关（默认启用；挂在 ManagedPolicySettings 下，开启时按 managed-settings 的 lockedEffortLevel 锁定 /effort 与自动化覆盖） |
 
 ## 安全阈值（thresholds）
 
@@ -1050,7 +1053,7 @@
 | `TokenRefreshScheduler.DurationMs` | 300000 | `JCC_PARAM_TOKEN_REFRESH_SCHEDULER_DURATION_MS` | TokenRefreshScheduler Duration（时长；默认 5 分钟） |
 | `VendorConnectionTester.TimeoutMs` | 10000 | `JCC_PARAM_VENDOR_CONNECTION_TESTER_TIMEOUT_MS` | 供应商连接测试单次请求超时（毫秒；超时返回 timeout 分类并提示检查网络或接入点） |
 
-### llm（72）
+### llm（73）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -1080,6 +1083,7 @@
 | `MailboxActor.AcquireTimeout1Ms` | 30000 | `JCC_PARAM_MAILBOX_ACTOR_ACQUIRE_TIMEOUT1_MS` | MailboxActor AcquireTimeout（时长；默认 30 秒） |
 | `MailboxActor.AcquireTimeoutMs` | 30000 | `JCC_PARAM_MAILBOX_ACTOR_ACQUIRE_TIMEOUT_MS` | MailboxActor AcquireTimeout（时长；默认 30 秒） |
 | `MailboxPoller.DurationMs` | 500 | `JCC_PARAM_MAILBOX_POLLER_DURATION_MS` | MailboxPoller Duration（时长；默认 500 毫秒） |
+| `ManagedCustomHeaders.TimeoutMs` | 10000 | `JCC_PARAM_MANAGED_CUSTOM_HEADERS_TIMEOUT_MS` | 企业托管 customHeadersHelper 子进程超时（毫秒；默认 10 秒，超时失败降级为不注入额外请求头） |
 | `MeetingConfigValidator.DefaultBudgetUsd` | 200 | `JCC_PARAM_MEETING_CONFIG_VALIDATOR_DEFAULT_BUDGET_USD` | 会议总池默认预算（USD）— 与 MeetingBudget.TotalUsd 缺省一致。 |
 | `MeetingConfigValidator.DefaultWaterline` | 3 | `JCC_PARAM_MEETING_CONFIG_VALIDATOR_DEFAULT_WATERLINE` | 轮盘水位线默认阈值 — 与 RoundRobinScheduler.DefaultWaterlineThreshold 一致。 |
 | `MeetingTurnRunner.CharsPerToken` | 2 | `JCC_PARAM_MEETING_TURN_RUNNER_CHARS_PER_TOKEN` | 字符 → token 的保守折算（中文约 1.5-2 字符/token，取 2 使估值偏高更安全）。 |

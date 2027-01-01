@@ -98,6 +98,8 @@ public static class SettingsEditValidator {
     private static void ValidateKnownFields(JsonElement root, List<string> errors) {
         ValidateOptionalString(root, "model", errors);
         ValidateOptionalString(root, "apiKeyHelper", errors);
+        ValidateOptionalString(root, "customHeadersHelper", errors);
+        ValidateOptionalString(root, "lockedEffortLevel", errors);
         ValidateOptionalString(root, "awsCredentialExport", errors);
         ValidateOptionalString(root, "defaultShell", errors);
         ValidateOptionalString(root, "effortLevel", errors);

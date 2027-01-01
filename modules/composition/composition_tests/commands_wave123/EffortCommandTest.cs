@@ -264,6 +264,43 @@ public sealed class EffortCommandTest {
     }
 
     [Fact]
+    public async Task Execute_LockedEffort_RejectsChangeAndDoesNotPersist() {
+        var (cmd, context, settings, statusBar, config) = Arrange("low", initialLevel: EffortLevel.High);
+        settings.SetupGet(p => p.LockedEffortLevel).Returns(EffortLevel.High);
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("推理力度已被企业策略锁定为 high，不能用 /effort 修改");
+        settings.Object.EffortLevel.Should().Be(EffortLevel.High, "锁定后不能通过 /effort 改动");
+        statusBar.EffortLevel.Should().Be(EffortLevel.Auto, "未执行 UpdateEffort 时状态栏不应被改动");
+        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        config.Verify(c => c.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Execute_LockedEffort_AutoAndUnsetAlsoRejected() {
+        var (cmd, context, settings, _, config) = Arrange("auto", initialLevel: EffortLevel.High);
+        settings.SetupGet(p => p.LockedEffortLevel).Returns(EffortLevel.High);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("推理力度已被企业策略锁定为 high");
+        settings.Object.EffortLevel.Should().Be(EffortLevel.High);
+        config.Verify(c => c.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Execute_LockedEffort_StatusShowsLockSuffix() {
+        var (cmd, context, settings, _, _) = Arrange("status", initialLevel: EffortLevel.High);
+        settings.SetupGet(p => p.LockedEffortLevel).Returns(EffortLevel.High);
+
+        var (_, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        output.Should().Contain("当前推理力度: high (全面，广泛测试)（企业策略锁定）");
+    }
+
+    [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new EffortCommand();
         cmd.Name.Should().Be("effort");

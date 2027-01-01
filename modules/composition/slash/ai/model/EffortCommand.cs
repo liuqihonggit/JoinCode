@@ -32,6 +32,11 @@ public sealed class EffortCommand : ChatCommandBase {
             return ChatCommandResult.Continue();
         }
 
+        // 企业托管策略锁定 → 拒绝所有修改（auto/unset/级别均不可改，持久化也不写）
+        if (TryRejectWhenLocked(settingsProvider)) {
+            return ChatCommandResult.Continue();
+        }
+
         // 对齐 TS: auto 和 unset 都清除设置
         if (args is "auto" or "unset") {
             UpdateEffort(statusBar, settingsProvider, null);
@@ -97,6 +102,12 @@ public sealed class EffortCommand : ChatCommandBase {
         return true;
     }
 
+    private static bool TryRejectWhenLocked(IExecutionSettingsProvider? settingsProvider) {
+        if (settingsProvider?.LockedEffortLevel is not { } lockedEffort) return false;
+        TerminalHelper.WriteLine($"{TerminalColors.Warning}推理力度已被企业策略锁定为 {lockedEffort.ToValue()}，不能用 /effort 修改{AnsiStyleEnumConstants.Reset}");
+        return true;
+    }
+
     /// <summary>
     /// 对齐 TS: 显示详细帮助文本
     /// </summary>
@@ -119,11 +130,12 @@ public sealed class EffortCommand : ChatCommandBase {
         var current = settingsProvider?.EffortLevel ?? statusBar?.EffortLevel ?? EffortLevel.Auto;
         var description = GetEffortDescription(current);
         var envWarning = GetEnvOverrideWarning();
+        var lockedSuffix = settingsProvider?.LockedEffortLevel is null ? "" : "（企业策略锁定）";
 
         if (current == EffortLevel.Auto) {
-            TerminalHelper.WriteLine($"当前推理力度: auto ({description})");
+            TerminalHelper.WriteLine($"当前推理力度: auto ({description}){lockedSuffix}");
         } else {
-            TerminalHelper.WriteLine($"当前推理力度: {current.ToValue()} ({description})");
+            TerminalHelper.WriteLine($"当前推理力度: {current.ToValue()} ({description}){lockedSuffix}");
         }
 
         if (!string.IsNullOrEmpty(envWarning))

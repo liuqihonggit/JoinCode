@@ -47,6 +47,7 @@ namespace Api.LLM;
 [JsonSerializable(typeof(AnthropicWebSearchLinkDto))]
 [JsonSerializable(typeof(List<AnthropicWebSearchLinkDto>))]
 [JsonSerializable(typeof(AnthropicWebSearchErrorDto))]
+[JsonSerializable(typeof(Dictionary<string, JsonElement>))]
 internal partial class NativeJsonContext : JsonSerializerContext {
 
     private static readonly Lazy<NativeJsonContext> s_safe = new(() => {

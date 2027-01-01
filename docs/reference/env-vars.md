@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **264** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **267** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -104,6 +104,9 @@
 | `JCC_LOGIN_GUIDE` | 界面与终端 | 用户 | 人性化登录引导总开关（默认启用；关闭回退原 /login 与无引导面板）。 | `modules/composition/composition_tests/commands_wave123/LoginCommandTest.cs` |
 | `JCC_LOG_LEVEL` | 遥测与诊断 | 用户 | 日志级别（如 debug/info/warn/error）。 | `modules/apps/engine/app/builder/EngineApplicationBuilder.cs` |
 | `JCC_LSP_REQUEST_TIMEOUT_SECONDS` | 工具与外围 | 用户 | LSP 请求超时秒数。 | `modules/tools/cli_nodes/groups/code/private/LspConnection.cs` |
+| `JCC_MANAGED_CUSTOM_HEADERS` | 运行时与会话 | 用户 | 企业托管设置-动态请求头子开关（默认启用；挂在 JCC_MANAGED_POLICY_SETTINGS 下，开启时每请求执行 customHeadersHelper 注入 HTTP 请求头）。 | `modules/composition/composition_tests/ux/ManagedPolicyFeatureFlagsTest.cs` |
+| `JCC_MANAGED_LOCKED_EFFORT` | 运行时与会话 | 用户 | 企业托管设置-锁定推理力度子开关（默认启用；挂在 JCC_MANAGED_POLICY_SETTINGS 下，开启时 lockedEffortLevel 锁定 /effort 与自动化覆盖）。 | `modules/composition/composition_tests/ux/ManagedPolicyFeatureFlagsTest.cs` |
+| `JCC_MANAGED_POLICY_SETTINGS` | 运行时与会话 | 用户 | 企业托管设置总开关（默认关闭；开启后读取 managed-settings 的 customHeadersHelper 与 lockedEffortLevel 策略，对齐 Claude Code 2.1.340/2.1.341）。 | `modules/composition/composition_tests/ux/ManagedPolicyFeatureFlagsTest.cs` |
 | `JCC_MAX_OUTPUT_CHARS` | 运行时与会话 | 用户 | 单次文本输出字符上限（内容替换阈值）。 | `modules/abstractions/abstractions_primitives_models/src/models_chat/chat/ContentReplacementConstants.cs`, `modules/tools/gh/handlers/GitHubToolHandlers.Formatting.cs` |
 | `JCC_MCP_ADD_WEB` | 工具与外围 | 用户 | MCP add --web 总开关（默认关闭；开启后 /mcp add <name> <url> --web 按远端 web 连接器添加，对齐 Claude Code 2.1.335）。 | `modules/composition/composition_tests/commands_wave123/McpCommandTest.cs` |
 | `JCC_MCP_ADD_WEB_AUTO` | 工具与外围 | 用户 | MCP add --web 自动 http 传输子开关（默认启用；挂在 JCC_MCP_ADD_WEB 下，关闭时不自动补 -t http）。 | `modules/composition/composition_tests/commands_wave123/McpCommandTest.cs` |

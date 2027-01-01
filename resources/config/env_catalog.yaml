@@ -1059,3 +1059,15 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "TUI 专注模式-隐藏辅助面板子开关（默认启用；挂在 JCC_TUI_FOCUS 下，关闭时只切换专注状态不改变布局）。"
+  - name: JCC_MANAGED_POLICY_SETTINGS
+    category: "运行时与会话"
+    audience: user
+    description: "企业托管设置总开关（默认关闭；开启后读取 managed-settings 的 customHeadersHelper 与 lockedEffortLevel 策略，对齐 Claude Code 2.1.340/2.1.341）。"
+  - name: JCC_MANAGED_CUSTOM_HEADERS
+    category: "运行时与会话"
+    audience: user
+    description: "企业托管设置-动态请求头子开关（默认启用；挂在 JCC_MANAGED_POLICY_SETTINGS 下，开启时每请求执行 customHeadersHelper 注入 HTTP 请求头）。"
+  - name: JCC_MANAGED_LOCKED_EFFORT
+    category: "运行时与会话"
+    audience: user
+    description: "企业托管设置-锁定推理力度子开关（默认启用；挂在 JCC_MANAGED_POLICY_SETTINGS 下，开启时 lockedEffortLevel 锁定 /effort 与自动化覆盖）。"

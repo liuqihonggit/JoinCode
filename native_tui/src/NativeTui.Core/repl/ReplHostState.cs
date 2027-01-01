@@ -46,4 +46,16 @@ internal sealed class ReplHostState {
     public bool TuiFocusHidePanels { get; set; }
     /// <summary>专注模式当前是否开启。</summary>
     public bool FocusMode { get; set; }
+    /// <summary>transcript 选择模式总开关（TASK407，已含父开关语义）。</summary>
+    public bool TuiTranscriptSelect { get; set; }
+    /// <summary>transcript 选择模式-复制子开关（TASK407，已按父开关门控）。</summary>
+    public bool TuiTranscriptYank { get; set; }
+    /// <summary>TUI 工作区总开关（TASK407）。</summary>
+    public bool TuiWorkspace { get; set; }
+    /// <summary>TUI 工作区-文件预览子开关（TASK407，已按父开关门控）。</summary>
+    public bool TuiWorkspacePreview { get; set; }
+    /// <summary>TUI 工作区-子代理转录子开关（TASK407，已按父开关门控）。</summary>
+    public bool TuiWorkspaceSubagent { get; set; }
+    /// <summary>transcript 模态内 Ctrl+X 序列前缀（等待第二键 [ 进入选择模式）。</summary>
+    public bool TranscriptSequencePending { get; set; }
 }

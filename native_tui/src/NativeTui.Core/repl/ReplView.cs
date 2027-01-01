@@ -142,6 +142,15 @@ public sealed class ReplView
     /// 仅保留对话与输入区；输入草稿与光标不受影响）。</summary>
     public bool FocusMode { get; set; }
 
+    /// <summary>工作区右侧分栏数据（TASK407 — 非 null 且终端够宽时分栏渲染；专注模式/transcript 模态下为 null）。</summary>
+    public WorkspaceScreenData? Workspace { get; set; }
+
+    /// <summary>当前帧是否实际分栏显示工作区（终端够宽且非专注模式）。</summary>
+    public bool WorkspaceSplitVisible(int cols) => Workspace is not null && !FocusMode && cols >= WorkspaceRenderer.MinTotalCols;
+
+    /// <summary>主对话当前可用列宽（分栏时为左侧主列宽，否则全宽）。</summary>
+    public int MainWidth(int cols) => WorkspaceSplitVisible(cols) ? WorkspaceRenderer.MainWidthFor(cols) : cols;
+
     /// <summary>全局 verbose 开关（transcript 模式 — 渲染前经 IVerboseAware 投影给展开态 item）。</summary>
     public bool VerboseMode { get; private set; }
 
@@ -259,6 +268,23 @@ public sealed class ReplView
             return;
         }
 
+        // TASK407 — 多栏工作区：主对话渲染到左侧子屏（共享样式池），拷回父屏后在右缘分栏渲染工作区。
+        if (Workspace is { } workspace && WorkspaceSplitVisible(screen.Cols))
+        {
+            var mainWidth = WorkspaceRenderer.MainWidthFor(screen.Cols);
+            using var mainScreen = new Screen(mainWidth, screen.Rows, screen.Styles);
+            RenderMain(mainScreen, theme);
+            CopyMainToScreen(mainScreen, screen);
+            WorkspaceRenderer.Render(screen, theme, mainWidth, workspace);
+            return;
+        }
+
+        RenderMain(screen, theme);
+    }
+
+    /// <summary>主对话单列渲染（无工作区分栏 — transcript 分支已在 Render 顶层处理）。</summary>
+    private void RenderMain(Screen screen, Theme theme)
+    {
         // TASK066 F3 — 小终端塌缩判定（基准 PromptInputFooter.tsx:110 isShort = isFullscreen && rows < 24：
         // 仅视口渲染模式生效 — inline 屏高=内容高且终端 scrollback 吸收溢出不塌；
         // 本 TUI 视口模式恒全屏 — isFullscreen 条件由 ViewportRender 投影承载）
@@ -275,6 +301,19 @@ public sealed class ReplView
         // TASK066 C2 接线 — 消息区命中标注（渲染结算后 — HitTestId 非 null 项注册平移后 rect）
         RegisterMessageHitRects(screen.Rows);
         ApplyContrastGuardrail(screen, theme);
+    }
+
+    /// <summary>左子屏拷回父屏（共享样式池 — styleId 直接复用；链接区间一并复制）。</summary>
+    private static void CopyMainToScreen(Screen source, Screen target)
+    {
+        for (var row = 0; row < source.Rows && row < target.Rows; row++)
+        {
+            for (var col = 0; col < source.Cols && col < target.Cols; col++)
+            {
+                target[row, col] = source[row, col];
+            }
+            target.SetLinks(row, source.Links(row));
+        }
     }
 
     private readonly Dictionary<int, int> _contrastStyleCache = new();

@@ -46,6 +46,7 @@ internal sealed class RenderController(ReplShell host) {
         host.SyncStatusLine();
         host._collab.View.HelpOpen = host._hostState.HelpOpen;
         host._collab.View.FocusMode = host._hostState.FocusMode && host._hostState.TuiFocusHidePanels;
+        host.SyncWorkspaceView();
         ReassertTerminalModesIfIdle();
         EnsureScreens();
     }
@@ -67,15 +68,16 @@ internal sealed class RenderController(ReplShell host) {
             BackgroundRunningCount = host._collab.View.BackgroundTasks.RunningCount,
             InputMode = host._hostState.InputMode,
         };
-        host._collab.View.ViewportRender = !host._renderState.Inline || host._renderState.InlineBrowse;
+        host._collab.View.ViewportRender = !host._renderState.Inline || host._renderState.InlineBrowse || host._collab.View.WorkspaceSplitVisible(host._sizeSource.Current.Cols);
     }
 
     private void RenderInlineFrame(Screen back, Screen front)
     {
         var viewportRows = host._sizeSource.Current.Rows;
+        var cursorCols = host._collab.View.MainWidth(back.Cols);
         var frameEnd = host._collab.View.Transcript is { } transcript
             ? TranscriptRenderer.CursorPos(transcript, back.Rows)
-            : host._collab.View.InputCursorPos(back.Rows, back.Cols, host._inputState.Input.CursorCol);
+            : host._collab.View.InputCursorPos(back.Rows, cursorCols, host._inputState.Input.CursorCol);
         var prev = host._renderState.FrontValid ? front : host._screenBuffers.PrevOverride;
         if (host._renderState.ForceFullReset)
         {
@@ -243,7 +245,10 @@ internal sealed class RenderController(ReplShell host) {
                     // TASK109 P19 — 浏览态帧高 = 视口高 − 1：整帧重画每行收尾的 CRLF 还占一行物理行，
                     // 这样正好填满视口、不触发视口底滚屏（否则每次浏览输出都会把首行顶进 scrollback）
                     ? Math.Max(8, rows - 1)
-                    : Math.Max(8, host._collab.View.MeasureContentHeight(cols)))
+                    : host._collab.View.WorkspaceSplitVisible(cols)
+                        // TASK407 — 工作区分栏同浏览态：整帧按视口高 − 1，右侧面板才能获得完整可见高度
+                        ? Math.Max(8, rows - 1)
+                        : Math.Max(8, host._collab.View.MeasureContentHeight(cols)))
             : rows;
         if (host._screenBuffers.Back is not null && cols == host._screenBuffers.Back.Cols && backRows == host._screenBuffers.Back.Rows)
         {

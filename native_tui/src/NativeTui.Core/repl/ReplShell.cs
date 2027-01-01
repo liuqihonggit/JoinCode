@@ -25,6 +25,7 @@ public sealed partial class ReplShell
     internal readonly ReplRenderCollaborators _collab = new();
     internal readonly TextWriter _output;
     internal TranscriptController _transcript;
+    internal readonly WorkspaceController _workspace = new();
     internal ITerminalSizeSource _sizeSource;
     internal WheelSpeedTracker _wheelSpeed;
 
@@ -605,6 +606,15 @@ public sealed partial class ReplShell
         _hostState.VimRedoKey = options.VimExtraBindings && options.VimRedoKey;
         _hostState.TuiFocusMode = options.TuiFocusMode;
         _hostState.TuiFocusHidePanels = options.TuiFocusMode && options.TuiFocusHidePanels;
+        _hostState.TuiTranscriptSelect = options.TuiTranscriptSelect;
+        _hostState.TuiTranscriptYank = options.TuiTranscriptSelect && options.TuiTranscriptYank;
+        _hostState.TuiWorkspace = options.TuiWorkspace;
+        _hostState.TuiWorkspacePreview = options.TuiWorkspace && options.TuiWorkspacePreview;
+        _hostState.TuiWorkspaceSubagent = options.TuiWorkspace && options.TuiWorkspaceSubagent;
+        _workspace.Enabled = _hostState.TuiWorkspace;
+        _workspace.PreviewEnabled = _hostState.TuiWorkspacePreview;
+        _workspace.SubagentEnabled = _hostState.TuiWorkspaceSubagent;
+        _hostState.TranscriptSequencePending = false;
         _inputState.Suggester = options.Commands is { Count: > 0 }
             ? new SlashSuggester(options.Commands, new CommandGrouping(_collab.CommandUsage), options.SlashArgumentCompletion, options.SlashArgumentEnterTyped)
             : null;
@@ -632,6 +642,7 @@ public sealed partial class ReplShell
         _background.OnStopTask = options.OnStopTask;
         _hostState.SearchSource = options.SearchSource;
         _callbacks.CopySelection = options.CopySelection;
+        _callbacks.WorkspaceFileLoader = options.WorkspaceFileLoader;
         _callbacks.OpenUrl = options.OpenUrl;
         _callbacks.OpenFile = options.OpenFile;
         _callbacks.LoadImageFromFile = options.LoadImageFromFile;
@@ -648,7 +659,14 @@ public sealed partial class ReplShell
         _inputPump = options.InputPump ?? new Win32InputPump();
         _keybindings = options.Keybindings ?? KeybindingProfile.Default;
         _hostState.Permission.ModeCycleRequested += CyclePermissionMode;
-        _transcript = new TranscriptController(BuildTranscriptSnapshot, verbose => _collab.View.SetVerboseMode(verbose), OpenTranscriptInEditor);
+        _transcript = new TranscriptController(
+            BuildTranscriptSnapshot,
+            verbose => _collab.View.SetVerboseMode(verbose),
+            OpenTranscriptInEditor,
+            text => _callbacks.CopyToClipboard?.Invoke(text),
+            status => _hostState.Notifications.Enqueue(status),
+            _hostState.TuiTranscriptSelect,
+            _hostState.TuiTranscriptYank);
         _inputState.AtFileSuggester = options.WorkspaceRoot is null ? null : new AtFileSuggester(options.WorkspaceRoot, isIgnored: _callbacks.GitignorePredicate);
         var (shellFileName, commandFlag) = DefaultShellResolver.Resolve(options.DefaultShell, OperatingSystem.IsWindows());
         _bash = new BashDirectExecutor(shellFileName, commandFlag);

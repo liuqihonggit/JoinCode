@@ -542,4 +542,19 @@ public enum JccFeatureFlag {
 
     /// <summary>企业托管设置-锁定推理力度子开关（<c>JCC_MANAGED_LOCKED_EFFORT</c>，默认启用；挂在 ManagedPolicySettings 下）。</summary>
     ManagedLockedEffort,
+
+    /// <summary>TUI transcript 选择模式总开关（<c>JCC_TUI_TRANSCRIPT_SELECT</c>，默认关闭；开启后 Ctrl+X [ 进入选择模式并支持 Vim 风格选区与 yank）。</summary>
+    TuiTranscriptSelect,
+
+    /// <summary>TUI transcript 选择模式-复制子开关（<c>JCC_TUI_TRANSCRIPT_YANK</c>，默认启用；挂在 TuiTranscriptSelect 下）。</summary>
+    TuiTranscriptYank,
+
+    /// <summary>TUI 多栏工作区总开关（<c>JCC_TUI_WORKSPACE</c>，默认关闭；开启后主对话右侧可并排展示文件预览与子代理转录）。</summary>
+    TuiWorkspace,
+
+    /// <summary>TUI 多栏工作区-文件预览子开关（<c>JCC_TUI_WORKSPACE_PREVIEW</c>，默认启用；挂在 TuiWorkspace 下）。</summary>
+    TuiWorkspacePreview,
+
+    /// <summary>TUI 多栏工作区-子代理转录子开关（<c>JCC_TUI_WORKSPACE_SUBAGENT</c>，默认启用；挂在 TuiWorkspace 下）。</summary>
+    TuiWorkspaceSubagent,
 }

@@ -72,6 +72,24 @@ default_bindings:
     action: ChatFocusMode
     keys: ctrl+x o
   - context: Chat
+    action: ChatTranscriptSelect
+    keys: ctrl+x [
+  - context: Chat
+    action: ChatWorkspaceToggle
+    keys: ctrl+x w
+  - context: Chat
+    action: ChatWorkspaceNextTab
+    keys: ctrl+x n
+  - context: Chat
+    action: ChatWorkspacePrevTab
+    keys: ctrl+x p
+  - context: Chat
+    action: ChatWorkspaceScrollDown
+    keys: ctrl+x j
+  - context: Chat
+    action: ChatWorkspaceScrollUp
+    keys: ctrl+x k
+  - context: Chat
     action: ChatExternalEditor
     keys: ctrl+x ctrl+e
   - context: Chat

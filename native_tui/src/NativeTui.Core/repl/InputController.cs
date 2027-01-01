@@ -604,6 +604,54 @@ internal sealed class InputController(ReplShell host) {
 
                 host.ToggleFocusMode();
                 return true;
+            case KeybindingAction.ChatTranscriptSelect: // chat:transcriptSelect（默认 ctrl+x [ — TASK407）
+                if (!host._hostState.TuiTranscriptSelect)
+                {
+                    return false;
+                }
+
+                host.ToggleTranscriptSelectMode();
+                return true;
+            case KeybindingAction.ChatWorkspaceToggle: // chat:workspaceToggle（默认 ctrl+x w — TASK407）
+                if (!host._hostState.TuiWorkspace)
+                {
+                    return false;
+                }
+
+                host.ToggleWorkspace();
+                return true;
+            case KeybindingAction.ChatWorkspaceNextTab: // chat:workspaceNextTab（默认 ctrl+x n — TASK407）
+                if (!host._hostState.TuiWorkspace)
+                {
+                    return false;
+                }
+
+                host.SwitchWorkspaceTab(next: true);
+                return true;
+            case KeybindingAction.ChatWorkspacePrevTab: // chat:workspacePrevTab（默认 ctrl+x p — TASK407）
+                if (!host._hostState.TuiWorkspace)
+                {
+                    return false;
+                }
+
+                host.SwitchWorkspaceTab(next: false);
+                return true;
+            case KeybindingAction.ChatWorkspaceScrollDown: // chat:workspaceScrollDown（默认 ctrl+x j — TASK407）
+                if (!host._hostState.TuiWorkspace)
+                {
+                    return false;
+                }
+
+                host.ScrollWorkspace(1);
+                return true;
+            case KeybindingAction.ChatWorkspaceScrollUp: // chat:workspaceScrollUp（默认 ctrl+x k — TASK407）
+                if (!host._hostState.TuiWorkspace)
+                {
+                    return false;
+                }
+
+                host.ScrollWorkspace(-1);
+                return true;
             case KeybindingAction.ChatImagePaste: // chat:imagePaste（win 默认 alt+v / 其余 ctrl+v —
                 // 基准 defaultBindings.ts:15 IMAGE_PASTE_KEY 平台分支；Meta 路径 HandleMetaKey
                 // 表查询与 Ctrl 路径本方法共用此分派 — 两侧入口对齐基准 useKeybindings 单消费面）

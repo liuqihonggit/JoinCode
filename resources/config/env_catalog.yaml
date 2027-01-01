@@ -1079,3 +1079,23 @@ env_vars:
     category: "运行时与会话"
     audience: user
     description: "企业托管设置-锁定推理力度子开关（默认启用；挂在 JCC_MANAGED_POLICY_SETTINGS 下，开启时 lockedEffortLevel 锁定 /effort 与自动化覆盖）。"
+  - name: JCC_TUI_TRANSCRIPT_SELECT
+    category: "工具与外围"
+    audience: user
+    description: "TUI transcript 选择模式总开关（默认关闭；开启后 Ctrl+X [ 进入 transcript 选择模式，支持 Vim 风格移动、v/V 选区与 yank，对齐 Codex 0.179）。"
+  - name: JCC_TUI_TRANSCRIPT_YANK
+    category: "工具与外围"
+    audience: user
+    description: "TUI transcript 选择模式-复制子开关（默认启用；挂在 JCC_TUI_TRANSCRIPT_SELECT 下，开启时 y/Y 把选中的 transcript 文本写入剪贴板）。"
+  - name: JCC_TUI_WORKSPACE
+    category: "工具与外围"
+    audience: user
+    description: "TUI 多栏工作区总开关（默认关闭；开启后 Ctrl+X w 或 /workspace 打开右侧工作区，支持文档/代码/图片预览与子代理转录并排，对齐 Codex 0.171）。"
+  - name: JCC_TUI_WORKSPACE_PREVIEW
+    category: "工具与外围"
+    audience: user
+    description: "TUI 多栏工作区-文件预览子开关（默认启用；挂在 JCC_TUI_WORKSPACE 下，开启时 /workspace <path> 预览文档、代码与 PNG 图片）。"
+  - name: JCC_TUI_WORKSPACE_SUBAGENT
+    category: "工具与外围"
+    audience: user
+    description: "TUI 多栏工作区-子代理转录子开关（默认启用；挂在 JCC_TUI_WORKSPACE 下，开启时工作区显示子代理面板与活动转录）。"

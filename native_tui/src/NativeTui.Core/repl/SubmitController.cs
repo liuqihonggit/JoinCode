@@ -111,6 +111,12 @@ internal sealed class SubmitController(ReplShell host) {
             }
             return true;
         }
+        if (text == ReplShell.WorkspaceCommandPrefix || text.StartsWith(ReplShell.WorkspaceCommandPrefix + " ", StringComparison.Ordinal)) {
+            host.AddMessage(new UserMessageItem(text));
+            host.AddAttachmentItems(attachments);
+            host.HandleWorkspaceCommand(text);
+            return true;
+        }
         if (!ReplShell.IsLocalExitCommand(text, out var exitReason)) return false;
         host.AddMessage(new UserMessageItem(text));
         host.AddAttachmentItems(attachments);

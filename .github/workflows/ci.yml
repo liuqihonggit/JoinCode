@@ -107,6 +107,41 @@ jobs:
     with:
       docs_only: ${{ needs.detect.outputs.non-docs != 'true' }}
 
+  # fail-fast 看门狗 — 快速门禁（task-doc-gate / detect / architecture/*）任一红了立即取消整个 run，
+  # 不让 build / unit-tests 的长任务在注定失败的 run 里白跑（PR #1235：architecture/gate 红后 17 个 job 空转）。
+  # GitHub Actions 没有原生跨 job fail-fast，用「轮询 jobs 结论 + run cancel API」实现；
+  # 看门狗零 needs 立即启动，自身不在监视名单里；run 正常结束（全部 job 出结论）则退出。
+  fail-fast-watchdog:
+    name: fail-fast watchdog
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Cancel run when a fast gate goes red
+        run: |
+          set -euo pipefail
+          REPO="${{ github.repository }}"
+          RUN_ID="${{ github.run_id }}"
+          for i in $(seq 1 120); do
+            sleep 30
+            STATUS=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .status)
+            if [ "$STATUS" != "in_progress" ]; then
+              echo "run 已结束（$STATUS），看门狗退出"
+              exit 0
+            fi
+            FAILED=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
+              --jq '[.jobs[] | select(.conclusion=="failure" and (.name | test("^(task-doc-gate|detect|architecture / )"))) | .name] | join(", ")')
+            if [ -n "$FAILED" ]; then
+              echo "::error::快速门禁红了，取消整个 run: $FAILED"
+              gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/cancel" >/dev/null 2>&1 || true
+              exit 0
+            fi
+          done
+          echo "120 轮（60 分钟）轮询完毕，看门狗退出"
+
   # integration / e2e（含 E2E Mock Server 四片、Sync、MCP+Smoke）已迁到每日主干验证：
   # 它们依赖 99MB e2e-exes 与 4 分钟级分片，是 push-CI 超 5 分钟的主因。每日 04:00 UTC
   # 的 ci-daily-main-verify.yml 已调用同两个 workflow，且定时跑不受 PR 保护规则阻塞；

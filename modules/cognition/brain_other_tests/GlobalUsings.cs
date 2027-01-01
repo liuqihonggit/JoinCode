@@ -8,7 +8,6 @@ global using JoinCode.Abstractions.Tools;
 global using JoinCode.Abstractions.Utils;
 global using JoinCode.Abstractions.Values;
 global using Core.Query;
-global using JoinCode.PerceptionDaemon;
 global using Core.Query.DToT;
 global using Core.Query.Perception;
 global using Core.Summary;

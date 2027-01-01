@@ -7,11 +7,11 @@ public sealed class TelemetryConfigTests {
         var config = new TelemetryConfig();
 
         Assert.Equal("JoinCode", config.ServiceName);
-        Assert.Equal("1.0.0", config.ServiceVersion);
+        Assert.Equal("1.0.0", config.ServiceVersion.Value);
         Assert.True(config.TracingEnabled);
         Assert.True(config.MetricsEnabled);
         Assert.Equal(TelemetryExportFormat.None, config.ExportFormat);
-        Assert.Null(config.OtlpEndpoint);
+        Assert.True(config.OtlpEndpoint.IsEmpty);
         Assert.Equal(15, config.MetricsIntervalSeconds);
         Assert.True(config.RecordExceptions);
         Assert.Empty(config.DefaultTags);
@@ -21,22 +21,22 @@ public sealed class TelemetryConfigTests {
     public void Constructor_WithCustomValues() {
         var config = new TelemetryConfig {
             ServiceName = "MyService",
-            ServiceVersion = "2.0.0",
+            ServiceVersion = SemanticVersion.Parse("2.0.0"),
             TracingEnabled = false,
             MetricsEnabled = false,
             ExportFormat = TelemetryExportFormat.Otlp,
-            OtlpEndpoint = "http://localhost:4317",
+            OtlpEndpoint = EndpointUrl.Parse("http://localhost:4317"),
             MetricsIntervalSeconds = 30,
             RecordExceptions = false,
             DefaultTags = new Dictionary<string, string> { ["env"] = "test" }
         };
 
         Assert.Equal("MyService", config.ServiceName);
-        Assert.Equal("2.0.0", config.ServiceVersion);
+        Assert.Equal("2.0.0", config.ServiceVersion.Value);
         Assert.False(config.TracingEnabled);
         Assert.False(config.MetricsEnabled);
         Assert.Equal(TelemetryExportFormat.Otlp, config.ExportFormat);
-        Assert.Equal("http://localhost:4317", config.OtlpEndpoint);
+        Assert.Equal("http://localhost:4317", config.OtlpEndpoint.ToString());
         Assert.Equal(30, config.MetricsIntervalSeconds);
         Assert.False(config.RecordExceptions);
         Assert.Single(config.DefaultTags);

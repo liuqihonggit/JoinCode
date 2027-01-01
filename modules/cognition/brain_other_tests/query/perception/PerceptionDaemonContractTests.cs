@@ -115,45 +115,42 @@ public sealed class PerceptionDaemonContractTests {
     }
 
     [Fact]
-    public async Task WatchdogTelemetryReporter_CleanExitMarker_DistinguishesExitFromHang() {
+    public async Task HeartbeatRules_CleanExitMarker_DistinguishesExitFromHang() {
         // 回归：正常退出曾被误报为卡死（fix 2027-01-02）— exiting 终态必须跳过远端上报
         var fs = new Testing.Common.Services.InMemoryFileSystem();
-        var reporter = new WatchdogTelemetryReporter(EndpointUrl.Empty, fs); // 端点 Empty — 只测终态判定
         var exitingPath = Path.Combine(Path.GetTempPath(), "jcc-wd-exit.json");
         var runningPath = Path.Combine(Path.GetTempPath(), "jcc-wd-run.json");
         var missingPath = Path.Combine(Path.GetTempPath(), "jcc-wd-missing.json");
         await fs.WriteAllTextAsync(exitingPath, "{\"pid\":1,\"state\":\"exiting\",\"updatedAt\":\"2027-01-02T00:00:00Z\"}");
         await fs.WriteAllTextAsync(runningPath, "{\"pid\":2,\"state\":\"running\",\"updatedAt\":\"2027-01-02T00:00:00Z\"}");
-        reporter.IsCleanExit(exitingPath).Should().BeTrue("exiting 终态 = 正常退出（DELETE 丢失兜底），上报必须跳过");
-        reporter.IsCleanExit(runningPath).Should().BeFalse("running 终态 = 可能卡死，仍需上报");
-        reporter.IsCleanExit(missingPath).Should().BeFalse("心跳文件缺失 = 异常退出，仍需上报");
+        PerceptionHeartbeatRules.IsCleanExit(fs, exitingPath).Should().BeTrue("exiting 终态 = 正常退出（DELETE 丢失兜底），上报必须跳过");
+        PerceptionHeartbeatRules.IsCleanExit(fs, runningPath).Should().BeFalse("running 终态 = 可能卡死，仍需上报");
+        PerceptionHeartbeatRules.IsCleanExit(fs, missingPath).Should().BeFalse("心跳文件缺失 = 异常退出，仍需上报");
     }
 
     [Fact]
-    public async Task HeartbeatStaleProbe_TriggersOnlyOnStalenessOrMissing() {
+    public async Task HeartbeatRules_StaleEvaluation_TriggersOnlyOnStalenessOrMissing() {
         var fs = new Testing.Common.Services.InMemoryFileSystem();
-        var probe = new PerceptionWatchProbe(fs);
-        const int maxContentBytes = 4096;
 
         var freshPath = Path.Combine(Path.GetTempPath(), "jcc-wd-probe-fresh.json");
         await fs.WriteAllTextAsync(freshPath, "{\"pid\":1,\"state\":\"running\"}");
-        var fresh = probe.Evaluate(PerceptionDaemonWatchKinds.HeartbeatStale, freshPath, "60000", "", maxContentBytes);
+        var fresh = PerceptionHeartbeatRules.EvaluateStale(fs, freshPath, "60000");
         fresh.Met.Should().BeFalse("新鲜心跳不得触发");
         fresh.Reason.Should().Be("fresh");
 
         var stalePath = Path.Combine(Path.GetTempPath(), "jcc-wd-probe-stale.json");
         await fs.WriteAllTextAsync(stalePath, "{\"pid\":2,\"state\":\"running\"}");
         fs.SetLastWriteTimeUtc(stalePath, DateTime.UtcNow.AddMinutes(-2));
-        var stale = probe.Evaluate(PerceptionDaemonWatchKinds.HeartbeatStale, stalePath, "60000", "", maxContentBytes);
+        var stale = PerceptionHeartbeatRules.EvaluateStale(fs, stalePath, "60000");
         stale.Met.Should().BeTrue("停滞超阈值必须触发（卡死/异常退出）");
         stale.Reason.Should().StartWith("stale:").And.Contain("threshold:60000ms");
 
         var missingPath = Path.Combine(Path.GetTempPath(), "jcc-wd-probe-missing.json");
-        var missing = probe.Evaluate(PerceptionDaemonWatchKinds.HeartbeatStale, missingPath, "1000", "", maxContentBytes);
+        var missing = PerceptionHeartbeatRules.EvaluateStale(fs, missingPath, "1000");
         missing.Met.Should().BeTrue("心跳文件缺失 = 异常退出，必须触发");
         missing.Reason.Should().Be("heartbeat-missing");
 
-        var invalid = probe.Evaluate(PerceptionDaemonWatchKinds.HeartbeatStale, freshPath, "not-a-number", "", maxContentBytes);
+        var invalid = PerceptionHeartbeatRules.EvaluateStale(fs, freshPath, "not-a-number");
         invalid.Met.Should().BeFalse("非法阈值不触发");
         invalid.Reason.Should().Be("invalid-threshold");
     }

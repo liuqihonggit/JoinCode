@@ -42,15 +42,8 @@ internal sealed class WatchdogTelemetryReporter {
         _ = ReportAsync(_otlpEndpoint, watchId, target, reason);
     }
 
-    /// <summary>判定心跳文件是否为正常退出终态（读不到文件 = 异常退出，仍上报）。internal 供回归测试。</summary>
-    internal bool IsCleanExit(string target) {
-        try {
-            if (!_fs.FileExists(target)) return false;
-            return SyncFileReader.ReadAllText(_fs, target).Contains("\"state\":\"exiting\"", StringComparison.Ordinal);
-        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) {
-            return false;
-        }
-    }
+    /// <summary>判定心跳文件是否为正常退出终态（读不到文件 = 异常退出，仍上报）。判定规则在契约侧。</summary>
+    internal bool IsCleanExit(string target) => PerceptionHeartbeatRules.IsCleanExit(_fs, target);
 
     private static async Task ReportAsync(EndpointUrl endpoint, string watchId, string target, string reason) {
         try {

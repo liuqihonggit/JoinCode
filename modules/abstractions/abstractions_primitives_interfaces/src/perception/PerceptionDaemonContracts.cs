@@ -101,6 +101,62 @@ public static class PerceptionDaemonWatchKinds {
         || string.Equals(kind, HeartbeatStale, StringComparison.Ordinal);
 }
 
+/// <summary>心跳停滞评估结果 — 是否达标与原因码。</summary>
+public readonly record struct PerceptionHeartbeatEvaluation(bool Met, string Reason);
+
+/// <summary>
+/// 心跳看门狗规则（ADR 0269 二期）— heartbeat_stale 评估与正常退出终态判定的唯一来源。
+/// 写侧（客户端心跳）与读侧（daemon 看门狗）共用同一判定，避免两侧语义漂移。
+/// </summary>
+public static class PerceptionHeartbeatRules {
+    /// <summary>心跳文件正常退出终态标记（客户端卸载时写入，JSON 无空格）。</summary>
+    public const string ExitingMarker = "\"state\":\"exiting\"";
+
+    /// <summary>判定心跳文件文本是否含正常退出终态标记。</summary>
+    /// <param name="content">心跳文件文本。</param>
+    /// <returns>含标记返回 true。</returns>
+    public static bool HasCleanExitMarker(string content) =>
+        content.Contains(ExitingMarker, StringComparison.Ordinal);
+
+    /// <summary>判定心跳文件是否为正常退出终态（文件缺失或读取异常 = 非正常退出，仍需上报）。</summary>
+    /// <param name="fs">文件系统抽象。</param>
+    /// <param name="target">心跳文件路径。</param>
+    /// <returns>正常退出返回 true，上报应跳过。</returns>
+    public static bool IsCleanExit(IFileSystem fs, string target) {
+        ArgumentNullException.ThrowIfNull(fs);
+        try {
+            if (!fs.FileExists(target)) return false;
+            return HasCleanExitMarker(string.Join("\n", fs.ReadAllLines(target)));
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 评估心跳停滞 — 文件缺失或最近写入距今超过阈值毫秒即达标。
+    /// 注意与 file_changed 语义相反：file_changed 等待「变化发生」，heartbeat_stale 等待「变化停止」。
+    /// </summary>
+    /// <param name="fs">文件系统抽象。</param>
+    /// <param name="target">心跳文件路径。</param>
+    /// <param name="value">停滞阈值毫秒文本（watch 请求 Value 字段）。</param>
+    /// <returns>评估结果与原因码。</returns>
+    public static PerceptionHeartbeatEvaluation EvaluateStale(IFileSystem fs, string target, string value) {
+        ArgumentNullException.ThrowIfNull(fs);
+        if (!int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var thresholdMs) || thresholdMs <= 0)
+            return new PerceptionHeartbeatEvaluation(false, "invalid-threshold");
+        if (!fs.FileExists(target)) return new PerceptionHeartbeatEvaluation(true, "heartbeat-missing");
+        try {
+            var lastWrite = fs.GetLastWriteTimeUtc(target);
+            var staleMs = (long)(DateTime.UtcNow - lastWrite).TotalMilliseconds;
+            return staleMs > thresholdMs
+                ? new PerceptionHeartbeatEvaluation(true, $"stale:{staleMs}ms-threshold:{thresholdMs}ms")
+                : new PerceptionHeartbeatEvaluation(false, "fresh");
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) {
+            return new PerceptionHeartbeatEvaluation(false, $"probe-error:{ex.GetType().Name}");
+        }
+    }
+}
+
 /// <summary>watch 生命周期状态（Armed → Triggered；TTL 到期/取消直接清理）。</summary>
 public static class PerceptionDaemonWatchStatuses {
     /// <summary>持续观察中。</summary>

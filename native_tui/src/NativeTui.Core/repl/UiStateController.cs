@@ -9,6 +9,7 @@ internal sealed class UiStateController(ReplShell host) {
     {
         host._hostState.InputMode = mode;
         host._collab.View.InputMode = mode;
+        host._collab.View.Footer = host._collab.View.Footer with { InputMode = mode };
         host._shellState.Items = null;
         host._shellState.Index = 0;
     }
@@ -79,6 +80,19 @@ internal sealed class UiStateController(ReplShell host) {
         {
             ExitInlineBrowse();
         }
+    }
+
+    /// <summary>回到消息区底部并恢复钉底跟随（inline 浏览态退出回实时视图；其余模式 ScrollBox 重新钉底）。</summary>
+    public void ScrollMainToBottom()
+    {
+        if (host._renderState.InlineBrowse)
+        {
+            ExitInlineBrowse();
+            return;
+        }
+
+        host._collab.View.Messages.ScrollToBottom();
+        host._renderState.InlineBrowsePendingWheel = 0;
     }
 
     public void EnterInlineBrowse()

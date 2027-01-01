@@ -15,6 +15,9 @@ public sealed record FooterState
     /// <summary>是否忙（输入 ❯ dim + 左侧追加 dim esc to interrupt）。</summary>
     public bool Busy { get; init; }
 
+    /// <summary>当前输入模式（Prompt / Bash — Bash 时左侧改显 `! bash 模式 · Enter 执行 · Esc 返回`）。</summary>
+    public InputMode InputMode { get; init; } = InputMode.Prompt;
+
     /// <summary>当前是否有模态对话框（权限/问答/命令输入/模型选择等）占用焦点；为 true 时隐藏左侧
     /// 「esc 打断 / ? 查看快捷键」提示，避免与对话框内的 Esc 语义冲突（例如 /login 输入框已写「Esc 取消」）。</summary>
     public bool ModalDialogActive { get; init; }
@@ -24,6 +27,10 @@ public sealed record FooterState
 
     /// <summary>右侧登录错误（右对齐 error 色，如 "Not logged in · Run /login"）。</summary>
     public string? LoginError { get; init; }
+
+    /// <summary>滚离底部提示（ReplView 在消息区非钉底且有可滚动历史时挂载；占用左侧状态提示槽
+    /// 替代快捷键提示，不新增 footer 行 — 避免视口高度变化触发重钉底）。</summary>
+    public string? ScrollHint { get; init; }
 
     /// <summary>右侧通知（行 2 右对齐 dim，如 "◐ medium · /effort"；非空时 footer 占 2 行）。
     /// 静态回退层 — 动态队列 <see cref="Notifications"/> 未接线或无当前显示时生效。</summary>

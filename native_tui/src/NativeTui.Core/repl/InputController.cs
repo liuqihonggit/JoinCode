@@ -81,10 +81,60 @@ internal sealed class InputController(ReplShell host) {
     {
         if (HandlePreDispatchKey(key)) return;
         if (TryRouteModalKey(key)) return;
+        if (TryHandleScrollKey(key)) return;
         if (TryHandleModeKey(key)) return;
         if (TryHandleEditingShortcut(key)) return;
         if (TryHandleBasicEditingKey(key)) return;
         HandleCharOrPageKey(key);
+    }
+
+    /// <summary>主视图滚动动作查询（Scroll 上下文默认绑定：PageUp/PageDown/Ctrl+Home/Ctrl+End）。</summary>
+    private KeybindingAction? MatchMainScrollAction(KeyPress key)
+    {
+        if (host._keybindings.MatchAction(KeybindingContext.Scroll, key) is not { } action)
+        {
+            return null;
+        }
+
+        return action is KeybindingAction.ScrollPageUp or KeybindingAction.ScrollPageDown or KeybindingAction.ScrollTop or KeybindingAction.ScrollBottom
+            ? action
+            : null;
+    }
+
+    /// <summary>主视图滚动键分派（键位表驱动 — 用户改绑/解绑 Scroll 动作即生效）。
+    /// inline 实时视图保留基准 useTextInput 非全屏映射：PageUp/PageDown 仍归输入行首/行尾；
+    /// 进入浏览态（滚轮上翻）或全屏视口后 PageUp/PageDown 才翻页。</summary>
+    private bool TryHandleScrollKey(KeyPress key)
+    {
+        if (MatchMainScrollAction(key) is not { } action)
+        {
+            return false;
+        }
+
+        if (host._renderState.Inline && !host._renderState.InlineBrowse
+            && action is KeybindingAction.ScrollPageUp or KeybindingAction.ScrollPageDown)
+        {
+            return false;
+        }
+
+        var page = Math.Max(1, host._sizeSource.Current.Rows - 8);
+        switch (action)
+        {
+            case KeybindingAction.ScrollPageUp:
+                host.ScrollMain(-page);
+                return true;
+            case KeybindingAction.ScrollPageDown:
+                host.ScrollMain(page);
+                return true;
+            case KeybindingAction.ScrollTop:
+                host.ScrollMain(-1_000_000);
+                return true;
+            case KeybindingAction.ScrollBottom:
+                host.ScrollMainToBottom();
+                return true;
+            default:
+                return false;
+        }
     }
 
     private bool HandlePreDispatchKey(KeyPress key)
@@ -121,8 +171,12 @@ internal sealed class InputController(ReplShell host) {
             }
 
             // TASK109 P19 — inline 浏览态遇任意按键即退出（用户在浏览历史时开始操作输入 → 回到实时视图）；
-            // 键位语义不因浏览态改变（本拍照常分派，退出只影响帧高/滚动位置）
-            host.ExitInlineBrowse();
+            // 主视图滚动键例外（PageUp/PageDown/Ctrl+Home/Ctrl+End 在浏览态内继续翻看历史）。
+            if (MatchMainScrollAction(key) is null)
+            {
+                host.ExitInlineBrowse();
+            }
+
         return false;
     }
 

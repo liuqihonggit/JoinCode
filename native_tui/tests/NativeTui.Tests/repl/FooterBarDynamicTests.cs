@@ -218,6 +218,62 @@ public sealed class FooterBarDynamicTests
     }
 
     [Fact]
+    public void ScrollHint_ReplacesShortcutHint_NoExtraRow()
+    {
+        using var screen = new Screen(cols: 60, rows: 2);
+        var footer = new FooterBar();
+        var state = new FooterState { ScrollHint = ReplView.ScrollAwayHint, Notification = "静态通知" };
+
+        Assert.Equal(2, footer.MeasureHeight(state));
+        footer.Render(screen, new Rect(0, 0, 60, 2), Theme.Dark, state);
+
+        var row = RowText.Of(screen, 0, 0, 60);
+        Assert.Contains(ReplView.ScrollAwayHint, row);
+        Assert.DoesNotContain("? 查看快捷键", row);
+        Assert.Contains("静态通知", RowText.Of(screen, 1, 0, 60));
+        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        Assert.Equal(dim, screen[0, 2].StyleId);
+    }
+
+    [Fact]
+    public void BashMode_ReplacesAutoShortcutHint()
+    {
+        using var screen = new Screen(cols: 80, rows: 2);
+        var footer = new FooterBar();
+        var state = new FooterState { InputMode = InputMode.Bash };
+        footer.Render(screen, new Rect(0, 0, 80, 2), Theme.Dark, state);
+
+        var row = RowText.Of(screen, 0, 0, 80);
+        Assert.Contains("! bash 模式 · Enter 执行 · Esc 返回", row);
+        Assert.DoesNotContain("? 查看快捷键", row);
+    }
+
+    [Fact]
+    public void BashMode_WithPermissionMode_ShowsBashSuffix()
+    {
+        using var screen = new Screen(cols: 80, rows: 2);
+        var footer = new FooterBar();
+        var state = new FooterState { Mode = PermissionMode.Plan, InputMode = InputMode.Bash, AgentsHint = "← agents" };
+        footer.Render(screen, new Rect(0, 0, 80, 2), Theme.Dark, state);
+
+        var row = RowText.Of(screen, 0, 0, 80);
+        Assert.Contains("计划模式 已开启", row);
+        Assert.Contains("! bash 模式", row);
+        Assert.DoesNotContain("← agents", row);
+    }
+
+    [Fact]
+    public void BashMode_ModalDialogActive_HidesBashHint()
+    {
+        using var screen = new Screen(cols: 80, rows: 2);
+        var footer = new FooterBar();
+        var state = new FooterState { InputMode = InputMode.Bash, ModalDialogActive = true };
+        footer.Render(screen, new Rect(0, 0, 80, 2), Theme.Dark, state);
+
+        Assert.DoesNotContain("bash", RowText.Of(screen, 0, 0, 80));
+    }
+
+    [Fact]
     public void ModalDialogActive_HidesEscInterruptHint()
     {
         using var screen = new Screen(cols: 60, rows: 2);

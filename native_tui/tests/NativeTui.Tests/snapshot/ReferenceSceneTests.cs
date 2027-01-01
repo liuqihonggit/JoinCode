@@ -8,8 +8,15 @@ namespace NativeTui.Tests.Snapshot;
 /// ③ 整帧字节确定（同一进程内两次调用 Ordinal 相等 — approved 快照的前提）
 /// ④ 整帧 ANSI 落 approved 快照（Verify 模式：首跑生成 received 供审核）。
 /// </summary>
-public sealed class ReferenceSceneTests
+public sealed class ReferenceSceneTests : IDisposable
 {
+    private readonly string? _previousMargin = Environment.GetEnvironmentVariable("JCC_NO_BANNER_MARGIN");
+
+    /// <summary>场景是固定 80×24 的整帧；关闭 banner 上留白，使整帧行数与内容布局不随留白开关变化（留白由 banner 测试守）。</summary>
+    public ReferenceSceneTests() => Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", "1");
+
+    public void Dispose() => Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", _previousMargin);
+
     [Fact]
     public void ComposeAnsi_FirstThreeRowsAreBannerWordmark()
     {

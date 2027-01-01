@@ -15,10 +15,19 @@ public sealed class BannerItemTests
     private sealed class BannerScope : IDisposable
     {
         private readonly string? _previous = Environment.GetEnvironmentVariable("JCC_TUI_BANNER");
+        private readonly string? _previousMargin = Environment.GetEnvironmentVariable("JCC_NO_BANNER_MARGIN");
 
-        public BannerScope(string? style) => Environment.SetEnvironmentVariable("JCC_TUI_BANNER", style);
+        /// <param name="style">banner 样式；null = 默认档。</param>
+        /// <param name="margin">是否保留上留白（内容契约测试关掉留白，直接断言三行内容）。</param>
+        public BannerScope(string? style, bool margin = false) {
+            Environment.SetEnvironmentVariable("JCC_TUI_BANNER", style);
+            Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", margin ? null : "1");
+        }
 
-        public void Dispose() => Environment.SetEnvironmentVariable("JCC_TUI_BANNER", _previous);
+        public void Dispose() {
+            Environment.SetEnvironmentVariable("JCC_TUI_BANNER", _previous);
+            Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", _previousMargin);
+        }
     }
 
     [Fact]
@@ -54,7 +63,26 @@ public sealed class BannerItemTests
     [Fact]
     public void MeasureHeight_IsThreeRowsRegardlessOfWidth()
     {
+        using var _ = new BannerScope(null);
         Assert.Equal(3, new BannerItem("1.0.0", "glm-4.7", "API 按量计费", "C:\\").MeasureHeight(width: 60));
+    }
+
+    /// <summary>上留白：默认多一行且内容下移一行（与上方启动行隔开）；高度不足以完整显示时留白让位保内容。</summary>
+    [Fact]
+    public void Render_TopMargin_DefaultAddsBlankRow_YieldsWhenHeightIsTight()
+    {
+        using var _ = new BannerScope(null, margin: true);
+        var banner = new BannerItem("1.0.0", "m", "b", "C:\\");
+        Assert.Equal(4, banner.MeasureHeight(width: 80));
+
+        using var roomy = new Screen(cols: 80, rows: 4);
+        banner.Render(roomy, new Rect(0, 0, 80, 4), Theme.Dark);
+        Assert.Equal("", RowText.Of(roomy, 0, 0, 17).TrimEnd());
+        Assert.StartsWith("▀▀▀▀█", RowText.Of(roomy, 1, 0, 17));
+
+        using var tight = new Screen(cols: 80, rows: 3);
+        banner.Render(tight, new Rect(0, 0, 80, 3), Theme.Dark);
+        Assert.StartsWith("▀▀▀▀█", RowText.Of(tight, 0, 0, 17));
     }
 
     [Fact]

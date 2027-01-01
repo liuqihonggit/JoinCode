@@ -456,8 +456,15 @@ public static class Program {
         var startupLines = new List<(string Text, StartupLineKind Kind)>();
         AppendStartupLine(startupLines, ReplShell.EngineStartingLine);
         // DSG070：启动摘要 —— 配置入口 / 扩展目录 / 状态缓存与 README 地图（唯一来源 ConfigSurfaceCatalog）
-        foreach (var summaryLine in ConfigSurfaceCatalog.BuildStartupSummary())
-            AppendStartupLine(startupLines, summaryLine);
+        var summaryLines = ConfigSurfaceCatalog.BuildStartupSummary();
+        if (TuiDisplayFlags.StartupSummaryCompact) {
+            // 紧凑档：首屏只留配置入口与自检命令一行，其余三行目录说明收进 /config guide（入口不丢，首屏还给对话）
+            AppendStartupLine(startupLines, summaryLines[0]);
+            AppendStartupLine(startupLines, "配置地图与扩展目录说明：/config guide");
+        } else {
+            foreach (var summaryLine in summaryLines)
+                AppendStartupLine(startupLines, summaryLine);
+        }
         // 字形能力探测 —— legacy console 缺 ❯ 等字形时降级为 ASCII 等价字形
         Figures.AsciiFallback = !TerminalCapabilities.IsUnicodeSupported();
         if (JccFeatureFlags.DebugLogEnabled) {

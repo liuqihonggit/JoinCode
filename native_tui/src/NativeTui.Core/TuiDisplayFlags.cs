@@ -73,6 +73,13 @@ public static class TuiDisplayFlags
     /// <summary>字标行渐变启用。<c>JCC_NO_LOGO_GRADIENT=1</c> 设置时禁用（全行单色 ClawdBody）。默认启用。</summary>
     public static bool LogoGradientEnabled => !IsFlagSet("JCC_NO_LOGO_GRADIENT");
 
+    /// <summary>启动摘要紧凑档（<c>JCC_TUI_COMPACT_STARTUP=1</c>）：配置入口 / 扩展目录 / 状态缓存 / README 地图四行摘要
+    /// 折成「配置入口 + 自检命令」一行，其余入口收进 /config guide。默认关闭（完整四行）。</summary>
+    public static bool StartupSummaryCompact => IsFlagSet("JCC_TUI_COMPACT_STARTUP");
+
+    /// <summary>启动 banner 上留白启用。<c>JCC_NO_BANNER_MARGIN=1</c> 设置时关闭（banner 顶格，回到旧行为）。默认启用。</summary>
+    public static bool BannerMarginEnabled => !IsFlagSet("JCC_NO_BANNER_MARGIN");
+
     private static bool IsFlagSet(string envVar)
     {
         var value = Environment.GetEnvironmentVariable(envVar);

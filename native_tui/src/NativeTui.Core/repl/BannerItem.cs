@@ -56,8 +56,12 @@ public sealed class BannerItem(string version, string model, string billing, str
     /// <summary>引擎工作目录（bridge 模式由 session_info 更新）。</summary>
     public string Cwd { get; set; } = cwd;
 
-    /// <summary>内容高度 = 3 行（与宽度无关）。</summary>
-    public int MeasureHeight(int width) => 3;
+    /// <summary>内容高度 = 上留白 + 3 行（与宽度无关）。上留白把 banner 与其上方的启动行隔开 —
+    /// 它是消息列表首项，自身没有外边距，不留白时字标会紧贴上一行、工作目录行紧贴下方输入框。</summary>
+    public int MeasureHeight(int width) => TopMargin + 3;
+
+    /// <summary>banner 上留白行数（<c>JCC_NO_BANNER_MARGIN</c> 设置时为 0）。</summary>
+    private static int TopMargin => TuiDisplayFlags.BannerMarginEnabled ? 1 : 0;
 
     /// <summary>把「像素行对」编码成半块字符：上=▀ 下=▄ 上下皆有=█ 皆无=空格。
     /// 位图行宽允许参差（按最宽行右侧补空）— 位图靠人眼对齐，少一个尾随空格不应让启动崩溃。</summary>
@@ -122,6 +126,14 @@ public sealed class BannerItem(string version, string model, string billing, str
     /// <summary>渲染三行：字标段 + gap + 信息列。</summary>
     public void Render(Screen screen, Rect frame, Theme theme)
     {
+        if (frame.Height <= 0)
+        {
+            return;
+        }
+
+        // 上留白行：高度不足以完整显示时优先保内容（留白让位）
+        var top = frame.Height < TopMargin + 3 ? 0 : TopMargin;
+        frame = frame with { Y = frame.Y + top, Height = frame.Height - top };
         var style = TuiDisplayFlags.BannerStyle;
         var logoWidth = style == BannerLogoStyle.Wordmark ? WordmarkRows[0].Length : style == BannerLogoStyle.Classic ? ClassicWidth : 0;
         // logo 左 + 信息列右；总宽放不下「logo + 间距 + 最小信息列」时 logo 让位 —

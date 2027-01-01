@@ -6,6 +6,16 @@ namespace NativeTui.Tests.Repl;
 /// </summary>
 public sealed class BannerWordmarkTests
 {
+    /// <summary>内容契约测试在无上留白下进行（留白另有专测），逐条设置/恢复避免环境变量串扰。</summary>
+    private sealed class NoMarginScope : IDisposable
+    {
+        private readonly string? _previous = Environment.GetEnvironmentVariable("JCC_NO_BANNER_MARGIN");
+
+        public NoMarginScope() => Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", "1");
+
+        public void Dispose() => Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", _previous);
+    }
+
     private static BannerItem Banner() => new("1.2.3", "m", "b", @"C:\w");
 
     [Fact]
@@ -84,7 +94,8 @@ public sealed class BannerWordmarkTests
         var previous = Environment.GetEnvironmentVariable("JCC_TUI_BANNER");
         try
         {
-            using var wide = new Screen(cols: 100, rows: 3);
+            using var _margin = new NoMarginScope();
+        using var wide = new Screen(cols: 100, rows: 3);
             Banner().Render(wide, new Rect(0, 0, 100, 3), Theme.Dark);
             var colors = new[] { wide[0, 0], wide[1, 0], wide[2, 0] }.Select(c => wide.Styles.Get(c.StyleId).Foreground).ToList();
             Assert.Equal(BannerItem.LogoRowColors(Theme.Dark, 3), colors);
@@ -109,6 +120,7 @@ public sealed class BannerWordmarkTests
     [Fact]
     public void Render_TooNarrowForLogoWithInfo_KeepsInfoOnly_NoOverlap()
     {
+        using var _margin = new NoMarginScope();
         using var narrow = new Screen(cols: 12, rows: 3);
 
         Banner().Render(narrow, new Rect(0, 0, 12, 3), Theme.Dark);
@@ -124,6 +136,7 @@ public sealed class BannerWordmarkTests
     [InlineData(47, true)]  // 恰好放下
     public void Render_LogoThreshold_IsLogoPlusGapPlusMinInfo(int cols, bool expectLogo)
     {
+        using var _margin = new NoMarginScope();
         using var screen = new Screen(cols: cols, rows: 3);
 
         Banner().Render(screen, new Rect(0, 0, cols, 3), Theme.Dark);

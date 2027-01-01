@@ -93,7 +93,8 @@ public sealed class SwarmGroupItemTests
             shell.SeedContent();
             shell.RenderAndFlush();
 
-            var bannerOffset = 3;
+            // 内容行号 = banner 实际高度（含随开关变化的上留白），不写死行数
+            var bannerOffset = new BannerItem("1.0.0", "m", "b", "/tmp").MeasureHeight(100);
             shell.HandleRawKeyPress(new KeyPress(KeyKind.Mouse, string.Empty,
                 Mouse: new MouseEvent(MouseKind.Press, MouseButton.Left, 5, bannerOffset + 3, false, false, false)));
             Assert.Equal("n2", group.ExpandedNodeId);

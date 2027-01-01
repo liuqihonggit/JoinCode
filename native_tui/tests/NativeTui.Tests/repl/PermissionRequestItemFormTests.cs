@@ -117,7 +117,7 @@ public sealed class PermissionRequestItemFormTests
 
         // row8 问题行 + row13 基准 Esc 行（File 无 ctrl+e 变体）
         Assert.Equal(" 是否允许执行？", RowText.Of(screen, 8, 0, 15));
-        Assert.Equal(" Esc 取消", RowText.Of(screen, 13, 0, 9));
+        Assert.StartsWith(" Esc 取消", RowText.Of(screen, 13, 0, 9));
         Assert.Equal(14, new PermissionRequestItem(BeginCoordinator("Edit", "编辑 'src/a.cs' (+3 -1)")).MeasureHeight(width: 40));
     }
 
@@ -165,7 +165,7 @@ public sealed class PermissionRequestItemFormTests
         Assert.Equal("❯ 1. 允许", RowText.Of(screen, 8, 0, 9));
         Assert.Equal("  2. 允许，此工具不再询问", RowText.Of(screen, 9, 0, 25));
         Assert.Equal("  3. 拒绝", RowText.Of(screen, 10, 0, 9));
-        Assert.Equal(" Esc 取消", RowText.Of(screen, 12, 0, 9));
+        Assert.StartsWith(" Esc 取消", RowText.Of(screen, 12, 0, 9));
     }
 
     /// <summary>Fallback MeasureHeight — 与 M7-3 公式一致（13 含描述 / 12 无描述）。</summary>

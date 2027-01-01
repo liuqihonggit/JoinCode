@@ -101,6 +101,28 @@ public sealed record FooterState
     /// null = 未启用（statusline.enabled != true 或无模板 — 零渲染变化）。
     /// </summary>
     public string? StatusLine { get; init; }
+
+    /// <summary>
+    /// 自定义状态行对齐方式（statusline.align 设置读取；默认 <see cref="StatusLineAlign.Right"/>
+    /// = 旧行为右对齐，其余来源未配置时零渲染变化）。
+    /// </summary>
+    public StatusLineAlign StatusLineAlignment { get; init; } = StatusLineAlign.Right;
+}
+
+/// <summary>自定义状态行对齐方式（statusline.align：left/center/right/spread）。</summary>
+public enum StatusLineAlign
+{
+    /// <summary>左对齐（贴帧左缘）。</summary>
+    Left = 0,
+
+    /// <summary>水平居中。</summary>
+    Center = 1,
+
+    /// <summary>右对齐（贴帧右缘 — 默认旧行为）。</summary>
+    Right = 2,
+
+    /// <summary>按 `|` 分段均布整行；窄屏/单段/段间空隙为 0 降级原顺序紧凑拼接。</summary>
+    Spread = 3,
 }
 
 /// <summary>上下文余量告警级别（M8-7 — 三色形态选色键：告急 error / 警告 warning / 无 None）。</summary>

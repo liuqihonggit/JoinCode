@@ -134,7 +134,7 @@ public static class ConfigKeyRegistry {
                 Key = ConfigKeys.Theme,
                 Type = "string",
                 Description = "UI 颜色主题",
-                Options = ["dark", "light", "auto", "dark-daltonized", "light-daltonized", "dark-ansi", "light-ansi"],
+                Options = ["dark", "light", "auto", "dark-daltonized", "light-daltonized", "dark-ansi", "light-ansi", "catppuccin", "tokyo-night", "nord", "rose-pine", "gruvbox"],
         };
         settings[ConfigKeys.EditorMode] = new() {
                 Key = ConfigKeys.EditorMode,
@@ -335,6 +335,14 @@ public static class ConfigKeyRegistry {
                 Description = "状态栏模板（{model}/{tokens}/{cost}/{mode}/{time}）",
                 Source = SettingSource.UserSettings,
                 Path = ["current", "statusLine", "format"],
+        };
+        settings["statusline.align"] = new() {
+                Key = "statusline.align",
+                Type = "string",
+                Description = "状态栏对齐方式（left/center/right/spread，默认 right）",
+                Options = ["left", "center", "right", "spread"],
+                Source = SettingSource.UserSettings,
+                Path = ["current", "statusLine", "align"],
         };
         settings["privacy.telemetry"] = new() {
                 Key = "privacy.telemetry",

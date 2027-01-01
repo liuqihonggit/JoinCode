@@ -602,7 +602,7 @@ public static class Program {
 
     private sealed record SessionUiPreferences(
         string? ThemeName, CommandUsageMemory? CommandUsage, bool VimMode, string? StatusLineTemplate,
-        string? DefaultShell, Func<string, bool>? GitignorePredicate);
+        string? DefaultShell, Func<string, bool>? GitignorePredicate, StatusLineAlign StatusLineAlignment);
 
     private static async Task<SessionUiPreferences> LoadHostPreferencesAsync(EngineSession session, InteractiveHostRefs refs) {
         // TASK416 — 先经 OSC 11 探测终端背景深浅色（Kimi 2.11 主题 auto 跟随终端）：无应答/开关关 → null 回退按小时
@@ -611,9 +611,10 @@ public static class Program {
         var commandUsage = await CommandUsageMemory.LoadAsync(CommandUsageMemory.DefaultFilePath).ConfigureAwait(false);
         var vimMode = await LoadVimModeAsync(session.Services).ConfigureAwait(false);
         var statusLineTemplate = await LoadStatusLineTemplateAsync(session.Services).ConfigureAwait(false);
+        var statusLineAlignment = StatusLineRowLayout.Parse(await LoadSettingAsync(session.Services, "statusline.align").ConfigureAwait(false));
         var defaultShell = await LoadSettingAsync(session.Services, "defaultShell").ConfigureAwait(false);
         var gitignorePredicate = await LoadGitignorePredicateAsync(session.Services, Environment.CurrentDirectory).ConfigureAwait(false);
-        return new SessionUiPreferences(themeName, commandUsage, vimMode, statusLineTemplate, defaultShell, gitignorePredicate);
+        return new SessionUiPreferences(themeName, commandUsage, vimMode, statusLineTemplate, defaultShell, gitignorePredicate, statusLineAlignment);
     }
 
     private static async Task BindLoadedSessionUiAsync(
@@ -637,7 +638,7 @@ public static class Program {
         // TASK078 — 注入真实引擎 + 引擎服务
         lazyEngine.AttachReal(transparencyEngine);
         shell.AttachEngineServices(commands, preferences.ThemeName, preferences.CommandUsage, preferences.StatusLineTemplate,
-            preferences.DefaultShell, preferences.VimMode);
+            preferences.DefaultShell, preferences.VimMode, preferences.StatusLineAlignment);
         transparencyEngine.Attach(shell);
 
         // 绑定回调

@@ -124,7 +124,7 @@ internal sealed class DialogController(ReplShell host) {
         HandleConfirmDialogKey(key);
     }
 
-    /// <summary>问答形态按键 — Enter 提交 / 上下环绕 / 数字直选 / Space 多选切换 / Esc 取消。</summary>
+    /// <summary>问答形态按键 — Enter 提交 / 上下环绕 / 数字直选 / Space 多选切换 / ←/→ 切题（标签栏可见时）/ Esc 取消。</summary>
     public void HandleAskQuestionKey(KeyPress key)
     {
         if (key.Kind == KeyKind.Escape)
@@ -150,6 +150,22 @@ internal sealed class DialogController(ReplShell host) {
         {
             host._dialogs.AskQuestions.MoveFocus(1);
             return;
+        }
+
+        // ←/→ 仅在多题标签栏可见时切题；首末题 clamp 不环绕（与 ModelPicker 左右键环绕语义区分）。
+        if (host._dialogs.AskQuestions.ShowTabs && host._dialogs.AskQuestions.QuestionCount > 1)
+        {
+            if (key.Kind == KeyKind.LeftArrow)
+            {
+                host._dialogs.AskQuestions.MoveQuestion(-1);
+                return;
+            }
+
+            if (key.Kind == KeyKind.RightArrow)
+            {
+                host._dialogs.AskQuestions.MoveQuestion(1);
+                return;
+            }
         }
 
         if (key is { Kind: KeyKind.Char, Ctrl: false, Meta: false } && key.Input == " " && host._dialogs.AskQuestions.Current?.MultiSelect == true)

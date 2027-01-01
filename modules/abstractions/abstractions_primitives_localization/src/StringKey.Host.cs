@@ -123,6 +123,11 @@ public static partial class StringKey {
     public const string ThemeLabelLightDaltonized = "ThemeLabelLightDaltonized";
     public const string ThemeLabelDarkAnsi = "ThemeLabelDarkAnsi";
     public const string ThemeLabelLightAnsi = "ThemeLabelLightAnsi";
+    public const string ThemeLabelCatppuccin = "ThemeLabelCatppuccin";
+    public const string ThemeLabelTokyoNight = "ThemeLabelTokyoNight";
+    public const string ThemeLabelNord = "ThemeLabelNord";
+    public const string ThemeLabelRosePine = "ThemeLabelRosePine";
+    public const string ThemeLabelGruvbox = "ThemeLabelGruvbox";
     public const string ThemeSelectorTitle = "ThemeSelectorTitle";
 
     // === WorkflowsCommand ===

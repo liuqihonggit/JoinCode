@@ -12,6 +12,9 @@ internal sealed class ReplHostState {
     public ISearchSource? SearchSource { get; set; }
     /// <summary>状态行模板。</summary>
     public string? StatusLineTemplate { get; set; }
+
+    /// <summary>状态行对齐方式（statusline.align 读取；默认 Right = 旧行为右对齐）。</summary>
+    public StatusLineAlign StatusLineAlignment { get; set; } = StatusLineAlign.Right;
     /// <summary>TASK417 — 常驻页脚提示（种子时投影到 <see cref="FooterState.Notification"/>，右下 dim；null = 不显示）。</summary>
     public string? FooterHint { get; set; }
     /// <summary>序列首键。</summary>

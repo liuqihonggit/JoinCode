@@ -225,8 +225,9 @@ public sealed class StatuslineCommandTest {
     }
 
     [Theory]
-    [InlineData("--help", "用法: /statusline [on|off|format]")]
+    [InlineData("--help", "用法: /statusline [on|off|format|align]")]
     [InlineData("format --help", "用法: /statusline format <template>")]
+    [InlineData("align --help", "用法: /statusline align <left|center|right|spread>")]
     public async Task Execute_HelpFlag_ShowsUsageWithoutWritingConfig(string arguments, string expectedUsage) {
         var (cmd, config, context) = Arrange(arguments: arguments);
 
@@ -238,10 +239,62 @@ public sealed class StatuslineCommandTest {
             "帮助旗标不能当成模板写进配置");
     }
 
+    [Theory]
+    [InlineData("left")]
+    [InlineData("center")]
+    [InlineData("right")]
+    [InlineData("spread")]
+    public async Task Execute_Align_WritesAlignment(string value) {
+        var (cmd, config, context) = Arrange(arguments: $"align {value}");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        config.Verify(c => c.SetAsync("statusline.align", value, It.IsAny<CancellationToken>()), Times.Once,
+            $"align {value} 应写入 statusline.align={value}");
+        output.Should().Contain($"状态栏对齐: {value}");
+    }
+
+    [Fact]
+    public async Task Execute_Align_InvalidValue_RejectedWithoutWrite() {
+        var (cmd, config, context) = Arrange(arguments: "align diagonal");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("未知对齐方式: diagonal");
+        output.Should().Contain("left/center/right/spread");
+        config.Verify(c => c.SetAsync("statusline.align", It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "非法对齐取值不能写进配置");
+    }
+
+    [Fact]
+    public async Task Execute_Align_WithoutValue_ShowsCurrentAlignment() {
+        var (cmd, config, context) = Arrange(arguments: "align");
+        config.Setup(c => c.GetAsync("statusline.align", It.IsAny<CancellationToken>())).ReturnsAsync("center");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("当前对齐方式: center");
+        config.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never,
+            "仅查询对齐时不应写入配置");
+    }
+
+    [Fact]
+    public async Task Execute_EmptyArgs_ShowsDefaultRightAlignment() {
+        var (cmd, _, context) = Arrange(arguments: "", enabledValue: "true");
+
+        var (result, output) = await CommandTestHarness.CaptureOutputAsync(() => cmd.ExecuteAsync(context));
+
+        result.ShouldContinue.Should().BeTrue();
+        output.Should().Contain("对齐: right");
+    }
+
     [Fact]
     public void NameAndUsage_MetadataShouldBeConsistent() {
         var cmd = new StatuslineCommand();
         cmd.Name.Should().Be("statusline");
-        cmd.Usage.Should().Be("/statusline [on|off|format]");
+        cmd.Usage.Should().Be("/statusline [on|off|format|align]");
     }
 }

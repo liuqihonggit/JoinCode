@@ -2,13 +2,12 @@ namespace NativeTui.Core;
 
 /// <summary>
 /// 主题选择 — 对齐基准 utils/theme.ts THEME_NAMES + getTheme（名称 → 色板解析）+ 引擎侧
-/// ThemeCommand 七名清单（auto 收编 — S11 遗留#3 双通道裁决：主题名集合双通道一致）。
+/// ThemeCommand 清单（双通道裁决：主题名集合双通道一致）。
 /// 名称常量唯一数据源（消费方禁硬编码字符串）；精确匹配对齐基准 switch（大小写敏感）。
 /// auto 解析唯一数据源：<see cref="ResolveAutoName"/>（6-18 点 light 其余 dark — 引擎
 /// ThemeCommand.ApplyTheme 与 Host LoadThemeNameAsync 的重复解析收编于此）。
-/// P3（本批不做）：light-daltonized / dark-daltonized / light-ansi / dark-ansi 四套色板
-/// 未落地，Resolve 命中时暂回退 Dark（Names 清单已含全名 — /theme 补全列表展示用），
-/// 落地后在 Resolve 对应分支替换为色板属性即可。
+/// 五套自适应主题（catppuccin/tokyo-night/nord/rose-pine/gruvbox）深浅变体同样按
+/// <see cref="ResolveAutoName(int, bool?)"/> 选择：终端浅色/白天取亮变体，其余取暗变体。
 /// </summary>
 public static class ThemeSelection
 {
@@ -21,19 +20,34 @@ public static class ThemeSelection
     /// <summary>亮色主题名。</summary>
     public const string LightName = "light";
 
-    /// <summary>亮色色盲友好主题名（P3 色板未实现）。</summary>
+    /// <summary>亮色色盲友好主题名。</summary>
     public const string LightDaltonizedName = "light-daltonized";
 
-    /// <summary>暗色色盲友好主题名（P3 色板未实现）。</summary>
+    /// <summary>暗色色盲友好主题名。</summary>
     public const string DarkDaltonizedName = "dark-daltonized";
 
-    /// <summary>亮色 ANSI 16 色主题名（P3 色板未实现）。</summary>
+    /// <summary>亮色 ANSI 16 色主题名。</summary>
     public const string LightAnsiName = "light-ansi";
 
-    /// <summary>暗色 ANSI 16 色主题名（P3 色板未实现）。</summary>
+    /// <summary>暗色 ANSI 16 色主题名。</summary>
     public const string DarkAnsiName = "dark-ansi";
 
-    /// <summary>主题名清单（对齐引擎侧 ThemeCommand 七名序：auto 首位）— /theme 补全列表与配置校验消费。</summary>
+    /// <summary>自适应主题：Catppuccin（暗 Mocha / 亮 Latte）。</summary>
+    public const string CatppuccinName = "catppuccin";
+
+    /// <summary>自适应主题：Tokyo Night（暗 Tokyo Night / 亮 Tokyo Night Day）。</summary>
+    public const string TokyoNightName = "tokyo-night";
+
+    /// <summary>自适应主题：Nord（暗 Polar Night / 亮 Snow Storm）。</summary>
+    public const string NordName = "nord";
+
+    /// <summary>自适应主题：Rosé Pine（暗 Main / 亮 Dawn）。</summary>
+    public const string RosePineName = "rose-pine";
+
+    /// <summary>自适应主题：Gruvbox（暗 Dark / 亮 Light）。</summary>
+    public const string GruvboxName = "gruvbox";
+
+    /// <summary>主题名清单（对齐引擎侧 ThemeCommand 序：auto 首位）— /theme 补全列表与配置校验消费。</summary>
     public static IReadOnlyList<string> Names { get; } =
     [
         AutoName,
@@ -43,6 +57,11 @@ public static class ThemeSelection
         DarkDaltonizedName,
         LightAnsiName,
         DarkAnsiName,
+        CatppuccinName,
+        TokyoNightName,
+        NordName,
+        RosePineName,
+        GruvboxName,
     ];
 
     /// <summary>
@@ -86,7 +105,7 @@ public static class ThemeSelection
     /// <summary>
     /// 名称 → 色板（对齐基准 getTheme switch）。精确匹配（大小写敏感）；
     /// auto → 按当前本地时段解析（<see cref="ResolveAutoName(int, bool?)"/>，终端背景未知时回退小时）；
-    /// daltonized/ansi 名命中但色板 P3 未实现 → 暂回退 Dark；
+    /// 自适应主题名 → 按同一深浅判定取暗/亮变体；
     /// null/空/未知名/大小写不匹配 → Dark（基准 default 分支语义）。
     /// </summary>
     /// <param name="name">主题名（null 或未知名回退 Dark）。</param>
@@ -95,20 +114,20 @@ public static class ThemeSelection
         Resolve(name, DateTime.Now.Hour, null);
 
     /// <summary>
-    /// 名称 → 色板（小时注入重载 — auto 分支确定性测试；其余分支不消费 hour）。
+    /// 名称 → 色板（小时注入重载 — auto/自适应分支确定性测试；其余分支不消费 hour）。
     /// </summary>
     /// <param name="name">主题名。</param>
-    /// <param name="hour">本地小时（0-23 — 仅 auto 分支消费）。</param>
+    /// <param name="hour">本地小时（0-23 — 仅 auto/自适应分支消费）。</param>
     /// <returns>解析出的色板实例。</returns>
     public static Theme Resolve(string? name, int hour) =>
         Resolve(name, hour, null);
 
     /// <summary>
-    /// 名称 → 色板（TASK416 — 终端深浅色注入重载）：auto 分支优先按 terminalIsLight 判定，
+    /// 名称 → 色板（TASK416 — 终端深浅色注入重载）：auto/自适应分支优先按 terminalIsLight 判定，
     /// null 回退按 hour（<see cref="ResolveAutoName(int, bool?)"/>）；其余分支不消费两个参数。
     /// </summary>
     /// <param name="name">主题名。</param>
-    /// <param name="hour">本地小时（0-23 — 仅 auto 回退分支消费）。</param>
+    /// <param name="hour">本地小时（0-23 — 仅 auto/自适应回退分支消费）。</param>
     /// <param name="terminalIsLight">终端背景是否浅色（null = 未知，回退按小时）。</param>
     /// <returns>解析出的色板实例。</returns>
     public static Theme Resolve(string? name, int hour, bool? terminalIsLight) =>
@@ -116,8 +135,19 @@ public static class ThemeSelection
         {
             AutoName => Resolve(ResolveAutoName(hour, terminalIsLight), hour, terminalIsLight),
             LightName => Theme.Light,
-            // P3：daltonized/ansi 四套色板落地后，此处分支改返回对应色板
-            LightDaltonizedName or DarkDaltonizedName or LightAnsiName or DarkAnsiName => Theme.Dark,
+            LightDaltonizedName => Theme.LightDaltonized,
+            DarkDaltonizedName => Theme.DarkDaltonized,
+            LightAnsiName => Theme.LightAnsi,
+            DarkAnsiName => Theme.DarkAnsi,
+            CatppuccinName => ResolveAdaptive(Theme.CatppuccinMocha, Theme.CatppuccinLatte, hour, terminalIsLight),
+            TokyoNightName => ResolveAdaptive(Theme.TokyoNight, Theme.TokyoNightDay, hour, terminalIsLight),
+            NordName => ResolveAdaptive(Theme.Nord, Theme.NordLight, hour, terminalIsLight),
+            RosePineName => ResolveAdaptive(Theme.RosePine, Theme.RosePineDawn, hour, terminalIsLight),
+            GruvboxName => ResolveAdaptive(Theme.GruvboxDark, Theme.GruvboxLight, hour, terminalIsLight),
             _ => Theme.Dark,
         };
+
+    /// <summary>自适应主题深浅变体选择 — 终端浅色/白天取亮变体，其余取暗变体（判定规则同 auto）。</summary>
+    private static Theme ResolveAdaptive(Theme dark, Theme light, int hour, bool? terminalIsLight) =>
+        ResolveAutoName(hour, terminalIsLight) == LightName ? light : dark;
 }

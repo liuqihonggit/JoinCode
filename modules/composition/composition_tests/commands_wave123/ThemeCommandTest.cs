@@ -56,6 +56,11 @@ public sealed class ThemeCommandTest {
     [InlineData("light-daltonized", "浅色模式（色盲友好）")]
     [InlineData("dark-ansi", "深色模式（仅 ANSI 颜色）")]
     [InlineData("light-ansi", "浅色模式（仅 ANSI 颜色）")]
+    [InlineData("catppuccin", "Catppuccin（自适应深浅）")]
+    [InlineData("tokyo-night", "Tokyo Night（自适应深浅）")]
+    [InlineData("nord", "Nord（自适应深浅）")]
+    [InlineData("rose-pine", "Rosé Pine（自适应深浅）")]
+    [InlineData("gruvbox", "Gruvbox（自适应深浅）")]
     public async Task Execute_KnownThemes_ValueDomainCoverage(string theme, string expectedLabel) {
         var (cmd, config, context) = Arrange(arguments: theme);
 
@@ -87,6 +92,11 @@ public sealed class ThemeCommandTest {
         output.Should().Contain("可用主题：");
         output.Should().Contain("dark");
         output.Should().Contain("light-daltonized");
+        output.Should().Contain("catppuccin");
+        output.Should().Contain("tokyo-night");
+        output.Should().Contain("nord");
+        output.Should().Contain("rose-pine");
+        output.Should().Contain("gruvbox");
         output.Should().Contain("用法：/theme <名称>");
     }
 

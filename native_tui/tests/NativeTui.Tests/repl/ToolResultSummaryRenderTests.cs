@@ -66,7 +66,7 @@ public sealed class ToolResultSummaryRenderTests
         // `/theme bogus` 的「（大小写敏感，如 /theme dark）」在 120 列里只剩「（大小写敏感，如 /t」，
         // 可操作建议恰好被裁掉。门禁锁：超宽摘要在正文列宽内折行，尾句可见，高度与渲染行数一致。
         const string tail = "（大小写敏感，如 /theme dark）";
-        var text = "未知主题「bogus」— 合法值: auto dark light light-daltonized dark-daltonized light-ansi dark-ansi" + tail;
+        var text = "未知主题「bogus」— 合法值: auto dark light light-daltonized dark-daltonized light-ansi dark-ansi catppuccin tokyo-night nord rose-pine gruvbox" + tail;
         using var screen = new Screen(cols: 60, rows: 12);
         var item = new ToolResultItem(text);
 

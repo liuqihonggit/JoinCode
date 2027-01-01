@@ -10,6 +10,7 @@ public sealed class AskQuestionCoordinator
     private readonly List<TuiAskQuestion> _questions = [];
     private readonly Dictionary<string, string> _answers = new(StringComparer.Ordinal);
     private readonly HashSet<int> _selected = [];
+    private readonly HashSet<int> _answered = [];
     private TaskCompletionSource<TuiAskResult>? _pending;
     private int _questionIndex;
     private int _focusIndex;
@@ -39,6 +40,18 @@ public sealed class AskQuestionCoordinator
     /// <summary>已收集答案（问题文本 → 选中标签连接串）。</summary>
     public IReadOnlyDictionary<string, string> Answers => _answers;
 
+    /// <summary>已提交过答案的题目索引集合（标签栏「已答」态来源）。</summary>
+    public IReadOnlySet<int> AnsweredIndices => _answered;
+
+    /// <summary>题目总数。</summary>
+    public int QuestionCount => _questions.Count;
+
+    /// <summary>是否显示题号标签栏（读取 AskQuestion.ShowTabs；测试可覆写）。</summary>
+    public bool ShowTabs { get; set; } = TuiParams.GetInt("AskQuestion.ShowTabs") != 0;
+
+    /// <summary>题目索引是否已作答。</summary>
+    public bool IsAnswered(int index) => _answered.Contains(index);
+
     /// <summary>挂起一批问题 — 取代旧等待者，状态复位到第一题。</summary>
     public void Begin(IReadOnlyList<TuiAskQuestion> questions)
     {
@@ -47,6 +60,7 @@ public sealed class AskQuestionCoordinator
         _questions.AddRange(questions);
         _answers.Clear();
         _selected.Clear();
+        _answered.Clear();
         _questionIndex = 0;
         _focusIndex = 0;
         _pending = new TaskCompletionSource<TuiAskResult>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -63,6 +77,21 @@ public sealed class AskQuestionCoordinator
 
         var count = current.Options.Count;
         _focusIndex = ((_focusIndex + delta) % count + count) % count;
+    }
+
+    /// <summary>切换题目（首末题 clamp 不环绕；切换后重置本题焦点/多选，已填答案保留在 Answers）。</summary>
+    public void MoveQuestion(int delta)
+    {
+        if (_questions.Count <= 1 || delta == 0)
+            return;
+
+        var next = Math.Clamp(_questionIndex + delta, 0, _questions.Count - 1);
+        if (next == _questionIndex)
+            return;
+
+        _questionIndex = next;
+        _focusIndex = 0;
+        _selected.Clear();
     }
 
     /// <summary>切换焦点选项（仅多选；单选不响应空格）。</summary>
@@ -113,6 +142,7 @@ public sealed class AskQuestionCoordinator
             return false;
 
         _answers[current.Question] = string.Join(", ", _selected.Order().Select(i => current.Options[i].Label));
+        _answered.Add(_questionIndex);
         _selected.Clear();
         _focusIndex = 0;
 
@@ -137,6 +167,7 @@ public sealed class AskQuestionCoordinator
         _pending = null;
         _questions.Clear();
         _selected.Clear();
+        _answered.Clear();
         _questionIndex = 0;
         _focusIndex = 0;
         pending?.TrySetResult(result);

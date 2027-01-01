@@ -622,6 +622,11 @@ public static partial class LocalizerInitializer {
         defaultEntries[StringKey.ThemeLabelLightDaltonized] = "Light mode (colorblind-friendly)";
         defaultEntries[StringKey.ThemeLabelDarkAnsi] = "Dark mode (ANSI colors only)";
         defaultEntries[StringKey.ThemeLabelLightAnsi] = "Light mode (ANSI colors only)";
+        defaultEntries[StringKey.ThemeLabelCatppuccin] = "Catppuccin (adaptive)";
+        defaultEntries[StringKey.ThemeLabelTokyoNight] = "Tokyo Night (adaptive)";
+        defaultEntries[StringKey.ThemeLabelNord] = "Nord (adaptive)";
+        defaultEntries[StringKey.ThemeLabelRosePine] = "Rosé Pine (adaptive)";
+        defaultEntries[StringKey.ThemeLabelGruvbox] = "Gruvbox (adaptive)";
         defaultEntries[StringKey.ThemeSelectorTitle] = "Select a theme";
 
         zhEntries[StringKey.ThemeSetTo] = "主题已设置为：{0}";
@@ -637,6 +642,11 @@ public static partial class LocalizerInitializer {
         zhEntries[StringKey.ThemeLabelLightDaltonized] = "浅色模式（色盲友好）";
         zhEntries[StringKey.ThemeLabelDarkAnsi] = "深色模式（仅 ANSI 颜色）";
         zhEntries[StringKey.ThemeLabelLightAnsi] = "浅色模式（仅 ANSI 颜色）";
+        zhEntries[StringKey.ThemeLabelCatppuccin] = "Catppuccin（自适应深浅）";
+        zhEntries[StringKey.ThemeLabelTokyoNight] = "Tokyo Night（自适应深浅）";
+        zhEntries[StringKey.ThemeLabelNord] = "Nord（自适应深浅）";
+        zhEntries[StringKey.ThemeLabelRosePine] = "Rosé Pine（自适应深浅）";
+        zhEntries[StringKey.ThemeLabelGruvbox] = "Gruvbox（自适应深浅）";
         zhEntries[StringKey.ThemeSelectorTitle] = "选择主题";
     }
 

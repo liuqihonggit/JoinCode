@@ -48,9 +48,9 @@ public sealed class FooterBar
 
         // TASK069 N2 — 右列多行堆叠（基准 Notifications.tsx column）：每个活跃来源各自一行，互不覆盖
         var row = frame.Y + rowOffset + 1;
-        foreach (var (text, foreground) in RightRows(state, theme))
+        foreach (var (text, foreground, align) in RightRows(state, theme))
         {
-            RenderRightAligned(screen, row, frame, text, foreground);
+            RenderAlignedRow(screen, row, frame, text, foreground, align);
             row++;
         }
     }
@@ -70,44 +70,44 @@ public sealed class FooterBar
 
     /// <summary>右列堆叠行（自上而下按优先级 — TASK069 N2 多源并行显示）：自定义状态行
     /// &gt; 上下文告警（持续态 — 通知 12s 超时自然消亡，告警持续到余量回升）&gt; 动态通知
-    /// &gt; 静态通知 &gt; Token 警告文本。</summary>
-    private static IReadOnlyList<(string Text, Color? Foreground)> RightRows(FooterState state, Theme theme)
+    /// &gt; 静态通知 &gt; Token 警告文本。仅自定义状态行携带对齐方式，其余来源恒右对齐（旧行为）。</summary>
+    private static IReadOnlyList<(string Text, Color? Foreground, StatusLineAlign Align)> RightRows(FooterState state, Theme theme)
     {
-        var rows = new List<(string Text, Color? Foreground)>(5);
+        var rows = new List<(string Text, Color? Foreground, StatusLineAlign Align)>(5);
         if (state.StatusLine is { Length: > 0 } statusLine)
         {
-            rows.Add((statusLine, null));
+            rows.Add((statusLine, null, state.StatusLineAlignment));
         }
 
         if (state.ContextWarning is { Length: > 0 } contextWarning)
         {
-            rows.Add((contextWarning, ContextWarningColor(theme, state.ContextWarningLevel)));
+            rows.Add((contextWarning, ContextWarningColor(theme, state.ContextWarningLevel), StatusLineAlign.Right));
         }
 
         if (state.Notifications?.Current is { Length: > 0 } current)
         {
-            rows.Add((current, null));
+            rows.Add((current, null, StatusLineAlign.Right));
         }
 
         if (state.Notification is { Length: > 0 } notification)
         {
-            rows.Add((notification, null));
+            rows.Add((notification, null, StatusLineAlign.Right));
         }
 
         if (state.Tokens?.Warning.Text is { Length: > 0 } tokenWarning)
         {
             // 独立行后 TokenWarning 自身决定色（Low 琥珀 / Ok dim）— 不再受上方来源挤占影响
-            rows.Add((tokenWarning, state.Tokens?.Warning.Level == TokenWarningLevel.Low ? theme.Warning : null));
+            rows.Add((tokenWarning, state.Tokens?.Warning.Level == TokenWarningLevel.Low ? theme.Warning : null, StatusLineAlign.Right));
         }
 
         if (state.BackgroundRunningCount > 0)
         {
-            rows.Add(($"后台任务 {state.BackgroundRunningCount} 个运行中", null));
+            rows.Add(($"后台任务 {state.BackgroundRunningCount} 个运行中", null, StatusLineAlign.Right));
         }
 
         if (state.SessionCostUsd is { } costUsd)
         {
-            rows.Add(($"费用 {FooterState.FormatCost(costUsd)}", null));
+            rows.Add(($"费用 {FooterState.FormatCost(costUsd)}", null, StatusLineAlign.Right));
         }
 
         return rows;
@@ -201,5 +201,22 @@ public sealed class FooterBar
         var width = RuneWidth.OfText(text);
         var col = Math.Max(frame.X, frame.Right - width);
         screen.WriteText(row, col, text, style, frame.Right);
+    }
+
+    /// <summary>按对齐方式写入一行文本（foreground 前景色 / null = dim；spread 段均布，其余单段对齐）。</summary>
+    private static void RenderAlignedRow(Screen screen, int row, Rect frame, string? text, Color? foreground, StatusLineAlign align)
+    {
+        if (text is null)
+        {
+            return;
+        }
+
+        var style = screen.Styles.GetOrAdd(foreground is { } color
+            ? new TextStyle { Foreground = color }
+            : new TextStyle { Dim = true });
+        foreach (var (segment, col) in StatusLineRowLayout.Layout(text, align, frame.X, frame.Right))
+        {
+            screen.WriteText(row, col, segment, style, frame.Right);
+        }
     }
 }

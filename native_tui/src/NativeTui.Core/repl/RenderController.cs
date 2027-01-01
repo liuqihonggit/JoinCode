@@ -101,7 +101,12 @@ internal sealed class RenderController(ReplShell host) {
         var output = host._collab.Composer.Compose(host._renderState.FrontValid ? front : null, back);
         if (output.Length > 0) host._output.Write(output);
         var cursorRow = back.Rows - 1;
-        var cursorCol = Math.Min(back.Cols, PromptInputBox.PromptWidth + host._inputState.Input.CursorCol + 1);
+        // TASK419 — 视口主列限宽居中：光标物理列 = 主列左偏移 + 输入区内偏移；先夹主列右缘（偏移 + 主列宽），
+        // 再兜底夹终端列数。未触发（偏移 0、主列宽 = 终端列数）时与旧公式逐值一致。
+        // 仅视口帧走此路径；inline 帧走 RenderInlineFrame（scrollback 相对定位，不加物理偏移）。
+        var mainXOffset = host._collab.View.MainXOffset(back.Cols);
+        var mainWidth = host._collab.View.MainWidth(back.Cols);
+        var cursorCol = Math.Min(back.Cols, Math.Min(mainXOffset + mainWidth, mainXOffset + PromptInputBox.PromptWidth + host._inputState.Input.CursorCol + 1));
         if (output.Length > 0 || host._renderState.LastViewportCursor != (cursorRow, cursorCol))
         {
             host._output.Write(Csi.CursorPosition(cursorRow, cursorCol));

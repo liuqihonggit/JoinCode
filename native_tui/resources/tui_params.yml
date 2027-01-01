@@ -481,3 +481,11 @@ params:
     type: int
     default: 0
     description: "上一回合失败/中断后空输入框的可行动占位提示（对齐 Claude Code 2.1.326）：1 = 失败回合且输入为空时 placeholder 改为「上次请求失败 — 可直接重试、修改描述后发送，或 /status 查看诊断」；0 = 关闭，占位文案保持既有默认值逐字不变。提交/成功响应/开始输入后恢复默认占位。"
+  - key: Layout.MaxConversationWidth
+    type: int
+    default: 120
+    description: "超宽终端主对话列最大显示列数（TASK419，对齐 Codex tui.max_conversation_width）：终端列数大于该值时主区（消息、输入、页脚、对话框）限制到该宽度并水平居中，0 = 关闭保持全宽。"
+  - key: AskQuestion.ShowTabs
+    type: int
+    default: 1
+    description: "多问题问答对话框是否显示题号标签栏（TASK419，对齐 Kimi Code 多问题 Tab 导航）：1 = 显示已答/当前/待答题目标签并支持 ←/→ 切换，0 = 仅显示当前题（旧形态）。"

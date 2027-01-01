@@ -61,7 +61,7 @@ public sealed class SlashCommandSourceTests
         Assert.Empty(commands.Single(c => c.Name == "clear").ArgumentValues);
     }
 
-    /// <summary>真实生成目录参数值域（修复验收缺陷：/theme d 无效果）— theme 7 值（含 daltonized/ansi）、
+    /// <summary>真实生成目录参数值域（修复验收缺陷：/theme d 无效果）— theme 12 值（含 daltonized/ansi + 五套自适应主题）、
     /// effort 6 值（含 unset）、config 7 值（DSG070 新增 where/check + ADR 0261 新增 guide — 以引擎真值为准），
     /// 全部来自引擎 [ChatCommandArg].Enum 特性（唯一数据源，双源消除）。</summary>
     [Fact]
@@ -71,7 +71,7 @@ public sealed class SlashCommandSourceTests
 
         var theme = commands.Single(c => c.Name == "theme");
         Assert.Equal(
-            ["dark", "light", "auto", "dark-daltonized", "light-daltonized", "dark-ansi", "light-ansi"],
+            ["dark", "light", "auto", "dark-daltonized", "light-daltonized", "dark-ansi", "light-ansi", "catppuccin", "tokyo-night", "nord", "rose-pine", "gruvbox"],
             theme.ArgumentValues);
 
         var effort = commands.Single(c => c.Name == "effort");

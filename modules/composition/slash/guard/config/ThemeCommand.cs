@@ -3,11 +3,11 @@ namespace JoinCode.ChatCommands;
 /// <summary>
 /// /theme 命令 — 对齐 TS ThemePicker.tsx
 /// TS 是交互式主题选择器（React Select），C# 是命令行参数切换
-/// 对齐内容：7个主题选项(auto/dark/light/dark-daltonized/light-daltonized/dark-ansi/light-ansi)
+/// 对齐内容：基础明暗 + 色盲友好 + ANSI 16 色 + 五套自适应深浅主题
 /// 架构差异：TS 有实时预览+语法高亮切换，C# 是直接切换
 /// </summary>
-[ChatCommand(Name = ChatCommandNameEnumConstants.Theme, Description = "切换控制台主题", Usage = "/theme [dark|light|auto|dark-daltonized|light-daltonized|dark-ansi|light-ansi]", Category = ChatCommandCategory.Config, Aliases = ["color"], Examples = ["/theme", "/theme dark"], IsAvailableWithoutLogin = true)]
-[ChatCommandArg("theme", Type = "string", Description = "主题名称（省略时列出当前主题与全部可选主题）", Enum = new[] { "dark", "light", "auto", "dark-daltonized", "light-daltonized", "dark-ansi", "light-ansi" })]
+[ChatCommand(Name = ChatCommandNameEnumConstants.Theme, Description = "切换控制台主题", Usage = "/theme [dark|light|auto|dark-daltonized|light-daltonized|dark-ansi|light-ansi|catppuccin|tokyo-night|nord|rose-pine|gruvbox]", Category = ChatCommandCategory.Config, Aliases = ["color"], Examples = ["/theme", "/theme dark"], IsAvailableWithoutLogin = true)]
+[ChatCommandArg("theme", Type = "string", Description = "主题名称（省略时列出当前主题与全部可选主题）", Enum = new[] { "dark", "light", "auto", "dark-daltonized", "light-daltonized", "dark-ansi", "light-ansi", "catppuccin", "tokyo-night", "nord", "rose-pine", "gruvbox" })]
 public sealed class ThemeCommand : ChatCommandBase {
     /// <summary>
     /// 主题显示标签映射 — 仅 UI 显示字符串,不参与序列化
@@ -23,6 +23,11 @@ public sealed class ThemeCommand : ChatCommandBase {
             [ThemeKind.LightDaltonized] = L.T(StringKey.ThemeLabelLightDaltonized),
             [ThemeKind.DarkAnsi] = L.T(StringKey.ThemeLabelDarkAnsi),
             [ThemeKind.LightAnsi] = L.T(StringKey.ThemeLabelLightAnsi),
+            [ThemeKind.Catppuccin] = L.T(StringKey.ThemeLabelCatppuccin),
+            [ThemeKind.TokyoNight] = L.T(StringKey.ThemeLabelTokyoNight),
+            [ThemeKind.Nord] = L.T(StringKey.ThemeLabelNord),
+            [ThemeKind.RosePine] = L.T(StringKey.ThemeLabelRosePine),
+            [ThemeKind.Gruvbox] = L.T(StringKey.ThemeLabelGruvbox),
         }.ToFrozenDictionary();
     }
 
@@ -164,9 +169,10 @@ public sealed class ThemeCommand : ChatCommandBase {
 
         // daltonized: 色盲友好调色板（Cyan 替代 White/Black，提高色盲可辨识度）
         // ansi: 仅 ANSI 16 色映射（当前终端已为 ANSI 模式，退化为标准主题）
+        // 自适应主题（catppuccin/tokyo-night/nord/rose-pine/gruvbox）名样不含深浅字样，默认按深色终端底色
         var isDaltonized = theme.Contains("daltonized");
         var isAnsi = theme.Contains("ansi");
-        var isDark = resolvedTheme.Contains("dark") || (!resolvedTheme.Contains("light") && theme.Contains("dark"));
+        var isDark = !resolvedTheme.Contains("light");
 
         if (isDark) {
             TerminalHelper.BackgroundColor = ConsoleColor.Black;

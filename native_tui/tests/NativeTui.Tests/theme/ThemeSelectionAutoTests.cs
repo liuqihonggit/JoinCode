@@ -2,7 +2,7 @@ namespace NativeTui.Tests;
 
 /// <summary>
 /// 主题选择 auto 解析测试（S11 遗留#3 双通道裁决落地）— auto 为唯一数据源收编：
-/// ①清单含 auto（对齐引擎侧 ThemeCommand 七名 — 双通道主题名集合一致）；
+/// ①清单含 auto（对齐引擎侧 ThemeCommand 清单 — 双通道主题名集合一致）；
 /// ②ResolveAutoName 按小时解析（6-18 light 其余 dark — 引擎 ApplyTheme 同规则）；
 /// ③Resolve(auto) 走当前时段（小时注入重载确定性验证）；
 /// ④持久化写原名（auto 字面量 — 与引擎侧 SetAsync("theme","auto") 语义一致，非解析值）。
@@ -25,8 +25,8 @@ public sealed class ThemeSelectionAutoTests
         Assert.Equal(ThemeSelection.AutoName, ThemeSelection.Names[0]);
 
     [Fact]
-    public void Names_Count_Seven_EngineAligned() =>
-        Assert.Equal(7, ThemeSelection.Names.Count);
+    public void Names_Count_Twelve_EngineAligned() =>
+        Assert.Equal(12, ThemeSelection.Names.Count);
 
     [Theory]
     [InlineData(12, true)]    // 白天 auto → Light 色板

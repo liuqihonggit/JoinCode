@@ -244,27 +244,43 @@ public sealed class SessionPickerDialog : IScrollItem
 
     /// <summary>会话行渲染（每项两行 — 对齐基准 LogSelector 的 label + dim description）：
     /// 主行 = 会话标题（焦点 ❯ suggestion + 空格 + suggestion 色；非焦点 2 空格缩进 + 默认样式）；
-    /// 副行 = 4 空格缩进 dim「[ID前8位] 元数据」。</summary>
-    private static void RenderItemRow(Screen screen, Rect frame, Theme theme, SessionPickerItem item, bool focused)
+    /// 副行 = 4 空格缩进 dim「[ID前8位] 元数据」。
+    /// TASK418：焦点行整行 SelectionBg 背景；标题/元数据命中字符叠加 Bold（各段独立子序列位置）。</summary>
+    private void RenderItemRow(Screen screen, Rect frame, Theme theme, SessionPickerItem item, bool focused)
     {
         var title = TruncateToDisplayWidth(item.Preview, Math.Max(1, frame.Width - 5));
+        var titlePositions = FuzzyMatcher.MatchPositions(_query, item.Preview);
+        var bgOn = MessageRenderer.FocusRowBackgroundEnabled;
         if (focused)
         {
-            var suggestion = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Suggestion });
+            var suggestionStyle = bgOn
+                ? MessageRenderer.PickerRowStyle(theme, new TextStyle { Foreground = theme.Suggestion })
+                : new TextStyle { Foreground = theme.Suggestion };
+            var suggestion = screen.Styles.GetOrAdd(suggestionStyle);
+            if (bgOn)
+            {
+                MessageRenderer.FillPickerRowBackground(screen, frame, theme);
+            }
+
             screen[frame.Y, frame.X] = new Cell(new Rune('❯'), suggestion, CellWidth.Default);
             screen.WriteText(frame.Y, frame.X + 1, " ", suggestion, frame.Right);
-            screen.WriteText(frame.Y, frame.X + 2, title, suggestion, frame.Right);
+            MessageRenderer.WritePickerMatchSegments(screen, frame, frame.X + 2, title, titlePositions, suggestionStyle, frame.Right);
         }
         else
         {
             screen.WriteText(frame.Y, frame.X, "  ", 0, frame.Right);
-            screen.WriteText(frame.Y, frame.X + 2, title, 0, frame.Right);
+            MessageRenderer.WritePickerMatchSegments(screen, frame, frame.X + 2, title, titlePositions, new TextStyle(), frame.Right);
         }
 
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var dimStyle = new TextStyle { Dim = true };
+        var dim = screen.Styles.GetOrAdd(dimStyle);
         var idPrefix = item.SessionId.Length <= 8 ? item.SessionId : item.SessionId[..8];
-        var metadata = TruncateToDisplayWidth($"[{idPrefix}] {item.Metadata}", Math.Max(1, frame.Width - 7));
-        screen.WriteText(frame.Y + 1, frame.X + 4, metadata, dim, frame.Right);
+        var prefix = $"[{idPrefix}] ";
+        var metadata = TruncateToDisplayWidth(item.Metadata, Math.Max(1, frame.Width - 7 - prefix.Length));
+        var metaPositions = FuzzyMatcher.MatchPositions(_query, item.Metadata);
+        var metadataRow = frame with { Y = frame.Y + 1, Height = 1 };
+        screen.WriteText(frame.Y + 1, frame.X + 4, prefix, dim, frame.Right);
+        MessageRenderer.WritePickerMatchSegments(screen, metadataRow, frame.X + 4 + prefix.Length, metadata, metaPositions, dimStyle, frame.Right);
     }
 
     /// <summary>查询行渲染 — 空查询 dim 占位，有查询 " ❯ {query}"（对齐 QuickOpenDialog）。</summary>

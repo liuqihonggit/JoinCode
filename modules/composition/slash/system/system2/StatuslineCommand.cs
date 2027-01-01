@@ -9,7 +9,7 @@ namespace JoinCode.ChatCommands;
 /// </summary>
 [ChatCommand(Name = ChatCommandNameEnumConstants.Statusline, Description = "切换状态栏显示", Usage = "/statusline [on|off|format|align]", Category = ChatCommandCategory.System, ArgumentHint = "[on|off|format|align]", IsAvailableWithoutLogin = true)]
 [ChatCommandArg("action", Type = "string", Description = "状态栏操作", Enum = new[] { "on", "enable", "off", "disable", "format", "align" })]
-[ChatCommandArg("template", Type = "string", Description = "format 操作时的模板（变量: {model} {tokens} {cost} {mode} {time}）")]
+[ChatCommandArg("template", Type = "string", Description = "format 操作时的模板（变量: {model} {tokens} {cost} {mode} {time} {cwd} {branch} {context} {context_used}）")]
 [ChatCommandArg("value", Type = "string", Description = "align 操作时的对齐方式", Enum = new[] { "left", "center", "right", "spread" })]
 public sealed class StatuslineCommand : ChatCommandBase {
     /// <summary>
@@ -78,7 +78,7 @@ public sealed class StatuslineCommand : ChatCommandBase {
                 : null;
             TerminalHelper.WriteLine($"当前状态栏格式: {currentFormat ?? "(默认)"}");
             TerminalHelper.WriteLine("用法: /statusline format <template>");
-            TerminalHelper.WriteLine("  可用变量: {model}, {tokens}, {cost}, {mode}, {time}");
+            TerminalHelper.WriteLine("  可用变量: {model}, {tokens}, {cost}, {mode}, {time}, {cwd}, {branch}, {context}, {context_used}");
             return;
         }
 
@@ -98,12 +98,12 @@ public sealed class StatuslineCommand : ChatCommandBase {
         }
     }
 
-    private const string FormatVariableList = "{model}, {tokens}, {cost}, {mode}, {time}";
+    private const string FormatVariableList = "{model}, {tokens}, {cost}, {mode}, {time}, {cwd}, {branch}, {context}, {context_used}";
 
     /// <summary>align 允许取值（与设置键 statusline.align Options 同源；非法值读侧回退 right）。</summary>
     private static readonly string[] AllowedAligns = ["left", "center", "right", "spread"];
 
-    private static readonly string[] AllowedFormatVariables = ["model", "tokens", "cost", "mode", "time"];
+    private static readonly string[] AllowedFormatVariables = ["model", "tokens", "cost", "mode", "time", "cwd", "branch", "context", "context_used"];
 
     /// <summary>对齐取值归一化；null/空/非法回退 right（与 TUI 读侧 StatusLineRowLayout.Parse 同口径）。</summary>
     private static string NormalizeAlign(string? raw) => raw?.Trim().ToLowerInvariant() switch

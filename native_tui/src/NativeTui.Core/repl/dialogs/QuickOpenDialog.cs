@@ -289,21 +289,32 @@ public sealed class QuickOpenDialog : IScrollItem
     }
 
     /// <summary>结果行渲染（对齐 RenderModelListRow 形态，无序号 — 路径列 col 2 起）：
-    /// 焦点 = ❯ suggestion + 空格 + 路径 suggestion 色；非焦点 = 2 空格缩进 + 路径默认样式。</summary>
-    private static void RenderResultRow(Screen screen, Rect frame, Theme theme, string path, bool focused)
+    /// 焦点 = ❯ suggestion + 空格 + 路径 suggestion 色；非焦点 = 2 空格缩进 + 路径默认样式。
+    /// TASK418：焦点行整行 SelectionBg 背景；命中字符叠加 Bold（FuzzyMatcher 子序列位置）。</summary>
+    private void RenderResultRow(Screen screen, Rect frame, Theme theme, string path, bool focused)
     {
         var text = TruncateToDisplayWidth(path, Math.Max(1, frame.Width - 5));
+        var positions = FuzzyMatcher.MatchPositions(_query, path);
+        var bgOn = MessageRenderer.FocusRowBackgroundEnabled;
         if (focused)
         {
-            var suggestion = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Suggestion });
+            var suggestionStyle = bgOn
+                ? MessageRenderer.PickerRowStyle(theme, new TextStyle { Foreground = theme.Suggestion })
+                : new TextStyle { Foreground = theme.Suggestion };
+            var suggestion = screen.Styles.GetOrAdd(suggestionStyle);
+            if (bgOn)
+            {
+                MessageRenderer.FillPickerRowBackground(screen, frame, theme);
+            }
+
             screen[frame.Y, frame.X] = new Cell(new Rune('❯'), suggestion, CellWidth.Default);
             screen.WriteText(frame.Y, frame.X + 1, " ", suggestion, frame.Right);
-            screen.WriteText(frame.Y, frame.X + 2, text, suggestion, frame.Right);
+            MessageRenderer.WritePickerMatchSegments(screen, frame, frame.X + 2, text, positions, suggestionStyle, frame.Right);
             return;
         }
 
         screen.WriteText(frame.Y, frame.X, "  ", 0, frame.Right);
-        screen.WriteText(frame.Y, frame.X + 2, text, 0, frame.Right);
+        MessageRenderer.WritePickerMatchSegments(screen, frame, frame.X + 2, text, positions, new TextStyle(), frame.Right);
     }
 
     /// <summary>溢出行渲染 — 1 缩进 dim " … 及 N 项"（对齐 RenderModelOverflow 中文形态）。</summary>

@@ -1,5 +1,21 @@
 namespace NativeTui.Core.Repl;
 
+/// <summary>补全建议条目类型（TASK418 — 类型图标列映射用；默认命令，宿主未注入时渲染层按参数模式兜底判定）。</summary>
+public enum SuggestKind : byte
+{
+    /// <summary>斜杠命令（默认）。</summary>
+    Command = 0,
+
+    /// <summary>@ 文件相对路径。</summary>
+    File = 1,
+
+    /// <summary>命令静态参数值（theme 的 dark/light/auto 等）。</summary>
+    Argument = 2,
+
+    /// <summary>shell 可执行命令（bash 模式 PATH 补全）。</summary>
+    Shell = 3,
+}
+
 /// <summary>斜杠命令建议项 — 宿主注入的纯数据（name 不含 / 前缀），NativeTui.Core 零依赖桥接形态。</summary>
 /// <param name="Name">命令名（不含 /）。</param>
 /// <param name="Description">单行描述（建议列表右列）。</param>
@@ -12,6 +28,7 @@ namespace NativeTui.Core.Repl;
 /// <param name="NestedArguments">多 token 参数值域（键 = 当前 token 之前的参数序列，如 "set" / "enable" / "events subscribe"，值 = 下一 token 候选；TASK407 斜杠命令参数补全）。</param>
 /// <param name="FlagArguments">选项名候选（以 - 开头，如 -t / --transport；当前 token 为选项时投影，TASK407 §7 遗留缺口）。</param>
 /// <param name="FlagValueArguments">选项值域（键 = 选项 token，如 -t / --transport，值 = 该选项接受的取值清单；大小写不敏感）。</param>
+/// <param name="Kind">条目类型（TASK418 — 类型图标列映射；默认 <see cref="SuggestKind.Command"/>，旧调用方零破坏）。</param>
 public sealed record CommandSuggestion(
     string Name,
     string Description,
@@ -23,7 +40,8 @@ public sealed record CommandSuggestion(
     bool IsAvailableWithoutLogin = false,
     IReadOnlyDictionary<string, string[]>? NestedArguments = null,
     string[]? FlagArguments = null,
-    IReadOnlyDictionary<string, string[]>? FlagValueArguments = null)
+    IReadOnlyDictionary<string, string[]>? FlagValueArguments = null,
+    SuggestKind Kind = SuggestKind.Command)
 {
     /// <summary>静态参数值清单（null 安全化 — 空数组）。</summary>
     public string[] ArgumentValues => Arguments ?? [];

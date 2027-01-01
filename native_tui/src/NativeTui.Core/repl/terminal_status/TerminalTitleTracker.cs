@@ -23,6 +23,12 @@ public sealed class TerminalTitleTracker
     private readonly Action<string>? _setTitle;
     private readonly bool _disabled;
 
+    /// <summary>模型片段（TASK418 — null/空白 = 省略；标题 `前缀 标题 · 模型`）。</summary>
+    public string? Model { get; set; }
+
+    /// <summary>目录片段（TASK418 — null/空白 = 省略；标题 `前缀 标题 · 目录`）。</summary>
+    public string? Cwd { get; set; }
+
     private TerminalSessionStatus _status = TerminalSessionStatus.Idle;
     private bool _focused = true;
     private long _animElapsedMs;
@@ -34,11 +40,15 @@ public sealed class TerminalTitleTracker
     /// <param name="title">标题主体（基准 terminalTitle：会话名/agent 名/默认产品名）。</param>
     /// <param name="setTitle">标题写入委托（null = 能力降级零写）；Clear 语义 = 写空串（基准 CLEAR_TERMINAL_TITLE OSC 0 空）。</param>
     /// <param name="disabled">禁用开关（基准 CLAUDE_CODE_DISABLE_TERMINAL_TITLE — true = 全程零写）。</param>
-    public TerminalTitleTracker(string title, Action<string>? setTitle, bool disabled = false)
+    /// <param name="model">模型片段（TASK418 — null/空白省略，标题追加 ` · 模型`）。</param>
+    /// <param name="cwd">目录片段（TASK418 — null/空白省略，标题追加 ` · 目录`）。</param>
+    public TerminalTitleTracker(string title, Action<string>? setTitle, bool disabled = false, string? model = null, string? cwd = null)
     {
         _title = title;
         _setTitle = setTitle;
         _disabled = disabled;
+        Model = model;
+        Cwd = cwd;
     }
 
     /// <summary>会话三态变更（waiting &gt; busy &gt; idle — 调用方负责优先级归并）。
@@ -121,7 +131,7 @@ public sealed class TerminalTitleTracker
             return;
         }
 
-        var composed = $"{CurrentPrefix} {_title}";
+        var composed = ComposeTitle();
         if (composed == _lastWritten)
         {
             return;
@@ -129,5 +139,22 @@ public sealed class TerminalTitleTracker
 
         _setTitle(composed);
         _lastWritten = composed;
+    }
+
+    /// <summary>组装标题：前缀 + 主体；模型/目录片段非空白时以 ` · ` 追加（缺省片段省略分隔符，TASK418）。</summary>
+    private string ComposeTitle()
+    {
+        var parts = new List<string>(3) { _title };
+        if (!string.IsNullOrWhiteSpace(Model))
+        {
+            parts.Add(Model.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(Cwd))
+        {
+            parts.Add(Cwd.Trim());
+        }
+
+        return $"{CurrentPrefix} {string.Join(Figures.MiddotSeparator, parts)}";
     }
 }

@@ -254,8 +254,8 @@ public sealed class CompactRenderTests
         view.Render(screen, Theme.Dark);
 
         // 塌缩省出 1 行给消息区（footer 2→1 行，输入区随 footer 顶下移 1 行）：
-        // 顶边线 16 / 文本 17 / 底边线 18（非塌缩时为 15/16/17）
-        Assert.Equal(new string('─', 60), RowText.Of(screen, 16, 0, 60));
+        // 顶边线 16 / 文本 17 / 底边线 18（非塌缩时为 15/16/17）；TASK418 计划模式标签叠写顶边线右端
+        Assert.Equal(new string('─', 56) + "plan", RowText.Of(screen, 16, 0, 60));
         Assert.Equal("❯ hi", RowText.Of(screen, 17, 0, 4).TrimEnd());
         Assert.Equal(new string('─', 60), RowText.Of(screen, 18, 0, 60));
     }

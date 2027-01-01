@@ -272,21 +272,65 @@ internal sealed class UiStateController(ReplShell host) {
             return;
         }
 
-        var tokens = host._collab.View.Footer.Tokens is { } tracker
+        var footer = host._collab.View.Footer;
+        var tokens = footer.Tokens is { } tracker
             ? $"{tracker.InputTokens / 1000}k/{tracker.ContextLimitTokens / 1000 ?? 200}k"
             : null;
+        // 块条已用百分比：driver context_usage 投影值优先；缺失时回退 tracker 累计快照换算（无数据 = null 不渲染）。
+        var usedPercent = footer.ContextUsedPercent ?? ContextUsed(footer.Tokens, null);
         var statusLine = StatusLineTemplateRenderer.Render(
             host._hostState.StatusLineTemplate,
             model: host._callbacks.StatusLineModelProvider?.Invoke(),
             tokens: tokens,
-            mode: host._collab.View.Footer.Mode.ToString().ToLowerInvariant(),
+            mode: footer.Mode.ToString().ToLowerInvariant(),
             time: DateTime.Now.ToString("HH:mm"),
-            cost: host._collab.View.Footer.SessionCostUsd is { } costUsd ? FooterState.FormatCost(costUsd) : null);
-        host._collab.View.Footer = host._collab.View.Footer with
+            cost: footer.SessionCostUsd is { } costUsd ? FooterState.FormatCost(costUsd) : null,
+            cwd: host._callbacks.StatusLineCwdProvider?.Invoke(),
+            branch: StatusLineTemplateRenderer.BranchLookupEnabled != 0
+                ? host._callbacks.StatusLineBranchProvider?.Invoke()
+                : null,
+            context: ContextPercentLeftText(footer.Tokens, usedPercent),
+            contextUsed: ContextUsedPercentText(footer.Tokens, usedPercent));
+        host._collab.View.Footer = footer with
         {
             StatusLine = statusLine,
             StatusLineAlignment = host._hostState.StatusLineAlignment,
+            ContextUsedPercent = usedPercent,
         };
+    }
+
+    /// <summary>上下文余量百分比文本（TASK418 {context}；tracker 快照优先，缺失时回退 FooterState 已用百分比换算；无数据 null）。</summary>
+    private static string? ContextPercentLeftText(TokenUsageTracker? tracker, int? contextUsedPercent)
+    {
+        var left = ContextPercentLeft(tracker, contextUsedPercent);
+        return left is { } percent ? $"{percent}%" : null;
+    }
+
+    /// <summary>上下文已用百分比文本（TASK418 {context_used}；tracker 快照优先，缺失时回退 FooterState 字段；无数据 null）。</summary>
+    private static string? ContextUsedPercentText(TokenUsageTracker? tracker, int? contextUsedPercent)
+    {
+        var used = ContextUsed(tracker, contextUsedPercent);
+        return used is { } percent ? $"{percent}%" : null;
+    }
+
+    private static int? ContextPercentLeft(TokenUsageTracker? tracker, int? contextUsedPercent)
+    {
+        if (tracker?.ContextTokens is { } context && tracker.ContextLimitTokens is { } limit and > 0)
+        {
+            return Math.Max(0, (int)Math.Round((limit - context) * 100.0 / limit, MidpointRounding.AwayFromZero));
+        }
+
+        return contextUsedPercent is { } used ? Math.Clamp(100 - used, 0, 100) : null;
+    }
+
+    private static int? ContextUsed(TokenUsageTracker? tracker, int? contextUsedPercent)
+    {
+        if (tracker?.ContextTokens is { } context && tracker.ContextLimitTokens is { } limit and > 0)
+        {
+            return Math.Clamp((int)Math.Round(context * 100.0 / limit, MidpointRounding.AwayFromZero), 0, 100);
+        }
+
+        return contextUsedPercent;
     }
 
     public void TogglePromptContext(PromptContextItem? target = null)

@@ -48,6 +48,13 @@ public sealed record FooterState
     public ContextAlertLevel ContextWarningLevel { get; init; }
 
     /// <summary>
+    /// 上下文已用百分比（0..100；TASK418 页脚用量块条数据源 — context_usage 事件投影；null = 未上报不渲染）。
+    /// 与 <see cref="ContextWarning"/> 互补：告警行仅在余量 ≤25% 出现，块条在有数据时常驻；
+    /// 告警行在位时块条退让，避免两份上下文信息同屏。
+    /// </summary>
+    public int? ContextUsedPercent { get; init; }
+
+    /// <summary>
     /// percentLeft → 告警形态（TokenWarning.tsx:166-177 汉化）：≤10% 告急（error 色）/ ≤25% 不足（warning 色）/
     /// &gt;25% 清空（基准 auto-compact 常态显示 N% 简化为告警区才显示 — 防噪音）。
     /// </summary>

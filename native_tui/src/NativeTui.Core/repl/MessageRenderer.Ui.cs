@@ -12,6 +12,83 @@ public static partial class MessageRenderer
         }
     }
 
+    /// <summary>TASK418 — 命中字符加粗高亮开关（1 = 命中字符在原有前景上叠加 Bold，不改色；0 = 整行原样）。
+    /// 读取属性（非缓存字段），运行期环境变量覆盖可即时生效。</summary>
+    internal static bool MatchBoldHighlightEnabled => TuiParams.GetInt("Picker.MatchBoldHighlight") == 1;
+
+    /// <summary>TASK418 — 焦点行整行背景条开关（1 = 铺 theme.SelectionBg；0 = 仅前景色）。
+    /// 读取属性（非缓存字段），运行期环境变量覆盖可即时生效。</summary>
+    internal static bool FocusRowBackgroundEnabled => TuiParams.GetInt("Picker.FocusRowBackground") == 1;
+
+    /// <summary>TASK418 — 焦点行整行铺 SelectionBg 背景（frame.X..Right-1 空白单元同底色；返回背景样式 id）。</summary>
+    internal static int FillPickerRowBackground(Screen screen, Rect frame, Theme theme)
+    {
+        var fill = screen.Styles.GetOrAdd(new TextStyle { Background = theme.SelectionBg });
+        for (var col = frame.X; col < frame.Right; col++)
+        {
+            screen[frame.Y, col] = new Cell(new Rune(' '), fill, CellWidth.Default);
+        }
+
+        return fill;
+    }
+
+    /// <summary>TASK418 — 基础样式叠加焦点行背景（前景/修饰保持不变，仅加 SelectionBg 底色）。</summary>
+    internal static TextStyle PickerRowStyle(Theme theme, TextStyle baseStyle) =>
+        baseStyle with { Background = theme.SelectionBg };
+
+    /// <summary>
+    /// TASK418 — 逐段写出可高亮文本：开关开时命中字符在 baseStyle 上叠加 Bold，未命中段按 baseStyle；
+    /// 开关关或无命中位置时整行按 baseStyle（旧行为）。宽字符按 rune 分段，写出字符序列与原文一致。
+    /// </summary>
+    /// <param name="screen">帧缓冲。</param>
+    /// <param name="frame">行 frame（高度 1）。</param>
+    /// <param name="col">起始列。</param>
+    /// <param name="text">待写文本（已按显示宽截断）。</param>
+    /// <param name="matchPositions">命中字符 UTF-16 索引（FuzzyMatcher 位置 / 子串区间）；null/空 = 无高亮。</param>
+    /// <param name="baseStyle">基础样式（前景 / Dim 等沿用现状）。</param>
+    /// <param name="rightBound">右界（exclusive）。</param>
+    /// <returns>下一个可写列。</returns>
+    internal static int WritePickerMatchSegments(
+        Screen screen, Rect frame, int col, string text,
+        IReadOnlyList<int>? matchPositions, TextStyle baseStyle, int rightBound)
+    {
+        var matched = MatchBoldHighlightEnabled && matchPositions is { Count: > 0 }
+            ? new HashSet<int>(matchPositions)
+            : null;
+        var baseId = screen.Styles.GetOrAdd(baseStyle);
+        var boldId = matched is null ? baseId : screen.Styles.GetOrAdd(baseStyle with { Bold = true });
+
+        var index = 0;
+        var start = 0;
+        var inMatch = false;
+        while (index < text.Length)
+        {
+            RuneWidth.DecodeRune(text, index, out var consumed);
+            var isMatch = matched is not null && matched.Contains(index);
+            if (isMatch != inMatch)
+            {
+                col = WriteSegment(screen, frame.Y, col, text, start, index, inMatch ? boldId : baseId, rightBound);
+                start = index;
+                inMatch = isMatch;
+            }
+
+            index += consumed;
+        }
+
+        return WriteSegment(screen, frame.Y, col, text, start, index, inMatch ? boldId : baseId, rightBound);
+    }
+
+    /// <summary>写出一段 [start, end) 子串（空段 no-op）；返回下一个可写列。</summary>
+    private static int WriteSegment(Screen screen, int row, int col, string text, int start, int end, int styleId, int rightBound)
+    {
+        if (end <= start)
+        {
+            return col;
+        }
+
+        return screen.WriteText(row, col, text.AsSpan(start, end - start), styleId, rightBound);
+    }
+
     /// <summary>渲染权限对话框标题行 — 1 空格缩进 + bold permission 色（基准 PermissionRequestTitle）。</summary>
     public static void RenderPermissionTitle(Screen screen, Rect frame, Theme theme, string title)
     {
@@ -87,19 +164,35 @@ public static partial class MessageRenderer
     /// 渲染模型列表行（M7-6，基准 CustomSelect + ListItem）：
     /// 焦点 = ❯ suggestion + "N. " dim + 名称 suggestion + 当前项尾 ✓ success；
     /// 非焦点 = 空格指示 + "N. " dim + 名称默认样式（当前项尾 ✓ success 恒显）。
+    /// TASK418：焦点行整行铺 SelectionBg 背景；matchPositions 非空时命中字符叠加 Bold。
     /// </summary>
-    public static void RenderModelListRow(Screen screen, Rect frame, Theme theme, int index, string displayName, bool isCurrent, bool focused)
+    public static void RenderModelListRow(Screen screen, Rect frame, Theme theme, int index, string displayName, bool isCurrent, bool focused, IReadOnlyList<int>? matchPositions = null)
     {
+        var bgOn = FocusRowBackgroundEnabled;
         if (focused)
         {
-            var suggestion = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Suggestion });
-            var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+            var suggestionStyle = bgOn
+                ? PickerRowStyle(theme, new TextStyle { Foreground = theme.Suggestion })
+                : new TextStyle { Foreground = theme.Suggestion };
+            var dimStyle = bgOn
+                ? PickerRowStyle(theme, new TextStyle { Dim = true })
+                : new TextStyle { Dim = true };
+            var suggestion = screen.Styles.GetOrAdd(suggestionStyle);
+            var dim = screen.Styles.GetOrAdd(dimStyle);
+            if (bgOn)
+            {
+                FillPickerRowBackground(screen, frame, theme);
+            }
+
             screen[frame.Y, frame.X] = new Cell(new Rune('❯'), suggestion, CellWidth.Default);
             screen.WriteText(frame.Y, frame.X + 1, $" {index + 1}. ", dim, frame.Right);
-            var col = screen.WriteText(frame.Y, frame.X + 5, displayName, suggestion, frame.Right);
+            var col = WritePickerMatchSegments(screen, frame, frame.X + 5, displayName, matchPositions, suggestionStyle, frame.Right);
             if (isCurrent)
             {
-                var success = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Success });
+                var successStyle = bgOn
+                    ? PickerRowStyle(theme, new TextStyle { Foreground = theme.Success })
+                    : new TextStyle { Foreground = theme.Success };
+                var success = screen.Styles.GetOrAdd(successStyle);
                 screen.WriteText(frame.Y, col, " ✓", success, frame.Right);
             }
 
@@ -108,7 +201,7 @@ public static partial class MessageRenderer
 
         var plain = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         screen.WriteText(frame.Y, frame.X, $"  {index + 1}. ", plain, frame.Right);
-        var nameCol = screen.WriteText(frame.Y, frame.X + 5, displayName, 0, frame.Right);
+        var nameCol = WritePickerMatchSegments(screen, frame, frame.X + 5, displayName, matchPositions, new TextStyle(), frame.Right);
         if (isCurrent)
         {
             var success = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Success });

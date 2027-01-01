@@ -31,6 +31,18 @@ public sealed class SpinnerItem : IScrollItem, IAnimatable, ICompactAware
     /// <summary>裸 "thinking" 宽度（缩退阈值，基准 THINKING_BARE_WIDTH）。</summary>
     private static readonly int ThinkingBareWidth = TuiParams.GetInt("SpinnerItem.ThinkingBareWidth"); // yaml默认 8
 
+    /// <summary>思考态渐进文案 + 琥珀色阶总开关（TASK418：1 = 按时长换档并在超时后暖化为 Warning；0 = 固定旧短语与灰色）。</summary>
+    private static readonly int ThinkingPhasePhrasesEnabled = TuiParams.GetInt("SpinnerItem.ThinkingPhasePhrases");
+
+    /// <summary>进入「思考更多中」档的时长阈值（ms，TASK418 三档文案）。</summary>
+    private static readonly int ThinkingDeepAfterMs = TuiParams.GetInt("SpinnerItem.ThinkingDeepAfterMs");
+
+    /// <summary>进入「仍在思考」档的时长阈值（ms，TASK418 三档文案）。</summary>
+    private static readonly int ThinkingLongAfterMs = TuiParams.GetInt("SpinnerItem.ThinkingLongAfterMs");
+
+    /// <summary>思考色阶开始暖化为琥珀的时长阈值（ms，TASK418 色阶）。</summary>
+    private static readonly int ThinkingAmberAfterMs = TuiParams.GetInt("SpinnerItem.ThinkingAmberAfterMs");
+
     /// <summary>30s 后无需 verbose 也显示 timer/tokens（基准 SHOW_TOKENS_AFTER_MS）。</summary>
     private static readonly long ShowTokensAfterMs = TuiParams.GetLong("SpinnerItem.ShowTokensAfterMs"); // yaml默认 30000
 
@@ -314,7 +326,7 @@ public sealed class SpinnerItem : IScrollItem, IAnimatable, ICompactAware
         var leaderTokens = (int)Math.Round(state.DisplayedResponseLength / 4.0, MidpointRounding.AwayFromZero);
         var timerText = Format.Duration(elapsedMs);
         var tokensText = $"{(Mode == SpinnerMode.Requesting ? Figures.UpArrow : Figures.DownArrow)} {Format.Number(leaderTokens)} tokens";
-        var thinkingText = ThinkingText(thinking);
+        var thinkingText = ThinkingText(thinking, elapsedMs);
 
         var availableSpace = columns - (glimmerWidth + 2) - 5;
         var wantsTimerAndTokens = Verbose || elapsedMs > ShowTokensAfterMs;
@@ -358,7 +370,7 @@ public sealed class SpinnerItem : IScrollItem, IAnimatable, ICompactAware
         if (showThinking && thinkingText != null)
         {
             var styleId = thinking is ThinkingState.Active && !ReducedMotion
-                ? screen.Styles.GetOrAdd(new TextStyle { Foreground = ThinkingShimmerColor() })
+                ? screen.Styles.GetOrAdd(new TextStyle { Foreground = ThinkingShimmerColor(theme, elapsedMs) })
                 : dim;
             parts.Add((thinkingOnly ? $"({thinkingText})" : thinkingText, styleId));
         }
@@ -370,20 +382,54 @@ public sealed class SpinnerItem : IScrollItem, IAnimatable, ICompactAware
     private long ElapsedMs() =>
         PauseStartMs is long pause ? pause - LoadingStartMs - TotalPausedMs : WallNowMs - LoadingStartMs - TotalPausedMs;
 
-    /// <summary>思考 shimmer 色：3s 延迟后 2s 周期正弦，153↔185 灰插值（基准 THINKING_* 常量）。</summary>
-    private Color ThinkingShimmerColor()
+    /// <summary>思考 shimmer 色：3s 延迟后 2s 周期正弦；阈值后经琥珀因子把灰端点向 Warning/WarningShimmer 暖化（TASK418）。</summary>
+    private Color ThinkingShimmerColor(Theme theme, long elapsedMs) =>
+        ThinkingShimmerColor(theme, AnimTimeMs, elapsedMs, ThinkingPhasePhrasesEnabled != 0);
+
+    /// <summary>思考 shimmer 色纯函数（internal 供测试直测灰→Warning 区间；animTimeMs 驱动正弦相位，elapsedMs 驱动琥珀暖化）。</summary>
+    internal static Color ThinkingShimmerColor(Theme theme, long animTimeMs, long elapsedMs, bool phaseEnabled)
     {
-        var opacity = AnimTimeMs < ThinkingDelayMs
+        var opacity = animTimeMs < ThinkingDelayMs
             ? 0
-            : (Math.Sin((AnimTimeMs - ThinkingDelayMs) / 1000.0 * Math.PI * 2 / ThinkingGlowPeriodS) + 1) / 2;
-        return SpinnerMath.Interpolate(ThinkingInactive, ThinkingInactiveShimmer, opacity);
+            : (Math.Sin((animTimeMs - ThinkingDelayMs) / 1000.0 * Math.PI * 2 / ThinkingGlowPeriodS) + 1) / 2;
+        var amber = phaseEnabled ? AmberWarm(elapsedMs) : 0.0;
+        var inactive = SpinnerMath.Interpolate(ThinkingInactive, theme.Warning, amber);
+        var shimmer = SpinnerMath.Interpolate(ThinkingInactiveShimmer, theme.WarningShimmer, amber);
+        return SpinnerMath.Interpolate(inactive, shimmer, opacity);
     }
 
-    /// <summary>思考文本（Active → "思考中"+后缀；ThoughtFor → "已思考 Ns"；Off → null）。</summary>
-    private static string? ThinkingText(ThinkingState thinking) => thinking switch
+    /// <summary>琥珀暖化因子：阈值前为 0；之后在 StallFadeMs 窗口内线性升到 1（平滑过渡，不突变）。</summary>
+    private static double AmberWarm(long elapsedMs)
     {
-        ThinkingState.Active active => $"思考中{active.EffortSuffix}",
+        if (elapsedMs <= ThinkingAmberAfterMs)
+        {
+            return 0;
+        }
+
+        var over = elapsedMs - ThinkingAmberAfterMs;
+        return Math.Min(1.0, over / SpinnerMath.StallFadeMs);
+    }
+
+    /// <summary>思考文本（Active → 分档短语+后缀；ThoughtFor → "已思考 Ns"；Off → null）。</summary>
+    private static string? ThinkingText(ThinkingState thinking, long elapsedMs) => thinking switch
+    {
+        ThinkingState.Active active => ThinkingPhasePhrase(elapsedMs) + active.EffortSuffix,
         ThinkingState.ThoughtFor thought => $"已思考 {Math.Max(1L, (long)Math.Round(thought.DurationMs / 1000.0, MidpointRounding.AwayFromZero))}s",
         _ => null,
     };
+
+    /// <summary>Active 档短语（总开关开时按 elapsed 三档；关档退回旧短语「思考中」）。</summary>
+    private static string ThinkingPhasePhrase(long elapsedMs) =>
+        ThinkingPhasePhrase(elapsedMs, ThinkingPhasePhrasesEnabled != 0);
+
+    /// <summary>分档短语纯函数（internal 供测试直测开关二值与边界）：&lt;deep 思考中 / [deep,long) 思考更多中 / ≥long 仍在思考。</summary>
+    internal static string ThinkingPhasePhrase(long elapsedMs, bool phaseEnabled)
+    {
+        if (!phaseEnabled || elapsedMs < ThinkingDeepAfterMs)
+        {
+            return "思考中";
+        }
+
+        return elapsedMs < ThinkingLongAfterMs ? "思考更多中" : "仍在思考";
+    }
 }

@@ -298,17 +298,56 @@ public sealed class GlobalSearchDialog : IScrollItem, IAnimatable
     }
 
     /// <summary>结果行 — 选中 = ❯ + suggestion 高亮；非选中 = 2 空格指示 + 默认样式；
-    /// 文件:行号 dim + 空格 + 行文本（超宽由 WriteText rightBound 截断到框宽）。</summary>
+    /// 文件:行号 dim + 空格 + 行文本（超宽由 WriteText rightBound 截断到框宽）。
+    /// TASK418：选中行整行 SelectionBg 背景；行文本子串命中区间叠加 Bold。</summary>
     private void RenderResultRow(Screen screen, Rect rowFrame, Theme theme, SearchMatch match, bool isSelected)
     {
-        var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        var selection = isSelected
-            ? screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.Suggestion })
-            : 0;
-        screen.WriteText(rowFrame.Y, rowFrame.X, isSelected ? $"{Figures.Pointer} " : "  ", isSelected ? selection : dim, rowFrame.Right);
+        var plainDim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        var bgDim = screen.Styles.GetOrAdd(MessageRenderer.PickerRowStyle(theme, new TextStyle { Dim = true }));
+        var dim = isSelected && MessageRenderer.FocusRowBackgroundEnabled ? bgDim : plainDim;
+        var selectionStyle = isSelected && MessageRenderer.FocusRowBackgroundEnabled
+            ? MessageRenderer.PickerRowStyle(theme, new TextStyle { Foreground = theme.Suggestion })
+            : new TextStyle { Foreground = theme.Suggestion };
+        var selection = screen.Styles.GetOrAdd(selectionStyle);
+        if (isSelected && MessageRenderer.FocusRowBackgroundEnabled)
+        {
+            MessageRenderer.FillPickerRowBackground(screen, rowFrame, theme);
+        }
+
+        screen.WriteText(rowFrame.Y, rowFrame.X, isSelected ? $"{Figures.Pointer} " : "  ", isSelected ? selection : plainDim, rowFrame.Right);
         var col = screen.WriteText(rowFrame.Y, rowFrame.X + 2, $"{match.File}:{match.Line}", dim, rowFrame.Right);
         col = screen.WriteText(rowFrame.Y, col, " ", dim, rowFrame.Right);
-        screen.WriteText(rowFrame.Y, col, match.Text, selection, rowFrame.Right);
+        var textPositions = SubstringPositions(Query, match.Text);
+        MessageRenderer.WritePickerMatchSegments(screen, rowFrame, col, match.Text, textPositions, isSelected ? selectionStyle : new TextStyle(), rowFrame.Right);
+    }
+
+    /// <summary>TASK418 — 查询子串在文本中的命中字符索引（ordinal 大小写敏感；空查询 / 无命中返回空）。</summary>
+    private static IReadOnlyList<int> SubstringPositions(string query, string text)
+    {
+        if (query.Length == 0 || text.Length == 0)
+        {
+            return [];
+        }
+
+        var positions = new List<int>();
+        var start = 0;
+        while (true)
+        {
+            var found = text.IndexOf(query, start, StringComparison.Ordinal);
+            if (found < 0)
+            {
+                break;
+            }
+
+            for (var i = 0; i < query.Length; i++)
+            {
+                positions.Add(found + i);
+            }
+
+            start = found + query.Length;
+        }
+
+        return positions;
     }
 
     /// <summary>溢出行 — 1 空格缩进 dim "… 还有 N 条"（Truncated 时尾缀 "+"，基准 truncated matches 语义）。</summary>

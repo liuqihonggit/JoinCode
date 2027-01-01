@@ -413,8 +413,9 @@ public static class Program {
         TerminalStatusCoordinator terminalStatus, bool kittyKeyboard, LazyEngine lazyEngine, InteractiveHostRefs refs,
         List<(string Text, StartupLineKind Kind)> startupLines, List<ConsoleKeyInfo> earlyKeys) {
         var issueOwnerRepo = await ResolveIssueOwnerRepoAsync().ConfigureAwait(false);
+        var currentBranch = await ResolveCurrentBranchAsync().ConfigureAwait(false);
         var highlighter = Environment.GetEnvironmentVariable("JCC_NO_SYNTAX_HIGHLIGHT") is null ? new TextMateCodeHighlighter(dark: true) : null;
-        var shell = new ReplShell(engine: lazyEngine, banner: banner, output: tuiOutput, new ReplShellOptions { Commands = null, Keybindings = keybindingLoad.Profile, InputPump = inputPump, TerminalStatus = terminalStatus, AlternateScreen = new AlternateScreenController(tuiOutput.Write), Clipboard = text => refs.Clipboard?.Invoke(text), CopySelection = text => refs.CopySelection?.Invoke(text), OpenUrl = OpenUrlInBrowser, OpenFile = path => _ = ExternalEditorLauncher.EditAsync(path), OnStopTask = (kind, taskId) => refs.OnStopTask?.Invoke(kind, taskId), OnAuthSettled = refs.OnAuthSettled, SaveThemeAsync = name => refs.SaveThemeAsync?.Invoke(name) ?? Task.CompletedTask, StatusLineModelProvider = () => refs.StatusLineModelProvider?.Invoke(), GitignorePredicate = path => refs.GitignorePredicate?.Invoke(path) ?? false, LaunchExternalEditor = text => ExternalEditorLauncher.EditAsync(text), SaveExportAsync = text => SaveConversationExportAsync(text), SearchSource = new RipgrepSearcher(), LoadImageFromFile = LoadImageFromFile, ReadClipboardImage = ReadClipboardImage, WheelBaseLines = WheelSpeedTracker.ParseScrollSpeedBase(
+        var shell = new ReplShell(engine: lazyEngine, banner: banner, output: tuiOutput, new ReplShellOptions { Commands = null, Keybindings = keybindingLoad.Profile, InputPump = inputPump, TerminalStatus = terminalStatus, AlternateScreen = new AlternateScreenController(tuiOutput.Write), Clipboard = text => refs.Clipboard?.Invoke(text), CopySelection = text => refs.CopySelection?.Invoke(text), OpenUrl = OpenUrlInBrowser, OpenFile = path => _ = ExternalEditorLauncher.EditAsync(path), OnStopTask = (kind, taskId) => refs.OnStopTask?.Invoke(kind, taskId), OnAuthSettled = refs.OnAuthSettled, SaveThemeAsync = name => refs.SaveThemeAsync?.Invoke(name) ?? Task.CompletedTask, StatusLineModelProvider = () => refs.StatusLineModelProvider?.Invoke(), StatusLineCwdProvider = () => Environment.CurrentDirectory, StatusLineBranchProvider = () => currentBranch, GitignorePredicate = path => refs.GitignorePredicate?.Invoke(path) ?? false, LaunchExternalEditor = text => ExternalEditorLauncher.EditAsync(text), SaveExportAsync = text => SaveConversationExportAsync(text), SearchSource = new RipgrepSearcher(), LoadImageFromFile = LoadImageFromFile, ReadClipboardImage = ReadClipboardImage, WheelBaseLines = WheelSpeedTracker.ParseScrollSpeedBase(
                 Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")), IssueOwnerRepo = issueOwnerRepo, ShellTimeoutSeconds = 120, WorkspaceRoot = Environment.CurrentDirectory, KittyKeyboard = kittyKeyboard, CodeHighlighter = highlighter, StreamingProjector = new StreamingMarkdownProjector(), SlashArgumentCompletion = JccFeatureFlags.SlashArgCompletionEnabled, SlashArgumentEnterTyped = JccFeatureFlags.SlashArgEnterTypedEnabled, ComposerUndoRedo = JccFeatureFlags.ComposerUndoRedoEnabled, ComposerUndoAttachments = JccFeatureFlags.ComposerUndoAttachmentsEnabled, VimExtraBindings = JccFeatureFlags.VimExtraBindingsEnabled, VimRedoKey = JccFeatureFlags.VimRedoKeyEnabled, TuiFocusMode = JccFeatureFlags.TuiFocusEnabled, TuiFocusHidePanels = JccFeatureFlags.TuiFocusHidePanelsEnabled, TuiTranscriptSelect = JccFeatureFlags.TuiTranscriptSelectEnabled, TuiTranscriptYank = JccFeatureFlags.TuiTranscriptYankEnabled, TuiWorkspace = JccFeatureFlags.TuiWorkspaceEnabled, TuiWorkspacePreview = JccFeatureFlags.TuiWorkspacePreviewEnabled, TuiWorkspaceSubagent = JccFeatureFlags.TuiWorkspaceSubagentEnabled, WorkspaceFileLoader = WorkspaceFileLoader.Load, IsLightTerminalBackground = () => refs.LightTerminalBackground, ReloadTuiAsync = () => refs.ReloadTuiAsync?.Invoke() ?? Task.FromResult<string?>(null), KeybindingConfigPath = KeybindingLoader.DefaultPath, FooterHint = TuiDisplayFlags.StartupSummaryVerbose ? null : ConfigSurfaceCatalog.BuildStartupFooterHint() });
         foreach (var (line, kind) in startupLines) {
             shell.AddStartupLine(line, kind);
@@ -492,7 +493,8 @@ public static class Program {
                 ? title => Console.Title = title
                 : title => tuiOutput.Write(Osc.SetTitle(title)),
             disabled: Environment.GetEnvironmentVariable("CLAUDE_CODE_DISABLE_TERMINAL_TITLE") is not null
-                and not ("0" or "false"));
+                and not ("0" or "false"),
+            cwd: Environment.CurrentDirectory);
         var tabStatusEnabled = Environment.GetEnvironmentVariable(JccEnvVar.TuiTabStatus.ToValue()) != "0";
         return new TerminalStatusCoordinator(
             tuiOutput, titleTracker, tabStatusEnabled,
@@ -944,6 +946,36 @@ public static class Program {
         } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception
             or IOException or OperationCanceledException) {
             // git 不存在/无 remote/超时 — null 降级（短形态不展开）
+            return null;
+        }
+    }
+
+    /// <summary>解析当前 git 分支（TASK418 statusline {branch}）— cwd 下 `git branch --show-current`；
+    /// git 缺失/非仓库/超时/进程失败 = null（{branch} 渲染空串）；进程仅在装配期调用一次并缓存，
+    /// 不阻塞渲染帧；超时守卫复用 issue remote 先例的 5s 参数键。</summary>
+    private static async Task<string?> ResolveCurrentBranchAsync() {
+        try {
+            using var timeout = new CancellationTokenSource(FeatureFlagCatalog.GetTimeSpan("NativeTuiHostProgram.CancelAfter2Ms"));
+            using var process = new System.Diagnostics.Process();
+            process.StartInfo = new System.Diagnostics.ProcessStartInfo {
+                FileName = "git",
+                Arguments = "branch --show-current",
+                WorkingDirectory = Environment.CurrentDirectory,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            if (!process.Start()) {
+                return null;
+            }
+
+            var branch = await process.StandardOutput.ReadToEndAsync(timeout.Token).ConfigureAwait(false);
+            await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            return string.IsNullOrWhiteSpace(branch) ? null : branch.Trim();
+        } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception
+            or IOException or OperationCanceledException) {
+            // git 不存在/非仓库/超时 — null 降级（{branch} 空串）
             return null;
         }
     }

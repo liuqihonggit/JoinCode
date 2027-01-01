@@ -13,6 +13,16 @@ public enum BannerLogoStyle
     Off,
 }
 
+/// <summary>输入框边框样式档位（<see cref="TuiDisplayFlags.InputBorderStyle"/> 的取值，TASK418 P-06）。</summary>
+public enum InputBorderStyle
+{
+    /// <summary>plain（默认）：上下全宽 ─ 规则线，左右无竖线（现状字节形态）。</summary>
+    Plain,
+
+    /// <summary>round：完整圆角框 ╭─╮│╰╯，左右各 1 列，文本区缩进 1 列。</summary>
+    Round,
+}
+
 /// <summary>
 /// TUI 显示层开关门面 — 仅服务渲染/输入宿主（鼠标追踪、hover、点击展开）。
 /// <para>
@@ -72,6 +82,17 @@ public static class TuiDisplayFlags
 
     /// <summary>字标行渐变启用。<c>JCC_NO_LOGO_GRADIENT=1</c> 设置时禁用（全行单色 ClawdBody）。默认启用。</summary>
     public static bool LogoGradientEnabled => !IsFlagSet("JCC_NO_LOGO_GRADIENT");
+
+    /// <summary>输入框边框样式档（<c>JCC_TUI_INPUT_BORDER</c>，TASK418 P-06）：plain（默认，现状上下横线）/ round（完整圆角框，左右各 1 列）。
+    /// 未设置或无法识别取默认 plain；高度公式不变（视觉行数 + 2），round 档仅左右各占 1 列宽。</summary>
+    public static InputBorderStyle InputBorderStyle
+    {
+        get
+        {
+            var value = Environment.GetEnvironmentVariable("JCC_TUI_INPUT_BORDER")?.Trim().ToLowerInvariant();
+            return value == "round" ? InputBorderStyle.Round : InputBorderStyle.Plain;
+        }
+    }
 
     /// <summary>启动摘要详细档（<c>JCC_TUI_VERBOSE_STARTUP=1</c>）：在字标下方展开配置入口 / 扩展目录 / 状态缓存 / README 地图四行摘要。
     /// 默认档（TASK417）：首屏字标上方零说明行；配置/地图入口收进 footer 右下常驻短提示（「配置 /config · 配置地图 /config guide」）。</summary>

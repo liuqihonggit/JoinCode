@@ -56,6 +56,12 @@ internal sealed class ReplCallbacks {
     /// <summary>状态行模型名提供者。</summary>
     public Func<string?>? StatusLineModelProvider { get; set; }
 
+    /// <summary>状态行工作目录提供者（TASK418 {cwd}；null = {cwd} 渲染为空 — Core 不读 IO 惯例）。</summary>
+    public Func<string?>? StatusLineCwdProvider { get; set; }
+
+    /// <summary>状态行 git 分支提供者（TASK418 {branch}；null/开关关闭 = {branch} 渲染为空）。</summary>
+    public Func<string?>? StatusLineBranchProvider { get; set; }
+
     /// <summary>gitignore 判定。</summary>
     public Func<string, bool>? GitignorePredicate { get; set; }
 

@@ -10,10 +10,20 @@ public sealed class BannerWordmarkTests
     private sealed class NoMarginScope : IDisposable
     {
         private readonly string? _previous = Environment.GetEnvironmentVariable("JCC_NO_BANNER_MARGIN");
+        private readonly string? _previousIcons = Environment.GetEnvironmentVariable("JCC_TUI_PARAM_BANNERITEM_INFOICONS");
 
-        public NoMarginScope() => Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", "1");
+        public NoMarginScope()
+        {
+            Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", "1");
+            // TASK418：既有列位断言守旧布局 — 显式关闭信息列图标（默认开）。
+            Environment.SetEnvironmentVariable("JCC_TUI_PARAM_BANNERITEM_INFOICONS", "0");
+        }
 
-        public void Dispose() => Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", _previous);
+        public void Dispose()
+        {
+            Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", _previous);
+            Environment.SetEnvironmentVariable("JCC_TUI_PARAM_BANNERITEM_INFOICONS", _previousIcons);
+        }
     }
 
     private static BannerItem Banner() => new("1.2.3", "m", "b", @"C:\w");

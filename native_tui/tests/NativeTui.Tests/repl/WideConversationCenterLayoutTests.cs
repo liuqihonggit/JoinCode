@@ -209,9 +209,9 @@ public sealed class WideConversationCenterLayoutTests
         };
         view.Render(screen, Theme.Dark);
 
-        // 建议行（行 9-10）与排队行（输入框上方）首字符列 = 主列左缘 20。
-        Assert.Equal("/help", RowText.Of(screen, 9, 20, 5).TrimEnd());
-        Assert.Equal("/hello", RowText.Of(screen, 10, 20, 6).TrimEnd());
+        // 建议行（行 9-10）与排队行（输入框上方）自主列左缘 20 起；建议行带 TASK418 类型图标列（图标 + 空格，名称起 22）。
+        Assert.Equal("⌘ /help", RowText.Of(screen, 9, 20, 7).TrimEnd());
+        Assert.Equal("⌘ /hello", RowText.Of(screen, 10, 20, 8).TrimEnd());
         // 排队面板贴输入框上方：输入区 3 行（底边线 8 / 文本 7 / 顶边线 6），排队行 5。
         Assert.Equal($"{Figures.Pointer} 待发送一条", RowText.Of(screen, 5, 20, 14).TrimEnd());
         // 主列外两侧留白：行 9 列 19 / 140 为空白。

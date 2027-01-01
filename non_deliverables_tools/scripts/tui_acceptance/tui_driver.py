@@ -220,8 +220,10 @@ def launch_wt(a):
     # 把本批处理（cmd.exe）的 PID 写下来：WT 模式下窗口属于 WindowsTerminal.exe，但控制台输入缓冲区
     # 属于跑这份批处理的 cmd —— conin()/conout() 用 AttachConsole(这个 pid) 才能在 WT 下注入按键、读屏。
     pid_file = WORK / "console-pid.txt"
+    # 写跑这份批处理的 cmd.exe 的 PID（powershell 自己会立刻退出，不能记 $PID）：
+    # WT/ConPTY 下窗口属于 WindowsTerminal.exe，但控制台输入输出属于 cmd 的伪控制台。
     lines = ["@echo off", f'cd /d "{ns.cwd}"', *envs,
-             f'powershell -NoProfile -Command "$PID | Set-Content -Path \'{pid_file}\'"',
+             f'powershell -NoProfile -Command "$p=(Get-CimInstance Win32_Process -Filter (\'ProcessId=\'+$PID)).ParentProcessId; Set-Content -LiteralPath \'{pid_file}\' -Value $p"',
              f'"{exe}" {jcc_args}', f'echo %errorlevel% > "{WORK / "exit.txt"}"', "ping -n 600 127.0.0.1 >nul"]
     batch = WORK / "run.cmd"
     batch.write_bytes(("\r\n".join(lines) + "\r\n").encode("utf-8"))
@@ -574,13 +576,19 @@ def wheel(a):
 
 
 def _grab_args():
-    # 截窗口所在的桌面区域（窗口须先 place 到原点）：按标题抓会把盖在上面的其他窗口一起截进来；
-    # 而 ClientToScreen 给出的客户区原点在本机偏大 8px，会裁掉首行首列，带标题栏整窗截取更可靠。
+    # 按窗口当前所在的真实屏幕矩形抓取，不强制把窗口搬到左上角：
+    # 旧实现固定 offset=(0,0)，导致每次截图前 place() 都把用户窗口挪到原点，
+    # 真机验收肉眼可见「窗口跳一下到左上角」，且录到的不是用户实际摆放位置。
     h = need_hwnd()
     r = wintypes.RECT()
     user32.GetWindowRect(h, ctypes.byref(r))
-    return ["-offset_x", "0", "-offset_y", "0", "-video_size", f"{r.right - r.left + 4}x{r.bottom - r.top + 4}",
-            "-i", "desktop"]
+    sw, sh = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
+    left = max(0, min(r.left, sw - 1))
+    top = max(0, min(r.top, sh - 1))
+    right = max(left + 1, min(r.right + 4, sw))
+    bottom = max(top + 1, min(r.bottom + 4, sh))
+    return ["-offset_x", str(left), "-offset_y", str(top),
+            "-video_size", f"{right - left}x{bottom - top}", "-i", "desktop"]
 
 
 def px(a):
@@ -622,8 +630,12 @@ def record(a):
                     "-vf", "format=bgr0", "-c:v", "ffv1", "-level", "3", ns.out], check=True)
 
 
-def place(_a):
-    """把窗口挪到屏幕原点（截图走桌面区域，窗口出屏的部分会被裁掉）并打印几何信息。"""
+def place(a):
+    """还原并置前窗口；不再默认把窗口搬到屏幕原点。
+
+    截图/录屏已按窗口实际矩形抓取，保留用户窗口位置；只有显式传入 x y w h
+    时才移动/调整窗口（验收需要固定几何时使用）。
+    """
     h = need_hwnd()
     r = wintypes.RECT()
     user32.GetWindowRect(h, ctypes.byref(r))
@@ -634,10 +646,10 @@ def place(_a):
     # （验收里表现为"底色读出来是白色"这种假失败）。
     user32.SetForegroundWindow(h)
     user32.BringWindowToTop(h)
-    if len(sys.argv) > 2:
-        x, y, w, hh = map(int, sys.argv[2:6])
+    args = list(a) if isinstance(a, (list, tuple)) else []
+    if len(args) >= 4:
+        x, y, w, hh = map(int, args[:4])
         user32.SetWindowPos(h, 0, x, y, w, hh, 0x0004)
-    user32.SetWindowPos(h, 0, 0, 0, 0, 0, 0x0001 | 0x0004)
     user32.GetWindowRect(h, ctypes.byref(r))
     print(f"hwnd={h} rect=({r.left},{r.top})-({r.right},{r.bottom}) size={r.right - r.left}x{r.bottom - r.top} "
           f"screen={user32.GetSystemMetrics(0)}x{user32.GetSystemMetrics(1)} title={win_title(h)!r}")

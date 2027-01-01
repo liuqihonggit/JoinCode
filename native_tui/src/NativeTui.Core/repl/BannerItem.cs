@@ -9,6 +9,7 @@ namespace NativeTui.Core.Repl;
 /// + gap 2 + 信息列三行（bold "jcc" + dim "v{version}" / dim 模型·计费 / dim cwd）。
 /// 信息字段可写 — bridge 模式收到引擎 session_info 事件后原地更新（模型未设置为"当前模型未设置"）。
 /// 消息列表首项（TASK417 — 启动状态/诊断行改为其后的次项，字标上方不再压任何启动行）；高度恒 3（窄屏截断不折行，对齐基准 truncate 语义）。
+/// TASK418：信息列前置图标（P-04/C-28 InfoIcons）、可选圆角欢迎卡片框（P-04/C-28 CardBorder，高度 +2，窄屏/高度不足退化）。
 /// </summary>
 public sealed class BannerItem(string version, string model, string billing, string cwd) : IScrollItem
 {
@@ -38,6 +39,24 @@ public sealed class BannerItem(string version, string model, string billing, str
     /// <summary>信息列最小宽度：不足则不画 logo 右侧的信息列（整行留给字标，避免互相截断）。</summary>
     private const int MinInfoWidth = 28;
 
+    /// <summary>信息列图标列宽（图标 1 列 + 1 空格；TASK418 InfoIcons 开时计入让位阈值）。</summary>
+    private static readonly int IconColWidth = 2;
+
+    /// <summary>版本行图标（TASK418 P-04 信息列前置图标，风格对齐 Figures 既有符号集）。</summary>
+    private static readonly string VersionIcon = "✱";
+
+    /// <summary>模型行图标。</summary>
+    private static readonly string ModelIcon = "◆";
+
+    /// <summary>工作目录行图标。</summary>
+    private static readonly string CwdIcon = "▸";
+
+    /// <summary>信息列前置图标启用（TASK418 BannerItem.InfoIcons：1 = 图标列；0 = 纯文本旧位置）。</summary>
+    private static bool InfoIconsEnabled => TuiParams.GetInt("BannerItem.InfoIcons") == 1;
+
+    /// <summary>圆角欢迎卡片框启用（TASK418 BannerItem.CardBorder：1 = 外包圆角描边卡片，高度 +2；0 = 现有 3 行裸字标）。</summary>
+    private static bool CardBorderEnabled => TuiParams.GetInt("BannerItem.CardBorder") == 1;
+
     /// <summary>引擎版本（bridge 模式由 session_info 更新，初始为 TUI 程序集版本占位）。</summary>
     public string Version { get; set; } = version;
 
@@ -56,9 +75,12 @@ public sealed class BannerItem(string version, string model, string billing, str
     /// <summary>引擎工作目录（bridge 模式由 session_info 更新）。</summary>
     public string Cwd { get; set; } = cwd;
 
-    /// <summary>内容高度 = 上留白 + 3 行（与宽度无关）。TASK417 — banner 已是消息列表首项，上留白改为它与终端顶缘
-    /// 之间的呼吸行（对齐 Kimi Code 欢迎卡片的上留白）；不留白时字标贴屏顶，工作目录行仍与下方输入框隔开一行。</summary>
-    public int MeasureHeight(int width) => TopMargin + 3;
+    /// <summary>内容高度 = 上留白 + 内容行数；CardBorder 档外包圆角框再加 2 行（顶/底边框），窄宽（< 4 列）或卡片退化时回到 3 行。</summary>
+    public int MeasureHeight(int width)
+    {
+        var contentHeight = CardBorderEnabled && width >= 4 ? 5 : 3;
+        return TopMargin + contentHeight;
+    }
 
     /// <summary>banner 上留白行数（<c>JCC_NO_BANNER_MARGIN</c> 设置时为 0）。</summary>
     private static int TopMargin => TuiDisplayFlags.BannerMarginEnabled ? 1 : 0;
@@ -123,7 +145,7 @@ public sealed class BannerItem(string version, string model, string billing, str
         return single;
     }
 
-    /// <summary>渲染三行：字标段 + gap + 信息列。</summary>
+    /// <summary>渲染三行：字标段 + gap + 信息列；CardBorder 档先画圆角卡片框，内容内缩 1 列。</summary>
     public void Render(Screen screen, Rect frame, Theme theme)
     {
         if (frame.Height <= 0)
@@ -134,36 +156,48 @@ public sealed class BannerItem(string version, string model, string billing, str
         // 上留白行：高度不足以完整显示时优先保内容（留白让位）
         var top = frame.Height < TopMargin + 3 ? 0 : TopMargin;
         frame = frame with { Y = frame.Y + top, Height = frame.Height - top };
+
+        var card = CardBorderEnabled && frame.Width >= 4 && frame.Height >= 5;
+        var innerX = frame.X;
+        var innerRight = frame.Right;
+        if (card)
+        {
+            var borderStyle = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.PromptBorder });
+            BorderPainter.DrawFull(screen, frame, borderStyle);
+            innerX = frame.X + 1;
+            innerRight = frame.Right - 1;
+        }
+
         var style = TuiDisplayFlags.BannerStyle;
         var logoWidth = style == BannerLogoStyle.Wordmark ? WordmarkRows[0].Length : style == BannerLogoStyle.Classic ? ClassicWidth : 0;
-        // logo 左 + 信息列右；总宽放不下「logo + 间距 + 最小信息列」时 logo 让位 —
+        var iconCol = InfoIconsEnabled ? IconColWidth : 0;
+        // logo 左 + 信息列右；总宽放不下「 logo + 间距 + 最小信息列（含图标列）」时 logo 让位 —
         // 版本/模型/目录比图形更有用，且 banner 高度恒 3，信息列无法折到 logo 下方（窄屏不重叠、不截断）。
-        var showLogo = logoWidth > 0 && frame.Width >= logoWidth + Gap + MinInfoWidth;
-        var infoLeft = frame.X + (showLogo ? logoWidth + Gap : 0);
+        var showLogo = logoWidth > 0 && frame.Width >= logoWidth + Gap + MinInfoWidth + iconCol;
+        var infoLeft = innerX + (showLogo ? logoWidth + Gap : 0);
+        var contentTop = frame.Y + (card ? 1 : 0);
 
         if (showLogo)
         {
-            RenderLogo(screen, frame, theme, style == BannerLogoStyle.Classic);
+            RenderLogo(screen, innerX, contentTop, innerRight, theme, style == BannerLogoStyle.Classic);
         }
 
-        RenderInfo(screen, frame.Y, infoLeft, frame.Right);
+        RenderInfo(screen, contentTop, infoLeft, innerRight, iconCol);
     }
 
-    private void RenderLogo(Screen screen, Rect frame, Theme theme, bool classic)
+    private void RenderLogo(Screen screen, int x, int y, int right, Theme theme, bool classic)
     {
-        var row = frame.Y;
-        var right = frame.Right;
         if (classic)
         {
             var body = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.ClawdBody });
             var bodyOnBg = screen.Styles.GetOrAdd(new TextStyle { Foreground = theme.ClawdBody, Background = theme.ClawdBackground });
-            screen.WriteText(row, frame.X, " ▐", body, right);
-            screen.WriteText(row, frame.X + 2, "▛███▜", bodyOnBg, right);
-            screen.WriteText(row, frame.X + 7, "▌", body, right);
-            screen.WriteText(row + 1, frame.X, "▝▜", body, right);
-            screen.WriteText(row + 1, frame.X + 2, "█████", bodyOnBg, right);
-            screen.WriteText(row + 1, frame.X + 7, "▛▘", body, right);
-            screen.WriteText(row + 2, frame.X, "  ▘▘ ▝▝  ", body, right);
+            screen.WriteText(y, x, " ▐", body, right);
+            screen.WriteText(y, x + 2, "▛███▜", bodyOnBg, right);
+            screen.WriteText(y, x + 7, "▌", body, right);
+            screen.WriteText(y + 1, x, "▝▜", body, right);
+            screen.WriteText(y + 1, x + 2, "█████", bodyOnBg, right);
+            screen.WriteText(y + 1, x + 7, "▛▘", body, right);
+            screen.WriteText(y + 2, x, "  ▘▘ ▝▝  ", body, right);
             return;
         }
 
@@ -171,24 +205,31 @@ public sealed class BannerItem(string version, string model, string billing, str
         for (var i = 0; i < WordmarkRows.Length; i++)
         {
             var logoStyle = screen.Styles.GetOrAdd(new TextStyle { Foreground = colors[i], Bold = true });
-            screen.WriteText(row + i, frame.X, WordmarkRows[i], logoStyle, right);
+            screen.WriteText(y + i, x, WordmarkRows[i], logoStyle, right);
         }
     }
 
-    private void RenderInfo(Screen screen, int row, int left, int infoRight)
+    private void RenderInfo(Screen screen, int row, int left, int infoRight, int iconCol)
     {
         var bold = screen.Styles.GetOrAdd(new TextStyle { Bold = true });
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
+        if (iconCol > 0)
+        {
+            screen.WriteText(row, left, VersionIcon, dim, infoRight);
+            screen.WriteText(row + 1, left, ModelIcon, dim, infoRight);
+            screen.WriteText(row + 2, left, CwdIcon, dim, infoRight);
+        }
 
+        var textLeft = left + iconCol;
         // 信息列：bold 名 + 默认空格 + dim 版本 / dim 供应商/模型·计费 / dim cwd
-        var col = screen.WriteText(row, left, Title, bold, infoRight);
+        var col = screen.WriteText(row, textLeft, Title, bold, infoRight);
         col = screen.WriteText(row, col, " ", 0, infoRight);
         screen.WriteText(row, col, $"v{Version}", dim, infoRight);
         var vendorPrefix = Vendor.Length > 0 ? $"{Vendor}/" : string.Empty;
         // 未登录时不可显示「按量计费」——同一屏 footer 已提示未登录，两句相反信号会让用户误以为能用。
         // 完整原因在启动 SystemNotice、短提示在 footer，这里只做中性状态陈述，不重复长文案。
         var availability = LoggedIn ? Billing : "未登录";
-        screen.WriteText(row + 1, left, $"{vendorPrefix}{Model} · {availability}", dim, infoRight);
-        screen.WriteText(row + 2, left, Cwd, dim, infoRight);
+        screen.WriteText(row + 1, textLeft, $"{vendorPrefix}{Model} · {availability}", dim, infoRight);
+        screen.WriteText(row + 2, textLeft, Cwd, dim, infoRight);
     }
 }

@@ -11,11 +11,21 @@ namespace NativeTui.Tests.Snapshot;
 public sealed class ReferenceSceneTests : IDisposable
 {
     private readonly string? _previousMargin = Environment.GetEnvironmentVariable("JCC_NO_BANNER_MARGIN");
+    private readonly string? _previousIcons = Environment.GetEnvironmentVariable("JCC_TUI_PARAM_BANNERITEM_INFOICONS");
 
-    /// <summary>场景是固定 80×24 的整帧；关闭 banner 上留白，使整帧行数与内容布局不随留白开关变化（留白由 banner 测试守）。</summary>
-    public ReferenceSceneTests() => Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", "1");
+    /// <summary>场景是固定 80×24 的整帧；关闭 banner 上留白，使整帧行数与内容布局不随留白开关变化（留白由 banner 测试守）。
+    /// TASK418：既有 approved 快照守旧布局 — 显式关闭信息列图标（默认开）。</summary>
+    public ReferenceSceneTests()
+    {
+        Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", "1");
+        Environment.SetEnvironmentVariable("JCC_TUI_PARAM_BANNERITEM_INFOICONS", "0");
+    }
 
-    public void Dispose() => Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", _previousMargin);
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", _previousMargin);
+        Environment.SetEnvironmentVariable("JCC_TUI_PARAM_BANNERITEM_INFOICONS", _previousIcons);
+    }
 
     [Fact]
     public void ComposeAnsi_FirstThreeRowsAreBannerWordmark()

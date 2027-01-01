@@ -79,8 +79,8 @@ public sealed class ReplViewTests
         Assert.Equal("未登录 · 运行 /login", RowText.Of(screen, 9, 38, 20));
         // 通知 16 屏幕列（◐ 1 + 空格 1 + 中等 4 + " · " 3 + /effort 7）→ 起始 col 42
         Assert.Equal("◐ 中等 · /effort", RowText.Of(screen, 10, 42, 16));
-        // 输入区整体上移 1 行：底边线 7 / 文本 6 / 顶边线 5
-        Assert.Equal(new string('─', 60), RowText.Of(screen, 5, 0, 60));
+        // 输入区整体上移 1 行：底边线 7 / 文本 6 / 顶边线 5（TASK418 计划模式标签叠写顶边线右端）
+        Assert.Equal(new string('─', 56) + "plan", RowText.Of(screen, 5, 0, 60));
         Assert.Equal(new string('─', 60), RowText.Of(screen, 7, 0, 60));
         Assert.Equal('❯', (char)screen[6, 0].Value.Value);
     }
@@ -166,13 +166,13 @@ public sealed class ReplViewTests
 
         // 自底向上：footer 行 11 / 建议区行 9-10 / 输入底边线 8 / 文本 7 / 顶边线 6 / 间隔 5
         Assert.StartsWith("? 查看快捷键", RowText.Of(screen, 11, 2, 20).TrimEnd());
-        Assert.Equal("/help      显示帮助", RowText.Of(screen, 9, 0, 19).TrimEnd());
-        Assert.Equal("/hello     问候", RowText.Of(screen, 10, 0, 15).TrimEnd());
+        Assert.Equal("⌘ /help      显示帮助", RowText.Of(screen, 9, 0, 24).TrimEnd());
+        Assert.Equal("⌘ /hello     问候", RowText.Of(screen, 10, 0, 24).TrimEnd());
         Assert.Equal(new string('─', 40), RowText.Of(screen, 8, 0, 40));
         Assert.Equal("❯ /he", RowText.Of(screen, 7, 0, 5).TrimEnd());
         Assert.Equal(new string('─', 40), RowText.Of(screen, 6, 0, 40));
-        // 选中首项 Suggestion 色
-        var selected = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion });
+        // 选中首项 Suggestion 色（TASK418 焦点行背景条开启：前景 Suggestion + 背景 SelectionBg）
+        var selected = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Suggestion, Background = Theme.Dark.SelectionBg });
         Assert.Equal(selected, screen[9, 0].StyleId);
     }
 

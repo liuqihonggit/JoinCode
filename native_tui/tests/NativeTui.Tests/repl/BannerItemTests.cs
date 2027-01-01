@@ -16,17 +16,21 @@ public sealed class BannerItemTests
     {
         private readonly string? _previous = Environment.GetEnvironmentVariable("JCC_TUI_BANNER");
         private readonly string? _previousMargin = Environment.GetEnvironmentVariable("JCC_NO_BANNER_MARGIN");
+        private readonly string? _previousIcons = Environment.GetEnvironmentVariable("JCC_TUI_PARAM_BANNERITEM_INFOICONS");
 
         /// <param name="style">banner 样式；null = 默认档。</param>
         /// <param name="margin">是否保留上留白（内容契约测试关掉留白，直接断言三行内容）。</param>
         public BannerScope(string? style, bool margin = false) {
             Environment.SetEnvironmentVariable("JCC_TUI_BANNER", style);
             Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", margin ? null : "1");
+            // TASK418：既有位置/列位断言守旧布局 — 显式关闭信息列图标（默认开），图标列位另见 InputBanner418Tests。
+            Environment.SetEnvironmentVariable("JCC_TUI_PARAM_BANNERITEM_INFOICONS", "0");
         }
 
         public void Dispose() {
             Environment.SetEnvironmentVariable("JCC_TUI_BANNER", _previous);
             Environment.SetEnvironmentVariable("JCC_NO_BANNER_MARGIN", _previousMargin);
+            Environment.SetEnvironmentVariable("JCC_TUI_PARAM_BANNERITEM_INFOICONS", _previousIcons);
         }
     }
 

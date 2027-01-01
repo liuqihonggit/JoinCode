@@ -74,6 +74,9 @@ public sealed class ReplNotifications
     /// <summary>当前显示条目身份键（null = 无显示）。</summary>
     public string? CurrentKey => _current?.Key;
 
+    /// <summary>当前显示条目优先级（null = 无显示 — FooterBar 分级着色/前缀符号通道，TASK418）。</summary>
+    public NotificationPriority? CurrentPriority => _current?.Priority;
+
     /// <summary>待出队条数。</summary>
     public int QueuedCount => _queue.Count;
 

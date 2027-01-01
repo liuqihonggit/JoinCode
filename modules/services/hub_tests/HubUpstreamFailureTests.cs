@@ -6,14 +6,12 @@ namespace Hub.Tests;
 /// </summary>
 [Collection("HubServer")]
 public class HubUpstreamFailureTests : IAsyncDisposable {
-    private const string KeyEnvName = "JCC_TEST_FAILURE_KEY";
-
     private AgentHubServer? _server;
-    private readonly int _port = HubTestPorts.GetHubPort();
+    private readonly PortNumber _port = PortNumber.From(HubTestPorts.GetHubPort());
     private int _disposed;
 
     private async Task<AgentHubServer> StartAsync(SettingsJson settings) {
-        _server = new AgentHubServer(settings, ProviderDefinitionRegistry.CreateEmpty(), PortNumber.From(_port));
+        _server = new AgentHubServer(settings, ProviderDefinitionRegistry.CreateEmpty(), _port);
         _server.Start();
         var sw = new SpinWait();
         while (!_server.IsRunning) sw.SpinOnce();
@@ -22,16 +20,17 @@ public class HubUpstreamFailureTests : IAsyncDisposable {
 
     [Fact]
     public async Task ChatCompletions_Upstream550EmptyBody_WrapsProviderStatusReasonAndNextStep() {
-        Environment.SetEnvironmentVariable(KeyEnvName, "key-rejected-or-reset");
+        const string keyEnvName = "JCC_TEST_FAILURE_KEY";
+        Environment.SetEnvironmentVariable(keyEnvName, "key-rejected-or-reset");
         try {
-            await using var upstream = new FakeStatusUpstream(_port, "model-b", 550, "Response Reset by EdgeOne", "");
+            await using var upstream = new FakeStatusUpstream(_port, ModelsCatalog("model-b"), (HttpStatusCode)550, "Response Reset by EdgeOne", "");
             await StartAsync(new SettingsJson {
                 Vendor = new Dictionary<string, ProfileSettings> {
                     ["provider-b"] = new ProfileSettings {
                         Provider = "provider-b",
                         Protocol = ProtocolKindEnumConstants.OpenAiCompatible,
-                        Endpoint = upstream.BaseUrl,
-                        ApiKeyEnvVar = KeyEnvName,
+                        Endpoint = upstream.BaseUrl.ToString(),
+                        ApiKeyEnvVar = keyEnvName,
                         Model = "model-b",
                         Models = [new ModelItemConfig { Id = "model-b" }]
                     }
@@ -41,7 +40,7 @@ public class HubUpstreamFailureTests : IAsyncDisposable {
 
             using var client = new HttpClient();
             using var response = await client.PostAsync(
-                $"http://localhost:{_port}/v1/chat/completions",
+                $"http://localhost:{_port.Value}/v1/chat/completions",
                 new StringContent("""{"model":"model-b","messages":[{"role":"user","content":"hi"}]}""", Encoding.UTF8, "application/json"));
 
             response.StatusCode.Should().Be((HttpStatusCode)550, "上游状态码必须原样透传，语义不能被改成别的");
@@ -52,23 +51,24 @@ public class HubUpstreamFailureTests : IAsyncDisposable {
             error.Should().Contain("网络", "空体时下一步要指向网络/服务状态排查");
             error.Should().Contain("/model", "要给出可执行的换供应商出路");
         } finally {
-            Environment.SetEnvironmentVariable(KeyEnvName, null);
+            Environment.SetEnvironmentVariable(keyEnvName, null);
         }
     }
 
     [Fact]
     public async Task ChatCompletions_401SecondRequest_StillCarriesProviderAndUpstreamMessage() {
-        Environment.SetEnvironmentVariable(KeyEnvName, "sk-rejected-for-test");
+        const string keyEnvName = "JCC_TEST_FAILURE_KEY";
+        Environment.SetEnvironmentVariable(keyEnvName, "sk-rejected-for-test");
         const string rejectedBody = """{"error":{"message":"Authentication Fails, Your api key: ****test is invalid","type":"authentication_error"}}""";
         try {
-            await using var upstream = new FakeStatusUpstream(_port, "model-b", 401, "Unauthorized", rejectedBody);
+            await using var upstream = new FakeStatusUpstream(_port, ModelsCatalog("model-b"), HttpStatusCode.Unauthorized, "Unauthorized", rejectedBody);
             await StartAsync(new SettingsJson {
                 Vendor = new Dictionary<string, ProfileSettings> {
                     ["provider-b"] = new ProfileSettings {
                         Provider = "provider-b",
                         Protocol = ProtocolKindEnumConstants.OpenAiCompatible,
-                        Endpoint = upstream.BaseUrl,
-                        ApiKeyEnvVar = KeyEnvName,
+                        Endpoint = upstream.BaseUrl.ToString(),
+                        ApiKeyEnvVar = keyEnvName,
                         Model = "model-b",
                         Models = [new ModelItemConfig { Id = "model-b" }]
                     }
@@ -78,12 +78,12 @@ public class HubUpstreamFailureTests : IAsyncDisposable {
 
             using var client = new HttpClient();
             using var first = await client.PostAsync(
-                $"http://localhost:{_port}/v1/chat/completions",
+                $"http://localhost:{_port.Value}/v1/chat/completions",
                 new StringContent("""{"model":"model-b","messages":[{"role":"user","content":"hi"}]}""", Encoding.UTF8, "application/json"));
             var firstError = await ReadErrorAsync(first);
 
             using var second = await client.PostAsync(
-                $"http://localhost:{_port}/v1/chat/completions",
+                $"http://localhost:{_port.Value}/v1/chat/completions",
                 new StringContent("""{"model":"model-b","messages":[{"role":"user","content":"hi"}]}""", Encoding.UTF8, "application/json"));
             var secondError = await ReadErrorAsync(second);
 
@@ -92,9 +92,12 @@ public class HubUpstreamFailureTests : IAsyncDisposable {
             secondError.Should().Contain("被上游拒绝", "第二次请求要区分「没配置」与「被拒」");
             secondError.Should().Contain("Authentication Fails", "第二次请求要保留上游原句");
         } finally {
-            Environment.SetEnvironmentVariable(KeyEnvName, null);
+            Environment.SetEnvironmentVariable(keyEnvName, null);
         }
     }
+
+    private static string ModelsCatalog(string id) =>
+        """{"data":[{"id":"MODEL_ID","object":"model"}]}""".Replace("MODEL_ID", id, StringComparison.Ordinal);
 
     private static async Task<string> ReadErrorAsync(HttpResponseMessage response) {
         var body = await response.Content.ReadAsStringAsync();
@@ -116,30 +119,30 @@ public class HubUpstreamFailureTests : IAsyncDisposable {
         private readonly TcpListener _listener;
         private readonly CancellationTokenSource _cts = new();
         private readonly Task _loop;
-        private readonly string _modelsBody;
+        private readonly string _catalogText;
         private readonly ConcurrentBag<Task> _responders = [];
-        private readonly int _statusCode;
+        private readonly HttpStatusCode _status;
         private readonly string _reason;
-        private readonly string _errorBody;
+        private readonly string _failureText;
         private int _disposed;
 
-        public string BaseUrl { get; }
+        public HttpUrl BaseUrl { get; }
 
-        public FakeStatusUpstream(int excludedPort, string modelId, int statusCode, string reason, string errorBody) {
-            _statusCode = statusCode;
+        public FakeStatusUpstream(PortNumber excludedPort, string catalogText, HttpStatusCode status, string reason, string failureText) {
+            _status = status;
             _reason = reason;
-            _errorBody = errorBody;
-            _modelsBody = """{"data":[{"id":"MODEL_ID","object":"model"}]}""".Replace("MODEL_ID", modelId, StringComparison.Ordinal);
+            _failureText = failureText;
+            _catalogText = catalogText;
 
             TcpListener? listener = null;
-            string? baseUrl = null;
+            HttpUrl? baseUrl = null;
             for (var attempt = 0; attempt < 50; attempt++) {
                 var candidateListener = new TcpListener(IPAddress.Loopback, 0);
                 candidateListener.Start();
                 var candidate = ((IPEndPoint)candidateListener.LocalEndpoint).Port;
-                if (candidate != excludedPort && candidate != excludedPort + 1 && candidate + 1 != excludedPort) {
+                if (candidate != excludedPort.Value && candidate != excludedPort.Value + 1 && candidate + 1 != excludedPort.Value) {
                     listener = candidateListener;
-                    baseUrl = $"http://localhost:{candidate}/v1";
+                    baseUrl = HttpUrl.Parse($"http://localhost:{candidate}/v1");
                     break;
                 }
 
@@ -179,8 +182,8 @@ public class HubUpstreamFailureTests : IAsyncDisposable {
                         if (line.StartsWith("POST ", StringComparison.Ordinal)) isPost = true;
                     }
 
-                    var body = isPost ? _errorBody : _modelsBody;
-                    var status = isPost ? $"{_statusCode} {_reason}" : "200 OK";
+                    var body = isPost ? _failureText : _catalogText;
+                    var status = isPost ? $"{(int)_status} {_reason}" : "200 OK";
                     var payload = Encoding.UTF8.GetBytes(body);
                     var header = Encoding.ASCII.GetBytes(
                         $"HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {payload.Length}\r\nConnection: close\r\n\r\n");

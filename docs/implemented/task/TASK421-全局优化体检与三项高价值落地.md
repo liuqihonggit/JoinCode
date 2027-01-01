@@ -45,6 +45,12 @@
 - `native_tui/tests/NativeTui.Tests/repl/TuiTranscriptSelectAndWorkspaceTests.cs`：16 处 null-forgiving（门禁计入 13 处）改为「局部非空变量 + `Assert.NotNull` 守卫」，断言强度不降；未改基线文件、未用 `#pragma`/`.editorconfig` 绕过、未碰生产代码。
 - 变基说明：上游 #1242 已对同一文件做了等价修改（仅局部变量命名不同），变基冲突处采用上游版本，本分支同名提交变空被丢弃；最终状态门禁仍为绿色。
 
+### 2.4 CI 门禁收口：TASK396 原始类型基线（fix）
+
+- CI `architecture / gate` 报 `Verify-PrimitiveCatalog.py` 失败（原始类型声明 9 项对不上基线）：本分支新增的 SHA/端口/URL/状态/文案形参与假上游类触发 TASK396「存量只减不增」。
+- 处置：`GitWorktreeOverlapDetector` 的 8 处 SHA 字符串声明迁 `CommitSha` 值对象（无效 SHA 归一为 `CommitSha.Empty` → 退回旧 diff 路径，语义不变）；`BuildUpstreamFailureMessage` 改收 `ProviderEntry` 与已抽取好的详情文本（不新增裸 `providerName`/`upstreamBody` 形参）；`HubUpstreamFailureTests` 的假上游改用 `PortNumber`/`HttpUrl`/`HttpStatusCode` 值对象或枚举，字面量改局部常量。
+- 基线按净减回写：路径 3408→3407、分支/提交 137→136（总 12793→12791 处）；`Verify-PrimitiveCatalog.py` 退出 0，`Hub.Tests` 72/72、`Infra.Utils.Tests` 607/607 复跑通过。
+
 ## 3. 四列验收表
 
 | 基建实现 | 消费点 | 已实现 | 已验收（真机 / 探针 / 门禁） |

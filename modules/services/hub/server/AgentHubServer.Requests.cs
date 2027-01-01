@@ -167,7 +167,7 @@ public sealed partial class AgentHubServer {
             var failureBody = await upstreamResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             context.Response.StatusCode = (int)upstreamResponse.StatusCode;
             await WriteJsonResponseAsync(context.Response, new HubErrorResponse {
-                Error = BuildUpstreamFailureMessage(providerName, upstreamResponse.StatusCode, upstreamResponse.ReasonPhrase, failureBody),
+                Error = BuildUpstreamFailureMessage(entry, upstreamResponse.StatusCode, upstreamResponse.ReasonPhrase, ExtractUpstreamMessage(failureBody)),
             }).ConfigureAwait(false);
             return;
         }
@@ -405,9 +405,8 @@ public sealed partial class AgentHubServer {
 
     /// <summary>上游非鉴权类失败（5xx/429/网关重置等）的错误文案 —— 保留状态码/原因短语/上游原句，补供应商名与下一步，
     /// 避免空体到达客户端时只剩裸状态码与「(空响应体)」。</summary>
-    private static string BuildUpstreamFailureMessage(string providerName, HttpStatusCode statusCode, string? reasonPhrase, string upstreamBody) {
+    private static string BuildUpstreamFailureMessage(ProviderEntry entry, HttpStatusCode statusCode, string? reasonPhrase, string detail) {
         var reason = string.IsNullOrWhiteSpace(reasonPhrase) ? string.Empty : $"（{reasonPhrase}）";
-        var detail = ExtractUpstreamMessage(upstreamBody);
         var detailClause = string.IsNullOrWhiteSpace(detail)
             ? string.Empty
             : $"：{detail}";
@@ -419,7 +418,7 @@ public sealed partial class AgentHubServer {
         var nextStep = statusCode == HttpStatusCode.TooManyRequests
             ? "上游限流，请稍后重试；"
             : "检查网络连接与 API 服务状态后重试（也可运行 /doctor 看完整诊断）；";
-        return $"供应商 '{providerName}' 上游返回 HTTP {status}{reason}{detailClause} —— {nextStep}若问题持续，运行 /model 换供应商";
+        return $"供应商 '{entry.Name}' 上游返回 HTTP {status}{reason}{detailClause} —— {nextStep}若问题持续，运行 /model 换供应商";
     }
 
     /// <summary>从上游错误体取一句可读的话（JSON error.message 优先；非 JSON 截断原文）。</summary>

@@ -407,7 +407,7 @@ public static class Program {
         var issueOwnerRepo = await ResolveIssueOwnerRepoAsync().ConfigureAwait(false);
         var highlighter = Environment.GetEnvironmentVariable("JCC_NO_SYNTAX_HIGHLIGHT") is null ? new TextMateCodeHighlighter(dark: true) : null;
         var shell = new ReplShell(engine: lazyEngine, banner: banner, output: tuiOutput, new ReplShellOptions { Commands = null, Keybindings = keybindingLoad.Profile, InputPump = inputPump, TerminalStatus = terminalStatus, AlternateScreen = new AlternateScreenController(tuiOutput.Write), Clipboard = text => refs.Clipboard?.Invoke(text), CopySelection = text => refs.CopySelection?.Invoke(text), OpenUrl = OpenUrlInBrowser, OpenFile = path => _ = ExternalEditorLauncher.EditAsync(path), OnStopTask = (kind, taskId) => refs.OnStopTask?.Invoke(kind, taskId), OnAuthSettled = refs.OnAuthSettled, SaveThemeAsync = name => refs.SaveThemeAsync?.Invoke(name) ?? Task.CompletedTask, StatusLineModelProvider = () => refs.StatusLineModelProvider?.Invoke(), GitignorePredicate = path => refs.GitignorePredicate?.Invoke(path) ?? false, LaunchExternalEditor = text => ExternalEditorLauncher.EditAsync(text), SaveExportAsync = text => SaveConversationExportAsync(text), SearchSource = new RipgrepSearcher(), LoadImageFromFile = LoadImageFromFile, ReadClipboardImage = ReadClipboardImage, WheelBaseLines = WheelSpeedTracker.ParseScrollSpeedBase(
-                Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")), IssueOwnerRepo = issueOwnerRepo, ShellTimeoutSeconds = 120, WorkspaceRoot = Environment.CurrentDirectory, KittyKeyboard = kittyKeyboard, CodeHighlighter = highlighter, StreamingProjector = new StreamingMarkdownProjector() });
+                Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")), IssueOwnerRepo = issueOwnerRepo, ShellTimeoutSeconds = 120, WorkspaceRoot = Environment.CurrentDirectory, KittyKeyboard = kittyKeyboard, CodeHighlighter = highlighter, StreamingProjector = new StreamingMarkdownProjector(), SlashArgumentCompletion = JccFeatureFlags.SlashArgCompletionEnabled, SlashArgumentEnterTyped = JccFeatureFlags.SlashArgEnterTypedEnabled, ComposerUndoRedo = JccFeatureFlags.ComposerUndoRedoEnabled, ComposerUndoAttachments = JccFeatureFlags.ComposerUndoAttachmentsEnabled, VimExtraBindings = JccFeatureFlags.VimExtraBindingsEnabled, VimRedoKey = JccFeatureFlags.VimRedoKeyEnabled, TuiFocusMode = JccFeatureFlags.TuiFocusEnabled, TuiFocusHidePanels = JccFeatureFlags.TuiFocusHidePanelsEnabled });
         foreach (var (line, kind) in startupLines) {
             shell.AddStartupLine(line, kind);
         }
@@ -471,6 +471,7 @@ public static class Program {
             AppendStartupLine(startupLines, HyperlinkEmitter.FormatDiagnostic(), StartupLineKind.Diagnostic);
             AppendStartupLine(startupLines, $"[diag] 字形: Unicode={!Figures.AsciiFallback} 提示符={Figures.Pointer}", StartupLineKind.Diagnostic);
             AppendStartupLine(startupLines, $"[diag] 开关: MouseTracking={TuiDisplayFlags.MouseTrackingEnabled} Hover={TuiDisplayFlags.HoverHighlightEnabled} ClickExpand={TuiDisplayFlags.ClickExpandEnabled} (JCC_NO_MOUSE_TRACKING={Environment.GetEnvironmentVariable(JccEnvVar.NoMouseTracking.ToValue()) ?? "(未设置)"})", StartupLineKind.Diagnostic);
+            AppendStartupLine(startupLines, $"[diag] 开关: SlashArgCompletion={JccFeatureFlags.SlashArgCompletionEnabled} SlashArgEnterTyped={JccFeatureFlags.SlashArgEnterTypedEnabled} ComposerUndoRedo={JccFeatureFlags.ComposerUndoRedoEnabled} ComposerUndoAttachments={JccFeatureFlags.ComposerUndoAttachmentsEnabled} VimExtraBindings={JccFeatureFlags.VimExtraBindingsEnabled} VimRedoKey={JccFeatureFlags.VimRedoKeyEnabled} TuiFocusMode={JccFeatureFlags.TuiFocusEnabled} TuiFocusHidePanels={JccFeatureFlags.TuiFocusHidePanelsEnabled}", StartupLineKind.Diagnostic);
         }
         return startupLines;
     }
@@ -528,23 +529,30 @@ public static class Program {
     private static async Task LoadAndAttachEngineAsync(ReplShell shell, LazyEngine lazyEngine, InteractiveHostRefs refs) {
         refs.LoadedSession = await EngineSession.CreateAsync().ConfigureAwait(false);
         var session = refs.LoadedSession;
+        var argumentCompletion = JccFeatureFlags.SlashArgCompletionEnabled
+            ? await ArgumentCompletionAssembly.LoadAsync(session.Services).ConfigureAwait(false)
+            : null;
         var commands = ApplyPickerHints(
             SlashCommandSource.Load(session.Services),
-            ModelPickerAssembly.LoadModelArgumentValues(session.Services));
+            ModelPickerAssembly.LoadModelArgumentValues(session.Services),
+            argumentCompletion);
         // TASK214 — /model 参数值域随供应商/模型切换刷新（否则补全停留在启动时清单）
-        var pickerEngine = BuildPickerEngine(session, shell);
+        var pickerEngine = BuildPickerEngine(session, shell, argumentCompletion);
         var preferences = await LoadHostPreferencesAsync(session).ConfigureAwait(false);
         await BindLoadedSessionUiAsync(shell, session, lazyEngine, refs, commands, pickerEngine, preferences).ConfigureAwait(false);
         ApplyLoadedSessionStartupHints(session, shell);
     }
 
-    private static void RefreshModelArguments(ReplShell shell, EngineSession session) {
+    private static void RefreshModelArguments(ReplShell shell, EngineSession session, ArgumentCompletionValues? argumentCompletion) {
         shell.AttachEngineServices(
-            ApplyPickerHints(SlashCommandSource.Load(session.Services), ModelPickerAssembly.LoadModelArgumentValues(session.Services)),
+            ApplyPickerHints(
+                SlashCommandSource.Load(session.Services),
+                ModelPickerAssembly.LoadModelArgumentValues(session.Services),
+                argumentCompletion),
             themeName: null, commandUsage: null, statusLineTemplate: null);
     }
 
-    private static CommandPickerEngine BuildPickerEngine(EngineSession session, ReplShell shell) {
+    private static CommandPickerEngine BuildPickerEngine(EngineSession session, ReplShell shell, ArgumentCompletionValues? argumentCompletion) {
         // M7-6 模型选择器 + TASK058 供应商选择器
         return new CommandPickerEngine(
             new CommandPickerEngine(
@@ -555,7 +563,7 @@ public static class Program {
                 id => {
                     ModelPickerAssembly.ApplyModel(session.Services, id);
                     session.RefreshSessionInfo();
-                    RefreshModelArguments(shell, session);
+                    RefreshModelArguments(shell, session, argumentCompletion);
                 },
                 () => ModelPickerAssembly.LoadEffortConfig(session.Services),
                 level => ModelPickerAssembly.ApplyEffort(session.Services, level),
@@ -566,7 +574,7 @@ public static class Program {
             vendor => {
                 VendorPickerAssembly.ApplyVendor(session.Services, vendor);
                 session.RefreshSessionInfo();
-                RefreshModelArguments(shell, session);
+                RefreshModelArguments(shell, session, argumentCompletion);
             });
     }
 
@@ -1055,14 +1063,11 @@ public static class Program {
     /// 其 hint 保持引擎真值不受影响）。record with 纯投影 — 源清单不可变。internal — 装配策略测试面。
     /// TASK214 — modelArguments 非空时同时注入参数值域（引擎目录实时模型 ID + default/info）：
     /// 有真实值清单时参数模式列出可选模型 ID（ArgumentValues 优先于 ArgumentHint），
-    /// 缺省保持原 hint 提示（目录缺失不伪装成「无可选值」）。</summary>
+    /// 缺省保持原 hint 提示（目录缺失不伪装成「无可选值」）。
+    /// TASK407 — completion 非空时补充动态/二级参数值域（模型动词与 set 后模型名、advisor 模型名、
+    /// mcp 服务器名/events 子动作、plugin 插件名、config 配置键、effort xhigh 别名）。</summary>
     internal static IReadOnlyList<CommandSuggestion> ApplyPickerHints(
-        IReadOnlyList<CommandSuggestion> commands, string[]? modelArguments = null) =>
-        commands.Select(c => c.Name is "model"
-            ? c with
-            {
-                ArgumentHint = "（无参打开选择器）",
-                Arguments = modelArguments is { Length: > 0 } ? modelArguments : c.Arguments,
-            }
-            : c).ToList();
+        IReadOnlyList<CommandSuggestion> commands, string[]? modelArguments = null,
+        ArgumentCompletionValues? completion = null) =>
+        ArgumentCompletionAssembly.ApplyCommands(commands, modelArguments, completion);
 }

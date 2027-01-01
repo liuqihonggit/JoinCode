@@ -200,6 +200,15 @@ public sealed partial class ReplShell
     /// <summary>transcript 模式态（internal — 测试断言面）。</summary>
     internal bool IsTranscriptMode => _transcript.IsActive;
 
+    /// <summary>专注模式态（TASK407 internal — 测试断言面）。</summary>
+    internal bool FocusActive => _hostState.FocusMode;
+
+    /// <summary>专注模式是否实际隐藏辅助面板（TASK407 internal — 测试断言面）。</summary>
+    internal bool FocusLayoutHidden => _collab.View.FocusMode;
+
+    /// <summary>当前输入草稿文本（TASK407 internal — 测试断言面）。</summary>
+    internal string DraftText => _inputState.Input.Text;
+
     /// <summary>transcript 控制器（internal — 测试断言面：快照/滚动/搜索状态机）。</summary>
     internal TranscriptController Transcript => _transcript;
 
@@ -569,7 +578,16 @@ public sealed partial class ReplShell
         _renderState.Inline = options.Inline;
         _seedMessages = options.SeedMessages ?? [];
         _collab.CommandUsage = options.CommandUsage ?? new CommandUsageMemory();
-        _inputState.Suggester = options.Commands is { Count: > 0 } ? new SlashSuggester(options.Commands, new CommandGrouping(_collab.CommandUsage)) : null;
+        _hostState.SlashArgumentCompletion = options.SlashArgumentCompletion;
+        _hostState.SlashArgumentEnterTyped = options.SlashArgumentEnterTyped;
+        _hostState.ComposerUndoRedo = options.ComposerUndoRedo;
+        _hostState.VimExtraBindings = options.VimExtraBindings;
+        _hostState.VimRedoKey = options.VimExtraBindings && options.VimRedoKey;
+        _hostState.TuiFocusMode = options.TuiFocusMode;
+        _hostState.TuiFocusHidePanels = options.TuiFocusMode && options.TuiFocusHidePanels;
+        _inputState.Suggester = options.Commands is { Count: > 0 }
+            ? new SlashSuggester(options.Commands, new CommandGrouping(_collab.CommandUsage), options.SlashArgumentCompletion, options.SlashArgumentEnterTyped)
+            : null;
         _sizeSource = options.SizeSource ?? new ConsoleTerminalSizeSource();
         _hostState.TerminalStatus = options.TerminalStatus;
         _renderState.KittyKeyboard = options.KittyKeyboard;
@@ -610,7 +628,14 @@ public sealed partial class ReplShell
         _inputState.AtFileSuggester = options.WorkspaceRoot is null ? null : new AtFileSuggester(options.WorkspaceRoot, isIgnored: _callbacks.GitignorePredicate);
         var (shellFileName, commandFlag) = DefaultShellResolver.Resolve(options.DefaultShell, OperatingSystem.IsWindows());
         _bash = new BashDirectExecutor(shellFileName, commandFlag);
-        _inputState.VimEngine = options.VimMode ? new VimEngine() : null;
+        _inputState.Input.ConfigureUndoRedo(
+            enabled: options.ComposerUndoRedo || options.VimExtraBindings,
+            restoreAttachments: options.ComposerUndoRedo && options.ComposerUndoAttachments,
+            captureAttachments: () => _inputState.Attachments.CaptureState(),
+            restoreAttachmentsAction: state => _inputState.Attachments.RestoreState(state));
+        _inputState.VimEngine = options.VimMode
+            ? new VimEngine { ExtraBindings = options.VimExtraBindings, RedoEnabled = options.VimExtraBindings && options.VimRedoKey }
+            : null;
         _wheelSpeed = new WheelSpeedTracker(() => WheelClock(), options.WheelBaseLines ?? 1);
     }
 
@@ -1683,6 +1708,7 @@ public sealed partial class ReplShell
                 continue;
             }
 
+            _inputState.Input.MarkUndoCheckpoint();
             var (_, placeholder) = _inputState.Attachments.Add(attachment);
             _inputState.Input.Insert(placeholder);
         }

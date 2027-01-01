@@ -45,6 +45,7 @@ internal sealed class RenderController(ReplShell host) {
         host.SyncTranscriptView();
         host.SyncStatusLine();
         host._collab.View.HelpOpen = host._hostState.HelpOpen;
+        host._collab.View.FocusMode = host._hostState.FocusMode && host._hostState.TuiFocusHidePanels;
         ReassertTerminalModesIfIdle();
         EnsureScreens();
     }

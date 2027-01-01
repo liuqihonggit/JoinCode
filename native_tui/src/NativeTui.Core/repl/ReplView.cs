@@ -138,6 +138,10 @@ public sealed class ReplView
     /// HelpPanel 键位清单，对齐基准 PromptInputHelpMenu 位置语义）。</summary>
     public bool HelpOpen { get; set; }
 
+    /// <summary>专注模式（TASK407 — Ctrl+X o 切换：隐藏后台任务/排队/建议/消息操作条/帮助等辅助面板，
+    /// 仅保留对话与输入区；输入草稿与光标不受影响）。</summary>
+    public bool FocusMode { get; set; }
+
     /// <summary>全局 verbose 开关（transcript 模式 — 渲染前经 IVerboseAware 投影给展开态 item）。</summary>
     public bool VerboseMode { get; private set; }
 
@@ -146,20 +150,20 @@ public sealed class ReplView
         ? 0
         : Math.Max(0, Messages.Count - _unreadBoundaryIndex - (_unreadDivider is null ? 0 : 1));
 
-    /// <summary>建议区高度（0 = 未激活）。</summary>
-    private int SuggestionHeight => _suggestionBox.MeasureHeight(Suggestions?.Count ?? 0);
+    /// <summary>建议区高度（0 = 未激活或专注模式隐藏）。</summary>
+    private int SuggestionHeight => FocusMode ? 0 : _suggestionBox.MeasureHeight(Suggestions?.Count ?? 0);
 
-    /// <summary>排队面板高度（0 = 无排队）。</summary>
-    private int QueueHeight => QueuedInputs.Count;
+    /// <summary>排队面板高度（0 = 无排队或专注模式隐藏）。</summary>
+    private int QueueHeight => FocusMode ? 0 : QueuedInputs.Count;
 
-    /// <summary>后台任务面板高度（0 = 无任务 — 空面板零渲染）。</summary>
-    private int BackgroundTaskHeight => BackgroundTasks.MeasureHeight();
+    /// <summary>后台任务面板高度（0 = 无任务或专注模式隐藏 — 空面板零渲染）。</summary>
+    private int BackgroundTaskHeight => FocusMode ? 0 : BackgroundTasks.MeasureHeight();
 
-    /// <summary>操作条高度（0 = 光标态未激活）。</summary>
-    private int ActionsHeight => MessageActions is null ? 0 : MessageActionsFooter.Height;
+    /// <summary>操作条高度（0 = 光标态未激活或专注模式隐藏）。</summary>
+    private int ActionsHeight => FocusMode || MessageActions is null ? 0 : MessageActionsFooter.Height;
 
-    /// <summary>帮助面板高度（0 = 未开启）。</summary>
-    private int HelpHeight => HelpOpen ? HelpPanel.Height : 0;
+    /// <summary>帮助面板高度（0 = 未开启或专注模式隐藏）。</summary>
+    private int HelpHeight => HelpOpen && !FocusMode ? HelpPanel.Height : 0;
 
     /// <summary>输入区高度（DSG044 L3 软折行：视觉行数 + 2 分隔线 — HeightForText 唯一公式，
     /// cols 折行宽 = cols - PromptWidth；单行零折行 = 3 与既有布局逐字节一致）。</summary>
@@ -363,7 +367,7 @@ public sealed class ReplView
             BackgroundTasks.RegisterHitTargets(HitTests, panelFrame);
         }
 
-        if (HelpOpen)
+        if (HelpOpen && !FocusMode)
         {
             _helpPanel.Render(screen, new Rect(0, inputFrame.Y - queueHeight - backgroundHeight - HelpHeight, screen.Cols, HelpHeight), theme);
         }

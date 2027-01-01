@@ -81,6 +81,12 @@ public enum KeybindingAction
     /// <summary>chat:undo — 撤销输入编辑（Chat ctrl+_ 与 ctrl+shift+- 双键位，同码 \x1f）。</summary>
     ChatUndo,
 
+    /// <summary>chat:redo — 重做输入编辑（Chat ctrl+shift+z；TASK407 撤销重做开关族门控）。</summary>
+    ChatRedo,
+
+    /// <summary>chat:focusMode — 专注模式切换（Chat ctrl+x o 序列；TASK407 隐藏辅助面板）。</summary>
+    ChatFocusMode,
+
     /// <summary>chat:externalEditor — 外部编辑器编辑输入（Chat ctrl+g 与 ctrl+x ctrl+e 序列双键位）。</summary>
     ChatExternalEditor,
 

@@ -121,4 +121,28 @@ public sealed record ReplShellOptions {
 
     /// <summary>kitty 键盘协议。</summary>
     public bool KittyKeyboard { get; init; }
+
+    /// <summary>斜杠命令参数补全总开关（TASK407 — 别名解析 + 多 token 二级/动态值域；false = 旧行为）。</summary>
+    public bool SlashArgumentCompletion { get; init; }
+
+    /// <summary>斜杠命令参数补全-回车按原文执行子开关（TASK407 — 仅方向键选中行后 Enter 接受选中行；需总开关开启）。</summary>
+    public bool SlashArgumentEnterTyped { get; init; }
+
+    /// <summary>输入区撤销重做总开关（TASK407 — 非 Vim 输入区 Ctrl+Shift+Z 重做 + 撤销/重做附件恢复）。</summary>
+    public bool ComposerUndoRedo { get; init; }
+
+    /// <summary>输入区撤销重做-附件恢复子开关（TASK407 — 需总开关开启）。</summary>
+    public bool ComposerUndoAttachments { get; init; }
+
+    /// <summary>Vim 扩展键总开关（TASK407 — X 删前字符 / S 整行替换，Codex 0.177）。</summary>
+    public bool VimExtraBindings { get; init; }
+
+    /// <summary>Vim 扩展键-重做子开关（TASK407 — NORMAL 模式 Ctrl+R 重做；需总开关开启）。</summary>
+    public bool VimRedoKey { get; init; }
+
+    /// <summary>TUI 专注模式总开关（TASK407 — Ctrl+X o 隐藏辅助面板聚焦对话，Codex 0.179）。</summary>
+    public bool TuiFocusMode { get; init; }
+
+    /// <summary>TUI 专注模式-隐藏辅助面板子开关（TASK407 — 需总开关开启）。</summary>
+    public bool TuiFocusHidePanels { get; init; }
 }

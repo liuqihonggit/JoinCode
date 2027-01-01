@@ -9,6 +9,7 @@ namespace NativeTui.Core.Repl;
 /// <param name="Arguments">静态参数值清单（如 theme 的 dark/light/auto — 参数模式前缀过滤用；null 视为空）。</param>
 /// <param name="Source">命令来源（空查询分组视图分组用 — builtin/user/project/policy；默认内置，宿主接线时注入）。</param>
 /// <param name="IsAvailableWithoutLogin">是否无需登录即可执行（本地诊断/会话管理等命令）。</param>
+/// <param name="NestedArguments">多 token 参数值域（键 = 当前 token 之前的参数序列，如 "set" / "enable" / "events subscribe"，值 = 下一 token 候选；TASK407 斜杠命令参数补全）。</param>
 public sealed record CommandSuggestion(
     string Name,
     string Description,
@@ -17,8 +18,28 @@ public sealed record CommandSuggestion(
     string ArgumentHint = "",
     string[]? Arguments = null,
     CommandSource Source = CommandSource.Builtin,
-    bool IsAvailableWithoutLogin = false)
+    bool IsAvailableWithoutLogin = false,
+    IReadOnlyDictionary<string, string[]>? NestedArguments = null)
 {
     /// <summary>静态参数值清单（null 安全化 — 空数组）。</summary>
     public string[] ArgumentValues => Arguments ?? [];
+
+    /// <summary>按前置参数序列取下一 token 候选（大小写不敏感；缺失返回 null）。</summary>
+    public string[]? NestedArgumentsFor(string precedingTokens)
+    {
+        if (NestedArguments is null)
+        {
+            return null;
+        }
+
+        foreach (var pair in NestedArguments)
+        {
+            if (pair.Key.Equals(precedingTokens, StringComparison.OrdinalIgnoreCase))
+            {
+                return pair.Value;
+            }
+        }
+
+        return null;
+    }
 }

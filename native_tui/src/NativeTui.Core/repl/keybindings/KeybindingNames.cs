@@ -62,6 +62,8 @@ public static class KeybindingNames
         (KeybindingAction.ChatSubmit, "chat:submit"),
         (KeybindingAction.ChatNewline, "chat:newline"),
         (KeybindingAction.ChatUndo, "chat:undo"),
+        (KeybindingAction.ChatRedo, "chat:redo"),
+        (KeybindingAction.ChatFocusMode, "chat:focusMode"),
         (KeybindingAction.ChatExternalEditor, "chat:externalEditor"),
         (KeybindingAction.ChatStash, "chat:stash"),
         (KeybindingAction.ChatImagePaste, "chat:imagePaste"),

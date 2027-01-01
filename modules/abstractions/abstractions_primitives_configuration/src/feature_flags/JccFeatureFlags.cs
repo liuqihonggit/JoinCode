@@ -510,6 +510,30 @@ public static class JccFeatureFlags {
     /// <summary>月度花费警告子开关（挂在 MonthlySpend 下；开启时当月花费达到月限额 70% / 85% 输出告警）。</summary>
     public static bool MonthlySpendAlertsEnabled => IsEnabled(JccFeatureFlag.MonthlySpendAlerts);
 
+    /// <summary>斜杠命令参数补全总开关（默认关闭；开启后 TUI 斜杠命令支持别名解析、二级/多 token 参数与动态值域补全）。</summary>
+    public static bool SlashArgCompletionEnabled => IsEnabled(JccFeatureFlag.SlashArgCompletion);
+
+    /// <summary>斜杠命令参数补全-回车按原文执行子开关（挂在 SlashArgCompletion 下；开启时参数建议激活下 Enter 提交输入原文，仅方向键选中后 Enter 接受选中行）。</summary>
+    public static bool SlashArgEnterTypedEnabled => IsEnabled(JccFeatureFlag.SlashArgEnterTyped);
+
+    /// <summary>提示词输入区撤销重做总开关（默认关闭；开启后非 Vim 输入区 Ctrl+Shift+Z 重做并恢复附件）。</summary>
+    public static bool ComposerUndoRedoEnabled => IsEnabled(JccFeatureFlag.ComposerUndoRedo);
+
+    /// <summary>输入区撤销重做-附件恢复子开关（挂在 ComposerUndoRedo 下；开启时撤销/重做恢复图片附件）。</summary>
+    public static bool ComposerUndoAttachmentsEnabled => IsEnabled(JccFeatureFlag.ComposerUndoAttachments);
+
+    /// <summary>Vim 输入模式扩展键总开关（默认关闭；开启后 NORMAL 模式支持 X/S 键位）。</summary>
+    public static bool VimExtraBindingsEnabled => IsEnabled(JccFeatureFlag.VimExtraBindings);
+
+    /// <summary>Vim 扩展键-重做子开关（挂在 VimExtraBindings 下；开启时 NORMAL 模式 Ctrl+R 重做）。</summary>
+    public static bool VimRedoKeyEnabled => IsEnabled(JccFeatureFlag.VimRedoKey);
+
+    /// <summary>TUI 专注模式总开关（默认关闭；开启后 Ctrl+X o 隐藏辅助面板聚焦对话）。</summary>
+    public static bool TuiFocusEnabled => IsEnabled(JccFeatureFlag.TuiFocus);
+
+    /// <summary>TUI 专注模式-隐藏辅助面板子开关（挂在 TuiFocus 下）。</summary>
+    public static bool TuiFocusHidePanelsEnabled => IsEnabled(JccFeatureFlag.TuiFocusHidePanels);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

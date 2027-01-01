@@ -331,6 +331,8 @@ public sealed partial class VimEngine {
         switch (input) {
             case "~": ExecuteToggleCase(count, effects); return true;
             case "x": ExecuteX(count, effects); return true;
+            case "X" when ExtraBindings: ExecuteDeleteBefore(count, effects); return true;
+            case "S" when ExtraBindings: ExecuteLineOp(VimOperator.Change, count, effects); return true;
             case "J": ExecuteJoin(count, effects); return true;
             case "p" or "P": ExecutePaste(after: input == "p", count, effects); return true;
             case "D": ExecuteOperatorMotion(VimOperator.Delete, VimMotion.LineEnd, 1, effects); return true;

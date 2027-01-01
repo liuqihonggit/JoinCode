@@ -82,6 +82,10 @@ internal sealed class VimController(ReplShell host) {
                     host._inputState.Input.Undo();
                     SyncVimMirror();
                     break;
+                case VimEffectKind.RedoRequested:
+                    host._inputState.Input.Redo();
+                    SyncVimMirror();
+                    break;
                 case VimEffectKind.PassThrough:
                 case VimEffectKind.None:
                     // PassThrough 已在 HandleVimPlainKey 分流透传不达此处（防御无动作）；

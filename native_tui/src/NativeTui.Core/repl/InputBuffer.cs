@@ -16,7 +16,12 @@ public sealed partial class InputBuffer
     private readonly StringBuilder _text = new();
     private readonly PastedContentTracker _pasteTracker = new();
     private readonly List<UndoSnapshot> _undoStack = [];
+    private readonly List<UndoSnapshot> _redoStack = [];
     private bool _hasAppliedTruncation;
+    private bool _undoRedoEnabled;
+    private bool _undoRestoreAttachments;
+    private Func<AttachmentListState>? _captureAttachments;
+    private Action<AttachmentListState>? _restoreAttachments;
 
     /// <summary>创建空缓冲。</summary>
     public InputBuffer()
@@ -81,6 +86,49 @@ public sealed partial class InputBuffer
 
     /// <summary>undo 可用（快照栈非空）。</summary>
     public bool CanUndo => _undoStack.Count > 0;
+
+    /// <summary>redo 可用（撤销重做总开关开启且重做栈非空）。</summary>
+    public bool CanRedo => _undoRedoEnabled && _redoStack.Count > 0;
+
+    /// <summary>
+    /// 标记撤销检查点（TASK407 — 粘贴图片等「附件登记先于文本插入」场景用：
+    /// 在附件变更前强制拍摄含附件快照的新组快照，使后续 Insert 的 undo 一并恢复附件）。
+    /// 未开启撤销重做时 no-op。
+    /// </summary>
+    public void MarkUndoCheckpoint()
+    {
+        if (!_undoRedoEnabled)
+        {
+            return;
+        }
+
+        _forceNewUndoGroup = true;
+        PushUndoSnapshotCore(clearRedo: true, forcePush: true);
+    }
+
+    /// <summary>
+    /// 配置撤销/重做历史（TASK407 — 非 Vim 输入区撤销重做 + 附件恢复）。
+    /// 关闭时保持旧行为：Undo 不记重做栈、不恢复附件、Redo 恒 false。
+    /// </summary>
+    /// <param name="enabled">是否启用重做栈与附件快照。</param>
+    /// <param name="restoreAttachments">撤销/重做时是否恢复附件列表快照。</param>
+    /// <param name="captureAttachments">附件快照拍摄委托（可为 null）。</param>
+    /// <param name="restoreAttachmentsAction">附件快照恢复委托（可为 null）。</param>
+    internal void ConfigureUndoRedo(
+        bool enabled,
+        bool restoreAttachments,
+        Func<AttachmentListState>? captureAttachments,
+        Action<AttachmentListState>? restoreAttachmentsAction)
+    {
+        _undoRedoEnabled = enabled;
+        _undoRestoreAttachments = enabled && restoreAttachments;
+        _captureAttachments = captureAttachments;
+        _restoreAttachments = restoreAttachmentsAction;
+        if (!enabled)
+        {
+            _redoStack.Clear();
+        }
+    }
 
     /// <summary>提交全文（折叠引用展开回登记原文 — 显示折叠形态，提交全文语义）。</summary>
     public string ExpandedText => _pasteTracker.ExpandReferences(Text);

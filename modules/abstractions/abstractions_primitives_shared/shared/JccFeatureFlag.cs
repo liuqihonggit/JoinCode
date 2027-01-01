@@ -506,4 +506,28 @@ public enum JccFeatureFlag {
 
     /// <summary>月度花费警告子开关（<c>JCC_MONTHLY_SPEND_ALERTS</c>，默认启用；挂在 MonthlySpend 下，开启时当月花费达到月限额 70% / 85% 时输出告警行）。</summary>
     MonthlySpendAlerts,
+
+    /// <summary>斜杠命令参数补全总开关（<c>JCC_SLASH_ARG_COMPLETION</c>，默认关闭；开启后 TUI 斜杠命令支持别名解析、二级/多 token 参数与动态值域补全，对齐 Claude Code 2.1.335 / Codex 0.172）。</summary>
+    SlashArgCompletion,
+
+    /// <summary>斜杠命令参数补全-回车按原文执行子开关（<c>JCC_SLASH_ARG_ENTER_TYPED</c>，默认启用；挂在 SlashArgCompletion 下，开启时参数建议激活下 Enter 提交输入原文，仅方向键选中某行后 Enter 才接受该行）。</summary>
+    SlashArgEnterTyped,
+
+    /// <summary>提示词输入区撤销重做总开关（<c>JCC_COMPOSER_UNDO_REDO</c>，默认关闭；开启后非 Vim 输入区 Ctrl+Shift+Z 重做，撤销/重做恢复大段粘贴与图片附件，对齐 Codex 0.171）。</summary>
+    ComposerUndoRedo,
+
+    /// <summary>输入区撤销重做-附件恢复子开关（<c>JCC_COMPOSER_UNDO_ATTACHMENTS</c>，默认启用；挂在 ComposerUndoRedo 下）。</summary>
+    ComposerUndoAttachments,
+
+    /// <summary>Vim 输入模式扩展键总开关（<c>JCC_VIM_EXTRA_BINDINGS</c>，默认关闭；开启后 NORMAL 模式支持 X 删除前字符、S 替换整行进入插入，对齐 Codex 0.177）。</summary>
+    VimExtraBindings,
+
+    /// <summary>Vim 扩展键-重做子开关（<c>JCC_VIM_REDO_KEY</c>，默认启用；挂在 VimExtraBindings 下，开启时 NORMAL 模式 Ctrl+R 重做）。</summary>
+    VimRedoKey,
+
+    /// <summary>TUI 专注模式总开关（<c>JCC_TUI_FOCUS</c>，默认关闭；开启后 Ctrl+X o 隐藏辅助面板聚焦对话并保留输入草稿，对齐 Codex 0.179）。</summary>
+    TuiFocus,
+
+    /// <summary>TUI 专注模式-隐藏辅助面板子开关（<c>JCC_TUI_FOCUS_HIDE_PANELS</c>，默认启用；挂在 TuiFocus 下）。</summary>
+    TuiFocusHidePanels,
 }

@@ -52,6 +52,23 @@ public sealed partial class AttachmentList
         _nextId = 1;
     }
 
+    /// <summary>附件列表快照（撤销/重做历史用 — 含已分配编号与下一编号）。</summary>
+    /// <returns>不可变快照。</returns>
+    public AttachmentListState CaptureState() => new(Items, _nextId);
+
+    /// <summary>恢复附件列表快照（撤销/重做回放 — 覆盖当前登记并还原下一编号）。</summary>
+    /// <param name="snapshot">由 <see cref="CaptureState"/> 拍摄的快照。</param>
+    public void RestoreState(AttachmentListState snapshot)
+    {
+        _items.Clear();
+        foreach (var item in snapshot.Items)
+        {
+            _items[item.Id] = item;
+        }
+
+        _nextId = snapshot.NextId;
+    }
+
     /// <summary>
     /// 孤儿修剪（基准 PromptInput.tsx:1185-1200）— 输入文本中 [Image #N] 占位被删的附件清理：
     /// 解析输入现存 Image 引用编号 → 引用不存在的附件移除（覆盖一切移除引用的编辑路径）。
@@ -102,3 +119,8 @@ public sealed partial class AttachmentList
     [GeneratedRegex(@"\[Image #(\d+)\]", RegexOptions.CultureInvariant)]
     private static partial Regex ImageRefRegex();
 }
+
+/// <summary>附件列表不可变快照（撤销/重做历史用）。</summary>
+/// <param name="Items">按编号升序的附件清单。</param>
+/// <param name="NextId">下一个待分配编号。</param>
+public sealed record AttachmentListState(IReadOnlyList<ImageAttachment> Items, int NextId);

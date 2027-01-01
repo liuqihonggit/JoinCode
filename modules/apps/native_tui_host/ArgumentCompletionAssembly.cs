@@ -1,0 +1,246 @@
+namespace NativeTui.Host;
+
+/// <summary>斜杠命令动态参数补全值域快照（TASK407 — 宿主从引擎服务投影，Core 保持零依赖）。</summary>
+/// <param name="AdvisorArguments">/advisor 候选（off + 模型 ID）。</param>
+/// <param name="McpServers">/mcp 服务器名候选（配置存储中的全部作用域）。</param>
+/// <param name="PluginNames">/plugin 已加载插件名候选。</param>
+/// <param name="ConfigKeys">/config 已知配置键候选。</param>
+internal sealed record ArgumentCompletionValues(
+    string[] AdvisorArguments,
+    string[] McpServers,
+    string[] PluginNames,
+    string[] ConfigKeys);
+
+/// <summary>
+/// 斜杠命令参数补全装配（TASK407 — 对齐 Claude Code 2.1.335 / Codex 0.172 参数 Tab 补全）：
+/// 静态值域来自 SlashCommandSource；本类补充动态值域（模型/顾问/服务器/插件/配置键）
+/// 与二级/多 token 映射（NestedArguments），总开关关闭时完全不注入（旧行为零变化）。
+/// </summary>
+internal static class ArgumentCompletionAssembly
+{
+    /// <summary>/model 第一参数固定动词（不进入第二参数模型 ID 值域）。</summary>
+    private static readonly string[] ModelVerbs = ["default", "info", "list", "set"];
+
+    /// <summary>加载动态参数值域快照（MCP 配置读取失败降级为空列表，不阻断宿主启动）。</summary>
+    internal static async Task<ArgumentCompletionValues> LoadAsync(IServiceProvider services)
+    {
+        var modelArguments = ModelPickerAssembly.LoadModelArgumentValues(services);
+        var modelIds = ModelIdsFrom(modelArguments);
+        return new ArgumentCompletionValues(
+            LoadAdvisorArguments(services, modelIds),
+            await LoadMcpServersAsync(services).ConfigureAwait(false),
+            LoadPluginNames(services),
+            LoadConfigKeys());
+    }
+
+    /// <summary>应用参数补全提示 — /model 提示改写与原 ApplyPickerHints 语义一致；completion 非空时补充动态值域。</summary>
+    internal static IReadOnlyList<CommandSuggestion> ApplyCommands(
+        IReadOnlyList<CommandSuggestion> commands,
+        string[]? modelArguments,
+        ArgumentCompletionValues? completion) =>
+        commands.Select(command => ApplyCommand(command, modelArguments, completion)).ToList();
+
+    private static CommandSuggestion ApplyCommand(
+        CommandSuggestion command,
+        string[]? modelArguments,
+        ArgumentCompletionValues? completion)
+    {
+        if (command.Name.Equals("model", StringComparison.OrdinalIgnoreCase))
+        {
+            return ApplyModel(command, modelArguments, completion);
+        }
+
+        if (completion is null)
+        {
+            return command;
+        }
+
+        return command.Name.ToLowerInvariant() switch
+        {
+            "advisor" => command with { Arguments = completion.AdvisorArguments },
+            "mcp" => command with { NestedArguments = BuildMcpNested(completion.McpServers) },
+            "plugin" => command with { NestedArguments = BuildPluginNested(completion.PluginNames) },
+            "config" => command with { NestedArguments = BuildConfigNested(completion.ConfigKeys) },
+            "effort" => command with { Arguments = MergeEffortValues(command.ArgumentValues) },
+            _ => command,
+        };
+    }
+
+    private static CommandSuggestion ApplyModel(
+        CommandSuggestion command,
+        string[]? modelArguments,
+        ArgumentCompletionValues? completion)
+    {
+        var baseArguments = modelArguments is { Length: > 0 } ? modelArguments : command.ArgumentValues;
+        if (completion is null)
+        {
+            return command with
+            {
+                ArgumentHint = "（无参打开选择器）",
+                Arguments = modelArguments is { Length: > 0 } ? modelArguments : command.Arguments,
+            };
+        }
+
+        var modelIds = ModelIdsFrom(baseArguments);
+        var values = MergeModelValues(modelIds);
+        IReadOnlyDictionary<string, string[]>? nested = modelIds.Length > 0
+            ? new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase) { ["set"] = modelIds }
+            : null;
+        return command with
+        {
+            ArgumentHint = "（无参打开选择器）",
+            Arguments = values,
+            NestedArguments = nested,
+        };
+    }
+
+    /// <summary>/model 值域补齐固定动词并保留实时模型 ID（default/info/list/set + 模型 ID）。</summary>
+    private static string[] MergeModelValues(string[] modelIds)
+    {
+        var merged = new List<string> { "default", "info", "list", "set" };
+        foreach (var id in modelIds)
+        {
+            if (!merged.Contains(id, StringComparer.OrdinalIgnoreCase))
+            {
+                merged.Add(id);
+            }
+        }
+
+        return [.. merged];
+    }
+
+    private static string[] ModelIdsFrom(string[] arguments) =>
+        arguments
+            .Where(arg => !ModelVerbs.Contains(arg, StringComparer.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+    /// <summary>/advisor 值域 = off + 全部供应商模型 ID（目录缺失回退当前供应商模型清单）。</summary>
+    private static string[] LoadAdvisorArguments(IServiceProvider services, string[] currentModelIds)
+    {
+        var catalog = services.GetService<IModelCatalog>();
+        var all = catalog?.GetProviders()
+            .SelectMany(provider => provider.Models.Select(model => model.Id))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList() ?? [];
+        if (all.Count == 0)
+        {
+            all.AddRange(currentModelIds);
+        }
+
+        var values = new List<string> { "off" };
+        values.AddRange(all.Where(id => !id.Equals("off", StringComparison.OrdinalIgnoreCase)));
+        return [.. values];
+    }
+
+    /// <summary>MCP 服务器名 — 配置存储跨作用域名称；存储缺失或读取失败降级为空。</summary>
+    private static async Task<string[]> LoadMcpServersAsync(IServiceProvider services)
+    {
+        var store = services.GetService<IMcpServerConfigStore>();
+        if (store is null)
+        {
+            return [];
+        }
+
+        try
+        {
+            var servers = await store.GetAllServersAsync().ConfigureAwait(false);
+            return servers.Keys.OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToArray();
+        } catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    private static string[] LoadPluginNames(IServiceProvider services) =>
+        services.GetService<global::Core.Plugins.IPluginManager>()?.LoadedPluginNames
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToArray() ?? [];
+
+    private static string[] LoadConfigKeys() =>
+        global::JoinCode.Abstractions.Configuration.Settings.ConfigKeyRegistry.All.Keys
+            .OrderBy(key => key, StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>/mcp 二级值域 — 服务器操作后补服务器名；events 后补 list/subscribe，其后补服务器名。</summary>
+    private static IReadOnlyDictionary<string, string[]> BuildMcpNested(string[] servers)
+    {
+        var map = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["events"] = ["list", "subscribe"],
+        };
+        if (servers.Length > 0)
+        {
+            map["enable"] = servers;
+            map["disable"] = servers;
+            map["reconnect"] = servers;
+            map["remove"] = servers;
+            map["events list"] = servers;
+            map["events subscribe"] = servers;
+        }
+
+        return map;
+    }
+
+    /// <summary>/plugin 二级值域 — 启停/卸载/校验后补已加载插件名。</summary>
+    private static IReadOnlyDictionary<string, string[]>? BuildPluginNested(string[] pluginNames)
+    {
+        if (pluginNames.Length == 0)
+        {
+            return null;
+        }
+
+        return new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["enable"] = pluginNames,
+            ["disable"] = pluginNames,
+            ["uninstall"] = pluginNames,
+            ["validate"] = pluginNames,
+        };
+    }
+
+    /// <summary>/config 二级值域 — 键操作后补已知配置键。</summary>
+    private static IReadOnlyDictionary<string, string[]>? BuildConfigNested(string[] configKeys)
+    {
+        if (configKeys.Length == 0)
+        {
+            return null;
+        }
+
+        return new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["get"] = configKeys,
+            ["set"] = configKeys,
+            ["remove"] = configKeys,
+            ["where"] = configKeys,
+        };
+    }
+
+    /// <summary>/effort 值域补齐命令实际接受的 xhigh 别名（持久化规范为 max）。</summary>
+    private static string[] MergeEffortValues(string[] values)
+    {
+        if (values.Contains("xhigh", StringComparer.OrdinalIgnoreCase))
+        {
+            return values;
+        }
+
+        var merged = new List<string>();
+        var inserted = false;
+        foreach (var value in values)
+        {
+            merged.Add(value);
+            if (!inserted && value.Equals("max", StringComparison.OrdinalIgnoreCase))
+            {
+                merged.Add("xhigh");
+                inserted = true;
+            }
+        }
+
+        if (!inserted)
+        {
+            merged.Add("xhigh");
+        }
+
+        return [.. merged];
+    }
+}

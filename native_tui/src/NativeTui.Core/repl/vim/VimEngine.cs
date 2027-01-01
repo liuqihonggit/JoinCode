@@ -73,6 +73,12 @@ public sealed partial class VimEngine
     /// <summary>视觉行折行内容宽（gj/gk 用 — 对齐基准 columns 折行语义；宿主接终端宽-PromptWidth）。</summary>
     public int WrapWidth { get; set; } = 80;
 
+    /// <summary>Vim 扩展键总开关（TASK407 — X 删前字符 / S 整行替换，Codex 0.177；默认关闭保持旧行为）。</summary>
+    public bool ExtraBindings { get; set; }
+
+    /// <summary>NORMAL 模式 Ctrl+R 重做开关（TASK407 — 需同时开启 <see cref="ExtraBindings"/>；默认关闭）。</summary>
+    public bool RedoEnabled { get; set; }
+
     /// <summary>
     /// 宿主回写镜像 — INSERT 透传键经 InputBuffer 实际编辑后，宿主把结果同步回引擎
     ///（基准 useVimInput 的 text/offset 即 props.value/textInput.offset，每次按键实时读宿主真身；
@@ -100,6 +106,13 @@ public sealed partial class VimEngine
 
         if (key.Ctrl)
         {
+            if (_mode == VimMode.Normal && RedoEnabled && key.Kind == KeyKind.Char
+                && string.Equals(key.Input, "r", StringComparison.OrdinalIgnoreCase))
+            {
+                effects.Add(VimEffect.Redo());
+                return effects;
+            }
+
             effects.Add(VimEffect.Pass(key)); // 基准 184-187：ctrl 快捷两模式都走宿主 base handler
             return effects;
         }

@@ -29,4 +29,5 @@ public sealed partial class ReplShell
     internal void UpdateSuggestions() => _interactionCtrl.UpdateSuggestions();
     internal void UpdateAtSuggestions() => _interactionCtrl.UpdateAtSuggestions();
     internal void UpdateShellSuggestions() => _interactionCtrl.UpdateShellSuggestions();
+    internal void ToggleFocusMode() => _interactionCtrl.ToggleFocusMode();
     }

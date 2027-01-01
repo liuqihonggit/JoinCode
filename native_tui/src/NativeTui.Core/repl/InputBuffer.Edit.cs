@@ -151,7 +151,8 @@ public sealed partial class InputBuffer {
     }
 
     /// <summary>undo（ctrl+_/ctrl+shift+-）— 防抖分组回退（8.20 — 基准 useInputBuffer 防抖
-    /// 快照形态：弹出当前组全部快照恢复组前文本与光标）；栈空返回 false。</summary>
+    /// 快照形态：弹出当前组全部快照恢复组前文本与光标）；栈空返回 false。
+    /// TASK407 — 开启撤销重做时先记录当前状态到重做栈，并按开关恢复附件快照。</summary>
     public bool Undo()
     {
         if (_undoStack.Count == 0)
@@ -172,16 +173,75 @@ public sealed partial class InputBuffer {
             return false;
         }
 
+        if (_undoRedoEnabled)
+        {
+            PushRedoSnapshot(CaptureSnapshot(groupBucket: 0));
+        }
+
+        ApplyUndoSnapshot(snapshot);
+        return true;
+    }
+
+    /// <summary>
+    /// redo（TASK407 — Ctrl+Shift+Z / Vim Ctrl+R）— 重做最近一次 undo；栈空或未开启返回 false。
+    /// 重做前把当前状态压回 undo 栈（强制新组），使连续 undo/redo 可来回切换。
+    /// </summary>
+    /// <returns>是否发生重做。</returns>
+    public bool Redo()
+    {
+        if (!_undoRedoEnabled || _redoStack.Count == 0)
+        {
+            return false;
+        }
+
+        var snapshot = _redoStack[^1];
+        _redoStack.RemoveAt(_redoStack.Count - 1);
+        _forceNewUndoGroup = true;
+        PushUndoSnapshotCore(clearRedo: false);
+        ApplyUndoSnapshot(snapshot);
+        return true;
+    }
+
+    /// <summary>清空 undo/redo 栈（不动画布 — 提交后由 Clear 联动，外部补收口用）。</summary>
+    public void ClearUndo()
+    {
+        _undoStack.Clear();
+        _redoStack.Clear();
+    }
+
+    /// <summary>拍摄当前编辑状态快照（undo 转 redo 用）。</summary>
+    private UndoSnapshot CaptureSnapshot(long groupBucket) =>
+        new(Text, CursorCol, groupBucket, _pasteTracker.Snapshot, CaptureAttachmentState());
+
+    /// <summary>附件快照采集（仅总开关 + 附件子开关开启且注入委托时）。</summary>
+    private AttachmentListState? CaptureAttachmentState() =>
+        _undoRedoEnabled && _undoRestoreAttachments && _captureAttachments is not null
+            ? _captureAttachments()
+            : null;
+
+    /// <summary>压入重做栈（容量与 undo 栈一致，超容量淘汰最旧）。</summary>
+    private void PushRedoSnapshot(UndoSnapshot snapshot)
+    {
+        _redoStack.Add(snapshot);
+        if (_redoStack.Count > UndoCapacity)
+        {
+            _redoStack.RemoveAt(0);
+        }
+    }
+
+    /// <summary>应用历史快照（文本/光标/粘贴登记/可选附件快照恢复）。</summary>
+    private void ApplyUndoSnapshot(UndoSnapshot snapshot)
+    {
         BeginEditText();
         _text.Clear();
         _text.Append(snapshot.Text);
         CursorCol = Math.Min(snapshot.CursorCol, snapshot.Text.Length);
         _pasteTracker.LoadPasted(snapshot.PastedContents);
-        return true;
+        if (_undoRestoreAttachments && snapshot.Attachments is { } attachments && _restoreAttachments is not null)
+        {
+            _restoreAttachments(attachments);
+        }
     }
-
-    /// <summary>清空 undo 栈（不动画布 — 提交后由 Clear 联动，外部补收口用）。</summary>
-    public void ClearUndo() => _undoStack.Clear();
 
     /// <summary>打断 kill 累积链（对齐基准非 kill 键 resetKillAccumulation）。</summary>
     public void ResetKillAccumulation() => KillRing.ResetKillAccumulation();
@@ -281,8 +341,14 @@ public sealed partial class InputBuffer {
 
     /// <summary>undo 快照 — 编辑前文本与光标 + 防抖分组桶（8.20 — 基准 useInputBuffer
     /// debounceMs=1000：1s 内连续编辑归同组，Undo 一次回退整组）+ 粘贴登记快照
-    ///（DSG045 批2 — 基准 useInputBuffer 快照含 pastedContents：undo 回退登记同步回退）。</summary>
-    private readonly record struct UndoSnapshot(string Text, int CursorCol, long GroupBucket, IReadOnlyDictionary<int, string> PastedContents);
+    ///（DSG045 批2 — 基准 useInputBuffer 快照含 pastedContents：undo 回退登记同步回退）
+    /// + 可选图片附件列表快照（TASK407 — 撤销/重做恢复附件）。</summary>
+    private readonly record struct UndoSnapshot(
+        string Text,
+        int CursorCol,
+        long GroupBucket,
+        IReadOnlyDictionary<int, string> PastedContents,
+        AttachmentListState? Attachments = null);
 
     /// <summary>undo 防抖分组窗口（ms — 基准 useInputBuffer debounceMs）。</summary>
     private static readonly long UndoDebounceMs = TuiParams.GetLong("InputBuffer.UndoDebounceMs"); // yaml默认 1000
@@ -297,10 +363,12 @@ public sealed partial class InputBuffer {
     /// <summary>强制断组标志（ForceNewUndoGroup 置位 — 下一个快照开新桶后复位）。</summary>
     private bool _forceNewUndoGroup;
 
-    private void PushUndoSnapshot()
+    private void PushUndoSnapshot() => PushUndoSnapshotCore(clearRedo: true);
+
+    private void PushUndoSnapshotCore(bool clearRedo, bool forcePush = false)
     {
         var text = Text;
-        if (_undoStack.Count > 0 && _undoStack[^1].Text == text)
+        if (!forcePush && _undoStack.Count > 0 && _undoStack[^1].Text == text)
         {
             return;
         }
@@ -315,10 +383,15 @@ public sealed partial class InputBuffer {
 
         _forceNewUndoGroup = false;
 
-        _undoStack.Add(new UndoSnapshot(text, CursorCol, bucket, _pasteTracker.Snapshot));
+        _undoStack.Add(new UndoSnapshot(text, CursorCol, bucket, _pasteTracker.Snapshot, CaptureAttachmentState()));
         if (_undoStack.Count > UndoCapacity)
         {
             _undoStack.RemoveAt(0);
+        }
+
+        if (clearRedo)
+        {
+            _redoStack.Clear();
         }
     }
 

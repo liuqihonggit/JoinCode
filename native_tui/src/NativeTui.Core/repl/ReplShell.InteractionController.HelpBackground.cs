@@ -5,13 +5,21 @@ internal sealed partial class InteractionController {
     /// 光标态/建议态/搜索态在分派链更早拦截不可达此处）。</summary>
     public bool IsHelpTrigger(KeyPress key) =>
         key is { Kind: KeyKind.Char, Input: "?", Ctrl: false, Meta: false, Shift: false }
-        && host._inputState.Input.Text.Length == 0;
+        && host._inputState.Input.Text.Length == 0
+        && !host._hostState.FocusMode;
 
     /// <summary>打开帮助面板（View 投影同步 — 渲染帧兜底刷新）。</summary>
     public void OpenHelpPanel()
     {
         host._hostState.HelpOpen = true;
         host._collab.View.HelpOpen = true;
+    }
+
+    /// <summary>切换专注模式（TASK407 — 隐藏辅助面板聚焦对话；隐藏子开关关闭时仅切换状态不改变布局）。</summary>
+    public void ToggleFocusMode()
+    {
+        host._hostState.FocusMode = !host._hostState.FocusMode;
+        host._collab.View.FocusMode = host._hostState.FocusMode && host._hostState.TuiFocusHidePanels;
     }
 
     /// <summary>x 停止触发判定（M8-8 后续 — 对齐 IsHelpTrigger '?' 形态）— 空闲态（非忙 + 空输入 +

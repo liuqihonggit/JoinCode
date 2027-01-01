@@ -995,6 +995,14 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "月度花费警告子开关（默认启用；挂在 JCC_MONTHLY_SPEND 下，开启时当月花费达到月限额 70% / 85% 时输出告警行）。"
+  - name: JCC_SLASH_ARG_COMPLETION
+    category: "工具与外围"
+    audience: user
+    description: "斜杠命令参数补全总开关（默认关闭；开启后 TUI 斜杠命令支持别名解析、二级/多 token 参数与动态值域补全，对齐 Claude Code 2.1.335 / Codex 0.172）。"
+  - name: JCC_SLASH_ARG_ENTER_TYPED
+    category: "工具与外围"
+    audience: user
+    description: "斜杠命令参数补全-回车按原文执行子开关（默认启用；挂在 JCC_SLASH_ARG_COMPLETION 下，开启时参数建议激活下 Enter 提交输入原文，仅方向键选中某行后 Enter 才接受该行）。"
   - name: JCC_TASKS_OVERVIEW_UNIFIED
     category: "工具与外围"
     audience: user
@@ -1027,3 +1035,27 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "记忆时效天数按 UTC 日历日差子开关（默认启用；挂在 JCC_UTC_DATE_LEDGER 下，关闭回退按经过 24 小时向下取整，ADR 0268）。"
+  - name: JCC_COMPOSER_UNDO_REDO
+    category: "工具与外围"
+    audience: user
+    description: "提示词输入区撤销重做总开关（默认关闭；开启后非 Vim 输入区 Ctrl+Shift+Z 重做，撤销/重做可恢复大段粘贴登记与图片附件，对齐 Codex 0.171）。"
+  - name: JCC_COMPOSER_UNDO_ATTACHMENTS
+    category: "工具与外围"
+    audience: user
+    description: "输入区撤销重做-附件恢复子开关（默认启用；挂在 JCC_COMPOSER_UNDO_REDO 下，开启时撤销/重做同步恢复图片附件列表与编号）。"
+  - name: JCC_VIM_EXTRA_BINDINGS
+    category: "工具与外围"
+    audience: user
+    description: "Vim 输入模式扩展键总开关（默认关闭；开启后 NORMAL 模式支持 X 删除前字符、S 替换整行进入插入，对齐 Codex 0.177）。"
+  - name: JCC_VIM_REDO_KEY
+    category: "工具与外围"
+    audience: user
+    description: "Vim 扩展键-重做子开关（默认启用；挂在 JCC_VIM_EXTRA_BINDINGS 下，开启时 NORMAL 模式 Ctrl+R 触发重做）。"
+  - name: JCC_TUI_FOCUS
+    category: "工具与外围"
+    audience: user
+    description: "TUI 专注模式总开关（默认关闭；开启后 Ctrl+X o 隐藏后台任务/帮助/排队/建议/消息操作条等辅助面板聚焦对话并保留输入草稿，对齐 Codex 0.179）。"
+  - name: JCC_TUI_FOCUS_HIDE_PANELS
+    category: "工具与外围"
+    audience: user
+    description: "TUI 专注模式-隐藏辅助面板子开关（默认启用；挂在 JCC_TUI_FOCUS 下，关闭时只切换专注状态不改变布局）。"

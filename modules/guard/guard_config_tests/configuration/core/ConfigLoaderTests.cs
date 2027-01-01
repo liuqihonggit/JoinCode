@@ -148,6 +148,35 @@ public class ConfigLoaderTests : IDisposable {
     }
 
     [Fact]
+    public async Task ApplySandboxConfig_ManagedPolicy_AppliesLockedEffortForHubPath() {
+        var managedPath = Path.Combine(_tempAppDataDir, "managed-settings.yml");
+        _ = _fs.WriteAllText(managedPath, """
+        {"current":{"customHeadersHelper":"echo managed-header","lockedEffortLevel":"xhigh"}}
+        """);
+        var previousMaster = Environment.GetEnvironmentVariable("JCC_MANAGED_POLICY_SETTINGS");
+        var previousHeaders = Environment.GetEnvironmentVariable("JCC_MANAGED_CUSTOM_HEADERS");
+        var previousLocked = Environment.GetEnvironmentVariable("JCC_MANAGED_LOCKED_EFFORT");
+        try {
+            Environment.SetEnvironmentVariable("JCC_MANAGED_POLICY_SETTINGS", "0");
+            Environment.SetEnvironmentVariable("JCC_MANAGED_CUSTOM_HEADERS", "1");
+            Environment.SetEnvironmentVariable("JCC_MANAGED_LOCKED_EFFORT", "1");
+
+            var off = await ConfigLoader.ApplySandboxConfigAsync(new WorkflowConfig(), _fs, flagSettingsSource: null).ConfigureAwait(true);
+            off.LockedEffortLevel.Should().BeNull("总开关关闭时 Hub 路径不应用托管策略");
+            off.Provider.CustomHeadersHelper.Should().BeNull();
+
+            Environment.SetEnvironmentVariable("JCC_MANAGED_POLICY_SETTINGS", "1");
+            var on = await ConfigLoader.ApplySandboxConfigAsync(new WorkflowConfig(), _fs, flagSettingsSource: null).ConfigureAwait(true);
+            on.LockedEffortLevel.Should().Be("max", "Hub 路径必须与直接连接路径同样投影 lockedEffortLevel（xhigh→max）");
+            on.Provider.CustomHeadersHelper.Should().Be("echo managed-header");
+        } finally {
+            Environment.SetEnvironmentVariable("JCC_MANAGED_POLICY_SETTINGS", previousMaster);
+            Environment.SetEnvironmentVariable("JCC_MANAGED_CUSTOM_HEADERS", previousHeaders);
+            Environment.SetEnvironmentVariable("JCC_MANAGED_LOCKED_EFFORT", previousLocked);
+        }
+    }
+
+    [Fact]
     public async Task ApplySandboxConfig_FlagSettings_AppliesPolicyLockForHubPath() {
         var flagPath = Path.Combine(_tempAppDataDir, "hub-flag-settings.json");
         _ = _fs.WriteAllText(flagPath, """{"current":{"sandbox":{"enabled":true}}}""");

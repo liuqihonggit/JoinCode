@@ -152,9 +152,9 @@ public partial class ConfigLoader {
     }
 
     /// <summary>
-    /// 仅加载并应用沙箱配置（settings + flag + policy）— 供 Hub 模式等不构造 Provider 的启动路径复用。
-    /// <para>Hub 模式跳过 <c>LoadConfigAsync</c> 以避免 Provider 注册表/模型目录开销，但 sandbox 策略锁
-    /// 属于安全语义，必须与直接连接路径同源同效。</para>
+    /// 仅加载并应用沙箱配置与企业托管策略（settings + flag + policy）— 供 Hub 模式等不构造 Provider 的启动路径复用。
+    /// <para>Hub 模式跳过 <c>LoadConfigAsync</c> 以避免 Provider 注册表/模型目录开销，但 sandbox 策略锁与
+    /// managed-settings 投影（customHeadersHelper / lockedEffortLevel）必须与直接连接路径同源同效。</para>
     /// </summary>
     /// <param name="config">已构造的基础配置（Provider 可由调用方决定）。</param>
     /// <param name="fs">文件系统。</param>
@@ -173,8 +173,9 @@ public partial class ConfigLoader {
             ? null
             : await SettingsLoader.LoadFlagSettingsAsync(fs, flagSettingsSource, cancellationToken, logger).ConfigureAwait(false);
 
-        return SandboxPolicyResolver.Apply(
+        var sandboxConfig = SandboxPolicyResolver.Apply(
             SettingsMapper.ApplySandboxSettings(config, settings), policySettings, flagSettings);
+        return ManagedPolicyResolver.Apply(sandboxConfig, policySettings);
     }
 
     /// <summary>

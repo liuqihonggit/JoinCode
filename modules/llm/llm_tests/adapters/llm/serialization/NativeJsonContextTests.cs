@@ -149,7 +149,9 @@ public class NativeJsonContextTests {
         var json = JsonSerializer.Serialize(request, NativeJsonContext.Default.OpenAIChatRequest);
 
         json.Should().Contain("\"verbosity\":\"medium\"");
-        JsonSerializer.Deserialize(json, NativeJsonContext.Default.OpenAIChatRequest)!.Verbosity.Should().Be("medium");
+        var deserialized = JsonSerializer.Deserialize(json, NativeJsonContext.Default.OpenAIChatRequest);
+        deserialized.Should().NotBeNull();
+        deserialized!.Verbosity.Should().Be("medium");
     }
 
     [Fact]

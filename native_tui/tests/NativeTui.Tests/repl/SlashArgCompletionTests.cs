@@ -64,8 +64,9 @@ public sealed class SlashArgCompletionTests
     {
         var (shell, _) = CreateShell(completion: true, enterTyped: true);
         Type(shell, "/color d");
-        Assert.True(shell.Suggester?.IsArgumentMode);
-        Assert.Equal(["dark"], shell.Suggester!.Items.Select(i => i.Name).ToArray());
+        Assert.NotNull(shell.Suggester);
+        Assert.True(shell.Suggester.IsArgumentMode);
+        Assert.Equal(["dark"], shell.Suggester.Items.Select(i => i.Name).ToArray());
         Press(shell, ConsoleKey.Tab);
         Assert.Equal("/color dark ", shell.Input.Text);
     }
@@ -85,9 +86,10 @@ public sealed class SlashArgCompletionTests
     {
         var (shell, _) = CreateShell(completion: true, enterTyped: true);
         Type(shell, "/mcp remove al");
-        Assert.True(shell.Suggester?.IsArgumentMode);
-        Assert.True(shell.Suggester?.HasRealArgumentValues);
-        Assert.Equal(["alpha"], shell.Suggester!.Items.Select(i => i.Name).ToArray());
+        Assert.NotNull(shell.Suggester);
+        Assert.True(shell.Suggester.IsArgumentMode);
+        Assert.True(shell.Suggester.HasRealArgumentValues);
+        Assert.Equal(["alpha"], shell.Suggester.Items.Select(i => i.Name).ToArray());
         Press(shell, ConsoleKey.Tab);
         Assert.Equal("/mcp remove alpha ", shell.Input.Text);
     }
@@ -98,7 +100,8 @@ public sealed class SlashArgCompletionTests
     {
         var (shell, _) = CreateShell(completion: true, enterTyped: true);
         Type(shell, "/mcp events subscribe b");
-        Assert.Equal(["beta"], shell.Suggester!.Items.Select(i => i.Name).ToArray());
+        Assert.NotNull(shell.Suggester);
+        Assert.Equal(["beta"], shell.Suggester.Items.Select(i => i.Name).ToArray());
         Press(shell, ConsoleKey.Tab);
         Assert.Equal("/mcp events subscribe beta ", shell.Input.Text);
     }

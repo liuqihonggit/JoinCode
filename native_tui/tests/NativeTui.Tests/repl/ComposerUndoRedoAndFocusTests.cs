@@ -187,6 +187,35 @@ public sealed class ComposerUndoRedoAndFocusTests
     }
 
     [Fact]
+    public void LateAttachEngineServices_VimMode_PreservesExtraBindingsAndRedoKey() {
+        var engine = new FakeReplEngine();
+        var shell = new ReplShell(engine, new BannerItem("1.0.0", "m", "b", "/tmp"), new StringWriter(), new ReplShellOptions
+        {
+            SizeSource = new FakeTerminalSizeSource(80, 24),
+            VimMode = false,
+            VimExtraBindings = true,
+            VimRedoKey = true,
+        });
+        shell.SeedContent();
+        shell.AttachEngineServices(null, null, null, null, vimMode: true);
+
+        foreach (var c in "abc")
+        {
+            shell.HandleKey(new ConsoleKeyInfo(c, ConsoleKey.None, false, false, false));
+        }
+
+        shell.HandleKey(new ConsoleKeyInfo('\0', ConsoleKey.Escape, false, false, false));
+        shell.HandleKey(new ConsoleKeyInfo('X', ConsoleKey.None, false, false, false));
+        Assert.Equal("ac", shell.DraftText);
+
+        shell.HandleKey(new ConsoleKeyInfo('u', ConsoleKey.None, false, false, false));
+        Assert.Equal("abc", shell.DraftText);
+        shell.HandleKey(new ConsoleKeyInfo('r', ConsoleKey.R, false, false, true));
+        // 后启用 vim 也必须带出 Ctrl+R 重做门控
+        Assert.Equal("ac", shell.DraftText);
+    }
+
+    [Fact]
     public void VimExtraBindings_XThenS_WiredThroughShell()
     {
         var engine = new FakeReplEngine();

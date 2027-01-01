@@ -25,8 +25,17 @@ internal sealed class LifecycleController(ReplShell host) {
             var (shellFileName, commandFlag) = DefaultShellResolver.Resolve(defaultShell, OperatingSystem.IsWindows());
             host._bash = new BashDirectExecutor(shellFileName, commandFlag);
         }
-        // TASK078 — vimMode 后注入（首帧关闭，引擎就绪后按用户配置启用）
-        if (vimMode && host._inputState.VimEngine is null) host._inputState.VimEngine = new VimEngine();
+        // TASK078 — vimMode 后注入（首帧关闭，引擎就绪后按用户配置启用）：
+        // 必须沿用构造期已落账的扩展键门控，否则真实交互宿主后启用 vim 时 X/S/Ctrl+R 全失效。
+        if (vimMode && host._inputState.VimEngine is null)
+        {
+            host._inputState.VimEngine = new VimEngine
+            {
+                ExtraBindings = host._hostState.VimExtraBindings,
+                RedoEnabled = host._hostState.VimRedoKey,
+            };
+            host.RefreshVimFooter();
+        }
     }
 
     public void SeedHistory(IEnumerable<string> entries) => host._inputState.History.Seed(entries);

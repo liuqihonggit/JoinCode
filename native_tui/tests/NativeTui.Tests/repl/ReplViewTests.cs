@@ -190,6 +190,55 @@ public sealed class ReplViewTests
     }
 
     [Fact]
+    public void ScrollAway_ShowsHintRow_AndRestoresLayoutAtBottom()
+    {
+        using var screen = new Screen(cols: 60, rows: 12);
+        var view = new ReplView();
+        for (var i = 0; i < 10; i++)
+        {
+            view.Messages.Add(new UserMessageItem($"m{i}"));
+        }
+
+        view.Render(screen, Theme.Dark);
+        Assert.True(view.Messages.Sticky);
+        Assert.StartsWith("? 查看快捷键", RowText.Of(screen, 11, 2, 20).TrimEnd());
+        // 钉底：footer 1 行（行 11），输入底边线行 10
+        Assert.Equal(new string('─', 60), RowText.Of(screen, 10, 0, 60));
+
+        view.Messages.ScrollBy(-3);
+        view.Render(screen, Theme.Dark);
+        Assert.False(view.Messages.Sticky);
+        // 滚离提示占用 footer 左侧状态槽（替换快捷键提示），footer 仍 1 行、输入区不上移
+        var footerRow = RowText.Of(screen, 11, 0, 60);
+        Assert.Contains(ReplView.ScrollAwayHint, footerRow);
+        Assert.DoesNotContain("? 查看快捷键", footerRow);
+        Assert.Equal(new string('─', 60), RowText.Of(screen, 10, 0, 60));
+
+        view.Messages.ScrollToBottom();
+        view.Render(screen, Theme.Dark);
+        Assert.True(view.Messages.Sticky);
+        Assert.DoesNotContain(ReplView.ScrollAwayHint, RowText.Of(screen, 11, 0, 60));
+        Assert.StartsWith("? 查看快捷键", RowText.Of(screen, 11, 2, 20).TrimEnd());
+        Assert.Equal(new string('─', 60), RowText.Of(screen, 10, 0, 60));
+    }
+
+    [Fact]
+    public void ScrollAway_ShortContent_NoHint()
+    {
+        using var screen = new Screen(cols: 60, rows: 12);
+        var view = new ReplView();
+        view.Messages.Add(new UserMessageItem("only"));
+        view.Render(screen, Theme.Dark);
+
+        view.Messages.ScrollBy(-3);
+        view.Render(screen, Theme.Dark);
+
+        Assert.Equal(0, view.Messages.MaxScroll);
+        Assert.DoesNotContain(ReplView.ScrollAwayHint, RowText.Of(screen, 11, 0, 60));
+        Assert.StartsWith("? 查看快捷键", RowText.Of(screen, 11, 2, 20).TrimEnd());
+    }
+
+    [Fact]
     public void MeasureContentHeight_WithSuggestions_AddsSuggestionRows()
     {
         var view = new ReplView

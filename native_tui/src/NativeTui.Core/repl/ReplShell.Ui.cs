@@ -11,6 +11,7 @@ public sealed partial class ReplShell
     internal void AddMessage(IScrollItem item) => _uiStateCtrl.AddMessage(item);
     internal void InsertAtCursor(string insertion) => _uiStateCtrl.InsertAtCursor(insertion);
     internal void ScrollMain(int rows) => _uiStateCtrl.ScrollMain(rows);
+    internal void ScrollMainToBottom() => _uiStateCtrl.ScrollMainToBottom();
     internal void EnterInlineBrowse() => _uiStateCtrl.EnterInlineBrowse();
     internal void ExitInlineBrowse() => _uiStateCtrl.ExitInlineBrowse();
     internal void CopyLastAssistantMessage() => _uiStateCtrl.CopyLastAssistantMessage();

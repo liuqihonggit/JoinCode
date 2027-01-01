@@ -169,6 +169,16 @@ public sealed class ReplView
     /// cols 折行宽 = cols - PromptWidth；单行零折行 = 3 与既有布局逐字节一致）。</summary>
     private int InputHeightOf(int cols) => PromptInputBox.HeightForText(Input, cols);
 
+    /// <summary>滚离底部提示文案（实际返回底部键位与 default_keybindings.yml Scroll 上下文一致）。</summary>
+    internal const string ScrollAwayHint = "↑ 已向上滚动 · Ctrl+End 回底";
+
+    /// <summary>本帧实际渲染用 footer 状态：消息区离开底部且有可滚动历史时挂独立滚离提示行。
+    /// 高度测量与渲染必须共用本方法（否则新增提示行落在 footer frame 之外被裁剪）。</summary>
+    private FooterState DisplayFooter() =>
+        !Messages.Sticky && Messages.MaxScroll > 0
+            ? Footer with { ScrollHint = ScrollAwayHint }
+            : Footer;
+
     /// <summary>设置全局 verbose 开关（transcript 模式消费 — 渲染时经 IVerboseAware 投影给 item 的
     /// 展开接口；item 侧 IsExpanded 联动接线在 item 域，见未决问题）。</summary>
     public void SetVerboseMode(bool verbose) => VerboseMode = verbose;
@@ -207,10 +217,10 @@ public sealed class ReplView
     /// 屏高取此值时消息区恰好全量展示（无滚动窗口），历史自然滚入终端 scrollback。
     /// </summary>
     public int MeasureContentHeight(int cols) =>
-        Messages.MeasureContentHeight(cols) + 1 + InputHeightOf(cols) + QueueHeight + BackgroundTaskHeight + SuggestionHeight + ActionsHeight + HelpHeight + _footer.MeasureHeight(Footer, cols);
+        Messages.MeasureContentHeight(cols) + 1 + InputHeightOf(cols) + QueueHeight + BackgroundTaskHeight + SuggestionHeight + ActionsHeight + HelpHeight + _footer.MeasureHeight(DisplayFooter(), cols);
 
     /// <summary>inline 模式尾部动态区行数（间隔 1 + 输入区（软折行视觉行随宽度增长）+ 排队面板 + 建议区 + 操作条 + 帮助面板 + footer 高度）— 退出清理用。</summary>
-    public int TailHeightOf(int cols) => 1 + InputHeightOf(cols) + QueueHeight + SuggestionHeight + ActionsHeight + HelpHeight + _footer.MeasureHeight(Footer, cols);
+    public int TailHeightOf(int cols) => 1 + InputHeightOf(cols) + QueueHeight + SuggestionHeight + ActionsHeight + HelpHeight + _footer.MeasureHeight(DisplayFooter(), cols);
 
     /// <summary>
     /// 输入光标内容坐标（inline 模式帧尾光标位）— 视觉行投影（DSG044 L3）：行 = 输入区顶线下方第
@@ -219,7 +229,7 @@ public sealed class ReplView
     /// </summary>
     public CursorPos InputCursorPos(int contentRows, int cols, int cursorCol)
     {
-        var footerHeight = _footer.MeasureHeight(Footer, cols);
+        var footerHeight = _footer.MeasureHeight(DisplayFooter(), cols);
         var visualLines = InputLineLayout.Wrap(Input, Math.Max(1, cols - PromptInputBox.PromptWidth));
         var (cursorVisual, displayCol) = PromptInputBox.LocateVisualCursor(Input, visualLines, cursorCol);
         var row = contentRows - footerHeight - ActionsHeight - SuggestionHeight - InputHeightOf(cols) + 1 + cursorVisual;
@@ -325,14 +335,12 @@ public sealed class ReplView
     private int RenderChrome(Screen screen, Theme theme, bool compact)
     {
         var actionsHeight = ActionsHeight;
-        var footerHeight = compact ? 1 : _footer.MeasureHeight(Footer, screen.Cols);
+        var effectiveFooter = compact ? Footer : DisplayFooter();
+        var footerHeight = compact ? 1 : _footer.MeasureHeight(effectiveFooter, screen.Cols);
         var suggestionHeight = SuggestionHeight;
         var queueHeight = QueueHeight;
         var backgroundHeight = BackgroundTaskHeight;
         var footerFrame = new Rect(2, screen.Rows - footerHeight, Math.Max(0, screen.Cols - 4), footerHeight);
-        var effectiveFooter = !Messages.Sticky && !compact && string.IsNullOrEmpty(Footer.Notification)
-            ? Footer with { Notification = "↑ 已向上滚动 · PgDn 回底" }
-            : Footer;
         _footer.Render(screen, footerFrame, theme, effectiveFooter);
 
         if (actionsHeight > 0 && MessageActions is { } actions)

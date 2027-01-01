@@ -138,7 +138,33 @@ public sealed class FooterBar
 
         if (state.Mode == PermissionMode.Auto)
         {
-            if (state.VimMode is null && !state.ModalDialogActive)
+            if (state.ModalDialogActive)
+            {
+                return;
+            }
+
+            if (state.ScrollHint is { Length: > 0 } scrollHint)
+            {
+                if (state.VimMode is null)
+                {
+                    screen.WriteText(frame.Y, frame.X, scrollHint, dim, frame.Right);
+                }
+
+                return;
+            }
+
+            if (state.InputMode == InputMode.Bash)
+            {
+                col = screen.WriteText(frame.Y, col, "! bash 模式", dim, frame.Right);
+                if (state.VimMode is null)
+                {
+                    screen.WriteText(frame.Y, col, " · Enter 执行 · Esc 返回", dim, frame.Right);
+                }
+
+                return;
+            }
+
+            if (state.VimMode is null)
             {
                 screen.WriteText(frame.Y, frame.X, state.Busy ? "esc 打断" : "? 查看快捷键", dim, frame.Right);
             }
@@ -150,7 +176,10 @@ public sealed class FooterBar
         col = screen.WriteText(frame.Y, col, $"{PermissionModeInfo.Symbol(state.Mode)} {PermissionModeInfo.Title(state.Mode)} 已开启", modeStyle, frame.Right);
         col = screen.WriteText(frame.Y, col, "（shift+tab 切换）", dim, frame.Right);
         // 模态对话框打开时 Esc 属于对话框（取消/拒绝），不再展示易误解的「esc 打断」
-        var suffix = state.ModalDialogActive ? null : state.Busy ? "esc 打断" : state.AgentsHint;
+        var suffix = state.ModalDialogActive ? null
+            : state.ScrollHint is { Length: > 0 } suffixScrollHint ? suffixScrollHint
+            : state.InputMode == InputMode.Bash ? "! bash 模式"
+            : state.Busy ? "esc 打断" : state.AgentsHint;
         if (suffix is not null)
         {
             col = screen.WriteText(frame.Y, col, Figures.MiddotSeparator, dim, frame.Right);

@@ -89,6 +89,51 @@ public sealed class MouseWiringTests
     /// 方向翻转 defer 返回 0 行（基准 :208-217 翻转判定窗），第二发提交真翻转回 base 1 行 —
     /// 净 -2 +1 = -1 对称回补；ramp 乘数 floor 后均 1 免疫）。</summary>
     [Fact]
+    public void PageUpPageDown_ViewportMode_ScrollMainByPage()
+    {
+        var harness = Harness.Create(inline: false, seeds: TallSeeds(30));
+        harness.Shell.RenderAndFlush();
+        var before = harness.Shell.View.Messages.ScrollTop;
+        Assert.True(before > 0, "前置：内容超出视口（sticky 钉底 ScrollTop > 0）");
+
+        harness.Shell.HandleRawKeyPress(KeyPress.Named(KeyKind.PageUp));
+        harness.Shell.RenderAndFlush();
+        var afterUp = harness.Shell.View.Messages.ScrollTop;
+        Assert.True(afterUp < before, $"PageUp 应上翻: {before} -> {afterUp}");
+        Assert.False(harness.Shell.View.Messages.Sticky);
+
+        harness.Shell.HandleRawKeyPress(KeyPress.Named(KeyKind.PageDown));
+        harness.Shell.RenderAndFlush();
+        var afterDown = harness.Shell.View.Messages.ScrollTop;
+        Assert.True(afterDown > afterUp, $"PageDown 应下翻: {afterUp} -> {afterDown}");
+    }
+
+    [Fact]
+    public void InlineBrowse_ScrollKeysStayInBrowse_CtrlEndReturnsBottom()
+    {
+        var harness = Harness.Create(inline: true, seeds: TallSeeds(30));
+        harness.Shell.RenderAndFlush();
+        Assert.True(harness.Shell.View.Messages.Sticky);
+
+        // 滚轮上翻进入 inline 浏览态（实时视图 PageUp 保留输入行首旧契约）
+        harness.Shell.HandleRawKeyPress(MouseKey(MouseKind.WheelUp, MouseButton.Left, 0, 0));
+        harness.Shell.RenderAndFlush();
+        harness.Shell.RenderAndFlush();
+        Assert.False(harness.Shell.View.Messages.Sticky);
+        var before = harness.Shell.View.Messages.ScrollTop;
+
+        harness.Shell.HandleRawKeyPress(KeyPress.Named(KeyKind.PageUp));
+        harness.Shell.RenderAndFlush();
+        Assert.False(harness.Shell.View.Messages.Sticky);
+        Assert.True(harness.Shell.View.Messages.ScrollTop < before, "inline 浏览态 PageUp 应继续上翻");
+
+        harness.Shell.HandleRawKeyPress(KeyPress.Named(KeyKind.End, ctrl: true));
+        Assert.True(harness.Shell.View.Messages.Sticky);
+        harness.Shell.RenderAndFlush();
+        Assert.True(harness.Shell.View.Messages.Sticky);
+    }
+
+    [Fact]
     public void WheelDown_AfterWheelUp_ScrollsBackDown()
     {
         var harness = Harness.Create(inline: false, seeds: TallSeeds(30));

@@ -64,6 +64,15 @@ public interface IChatService : IAsyncDisposable {
     Task CompactHistoryAsync(string summary, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 概括到此（/rewind summarize）— 清空当前窗口后写入一条压缩摘要消息，再按原顺序回放边界之后保留的对话消息
+    /// （含 tool-call 元数据原样保留）。
+    /// </summary>
+    /// <param name="summary">边界之前对话的摘要正文；为空时只回放保留消息（摘要生成失败的回滚路径）。</param>
+    /// <param name="preservedMessages">边界之后原样保留的对话消息。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    Task SummarizeHistoryUpToAsync(string? summary, IReadOnlyList<ApiMessage> preservedMessages, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 上下文交接切窗（DSG082）— 清空当前窗口，写入静态系统前缀 + 交接文档 + 保留的最近完整消息。
     /// </summary>
     /// <param name="handoffDocument">校验通过的交接文档。</param>

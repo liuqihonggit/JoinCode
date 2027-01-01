@@ -240,6 +240,7 @@ public sealed partial class SettingsMapper : ServiceEntity {
                 : defaults.IgnoreViolations,
             EnableWeakerNestedSandbox = sandbox.EnableWeakerNestedSandbox ?? defaults.EnableWeakerNestedSandbox,
             EnableWeakerNetworkIsolation = sandbox.EnableWeakerNetworkIsolation ?? defaults.EnableWeakerNetworkIsolation,
+            AllowNewRepositories = sandbox.AllowNewRepositories ?? defaults.AllowNewRepositories,
             Network = MapSandboxNetwork(sandbox.Network, defaults.Network),
             Filesystem = MapSandboxFilesystem(sandbox.Filesystem, defaults.Filesystem),
             Ripgrep = MapSandboxRipgrep(sandbox.Ripgrep, defaults.Ripgrep),
@@ -258,6 +259,7 @@ public sealed partial class SettingsMapper : ServiceEntity {
             AllowUnixSockets = settings.AllowUnixSockets is { Count: > 0 } sockets ? [.. sockets] : defaults.AllowUnixSockets,
             AllowAllUnixSockets = settings.AllowAllUnixSockets ?? defaults.AllowAllUnixSockets,
             AllowLocalBinding = settings.AllowLocalBinding ?? defaults.AllowLocalBinding,
+            AllowLocalPorts = settings.AllowLocalPorts is { Count: > 0 } localPorts ? MapLocalPorts(localPorts) : defaults.AllowLocalPorts,
             HttpProxyPort = MapProxyPort(settings.HttpProxyPort, defaults.HttpProxyPort),
             SocksProxyPort = MapProxyPort(settings.SocksProxyPort, defaults.SocksProxyPort),
         };
@@ -271,6 +273,10 @@ public sealed partial class SettingsMapper : ServiceEntity {
     /// </summary>
     private static PortNumber? MapProxyPort(int? raw, PortNumber? defaults) =>
         raw is { } value ? PortNumber.From(value) : defaults;
+
+    /// <summary>本地端口清单映射 — 逐项经 <see cref="PortNumber.From"/> 校验，越界值 fail-fast 不静默丢弃。</summary>
+    private static List<PortNumber> MapLocalPorts(List<int> raw) =>
+        [.. raw.Select(static value => PortNumber.From(value))];
 
     /// <summary>ripgrep 子配置映射 — command 为空视为未配置，保留默认。</summary>
     private static SandboxRipgrepConfig? MapSandboxRipgrep(SandboxRipgrepSettings? settings, SandboxRipgrepConfig? defaults) {
@@ -291,6 +297,7 @@ public sealed partial class SettingsMapper : ServiceEntity {
             DenyWrite = settings.DenyWrite is { Count: > 0 } denyWrite ? [.. denyWrite] : defaults.DenyWrite,
             DenyRead = settings.DenyRead is { Count: > 0 } denyRead ? [.. denyRead] : defaults.DenyRead,
             AllowRead = settings.AllowRead is { Count: > 0 } allowRead ? [.. allowRead] : defaults.AllowRead,
+            Ask = settings.Ask is { Count: > 0 } ask ? [.. ask] : defaults.Ask,
             AllowManagedReadPathsOnly = settings.AllowManagedReadPathsOnly ?? defaults.AllowManagedReadPathsOnly,
         };
     }

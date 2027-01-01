@@ -219,6 +219,8 @@ public sealed partial class LoopInterventionMiddleware : ServiceEntity, IChatMid
             ToolChoice = original?.ToolChoice ?? ToolChoice.AutoInvoke,
             ExtensionData = original?.ExtensionData ?? new Dictionary<string, JsonElement>(),
             EffortLevel = original?.EffortLevel,
+            Verbosity = original?.Verbosity,
+            ReasoningSummary = original?.ReasoningSummary,
             FastMode = original?.FastMode ?? false,
             FastModelId = original?.FastModelId,
             ContextManagement = original?.ContextManagement

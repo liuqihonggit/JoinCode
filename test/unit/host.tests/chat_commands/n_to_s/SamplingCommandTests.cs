@@ -13,6 +13,8 @@ public sealed class SamplingCommandTests {
         public string? FastModelId => null;
         public float? Temperature { get; set; }
         public int? MaxTokens { get; set; }
+        public VerbosityLevel? Verbosity { get; set; }
+        public ReasoningSummaryMode? ReasoningSummary { get; set; }
     }
 
     private static (SamplingCommand Cmd, StubSettingsProvider Provider, ChatCommandContext Ctx) Create(string arguments) {

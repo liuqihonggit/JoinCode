@@ -45,6 +45,8 @@ parts:
     type: Core.Context.RewindToStartHandler
   - id: service/IChatAdminOperationHandler
     type: Core.Context.SetSystemPromptHandler
+  - id: service/IChatAdminOperationHandler
+    type: Core.Context.SummarizeHistoryUpToHandler
   - id: service/IChatContentReplacer
     type: Core.Context.ChatContentReplacer
   - id: service/IChatContextManager

@@ -36,6 +36,8 @@ public sealed class EffortLevelSettingTests {
     /// <summary>执行设置替身 — 只有 EffortLevel 参与本组断言。</summary>
     private sealed class FakeExecutionSettingsProvider : IExecutionSettingsProvider {
         public EffortLevel EffortLevel { get; set; } = EffortLevel.Auto;
+        public VerbosityLevel? Verbosity { get; set; }
+        public ReasoningSummaryMode? ReasoningSummary { get; set; }
         public bool ThinkingEnabled { get; set; }
         public bool FastMode => false;
         public string? FastModelId => null;

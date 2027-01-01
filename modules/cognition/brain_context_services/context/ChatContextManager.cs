@@ -294,6 +294,16 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
     }
 
     /// <summary>
+    /// 获取纯对话消息（不含系统提示词）— 与撤回/截断同索引口径（对话日志顺序），供概括到此按对话边界切片。
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    public async Task<IReadOnlyList<ApiMessage>> GetDialogueMessagesAsync(CancellationToken cancellationToken = default) {
+        var reply = TcsFactory.Create<IReadOnlyList<ApiMessage>>();
+        _actor.Tell(new GetDialogueMessagesCmd(reply, ResolveSessionId()));
+        return await _actor.AskReplyAsync(reply, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// 将当前聊天上下文持久化保存，包括系统提示词、对话历史和会话统计
     /// </summary>
     public async Task SaveContextAsync(CancellationToken cancellationToken = default) {
@@ -572,6 +582,10 @@ public sealed class ChatContextManager : IChatContextManager, IAsyncDisposable {
                     return true;
                 case GetCanonicalMessageListCmd(var reply, var sessionId):
                     reply.SetResult(MessageList.FromList(_owner.AssembleCanonicalMessages(sessionId)));
+                    return true;
+                case GetDialogueMessagesCmd(var reply, var sessionId):
+                    // 快照拷贝：ToMessages 返回存储内部 List 引用，截断/追加会原地改它，调用方（如概括到此先截断再重建）不能拿到活视图
+                    reply.SetResult(_owner._sessionStore.ToMessages(sessionId).ToList());
                     return true;
                 default: return false;
             }

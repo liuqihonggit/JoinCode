@@ -123,6 +123,7 @@ internal static class CommandTestHarness
         public Task<RewindResult> RewindToStartAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task LoadSessionMessagesAsync(IReadOnlyList<ApiMessageRecord> messages, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task CompactHistoryAsync(string summary, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task SummarizeHistoryUpToAsync(string? summary, IReadOnlyList<ApiMessage> preservedMessages, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task SwitchHandoffWindowAsync(string handoffDocument, IReadOnlyList<ApiMessage> preservedMessages, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public ValueTask DisposeAsync() => default;
     }
@@ -152,6 +153,7 @@ internal static class CommandTestHarness
             CompactHistoryCalls++;
             return Task.CompletedTask;
         }
+        public Task SummarizeHistoryUpToAsync(string? summary, IReadOnlyList<ApiMessage> preservedMessages, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task SwitchHandoffWindowAsync(string handoffDocument, IReadOnlyList<ApiMessage> preservedMessages, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public ValueTask DisposeAsync() => default;
     }

@@ -476,4 +476,34 @@ public enum JccFeatureFlag {
 
     /// <summary>工作流断点恢复-报告子开关（<c>JCC_WORKFLOW_RESUME_REPORT</c>，默认启用；挂在 WorkflowResume 下，开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑）。</summary>
     WorkflowResumeReport,
+
+    /// <summary>概括到此总开关（<c>JCC_REWIND_SUMMARIZE</c>，默认关闭；开启后 /rewind summarize &lt;n&gt; 把前 n 条消息概括为摘要并原样保留其后的消息，对齐 Claude Code /rewind 的 Summarize up to here）。</summary>
+    RewindSummarize,
+
+    /// <summary>概括到此-回执子开关（<c>JCC_REWIND_SUMMARIZE_REPORT</c>，默认启用；挂在 RewindSummarize 下，开启时回执输出概括条数与保留条数，关闭时只输出简短提示）。</summary>
+    RewindSummarizeReport,
+
+    /// <summary>模型选择器搜索框总开关（<c>JCC_PICKER_SEARCH</c>，默认关闭；开启后 /model 交互选择器在可选模型数超过阈值（默认 25）时显示搜索框，按关键字实时过滤模型，对齐 Claude Code 2.1.334）。</summary>
+    PickerSearch,
+
+    /// <summary>模型选择器搜索框-提示子开关（<c>JCC_PICKER_SEARCH_HINT</c>，默认启用；挂在 PickerSearch 下，开启时搜索行显示匹配计数并在无匹配时给出提示，关闭时只显示搜索行与过滤结果）。</summary>
+    PickerSearchHint,
+
+    /// <summary>沙箱细粒度配置总开关（<c>JCC_SANDBOX_FINE_CONFIG</c>，默认关闭；开启后消费 sandbox.filesystem.ask / sandbox.network.allowLocalPorts / sandbox.allowNewRepositories 三个细粒度键，对齐 Claude Code 2.1.346 / 2.1.352 / 2.1.354）。</summary>
+    SandboxFineConfig,
+
+    /// <summary>沙箱细粒度配置-询问确认子开关（<c>JCC_SANDBOX_ASK_CONFIRM</c>，默认启用；挂在 SandboxFineConfig 下，开启时引用 sandbox.filesystem.ask 路径的沙箱内命令取消自动免确认并转用户确认提示）。</summary>
+    SandboxAskConfirm,
+
+    /// <summary>CLI 模型参数总开关（<c>JCC_CLI_TUNING_PARAMS</c>，默认关闭；开启后 --effort 经 JCC_EFFORT_LEVEL 覆盖推理力度，--verbosity 经 JCC_VERBOSITY 写入请求，对齐 Codex 0.180 codex exec 的 --effort / --verbosity / --reasoning-summary）。</summary>
+    CliTuningParams,
+
+    /// <summary>CLI 模型参数-推理摘要子开关（<c>JCC_CLI_TUNING_SUMMARY</c>，默认启用；挂在 CliTuningParams 下，开启时 --reasoning-summary 经 JCC_REASONING_SUMMARY 写入 Responses 请求 reasoning.summary，关闭时忽略该参数）。</summary>
+    CliTuningSummary,
+
+    /// <summary>月度花费读总开关（<c>JCC_MONTHLY_SPEND</c>，默认关闭；开启后 /status 概览显示当月花费与月限额使用率，对齐 Codex 0.178）。</summary>
+    MonthlySpend,
+
+    /// <summary>月度花费警告子开关（<c>JCC_MONTHLY_SPEND_ALERTS</c>，默认启用；挂在 MonthlySpend 下，开启时当月花费达到月限额 70% / 85% 时输出告警行）。</summary>
+    MonthlySpendAlerts,
 }

@@ -37,6 +37,35 @@ public class ResponsesTypesTests {
     }
 
     [Fact]
+    public void ResponsesRequest_WithReasoningSummaryAndText_SerializesSummaryAndVerbosity() {
+        var request = new ResponsesRequest {
+            Model = "gpt-5",
+            Input = JsonDocument.Parse("\"hi\"").RootElement,
+            Reasoning = new ResponsesReasoning { Effort = "high", Summary = "auto" },
+            Text = new ResponsesTextOptions { Verbosity = "low" }
+        };
+
+        var json = JsonSerializer.Serialize(request, NativeJsonContext.Default.ResponsesRequest);
+
+        json.Should().Contain("\"reasoning\":{\"effort\":\"high\",\"summary\":\"auto\"}");
+        json.Should().Contain("\"text\":{\"verbosity\":\"low\"}");
+    }
+
+    [Fact]
+    public void ResponsesRequest_ReasoningSummaryWithoutEffort_OmitsEffort() {
+        var request = new ResponsesRequest {
+            Model = "gpt-5",
+            Input = JsonDocument.Parse("\"hi\"").RootElement,
+            Reasoning = new ResponsesReasoning { Summary = "concise" }
+        };
+
+        var json = JsonSerializer.Serialize(request, NativeJsonContext.Default.ResponsesRequest);
+
+        json.Should().Contain("\"summary\":\"concise\"");
+        json.Should().NotContain("\"effort\"");
+    }
+
+    [Fact]
     public void ResponsesRequest_WithoutOptionalFields_DoesNotSerializeThem() {
         var request = new ResponsesRequest {
             Model = "test-model",
@@ -47,6 +76,7 @@ public class ResponsesTypesTests {
 
         json.Should().NotContain("\"instructions\"");
         json.Should().NotContain("\"reasoning\"");
+        json.Should().NotContain("\"text\"");
         json.Should().NotContain("\"temperature\"");
         json.Should().NotContain("\"max_output_tokens\"");
         // 非可空集合字段默认序列化为空数组（WhenWritingDefault 对非 null 空列表不生效）

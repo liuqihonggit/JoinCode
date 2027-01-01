@@ -44,6 +44,8 @@ public sealed partial class ChatOptionsFactory : ServiceEntity, IChatOptionsFact
             PresencePenalty = chatParams.PresencePenalty,
             ToolChoice = ToolChoice.AutoInvoke,
             EffortLevel = effortLevel,
+            Verbosity = _executionSettingsProvider?.Verbosity,
+            ReasoningSummary = _executionSettingsProvider?.ReasoningSummary,
             ThinkingEnabled = _executionSettingsProvider?.ThinkingEnabled ?? false,
             FastMode = fastMode,
             FastModelId = fastModelId,

@@ -132,7 +132,7 @@
 | `/history` | 查看聊天历史 | — | hist | 是 | — |
 | `/rename` | 重命名当前会话 | new_name* | — | — | — |
 | `/resume` | 恢复之前的会话 | session-id | continue | — | — |
-| `/rewind` | 恢复代码和/或对话到之前的状态 | target=last\|all | checkpoint | — | — |
+| `/rewind` | 恢复代码和/或对话到之前的状态 | target=last\|all\|summarize | checkpoint | — | — |
 | `/session` | 管理历史会话 | action=list\|resume\|delete, id | sessions | — | — |
 
 ## Social

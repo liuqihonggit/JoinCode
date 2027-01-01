@@ -48,6 +48,10 @@ public sealed class SandboxSettings {
     [JsonPropertyName("enableWeakerNetworkIsolation")]
     public bool? EnableWeakerNetworkIsolation { get; init; }
 
+    /// <summary>允许沙箱内命令在项目内克隆或创建 git 仓库（CC 2.1.346 sandbox.allowNewRepositories，macOS 语义）</summary>
+    [JsonPropertyName("allowNewRepositories")]
+    public bool? AllowNewRepositories { get; init; }
+
     /// <summary>自定义 ripgrep 配置</summary>
     [JsonPropertyName("ripgrep")]
     public SandboxRipgrepSettings? Ripgrep { get; init; }

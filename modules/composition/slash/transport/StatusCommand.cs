@@ -23,7 +23,8 @@ public sealed class StatusCommand : ChatCommandBase {
         var services = context.GetCommandServices();
         var version = GetType().Assembly.GetName().Version?.ToString() ?? "unknown";
         var cwd = services.FileSystem.GetCurrentDirectory();
-        var duration = _clock.GetUtcNow() - context.SessionStartedAt;
+        var now = _clock.GetUtcNow();
+        var duration = now - context.SessionStartedAt;
         var fastModeService = ChatCommandBase.GetService<IFastModeService>(context, typeof(IFastModeService));
         var currentModel = fastModeService?.PrimaryModelId ?? "unknown";
         var isFastMode = fastModeService?.IsFastModeActive ?? false;
@@ -49,11 +50,27 @@ public sealed class StatusCommand : ChatCommandBase {
             if (!string.IsNullOrEmpty(capWarning))
                 messageInfo += $"\n  记忆索引:   {TerminalColors.Warning}{capWarning}{AnsiStyleEnumConstants.Reset}";
         }
+        messageInfo = AppendMonthlySpend(messageInfo, context, now);
         var tokenInfo = BuildTokenInfo(context);
         var apiStatus = FormatApiStatus(credential, hubIssue);
         var mcpStatus = FormatMcpStatus(mcpToolCount);
         await ShowStatusPanelAsync(context, version, cwd, duration, providerName, currentModel, provider, modelCount, isFastMode, effortLevel, apiStatus, mcpStatus, messageInfo, tokenInfo).ConfigureAwait(false);
         return ChatCommandResult.Continue();
+    }
+
+    private static string AppendMonthlySpend(string messageInfo, ChatCommandContext context, DateTime now) {
+        if (!JccFeatureFlags.MonthlySpendEnabled) return messageInfo;
+        if (context.GetCommandServices().CostTracker is not { } tracker) return messageInfo;
+        var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var monthlySpent = tracker.GetStatistics(monthStart, now).TotalCostUsd;
+        var configuredCeiling = tracker.GetBudgetStatus().MonthlyLimit;
+        var ceiling = configuredCeiling > 0 ? configuredCeiling : WorkflowConstants.Budget.DefaultMonthlyLimit;
+        var line = MonthlySpendReport.BuildReadoutLine(monthlySpent, ceiling);
+        if (!string.IsNullOrEmpty(line)) messageInfo += $"\n  {line}";
+        var warning = MonthlySpendReport.BuildWarning(monthlySpent, ceiling);
+        if (!string.IsNullOrEmpty(warning))
+            messageInfo += $"\n  月度花费告警: {TerminalColors.Warning}{warning}{AnsiStyleEnumConstants.Reset}";
+        return messageInfo;
     }
 
     private static async Task<int> CountMcpToolsAsync(ChatCommandContext context) {

@@ -23,4 +23,8 @@ public sealed class SandboxFilesystemSettings {
     /// <summary>仅使用受管设置里的允许读取路径</summary>
     [JsonPropertyName("allowManagedReadPathsOnly")]
     public bool? AllowManagedReadPathsOnly { get; init; }
+
+    /// <summary>需要逐次确认的路径清单（CC 2.1.354 sandbox.filesystem.ask；被提示允许前沙箱内命令不能访问）</summary>
+    [JsonPropertyName("ask")]
+    public List<string> Ask { get; init; } = [];
 }

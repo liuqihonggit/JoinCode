@@ -307,6 +307,15 @@ public class ResponsesQueryService : QueryServiceBase {
             request.Reasoning ??= new ResponsesReasoning { Effort = "high" };
         }
 
+        if (settings?.ReasoningSummary is { } summary && summary != ReasoningSummaryMode.None) {
+            request.Reasoning ??= new ResponsesReasoning();
+            request.Reasoning.Summary = summary.ToValue();
+        }
+
+        if (settings?.Verbosity is not null) {
+            request.Text = new ResponsesTextOptions { Verbosity = settings.Verbosity.Value.ToValue() };
+        }
+
         if (settings?.ToolChoice == ToolChoice.AutoInvoke && kernel != null) {
             var tools = BuildBaseTools(kernel);
             if (tools.Count > 0) {
@@ -434,6 +443,7 @@ public class ResponsesQueryService : QueryServiceBase {
             ToolChoice = originalRequest.ToolChoice,
             ToolGroups = originalRequest.ToolGroups,
             Reasoning = originalRequest.Reasoning,
+            Text = originalRequest.Text,
             ToolDescriptions = descriptions
         };
     }

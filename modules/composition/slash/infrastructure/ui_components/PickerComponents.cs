@@ -64,30 +64,42 @@ public sealed class ModelPicker {
     /// <summary>
     /// 渲染模型选择列表为带选中标记和操作提示的文本
     /// </summary>
-    /// <param name="models">可选模型数组</param>
+    /// <param name="models">可选模型数组（搜索开启时传入过滤后的可见条目）</param>
     /// <param name="selectedIndex">当前选中索引</param>
     /// <param name="currentModelId">当前模型 ID</param>
     /// <param name="providerName">供应商名称</param>
     /// <param name="effortLevel">推理努力级别</param>
     /// <param name="isFastModeActive">是否启用快速模式</param>
+    /// <param name="search">搜索框视图；null 时保持无搜索框的原有渲染</param>
     /// <returns>渲染后的文本</returns>
-    public string Render(ModelEntry[] models, int selectedIndex, string currentModelId, string providerName, EffortLevel effortLevel, bool isFastModeActive) {
+    public string Render(ModelEntry[] models, int selectedIndex, string currentModelId, string providerName, EffortLevel effortLevel, bool isFastModeActive, ModelPickerSearchView? search = null) {
         var sb = new StringBuilder();
         sb.AppendLine($"{AnsiStyleEnumConstants.Bold}模型选择 ({providerName}){AnsiStyleEnumConstants.Reset}");
         sb.AppendLine();
-
+        if (search is not null) sb.AppendLine(FormatSearchLine(search, models.Length));
         for (var i = 0; i < models.Length; i++) {
             var model = models[i];
             var marker = model.Id.Equals(currentModelId, StringComparison.OrdinalIgnoreCase) ? " *" : "";
             var selector = i == selectedIndex ? ">" : " ";
             sb.AppendLine($"  {selector} {model.DisplayName}{marker}");
         }
-
+        if (search is not null && models.Length == 0 && search.ShowHint) {
+            sb.AppendLine($"  {TerminalColors.Muted}没有匹配「{search.Keyword}」的模型{AnsiStyleEnumConstants.Reset}");
+        }
         sb.AppendLine();
         sb.AppendLine($"  推理力度: {effortLevel.ToValue()} | 快速模式: {(isFastModeActive ? "开启" : "关闭")}");
-        sb.AppendLine($"{TerminalColors.Muted}  ↑↓ 选择 | ←→ 推理力度 | Enter 确认 | Esc 取消{AnsiStyleEnumConstants.Reset}");
-
+        sb.AppendLine(search is null
+            ? $"{TerminalColors.Muted}  ↑↓ 选择 | ←→ 推理力度 | Enter 确认 | Esc 取消{AnsiStyleEnumConstants.Reset}"
+            : $"{TerminalColors.Muted}  ↑↓ 选择 | ←→ 推理力度 | 输入关键字过滤 | Backspace 删除 | Enter 确认 | Esc 取消{AnsiStyleEnumConstants.Reset}");
         return sb.ToString();
+    }
+
+    private static string FormatSearchLine(ModelPickerSearchView search, int visible) {
+        var keyword = string.IsNullOrEmpty(search.Keyword)
+            ? (search.ShowHint ? "（输入关键字过滤）" : string.Empty)
+            : search.Keyword;
+        var counter = search.ShowHint ? $"  匹配 {visible}/{search.Total}" : string.Empty;
+        return $"{TerminalColors.Primary}  搜索: {keyword}{TerminalColors.Muted}{counter}{AnsiStyleEnumConstants.Reset}";
     }
 
     /// <summary>

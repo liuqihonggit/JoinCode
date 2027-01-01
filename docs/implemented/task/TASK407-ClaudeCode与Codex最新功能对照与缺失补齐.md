@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 16 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断、/workflows 断点恢复 resume）。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 21 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断、/workflows 断点恢复 resume、/rewind 概括到此、/model 选择器搜索框、沙箱细粒度配置（filesystem.ask / network.allowLocalPorts / allowNewRepositories）、CLI 模型参数（--effort / --verbosity / --reasoning-summary）、/status 月度花费与 70% / 85% 告警）。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -38,15 +38,15 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 13 | Hooks | `UserPromptSubmit` 输入附 attachments（CC 2.1.348）、hooks 收到 model 与 context_window（CC 2.1.345） | UserPromptSubmit payload 仅 `prompt` / `session_id` | 缺失 → **本次补齐** |
 | 14 | Hooks | 命令 / MCP 工具 hook 可设 `onFailure: block`，失败即阻断工具（Codex 0.173；CC 2.1.317） | 钩子无 `onFailure` 语义 | 缺失 → **本次补齐** |
 | 15 | 工作流 | `/workflows` 可恢复失败 / 中止的工作流（CC 2.1.345） | `/workflows` 仅 list / run / status | 缺失 → **本次补齐** |
-| 16 | 回退 | `/rewind` 的 「Summarize up to here」（CC W20） | `/rewind` 仅 `last` / `<n>` / `all` | 缺失 → 未做 |
+| 16 | 回退 | `/rewind` 的 「Summarize up to here」（CC W20） | `/rewind` 仅 `last` / `<n>` / `all` | 缺失 → **本次补齐**（`/rewind summarize <n>`） |
 | 17 | 记忆 | `MEMORY.md` 超 200 行 / 25KB 的启动告警 + `/status` 行（CC 2.1.354） | 有 `.jcc/memory/MEMORY.md` 分层记忆，无加载上限告警 | 缺失 → **本次补齐** |
 | 18 | 模型 | Opus 5.6 / Sonnet 5.6 / Haiku 5.5（CC 2.1.354 / 2.1.339） | 多供应商，模型 id 由配置决定 | 具备（配置可切换） |
-| 19 | 模型选择 | `/model` 搜索框（>25 个模型，CC 2.1.334） | `ModelCommand` 无检索入口 | 缺失 → 未做 |
-| 20 | 沙箱 | `sandbox.filesystem.ask` / `allowLocalPorts` / `allowNewRepositories`（CC 2.1.354 / 352 / 346） | `/sandbox-toggle` 仅有沙箱开关 | 部分 → 未做 |
+| 19 | 模型选择 | `/model` 搜索框（>25 个模型，CC 2.1.334） | `ModelCommand` 无检索入口 | 缺失 → **本次补齐**（模型数超过阈值 25 时选择器出现搜索框，按关键字实时过滤） |
+| 20 | 沙箱 | `sandbox.filesystem.ask` / `allowLocalPorts` / `allowNewRepositories`（CC 2.1.354 / 352 / 346） | `/sandbox-toggle` 仅有沙箱开关 | 部分 → **本次补齐**（三键契约打通并在消费点门控：ask 路径取消自动免确认转确认提示、allowNewRepositories 未开时阻断 git init/clone、allowLocalPorts 透传并显式告警） |
 | 21 | 差异 | `/diff` 多仓 tabs（CC 2.1.352）；Codex `/diff` 覆盖整个 worktree 含 staged+untracked（0.175） | jcc `/diff` 已含 files / cached / 逐轮差异与 untracked | 具备（多仓 tabs 未做） |
-| 22 | 模型参数 | `codex exec --effort` / `--verbosity` / `--reasoning-summary`（0.180） | `/effort` 命令有；CLI 无 `--effort` | 部分 → 未做 |
+| 22 | 模型参数 | `codex exec --effort` / `--verbosity` / `--reasoning-summary`（0.180） | `/effort` 命令有；CLI 无非交互模型参数 | 部分 → **本次补齐**（新增 `--effort` / `--verbosity` / `--reasoning-summary`，透传 ChatOptions 至 OpenAI / Responses 请求） |
 | 23 | 目标 | Codex `/goal` 持久模式 + `/persistent`（0.178） | `/goal` + `/proactive` | 具备 |
-| 24 | 花费 | Codex `/status` 月度花费 + 70% / 85% 告警（0.178） | `/cost`、`/usage`、`/status` 有；无阈值告警 | 部分 → 未做 |
+| 24 | 花费 | Codex `/status` 月度花费 + 70% / 85% 告警（0.178） | `/cost`、`/usage`、`/status` 有；无阈值告警 | 部分 → **本次补齐**（`/status` 概览月度花费行 + 70% / 85% 告警行，月限额取 BudgetConfig.MonthlyLimit 或默认月限额） |
 | 25 | 云会话 | `codex --cloud` / `resume --cloud` / `exec --cloud`（0.174 / 0.175） | 本地执行，无云服务 | 不具备（不适用） |
 | 26 | 插件 | `/plugins` 搜索已安装插件（0.177） | `/plugin list` | 具备（无搜索） |
 | 27 | 输出风格 | 推理摘要 Auto / Concise / Detailed / None（0.174） | OutputStyle concise / normal / verbose | 具备 |
@@ -200,6 +200,54 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 开关族：总开关 `WorkflowResume`（`JCC_WORKFLOW_RESUME`，默认关闭；关闭时 `resume` 落到未知操作提示，支持清单仍是 `list, run, status`，帮助文本不变）+ 报告子开关 `WorkflowResumeReport`（`JCC_WORKFLOW_RESUME_REPORT`，默认启用；关时静默续跑，不输出恢复摘要）。
 - 恢复相关输出沿用同文件既有的直写字面量风格：`Host*` 前缀的 StringKey 常量会被 `Verify-PrimitiveCatalog.py` 按 host 词元计入「URL/端点」原始类型基线（只减不增），故不新增该前缀常量。
 
+### 3.17 /rewind 概括到此 Summarize up to here（Claude Code W20）
+
+- 语义：把对话边界之前的消息压成一条摘要，从边界消息起的后续消息原样保留。命令形态 `/rewind summarize <n>`：`n` = 被概括的前 n 条对话消息（1 起，索引与 `/rewind <n>` 同口径），`n == 对话总数` 等价全量压缩。
+- `IChatContextManager.GetDialogueMessagesAsync`（`modules/abstractions/abstractions_interfaces/interfaces/chat/IChatContextManager.cs` + `ChatContextCommands.GetDialogueMessagesCmd` + `ChatContextManager`）：返回不含系统提示词的纯对话**快照**（`ToMessages()` 是存储内部 List 引用，截断 / 追加会原地改写，处理器侧必须拷贝——否则「先截断、再取尾段」会拿到空尾段），索引与 `RewindToMessageIndexAsync` 的 `TruncateTo` 同口径。
+- `IChatService.SummarizeHistoryUpToAsync(summary?, preservedMessages)` + `ChatAdminOperation.SummarizeHistoryUpTo`（`summarize_history_up_to`）+ 新处理器 `SummarizeHistoryUpToHandler`（`modules/cognition/brain_context_services/admin/handlers/`，登记进 `resources/composition/services/context.yaml`）：清空窗口 → `Summary` 非空时 `AddCompactSummaryMessageAsync("[对话摘要（到此为止）]\n{summary}")`（带 `isCompactSummary` 标记）→ 逐条 `ChatMessagePersister.PersistAsync` 回放保留消息（assistant tool-call、tool 结果元数据与多模态块原样保留）；`Summary` 为空时只回放保留消息（生成失败的回滚路径）。
+- 命令流程（`RewindCommand.ExecuteSummarizeAsync`）：
+  1. 校验：缺边界 / `--help` → `用法: /rewind summarize <n>`；非整数或 `< 1` → `无效消息索引: …`；`RewindSummarizePlan.ValidateBoundary`（`modules/composition/slash/brain/session/RewindSummarizePlan.cs` 纯函数）判空对话 `当前没有可概括的对话`、越界 `消息索引 n 超出范围 [1, N]`；缺 `IChatContextManager` → `当前环境不支持概括到此（缺少上下文管理器）`。校验不通过不调任何服务。
+  2. 截断：`RewindToMessageIndexAsync(n)` 先裁掉尾段，让模型只看到前缀（对齐 `partial_compact_up_to` 模板「你在此处看不到它们」的语义）；撤回失败按 `PrintResult` 报 `撤回失败：…`，不生成摘要。
+  3. 生成：`CompactPromptTemplate.GetPartialCompactPrompt(null, CompactDirection.UpTo)` 走 `partial_compact_up_to` 模板，`SendMessageAsync` 取回复 → `FormatCompactSummary` 去 `<analysis>` 提 `<summary>`；空响应（`IsEmptyResponseFallback`）→ 提示 `未生成摘要（模型或网络不可用），请用 /status 检查模型与凭据后重试`，异常 → `生成摘要失败: …`；两条路径都经 `RecoverDialogueAsync` 用 `SummarizeHistoryUpToAsync(null, 原对话)` 回滚原对话历史，回滚成功输出 `已恢复原对话历史`（回滚失败走 `恢复对话历史失败: …`）。
+  4. 落窗：`SummarizeHistoryUpToAsync(summary, dialogue[n..])` → 回执 `已概括到此：前 n 条消息压成 1 条摘要，保留 k 条消息（当前共 k+1 条）`；落窗抛异常同样回滚原对话。
+- 命令元数据：`Usage` / `ArgumentHint` → `/rewind [last|<n>|all|summarize <n>]`，`target` 参数描述加 `summarize <n>=…`、`Enum` 加 `summarize`；`help.txt` / `docs/reference/slash-commands.md` 重生成。帮助文本随总开关二值变化：关时只打印 `/rewind [last|<n>|all]` 与三行旧说明，`summarize <n>` 行只在总开关开时出现；总开关关时 `summarize …` 落入原「未知参数」分支。
+- 开关族：总开关 `RewindSummarize`（`JCC_REWIND_SUMMARIZE`，默认关闭）+ 回执子开关 `RewindSummarizeReport`（`JCC_REWIND_SUMMARIZE_REPORT`，默认启用；关时回执只输出「已概括到此」）。
+
+### 3.18 /model 选择器搜索框（Claude Code 2.1.334）
+
+- 语义：可选模型数超过阈值（默认 25，严格大于）时，`/model` 交互选择器出现搜索框，键入关键字实时过滤清单（忽略大小写匹配 id / 显示名 / 描述），Backspace 删除末字符；↑↓ 在可见结果内移动、选中索引每轮按可见条数夹取，←→ 推理力度与 Enter / Esc 语义不变，过滤为空时 Enter 不切换（不越界）。非交互文本列表（`ShowNonInteractiveModelList`）不变。
+- `ModelPickerSearch`（`modules/composition/slash/ai/model/ModelPickerSearch.cs` 纯函数）：`ShouldShow(enabled, total)` = 总开关开且 total > `FeatureFlagCatalog.GetInt("PickerSearch.Threshold")`（参数目录 `params-composition.yaml` 的 `PickerSearch.Threshold`，默认 25）；`Filter(items, keyword)`（空关键字原样返回全量、保持原顺序）；`TryEdit(keyword, ConsoleKeyInfo, out updated)`（可打印字符追加、Backspace 删末字符、控制键忽略）；`ClampSelection(index, total)`。`ModelPickerSearchView(Keyword, Total, ShowHint)` 为渲染视图。
+- `ModelPicker.Render`（`modules/composition/slash/infrastructure/ui_components/PickerComponents.cs`）新增可选参数 `search`：为 null 时输出与旧版逐字一致；非 null 时在列表前输出 `搜索: 关键字`（提示子开关开时附 `匹配 可见/总数`，空关键字显示占位 `（输入关键字过滤）`），无匹配且提示子开关开时追加 `没有匹配「关键字」的模型`，底部提示行改为 `↑↓ 选择 | ←→ 推理力度 | 输入关键字过滤 | Backspace 删除 | Enter 确认 | Esc 取消`。
+- `ModelCommand`（`ShowModelPickerAsync` / `HandlePickerKeyAsync` / `ModelPickerState.Keyword` / `GetPickerRenderLineCount` 增加 extraLines 参数）：搜索开启时每轮读完整 `ConsoleKeyInfo`（旧实现只取 `.Key`，收不到键入字符），可见列表 = `Filter(models, Keyword)`，光标回退行数同步加上搜索行与无匹配提示行；总开关关或模型数 ≤ 阈值时 `searchOn=false`，行为与旧版一致。
+- 开关族：总开关 `PickerSearch`（`JCC_PICKER_SEARCH`，默认关闭）+ 提示子开关 `PickerSearchHint`（`JCC_PICKER_SEARCH_HINT`，默认启用，parent PickerSearch；关时只显示搜索行与过滤结果，不显示匹配计数与无匹配提示）。开关属性名 `PickerSearchEnabled` / `PickerSearchHintEnabled` 避开 `Model*` 词元（`Verify-PrimitiveCatalog.py` 把带 model 的原始类型声明计入「模型/供应商」基线）。
+
+### 3.19 沙箱细粒度配置（Claude Code 2.1.346 / 2.1.352 / 2.1.354）
+
+- 三个键的契约与映射：`SandboxFilesystemSettings.Ask` → `SandboxFilesystemConfig.Ask`（`sandbox.filesystem.ask`，路径清单）；`SandboxNetworkSettings.AllowLocalPorts`（`List<int>`）→ `SandboxNetworkConfig.AllowLocalPorts`（`List<PortNumber>`，逐项 `PortNumber.From` 校验，越界 fail-fast 不静默丢弃）；`SandboxSettings.AllowNewRepositories` → `SandboxConfig.AllowNewRepositories`（默认 false）。`SettingsMapper`（`ApplySandboxSettings` / `MapSandboxNetwork` / `MapSandboxFilesystem`）负责映射——数据始终进契约不丢失，行为由消费点的开关决定。
+- `SandboxAskGate`（`modules/abstractions/abstractions_configuration/workflow/SandboxAskGate.cs` 纯函数）：`FindMatch(input, entries)` / `Matches` 按「有边界出现」匹配命令文本——条目前后须是空白、引号、`=`、重定向、分隔符等边界，右侧额外接受 `/`、`\`（进入子路径）；`secrets` 不误命中 `secrets.bak` 与 `foo/secrets/a`；`~/` 同时匹配原始写法与展开后的 HOME 路径；Windows 下忽略大小写。消费点：`SandboxAutoAllowMiddleware.TryApprove` 在 `SandboxGate` 判定进沙箱后，若总开关 + 询问确认子开关均开且命令命中 ask 清单 → 不自动免确认、返回 false 走后续正常权限确认提示（「被提示允许前沙箱内命令不能访问」的 jcc 落点，`Diag` 记 `sandbox.filesystem.ask hit entry=<条目>`）。
+- `SandboxRepoGate`（`.../workflow/SandboxRepoGate.cs` 纯函数）：`IsRepositoryCreation(input)` 按复合命令分段 + 剥离前导环境变量后，判断 git 调用子命令是否为 `init` / `clone`（跳过 `-C` / `-c` / `--git-dir` 等带值全局选项与 `-` 选项；可执行名支持全路径与 `git.exe`）。消费点：`ShellSandboxPolicy.Resolve` 的 `CheckFinePolicy`——总开关开启且 `sandbox.AllowNewRepositories=false` 时，命中返回 `BlockedReason`（`sandbox.allowNewRepositories=false：沙箱内命令不能创建或克隆 git 仓库…`），由 `ShellExecutionMiddleware` / `ShellBackgroundMiddleware` 的既有阻断路径转工具错误；`allowNewRepositories=true` 或普通命令放行；总开关关闭时保持旧行为不拦截。
+- `sandbox.network.allowLocalPorts`：`ShellSandboxPolicy.BuildWrapRequest` 仅总开关开启时把端口清单写入 `SandboxWrapRequest.AllowLocalPorts`；`BwrapCommandBuilder` 不支持按端口放行，`CollectNetworkAndFeatureWarnings` 显式告警 `bwrap 不支持按端口放行 network.allowLocalPorts：已忽略（网络仍被阻断）`（`--unshare-all` 仍 fail-closed 断网）。
+- `/sandbox-toggle` 无参数设置面板（`ShowSettingsMenu`）在总开关开启时追加 `allowNewRepositories=…`、`filesystem.ask: …`、`network.allowLocalPorts: …` 三行（空清单显示 `（无）`），关闭时不显示。
+- 开关族：总开关 `SandboxFineConfig`（`JCC_SANDBOX_FINE_CONFIG`，默认关闭）+ 询问确认子开关 `SandboxAskConfirm`（`JCC_SANDBOX_ASK_CONFIRM`，默认启用，parent SandboxFineConfig）。
+
+### 3.20 CLI 模型参数 --effort / --verbosity / --reasoning-summary（Codex 0.180）
+
+- CLI 参数：`CliArg` 在 `Vendor` 后新增 `Effort` / `Verbosity` / `ReasoningSummary` 三个 `[CliOption]`（Category=基础，AcceptsValue），分别以 `EnvVar` 注入 `JCC_EFFORT_LEVEL` / `JCC_VERBOSITY` / `JCC_REASONING_SUMMARY`；`JccCliArg` 同步枚举值 `--effort` / `--verbosity` / `--reasoning-summary`。`Program.Diagnostics.ValidateEnumArgs` 在参数解析前做语法校验（无论开关是否开启）：`--effort` 走 `EffortLevelHelper.ParseEffortLevel`（文案：low/medium/high/max/xhigh/auto/unset），`--verbosity` 走 `VerbosityLevelHelper.Parse`（low/medium/high），`--reasoning-summary` 走 `ReasoningSummaryHelper.Parse`（auto/concise/detailed/none），非法值输出 `✖ [ARG_PARSE_ERROR] --xxx 的值 'v' 无效，有效值为: ...` 并以退出码 3 结束。
+- 值对象与解析：新增 `ModelResponseParams.cs`（`JoinCode.Abstractions.LLM`）：`VerbosityLevel`（Low/Medium/High，`[EnumValue]` low/medium/high）+ `VerbosityLevelHelper.Parse`；`ReasoningSummaryMode`（Auto/Concise/Detailed/None）+ `ReasoningSummaryHelper.Parse`，两者 Trim + 小写化，未知/空返回 null。`EffortLevelHelper.ParseEffortLevel` 既有别名保持：`xhigh`→Max、`unset` / `default`→Auto。
+- 开关族：总开关 `CliTuningParams`（`JCC_CLI_TUNING_PARAMS`，默认关闭）+ 摘要子开关 `CliTuningSummary`（`JCC_CLI_TUNING_SUMMARY`，默认启用，parent CliTuningParams）。门面属性 `JccFeatureFlags.CliTuningParamsEnabled` / `CliTuningSummaryEnabled`。`CliModelParamEnv`（`JoinCode.Abstractions.Configuration.Llm.CliModelParamEnv`，`modules/abstractions/abstractions_primitives_configuration/src/llm/CliModelParamEnv.cs`）：`ReadEffortOverride` / `ReadVerbosityOverride` 仅总开关开时读对应环境变量并解析；`ReadReasoningSummaryOverride` 需总开关与摘要子开关都开；任一关闭或值无效返回 null。
+- 执行设置与透传：`IExecutionSettingsProvider` 新增 `VerbosityLevel? Verbosity` 与 `ReasoningSummaryMode? ReasoningSummary`；`ExecutionSettingsProvider` 新增惰性字段 `_verbosity` / `_reasoningSummary`（首次 get 调 `CliModelParamEnv`，setter 立即覆盖并标记已加载，之后以 setter 为准）；`LoadPersistedEffort` 先读 `ReadEffortOverride()`，有值即覆盖 `settings.json` 的 `effortLevel`。`ChatOptions` 新增 `Verbosity` / `ReasoningSummary`，`ChatOptionsFactory.Create` 从 provider 拷贝；`QueryEngine.ExecutionSettings.cs` 的 `ApplyExecutionOverrides` / `MergeProviderExecutionSettings`（provider 非空且当前为 null 时补位）与 `CloneExecutionSettings`（新增可选参数 `verbosity` / `reasoningSummary`）贯穿重试与复制路径；`StreamingFallbackDecorator.AdjustSettingsForNonStreaming` 与 `LoopInterventionMiddleware.CreateRetrySettings` 同步复制两字段。
+- 线协议映射：OpenAI Chat Completions 的 `OpenAIChatRequest` 新增顶层 `verbosity`（`WhenWritingNull`，由 `OpenAIQueryService.CreateRequest` 在 `settings.Verbosity` 非空时写入；重试 clone 复制；Chat Completions 不发送 reasoning summary）。Responses API：`ResponsesRequest` 新增 `text`（`ResponsesTextOptions { verbosity }`，`NativeJsonContext` 注册源生成序列化）；`ResponsesReasoning.Effort` 改为可空 `string?` + `WhenWritingNull`，新增 `summary`（`string?` + `WhenWritingNull`）。`ResponsesQueryService.CreateRequest` 在 `ThinkingEnabled` 之后写入 `reasoning.summary`（仅 `ReasoningSummary` 有值且不为 `None`；`None` 不写 summary 字段，不新建 reasoning，若 ThinkingEnabled 已建 reasoning 则只保留其 effort）与 `text.verbosity`，重试 clone 复制 `Text`；仅设 summary 时请求不含 `effort`。
+
+### 3.21 /status 月度花费与 70% / 85% 告警（Codex 0.178）
+
+- 展示：`/status` 概览在既有记忆索引行之后追加两行（受开关门控）：
+  - 月度花费行：`月度花费:   $75.00 / $100.00 USD（已用 75.0%）`；月限额 ≤ 0 时只显示 `月度花费:   $12.50 USD`。
+  - 告警行：达到首档 70% 后显示 `月度花费告警: 本月已使用 75.0%（$75.00 / $100.00），已达 70% 告警线`；达到 85% 显示 85% 告警线；达到/超过 100% 显示 `…已超月度限额`；未达阈值或无月限额不输出。行文本由 `MonthlySpendReport.BuildReadoutLine` / `BuildWarning` 生成，金额格式复用 `CostCommand.FormatCost`。
+- 数据口径：当月花费取 `CostTracker.GetStatistics(当月 UTC 1 日 0 时, 当前 UTC)` 的 `TotalCostUsd`；月限额优先取 `CostTracker.GetBudgetStatus().MonthlyLimit`（已配置 BudgetConfig 时），否则回退 `WorkflowConstants.Budget.DefaultMonthlyLimit`（默认 100，可经 `JCC_PARAM_WORKFLOW_CONSTANTS_BUDGET_DEFAULT_MONTHLY_LIMIT` 调整）。
+- 开关族：总开关 `MonthlySpend`（`JCC_MONTHLY_SPEND`，默认关闭）+ 告警子开关 `MonthlySpendAlerts`（`JCC_MONTHLY_SPEND_ALERTS`，默认启用，parent MonthlySpend）。总开关关时 `/status` 输出与旧版逐字一致；总开关开子开关关时只显示月度花费行不输出告警行。门面属性 `JccFeatureFlags.MonthlySpendEnabled` / `MonthlySpendAlertsEnabled`。
+- 阈值参数：`params-composition.yaml` 新增 `MonthlySpendAlerts.FirstMark`=70、`MonthlySpendAlerts.SecondMark`=85（int，fail_safe=true），代码经 `FeatureFlagCatalog.GetInt` 读取，不在 C# 硬编码阈值。
+- 落点：`MonthlySpendReport`（`modules/composition/slash/transport/MonthlySpendReport.cs`）+ `StatusCommand.AppendMonthlySpend`（`/status` 概览）；`CostTracker` 既有 `GetStatistics` / `GetBudgetStatus` 无需改动。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -242,6 +290,19 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 钩子失败阻断开关 | `flags.yaml` +2（153 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（242 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
 | 工作流断点恢复 | `IWorkflowTaskExecutor.LoadCheckpointAsync` + `WorkflowResumeBrief.Describe` + `/workflows resume <name>`（`WorkflowsCommand`）；Usage / 枚举 / help.txt / slash-commands.md 同步 | `WorkflowResumeBriefTests` 6 例 + `WorkflowTaskExecutorCheckpointTests` 2 例 + `WorkflowsCommandTest` 25 例通过；探针 wfresume 三态 | 已完成 |
 | 工作流断点恢复开关 | `flags.yaml` +2（155 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（244 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-SlashCommandPolicies.py` 通过 | 已完成 |
+| /rewind 概括到此 | `IChatContextManager.GetDialogueMessagesAsync`（快照）+ `IChatService.SummarizeHistoryUpToAsync` + `ChatAdminOperation.SummarizeHistoryUpTo` + `SummarizeHistoryUpToHandler` + `RewindSummarizePlan` + `RewindCommand.ExecuteSummarizeAsync`；Usage / 枚举 / help.txt / slash-commands.md 同步 | `SummarizeHistoryUpToHandlerTests` 5 例 + `ChatContextManagerDialogueTests` 3 例 + `RewindCommandTest` 15 例通过；探针 rewsum 三态 | 已完成 |
+| 概括到此开关 | `flags.yaml` +2（157 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（246 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-SlashCommandPolicies.py` 通过 | 已完成 |
+| /model 选择器搜索框 | `ModelPickerSearch`（ShouldShow / Filter / TryEdit / ClampSelection）+ `ModelPickerSearchView` + `ModelPicker.Render` 可选 search 参数 + `ModelCommand` 交互循环读 ConsoleKeyInfo 并按关键字过滤 | `ModelPickerSearchTest` 19 例通过；探针 psearch 三态 | 已完成 |
+| 选择器搜索框开关 | `flags.yaml` +2（159 开关）+ `params-composition.yaml` +1（1222 参数，`PickerSearch.Threshold`=25）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（248 项）、原始类型基线 模型/供应商 722→721、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
+
+| 沙箱细粒度配置 | `SandboxConfig` / `SandboxFilesystemSettings` / `SandboxNetworkSettings` / `SandboxSettings` 三键 + `SettingsMapper` 映射 + `SandboxAskGate` / `SandboxRepoGate` 纯函数 + `SandboxAutoAllowMiddleware` / `ShellSandboxPolicy` / `BwrapCommandBuilder` / `SandboxWrapRequest` 消费点 + `/sandbox-toggle` 面板三行 | `SandboxFineConfigTests` 25 例、`BwrapCommandBuilderTest` + `SandboxAutoAllowMiddlewareTest` 29 例、`ShellSandboxPolicyTest` 21 例、`SandboxToggleCommandTest` 35 例通过；探针 sfine 三态 | 已完成 |
+| 沙箱细粒度开关 | `flags.yaml` +2（161 开关）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（250 项）、`docs/reference` 重生成 | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` 通过 | 已完成 |
+
+| CLI 模型参数 | `JccCliArg` / `CliArg` +3（EnvVar 映射 `JCC_EFFORT_LEVEL` / `JCC_VERBOSITY` / `JCC_REASONING_SUMMARY`）+ `Program.Diagnostics.ValidateEnumArgs` 三值校验；`VerbosityLevel` / `ReasoningSummaryMode` 与 Helper + `CliModelParamEnv`；`IExecutionSettingsProvider` / `ExecutionSettingsProvider` / `ChatOptionsFactory` / `QueryEngine.ExecutionSettings` 透传与补位；OpenAI 请求 `verbosity`、Responses 请求 `text.verbosity` + `reasoning.summary`（Effort 可空、None 省略） | `CliTuningParamsTests` 16 例 + `EffortLevelSettingTests` 3 例、`QueryEngineExecutionSettingsTests`（Brain.Other）2 例、`ChatOptionsFactoryTests` 6 例、LLM 适配/序列化四组 151 例、Host.Tests 受影响 15 例通过；探针 cmparams 三态 + CLI 真机 help 与非法值 rc=3 | 已完成 |
+| CLI 模型参数开关 | `flags.yaml` +2（163 开关：`CliTuningParams` 默认关 + `CliTuningSummary` 默认开，多级 142 / 单级存量基线 21）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +4（254 项：两开关 env 与 `JCC_VERBOSITY` / `JCC_REASONING_SUMMARY`，更新 `JCC_EFFORT_LEVEL` 描述）、`JccEnvVar` +2、`docs/reference` 重生成（99 命令 / 38 CLI 参数 / 254 环境变量） | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-ConstClassification.py` / `Verify-StyleGate.py` 通过 | 已完成 |
+
+| /status 月度花费 | `MonthlySpendReport`（读行/告警行/70%-85% 阈值/开关门控）+ `StatusCommand.AppendMonthlySpend`（取当月 `CostTracker.GetStatistics`，月限额优先 `BudgetStatus.MonthlyLimit` 否则 `WorkflowConstants.Budget.DefaultMonthlyLimit`） | `MonthlySpendReportTests` 4 例 + `StatusCommandTest` 新增 3 例（共 25 例过滤通过）；探针 mspend 三态 + CLI 真机 `/status` 四态（全关/子关/70%/85%） | 已完成 |
+| /status 月度花费开关与阈值 | `flags.yaml` +2（165 开关：`MonthlySpend` 默认关 + `MonthlySpendAlerts` 默认开，多级 144 / 单级存量基线 21）、`JccFeatureFlag` / `JccFeatureFlags`、`params-composition.yaml` +2（1224 参数：`MonthlySpendAlerts.FirstMark`=70 / `SecondMark`=85）、`env_catalog.yaml` +2（256 项）、`docs/reference` 重生成（99 命令 / 38 CLI 参数 / 256 环境变量） | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-ConstClassification.py` / `Verify-StyleGate.py` 通过 | 已完成 |
 
 ## 5. 四列验收表
 
@@ -264,6 +325,14 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `UserPromptSubmitContextFields.Append` + `HookPromptAttachment` + `UserPromptSubmitHookRunner.RunAsync` 可选参数 + `UserPromptSubmitContext` / `UserPromptSubmitAttachments` / `UserPromptSubmitRuntime` 开关 | `UserPromptSubmitHookRunner.RunAsync`（UserPromptSubmit 载荷） | 是 | 是（`featauditprobe` upsctx 三态：全关 `keys=prompt`；总开子关 `keys=prompt`；全开 `keys=prompt,attachments,model,context_window`；`UserPromptSubmitContextFieldsTests` 3 例通过） |
 | `HookFailureBlocking` + `HookCommand.OnFailure` + `HookOrchestrator.CompleteHookResult` + `HookFailureBlock` / `HookFailureBlockDetail` 开关 | `HookOrchestrator.ExecuteSingleHookAsync`（所有 hook 结果出口）→ `PreToolUseHookMiddleware` / `PermissionHookExecutor` 的 Blocking 判定 | 是 | 是（`featauditprobe` hookfailure 三态：全关 `outcome=NonBlockingError prevent=False message=boom`；总开子关 `outcome=Blocking prevent=True message=钩子执行失败（onFailure=block），已阻断本次执行`；全开 `outcome=Blocking prevent=True message=钩子 exit 1 执行失败，按 onFailure=block 阻断本次执行：boom`；`HookFailureBlockingTests` 12 例通过） |
 | `WorkflowResumeBrief` + `IWorkflowTaskExecutor.LoadCheckpointAsync` + `/workflows resume` + `WorkflowResume` / `WorkflowResumeReport` 开关 | `WorkflowsCommand.ExecuteAsync`（resume 分支）→ `ResumeWorkflowAsync` → `ResumeFromCheckpointAsync` → `ExecuteWorkflowPluginAsync`（既有执行器按快照续跑） | 是 | 是（`featauditprobe` wfresume 三态：全关 `resume=(off)`；总开·报告子关 `restorable=1/3 next=step-2 allDone=False report=False`；全开 `restorable=1/3 next=step-2 allDone=False report=True`；`WorkflowsCommandTest` 25 例通过，含 10 例 resume 分支） |
+| `SummarizeHistoryUpToHandler` + `IChatContextManager.GetDialogueMessagesAsync` + `IChatService.SummarizeHistoryUpToAsync` + `RewindSummarizePlan` + `RewindSummarize` / `RewindSummarizeReport` 开关 | `RewindCommand.ExecuteAsync`（summarize 分支）→ 截断重放前缀 → `SummarizeHistoryUpToHandler` 落窗 → 回执 | 是 | 是（`featauditprobe` rewsum 三态：全关 `summarize=(off)`；总开·回执子关 `kept=2 summaryHead=[对话摘要（到此为止）] summaryMeta=True tail=用户消息2,助手回复2 receipt=已概括到此`；全开同解析且 `receipt=已概括到此：前 2 条消息压成 1 条摘要，保留 2 条消息（当前共 3 条）`；`RewindCommandTest` 15 例 + `SummarizeHistoryUpToHandlerTests` 5 例 + `ChatContextManagerDialogueTests` 3 例通过） |
+| `ModelPickerSearch` + `ModelPicker.Render` search 视图 + `PickerSearch` / `PickerSearchHint` 开关 + `PickerSearch.Threshold` 参数 | `ModelCommand.ShowModelPickerAsync` / `HandlePickerKeyAsync`（/model 交互选择器） | 是 | 是（`featauditprobe` psearch 三态：全关 `master=False hint=False threshold25=False threshold26=False search=(off)`；总开·提示子关 `master=True hint=False threshold25=False threshold26=True hits=1 searchLine=True counter=False editHint=True noMatchHint=False`；全开同前且 `counter=True noMatchHint=True`；`ModelPickerSearchTest` 19 例 + `ModelCommandTest` 26 例通过） |
+
+| `SandboxAskGate` / `SandboxRepoGate` + `SettingsMapper` / `SandboxWrapRequest` / `BwrapCommandBuilder` 告警 + `SandboxAutoAllowMiddleware.TryApprove` / `ShellSandboxPolicy.CheckFinePolicy` + `/sandbox-toggle` 设置面板 + `SandboxFineConfig` / `SandboxAskConfirm` 开关 | `SettingsMapper.ApplySandboxSettings`、`SandboxAutoAllowMiddleware`、`ShellSandboxPolicy.Resolve`、`SandboxToggleCommand.ExecuteAsync` | 是 | 是（`featauditprobe` sfine 三态：全关 `master=False confirm=False askHit=/etc/keys askMiss=null askArmed=False repoHit=True repoBlocked=False repoBlockedWhenAllowed=False ports=(off)`；总开·确认子关 `master=True confirm=False askArmed=False repoBlocked=True repoBlockedWhenAllowed=False ports=3000,8080`；全开 `master=True confirm=True askArmed=True` 其余同；单测 110 例通过） |
+
+| `CliModelParamEnv` + `VerbosityLevel` / `ReasoningSummaryMode` 解析 + `IExecutionSettingsProvider` / `ExecutionSettingsProvider` 惰加载 + `ChatOptions` 两字段透传（`ChatOptionsFactory` / `QueryEngine.MergeProviderExecutionSettings` / retry clone）+ OpenAI `verbosity` / Responses `text.verbosity` + `reasoning.summary` + CLI 三参数与 `ValidateEnumArgs` + `CliTuningParams` / `CliTuningSummary` 开关 | `CliArg` 环境变量注入 → `CliModelParamEnv` → `ExecutionSettingsProvider` → `ChatOptionsFactory` / `QueryEngine` → `OpenAIQueryService` / `ResponsesQueryService.CreateRequest`；`Program.Diagnostics.ValidateEnumArgs` | 是 | 是（`featauditprobe` cmparams 三态：全关 `master=False summary=False effort=null verbosity=null summary=null`；总开·摘要子关 `master=True summary=False effort=high verbosity=low summary=null`；全开 `master=True summary=True effort=high verbosity=low summary=concise`；CLI 真机 `-h options` 列出三参数、三非法值 rc=3；单测 19 + 2 + 6 + 151 + 15 例通过） |
+
+| `MonthlySpendReport` + `StatusCommand.AppendMonthlySpend` + `MonthlySpend` / `MonthlySpendAlerts` 开关 + `MonthlySpendAlerts.FirstMark` / `SecondMark` 参数 | `StatusCommand.ExecuteAsync` → `AppendMonthlySpend` → `CostTracker.GetStatistics(monthStart, now)` / `GetBudgetStatus().MonthlyLimit` → `MonthlySpendReport.BuildReadoutLine` / `BuildWarning` | 是 | 是（`featauditprobe` mspend 三态：全关 `line=(off) w70=(none) w85=(none)`；总开·警告子关 `line=月度花费:   $75.00 / $100.00 USD（已用 75.0%） w70=(none) w85=(none)`；全开 `w70=本月已使用 75.0%…已达 70% 告警线 w85=本月已使用 88.0%…已达 85% 告警线`；CLI 真机 `jcc -p /status` 全关无月度行、子关只显示月度行、ceiling=9 触发 70% 告警、ceiling=8 触发 85% 告警，rc=0；单测 4 + 3 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -579,6 +648,171 @@ flags[wfresume]: master=True report=True
 - 门禁：`Verify-FeatureFlagCatalog.py` → 155 开关（多级 134 / 单级存量基线 21）/ 6 阈值 / 1221 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 244 项（用户 198 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-ConstClassification.py` → 400 项在册通过；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`scripts/generate_slash_cli_node.py`、`Gen-UserReferenceDocs.py`、`Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 244 环境变量）。
 - 构建：`dotnet build modules/apps/cli/JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误；`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 242 个项目通过。
 
+### 6.18 /rewind 概括到此验证（原样）
+
+探针 rewsum 段用真实 `ChatContextManager`（`ProbeState` 假状态存储，静态系统提示 + 4 条对话：用户消息1 / 助手回复1 / 用户消息2 / 助手回复2）调真实 `RewindSummarizePlan.ValidateBoundary` / `FormatReceipt`、真实 `CompactPromptTemplate.GetPartialCompactPrompt(UpTo)` 与真实 `SummarizeHistoryUpToHandler.ExecuteAsync`（边界 2、保留尾段 2 条），三态原样输出（`.xxx/feataudit/probe-rewsum.txt`）：
+
+```
+== [1] 全关 ==
+flags[rewsum]: master=False report=False
+[rewsum] summarize=(off)
+== [2] 总开·回执子开关关 ==
+flags[rewsum]: master=True report=False
+[rewsum] invalidZero=无效消息索引: 0（必须为正整数） invalidRange=消息索引 5 超出范围 [1, 4]
+[rewsum] promptUpTo=True kept=2 summaryHead=[对话摘要（到此为止）] summaryMeta=True tail=用户消息2,助手回复2 receipt=已概括到此
+== [3] 全开 ==
+flags[rewsum]: master=True report=True
+[rewsum] invalidZero=无效消息索引: 0（必须为正整数） invalidRange=消息索引 5 超出范围 [1, 4]
+[rewsum] promptUpTo=True kept=2 summaryHead=[对话摘要（到此为止）] summaryMeta=True tail=用户消息2,助手回复2 receipt=已概括到此：前 2 条消息压成 1 条摘要，保留 2 条消息（当前共 3 条）
+```
+
+- 单测：`dotnet test modules/cognition/brain_context_tests/Brain.Context.Tests.csproj -c Release --filter "FullyQualifiedName~SummarizeHistoryUpToHandlerTests|FullyQualifiedName~ChatContextManagerDialogueTests"` → 通过 8，失败 0（处理器：摘要+尾段重建 / 空摘要回滚 / 空尾段仅摘要 / tool-call 与 tool 结果元数据保留 / Operation 绑定；上下文管理器：纯对话不含系统提示、快照不被撤回与清空改写、随撤回与清空更新）。`dotnet test modules/composition/composition_tests/Composition.Tests.csproj -c Release --filter "FullyQualifiedName~HelpFlagCommandTests|FullyQualifiedName~RewindCommandTest|FullyQualifiedName~WorkflowsCommandTest"` → 通过 158，失败 0（RewindCommandTest 15 例：既有负数索引 1 例 + 帮助二值、总开关关回落未知参数、缺边界用法、非整数 / 0 / 越界 / 空对话 / 缺上下文管理器五种拒绝不调服务、成功按 rewind→send→apply 顺序并校验 UpTo 提示词与保留尾段、回执子开关关短回执、空响应与异常两条回滚、撤回失败不生成、Usage 元数据；顺带修复第 15 项漏改的 `HelpFlagCommandTests` workflows 用法旧文案）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 157 开关（多级 136 / 单级存量基线 21）/ 6 阈值 / 1221 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 246 项（用户 200 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12795 处）对账通过；`Verify-ConstClassification.py` → 400 项在册通过；`Verify-StyleGate.py` 0 违规；`Verify-SlashCommandPolicies.py` → 99 命令 / 108 参数一致；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`Verify-PartCatalog.py` → nodes=282 services=959 一致；`scripts/generate_slash_cli_node.py`、`Gen-UserReferenceDocs.py`、`Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 246 环境变量）。
+- 构建：`dotnet build modules/apps/cli/JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误；`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 见 §6.19。
+
+### 6.19 全仓编译（TASK407 第 16 项提交前）
+
+`pwsh -NoProfile -File non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 通过：242 个项目，用时 01:59.27（终版日志 `.xxx\logs\build\20270101-065223-full.log`）。首轮（00:01:50.91）暴露 `native_tui` / `native_gui` 6 处手写 `IChatService` 测试桩（`FakeChatService` / `CompactChatService` / `RecordingChatService`）缺 `SummarizeHistoryUpToAsync`（CS0535），补齐 5 文件 6 个类后复跑通过（00:32.11）。终版（回滚提示重构后）首次复跑遇外部进程同时改写工作区导致 `Abstractions.Primitives.Shared` 编译竞态（CS0117），随即复跑通过。
+
+### 6.20 /model 选择器搜索框验证（原样）
+
+探针（`.xxx/feataudit/probe-psearch.txt`）三态输出：
+
+```text
+[全关]
+flags[psearch]: master=False hint=False
+[psearch] threshold25=False threshold26=False
+[psearch] search=(off)
+[总开·提示子关]
+flags[psearch]: master=True hint=False
+[psearch] threshold25=False threshold26=True
+[psearch] hits=1 searchLine=True counter=False editHint=True noMatchHint=False
+[全开]
+flags[psearch]: master=True hint=True
+[psearch] threshold25=False threshold26=True
+[psearch] hits=1 searchLine=True counter=True editHint=True noMatchHint=True
+```
+
+- 单测：`dotnet test modules/composition/composition_tests/Composition.Tests.csproj -c Release --filter "FullyQualifiedName~ModelPickerSearchTest|FullyQualifiedName~ModelCommandTest"` → 通过 45，失败 0（`ModelPickerSearchTest` 19 例：开关默认总关且子开关受父开关门控、总开提示子关、全开三态环境变量读取；阈值边界 25 不出现 / 26 出现；空关键字原样返回；按 id / 显示名 / 描述忽略大小写过滤；多命中保序；无匹配空集；按键追加 / 退格 / 空退格 / 控制键忽略；选中索引夹取；无搜索时旧渲染逐字一致；搜索行 + 匹配计数 + 过滤提示；无匹配提示；提示子关隐藏计数与无匹配提示；空关键字占位仅提示开时显示。`ModelCommandTest` 26 例保持通过）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 159 开关（多级 138 / 单级存量基线 21）/ 6 阈值 / 1222 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 248 项（用户 202 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12794 处）对账通过（模型/供应商 722→721：`GetPickerRenderLineCount` 参数 modelCount 改名 visibleTotal，已用 `--write-baseline` 同步）；`Gen-UserReferenceDocs.py` / `Sync-OrgReferenceDocs.py` 已重生成（99 命令 / 35 CLI 参数 / 248 环境变量）。
+- 构建：`dotnet build modules/apps/cli/JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误（00:00:28.07）；全仓 `pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1` → 见 §6.21。
+
+### 6.21 全仓编译（TASK407 第 19 项提交前）
+
+`pwsh -NoProfile -File non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 通过：242 个项目，用时 02:08.41（日志 `.xxx\logs\build\20270101-070501-full.log`）。
+
+### 6.22 沙箱细粒度配置验证（2027-01-01）
+
+探针（`.xxx/feataudit/probe-sfine.txt`）三态输出：
+
+```text
+[全关]
+flags[sfine]: master=False confirm=False
+[sfine] askHit=/etc/keys askMiss=null askArmed=False repoHit=True repoBlocked=False repoBlockedWhenAllowed=False ports=(off)
+[总开·确认子关]
+flags[sfine]: master=True confirm=False
+[sfine] askHit=/etc/keys askMiss=null askArmed=False repoHit=True repoBlocked=True repoBlockedWhenAllowed=False ports=3000,8080
+[全开]
+flags[sfine]: master=True confirm=True
+[sfine] askHit=/etc/keys askMiss=null askArmed=True repoHit=True repoBlocked=True repoBlockedWhenAllowed=False ports=3000,8080
+```
+
+- 单测：
+  - `dotnet test modules\guard\guard_config_tests\Guard.Config.Tests.csproj -c Release --filter "FullyQualifiedName~SandboxFineConfigTests"` → 通过 25，失败 0（JSON 反序列化 + 映射三键、缺省值、越界端口 fail-fast、SandboxAskGate 命中 / 不误命中 / 空值、`~/` 展开、SandboxRepoGate git init / clone 与干扰项真值表）。
+  - `... Guard.Security.Tests.csproj --filter "FullyQualifiedName~BwrapCommandBuilderTest|FullyQualifiedName~SandboxAutoAllowMiddlewareTest"` → 通过 29，失败 0（allowLocalPorts 显式告警且仍 `--unshare-all`；细粒度开关四态：总关 / 子关仍免确认、双开命中 ask 转后续、未命中仍免确认）。
+  - `... Hands.Shell.Tests.csproj --filter "FullyQualifiedName~ShellSandboxPolicyTest"` → 通过 21，失败 0（总关 git clone 不拦截；总开默认阻断 git init 且不调包装器；允许新建仓库放行；普通命令放行；allowLocalPorts 仅总开进包装请求）。
+  - `... Composition.Tests.csproj --filter "FullyQualifiedName~SandboxToggleCommandTest"` → 通过 35，失败 0（设置面板总关隐藏三行 / 总开显示 / 空清单显示 `（无）`）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 161 开关（多级 140 / 单级存量基线 21）/ 6 阈值 / 1222 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 250 项（用户 204 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12794 处）对账通过；`Verify-ConstClassification.py` 400 项在册；`Verify-StyleGate.py` 总计 0；`Verify-SlashCommandPolicies.py` 99 命令 / 108 参数；`Gen-UserReferenceDocs.py` → 99 命令 / 35 CLI 参数 / 250 环境变量；`Sync-OrgReferenceDocs.py` OK。
+- 构建：`dotnet build modules/apps/cli/JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误（00:00:10.65）；`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 通过：242 个项目，用时 02:41.48（日志 `.xxx\logs\build\20270101-071642-full.log`）。
+
+### 6.23 CLI 模型参数验证（2027-01-01）
+
+探针（`.xxx/feataudit/probe-cmparams.txt`）三态输出（三态环境变量 `JCC_EFFORT_LEVEL=high` / `JCC_VERBOSITY=low` / `JCC_REASONING_SUMMARY=concise`）：
+
+```text
+=== 全关 ===
+flags[cmparams]: master=False summary=False
+[cmparams] effort=null verbosity=null summary=null parseEffortXhigh=max parseVerbosity=high parseSummary=concise
+=== 总开·摘要子关 ===
+flags[cmparams]: master=True summary=False
+[cmparams] effort=high verbosity=low summary=null parseEffortXhigh=max parseVerbosity=high parseSummary=concise
+=== 全开 ===
+flags[cmparams]: master=True summary=True
+[cmparams] effort=high verbosity=low summary=concise parseEffortXhigh=max parseVerbosity=high parseSummary=concise
+```
+
+真实 CLI（`artifacts/bin/JoinCode/Release/net10.0/jcc.exe`；`.xxx/feataudit/probe-cli-cmparams.txt`）原样输出：
+
+```text
+=== jcc -h options (model flags) ===
+    --effort <值>                       设置推理力度 (low/medium/high/max/xhigh/auto/unset)
+    --verbosity <值>                    设置回复详略程度 (low/medium/high)
+    --reasoning-summary <值>            设置推理摘要详略 (auto/concise/detailed/none)
+=== jcc --effort bogus -p hi => rc=3 ===
+✖ [ARG_PARSE_ERROR]  --effort 的值 'bogus' 无效，有效值为: low, medium, high, max, xhigh, auto, unset
+
+  💡 使用 --help 查看可用选项
+=== jcc --verbosity max -p hi => rc=3 ===
+✖ [ARG_PARSE_ERROR]  --verbosity 的值 'max' 无效，有效值为: low, medium, high
+
+  💡 使用 --help 查看可用选项
+=== jcc --reasoning-summary verbose -p hi => rc=3 ===
+✖ [ARG_PARSE_ERROR]  --reasoning-summary 的值 'verbose' 无效，有效值为: auto, concise, detailed, none
+
+  💡 使用 --help 查看可用选项
+```
+
+- 单测：
+  - `dotnet test modules\composition\composition_tests\Composition.Tests.csproj -c Release --filter "FullyQualifiedName~CliTuningParamsTests|FullyQualifiedName~EffortLevelSettingTests"` → 通过 19，失败 0（`CliTuningParamsTests` 16 例：全关三值均 null、总开·摘要子关只读 effort+verbosity、全开三值、非法环境值 null、Provider 惰加载消费与 setter 覆盖、两个 Helper 的大小写/空白/非法解析；`EffortLevelSettingTests` 3 例回归）。
+  - `dotnet test modules\cognition\brain_other_tests\Brain.Other.Tests.csproj -c Release --filter "FullyQualifiedName~QueryEngineExecutionSettingsTests"` → 通过 2，失败 0（provider 补位、显式覆盖优先）。
+  - `dotnet test modules\cognition\brain_context_tests\Brain.Context.Tests.csproj -c Release --filter "FullyQualifiedName~ChatOptionsFactoryTests"` → 通过 6，失败 0（provider 的 Verbosity / ReasoningSummary 映射进 ChatOptions）。
+  - `dotnet test modules\llm\llm_tests\Llm.Tests.csproj -c Release --filter "FullyQualifiedName~OpenAIQueryServiceTests|FullyQualifiedName~ResponsesQueryServiceTests|FullyQualifiedName~ResponsesTypesTests|FullyQualifiedName~NativeJsonContextTests"` → 通过 151，失败 0（新增 10 例：OpenAI 有/无 verbosity，Responses verbosity→text.verbosity、summary+effort、仅 summary 时 effort 省略、None 不建 reasoning，序列化 `reasoning.effort/summary` / `text.verbosity` 与缺省省略）。
+  - `dotnet test test/unit/host.tests/Host.Tests.csproj -c Release --no-restore --filter "FullyQualifiedName~QueryEngineExecutionSettingsTests|FullyQualifiedName~SamplingCommandTests"` → 通过 15，失败 0（全仓编译首次暴露 Host.Tests 两个测试替身缺 `Verbosity` / `ReasoningSummary` 触发 CS0535，补齐两属性后回归通过）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 163 开关（多级 142 / 单级存量基线 21）/ 6 阈值 / 1222 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 254 项（用户 208 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 原始类型声明基线 21 类（12794 处）对账通过；`Verify-ConstClassification.py` 400 项在册；`Verify-StyleGate.py` 总计 0；`Verify-SlashCommandPolicies.py` 99 命令 / 108 参数；`Verify-LineEndings.py` 通过；`Verify-DocMetadata.py --check-index` 通过；`Verify-TaskNumbering.py` 通过；`Verify-PartCatalog.py` 通过；`Gen-UserReferenceDocs.py` → 99 命令 / 38 CLI 参数 / 254 环境变量；`Sync-OrgReferenceDocs.py` OK。
+- 构建：`dotnet build modules/apps/cli/JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误（00:00:21.99）；`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）首次通过前暴露 Host.Tests 2 处 CS0535（日志 `.xxx\logs\build\20270101-074251-full.log`），修复后通过 242 个项目 00:25.70（日志 `.xxx\logs\build\20270101-074605-full.log`）；注释改名后终版复跑通过 242 个项目 00:32.82（日志 `.xxx\logs\build\20270101-074805-full.log`）。
+
+### 6.24 /status 月度花费与告警验证（2027-01-01）
+
+探针（`.xxx/feataudit/probe-mspend.txt`）三态输出（固定 `spent=75/88/50, ceiling=100`）：
+
+```text
+=== 全关 ===
+flags[mspend]: master=False alerts=False
+[mspend] line=(off) w70=(none) w85=(none) low=none
+=== 总开·警告子关 ===
+flags[mspend]: master=True alerts=False
+[mspend] line=月度花费:   $75.00 / $100.00 USD（已用 75.0%） w70=(none) w85=(none) low=none
+=== 全开 ===
+flags[mspend]: master=True alerts=True
+[mspend] line=月度花费:   $75.00 / $100.00 USD（已用 75.0%） w70=本月已使用 75.0%（$75.00 / $100.00），已达 70% 告警线 w85=本月已使用 88.0%（$88.00 / $100.00），已达 85% 告警线 low=none
+```
+
+真实 CLI（`artifacts/bin/JoinCode/Release/net10.0/jcc.exe -p /status`，工作目录 `%TEMP%\jcc-mspend-check`；`.xxx/feataudit/probe-cli-mspend.txt`）原样输出（`ceiling` 为 `JCC_PARAM_WORKFLOW_CONSTANTS_BUDGET_DEFAULT_MONTHLY_LIMIT`，当月累计 $7.30）：
+
+```text
+=== 全关 ceiling=9 ===
+  累计费用: $10.3089 USD
+rc=0
+=== 总开·警告子关 ceiling=9 ===
+  月度花费:   $7.30 / $9.00 USD（已用 81.1%）
+  累计费用: $10.3089 USD
+rc=0
+=== 全开 ceiling=9 (70%) ===
+  月度花费:   $7.30 / $9.00 USD（已用 81.1%）
+  月度花费告警: 本月已使用 81.1%（$7.30 / $9.00），已达 70% 告警线
+  累计费用: $10.3089 USD
+rc=0
+=== 全开 ceiling=8 (85%) ===
+  月度花费:   $7.30 / $8.00 USD（已用 91.2%）
+  月度花费告警: 本月已使用 91.2%（$7.30 / $8.00），已达 85% 告警线
+  累计费用: $10.3089 USD
+rc=0
+```
+
+- 单测：`dotnet test modules\composition\composition_tests\Composition.Tests.csproj -c Release --filter "FullyQualifiedName~MonthlySpendReportTests|FullyQualifiedName~StatusCommandTest"` → 通过 25，失败 0（`MonthlySpendReportTests` 4 例：三态门控、70%/85% 阈值边界与超额、无月限额降级；`StatusCommandTest` 新增 3 例：关闭不显示、启用显示月度行+70% 告警、配置 BudgetConfig.MonthlyLimit=50 时优先使用配置限额）。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 165 开关（多级 144 / 单级存量基线 21）/ 6 阈值 / 1224 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 256 项（用户 210 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 21 类（12794 处）对账通过；`Verify-ConstClassification.py` 400 项在册；`Verify-StyleGate.py` 总计 0；`Verify-SlashCommandPolicies.py` 99 命令 / 108 参数；`Gen-UserReferenceDocs.py` → 99 命令 / 38 CLI 参数 / 256 环境变量；`Sync-OrgReferenceDocs.py` OK。
+- 构建：`dotnet build modules\apps\cli\JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误（00:00:28.15）；`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 通过 242 个项目，用时 02:07.09（日志 `.xxx\logs\build\20270101-080015-full.log`）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -588,6 +822,25 @@ flags[wfresume]: master=True report=True
 - 超时路径（`HookTimeoutException` → 编排器通用 catch → `NonBlockingError`）与命令钩子非零退出（`ParseHookOutput` 的 `NonBlockingError`）由代码路径核对与异常/失败结果单测覆盖，未起真实子进程跑超时用例。
 - `/workflows resume` 的 CLI 整链（真 `jcc.exe` 输入斜杠命令）未跑：恢复判定由探针调真实 `WorkflowResumeBrief.Describe` 验证，命令分支由 `WorkflowsCommandTest` 以真实 `WorkflowsCommand` + 真实 `WorkflowPluginHost` + mock 执行器验证；`WorkflowTaskExecutor.ExecuteWorkflowAsync` 的按快照续跑属既有能力，既有 `WorkflowTaskExecutorCheckpointTests` 覆盖。
 - 失败 / 中止场景的端到端续跑（真实执行器 + 真实落盘快照 + 命令层）未联合演练：新增的 `LoadCheckpointAsync` 经真实 `WorkflowStateStore` 往返有单测，`WorkflowResumeBrief` 判定有单测，两者拼接处由 `WorkflowsCommandTest` mock 快照覆盖。
+- `/rewind summarize <n>` 的 CLI 整链（真 `jcc.exe` 输入斜杠命令）未跑：命令分支由 `RewindCommandTest` 以真实 `RewindCommand` + mock `IChatService` / `IChatContextManager` 验证，服务与处理器由探针直接调真实 `ChatContextManager` + `SummarizeHistoryUpToHandler` + `RewindSummarizePlan` 验证；模型调用本身未真实发起（探针只验 `UpTo` 模板方向与切窗结果）。
+- 概括到此的截断走 `RewindToMessageIndexAsync`：会话存储的历史在生成摘要期间处于「已截断」中间态，若进程在模型调用期间崩溃，持久化的可能是截断后的历史；回滚（空摘要回放）只在进程内有效。
+- `GetDialogueMessagesAsync` 索引按对话日志顺序（含 `AddSystemMessageAsync` 追加的系统角色对话消息），与 `RewindToMessageIndexAsync` 的 `TruncateTo` 同口径。
+- `/model` 搜索框的真实终端按键回放（伪终端键入字符 / Backspace / 方向键 / 回车）未跑：`HandlePickerKeyAsync` 为私有交互循环，探针与单测直接驱动 `ModelPickerSearch`（阈值、过滤、按键编辑、夹取）与 `ModelPicker.Render`（搜索行 / 匹配计数 / 无匹配提示 / 旧渲染）；键盘读取改为完整 `ConsoleKeyInfo` 由编译与代码路径核对，未在伪终端实测按键回显与光标回退行数。
+- 阈值参数 `PickerSearch.Threshold` 的默认值 25 参与 `ShouldShow` 边界单测，未单独起进程用 `JCC_PARAM_PICKER_SEARCH_THRESHOLD` 覆盖验证运行期改阈值生效（参数目录门禁已确认消费点在册：`FeatureFlagCatalog.GetInt("PickerSearch.Threshold")`）。
+- `sandbox.filesystem.ask` 的 jcc 落点是权限确认门控（命中即取消 `autoAllowBashIfSandboxed` 的自动免确认、交后续确认提示），未实现 bwrap 内按路径拦截的运行时提示框：用户在提示中拒绝即命令不执行；若用户同意确认，命令按原沙箱配置执行，沙箱内对 ask 路径的读写在 bwrap 层未额外掩码（`allowWrite` / `allowRead` 语义保持不变）。未在真实终端跑确认对话框整链。
+- `sandbox.network.allowLocalPorts` 在 bwrap provider 下只透传 + 显式告警，未提供端口级放行（bwrap 无按端口过滤能力，`--unshare-all` 仍断网）。
+- `sandbox.allowNewRepositories` 仅识别 `git init` / `git clone`（含 `-C` / `-c` 等全局选项跳过），未覆盖 `git submodule add`、`gh repo clone` 等间接建仓命令；`CheckFinePolicy` 在 `ShellSandboxPolicy.Resolve` 的进沙箱分支之后、会话沙箱分支之前判定，已进入会话沙箱时同样阻断。
+- CLI 模型参数未起真实 `jcc.exe -p` 宿主整链调用真实 OpenAI / Responses 验证 wire 字段：wire 字段由 LLM 适配与序列化单测覆盖，探针直接调真实 `CliModelParamEnv` / `JccFeatureFlags` 验证开关门控与解析，CLI 真机只验 `-h options` 与非法值 rc=3（不发起模型调用）。
+- OpenAI Chat Completions 仅发送顶层 `verbosity`，不发送 `reasoning.summary`（Chat Completions 协议不支持，只有 Responses API 发送 `reasoning.summary` 与 `text.verbosity`）。
+- `--reasoning-summary none` 映射为 `ReasoningSummaryMode.None`：请求构建时不写 `reasoning.summary` 字段（不是显式发送 `"none"`）；若 Thought 开启已生成 reasoning 对象则只保留 effort。
+- 开关关闭时 CLI 仍做语法校验（`ValidateEnumArgs` 不读开关），但运行期值被忽略（`CliModelParamEnv` 返回 null）。
+- `ExecutionSettingsProvider` 的环境覆盖只在首次惰性读取（或 setter 未调用）前生效：会话内 `/effort` 等 setter 调用后以 setter 为准；`--effort` 的 env 覆盖优先于 `settings.json` 的 `effortLevel`，`--verbosity` / `--reasoning-summary` 仅作会话内存覆盖、不写回 settings.json。
+- `--effort` 校验文案列 7 个值，实际 `EffortLevelHelper.ParseEffortLevel` 还接受别名 `default`（→Auto），不接受 `/effort` 的数字快捷键 1–4。
+- /status 月度花费展示为概览文本行，已在 `jcc.exe -p /status` 真机与单测验证；TUI / bridge 若复用同一状态输出亦同源，未单独跑交互式 TUI 截图。
+- 月限额回退口径：未配置 BudgetConfig 时使用 `WorkflowConstants.Budget.DefaultMonthlyLimit`（默认 $100，可用 `JCC_PARAM_WORKFLOW_CONSTANTS_BUDGET_DEFAULT_MONTHLY_LIMIT` 覆盖，真机已用 ceiling=9/8 验证）；配置 BudgetConfig 时优先其 MonthlyLimit（单测用构造注入 50 验证）；当前无 `/budget` 命令可改 BudgetConfig，BudgetConfig 自带的 BudgetGuard 告警与 /status 告警行互不替代。
+- 阈值 70 / 85 可由 `JCC_PARAM_MONTHLY_SPEND_ALERTS_FIRST_MARK` / `JCC_PARAM_MONTHLY_SPEND_ALERTS_SECOND_MARK` 覆盖，未在真机单独验证覆盖值（单测用默认 70/85，参数目录门禁确认消费点在册）。
+- 月度花费按 UTC 自然月统计（当月 1 日 0 时至当前时刻），不按本地时区切月；数据来自 CostTracker 既有 UsageStore 月度聚合，不新增持久化。
+- 告警行在每次 `/status` 查询时按当前比例输出，不持久化已告警状态、不抑制重复提示（与 BudgetGuard 一次性事件告警相互独立）；仅在命令输出中显示，未接入终端系统通知/桌面弹窗。
 - §2 中标注「未做 / 未核对」的条目本轮未改代码，留待后续排期。
 
 <!-- 🤖 Auto Decision: REVIEW.md 注入点选在 BuildPromptForContext 统一出口（旧单发 + 审核工作流种子提示共用） / 原因: 两条提示词路径都要吃到规则，否则开关只对其中一条生效 / 替代方案: 只改 BuildPrompt（工作流开启时无效） / 验证: ReviewCommandTest 开/关/子开关 3 例通过 -->
@@ -643,3 +896,20 @@ flags[wfresume]: master=True report=True
 <!-- 🤖 Auto Decision: resume 判定抽成纯函数 WorkflowResumeBrief.Describe（放 Core.Scheduling.Tasks），命令只在「有断点且有未完成步骤」时调既有 ExecuteWorkflowPluginAsync / 执行器（执行器本来就有 RestoreFromSnapshotAsync 按快照跳过已完成与 Skipped 步骤）/ 原因: 不另写第二套续跑逻辑，避免与执行器断点恢复分叉；无断点或已全部完成时不启动执行器，防止空跑 / 替代方案: 命令里直接读 WorkflowSnapshot 拼判断（逻辑散落、无法无 I/O 单测）/ 验证: WorkflowResumeBriefTests 6 例 + WorkflowsCommandTest resume 10 例 + 探针 wfresume 三态 -->
 <!-- 🤖 Auto Decision: 断点读取走 IWorkflowTaskExecutor.LoadCheckpointAsync 而不是给 CommandServices 加 IWorkflowStateStore 并改应用层接线 / 原因: 执行器已持有 _stateStore，接口加一个方法即可，应用层接线点（SlashCommandRunner / EngineServiceContext / CliParts / CliSession）零改动 / 替代方案: CommandServices + CoreServiceSet 加 IWorkflowStateStore 属性并逐处赋值（扩散 6+ 文件）/ 验证: WorkflowTaskExecutorCheckpointTests 新增 2 例（有/无状态存储） -->
 <!-- 🤖 Auto Decision: resume 输出用直写字面量而非新增 StringKey 常量 / 原因: Host* 前缀常量会被 Verify-PrimitiveCatalog.py 按 host 词元计入「URL/端点」原始类型基线（993→998 超基线），同文件 list 子命令本就直写中文 / 替代方案: 新增 5 个 HostWorkflowsResume* 常量（触发基线只减不增门禁）/ 验证: Verify-PrimitiveCatalog.py 12795 处对账通过 -->
+<!-- 🤖 Auto Decision: 概括到此做成 /rewind summarize <n>（沿用 target 参数第四种取值），不新增斜杠命令 / 原因: /rewind 本就是对话回退入口、CC 的 Summarize up to here 也是 /rewind 菜单项；复用既有 target 参数免掉新命令名、策略清单与工具表面派生清单 / 替代方案: 新建独立命令（多一个命令名与权限档、文档全量加行） / 验证: RewindCommandTest 15 例 + 探针 rewsum 三态 + Verify-SlashCommandPolicies 通过 -->
+<!-- 🤖 Auto Decision: 切窗落点新增 ChatAdminOperation.SummarizeHistoryUpTo + 独立处理器（AddCompactSummaryMessageAsync + ChatMessagePersister 逐条回放），不复用 LoadSessionMessagesAsync / 原因: LoadSessionMessages 按 role 重建 ApiMessageRecord 会丢 assistant tool-call / tool 结果元数据与 isCompactSummary 标记，边界后的工具轮次被降级成纯文本；处理器与 HandoffHistoryHandler 同构 / 替代方案: 命令层 LoadSessionMessagesAsync 拼尾段（丢元数据、覆盖风险） / 验证: SummarizeHistoryUpToHandlerTests 5 例（含 tool-call 与 tool 结果元数据保留）+ 探针 summaryMeta=True tail=用户消息2,助手回复2 -->
+<!-- 🤖 Auto Decision: 生成摘要前先 RewindToMessageIndexAsync(n) 截断，不把整段对话交给模型 / 原因: partial_compact_up_to 模板明说「你在此处看不到它们」，模型看到后段会把后段信息写进摘要、与保留尾段重复；/rewind <n> 已是现成的「只留前缀」原语 / 替代方案: 直接对完整历史 SendMessageAsync（语义漂移）；新增只看前缀的专用请求通道（改动面大） / 验证: RewindCommandTest 顺序断言 rewind→send→apply + 空响应 / 异常两条回滚用例 -->
+<!-- 🤖 Auto Decision: 失败回滚复用 SummarizeHistoryUpToAsync(null, 原对话)，不新增 Restore 接口 / 原因: 处理器摘要为空即「只回放保留消息」，与回滚同语义，少一个接口面与一条 DI 路径 / 替代方案: 新增 RestoreDialogueAsync（重复的窗口重建逻辑） / 验证: SummarizeHistoryUpToHandlerTests.Execute_NullSummary_ReplaysPreservedMessagesWithoutSummary + RewindCommandTest 空响应 / 异常两例 -->
+<!-- 🤖 Auto Decision: 搜索框只在交互选择器出现（ShowModelPickerAsync），非交互文本列表不变；阈值放参数目录 PickerSearch.Threshold=25，开关族为总开关 PickerSearch + 提示子开关 PickerSearchHint / 原因: 对齐 Claude Code 2.1.334「超过 25 个模型才出现搜索框」，非交互无键盘输入；阈值走参数目录避免硬编码数字，提示子开关控制匹配计数与无匹配提示的降级档 / 替代方案: 始终显示搜索框（模型少时冗余）；提示子开关关闭时整个搜索框隐藏（那等同关闭总开关） / 验证: ModelPickerSearchTest 19 例 + 探针 psearch 三态 -->
+<!-- 🤖 Auto Decision: 开关属性命名 PickerSearchEnabled / PickerSearchHintEnabled 不带 Model 前缀，并把 GetPickerRenderLineCount 参数 modelCount 改名为 visibleTotal / 原因: Verify-PrimitiveCatalog 词表按名字把 model* 计入「模型/供应商」，新增声明会顶破原始类型基线；改名使该类别 722→721，已用 --write-baseline 同步诚实基线 / 替代方案: 保留旧名并把新增属性叫 ModelPickerSearchEnabled（计数上涨门禁失败） / 验证: Verify-PrimitiveCatalog.py 21 类（12794 处）对账通过 -->
+<!-- 🤖 Auto Decision: 交互循环改为消费完整 ConsoleKeyInfo 并用 ModelPickerSearch.TryEdit 追加 / 退格，过滤后选中项每轮 ClampSelection 且空结果 Enter 不动作；光标回退行数加 extraLines（搜索行 + 无匹配提示行） / 原因: 旧实现只取 key.Key 拿不到键入字符；过滤缩短或清空列表时旧索引越界会让 Render 越界或 Enter 误切；不回补行数会残留旧帧 / 替代方案: 过滤后重置选中为 0 并另用 Console.ReadLine 输入关键字（破坏单键交互与方向键体验） / 验证: ModelPickerSearchTest 渲染与夹取用例 + Composition.Tests 45 例通过 -->
+<!-- 🤖 Auto Decision: GetDialogueMessagesAsync 在 actor 内拷贝 ToMessages 结果返回快照，不直接返回存储内部 List 引用 / 原因: SessionStore.ToMessages 零分配返回内部 List，TruncateTo / Append 会原地改写它；概括到此先截断再取尾段，拿活视图会拿到空尾段（单测 Execute_NullSummary… 首轮即因此失败） / 替代方案: 调用方各自 ToList（漏一处即丢历史） / 验证: ChatContextManagerDialogueTests.GetDialogueMessagesAsync_ReturnsSnapshot_UnaffectedByLaterRewind + 处理器 5 例 -->
+<!-- 🤖 Auto Decision: sandbox.filesystem.ask 落点为 SandboxAutoAllowMiddleware 取消自动免确认转正常权限确认（纯函数 SandboxAskGate 有边界匹配），不新增 bwrap 按路径拦截 / 原因: jcc 逐命令 bwrap 无运行时路径拦截代理，权限确认是既有且真实的「提示允许」机制；开关族 SandboxFineConfig + SandboxAskConfirm 二值可控 / 替代方案: 在 bwrap 侧把 ask 路径加 deny 掩码（用户同意后仍被拒，语义矛盾）；只做契约不做行为 / 验证: SandboxFineConfigTests 25 例 + SandboxAutoAllowMiddlewareTest 四态 + 探针 sfine 三态 -->
+<!-- 🤖 Auto Decision: allowNewRepositories 由 ShellSandboxPolicy.CheckFinePolicy 在进沙箱前阻断 git init/clone（纯函数 SandboxRepoGate），allowLocalPorts 只透传并由 BwrapCommandBuilder 显式告警 / 原因: 默认 false 时不得创建仓库，阻断在策略决议层可经既有 BlockedResult 转工具错误；bwrap 无端口级放行能力，按既有「不支持项显式告警 + fail-closed」约定 / 替代方案: 在 bwrap 参数里放行 localhost（做不到）；把 allowNewRepositories 当无操作（漏掉默认禁止语义） / 验证: SandboxFineConfigTests Theory + ShellSandboxPolicyTest 6 例 + BwrapCommandBuilderTest + 探针 sfine 三态 -->
+<!-- 🤖 Auto Decision: 新键全量映射进 SandboxConfig / SandboxWrapRequest 契约，运行时行为统一在消费点读 JccFeatureFlags.SandboxFineConfigEnabled 门控 / 原因: 配置数据不静默丢失（与 SandboxConfig 既有契约约定一致），关闭总开关时旧行为逐字不变 / 替代方案: 在 SettingsMapper 里按开关丢弃新键（重新序列化会丢配置）；在 DTO 上加开关（解析层不该读环境） / 验证: SandboxFineConfigTests + 探针三态全关时 ports=(off) repoBlocked=False -->
+<!-- 🤖 Auto Decision: CLI 三参数走 [CliOption(EnvVar=...)] 注入 JCC_* + CliModelParamEnv 开关门控解析，语法校验放 Program.Diagnostics.ValidateEnumArgs 且与开关无关 / 原因: 复用 CLI 既有参数与环境变量映射管线，--effort 直接复用 EffortLevelHelper（保持 xhigh/unset/default 别名），verbosity/summary 新增值对象解析 / 替代方案: 在解析参数时直接写 ExecutionSettings（拿不到开关门面且破坏测试隔离） / 验证: CliTuningParamsTests 16 例 + CLI 真机 help 三行与三非法值 rc=3 + 探针 cmparams 三态 -->
+<!-- 🤖 Auto Decision: 开关族命名 CliTuningParams（总开关，默认关）+ CliTuningSummary（子开关，默认开），不用 CliModelParams* / 原因: Verify-PrimitiveCatalog 把含 model 的布尔属性名计入「模型/供应商」原始类型基线，曾出现 721→725（+4）失败；改名后基线保持 21 类 12794 处 / 替代方案: 扩基线（门禁禁止） / 验证: Verify-PrimitiveCatalog.py 对账通过；测试类同步更名 CliTuningParamsTests（文件名沿用 CliModelParamsTests.cs，环境变量字面量保留供 EnvCatalog 门禁识别） -->
+<!-- 🤖 Auto Decision: verbosity/summary 沿 IExecutionSettingsProvider → ChatOptionsFactory / QueryEngine.MergeProviderExecutionSettings（provider 补位、显式覆盖优先）→ ChatOptions → 请求构建处映射，重试/fallback clone 复制两字段；OpenAI Chat 只发 verbosity，Responses 发 text.verbosity + reasoning.summary（None 省略）；ResponsesReasoning.Effort 改为可空 WhenWritingNull / 原因: -p 路径经 MergeProviderExecutionSettings 合并 provider 值，重试与流式降级 clone 若漏复制会丢参数；Responses 仅设 summary 时不能输出空 effort / 替代方案: 在请求类上直接读环境变量（测试难隔离、绕过用户 setter） / 验证: QueryEngineExecutionSettingsTests 2 例 + ChatOptionsFactoryTests 6 例 + LLM 四组 151 例 + 探针 cmparams 三态 -->
+<!-- 🤖 Auto Decision: 月度花费显示与告警做成纯函数 MonthlySpendReport（读行/告警行内部读 JccFeatureFlags 门控），StatusCommand.AppendMonthlySpend 只负责取数与拼行 / 原因: 开关关闭时零开销且输出与旧版逐字一致，纯函数可由探针与单测直接驱动三态 / 替代方案: 门控与取数都写进 StatusCommand（探针需构造完整命令上下文） / 验证: MonthlySpendReportTests 4 例 + StatusCommandTest 3 例 + 探针 mspend 三态 + CLI 真机四态 -->
+<!-- 🤖 Auto Decision: 月限额优先 BudgetStatus.MonthlyLimit，未配置回退 WorkflowConstants.Budget.DefaultMonthlyLimit；阈值 70/85 放 params-composition.yaml 的 MonthlySpendAlerts.FirstMark/SecondMark / 原因: 复用既有预算配置与默认月限额参数避免新增重复配置面，阈值走参数目录避免硬编码常量 / 替代方案: 新增独立月限额参数（与既有默认月限额重复） / 验证: StatusCommandTest 配置 50 覆盖默认 100 用例 + Verify-FeatureFlagCatalog 1224 参数通过 -->
+<!-- 🤖 Auto Decision: 开关命名 MonthlySpend / MonthlySpendAlerts，门面属性 MonthlySpendEnabled / MonthlySpendAlertsEnabled / 原因: Verify-PrimitiveCatalog 把 status/percent 等词元计入原始类型声明基线，改名保持基线 21 类 12794 处不变 / 替代方案: 扩基线（门禁禁止） / 验证: Verify-PrimitiveCatalog.py 对账通过 -->

@@ -85,6 +85,13 @@ public interface IChatContextManager {
     /// <summary>获取规范历史快照（系统提示词 + 未做请求级微压缩的原始对话，DSG085）。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     Task<MessageList> GetCanonicalMessageListAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 获取纯对话消息快照（不含系统提示词）— 索引与撤回/截断同口径（对话日志顺序），
+    /// 供概括到此按对话边界切片使用；返回独立快照，后续撤回/清空不会改写它。
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    Task<IReadOnlyList<ApiMessage>> GetDialogueMessagesAsync(CancellationToken cancellationToken = default);
     /// <summary>保存上下文。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     Task SaveContextAsync(CancellationToken cancellationToken = default);

@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **155** / 阈值 **6** / 参数 **1221** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **165** / 阈值 **6** / 参数 **1224** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -14,7 +14,7 @@
 | `apps` | 87 | [resources/config/feature_flags/params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml) |
 | `async_primitives` | 71 | [resources/config/feature_flags/params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml) |
 | `cognition` | 223 | [resources/config/feature_flags/params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml) |
-| `composition` | 38 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
+| `composition` | 41 | [resources/config/feature_flags/params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml) |
 | `guard` | 72 | [resources/config/feature_flags/params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml) |
 | `llm` | 72 | [resources/config/feature_flags/params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml) |
 | `mcp` | 55 | [resources/config/feature_flags/params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml) |
@@ -184,6 +184,16 @@
 | `HookFailureBlockDetail` | true | `JCC_HOOK_FAILURE_BLOCK_DETAIL` | 钩子失败阻断-详情子开关（默认启用；挂在 HookFailureBlock 下，开启时阻断消息带钩子显示名与原始失败原因，关闭时用固定短文案） |
 | `WorkflowResume` | false | `JCC_WORKFLOW_RESUME` | 工作流断点恢复总开关（默认关闭；开启后 /workflows resume 按快照跳过已完成步骤、从失败或被中止的步骤继续，对齐 Claude Code 2.1.345） |
 | `WorkflowResumeReport` | true | `JCC_WORKFLOW_RESUME_REPORT` | 工作流断点恢复-报告子开关（默认启用；挂在 WorkflowResume 下，开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑） |
+| `RewindSummarize` | false | `JCC_REWIND_SUMMARIZE` | 概括到此总开关（默认关闭；开启后 /rewind summarize <n> 把前 n 条消息概括为摘要并原样保留其后的消息，对齐 Claude Code /rewind 的 Summarize up to here） |
+| `RewindSummarizeReport` | true | `JCC_REWIND_SUMMARIZE_REPORT` | 概括到此-回执子开关（默认启用；挂在 RewindSummarize 下，开启时回执输出概括条数与保留条数，关闭时只输出简短提示） |
+| `PickerSearch` | false | `JCC_PICKER_SEARCH` | 模型选择器搜索框总开关（默认关闭；开启后 /model 交互选择器在可选模型数超过阈值（默认 25）时显示搜索框，按关键字实时过滤模型，对齐 Claude Code 2.1.334） |
+| `PickerSearchHint` | true | `JCC_PICKER_SEARCH_HINT` | 模型选择器搜索框-提示子开关（默认启用；挂在 PickerSearch 下，开启时搜索行显示匹配计数并在无匹配时给出提示，关闭时只显示搜索行与过滤结果） |
+| `SandboxFineConfig` | false | `JCC_SANDBOX_FINE_CONFIG` | 沙箱细粒度配置总开关（默认关闭；开启后消费 sandbox.filesystem.ask / sandbox.network.allowLocalPorts / sandbox.allowNewRepositories 三个细粒度键，对齐 Claude Code 2.1.346 / 2.1.352 / 2.1.354） |
+| `SandboxAskConfirm` | true | `JCC_SANDBOX_ASK_CONFIRM` | 沙箱细粒度配置-询问确认子开关（默认启用；挂在 SandboxFineConfig 下，开启时引用 sandbox.filesystem.ask 路径的沙箱内命令取消自动免确认并转用户确认提示） |
+| `CliTuningParams` | false | `JCC_CLI_TUNING_PARAMS` | CLI 模型参数总开关（默认关闭；开启后 --effort 经 JCC_EFFORT_LEVEL 覆盖推理力度，--verbosity 经 JCC_VERBOSITY 写入请求，对齐 Codex 0.180 codex exec 参数） |
+| `CliTuningSummary` | true | `JCC_CLI_TUNING_SUMMARY` | CLI 模型参数-推理摘要子开关（默认启用；挂在 CliTuningParams 下，开启时 --reasoning-summary 经 JCC_REASONING_SUMMARY 写入 Responses 请求 reasoning.summary，关闭时忽略该参数） |
+| `MonthlySpend` | false | `JCC_MONTHLY_SPEND` | 月度花费读总开关（默认关闭；开启后 /status 概览显示当月花费与月限额使用率，对齐 Codex 0.178 /status 月度支出） |
+| `MonthlySpendAlerts` | true | `JCC_MONTHLY_SPEND_ALERTS` | 月度花费警告子开关（默认启用；挂在 MonthlySpend 下，开启时当月花费达到月限额 70% / 85% 时在 /status 输出告警行） |
 
 ## 安全阈值（thresholds）
 
@@ -909,7 +919,7 @@
 | `WriteNotifyNode.WaitTimeout1Ms` | 5000 | `JCC_PARAM_WRITE_NOTIFY_NODE_WAIT_TIMEOUT1_MS` | WriteNotifyNode WaitTimeout（时长；默认 5 秒） |
 | `WriteNotifyNode.WaitTimeoutMs` | 10000 | `JCC_PARAM_WRITE_NOTIFY_NODE_WAIT_TIMEOUT_MS` | WriteNotifyNode WaitTimeout（时长；默认 10 秒） |
 
-### composition（38）
+### composition（41）
 
 | key | 默认 | env | 说明 |
 |---|---|---|---|
@@ -934,8 +944,11 @@
 | `HubCredentialProbe.TimeoutMs` | 2000 | `JCC_PARAM_HUB_CREDENTIAL_PROBE_TIMEOUT_MS` | HubCredentialProbe Timeout（时长；默认 2 秒） |
 | `InitCommand.TimeoutMs` | 2000 | `JCC_PARAM_INIT_COMMAND_TIMEOUT_MS` | InitCommand Timeout（时长；默认 2 秒） |
 | `InsightsCommand.ChunkSize` | 25000 | `JCC_PARAM_INSIGHTS_COMMAND_CHUNK_SIZE` | 洞察命令分析转录文本的分块大小（字符） |
+| `MonthlySpendAlerts.FirstMark` | 70 | `JCC_PARAM_MONTHLY_SPEND_ALERTS_FIRST_MARK` | 月度花费首档告警线（占月限额百分比，默认 70；/status 月度花费告警，对齐 Codex 0.178） |
+| `MonthlySpendAlerts.SecondMark` | 85 | `JCC_PARAM_MONTHLY_SPEND_ALERTS_SECOND_MARK` | 月度花费第二档告警线（占月限额百分比，默认 85；/status 月度花费告警，对齐 Codex 0.178） |
 | `NodeProfileResolver.MaxInheritanceDepth` | 3 | `JCC_PARAM_NODE_PROFILE_RESOLVER_MAX_INHERITANCE_DEPTH` | MaxInheritanceDepth（composition） |
 | `PermissionJudgeClient.JudgeTimeoutMs` | 3000 | `JCC_PARAM_PERMISSION_JUDGE_CLIENT_JUDGE_TIMEOUT_MS` | PermissionJudgeClient JudgeTimeout（时长；默认 3 秒） |
+| `PickerSearch.Threshold` | 25 | `JCC_PARAM_PICKER_SEARCH_THRESHOLD` | 模型选择器搜索框出现阈值（可选模型数超过该值时 /model 选择器显示搜索框，默认 25，对齐 Claude Code 2.1.334） |
 | `ResetConfigCommand.TimeoutMs` | 2000 | `JCC_PARAM_RESET_CONFIG_COMMAND_TIMEOUT_MS` | ResetConfigCommand Timeout（时长；默认 2 秒） |
 | `SamplingCommand.MaxTemperature` | 2.0 | `JCC_PARAM_SAMPLING_COMMAND_MAX_TEMPERATURE` | 采样温度参数上限 |
 | `SecurityReviewCommand.CancelAfterMs` | 15000 | `JCC_PARAM_SECURITY_REVIEW_COMMAND_CANCEL_AFTER_MS` | SecurityReviewCommand CancelAfter（时长；默认 15 秒） |

@@ -480,6 +480,36 @@ public static class JccFeatureFlags {
     /// <summary>工作流断点恢复-报告子开关（挂在 WorkflowResume 下；开启时恢复前输出已完成步数与下一步，关闭时不输出直接续跑）。</summary>
     public static bool WorkflowResumeReportEnabled => IsEnabled(JccFeatureFlag.WorkflowResumeReport);
 
+    /// <summary>概括到此总开关（默认关闭；开启后 /rewind summarize &lt;n&gt; 把前 n 条消息概括为摘要并原样保留其后的消息）。</summary>
+    public static bool RewindSummarizeEnabled => IsEnabled(JccFeatureFlag.RewindSummarize);
+
+    /// <summary>概括到此-回执子开关（挂在 RewindSummarize 下；开启时回执输出概括条数与保留条数，关闭时只输出简短提示）。</summary>
+    public static bool RewindSummarizeReportEnabled => IsEnabled(JccFeatureFlag.RewindSummarizeReport);
+
+    /// <summary>模型选择器搜索框总开关（默认关闭；开启后 /model 交互选择器在可选模型数超过阈值（默认 25）时显示搜索框，按关键字实时过滤）。</summary>
+    public static bool PickerSearchEnabled => IsEnabled(JccFeatureFlag.PickerSearch);
+
+    /// <summary>模型选择器搜索框-提示子开关（挂在 PickerSearch 下；开启时显示匹配计数与无匹配提示，关闭时只显示搜索行与过滤结果）。</summary>
+    public static bool PickerSearchHintEnabled => IsEnabled(JccFeatureFlag.PickerSearchHint);
+
+    /// <summary>沙箱细粒度配置总开关（默认关闭；开启后消费 sandbox.filesystem.ask / sandbox.network.allowLocalPorts / sandbox.allowNewRepositories）。</summary>
+    public static bool SandboxFineConfigEnabled => IsEnabled(JccFeatureFlag.SandboxFineConfig);
+
+    /// <summary>沙箱细粒度配置-询问确认子开关（挂在 SandboxFineConfig 下；开启时引用 filesystem.ask 路径的沙箱内命令转用户确认提示）。</summary>
+    public static bool SandboxAskConfirmEnabled => IsEnabled(JccFeatureFlag.SandboxAskConfirm);
+
+    /// <summary>CLI 模型参数总开关（默认关闭；开启后 --effort / --verbosity / --reasoning-summary 生效）。</summary>
+    public static bool CliTuningParamsEnabled => IsEnabled(JccFeatureFlag.CliTuningParams);
+
+    /// <summary>CLI 模型参数-推理摘要子开关（挂在 CliTuningParams 下；开启时 --reasoning-summary 生效）。</summary>
+    public static bool CliTuningSummaryEnabled => IsEnabled(JccFeatureFlag.CliTuningSummary);
+
+    /// <summary>月度花费读总开关（默认关闭；开启后 /status 显示当月花费与月限额使用率）。</summary>
+    public static bool MonthlySpendEnabled => IsEnabled(JccFeatureFlag.MonthlySpend);
+
+    /// <summary>月度花费警告子开关（挂在 MonthlySpend 下；开启时当月花费达到月限额 70% / 85% 输出告警）。</summary>
+    public static bool MonthlySpendAlertsEnabled => IsEnabled(JccFeatureFlag.MonthlySpendAlerts);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

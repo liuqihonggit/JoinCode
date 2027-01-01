@@ -207,6 +207,10 @@ public class OpenAIQueryService : QueryServiceBase {
             request.ReasoningEffort = ChatOptions.EffortToReasoningEffort(settings.EffortLevel.Value);
         }
 
+        if (settings?.Verbosity is not null) {
+            request.Verbosity = settings.Verbosity.Value.ToValue();
+        }
+
         if (settings?.ThinkingEnabled == true) {
             request.Thinking = new OpenAIThinkingOptions { Type = "enabled" };
         }
@@ -364,6 +368,7 @@ public class OpenAIQueryService : QueryServiceBase {
             ToolChoice = originalRequest.ToolChoice,
             ToolGroups = originalRequest.ToolGroups,
             ReasoningEffort = originalRequest.ReasoningEffort,
+            Verbosity = originalRequest.Verbosity,
             Thinking = originalRequest.Thinking,
             ToolDescriptions = descriptions
         };

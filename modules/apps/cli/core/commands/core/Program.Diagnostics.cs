@@ -554,6 +554,12 @@ partial class Program {
                 if (!validInputFormats.Contains(value, StringComparer.OrdinalIgnoreCase))
                     return $"--input-format 的值 '{value}' 无效，有效值为: {string.Join(", ", validInputFormats)}";
             }
+            if (args[i] == JccCliArgEnumConstants.Effort && EffortLevelHelper.ParseEffortLevel(args[i + 1]) is null)
+                return $"--effort 的值 '{args[i + 1]}' 无效，有效值为: low, medium, high, max, xhigh, auto, unset";
+            if (args[i] == JccCliArgEnumConstants.Verbosity && VerbosityLevelHelper.Parse(args[i + 1]) is null)
+                return $"--verbosity 的值 '{args[i + 1]}' 无效，有效值为: low, medium, high";
+            if (args[i] == JccCliArgEnumConstants.ReasoningSummary && ReasoningSummaryHelper.Parse(args[i + 1]) is null)
+                return $"--reasoning-summary 的值 '{args[i + 1]}' 无效，有效值为: auto, concise, detailed, none";
         }
         return null;
     }

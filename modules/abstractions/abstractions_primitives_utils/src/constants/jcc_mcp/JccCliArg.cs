@@ -28,6 +28,15 @@ public enum JccCliArg {
     [EnumValue("--vendor")]
     Vendor,
 
+    [EnumValue("--effort")]
+    Effort,
+
+    [EnumValue("--verbosity")]
+    Verbosity,
+
+    [EnumValue("--reasoning-summary")]
+    ReasoningSummary,
+
     [EnumValue("--non-interactive")]
     NonInteractive,
 

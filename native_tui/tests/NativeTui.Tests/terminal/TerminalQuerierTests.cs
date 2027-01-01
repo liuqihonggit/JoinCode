@@ -62,7 +62,7 @@ public sealed class TerminalQuerierTests
         Assert.Null(await first);
     }
 
-    /// <summary>TASK413 — 背景色查询：发送 OSC 11 查询序列；浅色应答 → true。</summary>
+    /// <summary>TASK416 — 背景色查询：发送 OSC 11 查询序列；浅色应答 → true。</summary>
     [Fact]
     public async Task QueryLightBackground_WhiteReply_ReturnsTrue()
     {
@@ -76,7 +76,7 @@ public sealed class TerminalQuerierTests
         Assert.True(await task.WaitAsync(TimeSpan.FromSeconds(1)));
     }
 
-    /// <summary>TASK413 — 背景色查询：深色应答 → false；无应答超时 → null（调用方回退按小时）。</summary>
+    /// <summary>TASK416 — 背景色查询：深色应答 → false；无应答超时 → null（调用方回退按小时）。</summary>
     [Fact]
     public async Task QueryLightBackground_DarkReply_ReturnsFalse_TimeoutNull()
     {

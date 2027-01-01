@@ -187,7 +187,7 @@ public static class ConfigSurfaceCatalog {
     }
 
     /// <summary>
-    /// TASK414 — 默认首屏的常驻页脚提示（单行短文案，投影到 footer 右下 dim 槽，不再压到 LOGO 上方）。
+    /// TASK417 — 默认首屏的常驻页脚提示（单行短文案，投影到 footer 右下 dim 槽，不再压到 LOGO 上方）。
     /// 完整配置路径 / 扩展目录 / 状态缓存 / README 地图仍由 <see cref="BuildStartupSummary"/> 提供，
     /// 经 <c>JCC_TUI_VERBOSE_STARTUP=1</c> 在字标下方展开。
     /// </summary>

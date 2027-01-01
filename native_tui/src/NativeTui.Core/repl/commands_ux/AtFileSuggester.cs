@@ -11,7 +11,7 @@ public sealed record AtFileSuggestion(string RelativePath);
 /// + 路径短优先排序 + 上限 20。首次建议时建立内存索引；索引 TTL 30s 惰性重建
 ///（S11 遗留#4 轻量形态 — 无 FileSystemWatcher 接线成本，会话期目录变更最迟 30s 后自动可见；
 /// 显式 Invalidate 立即重建通道保留供接线方主动消费）。
-/// TASK413（对齐 Kimi Code 2.6 / 2.10）：
+/// TASK416（对齐 Kimi Code 2.6 / 2.10）：
 /// ① gitignore 命中文件不再直接排除，而是进入建议并降权排在未忽略文件之后（AtFileSuggester.IncludeIgnored=0 回退旧排除语义）；
 /// ② 匹配质量分层 — 文件名/路径完全相等（精确）> 前缀（路径或文件名）> 包含，同质量未忽略优先再按路径短、字典序
 ///（AtFileSuggester.PreferExactMatch=0 回退仅按路径长度排序）。
@@ -27,10 +27,10 @@ public sealed class AtFileSuggester
     /// <summary>索引存活时长 ms（超时下次建议惰性重建 — 目录变更最迟此时长后可见）。</summary>
     public static readonly int IndexTimeToLiveMs = TuiParams.GetInt("AtFileSuggester.IndexTimeToLiveMs"); // yaml默认 30000
 
-    /// <summary>是否包含被 gitignore 忽略的文件（TASK413 — 包含但降权排后；默认开）。</summary>
+    /// <summary>是否包含被 gitignore 忽略的文件（TASK416 — 包含但降权排后；默认开）。</summary>
     public static readonly bool IncludeIgnoredFiles = TuiParams.GetInt("AtFileSuggester.IncludeIgnored") == 1;
 
-    /// <summary>是否精确匹配优先（TASK413 — 精确 &gt; 前缀 &gt; 包含；默认开）。</summary>
+    /// <summary>是否精确匹配优先（TASK416 — 精确 &gt; 前缀 &gt; 包含；默认开）。</summary>
     public static readonly bool PreferExactMatch = TuiParams.GetInt("AtFileSuggester.PreferExactMatch") == 1;
 
     /// <summary>忽略目录名（不踏入索引 — 版本库/依赖产物/构建产物/临时归置目录）。</summary>
@@ -67,7 +67,7 @@ public sealed class AtFileSuggester
     /// <summary>默认毫秒时钟（Environment.TickCount64 — 非负单调回绕安全，仅用于 TTL 差值判定）。</summary>
     private static long DefaultClock() => Environment.TickCount64;
 
-    /// <summary>建议清单 — prefix 大小写不敏感包含匹配（空前缀 = 全部）；TASK413 质量分层：
+    /// <summary>建议清单 — prefix 大小写不敏感包含匹配（空前缀 = 全部）；TASK416 质量分层：
     /// 精确（文件名/路径全等）→ 前缀（文件名/路径前缀）→ 包含，同质量未忽略优先，再路径短优先 + 字典序，上限 MaxSuggestions。</summary>
     public IReadOnlyList<AtFileSuggestion> Suggest(string prefix)
     {
@@ -95,7 +95,7 @@ public sealed class AtFileSuggester
             .ToList();
     }
 
-    /// <summary>匹配质量分层（TASK413）：0 = 文件名或完整路径与查询完全相等（精确）；1 = 文件名或路径以查询为前缀；2 = 包含命中。
+    /// <summary>匹配质量分层（TASK416）：0 = 文件名或完整路径与查询完全相等（精确）；1 = 文件名或路径以查询为前缀；2 = 包含命中。
     /// PreferExactMatch 关闭时恒 0（回退旧行为 — 仅靠后续路径长度排序）。</summary>
     private int QualityRank(string path, string prefix)
     {

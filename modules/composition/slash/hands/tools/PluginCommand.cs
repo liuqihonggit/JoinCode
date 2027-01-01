@@ -74,7 +74,7 @@ public sealed class PluginCommand : ChatCommandBase {
         return ChatCommandResult.Continue();
     }
 
-    /// <summary>/plugin reload [name]（TASK413 — 对齐 Kimi Code 2.12 /plugins reload）：热重载外部进程插件 —
+    /// <summary>/plugin reload [name]（TASK416 — 对齐 Kimi Code 2.12 /plugins reload）：热重载外部进程插件 —
     /// 按原可执行路径卸载后重新加载；无参重载全部已加载的外部插件。工作流/原生插件随进程加载，不支持热重载。
     /// 别名 plugins 由属性 Aliases 覆盖，故 /plugins reload 同入口。</summary>
     private static async Task<ChatCommandResult> HandleReloadSubCommandAsync(

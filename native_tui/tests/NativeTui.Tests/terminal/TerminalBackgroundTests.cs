@@ -1,7 +1,7 @@
 namespace NativeTui.Tests.Terminal;
 
 /// <summary>
-/// TASK413 — OSC 11 终端背景色应答负载解析（对齐 Kimi Code 2.11 主题 auto 跟随终端深浅色）：
+/// TASK416 — OSC 11 终端背景色应答负载解析（对齐 Kimi Code 2.11 主题 auto 跟随终端深浅色）：
 /// 有效负载按 BT.709 亮度判定浅色/深色；缺通道/非十六进制/空负载返回 null（回退按小时解析）。
 /// </summary>
 public sealed class TerminalBackgroundTests

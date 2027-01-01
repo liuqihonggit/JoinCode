@@ -3,7 +3,7 @@ using NativeTui.Tests.Terminal;
 namespace NativeTui.Tests.Repl;
 
 /// <summary>
-/// TASK414 — 首屏布局门禁（用户真机反馈：jcc 对话时 LOGO 最上方压着配置/诊断说明行）。
+/// TASK417 — 首屏布局门禁（用户真机反馈：jcc 对话时 LOGO 最上方压着配置/诊断说明行）。
 /// 对照参考（Claude Code / Kimi Code）：字标上方零说明行；状态/诊断行退到字标下方；
 /// 默认配置入口改为 footer 右下常驻短提示；超宽启动行按显示列宽折行，不再在右缘被硬裁。
 /// </summary>

@@ -1,7 +1,7 @@
 namespace NativeTui.Core.Terminal;
 
 /// <summary>
-/// 终端背景色判定（TASK413 — 对齐 Kimi Code 2.11 主题 auto 跟随终端深浅色）：
+/// 终端背景色判定（TASK416 — 对齐 Kimi Code 2.11 主题 auto 跟随终端深浅色）：
 /// 解析 OSC 11 背景色应答负载（形如 <c>11;rgb:rrrr/gggg/bbbb</c>，通道 1-4 位十六进制）→
 /// 按 ITU-R BT.709 相对亮度加权判定浅色/深色背景。非法负载返回 null（调用方回退按小时解析）。
 /// </summary>

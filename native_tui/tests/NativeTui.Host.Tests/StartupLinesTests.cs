@@ -1,7 +1,7 @@
 namespace NativeTui.Host.Tests;
 
 /// <summary>
-/// TASK414 — host 启动摘要收编门禁：默认只留引擎状态行（配置入口改由 footer 常驻短提示承载），
+/// TASK417 — host 启动摘要收编门禁：默认只留引擎状态行（配置入口改由 footer 常驻短提示承载），
 /// 不再把配置路径/地图两行压在 LOGO 上方；JCC_TUI_VERBOSE_STARTUP=1 才在字标下方展开完整 4 行摘要。
 /// </summary>
 public sealed class StartupLinesTests

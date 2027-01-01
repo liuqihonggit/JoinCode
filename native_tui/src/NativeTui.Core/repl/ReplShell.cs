@@ -123,11 +123,11 @@ public sealed partial class ReplShell
     /// 关（0）回到既有行为（任意键先清选区，ctrl+c 走打断/退出）。</summary>
     internal static readonly bool CtrlCCopySelection = TuiParams.GetInt("ReplShell.CtrlCCopySelection") != 0; // yaml默认 1
 
-    /// <summary>/find 本地命令开关（TASK413 — 对齐 Kimi Code 2.9 会话内查找）：开（1，默认）时 /find [关键词]
+    /// <summary>/find 本地命令开关（TASK416 — 对齐 Kimi Code 2.9 会话内查找）：开（1，默认）时 /find [关键词]
     /// 由 TUI 本地拦截进入详细转录并打开搜索栏；关（0）按普通文本透传引擎。</summary>
     internal bool FindCommand { get; set; } = TuiParams.GetInt("ReplShell.FindCommand") != 0; // yaml默认 1
 
-    /// <summary>/reload-tui 本地命令开关（TASK413 — 对齐 Kimi Code 2.12）：开（1，默认）时 /reload-tui
+    /// <summary>/reload-tui 本地命令开关（TASK416 — 对齐 Kimi Code 2.12）：开（1，默认）时 /reload-tui
     /// 重载键位配置、清空 @ 文件索引并重读主题；关（0）按普通文本透传引擎。</summary>
     internal bool ReloadTuiCommand { get; set; } = TuiParams.GetInt("ReplShell.ReloadTuiCommand") != 0; // yaml默认 1
 
@@ -1345,13 +1345,13 @@ public sealed partial class ReplShell
         AddMessage(_dialogs.ExportDialog);
     }
 
-    /// <summary>/find 拦截命令前缀（TASK413 — 对齐 Kimi Code 2.9 会话内查找：本地进入详细转录并打开搜索栏）。</summary>
+    /// <summary>/find 拦截命令前缀（TASK416 — 对齐 Kimi Code 2.9 会话内查找：本地进入详细转录并打开搜索栏）。</summary>
     internal const string FindCommandPrefix = "/find";
 
-    /// <summary>/reload-tui 拦截命令前缀（TASK413 — 对齐 Kimi Code 2.12：重读键位/主题与 @ 文件索引）。</summary>
+    /// <summary>/reload-tui 拦截命令前缀（TASK416 — 对齐 Kimi Code 2.12：重读键位/主题与 @ 文件索引）。</summary>
     internal const string ReloadTuiCommandPrefix = "/reload-tui";
 
-    /// <summary>/find 命令处理（TASK413）：进入详细转录模态（未激活时切换进入）并打开搜索栏；
+    /// <summary>/find 命令处理（TASK416）：进入详细转录模态（未激活时切换进入）并打开搜索栏；
     /// 带关键词时预填搜索栏并直接跳到首个匹配（栏保持打开可继续编辑 / 回车提交后 n/N 浏览）。</summary>
     internal void HandleFindCommand(string text)
     {
@@ -1361,7 +1361,7 @@ public sealed partial class ReplShell
         _interactionCtrl.OpenTranscriptFind(query);
     }
 
-    /// <summary>/reload-tui 命令处理（TASK413 — 对齐 Kimi Code 2.12）：① 重新加载用户键位配置
+    /// <summary>/reload-tui 命令处理（TASK416 — 对齐 Kimi Code 2.12）：① 重新加载用户键位配置
     /// （KeybindingLoader，路径可注 — 默认 ~/.jcc/keybindings.json）；② 清空 @ 文件补全索引（下次 @ 重建）；
     /// ③ 委托宿主重读主题（异步结果入队，DrainReloadTuiResults 主循环消费并汇报）。</summary>
     internal void HandleReloadTuiCommand()
@@ -1425,7 +1425,7 @@ public sealed partial class ReplShell
     /// <summary>主题命令处理（S9 接线）— "/theme"：当前清单提示；"/theme &lt;名称&gt;"：合法名切换
     /// （ThemeSelection.Resolve，下一帧渲染色板生效）+ 通知反馈"已切换主题"；未知名错误提示含合法值清单
     ///（错误提示带诱导：为什么拒绝/合法写法，符合错误提示规范）。
-    /// TASK413 — auto 走终端背景优先解析（宿主 OSC 11 探测结果经回调注入，null 回退按小时）。</summary>
+    /// TASK416 — auto 走终端背景优先解析（宿主 OSC 11 探测结果经回调注入，null 回退按小时）。</summary>
     internal void HandleThemeCommand(string text)
     {
         var names = string.Join(" ", ThemeSelection.Names);

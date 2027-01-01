@@ -46,14 +46,14 @@ public static class ThemeSelection
     ];
 
     /// <summary>
-    /// TASK413 — 主题 auto 是否跟随终端深浅色（TuiParam <c>ThemeSelection.AutoFollowTerminal</c>，默认 1）：
+    /// TASK416 — 主题 auto 是否跟随终端深浅色（TuiParam <c>ThemeSelection.AutoFollowTerminal</c>，默认 1）：
     /// 开 = 宿主启动/重载时经 OSC 11 探测终端背景色并按亮度判定 light/dark；关 = 不探测，仅按小时解析。
     /// 读取属性（非缓存字段），运行期环境变量覆盖可即时生效。
     /// </summary>
     public static bool AutoFollowTerminal => TuiParams.GetInt("ThemeSelection.AutoFollowTerminal") == 1;
 
     /// <summary>
-    /// TASK413 — OSC 11 终端背景色探测超时毫秒（TuiParam <c>ThemeSelection.BackgroundQueryTimeoutMs</c>，默认 250）：
+    /// TASK416 — OSC 11 终端背景色探测超时毫秒（TuiParam <c>ThemeSelection.BackgroundQueryTimeoutMs</c>，默认 250）：
     /// 终端无应答超时返回 null，调用方回退按小时解析。
     /// </summary>
     public static int BackgroundQueryTimeoutMs => TuiParams.GetInt("ThemeSelection.BackgroundQueryTimeoutMs");
@@ -68,7 +68,7 @@ public static class ThemeSelection
         hour is >= 6 and < 18 ? LightName : DarkName;
 
     /// <summary>
-    /// auto 解析（TASK413 — 对齐 Kimi Code 2.11：终端深浅色优先于时段）：
+    /// auto 解析（TASK416 — 对齐 Kimi Code 2.11：终端深浅色优先于时段）：
     /// terminalIsLight 有值时直接按其判定（true→light / false→dark — 来自 OSC 11 背景色探测）；
     /// null（终端无应答/开关关闭）回退 <see cref="ResolveAutoName(int)"/> 按小时解析。
     /// </summary>
@@ -104,7 +104,7 @@ public static class ThemeSelection
         Resolve(name, hour, null);
 
     /// <summary>
-    /// 名称 → 色板（TASK413 — 终端深浅色注入重载）：auto 分支优先按 terminalIsLight 判定，
+    /// 名称 → 色板（TASK416 — 终端深浅色注入重载）：auto 分支优先按 terminalIsLight 判定，
     /// null 回退按 hour（<see cref="ResolveAutoName(int, bool?)"/>）；其余分支不消费两个参数。
     /// </summary>
     /// <param name="name">主题名。</param>

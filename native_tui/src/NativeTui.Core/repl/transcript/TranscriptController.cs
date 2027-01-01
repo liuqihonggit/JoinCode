@@ -110,7 +110,7 @@ public sealed class TranscriptController
         SearchCount = Search.Count,
     };
 
-    /// <summary>程序化打开搜索栏（TASK413 — /find 命令接线）：锚点取当前滚动位置；query 非空时预填并立刻
+    /// <summary>程序化打开搜索栏（TASK416 — /find 命令接线）：锚点取当前滚动位置；query 非空时预填并立刻
     /// 跳到最近匹配（搜索栏保持打开可继续编辑 — 回车提交后 n/N 浏览）。未激活时 no-op。</summary>
     /// <param name="query">预填查询词（空串只开空搜索栏）。</param>
     public void OpenSearch(string query)

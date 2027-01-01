@@ -56,9 +56,9 @@ internal sealed class ReplCallbacks {
     /// <summary>gitignore 判定。</summary>
     public Func<string, bool>? GitignorePredicate { get; set; }
 
-    /// <summary>TASK413 — 终端背景是否浅色（主题 auto 解析用；null = 未知）。</summary>
+    /// <summary>TASK416 — 终端背景是否浅色（主题 auto 解析用；null = 未知）。</summary>
     public Func<bool?>? IsLightTerminalBackground { get; set; }
 
-    /// <summary>TASK413 — 用户键位配置文件路径（/reload-tui 重读用；null = 默认路径）。</summary>
+    /// <summary>TASK416 — 用户键位配置文件路径（/reload-tui 重读用；null = 默认路径）。</summary>
     public string? KeybindingConfigPath { get; set; }
 }

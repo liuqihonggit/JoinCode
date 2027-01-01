@@ -56,7 +56,7 @@ internal sealed class LifecycleController(ReplShell host) {
         };
         // TASK079 用户反馈 — 种子 effort 通知移除：8s 到期清除触发 footer 重绘，把上滚的
         // 终端视口拽回底部（偶发刷新源）；effort 状态由 footer 段持久展示，瞬态通知纯冗余
-        // TASK414 — banner 置顶为消息列表首项（对齐 Claude Code / Kimi Code 首屏：LOGO 上方零内容）；
+        // TASK417 — banner 置顶为消息列表首项（对齐 Claude Code / Kimi Code 首屏：LOGO 上方零内容）；
         // 启动状态/诊断行改列 banner 下方，从顶部进场而非压在字标上方（原顺序 StartupLines → banner）。
         host._collab.View.Messages.Add(host._banner);
         // TASK077 — 启动诊断行纫入 TUI 渲染（应用内选区覆盖，无需 Shift 选择）

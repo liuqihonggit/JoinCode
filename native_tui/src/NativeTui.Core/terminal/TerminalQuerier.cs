@@ -39,7 +39,7 @@ public sealed class TerminalQuerier(TextWriter output) : IDisposable
         }
     }
 
-    /// <summary>查询终端背景色（OSC 11）并判定深浅色（TASK413 — 主题 auto 跟随终端深浅色）：
+    /// <summary>查询终端背景色（OSC 11）并判定深浅色（TASK416 — 主题 auto 跟随终端深浅色）：
     /// 发送 <c>ESC ] 11 ; ? BEL</c>，等待 OSC 应答并按亮度解析；超时/无应答/非法负载返回 null（调用方回退按小时）。</summary>
     /// <param name="timeout">等待应答超时（无应答终端不阻塞 — 超时即 null）。</param>
     /// <returns>true = 浅色背景，false = 深色背景，null = 无法判定。</returns>

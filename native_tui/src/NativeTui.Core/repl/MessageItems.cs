@@ -874,7 +874,7 @@ public enum StartupLineKind
 
 /// <summary>启动行项 — 纳入 TUI 渲染内容使应用内选区覆盖（无需 Shift 选择）。
 /// 按 <see cref="StartupLineKind"/> 分色：Status dim / Diagnostic Warning。
-/// TASK414 — 按显示列宽折行：WT 120 列首屏上配置摘要/诊断行曾被右缘硬裁（`/config check` 被切半），
+/// TASK417 — 按显示列宽折行：WT 120 列首屏上配置摘要/诊断行曾被右缘硬裁（`/config check` 被切半），
 /// 折行后长行完整可达（MeasureHeight 与 Render 共用 <see cref="PermissionTextWrap.Wrap"/> 同源行集）。</summary>
 public sealed class StartupLineItem(string text, StartupLineKind kind = StartupLineKind.Status) : IScrollItem
 {

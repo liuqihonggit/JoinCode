@@ -1,4 +1,4 @@
-# TASK414 — 首屏布局收口：LOGO 置顶 / 配置提示迁页脚 / 启动行折行
+# TASK417 — 首屏布局收口：LOGO 置顶 / 配置提示迁页脚 / 启动行折行
 
 - 状态：已完成
 - 日期：2027-01-02
@@ -18,7 +18,7 @@
   - Claude Code 2.1.332（`claude-launch-pw.png`）：左上小像素橙标 + 三行 `Claude Code v2.1.332` / `Opus 5.5 · API Usage Billing` / 工作目录；字标上方零内容；未登录、更新提示等告警放输入框下方右侧（红/绿）。
   - Kimi Code 2.12.0（`kimi-launch3.png`）：顶部蓝色欢迎卡片（头像 + `Welcome to Kimi Code!` + Directory/Session/Model/Version），公告/状态行在卡片**下方**；右下状态栏放提示语与 context%。
   - 规律：品牌区贴顶、**字标上方零说明行**；常规提示/告警放主区下方或页脚右侧，而不是压在品牌前面。
-- **其余 WT 路径未发现新缺陷**：TASK413 已验证的 OSC 11 主题跟随（深/浅 profile）、`/find`、`/reload-tui`、`/plugin reload` 本轮无回归；本轮 WT 复验默认首屏与 `rich` 回合均正常。
+- **其余 WT 路径未发现新缺陷**：TASK416 已验证的 OSC 11 主题跟随（深/浅 profile）、`/find`、`/reload-tui`、`/plugin reload` 本轮无回归；本轮 WT 复验默认首屏与 `rich` 回合均正常。
 
 ## 2. 决策
 
@@ -62,7 +62,7 @@
 
 ## 6. 未验证与说明
 
-- **WT 浅色 profile 未重复截图**：本轮只改布局顺序、页脚静态提示与文本折行，未改配色/主题探测链；footer 提示沿用既有 dim 样式，浅色可读性由 TASK413 `st413wtl-*.png` 的 dim 行（原顶部配置说明）同色同字号佐证。
+- **WT 浅色 profile 未重复截图**：本轮只改布局顺序、页脚静态提示与文本折行，未改配色/主题探测链；footer 提示沿用既有 dim 样式，浅色可读性由 TASK416 `st413wtl-*.png` 的 dim 行（原顶部配置说明）同色同字号佐证。
 - **WT 窄宽（<80 列）下的 footer 提示**：静态右上对齐写法沿用 `FooterBar` 既有 `RenderRightAligned`；提示 30 列，宽屏（验收 120 列）完整显示，窄屏行为与既有 footer 右列通知一致，未单独窄窗口截图。
 - **`JCC_DEBUGLOG=1` 诊断行 WT 实拍**：折行与 Warning 分色由 `StartupLineRenderTests` + `StartupLine_DiagnosticWrapped_AllRowsUseWarningStyle` 锁定；其位置随启动行统一移到字标下方。
 - **启动失败错误流未新增改动**：`ErrorMessageItem` 原本就在 banner 下方的对话流内（`ReplBridgeDriver` AddMessage），本轮仅保证 banner 之前不再有启动说明行。

@@ -8,7 +8,7 @@ namespace NativeTui.Core.Repl;
 /// 不支持渐变或主题未配色时回退单色 <see cref="Theme.ClawdBody"/>。
 /// + gap 2 + 信息列三行（bold "jcc" + dim "v{version}" / dim 模型·计费 / dim cwd）。
 /// 信息字段可写 — bridge 模式收到引擎 session_info 事件后原地更新（模型未设置为"当前模型未设置"）。
-/// 消息列表首项（TASK414 — 启动状态/诊断行改为其后的次项，字标上方不再压任何启动行）；高度恒 3（窄屏截断不折行，对齐基准 truncate 语义）。
+/// 消息列表首项（TASK417 — 启动状态/诊断行改为其后的次项，字标上方不再压任何启动行）；高度恒 3（窄屏截断不折行，对齐基准 truncate 语义）。
 /// </summary>
 public sealed class BannerItem(string version, string model, string billing, string cwd) : IScrollItem
 {
@@ -56,7 +56,7 @@ public sealed class BannerItem(string version, string model, string billing, str
     /// <summary>引擎工作目录（bridge 模式由 session_info 更新）。</summary>
     public string Cwd { get; set; } = cwd;
 
-    /// <summary>内容高度 = 上留白 + 3 行（与宽度无关）。TASK414 — banner 已是消息列表首项，上留白改为它与终端顶缘
+    /// <summary>内容高度 = 上留白 + 3 行（与宽度无关）。TASK417 — banner 已是消息列表首项，上留白改为它与终端顶缘
     /// 之间的呼吸行（对齐 Kimi Code 欢迎卡片的上留白）；不留白时字标贴屏顶，工作目录行仍与下方输入框隔开一行。</summary>
     public int MeasureHeight(int width) => TopMargin + 3;
 

@@ -1,7 +1,7 @@
 namespace NativeTui.Tests.Repl;
 
 /// <summary>
-/// TASK413 — TUI 本地命令 /find 与 /reload-tui 以及 /theme auto 的终端背景联动：
+/// TASK416 — TUI 本地命令 /find 与 /reload-tui 以及 /theme auto 的终端背景联动：
 /// ① /find [关键词]（对齐 Kimi Code 2.9）：本地拦截进入详细转录并打开搜索栏，带关键词直接预填并定位到匹配，
 /// 不透传引擎；开关关闭时回落普通提交；
 /// ② /reload-tui（对齐 Kimi Code 2.12）：重读用户键位、清空 @ 索引、重读主题并汇报；

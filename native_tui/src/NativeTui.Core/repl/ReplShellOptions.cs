@@ -104,7 +104,7 @@ public sealed record ReplShellOptions {
     /// <summary>状态栏模板。</summary>
     public string? StatusLineTemplate { get; init; }
 
-    /// <summary>TASK414 — 启动常驻页脚提示（种子时落到 footer 右下 dim 静态通知槽，如「配置 /config · 配置地图 /config guide」；null = 不显示）。</summary>
+    /// <summary>TASK417 — 启动常驻页脚提示（种子时落到 footer 右下 dim 静态通知槽，如「配置 /config · 配置地图 /config guide」；null = 不显示）。</summary>
     public string? FooterHint { get; init; }
 
     /// <summary>状态栏模型提供者。</summary>
@@ -149,13 +149,13 @@ public sealed record ReplShellOptions {
     /// <summary>TUI 专注模式-隐藏辅助面板子开关（TASK407 — 需总开关开启）。</summary>
     public bool TuiFocusHidePanels { get; init; }
 
-    /// <summary>TASK413 — 终端背景是否浅色（宿主经 OSC 11 探测；主题 auto 按此解析，null = 未知回退按小时）。</summary>
+    /// <summary>TASK416 — 终端背景是否浅色（宿主经 OSC 11 探测；主题 auto 按此解析，null = 未知回退按小时）。</summary>
     public Func<bool?>? IsLightTerminalBackground { get; init; }
 
-    /// <summary>TASK413 — /reload-tui 主题重读委托：宿主重读 theme 设置并重新探测终端背景，
+    /// <summary>TASK416 — /reload-tui 主题重读委托：宿主重读 theme 设置并重新探测终端背景，
     /// 返回解析后的主题名（light/dark 等）或 null = 不变（未连接引擎/开关关闭）。</summary>
     public Func<Task<string?>>? ReloadTuiAsync { get; init; }
 
-    /// <summary>TASK413 — 用户键位配置文件路径（/reload-tui 重新加载用；null = KeybindingLoader 默认 ~/.jcc/keybindings.json）。</summary>
+    /// <summary>TASK416 — 用户键位配置文件路径（/reload-tui 重新加载用；null = KeybindingLoader 默认 ~/.jcc/keybindings.json）。</summary>
     public string? KeybindingConfigPath { get; init; }
 }

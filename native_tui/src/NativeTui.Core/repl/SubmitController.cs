@@ -93,14 +93,14 @@ internal sealed class SubmitController(ReplShell host) {
             host.HandleExportCommand(text, exportText);
             return true;
         }
-        // TASK413 — /find [关键词]（对齐 Kimi Code 2.9 会话内查找）：进详细转录并打开搜索栏
+        // TASK416 — /find [关键词]（对齐 Kimi Code 2.9 会话内查找）：进详细转录并打开搜索栏
         if (host.FindCommand && (text == ReplShell.FindCommandPrefix || text.StartsWith(ReplShell.FindCommandPrefix + " ", StringComparison.Ordinal))) {
             host.AddMessage(new UserMessageItem(text));
             host.AddAttachmentItems(attachments);
             host.HandleFindCommand(text);
             return true;
         }
-        // TASK413 — /reload-tui（对齐 Kimi Code 2.12）：重读键位/主题与 @ 文件索引
+        // TASK416 — /reload-tui（对齐 Kimi Code 2.12）：重读键位/主题与 @ 文件索引
         if (host.ReloadTuiCommand && (text == ReplShell.ReloadTuiCommandPrefix || text.StartsWith(ReplShell.ReloadTuiCommandPrefix + " ", StringComparison.Ordinal))) {
             host.AddMessage(new UserMessageItem(text));
             host.AddAttachmentItems(attachments);

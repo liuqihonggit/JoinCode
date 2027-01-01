@@ -57,7 +57,7 @@ internal sealed partial class InteractionController(ReplShell host)
 
     }
 
-    /// <summary>/find 命令接线（TASK413 — 对齐 Kimi Code 2.9 会话内查找）：未在详细转录时先切换进入
+    /// <summary>/find 命令接线（TASK416 — 对齐 Kimi Code 2.9 会话内查找）：未在详细转录时先切换进入
     /// （冻结快照 + 备用屏 + verbose），随后打开搜索栏；query 非空时预填并跳到最近匹配，栏保持打开可继续编辑。</summary>
     /// <param name="query">搜索关键词（空串只打开空搜索栏等待输入）。</param>
     public void OpenTranscriptFind(string query)

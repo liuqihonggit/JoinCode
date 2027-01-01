@@ -189,7 +189,7 @@ public sealed class CommandAtFileTests
         Assert.Throws<ArgumentException>(() => new AtFileSuggester(rootPath));
     }
 
-    /// <summary>TASK413（Kimi 2.6）— respectGitignore 接线：isIgnored 命中的文件不再被排除，而是进入建议并排在
+    /// <summary>TASK416（Kimi 2.6）— respectGitignore 接线：isIgnored 命中的文件不再被排除，而是进入建议并排在
     /// 未忽略文件之后（默认开关开启）。</summary>
     [Fact]
     public void Suggest_IsIgnoredDelegate_DemotesIgnoredFiles()
@@ -216,7 +216,7 @@ public sealed class CommandAtFileTests
         }
     }
 
-    /// <summary>TASK413 — IncludeIgnored 关闭时回退旧语义：isIgnored 命中的文件被排除。</summary>
+    /// <summary>TASK416 — IncludeIgnored 关闭时回退旧语义：isIgnored 命中的文件被排除。</summary>
     [Fact]
     public void Suggest_IncludeIgnoredOff_ExcludesIgnoredFiles()
     {
@@ -236,7 +236,7 @@ public sealed class CommandAtFileTests
         }
     }
 
-    /// <summary>TASK413（Kimi 2.10）— 精确匹配优先：同名文件（a.txt）排在更短路径的包含命中（a.txt.bak? 或 aa.txt）之前，
+    /// <summary>TASK416（Kimi 2.10）— 精确匹配优先：同名文件（a.txt）排在更短路径的包含命中（a.txt.bak? 或 aa.txt）之前，
     /// 前缀优先于路径中间包含。</summary>
     [Fact]
     public void Suggest_PreferExact_ExactThenPrefixThenContains()
@@ -261,7 +261,7 @@ public sealed class CommandAtFileTests
         }
     }
 
-    /// <summary>TASK413 — 精确命中（文件名全等但路径更长）压过路径更短的仅包含命中。</summary>
+    /// <summary>TASK416 — 精确命中（文件名全等但路径更长）压过路径更短的仅包含命中。</summary>
     [Fact]
     public void Suggest_PreferExact_ExactBeatsShorterContains()
     {
@@ -282,7 +282,7 @@ public sealed class CommandAtFileTests
         }
     }
 
-    /// <summary>TASK413 — PreferExactMatch 关闭时回退旧排序：仅路径短优先（短包含命中排在更长路径的精确命中之前）。</summary>
+    /// <summary>TASK416 — PreferExactMatch 关闭时回退旧排序：仅路径短优先（短包含命中排在更长路径的精确命中之前）。</summary>
     [Fact]
     public void Suggest_PreferExactOff_FallsBackToPathLengthOrder()
     {

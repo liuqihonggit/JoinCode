@@ -25,6 +25,7 @@ public sealed class LongTaskPumpSourceTests {
         evt.Text.Should().Contain("立即停手");
         evt.Text.Should().Contain("等待用户指示");
         evt.Text.Should().Contain("1 小时 1 分钟");
+        evt.Text.Should().Contain("二分");
     }
 
     [Fact]

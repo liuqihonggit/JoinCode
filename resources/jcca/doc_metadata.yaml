@@ -779,3 +779,6 @@ documents:
   - path: docs/implemented/adr/architecture/0269-otlp-telemetry-user-defined-endpoint.md
     kind: ADR
     valid_until: "2027-12-31"
+  - path: docs/implemented/adr/context_prompt/0269-prompt-slot-fragment-assembly.md
+    kind: ADR
+    valid_until: "2028-01-02"

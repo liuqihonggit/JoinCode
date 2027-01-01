@@ -2,7 +2,7 @@ namespace Core.Query.Perception;
 
 /// <summary>
 /// 长任务目标复核泵送源 — 每小时提醒模型对照最初目标；发现偏航、无进展或未授权高风险操作时立即停手汇报。
-/// <para>提示词正文来自 <c>resources/prompts/templates/perception/long_task_pump.yml</c>，本类只负责节奏与事件封装。
+/// <para>提示词正文按槽位 <see cref="PromptSlot.LongTaskPump"/> 自动装配（<c>resources/prompts/fragments/</c>，ADR 0269），本类只负责节奏与事件封装。
 /// 用 <see cref="PerceptionEvent.Marker"/> 让压缩摘要保留条件；压缩掉标记后下一小时会重新泵入。</para>
 /// </summary>
 public sealed class LongTaskPumpSource : IPerceptionSource {
@@ -44,7 +44,7 @@ public sealed class LongTaskPumpSource : IPerceptionSource {
         var buckets = elapsed.Ticks / _interval.Ticks;
         _nextPump = TimeSpan.FromTicks(_interval.Ticks * (buckets + 1));
 
-        var eventText = PromptResourceLoader.Default.Render("long_task_pump", new Dictionary<string, string> {
+        var eventText = PromptResourceLoader.Default.RenderSlot(PromptSlot.LongTaskPump, new Dictionary<string, string> {
             ["elapsed"] = FormatElapsed(elapsed),
         });
 

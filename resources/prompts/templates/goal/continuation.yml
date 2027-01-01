@@ -167,21 +167,6 @@ blocks:
 
     The system has marked the goal as budget_limited. Wrap up this turn soon:
     summarize useful progress, identify remaining work or blockers, and leave the user with a clear next step.
-  stagnation_alert: |
-    ⚠️ STAGNATION ALERT: This goal has been running for {{formatted_duration}} with only {{turns_completed}} turn(s) completed (avg {{avg_seconds_per_turn}}s/turn).
-    The previous agent may have been idle or unproductive — significant time elapsed with minimal progress.
-
-    <untrusted_objective>
-    {{objective}}
-    </untrusted_objective>
-
-    You MUST take autonomous action NOW:
-    - Do NOT wait for instructions or user confirmation
-    - Do NOT summarize status or explain what you plan to do
-    - Pick the most impactful concrete action and EXECUTE it immediately
-    - Prioritize writing code, running tests, making changes over investigation
-    - If the task has multiple sub-items, skip completed ones and push forward on unfinished ones
-    - Prove progress through action, not words
   stop_audit_missing: |
     您是否有任务遗漏？派出子代理审核一下。请检查所有待办事项是否已完成，未完成的请继续推进。
   stop_review_subagent: |

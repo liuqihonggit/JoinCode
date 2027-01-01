@@ -124,6 +124,7 @@ public sealed class ContinuationPromptBuilderTests {
         Assert.Contains("Do NOT wait", prompt);
         Assert.Contains("EXECUTE", prompt);
         Assert.Contains("Prove progress through action", prompt);
+        Assert.Contains("二分", prompt);
     }
 
     [Fact]

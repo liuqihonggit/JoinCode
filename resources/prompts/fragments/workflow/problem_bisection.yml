@@ -1,0 +1,11 @@
+name: problem_bisection
+kind: fragment
+category: workflow
+description: 难题拆解 — 卡住时步骤化重述问题、列清单记笔记，问题二分先做能完成的部分
+version: 1
+priority: 70
+slots:
+  - long_task_pump
+  - goal_stagnation_alert
+content: |-
+  当你觉得任务难以完成时，试试用步骤化形式重新梳理好问题，列出 1、2、3、4……并记录到笔记；制造火箭并不是一蹴而就的，而是每次把问题二分，先做到你能完成的部分。

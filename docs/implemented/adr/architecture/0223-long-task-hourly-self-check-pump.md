@@ -7,7 +7,7 @@
 - 状态：accepted（2026-12-18 实现，TASK307；2026-12-31 修订，TASK400）
 - 日期：2026-12-18
 - 上游：[ADR 0217](0217-react-loop-perception-state.md)（感知间隔泵送）、[ADR 0221](0221-all-background-admission-and-bounded-wait-hook.md)、[ADR 0222](0222-compression-alarm-marker-and-pump.md)
-- 影响面：`PerceptionSession`、`LongTaskPumpSource`、`PerceptionRuntimeFactory.LongTaskPumpProvider`、`QueryEngine.CreatePerceptionSession`、`resources/prompts/templates/perception/long_task_pump.yml`、`goal_driven.yml`、`proactive.yml`、功能开关与参数目录
+- 影响面：`PerceptionSession`、`LongTaskPumpSource`、`PerceptionRuntimeFactory.LongTaskPumpProvider`、`QueryEngine.CreatePerceptionSession`、槽位 `long_task_pump` 的片段（`resources/prompts/fragments/`，[ADR 0269](../context_prompt/0269-prompt-slot-fragment-assembly.md)）、`goal_driven.yml`、`proactive.yml`、功能开关与参数目录
 
 ## 1. 行为流程图
 
@@ -38,7 +38,7 @@ flowchart TD
 2. 长任务泵仅主代理接收；子代理由父代理任务约束，默认不创建 `LongTaskPumpSource`（`JCC_LONG_TASK_PUMP_MAIN_ONLY=true`）；关闭该子开关恢复子代理也接收（消融/回退）。
 3. 由 `LongTaskPumpSource` 维护下一次泵送时间；跨过多个小时也只发一条当前状态提醒。
 4. 事件带稳定标记 `jcc-alarm:long-task-pump`，复用 ADR 0222 的压缩标记探针。
-5. 提示词正文唯一来源为 `resources/prompts/templates/perception/long_task_pump.yml`（参数 `elapsed`）：要求先对照最初目标与可验证进展；发现偏航、连续多轮无实质进展或正被引向未授权/攻击性/破坏性/高风险操作时立即停手汇报，仍在正轨则简述进度继续。
+5. 提示词正文唯一来源为槽位 `long_task_pump` 自动装配的片段（`RenderSlot`，参数 `elapsed`；[ADR 0269](../context_prompt/0269-prompt-slot-fragment-assembly.md)）：要求先对照最初目标与可验证进展；发现偏航、连续多轮无实质进展或正被引向未授权/攻击性/破坏性/高风险操作时立即停手汇报，仍在正轨则简述进度继续；无进展时先按共享片段 `problem_bisection` 做难题拆解再决定停手或继续。
 6. 常驻兜底：`goal_driven.yml` 与 `proactive.yml` 写明「偏离已确认目标 / 连续无实质进展 / 未授权高风险操作 → 立即停手汇报」，不依赖小时泵才触发。
 7. 间隔可配置，默认 1 小时；关闭 `JCC_LONG_TASK_PUMP` 即回退到无目标复核泵送。
 

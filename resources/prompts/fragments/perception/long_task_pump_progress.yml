@@ -1,0 +1,10 @@
+name: long_task_pump_progress
+kind: fragment
+category: perception
+description: 长任务泵 — 在轨汇报：说明进度、下一步与需跨轮保留的细节并写入记忆
+version: 1
+priority: 30
+slots:
+  - long_task_pump
+content: |-
+  若仍在正轨：用一两句话说明进度、下一步和需跨轮保留的细节（写入记忆），再继续。

@@ -11,14 +11,20 @@ namespace JoinCode.CliCommands;
 internal static class PromptPrintCommand {
     private const string SectionOption = "--section";
     private const string ListOption = "--list";
+    private const string SlotOption = "--slot";
 
     /// <summary>
     /// 执行 prompt — 无参数时列出全部段落及字符数；<c>--section &lt;名字&gt;</c> 打印该段全文；
-    /// <c>--section all</c> 打印全部（体积可达数十 KB，只建议重定向到文件后检索）。
+    /// <c>--section all</c> 打印全部（体积可达数十 KB，只建议重定向到文件后检索）；
+    /// <c>--slot &lt;槽位&gt;</c> 打印槽位片段装配顺序与渲染结果（占位符用 <c>--&lt;参数&gt; &lt;值&gt;</c> 传入）。
     /// </summary>
     public static async Task<int> ExecuteAsync(string[] args, CancellationToken ct) {
         var requested = FlatSubCommandRouter.GetOptionValue(args, SectionOption);
         var listOnly = args.Any(arg => string.Equals(arg, ListOption, StringComparison.Ordinal));
+        var requestedSlot = FlatSubCommandRouter.GetOptionValue(args, SlotOption);
+        if (!string.IsNullOrWhiteSpace(requestedSlot)) {
+            return PrintSlot(requestedSlot, args);
+        }
 
         return await McpCliCommand.WithHostAsync(async services => {
             var provider = services.GetService<ISystemPromptProvider>();
@@ -67,8 +73,55 @@ internal static class PromptPrintCommand {
         }
 
         Console.Out.WriteLine($"合计 {total} 字符（缓存段可被供应商前缀缓存复用）");
-        Console.Out.WriteLine($"用法: jcc prompt --section <名字> 打印该段全文；--section all 打印全部");
+        Console.Out.WriteLine($"用法: jcc prompt --section <名字> 打印该段全文；--section all 打印全部；--slot <槽位> 打印槽位片段装配");
         return 0;
+    }
+
+    /// <summary>打印槽位片段清单与自动装配结果 —— 验证「哪个槽位会收到哪些片段」的当场入口（ADR 0269）。</summary>
+    private static int PrintSlot(string rawSlot, string[] args) {
+        var slot = PromptSlotExtensions.FromValue(rawSlot);
+        if (slot is null) {
+            TerminalHelper.WriteError($"未知槽位 '{rawSlot}'（prompt --slot 槽位查找层拦截）。合法槽位: {string.Join(", ", Enum.GetValues<PromptSlot>().Select(s => s.ToValue()))}");
+            return 1;
+        }
+
+        var catalog = PromptResourceLoader.Default;
+        var fragments = catalog.GetSlotFragments(slot.Value);
+        if (fragments.Count == 0) {
+            TerminalHelper.WriteError($"槽位 '{slot.Value.ToValue()}' 没有任何片段（prompt --slot 槽位装配层拦截）。");
+            return 1;
+        }
+
+        var declared = fragments.SelectMany(f => f.Parameters).Distinct(StringComparer.Ordinal).ToList();
+        var arguments = new Dictionary<string, string>(StringComparer.Ordinal);
+        var missing = new List<string>();
+        foreach (var parameter in declared) {
+            var value = FlatSubCommandRouter.GetOptionValue(args, "--" + parameter);
+            if (value is null) {
+                missing.Add(parameter);
+            } else {
+                arguments[parameter] = value;
+            }
+        }
+        if (missing.Count > 0) {
+            TerminalHelper.WriteError($"槽位 '{slot.Value.ToValue()}' 的片段声明了参数: {string.Join(", ", declared)}；缺少: {string.Join(", ", missing)}。传入方式: --<参数> <值>");
+            return 1;
+        }
+
+        try {
+            var text = catalog.RenderSlot(slot.Value, arguments);
+            Console.Out.WriteLine($"槽位 {slot.Value.ToValue()}（{fragments.Count} 个片段，priority 降序 / name 升序）：");
+            foreach (var fragment in fragments) {
+                var paramText = fragment.Parameters.Count == 0 ? "-" : string.Join(",", fragment.Parameters);
+                Console.Out.WriteLine($"  {fragment.Name,-28} priority={fragment.Priority} params={paramText}");
+            }
+            Console.Out.WriteLine();
+            Console.Out.WriteLine(text);
+            return 0;
+        } catch (InvalidOperationException ex) {
+            TerminalHelper.WriteError(ex.Message);
+            return 1;
+        }
     }
 
     /// <summary>打印指定段（或 all）的全文 —— 提示词改动后的当场核对入口。</summary>

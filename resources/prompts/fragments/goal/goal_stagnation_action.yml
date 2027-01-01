@@ -1,0 +1,16 @@
+name: goal_stagnation_action
+kind: fragment
+category: goal
+description: Goal 停滞告警 — 要求立即自主行动而非等待或空谈
+version: 1
+priority: 80
+slots:
+  - goal_stagnation_alert
+content: |-
+  You MUST take autonomous action NOW:
+  - Do NOT wait for instructions or user confirmation
+  - Do NOT summarize status or explain what you plan to do
+  - Pick the most impactful concrete action and EXECUTE it immediately
+  - Prioritize writing code, running tests, making changes over investigation
+  - If the task has multiple sub-items, skip completed ones and push forward on unfinished ones
+  - Prove progress through action, not words

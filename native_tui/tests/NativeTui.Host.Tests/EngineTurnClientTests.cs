@@ -277,7 +277,7 @@ public sealed class EngineTurnClientTests {
         Assert.Contains(events, e => e is BridgeEvent.TurnCompleted);
     }
 
-    /// <summary>录制型轮内注入邮箱（TASK412 — 只记录 Enqueue 的目标会话与文本）。</summary>
+    /// <summary>录制型轮内注入邮箱（TASK415 — 只记录 Enqueue 的目标会话与文本）。</summary>
     private sealed class RecordingSteerMailbox : JoinCode.Abstractions.LLM.Chat.ISteerInputMailbox {
         public List<(SessionId SessionId, string Text)> Enqueued { get; } = [];
 
@@ -288,7 +288,7 @@ public sealed class EngineTurnClientTests {
         public IReadOnlyList<string> DrainAll(SessionId sessionId) => [];
     }
 
-    /// <summary>TASK412 — 邮箱 + 有效会话 → 投递到当前会话并返回 true（不启新回合、不入事件队）。</summary>
+    /// <summary>TASK415 — 邮箱 + 有效会话 → 投递到当前会话并返回 true（不启新回合、不入事件队）。</summary>
     [Fact]
     public void Steer_WithMailboxAndSession_EnqueuesForCurrentSession() {
         var mailbox = new RecordingSteerMailbox();
@@ -304,7 +304,7 @@ public sealed class EngineTurnClientTests {
         Assert.Empty(client.DrainEvents());
     }
 
-    /// <summary>TASK412 — 会话提供者实时取值：/clear 换代后投递到新会话，不投旧会话。</summary>
+    /// <summary>TASK415 — 会话提供者实时取值：/clear 换代后投递到新会话，不投旧会话。</summary>
     [Fact]
     public void Steer_SessionProviderChanges_TargetsLatestSession() {
         var mailbox = new RecordingSteerMailbox();
@@ -319,7 +319,7 @@ public sealed class EngineTurnClientTests {
         Assert.Equal([SessionId.From("s-old"), SessionId.From("s-new")], mailbox.Enqueued.Select(e => e.SessionId).ToArray());
     }
 
-    /// <summary>TASK412 — 未装配邮箱/空文本/无会话 ID → 返回 false（调用方回退排队），邮箱零投递。</summary>
+    /// <summary>TASK415 — 未装配邮箱/空文本/无会话 ID → 返回 false（调用方回退排队），邮箱零投递。</summary>
     [Fact]
     public void Steer_MissingPrerequisites_ReturnsFalseWithoutEnqueue() {
         var mailbox = new RecordingSteerMailbox();

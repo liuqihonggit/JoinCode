@@ -47,7 +47,7 @@ public interface IReplEngine
     /// SimulatedEngine 重置演示回合状态为显式实现。</summary>
     void StartNewConversation() { }
 
-    /// <summary>轮内注入（TASK412 — 对齐 Kimi Code 2.7/2.11 Follow-up Steer）：把忙碌期间的用户输入
+    /// <summary>轮内注入（TASK415 — 对齐 Kimi Code 2.7/2.11 Follow-up Steer）：把忙碌期间的用户输入
     /// 送进当前运行回合（引擎在下一 step 开头写入查询历史并作为 SteerInput 事件上屏）。
     /// 是否受理以返回值为准 — false 表示无此能力/未装配注入邮箱，调用方回退既有排队路径。
     /// 默认 false — 测试桩/无邮箱实现零成本，对齐 StopBackgroundTask 默认成员先例。</summary>

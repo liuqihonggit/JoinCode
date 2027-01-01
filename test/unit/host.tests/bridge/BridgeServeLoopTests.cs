@@ -192,7 +192,7 @@ public sealed class BridgeServeLoopTests {
         Assert.Equal(string.Empty, stdout.ToString());
     }
 
-    /// <summary>TASK412 — steer 请求：投递 steerInput 委托（不启回合、不写事件）；后续 quit 正常退出。</summary>
+    /// <summary>TASK415 — steer 请求：投递 steerInput 委托（不启回合、不写事件）；后续 quit 正常退出。</summary>
     [Fact]
     public async Task Steer_DeliversToSteerInput_WithoutStartingTurn() {
         var received = new List<string>();
@@ -210,7 +210,7 @@ public sealed class BridgeServeLoopTests {
         Assert.Equal(string.Empty, stdout.ToString());
     }
 
-    /// <summary>TASK412 — 引擎未装配邮箱（steerInput=null）：回可行动 error 事件（不静默丢弃），回显 seq/queryId。</summary>
+    /// <summary>TASK415 — 引擎未装配邮箱（steerInput=null）：回可行动 error 事件（不静默丢弃），回显 seq/queryId。</summary>
     [Fact]
     public async Task Steer_WithoutSteerInput_EmitsInductiveError() {
         var req = new CliBridge.BridgeRequest.Steer("送不进去") { Seq = 7, QueryId = QueryId.From("q-9") };
@@ -229,7 +229,7 @@ public sealed class BridgeServeLoopTests {
         Assert.Contains("\"queryId\":\"q-9\"", output);
     }
 
-    /// <summary>TASK412 — steer 空文本：不投递，回错误提示缺少 text 字段。</summary>
+    /// <summary>TASK415 — steer 空文本：不投递，回错误提示缺少 text 字段。</summary>
     [Fact]
     public async Task Steer_BlankText_EmitsError_NotDelivered() {
         var received = new List<string>();

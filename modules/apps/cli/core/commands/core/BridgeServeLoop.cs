@@ -217,7 +217,7 @@ internal static class BridgeServeLoop {
         }
     }
 
-    /// <summary>TASK412 — 轮内注入（steer）分派：投递 ISteerInputMailbox，由查询循环在下一 step 开头写入历史。
+    /// <summary>TASK415 — 轮内注入（steer）分派：投递 ISteerInputMailbox，由查询循环在下一 step 开头写入历史。
     /// 空文本/未装配邮箱回可行动 error（不静默丢弃）；受理成功无回执事件 — 用户消息回显由 TUI 侧先行完成。</summary>
     private static void DispatchSteer(Cli.Bridge.BridgeRequest request, string text, TextWriter stdout, Action<string>? steerInput) {
         if (string.IsNullOrWhiteSpace(text)) {

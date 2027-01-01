@@ -84,7 +84,7 @@ public sealed class CommandPickerEngine(
     /// <summary>停止后台任务（M8-8 — 透传内层；装饰器完整转发防吞停止请求）。</summary>
     public void StopBackgroundTask(string kind, string taskId) => inner.StopBackgroundTask(kind, taskId);
 
-    /// <summary>轮内注入（TASK412）— 透传内层（装饰器不得吞掉 steer 请求）。</summary>
+    /// <summary>轮内注入（TASK415）— 透传内层（装饰器不得吞掉 steer 请求）。</summary>
     public bool Steer(string text) => inner.Steer(text);
 
     /// <summary>排空事件 — 透传内层。</summary>

@@ -28,10 +28,10 @@ public sealed partial class SessionController {
     /// <summary>本回合是否已注入后台摘要 — 每步会触发 IterationStartInjector，只在首步注入一次。</summary>
     private int _backgroundDigestInjected;
 
-    /// <summary>轮内注入邮箱（TASK412 — 主代理路径对齐 QueryLoopMiddleware：步首 drain 进查询实时历史）。</summary>
+    /// <summary>轮内注入邮箱（TASK415 — 主代理路径对齐 QueryLoopMiddleware：步首 drain 进查询实时历史）。</summary>
     private ISteerInputMailbox? _steerMailbox;
 
-    /// <summary>本回合钉住的会话代次（TASK412 — steer 按它寻址，与 turnSessionId 同源）。</summary>
+    /// <summary>本回合钉住的会话代次（TASK415 — steer 按它寻址，与 turnSessionId 同源）。</summary>
     private SessionId _turnSessionId;
 
     /// <summary>会话是否正在运行</summary>
@@ -127,7 +127,7 @@ public sealed partial class SessionController {
             ?? new Core.Context.InformationEntropyGuardian();
 
         // 主代理路径绕过 QueryLoopMiddleware — 后台通知与 steer 注入都在每轮迭代步首进入查询历史，
-        // 并阻止收尾丢掉回调（TASK412：steer 复用同一 IterationStartInjector 端口）
+        // 并阻止收尾丢掉回调（TASK415：steer 复用同一 IterationStartInjector 端口）
         var notificationQueue = _deps.ServiceProvider?.GetService<IAgentNotificationQueue>();
         _steerMailbox = _deps.ServiceProvider?.GetService<ISteerInputMailbox>();
         if (notificationQueue is null && _backgroundDigest is null && _steerMailbox is null) return;
@@ -195,7 +195,7 @@ public sealed partial class SessionController {
 
     /// <summary>
     /// 主代理步首注入 — 后台现状摘要每回合只注入一次，事件通知按步排空（ADR 0198）；
-    /// steer 输入按步排空（TASK412 — 对齐 QueryLoopMiddleware.DrainSteerIntoQueryHistory）。
+    /// steer 输入按步排空（TASK415 — 对齐 QueryLoopMiddleware.DrainSteerIntoQueryHistory）。
     /// </summary>
     /// <param name="history">查询实时历史。</param>
     /// <param name="notificationQueue">通知队列（null=无通知通道）。</param>

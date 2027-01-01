@@ -7,7 +7,7 @@ public sealed partial class ReplShell
 
     public void HandleMouseEvent(MouseEvent evt) => _mouse.HandleMouseEvent(evt);
 
-    /// <summary>复制当前选中文本并清除选区（TASK412 — Ctrl+C 有选区时复制；false = 无选区/无选中文本/无复制委托）。</summary>
+    /// <summary>复制当前选中文本并清除选区（TASK415 — Ctrl+C 有选区时复制；false = 无选区/无选中文本/无复制委托）。</summary>
     internal bool TryCopySelection() => _mouse.TryCopyCurrentSelection();
 
     internal void ApplySelectionHighlight(Screen screen, SelectionState selection) => _mouse.ApplySelectionHighlight(screen, selection);

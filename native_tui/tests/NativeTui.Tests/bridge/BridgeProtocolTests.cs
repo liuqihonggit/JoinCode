@@ -53,7 +53,7 @@ public sealed class BridgeProtocolTests
         Assert.Equal(("fork", "fork-123"), (stopTask.Kind, stopTask.TaskId));
     }
 
-    /// <summary>轮内注入请求 roundtrip（TASK412 — steer + text 字段，与 jcc 侧 BridgeRequest.Steer
+    /// <summary>轮内注入请求 roundtrip（TASK415 — steer + text 字段，与 jcc 侧 BridgeRequest.Steer
     /// 逐字段镜像，BridgeJsonContractTests 锁定防漂移）。</summary>
     [Fact]
     public void WriteRequest_Steer_CarriesTextField()

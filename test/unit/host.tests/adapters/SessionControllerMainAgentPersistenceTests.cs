@@ -248,7 +248,7 @@ public sealed class SessionControllerMainAgentPersistenceTests {
         yield return new QueryStreamChunk { Type = AgentStreamChunkType.Complete, Content = "final answer" };
     }
 
-    /// <summary>TASK412 — 主代理路径步首把 steer 邮箱里该会话的输入排空进查询历史并清空邮箱
+    /// <summary>TASK415 — 主代理路径步首把 steer 邮箱里该会话的输入排空进查询历史并清空邮箱
     ///（对齐 QueryLoopMiddleware.DrainSteerIntoQueryHistory；HasPendingIterationInput 反映待注入状态）。</summary>
     [Fact]
     public async Task MainAgentPath_IterationStart_DrainsSteerInputIntoQueryHistory() {

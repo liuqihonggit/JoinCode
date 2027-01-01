@@ -61,7 +61,7 @@ internal static class BridgeServeCommand {
             // 每回合终态后全量快照 upsert；两查询面均可选（引擎未注册时泵为 null，零行为变化）
             var backgroundPump = CreateBackgroundTaskPump(engine.Services, engine.SessionId);
 
-            // TASK412 — 轮内注入（steer）出口（邮箱未装配 → null，loop 对 steer 请求回可行动 error）
+            // TASK415 — 轮内注入（steer）出口（邮箱未装配 → null，loop 对 steer 请求回可行动 error）
             var steerInput = CreateSteerInput(engine.Services, engine.SessionId);
 
             // ADR 0165 / TASK136 — 会话级 ObjectId 共享，**每查询新建 SessionController + 主代理**：
@@ -87,7 +87,7 @@ internal static class BridgeServeCommand {
         }
     }
 
-    /// <summary>TASK412 — 构造 bridge steer 出口：投递 ISteerInputMailbox（按实时 SessionId —
+    /// <summary>TASK415 — 构造 bridge steer 出口：投递 ISteerInputMailbox（按实时 SessionId —
     /// 与 SessionController 同一来源，/clear 换代后不投旧会话）；邮箱未装配返回 null（loop 回 error）。</summary>
     private static Action<string>? CreateSteerInput(IServiceProvider services, SessionId? sessionId) {
         var steerMailbox = services.GetService<ISteerInputMailbox>();

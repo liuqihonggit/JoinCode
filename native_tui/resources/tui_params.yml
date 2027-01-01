@@ -76,11 +76,11 @@ params:
   - key: ReplShell.FollowUpSteer
     type: int
     default: 0
-    description: "忙时提交行为（TASK412，对齐 Kimi Code 2.7/2.11 Follow-up Steer）：1 = 忙中回车把普通文本注入当前运行回合（下一 step 开头生效、即时回显用户消息），0 = 既有排队等本轮结束语义。斜杠命令与带附件提交恒走排队。"
+    description: "忙时提交行为（TASK415，对齐 Kimi Code 2.7/2.11 Follow-up Steer）：1 = 忙中回车把普通文本注入当前运行回合（下一 step 开头生效、即时回显用户消息），0 = 既有排队等本轮结束语义。斜杠命令与带附件提交恒走排队。"
   - key: ReplShell.CtrlCCopySelection
     type: int
     default: 1
-    description: "存在文本选区时 Ctrl+C 优先复制选中文本并清选区（TASK412，对齐 Kimi Code 2.6 全屏 Ctrl-C 复制选区）：1 = 复制不打断回合，0 = 既有行为（任意键先清选区，ctrl+c 走打断/退出）。"
+    description: "存在文本选区时 Ctrl+C 优先复制选中文本并清选区（TASK415，对齐 Kimi Code 2.6 全屏 Ctrl-C 复制选区）：1 = 复制不打断回合，0 = 既有行为（任意键先清选区，ctrl+c 走打断/退出）。"
   - key: ReplShell.ExitConfirmWindowMs
     type: int
     default: 800

@@ -27,7 +27,7 @@ public sealed class BridgeJsonContractTests {
         Assert.Equal("{\"type\":\"quit\"}", quit);
     }
 
-    /// <summary>轮内注入请求 JSON 形状（TASK412 — 与 native_tui 侧 BridgeRequest.Steer 逐字段镜像：
+    /// <summary>轮内注入请求 JSON 形状（TASK415 — 与 native_tui 侧 BridgeRequest.Steer 逐字段镜像：
     /// steer + text 字段，协议契约快照）。</summary>
     [Fact]
     public void Serialize_Steer_CarriesTextField() {

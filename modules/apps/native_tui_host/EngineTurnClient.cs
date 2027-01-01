@@ -18,7 +18,7 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
     private readonly BackgroundTaskEventPump? _backgroundPump;
     private readonly NewConversationStarter? _startNewConversation;
     private readonly Action? _onInterrupt;
-    // TASK412 — 轮内注入（steer）：引擎单例邮箱按会话寻址；会话经提供者实时取（/clear 换代后不投旧会话）
+    // TASK415 — 轮内注入（steer）：引擎单例邮箱按会话寻址；会话经提供者实时取（/clear 换代后不投旧会话）
     private readonly ISteerInputMailbox? _steerMailbox;
     private readonly Func<SessionId?>? _sessionProvider;
     // 查询状态只由 Actor 单写者修改；ConcurrentDictionary 供读侧无锁观察
@@ -110,7 +110,7 @@ public sealed class EngineTurnClient : IReplEngine, IDisposable {
         Post(new TurnInterruptCommand(queryId, NewCompletion()));
     }
 
-    /// <summary>轮内注入（TASK412 — 对齐 Kimi Code 2.7/2.11 Follow-up Steer）：把忙碌期间的用户输入
+    /// <summary>轮内注入（TASK415 — 对齐 Kimi Code 2.7/2.11 Follow-up Steer）：把忙碌期间的用户输入
     /// 投递 ISteerInputMailbox，由查询循环在下一 step 开头写入查询历史（不新开查询、不打断当前回合）。
     /// 受理条件 = 邮箱已装配 + 会话 ID 有效；邮箱缺失/会话为空返回 false 供调用方回退排队路径。</summary>
     /// <param name="text">注入文本（提交原文）。</param>

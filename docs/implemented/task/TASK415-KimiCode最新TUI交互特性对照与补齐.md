@@ -1,4 +1,4 @@
-# TASK412 — Kimi Code 最新 TUI 交互特性对照与补齐
+# TASK415 — Kimi Code 最新 TUI 交互特性对照与补齐
 
 - 状态：已完成
 - 日期：2027-01-02

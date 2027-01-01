@@ -6,7 +6,7 @@
 
 ## 1. 问题边界
 
-- **来源**：TASK412 §1「未抄及原因」清单被用户全部点名「都做」——本轮把上轮留给后续的 Kimi Code 特性逐项核查并落地，证据来自 Kimi Code CLI 2.6.0 → 2.12.0 changelog（`https://www.kimi.com/code/docs/kimi-code-cli/changelog.html`）。
+- **来源**：TASK415 §1「未抄及原因」清单被用户全部点名「都做」——本轮把上轮留给后续的 Kimi Code 特性逐项核查并落地，证据来自 Kimi Code CLI 2.6.0 → 2.12.0 changelog（`https://www.kimi.com/code/docs/kimi-code-cli/changelog.html`）。
 - **本轮实装 5 项**：
   1. **Kimi 2.9 会话内查找 Ctrl+F / `/find`**：新增 TUI 本地命令 `/find [关键词]`，进入详细转录（Ctrl+O 同款模态）并打开搜索栏；带关键词时预填并直接定位首个匹配（计数/高亮/n/N 跳转沿用既有搜索）。`ctrl+f` 保留 Emacs 光标右移不动。
   2. **Kimi 2.10 `@` 文件补全**：被 `.gitignore` 忽略的文件不再直接排除，而是「包含但降权」排在未忽略文件之后；精确匹配优先（完整路径/文件名忽略大小写全等 > 前缀 > 包含）。忽略大小写 jcc 既有已满足。

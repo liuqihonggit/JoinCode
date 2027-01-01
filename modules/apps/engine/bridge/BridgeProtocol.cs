@@ -37,7 +37,7 @@ public abstract record BridgeRequest
     /// <summary>打断当前回合。</summary>
     public sealed record Interrupt() : BridgeRequest;
 
-    /// <summary>轮内注入（TASK412 — 对齐 Kimi Code 2.7/2.11 Follow-up Steer）：把忙碌期间的用户输入
+    /// <summary>轮内注入（TASK415 — 对齐 Kimi Code 2.7/2.11 Follow-up Steer）：把忙碌期间的用户输入
     /// 投递 ISteerInputMailbox，由查询循环在下一 step 开头写入历史（不另起查询、不打断当前回合）。
     /// 与 native_tui 侧 BridgeRequest.Steer 逐字段镜像，JSON 形状由 BridgeJsonContractTests 锁定防漂移。</summary>
     /// <param name="Text">注入文本（提交原文）。</param>

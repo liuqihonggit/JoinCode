@@ -4,7 +4,7 @@
 namespace NativeTui.Tests.Repl;
 
 /// <summary>
-/// 忙时轮内注入提交测试（TASK412 — 对齐 Kimi Code 2.7/2.11 Follow-up Steer）：
+/// 忙时轮内注入提交测试（TASK415 — 对齐 Kimi Code 2.7/2.11 Follow-up Steer）：
 /// ReplShell.FollowUpSteer 开时忙中回车普通文本经 IReplEngine.Steer 注入当前运行回合
 ///（不排队、不上排队面板、即时回显用户消息）；引擎拒收回落排队；斜杠命令恒排队不 steer。
 /// </summary>

@@ -49,7 +49,7 @@ public sealed class PromptTransparencyEngine(IReplEngine inner) : IReplEngine, I
     /// <summary>开始新会话。</summary>
     public void StartNewConversation() => inner.StartNewConversation();
 
-    /// <summary>轮内注入（TASK412）— 原样透传内层引擎。</summary>
+    /// <summary>轮内注入（TASK415）— 原样透传内层引擎。</summary>
     public bool Steer(string text) => inner.Steer(text);
 
     /// <summary>引擎存活。</summary>

@@ -4,7 +4,7 @@
 namespace NativeTui.Tests.Repl;
 
 /// <summary>
-/// Ctrl+C 有选区时复制选中文本测试（TASK412 — 对齐 Kimi Code 2.6 全屏 Ctrl-C 复制选区）：
+/// Ctrl+C 有选区时复制选中文本测试（TASK415 — 对齐 Kimi Code 2.6 全屏 Ctrl-C 复制选区）：
 /// 选区存在且复制委托可用时 Ctrl+C 复制并清除选区（不打断回合、不触发退出确认），
 /// 无选区时 Ctrl+C 保持既有打断语义。
 /// </summary>

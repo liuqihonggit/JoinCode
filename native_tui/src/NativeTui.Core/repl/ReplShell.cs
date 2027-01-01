@@ -113,12 +113,12 @@ public sealed partial class ReplShell
     /// <summary>忙时 Esc 打断需双击确认（<c>ReplShell.EscInterruptConfirm</c>，默认开；设 0 回到单击即中断）。</summary>
     internal bool EscInterruptConfirm { get; set; } = TuiParams.GetInt("ReplShell.EscInterruptConfirm") != 0; // yaml默认 1
 
-    /// <summary>忙时提交行为（TASK412 — 对齐 Kimi Code 2.7/2.11 Follow-up Steer）：开（1）时忙中回车
+    /// <summary>忙时提交行为（TASK415 — 对齐 Kimi Code 2.7/2.11 Follow-up Steer）：开（1）时忙中回车
     /// 普通文本经 <see cref="IReplEngine.Steer"/> 注入当前运行回合（下一步生效、即时回显用户消息），
     /// 引擎拒收时回落排队；斜杠命令恒走排队。关（0，默认）保持既有排队语义。</summary>
     internal bool FollowUpSteer { get; set; } = TuiParams.GetInt("ReplShell.FollowUpSteer") != 0; // yaml默认 0
 
-    /// <summary>有选区时 Ctrl+C 优先复制选中文本（TASK412 — 对齐 Kimi Code 2.6 全屏 Ctrl-C 复制选区）：
+    /// <summary>有选区时 Ctrl+C 优先复制选中文本（TASK415 — 对齐 Kimi Code 2.6 全屏 Ctrl-C 复制选区）：
     /// 开（1，默认）时选区存在且复制委托可用 → 复制并清除选区，不打断回合/不触发退出确认；
     /// 关（0）回到既有行为（任意键先清选区，ctrl+c 走打断/退出）。</summary>
     internal static readonly bool CtrlCCopySelection = TuiParams.GetInt("ReplShell.CtrlCCopySelection") != 0; // yaml默认 1

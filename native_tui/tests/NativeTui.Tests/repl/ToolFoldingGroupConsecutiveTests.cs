@@ -61,6 +61,35 @@ public sealed class ToolFoldingGroupConsecutiveTests
         Assert.False(ToolGroupAggregator.Accepts("Edit", groupConsecutive: true));
     }
 
+    /// <summary>真机桥接事件工具名为槽位 id 小写（read/grep/glob）— 收录口径必须同样命中。</summary>
+    [Fact]
+    public void GroupingOn_AcceptsLowercaseRuntimeToolIds()
+    {
+        Assert.True(ToolGroupAggregator.Accepts("read", groupConsecutive: true));
+        Assert.True(ToolGroupAggregator.Accepts("grep", groupConsecutive: true));
+        Assert.True(ToolGroupAggregator.Accepts("glob", groupConsecutive: true));
+        Assert.False(ToolGroupAggregator.Accepts("bash", groupConsecutive: true));
+        Assert.False(ToolGroupAggregator.Accepts("edit", groupConsecutive: true));
+        Assert.False(ToolGroupAggregator.Accepts("read", groupConsecutive: false));
+    }
+
+    /// <summary>真机小写 read 连续到达 — Driver 聚合成单组且读取计数正确（回归真机未聚合缺陷）。</summary>
+    [Fact]
+    public void GroupingOn_DriverAggregatesLowercaseConsecutiveReads_SingleGroup()
+    {
+        var (driver, view) = CreateDriver();
+
+        driver.Apply(new BridgeEvent.TurnStarted());
+        driver.Apply(new BridgeEvent.ToolCall("read", """{"file_path": "a.cs"}"""));
+        driver.Apply(new BridgeEvent.ToolCall("read", """{"file_path": "b.cs"}"""));
+
+        Assert.Empty(ItemsOf(view).OfType<ToolCallItem>());
+        var group = Assert.Single(ItemsOf(view).OfType<CollapsedToolGroupItem>());
+        Assert.Equal(2, group.Aggregator.ReadCount);
+        Assert.Equal(0, group.Aggregator.SearchCount);
+        Assert.True(group.IsActive);
+    }
+
     /// <summary>开关关闭（env=0）— 连续两条 Read 逐项落位：无聚合组项、两条逐条 ToolCallItem。</summary>
     [Fact]
     public void GroupingOff_DriverRoutesConsecutiveReads_PerItem()

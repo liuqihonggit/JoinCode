@@ -44,9 +44,18 @@ public sealed class ToolGroupAggregator
     /// <see cref="ToolFoldingPolicy.GroupConsecutive"/> 关闭时逐项不聚合，全部不收（路由层逐条落位）。</summary>
     public static bool Accepts(string toolName) => Accepts(toolName, ToolFoldingPolicy.GroupConsecutive);
 
-    /// <summary>收录口径纯判定（分组开关由测试注入；生产路径走 <see cref="Accepts(string)"/>）。</summary>
+    /// <summary>收录口径纯判定（分组开关由测试注入；生产路径走 <see cref="Accepts(string)"/>）。
+    /// 工具名按大小写不敏感匹配 — 真机桥接事件传槽位 id（<c>read</c>/<c>grep</c>/<c>glob</c> 小写，
+    /// 与 <see cref="ToolTitleFormatter"/> TASK107 口径一致），只认规范名会让聚合在真机恒不触发。</summary>
     internal static bool Accepts(string toolName, bool groupConsecutive) =>
-        groupConsecutive && toolName is ToolTitleFormatter.ReadTool or ToolTitleFormatter.GrepTool or ToolTitleFormatter.GlobTool;
+        groupConsecutive && (IsReadTool(toolName) || IsSearchTool(toolName));
+
+    private static bool IsReadTool(string toolName) =>
+        string.Equals(toolName, ToolTitleFormatter.ReadTool, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsSearchTool(string toolName) =>
+        string.Equals(toolName, ToolTitleFormatter.GrepTool, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(toolName, ToolTitleFormatter.GlobTool, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// 工具调用到达 — 分类计数（单调递增不回退）+ hint 派生（Read 取路径 / Grep/Glob 取
@@ -55,7 +64,7 @@ public sealed class ToolGroupAggregator
     /// </summary>
     public void OnToolCall(string toolName, string args)
     {
-        if (toolName is ToolTitleFormatter.ReadTool)
+        if (IsReadTool(toolName))
         {
             ReadCount++;
         }
@@ -119,7 +128,7 @@ public sealed class ToolGroupAggregator
 
     /// <summary>hint 派生 — Read 路径 / Grep/Glob 引号包裹 pattern（基准 L195-198 lastSearch `"p"` 优先级：pattern 在前）。</summary>
     private static string? DeriveHint(string toolName, string args) =>
-        toolName is ToolTitleFormatter.ReadTool
+        IsReadTool(toolName)
             ? ToolTitleFormatter.Format(ToolTitleFormatter.ReadTool, args)
             : QuoteHintPattern(args);
 

@@ -62,6 +62,10 @@ internal sealed class ReplUiState {
     /// <summary>上次 Escape 时间戳。</summary>
     public long LastEscapeMs { get; set; }
 
+    /// <summary>忙时「再按一次 Esc 打断」的首按时间戳（0 = 未在确认窗口内）。与 <see cref="LastEscapeMs"/> 分开记：
+    /// 那个管闲时双击清空输入，两个双击语义不同，共用会在忙闲切换时串扰。</summary>
+    public long InterruptConfirmMs { get; set; }
+
     /// <summary>上次 Ctrl+D 退出时间戳。</summary>
     public long LastCtrlDExitMs { get; set; }
 

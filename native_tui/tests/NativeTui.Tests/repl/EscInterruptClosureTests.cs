@@ -116,16 +116,33 @@ public sealed class EscInterruptClosureTests
         Assert.Equal(0, engine.Interrupts);
     }
 
-    /// <summary>忙时无排队 → 单击 Esc 打断（对齐基准 useCancelRequest 单击 onCancel — 队列弹回不得破坏打断主路径）。</summary>
+    /// <summary>忙时无排队 → 确认档关闭单击 Esc 即打断（队列弹回不得破坏打断主路径）。</summary>
     [Fact]
     public void Busy_DoubleEscape_NoQueue_StillInterrupts()
     {
         var (shell, engine, _) = CreateShell();
+        shell.EscInterruptConfirm = false;
         TypeAndSubmit(shell, "唯一一条");
         MakeBusy(shell, engine);
 
         shell.HandleKey(Esc());
 
         Assert.Equal(1, engine.Interrupts);
+    }
+
+    /// <summary>队列弹回后确认窗口必须清零：首按（提示）→ 排队弹回 → 紧接着的 Esc 不得被当作确认击打断。</summary>
+    [Fact]
+    public void Busy_QueuedPopBack_ResetsInterruptConfirm()
+    {
+        var (shell, engine, _) = CreateShell();
+        TypeAndSubmit(shell, "第一条");
+        MakeBusy(shell, engine);
+        TypeAndSubmit(shell, "第二条");
+
+        shell.HandleKey(Esc());
+        Assert.Equal("第二条", shell.Input.Text);
+
+        shell.HandleKey(Esc());
+        Assert.Equal(0, engine.Interrupts);
     }
 }

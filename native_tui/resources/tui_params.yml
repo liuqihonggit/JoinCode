@@ -69,6 +69,10 @@ params:
     type: int
     default: 800
     description: "Esc 双击窗口时长（ms — 闲时双击清空输入的判定窗口；基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800）。"
+  - key: ReplShell.EscInterruptConfirm
+    type: int
+    default: 1
+    description: "忙时按 Esc 是否需要双击确认才打断（1 首按提示再按一次才中断，0 单击即中断）"
   - key: ReplShell.ExitConfirmWindowMs
     type: int
     default: 800

@@ -178,9 +178,9 @@ public sealed class VimWiringTests
     }
 
     /// <summary>忙时 Esc 分流（useCancelRequest.ts:146/150-154）：INSERT 态 Esc 只切模式不打断
-    ///（isContextActive 排除 INSERT 态）；切 NORMAL 后忙时 Esc 落打断链单击打断。</summary>
+    ///（isContextActive 排除 INSERT 态）；切 NORMAL 后忙时 Esc 落打断链（确认档：双击打断）。</summary>
     [Fact]
-    public void VimOn_BusyEscape_InsertOnlySwitchesMode_ThenNormalInterrupts()
+    public void VimOn_BusyEscape_InsertOnlySwitchesMode_ThenNormalDoubleInterrupts()
     {
         var (shell, engine, vim) = CreateVimShell();
         Type(shell, "hello");
@@ -192,6 +192,9 @@ public sealed class VimWiringTests
         shell.HandleKey(Esc());
         Assert.Equal(VimMode.Normal, vim.Mode);
         Assert.Equal(0, engine.Interrupts);
+
+        shell.HandleKey(Esc());
+        Assert.Equal(0, engine.Interrupts); // 确认档首按只提示
 
         shell.HandleKey(Esc());
         Assert.Equal(1, engine.Interrupts);

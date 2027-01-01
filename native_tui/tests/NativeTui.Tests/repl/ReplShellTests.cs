@@ -131,15 +131,16 @@ public sealed class ReplShellTests
         Assert.True(shell.Running);
     }
 
-    /// <summary>Esc 忙时：单击即请求引擎打断（对齐基准 useCancelRequest 单击 onCancel — 双击确认层移除）。</summary>
+    /// <summary>Esc 忙时：双击请求引擎打断（默认确认档；首按只提示），且永不退出。</summary>
     [Fact]
-    public void Escape_WhileBusy_InterruptsEngine()
+    public void Escape_WhileBusy_DoubleTapInterruptsEngine()
     {
         var (shell, engine) = CreateShell();
         shell.SeedContent();
         engine.Events.Enqueue(new BridgeEvent.TurnStarted());
         shell.DrainEngine();
 
+        shell.HandleEscape();
         shell.HandleEscape();
         Assert.Equal(1, engine.Interrupts);
         Assert.True(shell.Running);

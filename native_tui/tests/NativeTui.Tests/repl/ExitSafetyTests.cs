@@ -40,11 +40,24 @@ public sealed class ExitSafetyTests
 
     // ---- Esc 忙时打断（基准 useCancelRequest.ts:97-102 — abortSignal 未 aborted 时单击直接 onCancel） ----
 
-    /// <summary>忙时单击 → 立即 Interrupt（基准单击即断 — 无双击确认层）。</summary>
+    /// <summary>忙时单击 → 只提示不打断（默认确认档：中断长回合不可逆，误触代价高）。</summary>
     [Fact]
-    public void Busy_SingleEscape_Interrupts()
+    public void Busy_SingleEscape_OnlyHints()
     {
         var (shell, engine, _) = CreateShell();
+        MakeBusy(shell, engine);
+
+        shell.HandleKey(Esc());
+
+        Assert.Equal(0, engine.Interrupts);
+    }
+
+    /// <summary>确认档关闭 → 单击即 Interrupt（旧语义，fail-safe 回退档）。</summary>
+    [Fact]
+    public void Busy_SingleEscape_ConfirmOff_Interrupts()
+    {
+        var (shell, engine, _) = CreateShell();
+        shell.EscInterruptConfirm = false;
         MakeBusy(shell, engine);
 
         shell.HandleKey(Esc());
@@ -52,9 +65,25 @@ public sealed class ExitSafetyTests
         Assert.Equal(1, engine.Interrupts);
     }
 
-    /// <summary>忙时孤立两击 → 各打断一次（无窗口语义，累加 2 次）。</summary>
+    /// <summary>忙时双击（窗口内）→ 恰好打断一次；第三击重新走确认。</summary>
     [Fact]
-    public void Busy_TwoIsolatedEscapes_InterruptTwice()
+    public void Busy_DoubleEscape_InterruptsOnce()
+    {
+        var (shell, engine, clock) = CreateShell();
+        MakeBusy(shell, engine);
+
+        shell.HandleKey(Esc());
+        shell.HandleKey(Esc());
+        Assert.Equal(1, engine.Interrupts);
+
+        clock.Advance(100);
+        shell.HandleKey(Esc());
+        Assert.Equal(1, engine.Interrupts);
+    }
+
+    /// <summary>忙时孤立两击（超出窗口）→ 都只提示，不打断。</summary>
+    [Fact]
+    public void Busy_TwoIsolatedEscapes_DoNotInterrupt()
     {
         var (shell, engine, clock) = CreateShell();
         MakeBusy(shell, engine);
@@ -63,7 +92,7 @@ public sealed class ExitSafetyTests
         clock.Advance(6000);
         shell.HandleKey(Esc());
 
-        Assert.Equal(2, engine.Interrupts);
+        Assert.Equal(0, engine.Interrupts);
     }
 
     /// <summary>闲时空输入双击 Esc → 不退出，但触发中断以便停止后台蜂群（第三击超出窗口不再触发）。</summary>

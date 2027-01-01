@@ -119,11 +119,27 @@ internal sealed class LifecycleController(ReplShell host) {
                 host._collab.View.QueuedInputs = [];
                 host.FillInput(merged, cursorToStart: false);
                 host._uiState.LastEscapeMs = 0;
+                host._uiState.InterruptConfirmMs = 0;
                 return;
             }
 
-            host._uiState.LastEscapeMs = 0;
-            host._engine.Interrupt();
+            // 忙时打断需双击确认：中断一个跑了很久的回合不可逆，单击 Esc 误触代价高。
+            // 首按只提示「再按一次 Esc 打断」，双击窗口内再按才真的中断；关闭确认档回到单击即中断。
+            var confirmAt = host.EscClock();
+            var confirmed = host._uiState.InterruptConfirmMs != 0
+                && confirmAt - host._uiState.InterruptConfirmMs <= ReplShell.EscapeDoubleClickWindowMs;
+            host._uiState.InterruptConfirmMs = 0;
+            if (!host.EscInterruptConfirm || confirmed)
+            {
+                host._uiState.LastEscapeMs = 0;
+                host._engine.Interrupt();
+                return;
+            }
+
+            host._uiState.InterruptConfirmMs = confirmAt;
+            // 提示只活一个双击窗口：过期没按就自然消失，不会留下「再按一次」的过时指引
+            host._hostState.Notifications.Enqueue("再按一次 Esc 打断", NotificationPriority.High,
+                TimeSpan.FromMilliseconds(ReplShell.EscapeDoubleClickWindowMs));
             return;
         }
 

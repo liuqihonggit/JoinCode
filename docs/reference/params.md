@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **173** / 阈值 **6** / 参数 **1224** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **173** / 阈值 **6** / 参数 **1224** / TUI 参数 **100**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -1553,6 +1553,7 @@
 | `RawStdinPump.CommandCapacity` | int | 64 | 解析命令邮箱容量（读线程解码块 + 帧拍冲刷屏障；有界背压防无界增长）。 |
 | `ReplNotifications.DefaultTimeoutMs` | long | 8000 | 默认显示时长（基准 DEFAULT_TIMEOUT_MS = 8000ms）。 |
 | `ReplShell.BashDirectTimeoutMs` | long | 30000 | Bash 直通命令超时（毫秒） |
+| `ReplShell.EscInterruptConfirm` | int | 1 | 忙时按 Esc 是否需要双击确认才打断（1 首按提示再按一次才中断，0 单击即中断） |
 | `ReplShell.EscapeDoubleClickWindowMs` | int | 800 | Esc 双击窗口时长（ms — 闲时双击清空输入的判定窗口；基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800）。 |
 | `ReplShell.ExitConfirmWindowMs` | int | 800 | ctrl+d/ctrl+c 退出双击确认窗口时长（ms — 基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800 统一； 窗口内二次空输入按下才退出，通知提示与窗口同长自然到期清除）。 |
 | `ReplShell.GlobalSearchDebounceMs` | int | 300 | 原 repl/ReplShell.Dialogs.cs 常量 GlobalSearchDebounceMs |

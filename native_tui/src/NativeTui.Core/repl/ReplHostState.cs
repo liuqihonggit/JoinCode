@@ -58,4 +58,7 @@ internal sealed class ReplHostState {
     public bool TuiWorkspaceSubagent { get; set; }
     /// <summary>transcript 模态内 Ctrl+X 序列前缀（等待第二键 [ 进入选择模式）。</summary>
     public bool TranscriptSequencePending { get; set; }
+    /// <summary>上一回合失败/中断标记（Composer.FailureHint 消费 — 失败后空输入框占位提示判定源）；
+    /// ReplBridgeDriver 事件置视图镜像，本宿主态在提交/首字符键入时双写清零。</summary>
+    public bool TurnFailed { get; set; }
 }

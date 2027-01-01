@@ -10,4 +10,6 @@ public sealed partial class ReplShell
     internal void DispatchVimEffects(IReadOnlyList<VimEffect> effects) => _vimCtrl.DispatchVimEffects(effects);
     internal void SyncVimMirror() => _vimCtrl.SyncVimMirror();
     internal void RefreshVimFooter() => _vimCtrl.RefreshVimFooter();
+    internal void ApplyVimCursorShape() => _vimCtrl.ApplyCursorShape();
+    internal void ResetVimCursorShape() => _vimCtrl.ResetCursorShape();
 }

@@ -1099,3 +1099,11 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "TUI 多栏工作区-子代理转录子开关（默认启用；挂在 JCC_TUI_WORKSPACE 下，开启时工作区显示子代理面板与活动转录）。"
+  - name: JCC_CONFIG_LIST_FOLD
+    category: "工具与外围"
+    audience: user
+    description: "/config list「已知配置项」分组折叠密度（默认关闭；开启后按键前缀分组汇总、默认只列已设置键，/config list all 展开完整清单）。"
+  - name: JCC_CONFIG_LIST_FOLD_HINT
+    category: "工具与外围"
+    audience: user
+    description: "/config list 分组折叠视图「查看完整清单: /config list all」提示行子开关（挂在 JCC_CONFIG_LIST_FOLD 下，默认启用；关闭时分组视图不输出该提示行）。"

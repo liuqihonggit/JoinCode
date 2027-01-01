@@ -39,6 +39,10 @@ public static class ToolFoldingPolicy
     /// <summary>终端缓冲行数（小终端塌缩估算的固定头部余量 — AgentTool/UI.tsx TERMINAL_BUFFER_LINES）。</summary>
     public static readonly int TerminalBufferLines = TuiParams.GetInt("ToolFoldingPolicy.TerminalBufferLines"); // yaml默认 7
 
+    /// <summary>是否聚合连续同类工具调用（0 = 逐项不聚合，每个工具调用独立成项；非 0 = 聚合折叠，默认）。
+    /// 对齐 Kimi Code 2.6 `/settings` 折叠密度 / `tui.toml [transcript] ungrouped`；关闭时路由层逐条落位。</summary>
+    public static bool GroupConsecutive => TuiParams.GetInt("ToolFoldingPolicy.GroupConsecutive") != 0; // yaml默认 1
+
     /// <summary>无输出占位文案（BashToolResultMessage.tsx L156 — stdout/stderr 皆空且非预期完成时）。</summary>
     public const string NoOutputText = "(No output)";
 

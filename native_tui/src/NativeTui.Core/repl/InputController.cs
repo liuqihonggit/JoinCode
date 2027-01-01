@@ -67,6 +67,14 @@ internal sealed class InputController(ReplShell host) {
 
         if (host._inputState.Input.Text != textBefore)
         {
+            // 用户开始输入（空 → 非空，逐字插入/粘贴落字同路径）：清失败标记，占位提示恢复默认；
+            // 程序化填充（历史导航/补全接受）在上方 ProgrammaticFill 分支已早退，不到这里
+            if (textBefore.Length == 0 && host._inputState.Input.Text.Length > 0)
+            {
+                host._hostState.TurnFailed = false;
+                host._collab.View.TurnFailed = false;
+            }
+
             // E4 接线 — 文本变化即修剪孤儿附件（占位被删的附件清除 — 对齐基准
             // PromptInput.tsx:1185-1200 useEffect on input；导航/移动键不变文本不修剪）
             PruneOrphanedAttachments();

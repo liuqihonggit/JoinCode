@@ -262,6 +262,14 @@ internal sealed class MouseController(ReplShell host) {
             return true;
         }
 
+        // 回底胶囊点击 — 回到消息区底部并恢复钉底（与 Ctrl+End 热键同一通道 ScrollMainToBottom；
+        // 胶囊渲染注册 ReplView.JumpToBottomHitId，纯导航动作不挂 ClickExpand 开关）
+        if (hitId == ReplView.JumpToBottomHitId)
+        {
+            host.ScrollMainToBottom();
+            return true;
+        }
+
         // 行级命中 — 选中该行（终态行可选：基准 AgentLine 任意状态 onClick 均可查看，
         // CoordinatorAgentStatus.tsx:74）+ 单击直查（等价键位 Enter 查看路径）
         if (host._collab.View.BackgroundTasks.TrySelectByHitId(hitId))

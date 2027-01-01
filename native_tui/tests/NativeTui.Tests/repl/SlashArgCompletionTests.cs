@@ -24,13 +24,40 @@ public sealed class SlashArgCompletionTests
             }),
     ];
 
-    private static (ReplShell Shell, FakeReplEngine Engine) CreateShell(bool completion, bool enterTyped)
+    private static readonly IReadOnlyList<CommandSuggestion> ConfigCommands =
+    [
+        new("config", "管理配置设置", [], IsHidden: false, Arguments: ["get", "set"],
+            NestedArguments: new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["set"] = ["debuglog", "theme", "model"],
+                ["set debuglog"] = ["true", "false"],
+                ["set theme"] = ["dark", "light"],
+            }),
+    ];
+
+    private static readonly IReadOnlyList<CommandSuggestion> McpFlagCommands =
+    [
+        new("mcp", "管理 MCP 服务器", [], IsHidden: false, Arguments: ["list", "add"],
+            FlagArguments: ["-t", "--transport", "-s", "--scope", "-e", "--env", "--web"],
+            FlagValueArguments: new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["-t"] = ["stdio", "sse", "http", "websocket"],
+                ["--transport"] = ["stdio", "sse", "http", "websocket"],
+                ["-s"] = ["user", "project"],
+                ["--scope"] = ["user", "project"],
+            }),
+    ];
+
+    private static (ReplShell Shell, FakeReplEngine Engine) CreateShell(bool completion, bool enterTyped) =>
+        CreateShell(Commands, completion, enterTyped);
+
+    private static (ReplShell Shell, FakeReplEngine Engine) CreateShell(IReadOnlyList<CommandSuggestion> commands, bool completion, bool enterTyped)
     {
         var engine = new FakeReplEngine();
         var banner = new BannerItem("1.0.0", "test-model", "API 按量计费", "/tmp");
         var shell = new ReplShell(engine, banner, new StringWriter(), new ReplShellOptions
         {
-            Commands = Commands,
+            Commands = commands,
             SlashArgumentCompletion = completion,
             SlashArgumentEnterTyped = enterTyped,
         });
@@ -135,5 +162,96 @@ public sealed class SlashArgCompletionTests
         Type(shell, "/palette d");
         Press(shell, ConsoleKey.Enter);
         Assert.Equal(["/palette dark"], engine.Submits);
+    }
+
+    /// <summary>总开关开启：/config set &lt;布尔键&gt; 第三 token 补 true/false。</summary>
+    [Fact]
+    public void ConfigSet_BooleanKey_CompletionOn_OffersTrueFalse()
+    {
+        var (shell, _) = CreateShell(ConfigCommands, completion: true, enterTyped: true);
+        Type(shell, "/config set debuglog ");
+        Assert.NotNull(shell.Suggester);
+        Assert.True(shell.Suggester.IsArgumentMode);
+        Assert.True(shell.Suggester.HasRealArgumentValues);
+        Assert.Equal(["true", "false"], shell.Suggester.Items.Select(i => i.Name).ToArray());
+    }
+
+    /// <summary>总开关开启：/config set &lt;枚举键&gt; 第三 token 补静态选项。</summary>
+    [Fact]
+    public void ConfigSet_EnumKey_CompletionOn_OffersOptions()
+    {
+        var (shell, _) = CreateShell(ConfigCommands, completion: true, enterTyped: true);
+        Type(shell, "/config set theme d");
+        Assert.NotNull(shell.Suggester);
+        Assert.Equal(["dark"], shell.Suggester.Items.Select(i => i.Name).ToArray());
+    }
+
+    /// <summary>总开关开启：无值域的自由文本键不产生空候选。</summary>
+    [Fact]
+    public void ConfigSet_FreeTextKey_CompletionOn_NoCandidates()
+    {
+        var (shell, _) = CreateShell(ConfigCommands, completion: true, enterTyped: true);
+        Type(shell, "/config set model x");
+        Assert.False(shell.Suggester?.IsActive);
+    }
+
+    /// <summary>总开关关闭：第三 token 不触发建议（旧行为零变化）。</summary>
+    [Fact]
+    public void ConfigSet_CompletionOff_NoSuggestions()
+    {
+        var (shell, _) = CreateShell(ConfigCommands, completion: false, enterTyped: true);
+        Type(shell, "/config set debuglog ");
+        Assert.False(shell.Suggester?.IsActive);
+    }
+
+    /// <summary>NestedArguments 键查找大小写不敏感：/config SET DEBUGLOG 仍命中布尔值域。</summary>
+    [Fact]
+    public void ConfigSet_NestedLookup_IsCaseInsensitive()
+    {
+        var (shell, _) = CreateShell(ConfigCommands, completion: true, enterTyped: true);
+        Type(shell, "/config SET DEBUGLOG t");
+        Assert.NotNull(shell.Suggester);
+        Assert.Equal(["true"], shell.Suggester.Items.Select(i => i.Name).ToArray());
+    }
+
+    /// <summary>总开关开启：/mcp add &lt;name&gt; 后以 - 开头的 token 补选项名清单。</summary>
+    [Fact]
+    public void McpAdd_FlagPrefix_CompletionOn_OffersFlagNames()
+    {
+        var (shell, _) = CreateShell(McpFlagCommands, completion: true, enterTyped: true);
+        Type(shell, "/mcp add srv -");
+        Assert.NotNull(shell.Suggester);
+        Assert.True(shell.Suggester.IsArgumentMode);
+        Assert.Equal(["-t", "--transport", "-s", "--scope", "-e", "--env", "--web"],
+            shell.Suggester.Items.Select(i => i.Name).ToArray());
+    }
+
+    /// <summary>总开关开启：-t/--transport 后补传输类型候选。</summary>
+    [Fact]
+    public void McpAdd_TransportFlag_CompletionOn_OffersTransports()
+    {
+        var (shell, _) = CreateShell(McpFlagCommands, completion: true, enterTyped: true);
+        Type(shell, "/mcp add srv -t s");
+        Assert.NotNull(shell.Suggester);
+        Assert.Equal(["stdio", "sse"], shell.Suggester.Items.Select(i => i.Name).ToArray());
+    }
+
+    /// <summary>总开关开启：-s/--scope 后补作用域候选。</summary>
+    [Fact]
+    public void McpAdd_ScopeFlag_CompletionOn_OffersScopes()
+    {
+        var (shell, _) = CreateShell(McpFlagCommands, completion: true, enterTyped: true);
+        Type(shell, "/mcp add srv -s u");
+        Assert.NotNull(shell.Suggester);
+        Assert.Equal(["user"], shell.Suggester.Items.Select(i => i.Name).ToArray());
+    }
+
+    /// <summary>总开关关闭：选项 token 不触发建议（旧行为零变化）。</summary>
+    [Fact]
+    public void McpAdd_Flag_CompletionOff_NoSuggestions()
+    {
+        var (shell, _) = CreateShell(McpFlagCommands, completion: false, enterTyped: true);
+        Type(shell, "/mcp add srv -");
+        Assert.False(shell.Suggester?.IsActive);
     }
 }

@@ -557,4 +557,16 @@ public enum JccFeatureFlag {
 
     /// <summary>TUI 多栏工作区-子代理转录子开关（<c>JCC_TUI_WORKSPACE_SUBAGENT</c>，默认启用；挂在 TuiWorkspace 下）。</summary>
     TuiWorkspaceSubagent,
+    /// <summary>/diff 多仓库标签行子开关（<c>JCC_DIFF_MULTI_REPO_LABEL</c>，默认启用；挂在 DiffMultiRepo 下，开启后为 Repo 来源渲染仓库标签行，关闭只隐藏标签行、Repo 来源 tab 与按仓库取 diff 仍生效）。</summary>
+    DiffMultiRepoLabel,
+    /// <summary>/diff 多仓库标签页总开关（<c>JCC_DIFF_MULTI_REPO</c>，默认关闭；开启后交互式 /diff 为附加目录中的其它 Git 仓库生成来源 tab，按对应仓库目录取 diff；关闭保持旧版来源集合与渲染逐字一致）。</summary>
+    DiffMultiRepo,
+    /// <summary>保留首条用户消息时是否跳过既往压缩摘要消息（<c>JCC_COMPACT_KEEP_FIRST_USER_SKIP_SUMMARY</c>，总开关 CompactKeepFirstUser 下；默认开启跳过摘要；关闭时摘要消息也可作为置顶候选）。</summary>
+    CompactKeepFirstUserSkipSummary,
+    /// <summary>/config list 分组折叠视图「查看完整清单: /config list all」提示行（<c>JCC_CONFIG_LIST_FOLD_HINT</c>，默认启用；挂在 ConfigListFold 下；关闭时分组视图不输出该提示行）。</summary>
+    ConfigListFoldHint,
+    /// <summary>压缩切窗后保留首条用户消息（<c>JCC_COMPACT_KEEP_FIRST_USER</c>，默认关闭；开启后 handoff/MapReduce 切窗置顶保留最早一条合格用户文本消息，跳过空文本与既往压缩摘要）。</summary>
+    CompactKeepFirstUser,
+    /// <summary>/config list 已知配置项分组折叠密度（<c>JCC_CONFIG_LIST_FOLD</c>，默认关闭；开启后 /config list 按前缀分组折叠，/config list all 展开完整清单）。</summary>
+    ConfigListFold,
 }

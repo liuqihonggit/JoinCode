@@ -183,12 +183,14 @@ public sealed class TuiTranscriptSelectAndWorkspaceTests
         var footer = controller.BuildFooter();
         Assert.True(footer.SelectMode);
         Assert.Equal("已复制 1 行", footer.Status);
+        var snapshot = controller.Snapshot;
+        Assert.NotNull(snapshot);
         var data = new TranscriptScreenData(
-            controller.Snapshot!.Lines,
+            snapshot.Lines,
             controller.ScrollOffset,
             controller.ViewportHeight,
             footer,
-            controller.Snapshot.Kinds,
+            snapshot.Kinds,
             null,
             controller.Selection);
         using var screen = new Screen(80, 6);
@@ -202,12 +204,14 @@ public sealed class TuiTranscriptSelectAndWorkspaceTests
         var controller = CreateController(["alpha", "beta"]);
         controller.ToggleSelectMode();
         controller.TryHandleKey(Char('V'));
+        var snapshot = controller.Snapshot;
+        Assert.NotNull(snapshot);
         var data = new TranscriptScreenData(
-            controller.Snapshot!.Lines,
+            snapshot.Lines,
             controller.ScrollOffset,
             controller.ViewportHeight,
             controller.BuildFooter(),
-            controller.Snapshot.Kinds,
+            snapshot.Kinds,
             null,
             controller.Selection);
         using var screen = new Screen(40, 10);
@@ -241,7 +245,9 @@ public sealed class TuiTranscriptSelectAndWorkspaceTests
         var controller = new WorkspaceController { Enabled = true, PreviewEnabled = true };
         Assert.True(controller.OpenFile("Program.cs", _ => { loads++; return new WorkspaceFileLoadResult(true, IsCode: true, Text: "class A {}\nint x = 1;"); }));
         Assert.True(controller.IsOpen);
-        Assert.Equal(WorkspaceTabKind.Code, controller.ActiveTab!.Kind);
+        var codeTab = controller.ActiveTab;
+        Assert.NotNull(codeTab);
+        Assert.Equal(WorkspaceTabKind.Code, codeTab.Kind);
         Assert.Single(controller.Tabs);
 
         Assert.True(controller.OpenFile("Program.cs", _ => { loads++; return new WorkspaceFileLoadResult(true, Text: "changed"); }));
@@ -258,9 +264,13 @@ public sealed class TuiTranscriptSelectAndWorkspaceTests
             controller.OpenFile($"f{i}.txt", _ => new WorkspaceFileLoadResult(true, Text: $"content {i}"));
         }
         Assert.Equal(WorkspaceController.MaxTabs, controller.Tabs.Count);
-        Assert.Equal("f9.txt", controller.ActiveTab!.Title);
+        var lastTab = controller.ActiveTab;
+        Assert.NotNull(lastTab);
+        Assert.Equal("f9.txt", lastTab.Title);
         Assert.True(controller.PrevTab());
-        Assert.Equal("f8.txt", controller.ActiveTab!.Title);
+        var previousTab = controller.ActiveTab;
+        Assert.NotNull(previousTab);
+        Assert.Equal("f8.txt", previousTab.Title);
         while (controller.CloseActive())
         {
             if (!controller.IsOpen)
@@ -279,12 +289,15 @@ public sealed class TuiTranscriptSelectAndWorkspaceTests
         controller.OpenFile("long.txt", _ => new WorkspaceFileLoadResult(true, Text: "abcdefghijabcdefghij"));
         var view = controller.BuildView(paneWidth: 10, contentRows: 2);
         Assert.NotNull(view);
-        Assert.True(view!.Lines.Count >= 3);
+        Assert.True(view.Lines.Count >= 3);
         controller.ScrollBy(99, contentRows: 2, paneWidth: 10);
-        var bottom = controller.BuildView(10, 2)!;
+        var bottom = controller.BuildView(10, 2);
+        Assert.NotNull(bottom);
         Assert.Equal(bottom.MaxScroll, bottom.ScrollOffset);
         controller.ScrollToTop();
-        Assert.Equal(0, controller.BuildView(10, 2)!.ScrollOffset);
+        var top = controller.BuildView(10, 2);
+        Assert.NotNull(top);
+        Assert.Equal(0, top.ScrollOffset);
     }
 
     [Fact]
@@ -294,8 +307,11 @@ public sealed class TuiTranscriptSelectAndWorkspaceTests
         controller.OpenSubagent(["line1", "line2"]);
         controller.OpenSubagent(["line1", "line2", "line3"]);
         Assert.Single(controller.Tabs);
-        Assert.Equal(WorkspaceTabKind.Subagent, controller.ActiveTab!.Kind);
-        Assert.Equal(3, controller.ActiveTab!.Lines!.Count);
+        var subagentTab = controller.ActiveTab;
+        Assert.NotNull(subagentTab);
+        Assert.Equal(WorkspaceTabKind.Subagent, subagentTab.Kind);
+        Assert.NotNull(subagentTab.Lines);
+        Assert.Equal(3, subagentTab.Lines.Count);
     }
 
     [Fact]
@@ -318,7 +334,8 @@ public sealed class TuiTranscriptSelectAndWorkspaceTests
         ]);
         var controller = new WorkspaceController { Enabled = true, PreviewEnabled = true };
         controller.OpenFile("pic.png", _ => new WorkspaceFileLoadResult(true, Image: image));
-        var data = controller.BuildView(40, 8)!;
+        var data = controller.BuildView(40, 8);
+        Assert.NotNull(data);
         using var screen = new Screen(100, 12);
         WorkspaceRenderer.Render(screen, Theme.Dark, 60, data);
 
@@ -339,7 +356,7 @@ public sealed class TuiTranscriptSelectAndWorkspaceTests
         var image = WorkspacePngDecoder.TryDecode(png, out var error);
         Assert.Null(error);
         Assert.NotNull(image);
-        Assert.Equal(2, image!.Width);
+        Assert.Equal(2, image.Width);
         Assert.Equal(2, image.Height);
         Assert.Equal(255, image.Rgba[0]);
         Assert.Equal(255, image.Rgba[(1 * 2 + 1) * 4 + 3]);
@@ -472,8 +489,9 @@ public sealed class TuiTranscriptSelectAndWorkspaceTests
         shell.HandleKey(new ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false));
 
         Assert.True(shell.Workspace.IsOpen);
-        Assert.NotNull(shell.View.Workspace);
-        Assert.Equal("note.md", shell.View.Workspace!.Title);
+        var workspace = shell.View.Workspace;
+        Assert.NotNull(workspace);
+        Assert.Equal("note.md", workspace.Title);
         Assert.True(shell.View.WorkspaceSplitVisible(120));
         Assert.Equal(74, shell.View.MainWidth(120));
     }
@@ -510,7 +528,11 @@ public sealed class TuiTranscriptSelectAndWorkspaceTests
         var (shell, _) = CreateShell();
         shell.HandleWorkspaceCommand("/workspace subagent");
         Assert.True(shell.Workspace.IsOpen);
-        Assert.Equal(WorkspaceTabKind.Subagent, shell.Workspace.ActiveTab!.Kind);
-        Assert.Contains("没有子代理活动记录", shell.View.Workspace!.Lines[0]);
+        var activeTab = shell.Workspace.ActiveTab;
+        Assert.NotNull(activeTab);
+        Assert.Equal(WorkspaceTabKind.Subagent, activeTab.Kind);
+        var workspace = shell.View.Workspace;
+        Assert.NotNull(workspace);
+        Assert.Contains("没有子代理活动记录", workspace.Lines[0]);
     }
 }

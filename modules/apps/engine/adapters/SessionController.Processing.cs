@@ -314,8 +314,10 @@ public sealed partial class SessionController {
         // TASK130-A5 — 主代理路径此前完全不执行 UserPromptSubmit hook（那条 hook 只在无主代理的
         // 回落管道 ChatTelemetryPreHook 里跑），故 additionalContext / systemMessage 在生产主链上从未生效。
         // 这里复用同一执行器：阻断即中止回合，additionalContext 追加到注入文本，systemMessage 走旁白通道。
+        var runtime = JoinCode.App.Middlewares.UserPromptSubmitHookRunner.ResolveRuntimeContext(_deps.ServiceProvider);
         var hookOutcome = await JoinCode.App.Middlewares.UserPromptSubmitHookRunner.RunAsync(
-            _deps.ServiceProvider.GetService<IHookOrchestrator>(), input, sessionId, ct).ConfigureAwait(false);
+            _deps.ServiceProvider.GetService<IHookOrchestrator>(), input, sessionId, ct,
+            attachments: null, runtime.EngineName, runtime.WindowSpan).ConfigureAwait(false);
         if (hookOutcome.Blocked) {
             return new MainAgentPreprocess(preprocessResult, null, null, Blocked: true);
         }

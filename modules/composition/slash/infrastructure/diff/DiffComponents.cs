@@ -42,6 +42,11 @@ public enum DiffViewMode {
 /// </summary>
 public abstract class DiffSource {
     /// <summary>
+    /// 来源在界面上的展示标签；为 null 时不渲染来源标签行（保持旧版输出）
+    /// </summary>
+    public virtual string? Label => null;
+
+    /// <summary>
     /// 当前工作区 Diff 来源
     /// </summary>
     public sealed class Current : DiffSource { }
@@ -68,6 +73,29 @@ public abstract class DiffSource {
         public Turn(int turnIndex, string? promptPreview) {
             TurnIndex = turnIndex;
             PromptPreview = promptPreview;
+        }
+    }
+
+    /// <summary>
+    /// 工作区中其它 Git 仓库的 Diff 来源
+    /// </summary>
+    public sealed class Repo : DiffSource {
+        /// <summary>
+        /// 仓库目录（值对象）
+        /// </summary>
+        public DirectoryPath RepositoryDirectory { get; }
+
+        /// <inheritdoc/>
+        public override string? Label { get; }
+
+        /// <summary>
+        /// 构造多仓库 Diff 来源实例
+        /// </summary>
+        /// <param name="repositoryDirectory">仓库目录</param>
+        /// <param name="label">界面展示标签，重名时附短路径区分</param>
+        public Repo(DirectoryPath repositoryDirectory, string? label) {
+            RepositoryDirectory = repositoryDirectory;
+            Label = label;
         }
     }
 }
@@ -108,20 +136,53 @@ public sealed record DiffDialogState {
 }
 
 /// <summary>
+/// 基础 Diff 来源装配结果 — Current/Turn 来源列表与轮次索引 → TurnDiff 查找表
+/// </summary>
+/// <param name="Sources">按展示顺序排列的来源列表</param>
+/// <param name="TurnLookup">轮次索引到轮次差异的查找表</param>
+public sealed record DiffBaseSourceSet(List<DiffSource> Sources, Dictionary<int, TurnDiff> TurnLookup);
+
+/// <summary>
+/// 旧版基础来源组装 — Current 在前，Turn 紧随其后（多仓库开关关闭时的来源集合）
+/// </summary>
+public static class DiffSourceAssembly {
+    /// <summary>
+    /// 组装 Current 与 Turn 来源及轮次索引查找表
+    /// </summary>
+    /// <param name="turnDiffService">轮次 Diff 服务，可选，为 null 时只含 Current 来源</param>
+    /// <returns>来源列表与轮次索引 → TurnDiff 查找表</returns>
+    public static DiffBaseSourceSet BuildBaseSources(TurnDiffService? turnDiffService) {
+        var sources = new List<DiffSource> { new DiffSource.Current() };
+        var turnDiffLookup = new Dictionary<int, TurnDiff>();
+        if (turnDiffService is not null) {
+            foreach (var turn in turnDiffService.GetFullTurnDiffs()) {
+                sources.Add(new DiffSource.Turn(turn.TurnIndex, turn.UserPromptPreview));
+                turnDiffLookup[turn.TurnIndex] = turn;
+            }
+        }
+
+        return new DiffBaseSourceSet(sources, turnDiffLookup);
+    }
+}
+
+/// <summary>
 /// Git Diff 服务 — CLI 简化版
 /// </summary>
 public sealed class GitDiffService {
     private readonly IFileSystem _fs;
     private readonly IGitCommandRunner? _gitRunner;
+    private readonly DirectoryPath? _workingDirectory;
 
     /// <summary>
     /// 构造 Git Diff 服务实例
     /// </summary>
     /// <param name="fs">文件系统抽象</param>
     /// <param name="gitRunner">Git 命令执行器，可选，为 null 时返回空 Diff</param>
-    public GitDiffService(IFileSystem fs, IGitCommandRunner? gitRunner = null) {
+    /// <param name="workingDirectory">固定仓库目录，可选；缺省回退到文件系统当前目录</param>
+    public GitDiffService(IFileSystem fs, IGitCommandRunner? gitRunner = null, DirectoryPath? workingDirectory = null) {
         _fs = fs;
         _gitRunner = gitRunner;
+        _workingDirectory = workingDirectory;
     }
 
     /// <summary>
@@ -134,12 +195,22 @@ public sealed class GitDiffService {
             if (_gitRunner is null)
                 return new DiffData(null, [], [], false);
 
-            var result = await _gitRunner.ExecuteAsync("diff --stat", DirectoryPath.From(_fs.GetCurrentDirectory()), ct).ConfigureAwait(false);
+            var workDirectory = _workingDirectory ?? DirectoryPath.From(_fs.GetCurrentDirectory());
+            var result = await _gitRunner.ExecuteAsync("diff --stat", workDirectory, ct).ConfigureAwait(false);
             return ParseDiffStatOutput(result.Output);
         } catch {
             return new DiffData(null, [], [], false);
         }
     }
+
+    /// <summary>
+    /// 异步获取指定仓库目录的 Git diff 数据
+    /// </summary>
+    /// <param name="repositoryDirectory">仓库目录</param>
+    /// <param name="ct">取消令牌</param>
+    /// <returns>解析后的 Diff 数据，失败时返回空 Diff</returns>
+    public Task<DiffData> FetchDiffDataAsync(DirectoryPath repositoryDirectory, CancellationToken ct = default)
+        => new GitDiffService(_fs, _gitRunner, repositoryDirectory).FetchDiffDataAsync(ct);
 
     private static DiffData ParseDiffStatOutput(string output) {
         var files = new List<DiffFileStats>();
@@ -172,6 +243,11 @@ public sealed class GitDiffService {
 /// </summary>
 public sealed class DiffDialogRenderer {
     /// <summary>
+    /// 是否在来源为命名仓库时渲染仓库标签行；由命令侧按 DiffMultiRepoLabel 子开关注入
+    /// </summary>
+    public bool ShowRepositoryLabel { get; init; } = true;
+
+    /// <summary>
     /// 渲染 Diff 对话框状态为文本，包含统计信息和文件列表
     /// </summary>
     /// <param name="state">Diff 对话框状态</param>
@@ -180,6 +256,11 @@ public sealed class DiffDialogRenderer {
         var sb = new StringBuilder();
         var viewModeText = state.ViewMode == DiffViewMode.Detail ? "详情" : "列表";
         sb.AppendLine($"{AnsiStyleEnumConstants.Bold}差异{AnsiStyleEnumConstants.Reset}（{viewModeText}）");
+
+        var currentSource = state.Sources.Count > 0 ? state.Sources[state.SourceIndex] : null;
+        if (ShowRepositoryLabel && currentSource?.Label is { } sourceLabel) {
+            sb.AppendLine($"  仓库: {sourceLabel}");
+        }
 
         if (state.DiffData.Stats is not null) {
             sb.AppendLine($"  变更文件: {state.DiffData.Stats.FilesCount}, +{state.DiffData.Stats.LinesAdded}/-{state.DiffData.Stats.LinesRemoved}");

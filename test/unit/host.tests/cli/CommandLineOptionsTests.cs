@@ -316,4 +316,26 @@ public sealed class CommandLineOptionsTests {
         options.SystemPrompt.Should().BeNull();
         options.AppendSystemPrompt.Should().BeNull();
     }
+
+    [Fact]
+    public void CliArgParser_ParseFile_ShouldSetPromptFile() {
+        var result = CliArgParser.Parse(new[] { JccCliArgEnumConstants.PromptFile, "./prompt.txt" });
+
+        result.PromptFile.Should().Be("./prompt.txt");
+        result.HasError.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CommandLineOptions_DefaultPromptFile_ShouldBeNull() {
+        var options = new CommandLineOptions();
+
+        options.PromptFile.Should().BeNull();
+    }
+
+    [Fact]
+    public void IsNonInteractiveMode_WithPromptFile_ShouldBeTrue() {
+        var options = new CommandLineOptions { PromptFile = "./prompt.txt" };
+
+        options.IsNonInteractiveMode.Should().BeTrue();
+    }
 }

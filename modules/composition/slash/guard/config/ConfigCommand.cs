@@ -54,11 +54,12 @@ public sealed class ConfigCommand : ChatCommandBase {
                 TerminalHelper.WriteLine("用法: /config list");
                 return ChatCommandResult.Continue();
             }
-            if (args.Length > 1) {
+            var expandRequested = args.Length > 1 && IsListExpandToken(args[1]);
+            if (args.Length > 1 && !expandRequested) {
                 TerminalHelper.WriteLine($"{TerminalColors.Error}未知参数: {string.Join(' ', args[1..])}。用法: /config list{AnsiStyleEnumConstants.Reset}");
                 return ChatCommandResult.Continue();
             }
-            await ListConfigAsync(context).ConfigureAwait(false);
+            await ListConfigAsync(context, expandRequested).ConfigureAwait(false);
             break;
             // 拼错的子命令不能静默退化成列表：/config sett 看起来「执行成功」，实际什么也没改
             default:
@@ -405,7 +406,7 @@ public sealed class ConfigCommand : ChatCommandBase {
         TerminalHelper.WriteLine($"{TerminalColors.Success}已移除: {key}{AnsiStyleEnumConstants.Reset}");
     }
 
-    private static async Task ListConfigAsync(ChatCommandContext context) {
+    private static async Task ListConfigAsync(ChatCommandContext context, bool expandRequested) {
         var configService = ResolveConfigService(context);
         var config = await configService.GetAllAsync(context.CancellationToken).ConfigureAwait(false);
 
@@ -413,12 +414,19 @@ public sealed class ConfigCommand : ChatCommandBase {
             ["当前配置", "已知配置项"],
             tabIndex => tabIndex switch {
                 0 => RenderCurrentConfig(config),
-                1 => RenderKnownSettings(config),
+                1 => RenderKnownSettings(config, expandRequested),
                 _ => string.Empty
             });
 
         await panel.ShowAsync(context.CancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>识别 /config list 的展开完整清单令牌（all / expand，大小写不敏感）。</summary>
+    /// <param name="argument">命令参数。</param>
+    /// <returns>识别为展开令牌时返回 <see langword="true"/>。</returns>
+    private static bool IsListExpandToken(string argument) =>
+        argument.Equals("all", StringComparison.OrdinalIgnoreCase) ||
+        argument.Equals("expand", StringComparison.OrdinalIgnoreCase);
 
     private static string RenderCurrentConfig(Dictionary<string, string> config) {
         var sb = new StringBuilder();
@@ -440,7 +448,16 @@ public sealed class ConfigCommand : ChatCommandBase {
         return sb.ToString();
     }
 
-    private static string RenderKnownSettings(Dictionary<string, string> config) {
+    private static string RenderKnownSettings(Dictionary<string, string> config, bool expandRequested) {
+        // 开关关闭时保持旧平铺输出逐字不变；开关开启后默认分组折叠，/config list all（或 expand）显式展开完整清单
+        if (!JccFeatureFlags.ConfigListFoldEnabled || expandRequested) {
+            return RenderKnownSettingsFlat(config);
+        }
+        return RenderKnownSettingsGrouped(config);
+    }
+
+    /// <summary>旧平铺视图：公开键逐行平铺（开关关闭或请求展开时使用）。</summary>
+    private static string RenderKnownSettingsFlat(Dictionary<string, string> config) {
         var sb = new StringBuilder();
         foreach (var (key, setting) in ConfigKeyRegistry.PublicKeys.OrderBy(x => x.Key, StringComparer.Ordinal)) {
             var marker = config.ContainsKey(key) ? $" {TerminalColors.Success}✓{AnsiStyleEnumConstants.Reset}" : "";
@@ -450,6 +467,54 @@ public sealed class ConfigCommand : ChatCommandBase {
             sb.AppendLine($"  {key}{marker} - {optionsHint}{setting.Description}");
         }
 
+        AppendKnownSettingsFooter(sb);
+        return sb.ToString();
+    }
+
+    /// <summary>分组折叠视图：按键前缀分组，组头汇总项数与已设置数；折叠态只列已设置键，未设置键不刷屏。</summary>
+    private static string RenderKnownSettingsGrouped(Dictionary<string, string> config) {
+        var sb = new StringBuilder();
+        var buckets = ConfigKeyRegistry.PublicKeys
+            .OrderBy(kv => kv.Key, StringComparer.Ordinal)
+            .GroupBy(kv => GroupNameOf(kv.Key));
+
+        // 通用组排最前，其余按前缀名序
+        var common = buckets.Where(b => b.Key == "通用");
+        var others = buckets.Where(b => b.Key != "通用").OrderBy(b => b.Key, StringComparer.Ordinal);
+        foreach (var bucket in common.Concat(others)) {
+            var setKeys = bucket.Where(kv => config.ContainsKey(kv.Key)).ToList();
+            sb.AppendLine($"  {TerminalColors.Info}{AnsiStyleEnumConstants.Bold}{GroupDisplayName(bucket.Key)}{AnsiStyleEnumConstants.Reset} {TerminalColors.Muted}({bucket.Count()} 项, {setKeys.Count} 已设置){AnsiStyleEnumConstants.Reset}");
+            foreach (var (key, setting) in setKeys) {
+                var marker = $" {TerminalColors.Success}✓{AnsiStyleEnumConstants.Reset}";
+                var optionsHint = ConfigKeyRegistry.OptionsOf(key) is { Length: > 0 } options
+                    ? $"[{string.Join('/', options)}] "
+                    : "";
+                sb.AppendLine($"    {key}{marker} - {optionsHint}{setting.Description}");
+            }
+            sb.AppendLine();
+        }
+
+        AppendKnownSettingsFooter(sb);
+        // 提示行受子开关门控：子开关关时分组折叠视图不输出该行（总开关关时不进入本渲染器）
+        if (JccFeatureFlags.ConfigListFoldHintEnabled) {
+            sb.AppendLine();
+            sb.Append($"  {TerminalColors.Muted}查看完整清单: /config list all{AnsiStyleEnumConstants.Reset}");
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>取键所属分组名：无点前缀归入「通用」，有点前缀取首段。</summary>
+    private static string GroupNameOf(string key) {
+        var dot = key.IndexOf('.');
+        return dot < 0 ? "通用" : key[..dot];
+    }
+
+    /// <summary>分组名展示形态：首段补 <c>.*</c> 后缀，「通用」原样展示。</summary>
+    private static string GroupDisplayName(string group) =>
+        group == "通用" ? group : $"{group}.*";
+
+    /// <summary>已知配置项页脚：设置/移除提示与扩展点短提示，平铺与折叠视图共用。</summary>
+    private static void AppendKnownSettingsFooter(StringBuilder sb) {
         sb.AppendLine();
         sb.Append($"  {TerminalColors.Muted}使用 /config set <key> <value> 设置配置{AnsiStyleEnumConstants.Reset}");
         sb.AppendLine();
@@ -457,7 +522,6 @@ public sealed class ConfigCommand : ChatCommandBase {
         sb.AppendLine();
         sb.AppendLine();
         sb.Append($"  {TerminalColors.Muted}{ExtensionPointRegistry.BuildShortHint()}{AnsiStyleEnumConstants.Reset}");
-        return sb.ToString();
     }
 
     private static IConfigurationService ResolveConfigService(ChatCommandContext context) {

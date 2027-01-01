@@ -46,6 +46,12 @@ public record CommandLineOptions {
     public string? Prompt { get; init; }
 
     /// <summary>
+    /// 提示词文件（--file &lt;路径&gt; 参数）— 非交互模式下从该 UTF-8 文本文件读取提示词。
+    /// <para>优先级低于显式 <see cref="Prompt"/> 文本，高于 stdin 回退；文件不可读时在 NonInteractivePromptStep 报错退出。</para>
+    /// </summary>
+    public string? PromptFile { get; init; }
+
+    /// <summary>
     /// 指定模型 ID（--model 参数，优先级高于环境变量和 settings.json）
     /// </summary>
     public string? Model { get; init; }
@@ -129,12 +135,13 @@ public record CommandLineOptions {
     public string? AppendSystemPrompt { get; init; }
 
     /// <summary>
-    /// 是否为非交互模式（用户请求 / 无头环境 / CI 环境 / -p 参数）
+    /// 是否为非交互模式（用户请求 / 无头环境 / CI 环境 / -p 或 --file 参数）
     /// </summary>
     public bool IsNonInteractiveMode =>
         !ForceInteractive
         && (NonInteractive
             || !string.IsNullOrWhiteSpace(Prompt)
+            || !string.IsNullOrWhiteSpace(PromptFile)
             // TASK138 — stream-json 输入是从 stdin 驱动的非交互形态，不依赖 -p 提示词
             || IsStreamJsonInputMode
             || DetectedHeadlessMode != HeadlessMode.Interactive);

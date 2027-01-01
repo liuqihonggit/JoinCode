@@ -561,6 +561,24 @@ public static class JccFeatureFlags {
     /// <summary>TUI 多栏工作区-子代理转录子开关（挂在 TuiWorkspace 下）。</summary>
     public static bool TuiWorkspaceSubagentEnabled => IsEnabled(JccFeatureFlag.TuiWorkspaceSubagent);
 
+    /// <summary>/config list 已知配置项分组折叠密度启用（默认关闭；关闭保持旧平铺逐字输出，开启后默认分组折叠、/config list all 展开完整清单）。</summary>
+    public static bool ConfigListFoldEnabled => IsEnabled(JccFeatureFlag.ConfigListFold);
+
+    /// <summary>压缩切窗后保留首条用户消息启用（默认关闭；关闭时切窗后历史逐位不变，最早一条用户消息随旧窗口归档）。</summary>
+    public static bool CompactKeepFirstUserEnabled => IsEnabled(JccFeatureFlag.CompactKeepFirstUser);
+
+    /// <summary>/config list 分组折叠视图完整清单提示行启用（挂在 ConfigListFold 下；默认启用；关闭时分组视图不输出「查看完整清单: /config list all」）。</summary>
+    public static bool ConfigListFoldHintEnabled => IsEnabled(JccFeatureFlag.ConfigListFoldHint);
+
+    /// <summary>保留首条用户消息时跳过既往压缩摘要消息启用（总开关 CompactKeepFirstUser 下；默认开启；关闭时摘要消息也可作为置顶候选）。</summary>
+    public static bool CompactKeepFirstUserSkipSummaryEnabled => IsEnabled(JccFeatureFlag.CompactKeepFirstUserSkipSummary);
+
+    /// <summary>/diff 多仓库标签页总开关启用（默认关闭；关闭保持旧版来源集合、渲染与按键逐字一致，开启后为附加目录中的其它 Git 仓库生成 Repo 来源 tab 并按对应仓库目录取 diff）。</summary>
+    public static bool DiffMultiRepoEnabled => IsEnabled(JccFeatureFlag.DiffMultiRepo);
+
+    /// <summary>/diff 多仓库标签行子开关启用（默认启用；挂在 DiffMultiRepo 下，开启后为 Repo 来源渲染仓库标签行，关闭只隐藏标签行，Repo 来源 tab 与按仓库取 diff 仍生效）。</summary>
+    public static bool DiffMultiRepoLabelEnabled => IsEnabled(JccFeatureFlag.DiffMultiRepoLabel);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

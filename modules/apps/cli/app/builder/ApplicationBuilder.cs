@@ -213,6 +213,7 @@ public static class ApplicationBuilder {
             ShowVersion = result.Version,
             PipeName = result.Pipe,
             Prompt = result.Prompt,
+            PromptFile = result.PromptFile,
             Model = result.Model,
             Vendor = result.Vendor,
             NonInteractive = result.NonInteractive,

@@ -39,7 +39,9 @@ public sealed class CustomChatCommand : IChatCommand {
     /// <returns>命令执行结果</returns>
     public async Task<ChatCommandResult> ExecuteAsync(ChatCommandContext context) {
         var arguments = ChatCommandBase.GetNormalizedArgs(context);
-        var prompt = _command.ApplyArguments(arguments);
+        var prompt = await PreSkillShellCommandHookDispatcher
+            .ApplyAsync(context.Services, Name, _command.ApplyArguments(arguments), context.CancellationToken)
+            .ConfigureAwait(false);
 
         if (_command.DisableModelInvocation) {
             TerminalHelper.WriteLine(prompt);

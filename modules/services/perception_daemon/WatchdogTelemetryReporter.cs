@@ -13,11 +13,15 @@ internal sealed class WatchdogTelemetryReporter {
     private static readonly HttpClient s_http = new() { Timeout = TimeSpan.FromMilliseconds(HttpTimeoutMs) };
 
     private readonly string? _otlpEndpoint;
+    private readonly IFileSystem _fs;
 
-    /// <summary>注入 OTLP 端点（未配置时 ReportAsync 为空操作）。</summary>
+    /// <summary>注入 OTLP 端点与文件系统抽象（未配置端点时 ReportAsync 为空操作）。</summary>
     /// <param name="otlpEndpoint">用户自定义遥测服务器端点。</param>
-    internal WatchdogTelemetryReporter(string? otlpEndpoint) {
+    /// <param name="fileSystem">文件系统抽象（读心跳终态用）。</param>
+    internal WatchdogTelemetryReporter(string? otlpEndpoint, IFileSystem fileSystem) {
+        ArgumentNullException.ThrowIfNull(fileSystem);
         _otlpEndpoint = string.IsNullOrWhiteSpace(otlpEndpoint) ? null : otlpEndpoint.Trim();
+        _fs = fileSystem;
     }
 
     /// <summary>是否启用了远端上报。</summary>
@@ -29,7 +33,23 @@ internal sealed class WatchdogTelemetryReporter {
     /// <param name="reason">触发原因（stale 毫秒数）。</param>
     internal void ReportHang(string watchId, string target, string reason) {
         if (_otlpEndpoint is null) return;
+        if (IsCleanExit(target)) {
+            // 终态兜底 — 心跳文件带 exiting = 客户端正常退出（watch 移除的 DELETE 可能已丢失），
+            // 不作卡死上报，只留本机记录（ADR 0269 二期）。
+            PerceptionDaemonLog.Write($"watchdog report skipped (clean-exit marker) watch={watchId} target={target}");
+            return;
+        }
         _ = ReportAsync(_otlpEndpoint, watchId, target, reason);
+    }
+
+    /// <summary>判定心跳文件是否为正常退出终态（读不到文件 = 异常退出，仍上报）。internal 供回归测试。</summary>
+    internal bool IsCleanExit(string target) {
+        try {
+            if (!_fs.FileExists(target)) return false;
+            return SyncFileReader.ReadAllText(_fs, target).Contains("\"state\":\"exiting\"", StringComparison.Ordinal);
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) {
+            return false;
+        }
     }
 
     private static async Task ReportAsync(string endpoint, string watchId, string target, string reason) {

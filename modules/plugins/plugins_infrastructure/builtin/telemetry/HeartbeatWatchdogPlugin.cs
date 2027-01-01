@@ -71,12 +71,22 @@ public sealed partial class HeartbeatWatchdogPlugin : WorkflowPluginBase {
         return Task.FromResult(OperationResult.Ok());
     }
 
-    /// <summary>插件特定清理 — 停心跳、移除 watch、写终态</summary>
+    /// <summary>插件特定清理 — 写终态心跳、停心跳循环、移除 watch（全部同步收尾，进程退出前完成）。</summary>
     protected override void OnUnload() {
         _state = WatchdogState.Exiting;
+        try { WriteHeartbeatAsync().GetAwaiter().GetResult(); } catch (Exception ex) { Diag.WriteLine($"[HeartbeatWatchdog] 终态心跳写入失败: {ex.GetType().Name}"); }
         try { _cts?.Cancel(); } catch (ObjectDisposedException ex) { Diag.WriteLine($"[HeartbeatWatchdog] cancel 已释放: {ex.Message}"); }
         try { _loop?.Wait(TimeSpan.FromMilliseconds(UnloadWaitMs)); } catch (AggregateException ex) { Diag.WriteLine($"[HeartbeatWatchdog] 循环收尾异常: {ex.GetBaseException().Message}"); }
-        if (_watchId is { } watchId) _ = RemoveWatchSafeAsync(watchId);
+        if (_watchId is { } watchId) {
+            // 有界同步等待 DELETE 发出 — 若放任 fire-and-forget，进程先退则 watch 残留，
+            // daemon 会在 staleMs 后把正常退出误报为卡死；DELETE 丢失时由终态心跳（exiting）兜底。
+            try {
+                var removed = RemoveWatchSafeAsync(watchId).Wait(UnloadWaitMs);
+                if (!removed) Diag.WriteLine("[HeartbeatWatchdog] watch 移除未在时限内完成，由终态心跳兜底");
+            } catch (AggregateException ex) {
+                Diag.WriteLine($"[HeartbeatWatchdog] watch 移除异常: {ex.GetBaseException().Message}");
+            }
+        }
         Release();
         _loop = null;
         _fileSystem = null;

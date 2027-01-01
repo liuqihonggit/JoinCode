@@ -35,8 +35,8 @@
 
 结构性事实：卡死的进程无法自己上报，闪退进程不可信任自己上报。因此「远程得知卡死/闪退」必须有旁观者，本仓库现成的旁观者是 `jccperception.exe` 感知独立进程（ADR 0244），不引入新进程形态。
 
-- 主进程侧（`HeartbeatWatchdogPlugin`，插件域）：周期写心跳文件 `~/.jcc/runtime/heartbeat/{pid}.json`（5s，首拍立即写），并向 daemon 投递 `heartbeat_stale` watch（目标=心跳文件，Value=停滞阈值 `PerceptionDaemon.WatchdogStaleMs`，默认 60000ms；间隔 15s；TTL 24h）。正常卸载移除 watch——异常退出/卡死时 watch 残留，由 daemon 旁观触发。
-- daemon 侧：新增 watch kind `heartbeat_stale`（文件缺失或停滞超阈值即达标，与 `file_changed` 语义相反）。触发时若继承到 `JCC_TELEMETRY_OTLP_ENDPOINT`，经 OTLP logs JSON 上报到 `{端点}/v1/logs`（`WatchdogTelemetryReporter`）；未配置端点则只落本机快照（AI 经 perception snapshot 可见），不发起网络请求。OTLP logs JSON 构造在 daemon 与 `OtlpLogReporter` 两处各自直白实现（daemon 不引 OpenTelemetry SDK，保持依赖最小），格式变更须同步两处。
+- 主进程侧（`HeartbeatWatchdogPlugin`，插件域）：周期写心跳文件 `~/.jcc/runtime/heartbeat/{pid}.json`（5s，首拍立即写），并向 daemon 投递 `heartbeat_stale` watch（目标=心跳文件，Value=停滞阈值 `PerceptionDaemon.WatchdogStaleMs`，默认 60000ms；间隔 15s；TTL 24h）。正常卸载同步收尾：写 `"state":"exiting"` 终态心跳、有界等待 watch 移除的 DELETE 发出——异常退出/卡死时两者都缺失，由 daemon 旁观触发。
+- daemon 侧：新增 watch kind `heartbeat_stale`（文件缺失或停滞超阈值即达标，与 `file_changed` 语义相反）。触发时若继承到 `JCC_TELEMETRY_OTLP_ENDPOINT`，经 OTLP logs JSON 上报到 `{端点}/v1/logs`（`WatchdogTelemetryReporter`）；上报前读心跳文件，带 `"state":"exiting"` 终态即判正常退出（DELETE 丢失的兜底），跳过远端上报只留本机记录。未配置端点则只落本机快照（AI 经 perception snapshot 可见），不发起网络请求。OTLP logs JSON 构造在 daemon 与 `OtlpLogReporter` 两处各自直白实现（daemon 不引 OpenTelemetry SDK，保持依赖最小），格式变更须同步两处。
 - 开关层级：`JCC_PERCEPTION`（总）→ `JCC_PERCEPTION_WATCHDOG`（子，默认开）→ 依赖 `JCC_PERCEPTION_DAEMON`（关闭则旁观者不存在，插件跳过）。
 
 ### D6 闪退补报（OTLP logs，二期已实现）
@@ -65,4 +65,5 @@
 | Prometheus 告警 | `EXPORT=Prometheus` 启动输出「未接线（pull 型导出需常驻 metrics 端口），导出已停用」 | 无配置时零输出 |
 | 心跳看门狗 | doctor 启动输出 `[HeartbeatWatchdog] 启动 pid=…`，`heartbeat/{pid}.json` 立即落盘，daemon 未运行时 watch 注册按 30s 重试 | `JCC_PERCEPTION_WATCHDOG=false` 输出「开关关闭，跳过启动」，本 pid 无心跳文件 |
 | 看门狗触发上报 | daemon（继承端点）对 heartbeat_stale watch 触发 → stub 收到 `POST /v1/logs`（715B JSON）；文件停滞分支 `stale:…ms`、缺失分支 `heartbeat-missing` 均触发；正常心跳保持 `armed/fresh` 不误报 | daemon 无端点时 watch 照常触发（本机快照可见），stub 0 新请求 |
+| 正常退出防误报 | doctor 退出后心跳文件终态 `"state":"exiting"`；watch 移除 DELETE 有界同步等待；exiting 文件触发的 watch（`stale:1336ms`）stub 0 上报，同条件 running 停滞文件上报 1 条——兜底与真报双向成立 | — |
 | crash 补报 | 待报 dump 经 `/v1/logs` 上报（2 份，1903B/695B JSON），`.reported` 标记落盘，下次启动跳过 | 无端点时 0 请求、无标记 |

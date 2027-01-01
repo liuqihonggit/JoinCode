@@ -41,7 +41,7 @@ internal sealed class PerceptionDaemonHost {
         _options = options;
         _fs = fileSystem;
         _probe = new PerceptionWatchProbe(fileSystem);
-        _watchdogReporter = new WatchdogTelemetryReporter(options.TelemetryOtlpEndpoint);
+        _watchdogReporter = new WatchdogTelemetryReporter(options.TelemetryOtlpEndpoint, fileSystem);
     }
 
     /// <summary>从持久化状态文件恢复未过期 watch（启动前单线程调用）。</summary>

@@ -530,4 +530,13 @@ public enum JccFeatureFlag {
 
     /// <summary>TUI 专注模式-隐藏辅助面板子开关（<c>JCC_TUI_FOCUS_HIDE_PANELS</c>，默认启用；挂在 TuiFocus 下）。</summary>
     TuiFocusHidePanels,
+
+    /// <summary>企业托管设置总开关（<c>JCC_MANAGED_POLICY_SETTINGS</c>，默认关闭；开启后读取 managed-settings 的 customHeadersHelper 与 lockedEffortLevel 策略）。</summary>
+    ManagedPolicySettings,
+
+    /// <summary>企业托管设置-动态请求头子开关（<c>JCC_MANAGED_CUSTOM_HEADERS</c>，默认启用；挂在 ManagedPolicySettings 下）。</summary>
+    ManagedCustomHeaders,
+
+    /// <summary>企业托管设置-锁定推理力度子开关（<c>JCC_MANAGED_LOCKED_EFFORT</c>，默认启用；挂在 ManagedPolicySettings 下）。</summary>
+    ManagedLockedEffort,
 }

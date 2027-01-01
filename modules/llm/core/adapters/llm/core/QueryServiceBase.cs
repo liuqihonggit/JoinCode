@@ -214,21 +214,28 @@ public abstract partial class QueryServiceBase : IQueryService {
 
     #endregion
 
-    protected Task<HttpResponseMessage> SendWithResilienceAsync(
+    protected async Task<HttpResponseMessage> SendWithResilienceAsync(
         string json, string endpoint, string operationName, CancellationToken ct,
-        HttpCompletionOption completionOption = HttpCompletionOption.ResponseContentRead)
-        => SendWithResilienceCoreAsync(HttpClient, ResilientExecutor, json, endpoint, operationName, ct, completionOption);
+        HttpCompletionOption completionOption = HttpCompletionOption.ResponseContentRead) {
+        IReadOnlyDictionary<string, string>? managedHeaders = null;
+        if (!string.IsNullOrWhiteSpace(Config.CustomHeadersHelper)) {
+            managedHeaders = await ManagedCustomHeaders.GetAsync(Config.CustomHeadersHelper, Logger, ct).ConfigureAwait(false);
+        }
+        return await SendWithResilienceCoreAsync(HttpClient, ResilientExecutor, json, endpoint, operationName, ct, completionOption, managedHeaders).ConfigureAwait(false);
+    }
 
     internal static async Task<HttpResponseMessage> SendWithResilienceCoreAsync(
         HttpClient httpClient, ResilientHttpExecutor? resilientExecutor,
         string json, string endpoint, string operationName, CancellationToken ct,
-        HttpCompletionOption completionOption = HttpCompletionOption.ResponseContentRead) {
+        HttpCompletionOption completionOption = HttpCompletionOption.ResponseContentRead,
+        IReadOnlyDictionary<string, string>? extraHeaders = null) {
         if (resilientExecutor is not null) {
             return await resilientExecutor.ExecuteAsync(
                 async innerCt => {
                     using var request = new HttpRequestMessage(HttpMethod.Post, endpoint) {
                         Content = new StringContent(json, Encoding.UTF8, "application/json")
                     };
+                    ManagedCustomHeaders.Apply(request, extraHeaders);
                     return await httpClient.SendAsync(request, completionOption, innerCt).ConfigureAwait(false);
                 },
                 operationName, ct).ConfigureAwait(false);
@@ -237,6 +244,7 @@ public abstract partial class QueryServiceBase : IQueryService {
         using var req = new HttpRequestMessage(HttpMethod.Post, endpoint) {
             Content = new StringContent(json, Encoding.UTF8, "application/json")
         };
+        ManagedCustomHeaders.Apply(req, extraHeaders);
         return await httpClient.SendAsync(req, completionOption, ct).ConfigureAwait(false);
     }
 }

@@ -25,6 +25,9 @@ public sealed partial class ExecutionSettingsProvider : ServiceEntity, IExecutio
     }
 
     internal EffortLevel LoadPersistedEffort() {
+        // 企业托管策略 lockedEffortLevel 优先级最高 — 锁定后不允许 CLI/环境/persisted 覆盖
+        if (LockedEffortLevel is { } lockedEffort)
+            return lockedEffort;
         // CLI --effort → JCC_EFFORT_LEVEL 会话覆盖优先于 settings.json（受 CliTuningParams 开关门控）。
         if (CliModelParamEnv.ReadEffortOverride() is { } overrideEffort)
             return overrideEffort;
@@ -39,8 +42,15 @@ public sealed partial class ExecutionSettingsProvider : ServiceEntity, IExecutio
     private bool _isLoaded;
 
     /// <summary>
+    /// 企业托管策略锁定的推理力度 — 由 managed-settings lockedEffortLevel 经
+    /// <see cref="WorkflowConfig.LockedEffortLevel"/> 投影；null 表示未锁定。
+    /// </summary>
+    public EffortLevel? LockedEffortLevel
+        => EffortLevelHelper.ParseEffortLevel(_config.LockedEffortLevel);
+
+    /// <summary>
     /// 获取或设置努力级别。首次读取触发从 settings.json 惰加载（双变量模式，规则3）；
-    /// 设置时立即生效并标记已加载，同时记录遥测计数。
+    /// 设置时立即生效并标记已加载，同时记录遥测计数；被托管策略锁定时 setter 忽略写入。
     /// </summary>
     public EffortLevel EffortLevel {
         get {
@@ -51,6 +61,7 @@ public sealed partial class ExecutionSettingsProvider : ServiceEntity, IExecutio
             return _effortLevel;
         }
         set {
+            if (LockedEffortLevel is not null) return;
             if (_effortLevel != value) {
                 _telemetryService?.RecordCount("host.settings.change.count", new Dictionary<string, string> { ["setting"] = "effortLevel", ["old"] = _effortLevel.ToValue(), ["new"] = value.ToValue() }, "count", "Execution settings change count");
             }

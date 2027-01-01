@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# parameters/llm：63 项
+# parameters/llm：64 项
 schema_version: 1
 
 parameters:
@@ -319,6 +319,13 @@ parameters:
     fail_safe: true
     group: llm
     description: "ServiceRegistration OperationTimeout（时长；默认 30 秒）"
+  - key: ManagedCustomHeaders.TimeoutMs
+    env: JCC_PARAM_MANAGED_CUSTOM_HEADERS_TIMEOUT_MS
+    type: long
+    default: 10000
+    fail_safe: true
+    group: llm
+    description: "企业托管 customHeadersHelper 子进程超时（毫秒；默认 10 秒，超时失败降级为不注入额外请求头）"
   - key: QueryServiceBase.TimeoutMs
     env: JCC_PARAM_QUERY_SERVICE_BASE_TIMEOUT_MS
     type: long

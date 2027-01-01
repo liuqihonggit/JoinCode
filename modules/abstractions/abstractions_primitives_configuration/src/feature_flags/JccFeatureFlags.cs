@@ -534,6 +534,15 @@ public static class JccFeatureFlags {
     /// <summary>TUI 专注模式-隐藏辅助面板子开关（挂在 TuiFocus 下）。</summary>
     public static bool TuiFocusHidePanelsEnabled => IsEnabled(JccFeatureFlag.TuiFocusHidePanels);
 
+    /// <summary>企业托管设置总开关（默认关闭；开启后读取 managed-settings 的 customHeadersHelper 与 lockedEffortLevel）。</summary>
+    public static bool ManagedPolicySettingsEnabled => IsEnabled(JccFeatureFlag.ManagedPolicySettings);
+
+    /// <summary>企业托管设置-动态请求头子开关（挂在 ManagedPolicySettings 下；开启时每请求执行 customHeadersHelper）。</summary>
+    public static bool ManagedCustomHeadersEnabled => IsEnabled(JccFeatureFlag.ManagedCustomHeaders);
+
+    /// <summary>企业托管设置-锁定推理力度子开关（挂在 ManagedPolicySettings 下；开启时 lockedEffortLevel 覆盖 /effort）。</summary>
+    public static bool ManagedLockedEffortEnabled => IsEnabled(JccFeatureFlag.ManagedLockedEffort);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

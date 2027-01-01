@@ -207,6 +207,12 @@ public sealed record WorkflowConfig {
     public SandboxPolicyConfig SandboxPolicy { get; init; } = new();
 
     /// <summary>
+    /// 企业托管策略锁定的推理力度 — 仅由 managed-settings 的 lockedEffortLevel 派生；
+    /// 非空时会话只读（/effort 拒绝修改，持久化与环境覆盖均被锁定值压过）。
+    /// </summary>
+    public string? LockedEffortLevel { get; init; }
+
+    /// <summary>
     /// 当前激活的配置档案名 — 对应 settings.json 中 profiles 字典的键
     /// </summary>
     public string? CurrentProfile { get; init; }

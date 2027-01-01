@@ -61,6 +61,7 @@ public partial class ConfigLoader {
             _settingsMapper.SkipProviderValidation = SkipProviderValidation;
             var config = _settingsMapper.ToWorkflowConfig(settings);
             config = SandboxPolicyResolver.Apply(config, policySettings, flagSettings);
+            config = ManagedPolicyResolver.Apply(config, policySettings);
 
             // Step 4: 环境变量覆盖（Provider/Model/Endpoint 等，不含 API Key）
             config = await _settingsMapper.ApplyEnvOverridesAsync(config, settings).ConfigureAwait(false);

@@ -46,8 +46,5 @@ public sealed record PromptResource(
     string Content,
     IReadOnlyDictionary<string, string> Blocks,
     IReadOnlyList<PromptSlot> Slots,
-    int Priority,
-    string Source) {
-    /// <summary>片段未声明 <c>priority</c> 时的默认优先级。</summary>
-    public const int DefaultPriority = 50;
-}
+    PromptPriority Priority,
+    string Source);

@@ -99,8 +99,7 @@ public sealed partial class PromptResourceCatalog {
         var index = new Dictionary<PromptSlot, PromptResource[]>(buckets.Count);
         foreach (var pair in buckets) {
             index[pair.Key] = pair.Value
-                .OrderByDescending(r => r.Priority)
-                .ThenBy(r => r.Name, StringComparer.Ordinal)
+                .OrderByDescending(r => r.Priority)                .ThenBy(r => r.Name, StringComparer.Ordinal)
                 .ToArray();
         }
         return index.ToFrozenDictionary();

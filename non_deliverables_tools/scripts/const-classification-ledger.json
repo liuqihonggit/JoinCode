@@ -158,6 +158,18 @@
     "TCP/UDP 端口协议最小值（1，构造校验与 JSON 契约共用，非运行时可调项）"
    ]
   },
+  "modules/abstractions/abstractions_primitives_shared/values/PromptPriority.cs": {
+   "MaxValue": [
+    "int",
+    "internal",
+    "提示词片段优先级合法上界（1000，构造校验与 JSON 契约共用，非运行时可调项）"
+   ],
+   "MinValue": [
+    "int",
+    "internal",
+    "提示词片段优先级合法下界（0，构造校验与 JSON 契约共用，非运行时可调项）"
+   ]
+  },
   "modules/abstractions/abstractions_primitives_shared/values/Sha256Hex.cs": {
    "Length": [
     "int",

@@ -241,18 +241,23 @@ public static partial class PromptResourceLoader {
         return parsed;
     }
 
-    /// <summary>解析并校验 <c>priority</c>：仅 fragment 可声明，缺省用 <see cref="PromptResource.DefaultPriority"/>。</summary>
-    private static int ParsePriority(YamlMappingNode root, string source, PromptResourceKind kind) {
+    /// <summary>解析并校验 <c>priority</c>：仅 fragment 可声明，缺省用 <see cref="PromptPriority.Default"/>。</summary>
+    private static PromptPriority ParsePriority(YamlMappingNode root, string source, PromptResourceKind kind) {
         var declared = SimpleYaml.TryGetScalar(root, "priority");
         if (kind != PromptResourceKind.Fragment) {
             if (declared is not null) {
                 throw SimpleYaml.Fail(source, root,
                     $"kind '{kind.ToValue()}' 不得声明 'priority'（只有 fragment 参与槽位排序）");
             }
-            return PromptResource.DefaultPriority;
+            return PromptPriority.Default;
         }
 
-        return SimpleYaml.TryGetInt(root, "priority", source) ?? PromptResource.DefaultPriority;
+        var raw = SimpleYaml.TryGetInt(root, "priority", source) ?? PromptPriority.Default.Value;
+        if (!PromptPriority.TryParse(raw, out var priority)) {
+            throw SimpleYaml.Fail(source, root,
+                $"字段 'priority' 非法 {raw}：必须在 {PromptPriority.MinValue}-{PromptPriority.MaxValue} 之间");
+        }
+        return priority;
     }
 
     /// <summary>校验正文占位符必须全部在 <c>params</c> 中声明（fail-closed）。</summary>

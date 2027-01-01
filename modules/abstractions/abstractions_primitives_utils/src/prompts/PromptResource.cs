@@ -13,7 +13,7 @@ public enum PromptResourceKind {
     /// <summary>D-ToT 状态机节点使用的提示词（对应 <c>dtot/</c>）。</summary>
     [EnumValue("dtot")]
     DToT,
-    /// <summary>按槽位注入的提示词片段（对应 <c>fragments/</c>，ADR 0269）。</summary>
+    /// <summary>按槽位注入的提示词片段（对应 <c>fragments/</c>，ADR 0270）。</summary>
     [EnumValue("fragment")]
     Fragment,
 }

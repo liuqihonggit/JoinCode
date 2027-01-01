@@ -1,4 +1,4 @@
-# 0269. 提示词槽位与片段装配
+# 0270. 提示词槽位与片段装配
 
 > 根因：条件注入点的提示词此前散落在三处——独立 template（`long_task_pump`）、`continuation.yml` 的 block（`stagnation_alert`）、C# 硬编码字符串（循环警告、闸门文案）。同一句方法提示想在多个注入点复用，只能复制多份正文，改一处漏一处；新增注入点还要重新决定落在哪个载体。需要用「注入位置 = 槽位枚举」「提示词 = 声明所属槽的片段」把位置与正文解耦，按槽自动装配。
 > 触发条件：新增或修改事件型提示词注入点（长任务泵、Goal 停滞告警、循环干预、轮次闸门等）、新增提示词片段 yml、或消费 `PromptSlot` / `RenderSlot` / `GetSlotFragments` 时适用。常驻系统提示词段落（`sections/`、`sections.yaml`、`assembly_plans.yaml`）不走槽位，仍按 ADR 0257 装配。
@@ -19,7 +19,7 @@
 
 - 存放于 `resources/prompts/fragments/**/*.yml`，内嵌前缀 `JoinCode.Prompts.Fragments.`（扁平化文件名，全局唯一与现有提示词相同）。
 - 必填：`name`（=文件名）、`kind: fragment`、`version`、`slots`（非空、去重、每个值必须是已定义槽位）、`content`。
-- 可选：`priority`（整数，默认 50；数值大者先出现，同优先级按 name 序数升序）、`params`、`category`、`description`。
+- 可选：`priority`（`PromptPriority`，0–1000，默认 50；数值大者先出现，同优先级按 name 序数升序）、`params`、`category`、`description`。
 - `blocks` 不参与槽位装配（片段只渲染 `content`）；非 fragment 资源声明 `slots` 或 `priority` 一律加载期报错，防止挂错位置。
 
 ### D3 装配语义

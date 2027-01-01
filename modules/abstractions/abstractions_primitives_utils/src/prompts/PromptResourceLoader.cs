@@ -28,7 +28,7 @@ public static partial class PromptResourceLoader {
     /// <summary>D-ToT 类内嵌资源前缀。</summary>
     public const string DToTResourcePrefix = "JoinCode.Prompts.DTot.";
 
-    /// <summary>槽位片段类内嵌资源前缀（ADR 0269）。</summary>
+    /// <summary>槽位片段类内嵌资源前缀（ADR 0270）。</summary>
     public const string FragmentResourcePrefix = "JoinCode.Prompts.Fragments.";
 
     private const string Extension = ".yml";

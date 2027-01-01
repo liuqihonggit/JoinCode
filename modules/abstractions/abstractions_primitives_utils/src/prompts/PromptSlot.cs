@@ -1,7 +1,7 @@
 namespace JoinCode.Abstractions.Utils;
 
 /// <summary>
-/// 提示词槽位（ADR 0269）— 事件型注入点的稳定位置标识。
+/// 提示词槽位（ADR 0270）— 事件型注入点的稳定位置标识。
 /// <para>提示词片段 yml 在 <c>slots:</c> 中声明自己归属的槽，运行时由
 /// <see cref="PromptResourceCatalog.RenderSlot"/> 按槽自动装配；
 /// 消费点只认枚举，不认片段名、不拼文案。</para>

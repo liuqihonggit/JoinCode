@@ -77,7 +77,7 @@ internal static class PromptPrintCommand {
         return 0;
     }
 
-    /// <summary>打印槽位片段清单与自动装配结果 —— 验证「哪个槽位会收到哪些片段」的当场入口（ADR 0269）。</summary>
+    /// <summary>打印槽位片段清单与自动装配结果 —— 验证「哪个槽位会收到哪些片段」的当场入口（ADR 0270）。</summary>
     private static int PrintSlot(string rawSlot, string[] args) {
         var slot = PromptSlotExtensions.FromValue(rawSlot);
         if (slot is null) {

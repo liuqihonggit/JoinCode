@@ -1,6 +1,6 @@
 namespace Core.Tests.Prompts;
 
-/// <summary>提示词槽位与片段装配（ADR 0269）— 加载期校验、排序、参数隔离与真实槽位共享片段。</summary>
+/// <summary>提示词槽位与片段装配（ADR 0270）— 加载期校验、排序、参数隔离与真实槽位共享片段。</summary>
 public sealed class PromptSlotAssemblyTests {
     private static PromptResourceCatalog LoadOnly(params (string Name, string Yaml)[] resources) {
         var sources = resources

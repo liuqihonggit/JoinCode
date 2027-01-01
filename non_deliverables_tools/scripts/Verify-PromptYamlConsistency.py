@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """提示词 yml 一致性门禁（DSG055）。
 
-ADR 0269：yml 是提示词的唯一来源（[PromptTemplate] 元数据与生成注册表已移除），因此本门禁只校验 yml 自身：
+ADR 0270：yml 是提示词的唯一来源（[PromptTemplate] 元数据与生成注册表已移除），因此本门禁只校验 yml 自身：
 
   1. schema：name / kind / version 必填，kind ∈ template|section|dtot|fragment
   2. 文件名必须等于 name（内嵌资源按文件名扁平化，二者不一致会导致覆盖失效）
   3. 正文占位符 {{x}} 必须在 params 中声明
   4. 正文为空时必须提供 blocks（压缩器等按块组装）
   5. 名称全局唯一（内嵌后同名文件会互相覆盖）
-  6. 槽位（ADR 0269）：fragment 必填非空 slots 且值必须在 PromptSlot.cs 的 [EnumValue] 中、不得重复、content 必填；
+  6. 槽位（ADR 0270）：fragment 必填非空 slots 且值必须在 PromptSlot.cs 的 [EnumValue] 中、不得重复、content 必填；
      非 fragment 不得声明 slots / priority；priority 若声明必须是整数
 
 用法：

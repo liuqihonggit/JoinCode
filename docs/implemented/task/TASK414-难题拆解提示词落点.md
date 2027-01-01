@@ -1,4 +1,4 @@
-# TASK412 — 难题拆解提示词落点
+# TASK414 — 难题拆解提示词落点
 
 - 状态：已完成
 - 日期：2027-01-02
@@ -22,7 +22,7 @@
 resources/prompts/sections/workflow/coding_philosophy.yml
 modules/cognition/brain_prompts_tests/snapshots/system_prompt_sections.txt
 docs/README.md
-docs/implemented/task/TASK412-难题拆解提示词落点.md
+docs/implemented/task/TASK414-难题拆解提示词落点.md
 ```
 
 ## 3. 四列验收表

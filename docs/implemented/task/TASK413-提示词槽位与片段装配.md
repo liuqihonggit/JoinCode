@@ -9,7 +9,7 @@
 | 内容 | 落点 |
 |---|---|
 | 槽位枚举（唯一位置标识） | `PromptSlot`（`long_task_pump` / `goal_stagnation_alert`） |
-| 片段资源 | `resources/prompts/fragments/**/*.yml`，`kind: fragment` + `slots:` + 可选 `priority:`（默认 50，大者先，同优先级按 name 序数） |
+| 片段资源 | `resources/prompts/fragments/**/*.yml`，`kind: fragment` + `slots:` + 可选 `priority:`（`PromptPriority` 0–1000，默认 50，大者先，同优先级按 name 序数） |
 | 装配 API | `PromptResourceCatalog.RenderSlot(slot, args)`：按槽取片段 → 每片段只取自己声明的参数 → 空行连接；空槽/未知参数/缺参 fail-closed |
 | 长任务泵 | `LongTaskPumpSource` 改调 `RenderSlot(PromptSlot.LongTaskPump, {elapsed})`；片段 `long_task_pump_reanchor`(100) / `problem_bisection`(70) / `long_task_pump_stop_gate`(50) / `long_task_pump_progress`(30) |
 | Goal 停滞告警 | `ContinuationPromptBuilder.BuildStagnationAlertPrompt` 改调 `RenderSlot(PromptSlot.GoalStagnationAlert, …)`；片段 `goal_stagnation_alert`(100) / `goal_stagnation_action`(80) / `problem_bisection`(70) |
@@ -17,7 +17,7 @@
 | 下线旧载体 | `templates/perception/long_task_pump.yml` 归档到 `.xxx/long_task_pump.yml.20270102.del`；`continuation.yml` 删除 `stagnation_alert` block |
 | 门禁与自省 | `Verify-PromptYamlConsistency.py` 支持 `kind: fragment` 并从 `PromptSlot.cs` 解析合法槽位；`Sync-CatalogDocs.py` 的 prompts README 增加 `slots` 列；`jcc prompt --slot <槽位> [--<参数> <值>]` 打印装配顺序与渲染结果 |
 
-规范见 [ADR 0269](../adr/context_prompt/0269-prompt-slot-fragment-assembly.md)。
+规范见 [ADR 0270](../adr/context_prompt/0270-prompt-slot-fragment-assembly.md)。
 
 ## 2. 改动文件
 
@@ -45,7 +45,7 @@ non_deliverables_tools/scripts/Verify-PromptYamlConsistency.py
 non_deliverables_tools/scripts/Sync-CatalogDocs.py
 resources/prompts/README.md（重生成，新增 slots 列）
 resources/jcca/doc_metadata.yaml
-docs/implemented/adr/context_prompt/0269-prompt-slot-fragment-assembly.md
+docs/implemented/adr/context_prompt/0270-prompt-slot-fragment-assembly.md
 docs/implemented/adr/architecture/0223-long-task-hourly-self-check-pump.md（路径同步）
 docs/README.md
 docs/implemented/task/TASK413-提示词槽位与片段装配.md
@@ -176,6 +176,6 @@ req#2 msg#4 role=user len=2301，含 long-task-pump 槽位完整装配（原样�
 ## 5. 未验证路径及原因
 
 - 真实 LLM 回合中「每隔 1 小时长任务泵」与「Goal 停滞 60s 告警」的端到端行为：需要真实供应商凭据与小时级等待。已用 mock LLM 端点 + 缩短长任务泵间隔跑真机 `jcc.exe -p`，在发往模型的请求体中抓到了 long_task_pump 槽位全文（见 §4），覆盖「感知源 → 槽位装配 → ChatHistory → 请求体」全链路（模型回复本身为 mock）。Goal 槽位由 `ContinuationPromptBuilder` 22 项测试与 `jcc prompt --slot goal_stagnation_alert` 真机自省覆盖装配文本；验收中发现的 Goal 心跳活动上报缺失已由 [FIX026](../fix/FIX026-Goal心跳活动上报缺失导致停滞告警不触发.md) 修复，并用 mock LLM + 真机 TUI `/goal` 验证了停滞告警全文进入第 2 轮请求体（`STAGNATION ALERT` +「二分」，`stagnationAlertedAt` 已落盘）。
-- C# 硬编码提示词（`LoopInterventionOptions.SoftIntervenePrompt`、`QueryEngine.BuildLoopWarning/BuildRepeatedToolWarning`、`RoundGatePrompts`）迁槽：按 ADR 0269 D6 留给后续批，本轮未动。
+- C# 硬编码提示词（`LoopInterventionOptions.SoftIntervenePrompt`、`QueryEngine.BuildLoopWarning/BuildRepeatedToolWarning`、`RoundGatePrompts`）迁槽：按 ADR 0270 D6 留给后续批，本轮未动。
 
 <!-- 🤖 Auto Decision: 槽位机制落在 abstractions utils 的 PromptSlot 枚举 + kind: fragment（slots/priority），装配用 PromptResourceCatalog.RenderSlot；本批只迁移已有独立载体的 long_task_pump 与 goal_stagnation_alert 两个注入点并共享 problem_bisection 片段；替代方案为复用 templates blocks 或每注入点独立 yml（前者位置仍耦合、后者无法共享）；验证：PromptSlotAssemblyTests 9 项 + 消费链测试 6/22 项 + jcc 构建 + prompt --slot 真机输出 + 提示词/目录/文书门禁。 -->

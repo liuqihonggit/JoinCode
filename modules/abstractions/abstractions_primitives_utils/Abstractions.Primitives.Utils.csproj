@@ -26,7 +26,7 @@
     <EmbeddedResource Include="$(RepoRoot)resources/prompts/templates/**/*.yml" LogicalName="JoinCode.Prompts.Templates.%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(RepoRoot)resources/prompts/sections/**/*.yml" LogicalName="JoinCode.Prompts.Sections.%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(RepoRoot)resources/prompts/dtot/**/*.yml" LogicalName="JoinCode.Prompts.DTot.%(Filename)%(Extension)" />
-    <!-- 槽位提示词片段（ADR 0269）— 按 slots 声明自动装配到事件型注入点 -->
+    <!-- 槽位提示词片段（ADR 0270）— 按 slots 声明自动装配到事件型注入点 -->
     <EmbeddedResource Include="$(RepoRoot)resources/prompts/fragments/**/*.yml" LogicalName="JoinCode.Prompts.Fragments.%(Filename)%(Extension)" />
     <!-- Bot×Model 首次提示词（DSG069）— 一 bot 一文件，文件名=bot key，全局兜底 _default.yml -->
     <EmbeddedResource Include="$(RepoRoot)resources/prompts/bots/**/*.yml" LogicalName="JoinCode.Prompts.Bots.%(Filename)%(Extension)" />

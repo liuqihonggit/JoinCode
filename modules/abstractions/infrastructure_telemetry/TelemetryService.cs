@@ -10,6 +10,7 @@ public sealed partial class TelemetryService : ITelemetryService {
     private readonly Meter _meter;
     private readonly ActivityListener _listener;
     private ConsoleTelemetryExporter? _consoleExporter;
+    private OtlpTelemetryExporter? _otlpExporter;
     private readonly IAnalyticsFileSink? _analyticsSink;
     private ImmutableHamT<string, ITelemetryMetric> _metrics = ImmutableHamT<string, ITelemetryMetric>.Empty;
     private ImmutableHamT<SpanId, TelemetrySpan> _activeSpans = ImmutableHamT<SpanId, TelemetrySpan>.Empty;
@@ -58,6 +59,23 @@ public sealed partial class TelemetryService : ITelemetryService {
     public void DisableConsoleExporter() {
         _consoleExporter?.Dispose();
         _consoleExporter = null;
+    }
+
+    /// <summary>
+    /// 启用 OTLP 导出器 — 插件加载时调用(ADR 0098 万物皆插件)，将 Span/指标经 OTLP 导出到用户自定义遥测服务器
+    /// </summary>
+    /// <exception cref="InvalidOperationException">未配置 OtlpEndpoint 时抛出（插件层应先判定并告警）</exception>
+    public void EnableOtlpExporter() {
+        _otlpExporter?.Dispose();
+        _otlpExporter = new OtlpTelemetryExporter(_config);
+    }
+
+    /// <summary>
+    /// 禁用 OTLP 导出器 — 插件卸载时调用
+    /// </summary>
+    public void DisableOtlpExporter() {
+        _otlpExporter?.Dispose();
+        _otlpExporter = null;
     }
 
     /// <inheritdoc/>
@@ -177,6 +195,8 @@ public sealed partial class TelemetryService : ITelemetryService {
 
         _consoleExporter?.Dispose();
         _consoleExporter = null;
+        _otlpExporter?.Dispose();
+        _otlpExporter = null;
         _listener.Dispose();
         _activitySource.Dispose();
         _meter.Dispose();

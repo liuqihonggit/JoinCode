@@ -21,3 +21,9 @@ public enum TelemetryExportFormat {
     [EnumValue("prometheus")] Prometheus,
     [EnumValue("console")] Console
 }
+
+/// <summary>OTLP 传输协议 — grpc（默认，4317 端口）或 http（OTLP/HTTP-protobuf，4318 端口）</summary>
+public enum TelemetryOtlpTransport {
+    [EnumValue("grpc")] Grpc,
+    [EnumValue("http")] HttpProtobuf
+}

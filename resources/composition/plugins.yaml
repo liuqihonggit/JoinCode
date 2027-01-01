@@ -12,6 +12,11 @@ plugins:
     type: Core.Telemetry.TelemetryPlugin
     required: true
     load: background
+  - id: telemetry-otlp
+    name: Telemetry.Otlp
+    type: Core.Telemetry.OtlpTelemetryPlugin
+    required: false
+    load: background
   - id: agent-roles
     name: AgentRoles
     type: Core.Agents.AgentRolesPlugin

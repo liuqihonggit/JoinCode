@@ -23,6 +23,8 @@ parts:
   - id: service/IWorkflowPlugin
     type: Core.Telemetry.TelemetryPlugin
   - id: service/IWorkflowPlugin
+    type: Core.Telemetry.OtlpTelemetryPlugin
+  - id: service/IWorkflowPlugin
     type: JoinCode.CodeIndex.CSharpLanguagePlugin
   - id: service/IWorkflowPlugin
     type: JoinCode.Llm.Plugins.LlmProvidersPlugin

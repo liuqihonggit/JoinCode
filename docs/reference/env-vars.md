@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **267** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **269** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -233,6 +233,8 @@
 | `JCC_TELEMETRY_ENABLED` | 遥测与诊断 | 用户 | 启用遥测采集。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
 | `JCC_TELEMETRY_EXPORT` | 遥测与诊断 | 用户 | 遥测导出目标/开关。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
 | `JCC_TELEMETRY_METRICS` | 遥测与诊断 | 用户 | 启用指标（metrics）遥测。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
+| `JCC_TELEMETRY_OTLP_ENDPOINT` | 遥测与诊断 | 用户 | OTLP 遥测端点（如 http://localhost:4317，JCC_TELEMETRY_EXPORT=Otlp 时生效）。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
+| `JCC_TELEMETRY_OTLP_PROTOCOL` | 遥测与诊断 | 用户 | OTLP 传输协议（grpc/http，默认 grpc）。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
 | `JCC_TELEMETRY_TRACING` | 遥测与诊断 | 用户 | 启用链路追踪（tracing）。 | `modules/abstractions/abstractions_models/models/models_telemetry/telemetry/TelemetryConfig.cs` |
 | `JCC_TOOL_CATALOG_SUGGESTIONS` | 工具与外围 | 用户 | 工具目录相近名建议子开关（默认启用；挂在 JCC_TOOL_CATALOG_UNIFIED 下，开启后未知工具/错分组给出「你是不是想用」相近建议，关闭只报错不给建议，ADR 0265）。 | `modules/abstractions/abstractions_primitives_tools_tests/ToolCatalogFeatureFlagTests.cs` |
 | `JCC_TOOL_CATALOG_UNIFIED` | 工具与外围 | 用户 | 工具目录统一入口总开关（默认启用；开启后基础工具 read/write/edit/bash 与 CLI 节点共用 jcc tool call/find/help，未知工具/错分组报错首行错误后给相近建议与正确写法；关闭回退旧行为，ADR 0265）。 | `modules/abstractions/abstractions_primitives_tools_tests/ToolCatalogFeatureFlagTests.cs` |

@@ -11,7 +11,12 @@ internal sealed class LifecycleController(ReplShell host) {
         bool vimMode = false)
     {
         if (commandUsage is not null) host._collab.CommandUsage = commandUsage;
-        if (commands is { Count: > 0 }) host._inputState.Suggester = new SlashSuggester(commands, new CommandGrouping(host._collab.CommandUsage));
+        if (commands is { Count: > 0 })
+            host._inputState.Suggester = new SlashSuggester(
+                commands,
+                new CommandGrouping(host._collab.CommandUsage),
+                host._hostState.SlashArgumentCompletion,
+                host._hostState.SlashArgumentEnterTyped);
         if (themeName is not null) host._collab.Theme = ThemeSelection.Resolve(themeName);
         if (statusLineTemplate is not null) host._hostState.StatusLineTemplate = statusLineTemplate;
         // TASK078 — defaultShell 后注入（首帧用平台默认，引擎就绪后切换用户配置）

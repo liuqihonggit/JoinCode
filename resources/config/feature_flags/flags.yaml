@@ -1,6 +1,6 @@
 # 开关/阈值/参数目录分域 — ADR 0213（由 resources/config/feature_flags.yaml 拆分）
 # 唯一来源仍是本目录：FeatureFlagCatalog 合并读取所有 *.yaml，key/env 全目录唯一由门禁校验。
-# flags：布尔安全开关（165 项）
+# flags：布尔安全开关（167 项）
 schema_version: 1
 
 flags:
@@ -1253,3 +1253,18 @@ flags:
     group: behavior
     parent: MonthlySpend
     description: "月度花费警告子开关（默认启用；挂在 MonthlySpend 下，开启时当月花费达到月限额 70% / 85% 时在 /status 输出告警行）"
+  - key: SlashArgCompletion
+    env: JCC_SLASH_ARG_COMPLETION
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "斜杠命令参数补全总开关（默认关闭；开启后 TUI 斜杠命令支持别名解析、二级/多 token 参数与动态值域补全 — /color /model /mcp /plugin /config /advisor，对齐 Claude Code 2.1.335 / Codex 0.172）"
+  - key: SlashArgEnterTyped
+    env: JCC_SLASH_ARG_ENTER_TYPED
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: SlashArgCompletion
+    description: "斜杠命令参数补全-回车按原文执行子开关（默认启用；挂在 SlashArgCompletion 下，开启时参数建议激活下 Enter 提交输入原文，仅方向键选中某行后 Enter 才接受该行；关闭时恢复 Enter 接受选中建议并执行）"

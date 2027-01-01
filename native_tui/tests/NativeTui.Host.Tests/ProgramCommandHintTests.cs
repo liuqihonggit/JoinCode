@@ -56,4 +56,42 @@ public sealed class ProgramCommandHintTests
         Assert.Equal(["default", "info", "gpt-4o", "claude-sonnet-4"], result.Single(c => c.Name == "model").ArgumentValues);
         Assert.Equal(["dark", "light", "auto"], result.Single(c => c.Name == "theme").ArgumentValues);
     }
+
+    /// <summary>TASK407 — 动态/二级参数值域注入：/model 动词与 set 后模型名、/advisor 模型名、
+    /// /mcp 服务器与 events 子动作、/plugin 插件名、/config 配置键、/effort xhigh 别名。</summary>
+    [Fact]
+    public void ApplyPickerHints_WithCompletion_InjectsNestedAndDynamicArguments()
+    {
+        List<CommandSuggestion> source =
+        [
+            .. Catalog(),
+            new("advisor", "配置顾问模型", [], IsHidden: false, Arguments: ["off"]),
+            new("mcp", "管理 MCP 服务器", [], IsHidden: false, Arguments: ["list", "remove", "events"]),
+            new("plugin", "管理插件", [], IsHidden: false, Arguments: ["list", "enable"]),
+            new("config", "管理配置设置", [], IsHidden: false, Arguments: ["get", "set"]),
+            new("effort", "调整推理力度", [], IsHidden: false, Arguments: ["low", "medium", "high", "max", "auto", "unset"]),
+        ];
+        var completion = new ArgumentCompletionValues(
+            AdvisorArguments: ["off", "gpt-4o"],
+            McpServers: ["srv-a", "srv-b"],
+            PluginNames: ["plug-a"],
+            ConfigKeys: ["theme", "model"]);
+
+        var result = Program.ApplyPickerHints(source, ["default", "info", "gpt-4o"], completion);
+
+        var model = result.Single(c => c.Name == "model");
+        Assert.Equal(["default", "info", "list", "set", "gpt-4o"], model.ArgumentValues);
+        Assert.Equal(["gpt-4o"], Nested(model, "set"));
+        Assert.Equal(["off", "gpt-4o"], result.Single(c => c.Name == "advisor").ArgumentValues);
+        var mcp = result.Single(c => c.Name == "mcp");
+        Assert.Equal(["srv-a", "srv-b"], Nested(mcp, "remove"));
+        Assert.Equal(["list", "subscribe"], Nested(mcp, "events"));
+        Assert.Equal(["srv-a", "srv-b"], Nested(mcp, "events subscribe"));
+        Assert.Equal(["plug-a"], Nested(result.Single(c => c.Name == "plugin"), "enable"));
+        Assert.Equal(["theme", "model"], Nested(result.Single(c => c.Name == "config"), "get"));
+        Assert.Equal(["low", "medium", "high", "max", "xhigh", "auto", "unset"], result.Single(c => c.Name == "effort").ArgumentValues);
+    }
+
+    private static string[] Nested(CommandSuggestion command, string key) =>
+        command.NestedArgumentsFor(key) ?? [];
 }

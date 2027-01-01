@@ -121,4 +121,10 @@ public sealed record ReplShellOptions {
 
     /// <summary>kitty 键盘协议。</summary>
     public bool KittyKeyboard { get; init; }
+
+    /// <summary>斜杠命令参数补全总开关（TASK407 — 别名解析 + 多 token 二级/动态值域；false = 旧行为）。</summary>
+    public bool SlashArgumentCompletion { get; init; }
+
+    /// <summary>斜杠命令参数补全-回车按原文执行子开关（TASK407 — 仅方向键选中行后 Enter 接受选中行；需总开关开启）。</summary>
+    public bool SlashArgumentEnterTyped { get; init; }
 }

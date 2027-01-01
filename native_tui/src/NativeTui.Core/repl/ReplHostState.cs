@@ -28,4 +28,8 @@ internal sealed class ReplHostState {
     public TerminalStatusCoordinator? TerminalStatus { get; set; }
     /// <summary>备用屏控制器。</summary>
     public AlternateScreenController? AlternateScreen { get; set; }
+    /// <summary>斜杠命令参数补全总开关（TASK407）。</summary>
+    public bool SlashArgumentCompletion { get; set; }
+    /// <summary>斜杠命令参数补全-回车按原文执行子开关（TASK407）。</summary>
+    public bool SlashArgumentEnterTyped { get; set; }
 }

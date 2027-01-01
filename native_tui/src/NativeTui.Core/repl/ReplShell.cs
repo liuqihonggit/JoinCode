@@ -569,7 +569,11 @@ public sealed partial class ReplShell
         _renderState.Inline = options.Inline;
         _seedMessages = options.SeedMessages ?? [];
         _collab.CommandUsage = options.CommandUsage ?? new CommandUsageMemory();
-        _inputState.Suggester = options.Commands is { Count: > 0 } ? new SlashSuggester(options.Commands, new CommandGrouping(_collab.CommandUsage)) : null;
+        _hostState.SlashArgumentCompletion = options.SlashArgumentCompletion;
+        _hostState.SlashArgumentEnterTyped = options.SlashArgumentEnterTyped;
+        _inputState.Suggester = options.Commands is { Count: > 0 }
+            ? new SlashSuggester(options.Commands, new CommandGrouping(_collab.CommandUsage), options.SlashArgumentCompletion, options.SlashArgumentEnterTyped)
+            : null;
         _sizeSource = options.SizeSource ?? new ConsoleTerminalSizeSource();
         _hostState.TerminalStatus = options.TerminalStatus;
         _renderState.KittyKeyboard = options.KittyKeyboard;

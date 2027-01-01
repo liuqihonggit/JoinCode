@@ -13,8 +13,11 @@ public sealed class SlashSuggester
 {
     private readonly IReadOnlyList<CommandSuggestion> _commands;
     private readonly CommandGrouping? _grouping;
+    private readonly bool _argumentCompletion;
+    private readonly bool _argumentEnterTyped;
     private string _currentInput = string.Empty;
     private string _suppressedInput = string.Empty;
+    private bool _hasRealArgumentValues;
 
     /// <summary>当前建议列表（已过滤排序）。</summary>
     public IReadOnlyList<CommandSuggestion> Items { get; private set; } = [];
@@ -33,20 +36,13 @@ public sealed class SlashSuggester
 
     /// <summary>参数模式建议是真实值清单（可 Tab 补全/Enter 填入）— false 表示仅 ArgumentHint 占位提示
     ///（如 "&lt;question&gt;" — Tab/Enter 不得当参数值填入，修复：占位符被补全提交致 `/btw &lt;question&gt;` 字面量发给 AI）。</summary>
-    public bool HasRealArgumentValues
-    {
-        get
-        {
-            if (!IsArgumentMode || Items.Count == 0)
-            {
-                return false;
-            }
+    public bool HasRealArgumentValues => _hasRealArgumentValues;
 
-            var commandName = CurrentArgumentCommandName();
-            return commandName is not null
-                && _commands.FirstOrDefault(c => c.Name.Equals(commandName, StringComparison.OrdinalIgnoreCase)) is { ArgumentValues.Length: > 0 };
-        }
-    }
+    /// <summary>本次输入期间用户是否用方向键移动过选中行（TASK407 — 未移动时 Enter 按输入原文执行，移动后才接受选中行）。</summary>
+    public bool SelectionMoved { get; private set; }
+
+    /// <summary>参数模式 Enter 是否提交输入原文（TASK407 子开关 — 仅方向键选中行后 Enter 接受该行）。</summary>
+    public bool ArgumentEnterTypedEnabled => _argumentEnterTyped;
 
     /// <summary>幽灵文本后缀（基准 ghost text — 输入中途 " /前缀" token 的命令补全剩余部分，如 "act"；
     /// 激活时下拉互斥为空；空串 = 未激活）。</summary>
@@ -56,11 +52,19 @@ public sealed class SlashSuggester
     public int NameColumnWidth { get; }
 
     /// <summary>创建补全状态机 — commands 为宿主注入的全量命令清单；grouping 为空查询分组投影
-    ///（可选注入 — null 维持既有字母序零破坏；注入后 "/" 空查询走分组视图，有查询仍走匹配排序）。</summary>
-    public SlashSuggester(IReadOnlyList<CommandSuggestion> commands, CommandGrouping? grouping = null)
+    ///（可选注入 — null 维持既有字母序零破坏；注入后 "/" 空查询走分组视图，有查询仍走匹配排序）。
+    /// argumentCompletion = TASK407 斜杠参数补全总开关（别名解析 + 多 token/二级参数值域）；
+    /// argumentEnterTyped = 参数模式 Enter 按输入原文执行子开关（仅方向键选中行后接受选中行）。</summary>
+    public SlashSuggester(
+        IReadOnlyList<CommandSuggestion> commands,
+        CommandGrouping? grouping = null,
+        bool argumentCompletion = false,
+        bool argumentEnterTyped = false)
     {
         _commands = commands;
         _grouping = grouping;
+        _argumentCompletion = argumentCompletion;
+        _argumentEnterTyped = argumentCompletion && argumentEnterTyped;
         NameColumnWidth = commands.Count > 0 ? commands.Max(c => c.Name.Length) + 6 : 0;
     }
 
@@ -80,26 +84,15 @@ public sealed class SlashSuggester
         && (command.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
             || command.Aliases.Any(alias => alias.Equals(name, StringComparison.OrdinalIgnoreCase))));
 
-    /// <summary>当前参数模式命令名（非参数模式或无空格时 null）。</summary>
-    private string? CurrentArgumentCommandName()
-    {
-        var input = _currentInput;
-        if (input.Length == 0 || input[0] != '/')
-        {
-            return null;
-        }
-
-        var spaceIndex = input.IndexOf(' ');
-        return spaceIndex > 1 ? input[1..spaceIndex] : null;
-    }
-
     /// <summary>输入变化时刷新建议（用户按键编辑路径调用；程序化填充如历史导航不调用）。</summary>
     public void Update(string input)
     {
         _currentInput = input;
+        SelectionMoved = false;
         if (input == _suppressedInput)
         {
             (Items, SelectedIndex, IsArgumentMode, GhostSuffix) = ([], 0, false, string.Empty);
+            _hasRealArgumentValues = false;
             return;
         }
 
@@ -107,12 +100,15 @@ public sealed class SlashSuggester
         var items = Match(input);
         GhostSuffix = items.Count == 0 && input.Length > 0 && input[0] != '/' ? MatchGhostSuffix(input) : string.Empty;
         (Items, SelectedIndex, IsArgumentMode) = (items, 0, IsArgumentInput(input));
+        _hasRealArgumentValues = IsArgumentMode && HasRealArgumentValueInput(input);
     }
 
     /// <summary>Esc 关闭建议并抑制同一输入（基准 autocomplete:dismiss — dismissedForInputRef，ghost 与下拉共用抑制）。</summary>
     public void Dismiss()
     {
         _suppressedInput = _currentInput;
+        SelectionMoved = false;
+        _hasRealArgumentValues = false;
         (Items, SelectedIndex, IsArgumentMode, GhostSuffix) = ([], 0, false, string.Empty);
     }
 
@@ -125,6 +121,7 @@ public sealed class SlashSuggester
         }
 
         SelectedIndex = ((SelectedIndex + delta) % Items.Count + Items.Count) % Items.Count;
+        SelectionMoved = true;
     }
 
     /// <summary>幽灵后缀计算（基准 getBestCommandMatch）— 取最后一个空白后 "/" 起始的尾部 token 查询，
@@ -207,36 +204,103 @@ public sealed class SlashSuggester
         return ranked;
     }
 
-    /// <summary>参数模式匹配 — "/cmd 参数前缀"（恰好一个空格；第二空格不触发）：
-    /// 有静态参数清单 → 前缀过滤参数值项；仅 ArgumentHint → 单条提示项；均无 → 不触发。</summary>
+    /// <summary>参数模式匹配 — "/cmd 参数前缀"：旧路径仅单 token（第二空格不触发）；
+    /// TASK407 总开关开启后支持别名解析与多 token 二级值域（NestedArguments 按前置 token 序列取候选）。</summary>
     private List<CommandSuggestion> MatchArgument(string input, int firstSpace)
     {
         var commandName = input[1..firstSpace];
         var argumentPrefix = input[(firstSpace + 1)..];
-        if (argumentPrefix.Contains(' '))
-        {
-            return [];
-        }
-
-        var command = _commands.FirstOrDefault(c => c.Name.Equals(commandName, StringComparison.OrdinalIgnoreCase));
+        var command = FindArgumentCommand(commandName);
         if (command is null)
         {
             return [];
         }
 
+        if (!_argumentCompletion)
+        {
+            return argumentPrefix.Contains(' ')
+                ? []
+                : MatchSingleArgument(command, argumentPrefix);
+        }
+
+        return MatchContextualArgument(command, argumentPrefix);
+    }
+
+    /// <summary>查找参数模式命令（名称或别名，大小写不敏感 — 总开关关闭时仅名称，保持旧行为）。</summary>
+    private CommandSuggestion? FindArgumentCommand(string commandName) =>
+        _commands.FirstOrDefault(c => c.Name.Equals(commandName, StringComparison.OrdinalIgnoreCase)
+            || (_argumentCompletion && c.Aliases.Any(a => a.Equals(commandName, StringComparison.OrdinalIgnoreCase))));
+
+    /// <summary>单 token 参数匹配（静态值域前缀过滤；无值域但有 ArgumentHint 时单条占位提示）。</summary>
+    private static List<CommandSuggestion> MatchSingleArgument(CommandSuggestion command, string prefix)
+    {
         if (command.ArgumentValues.Length > 0)
         {
-            // 参数值项不带描述 — 6 行都重复同一句命令描述（真机 /mcp → list/status/add/remove 全部写
-            // 「管理 MCP 服务器」）既是噪声又占掉整行；参数名的语义由值本身表达
-            return command.ArgumentValues
-                .Where(a => a.StartsWith(argumentPrefix, StringComparison.OrdinalIgnoreCase))
-                .Select(a => new CommandSuggestion(a, string.Empty, [], IsHidden: false))
-                .ToList();
+            return FilterArgumentValues(command.ArgumentValues, prefix);
         }
 
         return command.ArgumentHint.Length > 0
             ? [new CommandSuggestion(command.ArgumentHint, command.Description, [], IsHidden: false)]
             : [];
+    }
+
+    /// <summary>TASK407 多 token 参数匹配 — 当前 token 为第一个时走静态值域/占位提示；
+    /// 已有前置 token 时按规范化后的前置序列查 NestedArguments 值域（如 /mcp remove → 服务器名）。</summary>
+    private static List<CommandSuggestion> MatchContextualArgument(CommandSuggestion command, string argumentPrefix)
+    {
+        var lastSpace = argumentPrefix.LastIndexOf(' ');
+        if (lastSpace < 0)
+        {
+            return MatchSingleArgument(command, argumentPrefix);
+        }
+
+        var preceding = NormalizeTokens(argumentPrefix[..lastSpace]);
+        var nested = preceding.Length > 0 ? command.NestedArgumentsFor(preceding) : null;
+        return nested is { Length: > 0 }
+            ? FilterArgumentValues(nested, argumentPrefix[(lastSpace + 1)..])
+            : [];
+    }
+
+    /// <summary>参数值项前缀过滤（大小写不敏感；参数值项不带描述，避免重复命令描述噪声）。</summary>
+    private static List<CommandSuggestion> FilterArgumentValues(string[] values, string prefix) =>
+        values
+            .Where(a => a.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            .Select(a => new CommandSuggestion(a, string.Empty, [], IsHidden: false))
+            .ToList();
+
+    /// <summary>前置 token 规范化（压缩空白 — 连续空格不破坏 NestedArguments 键匹配）。</summary>
+    private static string NormalizeTokens(string tokens) =>
+        string.Join(' ', tokens.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>当前参数建议是否来自真实值域（静态值域或多 token 嵌套值域；占位提示为 false）。</summary>
+    private bool HasRealArgumentValueInput(string input)
+    {
+        var firstSpace = input.IndexOf(' ');
+        if (firstSpace < 0)
+        {
+            return false;
+        }
+
+        var command = FindArgumentCommand(input[1..firstSpace]);
+        if (command is null)
+        {
+            return false;
+        }
+
+        var argumentPrefix = input[(firstSpace + 1)..];
+        if (!_argumentCompletion)
+        {
+            return command.ArgumentValues.Length > 0;
+        }
+
+        var lastSpace = argumentPrefix.LastIndexOf(' ');
+        if (lastSpace < 0)
+        {
+            return command.ArgumentValues.Length > 0;
+        }
+
+        var preceding = NormalizeTokens(argumentPrefix[..lastSpace]);
+        return preceding.Length > 0 && command.NestedArgumentsFor(preceding) is { Length: > 0 };
     }
 
     /// <summary>精确匹配（名或切名等于查询 — 名/别名统一 OrdinalIgnoreCase，F8 大小写不敏感对齐基准命令补全）。</summary>

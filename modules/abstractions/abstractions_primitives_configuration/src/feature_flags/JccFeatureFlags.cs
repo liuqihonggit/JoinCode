@@ -510,6 +510,12 @@ public static class JccFeatureFlags {
     /// <summary>月度花费警告子开关（挂在 MonthlySpend 下；开启时当月花费达到月限额 70% / 85% 输出告警）。</summary>
     public static bool MonthlySpendAlertsEnabled => IsEnabled(JccFeatureFlag.MonthlySpendAlerts);
 
+    /// <summary>斜杠命令参数补全总开关（默认关闭；开启后 TUI 斜杠命令支持别名解析、二级/多 token 参数与动态值域补全）。</summary>
+    public static bool SlashArgCompletionEnabled => IsEnabled(JccFeatureFlag.SlashArgCompletion);
+
+    /// <summary>斜杠命令参数补全-回车按原文执行子开关（挂在 SlashArgCompletion 下；开启时参数建议激活下 Enter 提交输入原文，仅方向键选中后 Enter 接受选中行）。</summary>
+    public static bool SlashArgEnterTypedEnabled => IsEnabled(JccFeatureFlag.SlashArgEnterTyped);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

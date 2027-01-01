@@ -6,7 +6,7 @@
 
 ## 1. 范围与来源
 
-用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 21 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断、/workflows 断点恢复 resume、/rewind 概括到此、/model 选择器搜索框、沙箱细粒度配置（filesystem.ask / network.allowLocalPorts / allowNewRepositories）、CLI 模型参数（--effort / --verbosity / --reasoning-summary）、/status 月度花费与 70% / 85% 告警）。
+用户要求：检索 Claude Code 与 Codex 的最新功能并列出清单，逐项核对 JoinCode（jcc）是否已具备，不具备的补齐。本任务完成检索、对照，并逐项补齐缺失能力（已落地 22 项：REVIEW.md 规则、/tasks 总览、MEMORY.md 告警、--stack/--comment、/eval-builder、/plugin install git 来源、plugin validate/optionalDependencies/pluginRedirects、mcp add --web、MCP 长时任务、MCP 服务器技能 server:skill、MCP 事件订阅与认证提示、Interrupt hook 事件、PreSkillShellCommand hook 事件、UserPromptSubmit 上下文（attachments + model/context_window）、钩子 onFailure: block 失败阻断、/workflows 断点恢复 resume、/rewind 概括到此、/model 选择器搜索框、沙箱细粒度配置（filesystem.ask / network.allowLocalPorts / allowNewRepositories）、CLI 模型参数（--effort / --verbosity / --reasoning-summary）、/status 月度花费与 70% / 85% 告警、斜杠命令参数补全（别名/二级/动态值域 + Enter 按原文执行））。
 
 一手来源（抓取于 2027-01-01）：
 
@@ -52,7 +52,7 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | 27 | 输出风格 | 推理摘要 Auto / Concise / Detailed / None（0.174） | OutputStyle concise / normal / verbose | 具备 |
 | 28 | 远程控制 | Codex `/rc`、`/remote`、`exec --remote`（0.171） | `/bridge`、`/peers`、`--pipe` | 具备 |
 | 29 | 语音 | Codex 实时语音（0.170 / DevDay） | `/voice` | 具备 |
-| 30 | 终端 | 斜杠命令参数 Tab 补全（CC 2.1.335 / Codex 0.172） | 未核对 | 未核对 |
+| 30 | 终端 | 斜杠命令参数 Tab 补全（CC 2.1.335 / Codex 0.172） | 已有第一级静态 enum 参数补全与 /model 动态模型 ID（TASK057-2 / TASK214）；缺别名 /color 解析、多 token 二级参数、/advisor /plugin /config 动态值域与「Enter 按输入原文执行」语义 | 部分 → **本次补齐**（总开关 `SlashArgCompletion` + 子开关 `SlashArgEnterTyped`：别名解析、多 token NestedArguments、动态值域注入、Enter 未方向键选中按原文提交） |
 | 31 | 终端 | Vim motions / 计数（Codex 0.177 / 0.179）、`Ctrl+X o`（0.179）、撤销重做（0.171）、TUI 工作区（0.171） | `/vim` 有；其余未核对 | 部分 / 未核对 |
 | 32 | 企业设置 | `customHeadersHelper` / `lockedEffortLevel` 等 managed settings（CC 2.1.341 / 340） | 无企业托管设置 | 缺失 → 未做 |
 | 33 | 帮助 | `/help` 搜索（CC 2.1.336） | `/help` 已含搜索关键词 | 具备 |
@@ -248,6 +248,14 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 - 阈值参数：`params-composition.yaml` 新增 `MonthlySpendAlerts.FirstMark`=70、`MonthlySpendAlerts.SecondMark`=85（int，fail_safe=true），代码经 `FeatureFlagCatalog.GetInt` 读取，不在 C# 硬编码阈值。
 - 落点：`MonthlySpendReport`（`modules/composition/slash/transport/MonthlySpendReport.cs`）+ `StatusCommand.AppendMonthlySpend`（`/status` 概览）；`CostTracker` 既有 `GetStatistics` / `GetBudgetStatus` 无需改动。
 
+### 3.22 斜杠命令参数 Tab 补全（CC 2.1.335 / Codex 0.172）
+
+- 现状与目标：既有补全（TASK057-2）仅第一参数静态 enum 且只按命令名匹配，/model 由宿主注入动态模型 ID（TASK214）；本次补齐对照中仍缺的维度：命令别名（/color）、多 token 二级值域、动态值域注入（/advisor 模型名、/mcp 服务器名与 events 子动作、/plugin 插件名、/config 配置键、/effort xhigh 别名、/model 的 list/set 与 set 后模型名）以及「Enter 按输入原文执行，除非方向键选中某行」。
+- Core（NativeTui.Core，零依赖）：`CommandSuggestion` 新增可选 `NestedArguments`（键 = 已完成前置 token 序列，值 = 下一 token 候选）与 `NestedArgumentsFor`；`SlashSuggester` 构造函数新增 `argumentCompletion` / `argumentEnterTyped`（子开关内部受总开关门控），参数模式支持命令名或别名解析、按前置 token 序列查 NestedArguments、`SelectionMoved` 跟踪方向键移动；`AcceptSuggestion` 保留命令别名与全部前置 token 仅替换当前 token；`ReplShellOptions` / `ReplHostState` 透传两开关，`ReplShell`（初始装配与 AttachEngineServices）构造建议器时传入。`InteractionController` 在 Return 时若子开关开、真实值清单、且未方向键移动则直接提交输入原文，否则沿用接受选中行并执行。
+- 宿主（NativeTui.Host）：新增 `ArgumentCompletionValues` + `ArgumentCompletionAssembly`，总开关开启时从 `session.Services` 加载动态值域（`IModelCatalog.GetProviders()` 得 /advisor 全供应商模型 ID；`IMcpServerConfigStore.GetAllServersAsync()` 得 MCP 服务器名；`IPluginManager.LoadedPluginNames` 得 /plugin 插件名；`ConfigKeyRegistry.All.Keys` 得 /config 配置键）；`ApplyCommands` 装配 /model 动词（default/info/list/set）与 set 后模型 ID、/advisor off+模型、/mcp enable/disable/reconnect/remove 后服务器名与 events→list/subscribe→服务器名、/plugin enable/disable/uninstall/validate 后插件名、/config get/set/remove/where 后配置键、/effort 补 xhigh；总开关关闭时 completion 传 null，旧补全行为零变化。Program 的 `LoadAndAttachEngineAsync` / `RefreshModelArguments` / `BuildPickerEngine` 透传快照。
+- 开关族：总开关 `SlashArgCompletion`（`JCC_SLASH_ARG_COMPLETION`，默认关闭） + 回车按原文执行子开关 `SlashArgEnterTyped`（`JCC_SLASH_ARG_ENTER_TYPED`，默认启用，parent SlashArgCompletion）。门面属性 `JccFeatureFlags.SlashArgCompletionEnabled` / `SlashArgEnterTypedEnabled`；启动诊断在 `DebugLogEnabled` 时输出两开关值。
+- 边界：jcc 无 `/tui` 命令（主题/终端相关设置分散在 /theme、/vim、/statusline 等），/mcp 无 login 动作，/color 是 /theme 别名（经别名解析后参与参数补全）；`/plugin`/`/config` 菜单形命令首级动作补全沿用静态 enum，第二级补全由上述动态值域覆盖；占位提示（仅 ArgumentHint、无真实值）仍不填入、Enter 仍提交原文。
+
 ## 4. 改动表
 
 | 项 | 内容 | 退出判据 | 状态 |
@@ -304,6 +312,9 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | /status 月度花费 | `MonthlySpendReport`（读行/告警行/70%-85% 阈值/开关门控）+ `StatusCommand.AppendMonthlySpend`（取当月 `CostTracker.GetStatistics`，月限额优先 `BudgetStatus.MonthlyLimit` 否则 `WorkflowConstants.Budget.DefaultMonthlyLimit`） | `MonthlySpendReportTests` 4 例 + `StatusCommandTest` 新增 3 例（共 25 例过滤通过）；探针 mspend 三态 + CLI 真机 `/status` 四态（全关/子关/70%/85%） | 已完成 |
 | /status 月度花费开关与阈值 | `flags.yaml` +2（165 开关：`MonthlySpend` 默认关 + `MonthlySpendAlerts` 默认开，多级 144 / 单级存量基线 21）、`JccFeatureFlag` / `JccFeatureFlags`、`params-composition.yaml` +2（1224 参数：`MonthlySpendAlerts.FirstMark`=70 / `SecondMark`=85）、`env_catalog.yaml` +2（256 项）、`docs/reference` 重生成（99 命令 / 38 CLI 参数 / 256 环境变量） | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-ConstClassification.py` / `Verify-StyleGate.py` 通过 | 已完成 |
 
+| 斜杠命令参数补全 | `CommandSuggestion.NestedArguments` / `SlashSuggester` 别名解析 + 多 token 匹配 + `SelectionMoved` 跟踪 + `ReplShellOptions` 透传；`ArgumentCompletionAssembly` 动态值域（模型/顾问/MCP 服务器/插件/配置键）与 `ApplyPickerHints` 装配；`ReplShell.InteractionController.Suggestion` Enter 按原文执行分支 | `SlashArgCompletionTests` 8 例 + `ProgramCommandHintTests` 5 例通过；探针 slasharg 三态 |
+| 斜杠命令参数补全开关 | `flags.yaml` +2（167 开关：`SlashArgCompletion` 默认关 + `SlashArgEnterTyped` 默认开，多级 146 / 单级存量基线 21）、`JccFeatureFlag` / `JccFeatureFlags`、`env_catalog.yaml` +2（258 项）、`docs/reference` 重生成（99 命令 / 38 CLI 参数 / 258 环境变量） | `Verify-FeatureFlagCatalog.py` / `Verify-EnvCatalog.py` / `Verify-PrimitiveCatalog.py` / `Verify-ConstClassification.py` / `Verify-StyleGate.py` 通过 | 已完成 |
+
 ## 5. 四列验收表
 
 | 基建实现 | 消费点 | 已实现 | 已验收 |
@@ -333,6 +344,8 @@ jcc 基线：`docs/reference/slash-commands.md`（98 命令）、`docs/reference
 | `CliModelParamEnv` + `VerbosityLevel` / `ReasoningSummaryMode` 解析 + `IExecutionSettingsProvider` / `ExecutionSettingsProvider` 惰加载 + `ChatOptions` 两字段透传（`ChatOptionsFactory` / `QueryEngine.MergeProviderExecutionSettings` / retry clone）+ OpenAI `verbosity` / Responses `text.verbosity` + `reasoning.summary` + CLI 三参数与 `ValidateEnumArgs` + `CliTuningParams` / `CliTuningSummary` 开关 | `CliArg` 环境变量注入 → `CliModelParamEnv` → `ExecutionSettingsProvider` → `ChatOptionsFactory` / `QueryEngine` → `OpenAIQueryService` / `ResponsesQueryService.CreateRequest`；`Program.Diagnostics.ValidateEnumArgs` | 是 | 是（`featauditprobe` cmparams 三态：全关 `master=False summary=False effort=null verbosity=null summary=null`；总开·摘要子关 `master=True summary=False effort=high verbosity=low summary=null`；全开 `master=True summary=True effort=high verbosity=low summary=concise`；CLI 真机 `-h options` 列出三参数、三非法值 rc=3；单测 19 + 2 + 6 + 151 + 15 例通过） |
 
 | `MonthlySpendReport` + `StatusCommand.AppendMonthlySpend` + `MonthlySpend` / `MonthlySpendAlerts` 开关 + `MonthlySpendAlerts.FirstMark` / `SecondMark` 参数 | `StatusCommand.ExecuteAsync` → `AppendMonthlySpend` → `CostTracker.GetStatistics(monthStart, now)` / `GetBudgetStatus().MonthlyLimit` → `MonthlySpendReport.BuildReadoutLine` / `BuildWarning` | 是 | 是（`featauditprobe` mspend 三态：全关 `line=(off) w70=(none) w85=(none)`；总开·警告子关 `line=月度花费:   $75.00 / $100.00 USD（已用 75.0%） w70=(none) w85=(none)`；全开 `w70=本月已使用 75.0%…已达 70% 告警线 w85=本月已使用 88.0%…已达 85% 告警线`；CLI 真机 `jcc -p /status` 全关无月度行、子关只显示月度行、ceiling=9 触发 70% 告警、ceiling=8 触发 85% 告警，rc=0；单测 4 + 3 例通过） |
+
+| `CommandSuggestion.NestedArguments` + `SlashSuggester` 别名/多 token 补全 + `ArgumentCompletionAssembly` 动态值域 + `SlashArgCompletion` / `SlashArgEnterTyped` 开关 | `SlashSuggester.MatchArgument` / `AcceptSuggestion`、`ReplShell.InteractionController.Suggestion.HandleActiveSuggesterKey`（Enter）、`Program.ApplyPickerHints` / `RefreshModelArguments` | 是 | 是（`featauditprobe` slasharg 三态：关 `color=[] mcpRemove=[] mcpDeep=[] modelSet=[] enterTypedGate=False`；总开·typed 子关 `color=[dark] mcpRemove=[alpha] mcpDeep=[beta] modelSet=[gpt-4o,gpt-4o-mini] enterTypedGate=False`；全开同补全且 `enterTypedGate=True movedBefore=False movedAfter=True`；`SlashArgCompletionTests` 8 例（别名/二级/深层/Enter 原文/方向键选中/子开关关）+ `ProgramCommandHintTests` 5 例 + `SlashArgFeatureFlagsTest` 1 例通过） |
 
 ## 6. 已执行验证（2027-01-01）
 
@@ -813,6 +826,26 @@ rc=0
 - 门禁：`Verify-FeatureFlagCatalog.py` → 165 开关（多级 144 / 单级存量基线 21）/ 6 阈值 / 1224 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 256 项（用户 210 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 21 类（12794 处）对账通过；`Verify-ConstClassification.py` 400 项在册；`Verify-StyleGate.py` 总计 0；`Verify-SlashCommandPolicies.py` 99 命令 / 108 参数；`Gen-UserReferenceDocs.py` → 99 命令 / 38 CLI 参数 / 256 环境变量；`Sync-OrgReferenceDocs.py` OK。
 - 构建：`dotnet build modules\apps\cli\JoinCode.csproj -c Release -v q --nologo` → 0 警告 0 错误（00:00:28.15）；`pwsh non_deliverables_tools/scripts/Build-AllDomains.ps1`（Fast / Debug）→ 通过 242 个项目，用时 02:07.09（日志 `.xxx\logs\build\20270101-080015-full.log`）。
 
+### 6.25 斜杠命令参数补全验证（2027-01-01）
+
+探针（`.xxx/feataudit/probe-slasharg.txt`）三态原样输出：
+
+```text
+=== master=0 typed=1 ===
+flags[slasharg]: master=False typed=False
+[slasharg] color=[] mcpRemove=[] mcpDeep=[] modelSet=[] enterTypedGate=False movedBefore=False movedAfter=False
+=== master=1 typed=0 ===
+flags[slasharg]: master=True typed=False
+[slasharg] color=[dark] mcpRemove=[alpha] mcpDeep=[beta] modelSet=[gpt-4o,gpt-4o-mini] enterTypedGate=False movedBefore=False movedAfter=True
+=== master=1 typed=1 ===
+flags[slasharg]: master=True typed=True
+[slasharg] color=[dark] mcpRemove=[alpha] mcpDeep=[beta] modelSet=[gpt-4o,gpt-4o-mini] enterTypedGate=True movedBefore=False movedAfter=True
+```
+
+- 单测：`dotnet test native_tui\tests\NativeTui.Tests\NativeTui.Tests.csproj -c Debug --filter "FullyQualifiedName~SlashArgCompletionTests"` → 通过 8（别名解析 `/color`、二级 `/mcp remove`、深层 `/mcp events subscribe`、Enter 未方向键原文提交、方向键后接受选中、子开关关恢复旧行为）；`NativeTui.Host.Tests --filter ProgramCommandHintTests` → 通过 5（动态值域注入：model 动词/set 后模型名、advisor、mcp、plugin、config、effort xhigh）；`Composition.Tests --filter SlashArgFeatureFlagsTest` → 通过 1（开关族环境变量映射与父开关门控）；全量 `NativeTui.Tests` 3517 通过、`NativeTui.Host.Tests` 199 通过。
+- 门禁：`Verify-FeatureFlagCatalog.py` → 167 开关（多级 146 / 单级存量基线 21）/ 6 阈值 / 1224 参数 / 99 TUI 参数；`Verify-EnvCatalog.py` → 258 项（用户 212 / 诊断 21 / 内部 19 / 测试 6）；`Verify-PrimitiveCatalog.py` → 21 类（12794 处）；`Verify-ConstClassification.py` 400 项；`Verify-StyleGate.py` 0；`Verify-SlashCommandPolicies.py` 99 命令 / 108 参数；`Verify-LineEndings.py` / `Verify-DocMetadata.py --check-index` / `Verify-TaskNumbering.py` 通过；`Gen-UserReferenceDocs.py` → 99 命令 / 38 CLI 参数 / 258 环境变量；`Sync-OrgReferenceDocs.py` OK。
+- 构建：`dotnet build modules\apps\cli\JoinCode.csproj -c Release` → 0 警告 0 错误（00:01:02.92）；`dotnet build modules\apps\native_tui_host\NativeTui.Host.csproj -c Release` → 0 警告 0 错误（00:00:15.42）；`Build-AllDomains.ps1` → 242 个项目通过，用时 01:57.29（日志 `.xxx\logs\build\20270101-083737-full.log`）。
+
 ## 7. 未验证路径与说明
 
 - 未启动 `jcc.exe` 宿主整链（需真实会话与模型调用）：`/review` 提示词注入由 Composition 单测 mock `IChatService` 捕获 prompt 验证，规则加载与开关求值由真机探针直接执行真实生产类验证。
@@ -841,6 +874,11 @@ rc=0
 - 阈值 70 / 85 可由 `JCC_PARAM_MONTHLY_SPEND_ALERTS_FIRST_MARK` / `JCC_PARAM_MONTHLY_SPEND_ALERTS_SECOND_MARK` 覆盖，未在真机单独验证覆盖值（单测用默认 70/85，参数目录门禁确认消费点在册）。
 - 月度花费按 UTC 自然月统计（当月 1 日 0 时至当前时刻），不按本地时区切月；数据来自 CostTracker 既有 UsageStore 月度聚合，不新增持久化。
 - 告警行在每次 `/status` 查询时按当前比例输出，不持久化已告警状态、不抑制重复提示（与 BudgetGuard 一次性事件告警相互独立）；仅在命令输出中显示，未接入终端系统通知/桌面弹窗。
+- 斜杠命令参数补全的真实终端按键回放（在 `jcc` TUI 宿主里逐键键入 `/color d` / `/mcp remove` 并观察补全下拉）未在伪终端/交互式终端跑：Core 行为由 `ReplShell` 按键事件单测覆盖（`SlashArgCompletionTests` 8 例），宿主动态值域由 `ProgramCommandHintTests` 覆盖，开关门控由探针直接驱动真实 `SlashSuggester` 三态验证；`SlashArgEnterTyped` 的 Enter 分支由单测驱动真实 `ReplShell` 验证，未录 GIF/键盘记录。
+- 动态值域快照在引擎会话装配时加载一次（MCP 服务器名读取失败降级为空，插件名来自 `IPluginManager.LoadedPluginNames`，配置键来自 `ConfigKeyRegistry.All.Keys`）；会话中途新增 MCP 服务器或安装插件后，补全清单要等下一次 `RefreshModelArguments`（切换模型/供应商）或重启会话刷新，未接入实时文件监控。
+- `/config set <key>` 第三参数值（布尔/枚举值）与 `/mcp add` 后续自由参数未做补全；`/mcp` 无 `login` 动作、无 `/tui` 命令属 jcc 能力差异而非补全缺口。
+- `/plugin` / `/config` 菜单式界面本身（Enter 执行原文的菜单交互）由既有命令 handler 负责，本轮只改斜杠参数补全与参数建议激活时的 Enter 语义；未改动 `/plugin` / `/config` 自身交互菜单（如存在）。
+- 斜杠参数补全新增 env 读取点测试放在 `modules/composition/composition_tests/ux/SlashArgFeatureFlagsTest.cs`（用于 EnvCatalog 门禁识别），NativeTui 侧仅经 `JccFeatureFlags` 门面读开关，不在生产代码裸读 env。
 - §2 中标注「未做 / 未核对」的条目本轮未改代码，留待后续排期。
 
 <!-- 🤖 Auto Decision: REVIEW.md 注入点选在 BuildPromptForContext 统一出口（旧单发 + 审核工作流种子提示共用） / 原因: 两条提示词路径都要吃到规则，否则开关只对其中一条生效 / 替代方案: 只改 BuildPrompt（工作流开启时无效） / 验证: ReviewCommandTest 开/关/子开关 3 例通过 -->
@@ -913,3 +951,7 @@ rc=0
 <!-- 🤖 Auto Decision: 月度花费显示与告警做成纯函数 MonthlySpendReport（读行/告警行内部读 JccFeatureFlags 门控），StatusCommand.AppendMonthlySpend 只负责取数与拼行 / 原因: 开关关闭时零开销且输出与旧版逐字一致，纯函数可由探针与单测直接驱动三态 / 替代方案: 门控与取数都写进 StatusCommand（探针需构造完整命令上下文） / 验证: MonthlySpendReportTests 4 例 + StatusCommandTest 3 例 + 探针 mspend 三态 + CLI 真机四态 -->
 <!-- 🤖 Auto Decision: 月限额优先 BudgetStatus.MonthlyLimit，未配置回退 WorkflowConstants.Budget.DefaultMonthlyLimit；阈值 70/85 放 params-composition.yaml 的 MonthlySpendAlerts.FirstMark/SecondMark / 原因: 复用既有预算配置与默认月限额参数避免新增重复配置面，阈值走参数目录避免硬编码常量 / 替代方案: 新增独立月限额参数（与既有默认月限额重复） / 验证: StatusCommandTest 配置 50 覆盖默认 100 用例 + Verify-FeatureFlagCatalog 1224 参数通过 -->
 <!-- 🤖 Auto Decision: 开关命名 MonthlySpend / MonthlySpendAlerts，门面属性 MonthlySpendEnabled / MonthlySpendAlertsEnabled / 原因: Verify-PrimitiveCatalog 把 status/percent 等词元计入原始类型声明基线，改名保持基线 21 类 12794 处不变 / 替代方案: 扩基线（门禁禁止） / 验证: Verify-PrimitiveCatalog.py 对账通过 -->
+<!-- 🤖 Auto Decision: 开关族 SlashArgCompletion（总开关，默认关）+ SlashArgEnterTyped（回车按原文执行子开关，默认开，parent 总开关） / 原因: 参数补全增强会改变旧补全默认行为需总开关兜底；Enter 按原文执行与 Tab 补全解耦，便于单独排查旧 Enter 接受选中行的兼容问题 / 替代方案: 单开关一起开（无法保留旧 Enter 行为做灰度） / 验证: 探针 slasharg 三态 + SlashArgFeatureFlagsTest 父开关门控 + SlashArgCompletionTests 子开关关闭例 -->
+<!-- 🤖 Auto Decision: 多 token 补全用 CommandSuggestion.NestedArguments（键 = 已完成前置 token 序列，大小写不敏感），不改代码生成器与 [ChatCommandArg] 元数据 / 原因: NativeTui.Core 零依赖，生成器只导出首个 enum 无法表达动态值域（模型/服务器/插件/配置键）；NestedArguments 由宿主按服务投影，总开关关闭时 completion 传 null 旧行为零变化 / 替代方案: 扩展生成器导出子命令树（只能静态 enum，仍缺动态值） / 验证: SlashArgCompletionTests 深层 events subscribe 例 + ProgramCommandHintTests 动态注入例 + 探针三态 -->
+<!-- 🤖 Auto Decision: 动态值域装载放 NativeTui.Host 的 ArgumentCompletionAssembly（IModelCatalog / IMcpServerConfigStore / IPluginManager / ConfigKeyRegistry），SlashSuggester 只消费 CommandSuggestion / 原因: Core 不引用引擎与配置服务；总开关关闭时宿主直接传 null 不加载 MCP 配置 / 替代方案: 在 Core 内直读服务或静态字典（破坏分层与可测试性） / 验证: ProgramCommandHintTests 5 例 + NativeTui.Tests 3517 + Host.Tests 199 通过 -->
+<!-- 🤖 Auto Decision: Enter 按原文执行仅在参数模式真实值清单且 SelectionMoved=false 时生效（Move 设置、Update/Dismiss 重置），占位提示继续走原「Enter 提交原文」分支；AcceptSuggestion 改为按最后一个空格截断保留别名与前置 token / 原因: 对齐 CC 2.1.335「Enter runs what you typed unless you arrow to a row」且不破坏 /btw 等无真实值占位提示；别名 /color 与二级参数补全必须保留前缀 / 替代方案: 全局改 Enter 行为（破坏旧 Enter 接受选中测试与占位提示契约） / 验证: SlashArgCompletionTests 8 例（含 /color dark、/mcp remove alpha、Enter 原文 vs 方向键选中 vs 子开关关） -->

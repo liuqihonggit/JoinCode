@@ -995,6 +995,14 @@ env_vars:
     category: "工具与外围"
     audience: user
     description: "月度花费警告子开关（默认启用；挂在 JCC_MONTHLY_SPEND 下，开启时当月花费达到月限额 70% / 85% 时输出告警行）。"
+  - name: JCC_SLASH_ARG_COMPLETION
+    category: "工具与外围"
+    audience: user
+    description: "斜杠命令参数补全总开关（默认关闭；开启后 TUI 斜杠命令支持别名解析、二级/多 token 参数与动态值域补全，对齐 Claude Code 2.1.335 / Codex 0.172）。"
+  - name: JCC_SLASH_ARG_ENTER_TYPED
+    category: "工具与外围"
+    audience: user
+    description: "斜杠命令参数补全-回车按原文执行子开关（默认启用；挂在 JCC_SLASH_ARG_COMPLETION 下，开启时参数建议激活下 Enter 提交输入原文，仅方向键选中某行后 Enter 才接受该行）。"
   - name: JCC_TASKS_OVERVIEW_UNIFIED
     category: "工具与外围"
     audience: user

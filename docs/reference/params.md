@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **165** / 阈值 **6** / 参数 **1224** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **167** / 阈值 **6** / 参数 **1224** / TUI 参数 **99**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -194,6 +194,8 @@
 | `CliTuningSummary` | true | `JCC_CLI_TUNING_SUMMARY` | CLI 模型参数-推理摘要子开关（默认启用；挂在 CliTuningParams 下，开启时 --reasoning-summary 经 JCC_REASONING_SUMMARY 写入 Responses 请求 reasoning.summary，关闭时忽略该参数） |
 | `MonthlySpend` | false | `JCC_MONTHLY_SPEND` | 月度花费读总开关（默认关闭；开启后 /status 概览显示当月花费与月限额使用率，对齐 Codex 0.178 /status 月度支出） |
 | `MonthlySpendAlerts` | true | `JCC_MONTHLY_SPEND_ALERTS` | 月度花费警告子开关（默认启用；挂在 MonthlySpend 下，开启时当月花费达到月限额 70% / 85% 时在 /status 输出告警行） |
+| `SlashArgCompletion` | false | `JCC_SLASH_ARG_COMPLETION` | 斜杠命令参数补全总开关（默认关闭；开启后 TUI 斜杠命令支持别名解析、二级/多 token 参数与动态值域补全 — /color /model /mcp /plugin /config /advisor，对齐 Claude Code 2.1.335 / Codex 0.172） |
+| `SlashArgEnterTyped` | true | `JCC_SLASH_ARG_ENTER_TYPED` | 斜杠命令参数补全-回车按原文执行子开关（默认启用；挂在 SlashArgCompletion 下，开启时参数建议激活下 Enter 提交输入原文，仅方向键选中某行后 Enter 才接受该行；关闭时恢复 Enter 接受选中建议并执行） |
 
 ## 安全阈值（thresholds）
 

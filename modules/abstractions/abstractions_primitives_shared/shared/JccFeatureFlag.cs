@@ -506,4 +506,10 @@ public enum JccFeatureFlag {
 
     /// <summary>月度花费警告子开关（<c>JCC_MONTHLY_SPEND_ALERTS</c>，默认启用；挂在 MonthlySpend 下，开启时当月花费达到月限额 70% / 85% 时输出告警行）。</summary>
     MonthlySpendAlerts,
+
+    /// <summary>斜杠命令参数补全总开关（<c>JCC_SLASH_ARG_COMPLETION</c>，默认关闭；开启后 TUI 斜杠命令支持别名解析、二级/多 token 参数与动态值域补全，对齐 Claude Code 2.1.335 / Codex 0.172）。</summary>
+    SlashArgCompletion,
+
+    /// <summary>斜杠命令参数补全-回车按原文执行子开关（<c>JCC_SLASH_ARG_ENTER_TYPED</c>，默认启用；挂在 SlashArgCompletion 下，开启时参数建议激活下 Enter 提交输入原文，仅方向键选中某行后 Enter 才接受该行）。</summary>
+    SlashArgEnterTyped,
 }

@@ -89,11 +89,21 @@ internal sealed partial class InteractionController {
             case KeyKind.UpArrow when !key.Shift && !key.Ctrl && !key.Meta: suggester.Move(-1); return true;
             case KeyKind.DownArrow when !key.Shift && !key.Ctrl && !key.Meta: suggester.Move(1); return true;
             case KeyKind.Tab: AcceptSuggestion(execute: false); return true;
-            case KeyKind.Return: AcceptSuggestion(execute: true); return true;
+            case KeyKind.Return:
+                if (ShouldSubmitTypedArgument(suggester)) { host.Submit(); return true; }
+                AcceptSuggestion(execute: true);
+                return true;
             case KeyKind.Escape: suggester.Dismiss(); return true;
             default: return false;
         }
     }
+
+    /// <summary>参数模式回车按输入原文执行（TASK407）— 仅在子开关开启、真实值清单、且用户未用方向键选中某行时触发。</summary>
+    private static bool ShouldSubmitTypedArgument(SlashSuggester suggester) =>
+        suggester.ArgumentEnterTypedEnabled
+        && suggester.IsArgumentMode
+        && suggester.HasRealArgumentValues
+        && !suggester.SelectionMoved;
 
     /// <summary>接受选中建议（基准 applyCommandSuggestion）— 命令模式：Tab 补全 "/命令 "（尾随空格进参数态）/
     /// Enter 直接提交 "/命令"；参数模式（IsArgumentMode）：真实值清单时补全 "/命令 参数 " 或提交 "/命令 参数"，
@@ -119,14 +129,15 @@ internal sealed partial class InteractionController {
         string completed;
         if (host._inputState.Suggester.IsArgumentMode)
         {
-            var spaceIndex = host._inputState.Input.Text.IndexOf(' ');
-            if (spaceIndex <= 1)
+            var text = host._inputState.Input.Text;
+            var lastSpace = text.LastIndexOf(' ');
+            if (lastSpace <= 0)
             {
                 return;
             }
 
-            var commandName = host._inputState.Input.Text[1..spaceIndex];
-            completed = $"/{commandName} {selected.Name}";
+            // 保留命令名（含别名）与全部前置参数 token，仅替换当前正在补全的最后一个 token。
+            completed = text[..(lastSpace + 1)] + selected.Name;
         }
         else
         {

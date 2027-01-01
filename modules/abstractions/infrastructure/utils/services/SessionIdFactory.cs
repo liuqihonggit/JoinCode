@@ -82,9 +82,21 @@ public static class SessionIdFactory {
             using var p = Process.Start(psi);
             if (p is null) return null;
             var stderr = p.StandardError.ReadToEndAsync();
-            var branch = p.StandardOutput.ReadToEnd().Trim();
-            p.WaitForExit(3000);
-            _ = stderr.Result.Length; // 排空 stderr，避免子进程写满管道阻塞（内容按设计丢弃）
+            var stdout = p.StandardOutput.ReadToEndAsync();
+            // style-allow: sync-block — SessionIdFactory 为同步静态工厂，git 分支探测必须有界等待避免启动阻塞
+            if (!p.WaitForExit(3000) || !Task.WaitAll(new Task[] { stdout, stderr }, 1000)) {
+                if (!p.HasExited) {
+                    try {
+                        p.Kill(entireProcessTree: true);
+                    } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) {
+                        Debug.WriteLine($"[SessionIdFactory] git 超时清理失败: {ex.Message}");
+                    }
+                }
+                return null;
+            }
+            // style-allow: sync-block — 已在上方有界等待完成，此处读取已完成任务结果
+            var branch = stdout.GetAwaiter().GetResult().Trim();
+            _ = stderr.GetAwaiter().GetResult().Length; // 排空 stderr，避免子进程写满管道阻塞（内容按设计丢弃）
             if (p.ExitCode != 0) return null;
             return string.IsNullOrEmpty(branch) || branch == "HEAD" ? null : branch;
         } catch (Exception ex) {

@@ -186,6 +186,13 @@ public static class ConfigSurfaceCatalog {
         return sb.ToString();
     }
 
+    /// <summary>
+    /// TASK414 — 默认首屏的常驻页脚提示（单行短文案，投影到 footer 右下 dim 槽，不再压到 LOGO 上方）。
+    /// 完整配置路径 / 扩展目录 / 状态缓存 / README 地图仍由 <see cref="BuildStartupSummary"/> 提供，
+    /// 经 <c>JCC_TUI_VERBOSE_STARTUP=1</c> 在字标下方展开。
+    /// </summary>
+    public static string BuildStartupFooterHint() => "配置 /config · 配置地图 /config guide";
+
     /// <summary>生成启动摘要（4 行：配置入口 / 扩展目录 / 状态缓存 / README 地图）。</summary>
     /// <param name="paths">路径根；默认当前 <see cref="AppDataConstants.Paths"/>。</param>
     public static IReadOnlyList<string> BuildStartupSummary(AppDataPaths? paths = null) {

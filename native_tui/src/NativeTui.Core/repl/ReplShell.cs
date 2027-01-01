@@ -618,6 +618,7 @@ public sealed partial class ReplShell
         _uiState.IdleReturnThresholdMinutes = options.IdleReturnThresholdMinutes ?? 75;
         _uiState.IdleReturnTokenThreshold = options.IdleReturnTokenThreshold ?? 100_000;
         _hostState.StatusLineTemplate = options.StatusLineTemplate;
+        _hostState.FooterHint = options.FooterHint;
         _callbacks.StatusLineModelProvider = options.StatusLineModelProvider;
     }
 

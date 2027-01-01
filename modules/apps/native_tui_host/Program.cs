@@ -330,7 +330,7 @@ public static class Program {
         }
         // TASK077 — 启动诊断行保存（纫入 TUI 渲染 — 应用内选区覆盖，不写 Console.Error 避免 scrollback 重复）
         // TASK108 P12 — 携带语义：状态行 dim、诊断行 Warning（首帧「引擎启动中…」不再画成错误红）
-        var startupLines = BuildStartupLines();
+        var startupLines = BuildStartupLines(TuiDisplayFlags.StartupSummaryVerbose);
         using var logLevelScope = EnvVarScope.Set("JCC_LOG_LEVEL", "Error");
         TestEnvironmentDetector.ForceNonInteractive = true;
 
@@ -415,7 +415,7 @@ public static class Program {
         var issueOwnerRepo = await ResolveIssueOwnerRepoAsync().ConfigureAwait(false);
         var highlighter = Environment.GetEnvironmentVariable("JCC_NO_SYNTAX_HIGHLIGHT") is null ? new TextMateCodeHighlighter(dark: true) : null;
         var shell = new ReplShell(engine: lazyEngine, banner: banner, output: tuiOutput, new ReplShellOptions { Commands = null, Keybindings = keybindingLoad.Profile, InputPump = inputPump, TerminalStatus = terminalStatus, AlternateScreen = new AlternateScreenController(tuiOutput.Write), Clipboard = text => refs.Clipboard?.Invoke(text), CopySelection = text => refs.CopySelection?.Invoke(text), OpenUrl = OpenUrlInBrowser, OpenFile = path => _ = ExternalEditorLauncher.EditAsync(path), OnStopTask = (kind, taskId) => refs.OnStopTask?.Invoke(kind, taskId), OnAuthSettled = refs.OnAuthSettled, SaveThemeAsync = name => refs.SaveThemeAsync?.Invoke(name) ?? Task.CompletedTask, StatusLineModelProvider = () => refs.StatusLineModelProvider?.Invoke(), GitignorePredicate = path => refs.GitignorePredicate?.Invoke(path) ?? false, LaunchExternalEditor = text => ExternalEditorLauncher.EditAsync(text), SaveExportAsync = text => SaveConversationExportAsync(text), SearchSource = new RipgrepSearcher(), LoadImageFromFile = LoadImageFromFile, ReadClipboardImage = ReadClipboardImage, WheelBaseLines = WheelSpeedTracker.ParseScrollSpeedBase(
-                Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")), IssueOwnerRepo = issueOwnerRepo, ShellTimeoutSeconds = 120, WorkspaceRoot = Environment.CurrentDirectory, KittyKeyboard = kittyKeyboard, CodeHighlighter = highlighter, StreamingProjector = new StreamingMarkdownProjector(), SlashArgumentCompletion = JccFeatureFlags.SlashArgCompletionEnabled, SlashArgumentEnterTyped = JccFeatureFlags.SlashArgEnterTypedEnabled, ComposerUndoRedo = JccFeatureFlags.ComposerUndoRedoEnabled, ComposerUndoAttachments = JccFeatureFlags.ComposerUndoAttachmentsEnabled, VimExtraBindings = JccFeatureFlags.VimExtraBindingsEnabled, VimRedoKey = JccFeatureFlags.VimRedoKeyEnabled, TuiFocusMode = JccFeatureFlags.TuiFocusEnabled, TuiFocusHidePanels = JccFeatureFlags.TuiFocusHidePanelsEnabled, IsLightTerminalBackground = () => refs.LightTerminalBackground, ReloadTuiAsync = () => refs.ReloadTuiAsync?.Invoke() ?? Task.FromResult<string?>(null), KeybindingConfigPath = KeybindingLoader.DefaultPath });
+                Environment.GetEnvironmentVariable("CLAUDE_CODE_SCROLL_SPEED")), IssueOwnerRepo = issueOwnerRepo, ShellTimeoutSeconds = 120, WorkspaceRoot = Environment.CurrentDirectory, KittyKeyboard = kittyKeyboard, CodeHighlighter = highlighter, StreamingProjector = new StreamingMarkdownProjector(), SlashArgumentCompletion = JccFeatureFlags.SlashArgCompletionEnabled, SlashArgumentEnterTyped = JccFeatureFlags.SlashArgEnterTypedEnabled, ComposerUndoRedo = JccFeatureFlags.ComposerUndoRedoEnabled, ComposerUndoAttachments = JccFeatureFlags.ComposerUndoAttachmentsEnabled, VimExtraBindings = JccFeatureFlags.VimExtraBindingsEnabled, VimRedoKey = JccFeatureFlags.VimRedoKeyEnabled, TuiFocusMode = JccFeatureFlags.TuiFocusEnabled, TuiFocusHidePanels = JccFeatureFlags.TuiFocusHidePanelsEnabled, IsLightTerminalBackground = () => refs.LightTerminalBackground, ReloadTuiAsync = () => refs.ReloadTuiAsync?.Invoke() ?? Task.FromResult<string?>(null), KeybindingConfigPath = KeybindingLoader.DefaultPath, FooterHint = TuiDisplayFlags.StartupSummaryVerbose ? null : ConfigSurfaceCatalog.BuildStartupFooterHint() });
         foreach (var (line, kind) in startupLines) {
             shell.AddStartupLine(line, kind);
         }
@@ -460,17 +460,14 @@ public static class Program {
         }
     }
 
-    private static List<(string Text, StartupLineKind Kind)> BuildStartupLines() {
+    internal static List<(string Text, StartupLineKind Kind)> BuildStartupLines(bool verboseStartup) {
         var startupLines = new List<(string Text, StartupLineKind Kind)>();
         AppendStartupLine(startupLines, ReplShell.EngineStartingLine);
-        // DSG070：启动摘要 —— 配置入口 / 扩展目录 / 状态缓存与 README 地图（唯一来源 ConfigSurfaceCatalog）
-        var summaryLines = ConfigSurfaceCatalog.BuildStartupSummary();
-        if (!TuiDisplayFlags.StartupSummaryVerbose) {
-            // 紧凑档（默认）：首屏只留配置入口与自检命令，其余目录说明收进 /config guide（入口不丢，首屏还给对话）
-            AppendStartupLine(startupLines, summaryLines[0]);
-            AppendStartupLine(startupLines, "配置地图与扩展目录说明：/config guide");
-        } else {
-            foreach (var summaryLine in summaryLines)
+        // DSG070 → TASK414：启动摘要收编 —— 默认不再把配置路径说明压在 LOGO 上方（首屏还给品牌与对话）；
+        // 配置/地图入口改为 footer 右下常驻提示（见 CreateConfiguredShellAsync.FooterHint）。
+        // JCC_TUI_VERBOSE_STARTUP=1 时保留完整 4 行摘要（唯一来源 ConfigSurfaceCatalog），列在 banner 下方。
+        if (verboseStartup) {
+            foreach (var summaryLine in ConfigSurfaceCatalog.BuildStartupSummary())
                 AppendStartupLine(startupLines, summaryLine);
         }
         // 字形能力探测 —— legacy console 缺 ❯ 等字形时降级为 ASCII 等价字形

@@ -104,6 +104,9 @@ public sealed record ReplShellOptions {
     /// <summary>状态栏模板。</summary>
     public string? StatusLineTemplate { get; init; }
 
+    /// <summary>TASK414 — 启动常驻页脚提示（种子时落到 footer 右下 dim 静态通知槽，如「配置 /config · 配置地图 /config guide」；null = 不显示）。</summary>
+    public string? FooterHint { get; init; }
+
     /// <summary>状态栏模型提供者。</summary>
     public Func<string?>? StatusLineModelProvider { get; init; }
 

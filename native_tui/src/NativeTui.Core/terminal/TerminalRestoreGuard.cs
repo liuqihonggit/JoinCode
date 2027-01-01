@@ -39,7 +39,8 @@ public sealed class TerminalRestoreGuard : IDisposable
 
         try
         {
-            _output.Write(CursorLifecycle.Show + DecPrivateMode.Disable(DecPrivateModeKind.BracketedPaste) + _extraRestoreSequence);
+            // Vim 光标形状开关开启时兜底复位默认光标（DECSCUSR 0 q；关闭 = 空串，旧恢复序列逐字不变）
+            _output.Write(CursorLifecycle.Show + DecPrivateMode.Disable(DecPrivateModeKind.BracketedPaste) + _extraRestoreSequence + NativeTui.Core.Repl.VimController.CursorShapeResetSequence);
             _output.Flush();
         }
         catch (Exception)

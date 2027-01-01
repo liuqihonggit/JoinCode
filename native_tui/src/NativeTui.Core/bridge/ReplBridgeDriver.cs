@@ -190,10 +190,14 @@ public sealed class ReplBridgeDriver
                 return true;
             case BridgeEvent.TurnCompleted:
                 EndTurn();
+                // 正常回合结束：清失败标记（Composer.FailureHint 占位提示不残留到下一空闲态）
+                _deps.View.TurnFailed = false;
                 return true;
             case BridgeEvent.TurnInterrupted:
                 // TASK066 F4 — 中断路径带标记：进行中工具（pending 未消费）追加"（已中断）"状态标记
                 EndTurn(interrupted: true);
+                // 中断按失败处理：置失败标记（失败后空输入框占位提示消费）
+                _deps.View.TurnFailed = true;
                 return true;
             case BridgeEvent.CompactCompleted(var messagesSummarized, var originalTokens, var compressedTokens, var isAuto):
                 ApplyCompactCompleted(messagesSummarized, originalTokens, compressedTokens, isAuto);
@@ -328,6 +332,8 @@ public sealed class ReplBridgeDriver
             case BridgeEvent.Error(var message):
                 // TASK069 B-1 — Error 自身承担回合终态，避免 IsBusy 永久卡死
                 EndTurn();
+                // 回合失败：置失败标记（失败后空输入框占位提示消费）
+                _deps.View.TurnFailed = true;
                 AddMessage(new ErrorMessageItem(message));
                 return true;
             default:
@@ -681,6 +687,8 @@ public sealed class ReplBridgeDriver
     public void BeginTurn()
     {
         IsBusy = true;
+        // 新回合开始：清失败标记（Composer.FailureHint 占位提示不跨新回合残留）
+        _deps.View.TurnFailed = false;
         _state.ActiveSubagentGroup = null;
         CloseActiveToolGroup();
         DiscardStreamingItem();

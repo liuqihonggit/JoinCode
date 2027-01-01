@@ -92,7 +92,7 @@ public class SkillToolHandlers {
             var decision = await manager.CheckAsync(skillName, step.Prompt, cancellationToken).ConfigureAwait(false);
             if (decision.Refused.Count == 0 && string.IsNullOrEmpty(decision.Message)) { steps.Add(step); continue; }
             changed = true;
-            steps.Add(string.IsNullOrEmpty(decision.Message) ? step : CloneStepWithPrompt(step, decision.Content));
+            steps.Add(string.IsNullOrEmpty(decision.Message) ? step : CloneStepWithPrompt(step, PreSkillShellCommandHookDispatcher.ResolveContent(step.Prompt, decision)));
             if (!string.IsNullOrEmpty(decision.Message))
                 _logger?.LogInformation("[PRESKILL-HOOK] {SkillName}: {Message} refused={Count}", skillName, decision.Message, decision.Refused.Count);
         }

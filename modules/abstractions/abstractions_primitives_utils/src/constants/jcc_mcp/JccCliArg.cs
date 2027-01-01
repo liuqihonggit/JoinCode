@@ -21,6 +21,9 @@ public enum JccCliArg {
     [EnumValue("-p")]
     Prompt,
 
+    [EnumValue("--file")]
+    PromptFile,
+
     [EnumValue("--model")]
     [EnumValue("-m")]
     Model,

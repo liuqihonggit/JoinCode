@@ -17,6 +17,39 @@ internal static class UserPromptSubmitHookRunner {
         internal static Outcome Empty { get; } = new(false, null, []);
     }
 
+    /// <summary>hook 载荷运行上下文取值结果 — 任一来源不可达时对应字段为 null。</summary>
+    internal sealed record HookRuntimeContext(string? EngineName, int? WindowSpan);
+
+    /// <summary>
+    /// 从 DI 容器解析当前模型名与上下文窗口 token 数；任一服务缺失或取值为空返回 null，
+    /// 取值失败不抛异常、不阻断回合（hook 整体 fail-soft 语义）。
+    /// </summary>
+    /// <param name="services">容器（null 表示无可用容器，两项均返回 null）。</param>
+    internal static HookRuntimeContext ResolveRuntimeContext(IServiceProvider? services) {
+        try {
+            if (services is null) return new HookRuntimeContext(null, null);
+
+            string? engineName = null;
+            var fastMode = services.GetService<IFastModeService>();
+            if (fastMode is not null) {
+                engineName = fastMode.IsFastModeActive && !string.IsNullOrWhiteSpace(fastMode.FastModelId)
+                    ? fastMode.FastModelId
+                    : fastMode.PrimaryModelId;
+                if (string.IsNullOrWhiteSpace(engineName)) engineName = null;
+            }
+
+            int? windowSpan = null;
+            var resolver = services.GetService<IContextWindowResolver>();
+            var window = resolver?.ResolveCurrentContextWindow();
+            if (window is > 0) windowSpan = window;
+
+            return new HookRuntimeContext(engineName, windowSpan);
+        } catch (Exception ex) {
+            Diag.WriteLine($"[UserPromptSubmit] runtime context resolution skipped: {ex.GetType().Name}: {ex.Message}");
+            return new HookRuntimeContext(null, null);
+        }
+    }
+
     /// <summary>执行 UserPromptSubmit hook；无编排器或异常一律 fail-soft 返回 <see cref="Outcome.Empty"/>。</summary>
     internal static async Task<Outcome> RunAsync(
         IHookOrchestrator? orchestrator,

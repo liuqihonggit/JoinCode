@@ -1382,3 +1382,54 @@ flags:
     group: behavior
     parent: TuiWorkspace
     description: "TUI 多栏工作区-子代理转录子开关（默认启用；挂在 TuiWorkspace 下，开启时工作区显示子代理面板与最近活动转录）"
+
+  - key: ConfigListFold
+    env: JCC_CONFIG_LIST_FOLD
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "/config list「已知配置项」分组折叠密度（默认关闭；开启后按键前缀分组汇总、默认只列已设置键，/config list all 展开完整清单；关闭保持旧平铺逐字输出）"
+
+  - key: CompactKeepFirstUser
+    env: JCC_COMPACT_KEEP_FIRST_USER
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "压缩切窗后保留首条用户消息（默认关闭；开启后 handoff/MapReduce 切窗把压缩前最早的一条用户文本消息置顶保留在新窗口，跳过空文本与既往压缩摘要；关闭时逐位沿用既有切窗行为，最早一条用户消息随旧窗口归档）"
+
+  - key: ConfigListFoldHint
+    env: JCC_CONFIG_LIST_FOLD_HINT
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: ConfigListFold
+    description: "/config list 分组折叠视图末尾「查看完整清单: /config list all」提示行（挂在 ConfigListFold 下；默认启用；关闭时分组视图不输出该提示行，总开关关闭不进入折叠视图）"
+
+  - key: CompactKeepFirstUserSkipSummary
+    env: JCC_COMPACT_KEEP_FIRST_USER_SKIP_SUMMARY
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: CompactKeepFirstUser
+    description: "保留首条用户消息时是否跳过既往压缩摘要消息（总开关 CompactKeepFirstUser 下；默认开启跳过摘要、继续找下一条合格用户消息；关闭时摘要消息也可作为置顶候选，仅跳过 system/tool/空文本）"
+
+  - key: DiffMultiRepo
+    env: JCC_DIFF_MULTI_REPO
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "/diff 多仓库标签页总开关（默认关闭；开启后交互式 /diff 为工作区附加目录中识别出的其它 Git 仓库各生成一个来源 tab，切换到对应 tab 时按该仓库目录取 diff；关闭时来源集合、渲染与左右键切换与旧版逐字一致）"
+
+  - key: DiffMultiRepoLabel
+    env: JCC_DIFF_MULTI_REPO_LABEL
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: DiffMultiRepo
+    description: "/diff 多仓库标签行子开关（默认启用；挂在 DiffMultiRepo 下，开启后为 Repo 来源渲染「  仓库: {标签}」行，关闭只隐藏标签行、Repo 来源 tab 与按仓库取 diff 仍生效）"

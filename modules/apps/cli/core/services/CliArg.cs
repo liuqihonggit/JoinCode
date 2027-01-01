@@ -21,6 +21,10 @@ public enum CliArg {
     [CliOption(JccCliArgEnumConstants.Prompt, "-p", "非交互模式提示词", AcceptsValue = true, Category = "基础", Example = "jcc -p \"解释这段代码\"")]
     Prompt,
 
+    /// <summary>从 UTF-8 文本文件读取非交互提示词（--file &lt;路径&gt;）</summary>
+    [CliOption(JccCliArgEnumConstants.PromptFile, "", "从 UTF-8 文本文件读取提示词（多行/含中文，自动去除 BOM）", AcceptsValue = true, Category = "基础", Example = "jcc --file prompt.txt")]
+    PromptFile,
+
     /// <summary>指定模型</summary>
     [CliOption(JccCliArgEnumConstants.Model, "-m", "指定模型", AcceptsValue = true, Category = "基础", Example = "jcc -m <model-id> -p \"hello\"", EnvVar = "JCC_MODEL_ID")]
     Model,

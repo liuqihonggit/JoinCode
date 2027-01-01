@@ -98,7 +98,12 @@ public sealed class DiffCommand : ChatCommandBase {
             break;
             default:
             Diag.WriteLifecycle("[DIAG-DIFF] ShowInteractiveDiffAsync start");
-            await ShowInteractiveDiffAsync(context.GetCommandServices().TurnDiffProvider, context.CancellationToken, context.GetCommandServices().FileSystem, gitRunner).ConfigureAwait(false);
+            await ShowInteractiveDiffAsync(
+                context.GetCommandServices().TurnDiffProvider,
+                context.CancellationToken,
+                context.GetCommandServices().FileSystem,
+                gitRunner,
+                context.GetCommandServices().WorkspaceService).ConfigureAwait(false);
             Diag.WriteLifecycle("[DIAG-DIFF] ShowInteractiveDiffAsync end");
             break;
         }
@@ -107,9 +112,9 @@ public sealed class DiffCommand : ChatCommandBase {
     /// <summary>
     /// 交互式 diff 浏览器 — 对齐 TS DiffDialog 主流程
     /// </summary>
-    private static async Task ShowInteractiveDiffAsync(ITurnDiffProvider? turnDiffProvider, CancellationToken cancellationToken, IFileSystem fs, IGitCommandRunner gitRunner) {
+    private static async Task ShowInteractiveDiffAsync(ITurnDiffProvider? turnDiffProvider, CancellationToken cancellationToken, IFileSystem fs, IGitCommandRunner gitRunner, IWorkspaceService? workspaceService = null) {
         var gitDiffService = new GitDiffService(fs, gitRunner);
-        var dialogRenderer = new DiffDialogRenderer();
+        var dialogRenderer = new DiffDialogRenderer { ShowRepositoryLabel = JccFeatureFlags.DiffMultiRepoLabelEnabled };
         var fileListRenderer = new DiffFileListRenderer();
         var turnDiffService = turnDiffProvider as TurnDiffService;
         var diffData = await gitDiffService.FetchDiffDataAsync(cancellationToken).ConfigureAwait(false);
@@ -117,14 +122,22 @@ public sealed class DiffCommand : ChatCommandBase {
             ShowNonInteractiveDiff(dialogRenderer, diffData);
             return;
         }
-        var (sources, turnDiffLookup) = BuildDiffSources(turnDiffService);
+        var (sources, turnDiffLookup) = DiffSourceAssembly.BuildBaseSources(turnDiffService);
+        var repoDiffByRoot = new Dictionary<string, DiffData>(StringComparer.OrdinalIgnoreCase);
+        if (JccFeatureFlags.DiffMultiRepoEnabled) {
+            var currentDirectory = await ResolveCurrentRepoRootAsync(gitRunner, fs, cancellationToken).ConfigureAwait(false);
+            var candidates = workspaceService?.GetAdditionalDirectories() ?? [];
+            var repoSources = await DiffRepoSourceBuilder.BuildAsync(gitRunner, fs, currentDirectory, candidates, cancellationToken).ConfigureAwait(false);
+            sources.InsertRange(1, repoSources);
+        }
         var state = new DiffDialogState {
             DiffData = diffData, ViewMode = DiffViewMode.List, SelectedIndex = 0, SourceIndex = 0,
             Sources = sources, ScrollOffset = 0
         };
         var escCount = 0;
         while (!cancellationToken.IsCancellationRequested) {
-            state = ResolveCurrentSourceDiff(state, turnDiffService, turnDiffLookup, diffData);
+            state = await EnsureRepoDiffDataAsync(state, repoDiffByRoot, gitDiffService, cancellationToken).ConfigureAwait(false);
+            state = ResolveCurrentSourceDiff(state, turnDiffService, turnDiffLookup, diffData, repoDiffByRoot);
             TerminalHelper.WriteRaw($"{AnsiControlEnumConstants.ClearScreen}{AnsiControlEnumConstants.CursorHome}");
             TerminalHelper.WriteRaw(dialogRenderer.Render(state));
             var key = TerminalHelper.ReadKey(true);
@@ -143,24 +156,51 @@ public sealed class DiffCommand : ChatCommandBase {
         TerminalHelper.WriteLine(output);
     }
 
-    private static (List<DiffSource> Sources, Dictionary<int, TurnDiff> Lookup) BuildDiffSources(TurnDiffService? turnDiffService) {
-        var sources = new List<DiffSource> { new DiffSource.Current() };
-        var turnDiffLookup = new Dictionary<int, TurnDiff>();
-        if (turnDiffService is not null) {
-            foreach (var turn in turnDiffService.GetFullTurnDiffs()) {
-                sources.Add(new DiffSource.Turn(turn.TurnIndex, turn.UserPromptPreview));
-                turnDiffLookup[turn.TurnIndex] = turn;
+    private static async Task<DirectoryPath> ResolveCurrentRepoRootAsync(IGitCommandRunner gitRunner, IFileSystem fs, CancellationToken cancellationToken) {
+        try {
+            var probe = await gitRunner.ExecuteAsync(
+                "rev-parse --show-toplevel", DirectoryPath.From(fs.GetCurrentDirectory()), cancellationToken).ConfigureAwait(false);
+            if (probe.Success && !string.IsNullOrWhiteSpace(probe.Output)) {
+                return DirectoryPath.From(probe.Output.Trim().TrimEnd('\r', '\n'));
             }
+        } catch (Exception ex) {
+            // 探测失败时回退当前目录，附加目录去重以 cwd 为基准
+            Diag.WriteLifecycle($"[DIAG-DIFF] rev-parse --show-toplevel fail: {ex.Message}");
         }
-        return (sources, turnDiffLookup);
+
+        return DirectoryPath.From(fs.GetCurrentDirectory());
     }
 
-    private static DiffDialogState ResolveCurrentSourceDiff(DiffDialogState state, TurnDiffService? turnDiffService, Dictionary<int, TurnDiff> turnDiffLookup, DiffData diffData) {
+    private static async Task<DiffDialogState> EnsureRepoDiffDataAsync(
+        DiffDialogState state,
+        Dictionary<string, DiffData> repoDiffByRoot,
+        GitDiffService gitDiffService,
+        CancellationToken cancellationToken) {
+        if (state.Sources.Count == 0 || state.Sources[state.SourceIndex] is not DiffSource.Repo repo) {
+            return state;
+        }
+
+        var rootText = repo.RepositoryDirectory.Value;
+        if (repoDiffByRoot.ContainsKey(rootText)) return state;
+        var data = await gitDiffService.FetchDiffDataAsync(repo.RepositoryDirectory, cancellationToken).ConfigureAwait(false);
+        repoDiffByRoot[rootText] = data;
+        return state;
+    }
+
+    private static DiffDialogState ResolveCurrentSourceDiff(
+        DiffDialogState state,
+        TurnDiffService? turnDiffService,
+        Dictionary<int, TurnDiff> turnDiffLookup,
+        DiffData diffData,
+        IReadOnlyDictionary<string, DiffData> repoDiffByRoot) {
         var currentSource = state.Sources.Count > 0 ? state.Sources[state.SourceIndex] : null;
         var currentTurn = currentSource as DiffSource.Turn;
+        var currentRepo = currentSource as DiffSource.Repo;
         var currentDiffData = currentTurn is not null && turnDiffLookup.TryGetValue(currentTurn.TurnIndex, out var td)
             ? (turnDiffService ?? throw new InvalidOperationException("TurnDiffService required for turn diff")).TurnDiffToDiffData(td)
-            : diffData;
+            : currentRepo is not null && repoDiffByRoot.TryGetValue(currentRepo.RepositoryDirectory.Value, out var repoData)
+                ? repoData
+                : diffData;
         return state with { DiffData = currentDiffData };
     }
 

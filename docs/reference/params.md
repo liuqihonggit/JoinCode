@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **182** / 阈值 **6** / 参数 **1226** / TUI 参数 **115**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **188** / 阈值 **6** / 参数 **1226** / TUI 参数 **119**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -211,6 +211,12 @@
 | `TuiWorkspace` | false | `JCC_TUI_WORKSPACE` | TUI 多栏工作区总开关（默认关闭；开启后 Ctrl+X w 或 /workspace 在主对话右侧打开工作区面板，支持文档/代码/图片预览与子代理转录并排视图，对齐 Codex 0.171） |
 | `TuiWorkspacePreview` | true | `JCC_TUI_WORKSPACE_PREVIEW` | TUI 多栏工作区-文件预览子开关（默认启用；挂在 TuiWorkspace 下，开启时 /workspace <path> 可在右侧栏预览文档、代码与 PNG 图片） |
 | `TuiWorkspaceSubagent` | true | `JCC_TUI_WORKSPACE_SUBAGENT` | TUI 多栏工作区-子代理转录子开关（默认启用；挂在 TuiWorkspace 下，开启时工作区显示子代理面板与最近活动转录） |
+| `ConfigListFold` | false | `JCC_CONFIG_LIST_FOLD` | /config list「已知配置项」分组折叠密度（默认关闭；开启后按键前缀分组汇总、默认只列已设置键，/config list all 展开完整清单；关闭保持旧平铺逐字输出） |
+| `CompactKeepFirstUser` | false | `JCC_COMPACT_KEEP_FIRST_USER` | 压缩切窗后保留首条用户消息（默认关闭；开启后 handoff/MapReduce 切窗把压缩前最早的一条用户文本消息置顶保留在新窗口，跳过空文本与既往压缩摘要；关闭时逐位沿用既有切窗行为，最早一条用户消息随旧窗口归档） |
+| `ConfigListFoldHint` | true | `JCC_CONFIG_LIST_FOLD_HINT` | /config list 分组折叠视图末尾「查看完整清单: /config list all」提示行（挂在 ConfigListFold 下；默认启用；关闭时分组视图不输出该提示行，总开关关闭不进入折叠视图） |
+| `CompactKeepFirstUserSkipSummary` | true | `JCC_COMPACT_KEEP_FIRST_USER_SKIP_SUMMARY` | 保留首条用户消息时是否跳过既往压缩摘要消息（总开关 CompactKeepFirstUser 下；默认开启跳过摘要、继续找下一条合格用户消息；关闭时摘要消息也可作为置顶候选，仅跳过 system/tool/空文本） |
+| `DiffMultiRepo` | false | `JCC_DIFF_MULTI_REPO` | /diff 多仓库标签页总开关（默认关闭；开启后交互式 /diff 为工作区附加目录中识别出的其它 Git 仓库各生成一个来源 tab，切换到对应 tab 时按该仓库目录取 diff；关闭时来源集合、渲染与左右键切换与旧版逐字一致） |
+| `DiffMultiRepoLabel` | true | `JCC_DIFF_MULTI_REPO_LABEL` | /diff 多仓库标签行子开关（默认启用；挂在 DiffMultiRepo 下，开启后为 Repo 来源渲染「  仓库: {标签}」行，关闭只隐藏标签行、Repo 来源 tab 与按仓库取 diff 仍生效） |
 
 ## 安全阈值（thresholds）
 
@@ -1535,6 +1541,7 @@
 | `CellDiffer.MergeGapThreshold` | int | 8 | 帧差分段合并的最大间隙列数 |
 | `CommandGrouping.RecentLimit` | int | 5 | 最近使用组条数上限（基准 top 5 recently used skills）。 |
 | `CommandUsageMemory.DefaultCapacity` | int | 32 | 命令使用记忆默认容量 |
+| `Composer.FailureHint` | int | 0 | 上一回合失败/中断后空输入框的可行动占位提示（对齐 Claude Code 2.1.326）：1 = 失败回合且输入为空时 placeholder 改为「上次请求失败 — 可直接重试、修改描述后发送，或 /status 查看诊断」；0 = 关闭，占位文案保持既有默认值逐字不变。提交/成功响应/开始输入后恢复默认占位。 |
 | `Demo.AutoSwarmDelayMs` | int | 800 | Demo --auto-swarm 首帧渲染完成后到自动键入 swarm 的等待毫秒数 |
 | `EscapeFlushPolicy.NormalTimeoutMs` | int | 50 | 普通 ESC 前缀超时阈值（ms — 序列后半段通常原子到达，50ms 足够覆盖慢链路分裂）。 |
 | `EscapeFlushPolicy.PasteTimeoutMs` | int | 500 | 粘贴前缀超时阈值（ms — 大块粘贴跨包传输，基准 PASTE_TIMEOUT）。 |
@@ -1580,6 +1587,7 @@
 | `ReplShell.TickMs` | int | 50 | 动画 tick 周期（基准 spinner setInterval 50ms）。 |
 | `ReplView.CompactRowsThreshold` | int | 24 | 小终端塌缩阈值（TASK066 F3 — 基准 PromptInputFooter.tsx:110 isShort = rows &lt; 24： 全屏 bottom slot flexShrink=0 每行挤占消息区，行数不足先丢可选行 — footer 附加行 （C# Row2 通知/告警/Token 警告 — 基准塌 StatusLine）+ spinner lastToolInfo 行 （ICompactAware 投影抑制）；工具进度域 rows &lt; N*9+7 塌缩在 Driver 侧既有实现 （ToolFoldingPolicy.ShouldCondense — AgentTool/UI.tsx:469-470 公式）。 rows ≥ 阈值零破坏走原路径。 |
 | `ReplView.FoldStep` | int | 50 | 折叠推进步长（基准 MESSAGE_CAP_STEP=50 — 量化推进，减少每帧头部裁剪位移抖动）。 |
+| `ReplView.JumpToBottomPill` | int | 0 | 滚离底部时消息区右下渲染可点击回底胶囊（Jump to bottom，对齐 Kimi Code 2.1）：1 = 开启胶囊徽标（滚离底部且有可滚动历史时显示，未读数 > 0 追加条数，点击或既有 Ctrl+End 热键回底）；0 = 关闭，保持既有 footer 左侧纯文本 ScrollAwayHint 提示，渲染与行为逐字不变。 |
 | `ReplView.VisibleItemLimit` | int | 200 | 渲染项数上限（超出触发头部折叠 — 基准 MAX_MESSAGES_WITHOUT_VIRTUALIZATION=200， 非虚拟化渲染内存守卫；被裁内容已滚入终端 scrollback 可回看）。 |
 | `RipgrepSearcher.MaxCountPerFile` | int | 50 | 快速搜索每文件最大命中数 |
 | `ScrollBox.DefaultOverscanRows` | int | 80 | 虚拟滚动默认预渲染行数 |
@@ -1614,6 +1622,7 @@
 | `TokenUsageTracker.WarningBufferTokens` | long | 20000 | 警告显示缓冲（基准 WARNING_THRESHOLD_BUFFER_TOKENS = 20000 — 触发线再减得显示阈值）。 |
 | `ToolErrorJsonText.MaxDetails` | int | 3 | 工具错误 JSON 详情最多展示项数 |
 | `ToolFoldingPolicy.EstimatedLinesPerTool` | int | 9 | 单工具渲染行数估值（小终端塌缩估算 — AgentTool/UI.tsx ESTIMATED_LINES_PER_TOOL）。 |
+| `ToolFoldingPolicy.GroupConsecutive` | int | 1 | 连续同类工具调用聚合折叠开关（1=聚合，默认；0=逐项不聚合，每个工具调用独立成项 — 对齐 Kimi Code 2.6 /settings 折叠密度 / transcript ungrouped）。 |
 | `ToolFoldingPolicy.MaxApiErrorChars` | int | 1000 | API 错误正文显示上限字符（TASK069-E4 — 对齐基准 AssistantTextMessage.tsx:19 MAX_API_ERROR_CHARS=1000：超限截断 + 展开引导，ctrl+o 进 transcript 看全文）。 |
 | `ToolFoldingPolicy.MaxErrorRenderLines` | int | 10 | 错误结果块渲染行数上限（FallbackToolUseErrorMessage MAX_RENDERED_LINES=10 — 错误内容整体渲染为红块，超出截断并给展开引导）。 |
 | `ToolFoldingPolicy.MaxToolOutputLines` | int | 3 | 工具输出折叠预览行数上限（Bash 结果形态） |
@@ -1629,6 +1638,7 @@
 | `UserMessageTruncator.HeadChars` | int | 2500 | 用户消息截断保留头部字符数 |
 | `UserMessageTruncator.MaxDisplayChars` | int | 10000 | 显示字符上限（基准 MAX_DISPLAY_CHARS）。 |
 | `UserMessageTruncator.TailChars` | int | 2500 | 用户消息截断保留尾部字符数 |
+| `Vim.CursorShape` | int | 0 | Vim 模式终端光标形状切换开关（0=关闭，默认，零序列发射；1=开启：NORMAL 稳定块状 DECSCUSR 2 q、INSERT 稳定竖线 DECSCUSR 6 q，退出复位 DECSCUSR 0 q — 对齐 Codex 0.180 steady block/bar）。 |
 | `WheelSpeedTracker.AccelMax` | double | 6 | 加速度上限 — 基准 WHEEL_ACCEL_MAX（ScrollKeybindingHandler.tsx:49）； 有效 cap = max(本值, base×2)（:262 — 高 base 旋钮时上限随之上抬）。 |
 | `WheelSpeedTracker.AccelStep` | double | 0.3 | 窗内乘数步进 — 基准 WHEEL_ACCEL_STEP（ScrollKeybindingHandler.tsx:48）： 浮点累积（非整数计数），返回时 floor。 |
 | `WheelSpeedTracker.AccelWindowMs` | long | 40 | 加速度判定窗（ms）— 基准 WHEEL_ACCEL_WINDOW_MS（ScrollKeybindingHandler.tsx:47）： 间隔 ≤ 窗的连续事件 ramp；基准 :259 gap &gt; 窗才重置（gap=40 恰在窗内）。 |

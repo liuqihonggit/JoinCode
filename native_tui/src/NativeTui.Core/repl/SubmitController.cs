@@ -38,6 +38,10 @@ internal sealed class SubmitController(ReplShell host) {
 
     public void SubmitCore(string text, string expanded, IReadOnlyDictionary<int, string>? pastedContents = null, bool skipIdleCheck = false, IReadOnlyList<ImageAttachment>? frozenAttachments = null)
     {
+        // 新提交：清失败标记（宿主态 + 视图镜像双写 — 失败占位提示随新提交恢复默认；
+        // 与 ReplBridgeDriver 的置位/清零通道对应，见 Composer.FailureHint 接线说明）
+        host._hostState.TurnFailed = false;
+        host._collab.View.TurnFailed = false;
         if (!skipIdleCheck && host.ShouldPromptIdleReturn(text)) { host.BeginIdleReturn(text, expanded); return; }
         var attachments = frozenAttachments ?? host.TakeSubmittedAttachments(text);
         host._inputState.History.Add(text, pastedContents);

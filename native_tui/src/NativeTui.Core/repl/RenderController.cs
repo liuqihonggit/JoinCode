@@ -308,7 +308,8 @@ internal sealed class RenderController(ReplShell host) {
               + DecPrivateMode.Disable(DecPrivateModeKind.MouseClickTracking)
             : string.Empty;
         var kittyDisable = host._renderState.KittyKeyboard ? KittyKeyboardProtocol.Disable : string.Empty;
-        host._output.Write(sequences + DecPrivateMode.Disable(DecPrivateModeKind.BracketedPaste) + mouseDisable + focusDisable + kittyDisable);
+        // Vim 光标形状开关开启时尾对称复位默认光标（DECSCUSR 0 q；关闭 = 空串，旧序列逐字不变）
+        host._output.Write(sequences + DecPrivateMode.Disable(DecPrivateModeKind.BracketedPaste) + mouseDisable + focusDisable + kittyDisable + VimController.CursorShapeResetSequence);
         host._hostState.TerminalStatus?.Shutdown();
         host._output.Flush();
         ReplShell.DrainPendingConsoleInput();

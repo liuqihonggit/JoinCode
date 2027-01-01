@@ -24,8 +24,9 @@ public sealed class PromptInputBox
     /// cursorCol 为文本内偏移（0 = 首字符之前），经 LocateVisualCursor 投影到视觉行/列
     ///（光标在折行后段仍可见 — 旧右界截断行为废弃）。
     /// ghostSuffix 非空时以 dim 色渲染在末可见视觉行文本之后。
+    /// placeholderOverride 非空时替换默认占位文案（空输入且非 busy 才消费；null = 默认占位零变化）。
     /// </summary>
-    public void Render(Screen screen, Rect frame, Theme theme, string text, int cursorCol, bool busy = false, string ghostSuffix = "", InputMode inputMode = InputMode.Prompt)
+    public void Render(Screen screen, Rect frame, Theme theme, string text, int cursorCol, bool busy = false, string ghostSuffix = "", InputMode inputMode = InputMode.Prompt, string? placeholderOverride = null)
     {
         // TASK074 D2 — Bash mode 边框 Dim + 提示符 ! （对齐基准 PromptInputModeIndicator.tsx:82 mode==='bash' → ! bashBorder）
         var bashMode = inputMode == InputMode.Bash;
@@ -44,9 +45,11 @@ public sealed class PromptInputBox
         RenderTextLines(screen, frame, text, visualLines, topLine, promptStyle, promptChar);
         if (text.Length == 0 && !busy && string.IsNullOrEmpty(ghostSuffix) && frame.Width > PromptWidth + 4)
         {
-            var placeholder = bashMode
-                ? "输入 Shell 命令，Enter 执行 · Esc 返回"
-                : "输入消息，Enter 发送 · / 命令 · ? 快捷键";
+            var placeholder = placeholderOverride is { Length: > 0 }
+                ? placeholderOverride
+                : bashMode
+                    ? "输入 Shell 命令，Enter 执行 · Esc 返回"
+                    : "输入消息，Enter 发送 · / 命令 · ? 快捷键";
             var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
             screen.WriteText(frame.Y + 1, frame.X + PromptWidth + 1, placeholder, dim, frame.Right);
         }

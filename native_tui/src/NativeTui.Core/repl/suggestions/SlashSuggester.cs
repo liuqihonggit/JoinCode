@@ -245,7 +245,8 @@ public sealed class SlashSuggester
     }
 
     /// <summary>TASK407 多 token 参数匹配 — 当前 token 为第一个时走静态值域/占位提示；
-    /// 已有前置 token 时按规范化后的前置序列查 NestedArguments 值域（如 /mcp remove → 服务器名）。</summary>
+    /// 已有前置 token 时按规范化后的前置序列查 NestedArguments 值域（如 /mcp remove → 服务器名）；
+    /// 当前 token 以 - 开头时走选项名/选项值域分支（如 /mcp add &lt;name&gt; -t stdio）。</summary>
     private static List<CommandSuggestion> MatchContextualArgument(CommandSuggestion command, string argumentPrefix)
     {
         var lastSpace = argumentPrefix.LastIndexOf(' ');
@@ -255,9 +256,40 @@ public sealed class SlashSuggester
         }
 
         var preceding = NormalizeTokens(argumentPrefix[..lastSpace]);
+        var currentPrefix = argumentPrefix[(lastSpace + 1)..];
+
+        // 前置 token 是已知选项时，当前 token 是该选项的取值（如 `-t stdio` 的 stdio 前缀，不再要求以 - 开头）
+        var lastPrecedingToken = preceding.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+        if (lastPrecedingToken is not null
+            && command.FlagValueFor(lastPrecedingToken) is { Length: > 0 } flagDomain)
+        {
+            return FilterArgumentValues(flagDomain, currentPrefix);
+        }
+
+        if (currentPrefix.Length > 0 && currentPrefix[0] == '-')
+        {
+            return MatchFlagArgument(command, preceding, currentPrefix);
+        }
+
         var nested = preceding.Length > 0 ? command.NestedArgumentsFor(preceding) : null;
         return nested is { Length: > 0 }
-            ? FilterArgumentValues(nested, argumentPrefix[(lastSpace + 1)..])
+            ? FilterArgumentValues(nested, currentPrefix)
+            : [];
+    }
+
+    /// <summary>选项 token 补全 — 前置 token 是已知选项时补该选项值域（如 -t 后补传输类型）；
+    /// 否则补选项名清单（短/长形式）；命令未声明选项值域时为空。</summary>
+    private static List<CommandSuggestion> MatchFlagArgument(CommandSuggestion command, string preceding, string currentPrefix)
+    {
+        var lastPrecedingToken = preceding.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+        if (lastPrecedingToken is not null
+            && command.FlagValueFor(lastPrecedingToken) is { Length: > 0 } domain)
+        {
+            return FilterArgumentValues(domain, currentPrefix);
+        }
+
+        return command.FlagArguments is { Length: > 0 } flags
+            ? FilterArgumentValues(flags, currentPrefix)
             : [];
     }
 
@@ -300,6 +332,18 @@ public sealed class SlashSuggester
         }
 
         var preceding = NormalizeTokens(argumentPrefix[..lastSpace]);
+        var currentPrefix = argumentPrefix[(lastSpace + 1)..];
+        var lastPrecedingToken = preceding.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+        if (lastPrecedingToken is not null && command.FlagValueFor(lastPrecedingToken) is { Length: > 0 })
+        {
+            return true;
+        }
+
+        if (currentPrefix.Length > 0 && currentPrefix[0] == '-')
+        {
+            return command.FlagArguments is { Length: > 0 };
+        }
+
         return preceding.Length > 0 && command.NestedArgumentsFor(preceding) is { Length: > 0 };
     }
 

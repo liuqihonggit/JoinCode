@@ -465,3 +465,19 @@ params:
     type: int
     default: 8388608
     description: "工作区图片预览文件大小上限（字节，8 MB）"
+  - key: ToolFoldingPolicy.GroupConsecutive
+    type: int
+    default: 1
+    description: "连续同类工具调用聚合折叠开关（1=聚合，默认；0=逐项不聚合，每个工具调用独立成项 — 对齐 Kimi Code 2.6 /settings 折叠密度 / transcript ungrouped）。"
+  - key: Vim.CursorShape
+    type: int
+    default: 0
+    description: "Vim 模式终端光标形状切换开关（0=关闭，默认，零序列发射；1=开启：NORMAL 稳定块状 DECSCUSR 2 q、INSERT 稳定竖线 DECSCUSR 6 q，退出复位 DECSCUSR 0 q — 对齐 Codex 0.180 steady block/bar）。"
+  - key: ReplView.JumpToBottomPill
+    type: int
+    default: 0
+    description: "滚离底部时消息区右下渲染可点击回底胶囊（Jump to bottom，对齐 Kimi Code 2.1）：1 = 开启胶囊徽标（滚离底部且有可滚动历史时显示，未读数 > 0 追加条数，点击或既有 Ctrl+End 热键回底）；0 = 关闭，保持既有 footer 左侧纯文本 ScrollAwayHint 提示，渲染与行为逐字不变。"
+  - key: Composer.FailureHint
+    type: int
+    default: 0
+    description: "上一回合失败/中断后空输入框的可行动占位提示（对齐 Claude Code 2.1.326）：1 = 失败回合且输入为空时 placeholder 改为「上次请求失败 — 可直接重试、修改描述后发送，或 /status 查看诊断」；0 = 关闭，占位文案保持既有默认值逐字不变。提交/成功响应/开始输入后恢复默认占位。"

@@ -591,6 +591,7 @@ public sealed partial class ReplShell
         ApplyCallbackOptions(options);
         ApplyInputOptions(options);
         InitializeControllers(options, ResolveStreamingAllowed(options.AllowStreamingText));
+        ApplyVimCursorShape();
     }
 
     private void ApplyPresentationOptions(ReplShellOptions options)

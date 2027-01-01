@@ -44,6 +44,15 @@ public static class Csi
     /// <summary>滚动区内下滚 n 行。</summary>
     public static string ScrollDown(int n) => n <= 1 ? "\x1b[T" : $"\x1b[{n}T";
 
+    /// <summary>DECSCUSR 稳定块状光标（Ps=2 — Vim NORMAL 模式）。</summary>
+    public static string CursorShapeBlockSteady() => "\x1b[2 q";
+
+    /// <summary>DECSCUSR 稳定竖线光标（Ps=6 — Vim INSERT 模式）。</summary>
+    public static string CursorShapeBarSteady() => "\x1b[6 q";
+
+    /// <summary>DECSCUSR 恢复终端默认光标形状（Ps=0 — 退出/崩溃兜底复位）。</summary>
+    public static string CursorShapeDefault() => "\x1b[0 q";
+
     /// <summary>DEC 2026 同步输出开始 — 整帧原子上屏消除闪烁。</summary>
     public static string SynchronizedOutputBegin() => DecPrivateMode.Enable(DecPrivateModeKind.SynchronizedOutput);
 

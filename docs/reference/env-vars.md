@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **274** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **276** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -49,6 +49,8 @@
 | `JCC_CODE_EXECUTION_TIMEOUT` | 沙箱与安全 | 用户 | 代码执行超时限制（秒）。 | `modules/guard/guard_configuration/core/mapping/SettingsMapper.cs` |
 | `JCC_COMPOSER_UNDO_ATTACHMENTS` | 工具与外围 | 用户 | 输入区撤销重做-附件恢复子开关（默认启用；挂在 JCC_COMPOSER_UNDO_REDO 下，开启时撤销/重做同步恢复图片附件列表与编号）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
 | `JCC_COMPOSER_UNDO_REDO` | 工具与外围 | 用户 | 提示词输入区撤销重做总开关（默认关闭；开启后非 Vim 输入区 Ctrl+Shift+Z 重做，撤销/重做可恢复大段粘贴登记与图片附件，对齐 Codex 0.171）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
+| `JCC_CONFIG_LIST_FOLD` | 工具与外围 | 用户 | /config list「已知配置项」分组折叠密度（默认关闭；开启后按键前缀分组汇总、默认只列已设置键，/config list all 展开完整清单）。 | `modules/composition/composition_tests/config_fold/ConfigListFoldCommandTests.cs` |
+| `JCC_CONFIG_LIST_FOLD_HINT` | 工具与外围 | 用户 | /config list 分组折叠视图「查看完整清单: /config list all」提示行子开关（挂在 JCC_CONFIG_LIST_FOLD 下，默认启用；关闭时分组视图不输出该提示行）。 | `modules/composition/composition_tests/config_fold/ConfigListFoldCommandTests.cs` |
 | `JCC_CONSOLE_MODE` | 界面与终端 | 诊断 | 控制台输出实现选择（诊断用）。 | `modules/abstractions/infrastructure/io/console/ConsoleOutputFactory.cs` |
 | `JCC_COORDINATOR_MODE` | 运行时与会话 | 内部 | 协调器模式开关（多代理编排）。 | `modules/cognition/prompts/core/SystemPromptProviderOptions.cs`, `modules/llm/agents_services_support/AgentRoleProfileRegistry.cs` |
 | `JCC_CUSTOM_MODEL_OPTION` | 模型与供应商 | 用户 | 自定义模型选项标识（模型目录覆盖）。 | `modules/abstractions/abstractions_configuration/llm/ModelCatalog.cs` |
@@ -162,8 +164,8 @@
 | `JCC_PLUGIN_REDIRECTS` | 工具与外围 | 用户 | 插件重定向子开关（默认启用；挂在 JCC_PLUGIN_MANIFEST_TOOLS 下，关闭时 plugins.redirects 不生效）。 | `modules/composition/composition_tests/plugin/PluginCommandManifestTests.cs` |
 | `JCC_PLUGIN_VALIDATE` | 工具与外围 | 用户 | 插件清单校验子开关（默认启用；挂在 JCC_PLUGIN_MANIFEST_TOOLS 下，关闭时 /plugin validate 不执行）。 | `modules/composition/composition_tests/plugin/PluginCommandManifestTests.cs` |
 | `JCC_POWERSHELL_PATH` | 工具与外围 | 用户 | PowerShell 可执行文件路径覆盖。 | `modules/cognition/hands_shell/system_actuator/instances/PowerShellSystemActuator.cs` |
-| `JCC_PRE_SKILL_INLINE_HOOK` | 工具与外围 | 用户 | 技能内联 Shell 命令 Hook 总开关（默认关闭；开启后技能 / 命令加载时派发 PreSkillShellCommand hook 判定内联命令，对齐 Claude Code 2.1.332）。 | `modules/guard/guard_hooks_tests/lifecycle/PreSkillShellCommandHookManagerTests.cs` |
-| `JCC_PRE_SKILL_INLINE_HOOK_STRIP` | 工具与外围 | 用户 | 技能内联 Shell 命令 Hook-剥离子开关（默认启用；挂在 JCC_PRE_SKILL_INLINE_HOOK 下，关闭时 hook 拒绝只记消息不从正文剥离命令）。 | `modules/guard/guard_hooks_tests/lifecycle/PreSkillShellCommandHookManagerTests.cs` |
+| `JCC_PRE_SKILL_INLINE_HOOK` | 工具与外围 | 用户 | 技能内联 Shell 命令 Hook 总开关（默认关闭；开启后技能 / 命令加载时派发 PreSkillShellCommand hook 判定内联命令，对齐 Claude Code 2.1.332）。 | `modules/composition/composition_tests/custom_chat_hooks/CustomChatCommandHookTest.cs`, `modules/guard/guard_hooks_tests/lifecycle/PreSkillShellCommandHookManagerTests.cs` |
+| `JCC_PRE_SKILL_INLINE_HOOK_STRIP` | 工具与外围 | 用户 | 技能内联 Shell 命令 Hook-剥离子开关（默认启用；挂在 JCC_PRE_SKILL_INLINE_HOOK 下，关闭时 hook 拒绝只记消息不从正文剥离命令）。 | `modules/composition/composition_tests/custom_chat_hooks/CustomChatCommandHookTest.cs`, `modules/guard/guard_hooks_tests/lifecycle/PreSkillShellCommandHookManagerTests.cs` |
 | `JCC_PROBE` | 运行时与会话 | 诊断 | 启动期行为门禁探针（JCC_PROBE=1 时启用）。 | `modules/composition/pipelines/registration/DataDrivenPipelineComposition.Registration.cs` |
 | `JCC_PROCESS_MODE` | 运行时与会话 | 诊断 | 进程服务实现模式（诊断用）。 | `modules/abstractions/infrastructure/io/process/ProcessServiceFactory.cs` |
 | `JCC_PROFILE` | 运行时与会话 | 用户 | 运行 profile 选择。 | `modules/guard/guard_configuration/core/mapping/EnvOverrideApplier.cs` |

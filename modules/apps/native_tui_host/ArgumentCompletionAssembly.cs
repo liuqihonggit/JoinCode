@@ -58,7 +58,12 @@ internal static class ArgumentCompletionAssembly
         return command.Name.ToLowerInvariant() switch
         {
             "advisor" => command with { Arguments = completion.AdvisorArguments },
-            "mcp" => command with { NestedArguments = BuildMcpNested(completion.McpServers) },
+            "mcp" => command with
+            {
+                NestedArguments = BuildMcpNested(completion.McpServers),
+                FlagArguments = BuildMcpFlagArguments(),
+                FlagValueArguments = BuildMcpFlagValueArguments(),
+            },
             "plugin" => command with { NestedArguments = BuildPluginNested(completion.PluginNames) },
             "config" => command with { NestedArguments = BuildConfigNested(completion.ConfigKeys) },
             "effort" => command with { Arguments = MergeEffortValues(command.ArgumentValues) },
@@ -182,6 +187,40 @@ internal static class ArgumentCompletionAssembly
         return map;
     }
 
+    /// <summary>/mcp add 传输类型候选（与 McpCommand 校验接受值一致：stdio/sse/http/websocket）。</summary>
+    private static readonly string[] McpTransports =
+    [
+        McpTransportType.Stdio.ToValue(),
+        McpTransportType.Sse.ToValue(),
+        McpTransportType.Http.ToValue(),
+        McpTransportType.WebSocket.ToValue(),
+    ];
+
+    /// <summary>/mcp add 作用域候选 — 仅 user/project；local 被 McpCommand.IsSupportedScope 排除。</summary>
+    private static readonly string[] McpScopes = ["user", "project"];
+
+    /// <summary>/mcp add 选项名候选（短/长形式；-e 取值为 KEY=VALUE 无固定值域；--web 受 McpAddWeb 总开关门控）。</summary>
+    private static string[] BuildMcpFlagArguments()
+    {
+        var flags = new List<string> { "-t", "--transport", "-s", "--scope", "-e", "--env" };
+        if (JccFeatureFlags.McpAddWebEnabled)
+        {
+            flags.Add("--web");
+        }
+
+        return [.. flags];
+    }
+
+    /// <summary>/mcp add 选项值域 — 传输类型与作用域；短/长形式同值域。</summary>
+    private static IReadOnlyDictionary<string, string[]> BuildMcpFlagValueArguments() =>
+        new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["-t"] = McpTransports,
+            ["--transport"] = McpTransports,
+            ["-s"] = McpScopes,
+            ["--scope"] = McpScopes,
+        };
+
     /// <summary>/plugin 二级值域 — 启停/卸载/校验后补已加载插件名。</summary>
     private static IReadOnlyDictionary<string, string[]>? BuildPluginNested(string[] pluginNames)
     {
@@ -199,7 +238,7 @@ internal static class ArgumentCompletionAssembly
         };
     }
 
-    /// <summary>/config 二级值域 — 键操作后补已知配置键。</summary>
+    /// <summary>/config 二级值域 — 键操作后补已知配置键；set &lt;key&gt; 后补该键的第三 token 值域（布尔/枚举）。</summary>
     private static IReadOnlyDictionary<string, string[]>? BuildConfigNested(string[] configKeys)
     {
         if (configKeys.Length == 0)
@@ -207,14 +246,33 @@ internal static class ArgumentCompletionAssembly
             return null;
         }
 
-        return new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        var map = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
             ["get"] = configKeys,
             ["set"] = configKeys,
             ["remove"] = configKeys,
             ["where"] = configKeys,
         };
+
+        foreach (var (key, setting) in global::JoinCode.Abstractions.Configuration.Settings.ConfigKeyRegistry.All)
+        {
+            var domain = ConfigValueDomain(setting);
+            if (domain is { Length: > 0 })
+            {
+                map[$"set {key}"] = domain;
+            }
+        }
+
+        return map;
     }
+
+    /// <summary>/config set 第三 token 值域：布尔键 true/false；枚举键取静态选项；无静态选项的自由文本键不补候选。
+    /// 动态 GetOptions 委托不在补全快照期调用 —— 它可能触达模型目录/服务或网络，且装配时点 DI 服务未必就绪；
+    /// 当前注册表所有键均只声明静态 Options，跳过动态委托行为无损。</summary>
+    private static string[]? ConfigValueDomain(global::JoinCode.Abstractions.Configuration.Settings.ConfigSetting setting) =>
+        setting.Type == "boolean"
+            ? ["true", "false"]
+            : setting.Options is { Length: > 0 } ? setting.Options : null;
 
     /// <summary>/effort 值域补齐命令实际接受的 xhigh 别名（持久化规范为 max）。</summary>
     private static string[] MergeEffortValues(string[] values)

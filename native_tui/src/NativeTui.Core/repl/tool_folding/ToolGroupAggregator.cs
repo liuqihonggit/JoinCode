@@ -40,9 +40,13 @@ public sealed class ToolGroupAggregator
     /// <summary>当前展示 hint（null = 无；最新一次操作路径/模式，700ms 防闪烁结算后）。</summary>
     public string? HintText => _displayedHint;
 
-    /// <summary>判定工具是否纳入聚合 — Read/Grep/Glob 三类（基准 collapseReadSearch 收录口径）。</summary>
-    public static bool Accepts(string toolName) =>
-        toolName is ToolTitleFormatter.ReadTool or ToolTitleFormatter.GrepTool or ToolTitleFormatter.GlobTool;
+    /// <summary>判定工具是否纳入聚合 — Read/Grep/Glob 三类（基准 collapseReadSearch 收录口径）；
+    /// <see cref="ToolFoldingPolicy.GroupConsecutive"/> 关闭时逐项不聚合，全部不收（路由层逐条落位）。</summary>
+    public static bool Accepts(string toolName) => Accepts(toolName, ToolFoldingPolicy.GroupConsecutive);
+
+    /// <summary>收录口径纯判定（分组开关由测试注入；生产路径走 <see cref="Accepts(string)"/>）。</summary>
+    internal static bool Accepts(string toolName, bool groupConsecutive) =>
+        groupConsecutive && toolName is ToolTitleFormatter.ReadTool or ToolTitleFormatter.GrepTool or ToolTitleFormatter.GlobTool;
 
     /// <summary>
     /// 工具调用到达 — 分类计数（单调递增不回退）+ hint 派生（Read 取路径 / Grep/Glob 取

@@ -35,6 +35,7 @@ internal sealed class LifecycleController(ReplShell host) {
                 RedoEnabled = host._hostState.VimRedoKey,
             };
             host.RefreshVimFooter();
+            host.ApplyVimCursorShape();
         }
     }
 

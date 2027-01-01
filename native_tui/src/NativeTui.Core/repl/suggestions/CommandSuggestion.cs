@@ -10,6 +10,8 @@ namespace NativeTui.Core.Repl;
 /// <param name="Source">命令来源（空查询分组视图分组用 — builtin/user/project/policy；默认内置，宿主接线时注入）。</param>
 /// <param name="IsAvailableWithoutLogin">是否无需登录即可执行（本地诊断/会话管理等命令）。</param>
 /// <param name="NestedArguments">多 token 参数值域（键 = 当前 token 之前的参数序列，如 "set" / "enable" / "events subscribe"，值 = 下一 token 候选；TASK407 斜杠命令参数补全）。</param>
+/// <param name="FlagArguments">选项名候选（以 - 开头，如 -t / --transport；当前 token 为选项时投影，TASK407 §7 遗留缺口）。</param>
+/// <param name="FlagValueArguments">选项值域（键 = 选项 token，如 -t / --transport，值 = 该选项接受的取值清单；大小写不敏感）。</param>
 public sealed record CommandSuggestion(
     string Name,
     string Description,
@@ -19,7 +21,9 @@ public sealed record CommandSuggestion(
     string[]? Arguments = null,
     CommandSource Source = CommandSource.Builtin,
     bool IsAvailableWithoutLogin = false,
-    IReadOnlyDictionary<string, string[]>? NestedArguments = null)
+    IReadOnlyDictionary<string, string[]>? NestedArguments = null,
+    string[]? FlagArguments = null,
+    IReadOnlyDictionary<string, string[]>? FlagValueArguments = null)
 {
     /// <summary>静态参数值清单（null 安全化 — 空数组）。</summary>
     public string[] ArgumentValues => Arguments ?? [];
@@ -35,6 +39,25 @@ public sealed record CommandSuggestion(
         foreach (var pair in NestedArguments)
         {
             if (pair.Key.Equals(precedingTokens, StringComparison.OrdinalIgnoreCase))
+            {
+                return pair.Value;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>按选项 token 取该选项的值域（大小写不敏感；缺失返回 null）。</summary>
+    public string[]? FlagValueFor(string flag)
+    {
+        if (FlagValueArguments is null)
+        {
+            return null;
+        }
+
+        foreach (var pair in FlagValueArguments)
+        {
+            if (pair.Key.Equals(flag, StringComparison.OrdinalIgnoreCase))
             {
                 return pair.Value;
             }

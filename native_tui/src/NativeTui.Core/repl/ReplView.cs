@@ -181,12 +181,42 @@ public sealed class ReplView
     /// <summary>滚离底部提示文案（实际返回底部键位与 default_keybindings.yml Scroll 上下文一致）。</summary>
     internal const string ScrollAwayHint = "↑ 已向上滚动 · Ctrl+End 回底";
 
+    /// <summary>回底胶囊开关（ReplView.JumpToBottomPill — 1 开启：滚离底部时消息区右下渲染可点击回底胶囊；
+    /// 0 关闭不渲染零变化）。</summary>
+    public bool JumpToBottomPill { get; set; } = TuiParams.GetInt("ReplView.JumpToBottomPill") != 0;
+
+    /// <summary>失败回合占位提示开关（Composer.FailureHint — 1 开启：上一回合失败且输入为空时占位文案改可行动提示；
+    /// 0 关闭占位文案逐字不变）。</summary>
+    public bool FailureHint { get; set; } = TuiParams.GetInt("Composer.FailureHint") != 0;
+
+    /// <summary>上一回合失败标记（宿主帧投影；FailureHint 开启且输入为空时驱动输入框占位提示）。</summary>
+    public bool TurnFailed { get; set; }
+
+    /// <summary>回底胶囊命中标识（MouseController 单击分派依据 — 与 background-task:* / tool-* 前缀相异无歧义）。</summary>
+    public const string JumpToBottomHitId = "jump-bottom:pill";
+
+    /// <summary>失败回合占位提示文案（可行动：重试 / 修改后重发 / status 诊断）。</summary>
+    internal const string FailurePlaceholderText = "上次请求失败 — 可直接重试、修改描述后发送，或 /status 查看诊断";
+
     /// <summary>本帧实际渲染用 footer 状态：消息区离开底部且有可滚动历史时挂独立滚离提示行。
     /// 高度测量与渲染必须共用本方法（否则新增提示行落在 footer frame 之外被裁剪）。</summary>
     private FooterState DisplayFooter() =>
         !Messages.Sticky && Messages.MaxScroll > 0
             ? Footer with { ScrollHint = ScrollAwayHint }
             : Footer;
+
+    /// <summary>回底胶囊可见判定（开关开启 + 滚离底部 + 有可滚动历史；与 <see cref="DisplayFooter"/>
+    /// 滚离判定同源 Messages.Sticky / MaxScroll，避免两套离底口径）。</summary>
+    private bool JumpToBottomPillVisible => JumpToBottomPill && !Messages.Sticky && Messages.MaxScroll > 0;
+
+    /// <summary>回底胶囊文案（未读数 > 0 时追加条数 — 未读数口径与未读分隔线同源 <see cref="UnreadCount"/>）。</summary>
+    private string JumpToBottomPillText =>
+        UnreadCount > 0
+            ? $"{Figures.DownArrow} 回到底部 · {UnreadCount} 条新消息"
+            : $"{Figures.DownArrow} 回到底部";
+
+    /// <summary>输入框占位覆盖文案（null = 保留默认占位；FailureHint 关闭或上一回合未失败时 null，渲染零变化）。</summary>
+    private string? FailurePlaceholder => FailureHint && TurnFailed ? FailurePlaceholderText : null;
 
     /// <summary>设置全局 verbose 开关（transcript 模式消费 — 渲染时经 IVerboseAware 投影给 item 的
     /// 展开接口；item 侧 IsExpanded 联动接线在 item 域，见未决问题）。</summary>
@@ -300,6 +330,7 @@ public sealed class ReplView
         Messages.Render(screen, messagesFrame, theme);
         // TASK066 C2 接线 — 消息区命中标注（渲染结算后 — HitTestId 非 null 项注册平移后 rect）
         RegisterMessageHitRects(screen.Rows);
+        RenderJumpToBottomPill(screen, messagesFrame, theme);
         ApplyContrastGuardrail(screen, theme);
     }
 
@@ -397,7 +428,7 @@ public sealed class ReplView
         // S7 接线 — 输入区高度多行化（HeightFor(逻辑行数)：单行 3 与既有布局一致，多行随行数增长）
         var inputHeight = InputHeightOf(screen.Cols);
         var inputFrame = new Rect(0, screen.Rows - footerHeight - actionsHeight - suggestionHeight - inputHeight, screen.Cols, inputHeight);
-        _inputBox.Render(screen, inputFrame, theme, Input, CursorCol, Footer.Busy, GhostSuffix, InputMode);
+        _inputBox.Render(screen, inputFrame, theme, Input, CursorCol, Footer.Busy, GhostSuffix, InputMode, FailurePlaceholder);
 
         if (queueHeight > 0)
         {
@@ -441,6 +472,41 @@ public sealed class ReplView
                 HitTests.Register(id, frame.Y, frame.X, frame.Width, frame.Height);
             }
         }
+    }
+
+    /// <summary>回底胶囊浮动徽标（<see cref="JumpToBottomPill"/> 开启且滚离底部时渲染于消息区右下末行）。
+    /// 纯浮动叠加 — 不占布局行，<see cref="MeasureContentHeight"/> / <see cref="TailHeightOf"/> 高度公式零改动；
+    /// 背景填充与文案同 style 徽标，区别于普通文本行；命中 rect 注册到 <see cref="HitTests"/>，
+    /// 单击分派走 MouseController 同一回底通道（与 Ctrl+End 热键等价）。</summary>
+    private void RenderJumpToBottomPill(Screen screen, Rect messagesFrame, Theme theme)
+    {
+        if (!JumpToBottomPillVisible || messagesFrame.Height <= 1)
+        {
+            return;
+        }
+
+        var text = JumpToBottomPillText;
+        var pillWidth = RuneWidth.OfText(text) + 2;
+        if (pillWidth > messagesFrame.Width)
+        {
+            return;
+        }
+
+        var row = messagesFrame.Bottom - 1;
+        var col = Math.Max(messagesFrame.X, messagesFrame.Right - pillWidth);
+        var badge = screen.Styles.GetOrAdd(new TextStyle { Background = theme.MessageActionsBackground });
+        for (var c = col; c < col + pillWidth; c++)
+        {
+            if (c >= messagesFrame.Right)
+            {
+                break;
+            }
+
+            screen[row, c] = new Cell(new Rune(' '), badge, CellWidth.Default);
+        }
+
+        screen.WriteText(row, col + 1, text, badge, messagesFrame.Right);
+        HitTests.Register(JumpToBottomHitId, row, col, pillWidth, 1);
     }
 
     /// <summary>渲染排队面板（基准 queued 形态 — 输入栏上方）：每条一行 ❯ 前缀 + 文本 + dim " (queued)"，

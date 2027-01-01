@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-`[CliOption]` 共声明 **38** 个参数（声明源：`modules/apps/cli/core/services/CliArg.cs`，参数串常量在 `JccCliArg` 枚举）。
+`[CliOption]` 共声明 **39** 个参数（声明源：`modules/apps/cli/core/services/CliArg.cs`，参数串常量在 `JccCliArg` 枚举）。
 
 jcc 真正接受的 token = 枚举主值（长名）+ `[CliOption]` 声明的短名；枚举里挂的其它别名不会生成解析分支。（与 `CliArgParser.g.cs` 分派表的交叉核对是生成器的本地自检——CI 门禁在无编译产物的干净检出上运行，本页文案不能随产物是否存在而变；发现漂移才会把清单写进文末。）
 
@@ -18,6 +18,7 @@ jcc 真正接受的 token = 枚举主值（长名）+ `[CliOption]` 声明的短
 | 参数 | 别名 | 取值 | 说明 | 环境变量 | 示例 |
 |---|---|---|---|---|---|
 | `--effort` | — | `<值>` | 设置推理力度 (low/medium/high/max/xhigh/auto/unset) | JCC_EFFORT_LEVEL | jcc --effort high -p "hello" |
+| `--file` | — | `<值>` | 从 UTF-8 文本文件读取提示词（多行/含中文，自动去除 BOM） | — | jcc --file prompt.txt |
 | `--help` | -h | 开关 | 显示帮助信息 | — | — |
 | `--model` | -m | `<值>` | 指定模型 | JCC_MODEL_ID | jcc -m <model-id> -p "hello" |
 | `--pipe` | — | `<值>` | 命名管道通信 | — | — |

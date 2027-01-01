@@ -72,7 +72,7 @@ public sealed partial class HeartbeatWatchdogPlugin : WorkflowPluginBase {
     /// <summary>插件特定清理 — 写终态心跳、停心跳循环、移除 watch（全部同步收尾，进程退出前完成）。</summary>
     protected override void OnUnload() {
         _state = WatchdogState.Exiting;
-        try { WriteHeartbeatAsync().GetAwaiter().GetResult(); } catch (Exception ex) { Diag.WriteLine($"[HeartbeatWatchdog] 终态心跳写入失败: {ex.GetType().Name}"); }
+        try { WriteHeartbeatAsync().GetAwaiter().GetResult(); } catch (Exception ex) { Diag.WriteLine($"[HeartbeatWatchdog] 终态心跳写入失败: {ex.GetType().Name}"); }  // style-allow: sync-block — OnUnload 同步收尾边界: 进程退出前须先落终态心跳再释放资源
         try { _cts?.Cancel(); } catch (ObjectDisposedException ex) { Diag.WriteLine($"[HeartbeatWatchdog] cancel 已释放: {ex.Message}"); }
         try { _loop?.Wait(UnloadWait.Value); } catch (AggregateException ex) { Diag.WriteLine($"[HeartbeatWatchdog] 循环收尾异常: {ex.GetBaseException().Message}"); }
         if (_watchId is { } watchId) {

@@ -23,6 +23,7 @@ public sealed record SubagentActivity(string ToolName, string Summary);
 /// <param name="IsError">是否失败（组头 ● Error 红聚合）。</param>
 /// <param name="RecentActivities">最近工具活动日志（环形保留最近 3 条 — 展开态逐行渲染）。</param>
 /// <param name="HiddenActivityCount">环形丢弃的更早活动数（展开态 "+N more tool uses" 行依据）。</param>
+/// <param name="AllActivities">完整活动转录（TASK407 工作区子代理并排视图用 — 上限 <see cref="SubagentGroupCoordinator.MaxTranscriptActivities"/>）。</param>
 public sealed record SubagentEntry(
     string Id,
     string AgentType,
@@ -34,7 +35,8 @@ public sealed record SubagentEntry(
     bool IsDone,
     bool IsError,
     IReadOnlyList<SubagentActivity> RecentActivities,
-    int HiddenActivityCount);
+    int HiddenActivityCount,
+    IReadOnlyList<SubagentActivity>? AllActivities = null);
 
 /// <summary>
 /// 子代理分组协调器（M7-7）— 对齐基准 AgentTool 分组渲染语义（groupToolUses + AgentProgressLine）：
@@ -52,6 +54,9 @@ public sealed class SubagentGroupCoordinator
 
     /// <summary>活动日志环形容量（交互层 Step2 — 基准单代理折叠尾部窗口 3 条语义：最近 3 条 + "+N more"）。</summary>
     public static readonly int MaxRecentActivities = TuiParams.GetInt("SubagentGroup.MaxRecentActivities"); // yaml默认 3
+
+    /// <summary>完整活动转录容量（参数 Workspace.MaxTranscriptActivities，默认 200 — 超出丢最旧，防无界增长）。</summary>
+    public static readonly int MaxTranscriptActivities = TuiParams.GetInt("Workspace.MaxTranscriptActivities");
 
     private readonly List<SubagentEntry> _agents = [];
 
@@ -106,7 +111,7 @@ public sealed class SubagentGroupCoordinator
     {
         _agents.Add(new SubagentEntry(id, agentType, description, ToolUseCount: 0, TokenCount: 0,
             LastToolName: string.Empty, LastToolSummary: string.Empty, IsDone: false, IsError: false,
-            RecentActivities: [], HiddenActivityCount: 0));
+            RecentActivities: [], HiddenActivityCount: 0, AllActivities: []));
         EnsureVisible(_agents.Count - 1);
     }
 
@@ -123,6 +128,12 @@ public sealed class SubagentGroupCoordinator
                 hidden++;
             }
 
+            var all = (entry.AllActivities ?? entry.RecentActivities).Append(new SubagentActivity(toolName, summary)).ToList();
+            if (all.Count > MaxTranscriptActivities)
+            {
+                all.RemoveRange(0, all.Count - MaxTranscriptActivities);
+            }
+
             return entry with
             {
                 ToolUseCount = entry.ToolUseCount + 1,
@@ -131,6 +142,7 @@ public sealed class SubagentGroupCoordinator
                 LastToolSummary = summary,
                 RecentActivities = activities,
                 HiddenActivityCount = hidden,
+                AllActivities = all,
             };
         });
     }

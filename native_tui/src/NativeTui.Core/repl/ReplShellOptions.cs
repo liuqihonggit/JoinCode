@@ -158,4 +158,22 @@ public sealed record ReplShellOptions {
 
     /// <summary>TASK416 — 用户键位配置文件路径（/reload-tui 重新加载用；null = KeybindingLoader 默认 ~/.jcc/keybindings.json）。</summary>
     public string? KeybindingConfigPath { get; init; }
+
+    /// <summary>transcript 选择模式总开关（TASK407 — Ctrl+X [ 进入 hjkl/v/V/y 选区复制，Codex 0.179）。</summary>
+    public bool TuiTranscriptSelect { get; init; }
+
+    /// <summary>transcript 选择模式-复制子开关（TASK407 — y/Y 写入剪贴板；需总开关开启，关闭时只移动不复制）。</summary>
+    public bool TuiTranscriptYank { get; init; }
+
+    /// <summary>TUI 多栏工作区总开关（TASK407 — 右侧分栏文档/代码/图片预览 + 子代理转录）。</summary>
+    public bool TuiWorkspace { get; init; }
+
+    /// <summary>TUI 工作区-文件预览子开关（TASK407 — 需总开关开启）。</summary>
+    public bool TuiWorkspacePreview { get; init; }
+
+    /// <summary>TUI 工作区-子代理转录子开关（TASK407 — 需总开关开启）。</summary>
+    public bool TuiWorkspaceSubagent { get; init; }
+
+    /// <summary>工作区文件加载委托（TASK407 — 宿主读文件/解码 PNG；null = 预览能力未接入）。</summary>
+    public Func<string, WorkspaceFileLoadResult>? WorkspaceFileLoader { get; init; }
 }

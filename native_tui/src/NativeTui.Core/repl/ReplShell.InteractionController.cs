@@ -11,6 +11,25 @@ internal sealed partial class InteractionController(ReplShell host)
     /// 每键后同步视图投影（滚动/搜索/进出态立即反映 — 渲染帧兜底刷新）。</summary>
     public void HandleTranscriptKey(KeyPress key)
     {
+        // TASK407 — transcript 模态内 Ctrl+X [ 序列进入选择模式（与主输入区键位表同键位）。
+        if (host._hostState.TuiTranscriptSelect)
+        {
+            if (host._hostState.TranscriptSequencePending)
+            {
+                host._hostState.TranscriptSequencePending = false;
+                if (key is { Kind: KeyKind.Char, Ctrl: false, Meta: false, Input: "[" })
+                {
+                    ToggleTranscriptSelectMode();
+                    return;
+                }
+            }
+            else if (key is { Kind: KeyKind.Char, Ctrl: true, Meta: false, Input: "x" })
+            {
+                host._hostState.TranscriptSequencePending = true;
+                return;
+            }
+        }
+
         // TASK066 C3 — 捕获翻转前激活态：q/Esc 在 Controller 内部退出（ExitTranscript）不经过
         // ToggleTranscript，消费后统一经 SyncAlternateScreen 对称收口备用屏
         var wasActive = host._transcript.IsActive;
@@ -45,6 +64,7 @@ internal sealed partial class InteractionController(ReplShell host)
     public void ToggleTranscript()
     {
         var wasActive = host._transcript.IsActive;
+        host._hostState.TranscriptSequencePending = false;
         host._transcript.Toggle();
         if (host._transcript.IsActive)
         {
@@ -69,6 +89,24 @@ internal sealed partial class InteractionController(ReplShell host)
 
         host._transcript.OpenSearch(query);
         SyncTranscriptView();
+    }
+
+    /// <summary>切换 transcript 选择模式（TASK407 — Ctrl+X [ 触发；未激活时先进入 transcript 模态）。</summary>
+    public void ToggleTranscriptSelectMode()
+    {
+        if (!host._hostState.TuiTranscriptSelect)
+        {
+            return;
+        }
+
+        var wasActive = host._transcript.IsActive;
+        host._transcript.ToggleSelectMode();
+        SyncAlternateScreen(wasActive);
+        SyncTranscriptView();
+        var selection = host._transcript.Selection;
+        host._hostState.Notifications.Enqueue(selection.IsSelectModeActive
+            ? "transcript 选择模式：hjkl/方向键 移动 · v/V 选区 · y 复制 · Esc 取消 · q 退出"
+            : "已退出 transcript 选择模式");
     }
 
     /// <summary>备用屏与 transcript 激活态同步（TASK066 C3 统一收口点）— 翻转时对称

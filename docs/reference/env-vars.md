@@ -2,7 +2,7 @@
 
 > ⚠️ 本文件由 `python non_deliverables_tools/scripts/Gen-UserReferenceDocs.py` 从源码生成，**不要手改**；改命令/参数请改源码特性后重新生成。
 
-源码中真实读取的环境变量共 **269** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
+源码中真实读取的环境变量共 **274** 个（`Environment.GetEnvironmentVariable` 调用点 + `[CliOption(EnvVar=...)]` 映射，含常量间接引用）。文档里出现本表没有的变量即为陈旧声明。
 
 分类/受众/说明来自 [`resources/config/env_catalog.yaml`](../../resources/config/env_catalog.yaml)，读取点由本脚本从源码扫描；新增或删除读取点须同步词典（`Verify-EnvCatalog.py` 门禁）。受众口径：用户可调 / 诊断排障 / 内部集成 / 测试专用。
 
@@ -252,6 +252,11 @@
 | `JCC_TUI_FOCUS_HIDE_PANELS` | 工具与外围 | 用户 | TUI 专注模式-隐藏辅助面板子开关（默认启用；挂在 JCC_TUI_FOCUS 下，关闭时只切换专注状态不改变布局）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
 | `JCC_TUI_PERMISSION_PROBE` | 界面与终端 | 诊断 | 权限确认对话框真机诊断探针（仅交互 TUI，不调 LLM）。 | `modules/apps/native_tui_host/TuiPermissionProbe.cs` |
 | `JCC_TUI_TAB_STATUS` | 界面与终端 | 用户 | TUI 标签页状态显示开关。 | `modules/apps/native_tui_host/Program.cs` |
+| `JCC_TUI_TRANSCRIPT_SELECT` | 工具与外围 | 用户 | TUI transcript 选择模式总开关（默认关闭；开启后 Ctrl+X [ 进入 transcript 选择模式，支持 Vim 风格移动、v/V 选区与 yank，对齐 Codex 0.179）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
+| `JCC_TUI_TRANSCRIPT_YANK` | 工具与外围 | 用户 | TUI transcript 选择模式-复制子开关（默认启用；挂在 JCC_TUI_TRANSCRIPT_SELECT 下，开启时 y/Y 把选中的 transcript 文本写入剪贴板）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
+| `JCC_TUI_WORKSPACE` | 工具与外围 | 用户 | TUI 多栏工作区总开关（默认关闭；开启后 Ctrl+X w 或 /workspace 打开右侧工作区，支持文档/代码/图片预览与子代理转录并排，对齐 Codex 0.171）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
+| `JCC_TUI_WORKSPACE_PREVIEW` | 工具与外围 | 用户 | TUI 多栏工作区-文件预览子开关（默认启用；挂在 JCC_TUI_WORKSPACE 下，开启时 /workspace <path> 预览文档、代码与 PNG 图片）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
+| `JCC_TUI_WORKSPACE_SUBAGENT` | 工具与外围 | 用户 | TUI 多栏工作区-子代理转录子开关（默认启用；挂在 JCC_TUI_WORKSPACE 下，开启时工作区显示子代理面板与活动转录）。 | `modules/composition/composition_tests/ux/TuiEditingFeatureFlagsTest.cs` |
 | `JCC_UNIFIED_CLARIFICATION` | 运行时与会话 | 用户 | 统一澄清模块总开关（默认启用；开启后 /ask 与 /goal 共用同一份澄清契约，关闭回退两侧旧提示词，TASK368）。 | `modules/composition/composition_tests/ai/ClarificationPromptBuilderTests.cs` |
 | `JCC_UNIFIED_CONFIG_CENTER` | 界面与终端 | 用户 | 通用用户配置中心总开关（默认启用；开启后 TUI /config guide 与 GUI config/* 共用 L1 目录读写 settings.yml 公开键，关闭隐藏入口，ADR 0262）。 | `modules/composition/composition_tests/commands_wave123/ConfigCommandTest.cs` |
 | `JCC_UNIFIED_CONFIG_CENTER_OPEN_DOCUMENT` | 界面与终端 | 用户 | 通用用户配置中心打开配置文件子开关（默认启用；挂在 JCC_UNIFIED_CONFIG_CENTER 下，关闭后只展示 settings.yml 路径不调系统默认程序，ADR 0262）。 | `modules/composition/composition_tests/commands_wave123/ConfigCommandTest.cs` |

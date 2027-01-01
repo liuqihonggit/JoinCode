@@ -3,6 +3,7 @@ global using Core.Configuration;
 global using Core.Configuration.ModelFetch;
 global using Core.Configuration.Providers;
 global using Core.Hub.Server;
+global using Infrastructure.Http;
 global using IO.FileSystem;
 global using JoinCode.Abstractions.Configuration;
 global using JoinCode.Abstractions.Configuration.AppData;

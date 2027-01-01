@@ -87,6 +87,24 @@ public enum KeybindingAction
     /// <summary>chat:focusMode — 专注模式切换（Chat ctrl+x o 序列；TASK407 隐藏辅助面板）。</summary>
     ChatFocusMode,
 
+    /// <summary>chat:transcriptSelect — transcript 选择模式（Chat ctrl+x [ 序列；TASK407 Vim 选区复制）。</summary>
+    ChatTranscriptSelect,
+
+    /// <summary>chat:workspaceToggle — 工作区展开/收起（Chat ctrl+x w 序列；TASK407 多栏工作区）。</summary>
+    ChatWorkspaceToggle,
+
+    /// <summary>chat:workspaceNextTab — 工作区下一标签页（Chat ctrl+x n 序列；TASK407）。</summary>
+    ChatWorkspaceNextTab,
+
+    /// <summary>chat:workspacePrevTab — 工作区上一标签页（Chat ctrl+x p 序列；TASK407）。</summary>
+    ChatWorkspacePrevTab,
+
+    /// <summary>chat:workspaceScrollDown — 工作区向下滚动（Chat ctrl+x j 序列；TASK407）。</summary>
+    ChatWorkspaceScrollDown,
+
+    /// <summary>chat:workspaceScrollUp — 工作区向上滚动（Chat ctrl+x k 序列；TASK407）。</summary>
+    ChatWorkspaceScrollUp,
+
     /// <summary>chat:externalEditor — 外部编辑器编辑输入（Chat ctrl+g 与 ctrl+x ctrl+e 序列双键位）。</summary>
     ChatExternalEditor,
 

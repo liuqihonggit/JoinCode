@@ -19,6 +19,8 @@ internal static class Program {
         // ADR 0176 树状布局：vendor/模型配置在 providers_llm/{profile}/ 子文件里；唯一来源是 AgentHubServer.BuildCatalog
         var settings = await SettingsLoader.LoadUserSettingsFromDirAsync(
             fs, AppDataConstants.Paths.JccDirectory).ConfigureAwait(false) ?? new SettingsJson();
+        var policySettings = await SettingsLoader.LoadPolicySettingsAsync(fs).ConfigureAwait(false);
+        var managedHeadersHelper = ManagedPolicyResolver.ResolveManagedCustomHeadersHelper(policySettings);
         var providerRegistry = ProviderDefinitionRegistry.Create(new ModelConfigLoader(), fs);
 
         using var loggerFactory = LoggerFactory.Create(builder => {
@@ -29,7 +31,7 @@ internal static class Program {
         });
         var logger = loggerFactory.CreateLogger<AgentHubServer>();
 
-        await using var server = new AgentHubServer(settings, providerRegistry, port, host, logger);
+        await using var server = new AgentHubServer(settings, providerRegistry, port, host, logger, managedHeadersHelper);
         server.Start();
         Console.WriteLine($"[jcchub] AgentHubServer 已启动 — http://{host}:{effectivePort.Value}");
         Console.WriteLine($"[jcchub] Providers: {server.Catalog.GetProviderNames().Count}, Agents: 0");
@@ -80,8 +82,17 @@ internal static class Program {
         var watcherSubscriptions = new List<IDisposable>();
         try {
             if (!fs.DirectoryExists(settingsDir)) fs.CreateDirectory(settingsDir);
-            foreach (var fileName in new[] { AppDataConstants.SettingsFileName, AppDataConstants.AuthFileName }) {
-                var watcher = fs.Watch(settingsDir, fileName);
+            var watchTargets = new List<(string Base, string Entry)> {
+                (settingsDir, AppDataConstants.SettingsFileName),
+                (settingsDir, AppDataConstants.AuthFileName),
+            };
+            var managedPath = SettingsLoader.GetManagedSettingsPath();
+            var managedDir = Path.GetDirectoryName(managedPath);
+            if (!string.IsNullOrEmpty(managedDir) && fs.DirectoryExists(managedDir)) {
+                watchTargets.Add((managedDir, Path.GetFileName(managedPath)));
+            }
+            foreach (var (dir, fileName) in watchTargets.Distinct()) {
+                var watcher = fs.Watch(dir, fileName);
                 watcherSubscriptions.Add(watcher.SubscribeDebouncedChanged(async (_, _) => {
                     try {
                         await server.ReloadProvidersAsync(reloadCts.Token).ConfigureAwait(false);

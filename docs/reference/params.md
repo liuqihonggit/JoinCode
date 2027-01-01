@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **177** / 阈值 **6** / 参数 **1226** / TUI 参数 **108**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **182** / 阈值 **6** / 参数 **1226** / TUI 参数 **115**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -206,6 +206,11 @@
 | `ManagedPolicySettings` | false | `JCC_MANAGED_POLICY_SETTINGS` | 企业托管设置总开关（默认关闭；开启后读取 managed-settings 的 customHeadersHelper 与 lockedEffortLevel 策略，对齐 Claude Code 2.1.340/2.1.341） |
 | `ManagedCustomHeaders` | true | `JCC_MANAGED_CUSTOM_HEADERS` | 企业托管设置-动态请求头子开关（默认启用；挂在 ManagedPolicySettings 下，开启时按 managed-settings 的 customHeadersHelper 每请求执行并注入 HTTP 请求头） |
 | `ManagedLockedEffort` | true | `JCC_MANAGED_LOCKED_EFFORT` | 企业托管设置-锁定推理力度子开关（默认启用；挂在 ManagedPolicySettings 下，开启时按 managed-settings 的 lockedEffortLevel 锁定 /effort 与自动化覆盖） |
+| `TuiTranscriptSelect` | false | `JCC_TUI_TRANSCRIPT_SELECT` | TUI transcript 选择模式总开关（默认关闭；开启后 Ctrl+X [ 进入 transcript 选择模式，支持 Vim 风格 hjkl/w/b/e/0/$ 移动、v/V 选区、yy/yw/y$/yj/yk 等 yank 动作，对齐 Codex 0.179） |
+| `TuiTranscriptYank` | true | `JCC_TUI_TRANSCRIPT_YANK` | TUI transcript 选择模式-复制子开关（默认启用；挂在 TuiTranscriptSelect 下，开启时 y/Y 把选中的 transcript 文本写入剪贴板，关闭时只允许浏览和选区不写剪贴板） |
+| `TuiWorkspace` | false | `JCC_TUI_WORKSPACE` | TUI 多栏工作区总开关（默认关闭；开启后 Ctrl+X w 或 /workspace 在主对话右侧打开工作区面板，支持文档/代码/图片预览与子代理转录并排视图，对齐 Codex 0.171） |
+| `TuiWorkspacePreview` | true | `JCC_TUI_WORKSPACE_PREVIEW` | TUI 多栏工作区-文件预览子开关（默认启用；挂在 TuiWorkspace 下，开启时 /workspace <path> 可在右侧栏预览文档、代码与 PNG 图片） |
+| `TuiWorkspaceSubagent` | true | `JCC_TUI_WORKSPACE_SUBAGENT` | TUI 多栏工作区-子代理转录子开关（默认启用；挂在 TuiWorkspace 下，开启时工作区显示子代理面板与最近活动转录） |
 
 ## 安全阈值（thresholds）
 
@@ -1628,3 +1633,10 @@
 | `WheelSpeedTracker.AccelStep` | double | 0.3 | 窗内乘数步进 — 基准 WHEEL_ACCEL_STEP（ScrollKeybindingHandler.tsx:48）： 浮点累积（非整数计数），返回时 floor。 |
 | `WheelSpeedTracker.AccelWindowMs` | long | 40 | 加速度判定窗（ms）— 基准 WHEEL_ACCEL_WINDOW_MS（ScrollKeybindingHandler.tsx:47）： 间隔 ≤ 窗的连续事件 ramp；基准 :259 gap &gt; 窗才重置（gap=40 恰在窗内）。 |
 | `WheelSpeedTracker.BounceGapMaxMs` | long | 200 | 弹跳判定窗（ms）— 基准 WHEEL_BOUNCE_GAP_MAX_MS（ScrollKeybindingHandler.tsx:65）： 翻转事件挂起后，翻回原方向事件须在 ≤ 窗内到达才算编码器弹跳（翻转+翻回的 噪声模式）；超窗按真翻转提交重置。磨损/廉价光电编码器快速旋转时发反向 假刻度（实测 28% 事件率 :51-54），模式恒为翻转后翻回。 |
+| `Workspace.MaxImageBytes` | int | 8388608 | 工作区图片预览文件大小上限（字节，8 MB） |
+| `Workspace.MaxTabs` | int | 8 | 工作区最大标签页数 |
+| `Workspace.MaxTextBytes` | int | 1048576 | 工作区文本/代码预览文件大小上限（字节，1 MB） |
+| `Workspace.MaxTranscriptActivities` | int | 200 | 子代理转录快照每个代理保留的最大活动条数（裁剪最旧） |
+| `Workspace.MinTotalCols` | int | 72 | 工作区分栏最小总列数（低于此宽度不分栏，80 列标准终端可开） |
+| `Workspace.PngMaxDimension` | int | 4096 | 工作区 PNG 解码支持的最大宽/高像素 |
+| `Workspace.SeparatorWidth` | int | 1 | 工作区与主对话之间分隔列宽度 |

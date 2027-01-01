@@ -78,9 +78,11 @@ public static class TranscriptRenderer
                 screen,
                 theme,
                 viewRow + 1,
+                lineIndex,
                 data.Lines[lineIndex],
                 data.KindAt(lineIndex),
-                matchesByLine.GetValueOrDefault(lineIndex));
+                matchesByLine.GetValueOrDefault(lineIndex),
+                data.Selection);
         }
     }
 
@@ -90,9 +92,11 @@ public static class TranscriptRenderer
         Screen screen,
         Theme theme,
         int row,
+        int lineIndex,
         string text,
         TranscriptLineKind kind,
-        List<TranscriptMatch>? matches)
+        List<TranscriptMatch>? matches,
+        TranscriptSelection? selection)
     {
         var style = StyleFor(theme, kind);
         if (style.Background != Color.Default)
@@ -100,18 +104,31 @@ public static class TranscriptRenderer
             FillRow(screen, row, style.Background);
         }
 
+        var lineSelected = selection?.IsLineSelected(lineIndex) == true;
+        var charSelection = selection?.GetCharSelectionOnLine(lineIndex, text.Length);
         if (text.Length == 0)
         {
+            if (lineSelected)
+            {
+                FillSelectionRow(screen, row);
+            }
             return;
         }
 
-        WriteWithMatches(screen, row, text, style, matches);
+        WriteWithMatches(screen, row, text, style, matches, lineSelected, charSelection);
     }
 
     /// <summary>满行铺底（与主屏 RenderUser 灰底、diff 红绿条同构的"卡片"底板）。</summary>
     private static void FillRow(Screen screen, int row, Color background)
     {
         var fill = screen.Styles.GetOrAdd(new TextStyle { Background = background });
+        screen.WriteText(row, 0, new string(' ', screen.Cols), fill, screen.Cols);
+    }
+
+    /// <summary>整行选区铺底（反色整行 — 不依赖主题色，深浅色终端都可读）。</summary>
+    private static void FillSelectionRow(Screen screen, int row)
+    {
+        var fill = screen.Styles.GetOrAdd(new TextStyle { Inverse = true });
         screen.WriteText(row, 0, new string(' ', screen.Cols), fill, screen.Cols);
     }
 
@@ -146,38 +163,72 @@ public static class TranscriptRenderer
         int row,
         string text,
         TextStyle style,
-        List<TranscriptMatch>? matches)
+        List<TranscriptMatch>? matches,
+        bool lineSelected,
+        (int Start, int EndExclusive)? charSelection)
     {
-        var baseId = screen.Styles.GetOrAdd(style);
-        if (matches is not { Count: > 0 })
+        var baseId = screen.Styles.GetOrAdd(lineSelected ? style with { Inverse = true } : style);
+        var charStart = charSelection?.Start ?? -1;
+        var charEnd = charSelection?.EndExclusive ?? -1;
+        if (matches is not { Count: > 0 } && charStart < 0)
         {
             screen.WriteText(row, 0, text, baseId, screen.Cols);
             return;
         }
 
         var highlightId = screen.Styles.GetOrAdd(style with { Inverse = true, Bold = true });
+        var selectionId = screen.Styles.GetOrAdd(style with { Inverse = true });
         var cursor = 0;
         var col = 0;
-        foreach (var match in matches)
+
+        // 收集所有需要切段的位置：搜索命中段（搜索反色粗体优先）+ 字符选区段（仅反色）。
+        var ranges = new List<(int Start, int Length, int StyleId)>();
+        if (matches is { Count: > 0 })
         {
-            var start = Math.Clamp(match.Column, 0, text.Length);
-            if (start < cursor || start >= text.Length)
+            foreach (var match in matches)
             {
-                continue;
+                var start = Math.Clamp(match.Column, 0, text.Length);
+                if (start >= text.Length)
+                {
+                    continue;
+                }
+                var length = Math.Clamp(match.Length, 0, text.Length - start);
+                if (length > 0)
+                {
+                    ranges.Add((start, length, highlightId));
+                }
             }
-
-            var length = Math.Clamp(match.Length, 0, text.Length - start);
-            if (length == 0)
+        }
+        if (charStart >= 0 && charEnd > charStart)
+        {
+            var start = Math.Clamp(charStart, 0, text.Length);
+            var end = Math.Clamp(charEnd, start, text.Length);
+            if (end > start)
             {
-                continue;
+                ranges.Add((start, end - start, selectionId));
             }
+        }
+        ranges.Sort(static (left, right) => left.Start.CompareTo(right.Start));
 
+        foreach (var range in ranges)
+        {
+            var start = range.Start;
+            if (start < cursor)
+            {
+                // 与上一段重叠：裁掉已写部分（搜索段在前时优先保留搜索高亮）。
+                var cut = cursor - start;
+                if (cut >= range.Length)
+                {
+                    continue;
+                }
+                start = cursor;
+            }
             if (start > cursor)
             {
                 col = screen.WriteText(row, col, text.AsSpan(cursor, start - cursor), baseId, screen.Cols);
             }
-
-            col = screen.WriteText(row, col, text.AsSpan(start, length), highlightId, screen.Cols);
+            var length = range.Length - (start - range.Start);
+            col = screen.WriteText(row, col, text.AsSpan(start, length), range.StyleId, screen.Cols);
             cursor = start + length;
         }
 
@@ -240,6 +291,25 @@ public static class TranscriptRenderer
             var col = screen.WriteText(row, FooterPaddingX, data.Footer.FullText, dim, right);
             screen.WriteText(row, col, $"{Figures.MiddotSeparator}n/N 跳转", dim, right);
             RenderBadge(screen, row, right, data.Footer, dim);
+            return;
+        }
+
+        if (data.Footer.SelectMode)
+        {
+            // 选择模式：左标签（选区类型/选择模式）；有操作状态时优先展示状态（窄终端也不被提示挤掉），
+            // 再追加可截断的键位提示。
+            var accent = screen.Styles.GetOrAdd(new TextStyle { Bold = true });
+            var col = screen.WriteText(row, FooterPaddingX, data.Footer.SelectLabel, accent, right);
+            if (data.Footer.Status is { Length: > 0 } status)
+            {
+                col = screen.WriteText(row, col, $"{Figures.MiddotSeparator}{status}", accent, right);
+                if (col + 2 < right)
+                {
+                    screen.WriteText(row, col, $"{Figures.MiddotSeparator}{data.Footer.SelectHint}", dim, right);
+                }
+                return;
+            }
+            screen.WriteText(row, col, $"{Figures.MiddotSeparator}{data.Footer.SelectHint}", dim, right);
             return;
         }
 

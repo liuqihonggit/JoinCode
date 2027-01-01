@@ -38,6 +38,9 @@ internal sealed class ReplCallbacks {
     /// <summary>复制选择内容。</summary>
     public Action<string>? CopySelection { get; set; }
 
+    /// <summary>工作区文件加载委托（TASK407 — 宿主注入，Core 零 IO）。</summary>
+    public Func<string, WorkspaceFileLoadResult>? WorkspaceFileLoader { get; set; }
+
     /// <summary>打开外部链接（点击 AI 回复中的超链接）。</summary>
     public Action<string>? OpenUrl { get; set; }
 

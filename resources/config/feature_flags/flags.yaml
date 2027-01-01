@@ -1344,3 +1344,41 @@ flags:
     group: behavior
     parent: ManagedPolicySettings
     description: "企业托管设置-锁定推理力度子开关（默认启用；挂在 ManagedPolicySettings 下，开启时按 managed-settings 的 lockedEffortLevel 锁定 /effort 与自动化覆盖）"
+  - key: TuiTranscriptSelect
+    env: JCC_TUI_TRANSCRIPT_SELECT
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "TUI transcript 选择模式总开关（默认关闭；开启后 Ctrl+X [ 进入 transcript 选择模式，支持 Vim 风格 hjkl/w/b/e/0/$ 移动、v/V 选区、yy/yw/y$/yj/yk 等 yank 动作，对齐 Codex 0.179）"
+  - key: TuiTranscriptYank
+    env: JCC_TUI_TRANSCRIPT_YANK
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: TuiTranscriptSelect
+    description: "TUI transcript 选择模式-复制子开关（默认启用；挂在 TuiTranscriptSelect 下，开启时 y/Y 把选中的 transcript 文本写入剪贴板，关闭时只允许浏览和选区不写剪贴板）"
+  - key: TuiWorkspace
+    env: JCC_TUI_WORKSPACE
+    type: bool
+    default: false
+    fail_safe: true
+    group: behavior
+    description: "TUI 多栏工作区总开关（默认关闭；开启后 Ctrl+X w 或 /workspace 在主对话右侧打开工作区面板，支持文档/代码/图片预览与子代理转录并排视图，对齐 Codex 0.171）"
+  - key: TuiWorkspacePreview
+    env: JCC_TUI_WORKSPACE_PREVIEW
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: TuiWorkspace
+    description: "TUI 多栏工作区-文件预览子开关（默认启用；挂在 TuiWorkspace 下，开启时 /workspace <path> 可在右侧栏预览文档、代码与 PNG 图片）"
+  - key: TuiWorkspaceSubagent
+    env: JCC_TUI_WORKSPACE_SUBAGENT
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: TuiWorkspace
+    description: "TUI 多栏工作区-子代理转录子开关（默认启用；挂在 TuiWorkspace 下，开启时工作区显示子代理面板与最近活动转录）"

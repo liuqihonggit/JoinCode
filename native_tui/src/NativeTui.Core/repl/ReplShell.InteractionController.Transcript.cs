@@ -164,6 +164,7 @@ internal sealed partial class InteractionController {
             host._transcript.ViewportHeight,
             host._transcript.BuildFooter(),
             host._transcript.Snapshot?.Kinds,
-            host._transcript.Search.Matches);
+            host._transcript.Search.Matches,
+            host._transcript.Selection.IsSelectModeActive ? host._transcript.Selection : null);
     }
 }

@@ -27,6 +27,11 @@ public sealed class TranscriptController
     private readonly Func<TranscriptSnapshot> _snapshotProvider;
     private readonly Action<bool> _onVerboseChanged;
     private readonly Action<string>? _openTranscriptInEditor;
+    private readonly Action<string>? _copyToClipboard;
+    private readonly Action<string>? _notify;
+    private readonly bool _selectModeEnabled;
+    private readonly bool _yankEnabled;
+    private readonly TranscriptSelection _selection = new();
     private int _searchAnchorOffset;
     private string? _pendingDumpText;
 
@@ -34,12 +39,59 @@ public sealed class TranscriptController
     /// <param name="snapshotProvider">快照数据源（live 消息全文行投影 — 进入 transcript 时调用一次冻结）。</param>
     /// <param name="onVerboseChanged">verbose 联动回调（进入 true / 退出 false）。</param>
     /// <param name="openTranscriptInEditor">打开浏览委托（transcript 模态按 v 时调用，接收 join 后的全文文本；null = 无浏览能力，v 键静默返回 true）。</param>
-    public TranscriptController(Func<TranscriptSnapshot> snapshotProvider, Action<bool> onVerboseChanged, Action<string>? openTranscriptInEditor = null)
+    /// <param name="copyToClipboard">选区 yank 的剪贴板写入委托（TASK407）。</param>
+    /// <param name="notify">状态通知委托（TASK407，预留）。</param>
+    /// <param name="selectModeEnabled">transcript 选择模式总开关（TASK407，代码块 yank 总开关）。</param>
+    /// <param name="yankEnabled">transcript 选择模式-复制子开关（TASK407，需总开关开启）。</param>
+    public TranscriptController(
+        Func<TranscriptSnapshot> snapshotProvider,
+        Action<bool> onVerboseChanged,
+        Action<string>? openTranscriptInEditor = null,
+        Action<string>? copyToClipboard = null,
+        Action<string>? notify = null,
+        bool selectModeEnabled = false,
+        bool yankEnabled = false)
     {
         _snapshotProvider = snapshotProvider;
         _onVerboseChanged = onVerboseChanged;
         _openTranscriptInEditor = openTranscriptInEditor;
+        _copyToClipboard = copyToClipboard;
+        _notify = notify;
+        _selectModeEnabled = selectModeEnabled;
+        _yankEnabled = yankEnabled;
         Search = new TranscriptSearchState(() => Snapshot?.Lines ?? []);
+    }
+
+    /// <summary>transcript 选择模式状态（TASK407 — 测试断言面）。</summary>
+    public TranscriptSelection Selection => _selection;
+
+    /// <summary>transcript 选择模式总开关是否启用。</summary>
+    public bool SelectModeEnabled => _selectModeEnabled;
+
+    /// <summary>进入/退出 transcript 选择模式（TASK407 — Ctrl+X [）；未开启总开关时无操作。</summary>
+    public void ToggleSelectMode()
+    {
+        if (!_selectModeEnabled)
+        {
+            return;
+        }
+
+        if (!IsActive)
+        {
+            EnterTranscript();
+        }
+
+        if (_selection.IsSelectModeActive)
+        {
+            _selection.Exit();
+            return;
+        }
+
+        if (Snapshot is { } snapshot)
+        {
+            _selection.Enter(snapshot.Lines, ScrollOffset);
+            EnsureCaretVisible();
+        }
     }
 
     /// <summary>transcript 模式是否激活。</summary>
@@ -98,6 +150,28 @@ public sealed class TranscriptController
             return false;
         }
 
+        // TASK407 — 选择模式优先接管按键；ctrl+o/ctrl+c 由状态机返回 consumed=false 穿透给宿主。
+        if (_selection.IsSelectModeActive)
+        {
+            var outcome = _selection.HandleKey(key, Snapshot?.Lines ?? [], _selectModeEnabled && _yankEnabled);
+            if (outcome.Consumed)
+            {
+                if (outcome.CaretMoved)
+                {
+                    EnsureCaretVisible();
+                }
+                if (outcome.YankedText is not null)
+                {
+                    _copyToClipboard?.Invoke(outcome.YankedText);
+                }
+                if (outcome.Status is not null)
+                {
+                    _notify?.Invoke(outcome.Status);
+                }
+                return true;
+            }
+        }
+
         return Search.BarOpen ? HandleSearchBarKey(key) : HandleBrowseKey(key);
     }
 
@@ -108,6 +182,11 @@ public sealed class TranscriptController
         SearchActive = Search.BarOpen || Search.Query.Length > 0,
         SearchCurrent = Search.CurrentOrdinal,
         SearchCount = Search.Count,
+        SelectMode = _selection.IsSelectModeActive,
+        SelectionActive = _selection.HasSelection,
+        SelectionKind = _selection.Kind,
+        PendingYank = _selection.PendingYank,
+        Status = _selection.LastStatus,
     };
 
     /// <summary>程序化打开搜索栏（TASK416 — /find 命令接线）：锚点取当前滚动位置；query 非空时预填并立刻
@@ -141,6 +220,7 @@ public sealed class TranscriptController
             live.StreamingLength,
             live.Kinds is { Count: > 0 } kinds ? [.. kinds] : null);
         UptimeMs = 0;
+        _selection.Exit();
         ScrollTo(MaxScrollOffset);
         _onVerboseChanged(true);
     }
@@ -170,7 +250,13 @@ public sealed class TranscriptController
         }
 
         Snapshot = new TranscriptSnapshot(wrapped, snapshot.StreamingLength, kinds);
+        var selectActive = _selection.IsSelectModeActive;
+        _selection.ResetForRewrap();
         ScrollOffset = Math.Clamp(ScrollOffset, 0, MaxScrollOffset);
+        if (selectActive)
+        {
+            _selection.Reanchor(ScrollOffset);
+        }
         Search.RefreshMatches();
     }
 
@@ -179,6 +265,7 @@ public sealed class TranscriptController
     {
         IsActive = false;
         Snapshot = null;
+        _selection.Exit();
         Search.Reset();
         ScrollOffset = 0;
         UptimeMs = 0;
@@ -470,6 +557,25 @@ public sealed class TranscriptController
 
     /// <summary>整屏滚动量 — max(1, 视口行数)。</summary>
     private int FullPage() => Math.Max(1, ViewportHeight);
+
+    /// <summary>确保选择模式光标在视口内（越界滚动最小步长）。</summary>
+    private void EnsureCaretVisible()
+    {
+        if (!_selection.IsSelectModeActive)
+        {
+            return;
+        }
+
+        var line = _selection.Caret.Line;
+        if (line < ScrollOffset)
+        {
+            ScrollTo(line);
+        }
+        else if (line >= ScrollOffset + ViewportHeight)
+        {
+            ScrollTo(line - ViewportHeight + 1);
+        }
+    }
 
     /// <summary>无修饰可打印字符（裸字母路由前置判断 — readline 之外的浏览模式字母键）。</summary>
     private static bool IsPlainChar(KeyPress key) =>

@@ -26,6 +26,34 @@ public sealed record TranscriptFooterState
     /// <summary>匹配总数（徽章 `N/M` 的 M）。</summary>
     public int SearchCount { get; init; }
 
+    /// <summary>transcript 选择模式是否激活（TASK407）。</summary>
+    public bool SelectMode { get; init; }
+
+    /// <summary>是否存在活动选区（TASK407）。</summary>
+    public bool SelectionActive { get; init; }
+
+    /// <summary>当前选区类型（TASK407 — 无选区为 None）。</summary>
+    public TranscriptSelectionKind SelectionKind { get; init; }
+
+    /// <summary>是否正在等待 y 后接动作（TASK407）。</summary>
+    public bool PendingYank { get; init; }
+
+    /// <summary>最近一次选择模式操作状态文案（TASK407 — 已复制/已取消等）。</summary>
+    public string? Status { get; init; }
+
+    /// <summary>选择模式 footer 提示文案（渲染层与宽度无关地按段裁剪）。</summary>
+    public string SelectHint => PendingYank
+        ? "等待 y 动作：y 当前行 · w/e/b/0/$ · j/k/G · Esc 取消"
+        : "h/j/k/l 移动 · v 字符选 · V 行选 · y 复制 · Esc 取消 · q 退出";
+
+    /// <summary>选择模式选区类型标签。</summary>
+    public string SelectLabel => SelectionKind switch
+    {
+        TranscriptSelectionKind.Line => "-- 行选择 --",
+        TranscriptSelectionKind.Character => "-- 字符选择 --",
+        _ => "选择模式",
+    };
+
     /// <summary>标题+提示合成整行文案（搜索栏未打开时的 footer 主行）。</summary>
     public string FullText => $"{TitleText} · {HintText}";
 }

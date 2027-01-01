@@ -437,3 +437,31 @@ params:
     type: int
     default: 1
     description: "@ 文件补全是否精确匹配优先（TASK416，对齐 Kimi Code 2.10）：1 = 完全相等的文件名/路径 > 前缀 > 包含（同质量未忽略优先、路径短优先），0 = 仅按路径长度排序。"
+  - key: Workspace.MaxTabs
+    type: int
+    default: 8
+    description: "工作区最大标签页数"
+  - key: Workspace.MaxTranscriptActivities
+    type: int
+    default: 200
+    description: "子代理转录快照每个代理保留的最大活动条数（裁剪最旧）"
+  - key: Workspace.PngMaxDimension
+    type: int
+    default: 4096
+    description: "工作区 PNG 解码支持的最大宽/高像素"
+  - key: Workspace.MinTotalCols
+    type: int
+    default: 72
+    description: "工作区分栏最小总列数（低于此宽度不分栏，80 列标准终端可开）"
+  - key: Workspace.SeparatorWidth
+    type: int
+    default: 1
+    description: "工作区与主对话之间分隔列宽度"
+  - key: Workspace.MaxTextBytes
+    type: int
+    default: 1048576
+    description: "工作区文本/代码预览文件大小上限（字节，1 MB）"
+  - key: Workspace.MaxImageBytes
+    type: int
+    default: 8388608
+    description: "工作区图片预览文件大小上限（字节，8 MB）"

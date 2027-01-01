@@ -546,6 +546,21 @@ public static class JccFeatureFlags {
     /// <summary>企业托管设置-锁定推理力度子开关（挂在 ManagedPolicySettings 下；开启时 lockedEffortLevel 覆盖 /effort）。</summary>
     public static bool ManagedLockedEffortEnabled => IsEnabled(JccFeatureFlag.ManagedLockedEffort);
 
+    /// <summary>TUI transcript 选择模式总开关（默认关闭；开启后 Ctrl+X [ 进入选择模式）。</summary>
+    public static bool TuiTranscriptSelectEnabled => IsEnabled(JccFeatureFlag.TuiTranscriptSelect);
+
+    /// <summary>TUI transcript 选择模式-复制子开关（挂在 TuiTranscriptSelect 下）。</summary>
+    public static bool TuiTranscriptYankEnabled => IsEnabled(JccFeatureFlag.TuiTranscriptYank);
+
+    /// <summary>TUI 多栏工作区总开关（默认关闭；开启后右侧并排工作区）。</summary>
+    public static bool TuiWorkspaceEnabled => IsEnabled(JccFeatureFlag.TuiWorkspace);
+
+    /// <summary>TUI 多栏工作区-文件预览子开关（挂在 TuiWorkspace 下）。</summary>
+    public static bool TuiWorkspacePreviewEnabled => IsEnabled(JccFeatureFlag.TuiWorkspacePreview);
+
+    /// <summary>TUI 多栏工作区-子代理转录子开关（挂在 TuiWorkspace 下）。</summary>
+    public static bool TuiWorkspaceSubagentEnabled => IsEnabled(JccFeatureFlag.TuiWorkspaceSubagent);
+
     /// <summary>轮盘水位线默认阈值（与 RoundRobinScheduler.DefaultWaterlineThreshold 保持一致）。</summary>
     private static readonly int DefaultTeamWaterline = FeatureFlagCatalog.GetInt("JccFeatureFlags.DefaultTeamWaterline"); // yaml默认 3
 

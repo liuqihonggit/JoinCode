@@ -110,6 +110,8 @@ public sealed partial class ReplShell
 
     /// <summary>Esc 双击窗口时长（ms — 闲时双击清空输入的判定窗口；基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800）。</summary>
     internal static readonly int EscapeDoubleClickWindowMs = TuiParams.GetInt("ReplShell.EscapeDoubleClickWindowMs"); // yaml默认 800
+    /// <summary>忙时 Esc 打断需双击确认（<c>ReplShell.EscInterruptConfirm</c>，默认开；设 0 回到单击即中断）。</summary>
+    internal bool EscInterruptConfirm { get; set; } = TuiParams.GetInt("ReplShell.EscInterruptConfirm") != 0; // yaml默认 1
 
     /// <summary>ctrl+d/ctrl+c 退出双击确认窗口时长（ms — 基准 useDoublePress DOUBLE_PRESS_TIMEOUT_MS=800 统一；
     /// 窗口内二次空输入按下才退出，通知提示与窗口同长自然到期清除）。</summary>

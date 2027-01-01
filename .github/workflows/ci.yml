@@ -110,7 +110,8 @@ jobs:
   # fail-fast 看门狗 — 快速门禁（task-doc-gate / detect / architecture/*）任一红了立即取消整个 run，
   # 不让 build / unit-tests 的长任务在注定失败的 run 里白跑（PR #1235：architecture/gate 红后 17 个 job 空转）。
   # GitHub Actions 没有原生跨 job fail-fast，用「轮询 jobs 结论 + run cancel API」实现；
-  # 看门狗零 needs 立即启动，自身不在监视名单里；run 正常结束（全部 job 出结论）则退出。
+  # 看门狗零 needs 立即启动，自身不在监视名单里；其余 job 全部出结论即退出（不能等 run.status 变 completed：
+  # run 要等看门狗自己结束才会 completed，会自锁到 60 分钟超时）。
   fail-fast-watchdog:
     name: fail-fast watchdog
     runs-on: ubuntu-24.04
@@ -128,15 +129,22 @@ jobs:
           for i in $(seq 1 120); do
             sleep 30
             STATUS=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .status)
-            if [ "$STATUS" != "in_progress" ]; then
+            if [ "$STATUS" = "completed" ]; then
               echo "run 已结束（$STATUS），看门狗退出"
               exit 0
             fi
-            FAILED=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
-              --jq '[.jobs[] | select(.conclusion=="failure" and (.name | test("^(task-doc-gate|detect|architecture / )"))) | .name] | join(", ")')
+            JOBS=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100")
+            FAILED=$(printf '%s' "$JOBS" \
+              | jq -r '[.jobs[] | select(.conclusion=="failure" and (.name | test("^(task-doc-gate|detect|architecture / )"))) | .name] | join(", ")')
             if [ -n "$FAILED" ]; then
               echo "::error::快速门禁红了，取消整个 run: $FAILED"
               gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/cancel" >/dev/null 2>&1 || true
+              exit 0
+            fi
+            OTHER=$(printf '%s' "$JOBS" | jq -r '[.jobs[] | select(.name != "fail-fast watchdog")] | length')
+            PENDING=$(printf '%s' "$JOBS" | jq -r '[.jobs[] | select(.name != "fail-fast watchdog" and .status != "completed")] | length')
+            if [ "$OTHER" -gt 0 ] && [ "$PENDING" -eq 0 ]; then
+              echo "其余 $OTHER 个 job 已全部出结论，看门狗退出"
               exit 0
             fi
           done

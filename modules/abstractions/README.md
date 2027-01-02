@@ -30,6 +30,8 @@
 | [Abstractions.Primitives.Tools.Tests](abstractions_primitives_tools_tests/Abstractions.Primitives.Tools.Tests.csproj) | 测试 |
 | [Abstractions.Primitives.Tools](abstractions_primitives_tools/Abstractions.Primitives.Tools.csproj) |  |
 | [Abstractions.Primitives.Utils](abstractions_primitives_utils/Abstractions.Primitives.Utils.csproj) |  |
+| [Abstractions.Protocol.Tests](abstractions_protocol_tests/Abstractions.Protocol.Tests.csproj) | 测试 |
+| [Abstractions.Protocol](abstractions_protocol/Abstractions.Protocol.csproj) |  |
 | [Abstractions.Utils](abstractions_utils/Abstractions.Utils.csproj) |  |
 | [Abstractions](abstractions/Abstractions.csproj) |  |
 | [Abstractions.Agents](agents/Abstractions.Agents.csproj) |  |

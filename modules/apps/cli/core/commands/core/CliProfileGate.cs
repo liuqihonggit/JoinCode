@@ -54,7 +54,7 @@ internal static class CliProfileGate {
     /// <param name="args">进程参数（首元素为可执行文件路径）。</param>
     /// <returns>profile 名。</returns>
     private static string ResolveProfileName(string[] args) {
-        var flag = JccCliArgEnumConstants.Profile;
+        var flag = CliArgCliOptionConstants.ProfileLongName;
 
         for (var i = 0; i < args.Length; i++) {
             var arg = args[i];
@@ -76,7 +76,7 @@ internal static class CliProfileGate {
     /// <param name="args">进程参数（首元素为可执行文件路径）。</param>
     /// <returns>明确指定返回 <see langword="true"/>。</returns>
     private static bool IsExplicitlyRequested(string[] args) {
-        var flag = JccCliArgEnumConstants.Profile;
+        var flag = CliArgCliOptionConstants.ProfileLongName;
         var prefix = flag + "=";
         foreach (var arg in args) {
             if (string.Equals(arg, flag, StringComparison.Ordinal) || arg.StartsWith(prefix, StringComparison.Ordinal))

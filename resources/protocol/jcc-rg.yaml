@@ -1,0 +1,116 @@
+# jcc-rg 的唯一真相（ADR 0271 / TASK424 P7）
+protocolVersion: "1.1"
+exe:
+  name: jcc-rg
+  version: 1.0.0
+  summary: JoinCode 内置 ripgrep 兼容搜索工具（mmap + 并行 + 零 GC 行遍历）
+  capabilities: [schema]
+root:
+  name: jcc-rg
+  summary: JoinCode 内置搜索工具根命令
+  parameters:
+    - name: "--ignore-case"
+      type: Bool
+      summary: "忽略大小写"
+    - name: "--smart-case"
+      type: Bool
+      summary: "智能大小写（全小写时忽略大小写）"
+    - name: "--word-regexp"
+      type: Bool
+      summary: "整词匹配"
+    - name: "--only-matching"
+      type: Bool
+      summary: "只输出匹配片段"
+    - name: "--line-number"
+      type: Bool
+      summary: "显示行号"
+    - name: "--no-line-number"
+      type: Bool
+      summary: "不显示行号"
+    - name: "--fixed-strings"
+      type: Bool
+      summary: "按字面量搜索"
+    - name: "--hidden"
+      type: Bool
+      summary: "搜索隐藏文件"
+    - name: "--no-ignore"
+      type: Bool
+      summary: "不读取 gitignore/ignore 规则"
+    - name: "--json"
+      type: Bool
+      summary: "输出 JSON 行格式"
+    - name: "--files"
+      type: Bool
+      summary: "只列出文件"
+    - name: "--type-list"
+      type: Bool
+      summary: "列出内置文件类型及 glob 模式"
+    - name: "--format"
+      type: Enum
+      enumValues: ["text", "json", "jsonl"]
+      summary: "输出格式"
+    - name: "--count"
+      type: Bool
+      summary: "输出匹配行数"
+    - name: "--files-with-matches"
+      type: Bool
+      summary: "只输出含匹配的文件名"
+    - name: "--glob"
+      type: String
+      repeatable: true
+      summary: "包含/排除 glob（! 前缀为排除）"
+    - name: "--include"
+      type: String
+      repeatable: true
+      summary: "包含 glob（--glob 别名）"
+    - name: "--exclude"
+      type: String
+      repeatable: true
+      summary: "排除 glob"
+    - name: "--type"
+      type: String
+      summary: "按文件类型过滤"
+    - name: "--type-not"
+      type: String
+      summary: "排除文件类型"
+    - name: "--max-count"
+      type: Int
+      summary: "每文件最大匹配行数"
+    - name: "--threads"
+      type: Int
+      summary: "并行线程数"
+    - name: "--timeout"
+      type: Int
+      defaultValue: "30"
+      summary: "搜索超时（秒）"
+    - name: "--head-limit"
+      type: Int
+      summary: "最多输出行数"
+    - name: "--offset"
+      type: Int
+      summary: "输出偏移量"
+    - name: "--before-context"
+      type: Int
+      summary: "前文上下文行数"
+    - name: "--after-context"
+      type: Int
+      summary: "后文上下文行数"
+    - name: "--context"
+      type: Int
+      summary: "前后文上下文行数"
+    - name: "--replace"
+      type: String
+      summary: "替换匹配文本"
+    - name: "--sort"
+      type: String
+      summary: "排序字段"
+  examples:
+    - description: "在当前目录搜索关键字"
+      commandLine: "jcc-rg TODO core --type cs"
+    - description: "列出文件"
+      commandLine: "jcc-rg --files ."
+codingMap:
+  layers: []
+  entries: []
+registry:
+  types: []

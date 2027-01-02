@@ -32,7 +32,7 @@ CLI_GROUPS = ROOT / "resources/tools/cli_groups.yaml"
 POLICIES = ROOT / "resources/tools/policies"
 GROUPS_DIR = ROOT / "modules/tools/cli_nodes/groups"
 BASE_PROFILE = ROOT / "resources/profiles/base.yaml"
-SUBCOMMAND_ENUM = ROOT / "modules/abstractions/abstractions_primitives_utils/src/constants/cli_ansi/CliSubCommand.cs"
+SUBCOMMAND_ENUM = ROOT / "resources/protocol/jcc.yaml"
 COMMAND_NODES = ROOT / "modules/apps/cli/core/commands/core/CliCommandNodes.cs"
 
 
@@ -104,32 +104,31 @@ def cli_group_rows() -> list[dict]:
 
 
 def enum_members() -> tuple[list[str], list[str]]:
-    """返回 (非别名成员 kebab 列表, 别名映射列表)。
-
-    逐行解析：SubCommandInfo 的文本里可能含逗号（Example），不能用跨行正则截断；
-    成员一定独占一行且以逗号结尾。
-    """
+    """从 jcc.yaml 的 root.subCommands 读取 (非别名成员 kebab 列表, 别名映射列表)。"""
+    text = read(SUBCOMMAND_ENUM)
+    if "\n  subCommands:\n" not in text:
+        sys.exit("无法解析 jcc.yaml root.subCommands")
+    block = text.split("\n  subCommands:\n", 1)[1].split("\nexitCodes:", 1)[0]
     names: list[str] = []
     aliases: list[str] = []
-    pending_value: str | None = None
-    pending_alias: str | None = None
-    for line in read(SUBCOMMAND_ENUM).splitlines():
-        m = re.search(r'\[EnumValue\("([^"]+)"\)\]', line)
+    current_id: str | None = None
+    in_alias = False
+    for line in block.splitlines():
+        m = re.match(r'^    - id:\s*([A-Za-z_]\w*)\s*$', line)
         if m:
-            pending_value = m.group(1)
-            pending_alias = None
+            current_id = m.group(1)
+            in_alias = False
             continue
-        if pending_value and "IsAlias" in line and "true" in line:
-            m2 = re.search(r'AliasOf\s*=\s*"([^"]+)"', line)
-            pending_alias = m2.group(1) if m2 else "?"
+        if current_id and re.match(r"^      name:\s*", line):
+            names.append(kebab(current_id))
             continue
-        m = re.match(r"^\s*([A-Za-z_]\w*)\s*,\s*$", line)
-        if m and pending_value:
-            if pending_alias is not None:
-                aliases.append(f"{pending_value} -> {pending_alias}")
-            else:
-                names.append(kebab(m.group(1)))
-            pending_value, pending_alias = None, None
+        if line.strip() == "aliases:":
+            in_alias = True
+            continue
+        if in_alias and current_id:
+            m = re.match(r'^          name:\s*"?([^"\s]+)"?\s*$', line)
+            if m:
+                aliases.append(f"{m.group(1)} -> {kebab(current_id)}")
     return names, aliases
 
 

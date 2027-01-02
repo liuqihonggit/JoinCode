@@ -42,6 +42,14 @@
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/abstractions_configuration/Abstractions.Configuration.csproj" />
     <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Abstractions.Configuration" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
+
+  <!-- 统一协议消费者（ADR 0271 / TASK424 P7）：/config 参数 Tab 候选并入 jcc.yaml codingMap 键 -->
+  <ItemGroup>
+    <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/abstractions_protocol/Abstractions.Protocol.csproj" />
+    <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Abstractions.Protocol" Version="$(JccComponentPackageVersion)" />
+    <ProjectReference Include="$(RepoRoot)modules/generators/jcc_protocol_generator/JccProtocol.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <AdditionalFiles Include="$(RepoRoot)resources/protocol/jcc.yaml" />
+  </ItemGroup>
   <PropertyGroup>
     <JccApiVisibility>public</JccApiVisibility>
   </PropertyGroup>

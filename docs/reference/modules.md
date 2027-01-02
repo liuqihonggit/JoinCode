@@ -3,20 +3,20 @@
 > ⚠️ 本文件由 `non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 生成，**不要手改**；改数据源后运行 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py` 重新生成（CI 校验是否过期）。
 
 > 数据源：`modules/*/README.md` 标题（定位）+ 各 `*.csproj` 的 `<Description>` / `<OutputType>` / `<ProjectReference>`（依赖域）+ `resources/config/feature_flags/params-*.yaml`（参数目录）。
-> 共 **18 个域 / 236 个工程**；改 csproj/目录结构后重跑 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py`。
+> 共 **18 个域 / 239 个工程**；改 csproj/目录结构后重跑 `python non_deliverables_tools/scripts/Sync-OrgReferenceDocs.py`。
 > 找代码：先按域定位责任，再按工程表的 `<Description>` 下钻；域内完整项目清单见对应 `README.md`。
 
 ## 域总览
 
 | 域 | 定位 | 工程数（生产 / 测试） | 可执行入口 | 依赖域 | 参数目录 |
 |---|---|---|---|---|---|
-| [`abstractions`](#domain-abstractions) | 抽象接口+基础设施+异步原语 | 49（46 / 3） | — | `collections`、`generators`、`llm` | [params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml)（310 项） |
+| [`abstractions`](#domain-abstractions) | 抽象接口+基础设施+异步原语 | 51（47 / 4） | — | `collections`、`generators`、`llm` | [params-abstractions.yaml](../../resources/config/feature_flags/params-abstractions.yaml)（310 项） |
 | [`apps`](#domain-apps) | 应用入口(CLI+GUI+TUI+SDK) | 5（5 / 0） | `JoinCode`、`JccUpdate` | `abstractions`、`cognition`、`composition`、`generators`、`guard`、`llm`、`mcp`、`native_tui`、`perception`、`persistence`、`plugins`、`services`、`storage`、`tools` | [params-apps.yaml](../../resources/config/feature_flags/params-apps.yaml)（87 项） |
 | [`async_primitives`](#domain-async_primitives) | 传输实现层 | 2（1 / 1） | — | `abstractions` | [params-async_primitives.yaml](../../resources/config/feature_flags/params-async_primitives.yaml)（71 项） |
 | [`cognition`](#domain-cognition) | 认知核心(提示词+大脑+工具手) | 28（20 / 8） | — | `abstractions`、`generators`、`guard`、`mcp`、`services`、`storage`、`tools` | [params-cognition.yaml](../../resources/config/feature_flags/params-cognition.yaml)（224 项） |
 | [`collections`](#domain-collections) | 纯数据结构功能域 | 2（1 / 1） | — | — | — |
 | [`composition`](#domain-composition) | 应用组合(组合+斜杠+管道) | 5（3 / 2） | — | `abstractions`、`cognition`、`generators`、`guard`、`llm`、`mcp`、`perception`、`persistence`、`plugins`、`services`、`storage` | [params-composition.yaml](../../resources/config/feature_flags/params-composition.yaml)（41 项） |
-| [`generators`](#domain-generators) | 源码生成器集合 | 22（19 / 3） | — | `abstractions` | — |
+| [`generators`](#domain-generators) | 源码生成器集合 | 23（20 / 3） | — | `abstractions` | — |
 | [`guard`](#domain-guard) | 安全守卫 | 13（9 / 4） | — | `abstractions`、`collections`、`generators`、`plugins`、`tools` | [params-guard.yaml](../../resources/config/feature_flags/params-guard.yaml)（72 项） |
 | [`llm`](#domain-llm) | LLM引擎+Agent+推理 | 25（21 / 4） | — | `abstractions`、`cognition`、`generators`、`mcp`、`plugins` | [params-llm.yaml](../../resources/config/feature_flags/params-llm.yaml)（73 项） |
 | [`mcp`](#domain-mcp) | MCP协议+工具分发 | 7（5 / 2） | — | `abstractions`、`async_primitives`、`cognition`、`generators`、`guard`、`llm`、`persistence`、`plugins`、`storage`、`tools` | [params-mcp.yaml](../../resources/config/feature_flags/params-mcp.yaml)（55 项） |
@@ -72,6 +72,8 @@
 | [`Abstractions.Primitives.Tools`](../../abstractions/abstractions_primitives_tools/Abstractions.Primitives.Tools.csproj) | 库 | JoinCode 抽象工具 Schema + CLI 节点契约与 YAML 基础工具清单 |
 | [`Abstractions.Primitives.Tools.Tests`](../../abstractions/abstractions_primitives_tools_tests/Abstractions.Primitives.Tools.Tests.csproj) | 测试 | CLI 节点契约层单元测试 — ADR 0157 v2（基础工具 YAML 注册 / -h 自描述 / CLI 搜索下钻） |
 | [`Abstractions.Primitives.Utils`](../../abstractions/abstractions_primitives_utils/Abstractions.Primitives.Utils.csproj) | 库 | JoinCode 抽象工具/常量/枚举 — AgentToolName/ToolCategory/ExitCode/ChatCommandName 等 |
+| [`Abstractions.Protocol`](../../abstractions/abstractions_protocol/Abstractions.Protocol.csproj) | 库 | JCC 统一协议契约 — 命令空间/配置空间/对象空间的单一真相模型、投影与 JSON 源生成上下文（ADR 0271） |
+| [`Abstractions.Protocol.Tests`](../../abstractions/abstractions_protocol_tests/Abstractions.Protocol.Tests.csproj) | 测试 | JCC 统一协议契约单测 — 模型 JSON 往返、--path/--depth 投影裁剪（ADR 0271 / TASK424 P1） |
 | [`Abstractions.Utils`](../../abstractions/abstractions_utils/Abstractions.Utils.csproj) | 库 | JoinCode 抽象工具层 — JSON 修复/序列化/状态机/作用域工具，零 abs_core 依赖 |
 | [`Abstractions.Agents`](../../abstractions/agents/Abstractions.Agents.csproj) | 库 | JoinCode 抽象层 — 代理契约（Agent/Team/HotSpot/SubAgent） |
 | [`Abstractions.AI`](../../abstractions/ai/Abstractions.AI.csproj) | 库 | JoinCode 抽象层 — AI/LLM 契约（Chat/MCP/Prompts/Decision） |
@@ -230,6 +232,7 @@
 | [`FastCase.Generator`](../../generators/fast_case_generator/FastCase.Generator.csproj) | 源码生成器 | — |
 | [`Fsm.Generator`](../../generators/fsm_generator/Fsm.Generator.csproj) | 源码生成器 | — |
 | [`Fsm.Generator.Tests`](../../generators/fsm_generator_tests/Fsm.Generator.Tests.csproj) | 测试 | Fsm 源码生成器单元测试 |
+| [`JccProtocol.Generator`](../../generators/jcc_protocol_generator/JccProtocol.Generator.csproj) | 源码生成器 | — |
 | [`Localization.Generator`](../../generators/localization_generator/Localization.Generator.csproj) | 源码生成器 | — |
 | [`McpToolDispatch.Generator`](../../generators/mcp_tool_dispatch_generator/McpToolDispatch.Generator.csproj) | 源码生成器 | — |
 | [`NodeFactory.Generator`](../../generators/node_factory_generator/NodeFactory.Generator.csproj) | 源码生成器 | — |

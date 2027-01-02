@@ -782,3 +782,6 @@ documents:
   - path: docs/implemented/adr/context_prompt/0270-prompt-slot-fragment-assembly.md
     kind: ADR
     valid_until: "2028-01-02"
+  - path: docs/implemented/adr/architecture/0271-jcc-unified-protocol-single-truth.md
+    kind: ADR
+    valid_until: "2028-01-02"

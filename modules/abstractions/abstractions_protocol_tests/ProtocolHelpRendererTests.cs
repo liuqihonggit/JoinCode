@@ -1,0 +1,75 @@
+namespace Abstractions.Protocol.Tests;
+
+/// <summary>P3 协议目录字段（子命令分类/别名、退出码、环境变量）与帮助渲染器。</summary>
+public sealed class ProtocolHelpRendererTests {
+    [Fact]
+    public void RoundTrip_PreservesCatalogMetadata() {
+        var protocol = BuildProtocol();
+        var parsed = JccProtocolJson.Parse(JccProtocolJson.Serialize(protocol));
+
+        var sub = Assert.Single(parsed.Root.SubCommands);
+        Assert.Equal("Schema", sub.Id);
+        Assert.Equal("自省", sub.Category);
+        Assert.True(sub.SelfHelp);
+        Assert.Equal("Rc", Assert.Single(sub.Aliases).Id);
+        var exit = Assert.Single(parsed.ExitCodes);
+        Assert.Equal(3, exit.Value);
+        Assert.Equal("参数错误", exit.Summary);
+        var env = Assert.Single(parsed.EnvVars);
+        Assert.Equal("JCC_DEMO", env.Name);
+        Assert.Equal("运行时配置", env.Category);
+    }
+
+    [Fact]
+    public void Text_UsesLegacyCatalogLayoutAndAliases() {
+        var protocol = BuildProtocol();
+        var categories = ProtocolHelpRenderer.RenderSubCommands(protocol, null, null, HelpFormat.Text);
+        var detail = ProtocolHelpRenderer.RenderSubCommands(protocol, "rc", null, HelpFormat.Text);
+        var env = ProtocolHelpRenderer.RenderEnvVars(protocol, null, null, HelpFormat.Text);
+        var exit = ProtocolHelpRenderer.RenderExitCodes(protocol, null, null, HelpFormat.Text);
+
+        Assert.Contains("自省 (1 个)", categories, StringComparison.Ordinal);
+        Assert.Contains("别名 of: schema", detail, StringComparison.Ordinal);
+        Assert.Contains("运行时配置 (1 个)", env, StringComparison.Ordinal);
+        Assert.Contains("3", exit, StringComparison.Ordinal);
+        Assert.Contains("参数错误", exit, StringComparison.Ordinal);
+        Assert.True(ProtocolHelpRenderer.IsSelfHelpCommand(protocol, "schema"));
+    }
+
+    [Fact]
+    public void MarkdownAndMan_RenderFromSameModel() {
+        var protocol = BuildProtocol();
+        var markdown = ProtocolHelpRenderer.RenderSubCommands(protocol, "自省", null, HelpFormat.Markdown);
+        var man = ProtocolHelpRenderer.RenderExitCodes(protocol, null, null, HelpFormat.Man);
+        var overview = ProtocolHelpRenderer.RenderOverview(protocol, HelpFormat.Markdown);
+
+        Assert.Contains("## 自省", markdown, StringComparison.Ordinal);
+        Assert.Contains("`schema`", markdown, StringComparison.Ordinal);
+        Assert.Contains(".SH COMMANDS", man, StringComparison.Ordinal);
+        Assert.Contains("## 退出码", overview, StringComparison.Ordinal);        Assert.True(ProtocolHelpRenderer.TryParseFormat("markdown", out var format));
+        Assert.Equal(HelpFormat.Markdown, format);
+        Assert.False(ProtocolHelpRenderer.TryParseFormat("pdf", out _));
+    }
+
+    private static JccProtocol BuildProtocol() => new() {
+        ProtocolVersion = new ProtocolVersion("1.1"),
+        Exe = new ExeDescriptor { Name = "demo", Version = SemanticVersion.Parse("1.0.0"), Summary = "演示" },
+        Root = new CommandNode {
+            Name = "demo",
+            Summary = "根",
+            SubCommands = [
+                new CommandNode {
+                    Id = "Schema",
+                    Name = "schema",
+                    Summary = "输出协议",
+                    Category = "自省",
+                    SelfHelp = true,
+                    Examples = [new Example { Description = "示例", CommandLine = CommandLine.Parse("demo schema") }],
+                    Aliases = [new CommandAlias { Id = "Rc", Name = "rc", Summary = "别名" }],
+                },
+            ],
+        },
+        ExitCodes = [new ExitCodeEntry { Id = "Arg", Value = 3, Summary = "参数错误", Category = "退出码" }],
+        EnvVars = [new EnvVarEntry { Id = "Demo", Name = "JCC_DEMO", Summary = "演示开关", Category = "运行时配置" }],
+    };
+}

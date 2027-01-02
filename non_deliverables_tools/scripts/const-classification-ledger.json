@@ -361,6 +361,13 @@
     "特性参数（C# 要求编译期常量）"
    ]
   },
+  "modules/apps/cli/app/protocol/ProtocolDiscoveryRunner.cs": {
+   "ProbeCutoffMs": [
+    "int",
+    "internal",
+    "跨 exe --jcc-schema 发现子进程超时（单次探针上限，防兄弟 exe 卡死拖垮宿主）"
+   ]
+  },
   "modules/apps/cli/core/commands/core/BridgeServeLoop.cs": {
    "ExitOk": [
     "int",

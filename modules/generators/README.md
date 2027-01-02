@@ -20,6 +20,7 @@
 | [FastCase.Generator](fast_case_generator/FastCase.Generator.csproj) | 源码生成器 |
 | [Fsm.Generator.Tests](fsm_generator_tests/Fsm.Generator.Tests.csproj) | 测试 |
 | [Fsm.Generator](fsm_generator/Fsm.Generator.csproj) | 源码生成器 |
+| [JccProtocol.Generator](jcc_protocol_generator/JccProtocol.Generator.csproj) | 源码生成器 |
 | [Localization.Generator](localization_generator/Localization.Generator.csproj) | 源码生成器 |
 | [McpToolDispatch.Generator](mcp_tool_dispatch_generator/McpToolDispatch.Generator.csproj) | 源码生成器 |
 | [NodeFactory.Generator](node_factory_generator/NodeFactory.Generator.csproj) | 源码生成器 |

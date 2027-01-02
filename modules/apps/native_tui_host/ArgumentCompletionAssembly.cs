@@ -162,10 +162,20 @@ internal static class ArgumentCompletionAssembly
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
             .ToArray() ?? [];
 
-    private static string[] LoadConfigKeys() =>
-        global::JoinCode.Abstractions.Configuration.Settings.ConfigKeyRegistry.All.Keys
-            .OrderBy(key => key, StringComparer.Ordinal)
-            .ToArray();
+    private static string[] LoadConfigKeys()
+    {
+        var keys = new SortedSet<string>(
+            global::JoinCode.Abstractions.Configuration.Settings.ConfigKeyRegistry.All.Keys,
+            StringComparer.Ordinal);
+        var protocol = global::JoinCode.Abstractions.Protocol.JccProtocolJson.Parse(
+            global::JoinCode.Abstractions.Protocol.JccProtocolDocument.ProtocolText);
+        foreach (var entry in protocol.CodingMap.Entries ?? [])
+        {
+            keys.Add(entry.Key);
+        }
+
+        return [.. keys];
+    }
 
     /// <summary>/mcp 二级值域 — 服务器操作后补服务器名；events 后补 list/subscribe，其后补服务器名。</summary>
     private static IReadOnlyDictionary<string, string[]> BuildMcpNested(string[] servers)

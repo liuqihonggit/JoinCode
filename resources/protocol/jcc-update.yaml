@@ -1,0 +1,47 @@
+# jcc-update 的唯一真相（ADR 0271 / TASK424 P7）
+protocolVersion: "1.1"
+exe:
+  name: jcc-update
+  version: 1.0.0
+  summary: JoinCode 自更新器 — 等待主程序退出后按整包 zip 校验替换安装目录并重启宿主
+  capabilities: [schema]
+root:
+  name: jcc-update
+  summary: JoinCode 自更新器根命令
+  parameters:
+    - name: "--wait-pid"
+      type: Int
+      summary: "等待退出的主进程 ID（≤0 表示不等待）"
+    - name: "--zip"
+      type: String
+      required: true
+      summary: "整包 zip 路径（必须位于目标目录同卷 .update 下）"
+    - name: "--sha256"
+      type: String
+      required: true
+      summary: "期望的整包 SHA256（小写十六进制）"
+    - name: "--target"
+      type: String
+      required: true
+      summary: "待替换的安装目录（zip 解压覆盖目标）"
+    - name: "--restart"
+      type: String
+      required: true
+      summary: "更新完成后要启动的宿主 exe 文件名"
+    - name: "--wait-seconds"
+      type: Int
+      defaultValue: "120"
+      summary: "等待主进程退出的最长时间（秒）"
+    - name: "--log"
+      type: String
+      summary: "日志文件路径（默认 <Target>/.update/update.log）"
+  examples:
+    - description: "查看更新器版本"
+      commandLine: "jcc-update --version"
+    - description: "按已下载整包执行更新"
+      commandLine: "jcc-update --wait-pid 1234 --zip .update/pkg.zip --sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --target . --restart jcc.exe"
+codingMap:
+  layers: []
+  entries: []
+registry:
+  types: []

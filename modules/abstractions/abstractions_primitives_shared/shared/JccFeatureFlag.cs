@@ -569,4 +569,18 @@ public enum JccFeatureFlag {
     CompactKeepFirstUser,
     /// <summary>/config list 已知配置项分组折叠密度（<c>JCC_CONFIG_LIST_FOLD</c>，默认关闭；开启后 /config list 按前缀分组折叠，/config list all 展开完整清单）。</summary>
     ConfigListFold,
+    /// <summary>JCC 统一协议总开关（<c>JCC_PROTOCOL</c>，默认启用；ADR 0271；关闭时所有 --jcc-* 协议入口不拦截，行为回到改造前）。</summary>
+    JccProtocol,
+    /// <summary>JCC 协议 --jcc-schema 入口子开关（<c>JCC_UNIFIED_PROTOCOL_SCHEMA</c>，默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
+    JccProtocolSchema,
+    /// <summary>JCC 协议 --help 渲染格式子开关（<c>JCC_UNIFIED_PROTOCOL_HELP</c>，默认启用；挂在 JccProtocol 下，关闭时 --help-format 非 text 格式被拒绝）。</summary>
+    JccProtocolHelp,
+    /// <summary>JCC 协议 --jcc-complete 补全入口子开关（<c>JCC_UNIFIED_PROTOCOL_COMPLETE</c>，默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
+    JccProtocolComplete,
+    /// <summary>JCC 协议 --jcc-config 配置空间入口子开关（<c>JCC_UNIFIED_PROTOCOL_CONFIG</c>，默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
+    JccProtocolConfig,
+    /// <summary>JCC 协议 --jcc-object 对象空间入口子开关（<c>JCC_UNIFIED_PROTOCOL_OBJECT</c>，默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
+    JccProtocolObject,
+    /// <summary>JCC 协议跨 exe 发现与补全子开关（<c>JCC_UNIFIED_PROTOCOL_PEER</c>，默认启用；挂在 JccProtocol 下，关闭时 --jcc-exes 与 --jcc-complete --exe 落回未知参数路径）。</summary>
+    JccProtocolPeer,
 }

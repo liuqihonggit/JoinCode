@@ -53,10 +53,19 @@ public abstract class Entity : IAsyncDisposable, ICloneableEntity {
 
     private bool _disposed;
 
-    protected Entity(ObjectType type, ObjectId sessionId = default, string? displayName = null, bool registerToSessionRouter = true, string? customUniqueId = null) {
-        ObjectId = customUniqueId is not null
-            ? new ObjectId(type, customUniqueId, displayName)
-            : new ObjectId(type, displayName);
+    protected Entity(ObjectType type, ObjectId sessionId = default, string? displayName = null, bool registerToSessionRouter = true, string? customUniqueId = null)
+        : this(customUniqueId is not null
+                ? new ObjectId(type, customUniqueId, displayName)
+                : new ObjectId(type, displayName),
+            sessionId, registerToSessionRouter) {
+    }
+
+    /// <summary>按既有 ObjectId 还原实体（持久化/协议对象桥接回灌用，保留类型、序列号与唯一标识）。</summary>
+    /// <param name="objectId">已存在的对象标识。</param>
+    /// <param name="sessionId">所属会话 ObjectId；为空时回退为自身或会话上下文。</param>
+    /// <param name="registerToSessionRouter">是否同时注册到会话作用域。</param>
+    protected Entity(ObjectId objectId, ObjectId sessionId = default, bool registerToSessionRouter = true) {
+        ObjectId = objectId;
         var contextSessionId = SessionContext.Current;
         SessionId = !sessionId.IsEmpty ? sessionId : (contextSessionId ?? ObjectId);
         OwnsSessionScope = registerToSessionRouter && sessionId.IsEmpty && contextSessionId is null;

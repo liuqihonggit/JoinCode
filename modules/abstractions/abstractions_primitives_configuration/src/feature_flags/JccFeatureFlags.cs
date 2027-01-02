@@ -590,6 +590,27 @@ public static class JccFeatureFlags {
         }
     }
 
+    /// <summary>JCC 统一协议总开关（ADR 0271；默认启用；关闭时所有 --jcc-* 协议入口不拦截，行为回到改造前）。</summary>
+    public static bool JccProtocolEnabled => IsEnabled(JccFeatureFlag.JccProtocol);
+
+    /// <summary>JCC 协议 --jcc-schema 入口子开关（默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
+    public static bool JccProtocolSchemaEnabled => IsEnabled(JccFeatureFlag.JccProtocolSchema);
+
+    /// <summary>JCC 协议 --help 渲染格式子开关（默认启用；挂在 JccProtocol 下，关闭时 --help-format 非 text 格式被拒绝）。</summary>
+    public static bool JccProtocolHelpEnabled => IsEnabled(JccFeatureFlag.JccProtocolHelp);
+
+    /// <summary>JCC 协议 --jcc-complete 补全入口子开关（默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
+    public static bool JccProtocolCompleteEnabled => IsEnabled(JccFeatureFlag.JccProtocolComplete);
+
+    /// <summary>JCC 协议 --jcc-config 配置空间入口子开关（默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
+    public static bool JccProtocolConfigEnabled => IsEnabled(JccFeatureFlag.JccProtocolConfig);
+
+    /// <summary>JCC 协议 --jcc-object 对象空间入口子开关（默认启用；挂在 JccProtocol 下，关闭时该入口落回未知参数路径）。</summary>
+    public static bool JccProtocolObjectEnabled => IsEnabled(JccFeatureFlag.JccProtocolObject);
+
+    /// <summary>JCC 协议跨 exe 发现与补全子开关（默认启用；挂在 JccProtocol 下，关闭时 --jcc-exes 与 --jcc-complete --exe 落回未知参数路径）。</summary>
+    public static bool JccProtocolPeerEnabled => IsEnabled(JccFeatureFlag.JccProtocolPeer);
+
     /// <summary>判定指定开关是否启用。</summary>
     /// <param name="flag">开关标识。</param>
     /// <returns>启用时返回 <see langword="true"/>。</returns>

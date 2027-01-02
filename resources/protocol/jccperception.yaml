@@ -1,0 +1,65 @@
+# jccperception 的唯一真相（ADR 0271 / TASK424 P7）
+protocolVersion: "1.1"
+exe:
+  name: jccperception
+  version: 1.0.0
+  summary: JoinCode 感知独立进程 — 接受 AI 投递的 watch 任务并实时评估文件/进程/Git 条件
+  capabilities: [schema]
+root:
+  name: jccperception
+  summary: JoinCode 感知独立进程根命令
+  parameters:
+    - name: "--port"
+      type: Int
+      summary: "HTTP 监听端口（缺省按 appdata 推导）"
+    - name: "--app-data-hash"
+      type: String
+      summary: "当前 appdata 稳定哈希"
+    - name: "--tick-ms"
+      type: Int
+      defaultValue: "200"
+      summary: "评估循环 tick 间隔（毫秒）"
+    - name: "--idle-ms"
+      type: Int
+      defaultValue: "300000"
+      summary: "空闲退出时长（毫秒，0 表示不退出）"
+    - name: "--default-interval-ms"
+      type: Int
+      defaultValue: "1000"
+      summary: "watch 默认间隔（毫秒）"
+    - name: "--min-interval-ms"
+      type: Int
+      defaultValue: "500"
+      summary: "watch 最小间隔（毫秒）"
+    - name: "--max-interval-ms"
+      type: Int
+      defaultValue: "60000"
+      summary: "watch 最大间隔（毫秒）"
+    - name: "--default-ttl-ms"
+      type: Int
+      defaultValue: "1800000"
+      summary: "watch 默认 TTL（毫秒）"
+    - name: "--min-ttl-ms"
+      type: Int
+      defaultValue: "100"
+      summary: "watch 最小 TTL（毫秒）"
+    - name: "--max-ttl-ms"
+      type: Int
+      defaultValue: "86400000"
+      summary: "watch 最大 TTL（毫秒）"
+    - name: "--max-watches"
+      type: Int
+      defaultValue: "32"
+      summary: "watch 数量上限"
+    - name: "--max-content-bytes"
+      type: Int
+      defaultValue: "65536"
+      summary: "请求体/文件内容读取字节上限"
+  examples:
+    - description: "启动感知独立进程"
+      commandLine: "jccperception --port 43123 --app-data-hash abc123"
+codingMap:
+  layers: []
+  entries: []
+registry:
+  types: []

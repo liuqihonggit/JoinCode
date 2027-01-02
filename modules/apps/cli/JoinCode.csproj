@@ -32,9 +32,10 @@
     <ProjectReference Include="$(RepoRoot)modules/services/perception_daemon/PerceptionDaemon.csproj" ReferenceOutputAssembly="false" />
     <!-- 自更新器 jcc-update.exe（ADR 0254）：独立进程，仅参与构建，不引用其程序集。 -->
     <ProjectReference Include="$(RepoRoot)modules/apps/updater/JccUpdate.csproj" ReferenceOutputAssembly="false" />
-    <!-- jcc-gh / jcc-rg 是独立卫星 exe；参与构建，不成为 jcc 的程序集依赖。 -->
+    <!-- jcc-gh / jcc-rg / jcc-sandbox 是独立卫星 exe；参与构建，不成为 jcc 的程序集依赖。 -->
     <ProjectReference Include="$(RepoRoot)modules/tools/gh/gh.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="$(RepoRoot)modules/tools/rg/rg.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(RepoRoot)modules/services/sandbox_satellite/SandboxSatellite.csproj" ReferenceOutputAssembly="false" />
 </ItemGroup>
 
   <ItemGroup>
@@ -44,6 +45,12 @@
     <ProjectReference Include="$(RepoRoot)modules/generators/enum_metadata_generator/EnumMetadata.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <ProjectReference Include="$(RepoRoot)modules/generators/cli_option_generator/CliOption.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <ProjectReference Include="$(RepoRoot)modules/generators/app_module_generator/AppModule.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(RepoRoot)modules/generators/jcc_protocol_generator/JccProtocol.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- JCC 统一协议契约 + 唯一真相 jcc.yaml（ADR 0271 / TASK424）：生成器把 jcc.yaml 校验并内嵌为 JccProtocolDocument.ProtocolText -->
+  <ItemGroup>
+    <ProjectReference Include="$(RepoRoot)modules/abstractions/abstractions_protocol/Abstractions.Protocol.csproj" />
   </ItemGroup>
 
   <!-- AppModule.Generator 的显式顺序表：模块启动顺序按注册类名在这里声明 -->
@@ -51,6 +58,8 @@
     <AdditionalFiles Include="$(RepoRoot)resources/app/modules.yaml" />
     <!-- 服务装配清单（ADR 0180）：本程序集的服务注册由 services/*.yaml 的 id+type+lifetime 生成。 -->
     <AdditionalFiles Include="$(RepoRoot)resources/composition/services/**/*.yaml" />
+    <!-- JCC 统一协议唯一真相（ADR 0271）：JccProtocol.Generator 读入并生成内嵌 JSON。 -->
+    <AdditionalFiles Include="$(RepoRoot)resources/protocol/jcc.yaml" />
   </ItemGroup>
 
   <ItemGroup>
@@ -212,6 +221,52 @@
           DestinationFolder="$(TargetDir)"
           SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(JccRgSupportFiles)"
+          DestinationFolder="$(TargetDir)"
+          Condition="!Exists('$(TargetDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyJccUpdaterRuntimeFiles" AfterTargets="Build">
+    <MSBuild Projects="$(RepoRoot)modules/apps/updater/JccUpdate.csproj"
+             Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework)">
+      <Output TaskParameter="TargetOutputs" ItemName="JccUpdaterTargetPath" />
+    </MSBuild>
+    <PropertyGroup>
+      <JccUpdaterOutputDir>@(JccUpdaterTargetPath->'%(RootDir)%(Directory)')</JccUpdaterOutputDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <JccUpdaterRuntimeFiles Include="$(JccUpdaterOutputDir)jcc-update.*" />
+      <JccUpdaterSupportFiles Include="$(JccUpdaterOutputDir)*.dll"
+                               Exclude="$(JccUpdaterOutputDir)jcc-update.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(JccUpdaterRuntimeFiles)"
+          DestinationFolder="$(TargetDir)"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(JccUpdaterSupportFiles)"
+          DestinationFolder="$(TargetDir)"
+          Condition="!Exists('$(TargetDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyJccSandboxRuntimeFiles" AfterTargets="Build">
+    <MSBuild Projects="$(RepoRoot)modules/services/sandbox_satellite/SandboxSatellite.csproj"
+             Targets="GetTargetPath"
+             Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework)">
+      <Output TaskParameter="TargetOutputs" ItemName="JccSandboxTargetPath" />
+    </MSBuild>
+    <PropertyGroup>
+      <JccSandboxOutputDir>@(JccSandboxTargetPath->'%(RootDir)%(Directory)')</JccSandboxOutputDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <JccSandboxRuntimeFiles Include="$(JccSandboxOutputDir)jcc-sandbox.*" />
+      <JccSandboxSupportFiles Include="$(JccSandboxOutputDir)*.dll"
+                               Exclude="$(JccSandboxOutputDir)jcc-sandbox.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(JccSandboxRuntimeFiles)"
+          DestinationFolder="$(TargetDir)"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(JccSandboxSupportFiles)"
           DestinationFolder="$(TargetDir)"
           Condition="!Exists('$(TargetDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />

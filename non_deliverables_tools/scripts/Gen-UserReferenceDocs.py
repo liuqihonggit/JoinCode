@@ -14,6 +14,8 @@ import sys
 import argparse
 from pathlib import Path
 
+import yaml
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
@@ -21,7 +23,7 @@ import generate_slash_cli_node as gen  # noqa: E402
 
 OUT_DIR = REPO_ROOT / "docs" / "reference"
 ENUM_PATH = REPO_ROOT / "modules/abstractions/abstractions_primitives_utils/src/constants/jcc_mcp/JccCliArg.cs"
-CLI_ARG_PATH = REPO_ROOT / "modules/apps/cli/core/services/CliArg.cs"
+CLI_PROTOCOL_PATH = REPO_ROOT / "resources/protocol/jcc.yaml"
 ENV_CATALOG_PATH = REPO_ROOT / "resources/config/env_catalog.yaml"
 PARSER_GLOBS = (
     "artifacts/obj/JoinCode/*/net10.0/generated/CliOption.Generator/*/CliArgParser.g.cs",
@@ -67,40 +69,44 @@ def load_flag_names() -> dict[str, list[str]]:
     return result
 
 
+def load_protocol_env_vars() -> dict[str, str]:
+    """从 resources/protocol/jcc.yaml 读取 envVars：{枚举成员 id: 环境变量名}。"""
+    data = yaml.safe_load(CLI_PROTOCOL_PATH.read_text(encoding="utf-8")) or {}
+    mapping: dict[str, str] = {}
+    for item in data.get("envVars") or []:
+        if isinstance(item, dict) and item.get("id") and item.get("name"):
+            mapping[str(item["id"])] = str(item["name"])
+    return mapping
+
+
 def load_cli_options(flags: dict[str, list[str]],
                      parser: dict[str, list[str]] | None = None) -> tuple[list[dict], list[tuple[str, list[str], list[str]]]]:
-    """解析 [CliOption(...)]，把常量名还原成真实参数串，并用生成器分派表校准实际接受的 token。"""
-    text = CLI_ARG_PATH.read_text(encoding="utf-8")
+    """读取 jcc.yaml 的 root.parameters（跳过 early: true 的协议入口参数），并用生成器分派表校准实际接受的 token。"""
+    data = yaml.safe_load(CLI_PROTOCOL_PATH.read_text(encoding="utf-8")) or {}
     options: list[dict] = []
     drift: list[tuple[str, list[str], list[str]]] = []
-    for _, _, body in gen.find_attributes(text, "CliOption"):
-        positional, named = gen.parse_attr(body)
-        if not positional:
+    for item in (data.get("root") or {}).get("parameters") or []:
+        if not isinstance(item, dict) or item.get("early") is True or not item.get("id"):
             continue
-        const = positional[0]
-        key = const.rsplit(".", 1)[-1] if "." in const else const.strip('"')
-        declared = flags.get(key)
-        if not declared:
-            declared = [gen.as_str(const)]
-        accepted = parser.get(key) if parser else None
-        long_name = declared[0]
-        short = gen.as_str(positional[1]) if len(positional) > 1 else ""
+        key = item["id"]
+        long_name = item.get("name", "")
+        short = item.get("shortName", "") or ""
         aliases = [short] if short and short != long_name else []
-        # jcc 真正接受的 token = 枚举主值(长名) + [CliOption] 声明的短名；枚举里挂的其他别名不生成解析分支
+        # jcc 真正接受的 token = 参数长名 + 声明的短名；JccCliArg 里的其它别名不生成解析分支
         tokens = [long_name] + aliases
-        dead = [t for t in declared if t not in tokens]
+        accepted = parser.get(key) if parser else None
         if accepted is not None and sorted(accepted) != sorted(tokens):
             drift.append((key, sorted(tokens), sorted(accepted)))
         options.append({
             "key": key,
             "long": long_name,
             "aliases": aliases,
-            "dead": dead,
-            "description": gen.as_str(positional[2]) if len(positional) > 2 else "",
-            "category": named.get("Category", "").strip('"') or "其他",
-            "accepts_value": named.get("AcceptsValue", "").strip().lower() == "true",
-            "env_var": named.get("EnvVar", "").strip('"'),
-            "example": gen.as_str(named.get("Example", "")),
+            "dead": [],
+            "description": item.get("summary", ""),
+            "category": item.get("category", "") or "其他",
+            "accepts_value": item.get("type", "String") != "Bool",
+            "env_var": item.get("envVar", "") or "",
+            "example": item.get("example", "") or "",
         })
     return options, drift
 
@@ -117,13 +123,7 @@ def load_env_vars() -> dict[str, list[str]]:
     literal = re.compile(r'GetEnvironmentVariable\(\s*"([A-Z][A-Z0-9_]+)"')
     const_def = re.compile(r'const string (\w+)\s*=\s*"([A-Z][A-Z0-9_]+)"')
     enum_def = re.compile(r'\[EnumValue\("([^"]+)"\)\](?:\s*\[[^\]]*\])?\s*(\w+),', re.MULTILINE)
-    enum_map: dict[str, str] = {}
-    enum_path = REPO_ROOT / "modules/abstractions/abstractions_primitives_configuration/src/app_data/JccEnvVar.cs"
-    try:
-        for value, member in enum_def.findall(enum_path.read_text(encoding="utf-8", errors="replace")):
-            enum_map[member] = value
-    except OSError:
-        enum_map = {}
+    enum_map: dict[str, str] = load_protocol_env_vars()
     consts: dict[str, str] = {}
     # 必须排序：glob 返回的是文件系统枚举顺序（Windows NTFS 与 Linux ext4 不同），
     # 而常量表是「边扫边建」的——A 文件里的 GetEnvironmentVariable(常量) 能否解析
@@ -153,7 +153,7 @@ def load_env_vars() -> dict[str, list[str]]:
                 add(enum_map[m.group(1)], rel)
     for opt in load_cli_options(load_flag_names())[0]:
         if opt["env_var"]:
-            add(opt["env_var"], CLI_ARG_PATH.relative_to(REPO_ROOT).as_posix())
+            add(opt["env_var"], CLI_PROTOCOL_PATH.relative_to(REPO_ROOT).as_posix())
     return {k: sorted(v) for k, v in hits.items()}
 
 
@@ -207,12 +207,11 @@ def render_flags(options: list[dict],
         "# CLI 参数全表",
         "",
         GEN_NOTE,
-        f"`[CliOption]` 共声明 **{len(options)}** 个参数（声明源：`{CLI_ARG_PATH.relative_to(REPO_ROOT).as_posix()}`，"
-        f"参数串常量在 `JccCliArg` 枚举）。",
+        f"`{CLI_PROTOCOL_PATH.relative_to(REPO_ROOT).as_posix()}` 的 `root.parameters` 共声明 **{len(options)}** 个 jcc 全局参数"
+        f"（`early: true` 的协议入口参数不计入；参数唯一真相在协议 YAML，由 `CliOptionGenerator` 构建期生成枚举、解析器与帮助）。",
         "",
-        "jcc 真正接受的 token = 枚举主值（长名）+ `[CliOption]` 声明的短名；枚举里挂的其它别名不会生成解析分支。"
-        "（与 `CliArgParser.g.cs` 分派表的交叉核对是生成器的本地自检——CI 门禁在无编译产物的干净检出上运行，"
-        "本页文案不能随产物是否存在而变；发现漂移才会把清单写进文末。）",
+        "jcc 真正接受的 token = 参数长名 + YAML 声明的短名（`CliArgParser.g.cs` 分派表由生成器自检；"
+        "CI 门禁在无编译产物的干净检出上运行，本页文案不能随产物是否存在而变；发现漂移才会把清单写进文末）。",
         "",
     ]
     by_cat: dict[str, list[dict]] = {}
@@ -313,15 +312,15 @@ def render_env(env: dict[str, list[str]], catalog: dict[str, dict[str, str]]) ->
 
 
 APPDATA_PATHS = REPO_ROOT / "modules/abstractions/abstractions_primitives_configuration/src/app_data/AppDataPaths.cs"
-ENVVAR_PATH = REPO_ROOT / "modules/abstractions/abstractions_primitives_configuration/src/app_data/JccEnvVar.cs"
+ENVVAR_YAML_PATH = REPO_ROOT / "resources/protocol/jcc.yaml"
 SETTINGS_LOADER = REPO_ROOT / "modules/guard/guard_configuration/core/loading/core/SettingsLoader.cs"
 ENV_CONST_PATH = REPO_ROOT / "modules/abstractions/abstractions_primitives_utils/src/constants/cli_ansi/JccEnvVarConst.cs"
 
 
 def load_env_const_values() -> dict[str, str]:
-    """JccEnvVar 枚举成员 → 真实变量名（[EnumValue]）；含手写常量表兜底。"""
-    mapping: dict[str, str] = {}
-    for path in (ENVVAR_PATH, ENV_CONST_PATH):
+    """JccEnvVar 枚举成员 → 真实变量名（来自协议 YAML）；含手写常量表兜底。"""
+    mapping: dict[str, str] = load_protocol_env_vars()
+    for path in (ENV_CONST_PATH,):
         if not path.exists():
             continue
         text = path.read_text(encoding="utf-8", errors="replace")

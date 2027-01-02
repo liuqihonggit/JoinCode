@@ -5,6 +5,7 @@
   <Project Path="aot_safety_tests/AotSafety.Tests.csproj" />
   <Project Path="app_module_generator/AppModule.Generator.csproj" />
   <Project Path="cli_option_generator/CliOption.Generator.csproj" />
+  <Project Path="jcc_protocol_generator/JccProtocol.Generator.csproj" />
   <Project Path="cli_permission_analyzer/CliPermission.Analyzer.csproj" />
   <Project Path="cli_permission_analyzer_tests/CliPermission.Analyzer.Tests.csproj" />
   <Project Path="code_fixes/CodeFixes.csproj" />

@@ -1,0 +1,1199 @@
+# JCC 统一协议 — jcc 的唯一真相（ADR 0271 / TASK424）
+# 改这里一处，--jcc-schema / --jcc-complete / --jcc-config / --jcc-object / --help 全部自动一致。
+# 规则：字段顺序固定、枚举值全小写、禁止 anchor/alias、每条命令至少一个 example。
+protocolVersion: "1.1"
+exe:
+  name: jcc
+  version: 1.0.0
+  summary: JoinCode AI 编程助手命令行
+  capabilities: [schema, config-read, config-write, object-create]
+root:
+  name: jcc
+  summary: JoinCode CLI 根命令
+  parameters:
+    - name: "--jcc-schema"
+      type: Bool
+      early: true
+      summary: "输出本 exe 的 JCC 协议描述（JSON）"
+    - name: "--path"
+      type: String
+      early: true
+      summary: "配合 --jcc-schema 裁剪到指定命令路径（点分或空格分隔，可省略根命令名）"
+    - name: "--depth"
+      type: Int
+      early: true
+      summary: "配合 --jcc-schema 限制保留的子命令层数（0=只留节点自身，缺省=不裁剪）"
+    - name: "--jcc-protocol-version"
+      type: String
+      early: true
+      summary: "请求的协议版本（--jcc-schema 使用；高于当前支持时降级并向 stderr 输出警告）"
+    - name: "--jcc-exes"
+      type: Bool
+      early: true
+      summary: "枚举同目录已接入协议的兄弟 exe（跨 exe 发现）"
+    - name: "--exe"
+      type: String
+      early: true
+      summary: "目标 exe 名（配合 --jcc-complete 跨 exe 补全）"
+    - name: "--jcc-complete"
+      type: Bool
+      early: true
+      summary: "输出补全候选（每行一个），配合 --path 与 --partial"
+    - name: "--partial"
+      type: String
+      early: true
+      summary: "补全前缀（--jcc-complete 使用）"
+    - name: "--jcc-config"
+      type: Bool
+      early: true
+      summary: "输出配置空间视图（有效值+来源层级/文件/行号）"
+    - name: "--key"
+      type: String
+      early: true
+      summary: "配置 key（配合 --jcc-config 读取单个配置项）"
+    - name: "--set"
+      type: String
+      early: true
+      summary: "写入配置项 key=value（需要 exe 声明 config-write 能力）"
+    - name: "--layer"
+      type: String
+      early: true
+      summary: "写入目标层级名（配合 --set，默认 user）"
+    - name: "--jcc-object"
+      type: Bool
+      early: true
+      summary: "对象空间入口（配合 --list / --id / --create / --type 使用）"
+    - name: "--id"
+      type: String
+      early: true
+      summary: "对象 objectId（配合 --jcc-object 查询完整字段）"
+    - name: "--type"
+      type: String
+      early: true
+      summary: "对象类型 id（配合 --jcc-object --list / --create 使用）"
+    - name: "--list"
+      type: Bool
+      early: true
+      summary: "列出对象摘要（只回 objectId 与摘要，不展开字段）"
+    - name: "--create"
+      type: String
+      early: true
+      summary: "创建对象（JSON 字段键值，如 {\"title\":\"plan\"}），需要 object-create 能力"
+    - id: Help
+      name: "--help"
+      shortName: "-h"
+      type: Bool
+      summary: "显示帮助信息"
+      category: "基础"
+    - id: HelpFormat
+      name: "--help-format"
+      type: String
+      summary: "帮助渲染格式 (text/markdown/man)，配合 -h/--help 使用"
+      category: "基础"
+      example: "jcc -h sub --help-format markdown"
+    - id: Version
+      name: "--version"
+      shortName: "-v"
+      type: Bool
+      summary: "显示版本信息"
+      category: "基础"
+    - id: Pipe
+      name: "--pipe"
+      type: String
+      summary: "命名管道通信"
+      category: "基础"
+    - id: Prompt
+      name: "--prompt"
+      shortName: "-p"
+      type: String
+      summary: "非交互模式提示词"
+      category: "基础"
+      example: "jcc -p \"解释这段代码\""
+    - id: PromptFile
+      name: "--file"
+      type: String
+      summary: "从 UTF-8 文本文件读取提示词（多行/含中文，自动去除 BOM）"
+      category: "基础"
+      example: "jcc --file prompt.txt"
+    - id: Model
+      name: "--model"
+      shortName: "-m"
+      type: String
+      summary: "指定模型"
+      category: "基础"
+      envVar: "JCC_MODEL_ID"
+      example: "jcc -m <model-id> -p \"hello\""
+    - id: Vendor
+      name: "--vendor"
+      type: String
+      summary: "切换供应商（自动匹配 settings.json vendor 预设中的同名配置）"
+      category: "基础"
+      envVar: "JCC_VENDOR"
+      example: "jcc --vendor test-provider -p \"hello\""
+    - id: Effort
+      name: "--effort"
+      type: String
+      summary: "设置推理力度 (low/medium/high/max/xhigh/auto/unset)"
+      category: "基础"
+      envVar: "JCC_EFFORT_LEVEL"
+      relatedConfigKeys: ["current.effortLevel"]
+      example: "jcc --effort high -p \"hello\""
+    - id: Verbosity
+      name: "--verbosity"
+      type: String
+      summary: "设置回复详略程度 (low/medium/high)"
+      category: "基础"
+      envVar: "JCC_VERBOSITY"
+      example: "jcc --verbosity low -p \"hello\""
+    - id: ReasoningSummary
+      name: "--reasoning-summary"
+      type: String
+      summary: "设置推理摘要详略 (auto/concise/detailed/none)"
+      category: "基础"
+      envVar: "JCC_REASONING_SUMMARY"
+      example: "jcc --reasoning-summary auto -p \"hello\""
+    - id: NonInteractive
+      name: "--non-interactive"
+      type: Bool
+      summary: "强制非交互模式"
+      category: "输出"
+    - id: NoConfirm
+      name: "--no-confirm"
+      type: Bool
+      summary: "跳过所有确认提示（AI 驱动用，走交互模式但不弹确认框）"
+      category: "权限"
+    - id: Trust
+      name: "--trust"
+      type: Bool
+      summary: "自动信任工作目录"
+      category: "权限"
+      example: "jcc --trust -p \"hello\""
+    - id: ForceInteractive
+      name: "--force-interactive"
+      type: Bool
+      summary: "强制交互模式（即使stdin重定向也启用REPL，用于E2E测试）"
+      category: "诊断"
+    - id: Await
+      name: "--await"
+      type: String
+      summary: "超时自动关闭秒数（超时返回 AwaitTimeout=1234，用于测试诊断卡死）"
+      category: "诊断"
+      example: "jcc --await 20 -p \"hello\""
+    - id: DebugLog
+      name: "--debuglog"
+      shortName: "-d"
+      type: Bool
+      summary: "启用调试日志输出（[WIRE] [STEP] [READY] 等，等效于 JCC_DEBUGLOG=1）"
+      category: "诊断"
+      envVar: "JCC_DEBUGLOG"
+      relatedConfigKeys: ["current.debuglog"]
+    - id: Continue
+      name: "--continue"
+      shortName: "-c"
+      type: Bool
+      summary: "继续最近的会话（自动选择上次会话）"
+      category: "会话"
+      example: "jcc -c"
+    - id: Resume
+      name: "--resume"
+      shortName: "-r"
+      type: String
+      summary: "恢复指定会话（按 session-id 或标题关键字）"
+      category: "会话"
+      example: "jcc -r abc123"
+    - id: PermissionMode
+      name: "--permission-mode"
+      type: String
+      summary: "设置权限模式 (plan/auto/ask/bypass)"
+      category: "权限"
+      riskLevel: "write"
+      envVar: "JCC_PERMISSION_MODE"
+    - id: DangerouslySkipPermissions
+      name: "--bypass"
+      type: Bool
+      summary: "跳过所有权限检查（等价于 --permission-mode bypass，仅在受信任环境使用）"
+      category: "权限"
+      riskLevel: "dangerous"
+      aliasOf: "--permission-mode"
+      aliasValue: "bypass"
+    - id: AllowedTools
+      name: "--allowed-tools"
+      type: String
+      summary: "工具白名单（逗号分隔，如 'Read,Edit,Bash(git:*)'），仅这些工具可用"
+      category: "权限"
+    - id: DisallowedTools
+      name: "--disallowed-tools"
+      type: String
+      summary: "工具黑名单（逗号分隔），这些工具被禁用"
+      category: "权限"
+    - id: SystemPrompt
+      name: "--system-prompt"
+      type: String
+      summary: "替换系统提示词（完全覆盖默认系统提示词）"
+      category: "提示词"
+    - id: AppendSystemPrompt
+      name: "--append-system-prompt"
+      type: String
+      summary: "追加系统提示词（在默认/已加载系统提示词后附加，不覆盖）"
+      category: "提示词"
+    - id: Json
+      name: "--json"
+      type: Bool
+      summary: "结构化 JSON 输出模式（子命令和非交互模式生效，交互模式保持彩色输出）"
+      category: "输出"
+      example: "jcc mcp_list --json"
+      aliasOf: "--format"
+      aliasValue: "json"
+    - id: Format
+      name: "--format"
+      type: String
+      summary: "输出格式 (text/json/ndjson)；默认由各命令决定"
+      category: "输出"
+      example: "jcc mcp_list --format text"
+    - id: OutputFormat
+      name: "--output-format"
+      type: String
+      summary: "输出格式（SDK 方言别名，等价 --format；stream-json = ndjson）"
+      category: "输出"
+    - id: InputFormat
+      name: "--input-format"
+      type: String
+      summary: "输入格式（stream-json = stdin 逐行读 NDJSON 用户消息）"
+      category: "输出"
+    - id: ReplayUserMessages
+      name: "--replay-user-messages"
+      type: Bool
+      summary: "回显用户消息到 stdout（bridge 会话标题派生用）"
+      category: "输出"
+    - id: DryRun
+      name: "--dry-run"
+      type: Bool
+      summary: "试跑模式：只显示将要执行的操作，不实际执行"
+      category: "权限"
+      riskLevel: "read"
+      example: "jcc --dry-run -p \"删除文件\""
+    - id: Yes
+      name: "--yes"
+      shortName: "-y"
+      type: Bool
+      summary: "跳过所有确认提示（等价于 --no-confirm，对齐架构指南 AX 模式）"
+      category: "权限"
+      example: "jcc -y -p \"hello\""
+      aliasOf: "--no-confirm"
+    - id: Force
+      name: "--force"
+      type: Bool
+      summary: "强制执行：跳过权限检查和确认（等价于 --permission-mode bypass）"
+      category: "权限"
+      riskLevel: "dangerous"
+      aliasOf: "--permission-mode"
+      aliasValue: "bypass"
+    - id: Quiet
+      name: "--quiet"
+      shortName: "-q"
+      type: Bool
+      summary: "静默模式：只输出错误信息，抑制正常输出"
+      category: "输出"
+    - id: IncludePartialMessages
+      name: "--include-partial-messages"
+      type: Bool
+      summary: "启用部分消息流式输出（仅在 --format ndjson 模式下生效）"
+      category: "输出"
+    - id: JsonSchema
+      name: "--json-schema"
+      type: String
+      summary: "结构化输出的 JSON Schema（会创建 StructuredOutput 工具）"
+      category: "输出"
+    - id: Settings
+      name: "--settings"
+      type: String
+      summary: "从文件或内联 JSON 加载 flag settings（优先级高于项目/本地设置，低于 managed policy）"
+      category: "配置"
+      example: "jcc --settings ./settings.json -p \"hello\""
+    - id: DumpNodes
+      name: "--dump-nodes"
+      type: Bool
+      summary: "输出所有已注册节点列表（诊断用）"
+      category: "诊断"
+    - id: DumpProfile
+      name: "--dump-profile"
+      type: String
+      summary: "输出指定 Profile 的解析结果（诊断用）"
+      category: "诊断"
+      example: "jcc --dump-profile sdk"
+    - id: Profile
+      name: "--profile"
+      type: String
+      summary: "指定运行时 Profile（如 base/headless/sdk/ci）"
+      category: "基础"
+      envVar: "JCC_NODE_PROFILE"
+      relatedConfigKeys: ["current.profile"]
+  examples:
+    - description: 输出完整协议
+      commandLine: jcc --jcc-schema
+    - description: 只保留根节点自身
+      commandLine: jcc --jcc-schema --depth 0
+  subCommands:
+    - id: Schema
+      name: "schema"
+      category: "自省"
+      summary: "输出 CLI 参数定义 JSON, 供 Agent 动态查询"
+      examples:
+        - description: "输出 CLI 参数定义 JSON, 供 Agent 动态查询 示例"
+          commandLine: "jcc schema"
+    - id: ConfigPrint
+      name: "config-print"
+      category: "自省"
+      summary: "打印合并后的完整配置树 — 验证配置加载"
+      examples:
+        - description: "打印合并后的完整配置树 — 验证配置加载 示例"
+          commandLine: "jcc config-print"
+    - id: RemoteControl
+      name: "remote-control"
+      category: "远程控制"
+      summary: "远程控制 — 启动 HTTP 服务接收外部指令"
+      examples:
+        - description: "远程控制 — 启动 HTTP 服务接收外部指令 示例"
+          commandLine: "jcc remote-control --port 9903"
+      aliases:
+        - id: Rc
+          name: "rc"
+          summary: "远程控制别名"
+        - id: Remote
+          name: "remote"
+          summary: "远程控制别名"
+    - id: McpCall
+      name: "mcp_call"
+      category: "MCP 工具"
+      summary: "MCP 工具直调 — 传工具名+JSON参数, 直返结果"
+      examples:
+        - description: "MCP 工具直调 — 传工具名+JSON参数, 直返结果 示例"
+          commandLine: "jcc mcp_call gh_pr_view {\"pr_number\":\"123\"}"
+    - id: McpList
+      name: "mcp_list"
+      category: "MCP 工具"
+      summary: "MCP 工具列表 — 按分类列出所有可用工具"
+      examples:
+        - description: "MCP 工具列表 — 按分类列出所有可用工具 示例"
+          commandLine: "jcc mcp_list --category github"
+    - id: McpSchema
+      name: "mcp_schema"
+      category: "MCP 工具"
+      summary: "MCP 工具参数 schema — 查看工具的参数定义"
+      examples:
+        - description: "MCP 工具参数 schema — 查看工具的参数定义 示例"
+          commandLine: "jcc mcp_schema gh_pr_view"
+    - id: McpSearch
+      name: "mcp_search"
+      category: "MCP 工具"
+      summary: "MCP 工具搜索 — 关键词搜索或按分组下钻"
+      examples:
+        - description: "MCP 工具搜索 — 关键词搜索或按分组下钻 示例"
+          commandLine: "jcc mcp_search \"pr check\""
+    - id: McpServe
+      name: "mcp_serve"
+      category: "MCP 工具"
+      summary: "MCP 服务端 — 以 HTTP 服务暴露 jcc 工具"
+      examples:
+        - description: "MCP 服务端 — 以 HTTP 服务暴露 jcc 工具 示例"
+          commandLine: "jcc mcp_serve --port 9903"
+    - id: SlashCall
+      name: "slash_call"
+      category: "斜杠命令"
+      summary: "斜杠命令直调 — 传命令名+JSON参数"
+      examples:
+        - description: "斜杠命令直调 — 传命令名+JSON参数 示例"
+          commandLine: "jcc slash_call /help {}"
+    - id: SlashList
+      name: "slash_list"
+      category: "斜杠命令"
+      summary: "斜杠命令列表 — 按分类列出所有斜杠命令"
+      examples:
+        - description: "斜杠命令列表 — 按分类列出所有斜杠命令 示例"
+          commandLine: "jcc slash_list"
+    - id: SlashSchema
+      name: "slash_schema"
+      category: "斜杠命令"
+      summary: "斜杠命令参数 schema — 查看命令的参数定义"
+      examples:
+        - description: "斜杠命令参数 schema — 查看命令的参数定义 示例"
+          commandLine: "jcc slash_schema /compact"
+    - id: Rg
+      name: "rg"
+      category: "搜索"
+      summary: "ripgrep 兼容搜索 — 内置 RgEngine(mmap+PLINQ+零GC)"
+      selfHelp: true
+      examples:
+        - description: "ripgrep 兼容搜索 — 内置 RgEngine(mmap+PLINQ+零GC) 示例"
+          commandLine: "jcc rg \"pattern\" core/ --type cs"
+    - id: Gh
+      name: "gh"
+      category: "GitHub"
+      summary: "GitHub 操作 — 扁平元动词(pr/issue/repo/release/run/branch/api)"
+      selfHelp: true
+      examples:
+        - description: "GitHub 操作 — 扁平元动词(pr/issue/repo/release/run/branch/api) 示例"
+          commandLine: "jcc gh pr checks 123"
+    - id: BridgeServe
+      name: "bridge_serve"
+      category: "引擎服务"
+      summary: "bridge 引擎服务端 — stdio NDJSON 协议, 供 TUI 拉起"
+      examples:
+        - description: "bridge 引擎服务端 — stdio NDJSON 协议, 供 TUI 拉起 示例"
+          commandLine: "jcc bridge_serve --vendor test-provider"
+    - id: Tool
+      name: "tool"
+      category: "CLI 节点"
+      summary: "CLI 工具节点目录树与搜索下钻 — 按需阅读 -h"
+      selfHelp: true
+      examples:
+        - description: "CLI 工具节点目录树与搜索下钻 — 按需阅读 -h 示例"
+          commandLine: "jcc tool find pr check"
+    - id: Prompt
+      name: "prompt"
+      category: "自省"
+      summary: "打印系统提示词各段内容 — 改完提示词当场核对"
+      parameters:
+        - id: Session
+          name: "--session"
+          type: ObjectRef
+          objectTypeId: session
+          summary: "会话 objectId 引用（协议对象空间示例参数）"
+          dynamicSource:
+            command: jcc
+            args: ["--jcc-object", "--list", "--type", "session"]
+            parser: objectIds
+            objectTypeId: session
+      examples:
+        - description: "打印系统提示词各段内容 — 改完提示词当场核对 示例"
+          commandLine: "jcc prompt --section tools"
+    - id: Experience
+      name: "experience"
+      category: "经验继承"
+      summary: "经验库 reflect/propose/round — 从 H₀ 重启、只选择性复用经验"
+      examples:
+        - description: "经验库 reflect/propose/round — 从 H₀ 重启、只选择性复用经验 示例"
+          commandLine: "jcc experience propose --cue rate-limit"
+    - id: Probe
+      name: "probe"
+      category: "融合门禁"
+      summary: "行为对比门禁 — 真实请求验证 delta 是否改变行为（TASK098）"
+      examples:
+        - description: "行为对比门禁 — 真实请求验证 delta 是否改变行为（TASK098） 示例"
+          commandLine: "jcc probe --adopt rate-limit"
+    - id: Trace
+      name: "trace"
+      category: "诊断"
+      summary: "工具执行 trace 诊断 — 聚合摘要 / 最近记录（XML/JSON，DSG071）"
+      selfHelp: true
+      examples:
+        - description: "工具执行 trace 诊断 — 聚合摘要 / 最近记录（XML/JSON，DSG071） 示例"
+          commandLine: "jcc trace summary --limit 50 --format text"
+    - id: Inbox
+      name: "inbox"
+      category: "诊断"
+      summary: "环境事件惰性收件箱 — 查看 git 分支/HEAD 变化摘要"
+      selfHelp: true
+      examples:
+        - description: "环境事件惰性收件箱 — 查看 git 分支/HEAD 变化摘要 示例"
+          commandLine: "jcc inbox --limit 20 --format text"
+    - id: Perception
+      name: "perception"
+      category: "诊断"
+      summary: "感知 A/B 实验报表 — 聚合分组/曝光/决策/执行指标（DSG078）"
+      selfHelp: true
+      examples:
+        - description: "感知 A/B 实验报表 — 聚合分组/曝光/决策/执行指标（DSG078） 示例"
+          commandLine: "jcc perception report --experiment conflict_option_order --format text"
+completion:
+  allowedCommands: [jcc]
+  defaultTimeoutMs: 2000
+discovery:
+  exes: [jcc-update, jcchub, jccperception, jcc-sandbox, jcc-gh, jcc-rg]
+exitCodes:
+  - id: Success
+    value: 0
+    summary: "成功"
+    category: "退出码"
+  - id: GeneralError
+    value: 1
+    summary: "通用错误"
+    category: "退出码"
+  - id: ConfigError
+    value: 2
+    summary: "配置错误"
+    category: "退出码"
+  - id: ArgError
+    value: 3
+    summary: "参数错误"
+    category: "退出码"
+  - id: ApiKeyMissing
+    value: 4
+    summary: "API Key 缺失"
+    category: "退出码"
+  - id: SessionResumeFailed
+    value: 5
+    summary: "会话恢复失败"
+    category: "退出码"
+  - id: LlmCallFailed
+    value: 10
+    summary: "LLM 调用失败"
+    category: "退出码"
+  - id: ToolExecutionFailed
+    value: 11
+    summary: "工具执行失败"
+    category: "退出码"
+  - id: McpConnectionFailed
+    value: 12
+    summary: "MCP 连接失败"
+    category: "退出码"
+  - id: SubprocessCrashed
+    value: 13
+    summary: "子进程异常退出"
+    category: "退出码"
+  - id: UserInterrupt
+    value: 130
+    summary: "用户中断 (Ctrl+C)"
+    category: "退出码"
+  - id: AwaitTimeout
+    value: 1234
+    summary: "--await 超时"
+    category: "退出码"
+  - id: LlmCallTimeout
+    value: 1240
+    summary: "LLM 调用超时"
+    category: "退出码"
+  - id: ToolExecutionTimeout
+    value: 1241
+    summary: "工具执行超时"
+    category: "退出码"
+  - id: McpConnectionTimeout
+    value: 1242
+    summary: "MCP 连接超时"
+    category: "退出码"
+  - id: SubprocessTimeout
+    value: 1243
+    summary: "子进程超时"
+    category: "退出码"
+  - id: StreamResponseTimeout
+    value: 1244
+    summary: "流式响应超时"
+    category: "退出码"
+envVars:
+  - id: Vendor
+    name: "JCC_VENDOR"
+    summary: "LLM 供应商名称"
+    category: "供应商配置"
+  - id: Protocol
+    name: "JCC_PROTOCOL"
+  - id: ModelId
+    name: "JCC_MODEL_ID"
+    summary: "模型 ID"
+    category: "供应商配置"
+  - id: Endpoint
+    name: "JCC_ENDPOINT"
+    summary: "API 端点"
+    category: "供应商配置"
+  - id: Profile
+    name: "JCC_PROFILE"
+  - id: NodeProfile
+    name: "JCC_NODE_PROFILE"
+    summary: "节点管道 Profile (base/headless/sdk/ci)"
+    category: "运行时配置"
+  - id: NodeProfileDir
+    name: "JCC_PROFILE_DIR"
+    summary: "外部 profile 目录 — 同名覆盖内嵌 profile，改配置不必重编译 (TASK100 S5)"
+    category: "运行时配置"
+  - id: PromptExternalDir
+    name: "JCC_PROMPT_DIR"
+    summary: "外部提示词目录 — 同名覆盖内嵌提示词 yml，改提示词不必重编译 (DSG055)"
+    category: "运行时配置"
+  - id: ServicesDir
+    name: "JCC_SERVICES_DIR"
+    summary: "外部服务零件清单目录 — 同名 YAML 覆盖内嵌版本，新名字新增 (TASK167)"
+    category: "运行时配置"
+  - id: DToTEnabled
+    name: "JCC_DTOT"
+    summary: "D-ToT 前置检查开关 (未设置=启用, 1/true/yes=启用, 0/false/no=禁用)"
+    category: "运行时配置"
+  - id: RepoCaseAuditEnabled
+    name: "JCC_REPO_CASE_AUDIT"
+    summary: "仓库大小写体检开关 (未设置=启用, 0/false/no=禁用；只读检测，不自动改 Git 配置)"
+    category: "运行时配置"
+  - id: DeletionConfirmEnabled
+    name: "JCC_DELETION_CONFIRM"
+    summary: "删除二阶段确认开关 (未设置=启用, 0/false/no=禁用；有嫌疑的删除须回显容量并原样重发+hash)"
+    category: "运行时配置"
+  - id: DeletionCautionBytes
+    name: "JCC_DELETION_CAUTION_BYTES"
+    summary: "删除容量软阈值字节数 (默认 1048576=1MiB，超过即触发二阶段确认)"
+    category: "运行时配置"
+  - id: DeletionScanMaxFiles
+    name: "JCC_DELETION_SCAN_MAX_FILES"
+    summary: "删除容量扫描文件数上限 (默认 200000，触顶按容量下界处理)"
+    category: "运行时配置"
+  - id: DeletionScanBudgetMs
+    name: "JCC_DELETION_SCAN_BUDGET_MS"
+    summary: "删除容量扫描时限毫秒 (默认 1500，触顶按容量下界处理)"
+    category: "运行时配置"
+  - id: BackgroundWaitTarget
+    name: "JCC_BG_WAIT_TARGET"
+    summary: "后台等待目标身份与摘要分组开关 (未设置=启用, 0/false/no=禁用)"
+    category: "运行时配置"
+  - id: NotifyCompaction
+    name: "JCC_NOTIFY_COMPACT"
+    summary: "后台通知断言/事实压实开关 (未设置=启用, 0/false/no=禁用)"
+    category: "运行时配置"
+  - id: BuildSingleEntry
+    name: "JCC_BUILD_SINGLE_ENTRY"
+    summary: "编译单一入口开关 (未设置=启用, 0/false/no=禁用；关闭回到后台绕过+包装放行)"
+    category: "运行时配置"
+  - id: DToTStateDir
+    name: "JCC_DTOT_STATE_DIR"
+    summary: "D-ToT 状态快照目录覆盖 (默认会话目录下 dtot/)"
+    category: "运行时配置"
+  - id: DToTMutableStateDir
+    name: "JCC_DTOT_DIR"
+    summary: "D-ToT 外部状态机/策略目录 — 同名覆盖内嵌 yml"
+    category: "运行时配置"
+  - id: ApiVersion
+    name: "JCC_API_VERSION"
+  - id: OrganizationId
+    name: "JCC_ORGANIZATION_ID"
+  - id: EnableOAuth
+    name: "JCC_ENABLE_OAUTH"
+    summary: "启用 OAuth 认证"
+    category: "认证"
+  - id: CodeExecutionTimeout
+    name: "JCC_CODE_EXECUTION_TIMEOUT"
+  - id: CodeExecutionMaxMemory
+    name: "JCC_CODE_EXECUTION_MAX_MEMORY"
+  - id: ForceTerminal
+    name: "JCC_FORCE_TERMINAL"
+  - id: EffortLevel
+    name: "JCC_EFFORT_LEVEL"
+    summary: "努力级别 (low/medium/high)"
+    category: "运行时配置"
+  - id: Verbosity
+    name: "JCC_VERBOSITY"
+    summary: "回复详略程度 (low/medium/high)"
+    category: "运行时配置"
+  - id: ReasoningSummary
+    name: "JCC_REASONING_SUMMARY"
+    summary: "推理摘要详略 (auto/concise/detailed/none)"
+    category: "运行时配置"
+  - id: AssistantMode
+    name: "JCC_ASSISTANT_MODE"
+    summary: "助手模式"
+    category: "运行时配置"
+  - id: AppDataFolder
+    name: "JCC_APP_DATA_FOLDER"
+  - id: AuthFileName
+    name: "JCC_AUTH_FILE_NAME"
+  - id: SettingsFileName
+    name: "JCC_SETTINGS_FILE_NAME"
+  - id: GlobalConfigFileName
+    name: "JCC_GLOBAL_CONFIG_FILE_NAME"
+  - id: RulesFolderName
+    name: "JCC_RULES_FOLDER_NAME"
+  - id: ProjectRulesFileName
+    name: "JCC_PROJECT_RULES_FILE_NAME"
+  - id: ScheduledTasksFileName
+    name: "JCC_SCHEDULED_TASKS_FILE_NAME"
+  - id: CustomModelOption
+    name: "JCC_CUSTOM_MODEL_OPTION"
+  - id: CustomModelOptionName
+    name: "JCC_CUSTOM_MODEL_OPTION_NAME"
+  - id: CustomModelOptionDescription
+    name: "JCC_CUSTOM_MODEL_OPTION_DESCRIPTION"
+  - id: SkillCharBudget
+    name: "JCC_SKILL_CHAR_BUDGET"
+  - id: SkipWebFetchPreflight
+    name: "JCC_SKIP_WEB_FETCH_PREFLIGHT"
+  - id: SkipModelFetch
+    name: "JCC_SKIP_MODEL_FETCH"
+    summary: "跳过启动时 model list 拉取 (1/true/yes)"
+    category: "调试/诊断"
+  - id: TuiPermissionProbe
+    name: "JCC_TUI_PERMISSION_PROBE"
+    summary: "权限确认对话框真机诊断探针 (1=启用，仅交互 TUI；不调 LLM)"
+    category: "调试/诊断"
+  - id: SandboxMode
+    name: "JCC_SANDBOX_MODE"
+    summary: "沙箱模式"
+    category: "运行时配置"
+  - id: Language
+    name: "JCC_LANGUAGE"
+    summary: "界面语言 (zh/en)"
+    category: "运行时配置"
+  - id: ReplMode
+    name: "JCC_REPL_MODE"
+  - id: RemoteMemoryDir
+    name: "JCC_REMOTE_MEMORY_DIR"
+  - id: AzureClientId
+    name: "JCCSHARPTUI_AZURE_CLIENT_ID"
+  - id: TeamsFolderName
+    name: "JCC_TEAMS_FOLDER_NAME"
+  - id: TasksFolderName
+    name: "JCC_TASKS_FOLDER_NAME"
+  - id: WorktreesFolderName
+    name: "JCC_WORKTREES_FOLDER_NAME"
+  - id: AgentsFolderName
+    name: "JCC_AGENTS_FOLDER_NAME"
+  - id: TrustedFoldersFileName
+    name: "JCC_TRUSTED_FOLDERS_FILE_NAME"
+  - id: SessionsFolderName
+    name: "JCC_SESSIONS_FOLDER_NAME"
+  - id: SessionMetaFileName
+    name: "JCC_SESSION_META_FILE_NAME"
+  - id: CommandsFolderName
+    name: "JCC_COMMANDS_FOLDER_NAME"
+  - id: MailboxFolderName
+    name: "JCC_MAILBOX_FOLDER_NAME"
+  - id: FileHistoryFolderName
+    name: "JCC_FILE_HISTORY_FOLDER_NAME"
+  - id: PlansFolderName
+    name: "JCC_PLANS_FOLDER_NAME"
+  - id: ToolResultsFolderName
+    name: "JCC_TOOL_RESULTS_FOLDER_NAME"
+  - id: McpFolderName
+    name: "JCC_MCP_FOLDER_NAME"
+  - id: McpConnectionsFileName
+    name: "JCC_MCP_CONNECTIONS_FILE_NAME"
+  - id: McpAuthFileName
+    name: "JCC_MCP_AUTH_FILE_NAME"
+  - id: AutoModeGateEnabled
+    name: "JCC_AUTO_MODE_GATE_ENABLED"
+  - id: TeamId
+    name: "JCC_TEAM_ID"
+  - id: TeamName
+    name: "JCC_TEAM_NAME"
+  - id: TeammateId
+    name: "JCC_TEAMMATE_ID"
+  - id: TeammateRole
+    name: "JCC_TEAMMATE_ROLE"
+  - id: CoordinatorId
+    name: "JCC_COORDINATOR_ID"
+  - id: LeadAgentId
+    name: "JCC_LEAD_AGENT_ID"
+  - id: TeamAllowedPaths
+    name: "JCC_TEAM_ALLOWED_PATHS"
+  - id: TeamRoundRobin
+    name: "JCC_TEAM_ROUND_ROBIN"
+    summary: "轮盘辩论发言模式总开关 (未设置=关闭, 1/true/yes=启用；关闭时仅禁用切换为轮盘)"
+    category: "运行时配置"
+  - id: TeamWaterline
+    name: "JCC_TEAM_WATERLINE"
+    summary: "轮盘水位线阈值 (默认 3，新消息累积达标提示需发言)"
+    category: "运行时配置"
+  - id: MeetingConfig
+    name: "JCC_MEETING_CONFIG"
+    summary: "会议配置文件 meeting.json 路径 (未设置时 meeting_apply 需显式传路径)"
+    category: "运行时配置"
+  - id: Brief
+    name: "JCC_BRIEF"
+  - id: StateFilePath
+    name: "JCC_STATE_FILE_PATH"
+  - id: SessionAccessToken
+    name: "JCC_SESSION_ACCESS_TOKEN"
+  - id: BridgeUseCcrV2
+    name: "JCC_BRIDGE_USE_CCR_V2"
+  - id: OAuthToken
+    name: "JCC_OAUTH_TOKEN"
+  - id: BridgeSessionIngressUrl
+    name: "JCC_BRIDGE_SESSION_INGRESS_URL"
+  - id: TrustedDeviceToken
+    name: "JCC_TRUSTED_DEVICE_TOKEN"
+  - id: PostForSessionIngressV2
+    name: "JCC_POST_FOR_SESSION_INGRESS_V2"
+  - id: WorkerEpoch
+    name: "JCC_WORKER_EPOCH"
+  - id: ForceSandbox
+    name: "JCC_FORCE_SANDBOX"
+  - id: PermissionMode
+    name: "JCC_PERMISSION_MODE"
+    summary: "权限模式 (plan/auto/ask/bypass)"
+    category: "运行时配置"
+  - id: FileSystemMode
+    name: "JCC_FILE_SYSTEM_MODE"
+    summary: "文件系统模式 (Physical/InMemory)"
+    category: "运行时配置"
+  - id: HttpMode
+    name: "JCC_HTTP_MODE"
+    summary: "HTTP 模式 (Real/Mock)"
+    category: "运行时配置"
+  - id: TelemetryEnabled
+    name: "JCC_TELEMETRY_ENABLED"
+  - id: NotificationMode
+    name: "JCC_NOTIFICATION_MODE"
+  - id: BrowserAutomation
+    name: "JCC_BROWSER_AUTOMATION"
+  - id: TaskServiceMode
+    name: "JCC_TASK_SERVICE_MODE"
+  - id: ProcessMode
+    name: "JCC_PROCESS_MODE"
+  - id: ClockMode
+    name: "JCC_CLOCK_MODE"
+    summary: "时钟模式 (Physical/Fake, 调试用)"
+    category: "运行时配置"
+  - id: ConsoleMode
+    name: "JCC_CONSOLE_MODE"
+  - id: ApiBaseUrl
+    name: "JCC_API_BASE_URL"
+  - id: ApiMaxInputTokens
+    name: "JCC_API_MAX_INPUT_TOKENS"
+  - id: ApiTargetInputTokens
+    name: "JCC_API_TARGET_INPUT_TOKENS"
+  - id: MaxContextTokens
+    name: "JCC_MAX_CONTEXT_TOKENS"
+  - id: BridgeMode
+    name: "JCC_BRIDGE_MODE"
+  - id: BridgeConnectTimeoutMs
+    name: "JCC_BRIDGE_CONNECT_TIMEOUT_MS"
+  - id: BridgeHeartbeatInterval
+    name: "JCC_BRIDGE_HEARTBEAT_INTERVAL"
+  - id: BridgeHeartbeatMs
+    name: "JCC_BRIDGE_HEARTBEAT_MS"
+  - id: BridgeHttpTimeoutMs
+    name: "JCC_BRIDGE_HTTP_TIMEOUT_MS"
+  - id: BridgeInitRetryBaseMs
+    name: "JCC_BRIDGE_INIT_RETRY_BASE_MS"
+  - id: BridgeInitRetryMax
+    name: "JCC_BRIDGE_INIT_RETRY_MAX"
+  - id: BridgeInitRetryMaxMs
+    name: "JCC_BRIDGE_INIT_RETRY_MAX_MS"
+  - id: BridgeMinVersion
+    name: "JCC_BRIDGE_MIN_VERSION"
+  - id: BridgeMsPollAtCapacity
+    name: "JCC_BRIDGE_MS_POLL_AT_CAPACITY"
+  - id: BridgeMsPollNotAtCapacity
+    name: "JCC_BRIDGE_MS_POLL_NOT_AT_CAPACITY"
+  - id: BridgeMsPollPartialCapacity
+    name: "JCC_BRIDGE_MS_POLL_PARTIAL_CAPACITY"
+  - id: BridgePollIntervalAtCapacity
+    name: "JCC_BRIDGE_POLL_INTERVAL_AT_CAPACITY"
+  - id: BridgePollIntervalNotAtCapacity
+    name: "JCC_BRIDGE_POLL_INTERVAL_NOT_AT_CAPACITY"
+  - id: BridgeReclaimOlderThanMs
+    name: "JCC_BRIDGE_RECLAIM_OLDER_THAN_MS"
+  - id: BridgeTeardownMs
+    name: "JCC_BRIDGE_TEARDOWN_MS"
+  - id: BridgeTokenRefreshMs
+    name: "JCC_BRIDGE_TOKEN_REFRESH_MS"
+  - id: ResilienceEnabled
+    name: "JCC_RESILIENCE_ENABLED"
+  - id: DebugLog
+    name: "JCC_DEBUGLOG"
+    summary: "启用调试日志输出 (1/true/yes)"
+    category: "调试/诊断"
+  - id: DiTrace
+    name: "JCC_DI_TRACE"
+  - id: DumpMessages
+    name: "JCC_DUMP_MESSAGES"
+  - id: LogLevel
+    name: "JCC_LOG_LEVEL"
+    summary: "日志级别 (Trace/Debug/Information/Warning/Error)"
+    category: "调试/诊断"
+  - id: TelemetryExport
+    name: "JCC_TELEMETRY_EXPORT"
+  - id: TelemetryMetrics
+    name: "JCC_TELEMETRY_METRICS"
+  - id: TelemetryTracing
+    name: "JCC_TELEMETRY_TRACING"
+  - id: TelemetryOtlpEndpoint
+    name: "JCC_TELEMETRY_OTLP_ENDPOINT"
+    summary: "OTLP 遥测端点 (如 http://localhost:4317，JCC_TELEMETRY_EXPORT=Otlp 时生效)"
+    category: "运行时配置"
+  - id: TelemetryOtlpProtocol
+    name: "JCC_TELEMETRY_OTLP_PROTOCOL"
+    summary: "OTLP 传输协议 (grpc/http，默认 grpc)"
+    category: "运行时配置"
+  - id: EnvironmentKind
+    name: "JCC_ENVIRONMENT_KIND"
+  - id: SessionKind
+    name: "JCC_SESSION_KIND"
+  - id: AgentRole
+    name: "JCC_AGENT_ROLE"
+  - id: Entrypoint
+    name: "JCC_ENTRYPOINT"
+  - id: ExecPath
+    name: "JCC_EXEC_PATH"
+  - id: UseApiClearToolResults
+    name: "JCC_USE_API_CLEAR_TOOL_RESULTS"
+  - id: UseApiClearToolUses
+    name: "JCC_USE_API_CLEAR_TOOL_USES"
+  - id: GithubApiBase
+    name: "JCC_GITHUB_API_BASE"
+  - id: GitlabApiBase
+    name: "JCC_GITLAB_API_BASE"
+  - id: GiteaApiBase
+    name: "JCC_GITEA_API_BASE"
+  - id: RepoOwner
+    name: "JCC_REPO_OWNER"
+  - id: RepoName
+    name: "JCC_REPO_NAME"
+  - id: McpRegistryUrl
+    name: "JCC_MCP_REGISTRY_URL"
+  - id: UpdateManifestUrl
+    name: "JCC_UPDATE_MANIFEST_URL"
+  - id: UpdateSourceType
+    name: "JCC_UPDATE_SOURCE_TYPE"
+  - id: UpdateChannel
+    name: "JCC_UPDATE_CHANNEL"
+  - id: DisableRetry
+    name: "JCC_DISABLE_RETRY"
+  - id: GithubToken
+    name: "JCC_GITHUB_TOKEN"
+  - id: GithubApiUrl
+    name: "JCC_GITHUB_API_URL"
+  - id: AbsoluteTimeoutSeconds
+    name: "JCC_ABSOLUTE_TIMEOUT_SECONDS"
+  - id: ResumeTimeoutSeconds
+    name: "JCC_RESUME_TIMEOUT_SECONDS"
+  - id: RoundGate
+    name: "JCC_ROUND_GATE"
+    summary: "轮次闸门模式 (on/off/auto；auto=仅主代理交互式会话启用)"
+    category: "运行时配置"
+  - id: RoundGateMaxReject
+    name: "JCC_ROUND_GATE_MAX_REJECT"
+    summary: "闸门拦截收尾上限 (默认 6；0=不限制)"
+    category: "运行时配置"
+  - id: RoundGateStrict
+    name: "JCC_ROUND_GATE_STRICT"
+    summary: "闸门严格模式 (1=true；完成/降级前必须已移交用户验收)"
+    category: "运行时配置"
+  - id: MaxToolCallIterations
+    name: "JCC_MAX_TOOL_CALL_ITERATIONS"
+    summary: "单回合最大工具调用轮次 (默认 128)"
+    category: "运行时配置"
+  - id: MaxStopHookReplyRounds
+    name: "JCC_MAX_STOP_HOOK_REPLY_ROUNDS"
+    summary: "Stop hook 回灌最大轮次 (默认 5)"
+    category: "运行时配置"
+  - id: TransportFallback
+    name: "JCC_TRANSPORT_FALLBACK"
+  - id: TransportCircuitBreaker
+    name: "JCC_TRANSPORT_CIRCUIT_BREAKER"
+  - id: TransportConnectTimeoutMs
+    name: "JCC_TRANSPORT_CONNECT_TIMEOUT_MS"
+  - id: TransportChainTimeoutMs
+    name: "JCC_TRANSPORT_CHAIN_TIMEOUT_MS"
+  - id: TransportHealthCheck
+    name: "JCC_TRANSPORT_HEALTH_CHECK"
+  - id: TransportCbThreshold
+    name: "JCC_TRANSPORT_CB_THRESHOLD"
+  - id: TransportCbCooldownMs
+    name: "JCC_TRANSPORT_CB_COOLDOWN_MS"
+  - id: DisableStreamingFallback
+    name: "JCC_DISABLE_STREAMING_FALLBACK"
+  - id: StreamIdleTimeoutMs
+    name: "JCC_STREAM_IDLE_TIMEOUT_MS"
+  - id: EnableStreamWatchdog
+    name: "JCC_ENABLE_STREAM_WATCHDOG"
+  - id: NonStreamingTimeoutMs
+    name: "JCC_NON_STREAMING_TIMEOUT_MS"
+  - id: ApiTimeoutMs
+    name: "JCC_API_TIMEOUT_MS"
+  - id: DiagTarget
+    name: "JCC_DIAG_TARGET"
+  - id: DebugTiming
+    name: "JCC_DEBUG_TIMING"
+  - id: AllowDirectFallback
+    name: "JCC_ALLOW_DIRECT_FALLBACK"
+  - id: AllowUnsandboxed
+    name: "JCC_ALLOW_UNSANDBOXED"
+  - id: AnnType
+    name: "JCC_ANN_TYPE"
+  - id: ClusterMaxConcurrency
+    name: "JCC_CLUSTER_MAX_CONCURRENCY"
+  - id: ClusterTimeoutSeconds
+    name: "JCC_CLUSTER_TIMEOUT_SECONDS"
+  - id: CoordinatorMode
+    name: "JCC_COORDINATOR_MODE"
+  - id: EagerToolRegistration
+    name: "JCC_EAGER_TOOL_REGISTRATION"
+  - id: EmbeddingBackend
+    name: "JCC_EMBEDDING_BACKEND"
+  - id: FaultAt
+    name: "JCC_FAULT_AT"
+  - id: ForceTty
+    name: "JCC_FORCE_TTY"
+  - id: GhDebug
+    name: "JCC_GH_DEBUG"
+  - id: GhNoRange
+    name: "JCC_GH_NO_RANGE"
+  - id: GhProgress
+    name: "JCC_GH_PROGRESS"
+  - id: GithubApiFallbackUrls
+    name: "JCC_GITHUB_API_FALLBACK_URLS"
+  - id: GithubHost
+    name: "JCC_GITHUB_HOST"
+  - id: GithubUploadsUrl
+    name: "JCC_GITHUB_UPLOADS_URL"
+  - id: ImprovementFile
+    name: "JCC_IMPROVEMENT_FILE"
+  - id: LspRequestTimeoutSeconds
+    name: "JCC_LSP_REQUEST_TIMEOUT_SECONDS"
+  - id: NoMouseTracking
+    name: "JCC_NO_MOUSE_TRACKING"
+  - id: OnnxMaxSeqLen
+    name: "JCC_ONNX_MAX_SEQ_LEN"
+  - id: OutputFormat
+    name: "JCC_OUTPUT_FORMAT"
+  - id: PageSize
+    name: "JCC_PAGE_SIZE"
+  - id: PermissionAuditPath
+    name: "JCC_PERMISSION_AUDIT_PATH"
+  - id: Probe
+    name: "JCC_PROBE"
+  - id: RemotePolicyEndpoint
+    name: "JCC_REMOTE_POLICY_ENDPOINT"
+  - id: RemotePolicyKey
+    name: "JCC_REMOTE_POLICY_KEY"
+  - id: RemoteTriggerToken
+    name: "JCC_REMOTE_TRIGGER_TOKEN"
+  - id: ResilienceWsReadTimeoutMs
+    name: "JCC_RESILIENCE_WS_READ_TIMEOUT_MS"
+  - id: RgExe
+    name: "JCC_RG_EXE"
+  - id: SandboxEnabled
+    name: "JCC_SANDBOX_ENABLED"
+  - id: SkipCodeIndex
+    name: "JCC_SKIP_CODE_INDEX"
+  - id: SubagentModel
+    name: "JCC_SUBAGENT_MODEL"
+  - id: ToolSelftest
+    name: "JCC_TOOL_SELFTEST"
+  - id: TuiTabStatus
+    name: "JCC_TUI_TAB_STATUS"
+  - id: UserType
+    name: "JCC_USER_TYPE"
+  - id: UsePowershellTool
+    name: "JCC_USE_POWERSHELL_TOOL"
+  - id: WebSearchAllowPublicFallback
+    name: "JCC_WEB_SEARCH_ALLOW_PUBLIC_FALLBACK"
+  - id: OpenAiApiKey
+    name: "OPENAI_API_KEY"
+  - id: AzureOpenAiApiKey
+    name: "AZURE_OPENAI_API_KEY"
+  - id: AzureOpenAiEndpoint
+    name: "AZURE_OPENAI_ENDPOINT"
+  - id: AnthropicApiKey
+    name: "ANTHROPIC_API_KEY"
+  - id: AgnesApiKey
+    name: "AGNES_API_KEY"
+  - id: DeepSeekApiKey
+    name: "DEEPSEEK_API_KEY"
+  - id: SenseNovaApiKey
+    name: "SENSENOVA_API_KEY"
+  - id: ZhipuApiKey
+    name: "ZHIPUAI_API_KEY"
+  - id: JevApiKey
+    name: "JEV_API_KEY"
+codingMap:
+  layers:
+    - name: default
+      priority: 0
+      location: "embedded:protocol.codingMap"
+      writable: false
+    - name: user
+      priority: 10
+      location: "~/.jcc/settings.yml"
+      writable: true
+    - name: pro
+      priority: 20
+      location: "{projectRoot}/.jcc/settings.yml"
+      writable: true
+    - name: local
+      priority: 30
+      location: "{projectRoot}/.jcc/settings.local.yml"
+      writable: true
+  entries:
+    - key: current.profile
+      type: String
+      summary: "当前模型供应商配置档案"
+      relatedCommands: ["prompt"]
+    - key: current.debuglog
+      type: Bool
+      summary: "启用调试日志输出"
+      defaultValue: "false"
+      relatedCommands: ["prompt"]
+    - key: current.effortLevel
+      type: Enum
+      summary: "推理力度级别"
+      defaultValue: "medium"
+      enumValues: ["low", "medium", "high", "max", "xhigh", "auto", "unset"]
+      relatedCommands: ["prompt"]
+    - key: current.autoCompactEnabled
+      type: Bool
+      summary: "自动压缩上下文"
+      defaultValue: "true"
+      relatedCommands: ["prompt"]
+    - key: current.fastMode
+      type: Bool
+      summary: "快速模式"
+      defaultValue: "false"
+      relatedCommands: ["prompt"]
+    - key: current.autoMemoryEnabled
+      type: Bool
+      summary: "自动记忆开关"
+      defaultValue: "true"
+      relatedCommands: ["prompt"]
+    - key: autoFetchModels
+      type: Bool
+      summary: "自动拉取供应商模型列表"
+      defaultValue: "true"
+      relatedCommands: ["prompt"]
+    - key: vendor.openai.endpoint
+      type: String
+      summary: "OpenAI 兼容端点地址"
+      defaultValue: "https://api.openai.com/v1"
+      relatedCommands: ["prompt"]
+    - key: vendor.openai.apiKeyEnvVar
+      type: String
+      summary: "OpenAI API Key 的环境变量名"
+      defaultValue: "OPENAI_API_KEY"
+      relatedCommands: ["prompt"]
+    - key: vendor.openai.model
+      type: String
+      summary: "OpenAI 供应商默认模型"
+      defaultValue: "gpt-5.6-sol"
+      relatedCommands: ["prompt"]
+    - key: vendor.openai.apiKey
+      type: String
+      summary: "OpenAI API Key（敏感项：读取脱敏、禁止命令行回写）"
+      isSecret: true
+      relatedCommands: ["prompt"]
+    - key: current.session
+      type: ObjectRef
+      summary: "当前会话 objectId 引用（读取返回 objectId 文本，不展开对象字段）"
+      objectTypeId: session
+      relatedCommands: ["prompt"]
+registry:
+  types:
+    - typeId: session
+      summary: "会话对象（对应 ObjectType.Session 的协议对象空间示例）"
+      summaryField: title
+      fields:
+        - name: title
+          type: string
+          summary: "会话标题（列表摘要字段）"
+        - name: model
+          type: string
+          summary: "会话使用的模型"
+      operations: ["list", "get", "create"]
+    - typeId: plan
+      summary: "计划对象（对应 ObjectType.Plan 的协议对象空间示例）"
+      summaryField: title
+      fields:
+        - name: title
+          type: string
+          summary: "计划标题（列表摘要字段）"
+        - name: status
+          type: string
+          summary: "计划状态"
+        - name: session
+          type: session
+          isRef: true
+          summary: "所属会话 objectId 引用"
+      operations: ["list", "get", "create"]

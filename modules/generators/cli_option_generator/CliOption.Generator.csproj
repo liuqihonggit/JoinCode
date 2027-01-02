@@ -6,5 +6,6 @@
 
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)..\shared\GeneratorStringEscaper.cs" Link="shared\GeneratorStringEscaper.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\jcc_protocol_generator\YamlLite.cs" Link="shared\YamlLite.cs" />
   </ItemGroup>
 </Project>

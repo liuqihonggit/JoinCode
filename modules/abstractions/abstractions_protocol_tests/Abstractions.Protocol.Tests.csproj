@@ -4,7 +4,7 @@
     <ProjectType>test</ProjectType>
     <RootNamespace>Abstractions.Protocol.Tests</RootNamespace>
     <AssemblyName>JoinCode.Abstractions.Protocol.Tests</AssemblyName>
-    <Description>JCC 统一协议契约单测 — 模型 JSON 往返、--path/--depth 投影裁剪（ADR 0271 / TASK422 P1）</Description>
+    <Description>JCC 统一协议契约单测 — 模型 JSON 往返、--path/--depth 投影裁剪（ADR 0271 / TASK424 P1）</Description>
   </PropertyGroup>
 
   <ItemGroup>

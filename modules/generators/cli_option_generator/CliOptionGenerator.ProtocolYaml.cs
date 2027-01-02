@@ -1,6 +1,6 @@
 namespace CliOption.Generator;
 
-/// <summary>从 jcc.yaml 的 root.parameters 生成 CliArg 枚举与解析器 — 参数唯一真相归协议 YAML（ADR 0271 / TASK422 P2）。</summary>
+/// <summary>从 jcc.yaml 的 root.parameters 生成 CliArg 枚举与解析器 — 参数唯一真相归协议 YAML（ADR 0271 / TASK424 P2）。</summary>
 public sealed partial class CliOptionGenerator {
     private static void GenerateParserFromProtocolYaml(SourceProductionContext context, string yamlText) {
         if (string.IsNullOrWhiteSpace(yamlText))

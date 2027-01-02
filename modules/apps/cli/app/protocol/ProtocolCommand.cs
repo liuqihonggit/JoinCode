@@ -1,7 +1,7 @@
 namespace JoinCode.App.Protocol;
 
 /// <summary>
-/// JCC 统一协议入口（ADR 0271 / TASK422 P1/P7）— 早期拦截 <c>--jcc-schema</c>，委托共享
+/// JCC 统一协议入口（ADR 0271 / TASK424 P1/P7）— 早期拦截 <c>--jcc-schema</c>，委托共享
 /// <see cref="ProtocolEntry"/> 从 jcc.yaml 生成的协议 JSON 投影（含版本协商）；开关关闭时返回 false。
 /// </summary>
 internal static class ProtocolCommand {

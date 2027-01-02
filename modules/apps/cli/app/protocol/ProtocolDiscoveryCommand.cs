@@ -1,7 +1,7 @@
 namespace JoinCode.App.Protocol;
 
 /// <summary>
-/// 跨 exe 协议发现入口（ADR 0271 / TASK422 P7）— 早期拦截 `--jcc-exes`，枚举同目录已接入协议的兄弟 exe
+/// 跨 exe 协议发现入口（ADR 0271 / TASK424 P7）— 早期拦截 `--jcc-exes`，枚举同目录已接入协议的兄弟 exe
 /// 输出 `DiscoveryListView` JSON。开关 JccProtocolPeer 关闭时返回 null 落回未知参数路径。
 /// </summary>
 internal static class ProtocolDiscoveryCommand {

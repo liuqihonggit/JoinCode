@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- JCC 统一协议唯一真相（ADR 0271 / TASK422 P3）：JccEnvVar 枚举由 jcc.yaml 生成 -->
+    <!-- JCC 统一协议唯一真相（ADR 0271 / TASK424 P3）：JccEnvVar 枚举由 jcc.yaml 生成 -->
     <AdditionalFiles Include="$(RepoRoot)resources/protocol/jcc.yaml" />
     <CompilerVisibleProperty Include="JccProtocolEnumTarget" />
   </ItemGroup>

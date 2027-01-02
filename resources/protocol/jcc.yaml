@@ -1,4 +1,4 @@
-# JCC 统一协议 — jcc 的唯一真相（ADR 0271 / TASK422）
+# JCC 统一协议 — jcc 的唯一真相（ADR 0271 / TASK424）
 # 改这里一处，--jcc-schema / --jcc-complete / --jcc-config / --jcc-object / --help 全部自动一致。
 # 规则：字段顺序固定、枚举值全小写、禁止 anchor/alias、每条命令至少一个 example。
 protocolVersion: "1.1"

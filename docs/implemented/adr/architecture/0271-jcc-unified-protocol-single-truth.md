@@ -5,7 +5,7 @@
 > 有效期：2028-01-02（到期复审；条件变化即重估）
 
 - 状态：accepted（2027-01-02）
-- 关联：[ADR 0241](../architecture/0241-jcca-project-style-regulation.md) · [ADR 0243](../architecture/0243-governance-elasticity-and-binary-verification.md) · [ADR 0042](../state_machine_serialization/0042-json-relaxed-serializer-unification.md) · [ADR 0194](../engineering_ci_test/0194-test-only-key-points-policy.md) · [TASK422](../../task/TASK422-JCC统一协议-分期施工总账.md)
+- 关联：[ADR 0241](../architecture/0241-jcca-project-style-regulation.md) · [ADR 0243](../architecture/0243-governance-elasticity-and-binary-verification.md) · [ADR 0042](../state_machine_serialization/0042-json-relaxed-serializer-unification.md) · [ADR 0194](../engineering_ci_test/0194-test-only-key-points-policy.md) · [TASK424](../../task/TASK424-JCC统一协议-分期施工总账.md)
 
 ## 1. 决策
 
@@ -53,4 +53,4 @@
 
 - 新增 L0 契约程序集与生成器项目；新增 `resources/protocol/<exe>.yaml`。
 - 各期切换出口时同步删除旧来源（`[CliOption]`、`[SubCommandInfo]`、生成帮助类、手写补全规则），不留双真相。
-- 施工分期与四列验收见 [TASK422](../../task/TASK422-JCC统一协议-分期施工总账.md)。
+- 施工分期与四列验收见 [TASK424](../../task/TASK424-JCC统一协议-分期施工总账.md)。

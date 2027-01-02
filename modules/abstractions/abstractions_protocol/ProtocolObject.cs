@@ -103,7 +103,7 @@ public sealed class ProtocolObjectStoreFile {
 }
 
 /// <summary>
-/// 对象空间投影器（TASK422 P6）— 只从协议 <see cref="ObjectRegistry"/> 描述字段与摘要，
+/// 对象空间投影器（TASK424 P6）— 只从协议 <see cref="ObjectRegistry"/> 描述字段与摘要，
 /// list 视图不携带字段、detail 视图按 registry 字段声明顺序投影。
 /// </summary>
 public static class ProtocolObjectProjector {

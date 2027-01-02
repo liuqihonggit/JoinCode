@@ -1,4 +1,4 @@
-# jcchub 的唯一真相（ADR 0271 / TASK422 P7）
+# jcchub 的唯一真相（ADR 0271 / TASK424 P7）
 protocolVersion: "1.1"
 exe:
   name: jcchub

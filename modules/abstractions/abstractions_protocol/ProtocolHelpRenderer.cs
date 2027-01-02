@@ -13,7 +13,7 @@ public enum HelpFormat {
 }
 
 /// <summary>
-/// 协议帮助渲染器（ADR 0271 / TASK422 P3）— 只从 <see cref="JccProtocol"/> 投影出子命令/环境变量/退出码/参数/示例的帮助文本，
+/// 协议帮助渲染器（ADR 0271 / TASK424 P3）— 只从 <see cref="JccProtocol"/> 投影出子命令/环境变量/退出码/参数/示例的帮助文本，
 /// 是 <c>--help</c> 各主题的唯一渲染来源；改 jcc.yaml 一处，所有格式与主题同步变化。
 /// </summary>
 public static class ProtocolHelpRenderer {

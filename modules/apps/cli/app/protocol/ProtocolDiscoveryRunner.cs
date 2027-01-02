@@ -1,7 +1,7 @@
 namespace JoinCode.App.Protocol;
 
 /// <summary>
-/// 跨 exe 协议发现执行器（ADR 0271 / TASK422 P7）— 只探测 jcc.yaml `discovery.exes` 声明的
+/// 跨 exe 协议发现执行器（ADR 0271 / TASK424 P7）— 只探测 jcc.yaml `discovery.exes` 声明的
 /// 同目录兄弟 exe，无 shell 执行 `--jcc-schema`，超时/非 0/解析失败只降级为不可用项不抛错。
 /// </summary>
 internal static class ProtocolDiscoveryRunner {

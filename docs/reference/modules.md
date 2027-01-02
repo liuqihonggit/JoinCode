@@ -73,7 +73,7 @@
 | [`Abstractions.Primitives.Tools.Tests`](../../abstractions/abstractions_primitives_tools_tests/Abstractions.Primitives.Tools.Tests.csproj) | 测试 | CLI 节点契约层单元测试 — ADR 0157 v2（基础工具 YAML 注册 / -h 自描述 / CLI 搜索下钻） |
 | [`Abstractions.Primitives.Utils`](../../abstractions/abstractions_primitives_utils/Abstractions.Primitives.Utils.csproj) | 库 | JoinCode 抽象工具/常量/枚举 — AgentToolName/ToolCategory/ExitCode/ChatCommandName 等 |
 | [`Abstractions.Protocol`](../../abstractions/abstractions_protocol/Abstractions.Protocol.csproj) | 库 | JCC 统一协议契约 — 命令空间/配置空间/对象空间的单一真相模型、投影与 JSON 源生成上下文（ADR 0271） |
-| [`Abstractions.Protocol.Tests`](../../abstractions/abstractions_protocol_tests/Abstractions.Protocol.Tests.csproj) | 测试 | JCC 统一协议契约单测 — 模型 JSON 往返、--path/--depth 投影裁剪（ADR 0271 / TASK422 P1） |
+| [`Abstractions.Protocol.Tests`](../../abstractions/abstractions_protocol_tests/Abstractions.Protocol.Tests.csproj) | 测试 | JCC 统一协议契约单测 — 模型 JSON 往返、--path/--depth 投影裁剪（ADR 0271 / TASK424 P1） |
 | [`Abstractions.Utils`](../../abstractions/abstractions_utils/Abstractions.Utils.csproj) | 库 | JoinCode 抽象工具层 — JSON 修复/序列化/状态机/作用域工具，零 abs_core 依赖 |
 | [`Abstractions.Agents`](../../abstractions/agents/Abstractions.Agents.csproj) | 库 | JoinCode 抽象层 — 代理契约（Agent/Team/HotSpot/SubAgent） |
 | [`Abstractions.AI`](../../abstractions/ai/Abstractions.AI.csproj) | 库 | JoinCode 抽象层 — AI/LLM 契约（Chat/MCP/Prompts/Decision） |

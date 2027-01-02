@@ -108,7 +108,7 @@ public sealed class ResolvedConfigValue {
 }
 
 /// <summary>
-/// 配置空间投影器（TASK422 P5）— 只从协议 <see cref="CodingMap"/> 描述配置项，把宿主解析到的各层值投影为
+/// 配置空间投影器（TASK424 P5）— 只从协议 <see cref="CodingMap"/> 描述配置项，把宿主解析到的各层值投影为
 /// 有效值视图；敏感项值一律替换为 <see cref="RedactedText"/>，绝不泄露原值。
 /// </summary>
 public static class ProtocolConfigProjector {

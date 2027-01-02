@@ -43,7 +43,7 @@
     <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Abstractions.Configuration" Version="$(JccComponentPackageVersion)" />
   </ItemGroup>
 
-  <!-- 统一协议消费者（ADR 0271 / TASK422 P7）：/config 参数 Tab 候选并入 jcc.yaml codingMap 键 -->
+  <!-- 统一协议消费者（ADR 0271 / TASK424 P7）：/config 参数 Tab 候选并入 jcc.yaml codingMap 键 -->
   <ItemGroup>
     <ProjectReference Condition="'$(UsePackedComponents)' != 'true'" Include="$(RepoRoot)modules/abstractions/abstractions_protocol/Abstractions.Protocol.csproj" />
     <PackageReference Condition="'$(UsePackedComponents)' == 'true'" Include="JoinCode.Abstractions.Protocol" Version="$(JccComponentPackageVersion)" />

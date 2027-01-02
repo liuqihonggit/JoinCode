@@ -1,7 +1,7 @@
 namespace JoinCode.App.Protocol;
 
 /// <summary>
-/// JCC 统一协议配置入口（ADR 0271 / TASK422 P5）— 早期拦截 <c>--jcc-config</c>：
+/// JCC 统一协议配置入口（ADR 0271 / TASK424 P5）— 早期拦截 <c>--jcc-config</c>：
 /// 读取配置空间有效值+来源（层级/文件/行号，敏感项脱敏），或 <c>--set key=value</c> 在 capability 允许时写入并返回 diff。
 /// </summary>
 internal static class ProtocolConfigCommand {

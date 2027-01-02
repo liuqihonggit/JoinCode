@@ -1,7 +1,7 @@
 namespace JoinCode.App.Protocol;
 
 /// <summary>
-/// JCC 统一协议补全入口（ADR 0271 / TASK422 P4）— 早期拦截 <c>--jcc-complete --path &lt;路径&gt; --partial &lt;前缀&gt;</c>，
+/// JCC 统一协议补全入口（ADR 0271 / TASK424 P4）— 早期拦截 <c>--jcc-complete --path &lt;路径&gt; --partial &lt;前缀&gt;</c>，
 /// 从协议模型输出候选（每行一个）；动态候选源超时/拒绝只降级不阻断，exit 0。
 /// 开关 <c>JccProtocol</c> / <c>JccProtocolComplete</c> 关闭时返回 null，落回原参数解析路径。
 /// </summary>

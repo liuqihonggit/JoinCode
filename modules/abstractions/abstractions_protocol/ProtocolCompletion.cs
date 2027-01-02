@@ -20,7 +20,7 @@ public sealed class CompletionOutcome {
 }
 
 /// <summary>
-/// 协议补全引擎（ADR 0271 / TASK422 P4）— 只读取 <see cref="JccProtocol"/>：
+/// 协议补全引擎（ADR 0271 / TASK424 P4）— 只读取 <see cref="JccProtocol"/>：
 /// 命令/别名/静态枚举/参数候选全部来自协议；动态候选源通过注入的解析器求值，超时或拒绝只降级不抛错。
 /// </summary>
 public static class ProtocolCompletion {

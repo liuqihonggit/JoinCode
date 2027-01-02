@@ -1,6 +1,6 @@
 namespace JoinCode.App.Protocol;
 
-/// <summary>动态候选源执行器（ADR 0271 / TASK422 P4）— 白名单校验 + 超时强杀 + 非 0 退出/解析失败降级为空候选。</summary>
+/// <summary>动态候选源执行器（ADR 0271 / TASK424 P4）— 白名单校验 + 超时强杀 + 非 0 退出/解析失败降级为空候选。</summary>
 internal static class DynamicCompletionRunner {
     /// <summary>异步执行动态候选源（供协议补全入口 await 调用）。</summary>
     public static async Task<CompletionOutcome> ResolveAsync(JccProtocol protocol, DynamicSource source) {

@@ -27,7 +27,7 @@ public sealed partial class CliOptionGenerator : IIncrementalGenerator {
             }
         });
 
-        // 协议唯一真相：项目带 resources/protocol/<exe>.yaml 时，CliArg 的参数真相来自 YAML（ADR 0271 / TASK422 P2）。
+        // 协议唯一真相：项目带 resources/protocol/<exe>.yaml 时，CliArg 的参数真相来自 YAML（ADR 0271 / TASK424 P2）。
         var protocolYaml = context.AdditionalTextsProvider
             .Where(static text => string.Equals(Path.GetFileName(text.Path), "jcc.yaml", StringComparison.OrdinalIgnoreCase))
             .Select(static (text, ct) => text.GetText(ct)?.ToString() ?? string.Empty)

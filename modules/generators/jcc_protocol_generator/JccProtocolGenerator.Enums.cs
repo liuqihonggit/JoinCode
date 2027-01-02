@@ -117,7 +117,7 @@ public sealed partial class JccProtocolGenerator {
         sb.AppendLine();
         sb.AppendLine("namespace " + ns + ";");
         sb.AppendLine();
-        sb.AppendLine("/// <summary>" + enumName + " — 由 JccProtocol.Generator 从 jcc.yaml 自动生成（ADR 0271 / TASK422 P3）。</summary>");
+        sb.AppendLine("/// <summary>" + enumName + " — 由 JccProtocol.Generator 从 jcc.yaml 自动生成（ADR 0271 / TASK424 P3）。</summary>");
         sb.AppendLine("public enum " + enumName);
         sb.AppendLine("{");
         foreach (var member in members) {

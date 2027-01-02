@@ -1,7 +1,7 @@
 namespace JoinCode.App.Protocol;
 
 /// <summary>
-/// JCC 统一协议对象入口（ADR 0271 / TASK422 P6）— 早期拦截 <c>--jcc-object</c>：
+/// JCC 统一协议对象入口（ADR 0271 / TASK424 P6）— 早期拦截 <c>--jcc-object</c>：
 /// <c>--list</c> 只回 objectId+摘要、<c>--id</c> 回完整字段、<c>--create</c> 创建对象并返回 objectId。
 /// 对象实体经 <see cref="EntityResolver"/> 对象表注册/解析；错误 ID 只返回明确错误，不暴露内部结构。
 /// </summary>

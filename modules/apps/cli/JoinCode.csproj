@@ -48,7 +48,7 @@
     <ProjectReference Include="$(RepoRoot)modules/generators/jcc_protocol_generator/JccProtocol.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
-  <!-- JCC 统一协议契约 + 唯一真相 jcc.yaml（ADR 0271 / TASK422）：生成器把 jcc.yaml 校验并内嵌为 JccProtocolDocument.ProtocolText -->
+  <!-- JCC 统一协议契约 + 唯一真相 jcc.yaml（ADR 0271 / TASK424）：生成器把 jcc.yaml 校验并内嵌为 JccProtocolDocument.ProtocolText -->
   <ItemGroup>
     <ProjectReference Include="$(RepoRoot)modules/abstractions/abstractions_protocol/Abstractions.Protocol.csproj" />
   </ItemGroup>

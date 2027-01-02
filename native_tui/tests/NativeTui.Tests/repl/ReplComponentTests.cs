@@ -319,24 +319,25 @@ public sealed class FooterBarTests
     }
 
     [Fact]
-    public void Notification_SecondRowRightAlignedDim()
+    public void Notification_OverlaySlotRightAlignedDim()
     {
-        using var screen = new Screen(cols: 60, rows: 2);
+        using var screen = new Screen(cols: 60, rows: 1);
         var footer = new FooterBar();
         var state = new FooterState { Mode = PermissionMode.Auto, Notification = "◐ medium · /effort" };
-        footer.Render(screen, new Rect(0, 0, 60, 2), Theme.Dark, state);
+        footer.Render(screen, new Rect(0, 0, 60, 1), Theme.Dark, state);
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
-        // 行2 右对齐：文本 18 列 → 起始 col 42（Right=60）
-        Assert.Equal("◐ medium · /effort", RowText.Of(screen, 1, 42, 18));
-        Assert.Equal(dim, screen[1, 42].StyleId);
+        // 浮层槽（模式行）右对齐：文本 18 列 → 起始 col 42（Right=60）
+        Assert.Equal("◐ medium · /effort", RowText.Of(screen, 0, 42, 18));
+        Assert.Equal(dim, screen[0, 42].StyleId);
     }
 
     [Fact]
-    public void MeasureHeight_TwoRowsOnlyWithNotification()
+    public void MeasureHeight_SingleRowWithNotification()
     {
         var footer = new FooterBar();
         Assert.Equal(1, footer.MeasureHeight(new FooterState { Mode = PermissionMode.Auto }));
-        Assert.Equal(2, footer.MeasureHeight(new FooterState { Notification = "◐ medium · /effort" }));
+        // TASK428 P0-1：静态通知浮层槽不占常驻行
+        Assert.Equal(1, footer.MeasureHeight(new FooterState { Notification = "◐ medium · /effort" }));
     }
 
     /// <summary>M8-7 上下文余量告警 — 行2 右对齐三色形态（TokenWarning.tsx:166-177 汉化）：
@@ -377,9 +378,10 @@ public sealed class FooterBarTests
         Assert.Equal(error, screen[1, 59].StyleId);
     }
 
-    /// <summary>告警与通知同为行2 右对齐 — 同时非空时只渲染告警（Notification 由 12s 超时自然消亡，告警持续到余量回升）。</summary>
+    /// <summary>告警常驻行（行2），静态通知浮层槽（模式行）— 告警持续态占常驻行，通知浮层不增行；
+    /// 通知文本不进入告警常驻行（TASK428 P0-1 浮层/常驻分层）。</summary>
     [Fact]
-    public void ContextWarning_OverridesNotificationWhenBothSet()
+    public void ContextWarning_KeepsResidentRow_NotificationStaysOverlay()
     {
         using var screen = new Screen(cols: 60, rows: 2);
         var footer = new FooterBar();
@@ -392,7 +394,7 @@ public sealed class FooterBarTests
         });
         var error = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Error });
         Assert.Equal("上下文告急 (8%) · 运行 /compact", RowText.Of(screen, 1, 29, 31));
-        // 通知文本不出现在行2（被告警优先占位）
+        // 通知文本不出现在告警常驻行（浮层槽在模式行）
         Assert.DoesNotContain("◐", RowText.Of(screen, 1, 0, 29));
         Assert.Equal(error, screen[1, 29].StyleId);
     }

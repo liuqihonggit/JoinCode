@@ -153,7 +153,7 @@
 4 native_tui/tests/NativeTui.Tests/repl/ReplShellIntegrationActionsTests.cs
 2 native_tui/tests/NativeTui.Tests/repl/ReplShellIntegrationHelpTests.cs
 3 native_tui/tests/NativeTui.Tests/repl/ReplShellIntegrationTranscriptTests.cs
-9 native_tui/tests/NativeTui.Tests/repl/ReplShellResizeTests.cs
+8 native_tui/tests/NativeTui.Tests/repl/ReplShellResizeTests.cs
 6 native_tui/tests/NativeTui.Tests/repl/ReplShellSuggestionsTests.cs
 2 native_tui/tests/NativeTui.Tests/repl/ReplShellWiringCommandUxTests.cs
 2 native_tui/tests/NativeTui.Tests/repl/ReplShellWiringPermissionThemeTests.cs

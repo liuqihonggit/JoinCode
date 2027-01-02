@@ -86,8 +86,8 @@ public sealed class FooterStatus418Tests
         var error = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Error });
         var text = "⚠ 紧急通知";
         var width = RuneWidth.OfText(text);
-        Assert.Equal(text, RowText.Of(screen, 1, 60 - width, width));
-        Assert.Equal(error, screen[1, 60 - width].StyleId);
+        Assert.Equal(text, RowText.Of(screen, 0, 60 - width, width));
+        Assert.Equal(error, screen[0, 60 - width].StyleId);
     }
 
     [Fact]
@@ -103,8 +103,8 @@ public sealed class FooterStatus418Tests
         var warning = screen.Styles.GetOrAdd(new TextStyle { Foreground = Theme.Dark.Warning });
         var text = "✦ 高优通知";
         var width = RuneWidth.OfText(text);
-        Assert.Equal(text, RowText.Of(screen, 1, 60 - width, width));
-        Assert.Equal(warning, screen[1, 60 - width].StyleId);
+        Assert.Equal(text, RowText.Of(screen, 0, 60 - width, width));
+        Assert.Equal(warning, screen[0, 60 - width].StyleId);
     }
 
     [Fact]
@@ -120,8 +120,8 @@ public sealed class FooterStatus418Tests
         var dim = screen.Styles.GetOrAdd(new TextStyle { Dim = true });
         var text = "普通通知";
         var width = RuneWidth.OfText(text);
-        Assert.Equal(text, RowText.Of(screen, 1, 60 - width, width));
-        Assert.Equal(dim, screen[1, 60 - width].StyleId);
+        Assert.Equal(text, RowText.Of(screen, 0, 60 - width, width));
+        Assert.Equal(dim, screen[0, 60 - width].StyleId);
     }
 
     // ---- statusline 新模板变量 ----

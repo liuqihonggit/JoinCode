@@ -39,7 +39,7 @@ public sealed class ProtocolRuntimeTests {
 
         public bool TryFindRecord(string objectId, out ProtocolObjectRecord record) {
             var found = Records.FirstOrDefault(r => string.Equals(r.ObjectId, objectId, StringComparison.Ordinal));
-            record = found!;
+            record = found ?? new ProtocolObjectRecord();
             return found is not null;
         }
     }

@@ -4,7 +4,7 @@
 
 > 唯一来源是 `resources/config/feature_flags/*.yaml` 分域目录（ADR 0213）与 `native_tui/resources/tui_params.yml`。AI 建议先读本页的域导航与计数，再按需只读对应分域 YAML。
 
-总数：开关 **195** / 阈值 **6** / 参数 **1226** / TUI 参数 **165**；参数分域 **14** 个，目录下共 **16** 个分域文件。
+总数：开关 **195** / 阈值 **6** / 参数 **1226** / TUI 参数 **169**；参数分域 **14** 个，目录下共 **16** 个分域文件。
 
 ## 参数分域导航
 
@@ -1556,6 +1556,7 @@
 | `Dialog.WrapLongText` | int | 1 | 阻塞式对话框/选择器长文本按可用宽度折行（TASK423）：权限/问答/模型/会话/全局搜索的描述句、题干、选项标签与底部提示折行并同步测高；0 = 旧单行右缘裁剪。 |
 | `EscapeFlushPolicy.NormalTimeoutMs` | int | 50 | 普通 ESC 前缀超时阈值（ms — 序列后半段通常原子到达，50ms 足够覆盖慢链路分裂）。 |
 | `EscapeFlushPolicy.PasteTimeoutMs` | int | 500 | 粘贴前缀超时阈值（ms — 大块粘贴跨包传输，基准 PASTE_TIMEOUT）。 |
+| `Footer.Compact` | int | 1 | 页脚收敛（TASK428）：1 = 上下文用量块条/百分比与会话费用合并为同一常驻行；0 = 回退旧布局（费用单独成行）。 |
 | `Footer.ContextMeter` | int | 1 | 页脚上下文用量块条 + 百分比常驻显示（TASK418，对齐 Claude Code statusline bar）：1 = 显示，0 = 关闭。 |
 | `FuzzyMatcher.BasePerMatchedChar` | int | 16 | 每个匹配字符的基础分。 |
 | `FuzzyMatcher.BasenameBonus` | int | 8 | 文件名区匹配奖励（basename 段内每匹配字符）。 |
@@ -1568,6 +1569,7 @@
 | `GlobalSearchDialog.MaxResults` | int | 100 | 全局搜索结果收集上限 |
 | `HelpPanel.WrapLongLines` | int | 1 | 帮助面板长键位说明按面板可用宽度折行并派生高度（TASK423）：1 = 折行完整显示；0 = 旧静态单行裁剪。 |
 | `History.Capacity` | int | 100 | 历史环形缓冲容量（HistoryRing / HistorySearch 共用） |
+| `Inline.BottomAnchor` | int | 1 | inline 短会话底部锚定（TASK428）：1 = 实时帧最小屏高取视口高 −1，输入框贴底；0 = 回退帧高=内容高（短会话悬顶）。 |
 | `InputBuffer.UndoCapacity` | int | 100 | undo 快照栈容量（超容量淘汰最旧）。 |
 | `InputBuffer.UndoDebounceMs` | long | 1000 | undo 防抖分组窗口（ms — 基准 useInputBuffer debounceMs）。 |
 | `Interaction.CopyFeedback` | int | 1 | 选区复制轻提示（TASK427）：1 = 鼠标拖拽选中自动复制或 Ctrl+C 复制选区后在 footer 通知已复制行数/字符数；0 = 静默复制。 |
@@ -1601,6 +1603,7 @@
 | `RawStdinPump.ChannelCapacity` | int | 256 | 键事件通道容量（键风暴缓冲上限 — FullMode=Wait 下 TryWrite 满返 false 走回退续投 路径，不丢键不阻塞；DropWrite 会静默吞键与本泵\\"满即停\\"语义相反，禁用）。 |
 | `RawStdinPump.CommandCapacity` | int | 64 | 解析命令邮箱容量（读线程解码块 + 帧拍冲刷屏障；有界背压防无界增长）。 |
 | `ReplNotifications.DefaultTimeoutMs` | long | 8000 | 默认显示时长（基准 DEFAULT_TIMEOUT_MS = 8000ms）。 |
+| `ReplNotifications.PreemptHigh` | int | 1 | 通知高优先级抢占（TASK428）：1 = 状态变化类 High 通知立即抢占当前 Medium/Low 通知（原条目回队尾保留）；0 = 回退旧策略（High 入队尾等待当前到期）。 |
 | `ReplNotifications.PriorityColor` | int | 1 | 页脚通知按优先级着色/加前缀符号（TASK418）：1 = 分级视觉，0 = 统一 dim。 |
 | `ReplShell.BashDirectTimeoutMs` | long | 30000 | Bash 直通命令超时（毫秒） |
 | `ReplShell.CtrlCCopySelection` | int | 1 | 存在文本选区时 Ctrl+C 优先复制选中文本并清选区（TASK415，对齐 Kimi Code 2.6 全屏 Ctrl-C 复制选区）：1 = 复制不打断回合，0 = 既有行为（任意键先清选区，ctrl+c 走打断/退出）。 |
@@ -1617,8 +1620,9 @@
 | `ReplShell.TickMs` | int | 50 | 动画 tick 周期（基准 spinner setInterval 50ms）。 |
 | `ReplView.CompactRowsThreshold` | int | 24 | 小终端塌缩阈值（TASK066 F3 — 基准 PromptInputFooter.tsx:110 isShort = rows &lt; 24： 全屏 bottom slot flexShrink=0 每行挤占消息区，行数不足先丢可选行 — footer 附加行 （C# Row2 通知/告警/Token 警告 — 基准塌 StatusLine）+ spinner lastToolInfo 行 （ICompactAware 投影抑制）；工具进度域 rows &lt; N*9+7 塌缩在 Driver 侧既有实现 （ToolFoldingPolicy.ShouldCondense — AgentTool/UI.tsx:469-470 公式）。 rows ≥ 阈值零破坏走原路径。 |
 | `ReplView.FoldStep` | int | 50 | 折叠推进步长（基准 MESSAGE_CAP_STEP=50 — 量化推进，减少每帧头部裁剪位移抖动）。 |
-| `ReplView.JumpToBottomPill` | int | 0 | 滚离底部时消息区右下渲染可点击回底胶囊（Jump to bottom，对齐 Kimi Code 2.1）：1 = 开启胶囊徽标（滚离底部且有可滚动历史时显示，未读数 > 0 追加条数，点击或既有 Ctrl+End 热键回底）；0 = 关闭，保持既有 footer 左侧纯文本 ScrollAwayHint 提示，渲染与行为逐字不变。 |
+| `ReplView.JumpToBottomPill` | int | 1 | 滚离底部时消息区右下渲染可点击回底胶囊（Jump to bottom，对齐 Kimi Code 2.1；TASK428 起默认开启）：1 = 开启胶囊徽标（滚离底部且有可滚动历史时显示，未读数 > 0 追加条数，点击或既有 Ctrl+End 热键回底）；0 = 关闭，保持既有 footer 左侧纯文本 ScrollAwayHint 提示，渲染与行为逐字不变。 |
 | `ReplView.ScrollIndicator` | int | 1 | 消息区滚动位置指示器（TASK427）：1 = 右侧留白 gutter 显示细轨 │ 与滑块 ┃（仅内容可滚动且右侧有留白时）；0 = 不显示。 |
+| `ReplView.ScrollbarInteractive` | int | 1 | 滚动条交互（TASK428）：1 = 滚动指示器支持轨道点击翻页、滑块拖拽与 hover 高亮（需 ReplView.ScrollIndicator=1）；0 = 仅保留指示器绘制，不注册命中。 |
 | `ReplView.VisibleItemLimit` | int | 200 | 渲染项数上限（超出触发头部折叠 — 基准 MAX_MESSAGES_WITHOUT_VIRTUALIZATION=200， 非虚拟化渲染内存守卫；被裁内容已滚入终端 scrollback 可回看）。 |
 | `RipgrepSearcher.MaxCountPerFile` | int | 50 | 快速搜索每文件最大命中数 |
 | `ScrollBox.DefaultOverscanRows` | int | 80 | 虚拟滚动默认预渲染行数 |

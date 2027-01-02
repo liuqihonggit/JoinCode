@@ -1044,8 +1044,9 @@ public sealed partial class ReplShell
     /// （清视口重画、保留终端 scrollback），整帧全量重置会把用户的历史一起抹掉。</summary>
 
 
-    /// <summary>退出 inline 浏览态：恢复全量帧（下一帧强制全量重置 —— 帧高从视口涨回内容高，
-    /// 增量追加会把浏览窗口的内容再次写进 scrollback 造成历史重复，必须清 scrollback 后整帧重绘）。</summary>
+    /// <summary>退出 inline 浏览态：恢复全量帧。TASK428 — 下一帧走软重锚定（清视口 + 归位整帧重绘，
+    /// 不发 ED3）而非 ForceFullReset：帧高从视口涨回内容高时，增量追加会把浏览窗口内容再次写进
+    /// scrollback 造成历史重复，故整帧重绘覆盖可见区；终端既有历史保留不清。</summary>
 
 
     /// <summary>

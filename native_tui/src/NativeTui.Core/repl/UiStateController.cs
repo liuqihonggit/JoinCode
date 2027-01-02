@@ -75,8 +75,16 @@ internal sealed class UiStateController(ReplShell host) {
             return;
         }
 
+        // TASK428 — 进入浏览态首帧尚未渲染前（MaxScroll 仍是实时帧的 0）连续滚轮事件：
+        // 先累计到待处理滚轮，等首帧按浏览视口重算 MaxScroll 后再结算，避免误判"已到底"往返切换。
+        if (host._renderState.InlineBrowsePendingWheel != 0)
+        {
+            host._renderState.InlineBrowsePendingWheel += rows;
+            return;
+        }
+
         host._collab.View.Messages.ScrollBy(rows);
-        if (host._collab.View.Messages.ScrollTop >= host._collab.View.Messages.MaxScroll)
+        if (rows > 0 && host._collab.View.Messages.ScrollTop >= host._collab.View.Messages.MaxScroll)
         {
             ExitInlineBrowse();
         }
@@ -116,7 +124,10 @@ internal sealed class UiStateController(ReplShell host) {
         host._renderState.InlineBrowse = false;
         host._renderState.InlineBrowsePendingWheel = 0;
         host._collab.View.Messages.ScrollToBottom();
-        host._renderState.ForceFullReset = true;
+        // TASK428 — 退出浏览不再走 ForceFullReset（ED2+ED3 会把终端既有 scrollback 一并抹掉）：
+        // 改走软重锚定（清视口 + 归位整帧重绘，不发 ED3），滚轮回底 / 点回底胶囊 / Ctrl+End /
+        // 浏览态按非滚动键（打字、Shift+Tab）等退出路径均保留终端历史。
+        host._renderState.SoftReanchor = true;
     }
 
     public void CopyLastAssistantMessage()

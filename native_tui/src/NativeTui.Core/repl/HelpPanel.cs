@@ -19,6 +19,7 @@ public sealed class HelpPanel
         "enter  发送 · tab  命令补全 · /  斜杠命令",
         "shift+enter  输入换行（多行编辑 · ctrl+_ 撤销）",
         "↑ ↓  翻阅输入历史 · ctrl+r  搜索历史",
+        "pageup/pagedown 翻页历史 · shift+pageup/pagedown 翻页",
         "shift+↑  消息导航 · enter  展开分组 · c  复制全文",
         "鼠标  滚轮翻页 · 点击展开工具/思考/蜂群节点 · 点击打开链接与源码 · 拖拽复制",
         "ctrl+o  详细转录 · ctrl+l  刷新界面",

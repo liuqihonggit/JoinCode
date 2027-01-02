@@ -2,6 +2,8 @@ namespace NativeTui.Core.Repl;
 
 /// <summary>渲染控制器 — 从 ReplShell 提取的独立顶层类（提取类）。</summary>
 internal sealed class RenderController(ReplShell host) {
+    /// <summary>inline 短会话底部锚定开关（Inline.BottomAnchor — TASK428：1 = 实时帧最小高 rows-1；0 = 回退帧高=内容高）。</summary>
+    private readonly bool _bottomAnchor = TuiParams.GetInt("Inline.BottomAnchor") != 0;
     /// <summary>渲染一帧并差分上屏：inline 走相对光标 + append（历史滚入 scrollback）+ DEC 2026 原子上屏；视口走绝对定位 diff。
     /// internal = resize/渲染测试的单帧驱动面。transcript 模态：视口投影 + 帧拍 Tick（S6 接线）+ 帧尾光标走搜索栏位。</summary>
     internal void RenderAndFlush()
@@ -69,6 +71,8 @@ internal sealed class RenderController(ReplShell host) {
             InputMode = host._hostState.InputMode,
         };
         host._collab.View.ViewportRender = !host._renderState.Inline || host._renderState.InlineBrowse || host._collab.View.WorkspaceSplitVisible(host._sizeSource.Current.Cols);
+        // 塌缩判定锚定终端真实行数（而非 inline 浏览态 rows−1 的帧高），避免阈值边界进出浏览态时 footer/输入框基线跳一行
+        host._collab.View.ViewportRows = host._sizeSource.Current.Rows;
     }
 
     private void RenderInlineFrame(Screen back, Screen front)
@@ -85,7 +89,18 @@ internal sealed class RenderController(ReplShell host) {
             host._screenBuffers.BlankPrev ??= new Screen(0, 0, sharedStyles: host._collab.Pool);
             prev = host._screenBuffers.BlankPrev;
         }
-        var output = host._collab.InlineComposer.Compose(prev, back, viewportRows, host._renderState.Cursor, frameEnd, out var cursorAfter);
+        string output;
+        CursorPos cursorAfter;
+        if (host._renderState.SoftReanchor)
+        {
+            // TASK428 — 软重锚定：ED2 + 归位整帧重绘，不发 ED3（退出浏览 / 高度变化路径）。
+            host._renderState.SoftReanchor = false;
+            output = host._collab.InlineComposer.Reanchor(back, host._renderState.Cursor, frameEnd, out cursorAfter);
+        }
+        else
+        {
+            output = host._collab.InlineComposer.Compose(prev, back, viewportRows, host._renderState.Cursor, frameEnd, out cursorAfter);
+        }
         host._renderState.Cursor = cursorAfter;
         host._screenBuffers.PrevOverride = null;
         if (output.Length > 0)
@@ -210,9 +225,9 @@ internal sealed class RenderController(ReplShell host) {
 
     /// <summary>
     /// 尺寸计算（含首帧）成对重建双缓冲 — 尺寸取自注入源（resize 事件化，不读 Console 静态环境）；
-    /// inline 屏高 = 内容总高（消息全量展示，可超视口 — 终端 rows 非 resize 敏感维度），
-    /// 重建时保留旧帧跨尺寸 diff（增长 append / 宽度变 fullReset）；视口模式屏高 = 尺寸源行数；
-    /// transcript 模态屏高 = 终端行数（整屏模态 — 进出 transcript 行数变化触发重建跨尺寸 diff）。
+    /// inline 屏高 = max(视口高 − 1, 内容总高)（短会话按视口底部锚定，内容超视口时消息全量展示、
+    /// 自然滚入终端 scrollback），重建时保留旧帧跨尺寸 diff（增长 append / 宽度变 fullReset）；
+    /// 视口模式屏高 = 尺寸源行数；transcript 模态屏高 = 终端行数（整屏模态 — 进出 transcript 行数变化触发重建跨尺寸 diff）。
     /// </summary>
     /// <summary>stdin 长静默 gap 自愈（基准 App.tsx:359-368 — tmux detach→attach / ssh 重连 / 休眠唤醒
     /// 场景终端侧 DEC 模式被外部重置）：静默超 5s 重发 bracketed paste Enable（幂等 —
@@ -233,10 +248,11 @@ internal sealed class RenderController(ReplShell host) {
         var (cols, rows) = host._sizeSource.Current;
         if (host._renderState.Inline && host._renderState.LastViewportRows != 0 && rows != host._renderState.LastViewportRows)
         {
-            // inline 终端高度变化 — 物理屏已被终端 reflow 重排（相对光标模型失同步），
-            // 屏对象可复用（屏高=内容高与 rows 无关）但必须强制 fullReset 重绘
-            // （对齐基准 log-update.ts:142-147 高度变化无条件 fullReset）
-            host._renderState.ForceFullReset = true;
+            // inline 终端高度变化 — 物理屏已被终端 reflow 重排（相对光标模型失同步），屏对象可复用
+            // （屏高=内容高与 rows 无关）但必须重新锚定重绘。TASK428：走软重锚定（ED2+归位整帧重绘，
+            // 不发 ED3）而非 ForceFullReset —— 高度变化不丢终端既有 scrollback；宽度变化的 reflow 失同步
+            // 仍由 InlineComposer 列数分支走 FullReset（终端 reflow 兼容性保留，见报告说明）。
+            host._renderState.SoftReanchor = true;
         }
 
         host._renderState.LastViewportRows = rows;
@@ -253,7 +269,12 @@ internal sealed class RenderController(ReplShell host) {
                     : host._collab.View.WorkspaceSplitVisible(cols)
                         // TASK407 — 工作区分栏同浏览态：整帧按视口高 − 1，右侧面板才能获得完整可见高度
                         ? Math.Max(8, rows - 1)
-                        : Math.Max(8, host._collab.View.MeasureContentHeight(cols)))
+                        // TASK428 — 实时 inline 也按视口底部锚定：短会话内容不足一屏时帧高取视口高 − 1，
+                        // 输入框贴底（旧行为帧高=内容高，短会话悬顶、输入框停在屏幕中段、下方留白）；
+                        // 内容超视口时仍取内容全高，历史自然滚入终端 scrollback 的可滚动语义不变。
+                        : _bottomAnchor
+                            ? Math.Max(8, Math.Max(rows - 1, host._collab.View.MeasureContentHeight(cols)))
+                            : Math.Max(8, host._collab.View.MeasureContentHeight(cols)))
             : rows;
         if (host._screenBuffers.Back is not null && cols == host._screenBuffers.Back.Cols && backRows == host._screenBuffers.Back.Rows)
         {

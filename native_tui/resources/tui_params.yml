@@ -475,8 +475,8 @@ params:
     description: "Vim 模式终端光标形状切换开关（0=关闭，默认，零序列发射；1=开启：NORMAL 稳定块状 DECSCUSR 2 q、INSERT 稳定竖线 DECSCUSR 6 q，退出复位 DECSCUSR 0 q — 对齐 Codex 0.180 steady block/bar）。"
   - key: ReplView.JumpToBottomPill
     type: int
-    default: 0
-    description: "滚离底部时消息区右下渲染可点击回底胶囊（Jump to bottom，对齐 Kimi Code 2.1）：1 = 开启胶囊徽标（滚离底部且有可滚动历史时显示，未读数 > 0 追加条数，点击或既有 Ctrl+End 热键回底）；0 = 关闭，保持既有 footer 左侧纯文本 ScrollAwayHint 提示，渲染与行为逐字不变。"
+    default: 1
+    description: "滚离底部时消息区右下渲染可点击回底胶囊（Jump to bottom，对齐 Kimi Code 2.1；TASK428 起默认开启）：1 = 开启胶囊徽标（滚离底部且有可滚动历史时显示，未读数 > 0 追加条数，点击或既有 Ctrl+End 热键回底）；0 = 关闭，保持既有 footer 左侧纯文本 ScrollAwayHint 提示，渲染与行为逐字不变。"
   - key: Composer.FailureHint
     type: int
     default: 0
@@ -665,3 +665,19 @@ params:
     type: int
     default: 1
     description: "消息区滚动位置指示器（TASK427）：1 = 右侧留白 gutter 显示细轨 │ 与滑块 ┃（仅内容可滚动且右侧有留白时）；0 = 不显示。"
+  - key: Footer.Compact
+    type: int
+    default: 1
+    description: "页脚收敛（TASK428）：1 = 上下文用量块条/百分比与会话费用合并为同一常驻行；0 = 回退旧布局（费用单独成行）。"
+  - key: ReplView.ScrollbarInteractive
+    type: int
+    default: 1
+    description: "滚动条交互（TASK428）：1 = 滚动指示器支持轨道点击翻页、滑块拖拽与 hover 高亮（需 ReplView.ScrollIndicator=1）；0 = 仅保留指示器绘制，不注册命中。"
+  - key: Inline.BottomAnchor
+    type: int
+    default: 1
+    description: "inline 短会话底部锚定（TASK428）：1 = 实时帧最小屏高取视口高 −1，输入框贴底；0 = 回退帧高=内容高（短会话悬顶）。"
+  - key: ReplNotifications.PreemptHigh
+    type: int
+    default: 1
+    description: "通知高优先级抢占（TASK428）：1 = 状态变化类 High 通知立即抢占当前 Medium/Low 通知（原条目回队尾保留）；0 = 回退旧策略（High 入队尾等待当前到期）。"

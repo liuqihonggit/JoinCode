@@ -204,7 +204,7 @@ public sealed class CompactRenderTests
         var view = new ReplView { ViewportRender = true, Footer = CompactFooterState() };
         view.Render(screen, Theme.Dark);
 
-        // footer 两行（行 28-29）：行 29 右侧通知（正常路径零破坏）
+        // TASK428 P0-1：静态通知浮层槽叠加在模式行右侧（footer 单行，行 29）
         Assert.Equal("◐ 中等 · /effort", RowText.Of(screen, 29, 42, 16));
     }
 
@@ -239,12 +239,12 @@ public sealed class CompactRenderTests
         var view = new ReplView { ViewportRender = true, Footer = CompactFooterState() };
         view.Render(screen, Theme.Dark);
 
-        // footer 钳单行（行 19）：模式串保留（行 1 左侧）
+        // footer 钳单行（行 19）：模式串保留（行 1 左侧），静态通知浮层槽叠加本行右侧
         Assert.StartsWith("⏸ 计划模式 已开启", RowText.Of(screen, 19, 2, 30).TrimEnd());
-        // TASK422：输入框占行 15-17（主列内区 56 列），行 18 为输入框与页脚间隔行（空）；Row2 通知被丢弃
+        // TASK422：输入框占行 15-17（主列内区 56 列），行 18 为输入框与页脚间隔行（空）
         Assert.Equal(new string('─', 56), RowText.Of(screen, 17, 2, 56));
         Assert.Equal(string.Empty, RowText.Of(screen, 18, 2, 56).TrimEnd());
-        Assert.Equal(string.Empty, RowText.Of(screen, 19, 42, 16).TrimEnd());
+        Assert.Equal("◐ 中等 · /effort", RowText.Of(screen, 19, 42, 16));
     }
 
     [Fact]

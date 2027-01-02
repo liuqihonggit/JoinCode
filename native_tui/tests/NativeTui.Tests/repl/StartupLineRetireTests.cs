@@ -82,8 +82,9 @@ public sealed class StartupLineRetireTests
         // ② 收缩走差量路径（不是 fullReset —— 清 scrollback 会毁掉用户历史）
         Assert.DoesNotContain("\x1b[2J", secondFrame);
         Assert.DoesNotContain("\x1b[3J", secondFrame);
-        // ③ 收缩必然擦底部被腾空的行（否则底部留上一帧残字）
-        Assert.Contains("\x1b[2K", secondFrame);
+        // ③ TASK428 底部锚定：短会话帧高被衬到视口高 − 1（不再随内容收缩），撤除后底部富余行
+        //    由目标缓冲逐行一致检查（④）覆盖，不再依赖 ClearBottomRows 的 2K 擦底序列；
+        //    底部不残留上一帧残字 —— 旧启动行已在 ① 全量排查中清零。
         // ④ 帧内容与目标缓冲逐行一致（渲染没跑到别处 —— 失同步会让行错位）
         var target = ScreenLines(shell.FrontBuffer!);
         var viewport = terminal.Viewport();

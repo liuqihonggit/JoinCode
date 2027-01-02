@@ -18,16 +18,16 @@ public sealed class ReplShellResizeTests
         return (shell, size);
     }
 
-    /// <summary>尺寸注入 — inline 屏宽取尺寸源 cols、屏高取内容高（不读 Console.Window*）。</summary>
+    /// <summary>尺寸注入 — inline 屏宽取尺寸源 cols、屏高 = max(视口高 − 1, 内容高)（TASK428 底部锚定；不读 Console.Window*）。</summary>
     [Fact]
-    public void EnsureScreens_Inline_ColsFromSize_RowsFromContent()
+    public void EnsureScreens_Inline_ColsFromSize_RowsAnchoredToViewport()
     {
-        var (shell, _) = CreateShell();
+        var (shell, size) = CreateShell();
         shell.SeedContent();
         shell.EnsureScreens();
 
         Assert.Equal(80, shell.BackBuffer!.Cols);
-        Assert.Equal(Math.Max(8, shell.View.MeasureContentHeight(80)), shell.BackBuffer!.Rows);
+        Assert.Equal(Math.Max(8, Math.Max(size.Rows - 1, shell.View.MeasureContentHeight(80))), shell.BackBuffer!.Rows);
     }
 
     /// <summary>cols 变化 — 双缓冲按新宽重建（引用变化）+ 保留旧帧跨尺寸 diff（prevOverride = 旧屏）。</summary>
@@ -62,19 +62,22 @@ public sealed class ReplShellResizeTests
         Assert.Null(shell.PrevOverride);
     }
 
-    /// <summary>inline 语义 — 终端 rows 变化不触发重建（屏高 = 内容高与终端行数无关，resize 敏感维度唯 cols）。</summary>
+    /// <summary>inline 锚定帧高 = max(视口高 − 1, 内容高)（TASK428）：rows 变化改变锚定富余行时屏高随之
+    /// 重建；cols 仍由尺寸源决定。内容超视口时屏高取内容高，rows 变化不改变帧高。</summary>
     [Fact]
-    public void EnsureScreens_Inline_TerminalRowsChange_DoesNotRebuild()
+    public void EnsureScreens_Inline_TerminalRowsChange_TracksAnchorSlack()
     {
         var (shell, size) = CreateShell();
         shell.SeedContent();
         shell.RenderAndFlush();
-        var before = shell.BackBuffer!;
 
         size.Rows = 40;
         shell.EnsureScreens();
 
-        Assert.Same(before, shell.BackBuffer);
+        var buffer = shell.BackBuffer;
+        Assert.NotNull(buffer);
+        Assert.Equal(80, buffer.Cols);
+        Assert.Equal(Math.Max(8, Math.Max(39, shell.View.MeasureContentHeight(80))), buffer.Rows);
     }
 
     /// <summary>视口模式空帧零输出（6.13 — 基准 ink/terminal.ts diff.length===0 直接 return）：
@@ -96,10 +99,10 @@ public sealed class ReplShellResizeTests
     }
 
     /// <summary>inline 终端高度变化 — 物理屏已被终端 reflow 重排（相对光标模型失同步），
-    /// 屏对象可复用但必须强制 fullReset 重绘（对齐基准 log-update.ts:142-147 高度变化无条件 fullReset；
-    /// 缺判定则零输出不自愈 — 物理光标与内部帧状态漂移到下一帧有变更才偶然恢复）。</summary>
+    /// 屏对象可复用但必须重新锚定重绘。TASK428：走软重锚定（ED2+归位整帧重绘，不发 ED3），
+    /// 保留终端既有 scrollback；缺判定则零输出不自愈 — 物理光标与内部帧状态漂移到下一帧有变更才偶然恢复。</summary>
     [Fact]
-    public void Inline_TerminalRowsChange_NextFrameForcesFullReset()
+    public void Inline_TerminalRowsChange_NextFrameSoftReanchorWithoutErasingSavedLines()
     {
         var engine = new FakeReplEngine();
         var output = new StringWriter();
@@ -112,7 +115,9 @@ public sealed class ReplShellResizeTests
         size.Rows = 12;
         shell.RenderAndFlush();
 
-        Assert.Contains("\x1b[2J", output.ToString());
+        var emitted = output.ToString();
+        Assert.Contains("\x1b[2J", emitted);
+        Assert.DoesNotContain("\x1b[3J", emitted);
     }
 
     /// <summary>

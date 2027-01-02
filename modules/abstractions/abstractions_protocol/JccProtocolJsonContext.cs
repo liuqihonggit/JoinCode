@@ -11,5 +11,6 @@ namespace JoinCode.Abstractions.Protocol;
     PropertyNameCaseInsensitive = true,
     WriteIndented = true)]
 [JsonSerializable(typeof(JccProtocol))]
+[JsonSerializable(typeof(string[]))]
 public partial class JccProtocolJsonContext : JsonSerializerContext {
 }

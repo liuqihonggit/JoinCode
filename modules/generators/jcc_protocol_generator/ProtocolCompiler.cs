@@ -24,7 +24,8 @@ internal sealed class ProtocolCompilation {
 /// </summary>
 internal sealed class ProtocolCompiler {
     private static readonly string[] ValueKinds = { "String", "Int", "Bool", "Float", "Enum", "ObjectRef" };
-    private static readonly string[] TopKeys = { "protocolVersion", "exe", "root", "codingMap", "registry", "exitCodes", "envVars" };
+    private static readonly string[] TopKeys = { "protocolVersion", "exe", "root", "codingMap", "registry", "completion", "exitCodes", "envVars" };
+    private static readonly string[] CompletionKeys = { "allowedCommands", "defaultTimeoutMs" };
     private static readonly string[] ExeKeys = { "name", "version", "summary", "capabilities" };
     private static readonly string[] CommandKeys = { "id", "name", "summary", "description", "category", "selfHelp", "deprecated", "aliases", "parameters", "subCommands", "constraints", "examples" };
     private static readonly string[] AliasKeys = { "id", "name", "summary" };
@@ -78,6 +79,7 @@ internal sealed class ProtocolCompiler {
         ValidateRegistry();
         ValidateExe();
         ValidateRoot();
+        ValidateCompletion();
         ValidateExitCodes();
         ValidateEnvVars();
         ValidateCodingMap();
@@ -363,6 +365,37 @@ internal sealed class ProtocolCompiler {
             Report("JCCP006", LineOf(map, "objectTypeId"), ctx + ".objectTypeId 未在 registry 声明: " + objectTypeId);
         if (parser == "objectIds" && objectTypeId == null)
             Report("JCCP002", map.Line, ctx + " parser=objectIds 必须提供 objectTypeId");
+    }
+
+    private void ValidateCompletion() {
+        var node = Find(_doc, "completion");
+        if (node == null)
+            return;
+        var map = node as YamlMapping;
+        if (map == null) {
+            Report("JCCP003", node.Line, "completion 必须是映射");
+            return;
+        }
+        CheckKeys(map, "completion", CompletionKeys);
+        var commands = Items(map, "allowedCommands", "completion", false);
+        if (commands != null) {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in commands) {
+                var scalar = item as YamlScalar;
+                if (scalar == null || scalar.IsEmpty) {
+                    Report("JCCP003", item.Line, "completion.allowedCommands 元素必须是非空字符串");
+                    continue;
+                }
+                var text = scalar.Text;
+                if (text.IndexOf('/') >= 0 || text.IndexOf('\\') >= 0)
+                    Report("JCCP005", item.Line, "completion.allowedCommands 只允许可执行名（不含路径）: '" + text + "'");
+                if (!seen.Add(text))
+                    Report("JCCP008", item.Line, "completion.allowedCommands 重复: " + text);
+            }
+        }
+        var timeout = Integer(map, "defaultTimeoutMs", "completion", false, 2000);
+        if (timeout <= 0 || timeout > 60000)
+            Report("JCCP005", LineOf(map, "defaultTimeoutMs"), "completion.defaultTimeoutMs 必须在 1-60000 之间");
     }
 
     private void ValidateExitCodes() {

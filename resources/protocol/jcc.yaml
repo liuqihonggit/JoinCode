@@ -23,6 +23,14 @@ root:
       type: Int
       early: true
       summary: "配合 --jcc-schema 限制保留的子命令层数（0=只留节点自身，缺省=不裁剪）"
+    - name: "--jcc-complete"
+      type: Bool
+      early: true
+      summary: "输出补全候选（每行一个），配合 --path 与 --partial"
+    - name: "--partial"
+      type: String
+      early: true
+      summary: "补全前缀（--jcc-complete 使用）"
     - id: Help
       name: "--help"
       shortName: "-h"
@@ -435,6 +443,9 @@ root:
       examples:
         - description: "感知 A/B 实验报表 — 聚合分组/曝光/决策/执行指标（DSG078） 示例"
           commandLine: "jcc perception report --experiment conflict_option_order --format text"
+completion:
+  allowedCommands: [jcc]
+  defaultTimeoutMs: 2000
 exitCodes:
   - id: Success
     value: 0

@@ -27,6 +27,19 @@ public sealed class JccProtocol {
 
     /// <summary>环境变量目录（JccEnvVar 枚举与 --help env 的唯一真相）。</summary>
     public EnvVarEntry[] EnvVars { get; init; } = [];
+
+    /// <summary>补全策略（动态候选源白名单与默认超时）。</summary>
+    public CompletionPolicy? Completion { get; init; }
+}
+
+/// <summary>补全策略 — 动态候选源只允许显式白名单内的可执行名。</summary>
+public sealed class CompletionPolicy {
+    /// <summary>允许执行的命令名白名单（basename，不含路径）。</summary>
+    public string[] AllowedCommands { get; init; } = [];
+
+    /// <summary>动态候选源默认超时毫秒数（JSON 名 defaultTimeoutMs）。</summary>
+    [JsonPropertyName("defaultTimeoutMs")]
+    public int DefaultCutoffMs { get; init; } = 2000;
 }
 
 /// <summary>退出码条目 — value 为进程退出码，summary 为含义。</summary>

@@ -1460,3 +1460,12 @@ flags:
     parent: JccProtocol
     description: "JCC 协议 --help 渲染格式子开关（默认启用；挂在 JccProtocol 下，关闭时 --help-format 非 text 格式被拒绝、仅保留 Text 输出）"
 
+  - key: JccProtocolComplete
+    env: JCC_UNIFIED_PROTOCOL_COMPLETE
+    type: bool
+    default: true
+    fail_safe: true
+    group: behavior
+    parent: JccProtocol
+    description: "JCC 协议 --jcc-complete 补全入口子开关（默认启用；挂在 JccProtocol 下，关闭时该入口不被拦截、落回原有未知参数处理路径）"
+

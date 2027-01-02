@@ -1,6 +1,6 @@
 # TASK422 — JCC 统一协议（单一真相）分期施工总账
 
-- 状态：进行中（P1、P2、P3 已实现并通过真机验收，P4–P7 待施工，暂不开 PR）
+- 状态：进行中（P1–P4 已实现并通过真机验收；P4 完成 CLI 协议补全入口与引擎，TUI 消费点留 P7；P5–P7 待施工，暂不开 PR）
 - 日期：2027-01-02
 - 关联：[ADR 0271](../adr/architecture/0271-jcc-unified-protocol-single-truth.md) · [ADR 0241](../adr/architecture/0241-jcca-project-style-regulation.md) · [ADR 0243](../adr/architecture/0243-governance-elasticity-and-binary-verification.md) · [ADR 0080](../adr/engineering_ci_test/0080-manual-exe-testing-guide.md) · [ADR 0194](../adr/engineering_ci_test/0194-test-only-key-points-policy.md)
 - 需求：JCC 协议需求文档（对话原文 `0. 用户原话` 与 §1–§10）
@@ -25,7 +25,7 @@
 | **P1** | 协议基建 + `--jcc-schema` | L0 契约程序集、YAML→内嵌 JSON 生成器与校验、运行时投影（`--path`/`--depth`）、jcc 接线、分级开关、单测、本总账 + ADR 0271 | `jcc --jcc-schema` 输出合法 JSON；`--path`/`--depth` 生效；非法 YAML 编译失败且诊断带行号；关→开二值真机通过；全仓编译通过 |
 | **P2** | 全局参数单一真相（**已完成**） | `CliArg` 39 个参数已迁入 `jcc.yaml`（`root.parameters`，加 `early: true` 的 3 个协议入口参数）；`CliOptionGenerator` 在带 `jcc.yaml` 的项目里改从 YAML 生成 `CliArg` 枚举/解析器/帮助/Schema/常量；`CliArg.cs` 的 39 条 `[CliOption]` 声明已随文件归档清零（子命令参数特性留 P3）；jcc 内部读取点改用生成的 `CliArgCliOptionConstants.*LongName` | 改 YAML 某项摘要 → `-h options` 与 `--jcc-schema` 同步变化（同一次构建）；参数解析行为与改造前逐字一致；AOT 通过（结果见 §5.2） |
 | **P3** | 子命令/环境变量/退出码入协议 + `--help` 渲染器（**已完成**） | `CliSubCommand` / `JccEnvVar` / `JccExitCode` 迁入 `jcc.yaml` 由生成器产出枚举 + 常量；帮助渲染器支持 Text/Markdown/Man；多级主题帮助同源 | 改 YAML 一处 → 全部 `--help` 主题与 `--jcc-schema` 一致；旧 `CliSubCommandHelpText` / `JccEnvVarHelpText` / `JccExitCodeHelpText` 生成物退役（结果见 §5.3） |
-| **P4** | 补全：`--jcc-complete` + JCC 消费 | 静态枚举补全 + 动态候选源（`lines`/`json`/`csv`/`objectIds`，超时 + 白名单）；JCC TUI/CLI 补全改走协议 | `--jcc-complete --path --partial` 返回候选；动态源超时降级不阻断；TUI Tab 补全取自协议 |
+| **P4** | 补全：`--jcc-complete` + JCC 消费（**核心已完成**，TUI 消费点留 P7） | 静态枚举补全 + 动态候选源（`lines`/`json`/`csv`/`objectIds`，超时 + 白名单）；`--jcc-complete --path --partial` 返回候选；JCC TUI/CLI 补全改走协议（CLI 入口已完成，TUI Tab 接入留 P7） | `--jcc-complete --path --partial` 返回候选；动态源超时降级不阻断；TUI Tab 补全取自协议（见 §5.4） |
 | **P5** | 配置空间 codingMap + `--jcc-config` | `codingMap` layers/entries 录入 `jcc.yaml`；有效值 + 来源（层级/文件/行号）；敏感项脱敏；`--set` 受 capability 控制并返回 diff；参数↔配置 `relatedCommands` | 读取返回层级+文件+行号；敏感项值不出现在任何输出；`--set` 无 capability 时拒绝、有则返回 diff；与 `--help` 配置章节一致 |
 | **P6** | 对象空间 registry + `--jcc-object` | 基于 `EntityResolver`/`ObjectId` 的强类型实体表桥接；`--list` 只回 ID+摘要、`--id` 返回完整字段、`--create` 返回 objectId；参数/配置 `ObjectRef` 类型；`parser: objectIds` | list 不展开字段；错误 ID 返回明确错误且不泄漏内部结构；ObjectRef 配置读取为 objectId；objectIds 候选可按需解析 |
 | **P7** | 其余 exe 接入 + 版本协商 | `jcc` 之外各 exe（范围见 §7 Q1）各自 `jcc.yaml` + 入口一行；`protocolVersion` 协商与降级；JCC 跨 exe 发现与补全 | 每个 exe `--jcc-schema` 可发现；高版本请求降级路径可验证；JCC 可枚举并补全目标 exe 命令 |
@@ -278,6 +278,34 @@ jcc.yaml(25,1): error JCCP006: root.parameters[].objectTypeId 未在 registry �
 
 - 子命令级参数（`SlashCommandExecutors` 的 Category、`McpListArg` Category、`McpServeArg` Transport/Port/Host/Token、`ToolCallArg` ArgsFile/ArgsStdin）仍用 `[CliOption]` + `JccCliArg`，随子命令协议化（P4/P5）清理。
 - `--help` Text 概览与 `options`/`examples` 的 Text 版式仍保留旧生成器逻辑（内容已同源 YAML）；Markdown/Man 概览及主题已走 `ProtocolHelpRenderer`。
+
+## 5.4 P4 `--jcc-complete` 协议补全入口与引擎（核心已实现，2027-01-02）
+
+### 实现
+
+- **协议模型**：`JccProtocol.Completion`（`CompletionPolicy`：`allowedCommands` 白名单 + `defaultTimeoutMs`，JSON 名 `defaultTimeoutMs` 映射到 `DefaultCutoffMs`）；`jcc.yaml` 新增顶层 `completion: {allowedCommands: [jcc], defaultTimeoutMs: 2000}` 与早期参数 `--jcc-complete` / `--partial`（`early: true`，不进入常规解析器与 `-h options`）；`ProtocolCompiler` 校验白名单只允许可执行名（不含路径、不重复）与超时范围 1–60000；`SchemaProjection` 保留 `completion`。
+- **协议补全引擎**：L0 `ProtocolCompletion`（`CompletionOutcome`：Candidates/Degraded/Reason）按 `route`（点/斜杠/空格分隔，可省略根）定位命令或参数：命令节点按前缀返回子命令/别名或 `-` 开头的参数长名/短名/别名；参数节点返回 `enumValues`/`true|false`/动态候选源结果；未知路径返回空候选与 Reason；动态源异常或降级不抛错。
+- **CLI 入口**：`Program.RunMainBodyAsync` 在 `ProtocolCommand` 之后早期拦截 `ProtocolCompletionCommand.TryHandle`（`--jcc-complete --path <路径> --partial <前缀>`），每行输出一个候选；开关 `JccProtocolComplete`（`JCC_UNIFIED_PROTOCOL_COMPLETE`，默认 true，fail_safe true，挂 `JccProtocol` 下），关闭时落回未知参数路径 exit 3。
+- **动态候选源执行器**：`DynamicCompletionRunner` 校验 `complete.allowedCommands` 白名单（只允许 basename 命中），`jcc` 自动解析为当前 `Environment.ProcessPath`；`ProcessStartInfo` 无 shell、逐参数 `ArgumentList`；`timeoutMs`（缺省用 `defaultTimeoutMs`）经 `CancellationTokenSource` 超时后 `Kill(entireProcessTree:true)` 并降级为空候选；非 0 退出/JSON 解析失败/不可执行均降级为空候选且 exit 0；解析 `lines`、`json`（`[JsonSerializable(typeof(string[]))]` 源生成）、`csv`（首列）、`objectIds`（按行，P6 接 registry）。
+
+### 验收
+
+- **真机静态补全**：`jcc --jcc-complete --path jcc --partial mc` exit 0 输出 5 行 `mcp_call/mcp_list/mcp_schema/mcp_search/mcp_serve`；`jcc --jcc-complete --partial --he` exit 0 输出 `--help` / `--help-format`；`--path nope` exit 0 空输出；`--path` 缺值 exit 3 `--path 缺少值`。
+- **开关二值**：`JCC_UNIFIED_PROTOCOL_COMPLETE=false` 时 `jcc --jcc-complete --partial mc` exit 3；`true` 时 exit 0（同输入）。
+- **动态源超时降级（临时 YAML）**：临时将 `completion.allowedCommands` 加 `powershell`、给 `--model` 加 `dynamicSource: {command: powershell, args: [-NoProfile,-Command,"Start-Sleep -Milliseconds 800; Write-Output slow"], parser: lines, timeoutMs: 50}` → 重建 0 警告 0 错误 → `jcc --jcc-complete --path "--model" --partial slow` exit 0、耗时 651ms、输出空候选（未阻塞）；恢复 YAML 重建后验证。
+- **单测**：协议单测 15/15 通过（新增 `ProtocolCompletionTests`：静态命令/参数/枚举/布尔候选、动态源注入与超时/异常降级、未知路径、`completion` JSON 往返含 `defaultTimeoutMs` 线名）。
+- **构建与门禁**：CLI 构建 0 警告 0 错误；`Build-AllDomains.ps1` 通过 244 项目（01:56.16）；Release AOT 构建 0 警告 0 错误（01:05.64）；`Verify-StyleGate.py`、`Verify-PrimitiveCatalog.py`（12791 基线）、`Verify-FeatureFlagCatalog.py`（192 开关）、`Verify-ToolSurface.py`、`Verify-EnvCatalog.py` 全部 exit 0。
+
+| 基建实现 | 消费点 | 已实现 | 已验收 |
+|---|---|---|---|
+| `completion` 策略 + `--jcc-complete`/`--partial` 早期参数 | `JccProtocol` / `ProtocolCompiler` / `resources/protocol/jcc.yaml` | 已实现 | 已验收：协议校验通过；Schema 含 `completion`；单测 15/15 |
+| L0 协议补全引擎 | `ProtocolCompletion`（Abstractions.Protocol） | 已实现 | 已验收：静态命令/参数/枚举/布尔/未知路径/降级单测通过 |
+| CLI 补全入口 + 动态源执行器 + 开关 | `ProtocolCompletionCommand` / `DynamicCompletionRunner` / `Program` / `JccProtocolComplete` | 已实现 | 已验收：真机候选输出；开关关→开 exit 3→0；超时降级 exit 0 空候选（651ms） |
+
+### 边界（后续期处理）
+
+- JCC TUI Tab 补全（`native_tui` 的 slash/输入补全）尚未接入 `--jcc-complete` / 协议模型，随 P7 其余 exe 接入统一处理；当前 `--jcc-complete` 已向 shell/TUI 提供稳定 CLI 契约。
+- `jcc.yaml` 暂未声明实际 `dynamicSource`（现有参数无合适无副作用数据源）；执行器已支持 `lines`/`json`/`csv`/`objectIds` 与超时/白名单，P5/P6 配置与对象空间接入时挂载真实来源。
 
 ## 6. 未决问题与 P1 默认取舍（可随时改）
 

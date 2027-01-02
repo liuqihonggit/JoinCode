@@ -66,7 +66,7 @@ public static class ProtocolHelpRenderer {
     public static string RenderEnvVars(JccProtocol protocol, string? category, string? hint, HelpFormat format) {
         var entries = (protocol.EnvVars ?? [])
             .Where(static e => !string.IsNullOrEmpty(e.Category))
-            .Select(static e => new SubCommandEntry(e.Name, e.Summary ?? string.Empty, e.Category!, null, false, null, false))
+            .Select(static e => new SubCommandEntry(e.Name, e.Summary ?? string.Empty, e.Category ?? string.Empty, null, false, null, false))
             .ToArray();
         if (format != HelpFormat.Text)
             return RenderSubCommandsStructured(entries, category, null, format);
@@ -130,7 +130,7 @@ public static class ProtocolHelpRenderer {
             examples.Add((example.Description, example.CommandLine.Value));
         foreach (var p in protocol.Root.Parameters ?? []) {
             if (!string.IsNullOrEmpty(p.Example))
-                examples.Add((p.Summary, p.Example!));
+                examples.Add((p.Summary, p.Example ?? string.Empty));
         }
         var sb = new StringBuilder();
         if (format == HelpFormat.Man) {
@@ -191,7 +191,7 @@ public static class ProtocolHelpRenderer {
         }
         sb.AppendLine("## 环境变量");
         sb.AppendLine();
-        foreach (var env in (protocol.EnvVars ?? []).Where(static e => !string.IsNullOrEmpty(e.Category)).GroupBy(static e => e.Category!).OrderBy(static g => g.Key)) {
+        foreach (var env in (protocol.EnvVars ?? []).Where(static e => !string.IsNullOrEmpty(e.Category)).GroupBy(static e => e.Category ?? string.Empty).OrderBy(static g => g.Key)) {
             sb.AppendLine("### " + env.Key);
             sb.AppendLine();
             foreach (var item in env)

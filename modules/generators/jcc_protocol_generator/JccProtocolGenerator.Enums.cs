@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace JccProtocol.Generator;
 
 /// <summary>协议枚举生成 — 当项目声明 build_property.JccProtocolEnumTarget 时，从 jcc.yaml 生成枚举/常量/扩展。</summary>

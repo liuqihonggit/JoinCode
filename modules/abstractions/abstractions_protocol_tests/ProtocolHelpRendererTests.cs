@@ -63,7 +63,7 @@ public sealed class ProtocolHelpRendererTests {
     }
 
     [Fact]
-    public void RenderCommand_GroupNodeRendersChildrenAndLeafReturnsNull() {
+    public void RenderCommand_GroupNodeRendersChildrenAndLeafRendersProtocolHelp() {
         var protocol = BuildProtocol();
         var group = ProtocolHelpRenderer.RenderCommand(protocol, "schema", HelpFormat.Text);
         var nested = ProtocolHelpRenderer.RenderCommand(protocol, "demo schema", HelpFormat.Markdown);
@@ -76,7 +76,8 @@ public sealed class ProtocolHelpRendererTests {
         Assert.Contains("查看详情", group, StringComparison.Ordinal);
         Assert.NotNull(nested);
         Assert.Contains("## 子命令", nested, StringComparison.Ordinal);
-        Assert.Null(leaf);
+        Assert.NotNull(leaf);
+        Assert.Contains("查看详情", leaf, StringComparison.Ordinal);
         Assert.Null(unknown);
     }
 

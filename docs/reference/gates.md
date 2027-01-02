@@ -4,7 +4,7 @@
 
 > 数据源：`non_deliverables_tools/scripts/Verify-*.py` 模块说明 + `.github/workflows/*.yml` 引用。改动相关区域后按本表选跑门禁（本地运行：`python non_deliverables_tools/scripts/<脚本>`）。
 
-共 **61** 个门禁脚本。
+共 **62** 个门禁脚本。
 
 | 门禁脚本 | 目的（取自脚本头说明） | CI 工作流 |
 |---|---|---|
@@ -29,6 +29,7 @@
 | [`Verify-FailFastConsumers.py`](../../non_deliverables_tools/scripts/Verify-FailFastConsumers.py) | TASK100 S10 / §25.7 D6 — 锁住「实例型消费点必须显式开启 failFastOnMissing」。 | `ci-unit-tests.yml` |
 | [`Verify-FastRunnerSubset.py`](../../non_deliverables_tools/scripts/Verify-FastRunnerSubset.py) | 校验 fastrunner 用例集是正式测试集的子集（ADR 0186）。 | `ci-unit-tests.yml` |
 | [`Verify-FeatureFlagCatalog.py`](../../non_deliverables_tools/scripts/Verify-FeatureFlagCatalog.py) | 安全开关与阈值/参数注册表门禁 — ADR 0213。 | `ci-unit-tests.yml` |
+| [`Verify-GhProtocolConsistency.py`](../../non_deliverables_tools/scripts/Verify-GhProtocolConsistency.py) | jcc-gh 协议一致性静态门禁 — 校验 jcc-gh.yaml 动作参数/别名 与 handler 特性 + gh_cli.yml 不漂移。 | —（本地） |
 | [`Verify-GuiHostConfigIo.py`](../../non_deliverables_tools/scripts/Verify-GuiHostConfigIo.py) | GUI 宿主配置 I/O 门禁：Host 层不得绕过共享配置入口读写用户配置文件。 | `ci-architecture.yml` |
 | [`Verify-HonestyChecklist.py`](../../non_deliverables_tools/scripts/Verify-HonestyChecklist.py) | 诚实清单一致性门禁 —— resources/honesty/checklist.yaml 与它的可视化文档必须同源。 | `ci-unit-tests.yml` |
 | [`Verify-HostProcessIsolation.py`](../../non_deliverables_tools/scripts/Verify-HostProcessIsolation.py) | 宿主 ↔ 分组进程隔离门禁 — 宿主不引用 process 实现，分组 exe 不反向依赖宿主（ADR 0267 / TASK392 P3）。 | `ci-architecture.yml` |

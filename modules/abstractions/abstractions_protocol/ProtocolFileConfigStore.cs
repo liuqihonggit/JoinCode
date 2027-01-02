@@ -12,9 +12,26 @@ public sealed class ProtocolFileConfigStore : IProtocolConfigStore {
     public IReadOnlyList<ProtocolConfigLayerFile> ResolveLayers(JccProtocol protocol) {
         var result = new List<ProtocolConfigLayerFile>();
         foreach (var layer in protocol.CodingMap?.Layers ?? []) {
-            result.Add(new ProtocolConfigLayerFile { Layer = layer, File = ResolveLocation(layer.Origin) });
+            var primary = ResolveLocation(layer.Origin);
+            var fallback = layer.FallbackOrigin is null ? null : ResolveLocation(layer.FallbackOrigin);
+            result.Add(new ProtocolConfigLayerFile {
+                Layer = layer,
+                File = SelectFile(primary, fallback, IsWindowsOnlyLocation(layer.Origin)),
+                FallbackFile = fallback,
+            });
         }
         return result;
+    }
+
+    /// <summary>主位置为 Windows 专有路径（%APPDATA%）时，非 Windows 平台回退到 fallback。</summary>
+    private static bool IsWindowsOnlyLocation(string? origin) =>
+        !string.IsNullOrWhiteSpace(origin) && origin.StartsWith("%APPDATA%/", StringComparison.Ordinal);
+
+    private static string? SelectFile(string? primary, string? fallback, bool primaryIsWindowsOnly) {
+        if (primary is not null && File.Exists(primary)) return primary;
+        if (fallback is not null && File.Exists(fallback)) return fallback;
+        if (primaryIsWindowsOnly && !OperatingSystem.IsWindows()) return fallback;
+        return primary;
     }
 
     /// <inheritdoc/>
@@ -129,7 +146,7 @@ public sealed class ProtocolFileConfigStore : IProtocolConfigStore {
     private static int WriteYaml(string file, string key, string normalizedValue, ProtocolValueType type) {
         var parts = key.Split('.');
         var lines = new List<string>(File.Exists(file) ? File.ReadAllLines(file) : []);
-        var existing = FindYamlEntry(lines, parts, out var targetLine);
+        var existing = FindYamlEntry(lines, key, out var targetLine);
         var quoted = QuoteScalar(normalizedValue, type);
         if (existing) {
             var line = lines[targetLine];
@@ -153,38 +170,39 @@ public sealed class ProtocolFileConfigStore : IProtocolConfigStore {
         return lines.Count - append.Count + 1;
     }
 
-    private static bool FindYamlEntry(List<string> lines, string[] parts, out int targetLine) {
+    /// <summary>按最长前缀匹配在 YAML 缩进树下定位叶子节点（节点名本身可含点号，如 hosts.yml 的 github.com）。</summary>
+    private static bool FindYamlEntry(List<string> lines, string key, out int targetLine) {
         targetLine = -1;
-        var startLine = 0;
-        var parentIndent = -1;
-        for (var i = 0; i < parts.Length; i++) {
-            var found = false;
-            for (var idx = startLine; idx < lines.Count; idx++) {
-                var line = lines[idx];
-                if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith('#')) continue;
-                var indent = line.Length - line.TrimStart().Length;
-                if (i == 0) {
-                    if (indent != 0) continue;
-                } else if (indent <= parentIndent) {
-                    if (indent < parentIndent) break;
-                    continue;
-                }
-                var trimmed = line.TrimStart();
-                var colon = trimmed.IndexOf(':');
-                if (colon <= 0) continue;
-                if (!string.Equals(trimmed[..colon].Trim(), parts[i], StringComparison.Ordinal)) continue;
-                if (i == parts.Length - 1) {
-                    targetLine = idx;
-                    return true;
-                }
-                parentIndent = indent;
-                startLine = idx + 1;
-                found = true;
-                break;
+        return TryFindEntry(lines, 0, -1, key, out targetLine);
+    }
+
+    private static bool TryFindEntry(List<string> lines, int startLine, int parentIndent, string remaining, out int targetLine) {
+        targetLine = -1;
+        var bestIdx = -1;
+        var bestIndent = -1;
+        var bestLen = -1;
+        for (var idx = startLine; idx < lines.Count; idx++) {
+            var line = lines[idx];
+            if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith('#')) continue;
+            var indent = line.Length - line.TrimStart().Length;
+            if (parentIndent >= 0 && indent <= parentIndent) break;
+            var trimmed = line.TrimStart();
+            var colon = trimmed.IndexOf(':');
+            if (colon <= 0) continue;
+            var nodeKey = trimmed[..colon].Trim();
+            if (string.Equals(remaining, nodeKey, StringComparison.Ordinal)) {
+                targetLine = idx;
+                return true;
             }
-            if (!found) return false;
+            if (remaining.StartsWith(nodeKey + ".", StringComparison.Ordinal) && nodeKey.Length > bestLen) {
+                bestLen = nodeKey.Length;
+                bestIdx = idx;
+                bestIndent = indent;
+            }
         }
-        return false;
+        if (bestIdx < 0) return false;
+        var remainder = remaining[(bestLen + 1)..];
+        return TryFindEntry(lines, bestIdx + 1, bestIndent, remainder, out targetLine);
     }
 
     private static string UnquoteScalar(string raw) {

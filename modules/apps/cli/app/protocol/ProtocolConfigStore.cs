@@ -7,6 +7,9 @@ internal sealed class HostConfigLayerFile {
 
     /// <summary>解析后的层文件绝对路径（默认层或无项目根为 null）。</summary>
     public string? File { get; init; }
+
+    /// <summary>跨平台回退层文件绝对路径（主位置不可用时回退；无回退为 null）。</summary>
+    public string? FallbackFile { get; init; }
 }
 
 /// <summary>宿主单层配置命中的值 — 值文本与 1 起行号。</summary>
@@ -30,19 +33,27 @@ internal static class ProtocolConfigStore {
         var layers = protocol.CodingMap.Layers ?? [];
         var list = new List<HostConfigLayerFile>(layers.Length);
         foreach (var layer in layers.OrderBy(static l => l.Rank)) {
-            string? file = null;
-            var origin = layer.Origin ?? string.Empty;
-            if (!string.Equals(layer.Name, "default", StringComparison.OrdinalIgnoreCase) && origin.Length > 0) {
-                if (origin.StartsWith("~/", StringComparison.Ordinal) && home is not null)
-                    file = CombineUnder(home, origin[2..]);
-                else if (origin.StartsWith("{projectRoot}/", StringComparison.Ordinal) && root is not null)
-                    file = CombineUnder(root, origin["{projectRoot}/".Length..]);
-                else if (Path.IsPathRooted(origin))
-                    file = origin;
-            }
-            list.Add(new HostConfigLayerFile { Layer = layer, File = file });
+            var primary = ResolveLayerFile(layer.Name, layer.Origin, root, home);
+            var fallback = layer.FallbackOrigin is null ? null : ResolveLayerFile(layer.Name, layer.FallbackOrigin, root, home);
+            list.Add(new HostConfigLayerFile { Layer = layer, File = SelectFile(primary, fallback), FallbackFile = fallback });
         }
         return list.ToArray();
+    }
+
+    private static string? ResolveLayerFile(string layerName, string? origin, string? root, string? home) {
+        if (string.Equals(layerName, "default", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(origin))
+            return null;
+        if (origin.StartsWith("~/", StringComparison.Ordinal) && home is not null)
+            return CombineUnder(home, origin[2..]);
+        if (origin.StartsWith("{projectRoot}/", StringComparison.Ordinal) && root is not null)
+            return CombineUnder(root, origin["{projectRoot}/".Length..]);
+        return Path.IsPathRooted(origin) ? origin : null;
+    }
+
+    private static string? SelectFile(string? primary, string? fallback) {
+        if (primary is not null && File.Exists(primary)) return primary;
+        if (fallback is not null && File.Exists(fallback)) return fallback;
+        return primary;
     }
 
     /// <summary>读取单层文件中的键路径值；文件/键不存在返回 null。</summary>

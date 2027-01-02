@@ -11,7 +11,7 @@ internal static class ProtocolConfigCommand {
         /// <inheritdoc/>
         public IReadOnlyList<JoinCode.Abstractions.Protocol.ProtocolConfigLayerFile> ResolveLayers(JccProtocol protocol) =>
             ProtocolConfigStore.ResolveLayers(protocol)
-                .Select(static l => new JoinCode.Abstractions.Protocol.ProtocolConfigLayerFile { Layer = l.Layer, File = l.File })
+                .Select(static l => new JoinCode.Abstractions.Protocol.ProtocolConfigLayerFile { Layer = l.Layer, File = l.File, FallbackFile = l.FallbackFile })
                 .ToArray();
 
         /// <inheritdoc/>

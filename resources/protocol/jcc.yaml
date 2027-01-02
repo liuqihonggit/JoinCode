@@ -1248,6 +1248,7 @@ codingMap:
     - key: current.profile
       type: String
       summary: "当前模型供应商配置档案（由 --vendor 选择覆盖，无专属子命令）"
+      binding: JoinCode.Abstractions.Configuration.WorkflowConfig.CurrentProfile
     - key: current.debuglog
       type: Bool
       summary: "启用调试日志输出"
@@ -1261,14 +1262,37 @@ codingMap:
       type: Bool
       summary: "自动压缩上下文"
       defaultValue: "true"
+      binding: JoinCode.Abstractions.Configuration.WorkflowConfig.AutoCompactEnabled
     - key: current.fastMode
       type: Bool
       summary: "快速模式"
       defaultValue: "false"
+      binding: JoinCode.Abstractions.Configuration.WorkflowConfig.FastMode
     - key: current.autoMemoryEnabled
       type: Bool
       summary: "自动记忆开关"
       defaultValue: "true"
+      binding: JoinCode.Abstractions.Configuration.WorkflowConfig.AutoMemoryEnabled
+    - key: current.fileCheckpointingEnabled
+      type: Bool
+      summary: "写入前文件检查点备份"
+      defaultValue: "true"
+      binding: JoinCode.Abstractions.Configuration.WorkflowConfig.FileCheckpointingEnabled
+    - key: current.showTurnDuration
+      type: Bool
+      summary: "回合耗时显示"
+      defaultValue: "true"
+      binding: JoinCode.Abstractions.Configuration.WorkflowConfig.ShowTurnDuration
+    - key: current.memoryAutoRecallEnabled
+      type: Bool
+      summary: "记忆自动召回"
+      defaultValue: "true"
+      binding: JoinCode.Abstractions.Configuration.WorkflowConfig.MemoryAutoRecallEnabled
+    - key: current.autoDreamEnabled
+      type: Bool
+      summary: "自动 dream（夜间复盘）"
+      defaultValue: "true"
+      binding: JoinCode.Abstractions.Configuration.WorkflowConfig.AutoDreamEnabled
     - key: autoFetchModels
       type: Bool
       summary: "自动拉取供应商模型列表"

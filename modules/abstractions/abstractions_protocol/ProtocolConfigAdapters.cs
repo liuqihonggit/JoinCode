@@ -7,6 +7,9 @@ public sealed class ProtocolConfigLayerFile {
 
     /// <summary>解析后的层文件绝对路径（默认层或无项目根为 null）。</summary>
     public string? File { get; init; }
+
+    /// <summary>跨平台回退层文件绝对路径（主位置不可用时回退；无回退为 null）。</summary>
+    public string? FallbackFile { get; init; }
 }
 
 /// <summary>单层配置命中的值 — 值文本与 1 起行号。</summary>

@@ -9573,10 +9573,12 @@ codingMap:
     - name: gh-config
       priority: 10
       location: "%APPDATA%/GitHub CLI/config.yml"
+      fallbackLocation: "~/.config/gh/config.yml"
       writable: true
     - name: gh-hosts
       priority: 10
       location: "%APPDATA%/GitHub CLI/hosts.yml"
+      fallbackLocation: "~/.config/gh/hosts.yml"
       writable: true
   entries:
     - key: git_protocol
